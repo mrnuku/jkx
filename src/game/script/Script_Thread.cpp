@@ -5,6 +5,7 @@
 #include "../Game_local.h"
 #include "../../framework/MovieTransport.h"
 #include "../jkx/script/Expression.h"
+#include "../jkx/entity/TargetActions.h"
 #include "../gamesys/ScriptedDepthOfField.h"
 #include "../awakening/ScriptEvents.h"
 
@@ -65,6 +66,7 @@ static const idEventDef EV_Thread_CameraCut( "jkxCameraCut", "s", 'd' );
 static const idEventDef EV_Thread_CameraBegin( "jkxCameraBegin", "sf", 'd' );
 static const idEventDef EV_Thread_CameraVector( "jkxCameraVector", "dvf", 'd' );
 static const idEventDef EV_Thread_CameraMove( "jkxCameraMove", "sf", 'd' );
+static const idEventDef EV_Thread_OwnerTag( "jkxOwnerTag", "es", 'e' );
 static const idEventDef EV_Thread_FindTag( "jkxFindTag", "s", 'e' );
 static const idEventDef EV_Thread_CameraPan( "jkxCameraPan", "sf", 'd' );
 static const idEventDef EV_Thread_CameraZoom( "jkxCameraZoom", "ff", 'd' );
@@ -205,6 +207,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_CameraShake, idThread::Event_CameraShake )
 	EVENT( EV_Thread_CameraVector, idThread::Event_CameraVector )
 	EVENT( EV_Thread_CameraMove, idThread::Event_CameraMove )
+	EVENT( EV_Thread_OwnerTag, idThread::Event_OwnerTag )
 	EVENT( EV_Thread_FindTag, idThread::Event_FindTag )
 	EVENT( EV_Thread_CameraPan, idThread::Event_CameraPan )
 	EVENT( EV_Thread_CameraGroup, idThread::Event_CameraGroup )
@@ -2032,33 +2035,47 @@ void idThread::Event_SetCamera( idEntity *ent ) {
 
 /*
 ================
-idThread::Event_FirstPerson
+idThread::FindTag
 ================
 */
-idEntity *idThread::FindTag( const char *tag ) {
-	if ( !tag || !tag[ 0 ] || !gameLocal.world || gameLocal.isMultiplayer ||
-		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+idEntity *idThread::FindTag( const char *tag, const idEntity *owner ) {
+	if ( !tag || !tag[ 0 ] || !gameLocal.world ||
+		 !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
+		 ( gameLocal.isMultiplayer && !owner ) ) {
 		return NULL;
 	}
-	idEntity *reference = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
-	// Raven's SP_waypoint_navgoal registers a generic TAG_Add entry alongside
-	// ref_tag. A live actor may also be a movement goal but has no static tag.
-	int first =
-		reference && reference->spawnArgs.GetBool( "ref_tag" ) ? reference->spawnArgs.GetInt( "q3_source_entity" ) : -1;
-	idEntity *result = first >= 0 ? reference : NULL;
+	const char *group  = owner ? owner->spawnArgs.GetString( "ownername" ) : "";
+	idEntity   *result = NULL;
+	int			first  = 0;
 	for ( idEntity *marker = gameLocal.spawnedEntities.Next( ); marker; marker = marker->spawnNode.Next( ) ) {
-		if ( !marker->spawnArgs.GetInt( "navgoal_half_width" ) ||
-			 idStr::Icmp( marker->spawnArgs.GetString( "navgoal_name" ), tag ) ) {
+		if ( owner && owner->GetInstance( ) != marker->GetInstance( ) ) {
 			continue;
 		}
-		// TAG_Add rejects duplicate names. Map export can reorder entity types.
-		const int index = marker->spawnArgs.GetInt( "q3_source_entity" );
+		const idDict &args = marker->spawnArgs;
+		if ( args.GetBool( "ref_tag" ) ) {
+			const char *name	  = args.GetString( "ref_tag_name" );
+			const char *qualifier = args.GetString( "ownername" );
+			if ( ( qualifier[ 0 ] && idStr::Icmp( qualifier, group ) ) ||
+				 ( name[ 0 ] ? idStr::Icmp( name, tag )
+							 : idStr::Icmp( marker->GetName( ), va( "q3_ref_tag_%s", tag ) ) ) ) {
+				continue;
+			}
+		} else if ( !args.GetInt( "navgoal_half_width" ) || idStr::Icmp( args.GetString( "navgoal_name" ), tag ) ) {
+			continue;
+		}
+		// TAG_Add checks TAG_Find before inserting. An earlier generic entry
+		// therefore prevents a later owner from shadowing it, but not vice versa.
+		const int index = args.GetInt( "q3_source_entity" );
 		if ( !result || ( index > 0 && index < first ) ) {
 			first  = index;
 			result = marker;
 		}
 	}
 	return result;
+}
+
+void idThread::Event_OwnerTag( idEntity *owner, const char *tag ) {
+	ReturnEntity( owner ? FindTag( tag, owner ) : NULL );
 }
 
 void idThread::Event_FindTag( const char *tag ) {

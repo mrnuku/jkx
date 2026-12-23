@@ -315,16 +315,17 @@ void idEntity::Event_AdvanceModelFrame( ) {
 	const int end	= spawnArgs.GetInt( "anim_end" );
 	const int frame = int( renderEntity.shaderParms[ SHADERPARM_MD3_FRAME ] );
 	const int start = spawnArgs.GetInt( "anim_start" );
-	const int next	= jkx::NextModelFrame( frame, start, end, spawnArgs.GetBool( "loopAnim" ) );
+	if ( frame == end && spawnArgs.GetBool( "anim_pending" ) ) {
+		spawnArgs.SetBool( "anim_pending", false );
+	}
+	const int next = jkx::NextModelFrame( frame, start, end, spawnArgs.GetBool( "loopAnim" ) );
 	if ( frame == next ) {
 		return;
 	}
 	SetShaderParm( SHADERPARM_MD3_FRAME, next );
 	// G_Animate tests loopAnim on the tick *after* reaching the end.
 	// Leave that interval available to script changes even on a one-shot.
-	if ( start != end ) {
-		PostEventMS( &EV_AdvanceModelFrame, 50 );
-	}
+	PostEventMS( &EV_AdvanceModelFrame, 50 );
 }
 
 static bool ShaderClockReceiver( const idEntity &entity ) {
@@ -366,8 +367,9 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 		return;
 	}
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 ( !model && !spawnArgs.GetBool( "shader_frames" ) ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
-		 endFrame > 65535 || setMode < 0 || setMode > 3 || ( setMode == 1 && value != 0 && value != 1 ) ||
+		 IsType( idActor::Type ) || IsType( idBeam::Type ) || ( !model && !spawnArgs.GetBool( "shader_frames" ) ) ||
+		 !( value >= 0 && value <= 65535 ) || endFrame < 0 || endFrame > 65535 || setMode < 0 || setMode > 3 ||
+		 ( setMode == 1 && value != 0 && value != 1 ) ||
 		 ( model && ( setMode == 1 || ( setMode != 0 && value >= frames ) ) ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
 		idThread::ReturnInt( 0 );
@@ -386,8 +388,18 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 												   spawnArgs.GetInt( "anim_start" ), endFrame, int( value ) ) );
 	}
 	if ( model ) {
-		CancelEvents( &EV_AdvanceModelFrame );
-		if ( renderEntity.shaderParms[ channel ] != spawnArgs.GetInt( "anim_end" ) ) {
+		// Editing the range must not restart the frame clock or cancel a
+		// pending completion when SET_ANIMFRAME seeks directly to the end.
+		const bool advancing = EventIsPosted( &EV_AdvanceModelFrame );
+		const int  frame	 = int( renderEntity.shaderParms[ channel ] );
+		const int  end		 = spawnArgs.GetInt( "anim_end" );
+		if ( setMode == 2 ) {
+			// A replacement owns the new task. Keep the token exactly
+			// representable in script floats across a save and restore.
+			spawnArgs.SetInt( "anim_serial", ( spawnArgs.GetInt( "anim_serial" ) & 0x7fffff ) + 1 );
+			spawnArgs.SetBool( "anim_pending", jkx::ModelFramePendingSP( frame, end, advancing ) );
+		}
+		if ( !advancing && frame != end ) {
 			PostEventMS( &EV_AdvanceModelFrame, 50 );
 		}
 	}
@@ -406,24 +418,31 @@ void idEntity::Event_CrystalProperty( int property, float value ) {
 	if ( property == 0 ) {
 		// Raven writes to integer entityState::scale; its MD3 renderer reads modelScale instead.
 		spawnArgs.SetInt( "legacy_crystal_scale", int( value ) );
-	} else if ( value == 1.0f ) {
-		Hide( );
 	} else {
-		Show( );
+		// The older crystal-specific callback also represents SET_INVISIBLE.
+		Event_SetScriptInvisible( value );
+		return;
 	}
 	idThread::ReturnInt( 1 );
 }
 
-// Both SP versions of Q3_SetInvisible clear contents on hide. Revealing
+// Both campaigns and Academy MP clear contents on hide. Revealing
 // leaves solidity to SET_SOLID. Avoid idAI::Hide cancelling a movement task.
 void idEntity::Event_SetScriptInvisible( float invisible ) {
-	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !GetPhysics( ) ||
-		 ( invisible != 0 && invisible != 1 ) ) {
+	if ( !CanSetUseProperty( *this ) || !GetPhysics( ) || ( invisible != 0 && invisible != 1 ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
 	const int contents = GetPhysics( )->GetContents( );
-	if ( IsType( idActor::Type ) ) {
+	if ( IsType( idPlayer::Type ) ) {
+		// Include the weapon's independently rendered world model.
+		if ( invisible ) {
+			Hide( );
+			spawnArgs.SetInt( "script_contents", 0 );
+		} else {
+			Show( );
+		}
+	} else if ( IsType( idActor::Type ) ) {
 		idActor *actor = static_cast<idActor *>( this );
 		if ( invisible ) {
 			actor->idActor::Hide( );
@@ -495,6 +514,9 @@ static int TrySolid( idEntity &owner, bool retry ) {
 		return 0;
 	}
 	physics->SetContents( CONTENTS_BODY );
+	if ( owner.IsType( idPlayer::Type ) ) {
+		owner.spawnArgs.SetInt( "script_contents", CONTENTS_BODY );
+	}
 	const int mask = physics->GetClipMask( );
 	// Academy MP writes the mask only on immediate success. SolidifyOwner
 	// and the nonsolid branch never run the campaign NPC exception.
@@ -520,7 +542,11 @@ void idEntity::Event_MakeNonSolid( ) {
 		return;
 	}
 	// Q3_SetSolid retains projectile contact on a visible non-blocking model.
-	GetPhysics( )->SetContents( IsHidden( ) ? 0 : CONTENTS_CORPSE );
+	const int contents = IsHidden( ) ? 0 : CONTENTS_CORPSE;
+	GetPhysics( )->SetContents( contents );
+	if ( IsType( idPlayer::Type ) ) {
+		spawnArgs.SetInt( "script_contents", contents );
+	}
 	const int mask	  = GetPhysics( )->GetClipMask( );
 	const int updated = jkx::NonSolidClipMask( mask, CONTENTS_BODY, !gameLocal.isMultiplayer && IsType( idAI::Type ),
 											   spawnArgs.GetInt( "spawnflags" ) );

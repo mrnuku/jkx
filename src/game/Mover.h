@@ -49,6 +49,7 @@ public:
 // mekberg: added
 	void					Think( void );
 	void CancelRoff( int scope );
+	bool StartNamedRoff( const char *path );
 	// RAVEN END
 	virtual void			ThinkMatchPaused( int deltaMsec );
 // RAVEN END
@@ -200,6 +201,11 @@ private:
 	void Event_RotateMover( const idVec3 &milliDegrees, float seconds );
 	void Event_SetMoverZOffset( float offset );
 	void Event_MoveToTagZeroAngles( const char *tag, float seconds );
+	void Event_LerpMover( const idVec3 &origin, const idVec3 &milliDegrees, float useAngles, float seconds );
+	void ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, float seconds );
+	int NamedRoffClip( const char *path ) const;
+	int StartRoff( int clip, bool triggered );
+	void Event_StartNamedRoff( const char *path );
 	void UpdateRoff( );
 	void Event_StartRoff( int clip );
 	void Event_RoffStatus( int token );

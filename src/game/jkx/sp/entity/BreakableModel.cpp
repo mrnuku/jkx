@@ -211,6 +211,7 @@ void ModelDie( idEntity &model, idEntity *attacker ) {
 	if ( args.GetInt( "model_frames" ) > 0 ) {
 		args.SetInt( "anim_start", 0 );
 		args.SetInt( "anim_end", 0 );
+		args.SetBool( "anim_pending", false );
 		model.SetShaderParm( SHADERPARM_MD3_FRAME, 0 );
 	}
 	model.health		= 0;

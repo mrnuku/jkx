@@ -450,6 +450,9 @@ void idPlayer::UpdateAnimState( ) {
 		networkPlayer->StopOnSlopeReturn( physicsObj, false );
 		return;
 	}
+	if ( networkPlayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		networkPlayer->UpdateScriptAnimationJK3MP( );
+	}
 	if ( health <= 0 ) {
 		if ( !IsActiveAF( ) && !spawnArgs.GetBool( "saber_hand_finisher" ) && !spawnArgs.GetBool( "body_dead" ) ) {
 			animator.ClearAllAnims( gameLocal.time, 0 );
@@ -504,8 +507,9 @@ void idPlayer::UpdateAnimState( ) {
 	bool firing = armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) ) &&
 				  ( !scaledShotEnd || previousShot != shotTime || gameLocal.time < scaledShotEnd );
 	jkx::RecoverPlayerGripPose( *this, legsAnim, torsoAnim );
-	const jkx::animationHold_t script =
-		networkPlayer ? jkx::animationHold_t{ } : jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
+	const jkx::animationHold_t script = variant == jkx::gameVariant_t::JK2MP
+											? jkx::animationHold_t{ }
+											: jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
 	const bool handsFree =
 		jkx::ForceLightningCheck2Handed( armed, melee, saber, spawnArgs.GetBool( "saber_active", "1" ) );
 	// Take the lower-channel decision before UpdateForcePose consumes the

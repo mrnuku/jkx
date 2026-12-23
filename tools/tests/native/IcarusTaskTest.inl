@@ -370,3 +370,101 @@ static void TestIcarusEquipmentOrders( ) {
 			   result.offset == academy,
 		   "Outcast accepted Academy pistol" );
 }
+
+static void TestIcarusWorldOrders( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const char	 *fields[][ 2 ] = { { "SET_SOLID", "false" },
+									{ "SET_INVISIBLE", "true" },
+									{ "SET_ADJUST_AREA_PORTALS", "true" },
+									{ "SET_MORELIGHT", "true" },
+									{ "SET_ANIM_LOWER", "BOTH_WALK1" } };
+	int			  offset		= 8;
+	for ( const char *( &pair )[ 2 ] : fields ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 0 ] );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 1 ] );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_MOVE, 9 );
+	for ( int index = 0; index < 2; ++index ) {
+		PutInt( bytes + offset, TK_VECTOR );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, float( TK_VECTOR ) );
+		offset += 12;
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 1.25f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, -2.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 3.0f );
+	}
+	offset			 = AddIcarusLoopFixtureNumber( bytes, offset, 250 );
+	const int server = offset;
+	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, ID_PLAY, 2 );
+	offset			 = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset			 = AddCameraFixtureText( bytes, offset, "tracks/test" );
+	for ( int i = 0; i < 3; ++i ) {
+		const bool			arena = i == 2;
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		testFile_t			file;
+		Check( view.Open( bytes, arena ? offset : server, bspSettings_t( ), i != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "world", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "world order translation" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxMakeNonSolid()" ) && strstr( script, "owner.jkxSetInvisible( 1 )" ) &&
+				   strstr( script, "owner.jkxPlayLowerAnim( \"BOTH_WALK1\" )" ) &&
+				   strstr( script, "owner.jkxLerpMover(" ) && strstr( script, "'1250 -2000 3000', 1, 0.250" ),
+			   "world receiver or movement units" );
+		if ( arena ) {
+			Check( strstr( script, "owner.jkxStartNamedRoff( \"tracks/test\" )" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_ADJUST_AREA_PORTALS" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_MORELIGHT" ),
+				   "server stubs or named ROFF" );
+		} else {
+			Check( strstr( script, "owner.setKey( \"adjust_area_portals\", \"1\" )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_MORELIGHT\", 1 )" ),
+				   "campaign portal or fill flags" );
+		}
+	}
+}
+
+static void TestIcarusFrameJoin( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "range" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ENDFRAME" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 7 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "range" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "bell" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "range" );
+	for ( int i = 0; i < 3; ++i ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		testFile_t			file;
+		Check( view.Open( bytes, offset, bspSettings_t( ), i != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "frames", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, i == 2 ),
+			   "frame task translation" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		if ( i == 2 ) {
+			Check( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_ENDFRAME" ) &&
+					   !strstr( script, "owner.jkxSetBrushFrame(" ) && !strstr( script, "anim_pending" ),
+				   "arena entered campaign frame wait" );
+		} else {
+			const char *issued = strstr( script, "jkxFrameSerial8 = owner.getKey( \"anim_serial\" )" );
+			const char *used   = issued ? strstr( issued, "owner.useNamedTarget( \"bell\"" ) : NULL;
+			Check( used && strstr( used, "owner.getKey( \"anim_serial\" ) == jkxFrameSerial8" ) &&
+					   strstr( used, "owner.getFloatKey( \"anim_pending\" )" ),
+				   "frame wait blocked DO or lost its generation" );
+		}
+	}
+}

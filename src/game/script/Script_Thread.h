@@ -156,6 +156,7 @@ private:
 	void Event_CameraMove( const char *tag, float seconds );
 	void Event_CameraVector( int pan, const idVec3 &destination, float seconds );
 	void Event_FindTag( const char *tag );
+	void Event_OwnerTag( idEntity *owner, const char *tag );
 	void Event_CameraPan( const char *tag, float seconds );
 	void Event_CameraGroup( idEntity *owner, const char *group );
 	void Event_CameraFollow( const char *group, float speed, float initialLerp );
@@ -356,7 +357,7 @@ public:
 	static void					ReturnEntity( const idEntity *ent );
 // RAVEN END
 
-	static idEntity *FindTag( const char *tag );
+	static idEntity *FindTag( const char *tag, const idEntity *owner = NULL );
 };
 
 /*

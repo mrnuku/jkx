@@ -17,7 +17,8 @@ static bool ExportFlightTracks( const entityView_t &entities, const char *scene,
 			assetReference_t source;
 			idList<byte>	 bytes;
 			flightClip_t	 clip;
-			if ( !assets.Find( member, source ) || !assets.Read( source, bytes, 20 + ROFF_FLIGHT_LIMIT * 32 ) ||
+			if ( !assets.Find( member, source ) ||
+				 !assets.Read( source, bytes, 20 + ROFF_FLIGHT_LIMIT * 32 + ROFF_NOTE_BYTES ) ||
 				 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ||
 				 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.milliseconds != 50 ) {
 				common->Warning( "jkxQ3Convert: missing or invalid flight track '%s' for '%s'", member.c_str( ),
@@ -34,6 +35,17 @@ static bool ExportFlightTracks( const entityView_t &entities, const char *scene,
 			}
 			def += va( "\"roff_%d_frames\" \"%d\"\n\"roff_%d_interval\" \"%d\"\n", flight.slot, clip.frameCount,
 					   flight.slot, clip.milliseconds );
+
+			struct declarationWriter_t {
+				idStr &target;
+
+				void Text( const char *text ) {
+					target += text;
+				}
+			};
+
+			declarationWriter_t writer = { def };
+			AppendRoffNotes( writer, clip, flight.slot );
 			for ( int frame = 0; frame < clip.frameCount; ++frame ) {
 				const float *sample = clip.samples[ frame ];
 				def += va( "\"roff_%d_%d_pos\" \"%.9g %.9g %.9g\"\n\"roff_%d_%d_ang\" \"%.9g %.9g %.9g\"\n",

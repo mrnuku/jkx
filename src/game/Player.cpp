@@ -10,6 +10,7 @@
 #include "jkx/jk3sp/Character.h"
 #include "jkx/combat/ScriptDamage.h"
 #include "jkx/entity/Push.h"
+#include "jkx/entity/Placement.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
@@ -2635,6 +2636,7 @@ void idPlayer::Init( void ) {
 	rvHitMarker::Clear();
 
 	lastDmgTime				= 0;
+	spawnArgs.Delete( "script_contents" );
 	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
 		spawnArgs.Delete( "stride_cycle" );
 	}
@@ -14777,6 +14779,15 @@ void idPlayer::Move( void ) {
 	} else {
 		physicsObj.SetContents( CONTENTS_BODY | (use_combat_bbox?CONTENTS_SOLID:0) );
 		physicsObj.SetMovementType( PM_NORMAL );
+	}
+
+	// Q3_SetInvisible clears collision until a later SET_SOLID. The normal
+	// player movement setup above would otherwise restore it on every tick.
+	if ( jkx::UseScriptContents( movement.variant, gameLocal.isClient, noclip, spectating, health ) ) {
+		int contents;
+		if ( spawnArgs.GetInt( "script_contents", "0", contents ) ) {
+			physicsObj.SetContents( contents );
+		}
 	}
 
 	// SpectatorThink and dead clients ignore bodies even in a bot slot.

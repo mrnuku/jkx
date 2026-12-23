@@ -15,6 +15,7 @@
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
 #include "jkx/sp/script/ActorPolicy.h"
+#include "jkx/sp/script/ScriptAnimation.h"
 #include "jkx/combat/ScriptDamage.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
@@ -1411,6 +1412,12 @@ void idActor::ThinkMatchPaused( int deltaMsec ) {
 	}
 
 	// Retain the last presented pair while the simulation is paused.
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "anim_hold_until" ) ) {
+		jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs );
+		mpMatchShiftOptionalDeadline( hold.upper, deltaMsec );
+		mpMatchShiftOptionalDeadline( hold.lower, deltaMsec );
+		jkx::WriteAnimationHold( spawnArgs, hold );
+	}
 	forceGlowFrame = gameLocal.framenum;
 	for ( int i = 0; i < forcePuffs.Num( ); ++i ) {
 		mpMatchShiftTimeOrigin( forcePuffs[ i ].start, deltaMsec );
@@ -3300,6 +3307,17 @@ void idActor::UpdateAnimState( void ) {
 	if ( health > 0 && jkxSaberMoveController::IsPaired( this ) ) {
 		return;
 	}
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 &&
+		 spawnArgs.FindKey( "anim_hold_until" ) ) {
+		const jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
+		if ( !hold.upper ) {
+			torsoAnim.UpdateState( );
+		}
+		if ( !hold.lower ) {
+			legsAnim.UpdateState( );
+		}
+		return;
+	}
 	torsoAnim.UpdateState();
 	legsAnim.UpdateState();
 }
@@ -3347,6 +3365,13 @@ idActor::SyncAnimChannels
 ===============
 */
 void idActor::SyncAnimChannels( int channel, int syncToChannel, int blendFrames ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 &&
+		 spawnArgs.FindKey( "anim_hold_until" ) ) {
+		const jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
+		if ( ( channel == ANIMCHANNEL_TORSO && hold.upper ) || ( channel == ANIMCHANNEL_LEGS && hold.lower ) ) {
+			return;
+		}
+	}
 	idAnimator		*headAnimator;
 	idAFAttachment	*headEnt;
 	int				anim;

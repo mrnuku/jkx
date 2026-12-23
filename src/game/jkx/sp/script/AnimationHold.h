@@ -11,6 +11,10 @@ constexpr bool AnimationHoldActive( int now, int deadline ) {
 	return deadline == -1 || deadline > now;
 }
 
+constexpr int AnimationTimeLeft( int now, int deadline ) {
+	return deadline == -1 ? -1 : deadline > now ? deadline - now : 0;
+}
+
 struct animationHold_t {
 	int upper;
 	int lower;

@@ -1563,7 +1563,8 @@ struct campaignSoundContext_t {
 struct campaignRunners_t {
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
-	idList<mapScriptRunner_t> entries;
+	idList<flightClip_t>	   arenaRoffs;
+	idList<mapScriptRunner_t>  entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
 	idStr					   ambienceEntities;
@@ -1817,7 +1818,42 @@ struct campaignRunContext_t {
 	uint64_t   &work;
 	idStrList  *skips = NULL;
 	bool		arenaUse = false;
+	idList<flightClip_t> *tracks   = NULL;
 };
+
+// CROFFSystem::Cache tries the exact archive member first, then scripts/<stem>.rof.
+static bool CacheArenaRoff( assetSet_t &assets, uint64_t &work, idList<flightClip_t> &tracks, const char *path ) {
+	if ( !path || !*path || strlen( path ) >= 128 || strstr( path, ".." ) ||
+		 strspn( path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-" ) != strlen( path ) ) {
+		return false;
+	}
+	for ( int i = 0; i < tracks.Num( ); ++i ) {
+		const flightClip_t &track = tracks[ i ];
+		if ( !track.name.Icmp( path ) ) {
+			return true;
+		}
+	}
+	assetReference_t source;
+	idStr			 member = path;
+	if ( !assets.Find( member, source ) ) {
+		member = idStr( "scripts/" ) + path;
+		member.SetFileExtension( "rof" );
+		if ( !assets.Find( member, source ) ) {
+			return false;
+		}
+	}
+	flightClip_t clip;
+	idList<byte> bytes;
+	if ( tracks.Num( ) >= 64 || !assets.Read( source, bytes, 20 + ROFF_FLIGHT_LIMIT * 32 + ROFF_NOTE_BYTES ) ||
+		 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ||
+		 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip, true ) ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+	clip.name = path;
+	tracks.Append( clip );
+	return true;
+}
 
 static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
 	campaignRunContext_t &campaign = *static_cast<campaignRunContext_t *>( context );
@@ -1831,7 +1867,7 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 		return false;
 	}
 	campaign.work -= archiveWork;
-	if ( !campaign.arenaUse && campaign.skips != NULL ) {
+	if ( campaign.arenaUse ? campaign.tracks != NULL : campaign.skips != NULL ) {
 		icarusView_t script;
 		if ( uint64_t( bytes.Num( ) ) > campaign.work ||
 			 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
@@ -1843,7 +1879,18 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 		while ( script.ReadInstruction( offset, instruction ) ) {
 			offset = instruction.nextOffset;
 			icarusMember_t field;
-			const char	  *dependency = script.LiteralDependency( instruction );
+			if ( campaign.arenaUse ) {
+				if ( instruction.opcode == ravenIcarus::ID_PLAY ) {
+					icarusMember_t name;
+					if ( !script.ReadMember( instruction, 1, name ) ||
+						 !CacheArenaRoff( campaign.assets, campaign.work, *campaign.tracks, name.Text( ) ) ) {
+						common->Warning( "jkxQ3Convert: invalid arena motion in %s at %d", path, instruction.offset );
+						return false;
+					}
+				}
+				continue;
+			}
+			const char *dependency = script.LiteralDependency( instruction );
 			if ( dependency == NULL || instruction.opcode != ravenIcarus::ID_SET ||
 				 !script.ReadMember( instruction, 0, field ) || !field.Text( ) ||
 				 idStr::Icmp( field.Text( ), "set_cinematic_skipscript" ) != 0 ) {
@@ -3070,6 +3117,9 @@ static bool ValidateBaseExaminerBindings( const campaignRunners_t &runners, uint
 
 static bool ReadReferenceTag( const entityView_t &entities, int index, mapScriptRunner_t &runner, uint64_t &work ) {
 	runner.referenceTag = true;
+	if ( !RunnerText( entities, index, "ownername", runner.tagOwner, sizeof( runner.tagOwner ) ) ) {
+		return false;
+	}
 	bool found;
 	char focus[ 128 ];
 	if ( !RunnerText( entities, index, "target", focus, sizeof( focus ) ) ) {
@@ -3097,10 +3147,17 @@ static bool ReadReferenceTag( const entityView_t &entities, int index, mapScript
 		}
 		break;
 	}
-	if ( !runner.cameraTag && outputNamespace.academy ) {
+	if ( !runner.cameraTag ) {
 		float angles[ 3 ];
 		if ( !entities.Vector( index, "angles", angles, found ) ) {
 			return false;
+		}
+		if ( !found ) {
+			angles[ 0 ] = 0;
+			angles[ 2 ] = 0;
+			if ( !entities.Scalar( index, "angle", angles[ 1 ], found ) ) {
+				return false;
+			}
 		}
 		if ( found ) {
 			const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
@@ -5756,7 +5813,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			campaignRunContext_t context	   = { assets, work };
 			for ( int clipIndex = 0; clipIndex < 2; ++clipIndex ) {
 				roffClip_t clip;
-				if ( !LoadCampaignIcarusRun( paths[ clipIndex ], bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
+				if ( !LoadCampaignIcarusRun( paths[ clipIndex ], bytes, 20 + ROFF_FRAME_LIMIT * 32 + ROFF_NOTE_BYTES,
+											 &context ) ||
 					 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != frameCounts[ clipIndex ] ||
 					 clip.milliseconds != 50 ) {
 					common->Warning( "jkxQ3Convert: deferred cinematic crystal ROFF '%s'", paths[ clipIndex ] );
@@ -6654,8 +6712,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 brush.sideCount != 12 || !bsp.ReadShader( brush.shader, shader ) ||
 					 strcmp( shader.name, "textures/impdetention/black_panel" ) != 0 ||
 					 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ||
-					 !LoadCampaignIcarusRun( "scripts/kejim_post/roff/tom_hall2b.rof", bytes, 20 + 60 * 32,
-											 &context ) ||
+					 !LoadCampaignIcarusRun( "scripts/kejim_post/roff/tom_hall2b.rof", bytes,
+											 20 + 60 * 32 + ROFF_NOTE_BYTES, &context ) ||
 					 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != 60 ||
 					 clip.milliseconds != 50 ) {
 					common->Warning( "jkxQ3Convert: invalid Post hall2b mover, collision or ROFF" );
@@ -6844,7 +6902,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						 modelIndex != binding.model || model.brushCount != binding.brushCount ||
 						 ( binding.frameCount == 160 && !IsKejimPostExit( entities ) ) ||
 						 model.surfaceCount != binding.surfaceCount || !hasRunnerOrigin ||
-						 !LoadCampaignIcarusRun( binding.archiveMember, bytes, 20 + ROFF_FRAME_LIMIT * 32, &context ) ||
+						 !LoadCampaignIcarusRun( binding.archiveMember, bytes,
+												 20 + ROFF_FRAME_LIMIT * 32 + ROFF_NOTE_BYTES, &context ) ||
 						 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
 						 clip.milliseconds != 50 ) {
 						common->Warning( "jkxQ3Convert: invalid Post hallway mover %d or ROFF '%s'", index,
@@ -8848,7 +8907,8 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 	return true;
 }
 
-static bool ReadOutcastArenaTriggers( const bspView_t &bsp, campaignRunners_t &campaign, uint64_t &work ) {
+static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, campaignRunners_t &campaign,
+									  uint64_t &work ) {
 	entityView_t	 entities;
 	entitySettings_t limits;
 	limits.limits.maximumReferences = work;
@@ -8903,10 +8963,18 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, campaignRunners_t &c
 			}
 		} else {
 			if ( flags < 0 || flags > 7 || flags != int( flags ) ||
-				 ( !runner.relayTarget[ 0 ] && !HasShaderRemap( entities, i ) ) || entities.Find( i, "roffname" ) ||
+				 ( !runner.relayTarget[ 0 ] && !HasShaderRemap( entities, i ) && !entities.Find( i, "roffname" ) ) ||
 				 entities.Find( i, "teamnodmg" ) ) {
 				common->Printf( "Outcast deferred trigger %d (activation or ROFF)\n", i );
 				continue;
+			}
+			if ( entities.Find( i, "roffname" ) ) {
+				char path[ 128 ];
+				if ( !RunnerText( entities, i, "roffname", path, sizeof( path ) ) ||
+					 !CacheArenaRoff( assets, work, campaign.arenaRoffs, path ) ) {
+					common->Warning( "jkxQ3Convert: invalid Outcast trigger motion at entity %d", i );
+					return false;
+				}
 			}
 			runner.triggerModel = modelIndex;
 			runner.triggerFlags = int( flags );
@@ -9103,7 +9171,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.objectHurt			 = campaign->objectHurt;
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
-		settings.scriptRunners	   = campaign->entries.Ptr( );
+		settings.arenaRoffs			 = &campaign->arenaRoffs;
+		settings.scriptRunners		 = campaign->entries.Ptr( );
 		settings.railSounds			 = campaign->railSounds;
 		settings.scriptRunnerCount = campaign->entries.Num( );
 	}
@@ -10809,6 +10878,7 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 								const mapScriptRunner_t &runner, const char *role = NULL ) {
 	idList<unsigned char> bytes;
 	icarusView_t		  script;
+	context.tracks = &campaign.arenaRoffs;
 	if ( !LoadCampaignIcarusRun( runner.sourceScript, bytes, icarusView_t::MAX_BYTES, &context ) ||
 		 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), outputNamespace.academy ) ) {
 		common->Warning( "ICARUS entity %d missing program %s", runner.sourceEntity, runner.sourceScript );
@@ -13688,7 +13758,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				return;
 			}
 		} else if ( !outputNamespace.academy && ( arena.deathmatch || arena.duel || arena.team ) &&
-					!ReadOutcastArenaTriggers( bsp, campaign, remainingWork ) ) {
+					!ReadOutcastArenaTriggers( bsp, assets, campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Outcast multiplayer trigger preparation failed" );
 			return;
 		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&

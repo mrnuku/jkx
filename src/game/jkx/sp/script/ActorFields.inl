@@ -1,3 +1,5 @@
+#include "ScriptAnimation.h"
+
 static bool ScriptHasFullName( const idEntity &owner ) {
 	return ScriptReceiver( owner ) &&
 		   ( gameLocal.isMultiplayer || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2SP );
@@ -27,6 +29,11 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = !gameLocal.isMultiplayer && ( npc || player ) && args.FindKey( "target_gravity" )
 					? args.GetFloat( "target_gravity" )
 					: -gameLocal.GetGravity( )[ 2 ];
+	} else if ( ( player || npc ) && ( !idStr::Icmp( name, "SET_ANIM_HOLDTIME_LOWER" ) ||
+									   !idStr::Icmp( name, "SET_ANIM_HOLDTIME_UPPER" ) ) ) {
+		const bool				   lower = !idStr::Icmp( name, "SET_ANIM_HOLDTIME_LOWER" );
+		const jkx::animationHold_t hold	 = jkx::ReadAnimationHold( args );
+		value = float( jkx::AnimationTimeLeft( gameLocal.time, lower ? hold.lower : hold.upper ) );
 	} else if ( !idStr::Icmp( name, "SET_WIDTH" ) && owner.GetPhysics( ) ) {
 		// All three releases return mins[0], not diameter or positive half-width.
 		value = owner.GetPhysics( )->GetBounds( )[ 0 ][ 0 ];
@@ -61,6 +68,8 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = args.GetFloat( "forced_rightmove" );
 	} else if ( !npc ) {
 		return false;
+	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_MORELIGHT" ) ) {
+		value = args.GetBool( "script_more_light" ) ? 4.0f : 0.0f;
 	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_NO_FORCE" ) ) {
 		// Q3_GetFloat exposes the SCF bits themselves, not normalized booleans.
 		value = args.GetBool( "force_immune" ) ? 2097152.0f : 0.0f;
