@@ -4825,3 +4825,7 @@ Mounted input requires a live reciprocal attachment in both arena titles. Academ
 ### G0 team display
 
 Team locations retain the existing player and instance filters. The [Outcast warmup](jkx-systems-source-inventory.md#g0-arena-warmup-team-labels-and-rotation) changes only the match status section of the shared HUD.
+
+### R5 occupancy and held attack
+
+[Mounted input review](jkx-network-source-inventory.md#r5-mounted-input-qualification) traces world.emplacement and world.eweb-use. A fade skips the player command but leaves the separate deployable thinker running. Only its fire input changes.

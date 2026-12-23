@@ -2702,3 +2702,7 @@ The two arena gun paths reject commands from stale occupants and the Academy E-W
 ### R2 disruptor history
 
 A replayed local charge belongs to its original instance. Outcast retains its horizontal stop and Academy retains its upmove cancellation while the charge is valid. [R2](jkx-network-source-inventory.md#r2-replay-across-native-instances) checks both branches with crouch and strafe.
+
+### R5 gun fire sampling
+
+[Mounted command review](jkx-network-source-inventory.md#r5-mounted-input-qualification) covers weapon.eweb-fire, weapon.emplaced-fire and weapon.mounted-fx. EWebTest checks both stale latch directions and ordinary admission. Alternating stationary shots retain the previous muzzle and flash policy.
