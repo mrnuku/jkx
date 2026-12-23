@@ -1166,3 +1166,7 @@ The legacy shell and the NPC are separate spawns. Neither SP title turns an auto
 - JK2MP has no mobile AT-ST AI or legacy player swap. JK3MP also has no legacy swap. Raven d71d53e8 registers NPC_Droid_ATST but disables its spawn and CLASS_ATST behavior. OpenJK 260c59c2 enables NPC_spawn.c and NPC.c dispatch. NPC_AI_Atst.c still leaves the gun switches commented and NPC_spawn.c supplies no walker weapon. The JK3MP arena NPC owner must resolve a replicated armed actor before qualifying acquisition, pursuit, LOS and a server shot. The configurable pilot path in V4 cannot prove that outcome.
 
 Release build and focused combat policy, saber sweep and Q3 BSP fixtures passed. V10 must refresh walker assets and regenerate aas_walker for both vehicle courses. Repeat roof-only entry, blocked and moving exits, dismount with and without a gun, loaded component masks, patrol and cover pursuit on Vulkan. Earlier course results used the narrower hull and cannot qualify this change.
+
+### V4 walker control and weapon selection
+
+[VehicleSpeedJK3](../../src/game/jkx/vehicle/Movement.h "VehicleSpeedJK3") moves unchanged from the campaign header. Git b4524b9d2 introduced the signed acceleration, idle deceleration and reverse increments. The resolver traced ProcessMoveCommandsJK3 as the existing consumer. WalkerNPC.cpp and WalkerNPC.c apply the same increments with different speed storage and steering. The extraction retains the previous function digest and scores.
