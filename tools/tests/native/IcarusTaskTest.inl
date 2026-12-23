@@ -491,6 +491,11 @@ static void TestScriptPresentation( ) {
 			offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
 			offset = AddCameraFixtureText( bytes, offset, values[ i ] );
 		}
+		if ( pass == 0 ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+			offset = AddCameraFixtureText( bytes, offset, "SET_MISSION_STATUS_SCREEN" );
+			offset = AddCameraFixtureText( bytes, offset, "false" );
+		}
 		icarusTranslation_t	 result;
 		icarusView_t		 view;
 		testFile_t			 file;
@@ -506,6 +511,9 @@ static void TestScriptPresentation( ) {
 			   "Script presentation translation failed" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( ( strstr( script, "owner.jkxSetDisplayText( \"SET_MISSION_STATUS_SCREEN\", \"\" )" ) != NULL ) ==
+				   ( pass == 0 ),
+			   "Outcast mission screen setter must ignore its operand" );
 		Check(
 			fixture.calls == 1 && strstr( script, "owner.jkxLoopSound( \"sound/jk2/jan_cue\"" ) &&
 				strstr( script, "owner.jkxLoopSound( \"\"" ) &&

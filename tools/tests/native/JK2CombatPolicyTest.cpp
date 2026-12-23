@@ -4357,6 +4357,8 @@ static_assert( jkx::FallCueMP( 26, true, true ) == jkx::fallCueMP_t::Splat );
 #include "M12GuiltTest.inl"
 #include "M12VictoryTest.inl"
 #include "M12QuotaTest.inl"
+#include "M13TravelTest.inl"
+#include "M13SelectionTest.inl"
 #include "M11ThreatTest.inl"
 #include "M11SkipTest.inl"
 #include "M11ScoreTest.inl"

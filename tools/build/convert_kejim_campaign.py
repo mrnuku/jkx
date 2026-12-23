@@ -474,7 +474,8 @@ def test_config_arguments(profile: Path, cinematics: bool) -> list[str]:
 
 def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path, label: str,
                command: list[str], timeout: int, *, cinematics: bool = False, visible: bool = False,
-               arena_mode: str | None = None, render_api: str | None = None) -> str:
+               arena_mode: str | None = None, render_api: str | None = None,
+               script_quits: bool = False) -> str:
     if render_api is None:
         render_api = os.environ.get("JKX_TEST_RENDER_API", "gl") if visible else "gl"
     engine_log = profile / "jkx/logs" / f"{label}.log"
@@ -521,7 +522,8 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
         config_arguments.extend(("+set", "r_useLightGrid", "1"))
     options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     with process_log.open("xb") as stream:
-        subprocess.run(arguments + path_commands + config_arguments + command + ["+quit"], cwd=runtime, stdout=stream,
+        subprocess.run(arguments + path_commands + config_arguments + command + ([] if script_quits else ["+quit"]),
+                       cwd=runtime, stdout=stream,
                        stderr=subprocess.STDOUT, timeout=timeout, check=True,
                        env={**os.environ, "ALSOFT_DRIVERS": "null"}, **options)
     process_text = process_log.read_text(encoding="utf-8", errors="replace")

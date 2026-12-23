@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WeaponStats.h"
+#include "MissionStats.h"
 #include "../jk3sp/weapon/Selection.h"
 
 namespace jkx {
@@ -125,6 +126,7 @@ static void UpdateWeaponTimeSP( idPlayer &player ) {
 }
 
 static void TransferMissionStatsSP( const idDict &source, idDict &destination, bool keep ) {
+	TransferCombatTotalsSP( source, destination, keep );
 	const char *prefixes[] = { "missionStats", "forceUsed_" };
 	for ( const char *prefix : prefixes ) {
 		for ( const idKeyValue *entry = source.MatchPrefix( prefix ); entry; entry = source.MatchPrefix( prefix, entry ) ) {

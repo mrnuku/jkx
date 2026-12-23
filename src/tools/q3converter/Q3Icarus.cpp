@@ -1662,6 +1662,11 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 field, AsciiEqual( text, "true" ) ? 1 : 0, taskBody ? " 0" : "" );
 		return true;
 	}
+	if ( !arena && !script.AcademySource( ) && AsciiEqual( field, "set_mission_status_screen" ) ) {
+		// The Outcast setter ignores its BOOL operand and always enables the next status screen.
+		idStr::snPrintf( line, sizeof( line ), "\towner.jkxSetDisplayText( \"SET_MISSION_STATUS_SCREEN\", \"\" );\n" );
+		return true;
+	}
 	if ( AsciiEqual( field, "set_timescale" ) ) {
 		if ( operand.type == TK_FLOAT && operand.length == 4 ) {
 			const uint32_t bits = ReadU32( operand.data );

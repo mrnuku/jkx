@@ -2,7 +2,9 @@
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../hud/ClassicHud.h"
 #include "../../weapon/WeaponIdentity.h"
+#include "../../sp/Inventory.h"
 #include "Campaign.h"
+#include "Loadout.h"
 
 namespace {
 enum page_t {
@@ -71,6 +73,14 @@ int ForceStatus( const idDict &state ) {
 }
 
 void SetPage( idDict &state, int page ) {
+	if ( page == MISSIONS ) {
+		state.Delete( "selection_power" );
+		state.Delete( "selection_weapons" );
+		state.Delete( "selection_removed" );
+		for ( int i = 0; i < 3; ++i ) {
+			state.Delete( va( "selection_slot%d", i ) );
+		}
+	}
 	state.SetInt( "selection_page", page );
 	state.SetBool( "selection_help", page == FORCE && state.GetInt( "selection_story" ) == 1 );
 	state.SetInt( "selection_cursor", page == FORCE && state.GetInt( "selection_power", "-1" ) >= 0 ? 8 : 0 );
@@ -151,6 +161,24 @@ const char *powerItems[]  = { "heal", "mindtrick", "protect", "absorb", "drain",
 const char *weaponItems[] = { "brifle", "disruptor", "bowcaster", "repeater", "demp",  "flechette", "concussion",
 							  "rocket", "thermal",	 "tripmine",  "detpack",  "saber", "bpistol" };
 
+jkx::loadoutJK3_t Loadout( const idDict &state ) {
+	jkx::loadoutJK3_t result;
+	if ( state.FindKey( "selection_slot0" ) ) {
+		for ( int i = 0; i < 3; ++i ) {
+			result.slots[ i ] = state.GetInt( va( "selection_slot%d", i ), "-1" );
+		}
+	} else {
+		// Older saves contain only the selected bits, displayed in weapon order.
+		const int bits = state.GetInt( "selection_weapons" );
+		for ( int i = 0; i < 11; ++i ) {
+			if ( bits & ( 1 << i ) ) {
+				result.Toggle( state.GetInt( "selection_story" ), i );
+			}
+		}
+	}
+	return result;
+}
+
 bool Hit( const idVec4 &r, int x, int y ) {
 	return x >= r.x && x < r.x + r.z && y >= r.y && y < r.y + r.w;
 }
@@ -200,14 +228,18 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y )
 			return page == WEAPONS ? 11 : 0;
 		}
 		if ( page == WEAPONS ) {
-			int guns = 0;
+			const jkx::loadoutJK3_t loadout = Loadout( state );
 			for ( int i = 0; i < 11; ++i ) {
+				if ( !jkx::LoadoutWeaponJK3( state.GetInt( "selection_story" ), i ) ) {
+					continue;
+				}
 				if ( Hit( layout.GetVec4( va( "weapon_%s_button", weaponItems[ i ] ) ), x, y ) ) {
 					return i;
 				}
-				if ( state.GetInt( "selection_weapons" ) & ( 1 << i ) ) {
-					const char *slot =
-						i < 8 ? va( "weapon_chosenweapon%d_button", ++guns ) : "weapon_chosenthrowweapon_button";
+				const int chosen = loadout.Slot( i );
+				if ( chosen >= 0 ) {
+					const char *slot = chosen < 2 ? va( "weapon_chosenweapon%d_button", chosen + 1 )
+												  : "weapon_chosenthrowweapon_button";
 					if ( Hit( layout.GetVec4( slot ), x, y ) ) {
 						return i;
 					}
@@ -280,7 +312,13 @@ void Confirm( idPlayer &player ) {
 	if ( !state.GetBool( "selection_return" ) ) {
 		const int	 power	 = state.GetInt( "selection_power", "-1" );
 		const int	 weapons = state.GetInt( "selection_weapons" );
-		unsigned int bits	 = 0;
+		const bool	 allocate = !state.GetInt( "selection_mandatory" ) && CanAllocate( state );
+		if ( !Loadout( state ).Complete( state.GetInt( "selection_story" ), weapons ) ||
+			 ( allocate ? power < 0 || power >= 8 || state.GetInt( powers[ power ].key ) >= 3 : power != -1 ) ) {
+			state.SetBool( "selection_failed", true );
+			return;
+		}
+		unsigned int bits = 0;
 		for ( int i = 0; i < 13; ++i ) {
 			if ( i >= 2 && !( weapons & ( 1 << ( i - 2 ) ) ) ) {
 				continue;
@@ -300,7 +338,7 @@ void Confirm( idPlayer &player ) {
 			}
 			bits |= 1u << slot;
 		}
-		if ( power >= 0 && power < 8 && state.GetInt( powers[ power ].key ) < 3 ) {
+		if ( allocate ) {
 			state.SetInt( powers[ power ].key, state.GetInt( powers[ power ].key ) + 1 );
 		}
 		state.SetInt( "selection_bits", bits );
@@ -309,6 +347,7 @@ void Confirm( idPlayer &player ) {
 	state.Set( "tiers_complete", state.GetString( "selection_complete" ) );
 	state.Set( "storyhead", state.GetString( "selection_head" ) );
 	state.SetInt( "weapon_menu", state.GetInt( "selection_mandatory" ) );
+	state.SetInt( "saber_menu", state.GetInt( "selection_saber_menu" ) );
 	state.SetBool( "selection_committed", true );
 	gameLocal.sessionCommand = idStr( "map jk3/" ) + map;
 }
@@ -350,8 +389,36 @@ void jkxCampaign::Store( const idDict &state, idDict &persistent ) {
 		return;
 	}
 	persistent.SetInt( "previous_weapon", -1 );
-	for ( const char *key : ammoKeys ) {
-		persistent.SetInt( key, 0 );
+	// UI_ClearInventory clears Raven holdables, not arbitrary Q4 inventory records.
+	// Profile changes are deferred until travel so Back and failed loads do not consume gear.
+	persistent.SetInt( "sentry_count", 0 );
+	persistent.SetInt( "seeker_count", 0 );
+	int		  kept	= 0;
+	const int count = persistent.GetInt( "items" );
+	for ( int i = 0; i < count; ++i ) {
+		const idStr prefix = va( "item_%d ", i );
+		idDict		item;
+		while ( const idKeyValue *entry = persistent.MatchPrefix( prefix ) ) {
+			const idStr key = entry->GetKey( );
+			item.Set( key.c_str( ) + prefix.Length( ), entry->GetValue( ) );
+			persistent.Delete( key );
+		}
+		if ( jkx::HoldableCounterSP( item, "" ) ) {
+			continue;
+		}
+		for ( int j = 0; j < item.GetNumKeyVals( ); ++j ) {
+			const idKeyValue &entry = *item.GetKeyVal( j );
+			persistent.Set( va( "item_%d %s", kept, entry.GetKey( ).c_str( ) ), entry.GetValue( ) );
+		}
+		++kept;
+	}
+	persistent.SetInt( "items", kept );
+	// UI_ClearWeapons resets ownership only. Deselecting clears that weapon's
+	// ammo unless the other slot uses it, so grant the remaining selections last.
+	for ( int i = 0; i < 11; ++i ) {
+		if ( state.GetInt( "selection_removed" ) & ( 1 << i ) ) {
+			persistent.SetInt( ammoKeys[ i ], 0 );
+		}
 	}
 	const int weapons = state.GetInt( "selection_weapons" );
 	for ( int i = 0; i < 11; ++i ) {
@@ -365,27 +432,27 @@ void jkxCampaign::RecordExit( idDict &state, const idDict &exit ) {
 	idStr map = gameLocal.GetMapName( );
 	map.StripPath( );
 	map.StripFileExtension( );
-	bool completed = false;
-	for ( const option_t &mission : missions ) {
-		if ( !map.Icmp( mission.key ) ) {
-			completed = Completed( state, map );
-			if ( !completed ) {
-				state.Set( "tiers_complete", idStr( state.GetString( "tiers_complete" ) ) + map + " " );
-			}
-			break;
-		}
-	}
 	const idStr story = exit.GetString( "tier_storyinfo" );
-	if ( story == "++" ) {
-		if ( !completed ) {
-			state.SetInt( "tier_storyinfo", state.GetInt( "tier_storyinfo" ) + 1 );
-		}
-	} else if ( !story.IsEmpty( ) ) {
-		state.SetInt( "tier_storyinfo", exit.GetInt( "tier_storyinfo" ) );
+	if ( !story.IsEmpty( ) ) {
+		state.Set( "storyhead", exit.GetString( "storyhead", map ) );
 	}
-	state.Set( "storyhead", exit.GetString( "storyhead", map ) );
+	const bool increment = !story.IsEmpty( ) && story[ 0 ] == '+';
+	const int  next		 = increment ? state.GetInt( "tier_storyinfo" ) + 1 : exit.GetInt( "tier_storyinfo" );
+	if ( next >= 0 ) {
+		const bool tier =
+			map.Length( ) >= 3 && map[ 0 ] == 't' && map[ 1 ] >= '1' && map[ 1 ] <= '3' && map[ 2 ] == '_';
+		const bool completed = tier && Completed( state, map );
+		if ( tier && !completed ) {
+			state.Set( "tiers_complete", idStr( state.GetString( "tiers_complete" ) ) + map + " " );
+		}
+		if ( !story.IsEmpty( ) && ( !increment || !completed ) ) {
+			state.SetInt( "tier_storyinfo", next );
+		}
+	}
 	state.SetInt( "weapon_menu", exit.GetInt( "weapon_menu" ) );
-	state.SetInt( "saber_menu", exit.GetInt( "saber_menu" ) );
+	if ( exit.FindKey( "saber_menu" ) ) {
+		state.SetInt( "saber_menu", exit.GetInt( "saber_menu" ) );
+	}
 }
 
 bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
@@ -414,6 +481,7 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 	state.Set( "selection_complete", pending.GetString( "tiers_complete" ) );
 	state.Set( "selection_head", pending.GetString( "storyhead" ) );
 	state.SetInt( "selection_mandatory", direct ? weaponMenu : 0 );
+	state.SetInt( "selection_saber_menu", pending.GetInt( "saber_menu" ) );
 	if ( direct ) {
 		state.Set( "selection_map", mandatory[ weaponMenu - 1 ] );
 	}
@@ -499,7 +567,11 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 						   move, accept, back, state.GetInt( "selection_weapons" ) );
 	}
 	if ( move ) {
-		state.SetInt( "selection_cursor", ( cursor + move + count ) % count );
+		int next = ( cursor + move + count ) % count;
+		while ( page == WEAPONS && next < 11 && !jkx::LoadoutWeaponJK3( state.GetInt( "selection_story" ), next ) ) {
+			next = ( next + move + count ) % count;
+		}
+		state.SetInt( "selection_cursor", next );
 		return true;
 	}
 	if ( page == ACKNOWLEDGMENT && ( back || accept ) ) {
@@ -557,19 +629,19 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 			state.SetInt( "selection_cursor", 8 );
 		}
 	} else if ( page == WEAPONS ) {
-		int bits = state.GetInt( "selection_weapons" );
-		int guns = 0;
-		for ( int i = 0; i < 8; ++i ) {
-			guns += ( bits >> i ) & 1;
-		}
+		const int		  story	  = state.GetInt( "selection_story" );
+		const int		  bits	  = state.GetInt( "selection_weapons" );
+		jkx::loadoutJK3_t loadout = Loadout( state );
 		if ( cursor == 11 ) {
-			if ( guns == 2 && ( bits & 0x700 ) ) {
+			if ( loadout.Complete( story, bits ) ) {
 				SetPage( state, CONFIRM );
 			}
-		} else if ( cursor >= 8 ) {
-			state.SetInt( "selection_weapons", ( bits & 255 ) | ( ( bits & ( 1 << cursor ) ) ? 0 : ( 1 << cursor ) ) );
-		} else if ( guns < 2 || ( bits & ( 1 << cursor ) ) ) {
+		} else if ( loadout.Toggle( story, cursor ) ) {
+			for ( int i = 0; i < 3; ++i ) {
+				state.SetInt( va( "selection_slot%d", i ), loadout.slots[ i ] );
+			}
 			state.SetInt( "selection_weapons", bits ^ ( 1 << cursor ) );
+			state.SetInt( "selection_removed", state.GetInt( "selection_removed" ) | ( bits & ( 1 << cursor ) ) );
 		}
 	} else if ( page == CONFIRM ) {
 		Confirm( player );
@@ -1069,20 +1141,20 @@ struct selectionView_t {
 		const bool	confirm	   = page == CONFIRM;
 		const int	bits	   = state.GetInt( "selection_weapons" );
 		const char *slots[]	   = { "weapon_chosenweapon1", "weapon_chosenweapon2", "weapon_chosenthrowweapon" };
-		int			guns	   = 0;
-		int			explosives = 0;
+		const jkx::loadoutJK3_t loadout	   = Loadout( state );
+		const int				story	   = state.GetInt( "selection_story" );
 		for ( int i = 0; i < 13; ++i ) {
+			if ( i < 11 && !jkx::LoadoutWeaponJK3( story, i ) ) {
+				continue;
+			}
 			const idStr key		 = idStr( "weapon_" ) + weaponItems[ i ];
 			const bool	selected = i >= 11 || ( bits & ( 1 << i ) );
 			const bool	focus	 = !confirm && i < 11 && cursor == i;
 			Item( key + "_hex_background", focus ? menuGold : selected ? colorGreen : menuDim );
 			Item( key + ( focus || selected ? "_icon_lit" : "_icon" ) );
 			if ( selected && i < 11 ) {
-				const int slot = i >= 8 ? 2 : guns++;
-				if ( i >= 8 ) {
-					++explosives;
-				}
-				if ( slot < 3 ) {
+				const int slot = loadout.Slot( i );
+				if ( slot >= 0 ) {
 					Item( idStr( slots[ slot ] ) + "_hex_background", colorGreen );
 					Picture( layout.GetVec4( idStr( slots[ slot ] ) + "_icon" ),
 							 layout.GetString( "pic_" + key + "_icon_lit" ) );
@@ -1098,7 +1170,7 @@ struct selectionView_t {
 		Item( "weapon_chosenblaster_hex_background", colorGreen );
 		Item( "weapon_chosen_sabericon" );
 		Item( "weapon_chosen_blastericon" );
-		const bool ready = guns == 2 && explosives == 1;
+		const bool ready = loadout.Complete( story, bits );
 		Label( layout.GetVec4( "weapon_choose_weapons_text" ),
 			   Localized( layout, ready ? "WEAPONSCHOSEN" : "CHOOSEWEAPONS" ), menuBlue );
 		if ( confirm ) {
