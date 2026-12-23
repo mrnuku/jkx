@@ -4231,6 +4231,8 @@ static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4
 #include "PasswordTest.inl"
 #include "AdmissionTest.inl"
 #include "UserInfoTest.inl"
+#include "G0DuelSettingsTest.inl"
+#include "G0LogSettingsTest.inl"
 #include "R0AdmissionTest.inl"
 #include "SnapshotOwnerTest.inl"
 #include "CampaignSnapshotTest.inl"
@@ -4258,7 +4260,7 @@ int main( ) {
 	if ( !CheckSnapshotOwnerMP( ) ) {
 		return 1;
 	}
-	if ( !CheckAdmissionMP( ) || !CheckUserInfoMP( ) || !CheckR0Admission( ) ) {
+	if ( !CheckAdmissionMP( ) || !CheckUserInfoMP( ) || !CheckClientInfoLogJK3MP( ) || !CheckR0Admission( ) ) {
 		return 1;
 	}
 	if ( !CheckCommandRandomMP( ) || !CheckSaberChains( ) || !CheckHiltAttackNames( ) ) {

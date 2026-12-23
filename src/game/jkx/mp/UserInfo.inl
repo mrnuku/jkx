@@ -1,7 +1,19 @@
 #include "UserInfo.h"
 #include "ForceLoadout.h"
+#include "../jk3mp/ClientInfoLog.h"
 
 namespace jkx {
+static idCVar g_logClientInfo( "g_logClientInfo", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							   "Log Academy server public player identity updates" );
+
+static void LogAcceptedInfoJK3MP( int slot, const idDict &info, const char *previous ) {
+	mpModLogLine_t line;
+	PublicClientInfoJK3MP( line, info, SiegeJK3MP( ) );
+	// OpenJK reports a repeated publication without repeating the identity.
+	common->Printf( "ClientUserinfoChanged: %d %s", slot,
+					previous && !idStr::Cmp( previous, line.text ) ? "<no change>\n" : line.text );
+}
+
 static idCVar g_userinfoValidate( "g_userinfoValidate", "25165823", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 								  "Academy multiplayer userinfo validation mask" );
 

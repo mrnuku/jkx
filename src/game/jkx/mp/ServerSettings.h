@@ -5,6 +5,8 @@ class idCVar;
 namespace jkx {
 extern idCVar g_doWarmup;
 extern idCVar g_warmup;
+extern idCVar g_allowHighPingDuelist;
+extern idCVar g_fraglimitVoteCorrection;
 
 // G_UpdateCvars coalesces every edit since the last frame into one notice,
 // even if the final value matches the previous sample. Map-latched settings

@@ -1334,3 +1334,7 @@ Vulkan conversion on the B580 produced source ordinals 14 for Imperial Labs, 16 
 ### G0 two-client rotation
 
 On the [G0 Vulkan build](jkx-systems-source-inventory.md#g0-two-client-arena-checks), set automatic rotation at startup, with explicit playlists and map picks disabled. A profile-only map database excluded unrelated maps. The eligible Team DM maps requested 8–16 players to distinguish Raven ordering from a player-count filter. Changing g_autoMapCycle mid-map left the forecast intact. Both clients followed FFA2 (16) to CTF1 (0) and back to FFA2, on the same connection. FFA Raven (14) restarted in place with two players. Server predictions matched actual advances. Evidence is under .tmp/jkx/foundations/<arena>/0-0-0/g0/. The CTF1 client logs warn about missing neutral flag strip images. This run exercised Team DM only. Game type votes and explicit playlist precedence need separate coverage.
+
+## G0 Academy Duel admission
+
+[Academy Duel settings](jkx-systems-source-inventory.md#g0-academy-duel-and-public-settings) apply to both queue promotion and human replacement. Skipped challengers keep their position. Power Duel, managed seats and bots retain separate admission. A native packed vote with an explicit limit overrides automatic correction.

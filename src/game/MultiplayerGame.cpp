@@ -14,9 +14,11 @@
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/ScoreRows.h"
+#include "jkx/mp/ServerSettings.h"
 #include "jkx/mp/TeamLocation.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
+#include "jkx/jk3mp/DuelSettings.h"
 #include "mp/match/MatchControlLocalization.h"
 #include "mp/Presets.h"
 #include "mp/match/MatchControlProjection.h"
@@ -14614,6 +14616,22 @@ void idMultiplayerGame::PlayerVote( int clientNum, playerVote_t vote ) {
 	playerState[ clientNum ].vote = vote;
 }
 
+static void CorrectDuelVoteLimit( const char *destination ) {
+	// Only the accepted mode change counts. A rejected arena or native
+	// fallback to DM must not silently alter the existing limit.
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 idStr::Icmp( si_gameType.GetString( ), destination ) != 0 ) {
+		return;
+	}
+	const int limit = si_fragLimit.GetInteger( );
+	const int corrected =
+		jkx::DuelVoteLimitJK3MP( jkx::g_fraglimitVoteCorrection.GetBool( ), gameLocal.gameType == GAME_DUEL,
+								 idStr::Icmp( destination, MPGameTypeName( GAME_DUEL ) ) == 0, limit );
+	if ( corrected != limit ) {
+		si_fragLimit.SetInteger( corrected );
+	}
+}
+
 /*
 ================
 idMultiplayerGame::ExecuteVote
@@ -14657,6 +14675,7 @@ void idMultiplayerGame::ExecuteVote( void ) {
 				si_map.SetString( arena );
 			}
 			cvarSystem->SetCVarString( "si_gametype", voteValue );
+			CorrectDuelVoteLimit( voteValue.c_str( ) );
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
 			break;
 		}
@@ -15961,6 +15980,10 @@ void idMultiplayerGame::ExecutePackedVote( void ) {
 			} else {
 				needRestart = true;
 			}
+		}
+		// Native packed votes can explicitly specify a limit alongside the mode.
+		if ( !( currentVoteData.m_fieldFlags & VOTEFLAG_FRAGLIMIT ) && ( !arena || arena[ 0 ] ) ) {
+			CorrectDuelVoteLimit( gameTypeString );
 		}
 	}
 	if ( 0 != ( currentVoteData.m_fieldFlags & VOTEFLAG_TIMELIMIT ) ) {

@@ -1238,3 +1238,11 @@ The same [Vulkan binaries](#g0-two-client-arena-checks) passed jkx_campaign_sett
 The first Academy accounting run sampled health before the E-11 bolt landed. Kejim also exposed intermittent head misses and a prior saber target taking Grip priority. The isolated jkx_foundations_sp.py fixture now starts without a prior lookEnemy, aims from the weapon at center mass through firing and samples the actual hit for up to 600 simulation milliseconds. It requires the hit before Grip. It does not test prior-target preference. The replay still uses the saved first deadline and allows a new random second interval.
 
 With --map-change, r5_jk2_bf340371 and r5_jk3_899211ec both recorded health 200 → 185 from the shot, then 185 → 179 from one Grip pulse before and after reload. The first pulse occurred at 12976 ms on Kejim Post and 26160 ms on Yavin1b in both branches. Both stations stopped at 12 remaining. The fresh Yavin1b and Pit players had 72/72 and 38/0 health/armor respectively and no stale channel or accounting state.
+
+## G0 Academy Duel and public settings
+
+Both G_UpdateCvars tables (85f5846 and d71d53e8, game/g_main.c) agree on the order of the 33 common notices. UpdateServerSettings walks that sequence with the title-only entries in place. The two-client fixture changes settings out of order and checks reception order. SP bypasses arena registration.
+
+Academy adds three settings. AddTournamentPlayer skips challengers at 999 ms or above when high ping is disabled. CheckVote adjusts the frag limit across the Duel family boundary. Unlike later OpenJK it leaves the time limit alone. ClientUserinfoChanged logs the accepted public projection on opt-in, following OpenJK's repeated-publication marker. Native server logging replaces the retail game log. Neither the raw client dictionary nor private session data is printed. The projection omits unavailable statistics.
+
+Check the ping boundary, re-entry after recovery, accepted votes in both directions, explicit packed limits and the escaped public projection. Compile and source review only until grouped qualification.
