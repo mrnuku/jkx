@@ -2945,7 +2945,7 @@ def arena_settings(args, jobs):
     commands.extend(f"set {name} {value}" for name, value in pending.items())
     commands.extend(["set d_saberSPStyleDamage 2", "set g_allowNPC 0", "set g_saberRealisticCombat 1",
                      "set g_saberLockRandomNess 5", "set g_mp_gravity 640", "set g_knockback 960",
-                     "set g_locationBasedDamage 0", "publishSI " + " ".join(pending),
+                     "set g_locationBasedDamage 0", "set g_stepSlideFix 0", "publishSI " + " ".join(pending),
                      "echo G0_PUBLISHED", "serverInfo", "rescanSI", "waitMsec 250",
                      "echo G0_RESCANNED", "serverInfo", "serverMapRestart", "waitMsec 1500",
                      "echo G0_RESTARTED", "serverInfo", "set g_mp_gravity 640", "waitMsec 500", "echo G0_DONE"])
@@ -2956,7 +2956,7 @@ def arena_settings(args, jobs):
     try:
         server, path = launch(args, "server", dict(initial, net_port=28990, net_serverDedicated=1,
                               sv_cheats=0, net_allowCheats=0, d_saberSPStyleDamage=1, si_pure=0,
-                              bot_minPlayers=0, si_warmup=1, si_minPlayers=3, si_mapCycle=arena),
+                              g_stepSlideFix=1, bot_minPlayers=0, si_warmup=1, si_minPlayers=3, si_mapCycle=arena),
                               ["+spawnServer", arena, "+exec", script.name])
         jobs.append(server)
         position_server_console(server, args.x)
@@ -2965,7 +2965,7 @@ def arena_settings(args, jobs):
         for name in ("d_saberSPStyleDamage", "g_allowNPC", "g_saberRealisticCombat", "g_saberLockRandomNess"):
             if f"{name} cannot be changed in multiplayer." not in text:
                 raise AssertionError(("Server cheat protection did not reject the override", name))
-        for name in ("g_mp_gravity", "g_knockback", "g_locationBasedDamage"):
+        for name in ("g_mp_gravity", "g_knockback", "g_locationBasedDamage", "g_stepSlideFix"):
             if f"{name} cannot be changed in multiplayer." in text:
                 raise AssertionError(("Host setting unexpectedly protected", name))
         stages = re.split(r"^G0_(?:START|PUBLISHED|RESCANNED|RESTARTED|DONE)\s*$", text, flags=re.M)
@@ -2979,7 +2979,7 @@ def arena_settings(args, jobs):
         probe = OUT / "client1/jkx/test_arena_peer.cfg"
         probe.parent.mkdir(parents=True, exist_ok=True)
         with probe.open("x", encoding="ascii") as output:
-            output.write("waitMsec 2500\necho G0_CLIENT\ng_mp_gravity\ng_knockback\necho G0_SYNCED\n")
+            output.write("waitMsec 2500\necho G0_CLIENT\ng_mp_gravity\ng_knockback\ng_stepSlideFix\necho G0_SYNCED\n")
         try:
             client, log = launch(args, "client1", dict(net_port=28991, ui_spectate="Play",
                                  net_allowCheats=0, sv_cheats=0, r_renderApi="vulkan",
@@ -2992,7 +2992,7 @@ def arena_settings(args, jobs):
                 if marker not in data:
                     raise AssertionError((arena, marker))
             peer = data.partition("G0_CLIENT")[2]
-            for name, value in (("g_mp_gravity", 640), ("g_knockback", 960)):
+            for name, value in (("g_mp_gravity", 640), ("g_knockback", 960), ("g_stepSlideFix", 0)):
                 if not re.search(rf'"{name}" is:"{value}(?:\.0+)?"', peer):
                     raise AssertionError((arena, name, peer[:300]))
         finally:

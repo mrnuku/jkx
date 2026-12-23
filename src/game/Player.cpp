@@ -27,6 +27,7 @@
 #include "jkx/sp/Roll.h"
 #include "jkx/sp/Commands.h"
 #include "jkx/sp/UserInfo.h"
+#include "jkx/sp/CampaignCvars.h"
 #include "jkx/sp/LookEnemy.h"
 #include "jkx/gamesys/Animation.h"
 #include "jkx/jk3sp/Movement.h"
@@ -143,12 +144,36 @@ static idCVar g_locationBasedDamage( "g_locationBasedDamage", "1", CVAR_GAME | C
 // damage multiplier and must never leak into a campaign or its saves.
 static idCVar campaignHandicap( "handicap", "100", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
 								"Jedi campaign maximum health (1-100)" );
+static bool	  explicitHandicap;
+
+void jkx::InitCampaignHandicap( bool configured ) {
+	// Registration marks even a new default as modified. Preserve a choice
+	// already supplied by the user, including an explicit full health cap.
+	explicitHandicap = configured;
+	campaignHandicap.ClearModified( );
+}
+
+void jkx::LeaveCampaignHandicap( ) {
+	// A console change just before map shutdown belongs to the next map.
+	if ( explicitHandicap ) {
+		campaignHandicap.SetModified( );
+	} else if ( !campaignHandicap.IsModified( ) ) {
+		campaignHandicap.SetInteger( 100 );
+		campaignHandicap.ClearModified( );
+	}
+}
 
 static idCVar cg_drawAmmoWarning( "cg_drawAmmoWarning", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 								  "Show the empty ammo warning on the classic campaign HUD" );
 
 static void CampaignUserInfo( idPlayer &player ) {
+	explicitHandicap = explicitHandicap || campaignHandicap.IsModified( );
+	if ( !explicitHandicap ) {
+		campaignHandicap.SetInteger( jkx::CampaignMenuHandicap( g_skill.Selected( ) ) );
+	}
 	const int maximum = jkx::CampaignHandicap( campaignHandicap.GetInteger( ) );
+	player.spawnArgs.SetInt( "campaign_skill_selection", g_skill.Selected( ) );
+	player.spawnArgs.SetBool( "campaign_explicit_handicap", explicitHandicap );
 	player.spawnArgs.SetInt( "campaign_handicap", campaignHandicap.GetInteger( ) );
 	player.spawnArgs.SetInt( "maxhealth", maximum );
 	player.inventory.maxHealth = maximum;
@@ -3777,6 +3802,8 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	// Academy and OpenJK save the local cvar. Restore it alongside the saved inventory,
 	// without refilling either health or armor on load.
 	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "campaign_handicap" ) ) {
+		explicitHandicap = spawnArgs.GetBool( "campaign_explicit_handicap", "1" );
+		spawnArgs.SetInt( "campaign_skill_selection", g_skill.Selected( ) );
 		campaignHandicap.SetInteger( spawnArgs.GetInt( "campaign_handicap" ) );
 		campaignHandicap.ClearModified( );
 	}
@@ -4688,7 +4715,7 @@ void idPlayer::SavePersistantInfo( void ) {
 	if ( played >= 0 ) {
 		playerInfo.SetInt( "openq4_playSeconds", played );
 	}
-	playerInfo.SetInt( "openq4_skill", g_skill.GetInteger() );
+	playerInfo.SetInt( "openq4_skill", g_skill.Selected( ) );
 	if ( IsJK2ForceWorld( ) ) {
 		for ( const idKeyValue *objective = spawnArgs.MatchPrefix( "obj_" ); objective != NULL;
 			  objective					  = spawnArgs.MatchPrefix( "obj_", objective ) ) {
@@ -15433,7 +15460,8 @@ void idPlayer::Think( void ) {
 		spawnArgs.Delete( "hiddenDist" );
 		spawnArgs.Delete( "hiddenDir" );
 	}
-	if ( IsJK2ForceWorld( ) && campaignHandicap.IsModified( ) ) {
+	if ( IsJK2ForceWorld( ) && ( campaignHandicap.IsModified( ) ||
+								 spawnArgs.GetInt( "campaign_skill_selection", "-1" ) != g_skill.Selected( ) ) ) {
 		// A live change updates the cap only. ClientSpawn owns refills.
 		CampaignUserInfo( *this );
 	}

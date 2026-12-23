@@ -5180,3 +5180,7 @@ Remote guard tests retain the emitter index across active blade samples and choo
 ### G0 speed scaling
 
 [Campaign base speed](jkx-systems-source-inventory.md#g0-campaign-base-speed) feeds ClientAlterSpeed before the integer spin, strike and retreat penalties. Academy hilt scaling still runs last.
+
+### G0 Academy damage limits
+
+[Campaign difficulty and Academy switches](jkx-systems-source-inventory.md#g0-campaign-difficulty-and-academy-switches) records the incoming and outgoing damage limits and their exceptions. These apply to Academy campaign attacks after the existing contact resolver.

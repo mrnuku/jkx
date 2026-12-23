@@ -46,6 +46,7 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_armBreakage", NULL, GAME_JK3 },
 										   { "g_debugMelee", NULL, GAME_JK3 },
 										   { "g_locationBasedDamage", NULL, GAME_JK3 },
+										   { "g_stepSlideFix", NULL, GAME_JK3 },
 										   { "g_noSpecMove", NULL, GAME_JK3 },
 										   { "g_powerDuelStartHealth", NULL, GAME_JK3 },
 										   { "g_powerDuelEndHealth", NULL, GAME_JK3 },
