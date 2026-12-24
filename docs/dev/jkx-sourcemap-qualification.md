@@ -415,3 +415,57 @@ Muted Vulkan runs used the staged runtime and isolated profiles on the secondary
 Still check the Galak antenna shield separately from impact ripples, environment
 and turbulent UVs, per-vertex distortion and trail appearance, Speed reload,
 mounted and immune targets, Jedi/Merc team joins and spectator packet loss.
+
+## X3 Force orders and mastery
+
+Seven responsibilities across eleven applicable variant outcomes. See
+[Holocrons](jkx-world-source-inventory.md#x3-holocron-lifecycle),
+[orders](jkx-mission-source-inventory.md#x3-scripted-force-orders),
+[throw receivers](jkx-force-source-inventory.md#x3-throw-receivers)
+and [presentation](jkx-presentation-source-inventory.md#x3-mastery-and-combat-cameras).
+The 51 new targets include support for the separately registered Academy rank
+setter. The existing D6 possession implementation earns no additional mode credit.
+
+- LLVM 23.1.7 Release. Thirteen fresh resolver diagnostics returned no errors.
+  Native combat policy, Raven text, BSP, archive material and saber sweep
+  checks passed. The H22 fixture originally assumed an unrestricted Outcast
+  allocation panel despite a partial mask. The revised assertions check both
+  masked and unrestricted focus traversal. The Galak conversion emitted
+  antenna_effect at SG_tag and the two-stage irid_shield material.
+- Staged Vulkan tests used the linked and installed module with SHA-256
+  `C3B5A3C715A3958CCCFE8955B0E349C9B9923FAF7D00CE49E5D2AC12F5A2C874`
+  before a whitespace-only adjustment to Player.cpp. With an isolated muted
+  720p profile on the secondary display, `jkx_script_throw.py` measured no
+  displacement for Fake Push or cancellation, +22.39 for Push and -46.93 for
+  Pull. Yavin1b `jkx_yavin_exit.py` passed both pull and puzzle, including
+  the separate switch animation check.
+- The first three-client attempt inherited a two-second inactivity timeout
+  from an earlier stale-command test. Slot 1 joined at 38,544 ms and returned
+  to spectator at 40,672 ms. Reset the isolated server timeout for H26.
+  On the retry, `jkx_match_presentation.py --title both --force-presets`
+  passed on FFA Raven and FFA2. Both rank-six editors selected light Defender
+  and dark Blademaster and returned to the exact original Custom string.
+  Each third client followed slot 0, returned to play and reconnected.
+  The HUD fixture matched 14 Outcast and eight Academy samples. Changing
+  mastery during an open menu and manual first-join prompts remain separate
+  from these auto-join checks.
+- A final staged-diff indentation change left the vehicle camera block
+  fingerprint unchanged in the fresh resolver query. The rebuilt linked
+  and staged DLLs matched at SHA-256
+  `A4EBE356AE7F1248EBC97A617B19D54C534A1F5E2214FC611E5C8CE62AE1AF65`.
+  Pit showed the curved shield during its initial build. Galak's combat
+  scan still acquired Kyle after the passive command and reflected repeater
+  shots altered health between probes. With Kyle untargetable the original
+  and reloaded recharge both showed 999 then 999. Breaking the generator
+  yielded 973 then 972. Keep the fixture's health and contact checks separate
+  from the appearance check.
+  The old grazing position missed with Galak stationary. Sweeps relative to
+  SG found two adjacent antenna-only contacts. At (-96, -36, -25) the complete
+  `saber_contact_runtime.py --galak-shield` rerun returned 957 then 956
+  with only torso_antenna, and 937 then 936 for the separate mixed-contact
+  case. The intact shield deflected the thrown saber at 1,000 health.
+  Exposure allowed damage. No collision geometry or damage thresholds changed.
+
+Remaining live coverage includes Holocron eviction and fall reset in an enabled
+arena, vehicle subject handoff and removal, pending order reload, manual rank
+offers and exact visual comparison against retail.

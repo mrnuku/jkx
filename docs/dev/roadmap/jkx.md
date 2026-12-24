@@ -711,8 +711,9 @@ Revisit the open scheduler paths as their primitive and actor inputs become avai
 **X2.1, Equip, strike and deflect** reviewed 15 outcomes across nine responsibilities. Fourteen advanced at source. See [equipment checks](../jkx-sourcemap-qualification.md#x2-equipment-checks). Academy SP `presentation.hilt-choice` stays partial pending the campaign UI entry point. Check that `UI_ResetSaberCvars` on new character creation restores `single_1` with an empty offhand and leaves loaded characters alone.
 
 X3 casting and feedback advanced 20 variant outcomes including the recovered Outcast SP Speed trail. See [X3 Force checks](../jkx-sourcemap-qualification.md#x3-force-checks).
-Continue X3 with presentation.force-rank-event, presentation.force-presets, presentation.matrix-trail, world.holocron, mission.power-limits and mission.forced-pull.
-For presentation.powerup-body the presentation owner still needs to compare Galak’s continuous curved shield at the antenna joint with its separate impact ripple. Return to the X2.1 reset when character creation is available.
+The [remaining X3 batch](../jkx-sourcemap-qualification.md#x3-force-orders-and-mastery) covered eleven outcomes, including the D6 Holocron lifecycle reconciliation. Runtime verification remains independent of implementation.
+Next take X4.1, Bind actors and replay poses, starting with player.humanoid-binding and player.network-animation.
+Return to the X2.1 reset when character creation is available.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
 
@@ -727,14 +728,14 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-462 responsibilities have 949 partial, missing or open variant outcomes in 46 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+455 responsibilities have 938 partial, missing or open variant outcomes in 45 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | X0 Item feedback | 1 | 5 | 2 | 1 | 4 | 2 | 0 |
 | X1 Weapon presentation | 3 | 23 | 18 | 17 | 21 | 19 | 0 |
 | X2 Saber presentation | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
-| X3 Force presentation | 1 | 7 | 2 | 3 | 3 | 3 | 0 |
+| X3 Force presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | X4 Character feedback | 4 | 37 | 16 | 13 | 18 | 32 | 0 |
 | X5 Speech and communication | 3 | 33 | 18 | 2 | 22 | 28 | 0 |
 | X6 Campaign interface | 7 | 52 | 40 | 41 | 43 | 45 | 0 |
@@ -752,7 +753,6 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X1.2 | Trace particle and beam geometry | 26 | **presentation** effect-cylinder, effect-electricity, effect-light, effect-oriented-particle, effect-tail, effect-flash, effect-polygon, target-beam |
 | X1.3 | Aim, charge and release | 15 | **presentation** weapon-pose, reticle, crosshair-choice, zoom-mask, rocket-lock |
 | X2.1 | Equip, strike and deflect | 1 | **presentation** hilt-choice |
-| X3.1 | Select and activate powers | 11 | **presentation** force-rank-event, force-presets, powerup-body, matrix-trail · **world** holocron · **mission** power-limits, forced-pull |
 | X4.1 | Bind actors and replay poses | 19 | **player** humanoid-binding, network-animation, network-pose, channel-holds, animation-timescale · **presentation** deferred-models, actor-lerp, pose-aim, server-bone-pose · **npc** model-overrides |
 | X4.2 | Bind actors and replay poses | 10 | **player** pose-bounds, paired-holds · **presentation** model-axis · **systems** npc-client-storage · **network** skeletal-trace · **npc** random-appearance |
 | X4.3 | Dispatch events and animation cues | 25 | **presentation** entity-events, client-notetrack, animation-cues, player-events, actor-face, actor-shadow · **npc** animation-events · **player** collision-impact, hazard-loop |
@@ -782,7 +782,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X8.9 | Deploy sentries and seekers | 24 | **npc** interrogator, interrogator-death, sentry-pursuit, specialist-seeker-ai, seeker-acquisition, seeker-pain, portable-target, flying-sentry, flying-sentry-use, seeker-fire · **weapon** seeker |
 | X8.10 | Wake and pursue creatures | 19 | **npc** creature-profile, specialist-howler, specialist-mine-monster, mine-monster-patrol, howler-patrol, howler-pursuit, howler-leap, howler-sonic, specialist-sand-creature, mine-monster-pain, howler-pain |
 | X8.11 | Capture and release victims | 21 | **npc** specialist-wampa, server-wampa-combat, wampa-pursuit, specialist-rancor, rancor-pursuit, wampa-contact, rancor-contact, rancor-breakable, specialist-mutant, wampa-pain, rancor-pain · **player** monster-capture |
-| X9.1 | Track and approach opponents | 18 | **jedi** spawn, ambush-watch, ambush-drop, follow, hunt, distance, patrol, strafe, facing, erosion, idle, enemy-motion, cone |
+| X9.1 | Track and approach opponents | 18 | **jedi** spawn, ambush-watch, ambush-drop, follow, hunt, distance, patrol, strafe, erosion, idle, facing, enemy-motion, cone |
 | X9.2 | React and counter | 21 | **jedi** combat-order, attack, power-choice, block-choice, evade, busy, flip-clearance, dodge, support-jump, resistance-cue · **player** force-jump, speed-modifiers |
 | X9.3 | Resolve boss phases | 24 | **jedi** cloak, shadow-assets, sith-recharge, scepter-beam-start, scepter-slam, scepter-contact, special-phase, destroyer · **presentation** kothos-beam · **npc** galak, galak-movement, galak-laser, galak-dying, galak-gloat |
 | X10.1 | Approach, board and transfer control | 18 | **vehicle** profile, spawn-activation, boarding, rider-pose, ejection, transfer, oriented-hull · **presentation** mounted-camera · **npc** animal-herd, walker-pursuit |

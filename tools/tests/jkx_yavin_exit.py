@@ -338,7 +338,7 @@ void pull() {
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                          780, cinematics=args.mode != "pull", visible=True,
-                         render_api="vulkan" if args.delay_landing or args.mode in ("patrol", "pull") else "gl")
+                         render_api="vulkan" if args.delay_landing or args.mode in ("patrol", "pull", "puzzle") else "gl")
         print(PROFILE / f"jkx/logs/{label}.log")
         verify(args.mode, log)
         if args.delay_landing:

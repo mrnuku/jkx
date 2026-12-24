@@ -18,6 +18,20 @@ ARENAS = {"jk2": "jk2/ffa_raven", "jk3": "jk3/ffa2"}
 ROLES = ("server", "client1", "client2", "client3")
 REPORT = "openq4_reportMPState"
 IMPAIRMENT = {"net_forceLatency": 100, "net_forceJitter": 20, "net_forceDrop": 5}
+CUSTOM = "010000000000000111"
+
+
+def verify_presets(data):
+    # forcePreset without arguments reports the pending editor build. Rank six
+    # leaves 75 points, drops team powers in FFA and trims each stock file.
+    sample = data.partition("H26_PRESETS_BEGIN")[2].partition("H26_PRESETS_END")[0]
+    drafts = re.findall(r"forcePreset .*?\(forcepowers ([0-7]-[12]-[0-3]{18})\)", sample)
+    expected = [f"6-1-{CUSTOM}", "6-1-230300000330003200", "6-2-012330000000000333", f"6-1-{CUSTOM}"]
+    if "H26_PRESETS_END" not in data or drafts != expected:
+        raise RuntimeError(f"Unexpected Custom, defender, blademaster, Custom sequence: {drafts}")
+    if "light/defender" not in sample or "dark/blademaster" not in sample:
+        raise RuntimeError("Missing stock Force configurations")
+    print("Force drafts", drafts, flush=True)
 
 
 def check_dials(captures):
@@ -105,6 +119,8 @@ def verify(name, data, host, arena, folder, captures):
     check_dials(captures)
     if "lag1" in captures:
         verify_impairment(sample, captures)
+    if "defender" in captures:
+        verify_presets(data)
     print("PASS", arena, folder, flush=True)
 
 
@@ -150,7 +166,11 @@ def run(args, title, stamp):
         def wait(role, token):
             net.wait(jobs[role], logs[role], token, timeout=420, server=jobs["server"])
 
+        # The stale-command fixture uses the same isolated server profile
+        # and can leave a two-second timeout archived. Use the arena default
+        # while clients load the HUD and warm up their first Vulkan frames.
         server = cfg("server", "host", [
+            "reset g_timeouttospec", "g_timeouttospec", "set g_inactivity 0",
             "set si_minPlayers 2", "set si_maxPlayers 4", "set si_warmup 1", "set si_useReady 0",
             "set si_countDown 4", "set g_doWarmup 0", "set si_jkRules 0", "set si_powerDuel 0",
             "set si_pure 0", "set si_spectators 1", "set si_timeLimit 0", "set si_fragLimit 20",
@@ -172,9 +192,15 @@ def run(args, title, stamp):
             measure = ["waitMsec 2100", shot("lag1"), "waitMsec 2100", shot("lag2"), "netImpairment"]
             disable = [f"set {key} 0" for key in IMPAIRMENT]
             disable.extend(["set cg_lagometer 0", "waitMsec 1000"])
+        presets = []
+        if args.force_presets:
+            presets = ["echo H26_PRESETS_BEGIN", "forcePreset", "forcePreset load defender",
+                       "waitMsec 350", "forcePreset", shot("defender"), "wait 6",
+                       "forcePreset load blademaster", "waitMsec 350", "forcePreset", shot("blademaster"),
+                       "wait 6", "forcePreset custom", "forcePreset", "echo H26_PRESETS_END"]
         observer = cfg("client3", "sample", [
             "waitMsec 1500", "team free", "waitMsec 5500", "forceMenu open", "waitMsec 1600", shot("menu"),
-            "wait 6", "forceMenu commit", *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
+            "wait 6", *presets, "forceMenu commit", *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
             "waitMsec 2200", shot("hud"), *measure,
             "wait 4", "testScoreboard 4200", "waitMsec 1800", shot("board"), "wait 5", "testScoreboard 1",
             "waitMsec 1500", "echo H26_CLOSE", f"exec {gate}"])
@@ -188,7 +214,11 @@ def run(args, title, stamp):
             "team free", "waitMsec 6500", REPORT, "echo H26_RETURN", "waitMsec 2300", shot("returned"),
             "wait 6", *disable, f"set g_autoExecAfterMapLoad {rejoined}", "reconnect"])
         try:
-            launch("server", dict(net_port=28990, net_serverDedicated=1), ["+exec", server])
+            host = dict(net_port=28990, net_serverDedicated=1)
+            if args.force_presets:
+                host.update(g_maxForceRank=6, g_forceBasedTeams=0, g_weaponDisable=0, g_forcePowerDisable=0,
+                            g_jediVmerc=0)
+            launch("server", host, ["+exec", server])
             net.position_server_console(jobs["server"], args.x)
             wait("server", "Server spawned on port 28990")
             wait("server", " entities spawned, ")
@@ -202,6 +232,8 @@ def run(args, title, stamp):
                                 ui_hudScale=1, con_notifyTime=0, r_useLightGrid=1, sys_lang="english",
                                 win_xpos=args.x + 120 * slot, win_ypos=60 + 65 * slot,
                                 g_autoExecAfterMapLoad=startup, g_autoExecAfterMapLoadDelayMs=500)
+                if args.force_presets:
+                    settings["forcepowers"] = f"7-1-{CUSTOM}"
                 if args.impaired and slot == 2:
                     settings["net_forceSeed"] = 40708
                 launch(role, settings, ["+connect", "127.0.0.1:28990"])
@@ -238,7 +270,9 @@ if __name__ == "__main__":
                         help="Check the Classic lagometer with 100 ms delay, 20 ms jitter and 5%% loss on client3")
     parser.add_argument("--follow-free", action="store_true",
                         help="Leave follow explicitly before team free instead of returning directly from follow")
-    parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
+    parser.add_argument("--force-presets", action="store_true",
+                        help="Check rank-six legalization and restoration of a custom Force draft")
+    parser.set_defaults(lock=None, hud=None, hud_arena=False, trick=None, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()
     options.q4 = options.q4.resolve(strict=True)
