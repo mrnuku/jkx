@@ -12,6 +12,18 @@
 #include "ScorePlums.h"
 #include "ObjectiveMarkerLayout.h"
 #include "../gamesys/HudPrimitives.h"
+#include "../jkx/mp/ScoreFeedback.h"
+
+// Both games register a client switch, but AddScore disables the server
+// producer. Let players explicitly opt into native Q4 score events.
+static idCVar cg_scorePlums( "cg_scorePlums", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							 "Enable floating arena score numbers" );
+
+static bool ArenaPlumsMP( ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
+}
+
 
 /*
 ===============================================================================
@@ -157,6 +169,7 @@ rvScorePlums::Clear
 void rvScorePlums::Clear( void ) {
 	memset( plums, 0, sizeof( plums ) );
 	nextPlum = 0;
+	lastPlumZ = 0;
 }
 
 /*
@@ -174,6 +187,23 @@ void rvScorePlums::Add( const idVec3 &origin, int score ) {
 	// Multiplayer only: the unified game module links this in both modes,
 	// so every entry point carries its own gate.
 	if ( !gameLocal.isMultiplayer || score == 0 || !hud_scorePlums.GetBool() ) {
+		return;
+	}
+
+	if ( ArenaPlumsMP( ) ) {
+		if ( !cg_scorePlums.GetBool( ) ) {
+			return;
+		}
+		plum			= &plums[ nextPlum ];
+		nextPlum		= ( nextPlum + 1 ) % MAX_PLUMS;
+		plum->startTime = Max( gameLocal.time, 1 );
+		plum->origin	= origin;
+		// Raven compares raw Z against the previous award, even far away.
+		plum->origin.z = jkx::PlumHeightMP( origin.z, lastPlumZ );
+		lastPlumZ	   = origin.z;
+		const int tint = jkx::PlumColorMP( score );
+		plum->color.Set( ( tint >> 16 ) / 255.f, ( ( tint >> 8 ) & 255 ) / 255.f, ( tint & 255 ) / 255.f, 1 );
+		idStr::snPrintf( plum->text, sizeof( plum->text ), "%d", score );
 		return;
 	}
 
@@ -270,6 +300,10 @@ void rvScorePlums::Draw( const renderView_t *view ) {
 		return;
 	}
 
+	const bool arena = ArenaPlumsMP( );
+	if ( arena && !cg_scorePlums.GetBool( ) ) {
+		return;
+	}
 	if ( charSetMaterial == NULL ) {
 		charSetMaterial = declManager->FindMaterial( "fonts/english/bigchars" );
 	}
@@ -313,6 +347,15 @@ void rvScorePlums::Draw( const renderView_t *view ) {
 		life = ( PLUM_DURATION - elapsed ) / static_cast<float>( PLUM_DURATION );
 		worldOrigin = plum->origin;
 		worldOrigin.z += ( PLUM_BASE_Z_OFFSET + PLUM_RISE_DISTANCE ) - life * PLUM_RISE_DISTANCE;
+		if ( arena ) {
+			idVec3 left = ( traceOrigin - worldOrigin ).Cross( idVec3( 0, 0, 1 ) );
+			left.Normalize( );
+			worldOrigin += left * ( -10.f + 20.f * idMath::Sin( life * idMath::TWO_PI ) );
+			if ( ( worldOrigin - traceOrigin ).LengthSqr( ) < 400 ) {
+				plum->startTime = 0;
+				continue;
+			}
+		}
 
 		if ( projection == SCOREPLUM_PROJECT_HUD ) {
 			const idVec3 delta = worldOrigin - hud.origin;
@@ -359,6 +402,21 @@ void rvScorePlums::Draw( const renderView_t *view ) {
 		alpha = 1.0f;
 		if ( life < PLUM_FADE_LIFE ) {
 			alpha = idMath::ClampFloat( 0.0f, 1.0f, life / PLUM_FADE_LIFE );
+		}
+
+		if ( arena ) {
+			const float size = ( 8.f / denom ) * SCREEN_HEIGHT;
+			const char *root = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? "jk3" : "jk2";
+			color			 = plum->color;
+			color.w			 = alpha;
+			const int count	 = idStr::Length( plum->text );
+			for ( int index = 0; index < count; ++index ) {
+				const int		  digit = plum->text[ index ] == '-' ? 10 : plum->text[ index ] - '0';
+				const idMaterial *image = declManager->FindMaterial( va( "%s/hud/plum%d", root, digit ) );
+				presentation.Rect( x + size * ( index - 0.5f * count - 0.5f ), y - size * 0.5f, size, size, color,
+								   image, idVec4( 0, 0, 1, 1 ), true );
+			}
+			continue;
 		}
 
 		const float shadowOffset = Max( 1.0f, charHeight * PLUM_SHADOW_RATIO );

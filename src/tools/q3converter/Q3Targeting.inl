@@ -43,7 +43,9 @@ static bool ExportTargeting( assetSet_t &assets ) {
 		}
 		materials += " } }\n";
 	}
-	static const char *const common[]  = { "2d/binmask.tga",
+	static const char *const common[]  = { "2d/lag.jpg",
+										   "menus/menu_buttonback.jpg",
+										   "2d/binmask.tga",
 										   "2d/bincircle.jpg",
 										   "2d/binsidearrow.jpg",
 										   "2d/bintoptri.jpg",
@@ -88,7 +90,7 @@ static bool ExportTargeting( assetSet_t &assets ) {
 										   "hud/mpi_dklight.jpg",
 										   "hud/mpi_fboon.jpg" };
 	static const char *const jedi[]	   = { "hud/useablehint.tga", "hud/useablehint_circle.tga", "mp/voice_icon.tga",
-										   "mp/pduel_icon_double.tga" };
+										   "mp/pduel_icon_lone.tga", "mp/pduel_icon_double.tga" };
 	for ( int group = 0; group < 2; ++group ) {
 		const char *const *list	 = !group ? common : academy ? jedi : outcast;
 		const int		   count = int( ( !group	? sizeof( common )

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def check_languages(game):
     """Resolve keys without the engine's English fallback and detect collisions."""
     content = Path(__file__).resolve().parents[2] / "content/jkx"
-    expected = {"#str_981129", "#str_981130", "#str_981131"}
+    expected = {f"#str_981{i}" for i in range(129, 139)}
     expected.update(f"#str_{90067100 + index}" for index in range(26))
     expected.update(f"#str_{91130400 + index}" for index in range(3))
     for stem in ("classic_datapad_text", "jk3_classic", "jk3_moves", "presentation", "jk3_presentation"):
@@ -88,14 +88,26 @@ def check_text(batch, title):
                 raise ValueError(f"Invalid metrics for {font} glyph {letter}")
     entries = dict(re.findall(r'"(\w+)" "(#str_\d+)"', defs))
     expected = {key for name, key in entries.items() if not name.startswith("siege_")}
-    if len(expected) != (66 if title == "jk2" else 234):
+    if len(expected) != (192 if title == "jk2" else 234):
         raise ValueError(f"Check {title} server catalog")
     for language in ("english", "french", "german", "spanish"):
         path = batch / f"strings/{language}_{title}mp_server.lang"
         found = re.findall(rb'"(#str_\d+)"', path.read_bytes())
         required = expected.copy()
-        if title == "jk2" and language == "german":
-            required.discard(entries["SVINGAME_VERSUS"])
+        # Empty retail strip entries use the English catalog. Keep the exception
+        # list exact so dropping a real translation still fails validation.
+        if title == "jk2" and language != "english":
+            omitted = {"MASTERY2", "MASTERY3"}
+            if language == "french":
+                omitted.add("LEADER")
+            else:
+                omitted.update(("SKILL2", "SKILL3"))
+            if language == "german":
+                required.remove(entries["SVINGAME_VERSUS"])
+                omitted.update(("DUELING", "W_L", "READY", "WAITING_FOR_PLAYERS"))
+            if language == "spanish":
+                omitted.add("SERVER_FILTERS")
+            required.difference_update(entries[f"INGAMETEXT_{name}"] for name in omitted)
         if set(item.decode() for item in found) != required or len(found) != len(required):
             raise ValueError(f"Check missing or duplicate references in {path}")
     print(f"Verified {title} font metrics and {len(expected)} server references")
@@ -247,6 +259,21 @@ def check_media(game):
         targets = (game / f"materials/{title}/targeting.mtr").read_text()
         names = re.findall(rf"^{title}/classic/(\w+)$", targets, re.M)
         required = {"lock", "wedge", "binmask", "crop_charge", "zoomwindow", "force_swirl", "c_zero", "c_nine"}
+        required.update(("lag", "menu_buttonback"))
+        if title == "jk3":
+            required.update(("pduel_icon_double", "pduel_icon_lone"))
+        portraits = (game / f"def/{title}mp_portraits.def").read_text()
+        sheet = (game / f"materials/{title}/portraits.mtr").read_text()
+        portrait_names = re.findall(rf"^({title}/portraits/\S+)$", sheet, re.M)
+        bindings = re.findall(rf'"({title}/portraits/\S+)"', portraits)
+        if not portrait_names or len(set(portrait_names)) != len(portrait_names) or sorted(portrait_names) != sorted(bindings):
+            raise ValueError(f"Check {title} scoreboard portraits")
+        for image in re.findall(r"^map (textures/\S+)", sheet, re.M):
+            if not (game / image).is_file():
+                raise FileNotFoundError(image)
+        for digit in range(11):
+            if not (game / f"textures/{title}/hud/plum{digit}.tga").is_file():
+                raise ValueError(f"Missing {title} score glyph {digit}")
         if not required.issubset(names) or len(names) != len(set(names)) or re.search(r"^map\s*$", targets, re.M):
             raise ValueError(f"Check {title} targeting shaders")
         sounds = (game / f"sound/{title}_targeting.sndshd").read_text()

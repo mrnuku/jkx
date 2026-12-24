@@ -5,6 +5,7 @@
 #include "jkx/ai/NPC.h"
 #include "jkx/ai/Replica.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/hud/Lagometer.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/mp/AddressFilter.h"
 #include "jkx/mp/ArenaChat.h"
@@ -127,6 +128,7 @@ void idGameLocal::InitAsyncNetwork( void ) {
 	localClientNum = 0; // on a listen server SetLocalUser will set this right
 	realClientTime = 0;
 	clientSnapshotTime = 0;
+	jkx::LagometerMP( ) = jkx::lagometer_t( );
 	clientSnapshotFrame = -1;
 	isNewFrame = true;
 	clientReplayTics = 0;
@@ -2948,6 +2950,11 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 		common->Warning( "ClientReadSnapshot: truncated game state" );
 		freePendingSnapshot();
 		return false;
+	}
+
+	if ( clientNum >= 0 && clientNum < MAX_CLIENTS && !isServer && GetDemoState( ) != DEMO_PLAYING &&
+		 ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+		jkx::LagometerMP( ).Snapshot( snapshotSequence, gameTime, mpGame.GetClientPing( clientNum ) );
 	}
 
 	// Publish the validated snapshot to the client history

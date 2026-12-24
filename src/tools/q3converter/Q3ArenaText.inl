@@ -65,8 +65,8 @@ static bool WriteArenaTextTable( const idStr &title, const char *language, const
 					   output.Length( ) );
 }
 
-static bool ServerStringsJK2( assetSet_t &assets, idStr &defs ) {
-	const char		*source = "strip/mp_svgame.sp";
+static bool ReadServerStringsJK2( assetSet_t &assets, const char *source, const char *prefix, idStr &defs,
+								  idStr *tables ) {
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 1024u * 1024u ) ) {
@@ -84,7 +84,7 @@ static bool ServerStringsJK2( assetSet_t &assets, idStr &defs ) {
 		idLexer		lexer( line, pos - start - 1, source, LEXFL_ONLYSTRINGS | LEXFL_NOFATALERRORS );
 		idToken		key;
 		idToken		name;
-		if ( lexer.ReadToken( &key ) && key == "REFERENCE" && lexer.ReadToken( &name ) && name.Icmp( "SVINGAME" ) ) {
+		if ( lexer.ReadToken( &key ) && key == "REFERENCE" && lexer.ReadToken( &name ) && name.Icmp( prefix ) ) {
 			if ( names.Num( ) >= 256 ||
 				 strspn( name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789" ) !=
 					 size_t( name.Length( ) ) ) {
@@ -103,17 +103,31 @@ static bool ServerStringsJK2( assetSet_t &assets, idStr &defs ) {
 		return false;
 	}
 	for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
-		idStr table = "{\n";
+		idStr &table = tables[ language ];
 		for ( int i = 0; i < names.Num( ); ++i ) {
 			const jk2ObjectiveText_t &entry = entries[ i ];
 			if ( !language ) {
-				defs += va( "\"SVINGAME_%s\" \"#str_%d\"\n", names[ i ].c_str( ), entry.stringId );
+				defs += va( "\"%s_%s\" \"#str_%d\"\n", prefix, names[ i ].c_str( ), entry.stringId );
 			}
 			if ( !entry.texts[ language ].IsEmpty( ) ) {
 				AppendJK2ObjectiveString( table, entry.stringId, entry.texts[ language ] );
 			}
 		}
-		if ( !WriteArenaTextTable( "jk2", jk2ObjectiveLanguages[ language ].language, table ) ) {
+	}
+	return true;
+}
+
+static bool ServerStringsJK2( assetSet_t &assets, idStr &defs ) {
+	idStr tables[ jk2ObjectiveLanguageCount ];
+	for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
+		tables[ language ] = "{\n";
+	}
+	if ( !ReadServerStringsJK2( assets, "strip/mp_svgame.sp", "SVINGAME", defs, tables ) ||
+		 !ReadServerStringsJK2( assets, "strip/mp_ingame.sp", "INGAMETEXT", defs, tables ) ) {
+		return false;
+	}
+	for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
+		if ( !WriteArenaTextTable( "jk2", jk2ObjectiveLanguages[ language ].language, tables[ language ] ) ) {
 			return false;
 		}
 	}
@@ -173,6 +187,21 @@ static void ExportArenaText( const char *base ) {
 		 !ArenaFont( assets, root, "ocr_a", defs, materials ) ) {
 		common->Warning( "jkxQ3Convert: incomplete arena font data" );
 		return;
+	}
+	// CG_AddScorePlum uses the full-size number set, including minus at index ten.
+	const char *numbers[] = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "minus" };
+	for ( int i = 0; i < 11; ++i ) {
+		const idStr		 material = root + va( "/plum%d", i );
+		const idStr		 image	  = "textures/" + material + ".tga";
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		if ( !assets.Find( va( "gfx/2d/numbers/%s.tga", numbers[ i ] ), ref ) ||
+			 !assets.Read( ref, bytes, 1024u * 1024u ) || !WriteAsset( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: missing arena digit %s", numbers[ i ] );
+			return;
+		}
+		materials +=
+			material + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + image + "\nclamp\nvertexColor\n}\n}\n";
 	}
 	defs += "entityDef " + root + "/server\n{\n";
 	if ( !( outputNamespace.academy ? ServerStringsJK3( assets, defs ) : ServerStringsJK2( assets, defs ) ) ) {

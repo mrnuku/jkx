@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Classic multiplayer now uses the original scoreboard layout, duel portraits and spectator prompts. Refresh the Classic HUD and arena text assets for each installed game. Enable the network graph with `cg_lagometer 1` or the campaign clock with `cg_drawTimer 1`.
+
 - Classic separates objective and Force updates, shows Outcast mission statistics on eligible transitions and restores campaign failure messages and closing credits. Refresh the Classic HUD assets for each installed game. Use `cg_simpleItems 1` for pickup icons where available.
 
 - Classic restores rotating disruptor sights, binocular markings, projected rocket locks and Force status icons. Refresh both titles’ Classic HUD and arena roster assets for the original artwork and sounds.

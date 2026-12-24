@@ -1088,7 +1088,11 @@ public:
 	void			EnableDamage( bool enable = true );
 
 	idPlayer*		GetRankedPlayer( int i );
-	int				GetRankedPlayerScore( int i );
+	int GetRankedPlayerScore( int i );
+
+	int GetClientPing( int client ) const {
+		return playerState[ client ].ping;
+	}
 	int				GetNumRankedPlayers( void );
 	
 	idPlayer*		GetUnrankedPlayer( int i );

@@ -17,6 +17,7 @@
 #include "jkx/mp/ArenaRelic.h"
 #include "jkx/mp/ArenaSpecial.inl"
 #include "jkx/mp/ScoreRows.h"
+#include "jkx/mp/hud/Match.h"
 #include "jkx/mp/ServerSettings.h"
 #include "jkx/mp/TeamLocation.h"
 #include "jkx/mp/ArenaTeam.h"
@@ -12149,6 +12150,8 @@ void idMultiplayerGame::SendDeathMessage( idPlayer* attacker, idPlayer* victim, 
 	}
 }
 
+#include "jkx/mp/Obituary.inl"
+
 /*
 ================
 idMultiplayerGame::ReceiveDeathMessage
@@ -12255,22 +12258,26 @@ void idMultiplayerGame::ReceiveDeathMessage( idPlayer *attacker, int attackerSco
 		}
 	}
 
-	// echo to console. Liquid methods live in a shared def rather than every player def.
-	idPlayer *localPlayer = gameLocal.GetLocalPlayer();
-	idStr deathText = localPlayer ? localPlayer->spawnArgs.GetString( va( "%s_text", icon ), "" ) : "";
-	if ( deathText.IsEmpty() ) {
-		const idDict *liquidDef = gameLocal.FindEntityDefDict( "liquid_openq4", false );
-		if ( liquidDef ) {
-			deathText = liquidDef->GetString( va( "%s_text", icon ), "" );
+	if ( !jkx::ObituaryMP( attacker, attackerScore, victim, victimScore, methodOfDeath ) ) {
+		// echo to console. Liquid methods live in a shared def rather than every player def.
+		idPlayer *localPlayer = gameLocal.GetLocalPlayer( );
+		idStr	  deathText	  = localPlayer ? localPlayer->spawnArgs.GetString( va( "%s_text", icon ), "" ) : "";
+		if ( deathText.IsEmpty( ) ) {
+			const idDict *liquidDef = gameLocal.FindEntityDefDict( "liquid_openq4", false );
+			if ( liquidDef ) {
+				deathText = liquidDef->GetString( va( "%s_text", icon ), "" );
+			}
 		}
+		if ( deathText.IsEmpty( ) ) {
+			deathText = localPlayer ? localPlayer->spawnArgs.GetString( "dm0_text", "%s was killed by %s" )
+									: "%s was killed by %s";
+		}
+		gameLocal.Printf(
+			common->GetLocalizedString( deathText.c_str( ) ),
+			( victim ? gameLocal.userInfo[ victim->entityNumber ].GetString( "ui_name" ) : "world" ),
+			( attacker ? gameLocal.userInfo[ attacker->entityNumber ].GetString( "ui_name" ) : "world" ) );
+		gameLocal.Printf( "\n" );
 	}
-	if ( deathText.IsEmpty() ) {
-		deathText = localPlayer ? localPlayer->spawnArgs.GetString( "dm0_text", "%s was killed by %s" ) : "%s was killed by %s";
-	}
-	gameLocal.Printf( common->GetLocalizedString( deathText.c_str() ),
-					(victim ? gameLocal.userInfo[ victim->entityNumber ].GetString( "ui_name" ) : "world"),
-					(attacker ? gameLocal.userInfo[ attacker->entityNumber ].GetString( "ui_name" ) : "world") );
-	gameLocal.Printf( "\n" );
 
 	// display message on hud
 	if( attacker && victim && (gameLocal.GetLocalPlayer() == attacker || gameLocal.GetLocalPlayer() == victim) && attacker != victim && methodOfDeath < MAX_WEAPONS ) {
@@ -26513,7 +26520,9 @@ int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 				jkx::ScoreForceEffectsMP( academy, arena.ForceGlowTimeMP( ), state.throwReady,
 										  state.enhancement.pullEffect, state.gripUntil, state.enhancement.dodgeUntil );
 			row.wins	 = GetWins( i );
-			row.losses	 = arena.duelLosses;
+			row.losses		= gameLocal.isClient && !academy ? -1 : arena.duelLosses;
+			row.reviewReady = gameLocal.isServer && gameState && gameState->GetMPGameState( ) == GAMEREVIEW &&
+							  reviewAdvanceReady[ i ];
 		}
 		if ( connected && !row.spectator && gameLocal.IsFlagGameType( ) && gameState &&
 			 gameState->IsType( rvCTFGameState::GetClassType( ) ) ) {
@@ -26568,7 +26577,12 @@ idMultiplayerGame::DrawScoreBoard
 void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 	const bool classic = jkxClassicHud::MultiplayerActive( );
 	const bool review  = gameState && gameState->GetMPGameState( ) == GAMEREVIEW;
-	const bool visible = !jkxClassicHud::Hide2D( ) && ( player->scoreBoardOpen || ( classic && review ) );
+	const bool warmup =
+		gameState && ( gameState->GetMPGameState( ) == WARMUP || gameState->GetMPGameState( ) == COUNTDOWN );
+	const bool visible =
+		!jkxClassicHud::Hide2D( ) &&
+		( classic ? jkx::ShowBoardMP( player->scoreBoardOpen, review, player->health > 0, player->spectating, warmup )
+				  : player->scoreBoardOpen );
 	if ( gameLocal.isClient && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( player )->ScoreboardFrame( visible );
 	}
@@ -26584,7 +26598,7 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 		if ( classic ) {
 			jkxScoreRow rows[ MAX_CLIENTS ];
 			const int	count			  = ClassicScoreRowsMP( rows );
-			remasteredScoreboardScrollMax = Max( 0, count - 15 );
+			remasteredScoreboardScrollMax = Max( 0, count - jkx::BoardCapacityMP( count ) );
 			remasteredScoreboardScroll =
 				idMath::ClampInt( 0, remasteredScoreboardScrollMax, remasteredScoreboardScroll );
 			jkxClassicMatchHud::DrawScoreboard( rows, count, player->entityNumber, review, remasteredScoreboardScroll );
