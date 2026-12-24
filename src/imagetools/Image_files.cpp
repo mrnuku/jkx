@@ -1020,9 +1020,11 @@ static void LoadJPG( const char *filename, unsigned char **pic, int *width, int 
    */
 
   /* Step 4: set parameters for decompression */
-  // Expand grayscale/YCbCr inputs into 4-component RGBA (vendored jpeg-6 uses RGB_PIXELSIZE=4).
-  if ( cinfo.jpeg_color_space == JCS_GRAYSCALE || cinfo.jpeg_color_space == JCS_YCbCr ) {
-    cinfo.out_color_space = JCS_RGB;
+  // jpeg-6 has no grayscale to four-component RGB conversion. Read
+  // luminance into each RGBA row and expand backwards in the same buffer.
+  const bool grayscale = cinfo.jpeg_color_space == JCS_GRAYSCALE;
+  if ( grayscale || cinfo.jpeg_color_space == JCS_YCbCr ) {
+	  cinfo.out_color_space = grayscale ? JCS_GRAYSCALE : JCS_RGB;
   }
 
   /* Step 5: Start decompressor */
@@ -1039,10 +1041,9 @@ static void LoadJPG( const char *filename, unsigned char **pic, int *width, int 
    * In this example, we need to make an output work buffer of the right size.
    */ 
   /* JSAMPLEs per row in output buffer */
-  if ( cinfo.output_components != 4 ) {
-		common->Warning( "LoadJPG( %s ): unsupported color depth (%d)\n",
-			filename, cinfo.output_components );
-		return;
+  if ( cinfo.output_components != ( grayscale ? 1 : 4 ) ) {
+	  common->Warning( "LoadJPG( %s ): unsupported color depth (%d)\n", filename, cinfo.output_components );
+	  return;
   }
   // output_width/height are JDIMENSION (unsigned); the product * 4 wraps a
   // 32-bit computation before widening to the allocation size, so the scanline
@@ -1052,7 +1053,7 @@ static void LoadJPG( const char *filename, unsigned char **pic, int *width, int 
   if ( cinfo.output_width == 0 || cinfo.output_height == 0 || (int64)cinfo.output_width * cinfo.output_height * 4 > 0x7FFFFFFF ) {
 		common->Error( "LoadJPG( %s ): invalid dimensions (%i x %i)\n", filename, cinfo.output_width, cinfo.output_height );
   }
-  row_stride = cinfo.output_width * cinfo.output_components;
+  row_stride = cinfo.output_width * 4;
   out = (byte *)R_StaticAlloc(cinfo.output_width*cinfo.output_height*4);
 
   *pic = out;
@@ -1077,19 +1078,15 @@ static void LoadJPG( const char *filename, unsigned char **pic, int *width, int 
 	bbuf = ((out+(row_stride*cinfo.output_scanline)));
 	buffer = &bbuf;
     (void) jpeg_read_scanlines(&cinfo, buffer, 1);
-  }
-
-  // clear all the alphas to 255
-  {
-	  int	i, j;
-		byte	*buf;
-
-		buf = *pic;
-
-	  j = cinfo.output_width * cinfo.output_height * 4;
-	  for ( i = 3 ; i < j ; i+=4 ) {
-		  buf[i] = 255;
-	  }
+	for ( int x = int( cinfo.output_width ) - 1; x >= 0; --x ) {
+		if ( grayscale ) {
+			const byte value  = bbuf[ x ];
+			bbuf[ 4 * x ]	  = value;
+			bbuf[ 4 * x + 1 ] = value;
+			bbuf[ 4 * x + 2 ] = value;
+		}
+		bbuf[ 4 * x + 3 ] = 255;
+	}
   }
 
   /* Step 7: Finish decompression */
