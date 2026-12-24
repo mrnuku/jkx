@@ -710,7 +710,9 @@ Revisit the open scheduler paths as their primitive and actor inputs become avai
 
 **X2.1, Equip, strike and deflect** reviewed 15 outcomes across nine responsibilities. Fourteen advanced at source. See [equipment checks](../jkx-sourcemap-qualification.md#x2-equipment-checks). Academy SP `presentation.hilt-choice` stays partial pending the campaign UI entry point. Check that `UI_ResetSaberCvars` on new character creation restores `single_1` with an empty offhand and leaves loaded characters alone.
 
-Next take X3.1, Select and activate powers. Return to the X2.1 reset when character creation is available.
+X3 casting and feedback advanced 20 variant outcomes including the recovered Outcast SP Speed trail. See [X3 Force checks](../jkx-sourcemap-qualification.md#x3-force-checks).
+Continue X3 with presentation.force-rank-event, presentation.force-presets, presentation.matrix-trail, world.holocron, mission.power-limits and mission.forced-pull.
+For presentation.powerup-body the presentation owner still needs to compare Galak’s continuous curved shield at the antenna joint with its separate impact ripple. Return to the X2.1 reset when character creation is available.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
 
@@ -725,14 +727,14 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-471 responsibilities have 968 partial, missing or open variant outcomes in 47 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+462 responsibilities have 949 partial, missing or open variant outcomes in 46 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | X0 Item feedback | 1 | 5 | 2 | 1 | 4 | 2 | 0 |
 | X1 Weapon presentation | 3 | 23 | 18 | 17 | 21 | 19 | 0 |
 | X2 Saber presentation | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
-| X3 Force presentation | 2 | 16 | 3 | 8 | 6 | 13 | 0 |
+| X3 Force presentation | 1 | 7 | 2 | 3 | 3 | 3 | 0 |
 | X4 Character feedback | 4 | 37 | 16 | 13 | 18 | 32 | 0 |
 | X5 Speech and communication | 3 | 33 | 18 | 2 | 22 | 28 | 0 |
 | X6 Campaign interface | 7 | 52 | 40 | 41 | 43 | 45 | 0 |
@@ -750,13 +752,12 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X1.2 | Trace particle and beam geometry | 26 | **presentation** effect-cylinder, effect-electricity, effect-light, effect-oriented-particle, effect-tail, effect-flash, effect-polygon, target-beam |
 | X1.3 | Aim, charge and release | 15 | **presentation** weapon-pose, reticle, crosshair-choice, zoom-mask, rocket-lock |
 | X2.1 | Equip, strike and deflect | 1 | **presentation** hilt-choice |
-| X3.1 | Select and activate powers | 20 | **presentation** active-powers, powerup-icons, powerup-body, actor-shock, haste-trail · **force** cast-glow, trick, eligibility, throw, mp-validation |
-| X3.2 | Select and activate powers | 10 | **presentation** force-rank-event, force-presets, matrix-trail · **world** holocron · **mission** power-limits, forced-pull |
+| X3.1 | Select and activate powers | 11 | **presentation** force-rank-event, force-presets, powerup-body, matrix-trail · **world** holocron · **mission** power-limits, forced-pull |
 | X4.1 | Bind actors and replay poses | 19 | **player** humanoid-binding, network-animation, network-pose, channel-holds, animation-timescale · **presentation** deferred-models, actor-lerp, pose-aim, server-bone-pose · **npc** model-overrides |
 | X4.2 | Bind actors and replay poses | 10 | **player** pose-bounds, paired-holds · **presentation** model-axis · **systems** npc-client-storage · **network** skeletal-trace · **npc** random-appearance |
 | X4.3 | Dispatch events and animation cues | 25 | **presentation** entity-events, client-notetrack, animation-cues, player-events, actor-face, actor-shadow · **npc** animation-events · **player** collision-impact, hazard-loop |
 | X4.4 | Damage, death and corpse cleanup | 25 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, disintegration, actor-icons, actor-health-bars, shield-surface, slow-death · **npc** pain, corpse-removal · **jedi** pain · **modes** suicide |
-| X5.1 | Dialogue, alerts and voice routing | 20 | **mission** voice, text-display · **presentation** sound-tracking, custom-sound, speech-event · **npc** confusion-speech, flee-voice, droid-speech, probe-chatter · **jedi** confusion-cue, victory |
+| X5.1 | Dialogue, alerts and voice routing | 20 | **mission** voice, text-display · **presentation** sound-tracking, speech-event, custom-sound · **npc** confusion-speech, flee-voice, droid-speech, probe-chatter · **jedi** confusion-cue, victory |
 | X5.2 | Script registration and ordered dispatch | 30 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, condition, random, server-variables, interpreter-lifetime, script-association |
 | X5.3 | Interrupt, skip and resume scenes | 20 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff, camera-zoom |
 | X6.1 | Load media and compose text | 31 | **presentation** loading, connection-progress, map-graphics, map-audio, proportional-text, picture, dials, center-print, localized-token |
