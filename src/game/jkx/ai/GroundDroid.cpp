@@ -4,6 +4,7 @@
 #include "../gamesys/Timer.h"
 #include "../../Projectile.h"
 #include "GroundDroid.h"
+#include "Motor.inl"
 #include "DroidPain.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
@@ -164,20 +165,9 @@ float jkxGroundDroid::GroundSpeed( bool running ) const {
 }
 
 void jkxGroundDroid::UpdateMotor( bool moving ) {
-	if ( moving == spawnArgs.GetBool( "motorPlaying" ) ) {
-		return;
+	if ( jkx::UpdateMotorLoop( *this, moving ) && moving && DebugActions( ) ) {
+		gameLocal.Printf( "%s_MOTOR actor=%s playing=1\n", Astromech( ) ? "DROID" : "MOUSE", GetName( ) );
 	}
-	if ( moving ) {
-		if ( !StartSound( "snd_motor", SND_CHANNEL_BODY, 0, false, NULL ) ) {
-			return;
-		}
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "%s_MOTOR actor=%s playing=1\n", Astromech( ) ? "DROID" : "MOUSE", GetName( ) );
-		}
-	} else {
-		StopSound( SND_CHANNEL_BODY, false );
-	}
-	spawnArgs.SetBool( "motorPlaying", moving );
 }
 
 void jkxGroundDroid::DroidChatter( ) {

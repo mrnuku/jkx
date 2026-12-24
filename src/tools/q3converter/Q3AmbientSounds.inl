@@ -83,7 +83,7 @@ static bool ExportAmbientSounds( const entityView_t &entities, assetSet_t &asset
 		if ( requested.FindKey( name ) ) {
 			continue;
 		}
-		if ( !requested.GetNumKeyVals( ) && !ReadAmbientSoundSets( assets, sets, false, work ) ) {
+		if ( !requested.GetNumKeyVals( ) && !ReadAmbientSoundSets( assets, sets, work ) ) {
 			common->Warning( "jkxQ3Convert: cannot read ambient sets for '%s'", name );
 			return false;
 		}
@@ -92,14 +92,7 @@ static bool ExportAmbientSounds( const entityView_t &entities, assetSet_t &asset
 		}
 		work -= uint64_t( sets.Num( ) );
 		requested.SetBool( name, true );
-		int match = -1;
-		for ( int j = 0; j < sets.Num( ); ++j ) {
-			// AS_ParseFile visits general, local, then bmodel. AddSet replaces
-			// the previous pointer for each later definition of the same name.
-			if ( !sets[ j ].name.Icmp( name ) && ( match < 0 || sets[ j ].bank >= sets[ match ].bank ) ) {
-				match = j;
-			}
-		}
+		const int match = FindAmbientSoundSet( sets, name );
 		if ( match < 0 ) {
 			common->Warning( "jkxQ3Convert: unresolved ambient set '%s' on entity %d", name, i );
 			continue;

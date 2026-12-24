@@ -290,7 +290,7 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 
 // Both campaigns and Academy MP play a bmodelSet. A null channel is deliberate:
 // the stock torches supply only BMS_MID and never make a start/stop sound.
-static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root, bool mp,
+static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
 								  doorSoundLibrary_t &library, bool &loaded, idDict &published, idStr &sounds,
 								  idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output,
 								  idList<idStr> &owned ) {
@@ -306,7 +306,7 @@ static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_
 		idList<unsigned char> bytes;
 		if ( !assets.Find( "sound/sound.txt", source ) || !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) ||
 			 uint64_t( bytes.Num( ) ) > work ||
-			 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ), !mp ) ) {
+			 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ), true ) ) {
 			common->Warning( "jkxQ3Convert: invalid fx_runner sound library" );
 			return false;
 		}
@@ -452,8 +452,8 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 			continue;
 		}
 		if ( ( !mp || academy ) && entities.Equal( *type, "fx_runner" ) ) {
-			if ( !ExportRunnerSoundSet( entities, i, assets, root, mp, runnerSounds, runnerSoundsLoaded, published,
-										sounds, cues, work, output, owned ) ) {
+			if ( !ExportRunnerSoundSet( entities, i, assets, root, runnerSounds, runnerSoundsLoaded, published, sounds,
+										cues, work, output, owned ) ) {
 				return false;
 			}
 			continue;

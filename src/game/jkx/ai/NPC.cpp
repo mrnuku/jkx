@@ -7,6 +7,7 @@
 #include "EnemyContact.h"
 #include "Gaze.h"
 #include "../sp/Dialogue.h"
+#include "../sp/CustomSound.h"
 #include "../sp/Speech.inl"
 #include "../sp/ai/Patrol.h"
 #include "../sp/SplitAnimation.h"
@@ -97,6 +98,11 @@ static bool AlertVoice( const char *cue ) {
 		   !idStr::Icmp( cue, "sound" ) || !idStr::Icmp( cue, "suspicious" );
 }
 
+static const idSoundShader *AddressedVoiceJK3SP( const idDict &voice, const char *family, int variant ) {
+	const char *name = voice.GetString( va( "%s%d_f", family, variant ) );
+	return *name ? declManager->FindSound( name, false ) : NULL;
+}
+
 int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
 	if ( !gameLocal.isMultiplayer &&
 		 jkx::SkipSpeechSP( GetGameTitle( ) == jkx::GAME_JK3, gameLocal.inCinematic,
@@ -110,26 +116,73 @@ int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
 	if ( !*name || ( !interrupt && IsSpeaking( ) ) ) {
 		return 0;
 	}
-	const idSoundShader *shader = declManager->FindSound( name );
-	const int			 count	= shader->GetNumSounds( );
+	const idSoundShader *shader = declManager->FindSound( name, gameLocal.isMultiplayer );
+	int					 count	= shader ? shader->GetNumSounds( ) : 0;
 	if ( !count ) {
 		return 0;
 	}
-	// Converted NPC voice shaders contain the available numbered retail samples in order.
-	// CG_RegisterCustomSounds falls back to variant one for missing numbered lines.
-	int sample = 0;
+	int	 sample	  = -1;
+	int	 first	  = -1;
+	bool numbered = false;
 	for ( int i = 0; i < count; ++i ) {
 		idStr path = shader->GetSound( i );
 		path.StripFileExtension( );
-		if ( path.Length( ) && path[ path.Length( ) - 1 ] == '0' + variant ) {
+		const char suffix = path.Length( ) ? path[ path.Length( ) - 1 ] : 0;
+		if ( suffix >= '1' && suffix <= '9' ) {
+			numbered = true;
+		}
+		if ( suffix == '1' ) {
+			first = i;
+		}
+		if ( suffix == '0' + variant ) {
 			sample = i;
 			break;
 		}
 	}
+	const idSoundShader *replacement = NULL;
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && !idStr::Icmpn( key, "snd_", 4 ) ) {
+		const bool	  academy = GetGameTitle( ) == jkx::GAME_JK3;
+		const bool	  female  = academy && cvarSystem->GetCVarString( "sex" )[ 0 ] == 'f';
+		const char	 *profile = spawnArgs.GetString( "voice_profile" );
+		const idDict *bank =
+			female && *profile ? gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false ) : NULL;
+		const idSoundShader *addressed = bank ? AddressedVoiceJK3SP( *bank, key + 4, variant ) : NULL;
+		const idSoundShader *fallback =
+			bank && !addressed && sample < 0 && variant != 1 ? AddressedVoiceJK3SP( *bank, key + 4, 1 ) : NULL;
+		// Separate unnumbered taunts can share a shader with taunt1..3.
+		// They are never a substitute for an EV_TAUNT line. Preserve single
+		// aliases such as pushfail and the converted Outcast fall sample.
+		switch ( jkx::CustomVoiceSP( academy, female, sample >= 0, addressed != NULL, first >= 0, fallback != NULL ) ) {
+			case jkx::voiceSampleSP_t::FEMALE:
+			case jkx::voiceSampleSP_t::FIRST_FEMALE:
+				replacement = addressed ? addressed : fallback;
+				sample		= 0;
+				count		= 1;
+				break;
+			case jkx::voiceSampleSP_t::FIRST:
+				sample = first;
+				break;
+			case jkx::voiceSampleSP_t::MISSING:
+				if ( numbered || !idStr::Icmp( key, "snd_taunt" ) ) {
+					return 0;
+				}
+				break;
+			case jkx::voiceSampleSP_t::NUMBERED:
+				break;
+		}
+	}
+	if ( sample < 0 ) {
+		sample = 0;
+	}
 	const float previous = refSound.diversity;
 	refSound.diversity	 = ( sample + 0.5f ) / count;
 	int length			 = 0;
-	StartSound( key, SND_CHANNEL_VOICE, SSF_IS_VO, gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3, &length );
+	if ( replacement ) {
+		StartSoundShader( replacement, SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+	} else {
+		StartSound( key, SND_CHANNEL_VOICE, SSF_IS_VO, gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3,
+					&length );
+	}
 	refSound.diversity = previous;
 	if ( length > 0 ) {
 		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );

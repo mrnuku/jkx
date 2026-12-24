@@ -13,6 +13,10 @@ constexpr float ChargeJumpStepMP( float charge, int rank ) {
 	return next > limit ? limit : next;
 }
 
+constexpr bool JumpCueActiveMP( float charge, int rank, int power ) {
+	return charge > 0.0f && charge < ChargeLimitMP( rank ) && power >= 10;
+}
+
 // Both MP releases use +400 for a tap despite testing against +40.
 constexpr float ChargedLaunchMP( float charge, float vertical ) {
 	return ( vertical < -30.0f ? -30.0f : vertical ) + ( charge < 265.0f ? 625.0f : charge );

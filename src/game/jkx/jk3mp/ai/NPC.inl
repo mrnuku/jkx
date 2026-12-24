@@ -1,4 +1,5 @@
 #include "NPCSpawn.h"
+#include "../../ai/Motor.inl"
 #include "../entity/ScreenShake.h"
 #include "ActorState.h"
 #include "Reaction.h"
@@ -871,6 +872,16 @@ void jkxNPC::ThinkJK3MP( ) {
 		spawnArgs.SetInt( "npcTraceThink", gameLocal.time + 250 );
 		gameLocal.Printf( "JKX_NPC_AI role=%s entity=%d time=%d\n", gameLocal.isClient ? "client" : "server",
 						  entityNumber, gameLocal.time );
+	}
+	if ( spawnArgs.FindKey( "snd_motor" ) && jkx::ArenaGroundDroid( spawnArgs.GetString( "npc_class" ) ) ) {
+		const bool				active = health > 0 && !down && !locked && !IsHidden( ) && !WaitingForOrder( ) &&
+										 spawnArgs.GetInt( "takingPain" ) < gameLocal.time;
+		const jkx::droidOrder_t order  = jkx::ArenaDroidOrder( *this );
+		const int				forward =
+			jkx::DroidForwardJK3MP( order, move.goalEntity.GetEntity( ) != NULL, spawnArgs.GetInt( "droidForward" ) );
+		const bool navigating =
+			order != jkx::droidOrder_t::Spin && order != jkx::droidOrder_t::Headless && move.fl.moving;
+		jkx::UpdateMotorLoop( *this, jkx::MovingLoop( active, forward || navigating, false, false ) );
 	}
 	if ( arenaSaberMoves.get( ) && !down && !locked && !jediRetrieveAfter && !aifl.dead && health > 0 &&
 		 !IsHidden( ) ) {

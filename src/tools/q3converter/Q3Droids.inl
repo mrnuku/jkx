@@ -111,6 +111,7 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 				 { "r2d2", "pain50", "pain50.wav", false },
 				 { "r2d2", "pain75", "pain75.wav", false },
 				 { "r2d2", "pain100", "pain100.wav", false },
+				 { "r5d2", "motor", "r2_move_lp2.wav", true },
 				 { "r5d2", "chatter1", "r5talk1.mp3", false },
 				 { "r5d2", "chatter2", "r5talk2.mp3", false },
 				 { "r5d2", "chatter3", "r5talk3.mp3", false },
@@ -227,7 +228,9 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			}
 			seen.Set( stem, role );
 			if ( plan ) {
-				out += "sound sound/chars/" + model + "/misc/" + cues[ j ].file + " " + stem + "\n";
+				// R5's second motor loop ships in R2's sound bank.
+				const idStr bank = model == "r5d2" && cues[ j ].loop ? "r2d2" : model.c_str( );
+				out += "sound sound/chars/" + bank + "/misc/" + cues[ j ].file + " " + stem + "\n";
 			} else {
 				sounds += stem + "\n{\n" + ( cues[ j ].loop ? "looping\n" : "" ) + "sound/jk3/" + stem + ".wav\n}\n";
 			}

@@ -52,6 +52,7 @@
 #include "../../idlib/LangDict.h"
 #include "Q3ShaderLibrary.h"
 #include "Q3DoorSoundSets.h"
+#include "Q3AmbientBank.h"
 #include "RavenFlags.h"
 #include <minimp3.h>
 #include "../../framework/GameDirPolicy.h"
@@ -1588,13 +1589,6 @@ static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, c
 									const idList<icarusSoundEntry_t> &sounds, idStrList &owned );
 static bool PublishGeneratedFile( const idStr &output, const void *data, int length );
 
-// AS_ParseFile registers each bank in this order in one name table.
-enum class ambientBank_t {
-	GENERAL,
-	LOCAL,
-	BMODEL
-};
-
 static bool HasAmbientSet( const entityView_t &entities, int i ) {
 	const entityString_t *name = entities.Find( i, "soundSet" );
 	return name && name->length;
@@ -1614,7 +1608,18 @@ struct localSoundSet_t {
 	bool	  exported		= false;
 };
 
-static bool ReadAmbientSoundSets( assetSet_t &assets, idList<localSoundSet_t> &sets, bool localOnly, uint64_t &work ) {
+static int FindAmbientSoundSet( const idList<localSoundSet_t> &sets, const char *name ) {
+	int match = -1;
+	for ( int i = 0; i < sets.Num( ); ++i ) {
+		if ( !sets[ i ].name.Icmp( name ) &&
+			 ( match < 0 || ReplaceAmbientSet( sets[ match ].bank, sets[ i ].bank ) ) ) {
+			match = i;
+		}
+	}
+	return match;
+}
+
+static bool ReadAmbientSoundSets( assetSet_t &assets, idList<localSoundSet_t> &sets, uint64_t &work ) {
 	assetReference_t	  source;
 	idList<unsigned char> bytes;
 	if ( !assets.Find( "sound/sound.txt", source ) || !assets.Read( source, bytes, 1024u * 1024u ) || !bytes.Num( ) ||
@@ -1632,9 +1637,7 @@ static bool ReadAmbientSoundSets( assetSet_t &assets, idList<localSoundSet_t> &s
 	while ( lexer.ReadToken( &key ) ) {
 		const bool general = !key.Icmp( "generalSet" );
 		const bool bmodel  = !key.Icmp( "bmodelSet" );
-		if ( localOnly && ( general || bmodel ) ) {
-			set = NULL;
-		} else if ( general || bmodel || !key.Icmp( "localSet" ) ) {
+		if ( general || bmodel || !key.Icmp( "localSet" ) ) {
 			idToken name;
 			if ( sets.Num( ) >= 512 || !lexer.ReadTokenOnLine( &name ) ||
 				 !idGameDirPolicy::IsPortableSegment( name ) ) {
@@ -1644,7 +1647,7 @@ static bool ReadAmbientSoundSets( assetSet_t &assets, idList<localSoundSet_t> &s
 			set->name = name;
 			set->bank = general ? ambientBank_t::GENERAL : bmodel ? ambientBank_t::BMODEL : ambientBank_t::LOCAL;
 		} else if ( set != NULL ) {
-			if ( !localOnly && key == ";" ) {
+			if ( key == ";" ) {
 				set = NULL;
 			} else if ( !key.Icmp( "subWaves" ) ||
 						( set->bank != ambientBank_t::BMODEL && !key.Icmp( "loopedWave" ) ) ) {
@@ -1745,7 +1748,7 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 			continue;
 		}
 		if ( !loadedSets ) {
-			if ( !ReadAmbientSoundSets( assets, sets, true, work ) ) {
+			if ( !ReadAmbientSoundSets( assets, sets, work ) ) {
 				common->Warning( "jkxQ3Convert: cannot read retail local ambient sound sets" );
 				return false;
 			}
@@ -1757,18 +1760,31 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 			common->Warning( "jkxQ3Convert: invalid local ambient speaker %d or speaker limit exceeded", i );
 			return false;
 		}
-		int index = 0;
-		while ( index < sets.Num( ) && !entities.Equal( *soundSet, sets[ index ].name ) ) {
-			++index;
+		char key[ 128 ];
+		if ( !RunnerText( entities, i, "soundSet", key, sizeof( key ) ) || uint64_t( sets.Num( ) ) > work ) {
+			return false;
 		}
-		if ( index == sets.Num( ) ) {
+		work -= uint64_t( sets.Num( ) );
+		// S_AddLocalSet resolves the same name table as the listener mix.
+		const int index = FindAmbientSoundSet( sets, key );
+		if ( index < 0 ) {
 			common->Warning( "jkxQ3Convert: source speaker %d has no local sound set '%.*s'", i,
 							 int( soundSet->length ), entities.StringData( *soundSet ) );
 			continue;
 		}
-		localSoundSet_t &set  = sets[ index ];
-		const idStr		 name = va( "%s_ambient_%d", stem, index );
+		localSoundSet_t &set = sets[ index ];
 		if ( !set.exported ) {
+			// Retain the original numbering of published local samples.
+			int ordinal = 0;
+			for ( int j = 0; j < index; ++j ) {
+				if ( sets[ j ].bank == set.bank ) {
+					++ordinal;
+				}
+			}
+			const char *bank = set.bank == ambientBank_t::LOCAL	   ? ""
+							   : set.bank == ambientBank_t::BMODEL ? "brush_"
+																   : "general_";
+			const idStr name = va( "%s_ambient_%s%d", stem, bank, ordinal );
 			if ( set.radius < 0 || set.radius > 8192 || set.minimumWait < 0 || set.maximumWait < set.minimumWait ||
 				 set.maximumWait > 600 || set.minimumVolume < 0 || set.maximumVolume < set.minimumVolume ||
 				 set.maximumVolume > 255 ) {
@@ -1780,6 +1796,9 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 				return false;
 			}
 			for ( int j = 0; j < set.oneShots.Num( ); ++j ) {
+				if ( !set.oneShots[ j ].Right( 5 ).Icmp( "/null" ) ) {
+					continue;
+				}
 				if ( !PublishLocalSound( assets, name, set.oneShots[ j ], j + 1, set, outputBudget, work, owned ) ) {
 					return false;
 				}
@@ -7121,7 +7140,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							if ( !assets.Read( reference, soundSetBytes, MAX_DOOR_SOUND_FILE_BYTES ) ||
 								 uint64_t( soundSetBytes.Num( ) ) > work ||
 								 !doorSounds.Open( reinterpret_cast<const char *>( soundSetBytes.Ptr( ) ),
-												   soundSetBytes.Num( ) ) ) {
+												   soundSetBytes.Num( ), true ) ) {
 								return false;
 							}
 							work -= uint64_t( soundSetBytes.Num( ) );
@@ -8892,7 +8911,8 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 					idList<unsigned char> bytes;
 					if ( !assets.Find( "sound/sound.txt", source ) ||
 						 !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) || uint64_t( bytes.Num( ) ) > work ||
-						 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) ) ) {
+						 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ),
+										!multiplayer || outputNamespace.academy ) ) {
 						return false;
 					}
 					work -= uint64_t( bytes.Num( ) );
@@ -11878,7 +11898,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			idList<unsigned char> bytes;
 			if ( !assets.Find( "sound/sound.txt", source ) ||
 				 !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) || uint64_t( bytes.Num( ) ) > work ||
-				 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) ) ) {
+				 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ), true ) ) {
 				common->Warning( "jkxQ3Convert: invalid Academy door sound library" );
 				return false;
 			}

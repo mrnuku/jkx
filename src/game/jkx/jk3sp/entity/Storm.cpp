@@ -2,6 +2,7 @@
 #include "../../entity/Lightning.h"
 #include "../../entity/WeatherPolicy.h"
 #include "Storm.h"
+#include "../../gamesys/WorldSound.h"
 
 static int StormRandom( int minimum, int maximum ) {
 	return jkx::StormRange( minimum, Max( maximum, minimum ), gameLocal.random.RandomInt( ) );
@@ -68,14 +69,7 @@ static void StormThunder( const idDict &args, idPlayer &player, const idVec3 &po
 	if ( close ) {
 		player.StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
 	} else {
-		idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
-		if ( world ) {
-			idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
-			const soundShaderParms_t overrides = { };
-			emitter->UpdateEmitter( position, 0, &overrides );
-			emitter->StartSound( sound, SND_CHANNEL_ANY );
-			emitter->Free( false );
-		}
+		jkx::SoundAtSpot( position, sound );
 	}
 }
 

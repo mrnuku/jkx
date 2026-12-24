@@ -2,6 +2,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "SeekerDrone.h"
+#include "../gamesys/WorldSound.h"
 #include "../mp/Holdable.h"
 #include "../mp/Deployable.h"
 
@@ -37,6 +38,26 @@ void jkxSeekerDrone::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	owner.SetSpawnId( msg.ReadLong( ) );
 	droneExistTime = msg.ReadLong( );
 	UpdateOrbit( );
+}
+
+void jkxSeekerDrone::FireSound( const idVec3 &origin ) const {
+	// Outcast ignores the caller's channel for EV_GENERAL_SOUND. Academy carries it.
+	const s_channelType channel = gameLocal.gameTitle == jkx::GAME_JK3 ? SND_CHANNEL_WEAPON : SND_CHANNEL_VOICE;
+	jkx::SoundAtSpot( origin, declManager->FindSound( spawnArgs.GetString( "snd_fire" ), false ), channel );
+}
+
+bool jkxSeekerDrone::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_DRONE_FIRE ) {
+		return idEntity::ClientReceiveEvent( event, time, msg );
+	}
+	if ( msg.GetRemainingReadBits( ) == 96 ) {
+		idVec3 origin;
+		for ( int i = 0; i < 3; ++i ) {
+			origin[ i ] = msg.ReadFloat( );
+		}
+		FireSound( origin );
+	}
+	return true;
 }
 
 void jkxSeekerDrone::ClientPredictionThink( ) {
@@ -158,7 +179,19 @@ void jkxSeekerDrone::Think( ) {
 		shot->SetInstance( GetInstance( ) );
 		shot->Create( player, org, dir );
 		shot->Launch( org, dir, vec3_origin );
-		StartSound( "snd_fire", SND_CHANNEL_WEAPON, 0, true, NULL );
+		// Replicate the launch point, not the drone's later orbit position.
+		byte	 buffer[ 12 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		for ( int i = 0; i < 3; ++i ) {
+			msg.WriteFloat( org[ i ] );
+		}
+		ServerSendInstanceEvent( EVENT_DRONE_FIRE, &msg, false, -1 );
+		const idPlayer *listener = gameLocal.GetLocalPlayer( );
+		if ( listener && listener->GetInstance( ) == GetInstance( ) ) {
+			FireSound( org );
+		}
 		droneFireTime = gameLocal.time + 400 + gameLocal.random.RandomInt( 301 );
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_SEEKER_FIRE slot=%d target=%d time=%d\n", player->entityNumber, target->entityNumber,

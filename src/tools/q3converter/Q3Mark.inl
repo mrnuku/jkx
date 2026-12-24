@@ -219,10 +219,11 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 	const char *cues[] = { "fire", "pain", "explo", "wakeup", "death1", "death2" };
 	uint64_t	output = 8u * 1024u * 1024u;
 	uint64_t	work   = bspSettings_t( ).maximumReferences;
-	for ( int i = 0; i < ( second ? 3 : 6 ); ++i ) {
-		const idStr		 key	= idStr( role ) + "_" + cues[ i ];
+	for ( int i = 0; i < ( second ? 4 : 6 ); ++i ) {
+		const bool		 motor	= second && i == 3;
+		const idStr		 key	= idStr( role ) + "_" + ( motor ? "move_lp" : cues[ i ] );
 		const idStr		 member = idStr( "sound/chars/" ) + role + "/misc/" + ( i >= 4 ? cues[ i ] : key.c_str( ) ) +
-								  ( i >= 4 ? ".wav" : ".mp3" );
+								  ( motor || i >= 4 ? ".wav" : ".mp3" );
 		const idStr		 sample = "sound/jk2/" + key + ".wav";
 		assetReference_t source;
 		if ( !ResolveIcarusSound( assets, member, source ) ||
@@ -231,8 +232,8 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 			return false;
 		}
 		owned.Append( sample );
-		sounds += key + "\n{\nminDistance 2\nmaxDistance 30.48\n" + sample + "\n}\n";
-		out += va( "\"snd_%s\" \"%s\"\n", i == 2 ? "explode" : cues[ i ], key.c_str( ) );
+		sounds += key + "\n{\nminDistance 2\nmaxDistance 30.48\n" + ( motor ? "looping\n" : "" ) + sample + "\n}\n";
+		out += va( "\"snd_%s\" \"%s\"\n", motor ? "motor" : i == 2 ? "explode" : cues[ i ], key.c_str( ) );
 	}
 	out += "}\n";
 	return true;

@@ -2,6 +2,7 @@
 #include "../gamesys/Timer.h"
 #include "../../Projectile.h"
 #include "ImperialProbe.h"
+#include "Motor.inl"
 #include "ProbeFlight.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
@@ -92,15 +93,7 @@ bool jkxImperialProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage
 }
 
 void jkxImperialProbe::UpdateMotor( bool moving ) {
-	if ( moving == spawnArgs.GetBool( "probe_motor" ) ) {
-		return;
-	}
-	if ( moving ) {
-		StartSound( "snd_probe_hover", SND_CHANNEL_BODY, 0, false, NULL );
-	} else {
-		StopSound( SND_CHANNEL_BODY, false );
-	}
-	spawnArgs.SetBool( "probe_motor", moving );
+	jkx::UpdateMotorLoop( *this, moving, "probe_motor", "snd_probe_hover" );
 }
 
 void jkxImperialProbe::ClearPursuit( ) {
@@ -308,7 +301,9 @@ void jkxImperialProbe::AdjustFlySpeed( idVec3 &velocity ) {
 }
 
 void jkxImperialProbe::ThinkNPC( ) {
-	UpdateMotor( health > 0 && move.fl.moving );
+	UpdateMotor( jkx::MovingLoop( health > 0 && !IsHidden( ) && !IsFrozenSolid( ), move.fl.moving,
+								  move.moveType == MOVETYPE_FLY,
+								  physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f ) );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || !UsesProbeBehavior( ) || IsFrozenSolid( ) ) {
 		jkxNPC::ThinkNPC( );
 		return;
@@ -429,6 +424,7 @@ void jkxImperialProbe::OnDeath( ) {
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "PROBE_DEATH actor=%s\n", GetName( ) );
 	}
+	UpdateMotor( false );
 	StopSound( SND_CHANNEL_BODY, false );
 	StopSound( SND_CHANNEL_VOICE, false );
 	const idVec3 origin = physicsObj.GetOrigin( ) + idVec3( 0, 0, 50 );

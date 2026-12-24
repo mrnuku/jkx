@@ -84,4 +84,17 @@ constexpr bool CheckQuietLanding( const landingSP_t &landing, bool crouched ) {
 constexpr bool LandingVoice( gameVariant_t variant, bool saber, int levitation ) {
 	return saber || ( variant == gameVariant_t::JK3SP && levitation > 0 );
 }
+
+struct landingAudioSP_t {
+	bool voice;
+	bool floor;
+	bool suppressPain;
+};
+
+constexpr landingAudioSP_t LandingAudioSP( landingCue_t cue, bool alive ) {
+	const bool medium  = cue == landingCue_t::MEDIUM_FALL;
+	const bool farFall = cue == landingCue_t::FAR_FALL;
+	return { farFall || ( medium && alive ), farFall || ( medium && !alive ) || cue == landingCue_t::SHORT_FALL,
+			 farFall };
+}
 }
