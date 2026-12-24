@@ -1673,7 +1673,94 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
-def academy_ctf_starts(jobs, clients, log, arena):
+def check_ctf_presentation(teams, runner, clients, jobs, flags, step):
+    """Keep the red teammate stationary while the runner touches both real flags."""
+    from png_codec import read_png
+
+    if sorted(teams) != [0, 0, 1, 1]:
+        raise RuntimeError(f"Expected two players on each team: {teams}")
+    peer = teams.index(0, runner + 1)
+    log = clients[peer]
+    profile = log.parent.parent
+    tag = f"ctf_{time.time_ns()}"
+    captures = {}
+
+    def shot(label):
+        path = profile / "screenshots" / f"{tag}_{label}.png"
+        captures[label] = path
+        return f'screenshot "screenshots/{path.name}"'
+
+    def observe(label, commands, score, state):
+        marker = f"CTF_HUD_{label}"
+        pump = profile / "ctf_hud.cfg"
+        batch = ['set ctfHudPump ""', "forceMenu cancel", f"echo {marker}_BEGIN", "waitMsec 2200",
+                 "openq4_reportMPState", *commands, "wait 6", f"echo {marker}_END"]
+        if not score:
+            batch.append('set ctfHudPump "exec ctf_hud_pump.cfg"')
+        pump.with_suffix(".tmp").write_text("\n".join(batch) + "\n")
+        pump.with_suffix(".tmp").replace(pump)
+        wait(jobs[peer + 1], log, marker + "_END", timeout=90, server=jobs[0])
+        pump.with_suffix(".tmp").write_text("// Await next flag transition\n")
+        pump.with_suffix(".tmp").replace(pump)
+        data = log.read_text(errors="replace").partition(marker + "_BEGIN")[2].partition(marker + "_END")[0]
+        if (f"JKX_MP_HUD local={peer} view={peer} " not in data or
+                not re.search(rf"MP_STATE .*?phase=3 .*?marine={score} strogg=0 ", data) or
+                f"MP_FLAG team=1 state={state} " not in data or "MP_FLAG team=0 state=0 " not in data):
+            raise RuntimeError(f"CTF peer {peer} did not see {label} in active play")
+        return data
+
+    step(["openq4_reportMPState", f"teleport {runner} {flags[1]}", "waitMsec 1600",
+          "openq4_reportMPState"], "CTF_PICKUP_END")
+    taken = observe("TAKEN", ["set cg_drawTeamOverlay 0", "waitMsec 800", shot("plain"),
+                              "set cg_drawTeamOverlay 1", "waitMsec 1100", shot("taken")], 0, 2)
+    step([f"teleport {runner} {flags[0]}", "waitMsec 1600", "openq4_reportMPState"], "CTF_CAPTURE_END")
+    home = observe("HOME", [shot("home"), "wait 6", "testScoreboard 5500", "waitMsec 2100", shot("board")], 1, 0)
+    rows = {(int(slot), int(team), int(spec)) for slot, team, spec in
+            re.findall(r"JKX_SCORE_MEMBERSHIP slot=(\d+) team=(\d+) spectator=(\d+)", home)}
+    if (f"JKX_MP_BOARD rows=4 local={peer} review=0" not in home or
+            rows != {(slot, team, 0) for slot, team in enumerate(teams)}):
+        raise RuntimeError(f"CTF peer {peer} scoreboard disagrees with active rosters: {rows}")
+
+    def pixels(label):
+        path = captures[label]
+        if f"Wrote screenshots/{path.name}" not in (taken if label in ("plain", "taken") else home):
+            raise RuntimeError(f"Missing CTF capture {path}")
+        width, height, _, rgba = read_png(path.read_bytes())
+        if (width, height) != (1280, 720):
+            raise RuntimeError(f"Unexpected CTF capture dimensions {width}x{height}")
+        return rgba
+
+    # At HUD scale 1 with radar disabled, Team.inl starts at virtual y=61.
+    # Check that both 8-unit rows acquire red shading when the overlay opens.
+    plain = pixels("plain")
+    overlay = pixels("taken")
+    shaded = []
+    for top in (92, 104):
+        count = 0
+        for y in range(top, top + 11):
+            for x in range(1080, 1280):
+                p = (1280 * y + x) * 4
+                count += overlay[p] - overlay[p + 1] > plain[p] - plain[p + 1] + 12
+        shaded.append(count)
+    if min(shaded) < 80:
+        raise RuntimeError(f"Missing red team overlay rows: {shaded}")
+    del plain
+    # FlagStatusMP anchors the stolen blue flag at (60, 288), scaled by height.
+    captured = pixels("home")
+    blue = 0
+    for y in range(432, 480):
+        for x in range(90, 138):
+            p = (1280 * y + x) * 4
+            blue += (overlay[p + 2] - max(overlay[p], overlay[p + 1]) >
+                     max(0, captured[p + 2] - max(captured[p], captured[p + 1])) + 30)
+    if blue < 100:
+        raise RuntimeError(f"Missing stolen blue flag transition: {blue}")
+    del overlay, captured
+    pixels("board")
+    print("CTF HUD", peer, "overlay", shaded, "flag", blue, "captures", profile / "screenshots", tag)
+
+
+def academy_ctf_starts(jobs, clients, log, arena, hud=False):
     """Wait for both teams to join before exercising ordinary death and respawn."""
     start = log.stat().st_size
     for path in clients:
@@ -1711,9 +1798,14 @@ def academy_ctf_starts(jobs, clients, log, arena):
             if (frame - first) * 16 <= 3000:
                 continue
             action = clients[slot].parent.parent / "respawn.cfg"
+            resume = ""
+            if hud:
+                (action.parent / "ctf_hud.cfg").write_text("// Wait for CTF HUD sample\n")
+                (action.parent / "ctf_hud_pump.cfg").write_text("waitMsec 500\nexec ctf_hud.cfg\nvstr ctfHudPump\n")
+                resume = 'set ctfHudPump "exec ctf_hud_pump.cfg"\nvstr ctfHudPump\n'
             action.with_suffix(".tmp").write_text(
                 'set respawnPump ""\nset in_presentationViewProbeAttack 1\nwaitMsec 180\n'
-                'set in_presentationViewProbeAttack 0\nwaitMsec 2500\nopenq4_reportMPState\necho CTF_RESPAWN_END\n')
+                'set in_presentationViewProbeAttack 0\nwaitMsec 2500\nopenq4_reportMPState\necho CTF_RESPAWN_END\n' + resume)
             action.with_suffix(".tmp").replace(action)
             pending.remove(slot)
     for job, path in zip(jobs[1:], clients, strict=True):
@@ -1766,7 +1858,10 @@ def academy_ctf_starts(jobs, clients, log, arena):
     actions = ['openq4_reportMPState']
     for flag in reversed(flags):
         actions += [f'teleport {runner} {flag}', 'waitMsec 1600', 'openq4_reportMPState']
-    step(actions, 'CTF_CAPTURE_END')
+    if hud:
+        check_ctf_presentation(teams, runner, clients, jobs, flags, step)
+    else:
+        step(actions, 'CTF_CAPTURE_END')
     authority = log.read_text(errors="replace")
     scores = re.findall(r"MP_STATE .*?marine=(-?\d+) strogg=(-?\d+)", authority)[-3:]
     if scores != [('0','0'), ('0','0'), ('1','0')]:
@@ -2374,6 +2469,8 @@ def academy_spawn(args):
         settings["developer"] = 1
     if ctf:
         settings.update(si_gameType="CTF")
+        if args.ctf_hud:
+            settings.update(r_renderApi="vulkan", com_showFPS=0, com_showLightCount=0)
     elif args.academy_teams:
         settings["si_gameType"] = "Team DM"
     if args.team_power:
@@ -2390,6 +2487,8 @@ def academy_spawn(args):
             (game / "ctf_start.cfg").write_text('set ctfPump "exec ctf_pump.cfg"\nvstr ctfPump\n')
             server_commands += ["+exec", "ctf_start.cfg"]
             server_settings.update(developer=1, si_timeLimit=0, si_autoBalance=0)
+            if args.ctf_hud:
+                server_settings.update(si_warmup=1, si_minPlayers=2, si_useReady=0, bot_enable=0)
         server, log = launch(args, "server", dict(server_settings, net_port=28990, net_serverDedicated=1,
                              g_maxForceRank=0 if args.academy_rank_reset else 7,
                              g_forceBasedTeams=int(args.academy_teams and not args.team_power),
@@ -2448,6 +2547,12 @@ def academy_spawn(args):
                            'waitMsec 1800\necho ACADEMY_SPAWN_END\n')
             if rotation or ctf:
                 actions = 'waitMsec 2000\nopenq4_reportMPState\necho ACADEMY_SPAWN_END\n'
+                if args.ctf_hud:
+                    side = "red" if i % 2 else "blue"
+                    actions = ('set fs_screenshotPath savepath\nset r_screenshotCopyClipboard 0\n'
+                               'set cg_hudStyle classic\nset ui_hudScale 1\nset cg_draw2D 1\nset cg_drawRadar 0\n'
+                               'set con_notifyTime 0\nset ui_ready Ready\nwaitMsec 1600\n'
+                               f'team {side}\nwaitMsec 1000\nforceMenu cancel\n' + actions)
                 (game / "duel_action.cfg").write_text('// Waiting for challenger\n')
                 (game / "duel_pump.cfg").write_text('waitMsec 500\nexec duel_action.cfg\nvstr duelPump\n')
                 actions += 'set duelPump "exec duel_pump.cfg"\nvstr duelPump\n'
@@ -2553,7 +2658,7 @@ def academy_spawn(args):
             if len(tables) != 1 or int(tables[0]) <= 0 or "dropping the table" in text:
                 raise RuntimeError(f"Invalid arena interaction table on {path}: {tables}")
         if ctf:
-            return academy_ctf_starts(jobs, clients, log, arena_name)
+            return academy_ctf_starts(jobs, clients, log, arena_name, args.ctf_hud)
         if args.power_targets:
             return academy_power_targets(jobs, clients, log)
         if args.power_regen:
@@ -6256,6 +6361,7 @@ if __name__ == "__main__":
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8", "ctf1"))
+    parser.add_argument("--ctf-hud", action="store_true", help="Capture Academy CTF team HUD and flag transitions")
     scenario.add_argument("--saber-menu", action="store_true", help="Check Academy FFA2 saber previews and pending userinfo")
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
@@ -6431,6 +6537,8 @@ if __name__ == "__main__":
         args.clients = 2
     if args.academy_models and args.academy_spawn != "ffa2":
         parser.error("--academy-models requires --academy-spawn ffa2")
+    if args.ctf_hud and (args.academy_spawn != "ctf1" or args.clients != 4):
+        parser.error("--ctf-hud requires --academy-spawn ctf1 --clients 4")
     if args.academy_spawn == "ctf1" and (args.clients not in (2, 4) or args.academy_combat or args.academy_hilts or args.academy_teams):
         parser.error("CTF spawn checks require two or four clients without FFA options")
     if args.academy_spawn == "duel8" and ((not args.power_duel and args.clients not in (2, 3)) or args.academy_teams or args.academy_combat):
