@@ -433,7 +433,9 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	}
 	if ( cg_lagometer.GetBool( ) && !gameLocal.isServer ) {
 		DrawLagometerMP( jkx::LagometerMP( ) );
-		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 582, 83, 106, cyan );
+		// Keep connection figures beside the graph, clear of the leader portrait.
+		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 586, 360, 130, cyan,
+			  1.f, true );
 	}
 	float		 radarHeight = 0;
 	const bool	 frozen		 = gameLocal.mpGame.IsGameplayFrozen( );
