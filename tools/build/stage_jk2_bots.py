@@ -140,7 +140,7 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     print(f"Published {len(keys)} {title} deployable assets")
 
 
-def publish_arena_text(title, base, q4, runtime, profile, cache):
+def publish_arena_text(title, base, q4, runtime, profile, cache, *, refresh=False):
     """Install the native Raven font definitions and localized server tables."""
     from convert_kejim_campaign import collect_campaign_batch
     from convert_yavin import promote_scene
@@ -159,7 +159,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
             if (not path.is_relative_to(installed) or path.resolve() != path
                     or sha256(path.read_bytes()).hexdigest() != digest):
                 raise ValueError(f"Changed arena HUD file {path}")
-        if required <= previous.keys():
+        if not refresh and required <= previous.keys():
             return
     game = profile / "jkx"
 
