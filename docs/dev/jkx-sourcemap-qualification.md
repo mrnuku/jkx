@@ -469,3 +469,16 @@ setter. The existing D6 possession implementation earns no additional mode credi
 Remaining live coverage includes Holocron eviction and fall reset in an enabled
 arena, vehicle subject handoff and removal, pending order reload, manual rank
 offers and exact visual comparison against retail.
+
+## X4 actor poses
+
+The first X4 binding batch at 4446b0530 and register 90109e4 advanced 18 of 19 source outcomes. JK2SP gained four, JK2MP two, JK3SP four and JK3MP eight. Outcast deferred model loading remains partial pending a native budget signal. See the [presentation inventory](jkx-presentation-source-inventory.md#x4-actor-poses) for its owner and threshold check.
+
+Release and staged game DLL SHA-256 both measured `C3408D535C3974E54A92B34A34E79B84D22872CF91FADC7EBA72E1FE37E61B44`. Fresh warm diagnostics passed for all six affected translation units. Combat policy, Raven text, BSP, saber sweep and archive materials fixtures passed. The register round trip, dashboard rendering and generated batch check passed.
+
+Muted Vulkan checks used the isolated profiles and staged runtime on the secondary monitor.
+
+- `jkx_gait_cycles.py` passed five Kejim Post and six Yavin1b cases. Outcast walk changed from 1296 to 648 ms with Speed. Academy walk changed from 1200 to 600 ms. The Academy mid-stride model replacement and dual and staff runs passed.
+- `jkx_mp_prediction.py --outcast-models --appearance-swap` retained hand binding and BOTH_RUN1 start 46928 on the server and both clients. Both peers resolved Tavion and Morgan voices. Largest player baseline was 3094 of 4096 bits.
+- `jkx_npc_replication.py --scenario droids` checked seven Academy profiles with an initial and late viewer. The Jedi scenario matched Luke and dual Alora on both clients and observed a shared clash. The successful run had no lock. The launcher now supplies the default Mind Trick argument. The checker accepts frame zero for a held face because Face.inl installs a zero-based frame blend.
+- Still needs direct observation of Matrix overlap, mode-three pelvis correction, kick interruption, injury during pause, eye transforms and dome loss through save and re-entry. Replicated model and frame checks alone do not verify these effects.
