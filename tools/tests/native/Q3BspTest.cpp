@@ -28,6 +28,7 @@ static_assert( q3converter::RebornProfile( 13, true )[ 7 ] == 'd' );
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Lights.h"
 #include "src/tools/q3converter/Q3Icarus.h"
+#include "src/tools/q3converter/Q3ScriptRegistry.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3RunnerShader.h"
@@ -9052,6 +9053,7 @@ static void TestIcarusInactive( ) {
 
 #include "IcarusExpressionTest.inl"
 #include "IcarusTaskTest.inl"
+#include "X5SequenceTest.inl"
 
 static void TestIcarusNestedDoorInsert( ) {
 	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -9932,10 +9934,22 @@ static void TestIcarusTaskRouting( ) {
 }
 
 static void TestIcarusRunRouteDraws( ) {
+	scriptRegistry_t	  programs;
+	idList<unsigned char> input;
+	input.Append( 42 );
+	programs.Register( 0, 3, 5, input );
+	input[ 0 ] = 7;
+	programs.Register( 0, 3, 9, input );
+	programs.Register( 1, 3, 6, input );
+	const scriptRegistry_t::program_t *first  = programs.Find( 0, 3 );
+	const scriptRegistry_t::program_t *second = programs.Find( 1, 3 );
+	Check( first && second && first->bytes[ 0 ] == 42 && first->work == 5 && second->bytes[ 0 ] == 7 &&
+			   !programs.Find( 0, 4 ) && !scriptRegistry_t( ).Find( 0, 3 ),
+		   "ICARUS program buffers must follow archive precedence and stay local to one conversion" );
 	unsigned char root[ 128 ]  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  rootEnd	   = AddIcarusRunFixtureText( root, 8, 29, "before" );
 	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "scenes/end" );
-	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "scenes/end" );
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "scenes/end.txt" );
 	unsigned char child[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  end		   = AddIcarusLoopFixtureBlock( child, 8, 27, 3 );
 	end						   = AddCameraFixtureTypedFloat( child, end, 37, 0 );
@@ -11205,6 +11219,7 @@ int main( int argc, char **argv ) {
 	TestIcarusInactive( );
 	TestIcarusExpressions( );
 	TestIcarusTasks( );
+	TestIcarusSequence( );
 	TestScriptPresentation( );
 	TestIcarusActivation( );
 	TestIcarusActorFields( );

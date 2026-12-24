@@ -82,8 +82,10 @@ void jkxScriptRunner::Event_SetNamedEnemy( const char *target ) {
 }
 
 void jkxScriptRunner::Event_SetUseScript( float selection ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 !spawnArgs.GetBool( "allow_use_script_switch" ) || !( selection == 0.0f || selection == 1.0f ) ) {
+	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
+		 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) ||
+		 !jkx::RunnerSelection( gameLocal.GameVariant( ), spawnArgs.GetBool( "allow_use_script_switch" ),
+								selection ) ) {
 		gameLocal.Warning( "JKX runner '%s' rejected use script selection %g", GetName( ), selection );
 		idThread::ReturnInt( 0 );
 		return;
@@ -145,9 +147,9 @@ void jkxScriptRunner::Event_Run( idEntity *activator ) {
 	}
 	spawnArgs.SetInt( "count", count );
 	const bool	world	  = spawnArgs.GetBool( "world_spawn" );
-	const int	selection = spawnArgs.GetBool( "script_use_override" ) ? -1 : useScriptSelection;
 	const idStr name =
-		selection == 0 ? "" : spawnArgs.GetString( selection == 1 ? "alternate_use_script" : "function" );
+		jkx::RunnerCallback( spawnArgs.GetBool( "script_use_override" ), useScriptSelection,
+							 spawnArgs.GetString( "function" ), spawnArgs.GetString( "alternate_use_script" ) );
 	if ( !name.IsEmpty( ) ) {
 		idEntity *owner = !world && spawnArgs.GetBool( "run_on_activator" ) ? activator : this;
 		if ( !owner || ( gameLocal.isMultiplayer && owner->GetInstance( ) != GetInstance( ) ) ) {

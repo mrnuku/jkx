@@ -41,7 +41,9 @@ void recycleActor(entity controller) {
     entity oldActor;
     entity replacement;
     while (!sys.getEntity("*1")) { sys.waitFrame(); }
-    sys.wait(3);
+    // Let both clients' transient spawn entities retire before measuring
+    // slot reuse. An earlier slot becoming free would invalidate the pair.
+    sys.wait(10);
     sys.setSpawnArg("origin", "1180 -1080 220");
     sys.setSpawnArg("npc_map_health", "20000");
     sys.setSpawnArg("spawnscript", "delayedOrder");
@@ -121,7 +123,10 @@ void missionWorld(entity owner) {
     while (sys.getcvar("missionProbe") != "ready") { sys.waitFrame(); }
     sys.println("MISSION_WORLD_RUN");
     if (!owner.jkxFloatVar("missionCount", 0, 0)) { return; }
-    if (!owner.jkxFloatVar("missionCount", 1, 1)) { return; }
+    if (!owner.jkxFloatVar("missionCount", 1, 4)) { return; }
+    if (!owner.jkxFloatVar("missionCount", 1, -3)) { return; }
+    if (owner.jkxGetFloatVar("missionCount") != 1) { return; }
+    if (!owner.jkxTextVar("missingRegister", 3, "ignored")) { return; }
     if (!owner.jkxTextVar("missionCount", 3, "+2")) { return; }
     if (!owner.jkxScriptSignal("missionSignal", 1)) { return; }
     notice = sys.getEntity("mission_notice");
@@ -540,6 +545,8 @@ def verify_mission(jobs, authority, peers, gate):
                   rf"[^\n]*spectating=0 ")
         net.wait(job, path, re.compile(active, re.M | re.S), timeout=420, server=server)
     expected = ["WORLD_RUN", "NOTICE_USE", "EXIT_USE"]
+    if "JKX_ICARUS_VAR_UNDECLARED 'missingRegister'" not in authority.read_text(errors="replace"):
+        raise AssertionError("Undeclared SET did not diagnose the missing register")
     for index, path in enumerate([authority, *peers]):
         data = path.read_text(errors="replace")
         maps = re.findall(r"^Map: (\S+)", data, re.M)

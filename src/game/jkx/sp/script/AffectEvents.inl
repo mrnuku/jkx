@@ -17,6 +17,20 @@ static bool HasScriptBehavior( const idDict &args ) {
 	return false;
 }
 
+void jkx::AssociateScriptAlias( idEntity &entity ) {
+	idDict &args = entity.spawnArgs;
+	if ( !*args.GetString( "source_targetname" ) || *args.GetString( "source_script_targetname" ) ||
+		 ( !gameLocal.isMultiplayer && entity.entityNumber == gameLocal.localClientNum ) ||
+		 ( gameLocal.isMultiplayer && entity.GetGameTitle( ) != GAME_JK3 ) ) {
+		return;
+	}
+	// BSET_USE can be cleared on exhaustion, long before the receiver
+	// is freed. Clearing the behavior must not undo the initial association.
+	if ( HasScriptBehavior( args ) ) {
+		args.Set( "scriptOriginalAlias", args.GetString( "source_targetname" ) );
+	}
+}
+
 static const char *ActorScriptAlias( const idEntity &entity ) {
 	const idDict &args = entity.spawnArgs;
 	if ( gameLocal.isMultiplayer && entity.GetGameTitle( ) != jkx::GAME_JK3 ) {
@@ -236,7 +250,7 @@ void idEntity::Event_ScriptSignal( const char *name, float publish ) {
 }
 
 void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -248,8 +262,8 @@ void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
 	}
 	// An INSERT containing only this immediate side effect leaves any
 	// native callback already running on the receiver intact.
-	receiver->StopSound( SND_CHANNEL_AMBIENT, false );
-	idThread::ReturnInt( 1 );
+	// Use SET_LOOPSOUND's own channel, replicated state and return value.
+	receiver->Event_LoopSound( "" );
 }
 
 void idEntity::Event_MatchAnimBoth( const char *clip ) {
