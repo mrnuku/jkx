@@ -1407,6 +1407,41 @@ def publish_score(base, run):
     promote_scene(game, installed, keys, {}, receipt)
 
 
+def publish_thermal(base, run):
+    """Refresh the shared thermal definition without exporting weapon media."""
+    key = "def/player_thermal.def"
+    source = PROFILE / "jkx" / key
+    target = RUNTIME / "jkx" / key
+    receipt = ROOT / ".tmp/jkx/jk2-thermal.json"
+    for path in (source, source.with_suffix(".def.pending"), receipt.with_suffix(".pending")):
+        if path.resolve() != path or path.exists():
+            raise FileExistsError(path)
+    if target.resolve() != target or receipt.resolve() != receipt:
+        raise ValueError("Unexpected thermal staging path")
+    # The pre-H9 native declaration (163f1a4f8^) predates digest receipts.
+    legacy = "8192467c351dfd1b06b975a30b69757e18a3016260db311814296bd8912c0d9f"
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {key: legacy}
+    original = target.read_bytes() if target.exists() else None
+    if original is not None and sha256(original).hexdigest() != previous.get(key):
+        raise FileExistsError(target)
+    try:
+        run("outcast-thermal", ["+jkxQ3Convert", "jk2-player-thermal", str(base), "--definition-only"])
+        data = source.read_bytes()
+        if b"entityDef thermal_shockwave\n" not in data or b'"size2_1"' not in data:
+            raise ValueError("Incomplete native thermal shockwave declaration")
+        if (target.read_bytes() if target.exists() else None) != original:
+            raise FileExistsError(target)
+        try:
+            promote_scene(PROFILE / "jkx", RUNTIME / "jkx", [key], previous, receipt)
+        except BaseException:
+            if original is not None and not target.exists():
+                target.write_bytes(original)
+            raise
+    finally:
+        source.unlink(missing_ok=True)
+        receipt.with_suffix(".pending").unlink(missing_ok=True)
+
+
 def publish_campaign(base, run, task, filename):
     receipt = ROOT / ".tmp/jkx" / filename
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -1431,8 +1466,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
-    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media, equipment or arsenal")
-    parser.add_argument("step", choices=("disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Retail source title for shared asset steps")
+    parser.add_argument("step", choices=("thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1440,8 +1475,10 @@ def main():
     if args.map == "academy1" and args.step not in ("refresh", "refresh-script", "scene", "compile", "grid", "restore-grid", "ceremony-cast", "inventory", "publish"):
         parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
-    if args.title != "jk3" and args.step not in ("movement-media", "equipment", "arsenal", "hud-holdables", "disintegration"):
-        parser.error("--title jk2 applies only to movement-media, equipment, hud-holdables or arsenal")
+    if args.step == "thermal" and args.title != "jk2":
+        parser.error("thermal requires --title jk2")
+    if args.title != "jk3" and args.step not in ("movement-media", "equipment", "arsenal", "hud-holdables", "disintegration", "thermal"):
+        parser.error(f"--title jk2 does not support {args.step}")
     members = source_members(base) if args.title == "jk3" and args.step not in ("movement-media", "equipment") else {}
     maps = PROFILE / "jkx/maps/jk3"
     if not PROFILE.is_dir():
@@ -1454,6 +1491,7 @@ def main():
                          cinematics=args.step in ("grid", "restore-grid"),
                          render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "sabers", "refresh-script") or label in (
                                                           "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
+                                                          "outcast-thermal", "academy-disintegration", "academy-concussion-beam",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
                                                           "academy-hud-holdables", "outcast-hud-holdables") else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
@@ -1461,6 +1499,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "thermal":
+        publish_thermal(base, run)
+        return
     if args.step in ("equipment", "weapon-views", "arsenal"):
         publish_equipment(base, run, args.title)
         if args.step == "equipment":

@@ -31,6 +31,36 @@ def driver(script="convert_kejim_campaign"):
 
 
 class CampaignAssetClosure(unittest.TestCase):
+    def export_fixture(self, module, calls, check):
+        scratch = ROOT / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        directory = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name).resolve()
+        game = root / "isolated-profile/jkx"
+        retail = root / "read-only-retail/base"
+        retail.mkdir(parents=True)
+
+        def run(label, args):
+            calls.append((label, args))
+            if label == "jk2-arena-text":
+                self.assertEqual(args, ["+jkxQ3Convert", "--title", "jk2", "arena-text", str(retail)])
+                log = ["jkxQ3Convert: exported jk2 arena text"]
+                for key in module.arena_text_outputs("jk2"):
+                    output = game / "q3campaign" / key
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    output.write_bytes(b"native")
+                    log.append(f"jkxQ3Convert: campaign output {key}")
+                return "\n".join(log)
+
+        with (mock.patch.object(module, "export_movement_media"), mock.patch.object(module, "export_jan_movement"),
+              mock.patch.object(module, "require_file", side_effect=check)):
+            module.export_assets(run, game, retail)
+        for key in module.arena_text_outputs("jk2"):
+            self.assertEqual((game / key).read_bytes(), b"native")
+        self.assertFalse(any(retail.iterdir()))
+        return game, retail
+
     def test_historical_arsenal_dependency_order(self):
         module = driver()
         arsenal = module.PHASES["arsenal"]
@@ -47,11 +77,7 @@ class CampaignAssetClosure(unittest.TestCase):
         module = driver()
         calls = []
         checked = []
-        game = Path("isolated-profile/jkx")
-        retail = Path("read-only-retail/base")
-        with (mock.patch.object(module, "export_movement_media"), mock.patch.object(module, "export_jan_movement"),
-              mock.patch.object(module, "require_file", side_effect=checked.append)):
-            module.export_assets(lambda label, args: calls.append((label, args)), game, retail)
+        game, retail = self.export_fixture(module, calls, checked.append)
         arguments = dict(calls)["arsenal"]
         expected = []
         for name in EXPECTED:
@@ -104,12 +130,63 @@ class CampaignAssetClosure(unittest.TestCase):
 
         for missing in ("jk2_arsenal_data.def", "arsenal_pickups.def"):
             calls = []
-            with (self.subTest(missing=missing), mock.patch.object(module, "export_movement_media"),
-                  mock.patch.object(module, "export_jan_movement"), mock.patch.object(module, "require_file", side_effect=check)):
-                with self.assertRaises(FileNotFoundError):
-                    module.export_assets(lambda label, args: calls.append(label), Path("profile/jkx"), Path("retail/base"))
-                self.assertEqual(calls[-1], "arsenal")
-                self.assertNotIn("score", calls)
+            with self.subTest(missing=missing):
+                with self.assertRaises(FileNotFoundError) as failure:
+                    self.export_fixture(module, calls, check)
+                self.assertEqual(failure.exception.args[0].name, missing)
+                self.assertEqual(calls[-1][0], "arsenal")
+                self.assertNotIn("score", dict(calls))
+
+    def test_thermal_refresh_only_replaces_owned_native_definition(self):
+        module = driver("convert_yavin")
+        key = "def/player_thermal.def"
+        scratch = ROOT / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as directory:
+            root = Path(directory).resolve()
+            module.ROOT = root
+            module.RUNTIME = root / "runtime"
+            module.PROFILE = root / ".tmp/jkx/test-profiles/charge-light"
+            source = module.PROFILE / "jkx" / key
+            dest = module.RUNTIME / "jkx" / key
+            source.parent.mkdir(parents=True)
+            dest.parent.mkdir(parents=True)
+            neighbor = dest.with_name("player_disruptor.def")
+            neighbor.write_bytes(b"unchanged")
+            data = b'entityDef thermal_shockwave\n{\n"size2_1" "1 2 3"\n}\n'
+
+            def convert(client, runtime, q4, profile, cache, label, command, timeout, **kwargs):
+                self.assertEqual(profile, module.PROFILE)
+                self.assertEqual(label, "outcast-thermal")
+                self.assertEqual(kwargs["render_api"], "vulkan")
+                self.assertEqual(command, ["+jkxQ3Convert", "jk2-player-thermal", str(root),
+                                           "--definition-only"])
+                source.write_bytes(data)
+                return ""
+
+            args = ["convert_yavin.py", "--q4", str(root), "--title", "jk2", "--retail-base", str(root), "thermal"]
+            with mock.patch.object(sys, "argv", args), mock.patch.object(module, "native_run", side_effect=convert):
+                dest.write_bytes(b"unowned")
+                with self.assertRaises(FileExistsError):
+                    module.main()
+                self.assertEqual(dest.read_bytes(), b"unowned")
+                dest.unlink()
+                module.main()
+                self.assertTrue((root / ".tmp/jkx/jk2-thermal.json").is_file())
+                data = b"// refreshed\n" + data
+                module.main()
+                self.assertEqual(dest.read_bytes(), data)
+                original = data
+                data = b"entityDef thermal_shockwave\n"
+                with self.assertRaises(ValueError):
+                    module.main()
+                self.assertFalse(source.exists())
+                self.assertEqual(dest.read_bytes(), original)
+                dest.write_bytes(b"edited")
+                with self.assertRaises(FileExistsError):
+                    module.main()
+                self.assertEqual(dest.read_bytes(), b"edited")
+                self.assertEqual(neighbor.read_bytes(), b"unchanged")
 
     def test_outcast_arsenal_refresh_uses_native_batch_and_preserves_edits(self):
         module = driver("convert_yavin")
@@ -125,8 +202,18 @@ class CampaignAssetClosure(unittest.TestCase):
 
             def convert(client, runtime, q4, profile, cache, label, command, timeout, **kwargs):
                 self.assertEqual(profile, module.PROFILE)
-                self.assertEqual(label, "outcast-arsenal")
                 self.assertEqual(kwargs["render_api"], "vulkan")
+                if label == "jk2-equipment":
+                    prefix = ["+jkxQ3Convert", "--title", "jk2", "--namespace", "jk2"]
+                    self.assertEqual(command, prefix + ["md3-model", str(root), "models/players/remote/lower.md3",
+                                                        "outcast_seeker"] + prefix + ["sound", str(root),
+                                                        "sound/chars/seeker/misc/hiss.wav", "outcast_seeker", "+quit"])
+                    for asset in ("models/jk2/outcast_seeker.lwo", "sound/jk2/outcast_seeker.wav"):
+                        output = profile / "jkx" / asset
+                        output.parent.mkdir(parents=True, exist_ok=True)
+                        output.write_bytes(b"seeker")
+                    return ""
+                self.assertEqual(label, "outcast-arsenal")
                 self.assertEqual(command, ["+jkxQ3Convert", "jk2-arsenal-data", str(root), "--batch"])
                 output = profile / "jkx/q3campaign" / key
                 output.parent.mkdir(parents=True, exist_ok=True)
@@ -139,6 +226,7 @@ class CampaignAssetClosure(unittest.TestCase):
                 module.main()
                 dest = module.RUNTIME / "jkx" / key
                 self.assertEqual(dest.read_bytes(), b"native data")
+                self.assertEqual((module.RUNTIME / "jkx/models/jk2/outcast_seeker.lwo").read_bytes(), b"seeker")
                 self.assertTrue((root / ".tmp/jkx/jk2-arsenal.json").is_file())
                 module.main()
                 dest.write_bytes(b"edited")

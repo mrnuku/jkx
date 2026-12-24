@@ -7127,3 +7127,7 @@ The Pit and Yavin recipes omitted the H9 disintegration export. Both games suppl
 #### H26 localization packaging
 
 The H24 rank labels and French Batteries supplement are present in the game but the package validator still assumed the older tab-only exceptions. The staged Outcast MP server tables omit Padawan and Jedi in German and Spanish. Require the exact supplemental keys there, both five-rank sets for the eleven additional languages and the French Batteries label. All 16 module packaging tests passed, including five deliberately incomplete packages.
+
+#### H26 isolated thermal refresh
+
+For a pre-H9 stage use `python tools/build/convert_yavin.py --q4 Q4 --title jk2 --retail-base OUTCAST_BASE thermal`. The native definition-only export replaces just player_thermal.def. The first upgrade recognizes the original generated digest from 163f1a4f8^ and later runs require the last receipt. Reject unknown edits or an incomplete shockwave. The thermal, disintegration and concussion-beam staging steps request Vulkan. All six offline campaign asset tests passed, including incomplete and edited definitions. Recheck the staged shockwave in gameplay after native refresh.
