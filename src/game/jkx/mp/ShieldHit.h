@@ -1,0 +1,26 @@
+#pragma once
+
+namespace jkx {
+
+constexpr int ShieldDurationMP( int absorbed ) {
+	return absorbed <= 0 ? 0 : absorbed > 100 ? 2000 : 500 + absorbed * 15;
+}
+
+constexpr int ShieldIntensityMP( int remaining, float flicker ) {
+	const int intensity = int( 255.0 * ( remaining / 2000.0 ) + flicker * 16.0f );
+	return remaining <= 0 ? 0 : intensity > 255 ? 255 : intensity;
+}
+
+constexpr float ShieldScaleMP( int intensity ) {
+	return float( 1.4 - intensity * ( 0.4 / 255.0 ) );
+}
+
+// DoLine_Oriented maps S from top to bottom and T along the barrier.
+constexpr int ShieldSMP( int corner ) {
+	return corner < 2 ? 1 : 0;
+}
+
+constexpr int ShieldTMP( int corner ) {
+	return corner == 1 || corner == 2 ? 1 : 0;
+}
+}

@@ -6,6 +6,7 @@
 #include "GroundDroid.h"
 #include "Motor.inl"
 #include "DroidPain.h"
+#include "DroidDeath.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
@@ -34,7 +35,7 @@ void jkxGroundDroid::OnDeath( ) {
 	fl.usable = false;
 	physicsObj.SetContents( 0 );
 	physicsObj.DisableClip( );
-	const idVec3 origin = jkx::OutcastActorOrigin( *this ) - idVec3( 0, 0, 10 );
+	const idVec3 origin = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::DroidDeathOffset( false ) );
 	gameLocal.PlayEffect( spawnArgs, "fx_death", origin, viewAxis );
 	int duration = 0;
 	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &duration );

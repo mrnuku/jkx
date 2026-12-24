@@ -1,6 +1,7 @@
 // Raven JK2MP and JK3MP g_items.c PlaceShield / CreateShield / ShieldThink.
 #include "../../Game_local.h"
 #include "PortableShield.h"
+#include "../mp/ShieldHit.h"
 #include "../mp/Holdable.h"
 #include "../mp/Deployable.h"
 #include "../jk3mp/Siege.h"
@@ -119,7 +120,7 @@ void jkxPortableShield::BuildField( ) {
 		for ( int i = 0; i < 4; i++ ) {
 			quad->verts[ i ].Clear( );
 			quad->verts[ i ].xyz = points[ i ];
-			quad->verts[ i ].st.Set( i == 1 || i == 2 ? 1.0f : 0.0f, i >= 2 ? 1.0f : 0.0f );
+			quad->verts[ i ].st.Set( jkx::ShieldSMP( i ), jkx::ShieldTMP( i ) );
 		}
 		memcpy( quad->indexes, indices, sizeof( indices ) );
 		modelSurface_t surface = { };

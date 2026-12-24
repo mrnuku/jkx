@@ -200,6 +200,7 @@ public:
 	bool SiegeBarsJK3MP( const jkxMultiplayerPlayer &target, float &healthWidth, float &ammoWidth ) const;
 	void ReleaseDetPacks( bool switchingSides );
 	void PresentBodyDie( );
+	void SendDisintegration( const idVec3 &point );
 	bool WriteInitialBodyDie( idBitMsg &msg ) const;
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName );
 	void DamageFeedbackMP( );
@@ -231,6 +232,7 @@ public:
 	void PrivateDuelCommand( );
 	bool WriteInitialDuelMP( idBitMsg &msg ) const;
 	bool ServerReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+	void ShieldHitMP( const idVec3 &direction, int absorbed );
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
@@ -883,7 +885,9 @@ private:
 		EVENT_GRAPPLE,
 		EVENT_SABER_HIT,
 		EVENT_SCRIPT_ANIMATION,
-		EVENT_ARENA_TEAM
+		EVENT_ARENA_TEAM,
+		EVENT_SHIELD_HIT,
+		EVENT_DISINTEGRATE
 	};
 
 	jkx::scriptPoseJK3MP_t scriptPose = { };
@@ -924,6 +928,8 @@ private:
 	bool			   noCorpse			 = true;
 	int				   disintegratedLife = 0;
 	int				   disintegratedTime = 0;
+	int								  impactLife		= 0;
+	idVec3							  impactPoint		= vec3_origin;
 	idVec3			   limbPoint	= vec3_origin;
 	idVec3			   limbVelocity = vec3_origin;
 	const jkx::limbFlight_t *ActiveLimbJK2MP( ) const;
@@ -961,6 +967,12 @@ private:
 	int										   lightningFrame	  = -1;
 	bool									   lightningPresented = false;
 	void ClearLightning( );
+	qhandle_t shieldHandle = -1;
+	int		  shieldUntil  = 0;
+	idAngles  shieldAngles;
+	void ReceiveShieldHitMP( int index, int absorbed );
+	void ClearShieldHitMP( );
+	void PresentShieldHitMP( );
 	int shockDeadline = 0;
 	int shockFrame	  = -1;
 	void PresentShock( );

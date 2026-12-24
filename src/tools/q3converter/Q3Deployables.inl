@@ -42,12 +42,12 @@ static bool ExportSeekerSmoke( flybyMedia_t &media ) {
 	return true;
 }
 
-static bool DeployableTexture( flybyMedia_t &media, const char *name ) {
+static bool DeployableTexture( flybyMedia_t &media, const char *name, const char *directory = "gfx/effects/" ) {
 	const idStr		 file = idStr( name ) + ".jpg";
 	const idStr		 path = "textures/" + media.root + "/" + file;
 	assetReference_t source;
 	idList<byte>	 bytes;
-	if ( !media.assets.Find( "gfx/effects/" + file, source ) || !media.assets.Read( source, bytes, 1024u * 1024u ) ||
+	if ( !media.assets.Find( directory + file, source ) || !media.assets.Read( source, bytes, 1024u * 1024u ) ||
 		 media.assets.Diagnostic( ).references > media.work ) {
 		return false;
 	}
@@ -55,9 +55,79 @@ static bool DeployableTexture( flybyMedia_t &media, const char *name ) {
 	return PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), media.output, media.owned );
 }
 
+// CG_DrawPlayerShield reuses testboom, with the halfShieldShell material
+// replacing every surface. The two retail archives supply different models.
+static bool ExportHalfShield( flybyMedia_t &media ) {
+	assetReference_t	  source;
+	idList<byte>		  bytes;
+	idList<surfaceMesh_t> meshes;
+	bspSettings_t		  limits;
+	limits.maximumReferences = media.work;
+	if ( !media.assets.Find( "models/weaphits/testboom.md3", source ) ||
+		 !media.assets.Read( source, bytes, 1024u * 1024u ) || media.assets.Diagnostic( ).references > media.work ) {
+		return false;
+	}
+	media.work -= media.assets.Diagnostic( ).references;
+	limits.maximumReferences = media.work;
+	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) ) {
+		return false;
+	}
+	const idStr			 shader = media.root + "/halfShieldShell";
+	idList<const char *> shaders;
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		shaders.Append( shader.c_str( ) );
+	}
+	if ( !BindMd3Frames( bytes, shaders ) ||
+		 !PublishSceneMedia( "models/" + media.root + "/testboom.md3", bytes.Ptr( ), bytes.Num( ), media.output,
+							 media.owned ) ||
+		 !DeployableTexture( media, "shieldshell1" ) || !DeployableTexture( media, "shieldshellring" ) ) {
+		return false;
+	}
+	const idStr texture = "textures/" + media.root;
+	media.materials += shader +
+					   "\n{\nnoShadows\ntranslucent\ntwoSided\npolygonOffset\n"
+					   "{\nblend add\nmap " +
+					   texture +
+					   "/shieldshell1.jpg\nrgb parm0\nrotate time * -0.152777778\n"
+					   "centerScale 1 / ( 1 + sinTable[ time * 2 ] * 0.1 ), 1 / ( 1 + sinTable[ time * 2 ] * 0.1 )\n}\n"
+					   "{\nblend add\nmap " +
+					   texture +
+					   "/shieldshellring.jpg\nrgb 1 - parm5\n"
+					   "centerScale 1 / ( 0.6 + parm5 * 4 ), 1 / ( 0.6 + parm5 * 4 )\n}\n}\n";
+	return true;
+}
+
+// tr_noise R_NoiseInit uses the Windows release's seeded rand() stream.
+// Build just GetNoiseTime(t) <= 1 for the red field's random 0.5 0.5 0 1
+// wave, without touching the runtime or converter random streams.
+static void ShieldNoiseTable( idStr &materials, const idStr &name ) {
+	unsigned int seed = 1001;
+	bool		 bright[ 256 ];
+	int			 permutation[ 256 ];
+	for ( int i = 0; i < 256; ++i ) {
+		seed			 = seed * 214013u + 2531011u;
+		bright[ i ]		 = ( ( seed >> 16 ) & 32767 ) <= 16383;
+		seed			 = seed * 214013u + 2531011u;
+		permutation[ i ] = int( ( ( seed >> 16 ) & 32767 ) * ( 255.0f / 32767.0f ) );
+	}
+	materials += "table " + name + " { snap { ";
+	for ( int i = 0; i < 256; ++i ) {
+		if ( i ) {
+			materials += ", ";
+		}
+		materials += bright[ permutation[ i ] ] ? "1" : "0.5";
+	}
+	materials += " } }\n";
+}
+
 // shaders/mp.shader gfx/misc/{red,blue}_{porta,dmg}shield. Only the
 // damaged blue overlay uses a non-additive destination blend factor.
 static bool ExportShieldMaterials( flybyMedia_t &media ) {
+	if ( !ExportHalfShield( media ) || !DeployableTexture( media, "redstatic", "gfx/misc/" ) ) {
+		return false;
+	}
+	const idStr noise = idStr( outputNamespace.assets ) + "ShieldNoise";
+	ShieldNoiseTable( media.materials, noise );
 	for ( int i = 0; i < 2; ++i ) {
 		const idStr image = i ? "mp_r_forcefield" : "mp_b_forcefield";
 		if ( !DeployableTexture( media, image ) || !DeployableTexture( media, image + "_d" ) ||
@@ -73,6 +143,12 @@ static bool ExportShieldMaterials( flybyMedia_t &media ) {
 			media.materials += "{\n" + condition +
 							   ( damaged && !i ? "blend gl_one, gl_one_minus_src_color\n" : "blend add\n" ) + "map " +
 							   path + ( damaged ? "_d1" : "" ) + ".jpg\nscroll 2 * time, time\n}\n";
+		}
+		if ( i ) {
+			media.materials += "{\nif ( parm7 != 0 )\nblend add\nmap textures/" + media.root +
+							   "/redstatic.jpg\n"
+							   "rgb " +
+							   noise + "[ time * 3.90625 ]\nscroll time * 1729.3, time * 737.7\nscale 2.5, 2.5\n}\n";
 		}
 		media.materials += "}\n";
 	}

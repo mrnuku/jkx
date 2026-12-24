@@ -4,11 +4,14 @@
 #include "../sp/Ragdoll.h"
 #include "BodyQueue.h"
 #include "Corpse.h"
+#include "../entity/Disintegration.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxCorpse )
 END_CLASS
 
 jkxCorpse::~jkxCorpse( ) {
+	FreeModelDef( );
+	delete dissolve;
 	if ( GetPhysics( ) == &body ) {
 		SetPhysics( NULL );
 	}
@@ -90,6 +93,11 @@ void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
 }
 
 void jkxCorpse::ApplyAppearance( ) {
+	if ( dissolve ) {
+		FreeModelDef( );
+		delete dissolve;
+		dissolve = NULL;
+	}
 	ClearFigure( );
 	figureUnavailable = false;
 	// CG_BodyQueueCopy cleans the previous body before duplicating its
@@ -287,6 +295,12 @@ void jkxCorpse::Think( ) {
 		}
 		UpdateAnimation( );
 		Present( );
+		if ( disintegrated && gameLocal.isNewFrame ) {
+			if ( !dissolve ) {
+				dissolve = new jkxDisintegration( disintegrated, body.GetOrigin( ) + idVec3( 0, 0, 24 ) );
+			}
+			dissolve->Draw( *this, academy );
+		}
 	}
 }
 

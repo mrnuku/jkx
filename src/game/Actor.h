@@ -121,6 +121,7 @@ public:
 };
 
 class jkxActorContact;
+class jkxDisintegration;
 
 class idActor : public idAFEntity_Gibbable {
 public:
@@ -232,6 +233,8 @@ public:
 	// Both disruptor strengths share a damage def. MOD_SNIPER applies only
 	// during a fully charged campaign hit, before the victim is hidden.
 	bool sniperDamage = false;
+	void StartDisintegration( const idVec3 &point, int began );
+	void ClearDisintegration( );
 
 	int SelectedDeathPose( ) const {
 		return spawnArgs.GetInt( "death_pose" );
@@ -410,6 +413,7 @@ protected:
 	idList<jkx::forcePuff_t> forcePuffs;
 	int						 forceGlowFrame = -1;
 	jkxActorContact			*actorContact	= NULL;	 // transient render handles only
+	jkxDisintegration		*disintegration = NULL;
 	renderEntity_t			flashlightBeam;			// fx_flashlight drawn as a _CONEBEAM sheet
 	int						flashlightBeamHandle;
 	int						flashlightBeamMode;		// FLASHLIGHT_BEAM_*: which beam this actor shows

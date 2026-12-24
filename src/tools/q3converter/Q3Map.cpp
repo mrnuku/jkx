@@ -5574,7 +5574,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( "\"source_classname\" \"func_glass" );
 					}
 					out.Text( "\"\n" );
-					if ( !WriteGlassFaces( out, bsp, model, runner ) ) {
+					if ( !WriteGlassFaces( out, bsp, model, runner, settings.multiplayerArena ) ) {
 						return false;
 					}
 					out.Text( "\"breakable_glass\" \"1\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );

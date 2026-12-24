@@ -38,6 +38,7 @@
 #include "jkx/weapon/WeaponSaber.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ActorContact.inl"
+#include "jkx/entity/Disintegration.inl"
 
 
 #if !defined(__GAME_PROJECTILE_H__)
@@ -555,6 +556,7 @@ idActor::~idActor
 =====================
 */
 idActor::~idActor( void ) {
+	ClearDisintegration( );
 	ClearActorContact( );
 	if ( !gameLocal.isMultiplayer ) {
 		jkx::ClearGrab( *this );
@@ -1211,6 +1213,7 @@ idActor::Hide
 ================
 */
 void idActor::Hide( void ) {
+	ClearDisintegration( );
 	ClearActorContact( );
 	idEntity *ent;
 	idEntity *next;
@@ -1687,6 +1690,20 @@ idActor::Present
 =====================
 */
 void idActor::Present( void ) {
+	if ( !gameLocal.isMultiplayer && !disintegration && !IsHidden( ) && health <= 0 &&
+		 spawnArgs.FindKey( "disintegrate_time" ) ) {
+		StartDisintegration( spawnArgs.GetVector( "disintegrate_point" ), spawnArgs.GetInt( "disintegrate_time" ) );
+	}
+	if ( disintegration && gameLocal.isNewFrame ) {
+		if ( health > 0 && ( !gameLocal.isClient || IsType( idPlayer::Type ) ) ) {
+			ClearDisintegration( );
+			spawnArgs.Delete( "disintegrate_time" );
+			UpdateVisuals( );
+		} else if ( gameLocal.time - disintegration->start > ( gameLocal.isMultiplayer ? 1500 : 2000 ) ) {
+			Hide( );
+			return;
+		}
+	}
 	jk2::PresentActorShock( *this );
 	if ( gameLocal.isNewFrame && forceGlowFrame != gameLocal.framenum ) {
 		forceGlowFrame = gameLocal.framenum;
@@ -1710,6 +1727,11 @@ void idActor::Present( void ) {
 		}
 	}
 	idAFEntity_Gibbable::Present();
+	if ( disintegration && gameLocal.isNewFrame ) {
+		disintegration->Draw( *this, GetGameTitle( ) == jkx::GAME_JK3 );
+		ClearActorContact( );
+		return;
+	}
 	if ( gameLocal.isNewFrame && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
 		if ( !viewer || viewer->GetInstance( ) != GetInstance( ) || IsHidden( ) || fl.networkStale ||

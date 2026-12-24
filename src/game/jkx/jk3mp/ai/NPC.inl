@@ -512,7 +512,32 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 	}
 }
 
+void jkxNPC::SendDisintegration( const idVec3 &point ) {
+	if ( !gameLocal.isServer ) {
+		return;
+	}
+	StartDisintegration( point, gameLocal.time );
+	byte	 buffer[ 12 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( point[ i ] );
+	}
+	ServerSendInstanceEvent( EVENT_DISINTEGRATE, &msg, false, -1 );
+}
+
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_DISINTEGRATE && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( msg.GetRemainingReadBits( ) == 96 && gameLocal.isClient ) {
+			idVec3 point;
+			for ( int i = 0; i < 3; ++i ) {
+				point[ i ] = msg.ReadFloat( );
+			}
+			StartDisintegration( point, time );
+		}
+		return true;
+	}
 	if ( event == EVENT_RANCOR_SHAKE && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		jkxScreenShake::Receive( *this, msg );
 		return true;

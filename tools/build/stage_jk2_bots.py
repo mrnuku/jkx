@@ -89,27 +89,52 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     receipt = ROOT / ".tmp/jkx" / f"{title}-deployables.json"
     installed = runtime / "jkx"
     game = profile / "jkx"
-    if receipt.exists():
-        publish_arena_sound_file(installed, receipt, title, "deployables")
+    previous = publish_arena_sound_file(installed, receipt, title, "deployables") if receipt.exists() else {}
+    model = f"models/{title}/deployables/testboom.md3"
+    if model in previous:
         return
     label = f"{title}-deployables"
     for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
         path.unlink(missing_ok=True)
-    log = native_run(runtime / "jkx.exe", runtime, q4, profile, cache, label,
-                     ["+set", "s_noSound", "1", "+jkxQ3Convert", "--title", title, label, str(base)],
-                     180, visible=True, render_api="vulkan")
-    if f"jkxQ3Convert: exported {title} deployables" not in log:
-        raise RuntimeError(f"Check {label}.log for deployable conversion errors")
-    keys = [f"materials/{title}/deployables.mtr", f"sound/{title}_deployables.sndshd",
-            f"effects/{title}/deployables.fx"]
-    for folder in ("sound", "textures", "effects"):
-        keys.extend(path.relative_to(game).as_posix()
-                    for path in (game / folder / title / "deployables").rglob("*") if path.is_file())
-    for key in keys:
-        src, dest = game / key, installed / key
-        if src.resolve() != src or dest.resolve() != dest or dest.exists() or not src.stat().st_size:
-            raise ValueError(f"Unexpected deployable output {key}")
-    promote_scene(game, installed, keys, {}, receipt)
+    # The converter rejects existing targets across its entire search path.
+    # Park only receipt-verified outputs, restoring them if publication fails.
+    backup = ROOT / ".tmp/jkx" / f"{label}-backup"
+    backup.mkdir()
+    parked = {}
+    published = False
+    try:
+        for key in previous:
+            dest = installed / key
+            if (game / key).exists() or (game / key).resolve() != game / key:
+                raise FileExistsError(game / key)
+            saved = backup / str(len(parked))
+            dest.replace(saved)
+            parked[dest] = saved
+        log = native_run(runtime / "jkx.exe", runtime, q4, profile, cache, label,
+                         ["+set", "s_noSound", "1", "+jkxQ3Convert", "--title", title, label, str(base)],
+                         180, visible=True, render_api="vulkan")
+        if f"jkxQ3Convert: exported {title} deployables" not in log:
+            raise RuntimeError(f"Check {label}.log for deployable conversion errors")
+        keys = [f"materials/{title}/deployables.mtr", f"sound/{title}_deployables.sndshd",
+                f"effects/{title}/deployables.fx", model]
+        for folder in ("sound", "textures", "effects"):
+            keys.extend(path.relative_to(game).as_posix()
+                        for path in (game / folder / title / "deployables").rglob("*") if path.is_file())
+        if not previous.keys() <= set(keys):
+            raise ValueError(f"Missing earlier {title} deployable assets")
+        for key in keys:
+            src, dest = game / key, installed / key
+            if src.resolve() != src or dest.resolve() != dest or dest.exists() or not src.stat().st_size:
+                raise ValueError(f"Unexpected deployable output {key}")
+        promote_scene(game, installed, keys, {}, receipt)
+        published = True
+    finally:
+        for dest, saved in parked.items():
+            if published:
+                saved.unlink()
+            else:
+                saved.replace(dest)
+        backup.rmdir()
     print(f"Published {len(keys)} {title} deployable assets")
 
 

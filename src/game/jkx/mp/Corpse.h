@@ -1,5 +1,7 @@
 #pragma once
 
+class jkxDisintegration;
+
 class jkxCorpse : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxCorpse );
@@ -26,6 +28,7 @@ private:
 	int				  sequence		= 0;
 	int				  timestamp		= 0;
 	int				  disintegrated = 0;
+	jkxDisintegration *dissolve		 = NULL;
 	int				  model			= -1;
 	int				  skin			= -1;
 	int				  pose			= 0;
