@@ -258,6 +258,11 @@ def check_moves(game):
 
 
 def check_media(game):
+    menu = (game / "materials/jk3/saber_menu.mtr").read_text(encoding="utf8")
+    for image in ("scrollbar.jpg", "scrollbar_thumb.jpg", "scrollbar_arrow_up_a.tga", "scrollbar_arrow_dwn_a.tga"):
+        path = f"textures/jk3/saber_menu/{image}"
+        if f"jk3/saber_menu/{Path(image).stem}\n" not in menu or f"map {path}\n" not in menu or not (game / path).stat().st_size:
+            raise ValueError(f"Missing Classic scrollbar binding {path}")
     check_moves(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
     rects = re.findall(r'^"(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)

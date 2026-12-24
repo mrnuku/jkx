@@ -50,12 +50,16 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	if ( !ui_voiceMenu.GetBool( ) ) {
 		return;
 	}
+	if ( !idStr::Icmp( args.Argv( 1 ), "release" ) ) {
+		siegeDragging = false;
+		return;
+	}
 	const bool move = !idStr::Icmp( args.Argv( 1 ), "move" );
 	if ( !move && idStr::Icmp( args.Argv( 1 ), "key" ) ) {
 		return;
 	}
 	if ( siegePicking && !move ) {
-		SiegeInputJK3MP( atoi( args.Argv( 2 ) ) );
+		SiegeInputJK3MP( atoi( args.Argv( 2 ) ), atoi( args.Argv( 3 ) ) != 0 );
 		return;
 	}
 	const idDict *menu = siegePicking ? SiegePageJK3MP( ) : VoiceMenuJK3MP( );
@@ -67,7 +71,9 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		voicePointer = true;
 		voiceMouseX	 = idMath::ClampInt( 0, 639, voiceMouseX + idMath::ClampInt( -640, 640, atoi( args.Argv( 2 ) ) ) );
 		voiceMouseY	 = idMath::ClampInt( 0, 479, voiceMouseY + idMath::ClampInt( -480, 480, atoi( args.Argv( 3 ) ) ) );
-		if ( !siegePicking ) {
+		if ( siegePicking && siegeDragging ) {
+			DragSiegeThumbJK3MP( );
+		} else if ( !siegePicking ) {
 			const int hit = jkx::VoiceHitJK3MP( voicePage, voiceMouseX, voiceMouseY );
 			if ( hit >= 0 && hit != voiceSelection ) {
 				voiceSelection = hit;

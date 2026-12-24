@@ -1,5 +1,34 @@
 #pragma once
 
+class idPlayer;
+class idVec4;
+
+namespace jkx {
+// UI_SaberDrawBlades validates standalone arena hilts without applying
+// UI_GetSaberForMenu's move-category substitutions.
+enum class previewHilt_t {
+	SELECTED,
+	SINGLE,
+	STAFF
+};
+
+constexpr previewHilt_t PreviewHilt( bool character, int category, bool single, bool none ) {
+	if ( character && category == 5 && ( single || none ) ) {
+		return previewHilt_t::STAFF;
+	}
+	if ( character && category >= 1 && category <= 4 && !single ) {
+		return previewHilt_t::SINGLE;
+	}
+	return previewHilt_t::SELECTED;
+}
+
+// A restored GUI retains its row and description, but a completed selection
+// is not another activation. Rebuild the base pose without replaying its cue.
+constexpr int PreviewMoveSelection( int selected, bool replay ) {
+	return replay ? selected : -1;
+}
+}
+
 class jkxSaberPreview {
 public:
 	static void Clear( );

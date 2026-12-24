@@ -3,6 +3,7 @@
 namespace jkx {
 struct campaignSaberMenu_t {
 	int	 row;
+	int	 option;
 	int	 type;
 	int	 hilt[ 2 ];
 	int	 color[ 2 ];

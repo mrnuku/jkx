@@ -12,7 +12,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	const idVec4 blue( .549f, .854f, 1, 1 );
 	const idVec4 gold( 1, .682f, 0, 1 );
 	const idVec4 option( .65f, .65f, 1, 1 );
-	const int	 row  = menu.row;
+	const int	 row  = menu.option < 0 ? -1 : menu.row;
 	const bool	 dual = menu.type == 1;
 	SaberArt( "sabermenu_back", 0, 0, 640, 480 );
 	SaberArt( "sabermenu_box", 4, 66, 219, 165 );
@@ -35,7 +35,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 		if ( menu.upgrade != 2 && i != menu.type ) {
 			continue;
 		}
-		SaberChoice( SaberLabel( 2 + i ), 32, 132 + i * 20, 160, menu.type == i, !row && menu.type == i );
+		SaberChoice( SaberLabel( 2 + i ), 32, 132 + i * 20, 160, menu.type == i, !row && menu.option == i );
 	}
 	static const char *const icons[] = { "blue", "green", "orange", "purple", "yellow" };
 	for ( int hand = 0; hand < ( dual ? 2 : 1 ); ++hand ) {
@@ -48,12 +48,13 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 								  row == 1 + hand ? colorWhite : option, 1.2f );
 		const int top = hand ? 170 : 124;
 		for ( int i = 0; i < 5; ++i ) {
-			const int x = 446 + 34 * i;
+			const int  x	 = 446 + 34 * i;
+			const bool focus = row == 3 + hand && menu.option == i;
+			if ( focus ) {
+				SaberArt( "menu_buttonback", x - 5, top, 34, 24 );
+			}
 			if ( i == menu.color[ hand ] ) {
-				if ( row == 3 + hand ) {
-					SaberArt( "menu_buttonback", x - 5, top, 34, 24 );
-				}
-				ForcePanelMP( x, top + 24, 24, 2, row == 3 + hand ? colorWhite : gold );
+				ForcePanelMP( x, top + 24, 24, 2, focus ? colorWhite : gold );
 			}
 			SaberArt( va( "saber_icon_%s", icons[ i ] ), x, top, 24, 24 );
 		}
@@ -84,8 +85,8 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 		SaberArt( "menu_buttonback", 455, 444, 130, 24 );
 	}
 	jkxClassicMatchHud::Text( SaberLabel( 41 ), 520, 456, 126, row == 6 ? colorWhite : gold, 1.3f );
-	if ( menu.rejected || !ready || row != 6 ) {
-		const int desc = row == 0 ? 43 + menu.type : row == 5 ? 52 : row <= 2 ? 46 + row : 47 + row;
+	if ( menu.rejected || !ready || ( row >= 0 && row != 6 ) ) {
+		const int desc = row == 0 ? 43 + menu.option : row == 5 ? 52 : row <= 2 ? 46 + row : 47 + row;
 		jkxClassicMatchHud::Text( SaberLabel( menu.rejected || !ready ? 24 : desc ), 320, 425, 580, gold, 1.15f );
 	}
 	renderSystem->SetColor( colorWhite );

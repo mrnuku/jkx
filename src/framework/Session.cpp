@@ -11159,8 +11159,14 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 		return true;
 	}
 
-	// Like the loadout editor, a voice menu captures presses but never
-	// swallows releases that the native bindings still need.
+	// End scrollbar capture without swallowing a release needed by a native binding.
+	if ( event->evType == SE_KEY && event->evValue == K_MOUSE1 && !event->evValue2 ) {
+		if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "voiceMenuInput release" );
+		} else if ( cvarSystem->GetCVarBool( "ui_forceMenu" ) ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu release" );
+		}
+	}
 	if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
 		if ( event->evType == SE_MOUSE ) {
 			cmdSystem->BufferCommandText( CMD_EXEC_NOW,
@@ -11168,7 +11174,8 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 			return true;
 		}
 		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "voiceMenuInput key %d", event->evValue ) );
+			cmdSystem->BufferCommandText(
+				CMD_EXEC_NOW, va( "voiceMenuInput key %d %d", event->evValue, idKeyInput::IsDown( K_CTRL ) ? 1 : 0 ) );
 			return true;
 		}
 	}
@@ -11189,7 +11196,13 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				command = "up";
 				break;
 			case K_TAB:
-				command = draft ? "down" : "tab";
+				command = "tab";
+				break;
+			case K_MWHEELUP:
+				command = draft ? "wheelup" : NULL;
+				break;
+			case K_MWHEELDOWN:
+				command = draft ? "wheeldown" : NULL;
 				break;
 			case K_DOWNARROW:
 			case K_KP_DOWNARROW:
@@ -11225,8 +11238,8 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				break;
 		}
 		if ( command ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW,
-										  va( "%s %s", draft ? "forceMenu" : "campaignMenuKey", command ) );
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "%s %s %d", draft ? "forceMenu" : "campaignMenuKey",
+															command, idKeyInput::IsDown( K_CTRL ) ? 1 : 0 ) );
 			return true;
 		}
 		if ( draft ) {
