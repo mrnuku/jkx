@@ -659,6 +659,14 @@ int main( ) {
 		 jkx::ClientAlterSpeed( 1, false, false, false, true, true, false ) != 250 ) {
 		return 1;
 	}
+	const jkx::rollSounds_t kyleRoll  = jkx::RollSoundsSP( jkx::gameVariant_t::JK2SP );
+	const jkx::rollSounds_t jadenRoll = jkx::RollSoundsSP( jkx::gameVariant_t::JK3SP );
+	if ( strcmp( kyleRoll.voice, "jk2/movement/kyle_jump1" ) ||
+		 strcmp( kyleRoll.body, "jk2/anim/0/player/roll1_0_0" ) || strcmp( jadenRoll.voice, "snd_jk3frame_0_jump1" ) ||
+		 strcmp( jadenRoll.body, "jk3/anim/player/roll1" ) || jkx::RollSoundsSP( jkx::gameVariant_t::JK2MP ).voice ||
+		 jkx::RollSoundsSP( jkx::gameVariant_t::JK3MP ).body || jkx::RollSoundsSP( jkx::gameVariant_t::NONE ).body ) {
+		return 1;
+	}
 	if ( jkx::RollLandingSeverity( 80.0f, true ) != 40.0f || jkx::RollLandingSeverity( 80.0f, false ) != 80.0f ) {
 		return 1;
 	}

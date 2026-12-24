@@ -17,6 +17,7 @@ bool SmallDroids( assetSet_t &assets, idStr &out );
 bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root, const idDict &counts,
 					  const idDict &first, idDict &commands, idDict &samples, idStr &shaders );
 bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile, bool campaign );
+bool BindArenaHumanoidEvents( assetSet_t &assets, const idStr &actor, idStr &output, int modelStart );
 bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output );
 bool ExportArsenalBatch( assetSet_t &assets, bool academy );
 bool ReadAcademyLoading( assetSet_t &assets, const char *table, const char *reference, idStr &decl );

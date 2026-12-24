@@ -780,16 +780,17 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 // RAVEN BEGIN
 // bdube: support multiple frames
 	for ( int ii = 0; ii < frames.Num(); ii ++ ) {
-		int framenum = frames[ii];
+		int framenum = frames[ ii ];
 
 		// Native MD5 reserves its closing loop frame. Raven clips can have
 		// a real final contact, validated after the model binds its library.
-		const int  count   = anims[ 0 ]->NumFrames( );
-		const bool step	   = fc.type == FC_FOOTSTEP || fc.type == FC_LEFTFOOT || fc.type == FC_RIGHTFOOT;
-		// BOTH_PLAYER_PA_1 puts the victim's last pain cue on sample 86 of 86.
-		const bool voice =
-			( fc.type == FC_SOUND_UPPER || fc.type == FC_SOUND_LOWER ) && jkx::AnimationVoiceChance( fc.string ) >= 0;
-		const bool contact = framenum == count && ( step || voice ) &&
+		const int  count = anims[ 0 ]->NumFrames( );
+		const bool step	 = fc.type == FC_FOOTSTEP || fc.type == FC_LEFTFOOT || fc.type == FC_RIGHTFOOT;
+		// BOTH_PLAYER_PA_1 puts the victim's last pain cue on sample 86
+		// of 86. Assassin droids also step on BOTH_RUNBACK1 sample 18 of 18.
+		const bool sound = ( fc.type == FC_SOUND_UPPER || fc.type == FC_SOUND_LOWER ) &&
+						   jkx::TerminalAnimationSound( fc.string, fc.soundShader ? fc.soundShader->GetName( ) : NULL );
+		const bool contact = framenum == count && ( step || sound ) &&
 							 jkx::TerminalFootstepCandidate( anims[ 0 ]->Name( ), numAnims, count );
 		if ( framenum < 1 || ( framenum >= count && !contact ) ) {
 			gameLocal.Error( "Frame command out of range: %d on anim '%s'. Max %d.", framenum, anims[ 0 ]->Name( ),

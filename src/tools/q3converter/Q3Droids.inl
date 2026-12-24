@@ -28,13 +28,23 @@ static bool MechanicalActors( assetSet_t &assets, const idList<assetReference_t>
 		}
 		if ( first ) {
 			idDict clips;
+			idDict counts;
+			idDict starts;
+			idDict commands;
 			out += "model " + mesh + "_model {\nmesh models/jk3/" + mesh + ".md5mesh\noffset ( 0 0 24 )\n";
 			out += saber ? "channel torso ( *thoracic )\nchannel legs ( *Model_root -*thoracic )\n"
 						 : "channel torso ( *lower_lumbar )\nchannel legs ( *Model_root -*lower_lumbar )\n";
-			if ( !ReadLibrary( mesh, clips ) || !BindClip( out, "idle", clips.GetString( "BOTH_STAND1" ) ) ||
-				 !BindClip( out, "walk", clips.GetString( "BOTH_WALK1" ) ) ||
-				 !BindClip( out, "run", clips.GetString( "BOTH_RUN1" ) ) ) {
+			if ( !ReadLibrary( mesh, clips, "models/jk3/", &counts, &starts ) ||
+				 !MechanicalCues( assets, model, counts, starts, commands ) ) {
 				return false;
+			}
+			const char *const aliases[][ 2 ] = {
+				{ "idle", "BOTH_STAND1" }, { "walk", "BOTH_WALK1" }, { "run", "BOTH_RUN1" } };
+			for ( const char *const( &alias )[ 2 ] : aliases ) {
+				if ( !BindClip( out, alias[ 0 ], clips.GetString( alias[ 1 ] ) ) ) {
+					return false;
+				}
+				out += commands.GetString( alias[ 1 ] );
 			}
 			if ( !saber ) {
 				if ( !BindClip( out, "ranged_attack", clips.GetString( "BOTH_ATTACK1" ) ) ) {
@@ -47,6 +57,7 @@ static bool MechanicalActors( assetSet_t &assets, const idList<assetReference_t>
 				if ( !BindClip( out, clip->GetKey( ), clip->GetValue( ) ) ) {
 					return false;
 				}
+				out += commands.GetString( clip->GetKey( ) );
 			}
 			out += "}\n";
 		}

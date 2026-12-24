@@ -20,10 +20,25 @@ constexpr int ButtonHoldTimeJK3MP( bool holding, int nominal ) {
 	return holding ? 500 : nominal;
 }
 
+// Touch_Multi stores a millisecond deadline, limited by Raven's 16-bit
+// player state. Equality is still a hacking tick, not a completed use.
+constexpr int HackDurationJK3MP( int duration ) {
+	return duration > 60000 ? 60000 : duration;
+}
+
+constexpr bool KeepHackingJK3MP( bool use, bool live, bool inside, float viewDeltaSquared ) {
+	return use && live && inside && viewDeltaSquared <= 100.0f;
+}
+
+constexpr bool HackCompleteJK3MP( int until, int now ) {
+	return until < now;
+}
+
 struct buttonHoldJK3MP_t {
 	int	 life	 = 0;
 	int	 until	 = 0;
 	bool console = false;
+	int	 received = -1;
 
 	constexpr bool Active( int actorLife, int now ) const {
 		return actorLife == life && life > 0 && until > now;
@@ -31,13 +46,21 @@ struct buttonHoldJK3MP_t {
 
 	constexpr bool Receive( int actorLife, int incomingLife, int now, int remaining ) {
 		if ( incomingLife <= 0 || incomingLife < actorLife || incomingLife < life || now < 0 || !remaining ||
-			 remaining < -500 || remaining > 500 ) {
+			 remaining < -4000 || remaining > 500 ) {
 			return false;
 		}
-		const int deadline = now + ( remaining < 0 ? -remaining : remaining );
-		if ( incomingLife == life && deadline <= until ) {
+		const int length = remaining < 0 ? -remaining : remaining;
+		if ( now > 0x7fffffff - length ) {
 			return false;
 		}
+		const int deadline = now + length;
+		// The first console animation lasts four seconds. The next held
+		// tick replaces it with 500 ms, so compare the command, not the expiry.
+		if ( incomingLife == life &&
+			 ( now < received || ( now == received && console == ( remaining < 0 ) && deadline <= until ) ) ) {
+			return false;
+		}
+		received = now;
 		life	= incomingLife;
 		console = remaining < 0;
 		until	= deadline;

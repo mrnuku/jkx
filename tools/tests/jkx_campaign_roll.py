@@ -13,7 +13,8 @@ def run(q4, title):
     label = "roll_" + title
     x, y, z = (294, -4843, 900) if academy else (800, -1220, -30)
     game = PROFILE / "jkx"
-    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1"]
+    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+                "g_showFrameCmds 1"]
     if academy:
         commands += ["devmap jk3/yavin1b", "waitMsec 9500",
                      f'spawn func_static name pad angle 0 origin "{x} {y} {z}" mins "-400 -400 -10" maxs "400 450 0" solid 1']
@@ -83,6 +84,11 @@ def run(q4, title):
         if not match:
             raise AssertionError(f"Missing {title} {case} trace")
         segment = match[1]
+        cues = re.findall(r"^JKX_ROLL_EVENT actor=player1 voice=(\S+) body=(\S+)", segment, re.M)
+        expected = (("snd_jk3frame_0_jump1", "jk3/anim/player/roll1") if academy else
+                    ("jk2/movement/kyle_jump1", "jk2/anim/0/player/roll1_0_0"))
+        if cues != ([expected] if accepted else []):
+            failures.append((case, "roll cues", cues))
         poses = re.findall(r"testMissionAnim: name=player1 .*?legsClip=(\w+) torsoClip=(\w+)", segment)
         print(title, case, poses)
         if case not in ("clear", "landing") and not re.search(

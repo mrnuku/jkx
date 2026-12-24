@@ -37,7 +37,7 @@ constexpr float ImpactForce( gameVariant_t variant, float magnitude, float dot, 
 // G_RunObject reaches the outbound saber in Outcast. Academy explicitly
 // skips WP_SABER here. The hilt has mass ten, a linear trajectory and no
 // takedamage, so the object branch only transfers force to the contact.
-constexpr int SaberObjectImpact( gameVariant_t variant, float speed, float dot, bool water, int target ) {
+constexpr float SaberObjectForce( gameVariant_t variant, float speed, float dot, bool water, int target ) {
 	if ( variant != gameVariant_t::JK2MP ) {
 		return 0;
 	}
@@ -46,7 +46,12 @@ constexpr int SaberObjectImpact( gameVariant_t variant, float speed, float dot, 
 	if ( force < ( target == 0 ? 10.0f : 1.0f ) ) {
 		return 0;
 	}
-	return int( force );
+	return force;
+}
+
+constexpr int SaberObjectImpact( gameVariant_t variant, float speed, float dot, bool water, int target ) {
+	// G_Damage truncates the force. G_ApplyKnockback uses the full value.
+	return int( SaberObjectForce( variant, speed, dot, water, target ) );
 }
 
 constexpr int ImpactInjury( gameVariant_t variant, float magnitude, float force, bool grounded, bool architecture,

@@ -13,6 +13,14 @@ constexpr bool ActorShadow( gameVariant_t variant, int mode, bool cloaked, bool 
 	return variant != gameVariant_t::JK3SP || !sand;
 }
 
+constexpr bool ContactShadow( gameVariant_t variant, int mode, bool camera ) {
+	return mode == 1 || ( variant == gameVariant_t::JK3SP && mode == 2 && camera );
+}
+
+constexpr float ShadowTexCoord( float offset, float radius ) {
+	return 0.5f + offset / ( 2 * radius );
+}
+
 constexpr int ActorShadowRadius( gameVariant_t variant, bool riding, bool walker, bool rancor, bool drone ) {
 	if ( variant == gameVariant_t::JK3MP ) {
 		return riding ? 0 : drone ? 8 : 24;

@@ -13,6 +13,12 @@ static int FaceDeadline( idRandom &random, int minimum, int maximum ) {
 static void SetHeadBlink( idAnimator &animator, idDict &args, idRandom &random, bool academySP, bool dead ) {
 	const int now	= gameLocal.time;
 	int		  blink = args.GetInt( "facial_blink" );
+	if ( ExpireBlink( gameLocal.isMultiplayer, dead ) ) {
+		if ( blink != -1 ) {
+			args.SetInt( "facial_blink", -1 );
+		}
+		return;
+	}
 	if ( !dead && blink > 0 && blink < now ) {
 		// SET_FACEEYESCLOSED uses 1 to request a sustained blink.
 		blink = -( now + ( blink == 1 ? 99999999 : 300 ) );
@@ -172,7 +178,7 @@ void idActor::UpdateHeadAnimation( bool dead ) {
 	}
 	const bool academySP = variant == jkx::gameVariant_t::JK3SP;
 	if ( idStr::Icmp( spawnArgs.GetString( "face_model" ), model->GetName( ) ) ||
-		 ( !dead && spawnArgs.GetInt( "face_level" ) < 0 ) ) {
+		 ( !gameLocal.isMultiplayer && !dead && spawnArgs.GetInt( "face_level" ) < 0 ) ) {
 		// Model swaps restore compatible animation names, not clip indices.
 		// Release only an expression that was owned by this controller.
 		const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_HEAD );

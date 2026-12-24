@@ -18,6 +18,12 @@ constexpr bool FaceActive( int deadline, int now ) {
 	return deadline < 0 && -deadline >= now;
 }
 
+// EF_DEAD leaves Academy arena clients with an expired blink, so a
+// revived player opens both eyes without restarting the expression timers.
+constexpr bool ExpireBlink( bool multiplayer, bool dead ) {
+	return multiplayer && dead;
+}
+
 constexpr float BlinkFraction( bool closing, bool wink, int elapsed ) {
 	const int	blend	 = closing && wink ? 80 / 3 : 80;
 	const float fraction = elapsed >= blend ? 1.0f : elapsed <= 0 ? 0.0f : float( elapsed ) / blend;

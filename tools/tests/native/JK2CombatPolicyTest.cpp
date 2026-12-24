@@ -5708,6 +5708,8 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "X4OrbitTest.inl"
 #include "X4ReceiverTest.inl"
 #include "X4ScaleTest.inl"
+#include "X4ActorEventTest.inl"
+#include "X4EventMPTest.inl"
 #include "H4ContactTest.inl"
 #include "H4ReplicaTest.inl"
 #include "H4SpeechTest.inl"

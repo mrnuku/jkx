@@ -1,0 +1,44 @@
+#include "src/game/jkx/mp/Use.h"
+#include "src/game/jkx/mp/ClientSound.h"
+#include "src/game/jkx/entity/ObjectTrajectory.h"
+#include "src/game/jkx/movement/Impact.h"
+
+static constexpr bool X4HoldCorrectionMP( ) {
+	jkx::buttonHoldJK3MP_t hold;
+	return hold.Receive( 1, 2, 100, -4000 ) && !hold.Active( 1, 100 ) && hold.Active( 2, 4099 ) &&
+		   hold.Receive( 2, 2, 116, -500 ) && !hold.Active( 2, 616 ) && !hold.Receive( 2, 2, 100, -4000 ) &&
+		   !hold.Receive( 2, 2, 116, -500 ) && !hold.Receive( 2, 2, 130, -4001 ) && hold.Receive( 2, 2, 131, 500 ) &&
+		   !hold.console;
+}
+
+static_assert( X4HoldCorrectionMP( ) );
+static_assert( jkx::HackDurationJK3MP( 60001 ) == 60000 );
+static_assert( jkx::HackDurationJK3MP( 1200 ) == 1200 );
+static_assert( !jkx::HackCompleteJK3MP( 1200, 1200 ) && jkx::HackCompleteJK3MP( 1200, 1201 ) );
+static_assert( jkx::KeepHackingJK3MP( true, true, true, 100 ) );
+static_assert( !jkx::KeepHackingJK3MP( true, true, true, 100.1f ) );
+static_assert( !jkx::KeepHackingJK3MP( false, true, true, 0 ) );
+static_assert( !jkx::KeepHackingJK3MP( true, false, true, 0 ) );
+static_assert( !jkx::KeepHackingJK3MP( true, true, false, 0 ) );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, true, 200, 300, 100 ) == jkx::clientSound_t::HACK );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 200, 300, 100 ) == jkx::clientSound_t::HEAL );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 200, 300, 200 ) ==
+			   jkx::clientSound_t::SUPPLY );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 200, 300, 300 ) == jkx::clientSound_t::FRY );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK2MP, true, true, 200, 300, 100 ) == jkx::clientSound_t::FRY );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 500, 1, false, 0 ) == 10 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 500 * jkx::ObjectFriction( 0 ), 1, false, 0 ) == 0 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 500 * jkx::ObjectFriction( 0 ), 1, false, 1 ) == 9 );
+
+#include "src/game/jkx/mp/PlayerEvent.h"
+
+static constexpr bool X4EventCorrectionMP( ) {
+	jkx::playerEventMP_t event;
+	return event.Admit( 1, 1, 500, 7 ) && !event.Admit( 1, 1, 500, 7 ) && event.Admit( 1, 1, 500, 8 ) &&
+		   !event.Admit( 1, 1, 499, 7 ) && event.Admit( 1, 2, 600, 8 ) && !event.Admit( 1, 1, 610, 4 ) &&
+		   !event.Admit( 3, 2, 620, 7 ) && event.Admit( 3, 3, 630, 7 );
+}
+
+static_assert( X4EventCorrectionMP( ) );
+static_assert( jkx::SaberObjectForce( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8.5f );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8 );

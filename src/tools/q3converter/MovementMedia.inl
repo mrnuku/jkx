@@ -256,7 +256,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 			}
 			sounds += "}\n";
 		}
-		const char *voices[] = { "land1", "pain100" };
+		const char *voices[] = { "land1", "pain100", "jump1" };
 		for ( const char *voice : voices ) {
 			sounds += va( "jk2/movement/kyle_%s\n{\nminDistance 40\nmaxDistance 600\n", voice );
 			if ( !MovementSample( assets, title, va( "sound/chars/kyle/misc/%s.mp3", voice ), sounds, "kyle_" ) ) {

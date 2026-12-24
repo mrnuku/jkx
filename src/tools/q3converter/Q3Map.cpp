@@ -549,6 +549,7 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		}
 		if ( !WriteTargetValue( out, entities, team, "alliedTeam", false ) ||
 			 !WriteTargetString( out, entities, i, "siegetrig", "siegetrig", false ) ||
+			 !WriteTargetString( out, entities, i, "usetime", "usetime", false ) ||
 			 !WriteTargetValue( out, entities, entities.LastField( i, "idealclass" ), "idealclass", false ) ) {
 			return false;
 		}

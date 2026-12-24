@@ -23,6 +23,8 @@
 #include "../sp/script/ScriptAnimation.h"
 #include "../movement/Slope.h"
 #include "../movement/Impact.h"
+#include "../entity/ObjectTrajectory.h"
+#include "ObjectContact.h"
 #include "../gamesys/ForceBindings.h"
 #include "../gamesys/ForceInput.h"
 #include "../force/Lightning.h"
@@ -1046,6 +1048,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	if ( medLoop ) {
 		UpdateDispenserSoundJK3MP( );
 	}
+	StopHackingJK3MP( );
 	repairHold									 = { };
 	buttonHold									 = { };
 	buttonSent									 = 0;
@@ -1712,6 +1715,7 @@ void jkxMultiplayerPlayer::PresentDeathPose( ) {
 }
 
 void jkxMultiplayerPlayer::StopActivePowersMP( ) {
+	StopHackingJK3MP( );
 	itemRequestFrame	   = -1;
 	itemTap				   = false;
 	itemHeld			   = false;
@@ -2136,7 +2140,10 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 	if ( event == EVENT_ITEM_FAILURE ) {
 		if ( gameLocal.isClient && IsLocalClient( ) && health > 0 && !spectating && msg.GetRemainingReadBits( ) == 40 &&
 			 msg.ReadLong( ) == predicted.life ) {
-			ItemFailureMP( static_cast<jkx::itemFailureMP_t>( msg.ReadByte( ) ) );
+			const int reason = msg.ReadByte( );
+			if ( reason < 4 && itemFailureEvent.Admit( predicted.life, predicted.life, time, reason ) ) {
+				ItemFailureMP( static_cast<jkx::itemFailureMP_t>( reason ) );
+			}
 		}
 		return true;
 	}
@@ -2177,11 +2184,12 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 			const int state = msg.ReadByte( );
 			const int value = msg.ReadLong( );
 			if ( life >= predicted.life && life > 0 ) {
-				if ( state == HAZARD_FALL ) {
+				if ( state == HAZARD_FALL && fallEvent.Admit( predicted.life, life, time, value ) ) {
 					fallTime   = value;
 					fallLife   = life;
 					fallOrigin = jkx::OutcastActorOrigin( *this );
-				} else if ( state == HAZARD_SPACE && GetGameTitle( ) == jkx::GAME_JK3 ) {
+				} else if ( state == HAZARD_SPACE && GetGameTitle( ) == jkx::GAME_JK3 &&
+							spaceEvent.Admit( predicted.life, life, time, value ) ) {
 					spaceLife	= life;
 					spaceVolume = NULL;
 					if ( value ) {
@@ -3362,7 +3370,7 @@ static void ThrownHiltImpact( jkxMultiplayerPlayer &owner, idAnimatedEntity &hil
 		return;
 	}
 	idEntity *other = gameLocal.entities[ touched ];
-	if ( !other || other == &owner || !other->fl.takedamage || other->GetInstance( ) != owner.GetInstance( ) ) {
+	if ( !other || other == &owner || other->GetInstance( ) != owner.GetInstance( ) ) {
 		return;
 	}
 	idVec3		direction = flight.velocity;
@@ -3377,8 +3385,20 @@ static void ThrownHiltImpact( jkxMultiplayerPlayer &owner, idAnimatedEntity &hil
 	}
 	const idVec3 top  = other->GetPhysics( )->GetAbsBounds( )[ 1 ];
 	const bool water  = ( gameLocal.Contents( &owner, top, NULL, mat3_identity, MASK_WATER, other ) & MASK_WATER ) != 0;
-	const int  damage = jkx::SaberObjectImpact( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ),
-												speed, direction * toward, water, touched );
+	const jkx::gameVariant_t variant = jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( !other->fl.takedamage ) {
+		const float force = jkx::SaberObjectForce( variant, speed, direction * toward, water, touched );
+		if ( force > 0.0f ) {
+			jkx::ObjectKnockbackMP( *other, toward, force, -gameLocal.GetGravity( ).z );
+			if ( other->IsType( idPlayer::Type ) ) {
+				// SetKnockBack preserves a movement timer already in progress.
+				idPhysics *body = static_cast<idPlayer *>( other )->GetPlayerPhysics( );
+				static_cast<idPhysics_Player *>( body )->SetKnockBack( idMath::ClampInt( 50, 200, int( force * 2 ) ) );
+			}
+		}
+		return;
+	}
+	const int damage = jkx::SaberObjectImpact( variant, speed, direction * toward, water, touched );
 	if ( damage ) {
 		// DoImpact attributes MOD_CRUSH to the object itself, independent
 		// of the thrower's attack wound, saber parry and blade damage.
@@ -3736,6 +3756,10 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 				if ( !flight.returning && spawnArgs.GetBool( "saber_active", "1" ) ) {
 					flight.BeginReturn( now );
 				}
+			} else if ( !academy && flight.velocity != vec3_origin ) {
+				// Outcast's outbound hilt is TR_LINEAR. G_RunObject applies
+				// zero-G drag on clear travel only, after the old segment.
+				flight.velocity *= jkx::ObjectFriction( -gameLocal.GetGravity( ).z );
 			}
 		}
 	} else {
@@ -4022,6 +4046,55 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 	}
 }
 
+void jkxMultiplayerPlayer::StopHackingJK3MP( ) {
+	hackingTarget = NULL;
+	hackingUntil  = 0;
+	spawnArgs.Delete( "isHacking" );
+}
+
+bool jkxMultiplayerPlayer::UseTriggerJK3MP( idEntity &trigger, int duration ) {
+	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !trigger.GetPhysics( )->GetAbsBounds( ).ContainsPoint( jkx::OutcastActorOrigin( *this ) ) ) {
+		return false;
+	}
+	if ( hackingTarget.GetEntity( ) != &trigger ) {
+		hackingTarget = &trigger;
+		hackingAngles = viewAngles;
+		hackingUntil  = gameLocal.time + jkx::HackDurationJK3MP( duration );
+		spawnArgs.SetBool( "isHacking", true );
+		return false;
+	}
+	if ( !jkx::HackCompleteJK3MP( hackingUntil, gameLocal.time ) ) {
+		return false;
+	}
+	StopHackingJK3MP( );
+	return true;
+}
+
+void jkxMultiplayerPlayer::UpdateHackingJK3MP( bool use ) {
+	if ( !gameLocal.isServer || !spawnArgs.GetBool( "isHacking" ) ) {
+		return;
+	}
+	idEntity  *target = hackingTarget.GetEntity( );
+	const bool live	  = target && target->GetInstance( ) == GetInstance( ) && health > 0 && !spectating;
+	const bool inside =
+		live && target->GetPhysics( )->GetAbsBounds( ).ContainsPoint( jkx::OutcastActorOrigin( *this ) );
+	// G_RunFrame refreshes the console pose even on the final release.
+	const int  now	   = gameLocal.time;
+	const bool holding = buttonHold.console && buttonHold.Active( predicted.life, now );
+	const int  length  = jkx::ButtonHoldTimeJK3MP(
+		holding, holding ? 0 : jkx::NominalAnimLength( animator, animator.GetAnim( "BOTH_CONSOLE1" ) ) );
+	if ( length > 0 && health > 0 && !spectating ) {
+		buttonHold = { predicted.life, now + length, true };
+	}
+	// Raven subtracts the angles directly, including across the yaw seam.
+	const idAngles delta = viewAngles - hackingAngles;
+	const idVec3   difference( delta.pitch, delta.yaw, delta.roll );
+	if ( !jkx::KeepHackingJK3MP( use, live, inside, difference.LengthSqr( ) ) ) {
+		StopHackingJK3MP( );
+	}
+}
+
 bool jkxMultiplayerPlayer::UseButtonReadyJK3MP( ) {
 	const char *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
 	const bool	holding = buttonHold.Active( predicted.life, gameLocal.time ) ||
@@ -4070,7 +4143,8 @@ void jkxMultiplayerPlayer::HoldUseButtonJK3MP( bool repair, bool dispensing ) {
 	}
 	const int	now		= gameLocal.time;
 	const char *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
-	const bool	console = !dispensing && !idStr::Icmp( pose, "BOTH_CONSOLE1" );
+	const bool	console = !dispensing && ( !idStr::Icmp( pose, "BOTH_CONSOLE1" ) ||
+										   ( buttonHold.console && buttonHold.Active( predicted.life, now ) ) );
 	const bool	holding = console || !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) ||
 						  ( buttonHold.Active( predicted.life, now ) && ( !dispensing || !buttonHold.console ) ) ||
 						  ( repairHold.Active( predicted.life, now ) && ( !dispensing || !repairHold.console ) );
@@ -4730,6 +4804,7 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
 	commandRandom.Begin( cmd.gameTime );
+	UpdateHackingJK3MP( ( cmd.buttons & BUTTON_USE ) != 0 );
 	UpdatePrivateDuelMP( );
 	if ( jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {
 		if ( spawnArgs.GetInt( "privateDuelOpponent" ) ) {
