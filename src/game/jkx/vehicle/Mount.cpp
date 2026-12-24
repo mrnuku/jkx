@@ -2,6 +2,7 @@
 #include "Mount.h"
 #include "Camera.h"
 #include "../sp/camera/MatrixFocus.h"
+#include "../sp/camera/TimeView.h"
 #include "../mp/Player.h"
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
@@ -541,7 +542,14 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 		}
 	}
 	if ( !arena && seat->GetDriver( ) && seat->GetDriver( )->IsType( idPlayer::Type ) ) {
-		jkx::MatrixFocusViewJK3SP( *static_cast<idPlayer *>( seat->GetDriver( ) ), range, yaw );
+		idPlayer &viewer = *static_cast<idPlayer *>( seat->GetDriver( ) );
+		if ( viewer.spawnArgs.FindKey( "matrixSpeeder" ) ) {
+			float pitchOffset = 0.0f;
+			jkx::MatrixViewSP( viewer, range, range, yaw, pitchOffset );
+			angles.pitch += pitchOffset;
+		} else {
+			jkx::MatrixFocusViewJK3SP( viewer, range, yaw );
+		}
 	}
 	angles.yaw += yaw;
 	if ( !freeFlight ) {

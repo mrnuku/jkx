@@ -211,6 +211,7 @@ public:
 	void PresentBodyDie( );
 	void SendDisintegration( const idVec3 &point );
 	bool WriteInitialBodyDie( idBitMsg &msg ) const;
+	bool WriteInitialDisintegrationMP( idBitMsg &msg ) const;
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName, const idVec3 &direction );
 	void DamageFeedbackMP( );
 

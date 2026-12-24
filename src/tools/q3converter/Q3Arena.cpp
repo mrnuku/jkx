@@ -460,6 +460,8 @@ bool ReadSiegeTeam( const char *text, int length, siegeTeam_t &out ) {
 				return false;
 			}
 			team.classes[ slot - 1 ] = value;
+		} else if ( !classes && !key.Icmp( "FriendlyShader" ) ) {
+			team.friendlyShader = value;
 		} else if ( !classes && !key.Icmp( "name" ) ) {
 			if ( !team.name.IsEmpty( ) || !SiegeDisplayName( value ) ) {
 				return false;
@@ -683,6 +685,7 @@ bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const i
 	// Match BG_SiegeSetTeamTheme and BG_SiegeFindClassByName by name,
 	// not by file stem. Resolve both sides before changing the arena.
 	const siegeClass_t *resolved[ 2 ][ 16 ] = { };
+	const siegeTeam_t  *themes[ 2 ]			= { };
 	for ( int i = 0; i < 2; ++i ) {
 		const idStr		  &theme = arena.sides[ i ].theme;
 		const siegeTeam_t *team	 = NULL;
@@ -697,6 +700,7 @@ bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const i
 		if ( theme.IsEmpty( ) || !team || team->count < 1 || team->count > 16 ) {
 			return false;
 		}
+		themes[ i ] = team;
 		for ( int slot = 0; slot < team->count; ++slot ) {
 			const idStr &name = team->classes[ slot ];
 			for ( int j = 0; j < classes.Num( ); ++j ) {
@@ -714,6 +718,9 @@ bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const i
 	}
 	for ( int i = 0; i < 2; ++i ) {
 		siegeSide_t &side = arena.sides[ i ];
+		// CG_InitSiege overwrites the per-map ally shader with the
+		// selected theme's value, even when that value is empty.
+		side.friendlyShader = themes[ i ]->friendlyShader;
 		side.classCount	  = 0;
 		for ( int slot = 0; slot < 16; ++slot ) {
 			if ( resolved[ i ][ slot ] ) {

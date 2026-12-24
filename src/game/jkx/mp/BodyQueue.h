@@ -4,6 +4,20 @@ namespace jkx {
 inline constexpr int bodyQueueSize = 8;
 inline constexpr int gibHealthMP   = -40;
 
+// CG_BodyQueueCopy resumes one frame after the source and freezes at
+// the last frame for an unrelated animation. Native frames are one-based,
+// so the reported frame is already the next zero-based sample.
+constexpr int BodyPoseStartMP( int now, int frame, int frames, int duration ) {
+	if ( frames < 2 || duration <= 0 ) {
+		return now;
+	}
+	const int last = frames - 1;
+	if ( frame < 1 || frame >= last ) {
+		return now - duration;
+	}
+	return now - int( ( static_cast<long long>( frame ) * duration + last - 1 ) / last );
+}
+
 // CG_RagDoll traces the hands only once the authored death has finished.
 constexpr int FirstBodyTraceJK3MP( int start, int now, int duration ) {
 	return start > 50 && now - start > duration ? 0 : 2;

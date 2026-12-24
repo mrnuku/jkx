@@ -4,6 +4,7 @@
 #include "ImperialProbe.h"
 #include "Motor.inl"
 #include "ProbeFlight.h"
+#include "DroidDeath.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
@@ -427,7 +428,7 @@ void jkxImperialProbe::OnDeath( ) {
 	UpdateMotor( false );
 	StopSound( SND_CHANNEL_BODY, false );
 	StopSound( SND_CHANNEL_VOICE, false );
-	const idVec3 origin = physicsObj.GetOrigin( ) + idVec3( 0, 0, 50 );
+	const idVec3 origin = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::ProbeDeathOffset( ) );
 	gameLocal.PlayEffect( spawnArgs, "fx_probe_death", origin, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
 	StartSound( "snd_probe_death", SND_CHANNEL_ANY, 0, false, &soundLength );

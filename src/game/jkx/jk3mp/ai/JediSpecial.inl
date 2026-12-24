@@ -58,15 +58,30 @@ void jkxNPC::PresentCloakJK3MP( ) {
 }
 
 void jkxNPC::JediDropJK3MP( bool pain ) {
-	if ( !( spawnArgs.GetInt( "spawnflags" ) & 16 ) || !spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
+	if ( !arenaSaberMoves.get( ) || !( spawnArgs.GetInt( "spawnflags" ) & 16 ) ||
+		 !spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
 		return;
 	}
 	SetNoClipOrder( false );
 	if ( health <= 0 ) {
 		return;
 	}
-	const int duration = jkx::PlayClipJK3MP( animator, "BOTH_CEILING_DROP" );
-	if ( !pain ) {
+	if ( pain ) {
+		// NPC_Pain may already have replaced either or both cling channels.
+		const int drop	= animator.GetAnim( "BOTH_CEILING_DROP" );
+		const int cling = animator.GetAnim( "BOTH_CEILING_CLING" );
+		if ( drop && cling ) {
+			const int full		 = animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( );
+			const int channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
+			for ( int channel : channels ) {
+				const int current = animator.CurrentAnim( channel )->AnimNum( );
+				if ( ( current ? current : full ) == cling ) {
+					animator.PlayAnim( channel, drop, gameLocal.time, 0 );
+				}
+			}
+		}
+	} else {
+		const int duration = jkx::PlayClipJK3MP( animator, "BOTH_CEILING_DROP" );
 		spawnArgs.SetInt( "weaponUntil", gameLocal.time + duration );
 		SaberActiveJK3MP( true, true );
 		JediCloakJK3MP( false );

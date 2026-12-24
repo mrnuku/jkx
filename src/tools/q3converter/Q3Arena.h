@@ -34,6 +34,7 @@ struct siegeClass_t {
 };
 
 struct siegeTeam_t {
+	idStr friendlyShader;
 	idStr name;
 	idStr classes[ 16 ];
 	int	  count = 0;
@@ -57,6 +58,7 @@ struct siegeObjective_t {
 };
 
 struct siegeSide_t {
+	idStr			 friendlyShader;
 	idStr			 teamIcon;
 	idStr			 name;
 	idStr			 theme;

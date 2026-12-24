@@ -5041,7 +5041,11 @@ void jkxNPC::ActivatePainBehavior( idEntity *attacker ) {
 	}
 	// Raven's NPC_Pain lets a low-health flee script replace the pain script.
 	// The pain target still fires in either case.
-	if ( health > spawnArgs.GetInt( "health" ) / 3 || !ActivateBehaviorSlot( "fleescript" ) ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( health > spawnArgs.GetInt( "max_health" ) / 3 || !ActivateBehaviorSlot( "fleescript" ) ) {
+			ActivateBehaviorSlot( "actor_pain_function" );
+		}
+	} else if ( health > spawnArgs.GetInt( "health" ) / 3 || !ActivateBehaviorSlot( "fleescript" ) ) {
 		idAI::ActivatePainBehavior( attacker );
 	}
 	const char *target = spawnArgs.GetString( "paintarget" );

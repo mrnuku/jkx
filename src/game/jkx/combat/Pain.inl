@@ -1,4 +1,5 @@
 #include "Pain.h"
+#include "../movement/Crouch.h"
 #include "PainPose.h"
 #include "HitLocation.h"
 #include "../weapon/Blaster.h"
@@ -86,9 +87,7 @@ bool jkxNPC::CheckPainActions( ) {
 	}
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const char *pose = legs.AnimFullName( );
-	const bool cartwheel = !idStr::Icmp( pose, "BOTH_ARIAL_LEFT" ) || !idStr::Icmp( pose, "BOTH_ARIAL_RIGHT" ) ||
-						   !idStr::Icmp( pose, "BOTH_ARIAL_F1" ) || !idStr::Icmp( pose, "BOTH_CARTWHEEL_LEFT" ) ||
-						   !idStr::Icmp( pose, "BOTH_CARTWHEEL_RIGHT" );
+	const bool		   cartwheel = jkx::CartwheelPainPose( pose );
 	if ( ( !cartwheel && jkx::SpinFlipOrRollPose( pose ) ) || jk2::InKnockdown( legs, gameLocal.time ) ||
 		 jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) || jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_LEGS ) ) {
 		return false;

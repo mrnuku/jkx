@@ -1706,7 +1706,7 @@ void idActor::Present( void ) {
 			ClearDisintegration( );
 			spawnArgs.Delete( "disintegrate_time" );
 			UpdateVisuals( );
-		} else if ( gameLocal.time - disintegration->start > ( gameLocal.isMultiplayer ? 1500 : 2000 ) ) {
+		} else if ( jkx::BurnExpired( gameLocal.isMultiplayer, gameLocal.time - disintegration->start ) ) {
 			Hide( );
 			return;
 		}

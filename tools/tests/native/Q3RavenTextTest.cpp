@@ -469,7 +469,7 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	const char levels[]	   = "ClassInfo { name Levels weapons WP_SABER "
 							 "forcepowers \"FP_JUMP,1 | FP_LEVITATION,2 | FP_DRAIN,-1 | FP_SEE,8 | FP_SABERTHROW\" }";
 	const char scout[]	   = "ClassInfo { name Scout weapons WP_SABER|WP_CONCUSSION_RIFLE startarmor 30 }";
-	const char			 offense[]	 = "name A FriendlyShader \"sprites/attack\" UI { Classes { class1 Wrong } } "
+	const char			 offense[]	 = "name A FriendlyShader \"sprites/rebel_attack\" UI { Classes { class1 Wrong } } "
 									   "Classes { class2 Demo class1 \"Heavy Gunner\" } Classes { class1 Wrong }";
 	const char defense[]   = "name B Classes { class1 Scout class3 Demo }";
 	const char duplicate[] = "name A Classes { class1 Demo class1 Scout }";
@@ -505,7 +505,8 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	siegeTeam_t			team;
 	idList<siegeTeam_t> teams;
 	Check( ReadSiegeTeam( offense, sizeof( offense ) - 1, team ) && team.name == "A" && team.count == 2 &&
-			   team.classes[ 0 ] == "Heavy Gunner" && team.classes[ 1 ] == "Demo",
+			   team.friendlyShader == "sprites/rebel_attack" && team.classes[ 0 ] == "Heavy Gunner" &&
+			   team.classes[ 1 ] == "Demo",
 		   "Siege team class order" );
 	teams.Append( team );
 	Check( ReadSiegeTeam( defense, sizeof( defense ) - 1, team ) && team.count == 1 && team.classes[ 0 ] == "Scout",
@@ -530,13 +531,14 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	classes.Append( entry );
 	Check( !BindSiegeClasses( incomplete, teams, classes ), "ambiguous Siege class accepted" );
 	classes.RemoveIndex( 3 );
-	Check( BindSiegeClasses( scenario, teams, classes ) && scenario.sides[ 0 ].classCount == 2 &&
-			   scenario.sides[ 0 ].classes[ 0 ].name == "Heavy Gunner" &&
-			   ( scenario.sides[ 0 ].classes[ 0 ].holdables & siegeEWeb ) &&
-			   scenario.sides[ 0 ].classes[ 1 ].index == 0 && scenario.sides[ 0 ].classes[ 0 ].index == 1 &&
-			   scenario.sides[ 0 ].classes[ 1 ].extraAmmo && scenario.sides[ 1 ].classCount == 1 &&
-			   scenario.sides[ 1 ].classes[ 0 ].name == "Scout",
-		   "Siege theme or ordered class binding" );
+	Check(
+		BindSiegeClasses( scenario, teams, classes ) && scenario.sides[ 0 ].classCount == 2 &&
+			scenario.sides[ 0 ].friendlyShader == "sprites/rebel_attack" &&
+			scenario.sides[ 1 ].friendlyShader.IsEmpty( ) && scenario.sides[ 0 ].classes[ 0 ].name == "Heavy Gunner" &&
+			( scenario.sides[ 0 ].classes[ 0 ].holdables & siegeEWeb ) && scenario.sides[ 0 ].classes[ 1 ].index == 0 &&
+			scenario.sides[ 0 ].classes[ 0 ].index == 1 && scenario.sides[ 0 ].classes[ 1 ].extraAmmo &&
+			scenario.sides[ 1 ].classCount == 1 && scenario.sides[ 1 ].classes[ 0 ].name == "Scout",
+		"Siege theme or ordered class binding" );
 }
 
 void TestRetailSiege( int argc, char **argv ) {

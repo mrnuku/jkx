@@ -32,7 +32,7 @@ void jkxGonk::OnDeath( ) {
 	GetPhysics( )->SetContents( 0 );
 	StopSound( SND_CHANNEL_VOICE, false );
 	const idVec3 center = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 + jkx::DroidDeathOffset( true ) );
-	gameLocal.PlayEffect( spawnArgs, "fx_gonk_death", center, GetPhysics( )->GetAxis( ) );
+	gameLocal.PlayEffect( spawnArgs, "fx_gonk_death", center, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
 	StartSound( "snd_gonk_death", SND_CHANNEL_ANY, 0, false, &soundLength );
 	Hide( );

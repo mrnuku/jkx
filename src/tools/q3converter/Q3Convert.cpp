@@ -11939,6 +11939,16 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_victory" ) ) ) ) {
 				return false;
 			}
+			if ( !ArenaNPCScript( entities, i, callback, "painscript" ) ||
+				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_pain" ) ) ) ) {
+				return false;
+			}
+			if ( !ArenaNPCScript( entities, i, callback, "fleescript" ) ||
+				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_flee" ) ) ) ) {
+				return false;
+			}
 			if ( !ArenaNPCScript( entities, i, callback ) ||
 				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
 									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_spawn" ) ) ) ) {
@@ -13781,6 +13791,17 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 			decl += va( "\"siege%d_theme\" \"%s\"\n\"siege%d_required\" \"%d\"\n\"siege%d_timed\" \"%d\"\n", i + 1,
 						side.theme.c_str( ), i + 1, side.required, i + 1, side.timed );
 			decl += va( "\"siege%d_attackers\" \"%d\"\n", i + 1, side.attackers );
+			// mp.shader uses the second image for Imperial defenders and
+			// Rebel attackers. The theme need not match this side's color.
+			const idStr &sprite = side.friendlyShader;
+			const char	*ally	= !sprite.Icmp( "sprites/imperial_attack" )	  ? "team_red"
+								  : !sprite.Icmp( "sprites/imperial_defend" ) ? "mp_imp_symbol_2"
+								  : !sprite.Icmp( "sprites/rebel_attack" )	  ? "mp_rebel_symbol_2"
+								  : !sprite.Icmp( "sprites/rebel_defend" )	  ? "team_blue"
+																			  : NULL;
+			if ( ally ) {
+				decl += va( "\"siege%d_friendlyShader\" \"%s/classic/%s\"\n", i + 1, outputNamespace.assets, ally );
+			}
 			decl += va( "\"siege%d_classCount\" \"%d\"\n", i + 1, side.classCount );
 			for ( int slot = 0; slot < side.classCount; ++slot ) {
 				const siegeClass_t &profile = side.classes[ slot ];

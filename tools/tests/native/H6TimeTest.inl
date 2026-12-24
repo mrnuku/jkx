@@ -1,4 +1,12 @@
 #include "../../../src/game/jkx/sp/camera/TimeView.h"
+static_assert( !jkx::EvasionShotSP( 5, true ) && !jkx::EvasionShotSP( 6, false ) && jkx::EvasionShotSP( 6, true ) );
+static_assert( !jkx::ProbeMatrixJumpJK3SP( 5000, 0, 31, 0 ) );
+static_assert( !jkx::ProbeMatrixJumpJK3SP( 5001, 0, 30, 0 ) );
+static_assert( !jkx::ProbeMatrixJumpJK3SP( 5001, 0, 31, 1 ) );
+static_assert( jkx::ProbeMatrixJumpJK3SP( 5001, 0, 31, 0 ) );
+static_assert( !jkx::ProbeMatrixJumpJK3SP( 31000, 26000, 31, 0 ) );
+static_assert( jkx::ProbeMatrixJumpJK3SP( 31001, 26000, 31, 0 ) );
+static_assert( !jkx::MatrixJumpClearJK3SP( 0.75f ) && jkx::MatrixJumpClearJK3SP( 0.76f ) );
 
 static_assert( !jkx::SaberDeathViewSP( 0, true, true, false, true, true ) );
 static_assert( !jkx::SaberDeathViewSP( 2, false, true, false, false, true ) );

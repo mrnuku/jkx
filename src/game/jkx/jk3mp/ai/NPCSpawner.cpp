@@ -120,10 +120,10 @@ void jkxNPCSpawner::Event_Create( ) {
 	const char *close = spawnArgs.GetString( "closetarget" );
 	args.Set( "source_target", last && *close ? close : spawnArgs.GetString( "npc_target" ) );
 	// NPC_Spawn_Do transfers healing metadata only to vehicles.
-	const char *keys[] = { "actor_use_function", "attack_function", "victory_function", "actor_player_usable",
-						   "paintarget",		 "source_target2",	"source_target3",	"source_target4",
-						   "teamowner",			 "teamnodmg",		"alliedTeam",		"npc_map_team",
-						   "showhealth",		 "spawnscript" };
+	const char *keys[] = { "actor_use_function", "attack_function", "victory_function",	   "actor_player_usable",
+						   "paintarget",		 "source_target2",	"source_target3",	   "source_target4",
+						   "teamowner",			 "teamnodmg",		"alliedTeam",		   "npc_map_team",
+						   "showhealth",		 "spawnscript",		"actor_pain_function", "fleescript" };
 	for ( const char *key : keys ) {
 		if ( spawnArgs.FindKey( key ) ) {
 			args.Set( key, spawnArgs.GetString( key ) );

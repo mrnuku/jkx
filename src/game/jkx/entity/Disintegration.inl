@@ -1,7 +1,7 @@
 #include "Disintegration.h"
 
-jkxDisintegration::jkxDisintegration( int time, const idVec3 &contact )
-	: start( time ), point( contact ), random( time ) {
+jkxDisintegration::jkxDisintegration( int time, const idVec3 &hit, int event )
+	: start( time ), contact( hit ), replicaEvent( event ), random( time ) {
 }
 
 jkxDisintegration::~jkxDisintegration( ) {
@@ -11,17 +11,30 @@ jkxDisintegration::~jkxDisintegration( ) {
 	}
 }
 
-void jkxDisintegration::AddSurface( const modelSurface_t &surface, int elapsed, const idMaterial *shader, bool shell ) {
+void jkxDisintegration::AddSurface( const modelSurface_t &surface, const idMaterial *shader, bool shell ) {
 	const srfTriangles_t &mesh = *surface.geometry;
-	srfTriangles_t		 *tri  = frame->AllocSurfaceTriangles( mesh.numVerts, mesh.numIndexes );
-	tri->numIndexes			   = 0;
-	tri->numVerts			   = mesh.numVerts;
-	tri->bounds				   = mesh.bounds.Expand( 2 );
-	tri->tangentsCalculated	   = mesh.tangentsCalculated;
+	// Reserve two intersections per cut face. A cut with two surviving
+	// corners becomes a quad. The separate glowing pass is never clipped.
+	int cuts = 0;
+	if ( !shell ) {
+		for ( int i = 0; i + 2 < mesh.numIndexes; i += 3 ) {
+			const bool a = distances[ mesh.indexes[ i ] ] >= 0;
+			const bool b = distances[ mesh.indexes[ i + 1 ] ] >= 0;
+			const bool c = distances[ mesh.indexes[ i + 2 ] ] >= 0;
+			if ( a != b || b != c ) {
+				++cuts;
+			}
+		}
+	}
+	srfTriangles_t *tri		= frame->AllocSurfaceTriangles( mesh.numVerts + 2 * cuts, mesh.numIndexes + 3 * cuts );
+	tri->numIndexes			= 0;
+	tri->numVerts			= mesh.numVerts;
+	tri->bounds				= mesh.bounds.Expand( 2 );
+	tri->tangentsCalculated = mesh.tangentsCalculated;
 	for ( int i = 0; i < mesh.numVerts; ++i ) {
 		idDrawVert &v		   = tri->verts[ i ];
 		v					   = mesh.verts[ i ];
-		const float distance   = jkx::BurnDistance( elapsed, ( v.xyz - point ).LengthSqr( ) );
+		const float distance   = distances[ i ];
 		const int	brightness = jkx::BurnIntensity( distance );
 		if ( shell ) {
 			const idVec3 normal = v.GetNormal( );
@@ -36,21 +49,40 @@ void jkxDisintegration::AddSurface( const modelSurface_t &surface, int elapsed, 
 			v.SetColor( PackColor( idVec4( 0, 0, 0, brightness < 0 ? 1.0f : 1.0f - brightness / 255.0f ) ) );
 		}
 	}
-	// The native diffuse stage is opaque. Drop triangles as the front
-	// overtakes them rather than trying to fade the entire actor at once.
+	// Q4 diffuse stages need not sample vertex alpha. Cut the geometry
+	// at the same coverage threshold as Raven's GLS_ATEST_GE_C0.
 	for ( int i = 0; i + 2 < mesh.numIndexes; i += 3 ) {
-		bool visible = false;
+		int	 visible = 0;
 		bool edge	 = false;
 		for ( int j = 0; j < 3; ++j ) {
-			const idVec3 &v		   = mesh.verts[ mesh.indexes[ i + j ] ].xyz;
-			const float	  distance = jkx::BurnDistance( elapsed, ( v - point ).LengthSqr( ) );
-			visible |= distance >= 0;
+			const float distance = distances[ mesh.indexes[ i + j ] ];
+			if ( distance >= 0 ) {
+				visible |= 1 << j;
+			}
 			edge |= distance < 180;
 		}
-		if ( visible && ( !shader || shell || edge ) ) {
-			for ( int j = 0; j < 3; ++j ) {
-				tri->indexes[ tri->numIndexes++ ] = mesh.indexes[ i + j ];
+		if ( !visible || ( shader && !shell && !edge ) ) {
+			continue;
+		}
+		const jkx::burnFace_t face = jkx::BurnFace( shell ? 7 : visible );
+		int					  polygon[ 4 ];
+		for ( int j = 0; j < face.count; ++j ) {
+			const int corner = face.corners[ j ];
+			if ( corner < 3 ) {
+				polygon[ j ] = mesh.indexes[ i + corner ];
+			} else {
+				const int  a	= mesh.indexes[ i + corner - 3 ];
+				const int  b	= mesh.indexes[ i + ( corner - 2 ) % 3 ];
+				const bool live = distances[ a ] >= 0;
+				polygon[ j ]	= tri->numVerts++;
+				tri->verts[ polygon[ j ] ].LerpAll( tri->verts[ live ? b : a ], tri->verts[ live ? a : b ],
+													jkx::burnAlpha );
 			}
+		}
+		for ( int j = 2; j < face.count; ++j ) {
+			tri->indexes[ tri->numIndexes++ ] = polygon[ 0 ];
+			tri->indexes[ tri->numIndexes++ ] = polygon[ j - 1 ];
+			tri->indexes[ tri->numIndexes++ ] = polygon[ j ];
 		}
 	}
 	if ( !tri->numIndexes ) {
@@ -76,9 +108,23 @@ void jkxDisintegration::Draw( idAnimatedEntity &source, bool academy ) {
 		if ( !pose ) {
 			return;
 		}
-		point = ( point - body.origin ) * body.axis.Transpose( );
+		// Freeze the smoke attachment with the rendered death pose, even
+		// while the SDK animator continues processing the death state.
+		const bool wampa =
+			!gameLocal.isMultiplayer && academy && !idStr::Icmp( source.spawnArgs.GetString( "npc_class" ), "wampa" );
+		const jointHandle_t spine = source.GetAnimator( )->GetJointHandle( wampa ? "lower_spine" : "lower_lumbar" );
+		if ( spine != INVALID_JOINT && spine < body.numJoints ) {
+			smokeJoint	  = body.joints[ spine ].ToVec3( );
+			hasSmokeJoint = true;
+		}
 		frame = renderModelManager->AllocModel( );
 	}
+	// The hole tracks the original world hit as the actor moves. Raven
+	// corrects yaw only, using the campaign actor's view yaw.
+	const idMat3	 &facing = !gameLocal.isMultiplayer && source.IsType( idActor::Type )
+								   ? static_cast<idActor &>( source ).viewAxis
+								   : body.axis;
+	const idVec3	  point = ( contact - body.origin ) * idAngles( 0, facing[ 0 ].ToYaw( ), 0 ).ToMat3( ).Transpose( );
 	const int		  elapsed = gameLocal.time - start;
 	const bool		  shell	  = jkx::BurnShell( gameLocal.isMultiplayer, academy );
 	const idMaterial *charred = declManager->FindMaterial( "jkx/disruptor/char", false );
@@ -90,12 +136,16 @@ void jkxDisintegration::Draw( idAnimatedEntity &source, bool academy ) {
 			 !surface.shader->IsDrawn( ) ) {
 			continue;
 		}
-		AddSurface( surface, elapsed, NULL, false );
+		distances.SetNum( surface.geometry->numVerts );
+		for ( int j = 0; j < distances.Num( ); ++j ) {
+			distances[ j ] = jkx::BurnDistance( elapsed, ( surface.geometry->verts[ j ].xyz - point ).LengthSqr( ) );
+		}
+		AddSurface( surface, NULL, false );
 		if ( charred ) {
-			AddSurface( surface, elapsed, charred, false );
+			AddSurface( surface, charred, false );
 		}
 		if ( burn ) {
-			AddSurface( surface, elapsed, burn, true );
+			AddSurface( surface, burn, true );
 		}
 	}
 	if ( !frame->NumSurfaces( ) ) {
@@ -113,22 +163,18 @@ void jkxDisintegration::Draw( idAnimatedEntity &source, bool academy ) {
 	body.shaderParms[ SHADERPARM_ALPHA ] = 1;
 	gameRenderWorld->UpdateEntityDef( source.GetModelDefHandle( ), &body );
 
-	if ( shell && elapsed < 1000 && smokeFrame != gameLocal.framenum && viewer->GetRenderView( ) ) {
+	if ( shell && hasSmokeJoint && elapsed < 1000 && smokeFrame != gameLocal.framenum && viewer->GetRenderView( ) ) {
 		smokeFrame			= gameLocal.framenum;
 		const float	  scale = cvarSystem->GetCVarFloat( "timescale" );
 		const idDecl *smoke = declManager->FindType( DECL_EFFECT, "effects/jk2/disruptor_death_smoke", false );
 		if ( smoke && scale * scale * random.RandomFloat( ) > 0.05f ) {
-			idVec3				origin;
-			idMat3				joint;
-			const jointHandle_t spine = source.GetAnimator( )->GetJointHandle( "lower_lumbar" );
-			if ( spine != INVALID_JOINT && source.GetJointWorldTransform( spine, gameLocal.time, origin, joint ) ) {
-				origin -= viewer->GetRenderView( )->viewaxis[ 0 ] * 18;
-				origin.z += random.CRandomFloat( ) * 20;
-				const idMat3 axis = ( gameLocal.isMultiplayer ? idVec3( 0, 1, 0 ) : idVec3( 0, 0, 1 ) ).ToMat3( );
+			idVec3 origin = body.origin + smokeJoint * body.axis;
+			origin -= viewer->GetRenderView( )->viewaxis[ 0 ] * 18;
+			origin.z += random.CRandomFloat( ) * 20;
+			const idMat3 axis = ( gameLocal.isMultiplayer ? idVec3( 0, 1, 0 ) : idVec3( 0, 0, 1 ) ).ToMat3( );
+			gameLocal.PlayEffect( smoke, origin, axis );
+			if ( random.RandomFloat( ) > 0.5f ) {
 				gameLocal.PlayEffect( smoke, origin, axis );
-				if ( random.RandomFloat( ) > 0.5f ) {
-					gameLocal.PlayEffect( smoke, origin, axis );
-				}
 			}
 		}
 	}
@@ -142,7 +188,30 @@ void idActor::ClearDisintegration( ) {
 	}
 }
 
-void idActor::StartDisintegration( const idVec3 &point, int began ) {
+void idActor::ReplayDisintegrationJK3MP( int client ) const {
+	if ( !disintegration || disintegration->replicaEvent < 0 || IsHidden( ) ||
+		 jkx::BurnExpired( true, gameLocal.time - disintegration->start ) ) {
+		return;
+	}
+	// Acknowledged spawn in this arena. Retain the original event time so
+	// a fresh replica joins the front already in progress.
+	byte	 buffer[ 32 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( disintegration->replicaEvent );
+	msg.WriteLong( disintegration->start );
+	msg.WriteBits( 12, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( disintegration->contact[ i ] );
+	}
+	networkSystem->ServerSendReliableMessage( client, msg );
+}
+
+void idActor::StartDisintegration( const idVec3 &point, int began, int replicaEvent ) {
 	if ( disintegration ) {
 		return;
 	}
@@ -155,6 +224,6 @@ void idActor::StartDisintegration( const idVec3 &point, int began ) {
 		GetPhysics( )->SetContents( 0 );
 		GetPhysics( )->SetLinearVelocity( vec3_origin );
 	}
-	disintegration = new jkxDisintegration( began, point );
+	disintegration = new jkxDisintegration( began, point, replicaEvent );
 	UpdateVisuals( );
 }

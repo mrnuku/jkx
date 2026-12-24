@@ -832,6 +832,9 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 			}
 			if ( actor->WriteInitialBodyDie( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+				if ( actor->WriteInitialDisintegrationMP( outMsg ) ) {
+					networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+				}
 			}
 			if ( actor->WriteInitialScriptAnimationJK3MP( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
@@ -1700,7 +1703,7 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 			for ( const entityState_t *state = frame->firstEntityState; state; state = state->next ) {
 				const int slot = state->entityNumber;
 				if ( slot < MAX_CLIENTS || slot >= ENTITYNUM_WORLD || !entities[ slot ] ||
-					 !entities[ slot ]->IsType( jkxNPC::Type ) ||
+					 ( !entities[ slot ]->IsType( jkxNPC::Type ) && !entities[ slot ]->IsType( jkxMount::Type ) ) ||
 					 entities[ slot ]->GetInstance( ) != entities[ clientNum ]->GetInstance( ) ) {
 					continue;
 				}
@@ -1712,6 +1715,10 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				const bool			 visible  = ( clientPVS[ clientNum ][ slot >> 5 ] & mask ) != 0;
 				if ( jkx::EnteredReplicaJK3MP( spawnIds[ slot ], ReplicaSpawnNumber( state ),
 											   ReplicaSpawnNumber( previous ), visible ) ) {
+					static_cast<idActor *>( entities[ slot ] )->ReplayDisintegrationJK3MP( clientNum );
+					if ( !entities[ slot ]->IsType( jkxNPC::Type ) ) {
+						continue;
+					}
 					jkxNPC *actor = static_cast<jkxNPC *>( entities[ slot ] );
 					actor->ReplayDroidHeadJK3MP( clientNum );
 					actor->ReplayEquipmentJK3MP( clientNum );

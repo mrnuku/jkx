@@ -234,7 +234,8 @@ public:
 	// Both disruptor strengths share a damage def. MOD_SNIPER applies only
 	// during a fully charged campaign hit, before the victim is hidden.
 	bool sniperDamage = false;
-	void StartDisintegration( const idVec3 &point, int began );
+	void StartDisintegration( const idVec3 &point, int began, int replicaEvent = -1 );
+	void ReplayDisintegrationJK3MP( int client ) const;
 	void ClearDisintegration( );
 	void ClearSpeedTrail( );
 	void PresentSpeedTrail( );

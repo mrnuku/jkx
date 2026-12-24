@@ -3,6 +3,7 @@
 #include "../entity/ScreenShake.h"
 #include "ActorState.h"
 #include "Reaction.h"
+#include "../../movement/Crouch.h"
 #include "Creature.h"
 #include "Specialist.h"
 #include "JediSpecial.h"
@@ -398,50 +399,92 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		JediDropJK3MP( true );
 		return flinch;
 	}
-	const bool friendly =
-		attacker->IsType( idActor::Type ) && jkx::ArenaNPCSide( *this ) == jkx::ArenaNPCSide( *attacker );
-	const bool accident = friendly && opponent && opponent != attacker;
-	if ( !spawnArgs.GetBool( "ignore_pain" ) || accident ) {
-		if ( !accident ) {
+	const jkx::npcTeamMP_t side = jkx::ArenaNPCSide( *this );
+	const bool			   friendly =
+		side != jkx::npcTeamMP_t::Free && attacker->IsType( idActor::Type ) && side == jkx::ArenaNPCSide( *attacker );
+	idEntity *theirEnemy = NULL;
+	if ( friendly && attacker->IsType( idAI::Type ) ) {
+		theirEnemy = static_cast<idAI *>( attacker )->GetEnemy( );
+	} else if ( friendly && attacker->IsType( idPlayer::Type ) ) {
+		idEntityPtr<idEntity> previous;
+		if ( previous.SetSpawnId( attacker->spawnArgs.GetInt( "opponentSpawnId" ) ) ) {
+			theirEnemy = previous.GetEntity( );
+		}
+	}
+	const jkx::friendlyPain_t response =
+		jkx::FriendlyPainJK3MP( friendly, attacker == opponent || theirEnemy == this, opponent || theirEnemy,
+								attacker->entityNumber == 0, spawnArgs.GetInt( "charmUntil" ) != 0 );
+	const bool normal = response == jkx::friendlyPain_t::Normal;
+	if ( response == jkx::friendlyPain_t::Accident ) {
+		// Still run pain or flee instructions for a stray hit. This early
+		// path never fires paintarget or changes the victim's enemy.
+		if ( health > maximum / 3 || !ActivateBehaviorSlot( "fleescript" ) ) {
+			ActivateBehaviorSlot( "actor_pain_function" );
+		}
+	}
+	if ( normal ? !spawnArgs.GetBool( "ignore_pain" ) : response != jkx::friendlyPain_t::Charmed ) {
+		if ( normal ) {
 			spawnArgs.Delete( "mind_trick_until" );
 			spawnArgs.Delete( "mind_trick_owner" );
 		}
+		const bool			warn   = !normal && damage != -1 && jk2::RandomInteger( gameLocal.random, 2 );
 		const bool saber = jkxWeaponFire::Equipped( *attacker ) == jkx::weapon_t::WP_SABER;
-		// The baton has its own MOD. Only punches and kicks take the
-		// melee branch, which ignores the ordinary pain debounce.
-		const bool	melee = !idStr::Icmp( def, "academy_melee_damage" ) ||
-							!idStr::Icmp( def, "academy_heavy_melee_damage" ) || !idStr::Icmp( def, "damage_kick" ) ||
-							!idStr::Icmp( def, "damage_kick_flip_mp" );
-		const bool	crush = !idStr::Icmp( def, "damage_crush" ) || !idStr::Icmp( def, "damage_moverCrush" );
-		const float generic =
-			jk2::NPCPainChance( melee ? jk2::painSource_t::MELEE : jk2::painSource_t::ORDINARY, saber || crush,
-								friendly && attacker->IsType( idPlayer::Type ), !idStr::Icmp( kind, "desann" ),
-								!opponent, spawnArgs.GetInt( "rank" ), skill, health, maximum, damage );
-		const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		const bool		   protectedMove =
-			arenaSaberMoves.get( ) &&
-			( spawnArgs.GetInt( "force_grip_until" ) >= now || jk2::InKnockdown( legs, now ) ||
-			  ( jkx::SpinFlipOrRollPose( legs.AnimFullName( ) ) &&
-				idStr::Icmpn( legs.AnimFullName( ), "BOTH_CARTWHEEL_", 15 ) ) ||
-			  jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
-											jkx::gameVariant_t::JK3MP ) );
-		if ( !protectedMove && damage != -1 && ( melee || now >= painTime ) &&
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		// The baton has its own MOD. Only punches and kicks bypass debounce.
+		const bool	melee	= !idStr::Icmp( def, "academy_melee_damage" ) ||
+							  !idStr::Icmp( def, "academy_heavy_melee_damage" ) || !idStr::Icmp( def, "damage_kick" ) ||
+							  !idStr::Icmp( def, "damage_kick_flip_mp" );
+		const bool	crush	= !idStr::Icmp( def, "damage_crush" ) || !idStr::Icmp( def, "damage_moverCrush" );
+		const bool	thermal = weapon == jkx::weapon_t::WP_THERMAL && spawnArgs.GetInt( "weaponUntil" ) > now;
+		const float generic = jk2::NPCPainChance( melee ? jk2::painSource_t::MELEE : jk2::painSource_t::ORDINARY,
+												  saber || crush || ( !melee && !idStr::Icmp( kind, "protocol" ) ),
+												  side == jkx::npcTeamMP_t::Player && !attacker->entityNumber,
+												  !idStr::Icmp( kind, "desann" ), !opponent, spawnArgs.GetInt( "rank" ),
+												  skill, health, maximum, damage );
+		if ( jkx::ChoosePainJK3MP( thermal, melee, now, painTime, damage ) &&
 			 jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < generic ) {
-			int anim = melee || arenaSaberMoves.get( ) ? jkx::RandomPainAnim( animator, 2, 3 ) : 0;
-			if ( !anim ) {
-				anim = jkx::RandomPainAnim( animator, 1, 18 );
-			}
-			if ( anim ) {
-				animator.PlayAnim( ANIMCHANNEL_ALL, anim, now, 0 );
-				painTime = now + animator.AnimLength( anim );
-				if ( arenaSaberMoves.get( ) ) {
-					SetPainDebounceTime( painTime );
+			const idAnimBlend &legs			 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+			const char		  *lower		 = legs.AnimFullName( );
+			const bool		   wheel		 = jkx::CartwheelPainPose( lower );
+			const bool		   protectedMove = jkx::ProtectPainPoseJK3MP(
+				jk2::InKnockdown( legs, now ), jkx::SpinFlipOrRollPose( lower ), wheel,
+				jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+											  jkx::gameVariant_t::JK3MP ) );
+			int anim = 0;
+			if ( spawnArgs.GetInt( "force_grip_until" ) >= now ) {
+				AddVoiceEventJK3MP( "snd_choke", 1 + jk2::RandomInteger( gameLocal.random, 3 ), 0 );
+			} else {
+				if ( !protectedMove ) {
+					if ( melee || weapon == jkx::weapon_t::WP_SABER ) {
+						anim = jkx::PickSaberPainAnim( animator );
+					}
+					if ( !anim ) {
+						// G_PickPainAnim is disabled in codemp. Use the full named bank.
+						anim = jkx::RandomPainAnim( animator, 1, 18 );
+					}
+					if ( arenaSaberMoves.get( ) ) {
+						spawnArgs.SetInt( "saberAnimLevel", 1 );
+						arenaSaberMoves->Reset( );
+					}
+					if ( anim ) {
+						const bool legsOnly = wheel || jkx::CrouchPoseJK3( lower, true );
+						animator.PlayAnim( legsOnly ? ANIMCHANNEL_LEGS : ANIMCHANNEL_ALL, anim, now, 0 );
+						flinch = true;
+					}
 				}
-				flinch = true;
+				if ( warn ) {
+					AddVoiceEventJK3MP( "snd_ffwarn", 1, 2000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+				} else if ( spawnArgs.GetInt( "voiceTaskUntil" ) <= now ) {
+					PlayPainSound( damage );
+				}
 			}
-			PlayPainSound( damage );
+			// A protected or choked actor has no selected clip. Never index
+			// the animation library with Raven's -1 sentinel.
+			painTime = now + ( anim ? jkx::NominalAnimLength( animator, anim ) : 0 );
+			SetPainDebounceTime( painTime );
+			spawnArgs.Delete( "weaponUntil" );
 		}
-		if ( !accident && attacker->IsType( idActor::Type ) ) {
+		if ( normal && attacker->IsType( idActor::Type ) ) {
 			// NPC_CheckAttacker deliberately ignores locked enemies in MP.
 			// Its final skill roll still applies only to client slot zero.
 			const bool duel = jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER && jkx::SaberDamageMP( def );
@@ -459,7 +502,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 			}
 		}
 	}
-	if ( !accident ) {
+	if ( normal ) {
 		ActivatePainBehavior( attacker );
 	}
 	jkx::PushVoiceJK3MP( *this, damage, arenaSaberMoves.get( ) != NULL );
