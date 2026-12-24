@@ -14498,7 +14498,11 @@ idPlayer::HandleESC
 */
 bool idPlayer::HandleESC( void ) {
 	if ( objectiveSystemOpen && jkxClassicHud::ClassicHudActive( ) ) {
-		ToggleObjectives( );
+		if ( objectiveSystem && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+			jkxDatapad::MenuKey( *this, 0, 0, false, true );
+		} else {
+			ToggleObjectives( );
+		}
 		return true;
 	}
 	if ( gameLocal.IsCinematicSkipRunning( ) ) {

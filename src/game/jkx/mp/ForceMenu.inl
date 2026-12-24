@@ -1,5 +1,7 @@
 // Included beside the template command in SysCmds.cpp.
 #include "ForceMenu.h"
+#include "hud/ClassicHud.h"
+#include "hud/CenterPrint.h"
 #include "ArenaSpecial.h"
 #include "Pickup.h"
 #include "../jk3mp/Siege.h"
@@ -55,6 +57,28 @@ void jkx::CloseForceMenuMP( ) {
 	}
 }
 
+// UI_UpdateClientForcePowers publishes the request both on entering
+// ingame_playerforce and on leaving it. The server still validates it at
+// spawn. Keep "none" and "same" local. Treating them as unknown team
+// names would invoke auto-join and can forfeit a tournament round.
+static void PublishForceMenuMP( ) {
+	if ( forceMenu.AllocationDisabled( ) ) {
+		return;
+	}
+	char request[ 23 ];
+	forceMenu.Request( request );
+	cvarSystem->SetCVarString( "forcepowers", request );
+	const idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && forceMenu.NotifyOnApply( player->spectating ) ) {
+		const char *message =
+			jkxClassicMatchHud::LocalizedTokenMP( jkx::TokenSectionMP( forceMenu.academy, true ), "FORCEPOWERCHANGED" );
+		if ( message ) {
+			gameLocal.Printf( "^2%s\n", message );
+		}
+	}
+	forceMenu.touched = false;
+}
+
 static void OpenForceMenuMP( int team, int rank ) {
 	const idDict &server = gameLocal.serverInfo;
 	const bool	  duel	 = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
@@ -72,6 +96,7 @@ static void OpenForceMenuMP( int team, int rank ) {
 								   forceMenu.teamForce, forceMenu.teams, forceMenu.disabled, forceMenu.academy );
 	forceMenu.InitRole( server.GetBool( "g_jediVmerc" ), jkx::HolocronMP( ) || jkx::JediMasterMP( ) );
 	ListPresetsMP( forceMenu );
+	PublishForceMenuMP( );
 	if ( !forceMenu.Focusable( forceMenu.selected ) ) {
 		forceMenu.Move( 1 );
 	}
@@ -98,11 +123,7 @@ static void ApplyForceMenuMP( bool button ) {
 	if ( button ) {
 		ArenaMenuSoundMP( "button1" );
 	}
-	if ( !forceMenu.AllocationDisabled( ) ) {
-		char request[ 23 ];
-		forceMenu.Request( request );
-		cvarSystem->SetCVarString( "forcepowers", request );
-	}
+	PublishForceMenuMP( );
 	jkx::CloseForceMenuMP( );
 }
 
@@ -185,6 +206,9 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		ArenaMenuSoundMP( "menuroam" );
 	} else if ( secondary || enter || !idStr::Icmp( action, "left" ) || !idStr::Icmp( action, "right" ) ) {
 		const int direction = secondary || !idStr::Icmp( action, "left" ) ? -1 : 1;
+		if ( forceMenu.ActionSound( ) ) {
+			ArenaMenuSoundMP( "button1" );
+		}
 		if ( forceMenu.selected == jkx::forceMenu_t::Preset ) {
 			StepPresetMP( forceMenu, direction );
 		} else {

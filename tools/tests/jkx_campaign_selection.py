@@ -44,6 +44,16 @@ def check_selection():
     fields = {key.casefold(): value for key, value in entries}
     if len(fields) != len(entries):
         raise ValueError("Duplicate menu field")
+    if fields["story_map_3"] != "t1_inter":
+        raise ValueError("Wrong story interlude")
+    for slot, amount in enumerate((300, 300, 300, 400, 300, 400, 400, 10, 10, 5, 5)):
+        if int(fields[f"ammo_select{slot}"]) != amount:
+            raise ValueError(f"Incorrect weapon selection ammunition {slot}")
+        cue = game / fields[f"snd_select{slot}"]
+        if not cue.is_file() or cue.read_bytes()[:4] != b"RIFF":
+            raise ValueError(f"Missing selection cue {slot}")
+    if fields["snd_select9"] != fields["snd_select10"] or len({fields[f"snd_select{i}"] for i in range(11)}) != 10:
+        raise ValueError("Weapon selection sound aliases disagree with the authored menu")
     for slot, destination in enumerate(("tier_mapname", "hoth2", "vjun1", "taspir1")):
         if fields[f"launch_{slot}"] != destination:
             raise ValueError(f"Incorrect weapon_menu launch {slot}")

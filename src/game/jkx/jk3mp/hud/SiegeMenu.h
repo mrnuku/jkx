@@ -47,6 +47,15 @@ constexpr teamRequestMP_t NextSiegeActionJK3MP( int side, teamRequestMP_t focus 
 														 : teamRequestMP_t::SPECTATOR;
 }
 
+constexpr int SiegeObjectiveHitJK3MP( int side, int x, int y ) {
+	const int left = side == 1 ? 22 : 273;
+	if ( x <= left || x >= left + 24 || y <= 120 || y >= 360 ) {
+		return 0;
+	}
+	const int offset = ( y - 120 ) % 30;
+	return offset > 0 && offset < 24 ? 1 + ( y - 120 ) / 30 : 0;
+}
+
 constexpr int SiegeFooterJK3MP( int x, int y ) {
 	return y >= 460 && y < 486 ? ( x >= 325 && x < 475 ? 1 : x >= 480 && x < 630 ? 2 : 0 ) : 0;
 }

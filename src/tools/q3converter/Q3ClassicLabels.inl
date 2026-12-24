@@ -103,9 +103,18 @@ bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definit
 										"CONCUSSION_DESC",
 										"WEAPON_MELEE",
 										"ITEM_SEEKER",
-										"EMPTY_INV" };
+										"EMPTY_INV",
+										"ABSORB2",
+										"PROTECT2",
+										"SEEING2",
+										"DRAIN2",
+										"DARK_RAGE2",
+										"FORCE_SENSE_DESC",
+										"FORCE_SENSE_LVL1_DESC",
+										"FORCE_SENSE_LVL2_DESC",
+										"FORCE_SENSE_LVL3_DESC" };
 	constexpr int			 count	= sizeof( keys ) / sizeof( keys[ 0 ] );
-	static_assert( count == 103 );
+	static_assert( count == 112 );
 	const bool english = !idStr::Cmp( language, "english" );
 	for ( int tableIndex = 0; tableIndex < 2; ++tableIndex ) {
 		const int	start = tableIndex ? 5 : 0;

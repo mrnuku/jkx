@@ -665,4 +665,13 @@
 	"#str_90001864" "Sentinela portátil\nQuando ativada, a sentinela se abre e dispara automaticamente contra inimigos próximos."
 	"#str_91206811" "Espectador"
 	"#str_91206812" "Entrar automaticamente"
+	"#str_91200108" "Absorção"
+	"#str_91200109" "Proteção"
+	"#str_91200110" "Sentido"
+	"#str_91200111" "Drenagem"
+	"#str_91200112" "Fúria Sombria"
+	"#str_91200113" "Sentido da Força\nDuração: Variável\nÁrea de efeito: Objetos ou pessoas\nEfeito: Permite ao Jedi ver pessoas e objetos invisíveis ou atrás de obstáculos.\n\n"
+	"#str_91200114" "Nível 1 - Por 5 segundos, o Jedi detecta pessoas e marcadores invisíveis a curta distância."
+	"#str_91200115" "Nível 2 - Por 10 segundos, o Jedi detecta pessoas, objetos e marcadores invisíveis a média distância."
+	"#str_91200116" "Nível 3 - Por 20 segundos, o Jedi detecta pessoas, objetos e marcadores invisíveis a longa distância e vê a saúde dos seres vivos."
 }
