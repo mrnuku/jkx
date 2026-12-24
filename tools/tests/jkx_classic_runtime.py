@@ -34,6 +34,24 @@ def preserve_profile(extra_saves=()):
                 path.write_bytes(data)
 
 
+def check_inventory(empty: Path, equipped: Path):
+    from PIL import Image
+
+    def icon_pixels(path):
+        # Count cyan pixels in the icon strip above the localized item label.
+        with Image.open(path) as image:
+            if image.size != (1280, 720):
+                raise RuntimeError(f"Unexpected gauge capture size {image.size}")
+            strip = image.crop((401, 615, 870, 690)).convert("RGB")
+            colors = strip.getcolors(strip.width * strip.height)
+            return sum(count for count, (r, g, b) in colors
+                       if g > 110 and b > 90 and min(g, b) > r + 35)
+
+    before, after = icon_pixels(empty), icon_pixels(equipped)
+    if after - before < 500:
+        raise RuntimeError(f"Academy inventory icons missing in {equipped} ({before} -> {after})")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -84,8 +102,18 @@ def main():
             commands += [f'screenshot "screenshots/{prefix}-{stem}-hud.png"', "wait 4"]
             continue
         if args.gauges:
-            for name, action in [("hud","ui_hudScale 1"),("large","ui_hudScale 1.4"),("force","setForceMindTrick 2\nforceNext"),("item","invnext")]:
-                commands.extend([action, "waitMsec 420", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4", "ui_hudScale 1"])
+            actions = [
+                ("hud", ["ui_hudScale 1"]),
+                ("large", ["ui_hudScale 1.4"]),
+                ("force", ["setForceMindTrick 2", "forceNext"]),
+                ("item", ["invnext"]),
+            ]
+            if stem == "yavin1b":
+                # Yavin starts empty. Exercise both the warning and a populated carousel.
+                actions.append(("equipped", ["give inventory", "wait 6", "invnext"]))
+            for name, action in actions:
+                commands.extend([*action, "waitMsec 420", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"',
+                                 "wait 4", "ui_hudScale 1"])
             continue
         pages = [("hud", ""), ("mission", "scores"), ("weapons", "right 127")]
         if title == "jk2":
@@ -160,6 +188,8 @@ def main():
         for path in captures:
             if not (game / path).stat().st_size:
                 raise RuntimeError(path)
+            if path.endswith("-equipped.png"):
+                check_inventory(game / path.replace("-equipped.png", "-item.png"), game / path)
         print(label, maps, len(captures), "fresh captures", engine_log)
 
 
