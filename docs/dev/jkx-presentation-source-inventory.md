@@ -6810,3 +6810,7 @@ The ten presentation responsibilities here use the existing campaign and arena e
 * **sound-tracking, flight-sound**. Q4 actor emitters follow the source and center the owning listener. Clear five tracker slots on lifetime changes and stale snapshots. Jump charge ends on release or cancellation and Rage uses its own channel. Check arbitrary replacement separately. The Outcast arena saberBackToOwner transition retains spin outside 512 units until crossing. Academy selects return hum immediately.
 
 H26 should reconvert affected scenes, check SP voice, landing, charge attachment, moving probes and detachment, then follow a remote arena droid, release charge, die, respawn and switch spectator targets. Check both saber returns and one local and one remote Seeker shot without duplicate playback. Keep fixture evidence separate from audible results.
+
+#### H7 source and fixture checkpoint
+
+Release f2e050824 linked jkx-game_x64.dll SHA-256 CE9B890495E782B14934B5974F96A9251EA882F82DF720CC7AE310F64DA773C3. Fresh warm diagnostics reported no errors in the affected translation units. The combat policy target compiled the H7 voice, impact, tracker, return, motor and bank assertions. It passed alongside q3-raven-text and openq4-q3-bsp. Register 57cf1cd and the regenerated dashboard record 20 implemented and 13 partial rules across the four variants. No live playback credit. Reconvert scenes and verify the staged build against its linked module before H26 Vulkan checks.
