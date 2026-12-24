@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Navigate Classic datapads and Academy mission choices with the arrow keys. Unavailable choices are skipped. Arena Force allocation now accepts mouse input, and Academy Siege offers class selection on interactive entry.
+
 - Classic team matches show teammate gear, flag notices and Academy radar. In Siege, use `ui_opensiegemenu ingame_siegeclass` to choose a class and view objectives. Refresh arena text assets and Siege entities, and use matching clients and servers for CTF notices.
 
 - In Academy team matches, use `voicechat` and choose a category and a call. Both multiplayer games now support `tell_target` and `tell_attacker`. Refresh arena text and sounds for each installed game and use matching client and server builds for attacker replies.

@@ -20,7 +20,12 @@ static void RegisterCommunicationsMP( ) {
 
 void jkx::ResetCommunicationsMP( ) {
 	CloseVoiceJK3MP( );
-	currentOrder = { };
+	siegeClassShown = false;
+	currentOrder	= { };
+}
+
+void jkx::CancelCommunicationsMP( ) {
+	CloseVoiceJK3MP( );
 }
 
 void jkx::DrawCommunicationsMP( ) {
@@ -28,6 +33,15 @@ void jkx::DrawCommunicationsMP( ) {
 	if ( local && currentOrder.deadline && gameLocal.time > currentOrder.deadline &&
 		 gameLocal.GameVariant( ) == gameVariant_t::JK2MP ) {
 		CheckOrderPendingJK2MP( *local );
+	}
+	// WP_InitForcePowers sends scl once on entry, even with a legal default
+	// class. Let the native join offer finish first and honour automatic joins.
+	if ( local && local->entityNumber >= 0 && local->entityNumber < MAX_CLIENTS && !local->wantSpectate &&
+		 jkx::PromptSiegeClassJK3MP( siegeClassShown, cvarSystem->GetCVarBool( "ui_autoJoin" ),
+									 cvarSystem->GetCVarBool( "ui_joined" ), ui_voiceMenu.GetBool( ) ) &&
+		 jkxClassicHud::MultiplayerActive( ) && gameLocal.mpGame.IsInGame( local->entityNumber ) &&
+		 SiegePageJK3MP( ) ) {
+		OpenSiegePageJK3MP( );
 	}
 	if ( ui_voiceMenu.GetBool( ) && siegePicking ) {
 		const idDict *page = SiegePageJK3MP( );

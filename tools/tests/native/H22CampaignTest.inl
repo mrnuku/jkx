@@ -1,0 +1,20 @@
+#include "../../../src/game/jkx/sp/hud/MenuFocus.h"
+
+static_assert( jkx::CampaignFocus( 0, 1, 5, 0x11 ) == 4 );
+static_assert( jkx::CampaignFocus( 0, -1, 5, 0x11 ) == 4 );
+static_assert( jkx::CampaignFocus( 4, 1, 5, 0x11 ) == 0 );
+static_assert( jkx::CampaignFocus( 0, 1, 5, 0 ) == -1 );
+static_assert( jkx::DatapadTab( false, 1, 1 ) == 2 );
+static_assert( jkx::DatapadTab( true, 1, 1 ) == 3 );
+static_assert( jkx::DatapadTab( true, 0, -1 ) == 2 );
+static_assert( !jkx::PowerFocusJK3( 3, -1, 3 ) && !jkx::PowerFocusJK3( 8, -1, 0 ) );
+static_assert( jkx::PowerFocusJK3( 3, 3, 3 ) && !jkx::PowerFocusJK3( 1, 3, 0 ) );
+static_assert( jkx::PowerFocusJK3( 8, 3, 0 ) && jkx::PowerFocusJK3( 9, -1, 0 ) );
+static_assert( jkx::MissionStepJK3( 24, 25, 20 ) == 0 && jkx::MissionStepJK3( 500, 25, 20 ) == 1 );
+static_assert( jkx::MissionStepJK3( 75, 15, 10 ) == .5f );
+static_assert( jkx::SaberFocusJK3( 40, 135, 1, 0, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 40, 135, 2, 0, 0 ) == 0 );
+static_assert( jkx::SaberFocusJK3( 450, 175, 2, 1, 0 ) == 4 );
+static_assert( jkx::SaberFocusJK3( 450, 175, 2, 2, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 470, 125, 2, 1, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 520, 450, 1, 0, 0 ) == 6 );

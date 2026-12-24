@@ -120,6 +120,11 @@ def check_teams(batch, title, defs):
 
 def check_text(batch, title):
     """Check native atlas data and distinguish Siege bindings from server strings."""
+    sounds = (batch / f"sound/{title}_arena.sndshd").read_text(encoding="utf8")
+    for cue in (("button1", "menuroam", "esc") if title == "jk3" else ("button1", "menuroam")):
+        name = f"sound/{title}/interface/{cue}"
+        if f"{name}\n{{\nglobal\n{name}.wav\n}}" not in sounds or (batch / f"{name}.wav").stat().st_size <= 44:
+            raise ValueError(f"Missing menu cue {name}")
     defs = (batch / f"def/{title}mp_hud_text.def").read_text(encoding="utf8")
     for font in ("ergoec", "ocr_a"):
         source = defs.split(f"entityDef {title}/hud/{font}\n", 1)[1].split("}", 1)[0]

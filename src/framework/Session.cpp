@@ -11172,45 +11172,66 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 			return true;
 		}
 	}
-	// The game owns the allocation draft. Route only presses after console
-	// and menu handling, leaving releases to the native input pipeline.
-	if ( event->evType == SE_KEY && event->evValue2 == 1 && cvarSystem->GetCVarBool( "ui_forceMenu" ) ) {
+	// The draft inhibits usercmd. Campaign pages still need the native
+	// attack and mouse bindings for their pointer and the datapad toggle.
+	const bool draft = cvarSystem->GetCVarBool( "ui_forceMenu" );
+	if ( draft && event->evType == SE_MOUSE ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu move %d %d", event->evValue, event->evValue2 ) );
+		return true;
+	}
+	if ( event->evType == SE_KEY && event->evValue2 == 1 &&
+		 ( draft || cvarSystem->GetCVarBool( "ui_campaignMenu" ) ) ) {
 		const char *command = NULL;
 		switch ( event->evValue ) {
 			case K_UPARROW:
 			case K_KP_UPARROW:
 			case K_JOY9:
-				command = "forceMenu up";
+				command = "up";
+				break;
+			case K_TAB:
+				command = draft ? "down" : "tab";
 				break;
 			case K_DOWNARROW:
 			case K_KP_DOWNARROW:
 			case K_JOY10:
-				command = "forceMenu down";
+				command = "down";
 				break;
 			case K_LEFTARROW:
 			case K_KP_LEFTARROW:
-			case K_BACKSPACE:
 			case K_JOY12:
-				command = "forceMenu left";
+				command = "left";
 				break;
 			case K_RIGHTARROW:
 			case K_KP_RIGHTARROW:
 			case K_JOY11:
-				command = "forceMenu right";
+				command = "right";
 				break;
 			case K_ENTER:
 			case K_KP_ENTER:
 			case K_JOY3:
-				command = "forceMenu enter";
+				command = "enter";
+				break;
+			case K_BACKSPACE:
+				command = draft ? "left" : NULL;
+				break;
+			case K_MOUSE1:
+				command = draft ? "click" : NULL;
+				break;
+			case K_MOUSE2:
+				command = draft ? "secondary" : NULL;
 				break;
 			case K_JOY4:
-				command = "forceMenu cancel";
+				command = "cancel";
 				break;
 		}
 		if ( command ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, command );
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW,
+										  va( "%s %s", draft ? "forceMenu" : "campaignMenuKey", command ) );
+			return true;
 		}
-		return true;
+		if ( draft ) {
+			return true;
+		}
 	}
 
 	// in game, exec bindings for all key downs

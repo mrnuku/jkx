@@ -2,6 +2,7 @@
 static idCVar ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
 							"Academy team voice menu captures local input" );
 static bool	  siegePicking;
+static bool	  siegeClassShown;
 static int	  voicePage;
 static int	  voiceSelection;
 static int	  voiceMouseX;
@@ -11,7 +12,10 @@ static bool	  voicePointer;
 static void CloseVoiceJK3MP( ) {
 	if ( ui_voiceMenu.GetBool( ) ) {
 		ui_voiceMenu.SetBool( false );
-		siegePicking = false;
+		siegePicking   = false;
+		voicePointer   = false;
+		voiceSelection = -1;
+		voicePage	   = 0;
 		if ( usercmdGen ) {
 			usercmdGen->InhibitUsercmd( INHIBIT_VOICE_MENU, false );
 		}
@@ -22,15 +26,14 @@ static void CloseVoiceJK3MP( ) {
 
 static const idDict *VoiceMenuJK3MP( ) {
 	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !gameLocal.IsTeamGame( ) ||
-		 !gameLocal.GetLocalPlayer( ) || gameLocal.GetDemoState( ) != DEMO_NONE || gameLocal.isRepeater ||
-		 jkx::CurrentForceMenuMP( ) ) {
+		 !ArenaMenuAvailableMP( ) || jkx::CurrentForceMenuMP( ) ) {
 		return NULL;
 	}
 	return gameLocal.FindEntityDefDict( "jk3/hud/voicechat", false );
 }
 
 static void Cmd_VoiceChatJK3MP( const idCmdArgs &args ) {
-	if ( !usercmdGen || siegePicking || !VoiceMenuJK3MP( ) ) {
+	if ( ui_voiceMenu.GetBool( ) || !VoiceMenuJK3MP( ) ) {
 		return;
 	}
 	voicePage	   = 0;
@@ -40,13 +43,18 @@ static void Cmd_VoiceChatJK3MP( const idCmdArgs &args ) {
 	voicePointer   = false;
 	ui_voiceMenu.SetBool( true );
 	usercmdGen->InhibitUsercmd( INHIBIT_VOICE_MENU, true );
+	ArenaMenuSoundMP( "menuroam" );
 }
 
 static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	if ( !ui_voiceMenu.GetBool( ) ) {
 		return;
 	}
-	if ( siegePicking && idStr::Icmp( args.Argv( 1 ), "move" ) ) {
+	const bool move = !idStr::Icmp( args.Argv( 1 ), "move" );
+	if ( !move && idStr::Icmp( args.Argv( 1 ), "key" ) ) {
+		return;
+	}
+	if ( siegePicking && !move ) {
 		SiegeInputJK3MP( atoi( args.Argv( 2 ) ) );
 		return;
 	}
@@ -55,33 +63,51 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		CloseVoiceJK3MP( );
 		return;
 	}
-	if ( !idStr::Icmp( args.Argv( 1 ), "move" ) ) {
+	if ( move ) {
 		voicePointer = true;
 		voiceMouseX	 = idMath::ClampInt( 0, 639, voiceMouseX + idMath::ClampInt( -640, 640, atoi( args.Argv( 2 ) ) ) );
 		voiceMouseY	 = idMath::ClampInt( 0, 479, voiceMouseY + idMath::ClampInt( -480, 480, atoi( args.Argv( 3 ) ) ) );
-		voiceSelection = jkx::VoiceHitJK3MP( voicePage, voiceMouseX, voiceMouseY );
+		if ( !siegePicking ) {
+			const int hit = jkx::VoiceHitJK3MP( voicePage, voiceMouseX, voiceMouseY );
+			if ( hit >= 0 && hit != voiceSelection ) {
+				voiceSelection = hit;
+				ArenaMenuSoundMP( "menuroam" );
+			}
+		}
 		return;
 	}
 	const int  key	 = atoi( args.Argv( 2 ) );
 	const int  count = jkx::VoiceRowsJK3MP( voicePage );
 	const bool up	 = key == K_UPARROW || key == K_JOY9 || key == K_MWHEELUP;
-	const bool down	 = key == K_DOWNARROW || key == K_JOY10 || key == K_MWHEELDOWN;
+	const bool down	 = key == K_DOWNARROW || key == K_JOY10 || key == K_MWHEELDOWN || key == K_TAB;
 	if ( up || down ) {
 		voicePointer = false;
 		voiceSelection =
 			up ? ( voiceSelection <= 0 ? count : voiceSelection - 1 ) : ( voiceSelection + 1 ) % ( count + 1 );
+		ArenaMenuSoundMP( "menuroam" );
 		return;
 	}
 	int choice = voiceSelection;
-	if ( key >= '1' && key <= '6' ) {
+	if ( key == K_MOUSE1 ) {
+		// ingame_voicechat.menu requests outOfBoundsClick. A click on a
+		// gap inside the frame must not invoke the previously focused row.
+		if ( jkx::VoiceOutsideJK3MP( voiceMouseX, voiceMouseY ) ) {
+			CloseVoiceJK3MP( );
+			return;
+		}
+		choice = jkx::VoiceHitJK3MP( voicePage, voiceMouseX, voiceMouseY );
+		if ( choice < 0 ) {
+			return;
+		}
+	} else if ( key >= '1' && key <= '6' ) {
 		choice = key - '1';
 		if ( choice >= count ) {
 			return;
 		}
-	} else if ( key == K_JOY4 || key == K_MOUSE2 || key == K_BACKSPACE ) {
+	} else if ( key == K_ESCAPE || key == K_JOY4 || key == K_MOUSE2 || key == K_BACKSPACE ) {
 		CloseVoiceJK3MP( );
 		return;
-	} else if ( key != K_ENTER && key != K_KP_ENTER && key != K_MOUSE1 && key != K_JOY3 ) {
+	} else if ( key != K_ENTER && key != K_KP_ENTER && key != K_JOY3 ) {
 		return;
 	}
 	if ( choice == count || choice < 0 ) {
@@ -89,7 +115,8 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	} else if ( !voicePage ) {
 		voicePage	   = choice + 1;
 		voiceSelection = 0;
-		voicePointer   = false;
+		voicePointer   = key == K_MOUSE1;
+		ArenaMenuSoundMP( "menuroam" );
 	} else {
 		const char *token = menu->GetString( va( "command%d", jkx::VoiceTitleJK3MP( voicePage ) + choice + 1 ) );
 		CloseVoiceJK3MP( );

@@ -3,10 +3,15 @@
 #include "../../hud/ClassicHud.h"
 #include "../../weapon/WeaponIdentity.h"
 #include "../../sp/Inventory.h"
+#include "../../sp/hud/Datapad.h"
+#include "../../sp/hud/MenuFocus.h"
 #include "Campaign.h"
 #include "Loadout.h"
 
 namespace {
+idCVar ui_campaignMenu( "ui_campaignMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_ROM,
+						"Campaign menu owns navigation keys" );
+
 enum page_t {
 	CLOSED,
 	MISSIONS,
@@ -72,7 +77,20 @@ int ForceStatus( const idDict &state ) {
 	return percent >= 0.9f ? 0 : percent > 0.6f ? 1 : percent > 0.4f ? 2 : percent > 0.1f ? 3 : 4;
 }
 
+int Rows( const idDict &state );
+unsigned int EnabledRows( const idDict &state, int page );
+
 void SetPage( idDict &state, int page ) {
+	const int old = state.GetInt( "selection_page" );
+	if ( page == BRIEFING && old == MISSIONS ) {
+		state.SetInt( "selection_zoom", gameLocal.time );
+	} else if ( page == MISSIONS ) {
+		if ( old == BRIEFING ) {
+			state.SetInt( "selection_zoom", gameLocal.time );
+		} else {
+			state.Delete( "selection_zoom" );
+		}
+	}
 	if ( page == MISSIONS ) {
 		state.Delete( "selection_power" );
 		state.Delete( "selection_weapons" );
@@ -83,7 +101,9 @@ void SetPage( idDict &state, int page ) {
 	}
 	state.SetInt( "selection_page", page );
 	state.SetBool( "selection_help", page == FORCE && state.GetInt( "selection_story" ) == 1 );
-	state.SetInt( "selection_cursor", page == FORCE && state.GetInt( "selection_power", "-1" ) >= 0 ? 8 : 0 );
+	const unsigned int enabled = EnabledRows( state, page );
+	const int		   first   = page == FORCE && state.GetInt( "selection_power", "-1" ) >= 0 ? 8 : 0;
+	state.SetInt( "selection_cursor", jkx::CampaignFocus( first - 1, 1, Rows( state ), enabled ) );
 	state.SetBool( "selection_failed", false );
 	gameLocal.Printf( "JKX campaign page=%d tier=%d story=%d\n", page, state.GetInt( "selection_tier" ),
 					  state.GetInt( "selection_story" ) );
@@ -177,6 +197,38 @@ jkx::loadoutJK3_t Loadout( const idDict &state ) {
 		}
 	}
 	return result;
+}
+
+unsigned int EnabledRows( const idDict &state, int page ) {
+	const int	 count	 = Rows( state );
+	unsigned int enabled = ( 1u << count ) - 1;
+	if ( page == MISSIONS ) {
+		const int	tier	  = state.GetInt( "selection_tier" );
+		const idStr completed = state.GetString( "selection_complete" );
+		for ( int i = 0; i < 5; ++i ) {
+			if ( completed.Find( missions[ tier * 5 + i ].key, false ) >= 0 ) {
+				enabled &= ~( 1u << i );
+			}
+		}
+	} else if ( page == FORCE ) {
+		const int pending = state.GetInt( "selection_power", "-1" );
+		for ( int i = 0; i <= 8; ++i ) {
+			if ( !jkx::PowerFocusJK3( i, pending, i < 8 ? state.GetInt( powers[ i ].key ) : 0 ) ) {
+				enabled &= ~( 1u << i );
+			}
+		}
+	} else if ( page == WEAPONS ) {
+		const int story = state.GetInt( "selection_story" );
+		for ( int i = 0; i < 11; ++i ) {
+			if ( !jkx::LoadoutWeaponJK3( story, i ) ) {
+				enabled &= ~( 1u << i );
+			}
+		}
+		if ( !Loadout( state ).Complete( story, state.GetInt( "selection_weapons" ) ) ) {
+			enabled &= ~( 1u << 11 );
+		}
+	}
+	return enabled;
 }
 
 bool Hit( const idVec4 &r, int x, int y ) {
@@ -293,10 +345,11 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 		return !Hit( idVec4( 390, 433, 238, 42 ), state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
 	}
 	const int hit = MenuHit( *layout, state, page, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
-	if ( hit >= 0 ) {
+	if ( hit >= 0 && ( EnabledRows( state, page ) & ( 1u << hit ) ) ) {
 		state.SetInt( "selection_cursor", hit );
+		return false;
 	}
-	return hit < 0;
+	return true;
 }
 
 void Confirm( idPlayer &player ) {
@@ -310,9 +363,9 @@ void Confirm( idPlayer &player ) {
 		return;
 	}
 	if ( !state.GetBool( "selection_return" ) ) {
-		const int	 power	 = state.GetInt( "selection_power", "-1" );
-		const int	 weapons = state.GetInt( "selection_weapons" );
-		const bool	 allocate = !state.GetInt( "selection_mandatory" ) && CanAllocate( state );
+		const int  power	= state.GetInt( "selection_power", "-1" );
+		const int  weapons	= state.GetInt( "selection_weapons" );
+		const bool allocate = !state.GetInt( "selection_mandatory" ) && CanAllocate( state );
 		if ( !Loadout( state ).Complete( state.GetInt( "selection_story" ), weapons ) ||
 			 ( allocate ? power < 0 || power >= 8 || state.GetInt( powers[ power ].key ) >= 3 : power != -1 ) ) {
 			state.SetBool( "selection_failed", true );
@@ -486,6 +539,7 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 		state.Set( "selection_map", mandatory[ weaponMenu - 1 ] );
 	}
 	state.SetBool( "selection_pressed", true );
+	ui_campaignMenu.SetBool( true );
 	state.SetBool( "selection_silent", ( exit.GetInt( "spawnflags" ) & 2 ) != 0 );
 	if ( !menu.Icmp( "+ingameGotoTier" ) ) {
 		SummaryPage( player, STORY );
@@ -497,7 +551,7 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 	return true;
 }
 
-bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
+static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboard ) {
 	idDict	 &state = player.spawnArgs;
 	const int page	= state.GetInt( "selection_page" );
 	if ( !page || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
@@ -510,14 +564,26 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		ClearSelection( state );
 		return false;
 	}
-	const int  move	   = cmd.forwardmove < -32 || cmd.rightmove > 32   ? 1
-						 : cmd.forwardmove > 32 || cmd.rightmove < -32 ? -1
-																	   : 0;
-	const bool accept  = ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_USE ) ) != 0;
-	const bool back	   = ( cmd.buttons & BUTTON_ZOOM ) != 0;
-	const bool outside = UpdatePointer( state, cmd, page, move );
+	const int  move	  = cmd.forwardmove < -32 || cmd.rightmove > 32	  ? 1
+						: cmd.forwardmove > 32 || cmd.rightmove < -32 ? -1
+																	  : 0;
+	const bool accept = ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_USE ) ) != 0;
+	const bool back	  = ( cmd.buttons & BUTTON_ZOOM ) != 0;
+	if ( keyboard ) {
+		state.SetBool( "selection_pointer", false );
+	}
+	const int  prior   = state.GetInt( "selection_cursor" );
+	const bool outside = !keyboard && UpdatePointer( state, cmd, page, move );
+	if ( prior != state.GetInt( "selection_cursor" ) ) {
+		const idSoundShader *cue = declManager->FindSound( "sound/jk3/interface/menuroam", false );
+		if ( cue ) {
+			player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
+		}
+	}
 	const bool pressed = state.GetBool( "selection_pressed" );
-	state.SetBool( "selection_pressed", move || accept || back );
+	if ( !keyboard ) {
+		state.SetBool( "selection_pressed", move || accept || back );
+	}
 	if ( pressed || state.GetBool( "selection_committed" ) ) {
 		return true;
 	}
@@ -567,11 +633,14 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 						   move, accept, back, state.GetInt( "selection_weapons" ) );
 	}
 	if ( move ) {
-		int next = ( cursor + move + count ) % count;
-		while ( page == WEAPONS && next < 11 && !jkx::LoadoutWeaponJK3( state.GetInt( "selection_story" ), next ) ) {
-			next = ( next + move + count ) % count;
-		}
+		const int next = jkx::CampaignFocus( cursor, move, count, EnabledRows( state, page ) );
 		state.SetInt( "selection_cursor", next );
+		if ( next >= 0 && next != cursor ) {
+			const idSoundShader *cue = declManager->FindSound( "sound/jk3/interface/menuroam", false );
+			if ( cue ) {
+				player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
+			}
+		}
 		return true;
 	}
 	if ( page == ACKNOWLEDGMENT && ( back || accept ) ) {
@@ -587,7 +656,7 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		}
 		return true;
 	}
-	if ( !accept ) {
+	if ( !accept || cursor < 0 || cursor >= count || !( EnabledRows( state, page ) & ( 1u << cursor ) ) ) {
 		return true;
 	}
 	if ( page == MISSIONS ) {
@@ -647,6 +716,59 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		Confirm( player );
 	}
 	return true;
+}
+
+static bool CampaignDatapad( const idPlayer &player ) {
+	return player.objectiveSystemOpen && player.objectiveSystem && jkxClassicHud::ClassicHudActive( ) &&
+		   cvarSystem->GetCVarBool( "ui_retained" ) && cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0;
+}
+
+bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
+	if ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return false;
+	}
+	const bool handled = SelectionInput( player, cmd, false );
+	const bool active  = player.spawnArgs.GetInt( "selection_page" ) || CampaignDatapad( player );
+	if ( ui_campaignMenu.GetBool( ) != active ) {
+		ui_campaignMenu.SetBool( active );
+	}
+	return handled;
+}
+
+void jkxCampaign::MenuKey( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || gameLocal.isMultiplayer || !ui_campaignMenu.GetBool( ) || player->health <= 0 ) {
+		return;
+	}
+	const char *key		   = args.Argv( 1 );
+	const bool	cancel	   = !idStr::Icmp( key, "cancel" );
+	const bool	tab		   = !idStr::Icmp( key, "tab" );
+	const bool	enter	   = !idStr::Icmp( key, "enter" );
+	const int	vertical   = !idStr::Icmp( key, "up" ) ? 1 : !idStr::Icmp( key, "down" ) ? -1 : 0;
+	const int	horizontal = !idStr::Icmp( key, "right" ) ? 1 : !idStr::Icmp( key, "left" ) ? -1 : 0;
+	if ( player->spawnArgs.GetInt( "selection_page" ) ) {
+		// In the authored tier pages onESC is empty. Force and weapon
+		// selection only play a cue. Back remains a separate button action.
+		if ( cancel ) {
+			const int page = player->spawnArgs.GetInt( "selection_page" );
+			if ( player->spawnArgs.GetBool( "selection_help" ) ) {
+				player->spawnArgs.SetBool( "selection_help", false );
+			} else if ( page == FORCE || page == WEAPONS ) {
+				const idSoundShader *cue = declManager->FindSound( "sound/jk3/interface/menuroam", false );
+				if ( cue ) {
+					player->StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
+				}
+			}
+			return;
+		}
+		usercmd_t input	  = { };
+		input.forwardmove = tab ? -127 : vertical * 127;
+		input.rightmove	  = horizontal * 127;
+		input.buttons	  = enter ? BUTTON_USE : 0;
+		SelectionInput( *player, input, true );
+	} else if ( CampaignDatapad( *player ) ) {
+		jkxDatapad::MenuKey( *player, horizontal, vertical, enter, cancel || tab );
+	}
 }
 
 namespace {
@@ -1043,10 +1165,35 @@ struct selectionView_t {
 		const char *names[]	  = { "TATOOINE",	"TATOOINE", "BAKURA",	"BLENJEEL",	 "CORELLIA",
 								  "NAR_KREETA", "ZONJU_V",	"KRIL_DOR", "CORUSCANT", "DOSUUN",
 								  "CHANDRILA",	"TANAAB",	"YALARA",	"BYSS",		 "ORD_MANTELL" };
-		const int	location  = tier * 5 + Min( 4, index );
+		const int	location  = tier * 5 + idMath::ClampInt( 0, 4, index );
+		const int elapsed = state.FindKey( "selection_zoom" ) ? gameLocal.time - state.GetInt( "selection_zoom" ) : 500;
+		const float	 fade = jkx::MissionStepJK3( elapsed, 25, 20 );
+		const float	 fraction = page == MISSIONS ? fade : 1 - fade;
+		const idVec4 tint( 1, 1, 1, fraction );
+		if ( fraction > 0 ) {
+			Item( group + "starfield", tint );
+			Item( group + "galaxy", tint );
+		}
+		if ( fraction < 1 ) {
+			Item( group + "stars_close", idVec4( 1, 1, 1, 1 - fraction ) );
+		}
+		if ( fraction > 0 ) {
+			const unsigned int enabled = page == MISSIONS ? EnabledRows( state, page ) : 0;
+			for ( int i = 0; i < 5; ++i ) {
+				if ( page == MISSIONS && i == cursor ) {
+					continue;
+				}
+				const idStr marker = group + va( "loc_but%02d_off", i + 1 );
+				idVec4		r	   = layout.GetVec4( marker );
+				r.x += ( 1 - fraction ) * r.z * .5f;
+				r.y += ( 1 - fraction ) * r.w * .5f;
+				r.z *= fraction;
+				r.w *= fraction;
+				const bool done = page == MISSIONS && !( enabled & ( 1u << i ) );
+				Picture( r, layout.GetString( "pic_" + marker ), done ? menuDim : colorWhite );
+			}
+		}
 		if ( page == MISSIONS ) {
-			Item( group + "starfield" );
-			Item( group + "galaxy" );
 			Label( layout.GetVec4( group + "map_title" ), Localized( layout, "GALACTIC_MAP" ), menuBlue, 1 );
 			Label( idVec4( 40, 302, 320, 22 ), Localized( strings, "menu_MISSIONS" ), menuBlue, 1 );
 			for ( int i = 0; i < Rows( state ); ++i ) {
@@ -1054,9 +1201,6 @@ struct selectionView_t {
 				const int  row		 = tier * 5 + Min( 4, i );
 				const bool done =
 					!returning && idStr( state.GetString( "selection_complete" ) ).Find( missions[ row ].key ) >= 0;
-				if ( !returning && i != cursor ) {
-					Item( group + va( "loc_but%02d_off", i + 1 ), done ? menuDim : colorWhite );
-				}
 				idVec4 r = returning ? idVec4( 52, 443, 290, 19 ) : layout.GetVec4( group + va( "miss%d", i + 1 ) );
 				if ( cursor == i ) {
 					Picture( idVec4( 20, r.y - 2, 380, 22 ), "jk3/classic/menu_buttonback" );
@@ -1069,7 +1213,7 @@ struct selectionView_t {
 									 : menuGold,
 					   0.7f, false );
 			}
-			if ( index < 5 ) {
+			if ( index >= 0 && index < 5 ) {
 				const idStr marker = group + va( "loc_but%02d_on", index + 1 );
 				Item( marker );
 				const idVec4 pos = layout.GetVec4( marker );
@@ -1077,9 +1221,9 @@ struct selectionView_t {
 					   Localized( layout, names[ location ] ), menuBlue );
 			}
 		} else {
-			Item( group + "stars_close" );
 			if ( !state.GetBool( "selection_return" ) ) {
-				Picture( idVec4( 192, 20, 256, 256 ),
+				const float radius = 128 * jkx::MissionStepJK3( elapsed, 10, 15 );
+				Picture( idVec4( 320 - radius, 148 - radius, 2 * radius, 2 * radius ),
 						 layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
 				Label( idVec4( 192, 250, 256, 20 ), Localized( layout, names[ location ] ), menuBlue );
 			}
@@ -1138,11 +1282,11 @@ struct selectionView_t {
 
 	void Weapons( int page, int cursor ) {
 		Item( "weapon_background" );
-		const bool	confirm	   = page == CONFIRM;
-		const int	bits	   = state.GetInt( "selection_weapons" );
-		const char *slots[]	   = { "weapon_chosenweapon1", "weapon_chosenweapon2", "weapon_chosenthrowweapon" };
-		const jkx::loadoutJK3_t loadout	   = Loadout( state );
-		const int				story	   = state.GetInt( "selection_story" );
+		const bool	confirm = page == CONFIRM;
+		const int	bits	= state.GetInt( "selection_weapons" );
+		const char *slots[] = { "weapon_chosenweapon1", "weapon_chosenweapon2", "weapon_chosenthrowweapon" };
+		const jkx::loadoutJK3_t loadout = Loadout( state );
+		const int				story	= state.GetInt( "selection_story" );
 		for ( int i = 0; i < 13; ++i ) {
 			if ( i < 11 && !jkx::LoadoutWeaponJK3( story, i ) ) {
 				continue;
@@ -1184,10 +1328,17 @@ struct selectionView_t {
 			Paragraph( idVec4( 50, 220, 540, 116 ), Localized( strings, va( "briefing_%s", map ) ), colorWhite );
 		}
 		Button( layout.GetVec4( "weapon_backbut" ), "menu_BACK_CAPS", cursor == ( confirm ? 1 : 12 ) );
-		Button( layout.GetVec4( "weapon_beginmission" ), confirm ? "menu_BEGIN_MISSION" : "menu_NEXT",
-				cursor == ( confirm ? 0 : 11 ) );
+		if ( ready ) {
+			Button( layout.GetVec4( "weapon_beginmission" ), confirm ? "menu_BEGIN_MISSION" : "menu_NEXT",
+					cursor == ( confirm ? 0 : 11 ) );
+		}
 	}
 };
+}
+
+void jkxCampaign::Shutdown( ) {
+	ui_campaignMenu.SetBool( false );
+	FreePortrait( );
 }
 
 void jkxCampaign::FreePortrait( ) {

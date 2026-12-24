@@ -6,6 +6,7 @@
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/jk3sp/Grab.h"
 #include "../jkx/sp/Score.h"
+#include "../jkx/jk3sp/script/Campaign.h"
 #include "../jkx/sp/hud/Datapad.h"
 #include "../jkx/gamesys/CommandSubject.h"
 #include "../jkx/gamesys/ForceBindings.h"
@@ -7644,6 +7645,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "list, save or load a multiplayer Force template" );
 	cmdSystem->AddCommand( "saberMenu", Cmd_SaberMenu_f, CMD_FL_GAME,
 						   "edit Academy sabers [open|up|down|left|right|enter|commit|cancel]" );
+	cmdSystem->AddCommand( "campaignMenuKey", jkxCampaign::MenuKey, CMD_FL_GAME, "route campaign menu input" );
 	cmdSystem->AddCommand( "forceMenu", Cmd_ForceMenu_f, CMD_FL_GAME,
 						   "edit next spawn's Force ranks [open|up|down|left|right|enter|commit|cancel]" );
 	cmdSystem->AddCommand( "use_jetpack", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );

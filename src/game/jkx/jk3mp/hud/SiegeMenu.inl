@@ -9,8 +9,9 @@ static int siegeGoalSide;
 static int siegePageSlot;
 
 static const idDict *SiegePageJK3MP( ) {
-	if ( !jkx::SiegeJK3MP( ) || !gameLocal.GetLocalPlayer( ) || gameLocal.GetDemoState( ) != DEMO_NONE ||
-		 gameLocal.isRepeater || jkx::CurrentForceMenuMP( ) ) {
+	rvGameState *state = gameLocal.mpGame.GetGameState( );
+	if ( !jkx::SiegeJK3MP( ) || !ArenaMenuAvailableMP( ) || jkx::CurrentForceMenuMP( ) || !state ||
+		 state->GetMPGameState( ) == GAMEREVIEW || state->GetMPGameState( ) == NEXTGAME ) {
 		return NULL;
 	}
 	idStr stem = gameLocal.serverInfo.GetString( "si_map" );
@@ -55,19 +56,25 @@ static void SelectSiegeSideJK3MP( const idDict &map, int side ) {
 	}
 }
 
-static void Cmd_OpenSiegeMenuJK3MP( const idCmdArgs &args ) {
-	if ( !usercmdGen || !SiegePageJK3MP( ) ||
-		 ( args.Argc( ) > 1 && idStr::Icmp( args.Argv( 1 ), "ingame_siegeclass" ) ) ) {
-		return;
-	}
+static void OpenSiegePageJK3MP( ) {
 	const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	SelectSiegeSideJK3MP( *map, gameLocal.GetLocalPlayer( )->team == TEAM_STROGG ? 2 : 1 );
-	voicePointer = false;
-	voiceMouseX	 = 350;
-	voiceMouseY	 = 180;
-	siegePicking = true;
+	// siege_class.menu always starts with the first team's first objective.
+	siegeGoalSide	= 1;
+	siegeClassShown = true;
+	voicePointer	= false;
+	voiceMouseX		= 350;
+	voiceMouseY		= 180;
+	siegePicking	= true;
 	ui_voiceMenu.SetBool( true );
 	usercmdGen->InhibitUsercmd( INHIBIT_VOICE_MENU, true );
+}
+
+static void Cmd_OpenSiegeMenuJK3MP( const idCmdArgs &args ) {
+	if ( !ui_voiceMenu.GetBool( ) && SiegePageJK3MP( ) &&
+		 ( args.Argc( ) == 1 || !idStr::Icmp( args.Argv( 1 ), "ingame_siegeclass" ) ) ) {
+		OpenSiegePageJK3MP( );
+	}
 }
 
 static void SiegeInputJK3MP( int key ) {
@@ -79,19 +86,23 @@ static void SiegeInputJK3MP( int key ) {
 	const idDict &map	 = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	int			  button = -1;
 	if ( key == K_MOUSE1 ) {
-		const int x = voiceMouseX;
-		const int y = voiceMouseY;
-		if ( y >= 451 && x >= 325 && x < 475 ) {
+		const int x			 = voiceMouseX;
+		const int y			 = voiceMouseY;
+		const int footer	 = jkx::SiegeFooterJK3MP( x, y );
+		const int targetSide = jkx::SiegeSideHitJK3MP( x, y );
+		if ( footer == 1 ) {
+			ArenaMenuSoundMP( "button1" );
 			CloseVoiceJK3MP( );
 			return;
 		}
-		if ( y >= 451 && x >= 480 ) {
+		if ( footer == 2 ) {
 			key = K_ENTER;
-		} else if ( y >= 60 && y <= 111 && ( ( x >= 355 && x < 400 ) || ( x >= 455 && x < 500 ) ) ) {
-			SelectSiegeSideJK3MP( map, x < 400 ? 1 : 2 );
+		} else if ( targetSide ) {
+			ArenaMenuSoundMP( "button1" );
+			SelectSiegeSideJK3MP( map, targetSide );
 			return;
-		} else if ( y >= 162 && y < 210 && x >= 328 && x < 628 && ( x - 328 ) % 51 < 45 ) {
-			button = ( x - 328 ) / 51;
+		} else if ( jkx::SiegeClassHitJK3MP( x, y ) >= 0 ) {
+			button = jkx::SiegeClassHitJK3MP( x, y );
 		} else if ( y >= 120 && y < 360 && ( y - 120 ) % 30 < 24 &&
 					( ( x >= 22 && x < 46 ) || ( x >= 273 && x < 297 ) ) ) {
 			const int side = x < 46 ? 1 : 2;
@@ -103,6 +114,8 @@ static void SiegeInputJK3MP( int key ) {
 			return;
 		}
 	} else if ( key == K_TAB || key == K_JOY9 || key == K_UPARROW || key == K_DOWNARROW || key == K_JOY10 ) {
+		voicePointer = false;
+		ArenaMenuSoundMP( "menuroam" );
 		SelectSiegeSideJK3MP( map, 3 - siegePageSide );
 		return;
 	} else if ( key >= '1' && key <= '6' ) {
@@ -127,6 +140,7 @@ static void SiegeInputJK3MP( int key ) {
 	if ( button >= 0 ) {
 		const int slot = SiegeMenuSlotJK3MP( map, siegePageSide, button, button == siegePageClass ? siegePageSlot : 0 );
 		if ( slot ) {
+			ArenaMenuSoundMP( key == K_MOUSE1 ? "button1" : "menuroam" );
 			siegePageClass = button;
 			siegePageSlot  = slot;
 		}
@@ -134,8 +148,16 @@ static void SiegeInputJK3MP( int key ) {
 	}
 	if ( ( key == K_ENTER || key == K_KP_ENTER || key == K_JOY3 ) && siegePageSlot ) {
 		const idStr name = map.GetString( va( "siege%d_class%d_name", siegePageSide, siegePageSlot ) );
-		if ( jkx::FindSiegeClassJK3MP( map, siegePageSide, name ) == siegePageSlot ) {
+		if ( jkx::FindSiegeClassJK3MP( map, siegePageSide, name ) == siegePageSlot &&
+			 !name.Icmp( menu->GetString( va( "team%d_class%d_name", siegePageSide, siegePageSlot ) ) ) ) {
+			ArenaMenuSoundMP( "button1" );
 			CloseVoiceJK3MP( );
+			// A repeated class choice carries no changed class key. Submit the
+			// team and play request too, for ordinary server-side admission.
+			const int side = siegePageSide == 1 ? TEAM_MARINE : TEAM_STROGG;
+			cvarSystem->SetCVarBool( "ui_joined", true );
+			cvarSystem->SetCVarString( "ui_spectate", "Play" );
+			cvarSystem->SetCVarString( "ui_team", gameLocal.mpGame.teamNames[ side ] );
 			cvarSystem->SetCVarString( "siegeclass", name );
 		}
 	}
@@ -192,9 +214,14 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 		const int	button	  = side == 1 ? 355 : 455;
 		const char *icon	  = menu.GetString( prefix + "icon" );
 		SiegePictureJK3MP( icon, x - 9, 60, 45, 45, colorWhite );
-		SiegePictureJK3MP( icon, button, 66, 45, 45, side == siegePageSide ? colorWhite : dim );
+		const bool hover = voicePointer && jkx::SiegeSideHitJK3MP( voiceMouseX, voiceMouseY ) == side;
+		SiegePictureJK3MP( icon, button, side == 1 ? 66 : 67, 45, 45,
+						   side == siegePageSide || hover ? colorWhite : dim );
 		jkxClassicMatchHud::Text( common->GetLocalizedString( menu.GetString( prefix + "name" ) ), button + 22, 55, 96,
-								  side == siegePageSide ? gold : blue, .98f );
+								  hover					  ? colorWhite
+								  : side == siegePageSide ? gold
+														  : blue,
+								  .98f );
 		for ( int n = 1; n <= 8; n++ ) {
 			const idStr goal = prefix + va( "obj%d_", n );
 			if ( !menu.FindKey( goal + "desc" ) ) {
@@ -238,8 +265,9 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 		if ( idStr::Icmp( map.GetString( base + "name" ), menu.GetString( key + "name" ) ) ) {
 			continue;
 		}
+		const bool hover = voicePointer && jkx::SiegeClassHitJK3MP( voiceMouseX, voiceMouseY ) == i;
 		SiegePictureJK3MP( menu.GetString( key + ( active ? "portrait" : "icon" ), menu.GetString( key + "icon" ) ), x,
-						   active ? 162 : 165, 45, 45, active ? colorWhite : dim );
+						   active ? 162 : 165, 45, 45, active || hover ? colorWhite : dim );
 		int count = 0;
 		for ( int client = 0; client < gameLocal.numClients; ++client ) {
 			idPlayer *player = gameLocal.GetClientByNum( client );
@@ -266,8 +294,11 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 			SiegeDescriptionJK3MP( menu.GetString( key + "desc" ), 327, 363, 300, 6 );
 		}
 	}
-	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206809" ), 400, 467, 145, gold, 1.1f );
-	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206810" ), 555, 467, 145, gold, 1.1f );
+	const int footer = voicePointer ? jkx::SiegeFooterJK3MP( voiceMouseX, voiceMouseY ) : 0;
+	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206809" ), 400, 467, 145,
+							  footer == 1 ? colorWhite : gold, 1.1f );
+	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206810" ), 555, 467, 145,
+							  footer == 2 ? colorWhite : gold, 1.1f );
 	if ( voicePointer ) {
 		SiegePictureJK3MP( "_white", voiceMouseX - 2, voiceMouseY - 2, 4, 4, colorWhite );
 	}

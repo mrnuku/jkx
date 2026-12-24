@@ -2,6 +2,7 @@
 #include "../../hud/ClassicHud.h"
 #include "Datapad.h"
 #include "Moves.h"
+#include "MenuFocus.h"
 idStr Game_RetainedObjectiveShot( const char *shot );
 
 // Feed the visible part of the Outcast datapad from the same inventory used by saves.
@@ -42,7 +43,7 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	idUserInterface &gui	 = *player.objectiveSystem;
 	const bool		 academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	gui.SetStateBool( "datapad_academy", academy );
-	const idDict *strings = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
+	const idDict *strings  = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
 	const idDict *moves	   = academy ? gameLocal.FindEntityDefDict( "classic_moves_text", false ) : NULL;
 	const bool	  entering = gui.GetStateInt( "datapad_page" ) != page;
 	if ( strings == NULL ) {
@@ -95,7 +96,7 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 															 : sizeof( classicWeapons ) / sizeof( classicWeapons[ 0 ] );
 		for ( int i = 0; i < weaponCount; ++i ) {
 			const classicWeaponEntry_t &source = entriesByTitle[ i ];
-			const int slot = player.GetWeaponIndex( source.weapon );
+			const int					slot   = player.GetWeaponIndex( source.weapon );
 			if ( slot < 0 || slot >= MAX_WEAPONS || !( player.inventory.weapons & ( 1u << slot ) ) ) {
 				continue;
 			}
@@ -109,7 +110,7 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 				if ( academy ) {
 					entry.count = jkxClassicHud::WeaponAmmo( player, slot, source.weapon );
 				}
-				entry.description	  = DatapadText( *strings, source.description );
+				entry.description = DatapadText( *strings, source.description );
 			}
 		}
 	} else if ( page == 2 ) {
@@ -204,6 +205,41 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 											  : "" );
 }
 
+static void DatapadCue( idPlayer &player, bool academy, bool cancel ) {
+	if ( cancel && !academy ) {
+		return;
+	}
+	const char			*path = !academy ? "sound/jk2/interface/button1"
+								: cancel ? "sound/jk3/interface/esc"
+										 : "sound/jk3/interface/button1";
+	const idSoundShader *cue  = declManager->FindSound( path, false );
+	if ( !cue && academy ) {
+		cue = declManager->FindSound( cancel ? "jk3/moves_esc" : "jk3/moves_button", false );
+	}
+	if ( cue ) {
+		player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
+	}
+}
+
+void jkxDatapad::MenuKey( idPlayer &player, int horizontal, int vertical, bool enter, bool cancel ) {
+	idUserInterface &gui	 = *player.objectiveSystem;
+	const bool		 academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	const int		 page	 = gui.GetStateInt( "datapad_page" );
+	if ( cancel ) {
+		player.ToggleObjectives( );
+	} else if ( horizontal ) {
+		UpdateDatapadSelection( player, jkx::DatapadTab( academy, page, horizontal ), 0 );
+	} else if ( vertical && page == 0 ) {
+		UpdateMissionPage( player, gui.GetStateInt( "mission_first" ) - vertical );
+	} else if ( vertical || ( enter && academy && page == 2 ) ) {
+		const int index = gui.GetStateInt( "datapad_index" );
+		UpdateDatapadSelection( player, page, enter ? Max( 0, index ) : index - vertical );
+	} else {
+		return;
+	}
+	DatapadCue( player, academy, cancel );
+}
+
 void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
 	idUserInterface &gui = *player.objectiveSystem;
 	const int x = idMath::ClampInt( 0, 639, gui.GetStateInt( "datapad_x", "320" ) + short( cmd.mx - previous.mx ) );
@@ -212,19 +248,17 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	gui.SetStateInt( "datapad_y", y );
 	const bool academy	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	const int  page		= gui.GetStateInt( "datapad_page" );
-	int		  selected = page;
-	int		  delta	   = 0;
+	int		   selected = page;
+	int		   delta	= 0;
 	if ( cmd.rightmove && !gui.GetStateBool( "datapad_strafing" ) ) {
-		const int step = cmd.rightmove > 0 ? 1 : 3;
-		// The Academy Force and Moves tabs reverse the last two Outcast slots.
-		static const int order[] = { 0, 1, 3, 2 };
-		selected				 = academy ? order[ ( order[ page ] + step ) % 4 ] : ( page + step ) % 4;
+		selected = jkx::DatapadTab( academy, page, cmd.rightmove > 0 ? 1 : -1 );
 	}
-	if ( cmd.forwardmove && !gui.GetStateBool( "datapad_moving" ) ) {
+	if ( selected == page && cmd.forwardmove && !gui.GetStateBool( "datapad_moving" ) ) {
 		delta = cmd.forwardmove > 0 ? -1 : 1;
 	}
-	const bool click = ( cmd.buttons & BUTTON_ATTACK ) && !gui.GetStateBool( "datapad_press" );
-	if ( academy && page == 2 ) {
+	const bool click =
+		selected == page && !delta && ( cmd.buttons & BUTTON_ATTACK ) && !gui.GetStateBool( "datapad_press" );
+	if ( academy && page == 2 && selected == page && !delta ) {
 		const int category = gui.GetStateInt( "moves_category" );
 		const int row	   = ( y - 130 ) / 16;
 		if ( ( cmd.upmove && !gui.GetStateBool( "moves_switch" ) ) ||
@@ -240,10 +274,7 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	}
 	if ( click ) {
 		if ( academy ? ClickJK3( x, y, selected, delta ) : ClickJK2( x, y, selected, delta ) ) {
-			if ( academy && page == 2 ) {
-				player.StartSoundShader( declManager->FindSound( "jk3/moves_esc" ), SND_CHANNEL_ITEM, 0, false, NULL );
-			}
-			player.ToggleObjectives( );
+			MenuKey( player, 0, 0, false, true );
 			return;
 		}
 	}
@@ -251,8 +282,8 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	gui.SetStateBool( "datapad_strafing", cmd.rightmove != 0 );
 	gui.SetStateBool( "datapad_moving", cmd.forwardmove != 0 );
 	gui.SetStateBool( "datapad_press", ( cmd.buttons & BUTTON_ATTACK ) != 0 );
-	if ( academy && ( selected != page || delta != 0 ) ) {
-		player.StartSoundShader( declManager->FindSound( "jk3/hud_select" ), SND_CHANNEL_ITEM, 0, false, NULL );
+	if ( selected != page || delta != 0 ) {
+		DatapadCue( player, academy, false );
 	}
 	if ( selected != page ) {
 		UpdateDatapadSelection( player, selected, 0 );

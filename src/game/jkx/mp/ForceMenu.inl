@@ -6,6 +6,28 @@
 static idCVar			ui_forceMenu( "ui_forceMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_ROM,
 									  "Multiplayer Force editor owns local input" );
 static jkx::forceMenu_t forceMenu;
+
+static bool ArenaMenuAvailableMP( ) {
+	return usercmdGen && gameLocal.GetLocalPlayer( ) && gameLocal.GetDemoState( ) != DEMO_PLAYING &&
+		   !gameLocal.isRepeater && !gameLocal.mpGame.GetCurrentMenu( ) && !gameLocal.mpGame.RetainedMenuCovered( );
+}
+
+static bool LoadoutAvailableMP( ) {
+	return ArenaMenuAvailableMP( ) && !jkx::SiegeJK3MP( ) && !cvarSystem->GetCVarBool( "ui_voiceMenu" );
+}
+
+static void ArenaMenuSoundMP( const char *cue ) {
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && gameLocal.isMultiplayer ) {
+		const bool			 academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		const idSoundShader *sound =
+			declManager->FindSound( va( "sound/%s/interface/%s", academy ? "jk3" : "jk2", cue ), false );
+		if ( sound ) {
+			local->StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
+		}
+	}
+}
+
 #include "../jk3sp/weapon/SaberMenu.inl"
 #include "../jk3mp/SaberMenu.inl"
 
@@ -17,7 +39,7 @@ void jkx::CloseForceMenuMP( ) {
 	if ( editingSabers || editingCampaignSabers ) {
 		// Multiplayer returns through mpGame.Draw before the SP cleanup pass.
 		jkxSaberPreview::Clear( );
-		editingSabers = false;
+		editingSabers		  = false;
 		editingCampaignSabers = false;
 	}
 	ui_forceMenu.SetBool( false );
@@ -43,6 +65,9 @@ static void OpenForceMenuMP( const idPlayer &player ) {
 	forceMenu.powers =
 		jkx::LegalizedForcePowers( cvarSystem->GetCVarString( "forcepowers" ), forceMenu.rank, forceMenu.freeSaber,
 								   forceMenu.teamForce, forceMenu.teams, forceMenu.disabled, forceMenu.academy );
+	if ( !forceMenu.Focusable( forceMenu.selected ) ) {
+		forceMenu.Move( 1 );
+	}
 	ui_forceMenu.SetBool( true );
 	usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
 }
@@ -55,8 +80,10 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	}
 	const idPlayer			*player	 = gameLocal.GetLocalPlayer( );
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
-	if ( !player || !usercmdGen || ( variant != jkx::gameVariant_t::JK2MP && variant != jkx::gameVariant_t::JK3MP ) ||
-		 jkx::SiegeJK3MP( ) ) {
+	if ( ( variant != jkx::gameVariant_t::JK2MP && variant != jkx::gameVariant_t::JK3MP ) || !LoadoutAvailableMP( ) ) {
+		if ( jkx::CurrentForceMenuMP( ) ) {
+			jkx::CloseForceMenuMP( );
+		}
 		return;
 	}
 	const char *action = args.Argv( 1 );
@@ -67,7 +94,32 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
-	const bool enter = !idStr::Icmp( action, "enter" );
+	const bool move		 = !idStr::Icmp( action, "move" );
+	const bool click	 = !idStr::Icmp( action, "click" );
+	const bool secondary = !idStr::Icmp( action, "secondary" );
+	forceMenu.pointer	 = move || click || secondary;
+	if ( forceMenu.pointer ) {
+		if ( move ) {
+			forceMenu.mouseX =
+				idMath::ClampInt( 0, 639, forceMenu.mouseX + idMath::ClampInt( -640, 640, atoi( args.Argv( 2 ) ) ) );
+			forceMenu.mouseY =
+				idMath::ClampInt( 0, 479, forceMenu.mouseY + idMath::ClampInt( -480, 480, atoi( args.Argv( 3 ) ) ) );
+		}
+		const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
+							 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+		const int	row	   = forceMenu.Hit( Min( 1.1f, aspect ) );
+		if ( row < 0 ) {
+			return;
+		}
+		if ( forceMenu.selected != row ) {
+			forceMenu.selected = row;
+			ArenaMenuSoundMP( "menuroam" );
+		}
+		if ( move ) {
+			return;
+		}
+	}
+	const bool enter = click || !idStr::Icmp( action, "enter" );
 	if ( args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ||
 		 ( enter && forceMenu.selected == jkx::forceMenu_t::Cancel ) ) {
 		jkx::CloseForceMenuMP( );
@@ -78,9 +130,11 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		jkx::CloseForceMenuMP( );
 	} else if ( !idStr::Icmp( action, "up" ) ) {
 		forceMenu.Move( -1 );
+		ArenaMenuSoundMP( "menuroam" );
 	} else if ( !idStr::Icmp( action, "down" ) ) {
 		forceMenu.Move( 1 );
-	} else if ( !idStr::Icmp( action, "left" ) ) {
+		ArenaMenuSoundMP( "menuroam" );
+	} else if ( secondary || !idStr::Icmp( action, "left" ) ) {
 		forceMenu.Adjust( -1 );
 	} else if ( enter || !idStr::Icmp( action, "right" ) ) {
 		forceMenu.Adjust( 1 );

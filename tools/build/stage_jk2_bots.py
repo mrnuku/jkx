@@ -155,7 +155,9 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
     sounds = {f"sound/{title}/interface/40mom{i:03}.wav" for i in cues}
     sounds.update((f"sound/{title}/interface/talk.wav", f"sound/{title}_arena.sndshd"))
+    sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":
+        sounds.add("sound/jk3/interface/esc.wav")
         digits.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
         digits.update(("textures/jk3/hud/siege/gfx/mp/siegeicons/korriban/gate1_outline_stage.jpg",
                        "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))

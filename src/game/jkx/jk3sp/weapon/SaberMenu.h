@@ -10,6 +10,9 @@ struct campaignSaberMenu_t {
 	int	 alternate;
 	int	 upgrade;
 	bool rejected;
+	bool pointer;
+	int	 pointerX = 320;
+	int	 pointerY = 240;
 
 	const char *Hilt( int slot ) const;
 	const char *Color( int slot ) const;
