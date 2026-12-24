@@ -7131,3 +7131,7 @@ The H24 rank labels and French Batteries supplement are present in the game but 
 #### H26 isolated thermal refresh
 
 For a pre-H9 stage use `python tools/build/convert_yavin.py --q4 Q4 --title jk2 --retail-base OUTCAST_BASE thermal`. The native definition-only export replaces just player_thermal.def. The first upgrade recognizes the original generated digest from 163f1a4f8^ and later runs require the last receipt. Reject unknown edits or an incomplete shockwave. The thermal, disintegration and concussion-beam staging steps request Vulkan. All six offline campaign asset tests passed, including incomplete and edited definitions. Recheck the staged shockwave in gameplay after native refresh.
+
+#### H26 campaign capture isolation
+
+Each Classic runtime session now checks the renderer, input settings, HUD controls, player probes and ordered capture names in the engine log alone. The campaign views and menu checks preserve both rotating checkpoint sets, automation settings and the isolated profile configuration even on failure. Replayed all 17 aspect and security frames successfully. Fresh menu and checkpoint runs remain pending.

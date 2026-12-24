@@ -1,12 +1,37 @@
 """Exercise the staged Classic HUD through native input in the isolated JKX profile."""
 import argparse
+from contextlib import contextmanager
 import re
 from pathlib import Path
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import RUNTIME, PROFILE, native_run
+
+
+@contextmanager
+def preserve_profile(extra_saves=()):
+    # Session rotates Checkpoint0/1 even on devmap. Preserve the matching
+    # thumbnail and description with the save, including on launch failure.
+    game = PROFILE / "jkx"
+    files = [PROFILE / "baseoq4/openQ4Config.cfg", game / "configs/automation.cfg"]
+    files.extend(game / "savegames" / f"{stem}.{suffix}"
+                 for stem in ("Checkpoint0", "Checkpoint1", *extra_saves) for suffix in ("save", "txt", "jpg"))
+    original = {}
+    for path in files:
+        if path.is_symlink() or not path.resolve().is_relative_to((ROOT / ".tmp").resolve()):
+            raise RuntimeError(f"Unsafe test profile file: {path}")
+        original[path] = path.read_bytes() if path.exists() else None
+    try:
+        yield
+    finally:
+        for path, data in original.items():
+            if data is None:
+                path.unlink(missing_ok=True)
+            elif not path.exists() or path.read_bytes() != data:
+                path.write_bytes(data)
 
 
 def main():
@@ -20,20 +45,25 @@ def main():
     parser.add_argument("--language", choices=languages, default="english")
     parser.add_argument("maps", nargs="+")
     args = parser.parse_args()
-    cfg = PROFILE / "jkx/configs/classic-check.cfg"
+    label = f"classiccheck{time.time_ns()}"
+    game = PROFILE / "jkx"
+    cfg = game / "configs" / (label + ".cfg")
     style = "stock" if args.stock else "classic"
-    prefix = style + ("-" + args.language if args.language != "english" else "")
+    settings = {"cg_hudStyle": style, "cg_draw2D": "1", "g_showHud": "1",
+                "in_mouse": "0", "in_joystick": "0", "r_renderApi": "vulkan"}
     commands = ["com_skipLoadingContinue 1", "developer 1", "cg_hudStyle " + style, "ui_hudScale 1",
+                "cg_draw2D 1", "g_showHud 1", "cg_drawTimer 0", "pm_thirdPerson 0",
                 "com_showFPS 0", "con_notifyTime 0"]
     maps = []
     selections = []
-    for stem in args.maps:
+    for index, stem in enumerate(args.maps):
+        prefix = f"{label}-{style}-{args.language}-{index}"
         if not re.fullmatch("[a-z0-9_]+", stem):
             parser.error("Expected a map stem")
         title = "jk3" if stem.startswith("yavin") else "jk2"
         maps.append(f"{title}/{stem}")
         commands.extend([f"devmap {title}/{stem}", "waitMsec 9500" if title == "jk3" else "waitMsec 3200",
-                         "notarget", "god", "waitMsec 600", "testMission player1"])
+                         "notarget", "god", "waitMsec 600", "testMission player1", *settings])
         if args.saber_menu:
             if stem != "yavin1b":
                 parser.error("--saber-menu requires yavin1b")
@@ -81,29 +111,41 @@ def main():
             # Capture short clips such as the forward flip before the idle pose resumes.
             delay = 100 if name.startswith("moves-") else 520
             commands.extend([f"waitMsec {delay}", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"])
-    commands += ["echo CLASSIC_CHECK_END", "quit"]
-    label = "classic-check"
+    commands += ["openq4_testInput 0", "echo CLASSIC_CHECK_END", "quit"]
     captures = [line.split('"')[1] for line in commands if line.startswith("screenshot ")]
-    for path in captures:
-        (PROFILE / "jkx" / path).unlink(missing_ok=True)
-    (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
-    with cfg.open("x") as stream:
-        stream.write("\n".join(commands) + "\n")
-    try:
-        log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
-                          "+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],
-                         420, visible=True, render_api="vulkan")
-        if "CLASSIC_CHECK_END" not in log or re.findall(r"^Map: (\S+)", log, re.M) != maps:
+    engine_log = game / "logs" / (label + ".log")
+    if engine_log.exists() or any((game / path).exists() for path in captures):
+        raise FileExistsError(label)
+    with preserve_profile():
+        cfg.parent.mkdir(exist_ok=True, parents=True)
+        with cfg.open("x", encoding="ascii") as stream:
+            stream.write("\n".join(commands) + "\n")
+        try:
+            native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
+                       PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                       ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                        "+set", "fs_screenshotPath", "savepath", "+set", "r_screenshotCopyClipboard", "0",
+                        "+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],
+                       420, visible=True, render_api="vulkan", script_quits=True)
+        finally:
+            cfg.unlink()
+        # native_run combines stdout and the engine log. Count events only once.
+        log = engine_log.read_text(encoding="utf-8", errors="replace")
+        if not re.search(r"^CLASSIC_CHECK_END\s*$", log, re.M) or re.findall(r"^Map: (\S+)", log, re.M) != maps:
             raise RuntimeError(label)
+        if len(re.findall(r"^testMission: name=player1 ", log, re.M)) != len(maps):
+            raise RuntimeError(f"{label}: missing player probe")
+        for key, value in settings.items():
+            observed = re.findall(rf'^"{key}" is:"([^"]*)"', log, re.M)
+            if observed != [value] * len(maps):
+                raise RuntimeError(f"{label}: expected {key} {value} on every map, got {observed}")
         if re.search(r"ERROR:|usage: (?:screenshot|openq4_testInput)|openq4_testInput: unknown input|"
                      r"couldn.t load image .*classic|Saber preview unavailable", log, re.I):
             raise RuntimeError("Review Classic runtime log")
         if args.saber_menu:
             if "Saber loadout [single_2] [] blades=1" not in log:
                 raise RuntimeError("Single saber preview missing")
-            if log.count("Campaign saber apply [dual_2] []") != 2:
+            if log.count("Campaign saber apply [dual_2] []") != 2 * len(maps):
                 raise RuntimeError("Staff selection lost on reopen")
             for marker in ("Campaign saber cancel", "Campaign saber apply [single_2] [single_2]",
                            "Campaign saber apply [dual_2] []"):
@@ -113,12 +155,12 @@ def main():
         for category, index in selections:
             if (str(category), str(index)) not in observed:
                 raise RuntimeError(f"Missing Academy Moves selection {category=} {index=} in {label}")
+        if re.findall(r"^Wrote (screenshots/\S+\.png)$", log, re.M) != captures:
+            raise RuntimeError(f"{label}: incomplete or out-of-order screenshots")
         for path in captures:
-            if "Wrote " + path not in log or not (PROFILE / "jkx" / path).stat().st_size:
+            if not (game / path).stat().st_size:
                 raise RuntimeError(path)
-        print(prefix, maps, len(captures), "fresh captures")
-    finally:
-        cfg.unlink()
+        print(label, maps, len(captures), "fresh captures", engine_log)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageChops, ImageStat
 
-from jkx_classic_runtime import PROFILE, ROOT, RUNTIME, native_run
+from jkx_classic_runtime import PROFILE, ROOT, RUNTIME, native_run, preserve_profile
 
 MAPS = ("jk2/pit2", "jk3/yavin1b")
 SECURITY = "jk2/kejim_base"
@@ -36,9 +36,11 @@ def sequence(label, security):
 def capture(q4, width, security):
     label = f"views{time.time_ns()}"
     cfg = PROFILE / "jkx" / (label + ".cfg")
-    cfg.write_text(sequence(label, security), encoding="ascii")
+    with cfg.open("x", encoding="ascii") as stream:
+        stream.write(sequence(label, security))
+    saves = () if security else tuple(label + arena.split("/")[-1] for arena in MAPS)
     try:
-        with patch.dict(os.environ, JKX_TEST_WINDOW_SIZE=f"{width}x720"):
+        with preserve_profile(saves), patch.dict(os.environ, JKX_TEST_WINDOW_SIZE=f"{width}x720"):
             native_run(RUNTIME / "jkx.exe", RUNTIME, q4, PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                        ["+set", "developer", "1", "+set", "in_mouse", "0", "+set", "in_joystick", "0",
                         "+set", "fs_screenshotPath", "savepath", "+set", "r_screenshotCopyClipboard", "0",
@@ -129,13 +131,8 @@ def main():
     logs = args.logs
     if args.q4:
         q4 = args.q4.resolve(strict=True)
-        config = PROFILE / "baseoq4/openQ4Config.cfg"
-        original = config.read_bytes()
-        try:
-            logs = [capture(q4, width, security) for width, security in
-                    ((960, False), (1280, False), (1280, True))]
-        finally:
-            config.write_bytes(original)
+        logs = [capture(q4, width, security) for width, security in
+                ((960, False), (1280, False), (1280, True))]
     standard = check(logs[0], 960)
     wide = check(logs[1], 1280)
     check(logs[2], 1280, True)
