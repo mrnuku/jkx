@@ -62,6 +62,9 @@ struct selectionMedia_t {
 			idToken name;
 			idToken image;
 			idStr	block;
+			idToken test;
+			idStr	values;
+			bool	substring  = false;
 			bool	weaponTest = false;
 			int		choices	   = 0;
 			bool	hide	   = false;
@@ -74,6 +77,16 @@ struct selectionMedia_t {
 							++depth;
 						} else if ( token == "}" ) {
 							--depth;
+						} else if ( depth == 1 && ( block == "disablecvar" || block == "showcvar" ) &&
+									( !test.Icmp( "tiers_complete" ) || !test.Icmp( "tier_storyinfo" ) ||
+									  !test.Icmp( "storyhead" ) ) ) {
+							// Preserve the retail value list. Semicolons separate alternatives and never run commands.
+							if ( token != ";" ) {
+								if ( !values.IsEmpty( ) ) {
+									values += " ";
+								}
+								values += token;
+							}
 						} else if ( depth == 1 && weaponTest && ( block == "hidecvar" || block == "showcvar" ) ) {
 							if ( token != ";" ) {
 								if ( token.Length( ) != 1 || token[ 0 ] < '1' || token[ 0 ] > '3' ) {
@@ -125,14 +138,20 @@ struct selectionMedia_t {
 						return false;
 					}
 					block.Clear( );
-				} else if ( !token.Icmp( "action" ) || !token.Icmp( "hidecvar" ) || !token.Icmp( "showcvar" ) ) {
+				} else if ( !token.Icmp( "action" ) || !token.Icmp( "hidecvar" ) || !token.Icmp( "showcvar" ) ||
+							!token.Icmp( "disablecvar" ) ) {
 					block = token;
 					block.ToLower( );
 					if ( block == "hidecvar" ) {
 						hide = true;
 					}
-				} else if ( !token.Icmp( "cvartest" ) && !name.Icmp( "beginmission" ) ) {
-					weaponTest = lex.CheckTokenString( "weapon_menu" );
+				} else if ( !token.Icmp( "cvartest" ) ) {
+					if ( !lex.ReadToken( &test ) ) {
+						return false;
+					}
+					weaponTest = !name.Icmp( "beginmission" ) && !test.Icmp( "weapon_menu" );
+				} else if ( !token.Icmp( "cvarsubstring" ) ) {
+					substring = true;
 				} else if ( !token.Icmp( "name" ) ) {
 					if ( !lex.ReadToken( &name ) ) {
 						return false;
@@ -154,6 +173,15 @@ struct selectionMedia_t {
 				continue;
 			}
 			const idStr key = idStr( prefix ) + name;
+			if ( !values.IsEmpty( ) ) {
+				if ( !test.Icmp( "tiers_complete" ) && substring ) {
+					fields.Set( "complete_" + key, values );
+				} else if ( !test.Icmp( "tier_storyinfo" ) ) {
+					fields.Set( "storytest_" + key, values );
+				} else if ( !test.Icmp( "storyhead" ) ) {
+					fields.Set( "headtest_" + key, values );
+				}
+			}
 			if ( rect.z > 0 && rect.w > 0 && !fields.FindKey( key ) ) {
 				fields.Set( key, rect.ToString( 0 ) );
 			}

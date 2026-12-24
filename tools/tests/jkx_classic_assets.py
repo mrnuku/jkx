@@ -19,6 +19,14 @@ def check_languages(game):
         expected.update(re.findall(r'"(#str_\d+)"', source))
     expected.update(f"#str_981{i}" for i in (*range(193, 199), *range(200, 208)))
     expected.update(f"#str_{first + i}" for first in (981209, 91200554, 90000565, 91205138) for i in range(5))
+    expected.update(("#str_91206811", "#str_91206812"))
+    datapad = (game / "def/classic_datapad_text.def").read_text(encoding="ascii")
+    for item in ("ITEM_SEEKER", "INQUISITOR_DESC", "ITEM_SENTRY_GUN", "PORTABLE_SENTRY_DESC"):
+        if f'"{item}"' not in datapad:
+            raise ValueError(f"Missing Outcast inventory label {item}")
+    for icon in ("mp_spec_symbol", "mp_autoteam_symbol"):
+        if not (game / f"textures/jk3/hud/{icon}.tga").is_file():
+            raise ValueError(f"Missing Siege control {icon}")
     for icon in ("bacta", "zoom", "sentrygun"):
         if not (game / f"textures/jk2/classic/i_icon_{icon}.tga").is_file():
             raise ValueError(f"Missing Outcast holdable {icon}")
@@ -101,7 +109,7 @@ def check_teams(batch, title, defs):
     if ('"jk3/hud/radar/yt-1300"' not in materials or
             'map "textures/jk3/hud/radar/yt-1300.tga"' not in materials):
         raise ValueError("The declaration lexer splits unquoted hyphenated radar paths")
-    labels = {f"#str_{91206800 + i}" for i in range(11)} | {f"#str_{91206900 + i}" for i in range(3)}
+    labels = {f"#str_{91206800 + i}" for i in range(13)} | {f"#str_{91206900 + i}" for i in range(3)}
     for level, count in (("korriban", 6), ("hoth", 6), ("desert", 5)):
         page = defs.split(f"entityDef jk3/hud/siege_{level}\n", 1)[1].split("}", 1)[0]
         entries = dict(re.findall(r'"(\w+)" "([^"]+)"', page))

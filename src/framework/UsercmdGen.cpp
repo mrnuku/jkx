@@ -32,6 +32,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "ControllerAimAssist.h"
 #include "ControllerGyro.h"
 #include "ControllerLook.h"
+#include "MenuCapture.h"
 #include "NativeInputDispatch.h"
 #include "PresentationLook.h"
 #include "Session_local.h"
@@ -533,7 +534,7 @@ private:
 	bool			retainedAxisBlocked[MAX_JOYSTICK_AXIS];
 	int				keyAction[K_LAST_KEY];		// the action each held key pressed (PAD-06 context actions)
 
-	int				inhibitCommands;	// true when in console or menu locally
+	int				inhibitCommands = 0; // true when in console or menu locally
 	int				lastCommandTime;
 
 	bool			initialized;
@@ -685,10 +686,29 @@ idUsercmdGenLocal::InhibitUsercmd
 ================
 */
 void idUsercmdGenLocal::InhibitUsercmd( inhibit_t subsystem, bool inhibit ) {
+	static_assert( openq4::MENU_CAPTURE_FORCE == ( 1 << INHIBIT_FORCE_MENU ) );
+	static_assert( openq4::MENU_CAPTURE_VOICE == ( 1 << INHIBIT_VOICE_MENU ) );
+	const bool editor = subsystem == INHIBIT_FORCE_MENU || subsystem == INHIBIT_VOICE_MENU;
+	if ( editor ) {
+		Sys_EnterCriticalSection( );
+	}
+	const bool captured = ( inhibitCommands & openq4::menuCaptureMask ) != 0;
 	if ( inhibit ) {
 		inhibitCommands |= 1 << subsystem;
 	} else {
 		inhibitCommands &= ( 0xffffffff ^ ( 1 << subsystem ) );
+	}
+	if ( editor ) {
+		if ( captured && !( inhibitCommands & openq4::menuCaptureMask ) ) {
+			// A click can close the editor in the ordered event path before
+			// its press reaches the independent usercmd poll queue.
+			for ( int key = 1; key < K_LAST_KEY; ++key ) {
+				if ( !keyState[ key ] && idKeyInput::IsDown( key ) ) {
+					retainedKeyBlocked[ key ] = true;
+				}
+			}
+		}
+		Sys_LeaveCriticalSection( );
 	}
 }
 
@@ -1771,6 +1791,7 @@ idUsercmdGenLocal::InitForNewMap
 ================
 */
 void idUsercmdGenLocal::InitForNewMap( void ) {
+	inhibitCommands = 0;
 	flags = 0;
 	impulse = 0;
 
@@ -1792,6 +1813,7 @@ idUsercmdGenLocal::Shutdown
 */
 void idUsercmdGenLocal::Shutdown( void ) {
 	CloseMouseAccelDebugLog();
+	inhibitCommands = 0;
 	initialized = false;
 }
 
@@ -1814,7 +1836,8 @@ void idUsercmdGenLocal::Clear( void ) {
 	memset( keyAction, 0, sizeof( keyAction ) );
 	toggled_zoom.Clear();
 
-	inhibitCommands = false;
+	// Clearing key states on focus loss does not close an in-game editor.
+	inhibitCommands &= openq4::menuCaptureMask;
 
 	mouseDx = mouseDy = 0;
 	mouseButton = 0;
@@ -1880,7 +1903,8 @@ void idUsercmdGenLocal::Key( int keyNum, bool down ) {
         return;
     }
     if (NativeKeyBlocked(keyNum)) return;
-	if ( RetainedUI_IsOpen() || retainedKeyBlocked[keyNum] ) {
+	if ( RetainedUI_IsOpen( ) || retainedKeyBlocked[ keyNum ] ||
+		 openq4::MenuOwnsPress( inhibitCommands, keyState[ keyNum ], down ) ) {
 		retainedKeyBlocked[keyNum] = down;
 		return;
 	}
@@ -2003,7 +2027,8 @@ void idUsercmdGenLocal::SetUsercmdButton( int action, bool down ) {
 	if ( action <= UB_NONE || action >= UB_MAX_BUTTONS ) {
 		return;
 	}
-	if ( NativeInput_Inhibited() || RetainedUI_IsOpen() || retainedDirectBlocked[action] ) {
+	if ( NativeInput_Inhibited( ) || RetainedUI_IsOpen( ) || retainedDirectBlocked[ action ] ||
+		 openq4::MenuOwnsPress( inhibitCommands, directButtonState[ action ], down ) ) {
 		retainedDirectBlocked[action] = down;
 		return;
 	}

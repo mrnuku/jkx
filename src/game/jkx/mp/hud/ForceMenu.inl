@@ -91,6 +91,9 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		Text( va( "%s %s", ForceLabelMP( academy, 18 ), mastery.c_str( ) ), 320 - 136 * unit, 78, 238 * unit, blue );
 		Text( va( "%s %d", ForceLabelMP( academy, 20 ), menu->Remaining( ) ), 320 + 136 * unit, 78, 238 * unit, blue );
 		for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
+			if ( !menu->VisiblePower( i ) ) {
+				continue;
+			}
 			const float x		 = left + ( 10 + ( i / 9 ) * 270 ) * unit;
 			const int	row		 = i % 9;
 			const float y		 = 110 + row * 31;

@@ -31,6 +31,7 @@ SUPPORT = r'''
 #include <limits>
 #include <thread>
 #include "src/ui/RetainedUI.h"
+#include "src/framework/MenuCapture.h"
 #include "src/ui/retained/Input.h"
 bool retainedOpen = false;
 bool RetainedUI_IsOpen() { return retainedOpen; }
@@ -246,6 +247,21 @@ int main() {
     assert(usercmd.buttonState[2]==1 && usercmd.buttonState[5]==1 && usercmd.cmd.impulse==4 && usercmd.cmd.flags==1);
     usercmd.inhibitCommands=2; usercmd.RetainedInputChanged(); assert(usercmd.Inhibited());
     usercmd.Clear(); assert(!usercmd.Inhibited());
+    for (int editor : {openq4::MENU_CAPTURE_FORCE, openq4::MENU_CAPTURE_VOICE}) {
+        usercmd.Key(K_ENTER,true);
+        usercmd.inhibitCommands=editor;
+        usercmd.Key(K_ENTER,true); usercmd.Key(K_ENTER,false);
+        assert(!usercmd.buttonState[2]);
+        usercmd.Clear(); assert(usercmd.inhibitCommands==editor);
+        usercmd.Key(K_ENTER,true); usercmd.SetUsercmdButton(5,true);
+        usercmd.inhibitCommands=0;
+        usercmd.Key(K_ENTER,true); usercmd.SetUsercmdButton(5,true);
+        assert(!usercmd.buttonState[2] && !usercmd.buttonState[5]);
+        usercmd.Key(K_ENTER,false); usercmd.SetUsercmdButton(5,false);
+        usercmd.Key(K_ENTER,true); usercmd.SetUsercmdButton(5,true);
+        assert(usercmd.buttonState[2]==1 && usercmd.buttonState[5]==1);
+        usercmd.Clear();
+    }
     retainedOpen=true;usercmd.RetainedInputChanged();usercmd.Key(K_ENTER,true);
     // The ordered UI path sees key-up before the polled path drains it.
     idKeyInput::held[K_ENTER]=false;retainedOpen=false;usercmd.RetainedInputChanged();

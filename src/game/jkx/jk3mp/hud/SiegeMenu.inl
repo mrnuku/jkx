@@ -10,6 +10,14 @@ static int siegePageSlot;
 static int	siegeFirstLine;
 static int	siegeScrollLimit;
 static bool siegeDragging;
+static jkx::teamRequestMP_t siegeAction = jkx::teamRequestMP_t::COUNT;
+
+static void FocusSiegeActionJK3MP( jkx::teamRequestMP_t next ) {
+	if ( next != siegeAction && next != jkx::teamRequestMP_t::COUNT ) {
+		ArenaMenuSoundMP( "menuroam" );
+	}
+	siegeAction = next;
+}
 
 static void ResetSiegeScrollJK3MP( ) {
 	siegeFirstLine	 = 0;
@@ -141,6 +149,7 @@ static void OpenSiegePageJK3MP( ) {
 	// siege_class.menu always starts with the first team's first objective.
 	siegeGoalSide	= 1;
 	siegeClassShown = true;
+	siegeAction		= jkx::teamRequestMP_t::COUNT;
 	voicePointer	= false;
 	voiceMouseX		= 350;
 	voiceMouseY		= 180;
@@ -158,11 +167,40 @@ static void Cmd_OpenSiegeMenuJK3MP( const idCmdArgs &args ) {
 
 static void SiegeInputJK3MP( int key, bool control ) {
 	const idDict *menu = SiegePageJK3MP( );
-	if ( !menu || key == K_ESCAPE || key == K_MOUSE2 || key == K_JOY4 || key == K_BACKSPACE ) {
+	if ( !menu || key == K_ESCAPE || key == K_JOY4 || key == K_BACKSPACE ) {
 		CloseVoiceJK3MP( );
 		return;
 	}
-	const idDict &map	 = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	const bool click = key == K_MOUSE1 || key == K_MOUSE2;
+	const bool enter = key == K_ENTER || key == K_KP_ENTER || key == K_JOY3;
+	if ( key == K_TAB ) {
+		voicePointer = false;
+		FocusSiegeActionJK3MP( jkx::NextSiegeActionJK3MP( siegePageSide, siegeAction ) );
+		if ( siegeAction != jkx::teamRequestMP_t::COUNT ) {
+			return;
+		}
+	} else if ( click ) {
+		FocusSiegeActionJK3MP( jkx::SiegeTeamHitJK3MP( voiceMouseX, voiceMouseY ) );
+	}
+	if ( ( click || enter ) && siegeAction != jkx::teamRequestMP_t::COUNT ) {
+		// The two buttons send "team s" and "team free" directly, without
+		// applying the pending class. The server still owns admission.
+		idPlayer *local	  = gameLocal.GetLocalPlayer( );
+		const int request = int( siegeAction );
+		siegeAction		  = jkx::teamRequestMP_t::COUNT;
+		ArenaMenuSoundMP( "button1" );
+		CloseVoiceJK3MP( );
+		if ( local && local->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( local )->TeamCommandMP( request );
+		}
+		return;
+	}
+	if ( key == K_MOUSE2 ) {
+		CloseVoiceJK3MP( );
+		return;
+	}
+	siegeAction		  = jkx::teamRequestMP_t::COUNT;
+	const idDict &map = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	if ( SiegeScrollKeyJK3MP( key, control ) ) {
 		return;
 	}
@@ -351,6 +389,14 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 		const float y[] = { 17, 37, 140 };
 		SiegePictureJK3MP( "jk3/hud/menu_blendbox", i ? 318 : 7, y[ i ] - 10, i ? 316 : 308, 20, colorWhite );
 		jkxClassicMatchHud::Text( common->GetLocalizedString( titles[ i ] ), i ? 476 : 161, y[ i ], 300, gold, 1.14f );
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		const int  y	 = 45 + 40 * i;
+		const bool focus = siegeAction == ( i ? jkx::teamRequestMP_t::AUTO : jkx::teamRequestMP_t::SPECTATOR );
+		SiegePictureJK3MP( i ? "jk3/hud/mp_autoteam_symbol" : "jk3/hud/mp_spec_symbol", 556, y, 32, 32,
+						   focus ? colorWhite : dim );
+		jkxClassicMatchHud::Text( common->GetLocalizedString( i ? "#str_91206812" : "#str_91206811" ), 572, y + 36, 112,
+								  focus ? gold : idVec4( .8f, .48f, 0, 1 ), .85f );
 	}
 	for ( int side = 1; side <= 2; ++side ) {
 		const idStr prefix	  = va( "team%d_", side );

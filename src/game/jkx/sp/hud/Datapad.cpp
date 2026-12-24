@@ -3,6 +3,8 @@
 #include "Datapad.h"
 #include "Moves.h"
 #include "MenuFocus.h"
+#include "MenuStack.h"
+#include "../Inventory.h"
 #include "MenuSound.h"
 idStr Game_RetainedObjectiveShot( const char *shot );
 
@@ -43,6 +45,13 @@ static const char *DatapadText( const idDict &strings, const char *key ) {
 void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index ) {
 	idUserInterface &gui	 = *player.objectiveSystem;
 	const bool		 academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	if ( !player.objectiveSystemOpen && page == 0 ) {
+		page = jkx::DatapadStartSP( player.spawnArgs.FindKey( "datapad_selected_power" ) != NULL );
+		gui.SetStateBool( "datapad_strafing", false );
+		gui.SetStateBool( "datapad_moving", false );
+		gui.SetStateBool( "datapad_press", ( player.usercmd.buttons & BUTTON_ATTACK ) != 0 );
+		gui.SetStateBool( "moves_switch", false );
+	}
 	gui.SetStateBool( "datapad_academy", academy );
 	const idDict *strings  = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
 	const idDict *moves	   = academy ? gameLocal.FindEntityDefDict( "classic_moves_text", false ) : NULL;
@@ -122,38 +131,42 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 			}
 		}
 	} else if ( page == 2 ) {
+		// ui/datapadinventory.menu opens via dpinvnext. Only Outcast
+		// has this page, and its selection is separate from the HUD item.
 		struct itemEntry_t {
-			const char *item;
 			const char *name;
 			const char *desc;
 			const char *icon;
 		};
 
 		static const itemEntry_t sources[] = {
-			{ "", "ITEM_BINOCULARS", "NEURO_SAAV_DESC", "zoom" },
-			{ "#str_981113", "ITEM_BACTA", "BACTA_DESC", "bacta" },
-			{ "#str_981128", "ITEM_LA_GOGGLES", "LA_GOGGLES_DESC", "goggles" },
-			{ "#str_981114", "ITEM_GOODIE_KEY", "GOODIE_KEY_DESC", "goodie_key" },
-			{ "#str_981108", "ITEM_SECURITY_KEY", "SECURITY_KEY_DP_DESC", "security_key" } };
-		for ( const itemEntry_t &source : sources ) {
-			int count = source.item[ 0 ] == 0 ? 1 : 0;
-			for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
-				const char *name = player.inventory.items[ i ]->GetString( "inv_name" );
-				if ( source.item[ 0 ] &&
-					 ( idStr::Icmp( source.item, name ) == 0 ||
-					   ( idStr::Icmp( source.name, "ITEM_SECURITY_KEY" ) == 0 &&
-						 ( idStr::Icmp( name, "#str_981109" ) == 0 || idStr::Icmp( name, "#str_981110" ) == 0 ||
-						   idStr::Icmp( name, "#str_981111" ) == 0 ) ) ) ) {
-					++count;
-				}
+			{ "ITEM_BINOCULARS", "NEURO_SAAV_DESC", "textures/jk2/datapad/i_icon_zoom" },
+			{ "ITEM_BACTA", "BACTA_DESC", "textures/jk2/datapad/i_icon_bacta" },
+			{ "ITEM_SEEKER", "INQUISITOR_DESC", "jk2/classic/seeker" },
+			{ "ITEM_LA_GOGGLES", "LA_GOGGLES_DESC", "textures/jk2/datapad/i_icon_goggles" },
+			{ "ITEM_SENTRY_GUN", "PORTABLE_SENTRY_DESC", "jk2/classic/holdable2" },
+			{ "ITEM_GOODIE_KEY", "GOODIE_KEY_DESC", "textures/jk2/datapad/i_icon_goodie_key" },
+			{ "ITEM_SECURITY_KEY", "SECURITY_KEY_DP_DESC", "textures/jk2/datapad/i_icon_security_key" } };
+		static_assert( sizeof( sources ) / sizeof( sources[ 0 ] ) == CLASSIC_SP_ITEM_COUNT );
+		int		  visible[ CLASSIC_SP_ITEM_COUNT ];
+		const int previous = gui.GetStateInt( "datapad_inventory_slot" );
+		int		  next	   = -1;
+		for ( int i = 0; i < CLASSIC_SP_ITEM_COUNT; ++i ) {
+			const int count = jkx::InventoryCountSP( player, jkx::InventorySlotSP( i ) );
+			if ( count <= 0 ) {
+				continue;
 			}
-			if ( count > 0 ) {
-				datapadEntry_t &entry = entries.Alloc( );
-				entry.title			  = DatapadText( *strings, source.name );
-				entry.description	  = DatapadText( *strings, source.desc );
-				entry.icon			  = va( "textures/jk2/datapad/i_icon_%s", source.icon );
-				entry.count			  = count;
-			}
+			next					  = jkx::NextDatapadIndexSP( previous, i, entries.Num( ), next );
+			visible[ entries.Num( ) ] = i;
+			datapadEntry_t &entry	  = entries.Alloc( );
+			entry.title				  = DatapadText( *strings, sources[ i ].name );
+			entry.description		  = DatapadText( *strings, sources[ i ].desc );
+			entry.icon				  = sources[ i ].icon;
+			entry.count				  = count;
+		}
+		if ( entries.Num( ) ) {
+			index = entering ? Max( 0, next ) : ( index % entries.Num( ) + entries.Num( ) ) % entries.Num( );
+			gui.SetStateInt( "datapad_inventory_slot", visible[ index ] );
 		}
 	} else if ( page == 3 ) {
 		struct powerEntry_t {
@@ -195,8 +208,9 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	}
 	index = entries.Num( ) ? ( ( index % entries.Num( ) ) + entries.Num( ) ) % entries.Num( ) : 0;
 	gui.SetStateInt( "datapad_index", index );
-	gui.SetStateString( "datapad_name",
-						entries.Num( ) ? entries[ index ].title.c_str( ) : DatapadText( *strings, "NONE" ) );
+	gui.SetStateString( "datapad_name", entries.Num( )
+											? entries[ index ].title.c_str( )
+											: DatapadText( *strings, !academy && page == 2 ? "EMPTY_INV" : "NONE" ) );
 	gui.SetStateString( "datapad_desc", entries.Num( ) ? entries[ index ].description.c_str( ) : "" );
 	const int others = Min( 6, Max( 0, entries.Num( ) - 1 ) );
 	const int left	 = others / 2;

@@ -53,9 +53,19 @@ def check_selection():
         tier, row = i // 5 + 1, i % 5 + 1
         if fields[f"map_tier{tier}_accbut{row}"] != destination:
             raise ValueError(f"Wrong mission action {destination}")
+        if fields[f"complete_tier{tier}_miss{row}"].casefold() != destination:
+            raise ValueError(f"Incorrect completion token for {destination}")
         for endpoint in ("from", "to"):
             if not fields[f"planet_{endpoint}_tier{tier}_miss{row}"]:
                 raise ValueError(f"Missing planet {endpoint} for {destination}")
+    for item, first in (("repeater", 7), ("flechette", 7), ("rocket", 13), ("concussion", 13)):
+        for suffix in ("button", "icon", "hex_background"):
+            values = fields[f"storytest_weapon_{item}_{suffix}"]
+            if list(map(int, values.replace(";", " ").split())) != list(range(first, 20)):
+                raise ValueError(f"Incorrect story restriction for {item} {suffix}")
+    for speaker, mission in (("luke", "t1_sour"), ("wedge", "t2_wedge"), ("kyle", "t2_trip")):
+        if mission not in fields[f"headtest_summary_{speaker}"].split():
+            raise ValueError(f"Incorrect storyhead for {mission}")
     materials = (game / "materials/jk3/selection.mtr").read_text(encoding="ascii")
     paths = set(re.findall(r"^jk3/selection/[\w./-]+$", materials, re.M))
     for key, value in entries:
@@ -177,23 +187,24 @@ def main():
         'spawn post_exit name tier_test nextMap "+ingameGotoTier" tier_storyinfo 1 storyhead luke',
         "wait 6", "trigger tier_test", "wait 6",
     ]
-    # Mission, briefing, acknowledgment, allocate, Weapons, Back, Weapons, two guns,
-    # one explosive, Next, Back, Next, confirm.
+    # First-story Force and Weapon pages each open Help on entry. Confirmation
+    # Back restores the existing loadout without reopening its tutorial.
     # Tier one skips the four hidden guns between Disruptor and Thermal.
-    inputs = "AAAAAAUAAA" + "ADA" + "D" * 3 + "ADDDA" + "UA" + "UUAA"
-    captures = {0: "galaxy", 1: "briefing", 2: "response", 3: "forcehelp", 4: "force", 5: "allocated", 6: "weapons", 17: "loadout", 21: "confirm"}
+    inputs = "AAAAAAA" + "UAAAA" + "ADA" + "D" * 3 + "ADDDA" + "UA" + "UUAA"
+    captures = {0: "galaxy", 1: "briefing", 2: "response", 3: "forcehelp", 4: "force",
+                5: "allocated", 6: "weaponhelp", 7: "weapons", 19: "loadout", 23: "confirm"}
     pointer_functions = []
     if args.pointer:
-        # Use the same attack binding after positioning the virtual cursor.
-        # The three clicks on Heal test assigning, revoking and reassigning it.
-        positions = [(100, 339), (320, 440), (560, 452), (65, 110), (65, 110), (65, 110),
-                     (380, 458), (90, 460), (380, 458), (157, 69), (157, 130), (530, 61),
-                     (505, 458), (90, 460), (505, 458), (505, 458)]
-        positions[9:9] = [(239, 459), (315, 395)]
-        positions.insert(8, (315, 395))
-        positions.insert(3, (315, 395))
+        # Assign, revoke and reassign Heal, revisit both tutorials then click
+        # the explicit Weapon Help button before selecting the loadout.
+        positions = [(100, 339), (320, 440), (560, 452), (315, 395),
+                     (65, 110), (65, 110), (65, 110),
+                     (380, 458), (315, 395), (90, 460), (315, 395),
+                     (380, 458), (315, 395), (239, 459), (315, 395),
+                     (157, 69), (157, 130), (530, 61), (505, 458), (90, 460),
+                     (505, 458), (505, 458)]
         inputs = "A" * len(positions)
-        captures = {0: "map", 4: "heal", 6: "revoked", 12: "weaponhelp", 13: "gear"}
+        captures = {0: "map", 4: "heal", 6: "revoked", 8: "auto-weaponhelp", 14: "weaponhelp", 15: "gear"}
     captures = {index + 1: label for index, label in captures.items()}
     captures[0] = "story"
     inputs = "A" + inputs
@@ -295,7 +306,7 @@ void verify() {
     pages = re.findall(r"JKX campaign page=(\d+) tier=0 story=1", log)
     print("Campaign pages", pages)
     dismissed = re.findall(r"JKX campaign dismissed help page=(\d+)", log)
-    if dismissed != (["2", "2", "3"] if args.pointer else ["2", "2"]):
+    if dismissed != list("23233" if args.pointer else "2323"):
         raise ValueError(f"Tutorial input leaked or missing {dismissed}")
     if args.pointer:
         if re.findall(r"JKX campaign page=(\d+) tier=1 story=8", log) != list("781"):

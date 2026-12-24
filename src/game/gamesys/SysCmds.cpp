@@ -7704,6 +7704,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "list, save or load a multiplayer Force template" );
 	cmdSystem->AddCommand( "saberMenu", Cmd_SaberMenu_f, CMD_FL_GAME,
 						   "edit Academy sabers [open|up|down|left|right|enter|commit|cancel]" );
+	cmdSystem->AddCommand( "uimenu", jkxCampaign::OpenNamed, CMD_FL_GAME, "open a campaign menu by name" );
 	cmdSystem->AddCommand( "campaignMenuKey", jkxCampaign::MenuKey, CMD_FL_GAME, "route campaign menu input" );
 	cmdSystem->AddCommand( "forceMenu", Cmd_ForceMenu_f, CMD_FL_GAME,
 						   "edit next spawn's Force ranks [open|up|down|left|right|enter|commit|cancel]" );

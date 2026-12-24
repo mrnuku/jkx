@@ -91,7 +91,15 @@ void idPlayer::RefreshObjectives( ) {
 			inventory.objectiveNames.Append( info );
 		}
 	}
-	UpdateObjectiveInfo( );
+	// A scripted update is not another UI_DataPadMenu activation. Keep
+	// the current tab and selection while updating its mission contents.
+	if ( objectiveSystemOpen && objectiveSystem && jkxClassicHud::ClassicHudActive( ) &&
+		 cvarSystem->GetCVarBool( "ui_retained" ) && cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0 ) {
+		jkxDatapad::UpdateMissionPage( *this, objectiveSystem->GetStateInt( "mission_first" ) );
+		objectiveSystem->StateChanged( gameLocal.time );
+	} else {
+		UpdateObjectiveInfo( );
+	}
 }
 
 bool idPlayer::SetObjective( const char *id, int action ) {
