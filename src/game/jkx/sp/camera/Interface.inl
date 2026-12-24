@@ -118,18 +118,23 @@ static void StartScrollTextSP( idDict &state, const char *text ) {
 				space = next;
 			}
 			// A string without break points must still advance one complete glyph.
-			if ( text != begin && ( line.Length( ) >= 128 || jkxClassicMatchHud::TextWidth( line, 1.3f ) >= 624.f ) ) {
+			if ( text != begin && ( line.Length( ) >= 128 || jkxClassicMatchHud::FontMetrics( line ).x >= 624.f ) ) {
 				text = space ? space : text;
 				line.CapLength( int( text - begin ) );
 				break;
 			}
 			text = next;
 		}
-		if ( *text == '\n' ) {
-			++text;
-		}
 		state.Set( va( "script_scroll_%d", count ), line );
 		++count;
+		if ( *text == '\n' ) {
+			++text;
+			// A terminal newline also starts a line in CG_ScrollText.
+			if ( !*text && count < 128 ) {
+				state.Set( va( "script_scroll_%d", count ), "" );
+				++count;
+			}
+		}
 	}
 	state.SetInt( "script_scroll_lines", count );
 	state.SetInt( "script_scroll_time", gameLocal.time );
@@ -153,7 +158,7 @@ void idEntity::Event_SetDisplayText( const char *field, const char *value ) {
 		gameLocal.Printf( "CG_LCARSText: %s\n", value );
 	} else if ( !idStr::Icmp( field, "SET_SCROLLTEXT" ) ) {
 		const char *text = ScriptTextLookup( value );
-		if ( text ) {
+		if ( text && *text ) {
 			StartScrollTextSP( state, text );
 		} else {
 			gameLocal.Warning( "CG_ScrollText: missing reference '%s'", value );

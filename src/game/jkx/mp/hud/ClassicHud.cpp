@@ -74,10 +74,10 @@ float jkxMultiplayerPlayer::PickupScaleMP( ) const {
 
 void jkxMultiplayerPlayer::DrawPickupMP( ) const {
 	// CG_DrawWeaponSelect clears the notice without cancelling the reticle pulse.
-	if ( !pickupIndexMP || pickupLifeMP != predicted.life || gameLocal.time < pickupBlendMP ) {
+	if ( !pickupIndexMP || pickupLifeMP != predicted.life ) {
 		return;
 	}
-	const float alpha = jkx::FadeColor( 3000, gameLocal.time - pickupBlendMP );
+	const float alpha = jkx::FadeColorMP( pickupBlendMP, 3000, gameLocal.time );
 	const char *icon  = jkx::PickupIconJK3MP( pickupIndexMP );
 	if ( icon && alpha > 0 ) {
 		renderSystem->SetColor4( 1, 1, 1, alpha );
@@ -347,7 +347,8 @@ void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
 
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
-	if ( !local ) {
+	const int state = hud.GetStateInt( "oq4_state" );
+	if ( !local || state == GAMEREVIEW || state == NEXTGAME ) {
 		return;
 	}
 	const bool trace =
@@ -375,7 +376,6 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	}
 	const idVec4 gold( 1, .79f, .24f, 1 );
 	const idVec4 cyan( .48f, .9f, 1, 1 );
-	const int	 state = hud.GetStateInt( "oq4_state" );
 	const float	 scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	float stackBottom = 24.f;
 	float		 radarHeight = 0;
@@ -439,7 +439,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		}
 	}
 	DrawVotesMP( hud, stackBottom );
-	if ( state != GAMEREVIEW && view.IsType( jkxMultiplayerPlayer::Type ) ) {
+	if ( view.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxMultiplayerPlayer &actor		 = static_cast<const jkxMultiplayerPlayer &>( view );
 		const bool					arenaAcademy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 		const int					powers		 = jkx::DrawActivePowersMP( actor, arenaAcademy );
@@ -532,7 +532,8 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		Text( va( "%s|%s", hud.GetStateString( "oq4_chatin_before" ), hud.GetStateString( "oq4_chatin_after" ) ), 320,
 			  192, 550, cyan );
 	}
-	if ( state != GAMEREVIEW ) {
+	if ( !local->IsType( jkxMultiplayerPlayer::Type ) ||
+		 !static_cast<const jkxMultiplayerPlayer *>( local )->scoreDisplay.visible ) {
 		DrawCenterString( *local );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );

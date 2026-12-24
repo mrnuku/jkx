@@ -60,12 +60,12 @@ void jkxClassicMatchHud::CenterPrint( idPlayer &viewer, const idStr &message, in
 
 void jkxClassicMatchHud::DrawCenterString( const idPlayer &viewer ) {
 	const int start = viewer.spawnArgs.GetInt( "centerPrintTime" );
-	if ( !start || start > gameLocal.time || viewer.scoreBoardOpen ) {
+	if ( viewer.scoreBoardOpen ) {
 		return;
 	}
 	const float seconds	 = cvarSystem->GetCVarFloat( "cg_centertime" );
 	const int	duration = SEC2MS( idMath::ClampFloat( 0, 2147483, seconds ) );
-	const float alpha	 = jkx::FadeColor( duration, gameLocal.time - start );
+	const float alpha	 = jkx::FadeColorMP( start, duration, gameLocal.time );
 	if ( alpha <= 0 ) {
 		return;
 	}

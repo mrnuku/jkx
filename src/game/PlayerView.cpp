@@ -1027,7 +1027,20 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 							   jkx::ActiveRank( *player, jkx::campaignPower_t::Protect ) > 0 );
 		}
 	}
-	if ( firstPersonEffects || thirdPersonHud ) {
+	const bool classic	= jkxClassicHud::ClassicHudActive( );
+	const bool campaign = classic && !gameLocal.isMultiplayer;
+	// CG_Draw2D draws the zoom mask before selectors. Scrolling text and
+	// captions survive a camera cut, while only misc_camera keeps center text.
+	if ( classic && !hide2D && !intermission ) {
+		DrawGoggles( );
+		if ( campaign ) {
+			DrawCampaignInterfaceSP( false );
+			if ( !player->objectiveSystemOpen ) {
+				DrawSubtitles( );
+			}
+		}
+	}
+	if ( ( firstPersonEffects || thirdPersonHud ) && !( classic && intermission ) ) {
 		if ( !gameLocal.isMultiplayer ) {
 			renderSystem->SetUseUIViewportFor2D( true );
 		}
@@ -1060,24 +1073,30 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		// RAVEN END
 	}
 
-	if ( !hide2D && hud != NULL ) {
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	const bool		scores = classic && gameLocal.isMultiplayer && viewer && viewer->scoreBoardOpen;
+	if ( !hide2D && hud != NULL && !( classic && ( intermission || campaignCamera || scores ) ) ) {
 		player->DrawReticle( *view );
 	}
 
-	if ( !hide2D ) {
-		DrawGoggles( );
+	if ( !hide2D && !( classic && intermission ) ) {
+		if ( !classic ) {
+			DrawGoggles( );
+		}
 		// Scroll and captions survive a cinematic. Center prints remain above
 		// normal HUD text and misc cameras but are suppressed in cinematics.
 		// CG_DrawTimer survives zoom, after the camera early returns.
 		if ( !intermission && !campaignCamera && g_showHud.GetBool( ) ) {
 			jkxClassicHud::DrawCampaignClock( );
 		}
-		DrawCampaignInterfaceSP( false );
-		if ( !player->objectiveSystemOpen || !jkxClassicHud::ClassicHudActive( ) ) {
+		if ( !campaign ) {
+			DrawCampaignInterfaceSP( false );
 			DrawSubtitles( );
 		}
 		DrawCampaignInterfaceSP( true );
-		DrawCampaignNotice( );
+		if ( !classic || ( !campaignCamera && !scores ) ) {
+			DrawCampaignNotice( );
+		}
 	}
 
 	// test a single material drawn over everything

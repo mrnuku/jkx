@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
+#include "Menu.h"
 #include "Layers.h"
 #include "Text.h"
 #include "CampaignClock.h"
@@ -18,6 +19,15 @@ static idCVar cg_missionInfoFlashTime( "cg_missionInfoFlashTime", "10000", CVAR_
 
 static idCVar cg_drawTimer( "cg_drawTimer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 							"Show elapsed level time on the Classic campaign HUD" );
+
+void jkxClassicHud::LoadHud( const idCmdArgs & ) {
+	const char *command = jkx::HudReloadCommand( gameLocal.GameVariant( ) );
+	if ( command && gameLocal.GetLocalPlayer( ) ) {
+		// Native reloadFile brackets file loading and forces a reparse.
+		// Consumers resolve the declaration again on each draw.
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, command );
+	}
+}
 
 void jkxClassicHud::DrawCampaignClock( ) {
 	if ( gameLocal.isMultiplayer || !cg_drawTimer.GetInteger( ) || !ClassicHudActive( ) ) {

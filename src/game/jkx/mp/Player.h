@@ -9,6 +9,7 @@
 #include "../weapon/SaberMoveController.h"
 #include "CommandRandom.h"
 #include "ItemPrediction.h"
+#include "hud/Match.h"
 #include "PredictTrigger.h"
 #include "../jk3mp/SiegeStats.h"
 #include "Animation.h"
@@ -175,6 +176,7 @@ public:
 	static void SaveDuelSession( int slot );
 	static void RestoreDuelSession( int slot );
 	void ScoreboardFrame( bool visible );
+	jkx::scoreDisplayMP_t scoreDisplay;
 	int				  duelLosses = 0;
 	jkxBoltPrediction predictedBolts;
 	jkx::recoilReplay_t viewRecoil;

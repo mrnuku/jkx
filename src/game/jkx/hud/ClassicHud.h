@@ -46,6 +46,7 @@ static const classicWeaponEntry_t academyWeapons[] = {
 
 class jkxClassicHud {
 public:
+	static void LoadHud( const idCmdArgs &args );
 	static void SelectorLabel( const char *name, bool force, bool inventory );
 	static bool ClassicHudActive( );
 	static bool Hide2D( );
@@ -56,8 +57,10 @@ public:
 								const idEntity *boss = NULL );
 	static void DrawPanelTurret( const idEntity &panel );
 	static void DrawVehicleHud( const idPlayer &player, const jkxMount &mount );
-	static void VehicleTics( int x, int y, int count, float fraction, const char *material,
-							 const idVec4 &color = colorWhite );
+	static void VehicleFrame( float fraction );
+	static void VehicleBar( const char *key, int elapsed = 1, int recharge = 0 );
+	static void VehicleTics( const char *group, int count, float fraction, const idVec4 &color = colorWhite,
+							 bool dual = false );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
 	static const char *WeaponHudIcon( const idDict &definition, bool empty = false );
 	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,

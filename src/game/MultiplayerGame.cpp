@@ -25114,7 +25114,13 @@ bool idMultiplayerGame::Draw( int clientNum ) {
 	SetShaderParms( viewPlayer->GetRenderView() );
 	const int originalViewID = viewPlayer->GetRenderView( )->viewID;
 	if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
-		static_cast<jkxMultiplayerPlayer *>( player )->PresentSightMP( *viewPlayer );
+		jkxMultiplayerPlayer &local	 = *static_cast<jkxMultiplayerPlayer *>( player );
+		const bool			  review = gameState && gameState->GetMPGameState( ) == GAMEREVIEW;
+		const bool			  warmup =
+			gameState && ( gameState->GetMPGameState( ) == WARMUP || gameState->GetMPGameState( ) == COUNTDOWN );
+		local.scoreDisplay.Update( gameLocal.time, jkxClassicHud::MultiplayerActive( ) && !jkxClassicHud::Hide2D( ),
+								   player->scoreBoardOpen, review, player->health > 0, player->spectating, warmup );
+		local.PresentSightMP( *viewPlayer );
 	}
 
 	// use the hud of the local player
@@ -26694,12 +26700,9 @@ idMultiplayerGame::DrawScoreBoard
 void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 	const bool classic = jkxClassicHud::MultiplayerActive( );
 	const bool review  = gameState && gameState->GetMPGameState( ) == GAMEREVIEW;
-	const bool warmup =
-		gameState && ( gameState->GetMPGameState( ) == WARMUP || gameState->GetMPGameState( ) == COUNTDOWN );
-	const bool visible =
-		!jkxClassicHud::Hide2D( ) &&
-		( classic ? jkx::ShowBoardMP( player->scoreBoardOpen, review, player->health > 0, player->spectating, warmup )
-				  : player->scoreBoardOpen );
+	const bool visible = classic && player->IsType( jkxMultiplayerPlayer::Type )
+							 ? static_cast<jkxMultiplayerPlayer *>( player )->scoreDisplay.visible
+							 : !jkxClassicHud::Hide2D( ) && player->scoreBoardOpen;
 	if ( gameLocal.isClient && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( player )->ScoreboardFrame( visible );
 	}
@@ -26707,8 +26710,10 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 		if ( !playerState[ player->entityNumber ].scoreBoardUp ) {
 			scoreBoard->Activate( true, gameLocal.time );
 			playerState[ player->entityNumber ].scoreBoardUp = true;
-			player->disableHud = true;
 		}
+		// CG_Draw2D skips the status panel while scores are held. Votes,
+		// connection feedback and the follow banner still draw underneath.
+		player->disableHud = !classic;
 		if( gameLocal.gameType == GAME_TOURNEY ) {
 			((rvTourneyGameState*)gameState)->UpdateTourneyBrackets();
 		}

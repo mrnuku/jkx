@@ -40,7 +40,7 @@ static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int ra
 static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
 	const int flag = row.powerups & ( jkx::SCORE_NEUTRAL_FLAG | jkx::SCORE_RED_FLAG | jkx::SCORE_BLUE_FLAG );
 	if ( flag && cg_drawIcons.GetBool( ) ) {
-		const float side = 32 * scale;
+		const float side = jkx::FlagSideMP( MatchAcademyMP( ), scale == 1.f );
 		if ( !DrawFlagModelMP( flag, y, side ) ) {
 			if ( flag & jkx::SCORE_NEUTRAL_FLAG ) {
 				const idMaterial *white = declManager->FindMaterial( "_white" );
@@ -50,7 +50,7 @@ static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
 			} else {
 				const char *image = va( "%s/classic/mpi_%sflag", MatchAcademyMP( ) ? "jk3" : "jk2",
 										flag & jkx::SCORE_RED_FLAG ? "r" : "b" );
-				MatchIconMP( declManager->FindMaterial( image, false ), 64, y, side );
+				MatchIconMP( declManager->FindMaterial( image, false ), jkx::FLAG_X_MP, y, side );
 			}
 		}
 	} else if ( rvDuelGameState::PowerDuel( ) ) {

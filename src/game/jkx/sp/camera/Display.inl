@@ -27,23 +27,28 @@ static void DrawCameraBarsSP( ) {
 	}
 }
 
-static void DrawScrollTextSP( const idDict &state ) {
-	const int	lines = state.GetInt( "script_scroll_lines" );
-	const float top	  = jkx::ScrollTextY( gameLocal.time - state.GetInt( "script_scroll_time" ) );
-	// CG_DrawScrollText advances one pixel every 50 ms, spacing lines at
-	// one and a half font heights for the taller Asian scripts.
-	if ( !lines || !state.GetInt( "script_scroll_time" ) || top + lines * 30 < 1 ) {
+static void DrawScrollTextSP( idDict &state ) {
+	const int start = state.GetInt( "script_scroll_time" );
+	if ( !start ) {
+		return;
+	}
+	const int lines	 = state.GetInt( "script_scroll_lines" );
+	const int top	 = int( jkx::ScrollTextY( gameLocal.time - start ) );
+	const int height = jkx::ScrollLineHeightSP( jkxClassicMatchHud::FontMetrics( "M" ).y );
+	if ( jkx::ScrollFinishedSP( top, lines, height ) ) {
+		// Expiration is final, even if a later HUD scale change would
+		// otherwise bring the last line back onto the screen.
+		state.Delete( "script_scroll_time" );
 		return;
 	}
 	const idVec4 color = state.GetVec4( "script_scroll_color", "0 0 0 0" );
 	for ( int i = 0; i < lines; ++i ) {
-		const float y = top + i * 30;
+		const int y = top + i * height;
 		if ( y > 480 ) {
 			break;
 		}
-		if ( y + 30 >= 1 ) {
-			jkxClassicMatchHud::Text( state.GetString( va( "script_scroll_%d", i ) ), 8, y + 10, 624, color, 1.3f,
-									  false, true );
+		if ( y + height >= 1 ) {
+			jkxClassicMatchHud::FontLine( state.GetString( va( "script_scroll_%d", i ) ), 8, y, color );
 		}
 	}
 }
@@ -82,9 +87,9 @@ static void DrawCampaignInterfaceSP( bool center ) {
 	if ( gameLocal.isMultiplayer || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
-	const idDict &state	   = gameLocal.world->spawnArgs;
-	const bool	  academy  = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
-	const bool	  viewport = renderSystem->GetUseUIViewportFor2D( );
+	idDict	  &state	= gameLocal.world->spawnArgs;
+	const bool academy	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	if ( center ) {
 		DrawCenterTextSP( state, academy );
