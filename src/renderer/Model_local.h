@@ -882,10 +882,18 @@ private:
 */
 
 class idRenderModelBeam : public idRenderModelStatic {
-	const bool roundEnd;
+public:
+	enum shape_t {
+		RIBBON,
+		ROUND_END,
+		HEXAGON
+	};
+
+private:
+	const shape_t shape;
 
 public:
-	explicit idRenderModelBeam( bool rounded = false ) : roundEnd( rounded ) {
+	explicit idRenderModelBeam( shape_t geometry = RIBBON ) : shape( geometry ) {
 	}
 	virtual dynamicModel_t		IsDynamicModel() const;
 	virtual bool				IsLoaded();

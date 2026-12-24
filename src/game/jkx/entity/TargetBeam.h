@@ -27,6 +27,12 @@ constexpr bool TargetBeamImpact( int flags ) {
 	return !( flags & 16 );
 }
 
+constexpr bool TargetBeamLegacyLine( bool authoredEffect, bool shader ) {
+	// CG_DrawTargetBeam skips an unresolved custom template. Older map
+	// exports without an effect name carry only the native beam shader.
+	return !authoredEffect && shader;
+}
+
 constexpr const char *TargetBeamDamage( int flags ) {
 	return flags & 4 ? "damage_target_beam_no_knockback" : "damage_target_beam";
 }

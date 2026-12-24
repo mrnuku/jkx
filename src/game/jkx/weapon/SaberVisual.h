@@ -23,6 +23,10 @@ constexpr bool SaberTrailStale( bool arena, int elapsed ) {
 	return elapsed < 0 || ( arena ? elapsed >= 2000 : elapsed > 80 );
 }
 
+constexpr bool SaberTrailSampleDue( bool academyArena, int elapsed, int trailMode ) {
+	return elapsed > 2 || ( academyArena && trailMode == 2 && elapsed > 0 );
+}
+
 // Only Academy MP drops distant flashes instead of clamping the range.
 constexpr float SaberClashSize( bool academyMP, int age, float distance ) {
 	if ( age < 0 || age >= 100 || ( academyMP && distance > 1200.0f ) ) {

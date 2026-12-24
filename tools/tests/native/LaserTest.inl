@@ -1,4 +1,11 @@
 #include "src/game/jkx/entity/LaserPolicy.h"
+#include "src/renderer/BeamGeometry.h"
+
+static_assert( beamGeometry::SIDES == 6 );
+static_assert( beamGeometry::Edge( 5 ) == 10 && beamGeometry::Edge( 6 ) == 0 );
+static_assert( beamGeometry::PerpendicularAxis( 0, 0, 1 ) == 0 );
+static_assert( beamGeometry::PerpendicularAxis( 1, 0, 0 ) == 1 );
+static_assert( beamGeometry::PerpendicularAxis( 0.6f, 0.8f, 0 ) == 2 );
 
 static_assert( jkx::LASER_RANGE == 2048.0f );
 static_assert( jkx::LaserDamage( 0 ) == 1 );

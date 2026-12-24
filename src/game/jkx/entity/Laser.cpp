@@ -16,6 +16,9 @@ EVENT( EV_Activate, jkxLaser::Event_Use )
 END_CLASS
 
 void jkxLaser::Spawn( ) {
+	// CG_Beam uses a fixed cross section even when viewed down the ray.
+	// Keep idBeam's visibility, saved endpoint and snapshot transport.
+	SetModel( "_HEXBEAM" );
 	if ( gameLocal.isClient ) {
 		return;
 	}

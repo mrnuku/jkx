@@ -114,6 +114,11 @@ inline float SpriteAlpha( float start, float end, float weight, float scale = 1.
 
 // Raven sprite rates are degrees per 100 ms. Only Academy MP damps the
 // rate, after the visible step. Separate views can share one sample.
+// The campaign near cutoff is fixed. Arena FX supplies its own cutoff.
+constexpr bool QuadVisible( float forward, float distanceSquared, bool multiplayer, float arenaNearSquared ) {
+	return forward >= 0.0f && distanceSquared >= ( multiplayer ? arenaNearSquared : 24.0f * 24.0f );
+}
+
 struct SpriteRotation {
 	float degrees = 0.0f;
 	float rate	  = 0.0f;

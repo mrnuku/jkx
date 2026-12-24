@@ -345,7 +345,17 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			return false;
 		}
 	}
-	if ( sprite || movingTail ) {
+	if ( oriented ) {
+		range_t delta;
+		if ( !delta.Read( fields, "rotationDelta" ) ) {
+			return false;
+		}
+		motion += "ravenQuad\n";
+		if ( delta.v[ 0 ] || delta.v[ 1 ] ) {
+			motion += va( "ravenRotationDelta %g %g 1\n", delta.v[ 0 ], delta.v[ 1 ] );
+		}
+	}
+	if ( sprite || oriented || ( tail && !electricity ) ) {
 		// FxTemplate initializes all three end values to one. With no flags
 		// the start value is held, even when it came from a random range.
 		if ( !end.Read( fields, "size.end", 2, 1 ) || !finalFade.Read( fields, "alpha.end", 2, 1 ) ||
@@ -354,7 +364,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			return false;
 		}
 	}
-	const bool tintCurve = sprite || ( tail && !electricity );
+	const bool tintCurve = sprite || oriented || ( tail && !electricity );
 	if ( tintCurve && !SpriteMotion( fields, "rgb", "ravenRGBCurve", tint, finalTint, motion ) ) {
 		return false;
 	}
@@ -379,8 +389,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		motion += "ravenPairedTint\n";
 	}
 	bool		cylinder   = false;
-	const bool	sphere	   = movement && spawnFlags.Find( "orgOnSphere" ) >= 0;
-	if ( movement ) {
+	const bool	sphere	   = ( movement || oriented ) && spawnFlags.Find( "orgOnSphere" ) >= 0;
+	if ( movement || oriented ) {
 		if ( spawnFlags.Find( "absoluteVel" ) >= 0 ) {
 			// FX supplies world-up lava velocities. The BSE normal axis is local X.
 			for ( int j = 0; j < 6; j += 3 ) {
@@ -487,7 +497,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		output += origin.Format( ) + " } velocity { box " + velocity.Format( );
 		output += " } acceleration { box " + acceleration.Format( );
 		if ( oriented ) {
-			output += " } direction { point 1,0,0";
+			output += va( " } direction { point 1,0,0 } rotate { box 0,0,%g,0,0,%g", rotation.v[ 0 ] / 360.0,
+						  rotation.v[ 1 ] / 360.0 );
 		} else if ( !tail ) {
 			output += " } rotate { box " + rotation.Format( 360 );
 		}
@@ -646,7 +657,8 @@ bool Environment( assetSet_t &assets ) {
 			const bool tail = ( attached && !token.Icmp( "Tail" ) ) || ( beam && !token.Icmp( "Line" ) );
 			if ( ( !tail && token.Icmp( "Particle" ) && token.Icmp( "OrientedParticle" ) ) ||
 				 !Particle( lex, leaf, index, output, interval, tail, images, sizeof( images ) / sizeof( images[ 0 ] ),
-							false, attached ? NULL : &materials, beam, animationPulse ) ) {
+							false, attached ? NULL : &materials, beam, animationPulse, NULL, NULL, NULL,
+							!token.Icmp( "OrientedParticle" ) ) ) {
 				common->Warning( "jkxQ3Convert: bad particle %s line %d", name, lex.GetLineNum( ) );
 				return false;
 			}

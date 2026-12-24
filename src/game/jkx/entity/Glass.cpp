@@ -2,7 +2,6 @@
 #include "../sp/entity/BreakableBrush.h"
 #include "Glass.h"
 #include "GlassPolicy.h"
-#include "GlassPolygon.h"
 #include "GlassPolygon.inl"
 
 CLASS_DECLARATION( idEntity, jkxGlass )

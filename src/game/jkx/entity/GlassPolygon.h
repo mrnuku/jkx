@@ -37,8 +37,25 @@ constexpr float GlassAlpha( int age, int life = 6000 ) {
 	return age >= life ? 0.0f : age * 100 <= life * 85 ? 0.15f : float( life - age ) / life;
 }
 
-constexpr bool GlassVisible( float forward, float distanceSqr ) {
-	return forward >= 0.0f && distanceSqr >= 24 * 24;
+constexpr bool GlassVisible( float forward, float distanceSqr, float nearCull = 24 ) {
+	return forward >= 0.0f && distanceSqr >= nearCull * nearCull;
+}
+
+// Campaign CPoly rotates inside the visibility branch. The arena client
+// updates moving fragments before it culls them for drawing.
+constexpr bool GlassRotate( bool arena, bool visible, bool moved ) {
+	return moved && ( arena || visible );
+}
+
+// Raven reuses the angular step across small frame time fluctuations.
+constexpr int GlassAngularStep( bool arena, int previous, int elapsed ) {
+	const int difference = elapsed > previous ? elapsed - previous : previous - elapsed;
+	return difference > previous * ( arena ? 0.1f : 0.5f ) ? elapsed : previous;
+}
+
+// Outcast MP's second term multiplies velocity again, not acceleration.
+constexpr float GlassTravel( bool outcastArena, float seconds ) {
+	return outcastArena ? seconds + seconds * seconds * 0.5f : seconds;
 }
 
 constexpr bool SecondGlassFace( float first, float second ) {

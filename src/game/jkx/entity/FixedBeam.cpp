@@ -238,9 +238,18 @@ void jkxFixedBeam::FireTargetBeam( ) {
 	}
 	SetBeamTarget( end );
 	if ( *spawnArgs.GetString( "fx_beam" ) ) {
-		gameLocal.PlayEffect( spawnArgs, "fx_beam", start, dir == vec3_zero ? mat3_identity : ( -dir ).ToMat3( ), false,
-							  end );
-	} else if ( *spawnArgs.GetString( "shader" ) ) {
+		// CG_DrawTargetBeam uses the resolved endpoints, even when the
+		// trace shortened the line. Zero is also a valid authored endpoint.
+		idVec3 towardStart = start - end;
+		towardStart.Normalize( );
+		const idMat3	axis = towardStart == vec3_zero ? mat3_identity : towardStart.ToMat3( );
+		rvClientEffect *beam = gameLocal.PlayEffect( spawnArgs, "fx_beam", start, axis, false, end );
+		if ( beam ) {
+			// Play normally treats vec3_origin as an omitted endpoint.
+			beam->GetRenderEffect( )->hasEndOrigin = true;
+		}
+	} else if ( jkx::TargetBeamLegacyLine( *spawnArgs.GetString( "source_fx" ) != '\0',
+										   *spawnArgs.GetString( "shader" ) != '\0' ) ) {
 		Show( );
 		visibleUntil = gameLocal.time + spawnArgs.GetInt( "beam_duration_ms", "70" );
 	}

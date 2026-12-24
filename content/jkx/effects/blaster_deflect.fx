@@ -4,7 +4,6 @@ effect effects/blaster_deflect
 	spawner "flash_lines" {
 		count 4,8
 		line {
-			generatedLine
 			duration 0.1,0.2
 			blend add
 			material "jkx/saber/spark_filament"
