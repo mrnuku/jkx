@@ -1431,6 +1431,9 @@ void idActor::ThinkMatchPaused( int deltaMsec ) {
 	if ( actorContact ) {
 		actorContact->Pause( deltaMsec );
 	}
+	if ( forceRefraction.start >= 0 ) {
+		forceRefraction.start += deltaMsec;
+	}
 	for ( int i = 0; i < forcePuffs.Num( ); ++i ) {
 		mpMatchShiftTimeOrigin( forcePuffs[ i ].start, deltaMsec );
 	}
@@ -1684,6 +1687,7 @@ idEntity* idActor::GetGroundEntity( void ) const {
 void idActor::ClearForceGlow( ) {
 	jkx::ClearForceGlows( forceGlowHandles );
 	forcePuffs.Clear( );
+	forceRefraction.start = -1;
 	forceGlowFrame = -1;
 }
 
@@ -1720,13 +1724,29 @@ void idActor::Present( void ) {
 				const jkx::predictionState_t &state = player.ForceGlowStateMP( );
 				const int					  now	= player.ForceGlowTimeMP( );
 				jkx::forceGlowSource_t		  source;
+				const bool					  academy = GetGameTitle( ) == jkx::GAME_JK3;
+				const jkx::enhancementMP_t	 &powers  = state.enhancement;
+				source.rage							  = powers.rageUntil && powers.rageUntil >= now;
+				source.protect						  = powers.protectUntil && powers.protectUntil >= now;
+				source.absorb =
+					jkx::ShowAbsorbMP( academy, player.IsLocalClient( ),
+									   powers.absorbUntil && powers.absorbUntil >= now, player.AbsorbFlashMP( ) );
 				source.hand =
 					jkx::HandGlowMP( now, state.throwReady, state.gripUntil, jkx::FirstPersonForceView( *this ) );
 				source.body = jkx::BodyGlowMP( GetGameTitle( ) == jkx::GAME_JK3, now, state.enhancement.pushEffectTime,
 											   player.MindTrickHidden( ) );
 				source.academyBody = source.body;
+				if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+					source.refraction = &forceRefraction;
+					source.pull		  = state.enhancement.pullEffect;
+				}
 				jkx::PresentForceGlow( *this, forceGlowHandles, forcePuffs, source );
 			}
+		} else if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) ) {
+			jkx::forceGlowSource_t source;
+			source.rage	   = spawnArgs.GetBool( "force_rage" );
+			source.protect = spawnArgs.GetBool( "force_protect" );
+			jkx::PresentForceGlow( *this, forceGlowHandles, forcePuffs, source );
 		}
 	}
 	idAFEntity_Gibbable::Present();
@@ -3622,6 +3642,10 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	int	damage = damageDef->GetInt( "damage" ) * scale;
 	const bool arenaNPC	 = gameLocal.isMultiplayer && gameLocal.isServer && health > 0 &&
 						   GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type );
+	if ( arenaNPC ) {
+		static_cast<jkxNPC *>( this )->DamageShockJK3MP( !idStr::Icmp( damageDefName, "demp2_damage" ),
+														 inflictor->IsType( idProjectile::Type ) );
+	}
 	jkxNPC	  *arenaJedi = arenaNPC && ( spawnArgs.GetBool( "force_protect" ) || spawnArgs.GetBool( "force_rage" ) ) &&
 								   !damageDef->GetBool( "noProtection" )
 							   ? static_cast<jkxNPC *>( this )

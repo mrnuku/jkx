@@ -13402,7 +13402,7 @@ static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &o
 	// Keep these candidates outside the declaration search paths until the
 	// staging tool verifies the entire roster against the installed files.
 	if ( outputNamespace.stageRoster &&
-		 ( idStr::CheckExtension( path, ".sndshd" ) ||
+		 ( idStr::CheckExtension( path, ".sndshd" ) || path.Find( "_jk3_force.lang" ) >= 0 ||
 		   ( idStr::CheckExtension( path, ".def" ) && path.Find( "_forcecfg." ) < 0 ) ) ) {
 		const idStr candidate = "bot-stage/" + path;
 		if ( !PublishGeneratedFile( candidate, text.c_str( ), text.Length( ) ) ) {
@@ -29155,6 +29155,18 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportArenaDeployables( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-force-labels-stage" ) ) {
+		outputNamespaceScope_t scope( outputNamespace.assets );
+		outputNamespace.stageRoster = true;
+		assetSet_t assets;
+		idStrList  owned;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportForceLabels( assets, true, owned ) ) {
+			common->Warning( "jkxQ3Convert: Force label export failed" );
+			return;
+		}
+		common->Printf( "jkxQ3Convert: exported Academy Force labels\n" );
+		return;
+	}
 	const bool stageRoster =
 		!idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-bots-stage" : "jk2-bots-stage" );
 	if ( ( args.Argc( ) == 3 || args.Argc( ) == 4 ) &&
@@ -29762,6 +29774,15 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "body-effects" ) ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportPowerBody( assets ) ) {
+			common->Warning( "jkxQ3Convert: could not export body effects" );
+		} else {
+			common->Printf( "jkxQ3Convert: body effects complete\n" );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "hit-feedback" ) ) {
 		assetSet_t assets;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportHitFeedback( assets ) ) {
@@ -30184,7 +30205,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-deployable-definitions\n" );
 		common->Printf( "jkxQ3Convert jk2-player-tripmine <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-detpack <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert [--title jk2|jk3] hit-feedback <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert [--title jk2|jk3] hit-feedback|body-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-arsenal-data <retail base directory> [--batch]\n" );
 		common->Printf( "jkxQ3Convert jk2-arsenal-pickups <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-repeater-view <retail base directory>\n" );
@@ -30240,6 +30261,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mp-splashes <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title <jk2|jk3> arena-text <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk3 jk3-force-labels-stage <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title <jk2|jk3> <jk2-deployables|jk3-deployables> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\njkxQ3Convert jk2-victory <retail base "
 						"directory>\n" );

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
-from stage_jk2_bots import force_menu_tables, numbered_voice_refresh, roster_refresh
+from stage_jk2_bots import force_label_upgrade, force_menu_tables, numbered_voice_refresh, roster_refresh
 from refresh_arena_defs import publish_declaration, verify_upgrade
 
 
@@ -22,7 +22,7 @@ class BotRefresh(unittest.TestCase):
             for title, first in (("jk2", 90066000), ("jk3", 91200200)):
                 tables = [Path(f"jkx/strings/{language}_{title}_force.lang")
                           for language in ("english", "french", "german", "spanish")]
-                labels = [f'"#str_{first + i}" "Label {i}"' for i in range(26)]
+                labels = [f'"#str_{first + i}" "Label {i}"' for i in range(29 if title == "jk3" else 26)]
                 for path in tables:
                     (root / path).write_text("\n".join(labels), encoding="ascii")
                 self.assertEqual(list(force_menu_tables(title, root.joinpath)), tables)
@@ -30,6 +30,14 @@ class BotRefresh(unittest.TestCase):
                     (root / tables[-1]).write_text("\n".join(invalid), encoding="ascii")
                     with self.assertRaises(ValueError):
                         list(force_menu_tables(title, root.joinpath))
+
+    def test_role_labels_only_extend_the_native_table(self):
+        labels = [f'"#str_{91200200 + i}" "Label {i}"' for i in range(29)]
+        before = ("{\n" + "\n".join(labels[:26]) + "\n}\n").encode("ascii")
+        after = ("{\n" + "\n".join(labels) + "\n}\n").encode("ascii")
+        self.assertTrue(force_label_upgrade(before, after))
+        self.assertFalse(force_label_upgrade(before.replace(b"Label", b"Custom"), after))
+        self.assertFalse(force_label_upgrade(before, after.replace(b"91200226", b"91200225")))
 
     def test_direct_publication_preserves_roster_template(self):
         with tempfile.TemporaryDirectory() as folder:

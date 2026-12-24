@@ -1,6 +1,6 @@
 #include "ArenaGear.h"
 #include "../weapon/SaberWrist.h"
-#include "../jk3mp/RepeaterOrb.h"
+#include "../jk3mp/Refraction.h"
 
 static void FreeGearMP( int &handle ) {
 	if ( handle >= 0 ) {
@@ -54,21 +54,9 @@ static float GearTriangleMP( int period ) {
 }
 
 static bool RefractGearMP( renderEntity_t &shell, const renderView_t &view, int effect ) {
-	const idVec3 offset = shell.origin - view.vieworg;
-	const float	 depth	= offset * view.viewaxis[ 0 ];
-	const int	 width	= renderSystem->GetScreenWidth( );
-	const int	 height = renderSystem->GetScreenHeight( );
-	if ( depth < 0.01f || width < 256 || height < 256 || view.fov_x <= 0 || view.fov_y <= 0 ) {
+	if ( !jkx::RefractionCropJK3MP( shell, view, 256 ) ) {
 		return false;
 	}
-	const int	x		   = width / 2;
-	const int	y		   = height / 2;
-	const float screenX	   = x + ( offset * view.viewaxis[ 1 ] ) * ( x / depth * ( 90.0f / view.fov_x ) );
-	const float screenY	   = y - ( offset * view.viewaxis[ 2 ] ) * ( y / depth * ( 90.0f / view.fov_y ) );
-	shell.shaderParms[ 4 ] = float( jkx::RepeaterCornerJK3MP( width, 256, screenX ) ) / width;
-	shell.shaderParms[ 5 ] = float( jkx::RepeaterCornerJK3MP( height, 256, screenY ) ) / height;
-	shell.shaderParms[ 6 ] = 256.0f / width;
-	shell.shaderParms[ 7 ] = 256.0f / height;
 	shell.shaderParms[ 8 ] = 1.0f / ( 2.0f + GearTriangleMP( 2500 ) );
 	const bool dark		   = effect == jkx::shellDark;
 	const bool shield	   = effect == jkx::shellProtection;
@@ -97,7 +85,7 @@ static void GearWeaponShockMP( rvViewWeapon &gun, bool active ) {
 	const char *material = random.RandomInt( 2 ) ? "jk2/electric" : "jk2/fullbodyelectric2";
 	gun.SetOverlayShader( active ? declManager->FindMaterial( material ) : NULL );
 	// Keep the body's fade register fully lit until the weapon effect stops.
-	model.shaderParms[ 11 ] = active ? MS2SEC( gameLocal.time ) + 1.0f : 0.0f;
+	model.shaderParms[ 11 ] = active ? 1.0f : 0.0f;
 	gun.UpdateVisuals( );
 }
 

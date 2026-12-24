@@ -9,6 +9,12 @@ constexpr int EffectiveForceRankMP( int power, int baseLevel, int side, bool enl
 	return enlightened && ( !forcePowerSide[ power ] || forcePowerSide[ power ] == side ) ? 3 : baseLevel;
 }
 
+// PM_Weapon resets saberHolstered on switching away from a saber.
+// WP_ForcePowerUsable checks that field, not the current weapon slot.
+constexpr bool RestrictHiltJK3MP( bool equipped, bool lit, bool partial ) {
+	return !equipped || ( lit && !partial );
+}
+
 struct forceUseMP_t {
 	bool academy;
 	bool suppressed;
@@ -41,7 +47,13 @@ struct forceUseMP_t {
 
 	// WP_ForcePowerUsable checks equipment on activation only. Raven
 	// tests the primary model even in the branch described as dual wield.
-	constexpr bool CanStart( int power, bool restrictSaber ) const {
+	constexpr bool CanStart( int power, bool restrictSaber, bool stuckToWall = false ) const {
+		if ( academy && stuckToWall &&
+			 ( power == forceLoadout_t::Grip || power == forceLoadout_t::Lightning || power == forceLoadout_t::Drain ||
+			   power == forceLoadout_t::SaberOffense || power == forceLoadout_t::SaberDefense ||
+			   power == forceLoadout_t::SaberThrow ) ) {
+			return false;
+		}
 		if ( !CanUseFPNow( power ) ) {
 			return false;
 		}

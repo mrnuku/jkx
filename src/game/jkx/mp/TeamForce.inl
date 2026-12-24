@@ -1,6 +1,6 @@
 // Raven packs every beneficiary into one transient EV_TEAM_POWER at
 // the caster. The PVS is the caster's, even for sounds on remote allies.
-void jkxMultiplayerPlayer::SendTeamPowerMP( bool heal, unsigned int recipients ) {
+void jkxMultiplayerPlayer::SendTeamPowerMP( bool heal, unsigned int recipients, bool absorb ) {
 	static_assert( MAX_CLIENTS <= 32 && EVENT_TEAM_POWER < 256 );
 	if ( !gameLocal.isServer || !recipients ) {
 		return;
@@ -12,7 +12,7 @@ void jkxMultiplayerPlayer::SendTeamPowerMP( bool heal, unsigned int recipients )
 	msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
 	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
 	msg.WriteByte( EVENT_TEAM_POWER );
-	msg.WriteByte( heal ? 1 : 2 );
+	msg.WriteByte( absorb ? 3 : heal ? 1 : 2 );
 	msg.WriteBits( recipients, 32 );
 	const idVec3 origin = jkx::OutcastActorOrigin( *this );
 	gameLocal.SendUnreliableMessagePVS( msg, this, gameLocal.pvs.GetPVSArea( origin ) );
@@ -40,6 +40,13 @@ void jkxMultiplayerPlayer::ReceiveTeamPowerMP( const idBitMsg &msg ) {
 	}
 	const int		   effect	  = msg.ReadByte( );
 	const unsigned int recipients = msg.ReadBits( 32 );
+	// PDSOUND_ABSORBHIT occupies the same one-second channel as team
+	// healing and replenishment but draws a blue personal shield.
+	if ( effect == 3 && GetGameTitle( ) == jkx::GAME_JK3 && recipients == ( 1u << entityNumber ) ) {
+		ClearTeamPowerMP( );
+		absorbFlashUntil = gameLocal.time + 1000;
+		return;
+	}
 	if ( effect != 1 && effect != 2 ) {
 		return;
 	}
@@ -53,6 +60,7 @@ void jkxMultiplayerPlayer::ReceiveTeamPowerMP( const idBitMsg &msg ) {
 			continue;
 		}
 		jkxMultiplayerPlayer &target = *static_cast<jkxMultiplayerPlayer *>( player );
+		target.absorbFlashUntil		 = 0;
 		target.teamPowerHeal		 = effect == 1;
 		target.teamPowerUntil		 = gameLocal.time + 1000;
 		target.StartSound( target.teamPowerHeal ? "snd_teamheal" : "snd_teamforce", SND_CHANNEL_ANY, 0, false, NULL );
@@ -65,6 +73,7 @@ void jkxMultiplayerPlayer::ClearTeamPowerMP( ) {
 		teamPowerHandle = -1;
 	}
 	teamPowerUntil = 0;
+	absorbFlashUntil = 0;
 }
 
 void jkxMultiplayerPlayer::PresentTeamPowerMP( ) {

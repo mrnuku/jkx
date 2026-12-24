@@ -43,6 +43,7 @@ int jkxMultiplayerPlayer::DefendDamageMP( int damage, idEntity *attacker, idEnti
 void jkxMultiplayerPlayer::AbsorbHitJK3MP( ) {
 	if ( gameLocal.isServer && gameLocal.time > forcePowerSoundDebounce ) {
 		StartSound( "snd_absorbhit", SND_CHANNEL_ANY, 0, true, NULL );
+		SendTeamPowerMP( false, 1u << entityNumber, true );
 		forcePowerSoundDebounce = gameLocal.time + 400;
 	}
 }

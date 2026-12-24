@@ -34,10 +34,11 @@ def check_languages(game):
             if package.read(member) != (content / member).read_bytes():
                 raise ValueError(f"Stale packaged font {member}")
         # ExportForceLabels reads four retail languages from each MP roster.
-        arena = {f"#str_{base + i}" for base in (90066000, 91200200) for i in range(26)}
+        academy = {f"#str_{91200200 + i}" for i in range(29)}
+        arena = {f"#str_{90066000 + i}" for i in range(26)} | academy
         retail = {"english", "french", "german", "spanish"}
         for language in languages:
-            required = expected | arena if language in retail else expected
+            required = expected | (arena if language in retail else academy)
             found = {}
             for path in (content / "strings").glob(f"{language}_*.lang"):
                 name = path.relative_to(content).as_posix()

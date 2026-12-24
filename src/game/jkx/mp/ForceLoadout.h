@@ -53,6 +53,13 @@ constexpr int forcePowerCost[ forceLoadout_t::Count ][ 4 ] = {
 	{ 0, 1, 3, 6 }, { 0, 2, 4, 6 }, { 0, 2, 5, 8 }, { 0, 1, 5, 8 }, { 0, 1, 5, 8 }, { 0, 4, 6, 8 } };
 constexpr int forcePowerSide[] = { 1, 0, 0, 0, 0, 1, 2, 2, 2, 1, 1, 1, 2, 2, 0, 0, 0, 0 };
 
+// UI_TrueJediEnabled and ClientSpawn agree on the special-mode and
+// server restrictions. The UI and server classify individual ranks differently.
+constexpr bool JediMercEnabledJK3MP( bool enabled, bool special, bool saberOnly, int disabled ) {
+	const int all = ( 1 << forceLoadout_t::Count ) - 1;
+	return enabled && !special && !saberOnly && ( disabled & all ) != all;
+}
+
 constexpr int FreeForceLevel( int power, bool freeSaber ) {
 	return power == forceLoadout_t::Levitation ||
 				   ( freeSaber && ( power == forceLoadout_t::SaberOffense || power == forceLoadout_t::SaberDefense ) )

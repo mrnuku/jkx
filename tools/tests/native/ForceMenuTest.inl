@@ -60,3 +60,55 @@ constexpr bool CheckForceMenuMP( bool academy ) {
 static_assert( CheckForceMenuMP( false ) );
 static_assert( CheckForceMenuMP( true ) );
 } // namespace
+
+namespace {
+constexpr bool CheckJediMenuMP( ) {
+	using menu = jkx::forceMenu_t;
+	using fp   = jkx::forceLoadout_t;
+	menu draft;
+	draft.InitRole( true, false );
+	if ( draft.Focusable( menu::Jedi ) || !draft.jedi ) {
+		return false;
+	}
+	draft.academy						   = true;
+	draft.powers.level[ fp::Levitation ]   = 1;
+	draft.powers.level[ fp::SaberOffense ] = 1;
+	draft.InitRole( true, false );
+	draft.mouseX = 440;
+	draft.mouseY = 49;
+	if ( draft.jedi || draft.selected != menu::Jedi || draft.Hit( 1 ) != menu::Jedi || draft.CanAdjust( fp::Push, 1 ) ||
+		 draft.Focusable( menu::Side ) ) {
+		return false;
+	}
+	draft.Move( 1 );
+	if ( draft.selected != menu::Commit ) {
+		return false;
+	}
+	draft.Move( -1 );
+	draft.Adjust( 1 );
+	if ( !draft.jedi || draft.powers.level[ fp::Levitation ] != 1 || draft.powers.level[ fp::SaberOffense ] != 1 ) {
+		return false;
+	}
+	draft.powers.level[ fp::Push ] = 2;
+	draft.InitRole( true, false );
+	if ( !draft.jedi || draft.powers.level[ fp::Push ] != 2 ) {
+		return false;
+	}
+	draft.Adjust( -1 );
+	char request[ 23 ] = { };
+	draft.Request( request );
+	for ( int i = 4; i < 22; ++i ) {
+		if ( request[ i ] != '0' ) {
+			return false;
+		}
+	}
+	return !draft.jedi;
+}
+
+static_assert( CheckJediMenuMP( ) );
+static_assert( !jkx::JediMercEnabledJK3MP( false, false, false, 0 ) );
+static_assert( !jkx::JediMercEnabledJK3MP( true, true, false, 0 ) );
+static_assert( !jkx::JediMercEnabledJK3MP( true, false, true, 0 ) );
+static_assert( !jkx::JediMercEnabledJK3MP( true, false, false, ( 1 << jkx::forceLoadout_t::Count ) - 1 ) );
+static_assert( jkx::JediMercEnabledJK3MP( true, false, false, 1 ) );
+}

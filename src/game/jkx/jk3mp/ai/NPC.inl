@@ -466,20 +466,31 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 }
 
 int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
-	const bool resistant =
-		jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER || jkx::SpeciesJK3MP( this, "reborn" );
-	if ( !gameLocal.isServer || rank < 1 || rank > 3 || ( !resistant && !jkx::SpeciesJK3MP( this, "wampa" ) ) ||
-		 spawnArgs.GetBool( "no_force" ) ) {
+	if ( !gameLocal.isServer || rank < 1 || rank > 3 || spawnArgs.GetBool( "no_force" ) ) {
 		return -1;
 	}
+	// ForceTelepathyCheckDirectNPCTarget excludes specific classes. In
+	// particular ranged infantry still intercept the direct trace.
+	static const char *const excluded[] = { "galakmech", "atst",	 "probe",	 "gonk",  "r2d2",
+											"r5d2",		 "mark1",	 "mark2",	 "mouse", "seeker",
+											"remote",	 "protocol", "bobafett", "rancor" };
+	for ( const char *kind : excluded ) {
+		if ( jkx::SpeciesJK3MP( this, kind ) ) {
+			return -1;
+		}
+	}
+	const jkx::weapon_t				held = jkxWeaponFire::Equipped( *this );
+	const jkx::trickReactionJK3MP_t reaction =
+		jkx::TrickReactionJK3MP( held == jkx::weapon_t::WP_SABER || jkx::SpeciesJK3MP( this, "reborn" ),
+								 spawnArgs.GetBool( "no_mind_trick" ), held != jkx::weapon_t::WP_NONE, rank );
 	const jkx::npcTeamMP_t side		  = jkx::ArenaNPCSide( *this );
 	const jkx::npcTeamMP_t playerSide = jkx::ArenaNPCSide( caster );
 	const bool			   hostile	  = side != ( gameLocal.IsTeamGame( ) ? playerSide : jkx::npcTeamMP_t::Free );
 	int cost = jkx::TrickCostJK3MP( hostile, side == playerSide, health > 0 && !spawnArgs.GetBool( "no_response" ) );
-	if ( resistant && ActivateMindTrick( ) ) {
+	if ( ActivateMindTrick( ) ) {
 		cost = jkx::TrickCostJK3MP( true, false, false );
-	} else if ( hostile && !spawnArgs.GetBool( "no_mind_trick" ) ) {
-		if ( resistant ) {
+	} else if ( hostile ) {
+		if ( reaction == jkx::trickReactionJK3MP_t::Resist ) {
 			// WP_ForceMindTrick charges the caster, but Jedi and even
 			// blaster Reborn keep their target and allegiance.
 			if ( health > 0 ) {
@@ -487,15 +498,18 @@ int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
 				const char *cue	 = boss ? "snd_confuse" : JediRandomJK3MP( 2 ) ? "snd_taunt" : "snd_gloat";
 				AddVoiceEventJK3MP( cue, 1 + JediRandomJK3MP( 3 ), 2000 );
 			}
-		} else if ( rank == 3 ) {
-			// Wampa dispatch precedes NPC_BehaviorSet_Charmed. Raven assigns
-			// a leader here but leaves the temporary follow order disabled.
+		} else if ( reaction == jkx::trickReactionJK3MP_t::Charm ) {
+			// Raven assigns a leader but does not force a follow order.
+			spawnArgs.Set( "charmPreviousSide", spawnArgs.GetString( "npc_team" ) );
+			spawnArgs.Set( "charmPreviousEnemy", spawnArgs.GetString( "npc_enemy_team" ) );
+			spawnArgs.SetInt( "charmPreviousOwner", spawnArgs.GetInt( "teamowner" ) );
 			Charm( caster, 15000 );
 			const bool red = caster.team == TEAM_MARINE;
-			spawnArgs.Set( "npc_team", red ? "enemy" : "player" );
-			spawnArgs.Set( "npc_enemy_team", red ? "player" : "enemy" );
-			spawnArgs.SetInt( "teamowner", red ? 1 : 2 );
-		} else {
+			const bool teams = gameLocal.IsTeamGame( );
+			spawnArgs.Set( "npc_team", !teams ? "neutral" : red ? "enemy" : "player" );
+			spawnArgs.Set( "npc_enemy_team", !teams ? "neutral" : red ? "player" : "enemy" );
+			spawnArgs.SetInt( "teamowner", !teams ? 3 : red ? 1 : 2 );
+		} else if ( reaction == jkx::trickReactionJK3MP_t::Confuse ) {
 			const bool gaze	 = lookTarget.GetEntity( ) && !lookTarget.GetEntity( )->entityNumber;
 			const bool alert = jkx::ConfusionVoiceJK3MP(
 				GetEnemy( ) != NULL, spawnArgs.GetInt( "enemyLastVisible", "-1" ), gaze, gameLocal.time );
@@ -540,6 +554,21 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 #include "../Disintegration.h"
+#include "../../ai/ActorFeedback.h"
+
+void jkxNPC::DamageShockJK3MP( bool demp, bool missile ) {
+	const int now	= gameLocal.time;
+	const int prior = spawnArgs.GetInt( "shockedUntil" );
+	int		  until = prior;
+	if ( demp && prior < now ) {
+		until = now + 300 + gameLocal.random.RandomInt( 501 );
+	}
+	until = jkx::DroidShockJK3MP( now, until, missile && jkx::ArenaGroundDroid( spawnArgs.GetString( "npc_class" ) ) );
+	if ( until != prior ) {
+		spawnArgs.SetInt( "shockedUntil", until );
+		SendBodyPowerJK3MP( -1 );
+	}
+}
 
 void jkxNPC::BatonShockJK3MP( ) {
 	if ( gameLocal.isServer ) {
@@ -553,6 +582,20 @@ void jkxNPC::SendDisintegration( const idVec3 &point ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_BODY_POWER && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 40 ) {
+			const int effect = msg.ReadByte( );
+			const int until	 = msg.ReadLong( );
+			if ( effect <= 2 && until >= 0 ) {
+				spawnArgs.SetBool( "force_rage", effect == 1 );
+				spawnArgs.SetBool( "force_protect", effect == 2 );
+				if ( until > gameLocal.time ) {
+					spawnArgs.SetInt( "shockedUntil", until );
+				}
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_NPC_SHIELD_HIT && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		if ( gameLocal.isClient && !fl.networkStale && health > 0 && msg.GetRemainingReadBits( ) == 16 ) {
 			const int index = msg.ReadByte( );
@@ -973,6 +1016,21 @@ void jkxNPC::ThinkJK3MP( ) {
 				move.ideal_yaw =
 					idMath::AngleNormalize360( delta.ToYaw( ) + idMath::Sin( gameLocal.time * 0.5f ) * 5.0f );
 			}
+		}
+		// NPC_RunBehavior calls NPC_CheckCharmed after the default team
+		// branch. Wampa, Jedi, forced march and enemy/neutral dispatch
+		// return earlier and must not gain a new expiry path.
+		const bool checkCharm = !classFirst && !ForcedMarch( ) && !CinematicOrder( ) &&
+								role == jkx::specialistMP_t::Default &&
+								jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
+		if ( jkx::CharmExpiredJK3MP( spawnArgs.GetInt( "charmUntil" ), gameLocal.time, checkCharm ) ) {
+			spawnArgs.Set( "npc_team", spawnArgs.GetString( "charmPreviousSide" ) );
+			spawnArgs.Set( "npc_enemy_team", spawnArgs.GetString( "charmPreviousEnemy" ) );
+			spawnArgs.SetInt( "teamowner", spawnArgs.GetInt( "charmPreviousOwner" ) );
+			spawnArgs.Delete( "charmPreviousSide" );
+			spawnArgs.Delete( "charmPreviousEnemy" );
+			spawnArgs.Delete( "charmPreviousOwner" );
+			RestoreCharm( );
 		}
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.time >= spawnArgs.GetInt( "npcTraceThink" ) ) {

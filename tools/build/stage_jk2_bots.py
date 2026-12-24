@@ -203,9 +203,43 @@ def force_menu_tables(title, generated):
         relative = Path(f"jkx/strings/{language}_{title}_force.lang")
         table = generated(relative).read_bytes()
         keys = re.findall(rb'^\s*"#str_(\d+)"\s+"[^"\r\n]+', table, re.M)
-        if sorted(map(int, keys)) != list(range(first, first + 26)):
+        if sorted(map(int, keys)) != list(range(first, first + (29 if title == "jk3" else 26))):
             raise ValueError(f"Incomplete Force menu labels in {relative}")
         yield relative
+
+
+def force_label_upgrade(previous: bytes, generated: bytes) -> bool:
+    """Only extend the exact older native Academy table with the three role labels."""
+    lines = generated.splitlines(keepends=True)
+    return (len(lines) == 31 and previous == b"".join(lines[:27] + lines[-1:])
+            and all(lines[i + 27].startswith(f'"#str_{91200226 + i}" '.encode("ascii")) for i in range(3)))
+
+
+def stage_force_labels(args, runtime, profile, cache):
+    label = "jk3-force-labels-stage"
+    log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile, cache, label,
+                     ["+set", "s_noSound", "1", "+set", "win_xpos", str(args.x),
+                      "+jkxQ3Convert", "--title", "jk3", label, str(args.retail_base.resolve())],
+                     180, visible=True, render_api="vulkan")
+    if "jkxQ3Convert: exported Academy Force labels" not in log:
+        raise RuntimeError(f"Check {label}.log for Force label conversion errors")
+
+    def candidate(relative):
+        return profile / "jkx/bot-stage" / relative.relative_to("jkx")
+
+    tables = list(force_menu_tables("jk3", candidate))
+    for relative in tables:
+        dest = runtime / relative
+        if dest.resolve() != dest:
+            raise ValueError(dest)
+        if dest.exists():
+            old = dest.read_bytes()
+            new = candidate(relative).read_bytes()
+            if old != new and not force_label_upgrade(old, new):
+                raise FileExistsError(dest)
+    for relative in tables:
+        (runtime / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(candidate(relative), runtime / relative)
 
 
 def main():
@@ -216,6 +250,7 @@ def main():
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk2")
     parser.add_argument("--deployables-only", action="store_true")
     parser.add_argument("--text-only", action="store_true")
+    parser.add_argument("--force-labels-only", action="store_true")
     args = parser.parse_args()
     title = args.title
     academy = title == "jk3"
@@ -226,6 +261,11 @@ def main():
     runtime = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     cache = ROOT / ".tmp/jkx/runtime-cache"
+    if args.force_labels_only:
+        if not academy or args.text_only or args.deployables_only:
+            parser.error("--force-labels-only requires --title jk3 and no other export selection")
+        stage_force_labels(args, runtime, profile, cache)
+        return
     if not args.deployables_only:
         publish_arena_text(title, args.retail_base.resolve(), args.q4.resolve(), runtime, profile, cache)
     if args.text_only:
@@ -256,6 +296,8 @@ def main():
             if data.count(f'"{key}"') != count:
                 raise ValueError(f"Incomplete Academy {key} declarations")
     def generated(relative):
+        if academy and Path(relative).name.endswith("_jk3_force.lang"):
+            return candidate(relative)
         if Path(relative).suffix == ".sndshd" or (Path(relative).suffix == ".def"
                 and Path(relative).name.startswith(f"{title}mp_")):
             return candidate(relative)
@@ -453,6 +495,9 @@ def main():
         if relative in face_models and src.read_bytes().count(FACE_CHANNELS) != face_models[relative]:
             raise ValueError(f"Missing Academy head channels in {src}")
         if src != dst and dst.exists() and src.read_bytes() != dst.read_bytes():
+            if academy and relative.name.endswith("_jk3_force.lang") and force_label_upgrade(
+                    dst.read_bytes(), src.read_bytes()):
+                continue
             if academy and relative == players and dst.read_bytes() == ordinary.encode("ascii"):
                 # Only the appended class inventory may differ on a Siege upgrade.
                 continue

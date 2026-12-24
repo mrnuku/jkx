@@ -1,5 +1,6 @@
 // Included beside the template command in SysCmds.cpp.
 #include "ForceMenu.h"
+#include "ArenaSpecial.h"
 #include "Pickup.h"
 #include "../jk3mp/Siege.h"
 
@@ -69,6 +70,7 @@ static void OpenForceMenuMP( const idPlayer &player ) {
 	forceMenu.powers =
 		jkx::LegalizedForcePowers( cvarSystem->GetCVarString( "forcepowers" ), forceMenu.rank, forceMenu.freeSaber,
 								   forceMenu.teamForce, forceMenu.teams, forceMenu.disabled, forceMenu.academy );
+	forceMenu.InitRole( server.GetBool( "g_jediVmerc" ), jkx::HolocronMP( ) || jkx::JediMasterMP( ) );
 	ListPresetsMP( forceMenu );
 	if ( !forceMenu.Focusable( forceMenu.selected ) ) {
 		forceMenu.Move( 1 );

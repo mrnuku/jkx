@@ -8,6 +8,7 @@ namespace jkx {
 struct forceMenu_t {
 	enum row_t {
 		Rank = forceLoadout_t::Count,
+		Jedi,
 		Side,
 		Preset,
 		Commit,
@@ -30,6 +31,45 @@ struct forceMenu_t {
 	bool		   pointer	   = false;
 	int			   mouseX	   = 320;
 	int			   mouseY	   = 240;
+
+	bool chooseJedi = false;
+	bool jedi		= true;
+
+	constexpr void SetJedi( bool enable ) {
+		using fp = forceLoadout_t;
+		jedi	 = enable;
+		preset	 = 0;
+		if ( !jedi ) {
+			for ( int &level : powers.level ) {
+				level = 0;
+			}
+		} else {
+			if ( !powers.level[ fp::Levitation ] ) {
+				powers.level[ fp::Levitation ] = 1;
+			}
+			if ( !powers.level[ fp::SaberOffense ] ) {
+				powers.level[ fp::SaberOffense ] = 1;
+			}
+		}
+	}
+
+	constexpr void InitRole( bool enabled, bool special ) {
+		using fp   = forceLoadout_t;
+		chooseJedi = academy && JediMercEnabledJK3MP( enabled, special, freeSaber, disabled );
+		if ( !chooseJedi ) {
+			return;
+		}
+		// UpdateForceUsed ignores BOTH first-level skills when opening
+		// the menu. WP_HasForcePowers ignores only the free jump.
+		for ( int i = 0; i < fp::Count; ++i ) {
+			if ( powers.level[ i ] > ( i == fp::Levitation || i == fp::SaberOffense ? 1 : 0 ) ) {
+				SetJedi( true );
+				return;
+			}
+		}
+		SetJedi( false );
+		selected = Jedi;
+	}
 
 	constexpr bool CanChangeSide( ) const {
 		return !teamForce;
@@ -79,7 +119,7 @@ struct forceMenu_t {
 
 	constexpr bool CanAdjust( int power, int delta ) const {
 		using fp = forceLoadout_t;
-		if ( power < 0 || power >= fp::Count || Fixed( power ) ||
+		if ( !jedi || power < 0 || power >= fp::Count || Fixed( power ) ||
 			 ( forcePowerSide[ power ] && forcePowerSide[ power ] != powers.side ) ) {
 			return false;
 		}
@@ -96,6 +136,12 @@ struct forceMenu_t {
 	constexpr bool Focusable( int row ) const {
 		// Rank belongs to the server. Disabled, hidden and opposing-alignment
 		// rows cannot receive focus. An unaffordable rank can still be inspected.
+		if ( row == Jedi ) {
+			return chooseJedi;
+		}
+		if ( !jedi ) {
+			return row == Commit || row == Cancel;
+		}
 		if ( row == Preset ) {
 			return presetCount > 0;
 		}
@@ -121,6 +167,12 @@ struct forceMenu_t {
 		if ( mouseY >= 409 && mouseY < 439 ) {
 			return x >= -213 && x < -9 ? Commit : x >= 9 && x < 213 ? Cancel : -1;
 		}
+		if ( chooseJedi && mouseY >= 35 && mouseY < 63 && x >= 4 && x < 266 ) {
+			return Jedi;
+		}
+		if ( !jedi ) {
+			return -1;
+		}
 		if ( mouseY >= 375 && mouseY < 403 && presetCount ) {
 			if ( x >= 4 && x < 266 ) {
 				return Preset;
@@ -142,7 +194,9 @@ struct forceMenu_t {
 
 	constexpr void Adjust( int delta ) {
 		using fp = forceLoadout_t;
-		if ( selected == Side && CanChangeSide( ) ) {
+		if ( selected == Jedi && chooseJedi ) {
+			SetJedi( !jedi );
+		} else if ( selected == Side && jedi && CanChangeSide( ) ) {
 			// UI_ForceSide_HandleKey selects feeder row zero before
 			// changing sides. Carry the custom neutral powers across.
 			const int side = 3 - powers.side;

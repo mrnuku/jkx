@@ -25,6 +25,24 @@ constexpr bool Show( bool spectator, bool zoom ) {
 	return !spectator && !zoom;
 }
 
+// The active strip follows forcePowersActive. A zero deadline means off,
+// including the first server frame. Rage recovery is a separate trailing icon.
+constexpr int DurationMask( int now, bool speed, bool trick, int seeing, int rage, int protect, int absorb ) {
+	return ( speed ? 1 << fp::Speed : 0 ) | ( trick ? 1 << fp::Telepathy : 0 ) |
+		   ( seeing > 0 && seeing >= now ? 1 << fp::See : 0 ) | ( rage > 0 && rage >= now ? 1 << fp::Rage : 0 ) |
+		   ( protect > 0 && protect >= now ? 1 << fp::Protect : 0 ) |
+		   ( absorb > 0 && absorb >= now ? 1 << fp::Absorb : 0 );
+}
+
+// Both CG_DrawPowerupIcons and the team strip follow PW order. Carried
+// flags have no clock, even when a timed pickup is also active.
+constexpr const char *pickups[]	  = { "rflag", "bflag", "jlight", "dklight", "fboon", "ysamari" };
+constexpr int		  pickupCount = sizeof( pickups ) / sizeof( pickups[ 0 ] );
+
+constexpr bool VisiblePickup( int slot, bool red, bool blue, int now, int expiry ) {
+	return slot == 0 ? red : slot == 1 ? blue : expiry > now;
+}
+
 constexpr int Seconds( int now, int expiry ) {
 	return expiry > now && ( expiry - now ) / 1000 < 999 ? ( expiry - now ) / 1000 : -1;
 }

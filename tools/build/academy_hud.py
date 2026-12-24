@@ -13,7 +13,8 @@ def publish(base, run, profile, runtime, receipt, promote):
     border = "materials/jk3/view_border.mtr"
     outputs.append(border)
     hit = "materials/jk3/hit_feedback.mtr"
-    outputs.append(hit)
+    body = "materials/jk3/body_effects.mtr"
+    outputs.extend((hit, body))
     installed = runtime / "jkx"
     scratch = profile / "jkx"
     previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
@@ -35,9 +36,10 @@ def publish(base, run, profile, runtime, receipt, promote):
             for key in declarations:
                 if key in digests and (installed / key).exists():
                     previous.setdefault(key, digests[key])
-    feedback = receipt.with_name("jk3-hit-feedback.json")
-    if feedback.exists():
-        previous.update(json.loads(feedback.read_text(encoding="utf-8")))
+    for suffix in ("hit-feedback", "body-effects"):
+        feedback = receipt.with_name(f"jk3-{suffix}.json")
+        if feedback.exists():
+            previous.update(json.loads(feedback.read_text(encoding="utf-8")))
     for key in [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *selector]:
         path = installed / key
         if path.is_symlink() or (path.exists() and sha256(path.read_bytes()).hexdigest() != previous.get(key)):
@@ -67,7 +69,7 @@ def publish(base, run, profile, runtime, receipt, promote):
     if len(paths) < 70:
         raise ValueError("Incomplete HUD dependency list")
     keys = [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *audio, *selector]
-    for sheet in (targeting, portraits, border, hit):
+    for sheet in (targeting, portraits, border, hit, body):
         paths.extend(re.findall(r"^map (textures/\S+)", (scratch / sheet).read_text(), re.M))
     paths.extend(re.findall(r"^sound/jk3/\w+/\w+\.wav$", (scratch / cues).read_text(), re.M))
     paths.extend(re.findall(r"^map (textures/\S+)", (scratch / "materials/jk3/items.mtr").read_text(), re.M))

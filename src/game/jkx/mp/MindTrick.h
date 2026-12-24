@@ -14,8 +14,9 @@ enum class trickAim_t {
 
 // Academy tests the same short trace even for the area powers. A wall
 // consumes the gesture, but only a distant distraction spends Force.
-constexpr trickAim_t TrickAimMP( bool academy, int rank, bool nonClient, bool startSolid, float fraction ) {
-	if ( !academy || !nonClient || startSolid || fraction >= 1.0f ) {
+constexpr trickAim_t TrickAimMP( bool academy, int rank, bool nonClient, bool startSolid, float fraction,
+								 bool noForce = false ) {
+	if ( !academy || !nonClient || noForce || startSolid || fraction >= 1.0f ) {
 		return trickAim_t::Players;
 	}
 	// ForceTelepathyCheckDirectNPCTarget retains the old 2048-unit scale

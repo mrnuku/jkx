@@ -29,6 +29,16 @@ constexpr castGlow_t HandGlowSP( bool academy, bool pushing, bool gripping, bool
 	return pushing || gripping ? castGlow_t::Push : castGlow_t::None;
 }
 
+constexpr float ForceRefractionScaleJK3MP( int age, bool pull ) {
+	const float scale = ( pull ? age : 500 - age ) * 0.003f;
+	return scale < 0.2f ? 0.2f : scale > 1 ? 1 : scale;
+}
+
+constexpr int ForceRefractionAlphaJK3MP( int age ) {
+	const float alpha = ( 500 - age ) * 0.488f;
+	return alpha < 10 ? 10 : alpha > 244 ? 244 : int( alpha );
+}
+
 constexpr int forcePuffDuration = 120;
 
 constexpr float ForcePuffLife( int age ) {

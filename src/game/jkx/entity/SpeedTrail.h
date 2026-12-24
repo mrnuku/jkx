@@ -11,7 +11,11 @@ constexpr int SpeedSpacingMP( float velocity ) {
 	return int( 6.0f * velocity * 0.004 );
 }
 
-constexpr bool SpeedImage( bool multiplayer, bool active, bool leap, bool concealed, bool firstPerson ) {
-	return !concealed && !firstPerson && ( active || ( !multiplayer && leap ) );
+constexpr float SpeedChannel( float channel, float fade ) {
+	return int( channel * 255.0f * fade ) / 255.0f;
+}
+
+constexpr bool SpeedImage( bool academy, bool multiplayer, bool active, bool leap, bool concealed, bool firstPerson ) {
+	return !concealed && !firstPerson && ( active || ( academy && !multiplayer && leap ) );
 }
 }

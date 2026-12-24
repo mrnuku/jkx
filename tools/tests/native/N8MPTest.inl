@@ -21,3 +21,11 @@ static_assert( jkx::ConfusionVoiceJK3MP( false, 100, false, 100 ) );
 static_assert( !jkx::ConfusionVoiceJK3MP( false, 100, false, 101 ) );
 static_assert( jkx::ConfusionVoiceJK3MP( false, 0, true, 101 ) );
 }
+
+static_assert( jkx::TrickReactionJK3MP( true, false, true, 3 ) == jkx::trickReactionJK3MP_t::Resist );
+static_assert( jkx::TrickReactionJK3MP( true, true, true, 3 ) == jkx::trickReactionJK3MP_t::None );
+static_assert( jkx::TrickReactionJK3MP( false, false, false, 2 ) == jkx::trickReactionJK3MP_t::Confuse );
+static_assert( jkx::TrickReactionJK3MP( false, false, false, 3 ) == jkx::trickReactionJK3MP_t::None );
+static_assert( jkx::TrickReactionJK3MP( false, false, true, 3 ) == jkx::trickReactionJK3MP_t::Charm );
+static_assert( !jkx::CharmExpiredJK3MP( 10, 10, true ) && jkx::CharmExpiredJK3MP( 10, 11, true ) );
+static_assert( !jkx::CharmExpiredJK3MP( 10, 11, false ) && !jkx::CharmExpiredJK3MP( 0, 1, true ) );

@@ -28,6 +28,90 @@ static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &s
 	return true;
 }
 
+// effects.shader and mp.shader. Keep the two electric scroll patterns
+// distinct from the white flicker overlay, since Rage and Drain tint them.
+static bool ExportPowerBody( assetSet_t &assets ) {
+	const bool	academy = outputNamespace.academy;
+	const idStr prefix	= idStr( outputNamespace.assets ) + "/body/";
+	idStrList	owned;
+	idStr		shield;
+	idStr		electric;
+	if ( !ExportHudImage( assets, owned, "gfx/effects/p_shield.jpg", shield ) ||
+		 !ExportHudImage( assets, owned, "gfx/misc/lightning3.jpg", electric ) ) {
+		return false;
+	}
+	idStr materials = prefix + "shield\n{\nnoShadows\ntranslucent\n{\nblend gl_dst_color, gl_one\nmap " + shield +
+					  "\ncolored\nrotate time * -0.55555556\n}\n{\nblend gl_dst_color, gl_one\nmap " + shield +
+					  "\ncolored\nrotate time * 1.66666667\nscale 2, 3\n}\n}\n";
+	for ( int i = 0; i < 2; ++i ) {
+		materials += prefix + ( i ? "electric2" : "electric" ) +
+					 "\n{\nnoShadows\ntwoSided\ntranslucent\n{\nblend add\nmap " + electric +
+					 "\ncolored\nscroll time * 0.5, time\nscale " + ( i ? "-2, -3.5" : "3, 4.5" ) + "\n}\n}\n";
+	}
+	if ( academy ) {
+		// Academy SP registers forceShell as gfx/misc/forceprotect too.
+		idStr glow;
+		idStr caustic;
+		if ( !ExportHudImage( assets, owned, "gfx/effects/whiteglow.jpg", glow ) ||
+			 !ExportHudImage( assets, owned, "gfx/effects/caustic1.tga", caustic ) ) {
+			return false;
+		}
+		materials += prefix +
+					 "protect\n{\nnoShadows\ntranslucent\ndeform expand ( 1 + sinTable[ time ] )\n"
+					 "{\nblend gl_one, gl_one_minus_src_color\nmap " +
+					 glow +
+					 "\ncolored\nrotate time * -0.02777778\ncenterScale 1 / ( 1.5 + 0.5 * sinTable[ time ] ), 1 / ( "
+					 "1.5 + 0.5 * sinTable[ time ] )\n}\n"
+					 "{\nblend gl_one, gl_one_minus_src_color\nmap " +
+					 caustic + "\ncolored\nrotate time * 1.66666667\nscale 2, 3\n}\n}\n";
+	} else {
+		// The native transient sprite emitter supports this exact one-stage
+		// profile. Reject modified graphs instead of silently changing them.
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		if ( !assets.Find( "effects/force/invin.efx", ref ) || !assets.Read( ref, bytes, 65536 ) ) {
+			common->Warning( "jkxQ3Convert: missing effects/force/invin.efx" );
+			return false;
+		}
+		idStr profile;
+		bool  space = false;
+		for ( int i = 0; i < bytes.Num( ); ++i ) {
+			if ( bytes[ i ] <= 32 ) {
+				space = profile.Length( ) != 0;
+			} else {
+				if ( space ) {
+					profile.Append( ' ' );
+					space = false;
+				}
+				profile.Append( static_cast<char>( bytes[ i ] ) );
+			}
+		}
+		if ( profile.Icmp(
+				 "Particle { name head spawnFlags orgOnSphere rgbComponentInterpolation count 10 life 300 400 "
+				 "origin 5 0 0 radius 32 38 height 50 56 rotation 88 92 rotationDelta -4 4 gravity 10 100 "
+				 "alpha { end 0 parm 50 flags linear nonlinear } size { start 0 end 3 4 flags linear } "
+				 "shaders [ gfx/effects/whiteFlareMult ] }" ) ) {
+			common->Warning( "jkxQ3Convert: unsupported effects/force/invin.efx profile" );
+			return false;
+		}
+		idStr flare;
+		if ( !ExportHudImage( assets, owned, "gfx/effects/whiteflare.jpg", flare ) ) {
+			return false;
+		}
+		materials += prefix +
+					 "whiteFlareMult\n{\nnoShadows\ntwoSided\ntranslucent\n{\nblend gl_dst_color, gl_one\nmap " +
+					 flare + "\ncolored\n}\n}\n";
+		idStr shell;
+		if ( !ExportHudImage( assets, owned, "gfx/mp/forceshell.jpg", shell ) ) {
+			return false;
+		}
+		materials += prefix + "master\n{\nnoShadows\ntranslucent\n{\nblend gl_dst_color, gl_one\nmap " + shell +
+					 "\ncolored\nrotate time * -0.27777778\nscale 0.3, 0.3\n}\n}\n";
+	}
+	return PublishGeneratedFile( outputNamespace.Assets( "materials" ) + "body_effects.mtr", materials.c_str( ),
+								 materials.Length( ) );
+}
+
 static bool ExportHitFeedback( assetSet_t &assets ) {
 	const bool	academy = outputNamespace.academy;
 	const idStr prefix	= idStr( outputNamespace.assets ) + "/classic/";
@@ -59,7 +143,7 @@ static bool ExportTargeting( assetSet_t &assets ) {
 	idStrList	owned;
 	idStr		materials;
 	idDict		images;
-	if ( !ExportHitFeedback( assets ) ) {
+	if ( !ExportHitFeedback( assets ) || !ExportPowerBody( assets ) ) {
 		return false;
 	}
 	if ( academy ) {

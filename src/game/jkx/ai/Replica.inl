@@ -47,6 +47,7 @@ void jkxNPC::PresentClashJK3MP( const idVec3 &point, int time ) {
 bool jkxNPC::ClientStale( ) {
 	shieldShell.Clear( );
 	if ( IsNetworkReplica( ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		ClearForceGlow( );
 		// idEntity unlinks the movement hull only. Don't leave posed hit
 		// surfaces behind when this actor leaves the viewer's arena.
 		UnlinkCombat( );
@@ -83,6 +84,10 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 }
 
 void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
+	if ( GetGameTitle( ) == jkx::GAME_JK3 &&
+		 ( spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time || spawnArgs.FindKey( "saber" ) ) ) {
+		SendBodyPowerJK3MP( clientNum );
+	}
 	if ( spawnArgs.FindKey( "vehicleDroidOwner" ) ) {
 		SendVehicleDroidJK3MP( clientNum );
 	}
@@ -113,6 +118,20 @@ static void ReplayNPCEventJK3MP( const jkxNPC &actor, int clientNum, int event, 
 		msg.WriteData( payload->GetData( ), payload->GetSize( ) );
 	}
 	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
+void jkxNPC::SendBodyPowerJK3MP( int clientNum ) const {
+	byte	 buffer[ 5 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( spawnArgs.GetBool( "force_rage" ) ? 1 : spawnArgs.GetBool( "force_protect" ) ? 2 : 0 );
+	msg.WriteLong( spawnArgs.GetInt( "shockedUntil" ) );
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( EVENT_BODY_POWER, &msg, false, -1 );
+	} else {
+		ReplayNPCEventJK3MP( *this, clientNum, EVENT_BODY_POWER, &msg );
+	}
 }
 
 void jkxNPC::SendVehicleDroidJK3MP( int clientNum ) const {

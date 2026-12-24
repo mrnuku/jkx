@@ -57,10 +57,8 @@ inline void ShockArc( idActor &actor, idRandom &random, bool drained ) {
 // CG_Player uses the same animated overlay on humanoids and droids.
 inline bool PresentActorShock( idActor &actor, int endTime, idRandom &random ) {
 	const idMaterial *overlay  = NULL;
-	float			  deadline = MS2SEC( endTime );
-	if ( endTime <= gameLocal.time ) {
-		deadline = 0.0f;
-	} else if ( random.RandomFloat( ) > 0.4f ) {
+	const float		  brightness = ShockBrightness( endTime - gameLocal.time ) / 255.0f;
+	if ( brightness > 0 && random.RandomFloat( ) > 0.4f ) {
 		const char *material = random.RandomInt( 2 ) ? "jk2/electric" : "jk2/fullbodyelectric2";
 		overlay				 = declManager->FindMaterial( material );
 		if ( random.RandomFloat( ) > 0.9f ) {
@@ -73,9 +71,13 @@ inline bool PresentActorShock( idActor &actor, int endTime, idRandom &random ) {
 		ShockArc( actor, arc, false );
 	}
 	renderEntity_t &render = *actor.GetRenderEntity( );
-	if ( render.overlayShader != overlay || render.shaderParms[ 11 ] != deadline ) {
+	if ( !overlay && render.overlayShader && idStr::Icmp( render.overlayShader->GetName( ), "jk2/electric" ) &&
+		 idStr::Icmp( render.overlayShader->GetName( ), "jk2/fullbodyelectric2" ) ) {
+		return false;
+	}
+	if ( render.overlayShader != overlay || render.shaderParms[ 11 ] != brightness ) {
 		render.overlayShader	 = overlay;
-		render.shaderParms[ 11 ] = deadline;
+		render.shaderParms[ 11 ] = brightness;
 		actor.UpdateVisuals( );
 	}
 	return overlay != NULL;
@@ -96,6 +98,7 @@ inline void PresentActorShock( idActor &actor ) {
 	if ( endTime <= gameLocal.time ) {
 		actor.spawnArgs.Delete( "shockedUntil" );
 	}
-	jkx::PresentActorShock( actor, endTime, gameLocal.random );
+	idRandom random( gameLocal.framenum ^ ( actor.entityNumber << 8 ) ^ endTime );
+	jkx::PresentActorShock( actor, endTime, random );
 }
 }

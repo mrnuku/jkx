@@ -49,3 +49,12 @@ constexpr bool GlowSampleMP( ) {
 }
 
 static_assert( GlowSampleMP( ) );
+
+static_assert( jkx::ForceRefractionAlphaJK3MP( 0 ) == 244 );
+static_assert( jkx::ForceRefractionAlphaJK3MP( 250 ) == 122 );
+static_assert( jkx::ForceRefractionAlphaJK3MP( 500 ) == 10 );
+static_assert( jkx::ForceRefractionScaleJK3MP( 0, true ) == 0.2f );
+static_assert( jkx::ForceRefractionScaleJK3MP( 0, false ) == 1 );
+static_assert( jkx::ForceRefractionScaleJK3MP( 250, true ) == 0.75f );
+static_assert( jkx::ForceRefractionScaleJK3MP( 500, true ) == 1 );
+static_assert( jkx::ForceRefractionScaleJK3MP( 500, false ) == 0.2f );
