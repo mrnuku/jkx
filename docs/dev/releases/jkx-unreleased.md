@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Campaigns gain slow-motion finishing shots and smoother Force Speed camera movement. Academy and multiplayer views show active Force effects. After reconverting HUD art, multiplayer players can use `cg_viewsize` from 30 to 100 for the original tiled border.
+
 - Third-person cameras follow turns and obstacles more smoothly. Campaign saber attacks adjust framing, walkers change camera height with pitch, and both multiplayer gun sights respect the barrel limit.
 
 - Speaking characters nod during campaign dialogue. Reconverted movement media adds contact shadows and water wakes. Multiplayer clients ignore duplicate pain cues, and repeated Outcast jump events preserve the previous pose.

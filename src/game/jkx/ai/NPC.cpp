@@ -451,10 +451,18 @@ void jkxNPC::SaberDamage( idActor &owner, const idVec3 &direction, const char *d
 						  jkx::hitLoc_t region ) {
 	// Most blade contacts identify a surface without a joint. Carry the
 	// region through virtual Damage so armor and protection run first.
+	// player_die remembers the weapon and squad before the death drop and group removal.
+	const bool checkView =
+		health > 0 && &owner == gameLocal.GetLocalPlayer( ) && cvarSystem->GetCVarInteger( "d_slowmodeath" ) != 0;
+	const bool saber	   = checkView && spawnArgs.GetBool( "saber_equipped", IsType( jkxJedi::Type ) ? "1" : "0" );
+	const bool lastInGroup = checkView && jk2::CurrentSquadSize( *this ) == 1;
 	const int previous = saberDamageRegion;
 	saberDamageRegion  = region;
 	Damage( &owner, &owner, direction, damageDef, scale, location );
 	saberDamageRegion = previous;
+	if ( checkView && health <= 0 ) {
+		static_cast<idPlayer &>( owner ).SaberKillViewSP( *this, saber, lastInGroup );
+	}
 }
 
 int jkxNPC::SaberDamageQuarters( ) const {

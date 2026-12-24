@@ -3,6 +3,7 @@
 #include "BoltPrediction.h"
 #include "ArenaSpecial.h"
 #include "Recoil.h"
+#include "ViewTint.h"
 #include "../weapon/SaberMoveController.h"
 #include "CommandRandom.h"
 #include "ItemPrediction.h"
@@ -108,6 +109,7 @@ public:
 	bool UsingEmplaced( ) const;
 	void EmplacedSightMP( const renderView_t &view, idVec3 &start, idVec3 &direction ) const;
 	bool OperatingGun( ) const;
+	void DrawScreenTintsMP( bool thirdPerson );
 	void EmplacedViewJK3MP( idAngles &angles ) const;
 	void ActionCameraJK3MP( renderView_t &view, float range );
 	bool CanBoardJK3MP( const jkxMount &mount ) const;
@@ -615,6 +617,8 @@ private:
 	void LostEWeb( );
 	bool						  gunHidWeapon = false;
 	idEntityPtr<jkxArenaEmplaced> emplaced;
+	jkx::viewTint_t				  screenTints;
+	int							  tintLife			 = -1;
 	int							  actionCameraTime	 = -1;
 	int							  actionCameraLife	 = 0;
 	idVec3						  actionCameraOrigin = vec3_origin;

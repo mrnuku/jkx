@@ -10480,11 +10480,8 @@ void idGameLocal::StartViewEffect( int type, float time, float scale )
 			break;
 
 		case VIEWEFFECT_SHAKE:
-			if( !gameLocal.isMultiplayer ) {
-				view->SetShakeParms( time, scale );
-			}
-			// openQ4 VR: the blast that shakes the screen reaches the hands too,
-			// in multiplayer as well, where the screen itself keeps still
+			view->ExplosionEffects( time, scale );
+			// Controller feedback remains independent of screen shake.
 			player->VRBlastPulse( scale );
 			break;
 

@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../gamesys/ViewOverlay.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
 #include "../sp/camera/Interface.h"
@@ -313,10 +314,10 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		renderSystem->SetUseUIViewportFor2D( viewport );
 		return;
 	}
-	const int	pickupTime = playerHud->State( ).GetInt( "pickup_until" ) - gameLocal.time;
+	const float pickupAlpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
 	const char *pickupIcon = playerHud->State( ).GetString( "itemicon" );
-	if ( pickupTime > 0 && pickupIcon[ 0 ] ) {
-		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, pickupTime / 200.0f ) );
+	if ( pickupAlpha > 0 && pickupIcon[ 0 ] ) {
+		renderSystem->SetColor4( 1, 1, 1, pickupAlpha );
 		jkxClassicHud::ClassicPic( 573, 340, 48, 48, pickupIcon );
 	}
 	const int batteryTime = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;

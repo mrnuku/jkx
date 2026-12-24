@@ -1,4 +1,5 @@
 #include "NPCSpawn.h"
+#include "../entity/ScreenShake.h"
 #include "ActorState.h"
 #include "Reaction.h"
 #include "Creature.h"
@@ -511,6 +512,10 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_RANCOR_SHAKE && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		jkxScreenShake::Receive( *this, msg );
+		return true;
+	}
 	if ( event == EVENT_SABER_LOCK_POSE && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		if ( msg.GetRemainingReadBits( ) == 80 ) {
 			const int clip	= msg.ReadShort( );

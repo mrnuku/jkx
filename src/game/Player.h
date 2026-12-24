@@ -692,6 +692,9 @@ public:
 	void					SpawnFromSpawnSpot( void );
 	virtual void			SpawnToPoint( const idVec3	&spawn_origin, const idAngles &spawn_angles );
 	static bool UsesJediMovementBounds( );
+	void SaberKillViewSP( idEntity &victim, bool saber, bool lastInGroup );
+	void StartMatrixEffectSP( int duration = 1000, int spin = 1, bool falling = false, bool protect = false );
+	void AutoKickViewJK3SP( int kick );
 	static float MovementHullHeight( bool crouched );
 	static float MovementViewHeight( bool crouched );
 	void					SetClipModel( bool forceSpectatorBBox = false );	// spectator mode uses a different bbox size
@@ -916,6 +919,9 @@ public:
 	idVec3 chaseEye;
 	float  chaseYaw	 = 0.0f;
 	int	   chaseTime = -1;
+	int	   speedViewTime = -1;
+	idVec3 speedViewOrigin;
+	void SmoothSpeedViewSP( idVec3 &origin );
 	void OffsetThirdPersonView( float angle, float range, float height, bool clip, bool chase = false );
 	// openQ4: how the local view shows this player when it is not through their
 	// eyes: a spectator's third-person or chase follow view, or the death camera.

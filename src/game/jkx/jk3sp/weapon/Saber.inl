@@ -539,6 +539,7 @@ void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 			specialPowerSP					= 0;
 			if ( kick != jkx::LS_NONE &&
 				 StartSpecial( jkx::saberMoveData[ kick ].anim, vec3_origin, OffenseRank( ) ) ) {
+				actor.AutoKickViewJK3SP( kick );
 				SetState( "Fire", 0 );
 				if ( cmd.rightmove ) {
 					cmd.rightmove = 0;

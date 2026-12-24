@@ -10,6 +10,6 @@ constexpr bool SendShake( gameVariant_t variant, bool client, bool global, int a
 
 // CGCam_Shake resets both FOV values to CAMERA_DEFAULT_FOV before decay.
 constexpr float ShakeFov( gameVariant_t variant, float fov ) {
-	return variant == gameVariant_t::JK3MP ? 90.0f : fov;
+	return variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ? 90.0f : fov;
 }
 }

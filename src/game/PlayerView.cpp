@@ -16,8 +16,11 @@
 #include "jkx/sp/camera/Motion.h"
 #include "jkx/sp/camera/Display.inl"
 #include "jkx/force/Speed.h"
+#include "jkx/force/Powers.h"
+#include "jkx/gamesys/ViewOverlay.h"
 #include "jkx/mp/Player.h"
 #include "jkx/jk3mp/entity/ShakePolicy.h"
+#include "jkx/gamesys/ViewFeedback.h"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
 #include "VRWristDisplay.h"
@@ -63,7 +66,11 @@ void idPlayerView::DrawCampaignNotice( ) const {
 	// CG_CenterPrint centers the secret line on the quarter-screen mark.
 	const bool secret = targetNotice.IsEmpty( ) && !checkpointNotice;
 	const int  y	  = SCREEN_HEIGHT / 4 - ( secret ? BIGCHAR_HEIGHT / 2 : 0 );
-	renderSystem->DrawBigStringExt( ( SCREEN_WIDTH - width ) / 2, y, text, colorWhite, true, font );
+	idVec4	   color  = colorWhite;
+	if ( gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		color.w = jkx::FadeColor( campaignNoticeUntil, gameLocal.time );
+	}
+	renderSystem->DrawBigStringExt( ( SCREEN_WIDTH - width ) / 2, y, text, color, true, font );
 	renderSystem->SetUseUIViewportFor2D( useViewport );
 }
 
@@ -317,6 +324,7 @@ idPlayerView::ClearEffects
 ==============
 */
 void idPlayerView::ClearEffects() {
+	campaignTint = { };
 	jkx::ClearBladeClash( );
 	FreeShieldShell( );
 	shieldHits[ 0 ].time = -1;
@@ -771,6 +779,29 @@ idPlayerView::SingleView
 ==================
 */
 
+static idCVar cg_viewsize( "cg_viewsize", "100", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+						   "Multiplayer scene size in percent", 30, 100 );
+
+static void TileClearMP( const renderView_t &view ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const idMaterial *tile = declManager->FindMaterial( gameLocal.gameTitle == jkx::GAME_JK3 ? "jk3/classic/backtile"
+																							 : "jk2/classic/backtile" );
+	const float		  s	   = renderSystem->GetScreenWidth( ) / ( 64.0f * SCREEN_WIDTH );
+	const float		  t	   = renderSystem->GetScreenHeight( ) / ( 64.0f * SCREEN_HEIGHT );
+	// Keep the texture anchored at the screen origin across all four strips.
+	const int right	 = view.x + view.width;
+	const int bottom = view.y + view.height;
+	renderSystem->SetColor( colorWhite );
+	renderSystem->DrawStretchPic( 0, 0, SCREEN_WIDTH, view.y, 0, 0, SCREEN_WIDTH * s, view.y * t, tile );
+	renderSystem->DrawStretchPic( 0, bottom, SCREEN_WIDTH, SCREEN_HEIGHT - bottom, 0, bottom * t, SCREEN_WIDTH * s,
+								  SCREEN_HEIGHT * t, tile );
+	renderSystem->DrawStretchPic( 0, view.y, view.x, view.height, 0, view.y * t, view.x * s, bottom * t, tile );
+	renderSystem->DrawStretchPic( right, view.y, SCREEN_WIDTH - right, view.height, right * s, view.y * t,
+								  SCREEN_WIDTH * s, bottom * t, tile );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
 void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, int renderFlags ) {
 	// normal rendering
 	if ( !view ) {
@@ -778,6 +809,20 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	const bool previousUIViewportMode = renderSystem->GetUseUIViewportFor2D();
+	rvGameState *match					= gameLocal.isMultiplayer ? gameLocal.mpGame.GetGameState( ) : NULL;
+	const bool	 intermission =
+		match && ( match->GetMPGameState( ) == GAMEREVIEW || match->GetMPGameState( ) == NEXTGAME );
+	const bool	 inset = match && !intermission && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+						 cg_viewsize.GetInteger( ) < 100 && !gameCameraRig.IsActive( );
+	renderView_t sized;
+	if ( inset ) {
+		sized		 = *view;
+		sized.width	 = jkx::ViewExtentMP( SCREEN_WIDTH, cg_viewsize.GetInteger( ) );
+		sized.height = jkx::ViewExtentMP( SCREEN_HEIGHT, cg_viewsize.GetInteger( ) );
+		sized.x		 = ( SCREEN_WIDTH - sized.width ) / 2;
+		sized.y		 = ( SCREEN_HEIGHT - sized.height ) / 2;
+		view		 = &sized;
+	}
 
 	if ( !( RF_GUI_ONLY & renderFlags ) && gameLocal.isClient && player &&
 		 player->IsType( jkxMultiplayerPlayer::Type ) &&
@@ -839,6 +884,9 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		return;
 	}
 
+	if ( inset ) {
+		TileClearMP( *view );
+	}
 	// CG_Draw2D leaves the returning HUD and zoom mask above the closing bars.
 	DrawCameraBarsSP( );
 
@@ -932,6 +980,18 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		jkxClassicHud::DrawPanelTurret( *panel );
 	}
 
+	if ( !intermission && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay && g_showHud.GetBool( ) &&
+		 !gameLocal.inCinematic && !gameLocal.GetCamera( ) && !player->GetPrivateCameraView( ) ) {
+		const bool thirdPerson = view->viewID != player->entityNumber + 1;
+		if ( gameLocal.isMultiplayer && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( player )->DrawScreenTintsMP( thirdPerson );
+		} else if ( jkx::AcademyForce( *player ) ) {
+			campaignTint.Draw( gameLocal.time, thirdPerson, jkx::ActiveRank( *player, jkx::campaignPower_t::Rage ) > 0,
+							   jkx::RageRecoveryActive( *player ),
+							   jkx::ActiveRank( *player, jkx::campaignPower_t::Absorb ) > 0,
+							   jkx::ActiveRank( *player, jkx::campaignPower_t::Protect ) > 0 );
+		}
+	}
 	if ( firstPersonEffects || thirdPersonHud ) {
 		if ( !gameLocal.isMultiplayer ) {
 			renderSystem->SetUseUIViewportFor2D( true );
@@ -1617,8 +1677,37 @@ void idPlayerView::DrawPausedScene( idUserInterface *hud, const renderView_t *vi
 	}
 }
 
+void idPlayerView::ExplosionEffects( float finish, float scale ) {
+	if ( jkx::ExplosionShake( gameLocal.GameVariant( ) ) ) {
+		// SEG_SHAKE already attenuates against the camera. Its time is an
+		// absolute deadline in seconds, unlike CGCam_Shake's duration.
+		ShakeLocalView( player->GetInstance( ), scale, SEC2MS( finish ) - gameLocal.time );
+	} else if ( !gameLocal.isMultiplayer ) {
+		SetShakeParms( finish, scale );
+	}
+}
+
+void idPlayerView::ShakeLocalView( int instance, float amplitude, int milliseconds ) {
+	idPlayer *view = gameLocal.GetLocalPlayer( );
+	if ( !view || milliseconds <= 0 || amplitude <= 0.0f || ScreenShakeScale( ) <= 0.0f ) {
+		return;
+	}
+	// Follow the owner of the actual rendered view, including spectators.
+	if ( gameLocal.isMultiplayer && view->spectating && view->spectator != view->entityNumber ) {
+		idEntity *follow =
+			view->spectator >= 0 && view->spectator < MAX_CLIENTS ? gameLocal.entities[ view->spectator ] : NULL;
+		if ( !follow || !follow->IsType( idPlayer::Type ) ) {
+			return;
+		}
+		view = static_cast<idPlayer *>( follow );
+	}
+	if ( view->GetInstance( ) == instance ) {
+		view->playerView.StartCameraShake( jkx::ShakeAmplitude( amplitude ) * ScreenShakeScale( ), milliseconds );
+	}
+}
+
 void idPlayerView::StartCameraShake( float amplitude, int milliseconds ) {
-	player->spawnArgs.SetFloat( "camera_shake_amplitude", Min( amplitude, 16.0f ) );
+	player->spawnArgs.SetFloat( "camera_shake_amplitude", jkx::ShakeAmplitude( amplitude ) );
 	player->spawnArgs.SetInt( "camera_shake_start", gameLocal.time );
 	player->spawnArgs.SetInt( "camera_shake_duration", milliseconds );
 }
@@ -1638,7 +1727,7 @@ bool idPlayerView::ApplyCameraShake( const renderView_t &source, renderView_t &d
 							   ? static_cast<idCameraView *>( camera )->ShakeFov( )
 							   : 90.0f;
 	}
-	const float strength  = amplitude * ( 1.0f - ( float( elapsed ) / duration ) * ( fov / 90.0f ) );
+	const float strength = jkx::ShakeStrength( amplitude, elapsed, duration, fov );
 	// A local sample keeps render-rate jitter out of the gameplay random stream.
 	idRandom2 random( static_cast<unsigned int>( source.time ) ^ static_cast<unsigned int>( start ) * 16777619u );
 	idVec3	  offset;

@@ -156,7 +156,7 @@ float idPlayer::MovementViewHeight( bool crouched ) {
 	return crouched ? pm_crouchviewheight.GetFloat( ) : pm_normalviewheight.GetFloat( );
 }
 
-static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend );
+static void SetPlayerTimeScale( idPlayer &player, float wheelBlend );
 
 static idCVar g_locationBasedDamage( "g_locationBasedDamage", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
 									 "Scale Academy multiplayer damage by hit region" );
@@ -940,6 +940,7 @@ nextWeaponCombo_t weaponComboChart[12] = {
 // RAVEN END
 
 #include "gamesys/WeaponWheelLegacy.inl"
+#include "jkx/sp/camera/TimeView.inl"
 #include "gamesys/WeaponWheel.inl"
 #include "QuickChat.inl"
 #include "gamesys/RetainedStatusBar.inl"
@@ -2600,6 +2601,9 @@ void idPlayer::Init( void ) {
 		spawnArgs.Delete( "leanofs" );
 		spawnArgs.Delete( "leanStopDebounceTime" );
 		spawnArgs.Delete( "leanDodgeUntil" );
+		spawnArgs.Delete( "matrixStart" );
+		spawnArgs.Delete( "speedViewUntil" );
+		spawnArgs.Delete( "speedViewActive" );
 	}
 	CancelEvents( &EV_Player_GuiltDeath );
 	spawnArgs.Delete( "guiltDeath" );
@@ -3429,6 +3433,9 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	if ( spawnArgs.FindKey( "matrixStart" ) && !gameLocal.isMultiplayer ) {
+		common->SetGameTimeScale( 1.0f );
+	}
 	playerView.FreeShieldShell( );
 	playerView.FreeGogglesLight( );
 	FreeJK2ForceLightning( );
@@ -18312,6 +18319,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
  			lastDmgTime = gameLocal.time;
 
 			if ( spImpulse && oldHealth > 0 ) {
+				jkx::PlayerDeathViewSP( *this, damageDefName );
 				jkx::DeathKnockback( *this, impulse );
 			}
 			jkx::deathReaction_t reaction;
@@ -18986,7 +18994,9 @@ void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bo
 		}
 		float pitchOffset = 0.0f;
 		if ( !gameLocal.isMultiplayer ) {
+			const float baseRange = range;
 			jkx::AttackViewSP( *this, range, angle, pitchOffset );
+			jkx::MatrixViewSP( *this, baseRange, range, angle, pitchOffset );
 		}
 		const int	elapsed = chaseTime < 0 ? -1 : gameLocal.time - chaseTime;
 		const float limit	= gameLocal.isMultiplayer && elapsed >= 0 ? 80.0f : 89.0f;
@@ -21414,6 +21424,7 @@ save format depend on a render-only cache and could blend across a restore.
 ===============
 */
 void idPlayer::ResetPresentationViewState( void ) {
+	speedViewTime			   = -1;
 	chaseTime				   = -1;
 	presentationViewTime = -1;
 	presentationCanInterpolate = false;
@@ -22061,6 +22072,11 @@ void idPlayer::CalculateRenderView( void ) {
 					}
 				}
 				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
+			} else if ( health <= 0 && !gameLocal.isMultiplayer && spawnArgs.FindKey( "matrixStart" ) ) {
+				OffsetThirdPersonView( 0.0f, pm_thirdPersonRange.GetFloat( ), pm_thirdPersonHeight.GetFloat( ), true,
+									   true );
+				chasing		= true;
+				altViewKind = PRESENTATION_ALT_VIEW_DEATH;
 			} else if ( health <= 0 && spawnArgs.GetBool( "guiltDeath" ) ) {
 				OffsetThirdPersonView( 180.0f, pm_thirdPersonRange.GetFloat( ), pm_thirdPersonHeight.GetFloat( ),
 									   true );
@@ -22125,6 +22141,10 @@ void idPlayer::CalculateRenderView( void ) {
 
 		// field of view
 		gameLocal.CalcFov( fov, renderView->fov_x, renderView->fov_y );
+	}
+
+	if ( !gameLocal.isMultiplayer && IsJK2ForceWorld( ) && gameLocal.GetLocalPlayer( ) == this ) {
+		SmoothSpeedViewSP( renderView->vieworg );
 	}
 
 	// openQ4: a playing camera rig films instead of this player's own view. Like a

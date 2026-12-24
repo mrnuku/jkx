@@ -3952,6 +3952,51 @@ bool jkxMultiplayerPlayer::CrosshairRayJK3MP( const renderView_t &view, idVec3 &
 	return true;
 }
 
+static void DrawStatusTint( float red, float green, float blue, float alpha ) {
+	if ( alpha <= 0.0f ) {
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	renderSystem->SetColor4( red, green, blue, alpha );
+	renderSystem->DrawStretchPic( 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0, 0, 1, 1,
+								  declManager->FindMaterial( "_white" ) );
+	renderSystem->SetColor4( 1, 1, 1, 1 );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+void jkx::viewTint_t::Draw( int now, bool thirdPerson, bool raging, bool recovering, bool absorbing, bool protecting,
+							bool carrying ) {
+	if ( now < time ) {
+		*this = viewTint_t( );
+	}
+	time = now;
+	float		red;
+	const float alpha = Rage( now, thirdPerson, raging, recovering, red );
+	const float grey  = red < 0.7f ? 0.2f : 0.0f;
+	DrawStatusTint( red, grey, grey, alpha );
+	DrawStatusTint( 0, 0, 0.7f, absorb.Update( now, absorbing, thirdPerson ) * 0.5f );
+	DrawStatusTint( 0, 0.7f, 0, protect.Update( now, protecting, thirdPerson ) * 0.5f );
+	DrawStatusTint( 0.7f, 0.7f, 0, ysalamiri.Update( now, carrying, thirdPerson ) * 0.5f );
+}
+
+void jkxMultiplayerPlayer::DrawScreenTintsMP( bool thirdPerson ) {
+	if ( spectating || tintLife != predicted.life ) {
+		screenTints = jkx::viewTint_t( );
+		tintLife	= predicted.life;
+	}
+	const mpGameState_t state =
+		gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+	if ( spectating || !g_showHud.GetBool( ) || disableHud || state == GAMEREVIEW || state == NEXTGAME ) {
+		return;
+	}
+	const int					now	  = gameLocal.time;
+	const jkx::enhancementMP_t &power = predicted.enhancement;
+	screenTints.Draw( now, thirdPerson, RageActiveMP( ), power.rageRecovery > now,
+					  power.absorbUntil > 0 && power.absorbUntil >= now,
+					  power.protectUntil > 0 && power.protectUntil >= now, HasYsalamiri( ) );
+}
+
 bool jkxMultiplayerPlayer::OperatingGun( ) const {
 	return UsingEmplaced( ) || jkxEWeb::Active( *this );
 }
@@ -5090,6 +5135,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
 	actionCameraTime = -1;
+	tintLife		 = -1;
 	pendingSaberFeedback.Clear( );
 	saberVictimSpawn = 0;
 	itemHeld		 = false;
