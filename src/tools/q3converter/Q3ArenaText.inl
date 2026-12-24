@@ -177,6 +177,16 @@ static bool ServerStringsJK3( assetSet_t &assets, idStr &defs ) {
 	return true;
 }
 
+static bool InterfaceCue( assetSet_t &assets, const assetReference_t &sample, const idStr &name, idStr &shaders ) {
+	const idStr path = name + ".wav";
+	if ( !ExportResolvedSound( assets, sample, "q3campaign/" + path ) ) {
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+	shaders += name + "\n{\nglobal\n" + path + "\n}\n";
+	return true;
+}
+
 static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 	const char *voice = outputNamespace.academy ? "protocol" : "mothma";
 	idStr		shaders;
@@ -194,12 +204,22 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 			return false;
 		}
 		const idStr name = "sound/" + title + ( cue ? va( "/interface/40mom%03d", cue ) : "/interface/talk" );
-		const idStr path = name + ".wav";
-		if ( !ExportResolvedSound( assets, sample, "q3campaign/" + path ) ) {
+		if ( !InterfaceCue( assets, sample, name, shaders ) ) {
 			return false;
 		}
-		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
-		shaders += name + "\n{\nglobal\n" + path + "\n}\n";
+	}
+	// Both main.menu and ingame.menu name WAVs while the shipped samples
+	// are MP3s. Outcast has no separate escape cue.
+	const char *const controls[] = { "menuroam", "button1", "esc" };
+	for ( const char *control : controls ) {
+		if ( !outputNamespace.academy && !idStr::Icmp( control, "esc" ) ) {
+			continue;
+		}
+		assetReference_t sample;
+		if ( !assets.Find( va( "sound/interface/%s.mp3", control ), sample ) ||
+			 !InterfaceCue( assets, sample, "sound/" + title + "/interface/" + control, shaders ) ) {
+			return false;
+		}
 	}
 	return WriteAsset( "sound/" + title + "_arena.sndshd", shaders.c_str( ), shaders.Length( ) );
 }

@@ -2,7 +2,16 @@
 
 namespace jkx {
 void ResetCommunicationsMP( );
+void CancelCommunicationsMP( );
 void DrawCommunicationsMP( );
+
+constexpr bool VoiceOutsideJK3MP( int x, int y ) {
+	return x < 10 || x >= 190 || y < 100 || y >= 360;
+}
+
+constexpr bool PromptSiegeClassJK3MP( bool shown, bool automatic, bool joined, bool covered ) {
+	return !shown && !automatic && joined && !covered;
+}
 
 constexpr int VoiceTitleJK3MP( int page ) {
 	return page == 0 ? 0 : page == 1 ? 8 : page == 2 ? 12 : page == 3 ? 17 : page == 4 ? 24 : page == 5 ? 30 : 35;

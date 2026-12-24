@@ -89,5 +89,9 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 		jkxClassicMatchHud::Text( SaberLabel( menu.rejected || !ready ? 24 : desc ), 320, 425, 580, gold, 1.15f );
 	}
 	renderSystem->SetColor( colorWhite );
+	if ( menu.pointer ) {
+		renderSystem->DrawStretchPic( menu.pointerX, menu.pointerY, 24, 24, 0, 0, 1, 1,
+									  declManager->FindMaterial( "jk3/classic/cursor1" ) );
+	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

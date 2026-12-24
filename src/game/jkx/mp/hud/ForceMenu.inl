@@ -41,6 +41,12 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, int power, float x, 
 #include "../../jk3sp/weapon/SaberMenuHud.inl"
 
 bool jkxClassicMatchHud::DrawForceMenu( ) {
+	if ( gameLocal.isMultiplayer && jkx::CurrentForceMenuMP( ) &&
+		 ( gameLocal.mpGame.GetCurrentMenu( ) || gameLocal.mpGame.RetainedMenuCovered( ) ||
+		   gameLocal.GetDemoState( ) == DEMO_PLAYING || gameLocal.isRepeater || jkx::SiegeJK3MP( ) ) ) {
+		jkx::CloseForceMenuMP( );
+		return false;
+	}
 	if ( DrawSaberMenuMP( ) ) {
 		return true;
 	}
@@ -109,6 +115,9 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		const float x		 = 320 + ( i ? 111 : -111 ) * unit;
 		ForcePanelMP( x - 102 * unit, 409, 204 * unit, 30, selected ? focus : idVec4( .07f, .15f, .22f, 1 ) );
 		Text( ForceLabelMP( academy, 21 + i ), x, 424, 188 * unit, selected ? gold : colorWhite, 1.1f );
+	}
+	if ( menu->pointer ) {
+		ForcePanelMP( menu->mouseX - 2, menu->mouseY - 2, 4, 4, colorWhite );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

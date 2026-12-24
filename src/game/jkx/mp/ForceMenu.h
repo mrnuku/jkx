@@ -23,6 +23,9 @@ struct forceMenu_t {
 	bool		   teams	 = false;
 	bool		   academy	 = false;
 	bool		   freeSaber = false;
+	bool		   pointer	 = false;
+	int			   mouseX	 = 320;
+	int			   mouseY	 = 240;
 
 	constexpr bool CanChangeSide( ) const {
 		return !teamForce;
@@ -66,12 +69,42 @@ struct forceMenu_t {
 		return delta > 0 && level < 3 && forcePowerCost[ power ][ level + 1 ] <= Remaining( );
 	}
 
-	constexpr void Move( int direction ) {
-		// UpdateForceUsed in both games always uses the server mastery rank.
-		selected = ( selected + Rows + direction ) % Rows;
-		if ( selected == Rank ) {
-			selected += direction;
+	constexpr bool Focusable( int row ) const {
+		// Rank belongs to the server. Disabled, hidden and opposing-alignment
+		// rows cannot receive focus. An unaffordable rank can still be inspected.
+		if ( row == Commit || row == Cancel || row == Side ) {
+			return row != Side || CanChangeSide( );
 		}
+		return row >= 0 && row < Rank && !Fixed( row ) &&
+			   ( !forcePowerSide[ row ] || forcePowerSide[ row ] == powers.side ) &&
+			   ( row < forceLoadout_t::SaberDefense || powers.level[ forceLoadout_t::SaberOffense ] );
+	}
+
+	constexpr void Move( int direction ) {
+		if ( !direction ) {
+			return;
+		}
+		do {
+			selected = ( selected + Rows + ( direction < 0 ? -1 : 1 ) ) % Rows;
+		} while ( !Focusable( selected ) );
+	}
+
+	constexpr int Hit( float unit ) const {
+		const float x = ( mouseX - 320 ) / unit;
+		if ( mouseY >= 409 && mouseY < 439 ) {
+			return x >= -213 && x < -9 ? Commit : x >= 9 && x < 213 ? Cancel : -1;
+		}
+		if ( mouseY >= 370 && mouseY < 398 && x >= -140 && x < 140 ) {
+			return CanChangeSide( ) ? Side : -1;
+		}
+		const int	column = x >= 4 ? 1 : 0;
+		const float offset = x + 266 - 270 * column;
+		const int	y	   = mouseY - 96;
+		if ( offset < 0 || offset >= 262 || y < 0 || y >= 279 || y % 31 >= 28 ) {
+			return -1;
+		}
+		const int row = column * 9 + y / 31;
+		return Focusable( row ) ? row : -1;
 	}
 
 	constexpr void Adjust( int delta ) {

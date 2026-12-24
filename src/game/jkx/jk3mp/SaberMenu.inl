@@ -20,7 +20,10 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 		CampaignSaberCommand( *player, args );
 		return;
 	}
-	if ( !player || !usercmdGen || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || jkx::SiegeJK3MP( ) ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !LoadoutAvailableMP( ) ) {
+		if ( editingSabers ) {
+			jkx::CloseForceMenuMP( );
+		}
 		return;
 	}
 	const char *action = args.Argv( 1 );

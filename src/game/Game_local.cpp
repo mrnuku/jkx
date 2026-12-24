@@ -4347,7 +4347,7 @@ void idGameLocal::MapShutdown( void ) {
 	// openQ4: a camera rig ends with its level, and puts its lens back
 	jkxSaberPreview::Clear( );
 	jkxClassicMatchHud::ClearModels( );
-	jkxCampaign::FreePortrait( );
+	jkxCampaign::Shutdown( );
 	gameCameraRig.MapShutdown();
 
 	// openQ4 (PAD-03): no aim assistance outlives the map
@@ -7217,12 +7217,21 @@ escReply_t idGameLocal::HandleESC( idUserInterface **gui ) {
 #endif
 //RAVEN END
 
+	if ( !isMultiplayer && cvarSystem->GetCVarBool( "ui_campaignMenu" ) && GetLocalPlayer( ) &&
+		 !GetLocalPlayer( )->objectiveSystemOpen && !jkx::CurrentForceMenuMP( ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "campaignMenuKey cancel" );
+		return ESC_IGNORE;
+	}
 	if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
-		jkx::ResetCommunicationsMP( );
+		jkx::CancelCommunicationsMP( );
 		return ESC_IGNORE;
 	}
 	if ( jkx::CurrentForceMenuMP( ) ) {
-		jkx::CloseForceMenuMP( );
+		if ( isMultiplayer ) {
+			jkx::CloseForceMenuMP( );
+		} else {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu escape" );
+		}
 		return ESC_IGNORE;
 	}
 	if ( isMultiplayer ) {
