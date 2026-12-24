@@ -57,6 +57,40 @@ static bool DeployableTexture( flybyMedia_t &media, const char *name, const char
 
 #include "Q3ArenaGear.inl"
 
+// CG_PlayerFlag uses a different scale from the standing pickup. Keep
+// Q4's joint and entity transforms orthonormal by scaling the MD3 frames.
+static bool ExportCarriedFlags( flybyMedia_t &media ) {
+	static const char *const skins[] = { "flag_post", "flag", "flag2" };
+	for ( const char *skin : skins ) {
+		if ( !DeployableTexture( media, skin, "models/map_objects/mp/" ) ) {
+			return false;
+		}
+		const idStr shader = media.root + "/" + skin;
+		media.materials += shader + "\n{\nnoShadows\ntwoSided\ndiffusemap textures/" + shader + ".jpg\n}\n";
+	}
+	const idStr pole = media.root + "/flag_post";
+	for ( int i = 0; i < 2; ++i ) {
+		const char		*file = i ? "/b_flag.md3" : "/r_flag.md3";
+		assetReference_t source;
+		idList<byte>	 bytes;
+		if ( !media.assets.Find( idStr( "models/flags" ) + file, source ) ||
+			 !media.assets.Read( source, bytes, 1024u * 1024u ) ||
+			 media.assets.Diagnostic( ).references > media.work ) {
+			return false;
+		}
+		media.work -= media.assets.Diagnostic( ).references;
+		const idStr			 cloth = media.root + "/" + skins[ i + 1 ];
+		idList<const char *> shaders;
+		shaders.Append( pole.c_str( ) );
+		shaders.Append( cloth.c_str( ) );
+		if ( !BindMd3Frames( bytes, shaders, 0.5f ) || !PublishSceneMedia( "models/" + media.root + file, bytes.Ptr( ),
+																		   bytes.Num( ), media.output, media.owned ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // CG_DrawPlayerShield reuses testboom, with the halfShieldShell material
 // replacing every surface. The two retail archives supply different models.
 static bool ExportHalfShield( flybyMedia_t &media ) {
@@ -231,7 +265,7 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 		 !media.Audio( "/damage", "sound/effects/bumpfield.mp3" ) || !media.Audio( "/expire", refs[ 6 ] ) ||
 		 !media.Image( "/spark", "gfx/misc/spark.jpg" ) || !media.Image( "/spark2", "gfx/misc/spark2.jpg" ) ||
 		 !media.Image( "/steam", "gfx/misc/steam.jpg" ) || !ExportSeekerSmoke( media ) ||
-		 !ExportShieldMaterials( media ) ) {
+		 !ExportShieldMaterials( media ) || !ExportCarriedFlags( media ) ) {
 		return false;
 	}
 	if ( academy && ( !ExportCloakCube( media ) || !media.Audio( "/jeton", "sound/chars/boba/jeton.wav" ) ||

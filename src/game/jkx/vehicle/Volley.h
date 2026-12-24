@@ -30,8 +30,20 @@ constexpr bool VehicleLockReadyJK3( int elapsed, int interval ) {
 	return elapsed >= 0 && ( !interval || elapsed >= 10 * ( interval / 16.0f ) );
 }
 
+constexpr float crosshairAccuracyJK3MP = 20000.0f;
+
+constexpr bool FighterCameraRayJK3MP( bool fighter, float range ) {
+	return fighter && range > crosshairAccuracyJK3MP;
+}
+
+constexpr float SightHeightJK3MP( bool walker, float height ) {
+	// CG_CalcVehicleMuzzlePoint aims the walker 48 below the top, measured
+	// from the original -24 player minimum rather than from the foot plane.
+	return walker ? height - 24 : 0;
+}
+
 constexpr bool CameraHitJK3MP( float fraction, float offset, float length, float best ) {
-	const float distance = fraction * 20000;
+	const float distance = fraction * crosshairAccuracyJK3MP;
 	return fraction < 1 && distance > offset + length * 0.5f + 200 && distance - offset < best;
 }
 

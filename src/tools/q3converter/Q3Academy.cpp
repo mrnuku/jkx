@@ -1254,6 +1254,16 @@ static bool BindExpressions( idStr &out, const idDict &library, bool speechBound
 	return true;
 }
 
+static bool BindWampaVictim( idStr &out, const idDict &library ) {
+	const char *const hanging[] = { "BOTH_GRABBED", "BOTH_HANG_IDLE", "BOTH_HANG_ATTACK", "BOTH_HANG_PAIN" };
+	for ( const char *clip : hanging ) {
+		if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "" ) {
@@ -1379,6 +1389,13 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
 			 ( hasFace && !BindExpressions( out, library, speechBound ) ) ||
 			 !BindCombatPoses( out, modelStart, library ) ) {
+			return false;
+		}
+		// Armored attack flags can also be used by a regular humanoid.
+		// Dedicated hazard and rocket rigs do not have these clips.
+		if ( library.FindKey( "BOTH_RELEASED" ) &&
+			 ( !BindClip( out, "BOTH_RELEASED", library.GetString( "BOTH_RELEASED" ) ) ||
+			   !BindWampaVictim( out, library ) ) ) {
 			return false;
 		}
 		out += "}\n";
@@ -1631,13 +1648,10 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		return false;
 	}
 	// Append after all existing aliases to preserve saved animation indices.
+	if ( !cinematic && !BindWampaVictim( out, library ) ) {
+		return false;
+	}
 	if ( !cinematic && ( family || actor == "jaden" ) ) {
-		const char *const hanging[] = { "BOTH_GRABBED", "BOTH_HANG_IDLE", "BOTH_HANG_ATTACK", "BOTH_HANG_PAIN" };
-		for ( const char *clip : hanging ) {
-			if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
-				return false;
-			}
-		}
 		// PM_AdjustAngleForWallRunUp can crest the wall or kick away from it.
 		// Only the backward exit asks G_CheckClampUcmd for a camera pullback.
 		const char *const wallExits[] = { "BOTH_FORCEWALLRUNFLIP_END", "BOTH_FORCEWALLRUNFLIP_ALT",

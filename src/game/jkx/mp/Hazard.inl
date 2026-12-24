@@ -49,6 +49,7 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 		mpMatchShiftTimeOrigin( grappleStart, deltaMsec );
 		mpMatchShiftOptionalDeadline( grappleUntil, deltaMsec );
 	}
+	mpMatchShiftOptionalDeadline( riderSolidUntil, deltaMsec );
 	const char *deadlines[] = { "privateDuelUntil", "privateDuelGestureUntil", "privateDuelCooldown", "jkKickUntil" };
 	for ( const char *key : deadlines ) {
 		int deadline = spawnArgs.GetInt( key );

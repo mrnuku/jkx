@@ -73,8 +73,15 @@ bool jkxMount::VehicleCameraTraceJK3MP( idActor &pilot, const idVec3 &end, float
 	if ( !ray.Normalize( ) ) {
 		return false;
 	}
-	gameLocal.TracePoint( this, hit, eye, eye + ray * 20000, CONTENTS_SOLID | CONTENTS_BODY, this );
+	gameLocal.TracePoint( this, hit, eye, eye + ray * jkx::crosshairAccuracyJK3MP, CONTENTS_SOLID | CONTENTS_BODY,
+						  this );
 	return jkx::CameraHitJK3MP( hit.fraction, ( eye - origin ).Length( ), spawnArgs.GetFloat( "veh_length" ), best );
+}
+
+void jkxMount::VehicleSightJK3MP( idVec3 &start, idVec3 &direction ) const {
+	start = physicsObj.GetOrigin( );
+	start.z += jkx::SightHeightJK3MP( ConfiguredWalker( ), spawnArgs.GetFloat( "veh_height" ) );
+	direction = viewAngles.ToForward( );
 }
 
 void jkxMount::VehicleAimJK3MP( idActor &pilot, bool correct, const idVec3 &muzzle, idVec3 &direction ) {
@@ -83,11 +90,10 @@ void jkxMount::VehicleAimJK3MP( idActor &pilot, bool correct, const idVec3 &muzz
 	const float	 distance = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" ) : 6000;
 	trace_t		 hit;
 	bool		 camera = false;
-	if ( pilot.IsType( idPlayer::Type ) && ( ConfiguredWalker( ) || ( Fighter( ) && distance > 20000 ) ) ) {
-		idVec3 start = origin;
-		if ( ConfiguredWalker( ) ) {
-			start.z += spawnArgs.GetFloat( "veh_height" ) - 24;
-		}
+	if ( pilot.IsType( idPlayer::Type ) &&
+		 ( ConfiguredWalker( ) || jkx::FighterCameraRayJK3MP( Fighter( ), distance ) ) ) {
+		idVec3 start;
+		VehicleSightJK3MP( start, axis );
 		const idVec3 end = start + axis * distance;
 		gameLocal.TracePoint( this, hit, start, end, CONTENTS_SOLID | CONTENTS_BODY, this );
 		if ( ConfiguredWalker( ) ) {

@@ -79,8 +79,9 @@ static int TrailDuration( idActor &actor, int index, int style, bool active, boo
 		return 0;
 	}
 	const char *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
-	// MonsterPoseJK3 owns the full-body animation while hanging.
-	if ( !arena && academy && actor.spawnArgs.FindKey( "monsterHolder" ) ) {
+	// Only the Wampa uses protected split channels. Other captors still
+	// own a full-body blend and must not expose stale saber trails.
+	if ( !arena && academy && actor.spawnArgs.FindKey( "monsterHolder" ) && idStr::Icmp( pose, "BOTH_HANG_ATTACK" ) ) {
 		pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( );
 	}
 	const bool	superBreak =

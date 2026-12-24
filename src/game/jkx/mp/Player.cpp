@@ -70,6 +70,7 @@
 #include "../jk3mp/ActionCamera.h"
 #include "../vehicle/Mount.h"
 #include "../jk3mp/vehicle/RiderWeapon.h"
+#include "../jk3mp/RiderPose.h"
 #include "vehicle/EmplacedPolicy.h"
 #include "PosedTrace.h"
 #include "SiegeBrush.h"
@@ -1149,7 +1150,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	invulnerableTimer		  = 0;
 	wasHidden				  = false;
 	trickFade.time			  = 0;
-	grappleUntil			  = 0;
+	if ( gameLocal.isServer || predictedKickMP || grappleLife < nextLife ) {
+		grappleUntil = 0;
+	}
 	predictedKickMP			  = false;
 	if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		jkx::ResetSpecialContactJK3( *this );
@@ -1826,7 +1829,10 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	if ( !wasDead && gameLocal.isServer ) {
 		duelDeathFrame = gameLocal.framenum;
 	}
-	grappleUntil	   = 0;
+	// A new life's reliable pose can precede the snapshot of this death.
+	if ( grappleLife <= predicted.life ) {
+		grappleUntil = 0;
+	}
 	if ( !wasDead && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		// player_die updates the item immediately, before an instant respawn
 		// can make its next think see a live carrier again.
@@ -4348,6 +4354,43 @@ static void EjectForceRiderJK3MP( jkxMultiplayerPlayer &target, bool grip, int r
 		// A blocked exit does not cancel the successful cast.
 		target.ExitVehicle( false );
 	}
+}
+
+bool jkxMultiplayerPlayer::RiderHullJK3MP( idEntity *mount, idClipModel &body, const idVec3 &position ) {
+	const bool riding =
+		mount && mount->IsType( jkxMount::Type ) && health > 0 && !spectating && GetGameTitle( ) == jkx::GAME_JK3;
+	const char *type	= riding ? mount->spawnArgs.GetString( "veh_type" ) : "";
+	const bool	exposed = riding && ( !idStr::Icmp( type, "VH_SPEEDER" ) || !idStr::Icmp( type, "VH_ANIMAL" ) );
+	if ( !exposed && !riderHull ) {
+		return riding;
+	}
+	// Native binding bypasses CheckDuck. Keep the standing hull available
+	// for each seat test even when the previous one disabled collision.
+	const float	   radius = exposed ? 16.0f : 15.0f;
+	const idBounds bounds( idVec3( -radius, -radius, 0 ), idVec3( radius, radius, MovementHullHeight( false ) ) );
+	if ( body.GetBounds( ) != bounds ) {
+		body.LoadModel( idTraceModel( bounds ), NULL );
+	}
+	bool blocked = false;
+	if ( exposed ) {
+		trace_t trace;
+		gameLocal.Translation( this, trace, position, position, &body, mat3_identity, MASK_PLAYERSOLID, mount, this );
+		blocked = trace.fraction < 1.0f;
+	}
+	riderHull		= exposed;
+	riderSolidUntil = jkx::RiderSolidDeadlineJK3MP( exposed, blocked, gameLocal.time, riderSolidUntil );
+	if ( riderSolidUntil ) {
+		if ( body.GetContents( ) ) {
+			riderContents = body.GetContents( );
+			body.SetContents( 0 );
+		}
+	} else if ( riderContents ) {
+		if ( !body.GetContents( ) && health > 0 && !spectating ) {
+			body.SetContents( riderContents );
+		}
+		riderContents = 0;
+	}
+	return riding;
 }
 
 bool jkxMultiplayerPlayer::RiderSeatJK3MP( ) const {

@@ -210,7 +210,8 @@ static void TestStaticModelPose( fixture_t fixture ) {
 		"{ classname worldspawn }\n"
 		"{ classname misc_model_static angles \"0 0 180\" angle -2 modelscale_vec \"2 3 4\" modelscale 5 zoffset 48 }\n"
 		"{ classname misc_model_static angle -2 angles \"7 8 9\" modelscale_vec \"2 3 4\" }\n"
-		"{ classname misc_model_static angles \"7 8 9\" angle 0 }\n";
+		"{ classname misc_model_static angles \"7 8 9\" angle 0 }\n"
+		"{ classname misc_model_static modelscale_vec \"0 2 0\" modelscale 0 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -238,6 +239,10 @@ static void TestStaticModelPose( fixture_t fixture ) {
 				   third.placedAngles[ 1 ] == ( academy && !arena ? 0 : 8 ) &&
 				   third.placedAngles[ 2 ] == ( academy && !arena ? 0 : 9 ),
 			   "static zero yaw override" );
+		mapScriptRunner_t fourth = { };
+		Check( ReadPlacedTransform( entities, 4, fourth, academy, arena ) && fourth.placedScale[ 0 ] == 1 &&
+				   fourth.placedScale[ 1 ] == 2 && fourth.placedScale[ 2 ] == 1,
+			   "zero scale components leave the corresponding model axes unchanged" );
 	}
 }
 

@@ -429,7 +429,7 @@ static bool UpdatePairMP( jkxMultiplayerPlayer &actor ) {
 		peer && peer->IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( peer ) : NULL;
 	idVec3 dir = other ? other->GetPhysics( )->GetOrigin( ) - actor.GetPhysics( )->GetOrigin( ) : vec3_origin;
 	if ( !other || ContactPeer( *other, victim ? "jkPairTarget" : "jkPairOwner" ) != &actor ||
-		 !actor.GrapplePoseMP( ) || !other->GrapplePoseMP( ) || !GrappleHeightJK3( true, dir.z ) ||
+		 !actor.GrappleChannelsMP( ) || !other->GrappleChannelsMP( ) || !GrappleHeightJK3( true, dir.z ) ||
 		 dir.LengthSqr( ) > 64 * 64 ) {
 		ClearPair( actor );
 		if ( remaining > 100 ) {

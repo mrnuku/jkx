@@ -16,6 +16,32 @@ int jkxMultiplayerPlayer::GrappleUntilMP( ) const {
 	return now >= grappleStart && now < grappleUntil ? grappleUntil : 0;
 }
 
+bool jkxMultiplayerPlayer::GrappleHoldMP( int &start ) {
+	const int now = GestureTime( );
+	if ( health <= 0 || spectating ||
+		 !jkx::GrappleHoldJK3MP( grapplePose, grappleLife, predicted.life, grappleStart, grappleUntil, now ) ) {
+		return false;
+	}
+	// Both channels must resume at the same beat on a delayed first event.
+	grappleSubmitted = true;
+	start			 = gameLocal.time - ( now - grappleStart );
+	return true;
+}
+
+bool jkxMultiplayerPlayer::GrappleChannelsMP( ) {
+	if ( !GrappleUntilMP( ) || grapplePose >= 6 ) {
+		return false;
+	}
+	// Contact runs before UpdateAnimState. Either partner may have already
+	// thought this frame, so wait for the first submission of this request.
+	if ( !grappleSubmitted ) {
+		return true;
+	}
+	const int anim = animator.GetAnim( grappleClipsMP[ grapplePose ] );
+	return anim && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == anim &&
+		   animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == anim;
+}
+
 const char *jkxMultiplayerPlayer::GrapplePoseMP( ) const {
 	if ( !GrappleUntilMP( ) ) {
 		return NULL;
@@ -83,6 +109,7 @@ bool jkxMultiplayerPlayer::SetGrapplePoseMP( const char *clip, int extraTime ) {
 		weapon->nextAttackTime = gameLocal.time + duration;
 	}
 	grappleLife	 = predicted.life;
+	grappleSubmitted = false;
 	grapplePose	 = pose;
 	grappleStart = gameLocal.time;
 	grappleUntil = grappleStart + duration;

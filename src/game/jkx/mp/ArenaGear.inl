@@ -19,6 +19,7 @@ static void ShowGearMP( int &handle, renderEntity_t &model ) {
 }
 
 void jkxMultiplayerPlayer::ClearGearMP( ) {
+	FreeGearMP( carriedFlag );
 	for ( int &handle : gearHandles ) {
 		FreeGearMP( handle );
 	}
@@ -89,6 +90,15 @@ static void GearWeaponShockMP( rvViewWeapon &gun, bool active ) {
 	gun.UpdateVisuals( );
 }
 
+idRenderModel *jkxMultiplayerPlayer::CarriedFlagModelMP( int powerup ) {
+	if ( GetAnimator( )->GetJointHandle( "lower_lumbar" ) == INVALID_JOINT ) {
+		return NULL;
+	}
+	const char *root = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2";
+	return renderModelManager->CheckModel(
+		va( "models/%s/deployables/%s_flag.md3", root, powerup == POWERUP_CTF_MARINEFLAG ? "r" : "b" ) );
+}
+
 void jkxMultiplayerPlayer::PresentGearMP( ) {
 	if ( !gameLocal.isNewFrame ) {
 		return;
@@ -118,6 +128,29 @@ void jkxMultiplayerPlayer::PresentGearMP( ) {
 	if ( !body || !body->hModel ) {
 		ClearGearMP( );
 		return;
+	}
+	const jointHandle_t spine = red || blue ? GetAnimator( )->GetJointHandle( "lower_lumbar" ) : INVALID_JOINT;
+	renderEntity_t		flag  = { };
+	if ( spine != INVALID_JOINT && body->joints && spine < body->numJoints ) {
+		flag.hModel = CarriedFlagModelMP( red ? POWERUP_CTF_MARINEFLAG : POWERUP_CTF_STROGGFLAG );
+	}
+	if ( flag.hModel ) {
+		// CG_PlayerFlag offsets right relative to the carrier, but takes
+		// the pole's yaw from the animated lumbar bolt's positive X axis.
+		const idMat3   lumbar = body->joints[ spine ].ToMat3( ) * body->axis;
+		const idAngles tilt( jkx::CarriedFlagPitchMP( viewAngles.pitch ), lumbar[ 0 ].ToYaw( ) + 270,
+							 viewAngles.roll + 20 );
+		flag.origin = body->origin + body->joints[ spine ].ToVec3( ) * body->axis;
+		flag.origin.z -= 12;
+		flag.origin -= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( )[ 1 ] * 8;
+		flag.axis = tilt.ToMat3( );
+		flag.origin += flag.axis[ 0 ] * 24;
+		flag.entityNum				 = entityNumber;
+		flag.suppressSurfaceInViewID = body->suppressSurfaceInViewID;
+		flag.suppressShadowInViewID	 = body->suppressShadowInViewID;
+		ShowGearMP( carriedFlag, flag );
+	} else {
+		FreeGearMP( carriedFlag );
 	}
 	idVec3 origin = body->origin;
 	origin.z += GetPhysics( )->GetBounds( )[ 0 ].z + 24;
