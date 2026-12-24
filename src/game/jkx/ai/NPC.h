@@ -42,6 +42,7 @@ class jkxNPC : public idAI {
 public:
 	static void CheckVictoryScript( idEntity *attacker, idActor &victim );
 	int ScriptGaitFlags( ) const;
+	void ScalePresentationSP( renderEntity_t &model, const idVec3 &scale );
 
 	bool ScriptIgnoresObstacles( ) const {
 		return move.fl.ignoreObstacles;
@@ -61,7 +62,15 @@ public:
 	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss = false );
 	bool DeflectHiltJK3MP( idActor &defender );
 	bool SameSideJK3MP( const idEntity &other ) const;
-	void ApplyThrowJK3MP( int hold, bool fall );
+	void ApplyThrowJK3MP( int hold, bool fall, int grappleHold = 0 );
+	bool SetGrapplePoseMP( const char *clip, int extraTime );
+	bool GrappleChannelsMP( );
+	void FaceGrapplerMP( const idAngles &angles );
+	void RestoreGrappleMP( int remaining );
+
+	int GrappleUntilMP( ) const {
+		return grappleUntilJK3MP;
+	}
 	void SaberClash( const idVec3 &point, jkxNPC &other );
 	void SetLockPoseJK3MP( int clip, int from, int frame, int start );
 	void ApplyLockPoseJK3MP( );
@@ -360,6 +369,7 @@ protected:
 	bool JediDetachHiltJK3MP( const idVec3 &base, const idVec3 &velocity, const idAngles &angles );
 	bool JediRecoverHiltJK3MP( );
 	bool JediLockedJK3MP( ) const;
+	void UpdateFlightGuardJK3MP( );
 	void SendJediFlightJK3MP( int client ) const;
 	bool ReceiveJediFlightJK3MP( int time, const idBitMsg &msg );
 	void JediFlightDamageJK3MP( int direct, float distance );
@@ -418,6 +428,9 @@ protected:
 	bool CheckClassicEnemyJK3MP( );
 	bool SpotWouldTelefragJK3MP( );
 	int firstThinkJK3MP = 0;
+	int					  grappleUntilJK3MP	   = 0;
+	int					  grappleStartJK3MP	   = 0;
+	int					  grappleAnimJK3MP	   = 0;
 	int					  nextSenseJK3MP	   = 0;
 	int					  lookForNewEnemyJK3MP = 0;
 	int					  idleNoiseJK3MP	   = 0;
@@ -543,6 +556,7 @@ protected:
 	bool EnsureWeaponAttachment( const char *attackName );
 
 private:
+	idList<idJointMat> scaledJointsSP;
 	static void ThrowKnockdown( idActor &caster, idActor &receiver, bool pull, bool strong );
 	bool BeginFall( int fall, bool thrown );
 	jkxWeaponPresentation weaponPresentation;

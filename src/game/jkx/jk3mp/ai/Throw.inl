@@ -6,12 +6,14 @@
 // snapshot packs knockdown and its get-up variants into a separate enum.
 static constexpr int handKnockdownJK3MP = 8;
 
-void jkxNPC::ApplyThrowJK3MP( int hold, bool fall ) {
+void jkxNPC::ApplyThrowJK3MP( int hold, bool fall, int grappleHold ) {
 	if ( !gameLocal.isServer || !gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 ) {
 		return;
 	}
 	throwUntilJK3MP = jkx::ThrowDeadlineJK3MP( gameLocal.time, throwUntilJK3MP, hold );
-	if ( !fall || !jkx::ArenaKnockDownableJK3MP( *this ) ) {
+	// The grab punch directly assigns HANDEXTEND_KNOCKDOWN, bypassing
+	// the Force-specific defense roll and its shorter prone interval.
+	if ( !fall || ( !grappleHold && !jkx::ArenaKnockDownableJK3MP( *this ) ) ) {
 		return;
 	}
 	getupUntilJK3MP = 0;
@@ -34,7 +36,7 @@ void jkxNPC::ApplyThrowJK3MP( int hold, bool fall ) {
 	spawnArgs.SetInt( "weaponUntil", 0 );
 	spawnArgs.SetInt( "forceHandExtend", handKnockdownJK3MP );
 	spawnArgs.SetInt( "forceDodgeAnim", 0 );
-	spawnArgs.SetInt( "forceHandExtendTime", gameLocal.time + 1100 );
+	spawnArgs.SetInt( "forceHandExtendTime", gameLocal.time + ( grappleHold ? grappleHold : 1100 ) );
 	spawnArgs.SetBool( "quickerGetup", false );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_NPC_KNOCKDOWN entity=%d time=%d hold=%d until=%d\n", entityNumber, gameLocal.time, hold,

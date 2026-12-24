@@ -97,6 +97,16 @@ constexpr bool GrappleHeightJK3( bool multiplayer, float dz ) {
 	return multiplayer ? dz > -4 && dz < 4 : dz >= -8 && dz <= 8;
 }
 
+// G_CanBeEnemy checks private duels before team mode. OnSameTeam never
+// groups a player with a nonvehicle NPC, even if their factions agree.
+constexpr bool GrappleEnemyMP( bool npc, bool isolated, bool teams, bool sameTeam, bool friendlyFire ) {
+	return !isolated && ( npc || !teams || !sameTeam || friendlyFire );
+}
+
+constexpr bool GrapplePairIntactMP( bool mutual, bool bothHeld, float dz, float distanceSquared ) {
+	return mutual && bothHeld && GrappleHeightJK3( true, dz ) && distanceSquared <= 64 * 64;
+}
+
 constexpr int GrappleBeatMP( int pair, int stage, int remaining ) {
 	if ( stage < 0 || stage > 2 || remaining <= 0 ) {
 		return 0;

@@ -1,4 +1,5 @@
 #include "ArenaGear.h"
+#include "Orbit.h"
 #include "../weapon/SaberWrist.h"
 #include "../jk3mp/Refraction.h"
 
@@ -20,6 +21,13 @@ static void ShowGearMP( int &handle, renderEntity_t &model ) {
 
 void jkxMultiplayerPlayer::ClearGearMP( ) {
 	FreeGearMP( carriedFlag );
+	const bool hadOrbit = orbitHandles[ 0 ] >= 0;
+	for ( int &handle : orbitHandles ) {
+		FreeGearMP( handle );
+	}
+	if ( hadOrbit && d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ORBIT event=clear slot=%d\n", entityNumber );
+	}
 	for ( int &handle : gearHandles ) {
 		FreeGearMP( handle );
 	}
@@ -99,6 +107,68 @@ idRenderModel *jkxMultiplayerPlayer::CarriedFlagModelMP( int powerup ) {
 		va( "models/%s/deployables/%s_flag.md3", root, powerup == POWERUP_CTF_MARINEFLAG ? "r" : "b" ) );
 }
 
+static bool OrbitHolocronMP( int &modelHandle, int &glowHandle, int slot, int power, const char *root,
+							 const idVec3 &center, const renderEntity_t &body, const renderView_t *view ) {
+	renderEntity_t model = { };
+	if ( power >= 0 ) {
+		model.hModel = renderModelManager->CheckModel( va( "models/%s/deployables/orbit%d.md3", root, power ) );
+	}
+	if ( !model.hModel ) {
+		const bool removed = modelHandle >= 0;
+		FreeGearMP( modelHandle );
+		FreeGearMP( glowHandle );
+		return removed;
+	}
+	const renderEntity_t *previous = modelHandle >= 0 ? gameRenderWorld->GetRenderEntity( modelHandle ) : NULL;
+	const bool			  changed  = !previous || previous->hModel != model.hModel;
+	// CG_Player uses two inclined paths and a faster horizontal one.
+	// The phase repeats the end sample at the beginning of each cycle.
+	const float phase = jkx::OrbitPhaseMP( gameLocal.time, slot ) * idMath::TWO_PI / 255.0f;
+	const float angle = phase + ( slot == 0 ? 0 : slot == 1 ? idMath::PI : idMath::HALF_PI );
+	const float s	  = idMath::Sin( angle );
+	const float c	  = idMath::Cos( angle );
+	model.origin	  = center + idVec3( 0, 0, 8 );
+	if ( slot == 0 ) {
+		model.origin += idVec3( c, s, c ) * 20;
+		model.axis = idAngles( s * 30, RAD2DEG( angle ) + 90, 0 ).ToMat3( );
+	} else if ( slot == 1 ) {
+		model.origin += idVec3( s, c, c ) * 20;
+		model.axis = idAngles( s * 30, 360 - RAD2DEG( angle ), 0 ).ToMat3( );
+	} else {
+		model.origin += idVec3( s, c, 0 ) * 20;
+		model.axis[ 1 ].Set( s, c, 0 );
+		model.axis[ 2 ].Set( 0, 0, 1 );
+		model.axis[ 0 ] = model.axis[ 1 ].Cross( model.axis[ 2 ] );
+	}
+	model.entityNum				  = body.entityNum;
+	model.suppressSurfaceInViewID = body.suppressSurfaceInViewID;
+	model.noShadow				  = true;
+	ShowGearMP( modelHandle, model );
+
+	const int	   channels		 = jkx::OrbitGlowMP( power );
+	const float	   pulse		 = idMath::Sin( gameLocal.time * 0.004f ) * 0.08f + 0.1f;
+	renderEntity_t glow			 = { };
+	glow.hModel					 = renderModelManager->FindModel( "_sprite" );
+	glow.customShader			 = declManager->FindMaterial( va( "%s/deployables/orbit", root ) );
+	glow.entityNum				 = body.entityNum;
+	glow.suppressSurfaceInViewID = body.suppressSurfaceInViewID;
+	glow.noShadow				 = true;
+	glow.axis					 = view ? view->viewaxis : mat3_identity;
+	// Retail places the glow 18 units up the half-sized axis. The mesh
+	// is pre-scaled here, so the unit basis needs just nine.
+	glow.origin = model.origin + model.axis[ 2 ] * 9;
+	for ( int i = 0; i < 3; ++i ) {
+		glow.shaderParms[ i ] = ( channels & ( 1 << i ) ) ? 1 : 0;
+	}
+	// FX_USE_ALPHA writes alpha independently of the additive RGB layers.
+	const float alpha							 = pulse * 12 * ( channels == 1 ? 3.0f : channels == 6 ? 0.5f : 1.5f );
+	glow.shaderParms[ SHADERPARM_ALPHA ]		 = idMath::ClampFloat( 0, 1, alpha );
+	glow.shaderParms[ SHADERPARM_SPRITE_WIDTH ]	 = pulse * 120;
+	glow.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = pulse * 120;
+	ShowGearMP( glowHandle, glow );
+	return changed;
+}
+
 void jkxMultiplayerPlayer::PresentGearMP( ) {
 	if ( !gameLocal.isNewFrame ) {
 		return;
@@ -117,10 +187,12 @@ void jkxMultiplayerPlayer::PresentGearMP( ) {
 	const bool red		  = PowerUpActive( POWERUP_CTF_MARINEFLAG );
 	const bool blue		  = PowerUpActive( POWERUP_CTF_STROGGFLAG );
 	const bool neutral	  = PowerUpActive( POWERUP_CTF_ONEFLAG );
+	const int  held		  = holocronBits && jkx::HolocronMP( ) ? holocronBits : 0;
 	idPlayer  *viewer	  = gameLocal.GetLocalPlayer( );
 	const int  handle	  = GetModelDefHandle( );
 	if ( !viewer || viewer->GetInstance( ) != GetInstance( ) || fl.networkStale || health <= 0 || spectating ||
-		 IsHidden( ) || wasHidden || Cloaked( ) || handle < 0 || !( pack || effects || red || blue || neutral ) ) {
+		 IsHidden( ) || wasHidden || Cloaked( ) || handle < 0 ||
+		 !( pack || effects || red || blue || neutral || held ) ) {
 		ClearGearMP( );
 		return;
 	}
@@ -154,6 +226,23 @@ void jkxMultiplayerPlayer::PresentGearMP( ) {
 	}
 	idVec3 origin = body->origin;
 	origin.z += GetPhysics( )->GetBounds( )[ 0 ].z + 24;
+	bool orbitChanged = false;
+	int	 submitted	  = 0;
+	if ( held || orbitHandles[ 0 ] >= 0 || orbitHandles[ 2 ] >= 0 || orbitHandles[ 4 ] >= 0 ) {
+		for ( int slot = 0; slot < 3; ++slot ) {
+			const int power = jkx::OrbitPowerMP( held, slot );
+			orbitChanged |= OrbitHolocronMP( orbitHandles[ slot * 2 ], orbitHandles[ slot * 2 + 1 ], slot, power,
+											 academy ? "jk3" : "jk2", origin, *body, viewer->GetRenderView( ) );
+			if ( power >= 0 && orbitHandles[ slot * 2 ] >= 0 && orbitHandles[ slot * 2 + 1 ] >= 0 ) {
+				submitted |= 1 << power;
+			}
+		}
+	}
+	if ( orbitChanged && d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ORBIT event=%s slot=%d held=%d submitted=%d suppress=%d viewer=%d\n",
+						  submitted ? "show" : "clear", entityNumber, held, submitted, body->suppressSurfaceInViewID,
+						  viewer->entityNumber );
+	}
 	if ( red || blue || neutral ) {
 		idRandom	  random( gameLocal.framenum ^ ( entityNumber << 8 ) );
 		const float	  radius = 200 + random.RandomInt( 32 );

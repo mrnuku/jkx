@@ -91,6 +91,71 @@ static bool ExportCarriedFlags( flybyMedia_t &media ) {
 	return true;
 }
 
+// CG_Player registers held holocrons by power, independently of the map's
+// pickups. The pull MD3 uses the push material even in the Outcast archive.
+static bool ExportOrbitModels( flybyMedia_t &media ) {
+	idStrList surfaces;
+	for ( int power = 0; power < 18; ++power ) {
+		arenaRelic_t	 relic;
+		assetReference_t source;
+		idList<byte>	 bytes;
+		if ( !ArenaRelic( outputNamespace.academy, false, power, 0, 0, NULL, relic ) ||
+			 !media.assets.Find( relic.model, source ) || !media.assets.Read( source, bytes, 1024u * 1024u ) ||
+			 media.assets.Diagnostic( ).references > media.work ) {
+			return false;
+		}
+		media.work -= media.assets.Diagnostic( ).references;
+		idList<surfaceMesh_t> meshes;
+		bspSettings_t		  limits;
+		limits.maximumReferences = media.work;
+		int frames				 = 0;
+		if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes, &frames ) || meshes.Num( ) != 1 ) {
+			return false;
+		}
+		char normalized[ 512 ];
+		if ( !archiveView_t::Normalize( meshes[ 0 ].shader.name, normalized ) ) {
+			return false;
+		}
+		idStr skin;
+		idStr( normalized ).ExtractFileBase( skin );
+		const idStr shader = media.root + "/" + skin;
+		if ( surfaces.FindIndex( skin ) < 0 ) {
+			if ( !DeployableTexture( media, skin, "models/map_objects/mp/" ) ||
+				 !DeployableTexture( media, skin + "_glow", "models/map_objects/mp/" ) ) {
+				return false;
+			}
+			surfaces.Append( skin );
+			media.materials += shader + "\n{\nnoShadows\ndiffusemap textures/" + shader +
+							   ".jpg\n{\nblend add\nmap textures/" + shader + "_glow.jpg\n}\n}\n";
+		}
+		idList<const char *> shaders;
+		shaders.Append( shader.c_str( ) );
+		// Native runtime spawns need the full-size pickup even on maps
+		// that did not have this power in their authored entity list.
+		const idStr pickup = va( "models/%s/pickup%d.md3", media.root.c_str( ), power );
+		if ( !BindMd3Frames( bytes, shaders ) ||
+			 !PublishSceneMedia( pickup, bytes.Ptr( ), bytes.Num( ), media.output, media.owned ) ) {
+			return false;
+		}
+		const idStr model = va( "models/%s/orbit%d.md3", media.root.c_str( ), power );
+		if ( !BindMd3Frames( bytes, shaders, 0.5f ) ||
+			 !PublishSceneMedia( model, bytes.Ptr( ), bytes.Num( ), media.output, media.owned ) ) {
+			return false;
+		}
+	}
+	static const char *const colors[] = { "red_glow2", "green_glow2", "blue_glow2" };
+	media.materials += media.root + "/orbit\n{\nnoShadows\ntwoSided\ntranslucent\n";
+	for ( int channel = 0; channel < 3; ++channel ) {
+		if ( !DeployableTexture( media, colors[ channel ], "gfx/effects/sabers/" ) ) {
+			return false;
+		}
+		media.materials += va( "{\nif ( parm%d != 0 )\nblend add\nmap textures/%s/%s.jpg\n}\n", channel,
+							   media.root.c_str( ), colors[ channel ] );
+	}
+	media.materials += "}\n";
+	return true;
+}
+
 // CG_DrawPlayerShield reuses testboom, with the halfShieldShell material
 // replacing every surface. The two retail archives supply different models.
 static bool ExportHalfShield( flybyMedia_t &media ) {
@@ -265,7 +330,7 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 		 !media.Audio( "/damage", "sound/effects/bumpfield.mp3" ) || !media.Audio( "/expire", refs[ 6 ] ) ||
 		 !media.Image( "/spark", "gfx/misc/spark.jpg" ) || !media.Image( "/spark2", "gfx/misc/spark2.jpg" ) ||
 		 !media.Image( "/steam", "gfx/misc/steam.jpg" ) || !ExportSeekerSmoke( media ) ||
-		 !ExportShieldMaterials( media ) || !ExportCarriedFlags( media ) ) {
+		 !ExportShieldMaterials( media ) || !ExportCarriedFlags( media ) || !ExportOrbitModels( media ) ) {
 		return false;
 	}
 	if ( academy && ( !ExportCloakCube( media ) || !media.Audio( "/jeton", "sound/chars/boba/jeton.wav" ) ||
