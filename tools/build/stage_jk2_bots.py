@@ -92,7 +92,8 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     previous = publish_arena_sound_file(installed, receipt, title, "deployables") if receipt.exists() else {}
     model = f"models/{title}/deployables/testboom.md3"
     gear = ["def/jk3mp_jetpack.def", "models/jk3/deployables/jetpack.md5mesh"] if title == "jk3" else []
-    if {model, f"textures/{title}/deployables/boonshell.jpg", *gear} <= previous.keys():
+    cues = [f"sound/{title}/deployables/{cue}.wav" for cue in ("medpac", "seeker")]
+    if {model, f"textures/{title}/deployables/boonshell.jpg", *gear, *cues} <= previous.keys():
         return
     label = f"{title}-deployables"
     for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
@@ -262,6 +263,18 @@ def main():
             ["textures/jkx/gfx/2d/net.jpg"], [f"textures/{title}/classic/net.jpg"]):
         raise ValueError(f"Invalid {game_name} connection icon")
     files.update((disconnect, Path("jkx") / images[0]))
+    enlightenment = disconnect.with_name("enlightenment.mtr")
+    material = generated(enlightenment).read_text(encoding="ascii")
+    images = re.findall(r"^map (\S+)$", material, re.M)
+    if len(images) != 2:
+        raise ValueError(f"Incomplete {game_name} enlightenment art")
+    for side, image in zip(("light", "dark"), images):
+        leaf = f"mp_{side}_enlight_disable"
+        if (f"{title}/classic/{leaf}\n" not in material or image not in
+                (f"textures/jkx/gfx/misc/{leaf}.jpg", f"textures/{title}/classic/{leaf}.jpg")):
+            raise ValueError(f"Invalid {game_name} {side} enlightenment art")
+        files.add(Path("jkx") / image)
+    files.add(enlightenment)
     extra = []
     if academy:
         players = Path("jkx/def/jk3mp_players.def")

@@ -3,6 +3,7 @@
 #include "MissileBounce.h"
 #include "ImpactMark.h"
 #include "WeaponFire.h"
+#include "PickupSelection.h"
 #include "Bryar.h"
 #include "Bowcaster.h"
 #include "BoltProjectile.h"
@@ -26,8 +27,8 @@
 #include "../mp/Charge.h"
 #include "ArsenalPickupPolicy.h"
 
-static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
-							 "Outcast empty-weapon selection. 1 skips explosives." );
+static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER | CVAR_USERINFO,
+							 "Weapon pickup selection. 0 off, 1 safe, 2 best. 1 also skips explosives on empty." );
 
 // Shared player and NPC firing. Keep definition identities separate from inventory order.
 namespace {
@@ -717,6 +718,12 @@ static int WeaponNumberSP( idPlayer &player, int slot, bool academy ) {
 	const char		   *name   = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
 	const jkx::weapon_t weapon = *name ? jkxWeaponFire::FromDefinition( name ) : jkx::CampaignWeapon( slot, academy );
 	return academy ? jkx::WeaponNumberJK3( weapon ) : int( weapon );
+}
+
+bool jkxWeaponFire::AutoSelectSP( idPlayer &player, int held, int picked ) {
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	return jkx::AutoSelectPickup( cg_autoswitch.GetInteger( ), WeaponNumberSP( player, held, academy ),
+								  WeaponNumberSP( player, picked, academy ), false, academy );
 }
 
 int jkxWeaponFire::RetailWeaponSlotSP( idPlayer &player, int number ) {

@@ -18,6 +18,9 @@
 #include "jkx/sp/camera/Skip.h"
 #include "jkx/gamesys/ClientFrame.h"
 #include "jkx/sp/Inventory.h"
+#include "jkx/sp/ItemFeedback.h"
+#include "jkx/weapon/PickupSelection.h"
+#include "jkx/mp/ItemDefinitions.h"
 #include "jkx/sp/ClassDamage.h"
 #include "jkx/sp/Look.h"
 #include "jkx/entity/HealthPickup.h"
@@ -8698,7 +8701,7 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 		// RAVEN END
 	}
 
-	if ( holdable ) {
+	if ( holdable || ( campaign && ( *security || jkx::GoodieKey( *item ) ) ) ) {
 		jkx::SelectHoldableSP( *this, 0 );
 	}
 	if ( updateHud && hud ) {
@@ -9176,7 +9179,16 @@ over only from the gauntlet, the machinegun or an empty weapon. A ui_weaponOrder
 then lets the switch through only upward in the player's order (MP-15).
 ===============
 */
+static int SetWeaponSelectTime( idPlayer &player );
+
 bool idPlayer::AutoSwitchOnPickup( int held, int picked ) {
+	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
+		if ( !jkxWeaponFire::AutoSelectSP( *this, currentWeapon, picked ) ) {
+			return false;
+		}
+		weaponSwitchTime = SetWeaponSelectTime( *this );
+		return true;
+	}
 	const idDict *userInfo = GetUserInfo();
 	const int mode = userInfo ? userInfo->GetInt( "ui_autoSwitch" ) : MP_AUTO_SWITCH_NEVER;
 	if ( mode <= MP_AUTO_SWITCH_NEVER ) {
@@ -9268,6 +9280,22 @@ static int SetWeaponSelectTime( idPlayer &player ) {
 	return selected + WEAPON_SWITCH_DELAY;
 }
 
+// MP snapshots own the selected slot. Evaluate the picking client's
+// preference on the grant, so an unconfirmed touch cannot switch weapons.
+void idPlayer::SelectPickupMP( int slot ) {
+	const bool				   academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const jkx::arenaItemDef_t *held	   = jkx::FindWeaponForSlotMP( currentWeapon, academy );
+	const jkx::arenaItemDef_t *picked  = jkx::FindWeaponForSlotMP( slot, academy );
+	if ( !picked || !gameLocal.isServer || !IsType( jkxMultiplayerPlayer::Type ) || IsBot( ) ) {
+		return;
+	}
+	const idDict *info = GetUserInfo( );
+	if ( info && jkx::AutoSelectPickup( info->GetInt( "cg_autoswitch", "1" ), held ? held->tag[ academy ] : 0,
+										picked->tag[ academy ], true, academy ) ) {
+		SelectWeapon( slot, false );
+	}
+}
+
 // WP_NONE is a selection on an exposed Academy seat, never a native inventory slot.
 static bool MountedWeaponSelectionSP( idPlayer &player, int &switchTime, int &ideal, int requested, bool next ) {
 	rvVehicle *ride = player.GetVehicleController( ).GetVehicle( );
@@ -9344,6 +9372,7 @@ void idPlayer::CycleWeapon( bool next ) {
 	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic ||
 		 gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 || !inventory.weapons ||
 		 ( campaign && spawnArgs.GetBool( "lock_player_weapons" ) ) ) {
+		jkx::LockedWeaponSpeechSP( *this, false );
 		return;
 	}
 	if ( gameLocal.isClient ) {
@@ -9397,6 +9426,7 @@ void idPlayer::CycleWeapon( bool next ) {
 void idPlayer::SelectReplacementSP( int slot ) {
 	if ( gameLocal.isMultiplayer || !weaponEnabled || spectating || gameLocal.inCinematic || health <= 0 ||
 		 spawnArgs.GetBool( "lock_player_weapons" ) || !SelectionReadySP( weaponSwitchTime, -1 ) ) {
+		jkx::LockedWeaponSpeechSP( *this, false );
 		return;
 	}
 	// CG_OutOfAmmoChange toggles the AT-ST guns before searching the
@@ -9419,6 +9449,7 @@ void idPlayer::SelectReplacementSP( int slot ) {
 void idPlayer::SelectCampaignWeapon( int slot ) {
 	if ( slot < 0 || !weaponEnabled || spectating || gameLocal.inCinematic || health <= 0 ||
 		 spawnArgs.GetBool( "lock_player_weapons" ) || !SelectionReadySP( weaponSwitchTime, -1 ) ) {
+		jkx::LockedWeaponSpeechSP( *this, false );
 		return;
 	}
 	if ( MountedWeaponSelectionSP( *this, weaponSwitchTime, idealWeapon, slot, false ) || slot >= MAX_WEAPONS ) {
@@ -9488,6 +9519,7 @@ void idPlayer::SelectWeapon( int num, bool force ) {
 		return;
 	}
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
+		jkx::LockedWeaponSpeechSP( *this, false );
 		return;
 	}
 

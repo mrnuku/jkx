@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Classic now shows campaign inventory stacks, keys and pickup notices. Refresh campaign presentation, Classic HUD, arena roster and deployable assets for the new artwork and sounds. Use `cg_autoswitch 0` to keep your weapon, `1` for safer pickups or `2` for the highest-ranked pickup. A newly acquired campaign lightsaber still takes priority.
+
 - Classic HUD meters now show low armor, ammo gains and Academy equipment fuel. Refresh both titles’ HUD assets for the Outcast shield tick and Academy Force warning sound. In multiplayer, use `cg_crosshairHealth 1` to color the reticle by your health and shields.
 
 - Refresh Classic HUD assets to use the original Jedi Knight menu positions and fonts. Classic also supports scrolling campaign text and rotating multiplayer flag icons. Use `cg_draw2D` for the overlay and `cg_drawStatus` for the meters.

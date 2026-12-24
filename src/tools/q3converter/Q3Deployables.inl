@@ -223,6 +223,8 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 										 "sound/effects/explode10.wav" };
 	if ( !media.Effect( member, refs, sizeof( refs ) / sizeof( refs[ 0 ] ) ) ||
 		 !media.Audio( "/attach", "sound/weapons/detpack/stick.mp3" ) ||
+		 !media.Audio( "/seeker", "sound/chars/seeker/misc/hiss.wav" ) ||
+		 !media.Audio( "/medpac", "sound/items/use_bacta.wav" ) ||
 		 !media.Audio( "/loop", "sound/movers/doors/forcefield_lp.wav", true ) ||
 		 !media.Audio( "/on", "sound/movers/doors/forcefield_on.mp3" ) ||
 		 !media.Audio( "/off", "sound/movers/doors/forcefield_off.mp3" ) ||

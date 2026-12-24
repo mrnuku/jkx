@@ -233,7 +233,8 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( screenWidth <= 0 || screenHeight <= 0 ) {
 		return;
 	}
-	const float height = cg_crosshairSize.GetFloat( );
+	const jkxMultiplayerPlayer *viewed = arena ? arena : gunner;
+	const float					height = cg_crosshairSize.GetFloat( ) * ( viewed ? viewed->PickupScaleMP( ) : 1.0f );
 	const float width =
 		height * ( float( SCREEN_WIDTH ) * float( screenHeight ) ) / ( float( SCREEN_HEIGHT ) * float( screenWidth ) );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );

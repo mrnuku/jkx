@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Lifecycle.h"
+#include "../ItemFeedback.h"
 #include "../../weapon/SaberForce.h"
 #include "../../gamesys/ForceBindings.h"
 #include "../script/ScriptAnimation.h"
@@ -63,8 +64,21 @@ inline bool RoshTwinNearBy( idActor &actor ) {
 // does not prevent the existing power from finishing or being switched off.
 inline bool ForceStartBlockedSP( idActor &actor, forceActionSP_t action = forceActionSP_t::Heal ) {
 	const idDict &args = actor.spawnArgs;
-	if ( args.GetBool( "lock_player_weapons" ) || args.GetBool( "emplaced" ) ||
-		 !idStr::Icmp( args.GetString( "npc_class" ), "atst" ) ) {
+	if ( args.GetBool( "lock_player_weapons" ) ) {
+		// WP_ForcePowerUsable checks the learned level before speaking. Some
+		// native callers test it later, so don't speak for an unknown power.
+		static const char *const ranks[] = { "force_heal_level",	  "force_push_level",	 "force_pull_level",
+											 "force_mindtrick_level", "force_grip_level",	 "force_lightning_level",
+											 "force_drain_level",	  "force_speed_level",	 "force_rage_level",
+											 "saber_throw",			  "force_protect_level", "force_absorb_level",
+											 "force_sight_level" };
+		static_assert( sizeof( ranks ) / sizeof( ranks[ 0 ] ) == static_cast<int>( forceActionSP_t::Count ) );
+		if ( actor.IsType( idPlayer::Type ) && args.GetInt( ranks[ static_cast<int>( action ) ] ) > 0 ) {
+			LockedWeaponSpeechSP( static_cast<idPlayer &>( actor ), false );
+		}
+		return true;
+	}
+	if ( args.GetBool( "emplaced" ) || !idStr::Icmp( args.GetString( "npc_class" ), "atst" ) ) {
 		return true;
 	}
 	if ( !AcademyForce( actor ) ) {

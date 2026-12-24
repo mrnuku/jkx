@@ -123,7 +123,7 @@ def check_menu(game, title=None):
                 "color_ammoamount": (1, .658, .062, 1), "color_healthamount": (.835, .015, .015, 1),
                 "color_forceamount": (.359, .524, .722, 1), "color_armoramount": (0, .613, .097, 1),
             }
-            ids = [f"#str_{91200000 + i}" for i in range(102)]
+            ids = [f"#str_{91200000 + i}" for i in range(102)] + ["#str_91200107"]
             if [value for _, value in entries if value.startswith("#str_")] != ids:
                 raise ValueError("Check Academy HUD label identity")
             for language in ("english", "french", "german", "spanish"):
@@ -137,7 +137,7 @@ def check_menu(game, title=None):
                     raise ValueError(f"Check {language} HUD line breaks and fallback")
             media = re.findall(r'^"mtr_hud\d+" "([^"]+)"', decl, re.M)
             material = (game / "materials/jk3/classic.mtr").read_text(encoding="utf8")
-            if len(media) != 105 or media != re.findall(r"^jk3/classic/\w+", material, re.M):
+            if len(media) != 118 or media != re.findall(r"^jk3/classic/\w+", material, re.M):
                 raise ValueError("Check Academy Classic HUD preload bindings")
             sound = (game / "sound/jk3_classic.sndshd").read_text(encoding="utf8")
             for cue in ("hud_select", "hud_change", "noforce"):
@@ -187,7 +187,7 @@ def check_media(game):
     if len(rects) != 26 or dict(rects).get("righthud") != "640 368 -112 112":
         raise ValueError("Check signed Academy frame and gauge coordinates")
     keys = re.findall(r'"(#str_\d+)"', source)
-    if len(keys) != 102 or len(set(keys)) != len(keys):
+    if len(keys) != 103 or len(set(keys)) != len(keys):
         raise ValueError("Expected distinct Academy menu keys")
     holdables = (game / "def/jk3_holdables.def").read_text(encoding="utf8")
     labels = dict(re.findall(r'^"(ITEM_\w+)" "(#str_\d+)"$', holdables, re.M))
@@ -223,9 +223,16 @@ def check_media(game):
             images = re.findall(r"^map (\S+)$", net, re.M)
             if not net.startswith(f"{title}/classic/net\n") or len(images) != 1 or not (game / images[0]).is_file():
                 raise ValueError(f"Check {title} connection icon")
+            disabled = (game / f"materials/{title}/enlightenment.mtr").read_text(encoding="ascii")
+            for side in ("light", "dark"):
+                name = f"mp_{side}_enlight_disable"
+                if f"{title}/classic/{name}\n" not in disabled or not any(
+                        Path(image).stem == name and (game / image).is_file()
+                        for image in re.findall(r"^map (\S+)$", disabled, re.M)):
+                    raise ValueError(f"Check {title} disabled {side} enlightenment")
     if outcast.is_file() and sorted(re.findall(r"^jk2/classic/f_icon_(\w+)", outcast.read_text(encoding="utf8"), re.M)) != sorted(powers):
         raise ValueError("Check Outcast arena Force selector icons")
-    if not icons.issubset(declared) or len(set(declared)) != 105 or sorted(media) != sorted(declared) or len(paths) != len(media):
+    if not icons.issubset(declared) or len(set(declared)) != 118 or sorted(media) != sorted(declared) or len(paths) != len(media):
         raise ValueError("Check Academy material registration and preload list")
     for path in paths:
         if not (game / path).is_file():

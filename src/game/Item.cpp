@@ -14,6 +14,7 @@
 #include "jkx/mp/ai/BotHearing.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/ItemData.h"
+#include "jkx/sp/ItemFeedback.inl"
 #include "jkx/sp/ItemActivation.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ItemMotion.inl"
@@ -1129,6 +1130,15 @@ bool idItem::Pickup( idPlayer *player ) {
 		return false;
 	}
 
+	if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+		 !spawnArgs.FindKey( "arsenal_slot" ) ) {
+		const char	 *weapon = spawnArgs.GetString( "inv_weapon" );
+		const idDict *record =
+			*weapon ? jkx::FindItemForWeaponSP( gameLocal.GameVariant( ), jkxWeaponFire::FromDefinition( weapon ) )
+					: NULL;
+		jkx::ItemFeedbackSP( *player, record ? *record : spawnArgs );
+	}
+
 	const jkx::arenaItemDef_t *arenaItem = jkx::ArenaMapItem( *this );
 	const int				   adjusted	 = arenaItem ? jkx::PickupDelayMP( *this, *arenaItem ) : 0;
 	if ( arenaItem && !adjusted ) {
@@ -1149,6 +1159,18 @@ bool idItem::Pickup( idPlayer *player ) {
 			}
 		}
 		SendPickupMsg( player->entityNumber );
+		if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			if ( player == gameLocal.GetLocalPlayer( ) ) {
+				static_cast<jkxMultiplayerPlayer *>( player )->PresentPickupMP( spawnArgs );
+			}
+			const bool				   academy = player->GetGameTitle( ) == jkx::GAME_JK3;
+			const jkx::arenaItemDef_t *pickup  = jkx::FindItemMP( spawnArgs.GetString( "arena_item" ), academy );
+			if ( pickup && pickup->type == jkx::arenaItemType_t::WEAPON ) {
+				player->SelectPickupMP( pickup->slot[ academy ] );
+			} else if ( spawnArgs.FindKey( "tossSlot" ) ) {
+				player->SelectPickupMP( spawnArgs.GetInt( "tossSlot" ) );
+			}
+		}
 	}
 
 	// Check for global acquire sounds in multiplayer
@@ -1473,6 +1495,9 @@ void idItem::Event_Pickup( int clientNum ) {
 		player = ( ent && ent->IsType( idPlayer::GetClassType() ) ) ? static_cast<idPlayer*>( ent ) : NULL;
 		if ( player ) {
 			player->lastPickupTime = gameLocal.time;
+			if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( player )->PresentPickupMP( spawnArgs );
+			}
 			player->GiveItem( this );
 		}
 	}

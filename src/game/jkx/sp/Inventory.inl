@@ -96,14 +96,29 @@ int CountHoldableSP( const idPlayer &player, const char *counter ) {
 	return count;
 }
 
-bool HasHoldableSP( const idPlayer &player, int slot ) {
+int InventoryCountSP( const idPlayer &player, int slot ) {
 	static const char *const counters[] = { "binoculars_count", "bacta_count", "goggles_count", "sentry_count",
 											"seeker_count" };
 	if ( slot < 0 || slot >= CLASSIC_SP_ITEM_COUNT ) {
-		return false;
+		return 0;
 	}
-	return slot >= 3 ? player.spawnArgs.GetInt( counters[ slot ] ) > 0
-					 : CountHoldableSP( player, counters[ slot ] ) > 0;
+	if ( slot < 5 ) {
+		return slot >= 3 ? player.spawnArgs.GetInt( counters[ slot ] ) : CountHoldableSP( player, counters[ slot ] );
+	}
+	// Both games put the two key tags after the usable items. They can be
+	// inspected and selected even though Cmd_UseInventory_f ignores them.
+	int count = 0;
+	for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
+		const idDict &item = *player.inventory.items[ i ];
+		if ( slot == 5 ? GoodieKey( item ) : *SecurityKeyName( item ) != '\0' ) {
+			++count;
+		}
+	}
+	return count;
+}
+
+bool HasHoldableSP( const idPlayer &player, int slot ) {
+	return InventoryCountSP( player, slot ) > 0;
 }
 
 void SelectHoldableSP( idPlayer &player, int step ) {

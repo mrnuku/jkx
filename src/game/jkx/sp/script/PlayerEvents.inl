@@ -1,6 +1,8 @@
 #include "ForceRanks.h"
 #include "Equipment.h"
 #include "ScriptAnimation.h"
+#include "../ItemData.h"
+#include "../ItemFeedback.h"
 #include "../../script/Movement.h"
 
 void idPlayer::Event_LookTarget( const char *target ) {
@@ -300,6 +302,10 @@ bool idPlayer::SetScriptWeaponSP( int order ) {
 	weaponCatchup = false;
 	weapon->SetReadyState( );
 	UpdateHudWeapon( );
+	const idDict *pickup = jkx::FindItemForWeaponSP( gameLocal.GameVariant( ), kind );
+	if ( pickup ) {
+		jkx::ItemFeedbackSP( *this, *pickup );
+	}
 	if ( hud ) {
 		hud->SetStateString( "itemtext", common->GetLocalizedString( weapon->spawnArgs.GetString( "inv_name" ) ) );
 		hud->SetStateString( "itemicon", jkxClassicHud::WeaponHudIcon( weapon->spawnArgs ) );

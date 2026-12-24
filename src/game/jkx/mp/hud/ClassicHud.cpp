@@ -1,6 +1,8 @@
 #include "../../../Game_local.h"
 #include "ClassicHud.h"
 #include "HudState.h"
+#include "Pickup.h"
+#include "../Pickup.h"
 #include "Health.h"
 #include "Disconnect.h"
 #include "../ScoreRows.h"
@@ -48,6 +50,39 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 }
 
 #include "CenterPrint.inl"
+
+void jkxMultiplayerPlayer::PresentPickupMP( const idDict &args ) {
+	if ( this != gameLocal.GetLocalPlayer( ) || health <= 0 || spectating ) {
+		return;
+	}
+	const bool				   academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const jkx::arenaItemDef_t *item	   = args.FindKey( "tossSlot" )
+											 ? jkx::FindWeaponForSlotMP( args.GetInt( "tossSlot" ), academy )
+											 : jkx::FindItemMP( args.GetString( "arena_item" ), academy );
+	if ( item ) {
+		pickupIndexMP = item->index[ academy ];
+		pickupBlendMP = gameLocal.time;
+		pickupLifeMP  = predicted.life;
+	}
+}
+
+float jkxMultiplayerPlayer::PickupScaleMP( ) const {
+	return pickupLifeMP == predicted.life ? jkx::PickupScaleMP( gameLocal.time - pickupBlendMP ) : 1.f;
+}
+
+void jkxMultiplayerPlayer::DrawPickupMP( ) const {
+	// CG_DrawWeaponSelect clears the notice without cancelling the reticle pulse.
+	if ( !pickupIndexMP || pickupLifeMP != predicted.life || gameLocal.time < pickupBlendMP ) {
+		return;
+	}
+	const float alpha = jkx::FadeColor( 3000, gameLocal.time - pickupBlendMP );
+	const char *icon  = jkx::PickupIconJK3MP( pickupIndexMP );
+	if ( icon && alpha > 0 ) {
+		renderSystem->SetColor4( 1, 1, 1, alpha );
+		jkxClassicHud::ClassicPic( 573, 300, 48, 48, va( "jk3/classic/%s", icon ) );
+		renderSystem->SetColor( colorWhite );
+	}
+}
 #include "ArenaFont.inl"
 
 idVec4 jkxClassicMatchHud::ColorForHealth( int health, int armor ) {
@@ -266,6 +301,9 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		}
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && view.health > 0 && !view.spectating ) {
 			DrawEquipmentGaugesJK3MP( static_cast<const jkxMultiplayerPlayer &>( view ), snapshot );
+			if ( academy && !local->scoreBoardOpen ) {
+				static_cast<const jkxMultiplayerPlayer &>( view ).DrawPickupMP( );
+			}
 		}
 	}
 	const idVec4 gold( 1, .79f, .24f, 1 );

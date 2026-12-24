@@ -29,6 +29,7 @@ public:
 	static int AmmoMaximumSP( const idEntity &owner, const char *reserve, int fallback );
 	static jkx::weaponFireProfile_t Profile( const idEntity &wielder, jkx::weapon_t weapon, bool altFire,
 											 int heldMsec = 0, int availableAmmo = -1 );
+	static bool AutoSelectSP( idPlayer &player, int held, int picked );
 	static int RetailWeaponSlotSP( idPlayer &player, int number );
 	static int CycleWeaponSP( idPlayer &player, int originalSlot, bool next );
 	static int DirectedWeaponSP( idPlayer &player, int originalSlot, int requestedSlot, bool cycleReady );

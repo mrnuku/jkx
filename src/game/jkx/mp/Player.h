@@ -557,6 +557,14 @@ public:
 	bool PickupArenaItem( const idDict &args );
 	bool PredictPickupMP( idItem &item );
 	bool PresentedPickupMP( const idItem &item ) const;
+	void PresentPickupMP( const idDict &args );
+	float PickupScaleMP( ) const;
+
+	void ClearPickupMP( ) {
+		pickupIndexMP = 0;
+	}
+
+	void DrawPickupMP( ) const;
 	bool PickupDroppedWeapon( const idDict &args );
 	void TossClientItems( );
 	void ReturnCarriedFlag( bool suicide, bool noDrop );
@@ -1008,6 +1016,8 @@ private:
 	int	 itemRequestTag	  = 0;
 	void UpdateItemButtonMP( const usercmd_t &cmd );
 	void UseSelectedItemMP( int tag );
+	void CycleAfterUseMP( int start );
+	void ItemCueMP( const char *name );
 	void ItemFailureMP( jkx::itemFailureMP_t failure );
 	bool HasHoldableMP( int tag ) const;
 	int selectionSerial	 = 0;
@@ -1053,6 +1063,9 @@ private:
 	};
 
 	idList<pickupContact_t> pickupContacts;
+	int						pickupIndexMP = 0;
+	int						pickupBlendMP = 0;
+	int						pickupLifeMP  = -1;
 	void ReconcilePickupsMP( bool reset );
 	void StartThrowGesture( bool pull, bool counter );
 	void ForceThrow( int rank, bool pull );

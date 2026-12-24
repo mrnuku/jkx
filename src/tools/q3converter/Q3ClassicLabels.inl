@@ -102,9 +102,10 @@ bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definit
 										"WEAPON_CONCUSSION_RIFLE",
 										"CONCUSSION_DESC",
 										"WEAPON_MELEE",
-										"ITEM_SEEKER" };
+										"ITEM_SEEKER",
+										"EMPTY_INV" };
 	constexpr int			 count	= sizeof( keys ) / sizeof( keys[ 0 ] );
-	static_assert( count == 102 );
+	static_assert( count == 103 );
 	const bool english = !idStr::Cmp( language, "english" );
 	for ( int tableIndex = 0; tableIndex < 2; ++tableIndex ) {
 		const int	start = tableIndex ? 5 : 0;
@@ -118,8 +119,10 @@ bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definit
 		}
 		for ( int i = start; i < start + size; ++i ) {
 			const char *key = keys[ i ];
+			// The separate holdable table already owns 91200102 through 91200106.
+			const int label = i < 102 ? 91200000 + i : 91200107 + i - 102;
 			if ( english ) {
-				definition += va( "\"%s\" \"#str_%d\"\n", key, 91200000 + i );
+				definition += va( "\"%s\" \"#str_%d\"\n", key, label );
 			}
 			idStr value = values.GetString( key );
 			value.StripLeading( ' ' );
@@ -129,7 +132,7 @@ bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definit
 				value = fallback.GetString( key );
 			}
 			value.Replace( "\\\"", "\"" );
-			if ( !AddString( output, 91200000 + i, value ) ) {
+			if ( !AddString( output, label, value ) ) {
 				return false;
 			}
 		}

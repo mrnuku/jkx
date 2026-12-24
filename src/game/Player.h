@@ -1241,6 +1241,11 @@ public:
 	const mpWeaponOrder_t &	GetWeaponOrder		( void );
 	int						GetIdealWeapon		( void ) const { return idealWeapon; }
 	// openQ4: ui_autoSwitch, with Smart switching (mp/WeaponOrder.h)
+	int WeaponSelectionTime( ) const {
+		return weaponSwitchTime;
+	}
+
+	void SelectPickupMP( int slot );
 	bool					AutoSwitchOnPickup	( int held, int picked );
 	int						SmartSwitchRole		( int slot );
 

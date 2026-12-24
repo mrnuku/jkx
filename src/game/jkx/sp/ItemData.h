@@ -67,6 +67,9 @@ inline void BindItemSP( idItem &item ) {
 			source = "ammo_blaster";
 		}
 	}
+	if ( *source && !args.FindKey( "source_classname" ) ) {
+		args.Set( "source_classname", source );
+	}
 	const idDict *data = FindItemSP( variant, source );
 	if ( !data ) {
 		// Standalone maps can ship without the optional item data bank.

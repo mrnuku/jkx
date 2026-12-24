@@ -4,6 +4,7 @@
 #include "Q3DuelistScale.h"
 #include "Q3NPCProfile.h"
 #include "Q3Loading.h"
+#include "Q3PickupText.h"
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
@@ -779,6 +780,20 @@ static bool HoldableLabels( assetSet_t &assets ) {
 }
 
 bool Presentation( assetSet_t &assets ) {
+	const char *const optics[] = { "zoomstart", "zoomend" };
+	idStr			  cues;
+	for ( const char *name : optics ) {
+		idFile_Memory audio;
+		const idStr	  file = va( "sound/jk3/%s.wav", name );
+		if ( !BuildCampaignSound( assets, va( "sound/interface/%s.mp3", name ), audio ) ||
+			 !WriteAsset( file, audio.GetDataPtr( ), audio.Length( ) ) ) {
+			return false;
+		}
+		cues += va( "jk3/%s\n{\n%s\n}\n", name, file.c_str( ) );
+	}
+	if ( !WriteText( "sound/jk3_feedback.sndshd", cues ) ) {
+		return false;
+	}
 	idStr declaration = "entityDef jk3_presentation\n{\n";
 	for ( const char *language : languages ) {
 		idDict values;
@@ -892,6 +907,18 @@ bool Presentation( assetSet_t &assets ) {
 			}
 			if ( !idStr::Icmp( language, "english" ) ) {
 				declaration += va( "\"%s_%s\" \"#str_%d\"\n", package, prompts[ i ], key );
+			}
+		}
+		if ( !StringTable( assets, language, "sp_ingame", values, pickupTextKeys, pickupTextCount ) ) {
+			return false;
+		}
+		for ( int i = 0; i < pickupTextCount; ++i ) {
+			const int key = 91130300 + i;
+			if ( !AddString( text, key, values.GetString( pickupTextKeys[ i ] ) ) ) {
+				continue;
+			}
+			if ( !idStr::Icmp( language, "english" ) ) {
+				declaration += va( "\"pickup_%s\" \"#str_%d\"\n", pickupTextKeys[ i ], key );
 			}
 		}
 		if ( !WriteText( va( "strings/%s_jk3_objectives.lang", language ), text + "}\n" ) ) {

@@ -13,6 +13,8 @@
 #include "../weapon/WeaponFire.h"
 #include "../sp/WeaponData.h"
 #include "../sp/Inventory.h"
+#include "../sp/WeaponSelection.h"
+#include "Selector.h"
 #include "Meter.inl"
 
 // Academy SP and MP consume the signed rectangles from ui/hud.menu.
@@ -145,16 +147,92 @@ const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
 struct hudItem_t {
 	const char *label;
 	const char *icon;
+	const char *outcast;
 	const char *command;
 };
 
-static const hudItem_t inventoryItems[] = { { "ITEM_BINOCULARS", "zoom", "use_electrobinoculars" },
-											{ "ITEM_BACTA", "bacta", "use_bacta" },
-											{ "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" },
-											{ "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" },
-											{ "ITEM_SEEKER", "seeker", "use_seeker" } };
-static constexpr int   itemCount		= sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
+static const hudItem_t inventoryItems[] = {
+	{ "ITEM_BINOCULARS", "zoom", "jk2/classic/holdable1", "use_electrobinoculars" },
+	{ "ITEM_BACTA", "bacta", "jk2/classic/holdable0", "use_bacta" },
+	{ "ITEM_LA_GOGGLES", "goggles", "textures/jk2/datapad/i_icon_goggles", "use_lightamp_goggles" },
+	{ "ITEM_SENTRY_GUN", "sentrygun", "jk2/classic/holdable2", "use_sentry" },
+	{ "ITEM_SEEKER", "seeker", "jk2/classic/seeker", "use_seeker" },
+	{ "ITEM_GOODIE_KEY", "goodie_key", "textures/jk2/datapad/i_icon_goodie_key", NULL },
+	{ "ITEM_SECURITY_KEY", "security_key", "textures/jk2/datapad/i_icon_security_key", NULL } };
+static constexpr int itemCount = sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
 static_assert( itemCount == CLASSIC_SP_ITEM_COUNT );
+
+static void InventoryNumber( int offset, int quantity, bool academy ) {
+	static const char *const digits[] = { "zero", "one", "two",	  "three", "four",
+										  "five", "six", "seven", "eight", "nine" };
+	const idStr				 text	  = va( "%d", idMath::ClampInt( 0, 99, quantity ) );
+	int						 x = jkx::InventoryIconX( offset ) + ( offset ? 30 : 60 ) + 2 + 6 * ( 2 - text.Length( ) );
+	renderSystem->SetColor4( .567f, .685f, 1, .75f );
+	for ( int i = 0; i < text.Length( ); ++i ) {
+		const char *material =
+			academy ? va( "jk3/classic/t_%s", digits[ text[ i ] - '0' ] ) : va( "jk2/classic/digit%c", text[ i ] );
+		jkxClassicHud::ClassicPic( x, offset ? 450 : 410, 6, 12, material, true );
+		x += 7;
+	}
+}
+
+void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
+	if ( player.health <= 0 || player.GetPrivateCameraView( ) ) {
+		return;
+	}
+	const bool	  academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	const idDict *labels  = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
+	if ( player.hud ) {
+		player.hud->SetStateInt( "pickup_until", 0 );
+	}
+	int counts[ itemCount ];
+	int visible[ itemCount ];
+	int count  = 0;
+	int owned  = 0;
+	int center = -1;
+	for ( int index = 0; index < itemCount; ++index ) {
+		const int slot = jkx::InventorySlotSP( index );
+		counts[ slot ] = jkx::InventoryCountSP( player, slot );
+		if ( counts[ slot ] > 0 ) {
+			++owned;
+		}
+		// CG_DrawInventorySelect counts only owned stacks for side slots,
+		// but keeps the spent selection in the middle with a zero count.
+		if ( counts[ slot ] > 0 || slot == player.classicSelector.item ) {
+			if ( slot == player.classicSelector.item ) {
+				center = count;
+			}
+			visible[ count++ ] = slot;
+		}
+	}
+	if ( !owned ) {
+		if ( labels ) {
+			jkxClassicMatchHud::Text( common->GetLocalizedString( labels->GetString( "EMPTY_INV" ) ), 320, 432, 400,
+									  idVec4( .567f, .685f, 1, .75f ) );
+		}
+		return;
+	}
+	if ( center < 0 ) {
+		return;
+	}
+	const int left = ( owned - 1 ) / 2;
+	for ( int offset = -left; offset < owned - left; ++offset ) {
+		const int		 slot = visible[ ( center + offset + count ) % count ];
+		const hudItem_t &item = inventoryItems[ slot ];
+		const int		 size = jkx::InventoryIconSize( offset );
+		renderSystem->SetColor( colorWhite );
+		ClassicPic( jkx::InventoryIconX( offset ), jkx::InventoryIconY( offset ), size, size,
+					academy ? va( "jk3/classic/i_icon_%s", item.icon ) : item.outcast, true );
+		InventoryNumber( offset, counts[ slot ], academy );
+	}
+	if ( labels && player.objectiveSystem ) {
+		const int	slot = visible[ center ];
+		const char *name = !academy && slot == 3   ? "#str_90001902"
+						   : !academy && slot == 4 ? "#str_90001900"
+												   : labels->GetString( inventoryItems[ slot ].label );
+		player.objectiveSystem->SetStateString( "selector_weapon_name", common->GetLocalizedString( name ) );
+	}
+}
 
 #include "../jk3mp/hud/Inventory.inl"
 
@@ -181,25 +259,46 @@ void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
 		}
 		return;
 	}
-	// CG_NextInventory_f and CG_PrevInventory_f first open the selector.
-	if ( player->classicSelector.itemEndTime > gameLocal.time ) {
+	// CG_FadeColor expires at equality. The first press opens silently.
+	const int  now	   = gameLocal.time;
+	const bool cycling = player->classicSelector.itemEndTime > now;
+	if ( cycling ) {
 		jkx::SelectHoldableSP( *player, !idStr::Icmp( args.Argv( 0 ), "invprev" ) ? -1 : 1 );
+		if ( !jkx::HasHoldableSP( *player, item ) ) {
+			return;
+		}
+		const idDict *assets = gameLocal.FindEntityDefDict( "force_assets", false );
+		const char	 *cue	 = player->GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/hud_select"
+							   : assets									? assets->GetString( "snd_select" )
+																		: "";
+		if ( *cue ) {
+			soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, cue );
+		}
 	}
-	player->classicSelector.itemEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
+	const int selected	= Max( player->WeaponSelectionTime( ), player->classicSelector.spawnWeaponTime );
+	const int weaponEnd = selected > 0 && !cycling ? selected - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
+	player->classicSelector.itemEndTime =
+		jkx::SelectionTimeSP( now, weaponEnd, player->classicSelector.forceEndTime ) + CLASSIC_SELECTOR_HOLD_TIME;
+	player->classicSelector.forceEndTime = 0;
 }
 
 static void DrawSelection( idPlayer &player, const idDict &layout, int selected, int switchTime ) {
 	const int weaponEnd = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
-	const int end = Max( weaponEnd, Max( player.classicSelector.itemEndTime, player.classicSelector.forceEndTime ) );
-	if ( end <= gameLocal.time ) {
+	const jkx::selector_t strip( weaponEnd, player.classicSelector.itemEndTime, player.classicSelector.forceEndTime );
+	if ( !strip.Visible( gameLocal.time ) ) {
 		return;
 	}
-	const bool						 items = end == player.classicSelector.itemEndTime;
-	const bool						 force = !items && end == player.classicSelector.forceEndTime;
+	const int  end	 = strip.end;
+	const bool items = strip.inventory;
+	const bool force = strip.force;
+	if ( items && !gameLocal.isMultiplayer ) {
+		jkxClassicHud::DrawInventorySP( player );
+		return;
+	}
 	idStaticList<idStr, MAX_WEAPONS> icons;
-	int								 center = -1;
-	const char						*label	= NULL;
-	const bool						 mpItems = items && player.IsType( jkxMultiplayerPlayer::Type );
+	int								 center		= -1;
+	const char						*label		= NULL;
+	const bool						 mpItems	= items && player.IsType( jkxMultiplayerPlayer::Type );
 	const char						*forceLabel = NULL;
 	if ( mpItems ) {
 		const jkxHudState state( static_cast<const jkxMultiplayerPlayer &>( player ) );
@@ -212,18 +311,6 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 				label  = item.label;
 			}
 			icons.Append( va( "jk3/classic/i_icon_%s", item.icon ) );
-		}
-	} else if ( items ) {
-		for ( int slot = 0; slot < itemCount; ++slot ) {
-			const int i = jkx::InventorySlotSP( slot );
-			if ( !jkx::HasHoldableSP( player, i ) ) {
-				continue;
-			}
-			if ( i == player.classicSelector.item ) {
-				center = icons.Num( );
-				label  = inventoryItems[ i ].label;
-			}
-			icons.Append( va( "jk3/classic/i_icon_%s", inventoryItems[ i ].icon ) );
 		}
 	} else if ( force ) {
 		const jkxMultiplayerPlayer *arena =
@@ -271,6 +358,11 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	}
 	if ( center < 0 ) {
 		return;
+	}
+	if ( gameLocal.isMultiplayer && !force && !items && player.IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer &>( player ).ClearPickupMP( );
+	} else if ( !gameLocal.isMultiplayer && player.hud ) {
+		player.hud->SetStateInt( "pickup_until", 0 );
 	}
 	if ( end != player.classicSelector.endTime ) {
 		player.classicSelector.endTime = end;
@@ -418,6 +510,10 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		return;
 	}
 	DrawSelection( player, *layout, selected, switchTime );
+	if ( !gameLocal.isMultiplayer && player.spawnArgs.GetInt( "weaponPickupTextTime" ) > gameLocal.time ) {
+		jkxClassicMatchHud::Text( player.spawnArgs.GetString( "cg_WeaponPickupText" ), 320, 13, 640, colorWhite,
+								  1.06f );
+	}
 	const float pickupAlpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
 	const char *icon   = playerHud->State( ).GetString( "itemicon" );
 	if ( pickupAlpha > 0 && icon[ 0 ] ) {
