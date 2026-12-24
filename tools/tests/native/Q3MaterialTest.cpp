@@ -649,6 +649,7 @@ int MaterialFixtures( ) {
 	Check( strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "blend diffusemap" ) != NULL,
 		   "implicit material lost native lighting response" );
 	materialFile_t withFill;
+	settings.actorImages = true;
 	settings.actorFill = true;
 	Check( WriteMaterial( emptySource, plan, "textures/test/implicit", images, 2, withFill, settings, diagnostic ),
 		   "opt-in actor fill material failed to write" );
@@ -657,6 +658,13 @@ int MaterialFixtures( ) {
 				   "if ( parm10 > 0 )\nblend add\nrgb parm10" ) != NULL &&
 			   strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "parm10" ) == NULL,
 		   "actor fill was missing or enabled without opt-in" );
+	Check( strstr( reinterpret_cast<const char *>( withFill.bytes.Ptr( ) ),
+				   "textures/test/implicit_speed\n{\ntranslucent\nnoShadows" ) != NULL &&
+			   strstr( reinterpret_cast<const char *>( withFill.bytes.Ptr( ) ), "rgb parm4\nalpha parm3\nmap " ) !=
+				   NULL &&
+			   strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "implicit_speed" ) == NULL,
+		   "speed copy must use the actor diffuse and per-image opacity" );
+	settings.actorImages = false;
 	settings.actorFill = false;
 	plan.sourceShader = 0;
 	materialFile_t forged;

@@ -79,6 +79,8 @@ const image_t images[] = { { "gfx/effects/gcircle", "gfx/effects/gcircle.tga" },
 						   { "gfx/misc/spark", "gfx/misc/spark.jpg" },
 						   { "wake", "gfx/misc/splash.jpg" },
 						   { "gfx/effects/alpha_smoke", "gfx/effects/alpha_smoke.tga" },
+						   { "gfx/misc/dotfill_a", "gfx/misc/dotfill_a.tga" },
+						   { "gfx/misc/redline", "gfx/misc/redline.jpg" },
 						   { "gfx/effects/whiteFlare", "gfx/effects/whiteflare.jpg" },
 						   { "gfx/effects/sabers/orange_line", "gfx/effects/sabers/orange_line.jpg" },
 						   { "gfx/effects/flamejet", "gfx/effects/flamejet.jpg" },
@@ -614,7 +616,13 @@ bool Environment( assetSet_t &assets ) {
 			return false;
 		}
 	}
-	return BladeClash( assets, materials ) && WriteText( "materials/jk3/env.mtr", materials );
+	idFile_Memory rocks;
+	idStr		  dust;
+	return BobaDustGraph( assets, dust ) && BuildCampaignSound( assets, "sound/effects/fallingrocks.mp3", rocks ) &&
+		   WriteAsset( "sound/jk3/boba_dust.wav", rocks.GetDataPtr( ), rocks.Length( ) ) &&
+		   WriteText( "sound/jk3_boba_dust.sndshd", "sound/jk3/boba_dust\n{\nsound/jk3/boba_dust.wav\n}\n" ) &&
+		   WriteText( "effects/jk3/chunks/dustfall.fx", dust ) && BladeClash( assets, materials ) &&
+		   WriteText( "materials/jk3/env.mtr", materials );
 }
 
 struct caption_t {

@@ -1,4 +1,5 @@
 #include "../../ai/JediTactics.h"
+#include "BobaDust.inl"
 #include "../weapon/MissileSpeed.h"
 #include "../../weapon/SpecialContact.h"
 #include "../../force/ChargedJump.h"
@@ -129,6 +130,20 @@ void jkxStormtrooper::Event_BobaRespawn( ) {
 	}
 	const int remaining = spawnArgs.GetInt( "bobaFlee" ) - gameLocal.time;
 	if ( remaining > 3000 && GetEnemy( ) && GetEnemy( )->health > 0 && !aifl.scripted ) {
+		// Losing sight can also start the hidden wait. Only spook the
+		// player when Fett actually reached the escape point.
+		const float distance = ( spawnArgs.GetVector( "bobaRefuge" ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+		if ( jkx::BobaSpookJK3SP( remaining, distance ) &&
+			 jkx::TimerDone( spawnArgs, "SpookPlayerTimer", gameLocal.time ) ) {
+			spawnArgs.SetInt( "SpookPlayerTimer", gameLocal.time + DecisionDelay( 2000, 10000 ) );
+			if ( !DecisionDelay( 0, 1 ) ) {
+				idEntity	*target = GetEnemy( );
+				const idVec3 origin = target->IsType( idActor::Type )
+										  ? jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) )
+										  : target->GetPhysics( )->GetOrigin( );
+				jkx::BobaDustFallNear( origin, DecisionDelay( 1, 2 ) );
+			}
+		}
 		idVec3 direction  = GetEnemy( )->GetPhysics( )->GetLinearVelocity( );
 		int	   nextSample = USERCMD_MSEC;
 		if ( direction.Normalize( ) > 10 ) {

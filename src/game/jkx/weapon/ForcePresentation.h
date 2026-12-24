@@ -1,5 +1,7 @@
 #pragma once
+#include "../../ai/AI_Manager.h"
 #include "../force/Powers.h"
+#include "../ai/ActorFeedback.h"
 #include "DeployedCharge.h"
 #include "ThermalProjectile.h"
 #include "TripMine.h"
@@ -144,37 +146,117 @@ inline void SubmitSight( const renderEntity_t &image, idList<qhandle_t> &handles
 	++slot;
 }
 
+inline bool SightSubjectJK3SP( idActor &viewer, const renderView_t &view, idEntity &ent, int rank, bool &blue ) {
+	if ( &ent == &viewer || ent.IsHidden( ) || !ent.GetRenderEntity( )->hModel ) {
+		return false;
+	}
+	const bool actor = ent.IsType( idActor::Type );
+	const bool hint	 = ent.spawnArgs.GetBool( "forcevisible" ) || ent.spawnArgs.GetBool( "force_visible" );
+	blue			 = hint || ( actor && *ent.spawnArgs.GetString( "message" ) );
+	if ( !blue && !( actor ? ent.health > 0
+						   : ent.IsType( idItem::Type ) || ent.IsType( jkxDeployedCharge::Type ) ||
+								 ent.IsType( jkxThermalProjectile::Type ) || ent.IsType( jkxTripMine::Type ) ||
+								 ent.spawnArgs.GetBool( "floor_station" ) ) ) {
+		return false;
+	}
+	idVec3		dir		 = ent.GetPhysics( )->GetOrigin( ) - view.vieworg;
+	const float distance = dir.Normalize( );
+	return SightVisible( rank, actor, hint, distance, dir * view.viewaxis[ 0 ] );
+}
+
+inline int SightSideJK3SP( idEntity &ent ) {
+	idEntity *owner = ent.IsType( idProjectile::Type ) ? static_cast<idProjectile &>( ent ).GetOwner( ) : &ent;
+	if ( !owner || !owner->IsType( idActor::Type ) ) {
+		return AITEAM_NEUTRAL;
+	}
+	const idActor &actor = *static_cast<idActor *>( owner );
+	// TEAM_FREE creatures can have a hostile SDK navigation team. Only
+	// the four classes named by CG_AddForceSightShell get a red shell.
+	const char *side = actor.spawnArgs.GetString( "npc_team" );
+	if ( !idStr::Icmpn( side, "team_", 5 ) ) {
+		side += 5;
+	}
+	if ( !actor.spawnArgs.FindKey( "charmUntil" ) ) {
+		if ( !idStr::Icmp( side, "free" ) ) {
+			const char *type = actor.spawnArgs.GetString( "npc_class" );
+			return owner == &ent && ( !idStr::Icmp( type, "tusken" ) || !idStr::Icmp( type, "rancor" ) ||
+									  !idStr::Icmp( type, "wampa" ) || !idStr::Icmp( type, "sand_creature" ) )
+					   ? AITEAM_STROGG
+					   : AITEAM_NEUTRAL;
+		}
+		if ( !idStr::Icmp( side, "neutral" ) ) {
+			return AITEAM_NEUTRAL;
+		}
+	}
+	return actor.team;
+}
+
 // Render the live pose only in the sensing player's view. Never change the target's materials.
-inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, idList<qhandle_t> &handles, int &slot ) {
+inline void PresentSight( idActor &viewer, renderView_t &view, int rank, idList<qhandle_t> &handles, int &slot ) {
 	const int viewArea = gameRenderWorld->PointInArea( view.vieworg );
+	if ( !view.viewID ) {
+		// Zero disables view-specific depth. Keep the third-person body visible.
+		view.viewID = MAX_GENTITIES + 1;
+	}
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-		if ( ent == &viewer || ent->IsHidden( ) || !ent->GetRenderEntity( )->hModel ) {
-			continue;
-		}
-		const bool actor = ent->IsType( idActor::Type );
-		const bool hint	  = ent->spawnArgs.GetBool( "forcevisible" ) || ent->spawnArgs.GetBool( "force_visible" );
-		const bool object = ent->IsType( idItem::Type ) || ent->IsType( jkxDeployedCharge::Type ) ||
-							ent->IsType( jkxThermalProjectile::Type ) || ent->IsType( jkxTripMine::Type ) ||
-							ent->spawnArgs.GetBool( "floor_station" );
-		if ( !hint && !( actor ? ent->health > 0 : object ) ) {
-			continue;
-		}
-		idVec3		dir		 = ent->GetPhysics( )->GetOrigin( ) - view.vieworg;
-		const float distance = dir.Normalize( );
-		if ( !SightVisible( rank, actor, hint, distance, dir * view.viewaxis[ 0 ] ) ) {
+		bool blue;
+		if ( !SightSubjectJK3SP( viewer, view, *ent, rank, blue ) ) {
 			continue;
 		}
 		renderEntity_t image;
-		SightImage( image, ent, view, viewArea, viewer.entityNumber + 1, true );
-		// CG_AddForceSightShell. Authored hints override ordinary team colors.
-		const bool blue						  = hint || ( actor && *ent->spawnArgs.GetString( "message" ) );
-		const bool enemy					  = actor && static_cast<idActor *>( ent )->team != viewer.team;
-		image.shaderParms[ SHADERPARM_RED ]	  = !blue && ( !actor || enemy ) ? 0.21f : 0.02f;
-		image.shaderParms[ SHADERPARM_GREEN ] = !blue && !enemy ? 0.21f : 0.025f;
+		SightImage( image, ent, view, viewArea, view.viewID, true );
+		const int side						  = SightSideJK3SP( *ent );
+		image.shaderParms[ SHADERPARM_RED ]	  = !blue && side != AITEAM_MARINE ? 0.21f : 0.02f;
+		image.shaderParms[ SHADERPARM_GREEN ] = !blue && side != AITEAM_STROGG ? 0.21f : 0.025f;
 		image.shaderParms[ SHADERPARM_BLUE ]  = blue ? 0.21f : 0.025f;
 		image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 		SubmitSight( image, handles, slot );
 	}
+}
+
+inline void DrawSightHealthJK3SP( idPlayer &viewer ) {
+	const renderView_t *view = viewer.GetRenderView( );
+	if ( !view || &viewer != gameLocal.GetLocalPlayer( ) || gameLocal.inCinematic || viewer.IsHidden( ) ||
+		 g_perfTest_weaponNoFX.GetBool( ) || ActiveRank( viewer, campaignPower_t::Sight ) <= 2 ) {
+		return;
+	}
+	const idMaterial *white = declManager->FindMaterial( "_white" );
+	int				  count = 0;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent && count < 32; ent = ent->spawnNode.Next( ) ) {
+		bool blue;
+		if ( ent->health <= 0 || !SightSubjectJK3SP( viewer, *view, *ent, 3, blue ) ) {
+			continue;
+		}
+		const int maximum = ent->spawnArgs.GetInt( "max_health", ent->spawnArgs.GetString( "health" ) );
+		idVec3	  point	  = ent->GetPhysics( )->GetOrigin( );
+		point.z += ent->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+		if ( !SightHealthJK3SP( 3, blue, ent->health, maximum, ( point - viewer.GetEyePosition( ) ).LengthSqr( ) ) ) {
+			continue;
+		}
+		++count;
+		point.z			   = ent->GetPhysics( )->GetAbsBounds( )[ 1 ].z + 13.0f;
+		const idVec3 local = ( point - view->vieworg ) * view->viewaxis.Transpose( );
+		if ( local.x <= 0.001f ) {
+			continue;
+		}
+		const float x	 = 295 - 320 * local.y / ( local.x * idMath::Tan( DEG2RAD( view->fov_x * 0.5f ) ) );
+		const float y	 = 235 - 240 * local.z / ( local.x * idMath::Tan( DEG2RAD( view->fov_y * 0.5f ) ) );
+		const float fill = Min( 50.0f, 50.0f * ent->health / maximum );
+		renderSystem->SetColor( colorBlack );
+		renderSystem->DrawStretchPic( x, y, 50, 1, 0, 0, 1, 1, white );
+		renderSystem->DrawStretchPic( x, y + 4, 50, 1, 0, 0, 1, 1, white );
+		renderSystem->DrawStretchPic( x, y, 1, 5, 0, 0, 1, 1, white );
+		renderSystem->DrawStretchPic( x + 49, y, 1, 5, 0, 0, 1, 1, white );
+		if ( fill > 1 ) {
+			renderSystem->SetColor4( 1, 0, 0, 0.4f );
+			renderSystem->DrawStretchPic( x + 1, y + 1, fill - 1, 4, 0, 0, 1, 1, white );
+		}
+		if ( fill < 49 ) {
+			renderSystem->SetColor4( 0.5f, 0.5f, 0.5f, 0.4f );
+			renderSystem->DrawStretchPic( x + fill, y + 1, 49 - fill, 4, 0, 0, 1, 1, white );
+		}
+	}
+	renderSystem->SetColor( colorWhite );
 }
 
 inline forceGlowSource_t CampaignForceGlow( idActor &actor ) {
@@ -185,12 +267,12 @@ inline forceGlowSource_t CampaignForceGlow( idActor &actor ) {
 	idEntityPtr<idEntity> target;
 	target.SetSpawnId(
 		actor.spawnArgs.GetInt( "force_grip_target", actor.spawnArgs.GetString( "npc_force_target", "0" ) ) );
-	const idEntity *victim	 = target.GetEntity( );
-	const bool		gripping = victim != NULL && victim->spawnArgs.GetInt( "force_grip_until" ) > now &&
-							   victim->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( &actor );
-	const int  sight	= &actor == gameLocal.GetLocalPlayer( ) ? ActiveRank( actor, campaignPower_t::Sight ) : 0;
-	const bool draining = ActiveRank( actor, campaignPower_t::Drain ) != 0;
-	const bool drained	= actor.spawnArgs.GetInt( "force_drained_until" ) > now;
+	const idEntity	 *victim   = target.GetEntity( );
+	const bool		  gripping = victim != NULL && victim->spawnArgs.GetInt( "force_grip_until" ) > now &&
+								 victim->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( &actor );
+	const int		  sight = &actor == gameLocal.GetLocalPlayer( ) ? ActiveRank( actor, campaignPower_t::Sight ) : 0;
+	const bool		  draining = ActiveRank( actor, campaignPower_t::Drain ) != 0;
+	const bool		  drained  = actor.spawnArgs.GetInt( "force_drained_until" ) > now;
 	const bool		  academy  = actor.GetGameTitle( ) == jkx::GAME_JK3;
 	forceGlowSource_t source;
 	source.sight = sight;
@@ -205,7 +287,7 @@ inline forceGlowSource_t CampaignForceGlow( idActor &actor ) {
 inline void PresentForceGlow( idActor &actor, idList<qhandle_t> &handles, idList<forcePuff_t> &puffs,
 							  const forceGlowSource_t &source ) {
 	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
-	const renderView_t *view   = viewer ? viewer->GetRenderView( ) : NULL;
+	renderView_t	   *view   = viewer ? viewer->GetRenderView( ) : NULL;
 	if ( !view || actor.IsHidden( ) || gameLocal.inCinematic || g_perfTest_weaponNoFX.GetBool( ) ) {
 		puffs.Clear( );
 		ClearForceGlows( handles );

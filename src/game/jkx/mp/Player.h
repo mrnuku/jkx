@@ -973,6 +973,11 @@ private:
 	void ReceiveShieldHitMP( int index, int absorbed );
 	void ClearShieldHitMP( );
 	void PresentShieldHitMP( );
+	void PresentGearMP( );
+	void ClearGearMP( );
+	int			gearHandles[ 9 ] = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+	idAnimator *jetpackPose		 = NULL;
+	int			flagGlow		 = -1;
 	int shockDeadline = 0;
 	int shockFrame	  = -1;
 	void PresentShock( );

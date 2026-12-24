@@ -8,6 +8,7 @@
 #include "../ai/Jedi.h"
 #include "SaberEquipment.h"
 #include "SaberWrist.h"
+#include "SaberReturn.h"
 #include "HiltAnimation.h"
 #include "../movement/Gait.h"
 #include "../jk3sp/weapon/SaberControl.inl"
@@ -930,6 +931,7 @@ void jkxWeaponSaber::ReleaseLooseHilt( ) {
 }
 
 void jkxWeaponSaber::ClearRemotePresentation( ) {
+	ClearReturnPulse( );
 	// This is neither a holster nor a catch. Clearing travel or the throw
 	// state here would replay ignition or interrupt a saber still in flight.
 	jkx::ClearRemoteSaber( *gameRenderWorld, presentation, additionalBlades, offhandHandle, thrownHiltHandle,
@@ -1745,6 +1747,7 @@ void jkxWeaponSaber::ReturnSaber( ) {
 }
 
 void jkxWeaponSaber::ClearThrow( ) {
+	ClearReturnPulse( );
 	if ( flight != FLIGHT_HELD ) {
 		ClearExtraPrimary( );
 	}
@@ -2077,6 +2080,7 @@ void jkxWeaponSaber::PresentNetworkFlight( ) {
 		if ( !lit ) {
 			// The replicated missile presents the downed hilt, including its
 			// own tumble. Retain the flight for the eventual return.
+			ClearReturnPulse( );
 			if ( thrownHiltHandle != -1 ) {
 				gameRenderWorld->FreeEntityDef( thrownHiltHandle );
 				thrownHiltHandle = -1;
@@ -2200,6 +2204,78 @@ void jkxWeaponSaber::PresentThrownBlade( idAnimatedEntity &hilt, const idVec3 &p
 	}
 }
 
+void jkxWeaponSaber::ClearReturnPulse( ) {
+	for ( qhandle_t &handle : returnPulse ) {
+		if ( handle != -1 ) {
+			gameRenderWorld->FreeEntityDef( handle );
+			handle = -1;
+		}
+	}
+}
+
+void jkxWeaponSaber::PresentReturnPulse( const renderEntity_t &model ) {
+	idPlayer  *viewer = gameLocal.GetLocalPlayer( );
+	const bool arena  = gameLocal.isMultiplayer && owner->IsType( jkxMultiplayerPlayer::Type );
+	const bool pulse =
+		arena ? jkx::SaberPulseMP( flight == FLIGHT_RETURNING,
+								   static_cast<jkxMultiplayerPlayer *>( owner )->SpinningHiltMP( ) )
+			  : jkx::SaberPulseSP( gameLocal.isMultiplayer, owner == viewer, owner->health, flight == FLIGHT_RETURNING,
+								   flight == FLIGHT_DROPPED, spawnArgs.GetBool( "throw_unlit" ) );
+	if ( !viewer || ( !pulse && !arena ) ) {
+		ClearReturnPulse( );
+		return;
+	}
+	const renderView_t *view  = viewer->GetRenderView( );
+	const idMaterial   *shell = declManager->FindMaterial( "jkx/saber/return_shell", false );
+	const idMaterial   *glow  = declManager->FindMaterial( "jkx/saber/contact_glow", false );
+	if ( !view || !shell || !glow ) {
+		ClearReturnPulse( );
+		return;
+	}
+	// CG_AddRefEntWithTransportEffect adds the yellow tint over the original
+	// hilt, then marks its length and, only while guiding it, the player's hand.
+	const float light = jkx::SaberPulseStrength( idMath::Sin( gameLocal.time * 0.003f ) );
+	idVec3		hand;
+	const bool	guiding = ( arena || jkx::EquippedSaber( owner ) ) && jkx::SaberThrowHand( *owner, hand );
+	for ( int i = 0; i < 16; ++i ) {
+		qhandle_t &handle = returnPulse[ i ];
+		if ( i == 15 ? !guiding : !pulse ) {
+			if ( handle != -1 ) {
+				gameRenderWorld->FreeEntityDef( handle );
+				handle = -1;
+			}
+			continue;
+		}
+		renderEntity_t layer = { };
+		if ( i == 0 ) {
+			layer			   = model;
+			layer.callback	   = NULL;
+			layer.callbackData = NULL;
+			layer.customShader = shell;
+		} else {
+			const float size   = i == 15 ? 8.0f : 5.5f;
+			layer.origin	   = i == 15 ? hand : model.origin + model.axis[ 2 ] * float( 5 - i );
+			layer.axis		   = view->viewaxis;
+			layer.bounds	   = idBounds( vec3_origin ).Expand( size );
+			layer.hModel	   = renderModelManager->FindModel( "_sprite" );
+			layer.customShader = glow;
+			layer.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = size;
+			layer.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
+		}
+		layer.entityNum						  = model.entityNum;
+		layer.noShadow						  = true;
+		layer.shaderParms[ SHADERPARM_RED ]	  = light;
+		layer.shaderParms[ SHADERPARM_GREEN ] = light;
+		layer.shaderParms[ SHADERPARM_BLUE ]  = 0;
+		layer.shaderParms[ SHADERPARM_ALPHA ] = 1;
+		if ( handle == -1 ) {
+			handle = gameRenderWorld->AddEntityDef( &layer );
+		} else {
+			gameRenderWorld->UpdateEntityDef( handle, &layer );
+		}
+	}
+}
+
 bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles,
 										idVec3 &base, idMat3 &axis ) {
 	const idDict *definition =
@@ -2218,6 +2294,7 @@ bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &po
 	} else {
 		gameRenderWorld->UpdateEntityDef( thrownHiltHandle, &model );
 	}
+	PresentReturnPulse( model );
 	return true;
 }
 

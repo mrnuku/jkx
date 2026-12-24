@@ -2412,6 +2412,24 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 		WriteAcademyWater( out, source, plan );
 	}
 	out.Text( "}\n" );
+	// The afterimage needs the skinned diffuse image without the opaque
+	// lighting passes. The source remains available for split tint masks.
+	if ( settings.actorImages && !plan.sourceSprite && !plan.sourceWaveDeform && !plan.mountedGlowImage[ 0 ] ) {
+		int image = 0;
+		for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+			const materialStage_t &stage = plan.stages[ i ];
+			if ( stage.diffuse && stage.frameCount == 1 && !stage.video ) {
+				out.Text( nativeName );
+				out.Text( "_speed\n{\ntranslucent\nnoShadows\n{\nblend blend\n" );
+				out.Text( stage.entityTint ? "red parm0\ngreen parm1\nblue parm2\n" : "rgb parm4\n" );
+				out.Text( "alpha parm3\nmap \"" );
+				out.Text( resolvedImages[ image ] );
+				out.Text( "\"\n}\n}\n" );
+				break;
+			}
+			image += stage.frameCount;
+		}
+	}
 	return diagnostic.error == MATERIAL_OK;
 }
 

@@ -431,6 +431,8 @@ jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
 	jkx::ClearForceGlows( sightHandles );
 	ClearTeamPowerMP( );
 	ClearShieldHitMP( );
+	ClearSpeedTrail( );
+	ClearGearMP( );
 	ReconcilePickupsMP( true );
 	jkx::ClearForceArc( lightningLight );
 }
@@ -515,7 +517,7 @@ void jkxMultiplayerPlayer::PresentSightMP( idPlayer &viewPlayer ) {
 	}
 	jkxMultiplayerPlayer &viewer = static_cast<jkxMultiplayerPlayer &>( viewPlayer );
 	const int			  until	 = viewer.ForceGlowStateMP( ).seeingUntil;
-	if ( !until || until < viewer.ForceGlowTimeMP( ) ) {
+	if ( !until || until < viewer.ForceGlowTimeMP( ) || !viewer.GetRenderView( ) ) {
 		jkx::ClearForceGlows( sightHandles );
 		return;
 	}
@@ -574,11 +576,13 @@ void jkxMultiplayerPlayer::PresentShock( ) {
 						  predicted.life, gameLocal.framenum, gameLocal.time, predicted.electrifyTime, int( active ),
 						  int( drawn ) );
 	}
-	if ( !active ) {
+	// Hidden replicas can reappear without a new electrifyTime snapshot.
+	if ( spectating || shockDeadline <= gameLocal.time ) {
 		shockDeadline = 0;
 	}
 }
 
+#include "ArenaGear.inl"
 #include "ShieldHit.inl"
 #include "DrainFX.inl"
 
@@ -591,6 +595,7 @@ void jkxMultiplayerPlayer::Present( ) {
 	idPlayer::Present( );
 	PresentTeamPowerMP( );
 	PresentShieldHitMP( );
+	PresentGearMP( );
 	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
 		return;
 	}
@@ -1043,6 +1048,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	ClearForceGlow( );
 	ClearTeamPowerMP( );
 	ClearShieldHitMP( );
+	ClearSpeedTrail( );
+	ClearGearMP( );
 	teamPowerReady[ 0 ]	   = 0;
 	teamPowerReady[ 1 ]	   = 0;
 	forceButtonNeedRelease = false;
@@ -2549,6 +2556,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	if ( life != predicted.life ) {
 		ClearShieldHitMP( );
+		ClearSpeedTrail( );
+		ClearGearMP( );
 		ClearSoundTrackersMP( *this );
 		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
 			jkx::ClearScriptAnimationJK3MP( spawnArgs );
@@ -5215,6 +5224,8 @@ bool jkxMultiplayerPlayer::ClientStale( ) {
 	ClearForceGlow( );
 	ClearTeamPowerMP( );
 	ClearShieldHitMP( );
+	ClearSpeedTrail( );
+	ClearGearMP( );
 	ReconcilePickupsMP( true );
 	stepMotion = NULL;
 	// Only the player leaving the snapshot retires its world effects. The

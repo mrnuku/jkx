@@ -213,6 +213,7 @@ struct materialSettings_t {
 	bool		  boundWorldMirror				= false;
 	// A validated portal plane may instead be bound to a target camera.
 	bool		  remotePortal					= false;
+	bool		  actorImages					= false;
 	bool		  actorFill						= false;
 	bool		  entityModeFrames				= false;
 	bool		  entityShaderClock				= false;

@@ -872,6 +872,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.brushVertexLight			   = brushVertexLight;
 	settings.noSelfShadow				   = noSelfShadow;
 	settings.actorFill					   = actorFill;
+	// Outcast arena bodies omit campaign fill but still draw Force Speed images.
+	settings.actorImages = actorFill || !idStr::Icmpn( stem, "mpbot_", 6 ) || !idStr::Icmpn( stem, "kyle_mp_", 8 );
 	settings.entityModeFrames			   = entityModeFrames;
 	settings.entityShaderClock			   = compiledShader != NULL || staticModel;
 	settings.vertexAlphaIsOpaque		   = vertexAlphaIsOpaque;
@@ -20071,6 +20073,30 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 
 #include "Q3ArenaNPC.inl"
 #include "Q3Turret.inl"
+
+// The encounter plays the same graph as a map dustFall runner, even on a
+// map with no placed runner. Leave file ownership with the campaign export.
+bool BobaDustGraph( assetSet_t &assets, idStr &output ) {
+	uint64_t	  work = bspSettings_t( ).maximumReferences;
+	runnerStage_t stages[ 6 ];
+	int			  count = 0;
+	if ( !ReadRunnerGraph( assets, "effects/chunks/dustFall.efx", stages, count, work ) || count != 3 ) {
+		return false;
+	}
+	const char *const source[] = { "gfx/effects/alpha_smoke", "gfx/misc/dotfill_a", "sound/effects/fallingrocks.mp3" };
+	const char *const material[] = { "jk3/env/alpha_smoke", "jk3/env/dotfill_a", "jk3/boba_dust" };
+	output						 = "effect effects/jk3/chunks/dustfall\n{\nsize 256\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( source[ i ] ) || stage.sound != ( i == 2 ) ) {
+			return false;
+		}
+		RunnerParticle( output, stage, i, material[ i ], false );
+	}
+	output += "}\n";
+	return true;
+}
+
 #include "Q3Deployables.inl"
 #include "Q3WeatherMedia.inl"
 

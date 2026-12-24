@@ -39,6 +39,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ActorContact.inl"
 #include "jkx/entity/Disintegration.inl"
+#include "jkx/entity/SpeedTrail.inl"
 
 
 #if !defined(__GAME_PROJECTILE_H__)
@@ -557,6 +558,7 @@ idActor::~idActor
 */
 idActor::~idActor( void ) {
 	ClearDisintegration( );
+	ClearSpeedTrail( );
 	ClearActorContact( );
 	if ( !gameLocal.isMultiplayer ) {
 		jkx::ClearGrab( *this );
@@ -1214,6 +1216,7 @@ idActor::Hide
 */
 void idActor::Hide( void ) {
 	ClearDisintegration( );
+	ClearSpeedTrail( );
 	ClearActorContact( );
 	idEntity *ent;
 	idEntity *next;
@@ -1704,8 +1707,8 @@ void idActor::Present( void ) {
 			return;
 		}
 	}
-	jk2::PresentActorShock( *this );
 	if ( gameLocal.isNewFrame && forceGlowFrame != gameLocal.framenum ) {
+		jk2::PresentActorShock( *this );
 		forceGlowFrame = gameLocal.framenum;
 		if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 			jkx::PresentForceGlow( *this, forceGlowHandles, forcePuffs, jkx::CampaignForceGlow( *this ) );
@@ -1727,6 +1730,9 @@ void idActor::Present( void ) {
 		}
 	}
 	idAFEntity_Gibbable::Present();
+	if ( gameLocal.isNewFrame ) {
+		PresentSpeedTrail( );
+	}
 	if ( disintegration && gameLocal.isNewFrame ) {
 		disintegration->Draw( *this, GetGameTitle( ) == jkx::GAME_JK3 );
 		ClearActorContact( );

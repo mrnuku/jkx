@@ -4,13 +4,8 @@
 
 namespace jkx {
 
-inline bool SampleSaberBolt( idAnimator &animator, int time, int slot, bool wrist, idVec3 &origin, idMat3 &axis,
-							 idActor *actor, const renderEntity_t *body, jointHandle_t *anchor ) {
-	if ( slot < 0 || slot > 1 ) {
-		return false;
-	}
-	const idRenderModel *model	 = animator.ModelHandle( );
-	const idDict *markers = model ? gameLocal.FindEntityDefDict( va( "hitMarkers/%s", model->Name( ) ), false ) : NULL;
+inline bool SampleActorBolt( idAnimator &animator, int time, const idDict *markers, const char *tag, idVec3 &origin,
+							 idMat3 &axis, idActor *actor, const renderEntity_t *body, jointHandle_t *anchor ) {
 	if ( !markers ) {
 		return false;
 	}
@@ -19,7 +14,7 @@ inline bool SampleSaberBolt( idAnimator &animator, int time, int slot, bool wris
 		points[ vertex ].Zero( );
 		float total = 0.0f;
 		for ( int i = 0; i < 4; ++i ) {
-			const idStr key	 = va( "bolt_%s_%s_%d_%d", slot ? "l" : "r", wrist ? "wrist" : "hand", vertex, i );
+			const idStr key	 = va( "bolt_%s_%d_%d", tag, vertex, i );
 			const char *name = markers->GetString( key );
 			if ( !*name ) {
 				break;
@@ -63,6 +58,17 @@ inline bool SampleSaberBolt( idAnimator &animator, int time, int slot, bool wris
 	origin = points[ 2 ];
 	axis   = idMat3( basis[ 0 ], basis[ 1 ], basis[ 2 ] );
 	return true;
+}
+
+inline bool SampleSaberBolt( idAnimator &animator, int time, int slot, bool wrist, idVec3 &origin, idMat3 &axis,
+							 idActor *actor, const renderEntity_t *body, jointHandle_t *anchor ) {
+	if ( slot < 0 || slot > 1 ) {
+		return false;
+	}
+	const idRenderModel *model = animator.ModelHandle( );
+	const idDict *markers = model ? gameLocal.FindEntityDefDict( va( "hitMarkers/%s", model->Name( ) ), false ) : NULL;
+	const idStr	  tag	  = va( "%s_%s", slot ? "l" : "r", wrist ? "wrist" : "hand" );
+	return SampleActorBolt( animator, time, markers, tag, origin, axis, actor, body, anchor );
 }
 
 // UI_SaberAttachToChar uses the ordinary hand bolts even for a wrist

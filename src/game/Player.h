@@ -693,7 +693,8 @@ public:
 	virtual void			SpawnToPoint( const idVec3	&spawn_origin, const idAngles &spawn_angles );
 	static bool UsesJediMovementBounds( );
 	void SaberKillViewSP( idEntity &victim, bool saber, bool lastInGroup );
-	void StartMatrixEffectSP( int duration = 1000, int spin = 1, bool falling = false, bool protect = false );
+	void StartMatrixEffectSP( int duration = 1000, int spin = 1, bool falling = false, bool protect = false,
+							  int grabSpins = 0 );
 	void AutoKickViewJK3SP( int kick );
 	static float MovementHullHeight( bool crouched );
 	static float MovementViewHeight( bool crouched );

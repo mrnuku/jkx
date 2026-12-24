@@ -13,7 +13,7 @@
 static idCVar cg_saberTrail( "cg_saberTrail", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 							 "Multiplayer saber trails" );
 static idCVar cg_speedTrail( "cg_speedTrail", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
-							 "Multiplayer Force Speed trails" );
+							 "Force Speed body images and multiplayer saber trails" );
 
 namespace jkx {
 

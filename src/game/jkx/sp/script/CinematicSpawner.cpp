@@ -1,4 +1,5 @@
 #include "../../../Game_local.h"
+#include "../../../WorldSpawn.h"
 #include "../../ai/Cultist.h"
 #include "../../ai/FullName.h"
 #include "../../../../framework/GameDirPolicy.h"
@@ -34,6 +35,10 @@ void jkxCinematicSpawner::Spawn( ) {
 		spawnArgs.Delete( "source_targetname" );
 		PostEventMS( &EV_Remove, 0 );
 		return;
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP &&
+		 !idStr::Icmp( spawnArgs.GetString( "def_spawn_actor" ), "academy_boba_fett" ) ) {
+		gameLocal.world->spawnArgs.SetBool( "bobaActive", true );
 	}
 	if ( spawnArgs.GetBool( "spawn_on_start" ) ) {
 		// Map-spawned cinematic actors must register their aliases before the

@@ -40,6 +40,9 @@ static float MatrixTimeSP( idPlayer &player ) {
 		player.spawnArgs.Delete( "matrixStart" );
 		return 1.0f;
 	}
+	if ( player.spawnArgs.GetInt( "matrixGrabSpins" ) > 0 ) {
+		return 0.75f;
+	}
 	return DeathScaleSP( int( 1000.0f * elapsed / duration ), falling );
 }
 
@@ -48,12 +51,13 @@ static void MatrixViewSP( idPlayer &player, float baseRange, float &range, float
 		return;
 	}
 	const bool falling	= player.spawnArgs.GetBool( "matrixFalling" );
-	const int  duration = falling ? 1000 : player.spawnArgs.GetInt( "matrixDuration" );
+	const int  duration = MatrixPeriodSP( player.spawnArgs.GetInt( "matrixDuration" ), falling,
+										  player.spawnArgs.GetInt( "matrixGrabSpins" ) );
 	const int  elapsed	= gameLocal.time - player.spawnArgs.GetInt( "matrixStart" );
 	if ( elapsed < 0 || duration <= 0 ) {
 		return;
 	}
-	const int phase = elapsed > 0 ? 1 + ( elapsed - 1 ) % duration : 0;
+	const int phase = MatrixPhaseSP( elapsed, duration );
 	const int spin	= player.spawnArgs.GetInt( "matrixSpin" );
 	if ( spin ) {
 		angle = spin * 360.0f * phase / duration;
@@ -72,7 +76,7 @@ static void MatrixViewSP( idPlayer &player, float baseRange, float &range, float
 }
 }
 
-void idPlayer::StartMatrixEffectSP( int duration, int spin, bool falling, bool protect ) {
+void idPlayer::StartMatrixEffectSP( int duration, int spin, bool falling, bool protect, int grabSpins ) {
 	if ( !UsesJediMovementBounds( ) || gameLocal.GetLocalPlayer( ) != this || duration <= 0 ||
 		 common->GetGameTimeScale( ) != 1.0f || cvarSystem->GetCVarFloat( "timescale" ) != 1.0f ||
 		 ( GetGameTitle( ) == jkx::GAME_JK3 && ( gameLocal.inCinematic || gameLocal.GetCamera( ) ) ) ) {
@@ -82,6 +86,7 @@ void idPlayer::StartMatrixEffectSP( int duration, int spin, bool falling, bool p
 	// through SetPlayerTimeScale, including on restore, without changing user cvars.
 	spawnArgs.SetInt( "matrixStart", gameLocal.time );
 	spawnArgs.SetInt( "matrixDuration", duration );
+	spawnArgs.SetInt( "matrixGrabSpins", grabSpins );
 	spawnArgs.SetInt( "matrixSpin", spin );
 	spawnArgs.SetBool( "matrixFalling", falling );
 	spawnArgs.SetBool( "matrixProtect", protect );

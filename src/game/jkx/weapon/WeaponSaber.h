@@ -135,6 +135,8 @@ private:
 	bool PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles, idVec3 &base,
 							idMat3 &axis );
 	void ClearThrow( );
+	void ClearReturnPulse( );
+	void PresentReturnPulse( const renderEntity_t &model );
 	idVec3 ThrowTarget( int rank, const idVec3 &hand, idActor *&target ) const;
 	bool FirstPersonView( ) const;
 	bool PresentFirstPersonHilt( );
@@ -171,6 +173,7 @@ private:
 	int					  networkTurnTime  = 0;
 	flight_t  flight		   = FLIGHT_HELD;
 	qhandle_t thrownHiltHandle = -1;
+	qhandle_t			  returnPulse[ 16 ] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 	bool	  altHeld		   = false;
 	bool	  flightPrevious   = false;
 	idVec3	  flightOldBase	   = vec3_origin;
