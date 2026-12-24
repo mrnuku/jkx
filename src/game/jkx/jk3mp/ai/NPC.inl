@@ -540,7 +540,7 @@ int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
 			// blaster Reborn keep their target and allegiance.
 			if ( health > 0 ) {
 				const bool	boss = jkx::SpeciesJK3MP( this, "desann" ) || jkx::SpeciesJK3MP( this, "tavion" );
-				const char *cue	 = boss ? "snd_confuse" : JediRandomJK3MP( 2 ) ? "snd_taunt" : "snd_gloat";
+				const char *cue	 = jkx::JediResistanceCue( boss, JediRandomJK3MP );
 				AddVoiceEventJK3MP( cue, 1 + JediRandomJK3MP( 3 ), 2000 );
 			}
 		} else if ( reaction == jkx::trickReactionJK3MP_t::Charm ) {
@@ -882,9 +882,9 @@ static void DroidTurnJK3MP( idAnimator &rig, float yaw ) {
 	}
 }
 
-static void DroidPatrolNoiseJK3MP( jkxNPC &actor ) {
+static void DroidPatrolNoiseJK3MP( jkxNPC &actor, bool passenger ) {
 	const int now = gameLocal.time;
-	if ( actor.spawnArgs.GetInt( "patrolNoise", "-1" ) >= now ) {
+	if ( !DroidNoiseDueJK3MP( now, actor.spawnArgs.GetInt( "patrolNoise", "-1" ), passenger, ResponseRandom ) ) {
 		return;
 	}
 	// Droid_Patrol always talks on a live route when the timer expires.
@@ -1016,6 +1016,13 @@ void jkxNPC::ThinkJK3MP( ) {
 			GetPhysics( )->GetClipModel( )->SetOwner( ship.GetEntity( ) );
 			SetOrigin( origin );
 			SetScriptAngles( angles );
+			// NPC_Think keeps passenger chatter on FRAMETIME / 2 even
+			// though a seated droid skips its normal behavior set.
+			if ( gameLocal.time >= firstThinkJK3MP && gameLocal.time >= nextSenseJK3MP &&
+				 jkx::ArenaGroundDroid( spawnArgs.GetString( "npc_class" ) ) ) {
+				nextSenseJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS / 2;
+				jkx::DroidPatrolNoiseJK3MP( *this, true );
+			}
 			const int seated = animator.GetAnim( "BOTH_STAND2" );
 			if ( seated && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != seated ) {
 				animator.PlayAnim( ANIMCHANNEL_ALL, seated, gameLocal.time, 0 );
@@ -1161,7 +1168,7 @@ void jkxNPC::ThinkJK3MP( ) {
 				UpdateGoalJK3MP( );
 			}
 			if ( move.goalEntity && droid == jkx::droidOrder_t::Patrol ) {
-				jkx::DroidPatrolNoiseJK3MP( *this );
+				jkx::DroidPatrolNoiseJK3MP( *this, false );
 			} else if ( move.goalEntity && droid == jkx::droidOrder_t::Run && move.fl.moving && !move.fl.blocked ) {
 				const idVec3 delta = move.seekPos - physicsObj.GetOrigin( );
 				move.ideal_yaw =

@@ -35,7 +35,8 @@ public:
 		EVENT_AMBIENT_SET,
 		EVENT_TELEPORT_PULSE,
 		EVENT_BRUSH_CHUNKS,
-		EVENT_MISSILE_SPEED
+		EVENT_MISSILE_SPEED,
+		EVENT_SCRIPT_SOUND
 	};
 
 	void SetMissileSpeedMP( const idEntity &missile, float speed );
@@ -47,6 +48,7 @@ public:
 	void SetAmbientSet( const char *name );
 	void SendAmbientSet( const idMessageSender &sender ) const;
 	void ReceiveAmbientSet( const idBitMsg &msg );
+	void ReceiveScriptSoundJK3MP( const idBitMsg &msg );
 
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 

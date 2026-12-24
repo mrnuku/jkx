@@ -68,9 +68,16 @@ MISSION_ENTITIES = b"""
 {
 "classname" "script_runner"
 "name" "mission_notice"
+"origin" "312 -1080 232"
 "function" "missionNotice"
 "count" "1"
 "delay" "0.25"
+}
+{
+"classname" "world_target"
+"name" "mission_package"
+"source_classname" "target_print"
+"message" "@MP_SVGAME_PLCONNECT"
 }
 {
 "classname" "world_target"
@@ -86,6 +93,7 @@ scriptEvent float jkxTextVar(string name, float operation, string value);
 scriptEvent float jkxGetFloatVar(string name);
 scriptEvent float jkxScriptSignal(string name, float publish);
 scriptEvent void jkxArenaPrint(string text);
+scriptEvent float jkxArenaSound(string shader, string channel);
 
 void main() {
     sys.println("MISSION_CAMPAIGN_MAIN");
@@ -96,6 +104,11 @@ void missionNotice(entity owner) {
     if (owner.jkxGetFloatVar("missionCount") != 3) { return; }
     if (!owner.jkxScriptSignal("missionSignal", 0)) { return; }
     if (owner.jkxScriptSignal("missionSignal", 0)) { return; }
+    owner.jkxArenaSound("sound/jk3/deployables/attach", "CHAN_VOICE");
+    owner.setOrigin('400 -1080 232');
+    owner.jkxArenaPrint("@MP_SVGAME_PLCONNECT");
+    owner.jkxArenaPrint("!Probe @@@PLCONNECT.");
+    sys.trigger(sys.getEntity("mission_package"));
     owner.jkxArenaPrint("!MISSION_READY");
 }
 
@@ -540,6 +553,14 @@ def verify_mission(jobs, authority, peers, gate):
             notices = re.findall(r"JKX_CENTER_PRINT slot=(\d+) [^\n]*notice=MISSION_READY\b", before)
             if notices != [str(index - 1)] or "notice=MISSION_READY" in after:
                 raise AssertionError((path, "mission notice delivery", notices))
+            # ICARUS cp preserves single prefixes. Only target_print uses cps.
+            lines = re.findall(rf"JKX_CENTER_PRINT slot={index - 1} [^\n]*notice=([^\r\n]*)", before)
+            end = lines.index("MISSION_READY")
+            if lines[max(0, end - 3):end] != ["@MP_SVGAME_PLCONNECT", "Probe connected.", "connected"]:
+                raise AssertionError((path, "script and target localization", lines))
+            samples = re.findall(r"JKX_SCRIPT_SOUND cue=1 shader=sound/jk3/deployables/attach at=([^\r\n]+)", before)
+            if samples != ["312 -1080 232"]:
+                raise AssertionError((path, "positional voice before receiver moves", samples))
         print(path, "mission", maps, markers)
 
 
@@ -570,6 +591,8 @@ def run(args):
                     net_clientServerTimeout=240, net_serverClientTimeout=240)
     with ExitStack() as cleanup:
         overlay(cleanup, args.scenario)
+        if args.scenario == "mission":
+            settings.update(sys_lang="english")
         if args.scenario == "jedi":
             settings.update(d_saberBattleLog=1, g_spawnInvulnerability=60000, g_saberLocking=1, g_saberLockFactor=21)
         if args.scenario == "infantry":

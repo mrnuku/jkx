@@ -601,7 +601,8 @@ static void TestLightningVolumes( fixture_t fixture ) {
 static void TestSilentSpeaker( fixture_t fixture ) {
 	const char source[] =
 		"{ classname worldspawn }\n"
-		"{ classname target_speaker noise *confuse1 targetname alert spawnflags 4 usescript test/alert }\n";
+		"{ classname target_speaker noise *confuse4 targetname alert spawnflags 4 usescript test/alert }\n"
+		"{ classname target_speaker noise *confuse1 targetname voiced spawnflags 4 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t bsp;
@@ -619,6 +620,11 @@ static void TestSilentSpeaker( fixture_t fixture ) {
 			   BindSpeakerVoice( noise, true, 1, cue ) && !cue.shader[ 0 ],
 		   "unavailable Academy voice retained a different sample" );
 	idList<mapVolumeCue_t> cues;
+	cues.Append( cue );
+	// Only the first three confusion events exist in the Academy combat bank.
+	Check( entities.CopyAssetPath( 2, "noise", noise, sizeof( noise ) ) && BindSpeakerVoice( noise, true, 2, cue ) &&
+			   !strcmp( cue.shader, "npc_snd_confuse1" ),
+		   "Academy combat voice was not bound exclusively to an NPC" );
 	cues.Append( cue );
 	mapScriptRunner_t runner = { };
 	runner.sourceEntity = 1;
@@ -641,6 +647,10 @@ static void TestSilentSpeaker( fixture_t fixture ) {
 			   SwitchKey( speaker, "\"function\" \"jk3::icarus_runner_1\"" ) &&
 			   SwitchKey( speaker, "\"speaker_voice\" \"\"" ) && !SwitchKey( speaker, "\"snd_noise\"" ),
 		   "missing Academy NPC voice discarded the speaker use callback or supplied a substitute sound" );
+	const char *voiced = strstr( map, "\"name\" \"q3_noise_2\"" );
+	Check( SwitchKey( voiced, "\"source_targetname\" \"voiced\"" ) && SwitchKey( voiced, "\"spawnflags\" \"12\"" ) &&
+			   SwitchKey( voiced, "\"speaker_voice\" \"npc_snd_confuse1\"" ) && !SwitchKey( voiced, "\"snd_noise\"" ),
+		   "Academy NPC voice lost the actor-relative combat alias" );
 }
 
 static void TestRunnerCurves( ) {

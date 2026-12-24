@@ -14,7 +14,9 @@ class SpecialistJobs(unittest.TestCase):
         declarations = DEST / TASKS["arena-actors"][1]
         if not declarations.is_file():
             self.skipTest("Academy arena cast is not staged")
-        models = re.findall(r"model\s+(jk3_arena_npc_\w+_model)\s*\{([^}]*)", declarations.read_text())
+        # Animation frame commands close with an indented brace inside the model.
+        models = re.findall(r"^model\s+(jk3_arena_npc_\w+_model)\s*\{(.*?)^\}",
+                            declarations.read_text(), re.M | re.S)
         required = ("BOTH_KNOCKDOWN1", "BOTH_GETUP1", "BOTH_FORCE_GETUP_B1",
                     "BOTH_GETUP_BROLL_F", "BOTH_GETUP_BROLL_B", "BOTH_GETUP_BROLL_L", "BOTH_GETUP_BROLL_R")
         checked = set()
@@ -231,6 +233,11 @@ class SpecialistJobs(unittest.TestCase):
         self.assertIn("snd_victory1", profiles["kyle"])
         self.assertIn("snd_anger1", profiles["tavion"])
         self.assertIn('"snd_victory1"', actors["boba_fett"])
+        for token in ("choke2", "suspicious5", "pain25"):
+            self.assertIn(f'"snd_{token}"', actors["stormtrooper"])
+        for token in ("ffwarn", "pushfail", "gloat1", "confuse1"):
+            self.assertIn(f"snd_{token}", profiles["jedi"])
+        self.assertNotIn("snd_jdetected1", profiles["luke"])
 
     def test_arena_force_gestures(self):
         declarations = DEST / TASKS["arena-actors"][1]

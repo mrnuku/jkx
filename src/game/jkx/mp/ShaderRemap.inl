@@ -171,6 +171,10 @@ bool idWorldspawn::ClientReceiveEvent( int event, int time, const idBitMsg &msg 
 		jkxTeleporter::ReceivePulse( msg );
 		return true;
 	}
+	if ( event == EVENT_SCRIPT_SOUND ) {
+		ReceiveScriptSoundJK3MP( msg );
+		return true;
+	}
 	if ( event == EVENT_AMBIENT_SET ) {
 		ReceiveAmbientSet( msg );
 		return true;

@@ -87,6 +87,12 @@ constexpr int TargetScore( int count ) {
 	return count ? count : 1;
 }
 
+// Only Use_Target_Print switches to cps. ICARUS always sends cp,
+// even when the first character is a single at sign.
+constexpr bool TargetPrintPackage( gameVariant_t variant, const char *message ) {
+	return variant == gameVariant_t::JK3MP && message[ 0 ] == '@' && message[ 1 ] != '@';
+}
+
 constexpr bool TargetPrintDue( gameVariant_t variant, int now, float wait, int &deadline ) {
 	// Academy MP target_print uses milliseconds and rejects the deadline itself.
 	if ( variant == gameVariant_t::JK3MP && wait != 0.0f ) {

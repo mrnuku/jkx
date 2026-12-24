@@ -25,6 +25,12 @@ constexpr const char *DroidTurn( float currentMinusDesired ) {
 	return currentMinusDesired < -20 ? "BOTH_TURN_LEFT1" : currentMinusDesired > 20 ? "BOTH_TURN_RIGHT1" : "BOTH_RUN1";
 }
 
+// G_DroidSounds only rolls aboard a vehicle. Droid_Patrol always
+// speaks on its route when the timer expires.
+template<class Random> constexpr bool DroidNoiseDueJK3MP( int now, int deadline, bool passenger, Random &random ) {
+	return deadline < now && ( !passenger || !random( 21 ) );
+}
+
 constexpr int DroidChatterCount( bool r5, bool gonk ) {
 	return r5 ? 4 : gonk ? 2 : 3;
 }

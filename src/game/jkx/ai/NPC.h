@@ -207,6 +207,8 @@ public:
 
 protected:
 	static void PlayFallPose( idActor &victim, int fall );
+	void VictoryLineSP( );
+	bool DelayedVictoryJK3( );
 	void UpdatePatrolOrder( );
 	bool CheckEnemySP( bool checkAlerts = true );
 	bool CanAttackEnemy( idEntity &target, bool stationary );

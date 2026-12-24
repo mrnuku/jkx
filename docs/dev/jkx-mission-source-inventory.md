@@ -3119,3 +3119,11 @@ precede displacement. The puzzle's later USE is independently required.
 Check live displacement, cancellation and switch activation independently of
 the dictionary and converter fixtures. Save/reload during a pending order,
 immunity and loose-object contacts need distinct checks.
+
+## X5 dialogue and voice routing
+
+Compared 85f5846 Q3_CenterPrint, d71d53e8 CenterPrint, Q3_PlaySound and codemp ICARUS with OpenJK 260c59c2 and JKX a7959c8c8, 04f3efec8 and 88b4b9264. FormatPrint preserves ! literals, @ references and ordinary diagnostic output. Campaign scripts keep independent caption, center and scroll colors. The later HUD conversion already covers all four qualified prompts found in the Academy IBI scan. Outcast retains literal mission failure. No generic third-party package coverage is implied.
+
+Academy server ICARUS always sends cp. CG_CheckSVStringEdRef expands embedded @@@ tokens from MP_SVGAME. Only Use_Target_Print switches a single prefix to cps. Translate a qualified map key to its native string ID before sending, preserving each recipient's language. Team locations retain independent qualified lookup. MPFormatNotice applies arena token expansion for both HUD styles. The mission fixture checks all three forms on each client before travel.
+
+Q3_PlaySound checks voice channels before the global branch. CHAN_VOICE uses a voice channel and the other positional cues use AUTO. Snap the emitter position and route a transient native world event to its PVS, including a separate listen-server check. The recipient validates instance, cue, decl and origin. The emitter can finish independently of its owner. Keep server replacement tokens, accelerated voice suppression and global announcements separate. Check a moved speaker and exclude stale instances. Both peers need the updated game module for the new event. Existing snapshot and reliable layouts are unchanged.

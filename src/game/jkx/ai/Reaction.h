@@ -29,4 +29,42 @@ constexpr int ConfusionCue( bool alive, bool alert, bool investigating, int draw
 	return !alive ? 0 : alert ? 2 + draw : investigating ? 1 : 0;
 }
 
+// Only named bosses use CONFUSE. Ordinary Jedi spend an extra draw
+// choosing between a taunt and a gloat before picking the numbered line.
+template<class Random> constexpr const char *JediResistanceCue( bool boss, Random &random ) {
+	return boss ? "snd_confuse" : random( 2 ) ? "snd_taunt" : "snd_gloat";
+}
+
+constexpr bool JediVictorySide( bool friendly, bool academyKyle, int flags, bool killedPlayer ) {
+	return !friendly || ( academyKyle && ( flags & 1 ) && killedPlayer );
+}
+
+enum class gloatStep_t {
+	Walk,
+	Stop,
+	Speak,
+	Done
+};
+
+// Jedi_Attack uses -1 while approaching the corpse and -2 once the line
+// has been requested. Reaching it early expires the timer for the next think.
+constexpr gloatStep_t JediApproachVictoryJK3( int now, int &walkTime, int &deadline, bool walk ) {
+	if ( walkTime >= 0 && walkTime < now ) {
+		deadline = now + 10000;
+		walkTime = -1;
+	}
+	if ( deadline >= now ) {
+		if ( walk ) {
+			return gloatStep_t::Walk;
+		}
+		deadline = now;
+		return gloatStep_t::Stop;
+	}
+	if ( walkTime == -1 ) {
+		walkTime = -2;
+		return gloatStep_t::Speak;
+	}
+	return gloatStep_t::Done;
+}
+
 } // namespace jkx

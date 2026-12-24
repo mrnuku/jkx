@@ -8,6 +8,7 @@
 #include "Gaze.h"
 #include "../sp/Dialogue.h"
 #include "../sp/CustomSound.h"
+#include "../entity/SpeakerPolicy.h"
 #include "../sp/Speech.inl"
 #include "../sp/ai/Patrol.h"
 #include "../sp/SplitAnimation.h"
@@ -245,17 +246,22 @@ bool jkxNPC::AddVoiceEventJK3MP( const char *key, int variant, int debounce, boo
 						 !idStr::Icmp( cue, "outflank" ) || !idStr::Icmp( cue, "escaping" );
 	const int	now	   = gameLocal.time;
 	if ( !jkx::AllowSpeech( health > 0 && !aifl.dead, spawnArgs.GetInt( "blockedSpeechDebounceTime" ) > now,
-							spawnArgs.GetInt( "voiceTaskUntil" ) > now, combat, alert,
-							spawnArgs.GetBool( "no_combat_talk" ), spawnArgs.GetBool( "no_alert_talk" ), response ) ) {
+							jkx::NPCSpeechPendingJK3MP( spawnArgs.GetInt( "voiceTaskToken" ),
+														spawnArgs.GetInt( "voiceTaskUntil" ), now ),
+							combat, alert, spawnArgs.GetBool( "no_combat_talk" ), spawnArgs.GetBool( "no_alert_talk" ),
+							response ) ) {
 		return false;
 	}
 	// G_SpeechEvent posts an event. Missing character samples do not
 	// cancel the server's debounce or let another line through early.
-	const idStr numbered = va( "%s%d", key, variant );
-	if ( *spawnArgs.GetString( numbered ) ) {
-		StartSound( numbered, SND_CHANNEL_VOICE, SSF_IS_VO, true, NULL );
-	} else {
-		PlayNumberedVoice( key, variant, true );
+	const bool duelAlias = !idStr::Icmp( cue, "anger" ) || !idStr::Icmp( cue, "victory" ) ||
+						   !idStr::Icmp( cue, "taunt" ) || !idStr::Icmp( cue, "deflect" ) ||
+						   !idStr::Icmp( cue, "gloat" );
+	const bool plain =
+		!idStr::Icmp( cue, "ffwarn" ) || !idStr::Icmp( cue, "ffturn" ) || !idStr::Icmp( cue, "pushfail" );
+	const idStr sample = plain ? key : va( "%s%d", key, variant );
+	if ( jkx::NPCVoiceBankJK3( gameLocal.gameType == GAME_DUEL, duelAlias, false ) && *spawnArgs.GetString( sample ) ) {
+		StartSound( sample, SND_CHANNEL_VOICE, SSF_IS_VO, true, NULL );
 	}
 	spawnArgs.SetInt( "blockedSpeechDebounceTime", now + jkx::SpeechDelay( debounce ) );
 	return true;
@@ -303,13 +309,16 @@ void jkxNPC::ResistMindTrick( ) {
 	}
 	const bool	boss  = jkx::ForceClass( *this, "tavion" ) || jkx::ForceClass( *this, "desann" ) ||
 						( AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) );
-	const char *key	  = boss ? "snd_confuse" : ResponseRandom( 2 ) ? "snd_taunt" : "snd_gloat";
+	const char *key	  = jkx::JediResistanceCue( boss, ResponseRandom );
 	const int	event = 1 + ResponseRandom( 3 );
-	if ( gameLocal.time < spawnArgs.GetInt( "voice_next" ) || IsSpeaking( ) ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "voice_next" ) || IsSpeaking( ) ||
+		 gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "voiceTaskUntil" ) ) {
 		return;
 	}
 	const int length = PlayNumberedVoice( key, event );
 	spawnArgs.SetInt( "voice_next", gameLocal.time + 2000 );
+	spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_MIND_RESIST t=%d actor=%s cue=%s event=%d sound=%d\n", gameLocal.time, GetName( ), key,
 						  event, length );
@@ -3002,19 +3011,41 @@ void jkxNPC::BindVoiceProfile( ) {
 		const char *key;
 	};
 
-	static const binding_t bindings[] = {
-		{ "pain100", "snd_pain_small" },   { "pain75", "snd_pain_medium" },	 { "pain50", "snd_pain_large" },
-		{ "pain25", "snd_pain_huge" },	   { "death", "snd_profile_death" }, { "battle", "snd_battle" },
-		{ "anger", "snd_anger" },		   { "falling", "snd_falling" },	 { "chase", "snd_chase" },
-		{ "cover", "snd_cover" },		   { "lost", "snd_lost" },			 { "suspicious", "snd_suspicious" },
-		{ "taunt", "snd_taunt" },		   { "combat", "snd_combat" },		 { "deflect", "snd_deflect" },
-		{ "victory", "snd_victory" },	   { "gloat", "snd_gloat" },		 { "pushed", "snd_pushed" },
-		{ "confuse", "snd_confuse" },	   { "jump", "snd_jump" },			 { "land", "snd_land" },
-		{ "ffturn", "snd_ffturn" },		   { "ffwarn", "snd_ffwarn" },		 { "choke", "snd_choke" },
-		{ "outflank", "snd_outflank" },	   { "sound", "snd_sound" },		 { "gasp", "snd_gasp" },
-		{ "pushfail", "snd_pushfail" },	   { "detected", "snd_detected" },	 { "jdetected", "snd_jdetected" },
-		{ "sight", "snd_sight" },		   { "giveup", "snd_giveup" },		 { "escaping", "snd_escaping" },
-		{ "ooh-tee-nee", "snd_jawa_flee" } };
+	static const binding_t bindings[] = { { "pain100", "snd_pain_small" },
+										  { "pain75", "snd_pain_medium" },
+										  { "pain50", "snd_pain_large" },
+										  { "pain25", "snd_pain_huge" },
+										  { "death", "snd_profile_death" },
+										  { "battle", "snd_battle" },
+										  { "anger", "snd_anger" },
+										  { "falling", "snd_falling" },
+										  { "chase", "snd_chase" },
+										  { "cover", "snd_cover" },
+										  { "lost", "snd_lost" },
+										  { "suspicious", "snd_suspicious" },
+										  { "taunt", "snd_taunt" },
+										  { "combat", "snd_combat" },
+										  { "deflect", "snd_deflect" },
+										  { "victory", "snd_victory" },
+										  { "gloat", "snd_gloat" },
+										  { "pushed", "snd_pushed" },
+										  { "confuse", "snd_confuse" },
+										  { "jump", "snd_jump" },
+										  { "land", "snd_land" },
+										  { "ffturn", "snd_ffturn" },
+										  { "ffwarn", "snd_ffwarn" },
+										  { "choke", "snd_choke" },
+										  { "outflank", "snd_outflank" },
+										  { "sound", "snd_sound" },
+										  { "gasp", "snd_gasp" },
+										  { "pushfail", "snd_pushfail" },
+										  { "detected", "snd_detected" },
+										  { "jdetected", "snd_jdetected" },
+										  { "sight", "snd_sight" },
+										  { "giveup", "snd_giveup" },
+										  { "escaping", "snd_escaping" },
+										  { "look", "snd_look" },
+										  { "ooh-tee-nee", "snd_jawa_flee" } };
 	for ( const binding_t &binding : bindings ) {
 		// A duelist's sndjedi bank is authoritative, even if it has no
 		// deflect samples. The generic profile may belong to another title.
@@ -3025,6 +3056,10 @@ void jkxNPC::BindVoiceProfile( ) {
 		if ( sound[ 0 ] != '\0' ) {
 			spawnArgs.Set( binding.key, sound );
 		}
+	}
+	// CharacterSound groups Academy jdetected samples under "battle".
+	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "snd_jdetected" ) && voice->FindKey( "battle" ) ) {
+		spawnArgs.Set( "snd_jdetected", voice->GetString( "battle" ) );
 	}
 	spawnArgs.SetInt( "voice_debounce_min", voice->GetInt( "debounce_min", "10000" ) );
 	spawnArgs.SetInt( "voice_debounce_max", voice->GetInt( "debounce_max", "15000" ) );

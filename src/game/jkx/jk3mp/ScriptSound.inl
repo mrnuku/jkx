@@ -11,6 +11,74 @@ void idEntity::Event_ArenaPrint( const char *text ) {
 	}
 }
 
+// Only TRACK_CHANNEL sounds follow a moving actor. G_SoundTempEntity
+// snaps the other cues at dispatch and links that point for the PVS.
+// A voice task belongs to the receiver even when its emitter does not.
+static void SendScriptSoundJK3MP( const idEntity &owner, const idSoundShader *shader, jkx::scriptSoundJK3MP_t cue ) {
+	idVec3 origin = owner.GetPhysics( )->GetOrigin( );
+	if ( owner.IsType( idActor::Type ) ) {
+		origin.z += owner.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+	}
+	origin.SnapInt( );
+	const int area = gameLocal.pvs.GetPVSArea( origin );
+	if ( area < 0 ) {
+		return;
+	}
+	byte	 buffer[ 24 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
+	msg.WriteLong( gameLocal.GetSpawnId( gameLocal.world ) );
+	msg.WriteByte( idWorldspawn::EVENT_SCRIPT_SOUND );
+	msg.WriteByte( owner.GetInstance( ) );
+	msg.WriteByte( int( cue ) );
+	idGameLocal::WriteDecl( msg, shader );
+	msg.WriteFloat( origin.x );
+	msg.WriteFloat( origin.y );
+	msg.WriteFloat( origin.z );
+	gameLocal.SendUnreliableMessagePVS( msg, &owner, area );
+
+	// SendUnreliableMessagePVS excludes the listen server.
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && local->GetInstance( ) == owner.GetInstance( ) ) {
+		const pvsHandle_t pvs	  = gameLocal.GetClientPVS( local, PVS_NORMAL );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, area );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( visible ) {
+			jkx::SoundAtSpot( origin, shader,
+							  cue == jkx::scriptSoundJK3MP_t::VOICE ? SND_CHANNEL_VOICE : SND_CHANNEL_ANY );
+		}
+	}
+}
+
+void idWorldspawn::ReceiveScriptSoundJK3MP( const idBitMsg &msg ) {
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !gameLocal.isClient || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !local ||
+		 msg.GetRemainingReadBits( ) != 144 || !gameLocal.GetNumInstances( ) || !gameLocal.GetInstance( 0 ) ) {
+		return;
+	}
+	const int instance = msg.ReadByte( );
+	const int cue	   = msg.ReadByte( );
+	if ( !jkx::LocalScriptSoundJK3MP( cue, instance, gameLocal.GetInstance( 0 )->GetSpawnInstanceID( ),
+									  local->GetInstance( ) ) ) {
+		return;
+	}
+	const idSoundShader *shader = static_cast<const idSoundShader *>( idGameLocal::ReadDecl( msg, DECL_SOUND ) );
+	if ( !shader ) {
+		return;
+	}
+	idVec3 origin;
+	for ( int i = 0; i < 3; ++i ) {
+		origin[ i ] = msg.ReadFloat( );
+		if ( !( idMath::Fabs( origin[ i ] ) <= MAX_WORLD_COORD ) ) {
+			return;
+		}
+	}
+	gameLocal.DPrintf( "JKX_SCRIPT_SOUND cue=%d shader=%s at=%s\n", cue, shader->GetName( ), origin.ToString( 0 ) );
+	jkx::SoundAtSpot( origin, shader,
+					  cue == int( jkx::scriptSoundJK3MP_t::VOICE ) ? SND_CHANNEL_VOICE : SND_CHANNEL_ANY );
+}
+
 void idEntity::Event_ArenaSound( const char *sample, const char *channel ) {
 	if ( !gameLocal.isMultiplayer || !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
@@ -31,10 +99,11 @@ void idEntity::Event_ArenaSound( const char *sample, const char *channel ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	const int output = cue == jkx::scriptSoundJK3MP_t::GLOBAL  ? scriptGlobalChannel
-					   : cue == jkx::scriptSoundJK3MP_t::VOICE ? SND_CHANNEL_VOICE
-															   : SND_CHANNEL_ANY;
-	StartSoundShader( shader, output, 0, true, NULL );
+	if ( cue == jkx::scriptSoundJK3MP_t::GLOBAL ) {
+		StartSoundShader( shader, scriptGlobalChannel, 0, true, NULL );
+	} else {
+		SendScriptSoundJK3MP( *this, shader, cue );
+	}
 	int token = 0;
 	if ( voice || otherVoice ) {
 		// Q3_TaskIDSet completes the previous voice. The dedicated server
