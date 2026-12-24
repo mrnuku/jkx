@@ -7,7 +7,6 @@
 #include "Demp.h"
 #include "MissileTrail.h"
 #include "../movement/Trajectory.h"
-#include "../sp/vehicle/EmplacedPolicy.h"
 #include "../sp/WeaponData.h"
 #include "HitLocation.h"
 #include "../../ai/AI_Manager.h"
@@ -545,7 +544,8 @@ void jkxBoltProjectile::RestartBlasterTrail( ) {
 		return;
 	}
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time );
-	const bool npc = owner && !owner->IsType( idPlayer::Type ) && !jkxWeaponShooter::ArenaShooter( GetOwner( ) );
+	// Only the campaign callback switches to NPCshot on ownership changes.
+	const bool npc = !gameLocal.isMultiplayer && owner && !owner->IsType( idPlayer::Type );
 	if ( jk2::IsBlasterBolt( this ) ) {
 		spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
 	} else {
@@ -599,8 +599,9 @@ void jkxBoltProjectile::presentation_t::ReadLayers( const char *name, int charge
 	layerCount = count;
 	// FX_BryarAltProjectileThink repeats the powerup effect for each extra unit.
 	// The charged profile already supplies its first two additive layers.
-	if ( count == 5 && charge > 2 ) {
-		for ( int unit = 2; unit < Min( charge, 5 ); ++unit ) {
+	static_assert( jkx::BryarFlightLayers( 5 ) <= MAX_BOLT_LAYERS );
+	if ( count == 5 && !idStr::Icmp( name, "bolt_bryar_charge" ) ) {
+		while ( layerCount < jkx::BryarFlightLayers( charge ) ) {
 			layers[ layerCount++ ] = layers[ 3 ];
 			layers[ layerCount++ ] = layers[ 4 ];
 		}
@@ -620,8 +621,8 @@ void jkxBoltProjectile::Present( ) {
 		 !idStr::Icmp( spawnArgs.GetString( "missile_callback" ), "FX_FlechetteProjectileThink" ) ) {
 		direction = jkx::MissileHeadingSource( direction );
 		direction.Normalize( );
-	} else if ( ( blaster || tailMsec > 0 ) && !gameLocal.isMultiplayer ) {
-		direction = jkx::BoltFlightDirection( direction, GetPhysics( )->GetAxis( )[ 0 ] );
+	} else if ( gameLocal.isMultiplayer || blaster || tailMsec > 0 ) {
+		direction = jkx::BoltFlightDirection( direction, GetPhysics( )->GetAxis( )[ 0 ], gameLocal.isMultiplayer );
 	} else if ( direction.Normalize( ) == 0 ) {
 		visual.Clear( );
 		return;
@@ -651,8 +652,7 @@ void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( profile, "repeater_alt_bolt" ) ) {
 		visual.DistortionOrbJK3MP( entityNumber, origin, view );
 	}
-	const float			scale  = tailMsec > 0 || blaster ? jkx::MountedTailScale( age, tailMsec > 0 ? tailMsec : 75 )
-														 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
+	const float			scale  = jkx::BoltTailScale( gameLocal.isMultiplayer, blaster, age, tailMsec );
 	const bool			bloom  = blaster && jkxWeaponPresentation::UseHDRBloom( );
 	for ( int index = 0; index < visual.layerCount; ++index ) {
 		presentation_t::boltLayer_t &layer	= visual.layers[ index ];

@@ -3,6 +3,7 @@
 #include "BreakableBrush.h"
 #include "BreakableModel.h"
 #include "BrushPolicy.h"
+#include "../../jk3mp/entity/BrushChunk.h"
 
 static const idEventDef EV_BreakableBrushDie( "<breakableBrushDie>", "E" );
 
@@ -81,6 +82,9 @@ bool jkxBreakableBrush::Pain( idEntity *inflictor, idEntity *attacker, int damag
 	jkx::BreakablePainBehavior( *this );
 	if ( !self.GetEntity( ) ) {
 		return true;
+	}
+	if ( jkx::StoneChips( spawnArgs.GetInt( "q3_material" ) ) ) {
+		jkx::BrushChunks( *this, true );
 	}
 	if ( jkx::StoneChips( spawnArgs.GetInt( "q3_material" ) ) && *spawnArgs.GetString( "fx_pain" ) ) {
 		const idVec3 center		   = GetPhysics( )->GetAbsBounds( ).GetCenter( );
@@ -184,6 +188,7 @@ void jkxBreakableBrush::Event_DieGo( idEntity *attacker ) {
 			StartSound( "snd_explode", SND_CHANNEL_BODY, 0, false, NULL );
 		}
 	}
+	jkx::BrushChunks( *this, false );
 	if ( *spawnArgs.GetString( "snd_break" ) ) {
 		StartSound( "snd_break", SND_CHANNEL_ANY, 0, false, NULL );
 	}

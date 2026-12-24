@@ -38,3 +38,12 @@ static_assert( jkx::ChunkMedia( chunkMaterial_t::ElecMetal, 2, true ).speed == 0
 static_assert( !jkx::ChunkMedia( chunkMaterial_t::Grate, 2, true ).model );
 static_assert( !jkx::ChunkMedia( chunkMaterial_t::None, 0, true ).effect );
 }
+
+static_assert( jkx::FragmentAlpha( false, false, 500 ) == 127 );
+static_assert( jkx::FragmentAlpha( false, true, 1000 ) == 255 );
+static_assert( jkx::FragmentAlpha( true, false, 500 ) == 255 );
+static_assert( jkx::FragmentAlpha( true, true, 500 ) == 63 );
+static_assert( jkx::FragmentAlpha( true, true, 1 ) == 1 );
+static_assert( jkx::CampaignChunks( 20, 13, false ) == 260 );
+static_assert( jkx::CampaignChunks( 20, 100, false ) == 512 );
+static_assert( jkx::CampaignChunks( 3, 5, true ) == 3 );

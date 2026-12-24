@@ -213,17 +213,17 @@ static bool VehicleFlash( idLexer &lex, bool shake, idStr &output ) {
 }
 
 static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
-						  bool turbo ) {
-	const idStr effect = fields.GetString( turbo ? "turboStartFX" : "explodeFX" );
+						  bool turbo, bool detached = false ) {
+	const idStr effect = detached ? "ships/dest_destroyed" : fields.GetString( turbo ? "turboStartFX" : "explodeFX" );
 	if ( effect.IsEmpty( ) ) {
 		return true;
 	}
-	if ( turbo ? effect != "ships/swoop_turbo_start"
-			   : ( effect != "ships/swoop_explosion" && effect != "ships/ship_explosion2" ) ) {
+	if ( !detached && ( turbo ? effect != "ships/swoop_turbo_start"
+							  : ( effect != "ships/swoop_explosion" && effect != "ships/ship_explosion2" ) ) ) {
 		common->Warning( "jkxQ3Convert: unsupported vehicle burst %s", effect.c_str( ) );
 		return false;
 	}
-	const char *key	   = turbo ? "turboStart" : "death";
+	const char *key	   = detached ? "vehDetached" : turbo ? "turboStart" : "death";
 	const idStr shader = turbo ? "jk3/mounts/fireburst" : "jk3/mounts/tieexplode";
 	actor += va( "\"fx_%s\" \"effects/jk3/%s\"\n\"snd_%s\" \"%s\"\n", key, effect.c_str( ), key, shader.c_str( ) );
 	if ( !seen.FindKey( "vehicleImages" ) ) {

@@ -14,3 +14,5 @@ static_assert( !jkx::ConcussionThroughJK3MP( 3, disruptorTarget_t::ACTOR, true, 
 static_assert( jkx::ConcussionThroughJK3MP( 1, disruptorTarget_t::ACTOR, false, true ) );
 static_assert( !jkx::ConcussionThroughJK3MP( 3, disruptorTarget_t::ACTOR, true, true ) );
 }
+
+static_assert( !jkx::ConcussionThroughJK3MP( 1, jkx::disruptorTarget_t::GALAK_MECH, true, false ) );

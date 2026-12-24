@@ -12,3 +12,11 @@ static_assert( jkx::ShieldSMP( 0 ) == 1 && jkx::ShieldTMP( 0 ) == 0 );
 static_assert( jkx::ShieldSMP( 1 ) == 1 && jkx::ShieldTMP( 1 ) == 1 );
 static_assert( jkx::ShieldSMP( 2 ) == 0 && jkx::ShieldTMP( 2 ) == 1 );
 static_assert( jkx::ShieldSMP( 3 ) == 0 && jkx::ShieldTMP( 3 ) == 0 );
+
+#include "../../../src/game/jkx/sp/ShieldImpact.h"
+
+static_assert( jkx::ShieldImpactSP( false, false, 40 ) == jkx::shieldImpactSP_t::Clear );
+static_assert( jkx::ShieldImpactSP( false, true, 0 ) == jkx::shieldImpactSP_t::Hit );
+static_assert( jkx::ShieldImpactSP( true, false, 0 ) == jkx::shieldImpactSP_t::Keep );
+static_assert( jkx::ShieldImpactSP( true, true, 0 ) == jkx::shieldImpactSP_t::Clear );
+static_assert( jkx::ShieldImpactSP( true, true, 1 ) == jkx::shieldImpactSP_t::Hit );

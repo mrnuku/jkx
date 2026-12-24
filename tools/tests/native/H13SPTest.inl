@@ -11,5 +11,9 @@ static_assert( jkx::ExhaustDrawRangeJK3MP( 0x22 ) == 2 && jkx::ExhaustDrawRangeJ
 			   jkx::ExhaustDrawRangeJK3MP( 0xdd ) == 0 );
 static_assert( !jkx::VehicleExhaustJK3MP( -1, false, true, true ) &&
 			   !jkx::VehicleExhaustJK3MP( 1, true, true, false ) && jkx::VehicleExhaustJK3MP( 1, false, true, false ) );
+static_assert( jkx::DetachedSurfacesJK3MP( 0x0d, 0 ) == 0x0c );
+static_assert( jkx::DetachedSurfacesJK3MP( 0x0d, 0x0d ) == 0 );
+static_assert( jkx::DetachedSurfacesJK3MP( 0x7f, 0x0d ) == 0x70 );
+static_assert( jkx::DetachedSurfacesJK3MP( 0, 0x7f ) == 0 );
 static_assert( !jkx::VehiclePulseDueJK3MP( 49, 50 ) && jkx::VehiclePulseDueJK3MP( 50, 50 ) &&
 			   jkx::VehiclePulseDueJK3MP( 10, 100 ) );

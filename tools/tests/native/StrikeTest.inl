@@ -14,3 +14,8 @@ static_assert( CheckBatonStrike( jkx::gameVariant_t::JK3MP, true ) );
 static_assert( jkx::PunchDamageJK3MP( 1, false ) == 10 && jkx::PunchDamageJK3MP( 2, false ) == 12 );
 static_assert( jkx::PunchDamageJK3MP( 1, true ) == 20 && jkx::PunchDamageJK3MP( 2, true ) == 24 );
 }
+
+static_assert( jkx::BatonMountShockJK3MP( false, false, false ) );
+static_assert( jkx::BatonMountShockJK3MP( true, true, false ) );
+static_assert( jkx::BatonMountShockJK3MP( true, false, true ) );
+static_assert( !jkx::BatonMountShockJK3MP( true, false, false ) );

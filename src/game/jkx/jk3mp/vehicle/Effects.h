@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// A later snapshot may put the part back. A second loss after that
+// transition must emit another destruction burst.
+constexpr int DetachedSurfacesJK3MP( int removed, int previous ) {
+	return removed & ~previous & 0x7c;
+}
+
 // Only the rear damage bits affect the individual engine glows. Heavy
 // damage takes priority when a destroyed region sets both bits.
 constexpr int ExhaustDrawRangeJK3MP( int flags ) {

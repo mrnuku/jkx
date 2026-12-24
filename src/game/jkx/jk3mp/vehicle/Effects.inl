@@ -5,6 +5,11 @@ void jkxMount::UpdateEffectsJK3MP( ) {
 		return;
 	}
 	const int removed = spawnArgs.GetInt( "vehRemovedSurfaces" );
+	const int previous = spawnArgs.GetInt( "vehDebrisSurfaces" );
+	const int detached = jkx::DetachedSurfacesJK3MP( removed, previous );
+	if ( previous != removed ) {
+		spawnArgs.SetInt( "vehDebrisSurfaces", removed );
+	}
 	if ( removed && spawnArgs.GetBool( "veh_surfDestruction" ) ) {
 		// CG_CreateSurfaceDebris precedes the 50 ms throttle. A missing
 		// wing suppresses normal exhaust. Gear has no flame marker.
@@ -13,6 +18,12 @@ void jkxMount::UpdateEffectsJK3MP( ) {
 		for ( int i = 0; i < 5; ++i ) {
 			if ( jkx::ShipSurfaceMaskJK3MP( spawnArgs, removed & ( 4 << i ) ) ) {
 				missing = true;
+				// Emit one burst when a surface first disappears. The fire
+				// below continues on subsequent frames.
+				if ( ( detached & ( 4 << i ) ) && spawnArgs.FindKey( "fx_vehDetached" ) &&
+					 VehiclePulse( tags[ i ], "fx_vehDetached", true ) ) {
+					StartSound( "snd_vehDetached", SND_CHANNEL_ANY, 0, false, NULL );
+				}
 				VehiclePulse( tags[ i ], "fx_vehBurn", true );
 			}
 		}

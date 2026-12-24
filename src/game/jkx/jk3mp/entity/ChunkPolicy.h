@@ -36,6 +36,25 @@ constexpr bool StoneChips( chunkMaterial_t material ) {
 		   material == chunkMaterial_t::GreyStone || material == chunkMaterial_t::SnowyRock;
 }
 
+constexpr int FragmentAlpha( bool arena, bool settled, int remaining ) {
+	// SP fades even while falling. MP only fades resting pieces.
+	const int interval = arena ? 2000 : 1000;
+	if ( ( arena && !settled ) || remaining >= interval ) {
+		return 255;
+	}
+	const int alpha = remaining * 255 / interval;
+	return arena && alpha < 1 ? 1 : alpha;
+}
+
+constexpr int CampaignChunks( int count, float radius, bool pain ) {
+	// Only the arena event truncates to a byte. Bound SP at Raven's
+	// local entity pool instead of wrapping a large designer multiplier.
+	if ( pain || !( radius > 0 ) ) {
+		return count;
+	}
+	return count * radius >= 512 ? 512 : int( count * radius );
+}
+
 constexpr int ChunkSize( float size ) {
 	return size > 48.0f ? 2 : size > 24.0f ? 1 : 0;
 }

@@ -75,8 +75,9 @@ public:
 	void SendVehicleDroidJK3MP( int clientNum ) const;
 	void ReleaseVehicleDroidJK3MP( bool vulnerableOnly );
 	bool JediParryingJK3MP( ) const;
-	void RecordParryJK3MP( const idVec3 &point );
+	void RecordParryJK3MP( const idVec3 &point, bool counter = true );
 	void JediKillJK3MP( idActor &victim );
+	bool BlockDisruptorJK3MP( const idVec3 &point, const idVec3 &normal );
 	bool JediCanBlockJK3MP( const idVec3 &point, int strength ) const;
 
 	int JediForwardJK3MP( ) const {
@@ -90,6 +91,7 @@ public:
 	bool ClientStale( ) override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void ReplayDroidHeadJK3MP( int clientNum ) const;
+	void BatonShockJK3MP( );
 	void SendDisintegration( const idVec3 &point );
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
@@ -252,7 +254,8 @@ protected:
 		EVENT_SABER_LOCK_POSE,
 		EVENT_RANCOR_SHAKE,
 		EVENT_DISINTEGRATE,
-		EVENT_VEHICLE_DROID
+		EVENT_VEHICLE_DROID,
+		EVENT_BATON_SHOCK
 	};
 
 	int lockAnimJK3MP  = 0;
@@ -379,7 +382,7 @@ protected:
 	bool JediJumpingJK3MP( idEntity *goal );
 	bool JediTryJumpJK3MP( idEntity *target, const idVec3 &spot );
 	void BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible );
-	void BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper );
+	void BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper, const idVec3 &aimPoint );
 	void BobaFlameJK3MP( );
 	bool CreatureBehaviorJK3MP( );
 	void BeastBehaviorJK3MP( bool rancor );

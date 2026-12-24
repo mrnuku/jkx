@@ -13843,8 +13843,12 @@ if ( !liquidTracer && !line ) {
 
 			// Classify before Damage can break a brush or clear takedamage.
 			// The SDK liquid boundary above is not a Raven shot contact.
-			const jkx::disruptorTarget_t target =
-				( disruptor || concussionBeam ) ? jkx::DisruptorTarget( *ent ) : jkx::disruptorTarget_t::SOLID;
+			// Only the Academy concussion beam treats this NPC as a hard stop.
+			const bool					 heavy	= concussion && ent->IsType( jkxNPC::Type ) &&
+												  !idStr::Icmp( ent->spawnArgs.GetString( "npc_class" ), "galakmech" );
+			const jkx::disruptorTarget_t target = heavy								? jkx::disruptorTarget_t::GALAK_MECH
+												  : ( disruptor || concussionBeam ) ? jkx::DisruptorTarget( *ent )
+																					: jkx::disruptorTarget_t::SOLID;
 			if ( disruptor && isMultiplayer ) {
 				// Academy's maglock has FL_SHIELDED. Primary stops before
 				// the beam event. The alternate non-client branch still runs.
@@ -13866,8 +13870,10 @@ if ( !liquidTracer && !line ) {
 					additionalIgnore = ent;
 					continue;
 				}
-				if ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
-					 static_cast<jkxMultiplayerPlayer *>( ent )->BlockDisruptor( tr.endpos ) ) {
+				if ( ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
+					   static_cast<jkxMultiplayerPlayer *>( ent )->BlockDisruptor( tr.endpos ) ) ||
+					 ( variant == jkx::gameVariant_t::JK3MP && ent->IsType( jkxNPC::Type ) &&
+					   static_cast<jkxNPC *>( ent )->BlockDisruptorJK3MP( tr.endpos, tr.c.normal ) ) ) {
 					if ( drawShotEffects ) {
 						jkx::DisruptorLine( hitscanDict, fxOrigin, collisionPoint );
 					}
@@ -13950,10 +13956,11 @@ if ( !liquidTracer && !line ) {
 						if ( victim ) {
 							victim->sniperDamage = hideKilled && ( !isMultiplayer || victim->health > 0 );
 						}
-						const float scale = target == jkx::disruptorTarget_t::GALAK_MECH && !isMultiplayer
-												? ( scoped ? 10.0f / 12.0f : 3.0f / 14.0f )
-												: damageScale;
-						const bool	concuss = concussion && owner && !ent->fl.noknockback;
+						const float scale	= heavy ? 10.0f / 25.0f
+											  : target == jkx::disruptorTarget_t::GALAK_MECH && !isMultiplayer
+												  ? ( scoped ? 10.0f / 12.0f : 3.0f / 14.0f )
+												  : damageScale;
+						const bool	concuss = concussion && !heavy && owner && !ent->fl.noknockback;
 						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, scale, hitJoint, tr.endpos );
 						if ( concuss ) {
 							jkxWeaponFire::ConcussionImpactJK3MP( *owner, *ent, dir );
@@ -13970,6 +13977,9 @@ if ( !liquidTracer && !line ) {
 								static_cast<jkxMultiplayerPlayer *>( victim )->SendDisintegration( collisionPoint );
 							} else if ( variant == jkx::gameVariant_t::JK3MP && victim->IsType( jkxNPC::Type ) ) {
 								static_cast<jkxNPC *>( victim )->SendDisintegration( tr.endpos );
+							} else if ( variant == jkx::gameVariant_t::JK3MP && victim->IsType( jkxMount::Type ) &&
+										!idStr::Icmp( victim->spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+								static_cast<jkxMount *>( victim )->SendDisintegrationJK3MP( tr.endpos );
 							}
 						} else if ( hideKilled && !disruptor && ent->health <= 0 ) {
 							ent->spawnArgs.SetBool( "disintegrated", true );

@@ -5509,6 +5509,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 					if ( runner.campaignBrush ) {
 						out.Text( "\"\n" );
+						WriteVolumeCues( out, settings, runner.sourceEntity );
 						if ( !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
 							return false;
 						}
@@ -5532,6 +5533,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 					if ( runner.siegeBrush && settings.academyScene ) {
 						out.Text( "\"\n" );
+						WriteVolumeCues( out, settings, runner.sourceEntity );
 						if ( !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
 							 !WriteChunkKeys( out, *settings.entities, runner.sourceEntity ) ||
 							 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",

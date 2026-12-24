@@ -6,6 +6,7 @@
 #include "Q3Loading.h"
 #include "Q3PickupText.h"
 #include "Q3RunnerCurve.h"
+#include "Q3RunnerRotation.h"
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
@@ -184,11 +185,18 @@ static bool SpriteMotion( const idDict &fields, const char *channel, const char 
 	return true;
 }
 
+enum class spriteRotation_t {
+	NATIVE,
+	ACADEMY_SP,
+	ACADEMY_MP
+};
+
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
 			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
-			   bool oriented = false, bool shortFields = false, bool electricity = false ) {
+			   bool oriented = false, bool shortFields = false, bool electricity = false,
+			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -354,6 +362,15 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( delta.v[ 0 ] || delta.v[ 1 ] ) {
 			motion += va( "ravenRotationDelta %g %g 1\n", delta.v[ 0 ], delta.v[ 1 ] );
 		}
+	} else if ( sprite && spriteRotation != spriteRotation_t::NATIVE ) {
+		range_t delta;
+		if ( !delta.Read( fields, "rotationDelta" ) ) {
+			return false;
+		}
+		const float rate[ 2 ] = { float( delta.v[ 0 ] ), float( delta.v[ 1 ] ) };
+		char		text[ 96 ];
+		RunnerRotationText( text, rate, true, spriteRotation == spriteRotation_t::ACADEMY_MP );
+		motion += text;
 	}
 	if ( sprite || oriented || ( tail && !electricity ) ) {
 		// FxTemplate initializes all three end values to one. With no flags

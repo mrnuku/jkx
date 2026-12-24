@@ -27,6 +27,12 @@ void idPlayerView::AddShieldHit( const idVec3 &worldPoint, int joint ) {
 	hit.offset = ( local - body.joints[ joint ].ToVec3( ) ) * body.joints[ joint ].ToMat3( ).Transpose( );
 }
 
+void idPlayerView::ClearShieldHits( ) {
+	shieldHits[ 0 ].time = -1;
+	shieldHits[ 1 ].time = -1;
+	FreeShieldShell( );
+}
+
 void idPlayerView::FreeShieldShell( ) {
 	if ( shieldHandle >= 0 ) {
 		gameRenderWorld->FreeEntityDef( shieldHandle );

@@ -29,6 +29,11 @@ def check(log):
     times = [int(value) for value in re.findall(pattern, before)]
     assert len(times) >= 2 and all(b - a >= 100 for a, b in zip(times, times[1:])), times
     assert not re.search(pattern, after)
+    # A rejected weapon still owns the repeating think. The second use
+    # stops it and the third starts a fresh activation with one diagnostic.
+    for i, expected in enumerate((1, 0, 1)):
+        section = log.split(f"PROBE_REJECT_{i}", 1)[1].split("PROBE_", 1)[0]
+        assert section.count("misc_weapon_shooter rejected cannot fire WP_NOGHRI_STICK") == expected
 
 
 def run(q4):
@@ -53,7 +58,12 @@ def run(q4):
                      'spawn weapon_shooter name silent origin "500 -5443 1100" '
                      'weapon WP_TURRET source_spawnflags 2 wait 100',
                      "wait 2", "trigger silent", "waitMsec 600", "trigger silent",
-                     "echo PROBE_SILENT_STOP", "waitMsec 600", "echo PROBE_END", "quit"])
+                     "echo PROBE_SILENT_STOP", "waitMsec 600",
+                     'spawn weapon_shooter name rejected origin "500 -5443 1100" '
+                     'weapon WP_NOGHRI_STICK source_spawnflags 2 wait 100', "wait 2"])
+    for i in range(3):
+        commands.extend([f"echo PROBE_REJECT_{i}", "trigger rejected", "waitMsec 400"])
+    commands.extend(["echo PROBE_END", "trigger rejected", "quit"])
     print(label, flush=True)
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")

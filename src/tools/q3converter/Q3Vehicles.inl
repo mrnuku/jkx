@@ -451,7 +451,8 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	}
 	output += "entityDef " + VehicleDeclName( "jk3_vehicle_" + key ) + " {\n\"inherit\" \"jk3_vehicle_profile_" + key +
 			  "\"\n";
-	if ( ( fighter && !VehicleFlightEffects( assets, fields, seen, output ) ) ||
+	if ( ( fighter && ( !VehicleFlightEffects( assets, fields, seen, output ) ||
+						!VehicleBurst( assets, fields, seen, sounds, output, false, true ) ) ) ||
 		 ( type.Icmp( "VH_ANIMAL" ) &&
 		   !VehiclePulse( assets, fields, seen, output, NULL, "vehBurn", "ships/dest_burning" ) ) ) {
 		return false;

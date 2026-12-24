@@ -14755,6 +14755,7 @@ idPlayer::AdjustBodyAngles
 ==============
 */
 #include "jkx/gamesys/ShieldContact.h"
+#include "jkx/sp/ShieldImpact.h"
 #include "jkx/gamesys/PlayerAnimation.inl"
 
 static idCVar cg_motionBoneComp( "cg_motionBoneComp", "2", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
@@ -17883,8 +17884,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 		// Its one-point case spends a shield point but returns zero protection to G_Damage.
 		const jkx::shieldDamage_t split = jkx::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
 		if ( shieldHit ) {
-			*shieldHit = damage > 1 && split.shieldSpent > 0 &&
-						 ( GetGameTitle( ) != jkx::GAME_JK3 || inventory.armor > split.shieldSpent );
+			*shieldHit = damage > 1 && split.shieldSpent > 0;
 		}
 		damage							= split.healthDamage;
 		armorSave						= split.shieldSpent;
@@ -18239,10 +18239,16 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	}
 	if ( armorSave > 0 && IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ShieldHitMP( dir, armorSave );
-	} else if ( armorSave > 0 && shieldHit ) {
-		const idVec3 point =
-			jk2::ShieldContactPoint( *this, physicsObj, inflictor, damageDef->dict, contact, location, dir );
-		playerView.AddShieldHit( point, location );
+	} else if ( IsJK2ForceWorld( ) && !godmode ) {
+		const jkx::shieldImpactSP_t impact =
+			jkx::ShieldImpactSP( GetGameTitle( ) == jkx::GAME_JK3, shieldHit && armorSave > 0, inventory.armor );
+		if ( impact == jkx::shieldImpactSP_t::Clear ) {
+			playerView.ClearShieldHits( );
+		} else if ( impact == jkx::shieldImpactSP_t::Hit ) {
+			const idVec3 point =
+				jk2::ShieldContactPoint( *this, physicsObj, inflictor, damageDef->dict, contact, location, dir );
+			playerView.AddShieldHit( point, location );
+		}
 	}
 
 	if ( g_debugDamage.GetInteger() ) {

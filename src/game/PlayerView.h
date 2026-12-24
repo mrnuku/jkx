@@ -46,6 +46,7 @@ public:
 	void QueueEffectFlash( const char *name, const idVec3 &origin );
 	void AddShieldHit( const idVec3 &worldPoint, int joint );
 	void FreeShieldShell( );
+	void ClearShieldHits( );
 	void UpdateGogglesBattery( );
 
 private:
