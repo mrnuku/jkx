@@ -33,13 +33,7 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	jkx::ShiftPainMP( damageFeedback, painEvent, deltaMsec );
 	mpMatchShiftOptionalDeadline( useDelay, deltaMsec );
 	mpMatchShiftOptionalDeadline( retrieveAfter, deltaMsec );
-	jkx::saberFlight_t &flight = predicted.flight;
-	if ( flight.rank || flight.turnTime ) {
-		mpMatchShiftTimeOrigin( flight.launchTime, deltaMsec );
-	}
-	mpMatchShiftOptionalDeadline( flight.turnTime, deltaMsec );
-	mpMatchShiftOptionalDeadline( flight.steerTime, deltaMsec );
-	mpMatchShiftOptionalDeadline( flight.throwDelay, deltaMsec );
+	predicted.flight.ShiftFlightTime( deltaMsec );
 	mpMatchShiftOptionalDeadline( predictedTurnTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( saberAttackWound, deltaMsec );
 	mpMatchShiftOptionalDeadline( saberIdleWound, deltaMsec );

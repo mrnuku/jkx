@@ -941,6 +941,48 @@ def run_duelist_jobs(run, label, commands):
         run(f"{label}-{offset}", [arg for job in batch for arg in job] + ["+quit"])
 
 
+def publish_duelist_profiles(base, run):
+    """Refresh actor declarations and audio independently of existing skin and Sight exports."""
+    plan, = campaign_assets(base, run, "duelists-plan")
+    game = PROFILE / "jkx"
+    installed = RUNTIME / "jkx"
+    path = game / plan
+    receipt = ROOT / ".tmp/jkx/yavin-duelists.json"
+    sounds = {}
+    try:
+        for job in read_jobs(path, {"skeletal-skin", "sound", "skeletal-clip", "voice"}):
+            if job[0] == "voice":
+                publish_character_voice(base, run, job[1])
+            elif job[0] == "sound":
+                _, source, stem = job
+                key = f"sound/jk3/{stem}.wav"
+                if key in sounds and sounds[key] != source:
+                    raise ValueError(f"Conflicting sound sources for {key}")
+                sounds[key] = source
+    finally:
+        path.unlink(missing_ok=True)
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    commands = []
+    keys = []
+    for key, source in sounds.items():
+        dest = installed / key
+        if dest.exists():
+            if sha256(dest.read_bytes()).hexdigest() != previous.get(key):
+                raise FileExistsError(dest)
+            continue
+        if (game / key).exists():
+            raise FileExistsError(game / key)
+        commands.append(CONVERT + ["sound", str(base), source, Path(key).stem])
+        keys.append(key)
+    run_duelist_jobs(run, "duelist-audio", commands)
+    for key in keys:
+        require_file(game / key)
+    if keys:
+        promote_scene(game, installed, keys, previous, receipt)
+    publish_campaign(base, run, "duelists", receipt.name)
+    publish_campaign(base, run, "academy_reborn", "yavin1-published.json")
+
+
 def publish_duelists(base, run, *, gaits_only=False):
     """Run native Academy NPC jobs without touching maps or cinematic models."""
     game = PROFILE / "jkx"
@@ -1442,6 +1484,54 @@ def publish_thermal(base, run):
         receipt.with_suffix(".pending").unlink(missing_ok=True)
 
 
+def publish_hit_feedback(base, run, title):
+    """Refresh only the native damage-view sheet and its three imported images."""
+    game = PROFILE / "jkx"
+    installed = RUNTIME / "jkx"
+    receipt = ROOT / ".tmp/jkx" / f"{title}-hit-feedback.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
+    sheet = f"materials/{title}/hit_feedback.mtr"
+    extension = "jpg" if title == "jk3" else "tga"
+    images = ["textures/jkx/gfx/misc/borgeyeflare.jpg",
+              f"textures/{title}/classic/dmgshader_shields.{extension}",
+              f"textures/{title}/classic/dmgshader_shieldsandhealth.{extension}"]
+    for key in [sheet, *images]:
+        source = game / key
+        dest = installed / key
+        if source.exists() or source.resolve() != source or dest.resolve() != dest:
+            raise FileExistsError(key)
+    original = (installed / sheet).read_bytes() if (installed / sheet).exists() else None
+    try:
+        log = run(f"{title}-hit-feedback",
+                  ["+jkxQ3Convert", "--title", title, "hit-feedback", str(base), "+quit"])
+        if "jkxQ3Convert: hit feedback complete" not in log:
+            raise RuntimeError("Hit feedback conversion failed")
+        generated = (game / sheet).read_bytes()
+        if re.findall(r"^map (textures/\S+)", generated.decode(), re.M) != images:
+            raise ValueError(f"Unexpected dependencies in {sheet}")
+        if original and original != generated and sha256(original).hexdigest() != previous.get(sheet):
+            raise FileExistsError(installed / sheet)
+        keys = [sheet]
+        for key in images:
+            dest = installed / key
+            source = game / key
+            if dest.exists():
+                if source.exists() and source.read_bytes() != dest.read_bytes():
+                    raise FileExistsError(dest)
+            elif source.is_file():
+                keys.append(key)
+            else:
+                raise FileNotFoundError(source)
+        promote_scene(game, installed, keys, previous, receipt)
+    except BaseException:
+        if original is not None and not (installed / sheet).exists():
+            (installed / sheet).write_bytes(original)
+        raise
+    finally:
+        for key in [sheet, *images]:
+            (game / key).unlink(missing_ok=True)
+
+
 def publish_campaign(base, run, task, filename):
     receipt = ROOT / ".tmp/jkx" / filename
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -1467,7 +1557,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Retail source title for shared asset steps")
-    parser.add_argument("step", choices=("hud-layout", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("hud-layout", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1477,9 +1567,9 @@ def main():
     base = args.academy.resolve(strict=True)
     if args.step == "thermal" and args.title != "jk2":
         parser.error("thermal requires --title jk2")
-    if args.title != "jk3" and args.step not in ("movement-media", "equipment", "arsenal", "hud-holdables", "disintegration", "thermal"):
+    if args.title != "jk3" and args.step not in ("movement-media", "equipment", "arsenal", "hud-holdables", "disintegration", "thermal", "hit-feedback"):
         parser.error(f"--title jk2 does not support {args.step}")
-    members = source_members(base) if args.title == "jk3" and args.step not in ("movement-media", "equipment") else {}
+    members = source_members(base) if args.title == "jk3" and args.step not in ("movement-media", "equipment", "hit-feedback") else {}
     maps = PROFILE / "jkx/maps/jk3"
     if not PROFILE.is_dir():
         raise FileNotFoundError(PROFILE)
@@ -1489,7 +1579,7 @@ def main():
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
-                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "sabers", "refresh-script") or label in (
+                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "sabers", "refresh-script", "hit-feedback") or label in (
                                                           "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
                                                           "outcast-thermal", "academy-disintegration", "academy-concussion-beam",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
@@ -1499,6 +1589,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "hit-feedback":
+        publish_hit_feedback(base, run, args.title)
+        return
     if args.step == "thermal":
         publish_thermal(base, run)
         return
@@ -1677,17 +1770,7 @@ def main():
         publish_campaign(base, run, task, f"{args.title}-arsenal.json")
         return
     if args.step == "duelist-profiles":
-        # Refresh native declarations and voice jobs without exporting unchanged meshes.
-        plan, = campaign_assets(base, run, "duelists-plan")
-        path = PROFILE / "jkx" / plan
-        try:
-            for job in read_jobs(path, {"skeletal-skin", "sound", "skeletal-clip", "voice"}):
-                if job[0] == "voice":
-                    publish_character_voice(base, run, job[1])
-        finally:
-            path.unlink(missing_ok=True)
-        publish_campaign(base, run, "duelists", "yavin-duelists.json")
-        publish_campaign(base, run, "academy_reborn", "yavin1-published.json")
+        publish_duelist_profiles(base, run)
         return
     if args.step == "movies":
         publish_movies(base, run)

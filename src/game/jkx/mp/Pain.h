@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../mp/match/MatchDeadline.h"
+#include "../gamesys/ClientFrame.h"
 
 namespace jkx {
 // CG_CheckLocalSounds compares successive views of the same player.
@@ -45,10 +46,18 @@ struct damageFeedbackMP_t {
 	int			  count	   = 0;
 	int			  debounce = 0;
 	painEventMP_t twitch;
+	bool		  bloodHit = false;
+	bool		  armorHit = false;
+
+	constexpr int DamageType( ) const {
+		return !armorHit ? 0 : bloodHit ? 2 : 1;
+	}
 
 	constexpr void Add( int blood, int armor, int now, bool quiet ) {
-		const int points = blood + armor;
-		count			 = points >= 255 - count ? 255 : count + points;
+		count = FrameDamage( count, blood, armor );
+		// Track both channels even after the damage byte saturates.
+		bloodHit = bloodHit || blood > 0;
+		armorHit = armorHit || armor > 0;
 		if ( quiet ) {
 			debounce = now + 200;
 		}
@@ -68,6 +77,8 @@ struct damageFeedbackMP_t {
 			debounce = now + 700;
 		}
 		count = 0;
+		bloodHit = false;
+		armorHit = false;
 		return eligible;
 	}
 };

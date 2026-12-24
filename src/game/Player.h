@@ -1726,6 +1726,7 @@ private:
 	void					UpdateAir					( void );
 	// Transient feedback belongs to the current simulation tick only.
 	int					   frameDamage = 0;
+	bool				   frameDamageEvent = false;
 	idVec3				   frameDamageDir;
 	const idDeclEntityDef *frameDamageDef = NULL;
 	// openQ4 BEGIN

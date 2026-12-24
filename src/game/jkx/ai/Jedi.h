@@ -55,6 +55,7 @@ public:
 	bool WeaponBusy( ) const;
 	static bool KnocksAwayFlyingBlade( const idEntity *actor, bool academy );
 	void KnockAwayThrow( const idEntity &defender );
+	static void PresentHiltDeflection( idEntity &deflector, const idVec3 &position );
 	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position, const idActor *owner = NULL );
 	bool LoseHeldSaber( const idVec3 &velocity, const char *reason, bool dying = false );
 	bool DropSaberScriptSP( const idVec3 &position );
@@ -138,7 +139,7 @@ private:
 	void CheckCloak( );
 	int BehaviorInterval( ) const;
 	void VictorySpeech( );
-	void PlayDeflectSound( );
+	static void PlayDeflectSound( jkxNPC &actor );
 	void PursuitSpeech( idEntity &opponent, int reach, bool hunting );
 	void IgniteBlade( const idEntity *enemy, bool finishingGesture );
 	void PlayBladeSwitchSound( bool active, s_channelType channel );
@@ -173,6 +174,8 @@ private:
 					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	void SaberDroidJK3( );
+	void SaberDroidPatrolJK3( );
+	void SaberDroidAttackJK3( );
 	void UpdateWallRun( );
 	bool UpdateSpinFlip( float &yaw );
 	bool applyingFlipYaw = false;

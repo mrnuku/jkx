@@ -276,6 +276,7 @@ void idPlayerView::Restore( idRestoreGame *savefile ) {
 	savefile->ReadFloat( dvScale );
 
 	damageKickStart = -1;
+	damageBlobStart = -1;
 	savefile->ReadInt( kickFinishTime );
 	savefile->ReadAngles( kickAngles );			
 
@@ -353,6 +354,7 @@ void idPlayerView::ClearEffects() {
 	tvFinishTime = ( gameLocal.time - 99999 );
 	tvStartTime = ( gameLocal.time - 99999 );
 	damageKickStart = -1;
+	damageBlobStart = -1;
 	kickFinishTime = ( gameLocal.time - 99999 );
 	shakeFinishTime = gameLocal.time;
 	if ( player != NULL ) {
@@ -384,6 +386,8 @@ screenBlob_t *idPlayerView::GetScreenBlob() {
 	return oldest;
 }
 
+#include "jkx/gamesys/DamageView.inl"
+
 /*
 ==============
 idPlayerView::DamageImpulse
@@ -406,15 +410,6 @@ void idPlayerView::DamageImpulse( idVec3 localKickDir, const idDict *damageDef, 
 	}
 
 	const bool jediHit = player && player->GetGameTitle( ) != jkx::TITLE_UNSET;
-	if ( jediHit && damage > 0 ) {
-		// CG_DamageFeedback points back toward the attacker. Q4 provides
-		// the incoming vector in view space and zero for a centered hit.
-		const float kick = jkx::DamageKick( player->health, damage );
-		damageKickStart	 = gameLocal.time;
-		damagePitch		 = localKickDir == vec3_zero ? -kick : kick * localKickDir.x;
-		damageRoll		 = -kick * localKickDir.y;
-	}
-
 	if ( lastDamageTime > 0.0f && SEC2MS( lastDamageTime ) + IMPULSE_DELAY > gameLocal.time ) {
 		// keep shotgun from obliterating the view
 		return;
@@ -913,6 +908,10 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		return;
 	}
 
+	if ( !intermission && player && !g_skipViewEffects.GetBool( ) && view->viewID == player->entityNumber + 1 &&
+		 ( !gameCameraRig.IsActive( ) || gameCameraRig.ShowsPlayerView( ) ) ) {
+		DrawDamageBlob( *view );
+	}
 	if ( inset ) {
 		TileClearMP( *view );
 	}

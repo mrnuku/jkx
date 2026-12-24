@@ -1669,6 +1669,11 @@ bool jkxJedi::ReadLitThrow( const idActor &actor, idVec3 &position, idVec3 &dire
 // Jedi_Patrol examines clients in slot order. A nearby enemy can be
 // acquired through an obstruction if both actors share the PVS.
 bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
+	// NPC_RunBehavior hands patrol acquisition to NPC_BSSD_Default, before the
+	// saber-wielder branch. Do not preempt its stealth and alert checks here.
+	if ( AcademyBehavior( ) && jkx::ForceClass( *this, "saber_droid" ) ) {
+		return GetEnemy( ) != NULL;
+	}
 	if ( gameLocal.time < spawnArgs.GetInt( "firstThinkTime" ) ) {
 		return GetEnemy( ) != NULL;
 	}
@@ -4897,7 +4902,7 @@ bool jkxJedi::ResistLightning( ) {
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_RESIST_POSE t=%d actor=%s both=%d\n", gameLocal.time, GetName( ), int( fullBody ) );
 	}
-	PlayDeflectSound( );
+	PlayDeflectSound( *this );
 	return true;
 }
 
@@ -4921,7 +4926,7 @@ bool jkxJedi::RepelDrain( idActor &caster, int rank ) {
 							  true, WeaponBusy( ) ) ) {
 		return false;
 	}
-	PlayDeflectSound( );
+	PlayDeflectSound( *this );
 	PushGripCaster( caster );
 	return true;
 }
@@ -4977,7 +4982,7 @@ bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
 	if ( !jkx::CounterGrabSP( always, ranked, Rank( ) > jk2::RANK_CIVILIAN, gripRank, false, false ) ) {
 		return false;
 	}
-	PlayDeflectSound( );
+	PlayDeflectSound( *this );
 	const bool pushed = PushGripCaster( caster );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_GRIP_REPEL t=%d actor=%s caster=%s rank=%d pushed=%d\n", gameLocal.time, GetName( ),
@@ -5915,12 +5920,18 @@ bool jkxJedi::DeflectThrownHilt( idEntity *hit, const idVec3 &position, const id
 	if ( hit == NULL || !SlapsThrownSaber( *hit, owner ) ) {
 		return false;
 	}
-	jkx::BladeClashEffect( position );
-	hit->StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
-	if ( hit->IsType( jkxJedi::Type ) ) {
-		static_cast<jkxJedi *>( hit )->PlayDeflectSound( );
-	}
+	PresentHiltDeflection( *hit, position );
 	return true;
+}
+
+// The physical hilt checks boss immunity. A blade swat has already
+// passed its own roll and can be performed by an ordinary defender.
+void jkxJedi::PresentHiltDeflection( idEntity &deflector, const idVec3 &position ) {
+	jkx::BladeClashEffect( position );
+	deflector.StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
+	if ( !gameLocal.isMultiplayer && deflector.IsType( jkxNPC::Type ) ) {
+		PlayDeflectSound( static_cast<jkxNPC &>( deflector ) );
+	}
 }
 
 // WP_SaberLose releases the held hilt from the hand without starting an attack throw.
@@ -6917,16 +6928,17 @@ void jkxJedi::UpdateBlade( ) {
 }
 
 // Jedi_PlayDeflectSound reserves the actor's speech timer even when the voice channel is occupied.
-void jkxJedi::PlayDeflectSound( ) {
-	if ( health <= 0 || gameLocal.time <= spawnArgs.GetInt( "voice_next" ) ) {
+void jkxJedi::PlayDeflectSound( jkxNPC &actor ) {
+	const int event =
+		jkx::JediDeflectEventSP( JediRandomInt, actor.health, gameLocal.time, actor.spawnArgs.GetInt( "voice_next" ) );
+	if ( !event ) {
 		return;
 	}
-	const int event	 = 1 + JediRandomInt( 3 );
-	const int length = PlayNumberedVoice( "snd_deflect", event );
-	spawnArgs.SetInt( "voice_next", gameLocal.time + 3000 );
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_DEFLECT_VOICE t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time, GetName( ),
-						  event, length, gameLocal.time + 3000 );
+	const int length = actor.PlayNumberedVoice( "snd_deflect", event );
+	actor.spawnArgs.SetInt( "voice_next", gameLocal.time + 3000 );
+	if ( actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_DEFLECT_VOICE t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time,
+						  actor.GetName( ), event, length, gameLocal.time + 3000 );
 	}
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "../jk2mp/SaberThrow.h"
+#include "../../mp/match/MatchDeadline.h"
 
 namespace jkx {
 struct saberFlight_t : saberThrow_t {
@@ -10,6 +11,15 @@ struct saberFlight_t : saberThrow_t {
 	idVec3 turnPosition	  = vec3_origin;
 	idVec3 launchPosition = vec3_origin;
 	int	   launchRank	  = 0;
+
+	void ShiftFlightTime( int deltaMsec ) {
+		if ( rank || turnTime ) {
+			mpMatchShiftTimeOrigin( launchTime, deltaMsec );
+		}
+		mpMatchShiftOptionalDeadline( turnTime, deltaMsec );
+		mpMatchShiftOptionalDeadline( steerTime, deltaMsec );
+		mpMatchShiftOptionalDeadline( throwDelay, deltaMsec );
+	}
 
 	void BeginReturn( int now ) {
 		Return( );

@@ -79,6 +79,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--saber-menu", action="store_true", help="Exercise the campaign saber chooser in Yavin1b")
+    parser.add_argument("--getdown", action="store_true", help="Follow the selected staff into the Yavin1b cutscene")
     parser.add_argument("--gauges", action="store_true")
     parser.add_argument("--stock", action="store_true")
     parser.add_argument("--notices", action="store_true", help="Capture opening objective and natural timeout")
@@ -97,6 +98,8 @@ def main():
     commands = ["com_skipLoadingContinue 1", "developer 1", "cg_hudStyle " + style, "ui_hudScale 1",
                 "cg_draw2D 1", "g_showHud 1", "cg_drawTimer 0", "pm_thirdPerson 0",
                 "com_showFPS 0", "con_notifyTime 0"]
+    if args.getdown and (not args.saber_menu or args.maps != ["yavin1b"]):
+        parser.error("--getdown requires --saber-menu yavin1b")
     check_overlap = args.check_notice_overlap
     if check_overlap:
         if args.stock or args.saber_menu or args.gauges or args.maps != ["kejim_post"] or args.language != "english":
@@ -129,6 +132,10 @@ def main():
                 commands += ["waitMsec 600", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"]
             commands += ["saberMenu commit", "waitMsec 400", "saberMenu open", "waitMsec 300",
                          "forceMenu commit", "waitMsec 200"]
+            if args.getdown:
+                commands += ["g_autoSkipCinematics 0", "trigger q3_runner_320", "waitMsec 6400"]
+                for _ in range(4):
+                    commands += ["testMission handProp npc_jadengetdown1", "waitMsec 850"]
             continue
         if args.notices:
             for name, delay in (("notice", 250), ("expired", 10500)):
@@ -215,6 +222,13 @@ def main():
                            "Campaign saber apply [dual_2] []"):
                 if marker not in log:
                     raise RuntimeError(f"Missing {marker}")
+        if args.getdown:
+            samples = re.findall(r"testMissionProp: npc_jadengetdown1 model=(sab_dual_2_model) hand=1 visible=1 lit=0 "
+                                 r"pose=BOTH_CIN_1 origin=\(([^)]+)\) distance=([\d.]+) axis=([\d.]+)", log)
+            if len(samples) != 4 or len({point for _, point, _, _ in samples}) < 2:
+                raise RuntimeError(f"Missing moving unlit hand attachment in {engine_log}: {samples}")
+            if any(float(distance) > .1 or float(axis) > .01 for _, _, distance, axis in samples):
+                raise RuntimeError(f"Hilt transform drifted: {samples}")
         observed = iter(re.findall(r"Academy Moves category=(\d+) index=(-?\d+)", log))
         for category, index in selections:
             if (str(category), str(index)) not in observed:

@@ -83,6 +83,7 @@ public:
 
 // RAVEN BEGIN
 // jnewquist: Controller rumble
+	void DamageFeedback( int amount, int health, int type, int yaw, int pitch, int hitTime );
 	void				DamageImpulse( idVec3 localKickDir, const idDict *damageDef, int damage, const char *damageDefName = NULL );
 // RAVEN END
 
@@ -206,6 +207,12 @@ private:
 // RAVEN END
 
 	// Transient impact feedback is independent of firing recoil.
+	void DrawDamageBlob( const renderView_t &view ) const;
+	int					damageBlobStart = -1;
+	int					damageType		= 0;
+	float				damageValue		= 0;
+	float				damageX			= 0;
+	float				damageY			= 0;
 	int					damageKickStart = -1;
 	float				damagePitch		= 0;
 	float				damageRoll		= 0;

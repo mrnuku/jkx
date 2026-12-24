@@ -274,6 +274,13 @@ def check_player_faces(game: Path) -> None:
         for stem, count in (("models", 41), ("team_models", 82), ("players", 15)):
             body = (game / f"def/jk3mp_{stem}.def").read_text()
             roles = re.findall(r"^model (mp3bot_\w+_model)\s*\{([^}]*)\}", body, re.M)
+            if stem == "players":
+                # H24 appends class-only bodies independently of the selectable roster.
+                siege = re.search(r"^entityDef jk3mp_siege_appearances\s*\{([^}]*)\}", body, re.M)
+                assert siege, stem
+                classes = set(re.findall(r'"(mp3bot_\w+_model)"', siege[1]))
+                assert len(classes) == 8 and classes <= {name for name, _ in roles}, classes
+                count += len(classes)
             assert len(roles) == count, stem
             for role, definition in roles:
                 assert role not in models, role
@@ -377,6 +384,10 @@ def inventory():
                     "FACE_TALK3", "FACE_TALK4"} <= set(re.findall(r"^anim (\w+) ", body[1], re.M)), role
             check_steps(body[1], role)
             check_animation_sounds(body[1], role, shaders)
+            if not prefix:
+                for pose in ("BOTH_FORCEWALLRUNFLIP_START", "BOTH_FORCEWALLRUNFLIP_END",
+                             "BOTH_FORCEWALLRUNFLIP_ALT", "BOTH_WALL_FLIP_BACK2"):
+                    assert body[1].count(f"anim {pose} ") == 1, (role, pose)
         for role in (name, f"cin_{name}"):
             assert f"model {role}_model\n" in definition
         for clip in re.findall(r'anim \S+ "([^"]+)"', definition):

@@ -1728,3 +1728,11 @@ See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-c
 ## X1 effect scheduling
 
 Academy AI_Jedi.cpp starts scepter/beam for 10000 ms and cancels it when the hold ends. The offhand flash now pulses every 50 ms independently of attack traces. Restore remaps the next deadline and re-resolves the hilt without firing damage. Check release before the next deadline, then save and restore while holding. Earlier special phase work is in 7094f3f71 and 66904d502.
+
+## X2 deflection and recovery
+
+- Outcast 85f5846 and Academy d71d53e8 retain Jedi_PlayDeflectSound and two swat routes in wp_saber.cpp. OpenJK retains that distinction. In ef7bca9d1 and 01e4f2672 a successful randomized blade swat repeated the boss restriction on physical hilt contact. ResolveContacts now presents that swat directly. Physical hilt collisions still require SlapsThrownSaber. Both campaigns allow one clash and a living NPC voice request after strict expiry, choose one of three events, and reserve 3000 ms even if playback fails. The player lacks the required NPC state. Grip, drain and lightning use the same voice gate. Ordinary missile reflection stays silent.
+- Academy duelist profiles use sndjedi banks. The native converter binds snd_deflect directly to prevent accidental Outcast Tavion and Reborn matches. The Academy archives lack these samples for saber_droid, reborn3, desann and luke. Keep their cooldown without substitute speech.
+- Academy MP d71d53e8 NPC_AI_Jedi.c 5678–5722 and OpenJK separate the stationary active saber check in FollowLeader from the stored hilt in Jedi_Attack. The active throw and recall use linear trajectories. Disarm clears the index before the saber settles. Do not copy the follow-only exceptions onto retrieval. Retain the pain and lock gates, attack request, strict delay and 20 s recall timeout from 66904d502, f5a434097 and 7310df4b6. Pausing now shifts retrieval and wound deadlines and the replicated flight clock. Player and NPC flight clocks share elapsed pause handling.
+
+See [X2 checks](jkx-sourcemap-qualification.md#x2-equipment-checks).

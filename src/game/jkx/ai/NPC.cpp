@@ -1755,6 +1755,10 @@ void jkxNPC::BSEmplaced( ) {
 void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 	idAI::ThinkMatchPaused( deltaMsec );
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		jediFlightJK3MP.ShiftFlightTime( deltaMsec );
+		if ( jediFlightJK3MP.rank ) {
+			mpMatchShiftTimeOrigin( jediFlightSyncTime, deltaMsec );
+		}
 		const int shock = spawnArgs.GetInt( "shockedUntil" );
 		if ( shock > 0 ) {
 			spawnArgs.SetInt( "shockedUntil", mpMatchAddMillisecondsClamped( shock, deltaMsec ) );
@@ -1763,6 +1767,8 @@ void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 	if ( gameLocal.isServer && gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		mpMatchShiftTimeOrigin( firstThinkJK3MP, deltaMsec );
 		mpMatchShiftOptionalDeadline( nextSenseJK3MP, deltaMsec );
+		mpMatchShiftOptionalDeadline( jediRetrieveAfter, deltaMsec );
+		mpMatchShiftOptionalDeadline( jediFlightWound, deltaMsec );
 		jkx::ShiftNPCTimersJK3MP( spawnArgs, deltaMsec );
 		const int greeting = spawnArgs.GetInt( "greetingDebounceTime" );
 		if ( greeting > 0 ) {
@@ -2982,6 +2988,11 @@ void jkxNPC::BindVoiceProfile( ) {
 		{ "sight", "snd_sight" },		   { "giveup", "snd_giveup" },		 { "escaping", "snd_escaping" },
 		{ "ooh-tee-nee", "snd_jawa_flee" } };
 	for ( const binding_t &binding : bindings ) {
+		// A duelist's sndjedi bank is authoritative, even if it has no
+		// deflect samples. The generic profile may belong to another title.
+		if ( AcademyBehavior( ) && !idStr::Icmp( binding.key, "snd_deflect" ) && spawnArgs.FindKey( binding.key ) ) {
+			continue;
+		}
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
 			spawnArgs.Set( binding.key, sound );

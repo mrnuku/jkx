@@ -17,6 +17,7 @@
 #include "jkx/sp/script/Guilt.h"
 #include "jkx/sp/camera/Skip.h"
 #include "jkx/gamesys/ClientFrame.h"
+#include "jkx/gamesys/DamageView.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/ItemFeedback.h"
 #include "jkx/weapon/PickupSelection.h"
@@ -2601,6 +2602,7 @@ void idPlayer::ApplyCharacterSkin( ) {
 void idPlayer::Init( void ) {
 	frameDamage	   = 0;
 	frameDamageDef = NULL;
+	frameDamageEvent = false;
 	ResetWeaponSwitch( );
 	jkx::ResetMovementJK3( *this );
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
@@ -3779,6 +3781,7 @@ idPlayer::Restore
 void idPlayer::Restore( idRestoreGame *savefile ) {
 	frameDamage	   = 0;
 	frameDamageDef = NULL;
+	frameDamageEvent = false;
 	FreeStatusBar( );
 	// RestoreForceSP resolves the saved channel after all actors have been read.
 	int	  i;
@@ -13112,12 +13115,20 @@ void idPlayer::ClientEndFrame( ) {
 			// A world hit has a zero direction. Keep it centered. Use the
 			// last hit direction for the combined blood and shield impulse.
 			idVec3 localDir;
+			if ( frameDamageEvent ) {
+				const bool	   centered = frameDamageDir == vec3_origin;
+				const idAngles hit		= frameDamageDir.ToAngles( );
+				playerView.DamageFeedback(
+					frameDamage, health, 0, centered ? 255 : jkx::DamageAngle( hit.yaw, false, false ),
+					centered ? 255 : jkx::DamageAngle( hit.pitch, false, false ), gameLocal.time );
+			}
 			frameDamageDir.Normalize( );
 			viewAxis.ProjectVector( frameDamageDir, localDir );
 			playerView.DamageImpulse( localDir, &frameDamageDef->dict, frameDamage, frameDamageDef->GetName( ) );
 		}
 	}
 	frameDamageDef = NULL;
+	frameDamageEvent = false;
 	frameDamage	   = 0;
 	UpdateHud( );
 }
@@ -18276,7 +18287,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	if ( mpImpulse ) {
 		damage =
 			static_cast<jkxMultiplayerPlayer *>( this )->DefendDamageMP( damage, attacker, inflictor, damageDef->dict );
-		static_cast<jkxMultiplayerPlayer *>( this )->RecordPainMP( damage, armorSave, damageDefName );
+		static_cast<jkxMultiplayerPlayer *>( this )->RecordPainMP( damage, armorSave, damageDefName, dir );
 		// Killed runs synchronously. Credit the hit before death chat and
 		// revenge decisions read the last attacker, including armor hits.
 		if ( gameLocal.isServer && health > 0 && ( damage > 0 || armorSave > 0 ) ) {
@@ -18291,7 +18302,11 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	if ( deferView && ( damage > 0 || armorSave > 0 ) ) {
 		frameDamage	   = jkx::FrameDamage( frameDamage, damage, armorSave );
 		frameDamageDef = damageDef;
-		frameDamageDir = dir;
+		frameDamageDir =
+			( !idStr::Icmp( damageDefName, "damage_softfall" ) || !idStr::Icmp( damageDefName, "damage_hardfall" ) ||
+			  !idStr::Icmp( damageDefName, "damage_fall" ) )
+				? vec3_origin
+				: dir;
 	}
 	ClientDamageEffects( damageDef->dict, dir, damage, damageDefName, deferView );
 
@@ -18512,6 +18527,13 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 			// let the anim script know we took damage
 			const int priorDebounce = GetPainDebounceTime( );
+			if ( deferView ) {
+				// PlayerPain advances damageEvent only on an accepted flesh hit.
+				// A later shield hit in this frame still contributes to the total.
+				const rvVehicle *ride = GetVehicleController( ).GetVehicle( );
+				frameDamageEvent |= jkx::DamageEventSP( gameLocal.time, priorDebounce, damage, godmode,
+														ride && ride->spawnArgs.GetBool( "legacy_walker" ) );
+			}
 			pfl.pain				= Pain( inflictor, attacker, damage, dir, location );
 			if ( spImpulse ) {
 				const int hold = jkxWeaponSaber::PlayerPain( *this, damageDefName, damage, priorDebounce );

@@ -1,6 +1,7 @@
 #pragma once
 #include "AttackView.h"
 #include "../weapon/SaberInput.h"
+#include "../../weapon/SaberEquipment.h"
 
 namespace jkx {
 static idCVar d_slowmodeath( "d_slowmodeath", "3", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
@@ -46,7 +47,8 @@ static void AttackViewSP( idPlayer &player, float &range, float &angle, float &p
 	const bool rear = RearCutSP( move ) && !idStr::Icmp( torso, saberMoveData[ move ].anim );
 	const bool wall = !idStr::Icmp( torso, "BOTH_WALL_FLIP_BACK1" ) || !idStr::Icmp( torso, "BOTH_WALL_FLIP_BACK2" );
 	if ( title == GAME_JK2 ) {
-		if ( rear || wall ) {
+		// G_CheckClampUcmd consumes the rear move even if its pose was interrupted.
+		if ( RearCutSP( move ) ? rear : wall ) {
 			range += mixed.PullBack( );
 		}
 		return;
@@ -61,7 +63,9 @@ static void AttackViewSP( idPlayer &player, float &range, float &angle, float &p
 		return;
 	}
 	if ( !idStr::Icmp( legs, "BOTH_ROLL_STAB" ) ) {
-		if ( player.spawnArgs.GetInt( "sab_mask2" ) ) {
+		// A stored offhand mask survives holstering. Only a lit second saber frames the roll.
+		if ( player.spawnArgs.GetBool( "saber_active", "1" ) && player.spawnArgs.GetInt( "sab_mask2" ) &&
+			 SaberDefinition( player.spawnArgs.GetString( "sab_secondary" ) ) ) {
 			range += legClock.PullBack( );
 		}
 	} else if ( !idStr::Icmp( torso, "BOTH_FORCE_DRAIN_GRAB_START" ) ) {
@@ -70,13 +74,22 @@ static void AttackViewSP( idPlayer &player, float &range, float &angle, float &p
 		angle += 90.0f;
 	} else if ( !idStr::Icmp( torso, "BOTH_FORCE_DRAIN_GRAB_END" ) ) {
 		angle += 90.0f - mixed.Progress( ) * 90.0f;
+	} else if ( !idStr::Icmp( legs, "BOTH_FORCE_DRAIN_GRABBED" ) ) {
+		// The victim is locked too, but only the attacker gets the orbit.
+		return;
 	} else if ( GrappleCameraJK3SP( legs ) ) {
 		if ( CircleGrappleJK3SP( d_slowmodeath.GetInteger( ) ) && legClock.remaining > 0 ) {
 			range += legClock.PullBack( );
 			angle += legClock.Progress( ) * 360.0f;
 		}
 	} else if ( !idStr::Icmp( legs, "BOTH_GETUP_BROLL_B" ) || !idStr::Icmp( legs, "BOTH_GETUP_FROLL_B" ) ||
-				move == LS_DUAL_FB || rear || wall || !idStr::Icmp( legs, "BOTH_FORCEWALLRUNFLIP_END" ) ||
+				move == LS_DUAL_FB ) {
+		range += legClock.PullBack( );
+	} else if ( RearCutSP( move ) ) {
+		if ( rear ) {
+			range += legClock.PullBack( );
+		}
+	} else if ( wall || !idStr::Icmp( legs, "BOTH_FORCEWALLRUNFLIP_END" ) ||
 				!idStr::Icmp( legs, "BOTH_FORCEWALLREBOUND_BACK" ) ) {
 		range += legClock.PullBack( );
 	} else if ( !idStr::Icmp( torso, "BOTH_A6_SABERPROTECT" ) ) {

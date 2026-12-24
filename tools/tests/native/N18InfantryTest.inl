@@ -54,3 +54,10 @@ static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_FLECHETTE, 1, 0 ) == 
 static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_REPEATER, 0, 1.4f ) == 1.4f );
 
 } // namespace
+
+static_assert( jkx::SaberIgnitionJK3MP( true, true, 201, true ) == jkx::ignitionJK3MP_t::Ignite );
+static_assert( jkx::SaberIgnitionJK3MP( false, true, 201, true ) == jkx::ignitionJK3MP_t::CancelTaunt );
+static_assert( jkx::SaberIgnitionJK3MP( false, true, 200, true ) == jkx::ignitionJK3MP_t::Reject );
+static_assert( jkx::SaberIgnitionJK3MP( false, false, 201, false ) == jkx::ignitionJK3MP_t::Ignite );
+static_assert( jkx::RequestSaberJK3MP( true, true, false, true, false, false, false ) );
+static_assert( !jkx::RequestSaberJK3MP( true, true, false, true, false, false, true ) );

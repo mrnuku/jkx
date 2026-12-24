@@ -19,12 +19,28 @@ constexpr bool ScriptScaleJK3MP( float scale, int &percent ) {
 	return true;
 }
 
+enum class ignitionJK3MP_t {
+	Reject,
+	Ignite,
+	CancelTaunt
+};
+
+// G_ForceSaberOn bypasses the tactical hand gate without ending a taunt.
+// WP_ActivateSaber cancels a long taunt *instead of* testing Grip.
+constexpr ignitionJK3MP_t SaberIgnitionJK3MP( bool forceOn, bool taunting, int remaining, bool gripped ) {
+	if ( !forceOn && taunting && remaining > 200 ) {
+		return ignitionJK3MP_t::CancelTaunt;
+	}
+	return !forceOn && gripped ? ignitionJK3MP_t::Reject : ignitionJK3MP_t::Ignite;
+}
+
 // G_ForceSaberOn only draws a holstered weapon in hand. Conversely,
 // WP_DeactivateSaber can extinguish a thrown blade. Script requests
 // still have to obey Cmd_ToggleSaber_f's combat locks.
-constexpr bool RequestSaberJK3MP( bool automatic, bool active, bool lit, bool thrown, bool busy, bool gripped ) {
+constexpr bool RequestSaberJK3MP( bool automatic, bool active, bool lit, bool thrown, bool busy, bool gripped,
+								  bool forceOn = true ) {
 	if ( automatic ) {
-		return active ? !lit && !thrown : lit;
+		return active ? !lit && ( !forceOn || !thrown ) : lit;
 	}
 	return !thrown && ScriptSaberToggleJK3MP( active, lit, false ) && !busy && ( lit || !gripped );
 }

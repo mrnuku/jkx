@@ -29762,6 +29762,15 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "hit-feedback" ) ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportHitFeedback( assets ) ) {
+			common->Warning( "jkxQ3Convert: could not export hit feedback" );
+		} else {
+			common->Printf( "jkxQ3Convert: hit feedback complete\n" );
+		}
+		return;
+	}
 	if ( ( args.Argc( ) == 3 || args.Argc( ) == 4 ) && outputNamespace.academy &&
 		 !idStr::Icmp( args.Argv( 1 ), "jk3-classic-hud" ) ) {
 		ExportAcademyHud( args.Argv( 2 ), args.Argv( 3 ) );
@@ -30175,6 +30184,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-deployable-definitions\n" );
 		common->Printf( "jkxQ3Convert jk2-player-tripmine <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-detpack <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert [--title jk2|jk3] hit-feedback <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-arsenal-data <retail base directory> [--batch]\n" );
 		common->Printf( "jkxQ3Convert jk2-arsenal-pickups <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-repeater-view <retail base directory>\n" );
