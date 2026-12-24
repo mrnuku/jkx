@@ -13,6 +13,7 @@
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/camera/PanelTurret.h"
+#include "jkx/sp/camera/SecurityViewCamera.h"
 #include "jkx/sp/camera/Motion.h"
 #include "jkx/sp/camera/Display.inl"
 #include "jkx/weapon/ForcePresentation.h"
@@ -1010,6 +1011,9 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	idCamera *panel = player->GetPrivateCameraView( );
+	// CG_RenderingFromMiscCamera only ends the 2D pass for misc_camera.
+	// Panel turrets and remote droids continue past their view overlays.
+	const bool campaignCamera = gameLocal.inCinematic || ( panel && panel->IsType( jkxSecurityViewCamera::Type ) );
 	if ( !hide2D && panel && panel->IsType( jkxPanelTurret::Type ) && !jkx::HideCampaignStatus( ) &&
 		 !gameLocal.inCinematic && !rigHidesOverlay && !g_skipViewEffects.GetBool( ) && g_showHud.GetBool( ) &&
 		 jkxClassicHud::ClassicHudActive( ) ) {
@@ -1032,8 +1036,20 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		if ( !gameLocal.isMultiplayer ) {
 			renderSystem->SetUseUIViewportFor2D( true );
 		}
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP && !hide2D && !gameLocal.inCinematic &&
-			 !gameLocal.GetCamera( ) && !player->GetPrivateCameraView( ) && g_showHud.GetBool( ) ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP && !intermission && !hide2D && !campaignCamera &&
+			 g_showHud.GetBool( ) ) {
+			// CG_Draw2D marks Sight at every rank. Debug health bars alone
+			// never enable the lens, even when they reveal the same actors.
+			if ( jkxClassicHud::ClassicHudActive( ) && jkx::ActiveRank( *player, jkx::campaignPower_t::Sight ) > 0 ) {
+				const idMaterial *lens = declManager->FindMaterial( "jk3/classic/jsense", false );
+				if ( lens ) {
+					const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+					renderSystem->SetUseUIViewportFor2D( false );
+					renderSystem->SetColor( colorWhite );
+					renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, lens );
+					renderSystem->SetUseUIViewportFor2D( viewport );
+				}
+			}
 			jkx::DrawSightHealthJK3SP( *player, view, cg_debugHealthBars.GetInteger( ) != 0 );
 		}
 		player->DrawHUD( hud );
@@ -1057,8 +1073,8 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		DrawGoggles( );
 		// Scroll and captions survive a cinematic. Center prints remain above
 		// normal HUD text and misc cameras but are suppressed in cinematics.
-		// CG_DrawTimer survives zoom and camera cutaways, outside the status dials.
-		if ( !intermission && g_showHud.GetBool( ) ) {
+		// CG_DrawTimer survives zoom, after the camera early returns.
+		if ( !intermission && !campaignCamera && g_showHud.GetBool( ) ) {
 			jkxClassicHud::DrawCampaignClock( );
 		}
 		DrawCampaignInterfaceSP( false );
