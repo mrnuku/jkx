@@ -301,3 +301,13 @@ This is source evidence. No implementation scores or gameplay verification recor
 X0.1 covers 37 outcomes across 14 responsibilities. Compared Outcast 85f5846 and Academy d71d53e8 with OpenJK 260c59c2. Traced H16–H18 (873b85e16, d3528dcae, b760f1d60), dispenser 7cc99575c, death c0adaf10e and retained controls fce16a706. Native contacts, animation, command transport and UI dispatch stay with Q4. Campaign death and arena pickup policies stay separate. The common HUD enters the existing title-specific strips. Rebound four nested inventory decisions and checked the direct sharing edges. See the combat, presentation, weapon and world inventories for conditions and remaining dependencies.
 
 Release combat policy and saber sweep fixtures passed. The linked and staged JKX module SHA-256 was `FAC1E2268178D2F9FEBFB6E0EBF72D8B6EBC39D3FD7BF803EDB57BCC0A9B0186`. Runtime checks remain separate from source status.
+
+### X0.1 qualification at 2ecc29637
+
+28 of the 37 previously partial outcomes reached implemented at source level. JK2SP gained 4, JK2MP 10, JK3SP 4 and JK3MP 10. The five remaining responsibility IDs and their checks stay in the roadmap. This comparison uses unweighted outcomes.
+
+- Warm LLVM 23.1.7 diagnostics covered the changed translation units with no errors. The store checked its partition round trip, the dashboard rendered and checked against the updated register, and batch discovery reproduced the generated table.
+- Muted Vulkan 1280×720 on the secondary monitor with isolated profiles and mouse input disabled. Pit and Yavin1b completed invnext, invprev and invuse command sequences. These are smoke checks. They do not prove an item was available, consumed or audible.
+- Initial arena runs remained spectators. The pickup probes now enter play explicitly and confirm the Force menu so it releases attack and zoom. Team DM keeps its assigned side to avoid losing the grant on a second spawn. The maintained jkx_mp_prediction.py --academy-pickup run showed one server projectile and the same frame 829, cost 2 and 198 remaining on both peers. The --binoculars pickup run matched all five server and owner results, with first scope input on frame 1155 on both sides.
+- Native Academy presentation export published the MP pickup key. Outcast Mark export produced 155 assets including all three ammo models and the Mark definitions. Outcast jk2-objectives declined to overwrite sound/jk2/09kyk015.wav. The installed declaration retains its previous pickup prefix. Check a clean generated objective bundle before claiming the Outcast MP-specific string in game.
+- No live claim for dropped hilts, Mark kills, damaged walkers, audible cues, remote feedback or a deliberately rejected predicted pickup.

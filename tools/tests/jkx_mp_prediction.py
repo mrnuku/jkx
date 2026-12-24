@@ -4470,6 +4470,14 @@ def run(args):
                     "waitMsec 3000\necho PREDICT_START\n_impulse1\nwaitMsec 1800\n"
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
+            if args.academy_pickup or (args.binoculars == "pickup" and not args.academy_contact):
+                # The initial Force prompt owns attack/zoom and may hold the client as a spectator.
+                # Keep the assigned side in Team DM. Switching sides discards the first rifle grant.
+                join = "set ui_spectate Play" if args.academy_pickup else "team free"
+                script = game / "actions.cfg"
+                setup = (f"waitMsec 1600\nforceMenu commit\n{join}\nwaitMsec 4000\n"
+                         "forceMenu commit\nopenq4_reportMPState\n")
+                script.write_text(setup + script.read_text())
             appearance = {"model": ("Tavion/default", "Morgan/default_mp")[i-1]} if args.outcast_models else {}
             if args.reconnect and i == args.clients:
                 appearance = {"model": original[0]}
