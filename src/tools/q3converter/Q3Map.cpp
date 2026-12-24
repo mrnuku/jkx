@@ -2092,6 +2092,54 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 	return true;
 }
 
+// InitMover packs light and color once. CG_EntityEffects follows the
+// mover's trajectory origin, distinct from its brush sound midpoint.
+static bool WriteMoverLight( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	const int source = runner.sourceEntity;
+	if ( !settings.entities || !settings.entities->Entity( source ) ) {
+		return true;
+	}
+	const entityView_t &entities = *settings.entities;
+	if ( !entities.Find( source, "light" ) && !entities.Find( source, "color" ) ) {
+		return true;
+	}
+	const entityString_t *type = entities.Find( source, "classname" );
+	if ( !type ||
+		 !( runner.platform || runner.slidingDoor || runner.binaryButton || runner.periodicMover || runner.brushTrain ||
+			entities.Equal( *type, "func_static" ) || entities.Equal( *type, "func_wall" ) ||
+			( settings.multiplayerArena && entities.Equal( *type, "func_usable" ) ) ) ) {
+		return true;
+	}
+	float light		 = 100.0f;
+	float color[ 3 ] = { 1, 1, 1 };
+	bool  found;
+	if ( !entities.Scalar( source, "light", light, found ) || !entities.Vector( source, "color", color, found ) ) {
+		return false;
+	}
+	if ( light < 4.0f ) {
+		return true;
+	}
+	const float radius		= light >= 1020.0f ? 1020.0f : float( int( light / 4 ) * 4 );
+	const float extent[ 3 ] = { radius, radius, radius };
+	for ( float &channel : color ) {
+		channel = channel >= 1.0f ? 1.0f : channel <= 0.0f ? 0.0f : int( channel * 255 ) / 255.0f;
+	}
+	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_mover_light_" );
+	out.Integer( source );
+	out.Text( "\"\n\"bind\" \"" );
+	out.Text( runner.platform	   ? "q3_plat_"
+			  : runner.slidingDoor ? "q3_door_"
+			  : runner.scriptedMover || runner.binaryButton || runner.periodicMover || runner.brushTrain
+				  ? "q3_mover_"
+				  : "q3_usable_" );
+	out.Integer( source );
+	out.Text( "\"\n\"q3_mover_light\" \"1\"\n\"noPrelight\" \"1\"\n\"noshadows\" \"1\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.VectorKey( "light_radius", extent );
+	out.VectorKey( "_color", color );
+	return out.Text( "}\n" );
+}
+
 static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) {
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
@@ -5642,7 +5690,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					return false;
 				}
 			}
-			if ( !out.Text( "}\n" ) ) {
+			if ( !out.Text( "}\n" ) || !WriteMoverLight( out, settings, runner ) ) {
 				return false;
 			}
 			if ( editable || !hasCollision || runner.collisionOnlyMover || runner.externalBrushClip ) {

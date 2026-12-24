@@ -2300,8 +2300,8 @@ static void TestBaseCoolantHurt( ) {
 			"{ classname func_door spawnflags 66 angles \"0 90 0\" delay 2 target2 close teamallow 1 vehopen 1 "
 			"triggersize 7 }\n"
 			"{ classname path_corner origin \"1 2 3\" targetname entrance target exit wait 3 speed 111 spawnflags 2 }\n"
-			"{ classname func_plat height 42 delay 500 }\n"
-			"{ classname func_train delay 123 target entrance spawnflags 32 }\n";
+			"{ classname func_plat height 42 delay 500 light 23 }\n"
+			"{ classname func_train delay 123 target entrance spawnflags 32 color \"1 0 2\" }\n";
 		idList<unsigned char> moverBytes = EntityFixture( movers, sizeof( movers ) );
 		bspView_t			  moverBsp;
 		entityView_t		  moverEntities;
@@ -2336,6 +2336,10 @@ static void TestBaseCoolantHurt( ) {
 		Check( strstr( lift, "\"classname\" \"world_binary\"" ) && strstr( lift, "\"delay_ms\" \"500\"" ) &&
 				   strstr( lift, "\"height\" \"42\"" ),
 			   "Outcast platform delay or displacement changed" );
+		Check( strstr( lift, "\"bind\" \"q3_plat_3\"\n\"q3_mover_light\" \"1\"" ) &&
+				   strstr( lift, "\"light_radius\" \"20 20 20\"\n\"_color\" \"1 1 1\"" ) &&
+				   !strstr( doorText, "q3_mover_light" ),
+			   "platform constant light lost its attachment, quantized radius or default color" );
 		shutter.sourceEntity   = 4;
 		shutter.platform	   = false;
 		shutter.brushTrain	   = true;
@@ -2344,6 +2348,9 @@ static void TestBaseCoolantHurt( ) {
 		Check( WriteCollisionMap( bsp, 0, trainFile, converted, report ), "Academy train output" );
 		trainFile.bytes.Append( 0 );
 		const char *train = reinterpret_cast<const char *>( trainFile.bytes.Ptr( ) );
+		Check( strstr( train, "\"bind\" \"q3_mover_4\"\n\"q3_mover_light\" \"1\"" ) &&
+				   strstr( train, "\"light_radius\" \"100 100 100\"\n\"_color\" \"1 0 1\"" ),
+			   "Academy train constant light lost its default radius or clamped color" );
 		Check( strstr( train, "\"delay_ms\" \"123\"" ) && strstr( train, "\"source_target\" \"entrance\"" ) &&
 				   strstr( train, "\"source_spawnflags\" \"32\"" ),
 			   "Academy train delay, first corner or crush flag changed" );

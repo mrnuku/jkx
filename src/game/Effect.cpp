@@ -180,7 +180,8 @@ rvEffect::Attenuate
 */
 void rvEffect::Attenuate ( float attenuation ) {
 	rvClientEntity* cent;
-	for( cent = clientEntities.Next(); cent != NULL; cent = cent->spawnNode.Next() ) {
+	// Only walk this emitter's attachments. spawnNode continues into unrelated effects.
+	for ( cent = clientEntities.Next( ); cent != NULL; cent = cent->bindNode.Next( ) ) {
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
 		if ( cent->IsType ( rvClientEffect::GetClassType() ) ) {

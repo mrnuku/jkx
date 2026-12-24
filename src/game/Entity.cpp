@@ -6473,6 +6473,12 @@ void idEntity::Event_SpawnBind( void ) {
 			// bind to the parent
 			else {
 				Bind( parent, bindOrientated );
+				// Raven's constantLight follows lerpOrigin even for platforms
+				// which spawn lowered from the map's authored position.
+				if ( spawnArgs.GetBool( "q3_mover_light" ) && IsType( idLight::Type ) &&
+					 ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
+					SetOrigin( vec3_origin );
+				}
 			}
 		}
 	}

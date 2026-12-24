@@ -1,5 +1,6 @@
 #include "../../weapon/SaberOffense.h"
 #include "RocketTrooper.h"
+#include "EffectLoop.h"
 #include "../../ai/ClearPath.h"
 
 // NPC_Spawn starts this profile in flight before acquiring a target.
@@ -110,12 +111,6 @@ bool jkxStormtrooper::RocketFireJK3( idActor &target ) {
 // FxSystem::GetOriginAxisFromBolt swaps the first two tag axes. All
 // three vertices are posed by Q4, including the weighted exhaust tags.
 static void JetEffect( jkxStormtrooper &actor, const char *tag, bool debug ) {
-	const int	interval = actor.spawnArgs.GetInt( va( "bolt_%s_interval", tag ) );
-	const idStr deadline = va( "next_%s", tag );
-	if ( interval <= 0 || gameLocal.time < actor.spawnArgs.GetInt( deadline ) ) {
-		return;
-	}
-	actor.spawnArgs.SetInt( deadline, gameLocal.time + interval );
 	idVec3 points[ 3 ];
 	for ( int i = 0; i < 3; ++i ) {
 		points[ i ].Zero( );
@@ -151,6 +146,64 @@ static void JetEffect( jkxStormtrooper &actor, const char *tag, bool debug ) {
 	}
 }
 
+static void StopJetLoopsJK3SP( idDict &args ) {
+	args.Delete( "next_jet1" );
+	args.Delete( "next_jet2" );
+	args.Delete( "jumpJetUntil" );
+}
+
+static void RestoreJetLoopsJK3SP( idDict &args ) {
+	// Spawn arguments retain each declaration name, weighted tag and timer.
+	// A new actor has no saved timers. First Think after Restore replays the
+	// existing slots by name without adding a class frame to campaign saves.
+	const int stop = args.GetInt( "jumpJetUntil" );
+	const int left = args.GetInt( "next_jet1" );
+	const int right = args.GetInt( "next_jet2" );
+	const int next = left > 0 ? left : right;
+	if ( stop && next > 0 ) {
+		args.SetInt( "jumpJetUntil", jkx::RestoredLoopStopJK3SP( gameLocal.time, next, stop ) );
+	}
+	if ( left > 0 ) {
+		args.Delete( "next_jet1" );
+	}
+	if ( right > 0 ) {
+		args.Delete( "next_jet2" );
+	}
+	args.Delete( "next_flamethrower" );
+}
+
+static bool JetPulseJK3SP( jkxStormtrooper &actor, const char *tag, int stop, bool debug ) {
+	const idStr deadline = va( "next_%s", tag );
+	const int interval = actor.spawnArgs.GetInt( va( "bolt_%s_interval", tag ) );
+	const int next = actor.spawnArgs.GetInt( deadline );
+	const jkx::effectPulseJK3SP_t pulse = jkx::EffectPulseJK3SP( gameLocal.time, interval, next, stop );
+	if ( pulse.play ) {
+		JetEffect( actor, tag, debug );
+	}
+	if ( !pulse.next && stop && next >= 0 ) {
+		// If two nozzles have different cadences, the first to finish
+		// must stay retired until the other gets its final pulse.
+		actor.spawnArgs.SetInt( deadline, -1 );
+	} else if ( pulse.next && pulse.next != next ) {
+		actor.spawnArgs.SetInt( deadline, pulse.next );
+	}
+	return pulse.next != 0;
+}
+
+static void UpdateJetLoopsJK3SP( jkxStormtrooper &actor, bool debug ) {
+	const int stop = actor.spawnArgs.GetInt( "jumpJetUntil" );
+	if ( stop || actor.spawnArgs.GetInt( "jetPackTime" ) ) {
+		const bool left = JetPulseJK3SP( actor, "jet1", stop, debug );
+		const bool right = JetPulseJK3SP( actor, "jet2", stop, debug );
+		if ( stop && !left && !right ) {
+			StopJetLoopsJK3SP( actor.spawnArgs );
+		}
+	}
+	if ( actor.spawnArgs.GetInt( "flameTime" ) ) {
+		JetPulseJK3SP( actor, "flamethrower", 0, debug );
+	}
+}
+
 // Raven AI_RocketTrooper.cpp. Jet ownership is independent of AI path ownership.
 bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	if ( !jkx::TimerDone( spawnArgs, "jetRecharge", gameLocal.time ) || move.moveType == MOVETYPE_FLY ) {
@@ -164,6 +217,7 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	if ( boba && !duration ) {
 		duration = DecisionDelay( 3000, 10000 );
 	}
+	StopJetLoopsJK3SP( spawnArgs );
 	spawnArgs.SetInt( "jetPackTime", jkx::JetDeadlineJK3( boba, gameLocal.time, duration ) );
 	spawnArgs.SetBool( "jetAirborne", !physicsObj.OnGround( ) );
 	spawnArgs.SetInt( "heightChange", 0 );
@@ -203,6 +257,7 @@ void jkxStormtrooper::FlyStopJK3( ) {
 		spawnArgs.SetInt( "count", 0 );
 	}
 	spawnArgs.Delete( "jetPackTime" );
+	StopJetLoopsJK3SP( spawnArgs );
 	spawnArgs.Delete( "jetAirborne" );
 	spawnArgs.Delete( "officerJet" );
 	spawnArgs.Delete( "jetTargetVisible" );
@@ -452,6 +507,7 @@ bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 	if ( !TryJumpEdgeJK3( destination ) ) {
 		return false;
 	}
+	StopJetLoopsJK3SP( spawnArgs );
 	spawnArgs.SetInt( "jumpJetUntil", now + DecisionDelay( 800, 1500 ) );
 	return true;
 }

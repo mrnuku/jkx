@@ -45,6 +45,7 @@ protected:
 	bool CheckAction_RangedAttack( rvAIAction *action, int animNum ) override;
 
 private:
+	bool jetLoopsInitialized = false;
 	stateResult_t State_Trooper( const stateParms_t &parms );
 	stateResult_t State_PatrolTorso( const stateParms_t &parms );
 	stateResult_t State_PatrolLegs( const stateParms_t &parms );

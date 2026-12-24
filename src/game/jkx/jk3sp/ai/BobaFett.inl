@@ -200,6 +200,7 @@ void jkxStormtrooper::BobaStopFlameThrower( ) {
 		return;
 	}
 	spawnArgs.Delete( "flameTime" );
+	spawnArgs.Delete( "next_flamethrower" );
 	spawnArgs.Delete( "nextFlameTrace" );
 	spawnArgs.SetInt( "nextAttackDelay", gameLocal.time );
 	spawnArgs.SetInt( "Boba_TacticsSelect", gameLocal.time );
@@ -449,7 +450,6 @@ bool jkxStormtrooper::BobaUpdate( ) {
 	if ( spawnArgs.GetInt( "flameTime" ) ) {
 		if ( torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Flame" ) ) {
 			if ( !jkx::TimerDone( spawnArgs, "flameTime", now ) ) {
-				JetEffect( *this, "flamethrower", DebugActions( ) );
 				BobaFireFlameThrower( );
 			}
 			return true;
