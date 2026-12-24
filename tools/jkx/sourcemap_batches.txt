@@ -1,0 +1,57 @@
+# Campaigns in dependency order. Each scenario lists exact subsystem:suffixes.
+X0 Item feedback
+Pickup, rejection and selection | presentation:inventory mp-holdables selector-timing pickup-notice item-use-cue auto-switch campaign-item-pose use-hint locked-weapon-voice | weapon:pickup-touch ammo-grant usability | combat:death-drops | world:use-trace
+X1 Weapon presentation
+Spawn, sustain and expire effects | presentation:effect-lifetime effect-delay effect-loop effect-death effect-emission effect-curves effect-collision effect-sound continuous-effects looped-fx-restore
+Trace particle and beam geometry | presentation:effect-bezier effect-cylinder effect-electricity effect-flash effect-light effect-line effect-oriented-particle effect-polygon effect-tail effect-trail beam-render target-beam
+Aim, charge and release | presentation:weapon-pose remote-weapon-binding gun-camera muzzle-charge weapon-discharge reticle crosshair-choice zoom-mask rocket-lock campaign-rocket-lock | weapon:trigger immediate-fire rocket
+Follow projectiles to impact | presentation:bolt-flight concussion-beam repeater-distortion fragments surface-debris shield-impact | weapon:disruptor baton missile-speed lob-solution mp-concussion | world:weapon-shooter
+X2 Saber presentation
+Equip, strike and deflect | presentation:hilt-choice attack-camera hit-feedback | jedi:deflect-cue hilt-pursuit | npc:server-saber-toggle saber-droid-patrol specialist-saber-droid | mission:display-hilt
+X3 Force presentation
+Select and activate powers | presentation:active-powers force-rank-event force-presets powerup-icons powerup-body actor-shock haste-trail matrix-trail | force:throw trick eligibility cast-glow mp-validation | world:holocron | mission:power-limits forced-pull
+X4 Character feedback
+Bind actors and replay poses | player:humanoid-binding network-animation network-pose pose-bounds channel-holds paired-holds animation-timescale | presentation:deferred-models actor-lerp pose-aim server-bone-pose model-axis | network:skeletal-trace | npc:model-overrides random-appearance | systems:npc-client-storage
+Dispatch events and animation cues | presentation:entity-events player-events client-notetrack animation-cues actor-face actor-shadow | npc:animation-events | player:collision-impact hazard-loop
+Damage, death and corpse cleanup | presentation:npc-death-effects client-ragdoll corpse-pose slow-death disintegration actor-icons actor-health-bars shield-surface | npc:pain corpse-removal | jedi:pain | modes:suicide
+X5 Speech and communication
+Dialogue, alerts and voice routing | mission:voice text-display | presentation:speech-event custom-sound sound-tracking | npc:confusion-speech flee-voice droid-speech probe-chatter | jedi:confusion-cue victory
+Script registration and ordered dispatch | mission:script-registry script-association interpreter-lifetime sequence-dispatch task-dispatch named-task runner-switch condition loop random property-dispatch server-variables
+Interrupt, skip and resume scenes | mission:wait skip-flush sequence-flush animation lower-animation model-frames roff camera-zoom render-flags hand-props
+X6 Campaign interface
+Load media and compose text | presentation:loading connection-progress map-graphics map-audio localized-token proportional-text picture scroll-text center-print server-print hud-menu-data hud-model dials overlay-order overlay-fade
+Open, navigate and close menus | presentation:menu-lifecycle menu-layout menu-focus menu-paint menu-conditions menu-groups menu-override menu-transitions menu-actions menu-script-state menu-script-delay menu-sound menu-cinematic display-input
+Configure character and controls | presentation:menu-bind menu-edit menu-list menu-model-choice menu-option menu-preview menu-slider menu-text menu-text-scroll character-choice ui-settings screenshot-format | systems:cvar-registration server-cvar-change
+Save, restore and finish a mission | presentation:campaign-summary campaign-result credits save-list demo-list mod-selection | mission:failure selection crystal-property
+X7 Multiplayer interface
+Join and configure a server | presentation:server-filter server-join server-refresh server-status match-setup arena-list bot-list team-selection client-config | modes:map-rotation vote-map | bots:rmg-trail
+Route commands and announcements | presentation:client-command-dispatch server-command-dispatch chat-stack direct-chat buffered-announcements local-announcements team-orders vote | modes:voice-command team-leader | network:special-broadcast
+Follow, score and rotate players | presentation:match-board match-summary spectate warmup duel-opponent lagometer obituary postgame-record team-overlay | modes:scoring rank-refresh team-change team-spawn
+Carry flags and complete objectives | presentation:flags flag-messages radar automap siege-class siege-radar saga-config saga-objective saga-round hack-progress | modes:siege-brush-damage siege-pain-trigger siege-item-damage siege-item-return
+X8 NPC intelligence
+Spawn and place scripted actors | mission:spawn actor-stats actor-width solidity named-removal actor-relocation retarget trigger damage-guards | npc:specialist-dispatch trooper-profile
+Navigate and accept orders | mission:insert-navigation movement-orders scripted-movement motion-input enemy-orders | npc:leader orders jump-order noclip-order forward-gait follow-route navigation-jump patrol-order stand-guard | player:push-command
+Investigate and form squads | npc:investigate investigation-scan group group-contact scout scout-arrival reserve transfer squad-order officer-loss sleep-shuffle sleep-wake danger-response
+Choose cover and engage | npc:troop-target trooper-aggression trooper-cover trooper-pain trooper-pursuit trooper-withdrawal advance flee surrender weapon-recovery hunt-and-kill navigation-fire
+Aim, equip and fire | npc:aim attack-admission attack-delay bolt-range switch-weapon fire-lane track-shoot duel-fire | weapon:npc-fire | mission:equip-weapon aim-parameters attack-callback fire-policy
+Patrol and reposition specialists | npc:specialist-sniper sniper-obstruction sniper-patrol specialist-grenadier grenadier-patrol grenadier-pursuit specialist-assassin assassin-repel
+Patrol and disable ground droids | npc:droid-profile droid-patrol droid-pain specialist-astromech mouse mouse-motor specialist-mark1 mark1-patrol mark1-fire mark1-death mark1-corpse-fire specialist-mark2 mark2-patrol mark2-fire mark2-components
+Acquire and pursue airborne targets | npc:specialist-remote remote-patrol remote-pain probe-height probe-strafe probe-fire probe-drop probe-hunt probe-route-height probe-spawn probe-idle probe-ranged mp-flight-stop
+Deploy sentries and seekers | npc:interrogator interrogator-death flying-sentry flying-sentry-use sentry-pursuit specialist-seeker-ai seeker-acquisition seeker-fire seeker-pain portable-target | weapon:seeker
+Wake and pursue creatures | npc:creature-profile specialist-howler howler-patrol howler-pursuit howler-leap howler-pain howler-sonic specialist-mine-monster mine-monster-pain mine-monster-patrol specialist-sand-creature
+Capture and release victims | npc:specialist-wampa server-wampa-combat wampa-contact wampa-pain wampa-pursuit specialist-rancor specialist-mutant rancor-contact rancor-pain rancor-pursuit rancor-breakable | player:monster-capture | weapon:wampa-timing
+X9 Academy combat AI
+Track and approach opponents | jedi:spawn patrol ambush-watch ambush-drop follow hunt facing distance strafe erosion idle enemy-motion cone
+React and counter | jedi:combat-order busy block-choice dodge evade flip-clearance attack power-choice support-jump resistance-cue | player:force-jump speed-modifiers
+Resolve boss phases | jedi:cloak shadow-assets destroyer scepter-contact special-phase scepter-beam-start scepter-slam sith-recharge | presentation:kothos-beam | npc:galak galak-dying galak-gloat galak-laser galak-movement
+X10 Mounted gameplay
+Approach, board and transfer control | vehicle:profile autonomous spawn-activation boarding rider-pose transfer ejection oriented-hull mp-walker-boxes | npc:animal-herd walker-pursuit | presentation:mounted-camera walker-yaw
+Aim and fire mounted weapons | vehicle:mounted-aim mounted-fire rider-weapon turret-aim turret-passenger | presentation:vehicle-fire turret-aim emplaced-health | world:emplacement map-turret ceiling-turret skeletal-turret | npc:turret-enemy
+Respond to impacts and damage | vehicle:mp-impact damage-volume | presentation:vehicle-gauges vehicle-shield vehicle-impact vehicle-fx vehicle-droid vehicle-brackets | npc:walker-component-pain | network:vehicle-replay
+Control flight and recover | vehicle:fighter-turn fighter-control flight-control | world:hyperspace ship-boundary fighter-flyby | player:flight-dispatch | presentation:fighter-camera | npc:specialist-rocket rocket-flight-control jet-cycle jet-jump boba-flame boba-knockdown
+X11 Environmental presentation
+Build the scene and cull surfaces | presentation:client-world static-visibility range-fog sky-portal cloud-layer weather-command shader-cvar general-model animated-prop mover-model | world:weather submap spotlight
+Move the camera and blend overlays | presentation:view-selection mover-view action-camera third-person-camera third-person-alpha first-person-offset speed-smoothing camera-shake explosion-view screen-effects screen-tint transient-fade transport-shell
+Break surfaces and update ambient effects | presentation:break-effects glass-shards brush-sound-stage moving-loops world-sound | world:effects speaker welder breakable-model loose-object
+X12 Remaining exceptions
+Move objects and test trigger volumes | world:object-trajectory rotating damage-box door-passability escape-trigger hull-clearance hurt-trigger vacuum | systems:trajectory-sampling | mission:mover-interpolation

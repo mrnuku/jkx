@@ -744,6 +744,9 @@ def main():
     for name in ("write", "check", "audit", "discover", "discover-jkx", "migrate", "check-blocks", "generate-candidates"):
         mode.add_argument("--" + name, action="store_true")
     mode.add_argument("--affected", action="store_true")
+    for action in ("discover", "write", "check"):
+        mode.add_argument(f"--{action}-batches", dest="batches", action="store_const", const=action,
+                          help=f"{action.capitalize()} the X0–X12 completion batches from registered outcomes")
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
     mode.add_argument("--review-sharing", metavar="BLOCK_ID")
     parser.add_argument("--target", type=int, help="One-based JKX target within the mapping")
@@ -754,6 +757,10 @@ def main():
     parser.add_argument("--notes")
     parser.add_argument("--evidence")
     args = parser.parse_args()
+    if args.batches:
+        import sourcemap_batches
+        sourcemap_batches.run(args.batches, REGISTER, DOC / "roadmap/jkx.md")
+        return
     register = store.load(REGISTER)
     if args.migrate:
         text = blocks.migrate(json.dumps(register, ensure_ascii=False, indent=2))
