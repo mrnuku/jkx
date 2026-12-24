@@ -3,6 +3,7 @@
 
 class jkxMount : public rvVehicleAnimated {
 public:
+	bool FootPoint( bool left, idVec3 &world );
 	CLASS_PROTOTYPE( jkxMount );
 	~jkxMount( ) override;
 	void Spawn( );

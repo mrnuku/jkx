@@ -325,6 +325,18 @@ struct speedJumpJK2MP_t {
 	constexpr bool Matches( int actorLife, int time, jumpMove_t request ) const {
 		return request != jumpMove_t::None && life == actorLife && start == time && move == request;
 	}
+
+	constexpr bool Admit( speedJumpJK2MP_t &previous, int currentLife, int actorLife, int time, jumpMove_t request ) {
+		// Initial-state replay can repeat the last reliable admission. Keep
+		// the preceding jump until its last snapshot has passed.
+		if ( actorLife < currentLife || actorLife < life || ( actorLife == life && time < start ) ||
+			 Matches( actorLife, time, request ) ) {
+			return false;
+		}
+		previous = *this;
+		*this	 = { actorLife, time, request };
+		return true;
+	}
 };
 
 constexpr int JumpLegHoldMP( int duration, bool speedAdmission ) {

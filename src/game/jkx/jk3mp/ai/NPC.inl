@@ -566,6 +566,7 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 void jkxNPC::ClientPredictionThink( ) {
 	if ( gameLocal.isClient && gameLocal.isNewFrame && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		ActorLookJK3MP( );
+		UpdateFace( );
 	}
 	idAI::ClientPredictionThink( );
 	if ( gameLocal.isClient && gameLocal.isNewFrame && GetGameTitle( ) == jkx::GAME_JK3 ) {

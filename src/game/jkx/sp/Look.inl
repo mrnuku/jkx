@@ -1,5 +1,6 @@
 // Included by WeaponSaber.cpp alongside the campaign's enemy selector.
 #include "../weapon/ArsenalPickupPolicy.h"
+#include "Speech.inl"
 
 // BG_CanItemBeGrabbed is a query. Do not call GiveToPlayer to probe a pickup.
 static bool CanLookAtItem( idPlayer &player, const idDict &item ) {
@@ -205,6 +206,7 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 	}
 	if ( aim ) {
 		state.SetAngles( "lastHeadAngles", angles );
+		AddHeadBobSP( player, angles );
 		angles.pitch = idMath::ClampFloat( -25, 50, angles.pitch );
 		angles.yaw = idMath::ClampFloat( -55, 50, angles.yaw );
 	} else {
@@ -219,7 +221,8 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 			continue;
 		}
 		if ( aim ) {
-			const idAngles turn( angles.pitch * ( i ? 0.4f : 0.2f ), 0, angles.yaw * ( i ? 0.6f : 0.3f ) );
+			const idAngles turn( angles.pitch * ( i ? 0.4f : 0.2f ), angles.roll * ( i ? 0.6f : 0.3f ),
+								 angles.yaw * ( i ? 0.6f : 0.3f ) );
 			animator.SetJointAxis( joint, JOINTMOD_LOCAL, turn.ToMat3( ) );
 		} else {
 			animator.ClearJoint( joint );

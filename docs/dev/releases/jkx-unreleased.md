@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Speaking characters nod during campaign dialogue. Reconverted movement media adds contact shadows and water wakes. Multiplayer clients ignore duplicate pain cues, and repeated Outcast jump events preserve the previous pose.
+
 - Attached models stop blending from the previous joint after a rebind. Campaign characters turn their legs and return their gaze more naturally. Academy multiplayer turrets now fire along the displayed pitch.
 
 - Newly converted Academy maps can show a separate sky scene. Academy multiplayer maps also keep outdoor weather zones and custom radar ranges. Maps that clear all three channels of a preset light style now retain the original lamp color.
