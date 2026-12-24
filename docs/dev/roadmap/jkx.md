@@ -716,7 +716,9 @@ The [first X4 pose batch](../jkx-sourcemap-qualification.md#x4-actor-poses) adva
 The [X4 mounted poses and holds batch](../jkx-sourcemap-qualification.md#x4-mounted-poses-and-holds) advanced four of eleven outcomes. Outcast random crew appearance needs the original segmented models.
 The [X4 actor scale and arena receiver batch](../jkx-sourcemap-qualification.md#x4-actor-scale-and-arena-receivers) advanced four more outcomes. Retain the two partials in X4.1. The model manager needs bounded allocation headroom for Outcast's deferred models. Academy MP needs a replicated scale change for scripted movers. Revisit with those owners.
 
-The [X4 event dispatch and animation batch](../jkx-sourcemap-qualification.md#x4-event-dispatch-and-animation-cues) advanced 17 of 25 outcomes. Retain the eight partials for rig media, frame event support and speculative movement corrections. Next is X4.3 damage, death and corpse cleanup.
+The [X4 event dispatch and animation batch](../jkx-sourcemap-qualification.md#x4-event-dispatch-and-animation-cues) advanced 17 of 25 outcomes. Retain the eight partials for rig media, frame event support and speculative movement corrections.
+
+The [X4 damage and corpse cleanup batch](../jkx-sourcemap-qualification.md#x4-damage-and-corpse-cleanup) advanced 15 of 25 outcomes. Revisit the ten partials with campaign droid media, isolated figure physics, health-bar visibility and arena corpse and shield replication. Next is X5.1 dialogue, alerts and voice routing.
 Return to the X2.1 reset when character creation is available.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
@@ -732,7 +734,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-435 responsibilities have 894 partial, missing or open variant outcomes in 44 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+428 responsibilities have 879 partial, missing or open variant outcomes in 44 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -740,7 +742,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X1 Weapon presentation | 3 | 23 | 18 | 17 | 21 | 19 | 0 |
 | X2 Saber presentation | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
 | X3 Force presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| X4 Character feedback | 3 | 17 | 5 | 6 | 8 | 16 | 1 |
+| X4 Character feedback | 3 | 10 | 3 | 4 | 5 | 8 | 1 |
 | X5 Speech and communication | 3 | 33 | 18 | 2 | 22 | 28 | 0 |
 | X6 Campaign interface | 7 | 52 | 40 | 41 | 43 | 45 | 0 |
 | X7 Multiplayer interface | 4 | 48 | 4 | 39 | 4 | 43 | 2 |
@@ -759,7 +761,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X2.1 | Equip, strike and deflect | 1 | **presentation** hilt-choice |
 | X4.1 | Bind actors and replay poses | 2 | **presentation** deferred-models, model-axis |
 | X4.2 | Dispatch events and animation cues | 8 | **presentation** player-events, animation-cues · **npc** animation-events |
-| X4.3 | Damage, death and corpse cleanup | 25 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, disintegration, actor-icons, actor-health-bars, shield-surface, slow-death · **npc** pain, corpse-removal · **jedi** pain · **modes** suicide |
+| X4.3 | Damage, death and corpse cleanup | 10 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, actor-health-bars, shield-surface |
 | X5.1 | Dialogue, alerts and voice routing | 20 | **mission** voice, text-display · **presentation** sound-tracking, speech-event, custom-sound · **npc** confusion-speech, flee-voice, droid-speech, probe-chatter · **jedi** confusion-cue, victory |
 | X5.2 | Script registration and ordered dispatch | 30 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, condition, random, server-variables, interpreter-lifetime, script-association |
 | X5.3 | Interrupt, skip and resume scenes | 20 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff, camera-zoom |
