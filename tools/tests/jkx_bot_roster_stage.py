@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
-from stage_jk2_bots import numbered_voice_refresh, roster_refresh
+from stage_jk2_bots import force_menu_tables, numbered_voice_refresh, roster_refresh
 from refresh_arena_defs import publish_declaration, verify_upgrade
 
 
@@ -15,6 +15,22 @@ from convert_kejim_campaign import collect_campaign_batch
 
 
 class BotRefresh(unittest.TestCase):
+    def test_force_tables(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "jkx/strings").mkdir(parents=True)
+            for title, first in (("jk2", 90066000), ("jk3", 91200200)):
+                tables = [Path(f"jkx/strings/{language}_{title}_force.lang")
+                          for language in ("english", "french", "german", "spanish")]
+                labels = [f'"#str_{first + i}" "Label {i}"' for i in range(26)]
+                for path in tables:
+                    (root / path).write_text("\n".join(labels), encoding="ascii")
+                self.assertEqual(list(force_menu_tables(title, root.joinpath)), tables)
+                for invalid in (labels[:-1], labels[:-1] + labels[:1]):
+                    (root / tables[-1]).write_text("\n".join(invalid), encoding="ascii")
+                    with self.assertRaises(ValueError):
+                        list(force_menu_tables(title, root.joinpath))
+
     def test_direct_publication_preserves_roster_template(self):
         with tempfile.TemporaryDirectory() as folder:
             game = Path(folder).resolve()

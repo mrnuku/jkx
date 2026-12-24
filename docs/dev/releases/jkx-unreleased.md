@@ -203,3 +203,4 @@
 - Refresh the multiplayer rosters for the new detachable model parts. Dismemberment remains off by default.
 
 - Academy’s Classic HUD shows the original animated Force Sight overlay at every rank. Both campaign timers hide during cinematics and security camera views. Refresh Academy HUD assets to install the two Sight textures.
+- Refresh both multiplayer rosters to see translated power names and controls in the Force setup menu.
