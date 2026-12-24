@@ -294,6 +294,9 @@ protected:
 
 				float		 mRGBParameter = 0.0f;
 				unsigned int mCurveSeed	   = 0;
+				void EvaluateQuadCurves( const rvBSE *effect, const rvParticleTemplate *pt, float evalTime,
+										 rvEnvParms2Particle &envelope, float sizeParm, float alphaParm, float *size,
+										 idVec4 &color );
 				void EvaluateRGB( const rvParticleTemplate *pt, float evalTime, float rgbScale, idVec4 &color );
 				rvEnvParms3Particle		mTintEnv;
 				rvEnvParms1Particle		mFadeEnv;
@@ -402,6 +405,9 @@ protected:
 class rvOrientedParticle : public rvParticle
 {
 public:
+	void FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction, const idVec3 &initOffset,
+					  const idMat3 &initAxis ) override;
+
 	friend		class			rvParticleTemplate;
 
 	virtual		rvParticle		*GetArrayEntry( int i ) const;
@@ -430,9 +436,13 @@ public:
 	virtual		bool			Render( const rvBSE *effect, rvParticleTemplate *pt, const idMat3 &view, srfTriangles_t* tri, float time, float override = 1.0f, const idVec3 *preEvaluatedPos = NULL );
 
 private:
-				// Fixed at spawn time
-				rvEnvParms2Particle		mSizeEnv;
-				rvEnvParms3Particle		mRotationEnv;
+	openq4::bse::SpriteRotation mSpin;
+	float						mAlphaParameter = 0.0f;
+	float						mSizeParameter	= 0.0f;
+
+	// Fixed at spawn time
+	rvEnvParms2Particle mSizeEnv;
+	rvEnvParms3Particle mRotationEnv;
 };
 
 class rvElectricityParticle : public rvLineParticle
@@ -907,6 +917,7 @@ private:
 			openq4::bse::SpriteCurve mRGBCurve;
 			bool					 mPairedTint = false;
 			bool					 mRavenTail	 = false;
+			bool					 mRavenQuad	 = false;
 			openq4::bse::SpriteCurve mLengthCurve;
 
 			int						mVertexCount;

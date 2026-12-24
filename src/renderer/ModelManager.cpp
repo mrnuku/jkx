@@ -75,6 +75,7 @@ private:
 	idRenderModel *			defaultModel;
 	idRenderModel *			beamModel;
 	idRenderModel		   *roundBeamModel;
+	idRenderModel		   *hexBeamModel;
 	idRenderModel *			coneBeamModel;
 	idRenderModel *			spriteModel;
 	idRenderModel *			trailModel;
@@ -247,6 +248,7 @@ idRenderModelManagerLocal::idRenderModelManagerLocal() {
 	defaultModel = NULL;
 	beamModel = NULL;
 	roundBeamModel	= NULL;
+	hexBeamModel	= NULL;
 	coneBeamModel = NULL;
 	spriteModel = NULL;
 	insideLevelLoad = false;
@@ -422,11 +424,17 @@ void idRenderModelManagerLocal::Init() {
 	beamModel = beam;
 	AddModel( beam );
 
-	idRenderModelStatic *roundBeam = new idRenderModelBeam( true );
+	idRenderModelStatic *roundBeam = new idRenderModelBeam( idRenderModelBeam::ROUND_END );
 	roundBeam->InitEmpty( "_ROUNDBEAM" );
 	roundBeam->SetLevelLoadReferenced( true );
 	roundBeamModel = roundBeam;
 	AddModel( roundBeam );
+
+	idRenderModelStatic *hexBeam = new idRenderModelBeam( idRenderModelBeam::HEXAGON );
+	hexBeam->InitEmpty( "_HEXBEAM" );
+	hexBeam->SetLevelLoadReferenced( true );
+	hexBeamModel = hexBeam;
+	AddModel( hexBeam );
 
 	// openQ4: the widening light-beam sheet
 	idRenderModelStatic *coneBeam = new idRenderModelConeBeam;
@@ -463,6 +471,7 @@ void idRenderModelManagerLocal::Shutdown() {
 	defaultModel = NULL;
 	beamModel = NULL;
 	roundBeamModel	= NULL;
+	hexBeamModel	= NULL;
 	coneBeamModel = NULL;
 	spriteModel = NULL;
 	trailModel = NULL;
@@ -655,7 +664,7 @@ void idRenderModelManagerLocal::FreeModel( idRenderModel *model ) {
 		common->Error( "idRenderModelManager::FreeModel: can't free the default model" );
 		return;
 	}
-	if ( model == beamModel || model == roundBeamModel || model == coneBeamModel ) {
+	if ( model == beamModel || model == roundBeamModel || model == hexBeamModel || model == coneBeamModel ) {
 		common->Error( "idRenderModelManager::FreeModel: can't free the beam model" );
 		return;
 	}

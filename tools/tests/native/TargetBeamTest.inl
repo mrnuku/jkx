@@ -14,3 +14,6 @@ static_assert( !jkx::TargetBeamCanUse( false, true ) );
 static_assert( jkx::TargetBeamCanUse( false, false ) );
 static_assert( jkx::TargetBeamOpen( 2 | 8 ) );
 static_assert( !jkx::TargetBeamOpen( 4 | 16 ) );
+static_assert( jkx::TargetBeamLegacyLine( false, true ) );
+static_assert( !jkx::TargetBeamLegacyLine( true, true ) );
+static_assert( !jkx::TargetBeamLegacyLine( false, false ) );

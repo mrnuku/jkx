@@ -13,6 +13,7 @@ public:
 	void Clear( );
 	void PresentScorch( idActor &actor, const trace_t &solid, bool bladeExposed, int index = 0 );
 	void ClearTrail( );
+	void ReleaseTrailStrip( );
 	void ClearBladeLight( );
 	void ClearBladeHalo( );
 	void ClearBladeStreak( );
@@ -67,9 +68,12 @@ private:
 		idVec3 base;
 		idVec3 tip;
 		int	   time = 0;
+		bool   breakAfter = false;
 	};
 
 	trailPose_t	   trail[ TRAIL_SAMPLES ];
+	trailPose_t	   idlePose;
+	bool		   haveIdlePose = false;
 	idRenderModel *trailModel	= NULL;
 	qhandle_t	   trailHandle	= -1;
 	int			   trailCount	= 0;

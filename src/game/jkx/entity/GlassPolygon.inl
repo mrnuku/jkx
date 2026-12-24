@@ -1,3 +1,29 @@
+#include "GlassPolygon.h"
+
+static idCVar fx_nearCull( "fx_nearCull", "16", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
+						   "Academy multiplayer polygon near distance" );
+
+// CG_InitGlass fills one common table per level. Keep the two draws for
+// each intersection independent of whether that corner lies on an edge.
+// Extend the original 20x20 layout to cover arena panes at minimum step.
+static idVec2 glassOffsets[ 102 ][ 21 ];
+
+static void GlassOffsets( ) {
+	static int previous = -1;
+	const int  seed		= idStr::IHash( gameLocal.GetMapName( ) );
+	if ( previous == seed ) {
+		return;
+	}
+	previous = seed;
+	idRandom jitter( seed );
+	for ( idVec2( &column )[ 21 ] : glassOffsets ) {
+		for ( idVec2 &offset : column ) {
+			offset.x = jitter.CRandomFloat( ) * 0.03f;
+			offset.y = jitter.CRandomFloat( ) * 0.03f;
+		}
+	}
+}
+
 struct jkxGlass::fracture_t {
 	struct shard_t {
 		idVec3 origin;
@@ -5,6 +31,7 @@ struct jkxGlass::fracture_t {
 		idVec2 uv[ 4 ];
 		idVec3 velocity;
 		idVec2 rotation;
+		int	   angularStep;
 		float  gravity;
 		float  bounce;
 		int	   delay;
@@ -12,7 +39,8 @@ struct jkxGlass::fracture_t {
 		bool   impact;
 		bool   visible = false;
 
-		void Advance( jkxGlass &pane, int age, int elapsed, const renderView_t &view );
+		void Advance( jkxGlass &pane, int age, int elapsed, bool academyArena, float nearCull,
+					  const renderView_t &view );
 	};
 
 	idList<shard_t>	  shards;
@@ -42,6 +70,7 @@ void jkxGlass::fracture_t::Build( const idVec3 *v, const idVec3 &point, const id
 	}
 	const jkx::glassGrid_t grid = jkx::GlassGrid( width, height, gameLocal.isMultiplayer );
 	idRandom			   random( seed );
+	GlassOffsets( );
 	// Generate each shared corner once. The MP step can require more
 	// than the original 20 columns, so retain only two adjacent rows.
 	// With the 0.01 minimum step, float accumulation can take 101
@@ -54,10 +83,10 @@ void jkxGlass::fracture_t::Build( const idVec3 *v, const idVec3 &point, const id
 			idVec2 &uv = corners[ row & 1 ][ col ];
 			uv.Set( x, row * step );
 			if ( col > 0 && col < grid.columns ) {
-				uv.x -= random.CRandomFloat( ) * 0.03f;
+				uv.x -= glassOffsets[ col ][ row ].x;
 			}
 			if ( row > 0 && row < grid.rows ) {
-				uv.y -= random.CRandomFloat( ) * 0.03f;
+				uv.y -= glassOffsets[ col ][ row ].y;
 			}
 			if ( row && col ) {
 				shard_t &part = shards.Alloc( );
@@ -85,12 +114,13 @@ void jkxGlass::fracture_t::Build( const idVec3 *v, const idVec3 &point, const id
 				if ( !part.delay ) {
 					part.velocity += direction * 0.3f;
 				}
-				part.gravity	= 600 + random.RandomFloat( ) * 100;
-				part.bounce		= 0.15f + random.RandomFloat( ) * 0.2f;
-				part.rotation.x = random.CRandomFloat( ) * 40;
-				part.rotation.y = random.CRandomFloat( ) * 40;
-				part.life		= jkx::GlassLifetime( gameLocal.isMultiplayer,
-													  gameLocal.isMultiplayer ? 0.0f : random.RandomFloat( ) );
+				part.gravity	 = 600 + random.RandomFloat( ) * 100;
+				part.bounce		 = 0.15f + random.RandomFloat( ) * 0.2f;
+				part.angularStep = gameLocal.GetMSec( );
+				part.rotation.x	 = random.CRandomFloat( ) * 40;
+				part.rotation.y	 = random.CRandomFloat( ) * 40;
+				part.life		 = jkx::GlassLifetime( gameLocal.isMultiplayer,
+													   gameLocal.isMultiplayer ? 0.0f : random.RandomFloat( ) );
 				part.impact =
 					jkx::GlassImpact( gameLocal.isMultiplayer, gameLocal.isMultiplayer ? 0.0f : random.RandomFloat( ) );
 				if ( limit && shards.Num( ) >= limit ) {
@@ -105,7 +135,8 @@ void jkxGlass::fracture_t::Build( const idVec3 *v, const idVec3 &point, const id
 	}
 }
 
-void jkxGlass::fracture_t::shard_t::Advance( jkxGlass &pane, int age, int elapsed, const renderView_t &view ) {
+void jkxGlass::fracture_t::shard_t::Advance( jkxGlass &pane, int age, int elapsed, bool academyArena, float nearCull,
+											 const renderView_t &view ) {
 	if ( age >= life ) {
 		visible = false;
 		return;
@@ -114,10 +145,14 @@ void jkxGlass::fracture_t::shard_t::Advance( jkxGlass &pane, int age, int elapse
 	if ( age > delay && elapsed > 0 && gravity > 0 ) {
 		const float dt = MS2SEC( elapsed );
 		velocity.z -= gravity * dt;
-		const idVec3 end = origin + velocity * dt;
-		trace_t		 trace;
-		gameLocal.TracePoint( &pane, trace, origin, end, MASK_SHOT_BOUNDINGBOX | CONTENTS_WATER, &pane );
-		if ( trace.fraction > 0 && trace.fraction < 1 ) {
+		const idVec3 end = origin + velocity * jkx::GlassTravel( gameLocal.isMultiplayer && !academyArena, dt );
+		// Glass lacks FX_EXPENSIVE_PHYSICS. SP and Outcast MP first test
+		// the endpoint. Academy MP skips this cheap trace on ordinary maps
+		// (the release RMG predicate is opposite to its comment).
+		const int mask = gameLocal.isMultiplayer ? CONTENTS_SOLID : MASK_SHOT_BOUNDINGBOX | CONTENTS_WATER;
+		trace_t	  trace;
+		if ( !academyArena && gameLocal.Contents( &pane, end, NULL, mat3_identity, mask, &pane ) &&
+			 gameLocal.TracePoint( &pane, trace, origin, end, mask, &pane ) && trace.fraction < 1 ) {
 			if ( impact ) {
 				// NOIMPACT suppresses the child, but still consumes this shard.
 				life	= 0;
@@ -141,17 +176,18 @@ void jkxGlass::fracture_t::shard_t::Advance( jkxGlass &pane, int age, int elapse
 		}
 	}
 	const idVec3 delta = origin - view.vieworg;
-	visible			   = jkx::GlassVisible( delta * view.viewaxis[ 0 ], delta.LengthSqr( ) );
-	if ( !visible || old == origin ) {
+	visible			   = jkx::GlassVisible( delta * view.viewaxis[ 0 ], delta.LengthSqr( ), nearCull );
+	if ( !jkx::GlassRotate( gameLocal.isMultiplayer, visible, old != origin ) ) {
 		return;
 	}
 	// CPoly rotates about Z and X using hundredths of a second.
+	angularStep = jkx::GlassAngularStep( gameLocal.isMultiplayer, angularStep, elapsed );
 	float sx;
 	float cx;
 	float sz;
 	float cz;
-	idMath::SinCos( DEG2RAD( rotation.x * elapsed * 0.01f ), sx, cx );
-	idMath::SinCos( DEG2RAD( rotation.y * elapsed * 0.01f ), sz, cz );
+	idMath::SinCos( DEG2RAD( rotation.x * angularStep * 0.01f ), sx, cx );
+	idMath::SinCos( DEG2RAD( rotation.y * angularStep * 0.01f ), sz, cz );
 	for ( idVec3 &p : offset ) {
 		const float y = cx * p.y + sx * p.z;
 		p.Set( cz * p.x + sz * y, -sz * p.x + cz * y, -sx * p.y + cx * p.z );
@@ -159,9 +195,11 @@ void jkxGlass::fracture_t::shard_t::Advance( jkxGlass &pane, int age, int elapse
 }
 
 void jkxGlass::fracture_t::Present( jkxGlass &pane, const renderView_t &view, int age ) {
-	int count = 0;
+	const bool	academyArena = gameLocal.isMultiplayer && pane.GetGameTitle( ) == jkx::GAME_JK3;
+	const float nearCull	 = academyArena ? fx_nearCull.GetFloat( ) : 24.0f;
+	int			count		 = 0;
 	for ( int i = 0; i < shards.Num( ); ++i ) {
-		shards[ i ].Advance( pane, age, gameLocal.time - last, view );
+		shards[ i ].Advance( pane, age, gameLocal.time - last, academyArena, nearCull, view );
 		count += int( shards[ i ].visible );
 	}
 	last = gameLocal.time;
@@ -266,7 +304,9 @@ bool jkxGlass::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 void jkxGlass::StartShards( const idVec3 &point, const idVec3 &direction, float radius ) {
 	idPlayer		   *local = gameLocal.GetLocalPlayer( );
 	const renderView_t *view  = local ? local->GetRenderView( ) : NULL;
-	if ( !view || shardEvent || ( gameLocal.isMultiplayer && local->GetInstance( ) != GetInstance( ) ) ) {
+	// FX_AddPoly rejects new submissions while the effect clock is paused.
+	if ( gameLocal.GetMSec( ) < 1 || ( gameLocal.isMultiplayer && gameLocal.mpGame.IsGameplayFrozen( ) ) || !view ||
+		 shardEvent || ( gameLocal.isMultiplayer && local->GetInstance( ) != GetInstance( ) ) ) {
 		return;
 	}
 	shardEvent				   = true;
@@ -289,10 +329,12 @@ void jkxGlass::StartShards( const idVec3 &point, const idVec3 &direction, float 
 	}
 	fracture		   = new fracture_t;
 	fracture->material = material;
-	fracture->start	   = gameLocal.time;
-	fracture->last	   = gameLocal.time;
+	// An unreliable event can arrive during command rewind. Advance
+	// only from the latest presented frame, as in UpdateShards.
+	fracture->start = gameLocal.isClient ? Max( gameLocal.time, gameLocal.realClientTime ) : gameLocal.time;
+	fracture->last	= fracture->start;
 	fracture->Build( vertices, point, direction, radius, gameLocal.isMultiplayer ? spawnArgs.GetInt( "maxshards" ) : 0,
-					 entityNumber ^ gameLocal.time );
+					 entityNumber ^ fracture->start );
 	BecomeActive( TH_THINK );
 }
 
@@ -317,7 +359,8 @@ void jkxGlass::UpdateShards( ) {
 	if ( !gameLocal.isNewFrame ) {
 		return;
 	}
-	if ( !fracture || gameLocal.time - fracture->start >= jkx::GlassLifetime( gameLocal.isMultiplayer, 1.0f ) ) {
+	if ( !fracture || gameLocal.time < fracture->start ||
+		 gameLocal.time - fracture->start >= jkx::GlassLifetime( gameLocal.isMultiplayer, 1.0f ) ) {
 		ClearShards( );
 		BecomeInactive( TH_THINK );
 		return;

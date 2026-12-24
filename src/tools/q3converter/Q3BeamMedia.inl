@@ -48,9 +48,9 @@ end { size { box 6,6,12,12 } fade { point 0 } }
 }
 }
 spawner "burn" { count 1,1 locked
-oriented { duration 0.5,1 material "@game/beam/burn"
+oriented { duration 0.5,1 material "@game/beam/burn" ravenQuad ravenAlphaCurve 2 90 90
 start { direction { point 1,0,0 } size { box 3,3,4,4 } fade { point 1 } }
-motion { fade { envelope @game_beam_mark_fade } }
+motion { fade { envelope linear } }
 end { fade { point 0 } }
 }
 }
@@ -114,8 +114,17 @@ static bool WriteBeamBundle( assetSet_t &assets, bool academy, idList<idStr> &ow
 			 !BeamMediaFile( academy, texture, data.Ptr( ), data.Num( ), output, owned ) ) {
 			return false;
 		}
-		materials += title + "/beam/" + name + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend ";
+		materials += title + "/beam/" + name + "\n{\ntranslucent\nnoShadows\ntwoSided\n";
+		// burnmark4 references the burnmark3 image in both marks.shader
+		// definitions. Only Academy clamps its texture coordinates.
+		if ( name == "burn" ) {
+			materials += "polygonOffset 1\n";
+		}
+		materials += "{\nblend ";
 		materials += name == "burn" ? "blend" : name == "flare" ? "gl_dst_color, gl_one" : "add";
+		if ( academy && name == "burn" ) {
+			materials += "\nclamp";
+		}
 		materials += "\nvertexColor\nmap " + texture + "\n";
 		if ( name == "dr1" ) {
 			materials += "scale 1, 0.5\nscroll 0, time * 3\n";
@@ -125,9 +134,7 @@ static bool WriteBeamBundle( assetSet_t &assets, bool academy, idList<idStr> &ow
 			break;
 		}
 	}
-	// BSE's line and oriented particles use tables for the late fade.
 	// For the tail use the midpoint of the authored 60..80% hold range.
-	materials += "table " + title + "_beam_mark_fade { clamp { 0,0,0,0,0,0,0,0,0,0,1 } }\n";
 	if ( academy ) {
 		materials += "table jk3_beam_tail_fade { clamp { 0,0,0,0,0,0,0,0,0.333333,0.666667,1 } }\n";
 	}

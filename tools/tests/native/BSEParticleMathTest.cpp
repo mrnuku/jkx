@@ -27,6 +27,10 @@ struct Vert { float xyz[3]; unsigned char color[4]; float rest[12]; };
 
 static void CheckSpriteCurves( ) {
 	using namespace openq4::bse;
+	CHECK( !QuadVisible( -1, 1000, true, 0 ) );
+	CHECK( !QuadVisible( 0, 575, false, 0 ) && QuadVisible( 0, 576, false, 0 ) );
+	CHECK( !QuadVisible( 1, 255, true, 256 ) && QuadVisible( 1, 256, true, 256 ) );
+	CHECK( QuadVisible( 0, 0, true, 0 ) );
 	SpriteCurve curve;
 	CHECK( !curve.Valid( ) );
 	curve.flags = 0;

@@ -1450,12 +1450,17 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			}
 		} else if ( mType == PTYPE_LINE && !token.Icmp( "ravenTail" ) ) {
 			mRavenTail = true;
-		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_LIGHT ) &&
+		} else if ( mType == PTYPE_ORIENTED && !token.Icmp( "ravenQuad" ) ) {
+			mRavenQuad = true;
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ||
+					  mType == PTYPE_LIGHT ) &&
 					!token.Icmp( "ravenPairedTint" ) ) {
 			mPairedTint = true;
-		} else if ( ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_LIGHT ) &&
+		} else if ( ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ||
+						mType == PTYPE_LIGHT ) &&
 					  ( !token.Icmp( "ravenSizeCurve" ) || !token.Icmp( "ravenRGBCurve" ) ) ) ||
-					( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE ) && !token.Icmp( "ravenAlphaCurve" ) ) ||
+					( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ) &&
+					  !token.Icmp( "ravenAlphaCurve" ) ) ||
 					( mType == PTYPE_LINE && !token.Icmp( "ravenLengthCurve" ) ) ) {
 			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" )	  ? mAlphaCurve
 											  : !token.Icmp( "ravenLengthCurve" ) ? mLengthCurve
@@ -1471,7 +1476,7 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if ( !curve.Valid( &curve == &mRGBCurve ) ) {
 				return false;
 			}
-		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenRotationDelta" ) ) {
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED ) && !token.Icmp( "ravenRotationDelta" ) ) {
 			mRotationDelta.x = src->ParseFloat( );
 			mRotationDelta.y = src->ParseFloat( );
 			if ( FLOAT_IS_NAN( mRotationDelta.x ) || FLOAT_IS_NAN( mRotationDelta.y ) ||
@@ -1480,7 +1485,7 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				return false;
 			}
 			mRotationDecay = token == "1";
-		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenRotationNear" ) ) {
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED ) && !token.Icmp( "ravenRotationNear" ) ) {
 			const float distance = src->ParseFloat( );
 			if ( FLOAT_IS_NAN( distance ) || distance < 0.0f ) {
 				return false;
@@ -1967,6 +1972,7 @@ void rvParticleTemplate::Init(void)
 	v1->mLengthCurve = openq4::bse::SpriteCurve( );
 	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
+	v1->mRavenQuad			 = false;
 	v1->mRotationNearSquared = 0.0f;
 	v1->mRotationDecay		 = false;
 	//v2 = sdSingleton<sdDeclTypeHolder>::GetInstance();
@@ -2304,11 +2310,11 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		 mPhysicsDistance != a.mPhysicsDistance || mWindDeviationAngle != a.mWindDeviationAngle ||
 		 mAlphaCurve != a.mAlphaCurve || mSizeCurve != a.mSizeCurve || mRGBCurve != a.mRGBCurve ||
 		 mPairedTint != a.mPairedTint || mRavenTail != a.mRavenTail || mLengthCurve != a.mLengthCurve ||
-		 mRotationDelta != a.mRotationDelta || mRotationNearSquared != a.mRotationNearSquared ||
-		 mRotationDecay != a.mRotationDecay || mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount ||
-		 mTrailRepeat != a.mTrailRepeat || mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms ||
-		 mNumFrames != a.mNumFrames || mNumImpactEffects != a.mNumImpactEffects ||
-		 mNumTimeoutEffects != a.mNumTimeoutEffects ) {
+		 mRavenQuad != a.mRavenQuad || mRotationDelta != a.mRotationDelta ||
+		 mRotationNearSquared != a.mRotationNearSquared || mRotationDecay != a.mRotationDecay ||
+		 mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount || mTrailRepeat != a.mTrailRepeat ||
+		 mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms || mNumFrames != a.mNumFrames ||
+		 mNumImpactEffects != a.mNumImpactEffects || mNumTimeoutEffects != a.mNumTimeoutEffects ) {
 		return false;
 	}
 

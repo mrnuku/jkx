@@ -314,6 +314,11 @@ void jkxSaberPresentation::CombineLights( idActor &actor, int viewID, jkxSaberPr
 }
 
 void jkxSaberPresentation::ClearTrail( ) {
+	haveIdlePose = false;
+	ReleaseTrailStrip( );
+}
+
+void jkxSaberPresentation::ReleaseTrailStrip( ) {
 	trailCount = 0;
 	if ( trailHandle != -1 ) {
 		gameRenderWorld->FreeEntityDef( trailHandle );
@@ -494,10 +499,32 @@ void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, 
 		return;
 	}
 	const bool active = life > 0;
+	const bool		  arena		   = gameLocal.isMultiplayer;
+	const bool		  academyArena = arena && actor.GetGameTitle( ) == jkx::GAME_JK3;
+	const int		  trailMode	   = cg_saberTrail.GetInteger( );
+	const trailPose_t sample	   = { base, tip + ( tip - base ).ToNormal( ) * 3.0f, gameLocal.time };
+	// Both MP clients track the blade between attacks so the first sweep starts
+	// at the last idle pose. Keep this sample separate from still fading quads.
+	const bool remember = arena && trailMode && !active;
+	if ( haveIdlePose && ( sword != swordTrail || jkx::SaberTrailStale( arena, gameLocal.time - idlePose.time ) ||
+						   ( base - idlePose.base ).LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
+						   ( sample.tip - idlePose.tip ).LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ) ) {
+		haveIdlePose = false;
+	}
+	const bool due =
+		( haveIdlePose || trailCount )
+			? jkx::SaberTrailSampleDue( academyArena,
+										gameLocal.time - ( haveIdlePose ? idlePose.time : trail[ 0 ].time ), trailMode )
+			: true;
+	if ( remember && due ) {
+		idlePose	 = sample;
+		haveIdlePose = true;
+	}
 	if ( !active ) {
 		// Deactivation stops new segments. Already emitted quads finish fading.
 		if ( trailCount < 2 || gameLocal.time - trail[ 0 ].time >= trailLife ) {
-			ClearTrail( );
+			ReleaseTrailStrip( );
+			swordTrail = sword;
 			return;
 		}
 		life = trailLife;
@@ -507,19 +534,25 @@ void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, 
 		   ( active && jkx::SaberTrailStale( gameLocal.isMultiplayer, gameLocal.time - trail[ 0 ].time ) ) ||
 		   ( base - trail[ 0 ].base ).LengthSqr( ) > ( jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP ) ||
 		   ( tip - trail[ 0 ].tip ).LengthSqr( ) > ( jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP ) ) ) {
-		ClearTrail( );
+		ReleaseTrailStrip( );
 		if ( !active ) {
 			return;
 		}
 	}
 	swordTrail = sword;
 	trailLife  = life;
-	if ( active && ( trailCount == 0 || gameLocal.time - trail[ 0 ].time > 2 ) ) {
-		trailCount = Min( trailCount + 1, TRAIL_SAMPLES );
-		for ( int i = trailCount - 1; i > 0; --i ) {
-			trail[ i ] = trail[ i - 1 ];
+	if ( active && due ) {
+		const int added = haveIdlePose ? 2 : 1;
+		trailCount		= Min( trailCount + added, TRAIL_SAMPLES );
+		for ( int i = trailCount - 1; i >= added; --i ) {
+			trail[ i ] = trail[ i - added ];
 		}
-		trail[ 0 ] = { base, tip + ( tip - base ).ToNormal( ) * 3.0f, gameLocal.time };
+		if ( haveIdlePose ) {
+			trail[ 1 ]			  = idlePose;
+			trail[ 1 ].breakAfter = true;
+			haveIdlePose		  = false;
+		}
+		trail[ 0 ] = sample;
 	}
 	const int	  cutoff = gameLocal.time - life;
 	// Keep the first older sample so the tail can end between simulation ticks.
@@ -579,6 +612,9 @@ void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, 
 	}
 	glIndex_t *indices = geometry->indexes;
 	for ( int i = 0; i < numPoses - 1; ++i ) {
+		if ( trail[ i ].breakAfter ) {
+			continue;
+		}
 		for ( int j = 0; j < columns - 1; ++j ) {
 			const int first = i * columns + j;
 			*indices++		= first;
@@ -589,6 +625,7 @@ void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, 
 			*indices++		= first + columns;
 		}
 	}
+	geometry->numIndexes   = int( indices - geometry->indexes );
 	modelSurface_t surface = { };
 	surface.shader		   = material;
 	surface.geometry	   = geometry;

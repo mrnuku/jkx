@@ -1223,6 +1223,37 @@ void rvParticle::EvaluateRGB( const rvParticleTemplate *pt, float evalTime, floa
 	}
 }
 
+void rvParticle::EvaluateQuadCurves( const rvBSE *effect, const rvParticleTemplate *pt, float evalTime,
+									 rvEnvParms2Particle &envelope, float sizeParm, float alphaParm, float *size,
+									 idVec4 &color ) {
+	float sizeScale	 = 1.0f;
+	float alphaScale = 1.0f;
+	float rgbScale	 = 1.0f;
+	if ( pt->mSizeCurve.Randomized( ) || pt->mAlphaCurve.Randomized( ) || pt->mRGBCurve.Randomized( ) ) {
+		idRandom2 random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
+		if ( pt->mSizeCurve.Randomized( ) ) {
+			sizeScale = random.RandomFloat( );
+		}
+		if ( pt->mAlphaCurve.Randomized( ) ) {
+			alphaScale = random.RandomFloat( );
+		}
+		if ( pt->mRGBCurve.Randomized( ) ) {
+			rgbScale = random.RandomFloat( );
+		}
+	}
+	if ( pt->mAlphaCurve.flags >= 0 ) {
+		const float weight = pt->mAlphaCurve.StartWeight( evalTime * mOneOverDuration, evalTime, alphaParm );
+		color[ 3 ]		   = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ), weight, alphaScale );
+	}
+	EvaluateRGB( pt, evalTime, rgbScale, color );
+	if ( pt->mSizeCurve.flags >= 0 ) {
+		const float weight = sizeScale * pt->mSizeCurve.StartWeight( evalTime * mOneOverDuration, evalTime, sizeParm );
+		for ( int i = 0; i < 2; ++i ) {
+			size[ i ] = envelope.GetStart( )[ i ] * weight + envelope.GetEnd( )[ i ] * ( 1.0f - weight );
+		}
+	}
+}
+
 bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const idMat3& view, srfTriangles_t* tri, float time, float override, const idVec3* preEvaluatedPos) {
 	if (!effect || !pt || !tri) {
 		return false;
@@ -1248,33 +1279,7 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 	// evaluated in place instead of through the particle's virtual table.
 	float size[2] = { 1.0f, 1.0f };
 	pt->mpSizeEnvelope->Evaluate(mSizeEnv, evalTime, mOneOverDuration, size);
-	float sizeScale	 = 1.0f;
-	float alphaScale = 1.0f;
-	float rgbScale	 = 1.0f;
-	if ( pt->mSizeCurve.Randomized( ) || pt->mAlphaCurve.Randomized( ) || pt->mRGBCurve.Randomized( ) ) {
-		idRandom2 random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
-		if ( pt->mSizeCurve.Randomized( ) ) {
-			sizeScale = random.RandomFloat( );
-		}
-		if ( pt->mAlphaCurve.Randomized( ) ) {
-			alphaScale = random.RandomFloat( );
-		}
-		if ( pt->mRGBCurve.Randomized( ) ) {
-			rgbScale = random.RandomFloat( );
-		}
-	}
-	if ( pt->mAlphaCurve.flags >= 0 ) {
-		const float weight = pt->mAlphaCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mAlphaParameter );
-		color[ 3 ]		   = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ), weight, alphaScale );
-	}
-	EvaluateRGB( pt, evalTime, rgbScale, color );
-	if ( pt->mSizeCurve.flags >= 0 ) {
-		const float weight =
-			sizeScale * pt->mSizeCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mSizeParameter );
-		for ( int i = 0; i < 2; ++i ) {
-			size[ i ] = mSizeEnv.GetStart( )[ i ] * weight + mSizeEnv.GetEnd( )[ i ] * ( 1.0f - weight );
-		}
-	}
+	EvaluateQuadCurves( effect, pt, evalTime, mSizeEnv, mSizeParameter, mAlphaParameter, size, color );
 	float rotation = 0.0f;
 	pt->mpRotateEnvelope->Evaluate(mRotationEnv, evalTime, mOneOverDuration, &rotation);
 	if ( mSpriteRotation.rate != 0.0f || mSpriteRotation.degrees != 0.0f ) {
@@ -1476,6 +1481,21 @@ bool sdOrientedLinkedParticle::Render(const rvBSE* effect, rvParticleTemplate* p
 	return rvLinkedParticle::Render(effect, pt, view, tri, time, override, preEvaluatedPos);
 }
 
+void rvOrientedParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction,
+									  const idVec3 &initOffset, const idMat3 &initAxis ) {
+	rvParticle::FinishSpawn( effect, segment, birthTime, fraction, initOffset, initAxis );
+	rvSegmentTemplate		 *st = segment ? segment->GetSegmentTemplate( ) : NULL;
+	const rvParticleTemplate *pt = st ? st->GetParticleTemplate( ) : NULL;
+	if ( pt && pt->mRavenQuad ) {
+		idRandom2 random( rvRandom::GetSeed( ) );
+		mSpin		   = openq4::bse::SpriteRotation( );
+		mSpin.rate	   = pt->mRotationDelta.x + random.RandomFloat( ) * ( pt->mRotationDelta.y - pt->mRotationDelta.x );
+		mSizeParameter = pt->mSizeCurve.Sample( random.RandomFloat( ) );
+		mAlphaParameter = pt->mAlphaCurve.Sample( random.RandomFloat( ) );
+		mCurveSeed		= random.GetSeed( );
+	}
+}
+
 bool rvOrientedParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const idMat3& view, srfTriangles_t* tri, float time, float override, const idVec3* preEvaluatedPos) {
 	if (!effect || !pt || !tri) {
 		return false;
@@ -1504,6 +1524,35 @@ bool rvOrientedParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, con
 
 	idMat3 transform;
 	BSE_AnglesToMat3(rotation[0], rotation[1], rotation[2], transform, bse_fastTrig.GetBool());
+	if ( pt->mRavenQuad ) {
+		const idVec3 relative = WorldFromLocal( effect, position ) - effect->GetViewOrg( );
+		const float	 forward  = relative * effect->GetViewAxis( )[ 0 ];
+		const bool	 arena	  = game && game->IsMultiplayer( );
+		const bool	 visible =
+			openq4::bse::QuadVisible( forward, relative.LengthSqr( ), arena, pt->mRotationNearSquared );
+		// In Outcast MP rotation advances in Update even when Draw is culled.
+		const bool advanceHidden = arena && pt->mRotationNearSquared > 0.0f;
+		if ( visible || advanceHidden ) {
+			mSpin.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ), arena && pt->mRotationDecay,
+						   0.0f, 0.0f, 0.0f );
+		}
+		if ( !visible || !HasTriCapacity( tri, 4, 6 ) ) {
+			return false;
+		}
+		EvaluateQuadCurves( effect, pt, evalTime, mSizeEnv, mSizeParameter, mAlphaParameter, size, tint );
+		if ( !GetLocked( ) && effect->HasAxisRotated( ) ) {
+			transform *= BuildInitToCurrentAxis( effect, mInitAxis );
+		}
+		// RB_SurfaceOrientedQuad uses a single radius for both half extents.
+		float sine;
+		float cosine;
+		BSE_SinCos( DEG2RAD( mSpin.degrees ), sine, cosine, bse_fastTrig.GetBool( ) );
+		const idVec3 left	  = ( transform[ 1 ] * cosine - transform[ 2 ] * sine ) * size[ 0 ];
+		const idVec3 vertical = ( transform[ 2 ] * cosine + transform[ 1 ] * sine ) * size[ 0 ];
+		AppendQuad( tri, position + left + vertical, position - left + vertical, position - left - vertical,
+					position + left - vertical, HandleTint( effect, tint, override ), &transform[ 0 ] );
+		return true;
+	}
 	const idVec3 right = transform[1] * -size[0];
 	const idVec3 up = transform[2] * size[1];
 

@@ -31,6 +31,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "tr_local.h"
 #include "Model_local.h"
+#include "BeamGeometry.h"
 #include <cmath>
 
 /*
@@ -41,6 +42,43 @@ two points that faces the view, like a dynamic deform tube.
 */
 
 static const char *beam_SnapshotName = "_beam_Snapshot_";
+
+// Raven's RT_BEAM uses an uncapped strip with a fixed six-sided cross
+// section. Build the ring in world space before transforming to model space.
+static void SetHexBeam( srfTriangles_t &tri, const renderEntity_t &entity, const idVec3 &target,
+						const idVec3 &localTarget, float width ) {
+	idVec3 direction = target - entity.origin;
+	direction.Normalize( );
+	const int axis	 = beamGeometry::PerpendicularAxis( idMath::Fabs( direction.x ), idMath::Fabs( direction.y ),
+														idMath::Fabs( direction.z ) );
+	idVec3	  radius = vec3_origin;
+	radius[ axis ]	 = 1.0f;
+	radius -= direction * direction[ axis ];
+	radius.Normalize( );
+	radius *= width * 0.5f;
+	const idVec3 tangent = direction.Cross( radius );
+	const idMat3 inverse = entity.axis.Transpose( );
+	for ( int i = 0; i < beamGeometry::SIDES; ++i ) {
+		float sine;
+		float cosine;
+		idMath::SinCos( idMath::TWO_PI * i / beamGeometry::SIDES, sine, cosine );
+		const idVec3 offset = ( radius * cosine + tangent * sine ) * inverse;
+		const int	 first	= beamGeometry::Edge( i );
+		const int	 next	= beamGeometry::Edge( i + 1 );
+		for ( int end = 0; end < 2; ++end ) {
+			idDrawVert &vertex = tri.verts[ first + end ];
+			vertex.Clear( );
+			vertex.xyz = end ? offset + localTarget : offset;
+			vertex.SetColor( 0xffffffff );
+		}
+		tri.indexes[ 6 * i ]	 = first;
+		tri.indexes[ 6 * i + 1 ] = first + 1;
+		tri.indexes[ 6 * i + 2 ] = next;
+		tri.indexes[ 6 * i + 3 ] = next;
+		tri.indexes[ 6 * i + 4 ] = first + 1;
+		tri.indexes[ 6 * i + 5 ] = next + 1;
+	}
+}
 
 /*
 ===============
@@ -70,8 +108,9 @@ idRenderModel *idRenderModelBeam::InstantiateDynamicModel( const struct renderEn
 	srfTriangles_t *tri;
 	modelSurface_t surf = {};
 	constexpr int		 segments	 = 16;
-	const int			 vertexCount = 4 + ( roundEnd ? segments + 2 : 0 );
-	const int			 indexCount	 = 6 + ( roundEnd ? segments * 3 : 0 );
+	const bool			 roundEnd	 = shape == ROUND_END;
+	const int			 vertexCount = shape == HEXAGON ? 2 * beamGeometry::SIDES : 4 + ( roundEnd ? segments + 2 : 0 );
+	const int			 indexCount	 = shape == HEXAGON ? 6 * beamGeometry::SIDES : 6 + ( roundEnd ? segments * 3 : 0 );
 
 	// Match the sprite/md5 dynamic models: keep the cached snapshot for reuse
 	// unless caching is disabled. Deleting it unconditionally made the reuse
@@ -166,8 +205,21 @@ idRenderModel *idRenderModelBeam::InstantiateDynamicModel( const struct renderEn
 	idVec3	localView, localTarget;
 	float	modelMatrix[16];
 	R_AxisToModelMatrix( renderEntity->axis, renderEntity->origin, modelMatrix );
-	R_GlobalPointToLocal( modelMatrix, viewDef->renderView.vieworg, localView ); 
-	R_GlobalPointToLocal( modelMatrix, target, localTarget ); 
+	R_GlobalPointToLocal( modelMatrix, viewDef->renderView.vieworg, localView );
+	R_GlobalPointToLocal( modelMatrix, target, localTarget );
+
+	if ( shape == HEXAGON ) {
+		const float width = renderEntity->shaderParms[ SHADERPARM_BEAM_WIDTH ];
+		if ( target == renderEntity->origin || !std::isfinite( width ) || width == 0.0f ) {
+			delete staticModel;
+			return NULL;
+		}
+		SetHexBeam( *tri, *renderEntity, target, localTarget, width );
+		R_BoundTriSurf( tri );
+		R_FreeStaticTriSurfVertexCaches( tri );
+		staticModel->bounds = tri->bounds;
+		return staticModel;
+	}
 
 	idVec3	major = localTarget;
 	idVec3	minor;

@@ -984,6 +984,19 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 				}
 			}
 		}
+		// FX_BryarAltHitWall groups charge levels in pairs. Keep the
+		// contact plane separate from the actor-specific impact path.
+		if ( !actorImpact && !idStr::Icmp( impact.definition, "bryar" ) && attack.GetBool( "bolt_charged" ) ) {
+			const int charge = attack.GetInt( "bolt_charge" );
+			if ( charge >= 2 && charge <= 5 ) {
+				const char	 *suffix	 = GameVariant( ) == jkx::gameVariant_t::JK2MP ? "_jk2mp" : "";
+				const char	 *effectName = va( "effects/bryar_wall_impact%d%s", charge <= 3 ? 2 : 3, suffix );
+				const idDecl *wall		 = declManager->FindType( DECL_EFFECT, effectName, false );
+				if ( wall ) {
+					return wall;
+				}
+			}
+		}
 		if ( impact.wallEffect != NULL ) {
 			const idDecl *wallEffect = declManager->FindType( DECL_EFFECT, impact.wallEffect, false );
 			if ( wallEffect != NULL ) {
