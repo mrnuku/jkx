@@ -13453,6 +13453,11 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 	}
 	spectating = spectate;
 	if ( !spectate && IsType( jkxMultiplayerPlayer::Type ) ) {
+		// Both Raven ClientSpawn paths restore the player's own clientNum.
+		// Joining directly from follow skips the free-camera transition.
+		spectator			   = entityNumber;
+		spectatorFollowSlot	   = -1;
+		spectatorFollowSpawnId = 0;
 		spawnArgs.Delete( "followRank" );
 		spawnArgs.Delete( "followCursor" );
 		spawnArgs.Delete( "resumeFollow" );
