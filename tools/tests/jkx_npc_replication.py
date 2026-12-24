@@ -203,7 +203,10 @@ def samples(log, role, kind):
     for side, entity, spawn, name, actor, model, tick, origin, channel, anim, start, frame in POSE.findall(log):
         if side != role or actor != kind:
             continue
-        if model != expected_model or int(frame) < 1:
+        # Face.inl holds the first expression frame with SetFrame. GetFrameNumber
+        # returns the zero-based frame for that blend and one-based playback otherwise.
+        held_face = channel == "3" and start == "0" and anim.startswith("FACE_")
+        if model != expected_model or (int(frame) < 1 and not held_face):
             raise RuntimeError(f"{kind} invalid {role} model or frame: {model} {frame}")
         key = (entity, spawn, channel, anim, start)
         result.setdefault(key, []).append((int(tick), tuple(map(float, origin.split(","))), int(frame), name))
@@ -646,7 +649,7 @@ if __name__ == "__main__":
     parser.add_argument("--sight", action="store_true", help="Check first and late viewers at ranks one and two")
     parser.add_argument("--scenario", choices=SCENARIOS, default="default",
                         help="NPC replication presets, slot reuse, or mission callbacks and two-client arena travel")
-    parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
+    parser.set_defaults(lock=None, hud=None, hud_arena=False, trick=None, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()
     if options.sight and options.scenario != "default":

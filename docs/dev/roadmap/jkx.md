@@ -712,7 +712,8 @@ Revisit the open scheduler paths as their primitive and actor inputs become avai
 
 X3 casting and feedback advanced 20 variant outcomes including the recovered Outcast SP Speed trail. See [X3 Force checks](../jkx-sourcemap-qualification.md#x3-force-checks).
 The [remaining X3 batch](../jkx-sourcemap-qualification.md#x3-force-orders-and-mastery) covered eleven outcomes, including the D6 Holocron lifecycle reconciliation. Runtime verification remains independent of implementation.
-Next take X4.1, Bind actors and replay poses, starting with player.humanoid-binding and player.network-animation.
+The [first X4 pose batch](../jkx-sourcemap-qualification.md#x4-actor-poses) advanced 18 of 19 outcomes. Keep presentation.deferred-models partial until the Q4 model manager exposes a bounded memory budget.
+Next take the regenerated X4.1 starting with player.pose-bounds and player.paired-holds. Include model-axis, npc-client-storage, skeletal-trace and random-appearance.
 Return to the X2.1 reset when character creation is available.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
@@ -728,7 +729,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-455 responsibilities have 938 partial, missing or open variant outcomes in 45 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+446 responsibilities have 920 partial, missing or open variant outcomes in 44 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -736,7 +737,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X1 Weapon presentation | 3 | 23 | 18 | 17 | 21 | 19 | 0 |
 | X2 Saber presentation | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
 | X3 Force presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| X4 Character feedback | 4 | 37 | 16 | 13 | 18 | 32 | 0 |
+| X4 Character feedback | 3 | 28 | 12 | 11 | 14 | 24 | 0 |
 | X5 Speech and communication | 3 | 33 | 18 | 2 | 22 | 28 | 0 |
 | X6 Campaign interface | 7 | 52 | 40 | 41 | 43 | 45 | 0 |
 | X7 Multiplayer interface | 4 | 48 | 4 | 39 | 4 | 43 | 2 |
@@ -753,10 +754,9 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X1.2 | Trace particle and beam geometry | 26 | **presentation** effect-cylinder, effect-electricity, effect-light, effect-oriented-particle, effect-tail, effect-flash, effect-polygon, target-beam |
 | X1.3 | Aim, charge and release | 15 | **presentation** weapon-pose, reticle, crosshair-choice, zoom-mask, rocket-lock |
 | X2.1 | Equip, strike and deflect | 1 | **presentation** hilt-choice |
-| X4.1 | Bind actors and replay poses | 19 | **player** humanoid-binding, network-animation, network-pose, channel-holds, animation-timescale · **presentation** deferred-models, actor-lerp, pose-aim, server-bone-pose · **npc** model-overrides |
-| X4.2 | Bind actors and replay poses | 10 | **player** pose-bounds, paired-holds · **presentation** model-axis · **systems** npc-client-storage · **network** skeletal-trace · **npc** random-appearance |
-| X4.3 | Dispatch events and animation cues | 25 | **presentation** entity-events, client-notetrack, animation-cues, player-events, actor-face, actor-shadow · **npc** animation-events · **player** collision-impact, hazard-loop |
-| X4.4 | Damage, death and corpse cleanup | 25 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, disintegration, actor-icons, actor-health-bars, shield-surface, slow-death · **npc** pain, corpse-removal · **jedi** pain · **modes** suicide |
+| X4.1 | Bind actors and replay poses | 11 | **player** pose-bounds, paired-holds · **presentation** deferred-models, model-axis · **systems** npc-client-storage · **network** skeletal-trace · **npc** random-appearance |
+| X4.2 | Dispatch events and animation cues | 25 | **presentation** entity-events, client-notetrack, animation-cues, player-events, actor-face, actor-shadow · **npc** animation-events · **player** collision-impact, hazard-loop |
+| X4.3 | Damage, death and corpse cleanup | 25 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, disintegration, actor-icons, actor-health-bars, shield-surface, slow-death · **npc** pain, corpse-removal · **jedi** pain · **modes** suicide |
 | X5.1 | Dialogue, alerts and voice routing | 20 | **mission** voice, text-display · **presentation** sound-tracking, speech-event, custom-sound · **npc** confusion-speech, flee-voice, droid-speech, probe-chatter · **jedi** confusion-cue, victory |
 | X5.2 | Script registration and ordered dispatch | 30 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, condition, random, server-variables, interpreter-lifetime, script-association |
 | X5.3 | Interrupt, skip and resume scenes | 20 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff, camera-zoom |
@@ -772,7 +772,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X7.3 | Follow, score and rotate players | 26 | **presentation** match-board, match-summary, spectate, warmup, duel-opponent, lagometer, team-overlay, obituary, postgame-record · **modes** rank-refresh, scoring, team-change, team-spawn |
 | X7.4 | Carry flags and complete objectives | 16 | **presentation** flags, flag-messages, radar, siege-radar, siege-class, saga-objective, saga-round, saga-config · **modes** siege-brush-damage, siege-pain-trigger, siege-item-damage, siege-item-return |
 | X8.1 | Spawn and place scripted actors | 23 | **mission** spawn, retarget, trigger, actor-stats, damage-guards, actor-width, solidity, named-removal, actor-relocation · **npc** specialist-dispatch, trooper-profile |
-| X8.2 | Navigate and accept orders | 24 | **mission** insert-navigation, motion-input, movement-orders, scripted-movement, enemy-orders · **npc** orders, navigation-jump, follow-route, forward-gait, leader, jump-order, noclip-order, patrol-order, stand-guard · **player** push-command |
+| X8.2 | Navigate and accept orders | 24 | **mission** insert-navigation, movement-orders, scripted-movement, enemy-orders, motion-input · **npc** orders, navigation-jump, follow-route, forward-gait, leader, jump-order, noclip-order, patrol-order, stand-guard · **player** push-command |
 | X8.3 | Investigate and form squads | 13 | **npc** investigate, investigation-scan, group, group-contact, scout, scout-arrival, reserve, transfer, squad-order, officer-loss, sleep-shuffle, sleep-wake, danger-response |
 | X8.4 | Choose cover and engage | 13 | **npc** troop-target, trooper-pursuit, trooper-pain, trooper-aggression, trooper-cover, trooper-withdrawal, advance, flee, surrender, weapon-recovery, hunt-and-kill, navigation-fire |
 | X8.5 | Aim, equip and fire | 19 | **npc** aim, attack-admission, attack-delay, fire-lane, bolt-range, duel-fire, switch-weapon, track-shoot · **mission** aim-parameters, equip-weapon, fire-policy, attack-callback |
