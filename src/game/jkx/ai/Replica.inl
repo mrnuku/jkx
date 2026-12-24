@@ -45,6 +45,7 @@ void jkxNPC::PresentClashJK3MP( const idVec3 &point, int time ) {
 }
 
 bool jkxNPC::ClientStale( ) {
+	shieldShell.Clear( );
 	if ( IsNetworkReplica( ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		// idEntity unlinks the movement hull only. Don't leave posed hit
 		// surfaces behind when this actor leaves the viewer's arena.

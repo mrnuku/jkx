@@ -245,9 +245,7 @@ idPlayerView::Restore
 void idPlayerView::Restore( idRestoreGame *savefile ) {
 	effectFlashes.Clear( );
 	jkx::ClearBladeClash( );
-	FreeShieldShell( );
-	shieldHits[ 0 ].time = -1;
-	shieldHits[ 1 ].time = -1;
+	ClearShieldHits( );
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
 	CinematicDepthOfField::Reset();
@@ -344,9 +342,7 @@ void idPlayerView::ClearEffects() {
 	campaignTint = { };
 	effectFlashes.Clear( );
 	jkx::ClearBladeClash( );
-	FreeShieldShell( );
-	shieldHits[ 0 ].time = -1;
-	shieldHits[ 1 ].time = -1;
+	ClearShieldHits( );
 	campaignNoticeUntil	 = 0;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();

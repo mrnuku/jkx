@@ -294,6 +294,51 @@ static void TestFighterTrain( fixture_t fixture ) {
 	}
 }
 
+static void TestBreakableChunks( fixture_t fixture ) {
+	const char source[] = "{ classname worldspawn }\n"
+						  "{ classname misc_model_breakable model models/test.md3 health 40 material 7 radius 1.5 }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid prop chunk fixture" );
+	mapScriptRunner_t prop = { };
+	prop.sourceEntity	   = 1;
+	idStr::Copynz( prop.sourceModelClass, "misc_model_breakable", sizeof( prop.sourceModelClass ) );
+	idStr::Copynz( prop.placedModel, "models/test.lwo", sizeof( prop.placedModel ) );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   bank = { 1, "def_chunks", "fixture_chunks" };
+	const mapVolumeCue_t   mesh = { 1, "model_chunk", "models/test_c1.lwo" };
+	cues.Append( bank );
+	cues.Append( mesh );
+	for ( int variant = 0; variant < 4; ++variant ) {
+		mapSettings_t settings;
+		settings.multiplayerArena  = ( variant & 1 ) != 0;
+		settings.academyScene	   = variant >= 2;
+		settings.jk2Campaign	   = variant == 0;
+		settings.assetNamespace	   = settings.academyScene ? "jk3" : "jk2";
+		settings.campaignModelStem = "fixture";
+		settings.entities		   = &entities;
+		settings.volumeCues		   = &cues;
+		settings.scriptRunners	   = &prop;
+		settings.scriptRunnerCount = 1;
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "prop chunk conversion" );
+		output.bytes.Append( 0 );
+		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		if ( settings.multiplayerArena ) {
+			Check( !strstr( map, "fixture_chunks" ) && !strstr( map, "test_c1" ), "campaign prop debris in arena" );
+		} else {
+			const char *model = strstr( map, "\"name\" \"q3_prop_1\"" );
+			Check( model && SwitchKey( model, "\"def_chunks\" \"fixture_chunks\"" ) &&
+					   SwitchKey( model, "\"model_chunk\" \"models/test_c1.lwo\"" ) &&
+					   SwitchKey( model, "\"material\" \"7\"" ) && SwitchKey( model, "\"radius\" \"1.5\"" ),
+				   "lost custom campaign model debris" );
+		}
+	}
+}
+
 static void TestSiegeHealing( fixture_t fixture ) {
 	const char source[] =
 		"{ classname worldspawn }\n"
@@ -345,6 +390,10 @@ static void TestSiegeHealing( fixture_t fixture ) {
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Siege repair receiver conversion" );
 		output.bytes.Append( 0 );
 		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		if ( settings.multiplayerArena ) {
+			const char *cue = strstr( map, "\"def_chunks\"" );
+			Check( cue && !strstr( cue + 1, "\"def_chunks\"" ), "missing or duplicated brush debris binding" );
+		}
 		if ( variant != 3 ) {
 			Check( !strstr( map, "healing" ) && !strstr( map, "snd_med_" ) && !strstr( map, "def_ammo_all" ),
 				   "Siege repair leaked to another variant" );
@@ -671,6 +720,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	TestLightningVolumes( fixture );
 	TestStaticModelPose( fixture );
 	TestFighterTrain( fixture );
+	TestBreakableChunks( fixture );
 	TestSiegeHealing( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =

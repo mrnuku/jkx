@@ -581,7 +581,7 @@ void jkxMount::StopExhaust( ) {
 	}
 }
 
-bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface ) {
+bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface, idVec3 *point, idVec3 *normal ) {
 	idVec3 base;
 	idVec3 first;
 	idVec3 second;
@@ -604,7 +604,14 @@ bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface )
 	// CG_CreateSurfaceSmoke uses the original tag's positive Z, without
 	// the axis exchange performed by the bolted effect scheduler.
 	const idMat3 direction = surface ? ( -axis[ 2 ] * renderEntity.axis ).ToMat3( ) : axis * renderEntity.axis;
-	gameLocal.PlayEffect( spawnArgs, effect, renderEntity.origin + base * renderEntity.axis, direction );
+	const idVec3 position  = renderEntity.origin + base * renderEntity.axis;
+	if ( point ) {
+		*point = position;
+	}
+	if ( normal ) {
+		*normal = direction[ 0 ];
+	}
+	gameLocal.PlayEffect( spawnArgs, effect, position, direction );
 	return true;
 }
 

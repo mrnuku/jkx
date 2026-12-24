@@ -374,6 +374,20 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 			decl += commands.GetString( reaction );
 		}
 	}
+	// Append after the established arena poses so existing modelDef
+	// animation numbers remain stable for the native AI snapshot.
+	if ( !campaign && humanoid && ( jedi || boba ) ) {
+		const char *const dodges[] = { "BOTH_DODGE_FL", "BOTH_DODGE_FR", "BOTH_DODGE_L",
+									   "BOTH_DODGE_R",	"BOTH_DODGE_BL", "BOTH_DODGE_BR" };
+		for ( const char *pose : dodges ) {
+			const char *clip = clips.GetString( pose );
+			if ( !*clip ) {
+				common->Warning( "jkxQ3Convert: missing %s on %s", pose, role );
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", pose, clip );
+		}
+	}
 	if ( tagCount ) {
 
 		if ( beast ) {

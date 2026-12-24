@@ -1,18 +1,18 @@
 #pragma once
 
 namespace jk2 {
-inline idVec3 ShieldContactPoint( idPlayer &player, const idPhysics_Player &physics, idEntity *inflictor,
+inline idVec3 ShieldContactPoint( idActor &actor, const idPhysics &physics, idEntity *inflictor,
 								  const idDict &damageDef, const idVec3 *contact, int location, const idVec3 &dir ) {
 	idVec3 point;
 	idMat3 jointAxis;
 	if ( contact != NULL ) {
 		point = *contact;
-	} else if ( inflictor->IsType( idProjectile::Type ) && damageDef.GetFloat( "radius" ) == 0.0f ) {
+	} else if ( inflictor && inflictor->IsType( idProjectile::Type ) && damageDef.GetFloat( "radius" ) == 0.0f ) {
 		// Direct projectiles move to their collision endpoint before dealing damage.
 		point = inflictor->GetPhysics( )->GetOrigin( );
-	} else if ( location < 0 || location >= player.GetAnimator( )->NumJoints( ) ||
-				!player.GetJointWorldTransform( static_cast<jointHandle_t>( location ), gameLocal.time, point,
-												jointAxis ) ) {
+	} else if ( location < 0 || location >= actor.GetAnimator( )->NumJoints( ) ||
+				!actor.GetJointWorldTransform( static_cast<jointHandle_t>( location ), gameLocal.time, point,
+											   jointAxis ) ) {
 		const idBounds &bounds = physics.GetAbsBounds( );
 		point				   = bounds.GetCenter( );
 		idVec3 incoming		   = dir;

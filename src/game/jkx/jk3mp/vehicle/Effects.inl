@@ -1,4 +1,6 @@
 #include "Effects.h"
+#include "../../weapon/ThermalShockwave.h"
+#include "ShipPart.inl"
 
 void jkxMount::UpdateEffectsJK3MP( ) {
 	if ( IsHidden( ) || vfl.dead || !spawnArgs.FindKey( "fx_vehBurn" ) ) {
@@ -20,8 +22,14 @@ void jkxMount::UpdateEffectsJK3MP( ) {
 				missing = true;
 				// Emit one burst when a surface first disappears. The fire
 				// below continues on subsequent frames.
+				idVec3 point;
+				idVec3 normal;
 				if ( ( detached & ( 4 << i ) ) && spawnArgs.FindKey( "fx_vehDetached" ) &&
-					 VehiclePulse( tags[ i ], "fx_vehDetached", true ) ) {
+					 VehiclePulse( tags[ i ], "fx_vehDetached", true, &point, &normal ) ) {
+					// CG_CreateSurfaceDebris throws the model along the ship's
+					// forward axis, independently of the damage bolt's normal.
+					jkxThermalShockwave::Detonate( *this, point, &normal );
+					jkxShipPart::Launch( *this, jkx::ShipPartKeyJK3MP( i ), point, renderEntity.axis[ 0 ], 4 << i );
 					StartSound( "snd_vehDetached", SND_CHANNEL_ANY, 0, false, NULL );
 				}
 				VehiclePulse( tags[ i ], "fx_vehBurn", true );

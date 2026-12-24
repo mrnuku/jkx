@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// ARMOR_EFFECT_TIME is 500 ms in both campaigns. Negative values disable
+// the corresponding contact in the joint-relative shield material.
+constexpr float ShieldPhaseSP( int now, int hit ) {
+	return hit < 0 || now < hit || now - hit >= 500 ? -1.0f : ( now - hit ) / 500.0f;
+}
+
 enum class shieldImpactSP_t {
 	Keep,
 	Clear,

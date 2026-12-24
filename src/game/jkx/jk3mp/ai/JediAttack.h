@@ -17,6 +17,7 @@ constexpr int JediEquipmentStyleJK3MP( int requested, bool dual, bool staff, int
 }
 
 // codemp/bg_public.h forceHandAnims_t, distinct from a player taunt.
+constexpr int handExtendDodgeJK3MP	   = 7;
 constexpr int handExtendJediTauntJK3MP = 16;
 
 constexpr bool JediCounterClassJK3MP( bool tavion, bool reborn, bool jedi, int rank ) {

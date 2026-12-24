@@ -3652,13 +3652,14 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	const bool			 acid =
 		campaignNPC && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( damageDefName, "damage_openq4_slime" );
 	if ( campaignNPC ) {
-		const jkxNPC &npc = *static_cast<jkxNPC *>( this );
-		damage			  = npc.ClassDamage( damage, *damageDef, damageDefName );
-		damage			  = jkx::ForceDamage( *this, attacker, *damageDef, damage );
-		impulse			  = jkx::DamageImpulse( *this, inflictor, attacker, *damageDef, dir, damage );
+		jkxNPC &npc			  = *static_cast<jkxNPC *>( this );
+		damage				  = npc.ClassDamage( damage, *damageDef, damageDefName );
+		damage				  = jkx::ForceDamage( *this, attacker, *damageDef, damage );
+		impulse				  = jkx::DamageImpulse( *this, inflictor, attacker, *damageDef, dir, damage );
 		const int beforeArmor = damage;
 		damage				  = jkx::CheckArmorNPC( *this, *damageDef, damage );
 		armorSaved			  = beforeArmor - damage;
+		npc.ShieldHit( armorSaved, dir, location, inflictor, *damageDef );
 		if ( acid ) {
 			jkx::AcidDamage( *this );
 		}
@@ -3720,6 +3721,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			const jkx::damageFlagsMP_t flags = jkx::DamageFlagsMP( *damageDef, inflictor );
 			const jkx::shieldDamage_t split = jkx::CheckArmorMP( damage, armor, flags.halfAbsorb, flags.halfReduction );
 			spawnArgs.SetInt( "npc_shield", armor - split.shieldSpent );
+			// G_Damage reports asave, which may exceed the half-reduction debit.
+			static_cast<jkxNPC *>( this )->ShieldHit( damage - split.healthDamage, dir, location, inflictor,
+													  *damageDef );
 			damage = split.healthDamage;
 		}
 	}

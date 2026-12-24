@@ -137,6 +137,8 @@ static bool VehiclePulse( assetSet_t &assets, const idDict &fields, idDict &seen
 	return true;
 }
 
+#include "Q3ShipDebris.inl"
+
 static bool VehicleFlightEffects( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &actor ) {
 	const char *const engines[] = { "ships/shuttle_exhaust", "ships/tiebomber_exhaust", "ships/tiefighter_exhaust",
 									"ships/xwing_exhaust" };
@@ -146,7 +148,8 @@ static bool VehicleFlightEffects( assetSet_t &assets, const idDict &fields, idDi
 			return false;
 		}
 	}
-	return VehiclePulse( assets, fields, seen, actor, "injureFX", "vehInjure", "ships/lightdmg" ) &&
+	return ShipParts( assets, fields, seen, actor ) &&
+		   VehiclePulse( assets, fields, seen, actor, "injureFX", "vehInjure", "ships/lightdmg" ) &&
 		   VehiclePulse( assets, fields, seen, actor, "dmgFX", "vehDamage", "ships/heavydmg" );
 }
 
@@ -245,6 +248,8 @@ static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen
 	idToken token;
 	int		index = 0;
 	bool	audio = false;
+	int		rings = 0;
+	idStr	profile;
 	while ( lex.ReadToken( &token ) ) {
 		if ( token == "repeatDelay" ) {
 			lex.ParseInt( );
@@ -281,12 +286,29 @@ static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen
 				seen.SetBool( shader, true );
 			}
 			audio = true;
+		} else if ( detached && token == "Cylinder" ) {
+			if ( !ShipCylinder( lex, profile, rings++ ) ) {
+				return false;
+			}
+		} else if ( detached && token == "Emitter" ) {
+			if ( !ShipFragments( assets, seen, lex, output ) ) {
+				return false;
+			}
 		} else if ( token == "Cylinder" || token == "Emitter" ) {
 			common->Printf( "jkxQ3Convert: pending %s primitive in %s\n", token.c_str( ), path.c_str( ) );
 			if ( !lex.SkipBracedSection( ) ) {
 				return false;
 			}
 		} else {
+			return false;
+		}
+	}
+	if ( detached ) {
+		if ( rings != 2 || !WriteText( "def/jk3_ship_parts.def",
+									   "entityDef ship_part {\n\"spawnclass\" \"jkxShipPart\"\n}\n"
+									   "entityDef ship_shockwave {\n\"spawnclass\" \"jkxThermalShockwave\"\n"
+									   "\"material\" \"jkx/thermal/shockwave\"\n" +
+										   profile + "}\n" ) ) {
 			return false;
 		}
 	}

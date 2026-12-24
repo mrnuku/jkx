@@ -4,7 +4,7 @@ class jkxThermalShockwave : public rvClientEntity {
 public:
 	CLASS_PROTOTYPE( jkxThermalShockwave );
 	~jkxThermalShockwave( ) override;
-	static void Detonate( const idEntity &source, const idVec3 &position );
+	static void Detonate( const idEntity &source, const idVec3 &position, const idVec3 *shipNormal = NULL );
 	void Think( ) override;
 	void FreeEntityDef( ) override;
 	void Save( idSaveGame *savefile ) const;

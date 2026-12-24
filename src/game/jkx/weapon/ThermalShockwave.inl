@@ -3,15 +3,16 @@
 CLASS_DECLARATION( rvClientEntity, jkxThermalShockwave )
 END_CLASS
 
-void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &position ) {
+void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &position, const idVec3 *shipNormal ) {
+	const char	   *profile = shipNormal ? "ship_shockwave" : "thermal_shockwave";
 	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
 	if ( !viewer || viewer->GetInstance( ) != source.GetInstance( ) ||
-		 !gameLocal.FindEntityDefDict( "thermal_shockwave", false ) ) {
+		 !gameLocal.FindEntityDefDict( profile, false ) ) {
 		return;
 	}
 	// The missile can be removed before the longer cylinder expires.
 	idDict args;
-	args.Set( "classname", "thermal_shockwave" );
+	args.Set( "classname", profile );
 	rvClientEntity *effect = NULL;
 	if ( gameLocal.SpawnClientEntityDef( args, &effect ) && effect ) {
 		if ( effect->entityNumber < 0 || !effect->IsType( jkxThermalShockwave::Type ) ) {
@@ -19,6 +20,10 @@ void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &positi
 			return;
 		}
 		effect->SetOrigin( position );
+		if ( shipNormal ) {
+			const idMat3 frame = shipNormal->ToMat3( );
+			effect->SetAxis( idMat3( frame[ 1 ], frame[ 2 ], frame[ 0 ] ) );
+		}
 		static_cast<jkxThermalShockwave *>( effect )->startTime =
 			jkx::SmokeClock( gameLocal.isClient, gameLocal.time, gameLocal.realClientTime );
 		effect->Think( );
@@ -52,7 +57,7 @@ jkxThermalShockwave::~jkxThermalShockwave( ) {
 }
 
 void jkxThermalShockwave::Think( ) {
-	DrawRings( gameLocal.FindEntityDefDict( "thermal_shockwave", false ), false );
+	DrawRings( gameLocal.FindEntityDefDict( spawnArgs.GetString( "classname", "thermal_shockwave" ), false ), false );
 }
 
 void jkxThermalShockwave::DrawRings( const idDict *profile, bool impact, int seed ) {

@@ -146,6 +146,7 @@ void jkxSiegeBrush::Event_DieGo( idEntity *attacker ) {
 	}
 	if ( !academy ) {
 		CancelEvents( &EV_SiegeBrushDie );
+		jkx::BrushDebrisJK2MP( *this );
 		SetBroken( );
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {

@@ -526,6 +526,13 @@ void jkxNPC::SendDisintegration( const idVec3 &point ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_NPC_SHIELD_HIT && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( gameLocal.isClient && !fl.networkStale && health > 0 && msg.GetRemainingReadBits( ) == 16 ) {
+			const int index = msg.ReadByte( );
+			shieldShell.ReceiveMP( index, msg.ReadByte( ) );
+		}
+		return true;
+	}
 	if ( event == EVENT_BATON_SHOCK && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 0 && time + 700 > gameLocal.time ) {
 			spawnArgs.SetInt( "shockedUntil", time + 700 );
@@ -837,6 +844,16 @@ void jkxNPC::ThinkJK3MP( ) {
 	}
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
+	bool dodging = spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendDodgeJK3MP;
+	if ( dodging && gameLocal.time > spawnArgs.GetInt( "forceHandExtendTime" ) ) {
+		// WP_ForcePowersUpdate hands the expired pose to PM_Weapon.
+		// The saber skips the weapon raise animation but pays its delay.
+		spawnArgs.Delete( "forceHandExtend" );
+		spawnArgs.Delete( "forceHandExtendTime" );
+		spawnArgs.Delete( "dodgeUntil" );
+		spawnArgs.SetInt( "weaponUntil", gameLocal.time + 250 );
+		dodging = false;
+	}
 	const bool down	  = UpdateKnockdownJK3MP( );
 	const bool locked = JediLockedJK3MP( );
 	if ( locked && health > 0 ) {
@@ -851,7 +868,8 @@ void jkxNPC::ThinkJK3MP( ) {
 		jediRightJK3MP	   = 0;
 		jediUpJK3MP		   = 0;
 	}
-	if ( !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
+	if ( !dodging && !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) &&
+		 gameLocal.time >= nextSenseJK3MP ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
 		jediAttackJK3MP				   = false;
@@ -944,7 +962,7 @@ void jkxNPC::ThinkJK3MP( ) {
 			order != jkx::droidOrder_t::Spin && order != jkx::droidOrder_t::Headless && move.fl.moving;
 		jkx::UpdateMotorLoop( *this, jkx::MovingLoop( active, forward || navigating, false, false ) );
 	}
-	if ( arenaSaberMoves.get( ) && !down && !locked && !jediRetrieveAfter && !aifl.dead && health > 0 &&
+	if ( arenaSaberMoves.get( ) && !dodging && !down && !locked && !jediRetrieveAfter && !aifl.dead && health > 0 &&
 		 !IsHidden( ) ) {
 		JediWeaponCommandJK3MP( );
 	}
@@ -954,7 +972,7 @@ void jkxNPC::ThinkJK3MP( ) {
 		idAI::Think( );
 	}
 	if ( arenaSaberMoves.get( ) ) {
-		if ( !down ) {
+		if ( !down && !dodging ) {
 			arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
 		}
 		const bool flying = jediFlightJK3MP.rank != 0;

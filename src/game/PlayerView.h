@@ -7,6 +7,7 @@
 #define __GAME_PLAYERVIEW_H__
 #include "gamesys/SubtitlePaging.h"
 #include "jkx/mp/ViewTint.h"
+#include "jkx/gamesys/ShieldShell.h"
 
 /*
 ===============================================================================
@@ -63,14 +64,7 @@ private:
 	idList<effectFlash_t> effectFlashes;
 	void DrawEffectFlashes( const renderView_t &view );
 
-	struct shieldHit_t {
-		int	   time	 = -1;
-		int	   joint = -1;
-		idVec3 offset;
-	};
-
-	shieldHit_t shieldHits[ 2 ];
-	int			shieldHandle = -1;
+	jkx::shieldShell_t shieldShell;
 	void PresentShieldShell( );
 
 	bool binocularFlip	= true;

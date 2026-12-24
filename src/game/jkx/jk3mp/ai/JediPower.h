@@ -1,5 +1,6 @@
 #pragma once
 #include "../../mp/Enhancement.h"
+#include "../../mp/ForceDodge.h"
 #include "../../mp/HeldForce.h"
 #include "../../mp/ForcePowers.h"
 
@@ -36,6 +37,17 @@ constexpr int JediPowerCostJK3MP( int power, int rank ) {
 constexpr bool JediPowerReserveJK3MP( int power, int rank, int energy, int overrideCost, int disabled ) {
 	const int cost = JediPowerCostJK3MP( power, rank );
 	return cost && !( disabled & ( 1 << power ) ) && energy >= ( overrideCost > 0 ? overrideCost : cost );
+}
+
+// NPC_stats accepts ranks through five. Seeing requires an active
+// power, whereas the Speed check uses the raw rank for its 1..7 roll.
+constexpr bool JediRifleDodgeJK3MP( int mode, bool grounded, bool busy, bool seeing, int sightRank, bool active,
+									int speedRank, int energy ) {
+	return CanDodgeMP( mode, grounded, busy, seeing && sightRank >= 3 ? 3 : 0, active || seeing, speedRank, energy );
+}
+
+constexpr bool JediDodgeRollJK3MP( int speedRank, int roll ) {
+	return roll <= speedRank;
 }
 
 constexpr bool JediContinueGripJK3MP( int rank, bool same, int now, int end, float distance, float dot, bool clear ) {

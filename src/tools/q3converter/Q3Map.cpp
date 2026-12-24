@@ -1884,6 +1884,20 @@ static bool WriteBreakableCallbacks( mapWriter_t &out, const entityView_t *sourc
 	return true;
 }
 
+static void WriteDebrisCues( mapWriter_t &out, const mapSettings_t &settings, int entity ) {
+	for ( int i = 0; settings.volumeCues && i < settings.volumeCues->Num( ); ++i ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+		if ( cue.sourceEntity == entity &&
+			 ( !idStr::Icmp( cue.key, "def_chunks" ) || !idStr::Icmp( cue.key, "model_chunk" ) ) ) {
+			out.Text( "\"" );
+			out.Text( cue.key );
+			out.Text( "\" \"" );
+			out.Text( cue.shader );
+			out.Text( "\"\n" );
+		}
+	}
+}
+
 static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( !idStr::Icmp( runner.sourceModelClass, "misc_replicator_item" ) ) {
 		if ( runner.replacementMask < 1 || runner.replacementMask > 6 ) {
@@ -1925,6 +1939,7 @@ static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings
 	out.Integer( runner.modelFlags | runner.cargoDrops );
 	out.Text( "\"\n" );
 	if ( !mp && !idStr::Icmp( runner.sourceModelClass, "misc_model_breakable" ) ) {
+		WriteDebrisCues( out, settings, i );
 		if ( !WriteBreakableCallbacks( out, source, runner ) ) {
 			return false;
 		}
@@ -5509,7 +5524,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 					if ( runner.campaignBrush ) {
 						out.Text( "\"\n" );
-						WriteVolumeCues( out, settings, runner.sourceEntity );
+						WriteDebrisCues( out, settings, runner.sourceEntity );
 						if ( !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
 							return false;
 						}
@@ -5531,9 +5546,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 							out.Integer( runner.sourceEntity );
 						}
 					}
-					if ( runner.siegeBrush && settings.academyScene ) {
+					if ( runner.siegeBrush && !settings.academyScene ) {
 						out.Text( "\"\n" );
-						WriteVolumeCues( out, settings, runner.sourceEntity );
+						WriteDebrisCues( out, settings, runner.sourceEntity );
+						out.Text( "\"source_classname\" \"func_breakable" );
+					} else if ( runner.siegeBrush ) {
+						out.Text( "\"\n" );
+						// WriteSiegeHealing already writes all the receiver's media.
 						if ( !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
 							 !WriteChunkKeys( out, *settings.entities, runner.sourceEntity ) ||
 							 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",

@@ -2,6 +2,10 @@
 
 namespace jkx {
 
+constexpr const char *ShipPartKeyJK3MP( int index ) {
+	return index < 2 ? "lwingFX" : index < 4 ? "rwingFX" : "noseFX";
+}
+
 // A later snapshot may put the part back. A second loss after that
 // transition must emit another destruction burst.
 constexpr int DetachedSurfacesJK3MP( int removed, int previous ) {

@@ -55,6 +55,29 @@ constexpr int CampaignChunks( int count, float radius, bool pain ) {
 	return count * radius >= 512 ? 512 : int( count * radius );
 }
 
+// CG_CreateDebris increments by ten while below the diagonal. The last
+// fractional piece counts, and the local entity pool holds 512 at most.
+constexpr int DebrisCountJK2MP( float diagonal ) {
+	if ( !( diagonal > 0 ) ) {
+		return 0;
+	}
+	if ( diagonal >= 5120 ) {
+		return 512;
+	}
+	const int whole = int( diagonal / 10 );
+	return whole + ( whole * 10 < diagonal );
+}
+
+constexpr float DebrisOffsetJK2MP( float halfExtent, int draw ) {
+	// Preserve the two branches. The negative half includes the edge
+	// and the positive half stops short of it.
+	return draw > halfExtent ? draw - halfExtent : -float( draw );
+}
+
+constexpr int CampaignChunkBase( bool model, int draw ) {
+	return ( model ? 20 : 18 ) + draw;
+}
+
 constexpr int ChunkSize( float size ) {
 	return size > 48.0f ? 2 : size > 24.0f ? 1 : 0;
 }
