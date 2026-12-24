@@ -1,5 +1,6 @@
 #pragma once
 #include "../gamesys/Taunt.h"
+#include "../gamesys/ShieldShell.h"
 #include "BoltPrediction.h"
 #include "ArenaSpecial.h"
 #include "Recoil.h"
@@ -993,9 +994,7 @@ private:
 	int										   lightningFrame	  = -1;
 	bool									   lightningPresented = false;
 	void ClearLightning( );
-	qhandle_t shieldHandle = -1;
-	int		  shieldUntil  = 0;
-	idAngles  shieldAngles;
+	jkx::shieldShell_t shieldShell;
 	void ReceiveShieldHitMP( int index, int absorbed );
 	void ClearShieldHitMP( );
 	void PresentShieldHitMP( );

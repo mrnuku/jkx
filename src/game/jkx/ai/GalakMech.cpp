@@ -84,6 +84,7 @@ void jkxGalakMech::Damage( idEntity *inflictor, idEntity *attacker, const idVec3
 	if ( ShieldActive( ) &&
 		 ( !idStr::Icmp( damageDefName, "damage_force_lightning" ) || !idStr::Icmp( damageDefName, "demp2_damage" ) ||
 		   !idStr::Icmp( damageDefName, "demp2_pulse_damage" ) ) ) {
+		shieldShell.Clear( );
 		return;
 	}
 	const bool	  wasQuarter   = quarterDamage;
@@ -106,7 +107,13 @@ void jkxGalakMech::Damage( idEntity *inflictor, idEntity *attacker, const idVec3
 					   ( !idStr::Icmp( hit.surfaceName, "torso_antenna" ) ||
 						 !idStr::Icmp( hit.surfaceName, "torso_antenna_base" ) );
 	}
+	const int before = shield.armor;
 	jkxNPC::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	// Galak's shield debit lives in AdjustHealthByDamage, outside the
+	// ordinary NPC armor pool. Its last absorbed hit still lights the suit.
+	if ( shield.armor < before && def ) {
+		ShieldHit( before - shield.armor, dir, location, inflictor, *def );
+	}
 	quarterDamage = wasQuarter;
 	generatorHit  = wasGenerator;
 }
@@ -549,6 +556,10 @@ void jkxGalakMech::Fight( idEntity &target ) {
 		 physicsObj.GetAbsBounds( )
 			 .Expand( CM_CLIP_EPSILON )
 			 .IntersectsBounds( target.GetPhysics( )->GetAbsBounds( ) ) ) {
+		// NPC_BSGM_Default also flashes the mech on a contact discharge.
+		if ( ShieldActive( ) && ( sentry || ( actor && ready ) ) ) {
+			shieldShell.AddHitSP( *this, target.GetPhysics( )->GetAbsBounds( ).GetCenter( ), INVALID_JOINT );
+		}
 		if ( sentry ) {
 			target.Damage( this, this, vec3_origin, "damage_galak_contact", 100, INVALID_JOINT );
 		} else if ( actor && ShieldActive( ) && ready ) {

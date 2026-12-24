@@ -2,6 +2,7 @@
 #include "../../ai/AlertEvents.h"
 #include "BreakableModel.h"
 #include "BreakablePolicy.h"
+#include "../../jk3mp/entity/BrushChunk.h"
 
 static const idEventDef EV_BarrelExplode( "<barrelExplode>", NULL );
 
@@ -213,6 +214,11 @@ void ModelDie( idEntity &model, idEntity *attacker ) {
 		args.SetInt( "anim_end", 0 );
 		args.SetBool( "anim_pending", false );
 		model.SetShaderParm( SHADERPARM_MD3_FRAME, 0 );
+	}
+	// Both games launch pieces from the intact model before clearing
+	// its hull or firing targets. NO_EXPLOSION only suppresses the blast.
+	if ( ModelClass( model, "misc_model_breakable" ) ) {
+		BreakableModelChunks( model );
 	}
 	model.health		= 0;
 	model.fl.takedamage = false;

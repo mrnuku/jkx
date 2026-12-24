@@ -15,5 +15,8 @@ static_assert( jkx::DetachedSurfacesJK3MP( 0x0d, 0 ) == 0x0c );
 static_assert( jkx::DetachedSurfacesJK3MP( 0x0d, 0x0d ) == 0 );
 static_assert( jkx::DetachedSurfacesJK3MP( 0x7f, 0x0d ) == 0x70 );
 static_assert( jkx::DetachedSurfacesJK3MP( 0, 0x7f ) == 0 );
+static_assert( jkx::ShipPartKeyJK3MP( 0 )[ 0 ] == 'l' && jkx::ShipPartKeyJK3MP( 1 )[ 0 ] == 'l' );
+static_assert( jkx::ShipPartKeyJK3MP( 2 )[ 0 ] == 'r' && jkx::ShipPartKeyJK3MP( 3 )[ 0 ] == 'r' );
+static_assert( jkx::ShipPartKeyJK3MP( 4 )[ 0 ] == 'n' );
 static_assert( !jkx::VehiclePulseDueJK3MP( 49, 50 ) && jkx::VehiclePulseDueJK3MP( 50, 50 ) &&
 			   jkx::VehiclePulseDueJK3MP( 10, 100 ) );

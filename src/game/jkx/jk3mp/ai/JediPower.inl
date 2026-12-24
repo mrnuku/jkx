@@ -1,4 +1,5 @@
 #include "JediPower.h"
+#include "../../combat/HitLocation.h"
 #include "../ForceRegen.h"
 #include "../../jk2mp/ForcePowers.h"
 #include "../../mp/Throw.h"
@@ -45,6 +46,60 @@ bool jkxNPC::JediPowerAvailableJK3MP( const char *power, int overrideCost ) cons
 		   jkx::JediPowerReserveJK3MP( jkx::JediPowerIndexJK3MP( power ), jkx::JediPowerRankJK3MP( spawnArgs, power ),
 									   spawnArgs.GetInt( "forcePower", "100" ), overrideCost,
 									   gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) );
+}
+
+bool jkxNPC::JediDodgeEvasionJK3MP( const idVec3 &point ) {
+	if ( !gameLocal.isServer || health <= 0 || aifl.dead || GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return false;
+	}
+	const int mode = cvarSystem->GetCVarInteger( "g_forceDodge" );
+	// No NPC behavior selects FP_SEE automatically. A learned rank alone
+	// must never make an unsuspecting Jedi dodge a rifle shot.
+	const bool seeing = spawnArgs.GetBool( "force_sight" );
+	if ( !mode || ( mode != 2 && !seeing ) ) {
+		return false;
+	}
+	const int  now	  = gameLocal.time;
+	int		   energy = spawnArgs.GetInt( "forcePower", "100" );
+	const int  speed  = spawnArgs.GetInt( "force_speed_level" );
+	const bool busy =
+		spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "weaponUntil" ) > now ||
+		spawnArgs.GetInt( "bobaWeaponUntil" ) > now ||
+		( arenaSaberMoves.get( ) && arenaSaberMoves->Current( ) != jkx::LS_READY && arenaSaberMoves->EndTime( ) > now );
+	const bool active = jediEnhancementJK3MP.Active( ) || spawnArgs.GetBool( "force_speed" ) ||
+						spawnArgs.GetBool( "force_grip" ) || spawnArgs.GetBool( "force_lightning" ) ||
+						spawnArgs.GetBool( "force_drain" );
+	if ( !jkx::JediRifleDodgeJK3MP( mode, physicsObj.OnGround( ), busy, seeing, spawnArgs.GetInt( "force_sight_level" ),
+									active, speed, energy ) ) {
+		return false;
+	}
+	// The Speed die is spent before checking the hit location, even for
+	// a leg hit. Disruptor traces classify the actual contact point.
+	if ( mode == 2 && ( JediLockedJK3MP( ) || IsInVehicle( ) || !JediPowerAvailableJK3MP( "speed" ) ||
+						!jkx::JediDodgeRollJK3MP( speed, 1 + JediRandomJK3MP( 7 ) ) ) ) {
+		return false;
+	}
+	const int anim = jkx::DodgeAnimMP( jkx::GetHitLocation( *this, INVALID_JOINT, &point ) );
+	if ( !anim ) {
+		return false;
+	}
+	static const char *const poses[] = { NULL, "BOTH_DODGE_FL", "BOTH_DODGE_FR", "BOTH_DODGE_L", "BOTH_DODGE_R" };
+	jkx::PlayClipJK3MP( animator, poses[ anim ] );
+	spawnArgs.SetInt( "forceHandExtend", jkx::handExtendDodgeJK3MP );
+	spawnArgs.SetInt( "forceHandExtendTime", now + 300 );
+	spawnArgs.SetInt( "dodgeUntil", now + 300 );
+	if ( mode == 2 ) {
+		// ForceSpeed(500) can fail the override-cost test after the dodge
+		// already succeeded. Do not spend the ordinary Speed cost instead.
+		int until = 0;
+		if ( jkx::DodgeSpeedMP( true, now, energy, until ) ) {
+			spawnArgs.SetBool( "force_speed", true );
+			spawnArgs.SetInt( "force_speed_until", until );
+			spawnArgs.SetInt( "forcePower", energy );
+		}
+	}
+	StartSoundShader( declManager->FindSound( "jkx/jk2/force/speed" ), SND_CHANNEL_BODY, 0, true, NULL );
+	return true;
 }
 
 void jkxNPC::JediPowerStopJK3MP( const char *power ) {

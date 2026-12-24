@@ -10,6 +10,8 @@
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
+#include "Q3Md3.h"
+#include "Q3Lwo.h"
 #include "Q3ShaderLibrary.h"
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"

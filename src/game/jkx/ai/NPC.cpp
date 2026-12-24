@@ -24,6 +24,9 @@
 #include "../entity/PeriodicMover.h"
 #include "../sp/Door.h"
 #include "../gamesys/Timer.h"
+#include "../../Projectile.h"
+#include "../gamesys/ShieldContact.h"
+#include "../sp/ShieldImpact.h"
 #include "../jk3mp/ai/Timers.h"
 #include "../jk3sp/entity/AcidRain.h"
 #include "../jk3sp/WindPose.h"
@@ -565,6 +568,7 @@ void jkxNPC::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const 
 }
 
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	shieldShell.Clear( );
 	if ( gameLocal.isServer && spawnArgs.GetInt( "vehicleDroidOwner" ) ) {
 		ReleaseVehicleDroidJK3MP( false );
 	}
@@ -1361,6 +1365,39 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	UpdateVisuals( );
 }
 
+void jkxNPC::ShieldHit( int absorbed, const idVec3 &direction, int location, idEntity *inflictor,
+						const idDict &damageDef ) {
+	if ( gameLocal.isMultiplayer ) {
+		static_assert( EVENT_NPC_SHIELD_HIT < 256 );
+		shieldShell.SendMP( *this, EVENT_NPC_SHIELD_HIT, direction, absorbed, NULL );
+		return;
+	}
+	// G_Damage tests the actor's class, not whether the actor is a rider.
+	// Vehicle bodies have their own feedback and never enter CheckArmorNPC.
+	const jkx::shieldImpactSP_t impact =
+		jkx::ShieldImpactSP( GetGameTitle( ) == jkx::GAME_JK3, absorbed > 0, spawnArgs.GetInt( "npc_shield" ) );
+	if ( impact == jkx::shieldImpactSP_t::Clear ) {
+		shieldShell.Clear( );
+	} else if ( impact == jkx::shieldImpactSP_t::Hit ) {
+		const idVec3 point =
+			jk2::ShieldContactPoint( *this, *GetPhysics( ), inflictor, damageDef, NULL, location, direction );
+		shieldShell.AddHitSP( *this, point, location );
+	}
+}
+
+void jkxNPC::Hide( ) {
+	shieldShell.Free( );
+	idAI::Hide( );
+}
+
+void jkxNPC::PresentShield( ) {
+	if ( gameLocal.isMultiplayer ) {
+		shieldShell.PresentMP( *this, 0, false );
+	} else {
+		shieldShell.PresentSP( *this );
+	}
+}
+
 void jkxNPC::Present( ) {
 	if ( gameLocal.isMultiplayer && gameLocal.isNewFrame && spawnArgs.GetInt( "vehicleDroidOwner" ) && health > 0 &&
 		 !fl.networkStale && !IsHidden( ) && gameLocal.GetLocalPlayer( ) ) {
@@ -1383,6 +1420,7 @@ void jkxNPC::Present( ) {
 			renderEntity.shaderParms[ 11 ] = shield ? ship->ShieldAlphaJK3MP( ) : 0.0f;
 			BecomeActive( TH_UPDATEVISUALS );
 			idAI::Present( );
+			PresentShield( );
 			renderEntity.origin			   = oldOrigin;
 			renderEntity.axis			   = oldAxis;
 			renderEntity.overlayShader	   = oldShader;
@@ -1395,6 +1433,7 @@ void jkxNPC::Present( ) {
 	const float radius = spawnArgs.GetFloat( "render_cull_radius" );
 	if ( radius <= 0.0f || !( thinkFlags & TH_UPDATEVISUALS ) ) {
 		idAI::Present( );
+		PresentShield( );
 		return;
 	}
 	const idBounds animated = renderEntity.bounds;
@@ -1402,6 +1441,7 @@ void jkxNPC::Present( ) {
 	renderEntity.bounds.AddBounds( idBounds( -extent, extent ) );
 	idAI::Present( );
 	renderEntity.bounds = animated;
+	PresentShield( );
 }
 
 #include "../jk3sp/vehicle/Pilot.inl"

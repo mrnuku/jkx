@@ -6,6 +6,11 @@ constexpr int ShieldDurationMP( int absorbed ) {
 	return absorbed <= 0 ? 0 : absorbed > 100 ? 2000 : 500 + absorbed * 15;
 }
 
+// CG_PlayerShieldHit also preserves the previous direction on an equal deadline.
+constexpr bool ExtendShieldMP( int index, int absorbed, int now, int until ) {
+	return index >= 0 && index < 162 && absorbed > 0 && now + ShieldDurationMP( absorbed ) > until;
+}
+
 constexpr int ShieldIntensityMP( int remaining, float flicker ) {
 	const int intensity = int( 255.0 * ( remaining / 2000.0 ) + flicker * 16.0f );
 	return remaining <= 0 ? 0 : intensity > 255 ? 255 : intensity;

@@ -59,11 +59,15 @@ static constexpr const char *arenaTimersJK3MP[] = { "aimDebounce",
 													"watchTime" };
 
 template<class Dict> inline void ShiftNPCTimersJK3MP( Dict &timers, int deltaMsec ) {
-	// Script knockback belongs to pm_time, so pause it without adding it
-	// to the behavior timers discarded by TIMER_Clear2.
-	int until;
-	if ( timers.GetInt( "scriptVelocityUntil", "0", until ) && until > 0 ) {
-		timers.SetInt( "scriptVelocityUntil", mpMatchAddMillisecondsClamped( until, deltaMsec ) );
+	// Player-state deadlines freeze during pause but do not belong to
+	// the NPC behavior timers discarded by TIMER_Clear2.
+	static constexpr const char *deadlines[] = { "scriptVelocityUntil", "forceHandExtendTime", "dodgeUntil",
+												 "weaponUntil" };
+	for ( const char *name : deadlines ) {
+		int until;
+		if ( timers.GetInt( name, "0", until ) && until > 0 ) {
+			timers.SetInt( name, mpMatchAddMillisecondsClamped( until, deltaMsec ) );
+		}
 	}
 	for ( const char *name : arenaTimersJK3MP ) {
 		int deadline;

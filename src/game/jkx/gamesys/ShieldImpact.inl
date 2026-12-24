@@ -1,7 +1,23 @@
-static const int shieldImpactDuration = 500;
+#include "../sp/ShieldImpact.h"
 
 void idPlayerView::AddShieldHit( const idVec3 &worldPoint, int joint ) {
-	const renderEntity_t &body = *player->GetRenderEntity( );
+	shieldShell.AddHitSP( *player, worldPoint, joint );
+}
+
+void idPlayerView::ClearShieldHits( ) {
+	shieldShell.Clear( );
+}
+
+void idPlayerView::FreeShieldShell( ) {
+	shieldShell.Free( );
+}
+
+void idPlayerView::PresentShieldShell( ) {
+	shieldShell.PresentSP( *player );
+}
+
+void jkx::shieldShell_t::AddHitSP( idActor &actor, const idVec3 &worldPoint, int joint ) {
+	const renderEntity_t &body = *actor.GetRenderEntity( );
 	if ( body.numJoints <= 0 || body.joints == NULL ) {
 		return;
 	}
@@ -18,39 +34,40 @@ void idPlayerView::AddShieldHit( const idVec3 &worldPoint, int joint ) {
 	}
 	shieldHit_t &hit = shieldHits[ shieldHits[ 0 ].time <= shieldHits[ 1 ].time ? 0 : 1 ];
 	if ( g_debugDamage.GetBool( ) ) {
-		gameLocal.Printf( "Shield impact on %s at %s (model %s, joint %s)\n", player->GetName( ),
-						  worldPoint.ToString( ), local.ToString( ),
-						  player->GetAnimator( )->GetJointName( static_cast<jointHandle_t>( joint ) ) );
+		gameLocal.Printf( "Shield impact on %s at %s (model %s, joint %s)\n", actor.GetName( ), worldPoint.ToString( ),
+						  local.ToString( ),
+						  actor.GetAnimator( )->GetJointName( static_cast<jointHandle_t>( joint ) ) );
 	}
 	hit.time   = gameLocal.time;
 	hit.joint  = joint;
 	hit.offset = ( local - body.joints[ joint ].ToVec3( ) ) * body.joints[ joint ].ToMat3( ).Transpose( );
 }
 
-void idPlayerView::ClearShieldHits( ) {
+void jkx::shieldShell_t::Clear( ) {
+	shieldUntil			 = 0;
 	shieldHits[ 0 ].time = -1;
 	shieldHits[ 1 ].time = -1;
-	FreeShieldShell( );
+	Free( );
 }
 
-void idPlayerView::FreeShieldShell( ) {
+void jkx::shieldShell_t::Free( ) {
 	if ( shieldHandle >= 0 ) {
 		gameRenderWorld->FreeEntityDef( shieldHandle );
 		shieldHandle = -1;
 	}
 }
 
-void idPlayerView::PresentShieldShell( ) {
-	const int now = gameLocal.time;
-	if ( ( shieldHits[ 0 ].time < 0 || now - shieldHits[ 0 ].time >= shieldImpactDuration ) &&
-		 ( shieldHits[ 1 ].time < 0 || now - shieldHits[ 1 ].time >= shieldImpactDuration ) ) {
-		FreeShieldShell( );
+void jkx::shieldShell_t::PresentSP( idActor &actor ) {
+	const int	now		= gameLocal.time;
+	const float phase[] = { ShieldPhaseSP( now, shieldHits[ 0 ].time ), ShieldPhaseSP( now, shieldHits[ 1 ].time ) };
+	if ( phase[ 0 ] < 0 && phase[ 1 ] < 0 ) {
+		Free( );
 		return;
 	}
-	const int			  handle = player->GetModelDefHandle( );
+	const int			  handle = actor.GetModelDefHandle( );
 	const renderEntity_t *body	 = handle >= 0 ? gameRenderWorld->GetRenderEntity( handle ) : NULL;
-	if ( body == NULL || body->joints == NULL || player->IsHidden( ) ) {
-		FreeShieldShell( );
+	if ( body == NULL || body->joints == NULL || actor.IsHidden( ) ) {
+		Free( );
 		return;
 	}
 	renderEntity_t shell		= *body;
@@ -63,8 +80,7 @@ void idPlayerView::PresentShieldShell( ) {
 		const shieldHit_t &hit	= shieldHits[ i ];
 		float			  *parm = &shell.shaderParms[ i * 4 ];
 		parm[ 3 ]				= -1.0f;
-		if ( hit.time < 0 || now < hit.time || now - hit.time >= shieldImpactDuration || hit.joint < 0 ||
-			 hit.joint >= body->numJoints ) {
+		if ( phase[ i ] < 0 || hit.joint < 0 || hit.joint >= body->numJoints ) {
 			continue;
 		}
 		const idJointMat &joint	 = body->joints[ hit.joint ];
@@ -72,7 +88,7 @@ void idPlayerView::PresentShieldShell( ) {
 		parm[ 0 ]				 = center.x;
 		parm[ 1 ]				 = center.y;
 		parm[ 2 ]				 = center.z;
-		parm[ 3 ]				 = ( now - hit.time ) / float( shieldImpactDuration );
+		parm[ 3 ]				 = phase[ i ];
 	}
 	if ( shieldHandle < 0 ) {
 		shieldHandle = gameRenderWorld->AddEntityDef( &shell );

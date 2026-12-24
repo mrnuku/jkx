@@ -16,6 +16,7 @@ struct debris_t {
 	int					 explosion;
 	bool				 cargo;
 	bool				 customSound = false;
+	const char			*customModel = NULL;
 	float				 scale;
 };
 
@@ -67,8 +68,59 @@ static void MiscModelExplosion( const idDict &media, const debris_t &debris, idR
 	}
 }
 
+static jkxBrushChunk *SpawnChunk( ) {
+	idDict args;
+	args.Set( "classname", "brush_chunk" );
+	rvClientEntity *client = NULL;
+	if ( !gameLocal.SpawnClientEntityDef( args, &client ) || !client ) {
+		return NULL;
+	}
+	if ( !client->IsType( jkxBrushChunk::Type ) || client->entityNumber < 0 ) {
+		client->PostEventMS( &EV_Remove, 0 );
+		return NULL;
+	}
+	return static_cast<jkxBrushChunk *>( client );
+}
+
+static void CreateDebrisJK2MP( const idDict &media, const idBounds &bounds, idRandom &random ) {
+	const int models = media.GetInt( "debris_models" );
+	if ( models != 1 && models != 3 && models != 6 ) {
+		return;
+	}
+	const idSoundShader *sound = ChunkSound( media, "snd_debris" );
+	const idVec3		 half  = ( bounds[ 1 ] - bounds[ 0 ] ) * 0.5f;
+	const int			 count = jkx::DebrisCountJK2MP( half.Length( ) * 2 );
+	for ( int i = 0; i < count; ++i ) {
+		idVec3 velocity;
+		velocity.x			 = random.CRandomFloat( ) * 150;
+		velocity.y			 = random.CRandomFloat( ) * 150;
+		velocity.z			 = 150 + random.CRandomFloat( ) * 75;
+		const int	choice	 = models == 1 ? 1 : 1 + random.RandomInt( models );
+		const char *path	 = media.GetString( va( "model_debris_%d", choice ) );
+		idVec3		position = bounds.GetCenter( );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const float extent = Max( 2.0f, half[ axis ] );
+			position[ axis ] += jkx::DebrisOffsetJK2MP( extent, 1 + random.RandomInt( int( extent * 1.8f ) ) );
+		}
+		// Incomplete retail families keep their original random slots.
+		const idRenderModel *part = *path ? renderModelManager->CheckModel( path ) : NULL;
+		if ( !part ) {
+			continue;
+		}
+		jkxBrushChunk *chunk = SpawnChunk( );
+		if ( !chunk ) {
+			break;
+		}
+		chunk->ThrowJK2MP( *part, position, velocity, sound, random );
+	}
+}
+
 static void PresentDebris( const idDict &media, const debris_t &debris ) {
 	idRandom random( gameLocal.time ^ int( debris.bounds[ 0 ].x ) ^ debris.count );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		CreateDebrisJK2MP( media, debris.bounds, random );
+		return;
+	}
 	if ( debris.explosion != noExplosion ) {
 		MiscModelExplosion( media, debris, random );
 	}
@@ -89,21 +141,18 @@ static void PresentDebris( const idDict &media, const debris_t &debris ) {
 	if ( !profile.model ) {
 		return;
 	}
-	idDict args;
-	args.Set( "classname", "brush_chunk" );
 	for ( int i = 0; i < debris.count; ++i ) {
-		const char			*family = jkx::ChunkMedia( debris.material, 0, random.RandomInt( 2 ) != 0 ).model;
-		const char			*name	= media.GetString( va( "model_%s_%d", family, 1 + random.RandomInt( 4 ) ) );
+		const char *name = debris.customModel;
+		if ( !name || !*name ) {
+			const char *family = jkx::ChunkMedia( debris.material, 0, random.RandomInt( 2 ) != 0 ).model;
+			name			   = media.GetString( va( "model_%s_%d", family, 1 + random.RandomInt( 4 ) ) );
+		}
 		const idRenderModel *model	= *name ? renderModelManager->CheckModel( name ) : NULL;
 		if ( !model ) {
 			continue;
 		}
-		rvClientEntity *client = NULL;
-		if ( !gameLocal.SpawnClientEntityDef( args, &client ) || !client ) {
-			break;
-		}
-		if ( !client->IsType( jkxBrushChunk::Type ) || client->entityNumber < 0 ) {
-			client->PostEventMS( &EV_Remove, 0 );
+		jkxBrushChunk *client = SpawnChunk( );
+		if ( !client ) {
 			break;
 		}
 		const idVec3 position = ChunkOrigin( debris.bounds, random );
@@ -113,60 +162,11 @@ static void PresentDebris( const idDict &media, const debris_t &debris ) {
 		velocity.Normalize( );
 		velocity *= ( 150.0f + 225.0f * random.RandomFloat( ) ) * profile.speed;
 		const float scale = ( debris.scale > 0 ? debris.scale : 1.0f ) * ( 0.75f + random.RandomFloat( ) * 0.5f );
-		static_cast<jkxBrushChunk *>( client )->Launch( *model, scale, position, velocity, media,
-														debris.customSound ? NULL : profile.bounce, random );
+		client->Launch( *model, scale, position, velocity, media, debris.customSound ? NULL : profile.bounce, random );
 	}
 }
 
-}
-
-void jkx::BrushChunks( idEntity &brush, bool pain, bool suppressExplosion ) {
-	if ( !gameLocal.world ) {
-		return;
-	}
-	const gameVariant_t variant	 = gameLocal.GameVariant( );
-	const bool			campaign = variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP;
-	if ( campaign ? !gameLocal.GetLocalPlayer( ) : !gameLocal.isServer || variant != gameVariant_t::JK3MP ) {
-		return;
-	}
-	const char			  *name	 = brush.spawnArgs.GetString( "def_chunks" );
-	const idDeclEntityDef *media = *name ? gameLocal.FindEntityDef( name, false ) : NULL;
-	if ( !media || media->IsImplicit( ) ) {
-		return;
-	}
-	debris_t debris;
-	debris.material = chunkMaterial_t( brush.spawnArgs.GetInt( campaign ? "q3_material" : "material" ) );
-	if ( ( campaign && debris.material == chunkMaterial_t::SnowyRock ) || ( pain && !StoneChips( debris.material ) ) ||
-		 debris.material < chunkMaterial_t::Metal || debris.material > chunkMaterial_t::SnowyRock ) {
-		return;
-	}
-	debris.bounds		= brush.GetPhysics( )->GetAbsBounds( );
-	const idVec3 extent = debris.bounds[ 1 ] - debris.bounds[ 0 ];
-	const float	 radius = brush.spawnArgs.GetFloat( "radius", "1" );
-	const float	 mass	= brush.spawnArgs.GetFloat( "mass", "1" );
-	idRandom	 cosmetic( gameLocal.time ^ brush.entityNumber );
-	idRandom	&random = campaign ? cosmetic : gameLocal.random;
-	const int	 count	= pain ? random.RandomInt( 3 ) + 1 : 18 + int( random.RandomFloat( ) * 6 );
-	// Raven's empirical fourth root sizes the chunks before the designer's
-	// quantity multiplier. Chips from a hit use the diagonal instead.
-	const float size =
-		pain ? extent.Length( ) / 100.0f : idMath::Sqrt( idMath::Sqrt( debris.bounds.GetVolume( ) ) ) * 1.75f;
-	if ( campaign ) {
-		// SP calls CG_Chunks directly, after splash damage and alerts.
-		// The separate CG_MiscModelExplosion and cargo cue belong to the brush.
-		debris.count	   = CampaignChunks( count, radius, pain );
-		debris.scale	   = pain ? size : size / count;
-		debris.explosion   = noExplosion;
-		debris.cargo	   = false;
-		debris.customSound = !pain && *brush.spawnArgs.GetString( "snd_break" );
-		PresentDebris( media->dict, debris );
-		return;
-	}
-	debris.count	 = ChunkCount( count, radius, pain );
-	debris.scale	 = ( pain ? size : size / count ) * ( mass ? mass : 1 );
-	debris.explosion = pain || suppressExplosion ? noExplosion : ChunkSize( size );
-	debris.cargo =
-		!pain && brush.spawnArgs.GetFloat( "splashRadius" ) > 0 && brush.spawnArgs.GetFloat( "splashDamage" ) > 0;
+static void SendChunks( idEntity &brush, const idDeclEntityDef *media, const debris_t &debris ) {
 	const int area = gameLocal.pvs.GetPVSArea( debris.bounds.GetCenter( ) );
 	if ( area < 0 ) {
 		return;
@@ -202,9 +202,93 @@ void jkx::BrushChunks( idEntity &brush, bool pain, bool suppressExplosion ) {
 	}
 }
 
+}
+
+namespace jkx {
+static void EmitChunks( idEntity &brush, bool pain, bool suppressExplosion, bool model ) {
+	if ( !gameLocal.world ) {
+		return;
+	}
+	const gameVariant_t variant	 = gameLocal.GameVariant( );
+	const bool			campaign = variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP;
+	if ( campaign ? !gameLocal.GetLocalPlayer( ) : model || !gameLocal.isServer || variant != gameVariant_t::JK3MP ) {
+		return;
+	}
+	const char			  *name	 = brush.spawnArgs.GetString( "def_chunks" );
+	const idDeclEntityDef *media = *name ? gameLocal.FindEntityDef( name, false ) : NULL;
+	if ( !media || media->IsImplicit( ) ) {
+		return;
+	}
+	debris_t debris;
+	debris.material =
+		chunkMaterial_t( brush.spawnArgs.GetInt( campaign && !model ? "q3_material" : "material", model ? "8" : "0" ) );
+	if ( ( campaign && debris.material == chunkMaterial_t::SnowyRock ) || ( pain && !StoneChips( debris.material ) ) ||
+		 debris.material < chunkMaterial_t::Metal || debris.material > chunkMaterial_t::SnowyRock ) {
+		return;
+	}
+	debris.bounds		= brush.GetPhysics( )->GetAbsBounds( );
+	const idVec3 extent = debris.bounds[ 1 ] - debris.bounds[ 0 ];
+	const float	 radius = brush.spawnArgs.GetFloat( "radius", "1" );
+	const float	 mass	= brush.spawnArgs.GetFloat( "mass", "1" );
+	idRandom	 cosmetic( gameLocal.time ^ brush.entityNumber );
+	idRandom	&random = campaign ? cosmetic : gameLocal.random;
+	const int count = pain ? random.RandomInt( 3 ) + 1 : CampaignChunkBase( model, int( random.RandomFloat( ) * 6 ) );
+	// Raven's empirical fourth root sizes the chunks before the designer's
+	// quantity multiplier. Chips from a hit use the diagonal instead.
+	const float size =
+		pain ? extent.Length( ) / 100.0f : idMath::Sqrt( idMath::Sqrt( debris.bounds.GetVolume( ) ) ) * 1.75f;
+	if ( campaign ) {
+		// Brushes call CG_Chunks after splash damage and alerts, models
+		// call it before firing targets. Both own the separate explosion.
+		debris.count	   = CampaignChunks( count, radius, pain );
+		debris.scale	   = pain ? size : size / count;
+		debris.explosion   = noExplosion;
+		debris.cargo	   = false;
+		debris.customSound = !model && !pain && *brush.spawnArgs.GetString( "snd_break" );
+		debris.customModel = model ? brush.spawnArgs.GetString( "model_chunk" ) : NULL;
+		PresentDebris( media->dict, debris );
+		return;
+	}
+	debris.count	 = ChunkCount( count, radius, pain );
+	debris.scale	 = ( pain ? size : size / count ) * ( mass ? mass : 1 );
+	debris.explosion = pain || suppressExplosion ? noExplosion : ChunkSize( size );
+	debris.cargo =
+		!pain && brush.spawnArgs.GetFloat( "splashRadius" ) > 0 && brush.spawnArgs.GetFloat( "splashDamage" ) > 0;
+	SendChunks( brush, media, debris );
+}
+
+}
+
+void jkx::BrushChunks( idEntity &brush, bool pain, bool suppressExplosion ) {
+	EmitChunks( brush, pain, suppressExplosion, false );
+}
+
+void jkx::BreakableModelChunks( idEntity &model ) {
+	EmitChunks( model, false, true, true );
+}
+
+void jkx::BrushDebrisJK2MP( idEntity &brush ) {
+	if ( !gameLocal.isServer || !gameLocal.world || gameLocal.GameVariant( ) != gameVariant_t::JK2MP ) {
+		return;
+	}
+	const char			  *name	 = brush.spawnArgs.GetString( "def_chunks" );
+	const idDeclEntityDef *media = *name ? gameLocal.FindEntityDef( name, false ) : NULL;
+	if ( !media || media->IsImplicit( ) ) {
+		return;
+	}
+	// Reuse the bounds and media event. Outcast derives its piece count
+	// from the diagonal on each client, independent of the Academy byte.
+	debris_t debris	 = { };
+	debris.material	 = chunkMaterial_t::None;
+	debris.explosion = noExplosion;
+	debris.bounds	 = brush.GetPhysics( )->GetAbsBounds( );
+	SendChunks( brush, media, debris );
+}
+
 void jkx::ReceiveBrushChunks( const idBitMsg &msg ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
-	if ( !gameLocal.isClient || !gameLocal.world || !local || gameLocal.GameVariant( ) != gameVariant_t::JK3MP ||
+	if ( !gameLocal.isClient || !gameLocal.world || !local ||
+		 ( gameLocal.GameVariant( ) != gameVariant_t::JK3MP && gameLocal.GameVariant( ) != gameVariant_t::JK2MP ) ||
 		 msg.GetRemainingReadBits( ) != 288 || !gameLocal.GetNumInstances( ) || !gameLocal.GetInstance( 0 ) ) {
 		return;
 	}
@@ -290,15 +374,7 @@ void jkxBrushChunk::Launch( const idRenderModel &model, float scale, const idVec
 	scaled->FinishSurfaces( );
 	renderEntity.hModel	  = scaled;
 	renderEntity.bounds	  = scaled->Bounds( &renderEntity );
-	renderEntity.noShadow = true;
-	arena				  = gameLocal.GetLocalPlayer( )->GetInstance( );
-	startTime			  = gameLocal.time;
-	timeBase			  = startTime;
-	endTime				  = startTime + 1300 + int( random.RandomFloat( ) * 900 );
-	PostEventMS( &EV_Remove, endTime - startTime );
-	origin		  = position;
-	worldOrigin	  = position;
-	worldVelocity = velocity;
+	StartFlight( position, velocity, 1300 + int( random.RandomFloat( ) * 900 ) );
 	for ( int i = 0; i < 3; ++i ) {
 		angles[ i ] = random.RandomFloat( ) * 360.0f;
 	}
@@ -313,6 +389,32 @@ void jkxBrushChunk::Launch( const idRenderModel &model, float scale, const idVec
 		sounds[ 1 ] = ChunkSound( media, va( "%s2", bounce ) );
 	}
 	visual.SetSeed( random.RandomInt( ) );
+	Present( );
+}
+
+void jkxBrushChunk::StartFlight( const idVec3 &position, const idVec3 &velocity, int duration ) {
+	renderEntity.noShadow = true;
+	arena				  = gameLocal.GetLocalPlayer( )->GetInstance( );
+	startTime			  = gameLocal.time;
+	timeBase			  = startTime;
+	endTime				  = startTime + duration;
+	PostEventMS( &EV_Remove, endTime - startTime );
+	origin		  = position;
+	worldOrigin	  = position;
+	worldVelocity = velocity;
+}
+
+void jkxBrushChunk::ThrowJK2MP( const idRenderModel &model, const idVec3 &position, const idVec3 &velocity,
+								const idSoundShader *bounce, idRandom &random ) {
+	// CG_ThrowChunk uses an unscaled mesh. Even its angles use TR_GRAVITY.
+	outcastDebris = true;
+	SetModel( model.Name( ) );
+	StartFlight( position, velocity, 5000 + int( random.RandomFloat( ) * 3000 ) );
+	angles.Set( 20, 180, 20 );
+	spin		 = idAngles( velocity );
+	worldAxis	 = mat3_identity;
+	bounceFactor = 0.3f;
+	sounds[ 0 ]	 = bounce;
 	Present( );
 }
 
@@ -356,12 +458,23 @@ void jkxBrushChunk::Think( ) {
 		gameLocal.TracePoint( local, trace, worldOrigin, to, CONTENTS_SOLID, NULL );
 		worldOrigin = trace.endpos;
 		if ( trace.fraction == 1.0f ) {
-			worldAxis = ( angles + spin * MS2SEC( now - startTime ) ).ToMat3( );
+			const float age			= MS2SEC( now - startTime );
+			idAngles	orientation = angles + spin * age;
+			if ( outcastDebris ) {
+				orientation.roll += jkx::GravityOffset( -jkx::objectGravityMP, age );
+			}
+			worldAxis = orientation.ToMat3( );
 		} else if ( jkx::NoDrop( *local, worldOrigin ) ) {
 			PostEventMS( &EV_Remove, 0 );
 			return;
 		} else {
-			BounceSound( worldOrigin );
+			if ( outcastDebris ) {
+				// Unlike material chunks, debrissound plays on each contact,
+				// at the trajectory base before the reflection updates it.
+				PlayChunkSound( sounds[ 0 ], origin );
+			} else {
+				BounceSound( worldOrigin );
+			}
 			const int previous = Max( timeBase, gameLocal.previousTime );
 			const int hit	   = previous + int( ( now - previous ) * trace.fraction );
 			worldVelocity	   = jkx::GravityDelta( worldVelocity, gravity, MS2SEC( hit - timeBase ) );

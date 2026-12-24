@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NPCPain.h"
+#include "../gamesys/ShieldShell.h"
 #include "../mp/Enhancement.h"
 #include "../mp/FlightState.h"
 #include "../jk3mp/ai/FollowRoute.h"
@@ -77,6 +78,7 @@ public:
 	bool JediParryingJK3MP( ) const;
 	void RecordParryJK3MP( const idVec3 &point, bool counter = true );
 	void JediKillJK3MP( idActor &victim );
+	bool JediDodgeEvasionJK3MP( const idVec3 &point );
 	bool BlockDisruptorJK3MP( const idVec3 &point, const idVec3 &normal );
 	bool JediCanBlockJK3MP( const idVec3 &point, int strength ) const;
 
@@ -144,6 +146,8 @@ public:
 	void UseNPC( idEntity *activator );
 	void UseResponse( idEntity *user, bool useWhenDone );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;
+	void ShieldHit( int absorbed, const idVec3 &direction, int location, idEntity *inflictor, const idDict &damageDef );
+	void Hide( ) override;
 	void SaberDamage( idActor &owner, const idVec3 &direction, const char *damageDef, float scale, int location,
 					  jkx::hitLoc_t region );
 
@@ -255,8 +259,12 @@ protected:
 		EVENT_RANCOR_SHAKE,
 		EVENT_DISINTEGRATE,
 		EVENT_VEHICLE_DROID,
-		EVENT_BATON_SHOCK
+		EVENT_BATON_SHOCK,
+		EVENT_NPC_SHIELD_HIT
 	};
+
+	jkx::shieldShell_t shieldShell;
+	void PresentShield( );
 
 	int lockAnimJK3MP  = 0;
 	int lockFromJK3MP  = 0;

@@ -146,7 +146,30 @@ static bool ExportRotors( const entityView_t &entities, const char *base, const 
 	return !chunks || ExportChunkBank( base, root, name, assets, held, work, output, owned, true );
 }
 
-static bool ExportCampaignChunks( const char *base, const char *scene, assetSet_t &assets,
+// All three users load these meshes without a baked owner transform.
+// Preserve the physical MD3 hierarchy in the generated LWO path.
+static bool ExportChunkMesh( const char *base, const char *path, assetSet_t &assets, uint64_t held, uint64_t &work,
+							 uint64_t &output, idList<idStr> &owned, idStr &name ) {
+	char			 source[ 512 ];
+	assetReference_t ref;
+	name.Clear( );
+	if ( !archiveView_t::Normalize( path, source ) || idStr::Icmpn( source, "models/", 7 ) ||
+		 !idStr::CheckExtension( source, ".md3" ) || !assets.Find( source, ref ) ) {
+		return true;
+	}
+	name = StaticModelPath( source, idVec3( 1, 1, 1 ) );
+	if ( owned.FindIndex( name ) >= 0 ) {
+		return true;
+	}
+	mapScriptRunner_t pose = { };
+	for ( float &factor : pose.placedScale ) {
+		factor = 1;
+	}
+	const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+	return ExportStaticMd3( base, source, NULL, &owned, NULL, &placed, true );
+}
+
+static bool ExportCampaignChunks( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
 								  const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues, uint64_t held,
 								  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	const idStr name   = idStr( outputNamespace.assets ) + "_" + scene + "_chunks";
@@ -154,12 +177,121 @@ static bool ExportCampaignChunks( const char *base, const char *scene, assetSet_
 	bool		needed = false;
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		const mapScriptRunner_t &runner = campaign.entries[ i ];
-		if ( runner.campaignBrush && !runner.breakableGlass ) {
-			if ( !RotorCue( cues, runner.sourceEntity, "def_chunks", name ) ) {
+		if ( !idStr::Icmp( runner.sourceModelClass, "misc_model_breakable" ) ) {
+			// SP_misc_model_breakable defaults to MAT_NONE. Its optional
+			// _c1 sibling is independent of the _d1 and _u1 replacements.
+			float material;
+			bool  found;
+			if ( !entities.Scalar( runner.sourceEntity, "material", material, found ) ) {
 				return false;
 			}
-			needed = true;
+			if ( !found || material == 8 || material < 0 || material >= 16 ) {
+				continue;
+			}
+			float health;
+			if ( !entities.Scalar( runner.sourceEntity, "health", health, found ) ) {
+				return false;
+			}
+			if ( found && health != 0 && runner.placedSource[ 0 ] ) {
+				idStr sibling = runner.placedSource;
+				sibling.StripFileExtension( );
+				sibling += "_c1.md3";
+				idStr mesh;
+				if ( !ExportChunkMesh( base, sibling, assets, held, work, output, owned, mesh ) ||
+					 ( !mesh.IsEmpty( ) && !RotorCue( cues, runner.sourceEntity, "model_chunk", mesh ) ) ) {
+					return false;
+				}
+			}
+		} else if ( !runner.campaignBrush || runner.breakableGlass ) {
+			continue;
 		}
+		if ( !RotorCue( cues, runner.sourceEntity, "def_chunks", name ) ) {
+			return false;
+		}
+		needed = true;
 	}
 	return !needed || ExportChunkBank( base, root, name, assets, held, work, output, owned, false );
+}
+
+static bool ExportDebrisJK2MP( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
+							   const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues, uint64_t held,
+							   uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const idStr root = idStr( outputNamespace.assets ) + "/" + scene + "_debris";
+	idStr		definitions;
+	idStr		sounds;
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+		const mapScriptRunner_t &runner = campaign.entries[ i ];
+		if ( !runner.siegeBrush ) {
+			continue;
+		}
+		const int entity = runner.sourceEntity;
+		char	  model[ 512 ];
+		char	  sample[ 512 ];
+		if ( !entities.CopyAssetPath( entity, "debrismodel", model, sizeof( model ) ) ||
+			 !entities.CopyAssetPath( entity, "debrissound", sample, sizeof( sample ) ) ) {
+			return false;
+		}
+		// SP_func_breakable uses strcmp. Unknown case-sensitive names
+		// address a specific custom model, not a built-in debris family.
+		idStr kind = entities.Find( entity, "debrismodel" ) ? model : "rock";
+		if ( kind == "none" ) {
+			continue;
+		}
+		// CG_EntityEvent passes DEBRIS_SPECIALCASE_ROCK to CG_CreateDebris
+		// when a positive custom model index could not be resolved.
+		if ( kind != "glass" && kind != "wood" && kind != "chunks" && kind != "rock" ) {
+			assetReference_t custom;
+			if ( !assets.Find( kind, custom ) ) {
+				common->Warning( "jkxQ3Convert: unresolved debris model %s on brush %d", kind.c_str( ), entity );
+				kind = "rock";
+			}
+		}
+		const int	choices = kind == "glass" || kind == "chunks" ? 6 : kind == "wood" || kind == "rock" ? 3 : 1;
+		const idStr name	= idStr( outputNamespace.assets ) + "_" + scene + va( "_debris_%d", entity );
+		idStr		fields;
+		for ( int slot = 1; slot <= choices; ++slot ) {
+			idStr source = kind;
+			if ( kind == "rock" ) {
+				const char *const sizes[] = { "small", "med", "big" };
+				source					  = va( "models/chunks/rock/rock_%s.md3", sizes[ slot - 1 ] );
+			} else if ( kind == "glass" ) {
+				source = va( "models/chunks/glass/glchunks_%d.md3", slot );
+			} else if ( choices > 1 ) {
+				source = va( "models/chunks/generic/%s_%d.md3", kind.c_str( ), slot );
+			}
+			idStr mesh;
+			if ( !ExportChunkMesh( base, source, assets, held + definitions.Length( ) + sounds.Length( ), work, output,
+								   owned, mesh ) ) {
+				return false;
+			}
+			if ( mesh.IsEmpty( ) ) {
+				common->Warning( "jkxQ3Convert: missing debris model %s on brush %d", source.c_str( ), entity );
+				continue;
+			}
+			fields += va( "\"model_debris_%d\" \"%s\"\n", slot, mesh.c_str( ) );
+		}
+		if ( fields.IsEmpty( ) ) {
+			continue;
+		}
+		if ( sample[ 0 ] ) {
+			const idStr		 key = root + va( "_%d", entity );
+			assetReference_t ref;
+			if ( !ResolveIcarusSound( assets, sample, ref ) ) {
+				common->Warning( "jkxQ3Convert: missing debris sound %s on brush %d", sample, entity );
+			} else {
+				if ( !TurretSound( assets, key, sample, false, sounds, work, output, owned ) ) {
+					return false;
+				}
+				fields += "\"snd_debris\" \"sound/" + key + "\"\n";
+			}
+		}
+		definitions += "entityDef " + name + "\n{\n" + va( "\"debris_models\" \"%d\"\n", choices ) + fields + "}\n";
+		if ( !RotorCue( cues, entity, "def_chunks", name ) ) {
+			return false;
+		}
+	}
+	return ( sounds.IsEmpty( ) ||
+			 PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned ) ) &&
+		   ( definitions.IsEmpty( ) ||
+			 PublishSceneMedia( "def/" + root + ".def", definitions.c_str( ), definitions.Length( ), output, owned ) );
 }

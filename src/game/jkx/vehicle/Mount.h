@@ -103,7 +103,8 @@ private:
 	int			   exhaustHandle = -1;
 	void StopExhaust( );
 	void UpdateExhaust( );
-	bool VehiclePulse( const char *tag, const char *effect, bool surface = false );
+	bool VehiclePulse( const char *tag, const char *effect, bool surface = false, idVec3 *point = NULL,
+					   idVec3 *normal = NULL );
 	void UpdateSpeederEffectsJK3SP( );
 	void UpdateEffectsJK3MP( );
 	int nextVehicleFX = 0;

@@ -13857,9 +13857,11 @@ if ( !liquidTracer && !line ) {
 				}
 				// Skip unrelated duelists before dodge or defense. Both
 				// rifle modes spend a trace without a beam on that leg.
-				if ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
-					 ( jkx::DuelIgnoresShotMP( *ent, owner ) ||
-					   static_cast<jkxMultiplayerPlayer *>( ent )->JediDodgeEvasionMP( tr.endpos ) ) ) {
+				if ( ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
+					   ( jkx::DuelIgnoresShotMP( *ent, owner ) ||
+						 static_cast<jkxMultiplayerPlayer *>( ent )->JediDodgeEvasionMP( tr.endpos ) ) ) ||
+					 ( variant == jkx::gameVariant_t::JK3MP && ent->IsType( jkxNPC::Type ) &&
+					   static_cast<jkxNPC *>( ent )->JediDodgeEvasionJK3MP( tr.endpos ) ) ) {
 					if ( ++traces >= traceLimit ) {
 						goto hitScanDone;
 					}
