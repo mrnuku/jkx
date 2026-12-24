@@ -4851,3 +4851,7 @@ The server-only weather finding above omitted the independent Academy arena clie
 ## X0 item feedback
 
 - `world.use-trace` — Academy TryUse keeps the successful dispenser timer local to the thrower. Server contact tries players before nearby damaged Academy walkers, checks origin reach and instance, then caps repair at maximum health. Check a full mount and a damaged mount with the same pack.
+
+## X1 effect scheduling
+
+InitBBrush uses packed light in both campaign g_breakable.cpp paths and Academy MP g_mover.c. Outcast MP keeps InitMover only. WriteMoverLight binds at the breakable origin. SP removes the bound light when Event_DieGo retires its owner. Academy MP keeps the marker and hides the light after 50 ms, with a client shutdown on receipt of the broken flag. Check a late join and the intact brush. The unrotated render midpoint for sound is independent of that light. Existing maps retain clip-center fallback until reconversion.

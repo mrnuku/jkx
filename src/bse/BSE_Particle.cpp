@@ -483,6 +483,27 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 		pt->mpDeathTint->HandleRelativeParms(mTintEnv.GetEnd(), mTintEnv.GetStart(), 3);
 	}
 
+	if ( pt->mRGBCurve.flags >= 0 || pt->mPairedTint ) {
+		idRandom2 random( rvRandom::GetSeed( ) );
+		if ( pt->mRGBCurve.flags >= 0 ) {
+			mRGBParameter = pt->mRGBCurve.Sample( random.RandomFloat( ) );
+		}
+		if ( pt->mPairedTint ) {
+			// FX_RGB_COMPONENT_INTERP chooses one fraction for both RGB
+			// endpoints. Leave native point and constant domains intact.
+			const float fractionRGB = random.RandomFloat( );
+			for ( int i = 0; i < 2; ++i ) {
+				const rvParticleParms *domain = i ? pt->mpDeathTint : pt->mpSpawnTint;
+				if ( domain && ( domain->mSpawnType == SPF_BOX_3 || domain->mSpawnType == SPF_LINEAR_3 ) ) {
+					openq4::bse::SampleTint( i ? mTintEnv.GetEnd( ) : mTintEnv.GetStart( ),
+											 domain->GetMins( ).ToFloatPtr( ), domain->GetMaxs( ).ToFloatPtr( ),
+											 fractionRGB );
+				}
+			}
+		}
+		mCurveSeed = random.GetSeed( );
+	}
+
 	if (pt->mpSpawnFade) {
 		pt->mpSpawnFade->Spawn(mFadeEnv.GetStart(), *pt->mpSpawnFade, NULL, NULL);
 	}
@@ -1173,6 +1194,19 @@ void rvDecalParticle::GetSpawnInfo(idVec4& tint, idVec3& size, idVec3& rotate) {
 // ---------------------------------------------------------------------------
 //  per-type render
 // ---------------------------------------------------------------------------
+void rvParticle::EvaluateRGB( const rvParticleTemplate *pt, float evalTime, float rgbScale, idVec4 &color ) {
+	if ( pt->mRGBCurve.flags >= 0 ) {
+		const float weight	   = pt->mRGBCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mRGBParameter );
+		const bool	clampFirst = ( pt->mRGBCurve.flags & openq4::bse::SpriteCurve::CLAMP_BEFORE_FADE ) != 0;
+		openq4::bse::SpriteRGB( mTintEnv.GetStart( ), mTintEnv.GetEnd( ), weight, rgbScale,
+								GetAdditive( ) ? color[ 3 ] : 1.0f, clampFirst, color.ToFloatPtr( ) );
+		if ( GetAdditive( ) ) {
+			// HandleTint still applies the effect tint, override and brightness.
+			color[ 3 ] = 1.0f;
+		}
+	}
+}
+
 bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const idMat3& view, srfTriangles_t* tri, float time, float override, const idVec3* preEvaluatedPos) {
 	if (!effect || !pt || !tri) {
 		return false;
@@ -1200,7 +1234,8 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 	pt->mpSizeEnvelope->Evaluate(mSizeEnv, evalTime, mOneOverDuration, size);
 	float sizeScale	 = 1.0f;
 	float alphaScale = 1.0f;
-	if ( pt->mSizeCurve.Randomized( ) || pt->mAlphaCurve.Randomized( ) ) {
+	float rgbScale	 = 1.0f;
+	if ( pt->mSizeCurve.Randomized( ) || pt->mAlphaCurve.Randomized( ) || pt->mRGBCurve.Randomized( ) ) {
 		idRandom2 random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
 		if ( pt->mSizeCurve.Randomized( ) ) {
 			sizeScale = random.RandomFloat( );
@@ -1208,11 +1243,15 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 		if ( pt->mAlphaCurve.Randomized( ) ) {
 			alphaScale = random.RandomFloat( );
 		}
+		if ( pt->mRGBCurve.Randomized( ) ) {
+			rgbScale = random.RandomFloat( );
+		}
 	}
 	if ( pt->mAlphaCurve.flags >= 0 ) {
 		const float weight = pt->mAlphaCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mAlphaParameter );
 		color[ 3 ]		   = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ), weight, alphaScale );
 	}
+	EvaluateRGB( pt, evalTime, rgbScale, color );
 	if ( pt->mSizeCurve.flags >= 0 ) {
 		const float weight =
 			sizeScale * pt->mSizeCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mSizeParameter );
@@ -1276,6 +1315,14 @@ bool rvLineParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const i
 	idVec4 color;
 	EvaluateTint(pt->mpTintEnvelope, pt->mpFadeEnvelope, evalTime, mOneOverDuration, color);
 
+	if ( pt->mRGBCurve.flags >= 0 ) {
+		float rgbScale = 1.0f;
+		if ( pt->mRGBCurve.Randomized( ) ) {
+			idRandom2 random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
+			rgbScale = random.RandomFloat( );
+		}
+		EvaluateRGB( pt, evalTime, rgbScale, color );
+	}
 	float width = 1.0f;
 	pt->mpSizeEnvelope->Evaluate(mSizeEnv, evalTime, mOneOverDuration, &width);
 

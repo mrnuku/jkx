@@ -4432,6 +4432,13 @@ idEntity::GetPhysicsToSoundTransform
 ================
 */
 bool idEntity::GetPhysicsToSoundTransform( idVec3 &origin, idMat3 &axis ) {
+	// All four Raven paths add the inline model midpoint to lerpOrigin.
+	// Rotating the offset with the brush would move the loop off its source.
+	if ( spawnArgs.FindKey( "q3_sound_midpoint" ) && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		origin = spawnArgs.GetVector( "q3_sound_midpoint" );
+		axis.Identity( );
+		return true;
+	}
 	// by default play the sound at the center of the bounding box of the first clip model
 	if ( GetPhysics()->GetNumClipModels() > 0 ) {
 		origin = GetPhysics()->GetBounds().GetCenter();
@@ -7600,6 +7607,10 @@ bool idEntity::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 			clientEffect = new rvClientEffect( effect );
 			RV_POP_HEAP();
 
+			if ( !clientEffect || clientEffect->entityNumber == -1 ) {
+				delete clientEffect;
+				return true;
+			}
 			clientEffect->SetOrigin( vec3_origin );
 			clientEffect->SetAxis( mat3_identity );
 			clientEffect->Bind( this, jointHandle );
@@ -7647,6 +7658,10 @@ bool idEntity::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 			clientEffect = new rvClientEffect( effect );
 			RV_POP_HEAP();
 
+			if ( !clientEffect || clientEffect->entityNumber == -1 ) {
+				delete clientEffect;
+				return true;
+			}
 			clientEffect->SetOrigin ( origin );
 			clientEffect->SetAxis ( quat.ToMat3() );
 			clientEffect->Bind ( this );

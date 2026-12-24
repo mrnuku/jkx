@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "Howler.h"
 #include "BoltPolicy.h"
+#include "EffectLoop.inl"
 #include "../../sp/ai/HowlerPolicy.h"
 #include "../../ai/AlertEvents.h"
 #include "../../combat/BoltRange.h"
@@ -66,11 +67,16 @@ void jkxHowler::SpeakHowler( ) {
 	spawnArgs.SetInt( "speaking", now + delay );
 }
 
-void jkxHowler::StopHowl( ) {
-	if ( spawnArgs.GetInt( "sonicEnd" ) ) {
-		StopEffect( "fx_sonic" );
-		spawnArgs.Delete( "sonicEnd" );
+bool jkxHowler::SonicPulse( ) {
+	if ( !jkx::BoltPulseJK3SP( spawnArgs, "sonicEnd", "sonicNext", 300 ) ) {
+		return false;
 	}
+	const jointHandle_t tongue = animator.GetJointHandle( "Tongue01" );
+	return tongue != INVALID_JOINT && PlayEffect( "fx_sonic", tongue, false ) != NULL;
+}
+
+void jkxHowler::StopHowl( ) {
+	jkx::StopBoltLoopJK3SP( spawnArgs, "sonicEnd", "sonicNext" );
 	if ( spawnArgs.GetBool( "howling" ) ) {
 		StopSound( SND_CHANNEL_VOICE, false );
 		spawnArgs.SetBool( "howling", false );
@@ -95,18 +101,24 @@ void jkxHowler::Think( ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
 	}
-	const int end = spawnArgs.GetInt( "sonicEnd" );
-	if ( end && gameLocal.time >= end ) {
-		StopEffect( "fx_sonic" );
-		spawnArgs.Delete( "sonicEnd" );
+	if ( !sonicInitialized ) {
+		jkx::RestoreBoltLoopJK3SP( spawnArgs, "sonicEnd", "sonicNext" );
+		sonicInitialized = true;
 	}
-	if ( spawnArgs.GetBool( "howling" ) && ( health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
-											 gameLocal.time >= spawnArgs.GetInt( "attackEnd" ) ) ) {
+	if ( ( spawnArgs.GetBool( "howling" ) || spawnArgs.GetInt( "sonicEnd" ) ) &&
+		 ( health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ) ) {
 		// The death state has already replaced the voice channel.
 		if ( health <= 0 ) {
 			spawnArgs.SetBool( "howling", false );
 		}
 		StopHowl( );
+	} else if ( spawnArgs.GetInt( "sonicEnd" ) ) {
+		// Finishing the gesture does not cancel the 4750 ms sonic
+		// effect. Pain cancels future pulses, not particles already born.
+		SonicPulse( );
+	}
+	if ( spawnArgs.GetBool( "howling" ) && gameLocal.time >= spawnArgs.GetInt( "attackEnd" ) ) {
+		spawnArgs.SetBool( "howling", false );
 	}
 	jkxNPC::Think( );
 }
@@ -126,9 +138,9 @@ void jkxHowler::Howl( ) {
 	const idVec3 origin = jkx::OutcastActorOrigin( *this );
 	jkx::AddAlertEvent( *this, origin, 512, jkx::alertLevel_t::DANGER, jkx::alertType_t::SOUND );
 	if ( !spawnArgs.GetBool( "howling" ) ) {
-		const jointHandle_t tongue = animator.GetJointHandle( "Tongue01" );
-		const bool			fx	   = tongue != INVALID_JOINT && PlayEffect( "fx_sonic", tongue, true ) != NULL;
 		spawnArgs.SetInt( "sonicEnd", gameLocal.time + 4750 );
+		spawnArgs.Delete( "sonicNext" );
+		const bool fx	  = SonicPulse( );
 		int		   length = 0;
 		const bool sound  = StartSound( "snd_howl", SND_CHANNEL_VOICE, 0, false, &length );
 		if ( DebugActions( ) ) {

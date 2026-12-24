@@ -110,6 +110,22 @@ void jkxSiegeBrush::SetBroken( ) {
 	GetPhysics( )->SetContents( 0 );
 	GetPhysics( )->DisableClip( );
 	Hide( );
+	// funcBBrushDieGo frees the brush after 50 ms. The replicated brush
+	// stays as a hidden marker, so retire its constant light explicitly.
+	if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		for ( idEntity *part = GetNextTeamEntity( ); part && part->IsBoundTo( this );
+			  part			 = part->GetNextTeamEntity( ) ) {
+			if ( part->GetBindMaster( ) == this && part->IsType( idLight::Type ) &&
+				 part->spawnArgs.GetBool( "q3_mover_light" ) ) {
+				if ( gameLocal.isClient ) {
+					// The first snapshot may already show a broken brush.
+					static_cast<idLight *>( part )->Off( );
+				} else {
+					part->PostEventMS( &EV_Hide, 50 );
+				}
+			}
+		}
+	}
 }
 
 void jkxSiegeBrush::Event_DieGo( idEntity *attacker ) {

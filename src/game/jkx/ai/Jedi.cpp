@@ -3,6 +3,7 @@
 #include "../movement/Gait.h"
 #include "../gamesys/Animation.h"
 #include "../jk3sp/Character.h"
+#include "../jk3sp/ai/EffectLoop.inl"
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/Door.h"
 #include "../sp/Roll.h"
@@ -842,6 +843,9 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 		}
 	}
 	tactic = static_cast<phase_t>( savedPhase );
+	if ( AcademyBehavior( ) ) {
+		jkx::RestoreBoltLoopJK3SP( spawnArgs, "scepterBeamEnd", "scepterBeamNext" );
+	}
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "waitingForTwins" ) && gameLocal.time >= phaseEnd &&
 		 animator.ModelDef( ) ) {
 		// Restore the exact pose without drawing another random animation.

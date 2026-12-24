@@ -1448,8 +1448,14 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
-		} else if ( mType == PTYPE_SPRITE && ( !token.Icmp( "ravenAlphaCurve" ) || !token.Icmp( "ravenSizeCurve" ) ) ) {
-			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" ) ? mAlphaCurve : mSizeCurve;
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE ) && !token.Icmp( "ravenPairedTint" ) ) {
+			mPairedTint = true;
+		} else if ( ( mType == PTYPE_SPRITE &&
+					  ( !token.Icmp( "ravenAlphaCurve" ) || !token.Icmp( "ravenSizeCurve" ) ) ) ||
+					( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE ) && !token.Icmp( "ravenRGBCurve" ) ) ) {
+			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" ) ? mAlphaCurve
+											  : !token.Icmp( "ravenRGBCurve" ) ? mRGBCurve
+																			   : mSizeCurve;
 			if ( !src->ReadToken( &token ) || token.type != TT_NUMBER || !( token.subtype & TT_INTEGER ) ||
 				 token.Length( ) > 2 ) {
 				return false;
@@ -1457,7 +1463,7 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			curve.flags	  = token.GetIntValue( );
 			curve.minimum = src->ParseFloat( );
 			curve.maximum = src->ParseFloat( );
-			if ( !curve.Valid( ) ) {
+			if ( !curve.Valid( &curve == &mRGBCurve ) ) {
 				return false;
 			}
 		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenRotationDelta" ) ) {
@@ -1944,6 +1950,8 @@ void rvParticleTemplate::Init(void)
 	v1->mType = 0;
 	v1->mAlphaCurve = openq4::bse::SpriteCurve( );
 	v1->mSizeCurve	= openq4::bse::SpriteCurve( );
+	v1->mPairedTint = false;
+	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
 	v1->mRotationNearSquared = 0.0f;
 	v1->mRotationDecay		 = false;
@@ -2280,7 +2288,8 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		 mModel != a.mModel || mEntityDefName != a.mEntityDefName || mGravity != a.mGravity ||
 		 mDuration != a.mDuration || mCentre != a.mCentre || mTiling != a.mTiling || mBounce != a.mBounce ||
 		 mPhysicsDistance != a.mPhysicsDistance || mWindDeviationAngle != a.mWindDeviationAngle ||
-		 mAlphaCurve != a.mAlphaCurve || mSizeCurve != a.mSizeCurve || mRotationDelta != a.mRotationDelta ||
+		 mAlphaCurve != a.mAlphaCurve || mSizeCurve != a.mSizeCurve || mRGBCurve != a.mRGBCurve ||
+		 mPairedTint != a.mPairedTint || mRotationDelta != a.mRotationDelta ||
 		 mRotationNearSquared != a.mRotationNearSquared || mRotationDecay != a.mRotationDecay ||
 		 mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount || mTrailRepeat != a.mTrailRepeat ||
 		 mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms || mNumFrames != a.mNumFrames ||
