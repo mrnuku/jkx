@@ -1369,7 +1369,7 @@ void placeThrowPlatform(vector offset) {
 // From the settled Kyle stance the first sweep crosses SG above the
 // left arm, then the torso. Offset the second sweep to graze only SG.
 void mixedThrowPosition() { placeThrowPlatform('-84 0 -23'); }
-void grazingThrowPosition() { placeThrowPlatform('-94 -41 -25'); }
+void grazingThrowPosition() { placeThrowPlatform('-96 -36 -25'); }
 void leaveThrowPosition() {
     $player1.setOrigin('800 -1220 -31.75');
     $throw_step.remove();
@@ -1386,7 +1386,9 @@ void measureMechBoots() {
     }
 }
 """
-        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all",
+        # Keep the player out of Galak's stealth scan. A reflected repeater
+        # bolt would damage the exposed suit between the two health probes.
+        commands = ["devmap jk2/pit", "com_fixedTic 1", "wait 90", "remove tavion", "give all", "notarget",
                     "testWeaponScope weapon_saber", "set d_saberBattleLog 1", "wait 80",
                     "testMission call deflect_galak_mech", "wait 20", "testMission call measureMechBoots",
                     "testMission call reportGalak", "wait 4", "saveGame galak_shield_fixture", "wait 4",
@@ -1514,6 +1516,7 @@ void prepareTravel() {
         for trial, expected in (("original", [999, 999]), ("restored", [999, 999]), ("broken", [973, 972])):
             case = text.split(f"GALAK_RECHARGE_{trial} ", 1)[1].split("GALAK_RECHARGE_END ", 1)[0]
             health = list(map(int, re.findall(r"^GALAK_HEALTH (\d+)", case, re.M)))
+            assert "PLAYER_BOLT_REFLECT" not in case, "unexpected return fire during recharge"
             print(f"Galak recharge {trial}: {health}")
             assert health == expected, (trial, health)
         case = text.split("GALAK_ANTENNA ", 1)[1].split("GALAK_ANTENNA_END ", 1)[0]
