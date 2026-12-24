@@ -46,12 +46,13 @@ static void RegisterSceneMedia( gameVariant_t variant ) {
 			declManager->FindMaterial( entry->GetValue( ), false );
 		}
 	}
-	const idDict *layout = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_hud_media", false );
-	if ( layout ) {
-		gameLocal.CacheDictionaryMedia( layout );
+	const idDict *media = gameLocal.FindEntityDefDict( academy ? "academy_hud_media" : "classic_hud_media", false );
+	if ( media ) {
+		gameLocal.CacheDictionaryMedia( media );
 	}
 	if ( academy ) {
 		declManager->FindMaterial( "jk3/body/protect", false );
+		const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
 		if ( layout ) {
 			const idKeyValue *entry = NULL;
 			while ( ( entry = layout->MatchPrefix( "pic_", entry ) ) != NULL ) {
@@ -77,9 +78,16 @@ static void RegisterArenaMedia( gameVariant_t variant ) {
 		}
 	}
 	declManager->FindSound( va( "sound/%s/interface/talk", title ), false );
-	const char *const icons[] = { "net", "lag", "chat_icon", "team_red", "team_blue" };
+	const char *const icons[] = { "net", "lag", "chat_icon", "team_red", "team_blue", "menu_buttonback" };
 	for ( const char *icon : icons ) {
 		declManager->FindMaterial( va( "%s/classic/%s", title, icon ), false );
+	}
+	// UI_InitForceShaders uses the filled star for both zero-cost states.
+	for ( int cost = 0; cost <= 8; ++cost ) {
+		declManager->FindMaterial( va( "%s/classic/forcestar%d", title, cost ), false );
+		if ( cost ) {
+			declManager->FindMaterial( va( "%s/classic/forcecircle%d", title, cost ), false );
+		}
 	}
 	if ( academy ) {
 		declManager->FindMaterial( "jk3/classic/vchat_icon", false );

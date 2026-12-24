@@ -85,6 +85,14 @@ def verify_impairment(sample, captures):
 def verify(name, data, host, arena, folder, captures):
     if "Vulkan: created swapchain 1280x720" not in data:
         raise RuntimeError("Missing Vulkan 720p swapchain")
+    # First draw and reconnect must use the declarations registered at
+    # level load. A disk image cache hit can still hide a late declaration.
+    late = re.findall(r"Loading non pre-cached material decl "
+                      r"(jk2/crosshairs/crosshair\w+|jk2/classic/(?:digit\d|(?:ammo|force)_tick\d)|"
+                      r"jk[23]/classic/(?:force(?:star|circle)\d|menu_buttonback)|"
+                      r"jk3/classic/(?:small_shield|t_(?:zero|one|two|three|four|five|six|seven|eight|nine)))\b", data)
+    if late:
+        raise RuntimeError(f"Late Classic HUD registration {sorted(set(late))}")
     if data.count(f"Map: {arena}\n") < 2 or f"LightGrid setup for maps/{arena} used packed data" not in data:
         raise RuntimeError("Expected initial and reconnect map loads with packed lighting")
     if host.count("client 2 connected.") != 2 or "client 2 disconnected." not in host:
