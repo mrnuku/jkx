@@ -25,6 +25,20 @@ class SharingTests(unittest.TestCase):
     def review(self, variants, number=1):
         sharing.review(self.data, self.report, self.links[0]["id"], number, variants, "Gate", "file.md#gate")
 
+    def test_live_view_shares_history_but_isolates_active_targets(self):
+        self.review(["jk2sp", "jk3sp"])
+        link = self.links[0]
+        link["history"] = [{"notes": "original evidence"}]
+        original = link["jkx"][0]
+        current = dict(original["descriptor"], line=6)
+        self.report["results"][link["id"]] = [dict(status="modified", current=current, changed=["guards"])]
+        view = blocks.effective(self.data, self.report)["responsibilities"][0]["blockMap"][0]
+        self.assertIs(view["history"], link["history"])
+        self.assertEqual(view["jkx"][0]["sharing"], "pending")
+        self.assertEqual(view["jkx"][0]["descriptor"]["line"], 6)
+        self.assertEqual(original["sharing"]["variants"], ["jk2sp", "jk3sp"])
+        self.assertEqual(original["descriptor"]["line"], 4)
+
     def test_inactive_evidence_survives_multiple_stale_callers(self):
         row = self.parent["variants"]["jk3mp"]
         row.update(status={"rule": "inactive"}, reconciliation={

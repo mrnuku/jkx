@@ -342,11 +342,27 @@ def check(register, index):
 
 
 def effective(register, report):
-    copy = deepcopy(register)
+    """Build the read-only dashboard view without duplicating historical evidence."""
+    # Live reconciliation replaces axis values, sharing and descriptors. Give
+    # those slots private owners. Copying all prior call chains here can exceed
+    # available RAM before the first dashboard row is rendered.
+    copy = dict(register, responsibilities=[])
+    for source in register["responsibilities"]:
+        parent = dict(source, variants=dict(source["variants"]))
+        if "blockMap" in source:
+            parent["blockMap"] = [dict(link, jkx=[dict(target) for target in link["jkx"]])
+                                  for link in source["blockMap"]]
+        copy["responsibilities"].append(parent)
     rows = {r["id"]: r for r in copy["responsibilities"]}
     inactive_reviews = {}
+    masked = set()
     for impact in report["affected"]:
-        row = rows[impact["id"]]["variants"][impact["variant"]]
+        key = impact["id"], impact["variant"]
+        variants = rows[key[0]]["variants"]
+        row = variants[key[1]]
+        if key not in masked:
+            row = variants[key[1]] = dict(row, reconciliation=dict(row["reconciliation"]))
+            masked.add(key)
         if "inactive" in row.get("status", {}).values():
             # Validate the stored evidence, even when the report masks a stale axis.
             inactive_reviews.setdefault((impact["id"], impact["variant"]), dict(row["reconciliation"]))
