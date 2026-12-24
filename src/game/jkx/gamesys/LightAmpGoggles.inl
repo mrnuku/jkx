@@ -192,11 +192,13 @@ void idPlayerView::DrawGoggles( ) {
 			renderSystem->SetColor4( .15f, .15f, .15f, 1 );
 			OpticPic( title, NULL, 50, 389, 161, 16 );
 		}
+		const float value = jkx::OpticPulse( pulse );
 		if ( power ) {
-			const float value = pulse * .5f + .5f;
-			renderSystem->SetColor4( value * value, 0, 0, 1 );
+			renderSystem->SetColor4( value, value, value, 1 );
 			OpticPic( title, "bincircle", 82, 94, 16, 16 );
 		}
+		// Both zoom.shader masks use rgbGen identity, independent of
+		// the circle and arrow colors left by each HUD drawing order.
 		renderSystem->SetColor( colorWhite );
 		OpticPic( title, "binmask", 0, 0, 640, 480 );
 		idRandom random( gameLocal.time ^ player->entityNumber );
@@ -229,18 +231,18 @@ void idPlayerView::DrawGoggles( ) {
 			if ( player->GetGameTitle( ) == jkx::GAME_JK2 ) {
 				OpticPic( title, "side_bit", 570, 140, 12, 160 );
 			}
-			const float value = pulse * .5f + .5f;
-			renderSystem->SetColor4( value * value, 0, 0, 1 );
-			OpticPic( title, "bincircle", 65, 94, 16, 16 );
 		}
 		renderSystem->SetColor4( .15f, .15f, .15f, 1 );
 		OpticPic( title, NULL, 236, 357, 164, 16 );
-		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "jk2/goggles/mask" ) );
 		if ( power ) {
 			renderSystem->SetColor4( red, charge * red, 0, .4f );
 			OpticPic( title, NULL, 247, 362.5f, charge * 143, 6 );
+			const float value = jkx::OpticPulse( pulse );
+			renderSystem->SetColor4( value, value, value, 1 );
+			OpticPic( title, "bincircle", 65, 94, 16, 16 );
 		}
+		renderSystem->SetColor( colorWhite );
+		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "jk2/goggles/mask" ) );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

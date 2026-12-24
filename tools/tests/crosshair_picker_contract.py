@@ -70,6 +70,14 @@ struct idKeyValue {
 // with the prefix (case-insensitive).
 struct idDict {
     std::vector<idKeyValue> args;
+    const idKeyValue *FindKey( const char *key ) const {
+        for ( const idKeyValue &entry : args ) {
+            if ( entry.GetKey().Icmp( key ) == 0 ) {
+                return &entry;
+            }
+        }
+        return NULL;
+    }
     void Set( const char *key, const char *value ) { args.push_back( idKeyValue{ key, value } ); }
     const idKeyValue *MatchPrefix( const char *prefix, const idKeyValue *lastMatch = NULL ) const {
         const size_t len = std::strlen( prefix );
@@ -132,6 +140,15 @@ int main() {
 
     // File names compare as the file system does, ignoring case.
     Expect( MainMenuFindCrosshair( dict, "GFX/GUIS/CROSSHAIRS/CROSSHAIR_Q3_6.TGA", 1 ), stock[14], "upper case, forward" );
+
+    idDict classic;
+    classic.Set( "crosshair_0", "a" );
+    classic.Set( "mtr_crosshair1", "stock" );
+    classic.Set( "crosshair_1", "b" );
+    Expect( MainMenuFindCrosshair( classic, "stock", 0 ), "a", "classic initial" );
+    Expect( MainMenuFindCrosshair( classic, "a", 1 ), "b", "classic forward" );
+    Expect( MainMenuFindCrosshair( classic, "b", 1 ), "a", "classic wrap" );
+    Expect( MainMenuFindCrosshair( classic, "a", -1 ), "b", "classic back" );
 
     // A def without the keys yields nothing to publish.
     idDict empty;
@@ -233,8 +250,7 @@ def check_session_menu() -> str:
         "HandleMainMenuCommands",
     )
 
-    prefix = 'static const char *MAINMENU_CROSSHAIR_PREFIX = "mtr_crosshair";'
-    require(source, prefix, SESSION_MENU)
+    prefix = extract(source, "static const char *MainMenuCrosshairPrefix( const idDict &dict )", SESSION_MENU)
     finder = extract(
         source,
         "static const idKeyValue *MainMenuFindCrosshair( const idDict &dict, const char *current, int step )",

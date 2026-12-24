@@ -284,13 +284,19 @@ void jkxEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	}
 	origin += seat->mDriverOffset * axis;
 	const idMat3 aim = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : GetPhysics( )->GetAxis( );
-	idMat3		 seatTag;
+	// CG_RunEmplacedWeapon keeps the backoff for a remote view, but
+	// only lifts the local operator above the seat.
+	const idActor *driver = seat->GetDriver( );
+	const bool	   remote = driver && driver->IsType( idPlayer::Type ) &&
+							static_cast<const idPlayer *>( driver )->GetPrivateCameraView( ) != NULL;
+	const float	   lift	  = remote ? 0.0f : 35.0f;
+	idMat3		   seatTag;
 	if ( spawnArgs.GetMatrix( "seat_axis", NULL, seatTag ) ) {
 		const idMat3 seatWorld = seatTag * axis;
-		origin -= seatWorld[ 1 ] * 20.0f + seatWorld[ 2 ] * 35.0f;
+		origin -= seatWorld[ 1 ] * 20.0f + seatWorld[ 2 ] * lift;
 	} else {
 		origin -= aim[ 0 ] * 20.0f;
-		origin += aim[ 2 ] * 35.0f;
+		origin += aim[ 2 ] * lift;
 	}
 	axis = aim;
 }

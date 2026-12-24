@@ -87,14 +87,17 @@ def fixture() -> tuple[str, str]:
                 commands.append(f"waitMsec {held + 32}")
             if weapon in ("e11", "bryar", "repeater", "flechette", "disruptor"):
                 commands.append(f'screenshot "screenshots/shared-npc-{weapon}-{mode}.tga"')
-            commands.append("waitMsec 1400")
+            # Keep the second request outside the launcher's refire and the grenade throw pose.
+            commands.append("waitMsec 3000" if weapon in ("rocket", "thermal") else "waitMsec 1400")
     commands += ["echo SHARED_NPC_DONE", "remove weapon_actor", "give all", "pm_thirdPerson 0"]
     for weapon in WEAPONS:
         for alternate in (False, True):
             mode = int(alternate)
+            # Finish the preceding DEMP2 or disruptor release and the weapon change before pressing fire.
+            ready = 2300 if not alternate and weapon in ("rocket", "thermal") else 800
             commands += [
                 f"echo SHARED_CASE_PLAYER_{weapon}_{mode}",
-                f"testWeaponScope weapon_{weapon}", "waitMsec 800",
+                f"testWeaponScope weapon_{weapon}", f"waitMsec {ready}",
             ]
             if weapon == "disruptor":
                 commands += (

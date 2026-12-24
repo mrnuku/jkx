@@ -18,7 +18,17 @@ void jkxWeapon::Spawn( ) {
 	SetState( "Raise", 0 );
 }
 
+int jkxWeapon::PresentedChargeStart( ) const {
+	// CG_AddPlayerWeapon reads the remote entity's charging state. Feeding
+	// that start into the local trigger would release another projectile.
+	if ( gameLocal.isMultiplayer && gameLocal.isClient && owner && !owner->IsLocalClient( ) ) {
+		return remoteChargeTime;
+	}
+	return weaponChargeTime;
+}
+
 void jkxWeapon::CleanupWeapon( ) {
+	remoteChargeTime = -1;
 	CancelTrigger( );
 }
 

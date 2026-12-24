@@ -7,7 +7,7 @@ public:
 	CLASS_PROTOTYPE( jkxWeaponBowcaster );
 
 	int ChargeStart( ) const override {
-		return weaponChargeTime;
+		return PresentedChargeStart( );
 	}
 
 	void CleanupWeapon( ) override;

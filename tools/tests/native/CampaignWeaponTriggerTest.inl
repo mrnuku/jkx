@@ -24,3 +24,8 @@ static_assert( !jkx::SuppressPunchJK3( false, true, true, false ) );
 static_assert( jkx::SuppressPunchJK3( true, false, true, false ) );
 static_assert( jkx::SuppressPunchJK3( false, true, false, true ) );
 static_assert( !jkx::SuppressPunchJK3( true, true, true, true ) );
+static_assert( jkx::HangReadyJK3SP( true, true, false, 200, 200 ) );
+static_assert( !jkx::HangReadyJK3SP( true, true, false, 201, 200 ) );
+static_assert( !jkx::HangReadyJK3SP( true, false, false, 0, 200 ) );
+static_assert( !jkx::HangReadyJK3SP( true, true, true, 0, 200 ) );
+static_assert( !jkx::HangReadyJK3SP( false, true, false, 0, 200 ) );

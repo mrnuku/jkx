@@ -1,4 +1,5 @@
 #pragma once
+#include "WeaponIdentity.h"
 
 namespace jkx {
 struct weaponMotion_t {
@@ -37,5 +38,61 @@ constexpr float ChargeShake( bool arena, int elapsed ) {
 
 constexpr float ChargeDiameter( float progress, float random, bool demp ) {
 	return 6.0f * ( progress + 0.5f * random ) * ( demp ? 1.75f : 1.0f );
+}
+
+// Each imported fire clip contains hand frames 1 through 6. The campaigns
+// recognize only the first four torso attacks. Both arenas also map throws.
+constexpr bool HandAttack( bool arena, bool academy, int attack, bool thermal ) {
+	return thermal ? arena
+				   : ( attack > 0 && ( attack <= 4 || ( arena && ( academy ? attack == 10 : attack <= 12 ) ) ) );
+}
+
+constexpr int RaiseHandFrame( bool arena, int index ) {
+	return index < 0 || index >= 4 ? 0 : ( arena ? 10 : 11 ) + index;
+}
+
+// Both arena releases lower the hand in 10 ms steps. Hold the last
+// frame briefly so the gun cannot flicker to idle between gestures.
+struct handHolster_t {
+	int frame = 0;
+	int until = 0;
+
+	constexpr int Update( int now, bool busy ) {
+		if ( !busy && now >= until ) {
+			frame = 0;
+			until = 0;
+		} else if ( frame < 6 ) {
+			frame = 6;
+			until = now + 10;
+		} else if ( frame < 10 && now > until ) {
+			++frame;
+			until = now + 10;
+		}
+		if ( busy && frame == 10 ) {
+			until = now + 100;
+		}
+		return frame;
+	}
+};
+
+struct dischargeShake_t {
+	float amplitude;
+	int	  duration;
+};
+
+// CG_FireWeapon. Academy replaces this block with a first-person kick.
+constexpr dischargeShake_t DischargeShakeJK2MP( weapon_t weapon, bool alternate, int held, bool high ) {
+	if ( ( alternate && ( weapon == weapon_t::WP_BRYAR_PISTOL || weapon == weapon_t::WP_DEMP2 ) ) ||
+		 ( !alternate && weapon == weapon_t::WP_BOWCASTER ) ) {
+		return { held < 200 ? 0.4f : held > 3000 ? 6.0f : held * 0.002f, 250 };
+	}
+	if ( weapon == weapon_t::WP_FLECHETTE && !alternate ) {
+		return { 1.5f, 250 };
+	}
+	if ( weapon == weapon_t::WP_ROCKET_LAUNCHER ||
+		 ( alternate && ( weapon == weapon_t::WP_REPEATER || weapon == weapon_t::WP_FLECHETTE ) ) ) {
+		return { high ? 3.0f : 2.0f, 350 };
+	}
+	return { };
 }
 }

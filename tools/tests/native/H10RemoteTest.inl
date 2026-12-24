@@ -50,4 +50,9 @@ constexpr bool WeaponPairTransitions( ) {
 }
 
 static_assert( WeaponPairTransitions( ) );
+static_assert( jkx::RemoteChargeMP( 0, 4, 4, true, 1, false ) == 0 );
+static_assert( jkx::RemoteChargeMP( 80, 4, 5, true, 1, false ) == -1 );
+static_assert( jkx::RemoteChargeMP( 80, 4, 4, false, 1, false ) == -1 );
+static_assert( jkx::RemoteChargeMP( 80, 4, 4, true, 0, false ) == -1 );
+static_assert( jkx::RemoteChargeMP( 80, 4, 4, true, 1, true ) == -1 );
 }

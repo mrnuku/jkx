@@ -2247,7 +2247,14 @@ void rvWeapon::Think ( void ) {
 		if ( OpenQ4_TurboWeaponReloadsDisabled() ) {
 			wsfl.reload = wsfl.netReload = wsfl.netEndReload = false;
 		}
+		// A charged release clears the trigger before the accepted shot is presented.
+		weaponPresentation.BeginFrame( ChargeStart( ) );
 		stateThread.Execute( );
+		if ( viewModel && viewAnimator && owner == gameLocal.GetLocalPlayer( ) &&
+			 owner->GetGameTitle( ) != jkx::TITLE_UNSET && !pm_thirdPerson.GetBool( ) ) {
+			weaponPresentation.PresentHand( *owner, *viewAnimator, status == WP_READY,
+											status == WP_RISING ? animDoneTime[ ANIMCHANNEL_ALL ] : -1 );
+		}
 	}
 
 	if ( viewModel ) {

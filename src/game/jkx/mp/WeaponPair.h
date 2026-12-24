@@ -2,6 +2,11 @@
 
 namespace jkx {
 
+// Follow changes the viewer, never the character owning the charge sprite.
+constexpr int RemoteChargeMP( int start, int slot, int current, bool sameLife, int health, bool spectator ) {
+	return slot == current && sameLife && health > 0 && !spectator ? start : -1;
+}
+
 // Entering play after spectating creates two new entities. SetSpawnId
 // leaves an old valid pointer intact when the new generation is pending.
 // Do not let UpdateWeapon attach either model to the preceding generation.

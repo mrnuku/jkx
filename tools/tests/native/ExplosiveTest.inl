@@ -30,3 +30,8 @@ static_assert( jkx::DeployedBlast( jkx::gameVariant_t::JK2SP, 1, true, 62, 41 ).
 static_assert( jkx::FlechetteBurstMP( jkx::flechetteEventMP_t::Fuse, false ).apply );
 static_assert( !jkx::FlechetteBurstMP( jkx::flechetteEventMP_t::Fuse, true ).apply );
 } // namespace
+
+static_assert( !jkx::LauncherLostTarget( jkx::gameVariant_t::JK3MP, true, false, true ) );
+static_assert( jkx::LauncherLostTarget( jkx::gameVariant_t::JK3MP, true, true, true ) );
+static_assert( jkx::LauncherLostTarget( jkx::gameVariant_t::JK3MP, false, false, true ) );
+static_assert( jkx::LauncherLostTarget( jkx::gameVariant_t::JK2MP, true, false, true ) );

@@ -29,6 +29,10 @@ public:
 		return weaponChargeTime;
 	}
 
+	void ReceiveCharge( int start ) {
+		remoteChargeTime = start;
+	}
+
 	void ReconcileCharge( int start, int commandTime ) {
 		if ( weaponChargeTime < 0 || commandTime < weaponChargeTime ) {
 			return;
@@ -41,6 +45,8 @@ public:
 	}
 
 protected:
+	int PresentedChargeStart( ) const;
+	int	 remoteChargeTime = -1;
 	bool alternateShot = false;
 	void PlayShot( bool altFire );
 	virtual void PresentRemoteShot( bool altFire );

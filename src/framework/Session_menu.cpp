@@ -2290,9 +2290,18 @@ g_crosshairCustom is set. The picker walks the mtr_crosshair keys of the
 multiplayer UI player def in file order, as the retail session menu did.
 ==============
 */
-static const char *MAINMENU_CROSSHAIR_PREFIX = "mtr_crosshair";
+static const char *MainMenuCrosshairPrefix( const idDict &dict ) {
+	return dict.FindKey( "crosshair_0" ) ? "crosshair_" : "mtr_crosshair";
+}
 
 static const idDict *MainMenuCrosshairDict( void ) {
+	if ( !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+		const idDeclEntityDef *choices = static_cast<const idDeclEntityDef *>(
+			declManager->FindType( DECL_ENTITYDEF, "jk2_crosshairs", false, true ) );
+		if ( choices && choices->dict.FindKey( "crosshair_0" ) ) {
+			return &choices->dict;
+		}
+	}
 	// Resolved without caching, as retail did, so parsing the def never
 	// precaches player media on the menu path. player_marine_mp lists the same
 	// twenty crosshairs.
@@ -2308,12 +2317,12 @@ static const idDict *MainMenuCrosshairDict( void ) {
 // value that names no entry, such as the cvar's default "0", resolves to the
 // first entry, or to the last one when stepping back.
 static const idKeyValue *MainMenuFindCrosshair( const idDict &dict, const char *current, int step ) {
-	const idKeyValue *first = dict.MatchPrefix( MAINMENU_CROSSHAIR_PREFIX );
+	const idKeyValue *first	   = dict.MatchPrefix( MainMenuCrosshairPrefix( dict ) );
 	const idKeyValue *last = NULL;
 	const idKeyValue *previous = NULL;
 	const idKeyValue *found = NULL;
 	const idKeyValue *next = NULL;
-	for ( const idKeyValue *kv = first; kv != NULL; kv = dict.MatchPrefix( MAINMENU_CROSSHAIR_PREFIX, kv ) ) {
+	for ( const idKeyValue *kv = first; kv != NULL; kv = dict.MatchPrefix( MainMenuCrosshairPrefix( dict ), kv ) ) {
 		if ( found == NULL ) {
 			if ( kv->GetValue().Icmp( current ) == 0 ) {
 				found = kv;
@@ -3182,8 +3191,9 @@ void idSessionLocal::PublishRetainedGame( idUserInterface *gui ) {
 	if ( crosshairs != NULL ) {
 		const idKeyValue *current = MainMenuFindCrosshair( *crosshairs, cvarSystem->GetCVarString( "g_crosshairCustomFile" ), 0 );
 		int place = 1;
-		for ( const idKeyValue *kv = crosshairs->MatchPrefix( MAINMENU_CROSSHAIR_PREFIX ); kv != NULL && kv != current;
-			kv = crosshairs->MatchPrefix( MAINMENU_CROSSHAIR_PREFIX, kv ) ) {
+		for ( const idKeyValue *kv = crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ) );
+			  kv != NULL && kv != current;
+			  kv = crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ), kv ) ) {
 			place++;
 		}
 		gui->SetStateInt( "game.crosshair", place );
@@ -3256,9 +3266,10 @@ void idSessionLocal::HandleRetainedGameRequest( idUserInterface *gui, const char
 			// The crosshair at this place (1 for the first), shown in the stock
 			// page's preview as it is chosen.
 			const idDict *crosshairs = MainMenuCrosshairDict();
-			const idKeyValue *chosen = crosshairs != NULL ? crosshairs->MatchPrefix( MAINMENU_CROSSHAIR_PREFIX ) : NULL;
+			const idKeyValue *chosen =
+				crosshairs != NULL ? crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ) ) : NULL;
 			for ( int place = 1; chosen != NULL && place < value; place++ ) {
-				chosen = crosshairs->MatchPrefix( MAINMENU_CROSSHAIR_PREFIX, chosen );
+				chosen = crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ), chosen );
 			}
 			if ( value < 1 || chosen == NULL ) {
 				return;

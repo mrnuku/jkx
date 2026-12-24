@@ -38,5 +38,11 @@ constexpr bool SuppressPunchJK3( bool primary, bool alternate, bool heldPrimary,
 	return primary != alternate && ( primary ? heldPrimary : heldAlternate );
 }
 
+// PM_WeaponWampa still runs weapon changes and ticks weaponTime.
+// No normal attack event is emitted while hanging from a Wampa.
+constexpr bool HangReadyJK3SP( bool idle, bool equipped, bool changing, int deadline, int now ) {
+	return idle && equipped && !changing && deadline <= now;
+}
+
 bool WeaponBlockedSP( idPlayer &player );
 }

@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "ClassicHud.h"
+#include "../../gamesys/Target.h"
 #include "HudState.h"
 #include "Pickup.h"
 #include "../Pickup.h"
@@ -212,6 +213,33 @@ static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) 
 		return jkx::ScaleNetHealthJK3MP( gun.health, gun.DisplayMaximum( ) );
 	}
 	return { 0, 0 };
+}
+
+bool jkxClassicMatchHud::ReticleColorJK3MP( const idPlayer &view, const idEntity &target, idVec4 &color ) {
+	const bool					npc = target.IsType( jkxNPC::Type ) || target.IsType( jkxMount::Type );
+	int							owner;
+	const jkx::netHealthJK3MP_t display = TargetHealth( target, owner );
+	if ( !npc && !display.health && !( owner && target.IsType( idMover::Type ) ) ) {
+		return false;
+	}
+	if ( npc && target.spawnArgs.GetBool( "cloaked" ) ) {
+		color = colorWhite;
+		return true;
+	}
+	if ( !owner && target.IsType( jkxMount::Type ) ) {
+		const jkxMount &mount = static_cast<const jkxMount &>( target );
+		const idActor  *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
+		if ( pilot && mount.OwnsSeatMP( *pilot ) && pilot->IsType( idPlayer::Type ) ) {
+			color = gameLocal.IsTeamGame( ) && pilot->team == view.team ? colorGreen : colorRed;
+			return true;
+		}
+	}
+	const jkx::reticleTeam_t side =
+		jkx::ReticleTeamJK3MP( npc, owner, gameLocal.IsTeamGame( ), npc && jkx::SiegeJK3MP( ), HealthBarTeam( view ) );
+	color = side == jkx::reticleTeam_t::FRIENDLY  ? colorGreen
+			: side == jkx::reticleTeam_t::HOSTILE ? colorRed
+												  : colorYellow;
+	return true;
 }
 
 // CG_DrawRect scales the thickness separately on each axis before

@@ -354,14 +354,18 @@ public:
 		bladeCommandTime = gameLocal.time;
 	}
 
+	bool WeaponHandBusyMP( ) const {
+		return predicted.hand != jkx::handExtend_t::None || predicted.gripUntil || predicted.lightningUntil ||
+			   predicted.drainUntil;
+	}
+
 	bool CanLockSaber( ) const {
 		if ( jumpPose.Active( gameLocal.time ) &&
 			 ( jkx::InRollMP( jumpPose.move ) ||
 			   jkx::SpecialJumpMP( jumpPose.move, GetGameTitle( ) == jkx::GAME_JK3 ) ) ) {
 			return false;
 		}
-		return !predicted.flight.rank && predicted.hand == jkx::handExtend_t::None && !predicted.gripUntil &&
-			   !predicted.lightningUntil && !predicted.drainUntil && !IsCrouching( );
+		return !predicted.flight.rank && !WeaponHandBusyMP( ) && !IsCrouching( );
 	}
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown, bool missile = false );

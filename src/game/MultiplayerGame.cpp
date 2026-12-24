@@ -22497,6 +22497,20 @@ const char *idMultiplayerGame::RetainedRailColor( int row ) {
 
 // The custom crosshairs, as the stock picker steps through them.
 const idStrList &idMultiplayerGame::RetainedCrosshairsCached( void ) {
+	// Resolve the active Classic list separately so switching back to the
+	// stock HUD still sees the original cached twenty weapon sights.
+	if ( jkxClassicHud::ClassicHudActive( ) ) {
+		const idDict *choices = gameLocal.FindEntityDefDict( "jk2_crosshairs", false );
+		if ( choices && choices->FindKey( "crosshair_0" ) ) {
+			retainedCachedCrosshairsValid = false;
+			retainedCachedCrosshairs.Clear( );
+			for ( const idKeyValue *entry = choices->MatchPrefix( "crosshair_" ); entry;
+				  entry					  = choices->MatchPrefix( "crosshair_", entry ) ) {
+				retainedCachedCrosshairs.Append( entry->GetValue( ) );
+			}
+			return retainedCachedCrosshairs;
+		}
+	}
 	if ( !retainedCachedCrosshairsValid ) {
 		retainedCachedCrosshairs.Clear();
 		const idDeclEntityDef *def = static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_ENTITYDEF, "player_marine_mp", false, true ) );

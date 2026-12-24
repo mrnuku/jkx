@@ -36,8 +36,8 @@ constexpr deployedBlast_t DeployedBlast( gameVariant_t variant, int role, bool s
 	return { damage / divisor, radius / divisor, variant == gameVariant_t::JK2SP };
 }
 
-constexpr bool LauncherLostTarget( gameVariant_t variant, bool alive, bool cloaked ) {
-	return !alive || ( variant == gameVariant_t::JK3MP && cloaked );
+constexpr bool LauncherLostTarget( gameVariant_t variant, bool alive, bool cloaked, bool npc = false ) {
+	return !alive || ( npc && variant != gameVariant_t::JK3MP ) || ( variant == gameVariant_t::JK3MP && cloaked );
 }
 
 constexpr int launcherLifetimeMP = 10000;

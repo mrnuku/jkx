@@ -12,3 +12,5 @@ static_assert( jkx::PromptForceRankMP( false, false, false ) );
 static_assert( !jkx::PromptForceRankMP( false, true, false ) );
 static_assert( !jkx::PromptForceRankMP( false, false, true ) );
 static_assert( !jkx::PromptForceRankMP( true, false, false ) );
+
+static_assert( jkx::OpticPulse( -1 ) == 0 && jkx::OpticPulse( 0 ) == 0.25f && jkx::OpticPulse( 1 ) == 1 );
