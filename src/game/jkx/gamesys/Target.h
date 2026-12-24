@@ -1,4 +1,5 @@
 #pragma once
+#include "ViewOverlay.h"
 
 namespace jkx {
 
@@ -15,7 +16,7 @@ constexpr int CrosshairIndex( bool academy, int selection ) {
 }
 
 constexpr float ReticleNameAlphaMP( int elapsed ) {
-	return elapsed < 0 || elapsed >= 1000 ? 0.0f : elapsed <= 800 ? 0.5f : ( 1000 - elapsed ) / 400.0f;
+	return elapsed < 0 ? 0.f : .5f * OverlayAlpha( 1000 - elapsed );
 }
 
 enum class reticleTeam_t {

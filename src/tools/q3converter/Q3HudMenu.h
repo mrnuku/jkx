@@ -29,6 +29,7 @@ inline bool HudMenuFiles( const char *text, int length, idStrList &files ) {
 
 struct hudWindow_t {
 	idStr  name;
+	idStr  background;
 	idVec4 rect	   = vec4_zero;
 	idVec4 color   = vec4_zero;
 	bool   sized   = false;
@@ -60,6 +61,12 @@ inline bool ReadHudWindow( idLexer &lex, hudWindow_t &window, idList<hudWindow_t
 			}
 			window.name = token;
 			window.name.ToLower( );
+		} else if ( !token.Icmp( "background" ) ) {
+			if ( !lex.ReadToken( &token ) ) {
+				return false;
+			}
+			window.background = token;
+			window.background.ToLower( );
 		} else if ( !token.Icmp( "rect" ) || !token.Icmp( "forecolor" ) ) {
 			const bool rect	  = !token.Icmp( "rect" );
 			idVec4	  &values = rect ? window.rect : window.color;
@@ -89,12 +96,36 @@ inline bool HudMeterItem( const idStr &name ) {
 	return name == "saberstyle_fast" || name == "saberstyle_medium" || name == "saberstyle_strong";
 }
 
+inline bool ReadHudAssets( idLexer &lex ) {
+	if ( !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	idToken token;
+	while ( lex.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			return true;
+		}
+		// Academy's shipped HUD declares bigFont and small2Font. SP
+		// consumes both operands without registering either. In MP the
+		// proportional HUD maps FONT_LARGE to medium, never to bigFont.
+		if ( !token.Icmp( "bigfont" ) || !token.Icmp( "small2font" ) || !token.Icmp( "smallfont" ) ||
+			 !token.Icmp( "font" ) ) {
+			if ( !lex.ReadToken( &token ) || token.IsEmpty( ) || !lex.ReadToken( &token ) || token.type != TT_NUMBER ) {
+				return false;
+			}
+		} else if ( token == "{" && !lex.SkipBracedSection( false ) ) {
+			return false;
+		}
+	}
+	return false;
+}
+
 inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &layout ) {
 	idLexer lex( text, length, "HUD menu", hudLexerFlags );
 	idToken token;
 	while ( lex.ReadToken( &token ) ) {
 		if ( !token.Icmp( "assetGlobalDef" ) ) {
-			if ( !lex.SkipBracedSection( ) ) {
+			if ( !ReadHudAssets( lex ) ) {
 				return false;
 			}
 			continue;
@@ -107,25 +138,38 @@ inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &la
 		if ( !ReadHudWindow( lex, menu, &items ) ) {
 			return false;
 		}
-		if ( menu.name != "lefthud" && menu.name != "righthud" ) {
+		const bool selector = menu.name == "inventoryselecthud" || menu.name == "weaponselecthud" ||
+							  menu.name == "forceselecthud" || ( !academy && menu.name == "iconbackground" );
+		const bool auxiliary =
+			academy && ( menu.name == "swoopvehiclehud" || menu.name == "tauntaunhud" || menu.name == "mp_timer" );
+		if ( !selector && !auxiliary && menu.name != "lefthud" && menu.name != "righthud" ) {
 			continue;
 		}
 		if ( !menu.sized || layout.FindKey( menu.name ) ) {
 			return false;
 		}
-		if ( !academy ) {
+		if ( !academy || selector ) {
 			// Outcast looks up the window origin and uses C tables for the tics.
 			layout.SetVec4( menu.name, menu.rect );
 			continue;
 		}
 		for ( int i = 0; i < items.Num( ); ++i ) {
 			const hudWindow_t &item = items[ i ];
-			const idStr		  &key	= item.name == "frame" ? menu.name : item.name;
-			if ( key != menu.name && key != "score_line" && key != "ammoinfinite" && !HudMeterItem( key ) ) {
+			const idStr key = auxiliary ? menu.name + "_" + item.name : item.name == "frame" ? menu.name : item.name;
+			if ( !auxiliary && key != menu.name && key != "score_line" && key != "ammoinfinite" &&
+				 !HudMeterItem( key ) ) {
 				continue;
 			}
-			if ( !item.sized || layout.FindKey( key ) ) {
+			if ( !item.sized || item.name.IsEmpty( ) || layout.FindKey( key ) ||
+				 ( key == "score_line" && layout.FindKey( "score_x" ) ) ) {
 				return false;
+			}
+			// Only identifier stems are serialized into native declaration keys.
+			for ( int n = 0; n < key.Length( ); ++n ) {
+				const char c = key[ n ];
+				if ( c != '_' && !( c >= 'a' && c <= 'z' ) && !( c >= '0' && c <= '9' ) ) {
+					return false;
+				}
 			}
 			// Menu rectangles can have a negative extent. Adding the menu
 			// origin does not flip the right panel's coordinate system.
@@ -135,9 +179,23 @@ inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &la
 				layout.SetFloat( "score_y", rect.y );
 			} else {
 				layout.SetVec4( key, rect );
-				if ( item.colored && ( key.Find( "amount" ) >= 0 || key == "ammoinfinite" ) ) {
+				if ( item.colored ) {
 					layout.Set( va( "color_%s", key.c_str( ) ), item.color.ToString( 6 ) );
 				}
+			}
+			if ( !item.background.IsEmpty( ) ) {
+				idStr image = item.background;
+				image.StripFileExtension( );
+				if ( image == "gfx/mp/count" ) {
+					image = "jk3/hud/count";
+				} else if ( !image.Icmpn( "gfx/hud/", 8 ) && image.Length( ) > 8 && image.Find( ".." ) < 0 &&
+							image.Find( '"' ) < 0 && image.Find( '\\' ) < 0 && image.Find( '\n' ) < 0 &&
+							image.Find( '\r' ) < 0 ) {
+					image = "jk3/classic/" + image.Mid( 8, image.Length( ) - 8 );
+				} else {
+					return false;
+				}
+				layout.Set( va( "pic_%s", key.c_str( ) ), image );
 			}
 		}
 	}

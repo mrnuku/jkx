@@ -11,6 +11,7 @@
 #include "ForceSelector.h"
 #include "Meter.inl"
 #include "Selector.h"
+#include "Menu.h"
 
 // Classic single-player Outcast instrumentation. Layout and colors follow Raven's
 // codeJK2 CG_DrawHUD and the lefthud/righthud rectangles in ui/hud.menu.
@@ -170,18 +171,22 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 	const float fraction = end > 0 ? idMath::ClampFloat( 0, 1, open ? opening : closing ) : 0.0f;
 	const int	offset	 = int( 8 * fraction );
 	renderSystem->SetColor( colorWhite );
-	const bool background = !jkxClassicHud::HideStatus( player );
+	const idDict *menu		 = gameLocal.isMultiplayer ? NULL : gameLocal.FindEntityDefDict( "outcast_classic", false );
+	const bool	  background = !jkxClassicHud::HideStatus( player ) &&
+							   ( gameLocal.isMultiplayer || ( menu && menu->FindKey( "iconbackground" ) ) );
+	const idVec4  origin	 = menu ? menu->GetVec4( "iconbackground" ) : idVec4( 30, 410, 0, 0 );
 	if ( background && fraction > 0.0f ) {
 		const float		  scale	 = idMath::ClampFloat( 0.5f, 2.0f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-		const float		  margin = 90 * scale * SCREEN_WIDTH * Max( 1, renderSystem->GetScreenHeight( ) ) /
+		const float		  unit	 = scale * SCREEN_WIDTH * Max( 1, renderSystem->GetScreenHeight( ) ) /
 								   ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+		const float		  margin = ( origin.x + 60 ) * unit;
 		const float		  height = int( 60 * fraction ) * scale;
-		const float		  center = SCREEN_HEIGHT - 40 * scale;
+		const float		  center = SCREEN_HEIGHT + ( origin.y + 30 - SCREEN_HEIGHT ) * scale;
 		const idMaterial *strip	 = declManager->FindMaterial( selection.inventory ? "jk2/datapad/inventory"
 															  : force			  ? "jk2/datapad/force"
 																				  : "jk2/datapad/weapons" );
-		renderSystem->DrawStretchPic( margin, center - height, SCREEN_WIDTH - 2 * margin, height, 0, 1, 1, 0, strip );
-		renderSystem->DrawStretchPic( margin, center - 2 * scale, SCREEN_WIDTH - 2 * margin, height, 0, 0, 1, 1,
+		renderSystem->DrawStretchPic( margin, center - height, SCREEN_WIDTH - 180 * unit, height, 0, 1, 1, 0, strip );
+		renderSystem->DrawStretchPic( margin, center - 2 * scale, SCREEN_WIDTH - 180 * unit, height, 0, 0, 1, 1,
 									  strip );
 	}
 	if ( background ) {
@@ -192,8 +197,11 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 										: "textures/jk2/datapad/prong_on_w";
 		}
 		renderSystem->SetColor( jkx::MeterTint( player ) );
-		jkxClassicHud::ClassicPic( 67 + offset, 400, 40, 80, prong );
-		jkxClassicHud::ClassicPic( 574 - offset, 400, -40, 80, prong );
+		jkxClassicHud::ClassicPic( origin.x + 37 + offset, origin.y - 10, 40, 80, prong );
+		jkxClassicHud::ClassicPic( origin.x + 544 - offset, origin.y - 10, -40, 80, prong );
+	}
+	if ( !gameLocal.isMultiplayer && ( !menu || !menu->FindKey( jkx::SelectorMenu( force, selection.inventory ) ) ) ) {
+		return;
 	}
 	if ( open && !selection.inventory ) {
 		ClassicSelection( player, selected, force );
@@ -229,7 +237,9 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 	if ( datapad || !jkxClassicHud::HideStatus( player ) ) {
 		// CG_DrawStats falls back to the original bottom corners when
 		// an Outcast HUD window is absent. Only its origin moves the tics.
-		const idDict *menu	= gameLocal.FindEntityDefDict( "outcast_classic", false );
+		// The arena display context calls Menu_Reset without loading
+		// the campaign menu list, then CG_DrawHUD takes its fallback.
+		const idDict *menu	= mp ? NULL : gameLocal.FindEntityDefDict( "outcast_classic", false );
 		const idVec4  left	= menu ? menu->GetVec4( "lefthud", "0 400 80 80" ) : idVec4( 0, 400, 80, 80 );
 		const idVec4  right = menu ? menu->GetVec4( "righthud", "560 400 80 80" ) : idVec4( 560, 400, 80, 80 );
 		const idVec4  tint	= jkx::MeterTint( player );

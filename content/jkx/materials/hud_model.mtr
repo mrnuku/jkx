@@ -1,0 +1,21 @@
+// Constant, unattenuated lighting for the independent arena icon scene.
+lights/jkx/hud_ambient
+{
+	ambientLight
+	noShadows
+	lightFalloffImage _white
+	{
+		map _white
+		colored
+	}
+}
+
+lights/jkx/hud_sun
+{
+	noShadows
+	lightFalloffImage _white
+	{
+		map _white
+		colored
+	}
+}

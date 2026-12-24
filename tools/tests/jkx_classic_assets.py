@@ -26,6 +26,9 @@ def check_languages(game):
     if len(languages) != 15:
         raise ValueError(languages)
     with zipfile.ZipFile(game / "jkx.pk4") as package:
+        light_path = "materials/hud_model.mtr"
+        if package.read(light_path).splitlines() != (content / light_path).read_bytes().splitlines():
+            raise ValueError("Stale Classic HUD model lights")
         license_file = content.parents[1] / "LICENSES/JKX-Classic-OFL.txt"
         if package.read("fonts/OFL.txt").splitlines() != license_file.read_bytes().splitlines():
             raise ValueError("Missing or stale Classic font notice")
@@ -200,7 +203,8 @@ def check_menu(game, title=None):
         if len(values) != len(entries):
             raise ValueError(f"Duplicate {name} field")
         if variant == "jk2":
-            expected = {"lefthud": (0, 400, 80, 80), "righthud": (560, 400, 80, 80)}
+            expected = {"lefthud": (0, 400, 80, 80), "righthud": (560, 400, 80, 80),
+                        "iconbackground": (30, 410, 0, 0)}
         else:
             expected = {
                 "lefthud": (0, 368, 112, 112), "righthud": (640, 368, -112, 112),
@@ -210,7 +214,15 @@ def check_menu(game, title=None):
                 "saberstyle_fast": (555, 437, 24, 24), "score_x": (490,), "score_y": (460,),
                 "color_ammoamount": (1, .658, .062, 1), "color_healthamount": (.835, .015, .015, 1),
                 "color_forceamount": (.359, .524, .722, 1), "color_armoramount": (0, .613, .097, 1),
+                "mp_timer_frame": (560, 175, 80, 40), "mp_timer_deathtimer": (575, 182, 64, 32),
+                "mp_timer_timer": (575, 182, 64, 32), "swoopvehiclehud_rightframe": (436, 430, -16, 64),
+                "swoopvehiclehud_turborecharge": (207, 470, 3, -14), "tauntaunhud_speed_tic1": (286, 455, 14, 16),
+                "swoopvehiclehud_shield_tic12": (401, 432, 31, 16), "swoopvehiclehud_ammolower_tic5": (406, 467, 14, 10),
             }
+            for key, image in (("righthud", "classic/hudleft"), ("saberstyle_medium", "classic/saber_med"),
+                               ("mp_timer_frame", "hud/count"), ("swoopvehiclehud_shield_tic12", "classic/vehicle_health_tick")):
+                if values.get(f"pic_{key}") != f"jk3/{image}":
+                    raise ValueError(f"{name} missing HUD picture {key}")
             ids = [f"#str_{91200000 + i}" for i in range(102)] + ["#str_91200107"]
             if [value for _, value in entries if value.startswith("#str_")] != ids:
                 raise ValueError("Check Academy HUD label identity")
@@ -231,6 +243,7 @@ def check_menu(game, title=None):
             for cue in ("hud_select", "hud_change", "noforce"):
                 if f'"snd_{cue}" "jk3/{cue}"' not in decl or f"sound/jk3/{cue}.wav" not in sound:
                     raise ValueError(f"Missing {cue} shader")
+        expected.update({f"{key}selecthud": (30, 410, 0, 0) for key in ("inventory", "weapon", "force")})
         for key, numbers in expected.items():
             if tuple(map(float, values.get(key, "").split())) != numbers:
                 raise ValueError(f"{name} {key} expected {numbers}, got {values.get(key)}")
@@ -278,8 +291,9 @@ def check_media(game):
             raise ValueError(f"Missing Classic scrollbar binding {path}")
     check_moves(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
-    rects = re.findall(r'^"(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
-    if len(rects) != 26 or dict(rects).get("righthud") != "640 368 -112 112":
+    rects = re.findall(r'^"(?!color_)(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
+    # Original dials, three selectors, tauntaun, vehicle and Siege timer.
+    if len(rects) != 26 + 3 + 6 + 47 + 3 or dict(rects).get("righthud") != "640 368 -112 112":
         raise ValueError("Check signed Academy frame and gauge coordinates")
     keys = re.findall(r'"(#str_\d+)"', source)
     if len(keys) != 103 or len(set(keys)) != len(keys):

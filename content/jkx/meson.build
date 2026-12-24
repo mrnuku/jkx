@@ -162,6 +162,7 @@ runtime_data = [
   ['materials', 'charge_light.mtr'],
   ['materials', 'goggles.mtr'],
   ['materials', 'classic_hud.mtr'],
+  ['materials', 'hud_model.mtr'],
   ['def', 'classic_hud.def'],
   ['materials', 'saber.mtr'],
   ['textures/effects', 'saber_filament.tga'],

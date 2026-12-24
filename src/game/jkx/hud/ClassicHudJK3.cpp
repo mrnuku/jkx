@@ -16,13 +16,19 @@
 #include "../sp/Inventory.h"
 #include "../sp/WeaponSelection.h"
 #include "Selector.h"
+#include "Menu.h"
+#include "Vehicle.h"
 #include "Meter.inl"
 #include "../sp/force/Persistence.h"
 
 // Academy SP and MP consume the signed rectangles from ui/hud.menu.
-static void DrawElement( const idDict &layout, const char *key, const char *material ) {
+static void DrawElement( const idDict &layout, const char *key, bool centered = false ) {
+	const char *material = layout.GetString( va( "pic_%s", key ) );
+	if ( !*material ) {
+		return;
+	}
 	const idVec4 rect = layout.GetVec4( key );
-	jkxClassicHud::ClassicPic( rect.x, rect.y, rect.z, rect.w, material );
+	jkxClassicHud::ClassicPic( rect.x, rect.y, rect.z, rect.w, material, centered );
 }
 
 static void DrawAmount( const idDict &layout, const char *key, int value, const idVec4 &color ) {
@@ -49,7 +55,7 @@ static void DrawTics( const idDict &layout, const char *group, float level, cons
 			continue;
 		}
 		renderSystem->SetColor4( color.x, color.y, color.z, alpha );
-		DrawElement( layout, va( "%s_tic%d", group, i ), va( "jk3/classic/%s_tic_%d", group, i ) );
+		DrawElement( layout, va( "%s_tic%d", group, i ) );
 	}
 }
 
@@ -64,8 +70,7 @@ static void DrawAmmo( idPlayer &player, const idDict &layout, int style, const i
 			return;
 		}
 		renderSystem->SetColor( tint );
-		DrawElement( layout, va( "saberstyle_%s", styles[ style ] ),
-					 style == 1 ? "jk3/classic/saber_med" : va( "jk3/classic/saber_%s", styles[ style ] ) );
+		DrawElement( layout, va( "saberstyle_%s", styles[ style ] ) );
 		return;
 	}
 	const bool baton = !idStr::Icmp( name, "weapon_baton" );
@@ -183,6 +188,10 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 	}
 	const bool	  academy = player.GetGameTitle( ) == jkx::GAME_JK3;
 	const idDict *labels  = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
+	const idDict *layout  = academy ? labels : gameLocal.FindEntityDefDict( "outcast_classic", false );
+	if ( !layout || !layout->FindKey( "inventoryselecthud" ) ) {
+		return;
+	}
 	if ( player.hud ) {
 		player.hud->SetStateInt( "pickup_until", 0 );
 	}
@@ -213,7 +222,9 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 			const char *empty = common->GetLocalizedString( labels->GetString( "EMPTY_INV" ) );
 			const float width = jkxClassicMatchHud::FontMetrics( empty, true ).x;
 			const float scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-			jkxClassicMatchHud::FontLine( empty, 320 - width * .5f, 480 - 48 * scale, idVec4( .567f, .685f, 1, .75f ) );
+			jkxClassicMatchHud::FontLine( empty, 320 - width * .5f,
+										  480 + ( layout->GetVec4( "inventoryselecthud" ).y + 22 - 480 ) * scale,
+										  idVec4( .567f, .685f, 1, .75f ) );
 		}
 		return;
 	}
@@ -299,6 +310,9 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	const int  end	 = strip.end;
 	const bool items = strip.inventory;
 	const bool force = strip.force;
+	if ( !gameLocal.isMultiplayer && !layout.FindKey( jkx::SelectorMenu( force, items ) ) ) {
+		return;
+	}
 	if ( items && !gameLocal.isMultiplayer ) {
 		jkxClassicHud::DrawInventorySP( player );
 		return;
@@ -457,8 +471,8 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	if ( !jkxClassicHud::HideStatus( player ) ) {
 		const idVec4 tint = jkx::MeterTint( player );
 		renderSystem->SetColor( tint );
-		DrawElement( *layout, "lefthud", "jk3/classic/hudleft" );
-		DrawElement( *layout, "righthud", "jk3/classic/hudleft" );
+		DrawElement( *layout, "lefthud" );
+		DrawElement( *layout, "righthud" );
 		const bool lit	   = jkx::ArmorTic( gameLocal.time, player.inventory.armor, player.inventory.maxHealth, true,
 											player.classicSelector.armorFlashTime, player.classicSelector.armorLit );
 		const int  maximum = player.inventory.maxHealth;
@@ -550,15 +564,41 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-void jkxClassicHud::VehicleTics( int x, int y, int count, float fraction, const char *material, const idVec4 &color ) {
-	const bool wide = count == 12;
-	renderSystem->SetColor( colorWhite );
-	jkxClassicHud::ClassicPic( x - ( wide ? 13 : 1 ), y, wide ? 256 : 115, 16,
-							   wide ? "jk3/classic/vehicle_grid" : "jk3/classic/vehicle_grid2", true );
+static void VehicleImage( const idDict &layout, const char *key, const idVec4 &tint ) {
+	const idVec4 color = layout.GetVec4( va( "color_%s", key ), "1 1 1 1" );
+	renderSystem->SetColor4( tint.x * color.x, tint.y * color.y, tint.z * color.z, tint.w * color.w );
+	DrawElement( layout, key, true );
+}
+
+void jkxClassicHud::VehicleBar( const char *key, int elapsed, int recharge ) {
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
+	if ( layout && layout->FindKey( key ) ) {
+		const idVec4 rect = layout->GetVec4( key );
+		ClassicPic( rect.x, rect.y, rect.z, jkx::TurboHeightJK3( elapsed, recharge, int( rect.w ) ), "_white", true );
+	}
+}
+
+void jkxClassicHud::VehicleFrame( float fraction ) {
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
+	if ( layout ) {
+		VehicleImage( *layout, "swoopvehiclehud_leftframe", colorWhite );
+		VehicleImage( *layout, "swoopvehiclehud_rightframe", colorWhite );
+		VehicleTics( "swoopvehiclehud_shield", 12, fraction );
+	}
+}
+
+void jkxClassicHud::VehicleTics( const char *group, int count, float fraction, const idVec4 &color, bool dual ) {
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
+	if ( !layout ) {
+		return;
+	}
+	VehicleImage( *layout, va( "%sbackground", group ), colorWhite );
 	const float filled = fraction * count;
-	for ( int i = 0; i < count && i < filled; ++i ) {
-		renderSystem->SetColor4( color.x, color.y, color.z, color.w * Min( 1.0f, filled - i ) );
-		jkxClassicHud::ClassicPic( x + i * ( wide ? 18 : 12 ), y, wide ? 31 : 14, 16, material, true );
+	// Both arena dual-bank loops stop before MAX_VHUD_AMMO_TICS
+	// although the menu and the increment include the final tick.
+	for ( int i = 0; i < count - ( dual ? 1 : 0 ) && i < filled; ++i ) {
+		const idVec4 tint( color.x, color.y, color.z, color.w * Min( 1.f, filled - i ) );
+		VehicleImage( *layout, va( "%s_tic%d", group, i + 1 ), tint );
 	}
 }
 
@@ -577,9 +617,7 @@ void jkxClassicHud::DrawPanelTurret( const idEntity &panel ) {
 			idMath::ClampFloat( 0, 1, float( panel.health ) / Max( 1, args.GetInt( "health", "200" ) ) );
 		if ( panel.GetGameTitle( ) == jkx::GAME_JK3 ) {
 			// CG_DrawPanelTurretHud uses the swoop shield meter for gun health.
-			ClassicPic( 200, 430, 16, 64, "jk3/classic/vehicle_frame", true );
-			ClassicPic( 436, 430, -16, 64, "jk3/classic/vehicle_frame", true );
-			VehicleTics( 203, 432, 12, fraction, "jk3/classic/vehicle_health_tick" );
+			VehicleFrame( fraction );
 		} else {
 			renderSystem->SetColor4( 0, 0, 0, 0.3f );
 			ClassicPic( 14, 430, 94, 32, "_white" );

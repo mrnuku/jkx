@@ -34,6 +34,16 @@ constexpr cameraBars_t CameraBarsSP( bool academy, bool opening, int elapsed ) {
 	return { alpha, academy ? height * .7f : height, height };
 }
 
+// Both CG_DrawScrollText implementations leave room for the taller
+// Asian glyphs by spacing all scripts at 1.5 medium font heights.
+constexpr int ScrollLineHeightSP( float height ) {
+	return height >= 1 ? int( 1.5f * height ) : 1;
+}
+
+constexpr bool ScrollFinishedSP( int y, int lines, int height ) {
+	return y + lines * height < 1;
+}
+
 constexpr float ScrollTextY( int elapsed ) {
 	return float( int( 480.f - elapsed / 50.f ) );
 }

@@ -20,7 +20,7 @@ static bool ExportHudMenu( assetSet_t &assets, bool academy, const char *list, c
 	}
 	idDict layout;
 	for ( int i = 0; i < menus.Num( ); ++i ) {
-		if ( !ReadHudSource( assets, menus[ i ], bytes ) ||
+		if ( ( !ReadHudSource( assets, menus[ i ], bytes ) && !ReadHudSource( assets, "ui/testhud.menu", bytes ) ) ||
 			 !ReadHudMenus( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, academy, layout ) ) {
 			return false;
 		}

@@ -121,6 +121,8 @@ def main():
         maps.append(f"{title}/{stem}")
         commands.extend([f"devmap {title}/{stem}", "waitMsec 9500" if title == "jk3" else "waitMsec 3200",
                          "notarget", "god", "waitMsec 600", "testMission player1", *settings])
+        if args.gauges:
+            commands.extend(["loadhud", "where info_player", "undying", "undying", "wait 4"])
         if args.saber_menu:
             if stem != "yavin1b":
                 parser.error("--saber-menu requires yavin1b")
@@ -206,6 +208,16 @@ def main():
             raise RuntimeError(label)
         if len(re.findall(r"^testMission: name=player1 ", log, re.M)) != len(maps):
             raise RuntimeError(f"{label}: missing player probe")
+        if args.gauges:
+            for name, section in zip(maps, re.split(r"^Map: \S+", log, flags=re.M)[1:], strict=True):
+                layout = "jk3_classic" if name.startswith("jk3/") else "jk2_hud_menu"
+                if f"loading 'def/{layout}.def'" not in section:
+                    raise RuntimeError(f"{label}: missing {name} HUD declaration reload")
+                for pattern in (r"^info_player_start \(", r"^undead mode ON", r"^undead mode OFF"):
+                    if not re.search(pattern, section, re.M):
+                        raise RuntimeError(f"{label}: missing campaign feedback for {name} {pattern}")
+            if re.search(r"unknown command.*loadhud", log, re.I):
+                raise RuntimeError(f"{label}: unregistered loadhud")
         for key, value in settings.items():
             observed = re.findall(rf'^"{key}" is:"([^"]*)"', log, re.M)
             if observed != [value] * len(maps):

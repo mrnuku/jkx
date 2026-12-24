@@ -1,4 +1,5 @@
 #pragma once
+#include "../../gamesys/ViewOverlay.h"
 
 namespace jkx {
 // CG_DrawOldScoreboard appends a row for a client
@@ -21,6 +22,26 @@ constexpr int BoardIndexMP( int row, int scroll, int capacity, int mine ) {
 constexpr bool ShowBoardMP( bool held, bool review, bool alive, bool spectator, bool warmup ) {
 	return held || review || ( !alive && !spectator && !warmup );
 }
+
+struct scoreDisplayMP_t {
+	bool held		   = false;
+	bool visible	   = false;
+	int	 scoreFadeTime = 0;
+
+	constexpr void Update( int now, bool enabled, bool scores, bool review, bool alive, bool spectator, bool warmup ) {
+		// CG_ScoresUp starts the tail only on release. Automatic death
+		// boards must not extend past respawn. Both old scoreboards read
+		// *fadeColor (white), using expiry to hide the whole board.
+		if ( !enabled || scores || review || warmup || ( !alive && !spectator ) ) {
+			scoreFadeTime = 0;
+		} else if ( held ) {
+			scoreFadeTime = now;
+		}
+		held	= enabled && scores;
+		visible = enabled && ( ShowBoardMP( scores, review, alive, spectator, warmup ) ||
+							   FadeColorMP( scoreFadeTime, overlayFadeTime, now ) > 0 );
+	}
+};
 
 constexpr float WarmupScaleMP( int count ) {
 	return count == 1 ? 1.25f : count == 2 ? 1.15f : count == 3 ? 1.05f : .9f;

@@ -11111,6 +11111,7 @@ static void TestJKXArsenalPickupPolicy( ) {
 #include "Q3PanelTest.inl"
 #include "Q3TurretTest.inl"
 #include "Q3EmplacedTest.inl"
+#include "X6MenuTest.inl"
 
 int main( int argc, char **argv ) {
 	if ( argc == 3 && !strcmp( argv[ 1 ], "--camera-path" ) ) {
@@ -11334,6 +11335,7 @@ int main( int argc, char **argv ) {
 	TestJKXArsenalPickupPolicy( );
 	TestJK2ArsenalPickupMap( );
 	TestSpectatorStart( );
+	TestHudMenuData( );
 	TestOutcastArenaStarts( );
 	TestEntities( );
 	TestDuelistSpawners( );

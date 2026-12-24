@@ -15,7 +15,11 @@ static bool DrawSiegeClockJK3MP( const idPlayer &viewer, float top ) {
 	if ( seconds < 0 ) {
 		return false;
 	}
-	idVec4 color( 0, .6f, 0, 1 );
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
+	if ( !layout ) {
+		return false;
+	}
+	idVec4 color = layout->GetVec4( "color_mp_timer_deathtimer", "0 .6 0 1" );
 	if ( wave < 0 ) {
 		const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 		// The presentation checks team one first, unlike InitSiegeMode.
@@ -24,12 +28,17 @@ static bool DrawSiegeClockJK3MP( const idPlayer &viewer, float top ) {
 		const bool		timedViewer = member && !member->spectating && member->team == timed;
 		color						= timedViewer ? idVec4( .835f, .015f, .015f, 1 ) : idVec4( 0, .613f, .097f, 1 );
 	}
-	const idMaterial *frame = declManager->FindMaterial( "jk3/hud/count", false );
-	if ( frame ) {
+	const idVec4 rect	= layout->GetVec4( "mp_timer_frame" );
+	const float	 offset = Max( 0.f, top - rect.y );
+	const char	*image	= layout->GetString( "pic_mp_timer_frame" );
+	if ( *image ) {
+		renderSystem->SetColor( layout->GetVec4( "color_mp_timer_frame", "1 1 1 1" ) );
+		renderSystem->DrawStretchPic( rect.x, rect.y + offset, rect.z, rect.w, 0, 0, 1, 1,
+									  declManager->FindMaterial( image ) );
 		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( 560, top, 80, 40, 0, 0, 1, 1, frame );
 	}
-	jkxClassicMatchHud::Text( va( "%d:%02d", seconds / 60, seconds % 60 ), 575, top + 16, 64, color, 1.2f, false, true,
-							  true );
+	const idVec4 text = layout->GetVec4( wave < 0 ? "mp_timer_timer" : "mp_timer_deathtimer" );
+	jkxClassicMatchHud::Proportional( va( "%d:%02d", seconds / 60, seconds % 60 ), text.x, text.y + offset, text.z,
+									  color, 1.f, false, true, true );
 	return true;
 }

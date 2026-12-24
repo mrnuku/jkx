@@ -1547,12 +1547,13 @@ void Cmd_Undying_f( const idCmdArgs &args ) {
 		return;
 	}
 
+	const bool campaign = jkx::CampaignTitle( player->GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET;
 	if ( player->undying ) {
 		player->undying = false;
-		msg = "undying OFF\n";
+		msg				= campaign ? "undead mode OFF\n" : "undying OFF\n";
 	} else {
 		player->undying = true;
-		msg = "undying ON\n";
+		msg				= campaign ? "undead mode ON\n" : "undying ON\n";
 	}
 
 	gameLocal.Printf( "%s", msg );
@@ -2193,7 +2194,27 @@ void Cmd_GetViewpos_f( const idCmdArgs &args ) {
 	// openQ4: the campaign prints the yaw of the view angles (-180 to 180) and
 	// multiplayer the yaw of the view axis (0 to 360), as each module always did.
 	if ( !gameLocal.IsMultiplayerMode() ) {
-		idVec3 origin;
+		// In the campaigns, "where classname" lists every matching
+		// entity in slot order. Keep the SDK's argumentless view query.
+		if ( args.Argc( ) > 1 && !idStr::Icmp( args.Argv( 0 ), "where" ) && gameLocal.world &&
+			 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+			const char *prefix = args.Argv( 1 );
+			const int	length = idStr::Length( prefix );
+			for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+				const idEntity *entity = gameLocal.entities[ i ];
+				if ( !entity ) {
+					continue;
+				}
+				const char *name =
+					entity->spawnArgs.GetString( "source_classname", entity->spawnArgs.GetString( "classname" ) );
+				if ( *name && !idStr::Icmpn( prefix, name, length ) ) {
+					const idVec3 &position = entity->GetPhysics( )->GetOrigin( );
+					gameLocal.Printf( "%s (%4.2f %4.2f %4.2f)\n", name, position.x, position.y, position.z );
+				}
+			}
+			return;
+		}
+		idVec3	 origin;
 		idAngles angles;
 		if ( !Cmd_GetCurrentViewPose( origin, angles ) ) {
 			return;
@@ -2771,8 +2792,14 @@ void Cmd_Spawn_f( const idCmdArgs &args ) {
 
 // RAVEN BEGIN
 // kfuller: want to know the name of the entity I spawned
+	const bool campaign = jkx::CampaignTitle( player->GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET;
+	if ( campaign ) {
+		gameLocal.Printf( "Spawning '%s'\n", dict.GetString( "classname" ) );
+	}
 	idEntity *newEnt = NULL;
-	gameLocal.SpawnEntityDef( dict, &newEnt );
+	if ( !gameLocal.SpawnEntityDef( dict, &newEnt ) && campaign ) {
+		gameLocal.Printf( "Failed to spawn '%s'\n", dict.GetString( "classname" ) );
+	}
 
 	if (newEnt)	{
 		gameLocal.Printf("spawned entity '%s'\n", newEnt->name.c_str());
@@ -7575,6 +7602,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "force_sight", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Sight" );
 	cmdSystem->AddCommand( "force_drain", Cmd_ForceBinding_f, CMD_FL_GAME, "hold Force Drain until forceStop" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
+	cmdSystem->AddCommand( "loadhud", jkxClassicHud::LoadHud, CMD_FL_GAME, "reload the converted Classic HUD layout" );
 	cmdSystem->AddCommand( "invnext", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select next inventory item" );
 	cmdSystem->AddCommand( "invprev", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select previous inventory item" );
 	cmdSystem->AddCommand( "invuse", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "use selected inventory item" );
