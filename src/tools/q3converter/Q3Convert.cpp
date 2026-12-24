@@ -33,6 +33,7 @@
 #include "../../idlib/hashing/MD4.h"
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
+#include "Q3ScriptRegistry.h"
 #include "Q3SkipBinding.h"
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
@@ -1570,6 +1571,7 @@ struct campaignSoundContext_t {
 };
 
 struct campaignRunners_t {
+	scriptRegistry_t		   programs;
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
 	idList<flightClip_t>	   arenaRoffs;
@@ -1847,6 +1849,7 @@ struct campaignRunContext_t {
 	idStrList  *skips = NULL;
 	bool		arenaUse = false;
 	idList<flightClip_t> *tracks   = NULL;
+	scriptRegistry_t	 *programs = NULL;
 };
 
 // CROFFSystem::Cache tries the exact archive member first, then scripts/<stem>.rof.
@@ -1886,15 +1889,27 @@ static bool CacheArenaRoff( assetSet_t &assets, uint64_t &work, idList<flightCli
 static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
 	campaignRunContext_t &campaign = *static_cast<campaignRunContext_t *>( context );
 	assetReference_t	  reference;
-	if ( !campaign.assets.Find( path, reference ) ||
-		 !campaign.assets.Read( reference, bytes, uint64_t( maximumBytes ) ) ) {
+	if ( !campaign.assets.Find( path, reference ) ) {
 		return false;
 	}
-	const uint64_t archiveWork = campaign.assets.Diagnostic( ).references;
+	const scriptRegistry_t::program_t *cached =
+		campaign.programs ? campaign.programs->Find( reference.archive, reference.entry ) : NULL;
+	if ( cached ) {
+		if ( cached->bytes.Num( ) > maximumBytes || cached->work > campaign.work ) {
+			return false;
+		}
+		bytes = cached->bytes;
+	} else if ( !campaign.assets.Read( reference, bytes, uint64_t( maximumBytes ) ) ) {
+		return false;
+	}
+	const uint64_t archiveWork = cached ? cached->work : campaign.assets.Diagnostic( ).references;
 	if ( archiveWork > campaign.work ) {
 		return false;
 	}
 	campaign.work -= archiveWork;
+	if ( campaign.programs && !cached ) {
+		campaign.programs->Register( reference.archive, reference.entry, archiveWork, bytes );
+	}
 	if ( campaign.arenaUse ? campaign.tracks != NULL : campaign.skips != NULL ) {
 		icarusView_t script;
 		if ( uint64_t( bytes.Num( ) ) > campaign.work ||
@@ -10950,6 +10965,7 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	idList<unsigned char> bytes;
 	icarusView_t		  script;
 	context.tracks = &campaign.arenaRoffs;
+	context.programs = &campaign.programs;
 	if ( !LoadCampaignIcarusRun( runner.sourceScript, bytes, icarusView_t::MAX_BYTES, &context ) ||
 		 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), outputNamespace.academy ) ) {
 		common->Warning( "ICARUS entity %d missing program %s", runner.sourceEntity, runner.sourceScript );

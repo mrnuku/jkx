@@ -814,7 +814,9 @@ static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstru
 	const uint32_t bits = ReadU32( member.data );
 	float		   authored;
 	memcpy( &authored, &bits, sizeof( authored ) );
-	if ( !( authored >= -1.0f && authored <= 1024.0f ) ) {
+	// Authored timed polling loops exceed 1024 (including the Academy
+	// light/dark choice). Keep a finite import limit for nested loops.
+	if ( !( authored >= -1.0f && authored <= 2048.0f ) ) {
 		return false;
 	}
 	// CheckLoop truncates first and enters the body before checking zero.
@@ -953,14 +955,13 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				bool affectOwner = false;
 				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
 					const uint32_t opcode = blocks[ stack[ ancestor ] ].opcode;
-					if ( opcode == ID_TASK && iterations < 0 ) {
+					if ( opcode == ID_TASK && ( iterations < 0 || iterations > 1024 ) ) {
 						return false;
 					}
 					affectOwner |= opcode == ID_AFFECT;
 				}
 				if ( iterations < 0 && !affectOwner &&
-					 !( depth == 0 &&
-						( actorPatrol || ( script.AcademySource( ) && StartsWithTimedWait( script, offset ) ) ) ) ) {
+					 !( depth == 0 && ( actorPatrol || StartsWithTimedWait( script, offset ) ) ) ) {
 					return false;
 				}
 			} else if ( instruction.opcode != ID_IF ) {
@@ -991,16 +992,6 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 					}
 				} else if ( instruction.memberCount != 1 ) {
 					return false;
-				}
-			}
-			if ( instruction.opcode == ID_TASK ) {
-				for ( int i = 0; i < count; ++i ) {
-					if ( blocks[ i ].opcode == ID_TASK &&
-						 TaskScope( blocks, count, blocks[ i ].parentBegin ) ==
-							 TaskScope( blocks, count, parentBegin ) &&
-						 strcmp( blocks[ i ].name, label ) == 0 ) {
-						return false;
-					}
 				}
 			}
 			blocks[ count ]	 = { label, instruction.opcode, parentBegin, instruction.offset, offset, 0,
@@ -3240,6 +3231,11 @@ static bool FormatTextCondition( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
+static bool ComparisonName( const char *name, bool arena ) {
+	return name && ( RegisterName( name ) || ActorScalar( name ) || ActorCombatRead( name, arena ) ||
+					 AsciiEqual( name, "set_count" ) || SourceParameterSlot( name ) != 0 );
+}
+
 static bool FormatCondition( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 							 bool taskBody, bool arena ) {
 	if ( FormatTextCondition( script, instruction, line, arena ) ) {
@@ -3259,7 +3255,7 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 				return false;
 			}
 			names[ i ] = field.Text( );
-			if ( !ActorScalar( names[ i ] ) && !ActorCombatRead( names[ i ], arena ) && !RegisterName( names[ i ] ) ) {
+			if ( !ComparisonName( names[ i ], arena ) ) {
 				return false;
 			}
 		}
@@ -3618,6 +3614,7 @@ static int ReadNavGoalParameter( const icarusView_t &script, const icarusInstruc
 struct navGoalTask_t {
 	const char *literal;
 	int			parameter;
+	int			movementOffset;
 
 	bool IsValid( ) const {
 		return literal != NULL || parameter != 0;
@@ -3626,10 +3623,22 @@ struct navGoalTask_t {
 
 static navGoalTask_t SingleNavGoalTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t movement;
-	if ( !script.ReadInstruction( task.begin, movement ) || movement.nextOffset != task.end ) {
-		return { };
+	int					offset = task.begin;
+	while ( offset < task.end && script.ReadInstruction( offset, movement ) && !movement.flags ) {
+		if ( movement.nextOffset == task.end ) {
+			return { ReadNavGoal( script, movement ), ReadNavGoalParameter( script, movement ), offset };
+		}
+		// Gait changes complete synchronously. Only the final navigation
+		// request contributes a pending movement ID to this group.
+		icarusMember_t field;
+		if ( movement.opcode != ID_SET || movement.memberCount != 2 || !script.ReadMember( movement, 0, field ) ||
+			 !field.Text( ) ||
+			 ( !AsciiEqual( field.Text( ), "set_walking" ) && !AsciiEqual( field.Text( ), "set_running" ) ) ) {
+			break;
+		}
+		offset = movement.nextOffset;
 	}
-	return { ReadNavGoal( script, movement ), ReadNavGoalParameter( script, movement ) };
+	return { };
 }
 
 static bool FormatParameterNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction,
@@ -3664,7 +3673,9 @@ static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t
 static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
 										   const char *name ) {
 	scope = TaskScope( blocks, count, scope );
-	for ( int i = 0; i < count; ++i ) {
+	// AddTaskGroup reinitializes an existing group and ParseTask replaces
+	// its sequence. Routing finishes before the first DO or named WAIT.
+	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ID_TASK && block.offset < offset && strcmp( block.name, name ) == 0 &&
 			 TaskScope( blocks, count, block.parentBegin ) == scope ) {
@@ -3699,6 +3710,7 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 		switch ( op.opcode ) {
 			case ID_WAIT:
 			case ID_WAITSIGNAL:
+			case ID_RUN:
 			case ID_SIGNAL:
 			case ID_USE:
 			case ID_PRINT:
@@ -3913,9 +3925,27 @@ static const char *ActorCallbackKey( const icarusView_t &script, const icarusIns
 static bool CanonicalRunPath( const icarusView_t &script, const icarusInstruction_t &instruction,
 							  char ( &path )[ 512 ] ) {
 	const char *dependency = script.LiteralDependency( instruction );
-	return ( ( instruction.opcode == ID_RUN && instruction.flags == 0 && instruction.memberCount == 1 ) ||
-			 ActorCallbackKey( script, instruction ) || IsModelUseCallback( script, instruction ) ) &&
-		   dependency != NULL && CanonicalIcarusPath( dependency, path );
+	if ( !dependency ) {
+		return false;
+	}
+	if ( instruction.opcode != ID_RUN ) {
+		return ( ActorCallbackKey( script, instruction ) || IsModelUseCallback( script, instruction ) ) &&
+			   CanonicalIcarusPath( dependency, path );
+	}
+	if ( instruction.flags != 0 || instruction.memberCount != 1 || !CanonicalIcarusPath( dependency, path ) ) {
+		return false;
+	}
+	// ParseRun strips the source extension before LoadFile looks up the
+	// compiled program. As in OpenJK, a dot in a directory is not a suffix.
+	const char *dot = strrchr( dependency, '.' );
+	if ( !dot || strchr( dot, '/' ) || strchr( dot, '\\' ) ) {
+		return true;
+	}
+	char	  stem[ 512 ];
+	const int length = int( dot - dependency );
+	memcpy( stem, dependency, length );
+	stem[ length ] = '\0';
+	return CanonicalIcarusPath( stem, path );
 }
 
 static int FindRunBinding( const idList<runBinding_t> &bindings, const char *path ) {
@@ -4033,10 +4063,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 instruction.offset, instruction.offset, int( iterations ), instruction.offset,
 								 instruction.offset );
 			}
-			// A bounded task enters immediately. Its own WAIT suspends the
-			// sequencer, not the loop header.
+			// CTaskManager::Go enters immediately. A timed WAIT suspends
+			// the sequencer itself, so yielding twice drifts every cycle.
+			const bool timed = StartsWithTimedWait( script, offset );
 			if ( !ScriptWrite( file, line, result ) ||
-				 ( !taskBody && !ScriptWrite( file, "\tsys.waitFrame();\n\tif ( !owner ) { return; }\n", result ) ) ) {
+				 ( !taskBody && !timed &&
+				   !ScriptWrite( file, "\tsys.waitFrame();\n\tif ( !owner ) { return; }\n", result ) ) ) {
 				return false;
 			}
 			const scriptBlock_t &body = blocks[ index ];
@@ -4117,6 +4149,18 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
 			const navGoalTask_t	 nav	   = SingleNavGoalTask( script, taskBlock );
 			const char			*failureValue = taskBody ? " 0" : "";
+			if ( nav.IsValid( ) ) {
+				for ( int at = taskBlock.begin; at < nav.movementOffset; ) {
+					icarusInstruction_t gait;
+					icarusMember_t		field;
+					if ( !script.ReadInstruction( at, gait ) || !script.ReadMember( gait, 0, field ) ||
+						 !FormatActorSet( script, gait, field.Text( ), line, taskBody, arena ) ||
+						 !ScriptWrite( file, line, result ) ) {
+						return false;
+					}
+					at = gait.nextOffset;
+				}
+			}
 			if ( arena && nav.IsValid( ) ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED SET_NAVGOAL at %d\" );\n",
@@ -4460,6 +4504,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				if ( *at == ',' ) {
 					*at = '.';
 				}
+			}
+			if ( branch && !taskBody ) {
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n" );
 			}
 		} else if ( instruction.opcode == ID_SET || instruction.opcode == ID_DECLARE ||
 					instruction.opcode == ID_FREE ) {
@@ -5219,11 +5269,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				supported = script.ReadMember( op, n, operand );
 				if ( supported && operand.type == ID_GET ) {
 					icarusMember_t name;
-					supported =
-						n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
-						( RegisterName( name.Text( ) ) || ActorScalar( name.Text( ) ) ||
-						  ActorCombatRead( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_anim_both" ) ||
-						  AsciiEqual( name.Text( ), "set_fullname" ) || AsciiEqual( name.Text( ), "set_count" ) );
+					supported = n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
+								( ComparisonName( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_anim_both" ) ||
+								  AsciiEqual( name.Text( ), "set_fullname" ) );
 				}
 			}
 		}

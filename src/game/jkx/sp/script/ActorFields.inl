@@ -16,11 +16,28 @@ void idEntity::Event_SetScriptFullName( const char *value ) {
 	}
 }
 
+static int ScriptCount( const idDict &args ) {
+	// Read the live balance, not target_counter's initial bounce value.
+	return args.GetInt( "counter_remaining", args.GetString( "count", "0" ) );
+}
+
 static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 	const idDict &args	 = owner.spawnArgs;
 	const bool	  npc	 = owner.IsType( jkxNPC::Type );
 	const bool	  player = owner.IsType( idPlayer::Type );
-	if ( !idStr::Icmp( name, "SET_HEALTH" ) ) {
+	if ( !idStr::Icmp( name, "SET_COUNT" ) ) {
+		value = float( ScriptCount( args ) );
+	} else if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
+		const int slot = jkx::ScriptParameterSlot( name + 8 );
+		if ( !slot || !args.MatchPrefix( "source_parm" ) ) {
+			return false;
+		}
+		// Once the parameter table exists, untouched slots read as zero.
+		value = float( atof( args.GetString( va( "source_parm%d", slot ) ) ) );
+	} else if ( !idStr::Icmp( name, "SET_SABERACTIVE" ) && ( player || npc ) &&
+				gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
+		value = args.GetBool( "saber_active" ) ? 1.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_HEALTH" ) ) {
 		value = float( owner.health );
 	} else if ( !idStr::Icmp( name, "SET_ARMOR" ) && ( player || npc ) ) {
 		value = player ? float( static_cast<idPlayer &>( owner ).inventory.armor ) : args.GetFloat( "npc_shield" );

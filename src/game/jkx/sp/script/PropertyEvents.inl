@@ -19,10 +19,7 @@ void idEntity::Event_GetCount( ) {
 		idThread::ReturnFloat( 0.0f );
 		return;
 	}
-	// Q3_GetFloat reads the current counter, even when it has reached zero.
-	// JKX preserves the original count separately for the next bounce.
-	const int count = spawnArgs.GetInt( "counter_remaining", spawnArgs.GetString( "count", "0" ) );
-	idThread::ReturnFloat( float( count ) );
+	idThread::ReturnFloat( float( ScriptCount( spawnArgs ) ) );
 }
 
 void idEntity::Event_DamageEntity( float amount ) {

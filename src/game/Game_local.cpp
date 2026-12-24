@@ -8177,7 +8177,8 @@ void idGameLocal::UnregisterEntity( idEntity *ent ) {
 	}
 
 	if ( ( ent->entityNumber != ENTITYNUM_NONE || ent == entities[ ENTITYNUM_NONE ] ) && ( entities[ ent->entityNumber ] == ent ) ) {
-		if ( GameState( ) == GAMESTATE_ACTIVE && jkx::TargetScriptAuthority( GameVariant( ), isClient ) ) {
+		if ( ( GameState( ) == GAMESTATE_ACTIVE || GameState( ) == GAMESTATE_STARTUP ) &&
+			 jkx::TargetScriptAuthority( GameVariant( ), isClient ) ) {
 			jkx::ReleaseScriptAlias( *ent );
 			idThread::FreeActorCallbacks( ent );
 		}
@@ -8238,6 +8239,9 @@ idEntity *idGameLocal::SpawnEntityType( const idTypeInfo &classdef, const idDict
 		}
 		obj = classdef.CreateInstance();
 		obj->CallSpawn();
+		if ( jkx::TargetScriptAuthority( GameVariant( ), isClient ) ) {
+			jkx::AssociateScriptAlias( *static_cast<idEntity *>( obj ) );
+		}
 	}
 	
 	catch( idAllocError & ) {
@@ -8444,6 +8448,9 @@ bool idGameLocal::SpawnEntityDef( const idDict &args, idEntity **ent, bool setDe
 		}
 
 		obj->CallSpawn();
+		if ( jkx::TargetScriptAuthority( GameVariant( ), isClient ) && obj->IsType( idEntity::GetClassType( ) ) ) {
+			jkx::AssociateScriptAlias( *static_cast<idEntity *>( obj ) );
+		}
 
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 

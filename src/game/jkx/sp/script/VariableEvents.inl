@@ -2,6 +2,7 @@
 #include "../../jk3sp/script/Prisoner.h"
 #include "../../script/Expression.h"
 #include "../../script/Parameter.h"
+#include "../../script/Variable.h"
 
 static bool ScriptReceiver( const idEntity &owner ) {
 	return gameLocal.world && jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) &&
@@ -11,6 +12,7 @@ static bool ScriptReceiver( const idEntity &owner ) {
 #include "ActorFields.inl"
 
 enum scriptVariable_t {
+	SCRIPT_REJECTED	  = -2,
 	SCRIPT_UNDECLARED = -1,
 	SCRIPT_FLOAT,
 	SCRIPT_STRING,
@@ -19,26 +21,12 @@ enum scriptVariable_t {
 
 static scriptVariable_t ScriptVariable( const idEntity &owner, const char *name, idStr &key, int declare = -1 ) {
 	if ( !ScriptReceiver( owner ) ) {
-		return SCRIPT_UNDECLARED;
+		return SCRIPT_REJECTED;
 	}
-	const size_t length = strlen( name );
-	if ( length == 0 || length > 64 ) {
-		return SCRIPT_UNDECLARED;
+	char encoded[ 129 ];
+	if ( !jkx::ScriptVariableKey( name, encoded ) ) {
+		return SCRIPT_REJECTED;
 	}
-	// Source variable names are case-sensitive; the native dictionary keys are not.
-	char	   encoded[ 129 ];
-	const char hex[] = "0123456789abcdef";
-	char	  *out	 = encoded;
-	for ( size_t i = 0; i < length; ++i ) {
-		const unsigned char ch = name[ i ];
-		if ( !( ( ch >= 'A' && ch <= 'Z' ) || ( ch >= 'a' && ch <= 'z' ) || ch == '_' ||
-				( i != 0 && ch >= '0' && ch <= '9' ) ) ) {
-			return SCRIPT_UNDECLARED;
-		}
-		*out++ = hex[ ch >> 4 ];
-		*out++ = hex[ ch & 15 ];
-	}
-	*out = '\0';
 
 	// Each arena instance owns its map's declarations. Keep the existing
 	// scalar key format in campaign saves. All types share a single namespace.
@@ -60,7 +48,7 @@ static scriptVariable_t ScriptVariable( const idEntity &owner, const char *name,
 	int count = 0;
 	for ( const idKeyValue *entry = variables.MatchPrefix( prefix ); entry != NULL;
 		  entry					  = variables.MatchPrefix( prefix, entry ) ) {
-		if ( ++count > 32 ) {
+		if ( !jkx::CanDeclareVariable( ++count ) ) {
 			gameLocal.Warning( "JKX_ICARUS_VAR_LIMIT '%s'", name );
 			return SCRIPT_UNDECLARED;
 		}
@@ -104,20 +92,38 @@ static void PrisonerObjCheck( const char *name, const char *data, const char *fl
 }
 
 void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
+	if ( operation == 1 ) {
+		// CTaskManager::Get passes numeric operands to SET as %f text.
+		// A negative GET therefore adjusts an existing float, while string
+		// and vector registers retain the six-place spelling.
+		if ( FLOAT_IS_NAN( value ) || FLOAT_IS_INF( value ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		char text[ 64 ];
+		idStr::snPrintf( text, sizeof( text ), "%f", double( value ) );
+		Event_TextVar( name, 3, text );
+		return;
+	}
 	idStr				   key;
 	const scriptVariable_t type = ScriptVariable( *this, name, key, operation == 0 ? SCRIPT_FLOAT : SCRIPT_UNDECLARED );
-	if ( operation == 0 ) {
-		idThread::ReturnInt( type != SCRIPT_UNDECLARED );
+	if ( type == SCRIPT_REJECTED ) {
+		idThread::ReturnInt( 0 );
+	} else if ( operation == 0 ) {
+		// DECLARE completes even when the register table is full.
+		idThread::ReturnInt( 1 );
 	} else if ( operation == 3 ) {
 		if ( type != SCRIPT_UNDECLARED ) {
 			gameLocal.world->spawnArgs.Delete( key );
 		}
-		idThread::ReturnInt( ScriptReceiver( *this ) );
-	} else if ( type != SCRIPT_FLOAT || ( operation != 1 && operation != 2 ) ) {
-		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		idThread::ReturnInt( 1 );
+	} else if ( operation != 2 ) {
 		idThread::ReturnInt( 0 );
+	} else if ( type != SCRIPT_FLOAT ) {
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		idThread::ReturnInt( type == SCRIPT_UNDECLARED );
 	} else {
-		const bool written = WriteScriptFloat( key, value, operation == 2 );
+		const bool written = WriteScriptFloat( key, value, true );
 		if ( written ) {
 			PrisonerObjCheck( name, va( "%.9g", double( value ) ), key );
 		}
@@ -128,13 +134,20 @@ void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
 void idEntity::Event_TextVar( const char *name, int operation, const char *value ) {
 	idStr key;
 	if ( operation == SCRIPT_STRING || operation == SCRIPT_VECTOR ) {
-		idThread::ReturnInt( ScriptVariable( *this, name, key, operation ) != SCRIPT_UNDECLARED );
+		idThread::ReturnInt( ScriptVariable( *this, name, key, operation ) != SCRIPT_REJECTED );
 		return;
 	}
 	const scriptVariable_t type = ScriptVariable( *this, name, key );
-	if ( type == SCRIPT_UNDECLARED || operation != 3 ) {
-		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+	if ( type == SCRIPT_REJECTED || operation != 3 ) {
 		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( type == SCRIPT_UNDECLARED ) {
+		// Q3_SetVar diagnoses an unknown name, then Q3_Set completes the
+		// task. This also applies after a FREE in another sequence.
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		PrisonerObjCheck( name, value, NULL );
+		idThread::ReturnInt( 1 );
 		return;
 	}
 	if ( type == SCRIPT_FLOAT ) {
