@@ -2,6 +2,10 @@
 
 namespace jkx {
 
+constexpr float CarriedFlagPitchMP( float pitch ) {
+	return -pitch * 0.5f - 30.0f;
+}
+
 // EVENT_EQUIPMENT writes a short. The legacy fields use bits 0 through 10.
 constexpr int invulnerableGearMP = 1 << 11;
 

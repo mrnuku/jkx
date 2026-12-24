@@ -7701,6 +7701,11 @@ idPlayer::StartPowerUpEffect
 ===============
 */
 void idPlayer::StartPowerUpEffect( int powerup ) {
+	if ( ( powerup == POWERUP_CTF_MARINEFLAG || powerup == POWERUP_CTF_STROGGFLAG ) &&
+		 IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( this )->CarriedFlagModelMP( powerup ) ) {
+		return;
+	}
 
 	switch( powerup ) {
 		case POWERUP_CTF_MARINEFLAG: {
@@ -16155,8 +16160,10 @@ static void MonsterInputJK3( idPlayer &player, usercmd_t &cmd ) {
 	if ( holder && !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
 		// PM_WeaponWampa only accepts a hanging saber attack, never
 		// ordinary weapon fire, alt-fire, use or a Force command.
+		const int channel =
+			!gameLocal.isMultiplayer && player.GetGameTitle( ) == jkx::GAME_JK3 ? ANIMCHANNEL_TORSO : ANIMCHANNEL_ALL;
 		const bool idle =
-			!idStr::Icmp( player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), "BOTH_HANG_IDLE" );
+			!idStr::Icmp( player.GetAnimator( )->CurrentAnim( channel )->AnimFullName( ), "BOTH_HANG_IDLE" );
 		const bool saber = jkxWeaponFire::Equipped( player ) == jkx::weapon_t::WP_SABER;
 		if ( !gameLocal.isMultiplayer && player.GetGameTitle( ) == jkx::GAME_JK3 ) {
 			const bool changing = player.GetCurrentWeapon( ) != player.GetIdealWeapon( ) || player.WeaponDropping( ) ||

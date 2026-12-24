@@ -1,4 +1,5 @@
 #include "../mp/PosedTrace.h"
+#include "../vehicle/Volley.h"
 #include "../jk3mp/SnapshotCull.h"
 #include "../mp/DuelContact.h"
 #include "../mp/hud/Pickup.h"
@@ -220,6 +221,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	const idEntity *secondPassEntity = NULL;
 	int				mask			 = MASK_SHOT_RENDERMODEL;
 	float			range			 = 4096.0f;
+	bool			fighterCamera	 = false;
 	bool			confirmPose		 = false;
 	const bool		projected		 = academySP || cg_dynamicCrosshair.GetBool( );
 	trace_t			hit;
@@ -250,6 +252,13 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		if ( !dynamic ) {
 			start	  = view.vieworg;
 			direction = view.viewaxis[ 0 ];
+		} else if ( ride && ride->spawnArgs.GetBool( "veh_hideRider" ) ) {
+			// Visible riders still use their own weapon. Hidden riders aim along
+			// the vehicle, independently of camera pitch and the last input tick.
+			ride->VehicleSightJK3MP( start, direction );
+			passEntity		 = ride;
+			secondPassEntity = this;
+			fighterCamera	 = jkx::FighterCameraRayJK3MP( ride->Fighter( ), range );
 		} else if ( !arena->CrosshairRayJK3MP( view, start, direction, passEntity ) ) {
 			return;
 		} else if ( passEntity != this ) {
@@ -271,6 +280,20 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( confirmPose ) {
 		clip->TracePointFiltered( hit, start, start + direction * range, mask, passEntity, secondPassEntity,
 								  ConfirmReticleHitJK3MP );
+		if ( fighterCamera ) {
+			// CG_ScanForCrosshairEntity corrects near targets on huge maps.
+			// Aim at the full ray endpoint, not the first obstruction.
+			idVec3 ray = start + direction * range - view.vieworg;
+			if ( ray.Normalize( ) ) {
+				trace_t extra;
+				clip->TracePointFiltered( extra, view.vieworg, view.vieworg + ray * jkx::crosshairAccuracyJK3MP, mask,
+										  passEntity, secondPassEntity, ConfirmReticleHitJK3MP );
+				if ( jkx::CameraHitJK3MP( extra.fraction, ( start - view.vieworg ).Length( ),
+										  ride->spawnArgs.GetFloat( "veh_length" ), hit.fraction * range ) ) {
+					hit = extra;
+				}
+			}
+		}
 	} else if ( !forceTrace ) {
 		clip->Translation( hit, start, start + direction * range, NULL, mat3_identity, mask, passEntity,
 						   secondPassEntity );

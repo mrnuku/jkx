@@ -107,6 +107,7 @@ class jkxSiegeItem;
 
 class jkxMultiplayerPlayer : public idPlayer {
 public:
+	idRenderModel *CarriedFlagModelMP( int powerup );
 	bool BlockThrownSaber( const idVec3 &point );
 	bool UsingEmplaced( ) const;
 	void EmplacedSightMP( const renderView_t &view, idVec3 &start, idVec3 &direction ) const;
@@ -118,6 +119,7 @@ public:
 	jkxMount *CurrentMountJK3MP( ) const;
 	void MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd );
 	bool RiderSeatJK3MP( ) const;
+	bool RiderHullJK3MP( idEntity *mount, idClipModel &body, const idVec3 &position );
 	bool SpeederGunJK3MP( ) const;
 	void LinkWeaponsJK3MP( );
 	bool RiderWeaponJK3MP( jkxMount &mount, bool animal, const char *pose, const usercmd_t &input );
@@ -247,6 +249,8 @@ public:
 	bool SetGrapplePoseMP( const char *clip, int extraTime );
 	void ShortenGrappleMP( int remaining );
 	const char *GrapplePoseMP( ) const;
+	bool GrappleHoldMP( int &start );
+	bool GrappleChannelsMP( );
 	int GrappleUntilMP( ) const;
 	bool WriteInitialGrappleMP( idBitMsg &msg ) const;
 	bool TryMeleeSpecialMP( );
@@ -714,6 +718,10 @@ private:
 	int	 grappleUntil	 = 0;
 	int	 grappleLife	 = 0;
 	int	 grappleStart	 = 0;
+	bool grappleSubmitted = false;
+	bool riderHull		  = false;
+	int	 riderContents	  = 0;
+	int	 riderSolidUntil  = 0;
 	void SendGrappleMP( );
 	bool				   rejectedJump = false;
 	bool				   rejectedShot = false;
@@ -1019,6 +1027,7 @@ private:
 	int			gearHandles[ 9 ] = { -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 	idAnimator *jetpackPose		 = NULL;
 	int			flagGlow		 = -1;
+	int			carriedFlag		 = -1;
 	int shockDeadline = 0;
 	int shockFrame	  = -1;
 	void PresentShock( );

@@ -1579,7 +1579,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Retail source title for shared asset steps")
-    parser.add_argument("step", choices=("hud-layout", "body-effects", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("hud-layout", "body-effects", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "capture-bindings", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1601,7 +1601,7 @@ def main():
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
-                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "sabers", "refresh-script", "hit-feedback", "body-effects") or label in (
+                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "capture-bindings", "sabers", "refresh-script", "hit-feedback", "body-effects") or label in (
                                                           "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
                                                           "outcast-thermal", "academy-disintegration", "academy-concussion-beam",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
@@ -1790,6 +1790,15 @@ def main():
     if args.step == "arsenal":
         task = "jk2-arsenal-data" if args.title == "jk2" else "arsenal"
         publish_campaign(base, run, task, f"{args.title}-arsenal.json")
+        return
+    if args.step == "capture-bindings":
+        # Reuse the installed humanoid library. Each declaration stays under
+        # its original receipt and no scene or navigation outputs are rebuilt.
+        for task, receipt in (("duelists", "yavin-duelists.json"),
+                              ("academy_reborn", "yavin1-published.json"),
+                              ("rosh_penin", "rosh-published.json"),
+                              ("followup", "yavin-followup-cast.json")):
+            publish_campaign(base, run, task, receipt)
         return
     if args.step == "duelist-profiles":
         publish_duelist_profiles(base, run)

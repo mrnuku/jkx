@@ -3095,9 +3095,12 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 		 !entities.Scalar( index, "modelscale", uniform, found ) ) {
 		return false;
 	}
-	if ( uniform != 0 ) {
-		for ( int axis = 0; axis < 3; ++axis ) {
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( uniform != 0 ) {
 			runner.placedScale[ axis ] = uniform;
+		} else if ( runner.placedScale[ axis ] == 0 ) {
+			// ScaleModelAxis leaves this basis vector untouched.
+			runner.placedScale[ axis ] = 1;
 		}
 	}
 	// CG_DrawMiscEnts adjusts the visibility sample for a bad model pivot.

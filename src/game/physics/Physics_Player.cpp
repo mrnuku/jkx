@@ -2547,6 +2547,11 @@ bool idPhysics_Player::Evaluate( int timeStepMSec, int endTimeMSec ) {
 
 		self->GetMasterPosition( masterOrigin, masterAxis );
 		current.origin = masterOrigin + current.localOrigin * masterAxis;
+		if ( self->IsType( jkxMultiplayerPlayer::Type ) &&
+			 static_cast<jkxMultiplayerPlayer *>( self )->RiderHullJK3MP( masterEntity, *clipModel, current.origin ) ) {
+			current.movementFlags &= ~PMF_DUCKED;
+			self->spawnArgs.Delete( "roll_until" );
+		}
 		clipModel->Link( self, 0, current.origin, clipModel->GetAxis() );
 		if ( timeStepMSec > 0 ) {
 			current.velocity = ( current.origin - oldOrigin ) / ( timeStepMSec * 0.001f );
@@ -2879,6 +2884,9 @@ void idPhysics_Player::SetMaster( idEntity *master, const bool orientated ) {
 		ClearContacts();
 	} else {
 		if ( masterEntity ) {
+			if ( clipModel && self && self->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( self )->RiderHullJK3MP( NULL, *clipModel, current.origin );
+			}
 			masterEntity = NULL;
 		}
 	}

@@ -651,6 +651,8 @@ void idPlayer::UpdateAnimState( ) {
 	int armStart = gameLocal.time;
 	const char *armPain = networkPlayer ? networkPlayer->ArmPainJK3( armStart ) : NULL;
 	const char *handPose = armPain ? armPain : networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
+	int			grappleStart = gameLocal.time;
+	const bool	grapple		 = networkPlayer && networkPlayer->GrappleHoldMP( grappleStart ) && !armPain;
 	const bool	getupPush = !armPain && networkPlayer && networkPlayer->GetupPushJK3MP( );
 	if ( handPose ) {
 		torso = handPose;
@@ -810,8 +812,8 @@ void idPlayer::UpdateAnimState( ) {
 				} else {
 					const int handBlend = !idStr::Cmp( handPose, "BOTH_MEDITATE_END" ) ? 0 : blend;
 					animator.PlayAnim( channel, animation, gameLocal.time, handBlend );
-					if ( armPain ) {
-						animator.CurrentAnim( channel )->SetStartTime( armStart );
+					if ( armPain || grapple ) {
+						animator.CurrentAnim( channel )->SetStartTime( armPain ? armStart : grappleStart );
 					}
 				}
 			} else if ( copyBody ) {

@@ -60,17 +60,48 @@ bool MonsterJointJK3( idActor &holder, const char *joint, idVec3 &origin, idMat3
 	return true;
 }
 
+static bool WampaJK3( const idActor &holder ) {
+	return !idStr::Icmp( holder.spawnArgs.GetString( "npc_class" ), "wampa" );
+}
+
+static void WampaPoseJK3SP( idActor &victim, int anim, const char *clip, bool release ) {
+	idAnimator &rig	 = *victim.GetAnimator( );
+	const int	now	 = gameLocal.time;
+	const bool	idle = !idStr::Icmp( clip, "BOTH_HANG_IDLE" );
+	const float rate = GetTimeScaleMod( victim );
+	// PM_LockedAnim and the saber, staff and script paths inspect individual
+	// parts. A permanent ALL blend would hide both parts even after release.
+	rig.Clear( ANIMCHANNEL_ALL, now, 0 );
+	rig.PlayAnim( ANIMCHANNEL_LEGS, anim, now, 0 );
+	SetBodyPlaybackRate( rig, ANIMCHANNEL_LEGS, anim, rate );
+	rig.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, now, 0 );
+	const int end	   = rig.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( );
+	const int deadline = WampaHoldEndJK3SP( now, end, idle, release );
+	victim.spawnArgs.SetInt( "monsterPoseEnd", end );
+	if ( victim.IsType( idPlayer::Type ) ) {
+		victim.spawnArgs.Set( "anim_hold_torso_clip", clip );
+		victim.spawnArgs.Set( "anim_hold_legs_clip", clip );
+	}
+	WriteAnimationHold( victim.spawnArgs, { deadline, deadline } );
+}
+
 void MonsterPoseJK3( idActor &victim, const char *clip ) {
 	idAnimator *animator = victim.GetAnimator( );
 	const int	anim	 = animator->GetAnim( clip );
 	if ( anim ) {
+		if ( !gameLocal.isMultiplayer && victim.GetGameTitle( ) == GAME_JK3 && victim.health > 0 &&
+			 animator->ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) &&
+			 animator->ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_TORSO ) ) {
+			const bool	   release = !idStr::Icmp( clip, "BOTH_RELEASED" );
+			const idActor *holder  = CapturingMonsterJK3( victim );
+			if ( release || ( holder && WampaJK3( *holder ) ) ) {
+				WampaPoseJK3SP( victim, anim, clip, release );
+				return;
+			}
+		}
 		animator->PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
 		victim.spawnArgs.SetInt( "monsterPoseEnd", gameLocal.time + animator->AnimLength( anim ) );
 	}
-}
-
-static bool WampaJK3( const idActor &holder ) {
-	return !idStr::Icmp( holder.spawnArgs.GetString( "npc_class" ), "wampa" );
 }
 
 static void MonsterClipJK3( idActor &victim, idActor &holder, bool capture ) {
@@ -243,9 +274,16 @@ void jkxNPC::UpdateVictimJK3( ) {
 			player.SetViewAngles( view );
 		}
 	}
-	if ( jkx::WampaJK3( *this ) && victim->health > 0 &&
-		 gameLocal.time >= victim->spawnArgs.GetInt( "monsterPoseEnd" ) ) {
-		jkx::MonsterPoseJK3( *victim, "BOTH_HANG_IDLE" );
+	if ( jkx::WampaJK3( *this ) && victim->health > 0 ) {
+		const int end = victim->spawnArgs.GetInt( "monsterPoseEnd" );
+		if ( !gameLocal.isMultiplayer && victim->GetGameTitle( ) == jkx::GAME_JK3 &&
+			 !idStr::Icmp( victim->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+						   "BOTH_HANG_IDLE" ) ) {
+			const int idle = jkx::WampaHoldEndJK3SP( gameLocal.time, end, true, false );
+			jkx::WriteAnimationHold( victim->spawnArgs, { idle, idle } );
+		} else if ( gameLocal.time >= end ) {
+			jkx::MonsterPoseJK3( *victim, "BOTH_HANG_IDLE" );
+		}
 	}
 	victim->UpdateVisuals( );
 }

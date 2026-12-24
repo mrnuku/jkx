@@ -3373,8 +3373,10 @@ void idActor::UpdateAnimState( void ) {
 	if ( health > 0 && jkxSaberMoveController::IsPaired( this ) ) {
 		return;
 	}
-	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 &&
-		 spawnArgs.FindKey( "anim_hold_until" ) ) {
+	// Wampa_DropVictim resumes NPC thinking immediately, but the idle
+	// controllers must not take back either protected body channel early.
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && health > 0 && spawnArgs.FindKey( "anim_hold_until" ) &&
+		 ( gameLocal.isMultiplayer || spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) ) {
 		const jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
 		if ( !hold.upper ) {
 			torsoAnim.UpdateState( );
