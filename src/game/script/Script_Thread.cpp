@@ -5,6 +5,7 @@
 #include "../Game_local.h"
 #include "../../framework/MovieTransport.h"
 #include "../jkx/script/Expression.h"
+#include "../jkx/script/Wait.h"
 #include "../jkx/entity/TargetActions.h"
 #include "../gamesys/ScriptedDepthOfField.h"
 #include "../awakening/ScriptEvents.h"
@@ -75,6 +76,7 @@ static const idEventDef EV_Thread_CameraPanTagDirection( "jkxCameraPanTagDirecti
 static const idEventDef EV_Thread_CameraFollowTag( "jkxCameraFollowTag", "s", 'd' );
 static const idEventDef EV_Thread_CameraPan( "jkxCameraPan", "sf", 'd' );
 static const idEventDef EV_Thread_CameraZoom( "jkxCameraZoom", "ff", 'd' );
+static const idEventDef EV_Thread_CameraSample( "jkxCameraSample", "vvddvdd", 'd' );
 static const idEventDef EV_Thread_CameraShake( "jkxCameraShake", "ff", 'd' );
 static const idEventDef EV_Thread_CameraGroup( "jkxCameraGroup", "Es", 'd' );
 static const idEventDef EV_Thread_CameraFollow( "jkxCameraFollow", "sff", 'd' );
@@ -211,6 +213,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_CameraCut, idThread::Event_CameraCut )
 	EVENT( EV_Thread_CameraBegin, idThread::Event_CameraBegin )
 	EVENT( EV_Thread_CameraZoom, idThread::Event_CameraZoom )
+	EVENT( EV_Thread_CameraSample, idThread::Event_CameraSample )
 	EVENT( EV_Thread_CameraShake, idThread::Event_CameraShake )
 	EVENT( EV_Thread_CameraVector, idThread::Event_CameraVector )
 	EVENT( EV_Thread_CameraMove, idThread::Event_CameraMove )
@@ -360,7 +363,7 @@ void idThread::WaitForIcarusValue( idEntity *owner, const idEventDef &event, flo
 	// Keep the event and its receiver on the interpreter stack until the
 	// strict deadline passes. A negative duration is a successful immediate wait.
 	BeginMultiFrameEvent( owner, &event );
-	if ( !valid || currentThread->lastExecuteTime + milliseconds < gameLocal.time ) {
+	if ( !valid || jkx::IcarusElapsed( currentThread->lastExecuteTime, milliseconds, gameLocal.time ) ) {
 		EndMultiFrameEvent( owner, &event );
 		currentThread->lastExecuteTime = gameLocal.time;
 		ReturnFloat( valid ? 1 : 0 );
@@ -932,8 +935,18 @@ void idThread::SetActorOwner( int spawnId, bool insert ) {
 void idThread::FlushActorCallbacks( int spawnId ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
-		if ( thread != currentThread && thread->actorOwner == spawnId ) {
-			thread->CancelIcarusCallback( );
+		if ( jkx::FlushIcarusSequence( spawnId, thread->actorOwner, thread->icarusTask, thread == currentThread ) ) {
+			// A joined child is part of the receiver's return chain. Unjoined
+			// task completions keep running independently of that sequence.
+			for ( int depth = 0; depth < threadList.Num( ); ++depth ) {
+				idThread *child = thread->waitingForThread;
+				thread->CancelIcarusCallback( );
+				if ( !child || child == currentThread || child->actorOwner != spawnId || child->icarusTask ||
+					 child->interpreter.threadDying ) {
+					break;
+				}
+				thread = child;
+			}
 		}
 	}
 }
@@ -1380,14 +1393,13 @@ void idThread::Event_IcarusWait( float seconds ) {
 void idThread::Event_IcarusWaitMS( float milliseconds ) {
 	// Keep the authored millisecond operand in floating point through the
 	// strict ICARUS deadline comparison, including the zero-duration yield.
-	const float deadline = gameLocal.time + milliseconds;
-	if ( FLOAT_IS_NAN( deadline ) || deadline < gameLocal.time ) {
+	if ( FLOAT_IS_NAN( milliseconds ) || jkx::IcarusElapsed( gameLocal.time, milliseconds, gameLocal.time ) ) {
 		return;
 	}
 	Pause( );
 	// The native event queue uses signed absolute millisecond timestamps.
 	// An unrepresentable wait must not wrap and run its continuation early.
-	waitingUntil = deadline >= float( idMath::INT_MAX ) ? idMath::INT_MAX : int( deadline ) + 1;
+	waitingUntil = jkx::IcarusWakeTime( gameLocal.time, milliseconds, idMath::INT_MAX );
 }
 
 /*
@@ -2256,6 +2268,13 @@ void idThread::Event_CameraShake( float amplitude, float milliseconds ) {
 	// Academy may sample a fractional duration at execution time. Truncate once at the native clock boundary.
 	player->playerView.StartCameraShake( amplitude, int( milliseconds ) );
 	ReturnInt( 1 );
+}
+
+void idThread::Event_CameraSample( const idVec3 &position, const idVec3 &rotation, int interval, int cut,
+								   const idVec3 &lens, int duration, int accelerated ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	ReturnInt( camera && !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+			   camera->PathSample( position, rotation, interval, cut != 0, lens, duration, accelerated != 0 ) );
 }
 
 void idThread::Event_CameraZoom( float angle, float seconds ) {

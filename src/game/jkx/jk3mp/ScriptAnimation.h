@@ -1,6 +1,30 @@
 #pragma once
 
 namespace jkx {
+// Q3_TaskIDSet completes the previous task on the selected channel.
+// Q3_TaskIDComplete clears every other reference to the same task.
+struct animationTasksJK3MP_t {
+	int serial;
+	int upper;
+	int lower;
+
+	constexpr void Assign( bool torso, bool legs ) {
+		if ( upper == lower && ( torso || legs ) ) {
+			upper = 0;
+			lower = 0;
+		}
+		do {
+			serial = serial == 0x7fffffff ? 1 : serial + 1;
+		} while ( serial == upper || serial == lower );
+		if ( torso ) {
+			upper = serial;
+		}
+		if ( legs ) {
+			lower = serial;
+		}
+	}
+};
+
 // BG_SetAnimFinal applies Rage to the torso and only modifies leg timers
 // for walking and running. Rage takes precedence over Speed.
 constexpr int ScriptDurationJK3MP( int duration, bool torso, bool gait, bool rage, bool speed ) {

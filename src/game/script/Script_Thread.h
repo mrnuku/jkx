@@ -153,6 +153,8 @@ private:
 	void Event_CameraCut( const char *tag );
 	void Event_CameraBegin( const char *tag, float angle );
 	void Event_CameraZoom( float angle, float seconds );
+	void Event_CameraSample( const idVec3 &position, const idVec3 &rotation, int interval, int cut, const idVec3 &lens,
+							 int duration, int accelerated );
 	void Event_CameraShake( float amplitude, float milliseconds );
 	void Event_CameraMove( const char *tag, float seconds );
 	void Event_CameraVector( int pan, const idVec3 &destination, float seconds );

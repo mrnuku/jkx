@@ -2,6 +2,13 @@
 
 namespace jkx {
 
+// Preserve the conservative actor radius even if the script requests a
+// smaller sphere. The submission must still contain the full skinned pose.
+constexpr float PresentationRadiusSP( int actorRadius, float scriptRadius ) {
+	return scriptRadius > actorRadius && scriptRadius <= 65536.0f ? scriptRadius : float( actorRadius );
+}
+
+
 // Converted campaign materials use a separate clock switch because MD3
 // already owns parms 8..10 and brush frame selection owns 8 and 9.
 constexpr int SHADERPARM_DISABLE_SHADER_ANIM = 11;

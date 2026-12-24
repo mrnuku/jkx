@@ -61,6 +61,7 @@ enum subtype_t : uint32_t {
 	TYPE_ZOOM	 = 58,
 	TYPE_MOVE	 = 59,
 	TYPE_FADE	 = 60,
+	TYPE_PATH	  = 61,
 	TYPE_ENABLE	 = 62,
 	TYPE_DISABLE = 63,
 	TYPE_SHAKE	 = 64,

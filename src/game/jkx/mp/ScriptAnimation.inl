@@ -71,6 +71,8 @@ void jkxMultiplayerPlayer::UpdateScriptAnimationJK3MP( ) {
 		const jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
 		if ( hold.Done( ) || health <= 0 || spectating ) {
 			jkx::ClearScriptAnimationJK3MP( spawnArgs );
+		} else {
+			jkx::WriteAnimationHold( spawnArgs, hold );
 		}
 	}
 }

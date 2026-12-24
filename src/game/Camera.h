@@ -47,6 +47,8 @@ public:
 	virtual void			Stop( void );
 	void PrepareCut( const idCameraView *previous );
 	void Zoom( float angle, float seconds );
+	bool PathSample( const idVec3 &position, const idVec3 &rotation, int interval, bool cut, const idVec3 &lens,
+					 int duration, bool accelerated );
 	void Move( const idVec3 &destination, int duration );
 	void Pan( const idMat3 &destination, int duration, const idVec3 &direction = vec3_origin );
 	void PanAngles( const idAngles &destination, int duration, const idVec3 &direction );
@@ -71,6 +73,8 @@ protected:
 	idAngles MotionAngles( ) const;
 	void ApplyPan( idMat3 &axis ) const;
 	void TrackUpdate( idVec3 &origin );
+	void AdvancePath( );
+	void ClearPath( );
 	// RAVEN BEGIN
 	// bdube: changed fov to interpolated value
 	idInterpolate<float>	fov;

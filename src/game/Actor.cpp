@@ -2972,7 +2972,10 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 			 spawnArgs.GetInt( "cinematicModelId" ) != gameLocal.GetSpawnId( attachment ) ) {
 			continue;
 		}
-		if ( hilt == saber && ( remove || attachment->spawnArgs.GetInt( "cinematic_prop_hand" ) == hand ) ) {
+		// A prop add allocates a fresh model, even on the same hand.
+		// Only the separate equipped saber path replaces its own binding.
+		if ( ( remove && !hilt ) ||
+			 ( saber && hilt && attachment->spawnArgs.GetInt( "cinematic_prop_hand" ) == hand ) ) {
 			previous	  = attachment;
 			previousIndex = i;
 			break;
@@ -3031,14 +3034,10 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		if ( previous != NULL && idStr::Icmp( previous->spawnArgs.GetString( "model" ), model ) == 0 ) {
-			if ( saber ) {
-				spawnArgs.SetBool( "weapon_none", false );
-				spawnArgs.SetBool( "saber_active", false );
-				spawnArgs.SetInt( "sab_mask1", 0 );
-			} else {
-				spawnArgs.SetInt( "cinematicModelId", gameLocal.GetSpawnId( previous ) );
-			}
+		if ( saber && previous != NULL && idStr::Icmp( previous->spawnArgs.GetString( "model" ), model ) == 0 ) {
+			spawnArgs.SetBool( "weapon_none", false );
+			spawnArgs.SetBool( "saber_active", false );
+			spawnArgs.SetInt( "sab_mask1", 0 );
 			idThread::ReturnInt( 1 );
 			return;
 		}

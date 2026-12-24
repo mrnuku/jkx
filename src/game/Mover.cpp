@@ -9,6 +9,7 @@
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/script/Motion.h"
+#include "jkx/gamesys/WorldSound.h"
 #include "jkx/entity/BinaryPolicy.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/ai/AlertEvents.h"
@@ -1562,7 +1563,13 @@ static void PlayRoffNote( idMover &mover, const char *note, const idVec3 &origin
 	if ( idStr::Cmpn( note, "sound ", 6 ) == 0 && sscanf( note + 6, "%255s", name ) == 1 ) {
 		const idSoundShader *sound = declManager->FindSound( name, false );
 		if ( sound ) {
-			mover.StartSoundShader( sound, SND_CHANNEL_BODY, 0, gameLocal.isMultiplayer, NULL );
+			if ( gameLocal.isMultiplayer ) {
+				mover.StartSoundShader( sound, SND_CHANNEL_BODY, 0, true, NULL );
+			} else {
+				// SP mover notes use the trajectory base at the cue, even
+				// when the model travels on while the sample is playing.
+				jkx::SoundAtSpot( origin, sound, SND_CHANNEL_BODY );
+			}
 			return;
 		}
 	} else if ( idStr::Cmpn( note, "effect ", 7 ) == 0 && sscanf( note + 7, "%255s", name ) == 1 ) {

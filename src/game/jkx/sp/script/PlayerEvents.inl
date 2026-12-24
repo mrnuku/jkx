@@ -317,6 +317,10 @@ bool idPlayer::SetScriptWeaponSP( int order ) {
 }
 
 void idPlayer::Event_SetActor( const char *field, float value ) {
+	if ( gameLocal.isMultiplayer && jkx::ScriptHoldTaskJK3MP( *this, field ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_SetActorUnsupported( field, value );
 		return;

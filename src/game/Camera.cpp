@@ -517,6 +517,7 @@ void idCameraView::Pan( const idMat3 &destination, int duration, const idVec3 &d
 }
 
 void idCameraView::PanAngles( const idAngles &destination, int duration, const idVec3 &direction ) {
+	ClearPath( );
 	SetTrackDistance( 0.0f, true );
 	const idAngles from = MotionAngles( );
 	idVec3		   delta;
@@ -565,7 +566,11 @@ void idCameraView::ApplyPan( idMat3 &axis ) const {
 	axis = idAngles( angles.x, angles.y, angles.z ).ToMat3( );
 }
 
+#include "jkx/sp/camera/Path.inl"
+
 void idCameraView::PrepareCut( const idCameraView *previous ) {
+	ClearPath( );
+	spawnArgs.Delete( "camera_roff_accel" );
 	SetTrackDistance( 0.0f, true );
 	FollowDisable( );
 	TrackDisable( );
@@ -586,6 +591,7 @@ void idCameraView::Move( const idVec3 &destination, int duration ) {
 	SetTrackDistance( 0.0f, true );
 	renderView_t view;
 	GetViewParms( &view );
+	ClearPath( );
 	TrackDisable( );
 	const int prior = spawnArgs.GetInt( "camera_move_duration" );
 	if ( prior > 0 && gameLocal.time - spawnArgs.GetInt( "camera_move_start" ) <= prior ) {
@@ -598,6 +604,7 @@ void idCameraView::Move( const idVec3 &destination, int duration ) {
 }
 
 void idCameraView::Zoom( float angle, float seconds ) {
+	spawnArgs.Delete( "camera_roff_accel" );
 	const float base = gameLocal.time > fov.GetEndTime( ) ? fov.GetEndValue( ) : fov.GetStartValue( );
 	Event_BlendFOV( seconds == 0.0f ? angle : base, angle, seconds );
 }
@@ -662,6 +669,9 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 
 	idVec3 dir;
 	idEntity *ent = attachedTo.GetEntity();
+	if ( spawnArgs.FindKey( "camera_roff_count" ) || spawnArgs.FindKey( "camera_roff_accel" ) ) {
+		AdvancePath( );
+	}
 	if ( !ent ) {
 		ent = this;
 	}

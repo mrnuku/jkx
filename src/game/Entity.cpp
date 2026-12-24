@@ -8,6 +8,7 @@
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/PresentationPose.h"
 #include "jkx/sp/ActorScale.h"
+#include "jkx/sp/script/FramePolicy.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
 #include "jkx/mp/ItemTouch.h"
@@ -1528,7 +1529,13 @@ static void ScaleVisibleBoundsSP( idBounds &bounds, const idVec3 &scale ) {
 static int SubmitPresentationModel( idEntity &entity, int handle, const renderEntity_t &model ) {
 	// Native MD5 culling uses the submitted local bounds. Preserve the
 	// entire deformed pose even if a limb extends past Raven's sphere.
-	const int			  radius	= ActorCullRadius( entity );
+	const int actorRadius = ActorCullRadius( entity );
+	// Apply to each submission, including interpolation and alternate skins.
+	// Never expand the physical hull or feed the override back to AI.
+	const float			  scripted	= !gameLocal.isMultiplayer && gameLocal.gameTitle == jkx::GAME_JK3
+										  ? entity.spawnArgs.GetFloat( "render_cull_radius" )
+										  : 0.0f;
+	const float			  radius	= jkx::PresentationRadiusSP( actorRadius, scripted );
 	const renderEntity_t *submitted = &model;
 	renderEntity_t		  visible;
 	if ( radius > 0 && !model.bounds.IsCleared( ) ) {
@@ -1538,7 +1545,9 @@ static int SubmitPresentationModel( idEntity &entity, int handle, const renderEn
 			static_cast<jkxNPC &>( entity ).ScalePresentationSP( visible, scale );
 			ScaleVisibleBoundsSP( visible.bounds, scale );
 		}
-		visible.noShadow = model.noShadow || !static_cast<const idActor &>( entity ).CastActorShadow( );
+		if ( actorRadius > 0 ) {
+			visible.noShadow = model.noShadow || !static_cast<const idActor &>( entity ).CastActorShadow( );
+		}
 		visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
 		submitted = &visible;
 	}
