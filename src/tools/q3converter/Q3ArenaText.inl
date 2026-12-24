@@ -26,8 +26,9 @@ static bool ArenaFont( assetSet_t &assets, const idStr &root, const char *font, 
 	if ( point < 1 || point > 256 || height < 1 || height > 256 || descent < 0 || descent > height ) {
 		return false;
 	}
-	materials +=
-		material + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + atlas + "\nclamp\nvertexColor\n}\n}\n";
+	// DrawStretchPic leaves glyph vertices white. SetColor supplies the
+	// surface shader parameters for text, focus pulses and drop shadows.
+	materials += material + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + atlas + "\nclamp\ncolored\n}\n}\n";
 	defs += "entityDef " + material + "\n{\n";
 	defs += va( "\"point\" \"%d\"\n\"baseline\" \"%d\"\n", point, height - ( descent >> 1 ) );
 	for ( int i = 32; i < 256; ++i ) {
