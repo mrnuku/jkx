@@ -19,6 +19,9 @@ ROLES = ("server", "client1", "client2", "client3")
 REPORT = "openq4_reportMPState"
 IMPAIRMENT = {"net_forceLatency": 100, "net_forceJitter": 20, "net_forceDrop": 5}
 CUSTOM = "010000000000000111"
+# Only 48 snapshots are visible. Sample across the impairment interval
+# so a lost snapshot is less likely to scroll out between captures.
+LAG_CAPTURES = tuple(f"lag{i}" for i in range(1, 7))
 
 
 def verify_presets(data):
@@ -77,7 +80,7 @@ def verify_impairment(sample, captures):
     if not receive:
         raise RuntimeError("No impaired receive traffic with actual packet loss on client3")
     print(receive[0], flush=True)
-    graphs = [graph_columns(captures[key]) for key in ("hud", "lag1", "lag2")]
+    graphs = [graph_columns(captures[key]) for key in ("hud", *LAG_CAPTURES, "follow", "returned")]
     if max(latency for latency, _ in graphs) < 12 or not any(loss for _, loss in graphs):
         raise RuntimeError("Expected visible latency bars and at least one full-height red gap")
 
@@ -126,7 +129,9 @@ def verify(name, data, host, arena, folder, captures):
         raise RuntimeError("Identical Classic and Stock screenshots")
     check_dials(captures)
     if "lag1" in captures:
-        verify_impairment(sample, captures)
+        # Impairment remains active through follow and return. A quiet
+        # arena can receive fewer than 50 packets before the scoreboard.
+        verify_impairment(data.partition("H26_BEGIN")[2].partition("H26_NET_END")[0], captures)
     if "defender" in captures:
         verify_presets(data)
     if "setup" in captures:
@@ -283,8 +288,10 @@ def run(args, title, stamp):
         if args.impaired:
             enable = [f"set {key} {value}" for key, value in IMPAIRMENT.items()]
             enable.append("set cg_lagometer 1")
-            measure = ["waitMsec 2100", shot("lag1"), "waitMsec 2100", shot("lag2"), "netImpairment"]
-            disable = [f"set {key} 0" for key in IMPAIRMENT]
+            for key in LAG_CAPTURES:
+                measure.extend(["waitMsec 800", shot(key)])
+            measure.append("netImpairment")
+            disable = ["netImpairment", "echo H26_NET_END", *(f"set {key} 0" for key in IMPAIRMENT)]
             disable.extend(["set cg_lagometer 0", "waitMsec 1000"])
         presets = []
         if args.force_presets:
