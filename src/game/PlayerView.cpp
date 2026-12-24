@@ -21,6 +21,7 @@
 #include "jkx/mp/Player.h"
 #include "jkx/jk3mp/entity/ShakePolicy.h"
 #include "jkx/gamesys/ViewFeedback.h"
+#include "jkx/gamesys/EffectFlash.inl"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
 #include "VRWristDisplay.h"
@@ -228,6 +229,7 @@ idPlayerView::Restore
 ==============
 */
 void idPlayerView::Restore( idRestoreGame *savefile ) {
+	effectFlashes.Clear( );
 	jkx::ClearBladeClash( );
 	FreeShieldShell( );
 	shieldHits[ 0 ].time = -1;
@@ -325,6 +327,7 @@ idPlayerView::ClearEffects
 */
 void idPlayerView::ClearEffects() {
 	campaignTint = { };
+	effectFlashes.Clear( );
 	jkx::ClearBladeClash( );
 	FreeShieldShell( );
 	shieldHits[ 0 ].time = -1;
@@ -896,6 +899,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	const bool rigHidesOverlay = gameCameraRig.IsActive() &&
 		!( gameCameraRig.ShowsPlayerView() && g_showHud.GetBool() );
 	if ( !g_skipViewEffects.GetBool( ) && !rigHidesOverlay ) {
+		DrawEffectFlashes( *view );
 		jkx::DrawBladeClash( *view );
 	}
 

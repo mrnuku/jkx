@@ -380,6 +380,7 @@ struct mapScriptRunner_t {
 	int					  breakableSplashDamage;
 	int					  breakableSplashRadius;
 	char			 breakableSound[ 128 ];
+	char				  glassMaterial[ 128 ];
 	char				 breakableModel[ 128 ];
 	bool				  breakableUsesAuthoredBounds;
 	bool				  projectileShield;

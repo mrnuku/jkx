@@ -1,0 +1,10 @@
+jkx/effects/white_flash
+{
+	translucent
+	noShadows
+	{
+		blend add
+		map _white
+		colored
+	}
+}

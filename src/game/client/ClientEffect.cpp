@@ -294,6 +294,14 @@ bool rvClientEffect::Play ( int _startTime, bool _loop, const idVec3& endOrigin 
 	assert( effectDefHandle < 0 );
 
 	renderEffect.startTime = MS2SEC( _startTime );
+	// Queue only the accepted, detached burst. Native restore and
+	// presentation transform refreshes must not start a second flash.
+	if ( !_loop && !bindMaster && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( viewer ) {
+			viewer->playerView.QueueEffectFlash( renderEffect.declEffect->GetName( ), worldOrigin );
+		}
+	}
 
 	return true;	
 }

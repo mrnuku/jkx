@@ -1,5 +1,6 @@
 #pragma once
 #include "../vehicle/Mount.h"
+#include "../entity/Glass.h"
 
 namespace jkx {
 // Preserve the caller's contact for this hit only. Radius attacks supply
@@ -12,6 +13,9 @@ inline void DamageAtContactMP( idEntity &victim, idEntity *inflictor, idEntity *
 	} else if ( gameLocal.isMultiplayer && victim.IsType( jkxMount::Type ) ) {
 		static_cast<jkxMount &>( victim ).DamageAtContactJK3MP( inflictor, attacker, dir, damageDefName, scale,
 																location, point );
+	} else if ( victim.IsType( jkxGlass::Type ) ) {
+		static_cast<jkxGlass &>( victim ).DamageAtContact( inflictor, attacker, dir, damageDefName, scale, location,
+														   point );
 	} else {
 		victim.Damage( inflictor, attacker, dir, damageDefName, scale, location );
 	}

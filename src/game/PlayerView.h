@@ -43,11 +43,24 @@ public:
 	void ShowCheckpointNotice( );
 	void ShowTargetNotice( const char *text );
 	void FreeGogglesLight( );
+	void QueueEffectFlash( const char *name, const idVec3 &origin );
 	void AddShieldHit( const idVec3 &worldPoint, int joint );
 	void FreeShieldShell( );
 	void UpdateGogglesBattery( );
 
 private:
+	struct effectFlash_t {
+		idVec3 point;
+		int	   start;
+		int	   end;
+		int	   seed;
+		float  scale;
+		bool   pulse;
+	};
+
+	idList<effectFlash_t> effectFlashes;
+	void DrawEffectFlashes( const renderView_t &view );
+
 	struct shieldHit_t {
 		int	   time	 = -1;
 		int	   joint = -1;
