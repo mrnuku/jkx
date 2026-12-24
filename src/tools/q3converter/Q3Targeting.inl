@@ -42,6 +42,22 @@ static bool ExportTargeting( assetSet_t &assets ) {
 			materials += va( "%s%f", i ? ", " : "", i / 128.f );
 		}
 		materials += " } }\n";
+		idStr inner;
+		idStr outer;
+		if ( !ExportHudImage( assets, owned, "gfx/2d/jedisns.jpg", inner ) ||
+			 !ExportHudImage( assets, owned, "gfx/2d/jedisns1.jpg", outer ) ) {
+			return false;
+		}
+		// gfx2.shader: Sight's two layers pulse around the screen center.
+		// Raven rotates texture coordinates by negative degrees per second.
+		materials += prefix + "jsense\n{\nnoShadows\ntwoSided\n{\nblend add\nlinear\nnopicmip\nmap " + inner +
+					 "\nrotate time * -5 / 360\n"
+					 "centerScale 1 / ( 1.4 + sinTable[ 1 + time * 0.1 ] * 0.05 ), "
+					 "1 / ( 1.4 + sinTable[ 1 + time * 0.1 ] * 0.05 )\n}\n";
+		materials += "{\nblend gl_one_minus_dst_color, gl_one\nlinear\nnopicmip\nmap " + outer +
+					 "\ncenterScale 1 / ( 1.4 + sinTable[ 1 + time * 0.1 ] * 0.07 ), "
+					 "1 / ( 1.4 + sinTable[ 1 + time * 0.1 ] * 0.07 )\n"
+					 "rotate time * -2 / 360\n}\n}\n";
 	}
 	static const char *const common[]  = { "2d/lag.jpg",
 										   "menus/menu_buttonback.jpg",

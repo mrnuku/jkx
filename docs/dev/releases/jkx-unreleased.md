@@ -201,3 +201,5 @@
 - Academy multiplayer servers can enable arm injuries with `g_armBreakage 1`. Repeated hits to the same arm or hand can impair attacks until respawn. The option defaults to off. Refresh Academy character bindings for the new pain animations.
 - Lethal hits now choose poses from the hit location and interrupted movement. Multiplayer observers see the server's selection, and planted detpacks trigger when their owner dies.
 - Refresh the multiplayer rosters for the new detachable model parts. Dismemberment remains off by default.
+
+- Academy’s Classic HUD shows the original animated Force Sight overlay at every rank. Both campaign timers hide during cinematics and security camera views. Refresh Academy HUD assets to install the two Sight textures.
