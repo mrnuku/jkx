@@ -7139,3 +7139,7 @@ Each Classic runtime session now checks the renderer, input settings, HUD contro
 #### H26 CTF peer presentation fixture
 
 Use `python tools/tests/jkx_mp_prediction.py --q4 PATH --x 3840 --academy-spawn ctf1 --clients 4 --ctf-hud` for the Academy Vulkan pass. The runner touches real flags via fixture teleports. A stationary teammate checks replicated score and flag state, paired team overlay frames, the stolen flag region, then the four scoreboard slots. The two-client invocation was rejected as required. Live four-client results remain pending. No Outcast CTF arena is staged.
+
+#### H26 Outcast holdable art on first install
+
+The Pit catalog and Windows campaign installer now request ExportOutcastHoldables through the native jk2-hud-holdables command. The Classic selector reads the seeker material and the arena selector also uses shieldwall. Both use the shared original images. Setup requires both textures, the material and six strip tables. The Windows batch publisher accepted the seven simulated campaign outputs. Both direct-write textures and all seven files were present in the existing stage. Seventeen packaging tests passed. This checks the contract separately from a cold retail install.

@@ -70,6 +70,7 @@ def pit():
         "jk2-movement",
         "disintegration",
         "jk2-arena-text",
+        "jk2-hud-holdables",
         "sound",
         "force-puff",
         "bryar",

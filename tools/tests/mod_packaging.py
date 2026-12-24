@@ -48,6 +48,18 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_outcast_holdables(self):
+        import jkx_catalog
+
+        phase, = (p for p in package.recipe()["phases"] if p["name"] == "jk2-hud-holdables")
+        self.assertEqual(phase["commands"], [["jkxQ3Convert", "jk2-hud-holdables", "@retail@"]])
+        self.assertEqual(len(set(phase["outputs"])), 9)
+        for name, recipe in jkx_catalog.recipes().items():
+            self.assertEqual(recipe.count('"jk2-hud-holdables" "@retail@"'), int(name == "jk2/pit"))
+            if name == "jk2/pit":
+                for path in phase["outputs"]:
+                    self.assertIn(f'require "{path}"', recipe)
+
     def test_presentation_dependencies(self):
         import jkx_catalog
 
