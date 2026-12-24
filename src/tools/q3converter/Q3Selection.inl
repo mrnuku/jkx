@@ -192,19 +192,35 @@ struct selectionMedia_t {
 								return false;
 							}
 							fields.Set( "voice_" + idStr( prefix ) + name, token );
-						} else if ( ( !token.Icmp( "setitemrect" ) || !token.Icmp( "transition2" ) ) &&
-									!name.Icmpn( "miss", 4 ) && lex.CheckTokenString( "planet_name" ) ) {
-							// Each row moves the same label from its own map position.
+						} else if ( depth == 1 && ( !token.Icmp( "setitemrect" ) || !token.Icmp( "transition2" ) ) ) {
 							const bool transition = !token.Icmp( "transition2" );
-							idVec4	   label;
+							idToken	   target;
+							if ( !lex.ReadToken( &target ) ) {
+								return false;
+							}
+							// Keep the row which moved a shared item. Its own initial
+							// rect can have zero area, notably deallocate_fbutton.
+							const char *field = NULL;
+							if ( !target.Icmp( "planet_name" ) && !name.Icmpn( "miss", 4 ) ) {
+								field = transition ? "planet_to_" : "planet_from_";
+							} else if ( !transition && !target.Icmp( "button_glow" ) &&
+										( !idStr::Icmpn( prefix, "tier", 4 ) || !name.Icmp( "inst_done_button" ) ) ) {
+								field = "glow_";
+							} else if ( !transition && !target.Icmp( "deallocate_fbutton" ) &&
+										!idStr::Icmp( prefix, "power_" ) ) {
+								field = "undo_";
+							}
+							if ( !field ) {
+								continue;
+							}
+							idVec4 label;
 							for ( int i = 0; i < 4; ++i ) {
 								if ( !lex.ReadToken( &token ) || !token.IsNumeric( ) ) {
 									return false;
 								}
 								label[ i ] = atof( token );
 							}
-							fields.Set( idStr( transition ? "planet_to_" : "planet_from_" ) + prefix + name,
-										label.ToString( 0 ) );
+							fields.Set( idStr( field ) + prefix + name, label.ToString( 0 ) );
 						}
 					}
 					if ( depth ) {

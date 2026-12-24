@@ -14,6 +14,7 @@ def check_languages(game):
     expected = {f"#str_981{i}" for i in range(129, 139)}
     expected.update(f"#str_{90067100 + index}" for index in range(26))
     expected.update(f"#str_{91130400 + index}" for index in range(3))
+    expected.update(f"#str_{base + index}" for base, size in ((90068000, 39), (91208000, 40)) for index in range(size))
     for stem in ("classic_datapad_text", "jk3_classic", "jk3_moves", "presentation", "jk3_presentation"):
         source = (game / f"def/{stem}.def").read_text(encoding="utf8")
         expected.update(re.findall(r'"(#str_\d+)"', source))
@@ -157,6 +158,7 @@ def check_text(batch, title):
             if len(glyphs[str(letter)].split()) != 9:
                 raise ValueError(f"Invalid metrics for {font} glyph {letter}")
     check_teams(batch, title, defs)
+    check_player_setup(batch, title, defs)
     server = defs.split(f"entityDef {title}/hud/server\n", 1)[1].split("}", 1)[0]
     entries = dict(re.findall(r'"(\w+)" "(#str_\d+)"', server))
     if title == "jk3":
@@ -194,6 +196,51 @@ def check_text(batch, title):
         if set(item.decode() for item in found) != required or len(found) != len(required):
             raise ValueError(f"Check missing or duplicate references in {path}")
     print(f"Verified {title} font metrics and {len(expected)} server references")
+
+
+def check_player_setup(batch, title, defs):
+    academy = title == "jk3"
+    block = defs.split(f"entityDef {title}/hud/player_setup\n", 1)[1].split("}", 1)[0]
+    entries = re.findall(r'^"([^"]+)" "([^"]+)"$', block, re.M)
+    fields = dict(entries)
+    count = 45 if academy else 44
+    names = [fields[f"item{i}"] for i in range(count)]
+    if len(fields) != len(entries) or int(fields["count"]) != count or len(set(names)) != count:
+        raise ValueError(f"{title} player setup item identity")
+    for name in names:
+        if not fields[f"{name}_name"] or len(fields[f"{name}_rect"].split()) != 4:
+            raise ValueError(f"{title} player setup missing item {name}")
+    rect = tuple(map(float, fields["headlist_rect"].split()))
+    if rect != ((40, 115, 404, 194) if academy else (125, 140, 388, 82)):
+        raise ValueError(f"{title} player setup headlist offset")
+    if fields["forcetitle_group"] != "yesforce" or fields["forcetitle_2_group"] != "noforce":
+        raise ValueError(f"{title} conditional Force groups collapsed")
+    teams = str(960 if academy else 480)
+    if (fields["setcolor_hidecvar"] != teams or fields["setcolor_2_showcvar"] != teams
+            or fields["forcetitle_3_showcvar"] != "2" or fields["forcetitle_4_showcvar"] != "4"):
+        raise ValueError(f"{title} player setup game-type filters")
+    if int(fields["headcount"]) != (141 if academy else 84):
+        raise ValueError(f"{title} player setup skin count")
+    for i in range(int(fields["headcount"])):
+        model = fields[f"head{i}"]
+        if fields[f"head{i}_icon"] != f"{title}/portraits/{model}" or (academy and model.startswith("rebel_pilot/")):
+            raise ValueError(f"{title} player setup icon {model}")
+    base, size = (91208000, 40) if academy else (90068000, 39)
+    ids = {f"#str_{base + i}" for i in range(size)}
+    if {v for v in fields.values() if v.startswith("#str_")} != ids:
+        raise ValueError(f"{title} player setup labels")
+    for language in ("english", "french", "german", "spanish"):
+        text = (batch / f"strings/{language}_{title}mp_player.lang").read_text(encoding="utf8")
+        localized = re.findall(r'^"(#str_\d+)" (".*")$', text, re.M)
+        if len(localized) != size or {k for k, v in localized if json.loads(v) not in ("", "#same")} != ids:
+            raise ValueError(f"{language} {title} player setup label coverage")
+    material = (batch / f"materials/{title}/hud_text.mtr").read_text(encoding="utf8")
+    pictures = {v for k, v in entries if k.endswith("_background")}
+    if not academy:
+        pictures.update(fields[f"saber{i}"] for i in range(6))
+    for name in pictures:
+        if f"{name}\n{{" not in material:
+            raise ValueError(f"Missing player setup picture {name}")
 
 
 def check_menu(game, title=None):

@@ -1,0 +1,312 @@
+// The menu uses repeated names in mutually exclusive visibility groups.
+// Preserve file order and keep the original spelling beside each unique key.
+static bool PlayerSetupLabelsMP( assetSet_t &assets, const idStr &title, const idStrList &labels ) {
+	const bool academy = title == "jk3";
+	const int  count   = labels.Num( );
+	if ( count != ( academy ? 40 : 39 ) ) {
+		return false;
+	}
+	const char		  *keys[ 40 ];
+	jk2ObjectiveText_t entries[ 40 ];
+	for ( int i = 0; i < count; ++i ) {
+		const idStr &key	= labels[ i ];
+		const int	 prefix = key.Find( '_' );
+		if ( prefix != ( academy ? 5 : 6 ) || key.Icmpn( "MENUS", 5 ) ) {
+			return false;
+		}
+		keys[ i ] = key.c_str( ) + prefix + 1;
+	}
+	if ( !academy ) {
+		for ( int package = 0; package < 4; ++package ) {
+			const char *parts[ 40 ];
+			for ( int i = 0; i < count; ++i ) {
+				parts[ i ] = labels[ i ][ 5 ] == '0' + package ? keys[ i ] : "";
+			}
+			if ( !ReadJK2ObjectiveText( assets, va( "strip/menus%d.sp", package ), entries, parts, count ) ) {
+				return false;
+			}
+		}
+	}
+	for ( int j = 0; j < jk2ObjectiveLanguageCount; ++j ) {
+		const char *language = jk2ObjectiveLanguages[ j ].language;
+		if ( !idStr::Icmp( language, "italian" ) || !idStr::Icmp( language, "british" ) ) {
+			continue;
+		}
+		idStr output = "{\n";
+		if ( academy ) {
+			if ( !ReadAcademyMenuLabels( assets, language, keys, count, 91208000, output ) ) {
+				return false;
+			}
+		} else {
+			for ( int i = 0; i < count; ++i ) {
+				const idStr &value =
+					entries[ i ].texts[ j ].IsEmpty( ) ? entries[ i ].texts[ 0 ] : entries[ i ].texts[ j ];
+				if ( value.IsEmpty( ) ) {
+					return false;
+				}
+				idStr	   utf8;
+				const bool converted = LangDict_ConvertCodePageToUtf8( value, value.Length( ), LANGCP_WESTERN, utf8 );
+				AppendJK2ObjectiveString( output, 90068000 + i, converted ? utf8 : value );
+			}
+		}
+		output += "}\n";
+		if ( !WriteAsset( idStr( "strings/" ) + language + "_" + title + "mp_player.lang", output.c_str( ),
+						  output.Length( ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// UI_BuildQ3Model_List pairs a model skin and a matching icon. The shared
+// portrait import already publishes these materials for both scoreboards.
+static bool PlayerSetupHeadsMP( assetSet_t &assets, const idStr &title, idDict &fields ) {
+	idList<assetReference_t> files;
+	if ( !assets.List( "models/players", ".skin", files, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	idStrList choices;
+	for ( int i = 0; i < files.Num( ); ++i ) {
+		idStr path = files[ i ].name;
+		path.ToLower( );
+		path.StripLeadingOnce( "models/players/" );
+		const int slash = path.Find( '/' );
+		if ( slash < 1 ) {
+			continue;
+		}
+		const idStr model = path.Left( slash );
+		idStr		skin  = path.c_str( ) + slash + 1;
+		skin.StripFileExtension( );
+		if ( !skin.StripLeadingOnce( "model_" ) || ( title == "jk3" && model.Find( "rebel_pilot" ) >= 0 ) ||
+			 !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
+			continue;
+		}
+		assetReference_t ref;
+		if ( assets.Find( "models/players/" + model + "/icon_" + skin + ".jpg", ref ) ) {
+			choices.AddUnique( model + "/" + skin );
+		}
+	}
+	choices.Sort( );
+	for ( int i = 0; i < choices.Num( ); ++i ) {
+		fields.Set( va( "head%d", i ), choices[ i ] );
+		fields.Set( va( "head%d_icon", i ), title + "/portraits/" + choices[ i ] );
+	}
+	fields.SetInt( "headcount", choices.Num( ) );
+	return choices.Num( ) > 0;
+}
+
+static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fields, idStr &materials ) {
+	idDict		images;
+	const idStr root	 = title + "/hud/player/";
+	const bool	academy	 = title == "jk3";
+	const char *panels[] = { "menu_buttonback", "menu_blendbox", "menu_blendboxr" };
+	for ( int i = 0; i < ( academy ? 1 : 3 ); ++i ) {
+		const idStr name	= root + panels[ i ];
+		const idStr overlay = root + ( i == 2 ? "static_menur" : "static_menu" );
+		if ( !ArenaImageMP( assets, images, materials, name + "_base", idStr( "gfx/menus/" ) + panels[ i ] ) ||
+			 !ArenaImageMP( assets, images, materials, overlay,
+							i == 2 ? "gfx/hud/static_menur" : "gfx/hud/static_menu" ) ) {
+			return false;
+		}
+		materials += name + "\n{\nnoShadows\ntranslucent\n{\nblend add\nmap " +
+					 images.GetString( name + "_base_path" ) + "\nclamp\nvertexColor\n}\n";
+		for ( int layer = 0; layer < 4; ++layer ) {
+			const float rate =
+				( layer % 2 ? -1.0f : 1.0f ) * ( i ? ( layer < 2 ? 1.0f : 1.7f ) : ( layer < 2 ? -1.0f : -1.3f ) );
+			materials += va( "{\nblend gl_dst_color, gl_one\nmap %s\nscroll time * %g, 0\n}\n",
+							 images.GetString( overlay + "_path" ), rate );
+		}
+		materials += "}\n";
+	}
+	if ( academy ) {
+		return ArenaImageMP( assets, images, materials, root + "configforce", "gfx/menus/configforce" ) &&
+			   ArenaImageMP( assets, images, materials, root + "saberonly", "gfx/menus/saberonly" ) &&
+			   ArenaImageMP( assets, images, materials, root + "custom_mp_default", "gfx/mp/custom_mp_default" );
+	}
+	const char *colors[] = { "red", "orange", "yellow", "green", "blue", "purple" };
+	for ( int i = 0; i < 6; ++i ) {
+		const idStr name   = root + "saber_" + colors[ i ];
+		const idStr source = idStr( "menu/art/saber_" ) + colors[ i ];
+		if ( !ArenaImageMP( assets, images, materials, name + "_base", source ) ||
+			 !ArenaImageMP( assets, images, materials, name + "_glow", source + "_glow" ) ||
+			 !ArenaImageMP( assets, images, materials, name + "_glow2", source + "_glow2" ) ) {
+			return false;
+		}
+		materials += name + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " +
+					 images.GetString( name + "_base_path" ) + "\nclamp\nvertexColor\n}\n";
+		materials +=
+			va( "{\nblend add\nmap %s\nclamp\n}\n{\nblend gl_one, gl_one_minus_src_color\nmap %s\nclamp\n}\n}\n",
+				images.GetString( name + "_glow_path" ), images.GetString( name + "_glow2_path" ) );
+		fields.Set( va( "saber%d", i ), name );
+	}
+	return ArenaImageMP( assets, images, materials, root + "w_icon_stunbaton", "gfx/hud/w_icon_stunbaton" );
+}
+
+static bool PlayerSetupFieldMP( idLexer &lexer, const idStr &title, idStr key, idDict &item, idStrList &labels ) {
+	key.ToLower( );
+	idToken value;
+	if ( key == "showcvar" || key == "hidecvar" ) {
+		if ( !lexer.CheckTokenString( "{" ) ) {
+			return false;
+		}
+		int mask = 0;
+		while ( lexer.ReadToken( &value ) && value != "}" ) {
+			if ( value == ";" ) {
+				continue;
+			}
+			if ( value.Length( ) != 1 || value[ 0 ] < '0' || value[ 0 ] > '9' ) {
+				return false;
+			}
+			mask |= 1 << ( value[ 0 ] - '0' );
+		}
+		item.SetInt( key, mask );
+		return value == "}";
+	}
+	if ( key == "text" || key == "text2" || key == "desctext" ) {
+		if ( !lexer.ReadToken( &value ) || !value.StripLeadingOnce( "@" ) ) {
+			return false;
+		}
+		const int index = labels.AddUnique( value );
+		item.Set( key == "desctext" ? "desc" : key.c_str( ),
+				  va( "#str_%d", ( title == "jk3" ? 91208000 : 90068000 ) + index ) );
+		return true;
+	}
+	if ( key == "background" ) {
+		if ( !lexer.ReadToken( &value ) || !value.StripLeadingOnce( "gfx/" ) ) {
+			return false;
+		}
+		value.StripPath( );
+		if ( !idGameDirPolicy::IsPortableSegment( value ) ) {
+			return false;
+		}
+		item.Set( key, title + ( value == "menu_box_ingame" ? "/hud/" : "/hud/player/" ) + value );
+		return true;
+	}
+	if ( key == "decoration" || key == "horizontalscroll" || key == "outofboundsclick" ) {
+		item.SetInt( key, 1 );
+		return true;
+	}
+	if ( key == "rect" || key.Find( "color" ) >= 0 ) {
+		idStr vector;
+		for ( int i = 0; i < 4; ++i ) {
+			if ( !lexer.ReadToken( &value ) || !idStr::IsNumeric( value ) ) {
+				return false;
+			}
+			if ( i ) {
+				vector += " ";
+			}
+			vector += value;
+		}
+		item.Set( key, vector );
+		return true;
+	}
+	if ( key == "textalign" || key == "descalignment" ) {
+		if ( !lexer.ReadToken( &value ) ) {
+			return false;
+		}
+		item.SetInt( key, value == "ITEM_ALIGN_CENTER" ? 1 : value == "ITEM_ALIGN_RIGHT" ? 2 : atoi( value ) );
+		return true;
+	}
+	if ( lexer.CheckTokenString( "{" ) ) {
+		// Script bodies remain owned by the typed gameplay commands.
+		// ONLYSTRINGS returns braces as names, not punctuation.
+		int depth = 1;
+		while ( depth && lexer.ReadToken( &value ) ) {
+			if ( value == "{" ) {
+				++depth;
+			} else if ( value == "}" ) {
+				--depth;
+			}
+		}
+		return depth == 0;
+	}
+	if ( !lexer.ReadToken( &value ) ||
+		 strspn( key, "abcdefghijklmnopqrstuvwxyz0123456789_" ) != size_t( key.Length( ) ) ||
+		 strspn( value, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-." ) !=
+			 size_t( value.Length( ) ) ) {
+		return false;
+	}
+	item.Set( key, value );
+	return true;
+}
+
+static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, idStr &materials ) {
+	const bool		 academy = title == "jk3";
+	const char		*source	 = academy ? "ui/jamp/ingame_player.menu" : "ui/jk2mp/ingame_player.menu";
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 128 * 1024 ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idLexer lexer( LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES | LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source ) ) {
+		return false;
+	}
+	idToken token;
+	while ( lexer.ReadToken( &token ) && token.Icmp( "menuDef" ) ) {
+	}
+	if ( !lexer.CheckTokenString( "{" ) ) {
+		return false;
+	}
+	idDict	  fields;
+	idDict	  seen;
+	idStrList labels;
+	int		  count = 0;
+	while ( lexer.ReadToken( &token ) && token != "}" ) {
+		if ( token.Icmp( "itemDef" ) ) {
+			if ( !PlayerSetupFieldMP( lexer, title, token, fields, labels ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( !lexer.CheckTokenString( "{" ) || !fields.FindKey( "rect" ) ) {
+			return false;
+		}
+		idDict item;
+		while ( lexer.ReadToken( &token ) && token != "}" ) {
+			if ( !PlayerSetupFieldMP( lexer, title, token, item, labels ) ) {
+				return false;
+			}
+		}
+		if ( token != "}" || !item.FindKey( "name" ) || !item.FindKey( "rect" ) ) {
+			return false;
+		}
+		const idStr name	   = item.GetString( "name" );
+		const int	occurrence = seen.GetInt( name ) + 1;
+		seen.SetInt( name, occurrence );
+		const idStr unique = occurrence == 1 ? name : name + va( "_%d", occurrence );
+		fields.Set( va( "item%d", count++ ), unique );
+		idVec4		 rect = item.GetVec4( "rect" );
+		const idVec4 menu = fields.GetVec4( "rect" );
+		rect.x += menu.x;
+		rect.y += menu.y;
+		item.SetVec4( "rect", rect );
+		for ( int i = 0; i < item.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry = item.GetKeyVal( i );
+			fields.Set( unique + "_" + entry->GetKey( ), entry->GetValue( ) );
+		}
+	}
+	if ( token != "}" || lexer.HadError( ) || count != ( academy ? 45 : 44 ) ) {
+		return false;
+	}
+	fields.SetInt( "count", count );
+	if ( academy ) {
+		const char *skins[] = { "MENUS_DEFAULT", "MENUS_TEAM_RED", "MENUS_TEAM_BLUE" };
+		for ( int i = 0; i < 3; ++i ) {
+			const int index = labels.AddUnique( skins[ i ] );
+			fields.Set( va( "skin%d", i ), va( "#str_%d", 91208000 + index ) );
+		}
+	}
+	if ( !PlayerSetupLabelsMP( assets, title, labels ) || !PlayerSetupHeadsMP( assets, title, fields ) ||
+		 !PlayerSetupArtMP( assets, title, fields, materials ) ) {
+		return false;
+	}
+	defs += "entityDef " + title + "/hud/player_setup\n{\n";
+	for ( int i = 0; i < fields.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = fields.GetKeyVal( i );
+		defs += va( "\"%s\" \"%s\"\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
+	}
+	defs += "}\n";
+	return true;
+}

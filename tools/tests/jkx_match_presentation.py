@@ -129,6 +129,15 @@ def verify(name, data, host, arena, folder, captures):
         verify_impairment(sample, captures)
     if "defender" in captures:
         verify_presets(data)
+    if "setup" in captures:
+        edit = data.partition("X6_SETUP_BEGIN")[2].partition("X6_SETUP_END")[0]
+        title = arena.split("/")[0]
+        opened = re.findall(rf"Player setup {title} open controls=([1-9]\d*) focus=(\S+)", edit)
+        if len(opened) != 1 or edit.count(f"Player setup {title} close") != 1:
+            raise RuntimeError(f"Expected exactly one player setup round trip for {title}: {opened}")
+        if captures["setup"].read_bytes() == captures["menu"].read_bytes():
+            raise RuntimeError("Force and player setup captures match")
+        print("Player setup controls and focus", opened, flush=True)
     print("PASS", arena, folder, flush=True)
 
 
@@ -206,9 +215,17 @@ def run(args, title, stamp):
                        "waitMsec 350", "forcePreset", shot("defender"), "wait 6",
                        "forcePreset load blademaster", "waitMsec 350", "forcePreset", shot("blademaster"),
                        "wait 6", "forcePreset custom", "forcePreset", "echo H26_PRESETS_END"]
+        setup = []
+        if args.player_setup:
+            # Hit Apply, then the title's Configure Force button. Reset to the
+            # virtual origin before each move so previous hover cannot leak in.
+            setup = ["echo X6_SETUP_BEGIN", "forceMenu move -640 -480", "forceMenu move 240 424",
+                     "forceMenu click", "waitMsec 850", shot("setup"), "wait 6", "forceMenu move -640 -480",
+                     f"forceMenu move {410 if title == 'jk2' else 330} 364", "forceMenu click",
+                     "waitMsec 600", "echo X6_SETUP_END"]
         observer = cfg("client3", "sample", [
             "waitMsec 1500", "team free", "waitMsec 5500", "forceMenu open", "waitMsec 1600", shot("menu"),
-            "wait 6", *presets, "forceMenu commit", *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
+            "wait 6", *setup, *presets, "forceMenu commit", *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
             "waitMsec 2200", shot("hud"), *measure,
             "wait 4", "testScoreboard 4200", "waitMsec 1800", shot("board"), "wait 5", "testScoreboard 1",
             "waitMsec 1500", "echo H26_CLOSE", f"exec {gate}"])
@@ -274,6 +291,7 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--title", choices=(*ARENAS, "both"), default="both")
+    parser.add_argument("--player-setup", action="store_true", help="Exercise Apply and return to Force via the player page")
     parser.add_argument("--impaired", action="store_true",
                         help="Check the Classic lagometer with 100 ms delay, 20 ms jitter and 5%% loss on client3")
     parser.add_argument("--follow-free", action="store_true",

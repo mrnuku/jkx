@@ -1,5 +1,6 @@
 // Included beside the template command in SysCmds.cpp.
 #include "ForceMenu.h"
+#include "SetupLayout.h"
 #include "hud/ClassicHud.h"
 #include "hud/CenterPrint.h"
 #include "ArenaSpecial.h"
@@ -9,6 +10,7 @@
 static idCVar			ui_forceMenu( "ui_forceMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_ROM,
 									  "Multiplayer Force editor owns local input" );
 static jkx::forceMenu_t forceMenu;
+static jkx::playerSetupMP_t playerSetup;
 
 static bool ArenaMenuAvailableMP( ) {
 	return usercmdGen && gameLocal.GetLocalPlayer( ) && gameLocal.GetDemoState( ) != DEMO_PLAYING &&
@@ -44,7 +46,15 @@ static jkx::forceMenu_t *EditingForceMP( ) {
 	return jkx::CurrentForceMenuMP( ) && !editingSabers && !editingCampaignSabers ? &forceMenu : NULL;
 }
 
+static void ClosePlayerSetupMP( ) {
+	if ( playerSetup.page ) {
+		gameLocal.DPrintf( "Player setup %s close\n", forceMenu.academy ? "jk3" : "jk2" );
+		playerSetup = { };
+	}
+}
+
 void jkx::CloseForceMenuMP( ) {
+	ClosePlayerSetupMP( );
 	if ( editingSabers || editingCampaignSabers ) {
 		// Multiplayer returns through mpGame.Draw before the SP cleanup pass.
 		jkxSaberPreview::Clear( );
@@ -80,6 +90,7 @@ static void PublishForceMenuMP( ) {
 }
 
 static void OpenForceMenuMP( int team, int rank ) {
+	ClosePlayerSetupMP( );
 	const idDict &server = gameLocal.serverInfo;
 	const bool	  duel	 = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
 	const int	  mask	 = duel ? server.GetInt( "g_duelWeaponDisable", "1" ) : server.GetInt( "g_weaponDisable" );
@@ -117,15 +128,22 @@ void jkx::ApplyForceRankMP( bool prompt ) {
 	}
 }
 
-static void ApplyForceMenuMP( bool button ) {
+static bool OpenPlayerSetupMP( );
+
+static void ApplyForceMenuMP( bool button, bool openSetup = false ) {
 	// Both arena menus publish the current powers on user dismissal.
 	// Explicit Cancel and non-user teardown discard the draft instead.
 	if ( button ) {
 		ArenaMenuSoundMP( "button1" );
 	}
 	PublishForceMenuMP( );
+	if ( openSetup && OpenPlayerSetupMP( ) ) {
+		return;
+	}
 	jkx::CloseForceMenuMP( );
 }
+
+#include "PlayerSetup.inl"
 
 static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	// Session routes the active loadout editor's keys through this command.
@@ -168,6 +186,12 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 			forceMenu.mouseY =
 				idMath::ClampInt( 0, 479, forceMenu.mouseY + idMath::ClampInt( -480, 480, atoi( args.Argv( 3 ) ) ) );
 		}
+	}
+	if ( playerSetup.page ) {
+		PlayerSetupInputMP( action, move, secondary );
+		return;
+	}
+	if ( forceMenu.pointer ) {
 		const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
 							 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
 		const float unit = Min( 1.1f, aspect );
@@ -196,7 +220,7 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 				( enter && forceMenu.selected == jkx::forceMenu_t::Cancel ) ) {
 		jkx::CloseForceMenuMP( );
 	} else if ( !idStr::Icmp( action, "commit" ) || ( enter && forceMenu.selected == jkx::forceMenu_t::Commit ) ) {
-		ApplyForceMenuMP( true );
+		ApplyForceMenuMP( true, enter );
 	} else if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "wheelup" ) ) {
 		forceMenu.Move( -1 );
 		ArenaMenuSoundMP( "menuroam" );

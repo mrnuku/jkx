@@ -1,0 +1,46 @@
+#pragma once
+
+#include "PlayerSetup.h"
+
+namespace jkx {
+struct playerSetupMP_t {
+	const idDict *page	   = NULL;
+	int			  focus	   = -1;
+	int			  hover	   = -1;
+	int			  skin	   = 0;
+	int			  selected = 0;
+	int			  first	   = 0;
+	idList<int>	  heads;
+
+	idStr Key( int row ) const {
+		return row < 0 ? "" : page->GetString( va( "item%d", row ) );
+	}
+
+	idVec4 Rect( const idStr &item ) const {
+		return page->GetVec4( item + "_rect" );
+	}
+
+	const char *Head( int index, bool icon ) const {
+		return index >= 0 && index < heads.Num( )
+				   ? page->GetString( va( icon ? "head%d_icon" : "head%d", heads[ index ] ) )
+				   : "";
+	}
+
+	static setupActionMP_t Action( const idStr &item ) {
+		static const char *names[] = {
+			"",		   "applycurrent", "applyjoin", "applyred",	   "applyblue", "applyspectate", "configforcebutton",
+			"setside", "jedinonjedi",  "saber",		"effectfield", "setcolor",	"headlist" };
+		for ( int i = 1; i < int( sizeof( names ) / sizeof( names[ 0 ] ) ); ++i ) {
+			if ( !item.Icmp( names[ i ] ) ) {
+				return static_cast<setupActionMP_t>( i );
+			}
+		}
+		return setupActionMP_t::NONE;
+	}
+
+	bool Visible( const forceMenu_t &menu, const idStr &item ) const;
+	bool Active( const forceMenu_t &menu, const idStr &item ) const;
+};
+
+const playerSetupMP_t *CurrentPlayerSetupMP( );
+} // namespace jkx

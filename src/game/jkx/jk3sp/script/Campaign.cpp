@@ -146,6 +146,8 @@ void SetPage( idDict &state, int page ) {
 		}
 	}
 	state.SetInt( "selection_page", page );
+	state.Delete( "selection_preview" );
+	state.Delete( "selection_hover" );
 	state.SetBool( "selection_help", false );
 	state.Delete( "selection_parent_cursor" );
 	const unsigned int enabled = EnabledRows( state, page );
@@ -333,7 +335,7 @@ bool Hit( const idVec4 &r, int x, int y ) {
 	return jkx::MenuRectSP( x, y, r.x, r.y, r.z, r.w );
 }
 
-int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y ) {
+int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, int &preview ) {
 	const int tier = state.GetInt( "selection_tier" ) + 1;
 	if ( page == MISSIONS ) {
 		for ( int i = 0; i < 5; ++i ) {
@@ -349,16 +351,25 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y )
 			return 0;
 		}
 	} else if ( page == BRIEFING || state.GetBool( "selection_return" ) ) {
-		if ( Hit( layout.GetVec4( va( "tier%d_accbut1", tier ) ), x, y ) ) {
+		const int row = state.GetInt( "selection_mission" ) + 1;
+		if ( Hit( layout.GetVec4( va( "tier%d_accbut%d", tier, row ) ), x, y ) ) {
 			return 0;
 		}
 		if ( Hit( layout.GetVec4( va( "tier%d_backbut", tier ) ), x, y ) ) {
 			return 1;
 		}
 	} else if ( page == FORCE ) {
-		for ( int i = 0; i < 8; ++i ) {
-			if ( Hit( layout.GetVec4( va( "power_%s_fbutton", powerItems[ i ] ) ), x, y ) ) {
-				return i;
+		const int pending = state.GetInt( "selection_power", "-1" );
+		for ( int i = 0; i < 16; ++i ) {
+			if ( !jkx::CampaignPowerVisibleJK3SP( i, pending ) ) {
+				continue;
+			}
+			const idStr button = va( "power_%s_fbutton", powerItems[ i ] );
+			const idStr undo   = "undo_" + button;
+			if ( Hit( layout.GetVec4( pending == i && layout.FindKey( undo ) ? undo : button ), x, y ) ) {
+				// Core powers have mouseEnter descriptions but no allocation action.
+				preview = i;
+				return i < 8 ? i : -1;
 			}
 		}
 		if ( Hit( layout.GetVec4( "power_backbut" ), x, y ) ) {
@@ -375,6 +386,13 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y )
 			return page == WEAPONS ? 11 : 0;
 		}
 		if ( page == WEAPONS ) {
+			// The saber and pistol buttons have an empty action.
+			for ( int i = 11; i < 13; ++i ) {
+				if ( Hit( layout.GetVec4( va( "weapon_%s_button", weaponItems[ i ] ) ), x, y ) ) {
+					preview = i;
+					return -1;
+				}
+			}
 			const jkx::loadoutJK3_t loadout = Loadout( state );
 			for ( int i = 0; i < 11; ++i ) {
 				if ( !WeaponVisible( &layout, state.GetInt( "selection_story" ), i ) ) {
@@ -442,9 +460,24 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 	if ( ( page == FORCE || page == WEAPONS ) &&
 		 Hit( helpButton, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
 		state.SetInt( "selection_cursor", Rows( state ) );
+		state.Delete( "selection_hover" );
 		return false;
 	}
-	const int hit = MenuHit( *layout, state, page, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
+	int		  preview = -1;
+	const int hit =
+		MenuHit( *layout, state, page, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ), preview );
+	if ( page == FORCE || page == WEAPONS ) {
+		if ( page == WEAPONS && hit >= 0 && hit < 11 ) {
+			preview = hit;
+		}
+		if ( state.GetInt( "selection_hover", "-1" ) != preview ) {
+			state.SetInt( "selection_hover", preview );
+		}
+		// mouseExit dims the icon, but doesn't hide the last description.
+		if ( preview >= 0 && preview != state.GetInt( "selection_preview", "-1" ) ) {
+			state.SetInt( "selection_preview", preview );
+		}
+	}
 	if ( hit >= 0 && ( EnabledRows( state, page ) & ( 1u << hit ) ) ) {
 		state.SetInt( "selection_cursor", hit );
 		return false;
@@ -731,7 +764,17 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 																	  : 0;
 	const bool accept = ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_USE ) ) != 0;
 	const bool back	  = ( cmd.buttons & BUTTON_ZOOM ) != 0;
-	if ( keyboard ) {
+	if ( keyboard || move ) {
+		if ( keyboard && accept && state.GetBool( "selection_pointer" ) && !state.GetBool( "selection_help" ) ) {
+			const int hover = state.GetInt( "selection_hover", "-1" );
+			if ( ( page == FORCE && hover >= 0 &&
+				   ( hover >= 8 || !( EnabledRows( state, page ) & ( 1u << hover ) ) ) ) ||
+				 ( page == WEAPONS && hover >= 11 ) ) {
+				return true;
+			}
+		}
+		state.Delete( "selection_preview" );
+		state.Delete( "selection_hover" );
 		state.SetBool( "selection_pointer", false );
 	}
 	const int  prior   = state.GetInt( "selection_cursor" );
@@ -1419,6 +1462,13 @@ struct selectionView_t {
 		body.w			  = Min( body.w, done.y - body.y - 5 );
 		Paragraph( body, Localized( layout, page == FORCE ? "FORCE_UPGRADE_HELP" : "WEAPON_SELECTION_HELP" ),
 				   colorWhite );
+		if ( state.GetBool( "selection_pointer" ) &&
+			 Hit( done, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
+			// Script_SetItemRect writes window.rect in screen space, even for the popup.
+			Picture( layout.GetVec4( page == FORCE ? "glow_forcehelp_inst_done_button"
+												   : "glow_weaponhelp_inst_done_button" ),
+					 "jk3/classic/menu_buttonback" );
+		}
 		Label( done, Localized( layout, "OKAY" ), menuGold );
 	}
 
@@ -1511,7 +1561,9 @@ struct selectionView_t {
 				const bool done		 = !returning && !( available & ( 1u << i ) );
 				idVec4 r = returning ? idVec4( 52, 443, 290, 19 ) : layout.GetVec4( group + va( "miss%d", i + 1 ) );
 				if ( cursor == i ) {
-					Picture( idVec4( 20, r.y - 2, 380, 22 ), "jk3/classic/menu_buttonback" );
+					const idStr glow = va( "glow_tier%d_miss%d", tier + 1, i + 1 );
+					Picture( layout.FindKey( glow ) ? layout.GetVec4( glow ) : idVec4( 20, r.y - 2, 380, 22 ),
+							 "jk3/classic/menu_buttonback" );
 				}
 				r.x += 8;
 				const char *label = returning ? "menu_RETURN_TO_ACADEMY" : va( "menu_%s", missions[ row ].label );
@@ -1536,20 +1588,24 @@ struct selectionView_t {
 			if ( page == ACKNOWLEDGMENT ) {
 				const idStr speaker = layout.GetString( va( "speaker_%s", state.GetString( "selection_map" ) ) );
 				Portrait( layout.GetVec4( group + ( speaker == "protocol" ? "prot" : speaker.c_str( ) ) ), speaker );
-				Paragraph( idVec4( 34, 313, 320, 116 ),
+				const idStr text = group + ( tier == 2 ? "accept_text" : va( "accept%dtext", index + 1 ) );
+				Paragraph( layout.GetVec4( text ),
 						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite );
 				Button( idVec4( 520, 440, 94, 24 ), "menu_NEXT", cursor == 0 );
 				return;
 			}
 			Paragraph( layout.GetVec4( group + "briefing_text" ),
 					   Localized( strings, va( "briefing_%s", state.GetString( "selection_map" ) ) ), colorWhite );
-			Button( layout.GetVec4( group + "backbut" ), "menu_BACK_CAPS", cursor == 1 );
-			idVec4 accept = layout.GetVec4( group + "accbut1" );
-			accept.z	  = Min( accept.z, 368 - accept.x );
-			if ( !cursor ) {
-				Picture( accept, "jk3/classic/menu_buttonback" );
-			}
-			Label( accept, Localized( layout, "ACCEPT" ), cursor ? menuGold : colorWhite );
+			const idStr accept = group + va( "accbut%d", index + 1 );
+			const idStr back   = group + "backbut";
+			const idStr glow   = "glow_" + ( cursor ? back : accept );
+			Picture( layout.GetVec4( glow ), "jk3/classic/menu_buttonback" );
+			idVec4 button = layout.GetVec4( back );
+			button.x += 8;
+			Label( button, Localized( strings, "menu_BACK_CAPS" ), cursor ? colorWhite : menuGold, .8f, false );
+			button = layout.GetVec4( accept );
+			button.x += 8;
+			Label( button, Localized( layout, "ACCEPT" ), cursor ? menuGold : colorWhite, .7f, false );
 		}
 	}
 
@@ -1558,25 +1614,32 @@ struct selectionView_t {
 		Label( layout.GetVec4( "power_allocate_text" ),
 			   Localized( layout, state.GetInt( "selection_power", "-1" ) >= 0 ? "ALLOCATED_FP" : "ALLOCATE_FP" ),
 			   menuBlue );
+		const char *coreNames[] = { "JUMP",	 "PULL",		  "PUSH",		   "SENSE",
+									"SPEED", "SABER_DEFENSE", "SABER_OFFENSE", "SABER_THROW" };
+		const int	preview		= state.GetInt( "selection_preview", "-1" );
+		const int	hover		= state.GetInt( "selection_hover", "-1" );
 		const char *core[] = { "force_jump_level",	"force_pull_level", "force_push_level", "force_sight_level",
 							   "force_speed_level", "saber_defense",	"saber_offense",	"saber_throw" };
 		for ( int i = 0; i < 16; ++i ) {
 			const idStr	 key	 = idStr( "power_" ) + powerItems[ i ];
 			const bool	 pending = state.GetInt( "selection_power", "-1" ) == i;
 			const int	 level	 = state.GetInt( i < 8 ? powers[ i ].key : core[ i - 8 ] );
-			const int	 rank	 = idMath::ClampInt( 0, 3, level + ( pending ? 1 : 0 ) );
+			const int	 rank	 = jkx::CampaignLevelJK3SP( level, pending );
 			const idVec4 r		 = layout.GetVec4( key + "_hexpic" );
-			const bool	 focus	 = i < 8 && ( i == cursor || ( cursor >= 8 && pending ) );
-			const idVec4 tint	 = focus ? colorWhite : i < 8 ? idVec4( 0.65f, 0.65f, 0.65f, 1 ) : menuDim;
+			const bool	 focus	 = pending || ( preview >= 0 ? i == hover : i < 8 && i == cursor );
+			const idVec4 tint	 = focus ? colorWhite : idVec4( 0.65f, 0.65f, 0.65f, 1 );
 			Picture( r, va( "jk3/selection/gfx/menus/hex_pattern_%d%s", rank, pending ? "_gold" : "" ), tint );
 			Item( key + "_iconpic", tint );
-			if ( focus ) {
+			if ( preview >= 0 ? i == preview : focus ) {
 				Picture( layout.GetVec4( "power_force_icon" ), layout.GetString( "pic_" + key + "_iconpic" ) );
-				const char *power = i == 1 ? "MIND_TRICK" : powerItems[ i ];
-				Paragraph( layout.GetVec4( "power_force_desc" ), Localized( layout, va( "FORCE_%s_DESC", power ) ),
-						   colorWhite );
-				Paragraph( layout.GetVec4( key + va( "_level%ddesc", Min( 3, level + 1 ) ) ),
-						   Localized( layout, va( "FORCE_%s_LVL%d_DESC", power, Min( 3, level + 1 ) ) ), menuBlue );
+				const char	 *power		   = i >= 8 ? coreNames[ i - 8 ] : i == 1 ? "MIND_TRICK" : powerItems[ i ];
+				const idDict &descriptions = i >= 8 ? hud : layout;
+				Paragraph( layout.GetVec4( "power_force_desc" ),
+						   Localized( descriptions, va( "FORCE_%s_DESC", power ) ), colorWhite );
+				if ( rank > 0 ) {
+					Paragraph( layout.GetVec4( key + va( "_level%ddesc", rank ) ),
+							   Localized( descriptions, va( "FORCE_%s_LVL%d_DESC", power, rank ) ), menuBlue );
+				}
 			}
 		}
 		Button( layout.GetVec4( "power_backbut" ), "menu_BACK_CAPS", cursor == 9 );
@@ -1587,7 +1650,9 @@ struct selectionView_t {
 
 	void Weapons( int page, int cursor ) {
 		Item( "weapon_background" );
-		const bool	confirm = page == CONFIRM;
+		const bool				confirm = page == CONFIRM;
+		const int				preview = state.GetInt( "selection_preview", "-1" );
+		const int				hover	= state.GetInt( "selection_hover", "-1" );
 		const int	bits	= state.GetInt( "selection_weapons" );
 		const char *slots[] = { "weapon_chosenweapon1", "weapon_chosenweapon2", "weapon_chosenthrowweapon" };
 		const jkx::loadoutJK3_t loadout = Loadout( state );
@@ -1597,11 +1662,11 @@ struct selectionView_t {
 				continue;
 			}
 			const idStr key		 = idStr( "weapon_" ) + weaponItems[ i ];
-			const bool	selected = i >= 11 || ( bits & ( 1 << i ) );
-			const bool	focus	 = !confirm && i < 11 && cursor == i;
+			const bool	selected = i < 11 && ( bits & ( 1 << i ) );
+			const bool	focus	 = !confirm && ( preview >= 0 ? i == hover : i < 11 && cursor == i );
 			Item( key + "_hex_background", focus ? menuGold : selected ? colorGreen : menuDim );
 			Item( key + ( focus || selected ? "_icon_lit" : "_icon" ) );
-			if ( selected && i < 11 ) {
+			if ( selected ) {
 				const int slot = loadout.Slot( i );
 				if ( slot >= 0 ) {
 					Item( idStr( slots[ slot ] ) + "_hex_background", colorGreen );
@@ -1609,10 +1674,11 @@ struct selectionView_t {
 							 layout.GetString( "pic_" + key + "_icon_lit" ) );
 				}
 			}
-			if ( focus ) {
-				Picture( layout.GetVec4( "weapon_weapon_icon" ), layout.GetString( "pic_" + key + "_icon_lit" ) );
-				Paragraph( idVec4( 150, 193, 450, 146 ), Localized( hud, academyWeapons[ i + 2 ].description ),
-						   colorWhite );
+			if ( !confirm && ( preview >= 0 ? i == preview : focus ) ) {
+				const int weapon = i >= 11 ? i - 11 : i + 2;
+				Picture( layout.GetVec4( "weapon_weapon_icon" ), layout.GetString( "pic_" + key + "_icon" ) );
+				Paragraph( layout.GetVec4( "weapon_weapon_desc" ),
+						   Localized( hud, academyWeapons[ weapon ].description ), colorWhite );
 			}
 		}
 		Item( "weapon_chosensaber_hex_background", colorGreen );

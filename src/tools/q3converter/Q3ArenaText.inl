@@ -226,6 +226,7 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 
 #include "Q3VoiceMenu.inl"
 #include "Q3TeamMenu.inl"
+#include "Q3PlayerSetup.inl"
 
 static void ExportArenaText( const char *base ) {
 	assetSet_t	assets;
@@ -272,6 +273,10 @@ static void ExportArenaText( const char *base ) {
 	}
 	defs += "}\n";
 	idStr templates;
+	if ( !PlayerSetupMP( assets, title, defs, materials ) ) {
+		common->Warning( "jkxQ3Convert: incomplete %s player setup", title.c_str( ) );
+		return;
+	}
 	if ( ( !outputNamespace.academy || VoiceMenuJK3MP( assets, defs, materials ) ) &&
 		 ArenaTeamImagesMP( assets, title, materials, defs ) && ArenaAnnouncements( assets, title ) &&
 		 ArenaMenuBoxMP( assets, title, materials ) && BuildForceTemplates( assets, title + "mp", templates ) &&
