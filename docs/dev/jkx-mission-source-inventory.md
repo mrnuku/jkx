@@ -3095,3 +3095,7 @@ Both clients reported active seats before and after travel with explicit Play re
 ### H24 configuration handoff
 
 Academy campaign saber rewards carry their pending allowance through the selection state. Confirming the style or replacement saber resumes the authored story 7 or 13 briefing. Check mid-choice saves and cancellation separately from appearance previews. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.
+
+## X2 getdown
+
+The SP unlit sequence in 4a211b936 joins the three consecutive Academy weapon, saber and blade operations without collapsing unrelated instructions. The Yavin1b pregetdown runner spawned Jaden and Rosh and passed control to the getdown runner. In the staged [Classic chooser test](jkx-sourcemap-qualification.md#x2-equipment-checks), Jaden used the selected staff model on the right hand during BOTH_CIN_1. Four samples compared the live bound prop with the animated joint transformed by the actor's saber_hand_origin and saber_hand_axis. All four were visible, unlit and coincident to four reported decimals. The test starts the authored runner directly and does not qualify prior encounter progression.

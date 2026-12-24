@@ -110,6 +110,39 @@ static void DuelistFields( const idDict &profile, idStr &out ) {
 	}
 }
 
+// Some Jedi banks (including Reborn and Tavion) have the same NPC
+// directory as Outcast. Bind the Academy samples without redeclaring
+// voice_<name> or borrowing an Outcast line for an absent Academy set.
+static bool DeflectVoice( assetSet_t &assets, idDict &profile, idDict &speakers, idStr &shaders ) {
+	const idStr speaker = profile.GetString( "sndjedi" );
+	if ( speaker.IsEmpty( ) ) {
+		return true;
+	}
+	if ( !idGameDirPolicy::IsPortableSegment( speaker ) ) {
+		return false;
+	}
+	const idStr shader = "jk3/duelist/" + speaker + "/deflect";
+	if ( !speakers.FindKey( speaker ) ) {
+		idStr samples;
+		idStr jobs;
+		for ( int i = 1; i <= 3; ++i ) {
+			assetReference_t ref;
+			const idStr		 path = va( "sound/chars/%s/misc/deflect%d.mp3", speaker.c_str( ), i );
+			if ( assets.Find( path, ref ) ) {
+				jobs += va( "sound %s %s_deflect%d\n", path.c_str( ), speaker.c_str( ), i );
+				samples += va( "sound/jk3/%s_deflect%d.wav\n", speaker.c_str( ), i );
+			}
+		}
+		if ( samples.IsEmpty( ) ) {
+			return true;
+		}
+		speakers.Set( speaker, jobs );
+		shaders += shader + "\n{\nminDistance 80\nmaxDistance 1200\n" + samples + "}\n";
+	}
+	profile.Set( "snd_deflect", shader );
+	return true;
+}
+
 static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out,
 							   const idStr *droidHand = NULL ) {
 	out += va( "entityDef academy_%s\n{\n", role );
@@ -169,6 +202,7 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 	out += va( "\"saber_equipped\" \"%d\"\n", profile.FindKey( "saber" ) != NULL );
 	NPCProfileFields( profile, out );
 	DuelistFields( profile, out );
+	out += va( "\"snd_deflect\" \"%s\"\n", profile.GetString( "snd_deflect" ) );
 	out += "}\n";
 }
 
@@ -425,6 +459,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	}
 	idDict	  models;
 	idStrList voices;
+	idDict	  deflections;
+	idStr	  deflectSounds;
 	idDict	  clips;
 	idDict	  bindingsBySpeed;
 	idStr	  out;
@@ -449,6 +485,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			npcClass == "class_swamptrooper" || npcClass == "class_imperial" || npcClass == "class_impworker" ||
 			npcClass == "class_bobafett" || npcClass == "class_jawa" || npcClass == "class_ugnaught" ||
 			!idStr::Icmp( role, "cultist" ) || !idStr::Icmp( role, "cultistcommando" );
+		if ( !infantry && !DeflectVoice( assets, profile, deflections, deflectSounds ) ) {
+			return false;
+		}
 		if ( infantry && npcClass != "class_saboteur" && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}
@@ -560,6 +599,13 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		}
 	}
 	if ( plan ) {
+		// Full voice jobs already transcode their numbered sounds.
+		for ( int i = 0; i < deflections.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry = deflections.GetKeyVal( i );
+			if ( voices.FindIndex( entry->GetKey( ) ) < 0 ) {
+				out += entry->GetValue( );
+			}
+		}
 		out += "sound sound/chars/shadowtrooper/cloak.wav duelist_cloak\n"
 			   "sound sound/chars/shadowtrooper/decloak.wav duelist_decloak\n"
 			   "sound sound/chars/boba/bf_blast-off.mp3 duelist_takeoff\n"
@@ -636,15 +682,16 @@ entityDef academy_shadow_pair_2
 			   "entityDef damage_cultist_destroyer\n{\n\"damage\" \"1000\"\n\"radius\" "
 			   "\"384\"\n\"noDifficultyScale\" \"1\"\n}\n";
 		return WriteText( "sound/jk3_duelists.sndshd",
-						  droidSounds + "duelist_cloak\n{\nsound/jk3/duelist_cloak.wav\n}\n"
-										"duelist_decloak\n{\nsound/jk3/duelist_decloak.wav\n}\n"
-										"duelist_takeoff\n{\nsound/jk3/duelist_takeoff.wav\n}\n"
-										"duelist_jet\n{\nlooping\nsound/jk3/duelist_jet.wav\n}\n"
-										"duelist_land\n{\nsound/jk3/duelist_land.wav\n}\n"
-										"duelist_change\n{\nsound/jk3/duelist_change.wav\n}\n"
-										"duelist_flame\n{\nsound/jk3/duelist_flame.wav\n}\n"
-										"duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
-										"duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
+						  deflectSounds + droidSounds +
+							  "duelist_cloak\n{\nsound/jk3/duelist_cloak.wav\n}\n"
+							  "duelist_decloak\n{\nsound/jk3/duelist_decloak.wav\n}\n"
+							  "duelist_takeoff\n{\nsound/jk3/duelist_takeoff.wav\n}\n"
+							  "duelist_jet\n{\nlooping\nsound/jk3/duelist_jet.wav\n}\n"
+							  "duelist_land\n{\nsound/jk3/duelist_land.wav\n}\n"
+							  "duelist_change\n{\nsound/jk3/duelist_change.wav\n}\n"
+							  "duelist_flame\n{\nsound/jk3/duelist_flame.wav\n}\n"
+							  "duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
+							  "duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
 			   WriteText( "def/jk3_duelists.def", out );
 	}
 	out += "entityDef damage_academy_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n";

@@ -1638,6 +1638,15 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 				return false;
 			}
 		}
+		// PM_AdjustAngleForWallRunUp can crest the wall or kick away from it.
+		// Only the backward exit asks G_CheckClampUcmd for a camera pullback.
+		const char *const wallExits[] = { "BOTH_FORCEWALLRUNFLIP_END", "BOTH_FORCEWALLRUNFLIP_ALT",
+										  "BOTH_WALL_FLIP_BACK2" };
+		for ( const char *clip : wallExits ) {
+			if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+				return false;
+			}
+		}
 	}
 	out += "}\n";
 	if ( family ) {

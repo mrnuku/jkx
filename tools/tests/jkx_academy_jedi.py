@@ -23,7 +23,8 @@ def check_droid(game, profiles, name, fields, spawnclass, sabers):
         assert fields["saber_hand"] and len(fields["saber_hand_origin"].split()) == 3
         assert len(fields["saber_hand_axis"].split()) == 9
         assert fields["health"] == ("300" if name == "saber_droid" else "50")
-        clips += ["walk", "run"]
+        clips += ["walk", "run", "BOTH_TURNON", "BOTH_TURNOFF", "BOTH_A2_TR_BL",
+                  "BOTH_A1_BL_TR", "BOTH_A1__L__R", "BOTH_A3__L__R"]
     elif name in ("sentry", "probe", "interrogator"):
         assert fields["flying"] == "1" and fields["use_aas"] == ("aas_probe" if name == "probe" else "aas48")
     else:
@@ -179,6 +180,18 @@ def roster():
     assert sight_ranges == {"boba_fett": 4096, "tuskensniper": 3000,
                             "rockettrooper2": 2048, "rockettrooper2officer": 2048}, sight_ranges
     assert infantry_models["tusken"] == infantry_models["tuskensniper"] != infantry_models["noghri"]
+    # Deflection uses sndjedi. Outcast declarations share some speaker names.
+    sounds = (game / "sound/jk3_duelists.sndshd").read_text()
+    for role, speaker in (("reborn", "reborn1"), ("reborn_new", "reborn2"), ("alora", "alora"),
+                          ("tavion", "tavion"), ("kyle", "kyle"), ("cultist_saber", "cultist1")):
+        body = re.search(rf"entityDef academy_{role}\s*\{{([^}}]*)\}}", profiles)[1]
+        cue = f"jk3/duelist/{speaker}/deflect"
+        assert f'"snd_deflect" "{cue}"' in body, role
+        banks = re.findall(rf"^{cue}\n\{{([^}}]*)\}}", sounds, re.M)
+        assert len(banks) == 1, (role, cue)
+        for number in range(1, 4):
+            path = f"sound/jk3/{speaker}_deflect{number}.wav"
+            assert path in banks[0] and (game / path).is_file(), (role, path)
     for speaker, count in (("tusken", 31), ("noghri1", 29), ("kothos", 50), ("rosh_boss", 52)):
         profile = (defs / f"jk3_{speaker}_voice.def").read_text()
         assert f"entityDef voice_{speaker}" in profile

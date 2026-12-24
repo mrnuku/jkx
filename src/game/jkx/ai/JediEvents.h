@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// Both campaign NPCs use a strict speech deadline. Check it before
+// drawing the event, even when the voice channel will decline playback.
+template<class Random> constexpr int JediDeflectEventSP( Random &draw, int health, int now, int blockedUntil ) {
+	return health > 0 && now > blockedUntil ? 1 + draw( 3 ) : 0;
+}
+
 struct jediClashResponse_t {
 	int aggression;
 	int style;

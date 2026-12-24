@@ -203,7 +203,7 @@ public:
 	void PresentBodyDie( );
 	void SendDisintegration( const idVec3 &point );
 	bool WriteInitialBodyDie( idBitMsg &msg ) const;
-	void RecordPainMP( int damage, int armorSave, const char *damageDefName );
+	void RecordPainMP( int damage, int armorSave, const char *damageDefName, const idVec3 &direction );
 	void DamageFeedbackMP( );
 
 	int PainDebounceMP( ) const {
@@ -910,7 +910,8 @@ private:
 		EVENT_SCRIPT_ANIMATION,
 		EVENT_ARENA_TEAM,
 		EVENT_SHIELD_HIT,
-		EVENT_DISINTEGRATE
+		EVENT_DISINTEGRATE,
+		EVENT_VIEW_DAMAGE
 	};
 
 	jkx::scriptPoseJK3MP_t scriptPose = { };
@@ -918,6 +919,9 @@ private:
 
 	jkx::localSoundsMP_t	localSounds;
 	jkx::damageFeedbackMP_t damageFeedback;
+	void SendViewDamageMP( int count, int type );
+	int						damageYawMP	  = 255;
+	int						damagePitchMP = 255;
 	jkx::painEventMP_t		painEvent;
 	int						localHealthLoss = 0;
 	bool UsesLocalPainMP( ) const;

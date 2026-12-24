@@ -28,23 +28,39 @@ jkxSaberMoveController &jkxNPC::ArenaSaberMoves( ) {
 	return *arenaSaberMoves;
 }
 
-bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
+static const idDict *ArenaHiltDefinition( const idDict &args, int slot );
+
+bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active, bool forceOn ) {
 	if ( !gameLocal.isServer ||
 		 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3MP || health <= 0 ||
 		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
 		return false;
 	}
 	const int now = gameLocal.time;
-	if ( automatic && active && spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP &&
-		 spawnArgs.GetInt( "forceHandExtendTime" ) - now > 200 ) {
-		spawnArgs.Delete( "forceHandExtend" );
-		spawnArgs.Delete( "forceHandExtendTime" );
+	const bool gripped = spawnArgs.GetInt( "force_grip_until" ) > now;
+	if ( automatic && active ) {
+		const jkx::ignitionJK3MP_t ignition =
+			jkx::SaberIgnitionJK3MP( forceOn, spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP,
+									 spawnArgs.GetInt( "forceHandExtendTime" ) - now, gripped );
+		if ( ignition == jkx::ignitionJK3MP_t::Reject ) {
+			return false;
+		}
+		if ( ignition == jkx::ignitionJK3MP_t::CancelTaunt ) {
+			spawnArgs.Delete( "forceHandExtend" );
+			spawnArgs.Delete( "forceHandExtendTime" );
+		}
 	}
-	const bool busy = spawnArgs.GetInt( "saberLockTime" ) >= now || spawnArgs.GetInt( "duelTime" ) >= now ||
-					  spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "weaponUntil" ) > now;
-	const bool lit	= spawnArgs.GetBool( "saber_active" );
+	const bool swinging = arenaSaberMoves.get( ) &&
+						  ( arenaSaberMoves->Paired( ) || arenaSaberMoves->LockWeaponUntil( ) > now ||
+							( arenaSaberMoves->Current( ) != jkx::LS_READY && arenaSaberMoves->EndTime( ) > now ) );
+	const bool busy		= spawnArgs.GetInt( "saberLockTime" ) >= now || spawnArgs.GetInt( "duelTime" ) >= now ||
+						  spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "weaponUntil" ) > now || swinging;
+	const bool lit		= spawnArgs.GetBool( "saber_active" ) && spawnArgs.GetInt( "saberHolstered" ) != 1;
 	if ( !automatic ) {
-		if ( !jkx::ScriptSaberToggleJK3MP( active, lit, lit && spawnArgs.GetInt( "saberHolstered" ) == 1 ) ) {
+		if ( !lit && gripped ) {
+			return false;
+		}
+		if ( !jkx::ScriptSaberToggleJK3MP( active, lit, spawnArgs.GetInt( "saberHolstered" ) == 1 ) ) {
 			return false;
 		}
 		// Cmd_ToggleSaber_f knocks down a thrown saber before checking
@@ -55,16 +71,27 @@ bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
 	}
 	if ( !jkx::RequestSaberJK3MP( automatic, active, lit,
 								  spawnArgs.GetBool( "saberInFlight" ) || spawnArgs.GetBool( "saber_inflight" ), busy,
-								  spawnArgs.GetInt( "force_grip_until" ) > now ) ) {
+								  gripped, forceOn ) ) {
 		return false;
 	}
 	spawnArgs.SetBool( "saber_active", !lit );
+	spawnArgs.Delete( "saberHolstered" );
 	ServerSendInstanceEvent( lit ? EVENT_SABER_OFF : EVENT_SABER_ON, NULL, false, -1 );
 	if ( lit && !automatic ) {
 		spawnArgs.SetInt( "weaponUntil", now + 400 );
 	}
-	const char *cue = spawnArgs.GetString( lit ? "snd_saber_off" : "snd_saber_on", lit ? "saber_off" : "saber_on" );
-	StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_WEAPON, 0, true, NULL );
+	// A second hilt must not replace the first emitter on the same actor.
+	for ( int slot = 0; slot < 2; ++slot ) {
+		const idDict *hilt = ArenaHiltDefinition( spawnArgs, slot );
+		const char	 *cue  = hilt ? hilt->GetString( lit ? "soundOff" : "soundOn" ) : "";
+		if ( !slot && !*cue ) {
+			cue = spawnArgs.GetString( lit ? "snd_saber_off" : "snd_saber_on", lit ? "saber_off" : "saber_on" );
+		}
+		if ( *cue ) {
+			StartSoundShader( declManager->FindSound( cue ),
+							  automatic && !forceOn && !slot ? SND_CHANNEL_WEAPON : SND_CHANNEL_ANY, 0, true, NULL );
+		}
+	}
 	return true;
 }
 
@@ -589,6 +616,7 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	}
 	if ( ( event == EVENT_SABER_ON || event == EVENT_SABER_OFF ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		spawnArgs.SetBool( "saber_active", event == EVENT_SABER_ON );
+		spawnArgs.Delete( "saberHolstered" );
 		return true;
 	}
 	if ( event == EVENT_DROID_HEAD_OFF && GetGameTitle( ) == jkx::GAME_JK3 &&

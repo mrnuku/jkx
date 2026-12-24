@@ -13,6 +13,20 @@ struct jediClashDraw_t {
 	}
 };
 
+constexpr bool DeflectVoiceDrawsSP( ) {
+	for ( int i = 0; i < 3; ++i ) {
+		jediClashDraw_t draw{ 0, i, 0 };
+		if ( jkx::JediDeflectEventSP( draw, 0, 4000, 0 ) || jkx::JediDeflectEventSP( draw, 100, 3999, 4000 ) ||
+			 jkx::JediDeflectEventSP( draw, 100, 4000, 4000 ) || draw.bounds ||
+			 jkx::JediDeflectEventSP( draw, 100, 4001, 4000 ) != i + 1 || draw.bounds != 3 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static_assert( DeflectVoiceDrawsSP( ) );
+
 constexpr bool JediClashDrawsSP( ) {
 	jediClashDraw_t				   forced;
 	const jkx::jediClashResponse_t advance = jkx::JediParryResponse( forced, true );

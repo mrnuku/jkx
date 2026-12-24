@@ -44,24 +44,16 @@ void campaignSaberMenu_t::Open( idPlayer &actor, int allow ) {
 			}
 		}
 	}
-	// UI_UpdateFightingStyleChoices checks Fast first, even for
-	// Fast + Strong. Two consecutive styles force the final choice.
-	const int known = SaberStylesKnown( actor.spawnArgs );
 	if ( !upgrade ) {
-		style = idMath::ClampInt( 1, 3, actor.spawnArgs.GetInt( "sab_singleStyle", "2" ) );
-	} else if ( known & ( 1 << 1 ) ) {
-		style	  = known & ( 1 << 2 ) ? 3 : 2;
-		alternate = style == 2 ? 3 : 0;
-	} else if ( known & ( 1 << 2 ) ) {
-		style	  = 1;
-		alternate = known & ( 1 << 3 ) ? 0 : 3;
+		style = CurrentFightingStyleSP( actor.spawnArgs.GetInt( "sab_singleStyle", "2" ) );
 	} else {
-		style	  = 2;
-		alternate = known & ( 1 << 3 ) ? 1 : 0;
+		const styleChoicesSP_t choices = FightingStyleChoicesSP( SaberStylesKnown( actor.spawnArgs ) );
+		style						   = choices.first;
+		alternate					   = choices.alternate;
 	}
 	if ( story ) {
 		const idDict &args = actor.spawnArgs;
-		currentStyle	   = idMath::ClampInt( 1, 3, args.GetInt( "sab_style", "2" ) );
+		currentStyle	   = CurrentFightingStyleSP( args.GetInt( "sab_style", "2" ) );
 		if ( story == 7 ) {
 			// saberstyle.menu offers Fast and Strong and leaves equipment alone.
 			row		  = 5;

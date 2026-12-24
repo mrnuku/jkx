@@ -1,6 +1,31 @@
 #include "src/game/jkx/gamesys/DamageView.h"
 #include "src/game/jkx/mp/hud/Health.h"
 #include "src/game/jkx/jk3mp/SaberAttack.h"
+#include "src/game/jkx/mp/Pain.h"
+
+static_assert( jkx::DamageAngle( -90, false, false ) == -64 && jkx::DamageAngle( -270, false, true ) == 64 );
+static_assert( jkx::DamageAngle( -90, true, false ) == 192 && jkx::DamageAngle( -90, true, true ) == 0 );
+static_assert( jkx::DamageDegrees( 255 ) == 360 && jkx::DamageCoordinate( -1, -2 ) == -1 );
+static_assert( jkx::DamageCoordinate( 1, 2 ) == 0.5f && jkx::DamageCoordinate( 0.5f, 0 ) == 1 );
+static_assert( jkx::DamageBlobFade( 0 ) == 0 && jkx::DamageBlobFade( 250 ) == .5f && jkx::DamageBlobFade( 500 ) == 0 );
+static_assert( jkx::DamageBlobChannel( 0, 0 ) == 180 && jkx::DamageBlobChannel( 0, 1 ) == 50 );
+static_assert( jkx::DamageBlobChannel( 1, 0 ) == 50 && jkx::DamageBlobChannel( 1, 1 ) == 180 );
+static_assert( jkx::DamageBlobChannel( 2, 0 ) == 180 && jkx::DamageBlobChannel( 2, 1 ) == 180 );
+static_assert( jkx::DamageEventSP( 501, 500, 1, false, false ) && !jkx::DamageEventSP( 500, 500, 1, false, false ) );
+static_assert( !jkx::DamageEventSP( 501, 500, 0, false, false ) && !jkx::DamageEventSP( 501, 500, 1, false, true ) );
+
+constexpr bool CheckDamageTotalsMP( ) {
+	jkx::damageFeedbackMP_t hit;
+	hit.Add( 0, 9, 600, false );
+	if ( hit.Feedback( 600, true, false ) || hit.DamageType( ) != 1 ) {
+		return false;
+	}
+	hit.Add( 255, 0, 601, false );
+	return hit.count == 255 && hit.DamageType( ) == 2 && hit.Feedback( 601, true, false ) && hit.count == 0 &&
+		   hit.DamageType( ) == 0;
+}
+
+static_assert( CheckDamageTotalsMP( ) );
 
 static_assert( jkx::EffectiveHealthMP( 0, 100 ) == 0 );
 static_assert( jkx::EffectiveHealthMP( 25, 100 ) == 50 );

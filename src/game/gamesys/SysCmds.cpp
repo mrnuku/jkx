@@ -3114,6 +3114,37 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "handProp" ) ) {
+		// Compare the posed hand with the live prop, including its authored local transform.
+		for ( idEntity *prop = gameLocal.spawnedEntities.Next( ); prop; prop = prop->spawnNode.Next( ) ) {
+			idEntity *master = prop->GetBindMaster( );
+			if ( !master || !master->IsType( idActor::Type ) || !prop->spawnArgs.GetBool( "weapon_attachment" ) ||
+				 idStr::Icmp( master->spawnArgs.GetString( "source_script_targetname" ), args.Argv( 2 ) ) ) {
+				continue;
+			}
+			idActor			   *actor = static_cast<idActor *>( master );
+			const jointHandle_t hand =
+				actor->GetAnimator( )->GetJointHandle( actor->spawnArgs.GetString( "saber_hand", "rhang_tag_bone" ) );
+			idVec3 origin;
+			idMat3 axis;
+			if ( hand == INVALID_JOINT || !actor->GetJointWorldTransform( hand, gameLocal.time, origin, axis ) ) {
+				continue;
+			}
+			idMat3 local;
+			actor->spawnArgs.GetMatrix( "saber_hand_axis", "1 0 0 0 1 0 0 0 1", local );
+			origin += actor->spawnArgs.GetVector( "saber_hand_origin" ) * axis;
+			const idMat3 delta = local * axis - prop->GetPhysics( )->GetAxis( );
+			gameLocal.Printf(
+				"testMissionProp: %s model=%s hand=%d visible=%d lit=%d pose=%s origin=(%s) distance=%.4f axis=%.4f\n",
+				args.Argv( 2 ), prop->spawnArgs.GetString( "model" ), int( prop->GetBindJoint( ) == hand ),
+				int( !prop->IsHidden( ) && !actor->IsHidden( ) ),
+				int( actor->spawnArgs.GetBool( "saber_active" ) || actor->spawnArgs.GetInt( "sab_mask1" ) ),
+				actor->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), origin.ToString( 2 ),
+				( origin - prop->GetPhysics( )->GetOrigin( ) ).Length( ),
+				delta[ 0 ].Length( ) + delta[ 1 ].Length( ) + delta[ 2 ].Length( ) );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "feet" ) ) {
 		idEntity *entity = gameLocal.FindEntity( args.Argv( 2 ) );
 		if ( !entity || !entity->IsType( idActor::Type ) ) {

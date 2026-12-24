@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../mp/Modifiers.h"
 #include "Jump.h"
+#include "../gamesys/DamageView.h"
 #include "ArenaSound.h"
 #include "ai/BotHearing.h"
 #include "ai/Bot.h"
@@ -1320,7 +1321,8 @@ void jkxMultiplayerPlayer::PainEventMP( int remaining ) {
 	}
 }
 
-void jkxMultiplayerPlayer::RecordPainMP( int damage, int armorSave, const char *damageDefName ) {
+void jkxMultiplayerPlayer::RecordPainMP( int damage, int armorSave, const char *damageDefName,
+										 const idVec3 &direction ) {
 	if ( !gameLocal.isServer || health <= 0 || spectating || ( damage <= 0 && armorSave <= 0 ) ) {
 		return;
 	}
@@ -1330,6 +1332,11 @@ void jkxMultiplayerPlayer::RecordPainMP( int damage, int armorSave, const char *
 					   !idStr::Icmp( damageDefName, "damage_hardfall" ) ||
 					   !idStr::Icmp( damageDefName, "damage_softfall" );
 	damageFeedback.Add( damage, armorSave, gameLocal.time, quiet );
+	const bool	   centered = quiet || direction == vec3_origin;
+	const idAngles hit		= direction.ToAngles( );
+	const bool	   academy	= GetGameTitle( ) == jkx::GAME_JK3;
+	damageYawMP				= centered ? 255 : jkx::DamageAngle( hit.yaw, true, academy );
+	damagePitchMP			= centered ? 255 : jkx::DamageAngle( hit.pitch, true, academy );
 	if ( gameLocal.isListenServer && UsesLocalPainMP( ) ) {
 		localHealthLoss += damage;
 	}
@@ -1355,10 +1362,38 @@ void jkxMultiplayerPlayer::DamageFeedbackMP( ) {
 		PainEventMP( health );
 	}
 	localHealthLoss = 0;
+	const int count = damageFeedback.count;
+	const int type	= damageFeedback.DamageType( );
 	if ( !damageFeedback.Feedback( gameLocal.time, GetGameTitle( ) == jkx::GAME_JK3, godmode ) ) {
 		return;
 	}
 	SendPainEventMP( health );
+	SendViewDamageMP( count, type );
+}
+
+void jkxMultiplayerPlayer::SendViewDamageMP( int count, int type ) {
+	// Unlike the audible pain event, damage feedback belongs only to
+	// the damaged view and its followers. Health deltas miss shield hits.
+	byte	 buffer[ 18 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_VIEW_DAMAGE );
+	msg.WriteLong( predicted.life );
+	msg.WriteLong( health );
+	msg.WriteByte( count );
+	msg.WriteByte( type );
+	msg.WriteByte( damageYawMP );
+	msg.WriteByte( damagePitchMP );
+	gameLocal.SendUnreliableMessage( msg, entityNumber );
+	if ( gameLocal.isListenServer ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( viewer == this || ( viewer && viewer->spectating && viewer->spectator == entityNumber ) ) {
+			playerView.DamageFeedback( count, health, type, damageYawMP, damagePitchMP, gameLocal.time );
+		}
+	}
 }
 
 void jkxMultiplayerPlayer::SendPainEventMP( int remaining ) {
@@ -2123,6 +2158,21 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 			const int life = msg.ReadLong( );
 			jkx::buttonHoldJK3MP_t &hold = event == EVENT_BUTTON_HOLD ? buttonHold : repairHold;
 			hold.Receive( predicted.life, life, time, msg.ReadShort( ) );
+		}
+		return true;
+	}
+	if ( event == EVENT_VIEW_DAMAGE ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 96 && msg.ReadLong( ) == predicted.life &&
+			 ( viewer == this || ( viewer && viewer->spectating && viewer->spectator == entityNumber ) ) ) {
+			const int remaining = msg.ReadLong( );
+			const int count		= msg.ReadByte( );
+			const int type		= msg.ReadByte( );
+			const int yaw		= msg.ReadByte( );
+			const int pitch		= msg.ReadByte( );
+			if ( remaining > 0 && count > 0 && type <= 2 ) {
+				playerView.DamageFeedback( count, remaining, type, yaw, pitch, time );
+			}
 		}
 		return true;
 	}

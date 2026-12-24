@@ -62,7 +62,7 @@ template<class Dict> inline void ShiftNPCTimersJK3MP( Dict &timers, int deltaMse
 	// Player-state deadlines freeze during pause but do not belong to
 	// the NPC behavior timers discarded by TIMER_Clear2.
 	static constexpr const char *deadlines[] = { "scriptVelocityUntil", "forceHandExtendTime", "dodgeUntil",
-												 "weaponUntil" };
+												 "weaponUntil", "force_grip_until" };
 	for ( const char *name : deadlines ) {
 		int until;
 		if ( timers.GetInt( name, "0", until ) && until > 0 ) {

@@ -5649,10 +5649,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			if ( deflector != NULL ) {
 				// Blades are grouped by owner. A swat dislodges the entire hilt.
 				swatted = owner;
-				if ( !jkxJedi::DeflectThrownHilt( deflector, contact, owner ) ) {
-					jkx::BladeClashEffect( contact );
-					deflector->StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
-				}
+				jkxJedi::PresentHiltDeflection( *deflector, contact );
 				if ( owner->IsType( idPlayer::Type ) ) {
 					static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( owner )->weapon )
 						->KnockAwayThrow( *deflector );

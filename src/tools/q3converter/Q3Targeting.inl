@@ -28,6 +28,29 @@ static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &s
 	return true;
 }
 
+static bool ExportHitFeedback( assetSet_t &assets ) {
+	const bool	academy = outputNamespace.academy;
+	const idStr prefix	= idStr( outputNamespace.assets ) + "/classic/";
+	idStrList	owned;
+	idStr		materials;
+	// CG_DamageBlendBlob uses the same additive eye flare in both
+	// campaigns. Both arenas also bind the two shield variants.
+	const char *const hits[] = {
+		"gfx/misc/borgeyeflare.jpg", academy ? "gfx/mp/dmgshader_shields.jpg" : "gfx/mp/dmgshader_shields.tga",
+		academy ? "gfx/mp/dmgshader_shieldsandhealth.jpg" : "gfx/mp/dmgshader_shieldsandhealth.tga" };
+	for ( const char *hit : hits ) {
+		idStr path;
+		if ( !ExportHudImage( assets, owned, hit, path ) ) {
+			return false;
+		}
+		idStr leaf;
+		idStr( hit ).ExtractFileBase( leaf );
+		materials += prefix + leaf + "\n{\nnoShadows\ntwoSided\n{\nblend add\nmap " + path + "\ncolored\n}\n}\n";
+	}
+	return PublishGeneratedFile( outputNamespace.Assets( "materials" ) + "hit_feedback.mtr", materials.c_str( ),
+								 materials.Length( ) );
+}
+
 // CG_RegisterGraphics and CG_RegisterWeapon resolve several shader names to
 // different image leaves. Preserve those bindings and the animated stages.
 static bool ExportTargeting( assetSet_t &assets ) {
@@ -36,6 +59,9 @@ static bool ExportTargeting( assetSet_t &assets ) {
 	idStrList	owned;
 	idStr		materials;
 	idDict		images;
+	if ( !ExportHitFeedback( assets ) ) {
+		return false;
+	}
 	if ( academy ) {
 		materials += idStr( "table " ) + outputNamespace.assets + "HintPulse { { ";
 		for ( int i = 0; i < 128; ++i ) {
