@@ -687,7 +687,14 @@ Keep the remaining qualification checks for rejected prediction, death drops, re
 - Client effects and audio own `effect-lifetime`, `continuous-effects` and `effect-sound`. Check slot exhaustion, moving brush centers, late-join light retirement and hidden actor speech independently.
 - Academy SP actor and media owners retain `effect-loop` and `looped-fx-restore`. Check interrupted and restored pulses, then trace the sword, mutant breath and Kothos triggers.
 
-Continue with **X1.2** particle geometry. Revisit the open scheduler paths as their primitive and actor inputs become available.
+Revisit the open scheduler paths as their primitive and actor inputs become available.
+
+**X1.2, first geometry batch** reviewed 24 outcomes. [Particle geometry](../jkx-presentation-source-inventory.md#x1-particle-geometry) and [qualification](../jkx-sourcemap-qualification.md#x1-geometry-checks) cover all four `presentation.effect-bezier` outcomes and JK3MP `presentation.effect-electricity` at source. Nineteen partials remain.
+
+- BSE and conversion own `effect-tail`, `effect-light` and the other three `effect-electricity` outcomes. Check bounce continuity, offscreen light lifetime and relative bolt movement.
+- Weapon and view presentation own `effect-cylinder` and `effect-flash` with the converter. Compare attached radii and additional runner flashes through the existing accessibility controls.
+
+The regenerated **X1.2** now includes the next geometry batch. Take the 22 unvisited outcomes under `presentation.effect-oriented-particle`, `effect-line`, `effect-trail`, `beam-render`, `target-beam` and `effect-polygon` together before moving to aim and release.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
 
@@ -702,12 +709,12 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-503 responsibilities have 1044 partial, missing or open variant outcomes in 49 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+502 responsibilities have 1039 partial, missing or open variant outcomes in 48 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | X0 Item feedback | 1 | 5 | 2 | 1 | 4 | 2 | 0 |
-| X1 Weapon presentation | 5 | 47 | 29 | 31 | 36 | 41 | 0 |
+| X1 Weapon presentation | 4 | 46 | 28 | 30 | 35 | 39 | 0 |
 | X2 Saber presentation | 1 | 9 | 3 | 1 | 7 | 4 | 0 |
 | X3 Force presentation | 2 | 16 | 3 | 8 | 6 | 13 | 0 |
 | X4 Character feedback | 4 | 37 | 16 | 13 | 18 | 32 | 0 |
@@ -724,10 +731,9 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 |---|---|---:|---|
 | X0.1 | Pickup, rejection and selection | 9 | **presentation** use-hint, locked-weapon-voice · **weapon** ammo-grant, pickup-touch · **combat** death-drops |
 | X1.1 | Spawn, sustain and expire effects | 34 | **presentation** effect-lifetime, effect-sound, continuous-effects, effect-delay, effect-curves, effect-collision, effect-emission, looped-fx-restore, effect-loop, effect-death |
-| X1.2 | Trace particle and beam geometry | 24 | **presentation** effect-bezier, effect-cylinder, effect-light, effect-electricity, effect-flash, effect-tail |
-| X1.3 | Trace particle and beam geometry | 22 | **presentation** effect-line, effect-oriented-particle, effect-polygon, effect-trail, beam-render, target-beam |
-| X1.4 | Aim, charge and release | 35 | **presentation** weapon-pose, campaign-rocket-lock, rocket-lock, remote-weapon-binding, gun-camera, weapon-discharge, muzzle-charge, reticle, crosshair-choice, zoom-mask · **weapon** trigger, rocket, immediate-fire |
-| X1.5 | Follow projectiles to impact | 22 | **presentation** bolt-flight, concussion-beam, repeater-distortion, fragments, shield-impact, surface-debris · **world** weapon-shooter · **weapon** mp-concussion, disruptor, baton, missile-speed, lob-solution |
+| X1.2 | Trace particle and beam geometry | 41 | **presentation** effect-cylinder, effect-electricity, effect-light, effect-oriented-particle, effect-tail, effect-flash, effect-line, effect-trail, beam-render, target-beam, effect-polygon |
+| X1.3 | Aim, charge and release | 35 | **presentation** weapon-pose, campaign-rocket-lock, rocket-lock, remote-weapon-binding, gun-camera, weapon-discharge, muzzle-charge, reticle, crosshair-choice, zoom-mask · **weapon** trigger, rocket, immediate-fire |
+| X1.4 | Follow projectiles to impact | 22 | **presentation** bolt-flight, concussion-beam, repeater-distortion, fragments, shield-impact, surface-debris · **world** weapon-shooter · **weapon** mp-concussion, disruptor, baton, missile-speed, lob-solution |
 | X2.1 | Equip, strike and deflect | 15 | **presentation** hilt-choice, attack-camera, hit-feedback · **jedi** hilt-pursuit, deflect-cue · **npc** server-saber-toggle, saber-droid-patrol, specialist-saber-droid · **mission** display-hilt |
 | X3.1 | Select and activate powers | 20 | **presentation** active-powers, powerup-icons, powerup-body, actor-shock, haste-trail · **force** cast-glow, trick, eligibility, throw, mp-validation |
 | X3.2 | Select and activate powers | 10 | **presentation** force-rank-event, force-presets, matrix-trail · **world** holocron · **mission** power-limits, forced-pull |

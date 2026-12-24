@@ -320,3 +320,13 @@ The [X1.1 source review](jkx-presentation-source-inventory.md#x1-effect-scheduli
 - The Vulkan storm fixture exported Outcast dust and fire and Academy impact stages into the isolated profile. The staged Academy declaration checks passed for the fire wall, waterfall mist, flamethrower and jet tail.
 - Muted 720p Vulkan Yavin1b reached the end marker with refreshed environment effects. This confirms loading. No campaign geometry or light grids were rebuilt. Existing converted brushes need reconversion to receive new metadata.
 - Pending live checks include both games’ moving brush audio, Academy Siege light shutdown on a late client, failed arena effect registration, and interrupted Howler and Tavion saves. Compare residual pulse count and damage independently.
+
+## X1 geometry checks
+
+X1.2 covered the `rule` outcome in [six presentation responsibilities](jkx-presentation-source-inventory.md#x1-particle-geometry) across JK2SP, JK2MP, JK3SP and JK3MP. The four active Bézier paths and Academy MP shock contact reached source implementation. Nineteen outcomes remain partial. The build or map load alone gives no gameplay credit.
+
+- LLVM 23.1.7 Release client, dedicated server and unified module compiled. The staged and linked module hashes were both `4EFBD10546C01460206BCE3D07E371834EAB660DF246A1EF5BD602BAD70CA807`. Fresh warm diagnostics reported no errors on the affected translation units. Staged formatting and whitespace checks passed.
+- Native combat policy, particle math and BSP fixtures passed, including rear-plane rejection, terminal pass selection, ring profiles, echo thresholds, bolt tip spacing and light declarations. The Vulkan storm fixture exported both campaign bolt steps and the existing dust, fire and impact stages. Academy environmental declaration checks passed.
+- The installed disruptor definition had also lacked the smoke client entity. Native impact refresh added only that entity and the three ring profiles to the definition, plus a separate concussion effect. The Yavin environment refresh preserved map, navigation and baked data.
+- Muted 720p Vulkan Yavin1b in the isolated charge-light profile reached X12-END. The console resolved the contact class, campaign shock and drain at step 16 and Academy arena shock at step 20. This checked registration in a campaign session. Live arena combat remains unverified.
+- At campaign close check all four variants with hit, miss, bounce and offscreen lights. Compare SP saves and the two arena replay paths through pause. Check Academy alternate concussion on sky, reduced flashing and the absence of a false concussion flash on repeater fire. Existing arena drain and campaign runner declarations require regeneration for the new bolt spacing.
