@@ -48,6 +48,23 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_presentation_dependencies(self):
+        import jkx_catalog
+
+        for name, recipe in jkx_catalog.recipes().items():
+            with self.subTest(map=name):
+                title = name.split("/")[0]
+                for image in ("shadow.tga", "splash.jpg"):
+                    self.assertIn(f'require "textures/{title}/movement/{image}"', recipe)
+                self.assertEqual(recipe.count('"campaign-assets" "@retail@" "disintegration"'), 1)
+                self.assertIn('require "effects/jk2/disruptor_death_smoke.fx"', recipe)
+                self.assertIn('require "materials/jk2/disintegration.mtr"', recipe)
+                self.assertEqual(recipe.count('"campaign-assets" "@retail@" "concussion-beam"'),
+                                 int(title == "jk3"))
+                for path in ("materials/jk3/concussion_beam.mtr", "effects/jk3/concussion_beam.fx",
+                             "effects/jk3/concussion_ring.fx"):
+                    self.assertEqual(f'require "{path}"' in recipe, title == "jk3")
+
     def test_on_demand_catalog_and_unmounted_grid(self):
         (ROOT / ".tmp").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
