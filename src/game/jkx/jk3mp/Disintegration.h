@@ -7,7 +7,7 @@ inline void SendDisintegrationJK3MP( idActor &victim, int event, const idVec3 &p
 	if ( !gameLocal.isServer ) {
 		return;
 	}
-	victim.StartDisintegration( point, gameLocal.time );
+	victim.StartDisintegration( point, gameLocal.time, event );
 	byte	 buffer[ 12 ];
 	idBitMsg msg;
 	msg.Init( buffer, sizeof( buffer ) );

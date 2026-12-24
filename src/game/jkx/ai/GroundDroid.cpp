@@ -37,7 +37,7 @@ void jkxGroundDroid::OnDeath( ) {
 	physicsObj.SetContents( 0 );
 	physicsObj.DisableClip( );
 	const idVec3 origin = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::DroidDeathOffset( false ) );
-	gameLocal.PlayEffect( spawnArgs, "fx_death", origin, viewAxis );
+	gameLocal.PlayEffect( spawnArgs, "fx_death", origin, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int duration = 0;
 	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &duration );
 	Hide( );

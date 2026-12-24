@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "Interrogator.h"
+#include "DroidDeath.h"
+#include "../weapon/SaberBlade.h"
 #include "ProbeFlight.h"
 #include "ImperialProbe.h"
 
@@ -176,8 +178,8 @@ void jkxInterrogator::OnDeath( ) {
 	fall.y = gameLocal.random.RandomInt( 11 ) - 20;
 	fall.z = -100;
 	physicsObj.SetLinearVelocity( fall );
-	const idVec3 origin = GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	gameLocal.PlayEffect( spawnArgs, "fx_interrogator_death", origin, GetPhysics( )->GetAxis( ) );
+	const idVec3 origin = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::HeavyDroidDeathOffset( ) );
+	gameLocal.PlayEffect( spawnArgs, "fx_interrogator_death", origin, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
 	StartSound( "snd_interrogator_death", SND_CHANNEL_ANY, 0, false, &soundLength );
 	GetPhysics( )->SetContents( CONTENTS_CORPSE );

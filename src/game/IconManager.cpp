@@ -10,6 +10,7 @@
 #include "Game_local.h"
 #include "IconManager.h"
 #include "jkx/gamesys/TargetMP.h"
+#include "jkx/jk3mp/Siege.h"
 
 static idCVar cg_drawFriend( "cg_drawFriend", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							 "Show allied player markers in Jedi Knight arenas" );
@@ -17,6 +18,8 @@ static idCVar cg_drawFriend( "cg_drawFriend", "1", CVAR_GAME | CVAR_ARCHIVE | CV
 static void ArenaIcons( idPlayer &viewer, rvIcon *friends, rvIcon *status, bool academy ) {
 	const bool		powerDuel = academy && rvDuelGameState::PowerDuel( );
 	const bool		teamGame  = gameLocal.IsTeamGame( );
+	const idDict   *siege =
+		academy && jkx::SiegeJK3MP( ) ? MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) ) : NULL;
 	const idPlayer *master	  = jkx::JediMasterMP( ) ? jkx::FindMasterMP( viewer.GetInstance( ) ) : NULL;
 	const idMat3   &axis	  = viewer.GetRenderView( )->viewaxis;
 	idPlayer	   *subject	  = &viewer;
@@ -42,6 +45,13 @@ static void ArenaIcons( idPlayer &viewer, rvIcon *friends, rvIcon *status, bool 
 				 jkx::FriendIconMP( subject->spectating, player.team == subject->team, false, false, false ) ) {
 				symbol = player.team == TEAM_MARINE ? ( academy ? "jk3/classic/team_red" : "jk2/classic/team_red" )
 													: ( academy ? "jk3/classic/team_blue" : "jk2/classic/team_blue" );
+				if ( siege ) {
+					const char *key	 = player.team == TEAM_MARINE ? "siege1_friendlyShader" : "siege2_friendlyShader";
+					const char *ally = siege->GetString( key );
+					if ( *ally && declManager->FindMaterial( ally, false ) ) {
+						symbol = ally;
+					}
+				}
 			} else if ( powerDuel && subject->IsType( jkxMultiplayerPlayer::Type ) &&
 						jkx::FriendIconMP(
 							subject->spectating, false, true, jkx::RoleForIconMP( player ) == jkx::duelTeam_t::DOUBLE,

@@ -141,6 +141,33 @@ bool jkxMount::StrafeRam( int rightMove, bool flying ) {
 	return spawnArgs.GetInt( "ramFrames" ) != 0;
 }
 
+static void MatrixJumpJK3SP( jkxMount &ride, idPlayer &player ) {
+	idPhysics	*body	  = ride.GetPhysics( );
+	const idVec3 velocity = body->GetLinearVelocity( );
+	const int	 now	  = gameLocal.time;
+	if ( &player != gameLocal.GetLocalPlayer( ) || player.spawnArgs.FindKey( "matrixStart" ) ||
+		 !jkx::ProbeMatrixJumpJK3SP( now, player.spawnArgs.GetInt( "lastMatrixJumpTime" ), velocity.Length( ),
+									 ride.spawnArgs.GetFloat( "speederYawDelta" ) ) ) {
+		return;
+	}
+	// PM_HoverTrace reserves five seconds even for a failed probe. Estimate
+	// the apex first, then test the falling hull with doubled horizontal drift.
+	player.spawnArgs.SetInt( "lastMatrixJumpTime", now );
+	const idVec3 apex = body->GetOrigin( ) + velocity * 0.25f;
+	idVec3		 fall = velocity * 2.0f;
+	fall.z			  = body->GetGravity( ).z * 1.1f;
+	trace_t trace;
+	gameLocal.TraceBounds( &ride, trace, apex, apex + fall * 0.25f, body->GetBounds( ), body->GetClipMask( ), &ride );
+	if ( !jkx::MatrixJumpClearJK3SP( trace.fraction ) || gameLocal.random.RandomInt( 4 ) != 0 ) {
+		return;
+	}
+	player.spawnArgs.SetInt( "lastMatrixJumpTime", now + 20000 );
+	player.StartMatrixEffectSP( );
+	if ( player.spawnArgs.FindKey( "matrixStart" ) ) {
+		player.spawnArgs.SetInt( "matrixSpeeder", gameLocal.GetSpawnId( &ride ) );
+	}
+}
+
 void jkxMount::ProcessSpeederCommands( const rvVehiclePosition &seat, const idVec3 &normal, bool flying, float lift,
 									   float timeModifier, float prevSpeed ) {
 	const usercmd_t &cmd	   = seat.mInputCmd;
@@ -210,6 +237,10 @@ void jkxMount::ProcessSpeederCommands( const rvVehiclePosition &seat, const idVe
 		viewAxis = idAngles( viewAngles.pitch, yaw, viewAngles.roll ).ToMat3( );
 	}
 	const bool ram = StrafeRam( cmd.rightmove, wasFlying );
+	if ( flying && !pilot &&
+		 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		MatrixJumpJK3SP( *this, *static_cast<idPlayer *>( seat.GetDriver( ) ) );
+	}
 	SetVehicleAngles( normal, flying, yaw, sliding );
 	const idVec3 wish = sliding ? physicsObj.GetLinearVelocity( )
 						: ram	? spawnArgs.GetVector( "ramVelocity" )

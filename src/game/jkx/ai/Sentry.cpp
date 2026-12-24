@@ -236,7 +236,7 @@ void jkxSentry::OnDeath( ) {
 	StopSound( SND_CHANNEL_BODY, false );
 	spawnArgs.SetBool( "sentry_shielded", false );
 	const idVec3 center = GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	gameLocal.PlayEffect( spawnArgs, "fx_sentry_death", center, GetPhysics( )->GetAxis( ) );
+	gameLocal.PlayEffect( spawnArgs, "fx_sentry_death", center, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
 	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &soundLength );
 	Hide( );

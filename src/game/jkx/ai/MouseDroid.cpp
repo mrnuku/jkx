@@ -184,7 +184,7 @@ void jkxMouseDroid::OnDeath( ) {
 	UpdateMotor( false );
 	StopSound( SND_CHANNEL_BODY, false );
 	const idVec3 center = physicsObj.GetOrigin( ) + idVec3( 0, 0, 4 );
-	gameLocal.PlayEffect( spawnArgs, "fx_death", center, viewAxis );
+	gameLocal.PlayEffect( spawnArgs, "fx_death", center, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
 	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &soundLength );
 	Hide( );

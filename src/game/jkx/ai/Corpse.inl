@@ -1,4 +1,5 @@
 #include "Corpse.h"
+#include "Capture.h"
 #include "../entity/ItemMotion.h"
 #include "../weapon/SaberBlade.h"
 
@@ -76,6 +77,10 @@ static bool LookingAtCorpse( idAI &actor ) {
 
 static bool CorpseInUse( idAI &actor, gameVariant_t variant ) {
 	const int id = gameLocal.GetSpawnId( &actor );
+	if ( variant == gameVariant_t::JK3MP && CapturedJK3( actor ) ) {
+		// Defer retirement until the monster relinquishes this specific victim.
+		return true;
+	}
 	if ( idThread::ActorRunning( id ) ) {
 		return true;
 	}
@@ -111,7 +116,10 @@ static stateResult_t RemoveBody( idAI &actor, gameVariant_t variant ) {
 		if ( HideDeadDroid( kind ) ) {
 			actor.Hide( );
 		}
-		check = now + CorpseRetireDelay( variant, kind );
+		// EF_NODRAW skips the second retirement pass and schedules G_FreeEntity next frame.
+		check = now + ( variant == gameVariant_t::JK3MP && args.GetBool( "corpseNoDrop" )
+							? 100
+							: CorpseRetireDelay( variant, kind ) );
 		args.SetInt( "corpseCheckTime", check );
 	}
 	if ( check > now ) {

@@ -2,11 +2,13 @@
 #include "../gamesys/Timer.h"
 #include "../movement/Gait.h"
 #include "../gamesys/Animation.h"
+#include "../movement/Crouch.h"
 #include "../jk3sp/Character.h"
 #include "../jk3sp/ai/EffectLoop.inl"
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/Door.h"
 #include "../sp/Roll.h"
+#include "../sp/camera/TimeView.h"
 #include "../sp/ai/AttackRoll.h"
 #include "../sp/ai/JediSpawn.h"
 #include "../sp/SplitAnimation.h"
@@ -1210,10 +1212,8 @@ bool jkxJedi::CheckPainActions( ) {
 	return false;
 }
 
-static bool PainOnLegsOnly( const char *clip ) {
-	return jk2::CrouchPose( clip ) || !idStr::Icmp( clip, "BOTH_ARIAL_LEFT" ) ||
-		   !idStr::Icmp( clip, "BOTH_ARIAL_RIGHT" ) || !idStr::Icmp( clip, "BOTH_ARIAL_F1" ) ||
-		   !idStr::Icmp( clip, "BOTH_CARTWHEEL_LEFT" ) || !idStr::Icmp( clip, "BOTH_CARTWHEEL_RIGHT" );
+static bool PainOnLegsOnly( const char *clip, bool academy ) {
+	return jkx::CartwheelPainPose( clip ) || ( academy ? jkx::CrouchPoseJK3( clip ) : jk2::CrouchPose( clip ) );
 }
 
 bool jkxJedi::PlayReleaseFallJK3( const char *clip, int fall, int duration ) {
@@ -1308,7 +1308,8 @@ void jkxJedi::PlaySaberPain( int anim ) {
 	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
 	const int  priorTorso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( );
 	const int  priorStart = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetStartTime( );
-	const bool legsOnly	  = PainOnLegsOnly( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+	const bool	legsOnly =
+		PainOnLegsOnly( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), AcademyBehavior( ) );
 	const int  previous	  = saberMoves.Current( );
 	const int  deadline	  = saberMoves.EndTime( );
 	nextAttack			  = Max( nextAttack, deadline );
@@ -1400,7 +1401,7 @@ static bool BossCharacterJK3( const idActor &actor ) {
 }
 
 static void PainDefenseJK3( jkxJedi &self, idActor &attacker, const char *damageDef, int damage ) {
-	const idDict *definition   = gameLocal.FindEntityDefDict( damageDef, false );
+	const idDict *definition   = damageDef && *damageDef ? gameLocal.FindEntityDefDict( damageDef, false ) : NULL;
 	const bool	  hostileForce = definition && definition->GetBool( "force_hostile" );
 	if ( !hostileForce && damage <= 5 + JediRandomInt( 16 ) ) {
 		return;
@@ -1425,12 +1426,7 @@ void jkxJedi::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 					  float scale, int location ) {
 	const jk2::painSource_t previous = painSource;
 	painSource						 = ClassifyPainSource( damageDef );
-	const int previousHealth		 = health;
 	idAI::Damage( inflictor, attacker, direction, damageDef, scale, location );
-	if ( health > 0 && health < previousHealth && jkx::AcademyForce( *this ) && !aifl.scripted && !cinematic &&
-		 attacker && attacker->IsType( idActor::Type ) && !AreAllies( *this, *static_cast<idActor *>( attacker ) ) ) {
-		PainDefenseJK3( *this, *static_cast<idActor *>( attacker ), damageDef, previousHealth - health );
-	}
 	painSource = previous;
 }
 
@@ -1452,7 +1448,15 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 			gameLocal.Printf( "JEDI_FRIENDLY_HIT t=%d actor=%s count=%d\n", gameLocal.time, GetName( ), count );
 		}
 	}
-	return ReactToPainSource( painSource, inflictor, attacker, damage, direction, location );
+	// Academy considers Absorb or Protect after the push voice and ceiling
+	// release, even if a protected animation prevented a visible flinch.
+	const idStr source	= painDamageName ? painDamageName : "";
+	const bool	reacted = ReactToPainSource( painSource, inflictor, attacker, damage, direction, location );
+	if ( health > 0 && jkx::AcademyForce( *this ) && attacker && attacker != this &&
+		 attacker->IsType( idActor::Type ) && !AreAllies( *this, *static_cast<idActor *>( attacker ) ) ) {
+		PainDefenseJK3( *this, *static_cast<idActor *>( attacker ), source.c_str( ), damage );
+	}
+	return reacted;
 }
 
 void jkxJedi::PlayPainSound( int damage ) {
@@ -3468,6 +3472,16 @@ static bool JediNoDefenseJK3( const char *legs, const char *torso, jkx::saberMov
 	return false;
 }
 
+static void EvasionViewSP( idEntity *opponent ) {
+	// Jedi_SaberBlockGo checks the current enemy, even when the incoming
+	// threat came from another actor. Only a committed dodge or flip qualifies.
+	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( !gameLocal.isMultiplayer && viewer &&
+		 jkx::EvasionShotSP( cvarSystem->GetCVarInteger( "d_slowmodeath" ), opponent == viewer ) ) {
+		viewer->StartMatrixEffectSP( );
+	}
+}
+
 // Jedi_SaberBlock tests the predicted blade first, before Jedi_EvasionSaber
 // considers a lateral step, a Force push or an evasive jump.
 bool jkxJedi::SaberBlockGo( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
@@ -3602,6 +3616,7 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 			break;
 	}
 	if ( dodgeClip != NULL && StartPhase( RECOVER, dodgeClip ) ) {
+		EvasionViewSP( enemy.ent.GetEntity( ) );
 		SetDefenseTimers( jk2::jediDefense_t::DODGE, missile );
 		return true;
 	}
@@ -3615,6 +3630,7 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 		 jkx::JediWallReleaseJK3( WallRunSide( *legPose ), side, gameLocal.time - legPose->GetStartTime( ),
 								  wallTime ) &&
 		 JumpOffRunningWall( WallRunSide( *legPose ), *legPose ) ) {
+		EvasionViewSP( enemy.ent.GetEntity( ) );
 		SetDefenseTimers( jk2::jediDefense_t::OTHER, missile );
 		return true;
 	}
@@ -3732,6 +3748,7 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 									  int( legsOnly ), clearance.fraction, side, launch.ToString( 2 ) );
 				}
 				jkx::PlayForceCue( *this, "snd_jump" );
+				EvasionViewSP( enemy.ent.GetEntity( ) );
 				SetDefenseTimers( wall ? jk2::jediDefense_t::OTHER : jk2::jediDefense_t::CARTWHEEL, missile );
 				return true;
 			}

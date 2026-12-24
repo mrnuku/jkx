@@ -128,6 +128,9 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 			RecordPower( player, "jump", true );
 			args.Delete( "force_speed_until" );
 			args.Delete( "force_speed_started" );
+			// PM_CheckJump requests the shot even at low d_slowmodeath.
+			// The shared gate still rejects an active time-scale override.
+			player.StartMatrixEffectSP( args.GetInt( "jump_pose_end" ) - gameLocal.time + 500 );
 		}
 		return true;
 	}

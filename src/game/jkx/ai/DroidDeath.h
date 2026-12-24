@@ -6,4 +6,18 @@ namespace jkx {
 constexpr int DroidDeathOffset( bool gonk ) {
 	return gonk ? -5 : -10;
 }
+
+constexpr int ProbeDeathOffset( ) {
+	return 50;
+}
+
+// Mark I starts ten units to the right, then takes two successive
+// twenty-unit steps left. Mark II and the interrogator use only the centre.
+constexpr int MarkDeathRight( int index ) {
+	return 10 - 20 * index;
+}
+
+constexpr int HeavyDroidDeathOffset( ) {
+	return -15;
+}
 }

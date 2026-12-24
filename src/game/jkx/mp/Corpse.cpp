@@ -204,6 +204,13 @@ void jkxCorpse::ClearFigure( ) {
 }
 
 bool jkxCorpse::BodyContactJK3MP( ) {
+	// CG_Rag_Trace tests the world model alone. A mover crossing the
+	// dying body must not trigger the switch to articulated physics.
+	const idClip	 *clip	= gameLocal.GetEntityClipWorld( this );
+	idCollisionModel *world = clip ? clip->GetWorldCollisionModel( ) : NULL;
+	if ( !world ) {
+		return false;
+	}
 	const idAnimBlend *fall		= animator.CurrentAnim( ANIMCHANNEL_ALL );
 	const int		   duration = fall->GetEndTime( ) - fall->GetStartTime( );
 	const char *const  bones[]	= { "rhand", "lhand", "cranium", "rtalus", "ltalus" };
@@ -221,8 +228,10 @@ bool jkxCorpse::BodyContactJK3MP( ) {
 			continue;
 		}
 		trace_t trace;
-		gameLocal.TracePoint( this, trace, point, i < 2 ? head : center, MASK_SOLID, this );
-		if ( trace.fraction < 1.0f || gameLocal.Contents( this, point, NULL, mat3_identity, MASK_SOLID, this ) ) {
+		gameLocal.TranslationModel( this, trace, point, i < 2 ? head : center, NULL, mat3_identity, MASK_SOLID, world,
+									vec3_origin, mat3_identity );
+		if ( trace.fraction < 1.0f || gameLocal.ContentsModel( this, point, NULL, mat3_identity, MASK_SOLID, world,
+															   vec3_origin, mat3_identity ) ) {
 			return true;
 		}
 	}

@@ -224,8 +224,9 @@ static bool ExportTargeting( assetSet_t &assets ) {
 										   "hud/mpi_jlight.jpg",
 										   "hud/mpi_dklight.jpg",
 										   "hud/mpi_fboon.jpg" };
-	static const char *const jedi[]	   = { "hud/useablehint.tga", "hud/useablehint_circle.tga", "mp/voice_icon.tga",
-										   "mp/pduel_icon_lone.tga", "mp/pduel_icon_double.tga" };
+	static const char *const jedi[]	   = {
+		"hud/useablehint.tga",		"hud/useablehint_circle.tga", "mp/voice_icon.tga",		 "mp/pduel_icon_lone.tga",
+		"mp/pduel_icon_double.tga", "2d/mp_imp_symbol_2.tga",	  "2d/mp_rebel_symbol_2.tga" };
 	for ( int group = 0; group < 2; ++group ) {
 		const char *const *list	 = !group ? common : academy ? jedi : outcast;
 		const int		   count = int( ( !group	? sizeof( common )

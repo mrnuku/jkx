@@ -5,6 +5,36 @@
 
 namespace jkx {
 
+enum class friendlyPain_t {
+	Normal,
+	Accident,
+	Warn,
+	Charmed
+};
+
+// codemp only decrements ffireCount. A direct, unprovoked shot from
+// client zero therefore stays below the retaliation threshold.
+constexpr friendlyPain_t FriendlyPainJK3MP( bool allied, bool enemies, bool engaged, bool slotZero, bool charmed ) {
+	if ( !allied || enemies ) {
+		return friendlyPain_t::Normal;
+	}
+	if ( engaged ) {
+		return friendlyPain_t::Accident;
+	}
+	if ( slotZero ) {
+		return charmed ? friendlyPain_t::Charmed : friendlyPain_t::Warn;
+	}
+	return friendlyPain_t::Normal;
+}
+
+constexpr bool ChoosePainJK3MP( bool thermalBusy, bool melee, int now, int debounce, int damage ) {
+	return !thermalBusy && damage != -1 && ( melee || now >= debounce );
+}
+
+constexpr bool ProtectPainPoseJK3MP( bool knockedDown, bool spinFlipRoll, bool cartwheel, bool special ) {
+	return knockedDown || special || ( spinFlipRoll && !cartwheel );
+}
+
 constexpr bool TrooperPainJK3MP( bool saber, bool stormtrooper, bool swamptrooper ) {
 	return !saber && ( stormtrooper || swamptrooper );
 }

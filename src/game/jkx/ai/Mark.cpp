@@ -3,6 +3,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "Mark.h"
+#include "DroidDeath.h"
 #include "Motor.inl"
 #include "MarkPolicy.h"
 #include "../OutcastRandom.h"
@@ -168,10 +169,10 @@ void jkxMark::Killed( idEntity *inflictor, idEntity *attacker, int damage, const
 	// A second lethal hit on a Mark I wreck triggers DeathFX immediately.
 	// It must not replay scoring, callbacks or the original inventory drop.
 	if ( !IsHidden( ) && fl.takedamage ) {
-		idVec3 point = jkx::OutcastActorOrigin( *this ) - idVec3( 0, 0, 15 ) - viewAxis[ 1 ] * 10;
+		const idVec3 center = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::HeavyDroidDeathOffset( ) );
 		for ( int i = 0; i < 3; ++i ) {
-			gameLocal.PlayEffect( spawnArgs, "fx_death", point, viewAxis );
-			point += viewAxis[ 1 ] * 20;
+			const idVec3 point = center - viewAxis[ 1 ] * jkx::MarkDeathRight( i );
+			gameLocal.PlayEffect( spawnArgs, "fx_death", point, idVec3( 0, 0, 1 ).ToMat3( ) );
 		}
 		StartSound( "snd_explode", SND_CHANNEL_BODY, 0, false, NULL );
 		fl.takedamage = false;
@@ -185,8 +186,8 @@ void jkxMark::OnDeath( ) {
 	jkxNPC::OnDeath( );
 	spawnArgs.SetBool( "sentry_shielded", false );
 	if ( Second( ) ) {
-		const idVec3 point = jkx::OutcastActorOrigin( *this ) - idVec3( 0, 0, 15 );
-		gameLocal.PlayEffect( spawnArgs, "fx_death", point, viewAxis );
+		const idVec3 point = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::HeavyDroidDeathOffset( ) );
+		gameLocal.PlayEffect( spawnArgs, "fx_death", point, idVec3( 0, 0, 1 ).ToMat3( ) );
 		StartSound( "snd_explode", SND_CHANNEL_BODY, 0, false, NULL );
 		return;
 	}

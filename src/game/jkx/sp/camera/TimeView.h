@@ -1,6 +1,18 @@
 #pragma once
 
 namespace jkx {
+constexpr bool EvasionShotSP( int level, bool fightingPlayer ) {
+	return level > 5 && fightingPlayer;
+}
+
+constexpr bool ProbeMatrixJumpJK3SP( int now, int last, float speed, float spin ) {
+	return spin == 0.0f && now - last > 5000 && speed > 30.0f;
+}
+
+constexpr bool MatrixJumpClearJK3SP( float fraction ) {
+	return fraction > 0.75f;
+}
+
 constexpr bool SaberDeathViewSP( int level, bool academy, bool saber, bool wampa, bool lastInRoom, bool lastInGroup ) {
 	const bool special = saber || ( academy && wampa );
 	if ( level >= 4 ) {

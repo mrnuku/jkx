@@ -66,11 +66,16 @@ static float MatrixTimeSP( idPlayer &player ) {
 	const int  duration = player.spawnArgs.GetInt( "matrixDuration" );
 	const bool falling	= player.spawnArgs.GetBool( "matrixFalling" );
 	const bool camera	= player.GetGameTitle( ) == GAME_JK3 && ( gameLocal.inCinematic || gameLocal.GetCamera( ) );
-	if ( duration <= 0 || ( player.spawnArgs.FindKey( "matrixEnemy" ) && !MatrixEnemyJK3SP( player ) ) ||
+	const rvVehicle *ride	  = player.GetVehicleController( ).GetVehicle( );
+	const bool		 landed	  = player.spawnArgs.FindKey( "matrixSpeeder" ) &&
+								( !ride || gameLocal.GetSpawnId( ride ) != player.spawnArgs.GetInt( "matrixSpeeder" ) ||
+								  !ride->spawnArgs.GetBool( "vehFlying" ) );
+	if ( duration <= 0 || landed || ( player.spawnArgs.FindKey( "matrixEnemy" ) && !MatrixEnemyJK3SP( player ) ) ||
 		 DeathViewDoneSP( elapsed, duration, falling, falling && player.GetPhysics( )->HasGroundContacts( ),
 						  cvarSystem->GetCVarBool( "cg_missionstatusscreen" ), camera ) ) {
 		player.spawnArgs.Delete( "matrixStart" );
 		player.spawnArgs.Delete( "matrixEnemy" );
+		player.spawnArgs.Delete( "matrixSpeeder" );
 		return 1.0f;
 	}
 	if ( player.spawnArgs.GetInt( "matrixGrabSpins" ) > 0 ) {
@@ -79,7 +84,7 @@ static float MatrixTimeSP( idPlayer &player ) {
 	return DeathScaleSP( int( 1000.0f * elapsed / duration ), falling );
 }
 
-static void MatrixViewSP( idPlayer &player, float baseRange, float &range, float &angle, float &pitchOffset ) {
+void MatrixViewSP( idPlayer &player, float baseRange, float &range, float &angle, float &pitchOffset ) {
 	if ( !player.spawnArgs.FindKey( "matrixStart" ) ) {
 		return;
 	}
@@ -122,6 +127,7 @@ void idPlayer::StartMatrixEffectSP( int duration, int spin, bool falling, bool p
 	// Persist only the shot's parameters. The shared game clock is reapplied
 	// through SetPlayerTimeScale, including on restore, without changing user cvars.
 	spawnArgs.Delete( "matrixEnemy" );
+	spawnArgs.Delete( "matrixSpeeder" );
 	spawnArgs.SetInt( "matrixStart", gameLocal.time );
 	spawnArgs.SetInt( "matrixDuration", duration );
 	spawnArgs.SetInt( "matrixGrabSpins", grabSpins );

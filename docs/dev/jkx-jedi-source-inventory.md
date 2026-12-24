@@ -1736,3 +1736,9 @@ Academy AI_Jedi.cpp starts scepter/beam for 10000 ms and cancels it when the hol
 - Academy MP d71d53e8 NPC_AI_Jedi.c 5678–5722 and OpenJK separate the stationary active saber check in FollowLeader from the stored hilt in Jedi_Attack. The active throw and recall use linear trajectories. Disarm clears the index before the saber settles. Do not copy the follow-only exceptions onto retrieval. Retain the pain and lock gates, attack request, strict delay and 20 s recall timeout from 66904d502, f5a434097 and 7310df4b6. Pausing now shifts retrieval and wound deadlines and the replicated flight clock. Player and NPC flight clocks share elapsed pause handling.
 
 See [X2 checks](jkx-sourcemap-qualification.md#x2-equipment-checks).
+
+## X4 damage and corpse cleanup
+
+Compare NPC_Jedi_Pain in 85f5846 and d71d53e8 with OpenJK and e8c6aa3a2. Campaign damage scopes the cause across the native callback. Academy considers Absorb or Protect on hostile pain after the push voice and ceiling release, even without a visible flinch. Use the callback damage and means for the threshold, retain skill, rank and boss gates. PainOnLegsOnly shares cartwheels and selects the crouch set by actor. Outcast keeps its own pose list. SaberBlockAt requests the campaign viewer's optional camera only after accepted evasions.
+
+Academy MP runs its Jedi prelude before the ordinary arena pain reaction. JediDropJK3MP replaces only remaining cling channels after that response. Keep delay, grip interruption and style decisions in the arena owner. Outcast MP has no corresponding NPC duel path. Check pushes on ceilings, protected flinches and partial release independently of the campaign camera.

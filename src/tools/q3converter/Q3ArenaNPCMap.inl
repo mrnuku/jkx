@@ -100,6 +100,30 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		if ( !victory && !WriteTargetString( out, entities, i, "victoryscript", "victory_function" ) ) {
 			return false;
 		}
+		if ( !ArenaNPCScript( entities, i, script, "painscript" ) ) {
+			return false;
+		}
+		const bool pain = script[ 0 ] != 0;
+		if ( pain ) {
+			out.Text( "\"actor_pain_function\" \"jk3::icarus_npc_pain_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+		}
+		if ( !pain && !WriteTargetString( out, entities, i, "painscript", "actor_pain_function" ) ) {
+			return false;
+		}
+		if ( !ArenaNPCScript( entities, i, script, "fleescript" ) ) {
+			return false;
+		}
+		const bool flee = script[ 0 ] != 0;
+		if ( flee ) {
+			out.Text( "\"fleescript\" \"jk3::icarus_npc_flee_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+		}
+		if ( !flee && !WriteTargetString( out, entities, i, "fleescript", "fleescript" ) ) {
+			return false;
+		}
 		if ( !ArenaNPCScript( entities, i, script ) ) {
 			return false;
 		}
@@ -110,7 +134,7 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		} else if ( !WriteTargetString( out, entities, i, "spawnscript", "spawnscript" ) ) {
 			return false;
 		}
-		if ( attack || script[ 0 ] ) {
+		if ( attack || victory || pain || flee || script[ 0 ] ) {
 			for ( int slot = 1; slot <= 16; ++slot ) {
 				char key[ 24 ];
 				idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );

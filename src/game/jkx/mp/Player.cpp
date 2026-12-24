@@ -15,6 +15,7 @@
 #include "../entity/Teleporter.h"
 #include "../entity/HealthPickup.h"
 #include "../entity/SeveredLimb.h"
+#include "../entity/Burn.h"
 #include "../entity/Usable.h"
 #include "../entity/UsablePolicy.h"
 #include "../gamesys/Footstep.h"
@@ -830,8 +831,14 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 	noCorpse			= true;
 	const bool selected = predicted.life == deathPose.life && deathPose.consumed;
 	const int  limb		= predicted.life == limbEvent.life && limbEvent.consumed ? int( limbEvent.region ) : 0;
-	jkxCorpse::CopyToBodyQue( *this, selected ? deathPose.number : 1, selected ? deathPose.time : gameLocal.time,
-							  limb );
+	const int		   pose		= selected ? deathPose.number : 1;
+	const int		   anim		= DeathAnimation( pose );
+	const idAnimBlend *source	= animator.CurrentAnim( ANIMCHANNEL_ALL );
+	const int frame = selected && anim && source->AnimNum( ) == anim ? source->GetFrameNumber( gameLocal.time ) : 0;
+	const int start =
+		anim ? jkx::BodyPoseStartMP( gameLocal.time, frame, animator.NumFrames( anim ), animator.AnimLength( anim ) )
+			 : gameLocal.time;
+	jkxCorpse::CopyToBodyQue( *this, pose, start, limb );
 }
 
 // Outcast has no rank snapshot. Keep the server-approved allocation in
@@ -1776,6 +1783,25 @@ bool jkxMultiplayerPlayer::WriteInitialBodyDie( idBitMsg &msg ) const {
 	return true;
 }
 
+bool jkxMultiplayerPlayer::WriteInitialDisintegrationMP( idBitMsg &msg ) const {
+	// WriteInitialBodyDie has already sent this life's authoritative timer.
+	if ( !jkx::ReplayBurnMP( gameLocal.time - disintegratedTime, IsHidden( ), disintegratedLife, impactLife ) ) {
+		return false;
+	}
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_DISINTEGRATE );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 16, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	msg.WriteLong( impactLife );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( impactPoint[ i ] );
+	}
+	return true;
+}
+
 void jkxMultiplayerPlayer::SendDisintegration( const idVec3 &point ) {
 	if ( !gameLocal.isServer || !disintegratedLife || disintegratedLife != predicted.life ) {
 		return;
@@ -1800,7 +1826,7 @@ void jkxMultiplayerPlayer::PresentBodyDie( ) {
 	const int elapsed = Max( gameLocal.time - disintegratedTime, 0 );
 	SetShaderParm( SHADERPARM_TIME_OF_DEATH, MS2SEC( disintegratedTime ) );
 	SetShaderParm( SHADERPARM_ALPHA, Max( 0.0f, 1.0f - elapsed * 0.001f ) );
-	if ( elapsed > 1500 && !IsHidden( ) ) {
+	if ( jkx::BurnExpired( true, elapsed ) && !IsHidden( ) ) {
 		Hide( );
 	} else if ( impactLife == predicted.life && !IsHidden( ) ) {
 		StartDisintegration( impactPoint, disintegratedTime );
