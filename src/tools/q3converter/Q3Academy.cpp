@@ -716,7 +716,19 @@ bool StringTable( assetSet_t &assets, const char *language, const char *table, i
 			english.Clear( );
 		} else if ( !ref.IsEmpty( ) && ( key == "LANG_ENGLISH" || !key.Icmp( want ) ) ) {
 			const int first = line.Find( '"' );
-			const int last	= line.Last( '"' );
+			int		  last	= line.Last( '"' );
+			// Some Siege descriptions continue after a bare CR and an escaped
+			// newline. Keep the next reference or language outside the string.
+			while ( first >= 0 && last == first && !idStr::Icmp( table, "siege" ) &&
+					!idStr::Cmpn( cursor, "\\n", 2 ) ) {
+				idStr more;
+				if ( !NextLine( cursor, more ) ) {
+					return false;
+				}
+				line += " ";
+				line += more.c_str( ) + 2;
+				last = line.Last( '"' );
+			}
 			if ( first < 0 || last <= first ) {
 				return false;
 			}
@@ -3438,6 +3450,22 @@ bool ReadAcademyMenuLabels( assetSet_t &assets, const char *language, const char
 	}
 	for ( int i = 0; i < count; ++i ) {
 		if ( !AddString( output, first + i, values.GetString( keys[ i ] ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ReadSiegeLabels( assetSet_t &assets, const char *language, const char *const *keys, int count, int first,
+					  idStr &output ) {
+	idDict values;
+	if ( !StringTable( assets, language, "siege", values, keys, count ) ) {
+		common->Warning( "jkxQ3Convert: unreadable Siege table %s (%d keys)", language, count );
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( !AddString( output, first + i, values.GetString( keys[ i ] ) ) ) {
+			common->Warning( "jkxQ3Convert: missing Siege key %s (%s)", keys[ i ], language );
 			return false;
 		}
 	}

@@ -1,0 +1,28 @@
+#include "Flags.h"
+
+static void DrawFlagStatusMP( const idPlayer &view ) {
+	if ( gameLocal.gameType != GAME_CTF || !gameLocal.GetLocalPlayer( ) ||
+		 gameLocal.GetLocalPlayer( )->scoreBoardOpen || view.spectating || view.health <= 0 ||
+		 ( view.team != TEAM_MARINE && view.team != TEAM_STROGG ) || jkxClassicHud::HideStatus( view ) ) {
+		return;
+	}
+	rvGameState *state = gameLocal.mpGame.GetGameState( );
+	if ( !state || !state->IsType( rvCTFGameState::GetClassType( ) ) ) {
+		return;
+	}
+	rvCTFGameState &ctf		  = *static_cast<rvCTFGameState *>( state );
+	const bool		red		  = view.team == TEAM_MARINE;
+	const bool		haveEnemy = ctf.GetFlagState( red ? TEAM_STROGG : TEAM_MARINE ) == FS_TAKEN;
+	const bool		lostOwn	  = ctf.GetFlagState( view.team ) == FS_TAKEN;
+	const bool		academy	  = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	for ( int i = 0; i < 2; ++i ) {
+		if ( !( i ? lostOwn : haveEnemy ) ) {
+			continue;
+		}
+		const jkx::flagStatusMP_t flag = jkx::FlagStatusMP( academy, red, i != 0, haveEnemy );
+		renderSystem->SetColor( colorWhite );
+		jkxClassicHud::ClassicPic(
+			flag.x, flag.y, 32, 32,
+			va( "%s/classic/mpi_%sflag%s", academy ? "jk3" : "jk2", flag.red ? "r" : "b", flag.crossed ? "_x" : "" ) );
+	}
+}

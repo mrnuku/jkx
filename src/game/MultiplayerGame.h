@@ -167,6 +167,16 @@ typedef enum {
 	MSG_TELEFRAGGED,
 	MSG_JOINTEAM,
 	MSG_HOLYSHIT,
+	// Keep all existing DB identifiers and the two signed byte parameters.
+	MSG_FLAG_CARRIER_FRAGGED,
+	MSG_FLAG_RETURNED,
+	MSG_FLAG_TIMEOUT,
+	MSG_FLAG_RECOVERED,
+	MSG_FLAG_CAPTURED,
+	MSG_FLAG_CAPTURED_LEAD,
+	MSG_FLAG_CAPTURED_TIE,
+	MSG_FLAG_TAKEN,
+	MSG_FLAG_TAKEN_SILENT,
 	MSG_COUNT
 } msg_evt_t;
 
@@ -646,6 +656,8 @@ public:
 	int AutoJoinTeam( const idPlayer *ignore = NULL );
 	bool TeamAutoJoinMP( ) const;
 	bool ArenaTeamStatusMP( ) const;
+	bool ClassicTeamInfoMP( const idPlayer &player, mpTeamInfoEntry_t &info, idStr &location );
+	bool ClassicTeamLocationMP( int index, idStr &name );
 	bool SetLeaderMP( int team, int slot );
 	void ProcessTeamVoteMP( int slot, bool call, const char *argument );
 	void CheckTeamVotesMP( );
@@ -1059,6 +1071,8 @@ public:
 	bool ObjectiveRoundMP( ) const;
 	bool SiegeRoundJK3MP( ) const;
 	bool SiegeWaitingJK3MP( const idPlayer &player ) const;
+	int SiegeElapsedJK3MP( ) const;
+	int SiegeReinforcementJK3MP( const idPlayer &viewer ) const;
 	bool SiegeTeamsReadyJK3MP( ) const;
 	void SiegeRespawnJK3MP( idPlayer &player );
 	void SiegeBeginRoundJK3MP( );
@@ -2311,6 +2325,7 @@ private:
 	int					  siegeWaveDelay   = 0;
 	idEntityPtr<idPlayer> siegeRecruits[ MAX_CLIENTS ];
 	bool AdvanceSiegeWaveJK3MP( );
+	void PublishSiegeWaveJK3MP( );
 	bool SiegeWaitJK3MP( idPlayer &player, bool release );
 	void			ClearTeamScores ( void );
 

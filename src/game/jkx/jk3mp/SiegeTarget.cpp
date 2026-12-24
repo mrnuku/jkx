@@ -2,18 +2,61 @@
 #include "Siege.h"
 #include "SiegeAction.h"
 #include "SiegeTarget.h"
+#include "hud/Radar.h"
 
 CLASS_DECLARATION( idTarget, jkxSiegeTarget )
 EVENT( EV_Activate, jkxSiegeTarget::Event_Activate )
 END_CLASS
 
+// Siege objectives already replicate completion by side. Send discovery
+// separately so a late join sees revealed but still incomplete objectives.
+static const int radarFlags = CVAR_GAME | CVAR_INTEGER | CVAR_NETWORKSYNC | CVAR_ROM;
+static idCVar	 g_siegeRadar1( "g_siegeRadar1", "0", radarFlags, "First side visible Siege goals" );
+static idCVar	 g_siegeRadar2( "g_siegeRadar2", "0", radarFlags, "Second side visible Siege goals" );
+static idCVar	 g_siegeRadarIcons( "g_siegeRadarIcons", "0", radarFlags, "Visible Siege radar markers" );
+
+void jkxSiegeTarget::SetRadar( bool visible ) {
+	visibleOnRadar	 = visible;
+	const int marker = spawnArgs.GetInt( "radar_marker" );
+	const int side	 = spawnArgs.GetInt( "side" );
+	const int index	 = marker ? marker : spawnArgs.GetInt( "objective" );
+	if ( index < 1 || index > ( marker ? 31 : 16 ) || ( !marker && side != 1 && side != 2 ) ||
+		 spawnArgs.GetBool( "decomplete" ) || gameLocal.isClient || !jkx::SiegeJK3MP( ) ) {
+		return;
+	}
+	idCVar	 &mask = marker ? g_siegeRadarIcons : side == 1 ? g_siegeRadar1 : g_siegeRadar2;
+	const int bit  = 1 << ( index - 1 );
+	mask.SetInteger( visible ? mask.GetInteger( ) | bit : mask.GetInteger( ) & ~bit );
+}
+
+bool jkxSiegeTarget::OnRadar( ) const {
+	const int marker = spawnArgs.GetInt( "radar_marker" );
+	if ( marker ) {
+		return marker > 0 && marker <= 31 && ( g_siegeRadarIcons.GetInteger( ) & ( 1 << ( marker - 1 ) ) );
+	}
+	const int side		= spawnArgs.GetInt( "side" );
+	const int objective = spawnArgs.GetInt( "objective" );
+	if ( ( side != 1 && side != 2 ) || objective < 1 || objective > 16 || spawnArgs.GetBool( "decomplete" ) ) {
+		return false;
+	}
+	const int mask		= ( side == 1 ? g_siegeRadar1 : g_siegeRadar2 ).GetInteger( );
+	const int completed = cvarSystem->GetCVarInteger( side == 1 ? "g_siegeObjectives1" : "g_siegeObjectives2" );
+	return jkx::ShowObjectiveJK3MP( objective, completed, mask & ( 1 << ( objective - 1 ) ) );
+}
+
 void jkxSiegeTarget::Spawn( ) {
-	visibleOnRadar = !spawnArgs.GetBool( "startOffRadar" );
-	remaining	   = spawnArgs.GetInt( "count", "-1" );
+	SetRadar( !spawnArgs.GetBool( "startOffRadar" ) );
+	remaining = spawnArgs.GetInt( "count", "-1" );
 }
 
 void jkxSiegeTarget::Event_Activate( idEntity *activator ) {
 	if ( gameLocal.isClient || IsUseInactive( ) || firing ) {
+		return;
+	}
+	if ( spawnArgs.GetInt( "radar_marker" ) ) {
+		if ( jkx::SiegeJK3MP( ) ) {
+			SetRadar( !visibleOnRadar );
+		}
 		return;
 	}
 	// g_target.c registers these state setters in every Academy mode.
@@ -73,7 +116,7 @@ void jkxSiegeTarget::UseTargets( idEntity *activator ) {
 	idEntityPtr<idEntity>		user( activator );
 	if ( objective ) {
 		if ( !visibleOnRadar ) {
-			visibleOnRadar = true;
+			SetRadar( true );
 			if ( log ) {
 				gameLocal.Printf( "JKX_SIEGE_REVEAL side=%d objective=%d\n", side, objective );
 			}

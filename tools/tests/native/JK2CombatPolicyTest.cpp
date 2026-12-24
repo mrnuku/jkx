@@ -5744,6 +5744,11 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H20ChatTest.inl"
 #include "H20SoundTest.inl"
 #include "H20VoiceTest.inl"
+#include "H21ClockTest.inl"
+#include "H21FlagsTest.inl"
+#include "H21MenuTest.inl"
+#include "H21RadarTest.inl"
+#include "H21TeamTest.inl"
 #include "src/game/jkx/sp/Credits.h"
 
 static_assert( jkx::CreditAlpha( 500 ) == .5f );

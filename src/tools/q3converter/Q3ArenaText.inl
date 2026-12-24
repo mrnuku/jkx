@@ -205,6 +205,7 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 }
 
 #include "Q3VoiceMenu.inl"
+#include "Q3TeamMenu.inl"
 
 static void ExportArenaText( const char *base ) {
 	assetSet_t	assets;
@@ -239,7 +240,7 @@ static void ExportArenaText( const char *base ) {
 	}
 	defs += "}\n";
 	if ( ( !outputNamespace.academy || VoiceMenuJK3MP( assets, defs, materials ) ) &&
-		 ArenaAnnouncements( assets, title ) &&
+		 ArenaTeamImagesMP( assets, title, materials, defs ) && ArenaAnnouncements( assets, title ) &&
 		 WriteAsset( "def/" + title + "mp_hud_text.def", defs.c_str( ), defs.Length( ) ) &&
 		 WriteAsset( "materials/" + title + "/hud_text.mtr", materials.c_str( ), materials.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported %s arena text\n", title.c_str( ) );

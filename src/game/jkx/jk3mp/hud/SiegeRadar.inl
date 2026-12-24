@@ -1,72 +1,214 @@
+#include "Radar.h"
+#include "../SiegeTarget.h"
 #include "../../hud/ClassicHud.h"
 #include "../../weapon/SaberBlade.h"
 
 static idCVar cg_drawRadar( "cg_drawRadar", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
-							"Show Academy Siege objective items on the radar" );
+							"Show Academy team and vehicle radar" );
 
 static float SiegeRadarAlphaJK3MP( int time ) {
 	const float ramp = 0.9f * ( time % 200 ) / 200.0f;
 	return ( time / 200 ) & 1 ? 0.1f + ramp : 1.0f - ramp;
 }
 
-static float DrawSiegeRadarJK3MP( const idPlayer &view, float scale ) {
-	if ( !cg_drawRadar.GetBool( ) || view.spectating || view.health <= 0 || !jkx::SiegeJK3MP( ) ) {
-		return 0;
+static const idPlayer *RadarPilotJK3MP( const jkxMount &mount ) {
+	const idActor *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
+	return pilot && pilot->IsType( idPlayer::Type ) && mount.OwnsSeatMP( *pilot )
+			   ? static_cast<const idPlayer *>( pilot )
+			   : NULL;
+}
+
+static idVec4 RadarVehicleColorJK3MP( const idPlayer &view, const jkxMount &mount ) {
+	const idPlayer *pilot = RadarPilotJK3MP( mount );
+	if ( !pilot ) {
+		return colorWhite;
 	}
-	const float	 radius	 = 60.0f;
-	const float	 configured = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "radarrange", "2500" ) : 2500.0f;
-	// CG_SpawnCGameEntFromVars only overrides the default for nonzero
-	// values. CG_DrawRadar divides by that range to project onto the disc.
-	const float	 range	 = configured != 0.0f ? configured : 2500.0f;
-	const float	 centerX = SCREEN_WIDTH - radius;
-	const float	 centerY = 15.0f / scale + 12.0f + radius;
-	const idMat3 axes	 = idAngles( 0, view.viewAngles.yaw, 0 ).ToMat3( );
-	const idVec3 origin	 = jkx::OutcastActorOrigin( view );
-	const char	*arrow	 = NULL;
-	for ( idEntity *ent = gameLocal.spawnedEntities.Prev( ); ent; ent = ent->spawnNode.Prev( ) ) {
-		if ( !ent->IsType( jkxSiegeItem::Type ) || ent->GetInstance( ) != view.GetInstance( ) ||
-			 ent->fl.networkStale ) {
-			continue;
-		}
-		const jkxSiegeItem &item = *static_cast<const jkxSiegeItem *>( ent );
-		if ( !arrow ) {
-			const char *background = item.spawnArgs.GetString( "mtr_radar" );
-			const char *player	   = item.spawnArgs.GetString( "mtr_arrow_w" );
-			if ( !*background || !*player || !declManager->FindMaterial( background, false ) ||
-				 !declManager->FindMaterial( player, false ) ) {
-				continue;
-			}
-			arrow = player;
-			renderSystem->SetColor4( 1, 1, 1, 0.6f );
-			jkxClassicHud::ClassicPic( centerX - radius, centerY - radius, 2 * radius, 2 * radius, background, false,
-									   false, true );
-		}
-		if ( !item.OnRadar( ) ) {
-			continue;
-		}
-		const char *icon = item.spawnArgs.GetString( "icon" );
-		if ( !*icon ) {
-			icon = item.spawnArgs.GetString( "mtr_goalitem" );
-		}
-		if ( !*icon || !declManager->FindMaterial( icon, false ) ) {
-			continue;
-		}
-		// CG_DrawRadar pins distant objectives at 80% of the radius.
-		// The four-pixel offset stays fixed even as altitude scales the icon.
-		idVec3		delta	 = item.GetPhysics( )->GetOrigin( ) - origin;
-		const float size	 = 9.0f * ( 1.0f + idMath::ClampFloat( -0.5f, 0.5f, delta.z / 1024.0f ) );
-		delta.z				 = 0;
-		const float distance = Min( delta.Normalize( ), range * 0.8f ) * radius / range;
-		const float x		 = centerX - 4.0f - distance * ( delta * axes[ 1 ] );
-		const float y		 = centerY - 4.0f - distance * ( delta * axes[ 0 ] );
-		renderSystem->SetColor4( 1, 1, 1, item.Pulsing( ) ? SiegeRadarAlphaJK3MP( gameLocal.time ) : 1.0f );
-		jkxClassicHud::ClassicPic( x, y, size, size, icon, false, false, true );
+	return !gameLocal.IsTeamGame( ) || pilot->team == view.team ? colorGreen : colorRed;
+}
+
+static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
+	rvVehicle *ride = view.GetVehicleController( ).GetVehicle( );
+	if ( !ride || !ride->IsType( jkxMount::Type ) || !static_cast<jkxMount *>( ride )->Fighter( ) ) {
+		return;
 	}
-	if ( !arrow ) {
-		return 0;
+	const renderView_t *camera = view.GetRenderView( );
+	idClip			   *clip   = gameLocal.GetEntityClipWorld( &view );
+	const idMaterial   *white  = declManager->FindMaterial( "_white" );
+	if ( !camera || camera->fov_x <= 0 || camera->fov_y <= 0 || !clip ) {
+		return;
+	}
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( ent == ride || !ent->IsType( jkxMount::Type ) || ent->GetInstance( ) != view.GetInstance( ) ||
+			 ent->IsHidden( ) || ent->fl.networkStale ) {
+			continue;
+		}
+		const jkxMount &mount  = *static_cast<const jkxMount *>( ent );
+		const idVec3	origin = mount.GetPhysics( )->GetOrigin( );
+		const idVec3	delta  = origin - camera->vieworg;
+		const float		depth  = delta * camera->viewaxis[ 0 ];
+		if ( depth < 0.01f ) {
+			continue;
+		}
+		const float		distance = delta.Length( );
+		const idPlayer *pilot	 = RadarPilotJK3MP( mount );
+		const bool		aimed  = pilot && view.spawnArgs.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( pilot ) &&
+								 view.spawnArgs.GetInt( "arenaAimTime", "-1" ) == gameLocal.time;
+		const bool		locked = gameLocal.isServer && ride->spawnArgs.GetInt( "chargingBank" ) &&
+								 ride->spawnArgs.GetInt( "rocketTarget", "-1" ) == gameLocal.GetSpawnId( ent );
+		// Near or occluded vehicles only get brackets while targeted.
+		trace_t trace;
+		if ( !aimed && !locked &&
+			 ( distance < 2000 || clip->TracePoint( trace, camera->vieworg, origin, MASK_OPAQUE, ride ) ) ) {
+			continue;
+		}
+		const float radius = mount.spawnArgs.GetFloat( "veh_g2radius" );
+		const float size   = jkx::BracketSizeJK3MP( distance, radius > 0 ? radius : 64 );
+		const float length = Max( .5f, size * .1f );
+		const float x = 320 - 320 * ( delta * camera->viewaxis[ 1 ] ) * 96 / ( depth * camera->fov_x ) - .5f * size;
+		const float y = 240 - 240 * ( delta * camera->viewaxis[ 2 ] ) * 102 / ( depth * camera->fov_y ) - .5f * size;
+		renderSystem->SetColor( RadarVehicleColorJK3MP( view, mount ) );
+		for ( int i = 0; i < 4; ++i ) {
+			renderSystem->DrawStretchPic( x + ( i & 1 ? size - length : 0 ), y + ( i & 2 ? size - 1 : 0 ), length, 1, 0,
+										  0, 1, 1, white );
+			renderSystem->DrawStretchPic( x + ( i & 1 ? size - 1 : 0 ), y + ( i & 2 ? size - length : 0 ), 1, length, 0,
+										  0, 1, 1, white );
+		}
 	}
 	renderSystem->SetColor( colorWhite );
-	const float size = 16.0f * radius / 128.0f;
-	jkxClassicHud::ClassicPic( centerX - size * 0.5f, centerY - size * 0.5f, size, size, arrow, false, false, true );
-	return 2 * radius * scale;
+}
+
+// CG_DrawRotatePic2 pivots around the centre of a teammate's arrow.
+static void RadarArrowJK3MP( float x, float y, float side, float yaw, float scale, const idMaterial *arrow ) {
+	const float horizontal = scale * SCREEN_WIDTH * Max( 1, renderSystem->GetScreenHeight( ) ) /
+							 ( SCREEN_HEIGHT * float( Max( 1, renderSystem->GetScreenWidth( ) ) ) );
+	const float c		   = idMath::Cos( DEG2RAD( yaw ) );
+	const float s		   = idMath::Sin( DEG2RAD( yaw ) );
+	idDrawVert	vertices[ 4 ];
+	for ( int i = 0; i < 4; ++i ) {
+		const float u  = i == 1 || i == 2 ? 1 : 0;
+		const float v  = i >= 2 ? 1 : 0;
+		const float dx = side * ( u - .5f );
+		const float dy = side * ( v - .5f );
+		vertices[ i ].Clear( );
+		vertices[ i ].xyz.Set( SCREEN_WIDTH + ( x - SCREEN_WIDTH + c * dx - s * dy ) * horizontal,
+							   ( y + s * dx + c * dy ) * scale, 0 );
+		vertices[ i ].st.Set( u, v );
+		vertices[ i ].SetColor( 0xffffffff );
+	}
+	static const glIndex_t indices[] = { 3, 0, 2, 2, 0, 1 };
+	renderSystem->DrawStretchPic( vertices, indices, 4, 6, arrow, false );
+}
+
+static idStr RadarMaterialJK3MP( const char *path ) {
+	idStr icon = path;
+	icon.ToLower( );
+	icon.StripFileExtension( );
+	if ( !icon.StripLeadingOnce( "gfx/menus/radar/" ) && !icon.StripLeadingOnce( "gfx/mp/siegeicons/" ) ) {
+		return "";
+	}
+	return "jk3/hud/radar/" + icon;
+}
+
+static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
+	const bool teams = gameLocal.IsTeamGame( );
+	if ( !cg_drawRadar.GetBool( ) || view.spectating || view.health <= 0 ||
+		 ( !teams && !view.GetVehicleController( ).GetVehicle( ) ) ) {
+		return 0;
+	}
+	const char		 *background = "jk3/hud/radar/radar";
+	const idMaterial *arrow		 = declManager->FindMaterial( "jk3/hud/radar/arrow_w", false );
+	if ( !arrow || !declManager->FindMaterial( background, false ) ) {
+		return 0;
+	}
+	const float	 configured = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "radarrange" ) : 0;
+	const float	 range		= configured != 0 ? configured : 2500;
+	const float	 centerX	= SCREEN_WIDTH - 60;
+	const float	 centerY	= 15.0f / scale + 72;
+	const idMat3 axes		= idAngles( 0, view.viewAngles.yaw, 0 ).ToMat3( );
+	const idVec3 origin		= jkx::OutcastActorOrigin( view );
+	const bool	 siege		= jkx::SiegeJK3MP( );
+	renderSystem->SetColor4( 1, 1, 1, .6f );
+	jkxClassicHud::ClassicPic( centerX - 60, centerY - 60, 120, 120, background, false, false, true );
+	// CG_DrawRadar draws the list backwards so players cover objective icons.
+	for ( idEntity *ent = gameLocal.spawnedEntities.Prev( ); ent; ent = ent->spawnNode.Prev( ) ) {
+		if ( ent->GetInstance( ) != view.GetInstance( ) || ent->fl.networkStale ) {
+			continue;
+		}
+		idVec4	   color = colorWhite;
+		idStr	   icon;
+		const bool vehicle = ent->IsType( jkxMount::Type );
+		if ( vehicle ) {
+			const jkxMount &mount = *static_cast<const jkxMount *>( ent );
+			if ( mount.IsHidden( ) || mount.Speed( ) <= 0 ) {
+				continue;
+			}
+			icon  = RadarMaterialJK3MP( mount.spawnArgs.GetString( "veh_radarIcon" ) );
+			color = RadarVehicleColorJK3MP( view, mount );
+		} else if ( siege && ent->IsType( jkxSiegeTarget::Type ) ) {
+			const jkxSiegeTarget &goal = *static_cast<const jkxSiegeTarget *>( ent );
+			if ( !goal.OnRadar( ) ) {
+				continue;
+			}
+			icon = RadarMaterialJK3MP( goal.spawnArgs.GetString( "radar_icon" ) );
+			if ( icon.IsEmpty( ) ) {
+				icon		   = "jk3/hud/radar/goalitem";
+				const int side = goal.spawnArgs.GetInt( "side" );
+				if ( side ) {
+					color = ( side == 1 ? TEAM_MARINE : TEAM_STROGG ) == view.team ? colorRed : colorGreen;
+				}
+			}
+		} else if ( siege && ent->IsType( jkxSiegeItem::Type ) ) {
+			const jkxSiegeItem &item = *static_cast<const jkxSiegeItem *>( ent );
+			if ( !item.OnRadar( ) ) {
+				continue;
+			}
+			icon = item.spawnArgs.GetString( "icon" );
+			if ( icon.IsEmpty( ) ) {
+				icon = item.spawnArgs.GetString( "mtr_goalitem", "jk3/hud/radar/goalitem" );
+			}
+			if ( item.Pulsing( ) ) {
+				color.w = SiegeRadarAlphaJK3MP( gameLocal.time );
+			}
+		} else {
+			continue;
+		}
+		if ( icon.IsEmpty( ) || !declManager->FindMaterial( icon, false ) ) {
+			continue;
+		}
+		idVec3		delta	 = ent->GetPhysics( )->GetOrigin( ) - origin;
+		const float size	 = 9 * jkx::RadarScaleJK3MP( delta.z, false, vehicle );
+		delta.z				 = 0;
+		const float distance = jkx::RadarDistanceJK3MP( delta.Normalize( ), range, true );
+		renderSystem->SetColor( color );
+		// The four-pixel offset stays fixed even as altitude scales the icon.
+		jkxClassicHud::ClassicPic( centerX - 4 - distance * ( delta * axes[ 1 ] ),
+								   centerY - 4 - distance * ( delta * axes[ 0 ] ), size, size, icon, false, false,
+								   true );
+	}
+	for ( int i = Min( gameLocal.numClients, MAX_CLIENTS ) - 1; teams && i >= 0; --i ) {
+		idEntity *ent = gameLocal.entities[ i ];
+		if ( !ent || ent == &view || ent->fl.networkStale || ent->GetInstance( ) != view.GetInstance( ) ||
+			 !ent->IsType( idPlayer::Type ) ) {
+			continue;
+		}
+		const idPlayer &mate = *static_cast<const idPlayer *>( ent );
+		if ( mate.spectating || mate.team != view.team || mate.IsHidden( ) ) {
+			continue;
+		}
+		idVec3		delta	 = jkx::OutcastActorOrigin( mate ) - origin;
+		const float height	 = jkx::RadarScaleJK3MP( delta.z, true, false );
+		delta.z				 = 0;
+		const float distance = jkx::RadarDistanceJK3MP( delta.Normalize( ), range, false );
+		if ( distance < 0 ) {
+			continue;
+		}
+		const float pulse = jkx::RadarVoiceJK3MP( mate.spawnArgs.GetInt( "vChatTime" ), gameLocal.time );
+		renderSystem->SetColor4( pulse, 1, pulse, 1 );
+		RadarArrowJK3MP( centerX - distance * ( delta * axes[ 1 ] ), centerY - distance * ( delta * axes[ 0 ] ),
+						 ( 16 + 4 * pulse ) * height * 60 / 128, view.viewAngles.yaw - mate.viewAngles.yaw, scale,
+						 arrow );
+	}
+	renderSystem->SetColor( colorWhite );
+	RadarArrowJK3MP( centerX, centerY, 7.5f, 0, scale, arrow );
+	return 120 * scale;
 }

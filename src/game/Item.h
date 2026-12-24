@@ -241,8 +241,8 @@ public:
 	void					Spawn();
 	virtual bool			GiveToPlayer ( idPlayer* player, bool updateHud = true );
 	virtual bool			Pickup( idPlayer *player );
-	
-	static void				ResetFlag( int type );
+
+	static void ResetFlag( int type, bool announce = true );
 	virtual void			Think( void );
 
 	// openQ4: the Classic ruleset scores defence around the base flag

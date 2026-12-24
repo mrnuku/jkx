@@ -1942,7 +1942,9 @@ void rvCTFGameState::GameStateChanged( void ) {
 		return;
 	}
 
-	bool noSounds = false;
+	// Raven flag cues travel with the exact pickup, return and score events.
+	// Keep the native status changes and the additional drop feedback.
+	const bool flagMessages = gameLocal.gameType == GAME_CTF && gameLocal.mpGame.ArenaIntermissionMP( );
 
 	// openQ4: deliberately still only the two team flags, even though flagStatus
 	// now has a third slot for the neutral one-flag entity.  Every branch below
@@ -1955,6 +1957,7 @@ void rvCTFGameState::GameStateChanged( void ) {
 	// lines and notices for it still mean reworking the owner/holder sense of
 	// this whole loop.  The widened storage is what stops it corrupting apState.
 	for( int i = 0; i < TEAM_MAX; i++ ) {
+		bool noSounds = false;
 		if( flagStatus[ i ] == ((rvCTFGameState*)previousGameState)->flagStatus[ i ] ) {
 			continue;
 		}
@@ -1980,6 +1983,9 @@ void rvCTFGameState::GameStateChanged( void ) {
 			}
 		}
 
+		if ( flagMessages && flagStatus[ i ].state != FS_DROPPED ) {
+			noSounds = true;
+		}
 		if( flagStatus[ i ].state == FS_DROPPED && !noSounds ) {
 			if ( !player->spectating ) {
 				if( flagTeam == player->team ) {

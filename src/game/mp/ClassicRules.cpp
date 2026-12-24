@@ -7,6 +7,8 @@
 #include "../../idlib/precompiled.h"
 #pragma hdrstop
 
+#include "../jkx/mp/hud/Flags.h"
+
 #include "../Game_local.h"
 #include "ClassicRules.h"
 #include "stats/StatManager.h"
@@ -685,6 +687,7 @@ typedef struct classicCtfClient_s {
 static classicCtfClient_t classicCtf[ MAX_CLIENTS ];
 
 static int arenaCtfPaused;
+static int lastFlagTake[ TEAM_MAX ];
 
 bool rvClassicRules::ArenaCtfActive( ) {
 	if ( !gameLocal.isMultiplayer || gameLocal.isClient || gameLocal.gameType != GAME_CTF ) {
@@ -771,6 +774,7 @@ rvClassicRules::ResetMatchState
 */
 void rvClassicRules::ResetMatchState( void ) {
 	arenaCtfPaused = 0;
+	memset( lastFlagTake, 0, sizeof( lastFlagTake ) );
 	memset( classicCtf, 0, sizeof( classicCtf ) );
 }
 
@@ -864,6 +868,9 @@ bool rvClassicRules::AwardFragBonuses( idPlayer *victim, idPlayer *killer, int *
 			*awardedBonus = points;
 		}
 		classicCtf[ killer->entityNumber ].lastFraggedCarrier = CtfTime( );
+		if ( ArenaCtfActive( ) && mp.ArenaIntermissionMP( ) ) {
+			mp.PrintMessageEvent( -1, MSG_FLAG_CARRIER_FRAGGED, killer->entityNumber, victim->team );
+		}
 		// the danger to the carrier is over for everyone on the killer's side
 		for ( int i = 0; i < MAX_CLIENTS; i++ ) {
 			idPlayer *p = static_cast<idPlayer *>( gameLocal.entities[ i ] );
@@ -937,6 +944,19 @@ Threewave CTF gives nothing for lifting the enemy flag.
 */
 bool rvClassicRules::AwardFlagPickup( idPlayer *player ) {
 	if ( ArenaCtfActive( ) && ClientValid( player ) ) {
+		if ( gameLocal.mpGame.ArenaIntermissionMP( ) && player->team >= 0 && player->team < TEAM_MAX ) {
+			// Team_TakeFlagSound checks the *other* flag and stamps only a
+			// spoken pickup. Rapid pickups must not slide the ten-second window.
+			rvCTFGameState *state = static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) );
+			int			   &last  = lastFlagTake[ player->team ];
+			const bool		play =
+				jkx::FlagTakeSoundMP( state->GetFlagState( player->team ) == FS_AT_BASE, last, CtfTime( ) );
+			if ( play ) {
+				last = CtfTime( );
+			}
+			gameLocal.mpGame.PrintMessageEvent( -1, play ? MSG_FLAG_TAKEN : MSG_FLAG_TAKEN_SILENT, player->entityNumber,
+												gameLocal.mpGame.OpposingTeam( player->team ) );
+		}
 		gameLocal.mpGame.AddPlayerTeamScore( player, jkx::ctfFlagBonus );
 		rvScorePlums::ServerSend( player, player->GetPhysics( )->GetAbsBounds( ).GetCenter( ), jkx::ctfFlagBonus );
 		return true;
@@ -958,6 +978,9 @@ bool rvClassicRules::AwardFlagReturn( idPlayer *player, const idVec3 *plumOrigin
 	rvScorePlums::ServerSend(
 		player, plumOrigin != NULL ? *plumOrigin : player->GetPhysics( )->GetAbsBounds( ).GetCenter( ), points );
 	classicCtf[ player->entityNumber ].lastReturnedFlag = CtfTime( );
+	if ( ArenaCtfActive( ) && gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		gameLocal.mpGame.PrintMessageEvent( -1, MSG_FLAG_RECOVERED, player->entityNumber, player->team );
+	}
 	return true;
 }
 

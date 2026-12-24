@@ -12,6 +12,8 @@ static void RegisterCommunicationsMP( ) {
 	for ( const voiceAliasJK2MP_t &alias : voiceAliasesJK2MP ) {
 		cmdSystem->AddCommand( alias.command, Cmd_VoiceAliasJK2MP, CMD_FL_GAME, "Outcast arena voice request" );
 	}
+	cmdSystem->AddCommand( "ui_opensiegemenu", Cmd_OpenSiegeMenuJK3MP, CMD_FL_GAME,
+						   "open the Academy Siege team and class menu" );
 	cmdSystem->AddCommand( "voicechat", Cmd_VoiceChatJK3MP, CMD_FL_GAME, "open the Academy team voice menu" );
 	cmdSystem->AddCommand( "voiceMenuInput", Cmd_VoiceInputJK3MP, CMD_FL_GAME, "route local menu input" );
 }
@@ -27,7 +29,14 @@ void jkx::DrawCommunicationsMP( ) {
 		 gameLocal.GameVariant( ) == gameVariant_t::JK2MP ) {
 		CheckOrderPendingJK2MP( *local );
 	}
-	if ( ui_voiceMenu.GetBool( ) ) {
+	if ( ui_voiceMenu.GetBool( ) && siegePicking ) {
+		const idDict *page = SiegePageJK3MP( );
+		if ( page ) {
+			DrawSiegePageJK3MP( *page );
+		} else {
+			CloseVoiceJK3MP( );
+		}
+	} else if ( ui_voiceMenu.GetBool( ) ) {
 		const idDict *menu = VoiceMenuJK3MP( );
 		if ( menu ) {
 			DrawVoiceMenuJK3MP( *menu );

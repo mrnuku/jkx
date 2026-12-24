@@ -40,13 +40,18 @@ static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int ra
 static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
 	const int flag = row.powerups & ( jkx::SCORE_NEUTRAL_FLAG | jkx::SCORE_RED_FLAG | jkx::SCORE_BLUE_FLAG );
 	if ( flag && cg_drawIcons.GetBool( ) ) {
-		if ( !DrawFlagModelMP( flag, y + 9 ) ) {
-			const idMaterial *white = declManager->FindMaterial( "_white" );
-			renderSystem->SetColor( flag & jkx::SCORE_NEUTRAL_FLAG ? colorWhite
-									: flag & jkx::SCORE_RED_FLAG   ? colorRed
-																   : colorBlue );
-			renderSystem->DrawStretchPic( 81, y + 3, 2, 13, 0, 0, 1, 1, white );
-			renderSystem->DrawStretchPic( 83, y + 3, 9, 6, 0, 0, 1, 1, white );
+		const float side = 32 * scale;
+		if ( !DrawFlagModelMP( flag, y, side ) ) {
+			if ( flag & jkx::SCORE_NEUTRAL_FLAG ) {
+				const idMaterial *white = declManager->FindMaterial( "_white" );
+				renderSystem->SetColor( colorWhite );
+				renderSystem->DrawStretchPic( 81, y + 3, 2, 13, 0, 0, 1, 1, white );
+				renderSystem->DrawStretchPic( 83, y + 3, 9, 6, 0, 0, 1, 1, white );
+			} else {
+				const char *image = va( "%s/classic/mpi_%sflag", MatchAcademyMP( ) ? "jk3" : "jk2",
+										flag & jkx::SCORE_RED_FLAG ? "r" : "b" );
+				MatchIconMP( declManager->FindMaterial( image, false ), 64, y, side );
+			}
 		}
 	} else if ( rvDuelGameState::PowerDuel( ) ) {
 		const rvDuelGameState *duel	 = MatchDuelMP( );

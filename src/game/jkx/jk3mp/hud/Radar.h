@@ -1,0 +1,27 @@
+#pragma once
+
+namespace jkx {
+constexpr float RadarScaleJK3MP( float height, bool player, bool vehicle ) {
+	const float delta = height / ( vehicle ? 4096.0f : 1024.0f );
+	const float upper = player ? 1.0f : 0.5f;
+	return 1.0f + ( delta < -0.5f ? -0.5f : delta > upper ? upper : delta );
+}
+
+constexpr float RadarDistanceJK3MP( float distance, float range, bool pinned ) {
+	// Only vehicles in motion and EF_RADAROBJECT entities stay on the rim.
+	return distance > range * 0.8f ? ( pinned ? 48.0f : -1.0f ) : distance * 60.0f / range;
+}
+
+constexpr float RadarVoiceJK3MP( int until, int time ) {
+	return until + 2000 > time ? ( until + 2000 - time ) / 3000.0f : 0;
+}
+
+constexpr float BracketSizeJK3MP( float distance, float radius ) {
+	const float size = radius * 400.0f / ( distance > 1 ? distance : 1 );
+	return size < 1 ? 1 : size;
+}
+
+constexpr bool ShowObjectiveJK3MP( int number, int completed, bool visible ) {
+	return visible && number > 0 && number <= 16 && !( completed & ( 1 << ( number - 1 ) ) );
+}
+}

@@ -4,6 +4,10 @@
 
 namespace q3converter {
 struct siegeClass_t {
+	idStr portrait;
+	idStr classIcon;
+	idStr description;
+	float speed		  = 1.f;
 	int	  index	  = -1;
 	int	  playerClass = 0;
 	int	  weapons = 0;
@@ -37,6 +41,12 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out );
 bool ReadSiegeTeam( const char *text, int length, siegeTeam_t &out );
 
 struct siegeObjective_t {
+	idStr mapPos;
+	idStr mapIcon;
+	idStr doneMapIcon;
+	idStr litMapIcon;
+	idStr description;
+	idStr graphic;
 	int	  final = 0;
 	idStr target;
 	bool  present = false;
@@ -45,6 +55,7 @@ struct siegeObjective_t {
 };
 
 struct siegeSide_t {
+	idStr			 teamIcon;
 	idStr			 name;
 	idStr			 theme;
 	idStr			 roundTarget;
@@ -89,6 +100,7 @@ bool ArenaRelic( bool academy, bool master, int count, int notFree, int notTa, c
 				 arenaRelic_t &relic );
 
 struct arena_t {
+	idStr		  mapGraphic;
 	int			  arenaOrder   = -1;
 	int			  parsedArenas = 0;
 	arenaNotice_t notices[ 4 ];

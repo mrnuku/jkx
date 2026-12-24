@@ -12075,6 +12075,15 @@ bool idMultiplayerGame::CanCapture( int team ) {
 
 void idMultiplayerGame::FlagCaptured( idPlayer *player ) {
 	if( !gameLocal.isClient ) {
+		if ( gameLocal.gameType == GAME_CTF && ArenaIntermissionMP( ) ) {
+			const int		enemy  = OpposingTeam( player->team );
+			const int		before = GetScoreForTeam( player->team );
+			const int		other  = GetScoreForTeam( enemy );
+			const msg_evt_t event  = before + 1 == other ? MSG_FLAG_CAPTURED_TIE
+									 : before == other	 ? MSG_FLAG_CAPTURED_LEAD
+														 : MSG_FLAG_CAPTURED;
+			PrintMessageEvent( -1, event, player->entityNumber, enemy );
+		}
 		AddTeamScore( player->team, 1 );
 		// openQ4: the Classic ruleset pays Threewave CTF's capture, team and assist bonuses
 		if ( !rvClassicRules::AwardCapture( player ) ) {
@@ -16610,10 +16619,11 @@ void idMultiplayerGame::CommonRun( void ) {
 			int	leadingTeam = rankedTeams[ 0 ].First();
 			bool isTied = ( rankedTeams[ 0 ].Second() == rankedTeams[ 1 ].Second() );
 
-			if ( !wasTied && isTied ) {
+			const bool captureCue = arenaSounds && gameLocal.gameType == GAME_CTF;
+			if ( !captureCue && !wasTied && isTied ) {
 				if ( gameLocal.gameType != GAME_DEADZONE )
 				ScheduleAnnouncerSound( AS_TEAM_TEAMS_TIED, gameLocal.time );
-			} else if ( (leadingTeam != oldLeadingTeam && !isTied) || ( wasTied && !isTied ) ) {
+			} else if ( !captureCue && ( ( leadingTeam != oldLeadingTeam && !isTied ) || ( wasTied && !isTied ) ) ) {
 				ScheduleAnnouncerSound( leadingTeam ? AS_TEAM_STROGG_LEAD : AS_TEAM_MARINES_LEAD, gameLocal.time );
 			}
 
@@ -19914,6 +19924,43 @@ const char *idMultiplayerGame::TeamJoinRefusal( int team ) {
 
 bool idMultiplayerGame::ArenaTeamStatusMP( ) const {
 	return ArenaTeamsMP( );
+}
+
+bool idMultiplayerGame::ClassicTeamInfoMP( const idPlayer &player, mpTeamInfoEntry_t &info, idStr &location ) {
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local || !ArenaTeamStatusMP( ) || !gameLocal.IsTeamGame( ) || player.wantSpectate ||
+		 player.entityNumber < 0 || player.entityNumber >= MAX_CLIENTS ||
+		 player.GetInstance( ) != local->GetInstance( ) || !IsInGame( player.entityNumber ) ) {
+		return false;
+	}
+	const idPlayer *member = local;
+	if ( local->wantSpectate ) {
+		const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		if ( !jkx::TeamStatusFollowMP( academy, local->spectating, local->entityNumber, local->spectator,
+									   gameLocal.numClients ) ) {
+			return false;
+		}
+		member = gameLocal.GetClientByNum( local->spectator );
+	}
+	if ( !member || member->wantSpectate || member->team != player.team ||
+		 member->GetInstance( ) != player.GetInstance( ) ) {
+		return false;
+	}
+	// A stale entity outside the viewer's snapshot cannot replace an expired report.
+	if ( gameLocal.isClient && player.snapshotSequence != local->snapshotSequence && !teamInfo.UsesRecord( &player ) ) {
+		return false;
+	}
+	teamInfo.Resolve( &player, info );
+	location.Clear( );
+	if ( hud_teamLocations.GetBool( ) && info.health > 0 ) {
+		location = locations.NameForPlayer( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) );
+	}
+	return true;
+}
+
+bool idMultiplayerGame::ClassicTeamLocationMP( int index, idStr &name ) {
+	idVec3 origin;
+	return hud_teamLocations.GetBool( ) && locations.GetLandmark( index, origin, name );
 }
 
 int idMultiplayerGame::AutoJoinTeam( const idPlayer *ignore ) {
@@ -27531,9 +27578,16 @@ void idMultiplayerGame::ReceiveCenterPrint( const idBitMsg &msg ) {
 // openQ4: a client receives these parameters as signed bytes from the server
 // (GAME_RELIABLE_MESSAGE_DB), and the player-name events index userInfo and
 // entities with them; the asserts below are gone in release builds.
+#include "jkx/mp/hud/FlagMessage.inl"
+
 static bool MP_MessageEventParmsValid( msg_evt_t evt, int parm1, int parm2 ) {
 	const bool client1 = parm1 >= 0 && parm1 < MAX_CLIENTS;
 	const bool client2 = parm2 >= 0 && parm2 < MAX_CLIENTS;
+	if ( evt >= MSG_FLAG_CARRIER_FRAGGED && evt <= MSG_FLAG_TAKEN_SILENT ) {
+		const bool unnamed = evt == MSG_FLAG_RETURNED || evt == MSG_FLAG_TIMEOUT;
+		return gameLocal.gameType == GAME_CTF && gameLocal.mpGame.ArenaIntermissionMP( ) &&
+			   ( parm2 == TEAM_MARINE || parm2 == TEAM_STROGG ) && ( unnamed ? parm1 == -1 : client1 );
+	}
 	switch ( evt ) {
 		case MSG_KILLED:
 		case MSG_KILLEDTEAM:
@@ -27558,79 +27612,105 @@ void idMultiplayerGame::PrintMessageEvent( int to, msg_evt_t evt, int parm1, int
 	idPlayer *p = gameLocal.GetLocalPlayer();
 	if ( to == -1 || ( p && to == p->entityNumber ) ) {
 		switch ( evt ) {
-		case MSG_SUICIDE:
-			assert( parm1 >= 0 );
-			AddChatLine( common->GetLocalizedString( "#str_104293" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
-			break;
-		case MSG_KILLED:
-			assert( parm1 >= 0 && parm2 >= 0 );
-			AddChatLine( common->GetLocalizedString( "#str_104292" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ), gameLocal.userInfo[ parm2 ].GetString( "ui_name" ) );
-			break;
-		case MSG_KILLEDTEAM:
-			assert( parm1 >= 0 && parm2 >= 0 );
-			AddChatLine( common->GetLocalizedString( "#str_104291" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ), gameLocal.userInfo[ parm2 ].GetString( "ui_name" ) );
-			break;
-		case MSG_TELEFRAGGED:
-			assert( parm1 >= 0 && parm2 >= 0 );
-			AddChatLine( common->GetLocalizedString( "#str_104290" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ), gameLocal.userInfo[ parm2 ].GetString( "ui_name" ) );
-			// openQ4: the two players it happened to hear it called
-			if ( parm1 == gameLocal.localClientNum || parm2 == gameLocal.localClientNum ) {
-				ScheduleAnnouncerSound( AS_TELEFRAG, gameLocal.time );
-			}
-			break;
-		case MSG_DIED:
-			assert( parm1 >= 0 );
-			AddChatLine( common->GetLocalizedString( "#str_104289" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
-			break;
-		case MSG_VOTE:
-			AddChatLine( "%s", common->GetLocalizedString( "#str_104288" ) );
-			break;
-		case MSG_SUDDENDEATH:
-			AddChatLine( "%s", common->GetLocalizedString( "#str_104287" ) );
-			break;
-		case MSG_FORCEREADY:
-			AddChatLine( common->GetLocalizedString( "#str_104286" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
-			// RAVEN BEGIN
-			// jnewquist: Use accessor for static class type 
-			if ( gameLocal.entities[ parm1 ] && gameLocal.entities[ parm1 ]->IsType( idPlayer::GetClassType() ) ) {
-				// RAVEN END
-				static_cast< idPlayer * >( gameLocal.entities[ parm1 ] )->forcedReady = true;
-			}
-			break;
-		case MSG_JOINEDSPEC:
-			AddChatLine( common->GetLocalizedString( "#str_104285" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
-			break;
-		case MSG_TIMELIMIT:
-			AddChatLine( "%s", common->GetLocalizedString( "#str_104284" ) );
-			ScheduleAnnouncerSound( AS_TIMELIMIT_HIT, gameLocal.time );	// openQ4
-			break;
-		case MSG_FRAGLIMIT:
-			// RITUAL BEGIN
-			// squirrel: added DeadZone multiplayer mode
-			if ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_DEADZONE ) {
-				// RITUAL END
+			case MSG_FLAG_CARRIER_FRAGGED:
+			case MSG_FLAG_RETURNED:
+			case MSG_FLAG_TIMEOUT:
+			case MSG_FLAG_RECOVERED:
+			case MSG_FLAG_CAPTURED:
+			case MSG_FLAG_CAPTURED_LEAD:
+			case MSG_FLAG_CAPTURED_TIE:
+			case MSG_FLAG_TAKEN:
+			case MSG_FLAG_TAKEN_SILENT:
+				jkx::PrintCTFMessageMP( evt, parm1, parm2 );
+				break;
+			case MSG_SUICIDE:
+				assert( parm1 >= 0 );
+				AddChatLine( common->GetLocalizedString( "#str_104293" ),
+							 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
+				break;
+			case MSG_KILLED:
+				assert( parm1 >= 0 && parm2 >= 0 );
+				AddChatLine( common->GetLocalizedString( "#str_104292" ),
+							 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ),
+							 gameLocal.userInfo[ parm2 ].GetString( "ui_name" ) );
+				break;
+			case MSG_KILLEDTEAM:
+				assert( parm1 >= 0 && parm2 >= 0 );
+				AddChatLine( common->GetLocalizedString( "#str_104291" ),
+							 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ),
+							 gameLocal.userInfo[ parm2 ].GetString( "ui_name" ) );
+				break;
+			case MSG_TELEFRAGGED:
+				assert( parm1 >= 0 && parm2 >= 0 );
+				AddChatLine( common->GetLocalizedString( "#str_104290" ),
+							 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ),
+							 gameLocal.userInfo[ parm2 ].GetString( "ui_name" ) );
+				// openQ4: the two players it happened to hear it called
+				if ( parm1 == gameLocal.localClientNum || parm2 == gameLocal.localClientNum ) {
+					ScheduleAnnouncerSound( AS_TELEFRAG, gameLocal.time );
+				}
+				break;
+			case MSG_DIED:
+				assert( parm1 >= 0 );
+				AddChatLine( common->GetLocalizedString( "#str_104289" ),
+							 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
+				break;
+			case MSG_VOTE:
+				AddChatLine( "%s", common->GetLocalizedString( "#str_104288" ) );
+				break;
+			case MSG_SUDDENDEATH:
+				AddChatLine( "%s", common->GetLocalizedString( "#str_104287" ) );
+				break;
+			case MSG_FORCEREADY:
+				AddChatLine( common->GetLocalizedString( "#str_104286" ),
+							 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
 				// RAVEN BEGIN
-				// rhummer: localized "Strogg" and "Marine"
-				AddChatLine( common->GetLocalizedString( "#str_107665" ), parm1 ? common->GetLocalizedString( "#str_108025" ) : common->GetLocalizedString( "#str_108026" ) );
+				// jnewquist: Use accessor for static class type
+				if ( gameLocal.entities[ parm1 ] && gameLocal.entities[ parm1 ]->IsType( idPlayer::GetClassType( ) ) ) {
+					// RAVEN END
+					static_cast<idPlayer *>( gameLocal.entities[ parm1 ] )->forcedReady = true;
+				}
+				break;
+			case MSG_JOINEDSPEC:
+				AddChatLine( common->GetLocalizedString( "#str_104285" ),
+							 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
+				break;
+			case MSG_TIMELIMIT:
+				AddChatLine( "%s", common->GetLocalizedString( "#str_104284" ) );
+				ScheduleAnnouncerSound( AS_TIMELIMIT_HIT, gameLocal.time ); // openQ4
+				break;
+			case MSG_FRAGLIMIT:
+				// RITUAL BEGIN
+				// squirrel: added DeadZone multiplayer mode
+				if ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_DEADZONE ) {
+					// RITUAL END
+					// RAVEN BEGIN
+					// rhummer: localized "Strogg" and "Marine"
+					AddChatLine( common->GetLocalizedString( "#str_107665" ),
+								 parm1 ? common->GetLocalizedString( "#str_108025" )
+									   : common->GetLocalizedString( "#str_108026" ) );
+					// RAVEN END
+				} else {
+					AddChatLine( common->GetLocalizedString( "#str_104281" ),
+								 gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
+				}
+				ScheduleAnnouncerSound( AS_FRAGLIMIT_HIT, gameLocal.time ); // openQ4
+				break;
+			case MSG_CAPTURELIMIT:
+				// RAVEN BEGIN
+				// rhummer: localized "%s team hit the capture limit." and "Strogg and "Marine"
+				AddChatLine( common->GetLocalizedString( "#str_108027" ),
+							 parm1 ? common->GetLocalizedString( "#str_108025" )
+								   : common->GetLocalizedString( "#str_108026" ) );
 				// RAVEN END
-			} else {
-				AddChatLine( common->GetLocalizedString( "#str_104281" ), gameLocal.userInfo[ parm1 ].GetString( "ui_name" ) );
-			}
-			ScheduleAnnouncerSound( AS_FRAGLIMIT_HIT, gameLocal.time );	// openQ4
-			break;
-		case MSG_CAPTURELIMIT:
-			// RAVEN BEGIN
-			// rhummer: localized "%s team hit the capture limit." and "Strogg and "Marine"
-			AddChatLine( common->GetLocalizedString( "#str_108027" ), parm1 ? common->GetLocalizedString( "#str_108025" ) : common->GetLocalizedString( "#str_108026" ) );
-			// RAVEN END
-			ScheduleAnnouncerSound( AS_CAPTURELIMIT_HIT, gameLocal.time );	// openQ4
-			break;
-		case MSG_HOLYSHIT:
-			AddChatLine( "%s", common->GetLocalizedString( "#str_106732" ) );
-			break;
-		default:
-			gameLocal.DPrintf( "PrintMessageEvent: unknown message type %d\n", evt );
-			return;
+				ScheduleAnnouncerSound( AS_CAPTURELIMIT_HIT, gameLocal.time ); // openQ4
+				break;
+			case MSG_HOLYSHIT:
+				AddChatLine( "%s", common->GetLocalizedString( "#str_106732" ) );
+				break;
+			default:
+				gameLocal.DPrintf( "PrintMessageEvent: unknown message type %d\n", evt );
+				return;
 		}
 	}
 	if ( !gameLocal.isClient ) {
@@ -27949,6 +28029,9 @@ void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
 		} else if ( p->wantSpectate && !p->spectating ) {
 			StartVoluntarySpectate( p );
 		}
+	}
+	if ( siege ) {
+		PublishSiegeWaveJK3MP( );
 	}
 }
 
@@ -30178,6 +30261,9 @@ idMultiplayerGame::DisconnectClient
 void idMultiplayerGame::DisconnectClient( int clientNum ) {
 	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
 		siegeRecruits[ clientNum ] = NULL;
+		if ( SiegeRoundJK3MP( ) ) {
+			PublishSiegeWaveJK3MP( );
+		}
 	}
 	if ( gameLocal.isServer && ArenaTeamsMP( ) && IsValidVotePlayerSlot( clientNum ) ) {
 		jkxArenaRelic::Release( *gameLocal.GetClientByNum( clientNum ), NULL, false );
@@ -32768,6 +32854,7 @@ void idMultiplayerGame::ClearTeamScores ( void ) {
 	}
 	if ( SiegeRoundJK3MP( ) ) {
 		PublishSiegeStateJK3MP( );
+		PublishSiegeWaveJK3MP( );
 	}
 	if ( rvClassicRules::ArenaCtfActive( ) ) {
 		rvClassicRules::ResetMatchState( );
