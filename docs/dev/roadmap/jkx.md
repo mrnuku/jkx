@@ -726,7 +726,7 @@ The [X5 script registration and ordered dispatch batch](../jkx-sourcemap-qualifi
 
 The [X5 scene interruption batch](../jkx-sourcemap-qualification.md#x5-interrupt-skip-and-resume-scenes) advanced Academy campaign camera zoom. Keep the 19 partial outcomes for callback joins, actor media, render flags, mover cues and authored activation checks.
 
-The [first X6 loading and text pass](../jkx-sourcemap-qualification.md#x6-load-media-and-compose-text) advanced 17 of 31 outcomes across all four variants. The [second X6 overlay and menu data pass](../jkx-sourcemap-qualification.md#x6-overlays-and-menu-data) advanced 10 of 16. The [third pass](../jkx-sourcemap-qualification.md#x6-media-and-session-layers) advances the remaining 20 source outcomes for loading, media, console feedback and layer ordering. The [Classic menu pass](../jkx-sourcemap-qualification.md#x6-menu-input-and-lifecycle) added typed controls, Academy mission actions and preview transitions across the eight **Open, navigate and close menus** responsibilities. Keep their 32 outcomes partial. The [capture and conditions pass](../jkx-sourcemap-qualification.md#x6-menu-capture-and-conditions) covered local editor release, named campaign pages, nested Help, tier predicates and Siege team controls. The [menu event pass](../jkx-sourcemap-qualification.md#x6-menu-event-scripts) connected active datapad, mission, arena Force and Siege controls. The [layout pass](../jkx-sourcemap-qualification.md#x6-menu-layout-and-visibility) connected the two arena player pages and campaign visibility groups. The [character and control pass](../jkx-sourcemap-qualification.md#x6-character-and-control-editing) connected arena name editing, portrait scrolling, campaign part choices and retail Force commands. The [settings and text pass](../jkx-sourcemap-qualification.md#x6-settings-and-text) covered bounded sliders, screenshot preferences, campaign text scrolling, arena fonts and published server settings. Keep the remaining binding, preview, text layout and settings gaps open. The [campaign completion and libraries pass](../jkx-sourcemap-qualification.md#x6-campaign-completion-and-libraries) advanced 12 of 16 source outcomes. The [failure and scale pass](../jkx-sourcemap-qualification.md#x6-failure-and-scale) closed the remaining four source outcomes in **Save, restore and finish a mission**. Continue with **Join and configure a server**. Keep the earlier partial menu and presentation outcomes in the return queue. Batch numbers shift when work closes.
+The [first X6 loading and text pass](../jkx-sourcemap-qualification.md#x6-load-media-and-compose-text) advanced 17 of 31 outcomes across all four variants. The [second X6 overlay and menu data pass](../jkx-sourcemap-qualification.md#x6-overlays-and-menu-data) advanced 10 of 16. The [third pass](../jkx-sourcemap-qualification.md#x6-media-and-session-layers) advances the remaining 20 source outcomes for loading, media, console feedback and layer ordering. The [Classic menu pass](../jkx-sourcemap-qualification.md#x6-menu-input-and-lifecycle) added typed controls, Academy mission actions and preview transitions across the eight **Open, navigate and close menus** responsibilities. Keep their 32 outcomes partial. The [capture and conditions pass](../jkx-sourcemap-qualification.md#x6-menu-capture-and-conditions) covered local editor release, named campaign pages, nested Help, tier predicates and Siege team controls. The [menu event pass](../jkx-sourcemap-qualification.md#x6-menu-event-scripts) connected active datapad, mission, arena Force and Siege controls. The [layout pass](../jkx-sourcemap-qualification.md#x6-menu-layout-and-visibility) connected the two arena player pages and campaign visibility groups. The [character and control pass](../jkx-sourcemap-qualification.md#x6-character-and-control-editing) connected arena name editing, portrait scrolling, campaign part choices and retail Force commands. The [settings and text pass](../jkx-sourcemap-qualification.md#x6-settings-and-text) covered bounded sliders, screenshot preferences, campaign text scrolling, arena fonts and published server settings. Keep the remaining binding, preview, text layout and settings gaps open. The [campaign completion and libraries pass](../jkx-sourcemap-qualification.md#x6-campaign-completion-and-libraries) advanced 12 of 16 source outcomes. The [failure and scale pass](../jkx-sourcemap-qualification.md#x6-failure-and-scale) closed the remaining four source outcomes in **Save, restore and finish a mission**. The [X7 server and match setup pass](../jkx-sourcemap-qualification.md#x7-server-and-match-setup) advanced both clients' filtering and connection decisions plus Academy rotation. The procedural trail awaits random terrain. Keep the 18 partial setup outcomes in the return queue alongside earlier presentation work. Continue with **Route commands and announcements**. Batch numbers shift when work closes.
 
 Return to the X2.1 reset when character creation is available.
 
@@ -743,7 +743,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-388 responsibilities have 782 partial, missing or open variant outcomes in 41 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+384 responsibilities have 776 partial, missing or open variant outcomes in 41 batches. Another 24 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -754,7 +754,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X4 Character feedback | 3 | 10 | 3 | 4 | 5 | 8 | 1 |
 | X5 Speech and communication | 3 | 19 | 13 | 0 | 15 | 15 | 0 |
 | X6 Campaign interface | 4 | 26 | 24 | 25 | 24 | 26 | 0 |
-| X7 Multiplayer interface | 4 | 48 | 4 | 39 | 4 | 43 | 2 |
+| X7 Multiplayer interface | 4 | 44 | 4 | 37 | 4 | 39 | 3 |
 | X8 NPC intelligence | 11 | 133 | 35 | 1 | 61 | 119 | 2 |
 | X9 Academy combat AI | 3 | 39 | 7 | 1 | 21 | 34 | 0 |
 | X10 Mounted gameplay | 4 | 44 | 5 | 2 | 28 | 37 | 8 |
@@ -778,7 +778,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X6.2 | Open, navigate and close menus | 24 | **presentation** menu-paint, menu-override, display-input, menu-script-state, menu-script-delay, menu-cinematic |
 | X6.3 | Configure character and controls | 22 | **presentation** menu-bind, menu-edit, menu-text, menu-text-scroll, menu-model-choice, menu-list |
 | X6.4 | Configure character and controls | 21 | **presentation** menu-option, menu-preview, character-choice, ui-settings · **systems** cvar-registration, server-cvar-change |
-| X7.1 | Join and configure a server | 24 | **presentation** server-filter, server-join, server-refresh, server-status, match-setup, arena-list, team-selection, bot-list, client-config · **modes** map-rotation, vote-map · **bots** rmg-trail |
+| X7.1 | Join and configure a server | 18 | **presentation** server-refresh, server-status, arena-list, match-setup, team-selection, bot-list, client-config · **modes** vote-map |
 | X7.2 | Route commands and announcements | 24 | **presentation** client-command-dispatch, direct-chat, team-orders, server-command-dispatch, chat-stack, vote, buffered-announcements, local-announcements · **modes** voice-command, team-leader · **network** special-broadcast |
 | X7.3 | Follow, score and rotate players | 26 | **presentation** match-board, match-summary, spectate, duel-opponent, lagometer, team-overlay, warmup, obituary, postgame-record · **modes** rank-refresh, scoring, team-change, team-spawn |
 | X7.4 | Carry flags and complete objectives | 16 | **presentation** flags, flag-messages, radar, siege-radar, siege-class, saga-objective, saga-round, saga-config · **modes** siege-brush-damage, siege-pain-trigger, siege-item-damage, siege-item-return |
@@ -808,6 +808,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 **Blocked outcomes**
 
 - X4 jk2sp `npc.random-appearance` / `rule`
+- X7 jk3mp `bots.rmg-trail` / `rule`
 - X7 jk3mp `presentation.automap` / `rule`
 - X7 jk3mp `presentation.hack-progress` / `rule`
 - X8 jk3mp `weapon.npc-fire` / `profile`
