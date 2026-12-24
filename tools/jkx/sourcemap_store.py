@@ -164,14 +164,18 @@ def _records(path, index, stage=None, originals=None):
         del data
 
 
-def load(path=ROOT):
+def load(path=ROOT, *, project=None):
+    """Optionally project each decoded row before retaining it for a read-only report."""
     if path.is_file():
-        return _read(path)  # Legacy input and standalone test registers.
+        register = _read(path)  # Legacy input and standalone test registers.
+        if project:
+            register["responsibilities"] = [project(row) for row in register["responsibilities"]]
+        return register
     if not (path / "index.json").is_file():
         raise FileNotFoundError(f"Missing sourcemap index in {path}. Run git submodule update --init --recursive "
                                 "-- tools/jkx/sourcemap from the repository root.")
     register = _read(path / "index.json")
-    records = {row["id"]: row for row in _records(path, register)}
+    records = {row["id"]: project(row) if project else row for row in _records(path, register)}
     register["responsibilities"] = [records[key] for key in register.pop("order")]
     return register
 

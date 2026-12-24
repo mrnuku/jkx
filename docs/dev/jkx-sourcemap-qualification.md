@@ -5,6 +5,52 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+## Discover completion batches
+
+Run these commands from the JKX root with the matching register checked out.
+
+```text
+python tools/jkx/sourcemap.py --discover-batches
+python tools/jkx/sourcemap.py --write-batches
+python tools/jkx/sourcemap.py --check-batches
+```
+
+Discovery writes a local summary and queue to `.tmp/sourcemap/batches.md` and
+`.tmp/sourcemap/batches.json`. Write replaces only the marked X0–X12 section
+of the roadmap. Check regenerates the queue and rejects a stale section. All
+three use stored schema 5 evidence, so they require neither the game assets
+nor a live clangd session. Run the separate source checks below before
+accepting changes to the underlying decisions.
+
+Each batch has a `work` object keyed by stable responsibility ID. Each entry
+lists the outstanding variant, outcome, status, owner, notes and crosswalk
+reference. Use the triple of responsibility, variant and outcome in commits
+and test records. Batch numbers can change after a refresh. Completed,
+inactive and excluded paths earn no new work. A blocked variant appears
+only in `blocked`, even when another variant remains actionable. Check its
+dependency, responsible owner and next test before accepting the blocker.
+
+[Scenario rules](../../tools/jkx/sourcemap_batches.txt) specify the campaign,
+test scenario and pool of related responsibilities. Each field starts with
+an area followed by exact ID suffixes. The first unfinished ID seeds a
+batch. The generator adds the closest neighbor, breaking ties in file order.
+It prefers overlapping implementation ranges, functions, direct references
+and retail definitions over broad file or variant overlap. Shared dependencies
+used by two to twelve unfinished responsibilities help identify related state,
+timers, assets or animation. The planner ignores pending sharing and inactive
+targets when using implementation evidence. The 6–15 responsibility and
+15–40 outcome ranges are targets. Small remaining groups stay together.
+
+Inspect `links` within each batch, `calls` across batches and `related` for up
+to three nearby responsibilities in other batches. Descriptor references
+can include indirect uses. Verify actual calls, guards and ownership with
+clangd and Git history. These links suggest work and never award credit.
+Unclassified work appears under X12 for triage. Assign it explicitly in the
+scenario rules before writing or checking the roadmap. A new scenario needs
+a concrete shared fixture or observable gameplay sequence.
+
+## Validate source anchors
+
 Run `python tools/jkx/gameplay_inventory.py --write` after source changes,
 then `python tools/jkx/sourcemap.py --check-links` to validate registered
 function anchors and ranges. Native engine files cited outside the gameplay
