@@ -1,0 +1,134 @@
+CLASS_DECLARATION( rvClientEntity, jkxThermalShockwave )
+END_CLASS
+
+void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &position ) {
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( !viewer || viewer->GetInstance( ) != source.GetInstance( ) ||
+		 !gameLocal.FindEntityDefDict( "thermal_shockwave", false ) ) {
+		return;
+	}
+	// The missile can be removed before the longer cylinder expires.
+	idDict args;
+	args.Set( "classname", "thermal_shockwave" );
+	rvClientEntity *effect = NULL;
+	if ( gameLocal.SpawnClientEntityDef( args, &effect ) && effect ) {
+		if ( !effect->IsType( jkxThermalShockwave::Type ) ) {
+			effect->PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		effect->SetOrigin( position );
+		static_cast<jkxThermalShockwave *>( effect )->startTime = gameLocal.time;
+		effect->Think( );
+	}
+}
+
+void jkxThermalShockwave::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( startTime );
+}
+
+void jkxThermalShockwave::Restore( idRestoreGame *savefile ) {
+	savefile->ReadInt( startTime );
+}
+
+void jkxThermalShockwave::FreeEntityDef( ) {
+	for ( int &handle : handles ) {
+		if ( handle != -1 ) {
+			gameRenderWorld->FreeEntityDef( handle );
+			handle = -1;
+		}
+	}
+}
+
+jkxThermalShockwave::~jkxThermalShockwave( ) {
+	FreeEntityDef( );
+	for ( idRenderModel *model : models ) {
+		if ( model ) {
+			renderModelManager->FreeModel( model );
+		}
+	}
+}
+
+void jkxThermalShockwave::Think( ) {
+	const int	  elapsed = gameLocal.time - startTime;
+	const idDict *profile = gameLocal.FindEntityDefDict( "thermal_shockwave", false );
+	bool		  alive	  = false;
+	for ( int i = 0; i < 2; ++i ) {
+		const int life = profile ? profile->GetInt( va( "life%d", i ) ) : 0;
+		if ( elapsed >= 0 && elapsed < life ) {
+			DrawCylinder( i, *profile, float( elapsed ) / life );
+			alive = true;
+		} else if ( handles[ i ] != -1 ) {
+			gameRenderWorld->FreeEntityDef( handles[ i ] );
+			handles[ i ] = -1;
+		}
+	}
+	if ( !alive ) {
+		PostEventMS( &EV_Remove, 0 );
+	}
+}
+
+void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float age ) {
+	const idVec3 size	= profile.GetVector( va( "size_%d", ring ) );
+	const idVec3 size2	= profile.GetVector( va( "size2_%d", ring ) );
+	const idVec3 extent = profile.GetVector( va( "extent%d", ring ) );
+	const float	 length = extent.y + age * ( extent.z - extent.y );
+	// Like RB_SurfaceCylinder, put size2 at origin (T=1) and size at
+	// oldorigin (T=0). Both fuse and impact expand along world up.
+	const float			radii[] = { jkx::ThermalRadius( size2.x, size2.y, size2.z, age ),
+									jkx::ThermalRadius( size.x, size.y, size.z, age ) };
+	const idVec3		base	= GetOrigin( ) + idVec3( 0, 0, extent.x );
+	const idVec3		center	= base + idVec3( 0, 0, length * 0.5f );
+	idPlayer		   *viewer	= gameLocal.GetLocalPlayer( );
+	const renderView_t *view	= viewer ? viewer->GetRenderView( ) : NULL;
+	const int sides = jkx::ThermalSides( gameLocal.isMultiplayer, view ? ( center - view->vieworg ).Length( ) : 0.0f,
+										 view ? view->fov_x : 90.0f );
+	idRenderModel *&model = models[ ring ];
+	if ( !model ) {
+		model = renderModelManager->AllocModel( );
+	}
+	model->InitEmpty( "_thermal_shockwave" );
+	srfTriangles_t *tris	 = model->AllocSurfaceTriangles( 2 * ( sides + 1 ), 6 * sides );
+	tris->numVerts			 = 0;
+	tris->numIndexes		 = 0;
+	tris->tangentsCalculated = true;
+	tris->bounds.Clear( );
+	for ( int i = 0; i <= sides; ++i ) {
+		const float u = float( i ) / sides;
+		float		sine;
+		float		cosine;
+		idMath::SinCos( u * idMath::TWO_PI, sine, cosine );
+		for ( int end = 0; end < 2; ++end ) {
+			idDrawVert &v = tris->verts[ tris->numVerts++ ];
+			v.Clear( );
+			v.xyz.Set( cosine * radii[ end ], sine * radii[ end ], end * length );
+			v.st.Set( u, 1.0f - end );
+			tris->bounds.AddPoint( v.xyz );
+		}
+		if ( i < sides ) {
+			const int offsets[] = { 0, 1, 2, 2, 1, 3 };
+			for ( int offset : offsets ) {
+				tris->indexes[ tris->numIndexes++ ] = i * 2 + offset;
+			}
+		}
+	}
+	modelSurface_t surface = { };
+	surface.geometry	   = tris;
+	surface.shader		   = declManager->FindMaterial( profile.GetString( "material" ) );
+	model->AddSurface( surface );
+	renderEntity_t effect = { };
+	effect.hModel		  = model;
+	effect.origin		  = base;
+	effect.axis			  = mat3_identity;
+	effect.noShadow		  = true;
+	effect.forceUpdate	  = true;
+	effect.bounds		  = tris->bounds.Expand( 1.0f );
+	// Fade the additive stage through its RGB modulation.
+	for ( int i = 0; i < 4; ++i ) {
+		effect.shaderParms[ i ] = 1.0f - age;
+	}
+	if ( handles[ ring ] == -1 ) {
+		handles[ ring ] = gameRenderWorld->AddEntityDef( &effect );
+	} else {
+		gameRenderWorld->UpdateEntityDef( handles[ ring ], &effect );
+	}
+}

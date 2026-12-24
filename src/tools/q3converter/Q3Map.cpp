@@ -2165,6 +2165,7 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 }
 
 #include "Q3Shooters.inl"
+#include "Q3Glass.inl"
 #include "Q3PanelMap.inl"
 #include "Q3VolumeMap.inl"
 #include "Q3TurretMap.inl"
@@ -5571,7 +5572,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						}
 						out.Text( "\"source_classname\" \"func_glass" );
 					}
-					out.Text( "\"\n\"breakable_glass\" \"1\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );
+					out.Text( "\"\n" );
+					if ( !WriteGlassFaces( out, bsp, model, runner ) ) {
+						return false;
+					}
+					out.Text( "\"breakable_glass\" \"1\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );
 				} else if ( runner.breakableThin ) {
 					out.Text( "\"\n\"fx_break\" \"effects/jk2/bryar_impact.fx" );
 				}

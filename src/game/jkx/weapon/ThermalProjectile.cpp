@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "ThermalProjectile.h"
+#include "ThermalCylinder.h"
+#include "ThermalShockwave.h"
 #include "../movement/Trajectory.h"
 #include "../entity/WeaponShooter.h"
 #include "../mp/Charge.h"
@@ -9,6 +11,8 @@
 #include "../mp/ObjectContact.h"
 #include "../sp/weapon/ThermalRoll.h"
 #include "../ai/AlertEvents.h"
+
+#include "ThermalShockwave.inl"
 
 static const idEventDef EV_ThermalThink( "<thermalThink>" );
 
@@ -465,6 +469,9 @@ void jkxThermalProjectile::Explode( const trace_t *collision, bool showExplodeFX
 	// A terminal snapshot is the result of the server fuse or impact.
 	// Never start a second warning countdown on the receiving client.
 	if ( multiplayer && gameLocal.isClient ) {
+		if ( state != EXPLODED && state != IMPACTED && state != FIZZLED ) {
+			jkxThermalShockwave::Detonate( *this, collision ? collision->endpos : GetPhysics( )->GetOrigin( ) );
+		}
 		if ( g_debugWeapon.GetBool( ) && state != EXPLODED && state != IMPACTED ) {
 			gameLocal.Printf( "THERMAL_EVENT %d %d confirmed\n", gameLocal.time, gameLocal.GetSpawnId( this ) );
 		}
@@ -493,5 +500,6 @@ void jkxThermalProjectile::Explode( const trace_t *collision, bool showExplodeFX
 		gameLocal.Printf( "THERMAL_EVENT %d %d %s\n", gameLocal.time, gameLocal.GetSpawnId( this ),
 						  collision == NULL ? "fuse" : "impact" );
 	}
+	jkxThermalShockwave::Detonate( *this, collision ? collision->endpos : GetPhysics( )->GetOrigin( ) );
 	idProjectile::Explode( collision, showExplodeFX, ignore, sndExplode );
 }

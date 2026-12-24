@@ -2,6 +2,8 @@
 #include "../sp/entity/BreakableBrush.h"
 #include "Glass.h"
 #include "GlassPolicy.h"
+#include "GlassPolygon.h"
+#include "GlassPolygon.inl"
 
 CLASS_DECLARATION( idEntity, jkxGlass )
 EVENT( EV_Activate, jkxGlass::Event_Use )
@@ -27,11 +29,25 @@ void jkxGlass::Event_Use( idEntity *activator ) {
 		}
 	}
 	const idVec3 center = GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	Fracture( activator, activator ? center - activator->GetPhysics( )->GetAbsBounds( ).GetCenter( ) : vec3_origin );
+	idVec3		 dir	= activator ? center - activator->GetPhysics( )->GetAbsBounds( ).GetCenter( ) : vec3_origin;
+	dir.Normalize( );
+	Fracture( activator, center, dir * 390.0f, 40.0f );
+}
+
+void jkxGlass::DamageAtContact( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+								float scale, int location, const idVec3 &point ) {
+	const idVec3		 *previous = contact;
+	idEntityPtr<jkxGlass> pane( this );
+	contact = &point;
+	Damage( inflictor, attacker, dir, damageDefName, scale, location );
+	if ( pane.GetEntity( ) ) {
+		contact = previous;
+	}
 }
 
 void jkxGlass::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	Fracture( attacker, dir );
+	const idVec3 point = contact ? *contact : GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	Fracture( attacker, point, dir, gameLocal.isMultiplayer ? 40.0f : spawnArgs.GetFloat( "splashRadius" ) );
 }
 
 void jkxGlass::ClearPane( ) {
@@ -42,7 +58,7 @@ void jkxGlass::ClearPane( ) {
 	Hide( );
 }
 
-void jkxGlass::Fracture( idEntity *attacker, const idVec3 &direction ) {
+void jkxGlass::Fracture( idEntity *attacker, const idVec3 &point, const idVec3 &direction, float radius ) {
 	if ( gameLocal.isClient || spawnArgs.GetBool( "broken" ) ) {
 		return;
 	}
@@ -72,7 +88,11 @@ void jkxGlass::Fracture( idEntity *attacker, const idVec3 &direction ) {
 	if ( spawnArgs.GetString( "snd_break" )[ 0 ] ) {
 		StartSound( "snd_break", SND_CHANNEL_ANY, 0, true, NULL );
 	}
-	gameLocal.PlayEffect( spawnArgs, "fx_break", center, normal.ToMat3( ), false, vec3_origin, true );
+	if ( *spawnArgs.GetString( "mtr_glass" ) ) {
+		SendShards( point, direction, radius );
+	} else {
+		gameLocal.PlayEffect( spawnArgs, "fx_break", center, normal.ToMat3( ), false, vec3_origin, true );
+	}
 	const bool		academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const qhandle_t portal =
 		gameLocal.isMultiplayer ? 0 : gameRenderWorld->FindPortal( GetPhysics( )->GetAbsBounds( ) );

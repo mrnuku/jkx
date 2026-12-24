@@ -80,6 +80,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
 #include "jkx/weapon/Disruptor.inl"
+#include "jkx/weapon/DisruptorSmoke.inl"
 #include "jkx/jk3mp/SiegeAdmission.inl"
 #include "jkx/jk3mp/Concussion.h"
 #include "ai/AI_Manager.h"
@@ -13834,6 +13835,10 @@ if ( !liquidTracer && !line ) {
 					goto hitScanDone;
 				}
 				skipImpact = scoped && target == jkx::disruptorTarget_t::MOVER && !ent->fl.takedamage;
+			}
+			if ( scoped && jkx::DisruptorSmokeHit( variant, target, ent->fl.takedamage ) &&
+				 ( ent->IsType( idActor::Type ) ? drawActorImpacts : drawShotEffects ) ) {
+				jkxDisruptorSmoke::Emit( collisionPoint, tr.c.normal );
 			}
 			// Concussion passes HL_NONE to Jedi_DodgeEvasion, which always
 			// rejects that hit location. There is no disruptor block attempt.

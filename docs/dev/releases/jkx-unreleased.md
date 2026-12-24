@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Rockets and DEMP2 pulses briefly light your view. Reduced flashing softens these bursts. Refresh weapon assets for the disruptor smoke trail and expanding thermal shockwaves, and reconvert maps for individual glass shards.
+
 - Academy jet and flamethrower effects resume their firing rhythm after loading a save. Stopped effects release their attachments sooner. Reconvert supported scenes to pick up lights that follow moving platforms.
 
 - Hear laser impacts and Seeker shots at their original positions. Thrown sabers keep spinning longer on distant Outcast multiplayer returns. Reconvert scenes to pick up corrected ambient banks and droid motors.

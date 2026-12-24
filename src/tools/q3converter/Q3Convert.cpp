@@ -12173,8 +12173,46 @@ static bool ExportSiegeIcon( assetSet_t &assets, const char *scene, mapScriptRun
 	return true;
 }
 
+// CG_DoGlassQuad supplies its own UVs and fading vertex alpha. Keep the
+// declaration scene-owned while sharing the verified image across both games.
+static bool ExportGlassMaterial( assetSet_t &assets, const char *scene, idStr &material, uint64_t &work,
+								 uint64_t &output, idStrList &owned ) {
+	const char		*source = "gfx/misc/test_crackle.tga";
+	assetReference_t image;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, image ) || !assets.Read( image, bytes, 4u * 1024u * 1024u ) ||
+		 assets.Diagnostic( ).references > work ) {
+		common->Warning( "jkxQ3Convert: missing glass image %s", source );
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	idStr path;
+	if ( !SharedSource( source, bytes, "image", path ) ) {
+		path = outputNamespace.Assets( "textures" ) + source;
+	}
+	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
+	if ( static_cast<idFile *>( prior ) != NULL ) {
+		idList<byte> existing;
+		existing.SetNum( bytes.Num( ) );
+		if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
+			 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: conflicting glass image %s", path.c_str( ) );
+			return false;
+		}
+	} else if ( !PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+		return false;
+	}
+	const idStr stem = idStr( scene ) + "_glass_shard";
+	material		 = outputNamespace.Assets( "textures" ) + stem;
+	const idStr shader =
+		material + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend blend\nvertexColor\nmap " + path + "\n}\n}\n";
+	return PublishSceneMedia( outputNamespace.Assets( "materials" ) + stem + ".mtr", shader.c_str( ), shader.Length( ),
+							  output, owned );
+}
+
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	idStr  glassMaterial;
 	bool tankMedia	  = false;
 	bool checkedMines = false;
 	bool mineAssets	  = false;
@@ -12182,6 +12220,14 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 	bool   radar = false;
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		mapScriptRunner_t &runner = campaign.entries[ i ];
+		if ( runner.breakableGlass ) {
+			if ( ( glassMaterial.IsEmpty( ) &&
+				   !ExportGlassMaterial( assets, scene, glassMaterial, work, output, owned ) ) ||
+				 glassMaterial.Length( ) >= int( sizeof( runner.glassMaterial ) ) ) {
+				return false;
+			}
+			idStr::Copynz( runner.glassMaterial, glassMaterial, sizeof( runner.glassMaterial ) );
+		}
 		if ( runner.siegeItem && !radar ) {
 			if ( !ExportSiegeRadar( assets, scene, work, output, owned ) ) {
 				return false;
@@ -27396,7 +27442,9 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 	common->Warning( "jkxQ3Convert: player DEMP2 export failed" );
 }
 
-static bool PublishThermalDefinition( ) {
+#include "Q3Thermal.inl"
+
+static bool PublishThermalDefinition( assetSet_t &assets ) {
 	const char decls[] =
 		"model thermal_world_model\n{\nmesh models/jk2/thermal_world.md5mesh\n}\n"
 		"entityDef player_kyle_thermal\n{\n\"inherit\" \"player_kyle_demp2\"\n"
@@ -27440,7 +27488,8 @@ static bool PublishThermalDefinition( ) {
 		"entityDef thermal_direct\n{\n\"inherit\" \"thermal_damage\"\n\"damage\" \"100\"\n}\nentityDef "
 		"thermal_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
 		"\"90\"\n\"radius\" \"128\"\n\"noDifficultyScale\" \"1\"\n}\n";
-	return PublishGeneratedFile( "def/player_thermal.def", decls, sizeof( decls ) - 1 );
+	idStr text = decls;
+	return ThermalShockwave( assets, text ) && PublishGeneratedFile( "def/player_thermal.def", text, text.Length( ) );
 }
 
 static void ExportJK2PlayerThermal( const char *base ) {
@@ -27555,7 +27604,7 @@ static void ExportJK2PlayerThermal( const char *base ) {
 			owned.Append( textPaths[ i ] );
 		}
 	}
-	if ( success && PublishThermalDefinition( ) ) {
+	if ( success && PublishThermalDefinition( assets ) ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 player thermal detonator bundle\n" );
 		return;
 	}
@@ -27585,6 +27634,7 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 								 "textures/jk2/disruptor_beam.jpg",
 								 "textures/jk2/disruptor_impact.jpg",
 								 "textures/jk2/disruptor_flash.jpg",
+								 "textures/jk2/disruptor_smoke.jpg",
 								 "textures/jk2/disruptor_icon.tga" };
 	for ( const idStr &path : outputs ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
@@ -27612,6 +27662,7 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 	};
 
 	const disruptorImage_t images[] = { { "gfx/effects/sabers/orange_line.jpg", "beam", "jpg" },
+										{ "gfx/effects/smoketrail.jpg", "smoke", "jpg" },
 										{ "gfx/effects/whiteflare.jpg", "impact", "jpg" },
 										{ "gfx/effects/bryarfrontflash.jpg", "flash", "jpg" },
 										{ "gfx/hud/w_icon_disruptor.tga", "icon", "tga" } };
@@ -27627,7 +27678,13 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 				  PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) );
 		if ( success ) {
 			owned.Append( path );
-			if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
+			if ( !idStr::Cmp( image.name, "smoke" ) ) {
+				// Both gfx2.shader definitions stretch and scroll two additive passes.
+				materials += va( "jkx/disruptor/smoke\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								 "{\nblend add\nmap %s\nvertexColor\nscale 1, 0.7\nscroll 0, time * -0.2\n}\n"
+								 "{\nblend add\nmap %s\nvertexColor\nscale 1, 0.3\nscroll 0, time * -0.3\n}\n}\n",
+								 path.c_str( ), path.c_str( ) );
+			} else if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
 				materials += va( "jkx/disruptor/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
 								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
 								 image.name, path.c_str( ) );
@@ -27687,6 +27744,7 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 		"model disruptor_world_model\n{\nmesh models/jk2/disruptor_world.md5mesh\n}\n"
 		"entityDef player_kyle_disruptor\n{\n\"inherit\" \"player_kyle_bowcaster\"\n"
 		"\"def_weapon3\" \"weapon_disruptor\"\n}\n"
+		"entityDef disruptor_smoke\n{\n\"spawnclass\" \"jkxDisruptorSmoke\"\n}\n"
 		"entityDef disruptor_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
 		"entityDef weapon_disruptor\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"jkxWeaponDisruptor\"\n"
 		"\"disruptor\" \"1\"\n\"power_cell_ammo\" \"1\"\n"
@@ -28974,7 +29032,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "jk2-player-thermal" ) &&
 		 !idStr::Icmp( args.Argv( 3 ), "--definition-only" ) ) {
-		if ( !PublishThermalDefinition( ) ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !PublishThermalDefinition( assets ) ) {
 			common->Warning( "jkxQ3Convert: thermal definition refresh failed" );
 		}
 		return;

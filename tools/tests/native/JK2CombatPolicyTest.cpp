@@ -5705,6 +5705,10 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H7SoundTest.inl"
 #include "H8LifetimeTest.inl"
 #include "H8LoopTest.inl"
+#include "H9FlashTest.inl"
+#include "H9CylinderTest.inl"
+#include "H9BezierTest.inl"
+#include "H9GlassTest.inl"
 static_assert( jkx::RoffClientCues( false, true, false ) );
 static_assert( jkx::RoffClientCues( false, false, false ) );
 static_assert( jkx::RoffClientCues( true, true, false ) );
