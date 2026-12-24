@@ -207,6 +207,10 @@ private:
 	float				dvScale;
 // RAVEN END
 
+	// Transient impact feedback is independent of firing recoil.
+	int					damageKickStart = -1;
+	float				damagePitch		= 0;
+	float				damageRoll		= 0;
 	int					kickFinishTime;		// view kick will be stopped at this time
 	idAngles			kickAngles;			
 

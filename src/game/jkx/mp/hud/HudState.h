@@ -8,6 +8,8 @@ public:
 	int	 energy;
 	int	 style;
 	float ammoTimerHeight;
+	int	  jetpackFuel;
+	int	  cloakFuel;
 	bool speed;
 	bool grip;
 	bool lightning;

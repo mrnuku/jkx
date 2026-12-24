@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Classic HUD meters now show low armor, ammo gains and Academy equipment fuel. Refresh both titles’ HUD assets for the Outcast shield tick and Academy Force warning sound. In multiplayer, use `cg_crosshairHealth 1` to color the reticle by your health and shields.
+
 - Refresh Classic HUD assets to use the original Jedi Knight menu positions and fonts. Classic also supports scrolling campaign text and rotating multiplayer flag icons. Use `cg_draw2D` for the overlay and `cg_drawStatus` for the meters.
 
 - Legacy AT-ST legs turn independently of the guns. Multiplayer sentries track their targets between updates. Refresh Academy vehicle profiles and actors for mounted weapon flashes, exhaust, damage effects and X-wing droids.

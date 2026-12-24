@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "ClassicHud.h"
 #include "HudState.h"
+#include "Health.h"
 #include "Disconnect.h"
 #include "../ScoreRows.h"
 #include "../../jk2mp/Warmup.h"
@@ -15,6 +16,9 @@
 #include "../../jk3mp/ai/ArenaTurretHead.h"
 #include "../../jk3mp/vehicle/EWeb.h"
 #include "../../jk3mp/vehicle/EWebPolicy.h"
+#include "../../jk3mp/hud/Gauges.h"
+#include "../../vehicle/Mount.h"
+#include "../../hud/ClassicHud.h"
 #include "../../ai/NPC.h"
 #include "../../jk3mp/Siege.h"
 #include "../ForceMenu.h"
@@ -45,6 +49,11 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 
 #include "CenterPrint.inl"
 #include "ArenaFont.inl"
+
+idVec4 jkxClassicMatchHud::ColorForHealth( int health, int armor ) {
+	const int count = jkx::EffectiveHealthMP( health, armor );
+	return idVec4( health > 0 ? 1.f : 0.f, jkx::HealthGreenMP( count ), jkx::HealthBlueMP( count ), 1 );
+}
 
 void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size,
 							   bool alignRight, bool alignLeft, bool smallFont ) {
@@ -103,6 +112,9 @@ static int HealthBarTeam( const idPlayer &player ) {
 
 static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) {
 	owner = target.spawnArgs.GetInt( "teamowner" );
+	if ( target.IsType( jkxMount::Type ) && target.spawnArgs.GetInt( "showhealth" ) ) {
+		return jkx::ScaleNetHealthJK3MP( target.health, static_cast<const jkxMount &>( target ).MaxHealth( ) );
+	}
 	if ( target.IsType( jkxSiegeItem::Type ) && target.spawnArgs.GetBool( "showhealth" ) ) {
 		return jkx::ScaleNetHealthJK3MP( target.health, target.spawnArgs.GetInt( "health" ) );
 	}
@@ -171,16 +183,26 @@ void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &ta
 		return;
 	}
 	const float x = screen.x - 25;
-	const float y = screen.y + height * 0.5f + 8;
-	if ( target.IsType( jkxMultiplayerPlayer::Type ) ) {
+	float			y		= screen.y + height * 0.5f + 8;
+	const idEntity *subject = &target;
+	if ( target.IsType( jkxMount::Type ) ) {
+		const jkxMount &mount = static_cast<const jkxMount &>( target );
+		const idActor  *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
+		if ( pilot && mount.OwnsSeatMP( *pilot ) ) {
+			subject = pilot;
+		}
+	}
+	if ( subject->IsType( jkxMultiplayerPlayer::Type ) && jkx::SiegeJK3MP( ) ) {
 		const jkxMultiplayerPlayer &viewer = static_cast<const jkxMultiplayerPlayer &>( view );
 		float						health;
 		float						ammo;
-		if ( viewer.SiegeBarsJK3MP( static_cast<const jkxMultiplayerPlayer &>( target ), health, ammo ) ) {
+		if ( viewer.SiegeBarsJK3MP( static_cast<const jkxMultiplayerPlayer &>( *subject ), health, ammo ) ) {
 			DrawCrosshairBarJK3MP( x, y, health, 1 );
 			DrawCrosshairBarJK3MP( x, y + 7, ammo, 0 );
 		}
-		return;
+		// CG_DrawCrosshair reserves the two player rows even when the
+		// viewer lacks the class flag to inspect that pilot's stats.
+		y += 20;
 	}
 	int			owner;
 	const float fill = jkx::HealthBarWidthJK3MP( TargetHealth( target, owner ) );
@@ -189,6 +211,8 @@ void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &ta
 							   jkx::HealthBarSideJK3MP( gameLocal.IsTeamGame( ), owner, HealthBarTeam( view ) ) );
 	}
 }
+
+#include "../../jk3mp/hud/Gauges.inl"
 
 static void DrawGenericTimerBar( float height ) {
 	// Released Academy anchors the 10 by 50 bar above the right meter.
@@ -208,6 +232,17 @@ static void DrawGenericTimerBar( float height ) {
 	renderSystem->SetColor( colorWhite );
 }
 
+void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
+	const jkxHudState snapshot( view );
+	if ( snapshot.ammoTimerHeight > 0 && !view.FallingToDeath( ) ) {
+		DrawGenericTimerBar( snapshot.ammoTimerHeight );
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.isNewFrame && gameLocal.framenum % 30 == 0 ) {
+			gameLocal.Printf( "JKX_AMMO_TIMER slot=%d time=%d height=%.2f\n", view.entityNumber, gameLocal.time,
+							  snapshot.ammoTimerHeight );
+		}
+	}
+}
+
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
 	if ( !local ) {
@@ -221,19 +256,16 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	if ( academy && !local->scoreBoardOpen && view.health > 0 ) {
 		DrawSiegeHUDItemJK3MP( view );
 	}
-	if ( ( trace || academy ) && view.IsType( jkxMultiplayerPlayer::Type ) ) {
+	if ( ( trace || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
+		 view.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxHudState snapshot( static_cast<const jkxMultiplayerPlayer &>( view ) );
 		if ( trace ) {
 			gameLocal.Printf( "JKX_MP_HUD local=%d view=%d hp=%d force=%d style=%d clock=%s\n", local->entityNumber,
 							  view.entityNumber, view.health, snapshot.energy, snapshot.style,
 							  hud.GetStateString( "oq4_clock" ) );
 		}
-		if ( academy && snapshot.ammoTimerHeight > 0 ) {
-			DrawGenericTimerBar( snapshot.ammoTimerHeight );
-			if ( trace ) {
-				gameLocal.Printf( "JKX_AMMO_TIMER slot=%d time=%d height=%.2f\n", local->entityNumber, gameLocal.time,
-								  snapshot.ammoTimerHeight );
-			}
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && view.health > 0 && !view.spectating ) {
+			DrawEquipmentGaugesJK3MP( static_cast<const jkxMultiplayerPlayer &>( view ), snapshot );
 		}
 	}
 	const idVec4 gold( 1, .79f, .24f, 1 );
@@ -269,8 +301,9 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 					}
 					location.Insert( "   ", 0 );
 				}
-				Text( va( "%s%s   %d / %d", name.c_str( ), location.c_str( ), health, armor ), 532,
-					  106 + radarHeight + 16 * i, 192, health > 0 ? cyan : colorRed );
+				const int y = 106 + radarHeight + 16 * i;
+				Text( va( "%s%s", name.c_str( ), location.c_str( ) ), 436, y, 122, colorWhite, 1, false, true );
+				Text( va( "%3d %3d", health, armor ), 628, y, 68, ColorForHealth( health, armor ), 1, true );
 			}
 		}
 		for ( int i = 0; i < 2; i++ ) {

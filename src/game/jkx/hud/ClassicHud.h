@@ -55,6 +55,8 @@ public:
 								const idEntity *boss = NULL );
 	static void DrawPanelTurret( const idEntity &panel );
 	static void DrawVehicleHud( const idPlayer &player, const jkxMount &mount );
+	static void VehicleTics( int x, int y, int count, float fraction, const char *material,
+							 const idVec4 &color = colorWhite );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
 	static const char *WeaponHudIcon( const idDict &definition, bool empty = false );
 	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,

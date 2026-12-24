@@ -214,23 +214,36 @@ inline void PresentSight( idActor &viewer, renderView_t &view, int rank, idList<
 	}
 }
 
-inline void DrawSightHealthJK3SP( idPlayer &viewer ) {
-	const renderView_t *view = viewer.GetRenderView( );
-	if ( !view || &viewer != gameLocal.GetLocalPlayer( ) || gameLocal.inCinematic || viewer.IsHidden( ) ||
-		 g_perfTest_weaponNoFX.GetBool( ) || ActiveRank( viewer, campaignPower_t::Sight ) <= 2 ) {
+inline void DrawSightHealthJK3SP( idPlayer &viewer, const renderView_t *view, bool debug ) {
+	const int rank = ActiveRank( viewer, campaignPower_t::Sight );
+	if ( !view || &viewer != gameLocal.GetLocalPlayer( ) || gameLocal.inCinematic || g_perfTest_weaponNoFX.GetBool( ) ||
+		 ( !debug && rank <= 2 ) ) {
 		return;
 	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
 	const idMaterial *white = declManager->FindMaterial( "_white" );
 	int				  count = 0;
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent && count < 32; ent = ent->spawnNode.Next( ) ) {
-		bool blue;
-		if ( ent->health <= 0 || !SightSubjectJK3SP( viewer, *view, *ent, 3, blue ) ) {
+		if ( !ent->IsType( idActor::Type ) || ent->health <= 0 ) {
+			continue;
+		}
+		// CG_Player adds debug subjects independently of the Sight shell.
+		// Blue key carriers remain eligible for the debug display.
+		bool blue = false;
+		if ( debug ) {
+			if ( ent->IsHidden( ) || !ent->GetRenderEntity( )->hModel ||
+				 ( ent == &viewer && view->viewID == viewer.entityNumber + 1 ) ) {
+				continue;
+			}
+		} else if ( !SightSubjectJK3SP( viewer, *view, *ent, rank, blue ) ) {
 			continue;
 		}
 		const int maximum = ent->spawnArgs.GetInt( "max_health", ent->spawnArgs.GetString( "health" ) );
 		idVec3	  point	  = ent->GetPhysics( )->GetOrigin( );
 		point.z += ent->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
-		if ( !SightHealthJK3SP( 3, blue, ent->health, maximum, ( point - viewer.GetEyePosition( ) ).LengthSqr( ) ) ) {
+		if ( !SightHealthJK3SP( debug ? 3 : rank, blue, ent->health, maximum,
+								( point - viewer.GetEyePosition( ) ).LengthSqr( ) ) ) {
 			continue;
 		}
 		++count;
@@ -257,6 +270,7 @@ inline void DrawSightHealthJK3SP( idPlayer &viewer ) {
 		}
 	}
 	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
 inline forceGlowSource_t CampaignForceGlow( idActor &actor ) {

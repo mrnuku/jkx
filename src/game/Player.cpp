@@ -6363,8 +6363,8 @@ idPlayer::DrawHUD
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	const rvVehicle *ride		  = vehicleController.GetVehicle( );
 	const bool		 classicMount = ride && ride->IsType( jkxMount::Type ) && jkxClassicHud::ClassicHudActive( );
-	if ( classicMount ) {
-		_hud = hud;
+	if ( classicMount || ( ride && ride->IsType( jkxEmplaced::Type ) && jkxClassicHud::ClassicHudActive( ) ) ) {
+		_hud = hud ? hud : _hud;
 	}
 	if ( objectiveSystem && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		objectiveSystem->SetStateString( "selector_weapon_name", "" );
@@ -6537,7 +6537,12 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		if ( !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
 			const rvVehicle *mounted = vehicleController.GetVehicle( );
 			const bool jk2Emplaced	 = IsJK2ForceWorld( ) && mounted != NULL && mounted->IsType( jkxEmplaced::Type );
-			if ( classicMount ) {
+			if ( classicMount && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+				if ( !jkxClassicHud::HideStatus( *this ) &&
+					 jkxClassicMatchHud::DrawVehicleHudMP( *this, *static_cast<const jkxMount *>( mounted ) ) ) {
+					jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false, NULL );
+				}
+			} else if ( classicMount ) {
 				if ( !mounted->spawnArgs.GetBool( "legacy_walker" ) ) {
 					jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false,
 												   bossEnemy.GetEntity( ) );
@@ -6693,9 +6698,6 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		// Project against the actual presentation camera, after the scene and
 		// below HUD panels and wheels. DrawHUD owns cinematic/GUI/vehicle gates.
 		gameLocal.mpGame.objectiveMarkers.Draw( this, _hud, GetRenderView() );
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
-			jkx::DrawSightHealthJK3SP( *this );
-		}
 
 		if ( focusBrackets ) {
 			if ( vrSystem != NULL && vrSystem->IsActive() ) {

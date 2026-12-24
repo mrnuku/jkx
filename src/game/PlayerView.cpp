@@ -15,12 +15,14 @@
 #include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/sp/camera/Motion.h"
 #include "jkx/sp/camera/Display.inl"
+#include "jkx/weapon/ForcePresentation.h"
 #include "jkx/force/Speed.h"
 #include "jkx/force/Powers.h"
 #include "jkx/gamesys/ViewOverlay.h"
 #include "jkx/mp/Player.h"
 #include "jkx/jk3mp/entity/ShakePolicy.h"
 #include "jkx/gamesys/ViewFeedback.h"
+#include "jkx/gamesys/DamageView.h"
 #include "jkx/gamesys/EffectFlash.inl"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
@@ -35,6 +37,9 @@
 #if defined(_XENON) && (defined(_PROFILE) || defined(_DEBUG))
 #include "../sys/xenon/ProfilingSupport.h"
 #endif
+
+static idCVar cg_debugHealthBars( "cg_debugHealthBars", "0", CVAR_GAME | CVAR_CHEAT | CVAR_INTEGER,
+								  "Show health bars on nearby Academy campaign actors" );
 
 void idPlayerView::ShowSecretNotice( ) {
 	if ( jkx::CenterPrintSP( "#str_981153" ) ) {
@@ -269,6 +274,7 @@ void idPlayerView::Restore( idRestoreGame *savefile ) {
 
 	savefile->ReadFloat( dvScale );
 
+	damageKickStart = -1;
 	savefile->ReadInt( kickFinishTime );
 	savefile->ReadAngles( kickAngles );			
 
@@ -347,6 +353,7 @@ void idPlayerView::ClearEffects() {
 	dvFinishTime = ( gameLocal.time - 99999 );
 	tvFinishTime = ( gameLocal.time - 99999 );
 	tvStartTime = ( gameLocal.time - 99999 );
+	damageKickStart = -1;
 	kickFinishTime = ( gameLocal.time - 99999 );
 	shakeFinishTime = gameLocal.time;
 	if ( player != NULL ) {
@@ -399,6 +406,16 @@ void idPlayerView::DamageImpulse( idVec3 localKickDir, const idDict *damageDef, 
 		damageDef->GetFloat ( "tv_scale", "1", tvScale );
 	}
 
+	const bool jediHit = player && player->GetGameTitle( ) != jkx::TITLE_UNSET;
+	if ( jediHit && damage > 0 ) {
+		// CG_DamageFeedback points back toward the attacker. Q4 provides
+		// the incoming vector in view space and zero for a centered hit.
+		const float kick = jkx::DamageKick( player->health, damage );
+		damageKickStart	 = gameLocal.time;
+		damagePitch		 = localKickDir == vec3_zero ? -kick : kick * localKickDir.x;
+		damageRoll		 = -kick * localKickDir.y;
+	}
+
 	if ( lastDamageTime > 0.0f && SEC2MS( lastDamageTime ) + IMPULSE_DELAY > gameLocal.time ) {
 		// keep shotgun from obliterating the view
 		return;
@@ -422,7 +439,7 @@ void idPlayerView::DamageImpulse( idVec3 localKickDir, const idDict *damageDef, 
 	float		modifier = idMath::ClampFloat( 0.0f, inverseModifier, damage / 100.0f * inverseModifier ) + modifierScale;
 	float	kickTime = damageDef->GetFloat( "kick_time" );
 
-	if ( kickTime ) {
+	if ( !jediHit && kickTime ) {
 		kickFinishTime = gameLocal.time + g_kickTime.GetFloat() * kickTime;
 
 		// forward / back kick will pitch view
@@ -445,8 +462,7 @@ void idPlayerView::DamageImpulse( idVec3 localKickDir, const idDict *damageDef, 
 		if ( modifier < kickAmplitude ) {
 			modifier = kickAmplitude;
 		}
-	}
-	else {
+	} else {
 		kickTime = 500;
 	}
 
@@ -741,6 +757,11 @@ idAngles idPlayerView::AngleOffset() const {
 			}
 		}
 	}
+	if ( damageKickStart >= 0 && !pm_thirdPerson.GetBool( ) ) {
+		const float ratio = jkx::DamageDeflection( gameLocal.time - damageKickStart );
+		ang.pitch += ratio * damagePitch;
+		ang.roll += ratio * damageRoll;
+	}
 	if ( gameLocal.isMultiplayer && player && player->GetGameTitle( ) == jkx::GAME_JK3 &&
 		 player->IsType( jkxMultiplayerPlayer::Type ) && player->IsLocalClient( ) && !pm_thirdPerson.GetBool( ) ) {
 		ang.pitch += static_cast<const jkxMultiplayerPlayer *>( player )->viewRecoil.Pitch( gameLocal.time );
@@ -1008,6 +1029,10 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	if ( firstPersonEffects || thirdPersonHud ) {
 		if ( !gameLocal.isMultiplayer ) {
 			renderSystem->SetUseUIViewportFor2D( true );
+		}
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP && !hide2D && !gameLocal.inCinematic &&
+			 !gameLocal.GetCamera( ) && !player->GetPrivateCameraView( ) && g_showHud.GetBool( ) ) {
+			jkx::DrawSightHealthJK3SP( *player, view, cg_debugHealthBars.GetInteger( ) != 0 );
 		}
 		player->DrawHUD( hud );
 
