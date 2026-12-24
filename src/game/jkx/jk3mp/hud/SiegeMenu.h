@@ -1,6 +1,26 @@
 #pragma once
 
 namespace jkx {
+// Item_TextScroll_MaxScroll leaves one line of context on the last page.
+// siege_class.menu uses an 85-unit viewport and a 13-unit line height.
+constexpr int siegeDescriptionRows = 85 / 13;
+
+constexpr int SiegeScrollLimitJK3MP( int lines ) {
+	return lines < siegeDescriptionRows ? 0 : lines - siegeDescriptionRows + 1;
+}
+
+constexpr int SiegeScrollPositionJK3MP( int first, int limit ) {
+	return first < 0 ? 0 : first > limit ? limit : first;
+}
+
+constexpr bool SiegeScrollHitJK3MP( int x, int y ) {
+	return x >= 327 && x < 627 && y >= 356 && y < 441;
+}
+
+constexpr int SiegeThumbJK3MP( int first, int limit ) {
+	return 373 + ( limit > 0 ? 35 * first / limit : 0 );
+}
+
 constexpr int SiegeFooterJK3MP( int x, int y ) {
 	return y >= 460 && y < 486 ? ( x >= 325 && x < 475 ? 1 : x >= 480 && x < 630 ? 2 : 0 ) : 0;
 }

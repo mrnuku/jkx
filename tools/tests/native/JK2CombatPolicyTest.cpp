@@ -5751,6 +5751,10 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H21TeamTest.inl"
 #include "H22ArenaTest.inl"
 #include "H22CampaignTest.inl"
+#include "H23ArenaTest.inl"
+#include "H23CampaignTest.inl"
+#include "H23PreviewTest.inl"
+#include "H23ScrollTest.inl"
 #include "src/game/jkx/sp/Credits.h"
 
 static_assert( jkx::CreditAlpha( 500 ) == .5f );

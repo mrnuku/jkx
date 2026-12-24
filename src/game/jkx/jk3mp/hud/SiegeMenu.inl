@@ -7,6 +7,80 @@ static int siegePageClass;
 static int siegePageGoal;
 static int siegeGoalSide;
 static int siegePageSlot;
+static int	siegeFirstLine;
+static int	siegeScrollLimit;
+static bool siegeDragging;
+
+static void ResetSiegeScrollJK3MP( ) {
+	siegeFirstLine	 = 0;
+	siegeScrollLimit = 0;
+	siegeDragging	 = false;
+}
+
+static void DragSiegeThumbJK3MP( ) {
+	// Keep the thumb centered under the cursor, including outside the track.
+	const int offset = idMath::ClampInt( 0, 35, voiceMouseY - 381 );
+	siegeFirstLine	 = offset * siegeScrollLimit / 35;
+}
+
+static bool SiegeScrollKeyJK3MP( int key, bool control ) {
+	if ( !voicePointer || !jkx::SiegeScrollHitJK3MP( voiceMouseX, voiceMouseY ) ) {
+		return false;
+	}
+	int first = siegeFirstLine;
+	switch ( key ) {
+		case K_UPARROW:
+		case K_KP_UPARROW:
+			--first;
+			break;
+		case K_DOWNARROW:
+		case K_KP_DOWNARROW:
+			++first;
+			break;
+		case K_MWHEELUP:
+		case K_MWHEELDOWN:
+			first += ( key == K_MWHEELUP ? -1 : 1 ) * ( control ? 5 : 1 );
+			break;
+		case K_HOME:
+		case K_KP_HOME:
+			first = 0;
+			break;
+		case K_END:
+		case K_KP_END:
+			first = siegeScrollLimit;
+			break;
+		case K_PGUP:
+		case K_KP_PGUP:
+			first -= jkx::siegeDescriptionRows;
+			break;
+		case K_PGDN:
+		case K_KP_PGDN:
+			first += jkx::siegeDescriptionRows;
+			break;
+		case K_MOUSE1: {
+			if ( voiceMouseX < 610 || voiceMouseX >= 626 ) {
+				return true;
+			}
+			const int thumb = jkx::SiegeThumbJK3MP( first, siegeScrollLimit );
+			if ( voiceMouseY < 373 ) {
+				--first;
+			} else if ( voiceMouseY >= 424 ) {
+				++first;
+			} else if ( voiceMouseY < thumb ) {
+				first -= jkx::siegeDescriptionRows;
+			} else if ( voiceMouseY >= thumb + 16 ) {
+				first += jkx::siegeDescriptionRows;
+			} else {
+				siegeDragging = true;
+			}
+			break;
+		}
+		default:
+			return false;
+	}
+	siegeFirstLine = jkx::SiegeScrollPositionJK3MP( first, siegeScrollLimit );
+	return true;
+}
 
 static const idDict *SiegePageJK3MP( ) {
 	rvGameState *state = gameLocal.mpGame.GetGameState( );
@@ -38,6 +112,7 @@ static int SiegeMenuSlotJK3MP( const idDict &map, int side, int button, int afte
 }
 
 static void SelectSiegeSideJK3MP( const idDict &map, int side ) {
+	ResetSiegeScrollJK3MP( );
 	siegePageSide  = side;
 	siegeGoalSide  = side;
 	siegePageGoal  = 1;
@@ -77,14 +152,17 @@ static void Cmd_OpenSiegeMenuJK3MP( const idCmdArgs &args ) {
 	}
 }
 
-static void SiegeInputJK3MP( int key ) {
+static void SiegeInputJK3MP( int key, bool control ) {
 	const idDict *menu = SiegePageJK3MP( );
 	if ( !menu || key == K_ESCAPE || key == K_MOUSE2 || key == K_JOY4 || key == K_BACKSPACE ) {
 		CloseVoiceJK3MP( );
 		return;
 	}
 	const idDict &map	 = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
-	int			  button = -1;
+	if ( SiegeScrollKeyJK3MP( key, control ) ) {
+		return;
+	}
+	int button = -1;
 	if ( key == K_MOUSE1 ) {
 		const int x			 = voiceMouseX;
 		const int y			 = voiceMouseY;
@@ -141,6 +219,7 @@ static void SiegeInputJK3MP( int key ) {
 		const int slot = SiegeMenuSlotJK3MP( map, siegePageSide, button, button == siegePageClass ? siegePageSlot : 0 );
 		if ( slot ) {
 			ArenaMenuSoundMP( key == K_MOUSE1 ? "button1" : "menuroam" );
+			ResetSiegeScrollJK3MP( );
 			siegePageClass = button;
 			siegePageSlot  = slot;
 		}
@@ -190,6 +269,60 @@ static void SiegeDescriptionJK3MP( const char *token, float x, float y, float wi
 		start = end + 1;
 		y += 15;
 	}
+}
+
+// siege_class.menu reserves a 16-unit scrollbar plus ten units of padding.
+// Prefer a word boundary. When a single localized word fills the entire
+// box, retain the last whole character instead of slicing a UTF-8 sequence.
+static void SiegeClassDescriptionJK3MP( const char *token ) {
+	const idStr text  = *token ? common->GetLocalizedString( token ) : "";
+	const int	width = 300 - 16 - 10;
+	int			count = 0;
+	int			shown = 0;
+	for ( int start = 0; start < text.Length( ) && count < 256; ) {
+		if ( text[ start ] == ' ' || text[ start ] == '\r' ) {
+			++start;
+			continue;
+		}
+		int end = start;
+		while ( end < text.Length( ) && text[ end ] != '\n' ) {
+			int next = end + 1;
+			while ( next < text.Length( ) && text[ next ] != ' ' && text[ next ] != '\n' ) {
+				++next;
+			}
+			if ( jkxClassicMatchHud::TextWidth( text.Mid( start, next - start ), 1 ) > width ) {
+				if ( end == start ) {
+					while ( end < next ) {
+						int letter = end + 1;
+						while ( letter < next && ( text[ letter ] & 0xc0 ) == 0x80 ) {
+							++letter;
+						}
+						if ( end > start &&
+							 jkxClassicMatchHud::TextWidth( text.Mid( start, letter - start ), 1 ) > width ) {
+							break;
+						}
+						end = letter;
+					}
+				}
+				break;
+			}
+			end = next;
+		}
+		if ( count >= siegeFirstLine && shown < jkx::siegeDescriptionRows ) {
+			jkxClassicMatchHud::Text( text.Mid( start, end - start ), 332, 363 + 13 * shown, width, colorWhite, 1,
+									  false, true );
+			++shown;
+		}
+		++count;
+		start = end + ( end < text.Length( ) && text[ end ] == '\n' ? 1 : 0 );
+	}
+	siegeScrollLimit = jkx::SiegeScrollLimitJK3MP( count );
+	siegeFirstLine	 = jkx::SiegeScrollPositionJK3MP( siegeFirstLine, siegeScrollLimit );
+	SiegePictureJK3MP( "jk3/saber_menu/scrollbar_arrow_up_a", 610, 357, 16, 16, colorWhite );
+	SiegePictureJK3MP( "jk3/saber_menu/scrollbar", 610, 372, 16, 54, colorWhite );
+	SiegePictureJK3MP( "jk3/saber_menu/scrollbar_arrow_dwn_a", 610, 424, 16, 16, colorWhite );
+	SiegePictureJK3MP( "jk3/saber_menu/scrollbar_thumb", 610, jkx::SiegeThumbJK3MP( siegeFirstLine, siegeScrollLimit ),
+					   16, 16, colorWhite );
 }
 
 static void DrawSiegePageJK3MP( const idDict &menu ) {
@@ -291,7 +424,7 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 					va( "%s %s", common->GetLocalizedString( va( "#str_%d", 91206900 + stat ) ), value ),
 					377 + 104 * stat, 240, 100, blue, 1 );
 			}
-			SiegeDescriptionJK3MP( menu.GetString( key + "desc" ), 327, 363, 300, 6 );
+			SiegeClassDescriptionJK3MP( menu.GetString( key + "desc" ) );
 		}
 	}
 	const int footer = voicePointer ? jkx::SiegeFooterJK3MP( voiceMouseX, voiceMouseY ) : 0;

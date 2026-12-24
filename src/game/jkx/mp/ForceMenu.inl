@@ -94,6 +94,9 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( !idStr::Icmp( action, "release" ) ) {
+		return;
+	}
 	const bool move		 = !idStr::Icmp( action, "move" );
 	const bool click	 = !idStr::Icmp( action, "click" );
 	const bool secondary = !idStr::Icmp( action, "secondary" );
@@ -128,10 +131,11 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		forceMenu.Request( request );
 		cvarSystem->SetCVarString( "forcepowers", request );
 		jkx::CloseForceMenuMP( );
-	} else if ( !idStr::Icmp( action, "up" ) ) {
+	} else if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "wheelup" ) ) {
 		forceMenu.Move( -1 );
 		ArenaMenuSoundMP( "menuroam" );
-	} else if ( !idStr::Icmp( action, "down" ) ) {
+	} else if ( !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "tab" ) ||
+				!idStr::Icmp( action, "wheeldown" ) ) {
 		forceMenu.Move( 1 );
 		ArenaMenuSoundMP( "menuroam" );
 	} else if ( secondary || !idStr::Icmp( action, "left" ) ) {

@@ -183,6 +183,8 @@
 
 ## Academy saber selection
 
+- Choose saber types and colors directly in Classic. In multiplayer, scroll the two hilt lists independently without losing your current selection. Siege class descriptions now scroll, too.
+
 - Type `saberMenu` in the console to preview your lightsaber with the original Academy artwork. Use Up and Down to change rows, Left and Right to cycle choices, Enter on Continue to confirm, or Escape to cancel. Campaign upgrades control which saber types are available.
 
 ## Combat

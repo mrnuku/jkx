@@ -33,7 +33,7 @@ int ReadMenuHilt( const char *name, bool offhand, int available ) {
 
 // UI_GetSaberCvars edits a copy. Cancel just discards it on the next open.
 void saberMenu_t::Open( ) {
-	available = 0;
+	*this = saberMenu_t( );
 	for ( int i = 1; i < hiltCount; ++i ) {
 		if ( MenuHiltAllowed( i ) ) {
 			available |= 1 << i;
@@ -45,6 +45,8 @@ void saberMenu_t::Open( ) {
 					  : ReadMenuHilt( cvarSystem->GetCVarString( "saber2" ), true, available );
 	colors[ 0 ] = SaberColorMP( cvarSystem->GetCVarInteger( "color1" ), false, -1, false );
 	colors[ 1 ] = SaberColorMP( cvarSystem->GetCVarInteger( "color2" ), false, -1, false );
+	first[ 0 ]	= List( 1 ).Reveal( );
+	first[ 1 ]	= List( 2 ).Reveal( );
 }
 
 int saberMenu_t::Category( ) const {
@@ -87,6 +89,97 @@ const char *saberMenu_t::Hilt( int row, int offset ) const {
 	return index ? hiltNames[ index ] : nullptr;
 }
 
+saberListMP_t saberMenu_t::List( int row ) const {
+	if ( row != 1 && row != 2 ) {
+		return { 96, 120, 0, -1, 0 };
+	}
+	const bool	  dual	  = Category( ) == 4;
+	const int	  current = row == 1 ? primary : secondary;
+	saberListMP_t list	  = { dual ? 90 + ( row - 1 ) * 70 : 96, dual ? 55 : 120, 0, -1, first[ row - 1 ] };
+	if ( !current ) {
+		return list;
+	}
+	// UI_FeederCount groups the legal MP hilts by handedness, retaining
+	// their source order (including Kyle before the numbered single hilts).
+	for ( int i = 1; i < hiltCount; i++ ) {
+		if ( !( available & ( 1 << i ) ) || ( SaberPairStyleJK3MP( i, 0 ) == 7 ) != ( Category( ) == 5 ) ) {
+			continue;
+		}
+		if ( i == current ) {
+			list.selected = list.count;
+		}
+		list.count++;
+	}
+	return list;
+}
+
+void saberMenu_t::Scroll( int row, int delta ) {
+	if ( row == 1 || row == 2 ) {
+		const saberListMP_t list = List( row );
+		first[ row - 1 ]		 = list.Clamp( list.first + delta );
+	}
+}
+
+void saberMenu_t::Move( int dx, int dy ) {
+	pointer = true;
+	mouseX	= idMath::ClampInt( 0, 639, mouseX + idMath::ClampInt( -640, 640, dx ) );
+	mouseY	= idMath::ClampInt( 0, 479, mouseY + idMath::ClampInt( -480, 480, dy ) );
+	if ( dragging && dy ) {
+		first[ dragging - 1 ] = List( dragging ).Drag( mouseY );
+	}
+}
+
+int saberMenu_t::Hit( int &index ) const {
+	index = -1;
+	if ( mouseX >= 120 && mouseX < 280 && mouseY >= 112 && mouseY < 160 ) {
+		index = ( mouseY - 112 ) / 16;
+		return 0;
+	}
+	for ( int hand = 0; hand < ( Category( ) == 4 ? 2 : 1 ); ++hand ) {
+		index = SaberColorHitMP( hand, mouseX, mouseY );
+		if ( index >= 0 ) {
+			return 3 + hand;
+		}
+		const saberListMP_t list = List( hand + 1 );
+		if ( mouseX >= 305 && mouseX < 465 && mouseY >= list.top && mouseY < list.top + list.height ) {
+			index = mouseX < 448 ? list.Index( mouseY ) : -1;
+			return 1 + hand;
+		}
+	}
+	return mouseX >= 265 && mouseX < 375 && mouseY >= 400 && mouseY < 432 ? 5 : -1;
+}
+
+bool saberMenu_t::Select( int row, int index ) {
+	if ( index < 0 || ( !secondary && ( row == 2 || row == 4 ) ) ) {
+		return false;
+	}
+	if ( row == 0 && index < 3 ) {
+		// Even reselecting the same type runs the menu's hilt reset script.
+		primary	   = index == 2 ? 11 : 2;
+		secondary  = index == 1 ? 2 : 0;
+		first[ 0 ] = 0;
+		first[ 1 ] = 0;
+		return true;
+	}
+	if ( row == 1 || row == 2 ) {
+		const saberListMP_t list = List( row );
+		if ( list.selected < 0 || index >= list.count ) {
+			return false;
+		}
+		const int hilt = HiltIndex( row, index - list.selected, false );
+		if ( !hilt ) {
+			return false;
+		}
+		( row == 1 ? primary : secondary ) = hilt;
+		return true;
+	}
+	if ( ( row == 3 || row == 4 ) && index < 6 ) {
+		colors[ row - 3 ] = SaberSwatchMP( index );
+		return true;
+	}
+	return false;
+}
+
 const char *saberMenu_t::Value( int row ) const {
 	switch ( row ) {
 		case 0:
@@ -111,9 +204,7 @@ void saberMenu_t::Cycle( int row, int direction ) {
 	if ( row == 0 ) {
 		// ui/jamp/ingame_saber.menu resets the hilts on type changes.
 		const int type = Category( ) == 5 ? 2 : secondary ? 1 : 0;
-		const int next = ( type + step + 3 ) % 3;
-		primary		   = next == 2 ? 11 : 2;
-		secondary	   = next == 1 ? 2 : 0;
+		Select( row, ( type + step + 3 ) % 3 );
 	} else if ( row == 1 || row == 2 ) {
 		const int next = HiltIndex( row, step, true );
 		if ( next ) {
@@ -122,14 +213,13 @@ void saberMenu_t::Cycle( int row, int direction ) {
 			} else {
 				secondary = next;
 			}
+			first[ row - 1 ] = List( row ).Reveal( );
 		}
 	} else if ( row == 3 || row == 4 ) {
 		// The color buttons run left to right in a different order from userinfo.
-		static const int swatches[] = { 4, 3, 1, 5, 2, 0 };
-		int				&color		= colors[ row - 3 ];
 		for ( int i = 0; i < 6; ++i ) {
-			if ( color == swatches[ i ] ) {
-				color = swatches[ ( i + step + 6 ) % 6 ];
+			if ( colors[ row - 3 ] == SaberSwatchMP( i ) ) {
+				Select( row, ( i + step + 6 ) % 6 );
 				break;
 			}
 		}

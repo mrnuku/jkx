@@ -10,6 +10,9 @@ const jkx::campaignSaberMenu_t *jkx::CampaignSaberMenu( ) {
 
 static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	const char *action = args.Argv( 1 );
+	if ( !idStr::Icmp( action, "release" ) ) {
+		return;
+	}
 	if ( !editingCampaignSabers ) {
 		if ( player.health <= 0 || player.spawnArgs.GetBool( "sab_removed" ) ||
 			 player.GetGameTitle( ) != jkx::GAME_JK3 || jkx::CurrentForceMenuMP( ) ) {
@@ -27,9 +30,11 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
 		return;
 	}
-	const bool motion  = !idStr::Icmp( action, "move" );
-	const bool reverse = !idStr::Icmp( action, "secondary" );
-	const bool click   = reverse || !idStr::Icmp( action, "click" );
+	const bool motion	 = !idStr::Icmp( action, "move" );
+	const bool wheelDown = !idStr::Icmp( action, "wheeldown" );
+	const bool wheel	 = wheelDown || !idStr::Icmp( action, "wheelup" );
+	const bool reverse	 = !idStr::Icmp( action, "secondary" ) || wheelDown;
+	const bool click	 = wheel || reverse || !idStr::Icmp( action, "click" );
 	if ( motion || click ) {
 		if ( motion ) {
 			campaignDraft.pointerX = idMath::ClampInt( 0, 639, campaignDraft.pointerX + atoi( args.Argv( 2 ) ) );
@@ -38,17 +43,32 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		}
 		const int row = jkx::SaberFocusJK3( campaignDraft.pointerX, campaignDraft.pointerY, campaignDraft.upgrade,
 											campaignDraft.type, campaignDraft.alternate );
-		if ( row < 0 || !campaignDraft.pointer ) {
+		if ( !campaignDraft.pointer ) {
 			return;
 		}
-		campaignDraft.row = row;
-		if ( motion ) {
+		if ( row < 0 ) {
+			campaignDraft.option = -1;
+			return;
+		}
+		campaignDraft.row	 = row;
+		campaignDraft.option = jkx::SaberButtonJK3( row, campaignDraft.pointerX, campaignDraft.pointerY );
+		// OpenJK extends Item_Multi_HandleKey to scroll the hovered control.
+		// Scrolling over Continue or an icon must never commit a selection.
+		if ( motion || ( wheel && !jkx::SaberWheelJK3( row ) ) ) {
 			return;
 		}
 	} else {
 		campaignDraft.pointer = false;
 	}
+	if ( !idStr::Icmp( action, "tab" ) ) {
+		campaignDraft.option = jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade,
+												 campaignDraft.type, campaignDraft.alternate );
+		return;
+	}
 	const bool enter = click || !idStr::Icmp( action, "enter" );
+	if ( enter && campaignDraft.option < 0 ) {
+		return;
+	}
 	// saber.menu onESC updates the cvars before closing. Explicit cancel and
 	// map shutdown still discard the draft.
 	const bool escape = !idStr::Icmp( action, "escape" );
@@ -74,20 +94,20 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		int		 &row  = campaignDraft.row;
 		do {
 			row = ( row + step ) % 7;
-		} while ( ( !row && campaignDraft.upgrade != 2 ) || ( ( row == 2 || row == 4 ) && campaignDraft.type != 1 ) ||
-				  ( row == 5 && ( campaignDraft.type || !campaignDraft.alternate ) ) );
+		} while ( !jkx::SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type, campaignDraft.alternate ) );
+		campaignDraft.option = !row ? campaignDraft.type : row == 3 || row == 4 ? campaignDraft.color[ row - 3 ] : 0;
 	} else if ( campaignDraft.row < 6 &&
 				( enter || !idStr::Icmp( action, "left" ) || !idStr::Icmp( action, "right" ) ) ) {
-		int step = reverse || !idStr::Icmp( action, "left" ) ? -1 : 1;
-		if ( click && campaignDraft.row == 0 ) {
-			step = ( campaignDraft.pointerY - 132 ) / 20 - campaignDraft.type;
-		} else if ( click && ( campaignDraft.row == 3 || campaignDraft.row == 4 ) ) {
-			step = ( campaignDraft.pointerX - 446 ) / 34 - campaignDraft.color[ campaignDraft.row - 3 ];
-		}
-		if ( !step ) {
-			return;
+		int		  step = reverse || !idStr::Icmp( action, "left" ) ? -1 : 1;
+		const int row  = campaignDraft.row;
+		if ( enter && row == 0 ) {
+			// Each type action resets both hilt lists even on reselection.
+			step = campaignDraft.option - campaignDraft.type;
+		} else if ( enter && ( row == 3 || row == 4 ) ) {
+			step = campaignDraft.option - campaignDraft.color[ row - 3 ];
 		}
 		campaignDraft.Cycle( step );
+		campaignDraft.option = !row ? campaignDraft.type : row == 3 || row == 4 ? campaignDraft.color[ row - 3 ] : 0;
 		const char *cue = !campaignDraft.row ? "choose_saber" : campaignDraft.row <= 2 ? "choose_hilt" : "choose_blade";
 		player.StartSoundShader( declManager->FindSound( va( "jk3/saber_menu/%s", cue ) ), SND_CHANNEL_ITEM, 0, false,
 								 NULL );

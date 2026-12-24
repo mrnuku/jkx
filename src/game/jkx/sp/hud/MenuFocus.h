@@ -4,11 +4,11 @@ namespace jkx {
 // Match the visible controls in DrawCampaignSabers. The gap between
 // swatches must never change a colour or activate the last focused row.
 constexpr int SaberFocusJK3( int x, int y, int upgrade, int type, int alternate ) {
-	if ( upgrade == 2 && x >= 32 && x < 192 && y >= 132 && y < 192 ) {
+	if ( upgrade == 2 && x >= 32 && x < 192 && y >= 132 && y < 192 && ( y - 132 ) % 20 < 16 ) {
 		return 0;
 	}
 	for ( int i = 0; i < ( type == 1 ? 2 : 1 ); ++i ) {
-		if ( x >= 210 && x < 420 && y >= 130 + i * 20 && y < 150 + i * 20 ) {
+		if ( x >= 240 && x < 400 && y >= 132 + i * 20 && y < 148 + i * 20 ) {
 			return 1 + i;
 		}
 		const int top = i ? 170 : 124;
@@ -20,6 +20,43 @@ constexpr int SaberFocusJK3( int x, int y, int upgrade, int type, int alternate 
 		return 5;
 	}
 	return x >= 455 && x < 585 && y >= 444 && y < 468 ? 6 : -1;
+}
+
+constexpr int SaberButtonJK3( int row, int x, int y ) {
+	return row == 0 ? ( y - 132 ) / 20 : row == 3 || row == 4 ? ( x - 446 ) / 34 : 0;
+}
+
+// Hilt labels are multi controls. Type and colour buttons are separate
+// focus stops, and changing their focus does not change the preview.
+constexpr int SaberOptionsJK3( int row, int upgrade, int type, int alternate ) {
+	switch ( row ) {
+		case 0:
+			return upgrade == 2 ? 3 : 0;
+		case 2:
+			return type == 1 ? 1 : 0;
+		case 3:
+			return 5;
+		case 4:
+			return type == 1 ? 5 : 0;
+		case 5:
+			return !type && alternate ? 1 : 0;
+		default:
+			return 1;
+	}
+}
+
+constexpr int SaberTabJK3( int &row, int option, int upgrade, int type, int alternate ) {
+	if ( option + 1 < SaberOptionsJK3( row, upgrade, type, alternate ) ) {
+		return option + 1;
+	}
+	do {
+		row = ( row + 1 ) % 7;
+	} while ( !SaberOptionsJK3( row, upgrade, type, alternate ) );
+	return 0;
+}
+
+constexpr bool SaberWheelJK3( int row ) {
+	return row == 1 || row == 2 || row == 5;
 }
 
 // Item_SetFocus skips hidden and disabled buttons in either direction.

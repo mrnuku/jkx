@@ -32,18 +32,20 @@ jkx::movePreview_t demonstration;
 
 // UI_GetSaberForMenu substitutes only for the demonstration. Never write a
 // replacement into the actor's loadout or the server's pending userinfo.
-const char *MenuHilt( const char *name, bool mp, int category ) {
+const char *MenuHilt( const char *name, bool mp, int category, bool character ) {
 	const idDict *profile = jkx::SaberDefinition( name );
 	if ( mp && ( !profile || profile->GetBool( "notInMP" ) ) ) {
 		name	= "kyle";
 		profile = jkx::SaberDefinition( name );
 	}
-	const char *type   = profile ? profile->GetString( "saberType" ) : "";
-	const bool	single = !idStr::Icmp( type, "SABER_SINGLE" );
-	if ( category == 5 && ( single || !*type || !idStr::Icmp( type, "SABER_NONE" ) ) ) {
+	const char				*type	= profile ? profile->GetString( "saberType" ) : "";
+	const bool				 single = !idStr::Icmp( type, "SABER_SINGLE" );
+	const bool				 none	= !*type || !idStr::Icmp( type, "SABER_NONE" );
+	const jkx::previewHilt_t choice = jkx::PreviewHilt( character, category, single, none );
+	if ( choice == jkx::previewHilt_t::STAFF ) {
 		return "dual_1";
 	}
-	if ( category >= 1 && category <= 4 && !single ) {
+	if ( choice == jkx::previewHilt_t::SINGLE ) {
 		return mp ? "kyle" : "single_1";
 	}
 	return name;
@@ -180,8 +182,8 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 		Clear( );
 		return false;
 	}
-	const idStr right	= MenuHilt( primary, gameLocal.isMultiplayer, category );
-	const idStr left	= category == 4 ? MenuHilt( secondary, gameLocal.isMultiplayer, category ) : "";
+	const idStr right	= MenuHilt( primary, gameLocal.isMultiplayer, category, true );
+	const idStr left	= category == 4 ? MenuHilt( secondary, gameLocal.isMultiplayer, category, true ) : "";
 	const bool	replace = !scene || previewCategory != ( moves ? category : -1 ) || actor.name != model->GetName( ) ||
 						  clip != animation || hilts[ 0 ].name != right || hilts[ 1 ].name != left;
 	if ( replace ) {
@@ -241,11 +243,12 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 		view.fov_y	= RAD2DEG( 2 * idMath::ATan( idMath::Tan( DEG2RAD( 25.0f ) ) * view.height / rect.w ) );
 		view.vieworg.Set( -27.5f / 0.268f, 0, 17.5f );
 		if ( replace || replay ) {
-			if ( !demonstration.Select( player, *actor.pose, category, move, view.time ) ) {
+			const int selected = jkx::PreviewMoveSelection( move, replay );
+			if ( !demonstration.Select( player, *actor.pose, category, selected, view.time ) ) {
 				Clear( );
 				return false;
 			}
-			gameLocal.DPrintf( "Academy Moves category=%d index=%d\n", category, move );
+			gameLocal.DPrintf( "Academy Moves category=%d index=%d\n", category, selected );
 		}
 		demonstration.Update( player, *actor.pose, view.time );
 		drewMenu = true;
@@ -274,12 +277,11 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 	const bool dual = category == 4;
 	if ( player.GetGameTitle( ) != jkx::GAME_JK3 || ( category != 2 && !dual && category != 5 ) || rect.z <= 0 ||
 		 rect.w <= 0 || !primary || !rightColor || ( dual && ( !secondary || !leftColor ) ) ) {
+		Clear( );
 		return false;
 	}
-	// Campaign standalone models use the selected hilt directly. Its
-	// move-category substitutions apply only to character previews.
-	const idStr right = mp ? MenuHilt( primary, true, category ) : primary;
-	const idStr left  = dual ? ( mp ? MenuHilt( secondary, true, category ) : secondary ) : "";
+	const idStr right = MenuHilt( primary, mp, category, false );
+	const idStr left  = dual ? MenuHilt( secondary, mp, category, false ) : "";
 	const bool	replace =
 		!scene || actor.pose || previewCategory != category || hilts[ 0 ].name != right || hilts[ 1 ].name != left;
 	if ( replace ) {

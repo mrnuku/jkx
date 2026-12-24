@@ -58,15 +58,28 @@ static bool ExportSaberMenu( assetSet_t &assets ) {
 			return false;
 		}
 	}
-	static const char *const icons[] = { "menu_box_dark.tga",			"menu_buttonback.jpg",
-										 "menu_blendbox.jpg",			"saber_icon_blue.jpg",
-										 "saber_icon_green.jpg",		"saber_icon_orange.jpg",
-										 "saber_icon_purple.jpg",		"saber_icon_yellow.jpg",
-										 "saber_icon_red.jpg",			"sabermenu_back.jpg",
-										 "sabermenu_box.tga",			"sabermenu_box_top.tga",
-										 "sabermenu_box_middle.tga",	"sabermenu_box_bottom.tga",
-										 "sabermenu_stylebox_left.tga", "sabermenu_stylebox_right.tga",
-										 "menu_boxes_left.tga",			"menu_boxes_right.tga" };
+	static const char *const icons[] = { "menu_box_dark.tga",
+										 "menu_buttonback.jpg",
+										 "menu_blendbox.jpg",
+										 "saber_icon_blue.jpg",
+										 "saber_icon_green.jpg",
+										 "saber_icon_orange.jpg",
+										 "saber_icon_purple.jpg",
+										 "saber_icon_yellow.jpg",
+										 "saber_icon_red.jpg",
+										 "sabermenu_back.jpg",
+										 "sabermenu_box.tga",
+										 "sabermenu_box_top.tga",
+										 "sabermenu_box_middle.tga",
+										 "sabermenu_box_bottom.tga",
+										 "sabermenu_stylebox_left.tga",
+										 "sabermenu_stylebox_right.tga",
+										 "menu_boxes_left.tga",
+										 "menu_boxes_right.tga",
+										 "scrollbar.jpg",
+										 "scrollbar_thumb.jpg",
+										 "scrollbar_arrow_up_a.tga",
+										 "scrollbar_arrow_dwn_a.tga" };
 	const char				*noise	 = "textures/jk3/saber_menu/static_menu.jpg";
 	if ( !CopyImage( assets, "gfx/hud/static_menu.jpg", noise ) ) {
 		return false;
