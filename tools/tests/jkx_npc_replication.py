@@ -25,6 +25,9 @@ SCENARIOS = {
     },
     "jedi": {"luke": (792, -1092), "alora_dual": (858, -1092)},
     "knockdown": {"wampa": (792, -1092), "stormtrooper": (866, -1092)},
+    # Both starts look toward this midpoint. Whichever client gets the
+    # north start, its opponent and the waiting soldier are in front.
+    "grapple": {"stormtrooper": (312, -1080)},
     "infantry": {"stormtrooper": (1100, -1144), "stcommander": (1100, -1080), "stofficer": (1100, -1016)},
 }
 REUSE = """
@@ -161,6 +164,8 @@ def overlay(cleanup, scenario="default"):
             z = -31
             facing = ('"angle" "0"\n' if kind == "wampa" else
                       '"angle" "180"\n"behavior" "bs_wait"\n"npc_map_health" "20000"\n')
+        if scenario == "grapple":
+            facing = '"angle" "90"\n"behavior" "bs_wait"\n"npc_map_health" "200"\n'
         data += (f'\n{{\n"classname" "jk3_arena_npc_{kind}"\n"name" "probe_{kind}"\n'
                  f'"origin" "{x} {y} {z}"\n{facing}}}\n').encode()
     # Keep the staged geometry, collision and declarations identical on all peers.
@@ -336,6 +341,20 @@ def verify(server_log, clients, scenario="default"):
         if not cycle:
             raise RuntimeError("Missing server and two-client Wampa knockdown cycle")
         print("Wampa knockdown on both peers", cycle)
+    if scenario == "grapple":
+        poses = set(samples(authority, "server", "stormtrooper"))
+        for data in peers:
+            poses.intersection_update(samples(data, "replica", "stormtrooper"))
+        grabs = [key for key in poses if key[2:4] == ("0", "BOTH_PLAYER_PA_1")]
+        if len(grabs) != 1:
+            raise RuntimeError(f"Expected one shared victim pose, got {grabs}")
+        entity, spawn, _, _, start = grabs[0]
+        fall = re.search(rf"JKX_NPC_KNOCKDOWN entity={entity} time=(\d+) hold=1300 until=(\d+)", authority)
+        if not fall or int(fall[1]) <= int(start) or int(fall[2]) - int(fall[1]) != 1300:
+            raise RuntimeError("Missing grab punch release with a 1300-ms knockdown")
+        if (entity, spawn, "0", "BOTH_KNOCKDOWN1", fall[1]) not in poses:
+            raise RuntimeError("Missing shared victim knockdown at the authoritative release time")
+        print(f"Grab punch entity={entity} start={start} release={fall[1]} until={fall[2]}")
     if scenario == "jedi":
         lock = r"JKX_NPC_LOCK role={} entity=(\d+) clip=(\d+) from=(\d+) frame=(\d+) start=(\d+)"
         poses = set(re.findall(lock.format("server"), authority))
@@ -557,6 +576,8 @@ def run(args):
             # Keep both targets alive during the late join. This is a firing
             # and replication check, not an assertion about player damage.
             settings.update(g_spawnInvulnerability=60000, g_debugWeapon=1)
+        if args.scenario == "grapple":
+            settings.update(g_debugMelee=1, forcepowers="7-1-010000000000000000", win_noActivate=1)
         jobs = []
         logs = []
         try:
@@ -574,6 +595,18 @@ def run(args):
             net.wait(server, log, "Server spawned on port 28990", timeout=420)
             for slot in (0, 1):
                 role = f"client{slot+1}"
+                if args.scenario == "grapple" and slot == 1:
+                    # Fire only once the late peer has entered the arena. Use
+                    # normal player input, including a real hand contact trace.
+                    grab = net.OUT / role / "jkx/npc_grab.cfg"
+                    with grab.open("x", encoding="ascii") as stream:
+                        cleanup.callback(grab.unlink, missing_ok=True)
+                        stream.write("_impulse12\nwaitMsec 1600\nset in_movementProbe _forward\n"
+                                     "waitMsec 300\nset in_presentationViewProbeAttack 1\n"
+                                     "set in_presentationViewProbeZoom 1\nwaitMsec 140\n"
+                                     "set in_presentationViewProbeAttack 0\nset in_presentationViewProbeZoom 0\n"
+                                     'waitMsec 1600\nset in_movementProbe ""\n')
+                    settings.update(g_autoExecAfterMapLoad=grab.name, g_autoExecAfterMapLoadDelayMs=3000)
                 if args.scenario == "mission":
                     report = mission_config(cleanup, role)
                     # Respect the eight-second ui_spectate throttle on both maps.
@@ -623,6 +656,11 @@ def run(args):
                         net.wait(client, path, target, timeout=20, server=server)
             if args.scenario == "knockdown":
                 wait_knockdown(jobs, log, logs)
+            if args.scenario == "grapple":
+                net.wait(server, log, re.compile(r"JKX_NPC_KNOCKDOWN entity=\d+ time=\d+ hold=1300 "), timeout=25)
+                for client, path in zip(jobs[1:], logs, strict=True):
+                    net.wait(client, path, re.compile(r"JKX_NPC_POSE role=replica [^\n]* anim=BOTH_KNOCKDOWN1 "),
+                             timeout=10, server=server)
             if args.scenario == "jedi":
                 # The earlier peer must consume the same authoritative event.
                 last = re.findall(r"JKX_NPC_CLASH entity=(\d+) contact=(\d+)", logs[1].read_text(errors="replace"))[-1]

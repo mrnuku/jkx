@@ -9,10 +9,28 @@ from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
 OBSERVER = """
+void sampleScale(entity actor) {
+    float headJoint = actor.getJointHandle("cranium");
+    float handJoint = actor.getJointHandle("lhand");
+    vector size = actor.getMaxs() - actor.getMins();
+    vector normal;
+    vector scaled;
+    vector hull;
+    string previous = actor.getKey("modelScale");
+    actor.setKey("modelScale", "1 1 1");
+    normal = actor.getJointPos(headJoint) - actor.getJointPos(handJoint);
+    actor.setKey("modelScale", "0 0 1.5");
+    scaled = actor.getJointPos(headJoint) - actor.getJointPos(handJoint);
+    hull = actor.getMaxs() - actor.getMins();
+    sys.println("SPAWN_SCALE " + normal_z + " " + scaled_z + " " + size_z + " " + hull_z);
+    actor.setKey("modelScale", previous);
+}
 void sampleFlags() {
     entity authored = sys.getEntity("authored");
     entity guest = sys.getEntity("guest");
     entity resident = sys.getEntity("resident");
+    sampleScale(resident);
+    sampleScale(guest);
     sys.println("SPAWN_FLAGS academy=" + resident.getKey("no_flee") + " guest=" + guest.getKey("no_flee")
                 + " override=" + authored.getKey("no_flee") + ".");
 }
@@ -30,7 +48,7 @@ def commands(script):
             "devmap jk3/yavin1b", "waitMsec 8000", "god", "notarget",
             'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1']
     for i, role in enumerate(("resident", "guest", "authored")):
-        extra = ("", " title jk2", " no_flee 0")[i]
+        extra = (' modelScale "1 1 1.5"', ' title jk2 modelScale "0.85 1 1.25"', " no_flee 0")[i]
         cmds.append(f'spawn academy_reborn name {role} passive 1 ignore_enemies 1 origin "{200+i*140} -4600 905"{extra}')
     return cmds + ["waitMsec 800", "testMission guest", "testMission resident", f"testMission call sampleFlags configs/{script.name}", "wait 5",
                    "testMission call editFlags", "wait 5", "testMission call sampleFlags", "wait 5",
@@ -39,6 +57,13 @@ def commands(script):
 
 
 def verify(log):
+    samples = re.findall(r"SPAWN_SCALE ([-.\d]+) ([-.\d]+) ([-.\d]+) ([-.\d]+)", log)
+    if len(samples) != 6:
+        raise RuntimeError(f"Expected two actors at three checkpoints, got {samples}")
+    for normal, scaled, size, hull in samples:
+        if abs(float(normal)) < 0.1 or abs(float(normal) * 1.5 - float(scaled)) > 0.05 or size != hull:
+            raise RuntimeError(f"Unexpected attachment or hull scale {samples}")
+    print("Joint separation and hull heights", samples)
     states = re.findall(r"SPAWN_FLAGS academy=(\d?) guest=(\d?) override=(\d?)\.", log)
     print("Default, scripted and restored flags", states)
     assert states == [("1", "", "0"), ("0", "1", "0"), ("0", "1", "0")], states
@@ -64,7 +89,8 @@ def main():
         try:
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                             PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                             PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                             ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+exec", "configs/" + cfg.name],
                              240, cinematics=False, visible=True, render_api="vulkan")
         finally:
             cfg.unlink(missing_ok=True)
