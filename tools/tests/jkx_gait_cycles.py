@@ -44,7 +44,7 @@ def check(segment, gait, period, ticks, step):
     assert abs(observed - period) <= 8, (gait, observed, period)
 
 
-def run(q4, academy):
+def run(q4, academy, x=0):
     name = "academycycles" if academy else "kejimcycles"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "g_autoSkipCinematics 1",
                 "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1"]
@@ -105,8 +105,9 @@ def run(q4, academy):
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name,
                          ["+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+set", "r_shadows", "0",
+                          "+set", "in_mouse", "0", "+set", "win_xpos", str(x), "+set", "cg_speedTrail", "1",
                           "+exec", "configs/" + main],
-                         420, visible=True)
+                         420, visible=True, render_api="vulkan")
     finally:
         for cfg in files:
             cfg.unlink()
@@ -124,7 +125,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("q4", type=Path)
     parser.add_argument("--title", choices=["jk2", "jk3"])
+    parser.add_argument("--x", type=int, default=0)
     args = parser.parse_args()
     for title in ("jk2", "jk3"):
         if args.title in (None, title):
-            run(args.q4, title == "jk3")
+            run(args.q4, title == "jk3", args.x)

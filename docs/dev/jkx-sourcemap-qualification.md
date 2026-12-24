@@ -380,3 +380,38 @@ X2.1 reviewed 15 outcomes across nine responsibilities. Fourteen advanced at sou
 - Muted Vulkan 720p on the secondary display with the isolated charge-light profile, `tools/tests/jkx_classic_runtime.py --q4 <Q4-root> --saber-menu --getdown yavin1b`. Single preview, cancel, dual application and staff reopen passed. Four samples 850 ms apart during BOTH_CIN_1 saw sab_dual_2_model move from (-1418.88, 4481.95, 675.58) to (-1293.57, 4482.26, 641.33). Each had the right-hand joint, visible unlit geometry and 0.0000 measured position and axis errors. Local log `classiccheck1798117129975131500.log`.
 - Muted Vulkan 720p listen host and peer passed `tools/tests/jkx_mp_prediction.py --clients 1 --pause-feedback` for both jk2 and jk3. The first Outcast run still lost excess spawn health (107 to 106) during the pause check. Extending warmup from 12 to 27 seconds let the normal bonus expire. Both runs measured 100, 100, 100, 100, 75, 50 and two remote pain events with the same assertions.
 - Live SP deflection, stealth and saber droid reactions, Academy MP dual hilt recovery, spectator packet loss and first-person flash appearance still need grouped qualification. These checks do not raise baseline verification scores.
+
+## X3 Force checks
+
+The [arena casting](jkx-force-source-inventory.md#x3-arena-casting-and-counters) and
+[Force feedback](jkx-presentation-source-inventory.md#x3-force-feedback) batch covered ten responsibilities.
+Outcast SP Speed trails returned to scope after checking the original client.
+Twenty variant outcomes advanced. Galak's continuous shield remains partial.
+
+LLVM 23.1.7 Release client, dedicated server and game module built. The linked
+`builddir/content/jkx/jkx-game_x64.dll` and staged `.install/jkx/game_x64.dll` shared SHA-256
+`C1C4BAD510D4C8F884A1B5E0A156B8D1E3B0876EB858190787DEB8D64F8F9763`.
+Fresh resolver checks found no errors in nine translation units. Combat policy, BSP,
+material, archive, saber sweep and bot roster checks passed. The six Jaden marker
+exports matched byte for byte before refresh. Character validation covered 135 roles,
+73 meshes and 1,450 compatible animations. The Classic fixture initially found
+missing Academy strings. After supplying 41 entries in each of 11 languages and
+rebuilding, all 15 languages resolved 648 Classic and objective keys without fallback.
+
+Muted Vulkan runs used the staged runtime and isolated profiles on the secondary display.
+
+- Initial two-client attempts missed casting during join or match review. After
+  committing the loadout, joining free play and allowing warmup, both
+  `jkx_mp_prediction.py --clients 2 --trick 2` cases passed with
+  `--outcast-seeing` and `--academy-contact --seeing 2` respectively.
+  The viewer lost and regained the target. Rank two Sight set a 20-second
+  deadline at 80 energy and cancelled after roughly 2.6 seconds. The Classic
+  strip had three active samples on Outcast and six on Academy before clearing.
+  Maximum baseline usage was 3,086 and 3,173 bits respectively out of 4,096.
+- `jkx_gait_cycles.py --x 3840` passed on Kejim Post and Yavin1b with Speed
+  trails enabled. Walk cycles changed from 1,296 to 648 ms and 1,200 to 600 ms
+  under controlled rank two Speed. These timings verify animation cadence only.
+
+Still check the Galak antenna shield separately from impact ripples, environment
+and turbulent UVs, per-vertex distortion and trail appearance, Speed reload,
+mounted and immune targets, Jedi/Merc team joins and spectator packet loss.
