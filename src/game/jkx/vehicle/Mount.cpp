@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Mount.h"
+#include "../sp/camera/Interface.h"
 #include "Camera.h"
 #include "../sp/camera/MatrixFocus.h"
 #include "../sp/camera/TimeView.h"
@@ -284,6 +285,9 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	approach.Normalize( );
 	const float rightDot = -( approach * viewAxis[ 1 ] );
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
+	if ( added >= 0 && !gameLocal.isMultiplayer && driver == gameLocal.GetLocalPlayer( ) ) {
+		jkx::ExitViewPromptSP( true );
+	}
 	if ( added >= 0 && gameLocal.isMultiplayer ) {
 		pilotSpawnId = gameLocal.GetSpawnId( driver );
 		pilotLife	 = static_cast<jkxMultiplayerPlayer *>( driver )->MountLifeMP( );

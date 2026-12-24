@@ -17,6 +17,7 @@
 #include "../sp/WeaponSelection.h"
 #include "Selector.h"
 #include "Meter.inl"
+#include "../sp/force/Persistence.h"
 
 // Academy SP and MP consume the signed rectangles from ui/hud.menu.
 static void DrawElement( const idDict &layout, const char *key, const char *material ) {
@@ -33,19 +34,18 @@ static void DrawAmount( const idDict &layout, const char *key, int value, const 
 	renderSystem->SetColor( color );
 	for ( int i = 0; i < text.Length( ); ++i ) {
 		jkxClassicHud::ClassicPic( x, rect.y, rect.z, rect.w, va( "jk3/classic/t_%s", digits[ text[ i ] - '0' ] ) );
-		x += rect.z + 1;
+		x += jkx::DialDigitStep( int( rect.z ), false );
 	}
 }
 
-static void DrawTics( const idDict &layout, const char *group, int value, int maximum, const idVec4 &color,
+static void DrawTics( const idDict &layout, const char *group, float level, const idVec4 &color,
 					  bool firstLit = true ) {
-	const float level = 4.0f * value / Max( 1, maximum );
 	for ( int i = 4; i > 0; --i ) {
-		const float alpha = idMath::ClampFloat( 0, 1, level - ( 4 - i ) );
+		const float alpha = jkx::DialSegment( level, 4 - i );
 		if ( alpha <= 0 ) {
 			break;
 		}
-		if ( i == 4 && !firstLit ) {
+		if ( i == 4 && alpha < 1 && !firstLit ) {
 			continue;
 		}
 		renderSystem->SetColor4( color.x, color.y, color.z, alpha );
@@ -80,7 +80,7 @@ static void DrawAmmo( idPlayer &player, const idDict &layout, int style, const i
 									  SCREEN_HEIGHT + ( rect.y - SCREEN_HEIGHT ) * scale, 32,
 									  layout.GetVec4( "color_ammoinfinite", "1 .658 .062 1" ), 1.f, false, true, true );
 		}
-		DrawTics( layout, "ammo", 8, 8, tint );
+		DrawTics( layout, "ammo", 4, tint );
 		return;
 	}
 	const int rounds = player.weapon->TotalAmmoCount( );
@@ -90,7 +90,7 @@ static void DrawAmmo( idPlayer &player, const idDict &layout, int style, const i
 	const idVec4 normal = layout.GetVec4( "color_ammoamount", "1 .658 .062 1" );
 	DrawAmount( layout, "ammoamount", rounds,
 				gameLocal.isMultiplayer ? tint : jkx::CampaignAmmoColor( player, rounds, normal ) );
-	DrawTics( layout, "ammo", rounds, jkx::MeterCapacity( player ), tint );
+	DrawTics( layout, "ammo", 4.0f * rounds / jkx::MeterCapacity( player ), tint );
 }
 
 int jkxClassicHud::WeaponAmmo( const idPlayer &player, int slot, const char *weapon ) {
@@ -208,8 +208,12 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 	}
 	if ( !owned ) {
 		if ( labels ) {
-			jkxClassicMatchHud::Text( common->GetLocalizedString( labels->GetString( "EMPTY_INV" ) ), 320, 432, 400,
-									  idVec4( .567f, .685f, 1, .75f ) );
+			// Both CG_DrawInventorySelect callers center using the small
+			// font, then CG_DrawProportionalString ignores CG_SMALLFONT.
+			const char *empty = common->GetLocalizedString( labels->GetString( "EMPTY_INV" ) );
+			const float width = jkxClassicMatchHud::FontMetrics( empty, true ).x;
+			const float scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+			jkxClassicMatchHud::FontLine( empty, 320 - width * .5f, 480 - 48 * scale, idVec4( .567f, .685f, 1, .75f ) );
 		}
 		return;
 	}
@@ -226,12 +230,12 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 					academy ? va( "jk3/classic/i_icon_%s", item.icon ) : item.outcast, true );
 		InventoryNumber( offset, counts[ slot ], academy );
 	}
-	if ( labels && player.objectiveSystem ) {
+	if ( labels ) {
 		const int	slot = visible[ center ];
 		const char *name = !academy && slot == 3   ? "#str_90001902"
 						   : !academy && slot == 4 ? "#str_90001900"
 												   : labels->GetString( inventoryItems[ slot ].label );
-		player.objectiveSystem->SetStateString( "selector_weapon_name", common->GetLocalizedString( name ) );
+		SelectorLabel( common->GetLocalizedString( name ), false, true );
 	}
 }
 
@@ -386,12 +390,6 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 		player.StartSoundShader( declManager->FindSound( force || items ? "jk3/hud_select" : "jk3/hud_change" ),
 								 SND_CHANNEL_ITEM, 0, false, NULL );
 	}
-	if ( forceLabel && !gameLocal.isMultiplayer && player.objectiveSystem ) {
-		player.objectiveSystem->SetStateString( "selector_weapon_name", forceLabel );
-	} else if ( !mpItems && player.objectiveSystem && label ) {
-		player.objectiveSystem->SetStateString( "selector_weapon_name",
-												common->GetLocalizedString( layout.GetString( label ) ) );
-	}
 	const int others = Min( 6, icons.Num( ) - 1 );
 	const int left	 = mpItems ? jkx::InventorySideJK3MP( itemCount, itemCenter, hiddenItems, false ) : others / 2;
 	const int right	 = mpItems ? jkx::InventorySideJK3MP( itemCount, itemCenter, hiddenItems, true ) : others - left;
@@ -403,18 +401,17 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 		jkxClassicHud::ClassicPic( x, 440 - width / 2, width, width,
 								   icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ], true );
 	}
-	if ( forceLabel && gameLocal.isMultiplayer ) {
-		jkxClassicMatchHud::Text( forceLabel, 320, 455, 260, idVec4( .312f, .75f, .621f, 1.f ) );
-	} else if ( mpItems ) {
+	if ( forceLabel ) {
+		jkxClassicHud::SelectorLabel( forceLabel, true, false );
+	} else if ( label ) {
 		const char *localized = layout.GetString( label );
-		if ( !*localized ) {
+		if ( mpItems && !*localized ) {
 			const idDict *holdables = gameLocal.FindEntityDefDict( "academy_holdable_labels", false );
 			if ( holdables ) {
 				localized = holdables->GetString( label );
 			}
 		}
-		jkxClassicMatchHud::Text( common->GetLocalizedString( localized ), 320, 455, 260,
-								  idVec4( .312f, .75f, .621f, 1.f ) );
+		jkxClassicHud::SelectorLabel( common->GetLocalizedString( localized ), force, items );
 	}
 }
 
@@ -429,6 +426,7 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	}
 	bool known;
 	int	 force;
+	int	 maximumForce = JK2_FORCE_MAX_ENERGY;
 	int	 style;
 	if ( player.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxMultiplayerPlayer &view = static_cast<const jkxMultiplayerPlayer &>( player );
@@ -449,8 +447,9 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 				break;
 			}
 		}
-		force = GetForcePower( player.spawnArgs );
-		style = jkx::MeterStyle( jkx::SaberStyleJK3( player ), true, false );
+		maximumForce = jkx::CampaignReserveSP( true, player.spawnArgs.GetInt( "forcePowerMax" ) );
+		force		 = GetForcePower( player.spawnArgs, maximumForce );
+		style		 = jkx::MeterStyle( jkx::SaberStyleJK3( player ), true, false );
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
@@ -460,10 +459,12 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		renderSystem->SetColor( tint );
 		DrawElement( *layout, "lefthud", "jk3/classic/hudleft" );
 		DrawElement( *layout, "righthud", "jk3/classic/hudleft" );
-		const bool lit = jkx::ArmorTic( gameLocal.time, player.inventory.armor, player.inventory.maxHealth, true,
-										player.classicSelector.armorFlashTime, player.classicSelector.armorLit );
-		DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth, tint, lit );
-		DrawTics( *layout, "health", player.health, player.inventory.maxHealth, tint );
+		const bool lit	   = jkx::ArmorTic( gameLocal.time, player.inventory.armor, player.inventory.maxHealth, true,
+											player.classicSelector.armorFlashTime, player.classicSelector.armorLit );
+		const int  maximum = player.inventory.maxHealth;
+		DrawTics( *layout, "armor", jkx::VitalLevelJK3( player.inventory.armor, maximum, gameLocal.isMultiplayer ),
+				  tint, lit );
+		DrawTics( *layout, "health", jkx::VitalLevelJK3( player.health, maximum, gameLocal.isMultiplayer ), tint );
 		DrawAmount( *layout, "healthamount", player.health,
 					layout->GetVec4( "color_healthamount", ".835 .015 .015 1" ) );
 		DrawAmount( *layout, "armoramount", player.inventory.armor,
@@ -476,12 +477,12 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 				player.StartSoundShader( declManager->FindSound( "jk3/noforce" ), SND_CHANNEL_ANY, 0, false, NULL );
 			}
 			idVec4 strength = warning ? colorRed : colorWhite;
-			if ( !gameLocal.isMultiplayer && force > JK2_FORCE_MAX_ENERGY ) {
+			if ( !gameLocal.isMultiplayer && force > maximumForce ) {
 				const float glow =
-					jkx::ForceGlow( idMath::Sin( gameLocal.time * .005f ), float( force ) / JK2_FORCE_MAX_ENERGY );
+					jkx::ForceGlow( idMath::Sin( gameLocal.time * .005f ), float( force ) / maximumForce );
 				strength.Set( glow, glow, glow, 1 );
 			}
-			DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, strength );
+			DrawTics( *layout, "force", 4.0f * force / maximumForce, strength );
 			DrawAmount( *layout, "forceamount", force,
 						warning && !gameLocal.isMultiplayer
 							? colorRed
@@ -500,8 +501,10 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 			if ( gameLocal.gameType == GAME_DUEL ) {
 				score += va( "/%d", gameLocal.serverInfo.GetInt( "si_fragLimit" ) );
 			}
-			jkxClassicMatchHud::Text( score.c_str( ), frame.x + ( x - frame.x ) * scale * aspect,
-									  SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f, true );
+			// Raven's UI_RIGHT subtracts half the width, just like UI_CENTER.
+			jkxClassicMatchHud::Proportional( score.c_str( ), frame.x + ( x - frame.x ) * scale * aspect,
+											  SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * scale, 125, colorWhite, .7f, true,
+											  false, true );
 		}
 		DrawAmmo( player, *layout, style, tint );
 		if ( playerHud && boss && boss->health > 0 ) {

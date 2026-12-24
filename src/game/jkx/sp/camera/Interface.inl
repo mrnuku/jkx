@@ -1,4 +1,5 @@
 #include "Interface.h"
+#include "../../hud/CenterText.h"
 #include "../../mp/hud/ClassicHud.h"
 #include "../CampaignCvars.h"
 
@@ -33,8 +34,9 @@ static const char *ScriptTextLookup( const char *reference ) {
 		return NULL;
 	}
 	const idDict *aliases = gameLocal.FindEntityDefDict( "script_text", false );
-	if ( ( !aliases || !aliases->FindKey( reference ) ) && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
-		aliases = gameLocal.FindEntityDefDict( "jk3_presentation", false );
+	if ( !aliases || !aliases->FindKey( reference ) ) {
+		const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+		aliases			   = gameLocal.FindEntityDefDict( academy ? "jk3_presentation" : "jk2_presentation", false );
 	}
 	const char *key = aliases ? aliases->GetString( reference, reference ) : reference;
 	if ( *key == '#' ) {
@@ -57,7 +59,12 @@ static const char *ScriptTextLookup( const char *reference ) {
 	return common->GetLanguageDict( )->FindString( va( "#str_%s", key ) );
 }
 
-bool jkx::CenterPrintSP( const char *message ) {
+void jkx::ExitViewPromptSP( bool vehicle ) {
+	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	CenterPrintSP( academy ? "#str_91130204" : "#str_90067054", ExitViewYSP( vehicle ) );
+}
+
+bool jkx::CenterPrintSP( const char *message, int y ) {
 	if ( gameLocal.isMultiplayer || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
@@ -68,7 +75,9 @@ bool jkx::CenterPrintSP( const char *message ) {
 		gameLocal.Warning( "CG_CenterPrint: missing reference '%s'", source.c_str( ) );
 	}
 	idDict &state = gameLocal.world->spawnArgs;
-	state.Set( "script_center", text ? text : source.c_str( ) );
+	const char *display = text ? text : source.c_str( );
+	state.Set( "script_center", idStr( display, 0, CenterTextBytes( display ) ) );
+	state.SetInt( "script_center_y", y );
 	state.SetInt( "script_center_time", gameLocal.time );
 	return true;
 }

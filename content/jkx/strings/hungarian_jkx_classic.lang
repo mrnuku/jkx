@@ -545,6 +545,8 @@
 	"#str_90067033" "Biztonsági kulcs"
 	"#str_90067034" "Nagy pajzserősítő"
 	"#str_90067035" "Adattábla"
+	"#str_90067054" "A kilépéshez nyomd meg az ugrás gombot."
+	"#str_90067055" "Réges-régen, egy messzi-messzi\ngalaxisban...."
 	"#str_91130300" "Felvéve:"
 	"#str_91130301" "E–11 sugárpuska"
 	"#str_91130302" "Tenloss DXR-6 diszruptorpuska"
@@ -643,4 +645,6 @@
 	"#str_91130201" "A turbóval ugorj át a szakadékon."
 	"#str_91130202" "Rossz irány"
 	"#str_91130203" "Kapcsold ki a fénykardodat, hogy a világos oldal ösvényén maradj.\n\nTámadd meg Rosht, hogy áttérj a sötét oldalra."
+	"#str_91130204" "A kilépéshez nyomd meg az ugrás gombot."
+	"#str_91130205" "Réges-régen, egy messzi-messzi\ngalaxisban...."
 }

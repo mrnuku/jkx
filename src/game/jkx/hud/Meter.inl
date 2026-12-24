@@ -35,10 +35,8 @@ inline int MeterCapacity( idPlayer &view ) {
 // Both campaigns highlight an increase for 200 ms. The two arena
 // implementations bypass this branch and draw their own fixed colors.
 inline idVec4 CampaignAmmoColor( idPlayer &view, int rounds, const idVec4 &normal ) {
-	if ( rounds > Max( 0, view.classicSelector.lastAmmo ) ) {
-		view.classicSelector.ammoFlashTime = gameLocal.time + 200;
-	}
-	view.classicSelector.lastAmmo = rounds;
+	const bool gained =
+		AmmoGainSP( gameLocal.time, rounds, view.classicSelector.lastAmmo, view.classicSelector.ammoFlashTime );
 	if ( view.weapon->IsReloading( ) ||
 		 ( view.weapon->GetNextAttackTime( ) > gameLocal.time + 100 &&
 		   ( !view.weapon->IsType( jkxWeapon::Type ) || static_cast<jkxWeapon *>( view.weapon )->ShotCooldown( ) ) ) ) {
@@ -47,6 +45,6 @@ inline idVec4 CampaignAmmoColor( idPlayer &view, int rounds, const idVec4 &norma
 	if ( !rounds ) {
 		return colorRed;
 	}
-	return view.classicSelector.ammoFlashTime > gameLocal.time ? colorYellow : normal;
+	return gained ? colorYellow : normal;
 }
 } // namespace jkx

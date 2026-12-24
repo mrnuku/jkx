@@ -16111,7 +16111,7 @@ static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, c
 	return true;
 }
 
-static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned ) {
+static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned, const idStr &prefix ) {
 	// CG_PlayerLockedWeaponSpeech references Kyle's original recording IDs.
 	// The Academy base archives do not include these Outcast lines.
 	const char *const cues[] = { "09kyk015", "09kyk016", "16kyk007", "zoomstart", "zoomend" };
@@ -16121,13 +16121,13 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 		assetReference_t source;
 		const idStr		 file = va( "sound/jk2/%s.wav", line );
 		if ( !ResolveIcarusSound( assets, va( "sound/%s/%s.mp3", folder, line ), source ) ||
-			 !ExportResolvedSound( assets, source, file ) ) {
+			 !ExportResolvedSound( assets, source, prefix + file ) ) {
 			return false;
 		}
-		owned.Append( file );
+		owned.Append( prefix + file );
 		voices += va( "jk2/%s\n{\n%s\n}\n", line, file.c_str( ) );
 	}
-	if ( !PublishJK2ObjectiveFile( "sound/jk2_feedback.sndshd", voices.c_str( ), voices.Length( ), owned ) ) {
+	if ( !PublishJK2ObjectiveFile( prefix + "sound/jk2_feedback.sndshd", voices.c_str( ), voices.Length( ), owned ) ) {
 		return false;
 	}
 	jk2ObjectiveText_t pickup[ pickupTextCount ];
@@ -16144,7 +16144,18 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 		 !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", objectives, ids, total ) ) {
 		return false;
 	}
+	const char *const  prompts[] = { "EXIT_VIEW", "ALONGTIME" };
+	jk2ObjectiveText_t prompt[ 2 ];
+	if ( !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", prompt, prompts, 2 ) ) {
+		return false;
+	}
 	idStr definition = "entityDef jk2_presentation\n{\n";
+	for ( int i = 0; i < 2; ++i ) {
+		if ( prompt[ i ].texts[ 0 ].IsEmpty( ) ) {
+			return false;
+		}
+		definition += va( "\"INGAME_%s\" \"#str_%d\"\n", prompts[ i ], 90067054 + i );
+	}
 	// CG_ItemPickup gets the prefix from INGAMETEXT, but the item from the SP package.
 	assetReference_t   mpPackage;
 	jk2ObjectiveText_t mpPickup;
@@ -16174,7 +16185,7 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 		assetReference_t	  reference;
 		idList<unsigned char> bytes;
 		if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ||
-			 !PublishJK2ObjectiveFile( image + ".jpg", bytes.Ptr( ), bytes.Num( ), owned ) ) {
+			 !PublishJK2ObjectiveFile( prefix + image + ".jpg", bytes.Ptr( ), bytes.Num( ), owned ) ) {
 			return false;
 		}
 		definition += va( "\"image_KEJIM_POST_OBJ%d\" \"%s\"\n", i + 3, image.c_str( ) );
@@ -16182,6 +16193,11 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 	}
 	for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
 		idStr table;
+		for ( int j = 0; j < 2; ++j ) {
+			if ( !prompt[ j ].texts[ i ].IsEmpty( ) ) {
+				AppendJK2ObjectiveString( table, 90067054 + j, prompt[ j ].texts[ i ] );
+			}
+		}
 		if ( !mpPickup.texts[ i ].IsEmpty( ) ) {
 			AppendJK2ObjectiveString( table, 90067099, mpPickup.texts[ i ] );
 		}
@@ -16199,26 +16215,32 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 		if ( !table.IsEmpty( ) ) {
 			table			 = idStr( "{\n" ) + table + "}\n";
 			const idStr path = va( "strings/%s_jkx_objectives.lang", jk2ObjectiveLanguages[ i ].language );
-			if ( !PublishJK2ObjectiveFile( path, table.c_str( ), table.Length( ), owned ) ) {
+			if ( !PublishJK2ObjectiveFile( prefix + path, table.c_str( ), table.Length( ), owned ) ) {
 				return false;
 			}
 		}
 	}
 	definition += "}\n";
-	return PublishJK2ObjectiveFile( "materials/jk2_presentation.mtr", materials.c_str( ), materials.Length( ),
+	return PublishJK2ObjectiveFile( prefix + "materials/jk2_presentation.mtr", materials.c_str( ), materials.Length( ),
 									owned ) &&
-		   PublishJK2ObjectiveFile( "def/presentation.def", definition.c_str( ), definition.Length( ), owned );
+		   PublishJK2ObjectiveFile( prefix + "def/presentation.def", definition.c_str( ), definition.Length( ), owned );
 }
 
-static void ExportJK2ObjectivePresentation( const char *base ) {
+static void ExportJK2ObjectivePresentation( const char *base, bool batch ) {
+	const idStr prefix = batch ? "q3campaign/" : "";
 	assetSet_t assets;
 	idStrList  owned;
-	if ( !OpenSources( base, assets ) || !WriteJK2ObjectivePresentation( assets, owned ) ) {
+	if ( !OpenSources( base, assets ) || !WriteJK2ObjectivePresentation( assets, owned, prefix ) ) {
 		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 			fileSystem->RemoveFileChecked( owned[ i ] );
 		}
 		common->Warning( "jkxQ3Convert: failed to export JK2 objective presentation" );
 		return;
+	}
+	if ( batch ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) + prefix.Length( ) );
+		}
 	}
 	common->Printf( "jkxQ3Convert: exported JK2 objective presentation (%d text entries, three clearance images)\n",
 					kejimObjectiveCount + OUTCAST_FAILURE_COUNT );
@@ -25403,6 +25425,26 @@ static void ExportViewBorder( assetSet_t &assets ) {
 	// CG_TileClear repeats a 64-pixel tile. The HUD's normal clamp would stretch its outer texels.
 	idStr material = outputNamespace.assets;
 	material += "/classic/backtile\n{\nnoShadows\n{\nmap " + image + "\ncolored\n}\n}\n";
+	// CG_LoadBar uses the same additive surround and caps in both arenas
+	// and Academy SP. The shader named load_tick samples load_tick2.
+	static const char *const sourceNames[] = { "mp_levelload", "load_tick_cap", "load_tick2" };
+	for ( int i = 0; i < 3; ++i ) {
+		const idStr	 file = idStr( sourceNames[ i ] ) + ".jpg";
+		const idStr	 path = "gfx/hud/" + file;
+		idList<byte> pixels;
+		idStr		 texture;
+		if ( !assets.Find( path, ref ) || !assets.Read( ref, pixels, 4194304 ) ) {
+			common->Error( "jkxQ3Convert: missing loading media %s", path.c_str( ) );
+		}
+		if ( !SharedSource( path, pixels, "image", texture ) ) {
+			texture = outputNamespace.Assets( "textures" ) + "classic/" + file;
+		}
+		if ( !PublishGeneratedFile( texture, pixels.Ptr( ), pixels.Num( ) ) ) {
+			common->Error( "jkxQ3Convert: cannot publish %s", texture.c_str( ) );
+		}
+		material += idStr( outputNamespace.assets ) + "/classic/" + sourceNames[ i ] +
+					"\n{\nnoShadows\n{\nblend add\nclamp\nmap " + texture + "\ncolored\n}\n}\n";
+	}
 	const idStr output = outputNamespace.Assets( "materials" ) + "view_border.mtr";
 	if ( !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ||
 		 !PublishGeneratedFile( output, material.c_str( ), material.Length( ) ) ) {
@@ -25626,24 +25668,31 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 		"gfx/hud/saber_stylesfast.jpg",
 		"gfx/hud/saber_stylesmed.jpg",
 		"gfx/hud/saber_stylesstrong.jpg",
+		"gfx/hud/ammo_tick1.tga",
 		"gfx/hud/ammo_tick1-l.tga",
 		"gfx/hud/ammo_tick1-r.tga",
 		"gfx/hud/force_tick1.tga",
+		"gfx/hud/ammo_tick2.tga",
 		"gfx/hud/ammo_tick2-l.tga",
 		"gfx/hud/ammo_tick2-r.tga",
 		"gfx/hud/force_tick2.tga",
+		"gfx/hud/ammo_tick3.tga",
 		"gfx/hud/ammo_tick3-l.tga",
 		"gfx/hud/ammo_tick3-r.tga",
 		"gfx/hud/force_tick3.tga",
+		"gfx/hud/ammo_tick4.tga",
 		"gfx/hud/ammo_tick4-l.tga",
 		"gfx/hud/ammo_tick4-r.tga",
 		"gfx/hud/force_tick4.tga",
+		"gfx/hud/ammo_tick5.tga",
 		"gfx/hud/ammo_tick5-l.tga",
 		"gfx/hud/ammo_tick5-r.tga",
 		"gfx/hud/force_tick5.tga",
+		"gfx/hud/ammo_tick6.tga",
 		"gfx/hud/ammo_tick6-l.tga",
 		"gfx/hud/ammo_tick6-r.tga",
 		"gfx/hud/force_tick6.tga",
+		"gfx/hud/ammo_tick7.tga",
 		"gfx/hud/ammo_tick7-l.tga",
 		"gfx/hud/ammo_tick7-r.tga",
 		"gfx/hud/force_tick7.tga",
@@ -29935,8 +29984,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2Crawl( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-objectives" ) == 0 ) {
-		ExportJK2ObjectivePresentation( args.Argv( 2 ) );
+	if ( ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Cmp( args.Argv( 3 ), "--batch" ) ) ) &&
+		 idStr::Icmp( args.Argv( 1 ), "jk2-objectives" ) == 0 ) {
+		ExportJK2ObjectivePresentation( args.Argv( 2 ), args.Argc( ) == 4 );
 		return;
 	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "roq" ) == 0 ) {
@@ -30206,7 +30256,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-force-puff <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-hud-holdables <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory> [--batch]\n" );
 		common->Printf(
 			"jkxQ3Convert --title jk3 --namespace jk3 scene-script|scene-cast <OS BSP path> 0 <scene stem> <retail "
 			"base directory>\n" );

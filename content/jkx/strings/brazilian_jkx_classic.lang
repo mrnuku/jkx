@@ -545,6 +545,8 @@
 	"#str_90067033" "Chave de segurança"
 	"#str_90067034" "Recarga grande de escudo"
 	"#str_90067035" "Datapad"
+	"#str_90067054" "Pressione ‘PULAR’ para sair."
+	"#str_90067055" "Há muito tempo, em uma galáxia muito,\nmuito distante...."
 	"#str_91130300" "Você recebeu"
 	"#str_91130301" "Rifle blaster E-11"
 	"#str_91130302" "Rifle disruptor Tenloss DXR-6"
@@ -643,4 +645,6 @@
 	"#str_91130201" "Use o turbo para saltar sobre o abismo."
 	"#str_91130202" "Direção errada"
 	"#str_91130203" "Desative seu sabre de luz para continuar no caminho da luz.\n\nAtaque Rosh para passar para o lado sombrio."
+	"#str_91130204" "Pressione ‘PULAR’ para sair."
+	"#str_91130205" "Há muito tempo, em uma galáxia muito,\nmuito distante...."
 }

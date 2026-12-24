@@ -22,3 +22,13 @@ inline idStr Session_CampaignLoadingName( const char *message ) {
 	text.Replace( "%25", "%" );
 	return idStr( "\"" ) + text + "\"";
 }
+
+// CG_DrawInformation reserves the opening card for new Academy games.
+// Full saves must use the normal loading screen even on the first map.
+inline bool Session_AcademyOpening( const char *map, bool multiplayer, bool restoring ) {
+	return !multiplayer && !restoring && ( !idStr::Icmp( map, "jk3/yavin1" ) || !idStr::Icmp( map, "jk3/demo" ) );
+}
+
+inline float Session_LoadTickWidth( float fraction ) {
+	return fraction <= 0 ? 0 : fraction >= 1 ? 360 : 360 * fraction;
+}

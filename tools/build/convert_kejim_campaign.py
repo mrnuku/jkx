@@ -658,6 +658,7 @@ def arena_text_outputs(title: str) -> list[str]:
     if title not in ("jk2", "jk3"):
         raise ValueError(title)
     images = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
+    images.add(f"textures/{title}/hud/charsgrid_med.tga")
     images.update(f"textures/{title}/classic/{file}" for file in
                   ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
@@ -706,6 +707,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
             if name in ADDITIONAL_OUTPUTS:
                 require_file(game / ADDITIONAL_OUTPUTS[name])
             if name == "jk2-classic-hud":
+                require_file(game / "materials/jk2/view_border.mtr")
                 require_file(game / "def/jk2_credits.def")
                 require_file(game / "materials/jk2/items.mtr")
                 require_file(game / "strings/english_jk2_results.lang")

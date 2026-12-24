@@ -1,15 +1,28 @@
 #include "CenterPrint.h"
 #include "../../gamesys/ViewOverlay.h"
 
-idStr jkxClassicMatchHud::ServerText( const char *text ) {
-	if ( !text || !*text || idStr::Length( text ) >= 1024 ) {
-		return text ? text : "";
+// CG_GetStripEdString and CG_GetStringEdString join the two parts
+// before lookup. Academy location messages already carry a full name.
+// Native language entries are stable, including during nested lookups.
+const char *jkxClassicMatchHud::LocalizedTokenMP( const char *section, const char *name ) {
+	if ( !name || !*name ) {
+		return NULL;
 	}
 	const bool	  academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const idDict *table	  = gameLocal.FindEntityDefDict( academy ? "jk3/hud/server" : "jk2/hud/server", false );
 	if ( !table ) {
-		return text;
+		return NULL;
 	}
+	const idStr token = section && *section ? idStr( section ) + "_" + name : idStr( name );
+	const char *key	  = table->GetString( token );
+	return *key ? common->GetLanguageDict( )->FindString( key ) : NULL;
+}
+
+idStr jkxClassicMatchHud::ServerText( const char *text ) {
+	if ( !text || !*text || idStr::Length( text ) >= 1024 ) {
+		return text ? text : "";
+	}
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	// CG_CheckSVStringEdRef expands embedded @@@ tokens only. A single
 	// prefix in an ICARUS cp remains literal, even for a known package.
 	idStr result;
@@ -26,20 +39,21 @@ idStr jkxClassicMatchHud::ServerText( const char *text ) {
 		while ( !jkx::ServerTokenStopMP( *text ) ) {
 			++text;
 		}
-		const idStr name = idStr( academy ? "MP_SVGAME_" : "SVINGAME_" ) + idStr( token, 0, int( text - token ) );
-		const char *key	 = table->GetString( name );
-		if ( *key ) {
-			result += common->GetLocalizedString( key );
+		const idStr name( token, 0, int( text - token ) );
+		const char *translated = LocalizedTokenMP( jkx::TokenSectionMP( academy, true ), name );
+		if ( translated ) {
+			result += translated;
 		} else {
 			result.Append( start, int( text - start ) );
 		}
 	}
+	result.CapLength( jkx::CenterTextBytes( result ) );
 	return result;
 }
 
 void jkxClassicMatchHud::CenterPrint( idPlayer &viewer, const idStr &message, int y ) {
 	// Keep the receiver's message while following another player's view.
-	viewer.spawnArgs.Set( "centerPrint", message );
+	viewer.spawnArgs.Set( "centerPrint", idStr( message, 0, jkx::CenterTextBytes( message ) ) );
 	viewer.spawnArgs.SetInt( "centerPrintTime", gameLocal.time );
 	viewer.spawnArgs.SetInt( "centerPrintY", y );
 }
@@ -56,22 +70,15 @@ void jkxClassicMatchHud::DrawCenterString( const idPlayer &viewer ) {
 		return;
 	}
 	const char *text  = viewer.spawnArgs.GetString( "centerPrint" );
-	int			lines = 1;
-	for ( const char *c = text; *c; ++c ) {
-		if ( *c == '\n' ) {
-			++lines;
-		}
-	}
-	int		  y		 = jkx::CenterTopMP( viewer.spawnArgs.GetInt( "centerPrintY" ), lines );
-	const int height = 20;
+	const bool	academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const int	lines	= jkx::CenterLineCountMP( text, academy );
+	float		y		= jkx::CenterTopMP( viewer.spawnArgs.GetInt( "centerPrintY" ), lines );
+	const float height	= FontMetrics( "" ).y;
 	while ( *text ) {
-		const idStr line( text, 0, jkx::CenterLineBytesMP( text ) );
-		Text( line, 320, y + height * 1.5f, 640, idVec4( 1, 1, 1, alpha ), height / 15.0f );
-		const char *next = strchr( text, '\n' );
-		if ( !next ) {
-			break;
-		}
-		text = next + 1;
+		const jkx::centerLineMP_t span = jkx::CenterLineMP( text, academy );
+		const idStr				  line( text, 0, span.length );
+		Proportional( line, 320, y + height, 640, idVec4( 1, 1, 1, alpha ), 1.f, true, false, true );
+		text += span.advance;
 		y += height + 6;
 	}
 }

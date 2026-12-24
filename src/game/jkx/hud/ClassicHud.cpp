@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "ClassicHud.h"
 #include "Layers.h"
+#include "Text.h"
 #include "CampaignClock.h"
 #include "../sp/hud/Datapad.h"
 #include "../mp/hud/ClassicHud.h"
@@ -29,6 +30,17 @@ void jkxClassicHud::DrawCampaignClock( ) {
 	const float width = jkxClassicMatchHud::FontMetrics( text ).x;
 	jkxClassicMatchHud::FontLine( text, 635.f - width, 2.f, idVec4( .996f, .796f, .398f, 1.f ) );
 	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+void jkxClassicHud::SelectorLabel( const char *name, bool force, bool inventory ) {
+	const bool	 academy  = gameLocal.gameTitle == jkx::GAME_JK3;
+	const float	 hudScale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+	const float	 top	  = jkx::SelectorTextTop( gameLocal.isMultiplayer, hudScale );
+	const float	 scale	  = jkx::SelectorTextScale( academy, gameLocal.isMultiplayer, inventory );
+	const idVec4 color	  = force		? idVec4( .567f, .685f, 1.f, .75f )
+							: inventory ? idVec4( .312f, .75f, .621f, 1.f )
+										: idVec4( .875f, .718f, .121f, 1.f );
+	jkxClassicMatchHud::Proportional( name, 320, top, 460, color, scale, true, true );
 }
 
 void jkxClassicHud::DrawAmmoWarning( ) {

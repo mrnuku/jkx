@@ -15,13 +15,13 @@
 // Classic single-player Outcast instrumentation. Layout and colors follow Raven's
 // codeJK2 CG_DrawHUD and the lefthud/righthud rectangles in ui/hud.menu.
 
-
 static void ClassicNumber( int x, int y, int value, bool leadingZeros, bool datapad ) {
-	const idStr text = va( leadingZeros ? "%03d" : "%d", idMath::ClampInt( 0, 999, value ) );
+	const idStr text	= va( leadingZeros ? "%03d" : "%d", idMath::ClampInt( 0, 999, value ) );
+	const int	padding = !leadingZeros || value >= 100 ? 0 : value >= 10 ? 1 : 2;
 	x += leadingZeros ? 0 : 2 + 6 * ( 3 - text.Length( ) );
 	for ( int i = 0; i < text.Length( ); ++i ) {
 		jkxClassicHud::ClassicPic( x, y, 6, 12, va( "jk2/classic/digit%c", text[ i ] ), false, datapad );
-		x += 7;
+		x += jkx::DialDigitStep( 6, i < padding );
 	}
 }
 
@@ -41,17 +41,19 @@ static void ClassicTicks( const idVec4 &panel, bool force, float fraction, bool 
 		{ 11, 41, 20, 10 },	 { 12, 45, 20, 10 },  { 14, 49, 20, 10 },  { 17, 52, 20, 10 },	{ 22, 55, 10, 10 },
 		{ 28, 57, 10, 20 },	 { 34, 59, 10, 10 },  { 46, 59, -10, 10 }, { 52, 57, -10, 20 }, { 58, 55, -10, 10 },
 		{ 63, 52, -20, 10 }, { 66, 49, -20, 10 }, { 68, 45, -20, 10 }, { 69, 41, -20, 10 } };
-	for ( int i = 0; i < 14; ++i ) {
+	for ( int i = 13; i >= 0; --i ) {
 		const classicTick_t &tick		= force ? forceTicks[ i ] : ammoTicks[ i ];
 		const int			 halfIndex	= i < 7 ? i : 13 - i;
-		float				 brightness = idMath::ClampFloat( 0, 1, fraction * 14 - ( 13 - i ) );
+		float				 brightness = jkx::DialSegment( fraction * 14, 13 - i );
 		if ( force && !gameLocal.isMultiplayer ) {
 			brightness =
 				fraction > 1 ? jkx::ForceGlow( idMath::Sin( gameLocal.time * .005f ), fraction ) : brightness * .75f;
 		}
 		renderSystem->SetColor4( brightness, brightness, brightness, 1 );
 		const char *name = force ? va( "jk2/classic/force_tick%d", halfIndex + 1 )
-								 : va( "jk2/classic/ammo_tick%d_%c", 7 - halfIndex, i < 7 ? 'l' : 'r' );
+						   : gameLocal.isMultiplayer
+							   ? va( "jk2/classic/ammo_tick%d", 7 - halfIndex )
+							   : va( "jk2/classic/ammo_tick%d_%c", 7 - halfIndex, i < 7 ? 'l' : 'r' );
 		jkxClassicHud::ClassicPic( panel.x + tick.x, panel.y + tick.y, tick.width, tick.height, name, false, datapad );
 	}
 }
@@ -110,48 +112,36 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 	if ( !gameLocal.isMultiplayer && selectingForce && player.hud ) {
 		player.hud->SetStateInt( "pickup_until", 0 );
 	}
-	if ( !gameLocal.isMultiplayer && !selectingForce && player.objectiveSystem != NULL ) {
-		const idDeclEntityDef *weapon  = player.GetWeaponDef( selected );
-		const idDict		  *strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
-		if ( weapon != NULL && strings != NULL ) {
-			for ( const classicWeaponEntry_t &entry : classicWeapons ) {
-				if ( idStr::Icmp( weapon->GetName( ), entry.weapon ) == 0 ) {
-					player.objectiveSystem->SetStateString(
-						"selector_weapon_name", common->GetLocalizedString( strings->GetString( entry.title ) ) );
-					break;
-				}
-			}
-		}
-	}
-	if ( gameLocal.isMultiplayer ) {
-		const idDict		  *strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
-		const idDeclEntityDef *def	   = selectingForce ? NULL : player.GetWeaponDef( selected );
-		if ( selectedPower >= 0 ) {
-			jkxClassicMatchHud::Text( jkxClassicMatchHud::ForceLabelMP( false, selectedPower ), 320,
-									  480 - 94 * cvarSystem->GetCVarFloat( "ui_hudScale" ), 260, colorWhite );
-		}
-		if ( strings && def ) {
-			for ( const classicWeaponEntry_t &entry : classicWeapons ) {
-				if ( !idStr::Icmp( def->GetName( ), entry.weapon ) ) {
-					jkxClassicMatchHud::Text( common->GetLocalizedString( strings->GetString( entry.title ) ), 320,
-											  480 - 94 * cvarSystem->GetCVarFloat( "ui_hudScale" ), 260, colorWhite );
-					break;
-				}
-			}
-		}
-	}
 	const int visible = Min( 6, icons.Num( ) - 1 );
 	const int left	  = visible / 2;
 	for ( int offset = -left; offset <= visible - left; ++offset ) {
-		const bool	compact = selectingForce && !gameLocal.isMultiplayer;
-		const int	size	= jkx::StripIconSize( compact, offset );
-		const int	x		= jkx::StripIconX( compact, offset, 12 );
+		const int	size = jkx::StripIconSize( selectingForce, offset );
+		const int	x	 = jkx::StripIconX( selectingForce, offset, 12 );
 		const char *icon = icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ];
-		renderSystem->SetColor4( 1, 1, 1, jkx::StripIconAlpha( compact, offset ) );
+		renderSystem->SetColor4( 1, 1, 1, jkx::StripIconAlpha( selectingForce || gameLocal.isMultiplayer, offset ) );
 		jkxClassicHud::ClassicPic(
 			x, 440 - size / 2, size, size,
 			selectingForce ? va( selectedPower >= 0 ? "jk2/classic/f_icon_%s" : "jk2/classic/force_%s", icon ) : icon,
 			true );
+	}
+	if ( selectingForce ) {
+		const int power =
+			selectedPower >= 0 ? selectedPower : jkx::SelectedForceMP( jkx::SelectedForcePower( player ) );
+		if ( power >= 0 ) {
+			jkxClassicHud::SelectorLabel( jkxClassicMatchHud::ForceLabelMP( false, power ), true, false );
+		}
+		return;
+	}
+	const idDeclEntityDef *def	   = player.GetWeaponDef( selected );
+	const idDict		  *strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
+	if ( strings && def ) {
+		for ( const classicWeaponEntry_t &entry : classicWeapons ) {
+			if ( !idStr::Icmp( def->GetName( ), entry.weapon ) ) {
+				jkxClassicHud::SelectorLabel( common->GetLocalizedString( strings->GetString( entry.title ) ), false,
+											  false );
+				break;
+			}
+		}
 	}
 }
 
@@ -265,6 +255,16 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		jkxClassicHud::ClassicPic( left.x, left.y, 80, 80, "jk2/classic/health", false, datapad );
 		renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
 		ClassicNumber( int( left.x ) + 16, int( left.y ) + 40, player.health, !mp, datapad );
+		if ( mp ) {
+			// UI_DrawScaledProportionalString centers UI_RIGHT at 640-124.
+			const float scale  = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+			const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
+								 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+			const idStr score =
+				va( "%s: %d", common->GetLocalizedString( "#str_981195" ), gameLocal.mpGame.GetScore( &player ) );
+			jkxClassicMatchHud::Proportional( score, SCREEN_WIDTH - 124 * scale * aspect, SCREEN_HEIGHT - 23 * scale,
+											  88 * scale * aspect, colorWhite, .7f, true, false, true );
+		}
 		renderSystem->SetColor( tint );
 		if ( !datapad ) {
 			jkxClassicHud::ClassicPic( left.x, left.y, 80, 80, "jk2/classic/hudleft", false, datapad );

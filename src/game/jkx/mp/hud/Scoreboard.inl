@@ -1,6 +1,6 @@
 static void BoardLabelMP( const char *text, int x, int y, int width, float scale = 1.f, bool smallFont = false ) {
-	const float height = ( smallFont ? 18 : 20 ) * scale;
-	jkxClassicMatchHud::Text( text, x, y + height * .5f, width, colorWhite, height / 15, false, true, smallFont );
+	// CG_Text_Paint maps ITEM_TEXTSTYLE_OUTLINED to a single drop shadow.
+	jkxClassicMatchHud::Proportional( text, x, y, width, colorWhite, scale, false, smallFont, true );
 }
 
 static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int rank, bool review ) {

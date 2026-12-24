@@ -545,6 +545,8 @@
 	"#str_90067033" "Chiave di sicurezza"
 	"#str_90067034" "Ricarica grande per lo scudo"
 	"#str_90067035" "Datapad"
+	"#str_90067054" "Premi il tasto SALTO per uscire."
+	"#str_90067055" "Tanto tempo fa, in una galassia lontana,\nlontana...."
 	"#str_91130300" "Hai ottenuto"
 	"#str_91130301" "Fucile blaster E-11"
 	"#str_91130302" "Fucile disgregatore Tenloss DXR-6"
@@ -643,4 +645,6 @@
 	"#str_91130201" "Usa il turbo per saltare oltre il baratro."
 	"#str_91130202" "Direzione sbagliata"
 	"#str_91130203" "Disattiva la spada laser per restare sulla via della luce.\n\nAttacca Rosh per passare al lato oscuro."
+	"#str_91130204" "Premi il tasto SALTO per uscire."
+	"#str_91130205" "Tanto tempo fa, in una galassia lontana,\nlontana...."
 }

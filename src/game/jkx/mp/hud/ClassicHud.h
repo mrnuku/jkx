@@ -33,7 +33,10 @@ public:
 	static void DrawChatJK3MP( const idList<idDict> &log, bool board );
 	static idVec2 FontMetrics( const char *text, bool smallFont = false );
 	static void FontLine( const char *text, float x, float y, const idVec4 &color );
+	static void Proportional( const char *text, float x, float y, float width, const idVec4 &color, float scale = 1.f,
+							  bool centered = false, bool smallFont = false, bool shadow = false, bool blink = false );
 	static float TextWidth( const char *text, float size = 1.f );
+	static const char *LocalizedTokenMP( const char *section, const char *name );
 	static idStr ServerText( const char *text );
 	static void CenterPrint( idPlayer &viewer, const idStr &message, int y = 144 );
 	static void DrawCenterString( const idPlayer &viewer );
@@ -41,7 +44,8 @@ public:
 	static void DrawScoreboard( const jkxScoreRow *rows, int count, int local, bool review, int scroll );
 	static idVec4 ColorForHealth( int health, int armor );
 	static void Text( const char *text, float x, float y, float width, const idVec4 &color, float size = 1.f,
-					  bool alignRight = false, bool alignLeft = false, bool smallFont = false );
+					  bool alignRight = false, bool alignLeft = false, bool smallFont = false, bool dropShadow = true,
+					  bool topAligned = false );
 	static void DrawMatch( idPlayer &view, idUserInterface &hud );
 	static bool DrawVehicleHudMP( const idPlayer &player, const jkxMount &mount );
 	static void DrawActionTimer( const jkxMultiplayerPlayer &view );

@@ -93,11 +93,12 @@ idVec4 jkxClassicMatchHud::ColorForHealth( int health, int armor ) {
 }
 
 void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size,
-							   bool alignRight, bool alignLeft, bool smallFont ) {
-	if ( !text || !*text ) {
+							   bool alignRight, bool alignLeft, bool smallFont, bool dropShadow, bool topAligned ) {
+	if ( !text || !*text || width <= 0 || size <= 0 ) {
 		return;
 	}
-	if ( PaintArenaTextMP( text, x, y, width, color, size, alignRight, alignLeft, smallFont ) ) {
+	if ( PaintArenaTextMP( text, x, y, width, color, size, alignRight, alignLeft, smallFont, dropShadow,
+						   topAligned ) ) {
 		return;
 	}
 	idList<uiHudPrimitive_t> glyphs;
@@ -118,14 +119,14 @@ void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, 
 						 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
 	const float scale  = Min( size * idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) ),
 							  width / Max( 1.f, ( right - left + 4 ) * aspect ) );
-	for ( int shadow = 1; shadow >= 0; shadow-- ) {
+	for ( int shadow = dropShadow ? 1 : 0; shadow >= 0; shadow-- ) {
 		renderSystem->SetColor( shadow ? idVec4( 0, 0, 0, color.w * .85f ) : color );
 		for ( int i = 0; i < glyphs.Num( ); i++ ) {
 			const uiHudPrimitive_t &item = glyphs[ i ];
 			idVec2					quad[ 4 ];
 			for ( int n = 0; n < 4; n++ ) {
 				quad[ n ].Set( x + ( item.points[ n ].x - anchor + shadow ) * scale * aspect,
-							   y + ( item.points[ n ].y - 7.5f + shadow ) * scale );
+							   y + ( item.points[ n ].y - ( topAligned ? 0.f : 7.5f ) + shadow ) * scale );
 			}
 			const idVec2 uv[ 4 ] = { idVec2( item.uv.x, item.uv.y ), idVec2( item.uv.z, item.uv.y ),
 									 idVec2( item.uv.z, item.uv.w ), idVec2( item.uv.x, item.uv.w ) };
@@ -427,17 +428,14 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				stackBottom = 27 + 17 * i;
 			}
 		}
-		if ( !local->spectating ) {
-			const int	score = gameLocal.mpGame.GetScore( local );
+		if ( !local->spectating && hud.GetStateBool( "oq4_gap_show" ) ) {
+			// Keep the JKX rank gap above the restored Outcast score dial.
 			const int	gap	  = hud.GetStateInt( "oq4_gap" );
-			const idStr delta = hud.GetStateBool( "oq4_gap_show" )
-									? ( gap == 0 && hud.GetStateBool( "oq4_tied" )
-											? va( " (%s %s)", common->GetLocalizedString( "#str_107693" ),
-												  hud.GetStateString( "oq4_rank1" ) )
-											: va( " (%+d)", gap ) )
-									: "";
-			Text( va( "%s %d%s", common->GetLocalizedString( "#str_981195" ), score, delta.c_str( ) ), 586,
-				  SCREEN_HEIGHT - 100 * scale, 103, gold );
+			const idStr delta =
+				gap == 0 && hud.GetStateBool( "oq4_tied" )
+					? va( "(%s %s)", common->GetLocalizedString( "#str_107693" ), hud.GetStateString( "oq4_rank1" ) )
+					: va( "(%+d)", gap );
+			Text( delta, 586, SCREEN_HEIGHT - 100 * scale, 103, gold );
 		}
 	}
 	DrawVotesMP( hud, stackBottom );

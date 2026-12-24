@@ -1,4 +1,5 @@
 #include "../../../../idlib/LangDict.h"
+#include "../../hud/Text.h"
 
 struct arenaGlyph_t {
 	int	   width;
@@ -110,8 +111,25 @@ float jkxClassicMatchHud::TextWidth( const char *text, float size ) {
 	return Max( 0.f, right - left ) * TextScaleMP( size ) * TextAspectMP( );
 }
 
+static int TextColorEscape( const char *cursor, const idVec4 &color, bool shadow ) {
+	idVec4	  ink;
+	bool	  reset	 = false;
+	const int escape = idStr::ColorEscapeLength( cursor, &ink, &reset );
+	if ( escape && !shadow ) {
+		const int index = jkx::HudColorMP( cursor[ 1 ] );
+		if ( index >= 0 ) {
+			ink.Set( index & 1 ? 1 : 0, index & 2 ? 1 : 0, index & 4 ? 1 : 0, color.w );
+		} else {
+			ink.w = color.w;
+		}
+		renderSystem->SetColor( reset && index < 0 ? color : ink );
+	}
+	return escape;
+}
+
 static bool PaintArenaTextMP( const char *text, float x, float y, float width, const idVec4 &color, float size,
-							  bool alignRight, bool alignLeft, bool smallFont, bool dropShadow = true ) {
+							  bool alignRight, bool alignLeft, bool smallFont, bool dropShadow = true,
+							  bool topAligned = false ) {
 	const idMaterial  *material = NULL;
 	const arenaFont_t *font		= HudFontMP( smallFont, material );
 	const float		   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
@@ -121,7 +139,7 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 	const float aspect = TextAspectMP( );
 	const float scale  = Min( TextScaleMP( size ) * 15 / font->point, width / ( advance * aspect ) );
 	const float left   = x - advance * scale * aspect * ( alignRight ? 1 : alignLeft ? 0 : 0.5f );
-	const float top	   = y + ( font->baseline - font->point * 0.5f ) * scale;
+	const float top	   = jkx::TextBaseline( y, font->baseline, font->point, scale, topAligned );
 	const char *end	   = text + idStr::Length( text );
 	for ( int shadow = dropShadow ? 1 : 0; shadow >= 0; --shadow ) {
 		const float offset = shadow * int( font->point * scale * 0.075f + 0.5f );
@@ -129,19 +147,8 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 		renderSystem->SetColor( shadow ? idVec4( .15f, .15f, .15f, color.w ) : color );
 		const char *cursor = text;
 		while ( cursor < end ) {
-			idVec4	  ink;
-			bool	  reset	 = false;
-			const int escape = idStr::ColorEscapeLength( cursor, &ink, &reset );
+			const int escape = TextColorEscape( cursor, color, shadow != 0 );
 			if ( escape ) {
-				if ( !shadow ) {
-					const int index = jkx::HudColorMP( cursor[ 1 ] );
-					if ( index >= 0 ) {
-						ink.Set( index & 1 ? 1 : 0, index & 2 ? 1 : 0, index & 4 ? 1 : 0, color.w );
-					} else {
-						ink.w = color.w;
-					}
-					renderSystem->SetColor( reset && index < 0 ? color : ink );
-				}
 				cursor += escape;
 				continue;
 			}
@@ -169,14 +176,16 @@ idVec2 jkxClassicMatchHud::FontMetrics( const char *text, bool smallFont ) {
 }
 
 void jkxClassicMatchHud::FontLine( const char *text, float x, float y, const idVec4 &color ) {
-	if ( !text || !*text ) {
+	Proportional( text, x, y, 640, color );
+}
+
+void jkxClassicMatchHud::Proportional( const char *text, float x, float y, float width, const idVec4 &color,
+									   float scale, bool centered, bool smallFont, bool shadow, bool blink ) {
+	if ( !text || !*text || !jkx::ShowProportionalText( gameLocal.realClientTime, shadow, blink ) ) {
 		return;
 	}
 	const idMaterial  *material = NULL;
-	const arenaFont_t *font		= HudFontMP( false, material );
-	const float		   height	= font ? font->point : 15.f;
-	const float		   center	= y + TextScaleMP( height ) * .5f;
-	if ( !PaintArenaTextMP( text, x, center, 640, color, height / 15, false, true, false, false ) ) {
-		Text( text, x, center, 640, color, height / 15, false, true );
-	}
+	const arenaFont_t *font		= HudFontMP( smallFont, material );
+	const float		   height	= font ? font->point : ( smallFont ? 18.f : 20.f );
+	Text( text, x, y, width, color, height * scale / 15, false, !centered, smallFont, shadow, true );
 }

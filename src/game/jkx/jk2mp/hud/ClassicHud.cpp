@@ -88,7 +88,6 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view, int weaponEnd ) {
 			jkxClassicHud::ClassicPic( jkx::InventoryIconX( offset ), jkx::InventoryIconY( offset ), size, size,
 									   outcastHoldables[ slot ].icon, true );
 		}
-		Text( common->GetLocalizedString( outcastHoldables[ item ].label ), 320, 455, 260,
-			  idVec4( .312f, .75f, .621f, 1.f ) );
+		jkxClassicHud::SelectorLabel( common->GetLocalizedString( outcastHoldables[ item ].label ), false, true );
 	}
 }
