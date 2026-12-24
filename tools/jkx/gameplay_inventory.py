@@ -438,10 +438,12 @@ def main():
     if args.write:
         reports.mkdir(parents=True, exist_ok=True)
     citations = defaultdict(set)
+    # Supplement the link index without expanding gameplay or SDK coverage.
+    links_data = data.copy()
     for name in REPORTS:
         path = DOC / f"jkx-{name}-source-inventory.md"
-        text = expand_symbols(path.read_text(encoding="utf8"), data).rstrip()
-        errors = check_links(text, data)
+        text = expand_symbols(path.read_text(encoding="utf8"), links_data, index_source=index).rstrip()
+        errors = check_links(text, links_data)
         if errors:
             print(path.name, len(errors), errors[:4])
             failures += len(errors)

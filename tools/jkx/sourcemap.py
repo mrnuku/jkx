@@ -190,7 +190,9 @@ def resolve(index, symbol):
         matches = [matches[int(at) - 1]]
     require(len(matches) == 1, f"Missing or ambiguous definition {symbol}")
     path, line, name = matches[0]
-    require(name.split("::")[-1] in source_lines(path)[line - 1], f"Stale anchor {symbol}")
+    lines = source_lines(path)
+    require(1 <= line <= len(lines) and name.split("::")[-1] in lines[line - 1],
+            f"Stale anchor {symbol} at line {line}. Run python tools/jkx/gameplay_inventory.py --write")
     return matches[0]
 
 
@@ -737,6 +739,8 @@ def publish(path, text, write):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check-links", action="store_true",
+                      help="Validate registered function links and ranges without running live block reconciliation")
     for name in ("write", "check", "audit", "discover", "discover-jkx", "migrate", "check-blocks", "generate-candidates"):
         mode.add_argument("--" + name, action="store_true")
     mode.add_argument("--affected", action="store_true")
@@ -783,6 +787,15 @@ def main():
         publish(blocks.OUT / "native.md", discovery.review_queue(sys.modules[__name__], inventory, native_only=True), True)
         print(json.dumps(inventory["summary"], indent=2))
         return
+    if args.check_links or args.check or args.write or args.audit:
+        # Reject stale source locations before querying thousands of live blocks.
+        # Keep repair commands available when the old mappings no longer resolve.
+        for parent in register["responsibilities"]:
+            function_links(parent, index)
+        if args.check_links:
+            print(len(register["responsibilities"]), "responsibilities,",
+                  sum(1 for _ in blocks.mappings(register)), "block mappings checked")
+            return
     report = blocks.check(register, index)
     if args.review_sharing:
         sharing.review(register, report, args.review_sharing, args.target, args.variants, args.notes, args.evidence,

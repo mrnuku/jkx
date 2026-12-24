@@ -12,6 +12,17 @@ import sourcemap
 
 
 class DashboardTest(unittest.TestCase):
+    def test_native_link_lookup_is_scoped_and_cached(self):
+        source = "src/framework/async/AsyncClient.cpp"
+        link = f'[Replay](../../{source} "idAsyncClient::Replay")'
+        parser = unittest.mock.Mock(return_value=[(42, "function", "idAsyncClient::Replay", 48)])
+        data = {}
+        self.assertEqual(sourcemap.expand_symbols(link * 2, data, index_source=parser),
+                         f"[Replay](../../{source}#L42)" * 2)
+        with self.assertRaisesRegex(ValueError, "Unknown source link"):
+            sourcemap.expand_symbols(link.replace(source, "src/../AGENTS.md"), data, index_source=parser)
+        parser.assert_called_once_with(source)
+
     def setUp(self):
         self.parent = {
             "id": "player.jump", "area": "player", "weight": 3,
