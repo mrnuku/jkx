@@ -9,6 +9,7 @@
 
 #include "../Game_local.h"
 #include "ClientEffect.h"
+#include "EffectLifetime.h"
 
 /*
 ===============================================================================
@@ -148,49 +149,45 @@ rvClientEffect::Think
 ================
 */
 void rvClientEffect::Think ( void ) {
-	// If we are bound to an entity that is now hidden we can just not render if looping, otherwise stop the effect
-	if( bindMaster && (bindMaster->GetRenderEntity()->hModel && bindMaster->GetModelDefHandle() == -1) ) {
-		if ( renderEffect.loop ) {		
+	const bool hidden = bindMaster && bindMaster->GetRenderEntity( )->hModel && bindMaster->GetModelDefHandle( ) == -1;
+	const openq4::effectStep_t step = openq4::EffectStep( effectDefHandle >= 0, renderEffect.declEffect != NULL,
+														renderEffect.startTime, hidden, renderEffect.loop );
+	if ( step == openq4::effectStep_t::Retire ) {
+		Unbind( );
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	if ( step == openq4::effectStep_t::Wait ) {
+		return;
+	}
+	if ( step == openq4::effectStep_t::Stop ) {
+		Stop( );
+		if ( effectDefHandle < 0 ) {
+			PostEventMS( &EV_Remove, 0 );
 			return;
 		}
-		Stop ( );
 	}
 
-// RAVEN BEGIN
-// jnewquist: Tag scope and callees to track allocations using "new".
-	MEM_SCOPED_TAG(tag,MA_EFFECT);
-// RAVEN END
-	// If there is a valid effect handle and we havent started playing
-	// and effect yet then see if its time
-	if( effectDefHandle < 0 && renderEffect.declEffect ) {
-		if( renderEffect.startTime >= 0.0f ) {
-			// Make sure our origins are all straight before starting the effect
-			UpdateBind();
-			
-			// if the rendereffect needs sound give it an emitter.
-			if( renderEffect.referenceSoundHandle <= 0 )	{ 
-				if( gameRenderWorld->EffectDefHasSound( &renderEffect) )
-				{
-					renderEffect.referenceSoundHandle = soundSystem->AllocSoundEmitter( SOUNDWORLD_GAME );
-				} else {
-					renderEffect.referenceSoundHandle = -1;
-				}
-			}
-			// Add the render effect
-			effectDefHandle = gameRenderWorld->AddEffectDef( &renderEffect, gameLocal.time );
-			if ( effectDefHandle < 0 ) {
-				soundSystem->FreeSoundEmitter( SOUNDWORLD_GAME, renderEffect.referenceSoundHandle, true );
+	MEM_SCOPED_TAG( tag, MA_EFFECT );
+	if ( step == openq4::effectStep_t::Start ) {
+		// Make sure our origins are all straight before starting the effect
+		UpdateBind();
+
+		// if the rendereffect needs sound give it an emitter.
+		if ( renderEffect.referenceSoundHandle <= 0 ) {
+			if ( gameRenderWorld->EffectDefHasSound( &renderEffect ) ) {
+				renderEffect.referenceSoundHandle = soundSystem->AllocSoundEmitter( SOUNDWORLD_GAME );
+			} else {
 				renderEffect.referenceSoundHandle = -1;
-				PostEventMS( &EV_Remove, 0 );
 			}
 		}
-		
-		return;
-	} 
-
-	// If we lost our effect def handle then just remove ourself
-	if( effectDefHandle < 0 ) {
-		PostEventMS ( &EV_Remove, 0 );
+		// Add the render effect
+		effectDefHandle = gameRenderWorld->AddEffectDef( &renderEffect, gameLocal.time );
+		if ( effectDefHandle < 0 ) {
+			soundSystem->FreeSoundEmitter( SOUNDWORLD_GAME, renderEffect.referenceSoundHandle, true );
+			renderEffect.referenceSoundHandle = -1;
+			PostEventMS( &EV_Remove, 0 );
+		}
 		return;
 	}
 
@@ -307,7 +304,10 @@ rvClientEffect::Stop
 ================
 */
 void rvClientEffect::Stop ( bool destroyParticles ) {
-	if( effectDefHandle < 0 ) {
+	// Release the binding before the next start request, including a stop
+	// between Play and the first Think. Only the live particles may linger.
+	Unbind( );
+	if ( effectDefHandle < 0 ) {
 		renderEffect.startTime = -1.0f;
 		renderEffect.declEffect = NULL;
 		return;
@@ -324,7 +324,6 @@ void rvClientEffect::Stop ( bool destroyParticles ) {
 		gameRenderWorld->StopEffectDef( effectDefHandle );
 		// this will ensure the effect doesn't re-up when loaded from a save.
 		renderEffect.startTime = -1.0f;
-		Unbind ( );
 	}
 }
 
@@ -336,7 +335,7 @@ rvClientEffect::Restart
 void rvClientEffect::Restart ( void ) {
 	FreeEffectDef ( );
 	
-	if ( renderEffect.loop ) {
+	if ( renderEffect.loop && renderEffect.startTime >= 0.0f ) {
 		Play ( gameLocal.time, true, renderEffect.endOrigin );
 	}
 }

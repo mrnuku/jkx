@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Academy jet and flamethrower effects resume their firing rhythm after loading a save. Stopped effects release their attachments sooner. Reconvert supported scenes to pick up lights that follow moving platforms.
+
 - Hear laser impacts and Seeker shots at their original positions. Thrown sabers keep spinning longer on distant Outcast multiplayer returns. Reconvert scenes to pick up corrected ambient banks and droid motors.
 
 - Campaigns gain slow-motion finishing shots and smoother Force Speed camera movement. Academy and multiplayer views show active Force effects. After reconverting HUD art, multiplayer players can use `cg_viewsize` from 30 to 100 for the original tiled border.

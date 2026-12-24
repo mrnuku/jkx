@@ -802,6 +802,10 @@ bool jkxStormtrooper::CheckSurrender( ) {
 // WaitingForOrder and staff falls can bypass ThinkNPC entirely. Relinquish
 // specialist animation and hull ownership before the new order binds its pose.
 void jkxStormtrooper::Think( ) {
+	if ( !jetLoopsInitialized && AcademyBehavior( ) ) {
+		RestoreJetLoopsJK3SP( spawnArgs );
+		jetLoopsInitialized = true;
+	}
 	if ( AcademyBehavior( ) && spawnArgs.GetInt( "flameTime" ) &&
 		 ( !BobaReceiver( ) || !enemy.ent || enemy.ent->health <= 0 || spawnArgs.GetBool( "weapon_none" ) ||
 		   jkx::TimerDone( spawnArgs, "flameTime", gameLocal.time ) ) ) {
@@ -821,6 +825,9 @@ void jkxStormtrooper::Think( ) {
 		spawnArgs.Delete( "bobaEvadeDirection" );
 	}
 	jkxNPC::Think( );
+	if ( AcademyBehavior( ) && health > 0 && !IsHidden( ) && !spawnArgs.GetBool( "icarus_frozen" ) ) {
+		UpdateJetLoopsJK3SP( *this, DebugActions( ) );
+	}
 }
 
 #include "../jk3sp/ai/Mechanical.h"
@@ -973,8 +980,6 @@ void jkxStormtrooper::ThinkNPC( ) {
 			 JetPackPoseJK3( ) ) {
 			SetAnimState( ANIMCHANNEL_LEGS, "Legs_JetPack", 0 );
 		}
-		JetEffect( *this, "jet1", DebugActions( ) );
-		JetEffect( *this, "jet2", DebugActions( ) );
 	}
 }
 
