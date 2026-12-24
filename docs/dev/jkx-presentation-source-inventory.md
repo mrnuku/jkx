@@ -7147,3 +7147,9 @@ The Pit catalog and Windows campaign installer now request ExportOutcastHoldable
 #### H26 original interface bank publication
 
 The Windows publisher still accepted only the old font and server text paths. ExportArenaText, extended through H24 (30cbf08b5), also writes score digits, flag icons, announcements, menu sounds and Force templates. The map catalog and arena staging now use one required inventory. It matches all 55 Outcast receipt paths and 64 required Academy files in the 190-file receipt. Remaining Academy outputs include variable Siege imagery. The Windows function published a simulated 55-file batch and rejected an extra unlisted sound before moving any output. Eighteen packaging and six campaign asset checks passed.
+
+#### H26 Academy Classic menu dependencies
+
+Both Yavin recipes now run the native Moves, saber editor, vehicle dial, speaker portrait and selection jobs. The footsteps sound jobs precede Moves because its declarations reuse eight animation cues. Mission selection consumes four portrait models with their own talk clips. The arena scoreboard portrait table cannot supply these animations. Verify each language's menu, selector and objective tables before accepting the cache. Neither campaign requires the other game's directory.
+
+All 19 packaging tests passed, including job ordering and distinct portrait requirements. The installed Classic check passed 636 keys per language across 15 languages, both retail layouts and 118 Academy materials. All new Academy menu requirements resolved in the development stage. Cold conversion and live interaction remain separate checks.

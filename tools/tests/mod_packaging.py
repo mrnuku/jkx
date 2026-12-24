@@ -48,6 +48,25 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_academy_classic_menu_order(self):
+        import jkx_catalog
+
+        for name, recipe in jkx_catalog.recipes().items():
+            if not name.startswith("jk3/"):
+                continue
+            with self.subTest(map=name):
+                position = recipe.index('"@retail@" "footsteps"')
+                for step in ('jobs "jobs/voice.txt"', '"@retail@" "moves"', '"@retail@" "saber-menu"',
+                             '"@retail@" "vehicle-hud"', '"@retail@" "portraits-plan"', 'jobs "jobs/portraits.txt"',
+                             '"@retail@" "portraits"', '"@retail@" "selection"', "restart"):
+                    position = recipe.index(step, position + 1)
+                for path in ("def/jk3_moves.def", "sound/jk3/anim_weapons_saber_saberhup6.wav",
+                             "materials/jk3/saber_menu.mtr", "def/jk3_portraits.def",
+                             "models/jk3/portrait_protocol.md5mesh", "def/jk3_selection.def",
+                             "strings/french_jk3_moves.lang", "strings/german_jk3_saber_menu.lang",
+                             "strings/spanish_jk3_selection.lang"):
+                    self.assertEqual(recipe.count(f'require "{path}"'), 1)
+
     def test_arena_hud_banks(self):
         import jkx_catalog
 
