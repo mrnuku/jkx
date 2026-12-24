@@ -1863,6 +1863,12 @@ static void Cmd_Say( bool team, const idCmdArgs &args ) {
 	
 	text.Replace( "&bsl;", "\\" );
 	text.Replace( "&amp;", "&" );
+	if ( jkx::ArenaChatMP( gameLocal.GameVariant( ) ) ) {
+		text.Replace( "\x19", "" );
+		if ( text.IsEmpty( ) ) {
+			return;
+		}
+	}
 
 	// openQ4 (MP-15): #h #a #w #l #n become the sender's health, armour, weapon,
 	// location and nearby team mates here, before the line leaves this client.
@@ -1900,14 +1906,7 @@ static void Cmd_Say( bool team, const idCmdArgs &args ) {
 	// overflows is a fatal error on the client. Cut on a character and not inside
 	// a colour escape.
 	if ( text.Length() > MP_CHAT_TOKEN_TEXT_BYTES - 1 ) {
-		int cut = MP_CHAT_TOKEN_TEXT_BYTES - 1;
-		while ( cut > 0 && ( static_cast<unsigned char>( text[ cut ] ) & 0xC0 ) == 0x80 ) {
-			cut--;
-		}
-		if ( cut > 0 && text[ cut - 1 ] == '^' ) {
-			cut--;
-		}
-		text.CapLength( cut );
+		text.CapLength( jkx::ChatPrefixBytesMP( text, text.Length( ), MP_CHAT_TOKEN_TEXT_BYTES - 1 ) );
 	}
 	name = "player";
 
@@ -6832,6 +6831,15 @@ static bool ArenaCommandsMP( ) {
 	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 }
 
+static void Cmd_ViewSizeMP( const idCmdArgs &args ) {
+	if ( !ArenaCommandsMP( ) || !gameLocal.GetLocalPlayer( ) ) {
+		return;
+	}
+	// CG_SizeUp_f / CG_SizeDown_f leave clamping to the view-size cvar.
+	const int step = !idStr::Icmp( args.Argv( 0 ), "sizeup" ) ? 10 : -10;
+	cvarSystem->SetCVarInteger( "cg_viewsize", cvarSystem->GetCVarInteger( "cg_viewsize" ) + step );
+}
+
 static void Cmd_CycleWeapon_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::NONE || !player ) {
@@ -6947,6 +6955,12 @@ static void Cmd_ArenaTell_f( const idCmdArgs &args ) {
 	int		  spawnId = -1;
 	if ( !attacker ) {
 		if ( directed ) {
+			const int view = jkx::ChatViewSlotMP( local->entityNumber, local->spectating, local->spectator );
+			if ( view < 0 || view >= limit || !gameLocal.entities[ view ] ||
+				 local->spawnArgs.GetInt( "arenaAimView", "-1" ) !=
+					 gameLocal.GetSpawnId( gameLocal.entities[ view ] ) ) {
+				return;
+			}
 			idEntityPtr<idEntity> ref;
 			if ( !ref.SetSpawnId( local->spawnArgs.GetInt( "arenaAim", "-1" ) ) || !ref.GetEntity( ) ||
 				 ref->GetInstance( ) != local->GetInstance( ) ||
@@ -6980,7 +6994,9 @@ static void Cmd_ArenaTell_f( const idCmdArgs &args ) {
 		text = suicide ? "suicide" : args.Args( first );
 		text.Replace( "&bsl;", "\\" );
 		text.Replace( "&amp;", "&" );
-		if ( text.IsEmpty( ) || text.Length( ) >= MP_CHAT_TOKEN_TEXT_BYTES ) {
+		text.Replace( "\x19", "" );
+		text.CapLength( jkx::ChatPrefixBytesMP( text, text.Length( ), MP_CHAT_TOKEN_TEXT_BYTES - 1 ) );
+		if ( text.IsEmpty( ) ) {
 			return;
 		}
 	}
@@ -7663,6 +7679,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "listSpawnArgs",			Cmd_ListSpawnArgs_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"list the spawn args of an entity", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "listMaps",				Cmd_ListMaps_f,				CMD_FL_GAME,				"list the available maps" );
 	cmdSystem->AddCommand( "say",					Cmd_Say_f,					CMD_FL_GAME,				"text chat" );
+	cmdSystem->AddCommand( "sizeup", Cmd_ViewSizeMP, CMD_FL_GAME, "increase arena view size" );
+	cmdSystem->AddCommand( "sizedown", Cmd_ViewSizeMP, CMD_FL_GAME, "decrease arena view size" );
 	cmdSystem->AddCommand( "tell", Cmd_ArenaTell_f, CMD_FL_GAME, "send a private arena message to a player slot" );
 	cmdSystem->AddCommand( "gc", Cmd_ArenaTell_f, CMD_FL_GAME, "send arena order 0-6 to a player slot" );
 	cmdSystem->AddCommand( "tcmd", Cmd_ArenaTell_f, CMD_FL_GAME, "send arena order 0-6 to the crosshair player" );

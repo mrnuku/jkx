@@ -661,6 +661,7 @@ public:
 	bool SetLeaderMP( int team, int slot );
 	void ProcessTeamVoteMP( int slot, bool call, const char *argument );
 	void CheckTeamVotesMP( );
+	void ReceiveTeamVoteMP( const idBitMsg &msg );
 	void WithdrawTeamVoteMP( int slot, int oldTeam );
 	void UpdateLeaderMP( idPlayer &player, int oldTeam, int newTeam );
 	void ReceiveArenaVoice( int sender, int command );
@@ -2062,6 +2063,9 @@ private:
 	// vote vars
 	vote_flags_t	vote;					// active vote or VOTE_NONE
 	jkx::teamVoteMP_t teamVotesMP[ TEAM_MAX ];
+	jkx::teamVoteMP_t sentTeamVoteMP[ MAX_CLIENTS ];
+	int				  sentVoteSideMP[ MAX_CLIENTS ];
+	void PublishTeamVotesMP( );
 	void WithdrawVoteMP( int slot );
 	void CheckArenaVoteMP( );
 	int				voteTimeOut;			// when the current vote expires
@@ -2161,6 +2165,7 @@ private:
 	// the last 64 chat lines, untimed: the history the open input shows,
 	// eight at a time
 	idList<idDict>	remasteredChatLog;
+	idList<idDict>	arenaChatLog;
 	// the chat entry last published (a change restarts the caret's blink)
 	bool			remasteredChatOpen;
 	idStr			remasteredChatEntry;

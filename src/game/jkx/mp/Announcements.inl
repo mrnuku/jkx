@@ -77,26 +77,22 @@ static int AnnouncementClipMP( announcerSound_t sound, bool red ) {
 	return 0;
 }
 
+static bufferedAnnouncementsMP_t bufferedAnnouncements;
+
 static bool BufferedAnnouncementMP( announcerSound_t sound ) {
-	const int cue = AnnouncementClipMP( sound, false );
-	return cue && cue != 4 && cue != 5 && ( cue < 35 || cue > 38 );
+	return BufferedClipMP( AnnouncementClipMP( sound, false ) );
 }
 
-static void CheckLocalSoundsMP( idPlayer &viewer, int oldRank, bool wasTied, int rank, bool tied, int length,
-								int elapsed, int limit, int highScore ) {
+static void CheckLocalSoundsMP( idPlayer &viewer, int rank, bool tied, int length, int elapsed, int limit,
+								int highScore ) {
 	if ( viewer.spectating ) {
 		localAnnouncements.viewer = -1;
 		return;
 	}
-	const int identity = gameLocal.GetSpawnId( &viewer );
-	if ( localAnnouncements.viewer != identity || localAnnouncements.team != viewer.team ) {
-		localAnnouncements.viewer = identity;
-		localAnnouncements.team	  = viewer.team;
-		return;
-	}
 	const bool academy = gameLocal.GameVariant( ) == gameVariant_t::JK3MP;
-	const int cue = localAnnouncements.Check( gameLocal.time, academy, oldRank, wasTied, rank, tied,
-											  gameLocal.mpGame.GetScore( &viewer ), length, elapsed, limit, highScore );
+	const int  cue =
+		localAnnouncements.Observe( gameLocal.GetSpawnId( &viewer ), viewer.team, gameLocal.time, academy, rank, tied,
+									gameLocal.mpGame.GetScore( &viewer ), length, elapsed, limit, highScore );
 	if ( cue == 4 || cue == 5 ) {
 		// CG_CheckLocalSounds plays clock warnings directly on CHAN_ANNOUNCER.
 		const announcerSound_t sound = cue == 4 ? AS_GENERAL_ONE_MINUTE : AS_GENERAL_FIVE_MINUTE;

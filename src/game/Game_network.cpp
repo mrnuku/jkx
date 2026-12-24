@@ -11,6 +11,7 @@
 #include "jkx/mp/ArenaChat.h"
 #include "mp/ChatTokens.h"
 #include "jkx/mp/Broadcast.h"
+#include "jkx/mp/ArenaSpecial.h"
 #include "jkx/mp/Password.h"
 #include "jkx/jk3mp/Admission.h"
 #include "jkx/mp/Corpse.h"
@@ -1122,6 +1123,31 @@ static const jkxMultiplayerPlayer *SightViewerMP( int slot, int instance ) {
 	return !viewer->spectating && viewer->health > 0 && until && until >= gameLocal.time ? viewer : NULL;
 }
 
+static bool BroadcastDirectionMP( const idVec3 &delta, const idPlayer &recipient ) {
+	const idAngles direction = delta.ToAngles( );
+	return jkx::BroadcastFovMP( idMath::AngleMod( direction.pitch ) - idMath::AngleMod( recipient.viewAngles.pitch ),
+								idMath::AngleMod( direction.yaw ) - idMath::AngleMod( recipient.viewAngles.yaw ) );
+}
+
+// The Master can reach every eligible receiver. Unlike Sight, a nearer
+// observer looking away cannot prevent a later observer seeing the carrier.
+static const idPlayer *MasterBroadcastMP( int slot, int instance, bool academy ) {
+	if ( slot < 0 || slot >= gameLocal.numClients || !jkx::JediMasterMP( ) ) {
+		return NULL;
+	}
+	const idPlayer *recipient = gameLocal.GetClientByNum( slot );
+	if ( !recipient || recipient->GetInstance( ) != instance ) {
+		return NULL;
+	}
+	const idPlayer *master = jkx::FindMasterMP( instance );
+	if ( !master || master == recipient || master->health <= 0 || master->spectating ) {
+		return NULL;
+	}
+	const idVec3 delta = master->GetPhysics( )->GetOrigin( ) - recipient->GetPhysics( )->GetOrigin( );
+	return jkx::MasterRangeMP( academy, delta.LengthSqr( ) ) && BroadcastDirectionMP( delta, *recipient ) ? master
+																										  : NULL;
+}
+
 static bool SightBroadcastMP( const idEntity &subject, const jkxMultiplayerPlayer &recipient ) {
 	if ( subject.GetInstance( ) != recipient.GetInstance( ) ) {
 		return false;
@@ -1156,9 +1182,7 @@ static bool SightBroadcastMP( const idEntity &subject, const jkxMultiplayerPlaye
 	if ( first.slot != recipient.entityNumber ) {
 		return false;
 	}
-	const idAngles direction = ( origin - recipient.GetPhysics( )->GetOrigin( ) ).ToAngles( );
-	return jkx::BroadcastFovMP( idMath::AngleMod( direction.pitch ) - idMath::AngleMod( recipient.viewAngles.pitch ),
-								idMath::AngleMod( direction.yaw ) - idMath::AngleMod( recipient.viewAngles.yaw ) );
+	return BroadcastDirectionMP( origin - recipient.GetPhysics( )->GetOrigin( ), recipient );
 }
 
 static bool SiegeBroadcastJK3MP( const idEntity &subject, int instance ) {
@@ -1311,6 +1335,8 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 		}
 	}
 	const bool					siegeBroadcast = doPVS && jkx::SiegeJK3MP( );
+	const idPlayer			   *broadcastMaster =
+		doPVS ? MasterBroadcastMP( transmitEntity2, instance, variant == jkx::gameVariant_t::JK3MP ) : NULL;
 	const jkxMultiplayerPlayer *sightViewer =
 		doPVS && transmitEntity2 >= 0 && transmitEntity2 < MAX_CLIENTS &&
 				( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP )
@@ -1353,7 +1379,7 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 			// client was never told about. Everything that survives this is marked
 			// in snapshot->pvs below like any other entity, so the client treats it
 			// as present rather than as something that just popped in.
-			if ( !SnapshotExemptFromPVS( ent, pvsExemptAllPlayers, pvsExemptTeam ) &&
+			if ( ent != broadcastMaster && !SnapshotExemptFromPVS( ent, pvsExemptAllPlayers, pvsExemptTeam ) &&
 				 !( siegeBroadcast && SiegeBroadcastJK3MP( *ent, instance ) ) &&
 				 !( sightViewer && SightBroadcastMP( *ent, *sightViewer ) ) ) {
 				continue;
@@ -1968,6 +1994,7 @@ void idGameLocal::ServerProcessReliableMessage( int clientNum, const idBitMsg &m
 				 !ModerationAllowChat( clientNum, true ) ) {
 				break;
 			}
+			jkx::RemoveChatEscapeMP( text );
 			mpGame.ProcessArenaTell( clientNum, target, spawnId, order, text );
 			break;
 		}
@@ -1992,6 +2019,12 @@ void idGameLocal::ServerProcessReliableMessage( int clientNum, const idBitMsg &m
 			msg.ReadString( parm, sizeof( parm ) );
 			if ( msg.IsReadOverflowed() ) {
 				break;
+			}
+			if ( jkx::ArenaChatMP( GameVariant( ) ) ) {
+				jkx::RemoveChatEscapeMP( text );
+				if ( !text[ 0 ] || msg.GetRemainingReadBits( ) != 0 ) {
+					break;
+				}
 			}
 
 			// openQ4 MP-18: a muted sender, or one past the flood window, reaches nobody
@@ -3638,6 +3671,7 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 				break;
 			}
 
+			case GAME_RELIABLE_MESSAGE_ARENA_TEAM_VOTE:
 			case GAME_RELIABLE_MESSAGE_SIEGE_STATS:
 			case GAME_RELIABLE_MESSAGE_MATCH_RESULT:
 			case GAME_RELIABLE_MESSAGE_MATCH_VIEW:
@@ -3725,6 +3759,17 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 			msg.ReadString( name, sizeof( name ) );
 			msg.ReadString( text, sizeof( text ) );
 			msg.ReadString( parm, sizeof( parm ) );
+			if ( msg.IsReadOverflowed( ) ) {
+				break;
+			}
+			if ( jkx::ArenaChatMP( GameVariant( ) ) ) {
+				if ( msg.GetRemainingReadBits( ) != 0 ) {
+					break;
+				}
+				jkx::RemoveChatEscapeMP( name );
+				jkx::RemoveChatEscapeMP( text );
+				jkx::RemoveChatEscapeMP( parm );
+			}
 			idStr temp = va( "%s^0: %s%s\n", name, common->GetLocalizedString( text ), parm );
 			mpGame.PrintChatLine( temp.c_str(), ( id == GAME_RELIABLE_MESSAGE_TCHAT && gameLocal.PlayersShareSide() ) );
 			break;
@@ -4118,6 +4163,11 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 			mpGame.ReceiveAnnouncer( msg );
 			break;
 		}
+		case GAME_RELIABLE_MESSAGE_ARENA_TEAM_VOTE:
+			if ( !isRepeater && !IsServerDemoPlaying( ) ) {
+				mpGame.ReceiveTeamVoteMP( msg );
+			}
+			break;
 		case GAME_RELIABLE_MESSAGE_SIEGE_STATS:
 			if ( !isRepeater && !IsServerDemoPlaying( ) ) {
 				jkxMultiplayerPlayer::ReadSiegeStatsJK3MP( msg );

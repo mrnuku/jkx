@@ -1,5 +1,9 @@
 #include "Chat.h"
 
+static idCVar cg_teamChatHeight( "cg_teamChatHeight", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+								 "Outcast team chat rows", 0, 8 );
+static idCVar cg_teamChatTime( "cg_teamChatTime", "3000", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+							   "Outcast team chat duration in milliseconds" );
 static idCVar cg_teamChatsOnly( "cg_teamChatsOnly", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 								"Receive only team chat in the classic arena HUD" );
 static idCVar cg_chatBox( "cg_chatBox", "10000", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
@@ -11,20 +15,18 @@ bool jkxClassicMatchHud::AcceptChatMP( bool team ) {
 	return jkx::AcceptChatMP( cg_teamChatsOnly.GetBool( ), team );
 }
 
-// Keep Academy's five timed messages in the existing client history. A
-// wrapped message still occupies one slot and retains its original lifetime.
-void jkxClassicMatchHud::StoreChatJK3MP( idDict &line ) {
-	const int duration = cg_chatBox.GetInteger( );
-	if ( duration <= 0 ) {
-		return;
-	}
+static int TeamChatHeightJK2MP( ) {
+	return jkx::TeamChatRowsJK2MP( cg_teamChatHeight.GetInteger( ), cg_teamChatTime.GetInteger( ) );
+}
+
+static void WrapArenaChatMP( idDict &line, bool academy ) {
 	idStr text = line.GetString( "name" );
 	text.StripLeadingOnce( "^0" );
 	text.Replace( "^0", "^7" );
 	text += line.GetInt( "kind" ) == 1 ? "^7: ^5" : "^7: ^2";
 	text += line.GetString( "text" );
 	const idMaterial  *material = NULL;
-	const arenaFont_t *font		= HudFontMP( true, material );
+	const arenaFont_t *font		= academy ? HudFontMP( true, material ) : NULL;
 	const char		  *base		= text.c_str( );
 	const char		  *end		= base + text.Length( );
 	int				   start	= 0;
@@ -32,7 +34,8 @@ void jkxClassicMatchHud::StoreChatJK3MP( idDict &line ) {
 	idStr			   color;
 	while ( start < text.Length( ) ) {
 		const char *cursor = base + start;
-		int			space  = -1;
+		int			space	= -1;
+		int			columns = 0;
 		float		width  = 0;
 		while ( cursor < end && *cursor != '\n' ) {
 			const int escape = idStr::ColorEscapeLength( cursor );
@@ -45,11 +48,21 @@ void jkxClassicMatchHud::StoreChatJK3MP( idDict &line ) {
 			}
 			const char *next	= cursor;
 			const int	letter	= ArenaLetterMP( next, end );
+			if ( !academy ) {
+				// Outcast counts visible letters, not color escapes or UTF-8 bytes.
+				if ( columns == 80 ) {
+					cursor = base + jkx::ChatBreakMP( start, int( cursor - base ), space );
+					break;
+				}
+				++columns;
+				cursor = next;
+				continue;
+			}
 			const float advance = font ? font->glyphs[ letter ].advance : 0;
 			width += advance > 0 ? advance * TextScaleMP( .78f ) * 15 / font->point * TextAspectMP( )
-								 : TextWidth( idStr( cursor, 0, int( next - cursor ) ), .78f );
+								 : jkxClassicMatchHud::TextWidth( idStr( cursor, 0, int( next - cursor ) ), .78f );
 			if ( width >= 550 && cursor > base + start ) {
-				cursor = base + jkx::ChatBreakJK3MP( start, int( cursor - base ), space );
+				cursor = base + jkx::ChatBreakMP( start, int( cursor - base ), space );
 				break;
 			}
 			cursor = next;
@@ -65,14 +78,59 @@ void jkxClassicMatchHud::StoreChatJK3MP( idDict &line ) {
 				scan++;
 			}
 		}
-		start = int( cursor - base ) + ( *cursor == '\n' ? 1 : 0 );
+		start = int( cursor - base );
+		if ( cursor < end && ( *cursor == '\n' || ( !academy && *cursor == ' ' ) ) ) {
+			++start;
+		}
 	}
 	line.SetInt( "jkxChatRows", rows );
+}
+
+void jkxClassicMatchHud::AddToTeamChatJK2MP( idList<idDict> &log, idDict &line ) {
+	const int height = TeamChatHeightJK2MP( );
+	if ( !height ) {
+		// With the retail default of zero, the ordinary chat feed owns the line.
+		log.Clear( );
+		return;
+	}
+	WrapArenaChatMP( line, false );
+	for ( int i = 0; i < line.GetInt( "jkxChatRows" ); ++i ) {
+		idDict row;
+		row.Set( "text", line.GetString( va( "jkxChat%d", i ) ) );
+		row.SetInt( "time", gameLocal.time );
+		while ( log.Num( ) >= height ) {
+			log.RemoveIndex( 0 );
+		}
+		log.Append( row );
+	}
+}
+
+void jkxClassicMatchHud::DrawTeamChatJK2MP( const idList<idDict> &log ) {
+	const int  first	= Max( 0, log.Num( ) - TeamChatHeightJK2MP( ) );
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	for ( int i = first; i < log.Num( ); ++i ) {
+		if ( gameLocal.time - log[ i ].GetInt( "time" ) <= cg_teamChatTime.GetInteger( ) ) {
+			Text( log[ i ].GetString( "text" ), 4, 302 - 13 * ( log.Num( ) - i ), 632, colorWhite, .78f, false, true,
+				  true );
+		}
+	}
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+// Server notices never evict Academy's five timed chat messages. A
+// wrapped message still occupies one slot and retains its original lifetime.
+void jkxClassicMatchHud::StoreChatJK3MP( idDict &line ) {
+	const int duration = cg_chatBox.GetInteger( );
+	if ( duration <= 0 ) {
+		return;
+	}
+	WrapArenaChatMP( line, true );
 	line.SetInt( "jkxChatUntil", gameLocal.time + Min( duration, idMath::INT_MAX - Max( gameLocal.time, 0 ) ) );
 }
 
 void jkxClassicMatchHud::DrawChatJK3MP( const idList<idDict> &log, bool board ) {
-	if ( !cg_chatBox.GetInteger( ) ) {
+	if ( cg_chatBox.GetInteger( ) <= 0 ) {
 		return;
 	}
 	const idDict *items[ jkx::chatSlotsJK3MP ];

@@ -1021,6 +1021,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	jkx::ResetBotHearingMP( entityNumber );
 	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		spawnArgs.SetBool( "voiceRetorted", false );
+		spawnArgs.SetInt( "voiceRewardUntil", 0 );
+		spawnArgs.SetInt( "voiceCarnageUntil", 0 );
 		spawnArgs.SetInt( "voiceVictim", -1 );
 		spawnArgs.SetBool( "voiceBaton", false );
 	}

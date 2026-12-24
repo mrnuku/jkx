@@ -46,6 +46,16 @@ constexpr teamDecisionMP_t VoteDecisionMP( int now, int deadline, int humans, in
 }
 
 struct teamVoteMP_t {
+	constexpr bool SameVote( const teamVoteMP_t &other ) const {
+		return candidate == other.candidate && spawnId == other.spawnId && deadline == other.deadline &&
+			   yes == other.yes && no == other.no;
+	}
+
+	constexpr bool ValidNotice( int maxClients ) const {
+		return candidate >= 0 && candidate < maxClients && deadline > 0 && yes >= 0 && yes <= 255 && no >= 0 &&
+			   no <= 255;
+	}
+
 	int candidate = -1;
 	int spawnId	  = 0;
 	int deadline  = 0;

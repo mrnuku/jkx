@@ -5835,6 +5835,9 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X6MediaTest.inl"
 #include "X6ArenaTest.inl"
 #include "X7ConfigTest.inl"
+#include "X7AnnounceTest.inl"
+#include "X7DispatchTest.inl"
+#include "X7OrdersTest.inl"
 #include "X7RotationTest.inl"
 #include "../../../src/game/jkx/mp/hud/BotMenu.h"
 static_assert( jkx::botMenu_t::Slot( 1, true, 1 ) == 1 );

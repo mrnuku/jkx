@@ -34,3 +34,20 @@ constexpr bool CheckTeamVoteMP( ) {
 }
 
 static_assert( CheckTeamVoteMP( ) );
+
+constexpr bool CheckTeamVoteNoticeMP( ) {
+	jkx::teamVoteMP_t ballot   = { 1, 21, 31000, 1, 0 };
+	jkx::teamVoteMP_t received = ballot;
+	if ( !ballot.ValidNotice( 2 ) || ballot.ValidNotice( 1 ) || !ballot.SameVote( received ) ) {
+		return false;
+	}
+	received.spawnId++;
+	if ( ballot.SameVote( received ) ) {
+		return false;
+	}
+	received = ballot;
+	received.no++;
+	return !received.SameVote( ballot ) && !jkx::teamVoteMP_t( ).ValidNotice( 2 );
+}
+
+static_assert( CheckTeamVoteNoticeMP( ) );

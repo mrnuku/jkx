@@ -149,4 +149,68 @@ void idMultiplayerGame::CheckTeamVotesMP( ) {
 		}
 		ballot = jkx::teamVoteMP_t( );
 	}
+	PublishTeamVotesMP( );
+}
+
+// CS_TEAMVOTE_TIME, STRING, YES and NO change independently of the global
+// vote. Send one coherent update to each teammate, including late joiners.
+// A client who switches sides must lose the old tally even mid-vote.
+void idMultiplayerGame::PublishTeamVotesMP( ) {
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		if ( i == gameLocal.localClientNum || botManager.IsBot( i ) || !IsInGame( i ) ) {
+			continue;
+		}
+		int				  side = -1;
+		jkx::teamVoteMP_t current;
+		for ( int t = 0; t < TEAM_MAX; ++t ) {
+			if ( teamVotesMP[ t ].candidate >= 0 && TeamMemberMP( t, i ) ) {
+				side	= t;
+				current = teamVotesMP[ t ];
+				break;
+			}
+		}
+		if ( sentVoteSideMP[ i ] == side && sentTeamVoteMP[ i ].SameVote( current ) ) {
+			continue;
+		}
+		sentVoteSideMP[ i ] = side;
+		sentTeamVoteMP[ i ] = current;
+		byte	 data[ 16 ];
+		idBitMsg message;
+		message.Init( data, sizeof( data ) );
+		message.BeginWriting( );
+		message.WriteByte( GAME_RELIABLE_MESSAGE_ARENA_TEAM_VOTE );
+		message.WriteByte( side + 1 );
+		if ( side >= 0 ) {
+			message.WriteByte( current.candidate );
+			message.WriteLong( current.spawnId );
+			message.WriteLong( current.deadline );
+			message.WriteByte( current.yes );
+			message.WriteByte( current.no );
+		}
+		networkSystem->ServerSendReliableMessage( i, message );
+	}
+}
+
+void idMultiplayerGame::ReceiveTeamVoteMP( const idBitMsg &msg ) {
+	if ( !gameLocal.isClient || !ArenaTeamsMP( ) || msg.GetRemainingReadBits( ) < 8 ) {
+		return;
+	}
+	const int side = msg.ReadByte( ) - 1;
+	if ( side < -1 || side >= TEAM_MAX || msg.GetRemainingReadBits( ) != ( side < 0 ? 0 : 88 ) ) {
+		return;
+	}
+	jkx::teamVoteMP_t incoming;
+	if ( side >= 0 ) {
+		incoming.candidate = msg.ReadByte( );
+		incoming.spawnId   = msg.ReadLong( );
+		incoming.deadline  = msg.ReadLong( );
+		incoming.yes	   = msg.ReadByte( );
+		incoming.no		   = msg.ReadByte( );
+		if ( msg.IsReadOverflowed( ) || !incoming.ValidNotice( MAX_CLIENTS ) ) {
+			return;
+		}
+	}
+	for ( int t = 0; t < TEAM_MAX; ++t ) {
+		teamVotesMP[ t ] = t == side ? incoming : jkx::teamVoteMP_t( );
+	}
 }
