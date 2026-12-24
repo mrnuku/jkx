@@ -20,6 +20,10 @@ public:
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 
+	bool CarriedBy( const idPlayer &player ) const {
+		return carrier.GetEntity( ) == &player;
+	}
+
 	bool OnRadar( ) const {
 		return radar && !IsHidden( );
 	}

@@ -3,6 +3,8 @@
 
 namespace q3converter {
 struct arena_t;
+bool ReadArenaTextTable( assetSet_t &assets, const char *language, const char *table, idDict &values );
+bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definition, idStr &output );
 bool ExportVehicleShieldCube( assetSet_t &assets );
 bool ExportTargetBeamMedia( assetSet_t &assets, bool academy );
 bool BobaDustGraph( assetSet_t &assets, idStr &output );

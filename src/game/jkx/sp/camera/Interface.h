@@ -2,6 +2,18 @@
 
 namespace jkx {
 bool HideCampaignStatus( );
+bool CenterPrintSP( const char *message );
+
+constexpr int CenterDurationSP( bool academy, float seconds ) {
+	return academy ? 3000 : int( seconds * 1000.f );
+}
+
+// Raven treats punctuation as a legal line end, including East Asian full-width marks.
+constexpr bool ScrollBreakSP( unsigned int c ) {
+	return c == ' ' || c == '!' || c == '?' || c == ',' || c == '.' || c == ';' || c == ':' || c == 0x3000 ||
+		   c == 0x3001 || c == 0x3002 || c == 0xff01 || c == 0xff1f || c == 0xff0c || c == 0xff0e || c == 0xff1b ||
+		   c == 0xff1a || c == 0x30fb;
+}
 
 struct cameraBars_t {
 	float alpha;
@@ -18,7 +30,7 @@ constexpr cameraBars_t CameraBarsSP( bool academy, bool opening, int elapsed ) {
 }
 
 constexpr float ScrollTextY( int elapsed ) {
-	return 480.f - elapsed / 50.f;
+	return float( int( 480.f - elapsed / 50.f ) );
 }
 
 constexpr bool ShowCenterTextSP( int elapsed, int duration, bool cinematic ) {

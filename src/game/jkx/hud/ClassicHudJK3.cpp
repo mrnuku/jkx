@@ -98,7 +98,7 @@ static void DrawAmmo( idPlayer &player, const idDict &layout, int style ) {
 	}
 	player.classicSelector.lastAmmo = rounds;
 	DrawTics( layout, "ammo", rounds, maximum );
-	idVec4 color( 1, 0.658f, 0.062f, 1 );
+	idVec4 color = layout.GetVec4( "color_ammoamount", "1 .658 .062 1" );
 	if ( player.weapon->IsReloading( ) ) {
 		color = colorLtGrey;
 	} else if ( !rounds ) {
@@ -373,22 +373,27 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
-	if ( !jkx::HideCampaignStatus( ) ) {
+	if ( !jkxClassicHud::HideStatus( player ) ) {
 		DrawElement( *layout, "lefthud", "jk3/classic/hudleft" );
 		DrawElement( *layout, "righthud", "jk3/classic/hudleft" );
 		DrawTics( *layout, "health", player.health, player.inventory.maxHealth );
 		DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth );
-		DrawAmount( *layout, "healthamount", player.health, idVec4( .835f, .015f, .015f, 1 ) );
-		DrawAmount( *layout, "armoramount", player.inventory.armor, idVec4( 0, .613f, .097f, 1 ) );
+		DrawAmount( *layout, "healthamount", player.health,
+					layout->GetVec4( "color_healthamount", ".835 .015 .015 1" ) );
+		DrawAmount( *layout, "armoramount", player.inventory.armor,
+					layout->GetVec4( "color_armoramount", "0 .613 .097 1" ) );
 		if ( known ) {
 			const bool warning = player.classicSelector.forceFlashTime > gameLocal.time &&
 								 ( ( player.classicSelector.forceFlashTime - gameLocal.time ) / 400 ) % 2 == 0;
 			DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, warning );
-			DrawAmount( *layout, "forceamount", force, warning ? colorRed : idVec4( .359f, .524f, .722f, 1 ) );
+			DrawAmount( *layout, "forceamount", force,
+						warning ? colorRed : layout->GetVec4( "color_forceamount", ".359 .524 .722 1" ) );
 		}
 		if ( gameLocal.isMultiplayer && !rvDuelGameState::PowerDuel( ) ) {
 			// ui/hud.menu score_line is relative to the signed righthud frame.
 			const idVec4 frame	= layout->GetVec4( "righthud" );
+			const float	 x		= layout->FindKey( "score_x" ) ? layout->GetFloat( "score_x" ) : frame.x - 150;
+			const float	 y		= layout->FindKey( "score_y" ) ? layout->GetFloat( "score_y" ) : frame.y + 92;
 			const float	 scale	= idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 			const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
 								  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
@@ -397,9 +402,8 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 			if ( gameLocal.gameType == GAME_DUEL ) {
 				score += va( "/%d", gameLocal.serverInfo.GetInt( "si_fragLimit" ) );
 			}
-			jkxClassicMatchHud::Text( score.c_str( ), frame.x - 150 * scale * aspect,
-									  SCREEN_HEIGHT + ( frame.y + 92 - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f,
-									  true );
+			jkxClassicMatchHud::Text( score.c_str( ), frame.x + ( x - frame.x ) * scale * aspect,
+									  SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f, true );
 		}
 		if ( gameLocal.isMultiplayer ) {
 			jkxClassicMatchHud::DrawRocketLock( player );

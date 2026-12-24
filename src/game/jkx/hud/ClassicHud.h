@@ -47,6 +47,8 @@ static const classicWeaponEntry_t academyWeapons[] = {
 class jkxClassicHud {
 public:
 	static bool ClassicHudActive( );
+	static bool Hide2D( );
+	static bool HideStatus( const idPlayer &player );
 	static bool MultiplayerActive( );
 	static int MissionInfoFlashTime( );
 	static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,

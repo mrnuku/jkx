@@ -1,0 +1,187 @@
+// Native conversion of the 256 western glyphs and the footer of dfontdat_t.
+// Never send fontdat structures to the game or depend on host packing.
+static int ArenaFontShort( const byte *bytes ) {
+	const int value = bytes[ 0 ] | ( int( bytes[ 1 ] ) << 8 );
+	return value > 32767 ? value - 65536 : value;
+}
+
+static bool ArenaFont( assetSet_t &assets, const idStr &root, const char *font, idStr &defs, idStr &materials ) {
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	const idStr		 source	  = idStr( "fonts/" ) + font;
+	const idStr		 material = root + "/" + font;
+	const idStr		 atlas	  = "textures/" + material + ".tga";
+	if ( !assets.Find( source + ".tga", ref ) || !assets.Read( ref, bytes, 2u * 1024u * 1024u ) ||
+		 !WriteAsset( atlas, bytes.Ptr( ), bytes.Num( ) ) || !assets.Find( source + ".fontdat", ref ) ||
+		 !assets.Read( ref, bytes, 7180 ) || bytes.Num( ) != 7180 ) {
+		return false;
+	}
+	const byte *footer	= bytes.Ptr( ) + 256 * 28;
+	const int	point	= ArenaFontShort( footer );
+	const int	height	= ArenaFontShort( footer + 2 );
+	const int	descent = ArenaFontShort( footer + 6 );
+	if ( point < 1 || point > 256 || height < 1 || height > 256 || descent < 0 || descent > height ) {
+		return false;
+	}
+	materials +=
+		material + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + atlas + "\nclamp\nvertexColor\n}\n}\n";
+	defs += "entityDef " + material + "\n{\n";
+	defs += va( "\"point\" \"%d\"\n\"baseline\" \"%d\"\n", point, height - ( descent >> 1 ) );
+	for ( int i = 32; i < 256; ++i ) {
+		const byte *glyph	= bytes.Ptr( ) + i * 28;
+		const int	advance = ArenaFontShort( glyph + 4 );
+		if ( !advance ) {
+			continue;
+		}
+		const int width	   = ArenaFontShort( glyph );
+		const int rows	   = ArenaFontShort( glyph + 2 );
+		const int offset   = ArenaFontShort( glyph + 6 );
+		const int baseline = int( ReadWaveU32( glyph + 8 ) );
+		if ( width < 0 || width > 256 || rows < 0 || rows > 256 || advance < 0 || advance > 256 || offset < -256 ||
+			 offset > 256 || baseline < -256 || baseline > 256 ) {
+			return false;
+		}
+		float uv[ 4 ];
+		for ( int coord = 0; coord < 4; ++coord ) {
+			const unsigned int bits = ReadWaveU32( glyph + 12 + coord * 4 );
+			memcpy( &uv[ coord ], &bits, sizeof( bits ) );
+			if ( !( uv[ coord ] >= 0.0f && uv[ coord ] <= 1.0f ) ) {
+				return false;
+			}
+		}
+		defs += va( "\"glyph%d\" \"%d %d %d %d %d %.9g %.9g %.9g %.9g\"\n", i, width, rows, advance, offset, baseline,
+					uv[ 0 ], uv[ 1 ], uv[ 2 ], uv[ 3 ] );
+	}
+	defs += "}\n";
+	return true;
+}
+
+static bool WriteArenaTextTable( const idStr &title, const char *language, const idStr &table ) {
+	if ( table.Length( ) <= 2 ) {
+		return true;
+	}
+	const idStr output = table + "}\n";
+	return WriteAsset( "strings/" + idStr( language ) + "_" + title + "mp_server.lang", output.c_str( ),
+					   output.Length( ) );
+}
+
+static bool ServerStringsJK2( assetSet_t &assets, idStr &defs ) {
+	const char		*source = "strip/mp_svgame.sp";
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 1024u * 1024u ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idStrList names;
+	for ( int pos = 0; pos < bytes.Num( ) - 1; ) {
+		const int start = pos;
+		while ( pos < bytes.Num( ) - 1 && bytes[ pos ] != '\n' ) {
+			++pos;
+		}
+		bytes[ pos++ ]	 = 0;
+		const char *line = reinterpret_cast<const char *>( bytes.Ptr( ) + start );
+		idLexer		lexer( line, pos - start - 1, source, LEXFL_ONLYSTRINGS | LEXFL_NOFATALERRORS );
+		idToken		key;
+		idToken		name;
+		if ( lexer.ReadToken( &key ) && key == "REFERENCE" && lexer.ReadToken( &name ) && name.Icmp( "SVINGAME" ) ) {
+			if ( names.Num( ) >= 256 ||
+				 strspn( name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789" ) !=
+					 size_t( name.Length( ) ) ) {
+				return false;
+			}
+			names.Append( name );
+		}
+	}
+	idList<const char *>	   keys;
+	idList<jk2ObjectiveText_t> entries;
+	for ( int i = 0; i < names.Num( ); ++i ) {
+		keys.Append( names[ i ].c_str( ) );
+	}
+	entries.SetNum( names.Num( ) );
+	if ( !keys.Num( ) || !ReadJK2ObjectiveText( assets, source, entries.Ptr( ), keys.Ptr( ), keys.Num( ) ) ) {
+		return false;
+	}
+	for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
+		idStr table = "{\n";
+		for ( int i = 0; i < names.Num( ); ++i ) {
+			const jk2ObjectiveText_t &entry = entries[ i ];
+			if ( !language ) {
+				defs += va( "\"SVINGAME_%s\" \"#str_%d\"\n", names[ i ].c_str( ), entry.stringId );
+			}
+			if ( !entry.texts[ language ].IsEmpty( ) ) {
+				AppendJK2ObjectiveString( table, entry.stringId, entry.texts[ language ] );
+			}
+		}
+		if ( !WriteArenaTextTable( "jk2", jk2ObjectiveLanguages[ language ].language, table ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool ServerStringsJK3( assetSet_t &assets, idStr &defs ) {
+	// The map converter already imports the Siege notices and locations by
+	// reference. Its unrelated multiline mission briefings are not HUD tokens.
+	for ( int i = 0; i < academyTargetCount; ++i ) {
+		defs += va( "\"siege_%s\" \"#str_%d\"\n", academyTargetKeys[ i ], academyTargetBase + i );
+	}
+	const char *tables[]	= { "mp_svgame", "mp_ingame" };
+	const char *languages[] = { "english", "french", "german", "spanish" };
+	idDict		keys;
+	for ( const char *language : languages ) {
+		idStr output = "{\n";
+		for ( const char *section : tables ) {
+			idDict values;
+			if ( !ReadArenaTextTable( assets, language, section, values ) ) {
+				return false;
+			}
+			for ( int i = 0; i < values.GetNumKeyVals( ); ++i ) {
+				const idKeyValue *entry = values.GetKeyVal( i );
+				const idStr		  key	= idStr( section ) + "_" + entry->GetKey( );
+				if ( strspn( key, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789" ) !=
+					 size_t( key.Length( ) ) ) {
+					return false;
+				}
+				if ( language == languages[ 0 ] ) {
+					const int id = 91205000 + keys.GetNumKeyVals( );
+					keys.SetInt( key, id );
+					defs += va( "\"%s\" \"#str_%d\"\n", key.c_str( ), id );
+				}
+				const int id = keys.GetInt( key );
+				if ( id ) {
+					idStr value = entry->GetValue( );
+					value.Replace( "\\n", "\n" );
+					AppendJK2ObjectiveString( output, id, value );
+				}
+			}
+		}
+		if ( !WriteArenaTextTable( "jk3", language, output ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void ExportArenaText( const char *base ) {
+	assetSet_t	assets;
+	const idStr title = outputNamespace.academy ? "jk3" : "jk2";
+	const idStr root  = title + "/hud";
+	idStr		materials;
+	idStr		defs;
+	if ( !OpenSources( base, assets ) || !ArenaFont( assets, root, "ergoec", defs, materials ) ||
+		 !ArenaFont( assets, root, "ocr_a", defs, materials ) ) {
+		common->Warning( "jkxQ3Convert: incomplete arena font data" );
+		return;
+	}
+	defs += "entityDef " + root + "/server\n{\n";
+	if ( !( outputNamespace.academy ? ServerStringsJK3( assets, defs ) : ServerStringsJK2( assets, defs ) ) ) {
+		common->Warning( "jkxQ3Convert: incomplete arena strings" );
+		return;
+	}
+	defs += "}\n";
+	if ( WriteAsset( "def/" + title + "mp_hud_text.def", defs.c_str( ), defs.Length( ) ) &&
+		 WriteAsset( "materials/" + title + "/hud_text.mtr", materials.c_str( ), materials.Length( ) ) ) {
+		common->Printf( "jkxQ3Convert: exported %s arena text\n", title.c_str( ) );
+	}
+}

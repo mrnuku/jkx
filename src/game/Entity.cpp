@@ -6679,6 +6679,7 @@ int idEntity::StartScriptSound( const char *soundName, int channel, int mode ) {
 		spawnArgs.SetInt( "voiceTaskToken", jkx::NextVoiceToken( spawnArgs.GetInt( "voiceTaskToken" ) ) );
 		spawnArgs.SetInt( "voiceTaskUntil", gameLocal.time + length );
 		if ( !( flags & SSF_NO_CAPTION ) ) {
+			ClearScrollTextSP( gameLocal.world->spawnArgs );
 			gameLocal.world->spawnArgs.SetInt( "captionSpeaker", gameLocal.GetSpawnId( this ) );
 			gameLocal.world->spawnArgs.Set( "captionShader", shader->GetName( ) );
 		}

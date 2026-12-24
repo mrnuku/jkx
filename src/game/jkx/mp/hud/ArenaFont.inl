@@ -1,0 +1,160 @@
+#include "../../../../idlib/LangDict.h"
+
+struct arenaGlyph_t {
+	int	   width;
+	int	   height;
+	int	   advance;
+	int	   offset;
+	int	   baseline;
+	idVec4 uv;
+};
+
+struct arenaFont_t {
+	arenaGlyph_t  glyphs[ 256 ];
+	int			  point;
+	int			  baseline;
+	const idDict *source;
+};
+
+static const arenaFont_t *HudFontMP( bool smallFont, const idMaterial *&material ) {
+	if ( gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+		return NULL;
+	}
+	const bool		   academy		   = gameLocal.gameTitle == jkx::GAME_JK3;
+	static arenaFont_t fonts[ 2 ][ 2 ] = { };
+	arenaFont_t		  &font			   = fonts[ academy ][ smallFont ];
+	const char		  *key			   = academy ? ( smallFont ? "jk3/hud/ocr_a" : "jk3/hud/ergoec" )
+												 : ( smallFont ? "jk2/hud/ocr_a" : "jk2/hud/ergoec" );
+	const idDict	  *metrics		   = gameLocal.FindEntityDefDict( key, false );
+	if ( !metrics ) {
+		return NULL;
+	}
+	if ( metrics != font.source ) {
+		font.source	  = metrics;
+		font.point	  = metrics->GetInt( "point" );
+		font.baseline = metrics->GetInt( "baseline" );
+		for ( int i = 32; i < 256; ++i ) {
+			arenaGlyph_t &g = font.glyphs[ i ];
+			char		  name[ 16 ];
+			idStr::snPrintf( name, sizeof( name ), "glyph%d", i );
+			const char *entry = metrics->GetString( name );
+			if ( !*entry || sscanf( entry, "%d %d %d %d %d %f %f %f %f", &g.width, &g.height, &g.advance, &g.offset,
+									&g.baseline, &g.uv.x, &g.uv.y, &g.uv.z, &g.uv.w ) != 9 ) {
+				g.advance = 0;
+			}
+		}
+	}
+	material = declManager->FindMaterial( key, false );
+	return material && font.point > 0 ? &font : NULL;
+}
+
+static float TextAspectMP( ) {
+	return float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
+		   ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+}
+
+static float TextScaleMP( float size ) {
+	return size * idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+}
+
+static int ArenaLetterMP( const char *&text, const char *end ) {
+	unsigned int letter = 0;
+	const int	 count	= LangDict_DecodeUtf8( text, int( end - text ), letter );
+	if ( count > 0 ) {
+		text += count;
+	} else {
+		letter = static_cast<byte>( *text++ );
+	}
+	return letter < 256 ? int( letter ) : 0;
+}
+
+static float ArenaAdvanceMP( const arenaFont_t &font, const char *text ) {
+	const char *end	  = text + idStr::Length( text );
+	float		width = 0;
+	while ( text < end ) {
+		const int escape = idStr::ColorEscapeLength( text );
+		if ( escape ) {
+			text += escape;
+			continue;
+		}
+		const int letter = ArenaLetterMP( text, end );
+		if ( !font.glyphs[ letter ].advance ) {
+			// Preserve the native localized path for glyphs outside the atlas.
+			return -1;
+		}
+		width += font.glyphs[ letter ].advance;
+	}
+	return width;
+}
+
+float jkxClassicMatchHud::TextWidth( const char *text, float size ) {
+	if ( !text || !*text ) {
+		return 0;
+	}
+	const idMaterial  *material = NULL;
+	const arenaFont_t *font		= HudFontMP( false, material );
+	const float		   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
+	if ( advance >= 0 ) {
+		return advance * 15 / font->point * TextScaleMP( size ) * TextAspectMP( );
+	}
+	idList<uiHudPrimitive_t> glyphs;
+	uiManager->BuildHudText( text, .18f, 1024, 15, glyphs );
+	float left	= 1024;
+	float right = 0;
+	for ( int i = 0; i < glyphs.Num( ); ++i ) {
+		for ( int n = 0; n < 4; ++n ) {
+			left  = Min( left, glyphs[ i ].points[ n ].x );
+			right = Max( right, glyphs[ i ].points[ n ].x );
+		}
+	}
+	return Max( 0.f, right - left ) * TextScaleMP( size ) * TextAspectMP( );
+}
+
+static bool PaintArenaTextMP( const char *text, float x, float y, float width, const idVec4 &color, float size,
+							  bool alignRight, bool alignLeft, bool smallFont ) {
+	const idMaterial  *material = NULL;
+	const arenaFont_t *font		= HudFontMP( smallFont, material );
+	const float		   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
+	if ( advance <= 0 ) {
+		return false;
+	}
+	const float aspect = TextAspectMP( );
+	const float scale  = Min( TextScaleMP( size ) * 15 / font->point, width / ( advance * aspect ) );
+	const float left   = x - advance * scale * aspect * ( alignRight ? 1 : alignLeft ? 0 : 0.5f );
+	const float top	   = y + ( font->baseline - font->point * 0.5f ) * scale;
+	const char *end	   = text + idStr::Length( text );
+	for ( int shadow = 1; shadow >= 0; --shadow ) {
+		const float offset = shadow * int( font->point * scale * 0.075f + 0.5f );
+		float		pen	   = left + offset * aspect;
+		renderSystem->SetColor( shadow ? idVec4( .15f, .15f, .15f, color.w ) : color );
+		const char *cursor = text;
+		while ( cursor < end ) {
+			idVec4	  ink;
+			bool	  reset	 = false;
+			const int escape = idStr::ColorEscapeLength( cursor, &ink, &reset );
+			if ( escape ) {
+				if ( !shadow ) {
+					const int index = jkx::HudColorMP( cursor[ 1 ] );
+					if ( index >= 0 ) {
+						ink.Set( index & 1 ? 1 : 0, index & 2 ? 1 : 0, index & 4 ? 1 : 0, color.w );
+					} else {
+						ink.w = color.w;
+					}
+					renderSystem->SetColor( reset && index < 0 ? color : ink );
+				}
+				cursor += escape;
+				continue;
+			}
+			const int			letter = ArenaLetterMP( cursor, end );
+			const arenaGlyph_t &g	   = font->glyphs[ letter ];
+			if ( letter != ' ' && g.width && g.height ) {
+				renderSystem->DrawStretchPic( pen + g.offset * scale * aspect, top + offset - g.baseline * scale,
+											  g.width * scale * aspect, g.height * scale, g.uv.x, g.uv.y, g.uv.z,
+											  g.uv.w, material );
+			}
+			pen += g.advance * scale * aspect;
+		}
+	}
+	renderSystem->SetColor( colorWhite );
+	return true;
+}

@@ -1,4 +1,5 @@
-"""Verify the Academy SP menu bindings published by convert_yavin.py hud."""
+"""Verify native Classic HUD outputs and the installed Academy menu bindings."""
+import argparse
 import json
 from pathlib import Path
 import re
@@ -70,7 +71,87 @@ def check_languages(game):
     print(len(languages), "languages x", len(expected), "Classic and objective keys without fallback")
 
 
+def check_text(batch, title):
+    """Check native atlas data and distinguish Siege bindings from server strings."""
+    defs = (batch / f"def/{title}mp_hud_text.def").read_text(encoding="utf8")
+    for font in ("ergoec", "ocr_a"):
+        source = defs.split(f"entityDef {title}/hud/{font}\n", 1)[1].split("}", 1)[0]
+        glyphs = dict(re.findall(r'"glyph(\d+)" "([^"]+)"', source))
+        if not (batch / f"textures/{title}/hud/{font}.tga").stat().st_size:
+            raise ValueError(f"Empty atlas {font}")
+        for letter in range(32, 127):
+            if len(glyphs[str(letter)].split()) != 9:
+                raise ValueError(f"Invalid metrics for {font} glyph {letter}")
+    entries = dict(re.findall(r'"(\w+)" "(#str_\d+)"', defs))
+    expected = {key for name, key in entries.items() if not name.startswith("siege_")}
+    if len(expected) != (66 if title == "jk2" else 234):
+        raise ValueError(f"Check {title} server catalog")
+    for language in ("english", "french", "german", "spanish"):
+        path = batch / f"strings/{language}_{title}mp_server.lang"
+        found = re.findall(rb'"(#str_\d+)"', path.read_bytes())
+        required = expected.copy()
+        if title == "jk2" and language == "german":
+            required.discard(entries["SVINGAME_VERSUS"])
+        if set(item.decode() for item in found) != required or len(found) != len(required):
+            raise ValueError(f"Check missing or duplicate references in {path}")
+    print(f"Verified {title} font metrics and {len(expected)} server references")
+
+
+def check_menu(game, title=None):
+    """Check stock menu imports independently of the rest of the staged runtime."""
+    for variant, name, filename in (("jk2", "outcast_classic", "jk2_hud_menu.def"),
+                                    ("jk3", "academy_classic", "jk3_classic.def")):
+        if title and title != variant:
+            continue
+        decl = (game / "def" / filename).read_text(encoding="utf8")
+        block = re.search(rf"entityDef {name}\s*{{([^}}]+)}}", decl)
+        if not block:
+            raise ValueError(f"Missing HUD layout {name}")
+        entries = re.findall(r'^"(\w+)" "([^"]+)"$', block[1], re.M)
+        values = dict(entries)
+        if len(values) != len(entries):
+            raise ValueError(f"Duplicate {name} field")
+        if variant == "jk2":
+            expected = {"lefthud": (0, 400, 80, 80), "righthud": (560, 400, 80, 80)}
+        else:
+            expected = {
+                "lefthud": (0, 368, 112, 112), "righthud": (640, 368, -112, 112),
+                "health_tic1": (20, 392, 28, 28), "armor_tic1": (9, 362, 56, 56),
+                "ammo_tic1": (592, 393, 28, 28), "force_tic4": (521, 416, 56, 56),
+                "saberstyle_fast": (555, 437, 24, 24), "score_x": (490,), "score_y": (460,),
+                "color_ammoamount": (1, .658, .062, 1), "color_healthamount": (.835, .015, .015, 1),
+                "color_forceamount": (.359, .524, .722, 1), "color_armoramount": (0, .613, .097, 1),
+            }
+            ids = [f"#str_{91200000 + i}" for i in range(102)]
+            if [value for _, value in entries if value.startswith("#str_")] != ids:
+                raise ValueError("Check Academy HUD label identity")
+            for language in ("english", "french", "german", "spanish"):
+                table = (game / f"strings/{language}_jk3_classic.lang").read_text(encoding="utf8")
+                labels = re.findall(r'^"(#str_\d+)" (".*")$', table, re.M)
+                if [key for key, _ in labels] != ids:
+                    raise ValueError(f"Check {language} HUD label order")
+                strings = [json.loads(value) for _, value in labels]
+                if not all(strings) or not any("\n" in text for text in strings) or any(
+                        "\\n" in text or text == "#same" for text in strings):
+                    raise ValueError(f"Check {language} HUD line breaks and fallback")
+            media = re.findall(r'^"mtr_hud\d+" "([^"]+)"', decl, re.M)
+            material = (game / "materials/jk3/classic.mtr").read_text(encoding="utf8")
+            if len(media) != 105 or media != re.findall(r"^jk3/classic/\w+", material, re.M):
+                raise ValueError("Check Academy Classic HUD preload bindings")
+            sound = (game / "sound/jk3_classic.sndshd").read_text(encoding="utf8")
+            for cue in ("hud_select", "hud_change"):
+                if f'"snd_{cue}" "jk3/{cue}"' not in decl or f"sound/jk3/{cue}.wav" not in sound:
+                    raise ValueError(f"Missing {cue} shader")
+        for key, numbers in expected.items():
+            if tuple(map(float, values.get(key, "").split())) != numbers:
+                raise ValueError(f"{name} {key} expected {numbers}, got {values.get(key)}")
+        print(f"Verified {variant} Classic HUD layout")
+        if (game / "q3campaign").is_dir():
+            check_text(game / "q3campaign", variant)
+
+
 def check(game):
+    check_menu(game)
     check_languages(game)
     check_media(game)
 
@@ -153,4 +234,13 @@ def check_media(game):
 
 
 if __name__ == "__main__":
-    check(Path(__file__).resolve().parents[2] / ".install/jkx")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--menu-root", type=Path, help="check only menu exports in this jkx game directory")
+    parser.add_argument("--title", choices=("jk2", "jk3"), help="limit isolated menu checks to one title")
+    args = parser.parse_args()
+    if args.menu_root:
+        check_menu(args.menu_root, args.title)
+    elif args.title:
+        parser.error("--title requires --menu-root")
+    else:
+        check(ROOT / ".install/jkx")

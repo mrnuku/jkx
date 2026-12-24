@@ -2,6 +2,7 @@
 #include "TargetActions.h"
 #include "../ai/NPC.h"
 #include "../sp/Score.h"
+#include "../sp/camera/Interface.h"
 #include "../sp/Inventory.h"
 #include "../sp/Commands.h"
 
@@ -134,7 +135,7 @@ void UseTargetPrint( idEntity *activator, const char *message, int flags, int in
 	}
 	const bool player = activator && activator->IsType( idPlayer::Type );
 	if ( !gameLocal.isMultiplayer ) {
-		if ( player && activator == gameLocal.GetLocalPlayer( ) ) {
+		if ( player && activator == gameLocal.GetLocalPlayer( ) && !CenterPrintSP( message ) ) {
 			gameLocal.GetLocalPlayer( )->playerView.ShowTargetNotice( common->GetLocalizedString( message ) );
 		}
 		return;

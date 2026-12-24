@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 
 import package_jkx_windows
+from convert_kejim_campaign import arena_text_outputs
 
 # Pit and both Yavin recipes now emit team, rank and ordered NPC equipment
 # from the retail profiles even when their command lines are unchanged.
@@ -67,6 +68,7 @@ def pit():
     # Keep the player, saber, HUD and Tavion phases in standalone setup order.
     phases = {
         "jk2-movement",
+        "jk2-arena-text",
         "sound",
         "force-puff",
         "bryar",
@@ -101,6 +103,8 @@ def pit():
                 if cmd[1] in shared:
                     recipe.command(*cmd)
                     recipe.require(output)
+                    if cmd[1] == "jk2-classic-hud":
+                        recipe.require("def/jk2_hud_menu.def")
     for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3")):
         recipe.convert("--namespace", "jk2", "sound", RETAIL, f"sound/weapons/saber/{cue}.{ext}", cue)
         recipe.require(f"sound/jk2/{cue}.wav")
@@ -202,6 +206,15 @@ def academy_cast(recipe, stem):
 def academy(stem):
     recipe = Recipe("jk3/" + stem)
     recipe.convert("--title", "jk3", "movement-media", RETAIL)
+    recipe.convert("--title", "jk3", "arena-text", RETAIL)
+    recipe.require(*arena_text_outputs("jk3"))
+    recipe.convert("--title", "jk3", "jk3-classic-hud", RETAIL)
+    recipe.require("def/jk3_classic.def", "sound/jk3_classic.sndshd", "materials/jk3/classic.mtr",
+                   "strings/english_jk3_classic.lang")
+    for cue, source in (("hud_select", "sound/interface/sub_select.mp3"),
+                        ("hud_change", "sound/weapons/change.wav")):
+        recipe.convert("--title", "jk3", "sound", RETAIL, source, cue)
+        recipe.require(f"sound/jk3/{cue}.wav")
     for task in (
         "environment",
         "presentation",

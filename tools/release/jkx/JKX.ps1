@@ -85,19 +85,26 @@ function Invoke-Phase($name, [string[]]$lines) {
         throw "The light grid did not finish baking. See $log"
     }
 }
-function Publish-MovementMedia {
-    $log = [IO.File]::ReadAllText("$game/logs/jk2-movement.log")
+function Publish-CampaignBatch($name) {
+    if ($name -eq 'jk2-arena-text') {
+        $completion = 'jkxQ3Convert: exported jk2 arena text'
+        $allowed = '^(?:textures/jk2/hud/(?:ergoec|ocr_a)\.tga|def/jk2mp_hud_text\.def|materials/jk2/hud_text\.mtr|strings/(?:english|french|german|british|italian|spanish)_jk2mp_server\.lang)$'
+    } else {
+        $completion = 'jkxQ3Convert: movement media complete'
+        $allowed = '^(?:(?:effects|sound|textures)/jk2/movement/[\w-]+\.\w+|materials/jk2_movement\.mtr|sound/jk2_movement\.sndshd)$'
+    }
+    $log = [IO.File]::ReadAllText("$game/logs/$name.log")
     $entries = [regex]::Matches($log, 'jkxQ3Convert: campaign output ([\w./-]+)')
-    if (!$log.Contains('jkxQ3Convert: movement media complete') -or !$entries.Count) {
-        throw 'Movement media conversion failed. See jk2-movement.log.'
+    if (!$log.Contains($completion) -or !$entries.Count) {
+        throw "Conversion failed. See $name.log."
     }
     foreach ($entry in $entries) {
         $key = $entry.Groups[1].Value
-        if ($key -notmatch '^(?:(?:effects|sound|textures)/jk2/movement/[\w-]+\.\w+|materials/jk2_movement\.mtr|sound/jk2_movement\.sndshd)$') {
-            throw "Unexpected movement media output: $key"
+        if ($key -notmatch $allowed) {
+            throw "Unexpected campaign output: $key"
         }
         Require-Output "q3campaign/$key"
-        if (Test-Path -LiteralPath "$game/$key") { throw "Movement media already exists: $key" }
+        if (Test-Path -LiteralPath "$game/$key") { throw "Campaign output already exists: $key" }
     }
     foreach ($entry in $entries) {
         $key = $entry.Groups[1].Value
@@ -180,7 +187,7 @@ if ($Setup) {
         if ($incomplete.Count) {
             $lines = foreach ($cmd in $phase.commands) { Format-Command $cmd }
             Invoke-Phase $phase.name @($lines)
-            if ($phase.name -eq 'jk2-movement') { Publish-MovementMedia }
+            if ($phase.name -in 'jk2-movement', 'jk2-arena-text') { Publish-CampaignBatch $phase.name }
         }
         foreach ($path in $phase.outputs) { Require-Output $path }
     }

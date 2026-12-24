@@ -1678,12 +1678,15 @@ def main():
         if args.step == "moves":
             return
     if args.step in ("hud", "presentation", "hud-holdables"):
+        from stage_jk2_bots import publish_arena_text
+        publish_arena_text(args.title, base, args.q4.resolve(strict=True), RUNTIME, PROFILE,
+                           ROOT / ".tmp/jkx/runtime-cache")
         task = "jk2-hud-holdables" if args.title == "jk2" else "hud-holdables"
         publish_campaign(base, run, task, f"{args.title}-hud-holdables.json")
         if args.step == "hud-holdables":
             return
         from academy_hud import publish as publish_hud
-        publish_hud(base, members, run, read_member, PROFILE, RUNTIME, ROOT / ".tmp/jkx/jk3-hud.json", promote_scene)
+        publish_hud(base, run, PROFILE, RUNTIME, ROOT / ".tmp/jkx/jk3-hud.json", promote_scene)
         if args.step == "presentation":
             publish_campaign(base, run, "presentation", "jk3-presentation.json")
         return

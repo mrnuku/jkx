@@ -46,6 +46,8 @@
 #include "Q3Assets.h"
 #include "Q3Arena.h"
 #include "Q3Academy.h"
+#include "Q3TargetPrint.h"
+#include "Q3HudMenu.h"
 #include "Q3ArenaNPC.h"
 #include "Q3NPCProfile.h"
 #include "Q3Loading.h"
@@ -25261,6 +25263,7 @@ static void ExportClassicDatapad( const char *base ) {
 }
 
 #include "Q3ForceMenu.inl"
+#include "Q3HudMenu.inl"
 
 static void ExportViewBorder( assetSet_t &assets ) {
 	const char		*source = "gfx/2d/backtile.jpg";
@@ -25284,7 +25287,7 @@ static void ExportViewBorder( assetSet_t &assets ) {
 }
 
 // Academy SP ui/hud.menu, datapad menus and cg_main.cpp.
-static void ExportAcademyHud( const char *base ) {
+static void ExportAcademyHud( const char *base, const char *menuList ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
@@ -25402,6 +25405,7 @@ static void ExportAcademyHud( const char *base ) {
 		"gfx/hud/i_icon_eweb.tga",
 		"gfx/hud/i_icon_cloak.tga",
 	};
+	idStrList media;
 	idStr materials;
 	for ( const char *source : sources ) {
 		assetReference_t ref;
@@ -25429,6 +25433,7 @@ static void ExportAcademyHud( const char *base ) {
 			common->Error( "jkxQ3Convert: cannot publish HUD image %s", path.c_str( ) );
 		}
 		leaf.StripFileExtension( );
+		media.Append( va( "jk3/classic/%s", leaf.c_str( ) ) );
 		materials += outputNamespace.assets;
 		materials += "/classic/" + leaf + "\n{\nnoShadows\n{\n";
 		if ( leaf == "scanlines" ) {
@@ -25444,10 +25449,13 @@ static void ExportAcademyHud( const char *base ) {
 	if ( !PublishGeneratedFile( output, materials.c_str( ), materials.Length( ) ) ) {
 		common->Error( "jkxQ3Convert: cannot publish %s", output.c_str( ) );
 	}
+	if ( !ExportHudMenu( assets, true, menuList, media ) ) {
+		common->Error( "jkxQ3Convert: failed to export Academy HUD menu" );
+	}
 	common->Printf( "Academy Classic HUD exported\n" );
 }
 
-static void ExportClassicHud( const char *base ) {
+static void ExportClassicHud( const char *base, const char *menuList ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
@@ -25530,6 +25538,9 @@ static void ExportClassicHud( const char *base ) {
 			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
 			common->Error( "jkxQ3Convert: failed to export classic HUD image %s", source );
 		}
+	}
+	if ( !ExportHudMenu( assets, false, menuList, idStrList( ) ) ) {
+		common->Error( "jkxQ3Convert: failed to export Outcast HUD menu" );
 	}
 	const idStr output = "sound/jk2/interface/update.wav";
 	if ( fileSystem->ReadFile( output, NULL ) < 0 ) {
@@ -28982,7 +28993,13 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 										   "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss",
 										   "shadowtrooper", "shadowtrooper2" };
 
+#include "Q3ArenaText.inl"
+
 static void ConvertWithNamespace( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "arena-text" ) ) {
+		ExportArenaText( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "campaign-beasts" ) ) {
 		ExportCampaignBeasts( args.Argv( 2 ) );
 		return;
@@ -29591,12 +29608,13 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		return;
 	}
-	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-classic-hud" ) ) {
-		ExportAcademyHud( args.Argv( 2 ) );
+	if ( ( args.Argc( ) == 3 || args.Argc( ) == 4 ) && outputNamespace.academy &&
+		 !idStr::Icmp( args.Argv( 1 ), "jk3-classic-hud" ) ) {
+		ExportAcademyHud( args.Argv( 2 ), args.Argv( 3 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-hud" ) == 0 ) {
-		ExportClassicHud( args.Argv( 2 ) );
+	if ( ( args.Argc( ) == 3 || args.Argc( ) == 4 ) && idStr::Icmp( args.Argv( 1 ), "jk2-classic-hud" ) == 0 ) {
+		ExportClassicHud( args.Argv( 2 ), args.Argv( 3 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-light-amp-goggles" ) == 0 ) {
@@ -30056,6 +30074,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mp-splashes <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title <jk2|jk3> arena-text <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title <jk2|jk3> <jk2-deployables|jk3-deployables> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\njkxQ3Convert jk2-victory <retail base "
 						"directory>\n" );

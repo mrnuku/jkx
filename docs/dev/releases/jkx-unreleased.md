@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Refresh Classic HUD assets to use the original Jedi Knight menu positions and fonts. Classic also supports scrolling campaign text and rotating multiplayer flag icons. Use `cg_draw2D` for the overlay and `cg_drawStatus` for the meters.
+
 - Legacy AT-ST legs turn independently of the guns. Multiplayer sentries track their targets between updates. Refresh Academy vehicle profiles and actors for mounted weapon flashes, exhaust, damage effects and X-wing droids.
 
 - Force Speed leaves fading body images in Academy and both multiplayer games. Use `cg_speedTrail 0` to disable them. Refresh character materials, Academy environment assets and arena deployables for Speed images, encounter dust and attached gear.

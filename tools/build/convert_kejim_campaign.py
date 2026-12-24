@@ -151,6 +151,7 @@ PHASES = {
 }
 NO_RETAIL_ARGUMENT = {"jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
+    "jk2-classic-hud": "def/jk2_hud_menu.def",
     "jk2-default-imperial": "models/jk2/imperial_pistol_world.md5mesh",
     "jk2-player-saber": "models/jk2/saber_hilt.md5mesh",
     "jk2-jedi-hilts": "def/jedi_hilts.def",
@@ -253,6 +254,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "droidCrackle": "sound/effects/energy_crackle.wav",
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
         "additionalOutputs": ADDITIONAL_OUTPUTS,
+        "hudText": arena_text_outputs("jk2"),
         "portableSentryClips": PAS_CLIPS,
         "jediBladeCues": JEDI_SOUND_CUES,
         "forcePuff": "gfx/effects/force_push.jpg",
@@ -646,8 +648,19 @@ def stage_weapon_effects(game: Path, destination: Path) -> None:
             shutil.copyfileobj(reader, writer)
 
 
+def arena_text_outputs(title: str) -> list[str]:
+    return [f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
+            f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
+            f"strings/english_{title}mp_server.lang"]
+
+
 def export_assets(run, game: Path, retail: Path) -> None:
     export_movement_media(game, run, retail, "jk2")
+    collect_campaign_batch(game, run, "jk2-arena-text",
+                           ["+jkxQ3Convert", "--title", "jk2", "arena-text", str(retail)],
+                           "jkxQ3Convert: exported jk2 arena text")
+    for path in arena_text_outputs("jk2"):
+        require_file(game / path)
     run("baton-idle", ["+jkxQ3Convert", "sound", str(retail), "sound/weapons/baton/idle.wav", "baton_idle"])
     require_file(game / "sound/jk2/baton_idle.wav")
     run("droid-crackle", ["+jkxQ3Convert", "sound", str(retail), "sound/effects/energy_crackle.wav", "energy_crackle"])

@@ -2,7 +2,7 @@
 #include "../../mp/hud/ClassicHud.h"
 
 static idCVar cg_centertime( "cg_centertime", "3", CVAR_GAME | CVAR_CHEAT | CVAR_FLOAT,
-							 "Seconds to display an Outcast campaign center print" );
+							 "Seconds to display center prints in Outcast and multiplayer" );
 
 static void DrawCameraBarsSP( ) {
 	if ( gameLocal.isMultiplayer || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
@@ -32,7 +32,7 @@ static void DrawScrollTextSP( const idDict &state ) {
 	const float top	  = jkx::ScrollTextY( gameLocal.time - state.GetInt( "script_scroll_time" ) );
 	// CG_DrawScrollText advances one pixel every 50 ms, spacing lines at
 	// one and a half font heights for the taller Asian scripts.
-	if ( !lines || top + lines * 30 < 1 ) {
+	if ( !lines || !state.GetInt( "script_scroll_time" ) || top + lines * 30 < 1 ) {
 		return;
 	}
 	const idVec4 color = state.GetVec4( "script_scroll_color", "0 0 0 0" );
@@ -50,13 +50,16 @@ static void DrawScrollTextSP( const idDict &state ) {
 
 static void DrawCenterTextSP( const idDict &state, bool academy ) {
 	const char *text	 = state.GetString( "script_center" );
-	const int	duration = academy ? 3000 : SEC2MS( cg_centertime.GetFloat( ) );
-	if ( !*text || !jkx::ShowCenterTextSP( gameLocal.time - state.GetInt( "script_center_time" ), duration,
-										   gameLocal.inCinematic ) ) {
+	const int	duration = jkx::CenterDurationSP( academy, cg_centertime.GetFloat( ) );
+	const int	start	 = state.GetInt( "script_center_time" );
+	if ( !*text || !start || !jkx::ShowCenterTextSP( gameLocal.time - start, duration, gameLocal.inCinematic ) ) {
 		return;
 	}
-	const idVec4 color = state.GetVec4( "script_center_color", "1 1 1 1" );
-	float		 y	   = 120.f;
+	idVec4 color = state.GetVec4( "script_center_color", "1 1 1 1" );
+	if ( color == vec4_zero ) {
+		color = colorWhite;
+	}
+	float y = 120.f;
 	for ( const char *c = text; *c; ++c ) {
 		if ( *c == '\n' ) {
 			y -= 10.f;
@@ -74,7 +77,7 @@ static void DrawCenterTextSP( const idDict &state, bool academy ) {
 	}
 }
 
-static void DrawCampaignInterfaceSP( ) {
+static void DrawCampaignInterfaceSP( bool center ) {
 	if ( gameLocal.isMultiplayer || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
@@ -82,7 +85,10 @@ static void DrawCampaignInterfaceSP( ) {
 	const bool	  academy  = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	const bool	  viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	DrawScrollTextSP( state );
-	DrawCenterTextSP( state, academy );
+	if ( center ) {
+		DrawCenterTextSP( state, academy );
+	} else {
+		DrawScrollTextSP( state );
+	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
