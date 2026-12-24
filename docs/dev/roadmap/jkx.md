@@ -672,7 +672,14 @@ For each gate use the matching staged build in `.install`, existing isolated pro
 
 ### Cross-subsystem completion campaigns
 
-Start at **X0.1**. Test a successful pickup, a rejected pickup, a selection change, use and a death drop. Check inventory, reticle feedback, sounds and expiry against the authoritative result. Compare both campaigns and both arenas, including a predicted request that the server rejects.
+**X0.1** reviewed 37 outcomes across 14 responsibilities. [Item feedback](../jkx-sourcemap-qualification.md#x0-item-feedback) records 28 source closures and the live checks. The generated row keeps nine partial outcomes visible. Revisit these with their owners before closing X0.
+
+- Inventory and replication own signed ammo debt in all four variants. Check a negative grant followed by replenishment through travel and replay without aliasing infinite ammo.
+- Campaign equipment and conversion own both death-drop reviews. Check Mark declarations per title, then hilt metadata and color through a death and reclaim.
+- Academy campaign triggers and audio own team-restricted volumes, E-Web and remote view hints, and missing locked-weapon recordings. Check allowed and denied use, then audit the three clip IDs.
+- Academy arena contact owns nonplayer pickup eligibility. Exercise an unarmed NPC against an old weapon drop with and without the authored allowance.
+
+Keep the remaining qualification checks for rejected prediction, death drops, reticle feedback, sounds and expiry against the authoritative result. Continue independent work at **X1.1** while dependencies remain.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
 
@@ -687,11 +694,11 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-512 responsibilities have 1072 partial, missing or open variant outcomes in 49 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+503 responsibilities have 1044 partial, missing or open variant outcomes in 49 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| X0 Item feedback | 1 | 14 | 6 | 11 | 8 | 12 | 0 |
+| X0 Item feedback | 1 | 5 | 2 | 1 | 4 | 2 | 0 |
 | X1 Weapon presentation | 5 | 47 | 29 | 31 | 36 | 41 | 0 |
 | X2 Saber presentation | 1 | 9 | 3 | 1 | 7 | 4 | 0 |
 | X3 Force presentation | 2 | 16 | 3 | 8 | 6 | 13 | 0 |
@@ -707,10 +714,10 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 | Batch | Qualification scenario | Outcomes | Responsibility IDs grouped by subsystem |
 |---|---|---:|---|
-| X0.1 | Pickup, rejection and selection | 37 | **presentation** inventory, mp-holdables, item-use-cue, selector-timing, pickup-notice, auto-switch, campaign-item-pose, locked-weapon-voice, use-hint · **weapon** usability, pickup-touch, ammo-grant · **world** use-trace · **combat** death-drops |
+| X0.1 | Pickup, rejection and selection | 9 | **presentation** use-hint, locked-weapon-voice · **weapon** ammo-grant, pickup-touch · **combat** death-drops |
 | X1.1 | Spawn, sustain and expire effects | 34 | **presentation** effect-lifetime, effect-sound, continuous-effects, effect-delay, effect-curves, effect-emission, effect-collision, looped-fx-restore, effect-loop, effect-death |
-| X1.2 | Trace particle and beam geometry | 24 | **presentation** effect-bezier, effect-cylinder, effect-light, effect-electricity, effect-tail, effect-oriented-particle |
-| X1.3 | Trace particle and beam geometry | 22 | **presentation** effect-flash, effect-trail, beam-render, target-beam, effect-line, effect-polygon |
+| X1.2 | Trace particle and beam geometry | 24 | **presentation** effect-bezier, effect-cylinder, effect-light, effect-electricity, effect-flash, effect-tail |
+| X1.3 | Trace particle and beam geometry | 22 | **presentation** effect-line, effect-oriented-particle, effect-polygon, effect-trail, beam-render, target-beam |
 | X1.4 | Aim, charge and release | 35 | **presentation** weapon-pose, campaign-rocket-lock, rocket-lock, remote-weapon-binding, gun-camera, weapon-discharge, muzzle-charge, reticle, crosshair-choice, zoom-mask · **weapon** trigger, rocket, immediate-fire |
 | X1.5 | Follow projectiles to impact | 22 | **presentation** bolt-flight, concussion-beam, repeater-distortion, fragments, shield-impact, surface-debris · **world** weapon-shooter · **weapon** mp-concussion, disruptor, baton, missile-speed, lob-solution |
 | X2.1 | Equip, strike and deflect | 15 | **presentation** hilt-choice, attack-camera, hit-feedback · **jedi** hilt-pursuit, deflect-cue · **npc** server-saber-toggle, saber-droid-patrol, specialist-saber-droid · **mission** display-hilt |
@@ -719,7 +726,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X4.1 | Bind actors and replay poses | 19 | **player** humanoid-binding, network-animation, network-pose, channel-holds, animation-timescale · **presentation** deferred-models, actor-lerp, pose-aim, server-bone-pose · **npc** model-overrides |
 | X4.2 | Bind actors and replay poses | 10 | **player** pose-bounds, paired-holds · **presentation** model-axis · **systems** npc-client-storage · **network** skeletal-trace · **npc** random-appearance |
 | X4.3 | Dispatch events and animation cues | 25 | **presentation** entity-events, client-notetrack, animation-cues, player-events, actor-face, actor-shadow · **npc** animation-events · **player** collision-impact, hazard-loop |
-| X4.4 | Damage, death and corpse cleanup | 25 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, disintegration, actor-icons, shield-surface, slow-death, actor-health-bars · **npc** pain, corpse-removal · **jedi** pain · **modes** suicide |
+| X4.4 | Damage, death and corpse cleanup | 25 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, disintegration, actor-icons, actor-health-bars, shield-surface, slow-death · **npc** pain, corpse-removal · **jedi** pain · **modes** suicide |
 | X5.1 | Dialogue, alerts and voice routing | 20 | **mission** voice, text-display · **presentation** sound-tracking, custom-sound, speech-event · **npc** confusion-speech, flee-voice, droid-speech, probe-chatter · **jedi** confusion-cue, victory |
 | X5.2 | Script registration and ordered dispatch | 30 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, condition, random, server-variables, interpreter-lifetime, script-association |
 | X5.3 | Interrupt, skip and resume scenes | 20 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff, camera-zoom |
@@ -728,7 +735,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X6.3 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, display-input, menu-focus, menu-actions, menu-sound, menu-conditions, menu-transitions, menu-script-state |
 | X6.4 | Open, navigate and close menus | 24 | **presentation** menu-layout, menu-paint, menu-override, menu-groups, menu-script-delay, menu-cinematic |
 | X6.5 | Configure character and controls | 30 | **presentation** menu-bind, menu-edit, menu-model-choice, menu-list, menu-preview, character-choice, menu-option · **systems** cvar-registration |
-| X6.6 | Configure character and controls | 20 | **presentation** menu-slider, menu-text-scroll, menu-text, ui-settings, screenshot-format · **systems** server-cvar-change |
+| X6.6 | Configure character and controls | 20 | **presentation** menu-slider, menu-text, menu-text-scroll, ui-settings, screenshot-format · **systems** server-cvar-change |
 | X6.7 | Save, restore and finish a mission | 16 | **presentation** campaign-summary, mod-selection, save-list, demo-list, credits, campaign-result · **mission** failure, selection, crystal-property |
 | X7.1 | Join and configure a server | 24 | **presentation** server-filter, server-join, server-refresh, server-status, match-setup, arena-list, team-selection, bot-list, client-config · **modes** map-rotation, vote-map · **bots** rmg-trail |
 | X7.2 | Route commands and announcements | 24 | **presentation** client-command-dispatch, direct-chat, team-orders, server-command-dispatch, chat-stack, vote, buffered-announcements, local-announcements · **modes** voice-command, team-leader · **network** special-broadcast |
