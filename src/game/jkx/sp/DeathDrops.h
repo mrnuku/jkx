@@ -8,6 +8,10 @@ class idEntity;
 
 namespace jkx {
 
+constexpr const char *MarkAmmoDropSP( bool second, int roll ) {
+	return roll > 1 ? "mark_ammo_metallic_bolts" : second ? "mark_ammo_powercell" : "mark_ammo_blaster";
+}
+
 // TossClientItems gives NPC weapons fixed quantities independent of how
 // often they fired. A player's dropped weapon carries no spare ammunition.
 constexpr int DeathDropCount( weapon_t weapon, bool academy, bool player ) {

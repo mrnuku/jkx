@@ -45,6 +45,17 @@ static const char *const pickupTextKeys[] = { "PICKUPLINE",
 											  "AMMO_ALL",
 											  "ITEM_MEDPAC_BIG",
 											  "ITEM_EWEB_HOLDABLE",
-											  "ITEM_CLOAK" };
+											  "ITEM_CLOAK",
+											  "ITEM_SHIELD",
+											  "ITEM_MEDPAC",
+											  "ITEM_FORCE_ENLIGHTEN_LIGHT",
+											  "ITEM_FORCE_ENLIGHTEN_DARK",
+											  "ITEM_FORCE_BOON",
+											  "ITEM_YSALIMARI",
+											  "WEAPON_EMPLACED",
+											  "WEAPON_TURRETWP",
+											  "TEAM_CTF_NEUTRALFLAG",
+											  "ITEM_REDCUBE",
+											  "ITEM_BLUECUBE" };
 constexpr int			 pickupTextCount  = sizeof( pickupTextKeys ) / sizeof( pickupTextKeys[ 0 ] );
 } // namespace q3converter

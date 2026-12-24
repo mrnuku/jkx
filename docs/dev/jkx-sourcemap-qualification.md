@@ -295,3 +295,9 @@ The register retains the previous descriptors and 204,395 caller paths from the 
 The combined scan resolved 4,952 unchanged and 5,006 relocated selections. No unresolved targets or invalidated review axes remain. Relocation means that the same block still resolves at a different source position. The compact dashboard groups identical ranges at their current positions, so its counts of distinct ranges can change even when variant assignments stay fixed.
 
 This is source evidence. No implementation scores or gameplay verification records changed. The checks above remain gameplay qualification work.
+
+## X0 item feedback
+
+X0.1 covers 37 outcomes across 14 responsibilities. Compared Outcast 85f5846 and Academy d71d53e8 with OpenJK 260c59c2. Traced H16–H18 (873b85e16, d3528dcae, b760f1d60), dispenser 7cc99575c, death c0adaf10e and retained controls fce16a706. Native contacts, animation, command transport and UI dispatch stay with Q4. Campaign death and arena pickup policies stay separate. The common HUD enters the existing title-specific strips. Rebound four nested inventory decisions and checked the direct sharing edges. See the combat, presentation, weapon and world inventories for conditions and remaining dependencies.
+
+Release combat policy and saber sweep fixtures passed. The linked and staged JKX module SHA-256 was `FAC1E2268178D2F9FEBFB6E0EBF72D8B6EBC39D3FD7BF803EDB57BCC0A9B0186`. Runtime checks remain separate from source status.

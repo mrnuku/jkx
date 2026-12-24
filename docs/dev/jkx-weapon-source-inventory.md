@@ -2722,3 +2722,11 @@ R5/V10, following 34b3bf013. Both MP PM_Weapon implementations in bg_pmove.c sto
 ### D6 special FFA rules
 
 The Master cannot collect weapons or ammunition, toss the objective as an ordinary weapon or use a mounted gun. Check the first selected weapon and entitlement after death. The master hilt uses the native pose binding and an independent return timer. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).
+
+## X0 item feedback
+
+- `weapon.ammo-grant` — Academy double ammo includes the separate Force reserve, following OpenJK. Base eligibility still stops at 100. All four inventory paths floor signed debt at zero because negative native reserves signal infinite ammo. Inventory persistence and snapshot owners must check 3 minus 5 followed by a positive grant through travel and replay. No negative ammo counts appeared in 534 Outcast and 347 Academy BSP records.
+
+- `weapon.pickup-touch` — Arena player contact covers Jedi restrictions even on dropped weapons. Academy ET_NPC eligibility still needs a nonplayer contact owner in idItem. Check ITMSF_ALLOWNPC with an unarmed combatant and an old drop.
+
+- `weapon.usability` — Academy generic jetpack use now respects BG_IsItemSelectable like selected use. Check rejected use, release and repeat against the same authoritative inventory.

@@ -6658,16 +6658,15 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || health <= 0 || spectating || IsInVehicle( ) ) {
 			return;
 		}
-		if ( impulse == jkx::useJetpackImpulse ) {
-			predicted.jetpack.Toggle( gameLocal.time, predicted.grippedUntil >= gameLocal.time, FallingToDeath( ) );
-		} else if ( impulse == jkx::useBactaBigImpulse ) {
+		if ( impulse == jkx::useBactaBigImpulse ) {
 			UseMedPack( true );
 		} else if ( gameLocal.isServer &&
 					( impulse == jkx::useCloakImpulse || impulse == jkx::useSelectedCloakImpulse ) &&
 					predicted.cloak.Admit( gameLocal.time, impulse == jkx::useSelectedCloakImpulse ) ) {
 			ApplyCloakJK3MP( !predicted.cloak.active, true );
 		}
-		// Raven's dispenser commands emit empty events. TryUse owns actual supply.
+		// G_ItemUsable rejects jetpack and dispenser tags via BG_IsItemSelectable
+		// after the generic command debounce. TryUse owns flight and supply.
 		return;
 	}
 	if ( impulse == jkx::useEWebImpulse ) {
@@ -7648,6 +7647,13 @@ bool jkxMultiplayerPlayer::CanGrabTossMP( const idDict &args ) const {
 	}
 	const int  slot	   = args.GetInt( "tossSlot" );
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	// BG_CanItemBeGrabbed checks the Jedi loadout before EF_DROPPEDWEAPON.
+	// Dropping a gun bypasses weapon stay, not the class restriction.
+	if ( academy && JediVsMercJK3MP( ) &&
+		 !jkx::JediMercPickupJK3MP( JediLoadoutJK3MP( spawnArgs ), jkx::arenaItemType_t::WEAPON,
+									jkx::ArenaWeaponTag( slot, true ) ) ) {
+		return false;
+	}
 	return health > 0 && !spectating && jkx::DuelOpponentMP( *this ) < 0 && jkx::TossQuantity( slot, academy ) &&
 		   BoundArenaWeapon( spawnArgs, slot, academy ) &&
 		   jkx::CanGrabToss( args.GetInt( "tossOwner" ), gameLocal.GetSpawnId( this ), args.GetInt( "tossUntil" ),
@@ -7750,10 +7756,11 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		const int gain = jkx::ArenaArmorGain( academy, inventory.armor, inventory.maxHealth, *definition );
 		inventory.armor += gain;
 	} else if ( item == "ammo_force" ) {
-		// Both released Add_Ammo paths cap this unused pool at 100.
+		// The grab check uses 100. OpenJK's Siege bonus applies to every
+		// Add_Ammo pool, including AMMO_FORCE, independently of Force energy.
 		int &reserve = inventory.ammo[ jkx::forceAmmoPoolMP ];
 		reserve		 = jkx::ArenaAmmoAfterPickup( academy, reserve, jkx::forceAmmoMaxMP,
-												  count ? count : definition->quantity, false );
+												  count ? count : definition->quantity, doubled );
 	} else {
 		const int slot = definition->slot[ academy ];
 		const bool isWeapon = definition->type == jkx::arenaItemType_t::WEAPON;

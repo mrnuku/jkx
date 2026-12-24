@@ -71,6 +71,11 @@ constexpr bool TouchSupplyJK3MP( bool owner, int age, float x, float y, float z 
 	return ( !owner || age >= 1000 ) && PlayerTouchesItemMP( x, y, z, false );
 }
 
+// Touch_Item lets a wounded walker consume ammo_all despite the ordinary NPC pickup exclusion.
+constexpr int WalkerSupplyGainJK3MP( int health, int maximum ) {
+	return health > 0 && health < maximum ? ( maximum - health < 80 ? maximum - health : 80 ) : 0;
+}
+
 constexpr int AmmoAllGainJK3MP( int slot, bool siege, bool doubled, bool owned, int reserve ) {
 	// Pickup_Ammo always grants the four basic pools. Only Siege also
 	// supplies explosives, and only for weapons the player already has.

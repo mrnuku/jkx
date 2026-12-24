@@ -7,7 +7,7 @@ static idCVar cg_simpleItems( "cg_simpleItems", "0", CVAR_GAME | CVAR_ARCHIVE | 
 // change the pickup model, trigger or saved physics when switching to icons.
 class jkxItemPose {
 public:
-	explicit jkxItemPose( const idItem &item ) {
+	explicit jkxItemPose( idItem &item ) {
 		const idDict			&args	 = item.spawnArgs;
 		const jkx::gameVariant_t variant = jkx::GameVariant( item.GetGameTitle( ), false );
 		const char				*source	 = args.GetString( "source_classname", args.GetString( "source_class" ) );
@@ -40,6 +40,11 @@ public:
 			idStr( record->GetString( "source_icon" ) ).ExtractFileBase( name );
 			if ( name.Length( ) ) {
 				icon = declManager->FindMaterial( va( "%s%s", prefix, name.c_str( ) ), false );
+				// CG_Item and CG_DrawPickupItem share the registered item icon.
+				// The pickup HUD reads inv_icon even with simple items disabled.
+				if ( icon && !*args.GetString( "inv_icon" ) ) {
+					item.spawnArgs.Set( "inv_icon", icon->GetName( ) );
+				}
 			}
 		}
 		for ( qhandle_t &handle : handles ) {

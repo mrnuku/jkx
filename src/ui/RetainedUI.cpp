@@ -2,6 +2,11 @@
 #include "RetainedUI.h"
 #include "../framework/NativeInputPublications.h"
 
+bool RetainedUI_UsesPickupPreference( const std::string &name ) {
+	return name == "ui_autoSwitch" && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+		   cvarSystem->Find( "cg_autoswitch" ) != NULL;
+}
+
 #ifndef ID_DEDICATED
 #include "LegacyGuiImport.h"
 #include "DeviceContext.h"
@@ -290,6 +295,10 @@ public:
 		return text.compare(0,5,"#str_") == 0 ? common->GetLanguageDict()->GetString(text.c_str()) : text;
 	}
 	bool ReadCVar(const std::string& name, size_t type, openq4::ui::StateValue& value) override {
+		if ( type == 0 && RetainedUI_UsesPickupPreference( name ) ) {
+			value = static_cast<double>( RetainedUI_PickupChoice( cvarSystem->GetCVarInteger( "cg_autoswitch" ) ) );
+			return true;
+		}
 		const idCVar* cvar = cvarSystem->Find(name.c_str());
 		if (!cvar) return false;
 		if (type == 2) { value = std::string(cvar->GetString()); return true; }

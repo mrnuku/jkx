@@ -8,6 +8,16 @@
 namespace openq4::ui { class Runtime; class Document; struct Viewport; struct Diagnostic; }
 namespace openq4::ui { struct RuntimeDocumentOptions; }
 struct retainedUIView_t;
+bool RetainedUI_UsesPickupPreference( const std::string &name );
+
+// The retained choice is Off / Always / Smart. Jedi Knight orders its
+// corresponding pickup policies as Off / Safe / Best. The swap is symmetric.
+constexpr int RetainedUI_PickupChoice( int value ) {
+	return value == 1 ? 2 : value == 2 ? 1 : 0;
+}
+
+static_assert( RetainedUI_PickupChoice( 0 ) == 0 && RetainedUI_PickupChoice( 1 ) == 2 &&
+			   RetainedUI_PickupChoice( 2 ) == 1 );
 enum class retainedUIViewEvent_t { BeforeResourceReset, Restored, Failed };
 using retainedUIViewCallback_t = void (*)(void*, retainedUIViewEvent_t);
 

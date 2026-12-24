@@ -2274,16 +2274,20 @@ bool idUserInterfaceRetained::DispatchApplicationActions(const char* command, bo
 			const auto& value = invocation.arguments.at("value");
 			const auto* setting = FindPlayerSetting(cvar);
 			bool accepted = setting && PlayerSettingValue(cvar,value);
-			if (accepted && std::holds_alternative<bool>(value)) {
+			if ( accepted && RetainedUI_UsesPickupPreference( cvar ) ) {
+				const int choice = RetainedUI_PickupChoice( static_cast<int>( std::get<double>( value ) ) );
+				cvarSystem->SetCVarInteger( "cg_autoswitch", choice );
+				accepted = cvarSystem->GetCVarInteger( "cg_autoswitch" ) == choice;
+			} else if ( accepted && std::holds_alternative<bool>( value ) ) {
 				cvarSystem->SetCVarBool(cvar.c_str(),std::get<bool>(value));
 				accepted = cvarSystem->GetCVarBool(cvar.c_str()) == std::get<bool>(value);
-			} else if (accepted && std::holds_alternative<std::string>(value)) {
+			} else if ( accepted && std::holds_alternative<std::string>( value ) ) {
 				cvarSystem->SetCVarString(cvar.c_str(),std::get<std::string>(value).c_str());
 				accepted = std::get<std::string>(value) == cvarSystem->GetCVarString(cvar.c_str());
-			} else if (accepted && setting->integer) {
+			} else if ( accepted && setting->integer ) {
 				cvarSystem->SetCVarInteger(cvar.c_str(),static_cast<int>(std::get<double>(value)));
 				accepted = cvarSystem->GetCVarInteger(cvar.c_str()) == static_cast<int>(std::get<double>(value));
-			} else if (accepted) {
+			} else if ( accepted ) {
 				cvarSystem->SetCVarFloat(cvar.c_str(),static_cast<float>(std::get<double>(value)));
 				accepted = cvarSystem->GetCVarFloat(cvar.c_str()) == static_cast<float>(std::get<double>(value));
 			}

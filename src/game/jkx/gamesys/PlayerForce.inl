@@ -89,8 +89,10 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 	if ( !arena ) {
 		// SetForcePowerTime gives a visible selector 130 ms to swap out.
 		// Only replace its presentation. The weapon still owns its switch timer.
-		const int weaponEnd =
-			weaponSwitchTime > 0 ? weaponSwitchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
+		const int selected =
+			jkx::WeaponStripTimeSP( gameLocal.time, Max( weaponSwitchTime, classicSelector.spawnWeaponTime ),
+									classicSelector.itemEndTime, classicSelector.forceEndTime );
+		const int weaponEnd = selected > 0 ? selected - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
 		classicSelector.forceEndTime =
 			jkx::SelectionTimeSP( gameLocal.time, classicSelector.itemEndTime, weaponEnd ) + CLASSIC_SELECTOR_HOLD_TIME;
 		classicSelector.itemEndTime = 0;

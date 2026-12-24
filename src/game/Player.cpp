@@ -10346,7 +10346,7 @@ static bool UseHintJK3SP( idPlayer &player ) {
 	}
 	idEntity *target = CampaignUseTarget( &player );
 	if ( !target ) {
-		return false;
+		return TriggerUseHintJK3SP( player );
 	}
 	if ( target->IsType( jkxMount::Type ) ) {
 		return !target->spawnArgs.GetBool( "legacy_walker" ) || player.GetGroundEntity( ) == target;
@@ -10356,7 +10356,8 @@ static bool UseHintJK3SP( idPlayer &player ) {
 	}
 	// TryUse allows ordinary allied replies. CanUseInfrontOf requires
 	// an actual use behavior before it advertises that extra interaction.
-	return ValidUseTargetSP( target ) || *target->spawnArgs.GetString( "actor_use_function" );
+	return ValidUseTargetSP( target ) || *target->spawnArgs.GetString( "actor_use_function" ) ||
+		   TriggerUseHintJK3SP( player );
 }
 
 #include "jkx/sp/Lean.inl"

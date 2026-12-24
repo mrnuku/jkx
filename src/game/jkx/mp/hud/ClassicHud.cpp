@@ -51,6 +51,19 @@ void jkxMultiplayerPlayer::PresentPickupMP( const idDict &args ) {
 		pickupIndexMP = item->index[ academy ];
 		pickupBlendMP = gameLocal.time;
 		pickupLifeMP  = predicted.life;
+		if ( !jkx::PickupNoticeMP( item->type == jkx::arenaItemType_t::TEAM, item->tag[ academy ] ) ) {
+			return;
+		}
+		const idDict *strings = gameLocal.FindEntityDefDict( academy ? "jk3_presentation" : "jk2_presentation", false );
+		if ( strings ) {
+			const char *prefix = strings->GetString( "pickupMP_PICKUPLINE", strings->GetString( "pickup_PICKUPLINE" ) );
+			const char *name   = strings->GetString( va( "pickup_%s", item->classname ) );
+			if ( *prefix ) {
+				const idStr message = common->GetLocalizedString( prefix );
+				gameLocal.Printf( "%s %s\n", message.c_str( ),
+								  *name ? common->GetLocalizedString( name ) : item->classname );
+			}
+		}
 	}
 }
 

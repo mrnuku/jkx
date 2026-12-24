@@ -19,6 +19,9 @@ jkxHudState::jkxHudState( const jkxMultiplayerPlayer &view ) {
 	seeker								= view.HasSeeker( );
 	eweb								= view.spawnArgs.GetBool( "has_eweb" );
 	cloak								= state.cloak.carried;
+	jetpack								= state.jetpack.carried;
+	healthDispenser						= view.hasHealthDispenser;
+	ammoDispenser						= view.hasAmmoDispenser;
 	binoculars							= state.binoculars;
 	sentry								= state.sentry;
 	zoom								= state.usingBinoculars || state.scope.active;

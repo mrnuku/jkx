@@ -91,6 +91,10 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	}
 	idList<datapadEntry_t> entries;
 	if ( page == 1 ) {
+		// Only the datapad weapon list clears the pickup, not the live weapon strip.
+		if ( player.hud ) {
+			player.hud->SetStateInt( "pickup_until", 0 );
+		}
 		const classicWeaponEntry_t *entriesByTitle = academy ? academyWeapons : classicWeapons;
 		const int					weaponCount	   = academy ? sizeof( academyWeapons ) / sizeof( academyWeapons[ 0 ] )
 															 : sizeof( classicWeapons ) / sizeof( classicWeapons[ 0 ] );

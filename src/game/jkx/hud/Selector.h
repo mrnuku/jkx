@@ -21,15 +21,30 @@ struct selector_t {
 	}
 };
 
+// All strips share a centerline at y=440. Each title and mode selects
+// its own size, padding and side-icon opacity.
+constexpr int StripIconSize( bool force, int offset ) {
+	return ( force ? 30 : 40 ) * ( offset ? 1 : 2 );
+}
+
+constexpr int StripIconX( bool force, int offset, int pad ) {
+	const int side = StripIconSize( force, 1 );
+	return 320 + offset * ( side + pad ) - ( offset > 0 ? 0 : side );
+}
+
+constexpr float StripIconAlpha( bool opaque, int offset ) {
+	return !opaque && offset ? .6f : 1.f;
+}
+
 constexpr int InventoryIconX( int offset ) {
-	return ( offset > 0 ? 320 : 280 ) + offset * 56;
+	return StripIconX( false, offset, 16 );
 }
 
 constexpr int InventoryIconY( int offset ) {
-	return offset ? 420 : 400;
+	return 440 - StripIconSize( false, offset ) / 2;
 }
 
 constexpr int InventoryIconSize( int offset ) {
-	return offset ? 40 : 80;
+	return StripIconSize( false, offset );
 }
 } // namespace jkx

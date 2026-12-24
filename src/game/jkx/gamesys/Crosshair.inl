@@ -79,6 +79,49 @@ static bool ConfirmReticleHitJK3MP( idEntity &entity, const idVec3 &start, const
 
 static bool UseHintJK3SP( idPlayer &player );
 
+// CanUseInfrontOfPartOfLevel tests contact with a USE_BUTTON volume
+// even when there is no solid control under the crosshair. Do not fire
+// the trigger, or hide the hint merely because activation is delayed.
+static bool TriggerUseHintJK3SP( idPlayer &player ) {
+	idClipModel	  *models[ MAX_GENTITIES ];
+	const idBounds bounds = player.GetPhysics( )->GetAbsBounds( );
+	const int count = gameLocal.ClipModelsTouchingBounds( &player, bounds, CONTENTS_TRIGGER, models, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *trigger = models[ i ]->GetEntity( );
+		if ( !trigger || !trigger->IsType( idTrigger_Multi::Type ) ) {
+			continue;
+		}
+		const idDict &args = trigger->spawnArgs;
+		if ( !args.GetBool( "require_use" ) || args.GetBool( "aim_use_replaced" ) || args.GetBool( "inactive" ) ||
+			 args.GetBool( "trigger_retired" ) || args.GetBool( "noTouch" ) || args.GetBool( "noClient" ) ||
+			 args.GetBool( "onlyVehicle" ) ) {
+			continue;
+		}
+		// Native campaign TouchTriggers also admits bounds overlap for
+		// non-damaging player triggers when the precise clip test misses.
+		if ( !bounds.IntersectsBounds( models[ i ]->GetAbsBounds( ) ) &&
+			 !player.GetPhysics( )->ClipContents( models[ i ] ) ) {
+			continue;
+		}
+		if ( args.GetBool( "facing" ) ) {
+			const idVec3 forward = idAngles( 0, args.GetFloat( "angleFacing" ), 0 ).ToForward( );
+			if ( forward * player.viewAngles.ToForward( ) < 0.5f ) {
+				continue;
+			}
+		}
+		const char *target = args.GetString( "source_target" );
+		// Raven's G_IsTriggerUsable excludes these authored destinations
+		// from the hint only. Their activation behavior remains unchanged.
+		if ( !*target ? *args.GetString( "function" ) != '\0'
+					  : idStr::Icmp( target, "n" ) && idStr::Icmp( target, "neveropen" ) &&
+							idStr::Icmp( target, "run_gran_drop" ) && idStr::Icmp( target, "speaker" ) &&
+							idStr::Icmp( target, "locked" ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ForceMoverHint( const idEntity &entity, int &flags ) {
 	flags = entity.spawnArgs.GetInt( "source_spawnflags" );
 	if ( entity.IsType( idDoor::Type ) ) {

@@ -5,6 +5,7 @@
 #include "AmmoSupply.h"
 #include "../../mp/ai/BotHearing.h"
 #include "../../mp/ItemDefinitions.h"
+#include "../../vehicle/Mount.h"
 
 CLASS_DECLARATION( idEntity, jkxAmmoSupply )
 END_CLASS
@@ -79,6 +80,27 @@ bool jkxAmmoSupply::TouchItem( ) {
 			gameLocal.Printf( "JKX_AMMO_SUPPLY slot=%d owner=%d age=%d\n", i, ownerSlot, gameLocal.time - launched );
 		}
 		return true;
+	}
+	// Vehicle entities follow player slots. Use the same asymmetric item reach
+	// at the mount origin, even when the walker hull extends far beyond it.
+	const idVec3 origin = GetPhysics( )->GetOrigin( );
+	idEntity	*nearby[ MAX_GENTITIES ];
+	const int	 count =
+		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( 50 ), MASK_ALL, nearby, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		if ( !nearby[ i ]->IsType( jkxMount::Type ) || nearby[ i ]->GetInstance( ) != GetInstance( ) ) {
+			continue;
+		}
+		jkxMount &mount = *static_cast<jkxMount *>( nearby[ i ] );
+		if ( mount.GetGameTitle( ) != jkx::GAME_JK3 || !mount.ConfiguredWalker( ) ) {
+			continue;
+		}
+		const idVec3 delta = mount.GetPhysics( )->GetOrigin( ) - origin;
+		const int	 gain  = jkx::WalkerSupplyGainJK3MP( mount.health, mount.MaxHealth( ) );
+		if ( gain && jkx::TouchSupplyJK3MP( false, gameLocal.time - launched, delta.x, delta.y, delta.z ) ) {
+			mount.health += gain;
+			return true;
+		}
 	}
 	return false;
 }

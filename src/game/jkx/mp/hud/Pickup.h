@@ -2,6 +2,11 @@
 
 namespace jkx {
 
+// Red and blue flags have a separate broadcast. Other team items still print.
+constexpr bool PickupNoticeMP( bool teamItem, int tag ) {
+	return !teamItem || ( tag != 4 && tag != 5 );
+}
+
 // CG_DrawCrosshair grows until ITEM_BLOB_TIME, then snaps back.
 constexpr float PickupScaleMP( int elapsed ) {
 	return elapsed > 0 && elapsed < 200 ? 1.f + float( elapsed ) / 200.f : 1.f;

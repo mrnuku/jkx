@@ -5,6 +5,9 @@
 #include "../../../src/game/jkx/entity/HealthPickup.h"
 
 static_assert( jkx::ShieldHullMP( true ) == 8.0f && jkx::ShieldHullMP( false ) == 4.0f );
+static_assert( jkx::GenericItemMP( jkx::useJetpackImpulse ) && !jkx::SelectablePickupMP( true, 7 ) );
+static_assert( jkx::GenericItemMP( jkx::useHealthDispImpulse ) && !jkx::SelectablePickupMP( true, 8 ) );
+static_assert( jkx::GenericItemMP( jkx::useAmmoDispImpulse ) && !jkx::SelectablePickupMP( true, 9 ) );
 static_assert( !jkx::ShieldClearMP( 0.9f, false, false ) );
 static_assert( jkx::ShieldClearMP( 0.901f, false, false ) );
 static_assert( !jkx::ShieldClearMP( 1.0f, true, false ) );
@@ -114,6 +117,10 @@ static_assert( jkx::ArenaAmmoAfterPickup( false, 310, 300, 10, false ) == 300 );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 310, 300, 10, false ) == 310 );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 290, 300, 100, true ) == 390 );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 580, 300, 100, true ) == 600 );
+static_assert( jkx::CanGrabForceAmmoMP( 99 ) && !jkx::CanGrabForceAmmoMP( 100 ) );
+static_assert( jkx::ArenaAmmoAfterPickup( false, 99, jkx::forceAmmoMaxMP, 100, true ) == 100 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 99, jkx::forceAmmoMaxMP, 100, true ) == 199 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 99, jkx::forceAmmoMaxMP, 110, true ) == 200 );
 static_assert( !jkx::CanGrabDroppedWeapon( true, 9, 10, 10 ) );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 9, 10, 4, true ) == 13 );
 static_assert( jkx::ArenaAmmoAfterPickup( false, 8, 10, -3, false ) == 5 );
