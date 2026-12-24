@@ -2916,15 +2916,17 @@ def check_pause_feedback(arena, jobs, log, path, gate):
     # Do all three hits in one host command buffer to avoid polling delays.
     hit = "damage player1 25 damage_force_lightning"
     report = "openq4_reportMPState"
+    # FFA starts at up to 125 health. Let the one-second excess-health
+    # pulses finish before asserting that a paused pain event preserved HP.
     commands = [
-        "waitMsec 12000", "echo G3_BEFORE", report, hit, "waitMsec 120", report,
+        "waitMsec 27000", "echo G3_BEFORE", report, hit, "waitMsec 120", report,
         "pause", "waitMsec 1800", report, "timein", "waitMsec 5400",
         "echo G3_RESUME", report, hit, "waitMsec 150", report, "waitMsec 900",
         "echo G3_RECOVER", hit, "waitMsec 300", report, "echo G3_END",
     ]
     gate.with_suffix(".tmp").write_text("\n".join(commands) + "\n")
     gate.with_suffix(".tmp").replace(gate)
-    wait(host, log, "G3_END", server=peer, timeout=65)
+    wait(host, log, "G3_END", server=peer, timeout=80)
     text = log.read_text(errors="replace").split("G3_BEFORE", 1)[1].split("G3_END", 1)[0]
     states = re.findall(r"MP_STATE time=(\d+) .*? phase=(\d+) .*? pause=(\d+)", text)
     if any(s[1] != "3" for s in states) or [s[2] for s in states] != ["0", "0", "2", "0", "0", "0"]:
