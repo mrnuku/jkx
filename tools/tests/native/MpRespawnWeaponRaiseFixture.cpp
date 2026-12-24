@@ -18,6 +18,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include "src/game/jkx/mp/WeaponPair.h"
 
 template<class T> static T Min( T a, T b ) { return a < b ? a : b; }
 static int FRAME2MS( int framenum ) { return ( framenum * 1000 ) / 60; }
@@ -89,6 +90,17 @@ public:
 	int				animDoneTime[ 4 ] = {};
 	int				catchups = 0;
 
+	void SetStatus( weaponStatus_t next ) {
+		status = next;
+	}
+
+	void SetReadyState( void ) {
+		status = WP_READY;
+	}
+
+	void PutAway( void ) {
+		status = WP_LOWERING;
+	}
 	void	PlayAnim( int channel, const char *animname, int blendFrames );
 	void	SetNetRaiseStartTime( int time );
 	void	NetCatchup( void );
@@ -100,10 +112,30 @@ public:
 
 struct EntityPtr {
 	int		spawnId = 7;
-	int		GetSpawnId( void ) const { return spawnId; }
-	bool	SetSpawnId( int id ) { if ( id == spawnId ) { return false; } spawnId = id; return true; }
-	bool	IsValid( void ) const { return true; }
-	bool	operator!( void ) const { return false; }
+	int		GetSpawnId( void ) const { return spawnId;
+	}
+
+	bool SetSpawnId( int id ) {
+		if ( id < 0 || id == spawnId ) {
+			return false;
+		}
+		spawnId = id;
+		return true;
+	}
+	bool	IsValid( void ) const { return true;
+	}
+
+	bool operator!( void ) const {
+		return spawnId == 0;
+	}
+
+	bool GetEntity( void ) const {
+		return spawnId != 0;
+	}
+
+	void operator=( void * ) {
+		spawnId = 0;
+	}
 };
 
 struct playerPState_t {
@@ -119,6 +151,7 @@ struct Usercmd {
 static const int MAX_WEAPONS = 16;
 
 struct Inventory {
+	int weapons					  = -1;
 	int powerups = 0;
 	int weaponMods[ MAX_WEAPONS ] = {};
 };
@@ -140,6 +173,49 @@ public:
 	int				health = 100;
 	int				idealWeapon = 1;
 	int				currentWeapon = -1;
+	int				previousWeapon = -1;
+
+	enum {
+		FOCUS_NONE,
+		FOCUS_CHARACTER,
+		FOCUS_VEHICLE,
+		FOCUS_USABLE,
+		FOCUS_USABLE_VEHICLE
+	};
+
+	int	 focusType = FOCUS_NONE;
+	bool arena	   = false;
+
+	bool IsType( int ) const {
+		return arena;
+	}
+
+	bool IsLocalClient( void ) const {
+		return entityNumber == gameLocal.localClientNum;
+	}
+
+	bool WeaponDropping( void ) const {
+		return false;
+	}
+
+	bool WeaponRaising( void ) const {
+		return false;
+	}
+
+	void ResetWeaponSwitch( void ) {
+	}
+
+	bool IsJK2ForceWorld( void ) const {
+		return false;
+	}
+
+	bool ActiveGui( void ) const {
+		return false;
+	}
+
+	bool CampaignUse( void ) {
+		return false;
+	}
 	int				clientIdealWeaponPredictFrame = -1;
 	int				snapshotSequence = 0;
 	unsigned int	lastSnapshotSequence = 0;
@@ -201,6 +277,19 @@ public:
 		if ( weapon && weapon->status == WP_HOLSTERED ) {
 			weapon->Raise();
 		}
+	}
+};
+
+class jkxMultiplayerPlayer : public idPlayer {
+public:
+	static constexpr int Type = 1;
+
+	jkxMultiplayerPlayer( ) {
+		arena = true;
+	}
+
+	bool SuppressHandWeapon( ) const {
+		return false;
 	}
 };
 
@@ -494,6 +583,21 @@ int main( void ) {
 		Check( player.weaponCatchup == ( hitch != 0 ), "only a missed weapon swap catches up" );
 	}
 
+	// A rejoining arena player gets two new weapon entities. The first
+	// snapshot lacks the view generation, the next resolves both ids.
+	{
+		jkxMultiplayerPlayer player;
+		player.ReadFromSnapshot( { 1, 100, 100, 1, true } );
+		player.Think( );
+		player.ReadFromSnapshot( { 2, 132, 100, 1, true, -1, 11 } );
+		player.Think( );
+		Check( !player.weapon && !player.weaponWorldModel && !player.weaponViewModel,
+			   "pending view blocks mixed weapon models" );
+		player.ReadFromSnapshot( { 3, 164, 100, 1, true, 10, 11 } );
+		player.Think( );
+		Check( player.weapon && player.weaponWorldModel.spawnId == 11 && player.weaponViewModel.spawnId == 10,
+			   "arena weapon attaches once both generations resolve" );
+	}
 	if ( failures ) {
 		std::printf( "respawn weapon raise: %d failure(s)\n", failures );
 		return 1;

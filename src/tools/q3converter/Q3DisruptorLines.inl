@@ -1,12 +1,4 @@
-static void AppendDisruptorLine( idStr &effects, const char *layer, float duration, int width, const char *tint ) {
-	effects += va( "spawner \"%s\" { count 1,1 locked\n"
-				   "line { duration %.3f,%.3f blend add material \"jk2/disruptor_%s\"\n"
-				   "start { size { point 0.1 } tint { point %s } fade { point 1 } "
-				   "length { line 0,0,0,0,0,0 useEndOrigin } }\n"
-				   "motion { size { envelope linear } fade { envelope linear } }\n"
-				   "end { size { point %d } fade { point 0 } }\n}\n}\n",
-				   layer, duration, duration, layer, tint, width );
-}
+#include "Q3BeamLine.inl"
 
 static bool ExportDisruptorLines( assetSet_t &assets ) {
 	const idStr material = "materials/jk2/disruptor_lines.mtr";
@@ -34,16 +26,16 @@ static bool ExportDisruptorLines( assetSet_t &assets ) {
 	for ( int i = 0; i < 4; ++i ) {
 		idStr &effects = graphs[ i ];
 		effects += va( "effect effects/jk2/disruptor_%s\n{\nsize 8192\n", pathsByMode[ i ] );
-		AppendDisruptorLine( effects, "redline",
-							 i == 0	  ? 0.12f
-							 : i == 1 ? 0.15f
-									  : 0.175f,
-							 i == 0	  ? 4
-							 : i == 1 ? 6
-									  : 10,
-							 "1,1,1" );
+		AppendBeamLine( effects, "jk2/disruptor", "redline",
+						i == 0	 ? 0.12f
+						: i == 1 ? 0.15f
+								 : 0.175f,
+						i == 0	 ? 4
+						: i == 1 ? 6
+								 : 10,
+						"1,1,1" );
 		if ( i == 3 ) {
-			AppendDisruptorLine( effects, "whiteline", 0.15f, 7, "0.8,0.7,0" );
+			AppendBeamLine( effects, "jk2/disruptor", "whiteline", 0.15f, 7, "0.8,0.7,0" );
 		}
 		effects += "}\n";
 	}

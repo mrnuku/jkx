@@ -161,6 +161,9 @@ def require_before(text: str, first: str, second: str, context: str) -> None:
 
 def check_sources(game_local: str, network: str, weapon: str, header: str, cvars: str) -> None:
     attack = block(weapon, "void rvWeapon::Attack( bool altAttack")
+    require(attack, "AttackWithAmmoCost( altAttack, num_attacks, spread, fuseOffset, power, 1, false );",
+            "ordinary fire uses the same client/server dispatch")
+    attack = block(weapon, "bool rvWeapon::AttackWithAmmoCost(")
     require_before(attack, "if ( !gameLocal.isClient ) {",
                    "else if ( ( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) && PredictsOwnHitscan() ) {",
                    "the client predicts its shot only where the server path is skipped")
@@ -178,11 +181,15 @@ def check_sources(game_local: str, network: str, weapon: str, header: str, cvars
             "multiplayer spread uses the shared seed, single player the game generator")
     if "gameLocal.random." in hitscan:
         raise AssertionError("rvWeapon::Hitscan still draws spread from gameLocal.random directly")
-    require_before(hitscan, "if ( predicted ) {\n\t\tgameLocal.NotePredictedHitscan( hitscanAttackDef );",
+    require_before(hitscan, "int shotDef = hitscanAttackDef;", "gameLocal.NotePredictedHitscan( shotDef );",
+                   "the declaration is shared by prediction and observer playback")
+    require(hitscan, "msg.WriteLong( shotDef );", "the server sends the matching declaration")
+    require_before(hitscan, "if ( predicted ) {\n\t\tgameLocal.NotePredictedHitscan( shotDef );",
                    "if ( gameLocal.isServer ) {", "a predicted shot is noted once")
     require(hitscan, "hit = gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, 1.0f, NULL, NULL, "
                      "idGameLocal::HITSCAN_EFFECTS_PREDICTED );", "a predicted shot draws without actor impacts")
-    require(hitscan, "hit = gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, 1.0f, NULL, areas );",
+    require(" ".join(hitscan.split()), "hit = gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, chargedDisruptor ? power : 1.0f,"
+            " NULL, areas );",
             "the server's shot keeps every effect and its routing areas")
     require(hitscan, "gameLocal.SendUnreliableMessagePVS( msg, owner, sendAreas[0], sendAreas[1] );",
             "the server still sends every shot, the shooter's included")
@@ -198,7 +205,11 @@ def check_sources(game_local: str, network: str, weapon: str, header: str, cvars
     context = "idGameLocal::HitScan effect ownership"
     require(trace, "const bool\tdrawShotEffects = ( effects != HITSCAN_EFFECTS_CONFIRMED );", context)
     require(trace, "const bool\tdrawActorImpacts = ( effects != HITSCAN_EFFECTS_PREDICTED );", context)
-    require(trace, "if ( ( actorImpact ? drawActorImpacts : drawShotEffects ) && !g_perfTest_weaponNoFX.GetBool() ) {", context)
+    impact = block(game_local, "static void HitScanImpact(")
+    require(impact, "if ( ( actorImpact ? drawActorImpacts : drawShotEffects ) && !g_perfTest_weaponNoFX.GetBool( ) ) {", context)
+    impact_call = "HitScanImpact( *ent, owner, hitscanDict, tr, dir, collisionPoint, hitscanTint, drawActorImpacts, drawShotEffects );"
+    if " ".join(trace.split()).count(impact_call) != 2:
+        raise AssertionError(f"{context}: both impact sites must forward the same ownership flags")
     for token, count in (("if ( drawShotEffects ) {", 3), ("drawShotEffects && random.RandomFloat( ) < tracerChance", 1),
                          ("drawShotEffects && !ent->fl.takedamage && random.RandomFloat ( ) < tracerChance", 1),
                          ("drawShotEffects && crossedLiquid && PlayLiquidTrailToExit", 2),
@@ -210,8 +221,11 @@ def check_sources(game_local: str, network: str, weapon: str, header: str, cvars
         unguarded = [line for line in trace.splitlines() if effect in line and "PlayEffect" in line]
         if not unguarded:
             raise AssertionError(f"{context}: {effect} is no longer played")
-    require_before(trace, "if ( !gameLocal.isClient ) {", "ent->Damage( owner, owner, dir, damage, damageScale, hitJoint );",
-                   "damage stays on the server")
+    server_damage = block(trace, "if ( !gameLocal.isClient && !selfContact ) {")
+    require(server_damage, "jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, scale, hitJoint, tr.endpos );",
+            "damage stays on the server")
+    require(server_damage, "actualHitEnt->Damage( owner, owner, dir, damage, damageScale,",
+            "bounce damage stays on the server")
 
     require(header, "hitscanEffects_t effects = HITSCAN_EFFECTS_ALL );", "every existing caller keeps all effects")
     require(cvars, 'idCVar net_mpPredictHitscan(				"net_mpPredictHitscan",				"1",',
@@ -267,7 +281,7 @@ def compile_and_run(source: str, directory: Path, name: str, compiler: str) -> s
     cpp = directory / f"{name}.cpp"
     exe = directory / (f"{name}.exe" if os.name == "nt" else name)
     cpp.write_text(source, encoding="utf-8")
-    command = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter", str(cpp), "-o", str(exe)]
+    command = [compiler, "-I", str(ROOT), "-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter", str(cpp), "-o", str(exe)]
     if os.environ.get("MP_MATCH_TEST_SANITIZERS") == "1":
         command += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
     subprocess.run(command, cwd=directory, check=True)

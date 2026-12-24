@@ -16869,6 +16869,8 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	return true;
 }
 
+#include "Q3Orb.inl"
+
 // WP_ATST_SIDE fires the same missile model as the rocket launcher.
 // The Academy arsenal must not depend on Outcast's player-rocket batch.
 static bool ExportAcademyWalkerRocket( const char *base, assetSet_t &assets ) {
@@ -22854,6 +22856,8 @@ static void ExportGeneratorSparks( const char *base ) {
 	common->Warning( "jkxQ3Convert: could not export generator sparks" );
 }
 
+#include "Q3BeamMedia.inl"
+
 static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	const idStr image		= coreBeam ? "textures/jk2/core_beam.jpg" : "textures/jk2/target_beam.jpg";
 	const idStr material	= coreBeam ? "materials/jk2/core_beam.mtr" : "materials/jk2/target_beam.mtr";
@@ -22891,6 +22895,10 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	}
 	if ( coreBeam ) {
 		common->Printf( "jkxQ3Convert: exported core beam using retail whiteLine2 texture\n" );
+	} else if ( !ExportTargetBeamMedia( assets, false ) ) {
+		fileSystem->RemoveFileChecked( material );
+		fileSystem->RemoveFileChecked( image );
+		common->Warning( "jkxQ3Convert: could not export target beam effects" );
 	} else {
 		common->Printf( "jkxQ3Convert: exported native fixed beam using retail redline texture\n" );
 	}
@@ -29473,7 +29481,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( outputNamespace.academy && args.Argc( ) >= 4 && !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
 		assetSet_t assets;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ||
-			 ( !idStr::Cmp( args.Argv( 3 ), "arsenal" ) && !ExportAcademyWalkerRocket( args.Argv( 2 ), assets ) ) ) {
+			 ( !idStr::Cmp( args.Argv( 3 ), "arsenal" ) &&
+			   ( !ExportAcademyWalkerRocket( args.Argv( 2 ), assets ) || !ExportRepeaterOrb( assets ) ) ) ) {
 			common->Warning( "jkxQ3Convert: Academy campaign export failed for %s", args.Argv( 3 ) );
 		} else {
 			common->Printf( "jkxQ3Convert: Academy campaign export complete %s\n", args.Argv( 3 ) );

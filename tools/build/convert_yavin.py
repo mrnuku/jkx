@@ -1432,7 +1432,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media, equipment or arsenal")
-    parser.add_argument("step", choices=("saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1612,6 +1612,7 @@ def main():
                     raise FileExistsError(key)
                 require_file(game / key)
             promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
+        publish_campaign(base, run, "concussion-beam", "jk3-concussion-beam.json")
         for name in ("blaster_pistol", "concussion"):
             receipt = ROOT / ".tmp/jkx" / f"jk3-view-{name}.json"
             previous = json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -1655,6 +1656,9 @@ def main():
         publish_campaign(base, run, "selection", "jk3-selection.json")
         if args.step == "selection":
             return
+    if args.step == "concussion-beam":
+        publish_campaign(base, run, "concussion-beam", "jk3-concussion-beam.json")
+        return
     if args.step == "saber-menu":
         publish_campaign(base, run, "saber-menu", "jk3-saber-menu.json")
         return

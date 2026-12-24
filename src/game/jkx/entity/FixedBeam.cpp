@@ -17,6 +17,24 @@ bool jkxFixedBeam::IsTargetBeam( ) const {
 		   !spawnArgs.GetBool( "beam_electrical" );
 }
 
+// The two authored effects are independent. Retain explicit native
+// bindings and never turn a custom effect into the stock red beam.
+static void BindTargetEffect( idDict &args, const char *key, const char *source, const char *name, const char *title ) {
+	if ( args.FindKey( key ) ) {
+		return;
+	}
+	idStr path = args.GetString( source );
+	path.BackSlashesToSlashes( );
+	path.StripFileExtension( );
+	if ( !path.IsEmpty( ) && path.Icmp( va( "env/%s", name ) ) ) {
+		return;
+	}
+	const idStr effect = va( "effects/%s/%s", title, name );
+	if ( declManager->FindType( DECL_EFFECT, effect, false ) ) {
+		args.Set( key, effect );
+	}
+}
+
 void jkxFixedBeam::Spawn( ) {
 	if ( IsTargetBeam( ) ) {
 		if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ||
@@ -27,6 +45,11 @@ void jkxFixedBeam::Spawn( ) {
 		if ( !spawnArgs.FindKey( "spawnflags" ) && spawnArgs.FindKey( "beam_wait_ms" ) ) {
 			// Pre-generic Kejim exports accepted STARTOFF exclusively.
 			spawnArgs.SetInt( "spawnflags", spawnArgs.GetBool( "beam_start_on" ) ? 0 : 1 );
+		}
+		const char *title = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2";
+		BindTargetEffect( spawnArgs, "fx_beam", "source_fx", "targ_beam", title );
+		if ( jkx::TargetBeamImpact( spawnArgs.GetInt( "spawnflags" ) ) ) {
+			BindTargetEffect( spawnArgs, "fx_beam_impact", "source_impact", "targ_beam_impact", title );
 		}
 		fl.neverDormant = true;
 		cinematic		= true;
@@ -221,7 +244,7 @@ void jkxFixedBeam::FireTargetBeam( ) {
 		Show( );
 		visibleUntil = gameLocal.time + spawnArgs.GetInt( "beam_duration_ms", "70" );
 	}
-	if ( !( flags & 16 ) && *spawnArgs.GetString( "fx_beam_impact" ) ) {
+	if ( jkx::TargetBeamImpact( flags ) && *spawnArgs.GetString( "fx_beam_impact" ) ) {
 		const idVec3 normal = open ? -dir : ( trace.fraction < 1.0f ? trace.c.normal : vec3_zero );
 		gameLocal.PlayEffect( spawnArgs, "fx_beam_impact", end, normal == vec3_zero ? mat3_identity : normal.ToMat3( ),
 							  false );
@@ -272,7 +295,7 @@ void jkxFixedBeam::Think( ) {
 	if ( enabled && gameLocal.time >= nextFire ) {
 		const idVec3 start = GetPhysics( )->GetOrigin( );
 		idVec3		 end   = spawnArgs.GetVector( "beam_endpoint" );
-		trace_t trace;
+		trace_t		 trace;
 		// Raven's electrical arcs trace solid geometry. The generator's shot hull must not clip its own sparks.
 		int mask = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
 		if ( electrical ) {

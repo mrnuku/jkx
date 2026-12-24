@@ -63,4 +63,16 @@ constexpr bool DisruptorSegmented( gameVariant_t variant ) {
 	// Academy SP emits a single sniper beam after the trace loop.
 	return variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP;
 }
+
+// Each 64-unit interval has a ring at its start, including the muzzle.
+// The arena event draws up to the last ring, not past it to the impact.
+constexpr int ConcussionRings( float distance ) {
+	const int intervals = int( distance / 64.0f );
+	return distance <= 0.0f ? 0 : intervals + ( distance > intervals * 64.0f );
+}
+
+constexpr float ConcussionBeamLength( bool arena, float distance ) {
+	const int rings = ConcussionRings( distance );
+	return arena && rings ? ( rings - 1 ) * 64.0f : distance;
+}
 } // namespace jkx

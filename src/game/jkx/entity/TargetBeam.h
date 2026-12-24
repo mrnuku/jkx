@@ -23,6 +23,10 @@ constexpr bool TargetBeamOpen( int flags ) {
 	return ( flags & 2 ) != 0;
 }
 
+constexpr bool TargetBeamImpact( int flags ) {
+	return !( flags & 16 );
+}
+
 constexpr const char *TargetBeamDamage( int flags ) {
 	return flags & 4 ? "damage_target_beam_no_knockback" : "damage_target_beam";
 }

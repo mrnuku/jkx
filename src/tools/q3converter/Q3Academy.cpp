@@ -145,7 +145,8 @@ struct range_t {
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
-			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL ) {
+			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
+			   bool oriented = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -396,10 +397,13 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
 		}
 		output += count.Format( shaders.Num( ) );
-		if ( boltedBeam ) {
+		if ( boltedBeam || oriented ) {
 			output += " locked";
 		}
-		output += ( tail ? "\nline { duration " : "\nsprite { duration " ) + life.Format( 1000 );
+		output += ( tail	   ? "\nline { duration "
+					: oriented ? "\noriented { duration "
+							   : "\nsprite { duration " ) +
+				  life.Format( 1000 );
 		if ( clash || movement ) {
 			// FX gravity is absolute world Z, independent of the bolt basis.
 			output += va( " gravity %g,%g", -gravity.v[ 1 ], -gravity.v[ 0 ] );
@@ -411,8 +415,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				output += " generatedNormal";
 			}
 		}
-		output += ( idStr( image.source ).Find( ".tga" ) >= 0 ||
-					( movement && idStr( image.source ).Find( ".png" ) >= 0 ) ) &&
+		output += !oriented &&
+						  ( idStr( image.source ).Find( ".tga" ) >= 0 ||
+							( movement && idStr( image.source ).Find( ".png" ) >= 0 ) ) &&
 						  ( !burst || material != "burst" )
 					  ? "  material "
 					  : " blend add material ";
@@ -424,7 +429,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		output += cylinder ? "cylinder " : sphere ? "sphere " : "box ";
 		output += origin.Format( ) + " } velocity { box " + velocity.Format( );
 		output += " } acceleration { box " + acceleration.Format( );
-		if ( !tail ) {
+		if ( oriented ) {
+			output += " } direction { point 1,0,0";
+		} else if ( !tail ) {
 			output += " } rotate { box " + rotation.Format( 360 );
 		}
 		output += " } size { box " + size.Format( 1, !tail ) + " } tint { box " + tint.Format( ) + " } fade { box " +
@@ -454,6 +461,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	}
 	return true;
 }
+
+#include "Q3ConcussionBeam.inl"
 
 static bool ClashRunner( idLexer &lex, idDict &parameters, idStr &samples ) {
 	if ( !lex.ExpectTokenString( "FxRunner" ) || !lex.ExpectTokenString( "{" ) ) {
@@ -3625,6 +3634,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 			return idGameDirPolicy::IsPortableSegment( speaker ) && Voice( assets, speaker, scene );
 		}
 		return task == "vegetation" ? ExportVegetation( assets, scene ) : Movies( assets, scene );
+	}
+	if ( task == "concussion-beam" ) {
+		return args.Argc( ) == 4 && ConcussionBeam( assets );
 	}
 	if ( task == "vehicle-hud" ) {
 		return VehicleHUD( assets );

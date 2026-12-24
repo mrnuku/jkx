@@ -2494,6 +2494,7 @@ static bool WriteTargetBeam( mapWriter_t &out, const mapSettings_t &settings, in
 	// the generic dmg field. duration aliases speed in the spawn table.
 	return WriteCampaignEmitter( out, settings, i, "target_beam" ) &&
 		   WritePointAim( out, entities, i, "info_null", "beam_endpoint", work ) &&
+		   WritePointAim( out, entities, i, "info_notnull", "beam_endpoint", work ) &&
 		   WriteTargetString( out, entities, i, "wait", "wait" ) &&
 		   WriteTargetString( out, entities, i, "random", "random" ) &&
 		   WriteTargetString( out, entities, i, entities.Find( i, "duration" ) ? "duration" : "speed", "speed" ) &&

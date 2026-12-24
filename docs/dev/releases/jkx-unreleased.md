@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- First-person weapons now follow alternating steps and settle after landing. Bowcaster and DEMP2 charging use the original flicker and camera response. Rejoining a match waits for both weapon models before displaying them.
+- Refresh the Academy arsenal, weapon views and duelist profiles for concussion rings, Kothos healing beams and optional repeater distortion (`cg_repeaterOrb 1`). Refresh Outcast fixed-beam assets for the campaign laser effects.
+
 - Rockets and DEMP2 pulses briefly light your view. Reduced flashing softens these bursts. Refresh weapon assets for the disruptor smoke trail and expanding thermal shockwaves, and reconvert maps for individual glass shards.
 
 - Academy jet and flamethrower effects resume their firing rhythm after loading a save. Stopped effects release their attachments sooner. Reconvert supported scenes to pick up lights that follow moving platforms.
