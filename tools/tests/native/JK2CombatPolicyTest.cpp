@@ -5688,6 +5688,14 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H2PortalTest.inl"
 #include "H3PoseTest.inl"
 #include "H3AimTest.inl"
+#include "H4ContactTest.inl"
+#include "H4ReplicaTest.inl"
+#include "H4SpeechTest.inl"
+static_assert( jkx::RoffClientCues( false, true, false ) );
+static_assert( jkx::RoffClientCues( false, false, false ) );
+static_assert( jkx::RoffClientCues( true, true, false ) );
+static_assert( !jkx::RoffClientCues( true, true, true ) );
+static_assert( !jkx::RoffClientCues( true, false, false ) );
 
 static constexpr bool CheckPickupSounds( bool academy ) {
 	for ( const jkx::arenaItemDef_t &item : jkx::arenaItems ) {

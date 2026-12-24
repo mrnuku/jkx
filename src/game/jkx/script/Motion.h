@@ -9,6 +9,12 @@ constexpr int RoffNoteCount( int count, bool outcast ) {
 	return outcast && count > 1 ? 1 : count;
 }
 
+// Only Outcast multi_trigger issues EV_PLAY_ROFF. Server loop notes
+// restart the trajectory without sending another client playback request.
+constexpr bool RoffClientCues( bool arena, bool outcast, bool looped ) {
+	return !arena || ( outcast && !looped );
+}
+
 constexpr bool RoffTranslate( bool academyArena, bool looped ) {
 	return academyArena && !looped;
 }

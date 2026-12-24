@@ -7,6 +7,7 @@
 #include "EnemyContact.h"
 #include "Gaze.h"
 #include "../sp/Dialogue.h"
+#include "../sp/Speech.inl"
 #include "../sp/ai/Patrol.h"
 #include "../sp/SplitAnimation.h"
 #include "../movement/HullClearance.h"
@@ -97,6 +98,11 @@ static bool AlertVoice( const char *cue ) {
 }
 
 int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
+	if ( !gameLocal.isMultiplayer &&
+		 jkx::SkipSpeechSP( GetGameTitle( ) == jkx::GAME_JK3, gameLocal.inCinematic,
+							gameLocal.skipCinematic || gameLocal.IsCinematicSkipRunning( ) ) ) {
+		return 0;
+	}
 	if ( spawnArgs.GetBool( "no_alert_talk" ) && key && !idStr::Icmpn( key, "snd_", 4 ) && AlertVoice( key + 4 ) ) {
 		return 0;
 	}
@@ -2882,8 +2888,25 @@ void jkxNPC::PlayCombatVoice( const char *cue ) {
 }
 
 void jkxNPC::UpdateFace( ) {
-	if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		UpdateHeadAnimation( aifl.dead || health <= 0 );
+	const bool dead = aifl.dead || health <= 0;
+	UpdateHeadAnimation( dead );
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || IsHidden( ) ) {
+		return;
+	}
+	// A speaking humanoid retains its ordinary gaze. Do not write to the
+	// torso or replace scripted full-body playback to produce the nod.
+	const jointHandle_t joint = animator.GetJointHandle( "cranium" );
+	if ( joint == INVALID_JOINT || animator.GetJointHandle( "cervical" ) == INVALID_JOINT ) {
+		return;
+	}
+	idAngles bob = ang_zero;
+	if ( !dead && jkx::AddHeadBobSP( *this, bob ) ) {
+		animator.SetJointAxis( joint, JOINTMOD_LOCAL,
+							   idAngles( bob.pitch * 0.4f, bob.roll * 0.6f, bob.yaw * 0.6f ).ToMat3( ) );
+		spawnArgs.SetBool( "headBobActive", true );
+	} else if ( spawnArgs.GetBool( "headBobActive" ) ) {
+		animator.ClearJoint( joint );
+		spawnArgs.Delete( "headBobActive" );
 	}
 }
 

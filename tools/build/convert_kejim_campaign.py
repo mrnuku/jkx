@@ -248,7 +248,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "engineArchives": archive_inputs(runtime / "baseoq4", ".pk4"),
         "stagedEntityDefs": staged_defs,
         "phases": PHASES,
-        "movementMedia": 1,
+        "movementMedia": 2,
         "batonIdle": "sound/weapons/baton/idle.wav",
         "droidCrackle": "sound/effects/energy_crackle.wav",
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),

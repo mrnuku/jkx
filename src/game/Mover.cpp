@@ -1562,7 +1562,7 @@ static void PlayRoffNote( idMover &mover, const char *note, const idVec3 &origin
 	if ( idStr::Cmpn( note, "sound ", 6 ) == 0 && sscanf( note + 6, "%255s", name ) == 1 ) {
 		const idSoundShader *sound = declManager->FindSound( name, false );
 		if ( sound ) {
-			mover.StartSoundShader( sound, SND_CHANNEL_BODY, 0, false, NULL );
+			mover.StartSoundShader( sound, SND_CHANNEL_BODY, 0, gameLocal.isMultiplayer, NULL );
 			return;
 		}
 	} else if ( idStr::Cmpn( note, "effect ", 7 ) == 0 && sscanf( note + 7, "%255s", name ) == 1 ) {
@@ -1578,7 +1578,7 @@ static void PlayRoffNote( idMover &mover, const char *note, const idVec3 &origin
 			const idMat3 axis = ( parsed == 6 ? orientation : angles ).ToMat3( );
 			// Raven's effect offsets are forward/right/up. Native axis 1 is left.
 			offset.y = -offset.y;
-			gameLocal.PlayEffect( effect, origin + offset * axis, axis );
+			gameLocal.PlayEffect( effect, origin + offset * axis, axis, false, vec3_origin, gameLocal.isMultiplayer );
 			return;
 		}
 	}
@@ -1615,14 +1615,17 @@ void idMover::UpdateRoff( ) {
 		const int limit = jkx::RoffNoteCount( count, !arena && GetGameTitle( ) == jkx::GAME_JK2 );
 		for ( int n = 0; n < limit; ++n ) {
 			const char *note = data.GetString( va( "roff_%d_%d_note%d", clip, i, n ) );
-			if ( !arena ) {
-				// G_Roff calls back before replacing the previous trajectory base.
-				const int previous = Max( 0, i - 1 );
+			const int	loop = arena ? jkx::RoffLoop( note ) : 0;
+			if ( !loop &&
+				 jkx::RoffClientCues( arena, GetGameTitle( ) == jkx::GAME_JK2, spawnArgs.GetBool( "roff_looped" ) ) ) {
+				// G_Roff uses the previous trajectory base. Outcast MP plays
+				// the cue at the sampled client pose. Use the existing Q4
+				// event transports so only one clock advances the track.
+				const int previous = arena ? i : Max( 0, i - 1 );
 				PlayRoffNote( *this, note, base + data.GetVector( va( "roff_%d_%d_pos", clip, previous ) ),
 							  angles + data.GetAngles( va( "roff_%d_%d_ang", clip, previous ) ) );
 				continue;
 			}
-			const int loop = jkx::RoffLoop( note );
 			if ( loop ) {
 				// G_ROFF_NotetrackCallback restarts without local translation.
 				// Any argument restores the very first pose before the restart.

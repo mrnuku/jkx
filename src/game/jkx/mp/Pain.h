@@ -20,6 +20,16 @@ struct localSoundsMP_t {
 struct painEventMP_t {
 	int	 time	   = 0;
 	bool direction = false;
+	int	 lastEvent = -1;
+
+	constexpr bool Changed( int sent ) {
+		// Keep server event identity independent of the local voice debounce.
+		if ( sent <= lastEvent ) {
+			return false;
+		}
+		lastEvent = sent;
+		return true;
+	}
 
 	constexpr bool Accept( int now ) {
 		if ( now - time < 500 ) {

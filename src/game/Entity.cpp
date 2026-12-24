@@ -1500,6 +1500,7 @@ static int SubmitPresentationModel( const idEntity &entity, int handle, const re
 	renderEntity_t		  visible;
 	if ( radius > 0 && !model.bounds.IsCleared( ) ) {
 		visible = model;
+		visible.noShadow = model.noShadow || !static_cast<const idActor &>( entity ).CastActorShadow( );
 		visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
 		submitted = &visible;
 	}
@@ -7664,6 +7665,9 @@ idEntity::ClientStale
 ================
 */
 bool idEntity::ClientStale( void ) {
+	if ( IsType( idActor::Type ) ) {
+		static_cast<idActor *>( this )->ClearActorContact( );
+	}
 	FreeModelDef();
 	UpdateVisuals();
 	GetPhysics()->UnlinkClip();

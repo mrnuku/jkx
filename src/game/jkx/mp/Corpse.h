@@ -16,6 +16,12 @@ public:
 private:
 	void ApplyAppearance( );
 	void BodySink( );
+	void ClearFigure( );
+	bool BodyContactJK3MP( );
+	void PresentFigureJK3MP( );
+	idAF			  figure;
+	idVec3			  figureOffset		= vec3_origin;
+	bool			  figureUnavailable = false;
 	idPhysics_Monster body;
 	int				  sequence		= 0;
 	int				  timestamp		= 0;

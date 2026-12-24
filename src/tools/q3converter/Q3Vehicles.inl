@@ -208,6 +208,22 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 	const bool walker  = !idStr::Icmp( fields.GetString( "type" ), "VH_WALKER" );
 	const bool fighter = !idStr::Icmp( fields.GetString( "type" ), "VH_FIGHTER" );
 	const bool burner  = !idStr::Icmp( fields.GetString( "exhaustFX" ), "ships/burner" );
+	// Both walker rigs have dedicated sole bolts. The humanoid
+	// *l_leg_foot name refers to a different skeleton.
+	if ( walker ) {
+		for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+			glmSurface_t surface;
+			if ( !mesh.ReadSurface( i, surface ) ) {
+				return false;
+			}
+			const char *tags[] = { "*l_foot", "*r_foot" };
+			for ( const char *tag : tags ) {
+				if ( !idStr::Icmp( surface.name, tag ) && !VehicleTagPoints( mesh, rig, i, tag + 1, false, output ) ) {
+					return false;
+				}
+			}
+		}
+	}
 	if ( fighter && !VehicleDamageTags( assets, root, fields.GetString( "skin", "default" ), mesh, rig, output ) ) {
 		return false;
 	}

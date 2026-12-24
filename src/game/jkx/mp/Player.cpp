@@ -2058,7 +2058,8 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		return true;
 	}
 	if ( event == EVENT_PAIN_MP ) {
-		if ( msg.GetRemainingReadBits( ) == 40 && msg.ReadLong( ) == predicted.life && !UsesLocalPainMP( ) ) {
+		if ( msg.GetRemainingReadBits( ) == 40 && msg.ReadLong( ) == predicted.life && !UsesLocalPainMP( ) &&
+			 painEvent.Changed( time ) ) {
 			PainEventMP( msg.ReadByte( ) );
 		}
 		return true;
@@ -2096,10 +2097,8 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 			const int			  life	= msg.ReadLong( );
 			const int			  start = msg.ReadLong( );
 			const jkx::jumpMove_t move	= static_cast<jkx::jumpMove_t>( msg.ReadByte( ) );
-			if ( start >= 0 && start <= time && move > jkx::jumpMove_t::None && move <= jkx::jumpMove_t::RollRight ) {
-				// A dismount can reach us before the run's last snapshot.
-				previousSpeedJump = speedJump;
-				speedJump		  = { life, start, move };
+			if ( start >= 0 && start <= time && move > jkx::jumpMove_t::None && move <= jkx::jumpMove_t::RollRight &&
+				 speedJump.Admit( previousSpeedJump, predicted.life, life, start, move ) ) {
 				if ( d_predictionLog.GetBool( ) ) {
 					gameLocal.Printf( "JKX_SPEED_JUMP slot=%d life=%d start=%d request=%s\n", entityNumber, life, start,
 									  jkx::JumpClip( move ) );

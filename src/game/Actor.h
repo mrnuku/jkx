@@ -120,6 +120,8 @@ public:
 	int						channel;
 };
 
+class jkxActorContact;
+
 class idActor : public idAFEntity_Gibbable {
 public:
 	CLASS_PROTOTYPE( idActor );
@@ -184,6 +186,8 @@ public:
 
 	void					Present( void );
 	void ClearForceGlow( );
+	void ClearActorContact( );
+	bool CastActorShadow( ) const;
 
 	virtual void			GetViewPos	( idVec3 &origin, idMat3 &axis ) const;
 	void					SetFOV		( float fov, float fovClose );
@@ -405,6 +409,7 @@ protected:
 	idList<qhandle_t>		forceGlowHandles;
 	idList<jkx::forcePuff_t> forcePuffs;
 	int						 forceGlowFrame = -1;
+	jkxActorContact			*actorContact	= NULL;	 // transient render handles only
 	renderEntity_t			flashlightBeam;			// fx_flashlight drawn as a _CONEBEAM sheet
 	int						flashlightBeamHandle;
 	int						flashlightBeamMode;		// FLASHLIGHT_BEAM_*: which beam this actor shows

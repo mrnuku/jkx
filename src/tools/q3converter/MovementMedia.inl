@@ -126,6 +126,19 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 		materials += leaf.Find( ".jpg" ) >= 0 ? "add" : "blend";
 		materials += "\nmap " + path + "\nclamp\nvertexColor\n}\n}\n";
 	}
+	// gfx.shader distinguishes the additive surface wake from the
+	// alpha-blended contact mark. Both consumers provide vertex colour.
+	const idStr contact = "textures/" + title + "/movement/";
+	if ( !CopyImage( assets, "gfx/damage/shadow.tga", contact + "shadow.tga" ) ||
+		 !CopyImage( assets, "gfx/misc/splash.jpg", contact + "splash.jpg" ) ) {
+		return false;
+	}
+	materials +=
+		title +
+		"/actor/markShadow\n{\ntranslucent\nnoShadows\nnoImpact\ntwoSided\npolygonOffset\n{\nblend blend\nmap " +
+		contact + "shadow.tga\nclamp\nvertexColor\n}\n}\n";
+	materials += title + "/actor/wake\n{\ntranslucent\nnoShadows\nnoImpact\ntwoSided\n{\nblend add\nmap " + contact +
+				 "splash.jpg\nclamp\nvertexColor\n}\n}\n";
 	if ( academy ) {
 		// Academy decals.shader mirrors the right print for the left foot.
 		// Keep the normal and heavy tread images independent.

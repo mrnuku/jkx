@@ -283,6 +283,18 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	}
 	if ( humanoid ) {
 		decl += playerChannels;
+		// Academy MP drives the same head channel on NPCs and players.
+		// Unlike the campaign, a silent syllable does not select FACE_TALK0.
+		const char *const faces[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4",
+									  "FACE_ALERT", "FACE_FROWN", "FACE_DEAD" };
+		for ( const char *face : faces ) {
+			const char *file = clips.GetString( face );
+			if ( !*file || fileSystem->ReadFile( file, NULL ) <= 0 ) {
+				common->Warning( "jkxQ3Convert: missing %s on %s", face, role );
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", face, file );
+		}
 		// bg_misc.c WeaponAttackAnim distinguishes pistols and long guns.
 		// G_SpecialRollGetup also needs all four recoveries on unarmed humanoids.
 		const char *const poses[] = { "BOTH_ATTACK2",		"BOTH_ATTACK3",		   "BOTH_KNOCKDOWN1",

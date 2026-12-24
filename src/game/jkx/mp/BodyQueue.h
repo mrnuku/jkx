@@ -4,6 +4,11 @@ namespace jkx {
 inline constexpr int bodyQueueSize = 8;
 inline constexpr int gibHealthMP   = -40;
 
+// CG_RagDoll traces the hands only once the authored death has finished.
+constexpr int FirstBodyTraceJK3MP( int start, int now, int duration ) {
+	return start > 50 && now - start > duration ? 0 : 2;
+}
+
 struct bodyState_t {
 	bool remove;
 	bool fade;

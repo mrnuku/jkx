@@ -645,6 +645,15 @@ void jkxMount::Think( ) {
 	}
 }
 
+bool jkxMount::FootPoint( bool left, idVec3 &world ) {
+	idVec3 point;
+	if ( !TagPoint( left ? "l_foot" : "r_foot", point ) ) {
+		return false;
+	}
+	world = renderEntity.origin + point * renderEntity.axis;
+	return true;
+}
+
 bool jkxMount::TagPoint( const char *prefix, idVec3 &point ) {
 	point = vec3_origin;
 	for ( int i = 0; i < 4; ++i ) {

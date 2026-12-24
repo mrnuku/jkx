@@ -37,6 +37,7 @@
 #include "jkx/weapon/SaberMoveController.h"
 #include "jkx/weapon/WeaponSaber.h"
 #include "mp/match/MatchDeadline.h"
+#include "jkx/entity/ActorContact.inl"
 
 
 #if !defined(__GAME_PROJECTILE_H__)
@@ -554,6 +555,7 @@ idActor::~idActor
 =====================
 */
 idActor::~idActor( void ) {
+	ClearActorContact( );
 	if ( !gameLocal.isMultiplayer ) {
 		jkx::ClearGrab( *this );
 	}
@@ -1209,6 +1211,7 @@ idActor::Hide
 ================
 */
 void idActor::Hide( void ) {
+	ClearActorContact( );
 	idEntity *ent;
 	idEntity *next;
 
@@ -1419,6 +1422,9 @@ void idActor::ThinkMatchPaused( int deltaMsec ) {
 		jkx::WriteAnimationHold( spawnArgs, hold );
 	}
 	forceGlowFrame = gameLocal.framenum;
+	if ( actorContact ) {
+		actorContact->Pause( deltaMsec );
+	}
 	for ( int i = 0; i < forcePuffs.Num( ); ++i ) {
 		mpMatchShiftTimeOrigin( forcePuffs[ i ].start, deltaMsec );
 	}
@@ -1704,6 +1710,18 @@ void idActor::Present( void ) {
 		}
 	}
 	idAFEntity_Gibbable::Present();
+	if ( gameLocal.isNewFrame && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( !viewer || viewer->GetInstance( ) != GetInstance( ) || IsHidden( ) || fl.networkStale ||
+			 modelDefHandle < 0 || !cg_shadows.GetInteger( ) ) {
+			ClearActorContact( );
+		} else {
+			if ( !actorContact ) {
+				actorContact = new jkxActorContact;
+			}
+			actorContact->Present( *this );
+		}
+	}
 	jkx::BreathPuffs( *this );
 
 	FlashlightUpdate();

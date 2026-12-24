@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../combat/Death.h"
 #include "../entity/SeveredLimb.h"
+#include "../sp/Ragdoll.h"
 #include "BodyQueue.h"
 #include "Corpse.h"
 
@@ -89,6 +90,13 @@ void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
 }
 
 void jkxCorpse::ApplyAppearance( ) {
+	ClearFigure( );
+	figureUnavailable = false;
+	// CG_BodyQueueCopy cleans the previous body before duplicating its
+	// replacement. Reusing the same model must not retain old wound decals.
+	if ( gameRenderWorld && modelDefHandle >= 0 ) {
+		gameRenderWorld->RemoveDecals( modelDefHandle );
+	}
 	if ( model < 0 || model >= declManager->GetNumDecls( DECL_MODELDEF ) || skin < -1 ||
 		 skin >= declManager->GetNumDecls( DECL_SKIN ) || ownerSlot >= MAX_CLIENTS || pose < 1 ||
 		 pose > jkx::lastDeathPose || limb > jkx::HL_HEAD ) {
@@ -139,6 +147,12 @@ void jkxCorpse::Killed( idEntity *, idEntity *, int, const idVec3 &, int ) {
 }
 
 bool jkxCorpse::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	if ( figure.IsActive( ) ) {
+		figure.GetPhysicsToVisualTransform( origin, axis );
+		axis *= figure.GetPhysics( )->GetAxis( );
+		origin += figureOffset * axis.Transpose( );
+		return true;
+	}
 	origin = offset;
 	origin.z -= sink;
 	axis = idAngles( 0, yaw, 0 ).ToMat3( );
@@ -149,6 +163,7 @@ void jkxCorpse::BodySink( ) {
 	const jkx::bodyState_t state =
 		jkx::BodySink( academy, gameLocal.time - timestamp, disintegrated ? gameLocal.time - disintegrated : -1 );
 	if ( state.remove ) {
+		ClearFigure( );
 		Hide( );
 		body.SetContents( 0 );
 		body.PutToRest( );
@@ -173,10 +188,105 @@ void jkxCorpse::BodySink( ) {
 	}
 }
 
+void jkxCorpse::ClearFigure( ) {
+	if ( figure.IsActive( ) ) {
+		figure.Stop( );
+		figure.UnloadDeathPose( );
+	}
+}
+
+bool jkxCorpse::BodyContactJK3MP( ) {
+	const idAnimBlend *fall		= animator.CurrentAnim( ANIMCHANNEL_ALL );
+	const int		   duration = fall->GetEndTime( ) - fall->GetStartTime( );
+	const char *const  bones[]	= { "rhand", "lhand", "cranium", "rtalus", "ltalus" };
+	idVec3			   head;
+	idMat3			   axis;
+	if ( !GetJointWorldTransform( animator.GetJointHandle( bones[ 2 ] ), gameLocal.time, head, axis ) ) {
+		return false;
+	}
+	// Arena hulls have their origin at the feet. Raven traces to the
+	// original player origin, 24 units above the floor.
+	const idVec3 center = body.GetOrigin( ) + idVec3( 0, 0, 24 );
+	for ( int i = jkx::FirstBodyTraceJK3MP( start, gameLocal.time, duration ); i < 5; ++i ) {
+		idVec3 point = head;
+		if ( i != 2 && !GetJointWorldTransform( animator.GetJointHandle( bones[ i ] ), gameLocal.time, point, axis ) ) {
+			continue;
+		}
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, point, i < 2 ? head : center, MASK_SOLID, this );
+		if ( trace.fraction < 1.0f || gameLocal.Contents( this, point, NULL, mat3_identity, MASK_SOLID, this ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void jkxCorpse::PresentFigureJK3MP( ) {
+	const int mode = cvarSystem->GetCVarInteger( "broadsword" );
+	if ( !mode || figureUnavailable || disintegrated || gameLocal.time - timestamp >= 30000 || IsHidden( ) ) {
+		return;
+	}
+	if ( !figure.IsActive( ) ) {
+		const bool airborne = !body.OnGround( );
+		if ( !jkx::RagDollImmediateJK3( mode, airborne, body.GetLinearVelocity( ).Length( ) ) &&
+			 !BodyContactJK3MP( ) ) {
+			return;
+		}
+		// Use the same exact MD5 reference as the arena faller. Check the
+		// loaded rig first: idAF::AddBody treats a missing joint as fatal.
+		figureUnavailable	 = true;
+		const idDeclAF *decl = static_cast<const idDeclAF *>( declManager->FindType( DECL_AF, "jk3_humanoid", false ) );
+		if ( !decl || decl->GetState( ) != DS_PARSED || !animator.GetAnim( "BOTH_STAND1" ) ) {
+			return;
+		}
+		for ( int i = 0; i < decl->bodies.Num( ); ++i ) {
+			if ( animator.GetJointHandle( decl->bodies[ i ]->jointName ) == INVALID_JOINT ) {
+				return;
+			}
+		}
+		spawnArgs.Set( "death_af", "jk3_humanoid" );
+		spawnArgs.Set( "death_af_base_joint", "pelvis" );
+		spawnArgs.Set( "af_reference_anim", "BOTH_STAND1" );
+		spawnArgs.SetInt( "af_reference_frame", 0 );
+		figure.SetAnimator( &animator );
+		if ( !figure.Load( this, "jk3_humanoid" ) ) {
+			figure.UnloadDeathPose( );
+			return;
+		}
+		figureUnavailable = false;
+		animator.CreateFrame( gameLocal.time, true );
+		figure.SetupPose( this, gameLocal.time );
+		idPhysics_AF *physics = figure.GetPhysics( );
+		figureOffset		  = physics->GetOrigin( ) - body.GetOrigin( );
+		physics->UpdateClipModels( );
+		figure.Start( );
+		SetPhysics( &body );
+		physics->SetContents( 0 );
+		for ( int i = 0; i < physics->GetNumBodies( ); ++i ) {
+			physics->GetBody( i )->SetClipMask( CONTENTS_SOLID );
+			physics->SetLinearVelocity( airborne ? body.GetLinearVelocity( ) * 2.0f : vec3_origin, i );
+		}
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_CORPSE_AF slot=%d seq=%d pose=%d mode=%d airborne=%d\n", ownerSlot, sequence, pose,
+							  mode, int( airborne ) );
+		}
+	}
+	idPhysics_AF *physics = figure.GetPhysics( );
+	physics->Evaluate( gameLocal.time - gameLocal.previousTime, gameLocal.time );
+	physics->SetOrigin( body.GetOrigin( ) + figureOffset );
+	figure.UpdateAnimation( );
+	UpdateVisuals( );
+}
+
 void jkxCorpse::Think( ) {
 	BodySink( );
 	if ( active ) {
-		idAnimatedEntity::Think( );
+		RunPhysics( );
+		if ( academy && gameLocal.isClient && !gameLocal.isServer && gameLocal.isNewFrame ) {
+			PresentFigureJK3MP( );
+		}
+		UpdateAnimation( );
+		Present( );
 	}
 }
 
@@ -212,6 +322,7 @@ void jkxCorpse::WriteToSnapshot( idBitMsgDelta &msg ) const {
 
 void jkxCorpse::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( !msg.ReadBits( 1 ) ) {
+		ClearFigure( );
 		active = false;
 		Hide( );
 		body.SetContents( 0 );

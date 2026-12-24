@@ -1,0 +1,31 @@
+#include "src/game/jkx/mp/Animation.h"
+#include "src/game/jkx/mp/BodyQueue.h"
+#include "src/game/jkx/mp/Pain.h"
+#include "src/game/jkx/sp/Ragdoll.h"
+
+constexpr bool ReplayFeedbackH4( ) {
+	jkx::speedJumpJK2MP_t previous;
+	jkx::speedJumpJK2MP_t latest;
+	const jkx::jumpMove_t first = jkx::jumpMove_t::FlipForward;
+	const jkx::jumpMove_t next	= jkx::jumpMove_t::FlipBack;
+	if ( !latest.Admit( previous, 4, 4, 100, first ) || !latest.Admit( previous, 4, 4, 200, next ) ||
+		 latest.Admit( previous, 4, 4, 200, next ) || latest.Admit( previous, 4, 4, 100, first ) ||
+		 latest.Admit( previous, 4, 3, 300, next ) || !previous.Matches( 4, 100, first ) ) {
+		return false;
+	}
+	// A correction with another move at the same time is a changed event.
+	if ( !latest.Admit( previous, 4, 4, 200, first ) || !latest.Matches( 4, 200, first ) ) {
+		return false;
+	}
+	jkx::painEventMP_t voice;
+	return voice.Changed( 450 ) && voice.Accept( 500 ) && !voice.Changed( 450 ) && !voice.Changed( 400 ) &&
+		   voice.Changed( 950 ) && voice.Accept( 1000 );
+}
+
+static_assert( ReplayFeedbackH4( ) );
+static_assert( jkx::FirstBodyTraceJK3MP( 50, 900, 600 ) == 2 );
+static_assert( jkx::FirstBodyTraceJK3MP( 100, 700, 600 ) == 2 );
+static_assert( jkx::FirstBodyTraceJK3MP( 100, 701, 600 ) == 0 );
+static_assert( !jkx::RagDollImmediateJK3( 1, true, 400 ) );
+static_assert( jkx::RagDollImmediateJK3( 1, true, 401 ) );
+static_assert( jkx::RagDollImmediateJK3( 2, false, 0 ) );
