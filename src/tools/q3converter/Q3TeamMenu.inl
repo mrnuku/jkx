@@ -20,7 +20,10 @@ static bool ArenaImageMP( assetSet_t &assets, idDict &images, idStr &materials, 
 		if ( !assets.Read( ref, bytes, 4194304 ) || !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
 			return false;
 		}
-		materials += name + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + path + "\nclamp\nvertexColor\n}\n}\n";
+		// Keep the retail radar name (yt-1300) intact through both declaration and image lexing.
+		const char *quote = name.Find( '-' ) >= 0 ? "\"" : "";
+		materials += va( "%s%s%s\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap %s%s%s\nclamp\nvertexColor\n}\n}\n",
+						 quote, name.c_str( ), quote, quote, path.c_str( ), quote );
 		images.Set( name, source );
 		images.Set( name + "_path", path );
 		return true;
