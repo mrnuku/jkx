@@ -5218,3 +5218,7 @@ The Vulkan observer and dedicated server both loaded the shutdown cue on demand.
 ### H24 configuration handoff
 
 Arena team blade colors now honor the Academy Jedi versus Mercenary exemption. Campaign style-only rewards remain separate from hilt replacement. Check the first equipped blade after confirmation and the forced class restrictions after respawn. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.
+
+#### H26 catalog binding review
+
+The six Academy profile selections for blades, parsing and sounds share [SaberCatalog](../../src/tools/q3converter/Q3Sabers.inl "SaberCatalog"). `931536c9d` added a nullable shader destination so the MP client can resolve transmitted cues. Cinematic planning still omits that argument. The full export supplies it for the shared Academy asset set. The former four-argument definition is gone, but the catalog decision is still shared. See the [fingerprint review](jkx-sourcemap-qualification.md#h26-fingerprint-review) for retained evidence and gameplay checks.

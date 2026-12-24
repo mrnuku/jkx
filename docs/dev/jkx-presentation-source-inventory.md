@@ -7192,3 +7192,7 @@ Two visual findings remain open. Outcast cg_text.cpp reserves space for the upda
 Run `python tools/tests/jkx_classic_runtime.py --q4 Q4 --check-notice-overlap kejim_post` to reproduce with the English Classic HUD, retained subtitles and 0.6 backing. The ordinary `--notices` capture remains available for other languages and layouts. This check is expected to fail on the H26 build above. Both the original 1798097662335994400 capture and a fresh 1798097935386266700 Vulkan run had 1,711 bright title pixels and zero bright objective pixels. The two-line subtitle panel covered the second line. Expiration alone cannot establish readability.
 
 Outcast cg_text.cpp reserves space between the weapon HUD and the update. Keep the existing objective rows and correct retained panel placement through idPlayerView::DrawSubtitles for Classic Outcast gameplay. Check simultaneous power and objective notices, enlarged text, cinematic and Stock positioning separately. Academy uses a top notice. No runtime fix or implementation credit in this diagnostic stage.
+
+#### H26 live target review
+
+The [fingerprint review](jkx-sourcemap-qualification.md#h26-fingerprint-review) distinguishes declaration movement from changed menu, animation, print and bar behavior. The Siege portrait function remains Academy MP only. Its earlier line now precedes the declaration because the image helper quotes radar paths. No change to class selection or portrait ownership. The Kejim notice and Academy preview findings above remain open.
