@@ -81,6 +81,12 @@ struct lookTargetJK3MP_t {
 	int spawnId	   = 0;
 	int targetLife = 0;
 
+	// A player can respawn without changing its entity. NPCs instead have
+	// a fresh spawn ID for each life and need no additional generation.
+	constexpr bool CanResolve( int owner, bool npc, int generation ) const {
+		return spawnId != 0 && life == owner && ( npc ? targetLife == 0 : targetLife > 0 && targetLife == generation );
+	}
+
 	constexpr bool Matches( int owner, int spawn, int target ) const {
 		return life == owner && spawnId == spawn && targetLife == target;
 	}

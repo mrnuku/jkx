@@ -1446,6 +1446,13 @@ void jkxMultiplayerPlayer::RecordArmDamageJK3( jkx::hitLoc_t region, int damage 
 	if ( !arm || !armInjury.Receive( predicted.life, predicted.life, arm, gameLocal.time, gameLocal.time ) ) {
 		return;
 	}
+	// Only the live break emits pain and the body impact. Late joiners
+	// restore the disabled arm without replaying either cue.
+	StartSound( "snd_pain_small", SND_CHANNEL_VOICE, 0, true, NULL );
+	const idSoundShader *fall = declManager->FindSound( "jk3/anim/player/bodyfall_human", false );
+	if ( fall ) {
+		StartSoundShader( fall, SND_CHANNEL_ANY, 0, true, NULL );
+	}
 	if ( arm == jkx::ARM_LEFT && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
 		 spawnArgs.GetBool( "saber_active", "1" ) && spawnArgs.GetInt( "sab_mask2" ) ) {
 		const idDict *offhand = jkx::SaberDefinition( spawnArgs.GetString( "sab_secondary" ) );
@@ -1897,6 +1904,9 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	}
 	if ( armInjury.life == predicted.life ) {
 		armInjury.brokenLimbs = jkx::ARM_INTACT;
+	}
+	if ( gameLocal.isClient ) {
+		PresentDeathPose( );
 	}
 	PresentLimbMP( );
 	if ( spectating || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ) {
@@ -3049,7 +3059,26 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
 		}
 		const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
 		const char *current = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-		if ( jumpPose.landing != jkx::landingMP_t::None ) {
+		jkx::landingMP_t kick	 = jkx::landingMP_t::None;
+		if ( academy && jumpPose.airborne ) {
+			// PM_CrashLand uses the kick that actually owns the legs. A separate
+			// torso action can continue while the lower body absorbs the landing.
+			for ( int i = 10; i < grappleClipCountMP; ++i ) {
+				if ( !idStr::Icmp( current, grappleClipsMP[ i ] ) ) {
+					kick = jkx::KickLandingJK3MP( i - 10 );
+					break;
+				}
+			}
+		}
+		if ( kick != jkx::landingMP_t::None ) {
+			const bool both = !idStr::Icmp( current, animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+			const int  anim = animator.GetAnim( jkx::LandingClipMP( kick ) );
+			if ( !anim || !jumpPose.BeginLanding( gameLocal.time, kick, jkx::NominalAnimLength( animator, anim ), both,
+												  SpecialJumpAttackMP( weapon, true ) ) ) {
+				jumpPose = jkx::jumpPoseMP_t( );
+				return NULL;
+			}
+		} else if ( jumpPose.landing != jkx::landingMP_t::None ) {
 			if ( gameLocal.time < jumpPose.start || gameLocal.time >= jumpPose.until ||
 				 idStr::Icmp( current, jkx::LandingClipMP( jumpPose.landing ) ) ) {
 				jumpPose = jkx::jumpPoseMP_t( );

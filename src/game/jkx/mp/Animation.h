@@ -284,8 +284,20 @@ enum class landingMP_t {
 	Forward,
 	Backward,
 	Left,
-	Right
+	Right,
+	KickForward,
+	KickBack,
+	KickRight,
+	KickLeft
 };
+
+constexpr landingMP_t KickLandingJK3MP( int direction ) {
+	return direction == 0	? landingMP_t::KickForward
+		   : direction == 1 ? landingMP_t::KickBack
+		   : direction == 2 ? landingMP_t::KickRight
+		   : direction == 3 ? landingMP_t::KickLeft
+							: landingMP_t::None;
+}
 
 // Academy PM_CrashLand checks the current Force-jump legs before the
 // ordinary inAirAnim gate. Outcast uses the takeoff direction instead.
@@ -301,6 +313,14 @@ constexpr landingMP_t LandingMP( bool academy, jumpMove_t legs, bool inAirAnim, 
 
 inline const char *LandingClipMP( landingMP_t landing ) {
 	switch ( landing ) {
+		case landingMP_t::KickForward:
+			return "BOTH_FORCELAND1";
+		case landingMP_t::KickBack:
+			return "BOTH_FORCELANDBACK1";
+		case landingMP_t::KickRight:
+			return "BOTH_FORCELANDRIGHT1";
+		case landingMP_t::KickLeft:
+			return "BOTH_FORCELANDLEFT1";
 		case landingMP_t::Forward:
 			return "BOTH_LAND1";
 		case landingMP_t::Backward:

@@ -7,6 +7,7 @@
 #include "Motor.inl"
 #include "DroidPain.h"
 #include "DroidDeath.h"
+#include "DroidPose.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
@@ -68,7 +69,7 @@ bool jkxGroundDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, 
 				}
 				gameLocal.PlayEffect( spawnArgs, "fx_head", jkx::OutcastActorOrigin( *this ),
 									  idVec3( 0, 0, 1 ).ToMat3( ) );
-				spawnArgs.SetBool( "headOff", true );
+				HideDroidHead( );
 				spawnArgs.SetInt( "shockedUntil", gameLocal.time + 3000 );
 				spawnArgs.SetInt( "droidsmoketotal", gameLocal.time + 5000 );
 				spawnArgs.SetInt( "droidspark", gameLocal.time + 100 );
@@ -187,20 +188,12 @@ void jkxGroundDroid::DroidChatter( ) {
 }
 
 void jkxGroundDroid::UpdateDroidPose( bool spinning ) {
-	const int now = gameLocal.time;
-	if ( !spinning && jkx::TimerDone( spawnArgs, "eyeDelay", now ) &&
-		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ) ) {
-		// R2D2_PartsMove accumulates the first component only. R5 has
-		// a cranium but does not bind the independent front lens.
-		const jointHandle_t eye = animator.GetJointHandle( "f_eye" );
-		if ( eye != INVALID_JOINT ) {
-			const float pitch = spawnArgs.GetFloat( "eyePitch" ) + DecisionDelay( -20, 20 );
-			const float yaw	  = DecisionDelay( -20, 20 );
-			const float roll  = DecisionDelay( -20, 20 );
-			animator.SetJointAxis( eye, JOINTMOD_LOCAL, idAngles( pitch, roll, yaw ).ToMat3( ) );
-			spawnArgs.SetFloat( "eyePitch", pitch );
-		}
-		spawnArgs.SetInt( "eyeDelay", now + DecisionDelay( 100, 1000 ) );
+	const int  now	  = gameLocal.time;
+	const bool patrol = spawnArgs.GetBool( "look_for_enemies", "1" );
+	if ( jkx::DroidEyeMoves( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ), !spinning && patrol,
+							 !spinning && !patrol ) &&
+		 jkx::TimerDone( spawnArgs, "eyeDelay", now ) ) {
+		MoveDroidEye( );
 	}
 	if ( ( !spinning && !spawnArgs.GetBool( "look_for_enemies", "1" ) ) || now < spawnArgs.GetInt( "droidPainEnd" ) ) {
 		return;

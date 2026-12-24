@@ -764,6 +764,7 @@ public:
 	void					StopBenchmarkViewSweep( void );
 	bool					BenchmarkViewSweepActive( void ) const { return viewSweepActive; }
 	void					ResetPresentationViewState( void );
+	void ResetCampaignPoseSP( );
 	void					UpdatePresentationViewState( void );
 	void					GetPresentationViewPos( idVec3 &origin, idMat3 &axis ) const;
 	const idEntity *		GetPresentationCarrier( void ) const;
@@ -1340,6 +1341,9 @@ public:
 	void					WriteAirReadoutMessage( idBitMsg &msg, bool reliable ) const;
 
 protected:
+	bool HasWalkableSupport( ) const {
+		return physicsObj.HasWalkableSupport( );
+	}
 	void ResetWeaponSwitch( );
 	void					SetupHead( const char* modelKeyName = "", idVec3 headOffset = idVec3(0, 0, 0) );
 

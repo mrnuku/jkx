@@ -153,6 +153,11 @@ void jkxSeveredLimb::CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t loca
 										   jk2::RandomInteger( gameLocal.random, 101 ), damage ) ) {
 		return;
 	}
+	if ( academy && !actor.IsActiveAF( ) ) {
+		// G_UpdateClientAnims precedes the cut. A same-tick hand sample may
+		// still have cached the living swing before Killed chose the death.
+		actor.GetAnimator( )->CreateFrame( gameLocal.time, true );
+	}
 	if ( !academy || location == jkx::HL_NONE ) {
 		location = jkx::GetHitLocation( actor, INVALID_JOINT, &impact );
 	}

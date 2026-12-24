@@ -262,7 +262,8 @@ protected:
 		EVENT_VEHICLE_DROID,
 		EVENT_BATON_SHOCK,
 		EVENT_NPC_SHIELD_HIT,
-		EVENT_BODY_POWER
+		EVENT_BODY_POWER,
+		EVENT_DROID_POSE
 	};
 
 	void SendBodyPowerJK3MP( int clientNum ) const;
@@ -280,11 +281,20 @@ protected:
 	void PresentClashJK3MP( const idVec3 &point, int time );
 	void ActorLookJK3MP( );
 	void DroidHeadOffJK3MP( );
-	int	  actorLookSpawn   = 0;
-	int	  actorLookMessage = -1;
-	int	  actorLookUntil   = 0;
-	int	  actorLookStep	   = -1;
-	float actorHeadYaw	   = 0.0f;
+	void HideDroidHead( );
+	void MoveDroidEye( );
+	void DroidLookSP( jointHandle_t skull );
+	void SendDroidPoseJK3MP( int clientNum ) const;
+	void SendActorLookJK3MP( int clientNum ) const;
+	void ApplyDroidPoseJK3MP( );
+	int		 droidPoseTime	  = -1;
+	idAngles droidEye		  = ang_zero;
+	float	 droidYaw		  = 0.0f;
+	int		 actorLookSpawn	  = 0;
+	int		 actorLookMessage = -1;
+	int		 actorLookUntil	  = 0;
+	int		 actorLookStep	  = -1;
+	float	 actorHeadYaw	  = 0.0f;
 	void Event_UseNPC( idEntity *activator );
 	void OnTouch( idEntity *other, trace_t *trace ) override;
 	idEntityPtr<idEntity> touchedGoalJK3MP;

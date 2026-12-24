@@ -7336,3 +7336,10 @@ The JK3SP hilt-choice outcome stays partial. UI_ResetSaberCvars belongs to the n
   instead of variable lathe LOD. Retain separate 43dff63c1 impact feedback.
   Verify raising, hits, destruction and restoration separately. This does not
   resolve unrelated shell UV and refraction differences from the earlier X3 pass.
+
+## X4 actor poses
+
+- **Replay.** Both campaigns seed leg turn on scripted relocation as CG_ResetPlayerEntity does on a warp. Q4 blends live channels. Q3Skeletal reverses authored frames before import for negative rates. H3 (57f0c8fff) already resets remote interpolation and preserves phase. Outcast MP samples rate changes on first frames and Academy MP takes them immediately. Verify a model swap during a stride and remote Speed activation.
+- **Aim.** Both campaigns retain Motion correction with split-body, flip and spin guards. Academy CG_G2ClientSpineAngles above cg_motionBoneComp 2 samples the upper clip on a separate pose. Compare it with the live pelvis in player space without changing animation commands. Outcast retains its roll correction. Its arena variant keeps CG_SwingAngles and native spine weighting. Academy WP_SaberStartMissileBlockCheck also considers visible nonvehicle NPCs. Validate spawn identity separately from player life and honor the primary saber blocking flag. Check stale targets, concealment, occlusion and independent looks on re-entry.
+- **Server bones.** Academy CG_G2ServerBoneAngles applies cranium and independent lens angles. The authoritative pose now survives loss of target visibility. See the NPC inventory for the new event and replay checks.
+- **Deferred models.** Outcast CG_ActualLoadDeferredPlayers in 85f5846 checks trap_MemoryRemaining against 4,000,000 bytes. H1 (c37e909e1) keeps compatible resident models and explicit drains. The remaining cutoff is blocked on the Q4 model manager exposing a bounded allocation budget to the game. System RAM and SDL low-memory notices cannot measure Quake III hunk headroom. Once available, check a cold replacement below, at and above the threshold and ensure a rejected model does not retry each scoreboard frame.

@@ -14769,8 +14769,46 @@ idPlayer::AdjustBodyAngles
 #include "jkx/sp/ShieldImpact.h"
 #include "jkx/gamesys/PlayerAnimation.inl"
 
-static idCVar cg_motionBoneComp( "cg_motionBoneComp", "2", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
-								 "Campaign Motion joint compensation (0 off, 1 pitch and yaw, 2 include roll)" );
+static idCVar cg_motionBoneComp(
+	"cg_motionBoneComp", "2", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+	"Campaign Motion joint compensation (0 off, 1 pitch and yaw, 2 include roll, 3 Academy pelvis sample)" );
+
+void idPlayer::ResetCampaignPoseSP( ) {
+	// CG_ResetPlayerEntity starts the legs facing the new direction. Keep
+	// the active upper and lower animations across an ICARUS relocation.
+	legsYaw		 = 0.0f;
+	idealLegsYaw = 0.0f;
+	oldViewYaw	 = viewAngles.yaw;
+}
+
+static idAngles PelvisAnglesJK3SP( const idMat3 &axis ) {
+	idAngles angles = ( -axis[ 2 ] ).ToAngles( );
+	angles.roll		= -( -axis[ 1 ] ).ToAngles( ).pitch;
+	return angles;
+}
+
+static bool SamplePelvisJK3SP( idPlayer &player, const idAnimBlend &torso, float yaw, idAngles &delta ) {
+	idAnimator		   *animator = player.GetAnimator( );
+	const jointHandle_t pelvis	 = animator->GetJointHandle( "pelvis" );
+	if ( pelvis == INVALID_JOINT || animator->GetJointHandle( "model_root" ) == INVALID_JOINT ||
+		 animator->GetJointHandle( "lower_lumbar" ) == INVALID_JOINT ) {
+		return false;
+	}
+	// Academy samples a dummy skeleton at the upper frame. Q4 can evaluate
+	// that clip directly without disturbing the live channels or commands.
+	idVec3 origin;
+	idMat3 target;
+	idMat3 current;
+	if ( !player.GetJointTransformForAnim( pelvis, torso.AnimNum( ), torso.AnimTime( gameLocal.time ), origin,
+										   target ) ||
+		 !animator->GetJointTransform( pelvis, gameLocal.time, origin, current ) ) {
+		return false;
+	}
+	current *= idAngles( 0.0f, yaw, 0.0f ).ToMat3( ).Transpose( );
+	delta = PelvisAnglesJK3SP( target ) - PelvisAnglesJK3SP( current );
+	delta.Normalize180( );
+	return true;
+}
 
 void idPlayer::AdjustBodyAngles( void ) {
 	const bool multiplayerBody = gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type );
@@ -14837,6 +14875,7 @@ void idPlayer::AdjustBodyAngles( void ) {
 						 privateCameraView == NULL && !torsoAnim.Disabled( ) && !usingPanel &&
 						 gameLocal.time >= spawnArgs.GetInt( "roll_until" );
 		idAngles   correction( 0.5f * viewAngles.pitch, -legsYaw, 0.0f );
+		idAngles   pelvisDelta = ang_zero;
 		if ( aim ) {
 			const idAnimBlend  *torsoBlend = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 			const int			torsoClip  = torsoBlend->AnimNum( );
@@ -14853,7 +14892,10 @@ void idPlayer::AdjustBodyAngles( void ) {
 												( academySP && !idStr::Icmpn( legs, "BOTH_ALORA_FLIP_", 16 ) ),
 											legsSpin,
 											jkx::SpinningSaberMovement( torsoBlend->AnimFullName( ), academySP ) );
-			if ( torsoClip > 0 && correctMotion && motion != INVALID_JOINT &&
+			const bool sampled = torsoClip > 0 && correctMotion &&
+								 jkx::PelvisCompensationSP( academySP, compensation ) &&
+								 SamplePelvisJK3SP( *this, *torsoBlend, legsYaw, pelvisDelta );
+			if ( !sampled && torsoClip > 0 && correctMotion && motion != INVALID_JOINT &&
 				 animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
 				if ( legPitch != 0.0f ) {
 					// The G2 zero-angle sample excludes velocity lean.
@@ -14883,7 +14925,9 @@ void idPlayer::AdjustBodyAngles( void ) {
 				// and thoracic joints G2 maps view pitch, roll, yaw to local Euler angles.
 				idAngles adjustment( correction.pitch * pitchWeight[ index ], correction.roll * turnWeight[ index ],
 									 correction.yaw * turnWeight[ index ] );
-				if ( index == 2 ) {
+				if ( index == 0 ) {
+					adjustment += idAngles( pelvisDelta.pitch, pelvisDelta.roll, pelvisDelta.yaw );
+				} else if ( index == 2 ) {
 					jkx::BlendLookTorso( adjustment, gaze );
 				}
 				animator.SetJointAxis( joint, JOINTMOD_LOCAL, adjustment.ToMat3( ) );

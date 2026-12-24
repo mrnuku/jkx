@@ -32,6 +32,13 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 		}
 	}
 	jkx::ShiftPainMP( damageFeedback, painEvent, deltaMsec );
+	mpMatchShiftOptionalDeadline( lookTime, deltaMsec );
+	if ( BrokenLimbsJK3( ) ) {
+		mpMatchShiftTimeOrigin( armInjury.start, deltaMsec );
+	}
+	if ( deathPose.life == predicted.life && deathPose.number ) {
+		mpMatchShiftTimeOrigin( deathPose.time, deltaMsec );
+	}
 	mpMatchShiftOptionalDeadline( useDelay, deltaMsec );
 	mpMatchShiftOptionalDeadline( retrieveAfter, deltaMsec );
 	predicted.flight.ShiftFlightTime( deltaMsec );

@@ -1,43 +1,56 @@
 // WP_SaberStartMissileBlockCheck collects an enemy to watch in the same
 // box as incoming missiles. Skipping missile defence does not skip gaze.
-jkxMultiplayerPlayer *jkxMultiplayerPlayer::FindLookTargetJK3( ) {
+idActor *jkxMultiplayerPlayer::FindLookTargetJK3( ) {
 	if ( spectating || health <= 0 || KnockedDown( ) || ( weapon && weapon->GetNextAttackTime( ) > gameLocal.time ) ) {
 		return NULL;
 	}
-	const idVec3 origin = jkx::OutcastActorOrigin( *this );
-	const idBounds box = idBounds( origin ).Expand( 256.0f );
-	const idVec3 eyes = GetEyePosition( );
-	jkxMultiplayerPlayer *best = NULL;
-	float distance = 0.0f;
-	for ( int i = 0; i < gameLocal.numClients; ++i ) {
-		idPlayer *other = gameLocal.GetClientByNum( i );
-		if ( !other || other == this || !other->IsType( jkxMultiplayerPlayer::Type ) || other->spectating ||
-			 other->health <= 0 || other->GetInstance( ) != GetInstance( ) || OnSameTeam( *this, *other ) ||
-			 other->IsHidden( ) || !box.IntersectsBounds( other->GetPhysics( )->GetAbsBounds( ) ) ) {
+	const idVec3   origin  = jkx::OutcastActorOrigin( *this );
+	const idBounds box	   = idBounds( origin ).Expand( 256.0f );
+	const idVec3   eyes	   = GetEyePosition( );
+	const idDict  *primary = jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) );
+	if ( primary && !primary->GetBool( "blocking", "1" ) ) {
+		return NULL;
+	}
+	idActor	 *best	   = NULL;
+	float	  distance = 0.0f;
+	idEntity *nearby[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( this, box, MASK_ALL, nearby, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *other = nearby[ i ];
+		if ( other == this || other->health <= 0 || other->GetInstance( ) != GetInstance( ) || other->IsHidden( ) ||
+			 !box.IntersectsBounds( other->GetPhysics( )->GetAbsBounds( ) ) ) {
 			continue;
 		}
-		jkxMultiplayerPlayer *candidate = static_cast<jkxMultiplayerPlayer *>( other );
-		if ( jkx::TrickActiveMP( candidate->predicted.trickUntil, gameLocal.time ) &&
-			 ( candidate->predicted.trickTargets & jkx::MindTrickBit( entityNumber ) ) ) {
+		// Academy OnSameTeam does not assign a player's team to ordinary NPCs.
+		if ( other->IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( other );
+			if ( player->spectating || OnSameTeam( *this, *player ) ||
+				 ( jkx::TrickActiveMP( player->predicted.trickUntil, gameLocal.time ) &&
+				   ( player->predicted.trickTargets & jkx::MindTrickBit( entityNumber ) ) ) ) {
+				continue;
+			}
+		} else if ( !other->IsType( jkxNPC::Type ) ||
+					!idStr::Icmp( other->spawnArgs.GetString( "npc_class" ), "vehicle" ) ) {
 			continue;
 		}
-		const idVec3 point = jkx::OutcastActorOrigin( *other );
-		const float range = ( point - origin ).Length( );
+		idActor		*candidate = static_cast<idActor *>( other );
+		const idVec3 point	   = jkx::OutcastActorOrigin( *candidate );
+		const float	 range	   = ( point - origin ).Length( );
 		if ( best && range >= distance ) {
 			continue;
 		}
 		trace_t trace;
 		gameLocal.TracePoint( this, trace, eyes, point, MASK_PLAYERSOLID, this );
 		if ( trace.fraction == 1.0f || trace.c.entityNum == other->entityNumber ) {
-			best = candidate;
+			best	 = candidate;
 			distance = range;
 		}
 	}
 	return best;
 }
 
-jkxMultiplayerPlayer *jkxMultiplayerPlayer::LookTargetJK3( ) const {
-	if ( !lookTarget.targetLife || lookTarget.life != predicted.life ) {
+idActor *jkxMultiplayerPlayer::LookTargetJK3( ) const {
+	if ( !lookTarget.spawnId || lookTarget.life != predicted.life ) {
 		return NULL;
 	}
 	idEntityPtr<idEntity> ref;
@@ -45,12 +58,18 @@ jkxMultiplayerPlayer *jkxMultiplayerPlayer::LookTargetJK3( ) const {
 		return NULL;
 	}
 	idEntity *entity = ref.GetEntity( );
-	if ( !entity || entity == this || !entity->IsType( jkxMultiplayerPlayer::Type ) ) {
+	if ( !entity || entity == this || entity->health <= 0 || entity->fl.networkStale || entity->IsHidden( ) ||
+		 entity->GetInstance( ) != GetInstance( ) ) {
+		return NULL;
+	}
+	if ( entity->IsType( jkxNPC::Type ) ) {
+		return lookTarget.CanResolve( predicted.life, true, 0 ) ? static_cast<jkxNPC *>( entity ) : NULL;
+	}
+	if ( !entity->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return NULL;
 	}
 	jkxMultiplayerPlayer *target = static_cast<jkxMultiplayerPlayer *>( entity );
-	if ( target->predicted.life != lookTarget.targetLife || target->health <= 0 || target->spectating ||
-		 target->fl.networkStale || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ) {
+	if ( target->spectating || !lookTarget.CanResolve( predicted.life, false, target->predicted.life ) ) {
 		return NULL;
 	}
 	return target;
@@ -78,14 +97,16 @@ bool jkxMultiplayerPlayer::WriteInitialLookJK3( idBitMsg &msg ) {
 }
 
 void jkxMultiplayerPlayer::UpdateLookTargetJK3( bool aim ) {
-	jkxMultiplayerPlayer *target = aim ? FindLookTargetJK3( ) : NULL;
-	const int spawn = target ? gameLocal.GetSpawnId( target ) : 0;
-	const int life = target ? target->predicted.life : 0;
+	idActor	 *target = aim ? FindLookTargetJK3( ) : NULL;
+	const int spawn	 = target ? gameLocal.GetSpawnId( target ) : 0;
+	const int life	 = target && target->IsType( jkxMultiplayerPlayer::Type )
+						   ? static_cast<jkxMultiplayerPlayer *>( target )->predicted.life
+						   : 0;
 	if ( lookTarget.Matches( predicted.life, spawn, life ) || ( !target && lookTarget.life != predicted.life ) ) {
 		return;
 	}
 	lookTarget = { predicted.life, spawn, life };
-	byte buffer[ 12 ];
+	byte	 buffer[ 12 ];
 	idBitMsg msg;
 	msg.Init( buffer, sizeof( buffer ) );
 	msg.BeginWriting( );
@@ -148,7 +169,7 @@ void jkxMultiplayerPlayer::ApplyBodyPoseMP( bool aim, const idAngles &correction
 		angles[ 1 ].Set( correction.pitch * 0.4f, correction.yaw * 0.35f, correction.roll * 0.35f );
 		angles[ 2 ] = correction * 0.2f;
 		if ( advance ) {
-			jkxMultiplayerPlayer *target = LookTargetJK3( );
+			idActor *target = LookTargetJK3( );
 			idAngles look = viewAngles;
 			if ( target ) {
 				look = ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToAngles( );
@@ -207,7 +228,7 @@ void jkxMultiplayerPlayer::ApplyBodyPoseMP( bool aim, const idAngles &correction
 		}
 	}
 	if ( advance && aim && d_predictionLog.GetBool( ) && ( gameLocal.framenum & 7 ) == 0 ) {
-		const jkxMultiplayerPlayer *target = academy ? LookTargetJK3( ) : NULL;
+		const idActor	   *target = academy ? LookTargetJK3( ) : NULL;
 		const jointHandle_t lower = animator.GetJointHandle( joints[ 0 ] );
 		const jointHandle_t upper = animator.GetJointHandle( joints[ 1 ] );
 		const jointHandle_t motion = animator.GetJointHandle( "Motion" );

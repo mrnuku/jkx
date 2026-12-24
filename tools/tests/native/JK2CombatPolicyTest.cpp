@@ -5093,6 +5093,11 @@ int main( ) {
 	static_assert( jkx::LandingMP( false, jumpMove_t::ForceRight, true, true, false ) == landingMP_t::Backward );
 	static_assert( jkx::LandingMP( true, jumpMove_t::FlipBack, true, false, true ) == landingMP_t::None );
 	static_assert( jkx::LandingMP( false, jumpMove_t::None, true, false, false ) == landingMP_t::Forward );
+	static_assert( jkx::KickLandingJK3MP( 0 ) == landingMP_t::KickForward );
+	static_assert( jkx::KickLandingJK3MP( 1 ) == landingMP_t::KickBack );
+	static_assert( jkx::KickLandingJK3MP( 2 ) == landingMP_t::KickRight );
+	static_assert( jkx::KickLandingJK3MP( 3 ) == landingMP_t::KickLeft );
+	static_assert( jkx::KickLandingJK3MP( 4 ) == landingMP_t::None );
 	constexpr jkx::weaponLandingMP_t impact{ 1600 };
 	static_assert( !jkx::weaponLandingMP_t{ }.Ready( 0, -1 ) );
 	static_assert( impact.Interrupts( 1584 ) && !impact.Interrupts( 1600 ) && !impact.Interrupts( 1616 ) );
@@ -5694,6 +5699,9 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H2PortalTest.inl"
 #include "H3PoseTest.inl"
 #include "H3AimTest.inl"
+#include "X4CampaignTest.inl"
+#include "X20DroidTest.inl"
+#include "X4PoseMPTest.inl"
 #include "H4ContactTest.inl"
 #include "H4ReplicaTest.inl"
 #include "H4SpeechTest.inl"
