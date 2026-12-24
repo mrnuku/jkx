@@ -216,3 +216,36 @@ These are source checks. The gameplay scenarios below are regression checks to r
 - `saberImpact_t::ScaleSP` — saberImpact_t::ScaleSP remains in weapon/SaberImpact.inl:69. `60f881dea` added two includes above the `a9bc9adc4` implementation. sp/Knockback.inl:132 still requests it for Academy saber damage only. Check mismatched attacker or target returns zero and nonpositive Sith sword scale yields one.
 - `CanThrowSaber` — `01e4f2672` isolates ThrowableProfileJK3SP after masking unavailable blades. LaunchSaber excludes MP and Academy special selection also consumes the result. Check the second hilt and the single-blade throw exception.
 - `ImpactGroup2JK3` — ImpactGroup2JK3 remains in weapon/SaberImpact.inl:15. `60f881dea` shifted the `a9bc9adc4` predicate, retaining shared Academy SP and MP transition, profile, guard and media consumers. Check bladeStyle2Start zero and the boundary on each hilt using the local index modulo eight.
+
+## H26 fingerprint review
+
+The full clangd 23.1.7 scan completed its 5,214 resolver requests before dashboard rendering stopped at a stale inventory anchor. The only source edit during the scan was `69ce2c687`. The refreshed index covered both changed includes. Only Q3TeamMenu.inl contained a directly mapped target. After rebuilding the index, the focused scan queried all 246 flagged targets. The `SiegeScreenJK3MP` body simply moved to line 112 when `69ce2c687` added radar path quoting to the preceding helper. The other 245 targets span 217 mappings. Counts refer to selections, so one function may occur several times.
+
+| Review | Targets | Findings |
+|---|---:|---|
+| Binding | 6 | `931536c9d` added an optional shader output to SaberCatalog. Cinematic planning still passes four arguments. The shared Academy catalog export writes named sound declarations for MP. The blade, parse and sound selections now resolve to that definition in both modes. |
+| Binding | 8 | The recorded type for the mount parameter was int. The native include context resolves jkxMount. The body hashes and actual declarations agree with `6523526a2` for Academy animal formation, `67e96e97b` for both campaigns' walker opponents and visibility, and `8713fb606` for Academy MP ground hulls and rider contact. |
+| Body and calls | 9 | Review the seven distinct functions below. Preserve original dispatch, save and wire boundaries. |
+| Dependencies only | 222 | Compare callee identity, defaults and returned values even when the caller's tokens match. The individual mapping histories record each decision and its caller impacts. |
+
+### Changed bodies
+
+- `219847be2` added a skinned speed afterimage declaration to WriteMaterialDeclaration. Verify a diffuse actor with and without tint, then check manual frame selection on the base material.
+- `74b21678f` defers the default pose copy in CreateFrame. Check a full animation blend and partial joint coverage in both campaigns and arenas.
+- `8ef201529` adds a startup video option to FindPlayerSetting. Auto-switch lookup retains its existing setting. `924915825` removes the music wait in StartMenu and stops the logo on ExitMenu. Check startup cancellation and return from a paused campaign separately.
+- `04f3efec8` expands localized references for the local Classic arena recipient in PrintMessage. Compare the remote print with the transmitted text. The same change scales DrawGenericTimerBar borders per axis. Compare Academy supply use at two resolutions and interrupt it by falling.
+
+### Dependency review
+
+- `6e2366025` projects campaign difficulty onto the three retail ranks. Master reads as 2 for gameplay. Recheck first-contact timing and aim, Jedi distance and attack choices, staff hits, seeker acceleration and NPC melee. NPC melee starts at 5 instead of 7 before its roll and heavy multiplier. The player base stays 3. Arena skill and Academy arena NPC difficulty remain independent.
+- Retain the distinct callers of the shared helpers. The campaign rider pose uses the default primary argument after `bfec06e90`. Academy MP fires through the arena player. `456ece435` also routes predicted vehicle presentation through the mount shield overlay. Check shield expiry and pilot correction independently.
+- `b760f1d60` distinguishes ordinary Outcast saves from travel when copying the campaign summary. Compare a save reload with a map transition. The summary decision does not apply to Academy.
+- Converter call sites keep the defaults for campaign profile fields, frame scale, rotation keys, flyby sounds and impact particle flags. Check actor ranks, MD3 frames, Force stars and effects in their consuming titles. A new helper signature does not establish a new variant caller.
+
+### Reconciliation results
+
+The register retains the previous descriptors and 204,395 caller paths from the 217 changed mappings. These paths can overlap. They do not represent that many independent decisions. The sharing review covered 235 changed selections and 61 direct neighbors, including the separately scoped SP and MP guard decisions. All 296 kept their previous variant sets. Earlier inactive decisions remain inactive.
+
+The combined scan resolved 4,952 unchanged and 5,006 relocated selections. No unresolved targets or invalidated review axes remain. Relocation means that the same block still resolves at a different source position. The compact dashboard groups identical ranges at their current positions, so its counts of distinct ranges can change even when variant assignments stay fixed.
+
+This is source evidence. No implementation scores or gameplay verification records changed. The checks above remain gameplay qualification work.
