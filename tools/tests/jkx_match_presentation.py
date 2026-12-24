@@ -146,6 +146,74 @@ def verify(name, data, host, arena, folder, captures):
     print("PASS", arena, folder, flush=True)
 
 
+def verify_ballot(arena, role, data):
+    member = role != "client1"
+    for token in ("Vote now! (leader 2)", "X7_PRIVATE", "Vote passed (leader 2)"):
+        if (token in data) != member:
+            raise RuntimeError(f"Incorrect delivery of {token} to {role}")
+    # Academy counts the ballot but deliberately omits the leadership change.
+    if ("Voter2^0: is the new team leader." in data) != (member and arena == ARENAS["jk2"]):
+        raise RuntimeError(f"Unexpected leader result on {arena} for {role}")
+
+
+def run_ballot(args, arena, tag, folder, profiles, jobs, logs, cfg, launch, wait):
+    """Two red voters, one blue observer. Release the peers only during a live ballot."""
+    gates = {}
+    shots = {}
+    try:
+        host = cfg("server", "ballot", [
+            "reset g_timeouttospec", "set g_inactivity 0", "set si_minPlayers 2", "set si_maxPlayers 4",
+            "set si_warmup 0", "set g_doWarmup 0", "set si_jkRules 0", "set si_powerDuel 0",
+            "set si_pure 0", "set si_spectators 1", "set si_timeLimit 0", "set si_fragLimit 99",
+            "set bot_minPlayers 0", "set bot_enable 0", "set si_allowVoting 1", "set g_allowVote 1",
+            "set g_teamForceBalance 0", "set g_mapRotation 0", f"spawnServer {arena}"])
+        launch("server", dict(net_port=28990, net_serverDedicated=1, si_gameType="Team DM"), ["+exec", host])
+        net.position_server_console(jobs["server"], args.x)
+        wait("server", " entities spawned, ")
+        for slot, role in enumerate(ROLES[1:]):
+            side = "blue" if slot == 0 else "red"
+            shots[role] = profiles[role] / "screenshots" / f"{tag}-{role}.png"
+            commands = ["waitMsec 1600", "forceMenu commit", f"team {side}", "waitMsec 5000",
+                        "forceMenu commit", "waitMsec 900", REPORT, "echo X7_READY"]
+            capture = [f'screenshot "screenshots/{shots[role].name}"', "wait 6", "echo X7_CAPTURE"]
+            if slot < 2:
+                gate = cfg(role, "gate", ["waitMsec 400", f"exec {tag}_gate.cfg"])
+                release = cfg(role, "release", capture + (["waitMsec 1400", "teamvote yes",
+                                                           "waitMsec 1700", "echo X7_VOTED"] if slot else []))
+                gates[role] = (profiles[role] / release, profiles[role] / gate)
+                commands.append(f"exec {gate}")
+            else:
+                commands += ["callteamvote leader", "say_team X7_PRIVATE", "waitMsec 1800", *capture]
+            startup = cfg(role, "start", commands)
+            settings = dict(net_port=28991 + slot, ui_name=f"Voter{slot}", ui_retained=1,
+                            ui_spectate="Play", ui_ready="Ready", cg_hudStyle="classic", cg_draw2D=1,
+                            ui_team="Strogg" if not slot else "Marine", ui_hudScale=1, con_notifyTime=0,
+                            sys_lang="english", win_xpos=args.x + 120 * slot, win_ypos=60 + 65 * slot,
+                            g_autoExecAfterMapLoad=startup, g_autoExecAfterMapLoadDelayMs=500)
+            launch(role, settings, ["+connect", "127.0.0.1:28990"])
+            wait(role, "X7_READY")
+            if not re.search(rf"MP_LOCAL client={slot} .*? spectating=0", logs[role].read_text(errors="replace")):
+                raise RuntimeError(f"{role} failed to enter play")
+        wait("client3", "X7_CAPTURE")
+        for release, gate in gates.values():
+            release.replace(gate)
+        wait("client1", "X7_CAPTURE")
+        wait("client2", "X7_VOTED")
+        for role, shot in shots.items():
+            shutil.copyfile(shot, folder / f"{role}.png")
+        for role in shots:
+            verify_ballot(arena, role, logs[role].read_text(errors="replace"))
+        print("Review ballot captures for nominee, counts and opponent exclusion", flush=True)
+    finally:
+        for proc in reversed(list(jobs.values())):
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
+        for role, log in logs.items():
+            if log.is_file():
+                shutil.copyfile(log, folder / f"{role}.log")
+
+
 def run(args, title, stamp):
     arena = ARENAS[title]
     tag = f"h26_{title}_{'impaired_' if args.impaired else ''}{stamp}"
@@ -187,6 +255,10 @@ def run(args, title, stamp):
 
         def wait(role, token):
             net.wait(jobs[role], logs[role], token, timeout=420, server=jobs["server"])
+
+        if args.team_ballot:
+            run_ballot(args, arena, tag, folder, profiles, jobs, logs, cfg, launch, wait)
+            return
 
         # The stale-command fixture uses the same isolated server profile
         # and can leave a two-second timeout archived. Use the arena default
@@ -304,6 +376,7 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--title", choices=(*ARENAS, "both"), default="both")
+    parser.add_argument("--team-ballot", action="store_true", help="Capture a private Team DM ballot and chat")
     parser.add_argument("--player-setup", action="store_true", help="Exercise Apply and return to Force via the player page")
     parser.add_argument("--impaired", action="store_true",
                         help="Check the Classic lagometer with 100 ms delay, 20 ms jitter and 5%% loss on client3")
