@@ -4,6 +4,7 @@
 // MERGE_DATE 09/30/2004
 
 #include "../idlib/precompiled.h"
+#include "jkx/mp/ScoreFeedback.h"
 #pragma hdrstop
 
 #include "Game_local.h"
@@ -12138,7 +12139,11 @@ void idMultiplayerGame::FlagCaptured( idPlayer *player ) {
 idMultiplayerGame::SendDeathMessage
 ================
 */
-void idMultiplayerGame::SendDeathMessage( idPlayer* attacker, idPlayer* victim, int methodOfDeath, bool quadKill ) { 
+void idMultiplayerGame::SendDeathMessage( idPlayer *attacker, idPlayer *victim, int methodOfDeath, bool quadKill ) {
+	const int notice = methodOfDeath;
+	if ( victim && victim->IsType( jkxMultiplayerPlayer::Type ) ) {
+		methodOfDeath = jkx::ScoringMethodMP( notice );
+	}
 	if( !gameLocal.isClient ) {
 		liveEvents.Kill( attacker, victim, methodOfDeath, quadKill );
 		matchLog.Kill( attacker, victim, methodOfDeath, quadKill );
@@ -12159,8 +12164,8 @@ void idMultiplayerGame::SendDeathMessage( idPlayer* attacker, idPlayer* victim, 
 		} else {
 			outMsg.WriteByte( 255 );
 		}
-		
-		outMsg.WriteByte( methodOfDeath );
+
+		outMsg.WriteByte( notice );
 		outMsg.WriteBits( quadKill, 1 );
 		
 		gameLocal.ServerSendInstanceReliableMessage( victim, -1, outMsg );	
@@ -12168,7 +12173,8 @@ void idMultiplayerGame::SendDeathMessage( idPlayer* attacker, idPlayer* victim, 
 		if( gameLocal.isListenServer && gameLocal.GetLocalPlayer() && victim && gameLocal.GetLocalPlayer()->GetInstance() == victim->GetInstance() )
 		{
 			// This is for listen servers, which won't get to ClientProcessReliableMessage
-			ReceiveDeathMessage( attacker, attacker ? playerState[ attacker->entityNumber ].fragCount : -1, victim, victim ? playerState[ victim->entityNumber ].fragCount : -1, methodOfDeath, quadKill );
+			ReceiveDeathMessage( attacker, attacker ? playerState[ attacker->entityNumber ].fragCount : -1, victim,
+								 victim ? playerState[ victim->entityNumber ].fragCount : -1, notice, quadKill );
 		}
 	}
 }
@@ -12181,6 +12187,10 @@ idMultiplayerGame::ReceiveDeathMessage
 ================
 */
 void idMultiplayerGame::ReceiveDeathMessage( idPlayer *attacker, int attackerScore, idPlayer *victim, int victimScore, int methodOfDeath, bool quadKill ) {
+	const int notice = methodOfDeath;
+	if ( victim && victim->IsType( jkxMultiplayerPlayer::Type ) ) {
+		methodOfDeath = jkx::ScoringMethodMP( notice );
+	}
 	idUserInterface *hud = gameLocal.GetLocalPlayer() ? gameLocal.GetLocalPlayer()->hud : NULL;
 
 	// openQ4: a server reported this death to its stream when it scored it
@@ -12281,7 +12291,7 @@ void idMultiplayerGame::ReceiveDeathMessage( idPlayer *attacker, int attackerSco
 		}
 	}
 
-	if ( !jkx::ObituaryMP( attacker, attackerScore, victim, victimScore, methodOfDeath ) ) {
+	if ( !jkx::ObituaryMP( attacker, attackerScore, victim, victimScore, notice ) ) {
 		// echo to console. Liquid methods live in a shared def rather than every player def.
 		idPlayer *localPlayer = gameLocal.GetLocalPlayer( );
 		idStr	  deathText	  = localPlayer ? localPlayer->spawnArgs.GetString( va( "%s_text", icon ), "" ) : "";
@@ -14522,6 +14532,10 @@ static idPlayer *DuelDeathOpponentMP( idPlayer *dead, const rvDuelGameState &due
 }
 
 void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int methodOfDeath ) {
+	const int notice = methodOfDeath;
+	if ( dead && dead->IsType( jkxMultiplayerPlayer::Type ) ) {
+		methodOfDeath = jkx::ScoringMethodMP( notice );
+	}
 	// don't do PrintMessageEvent
 	assert( !gameLocal.isClient );
 
@@ -14662,9 +14676,12 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 	}
 	if ( arena ) {
 		UpdatePlayerRanks( );
+		if ( teamFrag ) {
+			UpdateTeamRanks( );
+		}
 	}
 
-	SendDeathMessage( killer, dead, methodOfDeath, killer ? killer->PowerUpActive( POWERUP_QUADDAMAGE ) : false );
+	SendDeathMessage( killer, dead, notice, killer ? killer->PowerUpActive( POWERUP_QUADDAMAGE ) : false );
 
 	// openQ4: call first frag of a live PvP match (Quake Live / MMREX parity)
 	if ( !firstFragAnnounced && !paired && killer != NULL && killer != dead &&
@@ -26393,6 +26410,10 @@ void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer 
 	// and the review holds the clock at zero, and neither is a last minute.
 	const int clockWarn = ( countdown || !timed || suddenDeath || state != GAMEON ) ? 0 : clockMs < 10000 ? 2 : clockMs < 60000 ? 1 : 0;
 	_mphud->SetStateInt( "oq4_clock_warn", clockWarn );
+	if ( ArenaIntermissionMP( ) ) {
+		// CG_DrawTimer uses elapsed match time even with a finite timelimit.
+		_mphud->SetStateInt( "oq4_elapsed", Max( 0, gameLocal.time - matchStartedTime ) );
+	}
 	_mphud->SetStateString( "oq4_clock", va( "%d:%02d", clockSeconds / 60, clockSeconds % 60 ) );
 	_mphud->SetStateInt( "oq4_ping", playerState[ localPlayer->entityNumber ].ping );
 	// Network quality's loss (13.13): this client's incoming packet loss, in
@@ -26731,6 +26752,29 @@ int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 			--pos;
 		}
 		rows[ pos ] = row;
+	}
+	if ( teams && count > jkx::BoardCapacityMP( count ) ) {
+		// CG_DrawOldScoreboard reserves room for the second team on the
+		// first page. Move displaced rows behind it so scroll still reaches
+		// every player, keeping each team's ranking stable.
+		const int capacity = jkx::BoardCapacityMP( count );
+		int		  first	   = 0;
+		while ( first < count && rows[ first ].team == leading ) {
+			++first;
+		}
+		int second = 0;
+		while ( first + second < count && rows[ first + second ].team == ( leading == red ? blue : red ) ) {
+			++second;
+		}
+		const int visible  = jkx::BoardLeadingRowsMP( first, second, capacity );
+		const int promoted = Min( second, capacity - visible );
+		for ( int i = 0; visible < first && i < promoted; ++i ) {
+			const jkxScoreRow entry = rows[ first + i ];
+			for ( int j = first + i; j > visible + i; --j ) {
+				rows[ j ] = rows[ j - 1 ];
+			}
+			rows[ visible + i ] = entry;
+		}
 	}
 	for ( int i = 0; i < count; ++i ) {
 		jkxScoreRow		   &row	  = rows[ i ];
@@ -27928,6 +27972,9 @@ void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
 	player->ServerSpectate( true );
 	if ( arena ) {
 		UpdatePlayerRanks( );
+		if ( gameLocal.IsTeamGame( ) ) {
+			UpdateTeamRanks( );
+		}
 	}
 	CheckAbortGame( );
 }
@@ -30862,6 +30909,7 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 			SetPlayerScore( p, 0 );
 			SetPlayerTeamScore( p, 0 );
 			UpdatePlayerRanks( );
+			UpdateTeamRanks( );
 		}
 		if ( p->IsInTeleport() ) {
  			p->ServerSendInstanceEvent( idPlayer::EVENT_ABORT_TELEPORTER, NULL, false, -1 );

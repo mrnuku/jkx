@@ -20,7 +20,7 @@ static idCVar cg_missionInfoFlashTime( "cg_missionInfoFlashTime", "10000", CVAR_
 									   "Datapad update duration in milliseconds" );
 
 static idCVar cg_drawTimer( "cg_drawTimer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
-							"Show elapsed level time on the Classic campaign HUD" );
+							"Show elapsed level or match time on the Classic HUD" );
 
 void jkxClassicHud::LoadHud( const idCmdArgs & ) {
 	const char *command = jkx::HudReloadCommand( gameLocal.GameVariant( ) );

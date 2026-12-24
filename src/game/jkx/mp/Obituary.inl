@@ -51,15 +51,16 @@ static bool ObituaryMP( idPlayer *attacker, int score, idPlayer *victim, int vic
 	idStr		  target = info.GetString( "ui_name" );
 	target.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
 	target += "^7";
-	idStr token = "DIED_GENERIC";
+	const char *specific = ObituaryKeyMP( ObituaryCauseMP( method ), attacker == victim );
+	idStr		token	 = "DIED_GENERIC";
 	if ( attacker == victim ) {
 		const char *sex = info.GetString( "sex", victim->spawnArgs.GetString( "gender", "male" ) );
-		token			= SuicideKeyMP( academy, method );
+		token			= specific ? specific : SuicideKeyMP( academy, method );
 		token += !idStr::Icmp( sex, "female" ) || !idStr::Icmp( sex, "f" )	 ? "_FEMALE"
 				 : !idStr::Icmp( sex, "neuter" ) || !idStr::Icmp( sex, "n" ) ? "_GENDERLESS"
 																			 : "_MALE";
 	} else if ( attacker ) {
-		token = method == MAX_WEAPONS + 1 ? "KILLED_TELEFRAG" : KillKeyMP( academy, method );
+		token = specific ? specific : method == MAX_WEAPONS + 1 ? "KILLED_TELEFRAG" : KillKeyMP( academy, method );
 	}
 	const idStr cause = ObituaryTextMP( *table, academy, token );
 	if ( cause.IsEmpty( ) ) {

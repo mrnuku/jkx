@@ -1,3 +1,5 @@
+#include "../../jk3mp/SiegeClass.h"
+
 static void BoardLabelMP( const char *text, int x, int y, int width, float scale = 1.f, bool smallFont = false ) {
 	// CG_Text_Paint maps ITEM_TEXTSTYLE_OUTLINED to a single drop shadow.
 	jkxClassicMatchHud::Proportional( text, x, y, width, colorWhite, scale, false, smallFont, true );
@@ -23,7 +25,7 @@ static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int ra
 				red > blue ? MatchLabelMP( "RED_LEADS", "#str_981136" ) : MatchLabelMP( "BLUE_LEADS", "#str_981137" );
 			MatchLineMP( va( "%s %d / %d", lead, Max( red, blue ), Min( red, blue ) ), 60 );
 		}
-	} else if ( rank >= 0 ) {
+	} else if ( rank >= 0 && !rvDuelGameState::PowerDuel( ) ) {
 		const char *place = MatchLabelMP( "PLACE", "" );
 		const char *of	  = MatchLabelMP( "OF", "" );
 		const char *with  = MatchLabelMP( "WITH", "" );
@@ -35,6 +37,32 @@ static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int ra
 				60 );
 		}
 	}
+}
+
+static const idMaterial *BoardClassIconJK3MP( const jkxScoreRow &row ) {
+	idPlayer *actor = MatchPlayerMP( row.client );
+	if ( !actor || row.spectator || row.ping < 0 || ( row.team != TEAM_MARINE && row.team != TEAM_STROGG ) ) {
+		return NULL;
+	}
+	idStr		  stem = gameLocal.serverInfo.GetString( "si_map" );
+	const idDict *map  = MultiplayerResolveMapDecl( stem );
+	const int	  side = row.team == TEAM_MARINE ? 1 : 2;
+	const int	  slot = map ? jkx::RequestedSiegeClassJK3MP( *actor, *map, side ) : 0;
+	if ( !slot ) {
+		return NULL;
+	}
+	// Match the converted theme by team, slot and class name, as on the
+	// class-selection page. Never take a shader path from userinfo.
+	stem.StripPath( );
+	stem.StripFileExtension( );
+	const idDict *menu = gameLocal.FindEntityDefDict( "jk3/hud/" + stem, false );
+	const idStr	  key  = va( "team%d_class%d_", side, slot );
+	const char	 *name = map->GetString( va( "siege%d_class%d_name", side, slot ) );
+	if ( !menu || !*name || idStr::Icmp( name, menu->GetString( key + "name" ) ) ) {
+		return NULL;
+	}
+	const char *icon = menu->GetString( key + "icon" );
+	return *icon ? declManager->FindMaterial( icon, false ) : NULL;
 }
 
 static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
@@ -64,6 +92,8 @@ static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
 				MatchIconMP( declManager->FindMaterial( icon, false ), 64, y, 32 * scale );
 			}
 		}
+	} else if ( jkx::SiegeJK3MP( ) ) {
+		MatchIconMP( BoardClassIconJK3MP( row ), jkx::FLAG_X_MP, y, scale == 1.f ? 24 : 12 );
 	}
 	if ( row.reviewReady ) {
 		BoardLabelMP( MatchLabelMP( "READY", "#str_41711" ), MatchAcademyMP( ) ? 51 : 36, y + 2, 47, .7f * scale );

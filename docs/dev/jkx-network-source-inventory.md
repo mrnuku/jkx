@@ -1122,3 +1122,9 @@ For `presentation.effect-bezier/rule` and `presentation.effect-cylinder/rule` on
 Raven 85f5846 CODE-mp/game/g_active.c G_UpdateClientBroadcasts selects the Jedi Master for each observer within 2500 units and 100 degrees on both axes. Academy d71d53e8 comments out this carrier path. JKX follows the restored OpenJK 260c59c2 carrier check with an exclusive distance boundary for its opt-in Academy Master mode. Both titles retain the pinned first-ranked eligible Sight viewer stop, including on a miss. OpenJK's later all-viewer Sight change is separate.
 
 The R3 Sight path in 5cdd68e95 preceded the D6 carrier in 93cd67ad2. MasterBroadcastMP now uses the live carrier and actual same-instance snapshot recipient in WriteSnapshot. Native visibility and the snapshot layout stay intact. Check transfer with two observers outside the ordinary PVS. The arena team ballot uses a new reverse direction on the existing team vote reliable opcode between matching peers. Demos and repeaters do not receive private tallies.
+
+## X7 follow scores and rotation
+
+JKX arena death notices use additional values of the existing Q4 method byte for distinct obituary causes. No new fields, packet length, snapshot or save changes. PlayerDeath, SendDeathMessage and ReceiveDeathMessage recover the underlying method for scoring, bots, icons, match logs and stream events. The server and client demo markers also keep that original method. Legacy untagged weapon, world and telefrag values still decode directly. Older clients lack labels for the new methods. Use matching builds. Check all 17 base IDs with each supported cause, then compare remote and listen notifications.
+
+The final prediction frame records lag history while the scoreboard owns the draw. No native delayed-snapshot flag, historical Duel winner or independent off-screen duelist health field is introduced here. See the [presentation findings](jkx-presentation-source-inventory.md#x7-follow-scores-and-rotation).

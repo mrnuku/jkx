@@ -18,8 +18,52 @@ constexpr int PlaceSuffixMP( int rank ) {
 	return rank >= 11 && rank <= 13 ? 0 : rank % 10 <= 3 ? rank % 10 : 0;
 }
 
-// Q4 death notices identify weapon slots. The retail alt-fire, homing
-// and Force causes cannot be reconstructed from a weapon slot.
+// Q4 reserves death methods above the weapon, world and telefrag IDs for
+// other causes. Keep the original scoring method recoverable in the same
+// byte, even when a caster changes weapons while holding someone in Grip.
+enum class obituaryCause_t {
+	Weapon,
+	DarkForce,
+	Sniper,
+	RepeaterAlt,
+	FlechetteMine,
+	Sentry,
+	Fall
+};
+
+constexpr int ObituaryMethodMP( int method, obituaryCause_t cause ) {
+	return method >= 0 && method <= 16 ? method + 32 * int( cause ) : method;
+}
+
+constexpr obituaryCause_t ObituaryCauseMP( int notice ) {
+	return notice >= 32 && notice / 32 <= int( obituaryCause_t::Fall ) && notice % 32 <= 16
+			   ? obituaryCause_t( notice / 32 )
+			   : obituaryCause_t::Weapon;
+}
+
+constexpr int ScoringMethodMP( int notice ) {
+	return notice - 32 * int( ObituaryCauseMP( notice ) );
+}
+
+constexpr const char *ObituaryKeyMP( obituaryCause_t cause, bool self ) {
+	switch ( cause ) {
+		case obituaryCause_t::DarkForce:
+			return self ? "SUICIDE_GENERICDEATH" : "KILLED_DARKFORCE";
+		case obituaryCause_t::Sniper:
+			return self ? "SUICIDE_SHOT" : "KILLED_DISRUPTORSNIPE";
+		case obituaryCause_t::RepeaterAlt:
+			return self ? "SUICIDE_EXPLOSIVES" : "KILLED_REPEATERALT";
+		case obituaryCause_t::FlechetteMine:
+			return self ? "SUICIDE_EXPLOSIVES" : "KILLED_FLECHETTE_MINE";
+		case obituaryCause_t::Sentry:
+			return self ? "SUICIDE_GENERICDEATH" : "KILLED_SENTRY";
+		case obituaryCause_t::Fall:
+			return self ? "SUICIDE_FALLDEATH" : "KILLED_FORCETOSS";
+		default:
+			return nullptr;
+	}
+}
+
 constexpr const char *KillKeyMP( bool academy, int slot ) {
 	switch ( slot ) {
 		case 0:

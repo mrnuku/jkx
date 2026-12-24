@@ -29,7 +29,9 @@ static idPlayerStart *CollectArenaStarts( idPlayer *player, const char *role, bo
 		idPlayerStart *spot = static_cast<idPlayerStart *>( entity );
 		// Saga aliases are ordinary starts only outside Saga. A missing
 		// side must retry true DM spots, never the opposing side's base.
-		if ( saga && spot->spawnArgs.FindKey( "arena_start" ) ) {
+		const char *source = spot->spawnArgs.GetString( "arena_start" );
+		if ( !SagaFallbackMP( saga, !idStr::Icmp( source, "info_player_imperial" ),
+							  !idStr::Icmp( source, "info_player_rebel" ) ) ) {
 			continue;
 		}
 		if ( role ? idStr::Icmp( role, spot->GetEntityDefName( ) ) != 0 : !OrdinaryStartMP( *spot, siege ) ) {
