@@ -42,6 +42,11 @@ def recipe():
           ["materials/jk2/disintegration.mtr", "effects/jk2/disruptor_death_smoke.fx"])
     phase("jk2-arena-text", [convert("--title", "jk2", "arena-text", retail)],
           campaign.arena_text_outputs("jk2"))
+    phase("jk2-hud-holdables", [convert("jk2-hud-holdables", retail)],
+          ["materials/jk2/holdables.mtr", "textures/jkx/gfx/hud/i_icon_seeker.tga",
+           "textures/jkx/gfx/hud/i_icon_shieldwall.tga",
+           *(f"strings/{language}_jk2_holdables_datapad.lang"
+             for language in ("english", "british", "french", "german", "italian", "spanish"))])
     phase("sound", [convert("sound", retail, path, cue) for cue, path in {
         **campaign.JEDI_SOUND_CUES, "baton_idle": "sound/weapons/baton/idle.wav",
         "energy_crackle": "sound/effects/energy_crackle.wav",
