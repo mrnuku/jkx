@@ -5,6 +5,13 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+Run `python tools/jkx/gameplay_inventory.py --write` after source changes,
+then `python tools/jkx/sourcemap.py --check-links` to validate registered
+function anchors and ranges. Native engine files cited outside the gameplay
+inventory contribute to link resolution only. The dashboard check, write and
+audit commands also validate links before querying clangd. A successful link
+check leaves live fingerprint reconciliation and qualification outstanding.
+
 ## Register checkout and publication
 
 The public [sourcemap repository](https://github.com/mrnuku/jkx-sourcemap.git)

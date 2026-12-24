@@ -14,6 +14,16 @@ def definitions(source, path="game/example.cpp"):
 
 
 class SourceMapTest(unittest.TestCase):
+    def test_stale_inventory_anchor_requires_refresh(self):
+        symbol = "src/menu.inl:Screen"
+        lines = ["", "void Screen() {}"]
+        with patch.object(sm.sourcemap, "source_lines", return_value=lines):
+            for line in (0, 1, 3):
+                with self.subTest(line=line), self.assertRaisesRegex(ValueError, "gameplay_inventory.py --write"):
+                    sm.sourcemap.resolve({symbol: [("src/menu.inl", line, "Screen")]}, symbol)
+            current = ("src/menu.inl", 2, "Screen")
+            self.assertEqual(sm.sourcemap.resolve({symbol: [current]}, symbol), current)
+
     def test_scoped_blocks(self):
         lines = ["void a() {", "  if (ok)", "    apply();", "}", "}"]
         span = {"first": "if (ok)", "last": "apply();"}
