@@ -15,6 +15,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	const idVec4 option( .65f, .65f, 1, 1 );
 	const int	 row  = menu.option < 0 ? -1 : menu.row;
 	const bool	 dual = menu.type == 1;
+	const int	 now  = Sys_Milliseconds( );
 	SaberArt( "sabermenu_back", 0, 0, 640, 480 );
 	if ( menu.story == 7 ) {
 		SaberArt( "menu_blendbox", 100, 26, 440, 24 );
@@ -35,13 +36,15 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 		jkxCampaign::StyleDescription( SaberLabel( menu.style == 1 ? 57 : 58 ) );
 	} else {
 		SaberArt( "sabermenu_box", 4, 66, 219, 165 );
+		const float expansion = menu.motion.box.Paint( now, menu.type ? 1.0f : 0.0f, 20, 5 );
+		const float height	  = 44 * expansion;
 		for ( int i = 0; i < 2; ++i ) {
 			const int x = i ? 418 : 212;
 			SaberArt( "sabermenu_box_top", x, 66, 219, 60 );
-			if ( menu.type ) {
-				SaberArt( "sabermenu_box_middle", x, 126, 219, 44 );
+			if ( height > 0 ) {
+				SaberArt( "sabermenu_box_middle", x, 126, 219, height );
 			}
-			SaberArt( "sabermenu_box_bottom", x, menu.type ? 170 : 126, 219, 60 );
+			SaberArt( "sabermenu_box_bottom", x, 126 + height, 219, 60 );
 		}
 		SaberArt( "menu_boxes_left", 0, -60, 320, 160 );
 		SaberArt( "menu_boxes_right", 320, -60, 320, 160 );
@@ -78,9 +81,12 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 				SaberArt( va( "saber_icon_%s", icons[ i ] ), x, top, 24, 24 );
 			}
 		}
+		if ( expansion < 1 ) {
+			const float width = 198 * ( 1 - expansion );
+			SaberArt( "sabermenu_stylebox_left", 425 - width, 183, width, 40 );
+			SaberArt( "sabermenu_stylebox_right", 425, 183, width, 40 );
+		}
 		if ( !menu.type ) {
-			SaberArt( "sabermenu_stylebox_left", 227, 183, 198, 40 );
-			SaberArt( "sabermenu_stylebox_right", 425, 183, 198, 40 );
 			if ( row == 5 ) {
 				SaberArt( "menu_buttonback", 240, 190, 380, 24 );
 			}
@@ -95,12 +101,13 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	}
 	const idStr first  = menu.Hilt( 0 );
 	const idStr second = menu.Hilt( 1 );
-	const bool	ready  = jkxSaberPreview::DrawLoadout( player, idVec4( 12, 240, 615, 170 ),
-													   dual		   ? 4
-													   : menu.type ? 5
-																   : 2,
-													   first, second, menu.Color( 0 ), menu.Color( 1 ),
-													   180.0f + ( Sys_Milliseconds( ) / 20 ) % 360 );
+	const bool	ready =
+		jkxSaberPreview::DrawLoadout( player, idVec4( 12, 240, 615, 170 ),
+									  dual		  ? 4
+									  : menu.type ? 5
+												  : 2,
+									  first, second, menu.Color( 0 ), menu.Color( 1 ), 180.0f + ( now / 20 ) % 360,
+									  menu.motion.PrimaryY( now, false, dual ) );
 	if ( row == 6 ) {
 		SaberArt( "menu_buttonback", 455, 444, 130, 24 );
 	}

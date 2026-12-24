@@ -7,7 +7,7 @@ const char *SaberLabel( int index ) {
 	return common->GetLocalizedString( va( "#str_%d", 91200500 + index ) );
 }
 
-void SaberArt( const char *name, int x, int y, int width, int height ) {
+void SaberArt( const char *name, float x, float y, float width, float height ) {
 	renderSystem->SetColor( colorWhite );
 	renderSystem->DrawStretchPic( x, y, width, height, 0, 0, 1, 1,
 								  declManager->FindMaterial( va( "jk3/saber_menu/%s", name ) ) );
@@ -96,9 +96,10 @@ bool DrawSaberMenuMP( ) {
 			SaberArt( va( "saber_icon_%s", colors[ i ] ), left, 237, 24, 24 );
 		}
 	}
-	const bool ready = jkxSaberPreview::DrawLoadout( *player, idVec4( 105, 260, 430, 128 ), menu->Category( ),
-													 menu->Value( 1 ), menu->Value( 2 ), menu->Value( 3 ),
-													 menu->Value( 4 ), 180 + ( Sys_Milliseconds( ) / 20 ) % 360 );
+	const int  now	 = Sys_Milliseconds( );
+	const bool ready = jkxSaberPreview::DrawLoadout(
+		*player, idVec4( 105, 260, 430, 128 ), menu->Category( ), menu->Value( 1 ), menu->Value( 2 ), menu->Value( 3 ),
+		menu->Value( 4 ), 180 + ( now / 20 ) % 360, menu->motion.PrimaryY( now, true, dual ) );
 	const bool apply = menu->pointer ? hover == 5 : row == 5;
 	if ( apply ) {
 		SaberArt( "menu_buttonback", 265, 400, 110, 32 );

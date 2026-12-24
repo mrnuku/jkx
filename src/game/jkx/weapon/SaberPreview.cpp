@@ -272,7 +272,8 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 }
 
 bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int category, const char *primary,
-								   const char *secondary, const char *rightColor, const char *leftColor, float yaw ) {
+								   const char *secondary, const char *rightColor, const char *leftColor, float yaw,
+								   float primaryY ) {
 	const bool mp	= gameLocal.isMultiplayer;
 	const bool dual = category == 4;
 	if ( player.GetGameTitle( ) != jkx::GAME_JK3 || ( category != 2 && !dual && category != 5 ) || rect.z <= 0 ||
@@ -325,11 +326,8 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 		// ingame_saber.menu positions the 430-square items 60 units apart.
 		// Campaign saber.menu moves the first 615-square item up 50 units
 		// for dual sabers and leaves the second at its authored y of -50.
-		const float	 center = mp ? rect.z * 0.5f - ( dual ? 240.0f : 220.0f ) + 60.0f * hand
-								 : rect.z * 0.5f - rect.y +
-									   ( hand	? -50.0f
-										 : dual ? -130.0f
-												: -80.0f );
+		const float center =
+			rect.z * 0.5f - rect.y + ( mp ? 40.0f : 0.0f ) + ( hand ? ( mp ? 40.0f : -50.0f ) : primaryY );
 		const idVec3 position( 0, 10.0f, -10.0f + ( rect.w * 0.5f - center ) * units );
 		const idVec3 tint = jkx::SaberNameTint( hand ? leftColor : rightColor );
 		if ( !DrawHiltPose( view, slot, *profile, position, orientation, tint, count ) ) {

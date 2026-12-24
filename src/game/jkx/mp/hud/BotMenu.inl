@@ -61,8 +61,8 @@ static void BotInputMP( const idCmdArgs &args, bool move ) {
 			return;
 		}
 	}
-	const bool up = key == K_UPARROW || key == K_JOY9 || key == K_MWHEELUP;
-	if ( up || key == K_DOWNARROW || key == K_JOY10 || key == K_MWHEELDOWN || key == K_TAB ) {
+	const bool up = key == K_UPARROW || key == K_KP_UPARROW || key == K_JOY9 || key == K_MWHEELUP;
+	if ( up || key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_JOY10 || key == K_MWHEELDOWN || key == K_TAB ) {
 		voiceSelection = jkx::botMenu_t::Focus( voiceSelection, up ? -1 : 1, teams );
 		ArenaMenuSoundMP( "menuroam" );
 		return;

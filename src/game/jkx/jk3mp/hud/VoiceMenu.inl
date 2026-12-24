@@ -93,8 +93,9 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	}
 	const int  key	 = atoi( args.Argv( 2 ) );
 	const int  count = jkx::VoiceRowsJK3MP( voicePage );
-	const bool up	 = key == K_UPARROW || key == K_JOY9 || key == K_MWHEELUP;
-	const bool down	 = key == K_DOWNARROW || key == K_JOY10 || key == K_MWHEELDOWN || key == K_TAB;
+	const bool up	 = key == K_UPARROW || key == K_KP_UPARROW || key == K_JOY9 || key == K_MWHEELUP;
+	const bool down =
+		key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_JOY10 || key == K_MWHEELDOWN || key == K_TAB;
 	if ( up || down ) {
 		voicePointer = false;
 		voiceSelection =
@@ -102,8 +103,10 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		ArenaMenuSoundMP( "menuroam" );
 		return;
 	}
+	const bool click	= key == K_MOUSE1 || key == K_MOUSE2;
+	const int  shortcut = jkx::VoiceShortcutJK3MP( voicePage, key );
 	int choice = voiceSelection;
-	if ( key == K_MOUSE1 ) {
+	if ( click ) {
 		// ingame_voicechat.menu requests outOfBoundsClick. A click on a
 		// gap inside the frame must not invoke the previously focused row.
 		if ( jkx::VoiceOutsideJK3MP( voiceMouseX, voiceMouseY ) ) {
@@ -114,12 +117,9 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		if ( choice < 0 ) {
 			return;
 		}
-	} else if ( key >= '1' && key <= '6' ) {
-		choice = key - '1';
-		if ( choice >= count ) {
-			return;
-		}
-	} else if ( key == K_ESCAPE || key == K_JOY4 || key == K_MOUSE2 || key == K_BACKSPACE ) {
+	} else if ( shortcut >= 0 ) {
+		choice = shortcut;
+	} else if ( key == K_ESCAPE || key == K_JOY4 || key == K_BACKSPACE ) {
 		CloseVoiceJK3MP( );
 		return;
 	} else if ( key != K_ENTER && key != K_KP_ENTER && key != K_JOY3 ) {
@@ -130,7 +130,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	} else if ( !voicePage ) {
 		voicePage	   = choice + 1;
 		voiceSelection = 0;
-		voicePointer   = key == K_MOUSE1;
+		voicePointer   = click;
 		ArenaMenuSoundMP( "menuroam" );
 	} else {
 		const char *token = menu->GetString( va( "command%d", jkx::VoiceTitleJK3MP( voicePage ) + choice + 1 ) );

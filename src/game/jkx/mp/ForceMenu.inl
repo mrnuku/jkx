@@ -24,7 +24,9 @@ static void ArenaMenuSoundMP( const char *cue ) {
 		const idSoundShader *sound =
 			declManager->FindSound( va( "sound/%s/interface/%s", academy ? "jk3" : "jk2", cue ), false );
 		if ( sound ) {
-			local->StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
+			// Item_SetFocus plays a local UI sample. Input can arrive outside
+			// a simulation frame, when entity sound starts are suppressed.
+			soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, sound->GetName( ) );
 		}
 	}
 }
@@ -90,6 +92,20 @@ void jkx::ApplyForceRankMP( bool prompt ) {
 	}
 }
 
+static void ApplyForceMenuMP( bool button ) {
+	// Both arena menus publish the current powers on user dismissal.
+	// Explicit Cancel and non-user teardown discard the draft instead.
+	if ( button ) {
+		ArenaMenuSoundMP( "button1" );
+	}
+	if ( !forceMenu.AllocationDisabled( ) ) {
+		char request[ 23 ];
+		forceMenu.Request( request );
+		cvarSystem->SetCVarString( "forcepowers", request );
+	}
+	jkx::CloseForceMenuMP( );
+}
+
 static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	// Session routes the active loadout editor's keys through this command.
 	if ( editingSabers || editingCampaignSabers ) {
@@ -133,7 +149,12 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		}
 		const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
 							 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-		const int	row	   = forceMenu.Hit( Min( 1.1f, aspect ) );
+		const float unit = Min( 1.1f, aspect );
+		if ( !move && forceMenu.Outside( unit ) ) {
+			ApplyForceMenuMP( false );
+			return;
+		}
+		const int row = forceMenu.Hit( unit );
 		if ( row < 0 ) {
 			return;
 		}
@@ -145,17 +166,16 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 			return;
 		}
 	}
-	const bool enter = click || !idStr::Icmp( action, "enter" );
-	if ( args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ||
-		 ( enter && forceMenu.selected == jkx::forceMenu_t::Cancel ) ) {
+	const bool enter = click || !idStr::Icmp( action, "enter" ) ||
+					   ( secondary && ( forceMenu.selected == jkx::forceMenu_t::Commit ||
+										forceMenu.selected == jkx::forceMenu_t::Cancel ) );
+	if ( !idStr::Icmp( action, "escape" ) ) {
+		ApplyForceMenuMP( false );
+	} else if ( args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ||
+				( enter && forceMenu.selected == jkx::forceMenu_t::Cancel ) ) {
 		jkx::CloseForceMenuMP( );
 	} else if ( !idStr::Icmp( action, "commit" ) || ( enter && forceMenu.selected == jkx::forceMenu_t::Commit ) ) {
-		if ( !forceMenu.AllocationDisabled( ) ) {
-			char request[ 23 ];
-			forceMenu.Request( request );
-			cvarSystem->SetCVarString( "forcepowers", request );
-		}
-		jkx::CloseForceMenuMP( );
+		ApplyForceMenuMP( true );
 	} else if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "wheelup" ) ) {
 		forceMenu.Move( -1 );
 		ArenaMenuSoundMP( "menuroam" );

@@ -44,10 +44,25 @@ def check_selection():
     fields = {key.casefold(): value for key, value in entries}
     if len(fields) != len(entries):
         raise ValueError("Duplicate menu field")
+    for slot, destination in enumerate(("tier_mapname", "hoth2", "vjun1", "taspir1")):
+        if fields[f"launch_{slot}"] != destination:
+            raise ValueError(f"Incorrect weapon_menu launch {slot}")
+    maps = ("t1_sour t1_surprise t1_fatal t1_danger t1_rail t2_rancor t2_trip t2_wedge t2_rogue t2_dpred "
+            "t3_rift t3_stamp t3_hevil t3_byss t3_bounty").split()
+    for i, destination in enumerate(maps):
+        tier, row = i // 5 + 1, i % 5 + 1
+        if fields[f"map_tier{tier}_accbut{row}"] != destination:
+            raise ValueError(f"Wrong mission action {destination}")
+        for endpoint in ("from", "to"):
+            if not fields[f"planet_{endpoint}_tier{tier}_miss{row}"]:
+                raise ValueError(f"Missing planet {endpoint} for {destination}")
     materials = (game / "materials/jk3/selection.mtr").read_text(encoding="ascii")
     paths = set(re.findall(r"^jk3/selection/[\w./-]+$", materials, re.M))
     for key, value in entries:
-        if key.startswith(("planet_", "pic_")) and value not in paths:
+        if key.startswith(("planet_from_", "planet_to_")):
+            if len(value.split()) != 4:
+                raise ValueError(f"Bad transition {key}")
+        elif key.startswith(("planet_", "pic_")) and value not in paths:
             raise ValueError(f"{key} references missing material {value}")
     for path in re.findall(r"^map ([\w./-]+)$", materials, re.M):
         if path != "_white" and not (game / path).is_file():
@@ -80,13 +95,13 @@ def check_selection():
         if len({fields[f"planet_{planet}_{i}"] for i in range(32)}) != 32:
             raise ValueError(planet)
     keys = {value for value in fields.values() if value.startswith("#str_")}
-    if len(keys) != 143 or any(f"glyph_{i}" not in fields for i in range(256)):
+    if len(keys) != 144 or any(f"glyph_{i}" not in fields for i in range(256)):
         raise ValueError("Missing menu text or glyph metrics")
     for language in ("english", "french", "german", "spanish"):
         text = (game / f"strings/{language}_jk3_selection.lang").read_text(encoding="utf-8-sig")
         if set(re.findall(r'^"(#str_\d+)"\s+".+"$', text, re.M)) != keys or r"\\n" in text:
             raise ValueError(f"Invalid menu text {language}")
-    print(len(paths), "menu materials, 14 animated planets, 15 responses and 143 strings per language")
+    print(len(paths), "menu materials, 14 animated planets, 15 responses and 144 strings per language")
 
 
 def check_arena_travel(q4):

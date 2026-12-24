@@ -174,6 +174,12 @@ struct forceMenu_t {
 		} while ( !Focusable( selected ) );
 	}
 
+	// ingame_playerforce.menu runs setForce "none" from onClose.
+	// Use the bounds of the rendered panel, including the widescreen scale.
+	constexpr bool Outside( float unit ) const {
+		return mouseX <= 320 - 276 * unit || mouseX >= 320 + 276 * unit || mouseY <= 24 || mouseY >= 456;
+	}
+
 	constexpr int Hit( float unit ) const {
 		const float x = ( mouseX - 320 ) / unit;
 		if ( mouseY >= 409 && mouseY < 439 ) {

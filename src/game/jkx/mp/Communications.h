@@ -22,6 +22,16 @@ constexpr int VoiceRowsJK3MP( int page ) {
 	return page == 1 ? 3 : page == 2 || page == 5 ? 4 : page == 4 ? 5 : 6;
 }
 
+constexpr int VoiceShortcutJK3MP( int page, int key ) {
+	// UI_Chat_*_HandleKey accepts both digit and shifted US keys.
+	for ( int i = 0; i < VoiceRowsJK3MP( page ); ++i ) {
+		if ( key == '1' + i || key == "!@#$%^"[ i ] ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 constexpr int VoiceHitJK3MP( int page, int x, int y ) {
 	if ( x < 20 || x >= 180 ) {
 		return -1;

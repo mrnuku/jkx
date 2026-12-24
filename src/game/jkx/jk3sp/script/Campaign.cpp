@@ -1,13 +1,16 @@
 #include "../../../Game_local.h"
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../hud/ClassicHud.h"
+#include "../../hud/MenuTransition.h"
 #include "../../weapon/WeaponIdentity.h"
 #include "../../sp/Inventory.h"
 #include "../../sp/hud/Datapad.h"
 #include "../../sp/hud/MenuFocus.h"
+#include "../../sp/hud/MenuSound.h"
 #include "Campaign.h"
 #include "Loadout.h"
 #include "../weapon/SaberMenu.h"
+#include "../../mp/ForceMenu.h"
 #include "../weapon/SaberReward.h"
 
 namespace {
@@ -82,15 +85,34 @@ int ForceStatus( const idDict &state ) {
 int Rows( const idDict &state );
 unsigned int EnabledRows( const idDict &state, int page );
 
+// Fade and transition2 run on separate item clocks. Keep the current
+// marker sizes and opacity if Back interrupts a zoom. A saved briefing
+// can also resume from the existing selection_zoom checkpoint.
+struct missionMotion_t {
+	jkx::menuTransition_t galaxy{ 1 };
+	jkx::menuTransition_t markers{ 1 };
+	jkx::menuTransition_t planet;
+	jkx::menuTransition_t caption;
+	int					  zoom = -1;
+	int					  last = -1;
+};
+
+missionMotion_t missionMotion;
+
 void SetPage( idDict &state, int page ) {
 	const int old = state.GetInt( "selection_page" );
 	if ( page == BRIEFING && old == MISSIONS ) {
 		state.SetInt( "selection_zoom", gameLocal.time );
+		missionMotion.zoom	  = gameLocal.time;
+		missionMotion.planet  = jkx::menuTransition_t( );
+		missionMotion.caption = jkx::menuTransition_t( );
 	} else if ( page == MISSIONS ) {
 		if ( old == BRIEFING ) {
 			state.SetInt( "selection_zoom", gameLocal.time );
+			missionMotion.zoom = gameLocal.time;
 		} else {
 			state.Delete( "selection_zoom" );
+			missionMotion = missionMotion_t( );
 		}
 	}
 	if ( page == MISSIONS ) {
@@ -234,7 +256,7 @@ unsigned int EnabledRows( const idDict &state, int page ) {
 }
 
 bool Hit( const idVec4 &r, int x, int y ) {
-	return x >= r.x && x < r.x + r.z && y >= r.y && y < r.y + r.w;
+	return jkx::MenuRectSP( x, y, r.x, r.y, r.z, r.w );
 }
 
 int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y ) {
@@ -346,6 +368,11 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 		}
 		return !Hit( idVec4( 390, 433, 238, 42 ), state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
 	}
+	if ( ( page == FORCE || page == WEAPONS ) &&
+		 Hit( helpButton, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
+		state.SetInt( "selection_cursor", Rows( state ) );
+		return false;
+	}
 	const int hit = MenuHit( *layout, state, page, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
 	if ( hit >= 0 && ( EnabledRows( state, page ) & ( 1u << hit ) ) ) {
 		state.SetInt( "selection_cursor", hit );
@@ -354,10 +381,29 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 	return true;
 }
 
+const char *MissionDestination( int tier, int row, int slot ) {
+	if ( tier < 0 || tier >= 3 || slot < 0 || slot > 3 || ( !slot && ( row < 0 || row >= 5 ) ) ) {
+		return "";
+	}
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+	if ( !layout || !layout->FindKey( "launch_0" ) ) {
+		// Earlier converted declarations stored only labels and artwork.
+		return slot ? mandatory[ slot - 1 ] : missions[ tier * 5 + row ].key;
+	}
+	if ( slot ) {
+		return layout->GetString( va( "launch_%d", slot ) );
+	}
+	if ( idStr::Icmp( layout->GetString( "launch_0" ), "tier_mapname" ) ) {
+		return "";
+	}
+	return layout->GetString( va( "map_tier%d_accbut%d", tier + 1, row + 1 ) );
+}
+
 void Confirm( idPlayer &player ) {
 	idDict	   &state = player.spawnArgs;
 	const idStr map	  = state.GetString( "selection_map" );
 	const idStr path  = idStr( "maps/jk3/" ) + map;
+	// A mission script can redirect a pending choice before the player confirms it.
 	if ( !player.CanChangeCampaignMap( ) || !idGameDirPolicy::IsPortableSegment( map ) ||
 		 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
 		state.SetBool( "selection_failed", true );
@@ -549,7 +595,7 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 	state.SetInt( "selection_mandatory", direct ? weaponMenu : 0 );
 	state.SetInt( "selection_saber_menu", pending.GetInt( "saber_menu" ) );
 	if ( direct ) {
-		state.Set( "selection_map", mandatory[ weaponMenu - 1 ] );
+		state.Set( "selection_map", MissionDestination( weaponMenu - 1, 0, weaponMenu ) );
 	}
 	state.SetBool( "selection_pressed", true );
 	ui_campaignMenu.SetBool( true );
@@ -584,7 +630,7 @@ void jkxCampaign::ContinueSaber( idPlayer &player ) {
 	SummaryPage( player, STORY );
 }
 
-static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboard ) {
+static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboard, bool tab = false ) {
 	idDict	 &state = player.spawnArgs;
 	const int page	= state.GetInt( "selection_page" );
 	if ( !page || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
@@ -608,10 +654,7 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	const int  prior   = state.GetInt( "selection_cursor" );
 	const bool outside = !keyboard && UpdatePointer( state, cmd, page, move );
 	if ( prior != state.GetInt( "selection_cursor" ) ) {
-		const idSoundShader *cue = declManager->FindSound( "sound/jk3/interface/menuroam", false );
-		if ( cue ) {
-			player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
-		}
+		jkx::MenuFocusSoundSP( player, true );
 	}
 	const bool pressed = state.GetBool( "selection_pressed" );
 	if ( !keyboard ) {
@@ -627,12 +670,13 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 		}
 		return true;
 	}
-	if ( ( page == FORCE || page == WEAPONS ) && accept && state.GetBool( "selection_pointer" ) &&
-		 Hit( helpButton, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
-		state.SetBool( "selection_help", true );
+	if ( outside && accept && !back ) {
 		return true;
 	}
-	if ( outside && accept && !back ) {
+	const bool hasHelp = page == FORCE || page == WEAPONS;
+	if ( hasHelp && accept && !back && state.GetInt( "selection_cursor" ) == Rows( state ) ) {
+		jkx::MenuFocusSoundSP( player, true );
+		state.SetBool( "selection_help", true );
 		return true;
 	}
 	if ( page >= VICTORY ) {
@@ -666,13 +710,10 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 						   move, accept, back, state.GetInt( "selection_weapons" ) );
 	}
 	if ( move ) {
-		const int next = jkx::CampaignFocus( cursor, move, count, EnabledRows( state, page ) );
+		const int next = jkx::CampaignMenuFocus( cursor, move, count, EnabledRows( state, page ), tab && hasHelp );
 		state.SetInt( "selection_cursor", next );
 		if ( next >= 0 && next != cursor ) {
-			const idSoundShader *cue = declManager->FindSound( "sound/jk3/interface/menuroam", false );
-			if ( cue ) {
-				player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
-			}
+			jkx::MenuFocusSoundSP( player, true );
 		}
 		return true;
 	}
@@ -680,6 +721,9 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 		player.StopSound( SND_CHANNEL_RADIO, false );
 	}
 	if ( back || ( accept && page != MISSIONS && cursor == count - 1 ) ) {
+		if ( page == BRIEFING || page == ACKNOWLEDGMENT ) {
+			jkx::MenuSoundSP( player, "sound/jk3/interface/esc" );
+		}
 		if ( page == MISSIONS || ( page == WEAPONS && state.GetInt( "selection_mandatory" ) ) ) {
 			ClearSelection( state );
 		} else if ( page == BRIEFING || ( page == CONFIRM && state.GetBool( "selection_return" ) ) ) {
@@ -694,7 +738,7 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	}
 	if ( page == MISSIONS ) {
 		const int	tier = state.GetInt( "selection_tier" );
-		const char *map	 = cursor == 5 ? academy[ tier ] : missions[ tier * 5 + cursor ].key;
+		const char *map	 = cursor == 5 ? academy[ tier ] : MissionDestination( tier, cursor, 0 );
 		idDict		pending;
 		pending.Set( "tiers_complete", state.GetString( "selection_complete" ) );
 		if ( Completed( pending, map ) ) {
@@ -706,6 +750,10 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 		if ( cursor == 5 ) {
 			SummaryPage( player, ALIGNMENT );
 		} else {
+			const idDict *sounds = gameLocal.FindEntityDefDict( "force_assets", false );
+			if ( sounds && sounds->FindKey( "snd_protect" ) ) {
+				jkx::MenuSoundSP( player, sounds->GetString( "snd_protect" ) );
+			}
 			SetPage( state, BRIEFING );
 		}
 	} else if ( page == BRIEFING ) {
@@ -717,11 +765,13 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 		}
 		SetPage( state, ACKNOWLEDGMENT );
 	} else if ( page == ACKNOWLEDGMENT ) {
+		jkx::MenuFocusSoundSP( player, true );
 		SetPage( state, CanAllocate( state ) ? FORCE : WEAPONS );
 	} else if ( page == FORCE ) {
 		const int pending = state.GetInt( "selection_power", "-1" );
 		if ( cursor == 8 ) {
 			if ( pending >= 0 ) {
+				jkx::MenuFocusSoundSP( player, true );
 				SetPage( state, WEAPONS );
 			}
 		} else if ( cursor == pending ) {
@@ -746,6 +796,7 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 			state.SetInt( "selection_removed", state.GetInt( "selection_removed" ) | ( bits & ( 1 << cursor ) ) );
 		}
 	} else if ( page == CONFIRM ) {
+		jkx::MenuFocusSoundSP( player, true );
 		Confirm( player );
 	}
 	return true;
@@ -765,6 +816,9 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		// The draft UI is transient. Restore a pending choice from this
 		// actor's saved fields after loading, before accepting gameplay input.
 		if ( player.health <= 0 ) {
+			if ( jkx::CampaignSaberMenu( ) ) {
+				jkx::CloseForceMenuMP( );
+			}
 			ClearSelection( player.spawnArgs );
 		} else {
 			jkx::OpenSaberRewardJK3SP( player, reward );
@@ -809,7 +863,7 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 		input.forwardmove = tab ? -127 : vertical * 127;
 		input.rightmove	  = horizontal * 127;
 		input.buttons	  = enter ? BUTTON_USE : 0;
-		SelectionInput( *player, input, true );
+		SelectionInput( *player, input, true, tab );
 	} else if ( CampaignDatapad( *player ) ) {
 		jkxDatapad::MenuKey( *player, horizontal, vertical, enter, cancel || tab );
 	}
@@ -1171,7 +1225,8 @@ struct selectionView_t {
 	}
 
 	void Help( int page ) {
-		Label( helpButton, Localized( layout, "HELP" ), menuGold );
+		const bool focused = state.GetInt( "selection_cursor" ) == Rows( state );
+		Label( helpButton, Localized( layout, "HELP" ), focused ? colorWhite : menuGold );
 		if ( !state.GetBool( "selection_help" ) ) {
 			return;
 		}
@@ -1193,6 +1248,27 @@ struct selectionView_t {
 		Label( done, Localized( layout, "OKAY" ), menuGold );
 	}
 
+	void PlanetLabel( const idStr &group, int index, const char *name, float progress ) {
+		const idStr row = group + va( "miss%d", index + 1 );
+		if ( layout.FindKey( "planet_from_" + row ) && layout.FindKey( "planet_to_" + row ) ) {
+			const idVec4 from = layout.GetVec4( "planet_from_" + row );
+			const idVec4 to	  = layout.GetVec4( "planet_to_" + row );
+			idVec4		 rect = from + ( to - from ) * progress;
+			// The autowrapped planet_name has a left text inset, and draws
+			// its first line at the top even in tier three's tall window.
+			rect.x += 8;
+			rect.y -= 1;
+			rect.w = 20;
+			Label( rect, Localized( layout, name ), menuBlue, .8f, false );
+		} else if ( progress == 0 ) {
+			const idVec4 pos = layout.GetVec4( group + va( "loc_but%02d_on", index + 1 ) );
+			Label( idVec4( idMath::ClampFloat( 24, 450, pos.x + pos.z * 0.5f - 80 ), pos.y + pos.w, 160, 20 ),
+				   Localized( layout, name ), menuBlue );
+		} else {
+			Label( idVec4( 192, 250, 256, 20 ), Localized( layout, name ), menuBlue );
+		}
+	}
+
 	void Missions( int page, int cursor ) {
 		const int	tier  = state.GetInt( "selection_tier" );
 		const idStr group = va( "tier%d_", tier + 1 );
@@ -1210,9 +1286,23 @@ struct selectionView_t {
 								  "NAR_KREETA", "ZONJU_V",	"KRIL_DOR", "CORUSCANT", "DOSUUN",
 								  "CHANDRILA",	"TANAAB",	"YALARA",	"BYSS",		 "ORD_MANTELL" };
 		const int	location  = tier * 5 + idMath::ClampInt( 0, 4, index );
-		const int elapsed = state.FindKey( "selection_zoom" ) ? gameLocal.time - state.GetInt( "selection_zoom" ) : 500;
-		const float	 fade = jkx::MissionStepJK3( elapsed, 25, 20 );
-		const float	 fraction = page == MISSIONS ? fade : 1 - fade;
+		const int	zoom	  = state.GetInt( "selection_zoom", "-1" );
+		const bool	overview  = page == MISSIONS;
+		if ( missionMotion.zoom != zoom || gameLocal.time < missionMotion.last ) {
+			missionMotion		  = missionMotion_t( );
+			missionMotion.zoom	  = zoom;
+			const int	elapsed	  = zoom < 0 ? 500 : gameLocal.time - zoom;
+			const float fade	  = jkx::MissionStepJK3( elapsed, 25, 20 );
+			const float markers	  = jkx::MissionStepJK3( elapsed, 20, 25 );
+			missionMotion.galaxy  = jkx::menuTransition_t( overview ? fade : 1 - fade );
+			missionMotion.markers = jkx::menuTransition_t( overview ? markers : 1 - markers );
+			missionMotion.planet  = jkx::menuTransition_t( jkx::MissionStepJK3( elapsed, 10, 15 ) );
+			missionMotion.caption = jkx::menuTransition_t( jkx::MissionStepJK3( elapsed, 20, 15 ) );
+		}
+		missionMotion.last		= gameLocal.time;
+		const int	 now		= Sys_Milliseconds( );
+		const float	 fraction	= missionMotion.galaxy.Paint( now, overview ? 1 : 0, 25, 20, .05f );
+		const float	 markerSize = missionMotion.markers.Paint( now, overview ? 1 : 0, 20, 25 );
 		const idVec4 tint( 1, 1, 1, fraction );
 		if ( fraction > 0 ) {
 			Item( group + "starfield", tint );
@@ -1221,7 +1311,7 @@ struct selectionView_t {
 		if ( fraction < 1 ) {
 			Item( group + "stars_close", idVec4( 1, 1, 1, 1 - fraction ) );
 		}
-		if ( fraction > 0 ) {
+		if ( markerSize > 0 ) {
 			const unsigned int enabled = page == MISSIONS ? EnabledRows( state, page ) : 0;
 			for ( int i = 0; i < 5; ++i ) {
 				if ( page == MISSIONS && i == cursor ) {
@@ -1229,10 +1319,10 @@ struct selectionView_t {
 				}
 				const idStr marker = group + va( "loc_but%02d_off", i + 1 );
 				idVec4		r	   = layout.GetVec4( marker );
-				r.x += ( 1 - fraction ) * r.z * .5f;
-				r.y += ( 1 - fraction ) * r.w * .5f;
-				r.z *= fraction;
-				r.w *= fraction;
+				r.x += ( 1 - markerSize ) * int( r.z * .5f );
+				r.y += ( 1 - markerSize ) * int( r.w * .5f );
+				r.z *= markerSize;
+				r.w *= markerSize;
 				const bool done = page == MISSIONS && !( enabled & ( 1u << i ) );
 				Picture( r, layout.GetString( "pic_" + marker ), done ? menuDim : colorWhite );
 			}
@@ -1260,16 +1350,14 @@ struct selectionView_t {
 			if ( index >= 0 && index < 5 ) {
 				const idStr marker = group + va( "loc_but%02d_on", index + 1 );
 				Item( marker );
-				const idVec4 pos = layout.GetVec4( marker );
-				Label( idVec4( idMath::ClampFloat( 24, 450, pos.x + pos.z * 0.5f - 80 ), pos.y + pos.w, 160, 20 ),
-					   Localized( layout, names[ location ] ), menuBlue );
+				PlanetLabel( group, index, names[ location ], 0 );
 			}
 		} else {
 			if ( !state.GetBool( "selection_return" ) ) {
-				const float radius = 128 * jkx::MissionStepJK3( elapsed, 10, 15 );
+				const float radius = 128 * missionMotion.planet.Paint( now, 1, 10, 15 );
 				Picture( idVec4( 320 - radius, 148 - radius, 2 * radius, 2 * radius ),
 						 layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
-				Label( idVec4( 192, 250, 256, 20 ), Localized( layout, names[ location ] ), menuBlue );
+				PlanetLabel( group, index, names[ location ], missionMotion.caption.Paint( now, 1, 20, 15 ) );
 			}
 			if ( page == ACKNOWLEDGMENT ) {
 				const idStr speaker = layout.GetString( va( "speaker_%s", state.GetString( "selection_map" ) ) );

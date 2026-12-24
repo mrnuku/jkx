@@ -1,7 +1,9 @@
 #pragma once
+#include "../../hud/MenuTransition.h"
 
 namespace jkx {
 struct campaignSaberMenu_t {
+	mutable saberTransition_t motion{ false };
 	int	 row;
 	int	 option;
 	int	 type;

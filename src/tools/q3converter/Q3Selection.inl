@@ -1,9 +1,21 @@
 // Academy SP ui/ingamemissionselect{1,2,3}, ingameforceselect and ingamewpnselect.
-// Import presentation data only. Campaign.cpp owns commands and progression.
+// Keep typed destinations and conditions, never executable menu text. Campaign.cpp owns commands and progression.
 struct selectionMedia_t {
 	idDict images;
 	idDict fields;
 	idStr  materials;
+
+	bool Destination( const idStr &key, const idStr &command ) {
+		if ( command.Icmpn( "maptransition ", 14 ) || fields.FindKey( key ) ) {
+			return false;
+		}
+		const idStr map = command.Mid( 14, command.Length( ) - 14 );
+		if ( map.IsEmpty( ) || map.Find( " " ) >= 0 || !idGameDirPolicy::IsPortableSegment( map ) ) {
+			return false;
+		}
+		fields.Set( key, map );
+		return true;
+	}
 
 	bool Image( assetSet_t &assets, idStr name ) {
 		name.ToLower( );
@@ -49,6 +61,10 @@ struct selectionMedia_t {
 			}
 			idToken name;
 			idToken image;
+			idStr	block;
+			bool	weaponTest = false;
+			int		choices	   = 0;
+			bool	hide	   = false;
 			idVec4	rect = vec4_zero;
 			while ( lex.ReadToken( &token ) && token != "}" ) {
 				if ( token == "{" ) {
@@ -58,16 +74,65 @@ struct selectionMedia_t {
 							++depth;
 						} else if ( token == "}" ) {
 							--depth;
+						} else if ( depth == 1 && weaponTest && ( block == "hidecvar" || block == "showcvar" ) ) {
+							if ( token != ";" ) {
+								if ( token.Length( ) != 1 || token[ 0 ] < '1' || token[ 0 ] > '3' ) {
+									return false;
+								}
+								choices |= 1 << ( token[ 0 ] - '0' );
+							}
+						} else if ( depth == 1 && block == "action" && !name.Icmpn( "accbut", 6 ) &&
+									!token.Icmp( "setcvar" ) && lex.CheckTokenString( "tier_mapname" ) ) {
+							if ( !lex.ReadToken( &token ) || !Destination( idStr( "map_" ) + prefix + name, token ) ) {
+								return false;
+							}
+						} else if ( depth == 1 && block == "action" && weaponTest && !token.Icmp( "exec" ) ) {
+							if ( !lex.ReadToken( &token ) ) {
+								return false;
+							}
+							if ( hide ) {
+								if ( choices != 14 || token.Icmp( "vstr tier_mapname" ) ) {
+									return false;
+								}
+								fields.Set( "launch_0", "tier_mapname" );
+							} else {
+								const int slot = choices == 2 ? 1 : choices == 4 ? 2 : choices == 8 ? 3 : 0;
+								if ( !slot || !Destination( va( "launch_%d", slot ), token ) ) {
+									return false;
+								}
+							}
 						} else if ( !token.Icmp( "playVoice" ) && !name.Icmpn( "accbut", 6 ) ) {
 							if ( !lex.ReadToken( &token ) || token.Icmpn( "sound/chars/", 12 ) ) {
 								return false;
 							}
 							fields.Set( "voice_" + idStr( prefix ) + name, token );
+						} else if ( ( !token.Icmp( "setitemrect" ) || !token.Icmp( "transition2" ) ) &&
+									!name.Icmpn( "miss", 4 ) && lex.CheckTokenString( "planet_name" ) ) {
+							// Each row moves the same label from its own map position.
+							const bool transition = !token.Icmp( "transition2" );
+							idVec4	   label;
+							for ( int i = 0; i < 4; ++i ) {
+								if ( !lex.ReadToken( &token ) || !token.IsNumeric( ) ) {
+									return false;
+								}
+								label[ i ] = atof( token );
+							}
+							fields.Set( idStr( transition ? "planet_to_" : "planet_from_" ) + prefix + name,
+										label.ToString( 0 ) );
 						}
 					}
 					if ( depth ) {
 						return false;
 					}
+					block.Clear( );
+				} else if ( !token.Icmp( "action" ) || !token.Icmp( "hidecvar" ) || !token.Icmp( "showcvar" ) ) {
+					block = token;
+					block.ToLower( );
+					if ( block == "hidecvar" ) {
+						hide = true;
+					}
+				} else if ( !token.Icmp( "cvartest" ) && !name.Icmp( "beginmission" ) ) {
+					weaponTest = lex.CheckTokenString( "weapon_menu" );
 				} else if ( !token.Icmp( "name" ) ) {
 					if ( !lex.ReadToken( &name ) ) {
 						return false;
@@ -212,6 +277,20 @@ bool Selection( assetSet_t &assets ) {
 		 !media.Image( assets, "gfx/menus/mission_bottomleft_galax2" ) || !media.Planets( assets ) ||
 		 !media.Font( assets ) ) {
 		return false;
+	}
+	for ( int tier = 1; tier <= 3; ++tier ) {
+		for ( int row = 1; row <= 5; ++row ) {
+			if ( !media.fields.FindKey( va( "map_tier%d_accbut%d", tier, row ) ) ) {
+				common->Warning( "Missing mission selection action at tier %d row %d", tier, row );
+				return false;
+			}
+		}
+	}
+	for ( int slot = 0; slot <= 3; ++slot ) {
+		if ( !media.fields.FindKey( va( "launch_%d", slot ) ) ) {
+			common->Warning( "Missing weapon_menu launch action %d", slot );
+			return false;
+		}
 	}
 	if ( !media.Menu( assets, "ui/ingameforcehelp.menu", "forcehelp_", "window" ) ||
 		 !media.Menu( assets, "ui/ingamewpnselecthelp.menu", "weaponhelp_", "window" ) ) {
