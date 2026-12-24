@@ -7,13 +7,65 @@ import shutil
 import struct
 import time
 
+from PIL import Image
+
 import jkx_mp_prediction as net
+from png_codec import read_png
 
 ROOT = net.ROOT
 
 ARENAS = {"jk2": "jk2/ffa_raven", "jk3": "jk3/ffa2"}
 ROLES = ("server", "client1", "client2", "client3")
 REPORT = "openq4_reportMPState"
+IMPAIRMENT = {"net_forceLatency": 100, "net_forceJitter": 20, "net_forceDrop": 5}
+
+
+def check_dials(captures):
+    """Check the red health and blue Force arcs in the two quiet FFA fixtures."""
+    for leaf in ("hud", "scale", "follow", "returned", "board", "stock"):
+        with Image.open(captures[leaf]) as image:
+            frame = image.convert("RGB")
+        # A cropped corner includes the full-size meters and most of the scaled arcs.
+        left = frame.crop((0, 565, 155, 720)).tobytes()
+        right = frame.crop((1125, 565, 1280, 720)).tobytes()
+        red = sum(r > 120 and r - max(g, b) > 55 for r, g, b in struct.iter_unpack("BBB", left))
+        blue = sum(b > 120 and b - r > 55 and b - g > 20 for r, g, b in struct.iter_unpack("BBB", right))
+        visible = leaf not in ("board", "stock")
+        if (red >= 400) != visible or (blue >= 900) != visible:
+            raise RuntimeError(f"{leaf}: expected Classic meters visible={visible}, {red=} {blue=}")
+
+
+def graph_columns(path):
+    """DrawLagometerMP paints the last 48 snapshot samples at x=592..639, bottom y=384."""
+    width, height, _, pixels = read_png(path.read_bytes())
+    latency = loss = 0
+    for column in range(592, 640):
+        x = int((column + 0.5) * width / 640)
+        red = green = 0
+        for y in range(360 * height // 480, 384 * height // 480):
+            start = 4 * (y * width + x)
+            r, g, b = pixels[start:start + 3]
+            red += r > 200 and max(g, b) < 60
+            green += g > 200 and max(r, b) < 60
+        # A dropped snapshot fills the full 24-unit lower band. Allow for edge filtering.
+        loss += red >= 22 * height // 480
+        latency += green >= 3 * height // 480
+    print(path.name, "latency columns", latency, "loss columns", loss, flush=True)
+    return latency, loss
+
+
+def verify_impairment(sample, captures):
+    if not re.search(r"NET_IMPAIR_SETTINGS latency=100 jitter=20 drop=5 .*?active=1\b", sample):
+        raise RuntimeError("Missing active latency, jitter and packet loss report")
+    # idAsyncClient opens PORT_ANY independently of the server's net_port.
+    receive = re.search(r"NET_IMPAIR port=\d+ dir=receive offered=[1-9]\d* dropped=[1-9]\d* "
+                        r"duplicated=\d+ released=[1-9]\d*", sample)
+    if not receive:
+        raise RuntimeError("No impaired receive traffic with actual packet loss on client3")
+    print(receive[0], flush=True)
+    graphs = [graph_columns(captures[key]) for key in ("hud", "lag1", "lag2")]
+    if max(latency for latency, _ in graphs) < 12 or not any(loss for _, loss in graphs):
+        raise RuntimeError("Expected visible latency bars and at least one full-height red gap")
 
 
 def verify(name, data, host, arena, folder, captures):
@@ -50,12 +102,15 @@ def verify(name, data, host, arena, folder, captures):
             raise RuntimeError(f"Bad capture {path}")
     if captures["stock"].read_bytes() == captures["hud"].read_bytes():
         raise RuntimeError("Identical Classic and Stock screenshots")
+    check_dials(captures)
+    if "lag1" in captures:
+        verify_impairment(sample, captures)
     print("PASS", arena, folder, flush=True)
 
 
 def run(args, title, stamp):
     arena = ARENAS[title]
-    tag = f"h26_{title}_{stamp}"
+    tag = f"h26_{title}_{'impaired_' if args.impaired else ''}{stamp}"
     folder = ROOT / ".tmp/h26mp" / tag
     folder.mkdir(parents=True)
     print("Evidence:", folder, flush=True)
@@ -106,9 +161,21 @@ def run(args, title, stamp):
         # The board dismissal is asynchronous. Resume the capture sequence only
         # once the local HUD has actually drawn again.
         gate = cfg("client3", "gate", ["waitMsec 150", f"exec {tag}_gate.cfg"])
+        # Seed the port before connecting but impair only the observer's gameplay.
+        # Avoid losing the initial handshake or the explicit disconnect on reconnect.
+        enable = []
+        measure = []
+        disable = []
+        if args.impaired:
+            enable = [f"set {key} {value}" for key, value in IMPAIRMENT.items()]
+            enable.append("set cg_lagometer 1")
+            measure = ["waitMsec 2100", shot("lag1"), "waitMsec 2100", shot("lag2"), "netImpairment"]
+            disable = [f"set {key} 0" for key in IMPAIRMENT]
+            disable.extend(["set cg_lagometer 0", "waitMsec 1000"])
         observer = cfg("client3", "sample", [
             "waitMsec 1500", "team free", "waitMsec 5500", "forceMenu open", "waitMsec 1600", shot("menu"),
-            "wait 6", "forceMenu commit", "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26", "waitMsec 2200", shot("hud"),
+            "wait 6", "forceMenu commit", *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
+            "waitMsec 2200", shot("hud"), *measure,
             "wait 4", "testScoreboard 4200", "waitMsec 1800", shot("board"), "wait 5", "testScoreboard 1",
             "waitMsec 1500", "echo H26_CLOSE", f"exec {gate}"])
         remaining = cfg("client3", "postboard", [
@@ -119,7 +186,7 @@ def run(args, title, stamp):
             "follow 0", "waitMsec 1700", "forceMenu commit", "waitMsec 700", REPORT, shot("follow"), "wait 6",
             *(["follow free", "waitMsec 1500"] if args.follow_free else []),
             "team free", "waitMsec 6500", REPORT, "echo H26_RETURN", "waitMsec 2300", shot("returned"),
-            "wait 6", f"set g_autoExecAfterMapLoad {rejoined}", "reconnect"])
+            "wait 6", *disable, f"set g_autoExecAfterMapLoad {rejoined}", "reconnect"])
         try:
             launch("server", dict(net_port=28990, net_serverDedicated=1), ["+exec", server])
             net.position_server_console(jobs["server"], args.x)
@@ -135,6 +202,8 @@ def run(args, title, stamp):
                                 ui_hudScale=1, con_notifyTime=0, r_useLightGrid=1, sys_lang="english",
                                 win_xpos=args.x + 120 * slot, win_ypos=60 + 65 * slot,
                                 g_autoExecAfterMapLoad=startup, g_autoExecAfterMapLoadDelayMs=500)
+                if args.impaired and slot == 2:
+                    settings["net_forceSeed"] = 40708
                 launch(role, settings, ["+connect", "127.0.0.1:28990"])
                 if slot == 2:
                     wait(role, "H26_CLOSE")
@@ -165,6 +234,8 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--title", choices=(*ARENAS, "both"), default="both")
+    parser.add_argument("--impaired", action="store_true",
+                        help="Check the Classic lagometer with 100 ms delay, 20 ms jitter and 5%% loss on client3")
     parser.add_argument("--follow-free", action="store_true",
                         help="Leave follow explicitly before team free instead of returning directly from follow")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
