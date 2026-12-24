@@ -94,6 +94,7 @@ constexpr bool SeekerReadySP( int count, int now, int until ) {
 }
 
 int CountHoldableSP( const idPlayer &player, const char *counter );
+int InventoryCountSP( const idPlayer &player, int slot );
 bool HasHoldableSP( const idPlayer &player, int slot );
 void SelectHoldableSP( idPlayer &player, int step );
 

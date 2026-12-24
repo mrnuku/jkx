@@ -2,6 +2,7 @@
 #include "../mp/Player.h"
 #include "../mp/Pickup.h"
 #include "ArenaPickup.h"
+#include "../mp/Enlightenment.h"
 
 CLASS_DECLARATION( idItem, jkxArenaPickup )
 END_CLASS
@@ -42,6 +43,25 @@ bool jkxArenaPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 // Raven JK2MP CG_Item. The trigger remains on the floor while the visible
 // weapon rotates about its center instead of its equipment attachment.
 bool jkxArenaPickup::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	const char *identity = spawnArgs.GetString( "arena_item" );
+	const bool	dark	 = !idStr::Icmp( identity, "item_force_enlighten_dark" );
+	if ( dark || !idStr::Icmp( identity, "item_force_enlighten_light" ) ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( viewer && viewer->spectating && viewer->spectator >= 0 && viewer->spectator < MAX_CLIENTS ) {
+			viewer = gameLocal.GetClientByNum( viewer->spectator );
+		}
+		const bool	grey   = viewer && jkx::GreyEnlightenmentMP( dark, viewer->spawnArgs.GetInt( "force_side" ) );
+		const char *prefix = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2";
+		renderEntity.customShader =
+			grey ? declManager->FindMaterial( va( "%s/classic/mp_%s_enlight_disable", prefix, dark ? "dark" : "light" ),
+											  false )
+			: simpleItem ? declManager->FindMaterial( spawnArgs.GetString( "mtr_simple_icon" ) )
+						 : NULL;
+		renderEntity.shaderParms[ SHADERPARM_RED ]	 = grey ? 150.f / 255.f : 1.f;
+		renderEntity.shaderParms[ SHADERPARM_GREEN ] = renderEntity.shaderParms[ SHADERPARM_RED ];
+		renderEntity.shaderParms[ SHADERPARM_BLUE ]	 = renderEntity.shaderParms[ SHADERPARM_RED ];
+		renderEntity.shaderParms[ SHADERPARM_ALPHA ] = grey ? 200.f / 255.f : 1.f;
+	}
 	if ( simpleItem ) {
 		return idItem::GetPhysicsToVisualTransform( origin, axis );
 	}

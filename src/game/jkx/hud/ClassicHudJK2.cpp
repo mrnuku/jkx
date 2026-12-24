@@ -9,6 +9,7 @@
 #include "../../vehicle/Vehicle.h"
 #include "ForceSelector.h"
 #include "Meter.inl"
+#include "Selector.h"
 
 // Classic single-player Outcast instrumentation. Layout and colors follow Raven's
 // codeJK2 CG_DrawHUD and the lefthud/righthud rectangles in ui/hud.menu.
@@ -153,13 +154,14 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 
 
 static void DrawClassicSelector( idPlayer &player, int selected, int switchTime ) {
-	const int  travelTime  = 130;
-	const int  forceEnd	   = player.classicSelector.forceEndTime;
-	const int  weaponEnd   = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
-	const int  end		   = Max( forceEnd, weaponEnd );
-	const bool force	   = forceEnd > weaponEnd;
-	const int  now		   = gameLocal.time;
-	const int  previousEnd = player.classicSelector.endTime;
+	const int travelTime = 130;
+	const int forceEnd	 = player.classicSelector.forceEndTime;
+	const int weaponEnd	 = switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
+	const jkx::selector_t selection( weaponEnd, player.classicSelector.itemEndTime, forceEnd );
+	const int			  end		  = selection.end;
+	const bool			  force		  = selection.force;
+	const int			  now		  = gameLocal.time;
+	const int			  previousEnd = player.classicSelector.endTime;
 	if ( end != previousEnd ) {
 		const int start = end - CLASSIC_SELECTOR_HOLD_TIME;
 		if ( !previousEnd || start >= previousEnd || end < previousEnd ) {
@@ -167,31 +169,44 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 		}
 		player.classicSelector.endTime = end;
 	}
-	const bool	open	 = end > 0 && now < end;
+	const bool	open	 = selection.Visible( now );
 	const float opening	 = float( now - player.classicSelector.openTime ) / travelTime;
 	const float closing	 = 1.0f - float( now - end ) / travelTime;
 	const float fraction = end > 0 ? idMath::ClampFloat( 0, 1, open ? opening : closing ) : 0.0f;
 	const int	offset	 = int( 8 * fraction );
 	renderSystem->SetColor( colorWhite );
-	if ( fraction > 0.0f ) {
+	const bool background = !jkxClassicHud::HideStatus( player );
+	if ( background && fraction > 0.0f ) {
 		const float		  scale	 = idMath::ClampFloat( 0.5f, 2.0f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 		const float		  margin = 90 * scale * SCREEN_WIDTH * Max( 1, renderSystem->GetScreenHeight( ) ) /
 								   ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
 		const float		  height = int( 60 * fraction ) * scale;
 		const float		  center = SCREEN_HEIGHT - 40 * scale;
-		const idMaterial *strip	 = declManager->FindMaterial( force ? "jk2/datapad/force" : "jk2/datapad/weapons" );
+		const idMaterial *strip	 = declManager->FindMaterial( selection.inventory ? "jk2/datapad/inventory"
+															  : force			  ? "jk2/datapad/force"
+																				  : "jk2/datapad/weapons" );
 		renderSystem->DrawStretchPic( margin, center - height, SCREEN_WIDTH - 2 * margin, height, 0, 1, 1, 0, strip );
 		renderSystem->DrawStretchPic( margin, center - 2 * scale, SCREEN_WIDTH - 2 * margin, height, 0, 0, 1, 1,
 									  strip );
 	}
-	const char *prong = "textures/jk2/datapad/prong_off";
-	if ( open ) {
-		prong = force ? "textures/jk2/datapad/prong_on_f" : "textures/jk2/datapad/prong_on_w";
+	if ( background ) {
+		const char *prong = "textures/jk2/datapad/prong_off";
+		if ( open ) {
+			prong = selection.inventory ? "textures/jk2/datapad/prong_on_i"
+					: force				? "textures/jk2/datapad/prong_on_f"
+										: "textures/jk2/datapad/prong_on_w";
+		}
+		renderSystem->SetColor( jkx::MeterTint( player ) );
+		jkxClassicHud::ClassicPic( 67 + offset, 400, 40, 80, prong );
+		jkxClassicHud::ClassicPic( 574 - offset, 400, -40, 80, prong );
 	}
-	jkxClassicHud::ClassicPic( 67 + offset, 400, 40, 80, prong );
-	jkxClassicHud::ClassicPic( 574 - offset, 400, -40, 80, prong );
-	if ( open && ( !gameLocal.isMultiplayer || player.classicSelector.itemEndTime < end ) ) {
+	if ( open && !selection.inventory ) {
+		if ( !gameLocal.isMultiplayer && player.hud ) {
+			player.hud->SetStateInt( "pickup_until", 0 );
+		}
 		ClassicSelection( player, selected, force );
+	} else if ( open && !gameLocal.isMultiplayer ) {
+		jkxClassicHud::DrawInventorySP( player );
 	}
 }
 
@@ -324,7 +339,8 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		DrawClassicSelector( player, selected, switchTime );
 	}
 	if ( mp ) {
-		jkxClassicMatchHud::DrawPlayer( player );
+		jkxClassicMatchHud::DrawPlayer(
+			player, switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0 );
 		renderSystem->SetColor( colorWhite );
 		renderSystem->SetUseUIViewportFor2D( viewport );
 		return;

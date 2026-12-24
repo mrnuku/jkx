@@ -108,8 +108,14 @@ void jkxMultiplayerPlayer::UseSelectedItemMP( int tag ) {
 	}
 	// PM_Weapon clears STAT_HOLDABLE_ITEM before cycling. Search from
 	// the first selectable tag, not the one just consumed.
+	CycleAfterUseMP( 0 );
+}
+
+void jkxMultiplayerPlayer::CycleAfterUseMP( int start ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	selectedHoldable = 0;
-	for ( int next = 1; next <= 11; ++next ) {
+	for ( int offset = 1; offset <= 11; ++offset ) {
+		const int next = 1 + ( start + offset - 1 ) % 11;
 		if ( HasHoldableMP( next ) ) {
 			selectedHoldable = jkx::PickupSlotMP( academy, next );
 			break;
@@ -117,6 +123,16 @@ void jkxMultiplayerPlayer::UseSelectedItemMP( int tag ) {
 	}
 	classicSelector.item = selectedHoldable;
 	++selectionSerial;
+}
+
+void jkxMultiplayerPlayer::ItemCueMP( const char *name ) {
+	// Both CG_UseItem paths attach the one-shot to the user on CHAN_AUTO.
+	// A server emission also reaches observers without replaying on correction.
+	const char			*title = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2";
+	const idSoundShader *sound = declManager->FindSound( va( "sound/%s/deployables/%s", title, name ), false );
+	if ( sound ) {
+		StartSoundShader( sound, SND_CHANNEL_ANY, 0, true, NULL );
+	}
 }
 
 void jkxMultiplayerPlayer::ItemFailureMP( jkx::itemFailureMP_t failure ) {

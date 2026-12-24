@@ -3,7 +3,7 @@ class rvVehicle;
 class jkxMount;
 static constexpr int WEAPON_SWITCH_DELAY		= 150;
 static constexpr int CLASSIC_SELECTOR_HOLD_TIME = 1400;
-static constexpr int CLASSIC_SP_ITEM_COUNT		= 5;
+static constexpr int CLASSIC_SP_ITEM_COUNT		= 7;
 
 struct classicWeaponEntry_t {
 	const char *weapon;
@@ -68,6 +68,7 @@ public:
 	static const char *WeaponIconJK3( const char *weapon, bool empty = false );
 	static void CycleInvenJK3MP( idPlayer &player, const char *command );
 	static void InventoryCommand( const idCmdArgs &args );
+	static void DrawInventorySP( idPlayer &player );
 
 private:
 	static void DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss );

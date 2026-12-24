@@ -50,7 +50,7 @@ void jkxClassicMatchHud::InventoryCommand( idPlayer &view, const char *command )
 	}
 }
 
-void jkxClassicMatchHud::DrawPlayer( idPlayer &view ) {
+void jkxClassicMatchHud::DrawPlayer( idPlayer &view, int weaponEnd ) {
 	if ( !view.IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}
@@ -63,10 +63,7 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view ) {
 		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/armor2" );
 		renderSystem->SetColor( colorWhite );
 	}
-	int maxAmmo = 0;
-	if ( view.weapon && view.weapon->ReserveKey( maxAmmo ) != NULL && view.weapon->TotalAmmoCount( ) == 0 ) {
-		Text( common->GetLocalizedString( "#str_981194" ), 320, 280, 230, colorRed );
-	}
+	// Both MP CG_DrawAmmoWarning bodies are disabled. Keep the meter feedback.
 	const bool				 active[] = { state.speed, state.trick, state.grip, state.lightning };
 	static const char *const icons[]  = { "speed", "telepathy", "grip", "l1" };
 	for ( int i = 0; i < 4; i++ ) {
@@ -79,8 +76,8 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view ) {
 	if ( &view != gameLocal.GetLocalPlayer( ) ) {
 		return;
 	}
-	if ( view.health > 0 && view.classicSelector.itemEndTime > now &&
-		 view.classicSelector.itemEndTime > view.classicSelector.forceEndTime &&
+	if ( view.health > 0 && view.classicSelector.itemEndTime >= now && view.classicSelector.itemEndTime > weaponEnd &&
+		 view.classicSelector.itemEndTime >= view.classicSelector.forceEndTime &&
 		 HasHoldable( state, view.classicSelector.item ) ) {
 		const int item = view.classicSelector.item;
 		idStaticList<int, outcastItemCount> visible;

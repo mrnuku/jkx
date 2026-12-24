@@ -1151,6 +1151,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	portableShield			 = false;
 	droneUntil				 = 0;
 	selectedHoldable			= 0;
+	pickupIndexMP				= 0;
+	pickupLifeMP				= -1;
 	itemRequestFrame			= -1;
 	itemTap						= false;
 	itemHeld					= false;
@@ -4156,6 +4158,10 @@ bool jkxMultiplayerPlayer::SuppressHandWeapon( ) {
 
 void jkxMultiplayerPlayer::LostEWeb( ) {
 	spawnArgs.Delete( "has_eweb" );
+	if ( gameLocal.isServer && selectedHoldable == 10 ) {
+		// EWebDie clears the selected E-Web before BG_CycleInven.
+		CycleAfterUseMP( 0 );
+	}
 }
 
 bool jkxMultiplayerPlayer::UsingEmplaced( ) const {
@@ -6106,8 +6112,25 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 			return;
 		}
 	}
+	// GENCMD_USE_* also emits EV_USE_ITEMn. Unlike PM_Weapon it leaves
+	// the old selection in place when CG_UseItem cycles the inventory.
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const int  start   = jkx::SelectedHoldableMP( academy, selectedHoldable );
+	int		   used	   = 0;
+	if ( gameLocal.isServer && jkx::GenericItemMP( impulse ) ) {
+		for ( int tag = 1; tag <= 6; ++tag ) {
+			if ( jkx::ConsumesHoldableMP( tag ) && jkx::HoldableCommandMP( academy, tag ) == impulse &&
+				 HasHoldableMP( tag ) ) {
+				used = tag;
+				break;
+			}
+		}
+	}
 	const int prior = predicted.handUntil;
 	ApplyImpulseCommand( impulse );
+	if ( used && !HasHoldableMP( used ) ) {
+		CycleAfterUseMP( start );
+	}
 	if ( gameLocal.isClient && predicted.handUntil > prior ) {
 		weaponHand.sequence = localSequence;
 		weaponHand.selectedFrame = -1;
@@ -6597,7 +6620,7 @@ void jkxMultiplayerPlayer::UseMedPack( bool large ) {
 		carried = false;
 		if ( !gameLocal.isClient ) {
 			health += amount;
-			StartSound( "snd_medpac", SND_CHANNEL_ITEM, 0, true, NULL );
+			ItemCueMP( "medpac" );
 		}
 	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
@@ -6677,6 +6700,7 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 			 jkxSeekerDrone::Deploy( *this ) ) {
 			seeker	   = false;
 			droneUntil = gameLocal.time + jkx::seekerLifetimeMP;
+			ItemCueMP( "seeker" );
 			if ( d_predictionLog.GetBool( ) ) {
 				gameLocal.Printf( "JKX_SEEKER_USE slot=%d time=%d\n", entityNumber, gameLocal.time );
 			}

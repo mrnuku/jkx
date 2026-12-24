@@ -4,6 +4,7 @@
 #include "WeaponFire.h"
 #include "../sp/ItemData.h"
 #include "../sp/Inventory.h"
+#include "../sp/ItemFeedback.h"
 
 CLASS_DECLARATION( idItem, jkxArsenalPickup )
 END_CLASS
@@ -90,6 +91,9 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		player->inventory.ammo[ ammoIndex ] = current + amount;
 	} else if ( *reserve ) {
 		player->spawnArgs.SetInt( policy.ammoKey, current + amount );
+	}
+	if ( updateHud && data ) {
+		jkx::ItemFeedbackSP( *player, *data );
 	}
 	if ( updateHud && player->GetHud( ) != NULL ) {
 		player->GetHud( )->SetStateString( "itemtext",

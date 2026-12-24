@@ -77,6 +77,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "../jkx/ai/PortableSentry.h"
 #include "../jkx/sp/ai/Seeker.h"
 #include "../jkx/sp/Inventory.h"
+#include "../jkx/sp/ItemFeedback.h"
 
 
 /*
@@ -1282,6 +1283,7 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 			state.SetBool( "disruptor_zoom", true );
 		} else {
 			state.SetBool( "binoculars_active", !binoculars );
+			jkx::PlayOpticsCueSP( *player, !binoculars );
 			state.SetBool( "disruptor_zoom", false );
 			state.SetInt( "goggles_drain_time", gameLocal.time );
 		}
@@ -1313,6 +1315,7 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 	player->spawnArgs.SetBool( "binoculars_active", false );
 	player->spawnArgs.SetBool( "disruptor_zoom", false );
 	player->spawnArgs.SetBool( "goggles_active", enable );
+	jkx::PlayOpticsCueSP( *player, enable );
 	player->spawnArgs.SetInt( "goggles_drain_time", gameLocal.time );
 }
 

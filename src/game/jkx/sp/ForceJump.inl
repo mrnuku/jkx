@@ -6,6 +6,7 @@
 #include "../movement/Movement.h"
 #include "../jk3sp/Movement.h"
 #include "force/Jump.h"
+#include "ItemFeedback.h"
 
 namespace jkx {
 static bool SetJumpPose( idPlayer &player, const char *clip ) {
@@ -141,6 +142,10 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 	// PM_ForceJumpingUp is stricter than PM_AirMove's coasting height cap.
 	const char *legs	= player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	const bool	special = InSpecialJump( legs ) || ( player.GetGameTitle( ) == GAME_JK3 && SpecialJumpJK3( legs ) );
+	if ( extending && airborne && !special && !args.GetBool( "trigger_pushed" ) &&
+		 JumpHeldSP( player.usercmd.upmove, deadline != 0 ) && args.GetBool( "lock_player_weapons" ) ) {
+		LockedWeaponSpeechSP( player, true );
+	}
 	if ( extending && airborne && eligible && !special && !args.GetBool( "trigger_pushed" ) &&
 		 JumpHeldSP( player.usercmd.upmove, deadline != 0 ) && physics.GetWaterLevel( ) < WATERLEVEL_HEAD &&
 		 !args.GetBool( "lock_player_weapons" ) && !args.GetBool( "slowMoFall" ) &&

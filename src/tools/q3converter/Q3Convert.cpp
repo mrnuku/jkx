@@ -51,6 +51,7 @@
 #include "Q3ArenaNPC.h"
 #include "Q3NPCProfile.h"
 #include "Q3Loading.h"
+#include "Q3PickupText.h"
 #include "../../idlib/LangDict.h"
 #include "Q3ShaderLibrary.h"
 #include "Q3DoorSoundSets.h"
@@ -16065,6 +16066,28 @@ static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, c
 }
 
 static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned ) {
+	// CG_PlayerLockedWeaponSpeech references Kyle's original recording IDs.
+	// The Academy base archives do not include these Outcast lines.
+	const char *const cues[] = { "09kyk015", "09kyk016", "16kyk007", "zoomstart", "zoomend" };
+	idStr			  voices;
+	for ( const char *line : cues ) {
+		const char		*folder = !idStr::Icmpn( line, "zoom", 4 ) ? "interface" : "chars/kyle";
+		assetReference_t source;
+		const idStr		 file = va( "sound/jk2/%s.wav", line );
+		if ( !ResolveIcarusSound( assets, va( "sound/%s/%s.mp3", folder, line ), source ) ||
+			 !ExportResolvedSound( assets, source, file ) ) {
+			return false;
+		}
+		owned.Append( file );
+		voices += va( "jk2/%s\n{\n%s\n}\n", line, file.c_str( ) );
+	}
+	if ( !PublishJK2ObjectiveFile( "sound/jk2_feedback.sndshd", voices.c_str( ), voices.Length( ), owned ) ) {
+		return false;
+	}
+	jk2ObjectiveText_t pickup[ pickupTextCount ];
+	if ( !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", pickup, pickupTextKeys, pickupTextCount ) ) {
+		return false;
+	}
 	const int		   total = kejimObjectiveCount + OUTCAST_FAILURE_COUNT;
 	jk2ObjectiveText_t objectives[ total ];
 	const char		  *ids[ total ];
@@ -16076,6 +16099,11 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 		return false;
 	}
 	idStr definition = "entityDef jk2_presentation\n{\n";
+	for ( int i = 0; i < pickupTextCount; ++i ) {
+		if ( !pickup[ i ].texts[ 0 ].IsEmpty( ) ) {
+			definition += va( "\"pickup_%s\" \"#str_%d\"\n", pickupTextKeys[ i ], 90067000 + i );
+		}
+	}
 	for ( int i = 0; i < total; ++i ) {
 		if ( objectives[ i ].stringId == 0 || objectives[ i ].texts[ 0 ].IsEmpty( ) ) {
 			common->Warning( "jkxQ3Convert: missing retail objective text '%s'", ids[ i ] );
@@ -16100,6 +16128,11 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 	}
 	for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
 		idStr table;
+		for ( int j = 0; j < pickupTextCount; ++j ) {
+			if ( !pickup[ j ].texts[ i ].IsEmpty( ) ) {
+				AppendJK2ObjectiveString( table, 90067000 + j, pickup[ j ].texts[ i ] );
+			}
+		}
 		for ( int j = 0; j < total; ++j ) {
 			if ( !objectives[ j ].texts[ i ].IsEmpty( ) ) {
 				AppendJK2ObjectiveString( table, objectives[ j ].stringId, objectives[ j ].texts[ i ] );
@@ -25404,6 +25437,20 @@ static void ExportAcademyHud( const char *base, const char *menuList ) {
 		"gfx/hud/i_icon_ammodisp.jpg",
 		"gfx/hud/i_icon_eweb.tga",
 		"gfx/hud/i_icon_cloak.tga",
+		// Academy MP pickup icons not already used by the selector.
+		"gfx/mp/small_shield.tga",
+		"gfx/mp/large_shield.tga",
+		"gfx/hud/i_icon_medkit.tga",
+		"gfx/hud/mpi_jlight.jpg",
+		"gfx/hud/mpi_dklight.jpg",
+		"gfx/hud/mpi_fboon.jpg",
+		"gfx/hud/mpi_ysamari.tga",
+		"gfx/hud/i_icon_battery.tga",
+		"gfx/mp/ammo_power_cell.tga",
+		"gfx/mp/ammo_metallic_bolts.tga",
+		"gfx/mp/ammo_rockets.tga",
+		"gfx/hud/mpi_rflag.tga",
+		"gfx/hud/mpi_bflag.tga",
 	};
 	idStrList media;
 	idStr materials;
@@ -28798,6 +28845,13 @@ static bool ExportArenaPickupSounds( assetSet_t &assets, const idStr &prefix, id
 	return PublishArenaDecl( "sound/" + prefix + "_pickups.sndshd", shaders, owned );
 }
 
+static bool ExportEnlightenment( assetSet_t &assets, idStrList &owned ) {
+	idStr materials;
+	return ExportArenaHudArt( assets, owned, materials, "gfx/misc/mp_light_enlight_disable.jpg", false ) &&
+		   ExportArenaHudArt( assets, owned, materials, "gfx/misc/mp_dark_enlight_disable.jpg", false ) &&
+		   PublishArenaDecl( outputNamespace.Assets( "materials" ) + "enlightenment.mtr", materials, owned );
+}
+
 static bool ExportDisconnectIcon( assetSet_t &assets, idStrList &owned ) {
 	idStr materials;
 	return ExportArenaHudArt( assets, owned, materials, "gfx/2d/net.jpg", false ) &&
@@ -28974,7 +29028,8 @@ static bool ExportBotRoster( const char *base, const char *primary ) {
 	roster += definitions;
 	idStrList owned;
 	if ( !profiles.Num( ) || !ExportForceTemplates( assets, prefix, owned ) || !ExportForceStars( assets, owned ) ||
-		 !ExportDisconnectIcon( assets, owned ) || !ExportArenaPickupSounds( assets, prefix, owned ) ||
+		 !ExportEnlightenment( assets, owned ) || !ExportDisconnectIcon( assets, owned ) ||
+		 !ExportArenaPickupSounds( assets, prefix, owned ) ||
 		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
 		 ( !teamSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_team.sndshd", teamSounds, owned ) ) ||
 		 ( !duelSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_duel.sndshd", duelSounds, owned ) ) ||
