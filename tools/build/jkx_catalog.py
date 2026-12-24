@@ -206,6 +206,32 @@ def academy_cast(recipe, stem):
         )
 
 
+def academy_interface(recipe):
+    """Run after the saber and footstep jobs that supply the preview library."""
+    recipe.campaign("moves")
+    recipe.require("def/jk3_moves.def", "materials/jk3/moves.mtr", "textures/jk3/classic/datapad2.jpg",
+                   "sound/jk3_moves.sndshd",
+                   "sound/jk3/moves_button.wav", "sound/jk3/moves_esc.wav")
+    for cue in ("player_roll1", "weapons_force_jump", *(f"weapons_saber_saberhup{i}" for i in range(1, 7))):
+        recipe.require(f"sound/jk3/anim_{cue}.wav")
+    recipe.campaign("saber-menu")
+    recipe.require("materials/jk3/saber_menu.mtr", "sound/jk3_saber_menu.sndshd")
+    recipe.campaign("vehicle-hud")
+    recipe.require("materials/jk3/vehicle_hud.mtr")
+    # Mission briefings animate four dedicated models, independently of scoreboard portraits.
+    recipe.campaign("portraits-plan")
+    recipe.emit("jobs", "jobs/portraits.txt")
+    recipe.campaign("portraits")
+    recipe.require("def/jk3_portraits.def")
+    for actor in ("kyle", "luke", "protocol", "wedge"):
+        recipe.require(f"models/jk3/portrait_{actor}.md5mesh")
+    recipe.campaign("selection")
+    recipe.require("def/jk3_selection.def", "materials/jk3/selection.mtr")
+    for language in ("english", "french", "german", "spanish"):
+        for table in ("moves", "saber_menu", "selection", "selector", "objectives"):
+            recipe.require(f"strings/{language}_jk3_{table}.lang")
+
+
 def academy(stem):
     recipe = Recipe("jk3/" + stem)
     recipe.convert("--title", "jk3", "movement-media", RETAIL)
@@ -254,6 +280,7 @@ def academy(stem):
     recipe.convert("--title", "jk3", "saber-bounce", RETAIL)
     recipe.campaign("footsteps")
     recipe.emit("jobs", "jobs/voice.txt")
+    academy_interface(recipe)
     for speaker in ("rosh", "jaden_male"):
         recipe.campaign("voice", speaker)
         recipe.emit("jobs", "jobs/voice.txt")
