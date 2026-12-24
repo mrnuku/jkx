@@ -1,4 +1,5 @@
 #include "ArenaPrecache.h"
+#include "hud/Pickup.h"
 #include "Charge.h"
 #include "../entity/WeaponShooter.h"
 
@@ -86,6 +87,10 @@ static void CacheRegisteredItems( const arenaPrecache_t &items, const idDict &wo
 	for ( const arenaItemDef_t &item : arenaItems ) {
 		if ( !items.registered[ item.index[ items.academy ] ] ) {
 			continue;
+		}
+		const char *icon = items.academy ? PickupIconJK3MP( item.index[ 1 ] ) : NULL;
+		if ( icon ) {
+			declManager->FindMaterial( va( "jk3/classic/%s", icon ), false );
 		}
 		const char *cue = ArenaPickupCue( item, items.academy );
 		if ( cue ) {
