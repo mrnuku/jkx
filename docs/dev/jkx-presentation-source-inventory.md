@@ -7119,3 +7119,7 @@ The Release DLL SHA-256 was 992873F02B8D77A6F198E95E1F8BFFB9145F3872565A8CC9F864
 The direct-return captures (1798095031031201500) also passed the corner checks in `tools/tests/jkx_match_presentation.py`. Both arenas showed red health and blue Force at scale 1, scale 1.25, while following and after returning. Neither Classic pair remained under the scoreboard or Stock HUD. These color thresholds apply to the quiet 1280×720 FFA fixtures only.
 
 Use `--impaired` to exercise DrawLagometerMP during play, follow and return with 100 ms delay, 20 ms jitter and 5% loss on the observer. The fixture checks actual receive drops and releases as well as green latency and red loss columns. Reconnect uses normal timing. Both unmodified HUD captures yielded zero columns. A synthetic detector control over each frame measured 46 green and two red columns. Live impairment remains pending.
+
+#### H26 on-demand presentation media
+
+The Pit and Yavin recipes omitted the H9 disintegration export. Both games supply identical death_smoke.efx, alpha_smoke2, black_smoke2, whiteflare and burn images or definitions in their effective PC archives. The native campaign-assets command reads the selected game's own directory. Both installers now request the smoke and require actor shadow and wake images. Both Yavin recipes also require the Academy concussion beam and ring. Seven ReleaseMapTests passed, including map-specific command and output checks. Fresh retail conversion remains a separate gate.

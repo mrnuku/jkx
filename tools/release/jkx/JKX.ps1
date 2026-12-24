@@ -86,7 +86,10 @@ function Invoke-Phase($name, [string[]]$lines) {
     }
 }
 function Publish-CampaignBatch($name) {
-    if ($name -eq 'jk2-arena-text') {
+    if ($name -eq 'disintegration') {
+        $completion = 'jkxQ3Convert: Academy campaign export complete disintegration'
+        $allowed = '^(?:materials/jk2/disintegration\.mtr|effects/jk2/disruptor_death_smoke\.fx|textures/jk2/disruptor/(?:(?:alpha_smoke2|black_smoke2|burn)\.tga|whiteflare\.jpg))$'
+    } elseif ($name -eq 'jk2-arena-text') {
         $completion = 'jkxQ3Convert: exported jk2 arena text'
         $allowed = '^(?:textures/jk2/hud/(?:ergoec|ocr_a)\.tga|def/jk2mp_hud_text\.def|materials/jk2/hud_text\.mtr|strings/(?:english|french|german|british|italian|spanish)_jk2mp_server\.lang)$'
     } else {
@@ -187,7 +190,7 @@ if ($Setup) {
         if ($incomplete.Count) {
             $lines = foreach ($cmd in $phase.commands) { Format-Command $cmd }
             Invoke-Phase $phase.name @($lines)
-            if ($phase.name -in 'jk2-movement', 'jk2-arena-text') { Publish-CampaignBatch $phase.name }
+            if ($phase.name -in 'jk2-movement', 'jk2-arena-text', 'disintegration') { Publish-CampaignBatch $phase.name }
         }
         foreach ($path in $phase.outputs) { Require-Output $path }
     }

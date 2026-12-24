@@ -68,6 +68,7 @@ def pit():
     # Keep the player, saber, HUD and Tavion phases in standalone setup order.
     phases = {
         "jk2-movement",
+        "disintegration",
         "jk2-arena-text",
         "sound",
         "force-puff",
@@ -207,6 +208,8 @@ def academy_cast(recipe, stem):
 def academy(stem):
     recipe = Recipe("jk3/" + stem)
     recipe.convert("--title", "jk3", "movement-media", RETAIL)
+    recipe.require("materials/jk3_movement.mtr", "sound/jk3_movement.sndshd",
+                   "textures/jk3/movement/shadow.tga", "textures/jk3/movement/splash.jpg")
     recipe.convert("--title", "jk3", "arena-text", RETAIL)
     recipe.require(*arena_text_outputs("jk3"))
     recipe.convert("--title", "jk3", "jk3-classic-hud", RETAIL)
@@ -223,6 +226,8 @@ def academy(stem):
     for task in (
         "environment",
         "presentation",
+        "disintegration",
+        "concussion-beam",
         "hud-holdables",
         "arsenal",
     ):
@@ -230,6 +235,11 @@ def academy(stem):
     recipe.require(
         "materials/jk3/env.mtr",
         "def/jk3_presentation.def",
+        "materials/jk2/disintegration.mtr",
+        "effects/jk2/disruptor_death_smoke.fx",
+        "materials/jk3/concussion_beam.mtr",
+        "effects/jk3/concussion_beam.fx",
+        "effects/jk3/concussion_ring.fx",
         "def/jk3_holdables.def",
         "def/jk3_arsenal_data.def",
         "models/vegetation.wind",
