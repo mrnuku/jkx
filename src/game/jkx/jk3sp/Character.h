@@ -21,6 +21,7 @@ struct characterSelection_t {
 	idStr SkinName( ) const;
 };
 
+void UpdatePlayerVoiceJK3SP( idPlayer &player, bool restoring );
 void InitPlayerFromCvars( idEntity &actor );
 void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity );
 void PlayAnimationVoice( idEntity &actor, const idStr &key, int chance );

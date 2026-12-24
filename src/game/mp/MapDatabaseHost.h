@@ -91,6 +91,8 @@ public:
 	// NULL leaves native vote handling in charge, "" rejects an unsupported mode.
 	const char *ServerVoteArenaMap( const char *gameType );
 
+	int NextArena( const idDict &loaded, int gameType, bool objectiveRound ) const;
+	bool VoteRotation( const mpMapSelection &selection );
 	bool InstalledArena( int index ) const {
 		return index >= 0 && index < database.Num( ) && arenaOrder[ index ] >= 0;
 	}

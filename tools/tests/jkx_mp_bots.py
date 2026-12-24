@@ -531,6 +531,7 @@ def main():
     parser.add_argument("--gait", action="store_true", help="Release bot input twice to check gait recovery")
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
+    parser.add_argument("--quick-bots", action="store_true", help="Exercise the Create Server roster on the two FFA arenas")
     parser.add_argument("--names", nargs="+")
     parser.add_argument("--command-use", action="store_true", help="Check nearby use rolls at command publication")
     parser.add_argument("--aliases", action="store_true", help="Check fractional skill and alternate display names")
@@ -575,6 +576,15 @@ def main():
         options.update(si_gameType="Duel", si_powerDuel=int(args.power_duel), g_duelWeaponDisable=1 << 4,
                        si_spectators=1, si_autoJoin=0, si_allowNoHumans=1, si_teamDamage=0, duel_fraglimit=10, si_fragLimit=10, g_gameReviewPause=5)
     commands = ["+spawnServer", arena]
+    if args.quick_bots:
+        if roster or args.gait or args.route_fixture or duel or args.team or args.ctf or args.bots != 2:
+            parser.error("--quick-bots needs two FFA bots without other roster options")
+        # Leave the first red slot open. A three-seat draft must include
+        # blue two and exclude red two, even though it has a valid name.
+        options.update(si_maxPlayers=3, bot_minPlayers=0, g_spSkill=3,
+                       ui_blueteam1=2, ui_redteam1=1, ui_blueteam2=5, ui_redteam2=4)
+        commands.append("quickBots")
+        args.names = ["Alora", "Galak Fyarr"] if args.academy else ["Desann", "Reborn"]
     if args.gait:
         if args.names or args.route_fixture or args.seconds < 16:
             parser.error("--gait requires automatic population, no route fixture and at least 16 seconds")

@@ -11640,6 +11640,7 @@ void idMultiplayerGame::Clear() {
 	}
 	vote = VOTE_NONE;
 	voteTimeOut = 0;
+	arenaRestartAt	  = 0;
 	voteExecTime = 0;
 	voteEligibleCount = 0;
 	voteCaller = -1;
@@ -14753,6 +14754,17 @@ void idMultiplayerGame::ExecuteVote( void ) {
 	}
 	bool needRestart;
 	ClearVote();
+	const bool powerDuel	= voteValue == "PowerDuel";
+	const bool duelSelector = vote == VOTE_GAMETYPE && ( powerDuel || voteValue == "Duel" ) &&
+							  gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( duelSelector ) {
+		if ( !VoteDuelModeJK3MP( powerDuel ) ) {
+			return;
+		}
+		// The catalog and transport both call this Duel. Commit the
+		// submode only after revalidating the destination at execution.
+		voteValue = MPGameTypeName( GAME_DUEL );
+	}
 	if ( vote == VOTE_GAMETYPE && voteValue == "Siege" ) {
 		const char *arena = VoteSiegeMapJK3MP( );
 		if ( !arena ) {
@@ -14776,6 +14788,16 @@ void idMultiplayerGame::ExecuteVote( void ) {
 	}
 	switch ( vote ) {
 		case VOTE_RESTART:
+			if ( ArenaTeamsMP( ) ) {
+				int seconds;
+				if ( arenaRestartAt || !VoteRestartSecondsMP( voteValue.c_str( ), seconds ) ) {
+					break;
+				}
+				if ( seconds > 0 ) {
+					arenaRestartAt = gameLocal.time + 1000 * seconds;
+					break;
+				}
+			}
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
 			break;
 		case VOTE_WARMUP:
@@ -14807,6 +14829,9 @@ void idMultiplayerGame::ExecuteVote( void ) {
 					break;
 				}
 				si_map.SetString( arena );
+			}
+			if ( duelSelector ) {
+				cvarSystem->SetCVarBool( "si_powerDuel", powerDuel );
 			}
 			cvarSystem->SetCVarString( "si_gametype", voteValue );
 			CorrectDuelVoteLimit( voteValue.c_str( ) );
@@ -19214,6 +19239,13 @@ void idMultiplayerGame::Run( void ) {
 	ReconcileGameplayPhaseAfterMatchMutation();
 
 	CheckVote();
+	if ( arenaRestartAt && IsManagedMatch( ) ) {
+		arenaRestartAt = 0;
+	}
+	if ( arenaRestartAt && gameLocal.time >= arenaRestartAt ) {
+		arenaRestartAt = 0;
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
+	}
 	CheckTeamVotesMP( );
 	CheckModifierChange();
 	RunQuadHog();
@@ -29257,7 +29289,14 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 	EmptyVoteStruct( voteData );
 
 	const bool arenaTarget = ArenaTeamsMP( );
-	if ( 0 == idStr::Icmp( szArg1, "restart" ) || ( arenaTarget && !idStr::Icmp( szArg1, "map_restart" ) ) ) {
+	if ( arenaTarget &&
+		 ( !idStr::Icmp( szArg1, "map_restart" ) || ( academyVote && !idStr::Icmp( szArg1, "restart" ) ) ) ) {
+		if ( args.Argc( ) <= 3 ) {
+			gameLocal.mpGame.ClientCallVote( VOTE_RESTART, szArg2 );
+		}
+		return;
+	}
+	if ( 0 == idStr::Icmp( szArg1, "restart" ) ) {
 		voteData.m_fieldFlags |= VOTEFLAG_RESTART;
 	} else if ( 0 == idStr::Icmp( szArg1, "timelimit" ) ) {
 		if ( !ParseVoteIntegerRange( szArg2, ( int )si_timeLimit.GetMinValue(), Min( ( int )si_timeLimit.GetMaxValue(), 255 ), parsedValue ) ) {
@@ -29278,6 +29317,14 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 				  ( !idStr::Icmp( szArg1, "g_gametype" ) ||
 					( academyVote && ( !idStr::Icmp( szArg1, "gt" ) || !idStr::Icmp( szArg1, "mode" ) ) ) ) ) ) {
 		if ( arenaTarget && ( academyVote || !idStr::Icmp( szArg1, "g_gametype" ) ) ) {
+			if ( academyVote && ( !idStr::Cmp( szArg2, "4" ) || !idStr::Icmp( szArg2, "powerduel" ) ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "PowerDuel" );
+				return;
+			}
+			if ( academyVote && ( !idStr::Cmp( szArg2, "3" ) || !idStr::Icmp( szArg2, "duel" ) ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "Duel" );
+				return;
+			}
 			// A packed TDM index alone cannot distinguish Siege. Use the
 			// existing single-value mode request, never a client map path.
 			if ( academyVote && ( !idStr::Cmp( szArg2, "7" ) || !idStr::Icmp( szArg2, "siege" ) ) ) {
@@ -30044,6 +30091,15 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 	}
 	switch ( voteIndex ) {
 		case VOTE_RESTART: {
+			if ( ArenaTeamsMP( ) ) {
+				int seconds;
+				if ( arenaRestartAt || !VoteRestartSecondsMP( value, seconds ) ) {
+					return;
+				}
+				ServerStartVote( clientNum, voteIndex, va( "%d", seconds ) );
+				ClientStartVote( clientNum, va( "%s (%d)", common->GetLocalizedString( "#str_104271" ), seconds ) );
+				break;
+			}
 			ServerStartVote( clientNum, voteIndex, "" );
 			ClientStartVote( clientNum, common->GetLocalizedString( "#str_104271" ) );
 			break;
@@ -30107,8 +30163,10 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 			break;
 		}
 		case VOTE_GAMETYPE: {
-			if ( !idStr::Cmp( value, "Siege" ) ) {
-				if ( !VoteSiegeMapJK3MP( ) ) {
+			const bool power = !idStr::Cmp( value, "PowerDuel" );
+			const bool siege = !idStr::Cmp( value, "Siege" );
+			if ( siege || power || !idStr::Cmp( value, "Duel" ) ) {
+				if ( siege ? !VoteSiegeMapJK3MP( ) : !VoteDuelModeJK3MP( power ) ) {
 					gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41801" );
 					return;
 				}
@@ -30608,6 +30666,7 @@ idMultiplayerGame::MapRestart
 ================
 */
 void idMultiplayerGame::MapRestart( void ) {
+	arenaRestartAt = 0;
 	for ( jkx::teamVoteMP_t &ballot : teamVotesMP ) {
 		ballot = jkx::teamVoteMP_t( );
 	}
@@ -33927,6 +33986,20 @@ bool idMultiplayerGame::PickMap( idStr gameType, bool checkOnly ) {
 			return false;
 		}
 		// don't actually change anything, indicate we would
+		return true;
+	}
+
+	// A converted arena may not support the requested ruleset. Before
+	// worldspawn, trust its declaration rather than the previous session.
+	if ( wanted && mapDict && mapDict->GetInt( "arenaOrder", "-1" ) >= 0 &&
+		 jkx::ParseGameTitle( mapDict->GetString( "title" ) ) != jkx::TITLE_UNSET ) {
+		const mpMapDatabase &arenas = mpMapHost.Database( );
+		const int			 next	= mpMapHost.NextArena( *mapDict, wanted->type, false );
+		if ( next < 0 ) {
+			gameLocal.Warning( "No installed arena of this title supports %s", gameType.c_str( ) );
+			return false;
+		}
+		si_map.SetString( arenas.Entry( next )->token );
 		return true;
 	}
 

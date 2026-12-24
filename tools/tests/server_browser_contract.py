@@ -19,6 +19,7 @@ SUPPORT = r'''
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <map>
 #include <string>
 #include <vector>
@@ -185,6 +186,8 @@ struct idListGUILocal:public idListGUI {
 struct UIManager {idListGUILocal *last=nullptr;idListGUI *AllocListGUI(){return last=new idListGUILocal;}void FreeListGUI(idListGUI *p){delete static_cast<idListGUILocal*>(p);}} uiValue,*uiManager=&uiValue;
 struct Language {
     const char *GetString(const char *token){
+        if(!std::strcmp(token,"#str_200037"))return "Ping";
+        if(!std::strcmp(token,"#str_233826"))return "Message of the Day";
         if(!std::strcmp(token,"#str_42861"))return "Showing %d out of %d servers";
         if(!std::strcmp(token,"#str_107298"))return "Scanning - Found: %s";
         if(!std::strcmp(token,"#str_107293"))return "Scanning for LAN servers...";
@@ -210,8 +213,27 @@ struct Common {
 } commonValue,*common=&commonValue;
 struct idDecl{};
 struct idDeclEntityDef:idDecl{idDict dict;};
-struct Decls {const idDecl *FindType(int,const char*,bool){return nullptr;}} declValue,*declManager=&declValue;
+struct Decls {
+    idDeclEntityDef map;
+    const idDecl *FindType(int,const char *name,bool) {
+        if(std::strcmp(name,"arena/known"))return nullptr;
+        return &map;
+    }
+} declValue,*declManager=&declValue;
+using ID_TIME_T = std::time_t;
+static const char *Sys_TimeStampToStr(ID_TIME_T stamp){assert(stamp>0);return "Test date";}
+struct CvarSystem {
+    const char *game = "baseoq4";
+    bool GetCVarBool(const char*){return false;}
+    const char *GetCVarString(const char *name){assert(!std::strcmp(name,"fs_game"));return game;}
+} cvars,*cvarSystem=&cvars;
+struct idModList {
+    int GetNumMods()const{return 2;}
+    const char *GetMod(int i)const{return i?"../bad":"jkx";}
+};
 struct Files {
+    idModList *ListMods(){return new idModList;}
+    void FreeModList(idModList *list){delete list;}
     std::map<std::string,std::string> files;
     bool failWrite=false,failPromote=false;std::string screenshot;
     int ReadFile(const char *path,void **buffer){
@@ -241,7 +263,6 @@ NetworkClient idAsyncNetwork::client;
 PACKET_SUPPORT = r'''
 constexpr int ASYNC_PROTOCOL_VERSION=104;
 constexpr int ASYNC_PROTOCOL_MAJOR=0,ASYNC_PROTOCOL_MINOR=104;
-struct CvarSystem {bool GetCVarBool(const char*){return false;}} cvars,*cvarSystem=&cvars;
 struct idBitMsg {
     int challenge=0,limit=5,protocol=ASYNC_PROTOCOL_VERSION;
     mutable int reads=0;
@@ -281,6 +302,52 @@ int main(){
     assert(ServerBrowserMapPath("mp/q4dm1"));
     for(const char *path:{"../secret","mp/../secret","/absolute","mp/a;quit","C:/file","mp/q4dm1.tga","mp/a\\b"})assert(!ServerBrowserMapPath(path));
     idStr address;
+    for (bool academy : {true,false}) {
+        cvars.game="jkx";
+        declValue.map.dict.Set("title",academy?"jk3":"jk2");
+        // EndServers publishes the final LAN notice through the configured
+        // browser list. A headless scan has no menu to update.
+        idUserInterface arenaMenu;
+        idServerScan arena;
+        arena.GUIConfig(&arenaMenu,"serverList");
+        arena.GUIInit();
+        arena.UpdateFilterByMod(1);
+        assert(!std::strcmp(gui_filter_mod.GetString(),"baseoq4"));
+        arena.UpdateFilterByMod(1);
+        assert(!std::strcmp(gui_filter_mod.GetString(),"jkx"));
+        arena.UpdateFilterByMod(1);
+        assert(!*gui_filter_mod.GetString());
+        arena.SetupLANScan();
+        auto s=server("10.6.1.1",7,"^1   ",1);
+        s.challenge=arena.GetChallenge();
+        s.serverInfo.Set("fs_game","jkx");s.serverInfo.Set("si_map","arena/known");
+        s.serverInfo.Set("si_usePass","1");s.serverInfo.Set("si_motd","^2Hello\tworld");
+        s.pings[0]=42;std::snprintf(s.nickname[0],MAX_NICKLEN,"^3Pilot");
+        assert(arena.InfoResponse(s)==0);
+        bool prompt=false;
+        assert(arena.CheckJoinAddress("10.6.1.1:28004",prompt)==!academy&&!prompt);
+        ui_browserFilterInvalidInfo.SetInteger(0);
+        assert(arena.CheckJoinAddress("10.6.1.1:28004",prompt)&&prompt==academy);
+        ui_browserFilterInvalidInfo.SetInteger(1);
+        s.adr={"10.6.1.2",PORT_SERVER,NA_IP};s.serverInfo.Set("si_name","Good");
+        s.serverInfo.Set("si_modifiers","instagib");
+        assert(arena.InfoResponse(s)==1);
+        assert(arena.CheckJoinAddress("10.6.1.2:28004",prompt)&&prompt==academy);
+        assert(!arena.CheckJoinAddress("10.6.1.2:28005",prompt));
+        idStrList players,settings;
+        assert(arena.GetServerDetails(1,address,players,settings));
+        assert(players.Num()==1 && players[0]==idStr("Pilot  (Ping 42)"));
+        assert(settings.Num()==8 && settings[7]==idStr("Modifiers: Instagib  Message of the Day: Hello world"));
+        s.adr={"10.6.1.3",PORT_SERVER,NA_IP};s.serverInfo.Set("si_name","Bad\nname");
+        assert(arena.InfoResponse(s)==2);
+        idList<int> visible;arena.VisibleServers(visible);assert(visible.Num()==(academy?1:3));
+        clockValue+=20000;arena.RunFrame();
+        assert(std::strstr(arena.GetLoadNotice(),"Test date"));
+        assert(!std::strcmp(arenaMenu.State().GetString("loadNotice"),arena.GetLoadNotice()));
+        arena.Clear();assert(!arena.CheckJoinAddress("10.6.1.2:28004",prompt));
+        arena.Shutdown();
+        cvars.game="baseoq4";
+    }
     {idServerScan headless;headless.SetupLANScan();auto s=server("10.0.0.1",5,"Headless");s.challenge=headless.GetChallenge();assert(headless.InfoResponse(s)==0);assert(!headless.GetSelectedAddress(address));headless.Clear();headless.Shutdown();}
     idServerScan scan;idUserInterface gui;scan.GUIConfig(&gui,"serverList");scan.GUIInit();
     assert(!scan.GetSelectedAddress(address));
@@ -612,7 +679,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="server-browser-", dir=temporary) as directory:
         source, binary = Path(directory) / "browser.cpp", Path(directory) / "browser.exe"
         source.write_text(support + header + scan + PACKET_SUPPORT + response + MAIN, encoding="utf-8")
-        subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", str(source), "-o", str(binary)], check=True)
+        subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-I", str(ROOT / "src/framework/async"),
+                        str(source), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
     print("server_browser_contract: PASS (production scan, rows, selection, filters, favorites, loopback favorites, player search, read view, "
           "scan progress, server details and tooltip, malformed input)")

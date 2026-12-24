@@ -4165,6 +4165,9 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 // RAVEN BEGIN
 // mekberg: Grab from user info.
  	showWeaponViewModel = GetUserInfo()->GetBool( "ui_showGun" );
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+		jkx::UpdatePlayerVoiceJK3SP( *this, true );
+	}
 
 	// precache decls
 	declManager->FindType( DECL_ENTITYDEF, "damage_fatalfall", false, false );
@@ -16192,6 +16195,9 @@ Called every tic for each player
 ==============
 */
 void idPlayer::Think( void ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+		jkx::UpdatePlayerVoiceJK3SP( *this, false );
+	}
 	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "hiddenDist" ) ) {
 		spawnArgs.Delete( "hiddenDist" );
 		spawnArgs.Delete( "hiddenDir" );

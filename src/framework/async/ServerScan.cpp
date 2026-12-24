@@ -38,11 +38,21 @@ idCVar gui_filter_players( "gui_filter_players", "0", CVAR_GUI | CVAR_INTEGER | 
 idCVar gui_filter_gameType( "gui_filter_gameType", "0", CVAR_GUI | CVAR_INTEGER | CVAR_ARCHIVE, "Gametype filter" );
 idCVar gui_filter_idle( "gui_filter_idle", "0", CVAR_GUI | CVAR_INTEGER | CVAR_ARCHIVE, "Idle servers filter" );
 idCVar gui_filter_game( "gui_filter_game", "0", CVAR_GUI | CVAR_INTEGER | CVAR_ARCHIVE, "Game filter" );
+static idCVar ui_browserFilterInvalidInfo( "ui_browserFilterInvalidInfo", "1", CVAR_GUI | CVAR_INTEGER | CVAR_ARCHIVE,
+										   "Ignore invalid Academy server listings" );
 idCVar gui_filter_mod( "gui_filter_mod", "", CVAR_GUI | CVAR_ARCHIVE, "Server browser mod filter; empty shows every mod" );
 
 static const int MAX_BROWSER_SERVERS = 4096;
 static const int MAX_BROWSER_FAVORITES = 256;
 static const char *BROWSER_FAVORITES_FILE = "server_favorites.list";
+
+static bool ServerBrowserJKX( ) {
+	return !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" );
+}
+
+static idStr ServerRefreshDate( ) {
+	return ServerBrowserJKX( ) ? idStr( Sys_TimeStampToStr( static_cast<ID_TIME_T>( time( NULL ) ) ) ) : idStr( );
+}
 
 // Network text is data, never a row delimiter, a material escape or GUI code.
 // Retain printable localized text, but strip color/image escapes and controls.
@@ -119,6 +129,22 @@ static bool ServerBrowserMapPath( const char *path ) {
 		}
 	}
 	return true;
+}
+
+// OpenJK UI_ServerInfoIsValid tests the short listing, not the full
+// status response. In Q4 the latter can also include a multiline MOTD.
+static bool ServerBrowserValidInfo( const idDict &info ) {
+	const char *const fields[] = { "si_name", "si_map", "si_gameType", "fs_game", "si_maxPlayers", "si_usePass" };
+	for ( const char *field : fields ) {
+		for ( const unsigned char *p = reinterpret_cast<const unsigned char *>( info.GetString( field ) ); *p; ++p ) {
+			if ( *p < 32 || *p == 127 ) {
+				return false;
+			}
+		}
+	}
+	idStr name = ServerBrowserText( info.GetString( "si_name" ) );
+	name.StripLeading( ' ' );
+	return name.Length( ) > 0;
 }
 
 // A favorite's endpoint as the favorites keep it: as Sys_NetAdrToString
@@ -427,6 +453,7 @@ idServerScan::SetupLANScan
 void idServerScan::SetupLANScan( ) {
 	Clear();
 	scan_state = LAN_SCAN;
+	refreshDate = ServerRefreshDate( );
 	challenge++;
 	lan_pingtime = Sys_Milliseconds();
 	UpdateBrowserStatus();
@@ -481,6 +508,8 @@ int idServerScan::InfoResponse( networkServer_t &server ) {
 	const char *si_map = server.serverInfo.GetString( "si_map" );
 	const idDecl *mapDecl = ServerBrowserMapPath( si_map ) ? declManager->FindType( DECL_MAPDEF, si_map, false ) : NULL;
 	const idDeclEntityDef *mapDef = static_cast< const idDeclEntityDef * >( mapDecl );
+	server.academyMap  = mapDef && ServerBrowserJKX( ) && !idStr::Icmp( mapDef->dict.GetString( "title" ), "jk3" );
+	server.invalidInfo = server.academyMap && !ServerBrowserValidInfo( server.serverInfo );
 	if ( mapDef ) {
 		const char *mapName = common->GetLanguageDict()->GetString( mapDef->dict.GetString( "name", si_map ) );
 		server.serverInfo.Set( "si_mapName", mapName );
@@ -617,6 +646,7 @@ void idServerScan::NetScan( ) {
 	idAsyncNetwork::client.InitPort();
 
 	scan_state = NET_SCAN;
+	refreshDate = ServerRefreshDate( );
 	challenge++;
 	++revision;
 
@@ -840,6 +870,18 @@ bool idServerScan::GetSelectedAddress( idStr &address ) {
 	return true;
 }
 
+bool idServerScan::CheckJoinAddress( const idStr &address, bool &needsPassword ) {
+	needsPassword = false;
+	for ( int i = 0; i < Num( ); ++i ) {
+		const networkServer_t &server = ( *this )[ i ];
+		if ( !address.Icmp( Sys_NetAdrToString( server.adr ) ) && !IsFiltered( server ) ) {
+			needsPassword = server.academyMap && server.serverInfo.GetBool( "si_usePass" );
+			return true;
+		}
+	}
+	return false;
+}
+
 void idServerScan::GUIInit() {
 	LoadFavorites();
 	UpdateFilterByMod( 0 );
@@ -959,7 +1001,7 @@ void idServerScan::UpdateFilterByMod( int direction ) {
 	mods.Append( "baseoq4" );
 	// Academy's UI_FilterDir indexes installed directories even before a
 	// matching server replies. Only query manifests on an explicit cycle.
-	if ( jkx::IncludeInstalledModFilters( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ), direction ) ) {
+	if ( jkx::IncludeInstalledModFilters( ServerBrowserJKX( ), direction ) ) {
 		idModList *installed = fileSystem->ListMods( );
 		for ( int i = 0; i < installed->GetNumMods( ); ++i ) {
 			const char *directory = installed->GetMod( i );
@@ -1064,7 +1106,12 @@ void idServerScan::UpdateLoadProgress() {
 		return;
 	}
 	if ( scanned >= 0 ) {
-		SetLoadProgress( va( common->GetLanguageDict()->GetString( "#str_107294" ), scanned ), 1.0f );
+		idStr notice = va( common->GetLanguageDict( )->GetString( "#str_107294" ), scanned );
+		if ( refreshDate.Length( ) ) {
+			notice += "  ";
+			notice += refreshDate;
+		}
+		SetLoadProgress( notice.c_str( ), 1.0f );
 	} else {
 		SetLoadProgress( "", 0.0f );
 	}
@@ -1109,8 +1156,13 @@ bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &playe
 	const networkServer_t &server = (*this)[ index ];
 	const idDict &info = server.serverInfo;
 	address = Sys_NetAdrToString( server.adr );
+	const bool arena			  = ServerBrowserJKX( ) && !idStr::Icmp( info.GetString( "fs_game" ), "jkx" );
 	for ( int i = 0; i < Min( server.clients, MAX_ASYNC_CLIENTS ); ++i ) {
-		players.Append( ServerBrowserText( server.nickname[ i ], MAX_NICKLEN - 1 ) );
+		idStr player = ServerBrowserText( server.nickname[ i ], MAX_NICKLEN - 1 );
+		if ( arena ) {
+			player += va( "  (%s %d)", common->GetLanguageDict( )->GetString( "#str_200037" ), server.pings[ i ] );
+		}
+		players.Append( player );
 	}
 	const char *limitLabel = NULL;
 	const char *limitKey = NULL;
@@ -1133,6 +1185,20 @@ bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &playe
 	const idStr modifiers = ServerBrowserModifierLabels( info );
 	if ( modifiers.Length() ) {
 		settings.Append( va( "%s: %s", common->GetLanguageDict()->GetString( "#str_231986" ), modifiers.c_str() ) );
+	}
+	if ( arena && info.GetString( "si_motd" )[ 0 ] ) {
+		// The native inspector holds eight settings. Keep the match
+		// modifiers visible alongside the message when both are supplied.
+		const idStr message = ServerBrowserText( info.GetString( "si_motd" ), 96 );
+		if ( message.Length( ) ) {
+			const idStr line = va( "%s: %s", common->GetLanguageDict( )->GetString( "#str_233826" ), message.c_str( ) );
+			if ( settings.Num( ) < 8 ) {
+				settings.Append( line );
+			} else {
+				settings[ 7 ] += "  ";
+				settings[ 7 ] += line;
+			}
+		}
 	}
 	return true;
 }
@@ -1338,6 +1404,9 @@ bool idServerScan::IsFiltered( const networkServer_t &server ) {
 	// openQ4 supplies its own game modules on each platform. The legacy mask
 	// describes downloadable proprietary game DLLs, not protocol compatibility.
 	if ( server.clients < 0 || server.clients > MAX_ASYNC_CLIENTS ) {
+		return true;
+	}
+	if ( server.invalidInfo && ui_browserFilterInvalidInfo.GetInteger( ) ) {
 		return true;
 	}
 	// password filter

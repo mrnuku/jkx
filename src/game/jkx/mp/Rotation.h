@@ -22,4 +22,23 @@ constexpr bool RefreshArenaMP( bool loaded, bool automatic, bool changedMode, bo
 constexpr bool SameArenaRuleMP( bool teamGame, bool objective, bool candidateObjective ) {
 	return !teamGame || objective == candidateObjective;
 }
+
+// Only a configured nextmap is voteable. The native database can suggest
+// a fallback even if the operator disabled automatic arena rotation.
+constexpr bool VoteRotationMP( bool automatic, bool configured, bool playerChoice ) {
+	return automatic || configured || playerChoice;
+}
+
+constexpr bool DuelChangeMP( bool academy, bool duel, bool power, bool requestedPower ) {
+	return academy && ( !duel || power != requestedPower );
+}
+
+// Raven quotes an empty argument in the original vote. OpenJK defaults
+// Academy to five seconds and limits explicit delays to a minute.
+constexpr int RestartSecondsMP( bool academy, bool supplied, int seconds ) {
+	if ( !supplied ) {
+		return academy ? 5 : 0;
+	}
+	return seconds < 0 ? 0 : ( academy && seconds > 60 ? 60 : seconds );
+}
 } // namespace jkx

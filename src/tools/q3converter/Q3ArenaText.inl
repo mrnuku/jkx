@@ -232,6 +232,58 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 #include "Q3TeamMenu.inl"
 #include "Q3PlayerSetup.inl"
 
+// Both PC browsers ask for levelshots/<arena map>. Outcast shares its
+// directory with the campaign while Academy's arena names start with mp/.
+static bool ArenaLevelshots( assetSet_t &assets, const idStr &root ) {
+	const bool				 academy = outputNamespace.academy;
+	idList<assetReference_t> shots;
+	idList<assetReference_t> scripts;
+	if ( !assets.List( academy ? "levelshots/mp" : "levelshots", ".jpg", shots, bspSettings_t( ), false ) ||
+		 !assets.List( "scripts", ".arena", scripts ) ) {
+		return false;
+	}
+	assetReference_t source;
+	if ( !academy && assets.Find( "scripts/arenas.txt", source ) ) {
+		scripts.Insert( source, 0 );
+	}
+	idStrList	 lists;
+	idList<byte> bytes;
+	for ( int i = 0; i < scripts.Num( ); ++i ) {
+		if ( !assets.Read( scripts[ i ], bytes, 1024 * 1024 ) || !bytes.Num( ) ||
+			 memchr( bytes.Ptr( ), 0, bytes.Num( ) ) ) {
+			return false;
+		}
+		bytes.Append( 0 );
+		lists.Append( reinterpret_cast<const char *>( bytes.Ptr( ) ) );
+	}
+	int written = 0;
+	for ( int i = 0; i < shots.Num( ); ++i ) {
+		idStr name;
+		idStr( shots[ i ].name ).ExtractFileBase( name );
+		name.ToLower( );
+		if ( name.IsEmpty( ) || strspn( name, "abcdefghijklmnopqrstuvwxyz0123456789_-" ) != size_t( name.Length( ) ) ) {
+			continue;
+		}
+		const idStr stem = academy ? idStr( "mp/" ) + name : name;
+		arena_t		arena;
+		for ( int j = 0; j < lists.Num( ); ++j ) {
+			if ( !ReadArena( lists[ j ], lists[ j ].Length( ), stem, academy, arena ) ) {
+				return false;
+			}
+		}
+		if ( !arena.Playable( ) ) {
+			continue;
+		}
+		const idStr path = "textures/" + root + "/levelshots/" + name + ".jpg";
+		if ( !assets.Read( shots[ i ], bytes, 4 * 1024 * 1024 ) || bytes.Num( ) < 3 || bytes[ 0 ] != 0xff ||
+			 bytes[ 1 ] != 0xd8 || !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			return false;
+		}
+		++written;
+	}
+	return written > 0;
+}
+
 static void ExportArenaText( const char *base ) {
 	assetSet_t	assets;
 	const idStr title = outputNamespace.academy ? "jk3" : "jk2";
@@ -243,6 +295,10 @@ static void ExportArenaText( const char *base ) {
 		 !ArenaFont( assets, root, "anewhope", defs, materials ) ||
 		 ( outputNamespace.academy && !ArenaFont( assets, root, "arialnb", defs, materials ) ) ) {
 		common->Warning( "jkxQ3Convert: incomplete arena font data" );
+		return;
+	}
+	if ( !ArenaLevelshots( assets, root ) ) {
+		common->Warning( "jkxQ3Convert: incomplete %s arena levelshots", title.c_str( ) );
 		return;
 	}
 	// CG_DrawChar selects the left half of a 16 by 16 atlas cell.

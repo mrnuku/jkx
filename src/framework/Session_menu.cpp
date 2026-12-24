@@ -1541,6 +1541,12 @@ static bool MapSupportsStartServerGameType( const idDict *dict, const char *game
 		return false;
 	}
 
+	if ( dict->FindKey( "arenaOrder" ) ) {
+		// The Raven frontend counts Team FFA with FFA. In particular,
+		// Duel must not inherit the engine's full deathmatch list.
+		return MapDeclSupports( dict, !idStr::Icmp( gameType, "Team DM" ) ? "DM" : gameType );
+	}
+
 	// Match the multiplayer vote/admin behavior so DM and Team DM can use any standard MP map type.
 	if ( !idStr::Icmp( gameType, "DM" ) || !idStr::Icmp( gameType, "Team DM" ) ) {
 		return MapDeclSupports( dict, "DM" ) ||
@@ -1578,12 +1584,9 @@ static bool MapSupportsAnyMPGameType( const idDict *dict ) {
 		return false;
 	}
 
-	return dict->GetBool( "DM" ) ||
-		dict->GetBool( "Team DM" ) ||
-		dict->GetBool( "CTF" ) ||
-		dict->GetBool( "Tourney" ) ||
-		dict->GetBool( "Arena CTF" ) ||
-		dict->GetBool( "DeadZone" );
+	return ( dict->FindKey( "arenaOrder" ) && dict->GetBool( "Duel" ) ) || dict->GetBool( "DM" ) ||
+		   dict->GetBool( "Team DM" ) || dict->GetBool( "CTF" ) || dict->GetBool( "Tourney" ) ||
+		   dict->GetBool( "Arena CTF" ) || dict->GetBool( "DeadZone" );
 }
 
 /*
@@ -4746,6 +4749,30 @@ static bool Session_BanListRow( const char *row, idStr &name, idStr &guid ) {
 	return true;
 }
 
+// Academy asks for the password before connecting from a selected row.
+// The modal runs GUI frames, so pin the endpoint and check it again before
+// changing credentials. The normal server challenge still handles bad passes.
+static bool Session_ConfirmServerJoin( const idStr &selected ) {
+	idServerScan &servers = idAsyncNetwork::client.serverList;
+	bool		  needsPassword;
+	if ( !servers.CheckJoinAddress( selected, needsPassword ) ) {
+		return false;
+	}
+	if ( !needsPassword ) {
+		return true;
+	}
+	const idStr endpoint = selected;
+	const char *password =
+		session->MessageBox( MSG_PROMPT, common->GetLanguageDict( )->GetString( "#str_104321" ),
+							 common->GetLanguageDict( )->GetString( "#str_200045" ), true, "passprompt_ok" );
+	if ( !password || !*password || selected.Icmp( endpoint ) || !servers.CheckJoinAddress( endpoint, needsPassword ) ||
+		 !needsPassword ) {
+		return false;
+	}
+	cvarSystem->SetCVarString( "password", password );
+	return true;
+}
+
 // The stock browser's GET NEW LIST (UpdateServers) or REFRESH LIST
 // (RefreshServers) on a source: a new list asks the LAN, or the master
 // server and the favorites, and ends a player search, as retail's search was
@@ -5197,7 +5224,8 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 
 		if ( !idStr::Icmp( cmd, "LANConnect" ) || !idStr::Icmp( cmd, "connect" ) ) {
 			idStr endpoint;
-			if ( !idAsyncNetwork::client.serverList.GetSelectedAddress( endpoint ) ) {
+			if ( !idAsyncNetwork::client.serverList.GetSelectedAddress( endpoint ) ||
+				 !Session_ConfirmServerJoin( endpoint ) ) {
 				continue;
 			}
 			idCmdArgs connectArgs;
@@ -5243,7 +5271,7 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 			}
 
 			// If the requested gametype has no explicit flags in current content, keep the list usable.
-			if ( numMapsAdded == 0 ) {
+			if ( numMapsAdded == 0 && idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
 				for ( i = 0; i < num; i++ ) {
 					dict = fileSystem->GetMapDecl( i );
 					if ( !MapSupportsAnyMPGameType( dict ) ) {
@@ -5724,6 +5752,27 @@ game type and limits are in their CVars already.
 ==============
 */
 bool idSessionLocal::StartMenuServer() {
+	const idStr map		= cvarSystem->GetCVarString( "si_map" );
+	bool		arena	= false;
+	bool		academy = false;
+	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		if ( map.IsEmpty( ) ) {
+			return false;
+		}
+		for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
+			const idDict *decl = fileSystem->GetMapDecl( i );
+			if ( !decl || map.Icmp( decl->GetString( "path" ) ) || !decl->FindKey( "arenaOrder" ) ) {
+				continue;
+			}
+			if ( !MapSupportsStartServerGameType( decl, cvarSystem->GetCVarString( "si_gameType" ) ) ) {
+				common->Warning( "Create Server: unsupported arena mode on %s", map.c_str( ) );
+				return false;
+			}
+			arena	= true;
+			academy = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
+			break;
+		}
+	}
 	// Create Server binds Server Type and Dedicated to CVars, which retail
 	// Quake4.exe 1.4.2 reads here; Quake 4's menu never sets Doom 3's
 	// "server_type" and "dedicated" GUI keys.
@@ -5799,6 +5848,38 @@ bool idSessionLocal::StartMenuServer() {
 		cvarSystem->SetCVarInteger( "net_serverDedicated", 0 );
 	}
 
+	if ( arena ) {
+		const bool duel	 = !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "Duel" );
+		int		   limit = cvarSystem->GetCVarInteger( "si_maxPlayers" );
+		if ( duel ) {
+			cvarSystem->SetCVarInteger( "si_fragLimit", 1 );
+			if ( academy ) {
+				cvarSystem->SetCVarInteger( "si_timeLimit", 0 );
+				const int minimum = cvarSystem->GetCVarBool( "si_powerDuel" ) ? 3 : 2;
+				if ( limit < minimum ) {
+					limit = minimum;
+				}
+			}
+		}
+		if ( academy ) {
+			idStr host = cvarSystem->GetCVarString( "si_name" );
+			for ( int i = 0; i < host.Length( ); ++i ) {
+				if ( host[ i ] == '\\' || host[ i ] == ';' || host[ i ] == '"' ) {
+					host[ i ] = '.';
+				}
+			}
+			cvarSystem->SetCVarString( "si_name", host );
+		}
+		// Both games make room for the host if every slot names a bot.
+		int bots = 0;
+		for ( int i = 0; i < limit && i < 16; ++i ) {
+			if ( cvarSystem->GetCVarInteger( va( i % 2 ? "ui_redteam%d" : "ui_blueteam%d", i / 2 + 1 ) ) > 1 ) {
+				++bots;
+			}
+		}
+		cvarSystem->SetCVarInteger( "si_maxPlayers", bots == limit && limit < 16 && !dedicated ? limit + 1 : limit );
+	}
+
 	// Close the menu to black as a single-player start does, and go to the
 	// start-up view at once. That start fades the live menu in
 	// ExecuteMapChange; here the menu exits before the server spawns, so the
@@ -5818,7 +5899,15 @@ bool idSessionLocal::StartMenuServer() {
 
 	ExitMenu();
 	// may trigger a reloadEngine - APPEND
-	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "SpawnServer\n" );
+	if ( arena ) {
+		idCmdArgs launch;
+		launch.AppendArg( "SpawnServer" );
+		launch.AppendArg( map );
+		launch.AppendArg( "quickBots" );
+		cmdSystem->BufferCommandArgs( CMD_EXEC_APPEND, launch );
+	} else {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "SpawnServer\n" );
+	}
 	return true;
 }
 
@@ -11379,7 +11468,9 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 		const char *gametype = RETAINED_CREATE_GAMETYPES[ Session_RetainedCreateGameType() ];
 		const int count = fileSystem->GetNumMaps();
 		idList<int> allMaps;
-		for ( int pass = retainedCreateMapAllModes ? 1 : 0; pass < 2 && allMaps.Num() == 0; ++pass ) {
+		const bool fallback = retainedCreateMapAllModes || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" );
+		for ( int pass = retainedCreateMapAllModes ? 1 : 0; pass < ( fallback ? 2 : 1 ) && allMaps.Num( ) == 0;
+			  ++pass ) {
 			for ( int i = 0; i < count; ++i ) {
 				const idDict *dict = fileSystem->GetMapDecl( i );
 				if ( pass == 0 ? MapSupportsStartServerGameType( dict, gametype ) : MapSupportsAnyMPGameType( dict ) ) {
@@ -13924,6 +14015,9 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		}
 	}
 	if ( join ) {
+		if ( !Session_ConfirmServerJoin( retainedJoinAddress ) ) {
+			return;
+		}
 		// SPECTATE joins the chosen server watching (the prompt bar's list
 		// pattern), and JOIN plays, whichever the last join chose.
 		cvarSystem->SetCVarString( "ui_spectate", spectate ? "Spectate" : "Play" );

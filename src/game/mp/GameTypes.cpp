@@ -269,6 +269,12 @@ bool MPMapSupportsGameType( const idDict *mapDict, int type ) {
 		return true;
 	}
 
+	// Converted arenas advertise Duel (and thus Power Duel) explicitly.
+	// Only native maps can borrow the DM layout for this ruleset.
+	if ( type == GAME_DUEL && mapDict->GetInt( "arenaOrder", "-1" ) >= 0 ) {
+		return false;
+	}
+
 	if ( info->mapDeclKey != NULL && idStr::Icmp( info->mapDeclKey, info->name ) != 0 ) {
 		return MapDeclSupports( mapDict, info->mapDeclKey );
 	}

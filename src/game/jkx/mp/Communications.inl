@@ -5,7 +5,17 @@
 #include "../jk3mp/hud/VoiceMenu.inl"
 
 static void RegisterCommunicationsMP( ) {
-	cmdSystem->AddCommand( "ui_addbot", Cmd_BotMenu_f, CMD_FL_GAME, "open the arena bot picker on the host" );
+	cmdSystem->AddCommand( "ui_quickBots", Cmd_QuickBotsMP, CMD_FL_GAME, "apply the host's blue and red bot slots" );
+	cmdSystem->AddCommand( "ui_addbot", Cmd_BotMenu_f, CMD_FL_GAME,
+						   "open the arena bot picker on the host [name or zero-based number]" );
+	for ( int row = 1; row <= 8; ++row ) {
+		for ( int side = 0; side < 2; ++side ) {
+			const idStr key = va( side ? "ui_redteam%d" : "ui_blueteam%d", row );
+			if ( !cvarSystem->Find( key ) ) {
+				cvarSystem->SetCVarInteger( key, 1, CVAR_ARCHIVE );
+			}
+		}
+	}
 	const char *commands[] = { "nextOrder", "prevTeamMember", "nextTeamMember" };
 	for ( const char *name : commands ) {
 		cmdSystem->AddCommand( name, Cmd_OrderJK2MP, CMD_FL_GAME, "select an Outcast CTF team member or order" );

@@ -58,6 +58,8 @@ typedef struct {
 	int			rate[ MAX_ASYNC_CLIENTS ];
 	int			OSMask;
     int			challenge;
+	bool		academyMap;	 // local map declaration, never supplied by a packet
+	bool		invalidInfo; // Academy's optional server list filter
 } networkServer_t;
 
 typedef enum {
@@ -121,6 +123,7 @@ public:
 	void				GUIUpdateSelected( void );
 	void				GUIInit();
 	bool				GetSelectedAddress( idStr &address );
+	bool CheckJoinAddress( const idStr &address, bool &needsPassword );
 	void				ToggleFavorite();
 	// Adds a server to the favorites or takes it off them, as ToggleFavorite
 	// does for the stock list's selection. False when the favorites cannot
@@ -259,6 +262,7 @@ private:
 	int					revision;			// see GetRevision
 
 	idStr				loadNotice;			// see GetLoadNotice
+	idStr				refreshDate;
 	float				loadPct;
 	idStr				lastResponder;		// the server that answered this scan last, as the notice names it
 	int					scanned;			// servers the last completed scan covered; -1 until one completes

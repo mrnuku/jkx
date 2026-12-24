@@ -8268,6 +8268,16 @@ idStr idSessionLocal::RetainedPauseShot( const char *mapPath, const char *entity
 	}
 	if ( Session_GetMapDeclDict( mapPath, entityFilter, mapDeclDict ) ) {
 		candidates.Append( mapDeclDict.GetString( "loadimage", "" ) );
+		// Browser rows can originate on remote servers. Use only a local
+		// converted arena declaration, never an address or raw server path.
+		const char *title = mapDeclDict.GetString( "title", "" );
+		const char *path  = mapDeclDict.GetString( "path", "" );
+		if ( mapDeclDict.GetString( "arenaOrder", "" )[ 0 ] &&
+			 ( !idStr::Cmp( title, "jk2" ) || !idStr::Cmp( title, "jk3" ) ) && !idStr::Icmpn( path, title, 3 ) &&
+			 path[ 3 ] == '/' && path[ 4 ] &&
+			 strspn( path + 4, "abcdefghijklmnopqrstuvwxyz0123456789_-" ) == strlen( path + 4 ) ) {
+			candidates.Append( va( "textures/%s/hud/levelshots/%s.jpg", title, path + 4 ) );
+		}
 		if ( !idStr::Icmp( mapDeclDict.GetString( "loadgui", "" ), "guis/loading/intro.gui" ) ) {
 			candidates.Append( "gfx/guis/loadscreens/e3_load" );
 		}
