@@ -1,6 +1,31 @@
 #include "src/game/jkx/gamesys/ForceInput.h"
 
 namespace {
+constexpr bool CheckDirectForceCommands( ) {
+	using power				   = jkx::forceLoadout_t;
+	const char *const keys[]   = { "force_throw", "force_pull", "force_speed", "force_distract", "force_heal" };
+	const int		  powers[] = { power::Push, power::Pull, power::Speed, power::Telepathy, power::Heal };
+	int				  index	   = 0;
+	for ( const jkx::forceCommand_t &entry : jkx::directForceCommands ) {
+		if ( index >= 5 || entry.power != powers[ index ] ) {
+			return false;
+		}
+		const char *key		= keys[ index ];
+		const char *command = entry.command;
+		while ( *key && *key == *command ) {
+			++key;
+			++command;
+		}
+		if ( *key || *command ) {
+			return false;
+		}
+		++index;
+	}
+	return index == 5;
+}
+
+static_assert( CheckDirectForceCommands( ) );
+
 constexpr bool CheckForceSelectionMP( bool academy ) {
 	using power					  = jkx::forceLoadout_t;
 	const jkx::forceOrder_t order = jkx::ForceOrder( academy ? jkx::gameVariant_t::JK3MP : jkx::gameVariant_t::JK2MP );

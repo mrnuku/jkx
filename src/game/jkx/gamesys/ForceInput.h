@@ -21,6 +21,19 @@ constexpr int arena[] = { fp::Telepathy, fp::Heal, fp::Absorb,	  fp::Protect, fp
 						  fp::Pull,		 fp::See,  fp::Lightning, fp::Drain,   fp::Rage,	 fp::Grip,	fp::TeamForce };
 } // namespace forceOrder
 
+// Raven's five direct keys (F1-F5) are taps. Grip, Lightning and Drain
+// instead need both key edges and stay on the held usercmd buttons.
+struct forceCommand_t {
+	const char			   *command;
+	forceLoadout_t::power_t power;
+};
+
+constexpr forceCommand_t directForceCommands[] = { { "force_throw", forceLoadout_t::Push },
+												   { "force_pull", forceLoadout_t::Pull },
+												   { "force_speed", forceLoadout_t::Speed },
+												   { "force_distract", forceLoadout_t::Telepathy },
+												   { "force_heal", forceLoadout_t::Heal } };
+
 constexpr forceOrder_t ForceOrder( gameVariant_t variant ) {
 	using namespace forceOrder;
 	switch ( variant ) {

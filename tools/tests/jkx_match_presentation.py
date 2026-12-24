@@ -137,6 +137,11 @@ def verify(name, data, host, arena, folder, captures):
             raise RuntimeError(f"Expected exactly one player setup round trip for {title}: {opened}")
         if captures["setup"].read_bytes() == captures["menu"].read_bytes():
             raise RuntimeError("Force and player setup captures match")
+        scroll = edit.partition(f"Player setup {title} open controls=")[2]
+        if not re.search(rf"Player setup {title} first=\d+ selected=\d+", scroll) or f"Player setup {title} head=" in edit:
+            raise RuntimeError("Scrolling must move the viewport without selecting a portrait")
+        if '"ui_name" is:"H26_2Q"' not in data.partition("X6_SETUP_END")[2]:
+            raise RuntimeError("Edited name was not published after leaving the setup page")
         print("Player setup controls and focus", opened, flush=True)
     print("PASS", arena, folder, flush=True)
 
@@ -220,12 +225,20 @@ def run(args, title, stamp):
             # Hit Apply, then the title's Configure Force button. Reset to the
             # virtual origin before each move so previous hover cannot leak in.
             setup = ["echo X6_SETUP_BEGIN", "forceMenu move -640 -480", "forceMenu move 240 424",
-                     "forceMenu click", "waitMsec 850", shot("setup"), "wait 6", "forceMenu move -640 -480",
+                     "forceMenu click", "waitMsec 850", shot("setup"), "wait 6",
+                     # Scroll by one arrow without selecting a new model, then edit
+                     # at both ends of the draft and publish through the Force page.
+                     "forceMenu move 265 -210" if title == "jk2" else "forceMenu move 196 -123",
+                     "forceMenu click", "forceMenu release", "forceMenu move -640 -480",
+                     "forceMenu move 220 90" if title == "jk2" else "forceMenu move 80 66",
+                     "forceMenu click", "forceMenu release", "forceMenu char 88", "forceMenu char 8",
+                     "forceMenu end", "forceMenu char 81", "forceMenu enter", "waitMsec 500",
+                     shot("edited"), "wait 6", "forceMenu move -640 -480",
                      f"forceMenu move {410 if title == 'jk2' else 330} 364", "forceMenu click",
                      "waitMsec 600", "echo X6_SETUP_END"]
         observer = cfg("client3", "sample", [
             "waitMsec 1500", "team free", "waitMsec 5500", "forceMenu open", "waitMsec 1600", shot("menu"),
-            "wait 6", *setup, *presets, "forceMenu commit", *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
+            "wait 6", *setup, *presets, "forceMenu commit", *(["ui_name"] if setup else []), *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
             "waitMsec 2200", shot("hud"), *measure,
             "wait 4", "testScoreboard 4200", "waitMsec 1800", shot("board"), "wait 5", "testScoreboard 1",
             "waitMsec 1500", "echo H26_CLOSE", f"exec {gate}"])

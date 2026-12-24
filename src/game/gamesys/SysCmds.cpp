@@ -10,6 +10,7 @@
 #include "../jkx/sp/hud/Datapad.h"
 #include "../jkx/gamesys/CommandSubject.h"
 #include "../jkx/gamesys/ForceBindings.h"
+#include "../jkx/gamesys/ForceInput.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../../framework/ForceTemplate.h"
 #include "../jkx/mp/Holdable.h"
@@ -7363,6 +7364,20 @@ static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	// Both spellings share one action. A direct campaign call never enters
+	// the arena command stream, so queue the normal predicted impulse there.
+	const bool named = !idStr::Icmp( command, "force" ) && args.Argc( ) == 2;
+	for ( const jkx::forceCommand_t &entry : jkx::directForceCommands ) {
+		const jk2ForceBinding_t &binding = jkx::ForceBinding( entry.power );
+		if ( !idStr::Icmp( command, entry.command ) || ( named && !idStr::Icmp( args.Argv( 1 ), binding.name ) ) ) {
+			if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+				cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", binding.impulse ) );
+			} else {
+				player->UseJK2ForceBinding( binding.name );
+			}
+			return;
+		}
+	}
 	if ( !idStr::Icmp( command, "force_seeing" ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
 		player->UseJK2ForceBinding( "sight" );
 		return;
@@ -7594,7 +7609,10 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "set Mind Trick rank (0-4)" );
 	cmdSystem->AddCommand( "useGivenForce", Cmd_ForceBinding_f, CMD_FL_GAME,
 						   "use an Academy campaign Force power by number" );
-	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a campaign Force power" );
+	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a Force power" );
+	for ( const jkx::forceCommand_t &entry : jkx::directForceCommands ) {
+		cmdSystem->AddCommand( entry.command, Cmd_ForceBinding_f, CMD_FL_GAME, "use a direct Force power" );
+	}
 	cmdSystem->AddCommand( "force_protect", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Protect" );
 	cmdSystem->AddCommand( "force_absorb", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Absorb" );
 	cmdSystem->AddCommand( "force_rage", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Rage" );

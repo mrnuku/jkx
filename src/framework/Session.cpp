@@ -11213,6 +11213,30 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 	// The draft inhibits usercmd. Campaign pages still need the native
 	// attack and mouse bindings for their pointer and the datapad toggle.
 	const bool draft = cvarSystem->GetCVarBool( "ui_forceMenu" );
+	if ( draft && cvarSystem->GetCVarBool( "ui_playerNameEdit" ) ) {
+		if ( event->evType == SE_CHAR ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu char %d", event->evValue ) );
+			return true;
+		}
+		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
+			switch ( event->evValue ) {
+				case K_BACKSPACE:
+					return true; // SE_CHAR supplies Ctrl-H once.
+				case K_HOME:
+					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu home" );
+					return true;
+				case K_END:
+					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu end" );
+					return true;
+				case K_DEL:
+					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu delete" );
+					return true;
+				case K_INS:
+					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu insert" );
+					return true;
+			}
+		}
+	}
 	if ( draft && event->evType == SE_MOUSE ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu move %d %d", event->evValue, event->evValue2 ) );
 		return true;

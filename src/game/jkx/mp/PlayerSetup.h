@@ -18,7 +18,8 @@ enum class setupActionMP_t {
 	SABER,
 	COLOR,
 	SKIN,
-	HEAD
+	HEAD,
+	NAME
 };
 
 // UI_UpdateForceStatus and the per-item gametype predicates both apply.
@@ -35,6 +36,7 @@ constexpr bool SetupActionMP( setupActionMP_t action, const forceMenu_t &menu, b
 		case control::BLUE:
 			return menu.teams && ( menu.academy || watching );
 		case control::SPECTATE:
+		case control::NAME:
 		case control::HEAD:
 			return true;
 		case control::SABER:
@@ -63,10 +65,98 @@ constexpr teamRequestMP_t SetupTeamMP( setupActionMP_t action ) {
 										 : teamRequestMP_t::COUNT;
 }
 
+// The list box scrolls along one axis. Academy's grid uses a six-entry
+// stride for its arrows but still computes MaxScroll from element height.
+struct setupScrollMP_t {
+	bool academy;
+	int	 count;
+	int	 extent;
+	int	 first;
+
+	constexpr int Limit( ) const {
+		const int maximum = count + 1 - ( extent + 63 ) / 64;
+		return maximum > 0 ? maximum : 0;
+	}
+
+	constexpr int Clamp( int position ) const {
+		return position < 0 ? 0 : position > Limit( ) ? Limit( ) : position;
+	}
+
+	constexpr int Thumb( ) const {
+		return 17 + ( Limit( ) ? int( float( extent - 50 ) / Limit( ) * first ) : 0 );
+	}
+
+	constexpr int DrawThumb( int pointer, bool dragging ) const {
+		const int thumb = dragging && pointer >= 25 && pointer <= extent - 25 ? pointer - 8 : Thumb( );
+		return thumb > extent - 34 ? extent - 34 : thumb;
+	}
+
+	constexpr int Drag( int pointer ) const {
+		if ( extent <= 50 ) {
+			return 0;
+		}
+		// Scroll_ListBox_ThumbFunc rounds to a full row before clamping,
+		// allowing the pointer to move outside the track during capture.
+		const int stride = academy ? 6 : 1;
+		return Clamp( ( pointer - 25 ) * ( Limit( ) / stride ) / ( extent - 50 ) * stride );
+	}
+
+	constexpr int Step( int position ) const {
+		if ( position > 0 && position < 16 ) {
+			return academy ? -6 : -1;
+		}
+		if ( position > extent - 16 && position < extent ) {
+			return academy ? 6 : 1;
+		}
+		// Item_ListBox_OverLB maps Academy's arrows to page presses and
+		// leaves the gap on either side of the thumb inert.
+		if ( !academy && position > 16 && position < Thumb( ) ) {
+			return -6;
+		}
+		if ( !academy && position > Thumb( ) + 16 && position < extent - 16 ) {
+			return 6;
+		}
+		return 0;
+	}
+
+	constexpr int Reveal( int target ) const {
+		const int stride   = academy ? 6 : 1;
+		const int capacity = academy ? 18 : 6;
+		if ( target < first ) {
+			return Clamp( first - ( ( first - target + stride - 1 ) / stride ) * stride );
+		}
+		if ( target >= first + capacity ) {
+			return Clamp( first + ( ( target - first - capacity ) / stride + 1 ) * stride );
+		}
+		return first;
+	}
+};
+
+struct headRepeatMP_t {
+	int step	   = 0;
+	int nextScroll = 0;
+	int nextAdjust = 0;
+	int delay	   = 500;
+
+	constexpr bool Repeat( int now ) {
+		const bool due = now > nextScroll;
+		if ( due ) {
+			nextScroll = now + delay;
+		}
+		if ( now > nextAdjust ) {
+			nextAdjust = now + 150;
+			if ( delay > 20 ) {
+				delay -= 40;
+			}
+		}
+		return due;
+	}
+};
+
 constexpr int SetupHeadHitMP( bool academy, int x, int y, int first, int count ) {
 	// Outcast scrolls horizontally. Academy reserves a vertical track.
-	const int index = first + ( y / 64 ) * 6 + x / 64;
-	return x >= 0 && x < 384 && y >= 0 && y < ( academy ? 192 : 64 ) && index < count ? index : -1;
+	const int index = first + ( ( academy ? y - 2 : y ) / 64 ) * 6 + x / 64;
+	return x >= 0 && x < 384 && y >= 0 && y < ( academy ? 194 : 64 ) && index < count ? index : -1;
 }
 
 constexpr int SetupColorMP( int color, int direction ) {

@@ -11,17 +11,43 @@ static void SetupPictureMP( const char *name, const idVec4 &rect, const idVec4 &
 	}
 }
 
-static void SetupHeadsPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, bool academy, bool focus ) {
-	const idVec4 border = focus ? colorRed : idVec4( .5f, .5f, .5f, 1 );
+static void SetupScrollPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu ) {
+	const bool				   academy = menu.academy;
+	const jkx::setupScrollMP_t scroll  = setup.Scroll( academy, rect );
+	const int				   pointer = academy ? int( menu.mouseY - rect.y ) : int( menu.mouseX - rect.x );
+	const int				   thumb   = scroll.DrawThumb( pointer, setup.dragging && !setup.repeat.step );
+	if ( academy ) {
+		// FEEDER_Q3HEADS shifts the vertical art two pixels left. Its authored
+		// hit rectangles still start at the outer 16 units of the list.
+		const float x = rect.x + rect.z - 19;
+		SetupPictureMP( "jk3/saber_menu/scrollbar_arrow_up_a", idVec4( x, rect.y + 1, 16, 16 ), colorWhite );
+		SetupPictureMP( "jk3/saber_menu/scrollbar", idVec4( x, rect.y + 16, 16, rect.w - 31 ), colorWhite );
+		SetupPictureMP( "jk3/saber_menu/scrollbar_arrow_dwn_a", idVec4( x, rect.y + rect.w - 17, 16, 16 ), colorWhite );
+		SetupPictureMP( "jk3/saber_menu/scrollbar_thumb", idVec4( x, rect.y + thumb, 16, 16 ), colorWhite );
+	} else {
+		const float y = rect.y + rect.w - 17;
+		SetupPictureMP( "jk2/player_setup/scrollbar_arrow_left", idVec4( rect.x + 1, y, 16, 16 ), colorWhite );
+		SetupPictureMP( "jk2/player_setup/scrollbar", idVec4( rect.x + 16, y, rect.z - 31, 16 ), colorWhite );
+		SetupPictureMP( "jk2/player_setup/scrollbar_arrow_right", idVec4( rect.x + rect.z - 17, y, 16, 16 ),
+						colorWhite );
+		SetupPictureMP( "jk2/player_setup/scrollbar_thumb", idVec4( rect.x + thumb, y, 16, 16 ), colorWhite );
+	}
+}
+
+static void SetupHeadsPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu,
+							   bool focus ) {
+	const idVec4 border = focus ? colorRed : setup.page->GetVec4( "headlist_bordercolor", ".5 .5 .5 1" );
 	ForcePanelMP( rect.x, rect.y, rect.z, rect.w, border );
 	ForcePanelMP( rect.x + 1, rect.y + 1, rect.z - 2, rect.w - 2, colorBlack );
-	for ( int i = 0; i < ( academy ? 18 : 6 ) && setup.first + i < setup.heads.Num( ); ++i ) {
-		const float x = rect.x + ( i % 6 ) * 64;
-		const float y = rect.y + ( i / 6 ) * 64;
-		if ( setup.first + i == setup.selected ) {
-			ForcePanelMP( x, y, 64, 64, colorWhite );
+	SetupScrollPaintMP( setup, rect, menu );
+	for ( int i = 0; i < ( menu.academy ? 18 : 6 ) && setup.first + i < setup.heads.Num( ); ++i ) {
+		const float x		 = rect.x + ( i % 6 ) * 64;
+		const float y		 = rect.y + ( i / 6 ) * 64;
+		const bool	selected = setup.first + i == setup.selected;
+		if ( selected ) {
+			ForcePanelMP( x + 1, y + 1, 63, 63, border );
 		}
-		SetupPictureMP( setup.Head( setup.first + i, true ), idVec4( x + 2, y + 2, 60, 60 ), colorWhite );
+		SetupPictureMP( setup.Head( setup.first + i, true ), idVec4( x + 2, y + 2, 62, 62 ), colorWhite );
 	}
 }
 
@@ -40,7 +66,7 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		const idVec4 back = page.GetVec4( item + "_backcolor", "0 0 0 0" );
 		const idStr	 name = page.GetString( item + "_name" );
 		if ( !name.Icmp( "headlist" ) ) {
-			SetupHeadsPaintMP( setup, rect, menu.academy, i == focus );
+			SetupHeadsPaintMP( setup, rect, menu, i == focus );
 			continue;
 		}
 		if ( !name.Icmp( "effectfield" ) || !name.Icmp( "effectfield2" ) ) {
@@ -64,7 +90,11 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		const idStr owner = page.GetString( item + "_ownerdraw" );
 		if ( !name.Icmp( "namefield" ) ) {
 			text += " ";
-			text += cvarSystem->GetCVarString( "ui_name" );
+			idStr value = setup.name.value;
+			if ( setup.name.editing && ( ( gameLocal.time / 500 ) & 1 ) == 0 ) {
+				value.Insert( setup.name.overstrike ? '_' : '|', setup.name.cursor );
+			}
+			text += value;
 		} else if ( !owner.Icmp( "UI_FORCE_RANK" ) ) {
 			text += " ";
 			text += MatchLabelMP( va( "MASTERY%d", menu.rank ), va( "%d", menu.rank ) );

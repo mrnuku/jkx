@@ -303,6 +303,26 @@ def check_effect_curves(game):
     assert "line { duration" in smoke and "ravenPairedTint" in smoke
 
 
+def check_character_choices(family, definition, parts):
+    """The menu omits iconless variants that explicit playerModel can still use."""
+    appearance = re.search(rf"entityDef appearance_jedi_{family}\s*\{{([^}}]*)\}}", definition)
+    assert appearance, family
+    fields = dict(re.findall(r'"([^"]+)"\s+"([^"]+)"', appearance[1]))
+    heads = ("a1", "a2", "a3", "a4", "b1", "b2", "b3", "b4") if family == "tf" else ("a1", "b1", "c1")
+    torsos = ("a1", "b1", "c1", "d1") + (("d2",) if family == "hm" else ()) + ("e1", "f1")
+    for group, variants, available in zip(("head", "torso", "lower"), (heads, torsos, ("a1", "b1", "c1", "d1")),
+                                         zip(*parts), strict=True):
+        expected = [f"{group}_{part}" for part in variants]
+        assert [fields[f"{group}_{i}"] for i in range(len(expected))] == expected, family
+        assert f"{group}_{len(expected)}" not in fields and set(expected) <= set(available), family
+    colors = 6 if family == "tf" else 9
+    assert fields["tint_0"] == ("255 235 100" if family == "tf" else "255 255 255")
+    assert f"tint_{colors}" not in fields
+    for index in range(colors):
+        rgb = fields[f"tint_{index}"].split()
+        assert len(rgb) == 3 and all(0 <= int(channel) <= 255 for channel in rgb), family
+
+
 def inventory():
     game = RUNTIME / "jkx"
     check_player_faces(game)
@@ -403,6 +423,7 @@ def inventory():
         skins = (game / f"skins/jk3/{name}.skin").read_text()
         parts = re.findall(rf"skin jk3/{name}/(head_\w+)_(torso_\w+)_(lower_\w+)\n", skins)
         assert tuple(len(set(group)) for group in zip(*parts)) == counts, name
+        check_character_choices(family, definition, parts)
         assert len(parts) == len(set(parts)) == counts[0] * counts[1] * counts[2]
         slots = set(re.findall(r'shader "([^"]+)"', mesh))
         assert slots and slots == set(re.findall(r"^(\S+/surface_\d+) ", skins, re.M)), name
@@ -880,6 +901,11 @@ def main():
         return
     commands = ["com_skipLoadingContinue 1", "developer 1", "devmap jk3/yavin1b", "waitMsec 9500",
                 "god", "notarget", "pm_thirdPerson 1", "testMission player1"]
+    commands += ["playerModel jedi_rm head_c1 torso_g1 lower_e1", "playerTint 100 180 230",
+                 "echo CHECK_CHOICE_BEGIN", "playerModel list", "playerModel next species", "playerModel", "playerTint",
+                 "playerModel select head 7", "playerModel prev torso", "playerModel select legs 3",
+                 "playerTint next", "playerModel select head 8", "playerTint select 6",
+                 "playerModel", "playerTint", "playerModel next", "playerModel", "playerTint", "echo CHECK_CHOICE_END"]
     for model, parts in cases:
         commands += ["echo CHECK_SWAP_BEGIN", "testMission player1", "playerModel " + " ".join((model, *parts)),
                      "playerTint 100 180 230", "testMission player1", "echo CHECK_SWAP_END", "wait 30",
@@ -918,6 +944,11 @@ def main():
             assert f"Academy character cin_{model}_model {appearance} voice={voice}" in log, model
         assert "effective=jk2 model=" in log and "effective=jk3 model=jedi_zf_model" in log.split("effective=jk2 model=")[-1]
         return
+    choices = log.split("CHECK_CHOICE_BEGIN", 1)[1].split("CHECK_CHOICE_END", 1)[0]
+    assert re.findall(r"playerModel species \d+ (jedi_\w+)", choices) == sorted(name for name, _ in cases)
+    assert re.findall(r"playerModel (jedi_\w+ head_\w+ torso_\w+ lower_\w+)", choices) == [
+        "jedi_tf head_a1 torso_a1 lower_a1", "jedi_tf head_b4 torso_f1 lower_d1", "jedi_zf head_a1 torso_a1 lower_a1"]
+    assert re.findall(r"playerTint (\d+ \d+ \d+)", choices) == ["255 235 100", "62 155 255", "255 255 255"]
     swaps = re.findall(r"CHECK_SWAP_BEGIN(.*?)CHECK_SWAP_END", log, re.S)
     assert len(swaps) == len(cases), len(swaps)
     for (model, _), segment in zip(cases, swaps, strict=True):
