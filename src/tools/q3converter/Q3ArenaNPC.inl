@@ -177,7 +177,7 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	}
 	idStr	   &fields	  = media.fields;
 	const bool	jedi	  = saber || model == "cultist";
-	if ( beast || model == "howler" || jedi || boba ) {
+	if ( beast || model == "howler" || model == "protocol" || jedi || boba ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + stem;
 		idStr		shaders;
 		idDict		samples;
@@ -237,6 +237,7 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 			return false;
 		}
 	}
+	const int modelStart = decl.Length( );
 	decl += "model " + name + "_model {\nmesh " + path + ".md5mesh\n";
 	if ( astromech ) {
 		const char *const turns[] = { "BOTH_TURN_LEFT1", "BOTH_TURN_RIGHT1", "BOTH_RUN1", "BOTH_STAND2" };
@@ -400,6 +401,19 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 			}
 			decl += va( "anim %s \"%s\"\n", grab, file );
 		}
+	}
+	// Add previously unbound event clips only after the established
+	// network poses. Existing aliases receive their own frame commands.
+	if ( model == "protocol" ) {
+		for ( int i = 0; i < commands.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry = commands.GetKeyVal( i );
+			const char		 *clip	= entry->GetKey( );
+			decl += va( "anim %s \"%s\"\n", clip, clips.GetString( clip ) );
+			decl += entry->GetValue( );
+		}
+	}
+	if ( !campaign && humanoid && !BindArenaHumanoidEvents( assets, stem, decl, modelStart ) ) {
+		return false;
 	}
 	if ( tagCount ) {
 

@@ -34,6 +34,7 @@
 #include "Holdable.h"
 #include "WeaponHand.h"
 #include "Use.h"
+#include "PlayerEvent.h"
 #include "SaberStyle.h"
 #include "FlightState.h"
 #include "../jk2mp/SaberContact.h"
@@ -305,6 +306,7 @@ public:
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );
 	bool UseButtonReadyJK3MP( );
+	bool UseTriggerJK3MP( idEntity &trigger, int duration );
 	void HoldUseButtonJK3MP( bool repair = false, bool dispensing = false );
 	const char *ForceHandPose( ) const;
 	bool GetupPushJK3MP( ) const;
@@ -633,6 +635,9 @@ private:
 	int					  otherKillerTime		  = 0;
 	int					  otherKillerDebounceTime = 0;
 	int					  fallLife				  = 0;
+	jkx::playerEventMP_t  fallEvent;
+	jkx::playerEventMP_t  spaceEvent;
+	jkx::playerEventMP_t  itemFailureEvent;
 	int					  fallTime				  = 0;
 	idVec3				  fallOrigin			  = vec3_origin;
 	idEntityPtr<idEntity> spaceVolume;
@@ -664,6 +669,11 @@ private:
 	void EmplacedCommand( idPhysics_Player &physics, usercmd_t &cmd );
 	void LeaveEmplaced( );
 	int useDelay = 0;
+	idEntityPtr<idEntity> hackingTarget;
+	idAngles			  hackingAngles = ang_zero;
+	int					  hackingUntil	= 0;
+	void StopHackingJK3MP( );
+	void UpdateHackingJK3MP( bool use );
 	jkx::buttonHoldJK3MP_t buttonHold;
 	jkx::buttonHoldJK3MP_t repairHold;
 	bool				   hasDispenser		 = false;

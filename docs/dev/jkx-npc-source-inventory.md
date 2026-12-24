@@ -5864,3 +5864,11 @@ Both campaign PM_Weapon paths hold BOTH_ATTACK10 and discard the delayed shot if
 ## X4 mounted poses and holds
 
 - **Outcast crew.** NPC_BuildRandom expects segmented crew parts. The original 85f5846 and OpenJK code distinguish the absent NPC type from an empty type. The four installed archives assets0, 1, 2 and 5 lack the Garren, Chakotay, Paris, Doctor, Kim, crewfemale, crewthin and munroscav sets and the imperial raider fallback. The imperial GLM cannot supply the separate heads and bodies. No random invocation surfaced in the 1,356 IBI files. Blocked on authentic input for the native character importer. Check sex, head reroll and torso color against the supplied segmented rig before enabling random spawns.
+
+## X4 event dispatch and animation cues
+
+See [event ownership and source comparison](jkx-presentation-source-inventory.md#x4-event-dispatch-and-animation-cues) and [qualification](jkx-sourcemap-qualification.md#x4-event-dispatch-and-animation-cues).
+
+Raven selects the Academy MP bank by animation library in `CG_G2EvIndexForModel`. Bind the shared humanoid bank to arena aliases and canonical clips without campaign overlays. Protocol uses its own seven cues. Check client prediction through network animation updates and `ServiceAnims`, including arena blade attachment. In SP, bind the assassin and saber droid banks to their own rigs, and the cultist overlay to its humanoid. The terminal-frame exception checks the imported sound channel, shader or voice identity and animation layout. Compare 9e2c98659, 0257a5018, 9e52731c8 and e316f88d8.
+
+The converter still needs the remaining Rancor and sand creature effects in arena banks and scene-specific SP overrides. Verify frame, owner, joint and effect before expanding the asset inventory. Keep Outcast's missing stormtrooper and shadowtrooper samples diagnostic.

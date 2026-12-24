@@ -1662,6 +1662,13 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			}
 		}
 	}
+	// The arena appearances inherit Jaden. Append the two use poses so
+	// existing animation indices in saved campaigns do not move.
+	if ( !cinematic && actor == "jaden" &&
+		 ( !BindClip( out, "BOTH_BUTTON_HOLD", library.GetString( "BOTH_BUTTON_HOLD" ) ) ||
+		   !BindClip( out, "BOTH_CONSOLE1", library.GetString( "BOTH_CONSOLE1" ) ) ) ) {
+		return false;
+	}
 	out += "}\n";
 	if ( family ) {
 		return true;
@@ -1796,7 +1803,7 @@ bool Animations( assetSet_t &assets, bool students, idStrList &clips, bool follo
 // G_ParseAnimationEvtFile registers extra events against the model, while
 // CG_PlayerAnimEvents compares modelOnly to NPC_type. A skin or mesh match
 // alone would give the Tusken sniper the staff wielder's taunt.
-static const char *const humanoidEventModels[] = { "stormtrooper", "reborn_new", "tusken" };
+static const char *const humanoidEventModels[] = { "stormtrooper", "reborn_new", "tusken", "cultist" };
 
 static const char *AnimationEventModel( const char *npcType, const idStr &model ) {
 	for ( const char *name : humanoidEventModels ) {
@@ -1807,6 +1814,8 @@ static const char *AnimationEventModel( const char *npcType, const idStr &model 
 	return "";
 }
 
+static bool MechanicalCues( assetSet_t &assets, const idStr &model, const idDict &counts, const idDict &first,
+							idDict &commands );
 #include "Q3Duelists.inl"
 static bool BindRigAnimations( assetSet_t &assets, const char *model, const idStr &mesh, const char *idle, bool outcast,
 							   idDict &seen, idStr &output );
@@ -2000,6 +2009,40 @@ static void AppendRigFrames( const idDict &bank, const char *part, int start, in
 			commands += va( "frame %d sound_%s %s\n", frame, part, cue->GetValue( ).c_str( ) );
 		}
 	}
+}
+
+static void RigFrameCommands( const idDict &counts, const idDict &first, const idDict &upper, const idDict &lower,
+							  idDict &commands ) {
+	for ( int i = 0; i < counts.GetNumKeyVals( ); ++i ) {
+		const idStr &clip = counts.GetKeyVal( i )->GetKey( );
+		idStr		 block;
+		AppendRigFrames( upper, "upper", first.GetInt( clip ), counts.GetInt( clip ), block );
+		AppendRigFrames( lower, "lower", first.GetInt( clip ), counts.GetInt( clip ), block );
+		if ( !block.IsEmpty( ) ) {
+			commands.Set( clip, "{\n" + block + "}\n" );
+		}
+	}
+}
+
+static bool MechanicalCues( assetSet_t &assets, const idStr &model, const idDict &counts, const idDict &first,
+							idDict &commands ) {
+	idList<animationSound_t> cues;
+	if ( !ReadAnimationSounds( assets, "models/players/" + model + "/animevents.cfg", cues ) ) {
+		return false;
+	}
+	idDict upper;
+	idDict lower;
+	for ( int i = 0; i < cues.Num( ); ++i ) {
+		const animationSound_t &cue = cues[ i ];
+		if ( cue.voice || cue.offset < 0 || cue.offset >= idMath::Abs( counts.GetInt( cue.clip ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid %s event %s %d", model.c_str( ), cue.clip.c_str( ), cue.offset );
+			return false;
+		}
+		idDict &bank = cue.upper ? upper : lower;
+		bank.Set( va( "%d", first.GetInt( cue.clip ) + cue.offset ), cue.shader );
+	}
+	RigFrameCommands( counts, first, upper, lower, commands );
+	return true;
 }
 
 static bool BindRigAnimations( assetSet_t &assets, const char *model, const idStr &mesh, const char *idle, bool outcast,
@@ -2329,6 +2372,10 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 	idList<animationSound_t> sounds;
 	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ||
 		 !ReadAnimationSounds( assets, "models/players/_humanoid_yavin1/animevents.cfg", sounds ) ) {
+		return false;
+	}
+	if ( !ReadAnimationSounds( assets, "models/players/assassin_droid/animevents.cfg", sounds ) ||
+		 !ReadAnimationSounds( assets, "models/players/saber_droid/animevents.cfg", sounds ) ) {
 		return false;
 	}
 	for ( const char *model : humanoidEventModels ) {
@@ -3373,6 +3420,15 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 
 } // namespace
 
+bool BindArenaHumanoidEvents( assetSet_t &assets, const idStr &actor, idStr &output, int modelStart ) {
+	// CG_G2EvIndexForModel looks beside the GLA. MP NPCs with a humanoid
+	// skeleton get its events without the campaign's NPC_type overrides.
+	idDict library;
+	idDict frames;
+	return ReadLibrary( actor, library, "models/jk3/", &frames ) && frames.GetNumKeyVals( ) > 0 &&
+		   HumanoidSteps( assets, frames, library, output, modelStart, "" );
+}
+
 bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root, const idDict &counts,
 					  const idDict &first, idDict &commands, idDict &samples, idStr &shaders ) {
 	const idStr				 file = "models/players/" + model + "/animevents.cfg";
@@ -3432,15 +3488,7 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 		const int offset = model == "howler" ? HowlerSoundOffset( cue.clip, cue.offset ) : cue.offset;
 		frames.Set( va( "%d", first.GetInt( cue.clip ) + offset ), shader );
 	}
-	for ( int i = 0; i < counts.GetNumKeyVals( ); ++i ) {
-		const idStr &clip = counts.GetKeyVal( i )->GetKey( );
-		idStr		 block;
-		AppendRigFrames( upper, "upper", first.GetInt( clip ), counts.GetInt( clip ), block );
-		AppendRigFrames( lower, "lower", first.GetInt( clip ), counts.GetInt( clip ), block );
-		if ( !block.IsEmpty( ) ) {
-			commands.Set( clip, "{\n" + block + "}\n" );
-		}
-	}
+	RigFrameCommands( counts, first, upper, lower, commands );
 	return true;
 }
 

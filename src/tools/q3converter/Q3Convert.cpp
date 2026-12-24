@@ -11529,8 +11529,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 						 !ArenaBrushInt( entities, i, "usetime", useTime ) ) {
 						return false;
 					}
-					if ( ( balance && entities.Equal( *type, "trigger_multiple" ) ) ||
-						 ( useTime && ( int( flags ) & 4 ) ) ) {
+					if ( balance && entities.Equal( *type, "trigger_multiple" ) ) {
 						common->Warning( "jkxQ3Convert: trigger %d requires siegetrig=%d teambalance=%d usetime=%d", i,
 										 siegeItem, balance, useTime );
 						if ( arenaUse || arenaSpawn ) {

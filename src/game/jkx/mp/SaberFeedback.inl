@@ -89,6 +89,17 @@ void jkxMultiplayerPlayer::PlaySaberFeedbackMP( const saberFeedback_t &hit ) {
 void jkxMultiplayerPlayer::QueueSaberFeedbackMP( const saberFeedback_t &hit ) {
 	if ( gameLocal.isClient && hit.life > predicted.life ) {
 		// A reliable event can arrive before the first snapshot of a life.
+		// Filter before eviction so a repeated contact cannot displace another victim.
+		if ( !jkx::SaberFeedbackFreshMP( gameLocal.time - hit.time ) ) {
+			return;
+		}
+		for ( int i = 0; i < pendingSaberFeedback.Num( ); ++i ) {
+			const saberFeedback_t &pending = pendingSaberFeedback[ i ];
+			if ( jkx::SameSaberEventMP( hit.life, hit.sequence, hit.time, pending.life, pending.sequence,
+										pending.time ) ) {
+				return;
+			}
+		}
 		if ( pendingSaberFeedback.Num( ) == pendingSaberFeedback.Max( ) ) {
 			pendingSaberFeedback.RemoveIndex( 0 );
 		}

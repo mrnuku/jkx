@@ -34,6 +34,12 @@ constexpr bool SaberFeedbackCurrentMP( int eventLife, int life, int age ) {
 	return eventLife == life && life > 0 && SaberFeedbackFreshMP( age );
 }
 
+// CG_CheckEvents compares the full event identity. Our clash is unique per
+// attacker tick, while a swing can hit several victims in that same tick.
+constexpr bool SameSaberEventMP( int life, int sequence, int time, int otherLife, int otherSequence, int otherTime ) {
+	return life == otherLife && sequence == otherSequence && ( sequence > 0 || time == otherTime );
+}
+
 constexpr bool SaberClashDueMP( int time, int last, int opposing, bool reciprocal ) {
 	return time > last && !( opposing == time && reciprocal );
 }

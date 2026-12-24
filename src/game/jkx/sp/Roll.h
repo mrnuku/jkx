@@ -6,6 +6,22 @@ class idActor;
 namespace jkx {
 void StartSpeederRollJK3( idActor &attacker );
 
+struct rollSounds_t {
+	const char *voice;
+	const char *body;
+};
+
+constexpr rollSounds_t RollSoundsSP( gameVariant_t variant ) {
+	switch ( variant ) {
+		case gameVariant_t::JK2SP:
+			return { "jk2/movement/kyle_jump1", "jk2/anim/0/player/roll1_0_0" };
+		case gameVariant_t::JK3SP:
+			return { "snd_jk3frame_0_jump1", "jk3/anim/player/roll1" };
+		default:
+			return { nullptr, nullptr };
+	}
+}
+
 // G_StartRoll releases the weapon before either animation channel finishes.
 constexpr int RollWeaponTimeJK3( int hold ) {
 	return hold - 200;

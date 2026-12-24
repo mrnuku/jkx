@@ -33,6 +33,13 @@ inline int AnimationVoiceChance( const idStr *key ) {
 	return key && !key->IcmpPrefix( "snd_jk3frame_30_" ) ? 30 : -1;
 }
 
+// A terminal sound is legal only on converted frame channels. Voice keys
+// resolve on the actor, while fixed impacts and motors use imported banks.
+inline bool TerminalAnimationSound( const idStr *key, const char *shader ) {
+	return AnimationVoiceChance( key ) >= 0 ||
+		   ( shader && ( !idStr::Icmpn( shader, "jk3/anim/", 9 ) || !idStr::Icmpn( shader, "jk2/anim/", 9 ) ) );
+}
+
 constexpr bool AnimationVoiceAdmitted( int chance, int draw ) {
 	return chance == 0 || draw < chance;
 }

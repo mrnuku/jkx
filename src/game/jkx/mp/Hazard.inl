@@ -40,6 +40,14 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 		mpMatchShiftTimeOrigin( deathPose.time, deltaMsec );
 	}
 	mpMatchShiftOptionalDeadline( useDelay, deltaMsec );
+	mpMatchShiftOptionalDeadline( hackingUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( buttonHold.until, deltaMsec );
+	mpMatchShiftOptionalDeadline( repairHold.until, deltaMsec );
+	if ( medLoop ) {
+		mpMatchShiftOptionalDeadline( isMedHealed, deltaMsec );
+		mpMatchShiftOptionalDeadline( isMedSupplied, deltaMsec );
+		UpdateDispenserSoundJK3MP( );
+	}
 	mpMatchShiftOptionalDeadline( retrieveAfter, deltaMsec );
 	predicted.flight.ShiftFlightTime( deltaMsec );
 	mpMatchShiftOptionalDeadline( predictedTurnTime, deltaMsec );

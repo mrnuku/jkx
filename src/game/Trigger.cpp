@@ -484,9 +484,6 @@ static bool AllowTriggerJK3MP( const idDict &args, const idPlayer *player, bool 
 	if ( !jkx::TriggerTeamJK3MP( touch, siege, args.GetInt( "alliedTeam" ), side ) ) {
 		return false;
 	}
-	if ( touch && ( flags & 8 ) && ( !player || !( player->usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) ) {
-		return false;
-	}
 	if ( !siege ) {
 		return true;
 	}
@@ -537,6 +534,8 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	if ( touch && !CheckFacing( activator ) ) {
 		return;
 	}
+	const bool fireRequired = gameLocal.isMultiplayer && !outcastMP && touch && ( flags & 8 ) &&
+							  ( !player || !( player->usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) );
 	if ( ( touch || outcastMP ) && spawnArgs.GetBool( "require_use" ) ) {
 		if ( spawnArgs.GetBool( "aim_use_replaced" ) || !player || !( player->usercmd.buttons & BUTTON_USE ) ) {
 			return;
@@ -547,8 +546,20 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 									!static_cast<jkxMultiplayerPlayer *>( player )->UseButtonReadyJK3MP( ) ) ) {
 			return;
 		} else if ( !outcastMP ) {
-			static_cast<jkxMultiplayerPlayer *>( player )->HoldUseButtonJK3MP( );
+			jkxMultiplayerPlayer &arena	   = *static_cast<jkxMultiplayerPlayer *>( player );
+			const int			  duration = spawnArgs.GetInt( "usetime" );
+			// A combined USE/FIRE trigger checks fire only after the timed
+			// interaction finishes, before setting the ordinary button pose.
+			if ( duration && !arena.UseTriggerJK3MP( *this, duration ) ) {
+				return;
+			}
+			if ( !fireRequired ) {
+				arena.HoldUseButtonJK3MP( );
+			}
 		}
+	}
+	if ( fireRequired ) {
+		return;
 	}
 
 	if ( touch && !gameLocal.isMultiplayer && activator && activator->IsType( idActor::Type ) &&

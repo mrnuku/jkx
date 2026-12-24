@@ -8,6 +8,9 @@ static bool BladeEffectBolt( idActor &actor, idVec3 &base, idMat3 &axis ) {
 						   static_cast<jkxWeaponSaber *>( weapon )->ReadBladeSocket( base, axis );
 	} else if ( actor.IsType( jkxJedi::Type ) ) {
 		bolted = static_cast<jkxJedi &>( actor ).ReadBladeSocket( base, axis );
+	} else if ( gameLocal.isMultiplayer && actor.IsType( jkxNPC::Type ) ) {
+		idVec3 tip;
+		bolted = static_cast<jkxNPC &>( actor ).ArenaBladeJK3MP( 0, base, tip );
 	}
 	if ( !bolted ) {
 		base = actor.GetPhysics( )->GetOrigin( );

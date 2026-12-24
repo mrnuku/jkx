@@ -346,9 +346,15 @@ def inventory():
             assert sample in shaders and (game / sample).stat().st_size > 44, sample
     bank = (game / "sound/jk3_anim.sndshd").read_text()
     shaders = re.findall(r"^jk3/anim/(\S+)$", bank, re.M)
-    assert len(shaders) == len(set(shaders)) == 30
+    assert len(shaders) == len(set(shaders)) == 39
     samples = re.findall(r"^sound/jk3/(\S+\.wav)$", bank, re.M)
-    assert len(samples) == len(set(samples)) == 50
+    assert len(samples) == len(set(samples)) == 71
+    for speed in ("walk", "run"):
+        for stem in ("saberdroid/droid", "mark1/misc/mark1_fs"):
+            assert f"chars/{stem}_{speed}_" in shaders
+            prefix = stem.replace("/", "_")
+            for number in range(1, 5):
+                assert f"anim_chars_{prefix}_{speed}_{number}.wav" in samples
     staff = re.search(r"^jk3/anim/weapons/tusken_staff/swing\n\{([^}]+)\}", bank, re.M)
     assert staff and re.findall(r"^sound/jk3/(\S+)$", staff[1], re.M) == [
         f"anim_weapons_tusken_staff_swing{i}.wav" for i in range(1, 5)]

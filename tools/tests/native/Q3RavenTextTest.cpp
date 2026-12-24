@@ -853,6 +853,13 @@ void TestRavenClip( ) {
 			   jkx::AnimationVoiceAdmitted( 0, 99 ) && jkx::AnimationVoiceAdmitted( 30, 29 ) &&
 			   !jkx::AnimationVoiceAdmitted( 30, 30 ),
 		   "Academy actor voice commands lost their probability boundary" );
+	Check( jkx::TerminalAnimationSound( &pain, NULL ) &&
+			   jkx::TerminalAnimationSound( NULL, "jk3/anim/chars/saberdroid/droid_run_" ) &&
+			   !jkx::TerminalAnimationSound( &nativeSound, NULL ) &&
+			   !jkx::TerminalAnimationSound( NULL, "characters/footfall" ),
+		   "Terminal animation samples must stay on the imported cue channels" );
+	jkx::SampleLibraryAnim( 850, 18, 20, 0, -1, sample );
+	Check( sample.frame1 == 17 && sample.frame2 == 0, "Assassin droid lost its terminal backward step" );
 	Check( jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 1, 14 ) &&
 			   !jkx::TerminalFootstepCandidate( "models/characters/miss.md5anim", 1, 14 ) &&
 			   !jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 2, 14 ) &&

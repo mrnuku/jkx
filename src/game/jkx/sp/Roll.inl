@@ -71,6 +71,25 @@ static void StartRoll( idDict &args, jkxWeaponSaber *saber, int direction, int l
 	args.SetInt( "roll_until", gameLocal.time + length );
 }
 
+static void PlayRollEventSP( idActor &actor ) {
+	// CG_EntityEvent dispatches EV_ROLL on acceptance. The jump voice and
+	// body sound have independent channels, even for a landing roll.
+	const jkx::gameVariant_t variant = jkx::GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
+	const jkx::rollSounds_t	 sounds	 = jkx::RollSoundsSP( variant );
+	if ( !sounds.body ) {
+		return;
+	}
+	if ( variant == jkx::gameVariant_t::JK3SP ) {
+		jkx::PlayAnimationVoice( actor, sounds.voice, 0 );
+	} else {
+		actor.StartSoundShader( declManager->FindSound( sounds.voice ), SND_CHANNEL_ANY, 0, false, NULL );
+	}
+	actor.StartSoundShader( declManager->FindSound( sounds.body ), SND_CHANNEL_BODY, 0, false, NULL );
+	if ( developer.GetBool( ) && g_showFrameCmds.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ROLL_EVENT actor=%s voice=%s body=%s\n", actor.GetName( ), sounds.voice, sounds.body );
+	}
+}
+
 // G_Damage calls G_StartRoll directly when a held blade shears the nose off
 // a speeder. The attacker is already swinging, so PM_TryRoll would reject it.
 void jkx::StartSpeederRollJK3( idActor &attacker ) {
@@ -96,10 +115,7 @@ void jkx::StartSpeederRollJK3( idActor &attacker ) {
 									: NULL;
 		StartRoll( player.spawnArgs, saber, direction, length );
 	}
-	// CG_EntityEvent plays both EV_ROLL cues at launch. Neither lateral
-	// roll has a matching frame command in the Academy humanoid library.
-	PlayAnimationVoice( attacker, "snd_jk3frame_0_jump1", 0 );
-	attacker.StartSoundShader( declManager->FindSound( "jk3/anim/player/roll1" ), SND_CHANNEL_BODY, 0, false, NULL );
+	PlayRollEventSP( attacker );
 }
 
 static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &animator, const usercmd_t &input,
@@ -126,5 +142,6 @@ static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &an
 		return false;
 	}
 	StartRoll( args, saber, direction, length );
+	PlayRollEventSP( player );
 	return true;
 }
