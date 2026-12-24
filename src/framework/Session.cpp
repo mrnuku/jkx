@@ -11159,6 +11159,19 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 		return true;
 	}
 
+	// Like the loadout editor, a voice menu captures presses but never
+	// swallows releases that the native bindings still need.
+	if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
+		if ( event->evType == SE_MOUSE ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW,
+										  va( "voiceMenuInput move %d %d", event->evValue, event->evValue2 ) );
+			return true;
+		}
+		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "voiceMenuInput key %d", event->evValue ) );
+			return true;
+		}
+	}
 	// The game owns the allocation draft. Route only presses after console
 	// and menu handling, leaving releases to the native input pipeline.
 	if ( event->evType == SE_KEY && event->evValue2 == 1 && cvarSystem->GetCVarBool( "ui_forceMenu" ) ) {

@@ -298,6 +298,7 @@ void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
 
 #include "PowerIcons.inl"
 #include "Match.inl"
+#include "Chat.inl"
 
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
@@ -415,6 +416,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				  SCREEN_HEIGHT - 100 * scale, 103, gold );
 		}
 	}
+	DrawVotesMP( hud, stackBottom );
 	if ( state != GAMEREVIEW && view.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxMultiplayerPlayer &actor		 = static_cast<const jkxMultiplayerPlayer &>( view );
 		const bool					arenaAcademy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
@@ -478,19 +480,15 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		Text( remaining ? va( "%d", remaining ) : common->GetLocalizedString( "#str_981198" ), 320, 344, 360, gold,
 			  1.2f );
 	}
-	if ( hud.GetStateInt( "oq4_vote_left" ) > 0 && *hud.GetStateString( "oq4_vote_caller" ) ) {
-		Text( hud.GetStateString( "jkx_vote" ), 320, 136, 438, gold );
-		Text( va( "%s +%d   %s -%d", hud.GetStateString( "oq4_vote_yes_key" ), hud.GetStateInt( "oq4_vote_yes" ),
-				  hud.GetStateString( "oq4_vote_no_key" ), hud.GetStateInt( "oq4_vote_no" ) ),
-			  320, 154, 360, colorWhite );
-	}
 	for ( int i = 0; i < 4; i++ ) {
 		if ( hud.GetStateBool( va( "oq4_feed%d_live", i ) ) ) {
 			const idStr attacker = hud.GetStateString( va( "oq4_feed%d_attacker", i ) );
 			const idStr victim	 = hud.GetStateString( va( "oq4_feed%d_victim", i ) );
 			Text( va( "%s > %s", attacker.c_str( ), victim.c_str( ) ), 115, 15 + i * 16, 214, gold );
 		}
-		if ( hud.GetStateBool( va( "oq4_chat%d_live", i ) ) ) {
+		if ( hud.GetStateBool( va( "oq4_chat%d_live", i ) ) &&
+			 ( !MatchAcademyMP( ) || hud.GetStateBool( "oq4_chatting" ) ||
+			   hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 2 ) ) {
 			const idStr name = hud.GetStateString( va( "oq4_chat%d_name", i ) );
 			const idStr body = hud.GetStateString( va( "oq4_chat%d_text", i ) );
 			const bool	smallFont = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;

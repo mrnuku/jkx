@@ -1,0 +1,43 @@
+#pragma once
+
+namespace jkx {
+void ResetCommunicationsMP( );
+void DrawCommunicationsMP( );
+
+constexpr int VoiceTitleJK3MP( int page ) {
+	return page == 0 ? 0 : page == 1 ? 8 : page == 2 ? 12 : page == 3 ? 17 : page == 4 ? 24 : page == 5 ? 30 : 35;
+}
+
+constexpr int VoiceRowsJK3MP( int page ) {
+	// UI_Chat_Spot_HandleKey checks a fifth button. ingame_voicechat.menu only defines four.
+	return page == 1 ? 3 : page == 2 || page == 5 ? 4 : page == 4 ? 5 : 6;
+}
+
+constexpr int VoiceHitJK3MP( int page, int x, int y ) {
+	if ( x < 20 || x >= 180 ) {
+		return -1;
+	}
+	if ( y >= 335 && y < 355 ) {
+		return VoiceRowsJK3MP( page );
+	}
+	const int offset = y - 145;
+	return offset >= 0 && offset % 30 < 20 && offset / 30 < VoiceRowsJK3MP( page ) ? offset / 30 : -1;
+}
+
+constexpr int NextOrderJK2MP( int task, bool enemyHasFlag, bool teamHasFlag ) {
+	// Both flags can be home. In that case skip both contextual orders in one press.
+	int next = task >= 0 && task < 7 ? task + 1 : 1;
+	if ( next == 5 && !enemyHasFlag ) {
+		++next;
+	}
+	if ( next == 6 && !teamHasFlag ) {
+		++next;
+	}
+	return next;
+}
+
+constexpr int SelectMemberJK2MP( int slot, int count, bool forward ) {
+	// Selection one past the list addresses everyone.
+	return forward ? ( slot >= 0 && slot < count ? slot + 1 : 0 ) : ( slot > 0 && slot < count ? slot - 1 : count );
+}
+}

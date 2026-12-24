@@ -3,6 +3,16 @@
 
 namespace jkx {
 constexpr int ARENA_TELL_TEXT = 255;
+constexpr int ARENA_TELL_ATTACKER = 255; // Reserved recipient byte, never a player slot.
+
+constexpr bool CrosshairRecipientMP( int slot, int clients, int observed, int now, bool order ) {
+	// CG_TargetCommand_f tests !targetNum, unlike the tells' -1 test.
+	return slot >= ( order ? 1 : 0 ) && slot < clients && now >= observed && now - observed <= 1000;
+}
+
+constexpr bool AttackerRequestMP( int target, int spawnId, int order ) {
+	return target == ARENA_TELL_ATTACKER && spawnId == -1 && order == ARENA_TELL_TEXT;
+}
 
 // These are the seven authored player chat payloads, indexed by gc.
 // Both releases accepted one past the table. Follow OpenJK's bounds check.

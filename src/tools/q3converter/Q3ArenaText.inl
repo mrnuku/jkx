@@ -177,6 +177,35 @@ static bool ServerStringsJK3( assetSet_t &assets, idStr &defs ) {
 	return true;
 }
 
+static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
+	const char *voice = outputNamespace.academy ? "protocol" : "mothma";
+	idStr		shaders;
+	// The Academy registration still names the CTY and personal lead clips,
+	// but its protocol bank ends at 046. Only bind samples that exist.
+	const int cues[] = { 0,	 1,	 2,	 3,	 4,	 5,	 6,	 10, 32, 35, 36, 37, 38, 39,
+						 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52 };
+	for ( int cue : cues ) {
+		const idStr		 source = cue ? va( "sound/chars/%s/misc/40mom%03d.mp3", voice, cue ) : "sound/player/talk.mp3";
+		assetReference_t sample;
+		if ( !assets.Find( source, sample ) ) {
+			if ( outputNamespace.academy && cue > 46 ) {
+				continue;
+			}
+			return false;
+		}
+		const idStr name = "sound/" + title + ( cue ? va( "/interface/40mom%03d", cue ) : "/interface/talk" );
+		const idStr path = name + ".wav";
+		if ( !ExportResolvedSound( assets, sample, "q3campaign/" + path ) ) {
+			return false;
+		}
+		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+		shaders += name + "\n{\nglobal\n" + path + "\n}\n";
+	}
+	return WriteAsset( "sound/" + title + "_arena.sndshd", shaders.c_str( ), shaders.Length( ) );
+}
+
+#include "Q3VoiceMenu.inl"
+
 static void ExportArenaText( const char *base ) {
 	assetSet_t	assets;
 	const idStr title = outputNamespace.academy ? "jk3" : "jk2";
@@ -209,7 +238,9 @@ static void ExportArenaText( const char *base ) {
 		return;
 	}
 	defs += "}\n";
-	if ( WriteAsset( "def/" + title + "mp_hud_text.def", defs.c_str( ), defs.Length( ) ) &&
+	if ( ( !outputNamespace.academy || VoiceMenuJK3MP( assets, defs, materials ) ) &&
+		 ArenaAnnouncements( assets, title ) &&
+		 WriteAsset( "def/" + title + "mp_hud_text.def", defs.c_str( ), defs.Length( ) ) &&
 		 WriteAsset( "materials/" + title + "/hud_text.mtr", materials.c_str( ), materials.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported %s arena text\n", title.c_str( ) );
 	}

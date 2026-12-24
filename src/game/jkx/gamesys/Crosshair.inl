@@ -258,6 +258,31 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	} else if ( !WorldCoordToScreenCoordFloat( view, hit.endpos, screen ) ) {
 		return;
 	}
+	// CG_ScanForCrosshairEntity refreshes the command target even with
+	// names hidden. A miss replaces it too, except inside Outcast fog.
+	if ( ( arena || gunner ) && gameLocal.GetLocalPlayer( ) == this ) {
+		const idEntity *subject = target;
+		if ( arena && target && target->IsType( jkxMount::Type ) ) {
+			const jkxMount &mount = static_cast<const jkxMount &>( *target );
+			const idActor  *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
+			subject				  = pilot && mount.OwnsSeatMP( *pilot ) ? pilot : NULL;
+		}
+		const jkxMultiplayerPlayer *other = subject && subject->IsType( jkxMultiplayerPlayer::Type )
+												? static_cast<const jkxMultiplayerPlayer *>( subject )
+												: NULL;
+		if ( other && ( jkxHudState( *other ).concealed || other->Cloaked( ) ) ) {
+			if ( spawnArgs.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( other ) ) {
+				spawnArgs.Delete( "arenaAim" );
+			}
+		} else if ( arena || !( clip->PointContents( hit.endpos ) & CONTENTS_FOG ) ) {
+			if ( other && !other->spectating ) {
+				spawnArgs.SetInt( "arenaAim", gameLocal.GetSpawnId( other ) );
+				spawnArgs.SetInt( "arenaAimTime", gameLocal.time );
+			} else {
+				spawnArgs.Delete( "arenaAim" );
+			}
+		}
+	}
 	int		   moverFlags;
 	const bool moverHint = arena && target && !cg_crosshairHealth.GetBool( ) &&
 						   jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER &&

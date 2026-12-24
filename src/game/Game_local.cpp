@@ -21,6 +21,7 @@
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/weapon/SaberPreview.h"
 #include "jkx/mp/hud/ClassicHud.h"
+#include "jkx/mp/Communications.h"
 #include "jkx/jk3sp/weapon/SaberMenu.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
@@ -4323,6 +4324,7 @@ void idGameLocal::MapShutdown( void ) {
 	g_skill.SetCampaign( false );
 	g_requiredSnapshotRevision.SetInteger( 0 );
 	jkx::RestorePasswordMP( );
+	jkx::ResetCommunicationsMP( );
 	jkx::CloseForceMenuMP( );
 	gameTitle = jkx::TITLE_UNSET;
 	if ( mapGravityCvar != NULL ) {
@@ -7215,6 +7217,10 @@ escReply_t idGameLocal::HandleESC( idUserInterface **gui ) {
 #endif
 //RAVEN END
 
+	if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
+		jkx::ResetCommunicationsMP( );
+		return ESC_IGNORE;
+	}
 	if ( jkx::CurrentForceMenuMP( ) ) {
 		jkx::CloseForceMenuMP( );
 		return ESC_IGNORE;

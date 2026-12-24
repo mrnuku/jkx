@@ -28,6 +28,9 @@ struct jkxScoreRow {
 
 class jkxClassicMatchHud {
 public:
+	static bool AcceptChatMP( bool team );
+	static void StoreChatJK3MP( idDict &line );
+	static void DrawChatJK3MP( const idList<idDict> &log, bool board );
 	static idVec2 FontMetrics( const char *text, bool smallFont = false );
 	static void FontLine( const char *text, float x, float y, const idVec4 &color );
 	static float TextWidth( const char *text, float size = 1.f );

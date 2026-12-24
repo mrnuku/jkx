@@ -74,6 +74,7 @@
 #include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/mp/hud/HudState.h"
 #include "jkx/mp/hud/ClassicHud.h"
+#include "jkx/mp/Communications.h"
 #include "jkx/sp/hud/Datapad.h"
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/sp/script/ObjectiveState.h"
@@ -6797,6 +6798,7 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		// The local player's quick-chat wheel, also while following another player.
 		if ( gameLocal.GetLocalPlayer() ) {
 			gameLocal.GetLocalPlayer()->DrawQuickChat();
+			jkx::DrawCommunicationsMP( );
 		}
 	}
 }
@@ -18244,6 +18246,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		// Killed runs synchronously. Credit the hit before death chat and
 		// revenge decisions read the last attacker, including armor hits.
 		if ( gameLocal.isServer && health > 0 && ( damage > 0 || armorSave > 0 ) ) {
+			// PERS_ATTACKER changes on armor hits too. World damage clears a previous player.
+			spawnArgs.SetInt( "arenaAttacker",
+							  attacker && attacker->IsType( idPlayer::Type ) ? gameLocal.GetSpawnId( attacker ) : -1 );
 			jkxBot::BotDamageNotification( *static_cast<jkxMultiplayerPlayer *>( this ), attacker, inflictor );
 		}
 	}

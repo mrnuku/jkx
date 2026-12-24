@@ -10,7 +10,8 @@ enum voiceRoute_t {
 	VOICE_TEAM,
 	VOICE_TELL,
 	VOICE_TAUNT,
-	VOICE_COMMAND
+	VOICE_COMMAND,
+	VOICE_ATTACKER
 };
 
 constexpr int voiceBase = 1 << 16;
@@ -39,6 +40,9 @@ constexpr bool ValidVoiceMP( gameVariant_t variant, int index, int clients ) {
 	}
 	if ( index == VoiceIndexMP( VOICE_TAUNT, 0 ) ) {
 		return true;
+	}
+	if ( VoiceRouteMP( index ) == VOICE_ATTACKER ) {
+		return index >= VoiceIndexMP( VOICE_ATTACKER, 0 ) && index <= VoiceIndexMP( VOICE_ATTACKER, 33 );
 	}
 	return VoiceRouteMP( index ) <= VOICE_TELL && ( index & 63 ) < 34 &&
 		   ( VoiceRouteMP( index ) == VOICE_TELL ? VoiceTargetMP( index ) < clients : VoiceTargetMP( index ) == 0 );
