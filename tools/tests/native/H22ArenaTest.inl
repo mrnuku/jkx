@@ -27,8 +27,16 @@ constexpr bool ForceFocusH22MP( bool academy ) {
 	draft.disabled	  = 1 << power::Push;
 	draft.selected	  = menu::Commit;
 	draft.Move( -1 );
-	if ( draft.selected >= menu::Rank || !draft.Focusable( draft.selected ) || draft.Focusable( power::Push ) ||
-		 draft.Focusable( power::Lightning ) || draft.Focusable( power::TeamHeal ) || draft.Focusable( menu::Side ) ) {
+	// Any disable mask hides Outcast allocation. Academy skips just Push.
+	if ( ( academy ? draft.selected >= menu::Rank : draft.selected != menu::Cancel ) ||
+		 !draft.Focusable( draft.selected ) || draft.Focusable( power::Push ) || draft.Focusable( power::Lightning ) ||
+		 draft.Focusable( power::TeamHeal ) || draft.Focusable( menu::Side ) ) {
+		return false;
+	}
+	draft.disabled = 0;
+	draft.selected = menu::Commit;
+	draft.Move( -1 );
+	if ( draft.selected >= menu::Rank || !draft.Focusable( draft.selected ) || !draft.Focusable( power::Push ) ) {
 		return false;
 	}
 	draft.mouseX = 209;

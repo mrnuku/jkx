@@ -1245,3 +1245,17 @@ Both Classic arena editors now browse the title's dark and light templates. An e
 - **Throw and Grip.** After Absorb, release the debug wall hold without a rebound, remove its defense and respect BG_KnockDownable for emplacements and riders. The vehicle owner from bfec06e90 checks life, arena and seat. Request ordinary ejection of a speeder or animal pilot within 128 inclusive at residual rank three, even at equal defense. Grip requests it on acceptance without the throw distance test. Keep collision vetoes and exclude walkers.
 - **Mind Trick.** Academy direct targets now include ordinary infantry beyond the Wampa and Jedi in 46912a3b2. Keep the script callback ahead of autonomous reactions. Check mechanical and named immunities, team, held weapon, rank and no-mind-trick flags. Confuse for five or ten seconds or charm for fifteen. The leader assignment does not order pursuit. Freeze timers during pause. Siege item state from 121445e0d still interrupts an ongoing cast. OpenJK's additional rocket lock clearing is absent in d71d53e8.
 - **Casting.** For the Academy MP caster, reuse the native repeater crop from 7eeb0aed7 for the half-shield distortion. Follow the source for 200 ms. Vary alpha and scale over 500 ms and reverse expansion for Pull. Grip, displaced victims and disabled render-to-texture keep the existing puff paths. The original per-vertex texture turbulence remains a renderer difference. Check both directions, near and far, pause, third-person and observer views. No snapshot fields changed.
+
+## X3 Throw receivers
+
+For both campaigns compare 85f5846 wp_saber.cpp ForceThrow and Academy
+d71d53e8 WP_ForceThrowable, ForceThrow and WP_CheckForcedPowers with
+OpenJK 260c59c2. The shared [pose gate](../../src/game/jkx/sp/force/Throw.inl "AllowThrowPoseSP")
+rejects optical views and the specified face-down recovery windows. Academy
+also tests the pull attack deadline. Protected Jedi react during GatherThrowSP,
+after decisions that can replace the cast with a solitary interaction or saber
+attack. A successful NPC cast interrupts the old saber action. The scripted
+bit remains visible to resistance checks until that attempt finishes.
+The F3 request helpers moved to ThrowRequest.h for the shared player and
+NPC order loop. MP prediction and arena impulses have separate owners.
+See [script effects](jkx-mission-source-inventory.md#x3-scripted-force-orders).

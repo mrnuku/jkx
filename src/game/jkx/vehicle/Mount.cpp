@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "Mount.h"
 #include "Camera.h"
+#include "../sp/camera/MatrixFocus.h"
 #include "../mp/Player.h"
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
@@ -538,6 +539,9 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 				range				  = jkx::PullbackJK3SP( range, distance, direction * viewAxis[ 0 ] );
 			}
 		}
+	}
+	if ( !arena && seat->GetDriver( ) && seat->GetDriver( )->IsType( idPlayer::Type ) ) {
+		jkx::MatrixFocusViewJK3SP( *static_cast<idPlayer *>( seat->GetDriver( ) ), range, yaw );
 	}
 	angles.yaw += yaw;
 	if ( !freeFlight ) {

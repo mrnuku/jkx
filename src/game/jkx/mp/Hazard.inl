@@ -22,6 +22,7 @@ static void ShiftEnhancementMP( jkx::enhancementMP_t &state, int deltaMsec ) {
 
 void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	idPlayer::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( holocronTouch.until, deltaMsec );
 	if ( scriptPose.life ) {
 		for ( jkx::scriptChannelJK3MP_t &channel : scriptPose.channels ) {
 			if ( channel.animation ) {

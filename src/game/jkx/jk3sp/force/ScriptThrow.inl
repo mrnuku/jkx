@@ -23,16 +23,18 @@ void jkxNPC::ScriptThrowJK3( bool pull, bool fake ) {
 	const int now  = gameLocal.time;
 	if ( health <= 0 || rank <= 0 || rank > 3 || spawnArgs.GetInt( "force_throw_ready" ) > now ||
 		 spawnArgs.GetInt( "pushDebounce" ) > now || spawnArgs.GetInt( "leanofs" ) ||
-		 !jkxSaberMoveController::AllowForceThrow( *this, pull, rank ) ||
+		 !jkx::AllowThrowPoseSP( *this, pull, rank ) ||
 		 jkx::ForceStartBlockedSP( *this, pull ? jkx::forceActionSP_t::Pull : jkx::forceActionSP_t::Push ) ||
 		 spawnArgs.GetInt( "forcePower", "100" ) < jkx::THROW_BASE_COST_SP ) {
 		return;
 	}
 	const char *clip	  = pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH";
-	const bool	upperOnly = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f || move.fl.crouching;
+	const bool	upperOnly = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f || move.fl.crouching ||
+							jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), now );
 	if ( !PlayAnimation( clip, upperOnly ) ) {
 		return;
 	}
+	jkx::InterruptForceSaberSP( *this );
 	const int duration = animator.AnimLength( GetAnim( ANIMCHANNEL_TORSO, clip ) );
 	spawnArgs.SetInt( "forcePushUntil", now + duration + 500 );
 	// WP_ForcePowerAvailable still checks NPC reserves, but WP_ForcePowerDrain

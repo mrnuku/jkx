@@ -19067,8 +19067,13 @@ void idPlayer::OffsetThirdPersonVehicleView( bool clip ) {
 
 	origin = vehicle->GetRenderEntity()->origin;
 	angles = vehicle->GetRenderEntity()->axis.ToAngles();
-	
-	angles.yaw += pm_thirdPersonAngle.GetFloat();
+
+	float matrixRange = 0;
+	float vehicleYaw  = pm_thirdPersonAngle.GetFloat( );
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		jkx::MatrixFocusViewJK3SP( *this, matrixRange, vehicleYaw );
+	}
+	angles.yaw += vehicleYaw;
 	angles.pitch += 25.0f;
 
 //	angles.pitch += viewAngles.pitch;
@@ -19095,11 +19100,11 @@ void idPlayer::OffsetThirdPersonVehicleView( bool clip ) {
 
 	vehicleCameraDist += ( MS2SEC( gameLocal.GetMSec() ) * ( ( pm_vehicleCameraMinDist.GetFloat() + speed ) - vehicleCameraDist ) );
 
-	view -= vehicleCameraDist * renderView->viewaxis[ 0 ];
+	view -= ( matrixRange > 0 ? matrixRange : vehicleCameraDist ) * renderView->viewaxis[ 0 ];
 
-// RAVEN BEGIN
-// jnewquist: option to avoid clipping against world
- 	if ( clip ) {
+	// RAVEN BEGIN
+	// jnewquist: option to avoid clipping against world
+	if ( clip ) {
 		// trace a ray from the origin to the viewpoint to make sure the view isn't
 		// in a solid block.  Use an 8 by 8 block to prevent the view from near clipping anything
 		const idVec3 clip_mins( -4.0f, -4.0f, -4.0f );

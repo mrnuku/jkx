@@ -22,11 +22,9 @@ private:
 	void DropRelic( idPlayer &player, idPlayer *killer, bool death );
 	idAnimator			  pose;
 	idEntityPtr<idPlayer> carrier;
-	idEntityPtr<idPlayer> excluded;
 	idVec3				  home;
 	int					  power			= -1;
 	int					  acquired		= 0;
 	int					  returnTime	= 0;
-	int					  excludedUntil = 0;
 	bool				  held			= false;
 };

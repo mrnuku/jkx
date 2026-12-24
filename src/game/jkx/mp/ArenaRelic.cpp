@@ -47,7 +47,6 @@ void jkxArenaRelic::Spawn( ) {
 
 void jkxArenaRelic::ResetRelic( ) {
 	carrier	   = NULL;
-	excluded   = NULL;
 	held	   = false;
 	returnTime = 0;
 	SetOrigin( home );
@@ -89,8 +88,8 @@ void jkxArenaRelic::DropRelic( idPlayer &player, idPlayer *killer, bool death ) 
 		velocity.y = HolocronKickMP( );
 		velocity.z = 151 + gameLocal.random.RandomInt( 100 );
 		if ( !death ) {
-			excluded	  = &player;
-			excludedUntil = gameLocal.time + 5000;
+			static_cast<jkxMultiplayerPlayer &>( player ).HolocronTouchMP( ).Replaced( gameLocal.GetSpawnId( this ),
+																					   gameLocal.time );
 		}
 	}
 	carrier	   = NULL;
@@ -115,9 +114,10 @@ bool jkxArenaRelic::Pickup( idPlayer *player ) {
 			return false;
 		}
 	} else {
+		const jkx::holocronTouchMP_t &touch = owner.HolocronTouchMP( );
 		int mask = owner.HolocronsMP( );
-		if ( !jkx::HolocronMP( ) ||
-			 !jkx::CanTakeHolocronMP( mask, power, excluded.GetEntity( ) == player, excludedUntil, gameLocal.time ) ) {
+		if ( !jkx::HolocronMP( ) || !jkx::CanTakeHolocronMP( mask, power, touch.spawnId == gameLocal.GetSpawnId( this ),
+															 touch.until, gameLocal.time ) ) {
 			return false;
 		}
 		const int limit = g_maxHolocronCarry.GetInteger( );
@@ -149,7 +149,6 @@ bool jkxArenaRelic::Pickup( idPlayer *player ) {
 	held	   = true;
 	acquired   = gameLocal.time;
 	carrier	   = player;
-	excluded   = NULL;
 	returnTime = 0;
 	GetPhysics( )->PutToRest( );
 	StartSound( "snd_acquire", SND_CHANNEL_ITEM, 0, true, NULL );
@@ -189,6 +188,11 @@ void jkxArenaRelic::Think( ) {
 		idPlayer *owner = carrier.GetEntity( );
 		if ( !owner ) {
 			ResetRelic( );
+		} else if ( jkx::ReturnHolocronMP( power, static_cast<jkxMultiplayerPlayer *>( owner )->FallingToDeath( ),
+										   owner->health > 0 ) ) {
+			// A living carrier entering the death fade returns the items home.
+			// Waiting for the kill would throw them into the pit instead.
+			Release( *owner, NULL, false );
 		} else if ( owner->spectating || owner->wantSpectate || owner->health <= 0 ) {
 			Release( *owner, NULL, owner->health <= 0 );
 		}
@@ -207,9 +211,6 @@ void jkxArenaRelic::ThinkMatchPaused( int deltaMsec ) {
 	idItem::ThinkMatchPaused( deltaMsec );
 	if ( returnTime ) {
 		returnTime += deltaMsec;
-	}
-	if ( excludedUntil ) {
-		excludedUntil += deltaMsec;
 	}
 }
 

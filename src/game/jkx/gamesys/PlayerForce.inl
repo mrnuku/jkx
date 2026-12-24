@@ -217,13 +217,9 @@ void idPlayer::ReleaseJK2ForceBinding( ) {
 
 void idPlayer::UpdateJK2ForceBinding( ) {
 	if ( jkx::AcademyForce( *this ) ) {
-		for ( int i = 0; i < 2; ++i ) {
-			const bool pull = i != 0;
-			if ( jkx::ForcedThrowJK3( *this, pull ) ) {
-				ForceThrow( this, pull );
-				spawnArgs.Delete( jkx::ThrowRequestKey( pull ) );
-			}
-		}
+		jkx::CheckForcedThrowsJK3( spawnArgs, [ this ]( bool pull ) {
+			ForceThrow( this, pull );
+		} );
 	}
 	if ( !CanUseJK2Force( this ) ) {
 		ReleaseJK2ForceBinding( );

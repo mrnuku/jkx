@@ -1,6 +1,7 @@
 #include "../../force/Door.h"
 #include "Gesture.h"
 #include "ThrowActor.h"
+#include "ThrowPose.h"
 #include "../../jk3sp/force/ScriptThrow.h"
 
 static bool StaticCasterSP( const idActor &player, const idEntity &entity, bool pull ) {
@@ -112,7 +113,24 @@ static void ClearForcePoseSP( idPlayer &player ) {
 	player.spawnArgs.Delete( "force_grip_pose" );
 }
 
-static void InterruptForceSaberSP( idActor &actor ) {
+bool AllowThrowPoseSP( idActor &actor, bool pull, int rank ) {
+	if ( AcademyForce( actor ) && actor.spawnArgs.GetInt( "pullAttackUntil" ) > gameLocal.time ) {
+		return false;
+	}
+	if ( actor.IsType( idPlayer::Type ) &&
+		 ( static_cast<idPlayer &>( actor ).IsZoomed( ) || actor.spawnArgs.GetBool( "binoculars_active" ) ||
+		   actor.spawnArgs.GetBool( "goggles_active" ) ) ) {
+		return false;
+	}
+	if ( !jkxSaberMoveController::AllowForceThrow( actor, pull, rank ) ) {
+		return false;
+	}
+	const idAnimBlend &legs	 = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const idAnimBlend &torso = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+	return !FaceDownThrowSP( legs.AnimFullName( ), torso.AnimFullName( ), torso.GetEndTime( ) - gameLocal.time );
+}
+
+void InterruptForceSaberSP( idActor &actor ) {
 	// Raven resets the current and bounce moves to LS_READY so an
 	// unfinished attack cannot continue through the casting animation.
 	if ( actor.IsType( jkxJedi::Type ) ) {
@@ -169,6 +187,9 @@ int jkx::GatherThrowSP( idActor &caster, bool pull, int powerLevel, bool fake, i
 		}
 		return 1;
 	} else {
+		// SCF_NO_FORCE makes a saber user brace in the broad phase, before
+		// aim or visibility. SOLITARY and pull-attack paths skip this scan.
+		jkxJedi::ReactToProtectedThrowTargets( caster, pull, range );
 		// Collect the complete list before a disarm can spawn another weapon
 		// or a scripted receiver can remove an entity in a later slot.
 		const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( eye );
@@ -234,8 +255,7 @@ static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 	const char *powerLevelKey = pull ? "force_pull_level" : "force_push_level";
 	const int	powerLevel	  = idMath::ClampInt( 0, 3, player->spawnArgs.GetInt( powerLevelKey ) );
 	const int	energy		  = CampaignForcePower( *player );
-	if ( !jkxSaberMoveController::AllowForceThrow( *player, pull, powerLevel ) || powerLevel == 0 ||
-		 energy < jkx::THROW_BASE_COST_SP ) {
+	if ( !jkx::AllowThrowPoseSP( *player, pull, powerLevel ) || powerLevel == 0 || energy < jkx::THROW_BASE_COST_SP ) {
 		if ( powerLevel > 0 && energy < jkx::THROW_BASE_COST_SP ) {
 			player->classicSelector.forceFlashTime = gameLocal.time + 1600;
 		}
@@ -249,7 +269,6 @@ static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
 	const int castAnim = player->GetAnimator( )->GetAnim( pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH" );
 	player->spawnArgs.SetInt( "forcePushUntil", gameLocal.time + player->GetAnimator( )->AnimLength( castAnim ) + 500 );
-	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
 	idEntity  *aimed   = jkx::AimThrowSP( *player, eye, forward, range );
 	const bool academy = jkx::AcademyForce( *player );
 	// ForceThrow reserves the crosshair target before evaluating the cone.

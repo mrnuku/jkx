@@ -35,6 +35,13 @@ struct forceMenu_t {
 	bool chooseJedi = false;
 	bool jedi		= true;
 
+	constexpr bool AllocationDisabled( ) const {
+		// Outcast hides all allocation for any disable mask. Academy keeps
+		// the remaining powers available until every power is disabled.
+		const int all = ( 1 << forceLoadout_t::Count ) - 1;
+		return academy ? ( disabled & all ) == all : disabled != 0;
+	}
+
 	constexpr void SetJedi( bool enable ) {
 		using fp = forceLoadout_t;
 		jedi	 = enable;
@@ -73,6 +80,11 @@ struct forceMenu_t {
 
 	constexpr bool CanChangeSide( ) const {
 		return !teamForce;
+	}
+
+	static constexpr int TeamSide( bool aligned, int team ) {
+		// ui_myteam stores Raven's red/blue/spectator codes, not Q4 teams.
+		return !aligned ? 0 : team == 1 ? 2 : team == 2 ? 1 : 0;
 	}
 
 	constexpr int NextPreset( int direction ) const {
@@ -119,7 +131,7 @@ struct forceMenu_t {
 
 	constexpr bool CanAdjust( int power, int delta ) const {
 		using fp = forceLoadout_t;
-		if ( !jedi || power < 0 || power >= fp::Count || Fixed( power ) ||
+		if ( !jedi || AllocationDisabled( ) || power < 0 || power >= fp::Count || Fixed( power ) ||
 			 ( forcePowerSide[ power ] && forcePowerSide[ power ] != powers.side ) ) {
 			return false;
 		}
@@ -139,7 +151,7 @@ struct forceMenu_t {
 		if ( row == Jedi ) {
 			return chooseJedi;
 		}
-		if ( !jedi ) {
+		if ( !jedi || AllocationDisabled( ) ) {
 			return row == Commit || row == Cancel;
 		}
 		if ( row == Preset ) {
@@ -170,7 +182,7 @@ struct forceMenu_t {
 		if ( chooseJedi && mouseY >= 35 && mouseY < 63 && x >= 4 && x < 266 ) {
 			return Jedi;
 		}
-		if ( !jedi ) {
+		if ( !jedi || AllocationDisabled( ) ) {
 			return -1;
 		}
 		if ( mouseY >= 375 && mouseY < 403 && presetCount ) {
@@ -234,6 +246,7 @@ struct forceMenu_t {
 };
 
 const forceMenu_t *CurrentForceMenuMP( );
+void ApplyForceRankMP( bool prompt );
 const char *ForcePresetNameMP( );
 void CloseForceMenuMP( );
 } // namespace jkx

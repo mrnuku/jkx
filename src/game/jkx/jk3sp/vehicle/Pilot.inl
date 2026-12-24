@@ -1,3 +1,5 @@
+#include "../../sp/camera/MatrixFocus.h"
+
 // Raven SP AI_GalakMech.cpp. Pilot dispatch precedes the normal infantry behavior.
 bool jkxNPC::GetMasterPosition( idVec3 &origin, idMat3 &axis ) const {
 	if ( IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ) {
@@ -564,6 +566,14 @@ bool jkxNPC::PilotThrown( ) {
 	spawnArgs.Delete( "throwPilotContents" );
 	if ( !active ) {
 		return false;
+	}
+	if ( driver->IsType( idPlayer::Type ) ) {
+		const int count = driver->spawnArgs.GetInt( "matrixThrows" );
+		idRandom  visual( gameLocal.framenum ^ ( entityNumber << 8 ) );
+		if ( !visual.RandomInt( count + 1 ) ) {
+			driver->spawnArgs.SetInt( "matrixThrows", count + 1 );
+			jkx::FocusMatrixJK3SP( *static_cast<idPlayer *>( driver ), *this );
+		}
 	}
 	idVec3		direction = -ride->GetPhysics( )->GetLinearVelocity( );
 	const float speed	  = direction.Normalize( );

@@ -5369,6 +5369,7 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 
 #include "ForceReserveTest.inl"
 #include "ForceMenuTest.inl"
+#include "ForceRankEventTest.inl"
 #include "CampaignForceLifecycleTest.inl"
 #include "ForceReserveMPTest.inl"
 #include "D9CarrierTest.inl"
@@ -5735,6 +5736,7 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H15FeedbackTest.inl"
 #include "H16PickupTest.inl"
 #include "H17PowersTest.inl"
+#include "X19BodyTest.inl"
 #include "H17LockTest.inl"
 #include "H17TargetTest.inl"
 #include "H17OpticsTest.inl"

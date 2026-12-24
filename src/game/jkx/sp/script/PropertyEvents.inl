@@ -1,4 +1,5 @@
 #include "Allegiance.h"
+#include "ForceOrders.h"
 #include "../Spawn.h"
 #include "../../entity/Placement.h"
 #include "../../entity/TargetActions.h"
@@ -36,6 +37,17 @@ void idEntity::Event_DamageEntity( float amount ) {
 
 void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 	if ( gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		// Q3_Set warns for non-client ranks or NPC-only restrictions
+		// on another receiver, but this synchronous SET still completes.
+		const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+		if ( jkx::ForceRankSP( field, value, academy, false ) ||
+			 ( ( value == 0 || value == 1 ) &&
+			   ( jkx::ScriptPowerFlagSP( field ) || ( academy && ( !idStr::Icmp( field, "SET_FORCE_PUSH" ) ||
+																   !idStr::Icmp( field, "SET_FORCE_PULL" ) ) ) ) ) ) {
+			gameLocal.Warning( "JKX_ACTOR_SET_REQUIRES_AI %s: '%s'", GetName( ), field );
+			idThread::ReturnInt( 1 );
+			return;
+		}
 		// Q3_SetEnemyTeam and Q3_SetLockedEnemy reject non-client and
 		// non-NPC receivers respectively, but ICARUS still completes SET.
 		const bool playerTeam = !idStr::Icmp( field, "SET_PLAYER_TEAM" );

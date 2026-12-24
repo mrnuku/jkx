@@ -54,7 +54,7 @@
 #include "../sp/ai/ForceCounter.h"
 #include "../force/Powers.h"
 #include "../jk3sp/force/ThrowDefense.h"
-#include "../sp/script/ForceRanks.h"
+#include "../sp/script/ForceOrders.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../script/Movement.h"
 #include "../sp/Lean.h"
@@ -1894,13 +1894,9 @@ void jkxNPC::Think( ) {
 	// Keep each request set through the cast so the victim can distinguish
 	// forced knockdown from an ordinary counter. Push precedes Pull.
 	if ( AcademyBehavior( ) ) {
-		for ( int i = 0; i < 2; ++i ) {
-			const bool pull = i != 0;
-			if ( jkx::ForcedThrowJK3( *this, pull ) ) {
-				ScriptThrowJK3( pull, false );
-				spawnArgs.Delete( jkx::ThrowRequestKey( pull ) );
-			}
-		}
+		jkx::CheckForcedThrowsJK3( spawnArgs, [ this ]( bool pull ) {
+			ScriptThrowJK3( pull, false );
+		} );
 	}
 	if ( spawnArgs.FindKey( "pullAttackOwner" ) ) {
 		idEntityPtr<idEntity> ref;
@@ -5143,9 +5139,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	}
 	const char *rankKey = jkx::ForceRankSP( field, value, AcademyBehavior( ), true );
 	if ( rankKey ) {
-		spawnArgs.SetInt( "holocron_known",
-						  jkx::ScriptHolocronMaskSP( field, spawnArgs.GetInt( "holocron_known" ), int( value ) ) );
-		spawnArgs.SetInt( rankKey, int( value ) );
+		jkx::WriteForceRankSP( spawnArgs, field, rankKey, int( value ) );
 	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) ) {
 		ScriptThrowJK3( false, true );
 	} else if ( AcademyBehavior( ) && jkx::SetThrowRequestJK3( spawnArgs, field, value ) ) {

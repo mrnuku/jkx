@@ -53,8 +53,7 @@ static idCVar ui_rankChange( "ui_rankChange", "0", CVAR_GAME | CVAR_INTEGER | CV
 static idCVar ui_myteam( "ui_myteam", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ROM, "Local Force menu team" );
 
 void jkxMultiplayerPlayer::PresentForceRankMP( ) {
-	if ( !gameLocal.isNewFrame || gameLocal.GetLocalPlayer( ) != this || jkx::SiegeJK3MP( ) || jkx::HolocronMP( ) ||
-		 jkx::JediMasterMP( ) || !GetUserInfo( ) ) {
+	if ( !gameLocal.isNewFrame || gameLocal.GetLocalPlayer( ) != this || jkx::SiegeJK3MP( ) || !GetUserInfo( ) ) {
 		return;
 	}
 	const int side = spectating ? 3 : !gameLocal.IsTeamGame( ) ? 0 : team == TEAM_MARINE ? 1 : 2;
@@ -62,18 +61,30 @@ void jkxMultiplayerPlayer::PresentForceRankMP( ) {
 	if ( rankLife == predicted.life && rankTeam == side && lastMastery == rank ) {
 		return;
 	}
-	rankLife	= predicted.life;
+	// ClientSpawn only rereads the allocation when forceDoInit was set.
+	// An ordinary death must not repeat a rejected request's menu prompt.
+	const char *request = GetUserInfo( )->GetString( "forcepowers", jkx::defaultForcePowers );
+	const bool	first	= lastMastery < 0;
+	rankLife			= predicted.life;
+	if ( rankTeam == side && lastMastery == rank && rankRequest == request ) {
+		return;
+	}
+	rankRequest = request;
 	rankTeam	= side;
 	lastMastery = rank;
 	ui_rankChange.SetInteger( rank );
 	ui_myteam.SetInteger( side );
-	// Raven's nfr updates the rank even if a menu already owns input. Never queue a second menu over it.
+	// The native replicated team and mastery limit supply nfr's two values.
+	// A covered screen still consumes the update without stealing input.
 	const bool covered = gameLocal.mpGame.GetCurrentMenu( ) != 0 || gameLocal.mpGame.RetainedMenuCovered( ) ||
-						 jkx::CurrentForceMenuMP( ) != NULL;
-	const bool valid   = SpawnPowersMP( *this, GetGameTitle( ) == jkx::GAME_JK3, rank ).valid;
-	if ( jkx::PromptForceRankMP( valid, covered, gameLocal.GetDemoState( ) == DEMO_PLAYING ) ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "forceMenu open\n" );
-	}
+						 jkx::CurrentForceMenuMP( ) != NULL || cvarSystem->GetCVarBool( "ui_voiceMenu" );
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool valid   = SpawnPowersMP( *this, academy, rank ).valid;
+	const bool duel	   = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
+	jkx::ApplyForceRankMP( jkx::PromptForceRankMP( valid, covered, gameLocal.GetDemoState( ) == DEMO_PLAYING, first,
+												   academy, duel, cvarSystem->GetCVarBool( "ui_autoJoin" ),
+												   jkx::HolocronMP( ) || jkx::JediMasterMP( ) ) );
+	ui_rankChange.SetInteger( 0 );
 }
 
 static void InitForcePowersMP( jkxMultiplayerPlayer &player, bool academy ) {

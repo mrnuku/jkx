@@ -1,11 +1,16 @@
 #pragma once
 
 namespace jkx {
-// Retail MP forcepowers order, separate from the SP indices and action impulses.
-constexpr bool PromptForceRankMP( bool valid, bool covered, bool demo ) {
-	return !valid && !covered && !demo;
+// Outcast counts a tournament round as a restart, so a valid request does
+// not raise the menu there. OpenJK restores the invalid-build warning in
+// Academy. Explicit Q4 auto-join skips the initial allocation offer.
+constexpr bool PromptForceRankMP( bool valid, bool covered, bool demo, bool first = false, bool academy = false,
+								  bool duel = false, bool autoJoin = false, bool special = false ) {
+	const bool offer = first && !autoJoin && ( academy || !duel );
+	return !covered && !demo && !special && ( offer || !valid );
 }
 
+// Retail MP forcepowers order, separate from the SP indices and action impulses.
 struct forceLoadout_t {
 	enum power_t {
 		Heal,
@@ -29,8 +34,8 @@ struct forceLoadout_t {
 		Count
 	};
 
-	int side		   = 1;
-	int level[ Count ] = { };
+	int	 side			= 1;
+	int	 level[ Count ] = { };
 	bool valid			= true;
 };
 
@@ -80,7 +85,7 @@ constexpr forceLoadout_t LegalizedForcePowers( const char *request, int maxRank,
 		result.valid = false;
 	} else if ( length != power::Count + 4 || request[ 1 ] != '-' || request[ 3 ] != '-' ) {
 		// Use OpenJK's bounded fallback rather than reading a partial rank array.
-		request = "5-1-000000000000000000";
+		request		 = "5-1-000000000000000000";
 		result.valid = false;
 	}
 	if ( request[ 2 ] != '1' && request[ 2 ] != '2' ) {

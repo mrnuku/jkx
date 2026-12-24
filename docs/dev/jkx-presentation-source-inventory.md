@@ -7308,3 +7308,31 @@ The JK3SP hilt-choice outcome stays partial. UI_ResetSaberCvars belongs to the n
 
 - **Shock.** In both campaigns and Academy MP the actor pass chooses joint traces and collision fallbacks for arcs. Outcast MP has the electric surface pass only. Preserve the final half-second’s wrapped brightness byte and nested crackle chance. The Academy server reports NPC shock deadlines, including short droid hits and DEMP2 contact. The Academy MP renderer’s fork counter starts at zero and decrements, so its branch flag alone produces no visible forks. Keep the existing campaign branches and separate weapon effects.
 - **Body effects.** Building on 55edab4f5 and 9df065ccc, the shared actor pass uses the live pose and keeps local visibility separate from remote effects. Both campaigns combine Protect and Absorb. Academy adds strong shells, Rage and Drain. Outcast’s SET_FORCE_INVINCIBLE emits ten independently sampled ellipsoid points per frame. Both arenas separate Rage, Protect and Absorb. Academy observers get a one-second Absorb response through the existing team power event. Outcast Master glow is independent of Sight. Native shells retain scrolling, rotation and blends. Exact environment and turbulence UVs remain unverified. The Outcast Galak shield still needs its antenna attachment and curved RT_LATHE surface. The mechanical actor and presentation owners should check shield continuity and collapse separately from impact ripples.
+
+## X3 Mastery and combat cameras
+
+- Arena rank. Follow WP_InitForcePowers through Outcast 85f5846 CG_ServerCommand
+  and Academy d71d53e8 CG_NewForceRank_f. OpenJK 260c59c2 restores invalid
+  request handling. The [local receiver](../../src/game/jkx/mp/ForceLoadout.inl "jkxMultiplayerPlayer::PresentForceRankMP")
+  uses Q4 team, rank and userinfo as in d3528dcae. It consumes the signal, avoids
+  repeat offers on respawn, revalidates an open editor and respects demo and menu
+  ownership. An explicit auto-join skips a first valid offer. Outcast skips the
+  tournament offer. Special modes still publish team information.
+- Arena presets. Retain the 30cbf08b5 Custom and side buckets. Outcast ui_main.c
+  UpdateForceStatus suppresses allocation for any disabled power. Academy
+  UI_AllForceDisabled hides the panel only for a complete mask. Individual powers
+  remain locked. Aligned teams restrict side while spectators choose. The Classic
+  editor reads MASTERY0 through MASTERY7 from the converted arena text.
+- Camera. Both SP CG_MatrixEffect implementations drive an orbit. Speed supplies
+  afterimages independently. The 88490c9e1 and 219847be2 time and camera paths
+  now include Academy's MEF_LOOK_AT_ENEMY for vehicle theft, fatal crashes and
+  mounted saber cuts. Track the subject by spawn identity. Hold the 145 degree
+  offset and triple distance for half a second and release over the next half.
+  Check target removal and rider transitions with the on-foot and seated cameras.
+- Galak. The Outcast AI_GalakMech and CG_AddRefEntityWithPowerups path places
+  the continuous shield on antenna_effect. [PresentShield](../../src/game/jkx/ai/GalakBubble.inl "jkxGalakMech::PresentShield")
+  sweeps Raven's cubic profile in a transient native model. A one-second build
+  and UV ripple accompany the two iridescent stages. Use the high-detail mesh
+  instead of variable lathe LOD. Retain separate 43dff63c1 impact feedback.
+  Verify raising, hits, destruction and restoration separately. This does not
+  resolve unrelated shell UV and refraction differences from the earlier X3 pass.
