@@ -52,6 +52,12 @@ static void CheckSpriteCurves( ) {
 	CHECK( curve.StartWeight( 0.5f, 0.15f, 50 ) == 0.0f );
 	curve.flags = 5;
 	CHECK( curve.StartWeight( 0.5f, 0.25f, 50 ) == 0.25f );
+	// Bowcaster deflection combines linear and clamp on the length.
+	CHECK( EffectValue( 8.0f, 1.0f, curve.StartWeight( 0.5f, 0.25f, 40 ) ) == 2.75f );
+	CHECK( EffectValue( -40.0f, -280.0f, 0.5f ) == -160.0f );
+	CHECK( EffectValue( 120.0f, 10.0f, 0.5f ) == 65.0f );
+	CHECK( EffectValue( 0.0f, 1.0f, -0.5f ) == 1.5f );
+	CHECK( TailStep( 10, 16, false ) == 16 && TailStep( 16, 0, false ) == 16 && TailStep( 16, 16, true ) == 3 );
 	curve.flags = 6;
 	CHECK( !curve.Valid( ) );
 	curve.flags = 8;
@@ -137,6 +143,9 @@ int main() {
 	CHECK( BoltRadiusScale( 0.0f ) == 1.0f );
 	CHECK( BoltRadiusScale( 0.5f ) == 0.75f );
 	CHECK( BoltRadiusScale( 1.0f ) == 0.0f );
+	CHECK( BoltFraction( 20, 39.0f, 20 ) == 1.0f );
+	CHECK( BoltFraction( 20, 40.0f, 20 ) == 0.5f );
+	CHECK( BoltFraction( 5120, 5121.0f, 20 ) == 1.0f );
 	CHECK( BoltFraction( 16, 31.0f ) == 1.0f );
 	CHECK( BoltFraction( 16, 32.0f ) == 0.5f );
 	CHECK( BoltFraction( 2000, 2000.0f ) == 1.0f );

@@ -76,6 +76,7 @@ entityDef weapon_concussion_rifle_pickup {
 entityDef concussion_projectile {
 	"inherit" "repeater_alt_projectile"
 	"repeater_alt" "0"
+	"fx_impact" "effects/jk3/concussion_explosion.fx"
 	"velocity" "3000 0 0"
 	"speed" "3000"
 	"mass" "10"

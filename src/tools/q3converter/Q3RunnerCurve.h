@@ -3,6 +3,24 @@
 #include "Q3Entities.h"
 
 namespace q3converter {
+// CLight has a single radius. Keep both samples spherical and leave
+// brightness at white when only an alpha curve was authored.
+inline void WriteLightEndpoint( char ( &output )[ 384 ], float minimum, float maximum, const float *tint ) {
+	char size[ 192 ];
+	if ( minimum == maximum ) {
+		idStr::snPrintf( size, sizeof( size ), "size { point %g,%g,%g } ", minimum, minimum, minimum );
+	} else {
+		idStr::snPrintf( size, sizeof( size ), "size { line %g,%g,%g,%g,%g,%g } ", minimum, minimum, minimum, maximum,
+						 maximum, maximum );
+	}
+	if ( tint ) {
+		idStr::snPrintf( output, sizeof( output ), "%stint { line %g,%g,%g,%g,%g,%g } ", size, tint[ 0 ], tint[ 1 ],
+						 tint[ 2 ], tint[ 3 ], tint[ 4 ], tint[ 5 ] );
+	} else {
+		idStr::snPrintf( output, sizeof( output ), "%stint { point 1,1,1 } ", size );
+	}
+}
+
 // CParticle combines a linear bias with one parameter mode. In Raven's
 // original two-bit field the union of nonlinear and wave is clamp.
 struct runnerCurve_t {

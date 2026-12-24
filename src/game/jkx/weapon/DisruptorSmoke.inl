@@ -1,11 +1,24 @@
 #include "Disruptor.h"
 #include "DisruptorSmoke.h"
+#include "ThermalShockwave.h"
+#include "../entity/PortalAim.h"
 
 CLASS_DECLARATION( rvClientEntity, jkxDisruptorSmoke )
 END_CLASS
 
+void jkx::DisruptorContact( idVec3 &point, idVec3 &normal ) {
+	// G_TempEntity truncates coordinates, including negative values. Campaign
+	// events carry pos1 directly, arena events use DirToByte and ByteToDir.
+	point.SnapInt( );
+	if ( gameLocal.isMultiplayer ) {
+		const portalDirection_t axis = PortalByteToDir( PortalDirToByte( normal.x, normal.y, normal.z ) );
+		normal.Set( axis.x, axis.y, axis.z );
+	}
+}
+
 void jkxDisruptorSmoke::Emit( const idVec3 &point, const idVec3 &normal ) {
-	if ( !gameLocal.GetLocalPlayer( ) || g_perfTest_weaponNoFX.GetBool( ) ||
+	if ( !gameLocal.GetLocalPlayer( ) || g_perfTest_weaponNoFX.GetBool( ) || gameLocal.GetMSec( ) < 1 ||
+		 ( gameLocal.isMultiplayer && gameLocal.mpGame.IsGameplayFrozen( ) ) ||
 		 !gameLocal.FindEntityDefDict( "disruptor_smoke", false ) ) {
 		return;
 	}
@@ -15,13 +28,35 @@ void jkxDisruptorSmoke::Emit( const idVec3 &point, const idVec3 &normal ) {
 	if ( !gameLocal.SpawnClientEntityDef( args, &entity ) || !entity ) {
 		return;
 	}
-	if ( !entity->IsType( jkxDisruptorSmoke::Type ) ) {
+	if ( entity->entityNumber < 0 || !entity->IsType( jkxDisruptorSmoke::Type ) ) {
 		entity->PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	entity->SetOrigin( point );
-	entity->SetAxis( normal.ToMat3( ) );
-	static_cast<jkxDisruptorSmoke *>( entity )->startTime = gameLocal.time;
+	idVec3 contact	 = point;
+	idVec3 direction = normal;
+	jkx::DisruptorContact( contact, direction );
+	entity->SetOrigin( contact );
+	entity->SetAxis( direction.ToMat3( ) );
+	// ClientHitScan can receive a remote event while the local command
+	// clock is rewound. Its effect starts on the presentation clock.
+	static_cast<jkxDisruptorSmoke *>( entity )->startTime =
+		jkx::SmokeClock( gameLocal.isClient, gameLocal.time, gameLocal.realClientTime );
+}
+
+void jkxDisruptorSmoke::PauseMP( int milliseconds ) {
+	if ( milliseconds <= 0 || !gameLocal.GetLocalPlayer( ) ) {
+		return;
+	}
+	// Client entities do not receive ThinkMatchPaused. Shift their start
+	// times once per frozen frame, in step with the paused match events.
+	for ( rvClientEntity *entity = gameLocal.clientSpawnedEntities.Next( ); entity;
+		  entity				 = entity->spawnNode.Next( ) ) {
+		if ( entity->IsType( jkxDisruptorSmoke::Type ) ) {
+			static_cast<jkxDisruptorSmoke *>( entity )->startTime += milliseconds;
+		} else if ( entity->IsType( jkxThermalShockwave::Type ) ) {
+			static_cast<jkxThermalShockwave *>( entity )->ShiftRingStart( milliseconds );
+		}
+	}
 }
 
 void jkxDisruptorSmoke::Save( idSaveGame *savefile ) const {
@@ -48,10 +83,21 @@ jkxDisruptorSmoke::~jkxDisruptorSmoke( ) {
 }
 
 void jkxDisruptorSmoke::Think( ) {
-	const int			age	 = gameLocal.time - startTime;
+	const int age = jkx::SmokeClock( gameLocal.isClient, gameLocal.time, gameLocal.realClientTime ) - startTime;
 	const renderView_t *view = gameLocal.GetLocalPlayer( ) ? gameLocal.GetLocalPlayer( )->GetRenderView( ) : NULL;
-	if ( age < 0 || age >= jkx::DISRUPTOR_SMOKE_MS || !view ) {
+	if ( jkx::SmokeExpired( age ) ) {
 		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	if ( !view || age < 0 ) {
+		FreeEntityDef( );
+		return;
+	}
+	const idVec3 &normal  = GetAxis( )[ 0 ];
+	const idVec3  eye	  = view->vieworg - GetOrigin( );
+	const idVec3 &forward = view->viewaxis[ 0 ];
+	if ( jkx::SmokeCulled( gameLocal.isMultiplayer, -( forward * eye ), forward * normal, forward.z ) ) {
+		FreeEntityDef( );
 		return;
 	}
 	const idMaterial *material = declManager->FindMaterial( "jkx/disruptor/smoke", false );
@@ -69,8 +115,6 @@ void jkxDisruptorSmoke::Think( ) {
 	mesh->numIndexes		 = 6 * steps;
 	mesh->tangentsCalculated = true;
 	mesh->bounds.Clear( );
-	const idVec3 &normal = GetAxis( )[ 0 ];
-	const idVec3  eye	 = view->vieworg - GetOrigin( );
 	// FX_ALPHA_WAVE modulates RGB for additive art without FX_USE_ALPHA.
 	const float wave	 = idMath::Cos( age * ( 0.0005f * idMath::PI ) );
 	idVec3		previous = vec3_origin;

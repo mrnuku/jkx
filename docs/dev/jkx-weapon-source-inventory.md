@@ -2730,3 +2730,9 @@ The Master cannot collect weapons or ammunition, toss the objective as an ordina
 - `weapon.pickup-touch` — Arena player contact covers Jedi restrictions even on dropped weapons. Academy ET_NPC eligibility still needs a nonplayer contact owner in idItem. Check ITMSF_ALLOWNPC with an unarmed combatant and an old drop.
 
 - `weapon.usability` — Academy generic jetpack use now respects BG_IsItemSelectable like selected use. Check rejected use, release and repeat against the same authoritative inventory.
+
+## X1 disruptor contacts
+
+See [particle geometry](jkx-presentation-source-inventory.md#x1-particle-geometry) for all four `presentation.effect-bezier/rule` and `presentation.effect-cylinder/rule` paths. The original campaign weapon traces (85f5846 code/game/g_weapon.cpp and d71d53e8 code/game/g_weapon.cpp) and arena event consumers (CODE-mp/cgame/cg_event.c and codemp/cgame/cg_event.c) differ on actor confirmation and alternate hits. Academy arena concussion also uses the disruptor miss on sky. Damage and penetration remain independent of ring and smoke emission.
+
+Full native weapon conversion adds the ring profiles to the disruptor definition and a separate Academy concussion flash identity to the repeater bundle. To refresh existing generated weapon media, run `jkxQ3Convert impact-media "<retail base directory>"` in the isolated converter profile. Compare the generated `def/player_disruptor.def` with its installed predecessor and verify all three profiles, then stage that file and `effects/jk3/concussion_explosion.fx` together. This operation assumes existing thermal shockwave, disruptor and repeater assets. It does not update geometry.

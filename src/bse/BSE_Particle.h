@@ -393,6 +393,10 @@ protected:
 				// Fixed at spawn time
 				rvEnvParms1Particle		mSizeEnv;
 				rvEnvParms3Particle		mLengthEnv;
+				float					mWidthParameter	 = 0.0f;
+				float					mLengthParameter = 0.0f;
+				float					mAlphaParameter	 = 0.0f;
+				int						mTailStep		 = 0;
 };
 
 class rvOrientedParticle : public rvParticle
@@ -572,6 +576,9 @@ private:
 
 				// Alterable
 				qhandle_t		mLightDefHandle;
+				float			mRadiusParameter = 0.0f;
+				void EvaluateLight( const rvBSE *effect, rvParticleTemplate *pt, float elapsed, idVec4 &tint,
+									idVec3 &size );
 				renderLight_t	mLight;
 				idRenderWorld* mLightRenderWorld;
 };
@@ -661,6 +668,7 @@ struct rvElectricityInfo {
 	bool					 mGrow		= false;
 	bool					 mTaper		= false;
 	bool					 mBranch	= false;
+	int						 mBoltStep	= 0;
 	idVec2					 mIntensity = idVec2( 1.0f, 1.0f );
 	byte					mStatic;
 	byte					mPad;
@@ -898,6 +906,8 @@ private:
 			openq4::bse::SpriteCurve mSizeCurve;
 			openq4::bse::SpriteCurve mRGBCurve;
 			bool					 mPairedTint = false;
+			bool					 mRavenTail	 = false;
+			openq4::bse::SpriteCurve mLengthCurve;
 
 			int						mVertexCount;
 			int						mIndexCount;

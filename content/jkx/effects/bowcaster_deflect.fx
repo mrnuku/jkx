@@ -7,6 +7,8 @@ effect effects/bowcaster_deflect
 		count 8,8
 		line {
 			trailingLine
+			ravenTail
+			ravenLengthCurve 5 30 40
 			duration 0.7,1.1
 			gravity 0.33,0.42
 			impact { bounce 0.325 }

@@ -24,11 +24,52 @@ constexpr bool DisruptorSmokeHit( gameVariant_t variant, disruptorTarget_t targe
 constexpr int DISRUPTOR_SMOKE_SEGMENTS = 16;
 constexpr int DISRUPTOR_SMOKE_MS	   = 4000;
 
-// Evaluate the stationary cubic relative to the contact. Control points
-// are four units along the normal, then four and twelve units up.
+constexpr int SmokeClock( bool client, int time, int presented ) {
+	return client && presented > time ? presented : time;
+}
+
+constexpr bool SmokeExpired( int age ) {
+	return age > DISRUPTOR_SMOKE_MS;
+}
+
+// EV_CONC_ALT_IMPACT always ends the beam, even if prediction and the
+// server disagree about the final target. Do not play a second ribbon
+// on the confirmed actor pass or lose one on a predicted actor hit.
+constexpr bool SmokePass( bool concussionMP, bool actor, bool drawActors, bool drawShot ) {
+	return !concussionMP && actor ? drawActors : drawShot;
+}
+
+// Both arena CBezier::Cull paths test the endpoints and first control
+// point only. The campaigns submit every segment to the renderer.
+constexpr bool SmokeCulled( bool arena, float startDepth, float normalDepth, float upDepth ) {
+	return arena && startDepth < 0 && startDepth + normalDepth + 28 * upDepth < 0 &&
+		   startDepth + 4 * ( normalDepth + upDepth ) < 0;
+}
+
+struct bezierControls_t {
+	float first;
+	float second;
+
+	// CBezier::Update uses the control velocity again for the quadratic
+	// term. It advances per frame, never from total elapsed lifetime.
+	constexpr void Advance( int milliseconds, float velocity1, float velocity2 ) {
+		const float dt		   = milliseconds * 0.001f;
+		const float halfSquare = dt * dt * 0.5f;
+		first				   = first + dt * velocity1 + halfSquare * velocity1;
+		second				   = second + dt * velocity2 + halfSquare * velocity2;
+	}
+
+	constexpr float Offset( float end, float t ) const {
+		const float u = 1.0f - t;
+		return 3.0f * t * u * u * first + 3.0f * t * t * u * second + t * t * t * end;
+	}
+};
+
+// Every live smoke caller supplies two zero velocities. Reconstruct the
+// controls directly from the saved surface frame, including after restore.
 constexpr float DisruptorSmokeOffset( float normal, float up, float t ) {
-	const float u = 1.0f - t;
-	return 3.0f * t * u * ( 4.0f * normal + ( 4.0f * u + 12.0f * t ) * up ) + t * t * t * ( normal + 28.0f * up );
+	const bezierControls_t controls = { 4 * normal + 4 * up, 4 * normal + 12 * up };
+	return controls.Offset( normal + 28 * up, t );
 }
 
 constexpr float DisruptorSmokeColor( float wave, float t ) {

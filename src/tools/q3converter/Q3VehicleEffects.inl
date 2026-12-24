@@ -197,12 +197,17 @@ static bool VehicleFlash( idLexer &lex, bool shake, idStr &output ) {
 		if ( start <= 0 || end < 0 ) {
 			return false;
 		}
-		output +=
-			"light \"flash\" {\nlight {\nduration " + life.Format( 1000 ) +
-			va( "\nmaterial \"lights/defaultPointLight\"\nstart { size { point %d,%d,%d } tint { point 1,1,1 } }\n"
-				"motion { size { envelope linear } tint { envelope linear } }\n"
-				"end { size { point %d,%d,%d } tint { point 0,0,0 } }\n}\n}\n",
-				start, start, start, end, end, end );
+		// Both Academy ship flashes specify linear radius and no RGB.
+		// CLight::Update does not evaluate the separate particle alpha.
+		output += "light \"flash\" {\nlight {\nduration " + life.Format( 1000 ) +
+				  "\nmaterial \"lights/defaultPointLight\"\nstart { ";
+		char endpoint[ 384 ];
+		WriteLightEndpoint( endpoint, start, start, NULL );
+		output += endpoint;
+		output += "}\nmotion { size { envelope linear } }\nend { ";
+		WriteLightEndpoint( endpoint, end, end, NULL );
+		output += endpoint;
+		output += "}\n}\n}\n";
 	}
 	return true;
 }

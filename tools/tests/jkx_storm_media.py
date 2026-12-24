@@ -13,12 +13,13 @@ from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
 def storm_scene(outcast=False):
-    """Minimal RBSP with a caulk floor, two retail runners and optional Academy rain."""
+    """Minimal RBSP with a caulk floor, three retail runners and optional Academy rain."""
     lumps = [b""] * 18
     lumps[0] = (b'{ "classname" "worldspawn" "message" "Test" }\n'
                 b'{ "classname" "info_player_start" "origin" "0 0 56" }\n'
                 b'{ "classname" "fx_runner" "fxFile" "env/small_fire" "origin" "52 0 64" }\n'
                 b'{ "classname" "fx_runner" "fxFile" "chunks/dustFall" "origin" "0 0 96" }\n'
+                b'{ "classname" "fx_runner" "fxFile" "env/electricity" "origin" "32 0 64" }\n'
                 b'{ "classname" "fx_rain" "spawnflags" "64" "origin" "24 24 48" }\n\0')
     if outcast:
         lumps[0] = (lumps[0].split(b'{ "classname" "fx_rain"')[0]
@@ -62,6 +63,10 @@ def main():
                        ROOT / ".tmp/jkx/runtime-cache", stem + "_" + title, command, 180,
                        visible=True, render_api="vulkan")
 
+            graphs = (PROFILE / f"jkx/effects/{title}").glob(f"{stem}_runner_*.fx")
+            bolt, = [fx for fx in map(Path.read_text, graphs) if "electricity {" in fx]
+            assert "ravenStep 16 " in bolt and "jitterSize 3,7,7" in bolt, bolt
+
         convert("jk3", args.academy_base)
         if args.outcast_base:
             convert("jk2", args.outcast_base)
@@ -94,6 +99,8 @@ def main():
     signatures = set()
     for graph in path.parent.glob(f"{stem}_runner_*.fx"):
         text = graph.read_text()
+        if "electricity {" in text:
+            continue
         lines = text.splitlines()
         for sprite in text.split("sprite {")[1:]:
             header = sprite.split("start {", 1)[0].splitlines()

@@ -81,6 +81,19 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 		fx += "material \"" + material + "\" model \"" + model + "\"\n";
 	} else {
 		fx += "blend add material \"" + path + "\"\n";
+		fx += "ravenTail\n";
+		char text[ 96 ];
+		stage.lengthCurve.WriteDirective( text, "ravenLengthCurve", false );
+		fx += text;
+		stage.sizeCurve.Write( text, false, stage.size, stage.sizeEnd );
+		fx += text;
+		stage.alphaCurve.Write( text, true, stage.fade, stage.fadeEnd );
+		fx += text;
+		stage.rgbCurve.WriteRGB( text, stage.tint, stage.tintEnd, outputNamespace.academy );
+		fx += text;
+		if ( stage.pairedTint ) {
+			fx += "ravenPairedTint\n";
+		}
 	}
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );
@@ -104,7 +117,11 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 	} else {
 		fx += va( "length { line %g,0,0,%g,0,0 } size { line %g,%g } fade { box %g,%g } ", stage.length[ 0 ],
 				  stage.length[ 1 ], size[ 0 ], size[ 1 ], stage.fade[ 0 ], stage.fade[ 1 ] );
-		fx += "} motion { length { envelope linear } fade { envelope linear } } end { ";
+		RunnerVector( fx, "tint", stage.tint, "line" );
+		fx += "} motion { length { envelope linear } fade { envelope linear } size { envelope linear } "
+			  "tint { envelope linear } } end { ";
+		fx += va( "size { line %g,%g } ", stage.sizeEnd[ 0 ], stage.sizeEnd[ 1 ] );
+		RunnerVector( fx, "tint", stage.tintEnd, "line" );
 		fx += va( "length { line %g,0,0,%g,0,0 } fade { box %g,%g } ", stage.lengthEnd[ 0 ], stage.lengthEnd[ 1 ],
 				  stage.fadeEnd[ 0 ], stage.fadeEnd[ 1 ] );
 	}

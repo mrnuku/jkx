@@ -27158,12 +27158,25 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 	common->Warning( "jkxQ3Convert: player Bowcaster export failed; incomplete owned outputs removed" );
 }
 
+static bool PublishRepeaterBlast( const idStr &path ) {
+	const char blast[] = "{\nsize 128\n"
+						 "spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.35\nblend add\n"
+						 "material \"jkx/repeater/shock\"\nstart { size { point 28,28 } fade { point 1 } }\n"
+						 "end { size { point 84,84 } fade { point 0 } }\n}\n}\n}\n";
+	idStr	   name	   = path;
+	name.StripFileExtension( );
+	const idStr effect = va( "effect %s\n%s", name.c_str( ), blast );
+	return PublishGeneratedFile( path, effect.c_str( ), effect.Length( ) );
+}
+
 static void ExportJK2PlayerRepeater( const char *base ) {
 	const idStr defPath		  = "def/player_repeater.def";
 	const idStr soundPath	  = "sound/player_repeater.sndshd";
 	const idStr materialPath  = "materials/jk2/repeater.mtr";
 	const idStr worldPath	  = "models/jk2/repeater_world.md5mesh";
-	const idStr outputPaths[] = { defPath, soundPath, materialPath, worldPath };
+	const idStr effectPath	   = "effects/jk2/repeater_concussion.fx";
+	const idStr concussionPath = "effects/jk3/concussion_explosion.fx";
+	const idStr outputPaths[]  = { defPath, soundPath, materialPath, worldPath, effectPath, concussionPath };
 	for ( const idStr &path : outputPaths ) {
 		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
 			common->Warning( "jkxQ3Convert: player repeater bundle already exists: %s", path.c_str( ) );
@@ -27293,15 +27306,16 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 		"\"layer1_material\" \"jkx/repeater/flare\"\n"
 		"\"layer2_sprite\" \"1\"\n\"layer2_extent\" \"0 0 13\"\n\"layer2_color\" \"1 1 1 1\"\n"
 		"\"layer2_material\" \"jkx/repeater/shock\"\n}\n";
-	const idStr effectPath = "effects/jk2/repeater_concussion.fx";
-	const char	effect[]   = "effect effects/jk2/repeater_concussion\n{\nsize 128\n"
-							 "spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.35\nblend add\n"
-							 "material \"jkx/repeater/shock\"\nstart { size { point 28,28 } fade { point 1 } }\n"
-							 "end { size { point 84,84 } fade { point 0 } }\n}\n}\n}\n";
-	if ( success ) {
-		success = PublishGeneratedFile( effectPath, effect, sizeof( effect ) - 1 );
+	// Keep the existing blast art. Only the Academy concussion weapon
+	// adds a view flash, so give its replicated effect a distinct name.
+	const idStr paths[] = { effectPath, concussionPath };
+	for ( const idStr &path : paths ) {
+		if ( !success ) {
+			break;
+		}
+		success = PublishRepeaterBlast( path );
 		if ( success ) {
-			owned.Append( effectPath );
+			owned.Append( path );
 		}
 	}
 	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
@@ -27626,6 +27640,7 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 }
 
 #include "Q3Thermal.inl"
+#include "Q3DisruptorRings.inl"
 
 static bool PublishThermalDefinition( assetSet_t &assets ) {
 	const char decls[] =
@@ -27797,6 +27812,53 @@ static void ExportJK2PlayerThermal( const char *base ) {
 	common->Warning( "jkxQ3Convert: player thermal export failed" );
 }
 
+static bool PublishDisruptorDefinition( assetSet_t &assets ) {
+	const char decls[] =
+		"model disruptor_world_model\n{\nmesh models/jk2/disruptor_world.md5mesh\n}\n"
+		"entityDef player_kyle_disruptor\n{\n\"inherit\" \"player_kyle_bowcaster\"\n"
+		"\"def_weapon3\" \"weapon_disruptor\"\n}\n"
+		"entityDef disruptor_smoke\n{\n\"spawnclass\" \"jkxDisruptorSmoke\"\n}\n"
+		"entityDef disruptor_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
+		"entityDef weapon_disruptor\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"jkxWeaponDisruptor\"\n"
+		"\"disruptor\" \"1\"\n\"power_cell_ammo\" \"1\"\n"
+		"\"model_view\" \"disruptor_view_model\"\n\"model_view_strogg\" \"disruptor_view_model\"\n"
+		"\"model_world\" \"disruptor_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"0\"\n"
+		"\"def_viewStyle\" \"disruptor_view_style\"\n\"def_viewStyle1\" \"disruptor_view_style\"\n"
+		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"30\"\n"
+		"\"fireRate\" \"0.6\"\n\"altFireRate\" \"1.3\"\n"
+		"\"def_hitscan\" \"disruptor_hitscan\"\n\"def_althitscan\" \"disruptor_alt_hitscan\"\n"
+		"\"def_projectile\" \"\"\n\"def_altprojectile\" \"\"\n"
+		"\"snd_fire\" \"disruptor_fire\"\n\"snd_alt_fire\" \"disruptor_alt_fire\"\n"
+		"\"snd_charge\" \"disruptor_charge\"\n\"snd_raise\" \"disruptor_select\"\n"
+		"\"snd_zoomin\" \"disruptor_zoom_start\"\n\"snd_zoomout\" \"disruptor_zoom_end\"\n"
+		"\"inv_icon\" \"textures/jk2/disruptor_icon\"\n\"inv_name\" \"#str_981124\"\n"
+		"\"flashRadius\" \"64\"\n\"flashColor\" \"1 0.7 0.2\"\n"
+		"\"primary_flash_color\" \"1 0.7 0.2\"\n\"alt_flash_color\" \"1 0.7 0.2\"\n"
+		"\"mtr_flashShader\" \"jkx/disruptor/flash\"\n"
+		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
+		"entityDef weapon_disruptor_pickup\n{\n\"spawnclass\" \"idItem\"\n"
+		"\"model\" \"models/jk2/disruptor_world.md5mesh\"\n\"inv_weapon\" \"weapon_disruptor\"\n"
+		"\"inv_ammo_powercell\" \"50\"\n\"inv_name\" \"#str_981124\"\n"
+		"\"inv_icon\" \"textures/jk2/disruptor_icon\"\n"
+		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
+		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
+		"entityDef disruptor_hitscan\n{\n\"impact_push\" \"300\"\n\"def_damage\" \"disruptor_damage\"\n"
+		"\"range\" \"8192\"\n\"penetrate\" \"0\"\n\"trace_size\" \"0\"\n"
+		"\"tracerchance\" \"1\"\n\"fx_tracer\" \"effects/jk2/disruptor_tracer.fx\"\n"
+		"\"fx_impact\" \"effects/jk2/disruptor_impact.fx\"\n}\n"
+		"entityDef disruptor_alt_hitscan\n{\n\"inherit\" \"disruptor_hitscan\"\n"
+		"\"def_damage\" \"disruptor_alt_damage\"\n}\n"
+		"entityDef disruptor_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
+		"\"14\"\n\"noDifficultyScale\" \"1\"\n}\n"
+		"entityDef disruptor_alt_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
+		"\"12\"\n\"noDifficultyScale\" \"1\"\n}\n";
+	idStr declarations = decls;
+	return DisruptorRings( assets, declarations ) &&
+		   PublishGeneratedFile( "def/player_disruptor.def", declarations.c_str( ), declarations.Length( ) );
+}
+
 static void ExportJK2PlayerDisruptor( const char *base ) {
 	if ( fileSystem->ReadFile( "def/player_bowcaster.def", NULL ) <= 0 ) {
 		common->Warning( "jkxQ3Convert: export jk2-player-bowcaster before the disruptor bundle" );
@@ -27923,48 +27985,7 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 			owned.Append( textPaths[ i ] );
 		}
 	}
-	const char decls[] =
-		"model disruptor_world_model\n{\nmesh models/jk2/disruptor_world.md5mesh\n}\n"
-		"entityDef player_kyle_disruptor\n{\n\"inherit\" \"player_kyle_bowcaster\"\n"
-		"\"def_weapon3\" \"weapon_disruptor\"\n}\n"
-		"entityDef disruptor_smoke\n{\n\"spawnclass\" \"jkxDisruptorSmoke\"\n}\n"
-		"entityDef disruptor_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
-		"entityDef weapon_disruptor\n{\n\"inherit\" \"weapon_blaster\"\n\"weaponclass\" \"jkxWeaponDisruptor\"\n"
-		"\"disruptor\" \"1\"\n\"power_cell_ammo\" \"1\"\n"
-		"\"model_view\" \"disruptor_view_model\"\n\"model_view_strogg\" \"disruptor_view_model\"\n"
-		"\"model_world\" \"disruptor_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
-		"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n\"launchFromBarrel\" \"0\"\n"
-		"\"def_viewStyle\" \"disruptor_view_style\"\n\"def_viewStyle1\" \"disruptor_view_style\"\n"
-		"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"30\"\n"
-		"\"fireRate\" \"0.6\"\n\"altFireRate\" \"1.3\"\n"
-		"\"def_hitscan\" \"disruptor_hitscan\"\n\"def_althitscan\" \"disruptor_alt_hitscan\"\n"
-		"\"def_projectile\" \"\"\n\"def_altprojectile\" \"\"\n"
-		"\"snd_fire\" \"disruptor_fire\"\n\"snd_alt_fire\" \"disruptor_alt_fire\"\n"
-		"\"snd_charge\" \"disruptor_charge\"\n\"snd_raise\" \"disruptor_select\"\n"
-		"\"snd_zoomin\" \"disruptor_zoom_start\"\n\"snd_zoomout\" \"disruptor_zoom_end\"\n"
-		"\"inv_icon\" \"textures/jk2/disruptor_icon\"\n\"inv_name\" \"#str_981124\"\n"
-		"\"flashRadius\" \"64\"\n\"flashColor\" \"1 0.7 0.2\"\n"
-		"\"primary_flash_color\" \"1 0.7 0.2\"\n\"alt_flash_color\" \"1 0.7 0.2\"\n"
-		"\"mtr_flashShader\" \"jkx/disruptor/flash\"\n"
-		"\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
-		"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n"
-		"entityDef weapon_disruptor_pickup\n{\n\"spawnclass\" \"idItem\"\n"
-		"\"model\" \"models/jk2/disruptor_world.md5mesh\"\n\"inv_weapon\" \"weapon_disruptor\"\n"
-		"\"inv_ammo_powercell\" \"50\"\n\"inv_name\" \"#str_981124\"\n"
-		"\"inv_icon\" \"textures/jk2/disruptor_icon\"\n"
-		"\"mins\" \"-10 -10 -2\"\n\"maxs\" \"10 10 12\"\n\"triggerbounds\" \"32 32 24\"\n"
-		"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n"
-		"entityDef disruptor_hitscan\n{\n\"impact_push\" \"300\"\n\"def_damage\" \"disruptor_damage\"\n"
-		"\"range\" \"8192\"\n\"penetrate\" \"0\"\n\"trace_size\" \"0\"\n"
-		"\"tracerchance\" \"1\"\n\"fx_tracer\" \"effects/jk2/disruptor_tracer.fx\"\n"
-		"\"fx_impact\" \"effects/jk2/disruptor_impact.fx\"\n}\n"
-		"entityDef disruptor_alt_hitscan\n{\n\"inherit\" \"disruptor_hitscan\"\n"
-		"\"def_damage\" \"disruptor_alt_damage\"\n}\n"
-		"entityDef disruptor_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
-		"\"14\"\n\"noDifficultyScale\" \"1\"\n}\n"
-		"entityDef disruptor_alt_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
-		"\"12\"\n\"noDifficultyScale\" \"1\"\n}\n";
-	if ( success && PublishGeneratedFile( definition, decls, sizeof( decls ) - 1 ) ) {
+	if ( success && PublishDisruptorDefinition( assets ) ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 player disruptor bundle\n" );
 		return;
 	}
@@ -29325,6 +29346,18 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportTaggedWeaponView( args.Argv( 2 ), JK2_VIEW_DISRUPTOR );
 		return;
 	}
+	// Refresh the two impact declarations in an existing conversion
+	// without re-exporting any meshes or replacing other weapon media.
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "impact-media" ) ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !PublishDisruptorDefinition( assets ) ||
+			 !PublishRepeaterBlast( "effects/jk3/concussion_explosion.fx" ) ) {
+			common->Warning( "jkxQ3Convert: impact media refresh failed" );
+			return;
+		}
+		common->Printf( "jkxQ3Convert: refreshed disruptor and concussion impacts\n" );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-disruptor" ) == 0 ) {
 		ExportJK2PlayerDisruptor( args.Argv( 2 ) );
 		return;
@@ -30128,6 +30161,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-baton-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-bowcaster <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-disruptor-view <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert impact-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-disruptor <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-deployable-definitions\n" );
 		common->Printf( "jkxQ3Convert jk2-player-tripmine <retail base directory>\n" );

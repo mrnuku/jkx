@@ -33,7 +33,7 @@ start { size { box 4,4,6,6 } tint { point 1,0,0 } fade { box 0.2,0.3 } }
 
 static const char targetImpactGraph[] = R"fx(
 spawner "spark" { count 0,0.7
-line { duration 0.7,0.9 blend add material "@game/beam/spark" gravity 0.4375,0.5625 trailingLine
+line { duration 0.7,0.9 blend add material "@game/beam/spark" gravity 0.4375,0.5625 trailingLine ravenTail
 impact { bounce 0.325 }
 start { size { box 0.3,0.4 } velocity { box 80,-60,-60,140,60,60 } length { box 4,0,0,10,0,0 } }
 motion { length { envelope linear } }
