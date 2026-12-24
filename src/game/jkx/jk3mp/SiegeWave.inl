@@ -5,6 +5,47 @@ static idCVar g_siegeRespawn( "g_siegeRespawn", "20",
 							  CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NOCHEAT,
 							  "Seconds between Siege reinforcement waves, zero disables waves", 0, 2147483 );
 
+// EV_SIEGESPEC carries the next wave deadline for its owner. Keep the
+// deadline and the queued spawn IDs together through reliable cvar updates.
+// Both peers rebase matchStartedTime during timeouts, so the offset is stable.
+static idCVar g_siegeRecruits( "g_siegeRecruits", "", CVAR_GAME | CVAR_NETWORKSYNC | CVAR_ROM,
+							   "Siege reinforcement offset and queued player spawn IDs" );
+
+int idMultiplayerGame::SiegeElapsedJK3MP( ) const {
+	return Max( 0, gameLocal.time - matchStartedTime );
+}
+
+void idMultiplayerGame::PublishSiegeWaveJK3MP( ) {
+	idStr recruits;
+	if ( siegeWaveDelay && !objectiveRoundEnded ) {
+		for ( int i = 0; i < MAX_CLIENTS; i++ ) {
+			if ( !siegeRecruits[ i ].GetEntity( ) ) {
+				continue;
+			}
+			if ( recruits.IsEmpty( ) ) {
+				const int offset = siegeLastWave - matchStartedTime;
+				recruits		 = va( "%d:", Min( offset, idMath::INT_MAX - siegeWaveDelay ) + siegeWaveDelay );
+			}
+			recruits += va( "%d:", siegeRecruits[ i ].GetSpawnId( ) );
+		}
+	}
+	if ( recruits.Cmp( g_siegeRecruits.GetString( ) ) ) {
+		g_siegeRecruits.SetString( recruits.c_str( ) );
+	}
+}
+
+int idMultiplayerGame::SiegeReinforcementJK3MP( const idPlayer &viewer ) const {
+	if ( &viewer != gameLocal.GetLocalPlayer( ) || viewer.IsFakeClient( ) || !viewer.spectating ||
+		 viewer.wantSpectate ) {
+		return -1;
+	}
+	const char *recruits = g_siegeRecruits.GetString( );
+	if ( !*recruits || idStr::FindText( recruits, va( ":%d:", gameLocal.GetSpawnId( &viewer ) ) ) < 0 ) {
+		return -1;
+	}
+	return Max( 0, atoi( recruits ) - SiegeElapsedJK3MP( ) );
+}
+
 bool idMultiplayerGame::AdvanceSiegeWaveJK3MP( ) {
 	// A wave can already be in progress when the countdown ends.
 	// RebaseCompetitivePauseFrame shifts its origin during a timeout.

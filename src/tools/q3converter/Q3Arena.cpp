@@ -308,6 +308,10 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 			} else if ( !entry.maxArmor ) {
 				entry.maxArmor = entry.startArmor;
 			}
+			// The localized description follows ClassInfo in the shipped profiles.
+			if ( lexer.ReadToken( &key ) && !key.Icmp( "description" ) && lexer.ReadToken( &value ) ) {
+				entry.description = value;
+			}
 			out = entry;
 			return true;
 		}
@@ -325,7 +329,12 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 				return false;
 			}
 			entry.name = value;
+		} else if ( !key.Icmp( "uishader" ) ) {
+			entry.portrait = value;
+		} else if ( !key.Icmp( "speed" ) ) {
+			entry.speed = atof( value );
 		} else if ( !haveShader && !key.Icmp( "class_shader" ) ) {
+			entry.classIcon	  = value;
 			entry.playerClass = SiegePlayerClass( value );
 			haveShader		  = true;
 		} else if ( !key.Icmp( "saber1" ) || !key.Icmp( "saber2" ) ) {
@@ -556,7 +565,9 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 				}
 				continue;
 			}
-			if ( !pass && !depth && !key.Icmp( "preround_state" ) && value.Length( ) ) {
+			if ( !pass && !depth && !saga && !key.Icmp( "mapgraphic" ) ) {
+				arena.mapGraphic = value;
+			} else if ( !pass && !depth && !key.Icmp( "preround_state" ) && value.Length( ) ) {
 				if ( !SiegeNumber( value, preround ) ) {
 					return false;
 				}
@@ -573,8 +584,20 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 				}
 				name = value;
 			} else if ( objective ) {
-				if ( !key.Icmp( saga ? "message_imperial" : "message_team1" ) ||
-					 !key.Icmp( saga ? "message_rebel" : "message_team2" ) ) {
+				if ( !saga && !key.Icmp( "mapicon" ) ) {
+					objective->mapIcon = value;
+				} else if ( !saga && !key.Icmp( "donemapicon" ) ) {
+					objective->doneMapIcon = value;
+				} else if ( !saga && !key.Icmp( "litmapicon" ) ) {
+					objective->litMapIcon = value;
+				} else if ( !saga && !key.Icmp( "mappos" ) ) {
+					objective->mapPos = value;
+				} else if ( !saga && !key.Icmp( "objdesc" ) ) {
+					objective->description = value;
+				} else if ( !saga && !key.Icmp( "objgfx" ) ) {
+					objective->graphic = value;
+				} else if ( !key.Icmp( saga ? "message_imperial" : "message_team1" ) ||
+							!key.Icmp( saga ? "message_rebel" : "message_team2" ) ) {
 					const int index = !key.Icmp( saga ? "message_imperial" : "message_team1" ) ? 0 : 1;
 					if ( !ReadMissionCue( objective->message[ index ], value, saga ) ) {
 						return false;
@@ -595,7 +618,9 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 					objective->final = atoi( value );
 				}
 			} else if ( side ) {
-				if ( !key.Icmp( "wonround" ) || !key.Icmp( "lostround" ) ) {
+				if ( !saga && !key.Icmp( "teamicon" ) ) {
+					side->teamIcon = value;
+				} else if ( !key.Icmp( "wonround" ) || !key.Icmp( "lostround" ) ) {
 					if ( !ReadMissionCue( side->roundMessage[ !key.Icmp( "wonround" ) ? 0 : 1 ], value, saga ) ) {
 						return false;
 					}

@@ -75,6 +75,49 @@ def check_languages(game):
     print(len(languages), "languages x", len(expected), "Classic and objective keys without fallback")
 
 
+def check_teams(batch, title, defs):
+    """Check original CTF materials and every bound team, portrait and objective."""
+    materials = (batch / f"materials/{title}/hud_text.mtr").read_text(encoding="utf8")
+    shaders = set(re.findall(r"^([\w/-]+)\s*\n\{", materials, re.M))
+    for image in re.findall(r"^map (textures/[\w./-]+)$", materials, re.M):
+        if not (batch / image).stat().st_size:
+            raise ValueError(f"Empty team image {image}")
+    for key in ("defer", "colorbar", "mpi_rflag_x", "mpi_bflag_x"):
+        if f"{title}/classic/{key}" not in shaders:
+            raise ValueError(f"Missing Classic team material {title}/{key}")
+    if title != "jk3":
+        return
+    labels = {f"#str_{91206800 + i}" for i in range(11)} | {f"#str_{91206900 + i}" for i in range(3)}
+    for level, count in (("korriban", 6), ("hoth", 6), ("desert", 5)):
+        page = defs.split(f"entityDef jk3/hud/siege_{level}\n", 1)[1].split("}", 1)[0]
+        entries = dict(re.findall(r'"(\w+)" "([^"]+)"', page))
+        labels.update(value for value in entries.values() if value.startswith("#str_"))
+        required = ["map"]
+        for side in (1, 2):
+            prefix = f"team{side}_"
+            required.append(prefix + "icon")
+            for slot in range(1, 7):
+                key = f"{prefix}class{slot}_"
+                required.extend([key + "portrait", key + "icon"])
+                if not entries[key + "desc"].startswith("#str_") or float(entries[key + "speed"]) <= 0:
+                    raise ValueError(f"Invalid class {level}/{key}")
+            for n in range(1, count + 1):
+                key = f"{prefix}obj{n}_"
+                required.extend(key + field for field in ("pic", "icon", "lit", "done"))
+                if not entries[key + "desc"].startswith("#str_") or len(entries[key + "rect"].split()) != 4:
+                    raise ValueError(f"Invalid objective {level}/{key}")
+        for key in required:
+            if entries[key] not in shaders:
+                raise ValueError(f"Missing Siege graphic {level}/{key}")
+    for language in ("english", "french", "german", "spanish"):
+        text = (batch / f"strings/{language}_jk3mp_siege.lang").read_text(encoding="utf8")
+        if sorted(re.findall(r'"(#str_\d+)"', text)) != sorted(labels):
+            raise ValueError(f"Check {language} Siege menu strings")
+        if language == "english" and "once it is disabled the door can be accessed." not in text:
+            raise ValueError("Truncated multiline Siege objective")
+    print(f"Verified 36 Siege class portraits, 34 objective graphics and {len(labels)} labels per retail language")
+
+
 def check_text(batch, title):
     """Check native atlas data and distinguish Siege bindings from server strings."""
     defs = (batch / f"def/{title}mp_hud_text.def").read_text(encoding="utf8")
@@ -86,9 +129,13 @@ def check_text(batch, title):
         for letter in range(32, 127):
             if len(glyphs[str(letter)].split()) != 9:
                 raise ValueError(f"Invalid metrics for {font} glyph {letter}")
-    entries = dict(re.findall(r'"(\w+)" "(#str_\d+)"', defs))
+    check_teams(batch, title, defs)
+    server = defs.split(f"entityDef {title}/hud/server\n", 1)[1].split("}", 1)[0]
+    entries = dict(re.findall(r'"(\w+)" "(#str_\d+)"', server))
     if title == "jk3":
-        labels = {entries[f"label{i}"] for i in range(42)}
+        labels = set(re.findall(r'"label\d+" "(#str_\d+)"', defs))
+        if len(labels) != 42:
+            raise ValueError("Check Academy voice labels")
         commands = dict(re.findall(r'"command(\d+)" "([a-z_]+)"', defs))
         if len(set(commands.values())) != 28 or commands.get("9") != "att_primary" or commands.get("41") != "tac_split":
             raise ValueError("Check Academy voice-chat button bindings")

@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Classic team matches show teammate gear, flag notices and Academy radar. In Siege, use `ui_opensiegemenu ingame_siegeclass` to choose a class and view objectives. Refresh arena text assets and Siege entities, and use matching clients and servers for CTF notices.
+
 - In Academy team matches, use `voicechat` and choose a category and a call. Both multiplayer games now support `tell_target` and `tell_attacker`. Refresh arena text and sounds for each installed game and use matching client and server builds for attacker replies.
 
 - Classic multiplayer now uses the original scoreboard layout, duel portraits and spectator prompts. Refresh the Classic HUD and arena text assets for each installed game. Enable the network graph with `cg_lagometer 1` or the campaign clock with `cg_drawTimer 1`.

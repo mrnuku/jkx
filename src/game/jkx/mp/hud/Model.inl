@@ -1,4 +1,5 @@
 #include "../../hud/Layers.h"
+#include "../../../Item.h"
 
 static idCVar cg_drawIcons( "cg_drawIcons", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "Draw multiplayer HUD icons" );
 static idCVar cg_draw3DIcons( "cg_draw3DIcons", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
@@ -70,12 +71,24 @@ static bool Draw3DModelMP( idEntity &source, float x, float y, float side, float
 	return true;
 }
 
-static bool DrawFlagModelMP( int flags, int y ) {
+static bool DrawFlagModelMP( int flags, int y, float side ) {
 	if ( !cg_draw3DIcons.GetBool( ) || ( flags & jkx::SCORE_NEUTRAL_FLAG ) ) {
 		return false;
 	}
-	idEntity *flag = gameLocal.mpGame.GetFlagEntity( flags & jkx::SCORE_RED_FLAG ? TEAM_MARINE : TEAM_STROGG );
-	return flag && Draw3DModelMP( *flag, 87, y, 18, 60 * idMath::Sin( gameLocal.time / 2000.0f ) );
+	// Pickup clears GetFlagEntity precisely while the scoreboard needs
+	// the model. The authored stand remains hidden, with its converted mesh.
+	const int team = flags & jkx::SCORE_RED_FLAG ? TEAM_MARINE : TEAM_STROGG;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( !ent->IsType( rvItemCTFFlag::Type ) ) {
+			continue;
+		}
+		rvItemCTFFlag &flag = *static_cast<rvItemCTFFlag *>( ent );
+		if ( !flag.IsDroppedFlag( ) && flag.GetFlagTeam( ) == team ) {
+			return Draw3DModelMP( flag, 64 + side * .5f, y + side * .5f, side,
+								  60 * idMath::Sin( gameLocal.time / 2000.0f ) );
+		}
+	}
+	return false;
 }
 
 static void DrawSiegeHUDItemJK3MP( idPlayer &player ) {

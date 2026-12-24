@@ -2933,9 +2933,9 @@ bool rvItemCTFFlag::GiveToPlayer( idPlayer* player, bool updateHud ) {
 				rvScorePlums::ServerSend( player, flagOrigin, 2 );
 			}
 			statManager->FlagReturned( player );
-			ResetFlag ( teamPowerup );
-// RITUAL BEGIN
-// squirrel: Mode-agnostic buymenus
+			ResetFlag( teamPowerup, false );
+			// RITUAL BEGIN
+			// squirrel: Mode-agnostic buymenus
 			player->GiveCash( (float)gameLocal.mpGame.mpBuyingManager.GetIntValueForKey( "playerCashAward_flagReturned", 0 ) );
 // RITUAL END
 		} else if ( player->PowerUpActive ( enemyPowerup ) ) {
@@ -2943,9 +2943,9 @@ bool rvItemCTFFlag::GiveToPlayer( idPlayer* player, bool updateHud ) {
 			if ( !gameLocal.mpGame.CanCapture ( player->team ) ) {
 				return false;
 			}
-			
-			ResetFlag( enemyPowerup );
-			
+
+			ResetFlag( enemyPowerup, false );
+
 			gameLocal.mpGame.FlagCaptured( player );
 		}
 		return false;
@@ -3037,7 +3037,7 @@ bool rvItemCTFFlag::Pickup( idPlayer *player ) {
 rvItemCTFFlag::ResetFlag
 ================
 */
-void rvItemCTFFlag::ResetFlag( int powerup ) {
+void rvItemCTFFlag::ResetFlag( int powerup, bool announce ) {
 	idEntity* ent;
 	for ( ent = gameLocal.spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {
 		// Make sure no players have the flag anymore
@@ -3078,19 +3078,29 @@ void rvItemCTFFlag::ResetFlag( int powerup ) {
 		} else if ( powerup == POWERUP_CTF_ONEFLAG ) {
 			team = TEAM_MAX;
 		}
-		
-		((rvCTFGameState*)gameLocal.mpGame.GetGameState())->SetFlagState( team, FS_AT_BASE );
-	}	
 
+		rvCTFGameState *state = static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) );
+		if ( announce && rvClassicRules::ArenaCtfActive( ) && gameLocal.mpGame.ArenaIntermissionMP( ) && team >= 0 &&
+			 team < TEAM_MAX && state->GetFlagState( team ) != FS_AT_BASE ) {
+			gameLocal.mpGame.PrintMessageEvent( -1, MSG_FLAG_RETURNED, -1, team );
+		}
+		state->SetFlagState( team, FS_AT_BASE );
+	}
 }
-  
+
 /*
 ================
 rvItemCTFFlag::Event_ResetFlag
 ================
 */
 void rvItemCTFFlag::Event_ResetFlag( void ) {
-	ResetFlag( powerup );
+	// Team_DroppedFlagThink plays the return cue without the automatic
+	// return message used for flags lost in no-drop areas.
+	if ( rvClassicRules::ArenaCtfActive( ) && gameLocal.mpGame.ArenaIntermissionMP( ) && dropped &&
+		 static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) )->GetFlagState( team ) == FS_DROPPED ) {
+		gameLocal.mpGame.PrintMessageEvent( -1, MSG_FLAG_TIMEOUT, -1, team );
+	}
+	ResetFlag( powerup, false );
 }
 
 void rvItemCTFFlag::Think( void ) {

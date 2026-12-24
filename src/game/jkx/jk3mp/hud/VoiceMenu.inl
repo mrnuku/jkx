@@ -1,6 +1,7 @@
 // The Academy chat page and the Outcast response head are distinct menus.
 static idCVar ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
 							"Academy team voice menu captures local input" );
+static bool	  siegePicking;
 static int	  voicePage;
 static int	  voiceSelection;
 static int	  voiceMouseX;
@@ -10,11 +11,14 @@ static bool	  voicePointer;
 static void CloseVoiceJK3MP( ) {
 	if ( ui_voiceMenu.GetBool( ) ) {
 		ui_voiceMenu.SetBool( false );
+		siegePicking = false;
 		if ( usercmdGen ) {
 			usercmdGen->InhibitUsercmd( INHIBIT_VOICE_MENU, false );
 		}
 	}
 }
+
+#include "SiegeMenu.inl"
 
 static const idDict *VoiceMenuJK3MP( ) {
 	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !gameLocal.IsTeamGame( ) ||
@@ -26,7 +30,7 @@ static const idDict *VoiceMenuJK3MP( ) {
 }
 
 static void Cmd_VoiceChatJK3MP( const idCmdArgs &args ) {
-	if ( !usercmdGen || !VoiceMenuJK3MP( ) ) {
+	if ( !usercmdGen || siegePicking || !VoiceMenuJK3MP( ) ) {
 		return;
 	}
 	voicePage	   = 0;
@@ -42,7 +46,11 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	if ( !ui_voiceMenu.GetBool( ) ) {
 		return;
 	}
-	const idDict *menu = VoiceMenuJK3MP( );
+	if ( siegePicking && idStr::Icmp( args.Argv( 1 ), "move" ) ) {
+		SiegeInputJK3MP( atoi( args.Argv( 2 ) ) );
+		return;
+	}
+	const idDict *menu = siegePicking ? SiegePageJK3MP( ) : VoiceMenuJK3MP( );
 	if ( !menu ) {
 		CloseVoiceJK3MP( );
 		return;

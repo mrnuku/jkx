@@ -31,7 +31,7 @@
 
 // Both releases always send status in team games. Keep the existing JKX
 // overlay enabled by default and let the viewer hide just the teammate rows.
-static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 								  "Show teammates on the classic arena HUD" );
 
 #include "../../gamesys/WorldSound.h"
@@ -299,6 +299,9 @@ void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
 #include "PowerIcons.inl"
 #include "Match.inl"
 #include "Chat.inl"
+#include "Team.inl"
+#include "../../jk3mp/hud/SiegeClock.inl"
+#include "Flags.inl"
 
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
@@ -332,55 +335,35 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const idVec4 cyan( .48f, .9f, 1, 1 );
 	const int	 state = hud.GetStateInt( "oq4_state" );
 	const float	 scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-	Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
 	float stackBottom = 24.f;
+	float		 radarHeight = 0;
+	if ( academy && !local->spectating && !local->wantSpectate && !local->scoreBoardOpen ) {
+		DrawVehicleBracketsJK3MP( view );
+		radarHeight = DrawSiegeRadarJK3MP( view, scale );
+	}
+	// Keep the original timer slot unless scaled radar extends over it.
+	const float timerTop = Max( 175.f, 20.f + 1.1f * radarHeight );
+	if ( DrawSiegeClockJK3MP( *local, timerTop ) ) {
+		radarHeight = timerTop + 18;
+	} else {
+		Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
+	}
 	if ( gameLocal.IsTeamGame( ) ) {
-		const float radarHeight = academy ? DrawSiegeRadarJK3MP( view, scale ) : 0;
-		stackBottom				= 61 + radarHeight;
-		if ( cg_drawTeamOverlay.GetBool( ) && view.team >= 0 && view.team < TEAM_MAX && !view.spectating ) {
-			const int count = Min( 5, hud.GetStateInt( va( "oq4_ts%d_count", view.team ) ) );
-			for ( int i = 0; i < count; i++ ) {
-				const idStr name   = hud.GetStateString( va( "oq4_ts%d_%d_name", view.team, i ) );
-				const int	health = hud.GetStateInt( va( "oq4_ts%d_%d_health", view.team, i ) );
-				const int	armor  = hud.GetStateInt( va( "oq4_ts%d_%d_armor", view.team, i ) );
-				idStr		location = hud.GetStateString( va( "oq4_ts%d_%d_location", view.team, i ) );
-				if ( !location.IsEmpty( ) && location[ 0 ] == '@' &&
-					 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-					location = ServerText( location );
-				}
-				if ( !location.IsEmpty( ) ) {
-					// CG_DrawTeamOverlay caps the location column at 16 in
-					// Outcast and 64 in Academy. Keep UTF-8 glyphs together.
-					const int limit = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 64 : 16;
-					int		  shown = 0;
-					for ( int j = 0; j < location.Length( ); ++j ) {
-						if ( idStr::IsColor( location.c_str( ) + j ) ) {
-							++j;
-						} else if ( ( location[ j ] & 0xc0 ) != 0x80 && ++shown > limit ) {
-							location.CapLength( j );
-							break;
-						}
-					}
-					location.Insert( "   ", 0 );
-				}
-				const int y = 106 + radarHeight + 16 * i;
-				stackBottom = y + 8;
-				Text( va( "%s%s", name.c_str( ), location.c_str( ) ), 436, y, 122, colorWhite, 1, false, true );
-				Text( va( "%3d %3d", health, armor ), 628, y, 68, ColorForHealth( health, armor ), 1, true );
-			}
-		}
+		DrawFlagStatusMP( view );
+		stackBottom = DrawTeamOverlayMP( view, hud, 61 + radarHeight );
 		for ( int i = 0; i < 2; i++ ) {
 			const idVec4 teamColor = RedTeam( i ) ? idVec4( 1, .36f, .25f, 1 ) : cyan;
 			Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + radarHeight + 17 * i, 56, teamColor );
 			if ( gameLocal.IsFlagGameType( ) ) {
 				const int status = hud.GetStateInt( va( "oq4_flag%d_state", i ) );
 				if ( status == 1 ) {
-					Text( hud.GetStateString( va( "oq4_flag%d_carrier", i ) ), 428, 36 + 17 * i, 90, teamColor );
+					Text( hud.GetStateString( va( "oq4_flag%d_carrier", i ) ), 428, 36 + radarHeight + 17 * i, 90,
+						  teamColor );
 				}
 				Text( common->GetLocalizedString( status == 1	? "#str_981201"
 												  : status == 2 ? "#str_981202"
 																: "#str_981200" ),
-					  525, 36 + 17 * i, 90, teamColor );
+					  525, 36 + radarHeight + 17 * i, 90, teamColor );
 			}
 		}
 	} else if ( DrawDuelOpponentMP( view, stackBottom ) ) {

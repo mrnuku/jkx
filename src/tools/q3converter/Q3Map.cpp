@@ -3790,6 +3790,40 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	if ( !WriteSurfaceLights( out, settings, report ) || !WriteSurfaceFlares( out, settings, report ) ) {
 		return false;
 	}
+	// Siege's independently toggled markers have no completion callback.
+	// Keep the authored targetname and use a stable bit in source order.
+	if ( settings.multiplayerArena && settings.academyScene && settings.entities ) {
+		const entityView_t &entities = *settings.entities;
+		int					marker	 = 0;
+		for ( int i = 1; i < entities.Count( ); ++i ) {
+			const entityString_t *type = entities.Find( i, "classname" );
+			if ( !type || !entities.Equal( *type, "info_siege_radaricon" ) ) {
+				continue;
+			}
+			float origin[ 3 ];
+			bool  found;
+			if ( !entities.Find( i, "icon" ) ) {
+				continue;
+			}
+			if ( marker >= 31 || !entities.Vector( i, "origin", origin, found ) || !found ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"siege_target\"\n\"name\" \"q3_radar_" );
+			out.Integer( i );
+			out.Text( "\"\n\"radar_marker\" \"" );
+			out.Integer( ++marker );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", origin );
+			if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+				 !WriteTargetString( out, entities, i, "icon", "radar_icon" ) ||
+				 !WriteTargetString( out, entities, i, "startoff", "startOffRadar" ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "}\n" );
+		}
+	}
 	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;
@@ -3924,6 +3958,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			} else if ( runner.siegeEnd ) {
 				out.Text( "\"end_round\" \"1\"\n" );
 			} else if ( runner.siegeObjective ) {
+				if ( settings.multiplayerArena && settings.academyScene && settings.entities &&
+					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "icon", "radar_icon" ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
 				if ( runner.siegeDecomplete ) {
 					out.Text( "\"decomplete\" \"1\"\n" );
 				}

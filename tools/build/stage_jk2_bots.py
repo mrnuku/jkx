@@ -150,10 +150,15 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
     receipt = ROOT / ".tmp/jkx" / f"{title}-arena-text.json"
     installed = runtime / "jkx"
     digits = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
+    digits.update(f"textures/{title}/classic/{file}" for file in
+                  ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
     sounds = {f"sound/{title}/interface/40mom{i:03}.wav" for i in cues}
     sounds.update((f"sound/{title}/interface/talk.wav", f"sound/{title}_arena.sndshd"))
     if title == "jk3":
+        digits.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
+        digits.update(("textures/jk3/hud/siege/gfx/mp/siegeicons/korriban/gate1_outline_stage.jpg",
+                       "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))
         digits.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
         digits.update(f"textures/jk3/hud/{key}" for key in
                       ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
