@@ -1237,6 +1237,15 @@ idAI::State_Torso_Idle
 ================
 */
 stateResult_t idAI::State_Torso_Idle ( const stateParms_t& parms ) {
+	// PM_Weapon cancels a delayed grenade if the throw was interrupted. Idle
+	// must not replace the windup, or restart it after a real interruption.
+	if ( !gameLocal.isMultiplayer && !aifl.dead && !gameLocal.inCinematic &&
+		 !idStr::Icmp( spawnArgs.GetString( "weapon_charge_attack" ), "thermal" ) &&
+		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) > 0 &&
+		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == animator.GetAnim( "BOTH_ATTACK10" ) ) {
+		return SRESULT_WAIT;
+	}
+
 	// Custom passive idle?
 	if ( combat.tacticalCurrent == AITACTICAL_PASSIVE && passive.animIdlePrefix.Length() ) {
 		PostAnimState ( ANIMCHANNEL_TORSO, "Torso_PassiveIdle", parms.blendFrames );

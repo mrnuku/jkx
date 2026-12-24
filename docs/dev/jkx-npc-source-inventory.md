@@ -5846,3 +5846,7 @@ An Academy SP pilot can leave a moving speeder on death. Preserve the resulting 
 AI_Howler.cpp in Academy requests 4750 ms of howler/sonic. The original 300 ms repeat runs from Tongue01. The existing attack gesture can finish first. Accepted pain, script takeover and death cancel future pulses. The shared Academy bolt clock restores the remaining window on first think. Check reload between pulses and after pain. See c4116d703 and 5be944552.
 
 AI_ImperialProbe::Pain in both campaigns checks a separate registered head. Both retail profiles use playerModel probe with a single GLM. Keep the death explosion from 78989f501 distinct from the dormant head timeout.
+
+## X1 delayed thermal ownership
+
+Both campaign PM_Weapon paths hold BOTH_ATTACK10 and discard the delayed shot if the torso changed. JKX 665d81382 added rifle idle and ready playback. A stormtrooper dispatched through State_PatrolTorso to [the native torso state](../../src/game/ai/AI_States.cpp "idAI::State_Torso_Idle") could replace the active throw on the next tick. Leave the torso alone while the live SP actor still has the queued thermal and that exact clip. Pain, script and weapon changes can still take ownership. Never replay a cancelled throw. See [the weapon binding](jkx-weapon-source-inventory.md#x1-weapon-dispatch) and [the Pit check](jkx-sourcemap-qualification.md#x1-aim-and-release-checks). MP command paths are unchanged.
