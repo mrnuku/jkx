@@ -17,7 +17,14 @@ int jkxMultiplayerPlayer::GrappleUntilMP( ) const {
 }
 
 const char *jkxMultiplayerPlayer::GrapplePoseMP( ) const {
-	return GrappleUntilMP( ) ? grappleClipsMP[ grapplePose ] : NULL;
+	if ( !GrappleUntilMP( ) ) {
+		return NULL;
+	}
+	// Touchdown ends the aerial pose even if the attack still gates input.
+	if ( grapplePose >= 10 && HasWalkableSupport( ) ) {
+		return NULL;
+	}
+	return grappleClipsMP[ grapplePose ];
 }
 
 static void WriteGrappleMP( idBitMsg &msg, int life, int start, int end, int pose ) {

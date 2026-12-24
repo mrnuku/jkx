@@ -8,14 +8,14 @@ enum class droidPain_t {
 	Head
 };
 
-// NPC_Droid_Pain. R2 always keeps its dome. For R5, ALWAYSDIE
+// NPC_Droid_Pain. Campaign R2 and attached arena droids keep their domes. ALWAYSDIE
 // suppresses a head loss without falling through to ordinary spin.
 // The generic pain callback still follows the mechanical reaction.
-constexpr droidPain_t DroidPain( bool demp, bool passed, int health, int flags, bool spinning, bool r2 = false ) {
+constexpr droidPain_t DroidPain( bool demp, bool passed, int health, int flags, bool spinning, bool keepHead = false ) {
 	if ( !demp && !passed ) {
 		return droidPain_t::None;
 	}
-	if ( r2 || ( !demp && health >= 30 ) ) {
+	if ( keepHead || ( !demp && health >= 30 ) ) {
 		return droidPain_t::Spin;
 	}
 	return ( flags & 2 ) || spinning ? droidPain_t::None : droidPain_t::Head;

@@ -97,10 +97,13 @@ inline float GetTimeScaleMod( idActor &actor ) {
 		variant == gameVariant_t::JK2SP && ( ForceClass( actor, "tavion" ) || ForceClass( actor, "desann" ) );
 	const bool leap = variant == gameVariant_t::JK3SP &&
 					  LongLeapAnimation( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+	// MatrixTimeSP owns the camera lifetime, even on a prolonged fall.
+	// PM_GetTimeScaleMod leaves everyone in slow motion during this shot.
 	// Compensate only the gameplay clock. Q4's weapon wheel independently
 	// slows the whole simulation, including the character.
 	return CampaignAnimationRate( variant, PlayerForceTimeScale( *player ), &actor == player,
-								  actor.spawnArgs.GetBool( "script_player_locked" ), boss, leap );
+								  actor.spawnArgs.GetBool( "script_player_locked" ), boss, leap,
+								  player->spawnArgs.FindKey( "matrixStart" ) != NULL );
 }
 
 } // namespace jkx

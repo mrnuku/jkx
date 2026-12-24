@@ -371,7 +371,8 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		const bool demp		= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
 		const bool spinning = spawnArgs.GetBool( "headOff" ) || spawnArgs.GetInt( "roam" ) >= now;
 		switch ( jkx::DroidPain( demp, !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance, health,
-								 spawnArgs.GetInt( "spawnflags" ), spinning ) ) {
+								 spawnArgs.GetInt( "spawnflags" ), spinning,
+								 spawnArgs.GetInt( "vehicleDroidOwner" ) != 0 ) ) {
 			case jkx::droidPain_t::Head:
 				DroidHeadOffJK3MP( );
 				ServerSendInstanceEvent( EVENT_DROID_HEAD_OFF, NULL, false, -1 );
@@ -537,18 +538,18 @@ int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
 }
 
 void jkxNPC::DroidHeadOffJK3MP( ) {
-	spawnArgs.SetBool( "headOff", true );
-	// NPC_SetSurfaceOnOff names the Ghoul2 mesh. HideSurface matches a
-	// material instead, which can also be used by the remaining chassis.
-	if ( !renderEntity.hModel ) {
-		return;
+	HideDroidHead( );
+}
+
+void jkxNPC::ApplyDroidPoseJK3MP( ) {
+	const jointHandle_t skull = animator.GetJointHandle( "cranium" );
+	if ( skull != INVALID_JOINT ) {
+		animator.SetJointAxis( skull, JOINTMOD_LOCAL, idAngles( 0, 0, droidYaw ).ToMat3( ) );
 	}
-	for ( int i = 0; i < 32; ++i ) {
-		const char *surface = renderEntity.hModel->GetHitSurfaceName( i );
-		if ( surface && !idStr::Icmp( surface, "head" ) ) {
-			renderEntity.suppressSurfaceMask |= 1u << i;
-			UpdateVisuals( );
-			break;
+	if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ) ) {
+		const jointHandle_t eye = animator.GetJointHandle( "f_eye" );
+		if ( eye != INVALID_JOINT ) {
+			animator.SetJointAxis( eye, JOINTMOD_LOCAL, droidEye.ToMat3( ) );
 		}
 	}
 }
@@ -662,6 +663,19 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 		spawnArgs.Delete( "saberHolstered" );
 		return true;
 	}
+	if ( event == EVENT_DROID_POSE && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( gameLocal.isClient && jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) &&
+			 jkx::AcceptDroidPoseJK3MP( time, droidPoseTime, msg.GetRemainingReadBits( ),
+										spawnArgs.GetBool( "headOff" ) ) ) {
+			droidPoseTime = time;
+			droidYaw	  = SHORT2ANGLE( msg.ReadUShort( ) );
+			for ( int i = 0; i < 3; ++i ) {
+				droidEye[ i ] = SHORT2ANGLE( msg.ReadUShort( ) );
+			}
+			ApplyDroidPoseJK3MP( );
+		}
+		return true;
+	}
 	if ( event == EVENT_DROID_HEAD_OFF && GetGameTitle( ) == jkx::GAME_JK3 &&
 		 jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
 		DroidHeadOffJK3MP( );
@@ -695,7 +709,12 @@ void jkxNPC::ActorLookJK3MP( ) {
 	// G_G2NPCAngles turns both astromech craniums. R2's independently
 	// randomized f_eye is a separate bone from this target-driven yaw.
 	const bool droid   = jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) );
-	idEntity  *target  = NULL;
+	if ( droid && ( gameLocal.isClient || spawnArgs.GetBool( "headOff" ) ) ) {
+		// The lens and cranium are server bone overrides. Unlike a humanoid
+		// look target their angles remain valid even outside the target PVS.
+		return;
+	}
+	idEntity *target = NULL;
 	if ( gameLocal.isServer ) {
 		// Check after this command's enemy acquisition, before publishing
 		// the target. An expired or competing greeting yields immediately.
@@ -735,19 +754,12 @@ void jkxNPC::ActorLookJK3MP( ) {
 	if ( !droid && !humanoid ) {
 		target = NULL;
 	}
-	if ( gameLocal.isServer ) {
-		// Send the chosen target, not a stream of bone matrices. Refresh
-		// while looking so late entrants can resume a persistent gaze.
+	if ( gameLocal.isServer && !droid ) {
 		const int next = target ? gameLocal.GetSpawnId( target ) : 0;
 		if ( jkx::SendDroidLookJK3MP( actorLookSpawn, next, now - actorLookMessage ) ) {
 			actorLookSpawn	 = next;
 			actorLookMessage = now;
-			byte	 buffer[ 4 ];
-			idBitMsg msg;
-			msg.Init( buffer, sizeof( buffer ) );
-			msg.BeginWriting( );
-			msg.WriteLong( next );
-			ServerSendInstanceEvent( EVENT_DROID_LOOK, &msg, false, -1 );
+			SendActorLookJK3MP( -1 );
 		}
 	}
 	if ( !droid ) {
@@ -806,13 +818,14 @@ void jkxNPC::ActorLookJK3MP( ) {
 	}
 	const bool smoothing = visible && actorLookUntil > now;
 	actorHeadYaw		 = jkx::DroidHeadYawJK3MP( actorHeadYaw, idMath::AngleNormalize180( desired ), smoothing );
-	if ( smoothing ) {
-		// R5 has yaw only. As in the player pose, G2's POSITIVE_X,
-		// NEGATIVE_Y, NEGATIVE_Z puts yaw on the local roll axis.
-		animator.SetJointAxis( joint, JOINTMOD_LOCAL, idAngles( 0, 0, actorHeadYaw - move.current_yaw ).ToMat3( ) );
-	} else if ( actorLookUntil ) {
+	const float yaw		 = smoothing ? actorHeadYaw - move.current_yaw : 0.0f;
+	if ( !smoothing ) {
 		actorLookUntil = 0;
-		animator.ClearJoint( joint );
+	}
+	if ( ANGLE2SHORT( droidYaw ) != ANGLE2SHORT( yaw ) ) {
+		droidYaw = yaw;
+		ApplyDroidPoseJK3MP( );
+		SendDroidPoseJK3MP( -1 );
 	}
 }
 
@@ -970,6 +983,12 @@ void jkxNPC::ThinkJK3MP( ) {
 		const bool waiting	  = WaitingForOrder( ) && !( classFirst && ForcedMarch( ) && !CinematicOrder( ) );
 		const jkx::droidOrder_t droid =
 			waiting || role != jkx::specialistMP_t::Droid ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
+		if ( jkx::DroidEyeMoves( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ),
+								 droid == jkx::droidOrder_t::Patrol, droid == jkx::droidOrder_t::Run ) &&
+			 jkx::TimerDone( spawnArgs, "eyeDelay", gameLocal.time ) ) {
+			MoveDroidEye( );
+			SendDroidPoseJK3MP( -1 );
+		}
 		if ( droid == jkx::droidOrder_t::Headless || droid == jkx::droidOrder_t::Spin ||
 			 droid == jkx::droidOrder_t::Patrol ) {
 			jkx::DroidTurnJK3MP( animator, idMath::AngleDelta( move.current_yaw, move.ideal_yaw ) );

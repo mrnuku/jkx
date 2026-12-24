@@ -947,8 +947,8 @@ private:
 	int					   poseFrame = -1;
 	idAngles			   lastHeadAngles{ 0, 0, 0 };
 	jkx::torsoPitchJK2MP_t torsoPitch;
-	jkxMultiplayerPlayer *FindLookTargetJK3( );
-	jkxMultiplayerPlayer *LookTargetJK3( ) const;
+	idActor *FindLookTargetJK3( );
+	idActor *LookTargetJK3( ) const;
 	void UpdateLookTargetJK3( bool aim );
 	void WriteLookTargetJK3( idBitMsg &msg ) const;
 

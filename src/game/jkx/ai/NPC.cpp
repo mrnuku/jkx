@@ -36,6 +36,8 @@
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
 #include "DroidDeath.h"
+#include "DroidPose.h"
+#include "../gamesys/ActorPose.h"
 #include "Capture.h"
 #include "Mark.h"
 #include "MarkPolicy.h"
@@ -1755,6 +1757,11 @@ void jkxNPC::BSEmplaced( ) {
 void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 	idAI::ThinkMatchPaused( deltaMsec );
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		mpMatchShiftOptionalDeadline( actorLookUntil, deltaMsec );
+		mpMatchShiftOptionalDeadline( actorLookStep, deltaMsec );
+		if ( actorLookMessage >= 0 ) {
+			mpMatchShiftTimeOrigin( actorLookMessage, deltaMsec );
+		}
 		jediFlightJK3MP.ShiftFlightTime( deltaMsec );
 		if ( jediFlightJK3MP.rank ) {
 			mpMatchShiftTimeOrigin( jediFlightSyncTime, deltaMsec );
@@ -3043,6 +3050,72 @@ void jkxNPC::PlayCombatVoice( const char *cue ) {
 	}
 }
 
+void jkxNPC::HideDroidHead( ) {
+	spawnArgs.SetBool( "headOff", true );
+	if ( !renderEntity.hModel ) {
+		return;
+	}
+	// G2 TURN_OFF also stops traversal into head_eye. The flattened MD5
+	// surfaces share a material with the torso, so mask by source name.
+	for ( int i = 0; i < 32; ++i ) {
+		const char *surface = renderEntity.hModel->GetHitSurfaceName( i );
+		if ( surface && ( !idStr::Icmp( surface, "head" ) || !idStr::Icmp( surface, "head_eye" ) ) ) {
+			renderEntity.suppressSurfaceMask |= 1u << i;
+		}
+	}
+	UpdateVisuals( );
+}
+
+void jkxNPC::MoveDroidEye( ) {
+	const jointHandle_t eye = animator.GetJointHandle( "f_eye" );
+	if ( eye == INVALID_JOINT ) {
+		return;
+	}
+	// R2D2_PartsMove accumulates the first component only. Map POSTMULT
+	// POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z onto the converted local joint.
+	const float pitch = spawnArgs.GetFloat( "eyePitch" ) + DecisionDelay( -20, 20 );
+	const float yaw	  = DecisionDelay( -20, 20 );
+	const float roll  = DecisionDelay( -20, 20 );
+	droidEye.Set( pitch, roll, yaw );
+	animator.SetJointAxis( eye, JOINTMOD_LOCAL, droidEye.ToMat3( ) );
+	spawnArgs.SetFloat( "eyePitch", pitch );
+	spawnArgs.SetInt( "eyeDelay", gameLocal.time + DecisionDelay( 100, 1000 ) );
+}
+
+void jkxNPC::DroidLookSP( jointHandle_t skull ) {
+	const int	 now	  = gameLocal.time;
+	const float	 facing	  = viewAxis[ 0 ].ToYaw( );
+	const idVec3 velocity = physicsObj.GetLinearVelocity( );
+	const bool	 moving	  = physicsObj.HasGroundContacts( ) && ( velocity.x || velocity.y );
+	const float	 prior =
+		spawnArgs.FindKey( "droidLegYaw" ) ? idMath::AngleDelta( spawnArgs.GetFloat( "droidLegYaw" ), facing ) : 0;
+	const float swing = jkx::LegTurnSP( prior, moving ? idMath::AngleDelta( velocity.ToYaw( ), facing ) : 0, moving,
+										( velocity * viewAxis[ 0 ] ) < 0, 1 );
+	const float legs  = idMath::AngleNormalize180( facing + swing );
+	spawnArgs.SetFloat( "droidLegYaw", legs );
+	const jointHandle_t root = animator.GetJointHandle( "model_root" );
+	if ( root != INVALID_JOINT ) {
+		animator.SetJointAxis( root, JOINTMOD_WORLD, idAngles( 0, swing, 0 ).ToMat3( ) );
+	}
+
+	// CG_CheckLookTarget first makes the gaze relative to the eyes.
+	// CG_G2PlayerAngles separately subtracts the leg yaw before the
+	// debounce lerp and once more to counter the rotating chassis.
+	idEntity *target  = lookTarget.GetEntity( );
+	float	  desired = facing;
+	if ( target ) {
+		const idVec3 point = target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->GetEyePosition( )
+															 : target->GetPhysics( )->GetOrigin( );
+		desired			   = idMath::AngleDelta( ( point - GetEyePosition( ) ).ToYaw( ), facing );
+		spawnArgs.SetInt( "droidLookUntil", now + 1000 );
+	}
+	const bool	smoothing = spawnArgs.GetInt( "droidLookUntil" ) > now;
+	const float head	  = jkx::DroidHeadYawSP( spawnArgs.GetFloat( "droidLookYaw" ),
+												 smoothing ? idMath::AngleDelta( desired, legs ) : desired, smoothing );
+	spawnArgs.SetFloat( "droidLookYaw", head );
+	animator.SetJointAxis( skull, JOINTMOD_LOCAL, idAngles( 0, 0, head - legs ).ToMat3( ) );
+}
+
 void jkxNPC::UpdateFace( ) {
 	const bool dead = aifl.dead || health <= 0;
 	UpdateHeadAnimation( dead );
@@ -3052,6 +3125,12 @@ void jkxNPC::UpdateFace( ) {
 	// A speaking humanoid retains its ordinary gaze. Do not write to the
 	// torso or replace scripted full-body playback to produce the nod.
 	const jointHandle_t joint = animator.GetJointHandle( "cranium" );
+	const char		   *kind  = spawnArgs.GetString( "npc_class" );
+	if ( !dead && joint != INVALID_JOINT && !spawnArgs.GetBool( "headOff" ) &&
+		 ( !idStr::Icmp( kind, "r2d2" ) || !idStr::Icmp( kind, "r5d2" ) || !idStr::Icmp( kind, "probe" ) ) ) {
+		DroidLookSP( joint );
+		return;
+	}
 	if ( joint == INVALID_JOINT || animator.GetJointHandle( "cervical" ) == INVALID_JOINT ) {
 		return;
 	}

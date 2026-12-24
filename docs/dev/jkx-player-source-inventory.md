@@ -2472,3 +2472,10 @@ Both arena players now reject a pending impulse or scoped charge from another na
 ### V9 exceptional flight
 
 Arena forced turns own the occupied fighter command and pilot facing. Check restored steering after the travel deadline at V10. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).
+
+## X4 actor poses
+
+- **Campaign clocks.** Raven 85f5846 and d71d53e8 PM_GetTimeScaleMod leave actors on simulation time during Matrix shots. The camera lifetime added after 73816182f and bdbd27ab9 supplies the missing gate, including a start at zero and extended falls. Speed compensation resumes on new animation requests after expiry. Retain Outcast's unlocked player and boss rules and Academy's wider actor set and long-leap exception. OpenJK expands the earlier Outcast policy.
+- **Arena holds.** S4 (62a302064) already routes melee and staff aerial attacks through contact. Academy PM_CrashLand selects the matching Force landing for front, back, right and left from the playing legs. Take both channels only for a matching upper kick. Ground support releases the pose without clearing the combat cooldown. Check independent torso, short drops and interrupted attacks.
+- **Academy arena binding.** CG_G2AnimEntModelLoad has a live counterpart. ExportArenaNPC binds the selected rig before idAI::SpawnNetworkReplica and jkxNPC::ReadFromSnapshot restores the channels. Check a Reborn entering visibility after spawn. Player rig selection remains independent.
+- **Academy arena animation and look.** G_BreakArm and G_UpdateClientAnims feed the existing limb damage and death path from 2525f4f4b. Play pain and fall feedback only on the original injury. Apply pending death before cutting and evaluate that frame before reading cut joints. Frozen matches shift injury, pose and gaze clocks. Check lethal same-frame attacks and rejoin without duplicate pain. Compare active players and NPCs using the gaze and droid paths in the presentation and NPC inventories. No new player snapshot fields.

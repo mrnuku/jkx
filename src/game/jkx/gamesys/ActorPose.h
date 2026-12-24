@@ -26,6 +26,10 @@ constexpr float LegTurnSP( float previous, float movement, bool moving, bool bac
 	return next < -60.0f ? -60.0f : next > 60.0f ? 60.0f : next;
 }
 
+constexpr bool PelvisCompensationSP( bool academy, int compensation ) {
+	return academy && compensation > 2;
+}
+
 constexpr bool CorrectMotionSP( int compensation, bool split, bool flipping, bool legsSpin, bool torsoSpin ) {
 	return compensation != 0 && split && !flipping && !legsSpin && !torsoSpin;
 }

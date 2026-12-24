@@ -76,11 +76,19 @@ void jkxNPC::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 }
 
 void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
-	if ( GetGameTitle( ) != jkx::GAME_JK3 || !spawnArgs.GetBool( "headOff" ) ||
-		 !jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 ) {
 		return;
 	}
-	ReplayActorEventJK3MP( clientNum, EVENT_DROID_HEAD_OFF );
+	if ( jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
+		if ( spawnArgs.GetBool( "headOff" ) ) {
+			ReplayActorEventJK3MP( clientNum, EVENT_DROID_HEAD_OFF );
+		} else {
+			SendDroidPoseJK3MP( clientNum );
+		}
+	} else if ( actorLookMessage >= 0 ) {
+		// Also replay a cleared target when the actor returns to the PVS.
+		SendActorLookJK3MP( clientNum );
+	}
 }
 
 void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
@@ -118,6 +126,35 @@ static void ReplayNPCEventJK3MP( const jkxNPC &actor, int clientNum, int event, 
 		msg.WriteData( payload->GetData( ), payload->GetSize( ) );
 	}
 	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
+void jkxNPC::SendActorLookJK3MP( int clientNum ) const {
+	byte	 buffer[ 4 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( actorLookSpawn );
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( EVENT_DROID_LOOK, &msg, false, -1 );
+	} else {
+		ReplayNPCEventJK3MP( *this, clientNum, EVENT_DROID_LOOK, &msg );
+	}
+}
+
+void jkxNPC::SendDroidPoseJK3MP( int clientNum ) const {
+	byte	 buffer[ 8 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteUShort( ANGLE2SHORT( droidYaw ) );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteUShort( ANGLE2SHORT( droidEye[ i ] ) );
+	}
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( EVENT_DROID_POSE, &msg, false, -1 );
+	} else {
+		ReplayNPCEventJK3MP( *this, clientNum, EVENT_DROID_POSE, &msg );
+	}
 }
 
 void jkxNPC::SendBodyPowerJK3MP( int clientNum ) const {

@@ -263,6 +263,9 @@ void idEntity::Event_SetScriptAngles( const idVec3 &angles ) {
 
 static void RelocateScriptOwner( idEntity &owner, const idVec3 &position ) {
 	jkx::ResetActorHistorySP( owner );
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && owner.IsType( idPlayer::Type ) ) {
+		static_cast<idPlayer &>( owner ).ResetCampaignPoseSP( );
+	}
 	if ( owner.IsType( idActor::Type ) ) {
 		jkxSaberMoveController::Discontinuity( static_cast<idActor &>( owner ) );
 		if ( gameLocal.isMultiplayer && owner.IsType( idPlayer::Type ) ) {
