@@ -1467,7 +1467,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Retail source title for shared asset steps")
-    parser.add_argument("step", choices=("thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("hud-layout", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1718,12 +1718,13 @@ def main():
         publish_campaign(base, run, "moves", "jk3-moves.json")
         if args.step == "moves":
             return
-    if args.step in ("hud", "presentation", "hud-holdables"):
+    if args.step in ("hud-layout", "hud", "presentation", "hud-holdables"):
         from stage_jk2_bots import publish_arena_text
         publish_arena_text(args.title, base, args.q4.resolve(strict=True), RUNTIME, PROFILE,
-                           ROOT / ".tmp/jkx/runtime-cache")
-        task = "jk2-hud-holdables" if args.title == "jk2" else "hud-holdables"
-        publish_campaign(base, run, task, f"{args.title}-hud-holdables.json")
+                           ROOT / ".tmp/jkx/runtime-cache", refresh=args.step == "hud-layout")
+        if args.step != "hud-layout":
+            task = "jk2-hud-holdables" if args.title == "jk2" else "hud-holdables"
+            publish_campaign(base, run, task, f"{args.title}-hud-holdables.json")
         if args.step == "hud-holdables":
             return
         from academy_hud import publish as publish_hud

@@ -7,8 +7,11 @@ import re
 def publish(base, run, profile, runtime, receipt, promote):
     outputs = ["def/jk3_classic.def", "sound/jk3_classic.sndshd"]
     outputs.extend(f"strings/{lang}_jk3_classic.lang" for lang in ("english", "french", "german", "spanish"))
-    outputs.extend(("def/jk3_credits.def", "sound/jk3_credits.sndshd", "materials/jk3/items.mtr"))
-    outputs.extend(f"strings/{lang}_jk3_results.lang" for lang in ("english", "french", "german", "spanish"))
+    results = ["def/jk3_credits.def", "sound/jk3_credits.sndshd", "materials/jk3/items.mtr"]
+    results.extend(f"strings/{lang}_jk3_results.lang" for lang in ("english", "french", "german", "spanish"))
+    outputs.extend(results)
+    border = "materials/jk3/view_border.mtr"
+    outputs.append(border)
     installed = runtime / "jkx"
     scratch = profile / "jkx"
     previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
@@ -19,6 +22,17 @@ def publish(base, run, profile, runtime, receipt, promote):
     targeting = "materials/jk3/targeting.mtr"
     portraits = "materials/jk3/portraits.mtr"
     cues = "sound/jk3_targeting.sndshd"
+    # Older stages recorded these native exports separately. Adopt only
+    # declarations from this batch, retaining the current receipt on refresh.
+    for stem, declarations in (("jk3-targeting", (targeting, cues)),
+                               ("jk3-portraits", (portraits, "def/jk3mp_portraits.def")),
+                               ("jk3-h18", results)):
+        legacy = receipt.with_name(stem + ".json")
+        if legacy.is_file():
+            digests = json.loads(legacy.read_text(encoding="utf-8"))
+            for key in declarations:
+                if key in digests and (installed / key).exists():
+                    previous.setdefault(key, digests[key])
     for key in [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *selector]:
         path = installed / key
         if path.is_symlink() or (path.exists() and sha256(path.read_bytes()).hexdigest() != previous.get(key)):
@@ -48,7 +62,7 @@ def publish(base, run, profile, runtime, receipt, promote):
     if len(paths) < 70:
         raise ValueError("Incomplete HUD dependency list")
     keys = [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *audio, *selector]
-    for sheet in (targeting, portraits):
+    for sheet in (targeting, portraits, border):
         paths.extend(re.findall(r"^map (textures/\S+)", (scratch / sheet).read_text(), re.M))
     paths.extend(re.findall(r"^sound/jk3/\w+/\w+\.wav$", (scratch / cues).read_text(), re.M))
     paths.extend(re.findall(r"^map (textures/\S+)", (scratch / "materials/jk3/items.mtr").read_text(), re.M))
