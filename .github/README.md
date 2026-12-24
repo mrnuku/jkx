@@ -63,7 +63,7 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 | Player | 🟢 78.5% | 🟢 93.1% | 🟢 74.7% | 🟢 93.1% | 🟢 91.4% | 🟢 89.3% | 🟢 75.5% |
 | Combat | 🟢 86.7% | 🟢 95.2% | 🟢 89.5% | 🟢 95.2% | 🟢 89.5% | 🟢 95.8% | 🟢 95.5% |
 | World entities | 🟢 85.5% | 🟢 89.3% | 🟢 87.1% | 🟢 95.0% | 🟢 92.9% | 🟢 87.1% | 🟢 82.2% |
-| Presentation | 🔴 3.7% | 🔴 10.4% | 🔴 4.7% | 🔴 11.6% | 🔴 7.5% | 🔴 11.2% | 🔴 4.7% |
+| Presentation | 🔴 16.8% | 🟠 25.7% | 🔴 19.5% | 🟠 29.5% | 🟠 22.8% | 🟠 25.8% | 🟠 21.6% |
 | Game systems | 🟢 78.6% | 🟢 96.3% | 🟢 73.3% | 🟢 96.3% | 🟢 80.0% | 🟢 96.3% | 🟢 73.7% |
 | NPCs | 🟢 66.7% | 🟢 75.7% | 🟢 66.7% | 🟢 78.0% | 🟢 100.0% | 🟢 70.7% | 🟠 27.6% |
 | Jedi AI | 🔴 0.0% | 🟢 63.0% | 🟢 100.0% | 🟢 93.5% | 🟢 100.0% | 🟢 61.4% | 🟠 34.8% |
@@ -75,9 +75,9 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 | Game modes | 🔴 0.0% | 🟡 50.0% | 🟢 75.0% | 🟡 50.0% | 🟢 83.7% | 🟡 50.0% | 🟢 81.5% |
 | Bots | — | — | 🟢 100.0% | — | 🟢 100.0% | — | 🟢 97.7% |
 | Vehicles | — | 🟢 85.7% | — | 🟢 85.7% | 🔴 0.0% | 🟡 57.5% | 🟡 44.4% |
-| **Overall** | **60.2%** | **70.8%** | **63.1%** | **74.0%** | **67.2%** | **70.2%** | **56.0%** |
+| **Overall** | **64.2%** | **73.7%** | **67.3%** | **77.3%** | **71.7%** | **72.6%** | **59.3%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 9,224 mapped targets. Of these, 1,412 are shared across all four variants, 2,207 only by the two campaigns and 1,680 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 9,958 mapped targets. Of these, 1,661 are shared across all four variants, 2,298 only by the two campaigns and 1,841 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
