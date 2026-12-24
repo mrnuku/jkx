@@ -230,6 +230,24 @@ class PackagingTests(unittest.TestCase):
                 self.native.with_name("jkx.pk4").write_bytes(pack.read_bytes())
                 self.reject_before_native_load(message)
 
+    def test_missing_retail_supplements_and_rank_labels(self):
+        pack = self.module.with_name("jkx.pk4")
+        with ZipFile(pack) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        for language, key in (("spanish", "90000566"), ("german", "90000567"),
+                              ("french", "90067028"), ("hungarian", "91205138"),
+                              ("japanese", "90000565")):
+            with self.subTest(language=language, key=key):
+                path = f"strings/{language}_jkx.lang"
+                marker = f'"#str_{key}"'.encode()
+                with ZipFile(pack, "w") as archive:
+                    for name, data in members.items():
+                        if name == path:
+                            data = b"".join(line for line in data.splitlines(True) if marker not in line)
+                        archive.writestr(name, data)
+                self.native.with_name("jkx.pk4").write_bytes(pack.read_bytes())
+                self.reject_before_native_load(f"missing .*{key}")
+
     def test_missing_module_cannot_fall_back_to_base(self):
         base = self.build / "baseoq4" / self.module.name
         base.parent.mkdir()
