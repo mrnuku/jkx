@@ -33,7 +33,11 @@ def check_languages(game):
             member = f"fonts/{language}/lowpixel.ttf"
             if package.read(member) != (content / member).read_bytes():
                 raise ValueError(f"Stale packaged font {member}")
+        # ExportForceLabels reads four retail languages from each MP roster.
+        arena = {f"#str_{base + i}" for base in (90066000, 91200200) for i in range(26)}
+        retail = {"english", "french", "german", "spanish"}
         for language in languages:
+            required = expected | arena if language in retail else expected
             found = {}
             for path in (content / "strings").glob(f"{language}_*.lang"):
                 name = path.relative_to(content).as_posix()
@@ -48,13 +52,14 @@ def check_languages(game):
                 tables[name] = path.read_bytes()
             for name, raw in tables.items():
                 # The original Outcast string packages are Western Windows text.
-                legacy = name.endswith(("_jk2mp_server.lang", "_datapad.lang", "_jkx_objectives.lang", "_kejim_post_captions.lang",
+                legacy = name.endswith(("_jk2mp_server.lang", "_jk2_force.lang", "_datapad.lang",
+                                        "_jkx_objectives.lang", "_kejim_post_captions.lang",
                                         "_kejim_base_captions.lang"))
-                if name.endswith("_jk2_results.lang") and language in {"english", "french", "german", "spanish"}:
+                if name.endswith("_jk2_results.lang") and language in retail:
                     legacy = True
                 table = raw.decode("cp1252" if legacy else "utf8")
                 for key, text in re.findall(r'^\s*"(#str_\d+)"[ \t]+(".*")', table, re.M):
-                    if key not in expected:
+                    if key not in required:
                         continue
                     if key in found:
                         raise ValueError(f"{key} in both {found[key]} and {name}")
@@ -71,9 +76,10 @@ def check_languages(game):
                         if len(lines) != count or not all(line.strip() for line in lines):
                             raise ValueError(f"Invalid inventory layout for {key} in {name}")
                     found[key] = name
-            if expected - found.keys():
-                raise ValueError(f"{language} missing {sorted(expected - found.keys())}")
+            if required - found.keys():
+                raise ValueError(f"{language} missing {sorted(required - found.keys())}")
     print(len(languages), "languages x", len(expected), "Classic and objective keys without fallback")
+    print(len(retail), "retail languages x", len(arena), "arena Force labels")
 
 
 def check_teams(batch, title, defs):
