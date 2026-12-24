@@ -3,6 +3,7 @@
 #include "Datapad.h"
 #include "Moves.h"
 #include "MenuFocus.h"
+#include "MenuSound.h"
 idStr Game_RetainedObjectiveShot( const char *shot );
 
 // Feed the visible part of the Outcast datapad from the same inventory used by saves.
@@ -73,6 +74,9 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 		index = entering || gui.GetStateBool( "moves_reset" ) ? -1 : ( index < 0 ? count - 1 : index % count );
 		gui.SetStateBool( "moves_reset", false );
 		gui.SetStateInt( "moves_category", category );
+		if ( index < 0 ) {
+			gui.SetStateInt( "moves_last_click", -1 );
+		}
 		gui.SetStateInt( "datapad_index", index );
 		gui.SetStateString( "moves_type", DatapadText( *moves, "MOVE_TYPES" ) );
 		gui.SetStateString( "moves_name", DatapadText( *moves, jkx::MoveCategoryTitle( category ) ) );
@@ -248,10 +252,16 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	idUserInterface &gui = *player.objectiveSystem;
 	const int x = idMath::ClampInt( 0, 639, gui.GetStateInt( "datapad_x", "320" ) + short( cmd.mx - previous.mx ) );
 	const int y = idMath::ClampInt( 0, 479, gui.GetStateInt( "datapad_y", "380" ) + short( cmd.my - previous.my ) );
+	const int		 oldX = gui.GetStateInt( "datapad_x", "320" );
+	const int		 oldY = gui.GetStateInt( "datapad_y", "380" );
 	gui.SetStateInt( "datapad_x", x );
 	gui.SetStateInt( "datapad_y", y );
 	const bool academy	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	const int  page		= gui.GetStateInt( "datapad_page" );
+	const int  control	= jkx::DatapadControlSP( academy, page, x, y );
+	if ( control != jkx::PAD_NONE && control != jkx::DatapadControlSP( academy, page, oldX, oldY ) ) {
+		jkx::MenuFocusSoundSP( player, academy );
+	}
 	int		   selected = page;
 	int		   delta	= 0;
 	if ( cmd.rightmove && !gui.GetStateBool( "datapad_strafing" ) ) {
@@ -265,20 +275,26 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	if ( academy && page == 2 && selected == page && !delta ) {
 		const int category = gui.GetStateInt( "moves_category" );
 		const int row	   = ( y - 130 ) / 16;
-		if ( ( cmd.upmove && !gui.GetStateBool( "moves_switch" ) ) ||
-			 ( click && x >= 25 && x < 280 && y >= 69 && y < 98 ) ) {
+		if ( ( cmd.upmove && !gui.GetStateBool( "moves_switch" ) ) || ( click && control == jkx::PAD_CATEGORY ) ) {
 			const int step = cmd.upmove < 0 ? jkx::MOVE_CATEGORY_COUNT - 1 : 1;
 			gui.SetStateInt( "moves_category", ( category + step ) % jkx::MOVE_CATEGORY_COUNT );
 			gui.SetStateBool( "moves_reset", true );
 			UpdateDatapadSelection( player, page, 0 );
-			player.StartSoundShader( declManager->FindSound( "jk3/moves_button" ), SND_CHANNEL_ITEM, 0, false, NULL );
-		} else if ( click && x >= 25 && x < 278 && y >= 130 && row < jkx::MoveCount( category ) ) {
+			DatapadCue( player, true, false );
+		} else if ( click && control == jkx::PAD_LIST && row < jkx::MoveCount( category ) ) {
+			const int now = gameLocal.realClientTime;
+			if ( jkx::MovesDoubleClickJK3SP( now, gui.GetStateInt( "moves_last_click", "-1" ) ) ) {
+				DatapadCue( player, true, false );
+			}
+			gui.SetStateInt( "moves_last_click", now );
 			UpdateDatapadSelection( player, page, row );
 		}
 	}
 	if ( click ) {
 		if ( academy ? ClickJK3( x, y, selected, delta ) : ClickJK2( x, y, selected, delta ) ) {
-			MenuKey( player, 0, 0, false, true );
+			// Resume plays the button action. Only onESC uses the cancel cue.
+			DatapadCue( player, academy, false );
+			player.ToggleObjectives( );
 			return;
 		}
 	}

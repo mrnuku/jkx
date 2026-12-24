@@ -1,4 +1,5 @@
 #pragma once
+#include "../hud/MenuTransition.h"
 
 namespace jkx {
 // ui/jamp/ingame_saber.menu. List scroll position and selected hilt are
@@ -55,6 +56,7 @@ constexpr bool SaberOutsideMP( int x, int y ) {
 }
 
 struct saberMenu_t {
+	mutable saberTransition_t motion{ true };
 	void Open( );
 	void Cycle( int row, int direction );
 	bool Select( int row, int index );

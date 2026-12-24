@@ -12,6 +12,7 @@
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/mp/hud/ClassicHud.h"
+#include "jkx/mp/Communications.h"
 #include "jkx/mp/hud/Disconnect.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/ArenaRelic.h"
@@ -25202,6 +25203,11 @@ bool idMultiplayerGame::Draw( int clientNum ) {
 		}
 #endif
 		DrawScoreBoard( player );
+	}
+
+	// Input belongs to the local client even when a followed actor has no HUD.
+	if ( gameLocal.GetLocalPlayer( ) && !jkxClassicMatchHud::DrawForceMenu( ) ) {
+		jkx::DrawCommunicationsMP( );
 	}
 
 	// Last, so it covers the scoreboard and the stat summary as well as the world.

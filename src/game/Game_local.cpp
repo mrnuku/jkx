@@ -7299,11 +7299,7 @@ escReply_t idGameLocal::HandleESC( idUserInterface **gui ) {
 		return ESC_IGNORE;
 	}
 	if ( jkx::CurrentForceMenuMP( ) ) {
-		if ( isMultiplayer ) {
-			jkx::CloseForceMenuMP( );
-		} else {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu escape" );
-		}
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu escape" );
 		return ESC_IGNORE;
 	}
 	if ( isMultiplayer ) {

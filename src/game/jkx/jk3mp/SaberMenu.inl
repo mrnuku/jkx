@@ -47,7 +47,7 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 	const bool move		 = !idStr::Icmp( action, "move" );
 	const bool wheelUp	 = !idStr::Icmp( action, "wheelup" );
 	const bool wheelDown = !idStr::Icmp( action, "wheeldown" );
-	bool	   cancel	 = args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" );
+	bool	   cancel	 = args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) || !idStr::Icmp( action, "escape" );
 	bool	   selected	 = false;
 	if ( move || click || secondary || wheelUp || wheelDown ) {
 		if ( move ) {
@@ -95,8 +95,6 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 				if ( !selected ) {
 					return;
 				}
-			} else if ( secondary ) {
-				return;
 			}
 		}
 	} else {
@@ -104,7 +102,8 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 		saberDraft.dragging = 0;
 	}
 	const bool enter = !idStr::Icmp( action, "enter" );
-	const bool apply = !cancel && ( !idStr::Icmp( action, "commit" ) || ( ( enter || click ) && saberRow == 5 ) );
+	const bool apply =
+		!cancel && ( !idStr::Icmp( action, "commit" ) || ( ( enter || click || secondary ) && saberRow == 5 ) );
 	if ( apply || cancel ) {
 		if ( apply && !saberDraft.Apply( ) ) {
 			saberRejected = true;
@@ -130,7 +129,6 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 	if ( selected ) {
 		saberRejected	= false;
 		const char *cue = saberRow == 0 ? "choose_saber" : saberRow <= 2 ? "choose_hilt" : "choose_blade";
-		player->StartSoundShader( declManager->FindSound( va( "jk3/saber_menu/%s", cue ) ), SND_CHANNEL_ITEM, 0, false,
-								  NULL );
+		soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, va( "jk3/saber_menu/%s", cue ) );
 	}
 }

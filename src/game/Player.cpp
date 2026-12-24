@@ -76,6 +76,7 @@
 #include "jkx/mp/hud/HudState.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Communications.h"
+#include "jkx/mp/ForceMenu.h"
 #include "jkx/sp/hud/Datapad.h"
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/sp/script/ObjectiveState.h"
@@ -6772,7 +6773,7 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		}
 		if ( _mphud ) {
 			gameLocal.mpGame.UpdateHud( _mphud );
-			if ( !jkxClassicMatchHud::DrawForceMenu( ) ) {
+			if ( !jkx::CurrentForceMenuMP( ) ) {
 				if ( jkxClassicHud::MultiplayerActive( ) ) {
 					jkxClassicMatchHud::DrawMatch( *this, *_mphud );
 				} else {
@@ -6796,7 +6797,6 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		// The local player's quick-chat wheel, also while following another player.
 		if ( gameLocal.GetLocalPlayer() ) {
 			gameLocal.GetLocalPlayer()->DrawQuickChat();
-			jkx::DrawCommunicationsMP( );
 		}
 	}
 }

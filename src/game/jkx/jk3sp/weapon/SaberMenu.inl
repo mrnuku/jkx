@@ -3,6 +3,7 @@
 #include "SaberReward.h"
 #include "../script/Campaign.h"
 #include "../../sp/hud/MenuFocus.h"
+#include "../../sp/hud/MenuSound.h"
 static jkx::campaignSaberMenu_t campaignDraft;
 static bool						editingCampaignSabers;
 
@@ -68,8 +69,12 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			campaignDraft.option = -1;
 			return;
 		}
+		const int option = jkx::SaberButtonJK3( row, campaignDraft.pointerX, campaignDraft.pointerY );
+		if ( motion && ( row != campaignDraft.row || option != campaignDraft.option ) ) {
+			jkx::MenuFocusSoundSP( player, true );
+		}
 		campaignDraft.row	 = row;
-		campaignDraft.option = jkx::SaberButtonJK3( row, campaignDraft.pointerX, campaignDraft.pointerY );
+		campaignDraft.option = option;
 		// OpenJK extends Item_Multi_HandleKey to scroll the hovered control.
 		// Scrolling over Continue or an icon must never commit a selection.
 		if ( motion || ( wheel && !jkx::SaberWheelJK3( row ) ) ) {
@@ -80,11 +85,13 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	}
 	if ( styleOnly &&
 		 ( !idStr::Icmp( action, "tab" ) || !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) ) ) {
+		jkx::MenuFocusSoundSP( player, true );
 		campaignDraft.row	 = campaignDraft.row == 5 ? 6 : 5;
 		campaignDraft.option = 0;
 		return;
 	}
 	if ( !idStr::Icmp( action, "tab" ) ) {
+		jkx::MenuFocusSoundSP( player, true );
 		campaignDraft.option = jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade,
 												 campaignDraft.type, campaignDraft.alternate );
 		return;
@@ -133,6 +140,7 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		}
 	} else if ( !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "up" ) ) {
 		const int step = !idStr::Icmp( action, "down" ) ? 1 : 6;
+		jkx::MenuFocusSoundSP( player, true );
 		int		 &row  = campaignDraft.row;
 		do {
 			row = ( row + step ) % 7;

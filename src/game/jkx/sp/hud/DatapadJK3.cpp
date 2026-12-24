@@ -1,31 +1,13 @@
 #include "../../../Game_local.h"
 #include "Datapad.h"
+#include "MenuFocus.h"
 
 #include "Moves.h"
 #include "../../weapon/SaberPreview.h"
 
 // Academy ui/datapad*.menu uses the Outcast inventory slot for Moves.
 bool jkxDatapad::ClickJK3( int x, int y, int &selected, int &delta ) {
-	if ( y >= 420 && y < 445 ) {
-		if ( x >= 20 && x < 140 ) {
-			selected = 0;
-		} else if ( x >= 140 && x < 260 ) {
-			selected = 1;
-		} else if ( x >= 260 && x < 380 ) {
-			selected = 3;
-		} else if ( x >= 380 && x < 500 ) {
-			selected = 2;
-		} else if ( x >= 500 && x < 620 ) {
-			return true;
-		}
-	} else if ( selected != 0 && selected != 2 && y >= 382 && y < 408 ) {
-		if ( x >= 245 && x < 277 ) {
-			delta = -1;
-		} else if ( x >= 364 && x < 396 ) {
-			delta = 1;
-		}
-	}
-	return false;
+	return jkx::DatapadActionSP( jkx::DatapadControlSP( true, selected, x, y ), selected, delta );
 }
 
 const char *jkxDatapad::ForceIconJK3( const char *icon ) {
@@ -52,9 +34,10 @@ static void PadBorder( int x, int y, int w, int h, int thickness ) {
 static void DrawMoves( idPlayer &player, idUserInterface &gui, int x, int y ) {
 	const int				 category = gui.GetStateInt( "moves_category" );
 	const int				 index	  = gui.GetStateInt( "datapad_index" );
-	const bool				 type	  = x >= 25 && x < 280 && y >= 69 && y < 98;
-	const bool				 list	  = x >= 25 && x < 278 && y >= 130 && y < 380;
-	const bool				 tab	  = y >= 420 && y < 445 && x >= 20 && x < 620;
+	const bool				 type	  = jkx::DatapadControlSP( true, 2, x, y ) == jkx::PAD_CATEGORY;
+	const bool				 list	  = jkx::DatapadControlSP( true, 2, x, y ) == jkx::PAD_LIST;
+	const bool				 tab =
+		jkx::MenuRectSP( x, y, 20, 420, 600, 25 ) && jkx::DatapadControlSP( true, 2, x, y ) != jkx::PAD_NONE;
 	static const char *const hints[]  = { "AN_OVERVIEW_OF_MISSION", "VIEW_CURRENTLY_OWNED", "VIEW_CURRENT_FORCE_POWERS",
 										  "MOVES_DESC", "RETURN_TO_GAME" };
 	const char	 *hint	  = tab ? hints[ ( x - 20 ) / 120 ] : type ? "CHOOSE_MOVE_DESC" : list ? "MOVE_DESC2" : NULL;
@@ -110,11 +93,11 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 		}
 		for ( int i = 0; i < 2; ++i ) {
 			const int  left	 = i ? 364 : 245;
-			const bool hover = x >= left && x < left + 32 && y >= 382 && y < 408;
+			const bool hover = jkx::MenuRectSP( x, y, left, 382, 32, 26 );
 			DrawPadPic( va( "jk3/classic/dp_arrow_%s%s", i ? "r" : "l", hover ? "on" : "" ), left, 382, 32, 26 );
 		}
 	}
-	if ( y >= 420 && y < 445 && x >= 20 && x < 620 ) {
+	if ( y > 420 && jkx::DatapadControlSP( true, page, x, y ) != jkx::PAD_NONE ) {
 		DrawPadPic( "jk3/classic/menu_buttonback", 10 + 120 * ( ( x - 20 ) / 120 ), 419, 150, 30 );
 	}
 	DrawPadPic( "jk3/classic/scanlines", 0, 0, 640, 640 );
