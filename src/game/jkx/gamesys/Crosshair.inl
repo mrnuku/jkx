@@ -79,7 +79,12 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsType( jkxMultiplayerPlayer::Type )
 			? static_cast<jkxMultiplayerPlayer *>( this )
 			: NULL;
-	const bool seated = mounted || ride || ( arena && arena->OperatingGun( ) );
+	jkxMultiplayerPlayer *gunner =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && IsType( jkxMultiplayerPlayer::Type )
+			? static_cast<jkxMultiplayerPlayer *>( this )
+			: NULL;
+	const bool outcastGun = gunner && gunner->UsingEmplaced( );
+	const bool seated	  = outcastGun || mounted || ride || ( arena && arena->OperatingGun( ) );
 	if ( cg_drawCrosshair.GetInteger( ) == 0 || health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating ||
 		 influenceActive != INFLUENCE_NONE || objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) ||
 		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic || IsVRHandAiming( ) ||
@@ -102,7 +107,18 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	int				mask			 = MASK_SHOT_RENDERMODEL;
 	float			range			 = 4096.0f;
 	bool			confirmPose		 = false;
-	if ( arena ) {
+	if ( outcastGun ) {
+		mask = MASK_SHOT_BOUNDINGBOX;
+		if ( cg_dynamicCrosshair.GetBool( ) ) {
+			// Both arena guns sight between the barrels with the same downward limit.
+			// Outcast keeps its own trace length and ignores the player only.
+			gunner->EmplacedSightMP( view, start, direction );
+		} else {
+			start	  = view.vieworg;
+			direction = view.viewaxis[ 0 ];
+			range	  = 131072;
+		}
+	} else if ( arena ) {
 		const bool	dynamic		 = cg_dynamicCrosshair.GetBool( );
 		const float distanceCull = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" )
 												   : jkx::DEFAULT_DISTANCE_CULL;
@@ -171,7 +187,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		}
 	}
 	idVec2 screen;
-	if ( arena && !cg_dynamicCrosshair.GetBool( ) ) {
+	if ( ( arena || outcastGun ) && !cg_dynamicCrosshair.GetBool( ) ) {
 		screen.Set( SCREEN_WIDTH * 0.5f, SCREEN_HEIGHT * 0.5f );
 	} else if ( !WorldCoordToScreenCoordFloat( view, hit.endpos, screen ) ) {
 		return;

@@ -12265,7 +12265,7 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 	viewBobAngles.Zero();
 
 	// no view bob at all in MP while zoomed in
-	if( gameLocal.isMultiplayer && IsZoomed() ) {
+	if ( gameLocal.isMultiplayer && IsZoomed( ) && GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		bobCycle = 0;
 		bobFoot = 0;
 		bobfracsin = 0;	
@@ -18934,12 +18934,32 @@ void idPlayer::OffsetThirdPersonVehicleView( bool clip ) {
 	renderView->viewID = 0;
 }
 
+#include "jkx/gamesys/View.h"
+#include "jkx/sp/camera/AttackView.inl"
+
+static idCVar cg_thirdPersonCameraDamp( "cg_thirdPersonCameraDamp", "0.3", CVAR_GAME | CVAR_FLOAT | CVAR_NOCHEAT,
+										"Third person camera damping" );
+static idCVar cg_thirdPersonTargetDamp( "cg_thirdPersonTargetDamp", "0.5", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
+										"Third person focus damping" );
+static idCVar cg_thirdPersonPitchOffset( "cg_thirdPersonPitchOffset", "0", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
+										 "Third person pitch offset" );
+static idCVar cg_thirdPersonHorzOffset( "cg_thirdPersonHorzOffset", "0", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
+										"Third person lateral offset" );
+
+static void ChasePoint( idVec3 &current, const idVec3 &ideal, float damp, int elapsed ) {
+	if ( elapsed < 0 || damp >= 1.0f ) {
+		current = ideal;
+	} else if ( elapsed > 0 && damp > 0.0f ) {
+		current = ideal + ( current - ideal ) * idMath::Pow( 1.0f - damp, elapsed / 50.0f );
+	}
+}
+
 /*
 ===============
 idPlayer::OffsetThirdPersonView
 ===============
 */
-void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bool clip ) {
+void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bool clip, bool chase ) {
 	idVec3			view;
 	idVec3			focusAngles;
 	trace_t			trace;
@@ -18952,6 +18972,65 @@ void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bo
 	idBounds		bounds;
 
 	angles = viewAngles;
+	if ( chase && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+		if ( gameLocal.isMultiplayer && academy && IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->EmplacedViewJK3MP( angles );
+		}
+		const bool following = gameLocal.isMultiplayer && FollowCameraMode( ) == FOLLOW_CAMERA_THIRD;
+		if ( !following ) {
+			height += 16.0f;
+			if ( academy && range == 80.0f ) {
+				range = 90.0f;
+			}
+		}
+		float pitchOffset = 0.0f;
+		if ( !gameLocal.isMultiplayer ) {
+			jkx::AttackViewSP( *this, range, angle, pitchOffset );
+		}
+		const int	elapsed = chaseTime < 0 ? -1 : gameLocal.time - chaseTime;
+		const float limit	= gameLocal.isMultiplayer && elapsed >= 0 ? 80.0f : 89.0f;
+		angles.pitch =
+			idMath::ClampFloat( -limit, limit, angles.pitch + pitchOffset + cg_thirdPersonPitchOffset.GetFloat( ) );
+		angles.yaw += angle;
+		const float turn  = idMath::Fabs( idMath::AngleNormalize180( angles.yaw - chaseYaw ) );
+		const float stiff = jkx::ChaseStiffness( turn, elapsed );
+		const float damp  = jkx::ChaseDamping( academy, cg_thirdPersonCameraDamp.GetFloat( ), angles.pitch, stiff );
+		origin			  = GetEyePosition( );
+		const idVec3 idealTarget = origin + idVec3( 0, 0, height );
+		const idVec3 forward	 = angles.ToForward( );
+		// Dampen both endpoints independently. Clip the focus before tracing the camera arm.
+		const idEntity *ground		   = physicsObj.GetGroundEntity( );
+		const bool		movingPlatform = !gameLocal.isMultiplayer && ground && ground->IsType( idMover::Type ) &&
+										 ground->GetPhysics( )->GetLinearVelocity( ).LengthSqr( ) > 0;
+		ChasePoint( chaseTarget, idealTarget, cg_thirdPersonTargetDamp.GetFloat( ), movingPlatform ? -1 : elapsed );
+		ChasePoint( chaseEye, idealTarget - range * forward, damp, movingPlatform ? -1 : elapsed );
+		if ( clip ) {
+			bounds = idBounds( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
+			if ( !gameLocal.isMultiplayer && physicsObj.IsCrouching( ) ) {
+				// Nudge the trace start only. The ideal focus stays anchored to viewheight.
+				gameLocal.TraceBounds( this, trace, origin, origin + idVec3( 0, 0, 6 ), bounds, MASK_SOLID, this );
+				origin = trace.endpos;
+			}
+			gameLocal.TraceBounds( this, trace, origin, chaseTarget, bounds, MASK_SOLID, this );
+			chaseTarget = trace.endpos;
+			gameLocal.TraceBounds( this, trace, chaseTarget, chaseEye, bounds, MASK_SOLID, this );
+			chaseEye = trace.endpos;
+		}
+		chaseTime			   = gameLocal.time;
+		chaseYaw			   = angles.yaw;
+		const idVec3 direction = chaseTarget - chaseEye;
+		const bool	 fallback  = gameLocal.isMultiplayer
+									 ? direction.x == 0 || direction.y == 0
+									 : ( academy ? direction.LengthSqr( ) < 1.0f : direction.IsZero( ) );
+		renderView->viewaxis   = ( fallback ? forward : direction ).ToAngles( ).ToMat3( );
+		renderView->vieworg	   = chaseEye + cg_thirdPersonHorzOffset.GetFloat( ) * renderView->viewaxis[ 1 ];
+		renderView->viewID	   = 0;
+		if ( !following && gameLocal.isMultiplayer && academy && IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->ActionCameraJK3MP( *renderView, range );
+		}
+		return;
+	}
 	GetViewPos( origin, axis );
 
 	if ( angle ) {
@@ -19355,8 +19434,18 @@ void idPlayer::GetViewPos( idVec3 &origin, idMat3 &axis ) const {
   		idAngles	shakeAngleOffset;
 	   	idBounds	relBounds(idVec3(0, 0, 0), idVec3(0, 0, 0));
   		playerView.ShakeOffsets( shakeOffset, shakeAngleOffset, relBounds );
-  		origin = GetEyePosition() + viewBob + shakeOffset;  		
-		angles = viewAngles + viewBobAngles + shakeAngleOffset + playerView.AngleOffset();
+		origin = GetEyePosition( ) + viewBob + shakeOffset;
+		angles = viewAngles;
+		if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+			const idAnimBlend &legs = *const_cast<idAnimator &>( animator ).CurrentAnim( ANIMCHANNEL_LEGS );
+			if ( jk2::InKnockdown( legs, gameLocal.time ) ) {
+				const bool	recovering = idStr::Icmpn( legs.AnimFullName( ), "BOTH_KNOCKDOWN", 14 ) != 0;
+				const float tilt = jkx::FallTiltSP( legs.Length( ), legs.GetEndTime( ) - gameLocal.time, recovering );
+				angles.roll		 = tilt * 40.0f;
+				angles.pitch	 = tilt * -15.0f;
+			}
+		}
+		angles		   = angles + viewBobAngles + shakeAngleOffset + playerView.AngleOffset( );
 		const int lean = IsJK2ForceWorld( ) && !LeanThirdPerson( spawnArgs ) ? spawnArgs.GetInt( "leanofs" ) : 0;
 		angles.roll += lean * 0.5f;
 		axis = angles.ToMat3() * physicsObj.GetGravityAxis();
@@ -21325,6 +21414,7 @@ save format depend on a render-only cache and could blend across a restore.
 ===============
 */
 void idPlayer::ResetPresentationViewState( void ) {
+	chaseTime				   = -1;
 	presentationViewTime = -1;
 	presentationCanInterpolate = false;
 	presentationPrevViewOrigin = firstPersonViewOrigin;
@@ -21911,6 +22001,7 @@ void idPlayer::CalculateRenderView( void ) {
 	UpdatePresentationViewState();
 	UpdatePresentationLook();
 	int altViewKind = PRESENTATION_ALT_VIEW_NONE;
+	bool			chasing		  = false;
 	const idEntity *altViewSource = NULL;
 
 	// copy global shader parms
@@ -21949,12 +22040,26 @@ void idPlayer::CalculateRenderView( void ) {
 	} else {
 		bool cameraIsSet = false;
 		const followCamera_t followCamera = FollowCameraMode();
+		float				  fov		   = GetPresentationFov( );
+		jkxMultiplayerPlayer *arena =
+			gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxMultiplayerPlayer::Type )
+				? static_cast<jkxMultiplayerPlayer *>( this )
+				: NULL;
+		const bool gunView = arena && health > 0 && arena->OperatingGun( );
 
 		// First try out any camera views that can possibly fail.
 		if( !cameraIsSet ){
 			const rvVehicle *mounted = vehicleController.GetVehicle( );
-			if ( UsesCampaignSeat( mounted ) && IsJK2ForceWorld( ) ) {
-				// Campaign seats already supply the chase camera.
+			const bool		 campaignSeat = UsesCampaignSeat( mounted ) && IsJK2ForceWorld( );
+			if ( campaignSeat ||
+				 ( arena && health > 0 && followCamera == FOLLOW_CAMERA_FIRST && arena->CurrentMountJK3MP( ) ) ) {
+				// The driver position already supplies the chase camera.
+				if ( campaignSeat && mounted->spawnArgs.GetBool( "veh_cameraOverride" ) ) {
+					const float seatFov = mounted->spawnArgs.GetFloat( "veh_cameraFOV" );
+					if ( seatFov > 0 && seatFov < 180 ) {
+						fov = seatFov;
+					}
+				}
 				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
 			} else if ( health <= 0 && spawnArgs.GetBool( "guiltDeath" ) ) {
 				OffsetThirdPersonView( 180.0f, pm_thirdPersonRange.GetFloat( ), pm_thirdPersonHeight.GetFloat( ),
@@ -21971,7 +22076,9 @@ void idPlayer::CalculateRenderView( void ) {
 	 			}
 			} else if ( followCamera == FOLLOW_CAMERA_THIRD ) {
 				// openQ4: behind the followed player, turning with their view
-				OffsetThirdPersonView( 0.0f, g_chaseCameraRange.GetFloat(), g_chaseCameraHeight.GetFloat(), true );
+				OffsetThirdPersonView( 0.0f, g_chaseCameraRange.GetFloat( ), g_chaseCameraHeight.GetFloat( ), true,
+									   true );
+				chasing = true;
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON;
 			} else if ( followCamera == FOLLOW_CAMERA_CHASE ) {
@@ -21994,9 +22101,12 @@ void idPlayer::CalculateRenderView( void ) {
 // RAVEN END
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON_VEHICLE;
-			} else if ( pm_thirdPerson.GetBool( ) && !spawnArgs.GetBool( "goggles_active" ) &&
-						!spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "disruptor_zoom" ) ) {
-				OffsetThirdPersonView( pm_thirdPersonAngle.GetFloat(), pm_thirdPersonRange.GetFloat(), pm_thirdPersonHeight.GetFloat(), pm_thirdPersonClip.GetBool() );
+			} else if ( gunView ||
+						( pm_thirdPerson.GetBool( ) && !spawnArgs.GetBool( "goggles_active" ) &&
+						  !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "disruptor_zoom" ) ) ) {
+				OffsetThirdPersonView( pm_thirdPersonAngle.GetFloat( ), pm_thirdPersonRange.GetFloat( ),
+									   pm_thirdPersonHeight.GetFloat( ), pm_thirdPersonClip.GetBool( ), true );
+				chasing = true;
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON;
 			} else if ( pm_thirdPersonDeath.GetBool( ) ) {
@@ -22014,20 +22124,23 @@ void idPlayer::CalculateRenderView( void ) {
 		}
 
 		// field of view
-		gameLocal.CalcFov( GetPresentationFov(), renderView->fov_x, renderView->fov_y );
-
+		gameLocal.CalcFov( fov, renderView->fov_x, renderView->fov_y );
 	}
 
 	// openQ4: a playing camera rig films instead of this player's own view. Like a
 	// cinematic camera it is sampled once per tic and drawn between its samples on
 	// the scene's clock; its cuts set renderView->forceUpdate.
 	if ( gameCameraRig.Apply( renderView ) ) {
+		chasing		  = false;
 		altViewKind = PRESENTATION_ALT_VIEW_CAMERA;
 		altViewSource = NULL;
 	}
 
 	if ( renderView->fov_y == 0 ) {
 		common->Error( "renderView->fov_y == 0" );
+	}
+	if ( !chasing ) {
+		chaseTime = -1;
 	}
 	PresentAlternateView( altViewKind, altViewSource );
 

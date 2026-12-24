@@ -70,6 +70,11 @@ public:
 					  int bladeIndex, bool hitWall );
 	void ResetBladeSample( int bladeIndex );
 
+	int PrimaryBladeBase( idVec3 &base ) const {
+		base = histories[ 0 ].base;
+		return histories[ 0 ].time;
+	}
+
 	bool ReadBladeSample( int index, int frame, idVec3 &base, idVec3 &tip ) const {
 		if ( index < 0 || index >= 16 || histories[ index ].frame < 0 || histories[ index ].frame < frame - 1 ||
 			 histories[ index ].frame > frame ) {

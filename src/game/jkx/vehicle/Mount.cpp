@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Mount.h"
+#include "Camera.h"
 #include "../mp/Player.h"
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
@@ -490,14 +491,64 @@ bool jkxMount::GetNominalShotRay( idVec3 &start, idVec3 &direction ) {
 
 void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	const rvVehiclePosition *seat = GetPosition( position );
-	axis						  = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : viewAxis;
-	const idVec3 pivot = physicsObj.GetOrigin( ) +
-						 ( seat->fl.driverVisible ? seat->mDriverOffset + idVec3( 0, 0, 30 ) : vec3_origin ) * viewAxis;
-	const idVec3 goal			  = pivot - axis[ 0 ] * spawnArgs.GetFloat( "veh_cameraRange" ) +
-									idVec3( 0, 0, spawnArgs.GetFloat( "veh_cameraVertOffset" ) );
-	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, pivot, goal, MASK_SOLID, this );
+	idAngles				 angles		= seat->fl.inputValid ? seat->mInputAngles : viewAxis.ToAngles( );
+	const bool				 arena		= gameLocal.isMultiplayer;
+	const bool				 freeFlight = arena && Fighter( ) && gameLocal.serverInfo.GetBool( "bg_fighterAltControl" );
+	const bool				 legacy		= spawnArgs.GetBool( "legacy_walker" );
+	const bool				 configured = spawnArgs.GetBool( "veh_cameraOverride" );
+	const float				 strafe		= arena && configured ? spawnArgs.GetInt( "fighterStrafe" ) / 2000.0f : 0;
+	float		range	 = legacy		? 240
+						   : configured ? jkx::StrafeRangeJK3MP( spawnArgs.GetFloat( "veh_cameraRange" ), strafe )
+										: pm_thirdPersonRange.GetFloat( );
+	float		vertical = configured ? spawnArgs.GetFloat( "veh_cameraVertOffset" ) : pm_thirdPersonHeight.GetFloat( );
+	const float lateral =
+		arena && configured ? jkx::StrafeOffsetJK3MP( spawnArgs.GetFloat( "veh_cameraHorzOffset" ), strafe ) : 0;
+	float		 yaw   = pm_thirdPersonAngle.GetFloat( );
+	const idMat3 local = angles.ToMat3( );
+	if ( legacy ||
+		 ( arena && configured && !freeFlight && spawnArgs.GetBool( "veh_cameraPitchDependantVertOffset" ) ) ) {
+		const float pitch = idMath::AngleNormalize180( angles.pitch );
+		vertical		  = jkx::SeatHeight( pitch, legacy );
+		angles.pitch	  = pitch - pitch * 0.75f;
+	} else if ( configured ) {
+		angles.pitch += spawnArgs.GetFloat( "veh_cameraPitchOffset" );
+	}
+	if ( !arena && configured && gameLocal.time > turboTime &&
+		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+		idActor *driver = seat->GetDriver( );
+		if ( seat->fl.inputValid && seat->mInputCmd.rightmove && ( seat->mInputCmd.buttons & BUTTON_USE ) ) {
+			// Strafe and use put the camera in front of the bike, except during turbo.
+			range *= -2;
+			yaw = seat->mInputCmd.rightmove > 0 ? 20 : -20;
+		} else if ( driver && driver->IsType( idPlayer::Type ) ) {
+			if ( idActor *enemy = jkx::PlayerLookEnemy( *static_cast<idPlayer *>( driver ) ) ) {
+				idVec3		direction = enemy->GetPhysics( )->GetOrigin( ) - driver->GetPhysics( )->GetOrigin( );
+				const float distance  = direction.Normalize( );
+				range				  = jkx::PullbackJK3SP( range, distance, direction * viewAxis[ 0 ] );
+			}
+		}
+	}
+	angles.yaw += yaw;
+	if ( !freeFlight ) {
+		angles.pitch = idMath::ClampFloat( -80, 80, idMath::AngleNormalize180( angles.pitch ) );
+	}
+	axis = angles.ToMat3( );
+	const idVec3 pivot =
+		physicsObj.GetOrigin( ) +
+		( !freeFlight && seat->fl.driverVisible ? seat->mDriverOffset + idVec3( 0, 0, 30 ) : vec3_origin ) * viewAxis;
+	// Free flight lifts in the banked fighter frame before pulling back along the camera axis.
+	const idVec3 ideal =
+		pivot + ( freeFlight ? local[ 2 ] * vertical - local[ 1 ] * lateral : idVec3( 0, 0, vertical ) );
+	const idBounds camera( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( this, trace, pivot, ideal, camera, MASK_SOLID | CONTENTS_PLAYERCLIP, this );
+	const idVec3 target = trace.endpos;
+	gameLocal.TraceBounds( this, trace, target, ( freeFlight ? target : ideal ) - axis[ 0 ] * range, camera,
+						   MASK_SOLID | CONTENTS_PLAYERCLIP, this );
 	origin = trace.endpos;
+	if ( !freeFlight && lateral ) {
+		origin -= axis[ 1 ] * lateral;
+	}
 }
 
 jkxMount::~jkxMount( ) {

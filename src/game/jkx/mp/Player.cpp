@@ -63,6 +63,7 @@
 #include "../ai/AlertEvents.h"
 #include "DuelContact.h"
 #include "vehicle/ArenaEmplaced.h"
+#include "../jk3mp/ActionCamera.h"
 #include "../vehicle/Mount.h"
 #include "../jk3mp/vehicle/RiderWeapon.h"
 #include "vehicle/EmplacedPolicy.h"
@@ -71,7 +72,6 @@
 #include "../jk3mp/Dispenser.h"
 #include "../jk3mp/ai/ArenaTurret.h"
 #include "../jk3mp/vehicle/EWeb.h"
-#include "vehicle/EmplacedPolicy.h"
 #include "BodyQueue.h"
 #include "Corpse.h"
 #include "DamageContact.h"
@@ -130,6 +130,8 @@ static idCVar g_armBreakage( "g_armBreakage", "0", CVAR_GAME | CVAR_BOOL | CVAR_
 static idCVar d_saberSPStyleDamage( "d_saberSPStyleDamage", "1",
 									CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_CHEAT | CVAR_SERVERCHEAT,
 									"Academy saber damage (0 timed, 1 swept, 2 swept with idle contact)", 0, 2 );
+static idCVar cg_thirdPersonSpecialCam( "cg_thirdPersonSpecialCam", "0", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
+										"Follow the primary blade during Academy multiplayer saber specials" );
 static idCVar cg_oldPainSounds( "cg_oldPainSounds", "0", CVAR_GAME | CVAR_BOOL,
 								"Use local health changes for Academy multiplayer pain sounds" );
 static idCVar g_saberDmgVelocityScale( "g_saberDmgVelocityScale", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
@@ -3912,6 +3914,16 @@ void jkxMultiplayerPlayer::DempShockJK3MP( ) {
 	}
 }
 
+void jkxMultiplayerPlayer::EmplacedSightMP( const renderView_t &view, idVec3 &start, idVec3 &direction ) const {
+	const bool	 thirdPerson = view.viewID == 0 || view.viewID == sightThirdPersonView;
+	const idMat3 aim		 = thirdPerson ? viewAngles.ToMat3( ) : view.viewaxis;
+	idAngles	 angles		 = aim.ToAngles( );
+	angles.pitch			 = jkx::EmplacedPitchMP( angles.pitch );
+	direction				 = angles.ToForward( );
+	// The sight sits between the two barrels even as the shots alternate.
+	start = emplaced.GetEntity( )->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
+}
+
 bool jkxMultiplayerPlayer::CrosshairRayJK3MP( const renderView_t &view, idVec3 &start, idVec3 &direction,
 											  const idEntity *&ignore ) const {
 	jkxEWeb *web = jkxEWeb::Current( *this );
@@ -3924,17 +3936,13 @@ bool jkxMultiplayerPlayer::CrosshairRayJK3MP( const renderView_t &view, idVec3 &
 		ignore = web;
 		return true;
 	}
-	const bool	 thirdPerson = view.viewID == 0 || view.viewID == sightThirdPersonView;
-	const idMat3 aim		 = thirdPerson ? viewAngles.ToMat3( ) : view.viewaxis;
 	if ( UsingEmplaced( ) ) {
-		ignore			= emplaced.GetEntity( );
-		idAngles angles = aim.ToAngles( );
-		angles.pitch	= jkx::EmplacedPitchMP( angles.pitch );
-		direction		= angles.ToForward( );
-		// The sight sits between the two barrels even as the shots alternate.
-		start = ignore->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
+		ignore = emplaced.GetEntity( );
+		EmplacedSightMP( view, start, direction );
 		return true;
 	}
+	const bool	 thirdPerson		  = view.viewID == 0 || view.viewID == sightThirdPersonView;
+	const idMat3 aim				  = thirdPerson ? viewAngles.ToMat3( ) : view.viewaxis;
 	ignore							  = this;
 	const jkx::shooterMuzzle_t muzzle = jkx::SightMuzzleJK3MP( jkx::ArenaWeapon( GetCurrentWeapon( ), true ) );
 	start							  = thirdPerson ? GetEyePosition( ) : view.vieworg;
@@ -3946,6 +3954,56 @@ bool jkxMultiplayerPlayer::CrosshairRayJK3MP( const renderView_t &view, idVec3 &
 
 bool jkxMultiplayerPlayer::OperatingGun( ) const {
 	return UsingEmplaced( ) || jkxEWeb::Active( *this );
+}
+
+void jkxMultiplayerPlayer::EmplacedViewJK3MP( idAngles &angles ) const {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || !UsingEmplaced( ) ) {
+		return;
+	}
+	// CG_EmplacedView restricts yaw only. Pitch is limited at the muzzle,
+	// and the E-Web's full 360 degree constraint leaves its view free.
+	// Command owns the corresponding prediction and forced-angle correction.
+	angles.yaw = emplaced.GetEntity( )->Aim( angles ).yaw;
+}
+
+void jkxMultiplayerPlayer::ActionCameraJK3MP( renderView_t &view, float range ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || !cg_thirdPersonSpecialCam.GetBool( ) || health <= 0 || spectating ||
+		 IsInVehicle( ) || OperatingGun( ) || !SpecialJumpAttackMP( weapon, true ) ) {
+		return;
+	}
+	const int now = gameLocal.time;
+	idVec3	  base;
+	const int sampled = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).PrimaryBladeBase( base );
+	if ( !jkx::ActionSampleJK3MP( now, sampled ) ) {
+		return;
+	}
+	const idVec3 origin	   = jkx::OutcastActorOrigin( *this );
+	idVec3		 direction = base - origin;
+	if ( !direction.Normalize( ) ) {
+		return;
+	}
+	// Seed from the ordinary third-person offset. Repeated predictions
+	// of one command must not advance the camera multiple times.
+	if ( actionCameraLife != predicted.life || !jkx::ActionSampleJK3MP( now, actionCameraTime ) ) {
+		actionCameraOrigin = view.vieworg;
+		actionCameraLife   = predicted.life;
+		actionCameraTime   = -1;
+	}
+	trace_t trace;
+	if ( actionCameraTime != now ) {
+		gameLocal.TracePoint( this, trace, origin, origin + direction * ( range * 2.0f ), MASK_SOLID, this );
+		const idVec3 delta = trace.endpos - actionCameraOrigin;
+		actionCameraOrigin +=
+			delta * jkx::ActionBlendJK3MP( delta.LengthSqr( ), cvarSystem->GetCVarFloat( "timescale" ) );
+		actionCameraTime = now;
+	}
+	// The smoothed point can lie behind a corner even when the goal is clear.
+	gameLocal.TracePoint( this, trace, origin, actionCameraOrigin, MASK_SOLID, this );
+	direction = origin - trace.endpos;
+	if ( direction.LengthSqr( ) > 0.0f ) {
+		view.vieworg  = trace.endpos;
+		view.viewaxis = direction.ToAngles( ).ToMat3( );
+	}
 }
 
 const char *jkxMultiplayerPlayer::EWebLegs( ) const {
@@ -5031,6 +5089,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	actionCameraTime = -1;
 	pendingSaberFeedback.Clear( );
 	saberVictimSpawn = 0;
 	itemHeld		 = false;

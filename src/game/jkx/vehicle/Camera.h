@@ -1,0 +1,26 @@
+#pragma once
+
+namespace jkx {
+constexpr float SeatHeight( float pitch, bool legacy ) {
+	const float top	   = legacy ? 300.0f : 130.0f;
+	const float bottom = legacy ? 0.0f : -170.0f;
+	// Both walkers have a distinct level-view position. Do not interpolate through zero.
+	if ( pitch == 0 ) {
+		return legacy ? 200.0f : 30.0f;
+	}
+	const float height = top - pitch * 10;
+	return pitch < 0 ? top : height < bottom ? bottom : height;
+}
+
+constexpr float StrafeRangeJK3MP( float range, float strafe ) {
+	return range + ( strafe < 0 ? -strafe : strafe ) * 100;
+}
+
+constexpr float StrafeOffsetJK3MP( float lateral, float strafe ) {
+	return lateral - strafe * 80;
+}
+
+constexpr float PullbackJK3SP( float range, float distance, float dot ) {
+	return distance > range && distance < 400 && dot < -0.5f ? distance : range;
+}
+}

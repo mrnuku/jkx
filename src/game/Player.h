@@ -912,7 +912,11 @@ public:
 	idVec3					VRRoomScaleLag( float fraction ) const;
 	bool					VRRoomScaleStepping( void ) const;
 	void					UpdateEyeHeight( bool snap );
- 	void					OffsetThirdPersonView( float angle, float range, float height, bool clip );
+	idVec3 chaseTarget;
+	idVec3 chaseEye;
+	float  chaseYaw	 = 0.0f;
+	int	   chaseTime = -1;
+	void OffsetThirdPersonView( float angle, float range, float height, bool clip, bool chase = false );
 	// openQ4: how the local view shows this player when it is not through their
 	// eyes: a spectator's third-person or chase follow view, or the death camera.
 	enum followCamera_t {
