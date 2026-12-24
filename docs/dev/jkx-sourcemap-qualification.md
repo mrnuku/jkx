@@ -311,3 +311,12 @@ Release combat policy and saber sweep fixtures passed. The linked and staged JKX
 - Initial arena runs remained spectators. The pickup probes now enter play explicitly and confirm the Force menu so it releases attack and zoom. Team DM keeps its assigned side to avoid losing the grant on a second spawn. The maintained jkx_mp_prediction.py --academy-pickup run showed one server projectile and the same frame 829, cost 2 and 198 remaining on both peers. The --binoculars pickup run matched all five server and owner results, with first scope input on frame 1155 on both sides.
 - Native Academy presentation export published the MP pickup key. Outcast Mark export produced 155 assets including all three ammo models and the Mark definitions. Outcast jk2-objectives declined to overwrite sound/jk2/09kyk015.wav. The installed declaration retains its previous pickup prefix. Check a clean generated objective bundle before claiming the Outcast MP-specific string in game.
 - No live claim for dropped hilts, Mark kills, damaged walkers, audible cues, remote feedback or a deliberately rejected predicted pickup.
+
+## X1 effect checks
+
+The [X1.1 source review](jkx-presentation-source-inventory.md#x1-effect-scheduling) covers 34 outcomes. The Release client, dedicated server and unified module built with LLVM 23.1.7. The linked and staged game DLLs had SHA-256 `AF81CCDC5FC8DC99E5A03B5D311BEC3E63BFD50DF9B53A5DA99D882DA254D914`.
+
+- The native particle math, Q3 BSP and combat policy fixtures passed. These cover curve sampling, brush conversion and finite pulse scheduling.
+- The Vulkan storm fixture exported Outcast dust and fire and Academy impact stages into the isolated profile. The staged Academy declaration checks passed for the fire wall, waterfall mist, flamethrower and jet tail.
+- Muted 720p Vulkan Yavin1b reached the end marker with refreshed environment effects. This confirms loading. No campaign geometry or light grids were rebuilt. Existing converted brushes need reconversion to receive new metadata.
+- Pending live checks include both games’ moving brush audio, Academy Siege light shutdown on a late client, failed arena effect registration, and interrupted Howler and Tavion saves. Compare residual pulse count and damage independently.

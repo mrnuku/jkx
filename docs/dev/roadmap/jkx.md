@@ -679,7 +679,15 @@ For each gate use the matching staged build in `.install`, existing isolated pro
 - Academy campaign triggers and audio own team-restricted volumes, E-Web and remote view hints, and missing locked-weapon recordings. Check allowed and denied use, then audit the three clip IDs.
 - Academy arena contact owns nonplayer pickup eligibility. Exercise an unarmed NPC against an old weapon drop with and without the authored allowance.
 
-Keep the remaining qualification checks for rejected prediction, death drops, reticle feedback, sounds and expiry against the authoritative result. Continue independent work at **X1.1** while dependencies remain.
+Keep the remaining qualification checks for rejected prediction, death drops, reticle feedback, sounds and expiry against the authoritative result.
+
+**X1.1** reviewed 34 variant outcomes across ten responsibilities. The [effect scheduling review](../jkx-presentation-source-inventory.md#x1-effect-scheduling) records the changes and [qualification](../jkx-sourcemap-qualification.md#x1-effect-checks) separates observed results from queued checks. All 30 partial and four missing outcomes stay in the generated queue.
+
+- Native BSE and conversion own `effect-curves`, `effect-delay`, `effect-emission`, `effect-collision` and `effect-death`. Compare non-sprite envelopes, burst spacing, trail density at two speeds and impact versus timeout children. No separate probe head producer was found.
+- Client effects and audio own `effect-lifetime`, `continuous-effects` and `effect-sound`. Check slot exhaustion, moving brush centers, late-join light retirement and hidden actor speech independently.
+- Academy SP actor and media owners retain `effect-loop` and `looped-fx-restore`. Check interrupted and restored pulses, then trace the sword, mutant breath and Kothos triggers.
+
+Continue with **X1.2** particle geometry. Revisit the open scheduler paths as their primitive and actor inputs become available.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
 
@@ -715,7 +723,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | Batch | Qualification scenario | Outcomes | Responsibility IDs grouped by subsystem |
 |---|---|---:|---|
 | X0.1 | Pickup, rejection and selection | 9 | **presentation** use-hint, locked-weapon-voice · **weapon** ammo-grant, pickup-touch · **combat** death-drops |
-| X1.1 | Spawn, sustain and expire effects | 34 | **presentation** effect-lifetime, effect-sound, continuous-effects, effect-delay, effect-curves, effect-emission, effect-collision, looped-fx-restore, effect-loop, effect-death |
+| X1.1 | Spawn, sustain and expire effects | 34 | **presentation** effect-lifetime, effect-sound, continuous-effects, effect-delay, effect-curves, effect-collision, effect-emission, looped-fx-restore, effect-loop, effect-death |
 | X1.2 | Trace particle and beam geometry | 24 | **presentation** effect-bezier, effect-cylinder, effect-light, effect-electricity, effect-flash, effect-tail |
 | X1.3 | Trace particle and beam geometry | 22 | **presentation** effect-line, effect-oriented-particle, effect-polygon, effect-trail, beam-render, target-beam |
 | X1.4 | Aim, charge and release | 35 | **presentation** weapon-pose, campaign-rocket-lock, rocket-lock, remote-weapon-binding, gun-camera, weapon-discharge, muzzle-charge, reticle, crosshair-choice, zoom-mask · **weapon** trigger, rocket, immediate-fire |
