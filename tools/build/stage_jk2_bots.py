@@ -214,6 +214,18 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
             raise
 
 
+def force_menu_tables(title, generated):
+    """Keep the native Force labels with the roster that exports its stars."""
+    first = {"jk2": 90066000, "jk3": 91200200}[title]
+    for language in ("english", "french", "german", "spanish"):
+        relative = Path(f"jkx/strings/{language}_{title}_force.lang")
+        table = generated(relative).read_bytes()
+        keys = re.findall(rb'^\s*"#str_(\d+)"\s+"[^"\r\n]+', table, re.M)
+        if sorted(map(int, keys)) != list(range(first, first + 26)):
+            raise ValueError(f"Incomplete Force menu labels in {relative}")
+        yield relative
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -304,6 +316,7 @@ def main():
         raise ValueError(f"Incomplete {game_name} Force menu art")
     files.add(stars)
     files.update(Path("jkx") / image for image in images)
+    files.update(force_menu_tables(title, generated))
     enlightenment = disconnect.with_name("enlightenment.mtr")
     material = generated(enlightenment).read_text(encoding="ascii")
     images = re.findall(r"^map (\S+)$", material, re.M)
