@@ -157,6 +157,32 @@ inline void NPCWeaponField( idDict &profile, const char *value, bool arena = fal
 	}
 }
 
+// NPC_ParseParms applies non-default percentages in source order. Keep
+// this separate from hull dimensions and from already scaled skeletal jobs.
+inline void NPCScaleFieldSP( idVec3 &axes, const idStr &name, const idStr &value ) {
+	const bool uniform = !name.Icmp( "scale" );
+	const int  axis	   = !name.Icmp( "scaleX" ) ? 0 : !name.Icmp( "scaleY" ) ? 1 : !name.Icmp( "scaleZ" ) ? 2 : -1;
+	if ( ( !uniform && axis < 0 ) || !value.IsNumeric( ) ) {
+		return;
+	}
+	const int percent = atoi( value );
+	if ( percent < 0 || percent == 100 ) {
+		return;
+	}
+	const float factor = percent / 100.0f;
+	if ( uniform ) {
+		axes.Set( factor, factor, factor );
+	} else {
+		axes[ axis ] = factor;
+	}
+}
+
+inline void AppendNPCScaleSP( const idVec3 &scale, idStr &out ) {
+	if ( scale.LengthSqr( ) > 0.0f ) {
+		out += va( "\"modelScale\" \"%g %g %g\"\n", scale.x, scale.y, scale.z );
+	}
+}
+
 inline void NPCProfileFields( const idDict &profile, idStr &out, bool academy = true, bool multiplayer = false ) {
 	const char *rank  = profile.GetString( "rank", "civilian" );
 	const int	index = NPCRank( rank );

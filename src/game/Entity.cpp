@@ -6,6 +6,7 @@
 #include "jkx/combat/ScriptDamage.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/PresentationPose.h"
+#include "jkx/sp/ActorScale.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
 #include "jkx/mp/ItemTouch.h"
@@ -1492,7 +1493,38 @@ static int ActorCullRadius( const idEntity &entity ) {
 	return jkx::ActorRadius( variant, role, extent, args.GetInt( "g2radius" ), args.GetInt( "veh_g2radius" ) );
 }
 
-static int SubmitPresentationModel( const idEntity &entity, int handle, const renderEntity_t &model ) {
+// Both campaigns scale the final rendered body, not the movement hull
+// or a bolt's basis. The native MD5 root already includes the 24-unit
+// offset from the feet, so scaling it includes CG_Player's height shift.
+static bool ActorScaleSP( const idEntity &entity, idVec3 &scale ) {
+	if ( gameLocal.isMultiplayer || !entity.IsType( jkxNPC::Type ) || entity.GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 !entity.spawnArgs.FindKey( "modelScale" ) || !entity.spawnArgs.GetVector( "modelScale", "1 1 1", scale ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		scale[ i ] = jkx::ActorAxisSP( scale[ i ] );
+	}
+	return scale.x != 1.0f || scale.y != 1.0f || scale.z != 1.0f;
+}
+
+static void ScaleAttachmentSP( const idEntity &owner, idVec3 &point ) {
+	idVec3 scale;
+	if ( ActorScaleSP( owner, scale ) ) {
+		for ( int i = 0; i < 3; ++i ) {
+			point[ i ] = jkx::ActorPositionSP( point[ i ], scale[ i ] );
+		}
+	}
+}
+
+static void ScaleVisibleBoundsSP( idBounds &bounds, const idVec3 &scale ) {
+	for ( int side = 0; side < 2; ++side ) {
+		for ( int i = 0; i < 3; ++i ) {
+			bounds[ side ][ i ] *= scale[ i ];
+		}
+	}
+}
+
+static int SubmitPresentationModel( idEntity &entity, int handle, const renderEntity_t &model ) {
 	// Native MD5 culling uses the submitted local bounds. Preserve the
 	// entire deformed pose even if a limb extends past Raven's sphere.
 	const int			  radius	= ActorCullRadius( entity );
@@ -1500,6 +1532,11 @@ static int SubmitPresentationModel( const idEntity &entity, int handle, const re
 	renderEntity_t		  visible;
 	if ( radius > 0 && !model.bounds.IsCleared( ) ) {
 		visible = model;
+		idVec3 scale;
+		if ( ActorScaleSP( entity, scale ) && model.joints && model.numJoints > 0 ) {
+			static_cast<jkxNPC &>( entity ).ScalePresentationSP( visible, scale );
+			ScaleVisibleBoundsSP( visible.bounds, scale );
+		}
 		visible.noShadow = model.noShadow || !static_cast<const idActor &>( entity ).CastActorShadow( );
 		visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
 		submitted = &visible;
@@ -2032,7 +2069,12 @@ void idEntity::UpdatePVSAreas( void ) {
 	int i;
 
 	if ( gameLocal.isMultiplayer || IsValidPVSBounds( renderEntity.bounds ) ) {
-	modelAbsBounds.FromTransformedBounds( renderEntity.bounds, renderEntity.origin, renderEntity.axis );
+		idBounds bounds = renderEntity.bounds;
+		idVec3	 scale;
+		if ( ActorScaleSP( *this, scale ) ) {
+			ScaleVisibleBoundsSP( bounds, scale );
+		}
+		modelAbsBounds.FromTransformedBounds( bounds, renderEntity.origin, renderEntity.axis );
 	} else if ( physicsObj != NULL ) {
 		modelAbsBounds = physicsObj->GetAbsBounds();
 	} else {
@@ -2753,6 +2795,7 @@ rvClientEffect* idEntity::PlayEffect( const idDecl *effect, jointHandle_t joint,
 		idMat3 jointAxis;
 		idAnimator *animator = GetAnimator();
 		if ( animator && animator->GetJointTransform( joint, gameLocal.time, jointOrigin, jointAxis ) ) {
+			ScaleAttachmentSP( *this, jointOrigin );
 			flashOrigin = renderEntity.origin + ( jointOrigin + jointAxis * originOffset ) * renderEntity.axis;
 		}
 		G_ClassicEffectFlash( effect, flashOrigin, loop );
@@ -3811,6 +3854,7 @@ bool idEntity::GetMasterPosition( idVec3 &masterOrigin, idMat3 &masterAxis ) con
 					masterOrigin = bindMaster->renderEntity.origin;
 					masterAxis = bindMaster->renderEntity.axis;
 				} else {
+					ScaleAttachmentSP( *bindMaster, masterOrigin );
 					masterAxis *= bindMaster->renderEntity.axis;
 					masterOrigin = bindMaster->renderEntity.origin + masterOrigin * bindMaster->renderEntity.axis;
 				}
@@ -8095,6 +8139,7 @@ bool idAnimatedEntity::GetJointWorldTransform( jointHandle_t jointHandle, int cu
 		return false;
 	}
 
+	ScaleAttachmentSP( *this, offset );
 	ConvertLocalToWorldTransform( offset, axis );
 	return true;
 }
@@ -8113,6 +8158,7 @@ bool idAnimatedEntity::GetPresentationJointWorldTransform( jointHandle_t jointHa
 		return false;
 	}
 
+	ScaleAttachmentSP( *this, offset );
 	ConvertLocalToWorldTransform( offset, axis );
 	return true;
 }

@@ -92,9 +92,11 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     previous = publish_arena_sound_file(installed, receipt, title, "deployables") if receipt.exists() else {}
     model = f"models/{title}/deployables/testboom.md3"
     flags = [f"models/{title}/deployables/{color}_flag.md3" for color in ("r", "b")]
+    orbit = [f"models/{title}/deployables/{kind}{power}.md3"
+             for kind in ("orbit", "pickup") for power in range(18)]
     gear = ["def/jk3mp_jetpack.def", "models/jk3/deployables/jetpack.md5mesh"] if title == "jk3" else []
     cues = [f"sound/{title}/deployables/{cue}.wav" for cue in ("medpac", "seeker")]
-    if {model, f"textures/{title}/deployables/boonshell.jpg", *flags, *gear, *cues} <= previous.keys():
+    if {model, f"textures/{title}/deployables/boonshell.jpg", *flags, *orbit, *gear, *cues} <= previous.keys():
         return
     label = f"{title}-deployables"
     for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
@@ -119,7 +121,7 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
         if f"jkxQ3Convert: exported {title} deployables" not in log:
             raise RuntimeError(f"Check {label}.log for deployable conversion errors")
         keys = [f"materials/{title}/deployables.mtr", f"sound/{title}_deployables.sndshd",
-                f"effects/{title}/deployables.fx", model, *flags, *gear]
+                f"effects/{title}/deployables.fx", model, *flags, *orbit, *gear]
         for folder in ("sound", "textures", "effects"):
             keys.extend(path.relative_to(game).as_posix()
                         for path in (game / folder / title / "deployables").rglob("*") if path.is_file())

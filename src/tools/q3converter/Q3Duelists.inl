@@ -26,6 +26,7 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 				continue;
 			}
 			duelistScale_t scale;
+			idVec3		   axes = vec3_origin;
 			while ( lex.ReadToken( &token ) && token != "}" ) {
 				idToken value;
 				if ( !lex.ReadTokenOnLine( &value ) || value == "}" ) {
@@ -34,6 +35,7 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 				if ( token.Icmp( "fullName" ) ) {
 					value.ToLower( );
 				}
+				NPCScaleFieldSP( axes, token, value );
 				const bool uniform = !token.Icmp( "scale" );
 				if ( uniform || !token.Icmp( "scaleX" ) || !token.Icmp( "scaleY" ) ) {
 					scale.Apply( uniform || !token.Icmp( "scaleX" ), uniform || !token.Icmp( "scaleY" ),
@@ -56,6 +58,9 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 					profile.Set( token, value );
 				}
 				lex.SkipRestOfLine( );
+			}
+			if ( !arena && !vehicle && axes.LengthSqr( ) > 0.0f ) {
+				profile.SetVector( "profileAxes", axes );
 			}
 			if ( scale.LockOffset( ) != 0.0f ) {
 				profile.SetFloat( "saberLockDistanceOffset", scale.LockOffset( ) );
@@ -201,6 +206,7 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 	out += va( "\"team\" \"%d\"\n\"saber_tint\" \"%s\"\n", hostile, hostile ? "1 0.25 0.2" : "0.2 0.4 1" );
 	out += va( "\"saber_equipped\" \"%d\"\n", profile.FindKey( "saber" ) != NULL );
 	NPCProfileFields( profile, out );
+	AppendNPCScaleSP( profile.GetVector( "profileAxes" ), out );
 	DuelistFields( profile, out );
 	out += va( "\"snd_deflect\" \"%s\"\n", profile.GetString( "snd_deflect" ) );
 	out += "}\n";
@@ -340,6 +346,7 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 		out += "\"action_rangedAttack\" \"1\"\n";
 	}
 	NPCProfileFields( profile, out );
+	AppendNPCScaleSP( profile.GetVector( "profileAxes" ), out );
 	if ( civilian || !idStr::Icmp( profile.GetString( "class" ), "class_reborn" ) ) {
 		// The two ranged cultists retain Force levels without taking the saber AI path.
 		DuelistFields( profile, out );

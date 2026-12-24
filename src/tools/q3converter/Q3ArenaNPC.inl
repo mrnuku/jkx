@@ -388,6 +388,19 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 			decl += va( "anim %s \"%s\"\n", pose, clip );
 		}
 	}
+	if ( !campaign && humanoid ) {
+		// Keep the existing AI snapshot indices stable. G_GrabSomeMofos uses
+		// the same two victim poses on ordinary NPCs as on players.
+		const char *const grabs[] = { "BOTH_PLAYER_PA_1", "BOTH_PLAYER_PA_2", "BOTH_KYLE_MISS", "BOTH_DEADFLOP1" };
+		for ( const char *grab : grabs ) {
+			const char *file = clips.GetString( grab );
+			if ( !*file || fileSystem->ReadFile( file, NULL ) <= 0 ) {
+				common->Warning( "jkxQ3Convert: missing %s on %s", grab, role );
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", grab, file );
+		}
+	}
 	if ( tagCount ) {
 
 		if ( beast ) {

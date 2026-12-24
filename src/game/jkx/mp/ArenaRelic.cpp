@@ -3,6 +3,7 @@
 #include "ArenaSpecial.h"
 #include "Player.h"
 #include "RelicPolicy.h"
+#include "Orbit.h"
 #include "ObjectTrajectory.h"
 
 CLASS_DECLARATION( idItem, jkxArenaRelic )
@@ -10,6 +11,47 @@ END_CLASS
 
 static idCVar g_maxHolocronCarry( "g_maxHolocronCarry", "3", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_MAPLATCH,
 								  "Maximum held holocrons (zero for unlimited)", 0, 18 );
+
+jkxArenaRelic::~jkxArenaRelic( ) {
+	FreeModelDef( );
+}
+
+void jkxArenaRelic::FreeModelDef( ) {
+	if ( shellHandle >= 0 ) {
+		gameRenderWorld->FreeEntityDef( shellHandle );
+		shellHandle = -1;
+	}
+	idItem::FreeModelDef( );
+}
+
+void jkxArenaRelic::Present( ) {
+	idItem::Present( );
+	if ( !gameLocal.isNewFrame || power < 0 || power >= jkx::forceLoadout_t::Count || IsHidden( ) ||
+		 modelDefHandle < 0 || !renderEntity.hModel || gameLocal.localClientNum < 0 ) {
+		return;
+	}
+	// CG_General submits the original pickup first. Only the alignment
+	// shell grows and moves down, leaving the pickup trigger untouched.
+	const char *material = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/items/solidWhite_cull" : "jk2/items/solidWhite_cull";
+	renderEntity_t tint	 = renderEntity;
+	tint.customShader	 = declManager->FindMaterial( material, false );
+	if ( !tint.customShader ) {
+		return;
+	}
+	tint.noShadow = true;
+	tint.origin.z -= 2.0f;
+	const int	channels = jkx::OrbitGlowMP( power );
+	const float pulse	 = int( ( idMath::Sin( gameLocal.time * 0.005f ) * 0.08f + 0.1f ) * 255.0f ) / 255.0f;
+	for ( int i = 0; i < 3; ++i ) {
+		tint.axis[ i ] *= 1.1f;
+		tint.shaderParms[ SHADERPARM_RED + i ] = ( channels & ( 1 << i ) ) ? pulse : 0.0f;
+	}
+	if ( shellHandle < 0 ) {
+		shellHandle = gameRenderWorld->AddEntityDef( &tint );
+	} else {
+		gameRenderWorld->UpdateEntityDef( shellHandle, &tint );
+	}
+}
 
 void jkxArenaRelic::RestoreItemPose( ) {
 	BindPickupPose( pose, spawnArgs.GetString( "pose_relic", spawnArgs.GetString( "model" ) ) );
@@ -84,6 +126,9 @@ void jkxArenaRelic::DropRelic( idPlayer &player, idPlayer *killer, bool death ) 
 			velocity.z = 256;
 		}
 	} else {
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_RELIC event=drop slot=%d power=%d\n", player.entityNumber, power );
+		}
 		velocity.x = HolocronKickMP( );
 		velocity.y = HolocronKickMP( );
 		velocity.z = 151 + gameLocal.random.RandomInt( 100 );
@@ -145,6 +190,9 @@ bool jkxArenaRelic::Pickup( idPlayer *player ) {
 			first->DropRelic( owner, NULL, false );
 		}
 		owner.SetHolocronsMP( mask | ( 1 << power ), power );
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_RELIC event=take slot=%d power=%d\n", player->entityNumber, power );
+		}
 	}
 	held	   = true;
 	acquired   = gameLocal.time;

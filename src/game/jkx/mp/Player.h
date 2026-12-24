@@ -1028,6 +1028,7 @@ private:
 	idAnimator *jetpackPose		 = NULL;
 	int			flagGlow		 = -1;
 	int			carriedFlag		 = -1;
+	int			orbitHandles[ 6 ] = { -1, -1, -1, -1, -1, -1 };
 	int shockDeadline = 0;
 	int shockFrame	  = -1;
 	void PresentShock( );

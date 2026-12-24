@@ -19793,15 +19793,18 @@ static bool ReadNpcDefinition( assetSet_t &assets, const char *actor, idDict &de
 			continue;
 		}
 		idToken key;
+		idVec3	axes = vec3_origin;
 		while ( lexer.ReadToken( &key ) && key != "}" ) {
 			idToken value;
 			if ( !lexer.ReadTokenOnLine( &value ) ) {
 				return false;
 			}
+			NPCScaleFieldSP( axes, key, value );
 			if ( NPCStatValid( key, value ) ) {
 				definition.Set( key, value );
 			}
 		}
+		definition.SetVector( "profileAxes", axes );
 		return key == "}" && !lexer.HadError( ) && definition.GetInt( "health" ) > 0;
 	}
 	return false;
@@ -26150,24 +26153,8 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	}
 	definition += va( "\"force_attack_chance_scale\" \"%d\"\n", chanceScale );
 	// NPC_ParseParms leaves modelScale zero until it reads a non-default scale.
-	idVec3 lockScale = vec3_origin;
-	for ( int key = 0; key < npc.GetNumKeyVals( ); ++key ) {
-		const idKeyValue *field	  = npc.GetKeyVal( key );
-		const idStr		 &name	  = field->GetKey( );
-		const bool		  uniform = !name.Icmp( "scale" );
-		const int axis = !name.Icmp( "scaleX" ) ? 0 : !name.Icmp( "scaleY" ) ? 1 : !name.Icmp( "scaleZ" ) ? 2 : -1;
-		if ( !uniform && axis < 0 ) {
-			continue;
-		}
-		const int percent = npc.GetInt( name );
-		if ( percent >= 0 && percent != 100 ) {
-			if ( uniform ) {
-				lockScale.Set( percent * 0.01f, percent * 0.01f, percent * 0.01f );
-			} else {
-				lockScale[ axis ] = percent * 0.01f;
-			}
-		}
-	}
+	const idVec3 lockScale = npc.GetVector( "profileAxes" );
+	AppendNPCScaleSP( lockScale, definition );
 	if ( lockScale.LengthSqr( ) > 0.0f ) {
 		definition += va( "\"saberLockDistanceOffset\" \"%.8g\"\n", 8.0f * ( lockScale.Length( ) - 1.0f ) );
 	}

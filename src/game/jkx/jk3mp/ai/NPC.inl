@@ -13,6 +13,7 @@
 #include "../../ai/JediAggression.h"
 #include "../../ai/JediRoam.h"
 #include "../../movement/HullClearance.inl"
+#include "../../gamesys/Animation.h"
 
 static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 									  "Academy multiplayer NPC difficulty", 0, 2 );
@@ -893,6 +894,71 @@ void jkxNPC::ReleaseVehicleDroidJK3MP( bool vulnerableOnly ) {
 	}
 }
 
+bool jkxNPC::SetGrapplePoseMP( const char *clip, int extraTime ) {
+	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || IsHidden( ) || firstThinkJK3MP < 0 ) {
+		return false;
+	}
+	const int anim	   = animator.GetAnim( clip );
+	const int duration = jkx::NominalAnimLength( animator, anim );
+	if ( !duration ) {
+		return false;
+	}
+	if ( arenaSaberMoves.get( ) ) {
+		if ( arenaSaberMoves->Paired( ) ) {
+			arenaSaberMoves->UpdateSaberLock( *this, true );
+		}
+		arenaSaberMoves->ClearBladeHistory( );
+		arenaSaberMoves->RestoreMove( jkx::LS_READY, 0, 0, 0 );
+		SaberActiveJK3MP( true, false );
+	}
+	grappleAnimJK3MP  = anim;
+	grappleStartJK3MP = gameLocal.time;
+	RestoreGrappleMP( duration + extraTime );
+	return true;
+}
+
+void jkxNPC::RestoreGrappleMP( int remaining ) {
+	grappleUntilJK3MP = remaining > 0 ? gameLocal.time + remaining : 0;
+	spawnArgs.SetInt( "weaponUntil", grappleUntilJK3MP );
+	if ( !grappleUntilJK3MP || health <= 0 ) {
+		return;
+	}
+	// G_GrabSomeMofos restores the victim's pose after its own pain
+	// reaction. Keep the original frame for native AI snapshots as well.
+	animator.Clear( ANIMCHANNEL_TORSO, gameLocal.time, 0 );
+	animator.Clear( ANIMCHANNEL_LEGS, gameLocal.time, 0 );
+	animator.PlayAnim( ANIMCHANNEL_ALL, grappleAnimJK3MP, gameLocal.time, 0 );
+	animator.CurrentAnim( ANIMCHANNEL_ALL )->SetStartTime( grappleStartJK3MP );
+}
+
+bool jkxNPC::GrappleChannelsMP( ) {
+	return health > 0 && !IsHidden( ) && gameLocal.time < grappleUntilJK3MP &&
+		   animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) == grappleAnimJK3MP &&
+		   !animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) &&
+		   !animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+}
+
+void jkxNPC::FaceGrapplerMP( const idAngles &angles ) {
+	// Facing a partner temporarily must not consume a script turn or clear
+	// the target the NPC will resume tracking after release.
+	move.current_yaw = idMath::AngleNormalize180( angles.yaw );
+	move.turnVel	 = 0;
+	lookAng.pitch	 = idMath::AngleNormalize180( angles.pitch );
+	viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	UpdateVisuals( );
+}
+
+void jkxNPC::UpdateFlightGuardJK3MP( ) {
+	const bool flying = jediFlightJK3MP.rank != 0;
+	JediFlightUpdateJK3MP( );
+	if ( flying || jediFlightJK3MP.rank ) {
+		jkxSaberMoveController::UpdateFlightGuardMP( *this, jediFlightJK3MP.position,
+													 jediFlightJK3MP.rank && !jediRetrieveAfter &&
+														 spawnArgs.GetBool( "saber_active" ) );
+	}
+}
+
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
@@ -925,6 +991,29 @@ void jkxNPC::ThinkJK3MP( ) {
 	}
 	if ( arenaSaberMoves.get( ) ) {
 		JediPowerUpdateJK3MP( );
+	}
+	if ( grappleUntilJK3MP ) {
+		if ( spawnArgs.FindKey( "jkPairOwner" ) ) {
+			jkx::HoldGrappleVictimMP( *this );
+		}
+		if ( GrappleChannelsMP( ) ) {
+			// Suppress the local AI command and root motion while preserving
+			// the pair's facing and the replicated all-channel animation.
+			physicsObj.SetDelta( vec3_origin );
+			RunPhysics( );
+			UpdateAnimation( );
+			Present( );
+			if ( jediFlightJK3MP.rank ) {
+				// Stop the wielder's input, not a hilt already in flight.
+				jediAttackJK3MP	   = false;
+				jediAltAttackJK3MP = false;
+				UpdateFlightGuardJK3MP( );
+				SaberActiveJK3MP( true, false );
+			}
+			PresentHiltsJK3MP( );
+			return;
+		}
+		grappleUntilJK3MP = 0;
 	}
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
@@ -1080,13 +1169,7 @@ void jkxNPC::ThinkJK3MP( ) {
 		if ( !down && !dodging ) {
 			arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
 		}
-		const bool flying = jediFlightJK3MP.rank != 0;
-		JediFlightUpdateJK3MP( );
-		if ( flying || jediFlightJK3MP.rank ) {
-			jkxSaberMoveController::UpdateFlightGuardMP( *this, jediFlightJK3MP.position,
-														 jediFlightJK3MP.rank && !jediRetrieveAfter &&
-															 spawnArgs.GetBool( "saber_active" ) );
-		}
+		UpdateFlightGuardJK3MP( );
 		// NPC_ExecuteBState strips both buttons from last_ucmd unless
 		// the script requested a held attack. Never repeat a tap.
 		if ( spawnArgs.GetInt( "attackHoldTime" ) <= gameLocal.time ) {

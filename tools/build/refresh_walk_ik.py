@@ -46,7 +46,7 @@ def install_bank(retail: Path, q4: Path, victory: bool) -> None:
     print(f"Verified {bank} and {len(samples)} samples.")
 
 
-def refresh(retail: Path, q4: Path) -> None:
+def refresh(retail: Path, q4: Path, *, duelists_only: bool = False) -> None:
     stage = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     game = profile / "jkx"
@@ -62,9 +62,13 @@ def refresh(retail: Path, q4: Path) -> None:
     faces.update(casts)
     names.extend(stem for stem in ("jk2mp_models", "jk2mp_team_models", *casts)
                  if (runtime / f"def/{stem}.def").is_file())
+    if duelists_only:
+        if not duelists:
+            raise RuntimeError("No staged Outcast duelists")
+        names = duelists
     commands = [arg for name in names for arg in ("+jkxQ3Convert", "refresh-walk-ik", name, str(retail))]
     bank = Path("sound/jk2_animation.sndshd")
-    need_bank = not (runtime / bank).is_file()
+    need_bank = not duelists_only and not (runtime / bank).is_file()
     if need_bank:
         if (game / bank).exists() or (game / "sound/jk2/anim").exists():
             raise FileExistsError("Pending Outcast animation sound export")
@@ -72,7 +76,8 @@ def refresh(retail: Path, q4: Path) -> None:
     label = "foot-placement-refresh"
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     exe = "jkx.exe" if os.name == "nt" else "openQ4-client_x64"
-    native_run(stage / exe, stage, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label, commands, 240)
+    native_run(stage / exe, stage, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label, commands, 240,
+               render_api="vulkan" if duelists_only else None)
     outputs = set()
     if need_bank:
         samples = set((game / "sound/jk2/anim").rglob("*.wav"))
@@ -114,6 +119,9 @@ def refresh(retail: Path, q4: Path) -> None:
             raise RuntimeError(f"Missing {expected} in {relative}")
         if source.is_file():
             outputs.add(source)
+    if duelists_only:
+        publish(outputs, names, runtime, game)
+        return
     outputs.update(path for sub in ("def", "models", "materials", "source", "textures")
                    for path in (game / sub).rglob("*kyle_gameplay*") if path.is_file())
     for directory in (game / "textures/jk2").glob("kyle_gameplay_skin_*"):
@@ -137,6 +145,10 @@ def refresh(retail: Path, q4: Path) -> None:
                 outputs.add(game / relative)
             elif not (runtime / relative).is_file():
                 raise RuntimeError(f"Missing player animation {relative}")
+    publish(outputs, names, runtime, game)
+
+
+def publish(outputs, names, runtime, game):
     for source in outputs:
         atomic_copy_if_changed(source, runtime / source.relative_to(game))
     for source in outputs:
@@ -149,10 +161,11 @@ if __name__ == "__main__":
     parser.add_argument("--retail", type=Path, required=True)
     parser.add_argument("--q4", type=Path, required=True)
     bank = parser.add_mutually_exclusive_group()
+    bank.add_argument("--duelists-only", action="store_true", help="Refresh only staged Outcast Jedi definitions")
     bank.add_argument("--mp-splashes", action="store_true", help="Install only the missing Outcast MP splash bank")
     bank.add_argument("--victory", action="store_true", help="Install only Kyle's Outcast victory voice")
     args = parser.parse_args()
     if args.mp_splashes or args.victory:
         install_bank(args.retail.resolve(), args.q4.resolve(), args.victory)
     else:
-        refresh(args.retail.resolve(), args.q4.resolve())
+        refresh(args.retail.resolve(), args.q4.resolve(), duelists_only=args.duelists_only)

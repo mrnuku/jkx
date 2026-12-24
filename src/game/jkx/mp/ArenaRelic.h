@@ -5,6 +5,9 @@
 class jkxArenaRelic : public idItem {
 public:
 	CLASS_PROTOTYPE( jkxArenaRelic );
+	~jkxArenaRelic( ) override;
+	void FreeModelDef( ) override;
+	void Present( ) override;
 	void Spawn( );
 	void Think( ) override;
 	void ThinkMatchPaused( int deltaMsec ) override;
@@ -21,6 +24,7 @@ private:
 	void ResetRelic( );
 	void DropRelic( idPlayer &player, idPlayer *killer, bool death );
 	idAnimator			  pose;
+	int					  shellHandle = -1;
 	idEntityPtr<idPlayer> carrier;
 	idVec3				  home;
 	int					  power			= -1;

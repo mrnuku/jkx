@@ -27,6 +27,7 @@
 #include "../../Projectile.h"
 #include "../gamesys/ShieldContact.h"
 #include "../sp/ShieldImpact.h"
+#include "../sp/ActorScale.h"
 #include "../jk3mp/ai/Timers.h"
 #include "../jk3sp/entity/AcidRain.h"
 #include "../jk3sp/WindPose.h"
@@ -593,6 +594,10 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	const bool firstDeath = !aifl.dead;
 	if ( firstDeath ) {
 		if ( gameLocal.isMultiplayer ) {
+			if ( grappleUntilJK3MP ) {
+				spawnArgs.Delete( "jkPairOwner" );
+				grappleUntilJK3MP = 0;
+			}
 			if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && attacker &&
 				 attacker->IsType( jkxNPC::Type ) ) {
 				static_cast<jkxNPC *>( attacker )->JediKillJK3MP( *this );
@@ -754,6 +759,22 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/JediPower.inl"
 #include "Capture.inl"
 #include "Facing.inl"
+
+void jkxNPC::ScalePresentationSP( renderEntity_t &model, const idVec3 &scale ) {
+	// ModelTrace and root interpolation need orthonormal axes. Scale the
+	// submitted MD5 palette instead, keeping the live rig and binds rigid.
+	// An interpolated draw already supplies its own evaluated joint array.
+	if ( model.callback ) {
+		animator.CreateFrame( gameLocal.time, false );
+		model.callback = NULL;
+	}
+	scaledJointsSP.SetNum( model.numJoints );
+	for ( int joint = 0; joint < model.numJoints; ++joint ) {
+		jkx::ScaleActorJointSP( model.joints[ joint ].ToFloatPtr( ), scaledJointsSP[ joint ].ToFloatPtr( ), scale.x,
+								scale.y, scale.z );
+	}
+	model.joints = scaledJointsSP.Ptr( );
+}
 
 void jkxNPC::Spawn( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
@@ -1774,6 +1795,10 @@ void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 	if ( gameLocal.isServer && gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		mpMatchShiftTimeOrigin( firstThinkJK3MP, deltaMsec );
 		mpMatchShiftOptionalDeadline( nextSenseJK3MP, deltaMsec );
+		if ( grappleUntilJK3MP ) {
+			mpMatchShiftTimeOrigin( grappleStartJK3MP, deltaMsec );
+			mpMatchShiftOptionalDeadline( grappleUntilJK3MP, deltaMsec );
+		}
 		mpMatchShiftOptionalDeadline( jediRetrieveAfter, deltaMsec );
 		mpMatchShiftOptionalDeadline( jediFlightWound, deltaMsec );
 		jkx::ShiftNPCTimersJK3MP( spawnArgs, deltaMsec );

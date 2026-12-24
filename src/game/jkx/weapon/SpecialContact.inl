@@ -93,10 +93,16 @@ void WallKickJK2( idPlayer &player, int number, const idVec3 &velocity ) {
 	player.StartSound( va( "snd_kick%d", 1 + gameLocal.random.RandomInt( 4 ) ), SND_CHANNEL_BODY, 0, false, NULL );
 }
 
-static bool CanBeEnemyJK3MP( idPlayer &actor, idPlayer &other ) {
-	return &actor != &other && actor.GetInstance( ) == other.GetInstance( ) && !other.spectating &&
-		   !DuelIsolatedMP( actor, other ) &&
-		   ( !gameLocal.IsTeamGame( ) || actor.team != other.team || gameLocal.serverInfo.GetBool( "si_teamDamage" ) );
+static bool CanBeEnemyJK3MP( idPlayer &actor, idActor &other ) {
+	if ( &actor == &other || actor.GetInstance( ) != other.GetInstance( ) ) {
+		return false;
+	}
+	const bool npc = other.IsType( jkxNPC::Type );
+	if ( !npc && ( !other.IsType( idPlayer::Type ) || static_cast<idPlayer &>( other ).spectating ) ) {
+		return false;
+	}
+	return GrappleEnemyMP( npc, DuelIsolatedMP( actor, other ), gameLocal.IsTeamGame( ), actor.team == other.team,
+						   gameLocal.serverInfo.GetBool( "si_teamDamage" ) );
 }
 
 static idEntity *ContactTrace( idActor &actor, const idVec3 &start, const idVec3 &end, float radius, bool posed,
@@ -393,18 +399,23 @@ static bool GrabContactMP( jkxMultiplayerPlayer &actor, int forward ) {
 	}
 	trace_t	  trace;
 	idEntity *hit = ContactTrace( actor, OutcastActorOrigin( actor ), hand, 4, true, trace );
-	if ( hit && hit->IsType( jkxMultiplayerPlayer::Type ) && hit->health > 0 && pair ) {
-		jkxMultiplayerPlayer &target  = static_cast<jkxMultiplayerPlayer &>( *hit );
-		const char			 *pose	  = target.GrapplePoseMP( );
-		const char			 *attack  = pair == 1 ? "BOTH_KYLE_PA_1" : "BOTH_KYLE_PA_2";
-		const char			 *receive = pair == 1 ? "BOTH_PLAYER_PA_1" : "BOTH_PLAYER_PA_2";
+	if ( hit && hit->health > 0 && pair &&
+		 ( hit->IsType( jkxMultiplayerPlayer::Type ) || hit->IsType( jkxNPC::Type ) ) ) {
+		idActor				 &target	 = static_cast<idActor &>( *hit );
+		jkxNPC				 *npc		 = hit->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( hit ) : NULL;
+		jkxMultiplayerPlayer *player	 = npc ? NULL : static_cast<jkxMultiplayerPlayer *>( hit );
+		const char			 *pose		 = player ? player->GrapplePoseMP( ) : NULL;
+		const char			 *attack	 = pair == 1 ? "BOTH_KYLE_PA_1" : "BOTH_KYLE_PA_2";
+		const char			 *receive	 = pair == 1 ? "BOTH_PLAYER_PA_1" : "BOTH_PLAYER_PA_2";
 		const int attackTime = NominalAnimLength( *actor.GetAnimator( ), actor.GetAnimator( )->GetAnim( attack ) );
 		const int targetTime = NominalAnimLength( *target.GetAnimator( ), target.GetAnimator( )->GetAnim( receive ) );
 		if ( CanBeEnemyJK3MP( actor, target ) && attackTime && targetTime &&
 			 GrappleHeightJK3( true, OutcastActorOrigin( actor ).z - OutcastActorOrigin( target ).z ) &&
+			 ( !npc || npc->GrappleUntilMP( ) <= gameLocal.time ) &&
 			 ( !pose || !idStr::Icmp( pose, "BOTH_KYLE_GRAB" ) || KickPose( pose ) != kickPose_t::NONE ) &&
 			 actor.SetGrapplePoseMP( attack, 0 ) ) {
-			if ( !target.SetGrapplePoseMP( receive, Max( 0, attackTime - targetTime ) ) ) {
+			const int extra = Max( 0, attackTime - targetTime );
+			if ( !( npc ? npc->SetGrapplePoseMP( receive, extra ) : player->SetGrapplePoseMP( receive, extra ) ) ) {
 				actor.SetGrapplePoseMP( "BOTH_KYLE_MISS", 0 );
 				return false;
 			}
@@ -421,28 +432,47 @@ static bool GrabContactMP( jkxMultiplayerPlayer &actor, int forward ) {
 	return false;
 }
 
-static bool UpdatePairMP( jkxMultiplayerPlayer &actor ) {
+static bool PairPoseMP( idActor &actor ) {
+	if ( actor.IsType( jkxNPC::Type ) ) {
+		return static_cast<jkxNPC &>( actor ).GrappleChannelsMP( );
+	}
+	return actor.IsType( jkxMultiplayerPlayer::Type ) &&
+		   static_cast<jkxMultiplayerPlayer &>( actor ).GrappleChannelsMP( );
+}
+
+static bool UpdatePairMP( idActor &actor ) {
 	const bool			  victim	= actor.spawnArgs.FindKey( "jkPairOwner" ) != NULL;
-	idActor				 *peer		= ContactPeer( actor, victim ? "jkPairOwner" : "jkPairTarget" );
-	const int			  remaining = actor.GrappleUntilMP( ) - gameLocal.time;
-	jkxMultiplayerPlayer *other =
-		peer && peer->IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( peer ) : NULL;
-	idVec3 dir = other ? other->GetPhysics( )->GetOrigin( ) - actor.GetPhysics( )->GetOrigin( ) : vec3_origin;
-	if ( !other || ContactPeer( *other, victim ? "jkPairTarget" : "jkPairOwner" ) != &actor ||
-		 !actor.GrappleChannelsMP( ) || !other->GrappleChannelsMP( ) || !GrappleHeightJK3( true, dir.z ) ||
-		 dir.LengthSqr( ) > 64 * 64 ) {
+	idActor				 *other		= ContactPeer( actor, victim ? "jkPairOwner" : "jkPairTarget" );
+	jkxNPC				 *npc		= actor.IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( &actor ) : NULL;
+	jkxMultiplayerPlayer *player	= npc ? NULL : static_cast<jkxMultiplayerPlayer *>( &actor );
+	const int			  remaining = ( npc ? npc->GrappleUntilMP( ) : player->GrappleUntilMP( ) ) - gameLocal.time;
+	idVec3				  dir		= other ? OutcastActorOrigin( *other ) - OutcastActorOrigin( actor ) : vec3_origin;
+	const bool			  mutual	= other && ( !victim || other->IsType( jkxMultiplayerPlayer::Type ) ) &&
+									  ContactPeer( *other, victim ? "jkPairTarget" : "jkPairOwner" ) == &actor;
+	const bool			  held		= PairPoseMP( actor );
+	if ( !GrapplePairIntactMP( mutual, held && other && PairPoseMP( *other ), dir.z, dir.LengthSqr( ) ) ) {
 		ClearPair( actor );
-		if ( remaining > 100 ) {
-			actor.SetGrapplePoseMP( "BOTH_KYLE_MISS", 0 );
+		if ( held && remaining > 100 ) {
+			if ( npc ) {
+				npc->SetGrapplePoseMP( "BOTH_KYLE_MISS", 0 );
+			} else {
+				player->SetGrapplePoseMP( "BOTH_KYLE_MISS", 0 );
+			}
 		}
 		return false;
 	}
-	actor.SetViewAngles( dir.ToAngles( ) );
+	if ( npc ) {
+		npc->FaceGrapplerMP( dir.ToAngles( ) );
+		npc->SaberActiveJK3MP( true, false );
+	} else {
+		player->SetViewAngles( dir.ToAngles( ) );
+	}
 	if ( victim ) {
 		const float	 gap	 = other->spawnArgs.GetInt( "jkPairType" ) == 1 ? 46.0f : 34.0f;
 		idPhysics	&physics = *actor.GetPhysics( );
-		const idVec3 spot	 = other->GetPhysics( )->GetOrigin( ) + other->viewAngles.ToForward( ) * gap;
-		trace_t		 trace;
+		const idVec3 spot =
+			physics.GetOrigin( ) + dir + static_cast<jkxMultiplayerPlayer *>( other )->viewAngles.ToForward( ) * gap;
+		trace_t trace;
 		gameLocal.TraceBounds( &actor, trace, physics.GetOrigin( ), spot, physics.GetBounds( ), physics.GetClipMask( ),
 							   &actor );
 		if ( trace.fraction == 1 ) {
@@ -457,10 +487,21 @@ static bool UpdatePairMP( jkxMultiplayerPlayer &actor ) {
 		return true;
 	}
 	actor.spawnArgs.SetInt( "jkPairStage", stage + 1 );
+	jkxNPC				 *receiver = other->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( other ) : NULL;
+	jkxMultiplayerPlayer *peer	   = receiver ? NULL : static_cast<jkxMultiplayerPlayer *>( other );
 	if ( amount < 0 ) {
-		other->StartSound( "snd_pain_huge", SND_CHANNEL_VOICE, 0, true, NULL );
+		other->StartSound( receiver ? "snd_pain100" : "snd_pain_huge", SND_CHANNEL_VOICE, 0, true, NULL );
 	} else {
+		// Death targets may remove a scripted NPC before Damage returns.
+		idEntityPtr<idActor> target( other );
 		other->Damage( &actor, &actor, vec3_origin, "academy_melee_damage", amount, INVALID_JOINT );
+		if ( !target.GetEntity( ) ) {
+			ClearPair( actor );
+			return false;
+		}
+		if ( receiver && receiver->health > 0 && stage < 2 ) {
+			receiver->RestoreGrappleMP( receiver->GrappleUntilMP( ) - gameLocal.time );
+		}
 	}
 	if ( stage == 2 ) {
 		ClearPair( actor );
@@ -470,15 +511,34 @@ static bool UpdatePairMP( jkxMultiplayerPlayer &actor ) {
 			dir *= 500;
 			dir.z = 200;
 			other->GetPhysics( )->SetLinearVelocity( other->GetPhysics( )->GetLinearVelocity( ) + dir );
-			other->ShortenGrappleMP( 0 );
-			if ( other->health > 0 ) {
-				other->KnockDown( 1300 );
+			if ( receiver && receiver->health > 0 ) {
+				receiver->RestoreGrappleMP( 0 );
+				receiver->ApplyThrowJK3MP( 1300, true, 1300 );
+			} else if ( peer ) {
+				peer->ShortenGrappleMP( 0 );
+				if ( peer->health > 0 ) {
+					peer->KnockDown( 1300 );
+				}
 			}
-		} else if ( other->health > 0 ) {
-			other->ShortenGrappleMP( 1000 );
+		} else if ( receiver ) {
+			if ( receiver->health > 0 ) {
+				receiver->RestoreGrappleMP( 1000 );
+			} else if ( !receiver->IsActiveAF( ) ) {
+				idAnimator &rig	 = *receiver->GetAnimator( );
+				const int	anim = rig.GetAnim( "BOTH_DEADFLOP1" );
+				if ( anim ) {
+					rig.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+				}
+			}
+		} else if ( peer->health > 0 ) {
+			peer->ShortenGrappleMP( 1000 );
 		}
 	}
 	return true;
+}
+
+bool HoldGrappleVictimMP( jkxNPC &actor ) {
+	return UpdatePairMP( actor );
 }
 
 static bool GrabContactSP( idPlayer &actor, int forward ) {
