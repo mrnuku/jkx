@@ -17,8 +17,12 @@ public:
 			qhandle_t		  handle = -1;
 		};
 
+		qhandle_t orb	   = -1;
+		int		  orbFrame = -1;
+		int		  orbRoll  = 0;
+		void DistortionOrbJK3MP( int number, const idVec3 &origin, const renderView_t *view );
 		boltLayer_t layers[ MAX_BOLT_LAYERS ];
-		int			layerCount = -1;
+		int			layerCount	 = -1;
 		const char *trailProfile = NULL;
 
 		void ReadLayers( const char *name, int charge );
@@ -39,6 +43,7 @@ public:
 	void ClearImpactRegion( ) {
 		impactRegion = -1;
 	}
+
 	int BlasterDamage( int damage, const idAnimator &animator, int joint ) const;
 	void Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore, const char *sndExplode ) override;
 	void Hide( ) override;

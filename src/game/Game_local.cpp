@@ -83,6 +83,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "jkx/weapon/DisruptorSmoke.inl"
 #include "jkx/jk3mp/SiegeAdmission.inl"
 #include "jkx/jk3mp/Concussion.h"
+#include "jkx/weapon/ConcussionBeam.inl"
 #include "ai/AI_Manager.h"
 #include "ai/AAS_tactical.h"
 #include "Game_Log.h"
@@ -13520,6 +13521,10 @@ idEntity* idGameLocal::HitScan(
 	const bool	concussion =
 		isMultiplayer && !idStr::Icmp( shotDamage, "concussion_arena_alt_damage" ) &&
 		( owner ? owner->GetGameTitle( ) == jkx::GAME_JK3 : GameVariant( ) == jkx::gameVariant_t::JK3MP );
+	const bool concussionBeam =
+		concussion ||
+		( !isMultiplayer && !idStr::Icmp( shotDamage, "concussion_alt_damage" ) &&
+		  ( owner ? owner->GetGameTitle( ) == jkx::GAME_JK3 : GameVariant( ) == jkx::gameVariant_t::JK3SP ) );
 	const bool				 scoped				 = !idStr::Icmp( shotDamage, "disruptor_alt_damage" );
 	const jkx::gameVariant_t variant =
 		scoped || !idStr::Icmp( shotDamage, "disruptor_damage" )
@@ -13666,7 +13671,9 @@ idEntity* idGameLocal::HitScan(
 			// If the hitscan hit a no impact surface we can just return out
 			//assert( tr.c.material );
 			if ( tr.fraction >= 1.0f || (tr.c.material && tr.c.material->GetSurfaceFlags() & SURF_NOIMPACT) ) {
-				const bool line = drawShotEffects && jkx::DisruptorLine( hitscanDict, fxOrigin, tr.endpos );
+				const bool line =
+					drawShotEffects && ( concussionBeam ? jkx::ConcussionBeam( concussion, fxOrigin, tr.endpos, dir )
+														: jkx::DisruptorLine( hitscanDict, fxOrigin, tr.endpos ) );
 				if ( drawShotEffects && !line ) {
 					PlayEffect( hitscanDict, "fx_path", fxOrigin, dir.ToMat3(), false, tr.endpos, false, false, EC_IGNORE, hitscanTint );
 				}
@@ -13805,7 +13812,7 @@ if ( !liquidTracer && !line ) {
 			// Classify before Damage can break a brush or clear takedamage.
 			// The SDK liquid boundary above is not a Raven shot contact.
 			const jkx::disruptorTarget_t target =
-				( disruptor || concussion ) ? jkx::DisruptorTarget( *ent ) : jkx::disruptorTarget_t::SOLID;
+				( disruptor || concussionBeam ) ? jkx::DisruptorTarget( *ent ) : jkx::disruptorTarget_t::SOLID;
 			if ( disruptor && isMultiplayer ) {
 				// Academy's maglock has FL_SHIELDED. Primary stops before
 				// the beam event. The alternate non-client branch still runs.
@@ -13836,7 +13843,9 @@ if ( !liquidTracer && !line ) {
 				}
 				skipImpact = scoped && target == jkx::disruptorTarget_t::MOVER && !ent->fl.takedamage;
 			}
-			if ( scoped && jkx::DisruptorSmokeHit( variant, target, ent->fl.takedamage ) &&
+			if ( ( ( scoped && jkx::DisruptorSmokeHit( variant, target, ent->fl.takedamage ) ) ||
+				   ( concussionBeam && !concussion &&
+					 jkx::DisruptorSmokeHit( jkx::gameVariant_t::JK3SP, target, ent->fl.takedamage ) ) ) &&
 				 ( ent->IsType( idActor::Type ) ? drawActorImpacts : drawShotEffects ) ) {
 				jkxDisruptorSmoke::Emit( collisionPoint, tr.c.normal );
 			}
@@ -13992,7 +14001,13 @@ if ( !liquidTracer && !line ) {
 		// Path effect 
 		fxDir = collisionPoint - fxOrigin;
 		fxDir.Normalize( );
-		const bool line = drawShotEffects && jkx::DisruptorLine( hitscanDict, fxOrigin, collisionPoint );
+		// Academy MP steals the disruptor miss ribbon for every final impact.
+		if ( concussion && ( ent->IsType( idActor::Type ) ? drawActorImpacts : drawShotEffects ) ) {
+			jkxDisruptorSmoke::Emit( collisionPoint, tr.c.normal );
+		}
+		const bool line =
+			drawShotEffects && ( concussionBeam ? jkx::ConcussionBeam( concussion, fxOrigin, collisionPoint, dir )
+												: jkx::DisruptorLine( hitscanDict, fxOrigin, collisionPoint ) );
 		if ( drawShotEffects && !line ) {
 			PlayEffect( hitscanDict, "fx_path", fxOrigin, fxDir.ToMat3(), false, collisionPoint, false, false, EC_IGNORE, hitscanTint );
 		}

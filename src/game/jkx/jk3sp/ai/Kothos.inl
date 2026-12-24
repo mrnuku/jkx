@@ -48,12 +48,12 @@ bool jkxJedi::FinishTwinHealJK3( bool rise ) {
 // Raven Academy AI_Jedi.cpp, Jedi_InSpecialMove and Kothos_HealRosh.
 // Timers and pulse count use saved spawn args. Resolve living partners again after removal or reload.
 bool jkxJedi::UpdateTwinsJK3( bool due ) {
-	const int  now		 = gameLocal.time;
-	const bool rosh		 = spawnArgs.GetBool( "darkRosh" );
-	const bool waiting	 = spawnArgs.GetBool( "waitingForTwins" );
-	const bool suspended = cinematic || gameLocal.inCinematic || IsHidden( ) || saberMoves.Paired( ) ||
-						   IsFrozenSolid( ) || spawnArgs.GetInt( "force_grip_until" ) > now;
-	constexpr const char *kneel = "BOTH_FORCEHEAL_START";
+	const int			  now		= gameLocal.time;
+	const bool			  rosh		= spawnArgs.GetBool( "darkRosh" );
+	const bool			  waiting	= spawnArgs.GetBool( "waitingForTwins" );
+	const bool			  suspended = cinematic || gameLocal.inCinematic || IsHidden( ) || saberMoves.Paired( ) ||
+									  IsFrozenSolid( ) || spawnArgs.GetInt( "force_grip_until" ) > now;
+	constexpr const char *kneel		= "BOTH_FORCEHEAL_START";
 	if ( waiting ) {
 		if ( suspended || !RoshPartner( *this, true ) || health >= spawnArgs.GetInt( "max_health" ) ) {
 			return FinishTwinHealJK3( !suspended );
@@ -143,7 +143,23 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 				return true;
 			}
 		}
-		phaseEnd		 = now + 1000;
+		phaseEnd = now + 1000;
+		// The two visual requests belong to this pulse, independent of
+		// the amount restored. Keep presentation draws off the AI stream.
+		idRandom	 visual( now ^ ( entityNumber * 7919 ) );
+		const idVec3 end = goal + idVec3( 0, 0, 24 );
+		for ( int i = 0; i < 2; ++i ) {
+			const bool			line   = i == 1;
+			const char		   *effect = line ? "fx_kothosLine" : "fx_kothosBeam";
+			const char		   *hand   = jkx::KothosHandJK3( line, jk2::RandomInteger( visual, 2 ) != 0 );
+			const jointHandle_t joint  = animator.GetJointHandle( hand );
+			idVec3				start;
+			idMat3				axis;
+			if ( *spawnArgs.GetString( effect ) && joint != INVALID_JOINT &&
+				 GetJointWorldTransform( joint, now, start, axis ) && start != end ) {
+				gameLocal.PlayEffect( spawnArgs, effect, start, ( end - start ).ToNormal( ).ToMat3( ), false, end );
+			}
+		}
 		const int before = partner->health;
 		partner->health	 = jkx::KothosHealJK3( before, maximum, skill, JediRandomInt( 4 + skill ) );
 		partner->spawnArgs.SetInt( "twinInvincibleUntil", now + 500 );

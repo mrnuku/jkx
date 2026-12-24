@@ -48,6 +48,7 @@
 #include "jkx/mp/ArenaSpecial.h"
 #include "jkx/mp/Respawn.h"
 #include "jkx/mp/RemotePose.h"
+#include "jkx/mp/WeaponPair.h"
 #include "jkx/mp/CommandPolicy.h"
 #include "jkx/mp/DuelContact.h"
 #include "jkx/mp/PlayerDefinition.h"
@@ -80,6 +81,7 @@
 #include "jkx/jk3mp/LocationDamage.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/weapon/ViewWeapon.h"
 #include "jkx/sp/weapon/Disarm.h"
 #include "jkx/sp/weapon/Trigger.h"
 #include "jkx/sp/script/ScriptAnimation.h"
@@ -18763,12 +18765,19 @@ void idPlayer::CalculateViewWeaponPos( idVec3 &origin, idMat3 &axis, const idVec
 	const idVec3 &viewOrigin = ( viewOriginOverride != NULL ) ? *viewOriginOverride : firstPersonViewOrigin;
 	const idMat3 &viewAxis = ( viewAxisOverride != NULL ) ? *viewAxisOverride : firstPersonViewAxis;
 
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const bool				 retail	 = variant != jkx::gameVariant_t::NONE && !IsVRHandAiming( ) &&
+									   jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER;
+
 	// the constant was -0.2 in quake3, but -.1 seems closest to the same visual effect in quake4
 	// (multiplayer only; single player keeps the gun where the weapon def puts it)
 	float fovOffset = 0; 
 	float curfov = g_fov.GetFloat();
-	if ( gameLocal.isMultiplayer && g_weaponFovEffect.GetBool() && curfov > 90.0f )
+	if ( retail ) {
+		fovOffset = jkx::WeaponFovOffset( gameLocal.isMultiplayer, curfov );
+	} else if ( gameLocal.isMultiplayer && g_weaponFovEffect.GetBool( ) && curfov > 90.0f ) {
 		fovOffset = -0.1f * ( curfov - 90.0f );
+	}
 
 	// these cvars are just for hand tweaking before moving a value to the weapon def
 	idVec3	gunpos( g_gun_x.GetFloat() + cl_gun_x.GetFloat(),
@@ -18787,6 +18796,23 @@ void idPlayer::CalculateViewWeaponPos( idVec3 &origin, idMat3 &axis, const idVec
 		gunpos = weapon->GetViewModelOffset();
 	}
 
+
+	if ( retail ) {
+		// Keep the converted model alignment and the native render interpolation.
+		// The camera supplies our base orientation, without a second turn lag.
+		const bool				  arena	 = gameLocal.isMultiplayer;
+		const jkx::weaponMotion_t motion = jkx::CalculateWeaponMotion(
+			arena, ( bobCycle & 128 ) != 0, xyspeed, bobfracsin, idMath::Sin( MS2SEC( gameLocal.time ) ),
+			gameLocal.time - landTime, landChange );
+		origin = viewOrigin + gunpos * viewAxis - physicsObj.GetGravityNormal( ) * motion.height;
+		angles = viewAxis.ToAngles( );
+		angles.pitch += motion.pitch;
+		angles.yaw += motion.yaw;
+		angles.roll += motion.roll;
+		const idAngles offset( g_gun_pitch.GetFloat( ), g_gun_yaw.GetFloat( ), g_gun_roll.GetFloat( ) );
+		axis = ( offset + weapon->GetViewModelAngles( ) ).ToMat3( ) * angles.ToMat3( );
+		return;
+	}
 
 	// as the player changes direction, the gun will take a small lag
 	idVec3	gunOfs = GunAcceleratingOffset();
@@ -24214,7 +24240,12 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( weaponWorldModel.GetSpawnId() != newWeaponWorldSpawnId || weaponViewModel.GetSpawnId() != newWeaponSpawnId ) {
 		SetWeapon( -1 );
 
-		if ( weaponWorldModel.SetSpawnId( newWeaponWorldSpawnId ) && weaponViewModel.SetSpawnId( newWeaponSpawnId ) ) {
+		const bool installed =
+			IsType( jkxMultiplayerPlayer::Type )
+				? jkx::InstallWeaponPairMP( weaponWorldModel, weaponViewModel, newWeaponWorldSpawnId, newWeaponSpawnId )
+				: weaponWorldModel.SetSpawnId( newWeaponWorldSpawnId ) &&
+					  weaponViewModel.SetSpawnId( newWeaponSpawnId );
+		if ( installed ) {
 			if ( !serverRaisePlaced ) {
 				weaponCatchup = true;
 			} else {

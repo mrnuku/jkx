@@ -555,7 +555,15 @@ void jkxBoltProjectile::RestartBlasterTrail( ) {
 	visual.Clear( );
 }
 
+#include "../jk3mp/RepeaterOrb.inl"
+
 void jkxBoltProjectile::presentation_t::Clear( ) {
+	if ( orb != -1 ) {
+		gameRenderWorld->FreeEntityDef( orb );
+		orb = -1;
+	}
+	orbRoll	 = 0;
+	orbFrame = -1;
 	for ( int index = 0; index < layerCount; ++index ) {
 		boltLayer_t &layer = layers[ index ];
 		if ( layer.handle != -1 ) {
@@ -640,6 +648,9 @@ void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const
 	// Q4 builds _sprite in the entity's local YZ plane. Face the viewer even for remote shots.
 	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
 	const renderView_t *view   = viewer ? viewer->GetRenderView( ) : NULL;
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( profile, "repeater_alt_bolt" ) ) {
+		visual.DistortionOrbJK3MP( entityNumber, origin, view );
+	}
 	const float			scale  = tailMsec > 0 || blaster ? jkx::MountedTailScale( age, tailMsec > 0 ? tailMsec : 75 )
 														 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
 	const bool			bloom  = blaster && jkxWeaponPresentation::UseHDRBloom( );

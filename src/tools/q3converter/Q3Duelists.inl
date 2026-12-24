@@ -150,6 +150,7 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 	npcClass.StripLeading( "class_" );
 	if ( !idStr::Icmp( role, "dkothos" ) || !idStr::Icmp( role, "vkothos" ) ) {
 		out += "\"healRosh\" \"1\"\n\"no_ranged_fire\" \"1\"\n\"healRoshCount\" \"100\"\n";
+		out += "\"fx_kothosLine\" \"effects/jk3/kothos_line\"\n\"fx_kothosBeam\" \"effects/jk3/kothos_beam\"\n";
 	} else if ( !idStr::Icmp( role, "rosh_dark" ) ) {
 		out += "\"darkRosh\" \"1\"\n";
 	}
@@ -575,6 +576,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
+		if ( !ExportTargetBeamMedia( assets, true ) ) {
+			return false;
+		}
 		// In SP_NPC_Jedi draw zero means Jedi2. ShadowTrooper uses the opposite order.
 		out += R"def(entityDef academy_jedi_pair
 {

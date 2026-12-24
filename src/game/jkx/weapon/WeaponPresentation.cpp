@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "WeaponPresentation.h"
 #include "WeaponMedia.h"
+#include "ViewWeapon.h"
 
 static idCVar g_weaponBloom( "g_weaponBloom", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							 "use HDR emission for lightsabers and blaster bolts when bloom is active" );
@@ -130,22 +131,22 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon,
 	}
 	PresentChargeLight( actor, origin, viewID, start, fullChargeTime, fallbackColor );
 	const float progress = idMath::ClampFloat( 0.0f, 1.0f, MS2SEC( gameLocal.time - start ) );
-	float		   size		= ( 1.5f + 6.0f * progress ) * ( weapon == jkx::weapon_t::WP_DEMP2 ? 1.75f : 1.0f );
+	idRandom	   random( gameLocal.time ^ actor.entityNumber );
+	const float	   size	  = jkx::ChargeDiameter( progress, random.RandomFloat( ), weapon == jkx::weapon_t::WP_DEMP2 );
 	renderEntity_t sprite = { };
 	sprite.entityNum	  = actor.entityNumber;
 	sprite.origin		  = origin;
+	sprite.axis =
+		idAngles( 0.0f, 0.0f, 360.0f * random.RandomFloat( ) ).ToMat3( ) * ( view ? view->viewaxis : actor.viewAxis );
 
-	sprite.axis			= view != NULL ? view->viewaxis : actor.viewAxis;
-	if ( jkx::BryarPistol( weapon ) ) {
-		idRandom random( gameLocal.time ^ actor.entityNumber );
-		size		= 6.0f * ( progress + 0.5f * random.RandomFloat( ) );
-		sprite.axis = idAngles( 0.0f, 0.0f, 360.0f * random.RandomFloat( ) ).ToMat3( ) * sprite.axis;
-		if ( viewID && actor.IsType( idPlayer::Type ) && g_viewKick.GetFloat( ) > 0.0f ) {
-			idPlayer &player = static_cast<idPlayer &>( actor );
-			if ( !player.IsVRHandAiming( ) ) {
-				const float shake = gameLocal.time - start > fullChargeTime ? 0.1f : progress * progress * 0.3f;
-				player.playerView.StartCameraShake( shake * g_viewKick.GetFloat( ), 100 );
-			}
+	// Campaign CG_Player also shakes the third-person camera. An arena
+	// world muzzle can belong to a remote shooter and never shakes us.
+	if ( gameLocal.GetLocalPlayer( ) == &actor && ( viewID || !gameLocal.isMultiplayer ) &&
+		 g_viewKick.GetFloat( ) > 0.0f ) {
+		idPlayer &player = static_cast<idPlayer &>( actor );
+		if ( !player.IsVRHandAiming( ) && gameLocal.time >= start ) {
+			const float shake = jkx::ChargeShake( gameLocal.isMultiplayer, gameLocal.time - start );
+			player.playerView.StartCameraShake( shake * g_viewKick.GetFloat( ), 100 );
 		}
 	}
 	sprite.hModel		= renderModelManager->FindModel( "_sprite" );
