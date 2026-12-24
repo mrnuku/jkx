@@ -26568,7 +26568,7 @@ idMultiplayerGame::DrawScoreBoard
 void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 	const bool classic = jkxClassicHud::MultiplayerActive( );
 	const bool review  = gameState && gameState->GetMPGameState( ) == GAMEREVIEW;
-	const bool visible = player->scoreBoardOpen || ( classic && review );
+	const bool visible = !jkxClassicHud::Hide2D( ) && ( player->scoreBoardOpen || ( classic && review ) );
 	if ( gameLocal.isClient && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( player )->ScoreboardFrame( visible );
 	}
@@ -27168,6 +27168,10 @@ static idStr MPFormatNotice( const char *strId, int type1, int parm1, int type2,
 		 gameLocal.mpGame.ObjectiveRoundMP( ) ) {
 		return jkx::ObjectiveMessageMP( parm1, parm2 );
 	}
+	if ( jkxClassicHud::MultiplayerActive( ) && type1 == idMultiplayerGame::CPARM_NONE &&
+		 type2 == idMultiplayerGame::CPARM_NONE && strId && strchr( strId, '@' ) ) {
+		return jkxClassicMatchHud::ServerText( strId );
+	}
 	const char *localized = common->GetLocalizedString( strId );
 	return MPFormatLocalizedTemplate( localized, MPFormatCenterPrintParm( type1, parm1 ),
 									  MPFormatCenterPrintParm( type2, parm2 ) );
@@ -27181,10 +27185,8 @@ static void MPShowCenterPrint( idPlayer *local, const idStr &notice, bool persis
 	if ( notice.IsEmpty( ) && type1 == idMultiplayerGame::CPARM_TEAM && type2 == idMultiplayerGame::CPARM_INT ) {
 		return;
 	}
-	const bool plain  = type1 == idMultiplayerGame::CPARM_NONE && type2 == idMultiplayerGame::CPARM_NONE;
-	const bool paired = type1 == idMultiplayerGame::CPARM_CLIENT && type2 == idMultiplayerGame::CPARM_CLIENT;
-	if ( jkxClassicHud::MultiplayerActive( ) && !persist && ( plain || paired ) && !notice.IsEmpty( ) ) {
-		local->playerView.ShowTargetNotice( notice.c_str( ) );
+	if ( jkxClassicHud::MultiplayerActive( ) && !persist ) {
+		jkxClassicMatchHud::CenterPrint( *local, notice );
 	} else {
 		local->GUIMainNotice( notice.c_str( ), persist );
 	}
@@ -27566,7 +27568,14 @@ void idMultiplayerGame::PrintMessage( int to, const char* msg ) {
 		return;
 	}
 
-	AddChatLine( "%s", msg );
+	// CG_Print_f expands server references on the receiving client only.
+	// Keep the original payload for clients using another language.
+	if ( jkxClassicHud::MultiplayerActive( ) && strstr( msg, "@@@" ) ) {
+		const idStr localized = jkxClassicMatchHud::ServerText( msg );
+		AddChatLine( "%s", localized.c_str( ) );
+	} else {
+		AddChatLine( "%s", msg );
+	}
 
 	if ( !gameLocal.isClient ) {
 		idBitMsg outMsg;

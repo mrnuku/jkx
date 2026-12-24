@@ -877,6 +877,23 @@ bool Presentation( assetSet_t &assets ) {
 			}
 			++briefingId;
 		}
+		// The common door and speeder scripts and the Rosh choice pass package
+		// references through cp. Keep the complete authored names for lookup.
+		const char *const prompts[] = { "DOOR_ELSEWHERE", "USE_TURBO", "WRONG_WAY", "LSDS_CHOICE" };
+		for ( int i = 0; i < 4; ++i ) {
+			const char *package = i == 3 ? "SP_INGAME" : "MENUS";
+			if ( ( i == 0 || i == 3 ) && !StringTable( assets, language, i == 3 ? "sp_ingame" : "menus", values,
+													   prompts + i, i == 3 ? 1 : 3 ) ) {
+				return false;
+			}
+			const int key = 91130200 + i;
+			if ( !AddString( text, key, values.GetString( prompts[ i ] ) ) ) {
+				return false;
+			}
+			if ( !idStr::Icmp( language, "english" ) ) {
+				declaration += va( "\"%s_%s\" \"#str_%d\"\n", package, prompts[ i ], key );
+			}
+		}
 		if ( !WriteText( va( "strings/%s_jk3_objectives.lang", language ), text + "}\n" ) ) {
 			return false;
 		}
@@ -3379,6 +3396,12 @@ bool ExportArsenalBatch( assetSet_t &assets, bool academy ) {
 
 #include "MovementMedia.inl"
 #include "Q3TargetPrint.inl"
+
+bool ReadArenaTextTable( assetSet_t &assets, const char *language, const char *table, idDict &values ) {
+	return StringTable( assets, language, table, values );
+}
+
+#include "Q3ClassicLabels.inl"
 
 bool ReadAcademyMenuLabels( assetSet_t &assets, const char *language, const char *const *keys, int count, int first,
 							idStr &output ) {

@@ -20,6 +20,7 @@
 #include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/weapon/SaberPreview.h"
+#include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/jk3sp/weapon/SaberMenu.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
@@ -4342,6 +4343,7 @@ void idGameLocal::MapShutdown( void ) {
 
 	// openQ4: a camera rig ends with its level, and puts its lens back
 	jkxSaberPreview::Clear( );
+	jkxClassicMatchHud::ClearModels( );
 	jkxCampaign::FreePortrait( );
 	gameCameraRig.MapShutdown();
 

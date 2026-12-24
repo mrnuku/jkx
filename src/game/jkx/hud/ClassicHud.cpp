@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
+#include "Layers.h"
 #include "../sp/hud/Datapad.h"
 #include "../mp/hud/ClassicHud.h"
 #include "../weapon/ArsenalPickupPolicy.h"
@@ -106,6 +107,21 @@ bool jkxClassicHud::ClassicHudActive( ) {
 	return ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
 			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
 		   idStr::Icmp( cg_hudStyle.GetString( ), "classic" ) == 0;
+}
+
+static idCVar cg_draw2D( "cg_draw2D", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "Draw Classic gameplay overlays" );
+
+bool jkxClassicHud::Hide2D( ) {
+	return jkx::Hide2D( ClassicHudActive( ), cg_draw2D.GetInteger( ) );
+}
+
+bool jkxClassicHud::HideStatus( const idPlayer &player ) {
+	// Both SP versions skip CG_DrawStats during zoom. The selection strip
+	// and pickup feed live outside that test in CG_Draw2D.
+	return !cvarSystem->GetCVarInteger( "cg_drawStatus" ) ||
+		   ( !gameLocal.isMultiplayer &&
+			 ( player.spawnArgs.GetBool( "binoculars_active" ) || player.spawnArgs.GetBool( "goggles_active" ) ||
+			   player.spawnArgs.GetBool( "disruptor_zoom" ) ) );
 }
 
 bool jkxClassicHud::MultiplayerActive( ) {

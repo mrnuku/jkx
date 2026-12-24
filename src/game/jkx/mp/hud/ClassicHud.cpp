@@ -20,6 +20,7 @@
 #include "../ForceMenu.h"
 #include "ForceMenu.inl"
 #include "../../jk3mp/hud/SiegeRadar.inl"
+#include "Model.inl"
 
 // Both releases always send status in team games. Keep the existing JKX
 // overlay enabled by default and let the viewer hide just the teammate rows.
@@ -42,9 +43,15 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	}
 }
 
+#include "CenterPrint.inl"
+#include "ArenaFont.inl"
+
 void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size,
-							   bool alignRight, bool alignLeft ) {
+							   bool alignRight, bool alignLeft, bool smallFont ) {
 	if ( !text || !*text ) {
+		return;
+	}
+	if ( PaintArenaTextMP( text, x, y, width, color, size, alignRight, alignLeft, smallFont ) ) {
 		return;
 	}
 	idList<uiHudPrimitive_t> glyphs;
@@ -129,15 +136,23 @@ static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) 
 	return { 0, 0 };
 }
 
+// CG_DrawRect scales the thickness separately on each axis before
+// submitting the four edges in the 640 by 480 HUD coordinate space.
+static void DrawBarBorderMP( float x, float y, float width, float height, const idMaterial *white ) {
+	const float side = jkx::HudBorderMP( renderSystem->GetScreenWidth( ), SCREEN_WIDTH );
+	const float edge = jkx::HudBorderMP( renderSystem->GetScreenHeight( ), SCREEN_HEIGHT );
+	renderSystem->SetColor( colorBlack );
+	renderSystem->DrawStretchPic( x, y, width, edge, 0, 0, 0, 0, white );
+	renderSystem->DrawStretchPic( x, y + height - edge, width, edge, 0, 0, 0, 0, white );
+	renderSystem->DrawStretchPic( x, y, side, height, 0, 0, 0, 0, white );
+	renderSystem->DrawStretchPic( x + width - side, y, side, height, 0, 0, 0, 0, white );
+}
+
 static void DrawCrosshairBarJK3MP( float x, float y, float fill, int side ) {
 	// CG_DrawHealthBar follows the projected crosshair, including the
 	// actual reticle size. Its two translucent fills never overlap.
 	const idMaterial *white = declManager->FindMaterial( "_white" );
-	renderSystem->SetColor( colorBlack );
-	renderSystem->DrawStretchPic( x, y, 50, 1, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x, y + 4, 50, 1, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x, y, 1, 5, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x + 49, y, 1, 5, 0, 0, 1, 1, white );
+	DrawBarBorderMP( x, y, 50, 5, white );
 	if ( fill > 1 ) {
 		renderSystem->SetColor4( side > 0 ? 0 : 1, side < 0 ? 0 : 1, 0, 0.4f );
 		renderSystem->DrawStretchPic( x + 1, y + 1, fill - 1, 4, 0, 0, 1, 1, white );
@@ -181,11 +196,7 @@ static void DrawGenericTimerBar( float height ) {
 	constexpr float	  x		= SCREEN_WIDTH - 10.0f - 53.0f;
 	constexpr float	  y		= SCREEN_HEIGHT - 50.0f - 96.0f;
 	const idMaterial *white = declManager->FindMaterial( "_white" );
-	renderSystem->SetColor( idVec4( 0, 0, 0, 1 ) );
-	renderSystem->DrawStretchPic( x, y, 10, 1, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x, y + 49, 10, 1, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x, y, 1, 50, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x + 9, y, 1, 50, 0, 0, 1, 1, white );
+	DrawBarBorderMP( x, y, 10, 50, white );
 	if ( height > 1 ) {
 		renderSystem->SetColor( idVec4( 1, 1, 0, 1 ) );
 		renderSystem->DrawStretchPic( x + 1, y + 51 - height, 8, height - 1, 0, 0, 1, 1, white );
@@ -207,6 +218,9 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const bool academy	= local == &view && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
+	if ( academy && !local->scoreBoardOpen && view.health > 0 ) {
+		DrawSiegeHUDItemJK3MP( view );
+	}
 	if ( ( trace || academy ) && view.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxHudState snapshot( static_cast<const jkxMultiplayerPlayer &>( view ) );
 		if ( trace ) {
@@ -236,6 +250,10 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				const int	health = hud.GetStateInt( va( "oq4_ts%d_%d_health", view.team, i ) );
 				const int	armor  = hud.GetStateInt( va( "oq4_ts%d_%d_armor", view.team, i ) );
 				idStr		location = hud.GetStateString( va( "oq4_ts%d_%d_location", view.team, i ) );
+				if ( !location.IsEmpty( ) && location[ 0 ] == '@' &&
+					 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+					location = ServerText( location );
+				}
 				if ( !location.IsEmpty( ) ) {
 					// CG_DrawTeamOverlay caps the location column at 16 in
 					// Outcast and 64 in Academy. Keep UTF-8 glyphs together.
@@ -379,14 +397,19 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		if ( hud.GetStateBool( va( "oq4_chat%d_live", i ) ) ) {
 			const idStr name = hud.GetStateString( va( "oq4_chat%d_name", i ) );
 			const idStr body = hud.GetStateString( va( "oq4_chat%d_text", i ) );
+			const bool	smallFont = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 			Text( va( "%s%s%s", name.c_str( ), name.IsEmpty( ) ? "" : ": ", body.c_str( ) ), 163,
 				  SCREEN_HEIGHT - 118 * scale - ( 3 - i ) * 16, 316,
-				  hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 1 ? cyan : colorWhite );
+				  hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 1 ? cyan : colorWhite, smallFont ? 0.78f : 1.0f,
+				  false, false, smallFont );
 		}
 	}
 	if ( hud.GetStateBool( "oq4_chatting" ) ) {
 		Text( va( "%s|%s", hud.GetStateString( "oq4_chatin_before" ), hud.GetStateString( "oq4_chatin_after" ) ), 320,
 			  192, 550, cyan );
+	}
+	if ( state != GAMEREVIEW ) {
+		DrawCenterString( *local );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
@@ -422,7 +445,7 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 									 : idVec4( tint.x, tint.y, tint.z, i % 2 ? .13f : .06f ) );
 		renderSystem->DrawStretchPic( 76, y - 9, 488, 18, 0, 0, 1, 1, white );
 		const int flag = row.powerups & ( jkx::SCORE_NEUTRAL_FLAG | jkx::SCORE_RED_FLAG | jkx::SCORE_BLUE_FLAG );
-		if ( flag ) {
+		if ( flag && cg_drawIcons.GetBool( ) && !DrawFlagModelMP( flag, y ) ) {
 			renderSystem->SetColor( flag & jkx::SCORE_NEUTRAL_FLAG ? colorWhite
 									: flag & jkx::SCORE_RED_FLAG   ? red
 																   : blue );

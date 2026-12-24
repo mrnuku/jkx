@@ -29,7 +29,7 @@ struct classicTick_t {
 	int height;
 };
 
-static void ClassicTicks( bool force, float fraction, bool datapad ) {
+static void ClassicTicks( const idVec4 &panel, bool force, float fraction, bool datapad ) {
 	static const classicTick_t ammoTicks[] = {
 		{ 12, 34, 10, 10 },	 { 13, 28, 10, 10 },  { 15, 23, 10, 10 },  { 19, 19, 10, 10 },	{ 23, 15, 10, 10 },
 		{ 29, 12, 10, 10 },	 { 34, 11, 10, 10 },  { 47, 11, -10, 10 }, { 52, 12, -10, 10 }, { 58, 15, -10, 10 },
@@ -45,7 +45,7 @@ static void ClassicTicks( bool force, float fraction, bool datapad ) {
 		renderSystem->SetColor4( brightness, brightness, brightness, 1 );
 		const char *name = force ? va( "jk2/classic/force_tick%d", halfIndex + 1 )
 								 : va( "jk2/classic/ammo_tick%d_%c", 7 - halfIndex, i < 7 ? 'l' : 'r' );
-		jkxClassicHud::ClassicPic( 560 + tick.x, 400 + tick.y, tick.width, tick.height, name, false, datapad );
+		jkxClassicHud::ClassicPic( panel.x + tick.x, panel.y + tick.y, tick.width, tick.height, name, false, datapad );
 	}
 }
 
@@ -221,35 +221,41 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 	}
 	const bool mp = MultiplayerActive( );
 	// CG_DrawStats does not own the selector, pickups or battery notice.
-	if ( datapad || !jkx::HideCampaignStatus( ) ) {
+	if ( datapad || !jkxClassicHud::HideStatus( player ) ) {
+		// CG_DrawStats falls back to the original bottom corners when
+		// an Outcast HUD window is absent. Only its origin moves the tics.
+		const idDict *menu	= gameLocal.FindEntityDefDict( "outcast_classic", false );
+		const idVec4  left	= menu ? menu->GetVec4( "lefthud", "0 400 80 80" ) : idVec4( 0, 400, 80, 80 );
+		const idVec4  right = menu ? menu->GetVec4( "righthud", "560 400 80 80" ) : idVec4( 560, 400, 80, 80 );
 		renderSystem->SetColor( colorWhite );
-		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft_innerframe", false, datapad );
+		jkxClassicHud::ClassicPic( left.x, left.y, 80, 80, "jk2/classic/hudleft_innerframe", false, datapad );
 		const float armor = float( player.inventory.armor ) / Max( 1, player.inventory.maxHealth );
 		for ( int i = 0; i < 2; ++i ) {
 			const float level = idMath::ClampFloat( 0, 1, armor * 2 - ( 1 - i ) );
 			renderSystem->SetColor4( 0, 0.613f * level, 0.097f * level, 1 );
-			jkxClassicHud::ClassicPic( 0, 400, 80, 80, i == 0 ? "jk2/classic/armor1" : "jk2/classic/armor2", false,
-									   datapad );
+			jkxClassicHud::ClassicPic( left.x, left.y, 80, 80, i == 0 ? "jk2/classic/armor1" : "jk2/classic/armor2",
+									   false, datapad );
 		}
 		renderSystem->SetColor4( 0, 0.613f, 0.097f, 1 );
-		ClassicNumber( 30, 454, player.inventory.armor, false, datapad );
+		ClassicNumber( int( left.x ) + 30, int( left.y ) + 54, player.inventory.armor, false, datapad );
 		const float health = idMath::ClampFloat( 0, 1, float( player.health ) / Max( 1, player.inventory.maxHealth ) );
 		renderSystem->SetColor4( 0.835f * health, 0.015f * health, 0.015f * health, 1 );
-		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/health", false, datapad );
+		jkxClassicHud::ClassicPic( left.x, left.y, 80, 80, "jk2/classic/health", false, datapad );
 		renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
-		ClassicNumber( 16, 440, player.health, true, datapad );
+		ClassicNumber( int( left.x ) + 16, int( left.y ) + 40, player.health, true, datapad );
 		renderSystem->SetColor( colorWhite );
 		if ( !datapad ) {
-			jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft", false, datapad );
+			jkxClassicHud::ClassicPic( left.x, left.y, 80, 80, "jk2/classic/hudleft", false, datapad );
 		}
-		jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
+		jkxClassicHud::ClassicPic( right.x, right.y, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
 		if ( mp && player.IsType( jkxMultiplayerPlayer::Type ) ) {
 			const jkxHudState state( *static_cast<const jkxMultiplayerPlayer *>( &player ) );
-			ClassicTicks( true, float( state.energy ) / JK2_FORCE_MAX_ENERGY, false );
+			ClassicTicks( right, true, float( state.energy ) / JK2_FORCE_MAX_ENERGY, false );
 		} else {
 			for ( const jk2ForceBinding_t &binding : JK2_FORCE_BINDINGS ) {
 				if ( player.spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
-					ClassicTicks( true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
+					ClassicTicks( right, true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY,
+								  datapad );
 					break;
 				}
 			}
@@ -263,8 +269,8 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 				static const char *const styles[] = { "jk2/classic/saber_stylesfast", "jk2/classic/saber_stylesmed",
 													  "jk2/classic/saber_stylesstrong" };
 				renderSystem->SetColor( colorWhite );
-				jkxClassicHud::ClassicPic( 560, 400, 80, 40, styles[ idMath::ClampInt( 1, 3, style ) - 1 ], false,
-										   datapad );
+				jkxClassicHud::ClassicPic( right.x, right.y, 80, 40, styles[ idMath::ClampInt( 1, 3, style ) - 1 ],
+										   false, datapad );
 			} else if ( idStr::Icmp( name, "weapon_baton" ) != 0 && player.weapon->TotalAmmoCount( ) >= 0 ) {
 				const int rounds = player.weapon->TotalAmmoCount( );
 				int		  maximum;
@@ -272,9 +278,9 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 					maximum = player.inventory.MaxAmmoForAmmoClass(
 						&player, rvWeapon::GetAmmoNameForIndex( player.weapon->GetAmmoType( ) ) );
 				}
-				ClassicTicks( false, float( rounds ) / Max( 1, maximum ), datapad );
+				ClassicTicks( right, false, float( rounds ) / Max( 1, maximum ), datapad );
 				renderSystem->SetColor4( 1, rounds > 0 ? 0.658f : 0, rounds > 0 ? 0.062f : 0, 1 );
-				ClassicNumber( 589, 426, rounds, false, datapad );
+				ClassicNumber( int( right.x ) + 29, int( right.y ) + 26, rounds, false, datapad );
 			}
 		}
 		if ( !mp ) {
@@ -289,13 +295,14 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 			}
 			if ( messageLit ) {
 				renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
-				jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
+				jkxClassicHud::ClassicPic( right.x + 33, right.y + 41, 16, 16, "jk2/classic/message_on", false,
+										   datapad );
 			}
 			renderSystem->SetColor( colorWhite );
-			jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_off", false, datapad );
+			jkxClassicHud::ClassicPic( right.x + 33, right.y + 41, 16, 16, "jk2/classic/message_off", false, datapad );
 		}
 		if ( !datapad ) {
-			jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudrightframe", false, datapad );
+			jkxClassicHud::ClassicPic( right.x, right.y, 80, 80, "jk2/classic/hudrightframe", false, datapad );
 		}
 		if ( datapad ) {
 			renderSystem->SetUseUIViewportFor2D( viewport );

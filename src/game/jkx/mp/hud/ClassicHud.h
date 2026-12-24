@@ -24,9 +24,14 @@ struct jkxScoreRow {
 
 class jkxClassicMatchHud {
 public:
+	static float TextWidth( const char *text, float size = 1.f );
+	static idStr ServerText( const char *text );
+	static void CenterPrint( idPlayer &viewer, const idStr &message, int y = 144 );
+	static void DrawCenterString( const idPlayer &viewer );
+	static void ClearModels( );
 	static void DrawScoreboard( const jkxScoreRow *rows, int count, int local, bool review, int scroll );
 	static void Text( const char *text, float x, float y, float width, const idVec4 &color, float size = 1.f,
-					  bool alignRight = false, bool alignLeft = false );
+					  bool alignRight = false, bool alignLeft = false, bool smallFont = false );
 	static void DrawMatch( idPlayer &view, idUserInterface &hud );
 	static bool DrawForceMenu( );
 	static const char *ForceLabelMP( bool academy, int index );

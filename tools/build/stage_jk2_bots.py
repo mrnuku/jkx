@@ -139,6 +139,45 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     print(f"Published {len(keys)} {title} deployable assets")
 
 
+def publish_arena_text(title, base, q4, runtime, profile, cache):
+    """Install the native Raven font definitions and localized server tables."""
+    from convert_kejim_campaign import collect_campaign_batch
+    from convert_yavin import promote_scene
+    from hashlib import sha256
+    import json
+
+    receipt = ROOT / ".tmp/jkx" / f"{title}-arena-text.json"
+    installed = runtime / "jkx"
+    if receipt.exists():
+        for key, digest in json.loads(receipt.read_text(encoding="utf-8")).items():
+            path = installed / key
+            if (not path.is_relative_to(installed) or path.resolve() != path
+                    or sha256(path.read_bytes()).hexdigest() != digest):
+                raise ValueError(f"Changed arena HUD file {path}")
+        return
+    game = profile / "jkx"
+
+    def run(label, command):
+        for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
+            path.unlink(missing_ok=True)
+        return native_run(runtime / "jkx.exe", runtime, q4, profile, cache, label,
+                          ["+set", "s_noSound", "1", *command], 180, visible=True, render_api="vulkan")
+
+    keys = collect_campaign_batch(game, run, f"{title}-arena-text",
+                                  ["+jkxQ3Convert", "--title", title, "arena-text", str(base), "+quit"],
+                                  f"jkxQ3Convert: exported {title} arena text")
+    required = {f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
+                f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
+                f"strings/english_{title}mp_server.lang"}
+    if not required <= set(keys):
+        raise ValueError(f"Missing arena HUD outputs {required - set(keys)}")
+    for key in keys:
+        dest = installed / key
+        if dest.resolve() != dest or dest.exists():
+            raise FileExistsError(dest)
+    promote_scene(game, installed, keys, {}, receipt)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -146,6 +185,7 @@ def main():
     parser.add_argument("--x", type=int, required=True)
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk2")
     parser.add_argument("--deployables-only", action="store_true")
+    parser.add_argument("--text-only", action="store_true")
     args = parser.parse_args()
     title = args.title
     academy = title == "jk3"
@@ -156,6 +196,10 @@ def main():
     runtime = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     cache = ROOT / ".tmp/jkx/runtime-cache"
+    if not args.deployables_only:
+        publish_arena_text(title, args.retail_base.resolve(), args.q4.resolve(), runtime, profile, cache)
+    if args.text_only:
+        return
     publish_deployables(title, args.retail_base.resolve(), args.q4.resolve(), runtime, profile, cache)
     if args.deployables_only:
         return

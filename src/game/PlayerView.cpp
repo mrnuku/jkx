@@ -37,12 +37,18 @@
 #endif
 
 void idPlayerView::ShowSecretNotice( ) {
+	if ( jkx::CenterPrintSP( "#str_981153" ) ) {
+		return;
+	}
 	targetNotice.Clear( );
 	checkpointNotice	= false;
 	campaignNoticeUntil = gameLocal.time + 3000;
 }
 
 void idPlayerView::ShowCheckpointNotice( ) {
+	if ( jkx::CenterPrintSP( "#str_107656" ) ) {
+		return;
+	}
 	targetNotice.Clear( );
 	checkpointNotice	= true;
 	campaignNoticeUntil = gameLocal.time + 3000;
@@ -891,14 +897,17 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		TileClearMP( *view );
 	}
 	// CG_Draw2D leaves the returning HUD and zoom mask above the closing bars.
-	DrawCameraBarsSP( );
+	const bool hide2D = jkxClassicHud::Hide2D( );
+	if ( !hide2D ) {
+		DrawCameraBarsSP( );
+	}
 
 	// draw screen blobs (a camera rig films the world without them). A rig's
 	// stretch through a player's own eyes is that player's view, so with the
 	// HUD on it keeps their HUD, as following them without a rig does.
 	const bool rigHidesOverlay = gameCameraRig.IsActive() &&
 		!( gameCameraRig.ShowsPlayerView() && g_showHud.GetBool() );
-	if ( !g_skipViewEffects.GetBool( ) && !rigHidesOverlay ) {
+	if ( !hide2D && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay ) {
 		DrawEffectFlashes( *view );
 		jkx::DrawBladeClash( *view );
 	}
@@ -911,7 +920,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || jkxClassicHud::MultiplayerActive( ) );
 
 	// draw screen blobs
-	if ( firstPersonEffects ) {
+	if ( firstPersonEffects && !hide2D ) {
 		// Soften the scene before damage indicators, HUD and wheel artwork.
 		DrawRetainedViewEffects( true );
 		if ( !gameLocal.isMultiplayer ) {
@@ -978,13 +987,13 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	idCamera *panel = player->GetPrivateCameraView( );
-	if ( panel && panel->IsType( jkxPanelTurret::Type ) && !jkx::HideCampaignStatus( ) && !gameLocal.inCinematic &&
-		 !rigHidesOverlay && !g_skipViewEffects.GetBool( ) && g_showHud.GetBool( ) &&
+	if ( !hide2D && panel && panel->IsType( jkxPanelTurret::Type ) && !jkx::HideCampaignStatus( ) &&
+		 !gameLocal.inCinematic && !rigHidesOverlay && !g_skipViewEffects.GetBool( ) && g_showHud.GetBool( ) &&
 		 jkxClassicHud::ClassicHudActive( ) ) {
 		jkxClassicHud::DrawPanelTurret( *panel );
 	}
 
-	if ( !intermission && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay && g_showHud.GetBool( ) &&
+	if ( !hide2D && !intermission && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay && g_showHud.GetBool( ) &&
 		 !gameLocal.inCinematic && !gameLocal.GetCamera( ) && !player->GetPrivateCameraView( ) ) {
 		const bool thirdPerson = view->viewID != player->entityNumber + 1;
 		if ( gameLocal.isMultiplayer && player->IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -1013,18 +1022,21 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		// RAVEN END
 	}
 
-	if ( hud != NULL ) {
+	if ( !hide2D && hud != NULL ) {
 		player->DrawReticle( *view );
 	}
 
-	DrawGoggles( );
-	DrawCampaignInterfaceSP( );
-
-	// Dialogue subtitles sit above the HUD and below debug post-process tests.
-	if ( !player->objectiveSystemOpen || !jkxClassicHud::ClassicHudActive( ) ) {
-		DrawSubtitles( );
+	if ( !hide2D ) {
+		DrawGoggles( );
+		// Scroll and captions survive a cinematic. Center prints remain above
+		// normal HUD text and misc cameras but are suppressed in cinematics.
+		DrawCampaignInterfaceSP( false );
+		if ( !player->objectiveSystemOpen || !jkxClassicHud::ClassicHudActive( ) ) {
+			DrawSubtitles( );
+		}
+		DrawCampaignInterfaceSP( true );
+		DrawCampaignNotice( );
 	}
-	DrawCampaignNotice( );
 
 	// test a single material drawn over everything
 	if ( g_testPostProcess.GetString()[0] ) {

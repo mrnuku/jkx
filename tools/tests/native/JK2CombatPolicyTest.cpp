@@ -5724,6 +5724,9 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H13MPTest.inl"
 #include "H13SPTest.inl"
 #include "H13WalkerTest.inl"
+#include "H14LayersTest.inl"
+#include "H14MPTest.inl"
+#include "H14SPTest.inl"
 static_assert( jkx::RoffClientCues( false, true, false ) );
 static_assert( jkx::RoffClientCues( false, false, false ) );
 static_assert( jkx::RoffClientCues( true, true, false ) );

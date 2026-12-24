@@ -66,6 +66,7 @@
 #include "jkx/force/Powers.h"
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/hud/Layers.h"
 #include "jkx/sp/camera/Interface.h"
 #include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/mp/hud/HudState.h"
@@ -6396,8 +6397,11 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		if ( cursor ) {
 			cursor->HandleNamedEvent( "showCrossCombat" );
 		}
-	}		
+	}
 
+	if ( !objectiveSystemOpen && jkxClassicHud::Hide2D( ) ) {
+		return;
+	}
 	if ( disableHud || influenceActive != INFLUENCE_NONE || privateCameraView || !_hud || !g_showHud.GetBool() ) {
 		return;
 	}
@@ -6715,11 +6719,16 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 			}
 		}
 		if ( jkxClassicHud::ClassicHudActive( ) ) {
-			if ( health > 0 && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "goggles_active" ) &&
-				 !spawnArgs.GetBool( "disruptor_zoom" ) ) {
+			const bool review = gameLocal.isMultiplayer && gameLocal.mpGame.GetGameState( ) &&
+								gameLocal.mpGame.GetGameState( )->GetMPGameState( ) == GAMEREVIEW;
+			const bool showPlayer =
+				jkx::ShowClassicPlayer( gameLocal.isMultiplayer, p && p->scoreBoardOpen, review, health );
+			if ( showPlayer && ( !gameLocal.isMultiplayer || ( !spawnArgs.GetBool( "binoculars_active" ) &&
+															   !spawnArgs.GetBool( "goggles_active" ) &&
+															   !spawnArgs.GetBool( "disruptor_zoom" ) ) ) ) {
 				jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false, bossEnemy.GetEntity( ) );
 			}
-			if ( health > 0 && lowAmmoWarning ) {
+			if ( showPlayer && lowAmmoWarning ) {
 				const char	 *name	   = NULL;
 				const idDict *equipped = AmmoWarningWeaponSP( *this, currentWeapon, name );
 				if ( jkx::DrawAmmoWarningSP( lowAmmoWarning, equipped && equipped->GetInt( "source_ammotype" ) != 0,
