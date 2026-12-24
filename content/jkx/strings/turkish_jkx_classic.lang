@@ -665,4 +665,13 @@
 	"#str_90001864" "Taşınabilir taret\nEtkinleştirildiğinde açılır ve yakındaki düşmanlara otomatik olarak ateş eder."
 	"#str_91206811" "İzleyici"
 	"#str_91206812" "Otomatik katıl"
+	"#str_91200108" "Soğurma"
+	"#str_91200109" "Koruma"
+	"#str_91200110" "Sezgi"
+	"#str_91200111" "Emme"
+	"#str_91200112" "Karanlık öfke"
+	"#str_91200113" "Güç sezgisi\nSüre: Değişken\nEtki alanı: Nesneler veya kişiler\nEtki: Jedi, görünmez ya da engellerin arkasında kalan kişileri ve nesneleri görebilir.\n\n"
+	"#str_91200114" "Seviye 1 - Jedi 5 saniye boyunca yakın mesafedeki kişileri ve görünmez işaretleri sezer."
+	"#str_91200115" "Seviye 2 - Jedi 10 saniye boyunca orta mesafedeki kişileri, nesneleri ve görünmez işaretleri sezer."
+	"#str_91200116" "Seviye 3 - Jedi 20 saniye boyunca uzak mesafedeki kişileri, nesneleri ve görünmez işaretleri sezer ve canlıların sağlığını görür."
 }

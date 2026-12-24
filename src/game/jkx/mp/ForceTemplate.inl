@@ -102,6 +102,7 @@ static void ApplyPresetMP( jkx::forceMenu_t &menu, const char *name, const char 
 		// A console-loaded file beyond the feeder limit is still editable.
 		menu.powers = jkx::LegalizedForcePowers( request, menu.rank, menu.freeSaber, menu.teamForce, menu.teams,
 												 menu.disabled, menu.academy );
+		menu.touched = true;
 		menu.preset = 0;
 	}
 }

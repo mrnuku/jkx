@@ -119,6 +119,43 @@ static int SiegeMenuSlotJK3MP( const idDict &map, int side, int button, int afte
 	return 0;
 }
 
+// Only materialized controls participate in Item_SetFocus. Pointer exit
+// restores the authored colors without discarding the last keyboard focus.
+static int siegeFocus;
+
+static void FocusSiegePointerJK3MP( const idDict &menu ) {
+	const int x = voiceMouseX;
+	const int y = voiceMouseY;
+	FocusSiegeActionJK3MP( jkx::SiegeTeamHitJK3MP( x, y ) );
+	if ( siegeAction != jkx::teamRequestMP_t::COUNT ) {
+		siegeFocus = 0;
+		return;
+	}
+	const int	  side		   = x < 46 ? 1 : 2;
+	const int	  goal		   = jkx::SiegeObjectiveHitJK3MP( side, x, y );
+	const int	  button	   = jkx::SiegeClassHitJK3MP( x, y );
+	const int	  footer	   = jkx::SiegeFooterJK3MP( x, y );
+	constexpr int teamCount	   = 2;
+	constexpr int goalsPerTeam = 8;
+	constexpr int classCount   = 6;
+	constexpr int lastGoal	   = teamCount + teamCount * goalsPerTeam;
+	int			  focus		   = jkx::SiegeSideHitJK3MP( x, y );
+	if ( goal && menu.FindKey( va( "team%d_obj%d_desc", side, goal ) ) ) {
+		focus = teamCount + ( side - 1 ) * goalsPerTeam + goal;
+	} else if ( button >= 0 ) {
+		const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+		if ( map && SiegeMenuSlotJK3MP( *map, siegePageSide, button, 0 ) ) {
+			focus = lastGoal + button + 1;
+		}
+	} else if ( footer ) {
+		focus = lastGoal + classCount + footer;
+	}
+	if ( focus && focus != siegeFocus ) {
+		siegeFocus = focus;
+		ArenaMenuSoundMP( "menuroam" );
+	}
+}
+
 static void SelectSiegeSideJK3MP( const idDict &map, int side ) {
 	ResetSiegeScrollJK3MP( );
 	siegePageSide  = side;
@@ -149,6 +186,7 @@ static void OpenSiegePageJK3MP( ) {
 	// siege_class.menu always starts with the first team's first objective.
 	siegeGoalSide	= 1;
 	siegeClassShown = true;
+	siegeFocus		= 0;
 	siegeAction		= jkx::teamRequestMP_t::COUNT;
 	voicePointer	= false;
 	voiceMouseX		= 350;
@@ -223,11 +261,10 @@ static void SiegeInputJK3MP( int key, bool control ) {
 			return;
 		} else if ( jkx::SiegeClassHitJK3MP( x, y ) >= 0 ) {
 			button = jkx::SiegeClassHitJK3MP( x, y );
-		} else if ( y >= 120 && y < 360 && ( y - 120 ) % 30 < 24 &&
-					( ( x >= 22 && x < 46 ) || ( x >= 273 && x < 297 ) ) ) {
+		} else {
 			const int side = x < 46 ? 1 : 2;
-			const int goal = 1 + ( y - 120 ) / 30;
-			if ( menu->FindKey( va( "team%d_obj%d_desc", side, goal ) ) ) {
+			const int goal = jkx::SiegeObjectiveHitJK3MP( side, x, y );
+			if ( goal && menu->FindKey( va( "team%d_obj%d_desc", side, goal ) ) ) {
 				siegeGoalSide = side;
 				siegePageGoal = goal;
 			}
@@ -421,9 +458,15 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 			const bool	 done		 = ( completed & ( 1 << ( n - 1 ) ) ) != 0;
 			const bool	 highlighted = siegeGoalSide == side && siegePageGoal == n;
 			const int	 y			 = 120 + 30 * ( n - 1 );
-			const idVec4 teamColor	 = side == 1 ? idVec4( .7f, 0, 0, 1 ) : idVec4( 0, 0, .7f, 1 );
+			const bool	 over	   = voicePointer && jkx::SiegeObjectiveHitJK3MP( side, voiceMouseX, voiceMouseY ) == n;
+			const float	 intensity = over ? 1.f : .7f;
+			const idVec4 teamColor = side == 1 ? idVec4( intensity, 0, 0, 1 ) : idVec4( 0, 0, intensity, 1 );
 			SiegePictureJK3MP( "_white", x, y, 24, 24, teamColor );
-			jkxClassicMatchHud::Text( va( "%d", n ), x + 12, y + 12, 23, highlighted ? gold : colorWhite, 1.4f );
+			jkxClassicMatchHud::Text( va( "%d", n ), x + 12, y + 12, 23,
+									  over			? colorWhite
+									  : highlighted ? gold
+													: idVec4( .75f, .75f, .75f, 1 ),
+									  1.4f );
 			if ( done ) {
 				SiegePictureJK3MP( "jk3/hud/cross", x, y, 24, 24, colorWhite );
 			}

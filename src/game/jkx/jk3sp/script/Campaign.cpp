@@ -172,6 +172,24 @@ const char *StorySpeaker( const idDict &layout, bool victory, const char *head )
 	return "";
 }
 
+void PlayCampaignSound( idPlayer &player, const char *key, bool voice ) {
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+	if ( !layout ) {
+		return;
+	}
+	const char *path = layout->GetString( key );
+	if ( !*path ) {
+		return;
+	}
+	// Selection media contains direct wave paths. Let the sound manager
+	// construct their implicit shaders, keeping focus separate from speech.
+	const idSoundShader *sound = declManager->FindSound( path );
+	if ( sound ) {
+		player.StartSoundShader( sound, voice ? SND_CHANNEL_RADIO : SND_CHANNEL_ITEM, voice ? SSF_GLOBAL : 0, false,
+								 NULL );
+	}
+}
+
 void SummaryPage( idPlayer &player, int page ) {
 	idDict	   &state	= player.spawnArgs;
 	const int	story	= state.GetInt( "selection_story" );
@@ -212,11 +230,8 @@ void SummaryPage( idPlayer &player, int page ) {
 	state.Set( "selection_line", line );
 	state.Set( "selection_speaker", speaker );
 	SetPage( state, page );
-	if ( layout && !state.GetBool( "selection_silent" ) ) {
-		const char *path = layout->GetString( "voice_" + line );
-		if ( path[ 0 ] ) {
-			player.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_RADIO, SSF_GLOBAL, false, NULL );
-		}
+	if ( !state.GetBool( "selection_silent" ) ) {
+		PlayCampaignSound( player, "voice_" + line, true );
 	}
 	state.SetBool( "selection_silent", false );
 }
@@ -234,6 +249,8 @@ int Rows( const idDict &state ) {
 	switch ( state.GetInt( "selection_page" ) ) {
 		case MISSIONS:
 			return state.GetInt( "selection_story" ) % 6 == 5 || state.GetInt( "selection_story" ) % 6 == 0 ? 6 : 5;
+		case ACKNOWLEDGMENT:
+			return 1;
 		case FORCE:
 			return 10;
 		case WEAPONS:
@@ -330,9 +347,6 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y )
 	} else if ( page == ACKNOWLEDGMENT ) {
 		if ( Hit( layout.GetVec4( va( "tier%d_nextscreen_button", tier ) ), x, y ) ) {
 			return 0;
-		}
-		if ( Hit( layout.GetVec4( va( "tier%d_backbut", tier ) ), x, y ) ) {
-			return 1;
 		}
 	} else if ( page == BRIEFING || state.GetBool( "selection_return" ) ) {
 		if ( Hit( layout.GetVec4( va( "tier%d_accbut1", tier ) ), x, y ) ) {
@@ -579,9 +593,11 @@ void jkxCampaign::Store( const idDict &state, idDict &persistent ) {
 		}
 	}
 	const int weapons = state.GetInt( "selection_weapons" );
+	const idDict *layout  = gameLocal.FindEntityDefDict( "academy_selection", false );
 	for ( int i = 0; i < 11; ++i ) {
 		if ( weapons & ( 1 << i ) ) {
-			persistent.SetInt( ammoKeys[ i ], amounts[ i ] );
+			const int grant = layout ? layout->GetInt( va( "ammo_select%d", i ) ) : 0;
+			persistent.SetInt( ammoKeys[ i ], jkx::CampaignGrantJK3SP( grant, amounts[ i ] ) );
 		}
 	}
 }
@@ -732,6 +748,9 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	}
 	if ( state.GetBool( "selection_help" ) ) {
 		if ( back || ( accept && !outside ) ) {
+			if ( !back ) {
+				PlayCampaignSound( player, "snd_nomenu", false );
+			}
 			PopHelp( state, page );
 		}
 		return true;
@@ -754,7 +773,19 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 		if ( accept || ( back && page == ALIGNMENT ) ) {
 			player.StopSound( SND_CHANNEL_RADIO, false );
 			if ( page == VICTORY ) {
+				// Only the victory panel's story buttons run startmap.
+				// ingameGotoTier uses its own buttons even for the same story.
+				const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+				if ( layout ) {
+					state.Set( "selection_interlude",
+							   layout->GetString( va( "story_map_%d", state.GetInt( "selection_story" ) ) ) );
+				}
 				SummaryPage( player, STORY );
+			} else if ( page == STORY && *state.GetString( "selection_interlude" ) ) {
+				const idStr destination = state.GetString( "selection_interlude" );
+				state.Set( "selection_map", destination );
+				state.SetBool( "selection_return", true );
+				Confirm( player );
 			} else if ( page == ALIGNMENT && !back ) {
 				Confirm( player );
 			} else if ( page == STORY && ( state.GetInt( "selection_story" ) % 6 == 0 ||
@@ -783,12 +814,21 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 		}
 		return true;
 	}
-	if ( page == ACKNOWLEDGMENT && ( back || accept ) ) {
-		player.StopSound( SND_CHANNEL_RADIO, false );
+	// All fifteen accbut actions hide Back and focus nextscreen_button.
+	// Only that button closes the acknowledgment and opens Force Select.
+	if ( page == ACKNOWLEDGMENT ) {
+		if ( accept && !back && cursor == 0 ) {
+			jkx::MenuFocusSoundSP( player, true );
+			player.StopSound( SND_CHANNEL_RADIO, false );
+			SetPage( state, CanAllocate( state ) ? FORCE : WEAPONS );
+		}
+		return true;
 	}
 	if ( back || ( accept && page != MISSIONS && cursor == count - 1 ) ) {
-		if ( page == BRIEFING || page == ACKNOWLEDGMENT ) {
+		if ( page == BRIEFING ) {
 			jkx::MenuSoundSP( player, "sound/jk3/interface/esc" );
+		} else if ( page == FORCE ) {
+			jkx::MenuFocusSoundSP( player, true );
 		}
 		if ( page == MISSIONS || ( page == WEAPONS && state.GetInt( "selection_mandatory" ) ) ) {
 			ClearSelection( state );
@@ -818,16 +858,16 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 			SetPage( state, BRIEFING );
 		}
 	} else if ( page == BRIEFING ) {
-		const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
-		if ( layout ) {
-			const char *path = layout->GetString( va( "voice_tier%d_accbut%d", state.GetInt( "selection_tier" ) + 1,
-													  state.GetInt( "selection_mission" ) + 1 ) );
-			player.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_RADIO, SSF_GLOBAL, false, NULL );
+		const int	tier  = state.GetInt( "selection_tier" );
+		const idStr voice = va( "voice_tier%d_accbut%d", tier + 1, state.GetInt( "selection_mission" ) + 1 );
+		if ( jkx::CampaignVoiceFirstJK3SP( tier ) ) {
+			PlayCampaignSound( player, voice, true );
 		}
 		SetPage( state, ACKNOWLEDGMENT );
-	} else if ( page == ACKNOWLEDGMENT ) {
 		jkx::MenuFocusSoundSP( player, true );
-		SetPage( state, CanAllocate( state ) ? FORCE : WEAPONS );
+		if ( !jkx::CampaignVoiceFirstJK3SP( tier ) ) {
+			PlayCampaignSound( player, voice, true );
+		}
 	} else if ( page == FORCE ) {
 		const int pending = state.GetInt( "selection_power", "-1" );
 		if ( cursor == 8 ) {
@@ -853,7 +893,11 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 			for ( int i = 0; i < 3; ++i ) {
 				state.SetInt( va( "selection_slot%d", i ), loadout.slots[ i ] );
 			}
-			state.SetInt( "selection_weapons", bits ^ ( 1 << cursor ) );
+			const int selected = bits ^ ( 1 << cursor );
+			state.SetInt( "selection_weapons", selected );
+			if ( jkx::CampaignSelectionCueJK3SP( cursor, bits, selected ) ) {
+				PlayCampaignSound( player, va( "snd_select%d", cursor ), false );
+			}
 			state.SetInt( "selection_removed", state.GetInt( "selection_removed" ) | ( bits & ( 1 << cursor ) ) );
 		}
 	} else if ( page == CONFIRM ) {
@@ -991,7 +1035,11 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 		input.buttons	  = enter ? BUTTON_USE : 0;
 		SelectionInput( *player, input, true, tab );
 	} else if ( CampaignDatapad( *player ) ) {
-		jkxDatapad::MenuKey( *player, horizontal, vertical, enter, cancel || tab );
+		if ( tab && !cancel ) {
+			player->ToggleObjectives( );
+		} else {
+			jkxDatapad::MenuKey( *player, horizontal, vertical, enter, cancel );
+		}
 	}
 }
 
@@ -1490,7 +1538,6 @@ struct selectionView_t {
 				Portrait( layout.GetVec4( group + ( speaker == "protocol" ? "prot" : speaker.c_str( ) ) ), speaker );
 				Paragraph( idVec4( 34, 313, 320, 116 ),
 						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite );
-				Button( layout.GetVec4( group + "backbut" ), "menu_BACK_CAPS", cursor == 1 );
 				Button( idVec4( 520, 440, 94, 24 ), "menu_NEXT", cursor == 0 );
 				return;
 			}

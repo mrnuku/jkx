@@ -665,4 +665,13 @@
 	"#str_90001864" "Hordozható őrtorony\nBekapcsolás után kinyílik, és automatikusan tüzet nyit a közeli ellenfelekre."
 	"#str_91206811" "Néző"
 	"#str_91206812" "Automatikus belépés"
+	"#str_91200108" "Elnyelés"
+	"#str_91200109" "Védelem"
+	"#str_91200110" "Érzékelés"
+	"#str_91200111" "Elszívás"
+	"#str_91200112" "Sötét düh"
+	"#str_91200113" "Erőérzékelés\nIdőtartam: Változó\nHatókör: Tárgyak vagy személyek\nHatás: A Jedi látja a láthatatlan vagy akadályok mögött rejtőző személyeket és tárgyakat.\n\n"
+	"#str_91200114" "1. szint - A Jedi 5 másodpercig érzékeli a közeli személyeket és a láthatatlan jelzéseket."
+	"#str_91200115" "2. szint - A Jedi 10 másodpercig közepes távolságból érzékeli a személyeket, a tárgyakat és a láthatatlan jelzéseket."
+	"#str_91200116" "3. szint - A Jedi 20 másodpercig nagy távolságból is érzékeli a személyeket, a tárgyakat és a láthatatlan jelzéseket, és látja az élőlények életerejét."
 }

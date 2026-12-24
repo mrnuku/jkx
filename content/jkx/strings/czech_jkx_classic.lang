@@ -665,4 +665,13 @@
 	"#str_90001864" "Přenosná hlídka\nPo aktivaci se rozloží a automaticky střílí na okolní nepřátele."
 	"#str_91206811" "Divák"
 	"#str_91206812" "Připojit automaticky"
+	"#str_91200108" "Absorpce"
+	"#str_91200109" "Ochrana"
+	"#str_91200110" "Vnímání"
+	"#str_91200111" "Vysávání"
+	"#str_91200112" "Temná zuřivost"
+	"#str_91200113" "Vnímání Sílou\nTrvání: Proměnlivé\nOblast účinku: Předměty nebo osoby\nÚčinek: Jedi vidí neviditelné osoby a předměty i ty, které zakrývají překážky.\n\n"
+	"#str_91200114" "Stupeň 1 - Po dobu 5 sekund Jedi vnímá osoby a neviditelné značky na krátkou vzdálenost."
+	"#str_91200115" "Stupeň 2 - Po dobu 10 sekund Jedi vnímá osoby, předměty a neviditelné značky na střední vzdálenost."
+	"#str_91200116" "Stupeň 3 - Po dobu 20 sekund Jedi vnímá osoby, předměty a neviditelné značky na velkou vzdálenost a vidí zdraví živých bytostí."
 }

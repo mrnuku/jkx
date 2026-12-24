@@ -665,4 +665,13 @@
 	"#str_90001864" "Przenośna wieżyczka\nPo włączeniu rozkłada się i automatycznie ostrzeliwuje pobliskich wrogów."
 	"#str_91206811" "Obserwator"
 	"#str_91206812" "Dołącz automatycznie"
+	"#str_91200108" "Absorpcja"
+	"#str_91200109" "Ochrona"
+	"#str_91200110" "Wyczuwanie"
+	"#str_91200111" "Wysysanie"
+	"#str_91200112" "Mroczny gniew"
+	"#str_91200113" "Wyczuwanie Mocą\nCzas trwania: Zmienny\nObszar działania: Przedmioty lub osoby\nEfekt: Jedi widzi niewidzialne osoby i przedmioty oraz te ukryte za przeszkodami.\n\n"
+	"#str_91200114" "Poziom 1 - Przez 5 sekund Jedi wyczuwa osoby i niewidoczne znaczniki z bliska."
+	"#str_91200115" "Poziom 2 - Przez 10 sekund Jedi wyczuwa osoby, przedmioty i niewidoczne znaczniki ze średniej odległości."
+	"#str_91200116" "Poziom 3 - Przez 20 sekund Jedi wyczuwa osoby, przedmioty i niewidoczne znaczniki z daleka oraz widzi stan zdrowia żywych istot."
 }

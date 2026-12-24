@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../hud/ClassicHud.h"
 #include "Datapad.h"
+#include "DatapadEvents.h"
 #include "Moves.h"
 #include "MenuFocus.h"
 #include "MenuStack.h"
@@ -35,6 +36,7 @@ struct datapadEntry_t {
 	idStr title;
 	idStr description;
 	idStr icon;
+	int	  ordinal;
 	int	  count = 0;
 };
 
@@ -45,7 +47,8 @@ static const char *DatapadText( const idDict &strings, const char *key ) {
 void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index ) {
 	idUserInterface &gui	 = *player.objectiveSystem;
 	const bool		 academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
-	if ( !player.objectiveSystemOpen && page == 0 ) {
+	const bool		 opening = !player.objectiveSystemOpen && page == 0;
+	if ( opening ) {
 		page = jkx::DatapadStartSP( player.spawnArgs.FindKey( "datapad_selected_power" ) != NULL );
 		gui.SetStateBool( "datapad_strafing", false );
 		gui.SetStateBool( "datapad_moving", false );
@@ -55,7 +58,7 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	gui.SetStateBool( "datapad_academy", academy );
 	const idDict *strings  = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
 	const idDict *moves	   = academy ? gameLocal.FindEntityDefDict( "classic_moves_text", false ) : NULL;
-	const bool	  entering = gui.GetStateInt( "datapad_page" ) != page;
+	const bool	  entering = opening || gui.GetStateInt( "datapad_page" ) != page;
 	if ( strings == NULL ) {
 		return;
 	}
@@ -103,6 +106,12 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 		return;
 	}
 	idList<datapadEntry_t> entries;
+	const char			  *slotKey		= page == 1	  ? "datapad_weapon_slot"
+										  : page == 2 ? "datapad_inventory_slot"
+													  : "datapad_power_slot";
+	const int			   previous		= gui.GetStateInt( slotKey, page == 1 ? "-1" : "0" );
+	int					   next			= -1;
+	int					   updatedIndex = -1;
 	if ( page == 1 ) {
 		// Only the datapad weapon list clears the pickup, not the live weapon strip.
 		if ( player.hud ) {
@@ -119,7 +128,9 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 			}
 			const idDeclEntityDef *def = player.GetWeaponDef( slot );
 			if ( def != NULL && idStr::Icmp( def->GetName( ), source.weapon ) == 0 ) {
+				next				  = jkx::NextDatapadIndexSP( previous, i, entries.Num( ), next );
 				datapadEntry_t &entry = entries.Alloc( );
+				entry.ordinal		  = i;
 				entry.title			  = DatapadText( *strings, source.title );
 				const bool empty	  = !jkxClassicHud::WeaponIconAvailable( player, slot );
 				entry.icon			  = academy ? jkxClassicHud::WeaponIconJK3( source.weapon, empty )
@@ -148,25 +159,18 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 			{ "ITEM_GOODIE_KEY", "GOODIE_KEY_DESC", "textures/jk2/datapad/i_icon_goodie_key" },
 			{ "ITEM_SECURITY_KEY", "SECURITY_KEY_DP_DESC", "textures/jk2/datapad/i_icon_security_key" } };
 		static_assert( sizeof( sources ) / sizeof( sources[ 0 ] ) == CLASSIC_SP_ITEM_COUNT );
-		int		  visible[ CLASSIC_SP_ITEM_COUNT ];
-		const int previous = gui.GetStateInt( "datapad_inventory_slot" );
-		int		  next	   = -1;
 		for ( int i = 0; i < CLASSIC_SP_ITEM_COUNT; ++i ) {
 			const int count = jkx::InventoryCountSP( player, jkx::InventorySlotSP( i ) );
 			if ( count <= 0 ) {
 				continue;
 			}
-			next					  = jkx::NextDatapadIndexSP( previous, i, entries.Num( ), next );
-			visible[ entries.Num( ) ] = i;
-			datapadEntry_t &entry	  = entries.Alloc( );
-			entry.title				  = DatapadText( *strings, sources[ i ].name );
-			entry.description		  = DatapadText( *strings, sources[ i ].desc );
-			entry.icon				  = sources[ i ].icon;
-			entry.count				  = count;
-		}
-		if ( entries.Num( ) ) {
-			index = entering ? Max( 0, next ) : ( index % entries.Num( ) + entries.Num( ) ) % entries.Num( );
-			gui.SetStateInt( "datapad_inventory_slot", visible[ index ] );
+			next				  = jkx::NextDatapadIndexSP( previous, i, entries.Num( ), next );
+			datapadEntry_t &entry = entries.Alloc( );
+			entry.ordinal		  = i;
+			entry.title			  = DatapadText( *strings, sources[ i ].name );
+			entry.description	  = DatapadText( *strings, sources[ i ].desc );
+			entry.icon			  = sources[ i ].icon;
+			entry.count			  = count;
 		}
 	} else if ( page == 3 ) {
 		struct powerEntry_t {
@@ -185,28 +189,48 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 												{ "force_lightning_level", "LIGHTNING", "l1" },
 												{ "saber_throw", "SABER_THROW", "saber_throw" },
 												{ "saber_defense", "SABER_DEFENSE", "saber_defend" },
-												{ "saber_offense", "SABER_OFFENSE", "saber_attack" } };
-		const idStr				  updated	= player.spawnArgs.GetString( "datapad_selected_power" );
+												{ "saber_offense", "SABER_OFFENSE", "saber_attack" },
+												{ "force_absorb_level", "ABSORB", "lt_absorb" },
+												{ "force_protect_level", "PROTECT", "lt_protect" },
+												{ "force_sight_level", "SENSE", "sight" },
+												{ "force_drain_level", "DRAIN", "dk_drain" },
+												{ "force_rage_level", "RAGE", "dk_rage" } };
+		static_assert( sizeof( sources ) / sizeof( sources[ 0 ] ) == jkx::PAD_POWER_COUNT );
+		const idDict *selection = academy ? gameLocal.FindEntityDefDict( "academy_selection", false ) : NULL;
+		const idStr	  updated	= player.spawnArgs.GetString( "datapad_selected_power" );
 		player.spawnArgs.Delete( "datapad_selected_power" );
-		for ( const powerEntry_t &source : sources ) {
-			const int rank = idMath::ClampInt( 0, 3, player.spawnArgs.GetInt( source.rank ) );
+		for ( int i = 0; i < jkx::DatapadPowerCountSP( academy ); ++i ) {
+			const jkx::datapadPower_t power	 = jkx::DatapadPowerSP( academy, i );
+			const powerEntry_t		 &source = sources[ power ];
+			const int				  rank	 = idMath::ClampInt( 0, 3, player.spawnArgs.GetInt( source.rank ) );
 			if ( rank > 0 ) {
 				if ( updated == source.rank ) {
-					index = entries.Num( );
+					updatedIndex = entries.Num( );
 				}
+				next				  = jkx::NextDatapadIndexSP( previous, i, entries.Num( ), next );
 				datapadEntry_t &entry = entries.Alloc( );
-				entry.title			  = DatapadText(
-					*strings, va( "%s2", idStr::Icmp( source.name, "MIND_TRICK" ) == 0 ? "MINDTRICK" : source.name ) );
-				entry.description = DatapadText( *strings, va( "FORCE_%s_DESC", source.name ) );
+				entry.ordinal		  = i;
+				const char *title	  = power == jkx::PAD_MIND_TRICK ? "MINDTRICK"
+										: power == jkx::PAD_RAGE	 ? "DARK_RAGE"
+										: power == jkx::PAD_SENSE	 ? "SEEING"
+																	 : source.name;
+				entry.title			  = DatapadText( *strings, va( "%s2", title ) );
+				// Four Academy descriptions already belong to Force allocation.
+				const idDict &descriptions =
+					selection && power >= jkx::PAD_ABSORB && power != jkx::PAD_SENSE ? *selection : *strings;
+				entry.description = DatapadText( descriptions, va( "FORCE_%s_DESC", source.name ) );
 				entry.description += "\n";
-				entry.description += DatapadText( *strings, va( "FORCE_%s_LVL%d_DESC", source.name, rank ) );
+				entry.description += DatapadText( descriptions, va( "FORCE_%s_LVL%d_DESC", source.name, rank ) );
 				entry.icon =
 					academy ? ForceIconJK3( source.icon ) : va( "textures/jk2/datapad/f_icon_%s", source.icon );
 				entry.count = rank;
 			}
 		}
 	}
-	index = entries.Num( ) ? ( ( index % entries.Num( ) ) + entries.Num( ) ) % entries.Num( ) : 0;
+	index = jkx::DatapadIndexSP( entering, index, next, updatedIndex, entries.Num( ) );
+	if ( entries.Num( ) ) {
+		gui.SetStateInt( slotKey, entries[ index ].ordinal );
+	}
 	gui.SetStateInt( "datapad_index", index );
 	gui.SetStateString( "datapad_name", entries.Num( )
 											? entries[ index ].title.c_str( )
@@ -259,25 +283,27 @@ void jkxDatapad::MenuKey( idPlayer &player, int horizontal, int vertical, bool e
 	} else {
 		return;
 	}
-	DatapadCue( player, academy, cancel );
+	if ( cancel || jkx::DatapadButtonSP( academy, page, gui.GetStateInt( "datapad_page" ) ) ) {
+		DatapadCue( player, academy, cancel );
+	}
 }
 
 void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
 	idUserInterface &gui = *player.objectiveSystem;
-	const int x = idMath::ClampInt( 0, 639, gui.GetStateInt( "datapad_x", "320" ) + short( cmd.mx - previous.mx ) );
-	const int y = idMath::ClampInt( 0, 479, gui.GetStateInt( "datapad_y", "380" ) + short( cmd.my - previous.my ) );
-	const int		 oldX = gui.GetStateInt( "datapad_x", "320" );
-	const int		 oldY = gui.GetStateInt( "datapad_y", "380" );
+	const int x	   = idMath::ClampInt( 0, 639, gui.GetStateInt( "datapad_x", "320" ) + short( cmd.mx - previous.mx ) );
+	const int y	   = idMath::ClampInt( 0, 479, gui.GetStateInt( "datapad_y", "380" ) + short( cmd.my - previous.my ) );
+	const int oldX = gui.GetStateInt( "datapad_x", "320" );
+	const int oldY = gui.GetStateInt( "datapad_y", "380" );
 	gui.SetStateInt( "datapad_x", x );
 	gui.SetStateInt( "datapad_y", y );
-	const bool academy	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
-	const int  page		= gui.GetStateInt( "datapad_page" );
-	const int  control	= jkx::DatapadControlSP( academy, page, x, y );
+	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	const int  page	   = gui.GetStateInt( "datapad_page" );
+	const int  control = jkx::DatapadControlSP( academy, page, x, y );
 	if ( control != jkx::PAD_NONE && control != jkx::DatapadControlSP( academy, page, oldX, oldY ) ) {
 		jkx::MenuFocusSoundSP( player, academy );
 	}
-	int		   selected = page;
-	int		   delta	= 0;
+	int selected = page;
+	int delta	 = 0;
 	if ( cmd.rightmove && !gui.GetStateBool( "datapad_strafing" ) ) {
 		selected = jkx::DatapadTab( academy, page, cmd.rightmove > 0 ? 1 : -1 );
 	}
@@ -316,7 +342,7 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	gui.SetStateBool( "datapad_strafing", cmd.rightmove != 0 );
 	gui.SetStateBool( "datapad_moving", cmd.forwardmove != 0 );
 	gui.SetStateBool( "datapad_press", ( cmd.buttons & BUTTON_ATTACK ) != 0 );
-	if ( selected != page || delta != 0 ) {
+	if ( ( selected != page || delta != 0 ) && jkx::DatapadButtonSP( academy, page, selected ) ) {
 		DatapadCue( player, academy, false );
 	}
 	if ( selected != page ) {

@@ -665,4 +665,13 @@
 	"#str_90001864" "Sentinella portatile\nUna volta attivata si apre e spara automaticamente ai nemici vicini."
 	"#str_91206811" "Spettatore"
 	"#str_91206812" "Ingresso automatico"
+	"#str_91200108" "Assorbimento"
+	"#str_91200109" "Protezione"
+	"#str_91200110" "Percezione"
+	"#str_91200111" "Assorbimento vitale"
+	"#str_91200112" "Ira oscura"
+	"#str_91200113" "Percezione della Forza\nDurata: Variabile\nArea di effetto: Oggetti o persone\nEffetto: Lo Jedi vede persone e oggetti invisibili o nascosti dietro ostacoli.\n\n"
+	"#str_91200114" "Livello 1 - Per 5 secondi lo Jedi percepisce persone e indicatori invisibili a breve distanza."
+	"#str_91200115" "Livello 2 - Per 10 secondi lo Jedi percepisce persone, oggetti e indicatori invisibili a media distanza."
+	"#str_91200116" "Livello 3 - Per 20 secondi lo Jedi percepisce persone, oggetti e indicatori invisibili a grande distanza e vede la salute degli esseri viventi."
 }

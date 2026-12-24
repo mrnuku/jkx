@@ -32,6 +32,7 @@ struct forceMenu_t {
 	int			   mouseX	   = 320;
 	int			   mouseY	   = 240;
 
+	bool touched	= false;
 	bool chooseJedi = false;
 	bool jedi		= true;
 
@@ -92,6 +93,7 @@ struct forceMenu_t {
 	}
 
 	constexpr void SelectPreset( int index, const char *request ) {
+		touched = touched || index || preset;
 		if ( !index ) {
 			if ( preset ) {
 				powers = custom;
@@ -216,15 +218,34 @@ struct forceMenu_t {
 		return Focusable( row ) ? row : -1;
 	}
 
+	// Hover is separate from keyboard focus. Leaving a control restores
+	// its colors even when no other item can take focus.
+	constexpr int Highlight( float unit ) const {
+		return pointer ? Hit( unit ) : selected;
+	}
+
+	constexpr bool ActionSound( ) const {
+		// Rank controls consume even an unaffordable attempt. Outcast's
+		// side and template controls have no action script.
+		return Focusable( selected ) &&
+			   ( selected < Rank || ( academy && ( selected == Side || selected == Preset ) ) );
+	}
+
+	constexpr bool NotifyOnApply( bool spectator ) const {
+		return touched && !spectator && !AllocationDisabled( );
+	}
+
 	constexpr void Adjust( int delta ) {
 		using fp = forceLoadout_t;
 		if ( selected == Jedi && chooseJedi ) {
+			touched = true;
 			SetJedi( !jedi );
 		} else if ( selected == Side && jedi && CanChangeSide( ) ) {
 			// UI_ForceSide_HandleKey selects feeder row zero before
 			// changing sides. Carry the custom neutral powers across.
 			const int side = 3 - powers.side;
 			SelectPreset( 0, nullptr );
+			touched		= true;
 			powers.side = side;
 			for ( int i = 0; i < fp::Count; ++i ) {
 				if ( forcePowerSide[ i ] && forcePowerSide[ i ] != powers.side ) {
@@ -232,6 +253,7 @@ struct forceMenu_t {
 				}
 			}
 		} else if ( CanAdjust( selected, delta ) ) {
+			touched = true;
 			preset = 0;
 			powers.level[ selected ] += delta < 0 ? -1 : 1;
 			if ( selected == fp::SaberOffense ) {

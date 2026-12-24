@@ -83,7 +83,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		if ( siegePicking && siegeDragging ) {
 			DragSiegeThumbJK3MP( );
 		} else if ( siegePicking ) {
-			FocusSiegeActionJK3MP( jkx::SiegeTeamHitJK3MP( voiceMouseX, voiceMouseY ) );
+			FocusSiegePointerJK3MP( *menu );
 		} else {
 			const int hit = jkx::VoiceHitJK3MP( voicePage, voiceMouseX, voiceMouseY );
 			if ( hit >= 0 && hit != voiceSelection ) {

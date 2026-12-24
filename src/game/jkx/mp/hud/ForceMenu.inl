@@ -63,6 +63,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 						  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
 	const float	 unit	= Min( 1.1f, aspect );
 	const float	 left	= 320 - 276 * unit;
+	const int	 highlight = menu->Highlight( unit );
 	const idVec4 gold( 1, .82f, .34f, 1 );
 	const idVec4 blue( .49f, .84f, 1, 1 );
 	const idVec4 muted( .55f, .61f, .67f, 1 );
@@ -73,7 +74,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	ForcePanelMP( left, 24, 552 * unit, 2, blue );
 	if ( menu->chooseJedi ) {
 		Text( ForceLabelMP( academy, 25 ), 320 - 135 * unit, 49, 252 * unit, gold, 1.3f );
-		const bool selected = menu->selected == jkx::forceMenu_t::Jedi;
+		const bool selected = highlight == jkx::forceMenu_t::Jedi;
 		if ( selected ) {
 			ForcePanelMP( 320 + 4 * unit, 35, 262 * unit, 28, focus );
 		}
@@ -97,7 +98,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 			const float x		 = left + ( 10 + ( i / 9 ) * 270 ) * unit;
 			const int	row		 = i % 9;
 			const float y		 = 110 + row * 31;
-			const bool	selected = i == menu->selected;
+			const bool	selected = i == highlight;
 			const bool	decrease = menu->CanAdjust( i, -1 );
 			const bool	increase = menu->CanAdjust( i, 1 );
 			if ( selected ) {
@@ -106,11 +107,22 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 			} else if ( row % 2 == 0 ) {
 				ForcePanelMP( x, y - 14, 262 * unit, 28, idVec4( .22f, .43f, .58f, .13f ) );
 			}
-			Text( ForceLabelMP( academy, i ), x + 140 * unit, y, 132 * unit,
-				  selected					 ? gold
-				  : ( decrease || increase ) ? colorWhite
-											 : muted,
-				  1, true );
+			idVec4 labelColor = selected ? gold : ( decrease || increase ) ? colorWhite : muted;
+			if ( menu->pointer && menu->Focusable( i ) ) {
+				// Both arena menus tint the text and ownerdraw by alignment.
+				switch ( jkx::forcePowerSide[ i ] ) {
+					case 1:
+						labelColor = selected ? idVec4( .75f, .75f, 1, 1 ) : idVec4( .5f, .5f, 1, 1 );
+						break;
+					case 2:
+						labelColor = selected ? idVec4( 1, .7f, .7f, 1 ) : idVec4( 1, .2f, .2f, 1 );
+						break;
+					default:
+						labelColor = selected ? colorWhite : idVec4( .8f, .8f, .8f, 1 );
+						break;
+				}
+			}
+			Text( ForceLabelMP( academy, i ), x + 140 * unit, y, 132 * unit, labelColor, 1, true );
 			const float width = academy ? 80 : 56;
 			DrawForceStarsMP( *menu, i, x + ( 201 - width * .5f ) * unit, y - ( academy ? 18 : 14 ), unit );
 			if ( selected && decrease ) {
@@ -120,7 +132,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 				Text( ">", x + 251 * unit, y, 12 * unit, gold );
 			}
 		}
-		const bool	side  = menu->selected == jkx::forceMenu_t::Side;
+		const bool	side  = highlight == jkx::forceMenu_t::Side;
 		const float sideX = menu->presetCount ? 320 - 135 * unit : 320;
 		const float sideY = menu->presetCount ? 389 : 384;
 		if ( side ) {
@@ -134,7 +146,11 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 			  : menu->CanChangeSide( ) ? blue
 									   : muted );
 		if ( menu->presetCount ) {
-			const bool selected = menu->selected == jkx::forceMenu_t::Preset;
+			const bool selected = highlight == jkx::forceMenu_t::Preset;
+			if ( menu->pointer ) {
+				ForcePanelMP( 320 + 3 * unit, 374, 264 * unit, 30, selected ? colorRed : idVec4( .5f, .5f, .5f, 1 ) );
+				ForcePanelMP( 320 + 4 * unit, 375, 262 * unit, 28, idVec4( .01f, .025f, .055f, 1 ) );
+			}
 			if ( selected ) {
 				ForcePanelMP( 320 + 4 * unit, 375, 262 * unit, 28, focus );
 			}
@@ -143,7 +159,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		}
 	}
 	for ( int i = 0; i < 2; ++i ) {
-		const bool	selected = menu->selected == jkx::forceMenu_t::Commit + i;
+		const bool	selected = highlight == jkx::forceMenu_t::Commit + i;
 		const float x		 = 320 + ( i ? 111 : -111 ) * unit;
 		ForcePanelMP( x - 102 * unit, 409, 204 * unit, 30, selected ? focus : idVec4( .07f, .15f, .22f, 1 ) );
 		Text( ForceLabelMP( academy, 21 + i ), x, 424, 188 * unit, selected ? gold : colorWhite, 1.1f );

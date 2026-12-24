@@ -3,6 +3,7 @@
 struct selectionMedia_t {
 	idDict images;
 	idDict fields;
+	idDict selectionSounds;
 	idStr  materials;
 
 	bool Destination( const idStr &key, const idStr &command ) {
@@ -42,6 +43,47 @@ struct selectionMedia_t {
 			materials += "clamp\n";
 		}
 		materials += "map " + path + "\n}\n}\n";
+		return true;
+	}
+
+	bool WeaponAction( assetSet_t &assets, idLexer &lex, bool throwable ) {
+		// UI_RunMenuScript reads weapon, ammo pool, count, three item names and the cue.
+		// The menu orders DEMP before repeater and detpack before tripmine. Bind by ID.
+		idToken args[ 7 ];
+		for ( int i = 0; i < 7; ++i ) {
+			if ( !lex.ReadToken( &args[ i ] ) || args[ i ] == "}" || ( i < 3 && !args[ i ].IsNumeric( ) ) ) {
+				return false;
+			}
+		}
+		const int weapon = atoi( args[ 0 ] );
+		if ( weapon < 3 || weapon > 13 ) {
+			return false;
+		}
+		const int slot	  = weapon == 13 ? 6 : weapon >= 9 ? weapon - 2 : weapon - 3;
+		const int pools[] = { 2, 3, 3, 4, 3, 4, 4, 5, 7, 8, 9 };
+		const int amount  = atoi( args[ 2 ] );
+		if ( throwable != ( slot >= 8 ) || atoi( args[ 1 ] ) != pools[ slot ] || amount <= 0 || amount > 999 ||
+			 args[ 6 ].Icmpn( "sound/weapons/", 14 ) ) {
+			return false;
+		}
+		const idStr key = va( "snd_select%d", slot );
+		if ( fields.FindKey( key ) ) {
+			return false;
+		}
+		// The trip mine button also plays the detpack cue.
+		idStr target = selectionSounds.GetString( args[ 6 ] );
+		if ( target.IsEmpty( ) ) {
+			target = va( "sound/jk3/selection/select%d.wav", slot );
+			idFile_Memory audio;
+			if ( !BuildCampaignSound( assets, args[ 6 ], audio ) ||
+				 !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {
+				common->Warning( "jkxQ3Convert: cannot export weapon selection sound %s", args[ 6 ].c_str( ) );
+				return false;
+			}
+			selectionSounds.Set( args[ 6 ], target );
+		}
+		fields.Set( key, target );
+		fields.SetInt( va( "ammo_select%d", slot ), amount );
 		return true;
 	}
 
@@ -93,6 +135,37 @@ struct selectionMedia_t {
 									return false;
 								}
 								choices |= 1 << ( token[ 0 ] - '0' );
+							}
+						} else if ( depth == 1 && block == "action" && !token.Icmp( "play" ) &&
+									( !idStr::Icmp( prefix, "forcehelp_" ) || !idStr::Icmp( prefix, "weaponhelp_" ) ) &&
+									lex.CheckTokenString( "sound/misc/nomenu.wav" ) &&
+									!fields.FindKey( "snd_nomenu" ) ) {
+							idFile_Memory audio;
+							if ( BuildCampaignSound( assets, "sound/misc/nomenu.wav", audio ) ) {
+								const char *target = "sound/jk3/selection/nomenu.wav";
+								if ( !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {
+									return false;
+								}
+								fields.Set( "snd_nomenu", target );
+							} else {
+								common->Warning( "%s: optional action sound/misc/nomenu.wav unavailable", path );
+							}
+						} else if ( depth == 1 && block == "action" && !token.Icmp( "uiScript" ) ) {
+							if ( !lex.ReadToken( &token ) ) {
+								return false;
+							}
+							if ( !idStr::Icmp( prefix, "weapon_" ) &&
+								 ( !token.Icmp( "addweaponselection" ) || !token.Icmp( "addthrowweaponselection" ) ) ) {
+								if ( !WeaponAction( assets, lex, !token.Icmp( "addthrowweaponselection" ) ) ) {
+									return false;
+								}
+							} else if ( !idStr::Icmp( prefix, "summary_" ) && !name.Icmp( "story3" ) &&
+										!token.Icmp( "startmap" ) ) {
+								if ( !lex.ReadToken( &token ) || !idGameDirPolicy::IsPortableSegment( token ) ||
+									 fields.FindKey( "story_map_3" ) ) {
+									return false;
+								}
+								fields.Set( "story_map_3", token );
 							}
 						} else if ( depth == 1 && block == "action" && !name.Icmpn( "accbut", 6 ) &&
 									!token.Icmp( "setcvar" ) && lex.CheckTokenString( "tier_mapname" ) ) {
@@ -320,7 +393,14 @@ bool Selection( assetSet_t &assets ) {
 			return false;
 		}
 	}
-	if ( !media.Menu( assets, "ui/ingameforcehelp.menu", "forcehelp_", "window" ) ||
+	for ( int slot = 0; slot < 11; ++slot ) {
+		if ( !media.fields.FindKey( va( "snd_select%d", slot ) ) ) {
+			common->Warning( "Missing weapon selection action %d", slot );
+			return false;
+		}
+	}
+	if ( !media.fields.FindKey( "story_map_3" ) ||
+		 !media.Menu( assets, "ui/ingameforcehelp.menu", "forcehelp_", "window" ) ||
 		 !media.Menu( assets, "ui/ingamewpnselecthelp.menu", "weaponhelp_", "window" ) ) {
 		return false;
 	}

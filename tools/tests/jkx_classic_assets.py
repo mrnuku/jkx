@@ -239,9 +239,14 @@ def check_menu(game, title=None):
                                ("mp_timer_frame", "hud/count"), ("swoopvehiclehud_shield_tic12", "classic/vehicle_health_tick")):
                 if values.get(f"pic_{key}") != f"jk3/{image}":
                     raise ValueError(f"{name} missing HUD picture {key}")
-            ids = [f"#str_{91200000 + i}" for i in range(102)] + ["#str_91200107"]
+            ids = [f"#str_{91200000 + i}" for i in range(102)] + [f"#str_{i}" for i in range(91200107, 91200117)]
             if [value for _, value in entries if value.startswith("#str_")] != ids:
                 raise ValueError("Check Academy HUD label identity")
+            powers = ("ABSORB2", "PROTECT2", "SEEING2", "DRAIN2", "DARK_RAGE2", "FORCE_SENSE_DESC",
+                      "FORCE_SENSE_LVL1_DESC", "FORCE_SENSE_LVL2_DESC", "FORCE_SENSE_LVL3_DESC")
+            for label, key in enumerate(powers, 91200108):
+                if values.get(key) != f"#str_{label}":
+                    raise ValueError(f"Academy datapad missing Force label {key}")
             for language in ("english", "french", "german", "spanish"):
                 table = (game / f"strings/{language}_jk3_classic.lang").read_text(encoding="utf8")
                 labels = re.findall(r'^"(#str_\d+)" (".*")$', table, re.M)
@@ -255,6 +260,9 @@ def check_menu(game, title=None):
             material = (game / "materials/jk3/classic.mtr").read_text(encoding="utf8")
             if len(media) != 118 or media != re.findall(r"^jk3/classic/\w+", material, re.M):
                 raise ValueError("Check Academy Classic HUD preload bindings")
+            for icon in ("lt_absorb", "lt_protect", "sight", "dk_drain", "dk_rage"):
+                if f"jk3/classic/f_icon_{icon}" not in media:
+                    raise ValueError(f"Academy datapad missing Force icon {icon}")
             sound = (game / "sound/jk3_classic.sndshd").read_text(encoding="utf8")
             for cue in ("hud_select", "hud_change", "noforce"):
                 if f'"snd_{cue}" "jk3/{cue}"' not in decl or f"sound/jk3/{cue}.wav" not in sound:
@@ -312,8 +320,15 @@ def check_media(game):
     if len(rects) != 26 + 3 + 6 + 47 + 3 or dict(rects).get("righthud") != "640 368 -112 112":
         raise ValueError("Check signed Academy frame and gauge coordinates")
     keys = re.findall(r'"(#str_\d+)"', source)
-    if len(keys) != 103 or len(set(keys)) != len(keys):
+    if len(keys) != 112 or len(set(keys)) != len(keys):
         raise ValueError("Expected distinct Academy menu keys")
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        for path in (ROOT / "content/jkx/strings").glob("*_jkx_classic.lang"):
+            table = package.read(f"strings/{path.name}").decode("utf8")
+            for label in range(91200108, 91200117):
+                matches = re.findall(rf'^\s*"#str_{label}"[ \t]+(".*")$', table, re.M)
+                if len(matches) != 1 or not json.loads(matches[0]).strip():
+                    raise ValueError(f"{path.name} Academy datapad label {label}")
     holdables = (game / "def/jk3_holdables.def").read_text(encoding="utf8")
     labels = dict(re.findall(r'^"(ITEM_\w+)" "(#str_\d+)"$', holdables, re.M))
     if (set(labels) != {"ITEM_SHIELD", "ITEM_MEDPAC_BIG", "ITEM_EWEB_HOLDABLE", "ITEM_CLOAK", "ITEM_MEDPAC"}
