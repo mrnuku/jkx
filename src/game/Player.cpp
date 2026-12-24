@@ -4847,6 +4847,7 @@ void idPlayer::GiveFixedLoadout( const char *weaponDef ) {
 }
 
 #include "jkx/sp/WeaponStats.inl"
+#include "jkx/sp/hud/Summary.inl"
 
 /*
 ===============
@@ -4927,6 +4928,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "battery_charge", spawnArgs.GetInt( "battery_charge", "2500" ) );
 		// SV_Player_EndOfLevelSave carries inventory counts. These deployables
 		// live outside Q4's inv_* dictionaries. Deployed actors stay in the old map.
+		jkx::CaptureMissionSummaryJK2( *this, playerInfo );
 		playerInfo.SetInt( "sentry_count", spawnArgs.GetInt( "sentry_count" ) );
 		playerInfo.SetInt( "seeker_count", spawnArgs.GetInt( "seeker_count" ) );
 		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
@@ -6371,6 +6373,13 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	const bool		 classicMount = ride && ride->IsType( jkxMount::Type ) && jkxClassicHud::ClassicHudActive( );
 	if ( classicMount || ( ride && ride->IsType( jkxEmplaced::Type ) && jkxClassicHud::ClassicHudActive( ) ) ) {
 		_hud = hud ? hud : _hud;
+	}
+	if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+		 ( pfl.dead || pfl.objectiveFailed ) && jkxClassicHud::ClassicHudActive( ) ) {
+		if ( g_showHud.GetBool( ) && !jkxClassicHud::Hide2D( ) ) {
+			jkxClassicHud::DrawClassicHud( *this, 0, 0, false, NULL );
+		}
+		return;
 	}
 	if ( objectiveSystem && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		objectiveSystem->SetStateString( "selector_weapon_name", "" );
@@ -8898,6 +8907,13 @@ idPlayer::FailObjective
 ===============
 */
 void idPlayer::FailObjective ( const char* title ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && health > 0 ) {
+		// Native objective events can end a mission without killing the player.
+		spawnArgs.SetBool( "missionStatusShow", true );
+		if ( title && *title ) {
+			spawnArgs.Set( "mission_status_reason", title );
+		}
+	}
 // RAVEN BEGIN
 	title = common->GetLocalizedString( title );
 
@@ -8911,7 +8927,9 @@ void idPlayer::FailObjective ( const char* title ) {
 	}
 	HideObjective ( );
 	if ( objectiveSystem ) {
-		objectiveSystem->HandleNamedEvent( "objectiveFailed" );
+		if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !jkxClassicHud::ClassicHudActive( ) ) {
+			objectiveSystem->HandleNamedEvent( "objectiveFailed" );
+		}
 	}
 	if( IsInVehicle() )	{
 		 vehicleController.GetVehicle()->EjectAllDrivers(); 
@@ -13340,6 +13358,12 @@ void idPlayer::ToggleObjectives ( void ) {
 		if ( jkxClassicHud::ClassicHudActive( ) ) {
 			CancelEvents( &EV_Player_CloseObjectiveNotice );
 			spawnArgs.Delete( "pending_objective_notice" );
+			spawnArgs.Delete( "datapad_objective_update" );
+			if ( spawnArgs.FindKey( "datapad_power_update" ) ) {
+				const idStr rank = spawnArgs.GetString( "datapad_power_update" );
+				spawnArgs.Set( "datapad_selected_power", rank );
+				spawnArgs.Delete( "datapad_power_update" );
+			}
 		}
 		int j, c = inventory.items.Num();
 		objectiveSystem->SetStateInt( "inv_count", c );
@@ -17465,6 +17489,7 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 	jkxJedi::RecordOpponentDeath( attacker, *this );
 	jkxNPC::CheckVictoryScript( attacker, *this );
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		spawnArgs.SetInt( "missionStatusDeadTime", gameLocal.time + 1000 );
 		SetPendingObjectives( );
 		const char *status = spawnArgs.GetString( "mission_status_reason" );
 		if ( *status && !pfl.objectiveFailed ) {
@@ -24927,7 +24952,8 @@ static void UpdateObjectiveNotice( idPlayer &player, bool restart ) {
 	}
 	if ( jkxClassicHud::ClassicHudActive( ) ) {
 		if ( !armed ) {
-			player.PostEventMS( &EV_Player_CloseObjectiveNotice, jkxClassicHud::MissionInfoFlashTime( ) );
+			// CG_Draw2D clears an unread update only after the flash deadline.
+			player.PostEventMS( &EV_Player_CloseObjectiveNotice, jkxClassicHud::MissionInfoFlashTime( ) + 1 );
 		}
 		return;
 	}
@@ -25012,6 +25038,8 @@ void idPlayer::Event_GuiltDeath( ) {
 
 void idPlayer::Event_CloseObjectiveNotice( ) {
 	spawnArgs.Delete( "pending_objective_notice" );
+	spawnArgs.Delete( "datapad_objective_update" );
+	spawnArgs.Delete( "datapad_power_update" );
 	if ( objectiveSystem != NULL ) {
 		HideObjective( "oq4_closeNewObjective" );
 	}

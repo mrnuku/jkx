@@ -16,6 +16,7 @@
 #include "jkx/sp/ItemData.h"
 #include "jkx/sp/ItemFeedback.inl"
 #include "jkx/sp/ItemActivation.h"
+#include "jkx/sp/ItemPose.inl"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ItemMotion.inl"
 
@@ -340,6 +341,7 @@ idItem::~idItem
 ================
 */
 idItem::~idItem() {
+	delete campaignPose;
 	// remove the highlight shell
 	if ( itemShellHandle != -1 ) {
 		gameRenderWorld->FreeEntityDef( itemShellHandle );
@@ -415,6 +417,7 @@ void idItem::Restore( idRestoreGame *savefile ) {
 	physicsObj.SetSelf( this );
 	
 	itemShellHandle = -1;
+	InitCampaignPose( );
 }
 
 /*
@@ -520,6 +523,9 @@ idItem::GetPhysicsToVisualTransform
 ================
 */
 bool idItem::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	if ( campaignPose ) {
+		return campaignPose->Transform( *this, origin, axis );
+	}
 	if( simpleItem ) {
 		idPlayer *localPlayer = gameLocal.GetLocalPlayer();
 		if ( localPlayer && localPlayer->GetRenderView() ) {
@@ -660,12 +666,46 @@ void idItem::Think( void ) {
 	}
 }
 
+void idItem::InitCampaignPose( ) {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || pickedUp ) {
+		return;
+	}
+	delete campaignPose;
+	campaignPose = new jkxItemPose( *this );
+	if ( campaignPose->icon || campaignPose->holocron || campaignPose->shell ) {
+		BecomeActive( TH_THINK );
+	}
+	UpdateVisuals( );
+}
+
+bool idItem::UsingCampaignIcon( ) const {
+	return campaignPose && campaignPose->Icon( );
+}
+
 /*
 ================
 idItem::Present
 ================
 */
 void idItem::Present( void ) {
+	if ( campaignPose && !IsHidden( ) && !pickedUp && gameLocal.isNewFrame ) {
+		if ( UsingCampaignIcon( ) ) {
+			// Only the renderer gets the sprite. Preserve the authoritative
+			// mesh, joints and pose for use, collision and savegame code.
+			campaignPose->Clear( );
+			const renderEntity_t model	= renderEntity;
+			renderEntity_t		 sprite = { };
+			campaignPose->Sprite( sprite, GetPhysics( )->GetOrigin( ), campaignPose->icon, 28.0f );
+			sprite.entityNum = entityNumber;
+			renderEntity	 = sprite;
+			idEntity::Present( );
+			renderEntity = model;
+			return;
+		}
+		if ( campaignPose->shell ) {
+			campaignPose->Saber( renderEntity );
+		}
+	}
 	idEntity::Present();
 
 	if ( !fl.hidden && pulse ) {
@@ -936,6 +976,7 @@ void idItem::Spawn( void ) {
 													: GetPhysics( )->GetClipMask( ) | CONTENTS_ITEMCLIP );
 	pickedUp = false;
 	pickedUpByClientNum = -1;
+	InitCampaignPose( );
 }
 
 /*
@@ -1344,6 +1385,9 @@ idItem::Hide
 ================
 */
 void idItem::Hide( void ) {
+	if ( campaignPose ) {
+		campaignPose->Clear( );
+	}
 	srvReady = 0;
 	idEntity::Hide( );	
 	trigger->SetContents( 0 );
@@ -2358,6 +2402,9 @@ idMoveableItem::Think
 void idMoveableItem::Think( void ) {
 	RunItem( );
 	UpdateTrigger( );
+	if ( campaignPose && campaignPose->icon ) {
+		UpdateVisuals( );
+	}
 	Present();
 }
 

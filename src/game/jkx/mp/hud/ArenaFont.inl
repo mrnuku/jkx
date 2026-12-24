@@ -111,7 +111,7 @@ float jkxClassicMatchHud::TextWidth( const char *text, float size ) {
 }
 
 static bool PaintArenaTextMP( const char *text, float x, float y, float width, const idVec4 &color, float size,
-							  bool alignRight, bool alignLeft, bool smallFont ) {
+							  bool alignRight, bool alignLeft, bool smallFont, bool dropShadow = true ) {
 	const idMaterial  *material = NULL;
 	const arenaFont_t *font		= HudFontMP( smallFont, material );
 	const float		   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
@@ -123,7 +123,7 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 	const float left   = x - advance * scale * aspect * ( alignRight ? 1 : alignLeft ? 0 : 0.5f );
 	const float top	   = y + ( font->baseline - font->point * 0.5f ) * scale;
 	const char *end	   = text + idStr::Length( text );
-	for ( int shadow = 1; shadow >= 0; --shadow ) {
+	for ( int shadow = dropShadow ? 1 : 0; shadow >= 0; --shadow ) {
 		const float offset = shadow * int( font->point * scale * 0.075f + 0.5f );
 		float		pen	   = left + offset * aspect;
 		renderSystem->SetColor( shadow ? idVec4( .15f, .15f, .15f, color.w ) : color );
@@ -157,4 +157,26 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 	}
 	renderSystem->SetColor( colorWhite );
 	return true;
+}
+
+idVec2 jkxClassicMatchHud::FontMetrics( const char *text, bool smallFont ) {
+	const idMaterial  *material = NULL;
+	const arenaFont_t *font		= HudFontMP( smallFont, material );
+	const float		   advance	= font && text ? ArenaAdvanceMP( *font, text ) : -1;
+	const float		   height	= font ? font->point : 15.f;
+	const float width = advance >= 0 ? advance * TextScaleMP( 1 ) * TextAspectMP( ) : TextWidth( text, height / 15 );
+	return idVec2( width, TextScaleMP( height ) );
+}
+
+void jkxClassicMatchHud::FontLine( const char *text, float x, float y, const idVec4 &color ) {
+	if ( !text || !*text ) {
+		return;
+	}
+	const idMaterial  *material = NULL;
+	const arenaFont_t *font		= HudFontMP( false, material );
+	const float		   height	= font ? font->point : 15.f;
+	const float		   center	= y + TextScaleMP( height ) * .5f;
+	if ( !PaintArenaTextMP( text, x, center, 640, color, height / 15, false, true, false, false ) ) {
+		Text( text, x, center, 640, color, height / 15, false, true );
+	}
 }

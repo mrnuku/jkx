@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Classic separates objective and Force updates, shows Outcast mission statistics on eligible transitions and restores campaign failure messages and closing credits. Refresh the Classic HUD assets for each installed game. Use `cg_simpleItems 1` for pickup icons where available.
+
 - Classic restores rotating disruptor sights, binocular markings, projected rocket locks and Force status icons. Refresh both titles’ Classic HUD and arena roster assets for the original artwork and sounds.
 
 - Classic now shows campaign inventory stacks, keys and pickup notices. Refresh campaign presentation, Classic HUD, arena roster and deployable assets for the new artwork and sounds. Use `cg_autoswitch 0` to keep your weapon, `1` for safer pickups or `2` for the highest-ranked pickup. A newly acquired campaign lightsaber still takes priority.

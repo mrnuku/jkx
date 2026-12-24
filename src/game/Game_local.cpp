@@ -4318,6 +4318,7 @@ idGameLocal::MapShutdown
 void idGameLocal::MapShutdown( void ) {
 	if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		jkx::LeaveCampaignHandicap( );
+		cvarSystem->SetCVarBool( "cg_endcredits", false );
 	}
 	g_skill.SetCampaign( false );
 	g_requiredSnapshotRevision.SetInteger( 0 );
@@ -6849,6 +6850,8 @@ void idGameLocal::EndPresentationSceneForRender( void ) {
 	presentationMenuPaused = false;
 }
 
+#include "jkx/sp/Credits.inl"
+
 /*
 ================
 idGameLocal::Draw
@@ -6920,6 +6923,7 @@ bool idGameLocal::Draw( int clientNum, bool menuPaused ) {
 		jkx::DrawCampaignSabers( *player );
 	}
 	jkxSaberPreview::DrawTest( *player );
+	DrawCredits( *player );
 
 	// RAVEN BEGIN
 	// bdube: debugging HUD

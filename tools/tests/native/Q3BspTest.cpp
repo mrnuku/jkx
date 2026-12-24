@@ -6933,6 +6933,37 @@ static void TestIcarusWorldSpawn( ) {
 		   "Artus worldspawn accepted an unknown enemy team" );
 }
 
+static void TestClosingCredits( ) {
+	unsigned char	  bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int				  offset	   = 8;
+	const char *const fields[]	   = { "SET_CLOSINGCREDITS" };
+	for ( const char *field : fields ) {
+		PutInt( bytes + offset, ravenIcarus::ID_SET );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const char *const members[] = { field, "true" };
+		for ( const char *member : members ) {
+			const int length = int( strlen( member ) ) + 1;
+			PutInt( bytes + offset, ravenIcarus::TK_STRING );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, member, length );
+			offset += 8 + length;
+		}
+	}
+	for ( int academy = 0; academy < 2; ++academy ) {
+		icarusView_t		view;
+		icarusTranslation_t result = { };
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "runner_42", &output, result ),
+			   "campaign credits translation" );
+		output.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+					   "sys.setcvar( \"cg_endcredits\", \"1\" )" ) != NULL,
+			   "missing credits event" );
+	}
+}
+
 static void TestArenaUseScript( ) {
 	unsigned char	  bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int				  offset	   = 8;
@@ -11154,6 +11185,7 @@ int main( int argc, char **argv ) {
 	TestIcarusYaw( );
 	TestIcarusWorldSpawn( );
 	TestMissileTrails( );
+	TestClosingCredits( );
 	TestArenaUseScript( );
 	TestIcarusActorFlags( );
 	TestIcarusActorFlush( );

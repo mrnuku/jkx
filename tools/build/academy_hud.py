@@ -7,6 +7,8 @@ import re
 def publish(base, run, profile, runtime, receipt, promote):
     outputs = ["def/jk3_classic.def", "sound/jk3_classic.sndshd"]
     outputs.extend(f"strings/{lang}_jk3_classic.lang" for lang in ("english", "french", "german", "spanish"))
+    outputs.extend(("def/jk3_credits.def", "sound/jk3_credits.sndshd", "materials/jk3/items.mtr"))
+    outputs.extend(f"strings/{lang}_jk3_results.lang" for lang in ("english", "french", "german", "spanish"))
     installed = runtime / "jkx"
     scratch = profile / "jkx"
     previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
@@ -47,6 +49,8 @@ def publish(base, run, profile, runtime, receipt, promote):
     keys = [material, targeting, cues, *outputs, *audio, *selector]
     paths.extend(re.findall(r"^map (textures/\S+)", (scratch / targeting).read_text(), re.M))
     paths.extend(re.findall(r"^sound/jk3/\w+/\w+\.wav$", (scratch / cues).read_text(), re.M))
+    paths.extend(re.findall(r"^map (textures/\S+)", (scratch / "materials/jk3/items.mtr").read_text(), re.M))
+    paths.extend(re.findall(r"^sound/jk3/\w+\.wav$", (scratch / "sound/jk3_credits.sndshd").read_text(), re.M))
     for key in set(paths):
         if (scratch / key).is_file() and not (installed / key).exists():
             if key.startswith(("textures/jk3/", "sound/jk3/")):

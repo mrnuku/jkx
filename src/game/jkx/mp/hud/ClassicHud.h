@@ -27,6 +27,8 @@ struct jkxScoreRow {
 
 class jkxClassicMatchHud {
 public:
+	static idVec2 FontMetrics( const char *text, bool smallFont = false );
+	static void FontLine( const char *text, float x, float y, const idVec4 &color );
 	static float TextWidth( const char *text, float size = 1.f );
 	static idStr ServerText( const char *text );
 	static void CenterPrint( idPlayer &viewer, const idStr &message, int y = 144 );

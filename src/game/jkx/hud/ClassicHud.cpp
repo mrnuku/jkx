@@ -128,9 +128,18 @@ bool jkxClassicHud::MultiplayerActive( ) {
 	return gameLocal.isMultiplayer && ClassicHudActive( );
 }
 
+#include "../sp/hud/Notice.inl"
+
+#include "../sp/hud/Result.inl"
+
 void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 									const idEntity *boss ) {
 	if ( !ClassicHudActive( ) ) {
+		return;
+	}
+	if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+		 ( player.health <= 0 || player.spawnArgs.GetBool( "missionStatusShow" ) ) ) {
+		jkx::DrawMissionFailureSP( player );
 		return;
 	}
 	if ( selected > 0 ) {
@@ -147,9 +156,8 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 		}
 		return;
 	}
-	if ( !datapad && player.objectiveSystem && player.spawnArgs.GetBool( "pending_objective_notice" ) ) {
-		player.objectiveSystem->SetStateBool(
-			gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "mission_notice_jk3" : "mission_notice_jk2", true );
+	if ( !datapad && player.objectiveSystem ) {
+		DrawObjectiveNoticeSP( player );
 	}
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
 		if ( datapad ) {

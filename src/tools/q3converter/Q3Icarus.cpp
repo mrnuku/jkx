@@ -2792,6 +2792,10 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	if ( field == NULL || instruction.memberCount != 2 ) {
 		return false;
 	}
+	if ( AsciiEqual( field, "set_closingcredits" ) ) {
+		idStr::snPrintf( line, sizeof( line ), "\tsys.setcvar( \"cg_endcredits\", \"1\" );\n" );
+		return true;
+	}
 	if ( AsciiEqual( field, "set_objective_clearall" ) ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"\", 4 ) ) { return%s; }\n",
 						 taskBody ? " 0" : "" );
