@@ -7135,3 +7135,7 @@ For a pre-H9 stage use `python tools/build/convert_yavin.py --q4 Q4 --title jk2 
 #### H26 campaign capture isolation
 
 Each Classic runtime session now checks the renderer, input settings, HUD controls, player probes and ordered capture names in the engine log alone. The campaign views and menu checks preserve both rotating checkpoint sets, automation settings and the isolated profile configuration even on failure. Replayed all 17 aspect and security frames successfully. Fresh menu and checkpoint runs remain pending.
+
+#### H26 CTF peer presentation fixture
+
+Use `python tools/tests/jkx_mp_prediction.py --q4 PATH --x 3840 --academy-spawn ctf1 --clients 4 --ctf-hud` for the Academy Vulkan pass. The runner touches real flags via fixture teleports. A stationary teammate checks replicated score and flag state, paired team overlay frames, the stolen flag region, then the four scoreboard slots. The two-client invocation was rejected as required. Live four-client results remain pending. No Outcast CTF arena is staged.
