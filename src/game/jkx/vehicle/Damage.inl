@@ -66,6 +66,8 @@ int jkxMount::ApplyHullDamage( int damage, const idDict &damageDef, idEntity *in
 		}
 		const jkx::damageFlagsMP_t flags = jkx::DamageFlagsMP( damageDef, inflictor );
 		split							 = jkx::CheckArmorMP( damage, charge, flags.halfAbsorb, flags.halfReduction );
+		// G_Damage sends asave, before the sniper's reduced armor cost.
+		ShieldHitJK3MP( damage - split.healthDamage );
 	} else {
 		// Unlike infantry, campaign vehicles still consult shields on no-armor hits.
 		split = jkx::SplitShieldDamage( damage, charge, healthMax );

@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Legacy AT-ST legs turn independently of the guns. Multiplayer sentries track their targets between updates. Refresh Academy vehicle profiles and actors for mounted weapon flashes, exhaust, damage effects and X-wing droids.
+
 - Force Speed leaves fading body images in Academy and both multiplayer games. Use `cg_speedTrail 0` to disable them. Refresh character materials, Academy environment assets and arena deployables for Speed images, encounter dust and attached gear.
 
 - Charged pistol shots leave larger scorch marks. Armor hits show their direction in multiplayer. Refresh glass, droid, deployable and disintegration assets for the new impact effects.

@@ -158,10 +158,9 @@ static bool ExportShieldMaterials( flybyMedia_t &media ) {
 	return true;
 }
 
-// Academy's cloakedShader maps chrome2 through tcGen environment at
-// stage zero. The animated modifiers remain in the native material.
-static bool ExportCloakCube( flybyMedia_t &media ) {
-	const idStr root = "textures/" + media.root + "/chrome2";
+// A tcGen environment layer samples the source image through Q4's
+// reflection cube. Keep the animated modifiers in the material.
+static bool ExportArenaCube( flybyMedia_t &media, const idStr &root, const char *image ) {
 	idStr		paths[ 6 ];
 	for ( int i = 0; i < 6; ++i ) {
 		paths[ i ] = root + "_" + reflectionFaceNames[ i ] + ".tga";
@@ -171,7 +170,7 @@ static bool ExportCloakCube( flybyMedia_t &media ) {
 		}
 	}
 	materialPlan_t plan;
-	idStr::Copynz( plan.nativeReflectionImage, "gfx/effects/chrome2", sizeof( plan.nativeReflectionImage ) );
+	idStr::Copynz( plan.nativeReflectionImage, image, sizeof( plan.nativeReflectionImage ) );
 	plan.nativeReflectionGain  = 1.0f;
 	plan.nativeReflectionStage = 0;
 	materialSettings_t settings;
@@ -189,6 +188,27 @@ static bool ExportCloakCube( flybyMedia_t &media ) {
 		}
 	}
 	return success;
+}
+
+static bool ExportCloakCube( flybyMedia_t &media ) {
+	return ExportArenaCube( media, "textures/" + media.root + "/chrome2", "gfx/effects/chrome2" );
+}
+
+bool ExportVehicleShieldCube( assetSet_t &assets ) {
+	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
+	uint64_t	  output = 8u * 1024u * 1024u;
+	idList<idStr> owned;
+	flybyMedia_t  media = { assets, work, output, owned, "", "", "", "" };
+	if ( !ExportArenaCube( media, "q3campaign/textures/jk3/ships/shields", "gfx/effects/p_shield" ) ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		return false;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) + strlen( "q3campaign/" ) );
+	}
+	return true;
 }
 
 static bool ExportDeployables( flybyMedia_t &media ) {

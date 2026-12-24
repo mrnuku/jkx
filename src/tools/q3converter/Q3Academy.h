@@ -3,6 +3,7 @@
 
 namespace q3converter {
 struct arena_t;
+bool ExportVehicleShieldCube( assetSet_t &assets );
 bool ExportTargetBeamMedia( assetSet_t &assets, bool academy );
 bool BobaDustGraph( assetSet_t &assets, idStr &output );
 bool WriteAsset( const idStr &name, const void *bytes, int size );

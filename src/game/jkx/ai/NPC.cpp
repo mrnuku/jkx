@@ -565,6 +565,9 @@ void jkxNPC::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const 
 }
 
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( gameLocal.isServer && spawnArgs.GetInt( "vehicleDroidOwner" ) ) {
+		ReleaseVehicleDroidJK3MP( false );
+	}
 	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
 		ReleaseVictimJK3( );
 	}
@@ -1359,6 +1362,34 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 }
 
 void jkxNPC::Present( ) {
+	if ( gameLocal.isMultiplayer && gameLocal.isNewFrame && spawnArgs.GetInt( "vehicleDroidOwner" ) && health > 0 &&
+		 !fl.networkStale && !IsHidden( ) && gameLocal.GetLocalPlayer( ) ) {
+		idEntityPtr<jkxMount> ship;
+		ship.SetSpawnId( spawnArgs.GetInt( "vehicleDroidOwner" ) );
+		idVec3	 origin;
+		idAngles angles;
+		if ( ship.GetEntity( ) && !ship->fl.networkStale && !ship->IsHidden( ) &&
+			 ship->GetInstance( ) == GetInstance( ) && ship->DroidPoseJK3MP( true, origin, angles ) ) {
+			// Override only this submission. The next frame may have neither
+			// an owner nor a shield if the ship left the client's PVS.
+			const idVec3	  oldOrigin	   = renderEntity.origin;
+			const idMat3	  oldAxis	   = renderEntity.axis;
+			const idMaterial *oldShader	   = renderEntity.overlayShader;
+			const float		  oldAlpha	   = renderEntity.shaderParms[ 11 ];
+			renderEntity.origin			   = origin;
+			renderEntity.axis			   = angles.ToMat3( );
+			const idMaterial *shield	   = ship->ShieldMaterialJK3MP( );
+			renderEntity.overlayShader	   = shield;
+			renderEntity.shaderParms[ 11 ] = shield ? ship->ShieldAlphaJK3MP( ) : 0.0f;
+			BecomeActive( TH_UPDATEVISUALS );
+			idAI::Present( );
+			renderEntity.origin			   = oldOrigin;
+			renderEntity.axis			   = oldAxis;
+			renderEntity.overlayShader	   = oldShader;
+			renderEntity.shaderParms[ 11 ] = oldAlpha;
+			return;
+		}
+	}
 	// Limit the cinematic cull override to the render submission. AI, PVS
 	// sampling and collision still need the animated model's real bounds.
 	const float radius = spawnArgs.GetFloat( "render_cull_radius" );

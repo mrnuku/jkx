@@ -1,0 +1,15 @@
+#include "../../../src/game/jkx/jk3sp/vehicle/Effects.h"
+#include "../../../src/game/jkx/jk3mp/vehicle/Effects.h"
+
+static_assert( jkx::SpeederSmokeJK3SP( false, 666, 2000 ) && !jkx::SpeederSmokeJK3SP( false, 667, 2000 ) );
+static_assert( jkx::SpeederSmokeJK3SP( true, 2000, 2000 ) && !jkx::SpeederSmokeJK3SP( false, 0, 0 ) );
+static_assert( jkx::VehicleLoopDueJK3SP( 0, 0 ) && !jkx::VehicleLoopDueJK3SP( 300, 300 ) &&
+			   jkx::VehicleLoopDueJK3SP( 301, 300 ) );
+static_assert( !jkx::VehicleSmokeDueJK3SP( 49, 50, 0 ) && !jkx::VehicleSmokeDueJK3SP( 50, 50, 1 ) &&
+			   jkx::VehicleSmokeDueJK3SP( 50, 50, 0 ) );
+static_assert( jkx::ExhaustDrawRangeJK3MP( 0x22 ) == 2 && jkx::ExhaustDrawRangeJK3MP( 0x02 ) == 5 &&
+			   jkx::ExhaustDrawRangeJK3MP( 0xdd ) == 0 );
+static_assert( !jkx::VehicleExhaustJK3MP( -1, false, true, true ) &&
+			   !jkx::VehicleExhaustJK3MP( 1, true, true, false ) && jkx::VehicleExhaustJK3MP( 1, false, true, false ) );
+static_assert( !jkx::VehiclePulseDueJK3MP( 49, 50 ) && jkx::VehiclePulseDueJK3MP( 50, 50 ) &&
+			   jkx::VehiclePulseDueJK3MP( 10, 100 ) );

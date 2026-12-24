@@ -10,6 +10,7 @@ public:
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool ClientStale( ) override;
+	void ClientPredictionThink( ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	static bool Place( idPlayer &player );
 	void Spawn( );
@@ -40,6 +41,11 @@ private:
 	void TurnToward( float turn, float tilt );
 	void CheckSupportMP( );
 	void ThinkMP( );
+	void TurretClientRunMP( );
+	float idealYaw	 = 0.0f;
+	float idealPitch = 0.0f;
+	int	  idleTime	 = 0;
+	int	  aimFrame	 = -1;
 	void RemoveMP( bool destroyed, idEntity *attacker );
 	idPhysics_RigidBody body;
 	int					ownerTeam	 = 0;

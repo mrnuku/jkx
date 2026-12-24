@@ -1,0 +1,74 @@
+#include "../../mp/ShieldHit.h"
+
+void jkxMount::ShieldHitJK3MP( int absorbed ) {
+	static_assert( EVENT_HULL_SHIELD < 256 );
+	if ( !gameLocal.isServer || absorbed <= 0 || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+	// The vehicle and its attached droid use a form-fitting shader. Unlike
+	// infantry, neither reads damageAngles, so only the absorbed amount travels.
+	byte	 buffer[ 7 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_HULL_SHIELD );
+	msg.WriteByte( Min( 100, absorbed ) );
+	const int area = gameLocal.pvs.GetPVSArea( GetPhysics( )->GetOrigin( ) );
+	gameLocal.SendUnreliableMessagePVS( msg, this, area );
+	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( !gameLocal.isListenServer || !viewer || viewer->GetInstance( ) != GetInstance( ) ) {
+		return;
+	}
+	if ( area >= 0 ) {
+		const pvsHandle_t pvs	  = gameLocal.GetClientPVS( viewer, PVS_NORMAL );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, area );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( !visible ) {
+			return;
+		}
+	}
+	shieldDeadline = Max( shieldDeadline, gameLocal.time + jkx::ShieldDurationMP( absorbed ) );
+}
+
+bool jkxMount::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_HULL_SHIELD ) {
+		return rvVehicleAnimated::ClientReceiveEvent( event, time, msg );
+	}
+	if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 8 ) {
+		const int duration = jkx::ShieldDurationMP( msg.ReadByte( ) );
+		if ( duration > 0 ) {
+			shieldDeadline = Max( shieldDeadline, gameLocal.time + duration );
+		}
+	}
+	return true;
+}
+
+const idMaterial *jkxMount::ShieldMaterialJK3MP( ) const {
+	if ( shieldDeadline <= gameLocal.time || !shieldDeadline || fl.networkStale || IsHidden( ) ) {
+		return NULL;
+	}
+	const bool blue = !idStr::Icmp( spawnArgs.GetString( "veh_shieldShader" ), "gfx/misc/shields_blue" );
+	return declManager->FindMaterial( blue ? "jk3/ships/shields_blue" : "jk3/ships/personalshield", false );
+}
+
+float jkxMount::ShieldAlphaJK3MP( ) const {
+	// CG_Player truncates integer milliseconds before the sine and assigns
+	// to an unsigned byte, wrapping the negative part of the pulse.
+	return ( int( 10.0 + sin( float( gameLocal.time / 4 ) ) * 128.0 ) & 255 ) / 255.0f;
+}
+
+void jkxMount::Present( ) {
+	if ( shieldDeadline && gameLocal.isNewFrame ) {
+		renderEntity.overlayShader	   = ShieldMaterialJK3MP( );
+		renderEntity.shaderParms[ 11 ] = renderEntity.overlayShader ? ShieldAlphaJK3MP( ) : 0;
+		if ( shieldDeadline <= gameLocal.time ) {
+			shieldDeadline = 0;
+		}
+		UpdateVisuals( );
+	}
+	rvVehicleAnimated::Present( );
+}

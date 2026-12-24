@@ -1,0 +1,74 @@
+#include "Effects.h"
+
+void jkxMount::UpdateEffectsJK3MP( ) {
+	if ( IsHidden( ) || vfl.dead || !spawnArgs.FindKey( "fx_vehBurn" ) ) {
+		return;
+	}
+	const int removed = spawnArgs.GetInt( "vehRemovedSurfaces" );
+	if ( removed && spawnArgs.GetBool( "veh_surfDestruction" ) ) {
+		// CG_CreateSurfaceDebris precedes the 50 ms throttle. A missing
+		// wing suppresses normal exhaust. Gear has no flame marker.
+		const char *const tags[]  = { "l_wingdamage", "l_wingdamage", "r_wingdamage", "r_wingdamage", "nosedamage" };
+		bool			  missing = false;
+		for ( int i = 0; i < 5; ++i ) {
+			if ( jkx::ShipSurfaceMaskJK3MP( spawnArgs, removed & ( 4 << i ) ) ) {
+				missing = true;
+				VehiclePulse( tags[ i ], "fx_vehBurn", true );
+			}
+		}
+		if ( missing ) {
+			return;
+		}
+	}
+	const int now = gameLocal.time;
+	if ( !jkx::VehiclePulseDueJK3MP( now, nextVehicleFX ) ) {
+		return;
+	}
+	nextVehicleFX	 = now + 50;
+	const bool turbo = now < turboTime;
+	const int  flags = spawnArgs.GetInt( "vehDamageFlags" );
+	// Keep presentation draws off the authoritative damage RNG.
+	idRandom random( now + entityNumber );
+	if ( jkx::VehicleExhaustJK3MP( speed, turbo, spawnArgs.FindKey( "fx_vehExhaust" ) != NULL,
+								   spawnArgs.FindKey( "fx_vehTurbo" ) != NULL ) ) {
+		const char *effect = turbo ? "fx_vehTurbo" : "fx_vehExhaust";
+		const int	range  = jkx::ExhaustDrawRangeJK3MP( flags );
+		for ( int i = 1; i <= 4; ++i ) {
+			const idStr tag = va( "exhaust%d", i );
+			if ( !spawnArgs.FindKey( tag + "Bone0" ) ) {
+				break;
+			}
+			if ( range && !random.RandomInt( range ) ) {
+				continue;
+			}
+			if ( Fighter( ) ) {
+				VehiclePulse( tag, effect );
+			} else {
+				// The arena speeder uses a flat forward vector rather than
+				// the campaign's matrix at the exhaust.
+				idVec3 port;
+				if ( TagPoint( tag, port ) ) {
+					idAngles flat	  = renderEntity.axis.ToAngles( );
+					flat.pitch		  = 0;
+					const idMat3 axis = flat.ToMat3( );
+					gameLocal.PlayEffect( spawnArgs, effect, renderEntity.origin + port * axis, axis );
+				}
+			}
+		}
+	}
+	if ( health <= 0 ) {
+		gameLocal.PlayEffect( spawnArgs, "fx_vehBurn", renderEntity.origin, idVec3( 0, 0, 1 ).ToMat3( ) );
+	}
+	// One draw covers all regions. Heavy damage adds the second graph.
+	if ( flags && !random.RandomInt( 6 ) ) {
+		const char *const tags[] = { "nosedamage", "exhaust1", "r_wingdamage", "l_wingdamage" };
+		for ( int i = 0; i < 4; ++i ) {
+			if ( ( flags & ( 0x11 << i ) ) && spawnArgs.FindKey( "fx_vehInjure" ) ) {
+				VehiclePulse( tags[ i ], "fx_vehInjure", true );
+			}
+			if ( ( flags & ( 0x10 << i ) ) && spawnArgs.FindKey( "fx_vehDamage" ) ) {
+				VehiclePulse( tags[ i ], "fx_vehDamage", true );
+			}
+		}
+	}
+}

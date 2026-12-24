@@ -179,8 +179,8 @@ static bool VehicleDamageTags( assetSet_t &assets, const idStr &root, const char
 		}
 		// CG_CreateSurfaceSmoke uses the first exhaust at the rear. Keep the
 		// actual nose and wing tag triangles even on ships with no nose mesh.
-		const char *const tags[] = { "*nosedamage",	  "*l_wingdamage", "*r_wingdamage",
-									 "*f_geardamage", "*l_geardamage", "*r_geardamage" };
+		const char *const tags[] = { "*nosedamage",	  "*l_wingdamage", "*r_wingdamage", "*f_geardamage",
+									 "*l_geardamage", "*r_geardamage", "*droidunit" };
 		for ( const char *tag : tags ) {
 			if ( !idStr::Icmp( surface.name, tag ) && !VehicleTagPoints( mesh, rig, i, tag + 1, true, output ) ) {
 				return false;
@@ -248,7 +248,7 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 			if ( tag.Icmp( surface.name ) ) {
 				continue;
 			}
-			if ( !VehicleTagPoints( mesh, rig, i, prefix, n != 0, output ) ) {
+			if ( !VehicleTagPoints( mesh, rig, i, prefix, n != 0 || burner, output ) ) {
 				return false;
 			}
 			found = true;
@@ -427,6 +427,7 @@ static bool WalkerTags( assetSet_t &assets, const char *title, idStr &output ) {
 }
 
 #include "Q3VehicleEffects.inl"
+#include "Q3VehicleFire.inl"
 
 static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &sources, const idStr &key,
 						  const idDict &fields, idDict &seen, idStr &sounds, idStr &output ) {
@@ -450,8 +451,18 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	}
 	output += "entityDef " + VehicleDeclName( "jk3_vehicle_" + key ) + " {\n\"inherit\" \"jk3_vehicle_profile_" + key +
 			  "\"\n";
+	if ( ( fighter && !VehicleFlightEffects( assets, fields, seen, output ) ) ||
+		 ( type.Icmp( "VH_ANIMAL" ) &&
+		   !VehiclePulse( assets, fields, seen, output, NULL, "vehBurn", "ships/dest_burning" ) ) ) {
+		return false;
+	}
 	if ( !type.Icmp( "VH_SPEEDER" ) ) {
 		output += "\"use_aas\" \"aas_swoop\"\n";
+		if ( !VehiclePulse( assets, fields, seen, output, "armorLowFX", "armorLow", "volumetric/black_smoke" ) ||
+			 !VehiclePulse( assets, fields, seen, output, "armorGoneFX", "armorGone", "ships/fire" ) ||
+			 !VehiclePulse( assets, fields, seen, output, "turboFX", "vehTurbo", "ships/jet" ) ) {
+			return false;
+		}
 	}
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
@@ -598,6 +609,9 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				if ( !VehicleSounds( assets, fields, seen, sounds, cue, "jk3/mounts/", actors != NULL ) ) {
 					return false;
 				}
+				if ( !VehicleFireMedia( assets, fields, seen, sounds, cue, audit, actors != NULL ) ) {
+					return false;
+				}
 				VehicleShot( key, fields, 1, cue, output );
 				VehicleShot( key, fields, 20, cue, output );
 			}
@@ -611,6 +625,8 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 		   ( sounds.IsEmpty( ) ||
 			 WriteText( equipment ? "sound/jk3_mount_shots.sndshd" : "sound/jk3_mounts.sndshd", sounds ) );
 }
+
+#include "Q3VehicleShield.inl"
 
 static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 	idStr	   output;
@@ -626,6 +642,9 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 		return false;
 	}
 	if ( !actors.IsEmpty( ) ) {
+		if ( !ExportVehicleShield( assets ) ) {
+			return false;
+		}
 		// G_FlyVehicleDestroySurface uses its own burst, independent of the
 		// final DeathUpdate explosion and excluding the source vehicle.
 		actors += "entityDef damage_fighter_surface {\n\"inherit\" \"emplaced_splash\"\n"

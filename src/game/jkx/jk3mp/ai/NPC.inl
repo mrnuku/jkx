@@ -134,10 +134,10 @@ bool jkxNPC::SpotWouldTelefragJK3MP( ) {
 }
 
 void jkxNPC::Event_BeginJK3MP( ) {
-	const int					  flags = spawnArgs.GetInt( "spawnflags" );
-	const int					  wait	= spawnArgs.GetInt( "npc_wait_ms", "500" );
-	const jkx::npcSpawnDecision_t result =
-		jkx::NPCBeginJK3MP( flags, !( flags & 64 ) && SpotWouldTelefragJK3MP( ), wait );
+	const int					  flags	 = spawnArgs.GetInt( "spawnflags" );
+	const int					  wait	 = spawnArgs.GetInt( "npc_wait_ms", "500" );
+	const jkx::npcSpawnDecision_t result = jkx::NPCBeginJK3MP(
+		flags, !( flags & 64 ) && !spawnArgs.GetInt( "vehicleDroidOwner" ) && SpotWouldTelefragJK3MP( ), wait );
 	if ( result == jkx::npcSpawnDecision_t::Fail ) {
 		PostEventMS( &EV_Remove, 100 );
 		ActivateNamedTargets( spawnArgs.GetString( "source_target3" ), GetName( ), this );
@@ -528,6 +528,13 @@ void jkxNPC::SendDisintegration( const idVec3 &point ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_VEHICLE_DROID && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 32 ) {
+			spawnArgs.SetInt( "vehicleDroidOwner", msg.ReadLong( ) );
+			UpdateVisuals( );
+		}
+		return true;
+	}
 	if ( event == EVENT_DISINTEGRATE && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		if ( msg.GetRemainingReadBits( ) == 96 && gameLocal.isClient ) {
 			idVec3 point;
@@ -786,10 +793,41 @@ static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
 
 } // namespace jkx
 
+void jkxNPC::ReleaseVehicleDroidJK3MP( bool vulnerableOnly ) {
+	aifl.undying = false;
+	if ( !vulnerableOnly ) {
+		// Retain the explicit zero for clients returning to this instance.
+		spawnArgs.SetInt( "vehicleDroidOwner", 0 );
+		GetPhysics( )->GetClipModel( )->SetOwner( NULL );
+		SendVehicleDroidJK3MP( -1 );
+		UpdateVisuals( );
+	}
+}
 
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
+	}
+	if ( health > 0 && spawnArgs.GetInt( "vehicleDroidOwner" ) ) {
+		idEntityPtr<jkxMount> ship;
+		ship.SetSpawnId( spawnArgs.GetInt( "vehicleDroidOwner" ) );
+		idVec3	 origin;
+		idAngles angles;
+		if ( ship.GetEntity( ) && ship->GetInstance( ) == GetInstance( ) &&
+			 ship->DroidPoseJK3MP( false, origin, angles ) ) {
+			GetPhysics( )->GetClipModel( )->SetOwner( ship.GetEntity( ) );
+			SetOrigin( origin );
+			SetScriptAngles( angles );
+			const int seated = animator.GetAnim( "BOTH_STAND2" );
+			if ( seated && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != seated ) {
+				animator.PlayAnim( ANIMCHANNEL_ALL, seated, gameLocal.time, 0 );
+			}
+			ActorLookJK3MP( );
+			UpdateAnimation( );
+			Present( );
+			return;
+		}
+		ReleaseVehicleDroidJK3MP( false );
 	}
 	if ( gameLocal.time < firstThinkJK3MP ) {
 		RunPhysics( );
