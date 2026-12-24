@@ -1,4 +1,4 @@
-#include "ForceRanks.h"
+#include "ForceOrders.h"
 #include "Equipment.h"
 #include "ScriptAnimation.h"
 #include "../ItemData.h"
@@ -407,9 +407,7 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "pending_objective_notice", true );
 			UpdateObjectiveNotice( *this );
 		}
-		spawnArgs.SetInt( "holocron_known",
-						  jkx::ScriptHolocronMaskSP( field, spawnArgs.GetInt( "holocron_known" ), int( value ) ) );
-		spawnArgs.SetInt( rankKey, int( value ) );
+		jkx::WriteForceRankSP( spawnArgs, field, rankKey, int( value ) );
 		if ( !idStr::Cmp( rankKey, "saber_offense" ) && value > 0.0f && ( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
 			const int baton = GetWeaponIndex( "weapon_baton" );
 			if ( baton > 0 ) {

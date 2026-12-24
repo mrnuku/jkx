@@ -1,4 +1,7 @@
 #include "src/idlib/precompiled.h"
+#include "src/game/jkx/sp/force/ThrowPose.h"
+#include "src/game/jkx/sp/script/ForceOrders.h"
+#include "src/game/jkx/jk3sp/force/ThrowRequest.h"
 #include "src/tools/q3converter/Q3SkipBinding.h"
 #include "src/game/jkx/sp/MissionStats.h"
 #include "src/game/anim/Anim_Library.h"
@@ -62,6 +65,7 @@ static_assert( jkx::InitialVisrangeJK3( 100, 1000 ) == 100 );
 static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
 
 #include "N0ProfileTest.inl"
+#include "X3ForceOrdersTest.inl"
 
 static void TestMissionTotals( ) {
 	idDict			  current;
@@ -956,6 +960,7 @@ int main( int argc, char **argv ) {
 	TestCampaignItemIndex( );
 	TestSaberProfile( );
 	TestNPCProfile( );
+	TestForceOrders( );
 	idList<skipBinding_t> skips;
 	Check( AddSkipBinding( skips, "201", "intro.ibi", "jk3::icarus_skip_runner_174" ), "published skip" );
 	Check( !AddSkipBinding( skips, "201", "INTRO.ibi", "jk3::icarus_skip_runner_167" ), "ambiguous skip" );

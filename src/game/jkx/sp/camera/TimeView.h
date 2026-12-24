@@ -33,6 +33,12 @@ constexpr float DeathViewDipSP( int elapsed ) {
 	return elapsed < 330 ? elapsed / 330.0f : elapsed > 660 ? ( 1000 - elapsed ) / 330.0f : 1.0f;
 }
 
+// MEF_LOOK_AT_ENEMY holds the angle through the first half, then
+// releases it linearly while the camera remains at triple range.
+constexpr float MatrixFocusScaleJK3SP( int elapsed ) {
+	return elapsed <= 500 ? 1.0f : elapsed >= 1000 ? 0.0f : ( 1000 - elapsed ) / 500.0f;
+}
+
 constexpr float SpeedCameraBlendSP( int remaining ) {
 	return remaining >= 100 ? 0.75f : remaining > 0 ? 1.0f - 0.25f * remaining / 100.0f : 1.0f;
 }

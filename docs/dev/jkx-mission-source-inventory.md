@@ -3099,3 +3099,23 @@ Academy campaign saber rewards carry their pending allowance through the selecti
 ## X2 getdown
 
 The SP unlit sequence in 4a211b936 joins the three consecutive Academy weapon, saber and blade operations without collapsing unrelated instructions. The Yavin1b pregetdown runner spawned Jaden and Rosh and passed control to the getdown runner. In the staged [Classic chooser test](jkx-sourcemap-qualification.md#x2-equipment-checks), Jaden used the selected staff model on the right hand during BOTH_CIN_1. Four samples compared the live bound prop with the animated joint transformed by the actor's saber_hand_origin and saber_hand_axis. All four were visible, unlit and coincident to four reported decimals. The test starts the authored runner directly and does not qualify prior encounter progression.
+
+## X3 Scripted Force orders
+
+The M7 and F3 implementations (7310df4b6 and f7fd66c0c) covered the receiver
+and pending orders. Compare Q3_Interface.cpp in Outcast 85f5846 and Academy
+d71d53e8 with OpenJK 260c59c2. Both player and NPC events now use
+[WriteForceRankSP](../../src/game/jkx/sp/script/ForceOrders.h "WriteForceRankSP")
+for the named rank and related Holocron knowledge. Academy's extended ranks
+remain under mission.academy-force-ranks. Both campaigns keep their own
+datapad and offense limits. Unsupported receivers warn and advance the
+synchronous order. Academy MP g_ICARUScb.c retains the warning-only operations.
+Outcast MP has no corresponding campaign script path.
+
+Academy WP_CheckForcedPowers tries Push then Pull once per order and clears
+each after the attempt, even on rejection. Fake Push stays immediate.
+[Throw eligibility and reactions](jkx-force-source-inventory.md#x3-throw-receivers)
+precede displacement. The puzzle's later USE is independently required.
+Check live displacement, cancellation and switch activation independently of
+the dictionary and converter fixtures. Save/reload during a pending order,
+immunity and loose-object contacts need distinct checks.

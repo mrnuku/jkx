@@ -53,20 +53,18 @@ void jkx::CloseForceMenuMP( ) {
 	}
 }
 
-static void OpenForceMenuMP( const idPlayer &player ) {
+static void OpenForceMenuMP( int team, int rank ) {
 	const idDict &server = gameLocal.serverInfo;
 	const bool	  duel	 = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
 	const int	  mask	 = duel ? server.GetInt( "g_duelWeaponDisable", "1" ) : server.GetInt( "g_weaponDisable" );
 	forceMenu			 = { };
 	forceMenu.academy	 = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	forceMenu.teams		 = gameLocal.IsTeamGame( );
-	if ( forceMenu.teams && server.GetBool( "g_forceBasedTeams" ) ) {
-		forceMenu.teamForce = player.team == TEAM_MARINE ? 2 : player.team == TEAM_STROGG ? 1 : 0;
-	}
-	forceMenu.disabled	= server.GetInt( "g_forcePowerDisable" );
-	forceMenu.freeSaber = jkx::HasSetSaberOnly( mask, forceMenu.academy );
-	forceMenu.maxRank	= jkx::MasteryRankMP( server.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP ) );
-	forceMenu.rank		= forceMenu.maxRank;
+	forceMenu.teamForce	 = jkx::forceMenu_t::TeamSide( forceMenu.teams && server.GetBool( "g_forceBasedTeams" ), team );
+	forceMenu.disabled	 = server.GetInt( "g_forcePowerDisable" );
+	forceMenu.freeSaber	 = jkx::HasSetSaberOnly( mask, forceMenu.academy );
+	forceMenu.maxRank	 = rank;
+	forceMenu.rank		 = forceMenu.maxRank;
 	forceMenu.powers =
 		jkx::LegalizedForcePowers( cvarSystem->GetCVarString( "forcepowers" ), forceMenu.rank, forceMenu.freeSaber,
 								   forceMenu.teamForce, forceMenu.teams, forceMenu.disabled, forceMenu.academy );
@@ -77,6 +75,19 @@ static void OpenForceMenuMP( const idPlayer &player ) {
 	}
 	ui_forceMenu.SetBool( true );
 	usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
+}
+
+void jkx::ApplyForceRankMP( bool prompt ) {
+	const int		   rank	 = cvarSystem->GetCVarInteger( "ui_rankChange" );
+	const int		   team	 = cvarSystem->GetCVarInteger( "ui_myteam" );
+	const forceMenu_t *draft = EditingForceMP( );
+	const int		   side =
+		forceMenu_t::TeamSide( gameLocal.IsTeamGame( ) && gameLocal.serverInfo.GetBool( "g_forceBasedTeams" ), team );
+	// UI_ReadLegalForce reloads the committed build when the server changes
+	// its constraints. Keep an unrelated draft and the saber editor intact.
+	if ( ( prompt || ( draft && ( draft->maxRank != rank || draft->teamForce != side ) ) ) && LoadoutAvailableMP( ) ) {
+		OpenForceMenuMP( team, rank );
+	}
 }
 
 static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
@@ -97,7 +108,12 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	const bool	open   = jkx::CurrentForceMenuMP( ) != NULL;
 	if ( !open ) {
 		if ( args.Argc( ) == 1 || !idStr::Icmp( action, "open" ) ) {
-			OpenForceMenuMP( *player );
+			const int team = player->spectating			   ? 3
+							 : player->team == TEAM_MARINE ? 1
+							 : player->team == TEAM_STROGG ? 2
+														   : 0;
+			OpenForceMenuMP( team, jkx::MasteryRankMP(
+									   gameLocal.serverInfo.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP ) ) );
 		}
 		return;
 	}
@@ -134,9 +150,11 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		 ( enter && forceMenu.selected == jkx::forceMenu_t::Cancel ) ) {
 		jkx::CloseForceMenuMP( );
 	} else if ( !idStr::Icmp( action, "commit" ) || ( enter && forceMenu.selected == jkx::forceMenu_t::Commit ) ) {
-		char request[ 23 ];
-		forceMenu.Request( request );
-		cvarSystem->SetCVarString( "forcepowers", request );
+		if ( !forceMenu.AllocationDisabled( ) ) {
+			char request[ 23 ];
+			forceMenu.Request( request );
+			cvarSystem->SetCVarString( "forcepowers", request );
+		}
 		jkx::CloseForceMenuMP( );
 	} else if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "wheelup" ) ) {
 		forceMenu.Move( -1 );

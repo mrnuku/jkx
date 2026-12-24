@@ -21,6 +21,8 @@ END_CLASS_STATES
 static const idBounds shieldHull( idVec3( -60, -60, 0 ), idVec3( 60, 60, 104 ) );
 static const idBounds exposedHull( idVec3( -20, -20, 0 ), idVec3( 20, 20, 88 ) );
 
+#include "GalakBubble.inl"
+
 bool jkxGalakMech::ShieldActive( ) const {
 	return health > 0 && shield.armor > 0;
 }
@@ -51,6 +53,7 @@ void jkxGalakMech::Spawn( ) {
 			spawnArgs.SetInt( name, gameLocal.time );
 		}
 		shield.Raise( );
+		spawnArgs.SetInt( "shieldRaised", gameLocal.time );
 		ResizeHull( );
 	}
 }
@@ -69,11 +72,13 @@ void jkxGalakMech::Think( ) {
 		trace_t		  trace;
 		if ( !gameLocal.TraceBounds( this, trace, origin, origin, shieldHull, GetPhysics( )->GetClipMask( ), this ) ) {
 			shield.Raise( );
+			spawnArgs.SetInt( "shieldRaised", gameLocal.time );
 			ResizeHull( );
 			Surface( "torso_shield_off", true );
 		}
 	}
 	jkxNPC::Think( );
+	PresentShield( );
 	if ( !gameLocal.isMultiplayer && aifl.dead && !IsHidden( ) && spawnArgs.FindKey( "galakDeath" ) ) {
 		Dying( );
 	}
@@ -112,6 +117,7 @@ void jkxGalakMech::Damage( idEntity *inflictor, idEntity *attacker, const idVec3
 	// Galak's shield debit lives in AdjustHealthByDamage, outside the
 	// ordinary NPC armor pool. Its last absorbed hit still lights the suit.
 	if ( shield.armor < before && def ) {
+		spawnArgs.SetInt( "shieldRipple", gameLocal.time );
 		ShieldHit( before - shield.armor, dir, location, inflictor, *def );
 	}
 	quarterDamage = wasQuarter;
@@ -558,6 +564,7 @@ void jkxGalakMech::Fight( idEntity &target ) {
 			 .IntersectsBounds( target.GetPhysics( )->GetAbsBounds( ) ) ) {
 		// NPC_BSGM_Default also flashes the mech on a contact discharge.
 		if ( ShieldActive( ) && ( sentry || ( actor && ready ) ) ) {
+			spawnArgs.SetInt( "shieldRipple", gameLocal.time );
 			shieldShell.AddHitSP( *this, target.GetPhysics( )->GetAbsBounds( ).GetCenter( ), INVALID_JOINT );
 		}
 		if ( sentry ) {

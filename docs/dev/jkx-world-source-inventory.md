@@ -4865,3 +4865,29 @@ For `presentation.effect-electricity/rule`, `presentation.effect-light/rule` and
 **world.weapon-shooter**. Trace JKX 006fbf595 and 381540506 through WriteShooters, Spawn, Event_Aim, Event_Use and [Event_Fire](../../src/game/jkx/entity/WeaponShooter.cpp "jkxWeaponShooter::Event_Fire"). The Academy d71d53e8 campaign and OpenJK code/game/g_weapon.cpp both call FireWeapon before scheduling another think independently of its result. An unsupported profile previously left JKX in its aim loop. Now a repeating attempt cancels aim, consumes its normal delay and owns the toggle even without a missile. Stop and restart diagnose the next failed activation once. A removed shooter still exits before posting. The native saved event keeps its chosen deadline.
 
 Keep the 100 ms campaign target sample, first target in BSP order, relative direction, retained last position and 500 ms default. OpenJK codemp/game/g_misc.c uses a fixed interval and stopping retains the callback identity. Neither Outcast release has this temporary client. The SP Noghri weapon reads NPC currentAim without a valid NPC on this source type in both d71d53e8 and OpenJK. Keep the explicit failure and never synthesize an aim stat or a staff contact. Compare the three rejected uses in [the Yavin probe](../../tools/tests/jkx_point_weapons.py) and the [qualification record](jkx-sourcemap-qualification.md#x1-projectile-checks).
+
+## X3 Holocron lifecycle
+
+The old [world finding](#implementation-world-holocron) predates D6 (93cd67ad2).
+Outcast 85f5846 game/g_misc.c and OpenJK 260c59c2 codemp/game/g_misc.c agree
+on the active lifecycle. Academy d71d53e8 asserts at SP_misc_holocron and
+omits the active thinker. JK3MP follows maintained OpenJK here. Both SP
+campaigns have separate permanent inventory grants.
+
+The converter retains arena_relic. InhibitEntitySpawn filters the ruleset and
+saber-only powers. [Spawn](../../src/game/jkx/mp/ArenaRelic.cpp "jkxArenaRelic::Spawn")
+traces the eight-unit hull to its home. Pickup delegates the rank mask to
+[the D6 owner](jkx-modes-source-inventory.md#d6-special-ffa-rules).
+Git and resolver callers confirm MultiplayerGame releases carriers on death,
+spectating and disconnect. JKX decides whether to eject or reset. Native
+Q4 moves the loose item and presents its replicated pose.
+
+[Think](../../src/game/jkx/mp/ArenaRelic.cpp "jkxArenaRelic::Think") now
+returns a living carrier's items home during the fatal fall fade. A normal
+kill still ejects them with signed horizontal and upward kicks. A replacement
+updates just one five-second denial per player, keyed by entity lifetime and
+shifted during match pause. The prior per-item denial could lock out several
+items or forget a previous carrier. Only loose items return after 30 seconds.
+Native frame cadence replaces the 50 ms thinker. D6RelicTest checks death,
+fade, replacement and deadline boundaries. Live carrier transitions still
+need a staged Holocron arena.

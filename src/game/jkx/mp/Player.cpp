@@ -1190,6 +1190,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	ClearTimedPowerupsMP( );
 	holocronBits					 = 0;
 	acquiredHolocron				 = -1;
+	holocronTouch					 = { };
 	isJediMaster					 = false;
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;

@@ -94,6 +94,14 @@ static bool ExportPowerBody( assetSet_t &assets ) {
 			common->Warning( "jkxQ3Convert: unsupported effects/force/invin.efx profile" );
 			return false;
 		}
+		idStr holo;
+		if ( !ExportHudImage( assets, owned, "gfx/effects/mp_weapon_holo2.jpg", holo ) ) {
+			return false;
+		}
+		// gfx/effects/irid_shield. The lathe supplies the specular alpha.
+		materials += prefix + "irid_shield\n{\nnoShadows\ntwoSided\ntranslucent\n{\nblend add\nmap " + holo +
+					 "\nrgb 0.2\nscroll 0, time * -0.2\nscale 2, 6\n}\n{\nblend gl_src_alpha, gl_one\nmap " + holo +
+					 "\nvertexColor\nscroll 0, time * -0.3\nscale 2, 10\n}\n}\n";
 		idStr flare;
 		if ( !ExportHudImage( assets, owned, "gfx/effects/whiteflare.jpg", flare ) ) {
 			return false;

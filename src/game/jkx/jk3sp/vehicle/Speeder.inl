@@ -252,6 +252,12 @@ void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char 
 	health		  = 0;
 	fl.takedamage = false;
 	StartDeathDelay( 10000, &attacker, &attacker, before, dir, location );
+	if ( !thrown && attacker.IsType( idPlayer::Type ) ) {
+		idRandom visual( gameLocal.framenum ^ ( entityNumber << 8 ) );
+		if ( !attacker.IsInVehicle( ) || !visual.RandomInt( 4 ) ) {
+			jkx::FocusMatrixJK3SP( static_cast<idPlayer &>( attacker ), *this );
+		}
+	}
 	if ( !thrown && !attacker.IsInVehicle( ) ) {
 		jkx::StartSpeederRollJK3( attacker );
 	}
@@ -384,6 +390,10 @@ bool jkxMount::CollideJK3SP( const trace_t &collision, const idVec3 &velocity ) 
 					}
 				}
 				if ( fatal ) {
+					if ( local && pilot && local->IsInVehicle( ) &&
+						 ( local->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( ) < 500 ) {
+						jkx::FocusMatrixJK3SP( *local, *pilot );
+					}
 					magnitude = 100000.0f;
 				}
 			}

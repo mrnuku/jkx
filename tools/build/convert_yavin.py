@@ -1515,7 +1515,8 @@ def publish_hit_feedback(base, run, title, task="hit-feedback"):
         if title == "jk3":
             images.extend(["textures/jkx/gfx/effects/whiteglow.jpg", "textures/jk3/classic/caustic1.tga"])
         else:
-            images.extend(("textures/jkx/gfx/effects/whiteflare.jpg", "textures/jkx/gfx/mp/forceshell.jpg"))
+            images.extend(("textures/jkx/gfx/effects/mp_weapon_holo2.jpg",
+                           "textures/jkx/gfx/effects/whiteflare.jpg", "textures/jkx/gfx/mp/forceshell.jpg"))
     for key in [sheet, *images]:
         source = game / key
         dest = installed / key

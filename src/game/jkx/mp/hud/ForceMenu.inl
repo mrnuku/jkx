@@ -1,3 +1,5 @@
+static const char *MatchLabelMP( const char *leaf, const char *fallback );
+
 // Q3ForceMenu publishes the power labels in retail order, followed by
 // the controls shared by the two multiplayer menus.
 const char *jkxClassicMatchHud::ForceLabelMP( bool academy, int index ) {
@@ -82,8 +84,11 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	} else {
 		Text( ForceLabelMP( academy, 25 ), 320, 49, 480 * unit, gold, 1.55f );
 	}
-	if ( menu->jedi ) {
-		Text( va( "%s %d", ForceLabelMP( academy, 18 ), menu->rank ), 320 - 136 * unit, 78, 238 * unit, blue );
+	if ( !menu->jedi || menu->AllocationDisabled( ) ) {
+		Text( MatchLabelMP( "NOFPSET", academy ? "#str_91205149" : "#str_90000576" ), 320, 220, 480 * unit, muted );
+	} else {
+		const idStr mastery = MatchLabelMP( va( "MASTERY%d", menu->rank ), va( "%d", menu->rank ) );
+		Text( va( "%s %s", ForceLabelMP( academy, 18 ), mastery.c_str( ) ), 320 - 136 * unit, 78, 238 * unit, blue );
 		Text( va( "%s %d", ForceLabelMP( academy, 20 ), menu->Remaining( ) ), 320 + 136 * unit, 78, 238 * unit, blue );
 		for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
 			const float x		 = left + ( 10 + ( i / 9 ) * 270 ) * unit;

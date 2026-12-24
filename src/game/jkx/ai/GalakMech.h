@@ -13,6 +13,8 @@ public:
 	void Muzzle( const char *tag, idVec3 &point, idMat3 &axis );
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
+	~jkxGalakMech( ) override;
+	void Hide( ) override;
 	void Spawn( );
 	void Think( ) override;
 	bool ShieldActive( ) const;
@@ -24,6 +26,10 @@ public:
 	void Restore( idRestoreGame *in );
 
 private:
+	idRenderModel *shieldModel	= NULL;
+	qhandle_t	   shieldHandle = -1;
+	void PresentShield( );
+	void ClearShield( );
 	jk2::galakShield_t shield;
 	int				   generatorDamage = 0;
 	bool			   quarterDamage   = false;

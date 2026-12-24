@@ -1,5 +1,6 @@
 #pragma once
 #include "TimeView.h"
+#include "MatrixFocus.h"
 
 namespace jkx {
 static bool JediInRoomSP( idPlayer &player ) {
@@ -29,15 +30,47 @@ static void PlayerDeathViewSP( idPlayer &player, const char *damage ) {
 	player.StartMatrixEffectSP( falling ? 10000 : 1000, 1, falling );
 }
 
+void FocusMatrixJK3SP( idPlayer &player, idEntity &enemy ) {
+	if ( gameLocal.isMultiplayer || player.GetGameTitle( ) != GAME_JK3 || player.spawnArgs.FindKey( "matrixStart" ) ) {
+		return;
+	}
+	player.StartMatrixEffectSP( 1000, 0 );
+	if ( player.spawnArgs.FindKey( "matrixStart" ) ) {
+		player.spawnArgs.SetInt( "matrixEnemy", gameLocal.GetSpawnId( &enemy ) );
+	}
+}
+
+static idEntity *MatrixEnemyJK3SP( idPlayer &player ) {
+	idEntityPtr<idEntity> enemy;
+	return enemy.SetSpawnId( player.spawnArgs.GetInt( "matrixEnemy" ) ) ? enemy.GetEntity( ) : NULL;
+}
+
+bool MatrixFocusViewJK3SP( idPlayer &player, float &range, float &angle ) {
+	if ( !player.spawnArgs.FindKey( "matrixStart" ) || !player.spawnArgs.FindKey( "matrixEnemy" ) ) {
+		return false;
+	}
+	idEntity *enemy	  = MatrixEnemyJK3SP( player );
+	const int elapsed = gameLocal.time - player.spawnArgs.GetInt( "matrixStart" );
+	if ( !enemy || elapsed < 0 || elapsed > 1000 ) {
+		return false;
+	}
+	const idVec3 direction = enemy->GetPhysics( )->GetOrigin( ) - player.GetPhysics( )->GetOrigin( );
+	angle				   = idMath::AngleNormalize180( direction.ToYaw( ) - player.viewAngles.yaw + 145.0f ) *
+							 MatrixFocusScaleJK3SP( elapsed );
+	range				   = pm_thirdPersonRange.GetFloat( ) * 3;
+	return true;
+}
+
 static float MatrixTimeSP( idPlayer &player ) {
 	const int  elapsed	= gameLocal.time - player.spawnArgs.GetInt( "matrixStart" );
 	const int  duration = player.spawnArgs.GetInt( "matrixDuration" );
 	const bool falling	= player.spawnArgs.GetBool( "matrixFalling" );
 	const bool camera	= player.GetGameTitle( ) == GAME_JK3 && ( gameLocal.inCinematic || gameLocal.GetCamera( ) );
-	if ( duration <= 0 ||
+	if ( duration <= 0 || ( player.spawnArgs.FindKey( "matrixEnemy" ) && !MatrixEnemyJK3SP( player ) ) ||
 		 DeathViewDoneSP( elapsed, duration, falling, falling && player.GetPhysics( )->HasGroundContacts( ),
 						  cvarSystem->GetCVarBool( "cg_missionstatusscreen" ), camera ) ) {
 		player.spawnArgs.Delete( "matrixStart" );
+		player.spawnArgs.Delete( "matrixEnemy" );
 		return 1.0f;
 	}
 	if ( player.spawnArgs.GetInt( "matrixGrabSpins" ) > 0 ) {
@@ -55,6 +88,10 @@ static void MatrixViewSP( idPlayer &player, float baseRange, float &range, float
 										  player.spawnArgs.GetInt( "matrixGrabSpins" ) );
 	const int  elapsed	= gameLocal.time - player.spawnArgs.GetInt( "matrixStart" );
 	if ( elapsed < 0 || duration <= 0 ) {
+		return;
+	}
+	if ( MatrixFocusViewJK3SP( player, range, angle ) ) {
+		pitchOffset = 0;
 		return;
 	}
 	const int phase = MatrixPhaseSP( elapsed, duration );
@@ -84,6 +121,7 @@ void idPlayer::StartMatrixEffectSP( int duration, int spin, bool falling, bool p
 	}
 	// Persist only the shot's parameters. The shared game clock is reapplied
 	// through SetPlayerTimeScale, including on restore, without changing user cvars.
+	spawnArgs.Delete( "matrixEnemy" );
 	spawnArgs.SetInt( "matrixStart", gameLocal.time );
 	spawnArgs.SetInt( "matrixDuration", duration );
 	spawnArgs.SetInt( "matrixGrabSpins", grabSpins );

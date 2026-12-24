@@ -3,6 +3,7 @@
 #include "../gamesys/ShieldShell.h"
 #include "BoltPrediction.h"
 #include "ArenaSpecial.h"
+#include "RelicPolicy.h"
 #include "Recoil.h"
 #include "ViewTint.h"
 #include "../weapon/SaberMoveController.h"
@@ -180,6 +181,10 @@ public:
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	bool ApplySpawnVitalsMP( );
 	void SetHolocronsMP( int mask, int acquired = -1 );
+
+	jkx::holocronTouchMP_t &HolocronTouchMP( ) {
+		return holocronTouch;
+	}
 
 	int HolocronsMP( ) const {
 		return holocronBits;
@@ -692,6 +697,7 @@ private:
 	bool				   forceButtonNeedRelease = false;
 	void PublishForceLoadoutJK2( );
 	int	 holocronBits	  = 0;
+	jkx::holocronTouchMP_t holocronTouch;
 	int	 acquiredHolocron = -1;
 	bool isJediMaster	  = false;
 	void ApplySpecialForceMP( );
@@ -997,6 +1003,7 @@ private:
 	void FlushSaberFeedbackMP( );
 	qhandle_t								   lightningLight	  = -1;
 	void PresentForceRankMP( );
+	idStr									   rankRequest;
 	int										   rankLife			  = -1;
 	int										   rankTeam			  = -1;
 	int										   lastMastery		  = -1;
