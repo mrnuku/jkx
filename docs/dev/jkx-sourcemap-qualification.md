@@ -542,3 +542,16 @@ Muted Vulkan at 1280×720 on the secondary display with isolated profiles:
 - Outcast Pit via `duelist_spawn_runtime.py` played Tavion's victory3 at 5264 ms for 2507 ms. Resistance initially sampled 82 energy after regeneration. Holding the fixture regeneration deadline beyond observation preserved the exact 80-energy assertion. Reborn selected gloat (3291 ms) and Tavion confuse (2742 ms) only after protection lifted. Both left owner and effect deadline at zero.
 
 Pending grouped checks include Academy SP script playback, Outcast arena tracking, listen-server echo, off-PVS suppression, other client languages, scripted voice replacement and mid-victory restore. Both Academy arena peers need the updated game module.
+
+## X5 script registration and ordered dispatch
+
+X5.2 reviewed 30 outcomes under 12 responsibilities. Eight advanced on source evidence, two per SP title and four for Academy MP. Outcast MP has no corresponding ICARUS path. The [mission inventory](jkx-mission-source-inventory.md#x5-script-registration-and-ordered-dispatch) separates the remaining 22 partials from runtime checks. Reconciled 87 changed mappings and 234 sharing reviews and added 25 decision targets.
+
+LLVM 23.1.7 Release passed. Fresh resolver diagnostics found no errors in seven translation units. The linked and staged game DLLs matched at SHA-256 `14744E398F0025465F3366512EC82C52E1C5F4303E321C09145D87DD4BA358D3`. Native combat policy, saber sweep, archive materials, Raven text and BSP fixtures passed. The converter checks include program isolation, repeated RUN with an extension alias, duplicate group ordering, navigation joins, timed loop entry, a 1200 count, paired GET and task-local RUN.
+
+Muted 1280×720 Vulkan checks on the secondary display with isolated profiles:
+
+- `jkx_npc_replication.py --scenario mission` initially allocated different slots while transient join entities retired. With a longer settling period both clients observed Luke and the Gonk reuse slot 47 with distinct generations. The removed actor's delayed command never ran. A numeric SET of −3 changed 4 to 1. An unknown text register produced the expected warning and execution continued through the signal, prints and FFA2 travel.
+- `jkx_task_restore.py` passed on Pit and Yavin1b after renaming a conflicting fixture local and measuring the world callback from the same tick as spawn. Both preserved the one-shot world owner, nested INSERT and waits, detached workers, replacement cancellation and repeated runner ordering across reload.
+
+The conversion fixtures exercise synthetic programs. Full scene conversion, a live multi-instance tournament restart and arbitrary dynamic callbacks remain unverified. JK2MP was excluded by source scope.

@@ -150,13 +150,13 @@ void restoreClock(entity actor) {
     float elapsed = (sys.getTime() - actor.getFloatKey("clock_recalled")) * 1000;
     if (elapsed < duration - 1 || elapsed > duration + 150) { return; }
     sys.println("RESTORE_CLOCK recalled");
-    float start = sys.getTime();
+    float restoreClockStart = sys.getTime();
     sys.jkxWaitMS(-1);
     if (!actor.jkxSetScriptParm(1, "-10")) { return; }
     if (!actor.jkxWaitForParm(1)) { return; }
-    if (sys.getTime() != start) { return; }
+    if (sys.getTime() != restoreClockStart) { return; }
     sys.jkxWaitMS(0);
-    if (sys.getTime() <= start) { return; }
+    if (sys.getTime() <= restoreClockStart) { return; }
     sys.println("RESTORE_CLOCK done");
 }
 void restoreClockInsert(entity actor) {
@@ -231,10 +231,11 @@ void restoreVoice(entity actor) {
         sys.println("RESTORE_MEDIA voice_done");
     }
 }
+float fixtureWorldStart;
 void restoreWorld(entity owner) {
-    float elapsed = sys.getTime() - $player1.getFloatKey("world_start");
+    float elapsed = sys.getTime() - fixtureWorldStart;
     if (elapsed < 0.099 || elapsed > 0.2) {
-        sys.println("RESTORE_WORLD bad_time");
+        sys.println("RESTORE_WORLD bad_time " + elapsed);
     }
     sys.println("RESTORE_WORLD " + owner.getName());
     if (!owner.jkxSetActor("SET_ENEMY_TEAM", 2)) { return; }
@@ -245,7 +246,17 @@ void restoreWorld(entity owner) {
     sys.println("RESTORE_WARDEN resumed");
 }
 void beginRestoreTasks() {
-    $player1.setKey("world_start", "" + sys.getTime());
+    // Measure from spawn itself. The console can post a runner before
+    // the testMission thread has begun executing on its first tick.
+    entity fixtureWorld;
+    sys.setSpawnArg("name", "task_world");
+    sys.setSpawnArg("world_spawn", "1");
+    sys.setSpawnArg("function", "restoreWorld");
+    sys.setSpawnArg("count", "3");
+    sys.setSpawnArg("run_on_activator", "1");
+    fixtureWorldStart = sys.getTime();
+    fixtureWorld = sys.spawn("script_runner");
+    sys.trigger(fixtureWorld);
     $player1.setKey("task_stamp", "@STAMP@");
     $player1.jkxAffect("parm", "restoreParm", "fixture:parm");
     $player1.jkxAffect("late_value", "restoreVariable", "fixture:variable");
@@ -371,8 +382,7 @@ def run(q4, title):
         "spawn script_runner name task_repeat source_targetname fixture_warden function restoreRepeat count 3",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}",
-        "spawn script_runner name task_world world_spawn 1 function restoreWorld count 3 run_on_activator 1",
-        "trigger task_world", "trigger task_delay", "trigger task_gone",
+        "trigger task_delay", "trigger task_gone",
         "trigger task_direct", "trigger task_activator", "trigger task_repeat", "wait 4",
         "trigger task_interrupter", "trigger task_repeat",
         "waitMsec 350",
