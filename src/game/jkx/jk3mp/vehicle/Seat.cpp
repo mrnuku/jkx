@@ -9,6 +9,7 @@
 #include "Fighter.h"
 #include "Ground.h"
 #include "Damage.inl"
+#include "Effects.inl"
 
 static bool ArenaWalker( const jkxMount &mount ) {
 	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && mount.GetGameTitle( ) == jkx::GAME_JK3 &&
@@ -30,6 +31,7 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	// Both server and predicting pilot keep engine time during a timeout.
 	// An expired turbo deadline still anchors the recharge interval.
 	mpMatchShiftTimeOrigin( turboTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( nextVehicleFX, deltaMsec );
 	int until = spawnArgs.GetInt( "electrifyTime" );
 	if ( until > 0 ) {
 		mpMatchShiftOptionalDeadline( until, deltaMsec );
@@ -220,6 +222,8 @@ void jkxMount::ReleaseReplicaMP( ) {
 }
 
 bool jkxMount::ClientStale( ) {
+	StopExhaust( );
+	nextVehicleFX = 0;
 	ReleaseReplicaMP( );
 	return rvVehicleAnimated::ClientStale( );
 }

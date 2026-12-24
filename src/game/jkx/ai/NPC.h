@@ -72,6 +72,8 @@ public:
 	}
 	bool ArenaBladeJK3MP( int index, idVec3 &base, idVec3 &tip );
 	void ReplayEquipmentJK3MP( int clientNum ) const;
+	void SendVehicleDroidJK3MP( int clientNum ) const;
+	void ReleaseVehicleDroidJK3MP( bool vulnerableOnly );
 	bool JediParryingJK3MP( ) const;
 	void RecordParryJK3MP( const idVec3 &point );
 	void JediKillJK3MP( idActor &victim );
@@ -249,7 +251,8 @@ protected:
 		EVENT_SABER_CLASH,
 		EVENT_SABER_LOCK_POSE,
 		EVENT_RANCOR_SHAKE,
-		EVENT_DISINTEGRATE
+		EVENT_DISINTEGRATE,
+		EVENT_VEHICLE_DROID
 	};
 
 	int lockAnimJK3MP  = 0;

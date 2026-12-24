@@ -1,6 +1,34 @@
 // Media referenced by Academy vehicle destruction and boost effects.
-// The two one-shot sequences use the Academy shader frame rates.
-static const image_t vehicleImages[] = { { "gfx/effects/plume1", "gfx/effects/plume1.jpg" },
+// The one-shot sequences use the Academy shader frame rates.
+static const image_t vehicleImages[] = { { "gfx/effects/blasterfrontflash", "gfx/effects/blasterfrontflash.jpg" },
+										 { "gfx/effects/blastersideflash", "gfx/effects/blastersideflash.jpg" },
+										 { "gfx/effects/bryarfrontflash", "gfx/effects/bryarfrontflash.jpg" },
+										 { "gfx/effects/bryarsideflash", "gfx/effects/bryarsideflash.jpg" },
+										 { "effects/fire", "gfx/effects/fire.jpg" },
+										 { "gfx/effects/embers", "gfx/effects/embers.jpg" },
+										 { "gfx/effects/shock_ball", "gfx/effects/shock_ball.jpg" },
+										 { "gfx/effects/whiteglow", "gfx/effects/whiteglow.jpg" },
+										 { "gfx/effects/wookie1", "gfx/effects/wookie1.jpg" },
+										 { "gfx/misc/spark2", "gfx/misc/spark2.jpg" },
+										 { "gfx/misc/spark3", "gfx/misc/spark3.jpg" },
+										 { "gfx/misc/steam3", "gfx/misc/steam3.jpg" },
+										 { "gfx/misc/spikeb", "gfx/effects/spikeb.jpg" },
+										 { "gfx/exp/wookie", "gfx/exp/kwookie" },
+										 { "gfx/exp/slower_rocket_explosion", "gfx/exp/rocket_" },
+										 { "gfx/effects/plume1", "gfx/effects/plume1.jpg" },
+										 { "gfx/misc/black_smoke", "gfx/effects/black_smoke.tga" },
+										 { "gfx/effects/fire2", "gfx/effects/fire2.jpg" },
+										 { "gfx/effects/fire3", "gfx/effects/fire3.jpg" },
+										 { "gfx/effects/fire4", "gfx/effects/fire4.jpg" },
+										 { "gfx/effects/whiteflare", "gfx/effects/whiteflare.jpg" },
+										 { "gfx/effects/alpha_smoke", "gfx/effects/alpha_smoke.tga" },
+										 { "gfx/effects/fire_radial", "gfx/effects/fire_radial.jpg" },
+										 { "gfx/effects/flamejet", "gfx/effects/flamejet.jpg" },
+										 { "gfx/effects/saberflare", "gfx/effects/saberflare.jpg" },
+										 { "sun", "gfx/misc/sun.jpg" },
+										 { "sun2", "gfx/misc/sun.jpg" },
+										 { "gfx/misc/blueline", "gfx/misc/blueline.jpg" },
+										 { "gfx/effects/sabers/blue_line", "gfx/effects/sabers/blue_line.jpg" },
 										 { "gfx/effects/plume2", "gfx/effects/plume2.jpg" },
 										 { "gfx/effects/metal_shard", "gfx/effects/metal_shard.tga" },
 										 { "gfx/effects/burst", "gfx/effects/burst.tga" },
@@ -28,8 +56,14 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 		idStr name = image.shader;
 		name.StripPath( );
 		materials += "jk3/ships/" + name + "\n{\ntranslucent\nnoShadows\ntwoSided\n";
-		const int rate = name == "rocket_explosion" ? 6 : name == "explosion1" ? 7 : 0;
-		for ( int i = 0; i < ( rate ? 7 : 1 ); ++i ) {
+		const int rate = name == "wookie"					 ? 17
+						 : name == "slower_rocket_explosion" ? 9
+						 : name == "rocket_explosion"		 ? 6
+						 : name == "explosion1"				 ? 7
+															 : 0;
+		// The seventh wookie shader frame is black, not kwookie7.
+		const int frames = name == "wookie" ? 6 : rate ? 7 : 1;
+		for ( int i = 0; i < frames; ++i ) {
 			idStr source = image.source;
 			if ( rate ) {
 				source += va( "%d.jpg", i + 1 );
@@ -37,7 +71,8 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 			idStr leaf = source;
 			leaf.StripPath( );
 			const idStr path = "textures/jk3/ships/" + leaf;
-			if ( !CopyImage( assets, source, path ) ) {
+			// Sun and rocket shader variants share source frames.
+			if ( name != "sun2" && name != "slower_rocket_explosion" && !CopyImage( assets, source, path ) ) {
 				return false;
 			}
 			materials += "{\n";
@@ -53,6 +88,66 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 		materials += "}\n";
 	}
 	return WriteText( "materials/jk3/vehicle_explosion.mtr", materials );
+}
+
+// Reuse the pulse parser so CG_BoltedEffects and the loop scheduler own
+// the clock. A persistent emitter would outlive the vehicle after detonation.
+static bool VehiclePulse( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &actor, const char *key,
+						  const char *binding, const char *expected ) {
+	const idStr effect = key ? fields.GetString( key ) : expected;
+	if ( effect.IsEmpty( ) || effect.Icmp( expected ) ) {
+		return true;
+	}
+	const idStr path	 = "effects/" + effect + ".efx";
+	const idStr interval = "repeat_" + effect;
+	if ( !seen.FindKey( interval ) ) {
+		idList<byte> bytes;
+		if ( !Source( assets, path, bytes ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
+		idStr	output = "effect effects/jk3/" + effect + "\n{\nsize 256\n";
+		idToken token;
+		int		count = 0;
+		int		delay = 300; // FxScheduler default when no repeatDelay is authored.
+		while ( lex.ReadToken( &token ) ) {
+			if ( !token.Icmp( "repeatDelay" ) && !count ) {
+				delay = lex.ParseInt( );
+				continue;
+			}
+			const bool electricity = !token.Icmp( "Electricity" );
+			const bool tail		   = !token.Icmp( "Tail" ) || !token.Icmp( "Line" ) || electricity;
+			if ( ( !tail && token.Icmp( "Particle" ) ) ||
+				 !Particle( lex, binding, count++, output, 0, tail, vehicleImages,
+							sizeof( vehicleImages ) / sizeof( vehicleImages[ 0 ] ), true, NULL, false, false, NULL,
+							NULL, NULL, false, true, electricity ) ) {
+				common->Warning( "jkxQ3Convert: unsupported vehicle pulse %s line %d", path.c_str( ),
+								 lex.GetLineNum( ) );
+				return false;
+			}
+		}
+		if ( lex.HadError( ) || !count || delay <= 0 ||
+			 !WriteText( "effects/jk3/" + effect + ".fx", output + "}\n" ) ) {
+			return false;
+		}
+		seen.SetInt( interval, delay );
+	}
+	actor += va( "\"fx_%s\" \"effects/jk3/%s\"\n\"%sDelay\" \"%d\"\n", binding, effect.c_str( ), binding,
+				 seen.GetInt( interval ) );
+	return true;
+}
+
+static bool VehicleFlightEffects( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &actor ) {
+	const char *const engines[] = { "ships/shuttle_exhaust", "ships/tiebomber_exhaust", "ships/tiefighter_exhaust",
+									"ships/xwing_exhaust" };
+	for ( const char *engine : engines ) {
+		if ( !VehiclePulse( assets, fields, seen, actor, "exhaustFX", "vehExhaust", engine ) ||
+			 !VehiclePulse( assets, fields, seen, actor, "turboFX", "vehTurbo", va( "%s_turbo", engine ) ) ) {
+			return false;
+		}
+	}
+	return VehiclePulse( assets, fields, seen, actor, "injureFX", "vehInjure", "ships/lightdmg" ) &&
+		   VehiclePulse( assets, fields, seen, actor, "dmgFX", "vehDamage", "ships/heavydmg" );
 }
 
 static bool VehicleFlash( idLexer &lex, bool shake, idStr &output ) {

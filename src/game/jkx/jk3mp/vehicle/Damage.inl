@@ -77,6 +77,13 @@ void jkxMount::DamageRegionJK3MP( int index, int take, bool force, bool collisio
 												 spawnArgs.GetInt( "veh_malfunctionArmorLevel" ),
 												 spawnArgs.GetInt( "veh_armor" ), collision );
 	spawnArgs.SetInt( "vehDamageFlags", flags );
+	if ( region == jkx::SHIP_BACK && spawnArgs.FindKey( "vehicleDroid" ) ) {
+		if ( total >= limit ) {
+			ReleaseDroidJK3MP( true );
+		} else if ( flags & ( 16 << jkx::SHIP_BACK ) ) {
+			ReleaseDroidJK3MP( false, true );
+		}
+	}
 	if ( total < limit ) {
 		return;
 	}

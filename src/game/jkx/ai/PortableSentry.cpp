@@ -13,6 +13,7 @@
 #include "../mp/Deployable.h"
 #include "../mp/ObjectTrajectory.h"
 #include "../mp/TurretLaunch.h"
+#include "../mp/TurretAim.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxPortableSentry )
 EVENT( EV_Activate, jkxPortableSentry::Event_Activate )
@@ -564,18 +565,6 @@ void jkxPortableSentry::ThinkMP( ) {
 		}
 	}
 	enemy = target;
-	if ( now <= expireTime ) {
-		float turn = -idMath::Sin( now * 0.0001f + count ) * 2.0f;
-		float tilt = 0.0f;
-		if ( target ) {
-			idVec3 aim = target->GetPhysics( )->GetOrigin( ) - uprightOrigin;
-			aim.z += target->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
-			const idAngles desired = aim.ToAngles( );
-			turn				   = idMath::AngleNormalize180( desired.yaw - yaw );
-			tilt				   = idMath::AngleNormalize180( desired.pitch - pitch );
-		}
-		TurnToward( turn, tilt );
-	}
 	if ( target ) {
 		idVec3 direction = target->GetPhysics( )->GetOrigin( ) - muzzle;
 		direction.z += target->GetPhysics( )->GetBounds( )[ 0 ].z + 48.0f;
@@ -601,23 +590,66 @@ void jkxPortableSentry::ThinkMP( ) {
 	}
 }
 
+// The sentry shoots from its server trace, independently of the visible
+// hinge. Keep the two angle channels instead of exposing an enemy slot.
+void jkxPortableSentry::TurretClientRunMP( ) {
+	if ( gameLocal.isClient && ( !received || !gameLocal.isNewFrame || aimFrame == gameLocal.framenum ) ) {
+		return;
+	}
+	aimFrame = gameLocal.framenum;
+	if ( !gameLocal.isClient ) {
+		idActor *target = enemy.GetEntity( );
+		if ( shuttingDown ) {
+			// fireflag 2 freezes the last pose through the shutdown sound.
+			idealYaw   = yaw;
+			idealPitch = pitch;
+			return;
+		}
+		if ( target && target->GetInstance( ) == GetInstance( ) ) {
+			idVec3 aim = target->GetPhysics( )->GetOrigin( ) - body.GetOrigin( );
+			aim.z += target->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+			const idAngles desired = aim.ToAngles( );
+			idealYaw			   = desired.yaw;
+			idealPitch			   = desired.pitch;
+		} else {
+			// dustTrailTime advances only during idle, even across a lock.
+			idealYaw   = yaw + jkx::TurretIdleTurnMP( gameLocal.time, idleTime );
+			idealPitch = 0;
+			idleTime   = gameLocal.time;
+		}
+	}
+	// The MD5 barrel rests horizontally. Raven's single hinge rests at
+	// pitch 90, so enter its angle space before comparing and stepping.
+	const float tilt = idealPitch + 90;
+	yaw				 = jkx::CreepToPositionMP( idealYaw, yaw );
+	pitch			 = jkx::CreepToPositionMP( tilt < 0 ? tilt + 360 : tilt, pitch + 90 ) - 90;
+	ApplyAim( );
+}
+
+void jkxPortableSentry::ClientPredictionThink( ) {
+	TurretClientRunMP( );
+	idAnimatedEntity::ClientPredictionThink( );
+}
+
 void jkxPortableSentry::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	body.WriteToSnapshot( msg );
 	msg.WriteLong( owner.GetSpawnId( ) );
 	msg.WriteLong( deployAt );
-	msg.WriteFloat( yaw );
-	msg.WriteFloat( pitch );
+	msg.WriteFloat( idealYaw );
+	msg.WriteFloat( idealPitch );
 }
 
 void jkxPortableSentry::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	body.ReadFromSnapshot( msg );
 	const int ownerId  = msg.ReadLong( );
 	const int deadline = msg.ReadLong( );
-	yaw				   = msg.ReadFloat( );
-	pitch			   = msg.ReadFloat( );
+	const float turn	 = msg.ReadFloat( );
+	const float tilt	 = msg.ReadFloat( );
 	if ( msg.IsReadOverflowed( ) ) {
 		return;
 	}
+	idealYaw   = turn;
+	idealPitch = tilt;
 	owner.SetSpawnId( ownerId );
 	body.SetContents( SentryTrappedMP( *this ) ? 0 : CONTENTS_SOLID );
 	if ( !received && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
@@ -629,7 +661,6 @@ void jkxPortableSentry::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	received = true;
 	deployAt = deadline;
-	ApplyAim( );
 	UpdateVisuals( );
 }
 
@@ -638,6 +669,9 @@ void jkxPortableSentry::Think( ) {
 		RunPhysics( );
 		if ( !gameLocal.isClient && !removing ) {
 			ThinkMP( );
+		}
+		if ( !removing ) {
+			TurretClientRunMP( );
 		}
 		UpdateAnimation( );
 		Present( );

@@ -81,6 +81,16 @@ def check(data, report):
         for prefix, scale in (("mount_", 1), ("mount_player_", 20)):
             name = prefix + key
             shot = shots[name]
+            unavailable = {"ships/ion_muzzleflash", "ships/ion_blasterimpact",
+                           "ships/bomb_launch", "ships/yt_turbomuzzleflash"}
+            for slot in ("muzzle", "impact"):
+                media = fields[f"veh_{slot}FX"]
+                binding = shot.get(f"fx_vehicle_{slot}")
+                if media in unavailable:
+                    if binding or f"missing-shot-effect {media}" not in report:
+                        raise ValueError((name, slot, media))
+                elif binding != f"effects/jk3/{media}":
+                    raise ValueError((name, slot, binding))
             damage = int(fields.get("veh_damage", 0))
             splash = int(fields.get("veh_splashDamage", 0))
             if (int(shots[shot["def_damage"]]["damage"]) != damage * scale
@@ -119,6 +129,31 @@ def check(data, report):
     print(f"{len(profiles)} profiles, {len(weapons)} weapons, {report.count('deferred ')} deferred")
 
 
+def check_feedback(game):
+    actors = checked_declarations((game / "def/jk3_vehicle_actors.def").read_text())
+    shots = checked_declarations((game / "def/jk3_vehicle_data.def").read_text())
+    effects = set(re.findall(r'"fx_vehicle_(?:muzzle|impact)" "([^"]+)"', shots))
+    if len(effects) != 17:
+        raise ValueError(sorted(effects))
+    bank = (game / "sound/jk3_mount_shots.sndshd").read_text()
+    materials = (game / "materials/jk3/vehicle_explosion.mtr").read_text()
+    for name in sorted(effects):
+        graph = (game / f"{name}.fx").read_text()
+        if not graph.startswith(f"effect {name}\n") or "spawner " not in graph:
+            raise ValueError(name)
+        for shader in re.findall(r'soundShader "([^"]+)"', graph):
+            if f"{shader}\n{{" not in bank:
+                raise ValueError((name, shader))
+        for material in re.findall(r'material "(jk3/ships/[^"]+)"', graph):
+            if f"{material}\n{{" not in materials:
+                raise ValueError((name, material))
+    socket = re.search(r"entityDef jk3_vehicle_x-wing \{([^}]*)\}", actors)
+    for vertex in ("", "Vertex0", "Vertex1"):
+        if not socket or f'"droidunit{vertex}Bone0"' not in socket[1]:
+            raise ValueError(f"Missing X-wing droid socket {vertex}")
+    print(f"{len(effects)} vehicle shot graphs and X-wing droid socket")
+
+
 def check_fighters():
     game = RUNTIME / "jkx"
     actors = checked_declarations((game / "def/jk3_vehicle_actors.def").read_text())
@@ -138,6 +173,7 @@ def check_fighters():
             raise ValueError(cue)
     if "entityDef jk3_vehicle_yt-1300 " in actors:
         raise ValueError("Missing YT-1300 rig should not yield an actor")
+    check_feedback(game)
     check_destruction(game, actors, shots)
     for key, (rig, ports) in FIGHTERS.items():
         body = re.search(rf"entityDef jk3_vehicle_{key} \{{([^}}]*)\}}", actors)

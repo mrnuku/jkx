@@ -20,6 +20,7 @@
 #include "../weapon/WeaponFire.h"
 #include "../weapon/WeaponSaber.h"
 #include "../jk3sp/vehicle/Movement.h"
+#include "../jk3sp/vehicle/Effects.h"
 #include "../jk3sp/vehicle/Walker.h"
 #include "../jk3sp/vehicle/Front.h"
 #include "../sp/Roll.h"
@@ -130,8 +131,13 @@ void jkxMount::Spawn( ) {
 	animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 0 );
 	if ( Fighter( ) ) {
 		SetFlightPose( -1 );
+		if ( arena && gameLocal.isServer && spawnArgs.FindKey( "droidunitBone0" ) ) {
+			SpawnDroidJK3MP( );
+		}
 	}
 }
+
+#include "../jk3mp/vehicle/Droid.inl"
 
 void jkxMount::Event_Mount( idEntity *activator ) {
 	if ( activator && activator->IsType( idActor::Type ) ) {
@@ -570,15 +576,92 @@ void jkxMount::StopExhaust( ) {
 	}
 }
 
+bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface ) {
+	idVec3 base;
+	idVec3 first;
+	idVec3 second;
+	if ( !TagPoint( tag, base ) || !TagPoint( va( "%sVertex0", tag ), first ) ||
+		 !TagPoint( va( "%sVertex1", tag ), second ) ) {
+		return false;
+	}
+	// FxSystem uses the tag's Y axis for the direction of emission.
+	idMat3 axis;
+	axis[ 1 ] = first - base;
+	if ( !axis[ 1 ].Normalize( ) ) {
+		return false;
+	}
+	axis[ 0 ] = second - first;
+	axis[ 0 ] -= axis[ 1 ] * ( axis[ 1 ] * axis[ 0 ] );
+	if ( !axis[ 0 ].Normalize( ) ) {
+		return false;
+	}
+	axis[ 2 ] = axis[ 0 ].Cross( axis[ 1 ] );
+	// CG_CreateSurfaceSmoke uses the original tag's positive Z, without
+	// the axis exchange performed by the bolted effect scheduler.
+	const idMat3 direction = surface ? ( -axis[ 2 ] * renderEntity.axis ).ToMat3( ) : axis * renderEntity.axis;
+	gameLocal.PlayEffect( spawnArgs, effect, renderEntity.origin + base * renderEntity.axis, direction );
+	return true;
+}
+
+void jkxMount::UpdateSpeederEffectsJK3SP( ) {
+	if ( IsHidden( ) || vfl.dead || spawnArgs.GetBool( "vehDestroyed" ) ) {
+		return;
+	}
+	const int now = gameLocal.time;
+	if ( spawnArgs.FindKey( "fx_armorLow" ) &&
+		 jkx::SpeederSmokeJK3SP( spawnArgs.GetBool( "vehArmorLow" ), health, healthMax ) ) {
+		spawnArgs.SetBool( "vehArmorLow", true );
+		// CG_BoltedEffects retries on the next frame when the coin toss fails.
+		const int next = spawnArgs.GetInt( "vehNextSmoke" );
+		if ( next <= now && jkx::VehicleSmokeDueJK3SP( now, next, gameLocal.random.RandomInt( 2 ) ) ) {
+			spawnArgs.SetInt( "vehNextSmoke", now + 50 );
+			VehiclePulse( "driver", "fx_armorLow" );
+		}
+	}
+	// The fire loop starts at zero armor even on a driverless wreck. It
+	// coexists with smoke until DeathUpdate removes the hull.
+	if ( health <= 0 && spawnArgs.FindKey( "fx_armorGone" ) &&
+		 jkx::VehicleLoopDueJK3SP( now, spawnArgs.GetInt( "vehNextFire" ) ) ) {
+		spawnArgs.SetInt( "vehNextFire", now + spawnArgs.GetInt( "armorGoneDelay" ) );
+		VehiclePulse( "driver", "fx_armorGone" );
+	}
+	if ( now < turboTime && spawnArgs.FindKey( "fx_turboStart" ) && spawnArgs.FindKey( "fx_vehTurbo" ) &&
+		 jkx::VehicleLoopDueJK3SP( now, spawnArgs.GetInt( "vehNextTurbo" ) ) ) {
+		spawnArgs.SetInt( "vehNextTurbo", now + spawnArgs.GetInt( "vehTurboDelay" ) );
+		for ( int i = 1; i <= 4; ++i ) {
+			const idStr tag = va( "exhaust%d", i );
+			if ( !VehiclePulse( tag, "fx_vehTurbo" ) ) {
+				break;
+			}
+		}
+	}
+}
+
 // SpeederNPC::Update gates both bolts on longitudinal input, including reverse.
 // Render handles are transient. The seat command rebuilds them after load.
 void jkxMount::UpdateExhaust( ) {
 	const int delay = spawnArgs.GetInt( "burnerDelay" );
-	if ( delay <= 0 || !gameLocal.isNewFrame ) {
+	if ( !gameLocal.isNewFrame ) {
 		return;
 	}
-	if ( !HasDrivers( ) || health <= 0 || IsHidden( ) || vfl.scripted || IsFrozen( ) || !IsMovementEnabled( ) ||
-		 !GetPosition( 0 )->mInputCmd.forwardmove ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( !viewer || viewer->GetInstance( ) != GetInstance( ) ) {
+			StopExhaust( );
+			return;
+		}
+		UpdateEffectsJK3MP( );
+	}
+	if ( delay <= 0 ) {
+		return;
+	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		UpdateSpeederEffectsJK3SP( );
+	}
+	const bool active = gameLocal.isMultiplayer ? speed > 0 && gameLocal.time >= turboTime && !vfl.dead
+												: HasDrivers( ) && health > 0 && !vfl.scripted && !IsFrozen( ) &&
+													  IsMovementEnabled( ) && GetPosition( 0 )->mInputCmd.forwardmove;
+	if ( !active || IsHidden( ) ) {
 		StopExhaust( );
 		return;
 	}
@@ -1108,6 +1191,7 @@ bool jkxMount::RouteToGoal( const idVec3 &destination, idVec3 &waypoint ) {
 }
 
 void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
+	const float oldYaw		   = viewAngles.yaw;
 	viewAngles.yaw			   = angles.yaw;
 	viewAxis				   = viewAngles.ToMat3( );
 	const bool		   running = ( cmd.buttons & BUTTON_RUN ) != 0;
@@ -1133,6 +1217,7 @@ void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 	} else if ( moving ) {
 		clip = animator.GetAnim( cmd.forwardmove < 0 ? "BOTH_WALKBACK1" : "BOTH_WALK1" );
 	}
+	jkx::WalkerLegsYawSP( animator, spawnArgs, oldYaw, viewAngles.yaw, approachVelocity, cmd.forwardmove < 0, clip );
 	if ( clip && clip != start && clip != current ) {
 		animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 80 );
 	}
@@ -1371,6 +1456,7 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	}
 }
 
+#include "../jk3mp/vehicle/Shield.inl"
 #include "Damage.inl"
 
 void jkxMount::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
@@ -1399,6 +1485,9 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 		return;
 	}
 	spawnArgs.SetBool( "vehDestroyed", true );
+	if ( gameLocal.isServer && spawnArgs.FindKey( "vehicleDroid" ) ) {
+		ReleaseDroidJK3MP( spawnArgs.GetBool( "veh_killRiderOnDeath" ) );
+	}
 	fl.takedamage = false;
 	health		  = 0;
 	StopSound( SND_CHANNEL_BODY3, false );
@@ -1643,6 +1732,12 @@ bool jkxMount::LaunchVehicleShot( idEntity *owner, const idDict &definition, int
 	}
 	shot->Create( owner, muzzle, forward, this, owner );
 	shot->Launch( muzzle, forward, vec3_origin );
+	// WP_FireVehicleWeapon emits a flash for each muzzle that actually fired.
+	// Use the same posed socket as the shot, including linked banks.
+	if ( !gameLocal.isClient && definition.GetString( "fx_vehicle_muzzle" )[ 0 ] ) {
+		gameLocal.PlayEffect( definition, "fx_vehicle_muzzle", muzzle, forward.ToMat3( ), false, vec3_origin,
+							  gameLocal.isMultiplayer, false );
+	}
 	if ( !spawnArgs.GetBool( "legacy_walker" ) && !definition.FindKey( "veh_lifetime" ) &&
 		 definition.GetInt( "health" ) > 0 ) {
 		shot->health		= definition.GetInt( "health" );

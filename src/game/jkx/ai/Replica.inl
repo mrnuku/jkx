@@ -82,6 +82,9 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 }
 
 void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
+	if ( spawnArgs.FindKey( "vehicleDroidOwner" ) ) {
+		SendVehicleDroidJK3MP( clientNum );
+	}
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) ) {
 		ReplayActorEventJK3MP( clientNum, spawnArgs.GetBool( "cloaked" ) ? EVENT_CLOAK_ON : EVENT_CLOAK_OFF );
 	}
@@ -109,6 +112,19 @@ static void ReplayNPCEventJK3MP( const jkxNPC &actor, int clientNum, int event, 
 		msg.WriteData( payload->GetData( ), payload->GetSize( ) );
 	}
 	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
+void jkxNPC::SendVehicleDroidJK3MP( int clientNum ) const {
+	byte	 buffer[ 4 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( spawnArgs.GetInt( "vehicleDroidOwner" ) );
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( EVENT_VEHICLE_DROID, &msg, false, -1 );
+	} else {
+		ReplayNPCEventJK3MP( *this, clientNum, EVENT_VEHICLE_DROID, &msg );
+	}
 }
 
 void jkxNPC::ReplayActorEventJK3MP( int clientNum, int event ) const {

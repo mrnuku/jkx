@@ -2171,6 +2171,14 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 		return;
 	}
 
+	// CG_VehicleWeaponImpact overrides both hit and miss before ordinary
+	// weapon selection. Even actor hits use the missile contact normal.
+	if ( spawnArgs.GetString( "fx_vehicle_impact" )[ 0 ] ) {
+		gameLocal.PlayEffect( spawnArgs, "fx_vehicle_impact", tr.c.point, tr.c.normal.ToMat3( ), false, vec3_origin,
+							  spawnArgs.GetBool( "no_impact_prediction" ), true );
+		return;
+	}
+
 	// Effect axis when hitting actors is along the direction of impact because actor models are 
 	// very detailed.
 	if ( ent && ( ent->IsType( idActor::GetClassType() ) || ent->IsType( idAFAttachment::GetClassType() ) ) ) {

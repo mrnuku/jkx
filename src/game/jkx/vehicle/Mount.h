@@ -4,6 +4,7 @@
 class jkxMount : public rvVehicleAnimated {
 public:
 	bool FootPoint( bool left, idVec3 &world );
+	bool DroidPoseJK3MP( bool render, idVec3 &origin, idAngles &angles );
 	CLASS_PROTOTYPE( jkxMount );
 	~jkxMount( ) override;
 	void Spawn( );
@@ -20,6 +21,13 @@ public:
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void ClientPredictionThink( ) override;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+	const idMaterial *ShieldMaterialJK3MP( ) const;
+	float ShieldAlphaJK3MP( ) const;
+
+	int ShieldDeadlineJK3MP( ) const {
+		return shieldDeadline;
+	}
 	bool ClientStale( ) override;
 	const char *ExitWeapon( ) const;
 	bool GetNominalShotRay( idVec3 &start, idVec3 &direction );
@@ -51,11 +59,20 @@ public:
 	bool RemoveDriver( int position, bool force = false ) override;
 	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
 	void Think( ) override;
+	void Present( ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
 private:
+	enum {
+		EVENT_HULL_SHIELD = rvVehicleAnimated::EVENT_MAXEVENTS
+	};
+
+	int shieldDeadline = 0;
+	void ShieldHitJK3MP( int absorbed );
+	void SpawnDroidJK3MP( );
+	void ReleaseDroidJK3MP( bool kill, bool vulnerableOnly = false );
 	// Synchronous damage callbacks only. The caller chooses the death event before returning.
 	bool selectingDeathDelay = false;
 	int ApplyHullDamage( int damage, const idDict &damageDef, idEntity *inflictor ) override;
@@ -84,6 +101,10 @@ private:
 	int			   exhaustHandle = -1;
 	void StopExhaust( );
 	void UpdateExhaust( );
+	bool VehiclePulse( const char *tag, const char *effect, bool surface = false );
+	void UpdateSpeederEffectsJK3SP( );
+	void UpdateEffectsJK3MP( );
+	int nextVehicleFX = 0;
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL, int *waterContact = NULL );
 	void SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding );

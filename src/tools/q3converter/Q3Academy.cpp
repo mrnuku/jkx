@@ -148,7 +148,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
 			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
-			   bool oriented = false ) {
+			   bool oriented = false, bool shortFields = false, bool electricity = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -162,7 +162,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				break;
 			}
 			prefix.Clear( );
-		} else if ( !token.Icmp( "shaders" ) || ( clash && !token.Icmp( "shader" ) ) ) {
+		} else if ( !token.Icmp( "shaders" ) || ( ( clash || shortFields ) && !token.Icmp( "shader" ) ) ) {
 			if ( !lex.ExpectTokenString( "[" ) ) {
 				return false;
 			}
@@ -192,7 +192,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	range_t delay;
 	// Each fx_runner pulse specifies a particle count, not a rate per second.
 	const bool pulse = burst || tables != NULL || animationPulse || movement;
-	if ( clash && fields.FindKey( "vel" ) ) {
+	if ( ( clash || shortFields ) && fields.FindKey( "vel" ) ) {
 		fields.Set( "velocity", fields.GetString( "vel" ) );
 	}
 	if ( pulse && !delay.Read( fields, "delay" ) ) {
@@ -281,7 +281,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 	}
 	range_t	   endpoint;
-	const bool contactLine = movement && fields.FindKey( "origin2" );
+	const bool contactLine = ( movement || shortFields ) && fields.FindKey( "origin2" );
 	if ( contactLine ) {
 		if ( !endpoint.Read( fields, "origin2", 6 ) ) {
 			return false;
@@ -416,9 +416,10 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( boltedBeam || oriented ) {
 			output += " locked";
 		}
-		output += ( tail	   ? "\nline { duration "
-					: oriented ? "\noriented { duration "
-							   : "\nsprite { duration " ) +
+		output += ( electricity ? "\nelectricity { intensity 1,1 jitterRate 60 jitterSize 3,7,7 duration "
+					: tail		? "\nline { duration "
+					: oriented	? "\noriented { duration "
+								: "\nsprite { duration " ) +
 				  life.Format( 1000 );
 		if ( clash || movement ) {
 			// FX gravity is absolute world Z, independent of the bolt basis.
