@@ -340,10 +340,36 @@ void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
 
 #include "PowerIcons.inl"
 #include "Match.inl"
+#include "Overlay.h"
 #include "Chat.inl"
 #include "Team.inl"
 #include "../../jk3mp/hud/SiegeClock.inl"
 #include "Flags.inl"
+
+#include "../../weapon/SaberClash.h"
+
+void jkxClassicMatchHud::DrawBeforeStatsMP( idPlayer &view ) {
+	DrawFlagStatusMP( view );
+	const renderView_t *camera = view.GetRenderView( );
+	if ( camera ) {
+		jkx::DrawBladeClash( *camera );
+	}
+}
+
+void jkxClassicMatchHud::DrawBeforeZoomMP( idPlayer &view ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	DrawRocketLock( view );
+	if ( view.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxMultiplayerPlayer &actor	= static_cast<const jkxMultiplayerPlayer &>( view );
+		const bool					academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		jkx::DrawActivePowersMP( actor, academy );
+		if ( academy && !view.spectating && view.health > 0 ) {
+			DrawEquipmentGaugesJK3MP( actor, jkxHudState( actor ) );
+		}
+	}
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
 
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
@@ -356,9 +382,6 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const bool academy	= local == &view && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	if ( academy && !local->scoreBoardOpen && view.health > 0 ) {
-		DrawSiegeHUDItemJK3MP( view );
-	}
 	if ( ( trace || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
 		 view.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxHudState snapshot( static_cast<const jkxMultiplayerPlayer &>( view ) );
@@ -368,7 +391,6 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 							  hud.GetStateString( "oq4_clock" ) );
 		}
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && view.health > 0 && !view.spectating ) {
-			DrawEquipmentGaugesJK3MP( static_cast<const jkxMultiplayerPlayer &>( view ), snapshot );
 			if ( academy && !local->scoreBoardOpen ) {
 				static_cast<const jkxMultiplayerPlayer &>( view ).DrawPickupMP( );
 			}
@@ -378,81 +400,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const idVec4 cyan( .48f, .9f, 1, 1 );
 	const float	 scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	float stackBottom = 24.f;
-	float		 radarHeight = 0;
-	if ( academy && !local->spectating && !local->wantSpectate && !local->scoreBoardOpen ) {
-		DrawVehicleBracketsJK3MP( view );
-		radarHeight = DrawSiegeRadarJK3MP( view, scale );
-	}
-	// Keep the original timer slot unless scaled radar extends over it.
-	const float timerTop = Max( 175.f, 20.f + 1.1f * radarHeight );
-	if ( DrawSiegeClockJK3MP( *local, timerTop ) ) {
-		radarHeight = timerTop + 18;
-	} else {
-		Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
-	}
-	if ( gameLocal.IsTeamGame( ) ) {
-		DrawFlagStatusMP( view );
-		stackBottom = DrawTeamOverlayMP( view, hud, 61 + radarHeight );
-		for ( int i = 0; i < 2; i++ ) {
-			const idVec4 teamColor = RedTeam( i ) ? idVec4( 1, .36f, .25f, 1 ) : cyan;
-			Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + radarHeight + 17 * i, 56, teamColor );
-			if ( gameLocal.IsFlagGameType( ) ) {
-				const int status = hud.GetStateInt( va( "oq4_flag%d_state", i ) );
-				if ( status == 1 ) {
-					Text( hud.GetStateString( va( "oq4_flag%d_carrier", i ) ), 428, 36 + radarHeight + 17 * i, 90,
-						  teamColor );
-				}
-				Text( common->GetLocalizedString( status == 1	? "#str_981201"
-												  : status == 2 ? "#str_981202"
-																: "#str_981200" ),
-					  525, 36 + radarHeight + 17 * i, 90, teamColor );
-			}
-		}
-	} else if ( DrawDuelOpponentMP( view, stackBottom ) ) {
-		// The actual challenger or opposing seat replaces the FFA leader.
-	} else if ( MatchAcademyMP( ) ) {
-		if ( cg_drawEnemyInfo.GetBool( ) && !local->spectating && view.health > 0 && gameLocal.gameType != GAME_DUEL ) {
-			const idStr name = hud.GetStateString( "player1_name" );
-			if ( !name.IsEmpty( ) ) {
-				stackBottom = 105;
-				Text( name, 630, 82, 155, colorWhite, 1.f, true );
-				Text( hud.GetStateString( "player1_score" ), 630, 97, 60, colorWhite, 1.f, true );
-			}
-		}
-	} else {
-		for ( int i = 1; i <= 2; i++ ) {
-			const char *score = hud.GetStateString( va( "player%d_score", i ) );
-			if ( *score ) {
-				Text( hud.GetStateString( va( "player%d_name", i ) ), 530, 19 + 17 * i, 120, colorWhite );
-				Text( score, 612, 19 + 17 * i, 44, gold );
-				stackBottom = 27 + 17 * i;
-			}
-		}
-		if ( !local->spectating && hud.GetStateBool( "oq4_gap_show" ) ) {
-			// Keep the JKX rank gap above the restored Outcast score dial.
-			const int	gap	  = hud.GetStateInt( "oq4_gap" );
-			const idStr delta =
-				gap == 0 && hud.GetStateBool( "oq4_tied" )
-					? va( "(%s %s)", common->GetLocalizedString( "#str_107693" ), hud.GetStateString( "oq4_rank1" ) )
-					: va( "(%+d)", gap );
-			Text( delta, 586, SCREEN_HEIGHT - 100 * scale, 103, gold );
-		}
-	}
-	DrawVotesMP( hud, stackBottom );
-	if ( view.IsType( jkxMultiplayerPlayer::Type ) ) {
-		const jkxMultiplayerPlayer &actor		 = static_cast<const jkxMultiplayerPlayer &>( view );
-		const bool					arenaAcademy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-		const int					powers		 = jkx::DrawActivePowersMP( actor, arenaAcademy );
-		// CG_DrawUpperRight skips the timed pickup stack on pause. The
-		// duration strip is drawn independently, before the zoom mask.
-		const int pickups = gameLocal.mpGame.IsGameplayFrozen( )
-								? 0
-								: jkx::DrawPowerupIconsMP( actor, arenaAcademy, stackBottom, scale );
-		if ( trace ) {
-			gameLocal.Printf( "JKX_MP_POWERS local=%d view=%d time=%d active=%d pickups=%d\n", local->entityNumber,
-							  view.entityNumber, gameLocal.time, powers, pickups );
-		}
-	}
+	DrawVotesMP( hud, stackBottom, false );
 	// Raven CG_DrawLagometer keeps the disconnect warning active even when
 	// the graph is off. In the Academy release this was its only job.
 	if ( hud.GetStateBool( "IsLagged" ) ) {
@@ -471,6 +419,86 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	if ( cg_lagometer.GetBool( ) ) {
 		DrawLagometerMP( jkx::LagometerMP( ) );
 		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 582, 83, 106, cyan );
+	}
+	float		 radarHeight = 0;
+	const bool	 frozen		 = gameLocal.mpGame.IsGameplayFrozen( );
+	if ( !frozen && academy && !local->spectating && !local->wantSpectate && !local->scoreBoardOpen ) {
+		DrawVehicleBracketsJK3MP( view );
+		radarHeight = DrawSiegeRadarJK3MP( view, scale );
+	}
+	// Keep the original timer slot unless scaled radar extends over it.
+	const float timerTop = Max( 175.f, 20.f + 1.1f * radarHeight );
+	if ( DrawSiegeClockJK3MP( *local, timerTop ) ) {
+		radarHeight = timerTop + 18;
+	} else if ( !frozen ) {
+		Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
+	}
+	// Pausing skips the upper-right stack, but not team votes, notices or the Siege clock.
+	if ( !frozen ) {
+		if ( gameLocal.IsTeamGame( ) ) {
+			stackBottom = DrawTeamOverlayMP( view, hud, 61 + radarHeight );
+			for ( int i = 0; i < 2; i++ ) {
+				const idVec4 teamColor = RedTeam( i ) ? idVec4( 1, .36f, .25f, 1 ) : cyan;
+				Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + radarHeight + 17 * i, 56,
+					  teamColor );
+				if ( gameLocal.IsFlagGameType( ) ) {
+					const int status = hud.GetStateInt( va( "oq4_flag%d_state", i ) );
+					if ( status == 1 ) {
+						Text( hud.GetStateString( va( "oq4_flag%d_carrier", i ) ), 428, 36 + radarHeight + 17 * i, 90,
+							  teamColor );
+					}
+					Text( common->GetLocalizedString( status == 1	? "#str_981201"
+													  : status == 2 ? "#str_981202"
+																	: "#str_981200" ),
+						  525, 36 + radarHeight + 17 * i, 90, teamColor );
+				}
+			}
+		} else if ( DrawDuelOpponentMP( view, stackBottom ) ) {
+			// The actual challenger or opposing seat replaces the FFA leader.
+		} else if ( MatchAcademyMP( ) ) {
+			if ( cg_drawEnemyInfo.GetBool( ) && !local->spectating && view.health > 0 &&
+				 gameLocal.gameType != GAME_DUEL ) {
+				const idStr name = hud.GetStateString( "player1_name" );
+				if ( !name.IsEmpty( ) ) {
+					stackBottom = 105;
+					Text( name, 630, 82, 155, colorWhite, 1.f, true );
+					Text( hud.GetStateString( "player1_score" ), 630, 97, 60, colorWhite, 1.f, true );
+				}
+			}
+		} else {
+			for ( int i = 1; i <= 2; i++ ) {
+				const char *score = hud.GetStateString( va( "player%d_score", i ) );
+				if ( *score ) {
+					Text( hud.GetStateString( va( "player%d_name", i ) ), 530, 19 + 17 * i, 120, colorWhite );
+					Text( score, 612, 19 + 17 * i, 44, gold );
+					stackBottom = 27 + 17 * i;
+				}
+			}
+			if ( !local->spectating && hud.GetStateBool( "oq4_gap_show" ) ) {
+				// Keep the JKX rank gap above the restored Outcast score dial.
+				const int	gap	  = hud.GetStateInt( "oq4_gap" );
+				const idStr delta = gap == 0 && hud.GetStateBool( "oq4_tied" )
+										? va( "(%s %s)", common->GetLocalizedString( "#str_107693" ),
+											  hud.GetStateString( "oq4_rank1" ) )
+										: va( "(%+d)", gap );
+				Text( delta, 586, SCREEN_HEIGHT - 100 * scale, 103, gold );
+			}
+		}
+	}
+	if ( !frozen && MatchAcademyMP( ) ) {
+		DrawVotesMP( hud, stackBottom, true );
+	}
+	if ( view.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxMultiplayerPlayer &actor		 = static_cast<const jkxMultiplayerPlayer &>( view );
+		const bool					arenaAcademy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		const int					powers		 = trace ? jkx::ActivePowerMaskMP( actor ) : 0;
+		// CG_DrawUpperRight skips the timed pickup stack on pause. The
+		// duration strip is drawn independently, before the zoom mask.
+		const int pickups = frozen ? 0 : jkx::DrawPowerupIconsMP( actor, arenaAcademy, stackBottom, scale );
+		if ( trace ) {
+			gameLocal.Printf( "JKX_MP_POWERS local=%d view=%d time=%d active=%d pickups=%d\n", local->entityNumber,
+							  view.entityNumber, gameLocal.time, powers, pickups );
+		}
 	}
 	if ( state == WARMUP && !hud.GetStateBool( "oq4_following" ) ) {
 		rvGameState *match = gameLocal.mpGame.GetGameState( );
@@ -504,11 +532,14 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		Text( common->GetLocalizedString( "#str_981197" ), 320, 78, 430, gold, 1.3f );
 	}
 	if ( local->spectating ) {
-		DrawSpectatorMP( view, hud );
+		DrawFollowMP( view, hud );
 	} else if ( hud.GetStateInt( "oq4_respawn" ) ) {
 		const int remaining = hud.GetStateInt( "oq4_respawn_in" );
 		Text( remaining ? va( "%d", remaining ) : common->GetLocalizedString( "#str_981198" ), 320, 344, 360, gold,
 			  1.2f );
+	}
+	if ( academy && !local->scoreBoardOpen && view.health > 0 ) {
+		DrawSiegeHUDItemJK3MP( view );
 	}
 	for ( int i = 0; i < 4; i++ ) {
 		if ( hud.GetStateBool( va( "oq4_feed%d_live", i ) ) ) {

@@ -25445,6 +25445,35 @@ static void ExportViewBorder( assetSet_t &assets ) {
 		material += idStr( outputNamespace.assets ) + "/classic/" + sourceNames[ i ] +
 					"\n{\nnoShadows\n{\nblend add\nclamp\nmap " + texture + "\ncolored\n}\n}\n";
 	}
+	if ( !idStr::Icmp( outputNamespace.assets, "jk3" ) ) {
+		// ui/loadscreen.menu uses a small campaign preview. Keep its source
+		// aspect and let the existing border receipt own these images.
+		idList<assetReference_t> shots;
+		if ( !assets.List( "levelshots", ".jpg", shots, bspSettings_t( ), false ) ) {
+			common->Error( "jkxQ3Convert: cannot enumerate Academy levelshots" );
+		}
+		for ( int i = -2; i < shots.Num( ); ++i ) {
+			idStr path = i == -2 ? "gfx/menus/load_back.jpg" : i == -1 ? "menu/art/unknownmap.jpg" : shots[ i ].name;
+			path.ToLower( );
+			idStr name;
+			path.ExtractFileBase( name );
+			if ( name.IsEmpty( ) || name.Find( ".." ) >= 0 || name.Find( ' ' ) >= 0 ) {
+				continue;
+			}
+			idList<byte> pixels;
+			if ( !assets.Find( path, ref ) || !assets.Read( ref, pixels, 4194304 ) ) {
+				common->Error( "jkxQ3Convert: missing Academy loading art %s", path.c_str( ) );
+			}
+			idStr texture;
+			if ( !SharedSource( path, pixels, "image", texture ) ) {
+				texture = outputNamespace.Assets( "textures" ) + "loading/" + name + ".jpg";
+			}
+			if ( !PublishGeneratedFile( texture, pixels.Ptr( ), pixels.Num( ) ) ) {
+				common->Error( "jkxQ3Convert: cannot publish %s", texture.c_str( ) );
+			}
+			material += "jk3/loading/" + name + "\n{\nnoShadows\n{\nclamp\nmap " + texture + "\ncolored\n}\n}\n";
+		}
+	}
 	const idStr output = outputNamespace.Assets( "materials" ) + "view_border.mtr";
 	if ( !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ||
 		 !PublishGeneratedFile( output, material.c_str( ), material.Length( ) ) ) {

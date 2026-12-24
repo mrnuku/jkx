@@ -100,7 +100,7 @@ static idStr DuelTitleMP( const rvDuelGameState &duel, bool icons ) {
 	return title;
 }
 
-static void DrawSpectatorMP( const idPlayer &view, idUserInterface &hud ) {
+static void DrawFollowMP( const idPlayer &view, idUserInterface &hud ) {
 	const rvDuelGameState *duel = MatchDuelMP( );
 	if ( hud.GetStateBool( "oq4_following" ) ) {
 		const jkx::duelTeam_t role = duel && duel->PowerDuel( ) ? MatchRoleMP( *duel, view ) : jkx::duelTeam_t::FREE;
@@ -109,8 +109,11 @@ static void DrawSpectatorMP( const idPlayer &view, idUserInterface &hud ) {
 																	   : "FOLLOWING";
 		MatchLineMP( MatchLabelMP( key, "#str_981135" ), 60 );
 		MatchLineMP( hud.GetStateString( "oq4_follow_name" ), 80, 2 );
-		return;
 	}
+}
+
+void jkxClassicMatchHud::DrawFreeSpectatorMP( ) {
+	const rvDuelGameState *duel	   = MatchDuelMP( );
 	const bool	academy = MatchAcademyMP( );
 	const idStr title	= duel ? DuelTitleMP( *duel, true ) : idStr( "" );
 	MatchLineMP( title.IsEmpty( ) ? MatchLabelMP( "SPECTATOR", "#str_981206" ) : title.c_str( ),

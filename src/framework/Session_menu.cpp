@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "NativeInputDispatch.h"
 #include "Session_local.h"
+#include "SessionLoading.h"
 #include "UserStorage.h"
 #include "VRConfigProfile.h"
 #include "SessionPresetCheck.h"
@@ -7010,6 +7011,10 @@ void idSessionLocal::DownloadProgressBox( backgroundDownload_t *bgl, const char 
 		}
 		return;
 	}
+	// HandleDownloads supplies an open package file. The updater streams
+	// independently and keeps the original progress presentation.
+	const bool classic = bgl && bgl->f && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+						 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
 	SelectMessageBox( false );	// the progress bar is the stock box's
 
 	guiMsg->SetStateString( "visible_msgbox", "1" );
@@ -7078,6 +7083,9 @@ void idSessionLocal::DownloadProgressBox( backgroundDownload_t *bgl, const char 
 						sMsg += " - ";
 						sMsg += sBW;
 					}
+				}
+				if ( classic ) {
+					sMsg = Session_TransferProgress( dlnow, dltotal, lapsed );
 				}
 				if ( dltotal ) {
 					const int64 progressNumerator = static_cast<int64>( dlnow ) * ( progress_end - progress_start );

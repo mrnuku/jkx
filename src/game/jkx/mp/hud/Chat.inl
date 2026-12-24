@@ -112,10 +112,10 @@ void jkxClassicMatchHud::DrawChatJK3MP( const idList<idDict> &log, bool board ) 
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-static void DrawVotesMP( idUserInterface &hud, float &stackBottom ) {
+static void DrawVotesMP( idUserInterface &hud, float &stackBottom, bool upperRight ) {
 	const bool academy = MatchAcademyMP( );
-	const int  end	   = hud.GetStateInt( "jkx_vote_end" );
-	const int  teamEnd = hud.GetStateInt( "jkx_teamvote_end" );
+	const int  end	   = jkx::ArenaVoteMP( academy, false, upperRight ) ? hud.GetStateInt( "jkx_vote_end" ) : 0;
+	const int  teamEnd = jkx::ArenaVoteMP( academy, true, upperRight ) ? hud.GetStateInt( "jkx_teamvote_end" ) : 0;
 	if ( !end && !teamEnd ) {
 		return;
 	}

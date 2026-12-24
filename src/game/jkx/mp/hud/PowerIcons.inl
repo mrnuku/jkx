@@ -2,20 +2,27 @@
 #include "../../hud/ForceSelector.h"
 
 namespace jkx {
-static int DrawActivePowersMP( const jkxMultiplayerPlayer &view, bool academy ) {
+static int ActivePowerMaskMP( const jkxMultiplayerPlayer &view ) {
 	const predictionState_t &state = view.ForceGlowStateMP( );
 	if ( !powerIcons::Show( view.spectating, state.usingBinoculars || state.scope.active ) ) {
 		return 0;
 	}
 	const jkxHudState hud( view );
-	const int		  now	= gameLocal.time;
-	const char		 *title = academy ? "jk3" : "jk2";
 	// Heal applies immediately in MP. Do not infer an active interval from
 	// a cast animation or a health increase.
 	const enhancementMP_t &power = state.enhancement;
-	const int active = powerIcons::DurationMask( now, hud.speed, hud.trick, state.seeingUntil, power.rageUntil,
-												 power.protectUntil, power.absorbUntil );
+	return powerIcons::DurationMask( gameLocal.time, hud.speed, hud.trick, state.seeingUntil, power.rageUntil,
+									 power.protectUntil, power.absorbUntil );
+}
 
+static void DrawActivePowersMP( const jkxMultiplayerPlayer &view, bool academy ) {
+	const predictionState_t &state = view.ForceGlowStateMP( );
+	if ( !powerIcons::Show( view.spectating, state.usingBinoculars || state.scope.active ) ) {
+		return;
+	}
+	const int	active = ActivePowerMaskMP( view );
+	const int	now	   = gameLocal.time;
+	const char *title  = academy ? "jk3" : "jk2";
 	// Academy's release left the holocron call disabled. OpenJK restores
 	// it alongside the mode, using the same snapshot mask as Outcast.
 	const int held	 = view.HolocronsMP( );
@@ -38,7 +45,6 @@ static int DrawActivePowersMP( const jkxMultiplayerPlayer &view, bool academy ) 
 		jkxClassicHud::ClassicPic( powerIcons::ActiveX( academy, row ), powerIcons::ActiveY( academy ), 40, 40,
 								   va( "%s/classic/f_icon_ragerec", title ) );
 	}
-	return active;
 }
 
 struct powerupIconsMP_t {

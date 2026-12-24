@@ -5,6 +5,43 @@
 #include "ai/Bot.h"
 #include "../jk3mp/Siege.h"
 
+#include "ArenaVoice.h"
+#include "../entity/SpeakerPolicy.h"
+
+// CG_LoadCISounds registers the active character's mode-specific cues.
+// They have no snd_ keys of their own and follow the selected voice, even
+// after a deferred model replacement. Missing Duel variants remain silent.
+static void RegisterPlayerVoiceMP( idDict &args, const idDict &voice ) {
+	const idKeyValue *cue = NULL;
+	while ( ( cue = voice.MatchPrefix( "snd_", cue ) ) != NULL ) {
+		args.Set( cue->GetKey( ), cue->GetValue( ) );
+	}
+	const bool academy	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool duel		= gameLocal.gameType == GAME_DUEL;
+	const bool team		= gameLocal.IsTeamGame( );
+	const bool duelBank = jkx::SpeakerVoiceBank( academy, true, true, duel, team );
+	if ( !duelBank && !jkx::SpeakerVoiceBank( academy, true, false, duel, team ) ) {
+		return;
+	}
+	idStr bank = voice.GetString( "snd_death" );
+	if ( bank.Last( '/' ) <= 0 ) {
+		return;
+	}
+	bank.StripFilename( );
+	if ( duelBank ) {
+		const char *const groups[] = { "anger", "victory", "taunt", "deflect", "gloat" };
+		for ( const char *group : groups ) {
+			for ( int i = 1; i <= 3; ++i ) {
+				declManager->FindSound( va( "%s/%s%d", bank.c_str( ), group, i ), false );
+			}
+		}
+	} else {
+		for ( const char *command : jkx::academyVoice ) {
+			declManager->FindSound( va( "%s/%s", bank.c_str( ), command ), false );
+		}
+	}
+}
+
 static idCVar cg_deferPlayers( "cg_deferPlayers", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							   "Defer cold remote model changes until the scoreboard or loaddeferred" );
 static idCVar cg_forceModel( "cg_forceModel", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
@@ -413,10 +450,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	if ( academy && !voice->FindKey( "snd_gasp" ) ) {
 		spawnArgs.Delete( "snd_gasp" );
 	}
-	const idKeyValue *cue = NULL;
-	while ( ( cue = voice->MatchPrefix( "snd_", cue ) ) != NULL ) {
-		spawnArgs.Set( cue->GetKey( ), cue->GetValue( ) );
-	}
+	RegisterPlayerVoiceMP( spawnArgs, *voice );
 	if ( d_predictionLog.GetBool( ) ) {
 		if ( parts ) {
 			idVec3 currentTint;

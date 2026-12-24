@@ -6551,10 +6551,6 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		return;
 	}
 
-	if ( jkxClassicHud::ClassicHudActive( ) ) {
-		jkxClassicMatchHud::DrawRocketLock( *this );
-	}
-
 	// Let the vehicle draw the hud instead
 	if ( vehicleController.IsDriving( ) ) {
 		if ( !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
@@ -6748,9 +6744,8 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 								gameLocal.mpGame.GetGameState( )->GetMPGameState( ) == GAMEREVIEW;
 			const bool showPlayer =
 				jkx::ShowClassicPlayer( gameLocal.isMultiplayer, p && p->scoreBoardOpen, review, health );
-			if ( showPlayer && ( !gameLocal.isMultiplayer || ( !spawnArgs.GetBool( "binoculars_active" ) &&
-															   !spawnArgs.GetBool( "goggles_active" ) &&
-															   !spawnArgs.GetBool( "disruptor_zoom" ) ) ) ) {
+			// Both arena games keep selection and stats above the zoom mask.
+			if ( showPlayer && ( !gameLocal.isMultiplayer || !spectating ) ) {
 				jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false, bossEnemy.GetEntity( ) );
 			}
 			if ( showPlayer && lowAmmoWarning ) {

@@ -12,6 +12,9 @@
 #include "jkx/entity/PortalPolicy.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/sp/hud/Overlay.h"
+#include "jkx/mp/hud/ClassicHud.h"
+#include "jkx/mp/hud/Overlay.h"
 #include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/sp/camera/SecurityViewCamera.h"
 #include "jkx/sp/camera/Motion.h"
@@ -928,7 +931,9 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		!( gameCameraRig.ShowsPlayerView() && g_showHud.GetBool() );
 	if ( !hide2D && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay ) {
 		DrawEffectFlashes( *view );
-		jkx::DrawBladeClash( *view );
+		if ( !jkxClassicHud::ClassicHudActive( ) ) {
+			jkx::DrawBladeClash( *view );
+		}
 	}
 
 	const bool firstPersonEffects = !pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay;
@@ -1032,7 +1037,18 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	// CG_Draw2D draws the zoom mask before selectors. Scrolling text and
 	// captions survive a camera cut, while only misc_camera keeps center text.
 	if ( classic && !hide2D && !intermission ) {
-		DrawGoggles( );
+		if ( !campaign && ( firstPersonEffects || thirdPersonHud ) && hud && g_showHud.GetBool( ) && !campaignCamera &&
+			 !gameLocal.GetCamera( ) && !player->GetPrivateCameraView( ) ) {
+			jkxClassicMatchHud::DrawBeforeZoomMP( *player );
+		}
+		if ( campaign ) {
+			jkxClassicHud::BeginCampaignHud( *player, g_showHud.GetBool( ) && !rigHidesOverlay &&
+														  !g_skipViewEffects.GetBool( ) &&
+														  !player->objectiveSystemOpen );
+		}
+		if ( !campaign || !gameLocal.inCinematic ) {
+			DrawGoggles( );
+		}
 		if ( campaign ) {
 			DrawCampaignInterfaceSP( false );
 			if ( !player->objectiveSystemOpen ) {
@@ -1060,6 +1076,18 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 			}
 			jkx::DrawSightHealthJK3SP( *player, view, cg_debugHealthBars.GetInteger( ) != 0 );
 		}
+		if ( classic && gameLocal.isMultiplayer && !hide2D && hud && !campaignCamera && g_showHud.GetBool( ) ) {
+			const idPlayer *local = gameLocal.GetLocalPlayer( );
+			if ( jkx::ArenaSightMP( player->spectating, player->health, local && local->scoreBoardOpen ) ) {
+				if ( player->spectating ) {
+					jkxClassicMatchHud::DrawFreeSpectatorMP( );
+				}
+				player->DrawReticle( *view );
+				if ( player->spectating && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+					jkx::DrawBladeClash( *view );
+				}
+			}
+		}
 		player->DrawHUD( hud );
 
 		// Render the object system
@@ -1075,13 +1103,23 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 
 	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
 	const bool		scores = classic && gameLocal.isMultiplayer && viewer && viewer->scoreBoardOpen;
-	if ( !hide2D && hud != NULL && !( classic && ( intermission || campaignCamera || scores ) ) ) {
+	if ( !hide2D && hud != NULL &&
+		 !( classic && ( gameLocal.isMultiplayer || intermission || campaignCamera || scores ) ) ) {
 		player->DrawReticle( *view );
 	}
 
 	if ( !hide2D && !( classic && intermission ) ) {
 		if ( !classic ) {
 			DrawGoggles( );
+		} else if ( campaign ) {
+			if ( !campaignCamera ) {
+				jkxClassicHud::DrawCampaignItems( *player );
+			}
+			if ( !g_skipViewEffects.GetBool( ) && !rigHidesOverlay && !player->objectiveSystemOpen &&
+				 jkx::CampaignClashSP( gameLocal.CampaignTitle( ) == jkx::GAME_JK3, gameLocal.inCinematic,
+									   campaignCamera, player->health > 0 ) ) {
+				jkx::DrawBladeClash( *view );
+			}
 		}
 		// Scroll and captions survive a cinematic. Center prints remain above
 		// normal HUD text and misc cameras but are suppressed in cinematics.
@@ -1094,6 +1132,9 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 			DrawSubtitles( );
 		}
 		DrawCampaignInterfaceSP( true );
+		if ( campaign && !campaignCamera ) {
+			jkxClassicHud::DrawCampaignMessages( *player );
+		}
 		if ( !classic || ( !campaignCamera && !scores ) ) {
 			DrawCampaignNotice( );
 		}

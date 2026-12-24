@@ -57,11 +57,6 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view, int weaponEnd ) {
 	}
 	const jkxHudState state( *static_cast<jkxMultiplayerPlayer *>( &view ) );
 	const int		  now	= gameLocal.time;
-	if ( view.inventory.armor > 0 && view.inventory.armor < view.inventory.maxHealth / 4 && ( now / 400 ) % 2 ) {
-		renderSystem->SetColor4( 1, .1f, .1f, .65f );
-		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/armor2" );
-		renderSystem->SetColor( colorWhite );
-	}
 	if ( &view != gameLocal.GetLocalPlayer( ) ) {
 		return;
 	}

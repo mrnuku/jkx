@@ -668,10 +668,7 @@ void jkxMultiplayerPlayer::Spawn( ) {
 		gameLocal.Printf( "JKX_BOT_BODY slot=%d def=%s model=%s voice=%s\n", entityNumber, name,
 						  spawnArgs.GetString( "model" ), voice->GetString( "snd_death" ) );
 	}
-	const idKeyValue *cue = NULL;
-	while ( ( cue = voice->MatchPrefix( "snd_", cue ) ) != NULL ) {
-		spawnArgs.Set( cue->GetKey( ), cue->GetValue( ) );
-	}
+	RegisterPlayerVoiceMP( spawnArgs, *voice );
 }
 
 // The accepted shot drives a short attack and then a longer ready pose.

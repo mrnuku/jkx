@@ -627,6 +627,18 @@ void TestCampaignMessage( ) {
 			   !Session_AcademyOpening( "jk3/yavin1b", false, false ) &&
 			   !Session_AcademyOpening( "jk2/yavin1", false, false ),
 		   "Academy opening card lifetime" );
+	Check( Session_ReadableSize( 1024 ) == "1024 B" && Session_ReadableSize( 1610612736 ) == "1.50 GB" &&
+			   Session_TransferProgress( 4095, 8192, 1000 ) == "3 KB / 8 KB" &&
+			   Session_TransferProgress( 4096, 8192, 999 ) == "4 KB / 8 KB" &&
+			   Session_TransferProgress( 4096, 8192, 1000 ) == "4 KB / 8 KB (4 KB/s - 00:00:01)" &&
+			   Session_TransferProgress( 4096, 0, 1000 ) == "4 KB (4 KB/s)",
+		   "arena transfer threshold, size, rate and ETA" );
+	Check( Session_LoadRowStart( 1, false ) == 260 && Session_LoadRowStart( 8, true ) == 118 &&
+			   Session_LoadRowStart( 8, false ) == 8,
+		   "load rows center and pad" );
+	Check( Session_ArenaRule( "DM", false, false ) == 90000598 && Session_ArenaRule( "CTF", true, false ) == 91205180 &&
+			   !Session_ArenaRule( "Tourney", true, true ),
+		   "load rules respect title and special modes" );
 	Check( Session_LoadTickWidth( -.1f ) == 0 && Session_LoadTickWidth( .5f ) == 180 &&
 			   Session_LoadTickWidth( 2 ) == 360,
 		   "nine forty-pixel load ticks" );

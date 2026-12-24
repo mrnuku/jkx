@@ -46,6 +46,9 @@ public:
 	static void Text( const char *text, float x, float y, float width, const idVec4 &color, float size = 1.f,
 					  bool alignRight = false, bool alignLeft = false, bool smallFont = false, bool dropShadow = true,
 					  bool topAligned = false );
+	static void DrawBeforeZoomMP( idPlayer &view );
+	static void DrawBeforeStatsMP( idPlayer &view );
+	static void DrawFreeSpectatorMP( );
 	static void DrawMatch( idPlayer &view, idUserInterface &hud );
 	static bool DrawVehicleHudMP( const idPlayer &player, const jkxMount &mount );
 	static void DrawActionTimer( const jkxMultiplayerPlayer &view );

@@ -32,3 +32,61 @@ inline bool Session_AcademyOpening( const char *map, bool multiplayer, bool rest
 inline float Session_LoadTickWidth( float fraction ) {
 	return fraction <= 0 ? 0 : fraction >= 1 ? 360 : 360 * fraction;
 }
+
+// ui/loadscreen.menu gives each row its own center and at most eight
+// entries. CG_DrawLoadWeaponsPrintRow counts the spaces between icons.
+inline int Session_LoadRowStart( int count, bool force ) {
+	return ( force ? 50 : 20 ) + ( 540 - count * ( force ? 52 : 72 ) + 12 ) / 2;
+}
+
+inline int Session_ArenaRule( const char *type, bool academy, bool special ) {
+	if ( special ) {
+		return 0;
+	}
+	if ( !idStr::Icmp( type, "DM" ) || !idStr::Icmp( type, "Deathmatch" ) ) {
+		return academy ? 91205171 : 90000598;
+	}
+	if ( !idStr::Icmp( type, "Tourney" ) ) {
+		return academy ? 91205176 : 90000603;
+	}
+	if ( !idStr::Icmp( type, "Team DM" ) ) {
+		return academy ? 91205178 : 90000605;
+	}
+	if ( !idStr::Icmp( type, "CTF" ) ) {
+		return academy ? 91205180 : 90000607;
+	}
+	return 0;
+}
+
+inline idStr Session_ReadableSize( int size ) {
+	const int mb = 1024 * 1024;
+	const int gb = 1024 * mb;
+	if ( size > mb ) {
+		const int unit = size > gb ? gb : mb;
+		return va( "%d.%02d %s", size / unit, int( 100LL * ( size % unit ) / unit ), size > gb ? "GB" : "MB" );
+	}
+	return size > 1024 ? va( "%d KB", size / 1024 ) : va( "%d B", size );
+}
+
+inline idStr Session_TransferProgress( int now, int total, int elapsed ) {
+	idStr line = Session_ReadableSize( now );
+	if ( total > 0 ) {
+		line += " / ";
+		line += Session_ReadableSize( total );
+	}
+	// Both UI_DisplayDownloadInfo paths wait for a 4 KiB sample and a
+	// whole second. Widen the products instead of overflowing on big PK4s.
+	const int seconds = elapsed / 1000;
+	if ( now >= 4096 && seconds > 0 && now / seconds > 0 ) {
+		const int rate = now / seconds;
+		line += " (";
+		line += Session_ReadableSize( rate );
+		line += "/s";
+		if ( total > 0 ) {
+			const int left = total > now ? ( total - now ) / rate : 0;
+			line += va( " - %02d:%02d:%02d", left / 3600, left / 60 % 60, left % 60 );
+		}
+		line += ")";
+	}
+	return line;
+}

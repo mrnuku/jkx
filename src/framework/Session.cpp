@@ -8021,7 +8021,14 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	if ( guiLoading ) {
 		const char *arena  = isMultiplayerLoad && mapDef ? mapDef->GetString( "title" ) : "";
 		const bool opening = Session_AcademyOpening( spawnMapPath, isMultiplayerLoad, loadingSaveGame && savegameFile );
-		guiLoading->SetStateString( "classic_load", opening ? "jk3"
+		const bool	campaign =
+			!isMultiplayerLoad &&
+			( opening || ( mapDef && !idStr::Icmp( mapDef->GetString( "jkx_campaign_title" ), "jk3" ) ) ||
+			  !idStr::Icmpn( spawnMapPath, "jk3/", 4 ) );
+		guiLoading->SetStateBool( "classic_campaign", campaign );
+		guiLoading->SetStateString( "classic_map", stripped );
+		guiLoading->SetStateBool( "classic_siege", isMultiplayerLoad && mapDef && mapDef->GetBool( "siege" ) );
+		guiLoading->SetStateString( "classic_load", campaign ? "jk3"
 													: ( !idStr::Icmp( arena, "jk2" ) || !idStr::Icmp( arena, "jk3" ) )
 														? arena
 														: "" );
@@ -11836,7 +11843,8 @@ void idSessionLocal::Draw() {
 	if ( startupLogo && !playingLogo ) StopStartupLogo();
 	if ( insideExecuteMapChange ) {
 		if ( guiLoading ) {
-			if ( !DrawClassicLoading( *guiLoading, whiteMaterial, mapSpawnData.serverInfo ) ) {
+			if ( !DrawClassicLoading( *guiLoading, whiteMaterial, mapSpawnData.serverInfo,
+									  mapSpawnData.persistentPlayerInfo[ 0 ] ) ) {
 				guiLoading->Redraw( presentationTime );
 			}
 			if ( !IsMultiplayer( ) ) {
