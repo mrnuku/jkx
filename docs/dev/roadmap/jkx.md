@@ -726,7 +726,7 @@ The [X5 script registration and ordered dispatch batch](../jkx-sourcemap-qualifi
 
 The [X5 scene interruption batch](../jkx-sourcemap-qualification.md#x5-interrupt-skip-and-resume-scenes) advanced Academy campaign camera zoom. Keep the 19 partial outcomes for callback joins, actor media, render flags, mover cues and authored activation checks.
 
-The [first X6 loading and text pass](../jkx-sourcemap-qualification.md#x6-load-media-and-compose-text) advanced 17 of 31 outcomes across all four variants. The [second X6 overlay and menu data pass](../jkx-sourcemap-qualification.md#x6-overlays-and-menu-data) advanced 10 of 16. X6.1 retains 20 partial outcomes. Follow up on the native session and media registration dependencies, including campaign connection messages, then qualify simultaneous overlays against the active view and scoreboard.
+The [first X6 loading and text pass](../jkx-sourcemap-qualification.md#x6-load-media-and-compose-text) advanced 17 of 31 outcomes across all four variants. The [second X6 overlay and menu data pass](../jkx-sourcemap-qualification.md#x6-overlays-and-menu-data) advanced 10 of 16. The [third pass](../jkx-sourcemap-qualification.md#x6-media-and-session-layers) advances the remaining 20 source outcomes for loading, media, console feedback and layer ordering. Continue with **Open, navigate and close menus**, starting at `presentation.menu-lifecycle`. Batch numbers shift when work closes.
 
 Return to the X2.1 reset when character creation is available.
 
@@ -743,7 +743,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-405 responsibilities have 825 partial, missing or open variant outcomes in 43 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+399 responsibilities have 805 partial, missing or open variant outcomes in 42 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -753,7 +753,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X3 Force presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | X4 Character feedback | 3 | 10 | 3 | 4 | 5 | 8 | 1 |
 | X5 Speech and communication | 3 | 19 | 13 | 0 | 15 | 15 | 0 |
-| X6 Campaign interface | 6 | 43 | 35 | 33 | 38 | 36 | 0 |
+| X6 Campaign interface | 5 | 37 | 31 | 28 | 32 | 31 | 0 |
 | X7 Multiplayer interface | 4 | 48 | 4 | 39 | 4 | 43 | 2 |
 | X8 NPC intelligence | 11 | 133 | 35 | 1 | 61 | 119 | 2 |
 | X9 Academy combat AI | 3 | 39 | 7 | 1 | 21 | 34 | 0 |
@@ -774,15 +774,14 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X5.1 | Dialogue, alerts and voice routing | 2 | **npc** flee-voice, probe-chatter |
 | X5.2 | Script registration and ordered dispatch | 22 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, interpreter-lifetime |
 | X5.3 | Interrupt, skip and resume scenes | 19 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff |
-| X6.1 | Load media and compose text | 20 | **presentation** loading, connection-progress, map-graphics, map-audio, server-print, overlay-order |
-| X6.2 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, display-input, menu-focus, menu-actions, menu-sound, menu-conditions, menu-transitions, menu-script-state |
-| X6.3 | Open, navigate and close menus | 24 | **presentation** menu-layout, menu-paint, menu-override, menu-groups, menu-script-delay, menu-cinematic |
-| X6.4 | Configure character and controls | 30 | **presentation** menu-bind, menu-edit, menu-model-choice, menu-list, menu-preview, character-choice, menu-option · **systems** cvar-registration |
-| X6.5 | Configure character and controls | 20 | **presentation** menu-slider, menu-text, menu-text-scroll, ui-settings, screenshot-format · **systems** server-cvar-change |
-| X6.6 | Save, restore and finish a mission | 16 | **presentation** campaign-summary, mod-selection, save-list, demo-list, credits, campaign-result · **mission** failure, selection, crystal-property |
+| X6.1 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, display-input, menu-focus, menu-actions, menu-sound, menu-conditions, menu-transitions, menu-script-state |
+| X6.2 | Open, navigate and close menus | 24 | **presentation** menu-layout, menu-paint, menu-override, menu-groups, menu-script-delay, menu-cinematic |
+| X6.3 | Configure character and controls | 30 | **presentation** menu-bind, menu-edit, menu-model-choice, menu-list, menu-preview, character-choice, menu-option · **systems** cvar-registration |
+| X6.4 | Configure character and controls | 20 | **presentation** menu-slider, menu-text, menu-text-scroll, ui-settings, screenshot-format · **systems** server-cvar-change |
+| X6.5 | Save, restore and finish a mission | 16 | **presentation** campaign-summary, mod-selection, save-list, demo-list, credits, campaign-result · **mission** failure, selection, crystal-property |
 | X7.1 | Join and configure a server | 24 | **presentation** server-filter, server-join, server-refresh, server-status, match-setup, arena-list, team-selection, bot-list, client-config · **modes** map-rotation, vote-map · **bots** rmg-trail |
 | X7.2 | Route commands and announcements | 24 | **presentation** client-command-dispatch, direct-chat, team-orders, server-command-dispatch, chat-stack, vote, buffered-announcements, local-announcements · **modes** voice-command, team-leader · **network** special-broadcast |
-| X7.3 | Follow, score and rotate players | 26 | **presentation** match-board, match-summary, spectate, warmup, duel-opponent, lagometer, team-overlay, obituary, postgame-record · **modes** rank-refresh, scoring, team-change, team-spawn |
+| X7.3 | Follow, score and rotate players | 26 | **presentation** match-board, match-summary, spectate, duel-opponent, lagometer, team-overlay, warmup, obituary, postgame-record · **modes** rank-refresh, scoring, team-change, team-spawn |
 | X7.4 | Carry flags and complete objectives | 16 | **presentation** flags, flag-messages, radar, siege-radar, siege-class, saga-objective, saga-round, saga-config · **modes** siege-brush-damage, siege-pain-trigger, siege-item-damage, siege-item-return |
 | X8.1 | Spawn and place scripted actors | 23 | **mission** spawn, retarget, trigger, actor-stats, damage-guards, actor-width, solidity, named-removal, actor-relocation · **npc** specialist-dispatch, trooper-profile |
 | X8.2 | Navigate and accept orders | 24 | **mission** insert-navigation, movement-orders, scripted-movement, enemy-orders, motion-input · **npc** orders, navigation-jump, follow-route, forward-gait, leader, jump-order, noclip-order, patrol-order, stand-guard · **player** push-command |
@@ -802,7 +801,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X10.2 | Aim and fire mounted weapons | 18 | **vehicle** mounted-aim, mounted-fire, rider-weapon · **presentation** vehicle-fire, turret-aim, emplaced-health · **world** map-turret, ceiling-turret, skeletal-turret, emplacement · **npc** turret-enemy |
 | X10.3 | Respond to impacts and damage | 15 | **vehicle** mp-impact · **network** vehicle-replay · **presentation** vehicle-fx, vehicle-gauges, vehicle-droid, vehicle-brackets, vehicle-shield, vehicle-impact · **npc** walker-component-pain |
 | X10.4 | Control flight and recover | 21 | **vehicle** fighter-turn, flight-control, fighter-control · **player** flight-dispatch · **presentation** fighter-camera · **npc** jet-cycle, jet-jump, specialist-rocket, boba-flame, rocket-flight-control, boba-knockdown · **world** fighter-flyby, hyperspace, ship-boundary |
-| X11.1 | Build the scene and cull surfaces | 23 | **presentation** client-world, static-visibility, sky-portal, weather-command, cloud-layer, general-model, animated-prop, mover-model · **world** submap, weather, spotlight |
+| X11.1 | Build the scene and cull surfaces | 23 | **presentation** client-world, sky-portal, static-visibility, weather-command, cloud-layer, general-model, animated-prop, mover-model · **world** submap, weather, spotlight |
 | X11.2 | Move the camera and blend overlays | 40 | **presentation** view-selection, speed-smoothing, first-person-offset, mover-view, third-person-camera, action-camera, camera-shake, screen-effects, explosion-view, screen-tint, transient-fade, transport-shell |
 | X11.3 | Break surfaces and update ambient effects | 20 | **presentation** break-effects, brush-sound-stage, glass-shards, moving-loops, world-sound · **world** breakable-model, speaker, effects, welder, loose-object |
 | X12.1 | Move objects and test trigger volumes | 11 | **world** object-trajectory, rotating, vacuum, hurt-trigger, hull-clearance · **systems** trajectory-sampling · **mission** mover-interpolation |
