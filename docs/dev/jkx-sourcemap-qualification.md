@@ -515,3 +515,17 @@ Muted 720p Vulkan in isolated profiles on the secondary display, existing `.inst
 - `jkx_campaign_roll.py` passed nine cases apiece on Pit and Yavin1b. Clear ground, glass, automatic door, nearby combat and landing each emitted one roll event per player. Solid, locked, manual and removed-opponent cases emitted none. Both channels reached the expected rolling or crouching pose and released. The Jaden trace resolved the male profile. These are cue submissions, without audible or female-profile verification.
 - `jkx_npc_replication.py --scenario droids` on Academy FFA2 verified seven droids on two clients including late join. Protocol and Imperial protocol matched animation start and spawn generation. This does not verify each sound frame.
 - Outcast `jkx_mp_prediction.py --clients 2 --lock taps` matched both clients' lock and releases. Largest baseline used 3,167 of 4,096 bits. Duplicate future-life contacts, zero-gravity contact and timed-use boundaries have fixture coverage only. Visual shadow clipping and cost, voice quality, blink recovery and live timed-use interruption remain unverified.
+
+## X4 damage and corpse cleanup
+
+X4.3 reviewed 25 outcomes across 12 responsibilities. Fifteen advanced at source. Ten remain partial across campaign droid media, Academy health bars and ragdolls, arena shield geometry and copied weapon identity. See [presentation](jkx-presentation-source-inventory.md#x4-damage-and-corpse-cleanup), [Jedi](jkx-jedi-source-inventory.md#x4-damage-and-corpse-cleanup), [NPCs](jkx-npc-source-inventory.md#x4-damage-and-corpse-cleanup) and [modes](jkx-modes-source-inventory.md#x4-damage-and-corpse-cleanup) for owners and checks.
+
+Release game, client and dedicated builds passed. The staged game DLL matched `builddir/content/jkx/jkx-game_x64.dll` at SHA-256 `193DAFA734219CCD2785E3BEF721A009DDF2A537FC680A968176E3319BCE712A`. LLVM 23.1.7 resolver diagnostics reported no errors across 21 translation units. Native combat policy, saber sweep, archive materials, Raven text and RBSP fixtures passed, including burn face winding, lifetime boundaries, corpse clocks, pain classification, team markers and script keys.
+
+Muted Vulkan 720p runs used isolated profiles on the secondary display with the staged JKX runtime.
+
+- `jkx_campaign_damage.py` selected BOTH_DEATH17 on Pit and Yavin1b after lightning. Academy transferred the pose to AF. Both campaigns returned health/armor 94/6, 100/70, 99/9 and 88/6. Outcast MP absorbed 10 and then 11 of 22. Academy MP recorded one right arm injury at the threshold.
+- `jkx_academy_movement.py --case speed --case leap_attack` observed the start, airborne and landing clips with rises of 131.3 and 131.5 units. Only the attack case inserted BOTH_FORCELONGLEAP_ATTACK.
+- `jkx_npc_replication.py --scenario infantry` confirmed FFA2 stormtrooper, commander and officer poses on two clients and matched all three late-join identities.
+
+Still pending direct live checks of burn contacts and clipping, friendly pain orders, captured retirement, scripted camera interruption, speeder landing, Siege wave suicide and the converted Siege icon override. These runs establish regression evidence only for the paths above.
