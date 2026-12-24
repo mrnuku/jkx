@@ -964,6 +964,7 @@ bool rvClassicRules::AwardFlagPickup( idPlayer *player ) {
 												gameLocal.mpGame.OpposingTeam( player->team ) );
 		}
 		gameLocal.mpGame.AddPlayerTeamScore( player, jkx::ctfFlagBonus );
+		gameLocal.mpGame.UpdatePlayerRanks( );
 		rvScorePlums::ServerSend( player, player->GetPhysics( )->GetAbsBounds( ).GetCenter( ), jkx::ctfFlagBonus );
 		return true;
 	}
@@ -984,6 +985,9 @@ bool rvClassicRules::AwardFlagReturn( idPlayer *player, const idVec3 *plumOrigin
 	rvScorePlums::ServerSend(
 		player, plumOrigin != NULL ? *plumOrigin : player->GetPhysics( )->GetAbsBounds( ).GetCenter( ), points );
 	classicCtf[ player->entityNumber ].lastReturnedFlag = CtfTime( );
+	if ( ArenaCtfActive( ) ) {
+		gameLocal.mpGame.UpdatePlayerRanks( );
+	}
 	if ( ArenaCtfActive( ) && gameLocal.mpGame.ArenaIntermissionMP( ) ) {
 		gameLocal.mpGame.PrintMessageEvent( -1, MSG_FLAG_RECOVERED, player->entityNumber, player->team );
 	}
@@ -1045,6 +1049,12 @@ bool rvClassicRules::AwardCapture( idPlayer *capturer ) {
 			awarded += CLASSIC_CTF_FRAG_CARRIER_ASSIST_BONUS;
 		}
 		rvScorePlums::ServerSend( p, captureOrigin, awarded );
+	}
+	if ( arena ) {
+		// AddScore refreshes immediately. Publish the whole capture and
+		// its assists together before anyone reads the resulting lead.
+		mp.UpdatePlayerRanks( );
+		mp.UpdateTeamRanks( );
 	}
 	return true;
 }

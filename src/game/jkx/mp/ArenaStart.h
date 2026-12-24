@@ -2,6 +2,21 @@
 #include "Spectator.h"
 
 namespace jkx {
+// SpotWouldTelefrag tests the unraised map point, regardless of the
+// joining player's previous stance. Q4 places players by their feet.
+constexpr float arenaHalfWidthMP = 15.0f;
+constexpr float arenaBottomMP	 = -24.0f;
+constexpr float arenaTopMP		 = 40.0f;
+constexpr float arenaSpawnFeetMP = arenaBottomMP + 9.0f;
+
+constexpr bool SpawnBlockerMP( bool academy, bool self, bool player, bool npc ) {
+	return !self && ( player || ( academy && npc ) );
+}
+
+constexpr bool SagaFallbackMP( bool saga, bool imperial, bool rebel ) {
+	return !saga || ( !imperial && !rebel );
+}
+
 constexpr bool InitialStartMP( bool local, bool bot, bool used, bool academyDuel, bool teamPool ) {
 	return local && !bot && !used && !academyDuel && !teamPool;
 }

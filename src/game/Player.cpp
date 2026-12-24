@@ -47,9 +47,12 @@
 #include "jkx/jk3mp/vehicle/RiderWeapon.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/ScoreFeedback.h"
+#include "jkx/mp/ObituaryCause.inl"
 #include "jkx/mp/ai/BotHearing.h"
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/mp/ArenaSpecial.h"
+#include "jkx/mp/ArenaStart.h"
 #include "jkx/mp/Respawn.h"
 #include "jkx/mp/RemotePose.h"
 #include "jkx/mp/WeaponPair.h"
@@ -4439,6 +4442,20 @@ bool idPlayer::SelectSpawnPoint( idVec3 &origin, idAngles &angles ) {
 
 	origin = spot->GetPhysics()->GetOrigin();
 	origin[2] += 4.0f + CM_BOX_EPSILON;		// move up to make sure the player is at least an epsilon above the floor
+	if ( gameLocal.isMultiplayer && !spectating && IsType( jkxMultiplayerPlayer::Type ) &&
+		 spot->spawnArgs.FindKey( "q3_source_entity" ) ) {
+		// Converted starts retain the raw point. SelectCTFSpawnPoint and
+		// SelectSpawnPoint raise it by nine before converting to feet.
+		// A converted floor may clip that placement. Stop at solid geometry.
+		idVec3 feet = spot->GetPhysics( )->GetOrigin( );
+		feet.z += jkx::arenaSpawnFeetMP;
+		const idBounds bounds(
+			idVec3( -jkx::arenaHalfWidthMP, -jkx::arenaHalfWidthMP, 0.0f ),
+			idVec3( jkx::arenaHalfWidthMP, jkx::arenaHalfWidthMP, jkx::arenaTopMP - jkx::arenaBottomMP ) );
+		trace_t trace;
+		gameLocal.TraceBounds( this, trace, origin, feet, bounds, CONTENTS_SOLID | CONTENTS_PLAYERCLIP, this );
+		origin = trace.endpos;
+	}
 	angles = spot->GetPhysics()->GetAxis().ToAngles();
 
 	return true;
@@ -17724,12 +17741,17 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 
 	if ( gameLocal.isMultiplayer || g_testDeath.GetBool() ) {
 		idPlayer *killer = NULL;
-		int methodOfDeath = MAX_WEAPONS + isTelefragged;
+		static_assert( MAX_WEAPONS == 16 );
+		int					 methodOfDeath = MAX_WEAPONS + isTelefragged;
+		jkx::obituaryCause_t cause		   = jkx::obituaryCause_t::Weapon;
 		if ( !isTelefragged ) {
 			const idDeclEntityDef *lastDamageDecl = static_cast<const idDeclEntityDef *>(
 				declManager->DeclByIndex( DECL_ENTITYDEF, lastDamageDef, false ) );
 			if ( lastDamageDecl ) {
 				lastDamageDecl->dict.GetInt( "methodOfDeath", va( "%d", methodOfDeath ), methodOfDeath );
+				if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+					cause = jkx::DamageCauseMP( lastDamageDecl->GetName( ) );
+				}
 			}
 		}
 		
@@ -17787,7 +17809,7 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 														 ( !idStr::Icmp( cause->GetName( ), "damage_baton" ) ||
 														   !idStr::Icmp( cause->GetName( ), "damage_stun_baton" ) ) );
 		}
-		gameLocal.mpGame.PlayerDeath( this, killer, methodOfDeath );
+		gameLocal.mpGame.PlayerDeath( this, killer, jkx::ObituaryMethodMP( methodOfDeath, cause ) );
 	} else {
 		physicsObj.SetContents( CONTENTS_CORPSE | CONTENTS_MONSTERCLIP );
 	}

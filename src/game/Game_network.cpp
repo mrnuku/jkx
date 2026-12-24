@@ -6,6 +6,7 @@
 #include "jkx/ai/Replica.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/hud/Lagometer.h"
+#include "jkx/mp/ScoreFeedback.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/mp/AddressFilter.h"
 #include "jkx/mp/ArenaChat.h"
@@ -4084,7 +4085,8 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 				marker.client = attacker != NULL && attacker != victim ? attacker->entityNumber : -1;
 				marker.instance = victim->GetInstance();
 				marker.value0 = victim->entityNumber;
-				marker.value1 = methodOfDeath;
+				marker.value1	= victim->IsType( jkxMultiplayerPlayer::Type ) ? jkx::ScoringMethodMP( methodOfDeath )
+																			   : methodOfDeath;
 				networkSystem->ServerRecordMVDMarker( marker );
 			}
 		
@@ -4451,7 +4453,13 @@ gameReturn_t idGameLocal::ClientPrediction( int clientNum, const usercmd_t *clie
 	}
 
 	if ( clientNum == localClientNum && isNewFrame && lastPredictFrame ) {
-		CheckAutoExecAfterMapLoad();
+		// Keep sampling even when the scoreboard replaces the HUD. Replayed
+		// commands must not append a second column for the same frame.
+		if ( !isServer && GetDemoState( ) != DEMO_PLAYING &&
+			 ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+			jkx::LagometerMP( ).Frame( framenum, time );
+		}
+		CheckAutoExecAfterMapLoad( );
 	}
 
 	if ( sessionCommand.Length() ) {

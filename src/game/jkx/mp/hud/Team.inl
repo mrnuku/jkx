@@ -46,15 +46,23 @@ static const idMaterial *TeamWeaponMP( idPlayer &actor, int slot, bool academy )
 }
 
 static void TeamPowerupsMP( const idPlayer &actor, bool academy, float x, float y, float width, float height ) {
-	// Team reports have no powerup mask. Only use the actor's current snapshot.
-	if ( !actor.IsType( jkxMultiplayerPlayer::Type ) ||
-		 ( gameLocal.isClient && actor.snapshotSequence != gameLocal.GetLocalPlayer( )->snapshotSequence ) ) {
+	if ( !actor.IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}
-	const jkxMultiplayerPlayer &arena	= static_cast<const jkxMultiplayerPlayer &>( actor );
-	const jkx::powerupIconsMP_t items( arena );
+	const bool current = !gameLocal.isClient || actor.snapshotSequence == gameLocal.GetLocalPlayer( )->snapshotSequence;
+	const jkxMultiplayerPlayer &arena = static_cast<const jkxMultiplayerPlayer &>( actor );
+	rvGameState				   *state = gameLocal.mpGame.GetGameState( );
+	rvCTFGameState *ctf = gameLocal.IsFlagGameType( ) && state && state->IsType( rvCTFGameState::GetClassType( ) )
+							  ? static_cast<rvCTFGameState *>( state )
+							  : NULL;
+	const bool		red =
+		ctf && ctf->GetFlagState( TEAM_MARINE ) == FS_TAKEN && ctf->GetFlagCarrier( TEAM_MARINE ) == actor.entityNumber;
+	const bool blue =
+		ctf && ctf->GetFlagState( TEAM_STROGG ) == FS_TAKEN && ctf->GetFlagCarrier( TEAM_STROGG ) == actor.entityNumber;
+	const int mask =
+		jkx::TeamPowerMaskMP( current ? jkx::powerupIconsMP_t( arena ).mask : 0, current, ctf != NULL, red, blue );
 	for ( int i = 0; i < jkx::powerIcons::pickupCount; i++ ) {
-		if ( !( items.mask & ( 1 << i ) ) ) {
+		if ( !( mask & ( 1 << i ) ) ) {
 			continue;
 		}
 		const idMaterial *icon = declManager->FindMaterial(
@@ -162,7 +170,7 @@ static float DrawTeamOverlayMP( idPlayer &view, idUserInterface &, float top ) {
 	}
 	const float stats = left + ( names + locations + 3 ) * cell;
 	for ( int i = 0; i < count; i++ ) {
-		const row_t &row  = rows[ i ];
+		const row_t &row = rows[ i ];
 		TeamTextMP( row.name, left + cell, top, names, cell, height, colorWhite );
 		if ( locations ) {
 			const char *place =

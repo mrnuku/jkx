@@ -11441,20 +11441,36 @@ idGameLocal::SpotWouldTelefrag
 ===========
 */
 bool idGameLocal::SpotWouldTelefrag( idPlayer* player, idPlayerStart* spawn ) {
+	if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		const bool	   academy = GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		const idBounds box( idVec3( -jkx::arenaHalfWidthMP, -jkx::arenaHalfWidthMP, jkx::arenaBottomMP ),
+							idVec3( jkx::arenaHalfWidthMP, jkx::arenaHalfWidthMP, jkx::arenaTopMP ) );
+		idEntity	  *touch[ MAX_GENTITIES ];
+		const int	   count = EntitiesTouchingBounds( player, box.Translate( spawn->GetPhysics( )->GetOrigin( ) ),
+													   CONTENTS_BODY | CONTENTS_CORPSE, touch, MAX_GENTITIES );
+		for ( int i = 0; i < count; ++i ) {
+			// ClientBegin unlinks self. Both releases deliberately count dead
+			// clients too, and Academy's linked NPCs also have a client.
+			idEntity *other = touch[ i ];
+			if ( !other ) {
+				continue;
+			}
+			if ( other == player && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				Printf( "JKX_SPAWN_SELF slot=%d start=%s\n", player->entityNumber, spawn->GetName( ) );
+			}
+			if ( jkx::SpawnBlockerMP( academy, other == player, other->IsType( idPlayer::Type ),
+									  other->IsType( jkxNPC::Type ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
 	idPlayer*	playerList[ MAX_CLIENTS ];
 	idBounds	bound = player->GetPhysics()->GetBounds();
 
 	bound.TranslateSelf( spawn->GetPhysics()->GetOrigin() );
 	int numEntities = PlayersTouchingBounds( player, bound, CONTENTS_BODY, playerList, MAX_CLIENTS );
 
-	// Both Jedi MP versions of ClientBegin unlink the joining player before selecting a start.
-	// Q4 restores the play hull at the spectator origin before asking here.
-	if ( numEntities == 1 && playerList[ 0 ] == player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
-		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-			Printf( "JKX_SPAWN_SELF slot=%d start=%s\n", player->entityNumber, spawn->GetName( ) );
-		}
-		return false;
-	}
 	return !( numEntities == 0 );
 }
 

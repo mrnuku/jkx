@@ -12,6 +12,25 @@ constexpr int BoardCapacityMP( int players ) {
 	return players > 12 ? 19 : 12;
 }
 
+// CG_GetTeamCount caps each team before reserving room for the losing
+// team's highest scorers. Keep the rest accessible by native scrolling.
+constexpr int BoardLeadingRowsMP( int first, int second, int capacity ) {
+	first  = first < capacity ? first : capacity;
+	second = second < capacity ? second : capacity;
+	if ( first > 10 && first + second > capacity ) {
+		return first - second > 10 ? first - second : 10;
+	}
+	return first;
+}
+
+constexpr bool ShowDuelHealthJK3MP( int setting, bool spectator, bool duel, bool powerDuel, bool current ) {
+	return duel && !powerDuel && current && setting >= ( spectator ? 1 : 2 );
+}
+
+constexpr float DuelHealthRatioJK3MP( int health ) {
+	return health > 100 ? 1.f : health < 0 ? 0.f : health / 100.f;
+}
+
 constexpr int BoardIndexMP( int row, int scroll, int capacity, int mine ) {
 	if ( row == capacity ) {
 		return mine >= 0 && ( mine < scroll || mine >= scroll + capacity ) ? mine : -1;
