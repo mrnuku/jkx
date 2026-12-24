@@ -33,21 +33,8 @@
 static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 								  "Show teammates on the classic arena HUD" );
 
-void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
-	if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {
-		const int time = static_cast<jkxWeaponRocket *>( view.weapon )->LockTime( );
-		if ( time > 0 ) {
-			const int count = jkx::rocketLock_t::Wedges( time, jkx::SiegeJK3MP( ) );
-			renderSystem->SetColor4( 1, .15f, .08f, 1 );
-			for ( int i = 0; i < count; i++ ) {
-				const float angle = i * idMath::PI / 4;
-				renderSystem->DrawStretchPic( 318 + 15 * idMath::Cos( angle ), 238 + 20 * idMath::Sin( angle ), 3, 4, 0,
-											  0, 1, 1, declManager->FindMaterial( "_white" ) );
-			}
-			renderSystem->SetColor( colorWhite );
-		}
-	}
-}
+#include "../../gamesys/WorldSound.h"
+#include "RocketLock.inl"
 
 #include "CenterPrint.inl"
 
@@ -278,6 +265,8 @@ void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
 	}
 }
 
+#include "PowerIcons.inl"
+
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
 	if ( !local ) {
@@ -311,8 +300,10 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const int	 state = hud.GetStateInt( "oq4_state" );
 	const float	 scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
+	float stackBottom = 24.f;
 	if ( gameLocal.IsTeamGame( ) ) {
 		const float radarHeight = academy ? DrawSiegeRadarJK3MP( view, scale ) : 0;
+		stackBottom				= 61 + radarHeight;
 		if ( cg_drawTeamOverlay.GetBool( ) && view.team >= 0 && view.team < TEAM_MAX && !view.spectating ) {
 			const int count = Min( 5, hud.GetStateInt( va( "oq4_ts%d_count", view.team ) ) );
 			for ( int i = 0; i < count; i++ ) {
@@ -340,6 +331,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 					location.Insert( "   ", 0 );
 				}
 				const int y = 106 + radarHeight + 16 * i;
+				stackBottom = y + 8;
 				Text( va( "%s%s", name.c_str( ), location.c_str( ) ), 436, y, 122, colorWhite, 1, false, true );
 				Text( va( "%3d %3d", health, armor ), 628, y, 68, ColorForHealth( health, armor ), 1, true );
 			}
@@ -365,6 +357,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			const int	row	 = duel && gameLocal.mpGame.GetRankedPlayer( 0 ) == &view ? 2 : 1;
 			const idStr name = hud.GetStateString( va( "player%d_name", row ) );
 			if ( !name.IsEmpty( ) ) {
+				stackBottom = duel ? 90 : 105;
 				Text( name, 630, 82, 155, colorWhite, 1.f, true );
 				if ( !duel ) {
 					Text( hud.GetStateString( "player1_score" ), 630, 97, 60, colorWhite, 1.f, true );
@@ -377,6 +370,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			if ( *score ) {
 				Text( hud.GetStateString( va( "player%d_name", i ) ), 530, 19 + 17 * i, 120, colorWhite );
 				Text( score, 612, 19 + 17 * i, 44, gold );
+				stackBottom = 27 + 17 * i;
 			}
 		}
 		if ( !local->spectating ) {
@@ -391,6 +385,12 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			Text( va( "%s %d%s", common->GetLocalizedString( "#str_981195" ), score, delta.c_str( ) ), 586,
 				  SCREEN_HEIGHT - 100 * scale, 103, gold );
 		}
+	}
+	if ( state != GAMEREVIEW && view.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxMultiplayerPlayer &actor		 = static_cast<const jkxMultiplayerPlayer &>( view );
+		const bool					arenaAcademy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		jkx::DrawActivePowersMP( actor, arenaAcademy );
+		jkx::DrawPowerupIconsMP( actor, arenaAcademy, stackBottom, scale );
 	}
 	// Raven CG_DrawLagometer keeps the disconnect warning active even when
 	// the graph is off. In the Academy release this was its only job.

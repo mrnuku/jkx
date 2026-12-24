@@ -2158,6 +2158,9 @@ idPlayer::idPlayer() {
 	currentLoggedAccel	= 0;
 
 	focusTime				= 0;
+	forceHintTime			= 0;
+	forceHintBlend			= 0.0f;
+	forceHintActive			= false;
 	focusUI					= NULL;
 	focusEnt				= NULL;
 	focusType				= FOCUS_NONE;
@@ -6534,7 +6537,11 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		}
 		return;
 	}
-	
+
+	if ( jkxClassicHud::ClassicHudActive( ) ) {
+		jkxClassicMatchHud::DrawRocketLock( *this );
+	}
+
 	// Let the vehicle draw the hud instead
 	if ( vehicleController.IsDriving( ) ) {
 		if ( !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
@@ -10298,6 +10305,40 @@ static idEntity *CampaignUseTarget( idPlayer *player ) {
 	return ValidUseTargetSP( hit ) ? hit : NULL;
 }
 
+#include "jkx/sp/camera/SecurityViewCamera.h"
+
+static bool UsablePickupSP( idPlayer &player, idItem &item ) {
+	const int flags = item.spawnArgs.GetInt( "spawnflags", item.spawnArgs.GetString( "source_spawnflags", "0" ) );
+	return item.CanPickUp( ) && !item.pickedUp && !item.spawnArgs.GetBool( "no_touch" ) &&
+		   ( player.GetGameTitle( ) != jkx::GAME_JK3 || !( flags & 128 ) ||
+			 item.TouchesPickup( player.GetPhysics( )->GetAbsBounds( ) ) ) &&
+		   jkx::CanGiveItemSP( player, item, flags );
+}
+
+static bool UseHintJK3SP( idPlayer &player ) {
+	const idCamera *camera = player.GetPrivateCameraView( );
+	if ( camera ) {
+		return camera->IsType( jkxSecurityViewCamera::Type ) &&
+			   static_cast<const jkxSecurityViewCamera *>( camera )->HasNextCamera( );
+	}
+	if ( player.IsInVehicle( ) ) {
+		return false;
+	}
+	idEntity *target = CampaignUseTarget( &player );
+	if ( !target ) {
+		return false;
+	}
+	if ( target->IsType( jkxMount::Type ) ) {
+		return !target->spawnArgs.GetBool( "legacy_walker" ) || player.GetGroundEntity( ) == target;
+	}
+	if ( target->IsType( idItem::Type ) && jkx::IsLooseCampaignItem( target->spawnArgs ) ) {
+		return UsablePickupSP( player, *static_cast<idItem *>( target ) );
+	}
+	// TryUse allows ordinary allied replies. CanUseInfrontOf requires
+	// an actual use behavior before it advertises that extra interaction.
+	return ValidUseTargetSP( target ) || *target->spawnArgs.GetString( "actor_use_function" );
+}
+
 #include "jkx/sp/Lean.inl"
 
 bool idPlayer::CampaignUse( ) {
@@ -10338,12 +10379,7 @@ bool idPlayer::CampaignUse( ) {
 			}
 			if ( target->IsType( idItem::Type ) && jkx::IsLooseCampaignItem( target->spawnArgs ) ) {
 				idItem	 &item	= *static_cast<idItem *>( target );
-				const int flags =
-					item.spawnArgs.GetInt( "spawnflags", item.spawnArgs.GetString( "source_spawnflags", "0" ) );
-				if ( !item.CanPickUp( ) || item.pickedUp || item.spawnArgs.GetBool( "no_touch" ) ||
-					 ( GetGameTitle( ) == jkx::GAME_JK3 && ( flags & 128 ) &&
-					   !item.TouchesPickup( GetPhysics( )->GetAbsBounds( ) ) ) ||
-					 !jkx::CanGiveItemSP( *this, item, flags ) ) {
+				if ( !UsablePickupSP( *this, item ) ) {
 					return false;
 				}
 				return item.Pickup( this );

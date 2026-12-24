@@ -523,6 +523,12 @@ public:
 		return jkx::TimedPowerupActiveMP( gameLocal.time, boonUntil );
 	}
 
+	int TimedPowerupEndMP( int index ) const {
+		// In the same order as the four timers in the arena pickup and death paths.
+		const int timers[] = { lightUntil, darkUntil, boonUntil, ysalamiriUntil };
+		return index >= 0 && index < 4 ? timers[ index ] : 0;
+	}
+
 	bool HasYsalamiri( ) const {
 		return jkx::TimedPowerupActiveMP( gameLocal.time, ysalamiriUntil );
 	}
@@ -590,6 +596,10 @@ public:
 
 	bool MindTrickHidden( ) const {
 		return wasHidden;
+	}
+
+	jkx::duelTeam_t DuelRoleMP( ) const {
+		return replicatedDuelTeam;
 	}
 
 private:
@@ -972,6 +982,10 @@ private:
 	void PlaySaberFeedbackMP( const saberFeedback_t &feedback );
 	void FlushSaberFeedbackMP( );
 	qhandle_t								   lightningLight	  = -1;
+	void PresentForceRankMP( );
+	int										   rankLife			  = -1;
+	int										   rankTeam			  = -1;
+	int										   lastMastery		  = -1;
 	int										   lightningFrame	  = -1;
 	bool									   lightningPresented = false;
 	void ClearLightning( );

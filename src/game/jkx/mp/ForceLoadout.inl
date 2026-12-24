@@ -48,6 +48,34 @@ static jkx::forceLoadout_t SpawnPowersMP( jkxMultiplayerPlayer &player, bool aca
 	return powers;
 }
 
+static idCVar ui_rankChange( "ui_rankChange", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ROM,
+							 "Local multiplayer mastery limit" );
+static idCVar ui_myteam( "ui_myteam", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ROM, "Local Force menu team" );
+
+void jkxMultiplayerPlayer::PresentForceRankMP( ) {
+	if ( !gameLocal.isNewFrame || gameLocal.GetLocalPlayer( ) != this || jkx::SiegeJK3MP( ) || jkx::HolocronMP( ) ||
+		 jkx::JediMasterMP( ) || !GetUserInfo( ) ) {
+		return;
+	}
+	const int side = spectating ? 3 : !gameLocal.IsTeamGame( ) ? 0 : team == TEAM_MARINE ? 1 : 2;
+	int		  rank = jkx::MasteryRankMP( gameLocal.serverInfo.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP ) );
+	if ( rankLife == predicted.life && rankTeam == side && lastMastery == rank ) {
+		return;
+	}
+	rankLife	= predicted.life;
+	rankTeam	= side;
+	lastMastery = rank;
+	ui_rankChange.SetInteger( rank );
+	ui_myteam.SetInteger( side );
+	// Raven's nfr updates the rank even if a menu already owns input. Never queue a second menu over it.
+	const bool covered = gameLocal.mpGame.GetCurrentMenu( ) != 0 || gameLocal.mpGame.RetainedMenuCovered( ) ||
+						 jkx::CurrentForceMenuMP( ) != NULL;
+	const bool valid   = SpawnPowersMP( *this, GetGameTitle( ) == jkx::GAME_JK3, rank ).valid;
+	if ( jkx::PromptForceRankMP( valid, covered, gameLocal.GetDemoState( ) == DEMO_PLAYING ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "forceMenu open\n" );
+	}
+}
+
 static void InitForcePowersMP( jkxMultiplayerPlayer &player, bool academy ) {
 	int						  maxRank;
 	const jkx::forceLoadout_t powers = SpawnPowersMP( player, academy, maxRank );

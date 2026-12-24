@@ -30,6 +30,8 @@
 #include "gamesys/RetainedViewEffects.inl"
 #include "gamesys/CinematicDepthOfField.inl"
 #include "gamesys/Subtitles.inl"
+#include "jkx/weapon/Weapon.h"
+#include "jkx/gamesys/Optics.h"
 #include "jkx/gamesys/LightAmpGoggles.inl"
 #include "gamesys/CinematicSkipView.inl"
 #include "awakening/M01Feedback.inl"

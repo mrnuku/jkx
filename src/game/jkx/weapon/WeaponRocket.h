@@ -8,6 +8,12 @@ public:
 
 	void Think( ) override;
 
+	static bool FriendlyLockMP( const idPlayer &viewer, const idEntity &target, bool display );
+
+	const idEntity *LockTarget( ) const {
+		return IsLockCandidate( lockTarget.GetEntity( ) ) ? lockTarget.GetEntity( ) : NULL;
+	}
+
 	int LockTime( ) const {
 		return IsLockCandidate( lockTarget.GetEntity( ) ) ? lockMsec : 0;
 	}

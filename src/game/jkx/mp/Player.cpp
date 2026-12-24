@@ -83,6 +83,7 @@
 #include "PlayerDefinition.h"
 #include "../../../framework/ForceTemplate.h"
 #include "ForceLoadout.h"
+#include "ForceMenu.h"
 #include "SpecialForce.h"
 #include "ArenaSpecial.h"
 #include "Seeing.h"
@@ -587,6 +588,7 @@ void jkxMultiplayerPlayer::PresentShock( ) {
 #include "DrainFX.inl"
 
 void jkxMultiplayerPlayer::Present( ) {
+	PresentForceRankMP( );
 	FlushSaberFeedbackMP( );
 	jkx::PresentSpeedLoop( *this, health > 0 && !spectating && !IsHidden( ) && ForceSpeedActive( gameLocal.time ) );
 	PresentEnhancementMP( );

@@ -9,6 +9,58 @@
 
 #include "Game_local.h"
 #include "IconManager.h"
+#include "jkx/gamesys/TargetMP.h"
+
+static idCVar cg_drawFriend( "cg_drawFriend", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							 "Show allied player markers in Jedi Knight arenas" );
+
+static void ArenaIcons( idPlayer &viewer, rvIcon *friends, rvIcon *status, bool academy ) {
+	const bool		powerDuel = academy && rvDuelGameState::PowerDuel( );
+	const bool		teamGame  = gameLocal.IsTeamGame( );
+	const idPlayer *master	  = jkx::JediMasterMP( ) ? jkx::FindMasterMP( viewer.GetInstance( ) ) : NULL;
+	const idMat3   &axis	  = viewer.GetRenderView( )->viewaxis;
+	idPlayer	   *subject	  = &viewer;
+	if ( viewer.spectating && viewer.spectator >= 0 && viewer.spectator < MAX_CLIENTS ) {
+		idEntity *follow = gameLocal.entities[ viewer.spectator ];
+		if ( follow && follow->IsType( idPlayer::Type ) && !follow->fl.networkStale &&
+			 follow->GetInstance( ) == viewer.GetInstance( ) && !static_cast<idPlayer *>( follow )->spectating ) {
+			subject = static_cast<idPlayer *>( follow );
+		}
+	}
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		idEntity *actor = gameLocal.entities[ i ];
+		if ( !actor || !actor->IsType( jkxMultiplayerPlayer::Type ) || actor->fl.networkStale || actor->IsHidden( ) ||
+			 actor->GetInstance( ) != viewer.GetInstance( ) || static_cast<idPlayer *>( actor )->spectating ) {
+			friends[ i ].FreeIcon( );
+			status[ i ].FreeIcon( );
+			continue;
+		}
+		jkxMultiplayerPlayer &player = *static_cast<jkxMultiplayerPlayer *>( actor );
+		const char			 *symbol = NULL;
+		if ( cg_drawFriend.GetBool( ) && subject != &player && player.health > 0 ) {
+			if ( teamGame &&
+				 jkx::FriendIconMP( subject->spectating, player.team == subject->team, false, false, false ) ) {
+				symbol = player.team == TEAM_MARINE ? ( academy ? "jk3/classic/team_red" : "jk2/classic/team_red" )
+													: ( academy ? "jk3/classic/team_blue" : "jk2/classic/team_blue" );
+			} else if ( powerDuel && subject->IsType( jkxMultiplayerPlayer::Type ) &&
+						jkx::FriendIconMP(
+							subject->spectating, false, true, jkx::RoleForIconMP( player ) == jkx::duelTeam_t::DOUBLE,
+							jkx::SameDuelRoleMP( *static_cast<jkxMultiplayerPlayer *>( subject ), player ) ) ) {
+				symbol = "jk3/classic/pduel_icon_double";
+			} else if ( master && master != subject && master != &player ) {
+				symbol = academy ? "jk3/classic/team_red" : "jk2/classic/team_red";
+			}
+		}
+		// Native player origins are at the feet, 24 below Raven's lerpOrigin.
+		const idVec3 point = player.GetRenderEntity( )->origin + idVec3( 0, 0, 72 );
+		friends[ i ].UpdateStatusIcon( symbol, point, axis, 0 );
+		const char *message =
+			academy ? jkx::StatusIconJK3MP( player.MindTrickHidden( ), player.isLagged,
+											player.spawnArgs.GetInt( "vChatTime" ) > gameLocal.time, player.isChatting )
+					: NULL;
+		status[ i ].UpdateStatusIcon( message, point, axis, subject == &player ? i + 1 : 0 );
+	}
+}
 
 rvIconManager	iconManagerLocal;
 rvIconManager*	iconManager = &iconManagerLocal;
@@ -46,12 +98,15 @@ void rvIconManager::UpdateIcons( void ) {
 	}
 
 	// draw team icons
-	if( gameLocal.PlayersShareSide() ) {
-		UpdateTeamIcons();
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	if ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) {
+		ArenaIcons( *gameLocal.GetLocalPlayer( ), teamIcons, chatIcons, variant == jkx::gameVariant_t::JK3MP );
+	} else {
+		if ( gameLocal.PlayersShareSide( ) ) {
+			UpdateTeamIcons( );
+		}
+		UpdateChatIcons( );
 	}
-
-	// draw chat icons
-	UpdateChatIcons();
 
 	// remove old icons and icons not in our snapshot
 	// ** if you want to have permanent icons, you'll have to add support

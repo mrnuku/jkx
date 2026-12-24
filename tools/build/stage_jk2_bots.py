@@ -263,6 +263,12 @@ def main():
             ["textures/jkx/gfx/2d/net.jpg"], [f"textures/{title}/classic/net.jpg"]):
         raise ValueError(f"Invalid {game_name} connection icon")
     files.update((disconnect, Path("jkx") / images[0]))
+    stars = disconnect.with_name("force_stars.mtr")
+    images = re.findall(r"^map (textures/\S+)$", generated(stars).read_text(encoding="ascii"), re.M)
+    if len(images) != (17 if title == "jk3" else 31) or any(".." in Path(image).parts for image in images):
+        raise ValueError(f"Incomplete {game_name} Force menu art")
+    files.add(stars)
+    files.update(Path("jkx") / image for image in images)
     enlightenment = disconnect.with_name("enlightenment.mtr")
     material = generated(enlightenment).read_text(encoding="ascii")
     images = re.findall(r"^map (\S+)$", material, re.M)
