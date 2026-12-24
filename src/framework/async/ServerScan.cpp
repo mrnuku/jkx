@@ -30,6 +30,8 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "../../ui/ListGUILocal.h"
+#include "../SessionBrowser.h"
+#include "../GameDirPolicy.h"
 
 idCVar gui_filter_password( "gui_filter_password", "0", CVAR_GUI | CVAR_INTEGER | CVAR_ARCHIVE, "Password filter" );
 idCVar gui_filter_players( "gui_filter_players", "0", CVAR_GUI | CVAR_INTEGER | CVAR_ARCHIVE, "Players filter: 0 shows every server, 1 hides full ones, 2 empty ones, 3 both" );
@@ -955,6 +957,21 @@ void idServerScan::UpdateFilterByMod( int direction ) {
 	idStrList mods;
 	mods.Append( "" );
 	mods.Append( "baseoq4" );
+	// Academy's UI_FilterDir indexes installed directories even before a
+	// matching server replies. Only query manifests on an explicit cycle.
+	if ( jkx::IncludeInstalledModFilters( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ), direction ) ) {
+		idModList *installed = fileSystem->ListMods( );
+		for ( int i = 0; i < installed->GetNumMods( ); ++i ) {
+			const char *directory = installed->GetMod( i );
+			if ( idGameDirPolicy::IsPortableSegment( directory ) ) {
+				const idStr mod = ServerBrowserMod( directory );
+				if ( mod.Length( ) ) {
+					mods.AddUnique( mod );
+				}
+			}
+		}
+		fileSystem->FreeModList( installed );
+	}
 	for ( int i = 0; i < Num(); ++i ) {
 		const idStr mod = ServerBrowserMod( (*this)[i].serverInfo.GetString( "fs_game" ) );
 		if ( mod.Length() ) {

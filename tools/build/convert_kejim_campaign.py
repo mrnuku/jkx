@@ -733,7 +733,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
         require_file(game / media)
     for optic in ("lagoggleswindow.jpg", "amp_mask.tga", "binmask.tga", "cropcircle2.tga", "cropcircle.tga", "scanline.jpg"):
         require_file(game / "textures/jk2/goggles" / optic)
-    opening_movies = ("jk0101", "jk0101_sw")
+    opening_movies = ("jk0101", "jk0101_sw", "outcast")
     movie_arguments = []
     for stem in opening_movies:
         movie_arguments.extend(("+jkxQ3Convert", "roq", str(retail), f"video/{stem}.roq", stem))

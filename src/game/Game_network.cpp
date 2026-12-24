@@ -1702,9 +1702,13 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 			}
 			for ( const entityState_t *state = frame->firstEntityState; state; state = state->next ) {
 				const int slot = state->entityNumber;
-				if ( slot < MAX_CLIENTS || slot >= ENTITYNUM_WORLD || !entities[ slot ] ||
-					 ( !entities[ slot ]->IsType( jkxNPC::Type ) && !entities[ slot ]->IsType( jkxMount::Type ) ) ||
+				if ( slot < 0 || slot >= ENTITYNUM_WORLD || !entities[ slot ] ||
 					 entities[ slot ]->GetInstance( ) != entities[ clientNum ]->GetInstance( ) ) {
+					continue;
+				}
+				const bool replayActor = slot >= MAX_CLIENTS && ( entities[ slot ]->IsType( jkxNPC::Type ) ||
+																  entities[ slot ]->IsType( jkxMount::Type ) );
+				if ( !replayActor && !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
 					continue;
 				}
 				const unsigned mask = 1u << ( slot & 31 );
@@ -1715,6 +1719,10 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				const bool			 visible  = ( clientPVS[ clientNum ][ slot >> 5 ] & mask ) != 0;
 				if ( jkx::EnteredReplicaJK3MP( spawnIds[ slot ], ReplicaSpawnNumber( state ),
 											   ReplicaSpawnNumber( previous ), visible ) ) {
+					entities[ slot ]->ReplayScriptScaleJK3MP( clientNum );
+					if ( !replayActor ) {
+						continue;
+					}
 					static_cast<idActor *>( entities[ slot ] )->ReplayDisintegrationJK3MP( clientNum );
 					if ( !entities[ slot ]->IsType( jkxNPC::Type ) ) {
 						continue;

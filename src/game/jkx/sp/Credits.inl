@@ -3,6 +3,31 @@
 
 static idCVar cg_endcredits( "cg_endcredits", "0", CVAR_GAME | CVAR_BOOL, "Run campaign closing credits" );
 
+static void UpdateCredits( ) {
+	idDict &state = gameLocal.world->spawnArgs;
+	// CG_DrawCredits restores the ordinary clock when the last cutscene
+	// was fast-forwarded. A skipped game frame need not have a draw pass.
+	if ( cg_endcredits.GetBool( ) && gameLocal.skipCinematic ) {
+		StopCampaignSkip( );
+	}
+	if ( !state.GetBool( "creditsFinished" ) || gameLocal.sessionCommand.Length( ) ) {
+		return;
+	}
+	if ( gameLocal.GetCamera( ) ) {
+		gameLocal.SetCamera( NULL );
+	}
+	// The session suspends game tics during a movie. Its next tic handles
+	// completion and deliberate skips alike, without issuing a second RoQ.
+	if ( jkx::PlayClosingMovie( gameLocal.CampaignTitle( ) == jkx::GAME_JK3, state.GetBool( "creditsMovie" ) ) ) {
+		state.SetBool( "creditsMovie", true );
+		gameLocal.sessionCommand = "jkxVideo outcast 0 0";
+		return;
+	}
+	state.Delete( "creditsFinished" );
+	state.Delete( "creditsMovie" );
+	gameLocal.sessionCommand = "disconnect";
+}
+
 static void CreditText( const char *text, int side, float y, float alpha ) {
 	if ( !text || !*text ) {
 		return;
@@ -72,7 +97,7 @@ static void DrawCredits( idPlayer &player ) {
 		}
 		if ( top + rows * height < 0 ) {
 			state.Delete( "creditsStart" );
-			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "disconnect\n" );
+			state.SetBool( "creditsFinished", true );
 		}
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );

@@ -176,6 +176,9 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 		return false;
 	}
 	idStr	   &fields	  = media.fields;
+	if ( scale != 1.0f ) {
+		fields += va( "\"baked_model_scale\" \"%.9g\"\n", double( scale ) );
+	}
 	const bool	jedi	  = saber || model == "cultist";
 	if ( beast || model == "howler" || model == "protocol" || humanoid ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + stem;

@@ -193,7 +193,7 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		spawnArgs.SetInt( "iModelScale", percent );
+		SetScriptScaleJK3MP( percent );
 		idThread::ReturnInt( 1 );
 		return;
 	}

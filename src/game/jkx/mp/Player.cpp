@@ -1012,6 +1012,10 @@ static void ClearSoundTrackersMP( jkxMultiplayerPlayer &player ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 spawnArgs.GetInt( "iModelScale" ) ) {
+		SetScriptScaleJK3MP( 0 );
+	}
 	ClearSoundTrackersMP( *this );
 	jumpSoundTracked = false;
 	jkx::ResetBotHearingMP( entityNumber );

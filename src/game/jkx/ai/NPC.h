@@ -42,7 +42,6 @@ class jkxNPC : public idAI {
 public:
 	static void CheckVictoryScript( idEntity *attacker, idActor &victim );
 	int ScriptGaitFlags( ) const;
-	void ScalePresentationSP( renderEntity_t &model, const idVec3 &scale );
 
 	bool ScriptIgnoresObstacles( ) const {
 		return move.fl.ignoreObstacles;
@@ -558,7 +557,6 @@ protected:
 	bool EnsureWeaponAttachment( const char *attackName );
 
 private:
-	idList<idJointMat> scaledJointsSP;
 	static void ThrowKnockdown( idActor &caster, idActor &receiver, bool pull, bool strong );
 	bool BeginFall( int fall, bool thrown );
 	jkxWeaponPresentation weaponPresentation;

@@ -7,6 +7,8 @@ openQ4 demo library and format-neutral playback controls.
 */
 
 #include "Session_local.h"
+#include "SessionBrowser.h"
+#include "GameDirPolicy.h"
 #include "DemoFile.h"
 #include "NativeInputPublications.h"
 #include "async/AsyncNetwork.h"
@@ -455,7 +457,9 @@ static bool DemoEntryMatchesFilter( const demoLibraryEntry_t &entry, const idStr
 }
 
 static bool DemoEntryCanDelete( const idStr &path ) {
-	if ( !DemoPathIsSafe( path ) ) {
+	// A browser can play a recording in a subfolder. Only offer removal
+	// at the root where a directory link cannot redirect the delete.
+	if ( !DemoPathIsSafe( path ) || jkx::DemoSubfolder( path ) ) {
 		return false;
 	}
 	const idStr savePath = fileSystem->RelativePathToOSPath( path.c_str(), "fs_savepath" );
@@ -484,13 +488,22 @@ static void DemoAddUniquePath( idStrList &paths, const idStr &path ) {
 	paths.Append( normalized );
 }
 
-static void DemoCollectExtension( idStrList &paths, const char *extension ) {
-	idFileList *files = fileSystem->ListFiles( "demos", extension, true, true );
+struct demoScan_t {
+	idStrList files;
+	idStr	  directory = "demos";
+	int		  folders	= 0;
+};
+
+static void DemoCollectExtension( demoScan_t &paths, const char *extension ) {
+	idFileList *files = fileSystem->ListFiles( paths.directory, extension, true, true );
 	if ( files == NULL ) {
 		return;
 	}
 	for ( int i = 0; i < files->GetNumFiles(); i++ ) {
-		DemoAddUniquePath( paths, files->GetFile( i ) );
+		if ( paths.folders && paths.files.Num( ) >= jkx::demoScanLimit ) {
+			break;
+		}
+		DemoAddUniquePath( paths.files, files->GetFile( i ) );
 	}
 	fileSystem->FreeFileList( files );
 }
@@ -508,8 +521,8 @@ static bool DemoReadPrefix( const idStr &path, byte *prefix, int prefixSize, int
 }
 
 static void DemoProbeEntry( demoLibraryEntry_t &entry ) {
-	entry.displayName = entry.path;
-	entry.displayName.StripPath();
+	// Retain the folder to distinguish identically named recordings.
+	entry.displayName = entry.path.Mid( 6, entry.path.Length( ) - 6 );
 	if ( DemoPathEndsWith( entry.displayName, ".mvd.part" ) ) {
 		entry.displayName.StripFileExtension();
 		entry.displayName.StripFileExtension();
@@ -1096,8 +1109,7 @@ void idSessionLocal::ScanDemoLibrary() {
 	Session_ScanDemoEntries( demoLibrary );
 }
 
-static void Session_ScanDemoEntries( idList<demoLibraryEntry_t> &entries ) {
-	idStrList paths;
+static void DemoCollectDirectory( demoScan_t &paths, int depth, bool nested ) {
 	DemoCollectExtension( paths, ".mvd" );
 	DemoCollectExtension( paths, ".demo" );
 	DemoCollectExtension( paths, ".cdemo" );
@@ -1106,6 +1118,39 @@ static void Session_ScanDemoEntries( idList<demoLibraryEntry_t> &entries ) {
 	DemoCollectExtension( paths, ".part" );
 	DemoCollectExtension( paths, ".ucmd" );
 
+	if ( !nested || !jkx::ScanDemoChildren( depth, paths.folders, paths.files.Num( ) ) ) {
+		return;
+	}
+	const idStr parent	 = paths.directory;
+	idFileList *children = fileSystem->ListFiles( parent, "/", true, false );
+	if ( !children ) {
+		return;
+	}
+	for ( int i = 0; i < children->GetNumFiles( ); ++i ) {
+		if ( !jkx::ScanDemoChildren( depth, paths.folders, paths.files.Num( ) ) ) {
+			break;
+		}
+		const char *leaf = children->GetFile( i );
+		if ( !idGameDirPolicy::IsPortableSegment( leaf ) ) {
+			continue;
+		}
+		paths.directory = parent + "/" + leaf;
+		if ( paths.directory.Length( ) >= MAX_OSPATH || !DemoPathIsSafe( paths.directory ) ) {
+			continue;
+		}
+		++paths.folders;
+		DemoCollectDirectory( paths, depth + 1, true );
+	}
+	fileSystem->FreeFileList( children );
+	paths.directory = parent;
+}
+
+static void Session_ScanDemoEntries( idList<demoLibraryEntry_t> &entries ) {
+	// The shared front end has no loaded map title. Retain the root-first
+	// Outcast scan, then include Academy subfolders for the JKX package.
+	demoScan_t scan;
+	DemoCollectDirectory( scan, 0, !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) );
+	const idStrList &paths = scan.files;
 	entries.Clear( );
 	for ( int i = 0; i < paths.Num(); i++ ) {
 		demoLibraryEntry_t entry;

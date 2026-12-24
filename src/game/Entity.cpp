@@ -8,6 +8,7 @@
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/PresentationPose.h"
 #include "jkx/sp/ActorScale.h"
+#include "jkx/jk3mp/ai/ActorState.h"
 #include "jkx/sp/script/FramePolicy.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
@@ -1509,9 +1510,75 @@ static bool ActorScaleSP( const idEntity &entity, idVec3 &scale ) {
 	return scale.x != 1.0f || scale.y != 1.0f || scale.z != 1.0f;
 }
 
+void idEntity::SetScriptScaleJK3MP( int percent ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !gameLocal.isServer ) {
+		return;
+	}
+	if ( spawnArgs.FindKey( "iModelScale" ) && spawnArgs.GetInt( "iModelScale" ) == percent ) {
+		return;
+	}
+	spawnArgs.SetInt( "iModelScale", percent );
+	UpdateVisuals( );
+	byte	 buffer[ 2 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteShort( jkx::ModelScaleBitsJK3MP( percent ) );
+	ServerSendInstanceEvent( jkx::EVENT_MODEL_SCALE_JK3MP, &msg, false, -1 );
+}
+
+void idEntity::ReplayScriptScaleJK3MP( int clientNum ) const {
+	// ServerApplySnapshot already checked the acknowledged spawn id, PVS
+	// and instance. A script may have restored normal scale while unseen.
+	if ( !spawnArgs.FindKey( "iModelScale" ) ) {
+		return;
+	}
+	byte	 buffer[ 24 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( jkx::EVENT_MODEL_SCALE_JK3MP );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 2, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteShort( jkx::ModelScaleBitsJK3MP( spawnArgs.GetInt( "iModelScale" ) ) );
+	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
+static bool PresentationScale( const idEntity &entity, idVec3 &scale ) {
+	if ( !gameLocal.isMultiplayer ) {
+		return ActorScaleSP( entity, scale );
+	}
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !entity.IsType( idAnimatedEntity::Type ) ||
+		 !entity.spawnArgs.FindKey( "iModelScale" ) ) {
+		return false;
+	}
+	const float factor = jkx::ModelScaleFactorJK3MP( entity.spawnArgs.GetInt( "iModelScale" ),
+													 entity.spawnArgs.GetFloat( "baked_model_scale", "1" ) );
+	scale.Set( factor, factor, factor );
+	return factor != 1.0f;
+}
+
+void idAnimatedEntity::ScalePresentation( renderEntity_t &model, const idVec3 &scale ) {
+	// ModelTrace and root interpolation need orthonormal axes. Scale the
+	// submitted MD5 palette instead, keeping the live rig and binds rigid.
+	// An interpolated draw already supplies its own evaluated joint array.
+	if ( model.callback ) {
+		animator.CreateFrame( gameLocal.time, false );
+		model.callback = NULL;
+	}
+	scaledJoints.SetNum( model.numJoints );
+	for ( int joint = 0; joint < model.numJoints; ++joint ) {
+		jkx::ScaleActorJointSP( model.joints[ joint ].ToFloatPtr( ), scaledJoints[ joint ].ToFloatPtr( ), scale.x,
+								scale.y, scale.z );
+	}
+	model.joints = scaledJoints.Ptr( );
+}
+
 static void ScaleAttachmentSP( const idEntity &owner, idVec3 &point ) {
 	idVec3 scale;
-	if ( ActorScaleSP( owner, scale ) ) {
+	if ( PresentationScale( owner, scale ) ) {
 		for ( int i = 0; i < 3; ++i ) {
 			point[ i ] = jkx::ActorPositionSP( point[ i ], scale[ i ] );
 		}
@@ -1538,17 +1605,20 @@ static int SubmitPresentationModel( idEntity &entity, int handle, const renderEn
 	const float			  radius	= jkx::PresentationRadiusSP( actorRadius, scripted );
 	const renderEntity_t *submitted = &model;
 	renderEntity_t		  visible;
-	if ( radius > 0 && !model.bounds.IsCleared( ) ) {
+	idVec3				  scale;
+	const bool			  scaled = model.joints && model.numJoints > 0 && PresentationScale( entity, scale );
+	if ( ( radius > 0 || scaled ) && !model.bounds.IsCleared( ) ) {
 		visible = model;
-		idVec3 scale;
-		if ( ActorScaleSP( entity, scale ) && model.joints && model.numJoints > 0 ) {
-			static_cast<jkxNPC &>( entity ).ScalePresentationSP( visible, scale );
+		if ( scaled ) {
+			static_cast<idAnimatedEntity &>( entity ).ScalePresentation( visible, scale );
 			ScaleVisibleBoundsSP( visible.bounds, scale );
 		}
 		if ( actorRadius > 0 ) {
 			visible.noShadow = model.noShadow || !static_cast<const idActor &>( entity ).CastActorShadow( );
 		}
-		visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
+		if ( radius > 0 ) {
+			visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
+		}
 		submitted = &visible;
 	}
 	if ( handle == -1 ) {
@@ -3864,7 +3934,9 @@ bool idEntity::GetMasterPosition( idVec3 &masterOrigin, idMat3 &masterAxis ) con
 					masterOrigin = bindMaster->renderEntity.origin;
 					masterAxis = bindMaster->renderEntity.axis;
 				} else {
-					ScaleAttachmentSP( *bindMaster, masterOrigin );
+					if ( !gameLocal.isMultiplayer ) {
+						ScaleAttachmentSP( *bindMaster, masterOrigin );
+					}
 					masterAxis *= bindMaster->renderEntity.axis;
 					masterOrigin = bindMaster->renderEntity.origin + masterOrigin * bindMaster->renderEntity.axis;
 				}
@@ -7592,6 +7664,17 @@ bool idEntity::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	s_channelType		channel;
 
 	switch( event ) {
+		case jkx::EVENT_MODEL_SCALE_JK3MP: {
+			if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+				 msg.GetRemainingReadBits( ) == 16 ) {
+				const int percent = msg.ReadShort( );
+				if ( percent == jkx::ModelScaleBitsJK3MP( percent ) ) {
+					spawnArgs.SetInt( "iModelScale", percent );
+					UpdateVisuals( );
+				}
+			}
+			return true;
+		}
 		case EVENT_STARTSOUNDSHADER: {
 			// the sound stuff would early out
 			assert( gameLocal.isNewFrame );
@@ -8149,7 +8232,11 @@ bool idAnimatedEntity::GetJointWorldTransform( jointHandle_t jointHandle, int cu
 		return false;
 	}
 
-	ScaleAttachmentSP( *this, offset );
+	// Q3_SetScale changes the transmitted pose only. Combat sockets on
+	// the server still use the original Ghoul2 modelScale.
+	if ( !gameLocal.isMultiplayer ) {
+		ScaleAttachmentSP( *this, offset );
+	}
 	ConvertLocalToWorldTransform( offset, axis );
 	return true;
 }
