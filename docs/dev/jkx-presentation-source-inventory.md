@@ -7167,3 +7167,22 @@ On Vulkan (h26material1798097102) Q4 resolved both yt-1300 and the following swo
 Use `python tools/build/convert_yavin.py --q4 Q4 --academy ACADEMY_BASE hud-layout` for the two native interface exports without rebuilding scene geometry or campaign controls. The normal roster path still reuses its receipt. A requested refresh rechecks previous digests, including separately staged portrait, targeting and results declarations. The Classic stage now owns the generated view border as well.
 
 The initial refresh correctly refused to overwrite the separately recorded targeting material before the legacy digest check was added. Two subsequent interface exports succeeded. The installed fixture now checks both font atlases, 192 Outcast and 234 Academy server references, 36 Siege class portraits, 34 objective graphics and 84 Siege labels per retail language. The 19 packaging and six campaign asset tests passed.
+
+#### H26 original campaign HUD and selectors
+
+The H26 Vulkan client and module above produced 60 fresh 1280×720 frames in the isolated charge-light profile. Reproduce with `tools/tests/jkx_classic_runtime.py --q4 Q4` and the arguments below. Tags omit the `classiccheck` prefix. Counts cover captured frames, not independently verified gameplay outcomes.
+
+| Arguments | Tag | Frames | Observation |
+|---|---|---:|---|
+| pit | 1798097219482194400 | 7 | Outcast dials, mission and equipment pages |
+| kejim_post | 1798097339594423500 | 7 | Outcast objectives, Bryar panel and initial powers page |
+| yavin1b | 1798097254999970000 | 26 | Academy dials, Rosh captions and six Moves categories |
+| --saber-menu yavin1b | 1798097317633802100 | 3 | Single, paired and staff previews, cancellation and staff commit retained on reopen |
+| --gauges pit | 1798097448339744600 | 4 | Scale, Force carousel and binocular selection |
+| --gauges yavin1b | 1798097405890655700, 1798097583927436100 | 4 + 5 | Scale, Mind Trick, empty inventory and populated Bacta carousel |
+| --notices kejim_post | 1798097662335994400 | 2 | Notice expires, subtitle panel overlaps the second line |
+| --notices yavin1b | 1798097721838103400 | 2 | Top notice clears while Rosh captions remain |
+
+The Academy inventory check measures the blue-green icon strip above the caption. The populated frame added 2,407 pixels. Substituting the empty frame for both inputs failed as expected. The equipment grant is confined to the fixture.
+
+Two visual findings remain open. Outcast cg_text.cpp reserves space for the update, but idPlayerView::DrawSubtitles places the Q4 backing over its second line. Repeat the Kejim notice pair with concurrent captions and check both text regions. Academy datapadmoves.menu positions its model independently of the decorative frame. Upper overlap is expected. Check the lower edge of the dual preview against Item_Model_Paint because SaberPreview clips the negative viewport symmetrically. These tests do not promote source coverage.
