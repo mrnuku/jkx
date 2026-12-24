@@ -654,9 +654,29 @@ def stage_weapon_effects(game: Path, destination: Path) -> None:
 
 
 def arena_text_outputs(title: str) -> list[str]:
+    """Files needed by the campaign and multiplayer consumers of ExportArenaText."""
+    if title not in ("jk2", "jk3"):
+        raise ValueError(title)
+    images = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
+    images.update(f"textures/{title}/classic/{file}" for file in
+                  ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
+    cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
+    sounds = {f"sound/{title}/interface/40mom{i:03}.wav" for i in cues}
+    sounds.update((f"sound/{title}/interface/talk.wav", f"sound/{title}_arena.sndshd"))
+    images.update((f"def/{title}mp_forcecfg.def", f"textures/{title}/hud/menus/menu_box_dark.tga"))
+    sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
+    if title == "jk3":
+        sounds.add("sound/jk3/interface/esc.wav")
+        images.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
+        images.update(("textures/jk3/hud/siege/gfx/mp/siegeicons/korriban/gate1_outline_stage.jpg",
+                       "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))
+        images.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
+        images.update(f"textures/jk3/hud/{key}" for key in
+                      ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
     return [f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
             f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
-            f"strings/english_{title}mp_server.lang"]
+            *(f"strings/{language}_{title}mp_server.lang" for language in ("english", "french", "german", "spanish")),
+            *sorted(images | sounds)]
 
 
 def export_assets(run, game: Path, retail: Path) -> None:

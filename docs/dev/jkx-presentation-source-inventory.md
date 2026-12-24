@@ -7143,3 +7143,7 @@ Use `python tools/tests/jkx_mp_prediction.py --q4 PATH --x 3840 --academy-spawn 
 #### H26 Outcast holdable art on first install
 
 The Pit catalog and Windows campaign installer now request ExportOutcastHoldables through the native jk2-hud-holdables command. The Classic selector reads the seeker material and the arena selector also uses shieldwall. Both use the shared original images. Setup requires both textures, the material and six strip tables. The Windows batch publisher accepted the seven simulated campaign outputs. Both direct-write textures and all seven files were present in the existing stage. Seventeen packaging tests passed. This checks the contract separately from a cold retail install.
+
+#### H26 original interface bank publication
+
+The Windows publisher still accepted only the old font and server text paths. ExportArenaText, extended through H24 (30cbf08b5), also writes score digits, flag icons, announcements, menu sounds and Force templates. The map catalog and arena staging now use one required inventory. It matches all 55 Outcast receipt paths and 64 required Academy files in the 190-file receipt. Remaining Academy outputs include variable Siege imagery. The Windows function published a simulated 55-file batch and rejected an extra unlisted sound before moving any output. Eighteen packaging and six campaign asset checks passed.

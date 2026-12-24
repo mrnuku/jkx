@@ -149,22 +149,8 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
 
     receipt = ROOT / ".tmp/jkx" / f"{title}-arena-text.json"
     installed = runtime / "jkx"
-    digits = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
-    digits.update(f"textures/{title}/classic/{file}" for file in
-                  ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
-    cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
-    sounds = {f"sound/{title}/interface/40mom{i:03}.wav" for i in cues}
-    sounds.update((f"sound/{title}/interface/talk.wav", f"sound/{title}_arena.sndshd"))
-    digits.update((f"def/{title}mp_forcecfg.def", f"textures/{title}/hud/menus/menu_box_dark.tga"))
-    sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
-    if title == "jk3":
-        sounds.add("sound/jk3/interface/esc.wav")
-        digits.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
-        digits.update(("textures/jk3/hud/siege/gfx/mp/siegeicons/korriban/gate1_outline_stage.jpg",
-                       "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))
-        digits.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
-        digits.update(f"textures/jk3/hud/{key}" for key in
-                      ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
+    from convert_kejim_campaign import arena_text_outputs
+    required = set(arena_text_outputs(title))
     previous = {}
     if receipt.exists():
         previous = json.loads(receipt.read_text(encoding="utf-8"))
@@ -173,7 +159,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
             if (not path.is_relative_to(installed) or path.resolve() != path
                     or sha256(path.read_bytes()).hexdigest() != digest):
                 raise ValueError(f"Changed arena HUD file {path}")
-        if digits | sounds <= previous.keys():
+        if required <= previous.keys():
             return
     game = profile / "jkx"
 
@@ -186,10 +172,6 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
     keys = collect_campaign_batch(game, run, f"{title}-arena-text",
                                   ["+jkxQ3Convert", "--title", title, "arena-text", str(base), "+quit"],
                                   f"jkxQ3Convert: exported {title} arena text", publish_directly=True)
-    required = {f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
-                f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
-                f"strings/english_{title}mp_server.lang"}
-    required.update(digits | sounds)
     required.update(previous)
     if not required <= set(keys):
         raise ValueError(f"Missing arena HUD outputs {required - set(keys)}")
