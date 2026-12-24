@@ -23,3 +23,12 @@ static_assert( jkx::BobaLeadSpeed( jkx::weapon_t::WP_THERMAL, false, 49, 100, tr
 static_assert( jkx::BobaLeadSpeed( jkx::weapon_t::WP_DISRUPTOR, true, 49, 100, true ) == 0 );
 static_assert( jkx::BobaLeadSpeed( jkx::weapon_t::WP_TRIP_MINE, false, 49, 100, true ) == 0 );
 static_assert( jkx::BobaLeadSpeed( jkx::weapon_t::WP_MELEE, false, 49, 100, true ) == 0 );
+
+#include "../../../src/game/jkx/jk3mp/ai/BobaFett.h"
+
+static_assert( jkx::BobaLeadSpeedJK3MP( jkx::weapon_t::WP_BLASTER, true, 49, 100, true ) == 500 );
+static_assert( !jkx::BobaLeadSpeedJK3MP( jkx::weapon_t::WP_BLASTER, false, 50, 100, true ) );
+static_assert( !jkx::BobaLeadSpeedJK3MP( jkx::weapon_t::WP_BLASTER, false, 49, 100, false ) );
+static_assert( jkx::BobaLeadSpeedJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, false, 49, 100, true ) == 500 );
+static_assert( !jkx::BobaLeadSpeedJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, true, 49, 100, true ) );
+static_assert( !jkx::BobaLeadSpeedJK3MP( jkx::weapon_t::WP_DISRUPTOR, false, 49, 100, true ) );

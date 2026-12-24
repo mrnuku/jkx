@@ -118,9 +118,10 @@ void jkxWeaponShooter::Event_Fire( ) {
 	if ( !self.GetEntity( ) ) {
 		return;
 	}
-	if ( !fired ) {
+	// misc_weapon_shooter_fire schedules the next think after FireWeapon,
+	// even when the weapon produces no missile. Diagnose once per activation.
+	if ( !fired && !firing ) {
 		gameLocal.Warning( "misc_weapon_shooter %s cannot fire %s", GetName( ), spawnArgs.GetString( "weapon" ) );
-		return;
 	}
 	if ( spawnArgs.GetInt( "source_spawnflags" ) & 2 ) {
 		// Both games have a single think slot. Repeating fire replaces

@@ -1461,7 +1461,13 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	}
 }
 
+#include "../jk3mp/Disintegration.h"
 #include "../jk3mp/vehicle/Shield.inl"
+
+void jkxMount::SendDisintegrationJK3MP( const idVec3 &point ) {
+	static_assert( EVENT_HULL_DISINTEGRATE < 256 );
+	jkx::SendDisintegrationJK3MP( *this, EVENT_HULL_DISINTEGRATE, point );
+}
 #include "Damage.inl"
 
 void jkxMount::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
@@ -1519,7 +1525,19 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s destroyed occupied=%d\n", gameLocal.time, GetName( ), HasDrivers( ) );
 	}
+	// Eject and settle objectives immediately, retaining only the animal
+	// model for the same disintegration interval as an infantry victim.
+	const bool dissolve = sniperDamage && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+						  !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) &&
+						  spawnArgs.GetBool( "remove_on_death", "1" );
+	if ( dissolve ) {
+		spawnArgs.SetBool( "remove_on_death", false );
+	}
 	rvVehicleAnimated::Killed( inflictor ? inflictor : this, attacker ? attacker : this, damage, dir, location );
+	if ( dissolve ) {
+		spawnArgs.SetBool( "remove_on_death", true );
+		PostEventMS( &EV_Remove, 1500 );
+	}
 	const char *burst = spawnArgs.GetString( "def_vehicleExplosion" );
 	if ( *burst && !spawnArgs.GetBool( "legacy_walker" ) &&
 		 idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {

@@ -10,6 +10,17 @@ constexpr float BobaJumpVelocityJK3MP( float vertical, float duration, float gra
 	return vertical + duration * 0.5f * gravity;
 }
 
+// Jedi_FaceEnemy estimates travel before Boba chooses his next weapon.
+// Unlike the campaign table, codemp returns 500 for every eligible shot.
+constexpr float BobaLeadSpeedJK3MP( weapon_t weapon, bool alternate, int health, int maximum, bool flameDone ) {
+	if ( !flameDone || health >= maximum * 0.5f || weapon == weapon_t::WP_NONE || weapon == weapon_t::WP_DISRUPTOR ||
+		 weapon == weapon_t::WP_THERMAL || weapon == weapon_t::WP_TRIP_MINE || weapon == weapon_t::WP_DET_PACK ||
+		 weapon == weapon_t::WP_STUN_BATON || ( alternate && weapon == weapon_t::WP_ROCKET_LAUNCHER ) ) {
+		return 0;
+	}
+	return 500;
+}
+
 constexpr bool BobaSniperJK3MP( bool flying, bool targeted, int health, int maximum, float distanceSq ) {
 	return !flying && !targeted && health == maximum && distanceSq > 800 * 800;
 }

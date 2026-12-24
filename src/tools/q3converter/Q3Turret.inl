@@ -203,6 +203,8 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			   !ExportArenaNPCs( entities, base, stem, assets, work, output, owned ) ) ||
 			 ( multiplayer && outputNamespace.academy &&
 			   !ExportRotors( entities, base, stem, assets, campaign, volumeCues, held, work, output, owned ) ) ||
+			 ( !multiplayer &&
+			   !ExportCampaignChunks( base, stem, assets, campaign, volumeCues, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportGhoulMedia( entities, assets, stem, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportMachinery( entities, base, stem, assets, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportSignalMedia( entities, base, stem, assets, held, work, output, owned ) ) ||

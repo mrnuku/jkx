@@ -11,7 +11,7 @@ static bool RotorCue( idList<mapVolumeCue_t> &cues, int i, const char *key, cons
 }
 
 static bool ExportChunkBank( const char *base, const idStr &root, const idStr &name, assetSet_t &assets, uint64_t held,
-							 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+							 uint64_t &work, uint64_t &output, idList<idStr> &owned, bool arena ) {
 	idStr			  def  = "entityDef " + name + "\n{\n";
 	mapScriptRunner_t pose = { };
 	for ( float &factor : pose.placedScale ) {
@@ -59,7 +59,7 @@ static bool ExportChunkBank( const char *base, const idStr &root, const idStr &n
 		}
 		def += va( "\"snd_%s\" \"sound/%s\"\n", sample[ 0 ], shader.c_str( ) );
 	}
-	if ( !ExportRotorEffects( assets, root, def, work, output, owned ) ) {
+	if ( arena && !ExportRotorEffects( assets, root, def, work, output, owned ) ) {
 		return false;
 	}
 	def += "}\n";
@@ -143,5 +143,23 @@ static bool ExportRotors( const entityView_t &entities, const char *base, const 
 			}
 		}
 	}
-	return !chunks || ExportChunkBank( base, root, name, assets, held, work, output, owned );
+	return !chunks || ExportChunkBank( base, root, name, assets, held, work, output, owned, true );
+}
+
+static bool ExportCampaignChunks( const char *base, const char *scene, assetSet_t &assets,
+								  const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues, uint64_t held,
+								  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const idStr name   = idStr( outputNamespace.assets ) + "_" + scene + "_chunks";
+	const idStr root   = idStr( outputNamespace.assets ) + "/" + scene + "_chunks";
+	bool		needed = false;
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+		const mapScriptRunner_t &runner = campaign.entries[ i ];
+		if ( runner.campaignBrush && !runner.breakableGlass ) {
+			if ( !RotorCue( cues, runner.sourceEntity, "def_chunks", name ) ) {
+				return false;
+			}
+			needed = true;
+		}
+	}
+	return !needed || ExportChunkBank( base, root, name, assets, held, work, output, owned, false );
 }

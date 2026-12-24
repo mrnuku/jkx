@@ -1714,6 +1714,12 @@ void jkxNPC::BSEmplaced( ) {
 
 void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 	idAI::ThinkMatchPaused( deltaMsec );
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		const int shock = spawnArgs.GetInt( "shockedUntil" );
+		if ( shock > 0 ) {
+			spawnArgs.SetInt( "shockedUntil", mpMatchAddMillisecondsClamped( shock, deltaMsec ) );
+		}
+	}
 	if ( gameLocal.isServer && gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		mpMatchShiftTimeOrigin( firstThinkJK3MP, deltaMsec );
 		mpMatchShiftOptionalDeadline( nextSenseJK3MP, deltaMsec );

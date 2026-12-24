@@ -19,6 +19,7 @@
 #include "../sp/weapon/Lob.h"
 #include "../sp/WeaponSelection.h"
 #include "../vehicle/Mount.h"
+#include "../ai/NPC.h"
 #include "../mp/Player.h"
 #include "../mp/DuelContact.h"
 #include "../mp/DamageContact.h"
@@ -632,11 +633,11 @@ bool jkxWeaponFire::FireStunBatonMP( idEntity &owner, const idVec3 &eye, const i
 	trace_t	  trace;
 	idEntity *hit = TraceMeleeMP( owner, eye, axis, trace );
 	if ( !hit || !hit->fl.takedamage || hit == gameLocal.world ||
-		 ( hit->IsType( idPlayer::Type ) && jkx::DuelIsolatedMP( owner, *hit ) ) ) {
+		 ( hit->IsType( idActor::Type ) && jkx::DuelIsolatedMP( owner, *hit ) ) ) {
 		return false;
 	}
 	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/baton_impact", false ), trace.endpos,
-						  trace.c.normal.ToMat3( ) );
+						  trace.c.normal.ToMat3( ), false, vec3_origin, true );
 	const char *sound = owner.spawnArgs.GetString( va( "snd_kick%d", 1 + gameLocal.random.RandomInt( 4 ) ) );
 	if ( *sound ) {
 		hit->StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_WEAPON, 0, true, NULL );
@@ -647,6 +648,16 @@ bool jkxWeaponFire::FireStunBatonMP( idEntity &owner, const idVec3 &eye, const i
 							trace.endpos );
 	if ( hit->IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( hit )->BatonShockMP( strike.shock );
+	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		if ( hit->IsType( jkxMount::Type ) ) {
+			const char *type = hit->spawnArgs.GetString( "veh_type" );
+			if ( jkx::BatonMountShockJK3MP( *type != 0, !idStr::Icmp( type, "VH_ANIMAL" ),
+											!idStr::Icmp( type, "VH_FLIER" ) ) ) {
+				hit->spawnArgs.SetInt( "electrifyTime", gameLocal.time + 3000 + gameLocal.random.RandomInt( 1001 ) );
+			}
+		} else if ( hit->IsType( jkxNPC::Type ) ) {
+			static_cast<jkxNPC *>( hit )->BatonShockJK3MP( );
+		}
 	}
 	return true;
 }

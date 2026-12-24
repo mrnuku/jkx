@@ -15,6 +15,7 @@ struct debris_t {
 	int					 count;
 	int					 explosion;
 	bool				 cargo;
+	bool				 customSound = false;
 	float				 scale;
 };
 
@@ -75,7 +76,7 @@ static void PresentDebris( const idDict &media, const debris_t &debris ) {
 		PlayChunkSound( ChunkSound( media, "snd_cargo" ), debris.bounds.GetCenter( ) );
 	}
 	const jkx::chunkMedia_t profile = jkx::ChunkMedia( debris.material, 0, false );
-	if ( profile.sound ) {
+	if ( profile.sound && !debris.customSound ) {
 		const char *key = profile.sound;
 		if ( debris.material == jkx::chunkMaterial_t::Electrical ) {
 			key = va( "%s%d", key, 1 + random.RandomInt( 6 ) );
@@ -112,15 +113,20 @@ static void PresentDebris( const idDict &media, const debris_t &debris ) {
 		velocity.Normalize( );
 		velocity *= ( 150.0f + 225.0f * random.RandomFloat( ) ) * profile.speed;
 		const float scale = ( debris.scale > 0 ? debris.scale : 1.0f ) * ( 0.75f + random.RandomFloat( ) * 0.5f );
-		static_cast<jkxBrushChunk *>( client )->Launch( *model, scale, position, velocity, media, profile.bounce,
-														random );
+		static_cast<jkxBrushChunk *>( client )->Launch( *model, scale, position, velocity, media,
+														debris.customSound ? NULL : profile.bounce, random );
 	}
 }
 
 }
 
 void jkx::BrushChunks( idEntity &brush, bool pain, bool suppressExplosion ) {
-	if ( !gameLocal.isServer || !gameLocal.world || gameLocal.GameVariant( ) != gameVariant_t::JK3MP ) {
+	if ( !gameLocal.world ) {
+		return;
+	}
+	const gameVariant_t variant	 = gameLocal.GameVariant( );
+	const bool			campaign = variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP;
+	if ( campaign ? !gameLocal.GetLocalPlayer( ) : !gameLocal.isServer || variant != gameVariant_t::JK3MP ) {
 		return;
 	}
 	const char			  *name	 = brush.spawnArgs.GetString( "def_chunks" );
@@ -129,20 +135,33 @@ void jkx::BrushChunks( idEntity &brush, bool pain, bool suppressExplosion ) {
 		return;
 	}
 	debris_t debris;
-	debris.material = chunkMaterial_t( brush.spawnArgs.GetInt( "material" ) );
-	if ( ( pain && !StoneChips( debris.material ) ) || debris.material < chunkMaterial_t::Metal ||
-		 debris.material > chunkMaterial_t::SnowyRock ) {
+	debris.material = chunkMaterial_t( brush.spawnArgs.GetInt( campaign ? "q3_material" : "material" ) );
+	if ( ( campaign && debris.material == chunkMaterial_t::SnowyRock ) || ( pain && !StoneChips( debris.material ) ) ||
+		 debris.material < chunkMaterial_t::Metal || debris.material > chunkMaterial_t::SnowyRock ) {
 		return;
 	}
 	debris.bounds		= brush.GetPhysics( )->GetAbsBounds( );
 	const idVec3 extent = debris.bounds[ 1 ] - debris.bounds[ 0 ];
 	const float	 radius = brush.spawnArgs.GetFloat( "radius", "1" );
 	const float	 mass	= brush.spawnArgs.GetFloat( "mass", "1" );
-	const int	 count	= pain ? gameLocal.random.RandomInt( 3 ) + 1 : 18 + int( gameLocal.random.RandomFloat( ) * 6 );
+	idRandom	 cosmetic( gameLocal.time ^ brush.entityNumber );
+	idRandom	&random = campaign ? cosmetic : gameLocal.random;
+	const int	 count	= pain ? random.RandomInt( 3 ) + 1 : 18 + int( random.RandomFloat( ) * 6 );
 	// Raven's empirical fourth root sizes the chunks before the designer's
 	// quantity multiplier. Chips from a hit use the diagonal instead.
 	const float size =
 		pain ? extent.Length( ) / 100.0f : idMath::Sqrt( idMath::Sqrt( debris.bounds.GetVolume( ) ) ) * 1.75f;
+	if ( campaign ) {
+		// SP calls CG_Chunks directly, after splash damage and alerts.
+		// The separate CG_MiscModelExplosion and cargo cue belong to the brush.
+		debris.count	   = CampaignChunks( count, radius, pain );
+		debris.scale	   = pain ? size : size / count;
+		debris.explosion   = noExplosion;
+		debris.cargo	   = false;
+		debris.customSound = !pain && *brush.spawnArgs.GetString( "snd_break" );
+		PresentDebris( media->dict, debris );
+		return;
+	}
 	debris.count	 = ChunkCount( count, radius, pain );
 	debris.scale	 = ( pain ? size : size / count ) * ( mass ? mass : 1 );
 	debris.explosion = pain || suppressExplosion ? noExplosion : ChunkSize( size );
@@ -239,7 +258,9 @@ void jkxBrushChunk::Launch( const idRenderModel &model, float scale, const idVec
 	// Q4's render axes must stay orthonormal. Scale a private copy of
 	// each static chunk once, leaving the cached asset untouched.
 	scaled = renderModelManager->AllocModel( );
-	scaled->InitEmpty( "_brush_chunk" );
+	// Keep a resolvable source name for inherited client model saves.
+	// These short-lived visuals expire on the first update after a load.
+	scaled->InitEmpty( model.Name( ) );
 	for ( int i = 0; i < model.NumBaseSurfaces( ); ++i ) {
 		const modelSurface_t *part = model.Surface( i );
 		if ( !part || !part->geometry || !part->shader ) {
@@ -314,13 +335,23 @@ void jkxBrushChunk::Think( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	if ( settled ) {
-		renderEntity.shaderParms[ SHADERPARM_ALPHA ] =
-			idMath::ClampInt( 1, 255, ( endTime - now ) * 255 / 2000 ) / 255.0f;
-	} else if ( now > timeBase ) {
+	renderEntity.shaderParms[ SHADERPARM_ALPHA ] =
+		jkx::FragmentAlpha( gameLocal.isMultiplayer, settled, endTime - now ) / 255.0f;
+	if ( settled && !gameLocal.isMultiplayer ) {
+		// A vanishing support releases a stationary piece from rest.
+		trace_t floor;
+		gameLocal.TracePoint( local, floor, worldOrigin, worldOrigin - idVec3( 0, 0, 1 ), CONTENTS_SOLID, NULL );
+		if ( floor.fraction == 1.0f ) {
+			settled = false;
+			worldVelocity.Zero( );
+			timeBase = now;
+		}
+	}
+	if ( !settled && now > timeBase ) {
 		const float elapsed = MS2SEC( now - timeBase );
-		idVec3		to		= origin + elapsed * worldVelocity;
-		to.z				= origin.z + jkx::ObjectTravelMP( worldVelocity.z, elapsed );
+		const idVec3 gravity =
+			gameLocal.isMultiplayer ? idVec3( 0, 0, -jkx::objectGravityMP ) : gameLocal.GetCurrentGravity( this );
+		const idVec3 to = origin + elapsed * worldVelocity + jkx::GravityOffset( gravity, elapsed );
 		trace_t trace;
 		gameLocal.TracePoint( local, trace, worldOrigin, to, CONTENTS_SOLID, NULL );
 		worldOrigin = trace.endpos;
@@ -333,7 +364,7 @@ void jkxBrushChunk::Think( ) {
 			BounceSound( worldOrigin );
 			const int previous = Max( timeBase, gameLocal.previousTime );
 			const int hit	   = previous + int( ( now - previous ) * trace.fraction );
-			worldVelocity.z -= jkx::objectGravityMP * MS2SEC( hit - timeBase );
+			worldVelocity	   = jkx::GravityDelta( worldVelocity, gravity, MS2SEC( hit - timeBase ) );
 			worldVelocity = jkx::BounceItem( worldVelocity, trace.c.normal, bounceFactor );
 			settled		  = ( trace.c.normal.z > 0 && worldVelocity.z < 40.0f ) || trace.c.normal == vec3_zero;
 			origin		  = worldOrigin;

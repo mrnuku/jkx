@@ -9,29 +9,36 @@ static bool ConcussionBeam( assetSet_t &assets ) {
 	if ( !Source( assets, path, bytes ) ) {
 		return false;
 	}
-	idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
-	if ( !lex.ExpectTokenString( "repeatDelay" ) || lex.ParseInt( ) <= 0 ) {
-		return false;
-	}
 	const image_t media[] = { { "gfx/effects/gcircle", "gfx/effects/gcircle.tga" },
 							  { "gfx/misc/steam3", "gfx/misc/steam3.jpg" },
 							  // gfx/misc/csparks aliases this image in effects.shader.
 							  { "gfx/misc/csparks", "textures/flares/flare_ring2.png" },
 							  { "gfx/effects/blueline", "gfx/effects/blueline.jpg" },
 							  { "gfx/misc/whiteline2", "gfx/misc/whiteline2.jpg" } };
-	idStr		  ring	  = "effect effects/jk3/concussion_ring\n{\nsize 128\n";
-	for ( int i = 0; i < 3; ++i ) {
-		if ( !lex.ExpectTokenString( i == 0 ? "OrientedParticle" : "Particle" ) ||
-			 !Particle( lex, "ring", i, ring, 0, false, media, 3, true, NULL, false, false, NULL, NULL,
-						"jk3/concussion", i == 0 ) ) {
+	// Both games use the same ring graph. Only arena sprites lose spin
+	// over time and their rotation starts closer to the viewer.
+	idStr ring;
+	for ( int mode = 0; mode < 2; ++mode ) {
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
+		if ( !lex.ExpectTokenString( "repeatDelay" ) || lex.ParseInt( ) <= 0 ) {
 			return false;
 		}
+		const spriteRotation_t rotation = mode ? spriteRotation_t::ACADEMY_MP : spriteRotation_t::ACADEMY_SP;
+		ring += mode ? "effect effects/jk3/concussion_ring_mp\n" : "effect effects/jk3/concussion_ring\n";
+		ring += "{\nsize 128\n";
+		for ( int i = 0; i < 3; ++i ) {
+			if ( !lex.ExpectTokenString( i == 0 ? "OrientedParticle" : "Particle" ) ||
+				 !Particle( lex, "ring", i, ring, 0, false, media, 3, true, NULL, false, false, NULL, NULL,
+							"jk3/concussion", i == 0, false, false, rotation ) ) {
+				return false;
+			}
+		}
+		idToken extra;
+		if ( lex.ReadToken( &extra ) || lex.HadError( ) ) {
+			return false;
+		}
+		ring += "}\n";
 	}
-	idToken extra;
-	if ( lex.ReadToken( &extra ) || lex.HadError( ) ) {
-		return false;
-	}
-	ring += "}\n";
 	idStr materials;
 	for ( const image_t &image : media ) {
 		idStr leaf = image.shader;

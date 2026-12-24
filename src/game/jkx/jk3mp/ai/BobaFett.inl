@@ -97,7 +97,19 @@ void jkxNPC::BobaBehaviorJK3MP( ) {
 	const bool	 sniper =
 		jkx::BobaSniperJK3MP( flying, targeted, health, spawnArgs.GetInt( "max_health" ), delta.LengthSqr( ) );
 	const int now = gameLocal.time;
-	TurnToward( spot );
+	idVec3	  aimPoint = spot;
+	if ( !flying && !sniper && target->IsType( idActor::Type ) && jkx::TimerDone( spawnArgs, "noturn", now ) ) {
+		const float speed =
+			jkx::BobaLeadSpeedJK3MP( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "alt_fire" ), health,
+									 spawnArgs.GetInt( "max_health" ), jkx::TimerDone( spawnArgs, "flameTime", now ) );
+		if ( speed > 0 ) {
+			aimPoint			= jk2::ActorHeadSpot( static_cast<idActor &>( *target ) );
+			const float seconds = ( aimPoint - eyes ).Length( ) / speed;
+			aimPoint += target->GetPhysics( )->GetLinearVelocity( ) *
+						( seconds * jk2::RandomFloat( gameLocal.random, 0.95f, 1.25f ) );
+		}
+	}
+	TurnToward( aimPoint );
 	if ( flying ) {
 		BobaFlyJK3MP( *target, spot, visible );
 	} else if ( !sniper ) {
@@ -124,7 +136,7 @@ void jkxNPC::BobaBehaviorJK3MP( ) {
 	} else {
 		StopMove( MOVE_STATUS_DONE );
 	}
-	BobaFireDecideJK3MP( *target, spot, visible, sniper );
+	BobaFireDecideJK3MP( *target, spot, visible, sniper, aimPoint );
 }
 
 void jkxNPC::BobaFlameJK3MP( ) {
@@ -196,7 +208,8 @@ static void BobaChangeWeaponJK3MP( jkxNPC &actor, weapon_t weapon, bool alternat
 
 } // namespace jkx
 
-void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper ) {
+void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper,
+								  const idVec3 &aimPoint ) {
 	const int	now	 = gameLocal.time;
 	const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	if ( !sniper &&
@@ -245,7 +258,7 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		( trace.fraction == 1 || hit == &target ||
 		  ( actor && jkx::ArenaNPCSide( *hit ) == jkx::ArenaNPCSide( *this, true ) ) ||
 		  ( hit && hit->fl.takedamage && ( hit->health < 40 || hit->spawnArgs.GetBool( "glass_pane" ) ) ) );
-	idVec3 aim = spot;
+	idVec3 aim = aimPoint;
 	if ( clear ) {
 		spawnArgs.SetVector( "enemyLastSeenLocation", spot );
 	}

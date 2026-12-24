@@ -16,6 +16,11 @@ constexpr batonStrike_t BatonStrike( gameVariant_t variant ) {
 																			  : batonStrike_t{ 5, 25, 22, 1500 };
 }
 
+// WP_FireStunBaton allows animal and flier shocks, not mechanical fighters.
+constexpr bool BatonMountShockJK3MP( bool vehicle, bool animal, bool flier ) {
+	return !vehicle || animal || flier;
+}
+
 constexpr int PunchDamageJK3MP( int punch, bool heavy ) {
 	return ( punch == 2 ? 12 : 10 ) * ( heavy ? 2 : 1 );
 }

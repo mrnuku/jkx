@@ -76,6 +76,20 @@ bool jkxNPC::JediCanBlockJK3MP( const idVec3 &point, int strength ) const {
 								  jkx::SaberPosedJK3MP( ) );
 }
 
+bool jkxNPC::BlockDisruptorJK3MP( const idVec3 &point, const idVec3 &normal ) {
+	// Both rifle modes test raw rank before WP_SaberCanBlock. A beam
+	// stops at the guard without a missile redirect or melee counter.
+	if ( spawnArgs.GetInt( "saber_defense" ) < 3 || !JediCanBlockJK3MP( point, 0 ) ) {
+		return false;
+	}
+	RecordParryJK3MP( point, false );
+	const idVec3 axis = normal == vec3_origin ? idVec3( 0, 1, 0 ) : normal;
+	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/blaster_deflect", false ), point, axis.ToMat3( ),
+						  false, vec3_origin, true, false, EC_IMPACT );
+	StartSoundShader( declManager->FindSound( "jkx/blaster/deflect", false ), SND_CHANNEL_BODY, 0, true, NULL );
+	return true;
+}
+
 void jkxNPC::JediMissileJK3MP( ) {
 	if ( jkx::TimerDone( spawnArgs, "parryTime", gameLocal.time ) &&
 		 spawnArgs.GetInt( "missileGuardUntil" ) <= gameLocal.time ) {
@@ -436,7 +450,7 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 	spawnArgs.Delete( "taunting" );
 }
 
-void jkxNPC::RecordParryJK3MP( const idVec3 &point ) {
+void jkxNPC::RecordParryJK3MP( const idVec3 &point, bool counter ) {
 	// parryTime may expire before the next NPC command. A later missile
 	// prediction must not replace the quadrant that won the counter.
 	const idVec3 eye  = GetEyePosition( );
@@ -444,7 +458,9 @@ void jkxNPC::RecordParryJK3MP( const idVec3 &point ) {
 	flat.z			  = 0;
 	flat.Normalize( );
 	const jkx::saberMoveName_t guard = jkx::SaberParryQuadrant( true, point.z - eye.z, flat * -viewAxis[ 1 ] );
-	spawnArgs.SetInt( "confirmedParry", guard );
+	if ( counter ) {
+		spawnArgs.SetInt( "confirmedParry", guard );
+	}
 	spawnArgs.SetInt( "saberBlocked", guard );
 	const int anim = animator.GetAnim( jkxSaberMoveController::Clip( guard, spawnArgs.GetInt( "saberAnimLevel" ) ) );
 	if ( anim && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != anim ) {

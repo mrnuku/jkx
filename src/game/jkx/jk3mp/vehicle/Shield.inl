@@ -34,6 +34,11 @@ void jkxMount::ShieldHitJK3MP( int absorbed ) {
 }
 
 bool jkxMount::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_HULL_DISINTEGRATE && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		jkx::ReceiveDisintegrationJK3MP( *this, time, msg );
+		return true;
+	}
 	if ( event != EVENT_HULL_SHIELD ) {
 		return rvVehicleAnimated::ClientReceiveEvent( event, time, msg );
 	}
@@ -62,6 +67,14 @@ float jkxMount::ShieldAlphaJK3MP( ) const {
 }
 
 void jkxMount::Present( ) {
+	// CG_Player reads the shared vehicle electrify deadline for rendering,
+	// even on animal mounts exempt from the speeder movement penalty.
+	if ( gameLocal.isNewFrame && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		const int until = spawnArgs.GetInt( "electrifyTime" );
+		if ( until > gameLocal.time ) {
+			spawnArgs.SetInt( "shockedUntil", until );
+		}
+	}
 	if ( shieldDeadline && gameLocal.isNewFrame ) {
 		renderEntity.overlayShader	   = ShieldMaterialJK3MP( );
 		renderEntity.shaderParms[ 11 ] = renderEntity.overlayShader ? ShieldAlphaJK3MP( ) : 0;

@@ -6,8 +6,11 @@ static bool ConcussionBeam( bool arena, const idVec3 &start, const idVec3 &end, 
 		return true;
 	}
 	const idDecl *beam = declManager->FindType( DECL_EFFECT, "effects/jk3/concussion_beam", false );
-	const idDecl *ring = declManager->FindType( DECL_EFFECT, "effects/jk3/concussion_ring", false );
+	const char	 *ringName = arena ? "effects/jk3/concussion_ring_mp" : "effects/jk3/concussion_ring";
+	const idDecl *ring	   = declManager->FindType( DECL_EFFECT, ringName, false );
 	if ( !beam || !ring ) {
+		gameLocal.Warning( "Missing %s, refresh the Academy concussion-beam import",
+						   !beam ? "effects/jk3/concussion_beam" : ringName );
 		return false;
 	}
 	idVec3		direction = end - start;

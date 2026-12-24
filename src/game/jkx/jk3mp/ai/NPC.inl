@@ -512,22 +512,26 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 	}
 }
 
+#include "../Disintegration.h"
+
+void jkxNPC::BatonShockJK3MP( ) {
+	if ( gameLocal.isServer ) {
+		spawnArgs.SetInt( "shockedUntil", gameLocal.time + 700 );
+		ServerSendInstanceEvent( EVENT_BATON_SHOCK, NULL, false, -1 );
+	}
+}
+
 void jkxNPC::SendDisintegration( const idVec3 &point ) {
-	if ( !gameLocal.isServer ) {
-		return;
-	}
-	StartDisintegration( point, gameLocal.time );
-	byte	 buffer[ 12 ];
-	idBitMsg msg;
-	msg.Init( buffer, sizeof( buffer ) );
-	msg.BeginWriting( );
-	for ( int i = 0; i < 3; ++i ) {
-		msg.WriteFloat( point[ i ] );
-	}
-	ServerSendInstanceEvent( EVENT_DISINTEGRATE, &msg, false, -1 );
+	jkx::SendDisintegrationJK3MP( *this, EVENT_DISINTEGRATE, point );
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_BATON_SHOCK && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 0 && time + 700 > gameLocal.time ) {
+			spawnArgs.SetInt( "shockedUntil", time + 700 );
+		}
+		return true;
+	}
 	if ( event == EVENT_VEHICLE_DROID && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 32 ) {
 			spawnArgs.SetInt( "vehicleDroidOwner", msg.ReadLong( ) );
@@ -536,13 +540,7 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 		return true;
 	}
 	if ( event == EVENT_DISINTEGRATE && GetGameTitle( ) == jkx::GAME_JK3 ) {
-		if ( msg.GetRemainingReadBits( ) == 96 && gameLocal.isClient ) {
-			idVec3 point;
-			for ( int i = 0; i < 3; ++i ) {
-				point[ i ] = msg.ReadFloat( );
-			}
-			StartDisintegration( point, time );
-		}
+		jkx::ReceiveDisintegrationJK3MP( *this, time, msg );
 		return true;
 	}
 	if ( event == EVENT_RANCOR_SHAKE && GetGameTitle( ) == jkx::GAME_JK3 ) {

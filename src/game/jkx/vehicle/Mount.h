@@ -21,6 +21,7 @@ public:
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void ClientPredictionThink( ) override;
+	void SendDisintegrationJK3MP( const idVec3 &point );
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	const idMaterial *ShieldMaterialJK3MP( ) const;
 	float ShieldAlphaJK3MP( ) const;
@@ -66,7 +67,8 @@ public:
 
 private:
 	enum {
-		EVENT_HULL_SHIELD = rvVehicleAnimated::EVENT_MAXEVENTS
+		EVENT_HULL_SHIELD = rvVehicleAnimated::EVENT_MAXEVENTS,
+		EVENT_HULL_DISINTEGRATE
 	};
 
 	int shieldDeadline = 0;

@@ -454,7 +454,19 @@ int main( ) {
 	}
 	const idVec3 stationary = { 0, 0, 0 };
 	const idVec3 heading	= { 0, -4, 0 };
+	static_assert( jkx::BryarFlightLayers( 1 ) == 3 );
+	static_assert( jkx::BryarFlightLayers( 2 ) == 5 );
+	static_assert( jkx::BryarFlightLayers( 3 ) == 7 );
+	static_assert( jkx::BryarFlightLayers( 4 ) == 9 );
+	static_assert( jkx::BryarFlightLayers( 5 ) == 11 );
+	static_assert( jkx::BryarFlightLayers( 6 ) == 11 );
+	static_assert( jkx::BoltTailScale( false, true, 0, 0 ) == 0.05f );
+	static_assert( jkx::BoltTailScale( false, true, 74, 0 ) < 1.0f );
+	static_assert( jkx::BoltTailScale( false, true, 75, 0 ) == 1.0f );
+	static_assert( jkx::BoltTailScale( true, true, 0, 0 ) == 1.0f );
+	static_assert( jkx::BoltTailScale( true, false, 1, 0 ) == 1.0f );
 	if ( jkx::BoltFlightDirection( { 2, 0, 0 }, heading ).x != 1.0f ||
+		 jkx::BoltFlightDirection( stationary, heading, true ).z != 1.0f ||
 		 jkx::BoltFlightDirection( stationary, heading ).y != -1.0f ||
 		 jkx::BoltFlightDirection( stationary, stationary ).z != 1.0f ) {
 		return 110;
