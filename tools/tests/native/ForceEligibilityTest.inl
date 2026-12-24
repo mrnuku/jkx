@@ -8,6 +8,11 @@ constexpr bool ForceEligibilityMP( bool academy ) {
 		if ( !use.CanStart( i, false ) || jkx::EffectiveForceRankMP( i, 1, 2, false ) != 1 ) {
 			return false;
 		}
+		const bool wallBlocked = i == power::Grip || i == power::Lightning || i == power::Drain ||
+								 i == power::SaberOffense || i == power::SaberDefense || i == power::SaberThrow;
+		if ( use.CanStart( i, false, true ) == ( academy && wallBlocked ) ) {
+			return false;
+		}
 		use.paired = true;
 		if ( use.CanUseFPNow( i ) != ( i == power::Push ) ) {
 			return false;
@@ -40,3 +45,8 @@ constexpr bool ForceEligibilityMP( bool academy ) {
 
 static_assert( ForceEligibilityMP( false ) && ForceEligibilityMP( true ) );
 }
+
+static_assert( jkx::RestrictHiltJK3MP( false, false, true ) );
+static_assert( jkx::RestrictHiltJK3MP( true, true, false ) );
+static_assert( !jkx::RestrictHiltJK3MP( true, true, true ) );
+static_assert( !jkx::RestrictHiltJK3MP( true, false, false ) );

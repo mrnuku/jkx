@@ -444,8 +444,16 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	if ( state != GAMEREVIEW && view.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxMultiplayerPlayer &actor		 = static_cast<const jkxMultiplayerPlayer &>( view );
 		const bool					arenaAcademy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-		jkx::DrawActivePowersMP( actor, arenaAcademy );
-		jkx::DrawPowerupIconsMP( actor, arenaAcademy, stackBottom, scale );
+		const int					powers		 = jkx::DrawActivePowersMP( actor, arenaAcademy );
+		// CG_DrawUpperRight skips the timed pickup stack on pause. The
+		// duration strip is drawn independently, before the zoom mask.
+		const int pickups = gameLocal.mpGame.IsGameplayFrozen( )
+								? 0
+								: jkx::DrawPowerupIconsMP( actor, arenaAcademy, stackBottom, scale );
+		if ( trace ) {
+			gameLocal.Printf( "JKX_MP_POWERS local=%d view=%d time=%d active=%d pickups=%d\n", local->entityNumber,
+							  view.entityNumber, gameLocal.time, powers, pickups );
+		}
 	}
 	// Raven CG_DrawLagometer keeps the disconnect warning active even when
 	// the graph is off. In the Academy release this was its only job.

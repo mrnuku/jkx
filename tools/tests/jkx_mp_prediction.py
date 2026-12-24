@@ -325,6 +325,8 @@ def launch(args, role, options, commands):
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
                     win_ypos=845 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
+    if args.trick:
+        settings.update(cg_hudStyle="classic", cg_draw2D=1, com_showFPS=1, com_showLightCount=1)
     if getattr(args, "limb_contact", False):
         if role == "server":
             settings["g_dismember"] = 100
@@ -3839,9 +3841,9 @@ def run(args):
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
                              g_gameReviewPause=8 if args.lock == "disconnect" else 30,
-                             # Keep charge probes in warmup while the observer and shooter load.
+                             # Keep charge and Trick probes in warmup while their two clients load.
                              # An empty live round can reach GAMEREVIEW before the first release.
-                             si_warmup=int(bool(args.lock) or args.hud == "duel" or args.charge),
+                             si_warmup=int(bool(args.lock) or args.hud == "duel" or args.charge or bool(args.trick)),
                              bot_minPlayers=0), server_commands)
         jobs.append(server)
         position_server_console(server, args.x)
@@ -4483,7 +4485,7 @@ def run(args):
                     "waitMsec 3000\necho PREDICT_START\n_impulse1\nwaitMsec 1800\n"
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
-            if args.charge or args.academy_pickup or (args.binoculars == "pickup" and not args.academy_contact):
+            if args.trick or args.charge or args.academy_pickup or (args.binoculars == "pickup" and not args.academy_contact):
                 # The initial Force prompt owns attack/zoom and may hold the client as a spectator.
                 # Keep the assigned side in Team DM. Switching sides discards the first rifle grant.
                 join = "set ui_spectate Play" if args.academy_pickup else "team free"
@@ -5164,6 +5166,14 @@ def run(args):
                             or casts[0][2] != 80 or casts[1][1:] != (0, 80) or casts[1][0] - casts[0][0] <= 1500):
                         raise RuntimeError(f"Incorrect Seeing toggle {casts}")
                     print("Seeing", casts)
+            # Seeing breaks the caster's trick immediately. Sample the longer
+            # duration on the viewer in that case, and the caster otherwise.
+            slot, power = (0, 14) if args.seeing else (1, 5)
+            icons = [bool(int(mask) & (1 << power)) for mask in re.findall(
+                rf"^JKX_MP_POWERS local={slot} view={slot} time=\d+ active=(\d+)", victim if args.seeing else data, re.M)]
+            if not any(icons) or icons[-1]:
+                raise RuntimeError(f"Classic Force strip did not show and release power {power}: {icons}")
+            print("Classic Force strip", slot, power, "active samples", sum(icons), "then clear")
             print("Mind Trick", args.trick, "predicted and replicated, viewer", changes)
             return
         if args.lock == "disconnect":

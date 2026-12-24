@@ -2,6 +2,33 @@
 
 namespace jkx {
 
+constexpr float InvincibleTintJK2SP( float fraction ) {
+	// force/invin combines a linear fade with a second fade starting halfway.
+	return fraction < 0.0f || fraction >= 1.0f ? 0.0f
+		   : fraction <= 0.5f				   ? 1.0f - 0.5f * fraction
+											   : 1.5f * ( 1.0f - fraction );
+}
+
+// All four releases floor a negative brightness into an unsigned byte
+// during the last half second. At 1 ms remaining the byte is still 1.
+constexpr int ShockBrightness( int remaining ) {
+	return remaining <= 0 ? 0 : remaining >= 500 ? 255 : 1 + remaining * 255 / 500;
+}
+
+constexpr bool ShowAbsorbMP( bool academy, bool self, bool active, bool recentHit ) {
+	return academy ? ( self && active ) || recentHit : active;
+}
+
+constexpr bool StrongShellJK3SP( int protect, int absorb ) {
+	return protect > 1 || absorb > 1;
+}
+
+// G_Damage and G_MissileImpact. Only an unexpired short flicker can be
+// extended by a direct droid hit. DEMP never replaces a running shock.
+constexpr int DroidShockJK3MP( int now, int until, bool directDroidHit ) {
+	return directDroidHit && until < now + 100 ? now + 450 : until;
+}
+
 constexpr bool ShockArcs( bool multiplayer, bool academy ) {
 	return !multiplayer || academy;
 }

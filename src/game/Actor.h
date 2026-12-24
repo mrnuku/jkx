@@ -414,6 +414,7 @@ protected:
 	int						flashlightTraceTime;	// game time of the last placement and beam trace
 	idList<qhandle_t>		forceGlowHandles;
 	idList<jkx::forcePuff_t> forcePuffs;
+	jkx::forceRefraction_t	 forceRefraction;
 	int						 forceGlowFrame = -1;
 	jkxActorContact			*actorContact	= NULL;	 // transient render handles only
 	jkxDisintegration		*disintegration = NULL;

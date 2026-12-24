@@ -819,8 +819,23 @@ def refresh_characters(base, run):
         path = installed / key
         if not re.fullmatch(r"(?:def/jk3_(?:character|sight)_|(?:models|skins|materials|textures)/jk3/)jedi_\w+[./][\w.]+", key):
             raise ValueError(key)
-        if path.resolve() != path or (PROFILE / "jkx" / key).exists() or sha256(path.read_bytes()).hexdigest() != digest:
+        candidate = PROFILE / "jkx" / key
+        if path.resolve() != path or candidate.exists() or candidate.resolve() != candidate:
             raise FileExistsError(path)
+        if sha256(path.read_bytes()).hexdigest() != digest:
+            # A standalone skeletal-markers refresh can add breath and hit tags
+            # after character publication. Accept only an exact native re-export.
+            marker = re.fullmatch(r"def/jk3_sight_(jedi_(?:tf|hm|hf|rm|kdm|zf))\.def", key)
+            if not marker:
+                raise FileExistsError(path)
+            model = marker[1]
+            try:
+                run(f"check-markers-{model}", ["+jkxQ3Convert", "--title", "jk3", "skeletal-markers",
+                    str(base), f"models/players/{model}/model.glm", "models/players/_humanoid/_humanoid.gla", model])
+                if not candidate.is_file() or candidate.read_bytes() != path.read_bytes():
+                    raise FileExistsError(path)
+            finally:
+                candidate.unlink(missing_ok=True)
         assets.append(path)
     metadata = [p for p in (PROFILE / "jkx/source/jk3").glob("jedi_*")
                 if re.fullmatch(r"jedi_(tf|hm|hf|rm|kdm|zf)_part_\d+\.(image|shader)", p.name)]
@@ -1484,17 +1499,23 @@ def publish_thermal(base, run):
         receipt.with_suffix(".pending").unlink(missing_ok=True)
 
 
-def publish_hit_feedback(base, run, title):
-    """Refresh only the native damage-view sheet and its three imported images."""
+def publish_hit_feedback(base, run, title, task="hit-feedback"):
+    """Refresh one native presentation sheet and only its imported images."""
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
-    receipt = ROOT / ".tmp/jkx" / f"{title}-hit-feedback.json"
+    receipt = ROOT / ".tmp/jkx" / f"{title}-{task}.json"
     previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
-    sheet = f"materials/{title}/hit_feedback.mtr"
+    sheet = f"materials/{title}/{task.replace('-', '_')}.mtr"
     extension = "jpg" if title == "jk3" else "tga"
     images = ["textures/jkx/gfx/misc/borgeyeflare.jpg",
               f"textures/{title}/classic/dmgshader_shields.{extension}",
               f"textures/{title}/classic/dmgshader_shieldsandhealth.{extension}"]
+    if task == "body-effects":
+        images = ["textures/jkx/gfx/effects/p_shield.jpg", "textures/jkx/gfx/misc/lightning3.jpg"]
+        if title == "jk3":
+            images.extend(["textures/jkx/gfx/effects/whiteglow.jpg", "textures/jk3/classic/caustic1.tga"])
+        else:
+            images.extend(("textures/jkx/gfx/effects/whiteflare.jpg", "textures/jkx/gfx/mp/forceshell.jpg"))
     for key in [sheet, *images]:
         source = game / key
         dest = installed / key
@@ -1502,14 +1523,14 @@ def publish_hit_feedback(base, run, title):
             raise FileExistsError(key)
     original = (installed / sheet).read_bytes() if (installed / sheet).exists() else None
     try:
-        log = run(f"{title}-hit-feedback",
-                  ["+jkxQ3Convert", "--title", title, "hit-feedback", str(base), "+quit"])
-        if "jkxQ3Convert: hit feedback complete" not in log:
-            raise RuntimeError("Hit feedback conversion failed")
+        log = run(f"{title}-{task}",
+                  ["+jkxQ3Convert", "--title", title, task, str(base), "+quit"])
+        if f"jkxQ3Convert: {task.replace('-', ' ')} complete" not in log:
+            raise RuntimeError(f"{task} conversion failed")
         generated = (game / sheet).read_bytes()
-        if re.findall(r"^map (textures/\S+)", generated.decode(), re.M) != images:
+        if list(dict.fromkeys(re.findall(r"^map (textures/\S+)", generated.decode(), re.M))) != images:
             raise ValueError(f"Unexpected dependencies in {sheet}")
-        if original and original != generated and sha256(original).hexdigest() != previous.get(sheet):
+        if original is not None and original != generated and sha256(original).hexdigest() != previous.get(sheet):
             raise FileExistsError(installed / sheet)
         keys = [sheet]
         for key in images:
@@ -1557,7 +1578,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Retail source title for shared asset steps")
-    parser.add_argument("step", choices=("hud-layout", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("hud-layout", "body-effects", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1567,9 +1588,9 @@ def main():
     base = args.academy.resolve(strict=True)
     if args.step == "thermal" and args.title != "jk2":
         parser.error("thermal requires --title jk2")
-    if args.title != "jk3" and args.step not in ("movement-media", "equipment", "arsenal", "hud-holdables", "disintegration", "thermal", "hit-feedback"):
+    if args.title != "jk3" and args.step not in ("movement-media", "equipment", "arsenal", "hud-holdables", "disintegration", "thermal", "hit-feedback", "body-effects"):
         parser.error(f"--title jk2 does not support {args.step}")
-    members = source_members(base) if args.title == "jk3" and args.step not in ("movement-media", "equipment", "hit-feedback") else {}
+    members = source_members(base) if args.title == "jk3" and args.step not in ("movement-media", "equipment", "hit-feedback", "body-effects") else {}
     maps = PROFILE / "jkx/maps/jk3"
     if not PROFILE.is_dir():
         raise FileNotFoundError(PROFILE)
@@ -1579,7 +1600,7 @@ def main():
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
-                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "sabers", "refresh-script", "hit-feedback") or label in (
+                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "sabers", "refresh-script", "hit-feedback", "body-effects") or label in (
                                                           "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
                                                           "outcast-thermal", "academy-disintegration", "academy-concussion-beam",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
@@ -1589,8 +1610,8 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
-    if args.step == "hit-feedback":
-        publish_hit_feedback(base, run, args.title)
+    if args.step in ("hit-feedback", "body-effects"):
+        publish_hit_feedback(base, run, args.title, args.step)
         return
     if args.step == "thermal":
         publish_thermal(base, run)

@@ -13,11 +13,13 @@ static bool ExportForceLabels( assetSet_t &assets, bool academy, idStrList &owne
 	constexpr int			 count	= sizeof( keys ) / sizeof( keys[ 0 ] );
 	const int				 first	= campaign ? 91200300 : academy ? 91200200 : 90066000;
 	if ( academy ) {
+		static const char *const roles[]	 = { "JEDI_NONJEDI", "YES", "NO" };
 		const char *const languages[] = { "english", "french", "german", "spanish" };
 		for ( const char *language : languages ) {
 			idStr output = "{\n";
 			const idStr file   = va( "strings/%s_jk3_%s.lang", language, campaign ? "selector" : "force" );
-			if ( !ReadAcademyMenuLabels( assets, language, keys, campaign ? 15 : count, first, output ) ) {
+			if ( !ReadAcademyMenuLabels( assets, language, keys, campaign ? 15 : count, first, output ) ||
+				 ( !campaign && !ReadAcademyMenuLabels( assets, language, roles, 3, first + count, output ) ) ) {
 				return false;
 			}
 			output += "}\n";

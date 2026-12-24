@@ -94,6 +94,7 @@ public:
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void ReplayDroidHeadJK3MP( int clientNum ) const;
 	void BatonShockJK3MP( );
+	void DamageShockJK3MP( bool demp, bool missile );
 	void SendDisintegration( const idVec3 &point );
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
@@ -260,8 +261,11 @@ protected:
 		EVENT_DISINTEGRATE,
 		EVENT_VEHICLE_DROID,
 		EVENT_BATON_SHOCK,
-		EVENT_NPC_SHIELD_HIT
+		EVENT_NPC_SHIELD_HIT,
+		EVENT_BODY_POWER
 	};
+
+	void SendBodyPowerJK3MP( int clientNum ) const;
 
 	jkx::shieldShell_t shieldShell;
 	void PresentShield( );

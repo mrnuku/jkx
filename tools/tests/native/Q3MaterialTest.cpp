@@ -664,6 +664,20 @@ int MaterialFixtures( ) {
 				   NULL &&
 			   strstr( reinterpret_cast<const char *>( implicit.bytes.Ptr( ) ), "implicit_speed" ) == NULL,
 		   "speed copy must use the actor diffuse and per-image opacity" );
+	plan.stages[ 0 ].entityTint = true;
+	plan.stages[ 0 ].tintMask	= true;
+	materialFile_t masked;
+	const char	  *splitImages[] = { "textures/test/mask.png", "textures/test/mask.png" };
+	Check( WriteMaterial( emptySource, plan, "textures/test/mask", splitImages, 2, masked, settings, diagnostic ),
+		   "split tint mask failed to write" );
+	masked.bytes.Append( 0 );
+	const char *speed = strstr( reinterpret_cast<const char *>( masked.bytes.Ptr( ) ), "textures/test/mask_speed" );
+	Check(
+		speed && strstr( speed, "alpha parm3\nmap \"textures/test/mask_tint.png\"" ) &&
+			strstr( speed, "blend gl_src_alpha, gl_one\nrgb parm4\nalpha parm3\nmap \"textures/test/mask_fixed.png\"" ),
+		"speed copy used tint mask as opacity or attenuated background twice" );
+	plan.stages[ 0 ].entityTint = false;
+	plan.stages[ 0 ].tintMask	= false;
 	settings.actorImages = false;
 	settings.actorFill = false;
 	plan.sourceShader = 0;

@@ -232,11 +232,11 @@ static idCVar d_rejectFirstInput(
 static bool ArenaSpawnMP( jkx::gameVariant_t variant );
 
 static bool JediVsMercJK3MP( ) {
-	const int all = ( 1 << jkx::forceLoadout_t::Count ) - 1;
-	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.serverInfo.GetBool( "g_jediVmerc" ) &&
-		   ArenaSpawnMP( gameLocal.GameVariant( ) ) && !jkx::SiegeJK3MP( ) && !jkx::HolocronMP( ) &&
-		   !jkx::JediMasterMP( ) && !jkx::HasSetSaberOnly( ArenaWeaponMask( ), true ) &&
-		   ( gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) & all ) != all;
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && ArenaSpawnMP( gameLocal.GameVariant( ) ) &&
+		   !jkx::SiegeJK3MP( ) &&
+		   jkx::JediMercEnabledJK3MP(
+			   gameLocal.serverInfo.GetBool( "g_jediVmerc" ), jkx::HolocronMP( ) || jkx::JediMasterMP( ),
+			   jkx::HasSetSaberOnly( ArenaWeaponMask( ), true ), gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) );
 }
 
 // The HUD also counts free jump. ClientSpawn classifies only purchased ranks.
@@ -513,14 +513,17 @@ static void SubmitSightActorMP( idActor &target, int instance, const renderView_
 // Keep the projections on the local slot so a change of followed player
 // replaces the previous subject list before we draw the next view.
 void jkxMultiplayerPlayer::PresentSightMP( idPlayer &viewPlayer ) {
-	if ( !cg_auraShell.GetBool( ) || !viewPlayer.IsType( jkxMultiplayerPlayer::Type ) || viewPlayer.spectating ||
-		 viewPlayer.health <= 0 ) {
+	if ( !viewPlayer.IsType( jkxMultiplayerPlayer::Type ) || viewPlayer.spectating || viewPlayer.health <= 0 ) {
 		jkx::ClearForceGlows( sightHandles );
 		return;
 	}
 	jkxMultiplayerPlayer &viewer = static_cast<jkxMultiplayerPlayer &>( viewPlayer );
 	const int			  until	 = viewer.ForceGlowStateMP( ).seeingUntil;
-	if ( !until || until < viewer.ForceGlowTimeMP( ) || !viewer.GetRenderView( ) ) {
+	const bool			  sight	 = cg_auraShell.GetBool( ) && until && until >= viewer.ForceGlowTimeMP( );
+	// Outcast's Master silhouette is independent of Sight and its cvar.
+	// Academy retains this block only as a comment.
+	const bool master = GetGameTitle( ) == jkx::GAME_JK2 && jkx::JediMasterMP( );
+	if ( ( !sight && !master ) || !viewer.GetRenderView( ) ) {
 		jkx::ClearForceGlows( sightHandles );
 		return;
 	}
@@ -539,6 +542,25 @@ void jkxMultiplayerPlayer::PresentSightMP( idPlayer &viewPlayer ) {
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *target = gameLocal.GetClientByNum( i );
 		if ( !target || target == &viewer || target->spectating ) {
+			continue;
+		}
+		if ( master && target->IsType( jkxMultiplayerPlayer::Type ) &&
+			 static_cast<jkxMultiplayerPlayer *>( target )->IsJediMasterMP( ) &&
+			 jkx::SightActorMP( target->fl.networkStale, target->GetInstance( ), instance, target->IsHidden( ),
+								target->GetRenderEntity( )->hModel != NULL ) ) {
+			renderEntity_t image;
+			jkx::SightImage( image, target, view, area, view.viewID, true );
+			image.overlayShader = NULL;
+			image.customShader	= declManager->FindMaterial( "jk2/body/master", false );
+			if ( image.customShader ) {
+				image.shaderParms[ SHADERPARM_RED ]	  = 100.f / 255;
+				image.shaderParms[ SHADERPARM_GREEN ] = 100.f / 255;
+				image.shaderParms[ SHADERPARM_BLUE ]  = 1;
+				image.shaderParms[ SHADERPARM_ALPHA ] = 1;
+				jkx::SubmitSight( image, sightHandles, count );
+			}
+		}
+		if ( !sight ) {
 			continue;
 		}
 		const jkx::auraMP_t tint = jkx::SightAuraMP( gameLocal.IsTeamGame( ), siege, target->team == TEAM_MARINE,
@@ -4283,6 +4305,21 @@ bool jkxMultiplayerPlayer::CanBoardJK3MP( const jkxMount &mount ) const {
 		   ( side == 2 && team == TEAM_STROGG );
 }
 
+static void EjectForceRiderJK3MP( jkxMultiplayerPlayer &target, bool grip, int rank, float distance ) {
+	if ( !gameLocal.isServer || !jkx::EjectRiderJK3MP( grip, rank, distance, target.KnockedDown( ) ) ) {
+		return;
+	}
+	const jkxMount *mount = target.CurrentMountJK3MP( );
+	if ( !mount || !mount->OwnsSeatMP( target ) ) {
+		return;
+	}
+	const char *type = mount->spawnArgs.GetString( "veh_type" );
+	if ( !idStr::Icmp( type, "VH_SPEEDER" ) || !idStr::Icmp( type, "VH_ANIMAL" ) ) {
+		// A blocked exit does not cancel the successful cast.
+		target.ExitVehicle( false );
+	}
+}
+
 bool jkxMultiplayerPlayer::RiderSeatJK3MP( ) const {
 	const jkxMount *mount = CurrentMountJK3MP( );
 	if ( !mount || !mount->OwnsSeatMP( *this ) || mount->health <= 0 || FallingToDeath( ) ||
@@ -7893,8 +7930,14 @@ void jkxMultiplayerPlayer::ApplyThrowFromMP( idActor &caster, int rank, bool pul
 	const bool	 siegePull	  = academy && pull && jkx::SiegeJK3MP( );
 	const idVec3 towardCaster = caster.GetPhysics( )->GetOrigin( ) - target.GetPhysics( )->GetOrigin( );
 	const float	 yaw	 = siegePull ? idMath::AngleNormalize180( towardCaster.ToYaw( ) - target.viewAngles.yaw ) : 0;
-	const int defense = jkx::ThrowDefense( target.ForceRank( pull ? "force_pull_level" : "force_push_level" ),
-										   target.usercmd.forwardmove || target.usercmd.rightmove );
+	int			 defense	  = jkx::ThrowDefense( target.ForceRank( pull ? "force_pull_level" : "force_push_level" ),
+												   target.usercmd.forwardmove || target.usercmd.rightmove );
+	if ( academy && g_debugMelee.GetBool( ) && target.StuckToWall( ) ) {
+		// G_LetGoOfWall ends the rebound without applying its normal launch.
+		target.predicted.jumpMove	  = jkx::jumpMove_t::None;
+		target.predicted.jumpLegsOnly = false;
+		defense						  = 0;
+	}
 	const bool	 ready	 = defense && target.CanThrow( pull, true ) &&
 						   jkx::CanCounterThrowMP( academy, target.GetPhysics( )->HasGroundContacts( ),
 												   NetworkChargeStart( target.weapon ) >= 0, siegePull, pull, yaw );
@@ -7911,11 +7954,15 @@ void jkxMultiplayerPlayer::ApplyThrowFromMP( idActor &caster, int rank, bool pul
 		direction.Normalize( );
 		target.TossClientWeapon( direction * 500.0f );
 	}
-	const bool knockdown = academy ? jkx::ThrowKnockdownJK3MP( rank, defense, distance, target.IsInVehicle( ) )
-								   : jkx::ThrowKnockdown( rank, defense, distance );
+	const bool knockdown =
+		academy ? jkx::ThrowKnockdownJK3MP( rank, defense, distance, target.IsInVehicle( ) || target.OperatingGun( ) )
+				: jkx::ThrowKnockdown( rank, defense, distance );
 	if ( knockdown && ( !jkx::KnockedDown( target.predicted.hand ) || target.predicted.handUntil <= gameLocal.time ) ) {
 		target.predicted.hand			= jkx::handExtend_t::QuickKnockdown;
 		target.predicted.handUntil		= gameLocal.time + ( academy ? 700 : 1100 );
+	}
+	if ( academy && target.IsInVehicle( ) ) {
+		EjectForceRiderJK3MP( target, false, rank, distance );
 	}
 	if ( player && player->predicted.grippedUntil > gameLocal.time && target.predicted.gripUntil &&
 		 target.predicted.gripTarget == gameLocal.GetSpawnId( player ) &&
@@ -7999,10 +8046,15 @@ bool jkxMultiplayerPlayer::AffectedByPowerMP( const jkx::forceUseMP_t &use, int 
 }
 
 bool jkxMultiplayerPlayer::CanStartForcePower( int power ) const {
-	const bool saber = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && weapon &&
-					   weapon->IsType( jkxWeaponSaber::Type ) && spawnArgs.GetBool( "saber_active", "1" ) &&
-					   *spawnArgs.GetString( "sab_primary" );
-	if ( !ForceUse( ).CanStart( power, saber && gameLocal.serverInfo.GetBool( "g_saberRestrictForce" ) ) ) {
+	const bool	  academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const idDict *primary = academy && *spawnArgs.GetString( "sab_primary" )
+								? jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) )
+								: NULL;
+	const bool	  saber	  = primary && jkx::RestrictHiltJK3MP( weapon && weapon->IsType( jkxWeaponSaber::Type ),
+															   spawnArgs.GetBool( "saber_active", "1" ),
+															   PartialSaberJK3MP( spawnArgs, primary ) );
+	if ( !ForceUse( ).CanStart( power, saber && gameLocal.serverInfo.GetBool( "g_saberRestrictForce" ),
+								academy && gameLocal.serverInfo.GetBool( "g_debugMelee" ) && StuckToWall( ) ) ) {
 		return false;
 	}
 	if ( !saber ) {
@@ -8015,8 +8067,7 @@ bool jkxMultiplayerPlayer::CanStartForcePower( int power ) const {
 		"FP_GRIP",		 "FP_LIGHTNING",  "FP_RAGE",  "FP_PROTECT",		  "FP_ABSORB",		  "FP_TEAM_HEAL",
 		"FP_TEAM_FORCE", "FP_DRAIN",	  "FP_SEE",	  "FP_SABER_OFFENSE", "FP_SABER_DEFENSE", "FP_SABERTHROW" };
 	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == jkx::forceLoadout_t::Count );
-	return power >= 0 && power < jkx::forceLoadout_t::Count &&
-		   !jkx::SaberRestrictsPower( jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) ), names[ power ] ) &&
+	return power >= 0 && power < jkx::forceLoadout_t::Count && !jkx::SaberRestrictsPower( primary, names[ power ] ) &&
 		   !jkx::SaberRestrictsPower( jkx::SaberDefinition( spawnArgs.GetString( "sab_secondary" ) ), names[ power ] );
 }
 
@@ -8090,12 +8141,13 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 				// Direct organic targets consume the gesture before the area scan.
 				// The server owns the NPC team and resolves charm or confusion.
 				idEntity *hit = gameLocal.entities[ aimed ];
-				if ( !solid && gameLocal.isServer && hit && hit->IsType( jkxNPC::Type ) &&
-					 hit->GetInstance( ) == GetInstance( ) ) {
+				const bool npc	   = hit && hit->IsType( jkxNPC::Type ) && hit->GetInstance( ) == GetInstance( );
+				const bool noForce = npc && hit->spawnArgs.GetBool( "no_force" );
+				if ( !solid && gameLocal.isServer && npc && !noForce ) {
 					npcCost = static_cast<jkxNPC *>( hit )->MindTrickJK3MP( *this, rank );
 				}
-				aim =
-					npcCost >= 0 ? jkx::trickAim_t::NPC : jkx::TrickAimMP( academy, rank, true, solid, trace.fraction );
+				aim = npcCost >= 0 ? jkx::trickAim_t::NPC
+								   : jkx::TrickAimMP( academy, rank, true, solid, trace.fraction, noForce );
 				if ( aim == jkx::trickAim_t::Diversion && gameLocal.isServer ) {
 					jkx::AddAlertEventJK3MP( *this, trace.endpos, 512, jkx::alertLevel_t::SUSPICIOUS,
 											 jkx::alertType_t::SOUND, true );
@@ -8280,6 +8332,9 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 		if ( victim->predicted.grippedUntil >= now || !ForcePowerUsableOn( *victim, jkx::forceLoadout_t::Grip ) ||
 			 GripTeammateBlocked( *this, *victim ) ) {
 			return;
+		}
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && victim->IsInVehicle( ) ) {
+			EjectForceRiderJK3MP( *victim, true, rank, 0.0f );
 		}
 		predicted.gripTarget	 = gameLocal.GetSpawnId( victim );
 		jkx::BotForceSoundMP( entityNumber );

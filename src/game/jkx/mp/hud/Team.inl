@@ -48,14 +48,13 @@ static void TeamPowerupsMP( const idPlayer &actor, bool academy, float x, float 
 		return;
 	}
 	const jkxMultiplayerPlayer &arena	= static_cast<const jkxMultiplayerPlayer &>( actor );
-	static const char *const	icons[] = { "rflag", "bflag", "jlight", "dklight", "fboon", "ysamari" };
-	for ( int i = 0; i < 6; i++ ) {
-		if ( i < 2 ? !arena.PowerUpActive( i ? POWERUP_CTF_STROGGFLAG : POWERUP_CTF_MARINEFLAG )
-				   : !jkx::TimedPowerupActiveMP( gameLocal.time, arena.TimedPowerupEndMP( i - 2 ) ) ) {
+	const jkx::powerupIconsMP_t items( arena );
+	for ( int i = 0; i < jkx::powerIcons::pickupCount; i++ ) {
+		if ( !( items.mask & ( 1 << i ) ) ) {
 			continue;
 		}
-		const idMaterial *icon =
-			declManager->FindMaterial( va( "%s/classic/mpi_%s", academy ? "jk3" : "jk2", icons[ i ] ), false );
+		const idMaterial *icon = declManager->FindMaterial(
+			va( "%s/classic/mpi_%s", academy ? "jk3" : "jk2", jkx::powerIcons::pickups[ i ] ), false );
 		if ( icon ) {
 			renderSystem->DrawStretchPic( x, y, width, height, 0, 0, 1, 1, icon );
 			x -= width;

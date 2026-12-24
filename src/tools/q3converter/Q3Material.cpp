@@ -2423,7 +2423,21 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 				out.Text( "_speed\n{\ntranslucent\nnoShadows\n{\nblend blend\n" );
 				out.Text( stage.entityTint ? "red parm0\ngreen parm1\nblue parm2\n" : "rgb parm4\n" );
 				out.Text( "alpha parm3\nmap \"" );
-				out.Text( resolvedImages[ image ] );
+				if ( stage.tintMask ) {
+					// The source alpha selects fixed RGB, not transparency. Fade
+					// both layers but attenuate the background only once.
+					const char *base	  = resolvedImages[ image ];
+					const char *extension = strrchr( base, '.' );
+					if ( !extension || idStr::Icmp( extension, ".png" ) ) {
+						return false;
+					}
+					out.Bytes( base, extension - base );
+					out.Text( "_tint.png\"\n}\n{\nblend gl_src_alpha, gl_one\nrgb parm4\nalpha parm3\nmap \"" );
+					out.Bytes( base, extension - base );
+					out.Text( "_fixed.png" );
+				} else {
+					out.Text( resolvedImages[ image ] );
+				}
 				out.Text( "\"\n}\n}\n" );
 				break;
 			}

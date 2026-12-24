@@ -6,6 +6,8 @@ class jkxSpeedTrail {
 		int			   time	  = 0;
 		idVec3		   origin;
 		idMat3		   axis;
+		idVec3		   tint;
+		idBounds	   bounds;
 		idRenderModel *model = NULL;
 	};
 
@@ -17,6 +19,7 @@ class jkxSpeedTrail {
 	int					 lastImage = -1;
 	int					 previous  = 0;
 	idVec3				 history[ 2 ];
+	bool				 useTint = false;
 
 	static void Release( image_t &image ) {
 		if ( image.handle >= 0 ) {
@@ -28,6 +31,11 @@ class jkxSpeedTrail {
 	void Capture( image_t &image, const renderEntity_t &body ) {
 		Release( image );
 		image.origin = body.origin;
+		image.bounds = body.bounds;
+		image.tint.Set( body.shaderParms[ 0 ], body.shaderParms[ 1 ], body.shaderParms[ 2 ] );
+		if ( !useTint || image.tint == vec3_origin ) {
+			image.tint.Set( 1, 1, 1 );
+		}
 		image.axis	 = body.axis;
 		image.time	 = gameLocal.time;
 		if ( !image.model ) {
@@ -75,12 +83,12 @@ class jkxSpeedTrail {
 		ghost.axis					  = image.axis;
 		ghost.noShadow				  = true;
 		ghost.suppressSurfaceInViewID = body.suppressSurfaceInViewID;
-		ghost.bounds				  = body.bounds;
+		ghost.bounds				  = image.bounds;
 		for ( int i = 0; i < 3; ++i ) {
-			ghost.shaderParms[ i ] = body.shaderParms[ i ] * fade;
+			ghost.shaderParms[ i ] = jkx::SpeedChannel( image.tint[ i ], fade );
 		}
-		ghost.shaderParms[ SHADERPARM_ALPHA ] = alpha * fade / 255.0f;
-		ghost.shaderParms[ 4 ]				  = fade;
+		ghost.shaderParms[ SHADERPARM_ALPHA ] = int( alpha * fade ) / 255.0f;
+		ghost.shaderParms[ 4 ]				  = jkx::SpeedChannel( 1, fade );
 		if ( image.handle < 0 ) {
 			image.handle = gameRenderWorld->AddEntityDef( &ghost );
 		} else {
@@ -111,6 +119,7 @@ public:
 		frame  = gameLocal.framenum;
 		source = body.hModel;
 		skin   = body.customSkin;
+		useTint = gameLocal.isMultiplayer || actor.GetGameTitle( ) == jkx::GAME_JK3;
 		if ( emit ) {
 			pose = body.hModel->InstantiateDynamicModel( &body, NULL, pose );
 			if ( !pose ) {
@@ -155,7 +164,7 @@ public:
 			previous	 = Min( previous + 1, 2 );
 			return true;
 		}
-		// Academy SP freezes each pose for 75 ms, including the leap start
+		// Both campaigns freeze each pose for 75 ms. Academy includes the leap start
 		// and attack but not the landing. Let existing images finish fading.
 		bool alive = false;
 		for ( int i = 0; i < images.Num( ); ++i ) {
@@ -187,9 +196,8 @@ void idActor::ClearSpeedTrail( ) {
 
 void idActor::PresentSpeedTrail( ) {
 	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
-	if ( !viewer ||
-		 ( GetGameTitle( ) != jkx::GAME_JK3 && !( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) ) ||
-		 health <= 0 || IsHidden( ) || disintegration || fl.networkStale || viewer->GetInstance( ) != GetInstance( ) ||
+	if ( !viewer || ( GetGameTitle( ) != jkx::GAME_JK3 && GetGameTitle( ) != jkx::GAME_JK2 ) || health <= 0 ||
+		 IsHidden( ) || disintegration || fl.networkStale || viewer->GetInstance( ) != GetInstance( ) ||
 		 modelDefHandle < 0 || !cvarSystem->GetCVarBool( "cg_speedTrail" ) ) {
 		if ( speedTrail ) {
 			ClearSpeedTrail( );
@@ -211,7 +219,8 @@ void idActor::PresentSpeedTrail( ) {
 		gameLocal.isMultiplayer ? NULL : GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	const bool leap = pose && ( !idStr::Icmp( pose, "BOTH_FORCELONGLEAP_START" ) ||
 								!idStr::Icmp( pose, "BOTH_FORCELONGLEAP_ATTACK" ) );
-	const bool emit = jkx::SpeedImage( gameLocal.isMultiplayer, active, leap, concealed, first );
+	const bool emit =
+		jkx::SpeedImage( GetGameTitle( ) == jkx::GAME_JK3, gameLocal.isMultiplayer, active, leap, concealed, first );
 	if ( !speedTrail && emit ) {
 		speedTrail = new jkxSpeedTrail;
 	}

@@ -3,7 +3,18 @@
 
 namespace jkx {
 
+struct forceRefraction_t {
+	int	   start = -1;
+	idVec3 origin;
+};
+
 struct forceGlowSource_t {
+	forceRefraction_t *refraction  = NULL;
+	bool			   pull		   = false;
+	int				   protect	   = 0;
+	int				   absorb	   = 0;
+	bool			   rage		   = false;
+	bool			   drain	   = false;
 	castGlow_t hand		   = castGlow_t::None;
 	castGlow_t head		   = castGlow_t::None;
 	bool	   body		   = false;
@@ -21,6 +32,10 @@ struct forcePuff_t {
 	int		   viewID;
 	float	   scale;
 	int		   sides;
+	int		   flareLife	 = 0;
+	float	   flareGravity	 = 0;
+	float	   flareRotation = 0;
+	float	   flareSpin	 = 0;
 };
 
 } // namespace jkx

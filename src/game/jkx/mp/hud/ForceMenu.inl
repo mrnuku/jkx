@@ -69,55 +69,70 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	ForcePanelMP( 0, 0, 640, 480, idVec4( 0, 0, 0, .56f ) );
 	ForcePanelMP( left, 24, 552 * unit, 432, idVec4( .01f, .025f, .055f, .95f ) );
 	ForcePanelMP( left, 24, 552 * unit, 2, blue );
-	Text( ForceLabelMP( academy, 25 ), 320, 49, 480 * unit, gold, 1.55f );
-	Text( va( "%s %d", ForceLabelMP( academy, 18 ), menu->rank ), 320 - 136 * unit, 78, 238 * unit, blue );
-	Text( va( "%s %d", ForceLabelMP( academy, 20 ), menu->Remaining( ) ), 320 + 136 * unit, 78, 238 * unit, blue );
-	for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
-		const float x		 = left + ( 10 + ( i / 9 ) * 270 ) * unit;
-		const int	row		 = i % 9;
-		const float y		 = 110 + row * 31;
-		const bool	selected = i == menu->selected;
-		const bool	decrease = menu->CanAdjust( i, -1 );
-		const bool	increase = menu->CanAdjust( i, 1 );
+	if ( menu->chooseJedi ) {
+		Text( ForceLabelMP( academy, 25 ), 320 - 135 * unit, 49, 252 * unit, gold, 1.3f );
+		const bool selected = menu->selected == jkx::forceMenu_t::Jedi;
 		if ( selected ) {
-			ForcePanelMP( x, y - 14, 262 * unit, 28, focus );
-			ForcePanelMP( x, y - 14, 3 * unit, 28, gold );
-		} else if ( row % 2 == 0 ) {
-			ForcePanelMP( x, y - 14, 262 * unit, 28, idVec4( .22f, .43f, .58f, .13f ) );
+			ForcePanelMP( 320 + 4 * unit, 35, 262 * unit, 28, focus );
 		}
-		Text( ForceLabelMP( academy, i ), x + 140 * unit, y, 132 * unit,
-			  selected					 ? gold
-			  : ( decrease || increase ) ? colorWhite
-										 : muted,
-			  1, true );
-		const float width = academy ? 80 : 56;
-		DrawForceStarsMP( *menu, i, x + ( 201 - width * .5f ) * unit, y - ( academy ? 18 : 14 ), unit );
-		if ( selected && decrease ) {
-			Text( "<", x + 151 * unit, y, 12 * unit, gold );
-		}
-		if ( selected && increase ) {
-			Text( ">", x + 251 * unit, y, 12 * unit, gold );
-		}
+		const idStr label = ForceLabelMP( academy, 26 );
+		const idStr value = ForceLabelMP( academy, menu->jedi ? 27 : 28 );
+		Text( va( "%s < %s >", label.c_str( ), value.c_str( ) ), 320 + 135 * unit, 49, 258 * unit,
+			  selected ? gold : blue );
+	} else {
+		Text( ForceLabelMP( academy, 25 ), 320, 49, 480 * unit, gold, 1.55f );
 	}
-	const bool side = menu->selected == jkx::forceMenu_t::Side;
-	const float sideX = menu->presetCount ? 320 - 135 * unit : 320;
-	const float sideY = menu->presetCount ? 389 : 384;
-	if ( side ) {
-		ForcePanelMP( sideX - 131 * unit, sideY - 14, 262 * unit, 28, focus );
-	}
-	const idStr label	  = ForceLabelMP( academy, 19 );
-	const idStr alignment = ForceLabelMP( academy, menu->powers.side == 1 ? 23 : 24 );
-	Text( va( side && menu->CanChangeSide( ) ? "%s < %s >" : "%s %s", label.c_str( ), alignment.c_str( ) ), sideX,
-		  sideY, 258 * unit,
-		  side					   ? gold
-		  : menu->CanChangeSide( ) ? blue
-								   : muted );
-	if ( menu->presetCount ) {
-		const bool selected = menu->selected == jkx::forceMenu_t::Preset;
-		if ( selected ) {
-			ForcePanelMP( 320 + 4 * unit, 375, 262 * unit, 28, focus );
+	if ( menu->jedi ) {
+		Text( va( "%s %d", ForceLabelMP( academy, 18 ), menu->rank ), 320 - 136 * unit, 78, 238 * unit, blue );
+		Text( va( "%s %d", ForceLabelMP( academy, 20 ), menu->Remaining( ) ), 320 + 136 * unit, 78, 238 * unit, blue );
+		for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
+			const float x		 = left + ( 10 + ( i / 9 ) * 270 ) * unit;
+			const int	row		 = i % 9;
+			const float y		 = 110 + row * 31;
+			const bool	selected = i == menu->selected;
+			const bool	decrease = menu->CanAdjust( i, -1 );
+			const bool	increase = menu->CanAdjust( i, 1 );
+			if ( selected ) {
+				ForcePanelMP( x, y - 14, 262 * unit, 28, focus );
+				ForcePanelMP( x, y - 14, 3 * unit, 28, gold );
+			} else if ( row % 2 == 0 ) {
+				ForcePanelMP( x, y - 14, 262 * unit, 28, idVec4( .22f, .43f, .58f, .13f ) );
+			}
+			Text( ForceLabelMP( academy, i ), x + 140 * unit, y, 132 * unit,
+				  selected					 ? gold
+				  : ( decrease || increase ) ? colorWhite
+											 : muted,
+				  1, true );
+			const float width = academy ? 80 : 56;
+			DrawForceStarsMP( *menu, i, x + ( 201 - width * .5f ) * unit, y - ( academy ? 18 : 14 ), unit );
+			if ( selected && decrease ) {
+				Text( "<", x + 151 * unit, y, 12 * unit, gold );
+			}
+			if ( selected && increase ) {
+				Text( ">", x + 251 * unit, y, 12 * unit, gold );
+			}
 		}
-		Text( va( "< %s >", jkx::ForcePresetNameMP( ) ), 320 + 135 * unit, 389, 258 * unit, selected ? gold : blue );
+		const bool	side  = menu->selected == jkx::forceMenu_t::Side;
+		const float sideX = menu->presetCount ? 320 - 135 * unit : 320;
+		const float sideY = menu->presetCount ? 389 : 384;
+		if ( side ) {
+			ForcePanelMP( sideX - 131 * unit, sideY - 14, 262 * unit, 28, focus );
+		}
+		const idStr label	  = ForceLabelMP( academy, 19 );
+		const idStr alignment = ForceLabelMP( academy, menu->powers.side == 1 ? 23 : 24 );
+		Text( va( side && menu->CanChangeSide( ) ? "%s < %s >" : "%s %s", label.c_str( ), alignment.c_str( ) ), sideX,
+			  sideY, 258 * unit,
+			  side					   ? gold
+			  : menu->CanChangeSide( ) ? blue
+									   : muted );
+		if ( menu->presetCount ) {
+			const bool selected = menu->selected == jkx::forceMenu_t::Preset;
+			if ( selected ) {
+				ForcePanelMP( 320 + 4 * unit, 375, 262 * unit, 28, focus );
+			}
+			Text( va( "< %s >", jkx::ForcePresetNameMP( ) ), 320 + 135 * unit, 389, 258 * unit,
+				  selected ? gold : blue );
+		}
 	}
 	for ( int i = 0; i < 2; ++i ) {
 		const bool	selected = menu->selected == jkx::forceMenu_t::Commit + i;

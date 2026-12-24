@@ -1,6 +1,7 @@
 #pragma once
 #include "../../ai/AI_Manager.h"
 #include "../force/Powers.h"
+#include "../jk3mp/Refraction.h"
 #include "../ai/ActorFeedback.h"
 #include "DeployedCharge.h"
 #include "ThermalProjectile.h"
@@ -52,8 +53,37 @@ inline void EmitForceGlow( idList<forcePuff_t> &puffs, const idVec3 &origin, cas
 	puffs.Append( { origin, view.viewaxis[ 1 ], gameLocal.time, glow, viewID, scale, 3 } );
 }
 
+inline void SubmitSight( const renderEntity_t &image, idList<qhandle_t> &handles, int &slot );
+
+inline void EmitInvincibilityJK2SP( idActor &actor, idList<forcePuff_t> &puffs ) {
+	// FxScheduler draws independent ellipsoid radii for each point, not
+	// a single shell scaled once per burst. Keep these draws out of gameplay.
+	idRandom	 random( gameLocal.framenum ^ ( actor.entityNumber << 8 ) ^ 0x5ca78 );
+	const idVec3 center = actor.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 + 5 );
+	for ( int i = 0; i < 10 && puffs.Num( ) < 1024; ++i ) {
+		const float azimuth = random.RandomFloat( ) * idMath::TWO_PI;
+		const float polar	= random.RandomFloat( ) * idMath::PI;
+		const float radius	= ( 32 + 6 * random.RandomFloat( ) ) * idMath::Sin( polar );
+		const float height	= ( 50 + 6 * random.RandomFloat( ) ) * idMath::Cos( polar );
+		forcePuff_t point	= { };
+		point.origin = center + idVec3( radius * idMath::Sin( azimuth ), radius * idMath::Cos( azimuth ), height );
+		point.left.Zero( );
+		point.start			= gameLocal.time;
+		point.scale			= 3 + random.RandomFloat( );
+		point.flareLife		= 300 + random.RandomInt( 101 );
+		point.flareGravity	= 10 + 90 * random.RandomFloat( );
+		point.flareRotation = 88 + 4 * random.RandomFloat( );
+		point.flareSpin		= 4 * random.CRandomFloat( );
+		puffs.Append( point );
+	}
+}
+
 inline void DrawForceGlows( idActor &actor, idList<forcePuff_t> &puffs, idList<qhandle_t> &handles, int &slot,
 							const renderView_t &view ) {
+	if ( !gameLocal.isMultiplayer && actor.GetGameTitle( ) == GAME_JK2 &&
+		 actor.spawnArgs.GetBool( "force_invincible" ) ) {
+		EmitInvincibilityJK2SP( actor, puffs );
+	}
 	if ( !puffs.Num( ) ) {
 		return;
 	}
@@ -67,7 +97,31 @@ inline void DrawForceGlows( idActor &actor, idList<forcePuff_t> &puffs, idList<q
 	for ( int i = 0; i < puffs.Num( ); ++i ) {
 		forcePuff_t &puff = puffs[ i ];
 		const int	 age  = gameLocal.time - puff.start;
-		const float	 life = ForcePuffLife( age );
+		if ( puff.flareLife ) {
+			const float fraction = static_cast<float>( age ) / puff.flareLife;
+			const float tint	 = InvincibleTintJK2SP( fraction );
+			if ( tint > 0 ) {
+				renderEntity_t flare = { };
+				flare.hModel		 = sprite.hModel;
+				flare.bounds		 = sprite.bounds;
+				flare.entityNum		 = actor.entityNumber;
+				flare.noShadow		 = true;
+				flare.customShader	 = declManager->FindMaterial( "jk2/body/whiteFlareMult" );
+				flare.origin		 = puff.origin;
+				const float seconds	 = age * 0.001f;
+				flare.origin.z += 0.5f * puff.flareGravity * seconds * seconds;
+				flare.axis =
+					idAngles( 0, 0, puff.flareRotation + age * 0.01f * puff.flareSpin ).ToMat3( ) * view.viewaxis;
+				flare.shaderParms[ 0 ] = flare.shaderParms[ 1 ] = flare.shaderParms[ 2 ] = tint;
+				flare.shaderParms[ 3 ]													 = 1;
+				flare.shaderParms[ SHADERPARM_SPRITE_WIDTH ]							 = 2 * puff.scale * fraction;
+				flare.shaderParms[ SHADERPARM_SPRITE_HEIGHT ]							 = 2 * puff.scale * fraction;
+				SubmitSight( flare, handles, slot );
+				puffs[ kept++ ] = puff;
+			}
+			continue;
+		}
+		const float life = ForcePuffLife( age );
 		if ( !life ) {
 			continue;
 		}
@@ -276,6 +330,61 @@ inline void DrawSightHealthJK3SP( idPlayer &viewer, const renderView_t *view, bo
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
+inline void SubmitPowerBody( idActor &actor, idList<qhandle_t> &handles, int &count, const char *shader, float red,
+							 float green, float blue, float alpha ) {
+	const char		 *title	   = actor.GetGameTitle( ) == GAME_JK3 ? "jk3" : "jk2";
+	const idMaterial *material = declManager->FindMaterial( va( "%s/body/%s", title, shader ), false );
+	if ( !material ) {
+		return;
+	}
+	// A second submission preserves the normal skin, view suppression and
+	// any simultaneous overlay (notably shock). Never re-enter the actor callback.
+	renderEntity_t image				  = *actor.GetRenderEntity( );
+	image.customShader					  = material;
+	image.overlayShader					  = NULL;
+	image.callback						  = NULL;
+	image.callbackData					  = NULL;
+	image.noShadow						  = true;
+	image.noDynamicInteractions			  = true;
+	image.shaderParms[ SHADERPARM_RED ]	  = red;
+	image.shaderParms[ SHADERPARM_GREEN ] = green;
+	image.shaderParms[ SHADERPARM_BLUE ]  = blue;
+	image.shaderParms[ SHADERPARM_ALPHA ] = alpha;
+	SubmitSight( image, handles, count );
+}
+
+inline void PresentPowerBody( idActor &actor, const forceGlowSource_t &source, bool firstPerson,
+							  idList<qhandle_t> &handles, int &count ) {
+	if ( actor.health <= 0 || !actor.GetRenderEntity( )->hModel || actor.fl.networkStale ||
+		 actor.GetInstance( ) != gameLocal.GetLocalPlayer( )->GetInstance( ) ) {
+		return;
+	}
+	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
+	idRandom   flicker( gameLocal.framenum ^ ( actor.entityNumber << 8 ) );
+	if ( source.rage && !firstPerson ) {
+		SubmitPowerBody( actor, handles, count, flicker.RandomInt( 2 ) ? "electric" : "electric2", 1, 0, 0, 1 );
+	}
+	if ( gameLocal.isMultiplayer ) {
+		// Academy uses its own dimmer Protect pass. Absorb remains independent.
+		if ( source.protect ) {
+			SubmitPowerBody( actor, handles, count, academy ? "protect" : "shield", 0, academy ? 128.f / 255 : 1, 0,
+							 254.f / 255 );
+		}
+		if ( source.absorb ) {
+			SubmitPowerBody( actor, handles, count, "shield", 0, 0, 1, 254.f / 255 );
+		}
+	} else if ( source.protect || source.absorb ) {
+		// Academy combines both defenses into one cyan pass, using the
+		// stronger shell when either active power is above rank one.
+		const bool strong = StrongShellJK3SP( source.protect, source.absorb );
+		SubmitPowerBody( actor, handles, count, strong ? "protect" : "shield", 0, source.protect ? 1 : 0,
+						 source.absorb ? 1 : 0, 254.f / 255 );
+	}
+	if ( source.drain && !firstPerson ) {
+		SubmitPowerBody( actor, handles, count, flicker.RandomInt( 2 ) ? "electric" : "electric2", 1, 0, 0, 1 );
+	}
+}
+
 inline forceGlowSource_t CampaignForceGlow( idActor &actor ) {
 	const int			  now	  = gameLocal.time;
 	const bool			  thrown  = actor.spawnArgs.GetInt( "forcePushTime" ) > now;
@@ -293,6 +402,10 @@ inline forceGlowSource_t CampaignForceGlow( idActor &actor ) {
 	const bool		  academy  = actor.GetGameTitle( ) == jkx::GAME_JK3;
 	forceGlowSource_t source;
 	source.sight = sight;
+	source.rage	   = ActiveRank( actor, campaignPower_t::Rage ) != 0;
+	source.protect = ActiveRank( actor, campaignPower_t::Protect );
+	source.absorb  = ActiveRank( actor, campaignPower_t::Absorb );
+	source.drain   = academy && ( drained || draining );
 	source.hand	 = HandGlowSP( academy, pushing, gripping, draining );
 	source.body	 = thrown;
 	if ( gripped || drained ) {
@@ -301,24 +414,78 @@ inline forceGlowSource_t CampaignForceGlow( idActor &actor ) {
 	return source;
 }
 
+inline void DrawForceRefractionJK3MP( idActor &actor, const idVec3 &hand, const renderView_t &view,
+									  const forceGlowSource_t &source, idList<qhandle_t> &handles, int &slot ) {
+	forceRefraction_t &state = *source.refraction;
+	if ( state.start < 0 || state.start > gameLocal.time ) {
+		state.start = gameLocal.time;
+	}
+	const int age = gameLocal.time - state.start;
+	// Follow the casting hand briefly, then leave the wave where it was.
+	if ( age < 200 ) {
+		state.origin = hand;
+	}
+	renderEntity_t wave = { };
+	wave.origin			= state.origin;
+	const idVec3 offset = wave.origin - view.vieworg;
+	if ( !RefractionCropJK3MP( wave, view, RepeaterCaptureJK3MP( true, true, offset.Length( ) ) ) ) {
+		return;
+	}
+	wave.hModel		  = renderModelManager->CheckModel( "models/jk3/repeater_orb.lwo" );
+	wave.customShader = declManager->FindMaterial( "jk3/force/refraction", false );
+	if ( !wave.hModel || !wave.customShader ) {
+		return;
+	}
+	wave.entityNum	  = actor.entityNumber;
+	wave.noShadow	  = true;
+	wave.noSelfShadow = true;
+	idAngles angles	  = offset.ToAngles( );
+	angles.roll += 180;
+	// The repeater conversion pre-scales testboom.md3 by (0.5, 0.5, -0.5).
+	wave.axis = angles.ToMat3( ) * ( 2 * ForceRefractionScaleJK3MP( age, source.pull ) );
+	wave.axis[ 2 ] *= -1;
+	wave.bounds							 = wave.hModel->Bounds( &wave );
+	wave.shaderParms[ SHADERPARM_ALPHA ] = ForceRefractionAlphaJK3MP( age ) / 255.0f;
+	wave.shaderParms[ 8 ]				 = -age / 24000.0f;
+	if ( slot == handles.Num( ) ) {
+		handles.Append( gameRenderWorld->AddEntityDef( &wave ) );
+	} else {
+		gameRenderWorld->UpdateEntityDef( handles[ slot ], &wave );
+	}
+	++slot;
+}
+
 inline void PresentForceGlow( idActor &actor, idList<qhandle_t> &handles, idList<forcePuff_t> &puffs,
 							  const forceGlowSource_t &source ) {
 	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
 	renderView_t	   *view   = viewer ? viewer->GetRenderView( ) : NULL;
-	if ( !view || actor.IsHidden( ) || gameLocal.inCinematic || g_perfTest_weaponNoFX.GetBool( ) ) {
+	const bool visible = view && !actor.IsHidden( ) && !gameLocal.inCinematic && !g_perfTest_weaponNoFX.GetBool( );
+	const bool refract = source.refraction && visible && actor.health > 0 && source.hand == castGlow_t::Push &&
+						 cvarSystem->GetCVarBool( "cg_renderToTextureFX" );
+	if ( source.refraction && !refract ) {
+		source.refraction->start = -1;
+	}
+	if ( !visible ) {
 		puffs.Clear( );
 		ClearForceGlows( handles );
 		return;
 	}
 	const bool firstPerson = FirstPersonForceView( actor );
 	int		   count	   = 0;
+	if ( source.rage || source.protect || source.absorb || source.drain ) {
+		PresentPowerBody( actor, source, firstPerson, handles, count );
+	}
 	if ( source.sight ) {
 		PresentSight( actor, *view, source.sight, handles, count );
 	}
 	if ( actor.health > 0 && source.hand != castGlow_t::None ) {
 		idVec3 point;
 		if ( ForceHandOrigin( actor, point ) ) {
-			EmitForceGlow( puffs, point, source.hand, *view, firstPerson ? actor.entityNumber + 1 : 0 );
+			if ( refract ) {
+				DrawForceRefractionJK3MP( actor, point, *view, source, handles, count );
+			} else {
+				EmitForceGlow( puffs, point, source.hand, *view, firstPerson ? actor.entityNumber + 1 : 0 );
+			}
 			if ( source.hand == castGlow_t::Grip ) {
 				// Both MP CG_Player paths call CG_ForceGripEffect twice.
 				EmitForceGlow( puffs, point, source.hand, *view );

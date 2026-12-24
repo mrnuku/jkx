@@ -21,3 +21,9 @@ static_assert( jkx::missileSpeedMP_t{ 400, 2000, 1350 }.Matches( 400, 2000 ) );
 static_assert( jkx::missileSpeedMP_t{ 400, 2000, 1350 }.Matches( 400, 2300 ) );
 static_assert( !jkx::missileSpeedMP_t{ 400, 2000, 1350 }.Matches( 400, 1999 ) );
 static_assert( !jkx::missileSpeedMP_t{ 400, 2000, 1350 }.Matches( 4496, 2300 ) );
+
+static_assert( jkx::EjectRiderJK3MP( true, 1, 200, true ) );
+static_assert( jkx::EjectRiderJK3MP( false, 3, 128, false ) );
+static_assert( !jkx::EjectRiderJK3MP( false, 3, 128.1f, false ) );
+static_assert( !jkx::EjectRiderJK3MP( false, 2, 1, false ) );
+static_assert( !jkx::EjectRiderJK3MP( false, 3, 64, true ) );

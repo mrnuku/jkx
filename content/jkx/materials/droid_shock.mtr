@@ -1,5 +1,5 @@
 // Outcast gfx/misc/electric and gfx/misc/fullbodyelectric2 share lightning3.
-table droidShockFade { clamp { 0, 1 } }
+// parm11 is the quantized RGB intensity of this frame.
 
 jk2/electric
 {
@@ -8,7 +8,7 @@ jk2/electric
 	twoSided
 	{
 		blend add
-		rgb droidShockFade[ ( parm11 - time ) * 2 ]
+		rgb parm11
 		map textures/jk2/force_lightning.jpg
 		scroll time * 0.5, time
 		scale 3, 4.5
@@ -22,7 +22,7 @@ jk2/fullbodyelectric2
 	twoSided
 	{
 		blend add
-		rgb droidShockFade[ ( parm11 - time ) * 2 ]
+		rgb parm11
 		map textures/jk2/force_lightning.jpg
 		scroll time * 0.5, time
 		scale -2, -3.5

@@ -161,6 +161,7 @@ bool jkxNPC::JediPowerStartJK3MP( const char *power ) {
 			return false;
 		}
 		jkx::JediEnhancementJK3MP( spawnArgs, jediEnhancementJK3MP );
+		SendBodyPowerJK3MP( -1 );
 	} else {
 		idEntity *target = GetEnemy( );
 		if ( !target || !ValidEnemyJK3MP( *target, true ) || !target->IsType( idActor::Type ) ||
@@ -314,6 +315,9 @@ void jkxNPC::JediPowerUpdateJK3MP( ) {
 															  : "protect";
 		jediEnhancementJK3MP.Update( true, jkx::JediPowerRankJK3MP( spawnArgs, name ), now, true, energy, health );
 		jkx::JediEnhancementJK3MP( spawnArgs, jediEnhancementJK3MP );
+		if ( active != jediEnhancementJK3MP.Active( ) ) {
+			SendBodyPowerJK3MP( -1 );
+		}
 	}
 	if ( spawnArgs.GetBool( "force_speed" ) && !jkx::SpeedActive( now, spawnArgs.GetInt( "force_speed_until" ) ) ) {
 		spawnArgs.SetBool( "force_speed", false );

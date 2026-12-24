@@ -42,7 +42,10 @@ static bool ExportRepeaterOrb( assetSet_t &assets ) {
 	if ( success ) {
 		static const char shader[] = "jk3/repeater_orb\n{\nnoShadows\ntwoSided\ntranslucent\n{\n"
 									 "map _currentRender\ntranslate parm4, parm5\nscale parm6, parm7\n"
-									 "color 0.78431372549, 0.78431372549, 1, 1\n}\n}\n";
+									 "color 0.78431372549, 0.78431372549, 1, 1\n}\n}\n"
+									 "jk3/force/refraction\n{\nnoShadows\ntwoSided\ntranslucent\n{\n"
+									 "blend gl_src_alpha, gl_src_color\nmap _currentRender\nrotate parm8\n"
+									 "translate parm4, parm5\nscale parm6, parm7\ncolor 1, 1, 1, parm3\n}\n}\n";
 		idFileLocal		  file( fileSystem->OpenFileWrite( material ) );
 		const int		  length = sizeof( shader ) - 1;
 		success = static_cast<idFile *>( file ) && file->Write( shader, length ) == length && file->Sync( );

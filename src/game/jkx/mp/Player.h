@@ -475,6 +475,10 @@ public:
 		return predicted;
 	}
 
+	bool AbsorbFlashMP( ) const {
+		return absorbFlashUntil > gameLocal.time;
+	}
+
 	int ForceGlowTimeMP( ) const {
 		return GestureTime( );
 	}
@@ -831,7 +835,8 @@ private:
 	int	 teamPowerHandle	 = -1;
 	int	 teamPowerUntil		 = 0;
 	bool teamPowerHeal		 = false;
-	void SendTeamPowerMP( bool heal, unsigned int recipients );
+	int	 absorbFlashUntil	 = 0;
+	void SendTeamPowerMP( bool heal, unsigned int recipients, bool absorb = false );
 	void ReceiveTeamPowerMP( const idBitMsg &msg );
 	void PresentTeamPowerMP( );
 	void ClearTeamPowerMP( );

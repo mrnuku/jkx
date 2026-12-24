@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// ForceGrip ejects immediately on acquisition. ForceThrow instead uses
+// the rank left by Absorb, independent of the rider's counter rank.
+constexpr bool EjectRiderJK3MP( bool grip, int rank, float distance, bool down ) {
+	return grip || ( rank == 3 && !down && distance <= 128.0f );
+}
+
 // ForceThrow gathers ET_ITEM, loose limbs and settled thermals too, but
 // neither arena game has an impulse branch for them. Pull does not
 // reflect a moving missile.

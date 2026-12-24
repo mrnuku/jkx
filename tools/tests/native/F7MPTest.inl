@@ -20,3 +20,5 @@ constexpr bool TrickFadeMPTest( ) {
 }
 
 static_assert( TrickFadeMPTest( ) );
+
+static_assert( jkx::TrickAimMP( true, 3, true, false, 0.5f, true ) == jkx::trickAim_t::Players );
