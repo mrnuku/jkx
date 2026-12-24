@@ -50,7 +50,8 @@ static void CheckOrderPendingJK2MP( idPlayer &player ) {
 	const teamListJK2MP_t list( player );
 	idPlayer			 *selected = list.Selected( );
 	// Never redirect an outstanding private order to a replacement client.
-	if ( ( selected ? gameLocal.GetSpawnId( selected ) : -1 ) != currentOrder.recipient ||
+	if ( !jkx::OrderRecipientJK2MP( currentOrder.recipient, cg_currentSelectedPlayer.GetInteger( ), list.count,
+									selected ? gameLocal.GetSpawnId( selected ) : -1 ) ||
 		 ( selected != &player && !OrderLeaderJK2MP( player ) ) ) {
 		return;
 	}
@@ -59,7 +60,7 @@ static void CheckOrderPendingJK2MP( idPlayer &player ) {
 	if ( !selected ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "vsay_team %s", orders[ index ] ) );
 	} else if ( selected == &player ) {
-		teamtask.SetInteger( currentOrder.task );
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "teamtask %d", currentOrder.task ) );
 		// CG_CheckOrderPending uses ongetflag here. Direct taskRetrieve uses onreturnflag.
 		const char *voice = currentOrder.task == 5 ? "ongetflag" : taskCommandsJK2MP[ index ].voice;
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "vsay_team %s", voice ) );
@@ -88,7 +89,7 @@ static void Cmd_OrderJK2MP( const idCmdArgs &args ) {
 			currentOrder.task =
 				selected == player ? teamtask.GetInteger( ) : selected->GetUserInfo( )->GetInt( "teamtask" );
 		} else {
-			cg_selectedPlayerName.SetString( "" );
+			cg_selectedPlayerName.SetString( common->GetLocalizedString( "#str_989901" ) );
 		}
 		return;
 	}
@@ -126,6 +127,7 @@ static const voiceAliasJK2MP_t voiceAliasesJK2MP[] = {
 	// The shipped console alias misspells kill_gauntlet. Preserve its rejected request.
 	{ "tauntGauntlet", "vsay kill_guantlet" },
 	{ "taskOwnFlag", "vsay_team ihaveflag" },
+	// The separate +button5..10 gestures are disabled in PM_Gesture.
 	// Without a loaded .voice bank acceptLeader stays at its initialized slot and
 	// there is no valid acceptOrderTime that could change the player's teamtask.
 	{ "confirmOrder", "vtell 0 yes" },

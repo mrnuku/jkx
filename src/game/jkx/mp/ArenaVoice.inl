@@ -128,6 +128,11 @@ static void RouteVoiceMP( idPlayer &sender, int index ) {
 	if ( !ValidVoiceMP( gameLocal.GameVariant( ), index, MAX_CLIENTS ) ) {
 		return;
 	}
+	if ( VoiceRouteMP( index ) == VOICE_COMMAND && gameLocal.IsTeamGame( ) &&
+		 ( sender.wantSpectate || sender.spectating ) ) {
+		gameLocal.ServerSendChatMessage( sender.entityNumber, "server", "#str_989900" );
+		return;
+	}
 	const bool taunt = VoiceRouteMP( index ) == VOICE_TAUNT;
 	if ( taunt ) {
 		index = VoiceTauntJK2MP( sender );
@@ -195,8 +200,12 @@ void idMultiplayerGame::ReceiveArenaVoice( int sender, int command ) {
 	}
 	// EV_VOICECMD_SOUND plays the world voice even for opponents. Only other
 	// teammates hear the extra headset channel.
-	if ( speaker != listener && jkx::VoiceTeammateMP( *speaker, *listener ) ) {
-		listener->StartSoundShader( shader, SND_CHANNEL_RADIO, SSF_GLOBAL, false, NULL );
+	if ( jkx::VoiceTeammateMP( *speaker, *listener ) ) {
+		if ( speaker != listener ) {
+			listener->StartSoundShader( shader, SND_CHANNEL_RADIO, SSF_GLOBAL, false, NULL );
+		}
+		const char *caption = common->GetLocalizedString( va( "#str_%d", jkx::VoiceLabelJK3MP( command & 63 ) ) );
+		PrintChatLine( va( "<%s^7: %s>", gameLocal.userInfo[ sender ].GetString( "ui_name" ), caption ), true );
 	}
 	speaker->StartSoundShader( shader, SND_CHANNEL_VOICE, 0, false, NULL );
 	speaker->spawnArgs.SetInt( "vChatTime", gameLocal.time + 1000 );

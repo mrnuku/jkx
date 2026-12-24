@@ -2316,7 +2316,11 @@ void idGameLocal::SetServerInfo( const idDict &_serverInfo ) {
 	serverInfo = _serverInfo;
 
 	if ( timeLimitChanged ) {
-		mpGame.ClearAnnouncerSounds( );
+		// ScheduleTimeAnnouncements removes the obsolete clock cues.
+		// Raven's flag FIFO and one-shot warnings survive a serverinfo edit.
+		if ( !mpGame.ArenaIntermissionMP( ) ) {
+			mpGame.ClearAnnouncerSounds( );
+		}
 		mpGame.ScheduleTimeAnnouncements( );
 	}
 // RAVEN END

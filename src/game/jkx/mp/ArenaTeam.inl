@@ -45,6 +45,9 @@ bool idMultiplayerGame::SetLeaderMP( int side, int slot ) {
 		idPlayer *member = TeamMemberMP( side, i );
 		if ( member ) {
 			PublishLeaderMP( *member, i == slot );
+			if ( !botManager.IsBot( i ) ) {
+				gameLocal.ServerSendChatMessage( i, gameLocal.userInfo[ slot ].GetString( "ui_name" ), "#str_989899" );
+			}
 		}
 	}
 	return true;

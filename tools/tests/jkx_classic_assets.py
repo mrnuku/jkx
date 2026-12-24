@@ -180,7 +180,7 @@ def check_text(batch, title):
     entries = dict(re.findall(r'"(\w+)" "(#str_\d+)"', server))
     if title == "jk3":
         labels = set(re.findall(r'"label\d+" "(#str_\d+)"', defs))
-        if len(labels) != 42:
+        if len(labels) != 43 or "#str_91206042" not in labels:
             raise ValueError("Check Academy voice labels")
         commands = dict(re.findall(r'"command(\d+)" "([a-z_]+)"', defs))
         if len(set(commands.values())) != 28 or commands.get("9") != "att_primary" or commands.get("41") != "tac_split":

@@ -55,6 +55,12 @@ constexpr int NextOrderJK2MP( int task, bool enemyHasFlag, bool teamHasFlag ) {
 	return next;
 }
 
+constexpr bool OrderRecipientJK2MP( int requested, int selected, int count, int current ) {
+	// Only the slot immediately after the overlay means everyone. A
+	// shrinking roster must not turn a stale selection into a broadcast.
+	return requested == current && ( current >= 0 || selected == count );
+}
+
 constexpr int SelectMemberJK2MP( int slot, int count, bool forward ) {
 	// Selection one past the list addresses everyone.
 	return forward ? ( slot >= 0 && slot < count ? slot + 1 : 0 ) : ( slot > 0 && slot < count ? slot - 1 : count );

@@ -548,8 +548,9 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			Text( va( "%s > %s", attacker.c_str( ), victim.c_str( ) ), 115, 15 + i * 16, 214, gold );
 		}
 		if ( hud.GetStateBool( va( "oq4_chat%d_live", i ) ) &&
-			 ( !MatchAcademyMP( ) || hud.GetStateBool( "oq4_chatting" ) ||
-			   hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 2 ) ) {
+			 ( ( !MatchAcademyMP( ) &&
+				 ( !TeamChatHeightJK2MP( ) || hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) != 1 ) ) ||
+			   hud.GetStateBool( "oq4_chatting" ) || hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 2 ) ) {
 			const idStr name = hud.GetStateString( va( "oq4_chat%d_name", i ) );
 			const idStr body = hud.GetStateString( va( "oq4_chat%d_text", i ) );
 			const bool	smallFont = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;

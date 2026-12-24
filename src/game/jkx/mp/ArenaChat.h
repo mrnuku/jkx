@@ -2,8 +2,44 @@
 #include "../GameVariant.h"
 
 namespace jkx {
-constexpr int ARENA_TELL_TEXT = 255;
+constexpr int ARENA_TELL_TEXT	  = 255;
 constexpr int ARENA_TELL_ATTACKER = 255; // Reserved recipient byte, never a player slot.
+
+// CG_ScanForCrosshairEntity belongs to the displayed view. A spectator
+// follows another player's eyes but still speaks from the local slot.
+constexpr int ChatViewSlotMP( int local, bool spectator, int followed ) {
+	return spectator ? followed : local;
+}
+
+constexpr bool ArenaChatMP( gameVariant_t variant ) {
+	return variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP;
+}
+
+// CG_RemoveChatEscapeChar removes Raven's chat separators before display.
+constexpr void RemoveChatEscapeMP( char *line ) {
+	int write = 0;
+	for ( int i = 0; line[ i ]; ++i ) {
+		if ( line[ i ] != '\x19' ) {
+			line[ write++ ] = line[ i ];
+		}
+	}
+	line[ write ] = '\0';
+}
+
+// Bound pastes to the native text field. A typed tell transmits its
+// recipient separately, so only the text consumes these bytes.
+constexpr int ChatPrefixBytesMP( const char *text, int length, int limit ) {
+	if ( length <= limit ) {
+		return length;
+	}
+	while ( limit > 0 && ( static_cast<unsigned char>( text[ limit ] ) & 0xC0 ) == 0x80 ) {
+		--limit;
+	}
+	if ( limit > 0 && text[ limit - 1 ] == '^' ) {
+		--limit;
+	}
+	return limit;
+}
 
 constexpr bool CrosshairRecipientMP( int slot, int clients, int observed, int now, bool order ) {
 	// CG_TargetCommand_f tests !targetNum, unlike the tells' -1 test.

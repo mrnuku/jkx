@@ -12,6 +12,7 @@
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/mp/hud/ClassicHud.h"
+#include "jkx/mp/hud/Chat.h"
 #include "jkx/mp/Communications.h"
 #include "jkx/mp/hud/Disconnect.h"
 #include "jkx/mp/Player.h"
@@ -22,6 +23,7 @@
 #include "jkx/mp/ServerSettings.h"
 #include "jkx/mp/TeamLocation.h"
 #include "jkx/mp/ArenaTeam.h"
+#include "jkx/mp/ArenaVoice.h"
 #include "jkx/mp/ArenaVoteLimits.h"
 #include "jkx/mp/ArenaScore.h"
 #include "jkx/mp/ArenaResult.h"
@@ -2109,7 +2111,10 @@ void idMultiplayerGame::RebaseCompetitivePauseFrame( int deltaMsec ) {
 	const bool freezeAllAnnouncer = IsArenaCampaignMatch();
 	if ( freezeAllAnnouncer ) {
 		ShiftCompetitiveDeadline( announcerPlayTime, deltaMsec );
+	}
+	if ( ArenaIntermissionMP( ) ) {
 		ShiftCompetitiveDeadline( jkx::localAnnouncements.next, deltaMsec );
+		ShiftCompetitiveDeadline( jkx::bufferedAnnouncements.through, deltaMsec );
 	}
 	for ( announcerSoundNode_t *sound = announcerSoundQueue.Next(); sound != NULL;
 			sound = sound->announcerSoundNode.Next() ) {
@@ -11627,6 +11632,7 @@ void idMultiplayerGame::Clear() {
 	remasteredKills.Clear();
 	remasteredChat.Clear();
 	remasteredChatLog.Clear();
+	arenaChatLog.Clear( );
 	remasteredChatOpen = false;
 	remasteredChatEntry.Clear();
 	remasteredChatCaret = -1;
@@ -11657,6 +11663,10 @@ void idMultiplayerGame::Clear() {
 	memset( votesCalledThisMap, 0, sizeof( votesCalledThisMap ) );
 	for ( jkx::teamVoteMP_t &ballot : teamVotesMP ) {
 		ballot = jkx::teamVoteMP_t( );
+	}
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		sentTeamVoteMP[ i ] = jkx::teamVoteMP_t( );
+		sentVoteSideMP[ i ] = -1;
 	}
 	memset( casualTeamLocked, 0, sizeof( casualTeamLocked ) );
 	announcedPauseState = MP_MATCH_PAUSE_RUNNING;
@@ -14533,6 +14543,14 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 
 	const bool arena =
 		dead && dead->IsType( jkxMultiplayerPlayer::Type ) && !IsManagedMatch( ) && !IsArenaCampaignMatch( );
+	if ( arena && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && killer && killer != dead &&
+		 ( !gameLocal.IsTeamGame( ) || killer->team != dead->team ) ) {
+		if ( jkx::VoiceFragRewardJK2MP( killer->spawnArgs.GetBool( "voiceBaton" ),
+										killer->spawnArgs.GetInt( "voiceCarnageUntil" ), gameLocal.time ) ) {
+			killer->spawnArgs.SetInt( "voiceRewardUntil", jkx::VoiceRewardUntilJK2MP( gameLocal.time ) );
+		}
+		killer->spawnArgs.SetInt( "voiceCarnageUntil", gameLocal.time + 3000 );
+	}
 	const bool teamFrag = jkx::CountTeamFragMP( gameLocal.gameType == GAME_TDM, arena && ObjectiveRoundMP( ) );
 	const rvDuelGameState *duel =
 		arena && gameLocal.gameType == GAME_DUEL && gameState && gameState->IsType( rvDuelGameState::GetClassType( ) )
@@ -16612,15 +16630,14 @@ void idMultiplayerGame::CommonRun( void ) {
 	}
 
 	if ( player && rankedPlayers.Num() && gameState->GetMPGameState() == GAMEON ) {
-		if ( arenaSounds ) {
+		if ( arenaSounds && !IsGameplayFrozen( ) ) {
 			bool	   tied = false;
 			const bool team = gameLocal.IsTeamGame( );
 			const int  rank = team ? -1 : GetPlayerRank( listener, tied );
 			const bool warn =
 				gameLocal.gameType == GAME_DM || ( gameLocal.gameType == GAME_TDM && !jkx::SiegeJK3MP( ) );
 			// For team games CS_SCORES1 is red's score, not the higher of the two.
-			jkx::CheckLocalSoundsMP( *listener, oldRank, wasTied, rank, tied, GetMatchLengthMsec( ),
-									 gameLocal.time - matchStartedTime,
+			jkx::CheckLocalSoundsMP( *listener, rank, tied, GetMatchLengthMsec( ), gameLocal.time - matchStartedTime,
 									 warn ? gameLocal.serverInfo.GetInt( "si_fragLimit" ) : 0,
 									 team ? teamScore[ TEAM_MARINE ] : rankedPlayers[ 0 ].Second( ) );
 		}
@@ -26475,14 +26492,15 @@ void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer 
 			}
 			_mphud->SetStateString( "jkx_vote", proposal.c_str( ) );
 		}
-		// Team ballots are server-local. Never use a followed player's team.
+		// Even when following an opponent the ballot belongs to the local player.
 		_mphud->SetStateInt( "jkx_teamvote_end", 0 );
 		idPlayer *viewer = gameLocal.GetLocalPlayer( );
-		if ( gameLocal.isServer && gameLocal.IsTeamGame( ) && viewer && viewer->team >= 0 && viewer->team < TEAM_MAX &&
+		if ( gameLocal.IsTeamGame( ) && viewer && viewer->team >= 0 && viewer->team < TEAM_MAX &&
 			 TeamMemberMP( viewer->team, viewer->entityNumber ) ) {
 			const jkx::teamVoteMP_t &ballot	 = teamVotesMP[ viewer->team ];
 			idPlayer				*nominee = ballot.candidate >= 0 ? OQ4_HudClient( ballot.candidate ) : NULL;
-			if ( nominee && gameLocal.GetSpawnId( nominee ) == ballot.spawnId && nominee->GetUserInfo( ) ) {
+			if ( nominee && ballot.deadline > gameLocal.time && gameLocal.GetSpawnId( nominee ) == ballot.spawnId &&
+				 nominee->GetUserInfo( ) ) {
 				_mphud->SetStateInt( "jkx_teamvote_end", ballot.deadline );
 				_mphud->SetStateInt( "jkx_teamvote_yes", ballot.yes );
 				_mphud->SetStateInt( "jkx_teamvote_no", ballot.no );
@@ -26790,9 +26808,12 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 		remasteredScoreboardScroll = 0;
 		remasteredScoreboardScrollMax = 0;
 	}
-	if ( classic && !jkxClassicHud::Hide2D( ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-		 !( currentMenu == 2 && msgmodeGui ) ) {
-		jkxClassicMatchHud::DrawChatJK3MP( remasteredChatLog, visible );
+	if ( classic && !jkxClassicHud::Hide2D( ) && !( currentMenu == 2 && msgmodeGui ) && arenaChatLog.Num( ) ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			jkxClassicMatchHud::DrawChatJK3MP( arenaChatLog, visible );
+		} else if ( !visible ) {
+			jkxClassicMatchHud::DrawTeamChatJK2MP( arenaChatLog );
+		}
 	}
 	// openQ4: while the held Remastered board lists more rows than it shows,
 	// the engine turns the weapon-cycle controls and the right stick into
@@ -26929,8 +26950,19 @@ void idMultiplayerGame::PrintChatLine( const char *message, const bool teamChat 
 		line.SetInt( "team", lineTeam );
 		line.SetBool( "you", you );
 		remasteredChat.Add( line, gameLocal.realClientTime, 4 );
-		if ( arenaChat && local && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			jkxClassicMatchHud::StoreChatJK3MP( line );
+		if ( arenaChat && local ) {
+			idDict chat = line;
+			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+				jkxClassicMatchHud::StoreChatJK3MP( chat );
+				if ( chat.GetInt( "jkxChatRows" ) ) {
+					if ( arenaChatLog.Num( ) >= jkx::chatSlotsJK3MP ) {
+						arenaChatLog.RemoveIndex( 0 );
+					}
+					arenaChatLog.Append( chat );
+				}
+			} else if ( teamChat ) {
+				jkxClassicMatchHud::AddToTeamChatJK2MP( arenaChatLog, chat );
+			}
 		}
 		remasteredChatLog.Append( line );
 		if ( remasteredChatLog.Num() > 64 ) {
@@ -30345,6 +30377,8 @@ idMultiplayerGame::DisconnectClient
 */
 void idMultiplayerGame::DisconnectClient( int clientNum ) {
 	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
+		sentTeamVoteMP[ clientNum ] = jkx::teamVoteMP_t( );
+		sentVoteSideMP[ clientNum ] = -1;
 		siegeRecruits[ clientNum ] = NULL;
 		if ( SiegeRoundJK3MP( ) ) {
 			PublishSiegeWaveJK3MP( );
@@ -30666,6 +30700,7 @@ idMultiplayerGame::MapRestart
 ================
 */
 void idMultiplayerGame::MapRestart( void ) {
+	arenaChatLog.Clear( );
 	arenaRestartAt = 0;
 	for ( jkx::teamVoteMP_t &ballot : teamVotesMP ) {
 		ballot = jkx::teamVoteMP_t( );
@@ -31667,6 +31702,7 @@ previous rounds.
 ================
 */
 void idMultiplayerGame::ClearAnnouncerSounds( void ) {
+	jkx::bufferedAnnouncements	  = { };
 	jkx::localAnnouncements		  = { };
 	announcerSoundNode_t* snd = NULL;	
 	announcerSoundNode_t* nextSnd = NULL;	
@@ -32695,6 +32731,11 @@ void idMultiplayerGame::ScheduleAnnouncerSound( announcerSound_t sound, float ti
 			default:
 				break;
 		}
+		// CG_AddBufferedSound ignores an unavailable handle. Do not evict
+		// a real cue or spend a playback interval on a missing shader.
+		if ( !AnnouncerShader( sound ) ) {
+			return;
+		}
 		int					  count	 = 0;
 		announcerSoundNode_t *oldest = NULL;
 		for ( announcerSoundNode_t *queued = announcerSoundQueue.Next( ); queued;
@@ -32876,6 +32917,13 @@ void idMultiplayerGame::PlayAnnouncerSounds( void ) {
 		}
 	} else {
 		snd = announcerSoundQueue.Next();
+		// The Raven FIFO has its own soundTime. Native pause and vote
+		// notices must still get past a waiting flag announcement.
+		if ( ArenaIntermissionMP( ) && !jkx::bufferedAnnouncements.Ready( gameLocal.time, IsGameplayFrozen( ) ) ) {
+			while ( snd && jkx::BufferedAnnouncementMP( snd->soundShader ) ) {
+				snd = snd->announcerSoundNode.Next( );
+			}
+		}
 		if( snd && snd->time > gameLocal.time ) {
 			return;
 		}
@@ -32907,8 +32955,8 @@ void idMultiplayerGame::PlayAnnouncerSounds( void ) {
 			currentSoundOverride = snd->allowOverride;
 			lastAnnouncerSound = snd->soundShader;
 			if ( ArenaIntermissionMP( ) && jkx::BufferedAnnouncementMP( lastAnnouncerSound ) ) {
-				// CG_PlayBufferedSounds tests soundTime < time, not <=.
-				length = 751;
+				jkx::bufferedAnnouncements.Played( gameLocal.time );
+				length = 0;
 			}
 
 			delete snd;

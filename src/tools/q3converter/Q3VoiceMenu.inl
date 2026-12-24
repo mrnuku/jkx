@@ -31,10 +31,13 @@ static bool VoiceMenuJK3MP( assetSet_t &assets, idStr &defs, idStr &materials ) 
 			++commands;
 		}
 	}
-	const char *keys[ 42 ];
+	const char *keys[ 43 ];
 	if ( lexer.HadError( ) || labels.Num( ) != 42 || commands != 28 ) {
 		return false;
 	}
+	// EV_VOICECMD_SOUND also accepts *spot_air. It has a caption but
+	// no fifth spotting button in the authored menu.
+	labels.Append( "VC_SPOT_AIR" );
 	for ( int i = 0; i < labels.Num( ); ++i ) {
 		keys[ i ] = labels[ i ].c_str( );
 		defs += va( "\"label%d\" \"#str_%d\"\n", i, 91206000 + i );

@@ -1,4 +1,5 @@
 #include "../mp/PosedTrace.h"
+#include "../mp/ArenaChat.h"
 #include "../vehicle/Volley.h"
 #include "../jk3mp/SnapshotCull.h"
 #include "../mp/DuelContact.h"
@@ -346,7 +347,17 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	}
 	// CG_ScanForCrosshairEntity refreshes the command target even with
 	// names hidden. A miss replaces it too, except inside Outcast fog.
-	if ( ( arena || gunner ) && gameLocal.GetLocalPlayer( ) == this ) {
+	idPlayer  *viewer = ( arena || gunner ) ? gameLocal.GetLocalPlayer( ) : NULL;
+	const bool activeView =
+		viewer && jkx::ChatViewSlotMP( viewer->entityNumber, viewer->spectating, viewer->spectator ) == entityNumber;
+	if ( activeView ) {
+		idDict	 &aimState = viewer->spawnArgs;
+		const int viewId   = gameLocal.GetSpawnId( this );
+		if ( aimState.GetInt( "arenaAimView", "-1" ) != viewId ) {
+			// A fog hit can preserve a name, but never across camera handoffs.
+			aimState.Delete( "arenaAim" );
+			aimState.SetInt( "arenaAimView", viewId );
+		}
 		const idEntity *subject = target;
 		if ( arena && target && target->IsType( jkxMount::Type ) ) {
 			const jkxMount &mount = static_cast<const jkxMount &>( *target );
@@ -357,15 +368,15 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 												? static_cast<const jkxMultiplayerPlayer *>( subject )
 												: NULL;
 		if ( other && ( jkxHudState( *other ).concealed || other->Cloaked( ) ) ) {
-			if ( spawnArgs.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( other ) ) {
-				spawnArgs.Delete( "arenaAim" );
+			if ( aimState.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( other ) ) {
+				aimState.Delete( "arenaAim" );
 			}
 		} else if ( arena || !( clip->PointContents( hit.endpos ) & CONTENTS_FOG ) ) {
 			if ( other && !other->spectating ) {
-				spawnArgs.SetInt( "arenaAim", gameLocal.GetSpawnId( other ) );
-				spawnArgs.SetInt( "arenaAimTime", gameLocal.time );
+				aimState.SetInt( "arenaAim", gameLocal.GetSpawnId( other ) );
+				aimState.SetInt( "arenaAimTime", gameLocal.time );
 			} else {
-				spawnArgs.Delete( "arenaAim" );
+				aimState.Delete( "arenaAim" );
 			}
 		}
 	}
@@ -421,13 +432,13 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		}
 	}
-	if ( ( arena || gunner ) && cg_drawCrosshairNames.GetBool( ) && this == gameLocal.GetLocalPlayer( ) ) {
+	if ( activeView && cg_drawCrosshairNames.GetBool( ) ) {
 		// In Outcast fog the previous client can persist. Use the same
 		// guarded spawn ID as the aim commands and recheck concealment.
-		const int						  time	= spawnArgs.GetInt( "arenaAimTime" );
+		const int						  time	= viewer->spawnArgs.GetInt( "arenaAimTime" );
 		const float						  alpha = jkx::ReticleNameAlphaMP( gameLocal.time - time );
 		idEntityPtr<jkxMultiplayerPlayer> aim;
-		if ( time && alpha > 0 && aim.SetSpawnId( spawnArgs.GetInt( "arenaAim" ) ) && aim.GetEntity( ) ) {
+		if ( time && alpha > 0 && aim.SetSpawnId( viewer->spawnArgs.GetInt( "arenaAim", "-1" ) ) && aim.GetEntity( ) ) {
 			const jkxMultiplayerPlayer &other = *aim.GetEntity( );
 			if ( !other.spectating && other.GetInstance( ) == GetInstance( ) && !jkxHudState( other ).concealed &&
 				 !other.Cloaked( ) ) {

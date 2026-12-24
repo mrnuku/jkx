@@ -12,6 +12,24 @@ inline constexpr const char *const academyVoice[] = {
 	"spot_air",		"spot_defenses", "spot_emplaced", "spot_sniper", "spot_troops",	 "tac_cover",
 	"tac_fallback", "tac_follow",	 "tac_hold",	  "tac_split",	 "tac_together" };
 
+// CG_GetStringForVoiceSound uses the attack category rather than
+// the attack-position row. Air support is a valid command without a button.
+constexpr int VoiceLabelJK3MP( int cue ) {
+	const int labels[] = { 1,  9,  10, 16, 15, 13, 14, 27, 28, 26, 29, 25, 18, 23, 22,
+						   19, 20, 21, 42, 31, 34, 33, 32, 36, 39, 38, 37, 41, 40 };
+	return cue >= 0 && cue < 29 ? 91206000 + labels[ cue ] : 0;
+}
+
+// Cmd_VoiceTaunt_f can praise a teammate while the award sprite is live.
+// Raven's lastKillTime starts at zero, even for the first frag of a map.
+constexpr bool VoiceFragRewardJK2MP( bool baton, int previousUntil, int now ) {
+	return baton || ( previousUntil ? previousUntil > now : now < 3000 );
+}
+
+constexpr int VoiceRewardUntilJK2MP( int now ) {
+	return now + 2000;
+}
+
 // Keep the SDK's small snd_voc_* indices intact. An arena request uses the
 // existing VCHAT long and never sends client-supplied shader or chat text.
 enum voiceRoute_t {

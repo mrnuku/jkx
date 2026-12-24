@@ -13,6 +13,7 @@
 #include "ClassicRules.h"
 #include "stats/StatManager.h"
 #include "../jkx/mp/Flag.h"
+#include "../jkx/mp/ArenaVoice.h"
 
 /*
 ===============================================================================
@@ -867,6 +868,8 @@ bool rvClassicRules::AwardFragBonuses( idPlayer *victim, idPlayer *killer, int *
 		if ( awardedBonus != NULL ) {
 			*awardedBonus = points;
 		}
+		// In Outcast this starts the assist window. The reward sprite is
+		// earned on the subsequent capture, not for the carrier frag itself.
 		classicCtf[ killer->entityNumber ].lastFraggedCarrier = CtfTime( );
 		if ( ArenaCtfActive( ) && mp.ArenaIntermissionMP( ) ) {
 			mp.PrintMessageEvent( -1, MSG_FLAG_CARRIER_FRAGGED, killer->entityNumber, victim->team );
@@ -890,6 +893,9 @@ bool rvClassicRules::AwardFragBonuses( idPlayer *victim, idPlayer *killer, int *
 			classicCtf[ victim->entityNumber ].lastHurtCarrier = 0;
 		}
 		if ( points ) {
+			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+				killer->spawnArgs.SetInt( "voiceRewardUntil", jkx::VoiceRewardUntilJK2MP( gameLocal.time ) );
+			}
 			mp.AddPlayerTeamScore( killer, points );
 			statManager->GiveInGameAward( IGA_DEFENSE, killer->entityNumber );
 		}
@@ -1015,6 +1021,9 @@ bool rvClassicRules::AwardCapture( idPlayer *capturer ) {
 			const int  assists =
 				jkx::CaptureAssistsMP( academy, p == capturer, CtfTime( ), classicCtf[ i ].lastReturnedFlag,
 									   classicCtf[ i ].lastFraggedCarrier );
+			if ( !academy && ( p == capturer || assists > 0 ) ) {
+				p->spawnArgs.SetInt( "voiceRewardUntil", jkx::VoiceRewardUntilJK2MP( gameLocal.time ) );
+			}
 			const int points = jkx::CaptureBonusMP( p == capturer, assists );
 			mp.AddPlayerTeamScore( p, points );
 			for ( int award = 0; award < assists; ++award ) {

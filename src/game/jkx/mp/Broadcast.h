@@ -31,4 +31,11 @@ constexpr bool BroadcastFovMP( float pitchDelta, float yawDelta ) {
 	return BroadcastAxisMP( pitchDelta ) && BroadcastAxisMP( yawDelta );
 }
 
+// Outcast accepts the range boundary. Academy's restored OpenJK
+// Master mode uses a strict squared-distance comparison.
+constexpr bool MasterRangeMP( bool academy, float distanceSquared ) {
+	constexpr float limit = 2500.0f * 2500.0f;
+	return academy ? distanceSquared < limit : distanceSquared <= limit;
+}
+
 } // namespace jkx
