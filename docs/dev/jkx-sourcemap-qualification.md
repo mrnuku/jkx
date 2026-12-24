@@ -555,3 +555,14 @@ Muted 1280×720 Vulkan checks on the secondary display with isolated profiles:
 - `jkx_task_restore.py` passed on Pit and Yavin1b after renaming a conflicting fixture local and measuring the world callback from the same tick as spawn. Both preserved the one-shot world owner, nested INSERT and waits, detached workers, replacement cancellation and repeated runner ordering across reload.
 
 The conversion fixtures exercise synthetic programs. Full scene conversion, a live multi-instance tournament restart and arbitrary dynamic callbacks remain unverified. JK2MP was excluded by source scope.
+
+## X5 interrupt skip and resume scenes
+
+X5.3 reviewed 20 outcomes under ten mission IDs. One entered implemented status, Academy SP `mission.camera-zoom.rule`. Keep 19 partials. The [crosswalk](jkx-mission-source-inventory.md#x5-interrupt-skip-and-resume-scenes) separates media, scripting and live-scene requirements. JK2MP has no ICARUS receiver.
+
+LLVM 23.1.7 Release client, dedicated server and unified game build. Linked and staged JKX game DLL SHA-256 `9AB95EBB34F9C89E3C0057501FAD6DA3BBA48C6398B14D44F667093FC0DB04E9`. Fresh warm resolver checks on the ten edited or including translation units reported no errors. Native BSP, archive materials, Raven text, combat policy and saber sweep suites passed.
+
+- The BSP test's `--camera-path FILE.rof` mode linked raw retail tracks through a controlled Academy PATH instruction. Korriban, T1 Sour and Vjun2 produced 450, 306 and 500 samples respectively. The malformed cue, reversed roll, cut, timed and accelerated cases use synthetic data.
+- `jkx_task_restore.py` first exposed an Outcast failure after load. The replaced root ended but its joined branch and leaf resumed. Following explicit receiver joins fixed that regression. Unmodified assertions passed in Pit and Yavin1b, including active media, recalled deadlines, detached work and receiver removal.
+- `jkx_camera_path.py` on Yavin1b registered 500 synthetic samples synchronously, observed the game-time cursor advance, replaced the track with a move and checked accelerated cue expiry. This checks event transport and lifecycle. Visual lens equivalence, mid-track reload and authored Academy2 skip remain unverified. Both SP runs used isolated profiles and the staged Vulkan client.
+- `jkx_npc_replication.py --scenario mission` passed two-client Academy travel from `jk3/pit_mp_replication` to `jk3/ffa2`. World start, notice and exit ran on the server. Both clients received their targeted notices and rejoined play. Compound animation replacement still needs its own live receiver scenario.

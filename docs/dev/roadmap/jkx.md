@@ -722,7 +722,10 @@ The [X4 damage and corpse cleanup batch](../jkx-sourcemap-qualification.md#x4-da
 
 The [X5 dialogue and voice routing batch](../jkx-sourcemap-qualification.md#x5-dialogue-and-voice-routing) advanced 18 of 20 outcomes. Revisit `npc.flee-voice` with verified Jawa audio and `npc.probe-chatter` with an Academy arena probe controller.
 
-The [X5 script registration and ordered dispatch batch](../jkx-sourcemap-qualification.md#x5-script-registration-and-ordered-dispatch) advanced 8 of 30 outcomes. Keep the 22 partials in scope for dynamic bindings, cross-program joins, loop scheduling, property operands and tournament restart isolation. Next is X5.3 scene interruption, skip and resume.
+The [X5 script registration and ordered dispatch batch](../jkx-sourcemap-qualification.md#x5-script-registration-and-ordered-dispatch) advanced 8 of 30 outcomes. Keep the 22 partials in scope for dynamic bindings, cross-program joins, loop scheduling, property operands and tournament restart isolation.
+
+The [X5 scene interruption batch](../jkx-sourcemap-qualification.md#x5-interrupt-skip-and-resume-scenes) advanced Academy campaign camera zoom. Keep the 19 partial outcomes for callback joins, actor media, render flags, mover cues and authored activation checks. Next is X6.1 loading media and text composition.
+
 Return to the X2.1 reset when character creation is available.
 
 Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
@@ -738,7 +741,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-415 responsibilities have 853 partial, missing or open variant outcomes in 44 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+414 responsibilities have 852 partial, missing or open variant outcomes in 44 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -747,7 +750,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X2 Saber presentation | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
 | X3 Force presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | X4 Character feedback | 3 | 10 | 3 | 4 | 5 | 8 | 1 |
-| X5 Speech and communication | 3 | 20 | 13 | 0 | 16 | 15 | 0 |
+| X5 Speech and communication | 3 | 19 | 13 | 0 | 15 | 15 | 0 |
 | X6 Campaign interface | 7 | 52 | 40 | 41 | 43 | 45 | 0 |
 | X7 Multiplayer interface | 4 | 48 | 4 | 39 | 4 | 43 | 2 |
 | X8 NPC intelligence | 11 | 133 | 35 | 1 | 61 | 119 | 2 |
@@ -768,7 +771,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X4.3 | Damage, death and corpse cleanup | 10 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, actor-health-bars, shield-surface |
 | X5.1 | Dialogue, alerts and voice routing | 2 | **npc** flee-voice, probe-chatter |
 | X5.2 | Script registration and ordered dispatch | 22 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, interpreter-lifetime |
-| X5.3 | Interrupt, skip and resume scenes | 20 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff, camera-zoom |
+| X5.3 | Interrupt, skip and resume scenes | 19 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff |
 | X6.1 | Load media and compose text | 31 | **presentation** loading, connection-progress, map-graphics, map-audio, proportional-text, picture, dials, center-print, localized-token |
 | X6.2 | Load media and compose text | 16 | **presentation** scroll-text, overlay-order, overlay-fade, server-print, hud-menu-data, hud-model |
 | X6.3 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, display-input, menu-focus, menu-actions, menu-sound, menu-conditions, menu-transitions, menu-script-state |
