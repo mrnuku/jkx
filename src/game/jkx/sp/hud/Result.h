@@ -7,6 +7,28 @@ constexpr bool ShowResultSP( int now, int deadline, bool dead, bool forced, bool
 	return !paused && !blockedMenu && ( forced || ( dead && deadline < now ) );
 }
 
+// CG_MissionFailed positions the top of each line in the 640x480 view.
+// The bottom reload instruction has its own small font and cyan ink.
+struct failureLineJK2_t {
+	float y;
+	float scale;
+	bool  smallFont;
+};
+
+constexpr failureLineJK2_t failureHeadingJK2 = { 230, 1.2f, false };
+constexpr failureLineJK2_t failureReasonJK2	 = { 260, 1.2f, false };
+constexpr failureLineJK2_t failureReloadJK2	 = { 450, 1.f, true };
+
+// missionfailed.menu has three missionselect items sharing the last row.
+// Only the matching tier's showCvar can expose one of them.
+constexpr int FailureRowsJK3( bool selection ) {
+	return selection ? 4 : 3;
+}
+
+constexpr int FailureRowYJK3( int index ) {
+	return 380 + 20 * index;
+}
+
 constexpr float MissionAccuracyJK2( int shots, int hits ) {
 	return shots > 0 ? 100.f * hits / shots : 0.f;
 }

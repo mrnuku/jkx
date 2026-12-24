@@ -9,6 +9,7 @@
 #include "jkx/entity/PresentationPose.h"
 #include "jkx/sp/ActorScale.h"
 #include "jkx/jk3mp/ai/ActorState.h"
+#include "jkx/jk3mp/entity/PropScale.h"
 #include "jkx/sp/script/FramePolicy.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
@@ -1593,6 +1594,130 @@ static void ScaleVisibleBoundsSP( idBounds &bounds, const idVec3 &scale ) {
 	}
 }
 
+namespace jkx {
+
+struct propModelJK3MP_t {
+	idRenderModel		 *copy;
+	const idRenderModel	 *source;
+	const srfTriangles_t *first;
+	ID_TIME_T			  stamp;
+	float				  scale;
+};
+
+// File-backed static models have already passed FinishSurfaces. Verify
+// its appended backs before copying just the fronts. Finishing the new
+// model rebuilds the backs, tangents, silhouette edges and shadow bounds.
+static idRenderModel *CopyPropJK3MP( const idRenderModel &model, float scale ) {
+	const int count	   = model.NumBaseSurfaces( );
+	int		  twoSided = 0;
+	for ( int i = 0; i < count; ++i ) {
+		const modelSurface_t &surface = *model.Surface( i );
+		const srfTriangles_t *tri	  = surface.geometry;
+		if ( !surface.shader || !tri || !tri->verts || !tri->indexes || tri->numVerts <= 0 || tri->numIndexes <= 0 ) {
+			return NULL;
+		}
+		if ( surface.shader->ShouldCreateBackSides( ) ) {
+			++twoSided;
+		}
+	}
+	const int fronts = PropSourceSurfacesJK3MP( count, twoSided );
+	int		  back	 = fronts;
+	for ( int i = 0; i < fronts; ++i ) {
+		const modelSurface_t &surface = *model.Surface( i );
+		if ( surface.shader->ShouldCreateBackSides( ) ) {
+			if ( back >= count || model.Surface( back++ )->shader != surface.shader ) {
+				return NULL;
+			}
+		}
+	}
+	if ( !fronts || back != count ) {
+		return NULL;
+	}
+
+	idRenderModel *copy = renderModelManager->AllocModel( );
+	copy->InitEmpty( model.Name( ) );
+	for ( int i = 0; i < fronts; ++i ) {
+		const modelSurface_t &surface = *model.Surface( i );
+		const srfTriangles_t &input	  = *surface.geometry;
+		modelSurface_t		  out	  = { };
+		out.id						  = surface.id;
+		out.shader					  = surface.shader;
+		out.geometry				  = copy->AllocSurfaceTriangles( input.numVerts, input.numIndexes );
+		srfTriangles_t &tri			  = *out.geometry;
+		tri.numVerts				  = input.numVerts;
+		tri.numIndexes				  = input.numIndexes;
+		tri.surfaceFlags			  = input.surfaceFlags;
+		memcpy( tri.indexes, input.indexes, sizeof( *tri.indexes ) * tri.numIndexes );
+		for ( int v = 0; v < input.numVerts; ++v ) {
+			tri.verts[ v ] = input.verts[ v ];
+			tri.verts[ v ].xyz *= scale;
+		}
+		copy->AddSurface( out );
+	}
+	copy->FinishSurfaces( );
+	return copy;
+}
+
+} // namespace jkx
+
+void idEntity::FreePropJK3MP( jkx::propModelJK3MP_t *&cache ) {
+	if ( cache ) {
+		renderModelManager->FreeModel( cache->copy );
+		delete cache;
+		cache = NULL;
+	}
+}
+
+int idEntity::SubmitPropJK3MP( const idEntity *owner, int handle, const renderEntity_t &model,
+							   jkx::propModelJK3MP_t *&cache, bool secondary ) {
+	// A diagnostic freeze can leave the old definition in the renderer.
+	// Keep its owned geometry until an update may actually replace it.
+	if ( cache && handle != -1 && cvarSystem->GetCVarBool( "r_skipUpdates" ) ) {
+		return handle;
+	}
+	const idRenderModel *source = model.hModel;
+	float				 scale	= 1.0f;
+	if ( owner && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && owner->spawnArgs.FindKey( "iModelScale" ) &&
+		 source && source->IsReloadable( ) && !source->IsStaticWorldModel( ) && !source->IsDefaultModel( ) &&
+		 source->IsDynamicModel( ) == DM_STATIC && source->NumBaseSurfaces( ) > 0 ) {
+		const bool	mover = owner->IsType( idMover::Type ) || owner->IsType( idMover_Binary::Type ) ||
+							owner->IsType( idMover_Periodic::Type );
+		const float baked =
+			secondary && !idStr::Icmp( owner->spawnArgs.GetString( "source_classname" ), "func_rotating" )
+				? owner->spawnArgs.GetFloat( "model2scale" )
+				: 0;
+		scale = jkx::PropScaleJK3MP( owner->spawnArgs.GetInt( "iModelScale" ), mover, secondary, baked );
+	}
+
+	// reloadModels can replace the geometry under the same manager pointer.
+	// Keep the previous copy alive until the world releases its reference.
+	jkx::propModelJK3MP_t *old = cache;
+	if ( scale == 1.0f ) {
+		cache = NULL;
+	} else if ( !cache || cache->scale != scale || cache->source != source || cache->stamp != source->Timestamp( ) ||
+				cache->first != source->Surface( 0 )->geometry ) {
+		idRenderModel *copy = jkx::CopyPropJK3MP( *source, scale );
+		cache = copy ? new jkx::propModelJK3MP_t{ copy, source, source->Surface( 0 )->geometry, source->Timestamp( ),
+												  scale }
+					 : NULL;
+	}
+
+	renderEntity_t visible = model;
+	if ( cache ) {
+		visible.hModel = cache->copy;
+		visible.bounds = cache->copy->Bounds( );
+	}
+	if ( handle == -1 ) {
+		handle = gameRenderWorld->AddEntityDef( &visible );
+	} else {
+		gameRenderWorld->UpdateEntityDef( handle, &visible );
+	}
+	if ( old != cache ) {
+		FreePropJK3MP( old );
+	}
+	return handle;
+}
+
 static int SubmitPresentationModel( idEntity &entity, int handle, const renderEntity_t &model ) {
 	// Native MD5 culling uses the submitted local bounds. Preserve the
 	// entire deformed pose even if a limb extends past Raven's sphere.
@@ -1620,6 +1745,11 @@ static int SubmitPresentationModel( idEntity &entity, int handle, const renderEn
 			visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
 		}
 		submitted = &visible;
+	}
+	if ( entity.scaledProp ||
+		 ( gameLocal.isMultiplayer && !model.numJoints && model.hModel &&
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && entity.spawnArgs.FindKey( "iModelScale" ) ) ) {
+		return idEntity::SubmitPropJK3MP( &entity, handle, *submitted, entity.scaledProp, false );
 	}
 	if ( handle == -1 ) {
 		return gameRenderWorld->AddEntityDef( submitted );
@@ -1995,8 +2125,9 @@ void idEntity::FreeModelDef( void ) {
 
 		for( cent = clientEntities.Next(); cent != NULL; cent = cent->bindNode.Next() ) {
 			cent->FreeEntityDef();
-		}	
-	}	
+		}
+	}
+	FreePropJK3MP( scaledProp );
 }
 
 /*

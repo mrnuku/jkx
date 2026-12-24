@@ -8370,6 +8370,7 @@ static void TestIcarusMissionFailure( ) {
 		Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "failed", &named, result ),
 			   "Outcast failure key rejected" );
 	}
+#include "X6FailureTest.inl"
 	for ( int academy = 0; academy <= 1; ++academy ) {
 		int start = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );
 		start	  = AddCameraFixtureText( bytes, start, "SET_MISSIONSTATUSTEXT" );

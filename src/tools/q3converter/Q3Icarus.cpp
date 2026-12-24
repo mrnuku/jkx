@@ -2,6 +2,7 @@
 #include "Q3Icarus.h"
 #include "Q3Roff.h"
 #include "../../game/jkx/sp/script/Equipment.h"
+#include "../../game/jkx/jk3sp/script/MissionFailure.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../framework/MovieTransport.h"
 #include "../../idlib/Endian.h"
@@ -50,9 +51,9 @@ const char *CampaignFailureKey( int index ) {
 }
 
 // Academy SP game/objectives.h. Keep the existing Yavin language keys stable.
-// Follow retail order independently of STR line order. Academy retains the
-// Jan, Lando and Warden enums but has no corresponding SP_INGAME entries
-// or mission script references. Keep them out of the accepted input set.
+// These indices are language slots, not the ordinal assigned by a STAT_*
+// command. Append the three inherited names missing from SP_INGAME so
+// the existing Academy translations retain their original ids.
 const char *AcademyMissionKey( int index, bool failure ) {
 	static const char *const failures[]	  = { "MISSIONFAILED_LUKE",
 											  "MISSIONFAILED_R5D2",
@@ -167,7 +168,13 @@ const char *AcademyMissionKey( int index, bool failure ) {
 		return NULL;
 	}
 	if ( failure ) {
-		return index < int( sizeof( failures ) / sizeof( failures[ 0 ] ) ) ? failures[ index ] : NULL;
+		const int count = int( sizeof( failures ) / sizeof( failures[ 0 ] ) );
+		if ( index < count ) {
+			return failures[ index ];
+		}
+		index -= count;
+		const int inherited = int( sizeof( jkx::inheritedFailuresJK3SP ) / sizeof( jkx::inheritedFailuresJK3SP[ 0 ] ) );
+		return index < inherited ? jkx::inheritedFailuresJK3SP[ index ].name : NULL;
 	}
 	return index < int( sizeof( objectives ) / sizeof( objectives[ 0 ] ) ) ? objectives[ index ] : NULL;
 }
@@ -188,7 +195,8 @@ int AcademyMissionId( const char *key, bool failure ) {
 			if ( AsciiEqual( name, "missionfailed_rosh" ) ) {
 				return 91000003;
 			}
-			return ( failure ? 91001000 : 91000100 ) + i;
+			const int inherited = failure ? jkx::InheritedFailureJK3SP( name ) : 0;
+			return inherited ? inherited : ( failure ? 91001000 : 91000100 ) + i;
 		}
 	}
 	return 0;

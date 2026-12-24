@@ -41,6 +41,7 @@ public:
 	static void StyleDescription( const char *text );
 	static void RecordExit( idDict &state, const idDict &exit );
 	static void Store( const idDict &state, idDict &persistent );
+	static bool OwnsFailure( const idPlayer &player );
 	static bool HandleInput( idPlayer &player, const usercmd_t &cmd );
 	static void OpenNamed( const idCmdArgs &args );
 	static void MenuKey( const idCmdArgs &args );

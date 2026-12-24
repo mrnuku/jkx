@@ -5,6 +5,7 @@
 #include "../../weapon/WeaponIdentity.h"
 #include "../../sp/Inventory.h"
 #include "../../sp/hud/Datapad.h"
+#include "../../sp/hud/Result.h"
 #include "../../sp/hud/MenuFocus.h"
 #include "../../sp/hud/MenuStack.h"
 #include "../../sp/hud/MenuScroll.h"
@@ -545,7 +546,7 @@ idVec4 HelpRect( const idDict &layout, int page, const char *item ) {
 	return r;
 }
 
-bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
+bool MovePointer( idDict &state, const usercmd_t &cmd, int move ) {
 	const bool initialized = state.GetBool( "selection_mouse_init" );
 	const int  dx		   = short( cmd.mx - state.GetInt( "selection_mx" ) );
 	const int  dy		   = short( cmd.my - state.GetInt( "selection_my" ) );
@@ -561,7 +562,11 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 		state.SetInt( "selection_x", idMath::ClampInt( 0, 639, state.GetInt( "selection_x", "320" ) + dx ) );
 		state.SetInt( "selection_y", idMath::ClampInt( 0, 479, state.GetInt( "selection_y", "240" ) + dy ) );
 	}
-	if ( !state.GetBool( "selection_pointer" ) ) {
+	return state.GetBool( "selection_pointer" );
+}
+
+bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
+	if ( !MovePointer( state, cmd, move ) ) {
 		return false;
 	}
 	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
@@ -629,8 +634,9 @@ void Confirm( idPlayer &player ) {
 	const idStr map	  = state.GetString( "selection_map" );
 	const idStr path  = idStr( "maps/jk3/" ) + map;
 	// A mission script can redirect a pending choice before the player confirms it.
-	if ( !player.CanChangeCampaignMap( ) || !idGameDirPolicy::IsPortableSegment( map ) ||
-		 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
+	if ( ( !player.CanChangeCampaignMap( ) && !state.GetBool( "missionFailedRetry" ) ) ||
+		 !idGameDirPolicy::IsPortableSegment( map ) || fileSystem->ReadFile( path + ".map", NULL ) <= 0 ||
+		 fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
 		state.SetBool( "selection_failed", true );
 		gameLocal.Warning( "JKX campaign destination unavailable: %s", map.c_str( ) );
 		return;
@@ -667,6 +673,7 @@ void Confirm( idPlayer &player ) {
 		if ( allocate ) {
 			state.SetInt( powers[ power ].key, state.GetInt( powers[ power ].key ) + 1 );
 		}
+		state.SetInt( "tier_force_increment", allocate ? power : -1 );
 		state.SetInt( "selection_bits", bits );
 	}
 	state.SetInt( "tier_storyinfo", state.GetInt( "selection_story" ) );
@@ -680,7 +687,8 @@ void Confirm( idPlayer &player ) {
 }
 
 void jkxCampaign::Store( const idDict &state, idDict &persistent ) {
-	static const char *const keys[] = { "tier_storyinfo", "tiers_complete", "storyhead", "weapon_menu", "saber_menu" };
+	static const char *const keys[] = { "tier_storyinfo", "tier_force_increment", "tiers_complete",
+										"storyhead",	  "weapon_menu",		  "saber_menu" };
 	for ( const char *key : keys ) {
 		if ( state.FindKey( key ) ) {
 			persistent.Set( key, state.GetString( key ) );
@@ -1141,9 +1149,103 @@ void jkxCampaign::OpenNamed( const idCmdArgs &args ) {
 	}
 }
 
+bool jkxCampaign::OwnsFailure( const idPlayer &player ) {
+	return !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+		   jkxClassicHud::ClassicHudActive( ) &&
+		   ( player.health <= 0 || player.spawnArgs.GetBool( "missionStatusShow" ) );
+}
+
+static void FailureActionJK3( idPlayer &player, int move, bool accept ) {
+	idDict	 &state	 = player.spawnArgs;
+	const int count	 = jkx::FailureRowsJK3( state.GetBool( "missionFailedSelect" ) );
+	const int choice = idMath::ClampInt( 0, count - 1, state.GetInt( "missionFailedChoice" ) );
+	if ( move ) {
+		state.SetBool( "selection_pointer", false );
+		state.SetInt( "missionFailedChoice", ( choice + count + move ) % count );
+		jkx::MenuFocusSoundSP( player, true );
+		return;
+	}
+	if ( !accept ) {
+		return;
+	}
+	switch ( choice ) {
+		case 0:
+			gameLocal.sessionCommand = "missionCheckpoint";
+			break;
+		case 1:
+			gameLocal.sessionCommand = "missionLoad";
+			break;
+		case 2:
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "loadGame quick\n" );
+			break;
+		case 3: {
+			const int story = state.GetInt( "tier_storyinfo" );
+			if ( story < 1 || story > 18 ) {
+				return;
+			}
+			// UI_DecrementForcePowerLevel refunds only the power chosen
+			// before this mission. A second loss must not refund it again.
+			const int power = state.GetInt( "tier_force_increment", "-1" );
+			if ( power >= 0 && power < 8 ) {
+				const char *key = powers[ power ].key;
+				state.SetInt( key, Max( 0, state.GetInt( key ) - 1 ) );
+				state.Delete( "tier_force_increment" );
+			}
+			ClearSelection( state );
+			state.SetBool( "missionFailedRetry", true );
+			state.SetInt( "selection_story", story );
+			state.SetInt( "selection_tier", ( story - 1 ) / 6 );
+			state.Set( "selection_complete", state.GetString( "tiers_complete" ) );
+			state.Set( "selection_head", state.GetString( "storyhead" ) );
+			state.SetBool( "selection_pressed", true );
+			SetPage( state, MISSIONS );
+			break;
+		}
+	}
+}
+
+static void FailureInputJK3( idPlayer &player, const usercmd_t &cmd ) {
+	idDict &state = player.spawnArgs;
+	if ( state.GetBool( "missionFailedRetry" ) ) {
+		SelectionInput( player, cmd, false );
+		return;
+	}
+	const int  story  = state.GetInt( "tier_storyinfo" );
+	const bool select = story >= 1 && story <= 18;
+	state.SetBool( "missionFailedSelect", select );
+	const int  move	   = cmd.forwardmove < -32 ? 1 : cmd.forwardmove > 32 ? -1 : 0;
+	const bool accept  = ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_USE ) ) != 0;
+	const bool pressed = state.GetBool( "selection_pressed", "1" );
+	state.SetBool( "selection_pressed", move || accept );
+	if ( MovePointer( state, cmd, move ) ) {
+		const int x = state.GetInt( "selection_x" );
+		const int y = state.GetInt( "selection_y" );
+		if ( x < 170 || x >= 470 || y < jkx::FailureRowYJK3( 0 ) ||
+			 y >= jkx::FailureRowYJK3( jkx::FailureRowsJK3( select ) ) ) {
+			return;
+		}
+		const int row = ( y - jkx::FailureRowYJK3( 0 ) ) / 20;
+		if ( row != state.GetInt( "missionFailedChoice" ) ) {
+			state.SetInt( "missionFailedChoice", row );
+			jkx::MenuFocusSoundSP( player, true );
+		}
+	}
+	if ( !pressed ) {
+		FailureActionJK3( player, move, accept );
+	}
+}
+
 bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 	if ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
+	}
+	if ( OwnsFailure( player ) && player.spawnArgs.GetBool( "missionFailedOpen" ) ) {
+		if ( gameLocal.inCinematic || gameLocal.GetCamera( ) || gameLocal.IsPresentationMenuPaused( ) ) {
+			return true;
+		}
+		ui_campaignMenu.SetBool( true );
+		FailureInputJK3( player, cmd );
+		return true;
 	}
 	if ( player.health <= 0 || player.spawnArgs.GetBool( "missionStatusShow" ) ) {
 		if ( ui_campaignMenu.GetBool( ) || jkx::CampaignSaberMenu( ) || CampaignDatapad( player ) ) {
@@ -1155,6 +1257,15 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		}
 		if ( page || player.spawnArgs.GetInt( "selection_reward" ) ) {
 			ClearSelection( player.spawnArgs );
+		}
+		if ( OwnsFailure( player ) &&
+			 jkx::ShowResultSP( gameLocal.time, player.spawnArgs.GetInt( "missionStatusDeadTime" ), player.health <= 0,
+								player.spawnArgs.GetBool( "missionStatusShow" ), gameLocal.IsPresentationMenuPaused( ),
+								gameLocal.inCinematic || gameLocal.GetCamera( ) ) ) {
+			player.spawnArgs.SetBool( "missionFailedOpen", true );
+			ui_campaignMenu.SetBool( true );
+			FailureInputJK3( player, cmd );
+			return true;
 		}
 		return false;
 	}
@@ -1175,7 +1286,8 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 
 void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || gameLocal.isMultiplayer || !ui_campaignMenu.GetBool( ) || player->health <= 0 ) {
+	if ( !player || gameLocal.isMultiplayer || !ui_campaignMenu.GetBool( ) ||
+		 ( player->health <= 0 && !OwnsFailure( *player ) ) ) {
 		return;
 	}
 	const char *key		   = args.Argv( 1 );
@@ -1184,6 +1296,16 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 	const bool	enter	   = !idStr::Icmp( key, "enter" );
 	const int	vertical   = !idStr::Icmp( key, "up" ) ? 1 : !idStr::Icmp( key, "down" ) ? -1 : 0;
 	const int	horizontal = !idStr::Icmp( key, "right" ) ? 1 : !idStr::Icmp( key, "left" ) ? -1 : 0;
+	if ( OwnsFailure( *player ) && !player->spawnArgs.GetBool( "missionFailedRetry" ) ) {
+		if ( player->spawnArgs.GetBool( "missionFailedOpen" ) && !gameLocal.inCinematic && !gameLocal.GetCamera( ) ) {
+			FailureActionJK3( *player,
+							  tab || !idStr::Icmp( key, "wheeldown" ) ? 1
+							  : !idStr::Icmp( key, "wheelup" )		  ? -1
+																	  : -vertical,
+							  enter );
+		}
+		return;
+	}
 	if ( player->spawnArgs.GetInt( "selection_page" ) ) {
 		if ( ScrollInput( player->spawnArgs, key ) || !( vertical || horizontal || enter || cancel || tab ) ) {
 			return;

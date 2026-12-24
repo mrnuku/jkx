@@ -58,6 +58,7 @@ protected:
 	int							entityDefHandle;
 
 	idStr						classname;
+	jkx::propModelJK3MP_t	   *scaledProp = NULL;
 };
 
 ID_INLINE renderEntity_t* rvClientModel::GetRenderEntity ( void ) {

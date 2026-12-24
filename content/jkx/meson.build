@@ -192,6 +192,7 @@ languages = [
 ]
 foreach language : languages
   runtime_data += [['strings', language + '_jkx.lang']]
+  runtime_data += [['strings', language + '_jk3_failures.lang']]
   if language not in ['english', 'french', 'german', 'spanish']
     runtime_data += [['strings', language + '_jkx_captions.lang']]
     runtime_data += [['strings', language + '_jkx_classic.lang']]

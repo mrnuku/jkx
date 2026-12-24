@@ -12644,6 +12644,17 @@ void idSessionLocal::RunGameTic() {
 			MoveToNewMap( commandMap.c_str() );
 		} else if ( !idStr::Icmp( args.Argv( 0 ), "nextMap" ) ) {
 			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "nextMap" );
+#ifndef ID_DEDICATED
+		} else if ( !idStr::Icmp( args.Argv( 0 ), "missionCheckpoint" ) ) {
+			// Retain the session's checkpoint and level-start ownership checks.
+			HandleRestartMenuCommands( "restart" );
+		} else if ( !idStr::Icmp( args.Argv( 0 ), "missionLoad" ) ) {
+			StartMenu( );
+			UpdateRetainedHome( );
+			if ( !BeginRetainedPage( "loadGame" ) && guiMainMenu ) {
+				guiMainMenu->HandleNamedEvent( "fromRestart_toLoad" );
+			}
+#endif
 		} else if ( !idStr::Icmp( args.Argv( 0 ), "died" ) ) {
 			// restart on the same map
 			UnloadMap();
