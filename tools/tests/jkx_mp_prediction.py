@@ -325,7 +325,7 @@ def launch(args, role, options, commands):
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
                     win_ypos=845 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
-    if args.trick:
+    if getattr(args, "trick", None):
         settings.update(cg_hudStyle="classic", cg_draw2D=1, com_showFPS=1, com_showLightCount=1)
     if getattr(args, "limb_contact", False):
         if role == "server":
