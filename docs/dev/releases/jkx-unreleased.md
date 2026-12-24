@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Force Speed leaves fading body images in Academy and both multiplayer games. Use `cg_speedTrail 0` to disable them. Refresh character materials, Academy environment assets and arena deployables for Speed images, encounter dust and attached gear.
+
 - Charged pistol shots leave larger scorch marks. Armor hits show their direction in multiplayer. Refresh glass, droid, deployable and disintegration assets for the new impact effects.
 
 - First-person weapons now follow alternating steps and settle after landing. Bowcaster and DEMP2 charging use the original flicker and camera response. Rejoining a match waits for both weapon models before displaying them.

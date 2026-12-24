@@ -14,6 +14,15 @@ constexpr bool DeathViewDoneSP( int elapsed, int duration, bool falling, bool gr
 	return elapsed < 0 || elapsed > duration || ( falling && grounded ) || status || academyCamera;
 }
 
+// CG_MatrixEffect wraps only after passing the last frame of each orbit.
+constexpr int MatrixPhaseSP( int elapsed, int period ) {
+	return elapsed > 0 && period > 0 ? 1 + ( elapsed - 1 ) % period : 0;
+}
+
+constexpr int MatrixPeriodSP( int duration, bool falling, int grabSpins ) {
+	return falling ? 1000 : grabSpins > 0 ? duration / grabSpins : duration;
+}
+
 constexpr float DeathScaleSP( int elapsed, bool falling ) {
 	// CG_MatrixEffect submits a two-decimal timescale with a minimum of .01.
 	return falling ? 0.25f : elapsed < 10 ? 0.01f : float( ( elapsed + 5 ) / 10 ) / 100.0f;

@@ -91,6 +91,16 @@ jk3/saber/sword_trail
         vertexColor
     }
 }
+jkx/saber/return_shell
+{
+    translucent
+    noShadows
+    {
+        blend add
+        map _white
+        colored
+    }
+}
 jkx/saber/contact_glow
 {
     translucent

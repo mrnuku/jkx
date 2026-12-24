@@ -6689,6 +6689,9 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		// Project against the actual presentation camera, after the scene and
 		// below HUD panels and wheels. DrawHUD owns cinematic/GUI/vehicle gates.
 		gameLocal.mpGame.objectiveMarkers.Draw( this, _hud, GetRenderView() );
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
+			jkx::DrawSightHealthJK3SP( *this );
+		}
 
 		if ( focusBrackets ) {
 			if ( vrSystem != NULL && vrSystem->IsActive() ) {

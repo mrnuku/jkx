@@ -4,6 +4,7 @@
 namespace q3converter {
 struct arena_t;
 bool ExportTargetBeamMedia( assetSet_t &assets, bool academy );
+bool BobaDustGraph( assetSet_t &assets, idStr &output );
 bool WriteAsset( const idStr &name, const void *bytes, int size );
 bool ReadOutcastNPCProfile( assetSet_t &assets, const char *role, idDict &profile );
 bool GalakAttachments( assetSet_t &assets, idStr &output );

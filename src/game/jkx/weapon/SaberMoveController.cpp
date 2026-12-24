@@ -3726,6 +3726,15 @@ bool jkxSaberMoveController::BeginKyleGrab( idActor &attacker, idActor &victim, 
 		anim.PlayAnim( ANIMCHANNEL_TORSO, animations[ i ], gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, animations[ i ], gameLocal.time, 0 );
 	}
+	// WP_SabersCheckLock2 uses the attacker's complete clip for the
+	// camera, without the extra 200 ms on the victim's release.
+	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( viewer && ( viewer == &attacker || viewer == &victim ) && viewer->GetGameTitle( ) == GAME_JK3 &&
+		 cvarSystem->GetCVarInteger( "d_slowmodeath" ) > 3 ) {
+		const int length = attacker.GetAnimator( )->AnimLength( animations[ 0 ] );
+		idRandom  visual( gameLocal.time ^ attacker.entityNumber );
+		viewer->StartMatrixEffectSP( length, visual.RandomInt( 2 ) ? -1 : 1, false, false, throwGrab ? 1 : 2 );
+	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "JEDI_GRAB t=%d actors=%s,%s clips=%s,%s\n", gameLocal.time, attacker.GetName( ),
 						  victim.GetName( ), clips[ 0 ], clips[ 1 ] );

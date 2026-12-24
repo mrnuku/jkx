@@ -803,6 +803,9 @@ bool jkxStormtrooper::CheckSurrender( ) {
 // specialist animation and hull ownership before the new order binds its pose.
 void jkxStormtrooper::Think( ) {
 	if ( !jetLoopsInitialized && AcademyBehavior( ) ) {
+		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+			gameLocal.world->spawnArgs.SetBool( "bobaActive", true );
+		}
 		RestoreJetLoopsJK3SP( spawnArgs );
 		jetLoopsInitialized = true;
 	}

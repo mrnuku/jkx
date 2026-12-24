@@ -1,3 +1,4 @@
+#include "ArenaGear.h"
 // The existing player snapshot has no holdable extension bits. Send changes
 // through the same reliable entity channel as arm injuries and button holds.
 // Spawn identity routes the event, life and sequence fence command replay.
@@ -6,7 +7,8 @@ int jkxMultiplayerPlayer::EquipmentFlagsMP( ) const {
 		   ( int( hasHealthDispenser ) << 3 ) | ( int( hasAmmoDispenser ) << 4 ) |
 		   ( int( spawnArgs.GetBool( "has_eweb" ) ) << 5 ) | ( int( predicted.jetpack.carried ) << 6 ) |
 		   ( int( predicted.jetpack.active ) << 7 ) | ( int( predicted.cloak.carried ) << 8 ) |
-		   ( int( predicted.cloak.active ) << 9 ) | ( int( spawnArgs.GetBool( "siege_fast_regen" ) ) << 10 );
+		   ( int( predicted.cloak.active ) << 9 ) | ( int( spawnArgs.GetBool( "siege_fast_regen" ) ) << 10 ) |
+		   ( invulnerableTimer > gameLocal.time ? jkx::invulnerableGearMP : 0 );
 }
 
 void jkxMultiplayerPlayer::WriteEquipmentMP( idBitMsg &msg ) const {

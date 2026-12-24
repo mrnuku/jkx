@@ -21,6 +21,7 @@
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponSaber.h"
 #include "jkx/weapon/RocketIntercept.h"
+#include "jkx/jk3sp/ai/BobaDust.inl"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/Explosive.h"
 #include "jkx/weapon/MissileBounce.h"
@@ -2297,6 +2298,10 @@ void idProjectile::Event_RadiusDamage( idEntity *ignore ) {
 	}
 	const char *splash_damage = spawnArgs.GetString( "def_splash_damage" );
 	if ( splash_damage[0] != '\0' ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP &&
+			 !idStr::Icmp( GetEntityDefName( ), "rocket_projectile" ) ) {
+			jkx::BobaDustFallNear( physicsObj.GetOrigin( ), 10 );
+		}
 		gameLocal.RadiusDamage( physicsObj.GetOrigin(), this, owner, ignore, this, splash_damage, damagePower, &hitCount );
 	}
 }

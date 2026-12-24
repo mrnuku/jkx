@@ -55,6 +55,8 @@ static bool DeployableTexture( flybyMedia_t &media, const char *name, const char
 	return PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), media.output, media.owned );
 }
 
+#include "Q3ArenaGear.inl"
+
 // CG_DrawPlayerShield reuses testboom, with the halfShieldShell material
 // replacing every surface. The two retail archives supply different models.
 static bool ExportHalfShield( flybyMedia_t &media ) {
@@ -123,7 +125,8 @@ static void ShieldNoiseTable( idStr &materials, const idStr &name ) {
 // shaders/mp.shader gfx/misc/{red,blue}_{porta,dmg}shield. Only the
 // damaged blue overlay uses a non-additive destination blend factor.
 static bool ExportShieldMaterials( flybyMedia_t &media ) {
-	if ( !ExportHalfShield( media ) || !DeployableTexture( media, "redstatic", "gfx/misc/" ) ) {
+	if ( !ExportHalfShield( media ) || !ExportArenaGear( media ) ||
+		 !DeployableTexture( media, "redstatic", "gfx/misc/" ) ) {
 		return false;
 	}
 	const idStr noise = idStr( outputNamespace.assets ) + "ShieldNoise";

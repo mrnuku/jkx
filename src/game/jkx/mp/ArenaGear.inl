@@ -1,0 +1,223 @@
+#include "ArenaGear.h"
+#include "../weapon/SaberWrist.h"
+#include "../jk3mp/RepeaterOrb.h"
+
+static void FreeGearMP( int &handle ) {
+	if ( handle >= 0 ) {
+		gameRenderWorld->FreeEntityDef( handle );
+		handle = -1;
+	}
+}
+
+static void ShowGearMP( int &handle, renderEntity_t &model ) {
+	model.bounds = model.hModel->Bounds( &model );
+	if ( handle < 0 ) {
+		handle = gameRenderWorld->AddEntityDef( &model );
+	} else {
+		gameRenderWorld->UpdateEntityDef( handle, &model );
+	}
+}
+
+void jkxMultiplayerPlayer::ClearGearMP( ) {
+	for ( int &handle : gearHandles ) {
+		FreeGearMP( handle );
+	}
+	if ( flagGlow >= 0 ) {
+		gameRenderWorld->FreeLightDef( flagGlow );
+		flagGlow = -1;
+	}
+	delete jetpackPose;
+	jetpackPose = NULL;
+}
+
+static const idDict *JetpackMarkersMP( const idRenderModel &model ) {
+	idStr stem;
+	idStr( model.Name( ) ).ExtractFileBase( stem );
+	// The importer emits one mesh per player skin but a single chest bolt
+	// per GLM. Modular characters use the original family name directly.
+	if ( stem.StripLeadingOnce( "mp3bot_" ) ) {
+		while ( stem.Last( '_' ) > 0 ) {
+			stem.CapLength( stem.Last( '_' ) );
+			const idDict *markers = gameLocal.FindEntityDefDict( "jetpack/" + stem, false );
+			if ( markers ) {
+				return markers;
+			}
+		}
+		return NULL;
+	}
+	return gameLocal.FindEntityDefDict( "jetpack/" + stem, false );
+}
+
+static float GearTriangleMP( int period ) {
+	const int sample = ( gameLocal.time % period ) * 1024 / period;
+	return ( sample < 256 ? sample : sample < 768 ? 512 - sample : sample - 1024 ) / 256.0f;
+}
+
+static bool RefractGearMP( renderEntity_t &shell, const renderView_t &view, int effect ) {
+	const idVec3 offset = shell.origin - view.vieworg;
+	const float	 depth	= offset * view.viewaxis[ 0 ];
+	const int	 width	= renderSystem->GetScreenWidth( );
+	const int	 height = renderSystem->GetScreenHeight( );
+	if ( depth < 0.01f || width < 256 || height < 256 || view.fov_x <= 0 || view.fov_y <= 0 ) {
+		return false;
+	}
+	const int	x		   = width / 2;
+	const int	y		   = height / 2;
+	const float screenX	   = x + ( offset * view.viewaxis[ 1 ] ) * ( x / depth * ( 90.0f / view.fov_x ) );
+	const float screenY	   = y - ( offset * view.viewaxis[ 2 ] ) * ( y / depth * ( 90.0f / view.fov_y ) );
+	shell.shaderParms[ 4 ] = float( jkx::RepeaterCornerJK3MP( width, 256, screenX ) ) / width;
+	shell.shaderParms[ 5 ] = float( jkx::RepeaterCornerJK3MP( height, 256, screenY ) ) / height;
+	shell.shaderParms[ 6 ] = 256.0f / width;
+	shell.shaderParms[ 7 ] = 256.0f / height;
+	shell.shaderParms[ 8 ] = 1.0f / ( 2.0f + GearTriangleMP( 2500 ) );
+	const bool dark		   = effect == jkx::shellDark;
+	const bool shield	   = effect == jkx::shellProtection;
+	const bool yellow	   = effect == jkx::shellLizard;
+	shell.shaderParms[ 0 ] = shield ? 0 : dark ? 100.0f / 255 : 1;
+	shell.shaderParms[ 1 ] = dark ? 0 : 1;
+	shell.shaderParms[ 2 ] = dark || shield || yellow ? 0 : 1;
+	shell.shaderParms[ 3 ] = ( shield || yellow ? 100.0f : 20.0f ) / 255;
+	shell.customShader	   = declManager->FindMaterial( "jk3/deployables/refract" );
+	return true;
+}
+
+// CG_AddWeaponWithPowerups draws the Academy view gun every electric
+// frame. Its material choice is independent of the body flicker.
+static void GearWeaponShockMP( rvViewWeapon &gun, bool active ) {
+	renderEntity_t &model = *gun.GetRenderEntity( );
+	if ( model.overlayShader ) {
+		const char *name = model.overlayShader->GetName( );
+		if ( idStr::Icmp( name, "jk2/electric" ) && idStr::Icmp( name, "jk2/fullbodyelectric2" ) ) {
+			return;
+		}
+	} else if ( !active ) {
+		return;
+	}
+	idRandom	random( gameLocal.framenum ^ gun.entityNumber );
+	const char *material = random.RandomInt( 2 ) ? "jk2/electric" : "jk2/fullbodyelectric2";
+	gun.SetOverlayShader( active ? declManager->FindMaterial( material ) : NULL );
+	// Keep the body's fade register fully lit until the weapon effect stops.
+	model.shaderParms[ 11 ] = active ? MS2SEC( gameLocal.time ) + 1.0f : 0.0f;
+	gun.UpdateVisuals( );
+}
+
+void jkxMultiplayerPlayer::PresentGearMP( ) {
+	if ( !gameLocal.isNewFrame ) {
+		return;
+	}
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( academy && weaponViewModel && IsLocalClient( ) ) {
+		GearWeaponShockMP( *weaponViewModel.GetEntity( ),
+						   health > 0 && !spectating && !IsHidden( ) && shockDeadline > gameLocal.time );
+	}
+	const bool pack		  = academy && predicted.jetpack.carried;
+	const bool protection = gameLocal.isClient
+								? equipment.life == predicted.life && ( equipment.flags & jkx::invulnerableGearMP )
+								: invulnerableTimer > gameLocal.time;
+	const int  effects	  = jkx::ArenaShellsMP( HasYsalamiri( ), HasForceBoon( ), HasEnlightenment( false ),
+												HasEnlightenment( true ), protection );
+	const bool red		  = PowerUpActive( POWERUP_CTF_MARINEFLAG );
+	const bool blue		  = PowerUpActive( POWERUP_CTF_STROGGFLAG );
+	const bool neutral	  = PowerUpActive( POWERUP_CTF_ONEFLAG );
+	idPlayer  *viewer	  = gameLocal.GetLocalPlayer( );
+	const int  handle	  = GetModelDefHandle( );
+	if ( !viewer || viewer->GetInstance( ) != GetInstance( ) || fl.networkStale || health <= 0 || spectating ||
+		 IsHidden( ) || wasHidden || Cloaked( ) || handle < 0 || !( pack || effects || red || blue || neutral ) ) {
+		ClearGearMP( );
+		return;
+	}
+	const renderEntity_t *body = gameRenderWorld->GetRenderEntity( handle );
+	if ( !body || !body->hModel ) {
+		ClearGearMP( );
+		return;
+	}
+	idVec3 origin = body->origin;
+	origin.z += GetPhysics( )->GetBounds( )[ 0 ].z + 24;
+	if ( red || blue || neutral ) {
+		idRandom	  random( gameLocal.framenum ^ ( entityNumber << 8 ) );
+		const float	  radius = 200 + random.RandomInt( 32 );
+		renderLight_t light	 = { };
+		light.origin		 = origin;
+		light.axis			 = mat3_identity;
+		light.pointLight	 = true;
+		light.noShadows		 = true;
+		light.detailLevel	 = DEFAULT_LIGHT_DETAIL_LEVEL;
+		light.lightRadius.Set( radius, radius, radius );
+		light.shaderParms[ 0 ]					  = blue ? 0.2f : 1;
+		light.shaderParms[ 1 ]					  = neutral ? 1 : 0.2f;
+		light.shaderParms[ 2 ]					  = red ? 0.2f : 1;
+		light.shaderParms[ SHADERPARM_TIMESCALE ] = 1;
+		if ( flagGlow < 0 ) {
+			flagGlow = gameRenderWorld->AddLightDef( &light );
+		} else {
+			gameRenderWorld->UpdateLightDef( flagGlow, &light );
+		}
+	} else if ( flagGlow >= 0 ) {
+		gameRenderWorld->FreeLightDef( flagGlow );
+		flagGlow = -1;
+	}
+	int count = 0;
+	if ( pack ) {
+		renderEntity_t model   = { };
+		const idDict  *markers = JetpackMarkersMP( *body->hModel );
+		if ( jkx::SampleActorBolt( *GetAnimator( ), gameLocal.time, markers, "chestg", model.origin, model.axis, NULL,
+								   body, NULL ) ) {
+			if ( !jetpackPose ) {
+				jetpackPose = new idAnimator;
+				jetpackPose->SetModel( "jk3mp_jetpack" );
+			}
+			model.hModel = jetpackPose->ModelHandle( );
+			if ( model.hModel ) {
+				model.axis					  = idAngles( 0, -90, 0 ).ToMat3( ) * model.axis;
+				model.entityNum				  = entityNumber;
+				model.suppressSurfaceInViewID = body->suppressSurfaceInViewID;
+				model.suppressShadowInViewID  = body->suppressShadowInViewID;
+				jetpackPose->GetJoints( &model.numJoints, &model.joints );
+				ShowGearMP( gearHandles[ count++ ], model );
+			}
+		}
+	}
+	const renderView_t *view = effects ? viewer->GetRenderView( ) : NULL;
+	origin.z += 9;
+	idVec3 dir = view ? origin - view->vieworg : vec3_origin;
+	if ( view && dir.Normalize( ) > 0.1f ) {
+		const char	  *names[] = { "ysalamiri", "boon", "light", "dark", "invulnerable" };
+		const char	  *root	   = academy ? "jk3" : "jk2";
+		idRenderModel *sphere  = renderModelManager->CheckModel( va( "models/%s/deployables/testboom.md3", root ) );
+		const bool	   refract = academy && ( !view->viewID || view->viewID != entityNumber + 1 ) &&
+								 cvarSystem->GetCVarBool( "cg_renderToTextureFX" );
+		for ( int i = 0; sphere && i <= jkx::shellProtection; ++i ) {
+			if ( !( effects & ( 1 << i ) ) ) {
+				continue;
+			}
+			renderEntity_t shell = { };
+			shell.hModel		 = sphere;
+			shell.entityNum		 = entityNumber;
+			shell.noShadow = shell.noSelfShadow = true;
+			shell.origin						= origin;
+			const float scale					= jkx::ArenaShellScaleMP( i, academy );
+			idAngles	angles					= dir.ToAngles( );
+			angles.roll += 180;
+			if ( academy ) {
+				angles.pitch += 180;
+				shell.axis = angles.ToMat3( ) * scale;
+			} else {
+				shell.axis = idMat3( -dir, ( -dir ).Cross( view->viewaxis[ 2 ] ), -view->viewaxis[ 2 ] ) * scale;
+			}
+			shell.customShader	   = declManager->FindMaterial( va( "%s/deployables/%s", root, names[ i ] ) );
+			shell.shaderParms[ 3 ] = Min( 1.0f, 1 + 0.5f * GearTriangleMP( 2000 ) );
+			ShowGearMP( gearHandles[ count++ ], shell );
+			if ( refract ) {
+				shell.origin -= dir * 40;
+				angles.pitch -= 180;
+				shell.axis = angles.ToMat3( ) * ( scale * 0.5f );
+				if ( RefractGearMP( shell, *view, i ) ) {
+					ShowGearMP( gearHandles[ count++ ], shell );
+				}
+			}
+		}
+	}
+	for ( ; count < 9; ++count ) {
+		FreeGearMP( gearHandles[ count ] );
+	}
+}
