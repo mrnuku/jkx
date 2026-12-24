@@ -1,0 +1,168 @@
+"""Staged H26 arena HUD qualification. No map overlays or generated assets."""
+import argparse
+from contextlib import ExitStack
+from pathlib import Path
+import re
+import shutil
+import struct
+import time
+
+import jkx_mp_prediction as net
+
+ROOT = net.ROOT
+
+ARENAS = {"jk2": "jk2/ffa_raven", "jk3": "jk3/ffa2"}
+ROLES = ("server", "client1", "client2", "client3")
+REPORT = "openq4_reportMPState"
+
+
+def verify(name, data, host, arena, folder, captures):
+    if "Vulkan: created swapchain 1280x720" not in data:
+        raise RuntimeError("Missing Vulkan 720p swapchain")
+    if data.count(f"Map: {arena}\n") < 2 or f"LightGrid setup for maps/{arena} used packed data" not in data:
+        raise RuntimeError("Expected initial and reconnect map loads with packed lighting")
+    if host.count("client 2 connected.") != 2 or "client 2 disconnected." not in host:
+        raise RuntimeError("Server did not observe a disconnect and a second admission")
+    records = re.findall(r"MP_LOCAL client=(\d+) .*? spectator=(\d+) fake=0 spectating=(\d+)", data)
+    phases = re.findall(r"MP_STATE time=\d+ gametype=\d+ phase=(\d+)", data)
+    print("states", records, "phases", phases, flush=True)
+    if records != [("2", "2", "0"), ("2", "0", "1"), ("2", "2", "0"), ("2", "2", "0")] or phases != ["3"] * 4:
+        raise RuntimeError("Expected play, watch slot 0, return to play and reconnect during active DM")
+    sample = data.partition("H26_BEGIN")[2].partition("H26_SPECTATE")[0]
+    if re.search(r"(?im)^(?:\^\d)?WARNING:.*#str_(900660|912002)", data):
+        raise RuntimeError("Force labels missing")
+    following = data.partition("H26_SPECTATE")[2].partition("MP_LOCAL client=2")[0]
+    if "JKX_MP_HUD local=2 view=0 " not in following:
+        raise RuntimeError("Missing HUD of followed player")
+    net.check_hud(sample, 2, 3, name)
+    stock = sample.partition("H26_STOCK_BEGIN")[2].partition("H26_STOCK_END")[0]
+    if not stock or "JKX_MP_HUD local=" in stock or "JKX_MP_BOARD rows=" in stock:
+        raise RuntimeError("Classic HUD active during Stock capture")
+    for leaf, path in captures.items():
+        if f"Wrote screenshots/{path.name}" not in data:
+            raise RuntimeError(f"No screenshot confirmation for {leaf}")
+        frame = path.read_bytes()
+        if frame[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", frame[16:24]) != (1280, 720):
+            raise RuntimeError(f"Bad capture {path}")
+    if captures["stock"].read_bytes() == captures["hud"].read_bytes():
+        raise RuntimeError("Identical Classic and Stock screenshots")
+    print("PASS", arena, folder, flush=True)
+
+
+def run(args, title, stamp):
+    arena = ARENAS[title]
+    tag = f"h26_{title}_{stamp}"
+    folder = ROOT / ".tmp/h26mp" / tag
+    folder.mkdir(parents=True)
+    print("Evidence:", folder, flush=True)
+    for suffix in (".map", ".proc", ".lightgridpack"):
+        if not (net.RUNTIME / "jkx/maps" / arena).with_suffix(suffix).is_file():
+            raise FileNotFoundError(f"{arena}{suffix}")
+    profiles = {role: net.OUT / role / "jkx" for role in ROLES}
+    for profile in profiles.values():
+        if not profile.is_dir() or list((profile / "maps" / title).glob(Path(arena).name + ".*")):
+            raise RuntimeError(f"Missing profile or map override in {profile}")
+    jobs = {}
+    logs = {}
+    captures = {}
+    with ExitStack() as cleanup:
+        def cfg(role, label, commands):
+            path = profiles[role] / f"{tag}_{label}.cfg"
+            with path.open("x", encoding="ascii") as stream:
+                cleanup.callback(path.unlink, missing_ok=True)
+                stream.write("\n".join(commands) + "\n")
+            shutil.copyfile(path, folder / f"{role}-{label}.cfg")
+            return path.name
+
+        def shot(leaf):
+            prefix = f"mp-{tag}" if leaf in ("hud", "stock", "scale", "board") else tag
+            path = profiles["client3"] / "screenshots" / f"{prefix}-{leaf}.png"
+            captures[leaf] = path
+            return f'screenshot "screenshots/{path.name}"'
+
+        def launch(role, settings, command):
+            logname = f"logs/{tag}.log"
+            settings.update(logFileName=logname, r_renderApi="vulkan", developer=1, com_showFPS=0,
+                            net_forceLatency=0, net_forceJitter=0, net_forceDrop=0,
+                            net_serverClientTimeout=240, net_clientServerTimeout=240)
+            logs[role] = profiles[role] / logname
+            jobs[role], _ = net.launch(args, role, settings, command)
+
+        def wait(role, token):
+            net.wait(jobs[role], logs[role], token, timeout=420, server=jobs["server"])
+
+        server = cfg("server", "host", [
+            "set si_minPlayers 2", "set si_maxPlayers 4", "set si_warmup 1", "set si_useReady 0",
+            "set si_countDown 4", "set g_doWarmup 0", "set si_jkRules 0", "set si_powerDuel 0",
+            "set si_pure 0", "set si_spectators 1", "set si_timeLimit 0", "set si_fragLimit 20",
+            "set bot_minPlayers 0", "set bot_enable 0", "set g_mapRotation 0", "set g_mapPick 0",
+            "set g_mapQueue 0", f"set si_mapCycle {arena}", f"spawnServer {arena}"])
+        rejoined = cfg("client3", "rejoined", [
+            "waitMsec 1500", "forceMenu commit", "team free", "waitMsec 5000", "forceMenu commit", "waitMsec 900", REPORT, shot("rejoined"), "wait 6", "echo H26_DONE"])
+        # The board dismissal is asynchronous. Resume the capture sequence only
+        # once the local HUD has actually drawn again.
+        gate = cfg("client3", "gate", ["waitMsec 150", f"exec {tag}_gate.cfg"])
+        observer = cfg("client3", "sample", [
+            "waitMsec 1500", "team free", "waitMsec 5500", "forceMenu open", "waitMsec 1600", shot("menu"),
+            "wait 6", "forceMenu commit", "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26", "waitMsec 2200", shot("hud"),
+            "wait 4", "testScoreboard 4200", "waitMsec 1800", shot("board"), "wait 5", "testScoreboard 1",
+            "waitMsec 1500", "echo H26_CLOSE", f"exec {gate}"])
+        remaining = cfg("client3", "postboard", [
+            "set ui_hudScale 1.25", "waitMsec 650", shot("scale"), "wait 4",
+            "set ui_hudScale 1", "set cg_hudStyle stock", "waitMsec 800", "echo H26_STOCK_BEGIN",
+            shot("stock"), "waitMsec 1200", "echo H26_STOCK_END", "set cg_hudStyle classic",
+            "waitMsec 4000", "echo H26_SPECTATE", "set ui_spectate Spectate", "waitMsec 9500",
+            "follow 0", "waitMsec 1700", "forceMenu commit", "waitMsec 700", REPORT, shot("follow"), "wait 6",
+            "follow free", "waitMsec 1500", "team free", "waitMsec 6500", REPORT, f"set g_autoExecAfterMapLoad {rejoined}", "reconnect"])
+        try:
+            launch("server", dict(net_port=28990, net_serverDedicated=1), ["+exec", server])
+            net.position_server_console(jobs["server"], args.x)
+            wait("server", "Server spawned on port 28990")
+            wait("server", " entities spawned, ")
+            if f"Map: {arena}\n" not in logs["server"].read_text(errors="replace"):
+                raise RuntimeError("Server did not load the requested arena")
+            for slot, role in enumerate(ROLES[1:]):
+                startup = observer if slot == 2 else cfg(role, "idle", [
+                    "waitMsec 1500", "team free", "waitMsec 4200", "forceMenu commit", REPORT, "echo H26_PEER_READY"])
+                settings = dict(net_port=28991 + slot, ui_name=f"H26_{slot}", ui_retained=1,
+                                ui_spectate="Play", ui_ready="Ready", cg_hudStyle="classic", cg_draw2D=1,
+                                ui_hudScale=1, con_notifyTime=0, r_useLightGrid=1, sys_lang="english",
+                                win_xpos=args.x + 120 * slot, win_ypos=60 + 65 * slot,
+                                g_autoExecAfterMapLoad=startup, g_autoExecAfterMapLoadDelayMs=500)
+                launch(role, settings, ["+connect", "127.0.0.1:28990"])
+                if slot == 2:
+                    wait(role, "H26_CLOSE")
+                    net.wait(jobs[role], logs[role], re.compile(r"H26_CLOSE(?s:.*?)JKX_MP_HUD local=2 view=2 "), timeout=25, server=jobs["server"])
+                    dest = profiles[role] / gate
+                    (profiles[role] / remaining).replace(dest)
+                    print("HUD resumed after board", flush=True)
+                wait(role, "H26_DONE" if slot == 2 else "H26_PEER_READY")
+                data = logs[role].read_text(errors="replace")
+                if f"Map: {arena}\n" not in data or not re.search(rf"MP_LOCAL client={slot} .*? spectating=0", data):
+                    raise RuntimeError(f"Expected {role} in play on {arena}")
+            verify(tag, data, logs["server"].read_text(errors="replace"), arena, folder, captures)
+        finally:
+            for process in reversed(list(jobs.values())):
+                if process.poll() is None:
+                    process.kill()
+                process.wait()
+            for role, log in logs.items():
+                if log.is_file():
+                    shutil.copyfile(log, folder / f"{role}.log")
+            for leaf, path in captures.items():
+                if path.is_file():
+                    shutil.copyfile(path, folder / f"{leaf}.png")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--x", type=int, default=3840)
+    parser.add_argument("--title", choices=(*ARENAS, "both"), default="both")
+    parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
+                        charge_guard=False, kick=False)
+    options = parser.parse_args()
+    options.q4 = options.q4.resolve(strict=True)
+    stamp = str(time.time_ns())
+    for game in (ARENAS if options.title == "both" else (options.title,)):
+        run(options, game, stamp)
