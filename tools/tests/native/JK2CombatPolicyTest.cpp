@@ -5770,6 +5770,8 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H18NoticeTest.inl"
 #include "H18PoseTest.inl"
 #include "H18ResultTest.inl"
+#include "X6ResultTest.inl"
+#include "X6PropTest.inl"
 #include "H19ClockTest.inl"
 #include "H19MatchTest.inl"
 #include "H19LagTest.inl"

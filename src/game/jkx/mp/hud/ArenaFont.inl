@@ -249,3 +249,11 @@ static void SetupTextMP( const char *text, float x, float y, float width, const 
 		jkxClassicMatchHud::Text( text, x, fit.y, width, color, size, align == 2, align == 0, false, false, true );
 	}
 }
+
+void jkxClassicMatchHud::CenterMenuLine( const char *text, float y, float width, float height, const idVec4 &color,
+										 int face, float scale, bool caption ) {
+	const float sx	= Min( 1.f, TextAspectMP( ) );
+	const float sy	= Min( 1.f, 1.f / TextAspectMP( ) );
+	const float top = 240 + ( y - 240 ) * sy;
+	SetupTextMP( text, 320, top, width * sx, color, face, scale * sy, 1, top, top + height * sy, caption );
+}

@@ -52,7 +52,8 @@ void rvClientModel::FreeEntityDef ( void ) {
 	if ( entityDefHandle >= 0 ) {
 		gameRenderWorld->FreeEntityDef ( entityDefHandle );
 		entityDefHandle = -1;
-	}	
+	}
+	idEntity::FreePropJK3MP( scaledProp );
 }
 
 /*
@@ -128,8 +129,12 @@ void rvClientModel::PresentPresentation( int presentationTime ) {
 		}
 	}
 
-	// add to refresh list
-	if ( entityDefHandle == -1 ) {
+	// Only the extra model bound by AttachBrushModel represents CG_Mover's model2.
+	if ( scaledProp || ( gameLocal.isMultiplayer && bindMaster && !classname.Icmp( "brush_attachment" ) &&
+						 bindMaster->spawnArgs.FindKey( "iModelScale" ) ) ) {
+		entityDefHandle = idEntity::SubmitPropJK3MP( bindMaster.GetEntity( ), entityDefHandle, *submittedRenderEntity,
+													 scaledProp, true );
+	} else if ( entityDefHandle == -1 ) {
 		entityDefHandle = gameRenderWorld->AddEntityDef( submittedRenderEntity );
 	} else {
 		gameRenderWorld->UpdateEntityDef( entityDefHandle, submittedRenderEntity );

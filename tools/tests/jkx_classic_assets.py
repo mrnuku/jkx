@@ -14,6 +14,7 @@ def check_languages(game):
     expected = {f"#str_981{i}" for i in range(129, 139)}
     expected.update(f"#str_{90067100 + index}" for index in range(26))
     expected.update(f"#str_{91130400 + index}" for index in range(3))
+    expected.update(f"#str_{91001012 + index}" for index in range(11))
     expected.update(f"#str_{base + index}" for base, size in ((90068000, 39), (91208000, 40)) for index in range(size))
     for stem in ("classic_datapad_text", "jk3_classic", "jk3_moves", "presentation", "jk3_presentation"):
         source = (game / f"def/{stem}.def").read_text(encoding="utf8")

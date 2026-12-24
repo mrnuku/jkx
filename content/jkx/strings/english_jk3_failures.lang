@@ -1,0 +1,13 @@
+{
+	"#str_91001012" "JAN ORS HAS DIED."
+	"#str_91001013" "LANDO CALRISSIAN HAS DIED."
+	"#str_91001014" "THE WARDEN HAS DIED."
+	"#str_91001015" "LOAD CHECKPOINT"
+	"#str_91001016" "LOAD SAVE GAME"
+	"#str_91001017" "QUICK LOAD"
+	"#str_91001018" "NEW MISSION"
+	"#str_91001019" "Restart game from last checkpoint"
+	"#str_91001020" "Go to the load game menu"
+	"#str_91001021" "Load last quick save game."
+	"#str_91001022" "Return to the mission selection screen"
+}

@@ -10,6 +10,10 @@
 ===============================================================================
 */
 
+namespace jkx {
+struct propModelJK3MP_t;
+}
+
 static const int DELAY_DORMANT_TIME = 3000;
 
 extern const idEventDef EV_PostSpawn;
@@ -531,6 +535,10 @@ public:
 
 	void SetScriptScaleJK3MP( int percent );
 	void ReplayScriptScaleJK3MP( int clientNum ) const;
+	jkx::propModelJK3MP_t *scaledProp = NULL;
+	static int SubmitPropJK3MP( const idEntity *owner, int handle, const renderEntity_t &model,
+								jkx::propModelJK3MP_t *&cache, bool secondary );
+	static void FreePropJK3MP( jkx::propModelJK3MP_t *&cache );
 
 	virtual void			ClientPredictionThink( void );
 	virtual void			WriteToSnapshot( idBitMsgDelta &msg ) const;

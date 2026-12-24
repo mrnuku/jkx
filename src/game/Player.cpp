@@ -14595,7 +14595,8 @@ idPlayer::EvaluateControls
 */
 void idPlayer::EvaluateControls( int campaignLimit ) {
 	// check for respawning
-	if ( ( pfl.dead || pfl.objectiveFailed ) && !( gameLocal.isMultiplayer && jkx::CapturedJK3( *this ) ) ) {
+	if ( ( pfl.dead || pfl.objectiveFailed ) && !jkxCampaign::OwnsFailure( *this ) &&
+		 !( gameLocal.isMultiplayer && jkx::CapturedJK3( *this ) ) ) {
 		// RITUAL BEGIN
 		// squirrel: added DeadZone multiplayer mode
 		if ( !allowedToRespawn ) {
@@ -16725,8 +16726,7 @@ void idPlayer::Think( void ) {
 		//	ejected from the vehicle (and I don't think we'd want that even though we do have the option of forcing it..)
 		//	and since you are still in the vehicle, EvaluateControls (which covers the logic below for player usercmds)
 		//	will never get called.
-		if ( pfl.objectiveFailed ) 
-		{
+		if ( pfl.objectiveFailed && !jkxCampaign::OwnsFailure( *this ) ) {
 			if ( (	gameLocal.time > minRespawnTime && (usercmd.buttons & BUTTON_ATTACK)) ||
 				gameLocal.time > maxRespawnTime )
 			{

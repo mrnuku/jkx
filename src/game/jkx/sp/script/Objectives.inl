@@ -1,6 +1,7 @@
 #include "ObjectiveState.h"
 #include "../hud/Notice.h"
 #include "../../jk3sp/script/Prisoner.h"
+#include "../../jk3sp/script/MissionFailure.h"
 
 static idStr ObjectiveTitle( const char *id, const char *title ) {
 	const char *text = common->GetLocalizedString( title );
@@ -112,17 +113,24 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 		return false;
 	}
 	if ( action == jkx::OBJECTIVE_STATUS_TEXT || action == jkx::OBJECTIVE_MISSION_FAILED ) {
-		const char *reason = presentation->GetString( va( "failure_%s", id ) );
+		idStr reason = presentation->GetString( va( "failure_%s", id ) );
+		// Earlier Academy presentations only list names present in SP_INGAME.
+		if ( reason.IsEmpty( ) && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+			const int inherited = jkx::InheritedFailureJK3SP( id );
+			if ( inherited ) {
+				reason = va( "#str_%d", inherited );
+			}
+		}
 		if ( action == jkx::OBJECTIVE_STATUS_TEXT ) {
 			// Q3_SetStatusText selects a future message without killing the player.
-			// A few inherited Academy ordinals have no SP_INGAME translation.
-			if ( !*reason ) {
+			// Both titles use the failure table, not a separate STAT_* label.
+			if ( reason.IsEmpty( ) ) {
 				gameLocal.Warning( "No mission status text for '%s'", id );
 			}
 			spawnArgs.Set( "mission_status_reason", reason );
 			return true;
 		}
-		if ( !*reason ) {
+		if ( reason.IsEmpty( ) ) {
 			return false;
 		}
 		// Explicit failure supersedes a pending status, even on an earlier death.

@@ -15,6 +15,7 @@
 #include "Q3ShaderLibrary.h"
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
+#include "../../game/jkx/jk3sp/script/MissionFailure.h"
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
 #include "Q3ItemIndex.h"
@@ -926,7 +927,11 @@ bool Presentation( assetSet_t &assets ) {
 					break;
 				}
 				const int key = AcademyMissionId( name, failure );
-				if ( !AddString( text, key, values.GetString( name ) ) ) {
+				// Academy keeps three Outcast failure cases in CG_MissionFailed
+				// without translations in any of its four SP_INGAME tables. Bind
+				// them to the local language pack, never to an Outcast install.
+				const bool tracked = failure && jkx::InheritedFailureJK3SP( name ) != 0;
+				if ( !tracked && !AddString( text, key, values.GetString( name ) ) ) {
 					common->Warning( "Missing %s %s entry %s", language, source, name );
 					return false;
 				}
