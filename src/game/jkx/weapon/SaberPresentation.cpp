@@ -79,6 +79,10 @@ static int TrailDuration( idActor &actor, int index, int style, bool active, boo
 		return 0;
 	}
 	const char *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	// MonsterPoseJK3 owns the full-body animation while hanging.
+	if ( !arena && academy && actor.spawnArgs.FindKey( "monsterHolder" ) ) {
+		pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( );
+	}
 	const bool	superBreak =
 		academy && ( arena ? SaberSuperBreakWindowJK3( pose ) != NULL : SaberSuperBreakTrailJK3SP( pose ) );
 	int duration = move > LS_NONE && move < LS_MOVE_MAX ? saberMoveData[ move ].trailLength : 0;

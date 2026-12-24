@@ -3279,12 +3279,16 @@ bool idGuidedProjectile::GetGuideDir ( idVec3 &outDir, float& outDist  ) {
 			if ( GuidedLauncherMP( *this ) ) {
 				const idEntity *target = guideEnt.GetEntity( );
 				const bool		player = target && target->IsType( idPlayer::Type );
-				const bool		cloaked =
-					player && ( static_cast<const idPlayer *>( target )->PowerUpActive( POWERUP_INVISIBILITY ) ||
-								( target->IsType( jkxMultiplayerPlayer::Type ) &&
-								  static_cast<const jkxMultiplayerPlayer *>( target )->Cloaked( ) ) );
-				if ( jkx::LauncherLostTarget( jkx::GameVariant( GetGameTitle( ), true ), player && target->health > 0,
-											  cloaked ) ) {
+				// rocketThink tests enemy->client. Academy's NPC and vehicle
+				// records pass that test too, until death or actual cloak.
+				const bool npc	 = target && jkx::RocketNPCJK3MP( *target );
+				const bool alive = ( player || npc ) && target->health > 0;
+				const bool cloaked =
+					player ? static_cast<const idPlayer *>( target )->PowerUpActive( POWERUP_INVISIBILITY ) ||
+								 ( target->IsType( jkxMultiplayerPlayer::Type ) &&
+								   static_cast<const jkxMultiplayerPlayer *>( target )->Cloaked( ) )
+						   : npc && target->spawnArgs.GetBool( "cloaked" );
+				if ( jkx::LauncherLostTarget( jkx::GameVariant( GetGameTitle( ), true ), alive, cloaked, npc ) ) {
 					CancelGuide( );
 					if ( !gameLocal.isClient ) {
 						CancelEvents( &EV_Fizzle );

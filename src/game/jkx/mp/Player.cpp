@@ -62,6 +62,7 @@
 #include "../jk3mp/Concussion.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "WeaponPair.h"
 #include "../ai/AlertEvents.h"
 #include "DuelContact.h"
 #include "vehicle/ArenaEmplaced.h"
@@ -2657,9 +2658,14 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 		}
 	}
-	if ( !IsLocalClient( ) && weapon && weapon->IsType( jkxWeaponBryar::Type ) ) {
-		const bool current = GetCurrentWeapon( ) == slot && life == predicted.life && health > 0 && !spectating;
-		static_cast<jkxWeaponBryar *>( weapon )->ReceiveCharge( current ? chargeStart : -1 );
+	if ( !IsLocalClient( ) && weapon ) {
+		const int remote =
+			jkx::RemoteChargeMP( chargeStart, slot, GetCurrentWeapon( ), life == predicted.life, health, spectating );
+		if ( weapon->IsType( jkxWeaponBryar::Type ) ) {
+			static_cast<jkxWeaponBryar *>( weapon )->ReceiveCharge( remote );
+		} else if ( weapon->IsType( jkxWeapon::Type ) ) {
+			static_cast<jkxWeapon *>( weapon )->ReceiveCharge( remote );
+		}
 	}
 	if ( weapon && GetCurrentWeapon( ) == slot && AcceptAmmoSnapshot( ) && ( slot != 11 || acceptDetPack ) ) {
 		if ( d_predictionLog.GetBool( ) && IsLocalClient( ) && slot == 1 && deadline != weapon->GetNextAttackTime( ) ) {
@@ -5241,6 +5247,11 @@ bool jkxMultiplayerPlayer::ClientStale( ) {
 	if ( !IsLocalClient( ) ) {
 		// Drop the light without replaying the cue if the same cast is still active on re-entry.
 		jkx::ClearForceArc( lightningLight );
+		if ( weapon && weapon->IsType( jkxWeaponBryar::Type ) ) {
+			static_cast<jkxWeaponBryar *>( weapon )->ReceiveCharge( -1 );
+		} else if ( weapon && weapon->IsType( jkxWeapon::Type ) ) {
+			static_cast<jkxWeapon *>( weapon )->ReceiveCharge( -1 );
+		}
 		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 			static_cast<jkxWeaponSaber *>( weapon )->ClearRemotePresentation( );
 		}

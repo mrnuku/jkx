@@ -14156,8 +14156,18 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 	if ( ReviewCameraMP( *this ) ) {
 		return;
 	}
-	if ( jkx::CapturedJK3( *this ) || spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) {
+	if ( spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) {
 		return;
+	}
+	if ( const idActor *holder = jkx::CapturingMonsterJK3( *this ) ) {
+		// The hanging weapon path still permits selection, but not a
+		// reload, holdable, or Force command.
+		const bool select =
+			( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) || impulse == IMPULSE_14 || impulse == IMPULSE_15;
+		if ( !select || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 ||
+			 idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
+			return;
+		}
 	}
 	if ( IsJK2ForceWorld( ) ) {
 		if ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) {
@@ -16089,9 +16099,21 @@ static void MonsterInputJK3( idPlayer &player, usercmd_t &cmd ) {
 	if ( holder && !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
 		// PM_WeaponWampa only accepts a hanging saber attack, never
 		// ordinary weapon fire, alt-fire, use or a Force command.
-		if ( ( cmd.buttons & BUTTON_ATTACK ) && jkxWeaponFire::Equipped( player ) == jkx::weapon_t::WP_SABER &&
-			 !idStr::Icmp( player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ),
-						   "BOTH_HANG_IDLE" ) ) {
+		const bool idle =
+			!idStr::Icmp( player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), "BOTH_HANG_IDLE" );
+		const bool saber = jkxWeaponFire::Equipped( player ) == jkx::weapon_t::WP_SABER;
+		if ( !gameLocal.isMultiplayer && player.GetGameTitle( ) == jkx::GAME_JK3 ) {
+			const bool changing = player.GetCurrentWeapon( ) != player.GetIdealWeapon( ) || player.WeaponDropping( ) ||
+								  player.WeaponRaising( );
+			if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) &&
+				 jkx::HangReadyJK3SP( idle, saber, changing, player.weapon->GetNextAttackTime( ), gameLocal.time ) ) {
+				jkxWeaponSaber &blade = *static_cast<jkxWeaponSaber *>( player.weapon );
+				blade.StopSwing( );
+				if ( ( cmd.buttons & BUTTON_ATTACK ) && blade.SetSaberActive( true ) ) {
+					jkx::MonsterPoseJK3( player, "BOTH_HANG_ATTACK" );
+				}
+			}
+		} else if ( ( cmd.buttons & BUTTON_ATTACK ) && saber && idle ) {
 			player.spawnArgs.SetBool( "saber_active", true );
 			jkx::MonsterPoseJK3( player, "BOTH_HANG_ATTACK" );
 		}

@@ -1,6 +1,26 @@
 #pragma once
 
 namespace jkx {
+// PM_Weapon consumes time before checking the trigger. Keep the fractional
+// tick on sustained fire, but never bank unused time across an idle interval.
+constexpr int VehicleWeaponTimeJK3MP( int remaining, int elapsed ) {
+	return remaining > 0 ? remaining - elapsed : 0;
+}
+
+constexpr bool CheapWeaponFireJK3MP( int &remaining, int slot, bool speeder, bool pilotGun ) {
+	if ( remaining > 0 ) {
+		return false;
+	}
+	if ( !slot ) {
+		remaining = 0;
+		return false;
+	}
+	// G_CheapWeaponFire can reject a speeder's primary only after PM_Weapon
+	// has consumed the attempt. This clock is shared by the two banks.
+	remaining += 100;
+	return slot == 2 || !speeder || pilotGun;
+}
+
 constexpr bool RechargeRoundJK3( int now, int last, int interval, int ammo, int maximum ) {
 	return interval > 0 && ammo < maximum && now - last >= interval;
 }

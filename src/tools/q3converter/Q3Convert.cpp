@@ -19197,6 +19197,15 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 				 !BindCombatPoses( updated, 0, paths ) ) {
 				return false;
 			}
+			// BeginWeaponCharge needs the interruptible thermal throw. Append after existing combat clips.
+			if ( armored && updated.Find( "\nanim BOTH_ATTACK10 ", false ) < 0 ) {
+				const char *pose = paths.GetString( "BOTH_ATTACK10" );
+				if ( !*pose || fileSystem->ReadFile( pose, NULL ) <= 0 ) {
+					common->Warning( "jkxQ3Convert: missing BOTH_ATTACK10 for %s", stem );
+					return false;
+				}
+				updated += va( "anim BOTH_ATTACK10 \"%s\"\n", pose );
+			}
 			updated += definition.c_str( ) + end;
 			definition = updated;
 			return true;

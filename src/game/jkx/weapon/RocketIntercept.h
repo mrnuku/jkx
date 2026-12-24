@@ -3,6 +3,7 @@
 #include "../GameVariant.h"
 
 class idProjectile;
+class idEntity;
 
 namespace jkx {
 // Outcast traces the swept rocket box against player bodies. Academy
@@ -17,5 +18,7 @@ constexpr int RocketHealthMP( gameVariant_t variant, bool launcher, bool homing 
 	return variant == gameVariant_t::JK3MP && ( launcher || homing ) ? 10 : 0;
 }
 
+// ET_NPC actors and vehicles have client records in Academy.
+bool RocketNPCJK3MP( const idEntity &target );
 void ArmRocketJK3MP( idProjectile &projectile, int &contents );
 } // namespace jkx

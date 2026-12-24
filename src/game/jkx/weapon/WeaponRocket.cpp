@@ -4,6 +4,8 @@
 #include "WeaponRocket.h"
 #include "RocketIntercept.h"
 #include "../mp/RocketLock.h"
+#include "../entity/WeaponShooterPolicy.h"
+#include "../sp/weapon/RocketLock.h"
 #include "../hud/ClassicHud.h"
 #include "../ai/CeilingTurret.h"
 #include "../ai/NPC.h"
@@ -52,7 +54,7 @@ void jkxWeaponRocket::Restore( idRestoreGame *savefile ) {
 	lockTarget.Restore( savefile );
 	savefile->ReadInt( lockMsec );
 	savefile->ReadInt( lockSeenTime );
-	lockMsec = idMath::ClampInt( 0, LOCK_FULL_MSEC, lockMsec );
+	lockMsec = idMath::ClampInt( 0, 2000, lockMsec );
 }
 
 bool jkxWeaponRocket::FriendlyLockMP( const idPlayer &viewer, const idEntity &target, bool display ) {
@@ -81,7 +83,7 @@ bool jkxWeaponRocket::FriendlyLockMP( const idPlayer &viewer, const idEntity &ta
 	return false;
 }
 
-static bool RocketNPCJK3MP( const idEntity &target ) {
+bool jkx::RocketNPCJK3MP( const idEntity &target ) {
 	return target.IsType( jkxNPC::Type ) || target.IsType( jkxMount::Type );
 }
 
@@ -97,19 +99,25 @@ bool jkxWeaponRocket::IsLockCandidate( const idEntity *target ) const {
 	}
 	const bool academy = owner->GetGameTitle( ) == jkx::GAME_JK3;
 	if ( target->GetInstance( ) != owner->GetInstance( ) ||
-		 jkx::rocketLock_t::IgnoreTarget( target->fl.notarget, academy,
-										  target->spawnArgs.GetBool( "cloak_owns_notarget" ) ) ) {
+		 jkx::rocketLock_t::IgnoreTarget(
+			 target->fl.notarget, academy,
+			 target->spawnArgs.GetBool( "cloak_owns_notarget" ) ||
+				 ( target->IsType( jkxNPC::Type ) && target->spawnArgs.GetBool( "cloaked" ) ) ) ) {
 		return false;
 	}
 	const bool eligible = target->IsType( idPlayer::Type ) ? !static_cast<const idPlayer *>( target )->spectating
-														   : academy && RocketNPCJK3MP( *target );
+														   : academy && jkx::RocketNPCJK3MP( *target );
 	return eligible && !FriendlyLockMP( *owner, *target, false );
 }
 
 void jkxWeaponRocket::ClearLock( ) {
-	lockTarget	 = NULL;
-	lockMsec	 = 0;
-	lockSeenTime = 0;
+	lockTarget = NULL;
+	lockMsec   = 0;
+	if ( gameLocal.isMultiplayer ) {
+		lockSeenTime = 0;
+	} else if ( owner ) {
+		owner->spawnArgs.Delete( "rocketTemporaryLock" );
+	}
 }
 
 void jkxWeaponRocket::UpdateLock( ) {
@@ -130,22 +138,46 @@ void jkxWeaponRocket::UpdateLock( ) {
 		}
 		return;
 	}
-	const idVec3 start = owner->GetEyePosition( );
-	const idVec3 end   = start + owner->viewAngles.ToForward( ) * 8192.0f;
-	trace_t		 hit;
-	gameLocal.TracePoint( owner, hit, start, end, MASK_SHOT_BOUNDINGBOX, owner );
-	idEntity *target = hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < ENTITYNUM_WORLD
-						   ? gameLocal.entities[ hit.c.entityNum ]
-						   : NULL;
+	// Use the last displayed reticle, including a Force hint that
+	// intercepted the scan. Weapon simulation can also run without a HUD.
+	idEntity *target = NULL;
+	const int frame	 = owner->spawnArgs.GetInt( "rocketCrosshairFrame", "-2" );
+	if ( frame == gameLocal.framenum || frame == gameLocal.framenum - 1 ) {
+		idEntityPtr<idEntity> ref;
+		if ( ref.SetSpawnId( owner->spawnArgs.GetInt( "rocketCrosshairId" ) ) ) {
+			target = ref.GetEntity( );
+		}
+	} else {
+		idVec3 start;
+		idVec3 aim;
+		if ( GetNominalShotRay( start, aim ) ) {
+			trace_t hit;
+			gameLocal.TracePoint( owner, hit, start, start + aim * 4096.0f, MASK_SHOT_BOUNDINGBOX, owner );
+			if ( hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < ENTITYNUM_WORLD ) {
+				target = gameLocal.GetTraceEntity( hit );
+			}
+		}
+	}
 	if ( !IsLockCandidate( target ) ) {
-		const int grace = lockMsec == LOCK_FULL_MSEC ? 1000 : 500;
-		if ( !IsLockCandidate( lockTarget.GetEntity( ) ) || gameLocal.time - lockSeenTime > grace ) {
+		if ( !lockTarget.GetEntity( ) ) {
+			return;
+		}
+		bool temporary = owner->spawnArgs.GetBool( "rocketTemporaryLock" );
+		lockMsec	   = jkx::RocketMissSP( lockMsec, gameLocal.msec, gameLocal.time - lockSeenTime, temporary );
+		if ( lockMsec < 0 ) {
 			ClearLock( );
+			lockSeenTime = 0;
+		} else if ( temporary ) {
+			owner->spawnArgs.SetBool( "rocketTemporaryLock", true );
 		}
 		return;
 	}
+	if ( !lockTarget.GetEntity( ) && !jkx::RocketAcquireSP( gameLocal.time, lockSeenTime ) ) {
+		return;
+	}
+	owner->spawnArgs.Delete( "rocketTemporaryLock" );
 	if ( lockTarget.GetEntity( ) != target ) {
-		ClearLock( );
+		lockMsec   = 0;
 		lockTarget = target;
 	} else {
 		const int previous = lockMsec;
@@ -158,11 +190,14 @@ void jkxWeaponRocket::UpdateLock( ) {
 }
 
 void jkxWeaponRocket::UpdateRocketLockMP( ) {
-	const int	 now   = gameLocal.time;
+	const int	 now	 = gameLocal.time;
 	const idMat3 aim	 = owner->viewAngles.ToMat3( );
 	const bool	 academy = owner->GetGameTitle( ) == jkx::GAME_JK3;
-	const idVec3 start =
-		jkxWeaponFire::CalcMuzzlePointMP( jkx::weapon_t::WP_ROCKET_LAUNCHER, academy, owner->GetEyePosition( ), aim );
+	// The shared movement lock ray uses WP_MuzzlePoint without the
+	// network snapping that CalcMuzzlePoint applies to actual shots.
+	const jkx::shooterMuzzle_t offset = jkx::WeaponShooterMuzzleMP( jkx::weapon_t::WP_ROCKET_LAUNCHER, academy );
+	idVec3					   start  = owner->GetEyePosition( ) + aim[ 0 ] * offset.forward - aim[ 1 ] * offset.right;
+	start.z += offset.up;
 	const idVec3 end = start + aim[ 0 ] * 2048.0f;
 	trace_t		 hit;
 	gameLocal.TracePoint( owner, hit, start, end, MASK_PLAYERSOLID, owner );
@@ -178,7 +213,7 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 	// when drawing the indicator and when actually firing the missile.
 	if ( target && ( target == owner || target->GetInstance( ) != owner->GetInstance( ) ||
 					 ( target->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( target )->spectating
-														: !academy || !RocketNPCJK3MP( *target ) ) ) ) {
+														: !academy || !jkx::RocketNPCJK3MP( *target ) ) ) ) {
 		target = NULL;
 	}
 	if ( academy && target && target->IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -202,13 +237,13 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 	}
 	if ( locked == target ) {
 		lockSeenTime = now;
-	} else if ( !target && ( !academy || hit.fraction == 1.0f || hit.c.entityNum >= ENTITYNUM_WORLD ) ) {
+	} else if ( !target && jkx::rocketLock_t::FreezeWedges( academy, hit.fraction == 1.0f ) ) {
 		// Freeze the visible wedges on a miss. Release still uses the
 		// original lock time, including time spent off target.
 		return;
 	}
 	const bool siege	= jkx::SiegeJK3MP( );
-	const int previous = lockMsec;
+	const int  previous = lockMsec;
 	lockMsec			= now - rocketLockTime;
 	if ( jkx::rocketLock_t::Wedges( previous, siege ) < 8 && jkx::rocketLock_t::Wedges( lockMsec, siege ) == 8 &&
 		 IsLockCandidate( locked ) ) {
@@ -263,9 +298,9 @@ void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( projectile == NULL ) {
 		return;
 	}
-	const bool altFire	 = projectile->IsType( idGuidedProjectile::GetClassType( ) );
-	idEntity  *target	 = lockTarget.GetEntity( );
-	bool	   guided	 = false;
+	const bool altFire = projectile->IsType( idGuidedProjectile::GetClassType( ) );
+	idEntity  *target  = lockTarget.GetEntity( );
+	bool	   guided  = false;
 	if ( altFire && gameLocal.isMultiplayer ) {
 		const int elapsed = target ? gameLocal.time - rocketLockTime : 0;
 		guided			  = IsLockCandidate( target ) && jkx::rocketLock_t::Guided( elapsed, jkx::SiegeJK3MP( ) );

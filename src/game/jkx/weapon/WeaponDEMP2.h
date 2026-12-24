@@ -7,7 +7,7 @@ public:
 	CLASS_PROTOTYPE( jkxWeaponDEMP2 );
 
 	int ChargeStart( ) const override {
-		return weaponChargeTime;
+		return PresentedChargeStart( );
 	}
 
 	void Save( idSaveGame *savefile ) const;

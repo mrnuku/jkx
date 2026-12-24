@@ -5,6 +5,11 @@ constexpr float OpticFraction( float value ) {
 	return value < 0.f ? 0.f : value > 1.f ? 1.f : value;
 }
 
+constexpr float OpticPulse( float pulse ) {
+	const float value = pulse * 0.5f + 0.5f;
+	return value * value;
+}
+
 constexpr float ZoomScale( float fov, bool scope, bool multiplayer ) {
 	const float range = scope && multiplayer ? 50.f : 80.f;
 	return OpticFraction( ( range - fov ) / range ) * ( scope ? 103.f : 162.f );

@@ -1611,6 +1611,15 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		 !BindCombatPoses( out, modelStart, library ) ) {
 		return false;
 	}
+	// Append after all existing aliases to preserve saved animation indices.
+	if ( !cinematic && ( family || actor == "jaden" ) ) {
+		const char *const hanging[] = { "BOTH_GRABBED", "BOTH_HANG_IDLE", "BOTH_HANG_ATTACK", "BOTH_HANG_PAIN" };
+		for ( const char *clip : hanging ) {
+			if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+				return false;
+			}
+		}
+	}
 	out += "}\n";
 	if ( family ) {
 		return true;

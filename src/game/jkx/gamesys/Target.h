@@ -3,8 +3,34 @@
 namespace jkx {
 
 constexpr int CrosshairIndex( bool academy, int selection ) {
-	// Academy only registers crosshaira. Both Outcast games index from zero.
-	return academy ? 0 : selection % 10;
+	// Both archives contain A through I. Keep the original Outcast
+	// 10 -> A binding and use OpenJK's wrap for the missing J slot.
+	// Academy originally registered only A. Retain its default at 1
+	// and expose the other eight images in OpenJK arena order.
+	return academy							 ? ( selection < 1	 ? 0
+												 : selection > 9 ? 8
+																 : selection - 1 )
+		   : selection >= 9 || selection < 0 ? 0
+											 : selection;
+}
+
+constexpr float ReticleNameAlphaMP( int elapsed ) {
+	return elapsed < 0 || elapsed >= 1000 ? 0.0f : elapsed <= 800 ? 0.5f : ( 1000 - elapsed ) / 400.0f;
+}
+
+enum class reticleTeam_t {
+	FRIENDLY,
+	HOSTILE,
+	NEUTRAL
+};
+
+constexpr reticleTeam_t ReticleTeamJK3MP( bool npc, int owner, bool teams, bool siege, int side ) {
+	// Outside Siege NPC allegiance is relative to NPCTEAM_PLAYER (blue),
+	// even in a free-for-all. Objects need an actual team game.
+	if ( !owner || ( !npc && !teams ) ) {
+		return reticleTeam_t::NEUTRAL;
+	}
+	return owner == ( npc && !siege ? 2 : side ) ? reticleTeam_t::FRIENDLY : reticleTeam_t::HOSTILE;
 }
 
 constexpr float ForceHintBlend( float previous, bool active, int elapsed ) {

@@ -25,3 +25,19 @@ static_assert( !jkx::rocketLock_t::BreakLockJK3MP( false, 1100, 600 ) );
 static_assert( !jkx::rocketLock_t::IgnoreTarget( true, true, true ) );
 static_assert( jkx::rocketLock_t::IgnoreTarget( true, false, true ) );
 static_assert( jkx::rocketLock_t::IgnoreTarget( true, true, false ) );
+
+#include "src/game/jkx/sp/weapon/RocketLock.h"
+static_assert( !jkx::RocketAcquireSP( 800, 300 ) && jkx::RocketAcquireSP( 801, 300 ) );
+static_assert( jkx::rocketLock_t::FreezeWedges( false, false ) && !jkx::rocketLock_t::FreezeWedges( true, false ) );
+static_assert( jkx::rocketLock_t::FreezeWedges( true, true ) );
+
+constexpr bool RocketSlackSPTest( ) {
+	bool temporary = false;
+	return jkx::RocketMissSP( 600, 16, 500, temporary ) == 600 && jkx::RocketMissSP( 600, 16, 501, temporary ) == -1 &&
+		   jkx::RocketMissSP( 1200, 16, 501, temporary ) == 1200 && temporary &&
+		   jkx::RocketMissSP( 1200, 16, 517, temporary ) == 1216 &&
+		   jkx::RocketMissSP( 1984, 16, 1301, temporary ) == 2000 &&
+		   jkx::RocketMissSP( 2000, 16, 1317, temporary ) == -1;
+}
+
+static_assert( RocketSlackSPTest( ) );

@@ -1,5 +1,6 @@
 #pragma once
 #include "WeaponFire.h"
+#include "ViewWeapon.h"
 
 class jkxWeaponPresentation {
 public:
@@ -21,8 +22,15 @@ public:
 	void Fired( idActor &actor, const idDict &definition, bool alternate, const idVec3 &origin, const idMat3 &axis,
 				int viewID = 0 );
 	void UpdateMuzzle( const idVec3 &origin );
+	void PresentHand( idPlayer &actor, idAnimator &hand, bool ready, int raiseEnd );
+
+	void BeginFrame( int start ) {
+		chargeStart = start;
+	}
 
 private:
+	jkx::handHolster_t holster;
+	int				   chargeStart									  = -1;
 	jkxWeaponPresentation( const jkxWeaponPresentation & )			  = delete;
 	jkxWeaponPresentation &operator=( const jkxWeaponPresentation & ) = delete;
 	void PresentChargeLight( idActor &actor, const idVec3 &muzzle, int viewID, int start, int fullChargeTime,

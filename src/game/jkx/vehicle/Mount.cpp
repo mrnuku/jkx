@@ -388,6 +388,11 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	}
 	// Academy Eject reserves the vacated vehicle for a second. Keep this
 	// separate from boardingUntil, which drives the seated mount animation.
+	if ( gameLocal.isMultiplayer ) {
+		weaponTimeMP = 0;
+		spawnArgs.Delete( "chargingBank" );
+		spawnArgs.Delete( "rocketTarget" );
+	}
 	pilotSpawnId = 0;
 	pilotLife	 = 0;
 	boardingPose = 0;
@@ -1559,12 +1564,14 @@ void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
 	const int buttons = seat.mInputCmd.buttons;
 	const int charged = spawnArgs.GetInt( "chargingBank" );
 	const int slot	  = charged ? charged : ( buttons & BUTTON_ZOOM ) ? 2 : ( buttons & BUTTON_ATTACK ) ? 1 : 0;
-	if ( !slot ) {
-		return;
+	if ( arena ) {
+		weaponTimeMP = jkx::VehicleWeaponTimeJK3MP( weaponTimeMP, gameLocal.GetMSec( ) );
+		if ( weaponTimeMP > 0 ) {
+			return;
+		}
 	}
-	if ( arena && slot == 1 && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) &&
-		 pilot->IsType( jkxMultiplayerPlayer::Type ) &&
-		 !static_cast<jkxMultiplayerPlayer *>( pilot )->SpeederGunJK3MP( ) ) {
+	if ( !slot ) {
+		weaponTimeMP = 0;
 		return;
 	}
 	const idStr weapon = spawnArgs.GetString( va( "veh_weap%d", slot ) );
@@ -1584,6 +1591,15 @@ void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
 			return;
 		}
 		spawnArgs.Delete( "chargingBank" );
+	}
+	if ( arena ) {
+		const bool speeder	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" );
+		const bool pilotGun = !pilot->IsType( jkxMultiplayerPlayer::Type ) ||
+							  static_cast<jkxMultiplayerPlayer *>( pilot )->SpeederGunJK3MP( );
+		if ( !jkx::CheapWeaponFireJK3MP( weaponTimeMP, slot, speeder, pilotGun ) ) {
+			spawnArgs.Delete( "rocketTarget" );
+			return;
+		}
 	}
 	FireVehicleWeapon( seat, slot, weapon, ammo );
 	spawnArgs.Delete( "rocketTarget" );

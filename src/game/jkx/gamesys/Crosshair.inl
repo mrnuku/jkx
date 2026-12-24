@@ -59,6 +59,16 @@ static const idMaterial *ReticleMaterial( ) {
 	}
 	const bool academy =
 		gameLocal.CampaignTitle( ) == jkx::GAME_JK3 || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( jkxClassicHud::ClassicHudActive( ) && g_crosshairCustom.GetBool( ) ) {
+		// Respect only a material chosen from the Classic picker. A stock
+		// profile may still name one of the unrelated Q4 weapon sights.
+		for ( const idKeyValue *entry = definitions->MatchPrefix( "crosshair_" ); entry;
+			  entry					  = definitions->MatchPrefix( "crosshair_", entry ) ) {
+			if ( !entry->GetValue( ).Icmp( g_crosshairCustomFile.GetString( ) ) ) {
+				return declManager->FindMaterial( entry->GetValue( ), false );
+			}
+		}
+	}
 	const int	variant = jkx::CrosshairIndex( academy, cg_drawCrosshair.GetInteger( ) );
 	const char *name	= definitions->GetString( va( "crosshair_%d", variant ) );
 	return *name ? declManager->FindMaterial( name, false ) : NULL;
@@ -191,7 +201,8 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			renderSystem->DrawStretchPic( 50, 285, 64, 64, 0, 0, 1, 1, hint );
 		}
 	}
-	if ( privateCameraView || cg_drawCrosshair.GetInteger( ) == 0 ||
+	if ( privateCameraView || cg_drawCrosshair.GetInteger( ) == 0 || ( arena && arena->FallingToDeath( ) ) ||
+		 ( gunner && gunner->FallingToDeath( ) ) ||
 		 ( !seated && ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ) {
 		return;
 	}
@@ -294,6 +305,10 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		}
 	}
+	if ( !gameLocal.isMultiplayer && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
+		spawnArgs.SetInt( "rocketCrosshairId", target ? gameLocal.GetSpawnId( target ) : 0 );
+		spawnArgs.SetInt( "rocketCrosshairFrame", gameLocal.framenum );
+	}
 	idVec2 screen;
 	if ( !projected ) {
 		screen.Set( SCREEN_WIDTH * 0.5f + cg_crosshairX.GetInteger( ),
@@ -331,7 +346,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 						   jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER &&
 						   ForceMoverHint( *target, moverFlags ) && !target->spawnArgs.GetBool( "locked" );
 	const bool hint		 = forceTrace && cg_crosshairForceHint.GetBool( );
-	idVec4 color = colorWhite;
+	idVec4	   color	 = colorWhite;
 	if ( hint || moverHint ) {
 		color.Set( .2f, .5f, 1, 1 );
 	} else if ( target != NULL && target->health > 0 &&
@@ -346,16 +361,11 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 				if ( jkx::DuelIsolatedMP( *this, other ) ) {
 					color.Set( .4f, .4f, .4f, 1 );
 				}
-				if ( cg_drawCrosshairNames.GetBool( ) ) {
-					const bool oldViewport = renderSystem->GetUseUIViewportFor2D( );
-					renderSystem->SetUseUIViewportFor2D( false );
-					jkxClassicMatchHud::Text( gameLocal.userInfo[ other.entityNumber ].GetString( "ui_name" ), screen.x,
-											  screen.y + 23, 200, color );
-					renderSystem->SetUseUIViewportFor2D( oldViewport );
-				}
 			} else {
 				target = NULL;
 			}
+		} else if ( arena && jkxClassicMatchHud::ReticleColorJK3MP( *this, *target, color ) ) {
+			// NPCs and objects use the published team owner, not idActor::team.
 		} else if ( target->IsType( jkxTripMine::Type ) ) {
 			color.Set( 1.0f, 0.0f, 0.0f, 1.0f );
 		} else if ( idStr::Icmp( target->GetEntityDefName( ), "ceiling_turret" ) == 0 ) {
@@ -375,6 +385,39 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 				color.Set( 0.0f, 1.0f, 0.0f, 1.0f );
 			} else if ( actor->team != AITEAM_NEUTRAL ) {
 				color.Set( 1.0f, 0.1f, 0.1f, 1.0f );
+			}
+		}
+	}
+	if ( ( arena || gunner ) && cg_drawCrosshairNames.GetBool( ) && this == gameLocal.GetLocalPlayer( ) ) {
+		// In Outcast fog the previous client can persist. Use the same
+		// guarded spawn ID as the aim commands and recheck concealment.
+		const int						  time	= spawnArgs.GetInt( "arenaAimTime" );
+		const float						  alpha = jkx::ReticleNameAlphaMP( gameLocal.time - time );
+		idEntityPtr<jkxMultiplayerPlayer> aim;
+		if ( time && alpha > 0 && aim.SetSpawnId( spawnArgs.GetInt( "arenaAim" ) ) && aim.GetEntity( ) ) {
+			const jkxMultiplayerPlayer &other = *aim.GetEntity( );
+			if ( !other.spectating && other.GetInstance( ) == GetInstance( ) && !jkxHudState( other ).concealed &&
+				 !other.Cloaked( ) ) {
+				const bool ally = ( gameLocal.IsTeamGame( ) && other.team == team ) ||
+								  ( arena && rvDuelGameState::PowerDuel( ) && jkx::SameDuelRoleMP( *arena, other ) );
+				idVec4	   tint = ally ? colorGreen : colorRed;
+				if ( gunner && gameLocal.IsTeamGame( ) ) {
+					// Outcast labels use the absolute team color. The reticle
+					// itself remains relative to the viewer.
+					tint = other.team == TEAM_MARINE ? colorRed : colorBlue;
+				}
+				if ( jkx::DuelIsolatedMP( *this, other ) ) {
+					tint = colorBlack;
+				}
+				tint.w	   = alpha;
+				idStr name = gameLocal.userInfo[ other.entityNumber ].GetString( "ui_name" );
+				if ( arena ) {
+					name.RemoveColors( );
+				}
+				const bool oldViewport = renderSystem->GetUseUIViewportFor2D( );
+				renderSystem->SetUseUIViewportFor2D( false );
+				jkxClassicMatchHud::Text( name, 320, 170, 200, tint );
+				renderSystem->SetUseUIViewportFor2D( oldViewport );
 			}
 		}
 	}

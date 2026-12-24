@@ -1,4 +1,24 @@
 #include "src/game/jkx/vehicle/Volley.h"
+
+constexpr bool CheckVehicleFireClock( ) {
+	int time = 0;
+	if ( jkx::CheapWeaponFireJK3MP( time, 1, true, false ) || time != 100 ) {
+		return false;
+	}
+	time = jkx::VehicleWeaponTimeJK3MP( time, 96 );
+	if ( jkx::CheapWeaponFireJK3MP( time, 2, true, false ) ) {
+		return false;
+	}
+	time = jkx::VehicleWeaponTimeJK3MP( time, 16 );
+	if ( !jkx::CheapWeaponFireJK3MP( time, 2, true, false ) || time != 88 ) {
+		return false;
+	}
+	time = jkx::VehicleWeaponTimeJK3MP( time, 96 );
+	return !jkx::CheapWeaponFireJK3MP( time, 0, false, false ) && time == 0 &&
+		   jkx::CheapWeaponFireJK3MP( time, 1, false, false ) && time == 100;
+}
+
+static_assert( CheckVehicleFireClock( ) );
 static_assert( !jkx::RechargeRoundJK3( 499, 0, 500, 1, 2 ) );
 static_assert( jkx::RechargeRoundJK3( 500, 0, 500, 1, 2 ) );
 static_assert( !jkx::RechargeRoundJK3( 1500, 0, 500, 2, 2 ) );

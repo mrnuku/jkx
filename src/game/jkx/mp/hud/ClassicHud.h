@@ -48,6 +48,7 @@ public:
 	static bool DrawForceMenu( );
 	static const char *ForceLabelMP( bool academy, int index );
 	static void DrawRocketLock( idPlayer &view );
+	static bool ReticleColorJK3MP( const idPlayer &view, const idEntity &target, idVec4 &color );
 	static void DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen, float height );
 	static void DrawPlayer( idPlayer &view, int weaponEnd );
 	static void InventoryCommand( idPlayer &view, const char *command );

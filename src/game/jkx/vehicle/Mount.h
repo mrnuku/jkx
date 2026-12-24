@@ -123,6 +123,7 @@ private:
 	bool LaunchVehicleShot( idEntity *owner, const idDict &definition, int index, const idVec3 &muzzle,
 							const idVec3 &forward );
 	void UpdateWeapons( const rvVehiclePosition &seat );
+	int weaponTimeMP = 0;
 	void FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo );
 	void AttachRiders( );
 	void RunPrePhysics( ) override;

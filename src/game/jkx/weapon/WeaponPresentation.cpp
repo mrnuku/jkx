@@ -2,6 +2,7 @@
 #include "WeaponPresentation.h"
 #include "WeaponMedia.h"
 #include "ViewWeapon.h"
+#include "../mp/Player.h"
 
 static idCVar g_weaponBloom( "g_weaponBloom", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							 "use HDR emission for lightsabers and blaster bolts when bloom is active" );
@@ -151,19 +152,20 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon,
 	}
 	sprite.hModel		= renderModelManager->FindModel( "_sprite" );
 	sprite.customShader = declManager->FindMaterial( materialName, false );
-	if ( sprite.customShader == NULL ) {
+	if ( !sprite.customShader || sprite.customShader->TestMaterialFlag( MF_DEFAULTED ) ) {
 		if ( chargeSprite != -1 ) {
 			gameRenderWorld->FreeEntityDef( chargeSprite );
 			chargeSprite = -1;
 		}
 		return;
 	}
-	sprite.noShadow								   = true;
-	sprite.weaponDepthHackInViewID				   = viewID;
-	sprite.bounds								   = idBounds( vec3_origin ).Expand( size );
-	sprite.shaderParms[ SHADERPARM_RED ]		   = 0.7f;
-	sprite.shaderParms[ SHADERPARM_GREEN ]		   = 0.7f;
-	sprite.shaderParms[ SHADERPARM_BLUE ]		   = 0.7f;
+	sprite.noShadow				   = true;
+	sprite.weaponDepthHackInViewID = viewID;
+	sprite.bounds				   = idBounds( vec3_origin ).Expand( size );
+	// FX_USE_ALPHA leaves the additive front flash white. Only alpha is 0.7.
+	sprite.shaderParms[ SHADERPARM_RED ]		   = 1.0f;
+	sprite.shaderParms[ SHADERPARM_GREEN ]		   = 1.0f;
+	sprite.shaderParms[ SHADERPARM_BLUE ]		   = 1.0f;
 	sprite.shaderParms[ SHADERPARM_ALPHA ]		   = 0.7f;
 	sprite.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = size;
 	sprite.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
@@ -179,8 +181,96 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon,
 	}
 }
 
+// The native converter slices the hand MD3 into idle 0, fire 1..6,
+// putaway 6..10 and raise 11..14. Only change the rendered frame. The
+// command and rvWeapon::AnimDone still own when the weapon becomes ready.
+void jkxWeaponPresentation::PresentHand( idPlayer &actor, idAnimator &hand, bool ready, int raiseEnd ) {
+	if ( !ready && raiseEnd < 0 ) {
+		holster = { };
+		return;
+	}
+	// Exact clip lookup avoids consuming combat RNG on presentation frames.
+	const idDeclModelDef *model = hand.ModelDef( );
+	if ( !model ) {
+		return;
+	}
+	const int fire	= model->GetSpecificAnim( "fire" );
+	const int drop	= model->GetSpecificAnim( "putaway" );
+	const int raise = model->GetSpecificAnim( "raise" );
+	if ( !fire || !drop || !raise || hand.NumFrames( fire ) != 6 || hand.NumFrames( drop ) != 5 ||
+		 hand.NumFrames( raise ) != 4 ) {
+		return;
+	}
+	const bool	 arena = gameLocal.isMultiplayer;
+	const int	 now   = gameLocal.time;
+	int			 clip  = 0;
+	frameBlend_t frame = { };
+	frame.frontlerp	   = 1.0f;
+	if ( arena && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const bool busy	   = static_cast<jkxMultiplayerPlayer &>( actor ).WeaponHandBusyMP( );
+		const int  lowered = holster.Update( now, busy );
+		if ( lowered ) {
+			clip		 = drop;
+			frame.frame1 = frame.frame2 = lowered - 6;
+		} else if ( raiseEnd >= 0 ) {
+			// MP starts one frame earlier, at the end of putaway.
+			const int elapsed = Max( 0, now - ( raiseEnd - hand.AnimLength( raise ) ) );
+			hand.GetAnim( raise )->MD5Anim( 0 )->ConvertTimeToFrame( elapsed, 1, frame );
+			const int first = jkx::RaiseHandFrame( true, frame.frame1 );
+			if ( first == 10 ) {
+				clip  = drop;
+				frame = { 0, 4, 4, 1.0f, 0.0f };
+			} else {
+				clip		 = raise;
+				frame.frame1 = first - 11;
+				frame.frame2 = jkx::RaiseHandFrame( true, frame.frame2 ) - 11;
+			}
+		}
+	}
+	const int shot = actor.spawnArgs.GetInt( "body_shot_time", "-1" );
+	if ( !clip && ready && shot >= 0 && shot == actor.spawnArgs.GetInt( "body_pose_shot", "-1" ) &&
+		 actor.GetCurrentWeapon( ) == actor.spawnArgs.GetInt( "body_shot_weapon", "-1" ) ) {
+		const idAnimBlend *torso = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( torso && torso->Anim( ) && torso->GetCycleCount( ) > 0 ) {
+			const char *name	= torso->AnimFullName( );
+			const int	attack	= !idStr::Icmpn( name, "BOTH_ATTACK", 11 ) ? atoi( name + 11 ) : 0;
+			const bool	thermal = !idStr::Icmp( name, "BOTH_THERMAL_THROW" );
+			if ( jkx::HandAttack( arena, actor.GetGameTitle( ) == jkx::GAME_JK3, attack, thermal ) ) {
+				torso->Anim( )->MD5Anim( 0 )->ConvertTimeToFrame( torso->AnimTime( now ), 1, frame );
+				if ( frame.frame1 < 6 ) {
+					clip		 = fire;
+					frame.frame2 = Min( frame.frame2, 5 );
+				}
+			}
+		}
+	}
+	if ( clip ) {
+		hand.SetFrame( ANIMCHANNEL_ALL, clip, frame );
+	} else if ( ready ) {
+		const idAnimBlend *current = hand.CurrentAnim( ANIMCHANNEL_ALL );
+		const int		   idle	   = model->GetSpecificAnim( "idle" );
+		// A saved fixed frame can outlive the transient hand state.
+		const int held = current->AnimNum( );
+		if ( idle && ( held == fire || held == drop || held == raise ) && current->GetEndTime( ) < 0 ) {
+			hand.CycleAnim( ANIMCHANNEL_ALL, idle, now, 0 );
+		}
+	}
+}
+
 void jkxWeaponPresentation::Fired( idActor &actor, const idDict &definition, bool alternate, const idVec3 &origin,
 								   const idMat3 &axis, int viewID ) {
+	if ( gameLocal.isNewFrame && gameLocal.isMultiplayer && actor.GetGameTitle( ) == jkx::GAME_JK2 &&
+		 gameLocal.GetLocalPlayer( ) == &actor && g_viewKick.GetFloat( ) > 0.0f ) {
+		idPlayer				   &player = static_cast<idPlayer &>( actor );
+		const jkx::weapon_t			weapon = jkxWeaponFire::FromClass( definition.GetString( "weaponclass" ) );
+		const int					held   = chargeStart >= 0 ? gameLocal.time - chargeStart : 0;
+		idRandom					random( gameLocal.time ^ actor.entityNumber );
+		const jkx::dischargeShake_t shake =
+			jkx::DischargeShakeJK2MP( weapon, alternate, held, random.RandomInt( 2 ) != 0 );
+		if ( shake.duration && !player.IsVRHandAiming( ) ) {
+			player.playerView.StartCameraShake( shake.amplitude * g_viewKick.GetFloat( ), shake.duration );
+		}
+	}
 	ClearChargePresentation( );
 	const char *sound = definition.GetString( alternate ? "snd_alt_fire" : "snd_fire" );
 	if ( sound[ 0 ] == '\0' ) {

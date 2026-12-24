@@ -44,6 +44,12 @@ struct rocketLock_t {
 		return elapsed >= ( siege ? 2 * guidance : guidance );
 	}
 
+	// Outcast freezes on any non-client. Academy treats a world hit
+	// as an entity below ENTITYNUM_NONE. Only a clear ray freezes it.
+	static constexpr bool FreezeWedges( bool academy, bool clearRay ) {
+		return !academy || clearRay;
+	}
+
 	static constexpr bool Retain( int now, int lastSeen ) {
 		return now - lastSeen <= 500;
 	}
