@@ -6,7 +6,7 @@ struct academyHoldable_t {
 	const char		  *icon;
 };
 
-// BG_IsItemSelectable excludes the jetpack and both dispensers.
+// The selector counts the jetpack and dispensers but BG_IsItemSelectable skips them.
 static constexpr academyHoldable_t academyHoldables[] = {
 	{ 1, &jkxHudState::seeker, "ITEM_SEEKER", "seeker" },
 	{ 2, &jkxHudState::portableShield, "ITEM_SHIELD", "shieldwall" },
@@ -14,6 +14,9 @@ static constexpr academyHoldable_t academyHoldables[] = {
 	{ 4, &jkxHudState::medpacBig, "ITEM_MEDPAC_BIG", "big_bacta" },
 	{ 5, &jkxHudState::binoculars, "ITEM_BINOCULARS", "zoom" },
 	{ 6, &jkxHudState::sentry, "ITEM_SENTRY_GUN", "sentrygun" },
+	{ 7, &jkxHudState::jetpack, NULL, NULL },
+	{ 8, &jkxHudState::healthDispenser, NULL, NULL },
+	{ 9, &jkxHudState::ammoDispenser, NULL, NULL },
 	{ 10, &jkxHudState::eweb, "ITEM_EWEB_HOLDABLE", "eweb" },
 	{ 11, &jkxHudState::cloak, "ITEM_CLOAK", "cloak" } };
 
@@ -39,7 +42,7 @@ void jkxClassicHud::CycleInvenJK3MP( idPlayer &player, const char *command ) {
 			index = ( index + step + count ) % count;
 		}
 		const academyHoldable_t &item = academyHoldables[ index ];
-		if ( state.*item.owned && ( !use || !selected || item.tag == selected ) ) {
+		if ( item.icon && state.*item.owned && ( !use || !selected || item.tag == selected ) ) {
 			selected = item.tag;
 			if ( use ) {
 				static_cast<jkxMultiplayerPlayer &>( player ).TapItemMP( );

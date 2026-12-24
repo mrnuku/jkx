@@ -9,6 +9,7 @@
 #include "D5ReviewTest.inl"
 #include "D6ModeTest.inl"
 #include "D7DispenserTest.inl"
+#include "X0MPTest.inl"
 #include "D7ObjectiveTest.inl"
 #include "D7FlagTest.inl"
 #include "D8ObjectiveTest.inl"
@@ -2094,6 +2095,10 @@ static_assert( jkx::ManualBladeOffJK3( 7, 7, true, false ) );
 #include "src/game/jkx/force/Lightning.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 #include "src/game/jkx/sp/DeathDrops.h"
+static_assert( jkx::MarkAmmoDropSP( false, 1 )[ 10 ] == 'b' );
+static_assert( jkx::MarkAmmoDropSP( true, 1 )[ 10 ] == 'p' );
+static_assert( jkx::MarkAmmoDropSP( false, 2 )[ 10 ] == 'm' );
+static_assert( jkx::MarkAmmoDropSP( true, 2 )[ 10 ] == 'm' );
 #include "SaberHiltSPTest.inl"
 #include "SaberActivationSPTest.inl"
 #include "ArenaDropTest.inl"

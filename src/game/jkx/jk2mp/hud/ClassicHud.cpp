@@ -3,6 +3,7 @@
 #include "../../mp/hud/HudState.h"
 #include "../../mp/Player.h"
 #include "../../hud/ClassicHud.h"
+#include "../../hud/Selector.h"
 #include "../../gamesys/ForceBindings.h"
 #include "../../../Weapon.h"
 
@@ -64,8 +65,8 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view, int weaponEnd ) {
 	if ( &view != gameLocal.GetLocalPlayer( ) ) {
 		return;
 	}
-	if ( view.health > 0 && view.classicSelector.itemEndTime >= now && view.classicSelector.itemEndTime > weaponEnd &&
-		 view.classicSelector.itemEndTime >= view.classicSelector.forceEndTime &&
+	const jkx::selector_t strip( weaponEnd, view.classicSelector.itemEndTime, view.classicSelector.forceEndTime );
+	if ( view.health > 0 && strip.inventory && strip.Visible( now ) &&
 		 HasHoldable( state, view.classicSelector.item ) ) {
 		const int item = view.classicSelector.item;
 		idStaticList<int, outcastItemCount> visible;
@@ -82,10 +83,10 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view, int weaponEnd ) {
 		const int left = ( visible.Num( ) - 1 ) / 2;
 		for ( int offset = -left; offset < visible.Num( ) - left; ++offset ) {
 			const int slot = visible[ ( center + offset + visible.Num( ) ) % visible.Num( ) ];
-			const int size = offset ? 40 : 80;
-			const int x	   = offset < 0 ? 280 + offset * 56 : offset > 0 ? 320 + offset * 56 : 280;
+			const int size = jkx::InventoryIconSize( offset );
 			renderSystem->SetColor( colorWhite );
-			jkxClassicHud::ClassicPic( x, 440 - size / 2, size, size, outcastHoldables[ slot ].icon, true );
+			jkxClassicHud::ClassicPic( jkx::InventoryIconX( offset ), jkx::InventoryIconY( offset ), size, size,
+									   outcastHoldables[ slot ].icon, true );
 		}
 		Text( common->GetLocalizedString( outcastHoldables[ item ].label ), 320, 455, 260,
 			  idVec4( .312f, .75f, .621f, 1.f ) );

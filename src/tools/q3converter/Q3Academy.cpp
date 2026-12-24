@@ -921,6 +921,11 @@ bool Presentation( assetSet_t &assets ) {
 				declaration += va( "\"%s_%s\" \"#str_%d\"\n", package, prompts[ i ], key );
 			}
 		}
+		idDict mpPickup;
+		if ( StringTable( assets, language, "mp_ingame", mpPickup, pickupTextKeys, 1 ) &&
+			 AddString( text, 91130399, mpPickup.GetString( "PICKUPLINE" ) ) && !idStr::Icmp( language, "english" ) ) {
+			declaration += "\"pickupMP_PICKUPLINE\" \"#str_91130399\"\n";
+		}
 		if ( !StringTable( assets, language, "sp_ingame", values, pickupTextKeys, pickupTextCount ) ) {
 			return false;
 		}

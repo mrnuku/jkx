@@ -235,6 +235,7 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 	}
 }
 
+#include "../jk3mp/hud/Inventory.h"
 #include "../jk3mp/hud/Inventory.inl"
 
 void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
@@ -276,8 +277,10 @@ void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
 			soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, cue );
 		}
 	}
-	const int selected	= Max( player->WeaponSelectionTime( ), player->classicSelector.spawnWeaponTime );
-	const int weaponEnd = selected > 0 && !cycling ? selected - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
+	const int selected =
+		jkx::WeaponStripTimeSP( now, Max( player->WeaponSelectionTime( ), player->classicSelector.spawnWeaponTime ),
+								player->classicSelector.itemEndTime, player->classicSelector.forceEndTime );
+	const int weaponEnd = selected > 0 ? selected - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
 	player->classicSelector.itemEndTime =
 		jkx::SelectionTimeSP( now, weaponEnd, player->classicSelector.forceEndTime ) + CLASSIC_SELECTOR_HOLD_TIME;
 	player->classicSelector.forceEndTime = 0;
@@ -300,6 +303,9 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	int								 center		= -1;
 	const char						*label		= NULL;
 	const bool						 mpItems	= items && player.IsType( jkxMultiplayerPlayer::Type );
+	int								 itemCount	 = 0;
+	int								 itemCenter	 = -1;
+	unsigned						 hiddenItems = 0;
 	const char						*forceLabel = NULL;
 	if ( mpItems ) {
 		const jkxHudState state( static_cast<const jkxMultiplayerPlayer &>( player ) );
@@ -307,7 +313,13 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 			if ( !( state.*item.owned ) ) {
 				continue;
 			}
+			const int index = itemCount++;
+			if ( !item.icon ) {
+				hiddenItems |= 1u << index;
+				continue;
+			}
 			if ( player.classicSelector.item == item.tag ) {
+				itemCenter = index;
 				center = icons.Num( );
 				label  = item.label;
 			}
@@ -362,7 +374,7 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	}
 	if ( gameLocal.isMultiplayer && !force && !items && player.IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer &>( player ).ClearPickupMP( );
-	} else if ( !gameLocal.isMultiplayer && player.hud ) {
+	} else if ( !gameLocal.isMultiplayer && force && player.hud ) {
 		player.hud->SetStateInt( "pickup_until", 0 );
 	}
 	if ( end != player.classicSelector.endTime ) {
@@ -381,17 +393,13 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 												common->GetLocalizedString( layout.GetString( label ) ) );
 	}
 	const int others = Min( 6, icons.Num( ) - 1 );
-	const int left	 = others / 2;
-	const int size	 = force ? 30 : 40;
+	const int left	 = mpItems ? jkx::InventorySideJK3MP( itemCount, itemCenter, hiddenItems, false ) : others / 2;
+	const int right	 = mpItems ? jkx::InventorySideJK3MP( itemCount, itemCenter, hiddenItems, true ) : others - left;
 	const int pad	 = items ? 16 : 12;
-	for ( int offset = -left; offset <= others - left; ++offset ) {
-		const int width = offset ? size : size * 2;
-		const int x		= 320 + offset * ( size + pad ) +
-						  ( offset > 0	 ? size / 2
-							: offset < 0 ? -size / 2
-										 : 0 ) -
-						  width / 2;
-		renderSystem->SetColor( colorWhite );
+	for ( int offset = -left; offset <= right; ++offset ) {
+		const int width = jkx::StripIconSize( force, offset );
+		const int x		= jkx::StripIconX( force, offset, pad );
+		renderSystem->SetColor4( 1, 1, 1, jkx::StripIconAlpha( gameLocal.isMultiplayer || force, offset ) );
 		jkxClassicHud::ClassicPic( x, 440 - width / 2, width, width,
 								   icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ], true );
 	}

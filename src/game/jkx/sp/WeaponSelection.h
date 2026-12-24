@@ -30,6 +30,12 @@ constexpr int SelectionTimeSP( int now, int inventoryEnd, int forceEnd ) {
 	return now + ( inventoryEnd > now || forceEnd > now ? 130 : 0 );
 }
 
+// Raven cancels weaponSelectTime on switching strips. Q4 still needs
+// weaponSwitchTime for the weapon itself, so mask only its HUD clock.
+constexpr int WeaponStripTimeSP( int now, int weaponTime, int itemEnd, int forceEnd ) {
+	return ( itemEnd > 0 && itemEnd >= now ) || ( forceEnd > 0 && forceEnd >= now ) ? 0 : weaponTime;
+}
+
 // Two-handed Academy mounts add WP_NONE to the rider's cycle. These
 // are campaign ordinals, not SDK slots (slot zero is a pistol).
 constexpr int CycleRiderWeaponJK3( int current, bool next ) {

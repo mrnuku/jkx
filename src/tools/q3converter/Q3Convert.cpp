@@ -16105,6 +16105,14 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 		return false;
 	}
 	idStr definition = "entityDef jk2_presentation\n{\n";
+	// CG_ItemPickup gets the prefix from INGAMETEXT, but the item from the SP package.
+	assetReference_t   mpPackage;
+	jk2ObjectiveText_t mpPickup;
+	if ( assets.Find( "strip/mp_ingame.sp", mpPackage ) &&
+		 ReadJK2ObjectiveText( assets, "strip/mp_ingame.sp", &mpPickup, pickupTextKeys, 1 ) &&
+		 !mpPickup.texts[ 0 ].IsEmpty( ) ) {
+		definition += "\"pickupMP_PICKUPLINE\" \"#str_90067099\"\n";
+	}
 	for ( int i = 0; i < pickupTextCount; ++i ) {
 		if ( !pickup[ i ].texts[ 0 ].IsEmpty( ) ) {
 			definition += va( "\"pickup_%s\" \"#str_%d\"\n", pickupTextKeys[ i ], 90067000 + i );
@@ -16134,6 +16142,9 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 	}
 	for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
 		idStr table;
+		if ( !mpPickup.texts[ i ].IsEmpty( ) ) {
+			AppendJK2ObjectiveString( table, 90067099, mpPickup.texts[ i ] );
+		}
 		for ( int j = 0; j < pickupTextCount; ++j ) {
 			if ( !pickup[ j ].texts[ i ].IsEmpty( ) ) {
 				AppendJK2ObjectiveString( table, 90067000 + j, pickup[ j ].texts[ i ] );

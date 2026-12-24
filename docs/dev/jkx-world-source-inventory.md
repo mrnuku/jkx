@@ -4847,3 +4847,7 @@ The native converter now emits dedicated relic pickups separately from the ordin
 ### H2 client weather zones and cleared styles
 
 The server-only weather finding above omitted the independent Academy arena client parse. [H2 scene and visibility](jkx-presentation-source-inventory.md#h2-scene-and-visibility) follows the renderer bounds through both clients. Multiplayer retains raw local bounds. Campaign collision padding is unchanged. The retained light importer now accepts explicitly empty world RGB presets consistently with the runtime style sampler.
+
+## X0 item feedback
+
+- `world.use-trace` — Academy TryUse keeps the successful dispenser timer local to the thrower. Server contact tries players before nearby damaged Academy walkers, checks origin reach and instance, then caps repair at maximum health. Check a full mount and a damaged mount with the same pack.

@@ -1,4 +1,10 @@
 #include "src/game/jkx/jk3mp/Dispenser.h"
+
+static_assert( jkx::WalkerSupplyGainJK3MP( 0, 800 ) == 0 );
+static_assert( jkx::WalkerSupplyGainJK3MP( 600, 800 ) == 80 );
+static_assert( jkx::WalkerSupplyGainJK3MP( 799, 800 ) == 1 );
+static_assert( jkx::WalkerSupplyGainJK3MP( 800, 800 ) == 0 );
+static_assert( jkx::WalkerSupplyGainJK3MP( 801, 800 ) == 0 );
 #include "src/game/jkx/mp/hud/LocalTimer.h"
 
 static_assert( jkx::PlayerTouchesItemMP( -49, -36, 36, false ) );

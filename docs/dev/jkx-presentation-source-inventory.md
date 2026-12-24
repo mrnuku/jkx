@@ -7196,3 +7196,25 @@ Outcast cg_text.cpp reserves space between the weapon HUD and the update. Keep t
 #### H26 live target review
 
 The [fingerprint review](jkx-sourcemap-qualification.md#h26-fingerprint-review) distinguishes declaration movement from changed menu, animation, print and bar behavior. The Siege portrait function remains Academy MP only. Its earlier line now precedes the declaration because the image helper quotes radar paths. No change to class selection or portrait ownership. The Kejim notice and Academy preview findings above remain open.
+
+## X0 item feedback
+
+- `presentation.auto-switch` — Both arenas bind retained preferences to cg_autoswitch. CG_ItemPickup compares tags, preserves the saber, skips dangerous ordnance on safe mode and ignores the commented fourth choice.
+
+- `presentation.campaign-item-pose` — Both CG_Item paths select simple art before model pose, preserve holocron elevation and yaw, and separate Academy saber flag 64. InitCampaignPose reuses source art on restore with model fallback.
+
+- `presentation.inventory` — CG_DrawInvenSelect uses 40/80 icons, 16 padding and the extra slot on the right. Academy counts hidden tags against the side budget without drawing them.
+
+- `presentation.item-use-cue` — Campaign zoom toggles play the optics cues. Camera interruption and empty batteries do not add a release cue. Both arenas broadcast accepted seeker and medpac use, including the Academy large medpac.
+
+- `presentation.locked-weapon-voice` — The three-second local speech guard is present. Academy audio conversion needs 09kyk015, 09kyk016 and 16kyk007. All three are absent from the installed Academy archives. Recheck the sound inventory before testing a locked weapon outside dialogue.
+
+- `presentation.mp-holdables` — Outcast cycles past the absent datapad and has five icon bindings. Academy skips passive tags 7–9. Held item use, generic commands, consumption and correction retain distinct entry points.
+
+- `presentation.pickup-notice` — SP pickup icons use authored art first and survive live weapon switching. Datapad selection clears them. Both arenas localize PICKUPLINE with classname fallback and suppress team flags. Academy uses the release icon Y of 300 rather than the later OpenJK 320.
+
+- `presentation.selector-timing` — Campaign inventory and Force clear the visible weapon clock with a conditional 130 ms offset. MP strips use a 1400 ms lifetime and resolve ties in weapon, inventory, Force order.
+
+- `presentation.use-hint` — Academy now checks overlapping use triggers on trace failure, including facing and inactive targets. Campaign trigger conversion still needs team restrictions, plus separate E-Web and remote view checks against CanUseInfrontOf.
+
+The item art audit found 39/41 Outcast and 33/44 Academy source icon paths. ExportItemArt needs the two missing Outcast Force icons and Academy battery, forcegem_icon2 and nine Force icons for exact media coverage. Check restored items with cg_simpleItems on and off.

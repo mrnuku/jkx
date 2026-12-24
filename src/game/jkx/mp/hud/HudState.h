@@ -20,6 +20,9 @@ public:
 	bool  seeker;
 	bool  eweb;
 	bool  cloak;
+	bool  jetpack;
+	bool  healthDispenser;
+	bool  ammoDispenser;
 	bool binoculars;
 	bool sentry;
 	bool zoom;

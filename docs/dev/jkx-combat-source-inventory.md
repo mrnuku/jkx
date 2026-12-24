@@ -880,3 +880,7 @@ Rechecked the campaign suicide decision and the arena private duel guard after [
 ### D6 special FFA rules
 
 Apply hunter protection at the existing team-damage gate unless the attack bypasses that protection. With friendly fire, an ordinary hunter killing another hunter awards the current Master. Check the separate victim, killer and beneficiary identities before the objective drops. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).
+
+## X0 item feedback
+
+- `combat.death-drops` — Campaign TossClientItems shares launch draws and Mark I/II randomized ammunition. Disarm restrictions gate saber drops. Outcast Mark media comes from jk2-mark-media. Academy needs independent Mark pickup declarations and the equipment owner must check dropped hilt identity and color through pickup. In both arenas the current weapon, reserve, no-drop, flag return and timed powerup paths now have A1 and A7 producers. Check occupied slots and residual timers at death before OwnerDied.

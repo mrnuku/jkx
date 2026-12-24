@@ -239,6 +239,23 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 	return true;
 }
 
+static bool ExportMarkAmmo( const char *base, idStr &out, idList<idStr> &owned ) {
+	const char *classes[] = { "ammo_blaster", "ammo_powercell", "ammo_metallic_bolts" };
+	for ( const char *name : classes ) {
+		const campaignSupply_t *supply = CampaignSupply( name );
+		const idStr				stem   = idStr( "mark_" ) + name;
+		if ( !supply || !ExportStaticMd3( base, supply->model, stem, &owned ) ) {
+			return false;
+		}
+		const idStr model = outputNamespace.Assets( "models" ) + stem + ".lwo";
+		out += va( "entityDef %s {\n\"inherit\" \"campaign_ammo\"\n\"spawnclass\" \"idMoveableItem\"\n"
+				   "\"model\" \"%s\"\n\"source_classname\" \"%s\"\n\"inv_name\" \"%s\"\n"
+				   "\"%s\" \"%d\"\n\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n",
+				   stem.c_str( ), model.c_str( ), name, supply->label, supply->grant, supply->quantity );
+	}
+	return true;
+}
+
 static void ExportJK2MarkMedia( const char *base ) {
 	const idStr def		= "def/mark_droids.def";
 	const idStr shaders = "sound/mark_droids.sndshd";
@@ -255,7 +272,7 @@ static void ExportJK2MarkMedia( const char *base ) {
 	idStr		  sounds;
 	idList<idStr> owned;
 	const bool	  ok = MarkPartEffects( assets, owned ) && BuildMarkActor( base, assets, false, out, sounds, owned ) &&
-					   BuildMarkActor( base, assets, true, out, sounds, owned );
+					   BuildMarkActor( base, assets, true, out, sounds, owned ) && ExportMarkAmmo( base, out, owned );
 	assets.Close( );
 	if ( ok && PublishGeneratedFile( shaders, sounds.c_str( ), sounds.Length( ) ) ) {
 		owned.Append( shaders );

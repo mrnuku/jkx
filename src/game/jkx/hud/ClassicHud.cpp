@@ -9,6 +9,7 @@
 #include "../weapon/WeaponFire.h"
 #include "../mp/Charge.h"
 #include "../sp/WeaponData.h"
+#include "../sp/WeaponSelection.h"
 static idCVar cg_hudStyle( "cg_hudStyle", "classic", CVAR_GAME | CVAR_ARCHIVE, "Jedi gameplay HUD: classic or stock" );
 
 static idCVar cg_missionInfoFlashTime( "cg_missionInfoFlashTime", "10000", CVAR_GAME | CVAR_INTEGER,
@@ -173,6 +174,8 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 		}
 		return;
 	}
+	switchTime = jkx::WeaponStripTimeSP( gameLocal.time, switchTime, player.classicSelector.itemEndTime,
+										 player.classicSelector.forceEndTime );
 	if ( !datapad && player.objectiveSystem ) {
 		DrawObjectiveNoticeSP( player );
 	}

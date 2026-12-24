@@ -107,6 +107,9 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 	if ( center < 0 ) {
 		return;
 	}
+	if ( !gameLocal.isMultiplayer && selectingForce && player.hud ) {
+		player.hud->SetStateInt( "pickup_until", 0 );
+	}
 	if ( !gameLocal.isMultiplayer && !selectingForce && player.objectiveSystem != NULL ) {
 		const idDeclEntityDef *weapon  = player.GetWeaponDef( selected );
 		const idDict		  *strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
@@ -140,12 +143,13 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 	const int visible = Min( 6, icons.Num( ) - 1 );
 	const int left	  = visible / 2;
 	for ( int offset = -left; offset <= visible - left; ++offset ) {
-		const int	size = offset == 0 ? 80 : 40;
-		const int	x	 = offset == 0 ? 280 : ( offset < 0 ? 280 + offset * 52 : 320 + offset * 52 );
+		const bool	compact = selectingForce && !gameLocal.isMultiplayer;
+		const int	size	= jkx::StripIconSize( compact, offset );
+		const int	x		= jkx::StripIconX( compact, offset, 12 );
 		const char *icon = icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ];
-		renderSystem->SetColor4( 1, 1, 1, offset == 0 ? 1.0f : 0.6f );
+		renderSystem->SetColor4( 1, 1, 1, jkx::StripIconAlpha( compact, offset ) );
 		jkxClassicHud::ClassicPic(
-			x, offset == 0 ? 400 : 420, size, size,
+			x, 440 - size / 2, size, size,
 			selectingForce ? va( selectedPower >= 0 ? "jk2/classic/f_icon_%s" : "jk2/classic/force_%s", icon ) : icon,
 			true );
 	}
@@ -202,9 +206,6 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 		jkxClassicHud::ClassicPic( 574 - offset, 400, -40, 80, prong );
 	}
 	if ( open && !selection.inventory ) {
-		if ( !gameLocal.isMultiplayer && player.hud ) {
-			player.hud->SetStateInt( "pickup_until", 0 );
-		}
 		ClassicSelection( player, selected, force );
 	} else if ( open && !gameLocal.isMultiplayer ) {
 		jkxClassicHud::DrawInventorySP( player );
