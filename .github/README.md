@@ -54,7 +54,7 @@ Start-JKX.cmd -Map pit2
 
 The [gameplay sourcemap](../docs/dev/jkx-sourcemap.md) tracks **1,383 responsibilities across 15 subsystems** in Jedi Outcast (JK2) and Jedi Academy (JK3), for single-player (SP) and multiplayer (MP).
 
-Only fully implemented outcomes earn credit. **Common** measures completion across all four variants. **SP** and **MP** compare both games in that mode. Each column includes only outcomes registered for every variant in its group and awards their weight only when all of them implement the outcome. A dash means no eligible outcomes.
+The table uses [sourcemap revision `e8ec70f`](https://github.com/mrnuku/jkx-sourcemap/tree/e8ec70fa9e87629ba4b9c93291fe2e2b2c92739d). **Common** measures completion across all four variants. **SP** and **MP** compare both games in that mode. Each column includes only outcomes registered for every variant in its group and awards their weight only when all of them fully implement the outcome. A dash means no eligible outcomes.
 
 🟢 ≥60% · 🟡 40–59% · 🟠 20–39% · 🔴 <20%
 
