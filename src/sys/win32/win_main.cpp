@@ -1179,16 +1179,19 @@ static void Sys_WriteFatalRecord( const char *message ) {
 	GetLocalTime( &localTime );
 	char header[1024];
 	idStr::snPrintf( header, sizeof( header ),
-		"openQ4 fatal error\r\n"
-		"Timestamp: %04u-%02u-%02u %02u:%02u:%02u\r\n"
-		"CommandLine: %s\r\n"
-		"\r\n",
-		(unsigned)localTime.wYear, (unsigned)localTime.wMonth, (unsigned)localTime.wDay,
-		(unsigned)localTime.wHour, (unsigned)localTime.wMinute, (unsigned)localTime.wSecond,
-		GetCommandLineA() );
+					 "openQ4 fatal error\r\n"
+					 "Timestamp: %04u-%02u-%02u %02u:%02u:%02u\r\n"
+					 "CommandLine: ",
+					 ( unsigned )localTime.wYear, ( unsigned )localTime.wMonth, ( unsigned )localTime.wDay,
+					 ( unsigned )localTime.wHour, ( unsigned )localTime.wMinute, ( unsigned )localTime.wSecond );
 
 	DWORD written = 0;
 	bool ok = WriteFile( file, header, static_cast<DWORD>( strlen( header ) ), &written, NULL ) != FALSE;
+	// A long launch command can overflow the header and emit another warning during fatal error handling.
+	const char *commandLine = GetCommandLineA( );
+	ok = ok && WriteFile( file, commandLine, static_cast<DWORD>( strlen( commandLine ) ), &written, NULL ) != FALSE;
+	static const char separator[] = "\r\n\r\n";
+	ok = ok && WriteFile( file, separator, sizeof( separator ) - 1, &written, NULL ) != FALSE;
 	ok = ok && WriteFile( file, message, static_cast<DWORD>( strlen( message ) ), &written, NULL ) != FALSE;
 	static const char consoleHeading[] = "\r\n\r\n----- console -----\r\n";
 	ok = ok && WriteFile( file, consoleHeading, sizeof( consoleHeading ) - 1, &written, NULL ) != FALSE;
