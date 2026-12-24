@@ -5733,6 +5733,16 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H17LockTest.inl"
 #include "H17TargetTest.inl"
 #include "H17OpticsTest.inl"
+#include "H18NoticeTest.inl"
+#include "H18PoseTest.inl"
+#include "H18ResultTest.inl"
+#include "src/game/jkx/sp/Credits.h"
+
+static_assert( jkx::CreditAlpha( 500 ) == .5f );
+static_assert( jkx::CreditAlpha( 2500 ) == 1.f );
+static_assert( jkx::CreditAlpha( 3500 ) == .5f );
+static_assert( jkx::CreditAlpha( 4000 ) == 0.f );
+static_assert( jkx::CreditScroll( 15000 ) == 480 );
 #include "H16SelectorsTest.inl"
 #include "H16MPTest.inl"
 #include "H16SPTest.inl"

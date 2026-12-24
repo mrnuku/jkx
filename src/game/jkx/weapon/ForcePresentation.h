@@ -147,6 +147,9 @@ inline void SubmitSight( const renderEntity_t &image, idList<qhandle_t> &handles
 }
 
 inline bool SightSubjectJK3SP( idActor &viewer, const renderView_t &view, idEntity &ent, int rank, bool &blue ) {
+	if ( ent.IsType( idItem::Type ) && static_cast<idItem &>( ent ).UsingCampaignIcon( ) ) {
+		return false;
+	}
 	if ( &ent == &viewer || ent.IsHidden( ) || !ent.GetRenderEntity( )->hModel ) {
 		return false;
 	}

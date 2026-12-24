@@ -47,9 +47,10 @@ public:
 	virtual void RestoreItemPose( ) {
 	}
 	void					UpdateFlatDiffusePresentation( void );
+	bool UsingCampaignIcon( ) const;
 
-// RAVEN BEGIN
-// mekberg: added
+	// RAVEN BEGIN
+	// mekberg: added
 	virtual bool			Collide( const trace_t &collision, const idVec3 &velocity );
 // RAVEN END
 	
@@ -99,6 +100,8 @@ protected:
 	void BindPickupPose( idAnimator &pose, const char *binding );
 	void RunItem( );
 	trace_t *itemContact = NULL;
+	void InitCampaignPose( );
+	class jkxItemPose *campaignPose = NULL;
 	void					SendPickupMsg( int clientNum );
 
 	idClipModel *			trigger;

@@ -7910,6 +7910,8 @@ bool idSessionLocal::NotifyArenaMapChange( bool inGame, bool deferred, int curre
 	return true;
 }
 
+#include "MissionSummary.inl"
+
 /*
 ===============
 idSessionLocal::LoadLoadingGui
@@ -8857,6 +8859,9 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 
 	// set the loading gui that we will wipe to
 	LoadLoadingGui( mapString );
+	if ( !IsMultiplayer( ) ) {
+		TransferMissionSummaryJK2( mapSpawnData.persistentPlayerInfo[ 0 ], guiLoading );
+	}
 
 	// cause prints to force screen updates as a pacifier,
 	// and draw the loading gui instead of game draws
@@ -9848,10 +9853,13 @@ private:
 Session_CopyPersistentPlayerInfo
 ===============
 */
-static void Session_CopyPersistentPlayerInfo( int clientNum, idDict &destination ) {
+static void Session_CopyPersistentPlayerInfo( int clientNum, idDict &destination, bool travel = false ) {
 	destination = game->GetPersistentPlayerInfo( clientNum );
 	// Only the pending game event should survive a save. Never transfer its query flag.
 	destination.Delete( "pending_guilt_death" );
+	if ( !travel && destination.FindKey( "jk2Summary4" ) ) {
+		TransferMissionSummaryJK2( destination, NULL );
+	}
 }
 
 #ifndef ID_DEDICATED
@@ -11772,6 +11780,9 @@ void idSessionLocal::Draw() {
 	if ( insideExecuteMapChange ) {
 		if ( guiLoading ) {
 			guiLoading->Redraw( presentationTime );
+			if ( !IsMultiplayer( ) ) {
+				DrawMissionSummaryJK2( *guiLoading, whiteMaterial );
+			}
 		}
 		if ( guiActive == guiMsg ) {
 			guiMsg->Redraw( presentationTime );
@@ -12491,7 +12502,7 @@ void idSessionLocal::RunGameTic() {
 
 			// get current player states
 			for ( int i = 0 ; i < numClients ; i++ ) {
-				Session_CopyPersistentPlayerInfo( i, mapSpawnData.persistentPlayerInfo[ i ] );
+				Session_CopyPersistentPlayerInfo( i, mapSpawnData.persistentPlayerInfo[ i ], true );
 			}
 			// clear the devmap key on serverinfo, so player spawns
 			// won't get the map testing items

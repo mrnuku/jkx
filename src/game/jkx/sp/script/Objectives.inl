@@ -1,4 +1,5 @@
 #include "ObjectiveState.h"
+#include "../hud/Notice.h"
 #include "../../jk3sp/script/Prisoner.h"
 
 static idStr ObjectiveTitle( const char *id, const char *title ) {
@@ -118,6 +119,7 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 		}
 		// Explicit failure supersedes a pending status, even on an earlier death.
 		spawnArgs.Set( "mission_status_reason", reason );
+		spawnArgs.SetBool( "missionStatusShow", true );
 		GuiltDeath( reason );
 		return true;
 	}
@@ -130,6 +132,8 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 		RefreshObjectives( );
 		if ( objectiveSystem != NULL ) {
 			spawnArgs.Delete( "pending_objective_notice" );
+			spawnArgs.Delete( "datapad_objective_update" );
+			spawnArgs.Delete( "datapad_power_update" );
 			CancelEvents( &EV_Player_CloseObjectiveNotice );
 			HideObjective( );
 		}
@@ -157,6 +161,9 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	RefreshObjectives( );
 	if ( objectiveSystem != NULL && jkxClassicHud::ClassicHudActive( ) ) {
 		if ( action == jkx::OBJECTIVE_SHOW || action == jkx::OBJECTIVE_SUCCEED ) {
+			spawnArgs.SetBool( "datapad_objective_update", true );
+		}
+		if ( jkx::ObjectiveNoticeSP( action, state ) ) {
 			spawnArgs.SetBool( "pending_objective_notice", true );
 			UpdateObjectiveNotice( *this );
 		}

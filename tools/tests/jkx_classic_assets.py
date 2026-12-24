@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 def check_languages(game):
     """Resolve keys without the engine's English fallback and detect collisions."""
     content = Path(__file__).resolve().parents[2] / "content/jkx"
-    expected = {"#str_981129", "#str_981130"}
+    expected = {"#str_981129", "#str_981130", "#str_981131"}
+    expected.update(f"#str_{90067100 + index}" for index in range(26))
+    expected.update(f"#str_{91130400 + index}" for index in range(3))
     for stem in ("classic_datapad_text", "jk3_classic", "jk3_moves", "presentation", "jk3_presentation"):
         source = (game / f"def/{stem}.def").read_text(encoding="utf8")
         expected.update(re.findall(r'"(#str_\d+)"', source))
@@ -47,6 +49,8 @@ def check_languages(game):
                 # The original Outcast string packages are Western Windows text.
                 legacy = name.endswith(("_jk2mp_server.lang", "_datapad.lang", "_jkx_objectives.lang", "_kejim_post_captions.lang",
                                         "_kejim_base_captions.lang"))
+                if name.endswith("_jk2_results.lang") and language in {"english", "french", "german", "spanish"}:
+                    legacy = True
                 table = raw.decode("cp1252" if legacy else "utf8")
                 for key, text in re.findall(r'^\s*"(#str_\d+)"[ \t]+(".*")', table, re.M):
                     if key not in expected:
@@ -217,6 +221,29 @@ def check_media(game):
               "lt_protect", "lt_absorb", "lt_healother", "dk_forceother", "dk_drain", "sight")
     icons.update("jk3/classic/f_icon_" + name for name in powers)
     for title in ("jk2", "jk3"):
+        roll = (game / f"def/{title}_credits.def").read_text(encoding="utf-8")
+        credit_keys = re.findall(r'^"([^"]+)" ', roll, re.M)
+        if len(set(credit_keys)) != len(credit_keys):
+            raise ValueError(f"Duplicate {title} credit key")
+        for counter in ("cards", "rows"):
+            size = re.search(rf'^"{counter}" "(\d+)"', roll, re.M)
+            if not size or int(size[1]) <= 0 or (counter == "cards" and '"card0"' not in roll):
+                raise ValueError(f"Check {title} credit {counter}")
+            if counter == "cards" and int(size[1]) != len(re.findall(r'^"card\d+" ', roll, re.M)):
+                raise ValueError(f"Check {title} card count")
+        if "(#CARD)" in roll or "George Lucas" not in roll or '"right' not in roll:
+            raise ValueError(f"Check {title} credit roll")
+        items = (game / f"materials/{title}/items.mtr").read_text()
+        names = re.findall(rf"^{title}/items/(\w+)$", items, re.M)
+        if not {"yellow_glow", "solidWhite_cull"}.issubset(names) or len(set(names)) != len(names):
+            raise ValueError(f"Check {title} campaign pickup definitions")
+        for path in re.findall(r"^map (textures/\S+)$", items, re.M):
+            if not (game / path).is_file():
+                raise FileNotFoundError(path)
+        if title == "jk3":
+            for side in ("light", "dark"):
+                if (game / f"sound/jk3/credits_{side}.wav").stat().st_size <= 44:
+                    raise ValueError("Check Academy ending music")
         targets = (game / f"materials/{title}/targeting.mtr").read_text()
         names = re.findall(rf"^{title}/classic/(\w+)$", targets, re.M)
         required = {"lock", "wedge", "binmask", "crop_charge", "zoomwindow", "force_swirl", "c_zero", "c_nine"}

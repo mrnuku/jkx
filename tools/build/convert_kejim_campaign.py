@@ -255,6 +255,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
         "additionalOutputs": ADDITIONAL_OUTPUTS,
         "hudText": arena_text_outputs("jk2"),
+        "campaignHud": ["def/jk2_credits.def", "materials/jk2/items.mtr", "strings/english_jk2_results.lang"],
         "targeting": ["materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd"],
         "portableSentryClips": PAS_CLIPS,
         "jediBladeCues": JEDI_SOUND_CUES,
@@ -682,6 +683,9 @@ def export_assets(run, game: Path, retail: Path) -> None:
             if name in ADDITIONAL_OUTPUTS:
                 require_file(game / ADDITIONAL_OUTPUTS[name])
             if name == "jk2-classic-hud":
+                require_file(game / "def/jk2_credits.def")
+                require_file(game / "materials/jk2/items.mtr")
+                require_file(game / "strings/english_jk2_results.lang")
                 require_file(game / "materials/jk2/targeting.mtr")
                 require_file(game / "sound/jk2_targeting.sndshd")
     for media in WEAPON_EFFECT_MEDIA:

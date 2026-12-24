@@ -3,6 +3,7 @@
 #include "../../Weapon.h"
 #include "ClassicHud.h"
 #include "../sp/camera/Interface.h"
+#include "../sp/hud/Notice.h"
 #include "../mp/hud/ClassicHud.h"
 #include "../mp/Player.h"
 #include "../mp/hud/HudState.h"
@@ -306,8 +307,8 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 			}
 		}
 		if ( !mp ) {
-			const bool messageLit =
-				!datapad && player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0;
+			const bool messageLit = jkx::MessageLitJK2SP(
+				datapad, player.health > 0, player.spawnArgs.GetBool( "pending_objective_notice" ), gameLocal.time );
 			if ( player.objectiveSystem ) {
 				if ( messageLit && !player.objectiveSystem->GetStateBool( "message_lit" ) ) {
 					player.StartSoundShader( declManager->FindSound( "sound/jk2/interface/update" ), SND_CHANNEL_ANY, 0,

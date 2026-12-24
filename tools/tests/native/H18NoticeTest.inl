@@ -1,0 +1,15 @@
+#include "src/game/jkx/sp/hud/Notice.h"
+
+static_assert( jkx::ObjectiveNoticeSP( jkx::OBJECTIVE_SHOW, 0 ) );
+static_assert( jkx::ObjectiveNoticeSP( jkx::OBJECTIVE_SUCCEED, 0 ) );
+static_assert( jkx::ObjectiveNoticeSP( jkx::OBJECTIVE_SUCCEED_SILENT, jkx::OBJECTIVE_VISIBLE ) );
+static_assert( !jkx::ObjectiveNoticeSP( jkx::OBJECTIVE_SUCCEED_SILENT, jkx::OBJECTIVE_COMPLETE ) );
+static_assert( jkx::ObjectiveNoticeSP( jkx::OBJECTIVE_FAIL, jkx::OBJECTIVE_VISIBLE ) );
+static_assert( !jkx::ObjectiveNoticeSP( jkx::OBJECTIVE_FAIL, jkx::OBJECTIVE_FAILED ) );
+static_assert( !jkx::ObjectiveNoticeSP( jkx::OBJECTIVE_HIDE, jkx::OBJECTIVE_VISIBLE ) );
+static_assert( jkx::ObjectiveNoticeY( false, false ) == 345 && jkx::ObjectiveNoticeY( false, true ) == 370 );
+static_assert( jkx::ObjectiveNoticeY( true, false ) == 30 && jkx::ObjectiveNoticeY( true, true ) == 30 );
+static_assert( jkx::MessageLitJK2SP( false, true, true, 599 ) );
+static_assert( !jkx::MessageLitJK2SP( false, true, true, 600 ) );
+static_assert( !jkx::MessageLitJK2SP( true, true, true, 1200 ) );
+static_assert( !jkx::MessageLitJK2SP( false, false, true, 1200 ) );

@@ -1,4 +1,5 @@
-static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path ) {
+static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,
+							const char *folder = "classic/" ) {
 	idStr leaf;
 	source.ExtractFileName( leaf );
 	assetReference_t ref;
@@ -8,7 +9,7 @@ static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &s
 		return false;
 	}
 	if ( !SharedSource( source, bytes, "image", path ) ) {
-		path = outputNamespace.Assets( "textures" ) + "classic/" + leaf;
+		path = outputNamespace.Assets( "textures" ) + folder + leaf;
 	}
 	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
 	if ( static_cast<idFile *>( prior ) != NULL ) {
