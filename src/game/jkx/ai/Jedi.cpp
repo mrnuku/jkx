@@ -13,6 +13,7 @@
 #include "../sp/ai/JediSpawn.h"
 #include "../sp/SplitAnimation.h"
 #include "JediEvents.h"
+#include "Reaction.h"
 #include "../sp/ai/JediPursuit.h"
 #include "../sp/ai/JediPower.h"
 #include "../sp/ai/JediWall.h"
@@ -1904,11 +1905,17 @@ void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
 
 // Outcast player_die assigns the killer to the corpse's enemy before Jedi_Attack reads it.
 void jkxJedi::RecordOpponentDeath( idEntity *killer, idActor &victim ) {
-	if ( !killer || !killer->IsType( jkxJedi::Type ) ) {
+	if ( gameLocal.isMultiplayer || !killer || !killer->IsType( jkxNPC::Type ) ) {
 		return;
 	}
-	jkxJedi &jedi = *static_cast<jkxJedi *>( killer );
-	if ( jedi.team == TEAM_MARINE || jedi.GetEnemy( ) != &victim || jedi.health <= 0 ) {
+	jkxNPC	  &jedi	   = *static_cast<jkxNPC *>( killer );
+	const bool academy = jedi.GetGameTitle( ) == jkx::GAME_JK3;
+	// NPC_RunBehavior sends grounded Fett through Jedi_Attack, but
+	// rocket troopers with a target always run NPC_BSRT_Default.
+	const bool fett = academy && jkx::ForceClass( jedi, "bobafett" );
+	if ( ( !fett && !jedi.IsType( jkxJedi::Type ) ) || jedi.GetEnemy( ) != &victim || jedi.health <= 0 ||
+		 !jkx::JediVictorySide( jedi.team == TEAM_MARINE, academy && jkx::ForceClass( jedi, "kyle" ),
+								jedi.spawnArgs.GetInt( "spawnflags" ), victim.IsType( idPlayer::Type ) ) ) {
 		return;
 	}
 	jedi.spawnArgs.SetInt( "gloatEnemy", gameLocal.GetSpawnId( &victim ) );
@@ -1920,12 +1927,19 @@ int jkxJedi::BehaviorInterval( ) const {
 }
 
 void jkxJedi::VictorySpeech( ) {
+	VictoryLineSP( );
+}
+
+void jkxNPC::VictoryLineSP( ) {
 	const int event = 1 + JediRandomInt( 3 );
 	const int until = gameLocal.time + 3000;
 	if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) &&
-		 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) ) {
+		 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) &&
+		 gameLocal.time >= spawnArgs.GetInt( "blockedSpeechDebounceTime" ) &&
+		 gameLocal.time >= spawnArgs.GetInt( "voiceTaskUntil" ) ) {
 		const int length = PlayNumberedVoice( "snd_victory", event );
 		spawnArgs.SetInt( "voice_next", until );
+		spawnArgs.SetInt( "blockedSpeechDebounceTime", until );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JEDI_VICTORY t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time, GetName( ),
 							  event, length, until );
@@ -1942,10 +1956,44 @@ void jkxJedi::VictorySpeech( ) {
 
 static void JediHealJK3( jkxJedi &self, bool weaponBusy );
 
+bool jkxNPC::DelayedVictoryJK3( ) {
+	idEntityPtr<idActor> corpse;
+	corpse.SetSpawnId( spawnArgs.GetInt( "gloatEnemy" ) );
+	idActor *victim = corpse.GetEntity( );
+	if ( !victim || victim->health > 0 || GetEnemy( ) || aifl.scripted ) {
+		spawnArgs.Delete( "gloatEnemy" );
+		return false;
+	}
+	const idVec3 delta	  = victim->GetPhysics( )->GetOrigin( ) - GetEyePosition( );
+	const bool	 walk	  = !spawnArgs.GetBool( "no_enemy_chase" ) && delta.ToVec2( ).LengthSqr( ) > Square( 64.0f );
+	int			 walkTime = spawnArgs.GetInt( "walkDebounceTime" );
+	int			 deadline = spawnArgs.GetInt( "gloatTime" );
+	const jkx::gloatStep_t step = jkx::JediApproachVictoryJK3( gameLocal.time, walkTime, deadline, walk );
+	spawnArgs.SetInt( "walkDebounceTime", walkTime );
+	spawnArgs.SetInt( "gloatTime", deadline );
+	if ( step == jkx::gloatStep_t::Walk ) {
+		MoveToEntity( victim, 64.0f );
+		move.fl.idealRunning = false;
+	} else if ( move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == victim ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	TurnToward( victim->GetPhysics( )->GetOrigin( ) );
+	if ( step == jkx::gloatStep_t::Speak ) {
+		VictoryLineSP( );
+	}
+	if ( step == jkx::gloatStep_t::Speak || step == jkx::gloatStep_t::Done ) {
+		spawnArgs.Delete( "gloatEnemy" );
+	}
+	return step != jkx::gloatStep_t::Done;
+}
+
 bool jkxJedi::UpdateGloat( bool decide ) {
 	int identity;
 	if ( !spawnArgs.GetInt( "gloatEnemy", "-1", identity ) ) {
 		return false;
+	}
+	if ( AcademyBehavior( ) && !spawnArgs.GetBool( "saber_equipped", "1" ) && jkx::ForceClass( *this, "reborn" ) ) {
+		return !decide || DelayedVictoryJK3( );
 	}
 	idEntityPtr<idActor> reference;
 	reference.SetSpawnId( identity );
@@ -1976,6 +2024,7 @@ bool jkxJedi::UpdateGloat( bool decide ) {
 	const idVec3 offset = victim->GetPhysics( )->GetOrigin( ) - GetEyePosition( );
 	if ( offset.x * offset.x + offset.y * offset.y > Square( 64.0f ) && !spawnArgs.GetBool( "no_enemy_chase" ) ) {
 		MoveToEntity( victim, 64.0f );
+		move.fl.idealRunning = false;
 	} else {
 		if ( move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == victim ) {
 			StopMove( MOVE_STATUS_DONE );

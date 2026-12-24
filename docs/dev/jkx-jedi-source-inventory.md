@@ -1742,3 +1742,9 @@ See [X2 checks](jkx-sourcemap-qualification.md#x2-equipment-checks).
 Compare NPC_Jedi_Pain in 85f5846 and d71d53e8 with OpenJK and e8c6aa3a2. Campaign damage scopes the cause across the native callback. Academy considers Absorb or Protect on hostile pain after the push voice and ceiling release, even without a visible flinch. Use the callback damage and means for the threshold, retain skill, rank and boss gates. PainOnLegsOnly shares cartwheels and selects the crouch set by actor. Outcast keeps its own pose list. SaberBlockAt requests the campaign viewer's optional camera only after accepted evasions.
 
 Academy MP runs its Jedi prelude before the ordinary arena pain reaction. JediDropJK3MP replaces only remaining cling channels after that response. Keep delay, grip interruption and style decisions in the arena owner. Outcast MP has no corresponding NPC duel path. Check pushes on ceilings, protected flinches and partial release independently of the campaign camera.
+
+## X5 dialogue and voice routing
+
+Compared NPC_JediConfusionSound and Jedi_Attack in Raven 85f5846 and d71d53e8, OpenJK 260c59c2 and JKX 7094f3f71 and aeffa5110. Preserve OpenJK's Outcast bank choice where the original used CONFUSE1–2. JediResistanceCue skips the ordinary TAUNT/GLOAT family draw for Tavion, Desann and Academy campaign Alora. Campaign blocked speech and pending scripted voices suppress the request. Academy arena shares the choice with its own event gating.
+
+RecordOpponentDeath admits the Academy allied Kyle flag-one exception against the player. VictoryLineSP keeps the SP team and actor deadlines. Grounded normal Fett and melee Reborn use delayed victory. JediApproachVictoryJK3 shares the Academy ten-second approach and single follow-up with the arena. Rocket troopers have a separate dispatcher. Verify distance, timeout, scripted interruption, grounded versus flying Fett and mid-approach restore.

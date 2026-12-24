@@ -155,21 +155,15 @@ bool jkxNPC::JediVictoryJK3MP( bool fett ) {
 	const bool	 walk =
 		jkx::JediVictoryWalkJK3MP( spawnArgs.GetBool( "chaseEnemies", "1" ), delta.ToVec2( ).LengthSqr( ) );
 	if ( fett ) {
-		if ( spawnArgs.GetInt( "walkDebounceTime" ) >= 0 && spawnArgs.GetInt( "walkDebounceTime" ) < now ) {
-			spawnArgs.SetInt( "gloatTime", now + 10000 );
-			spawnArgs.SetInt( "walkDebounceTime", -1 );
-		}
-		if ( jkx::TimerDone( spawnArgs, "gloatTime", now ) ) {
-			if ( spawnArgs.GetInt( "walkDebounceTime" ) == -1 ) {
-				spawnArgs.SetInt( "walkDebounceTime", -2 );
-				AddVoiceEventJK3MP( "snd_victory", 1 + JediRandomJK3MP( 3 ), 3000 );
-				gameLocal.world->spawnArgs.SetInt(
-					va( "jediSpeechDebounceTime%d_%d", GetInstance( ), int( jkx::ArenaNPCSide( *this ) ) ),
-					now + 3000 );
-			}
-			StopMove( MOVE_STATUS_DONE );
-		} else if ( !walk ) {
-			spawnArgs.SetInt( "gloatTime", now );
+		int					   walkTime = spawnArgs.GetInt( "walkDebounceTime" );
+		int					   deadline = spawnArgs.GetInt( "gloatTime", "-1" );
+		const jkx::gloatStep_t step		= jkx::JediApproachVictoryJK3( now, walkTime, deadline, walk );
+		spawnArgs.SetInt( "walkDebounceTime", walkTime );
+		spawnArgs.SetInt( "gloatTime", deadline );
+		if ( step == jkx::gloatStep_t::Speak ) {
+			AddVoiceEventJK3MP( "snd_victory", 1 + JediRandomJK3MP( 3 ), 3000 );
+			gameLocal.world->spawnArgs.SetInt(
+				va( "jediSpeechDebounceTime%d_%d", GetInstance( ), int( jkx::ArenaNPCSide( *this ) ) ), now + 3000 );
 		}
 	} else {
 		if ( !jkx::TimerDone( spawnArgs, "parryTime", now ) ) {

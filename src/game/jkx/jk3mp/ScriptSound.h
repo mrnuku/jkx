@@ -17,6 +17,11 @@ constexpr scriptSoundJK3MP_t ScriptSoundJK3MP( bool voice, bool otherVoice, bool
 	return announcer || runner ? scriptSoundJK3MP_t::GLOBAL : scriptSoundJK3MP_t::AUTO;
 }
 
+constexpr bool LocalScriptSoundJK3MP( int cue, int instance, int arena, int viewer ) {
+	return instance == arena && instance == viewer &&
+		   ( cue == int( scriptSoundJK3MP_t::VOICE ) || cue == int( scriptSoundJK3MP_t::AUTO ) );
+}
+
 constexpr const char *CenterPrintJK3MP( const char *text ) {
 	return *text == '!' ? text + 1 : *text == '@' ? text : nullptr;
 }

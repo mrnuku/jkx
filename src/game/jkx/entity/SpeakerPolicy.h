@@ -2,6 +2,18 @@
 
 namespace jkx {
 
+// CG_CustomSound searches Duel before the matching combat and Jedi
+// slots. NPCs register neither player-only bank, so these collisions
+// resolve to silence in Duel even when the NPC has its own sample.
+constexpr bool NPCVoiceBankJK3( bool duel, bool duelAlias, bool teamAlias ) {
+	return !teamAlias && !( duel && duelAlias );
+}
+
+constexpr bool NPCSpeechPendingJK3MP( int token, int voiceUntil, int now ) {
+	// No playback completion is sent back to an Academy arena server.
+	return token > 0 || voiceUntil > now;
+}
+
 constexpr bool SpeakerVoiceBank( bool academyMP, bool player, bool duelBank, bool duel, bool teamGame ) {
 	// CG_CustomSound calls the team bank "Siege", but it is available
 	// from GT_TEAM onward. Power Duel shares the Duel taunts.

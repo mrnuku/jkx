@@ -10,11 +10,8 @@ idStr jkxClassicMatchHud::ServerText( const char *text ) {
 	if ( !table ) {
 		return text;
 	}
-	if ( academy && text[ 0 ] == '@' && text[ 1 ] != '@' ) {
-		// Academy cps and CG_GetLocationString use a qualified reference.
-		const char *key = table->GetString( text + 1 );
-		return *key ? common->GetLocalizedString( key ) : text;
-	}
+	// CG_CheckSVStringEdRef expands embedded @@@ tokens only. A single
+	// prefix in an ICARUS cp remains literal, even for a known package.
 	idStr result;
 	while ( *text ) {
 		if ( text[ 0 ] != '@' || text[ 1 ] != '@' || text[ 2 ] != '@' || !text[ 3 ] ) {

@@ -224,7 +224,7 @@ void jkxImperialProbe::Chatter( bool engaged ) {
 								jkx::TimerDone( spawnArgs, "angerNoise", gameLocal.time ) ) ) {
 		return;
 	}
-	StartSound( va( "snd_probe_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_VOICE, 0, false, NULL );
+	StartSound( va( "snd_probe_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_ANY, 0, false, NULL );
 	const int delay = engaged ? 4000 + gameLocal.random.RandomInt( 6001 ) : 2000 + gameLocal.random.RandomInt( 2001 );
 	spawnArgs.SetInt( "probe_chatter_at", gameLocal.time + delay );
 }
@@ -330,7 +330,7 @@ void jkxImperialProbe::ThinkNPC( ) {
 			}
 			target = GetEnemy( );
 			if ( target ) {
-				StartSound( "snd_probe_anger", SND_CHANNEL_VOICE, 0, false, NULL );
+				StartSound( "snd_probe_anger", SND_CHANNEL_ANY, 0, false, NULL );
 				spawnArgs.SetInt( "angerNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
 			}
 		}

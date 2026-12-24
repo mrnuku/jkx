@@ -27320,8 +27320,10 @@ static idStr MPFormatNotice( const char *strId, int type1, int parm1, int type2,
 		 gameLocal.mpGame.ObjectiveRoundMP( ) ) {
 		return jkx::ObjectiveMessageMP( parm1, parm2 );
 	}
-	if ( jkxClassicHud::MultiplayerActive( ) && type1 == idMultiplayerGame::CPARM_NONE &&
-		 type2 == idMultiplayerGame::CPARM_NONE && strId && strchr( strId, '@' ) ) {
+	if ( type1 == idMultiplayerGame::CPARM_NONE && type2 == idMultiplayerGame::CPARM_NONE && strId &&
+		 strchr( strId, '@' ) &&
+		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		return jkxClassicMatchHud::ServerText( strId );
 	}
 	const char *localized = common->GetLocalizedString( strId );

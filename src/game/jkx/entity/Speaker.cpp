@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "Speaker.h"
 #include "SpeakerPolicy.h"
+#include "../ai/NPC.h"
 #include "../OutcastRandom.h"
 
 CLASS_DECLARATION( idEntity, jkxSpeaker )
@@ -68,10 +69,41 @@ const idSoundShader *jkxSpeaker::Noise( int index, const idEntity *actor ) const
 	const char *voice	  = spawnArgs.GetString( "speaker_voice" );
 	const bool	academyMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
 	const bool	player	  = *voice && actor && actor->IsType( idPlayer::Type );
+	const bool	duelBank  = !idStr::Cmpn( voice, "snd_duel_", 9 );
+	const bool	npcOnly	  = !idStr::Cmpn( voice, "npc_snd_", 8 );
+	if ( *voice && academyMP && actor && actor->entityNumber >= MAX_CLIENTS && actor->IsType( jkxNPC::Type ) ) {
+		if ( !jkx::NPCVoiceBankJK3( gameLocal.gameType == GAME_DUEL, duelBank,
+									!idStr::Cmpn( voice, "snd_team_", 9 ) ) ) {
+			return NULL;
+		}
+		// Preserve the player keys in existing maps. NPC banks use the
+		// original tokens, including the health threshold on pain sounds.
+		const char *key = npcOnly ? voice + 4 : duelBank ? va( "snd_%s", voice + 9 ) : voice;
+
+		struct alias_t {
+			const char *player;
+			const char *npc;
+		};
+
+		static const alias_t aliases[] = { { "snd_jump", "snd_jump1" },			{ "snd_falling", "snd_falling1" },
+										   { "snd_land", "snd_land1" },			{ "snd_pain_small", "snd_pain25" },
+										   { "snd_pain_medium", "snd_pain50" }, { "snd_pain_large", "snd_pain75" },
+										   { "snd_pain_huge", "snd_pain100" } };
+		for ( const alias_t &alias : aliases ) {
+			if ( !idStr::Cmp( key, alias.player ) ) {
+				key = alias.npc;
+				break;
+			}
+		}
+		const char *sample = actor->spawnArgs.GetString( key );
+		return *sample ? declManager->FindSound( sample, false ) : NULL;
+	}
+	if ( npcOnly ) {
+		return NULL;
+	}
 	if ( *voice && academyMP && !jkx::SpeakerVoiceClientJK3( actor ? actor->entityNumber : -1, MAX_CLIENTS, player ) ) {
 		return NULL;
 	}
-	const bool	duelBank = !idStr::Cmpn( voice, "snd_duel_", 9 );
 	if ( duelBank || !idStr::Cmpn( voice, "snd_team_", 9 ) ) {
 		if ( !jkx::SpeakerVoiceBank( academyMP, player, duelBank, gameLocal.gameType == GAME_DUEL,
 									 gameLocal.IsTeamGame( ) ) ) {

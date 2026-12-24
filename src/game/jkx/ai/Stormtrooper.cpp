@@ -1581,6 +1581,16 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			ClearEnemy( );
 		}
 		CheckForEnemy( true );
+		if ( spawnArgs.FindKey( "gloatEnemy" ) && BobaReceiver( ) ) {
+			// Only the grounded Jedi fallback handles a victory. Flight,
+			// surrender and special weapon tactics own their own movement.
+			if ( enemy.ent || move.moveType == MOVETYPE_FLY || spawnArgs.GetInt( "bobaFlee" ) ||
+				 spawnArgs.FindKey( "bobaPerch" ) || !jkx::TimerDone( spawnArgs, "flameTime", gameLocal.time ) ) {
+				spawnArgs.Delete( "gloatEnemy" );
+			} else if ( DelayedVictoryJK3( ) ) {
+				return SRESULT_WAIT;
+			}
+		}
 		if ( spawnArgs.GetBool( "dangerEscape" ) ) {
 			return SRESULT_WAIT;
 		}

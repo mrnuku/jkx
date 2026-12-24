@@ -3,6 +3,33 @@
 #include "Q3Map.h"
 
 namespace q3converter {
+// CG_CustomSound searches by table index. The earlier basic choke slots
+// win over the duplicate combat entries, even if a recording is absent.
+struct arenaVoiceSet_t {
+	const char *field;
+	const char *keys[ 38 ];
+};
+
+inline constexpr arenaVoiceSet_t arenaVoiceSets[] = {
+	{ "snd",
+	  { "snd_death1", "snd_death2", "snd_death3", "snd_jump1", "snd_pain25", "snd_pain50", "snd_pain75", "snd_pain100",
+		"snd_falling1", "snd_choke1", "snd_choke2", "snd_choke3", "snd_gasp", "snd_land1", "snd_taunt" } },
+	{ "sndcombat",
+	  { "snd_anger1", "snd_anger2", "snd_anger3", "snd_victory1", "snd_victory2", "snd_victory3", "snd_confuse1",
+		"snd_confuse2", "snd_confuse3", "snd_pushed1", "snd_pushed2", "snd_pushed3", "snd_ffwarn", "snd_ffturn" } },
+	{ "sndextra", { "snd_chase1",	  "snd_chase2",		 "snd_chase3",		"snd_cover1",	   "snd_cover2",
+					"snd_cover3",	  "snd_cover4",		 "snd_cover5",		"snd_detected1",   "snd_detected2",
+					"snd_detected3",  "snd_detected4",	 "snd_detected5",	"snd_lost1",	   "snd_outflank1",
+					"snd_outflank2",  "snd_escaping1",	 "snd_escaping2",	"snd_escaping3",   "snd_giveup1",
+					"snd_giveup2",	  "snd_giveup3",	 "snd_giveup4",		"snd_look1",	   "snd_look2",
+					"snd_sight1",	  "snd_sight2",		 "snd_sight3",		"snd_sound1",	   "snd_sound2",
+					"snd_sound3",	  "snd_suspicious1", "snd_suspicious2", "snd_suspicious3", "snd_suspicious4",
+					"snd_suspicious5" } },
+	{ "sndjedi", { "snd_combat1", "snd_combat2", "snd_combat3", "snd_jdetected1", "snd_jdetected2", "snd_jdetected3",
+				   "snd_taunt1",  "snd_taunt2",	 "snd_taunt3",	"snd_jchase1",	  "snd_jchase2",	"snd_jchase3",
+				   "snd_jlost1",  "snd_jlost2",	 "snd_jlost3",	"snd_deflect1",	  "snd_deflect2",	"snd_deflect3",
+				   "snd_gloat1",  "snd_gloat2",	 "snd_gloat3",	"snd_pushfail" } } };
+
 // bg_customSiegeSoundNames is also used in Team FFA and CTF.
 inline constexpr const char *const teamSpeakerKeys[] = {
 	"snd_team_att_attack",	  "snd_team_att_primary", "snd_team_att_second",  "snd_team_def_guns",
@@ -85,6 +112,20 @@ inline bool BindSpeakerVoice( const char *noise, bool academy, int entity, mapVo
 	cue.sourceEntity = entity;
 	cue.key			 = "speaker_voice";
 	idStr::Copynz( cue.shader, voice ? voice : "", sizeof( cue.shader ) );
+	if ( !voice && academy ) {
+		const size_t length = strcspn( noise + 1, "." );
+		for ( const arenaVoiceSet_t &bank : arenaVoiceSets ) {
+			for ( const char *key : bank.keys ) {
+				if ( !key ) {
+					break;
+				}
+				if ( length == strlen( key + 4 ) && !memcmp( noise + 1, key + 4, length ) ) {
+					idStr::snPrintf( cue.shader, sizeof( cue.shader ), "npc_%s", key );
+					return true;
+				}
+			}
+		}
+	}
 	return true;
 }
 }

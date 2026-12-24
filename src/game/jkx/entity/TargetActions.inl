@@ -226,7 +226,15 @@ void jkxWorldTarget::UseAction( const char *type, idEntity *activator ) {
 		}
 		spawnArgs.SetInt( "print_deadline", deadline );
 		if ( UseBehavior( ) ) {
-			jkx::UseTargetPrint( user.GetEntity( ), spawnArgs.GetString( "message" ), spawnArgs.GetInt( "source_spawnflags" ), GetInstance( ) );
+			const char *message = spawnArgs.GetString( "message" );
+			if ( jkx::TargetPrintPackage( variant, message ) ) {
+				// Send the native string ID, never the server's translation.
+				const idDict *table = gameLocal.FindEntityDefDict( "jk3/hud/server", false );
+				if ( table ) {
+					message = table->GetString( message + 1, message );
+				}
+			}
+			jkx::UseTargetPrint( user.GetEntity( ), message, spawnArgs.GetInt( "source_spawnflags" ), GetInstance( ) );
 		}
 	} else if ( !idStr::Icmp( type, "target_kill" ) && UseBehavior( ) ) {
 		jkx::TargetKillUse( user.GetEntity( ), spawnArgs.GetInt( "source_spawnflags" ) );

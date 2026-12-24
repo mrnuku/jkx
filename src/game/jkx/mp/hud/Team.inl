@@ -4,7 +4,12 @@
 // whole UTF-8 glyphs at the two games' different column limits.
 static int TeamColumnMP( idStr &text, bool academy, bool location ) {
 	if ( location && academy && !text.IsEmpty( ) && text[ 0 ] == '@' ) {
-		text = jkxClassicMatchHud::ServerText( text );
+		// CG_GetLocationString takes a qualified key, unlike a cp message.
+		const idDict *table = gameLocal.FindEntityDefDict( "jk3/hud/server", false );
+		const char	 *key	= table ? table->GetString( text.c_str( ) + 1 ) : "";
+		if ( *key ) {
+			text = common->GetLocalizedString( key );
+		}
 	}
 	const int	limit  = jkx::TeamColumnLimitMP( academy, location );
 	const char *cursor = text.c_str( );

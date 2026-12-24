@@ -484,6 +484,12 @@ static void TestScriptPresentation( ) {
 	for ( int pass = 0; pass < 3; pass++ ) {
 		unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 		int			  offset		= AddIcarusRunFixtureText( bytes, 8, ID_PRINT, "!Hello" );
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_PRINT, pass == 2 ? "@@@PLCONNECT" : "@MENUS_WRONG_WAY" );
+		if ( pass != 2 ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+			offset = AddCameraFixtureText( bytes, offset, "SET_CENTERTEXTCOLOR" );
+			offset = AddCameraFixtureText( bytes, offset, "CYAN" );
+		}
 		const char	 *fields[]		= { "SET_INTERFACE", "SET_GREET_ALLIES", "SET_LOOPSOUND", "SET_LOOPSOUND" };
 		const char	 *values[]		= { "false", "true", "sound/jan.wav", "none" };
 		for ( int i = 0; i < 4; ++i ) {
@@ -514,6 +520,10 @@ static void TestScriptPresentation( ) {
 		Check( ( strstr( script, "owner.jkxSetDisplayText( \"SET_MISSION_STATUS_SCREEN\", \"\" )" ) != NULL ) ==
 				   ( pass == 0 ),
 			   "Outcast mission screen setter must ignore its operand" );
+		Check( arena ? strstr( script, "owner.jkxArenaPrint( \"@@@PLCONNECT\"" ) != NULL
+					 : strstr( script, "owner.jkxSetDisplayText( \"ID_PRINT\", \"@MENUS_WRONG_WAY\"" ) &&
+						   strstr( script, "owner.jkxSetDisplayText( \"SET_CENTERTEXTCOLOR\", \"CYAN\"" ),
+			   "Script print lost a package prefix or campaign color request" );
 		Check(
 			fixture.calls == 1 && strstr( script, "owner.jkxLoopSound( \"sound/jk2/jan_cue\"" ) &&
 				strstr( script, "owner.jkxLoopSound( \"\"" ) &&
