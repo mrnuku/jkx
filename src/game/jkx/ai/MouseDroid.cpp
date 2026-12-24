@@ -181,6 +181,7 @@ void jkxMouseDroid::OnDeath( ) {
 	ClearRemoteCommand( );
 	GetPhysics( )->SetContents( 0 );
 	GetPhysics( )->DisableClip( );
+	UpdateMotor( false );
 	StopSound( SND_CHANNEL_BODY, false );
 	const idVec3 center = physicsObj.GetOrigin( ) + idVec3( 0, 0, 4 );
 	gameLocal.PlayEffect( spawnArgs, "fx_death", center, viewAxis );

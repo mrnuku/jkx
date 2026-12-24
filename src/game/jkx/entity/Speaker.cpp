@@ -147,7 +147,18 @@ bool jkxSpeaker::StartLocalSample( const char *key, s_channelType channel, int f
 }
 
 void jkxSpeaker::PresentLocalSet( ) {
-	idPlayer		   *listener = gameLocal.GetLocalPlayer( );
+	idPlayer *listener = gameLocal.GetLocalPlayer( );
+	// CG_Speaker's permanent-entity cull follows the snapshot player.
+	// S_AddLocalSet measures the sound from the rendered camera instead.
+	if ( gameLocal.isMultiplayer && listener && listener->spectating &&
+		 listener->spectator != listener->entityNumber ) {
+		const int slot	 = listener->spectator;
+		idEntity *follow = slot >= 0 && slot < MAX_CLIENTS ? gameLocal.entities[ slot ] : NULL;
+		listener		 = follow && follow->IsType( idPlayer::Type ) && !follow->fl.networkStale &&
+								   follow->GetInstance( ) == listener->GetInstance( )
+							   ? static_cast<idPlayer *>( follow )
+							   : NULL;
+	}
 	const renderView_t *view	 = listener ? listener->GetRenderView( ) : NULL;
 	if ( !view || ( gameLocal.isMultiplayer
 						? listener->GetInstance( ) != GetInstance( ) ||

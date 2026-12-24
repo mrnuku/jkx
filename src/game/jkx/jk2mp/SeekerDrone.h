@@ -7,10 +7,16 @@ public:
 	static bool Deploy( idPlayer &player );
 	void Think( ) override;
 	void ClientPredictionThink( ) override;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 
 private:
+	enum {
+		EVENT_DRONE_FIRE = idEntity::EVENT_MAXEVENTS
+	};
+
+	void FireSound( const idVec3 &origin ) const;
 	void UpdateOrbit( );
 	idPlayer *FindGenericEnemyIndex( idPlayer &player );
 	idEntityPtr<idPlayer> owner;

@@ -1,10 +1,12 @@
 #pragma once
 
 #include "../OutcastRandom.h"
+#include "../mp/ArenaSound.h"
 #include "../sp/weapon/SaberFlight.h"
 #include "WeaponPresentation.h"
 #include "SaberMedia.h"
 #include "SaberAudio.h"
+#include "../gamesys/WorldSound.h"
 
 namespace jkx {
 
@@ -377,6 +379,12 @@ inline const char *FlightSound( const idActor &owner, const idDict *profile, int
 inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank, bool returning,
 							   const idDict *profile ) {
 	idDict		 &state	 = owner.spawnArgs;
+	if ( returning && gameLocal.isMultiplayer && owner.GetGameTitle( ) == GAME_JK2 ) {
+		const bool humming = !idStr::Icmp( state.GetString( "hiltLoopSample" ), SaberHumSample( owner ) );
+		idVec3	   hand;
+		returning =
+			SaberThrowHand( owner, hand ) ? ReturningHumJK2MP( humming, ( position - hand ).LengthSqr( ) ) : humming;
+	}
 	const char	 *sample = FlightSound( owner, profile, rank, returning );
 	idSoundWorld *world	 = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
 	if ( world == NULL ) {
@@ -405,16 +413,7 @@ inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank,
 
 // The hilt's render model has no sound emitter of its own.
 inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const char *sample ) {
-	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
-	if ( world == NULL ) {
-		return;
-	}
-	const idSoundShader		*shader	   = declManager->FindSound( sample );
-	idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
-	const soundShaderParms_t overrides = { };
-	emitter->UpdateEmitter( position, 0, &overrides );
-	const int duration = emitter->StartSound( shader, SND_CHANNEL_ANY );
-	emitter->Free( false );
+	const int duration = SoundAtSpot( position, declManager->FindSound( sample ) );
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		gameLocal.Printf( "SABER_HILT_SOUND t=%d owner=%s sample=%s origin=%s duration=%d\n", gameLocal.time,
 						  owner.GetName( ), sample, position.ToString( 2 ), duration );

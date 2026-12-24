@@ -1,3 +1,5 @@
+#include "../../gamesys/WorldSound.h"
+
 // Raven g_vehicles.cpp and SpeederNPC.cpp share one shift deadline for acceleration and rams.
 static void VehicleShiftSound( jkxMount &ride ) {
 	const idStr key = va( "snd_soundShift%d", 1 + gameLocal.random.RandomInt( 4 ) );
@@ -51,17 +53,8 @@ static void PilotUpdateFlyBy( jkxMount &ride, idActor &driver ) {
 	}
 	driver.spawnArgs.SetInt( "flybySoundArchitectureDebounce",
 							 gameLocal.time + 1000 + gameLocal.random.RandomInt( 1001 ) );
-	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
-	if ( !world ) {
-		return;
-	}
-	const char				*key	   = FlyBySound( ride.spawnArgs );
-	idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
-	const soundShaderParms_t overrides = { };
-	emitter->UpdateEmitter( wall.endpos, 0, &overrides );
-	const int length =
-		emitter->StartSound( declManager->FindSound( ride.spawnArgs.GetString( key ) ), SND_CHANNEL_ANY );
-	emitter->Free( false );
+	const char *key	   = FlyBySound( ride.spawnArgs );
+	const int	length = jkx::SoundAtSpot( wall.endpos, declManager->FindSound( ride.spawnArgs.GetString( key ) ) );
 	if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "flyby %d %s %s length=%d at=%s\n", gameLocal.time, ride.GetName( ), key, length,
 						  wall.endpos.ToString( 1 ) );

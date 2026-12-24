@@ -18,6 +18,19 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 		const idStr root   = outputNamespace.Assets( "sound" ) + scene + "_" + droid.model;
 		const idStr folder = idStr( "sound/chars/" ) + droid.model + "/misc/";
 		idStr		shaders;
+		const bool	r5 = !idStr::Icmp( droid.model, "r5d2" );
+		if ( r5 || !idStr::Icmp( droid.model, "r2d2" ) ) {
+			const char *member = r5 ? "sound/chars/r2d2/misc/r2_move_lp2.wav" : "sound/chars/r2d2/misc/r2_move_lp.wav";
+			const idStr path   = root + "_motor.wav";
+			assetReference_t sample;
+			if ( !assets.Find( member, sample ) ||
+				 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+				common->Warning( "jkxQ3Convert: arena droid motor failed: %s", member );
+				return false;
+			}
+			owned.Append( path );
+			shaders += root + "_motor\n{\nlooping\n" + path + "\n}\n";
+		}
 		// Academy ships no Gonk pain clips. R2's four bands are actual WAVs.
 		const int bands = droid.painExtension ? 4 : 0;
 		for ( int i = 1; i <= bands + droid.count; ++i ) {
@@ -477,6 +490,9 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			continue;
 		}
 		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_" + droid.model;
+		if ( model == "r2d2" || model == "r5d2" ) {
+			decl += va( "\"snd_motor\" \"%s_motor\"\n", root.c_str( ) );
+		}
 		for ( int i = 1; i <= droid.count; ++i ) {
 			decl += va( "\"snd_chatter%d\" \"%s_%s%d\"\n", i, root.c_str( ), droid.chatter, i );
 		}

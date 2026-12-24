@@ -3,6 +3,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "Mark.h"
+#include "Motor.inl"
 #include "MarkPolicy.h"
 #include "../OutcastRandom.h"
 #include "../gamesys/Timer.h"
@@ -228,6 +229,10 @@ void jkxMark::Dying( ) {
 
 void jkxMark::Think( ) {
 	jkxNPC::Think( );
+	if ( !gameLocal.isMultiplayer && Second( ) && spawnArgs.FindKey( "snd_motor" ) ) {
+		jkx::UpdateMotorLoop(
+			*this, jkx::MovingLoop( health > 0 && !IsHidden( ) && !IsFrozenSolid( ), move.fl.moving, false, false ) );
+	}
 	if ( !gameLocal.isMultiplayer && aifl.dead && !IsHidden( ) && !Second( ) ) {
 		Dying( );
 	}

@@ -697,7 +697,10 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			TraceMount( );
 		}
 		MountHull( );
-		StartSound( "snd_bounce", SND_CHANNEL_WEAPON, 0, gameLocal.isMultiplayer, NULL );
+		// CG_MissileStick uses CHAN_AUTO only after the mount succeeds.
+		// The deployed projectile definition owns the mine or pack sample.
+		StartSound( "snd_bounce", gameLocal.isMultiplayer ? SND_CHANNEL_WEAPON : SND_CHANNEL_ANY, 0,
+					gameLocal.isMultiplayer, NULL );
 		if ( gameLocal.isMultiplayer ) {
 			if ( academy && tripMine && alternate ) {
 				StartSound( "snd_warning", SND_CHANNEL_WEAPON, 0, true, NULL );

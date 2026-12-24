@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../mp/Modifiers.h"
 #include "Jump.h"
+#include "ArenaSound.h"
 #include "ai/BotHearing.h"
 #include "ai/Bot.h"
 #include "../../Weapon.h"
@@ -32,6 +33,7 @@
 #include "../weapon/HiltAnimation.h"
 #include "../weapon/SaberForce.h"
 #include "../weapon/SaberBlade.h"
+#include "../gamesys/WorldSound.h"
 #include "../weapon/SaberClash.h"
 #include "../weapon/SaberMedia.h"
 #include "SaberFeedback.h"
@@ -953,7 +955,22 @@ bool jkxMultiplayerPlayer::ApplySpawnVitalsMP( ) {
 	return true;
 }
 
+// Native actor emitters follow UpdateSound and the matching listener ID
+// centers the local player's channels. Clear them on snapshot retirement
+// even outside a new frame, when entity StopSound would skip the request.
+static void ClearSoundTrackersMP( jkxMultiplayerPlayer &player ) {
+	const int		index	= player.GetSoundEmitter( );
+	idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+	if ( emitter ) {
+		for ( int tracker = 1; tracker <= 5; ++tracker ) {
+			emitter->StopSound( SND_CHANNEL_CUSTOM + tracker );
+		}
+	}
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	ClearSoundTrackersMP( *this );
+	jumpSoundTracked = false;
 	jkx::ResetBotHearingMP( entityNumber );
 	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		spawnArgs.SetBool( "voiceRetorted", false );
@@ -1635,6 +1652,10 @@ void jkxMultiplayerPlayer::StopActivePowersMP( ) {
 	predicted.lifted		 = false;
 	predicted.grippedUntil	 = 0;
 	gripOwner				 = NULL;
+	if ( gameLocal.isServer && jumpSoundTracked ) {
+		StopSound( SND_CHANNEL_CUSTOM + jkx::jumpTrackerMP, true );
+		jumpSoundTracked = false;
+	}
 	predicted.jumpMove		 = jkx::jumpMove_t::None;
 	predicted.lightningUntil = 0;
 	predicted.jumpCharge	 = 0.0f;
@@ -2481,6 +2502,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		predictedTurnTime = 0;
 	}
 	if ( life != predicted.life ) {
+		ClearSoundTrackersMP( *this );
 		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
 			jkx::ClearScriptAnimationJK3MP( spawnArgs );
 		}
@@ -5134,6 +5156,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	ClearSoundTrackersMP( *this );
 	actionCameraTime = -1;
 	tintLife		 = -1;
 	pendingSaberFeedback.Clear( );
@@ -6385,14 +6408,7 @@ void jkxMultiplayerPlayer::SentryExplosion( int spawnId, const idVec3 &origin ) 
 	}
 	const idVec3	up( 0, 0, 1 );
 	rvClientEffect *effect = gameLocal.PlayEffect( *args, "fx_explode", origin, up.ToMat3( ) );
-	idSoundWorld   *world  = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
-	if ( world ) {
-		idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
-		const soundShaderParms_t overrides = { };
-		emitter->UpdateEmitter( origin, 0, &overrides );
-		emitter->StartSound( declManager->FindSound( args->GetString( "snd_explode" ) ), SND_CHANNEL_ANY );
-		emitter->Free( false );
-	}
+	jkx::SoundAtSpot( origin, declManager->FindSound( args->GetString( "snd_explode" ) ) );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_SENTRY_EXPLOSION spawn=%d effect=%d origin=%s\n", spawnId, int( effect != NULL ),
 						  origin.ToString( 2 ) );

@@ -22,10 +22,10 @@ static void PlayLandingCue( idPlayer &player, const idPhysics_Player &physics, g
 	}
 	// Both CG_EntityEvent implementations resolve medium falls against
 	// health after damage. A far fall layers the character and floor samples.
-	const bool medium = cue == landingCue_t::MEDIUM_FALL && player.health > 0;
-	if ( medium || cue == landingCue_t::FAR_FALL ) {
+	const landingAudioSP_t audio = LandingAudioSP( cue, player.health > 0 );
+	if ( audio.voice ) {
 		const bool saber = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type );
-		const bool land	 = !medium || LandingVoice( variant, saber, rank );
+		const bool land	 = cue == landingCue_t::FAR_FALL || LandingVoice( variant, saber, rank );
 		if ( academy ) {
 			player.StartSound( land ? "snd_land_hard" : "snd_pain_small", SND_CHANNEL_BODY, 0, false, NULL );
 		} else {
@@ -33,9 +33,14 @@ static void PlayLandingCue( idPlayer &player, const idPhysics_Player &physics, g
 			player.StartSoundShader( declManager->FindSound( voice, false ), SND_CHANNEL_BODY, 0, false, NULL );
 		}
 	}
-	if ( !medium ) {
+	if ( audio.floor ) {
 		const char *floor = academy ? "jk3/anim/player/land1" : "jk2/movement/land1";
 		player.StartSoundShader( declManager->FindSound( floor, false ), SND_CHANNEL_ANY, 0, false, NULL );
+	}
+	if ( audio.suppressPain ) {
+		// EV_FALL_FAR stamps painTime even on a surface that prevented damage.
+		// This silences the next pain voice, independently of animation and AI.
+		player.spawnArgs.SetInt( "painVoiceUntil", gameLocal.time + 500 );
 	}
 }
 }

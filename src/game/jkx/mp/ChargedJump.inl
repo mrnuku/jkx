@@ -23,8 +23,9 @@ void jkxMultiplayerPlayer::ChargeJumpMP( const usercmd_t &cmd, bool selected ) {
 	} else if ( selected ) {
 		if ( ( charged || stepSupported ) && predicted.forcePower >= 10 && predicted.jumpAddTime < gameLocal.time ) {
 			if ( !charged && gameLocal.isServer ) {
-				StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump_build" ), SND_CHANNEL_BODY, 0, true,
-								  NULL );
+				jumpSoundTracked = true;
+				StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump_build" ),
+								  SND_CHANNEL_CUSTOM + jkx::jumpTrackerMP, 0, true, NULL );
 			}
 			predicted.jumpCharge  = jkx::ChargeJumpStepMP( predicted.jumpCharge, rank );
 			predicted.jumpAddTime = gameLocal.time + 500;
@@ -62,6 +63,13 @@ void jkxMultiplayerPlayer::ChargeJumpMP( const usercmd_t &cmd, bool selected ) {
 			jkx::BotForceSoundMP( entityNumber );
 			StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
 		}
+	}
+	// ForceJumpCharge mutes the build cue as soon as the charge clamps.
+	// It does not restart while the button remains down.
+	if ( gameLocal.isServer && jumpSoundTracked &&
+		 !jkx::JumpCueActiveMP( predicted.jumpCharge, rank, predicted.forcePower ) ) {
+		StopSound( SND_CHANNEL_CUSTOM + jkx::jumpTrackerMP, true );
+		jumpSoundTracked = false;
 	}
 	sample.jumpCharge  = predicted.jumpCharge;
 	sample.jumpAddTime = predicted.jumpAddTime;

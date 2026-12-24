@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Hear laser impacts and Seeker shots at their original positions. Thrown sabers keep spinning longer on distant Outcast multiplayer returns. Reconvert scenes to pick up corrected ambient banks and droid motors.
+
 - Campaigns gain slow-motion finishing shots and smoother Force Speed camera movement. Academy and multiplayer views show active Force effects. After reconverting HUD art, multiplayer players can use `cg_viewsize` from 30 to 100 for the original tiled border.
 
 - Third-person cameras follow turns and obstacles more smoothly. Campaign saber attacks adjust framing, walkers change camera height with pitch, and both multiplayer gun sights respect the barrel limit.

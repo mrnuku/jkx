@@ -52,7 +52,9 @@ bool jkxMultiplayerPlayer::ToggleEnhancementMP( int power ) {
 							  : power == jkx::forceLoadout_t::Absorb ? "snd_absorb"
 							  : power == jkx::forceLoadout_t::Rage	 ? "snd_rage"
 																	 : "snd_see";
-			StartSound( cue, SND_CHANNEL_ANY, 0, true, NULL );
+			const int	channel =
+				power == jkx::forceLoadout_t::Rage ? SND_CHANNEL_CUSTOM + jkx::rageTrackerMP : SND_CHANNEL_ANY;
+			StartSound( cue, channel, 0, true, NULL );
 		}
 	}
 	return true;

@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "RailTrack.h"
+#include "../../gamesys/WorldSound.h"
 #include "RailMover.h"
 #include "RailPolicy.h"
 
@@ -275,14 +276,9 @@ void jkxRailTrack::PassingSounds( ) {
 			const float fraction = distance / 1500;
 			position += toMover * ( distance * ( fraction * fraction * 0.6f ) );
 		}
-		idSoundWorld		*world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
 		const idSoundShader *sound = declManager->FindSound( name, false );
-		if ( world && sound ) {
-			idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
-			const soundShaderParms_t overrides = { };
-			emitter->UpdateEmitter( position, 0, &overrides );
-			emitter->StartSound( sound, SND_CHANNEL_ANY );
-			emitter->Free( false );
+		if ( sound ) {
+			jkx::SoundAtSpot( position, sound );
 			gameLocal.DPrintf( "JKX_RAIL_SOUND track=%s mover=%s key=%s\n", GetName( ), entity->GetName( ), key );
 		}
 	}

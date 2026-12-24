@@ -778,6 +778,7 @@ private:
 	// Scratch between BeginMove and EndMove on authority and local prediction.
 	mutable jkx::commandRandomMP_t commandRandom;
 	bool		 chargedLaunch = false;
+	bool						   jumpSoundTracked = false;
 	bool		 stepSupported = false;
 	float		 stepVelocity  = 0.0f;
 	waterLevel_t stepWater	   = WATERLEVEL_NONE;

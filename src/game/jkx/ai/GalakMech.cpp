@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "../gamesys/Timer.h"
+#include "../gamesys/WorldSound.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/WeaponFire.h"
 #include "Capture.h"
@@ -360,7 +361,7 @@ void jkxGalakMech::Laser( ) {
 			hit->Damage( this, this, axis[ 0 ], "damage_galak_laser", 1, INVALID_JOINT );
 		}
 		if ( damage || !DecisionDelay( 0, 5 ) ) {
-			StartSound( "snd_laserdamage", SND_CHANNEL_BODY, 0, false, NULL );
+			jkx::SoundAtSpot( trace.endpos, declManager->FindSound( spawnArgs.GetString( "snd_laserdamage" ), false ) );
 		}
 	}
 }
