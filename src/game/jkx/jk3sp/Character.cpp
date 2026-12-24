@@ -3,6 +3,7 @@
 #pragma hdrstop
 #include "../../Game_local.h"
 #include "Character.h"
+#include "CharacterChoice.h"
 #include "../../anim/Anim_Library.h"
 #include "../gamesys/Character.h"
 #include "MovementReset.h"
@@ -268,9 +269,139 @@ static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection
 	charBlue.SetInteger( int( selection.color.z ) );
 }
 
+static const idDict *CharacterProfile( const idStr &model ) {
+	return ValidPart( model ) ? gameLocal.FindEntityDefDict( "appearance_" + model, false ) : NULL;
+}
+
+static void CharacterSpecies( idStrList &names ) {
+	const int count = declManager->GetNumDecls( DECL_ENTITYDEF );
+	for ( int i = 0; i < count; ++i ) {
+		const idDecl *decl = declManager->DeclByIndex( DECL_ENTITYDEF, i, false );
+		if ( !decl || decl->IsImplicit( ) || idStr::Icmpn( decl->GetName( ), "appearance_", 11 ) ) {
+			continue;
+		}
+		const idStr	  model	  = decl->GetName( ) + 11;
+		const idDict *profile = CharacterProfile( model );
+		if ( profile && profile->FindKey( "head_0" ) && profile->FindKey( "torso_0" ) &&
+			 profile->FindKey( "lower_0" ) && profile->FindKey( "tint_0" ) ) {
+			names.Append( model );
+		}
+	}
+	names.Sort( );
+}
+
+// Expose the converted UI feeders through the existing character commands.
+// Enumeration and failed choices must not change userinfo or the live pose.
+static bool CharacterChoice( idPlayer &player, const idCmdArgs &args, bool tint ) {
+	const char *action = args.Argv( 1 );
+	const bool	list   = !idStr::Icmp( action, "list" );
+	const bool	select = !idStr::Icmp( action, "select" );
+	const int	step   = !idStr::Icmp( action, "next" ) ? 1 : !idStr::Icmp( action, "prev" ) ? -1 : 0;
+	if ( !list && !select && !step ) {
+		return false;
+	}
+	const int expected = ( tint ? 2 : 3 ) + ( select ? 1 : 0 );
+	if ( args.Argc( ) != expected && !( !tint && !select && args.Argc( ) == 2 ) ) {
+		return true;
+	}
+	const char			*field	 = tint ? "tint" : args.Argc( ) == 2 ? "species" : args.Argv( 2 );
+	const bool			 species = !idStr::Icmp( field, "species" );
+	characterSelection_t draft;
+	draft.Read( player.spawnArgs );
+	idStr	   *part   = NULL;
+	const char *prefix = NULL;
+	if ( species ) {
+		part = &draft.model;
+	} else if ( tint ) {
+		prefix = "tint";
+	} else if ( !idStr::Icmp( field, "head" ) ) {
+		part   = &draft.head;
+		prefix = "head";
+	} else if ( !idStr::Icmp( field, "torso" ) ) {
+		part   = &draft.torso;
+		prefix = "torso";
+	} else if ( !idStr::Icmp( field, "legs" ) ) {
+		part   = &draft.legs;
+		prefix = "lower";
+	} else {
+		return true;
+	}
+
+	idStrList	  choices;
+	const idDict *profile = CharacterProfile( draft.model );
+	if ( species ) {
+		CharacterSpecies( choices );
+	} else if ( profile ) {
+		for ( int i = 0; i < profile->GetNumKeyVals( ); ++i ) {
+			const char *choice = profile->GetString( va( "%s_%d", prefix, i ) );
+			if ( !*choice ) {
+				break;
+			}
+			choices.Append( choice );
+		}
+	}
+	int			current = -1;
+	const idStr value	= tint ? draft.color.ToString( 0 ) : part->c_str( );
+	for ( int i = 0; i < choices.Num( ); ++i ) {
+		if ( !choices[ i ].Icmp( value ) && current < 0 ) {
+			current = i;
+		}
+		if ( list ) {
+			gameLocal.Printf( "%s %s %d %s%s\n", args.Argv( 0 ), field, i, choices[ i ].c_str( ),
+							  i == current ? " *" : "" );
+		}
+	}
+	if ( list ) {
+		return true;
+	}
+	int index = -1;
+	if ( select ) {
+		const idStr row = args.Argv( expected - 1 );
+		if ( row.IsEmpty( ) || row.Length( ) > 5 ) {
+			return true;
+		}
+		for ( int i = 0; i < row.Length( ); ++i ) {
+			if ( !idStr::CharIsNumeric( row[ i ] ) ) {
+				return true;
+			}
+		}
+		index = atoi( row );
+	}
+	index = CharacterChoiceIndexJK3SP( choices.Num( ), current, step, index );
+	if ( index < 0 || index == current ) {
+		return true;
+	}
+	if ( part ) {
+		*part = choices[ index ];
+	}
+	if ( species ) {
+		// UI_UpdateCharacter resets all four lists on a species change.
+		// Part names and even the first palette color differ between families.
+		profile = CharacterProfile( draft.model );
+		if ( !profile ) {
+			return true;
+		}
+		draft.head	= profile->GetString( "head_0" );
+		draft.torso = profile->GetString( "torso_0" );
+		draft.legs	= profile->GetString( "lower_0" );
+	}
+	if ( species || tint ) {
+		if ( !profile || !profile->GetVector( va( "tint_%d", species ? 0 : index ), "", draft.color ) ) {
+			return true;
+		}
+		for ( int i = 0; i < 3; ++i ) {
+			if ( !( draft.color[ i ] >= 0 && draft.color[ i ] <= 255 ) ) {
+				return true;
+			}
+		}
+	}
+	ChangePlayerModel( player, draft );
+	return true;
+}
+
 void PlayerModel( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || !UsesAcademyCharacter( *player ) ) {
+	if ( !player || !UsesAcademyCharacter( *player ) || CharacterChoice( *player, args, false ) ) {
 		return;
 	}
 	characterSelection_t selection;
@@ -291,7 +422,7 @@ void PlayerModel( const idCmdArgs &args ) {
 
 void PlayerTint( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || !UsesAcademyCharacter( *player ) ) {
+	if ( !player || !UsesAcademyCharacter( *player ) || CharacterChoice( *player, args, true ) ) {
 		return;
 	}
 	characterSelection_t selection;
@@ -349,7 +480,7 @@ bool characterSelection_t::Resolve( const char *cinematicPrefix ) {
 	if ( !ValidPart( model ) || !ValidPart( head ) || !ValidPart( torso ) || !ValidPart( legs ) ) {
 		return false;
 	}
-	const idDict *profile = gameLocal.FindEntityDefDict( "appearance_" + model, false );
+	const idDict *profile = CharacterProfile( model );
 	if ( !profile || !declManager->FindSkin( SkinName( ), false ) ) {
 		return false;
 	}

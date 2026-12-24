@@ -1728,7 +1728,9 @@ static void SDL3_UpdateTextInputState(void) {
 	float guiCursorOffset = 0.0f;
 	const bool consoleAcceptsText = console != NULL && console->Active();
 	const bool guiAcceptsText = SDL3_GetActiveGuiTextInputState(guiTextArea, guiCursorOffset);
-	const bool shouldAcceptText = win32.activeApp && (consoleAcceptsText || guiAcceptsText);
+	const bool	classicField =
+		cvarSystem && cvarSystem->GetCVarBool( "ui_forceMenu" ) && cvarSystem->GetCVarBool( "ui_playerNameEdit" );
+	const bool shouldAcceptText = win32.activeApp && ( consoleAcceptsText || guiAcceptsText || classicField );
 	if (shouldAcceptText && !s_sdlTextInputActive) {
 		bool started = false;
 #if defined(__APPLE__) && TARGET_OS_IPHONE

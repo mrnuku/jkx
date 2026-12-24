@@ -139,6 +139,13 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 				images.GetString( name + "_glow_path" ), images.GetString( name + "_glow2_path" ) );
 		fields.Set( va( "saber%d", i ), name );
 	}
+	const char *scroll[] = { "scrollbar", "scrollbar_arrow_left", "scrollbar_arrow_right", "scrollbar_thumb" };
+	for ( int i = 0; i < 4; ++i ) {
+		if ( !ArenaImageMP( assets, images, materials, idStr( "jk2/player_setup/" ) + scroll[ i ],
+							idStr( "gfx/menus/" ) + scroll[ i ] ) ) {
+			return false;
+		}
+	}
 	return ArenaImageMP( assets, images, materials, root + "w_icon_stunbaton", "gfx/hud/w_icon_stunbaton" );
 }
 

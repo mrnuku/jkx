@@ -5820,6 +5820,8 @@ static_assert( jkx::CreditScroll( 15000 ) == 480 );
 #include "X6DatapadEventsTest.inl"
 #include "X6CampaignLayoutTest.inl"
 #include "X6PlayerSetupTest.inl"
+#include "X6NameFieldTest.inl"
+#include "X6CharacterChoiceTest.inl"
 #include "X6CaptureTest.inl"
 #include "X6MediaTest.inl"
 #include "X6ArenaTest.inl"

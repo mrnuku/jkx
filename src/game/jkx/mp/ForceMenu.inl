@@ -11,6 +11,9 @@ static idCVar			ui_forceMenu( "ui_forceMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_
 									  "Multiplayer Force editor owns local input" );
 static jkx::forceMenu_t forceMenu;
 static jkx::playerSetupMP_t playerSetup;
+static idCVar				ui_playerNameEdit( "ui_playerNameEdit", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
+											   "Classic player name field owns text input" );
+static jkx::nameFieldMP_t	pendingNameMP;
 
 static bool ArenaMenuAvailableMP( ) {
 	return usercmdGen && gameLocal.GetLocalPlayer( ) && gameLocal.GetDemoState( ) != DEMO_PLAYING &&
@@ -49,12 +52,16 @@ static jkx::forceMenu_t *EditingForceMP( ) {
 static void ClosePlayerSetupMP( ) {
 	if ( playerSetup.page ) {
 		gameLocal.DPrintf( "Player setup %s close\n", forceMenu.academy ? "jk3" : "jk2" );
-		playerSetup = { };
+		ui_playerNameEdit.SetBool( false );
+		pendingNameMP		  = playerSetup.name;
+		pendingNameMP.editing = false;
+		playerSetup			  = { };
 	}
 }
 
 void jkx::CloseForceMenuMP( ) {
 	ClosePlayerSetupMP( );
+	pendingNameMP = { };
 	if ( editingSabers || editingCampaignSabers ) {
 		// Multiplayer returns through mpGame.Draw before the SP cleanup pass.
 		jkxSaberPreview::Clear( );
@@ -136,6 +143,10 @@ static void ApplyForceMenuMP( bool button, bool openSetup = false ) {
 	if ( button ) {
 		ArenaMenuSoundMP( "button1" );
 	}
+	const jkx::nameFieldMP_t &name = playerSetup.page ? playerSetup.name : pendingNameMP;
+	if ( !openSetup && name.changed && name.value[ 0 ] ) {
+		cvarSystem->SetCVarString( "ui_name", name.value );
+	}
 	PublishForceMenuMP( );
 	if ( openSetup && OpenPlayerSetupMP( ) ) {
 		return;
@@ -173,6 +184,7 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !idStr::Icmp( action, "release" ) ) {
+		playerSetup.dragging = false;
 		return;
 	}
 	const bool move		 = !idStr::Icmp( action, "move" );
@@ -188,7 +200,9 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		}
 	}
 	if ( playerSetup.page ) {
-		PlayerSetupInputMP( action, move, secondary );
+		if ( !EditSetupNameMP( action, atoi( args.Argv( 2 ) ), move ) ) {
+			PlayerSetupInputMP( action, move, secondary );
+		}
 		return;
 	}
 	if ( forceMenu.pointer ) {

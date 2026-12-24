@@ -1,7 +1,20 @@
 // Included beside the Force and saber editor commands.
 #include "SetupLayout.h"
 
+static void SetSetupFirstMP( int first ) {
+	if ( first != playerSetup.first ) {
+		playerSetup.first = first;
+		gameLocal.DPrintf( "Player setup %s first=%d selected=%d\n", forceMenu.academy ? "jk3" : "jk2", first,
+						   playerSetup.selected );
+	}
+}
+
 const jkx::playerSetupMP_t *jkx::CurrentPlayerSetupMP( ) {
+	if ( playerSetup.page && playerSetup.dragging && playerSetup.repeat.step &&
+		 playerSetup.repeat.Repeat( gameLocal.realClientTime ) ) {
+		const setupScrollMP_t scroll = playerSetup.Scroll( false, playerSetup.Rect( "headlist" ) );
+		SetSetupFirstMP( scroll.Clamp( scroll.first + playerSetup.repeat.step ) );
+	}
 	return playerSetup.page ? &playerSetup : NULL;
 }
 
@@ -77,7 +90,7 @@ static const char *SetupModelCvarMP( ) {
 }
 
 static void SetupHeadsMP( bool initial ) {
-	// UI_GetHeadName counts only the currently selected skin set.
+	// UI_SelectedTeamHead counts only the currently selected skin set.
 	const char *filter = playerSetup.skin == 1 ? "/red" : playerSetup.skin == 2 ? "/blue" : "/default";
 	idStr		model  = cvarSystem->GetCVarString( SetupModelCvarMP( ) );
 	if ( model.Find( '/' ) >= 0 ) {
@@ -97,8 +110,8 @@ static void SetupHeadsMP( bool initial ) {
 		playerSetup.heads.Append( i );
 	}
 	playerSetup.selected = idMath::ClampInt( 0, Max( 0, playerSetup.heads.Num( ) - 1 ), playerSetup.selected );
-	const int capacity	 = forceMenu.academy ? 18 : 6;
-	playerSetup.first	 = playerSetup.selected / capacity * capacity;
+	const jkx::setupScrollMP_t scroll = playerSetup.Scroll( forceMenu.academy, playerSetup.Rect( "headlist" ) );
+	SetSetupFirstMP( scroll.Reveal( playerSetup.selected ) );
 }
 
 static void StepSetupMP( int step, bool sound ) {
@@ -130,6 +143,10 @@ static bool OpenPlayerSetupMP( ) {
 		const char *model = cvarSystem->GetCVarString( SetupModelCvarMP( ) );
 		playerSetup.skin  = strstr( model, "/red" ) ? 1 : strstr( model, "/blue" ) ? 2 : 0;
 	}
+	playerSetup.name = pendingNameMP;
+	if ( !playerSetup.name.changed ) {
+		playerSetup.name.Begin( cvarSystem->GetCVarString( "ui_name" ), page->GetInt( "namefield_maxchars" ) );
+	}
 	SetupHeadsMP( true );
 	StepSetupMP( 1, false );
 	int controls = 0;
@@ -148,6 +165,109 @@ static bool SetupContainsMP( const idVec4 &r ) {
 		   forceMenu.mouseY < r.y + r.w;
 }
 
+static void SelectSetupHeadMP( ) {
+	const char *model = playerSetup.Head( playerSetup.selected, false );
+	if ( !*model ) {
+		return;
+	}
+	cvarSystem->SetCVarString( "model", model );
+	if ( !forceMenu.academy ) {
+		// Outcast's team skin system keeps both requests synchronized.
+		cvarSystem->SetCVarString( "team_model", model );
+	} else {
+		// OpenJK restores standard colors on leaving the character builder.
+		cvarSystem->SetCVarInteger( "char_color_red", 255 );
+		cvarSystem->SetCVarInteger( "char_color_green", 255 );
+		cvarSystem->SetCVarInteger( "char_color_blue", 255 );
+	}
+	gameLocal.DPrintf( "Player setup %s head=%d model=%s\n", forceMenu.academy ? "jk3" : "jk2", playerSetup.selected,
+					   model );
+}
+
+static bool SetupScrollClickMP( const jkx::setupScrollMP_t &scroll, int position, bool secondary ) {
+	const int step = scroll.Step( position );
+	if ( step ) {
+		SetSetupFirstMP( scroll.Clamp( scroll.first + step ) );
+		if ( !secondary && ( step == 1 || step == -1 ) ) {
+			const int now		 = gameLocal.realClientTime;
+			playerSetup.dragging = true;
+			playerSetup.repeat	 = { step, now + 500, now + 150, 500 };
+		}
+		return true;
+	}
+	if ( !secondary && position > scroll.Thumb( ) && position < scroll.Thumb( ) + 16 ) {
+		playerSetup.dragging = true;
+		playerSetup.repeat	 = { };
+		return true;
+	}
+	return false;
+}
+
+static bool SetupHeadInputMP( int step, bool wheel, bool secondary, bool vertical ) {
+	const bool				   academy = forceMenu.academy;
+	const idVec4			   rect	   = playerSetup.Rect( "headlist" );
+	const jkx::setupScrollMP_t scroll  = playerSetup.Scroll( academy, rect );
+	if ( wheel ) {
+		// FEEDER_Q3HEADS moves a whole row on Academy. Browsing the list
+		// must not change userinfo until the user actually chooses a portrait.
+		SetSetupFirstMP( scroll.Clamp( scroll.first + step * ( academy ? 6 : 1 ) ) );
+		return playerSetup.first != scroll.first;
+	}
+	if ( forceMenu.pointer ) {
+		const int x = int( forceMenu.mouseX - rect.x );
+		const int y = int( forceMenu.mouseY - rect.y );
+		if ( academy ? x > rect.z - 16 : y > rect.w - 16 ) {
+			return SetupScrollClickMP( scroll, academy ? y : x, secondary );
+		}
+		const int hit = jkx::SetupHeadHitMP( academy, x, y, scroll.first, scroll.count );
+		if ( hit < 0 ) {
+			return false;
+		}
+		playerSetup.selected = hit;
+	} else {
+		const int next = playerSetup.selected + step * ( vertical ? 6 : 1 );
+		if ( next < 0 || next >= scroll.count ) {
+			return false;
+		}
+		playerSetup.selected = next;
+		SetSetupFirstMP( scroll.Reveal( next ) );
+	}
+	SelectSetupHeadMP( );
+	return true;
+}
+
+// Raven Item_TextField_HandleKey keeps the cursor in the edited item.
+// ui_Name is a draft there, while Q4 ui_name is already networked.
+static bool EditSetupNameMP( const char *action, int key, bool move ) {
+	jkx::nameFieldMP_t &name = playerSetup.name;
+	if ( !name.editing ) {
+		return !idStr::Icmp( action, "char" );
+	}
+	if ( move ) {
+		return true;
+	}
+	if ( !idStr::Icmp( action, "char" ) ) {
+		name.Type( key );
+	} else if ( !idStr::Icmp( action, "left" ) ) {
+		name.cursor = Max( 0, name.cursor - 1 );
+	} else if ( !idStr::Icmp( action, "right" ) ) {
+		name.cursor = Min( name.Length( ), name.cursor + 1 );
+	} else if ( !idStr::Icmp( action, "home" ) ) {
+		name.cursor = 0;
+	} else if ( !idStr::Icmp( action, "end" ) ) {
+		name.cursor = name.Length( );
+	} else if ( !idStr::Icmp( action, "delete" ) ) {
+		name.Remove( false );
+	} else if ( !idStr::Icmp( action, "insert" ) ) {
+		name.overstrike = !name.overstrike;
+	} else {
+		name.editing = false;
+		ui_playerNameEdit.SetBool( false );
+		return !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "enter" );
+	}
+	return true;
+}
+
 static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) {
 	using control	   = jkx::setupActionMP_t;
 	const idDict &page = *playerSetup.page;
@@ -160,7 +280,18 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 		ApplyForceMenuMP( true );
 		return;
 	}
-	playerSetup.hover = -1;
+	if ( playerSetup.dragging && move ) {
+		if ( !playerSetup.repeat.step ) {
+			const idVec4			   rect	  = playerSetup.Rect( "headlist" );
+			const jkx::setupScrollMP_t scroll = playerSetup.Scroll( forceMenu.academy, rect );
+			const int				   position =
+				forceMenu.academy ? int( forceMenu.mouseY - rect.y ) : int( forceMenu.mouseX - rect.x );
+			SetSetupFirstMP( scroll.Drag( position ) );
+		}
+		return;
+	}
+	playerSetup.dragging = false;
+	playerSetup.hover	 = -1;
 	if ( forceMenu.pointer ) {
 		for ( int i = 0; i < page.GetInt( "count" ); ++i ) {
 			const idStr key = playerSetup.Key( i );
@@ -181,6 +312,12 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	const int	  step	= secondary || !idStr::Icmp( action, "left" ) || !idStr::Icmp( action, "wheelup" ) ? -1 : 1;
 	const idStr	  item	= playerSetup.Key( playerSetup.focus );
 	const control key	= playerSetup.Action( item );
+	if ( forceMenu.academy && key == control::HEAD &&
+		 ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) ) &&
+		 SetupHeadInputMP( !idStr::Icmp( action, "up" ) ? -1 : 1, false, false, true ) ) {
+		ArenaMenuSoundMP( "button1" );
+		return;
+	}
 	if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "tab" ) ||
 		 ( wheel && key != control::HEAD ) ) {
 		StepSetupMP( !idStr::Icmp( action, "up" ) ? -1 : step, true );
@@ -189,6 +326,12 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	const bool accept = forceMenu.pointer || !idStr::Icmp( action, "enter" );
 	if ( !playerSetup.Active( forceMenu, item ) ||
 		 ( !accept && !wheel && idStr::Icmp( action, "left" ) && idStr::Icmp( action, "right" ) ) ) {
+		return;
+	}
+	if ( key == control::NAME && accept ) {
+		playerSetup.name.cursor	 = 0;
+		playerSetup.name.editing = true;
+		ui_playerNameEdit.SetBool( true );
 		return;
 	}
 	const jkx::teamRequestMP_t request = jkx::SetupTeamMP( key );
@@ -228,28 +371,12 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	} else if ( key == control::COLOR ) {
 		cvarSystem->SetCVarInteger( "color1", jkx::SetupColorMP( cvarSystem->GetCVarInteger( "color1" ), step ) );
 	} else if ( key == control::SKIN || key == control::HEAD ) {
-		const int capacity = forceMenu.academy ? 18 : 6;
 		if ( key == control::SKIN ) {
 			playerSetup.skin = ( playerSetup.skin + step + 3 ) % 3;
 			SetupHeadsMP( false );
-		} else if ( forceMenu.pointer ) {
-			const idVec4 rect = playerSetup.Rect( item );
-			const int	 hit =
-				jkx::SetupHeadHitMP( forceMenu.academy, int( forceMenu.mouseX - rect.x ),
-									 int( forceMenu.mouseY - rect.y ), playerSetup.first, playerSetup.heads.Num( ) );
-			if ( hit < 0 ) {
-				return;
-			}
-			playerSetup.selected = hit;
-		} else {
-			const int count		 = playerSetup.heads.Num( );
-			const int next		 = playerSetup.selected + step * ( wheel && forceMenu.academy ? 6 : 1 );
-			playerSetup.selected = idMath::ClampInt( 0, count - 1, next );
-			playerSetup.first	 = playerSetup.selected / capacity * capacity;
-		}
-		const char *model = playerSetup.Head( playerSetup.selected, false );
-		if ( *model ) {
-			cvarSystem->SetCVarString( SetupModelCvarMP( ), model );
+			SelectSetupHeadMP( );
+		} else if ( !SetupHeadInputMP( step, wheel, secondary, false ) ) {
+			return;
 		}
 	}
 	ArenaMenuSoundMP( "button1" );

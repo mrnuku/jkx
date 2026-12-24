@@ -26,9 +26,30 @@ static_assert( PlayerSetupActionsMP( false ) );
 static_assert( PlayerSetupActionsMP( true ) );
 static_assert( jkx::SetupHeadHitMP( false, 383, 63, 1, 7 ) == 6 );
 static_assert( jkx::SetupHeadHitMP( false, 0, 64, 0, 7 ) == -1 );
-static_assert( jkx::SetupHeadHitMP( true, 0, 128, 6, 19 ) == 18 );
-static_assert( jkx::SetupHeadHitMP( true, 64, 128, 6, 19 ) == -1 );
+static_assert( jkx::SetupHeadHitMP( true, 0, 130, 6, 19 ) == 18 );
+static_assert( jkx::SetupHeadHitMP( true, 64, 130, 6, 19 ) == -1 );
 static_assert( jkx::SetupColorMP( 0, -1 ) == 5 && jkx::SetupColorMP( 5, 1 ) == 0 );
 static_assert( jkx::SetupTeamMP( jkx::setupActionMP_t::APPLY ) == jkx::teamRequestMP_t::COUNT );
 static_assert( jkx::SetupTeamMP( jkx::setupActionMP_t::JOIN ) == jkx::teamRequestMP_t::AUTO );
+
+constexpr bool SetupArrowHoldMP( ) {
+	jkx::headRepeatMP_t repeat{ 1, 500, 150, 500 };
+	return !repeat.Repeat( 150 ) && !repeat.Repeat( 151 ) && repeat.delay == 460 && !repeat.Repeat( 500 ) &&
+		   repeat.Repeat( 501 ) && repeat.nextScroll == 921;
+}
+
+static_assert( SetupArrowHoldMP( ) );
+constexpr jkx::setupScrollMP_t outcastHeads{ false, 28, 388, 0 };
+constexpr jkx::setupScrollMP_t academyHeads{ true, 47, 194, 0 };
+static_assert( outcastHeads.Limit( ) == 22 && academyHeads.Limit( ) == 44 );
+static_assert( outcastHeads.Reveal( 6 ) == 1 && academyHeads.Reveal( 18 ) == 6 );
+static_assert( outcastHeads.Thumb( ) == 17 && outcastHeads.Drag( 363 ) == 22 );
+static_assert( academyHeads.Drag( 169 ) == 42 && academyHeads.Drag( 230 ) == 44 );
+static_assert( academyHeads.Drag( -128 ) == 0 && academyHeads.DrawThumb( 169, true ) == 160 );
+static_assert( outcastHeads.Step( 1 ) == -1 && outcastHeads.Step( 15 ) == -1 && outcastHeads.Step( 16 ) == 0 );
+static_assert( outcastHeads.Step( 18 ) == 0 && outcastHeads.Step( 34 ) == 6 && outcastHeads.Step( 387 ) == 1 );
+static_assert( academyHeads.Step( 1 ) == -6 && academyHeads.Step( 67 ) == 0 && academyHeads.Step( 193 ) == 6 );
+static_assert( jkx::SetupHeadHitMP( true, 0, 65, 6, 32 ) == 6 );
+static_assert( jkx::SetupHeadHitMP( true, 0, 66, 6, 32 ) == 12 );
+static_assert( jkx::SetupHeadHitMP( true, 384, 120, 0, 32 ) == -1 );
 } // namespace

@@ -2465,6 +2465,38 @@ static bool FootstepSounds( assetSet_t &assets ) {
 		   WriteText( "jobs/voice.txt", jobs );
 }
 
+static bool CharacterChoices( assetSet_t &assets, const idStr &model, idStr &output ) {
+	// UI_BuildPlayerModel_List exposes only skin parts with a matching
+	// portrait. Explicit playerModel requests can still use every skin.
+	const idStr				 directory = "models/players/" + model;
+	idList<assetReference_t> skins;
+	if ( !assets.List( directory, ".skin", skins ) ) {
+		return false;
+	}
+	const char *groups[]	= { "head", "torso", "lower" };
+	int			counts[ 3 ] = { };
+	for ( int i = 0; i < skins.Num( ); ++i ) {
+		idStr part = skins[ i ].name;
+		part.StripPath( );
+		part.StripFileExtension( );
+		part.ToLower( );
+		const int group = part.Find( "head_" ) == 0	   ? 0
+						  : part.Find( "torso_" ) == 0 ? 1
+						  : part.Find( "lower_" ) == 0 ? 2
+													   : -1;
+		if ( group < 0 || counts[ group ] >= 32 || !idGameDirPolicy::IsPortableSegment( part ) ) {
+			continue;
+		}
+		const idStr		 icon = directory + "/icon_" + part;
+		assetReference_t image;
+		if ( assets.Find( icon + ".jpg", image ) || assets.Find( icon + ".png", image ) ||
+			 assets.Find( icon + ".tga", image ) ) {
+			output += va( "\"%s_%d\" \"%s\"\n", groups[ group ], counts[ group ]++, part.c_str( ) );
+		}
+	}
+	return counts[ 0 ] && counts[ 1 ] && counts[ 2 ];
+}
+
 static bool Character( assetSet_t &assets, const idStr &model ) {
 	if ( model.Find( "jedi_" ) != 0 || !idGameDirPolicy::IsPortableSegment( model ) ) {
 		return false;
@@ -2488,6 +2520,10 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 		return false;
 	}
 	output += "entityDef appearance_" + model + "\n{\n\"voice\" \"" + voice + "\"\n\"sex\" \"" + sex + "\"\n";
+	if ( !CharacterChoices( assets, model, output ) ) {
+		common->Warning( "jkxQ3Convert: incomplete character menu choices for %s", model.c_str( ) );
+		return false;
+	}
 	idLexer colors( reinterpret_cast<const char *>( choices.Ptr( ) ), choices.Num( ) - 1, "playerchoice.txt",
 					lexerFlags );
 	idToken name;
@@ -2514,7 +2550,7 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 			}
 			rgb[ channel ] = colors.ParseInt( );
 		}
-		if ( colors.HadError( ) || rgb.x < 0 || rgb.y < 0 || rgb.z < 0 ) {
+		if ( colors.HadError( ) || rgb.x < 0 || rgb.y < 0 || rgb.z < 0 || rgb.x > 255 || rgb.y > 255 || rgb.z > 255 ) {
 			return false;
 		}
 		output += va( "\"tint_%d\" \"%s\"\n", count++, rgb.ToString( 0 ) );
