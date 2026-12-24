@@ -258,7 +258,7 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 
 ### Common-first campaigns
 
-Start the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai) with **[G0–G2](#foundations)**. Carry forward dependencies from [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+Start with [X0–X12 completion batches](#cross-subsystem-completion-campaigns). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
@@ -669,6 +669,120 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 **Presentation gate.** Revisit Pit, Pit2, Kejim Post, Yavin and both FFA arenas. Compare matched camera positions, audio events, HUD scaling and interaction. Reconcile all affected blocks, run full sourcemap validation and revisit the 60% architecture review independently per variant.
 
 For each gate use the matching staged build in `.install`, existing isolated profiles, Vulkan and muted 720p secondary-monitor sessions. Preserve campaign geometry and lighting. Exclude stock maps. Record build identity, scenarios, results and unresolved checks in the owning crosswalk.
+
+### Cross-subsystem completion campaigns
+
+Start at **X0.1**. Test a successful pickup, a rejected pickup, a selection change, use and a death drop. Check inventory, reticle feedback, sounds and expiry against the authoritative result. Compare both campaigns and both arenas, including a predicted request that the server rejects.
+
+Work in campaign order. The scenario groups below come from [batch discovery](../jkx-sourcemap-qualification.md#discover-completion-batches). Read each bold subsystem as the prefix for the suffixes that follow it. Use the local JSON queue to select the actual variant and outcome IDs. Follow the [common-first order](#common-first-campaigns) within each group. Preserve existing visual enhancements and the Classic and Stock choices.
+
+- **X0–X3** establish item events and effects before testing weapon, saber and Force responses. Reuse Pit, Pit2 and the two FFA arenas. Compare local, followed and remote actors.
+- **X4–X6** check pose and event ownership before dialogue, script interruptions and interface changes. Use Kejim and Yavin to exercise save/load, cutscene skip, subtitles and mission transitions.
+- **X7** checks team and match displays against replicated state, including rejected actions, spectator changes and reconnects. Carry forward the multiplayer campaign gates.
+- **X8–X9** establish actor dispatch, movement and attack eligibility before duels and boss phases. Cover NPC opponents and the player. Use controlled fixtures for uncommon branches and compare difficulty settings.
+- **X10–X11** check boarding, rider ownership, firing and ejection before camera, visibility and environmental changes. Use the vehicle arena and existing campaign scenes. Check restore and replay independently.
+- **X12** closes remaining trigger and movement discrepancies and revisits dependencies across all campaigns. Reassign each newly discovered responsibility to the earliest applicable scenario. Record the owner and next observable check for any genuine blocker.
+
+At each campaign boundary run its accumulated fixtures and grouped live checks on the matching staged build. Record actual behavior separately from code coverage. Follow [batched qualification](../jkx-sourcemap-qualification.md) and refresh the plan after the register changes.
+
+<!-- JKX completion batches begin -->
+
+512 responsibilities have 1072 partial, missing or open variant outcomes in 49 batches. Another 22 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+
+| Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| X0 Item feedback | 1 | 14 | 6 | 11 | 8 | 12 | 0 |
+| X1 Weapon presentation | 5 | 47 | 29 | 31 | 36 | 41 | 0 |
+| X2 Saber presentation | 1 | 9 | 3 | 1 | 7 | 4 | 0 |
+| X3 Force presentation | 2 | 16 | 3 | 8 | 6 | 13 | 0 |
+| X4 Character feedback | 4 | 37 | 16 | 13 | 18 | 32 | 0 |
+| X5 Speech and communication | 3 | 33 | 18 | 2 | 22 | 28 | 0 |
+| X6 Campaign interface | 7 | 52 | 40 | 41 | 43 | 45 | 0 |
+| X7 Multiplayer interface | 4 | 48 | 4 | 39 | 4 | 43 | 2 |
+| X8 NPC intelligence | 11 | 133 | 35 | 1 | 61 | 119 | 2 |
+| X9 Academy combat AI | 3 | 39 | 7 | 1 | 21 | 34 | 0 |
+| X10 Mounted gameplay | 4 | 44 | 5 | 2 | 28 | 37 | 8 |
+| X11 Environmental presentation | 3 | 33 | 19 | 11 | 30 | 23 | 7 |
+| X12 Remaining exceptions | 1 | 7 | 1 | 2 | 1 | 7 | 3 |
+
+| Batch | Qualification scenario | Outcomes | Responsibility IDs grouped by subsystem |
+|---|---|---:|---|
+| X0.1 | Pickup, rejection and selection | 37 | **presentation** inventory, mp-holdables, item-use-cue, selector-timing, pickup-notice, auto-switch, campaign-item-pose, locked-weapon-voice, use-hint · **weapon** usability, pickup-touch, ammo-grant · **world** use-trace · **combat** death-drops |
+| X1.1 | Spawn, sustain and expire effects | 34 | **presentation** effect-lifetime, effect-sound, continuous-effects, effect-delay, effect-curves, effect-emission, effect-collision, looped-fx-restore, effect-loop, effect-death |
+| X1.2 | Trace particle and beam geometry | 24 | **presentation** effect-bezier, effect-cylinder, effect-light, effect-electricity, effect-tail, effect-oriented-particle |
+| X1.3 | Trace particle and beam geometry | 22 | **presentation** effect-flash, effect-trail, beam-render, target-beam, effect-line, effect-polygon |
+| X1.4 | Aim, charge and release | 35 | **presentation** weapon-pose, campaign-rocket-lock, rocket-lock, remote-weapon-binding, gun-camera, weapon-discharge, muzzle-charge, reticle, crosshair-choice, zoom-mask · **weapon** trigger, rocket, immediate-fire |
+| X1.5 | Follow projectiles to impact | 22 | **presentation** bolt-flight, concussion-beam, repeater-distortion, fragments, shield-impact, surface-debris · **world** weapon-shooter · **weapon** mp-concussion, disruptor, baton, missile-speed, lob-solution |
+| X2.1 | Equip, strike and deflect | 15 | **presentation** hilt-choice, attack-camera, hit-feedback · **jedi** hilt-pursuit, deflect-cue · **npc** server-saber-toggle, saber-droid-patrol, specialist-saber-droid · **mission** display-hilt |
+| X3.1 | Select and activate powers | 20 | **presentation** active-powers, powerup-icons, powerup-body, actor-shock, haste-trail · **force** cast-glow, trick, eligibility, throw, mp-validation |
+| X3.2 | Select and activate powers | 10 | **presentation** force-rank-event, force-presets, matrix-trail · **world** holocron · **mission** power-limits, forced-pull |
+| X4.1 | Bind actors and replay poses | 19 | **player** humanoid-binding, network-animation, network-pose, channel-holds, animation-timescale · **presentation** deferred-models, actor-lerp, pose-aim, server-bone-pose · **npc** model-overrides |
+| X4.2 | Bind actors and replay poses | 10 | **player** pose-bounds, paired-holds · **presentation** model-axis · **systems** npc-client-storage · **network** skeletal-trace · **npc** random-appearance |
+| X4.3 | Dispatch events and animation cues | 25 | **presentation** entity-events, client-notetrack, animation-cues, player-events, actor-face, actor-shadow · **npc** animation-events · **player** collision-impact, hazard-loop |
+| X4.4 | Damage, death and corpse cleanup | 25 | **presentation** npc-death-effects, client-ragdoll, corpse-pose, disintegration, actor-icons, shield-surface, slow-death, actor-health-bars · **npc** pain, corpse-removal · **jedi** pain · **modes** suicide |
+| X5.1 | Dialogue, alerts and voice routing | 20 | **mission** voice, text-display · **presentation** sound-tracking, custom-sound, speech-event · **npc** confusion-speech, flee-voice, droid-speech, probe-chatter · **jedi** confusion-cue, victory |
+| X5.2 | Script registration and ordered dispatch | 30 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, condition, random, server-variables, interpreter-lifetime, script-association |
+| X5.3 | Interrupt, skip and resume scenes | 20 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff, camera-zoom |
+| X6.1 | Load media and compose text | 31 | **presentation** loading, connection-progress, map-graphics, map-audio, proportional-text, picture, dials, center-print, localized-token |
+| X6.2 | Load media and compose text | 16 | **presentation** scroll-text, overlay-order, overlay-fade, server-print, hud-menu-data, hud-model |
+| X6.3 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, display-input, menu-focus, menu-actions, menu-sound, menu-conditions, menu-transitions, menu-script-state |
+| X6.4 | Open, navigate and close menus | 24 | **presentation** menu-layout, menu-paint, menu-override, menu-groups, menu-script-delay, menu-cinematic |
+| X6.5 | Configure character and controls | 30 | **presentation** menu-bind, menu-edit, menu-model-choice, menu-list, menu-preview, character-choice, menu-option · **systems** cvar-registration |
+| X6.6 | Configure character and controls | 20 | **presentation** menu-slider, menu-text-scroll, menu-text, ui-settings, screenshot-format · **systems** server-cvar-change |
+| X6.7 | Save, restore and finish a mission | 16 | **presentation** campaign-summary, mod-selection, save-list, demo-list, credits, campaign-result · **mission** failure, selection, crystal-property |
+| X7.1 | Join and configure a server | 24 | **presentation** server-filter, server-join, server-refresh, server-status, match-setup, arena-list, team-selection, bot-list, client-config · **modes** map-rotation, vote-map · **bots** rmg-trail |
+| X7.2 | Route commands and announcements | 24 | **presentation** client-command-dispatch, direct-chat, team-orders, server-command-dispatch, chat-stack, vote, buffered-announcements, local-announcements · **modes** voice-command, team-leader · **network** special-broadcast |
+| X7.3 | Follow, score and rotate players | 26 | **presentation** match-board, match-summary, spectate, warmup, duel-opponent, lagometer, team-overlay, obituary, postgame-record · **modes** rank-refresh, scoring, team-change, team-spawn |
+| X7.4 | Carry flags and complete objectives | 16 | **presentation** flags, flag-messages, radar, siege-radar, siege-class, saga-objective, saga-round, saga-config · **modes** siege-brush-damage, siege-pain-trigger, siege-item-damage, siege-item-return |
+| X8.1 | Spawn and place scripted actors | 23 | **mission** spawn, retarget, trigger, actor-stats, damage-guards, actor-width, solidity, named-removal, actor-relocation · **npc** specialist-dispatch, trooper-profile |
+| X8.2 | Navigate and accept orders | 24 | **mission** insert-navigation, motion-input, movement-orders, scripted-movement, enemy-orders · **npc** orders, navigation-jump, follow-route, forward-gait, leader, jump-order, noclip-order, patrol-order, stand-guard · **player** push-command |
+| X8.3 | Investigate and form squads | 13 | **npc** investigate, investigation-scan, group, group-contact, scout, scout-arrival, reserve, transfer, squad-order, officer-loss, sleep-shuffle, sleep-wake, danger-response |
+| X8.4 | Choose cover and engage | 13 | **npc** troop-target, trooper-pursuit, trooper-pain, trooper-aggression, trooper-cover, trooper-withdrawal, advance, flee, surrender, weapon-recovery, hunt-and-kill, navigation-fire |
+| X8.5 | Aim, equip and fire | 19 | **npc** aim, attack-admission, attack-delay, fire-lane, bolt-range, duel-fire, switch-weapon, track-shoot · **mission** aim-parameters, equip-weapon, fire-policy, attack-callback |
+| X8.6 | Patrol and reposition specialists | 8 | **npc** specialist-sniper, sniper-obstruction, sniper-patrol, specialist-grenadier, grenadier-patrol, grenadier-pursuit, specialist-assassin, assassin-repel |
+| X8.7 | Patrol and disable ground droids | 35 | **npc** droid-profile, mark1-corpse-fire, specialist-mark1, mark1-patrol, specialist-mark2, mark2-patrol, mark2-components, mark1-death, droid-pain, droid-patrol, specialist-astromech, mouse, mouse-motor, mark1-fire, mark2-fire |
+| X8.8 | Acquire and pursue airborne targets | 17 | **npc** specialist-remote, probe-ranged, mp-flight-stop, remote-patrol, remote-pain, probe-height, probe-route-height, probe-strafe, probe-fire, probe-drop, probe-hunt, probe-spawn, probe-idle |
+| X8.9 | Deploy sentries and seekers | 24 | **npc** interrogator, interrogator-death, sentry-pursuit, specialist-seeker-ai, seeker-acquisition, seeker-pain, portable-target, flying-sentry, flying-sentry-use, seeker-fire · **weapon** seeker |
+| X8.10 | Wake and pursue creatures | 19 | **npc** creature-profile, specialist-howler, specialist-mine-monster, mine-monster-patrol, howler-patrol, howler-pursuit, howler-leap, howler-sonic, specialist-sand-creature, mine-monster-pain, howler-pain |
+| X8.11 | Capture and release victims | 21 | **npc** specialist-wampa, server-wampa-combat, wampa-pursuit, specialist-rancor, rancor-pursuit, wampa-contact, rancor-contact, rancor-breakable, specialist-mutant, wampa-pain, rancor-pain · **player** monster-capture |
+| X9.1 | Track and approach opponents | 18 | **jedi** spawn, ambush-watch, ambush-drop, follow, hunt, distance, patrol, strafe, facing, erosion, idle, enemy-motion, cone |
+| X9.2 | React and counter | 21 | **jedi** combat-order, attack, power-choice, block-choice, evade, busy, flip-clearance, dodge, support-jump, resistance-cue · **player** force-jump, speed-modifiers |
+| X9.3 | Resolve boss phases | 24 | **jedi** cloak, shadow-assets, sith-recharge, scepter-beam-start, scepter-slam, scepter-contact, special-phase, destroyer · **presentation** kothos-beam · **npc** galak, galak-movement, galak-laser, galak-dying, galak-gloat |
+| X10.1 | Approach, board and transfer control | 18 | **vehicle** profile, spawn-activation, boarding, rider-pose, ejection, transfer, oriented-hull · **presentation** mounted-camera · **npc** animal-herd, walker-pursuit |
+| X10.2 | Aim and fire mounted weapons | 18 | **vehicle** mounted-aim, mounted-fire, rider-weapon · **presentation** vehicle-fire, turret-aim, emplaced-health · **world** map-turret, ceiling-turret, skeletal-turret, emplacement · **npc** turret-enemy |
+| X10.3 | Respond to impacts and damage | 15 | **vehicle** mp-impact · **network** vehicle-replay · **presentation** vehicle-fx, vehicle-gauges, vehicle-droid, vehicle-brackets, vehicle-shield, vehicle-impact · **npc** walker-component-pain |
+| X10.4 | Control flight and recover | 21 | **vehicle** fighter-turn, flight-control, fighter-control · **player** flight-dispatch · **presentation** fighter-camera · **npc** jet-cycle, jet-jump, specialist-rocket, boba-flame, rocket-flight-control, boba-knockdown · **world** fighter-flyby, hyperspace, ship-boundary |
+| X11.1 | Build the scene and cull surfaces | 23 | **presentation** client-world, static-visibility, sky-portal, weather-command, cloud-layer, general-model, animated-prop, mover-model · **world** submap, weather, spotlight |
+| X11.2 | Move the camera and blend overlays | 40 | **presentation** view-selection, speed-smoothing, first-person-offset, mover-view, third-person-camera, action-camera, camera-shake, screen-effects, explosion-view, screen-tint, transient-fade, transport-shell |
+| X11.3 | Break surfaces and update ambient effects | 20 | **presentation** break-effects, brush-sound-stage, glass-shards, moving-loops, world-sound · **world** breakable-model, speaker, effects, welder, loose-object |
+| X12.1 | Move objects and test trigger volumes | 11 | **world** object-trajectory, rotating, vacuum, hurt-trigger, hull-clearance · **systems** trajectory-sampling · **mission** mover-interpolation |
+
+**Blocked outcomes**
+
+- X7 jk3mp `presentation.automap` / `rule`
+- X7 jk3mp `presentation.hack-progress` / `rule`
+- X8 jk3mp `weapon.npc-fire` / `profile`
+- X8 jk3sp `weapon.wampa-timing` / `rule`
+- X10 jk3mp `vehicle.autonomous` / `behavior`
+- X10 jk3sp `vehicle.oriented-hull` / `rule`
+- X10 jk2mp `vehicle.mp-walker-boxes` / `rule`
+- X10 jk2mp `presentation.walker-yaw` / `rule`
+- X10 jk3mp `vehicle.turret-aim` / `rule`
+- X10 jk3mp `vehicle.turret-passenger` / `rule`
+- X10 jk3mp `vehicle.damage-volume` / `rule`
+- X10 jk2sp `vehicle.flight-control` / `rule`
+- X11 jk3sp `presentation.range-fog` / `rule`
+- X11 jk3mp `presentation.range-fog` / `rule`
+- X11 jk3mp `presentation.shader-cvar` / `rule`
+- X11 jk2sp `presentation.third-person-alpha` / `rule`
+- X11 jk3sp `presentation.third-person-alpha` / `rule`
+- X11 jk3mp `presentation.third-person-alpha` / `rule`
+- X11 jk2mp `presentation.camera-shake` / `rule`
+- X12 jk2mp `world.damage-box` / `rule`
+- X12 jk3mp `world.door-passability` / `rule`
+- X12 jk3mp `world.escape-trigger` / `rule`
+
+<!-- JKX completion batches end -->
 
 ### First campaign batches
 
