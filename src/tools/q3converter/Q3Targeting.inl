@@ -60,7 +60,6 @@ static bool ExportTargeting( assetSet_t &assets ) {
 					 "rotate time * -2 / 360\n}\n}\n";
 	}
 	static const char *const common[]  = { "2d/lag.jpg",
-										   "menus/menu_buttonback.jpg",
 										   "2d/binmask.tga",
 										   "2d/bincircle.jpg",
 										   "2d/binsidearrow.jpg",
@@ -92,7 +91,9 @@ static bool ExportTargeting( assetSet_t &assets ) {
 										   "2d/mp_imp_symbol.tga",
 										   "2d/mp_rebel_symbol.tga",
 										   "mp/chat_icon.tga" };
-	static const char *const outcast[] = { "2d/side_bit.tga",
+	// Academy's Classic menu already registers the additive button background.
+	static const char *const outcast[] = { "menus/menu_buttonback.jpg",
+										   "2d/side_bit.tga",
 										   "2d/bracket.jpg",
 										   "2d/bracket2.jpg",
 										   "mp/f_icon_levitation.tga",

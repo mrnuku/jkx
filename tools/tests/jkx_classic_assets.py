@@ -85,8 +85,8 @@ def check_languages(game):
 def check_teams(batch, title, defs):
     """Check original CTF materials and every bound team, portrait and objective."""
     materials = (batch / f"materials/{title}/hud_text.mtr").read_text(encoding="utf8")
-    shaders = set(re.findall(r"^([\w/-]+)\s*\n\{", materials, re.M))
-    for image in re.findall(r"^map (textures/[\w./-]+)$", materials, re.M):
+    shaders = {name for _, name in re.findall(r'^("?)\b([\w/-]+)\1\n\{', materials, re.M)}
+    for _, image in re.findall(r'^map ("?)(textures/[\w./-]+)\1$', materials, re.M):
         if not (batch / image).stat().st_size:
             raise ValueError(f"Empty team image {image}")
     for key in ("defer", "colorbar", "mpi_rflag_x", "mpi_bflag_x"):
@@ -94,6 +94,9 @@ def check_teams(batch, title, defs):
             raise ValueError(f"Missing Classic team material {title}/{key}")
     if title != "jk3":
         return
+    if ('"jk3/hud/radar/yt-1300"' not in materials or
+            'map "textures/jk3/hud/radar/yt-1300.tga"' not in materials):
+        raise ValueError("The declaration lexer splits unquoted hyphenated radar paths")
     labels = {f"#str_{91206800 + i}" for i in range(11)} | {f"#str_{91206900 + i}" for i in range(3)}
     for level, count in (("korriban", 6), ("hoth", 6), ("desert", 5)):
         page = defs.split(f"entityDef jk3/hud/siege_{level}\n", 1)[1].split("}", 1)[0]
@@ -237,6 +240,8 @@ def check_menu(game, title=None):
 
 def check(game):
     check_menu(game)
+    for title in ("jk2", "jk3"):
+        check_text(game, title)
     check_languages(game)
     check_media(game)
 
@@ -332,9 +337,14 @@ def check_media(game):
         targets = (game / f"materials/{title}/targeting.mtr").read_text()
         names = re.findall(rf"^{title}/classic/(\w+)$", targets, re.M)
         required = {"lock", "wedge", "binmask", "crop_charge", "zoomwindow", "force_swirl", "c_zero", "c_nine"}
-        required.update(("lag", "menu_buttonback"))
+        required.add("lag")
         if title == "jk3":
+            classic = (game / "materials/jk3/classic.mtr").read_text()
+            if "menu_buttonback" in names or classic.count("jk3/classic/menu_buttonback\n") != 1:
+                raise ValueError("Academy must have one Classic menu button background")
             required.update(("pduel_icon_double", "pduel_icon_lone"))
+        else:
+            required.add("menu_buttonback")
         portraits = (game / f"def/{title}mp_portraits.def").read_text()
         sheet = (game / f"materials/{title}/portraits.mtr").read_text()
         portrait_names = re.findall(rf"^({title}/portraits/\S+)$", sheet, re.M)
