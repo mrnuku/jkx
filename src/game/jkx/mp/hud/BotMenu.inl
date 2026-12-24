@@ -2,16 +2,64 @@
 #include "../ai/Bot.h"
 
 static jkx::botMenu_t botChoice;
+static idCVar		  g_spSkill( "g_spSkill", "2", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT, "arena bot skill", 1, 5 );
 
-static const idDict *BotRosterMP( ) {
+static const idDict *BotRosterMP( bool menu = true ) {
 	if ( gameLocal.isClient || !gameLocal.isServer || !jkxBot::UsesRoster( ) || jkx::SiegeJK3MP( ) ||
-		 !ArenaMenuAvailableMP( ) || jkx::CurrentForceMenuMP( ) || gameLocal.mpGame.IsManagedMatch( ) ||
+		 ( menu && ( !ArenaMenuAvailableMP( ) || jkx::CurrentForceMenuMP( ) ) ) || gameLocal.mpGame.IsManagedMatch( ) ||
 		 !cvarSystem->GetCVarBool( "bot_enable" ) ) {
 		return NULL;
 	}
 	const bool	  academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const idDict *roster  = gameLocal.FindEntityDefDict( academy ? "jk3mp_roster" : "jk2mp_roster", false );
 	return roster && roster->GetInt( "count" ) > 0 ? roster : NULL;
+}
+
+static const char *BotNameMP( const idDict &roster, int number ) {
+	if ( number < 0 || number >= roster.GetInt( "count" ) ) {
+		return "";
+	}
+	return roster.GetString( va( "bot%d", number ) );
+}
+
+static int BotNumberMP( const idDict &roster, const char *name ) {
+	const int count = roster.GetInt( "count" );
+	for ( int i = 0; i < count; ++i ) {
+		if ( !idStr::Icmp( BotNameMP( roster, i ), name ) || !idStr::Cmp( va( "%d", i ), name ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+static void AddMenuBotMP( const idStr &name, float skill, int team ) {
+	if ( !name.IsEmpty( ) && botManager.AddBot( name, skill, false, 0, team, NULL ) ) {
+		jkxMultiplayerPlayer::LoadDeferredAfterAddBot( name );
+	}
+}
+
+static void Cmd_QuickBotsMP( const idCmdArgs &args ) {
+	const idDict *roster = BotRosterMP( false );
+	if ( !roster ) {
+		return;
+	}
+	const int	limit = gameLocal.serverInfo.GetInt( "si_maxPlayers" );
+	const int	count = roster->GetInt( "count" );
+	const float skill = g_spSkill.GetFloat( );
+	for ( int row = 1; row <= 8; ++row ) {
+		for ( int side = 0; side < 2; ++side ) {
+			const bool blue = side == 0;
+			if ( !jkx::botMenu_t::Slot( row, blue, limit ) ) {
+				return;
+			}
+			const int value = cvarSystem->GetCVarInteger( va( blue ? "ui_blueteam%d" : "ui_redteam%d", row ) );
+			const int index = jkx::botMenu_t::RosterIndex( value, count );
+			if ( index >= 0 ) {
+				const int team = !gameLocal.IsTeamGame( ) ? TEAM_NONE : blue ? TEAM_STROGG : TEAM_MARINE;
+				AddMenuBotMP( BotNameMP( *roster, index ), skill, team );
+			}
+		}
+	}
 }
 
 static void Cmd_BotMenu_f( const idCmdArgs &args ) {
@@ -22,7 +70,13 @@ static void Cmd_BotMenu_f( const idCmdArgs &args ) {
 	if ( !roster ) {
 		return;
 	}
-	if ( botChoice.name >= roster->GetInt( "count" ) ) {
+	if ( args.Argc( ) > 1 ) {
+		const int selected = BotNumberMP( *roster, args.Args( 1 ) );
+		if ( selected < 0 ) {
+			return;
+		}
+		botChoice.name = selected;
+	} else if ( botChoice.name >= roster->GetInt( "count" ) ) {
 		botChoice.name = 0;
 	}
 	botPicking	   = true;
@@ -78,9 +132,7 @@ static void BotInputMP( const idCmdArgs &args, bool move ) {
 		// server's one-based level. Keep names with spaces as a single value.
 		ArenaMenuSoundMP( "button1" );
 		CloseVoiceJK3MP( );
-		if ( !name.IsEmpty( ) && botManager.AddBot( name, botChoice.skill + 1, false, 0, team, NULL ) ) {
-			jkxMultiplayerPlayer::LoadDeferredAfterAddBot( name );
-		}
+		AddMenuBotMP( name, botChoice.skill + 1, team );
 		return;
 	}
 	const bool previous = key == K_MOUSE2 || key == K_LEFTARROW || key == K_JOY11;

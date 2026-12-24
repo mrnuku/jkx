@@ -6,6 +6,19 @@ struct botMenu_t {
 	int	 skill = 0;
 	bool blue  = false;
 
+	// Both Create Server pages interleave blue first and red second.
+	static constexpr int Slot( int row, bool blue, int limit ) {
+		if ( row < 1 || row > 8 ) {
+			return 0;
+		}
+		const int slot = row * 2 - ( blue ? 1 : 0 );
+		return slot <= limit ? slot : 0;
+	}
+
+	static constexpr int RosterIndex( int value, int count ) {
+		return value >= 2 && value - 2 < count ? value - 2 : -1;
+	}
+
 	static constexpr int Hit( int x, int y, bool teams ) {
 		if ( x < 105 || x >= 345 || y < 40 || y >= 168 ) {
 			return -2;

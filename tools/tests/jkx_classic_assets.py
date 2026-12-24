@@ -144,6 +144,15 @@ def check_teams(batch, title, defs):
 
 def check_text(batch, title):
     """Check native atlas data and distinguish Siege bindings from server strings."""
+    shots = batch / f"textures/{title}/hud/levelshots"
+    expected = 19 if title == "jk2" else 23
+    names = {path.stem for path in shots.glob("*.jpg")}
+    if len(names) < expected or any(not re.fullmatch(r"[a-z0-9_-]+", name) for name in names):
+        raise ValueError(f"Incomplete or invalid {title} arena levelshots: {sorted(names)}")
+    for path in shots.glob("*.jpg"):
+        with path.open("rb") as stream:
+            if stream.read(3) != b"\xff\xd8\xff":
+                raise ValueError(f"Invalid arena JPEG {path}")
     sounds = (batch / f"sound/{title}_arena.sndshd").read_text(encoding="utf8")
     for cue in (("button1", "menuroam", "esc") if title == "jk3" else ("button1", "menuroam")):
         name = f"sound/{title}/interface/{cue}"

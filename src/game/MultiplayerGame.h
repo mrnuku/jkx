@@ -2065,6 +2065,7 @@ private:
 	void WithdrawVoteMP( int slot );
 	void CheckArenaVoteMP( );
 	int				voteTimeOut;			// when the current vote expires
+	int				arenaRestartAt = 0;
 	int				voteExecTime;			// delay between vote passed msg and execute
 	int				voteKickIdentity = 0;	// connection captured when the server starts a kick vote
 	bool			VoteKickTargetCurrent( void ) const;

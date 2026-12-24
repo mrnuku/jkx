@@ -658,6 +658,7 @@ def arena_text_outputs(title: str) -> list[str]:
     if title not in ("jk2", "jk3"):
         raise ValueError(title)
     images = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
+    images.add(f"textures/{title}/hud/levelshots/" + ("ffa_raven.jpg" if title == "jk2" else "ffa2.jpg"))
     images.add(f"textures/{title}/hud/charsgrid_med.tga")
     images.update(f"strings/{lang}_{title}mp_player.lang" for lang in ("english", "french", "german", "spanish"))
     player = f"textures/{title}/hud/player/"

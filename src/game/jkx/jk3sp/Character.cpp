@@ -67,16 +67,8 @@ void characterSelection_t::Write( idDict &args ) const {
 	args.SetVector( "char_color", color );
 }
 
-void characterSelection_t::Apply( idEntity &actor ) const {
-	idDict	  &args		 = actor.spawnArgs;
-	const bool cinematic = args.GetBool( "cinematic" );
-	Write( args );
-	args.Set( "model", ( cinematic ? args.GetString( "cinematic_model_prefix", "cin_" ) : "" ) + model + "_model" );
-	args.Set( "skin", SkinName( ) );
+static void BindCharacterVoice( idDict &args, const idStr &voice ) {
 	args.Set( "voice_profile", voice );
-	args.Set( "sex", sex );
-	args.SetVector( "_color", color / 255.0f );
-	args.SetBool( "terrain_foot_placement", !cinematic );
 	const idDict *sounds = gameLocal.FindEntityDefDict( "voice_" + voice, false );
 	if ( sounds ) {
 		// Academy CG_NewClientinfo registers the selected basic and combat
@@ -97,14 +89,58 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 									{ "pain25", "snd_pain_huge" },	 { "pain50", "snd_pain_large" },
 									{ "pain75", "snd_pain_medium" }, { "pain100", "snd_pain_small" } };
 		for ( const char *const( &key )[ 2 ] : keys ) {
-			if ( sounds->FindKey( key[ 0 ] ) ) {
-				args.Set( key[ 1 ], sounds->GetString( key[ 0 ] ) );
+			// A partial replacement bank cannot inherit the last actor's samples.
+			args.Set( key[ 1 ], sounds->GetString( key[ 0 ] ) );
+		}
+	}
+}
+
+// ClientUserinfoChanged -> CS_PLAYERS -> CG_NewClientinfo. Keep this
+// campaign setting local instead of publishing snd in Q4 network userinfo.
+void UpdatePlayerVoiceJK3SP( idPlayer &player, bool restoring ) {
+	if ( !restoring && !charSound.IsModified( ) ) {
+		return;
+	}
+	idDict					&args = player.spawnArgs;
+	const voiceUpdateJK3SP_t update =
+		VoiceUpdateJK3SP( restoring, charSound.IsModified( ), UsesAcademyCharacter( player ) );
+	if ( update == voiceUpdateJK3SP_t::NONE ) {
+		return;
+	}
+	const idStr saved = args.GetString( "voice_profile" );
+	if ( update == voiceUpdateJK3SP_t::RESTORE ) {
+		charSound.SetString( saved );
+		charSex.SetString( args.GetString( "sex", "f" ) );
+	} else {
+		const idStr requested = charSound.GetString( );
+		if ( saved.Icmp( requested ) ) {
+			const idDict *voice =
+				ValidPart( requested ) ? gameLocal.FindEntityDefDict( "voice_" + requested, false ) : NULL;
+			if ( voice && voice->FindKey( "death" ) ) {
+				BindCharacterVoice( args, requested );
+			} else {
+				gameLocal.Warning( "Unavailable Academy voice '%s'", requested.c_str( ) );
+				charSound.SetString( saved );
 			}
 		}
 	}
+	charSound.ClearModified( );
+}
+
+void characterSelection_t::Apply( idEntity &actor ) const {
+	idDict	  &args		 = actor.spawnArgs;
+	const bool cinematic = args.GetBool( "cinematic" );
+	Write( args );
+	args.Set( "model", ( cinematic ? args.GetString( "cinematic_model_prefix", "cin_" ) : "" ) + model + "_model" );
+	args.Set( "skin", SkinName( ) );
+	args.Set( "sex", sex );
+	args.SetVector( "_color", color / 255.0f );
+	args.SetBool( "terrain_foot_placement", !cinematic );
+	BindCharacterVoice( args, voice );
 	// A cinematic double borrows the voice without changing the saved selection.
 	if ( actor.IsType( idPlayer::Type ) ) {
 		charSound.SetString( voice );
+		charSound.ClearModified( );
 		charSex.SetString( sex );
 	}
 	gameLocal.Printf( "Academy character %s %s voice=%s tint=%s\n", args.GetString( "model" ), SkinName( ).c_str( ),

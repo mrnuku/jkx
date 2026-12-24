@@ -763,6 +763,9 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 		reloadArgs.AppendArg( "spawnServer" );
 		if ( args.Argc() > 1 ) {
 			reloadArgs.AppendArg( args.Argv( 1 ) );
+			if ( !idStr::Cmp( args.Argv( 2 ), "quickBots" ) ) {
+				reloadArgs.AppendArg( "quickBots" );
+			}
 		}
 		if ( holdDedicatedAcrossReload ) {
 			dedicatedSpawnDeferred = true;
@@ -824,6 +827,11 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 	}
 
 	arenaCampaign.PopulateBots();
+	if ( server.IsActive( ) && !idStr::Cmp( args.Argv( 2 ), "quickBots" ) &&
+		 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+		 !idStr::Icmp( args.Argv( 1 ), cvarSystem->GetCVarString( "si_map" ) ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "ui_quickBots\n" );
+	}
 }
 
 /*

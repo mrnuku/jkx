@@ -1144,6 +1144,39 @@ void mpMapDatabaseHost::NonServerMapStarted( void ) {
 ===============================================================================
 */
 
+bool mpMapDatabaseHost::VoteRotation( const mpMapSelection &selection ) {
+	const bool configured =
+		activeCycle.Count( ) || database.HasExplicitRotation( ) || g_mapRotation.GetInteger( ) != MP_MAP_ROTATION_ORDER;
+	const bool chosen	 = selection.source == MP_MAPDB_SOURCE_QUEUE || selection.source == MP_MAPDB_SOURCE_PICK;
+	const bool automatic = arenasLoaded && autoMapCycle && InstalledArena( CurrentEntry( ) );
+	return RotationActive( ) && jkx::VoteRotationMP( automatic, configured, chosen );
+}
+
+int mpMapDatabaseHost::NextArena( const idDict &loaded, int gameType, bool objectiveRound ) const {
+	const jkx::gameTitle_t title = jkx::ParseGameTitle( loaded.GetString( "title" ) );
+	const int			   order = loaded.GetInt( "arenaOrder", "-1" );
+	if ( title == jkx::TITLE_UNSET || order < 0 ) {
+		return -1;
+	}
+	// Ignore player-count recommendations, as in G_RefreshNextMap. Keep
+	// operator exclusions and the native server's playable mode checks.
+	const char *objective = title == jkx::GAME_JK2 ? "Saga" : "Siege";
+
+	int best = -1;
+	for ( int i = 0; i < database.Num( ); ++i ) {
+		if ( !jkx::EarlierArenaMP( order, arenaOrder[ i ], best < 0 ? -1 : arenaOrder[ best ] ) ||
+			 !database.Supports( i, gameType ) || !( database.Entry( i )->flags & MP_MAPDB_ROTATION ) ) {
+			continue;
+		}
+		const idDict *candidate = MPMapDecl( database.Entry( i )->hostIndex );
+		if ( candidate && jkx::ParseGameTitle( candidate->GetString( "title" ) ) == title &&
+			 jkx::SameArenaRuleMP( gameType == GAME_TDM, objectiveRound, candidate->GetBool( objective ) ) ) {
+			best = i;
+		}
+	}
+	return best;
+}
+
 bool mpMapDatabaseHost::SelectArena( int current, int gameType, bool forced, mpMapSelection &selection ) const {
 	const bool configured =
 		activeCycle.Count( ) || database.HasExplicitRotation( ) || g_mapRotation.GetInteger( ) != MP_MAP_ROTATION_ORDER;
@@ -1156,22 +1189,8 @@ bool mpMapDatabaseHost::SelectArena( int current, int gameType, bool forced, mpM
 		return false;
 	}
 
-	// Ignore player-count recommendations, as in G_RefreshNextMap. Keep
-	// operator exclusions and the native server's playable mode checks.
-	const char *objective	   = gameLocal.gameTitle == jkx::GAME_JK2 ? "Saga" : "Siege";
-	const bool	objectiveRound = gameLocal.gameType == GAME_TDM && loaded->GetBool( objective );
-	int best = -1;
-	for ( int i = 0; i < database.Num( ); ++i ) {
-		if ( !jkx::EarlierArenaMP( arenaOrder[ current ], arenaOrder[ i ], best < 0 ? -1 : arenaOrder[ best ] ) ||
-			 !database.Supports( i, gameType ) || !( database.Entry( i )->flags & MP_MAPDB_ROTATION ) ) {
-			continue;
-		}
-		const idDict *candidate = MPMapDecl( database.Entry( i )->hostIndex );
-		if ( candidate && jkx::ParseGameTitle( candidate->GetString( "title" ) ) == gameLocal.gameTitle &&
-			 jkx::SameArenaRuleMP( gameType == GAME_TDM, objectiveRound, candidate->GetBool( objective ) ) ) {
-			best = i;
-		}
-	}
+	const char *objective = gameLocal.gameTitle == jkx::GAME_JK2 ? "Saga" : "Siege";
+	const int	best = NextArena( *loaded, gameType, gameLocal.gameType == GAME_TDM && loaded->GetBool( objective ) );
 	selection.index	 = best >= 0 ? best : current;
 	selection.source = MP_MAPDB_SOURCE_ROTATION;
 	selection.owner	 = -1;

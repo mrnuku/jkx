@@ -5834,6 +5834,17 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X6CaptureTest.inl"
 #include "X6MediaTest.inl"
 #include "X6ArenaTest.inl"
+#include "X7ConfigTest.inl"
+#include "X7RotationTest.inl"
+#include "../../../src/game/jkx/mp/hud/BotMenu.h"
+static_assert( jkx::botMenu_t::Slot( 1, true, 1 ) == 1 );
+static_assert( jkx::botMenu_t::Slot( 1, false, 1 ) == 0 );
+static_assert( jkx::botMenu_t::Slot( 8, false, 16 ) == 16 );
+static_assert( jkx::botMenu_t::Slot( 0, true, 16 ) == 0 );
+static_assert( jkx::botMenu_t::RosterIndex( 1, 28 ) == -1 );
+static_assert( jkx::botMenu_t::RosterIndex( 2, 28 ) == 0 );
+static_assert( jkx::botMenu_t::RosterIndex( 29, 28 ) == 27 );
+static_assert( jkx::botMenu_t::RosterIndex( 30, 28 ) == -1 );
 #include "X6CampaignTest.inl"
 #include "X6ScrollTest.inl"
 #include "X6ModelTest.inl"

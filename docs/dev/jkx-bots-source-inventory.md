@@ -1100,3 +1100,7 @@ Every participating slot produced rolls. No duplicate slot and frame pairs or ro
 ### H24 configuration handoff
 
 The Classic host menu selects from the converted bot roster by name, skill and team. It submits to the existing native bot manager. Siege and managed matches remain outside this path. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.
+
+## X7 server and match setup
+
+bots.rmg-trail JK3MP stays missing producer. ai_wpnav.c LoadPath_ThisLevel:3355 and OpenJK:3290 call BeginAutoPathRoutine only for RMG and bot_normgpath 0 (default 1). Spawn anchors and linked ET_TERRAIN absolute bounds and trace results feed G_RMGPathing grid, high/solid cell rejection and recursive joins. JKX Q3Convert.cpp imports authored botroutes/*.wnt, jkxBotRoute::LoadPathData consumes those. No RMG terrain collision/anchor producer in world.random-map-spawn. Owner terrain generation/conversion then bot route graph. Verify default authored path and forced automatic trail with blocked/high cells and separated anchors on an actual generated terrain. No guessed grid for stock maps.

@@ -631,6 +631,16 @@ struct idServerScan {
     int Num() const { return static_cast<int>(servers.size()); }
     const networkServer_t& operator[](int index) const { return servers[index]; }
     void VisibleServers(idList<int>& out) { out.Clear(); for (int index : visible) out.Append(index); }
+    bool CheckJoinAddress(const idStr& address, bool& prompt) {
+        prompt = false;
+        for (int index : visible) {
+            if (!address.Icmp(servers[index].adr.address.c_str())) {
+                prompt = servers[index].serverInfo.GetBool("academyLocked");
+                return true;
+            }
+        }
+        return false;
+    }
     bool IsFavoriteServer(int index) const { return index >= 0 && index < Num() && favorites.count(servers[index].adr.address) != 0; }
     serverSort_t GetSorting(bool& up) const { up = ascending; return sort; }
     int GetRevision() const { return revision; }
@@ -715,6 +725,17 @@ struct idAsyncNetwork {
     static void GetNETServers() { client.serverList.calls.push_back("GetNETServers"); client.serverList.state = idServerScan::NET_SCAN; }
 };
 AsyncClient idAsyncNetwork::client;
+enum { MSG_PROMPT };
+struct BrowserPrompt {
+    const char* reply = nullptr;
+    bool refresh = false;
+    int calls = 0;
+    const char* MessageBox(int, const char*, const char*, bool, const char*) {
+        ++calls;
+        if (refresh) idAsyncNetwork::client.serverList.visible.clear();
+        return reply;
+    }
+} browserPrompt, *session = &browserPrompt;
 // Server text as Session.cpp reads it (check_server_card compiles the
 // production one): colors dropped, at most maxBytes bytes.
 static idStr Session_RetainedPlayerText(const char* text, int maxBytes, int) {
@@ -2475,7 +2496,23 @@ int main() {
         // JOIN SERVER connects to the chosen server by the address the session
         // kept, never the page's.
         cvarSystemObject.strings["ui_spectate"] = "Spectate";
+        // A cancelled preflight and a server that disappears during the
+        // modal must leave both credentials and join state unchanged.
+        scan.servers[69].serverInfo.values["academyLocked"] = "1";
+        cvarSystemObject.strings["password"] = "prior";
+        const auto beforePrompt = commands.buffered.size();
+        s.HandleRetainedSessionRequest(join, "joinServer");
+        CHECK(browserPrompt.calls == 1 && commands.buffered.size() == beforePrompt);
+        const auto visibleBeforePrompt = scan.visible;
+        browserPrompt.reply = "new pass"; browserPrompt.refresh = true;
+        s.HandleRetainedSessionRequest(join, "joinServer");
+        CHECK(browserPrompt.calls == 2 && commands.buffered.size() == beforePrompt &&
+              cvarSystemObject.strings["ui_spectate"] == "Spectate" && cvarSystemObject.strings["password"] == "prior");
+        scan.visible = visibleBeforePrompt; browserPrompt.refresh = false;
         join->state["join.row5.name"] = "forged"; s.HandleRetainedSessionRequest(join, "joinServer");
+        CHECK(browserPrompt.calls == 3 && cvarSystemObject.strings["password"] == "new pass");
+        scan.servers[69].serverInfo.values.erase("academyLocked");
+        cvarSystemObject.strings.erase("password");
         CHECK(commands.buffered.size() == buffered + 3 && commands.buffered.back() == "connect 10.0.1.69:28004");
         // JOIN plays, whatever the last join chose; SPECTATE connects the same
         // way, watching (ui_spectate, the player's userinfo).
@@ -3361,6 +3398,16 @@ int main() {
         CHECK(s.RetainedPauseShot("game/airdefense1") == "gfx/guis/loadscreens/e3_load");
         CHECK(s.RetainedPauseShot("game/building_b") == "gfx/guis/loadscreens/defstation.tga"); // its loadimage is not installed
         CHECK(s.RetainedPauseShot("game/unknown") == "gfx/guis/loadscreens/generic");
+        for (const std::string title : {"jk2", "jk3"}) {
+            std::string map = title + "/arena", shot = "textures/" + title + "/hud/levelshots/arena.jpg";
+            mapDecls[map] = idDict{{{"title", title}, {"arenaOrder", "0"}, {"path", map}}};
+            fileSystemObject.files.insert(shot);
+            CHECK(s.RetainedPauseShot(map.c_str()) == shot);
+            mapDecls[map].values["path"] = title + "/sub/arena";
+            fileSystemObject.files.insert("textures/" + title + "/hud/levelshots/sub/arena.jpg");
+            CHECK(s.RetainedPauseShot(map.c_str()) == "gfx/guis/loadscreens/generic");
+            mapDecls.erase(map);
+        }
     }
     {   // The level block asks the game for the open objectives and the time in the mission.
         auto s = Session(true, true);
@@ -6768,7 +6815,7 @@ def main() -> int:
         'void idSessionLocal::ScanRetainedCreateCyclePresets(', 'void idSessionLocal::LoadRetainedCreateCycle(',
         'bool idSessionLocal::SaveRetainedCreateCycle(', 'void idSessionLocal::PublishRetainedCreateCycle(',
         'void idSessionLocal::HandleRetainedCreateCycleRequest(',
-        'void idSessionLocal::HandleRetainedCreateServerRequest(', 'static void Session_ScanServers(',
+        'void idSessionLocal::HandleRetainedCreateServerRequest(', 'static bool Session_ConfirmServerJoin(', 'static void Session_ScanServers(',
         'idUserInterface *idSessionLocal::RetainedJoinGamePage(', 'void idSessionLocal::OpenRetainedJoinGame(',
         'static int Session_NetworkQualityBars(', 'static const char *Session_JoinSortLabel(', 'static idStr Session_JoinModBadge(',
         'void idSessionLocal::PublishRetainedJoinGame(', 'void idSessionLocal::PublishRetainedJoinDetail(',

@@ -135,7 +135,7 @@ static bool VoteNextArenaMP( ) {
 	next.index			= -1;
 	mpMapHost.ServerPredictNext( &next );
 	// A one-map rotation may legitimately select the current arena.
-	return VoteArenaIndexMP( mpMapHost.Database( ), next.index, gameLocal.gameType );
+	return mpMapHost.VoteRotation( next ) && VoteArenaIndexMP( mpMapHost.Database( ), next.index, gameLocal.gameType );
 }
 
 static bool VoteArenaModeMP( const char *gameType, const char *map ) {
@@ -155,6 +155,26 @@ static bool VoteArenaModeMP( const char *gameType, const char *map ) {
 	const int			 index = maps.Find( map );
 	return VoteArenaIndexMP( maps, index, mode->type ) &&
 		   ( !explicitMap || ( maps.Entry( index )->flags & MP_MAPDB_VOTE ) != 0 );
+}
+
+static bool VoteDuelModeJK3MP( bool power ) {
+	return ArenaTeamsMP( ) && !gameLocal.mpGame.IsManagedMatch( ) &&
+		   jkx::DuelChangeMP( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, gameLocal.gameType == GAME_DUEL,
+							  gameLocal.serverInfo.GetBool( "si_powerDuel" ), power ) &&
+		   VoteArenaModeMP( MPGameTypeName( GAME_DUEL ), NULL );
+}
+
+static bool VoteRestartSecondsMP( const char *value, int &seconds ) {
+	const bool academy	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool negative = value[ 0 ] == '-';
+	// Parse strictly before normalizing the delay. Never forward a vote
+	// argument as executable text or let milliseconds overflow the clock.
+	int delay = 0;
+	if ( *value && !ParseBoundedVoteInteger( value + ( negative ? 1 : 0 ), 2147483647, delay ) ) {
+		return false;
+	}
+	seconds = jkx::RestartSecondsMP( academy, *value != 0, negative ? -delay : delay );
+	return seconds <= ( 2147483647 - Max( gameLocal.time, 0 ) ) / 1000;
 }
 
 static bool VoteArenaFieldsMP( const voteStruct_t &data ) {
