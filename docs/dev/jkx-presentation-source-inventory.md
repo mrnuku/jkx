@@ -7100,3 +7100,11 @@ Release 8f621c01f with 89e9b571c roster staging. The staged game matched builddi
 #### Direct spectator return
 
 [MP re-entry](jkx-modes-source-inventory.md#h26-direct-return-from-follow) restores the player's identity before respawn. The HUD fixture now takes the direct team free path by default, checks the observer's own meters before reconnect and records a separate returned frame. The explicit free camera path remains independently selectable.
+
+#### H26 direct return and campaign regression checks
+
+The Release DLL SHA-256 was 992873F02B8D77A6F198E95E1F8BFFB9145F3872565A8CC9F8646D7B6E7087B7 in both builddir/content/jkx and .install/jkx. All runs used isolated profiles, muted Vulkan windows on the secondary monitor and the existing JK maps. The change is confined to JKX multiplayer player state. The new fixture tests direct return and retains the previously qualified explicit free-camera option.
+
+- **FFA Raven and FFA2** (1798095031031201500). Both three-client matches reported active play, following client 0, direct team free and reconnect as 2 → 0 → 2 → 2 for client 2. In the 2.3-second interval after the return report and before the returned frame, four Outcast and two Academy HUD samples selected only client 2. The returned frames show local meters without the follow label. Earlier in the run 16 Outcast and nine Academy local health and Force samples matched prediction. The scoreboard showed all three clients. The tests used default network timing.
+- **Kejim Base** (h26security1798095043). Triggered the authored security cameras 183 → 180 → 1152, recording five frames. The Classic clock read 0:08 on entry, disappeared with the dials during all three feeds, then returned at 0:12. This exercised the activation events independently of physical panel input.
+- **Pit2 and Yavin1b** (h26aspect1798095164 and h26aspect1798095208). At 960×720 and 1280×720 inspected first person, third person and a first-person save restored on both maps. The Classic dials remained at the lower corners. The boss meter and Academy notifications remained title-specific. Neither timer reset after loading. The engine reported a compatible source revision difference during save, and both titles loaded successfully.
