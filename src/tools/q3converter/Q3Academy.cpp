@@ -5,6 +5,7 @@
 #include "Q3NPCProfile.h"
 #include "Q3Loading.h"
 #include "Q3PickupText.h"
+#include "Q3RunnerCurve.h"
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
@@ -144,6 +145,44 @@ struct range_t {
 		return result;
 	}
 };
+
+// Keep the parameter range until BSE samples each sprite. A single time
+// table cannot represent a random frequency or a variable lifetime.
+static bool SpriteMotion( const idDict &fields, const char *channel, const char *directive, const range_t &start,
+						  const range_t &end, idStr &motion ) {
+	runnerCurve_t curve;
+	const idStr	  prefix = idStr( channel ) + ".";
+	const char	 *flags	 = fields.GetString( prefix + "flags", fields.GetString( prefix + "flag" ) );
+	if ( *flags ) {
+		idLexer lex( flags, idStr::Length( flags ), channel, lexerFlags );
+		idToken flag;
+		while ( lex.ReadToken( &flag ) ) {
+			curve.AddFlag( flag.c_str( ) );
+		}
+		if ( lex.HadError( ) ) {
+			return false;
+		}
+	}
+	range_t parm;
+	if ( !parm.Read( fields, prefix + ( fields.FindKey( prefix + "parm" ) ? "parm" : "parms" ) ) ) {
+		return false;
+	}
+	curve.parm[ 0 ]	   = static_cast<float>( parm.v[ 0 ] );
+	curve.parm[ 1 ]	   = static_cast<float>( parm.v[ 1 ] );
+	bool	  constant = true;
+	const int width	   = start.count / 2;
+	for ( int i = 0; i < width; ++i ) {
+		if ( start.v[ i ] != start.v[ i + width ] || start.v[ i ] != end.v[ i ] ||
+			 start.v[ i ] != end.v[ i + width ] ) {
+			constant = false;
+			break;
+		}
+	}
+	char text[ 96 ];
+	curve.WriteDirective( text, directive, constant );
+	motion += text;
+	return true;
+}
 
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
@@ -297,32 +336,20 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		finalLength = length;
 	}
 	idStr fadeEnvelope = "linear";
-	if ( tables && !idStr::Cmp( name, "death_smoke" ) ) {
-		// Blend the ordinary fade and the late ramp starting at parm percent.
-		const int hold = fields.GetInt( "alpha.parm" );
-		if ( hold <= 0 || hold >= 100 || idStr::Icmp( fields.GetString( "alpha.flags" ), "linear nonlinear" ) ) {
+	const bool sprite		= !tail && !oriented && !electricity;
+	idStr	   motion;
+	if ( sprite ) {
+		// FxTemplate initializes all three end values to one. With no flags
+		// the start value is held, even when it came from a random range.
+		if ( !end.Read( fields, "size.end", 2, 1 ) || !finalFade.Read( fields, "alpha.end", 2, 1 ) ||
+			 !SpriteMotion( fields, "size", "ravenSizeCurve", size, end, motion ) ||
+			 !SpriteMotion( fields, "alpha", "ravenAlphaCurve", fade, finalFade, motion ) ) {
 			return false;
 		}
-		fadeEnvelope = va( "jkx_death_smoke_%d_alpha", index );
-		*tables += "table " + fadeEnvelope + " { clamp { ";
-		for ( int i = 0; i <= 100; ++i ) {
-			const double late = i > hold ? ( i - hold ) / double( 100 - hold ) : 0.0;
-			*tables += va( "%s%.7g", i ? ", " : "", ( i * 0.01 + late ) * 0.5 );
-		}
-		*tables += " } }\n";
 	}
-	if ( tables && !idStr::Icmp( fields.GetString( "alpha.flags" ), "wave" ) ) {
-		const float cycles = fields.GetFloat( "alpha.parm" ) * life.v[ 0 ] * 0.001f;
-		if ( life.v[ 0 ] != life.v[ 1 ] || cycles <= 0 ) {
-			return false;
-		}
-		// Academy weights the starting alpha by cosine. BSE tables weight the end value.
-		fadeEnvelope = va( "jk3_env_%s_%d_alpha", name, index );
-		*tables += "table " + fadeEnvelope + " { clamp { ";
-		for ( int sample = 0; sample <= 128; ++sample ) {
-			*tables += va( "%s%.7g", sample ? ", " : "", 1.0f - idMath::Cos( cycles * idMath::PI * sample / 128 ) );
-		}
-		*tables += " } }\n";
+	const bool tintCurve = sprite || ( tail && !electricity );
+	if ( tintCurve && !SpriteMotion( fields, "rgb", "ravenRGBCurve", tint, finalTint, motion ) ) {
+		return false;
 	}
 	if ( clash && !index ) {
 		// FX_ALPHA_NONLINEAR holds start until parm percent, then interpolates.
@@ -337,8 +364,13 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 		*tables += " } }\n";
 	}
-	const bool	tintChange = ( interval || burst || movement ) && fields.FindKey( "rgb.end" );
+	const bool tintChange =
+		tintCurve ? fields.FindKey( "rgb.start" ) || fields.FindKey( "rgb.flags" ) || fields.FindKey( "rgb.end" )
+				  : ( interval || burst || movement ) && fields.FindKey( "rgb.end" );
 	const idStr spawnFlags = fields.GetString( "spawnFlags" );
+	if ( tintCurve && spawnFlags.Find( "rgbComponentInterpolation", false ) >= 0 ) {
+		motion += "ravenPairedTint\n";
+	}
 	bool		cylinder   = false;
 	const bool	sphere	   = movement && spawnFlags.Find( "orgOnSphere" ) >= 0;
 	if ( movement ) {
@@ -443,7 +475,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				  : movement   ? va( "\"%s/movement/", movement )
 				  : burst	   ? "\"jk3/ships/"
 							   : "\"jk3/env/";
-		output += material + "\"\nstart { position { ";
+		output += material + "\"\n" + motion + "start { position { ";
 		output += cylinder ? "cylinder " : sphere ? "sphere " : "box ";
 		output += origin.Format( ) + " } velocity { box " + velocity.Format( );
 		output += " } acceleration { box " + acceleration.Format( );

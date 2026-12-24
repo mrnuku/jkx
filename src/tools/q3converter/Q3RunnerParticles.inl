@@ -5,7 +5,7 @@ static void RunnerVector( idStr &fx, const char *key, const float *v, const char
 static void RunnerEnvelope( idStr &fx, const float *size, const float *tint, const float *fade ) {
 	fx += va( "size { line %g,%g,%g,%g } fade { box %g,%g } ", size[ 0 ], size[ 0 ], size[ 1 ], size[ 1 ], fade[ 0 ],
 			  fade[ 1 ] );
-	RunnerVector( fx, "tint", tint, "line" );
+	RunnerVector( fx, "tint", tint );
 }
 
 static void RunnerImpact( idStr &fx, const runnerStage_t &stage ) {
@@ -108,6 +108,11 @@ static void RunnerSpriteMotion( idStr &fx, const runnerStage_t &stage, bool mult
 	stage.alphaCurve.Write( text, true, stage.fade, stage.fadeEnd );
 	fx += text;
 	stage.sizeCurve.Write( text, false, stage.size, stage.sizeEnd );
+	fx += text;
+	if ( stage.pairedTint ) {
+		fx += "ravenPairedTint\n";
+	}
+	stage.rgbCurve.WriteRGB( text, stage.tint, stage.tintEnd, outputNamespace.academy && multiplayer );
 	fx += text;
 }
 

@@ -37,6 +37,8 @@ struct runnerStage_t {
 	bool  impactKills	   = false;
 	bool  lessAttenuation  = false;
 	runnerCurve_t alphaCurve;
+	runnerCurve_t rgbCurve;
+	bool		  pairedTint = false;
 	runnerCurve_t sizeCurve;
 	float bounce[ 2 ]	  = { };
 	float radius[ 2 ]	  = { };
@@ -135,6 +137,11 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				 stage.intensity[ 1 ] < stage.intensity[ 0 ] ) {
 				return false;
 			}
+		} else if ( sprite && !key.Icmp( "spawnFlags" ) ) {
+			idToken flag;
+			while ( lex.ReadTokenOnLine( &flag ) ) {
+				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
+			}
 		} else if ( debris && stage.sound && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
@@ -194,7 +201,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			}
 			stage.refCount += count;
 		} else if ( !key.Icmp( "rgb" ) ) {
-			if ( !RunnerEnvelope( lex, stage.tint, stage.tintEnd, 3 ) ) {
+			if ( !RunnerEnvelope( lex, stage.tint, stage.tintEnd, 3, sprite ? &stage.rgbCurve : NULL ) ) {
 				return false;
 			}
 		} else if ( !key.Icmp( "size" ) ) {

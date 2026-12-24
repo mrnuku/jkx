@@ -2105,9 +2105,13 @@ static bool WriteMoverLight( mapWriter_t &out, const mapSettings_t &settings, co
 		return true;
 	}
 	const entityString_t *type = entities.Find( source, "classname" );
+	// InitBBrush packs the same light in both campaigns and Academy MP.
+	// Outcast MP only does this for InitMover.
+	const bool breakable =
+		settings.multiplayerArena ? settings.academyScene && runner.siegeBrush : runner.campaignBrush;
 	if ( !type ||
-		 !( runner.platform || runner.slidingDoor || runner.binaryButton || runner.periodicMover || runner.brushTrain ||
-			entities.Equal( *type, "func_static" ) || entities.Equal( *type, "func_wall" ) ||
+		 !( breakable || runner.platform || runner.slidingDoor || runner.binaryButton || runner.periodicMover ||
+			runner.brushTrain || entities.Equal( *type, "func_static" ) || entities.Equal( *type, "func_wall" ) ||
 			( settings.multiplayerArena && entities.Equal( *type, "func_usable" ) ) ) ) {
 		return true;
 	}
@@ -2128,7 +2132,8 @@ static bool WriteMoverLight( mapWriter_t &out, const mapSettings_t &settings, co
 	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_mover_light_" );
 	out.Integer( source );
 	out.Text( "\"\n\"bind\" \"" );
-	out.Text( runner.platform	   ? "q3_plat_"
+	out.Text( breakable			   ? "q3_breakable_"
+			  : runner.platform	   ? "q3_plat_"
 			  : runner.slidingDoor ? "q3_door_"
 			  : runner.scriptedMover || runner.binaryButton || runner.periodicMover || runner.brushTrain
 				  ? "q3_mover_"
@@ -5721,6 +5726,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 			}
 			out.Text( "\"bmodel\" \"1\"\n" );
+			// CG_SetEntitySoundPosition uses the unrotated inline render bounds.
+			// The native clip may be an external brush, a thin proxy or absent.
+			float midpoint[ 3 ];
+			for ( int axis = 0; axis < 3; ++axis ) {
+				midpoint[ axis ] = model.minimum[ axis ] + 0.5f * ( model.maximum[ axis ] - model.minimum[ axis ] );
+			}
+			out.VectorKey( "q3_sound_midpoint", midpoint );
 			if ( runner.aimUse ) {
 				out.Text( "\"aim_use\" \"1\"\n" );
 			}

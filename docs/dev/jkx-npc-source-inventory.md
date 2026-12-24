@@ -5840,3 +5840,9 @@ See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-c
 ### V8 vehicle damage
 
 An Academy SP pilot can leave a moving speeder on death. Preserve the resulting throw velocity across native AI death clip setup. Other NPCs keep the prior forced exit, officer-loss and timer paths. [V8](jkx-vehicle-source-inventory.md#v8-vehicle-damage) tracks the boundaries and pending live checks.
+
+## X1 effect scheduling
+
+AI_Howler.cpp in Academy requests 4750 ms of howler/sonic. The original 300 ms repeat runs from Tongue01. The existing attack gesture can finish first. Accepted pain, script takeover and death cancel future pulses. The shared Academy bolt clock restores the remaining window on first think. Check reload between pulses and after pain. See c4116d703 and 5be944552.
+
+AI_ImperialProbe::Pain in both campaigns checks a separate registered head. Both retail profiles use playerModel probe with a single GLM. Keep the death explosion from 78989f501 distinct from the dormant head timeout.

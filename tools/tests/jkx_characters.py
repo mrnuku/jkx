@@ -281,6 +281,21 @@ def check_player_faces(game: Path) -> None:
                 validate(role, definition, "jk3", child=True)
 
 
+def check_effect_curves(game):
+    effects = game / "effects/jk3"
+    fire = (effects / "fire_wall.fx").read_text()
+    assert "ravenAlphaCurve 3 50 50" in fire and "ravenSizeCurve 5 50 50" in fire
+    mist = (effects / "waterfall_mist.fx").read_text()
+    assert "ravenAlphaCurve 8 1 1" in mist and "ravenSizeCurve 5 50 50" in mist
+    flame = (effects / "boba/fthrw.fx").read_text()
+    for curve in ("ravenSizeCurve 8 0 1", "ravenAlphaCurve 3 60 75", "ravenRGBCurve 2 35 45", "ravenPairedTint"):
+        assert flame.count(curve) == flame.count("sprite {") > 0
+    # The clamped smoke stage is a tail, independent of the sprite stages.
+    jet = (effects / "boba/jetsp.fx").read_text()
+    smoke = next(stage for stage in jet.split("emitter ") if "ravenRGBCurve 4 20 20" in stage)
+    assert "line { duration" in smoke and "ravenPairedTint" in smoke
+
+
 def inventory():
     game = RUNTIME / "jkx"
     check_player_faces(game)
@@ -291,6 +306,7 @@ def inventory():
         with (game / "models/jk2/kyle_gameplay.md5mesh").open() as source:
             rig = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
         check_walk_rig(rig, kyle.read_text(), "kyle")
+    check_effect_curves(game)
     burst = (game / "effects/jk3/force/pushblur.fx").read_text()
     assert re.findall(r'spawner "pushblur_0_\d" \{ start ([\d.]+),\1 count 1,1', burst) == [
         "0", "0.016", "0.033"]

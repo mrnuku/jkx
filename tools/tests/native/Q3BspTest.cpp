@@ -2301,7 +2301,8 @@ static void TestBaseCoolantHurt( ) {
 			"triggersize 7 }\n"
 			"{ classname path_corner origin \"1 2 3\" targetname entrance target exit wait 3 speed 111 spawnflags 2 }\n"
 			"{ classname func_plat height 42 delay 500 light 23 }\n"
-			"{ classname func_train delay 123 target entrance spawnflags 32 color \"1 0 2\" }\n";
+			"{ classname func_train delay 123 target entrance spawnflags 32 color \"1 0 2\" }\n"
+			"{ classname func_breakable light 27 }\n";
 		idList<unsigned char> moverBytes = EntityFixture( movers, sizeof( movers ) );
 		bspView_t			  moverBsp;
 		entityView_t		  moverEntities;
@@ -2329,10 +2330,21 @@ static void TestBaseCoolantHurt( ) {
 		shutter.platform	   = true;
 		shutter.scriptedMover  = true;
 		converted.academyScene = false;
+		// The asymmetric source bounds deliberately differ from the clip.
+		fixture_t	   soundFixture = fixture;
+		unsigned char *inlineModel	= soundFixture.lumps[ LUMP_MODELS ].Ptr( ) + 40;
+		PutFloat( inlineModel, -14.0f );
+		PutFloat( inlineModel + 12, 24.0f );
+		PutFloat( inlineModel + 4, -8.0f );
+		PutFloat( inlineModel + 20, 7.0f );
+		idList<unsigned char> soundBytes = soundFixture.Build( );
+		bspView_t			  soundBsp;
+		Check( soundBsp.Open( soundBytes.Ptr( ), soundBytes.Num( ) ), "platform sound model rejected" );
 		testFile_t liftFile;
-		Check( WriteCollisionMap( bsp, 0, liftFile, converted, report ), "Outcast platform output" );
+		Check( WriteCollisionMap( soundBsp, 0, liftFile, converted, report ), "Outcast platform output" );
 		liftFile.bytes.Append( 0 );
 		const char *lift = reinterpret_cast<const char *>( liftFile.bytes.Ptr( ) );
+		Check( strstr( lift, "\"q3_sound_midpoint\" \"5 -4 3.5\"" ) != NULL, "lost inline brush sound midpoint" );
 		Check( strstr( lift, "\"classname\" \"world_binary\"" ) && strstr( lift, "\"delay_ms\" \"500\"" ) &&
 				   strstr( lift, "\"height\" \"42\"" ),
 			   "Outcast platform delay or displacement changed" );
@@ -2354,6 +2366,25 @@ static void TestBaseCoolantHurt( ) {
 		Check( strstr( train, "\"delay_ms\" \"123\"" ) && strstr( train, "\"source_target\" \"entrance\"" ) &&
 				   strstr( train, "\"source_spawnflags\" \"32\"" ),
 			   "Academy train delay, first corner or crush flag changed" );
+		mapScriptRunner_t breakable = { };
+		breakable.sourceEntity		= 5;
+		breakable.usableModel		= 1;
+		breakable.breakable			= true;
+		breakable.breakableHealth	= 50;
+		converted.scriptRunners		= &breakable;
+		for ( int mode = 0; mode < 4; ++mode ) {
+			converted.multiplayerArena = ( mode & 1 ) != 0;
+			converted.academyScene	   = ( mode & 2 ) != 0;
+			breakable.siegeBrush	   = converted.multiplayerArena;
+			breakable.campaignBrush	   = !converted.multiplayerArena;
+			testFile_t brushFile;
+			Check( WriteCollisionMap( bsp, 0, brushFile, converted, report ), "breakable light output" );
+			brushFile.bytes.Append( 0 );
+			const char *brush = reinterpret_cast<const char *>( brushFile.bytes.Ptr( ) );
+			const bool	lit	  = strstr( brush, "\"bind\" \"q3_breakable_5\"\n\"q3_mover_light\" \"1\"" ) &&
+								strstr( brush, "\"light_radius\" \"24 24 24\"" );
+			Check( mode == 1 ? !strstr( brush, "q3_mover_light" ) : lit, "incorrect InitBBrush light variant" );
+		}
 	}
 
 	{

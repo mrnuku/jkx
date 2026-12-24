@@ -1724,3 +1724,7 @@ staff-to-kick sequence still failed. The command fixture now pins legacy
 controls. A sampled exchange does not guarantee a Drain draw.
 
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
+
+## X1 effect scheduling
+
+Academy AI_Jedi.cpp starts scepter/beam for 10000 ms and cancels it when the hold ends. The offhand flash now pulses every 50 ms independently of attack traces. Restore remaps the next deadline and re-resolves the hilt without firing damage. Check release before the next deadline, then save and restore while holding. Earlier special phase work is in 7094f3f71 and 66904d502.

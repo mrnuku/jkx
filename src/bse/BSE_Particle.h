@@ -292,6 +292,9 @@ protected:
 				idVec3			mAcceleration;							// Initial acceleration, in the frame of the initial velocity
 				idVec3			mFriction;								// Exponential drift term, in the frame of the initial acceleration
 
+				float		 mRGBParameter = 0.0f;
+				unsigned int mCurveSeed	   = 0;
+				void EvaluateRGB( const rvParticleTemplate *pt, float evalTime, float rgbScale, idVec4 &color );
 				rvEnvParms3Particle		mTintEnv;
 				rvEnvParms1Particle		mFadeEnv;
 				rvEnvParms3Particle		mAngleEnv;
@@ -344,7 +347,6 @@ protected:
 				openq4::bse::SpriteRotation mSpriteRotation;
 				float						mAlphaParameter = 0.0f;
 				float						mSizeParameter	= 0.0f;
-				unsigned int				mCurveSeed		= 0;
 };
 
 class rvLineParticle : public rvParticle
@@ -894,6 +896,8 @@ private:
 			bool					mRotationDecay		 = false;
 			openq4::bse::SpriteCurve mAlphaCurve;
 			openq4::bse::SpriteCurve mSizeCurve;
+			openq4::bse::SpriteCurve mRGBCurve;
+			bool					 mPairedTint = false;
 
 			int						mVertexCount;
 			int						mIndexCount;

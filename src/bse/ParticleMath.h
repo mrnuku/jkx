@@ -28,8 +28,10 @@ struct SpriteCurve {
 		return flags != other.flags || minimum != other.minimum || maximum != other.maximum;
 	}
 
-	bool Valid( ) const {
-		const int shape = flags & ~16;
+	static constexpr int CLAMP_BEFORE_FADE = 32;
+
+	bool Valid( bool rgb = false ) const {
+		const int shape = flags & ~( 16 | ( rgb ? CLAMP_BEFORE_FADE : 0 ) );
 		return ( ( shape >= 0 && shape <= 5 ) || shape == 8 || shape == 9 ) && std::isfinite( minimum ) &&
 			   std::isfinite( maximum ) && minimum <= maximum;
 	}
@@ -68,6 +70,28 @@ struct SpriteCurve {
 // sequence. Neither a pause nor a portal advances another emitter's RNG.
 constexpr unsigned int SpriteCurveSeed( unsigned int spawnSeed, int time ) {
 	return spawnSeed ^ ( static_cast<unsigned int>( time ) * 0x9e3779b9u );
+}
+
+// CParticle::UpdateRGB modulates one start weight for all three channels.
+// Academy MP packs color before UpdateAlpha. The other three paths
+// multiply by the additive fade first. A wave can exceed both endpoints.
+inline void SpriteRGB( const float *start, const float *end, float weight, float scale, float fade, bool clampFirst,
+					   float *color ) {
+	weight *= scale;
+	for ( int i = 0; i < 3; ++i ) {
+		float value = start[ i ] * weight + end[ i ] * ( 1.0f - weight );
+		if ( !clampFirst ) {
+			value *= fade;
+		}
+		value	   = value < 0.0f ? 0.0f : value > 1.0f ? 1.0f : value;
+		color[ i ] = clampFirst ? value * fade : value;
+	}
+}
+
+inline void SampleTint( float *dest, const float *low, const float *high, float fraction ) {
+	for ( int channel = 0; channel < 3; ++channel ) {
+		dest[ channel ] = low[ channel ] + fraction * ( high[ channel ] - low[ channel ] );
+	}
 }
 
 inline float SpriteAlpha( float start, float end, float weight, float scale = 1.0f ) {

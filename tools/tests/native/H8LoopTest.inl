@@ -15,3 +15,11 @@ static_assert( jkx::RestoredLoopStopJK3SP( 5000, 5005, 5500 ) == 5495 );
 static_assert( jkx::RestoredLoopStopJK3SP( 5000, 5005, 0 ) == 0 );
 static_assert( jkx::RestoredLoopStopJK3SP( 5000, 5005, 5002 ) == 4997 );
 static_assert( jkx::EffectPulseJK3SP( 5000, 50, 0, 4997 ).next == 0 );
+
+// A restored Howler repeats immediately without a new howl or attack.
+// One late pulse after the 4750 ms window retires the bolt.
+static_assert( jkx::RestoredLoopStopJK3SP( 10000, 4300, 4750 ) == 10450 );
+static_assert( jkx::EffectPulseJK3SP( 10000, 300, 0, 10450 ).next == 10300 );
+static_assert( !jkx::EffectPulseJK3SP( 10300, 300, 10300, 10450 ).play );
+static_assert( jkx::EffectPulseJK3SP( 10301, 300, 10300, 10450 ).next == 10601 );
+static_assert( jkx::EffectPulseJK3SP( 10602, 300, 10601, 10450 ).next == 0 );

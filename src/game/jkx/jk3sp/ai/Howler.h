@@ -11,6 +11,7 @@ public:
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 private:
+	bool sonicInitialized = false;
 	stateResult_t State_Howler( const stateParms_t &parms );
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
 	void AttackJK2( );
@@ -25,6 +26,7 @@ private:
 	bool TryJump( const idVec3 &offset, bool retry = false );
 	bool EnemyDown( ) const;
 	void Howl( );
+	bool SonicPulse( );
 	void SpeakHowler( );
 	void StopHowl( );
 	void Gait( const char *name );

@@ -7,7 +7,10 @@
 #include "JediRecovery.h"
 #include "Tavion.h"
 
-static void ScepterBeamJK3( idAnimatedEntity *staff, bool start ) {
+static void ScepterBeamJK3( idAnimatedEntity *staff, idDict &args ) {
+	if ( !jkx::BoltPulseJK3SP( args, "scepterBeamEnd", "scepterBeamNext", 50 ) ) {
+		return;
+	}
 	const idDict *profile = staff ? jkx::SaberHiltDefinition( *staff ) : NULL;
 	if ( !profile || !profile->FindKey( "fx_scepterBeam" ) ) {
 		return;
@@ -16,14 +19,10 @@ static void ScepterBeamJK3( idAnimatedEntity *staff, bool start ) {
 	if ( !effect ) {
 		return;
 	}
-	if ( !start ) {
-		staff->StopEffect( effect );
-		return;
-	}
 	const jointHandle_t flash = staff->GetAnimator( )->GetJointHandle( profile->GetString( "flash_joint" ) );
 	if ( flash != INVALID_JOINT ) {
 		staff->PlayEffect( effect, flash, profile->GetVector( "flash_origin" ), profile->GetMatrix( "flash_axis" ),
-						   true );
+						   false );
 	}
 }
 
@@ -58,7 +57,9 @@ bool jkxJedi::StartSpecialJK3( const char *clip, const char *sound, int extra ) 
 		SetPainDebounceTime( nextAttack );
 	}
 	if ( !idStr::Icmp( clip, "BOTH_SCEPTER_HOLD" ) ) {
-		ScepterBeamJK3( OffhandHilt( ), true );
+		spawnArgs.SetInt( "scepterBeamEnd", gameLocal.time + 10000 );
+		spawnArgs.Delete( "scepterBeamNext" );
+		ScepterBeamJK3( OffhandHilt( ), spawnArgs );
 	}
 	if ( sound ) {
 		StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ITEM, 0, false, NULL );
@@ -74,7 +75,7 @@ void jkxJedi::EndSpecialJK3( ) {
 		return;
 	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "jediSpecial" ), "BOTH_SCEPTER_HOLD" ) ) {
-		ScepterBeamJK3( OffhandHilt( ), false );
+		jkx::StopBoltLoopJK3SP( spawnArgs, "scepterBeamEnd", "scepterBeamNext" );
 	}
 	StopSound( SND_CHANNEL_ITEM, false );
 	if ( spawnArgs.FindKey( "grabTarget" ) ) {
@@ -321,6 +322,11 @@ bool jkxJedi::InSpecialMoveJK3( ) {
 		}
 		EndSpecialJK3( );
 		return false;
+	}
+	// The bolt follows the weapon independently of the slower trace and
+	// damage decision. Never replay a hit when restarting its visual pulse.
+	if ( clip == "BOTH_SCEPTER_HOLD" && remaining > 100 ) {
+		ScepterBeamJK3( OffhandHilt( ), spawnArgs );
 	}
 	// This path returns before ThinkNPC advances the ordinary behavior
 	// clock. A pose transition takes the whole decision, so a beam cannot
