@@ -52,6 +52,29 @@ def check_inventory(empty: Path, equipped: Path):
         raise RuntimeError(f"Academy inventory icons missing in {equipped} ({before} -> {after})")
 
 
+def check_notice(notice: Path, expired: Path):
+    from PIL import Image
+
+    def counts(path):
+        with Image.open(path) as image:
+            if image.size != (1280, 720):
+                raise RuntimeError(f"Unexpected notice capture size {image.size}")
+            # Classic draws the centered lines at y=320 and 345 on a 480-high
+            # canvas. The retained subtitle backing can dim just the second
+            # line. Count bright glyphs separately, away from speaker labels.
+            red = image.convert("RGB").getchannel("R")
+            return [sum(red.crop(box).histogram()[180:]) for box in
+                    ((420, 480, 860, 517), (420, 518, 860, 556), (132, 510, 396, 650))]
+
+    title, objective, speech = counts(notice)
+    if speech < 200:
+        raise RuntimeError(f"Kejim Post subtitle text missing in {notice} ({speech} pixels)")
+    if min(title, objective) < 300:
+        raise RuntimeError(f"Obscured datapad or objective text in {notice} ({title=}, {objective=})")
+    if max(counts(expired)[:2]) >= 300:
+        raise RuntimeError(f"Kejim Post objective notice did not clear in {expired}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -59,6 +82,8 @@ def main():
     parser.add_argument("--gauges", action="store_true")
     parser.add_argument("--stock", action="store_true")
     parser.add_argument("--notices", action="store_true", help="Capture opening objective and natural timeout")
+    parser.add_argument("--check-notice-overlap", action="store_true",
+                        help="Verify the Classic English Kejim Post notice over simultaneous speech")
     languages = sorted(p.name.removesuffix("_jkx.lang") for p in (ROOT / "content/jkx/strings").glob("*_jkx.lang"))
     parser.add_argument("--language", choices=languages, default="english")
     parser.add_argument("maps", nargs="+")
@@ -72,6 +97,17 @@ def main():
     commands = ["com_skipLoadingContinue 1", "developer 1", "cg_hudStyle " + style, "ui_hudScale 1",
                 "cg_draw2D 1", "g_showHud 1", "cg_drawTimer 0", "pm_thirdPerson 0",
                 "com_showFPS 0", "con_notifyTime 0"]
+    check_overlap = args.check_notice_overlap
+    if check_overlap:
+        if args.stock or args.saber_menu or args.gauges or args.maps != ["kejim_post"] or args.language != "english":
+            parser.error("--check-notice-overlap requires Classic English kejim_post alone")
+        args.notices = True
+        subtitles = {"ui_retained": "1", "ui_subtitles": "1", "g_subtitles": "1",
+                     "ui_subtitleUntranscribed": "1", "ui_subtitleSpeakers": "1",
+                     "ui_subtitleScale": "1", "ui_retainedTextScale": "1", "ui_subtitleBackground": "0.6",
+                     "cg_missionInfoCentered": "1", "cg_missionInfoFlashTime": "10000"}
+        settings.update(subtitles)
+        commands.extend(f"{key} {value}" for key, value in subtitles.items())
     maps = []
     selections = []
     for index, stem in enumerate(args.maps):
@@ -190,6 +226,8 @@ def main():
                 raise RuntimeError(path)
             if path.endswith("-equipped.png"):
                 check_inventory(game / path.replace("-equipped.png", "-item.png"), game / path)
+            if check_overlap and path.endswith("-kejim_post-notice.png"):
+                check_notice(game / path, game / path.replace("-notice.png", "-expired.png"))
         print(label, maps, len(captures), "fresh captures", engine_log)
 
 
