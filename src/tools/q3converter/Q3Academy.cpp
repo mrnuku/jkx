@@ -3206,7 +3206,7 @@ bool Movies( assetSet_t &assets, const idStr &scene ) {
 		}
 		const bool crawl = !idStr::Cmp( name, "jk0101_sw" );
 		int		   duration;
-		if ( !AcademyMovieDuration( assets, name, crawl, duration ) ) {
+		if ( !CampaignMovieDuration( assets, name, crawl, duration ) ) {
 			return false;
 		}
 		const idStr video	 = va( "video/jk3/%s.roq", name );

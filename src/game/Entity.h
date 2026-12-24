@@ -529,6 +529,9 @@ public:
 		EVENT_MAXEVENTS
 	};
 
+	void SetScriptScaleJK3MP( int percent );
+	void ReplayScriptScaleJK3MP( int clientNum ) const;
+
 	virtual void			ClientPredictionThink( void );
 	virtual void			WriteToSnapshot( idBitMsgDelta &msg ) const;
 	virtual void			ReadFromSnapshot( const idBitMsgDelta &msg );
@@ -884,6 +887,7 @@ public:
 	virtual void			ThinkMatchPaused( int deltaMsec );
 
 	void					UpdateAnimation( void );
+	void ScalePresentation( renderEntity_t &model, const idVec3 &scale );
 
 	virtual idAnimator *	GetAnimator( void );
 	virtual void			SetModel( const char *modelname );
@@ -911,6 +915,8 @@ public:
 
 protected:
 	idAnimator				animator;
+	// Scratch palette for model submission, rebuilt from live joints.
+	idList<idJointMat>		scaledJoints;
 	damageEffect_t *		damageEffects;
 
 // RAVEN BEGIN

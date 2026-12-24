@@ -893,6 +893,7 @@ public:
 	// above, and the save its overwrite dialog asks about.
 	idUserInterface *	guiRetainedSave;
 	idStr				retainedSaveTarget;
+	idStr				retainedSaveSuggestion;
 	// The Restart Level page (NULL until it first loads).
 	idUserInterface *	guiRetainedRestart;
 	// The Strogg pause's Load Game, Save Game and Restart Level pages, the

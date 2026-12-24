@@ -5821,6 +5821,10 @@ static_assert( jkx::CreditScroll( 15000 ) == 480 );
 #include "X6CampaignLayoutTest.inl"
 #include "X6PlayerSetupTest.inl"
 #include "X6NameFieldTest.inl"
+static_assert( jkx::PlayClosingMovie( false, false ) );
+static_assert( !jkx::PlayClosingMovie( false, true ) );
+static_assert( !jkx::PlayClosingMovie( true, false ) );
+#include "X6BrowserTest.inl"
 #include "X6ServerCvarTest.inl"
 #include "X6CampaignTextTest.inl"
 #include "X6ArenaTextTest.inl"
@@ -6052,3 +6056,4 @@ static_assert( CheckLocalSoundTransitionsMP( ) );
 #include "JediMercTest.inl"
 #include "ArenaTeamTest.inl"
 #include "ArenaStartTest.inl"
+#include "X6SelectionTest.inl"

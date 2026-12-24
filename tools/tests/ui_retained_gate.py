@@ -564,6 +564,14 @@ static const char* Sys_TimeStampToStr(ID_TIME_T) { return "09/29/2026\t12:40pm";
 // space left for saves.
 enum sessionMenuSaveSlot_t { SESSION_SAVE_SLOT_FREE, SESSION_SAVE_SLOT_TAKEN, SESSION_SAVE_SLOT_AUTOSAVE };
 static std::map<std::string, sessionMenuSaveSlot_t> saveSlots;
+// The active campaign supplies the prefix and the filesystem contributes
+// all slot components, including ones hidden in the load browser.
+static idStr campaignSavePrefix;
+static idStrList campaignFiles;
+static idStr Session_NextCampaignSlot(const char*, const idStrList&);
+static idStr Session_CampaignSaveSuggestion(const char*) {
+    return campaignSavePrefix.empty() ? idStr() : Session_NextCampaignSlot(campaignSavePrefix.c_str(), campaignFiles);
+}
 static sessionMenuSaveSlot_t Session_MenuSaveSlotState(const char* name) {
     const auto found = saveSlots.find(name); return found == saveSlots.end() ? SESSION_SAVE_SLOT_FREE : found->second;
 }
@@ -788,13 +796,17 @@ public:
     void PublishRetainedLoadSave(idUserInterface*, const char*); void HandleRetainedLoadRequest(idUserInterface*, const char*);
     // The Save Game page, which shares the list. SaveGame saves under a name,
     // the newest save, or refuses while saveRefuses is set.
-    idUserInterface* guiRetainedSave = nullptr; idStr retainedSaveTarget;
+    idUserInterface* guiRetainedSave = nullptr; idStr retainedSaveTarget, retainedSaveSuggestion;
     bool RetainedPageActive() const; void PublishRetainedSavePage(idUserInterface*, int); void PublishRetainedSaveSelection(idUserInterface*, bool);
     void HandleRetainedSaveRequest(idUserInterface*, const char*); bool RetainedSaveGame(idUserInterface*, const char*);
     std::vector<std::string> savedGames; bool saveRefuses = false, objectiveFailed = false;
     bool SaveGame(const char* name, saveType_t) {
         savedGames.push_back(name); if (saveRefuses) return false;
         idStr slot=name; ScrubSaveGameFileName(slot); slot.StripFileExtension();
+        if (!campaignSavePrefix.empty()) {
+            campaignFiles.AddUnique(idStr(slot + ".save"));
+            saveSlots[slot] = SESSION_SAVE_SLOT_TAKEN;
+        }
         saves.erase(std::remove(saves.begin(),saves.end(),slot),saves.end());
         saves.insert(saves.begin(), slot);
         saveDescriptions[slot]={name,std::string("^:")+name+"\t^0Air Defense Bunker","",false}; return true;
@@ -1435,6 +1447,30 @@ int main() {
         const size_t played = s.played.size(); s.HandleRetainedSessionRequest(page, "saveSave"); CHECK(s.played.size() == played);
         s.HandleRetainedSessionRequest(pause, "saveGame"); commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
         CHECK(s.guiActive == page && page->state["save.name"].empty() && page->state["save.selected"] == "-1");
+        // A successful campaign save keeps the saved row selected and
+        // suggests the next free number. Failed attempts consume nothing.
+        campaignSavePrefix = "jkii";
+        campaignFiles = {"JKII00.save", "jkii02.save.tmp", "jkii03.txt.prev", "jkii004.jpg"};
+        s.PublishRetainedSavePage(page, -1);
+        CHECK(page->state["save.name"] == "jkii01");
+        s.saveRefuses = true;
+        s.HandleRetainedSessionRequest(page, "saveSave");
+        CHECK(page->state["save.name"] == "jkii01");
+        s.saveRefuses = false;
+        s.HandleRetainedSessionRequest(page, "saveSave");
+        CHECK(s.savedGames.back() == "jkii01" && page->state["save.selected"] == "0" && page->state["save.name"] == "jkii04");
+        s.HandleRetainedSessionRequest(page, "saveSave");
+        CHECK(s.savedGames.back() == "jkii04" && page->state["save.name"] == "jkii05");
+        page->state["save.name"] = "Outcast";
+        s.HandleRetainedSessionRequest(page, "saveSave");
+        CHECK(page->state["save.name"] == "Outcast");
+        campaignSavePrefix = "jedi_";
+        for (int i = 0; i < 99; ++i) campaignFiles.Append(va("jedi_%02d.save", i));
+        s.PublishRetainedSavePage(page, -1);
+        CHECK(page->state["save.name"] == "jedi_99");
+        s.HandleRetainedSessionRequest(page, "saveSave");
+        CHECK(s.savedGames.back() == "jedi_99" && page->state["save.name"].empty());
+        campaignSavePrefix.Clear(); campaignFiles.Clear();
         s.HandleRetainedSessionRequest(page, "unknown");
         CHECK(commonObject.warnings.size() == 1 && commonObject.warnings[0].find("Save Game") != std::string::npos);
     }
@@ -1624,7 +1660,14 @@ int main() {
               title->state["mods.directory"] == "q4xbase" && title->state["mods.author"] == "Raven" && fileSystemObject.modFrees == 1);
         title->state["mods.pick"] = "2"; s.HandleRetainedSessionRequest(title, "modsSelect");
         CHECK(title->state["mods.selected"] == "2" && title->state["mods.directory"] == "dmplus");
-        title->state["mods.pick"] = "9"; s.HandleRetainedSessionRequest(title, "modsSelect"); CHECK(title->state["mods.selected"] == "2");
+        // A stale row clears the selection. LOAD MOD must not reload the previous directory.
+        title->state["mods.pick"] = "9"; s.HandleRetainedSessionRequest(title, "modsSelect");
+        CHECK(title->state["mods.selected"] == "-1" && title->state["mods.directory"].empty() &&
+              title->state["mods.author"].empty() && title->state["mods.date"].empty() && title->state["mods.engine"].empty());
+        const size_t beforeInvalidLoad = commands.buffered.size();
+        s.HandleRetainedSessionRequest(title, "modsLoad");
+        CHECK(cvarSystemObject.strings["fs_game"] == "q4xbase" && commands.buffered.size() == beforeInvalidLoad);
+        title->state["mods.pick"] = "2"; s.HandleRetainedSessionRequest(title, "modsSelect");
         s.HandleRetainedSessionRequest(title, "modsLoad");
         CHECK(cvarSystemObject.strings["fs_game"] == "dmplus" && commands.buffered.back() == "reloadEngine menu\n");
         CHECK(cvarSystemObject.strings["fs_game_base"].empty());
@@ -6693,6 +6736,7 @@ def main() -> int:
         'bool idSessionLocal::RetainedSubpageEvent(', 'void idSessionLocal::MoveBlockedMenuPointer(',
         'bool idSessionLocal::BeginRetainedPage(', 'void idSessionLocal::UpdateRetainedPage(', 'void idSessionLocal::ReturnRetainedPage(',
         'void idSessionLocal::ReturnRetainedSinglePlayerHome(',
+        'static constexpr int Session_SaveOrdinal(', 'static idStr Session_NextCampaignSlot(',
         'static bool Session_RetainedSaveOperand(', 'void idSessionLocal::BuildRetainedSaveList(',
         'bool idSessionLocal::RefreshRetainedSaveList(', 'void idSessionLocal::PublishRetainedLoadPage(',
         'void idSessionLocal::PublishRetainedLoadRows(', 'void idSessionLocal::PublishRetainedLoadSave(',

@@ -4106,6 +4106,26 @@ static constexpr int Session_SaveOrdinal( const char *suffix ) {
 static_assert( Session_SaveOrdinal( "00.save" ) == 0 && Session_SaveOrdinal( "99.save.prev" ) == 99 );
 static_assert( Session_SaveOrdinal( "1.save" ) == -1 && Session_SaveOrdinal( "001.save" ) == -1 );
 
+static idStr Session_NextCampaignSlot( const char *prefix, const idStrList &files ) {
+	bool	  used[ 100 ] = { };
+	const int length	  = static_cast<int>( strlen( prefix ) );
+	for ( int i = 0; i < files.Num( ); ++i ) {
+		const char *name = files[ i ].c_str( );
+		if ( !idStr::Icmpn( name, prefix, length ) ) {
+			const int index = Session_SaveOrdinal( name + length );
+			if ( index >= 0 ) {
+				used[ index ] = true;
+			}
+		}
+	}
+	for ( int i = 0; i < 100; ++i ) {
+		if ( !used[ i ] ) {
+			return va( "%s%02d", prefix, i );
+		}
+	}
+	return "";
+}
+
 // Raven's CreateNextSaveName supplies the first unused number. Keep the
 // native editable field and overwrite prompt, including when all 100 exist.
 static idStr Session_CampaignSaveSuggestion( const char *map ) {
@@ -4135,27 +4155,12 @@ static idStr Session_CampaignSaveSuggestion( const char *map ) {
 	}
 	// The displayed list omits damaged files and other campaigns. Also
 	// reserve any interrupted write's sidecars and recovery copies.
-	bool		used[ 100 ] = { };
-	const int	length		= idStr::Length( prefix );
 	const char *gameDir		= cvarSystem->GetCVarString( "fs_game" );
-	idFileList *files =
-		fileSystem->ListFiles( "savegames", ".save|.jpg|.tga|.txt|.prev", false, false, *gameDir ? gameDir : NULL );
-	for ( int i = 0; i < files->GetNumFiles( ); ++i ) {
-		const char *name = files->GetFile( i );
-		if ( !idStr::Icmpn( name, prefix, length ) ) {
-			const int index = Session_SaveOrdinal( name + length );
-			if ( index >= 0 ) {
-				used[ index ] = true;
-			}
-		}
-	}
+	idFileList *files		= fileSystem->ListFiles( "savegames", ".save|.jpg|.tga|.txt|.prev|.tmp", false, false,
+													 *gameDir ? gameDir : NULL );
+	const idStr suggested	= Session_NextCampaignSlot( prefix, files->GetList( ) );
 	fileSystem->FreeFileList( files );
-	for ( int i = 0; i < 100; ++i ) {
-		if ( !used[ i ] ) {
-			return va( "%s%02d", prefix, i );
-		}
-	}
-	return "";
+	return suggested;
 }
 
 /*
@@ -9691,10 +9696,11 @@ void idSessionLocal::PublishRetainedSavePage( idUserInterface *gui, int select )
 #ifndef ID_DEDICATED
 	gui->SetStateBool( "save.canOpenFolder", UserStorage_CanOpenFileManager() );
 	BuildRetainedSaveList( gui, select );
+	retainedSaveSuggestion.Clear( );
 	if ( select < 0 && mapSpawned && !IsMultiplayer( ) ) {
-		const idStr suggested = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
-		if ( !suggested.IsEmpty( ) ) {
-			gui->SetStateString( "save.name", suggested );
+		retainedSaveSuggestion = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
+		if ( !retainedSaveSuggestion.IsEmpty( ) ) {
+			gui->SetStateString( "save.name", retainedSaveSuggestion.c_str( ) );
 		}
 	}
 	PublishRetainedLoadRows( gui );
@@ -9714,6 +9720,7 @@ void idSessionLocal::PublishRetainedSaveSelection( idUserInterface *gui, bool na
 		sessionMenuSaveDescription_t description;
 		idStr saveName = Session_MenuReadSaveDescription( slot, description ) ? description.saveName : slot;
 		saveName.RemoveColors();
+		retainedSaveSuggestion.Clear( );
 		gui->SetStateString( "save.name", saveName.c_str() );
 	}
 	gui->StateChanged( common->GetPresentationTime() );
@@ -9759,6 +9766,14 @@ bool idSessionLocal::RetainedSaveGame( idUserInterface *gui, const char *name ) 
 	BuildRetainedSaveList( gui, -1 );
 	retainedLoadSelected = retainedLoadSlots.FindIndex( slot );
 	retainedLoadFirst = retainedLoadSelected >= 0 ? retainedLoadSelected / RETAINED_LOAD_ROWS * RETAINED_LOAD_ROWS : 0;
+	// Raven picks a free number on each Save. The retained page stays open,
+	// so advance its generated name only after the save actually appeared.
+	if ( retainedLoadSelected >= 0 && !retainedSaveSuggestion.IsEmpty( ) && !retainedSaveSuggestion.Cmp( name ) ) {
+		retainedSaveSuggestion = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
+		gui->SetStateString( "save.name", retainedSaveSuggestion.c_str( ) );
+	} else {
+		retainedSaveSuggestion.Clear( );
+	}
 	PublishRetainedLoadRows( gui );
 	PublishRetainedSaveSelection( gui, false );
 	return true;

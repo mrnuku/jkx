@@ -15489,7 +15489,7 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, u
 	return file.Seek( 0, FS_SEEK_SET ) == 0 && WritePcm16Header( file, pcmBytes, channels, rate );
 }
 
-bool AcademyMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration ) {
+bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration ) {
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	roqInfo_t		 info;
@@ -16271,7 +16271,8 @@ static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_
 	return true;
 }
 
-static void ExportJK2Crawl( const char *base ) {
+static void ExportJK2Crawl( const char *base, bool batch ) {
+	const idStr				 prefix			= batch ? "q3campaign/" : "";
 	static const char *const imageNames[]	= { "tc_engl", "tc_francais", "tc_deutsch", "tc_espanol", "tc_taiwanese" };
 	static const char *const languages[]	= { "english", "french", "german", "spanish", "taiwanese" };
 	static const char		 materialPath[] = "materials/jk2/jk2_crawl.mtr";
@@ -16294,7 +16295,13 @@ static void ExportJK2Crawl( const char *base ) {
 								"\"11367\"\n\"duration_ms\" \"81000\"\n"
 								"\"has_audio\" \"1\"\n\"audio\" \"jk2/crawl_music\"\n\"crawl\" \"1\"\n\"crawl_start_ms\" "
 								"\"9000\"\n\"crawl_fade_ms\" \"2480\"\n\"crawl_uv_per_ms\" \"0.000015\"\n";
-	bool		  success = true;
+	int duration = 0;
+	if ( !CampaignMovieDuration( assets, "outcast", false, duration ) ) {
+		common->Warning( "jkxQ3Convert: invalid Outcast closing movie" );
+		return;
+	}
+	materials += "jkx/jk2/video/outcast\n{\n{\nvideoMap video/jk2/outcast.roq\ncolored\n}\n}\n";
+	bool success = true;
 	for ( int i = 0; i < languageCount && success; ++i ) {
 		const idStr		 member = idStr( "menu/video/" ) + imageNames[ i ] + ".tga";
 		assetReference_t image;
@@ -16302,7 +16309,7 @@ static void ExportJK2Crawl( const char *base ) {
 			success = i != 0;
 			continue;
 		}
-		const idStr				output = idStr( "textures/jk2/jk2_crawl/" ) + imageNames[ i ] + ".tga";
+		const idStr				output = prefix + "textures/jk2/jk2_crawl/" + imageNames[ i ] + ".tga";
 		idList<byte>			bytes;
 		idList<byte>			decoded;
 		int						width;
@@ -16319,7 +16326,7 @@ static void ExportJK2Crawl( const char *base ) {
 			idStr::snPrintf(
 				declaration, sizeof( declaration ),
 				"jk2/crawl/%s\n{\nnoShadows\nnoOverlays\n{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
-				languages[ i ], output.c_str( ) );
+				languages[ i ], output.c_str( ) + prefix.Length( ) );
 			materials += declaration;
 			idStr::snPrintf( declaration, sizeof( declaration ), "\"crawl_%s\" \"jk2/crawl/%s\"\n", languages[ i ],
 							 languages[ i ] );
@@ -16328,30 +16335,43 @@ static void ExportJK2Crawl( const char *base ) {
 		}
 	}
 	definitions += "}\n";
-	const idStr soundDecl =
-		"jk2/crawl_music\n{\nglobal\n" + musicPath + "\n}\njkx/jk2/video/jk0101\n{\nglobal\nvideo/jk2/jk0101.roq\n}\n";
+	definitions += va( "entityDef video_outcast\n{\n\"video_material\" \"jkx/jk2/video/outcast\"\n"
+					   "\"video_ms\" \"%d\"\n\"has_audio\" \"1\"\n}\n",
+					   duration );
+	const idStr		  soundDecl = "jk2/crawl_music\n{\nglobal\n" + musicPath +
+								  "\n}\njkx/jk2/video/jk0101\n{\nglobal\nvideo/jk2/jk0101.roq\n}\njkx/jk2/video/"
+								  "outcast\n{\nglobal\nvideo/jk2/outcast.roq\n}\n";
 	const char *const declarations[]	 = { materialPath, soundPath, defPath };
 	const char *const declarationsText[] = { materials.c_str( ), soundDecl.c_str( ), definitions.c_str( ) };
 	for ( int i = 0; i < 3 && success; ++i ) {
-		const idStr output = declarations[ i ];
+		const idStr output = prefix + declarations[ i ];
 		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
 				  PublishGeneratedFile( output, declarationsText[ i ], int( strlen( declarationsText[ i ] ) ) );
 		if ( success ) {
 			owned.Append( output );
 		}
 	}
-	if ( success && fileSystem->ReadFile( musicPath, NULL ) >= 0 ) {
+	const idStr musicOutput = prefix + musicPath;
+	if ( success && fileSystem->ReadFile( musicOutput, NULL ) >= 0 ) {
 		void	 *prior	 = NULL;
-		const int length = fileSystem->ReadFile( musicPath, &prior );
+		const int length = fileSystem->ReadFile( musicOutput, &prior );
 		success			 = prior && length == audio.Length( ) && !memcmp( prior, audio.GetDataPtr( ), length );
 		if ( prior ) {
 			fileSystem->FreeFile( prior );
 		}
 	} else if ( success ) {
-		success = RefreshFileSlotAvailable( musicPath ) &&
-				  PublishGeneratedFile( musicPath, audio.GetDataPtr( ), audio.Length( ) );
+		success = RefreshFileSlotAvailable( musicOutput ) &&
+				  PublishGeneratedFile( musicOutput, audio.GetDataPtr( ), audio.Length( ) );
+		if ( success ) {
+			owned.Append( musicOutput );
+		}
 	}
 	if ( success ) {
+		if ( batch ) {
+			for ( int i = 0; i < owned.Num( ); ++i ) {
+				common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) + prefix.Length( ) );
+			}
+		}
 		common->Printf( "jkxQ3Convert: exported JK2 opening crawl artwork and music\n" );
 		return;
 	}
@@ -30018,8 +30038,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2BridgeActors( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-crawl" ) == 0 ) {
-		ExportJK2Crawl( args.Argv( 2 ) );
+	if ( ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Cmp( args.Argv( 3 ), "--batch" ) ) ) &&
+		 idStr::Icmp( args.Argv( 1 ), "jk2-crawl" ) == 0 ) {
+		ExportJK2Crawl( args.Argv( 2 ), args.Argc( ) == 4 );
 		return;
 	}
 	if ( ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Cmp( args.Argv( 3 ), "--batch" ) ) ) &&
@@ -30293,7 +30314,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			"jaden|academy_reborn|rosh_penin [arguments]\n" );
 		common->Printf( "jkxQ3Convert jk2-force-puff <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-hud-holdables <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory> [--batch]\n" );
 		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory> [--batch]\n" );
 		common->Printf(
 			"jkxQ3Convert --title jk3 --namespace jk3 scene-script|scene-cast <OS BSP path> 0 <scene stem> <retail "

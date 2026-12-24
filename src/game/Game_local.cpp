@@ -5834,6 +5834,8 @@ Called each session frame when a map is not running (e.g. usually in the main me
 */
 void idGameLocal::MenuFrame( void ) { }
 
+static void UpdateCredits( );
+
 static void StopCampaignSkip( ) {
 	idWorldspawn *world = gameLocal.world;
 	if ( !world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !gameLocal.skipCinematic ) {
@@ -6614,6 +6616,10 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		if ( sessionCommand.Length() && isMultiplayer && isServer && RunServerShutdown( true ) ) {
 			sessionCommand = "";
 		}
+		if ( !isMultiplayer && world && CampaignTitle( ) != jkx::TITLE_UNSET ) {
+			UpdateCredits( );
+		}
+
 		// see if a target_sessionCommand has forced a changelevel
 		if ( sessionCommand.Length() ) {
 			idStr::Copynz( ret.sessionCommand, sessionCommand, sizeof( ret.sessionCommand ) );

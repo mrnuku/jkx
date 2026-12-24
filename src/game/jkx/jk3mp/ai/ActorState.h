@@ -19,6 +19,22 @@ constexpr bool ScriptScaleJK3MP( float scale, int &percent ) {
 	return true;
 }
 
+// Raven writes a ten-bit unsigned value. Zero tells CG_Player to
+// use the unscaled mesh. Converted NPC joints can already include the
+// authored profile scale, so replace that scale rather than multiplying it.
+constexpr int ModelScaleBitsJK3MP( int percent ) {
+	return percent & 1023;
+}
+
+constexpr float ModelScaleFactorJK3MP( int percent, float baked ) {
+	const int packed = ModelScaleBitsJK3MP( percent );
+	return float( packed ? packed : 100 ) / ( baked > 0.0f ? 100.0f * baked : 100.0f );
+}
+
+// Standalone idEntity event, outside the inherited SDK event range.
+// Do not insert this before EVENT_MAXEVENTS (derived IDs are on the wire).
+constexpr int EVENT_MODEL_SCALE_JK3MP = 254;
+
 enum class ignitionJK3MP_t {
 	Reject,
 	Ignite,

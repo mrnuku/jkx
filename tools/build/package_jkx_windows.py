@@ -72,7 +72,7 @@ def recipe():
             convert("skeletal-anim", *args, model + "_" + name, *map(str, values))
             for name, values in clips.items()], ["models/jk2/" + model + ".md5mesh"])
     phase("movies", [convert("roq", retail, "video/" + name + ".roq", name)
-                     for name in ("jk0101", "jk0101_sw")], ["video/jk2/jk0101.roq","video/jk2/jk0101_sw.roq"])
+                     for name in ("jk0101", "jk0101_sw", "outcast")], ["video/jk2/jk0101.roq","video/jk2/jk0101_sw.roq","video/jk2/outcast.roq"])
     maps = {}
     # Standalone Post must not require a compiled Base destination.
     stem = campaign.STEMS["post"]

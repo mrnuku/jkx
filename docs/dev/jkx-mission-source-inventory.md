@@ -3154,3 +3154,11 @@ See [qualification](jkx-sourcemap-qualification.md#x5-interrupt-skip-and-resume-
 ## X6 menu capture and conditions
 
 OpenJK UI_DataPadMenu prioritizes Force updates. Academy activation nests first-story Force and weapon help, then restores focus to the parent. Named selection and reward requests require applicable campaign state. Conversion preserves the story and completion predicates. Script redirects retain map admission checks. See [menu ownership](jkx-presentation-source-inventory.md#x6-menu-capture-and-conditions).
+
+## X6 campaign completion and libraries
+
+Compare d71d53e8 and OpenJK with 65087a933, fab705f9d and 7310df4b6. In Academy SP, target_level_change_use snapshots set_mission_stats_cvars before the menu. Freeze the 23 fields read by ingamemissionselect at entry, including throws, block and location counters, secrets and Force usage. Preserve saved menu values, read live totals only for an older active menu without a snapshot and clear with the draft. A shot arriving after opening must not change the report. Counter producers remain independently scored.
+
+Q3_SetStatusText changes the next death reason. Q3_SetMissionFailed overrides it, ends play and sets a two-second floor, even on a previously dead actor. The shared status mapping uses the inherited first eight failure ordinals. Academy's SP_INGAME table omits Jan, Lando and Warden despite their inclusion in objectives.h. Keep these cases open with the converter and localization owners. Verify each missing label and explicit failure without relying on an Outcast installation.
+
+Academy MP Q3_SetScale passes integer percentages through ten network bits in the original player and entity paths. Zero requests normal size. The native reliable entity event transmits the masked value, replays at acknowledged visibility and resets at spawn. Animated actors scale the submitted palette, bounds and attachments against the converted profile scale. No JK2MP or SP event is sent. Non-skeletal props still need renderer support for scaled vertices with matching bounds and rigid model axes. Check a static prop and skinned actor at 75, 125 and reset, including a late join and visibility loss. Reconvert non-unit profiles for baked_model_scale.

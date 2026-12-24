@@ -28,7 +28,6 @@
 #include "../../Projectile.h"
 #include "../gamesys/ShieldContact.h"
 #include "../sp/ShieldImpact.h"
-#include "../sp/ActorScale.h"
 #include "../jk3mp/ai/Timers.h"
 #include "../jk3sp/entity/AcidRain.h"
 #include "../jk3sp/WindPose.h"
@@ -768,22 +767,6 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/JediPower.inl"
 #include "Capture.inl"
 #include "Facing.inl"
-
-void jkxNPC::ScalePresentationSP( renderEntity_t &model, const idVec3 &scale ) {
-	// ModelTrace and root interpolation need orthonormal axes. Scale the
-	// submitted MD5 palette instead, keeping the live rig and binds rigid.
-	// An interpolated draw already supplies its own evaluated joint array.
-	if ( model.callback ) {
-		animator.CreateFrame( gameLocal.time, false );
-		model.callback = NULL;
-	}
-	scaledJointsSP.SetNum( model.numJoints );
-	for ( int joint = 0; joint < model.numJoints; ++joint ) {
-		jkx::ScaleActorJointSP( model.joints[ joint ].ToFloatPtr( ), scaledJointsSP[ joint ].ToFloatPtr( ), scale.x,
-								scale.y, scale.z );
-	}
-	model.joints = scaledJointsSP.Ptr( );
-}
 
 void jkxNPC::Spawn( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );

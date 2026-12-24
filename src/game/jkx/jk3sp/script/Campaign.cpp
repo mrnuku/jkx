@@ -212,6 +212,27 @@ void PlayCampaignSound( idPlayer &player, const char *key, bool voice ) {
 	}
 }
 
+static const char *const summaryPowers[] = {
+	"absorb", "heal",		   "mindtrick",		"protect",	   "jump",	"pull", "push",		 "sight",
+	"speed",  "saber_defense", "saber_offense", "saber_throw", "drain", "grip", "lightning", "rage" };
+
+static void CaptureSelectionStats( idPlayer &player ) {
+	// set_mission_stats_cvars runs once at the exit. A projectile already
+	// in flight can score after the debrief opens, but not change its totals.
+	idDict			 &state		 = player.spawnArgs;
+	const char *const counters[] = { "enemiesKilled", "saberThrownCnt", "saberBlocksCnt",
+									 "legAttacksCnt", "armAttacksCnt",	"torsoAttacksCnt" };
+	for ( const char *counter : counters ) {
+		state.SetInt( va( "selection_stat_%s", counter ), state.GetInt( counter ) );
+	}
+	for ( const char *power : summaryPowers ) {
+		const idStr key = idStr( "forceUsed_" ) + power;
+		state.SetInt( idStr( "selection_stat_" ) + key, state.GetInt( key ) );
+	}
+	state.SetInt( "selection_stat_total", gameLocal.world->spawnArgs.GetInt( "newTotalSecrets" ) );
+	state.SetInt( "selection_stat_found", player.inventory.secretAreasDiscovered );
+}
+
 void SummaryPage( idPlayer &player, int page ) {
 	idDict	   &state	= player.spawnArgs;
 	const int	story	= state.GetInt( "selection_story" );
@@ -824,8 +845,10 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 	ui_campaignMenu.SetBool( true );
 	state.SetBool( "selection_silent", ( exit.GetInt( "spawnflags" ) & 2 ) != 0 );
 	if ( !menu.Icmp( "+ingameGotoTier" ) ) {
+		CaptureSelectionStats( player );
 		SummaryPage( player, STORY );
 	} else if ( !menu.Icmp( "+ingameMissionSelect" ) ) {
+		CaptureSelectionStats( player );
 		SummaryPage( player, VICTORY );
 	} else {
 		SetPage( state, direct ? WEAPONS : MISSIONS );
@@ -850,6 +873,7 @@ void jkxCampaign::ContinueSaber( idPlayer &player ) {
 	state.Set( "selection_head", state.GetString( "storyhead" ) );
 	state.SetBool( "selection_pressed", true );
 	ui_campaignMenu.SetBool( true );
+	CaptureSelectionStats( player );
 	SummaryPage( player, STORY );
 }
 
@@ -1555,8 +1579,11 @@ struct selectionView_t {
 	}
 
 	void Statistic( const char *label, const char *key, int x, int y, int width ) {
+		// Saves made on this page before snapshots use the original counters.
+		const idStr frozen	= idStr( "selection_stat_" ) + key;
+		const int	value	= state.GetInt( frozen, state.GetString( key, "0" ) );
 		const idStr heading = Localized( layout, va( "summary_label_%s", label ) );
-		Label( idVec4( x, y, width, 19 ), va( "%s  %d", heading.c_str( ), state.GetInt( key ) ), menuBlue, 0.74f );
+		Label( idVec4( x, y, width, 19 ), va( "%s  %d", heading.c_str( ), value ), menuBlue, 0.74f );
 	}
 
 	void Statistics( const idPlayer &player ) {
@@ -1564,14 +1591,16 @@ struct selectionView_t {
 			   1 );
 		Statistic( "ENEMIESKILLED", "enemiesKilled", 0, 52, 320 );
 		// A zero authored total hides this line, even if a target fired.
-		const int total = gameLocal.world->spawnArgs.GetInt( "newTotalSecrets" );
+		const int total =
+			state.GetInt( "selection_stat_total", gameLocal.world->spawnArgs.GetString( "newTotalSecrets", "0" ) );
+		const int found = state.FindKey( "selection_stat_found" ) ? state.GetInt( "selection_stat_found" )
+																  : player.inventory.secretAreasDiscovered;
 		if ( total ) {
 			const idStr title = Localized( layout, "summary_label_SECRETAREAS" );
 			const char *of	  = layout.FindKey( "summary_label_SECRETAREAS_OF" )
 									? Localized( layout, "summary_label_SECRETAREAS_OF" )
 									: "/";
-			Label( idVec4( 320, 52, 320, 19 ),
-				   va( "%s  %d %s %d", title.c_str( ), player.inventory.secretAreasDiscovered, of, total ), menuBlue );
+			Label( idVec4( 320, 52, 320, 19 ), va( "%s  %d %s %d", title.c_str( ), found, of, total ), menuBlue );
 		}
 		Label( layout.GetVec4( "summary_saberuse" ), Localized( layout, "summary_label_LIGHTSABERUSE" ), menuBlue );
 		Statistic( "THROWN", "saberThrownCnt", 20, 115, 200 );
@@ -1583,11 +1612,9 @@ struct selectionView_t {
 		const char *labels[] = { "ABSORB",		"HEAL",		   "MINDTRICK",		  "PROTECTION", "FORCE_JUMP", "PULL",
 								 "PUSH",		"FORCE_SENSE", "SPEED",			  "DEFENSE",	"OFFENSE",	  "THROW",
 								 "FORCE_DRAIN", "FORCE_GRIP",  "FORCE_LIGHTNING", "RAGE" };
-		const char *keys[]	 = { "absorb", "heal",	"mindtrick", "protect",		  "jump",		   "pull",
-								 "push",   "sight", "speed",	 "saber_defense", "saber_offense", "saber_throw",
-								 "drain",  "grip",	"lightning", "rage" };
 		for ( int i = 0; i < 16; ++i ) {
-			Statistic( labels[ i ], va( "forceUsed_%s", keys[ i ] ), 10 + 155 * ( i / 4 ), 195 + 20 * ( i % 4 ), 153 );
+			Statistic( labels[ i ], va( "forceUsed_%s", summaryPowers[ i ] ), 10 + 155 * ( i / 4 ),
+					   195 + 20 * ( i % 4 ), 153 );
 		}
 	}
 

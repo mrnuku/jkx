@@ -1,6 +1,10 @@
 #pragma once
 
 namespace jkx {
+constexpr bool PlayClosingMovie( bool academy, bool requested ) {
+	return !academy && !requested;
+}
+
 constexpr float CreditAlpha( int elapsed ) {
 	return elapsed <= 0 || elapsed >= 4000 ? 0.f
 		   : elapsed < 1000				   ? elapsed / 1000.f
