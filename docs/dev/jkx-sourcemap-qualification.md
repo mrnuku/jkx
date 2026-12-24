@@ -529,3 +529,16 @@ Muted Vulkan 720p runs used isolated profiles on the secondary display with the 
 - `jkx_npc_replication.py --scenario infantry` confirmed FFA2 stormtrooper, commander and officer poses on two clients and matched all three late-join identities.
 
 Still pending direct live checks of burn contacts and clipping, friendly pain orders, captured retirement, scripted camera interruption, speeder landing, Siege wave suicide and the converted Siege icon override. These runs establish regression evidence only for the paths above.
+
+## X5 dialogue and voice routing
+
+X5.1 reviewed 20 outcomes across 11 responsibilities. Source coverage advanced by 18 (JK2SP 3, JK2MP 2, JK3SP 4, JK3MP 9). This includes existing decisions confirmed by caller review. Academy campaign Jawa flight still lacks the source sample. Academy arena probe patrol needs its actual actor and flight controller. See the [NPC checks](jkx-npc-source-inventory.md#x5-dialogue-and-voice-routing).
+
+LLVM 23.1.7 Release and fresh resolver diagnostics passed. The staged game DLL matched the linked module at SHA-256 `B945F828851BF2CDF86C06117655DC26AB289BA8DC1711AE8683A242F4243239`. Native combat policy, saber sweep, archive materials, Raven text and BSP fixtures passed. Regenerated the Academy arena cast and Outcast voice banks. All nine specialist tests passed after reading model declarations through nested footstep blocks. MP sound declarations and staged Yavin captions passed.
+
+Muted Vulkan at 1280×720 on the secondary display with isolated profiles:
+
+- `jkx_npc_replication.py --scenario mission` ran the Academy arena script on the dedicated server only. Both clients received the literal single prefix, expanded embedded token, localized target and ready marker in order. Each received the positional voice once at (312, −1080, 232) despite moving the owner to x=400. Both entered FFA2 without replay. This checks delivery and localization in English. It does not establish audible mixing.
+- Outcast Pit via `duelist_spawn_runtime.py` played Tavion's victory3 at 5264 ms for 2507 ms. Resistance initially sampled 82 energy after regeneration. Holding the fixture regeneration deadline beyond observation preserved the exact 80-energy assertion. Reborn selected gloat (3291 ms) and Tavion confuse (2742 ms) only after protection lifted. Both left owner and effect deadline at zero.
+
+Pending grouped checks include Academy SP script playback, Outcast arena tracking, listen-server echo, off-PVS suppression, other client languages, scripted voice replacement and mid-victory restore. Both Academy arena peers need the updated game module.

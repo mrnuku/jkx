@@ -1580,6 +1580,8 @@ void prepareFacingThrowTarget() {
 void prepareMindCast() {
     $player1.setKey("force_mindtrick_level", "3");
     $player1.setKey("forcePower", "100");
+    // Measure the cast debit without a regeneration tick during the observation window.
+    $player1.setKey("force_regen_at", "999999");
     $mind_target.setKey("voice_next", "0");
 }
 void protectMindTarget() {
