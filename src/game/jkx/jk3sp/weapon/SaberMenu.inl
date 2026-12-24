@@ -1,11 +1,26 @@
 // ui/saber.menu edits a draft. Keep campaign style rewards out of the arena userinfo path.
 #include "SaberMenu.h"
+#include "SaberReward.h"
+#include "../script/Campaign.h"
 #include "../../sp/hud/MenuFocus.h"
 static jkx::campaignSaberMenu_t campaignDraft;
 static bool						editingCampaignSabers;
 
 const jkx::campaignSaberMenu_t *jkx::CampaignSaberMenu( ) {
 	return editingCampaignSabers ? &campaignDraft : NULL;
+}
+
+void jkx::OpenSaberRewardJK3SP( idPlayer &player, int story ) {
+	if ( !usercmdGen || ( story != 7 && story != 13 ) || ( editingCampaignSabers && campaignDraft.story == story ) ) {
+		return;
+	}
+	if ( CurrentForceMenuMP( ) ) {
+		CloseForceMenuMP( );
+	}
+	campaignDraft.Open( player, story == 7 ? 1 : 2 );
+	editingCampaignSabers = true;
+	ui_forceMenu.SetBool( true );
+	usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
 }
 
 static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
@@ -30,6 +45,7 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
 		return;
 	}
+	const bool styleOnly = campaignDraft.story == 7;
 	const bool motion	 = !idStr::Icmp( action, "move" );
 	const bool wheelDown = !idStr::Icmp( action, "wheeldown" );
 	const bool wheel	 = wheelDown || !idStr::Icmp( action, "wheelup" );
@@ -41,8 +57,10 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			campaignDraft.pointerY = idMath::ClampInt( 0, 479, campaignDraft.pointerY + atoi( args.Argv( 3 ) ) );
 			campaignDraft.pointer  = true;
 		}
-		const int row = jkx::SaberFocusJK3( campaignDraft.pointerX, campaignDraft.pointerY, campaignDraft.upgrade,
-											campaignDraft.type, campaignDraft.alternate );
+		const int row = styleOnly
+							? jkx::StyleFocusJK3SP( campaignDraft.pointerX, campaignDraft.pointerY )
+							: jkx::SaberFocusJK3( campaignDraft.pointerX, campaignDraft.pointerY, campaignDraft.upgrade,
+												  campaignDraft.type, campaignDraft.alternate );
 		if ( !campaignDraft.pointer ) {
 			return;
 		}
@@ -60,6 +78,12 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	} else {
 		campaignDraft.pointer = false;
 	}
+	if ( styleOnly &&
+		 ( !idStr::Icmp( action, "tab" ) || !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) ) ) {
+		campaignDraft.row	 = campaignDraft.row == 5 ? 6 : 5;
+		campaignDraft.option = 0;
+		return;
+	}
 	if ( !idStr::Icmp( action, "tab" ) ) {
 		campaignDraft.option = jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade,
 												 campaignDraft.type, campaignDraft.alternate );
@@ -72,7 +96,21 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	// saber.menu onESC updates the cvars before closing. Explicit cancel and
 	// map shutdown still discard the draft.
 	const bool escape = !idStr::Icmp( action, "escape" );
-	const bool apply  = escape || !idStr::Icmp( action, "commit" ) || ( enter && campaignDraft.row == 6 );
+	if ( campaignDraft.story && ( escape || args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ) ) {
+		// closesabermenu only navigates back during character creation.
+		// Reward choices remain mandatory and Escape never learns a style.
+		if ( escape ) {
+			if ( !styleOnly ) {
+				campaignDraft.SavePreferences( );
+			}
+			const idSoundShader *sound = declManager->FindSound( "sound/jk3/interface/esc", false );
+			if ( sound ) {
+				player.StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
+			}
+		}
+		return;
+	}
+	const bool apply = escape || !idStr::Icmp( action, "commit" ) || ( enter && campaignDraft.row == 6 );
 	if ( apply || args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ) {
 		if ( apply && !campaignDraft.Apply( player ) ) {
 			campaignDraft.rejected = true;
@@ -88,7 +126,11 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 				player.StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
 			}
 		}
+		const bool reward = campaignDraft.story != 0;
 		jkx::CloseForceMenuMP( );
+		if ( reward ) {
+			jkxCampaign::ContinueSaber( player );
+		}
 	} else if ( !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "up" ) ) {
 		const int step = !idStr::Icmp( action, "down" ) ? 1 : 6;
 		int		 &row  = campaignDraft.row;
@@ -107,9 +149,13 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			step = campaignDraft.option - campaignDraft.color[ row - 3 ];
 		}
 		campaignDraft.Cycle( step );
+		if ( campaignDraft.story ) {
+			campaignDraft.SaveChoices( player );
+		}
 		campaignDraft.option = !row ? campaignDraft.type : row == 3 || row == 4 ? campaignDraft.color[ row - 3 ] : 0;
 		const char *cue = !campaignDraft.row ? "choose_saber" : campaignDraft.row <= 2 ? "choose_hilt" : "choose_blade";
-		player.StartSoundShader( declManager->FindSound( va( "jk3/saber_menu/%s", cue ) ), SND_CHANNEL_ITEM, 0, false,
-								 NULL );
+		player.StartSoundShader(
+			declManager->FindSound( styleOnly ? "sound/jk3/interface/button1" : va( "jk3/saber_menu/%s", cue ) ),
+			SND_CHANNEL_ITEM, 0, false, NULL );
 	}
 }

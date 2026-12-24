@@ -9,26 +9,50 @@ struct forceMenu_t {
 	enum row_t {
 		Rank = forceLoadout_t::Count,
 		Side,
+		Preset,
 		Commit,
 		Cancel,
 		Rows
 	};
 
 	forceLoadout_t powers;
-	int			   rank		 = 7;
-	int			   maxRank	 = 7;
-	int			   selected	 = forceLoadout_t::Levitation;
-	int			   disabled	 = 0;
-	int			   teamForce = 0;
-	bool		   teams	 = false;
-	bool		   academy	 = false;
-	bool		   freeSaber = false;
-	bool		   pointer	 = false;
-	int			   mouseX	 = 320;
-	int			   mouseY	 = 240;
+	forceLoadout_t custom;
+	int			   preset	   = 0;
+	int			   presetCount = 0;
+	int			   rank		   = 7;
+	int			   maxRank	   = 7;
+	int			   selected	   = forceLoadout_t::Levitation;
+	int			   disabled	   = 0;
+	int			   teamForce   = 0;
+	bool		   teams	   = false;
+	bool		   academy	   = false;
+	bool		   freeSaber   = false;
+	bool		   pointer	   = false;
+	int			   mouseX	   = 320;
+	int			   mouseY	   = 240;
 
 	constexpr bool CanChangeSide( ) const {
 		return !teamForce;
+	}
+
+	constexpr int NextPreset( int direction ) const {
+		return ( preset + ( direction < 0 ? presetCount : 1 ) ) % ( presetCount + 1 );
+	}
+
+	constexpr void SelectPreset( int index, const char *request ) {
+		if ( !index ) {
+			if ( preset ) {
+				powers = custom;
+			}
+		} else {
+			// Only leaving Custom captures the draft. Browsing a second file
+			// must not discard the player's original allocation.
+			if ( !preset ) {
+				custom = powers;
+			}
+			powers = LegalizedForcePowers( request, rank, freeSaber, teamForce, teams, disabled, academy );
+		}
+		preset = index;
 	}
 
 	constexpr bool Fixed( int power ) const {
@@ -72,6 +96,9 @@ struct forceMenu_t {
 	constexpr bool Focusable( int row ) const {
 		// Rank belongs to the server. Disabled, hidden and opposing-alignment
 		// rows cannot receive focus. An unaffordable rank can still be inspected.
+		if ( row == Preset ) {
+			return presetCount > 0;
+		}
 		if ( row == Commit || row == Cancel || row == Side ) {
 			return row != Side || CanChangeSide( );
 		}
@@ -94,7 +121,13 @@ struct forceMenu_t {
 		if ( mouseY >= 409 && mouseY < 439 ) {
 			return x >= -213 && x < -9 ? Commit : x >= 9 && x < 213 ? Cancel : -1;
 		}
-		if ( mouseY >= 370 && mouseY < 398 && x >= -140 && x < 140 ) {
+		if ( mouseY >= 375 && mouseY < 403 && presetCount ) {
+			if ( x >= 4 && x < 266 ) {
+				return Preset;
+			}
+			return x >= -266 && x < -4 && CanChangeSide( ) ? Side : -1;
+		}
+		if ( !presetCount && mouseY >= 370 && mouseY < 398 && x >= -140 && x < 140 ) {
 			return CanChangeSide( ) ? Side : -1;
 		}
 		const int	column = x >= 4 ? 1 : 0;
@@ -110,13 +143,18 @@ struct forceMenu_t {
 	constexpr void Adjust( int delta ) {
 		using fp = forceLoadout_t;
 		if ( selected == Side && CanChangeSide( ) ) {
-			powers.side = 3 - powers.side;
+			// UI_ForceSide_HandleKey selects feeder row zero before
+			// changing sides. Carry the custom neutral powers across.
+			const int side = 3 - powers.side;
+			SelectPreset( 0, nullptr );
+			powers.side = side;
 			for ( int i = 0; i < fp::Count; ++i ) {
 				if ( forcePowerSide[ i ] && forcePowerSide[ i ] != powers.side ) {
 					powers.level[ i ] = 0;
 				}
 			}
 		} else if ( CanAdjust( selected, delta ) ) {
+			preset = 0;
 			powers.level[ selected ] += delta < 0 ? -1 : 1;
 			if ( selected == fp::SaberOffense ) {
 				if ( !powers.level[ fp::SaberOffense ] ) {
@@ -142,5 +180,6 @@ struct forceMenu_t {
 };
 
 const forceMenu_t *CurrentForceMenuMP( );
+const char *ForcePresetNameMP( );
 void CloseForceMenuMP( );
 } // namespace jkx

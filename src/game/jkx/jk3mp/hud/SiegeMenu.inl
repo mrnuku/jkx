@@ -116,7 +116,11 @@ static void SelectSiegeSideJK3MP( const idDict &map, int side ) {
 	siegePageSide  = side;
 	siegeGoalSide  = side;
 	siegePageGoal  = 1;
-	const int slot = jkx::FindSiegeClassJK3MP( map, side, cvarSystem->GetCVarString( "siegeclass" ) );
+	const idPlayer *player = gameLocal.GetLocalPlayer( );
+	const char	   *choice = player && !player->spectating && player->spawnArgs.GetInt( "siege_class_side" ) == side
+								 ? player->spawnArgs.GetString( "siege_class" )
+								 : cvarSystem->GetCVarString( "siegeclass" );
+	const int		slot   = jkx::FindSiegeClassJK3MP( map, side, choice );
 	for ( int i = 0; i < 6; ++i ) {
 		siegePageClass = i;
 		siegePageSlot  = SiegeMenuSlotJK3MP( map, side, i, 0 );
@@ -231,6 +235,14 @@ static void SiegeInputJK3MP( int key, bool control ) {
 			 !name.Icmp( menu->GetString( va( "team%d_class%d_name", siegePageSide, siegePageSlot ) ) ) ) {
 			ArenaMenuSoundMP( "button1" );
 			CloseVoiceJK3MP( );
+			// setsiegeclassandteam leaves the current life alone when the
+			// selection matches, even after a server-assigned class change.
+			const idPlayer *player = gameLocal.GetLocalPlayer( );
+			if ( player && jkx::CurrentSiegeChoiceJK3MP(
+							   player->spectating, player->spawnArgs.GetInt( "siege_class_side" ),
+							   player->spawnArgs.GetInt( "siege_class_slot" ), siegePageSide, siegePageSlot ) ) {
+				return;
+			}
 			// A repeated class choice carries no changed class key. Submit the
 			// team and play request too, for ordinary server-side admission.
 			const int side = siegePageSide == 1 ? TEAM_MARINE : TEAM_STROGG;
@@ -406,8 +418,9 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 			idPlayer *player = gameLocal.GetClientByNum( client );
 			if ( player && !player->wantSpectate &&
 				 player->team == ( siegePageSide == 1 ? TEAM_MARINE : TEAM_STROGG ) && player->GetUserInfo( ) ) {
-				const int chosen =
-					jkx::FindSiegeClassJK3MP( map, siegePageSide, player->GetUserInfo( )->GetString( "siegeclass" ) );
+				const char *choice =
+					player->spawnArgs.GetString( "siege_class", player->GetUserInfo( )->GetString( "siegeclass" ) );
+				const int chosen = jkx::FindSiegeClassJK3MP( map, siegePageSide, choice );
 				if ( chosen && map.GetInt( va( "siege%d_class%d_playerClass", siegePageSide, chosen ) ) ==
 								   jkx::SiegeButtonClassJK3MP( i ) ) {
 					++count;

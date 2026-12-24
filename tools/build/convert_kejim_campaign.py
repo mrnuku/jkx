@@ -604,7 +604,7 @@ def export_jedi_sounds(run, game: Path, retail: Path | None) -> list[Path]:
     return samples
 
 
-def collect_campaign_batch(game, run, label, command, completion):
+def collect_campaign_batch(game, run, label, command, completion, *, publish_directly=False):
     """Promote only a completed native batch to the existing converter profile."""
     batch = game / "q3campaign"
     if batch.resolve() != batch or (batch.exists() and any(p.is_file() or p.is_symlink() for p in batch.rglob("*"))):
@@ -619,8 +619,10 @@ def collect_campaign_batch(game, run, label, command, completion):
         if not (batch / key).resolve().is_relative_to(batch) or (game / key).resolve() != game / key:
             raise ValueError(key)
         require_file(batch / key)
-        if (game / key).exists():
+        if not publish_directly and (game / key).exists():
             raise FileExistsError(game / key)
+    if publish_directly:
+        return keys
     for key in keys:
         (game / key).parent.mkdir(parents=True, exist_ok=True)
         (batch / key).rename(game / key)

@@ -472,11 +472,12 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	const char overflow[]  = "name A Classes { class1 Demo class17 Scout }";
 	siegeClass_t		 entry;
 	idList<siegeClass_t> classes;
-	const char			 duel[] = "ClassInfo { name Duel weapons WP_SABER saber1 single_5 saber2 single_5 sabercolor 0 "
-								  "class_shader \"gfx/mp/c_icon_jedi_general\" class_shader ignored "
-								  "saber2color 5 saberstyle SS_DUAL saberstyle SS_FAST|SS_MEDIUM }";
+	const char duel[] = "ClassInfo { name Duel weapons WP_SABER saber1 single_5 saber2 single_5 sabercolor 0 "
+						"model Jedi_HM skin Siege class_shader \"gfx/mp/c_icon_jedi_general\" class_shader ignored "
+						"saber2color 5 saberstyle SS_DUAL saberstyle SS_FAST|SS_MEDIUM }";
 	Check( ReadSiegeClass( duel, sizeof( duel ) - 1, entry ) && entry.playerClass == 3 && entry.saber1 == "single_5" &&
-			   entry.saber2 == "single_5" && entry.saberColor == 0 && entry.saber2Color == 5 && entry.saberStance == 64,
+			   entry.forcedModel == "jedi_hm" && entry.forcedSkin == "siege" && entry.saber2 == "single_5" &&
+			   entry.saberColor == 0 && entry.saber2Color == 5 && entry.saberStance == 64,
 		   "Siege saber loadout lost a hilt, explicit red or first authored stance" );
 	Check( ReadSiegeClass( all, sizeof( all ) - 1, entry ) && entry.playerClass == 0 &&
 			   !strcmp( entry.forcePowers, "333333333333333333" ),

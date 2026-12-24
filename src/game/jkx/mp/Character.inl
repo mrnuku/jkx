@@ -1,6 +1,7 @@
 // ClientUserinfoChanged and SetupGameGhoul2Model. Network userinfo
 // names a retail model, never a declaration or file supplied by the client.
 #include "../gamesys/Character.h"
+#include "Character.h"
 #include "ai/Bot.h"
 #include "../jk3mp/Siege.h"
 
@@ -242,7 +243,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	requestedModelTeam	  = team;
 	forcedModelRequest	  = forcedRequest;
 	const bool	forced	  = !forcedModelRequest.IsEmpty( );
-	const bool	useRoster = rosterBot && !forced;
+	const bool	siege	  = academy && jkx::SiegeJK3MP( );
 	const char *key		  = !academy && gameLocal.IsTeamGame( ) ? "team_model" : "model";
 	idStr		request	  = forced ? forcedModelRequest.c_str( ) : info ? info->GetString( key, "kyle" ) : "kyle";
 	// Academy keeps the subject's team skin when substituting a family.
@@ -257,10 +258,23 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 			request += suffix;
 		}
 	}
-	// ClientUserinfoChanged reads a separate team model only in Outcast.
+	// CG_NewClientInfo applies the approved class after cg_forceModel.
+	// The requested class in userinfo may still be waiting for respawn.
+	const char *classModel = spawnArgs.GetString( "siege_model" );
+	const char *classSkin  = spawnArgs.GetString( "siege_skin" );
+	const bool	classBody  = siege && !spectating && ( *classModel || *classSkin );
+	if ( classBody ) {
+		const int	slash  = request.Find( '/' );
+		const idStr family = *classModel ? idStr( classModel ) : slash < 0 ? request : request.Left( slash );
+		const idStr suffix = *classSkin ? classSkin : slash < 0 ? "default" : request.c_str( ) + slash + 1;
+		request			   = family + "/" + suffix;
+		request.ToLower( );
+	}
+	const bool	useRoster = rosterBot && !forced && !classBody;
 	const char *teamSkin = NULL;
 	// CG_RegisterClientModelname and BG_ValidateSkinForTeam override the requested skin.
-	if ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF ) {
+	if ( jkx::TeamAppearanceMP( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF, academy, siege,
+								gameLocal.serverInfo.GetBool( "g_jediVmerc" ) ) ) {
 		if ( team == TEAM_MARINE ) {
 			teamSkin = "red";
 		} else if ( team == TEAM_STROGG ) {
@@ -277,8 +291,8 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	idStr	   voiceName;
 	idStr	   skinName;
 	idVec3	   tint( 1, 1, 1 );
-	if ( useRoster || !academy || !info ||
-		 !PlayerAppearanceJK3MP( *info, request, teamSkin, name, voiceName, skinName, tint ) ) {
+	if ( useRoster || !academy ||
+		 !PlayerAppearanceJK3MP( info ? *info : spawnArgs, request, teamSkin, name, voiceName, skinName, tint ) ) {
 		const char *skin = NULL;
 		const idStr body = useRoster ? idStr( identity ) : PlayerBodyMP( request, skin );
 		// An entityDef parse itself precaches its model and would defeat postponement.
@@ -299,6 +313,17 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 			name += "_model";
 		}
 		voiceName = "voice_" + body;
+	}
+	if ( classBody ) {
+		// Class-only meshes retain the resolved family's voice, including
+		// the fixed Siege versions of normally modular Jedi.
+		const idDict *classes = gameLocal.FindEntityDefDict( "jk3mp_siege_appearances", false );
+		const char	 *mesh	  = classes ? classes->GetString( request ) : "";
+		if ( *mesh ) {
+			name = mesh;
+			skinName.Clear( );
+			tint.Set( 1, 1, 1 );
+		}
 	}
 	if ( canDefer && ( name.IsEmpty( ) || !ResidentModelMP( name, skinName ) ) ) {
 		deferredModel = true;
@@ -323,7 +348,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	const idDict *voice = !skinName.IsEmpty( ) && !parts ? NULL : gameLocal.FindEntityDefDict( voiceName, false );
 	// Compare the saved appearance. Cloak and powerups can override the
 	// current render skin without changing the player's selection.
-	const bool manageSkin = academy && ( !rosterBot || forced || wasForced );
+	const bool manageSkin = academy && ( !rosterBot || forced || wasForced || siege );
 	const bool sameSkin =
 		!manageSkin || ( !idStr::Icmp( spawnArgs.GetString( "skin" ), parts ? parts->GetName( ) : "" ) &&
 						 spawnArgs.GetVector( "char_color", "255 255 255" ).Compare( tint * 255.0f, 0.001f ) );

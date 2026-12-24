@@ -1551,3 +1551,7 @@ The first Raven probe lost the followed camera at restart. Q4 initially re-enter
 | `--foundations jk3/ffa2` | 1663 | Followed 0 before and after restart, jumped to free view, rejoined independently |
 
 Both runs of `tools/tests/jkx_mp_prediction.py` rejected a wrong-case password before identity assignment, retained distinct full-length names and displayed both score rows. Logs are local under `.tmp/jkx/foundations/<arena>/0-0-0/`. Cross-map target loading order, bot replacement and live Siege waiting remain outside this two-client check.
+
+### H24 configuration handoff
+
+The Siege class slot selects forced appearance as well as equipment. A live matching class request does not rejoin the team. Spectator admission remains separate. Check a forced skin on both a local and remote occupant after a class change. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.

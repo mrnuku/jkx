@@ -12,6 +12,8 @@ struct siegeClass_t {
 	int	  playerClass = 0;
 	int	  weapons = 0;
 	idStr name;
+	idStr forcedModel;
+	idStr forcedSkin;
 	idStr saber1;
 	idStr saber2;
 	int	  saberColor		= -1;

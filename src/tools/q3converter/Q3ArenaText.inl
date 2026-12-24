@@ -259,8 +259,11 @@ static void ExportArenaText( const char *base ) {
 		return;
 	}
 	defs += "}\n";
+	idStr templates;
 	if ( ( !outputNamespace.academy || VoiceMenuJK3MP( assets, defs, materials ) ) &&
 		 ArenaTeamImagesMP( assets, title, materials, defs ) && ArenaAnnouncements( assets, title ) &&
+		 ArenaMenuBoxMP( assets, title, materials ) && BuildForceTemplates( assets, title + "mp", templates ) &&
+		 WriteAsset( "def/" + title + "mp_forcecfg.def", templates.c_str( ), templates.Length( ) ) &&
 		 WriteAsset( "def/" + title + "mp_hud_text.def", defs.c_str( ), defs.Length( ) ) &&
 		 WriteAsset( "materials/" + title + "/hud_text.mtr", materials.c_str( ), materials.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported %s arena text\n", title.c_str( ) );

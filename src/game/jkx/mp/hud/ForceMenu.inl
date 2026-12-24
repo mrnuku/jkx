@@ -100,16 +100,25 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		}
 	}
 	const bool side = menu->selected == jkx::forceMenu_t::Side;
+	const float sideX = menu->presetCount ? 320 - 135 * unit : 320;
+	const float sideY = menu->presetCount ? 389 : 384;
 	if ( side ) {
-		ForcePanelMP( 320 - 140 * unit, 370, 280 * unit, 28, focus );
+		ForcePanelMP( sideX - 131 * unit, sideY - 14, 262 * unit, 28, focus );
 	}
 	const idStr label	  = ForceLabelMP( academy, 19 );
 	const idStr alignment = ForceLabelMP( academy, menu->powers.side == 1 ? 23 : 24 );
-	Text( va( side && menu->CanChangeSide( ) ? "%s < %s >" : "%s %s", label.c_str( ), alignment.c_str( ) ), 320, 384,
-		  264 * unit,
+	Text( va( side && menu->CanChangeSide( ) ? "%s < %s >" : "%s %s", label.c_str( ), alignment.c_str( ) ), sideX,
+		  sideY, 258 * unit,
 		  side					   ? gold
 		  : menu->CanChangeSide( ) ? blue
 								   : muted );
+	if ( menu->presetCount ) {
+		const bool selected = menu->selected == jkx::forceMenu_t::Preset;
+		if ( selected ) {
+			ForcePanelMP( 320 + 4 * unit, 375, 262 * unit, 28, focus );
+		}
+		Text( va( "< %s >", jkx::ForcePresetNameMP( ) ), 320 + 135 * unit, 389, 258 * unit, selected ? gold : blue );
+	}
 	for ( int i = 0; i < 2; ++i ) {
 		const bool	selected = menu->selected == jkx::forceMenu_t::Commit + i;
 		const float x		 = 320 + ( i ? 111 : -111 ) * unit;

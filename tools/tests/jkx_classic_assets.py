@@ -18,6 +18,7 @@ def check_languages(game):
         source = (game / f"def/{stem}.def").read_text(encoding="utf8")
         expected.update(re.findall(r'"(#str_\d+)"', source))
     expected.update(f"#str_981{i}" for i in (*range(193, 199), *range(200, 208)))
+    expected.update(f"#str_{first + i}" for first in (981209, 91200554, 90000565, 91205138) for i in range(5))
     for icon in ("bacta", "zoom", "sentrygun"):
         if not (game / f"textures/jk2/classic/i_icon_{icon}.tga").is_file():
             raise ValueError(f"Missing Outcast holdable {icon}")

@@ -5214,3 +5214,7 @@ The Master doubles held damage above five in Outcast and above one in Academy. A
 Desann and Weequay on Duel8 exposed a fatal WriteDecl for the implicit sound/jk3/sab_audio_2. The native saber export now declares each extensionless sound key against its existing WAV, matching the SP default. This changes neither the saber controller nor the wire format. Regenerate sound/jk3_sabers.sndshd alongside the hilt definitions. The catalog fixture checked 29 unique sound jobs against the generated declarations and installed samples.
 
 The Vulkan observer and dedicated server both loaded the shutdown cue on demand. The observer stayed connected through a forced slot-zero death after joining. The cue appeared before the kill marker, so this checks sound resolution and death independently. Reproduce with jkx_mp_bots.py --academy --duel --observe --duel-death --names Desann Weequay --seconds 25.
+
+### H24 configuration handoff
+
+Arena team blade colors now honor the Academy Jedi versus Mercenary exemption. Campaign style-only rewards remain separate from hilt replacement. Check the first equipped blade after confirmation and the forced class restrictions after respawn. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.
