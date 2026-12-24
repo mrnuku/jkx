@@ -87,7 +87,16 @@ def check_text(batch, title):
             if len(glyphs[str(letter)].split()) != 9:
                 raise ValueError(f"Invalid metrics for {font} glyph {letter}")
     entries = dict(re.findall(r'"(\w+)" "(#str_\d+)"', defs))
-    expected = {key for name, key in entries.items() if not name.startswith("siege_")}
+    if title == "jk3":
+        labels = {entries[f"label{i}"] for i in range(42)}
+        commands = dict(re.findall(r'"command(\d+)" "([a-z_]+)"', defs))
+        if len(set(commands.values())) != 28 or commands.get("9") != "att_primary" or commands.get("41") != "tac_split":
+            raise ValueError("Check Academy voice-chat button bindings")
+        for language in ("english", "french", "german", "spanish"):
+            data = (batch / f"strings/{language}_jk3mp_voice.lang").read_bytes()
+            if sorted(key.decode() for key in re.findall(rb'"(#str_\d+)"', data)) != sorted(labels):
+                raise ValueError(f"Check {language} Academy voice menu")
+    expected = {key for name, key in entries.items() if not name.startswith(("siege_", "label"))}
     if len(expected) != (192 if title == "jk2" else 234):
         raise ValueError(f"Check {title} server catalog")
     for language in ("english", "french", "german", "spanish"):

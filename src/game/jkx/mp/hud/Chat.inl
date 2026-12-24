@@ -1,0 +1,154 @@
+#include "Chat.h"
+
+static idCVar cg_teamChatsOnly( "cg_teamChatsOnly", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+								"Receive only team chat in the classic arena HUD" );
+static idCVar cg_chatBox( "cg_chatBox", "10000", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+						  "Academy chat duration in milliseconds" );
+static idCVar cg_chatBoxHeight( "cg_chatBoxHeight", "350", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+								"Academy chat bottom edge" );
+
+bool jkxClassicMatchHud::AcceptChatMP( bool team ) {
+	return jkx::AcceptChatMP( cg_teamChatsOnly.GetBool( ), team );
+}
+
+// Keep Academy's five timed messages in the existing client history. A
+// wrapped message still occupies one slot and retains its original lifetime.
+void jkxClassicMatchHud::StoreChatJK3MP( idDict &line ) {
+	const int duration = cg_chatBox.GetInteger( );
+	if ( duration <= 0 ) {
+		return;
+	}
+	idStr text = line.GetString( "name" );
+	text.StripLeadingOnce( "^0" );
+	text.Replace( "^0", "^7" );
+	text += line.GetInt( "kind" ) == 1 ? "^7: ^5" : "^7: ^2";
+	text += line.GetString( "text" );
+	const idMaterial  *material = NULL;
+	const arenaFont_t *font		= HudFontMP( true, material );
+	const char		  *base		= text.c_str( );
+	const char		  *end		= base + text.Length( );
+	int				   start	= 0;
+	int				   rows		= 0;
+	idStr			   color;
+	while ( start < text.Length( ) ) {
+		const char *cursor = base + start;
+		int			space  = -1;
+		float		width  = 0;
+		while ( cursor < end && *cursor != '\n' ) {
+			const int escape = idStr::ColorEscapeLength( cursor );
+			if ( escape ) {
+				cursor += escape;
+				continue;
+			}
+			if ( *cursor == ' ' ) {
+				space = int( cursor - base );
+			}
+			const char *next	= cursor;
+			const int	letter	= ArenaLetterMP( next, end );
+			const float advance = font ? font->glyphs[ letter ].advance : 0;
+			width += advance > 0 ? advance * TextScaleMP( .78f ) * 15 / font->point * TextAspectMP( )
+								 : TextWidth( idStr( cursor, 0, int( next - cursor ) ), .78f );
+			if ( width >= 550 && cursor > base + start ) {
+				cursor = base + jkx::ChatBreakJK3MP( start, int( cursor - base ), space );
+				break;
+			}
+			cursor = next;
+		}
+		const idStr part( base, start, int( cursor - base ) );
+		line.Set( va( "jkxChat%d", rows++ ), ( color + part ).c_str( ) );
+		for ( const char *scan = base + start; scan < cursor; ) {
+			const int escape = idStr::ColorEscapeLength( scan );
+			if ( escape ) {
+				color = idStr( scan, 0, escape );
+				scan += escape;
+			} else {
+				scan++;
+			}
+		}
+		start = int( cursor - base ) + ( *cursor == '\n' ? 1 : 0 );
+	}
+	line.SetInt( "jkxChatRows", rows );
+	line.SetInt( "jkxChatUntil", gameLocal.time + Min( duration, idMath::INT_MAX - Max( gameLocal.time, 0 ) ) );
+}
+
+void jkxClassicMatchHud::DrawChatJK3MP( const idList<idDict> &log, bool board ) {
+	if ( !cg_chatBox.GetInteger( ) ) {
+		return;
+	}
+	const idDict *items[ jkx::chatSlotsJK3MP ];
+	int			  count = 0;
+	int			  rows	= 0;
+	int			  slots = 0;
+	for ( int i = log.Num( ) - 1; i >= 0 && slots < jkx::chatSlotsJK3MP; i-- ) {
+		const int until = log[ i ].GetInt( "jkxChatUntil" );
+		if ( !until ) {
+			continue;
+		}
+		slots++;
+		if ( until < gameLocal.time ) {
+			continue;
+		}
+		// Expiration order can change when cg_chatBox changes mid-match.
+		int index = count++;
+		while ( index && items[ index - 1 ]->GetInt( "jkxChatUntil" ) >= until ) {
+			items[ index ] = items[ index - 1 ];
+			index--;
+		}
+		items[ index ] = &log[ i ];
+		rows += log[ i ].GetInt( "jkxChatRows" );
+	}
+	if ( !count ) {
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	float y = jkx::ChatTopJK3MP( board, cg_chatBoxHeight.GetInteger( ), rows );
+	for ( int i = 0; i < count; i++ ) {
+		for ( int j = 0; j < items[ i ]->GetInt( "jkxChatRows" ); j++ ) {
+			Text( items[ i ]->GetString( va( "jkxChat%d", j ) ), 30, y + 6, 550, colorWhite, .78f, false, true, true );
+			y += 13;
+		}
+	}
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+static void DrawVotesMP( idUserInterface &hud, float &stackBottom ) {
+	const bool academy = MatchAcademyMP( );
+	const int  end	   = hud.GetStateInt( "jkx_vote_end" );
+	const int  teamEnd = hud.GetStateInt( "jkx_teamvote_end" );
+	if ( !end && !teamEnd ) {
+		return;
+	}
+	const char *vote = common->GetLocalizedString( "#str_200189" );
+	const char *yes	 = common->GetLocalizedString( "#str_104341" );
+	const char *no	 = common->GetLocalizedString( "#str_104342" );
+	if ( end ) {
+		const int seconds = jkx::VoteSecondsMP( end, gameLocal.time );
+		idStr	  tally =
+			va( "%s: %d %s: %d", yes, hud.GetStateInt( "oq4_vote_yes" ), no, hud.GetStateInt( "oq4_vote_no" ) );
+		if ( !hud.GetStateBool( "oq4_vote_voted" ) ) {
+			tally +=
+				va( " [%s / %s]", hud.GetStateString( "oq4_vote_yes_key" ), hud.GetStateString( "oq4_vote_no_key" ) );
+		}
+		const char *proposal = hud.GetStateString( "jkx_vote" );
+		if ( academy ) {
+			jkxClassicMatchHud::Text( va( "%s %d", vote, seconds ), 590, stackBottom + 7, 126, colorWhite, .93f, true );
+			jkxClassicMatchHud::Text( va( "%s  %s", proposal, tally.c_str( ) ), 4, stackBottom + 7, 450, colorWhite,
+									  .93f, false, true );
+			stackBottom += 14;
+		} else {
+			jkxClassicMatchHud::Text( va( "%s(%d): %s %s", vote, seconds, proposal, tally.c_str( ) ), 4, 58, 632,
+									  colorWhite, 1, false, true );
+			jkxClassicMatchHud::Text( MatchLabelMP( "OR_PRESS_ESC_THEN_CLICK_VOTE", "#str_90000614" ), 4, 76, 632,
+									  colorWhite, 1, false, true );
+		}
+	}
+	if ( teamEnd ) {
+		const char *leader = MatchLabelMP( "LEADER", academy ? "#str_91205197" : "#str_90000624" );
+		jkxClassicMatchHud::Text( va( "%s %s(%d): %s %s^7  %s: %d %s: %d", common->GetLocalizedString( "#str_101991" ),
+									  vote, jkx::VoteSecondsMP( teamEnd, gameLocal.time ), leader,
+									  hud.GetStateString( "jkx_teamvote_name" ), yes,
+									  hud.GetStateInt( "jkx_teamvote_yes" ), no, hud.GetStateInt( "jkx_teamvote_no" ) ),
+								  4, 90, 632, colorWhite, 1, false, true );
+	}
+}

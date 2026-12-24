@@ -1,0 +1,70 @@
+// The Academy menu owns the order and labels. Keep its subset of the
+// voice bank (notably four spotting buttons) separate from the server list.
+static bool VoiceMenuJK3MP( assetSet_t &assets, idStr &defs, idStr &materials ) {
+	const char		*source = "ui/jamp/ingame_voicechat.menu";
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 128 * 1024 ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idLexer lexer( LEXFL_ONLYSTRINGS | LEXFL_NOFATALERRORS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source ) ) {
+		return false;
+	}
+	idToken	  token;
+	idStrList labels;
+	int		  commands = 0;
+	defs += "entityDef jk3/hud/voicechat\n{\n";
+	while ( lexer.ReadToken( &token ) ) {
+		if ( !token.Icmp( "text" ) ) {
+			if ( !lexer.ReadToken( &token ) || !token.StripLeadingOnce( "@MENUS_" ) ) {
+				return false;
+			}
+			labels.Append( token );
+		} else if ( !token.Icmp( "exec" ) ) {
+			if ( !lexer.ReadToken( &token ) || !token.StripLeadingOnce( "voice_cmd " ) || token.IsEmpty( ) ||
+				 strspn( token, "abcdefghijklmnopqrstuvwxyz_" ) != size_t( token.Length( ) ) ) {
+				return false;
+			}
+			defs += va( "\"command%d\" \"%s\"\n", labels.Num( ) - 1, token.c_str( ) );
+			++commands;
+		}
+	}
+	const char *keys[ 42 ];
+	if ( lexer.HadError( ) || labels.Num( ) != 42 || commands != 28 ) {
+		return false;
+	}
+	for ( int i = 0; i < labels.Num( ); ++i ) {
+		keys[ i ] = labels[ i ].c_str( );
+		defs += va( "\"label%d\" \"#str_%d\"\n", i, 91206000 + i );
+	}
+	defs += "}\n";
+	const char *languages[] = { "english", "french", "german", "spanish" };
+	for ( const char *language : languages ) {
+		idStr output = "{\n";
+		if ( !ReadAcademyMenuLabels( assets, language, keys, labels.Num( ), 91206000, output ) ) {
+			common->Warning( "jkxQ3Convert: incomplete voice menu for %s", language );
+			return false;
+		}
+		output += "}\n";
+		if ( !WriteAsset( idStr( "strings/" ) + language + "_jk3mp_voice.lang", output.c_str( ), output.Length( ) ) ) {
+			return false;
+		}
+	}
+	const char *images[] = { "menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg" };
+	idStr		paths[ 3 ];
+	for ( int i = 0; i < 3; ++i ) {
+		const idStr file = idStr( "gfx/" ) + images[ i ];
+		const idStr path = idStr( "textures/jk3/hud/" ) + images[ i ];
+		if ( !assets.Find( file, ref ) || !assets.Read( ref, bytes, 1024 * 1024 ) ||
+			 !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			return false;
+		}
+		paths[ i ] = path;
+	}
+	materials += "jk3/hud/menu_box_ingame\n{\nnoShadows\n{\nblend blend\nmap " + paths[ 0 ] +
+				 "\nclamp\n}\n}\njk3/hud/menu_blendbox\n{\nnoShadows\n{\nblend add\nmap " + paths[ 1 ] +
+				 "\nclamp\n}\n{\nblend gl_dst_color, gl_one\nmap " + paths[ 2 ] + "\nscroll time, 0\n}\n}\n";
+	return true;
+}

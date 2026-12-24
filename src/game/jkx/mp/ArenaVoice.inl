@@ -75,6 +75,8 @@ static int ParseVoiceMP( const idCmdArgs &args ) {
 					return -1;
 				}
 			}
+		} else if ( !idStr::Icmp( cmd, "vtell_attacker" ) ) {
+			route = VOICE_ATTACKER;
 		} else if ( !idStr::Icmp( request, "say_team" ) ) {
 			route = VOICE_TEAM;
 		} else if ( !idStr::Icmp( request, "say" ) ) {
@@ -138,6 +140,12 @@ static void RouteVoiceMP( idPlayer &sender, int index ) {
 	const bool taunt = VoiceRouteMP( index ) == VOICE_TAUNT;
 	if ( taunt ) {
 		index = VoiceTauntJK2MP( sender );
+	} else if ( VoiceRouteMP( index ) == VOICE_ATTACKER ) {
+		const int slot = ArenaAttackerMP( sender );
+		if ( slot < 0 || slot >= MAX_CLIENTS || !gameLocal.mpGame.IsInGame( slot ) ) {
+			return;
+		}
+		index = VoiceIndexMP( VOICE_TELL, index & 63, slot );
 	}
 	const voiceRoute_t route  = VoiceRouteMP( index );
 	const int		   target = VoiceTargetMP( index );

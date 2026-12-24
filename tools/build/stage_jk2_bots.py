@@ -150,6 +150,13 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
     receipt = ROOT / ".tmp/jkx" / f"{title}-arena-text.json"
     installed = runtime / "jkx"
     digits = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
+    cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
+    sounds = {f"sound/{title}/interface/40mom{i:03}.wav" for i in cues}
+    sounds.update((f"sound/{title}/interface/talk.wav", f"sound/{title}_arena.sndshd"))
+    if title == "jk3":
+        digits.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
+        digits.update(f"textures/jk3/hud/{key}" for key in
+                      ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
     previous = {}
     if receipt.exists():
         previous = json.loads(receipt.read_text(encoding="utf-8"))
@@ -158,7 +165,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
             if (not path.is_relative_to(installed) or path.resolve() != path
                     or sha256(path.read_bytes()).hexdigest() != digest):
                 raise ValueError(f"Changed arena HUD file {path}")
-        if digits <= previous.keys():
+        if digits | sounds <= previous.keys():
             return
     game = profile / "jkx"
 
@@ -174,7 +181,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
     required = {f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
                 f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
                 f"strings/english_{title}mp_server.lang"}
-    required.update(digits)
+    required.update(digits | sounds)
     required.update(previous)
     if not required <= set(keys):
         raise ValueError(f"Missing arena HUD outputs {required - set(keys)}")
@@ -182,7 +189,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
         dest = installed / key
         if dest.resolve() != dest or (dest.exists() and key not in previous):
             raise FileExistsError(dest)
-    # Refresh the earlier text-only receipt with the full-size score digits.
+    # Earlier receipts may lack the score digits or the announcer bank.
     # Preserve the old publication if a native output cannot be installed.
     from tempfile import TemporaryDirectory
     with TemporaryDirectory(dir=receipt.parent) as temp:

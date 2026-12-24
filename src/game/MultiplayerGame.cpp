@@ -24,6 +24,7 @@
 #include "jkx/mp/ArenaVoteLimits.h"
 #include "jkx/mp/ArenaScore.h"
 #include "jkx/mp/ArenaResult.h"
+#include "jkx/mp/Announcements.inl"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/SiegeSpawn.h"
 #include "mp/Duel.h"
@@ -2107,6 +2108,7 @@ void idMultiplayerGame::RebaseCompetitivePauseFrame( int deltaMsec ) {
 	const bool freezeAllAnnouncer = IsArenaCampaignMatch();
 	if ( freezeAllAnnouncer ) {
 		ShiftCompetitiveDeadline( announcerPlayTime, deltaMsec );
+		ShiftCompetitiveDeadline( jkx::localAnnouncements.next, deltaMsec );
 	}
 	for ( announcerSoundNode_t *sound = announcerSoundQueue.Next(); sound != NULL;
 			sound = sound->announcerSoundNode.Next() ) {
@@ -16544,6 +16546,15 @@ void idMultiplayerGame::CommonRun( void ) {
 	}
 	XmitVoiceData();
 
+	const bool arenaSounds = ArenaIntermissionMP( );
+	idPlayer  *listener	   = player;
+	if ( arenaSounds && player && player->spectating && player->spectator >= 0 &&
+		 player->spectator < gameLocal.numClients ) {
+		idPlayer *follow = gameLocal.GetClientByNum( player->spectator );
+		if ( follow && follow->GetInstance( ) == player->GetInstance( ) && !follow->spectating ) {
+			listener = follow;
+		}
+	}
 	int oldRank = -1;
 	int oldLeadingTeam = -1;
 	bool wasTied = false;
@@ -16551,7 +16562,7 @@ void idMultiplayerGame::CommonRun( void ) {
 
 	if( player && rankedPlayers.Num() ) {
 		if( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_DUEL ) {
-			oldRank = GetPlayerRank( player, wasTied );
+			oldRank		 = GetPlayerRank( listener, wasTied );
 			oldHighScore = rankedPlayers[ 0 ].Second();
 		} else if( gameLocal.IsTeamGame() ) {
 			oldLeadingTeam = rankedTeams[ 0 ].First();
@@ -16566,7 +16577,19 @@ void idMultiplayerGame::CommonRun( void ) {
 	}
 
 	if ( player && rankedPlayers.Num() && gameState->GetMPGameState() == GAMEON ) {
-		if ( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_DUEL ) {
+		if ( arenaSounds ) {
+			bool	   tied = false;
+			const bool team = gameLocal.IsTeamGame( );
+			const int  rank = team ? -1 : GetPlayerRank( listener, tied );
+			const bool warn =
+				gameLocal.gameType == GAME_DM || ( gameLocal.gameType == GAME_TDM && !jkx::SiegeJK3MP( ) );
+			// For team games CS_SCORES1 is red's score, not the higher of the two.
+			jkx::CheckLocalSoundsMP( *listener, oldRank, wasTied, rank, tied, GetMatchLengthMsec( ),
+									 gameLocal.time - matchStartedTime,
+									 warn ? gameLocal.serverInfo.GetInt( "si_fragLimit" ) : 0,
+									 team ? teamScore[ TEAM_MARINE ] : rankedPlayers[ 0 ].Second( ) );
+		}
+		if ( !arenaSounds && ( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_DUEL ) ) {
 			// leader message
 			bool isTied = false;
 			int newRank = GetPlayerRank( player, isTied );
@@ -16583,7 +16606,7 @@ void idMultiplayerGame::CommonRun( void ) {
 				// we lost first place
 				ScheduleAnnouncerSound( AS_DM_YOU_LOST_LEAD, gameLocal.time );			
 			}
-		} else if ( gameLocal.IsTeamGame() ) {
+		} else if ( gameLocal.IsTeamGame( ) ) {
 			int	leadingTeam = rankedTeams[ 0 ].First();
 			bool isTied = ( rankedTeams[ 0 ].Second() == rankedTeams[ 1 ].Second() );
 
@@ -16594,7 +16617,9 @@ void idMultiplayerGame::CommonRun( void ) {
 				ScheduleAnnouncerSound( leadingTeam ? AS_TEAM_STROGG_LEAD : AS_TEAM_MARINES_LEAD, gameLocal.time );
 			}
 
-			if ( gameLocal.gameType == GAME_TDM && oldHighScore != teamScore[ rankedTeams[ 0 ].First() ] && gameLocal.serverInfo.GetInt( "si_fragLimit" ) > 0 ) {
+			if ( !arenaSounds && gameLocal.gameType == GAME_TDM &&
+				 oldHighScore != teamScore[ rankedTeams[ 0 ].First( ) ] &&
+				 gameLocal.serverInfo.GetInt( "si_fragLimit" ) > 0 ) {
 				if( teamScore[ rankedTeams[ 0 ].First() ] == gameLocal.serverInfo.GetInt( "si_fragLimit" ) - 3 ) {
 					ScheduleAnnouncerSound( AS_GENERAL_THREE_FRAGS, gameLocal.time );
 				} else if( teamScore[ rankedTeams[ 0 ].First() ] == gameLocal.serverInfo.GetInt( "si_fragLimit" ) - 2 ) {
@@ -16613,7 +16638,8 @@ void idMultiplayerGame::CommonRun( void ) {
 			}
 		}
 
-		if( ( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_DUEL ) && rankedPlayers[ 0 ].Second() != oldHighScore && gameLocal.serverInfo.GetInt( "si_fragLimit" ) > 0 ) {
+		if ( !arenaSounds && ( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_DUEL ) &&
+			 rankedPlayers[ 0 ].Second( ) != oldHighScore && gameLocal.serverInfo.GetInt( "si_fragLimit" ) > 0 ) {
 			// fraglimit warning
 			if( rankedPlayers[ 0 ].Second() == gameLocal.serverInfo.GetInt( "si_fragLimit" ) - 3 ) {
 				ScheduleAnnouncerSound( AS_GENERAL_THREE_FRAGS, gameLocal.time );
@@ -16623,7 +16649,6 @@ void idMultiplayerGame::CommonRun( void ) {
 				ScheduleAnnouncerSound( AS_GENERAL_ONE_FRAG, gameLocal.time );
 			}
 		}
-	
 	}
 
 	if ( rankTextPlayer ) {
@@ -26128,9 +26153,7 @@ void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer 
 	const int now = gameLocal.realClientTime;
 	// openQ4: Classic reads none of these keys, in either interface. When the
 	// layout returns, the edge-triggered announcements start over.
-	if ( jkxClassicHud::MultiplayerActive( ) ) {
-		_mphud->SetStateString( "jkx_vote", voteString.c_str( ) );
-	} else if ( !_mphud->GetStateBool( "oq4_hudRemastered", "1" ) ) {
+	if ( !jkxClassicHud::MultiplayerActive( ) && !_mphud->GetStateBool( "oq4_hudRemastered", "1" ) ) {
 		if ( hudPublishGui != NULL ) {
 			hudPublishGui = NULL;
 			for ( int flag = 0; flag < 3; flag++ ) {
@@ -26329,6 +26352,39 @@ void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer 
 	}
 
 	// The vote: caller, tally, whether you voted and the time left.
+	if ( jkxClassicHud::MultiplayerActive( ) ) {
+		const bool running = vote != VOTE_NONE && !retainedVotePassed && voteLength > 0;
+		_mphud->SetStateInt( "jkx_vote_end", running ? voteStartTime + voteLength : 0 );
+		if ( running ) {
+			idStr proposal = voteString;
+			if ( votePacked ) {
+				idStrList lines;
+				RetainedVoteLines( currentVoteData, lines );
+				proposal.Clear( );
+				for ( int i = 0; i < lines.Num( ); i++ ) {
+					if ( i ) {
+						proposal += " / ";
+					}
+					proposal += lines[ i ];
+				}
+			}
+			_mphud->SetStateString( "jkx_vote", proposal.c_str( ) );
+		}
+		// Team ballots are server-local. Never use a followed player's team.
+		_mphud->SetStateInt( "jkx_teamvote_end", 0 );
+		idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( gameLocal.isServer && gameLocal.IsTeamGame( ) && viewer && viewer->team >= 0 && viewer->team < TEAM_MAX &&
+			 TeamMemberMP( viewer->team, viewer->entityNumber ) ) {
+			const jkx::teamVoteMP_t &ballot	 = teamVotesMP[ viewer->team ];
+			idPlayer				*nominee = ballot.candidate >= 0 ? OQ4_HudClient( ballot.candidate ) : NULL;
+			if ( nominee && gameLocal.GetSpawnId( nominee ) == ballot.spawnId && nominee->GetUserInfo( ) ) {
+				_mphud->SetStateInt( "jkx_teamvote_end", ballot.deadline );
+				_mphud->SetStateInt( "jkx_teamvote_yes", ballot.yes );
+				_mphud->SetStateInt( "jkx_teamvote_no", ballot.no );
+				_mphud->SetStateString( "jkx_teamvote_name", nominee->GetUserInfo( )->GetString( "ui_name" ) );
+			}
+		}
+	}
 	idPlayer *caller = OQ4_HudClient( voteCaller );
 	_mphud->SetStateString( "oq4_vote_caller", caller ? OQ4_HudColored( caller->GetUserInfo()->GetString( "ui_name" ) ).c_str() : "" );
 	_mphud->SetStateInt( "oq4_vote_yes", idMath::ClampInt( 0, 99, yesVotes ) );
@@ -26630,6 +26686,10 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 		remasteredScoreboardScroll = 0;
 		remasteredScoreboardScrollMax = 0;
 	}
+	if ( classic && !jkxClassicHud::Hide2D( ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 !( currentMenu == 2 && msgmodeGui ) ) {
+		jkxClassicMatchHud::DrawChatJK3MP( remasteredChatLog, visible );
+	}
 	// openQ4: while the held Remastered board lists more rows than it shows,
 	// the engine turns the weapon-cycle controls and the right stick into
 	// scoreboardScroll on this client (ui-visual-design.md 14.14).
@@ -26695,6 +26755,13 @@ void idMultiplayerGame::AddChatLine( const char *fmt, ... )
 void idMultiplayerGame::PrintChatLine( const char *message, const bool teamChat ) {
 	idStr text = message;
 	text.StripTrailingOnce("\n");
+	// Player chat and tells carry the native colour wrapper. Server notices
+	// share this feed but must survive the team-only chat filter.
+	const bool arenaChat = jkxClassicHud::MultiplayerActive( ) &&
+						   ( teamChat || ( !idStr::Cmpn( message, "^0", 2 ) && text.Find( "^0: " ) > 0 ) );
+	if ( arenaChat && !jkxClassicMatchHud::AcceptChatMP( teamChat ) ) {
+		return;
+	}
 	gameLocal.Printf( "%s\n", text.c_str() );
 
 	if ( msgmodeGui ) {
@@ -26758,6 +26825,9 @@ void idMultiplayerGame::PrintChatLine( const char *message, const bool teamChat 
 		line.SetInt( "team", lineTeam );
 		line.SetBool( "you", you );
 		remasteredChat.Add( line, gameLocal.realClientTime, 4 );
+		if ( arenaChat && local && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			jkxClassicMatchHud::StoreChatJK3MP( line );
+		}
 		remasteredChatLog.Append( line );
 		if ( remasteredChatLog.Num() > 64 ) {
 			remasteredChatLog.RemoveIndex( 0 );
@@ -26783,7 +26853,14 @@ void idMultiplayerGame::PrintChatLine( const char *message, const bool teamChat 
 	
 	// play chat sound
 	if( gameLocal.GetLocalPlayer() ) {
-		if ( teamChat ) {
+		if ( arenaChat ) {
+			const bool			 academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+			const idSoundShader *talk =
+				declManager->FindSound( academy ? "sound/jk3/interface/talk" : "sound/jk2/interface/talk", false );
+			if ( talk ) {
+				gameLocal.GetLocalPlayer( )->StartSoundShader( talk, SND_CHANNEL_ANY, 0, false, NULL );
+			}
+		} else if ( teamChat ) {
 			gameLocal.GetLocalPlayer()->StartSound( "snd_teamchat", SND_CHANNEL_ANY, 0, false, NULL );
 		} else {
 			gameLocal.GetLocalPlayer()->StartSound( "snd_chat", SND_CHANNEL_ANY, 0, false, NULL );
@@ -31418,6 +31495,7 @@ previous rounds.
 ================
 */
 void idMultiplayerGame::ClearAnnouncerSounds( void ) {
+	jkx::localAnnouncements		  = { };
 	announcerSoundNode_t* snd = NULL;	
 	announcerSoundNode_t* nextSnd = NULL;	
 	
@@ -31443,6 +31521,9 @@ end-of-match or forfeit/mercy lines already queued for the new phase.
 ================
 */
 void idMultiplayerGame::FlushMatchPhaseAnnouncerSounds( mpGameState_t newState ) {
+	if ( newState == WARMUP || newState == GAMEON ) {
+		jkx::localAnnouncements = { };
+	}
 	RemoveAnnouncerSound( AS_GENERAL_PREPARE_TO_FIGHT );
 	RemoveAnnouncerSound( AS_PREPARE_YOUR_TEAM );
 	RemoveAnnouncerSound( AS_MATCH_BEGINS_IN );
@@ -32288,6 +32369,17 @@ const idSoundShader *idMultiplayerGame::AnnouncerShader( announcerSound_t sound 
 	if ( sound < 0 || sound >= AS_NUM_SOUNDS ) {
 		return NULL;
 	}
+	if ( ArenaIntermissionMP( ) && gameLocal.GetLocalPlayer( ) ) {
+		const int cue = jkx::AnnouncementClipMP( sound, gameLocal.GetLocalPlayer( )->team == TEAM_MARINE );
+		if ( cue ) {
+			const char			*title = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? "jk3" : "jk2";
+			const idSoundShader *voice =
+				declManager->FindSound( va( "sound/%s/interface/40mom%03d", title, cue ), false );
+			if ( voice ) {
+				return voice;
+			}
+		}
+	}
 	const announcerSoundInfo_t &info = announcerSoundInfo[ sound ];
 	if ( g_announcer.GetInteger() != 0 ) {
 		const idSoundShader *shader = declManager->FindSound( info.openq4, false );
@@ -32405,7 +32497,49 @@ void idMultiplayerGame::ScheduleAnnouncerSound( announcerSound_t sound, float ti
 	if ( sound >= AS_NUM_SOUNDS ) {
 		return;
 	}
-	
+
+	if ( ArenaIntermissionMP( ) && jkx::BufferedAnnouncementMP( sound ) ) {
+		// Freeze relative team cues at receipt. A team switch before playback
+		// must not exchange flag colours. Keep unrelated Q4 cues in the queue.
+		switch ( jkx::AnnouncementClipMP( sound, gameLocal.GetLocalPlayer( )->team == TEAM_MARINE ) ) {
+			case 39:
+				sound = AS_CTF_STROGG_HAVE_FLAG;
+				break;
+			case 40:
+				sound = AS_CTF_MARINES_HAVE_FLAG;
+				break;
+			case 41:
+				sound = AS_CTF_STROGG_FLAG_RETURNED;
+				break;
+			case 42:
+				sound = AS_CTF_MARINE_FLAG_RETURNED;
+				break;
+			case 43:
+				sound = AS_TEAM_STROGG_SCORE;
+				break;
+			case 44:
+				sound = AS_TEAM_MARINES_SCORE;
+				break;
+			default:
+				break;
+		}
+		int					  count	 = 0;
+		announcerSoundNode_t *oldest = NULL;
+		for ( announcerSoundNode_t *queued = announcerSoundQueue.Next( ); queued;
+			  queued					   = queued->announcerSoundNode.Next( ) ) {
+			if ( jkx::BufferedAnnouncementMP( queued->soundShader ) ) {
+				++count;
+				if ( !oldest ) {
+					oldest = queued;
+				}
+			}
+		}
+		if ( oldest && count >= jkx::bufferedLimitMP ) {
+			oldest->announcerSoundNode.Remove( );
+			delete oldest;
+		}
+		allowOverride = false;
+	}
 	announcerSoundNode_t* newSound = new announcerSoundNode_t;
 	newSound->soundShader = sound;
 	newSound->time = time;
@@ -32505,10 +32639,10 @@ void idMultiplayerGame::ScheduleTimeAnnouncements( void ) {
 		}
 
 		const int effectiveLength = ( gameLocal.gameType == GAME_TOURNEY ) ? ( timeLimit * 60000 ) : matchLength;
-		if( effectiveLength > 5 * 60000 ) {
+		if ( !ArenaIntermissionMP( ) && effectiveLength > 5 * 60000 ) {
 			ScheduleAnnouncerSound( AS_GENERAL_FIVE_MINUTE, endGameTime - (5 * 60000) );
 		}
-		if( effectiveLength > 60000 ) {
+		if ( !ArenaIntermissionMP( ) && effectiveLength > 60000 ) {
 			ScheduleAnnouncerSound( AS_GENERAL_ONE_MINUTE, endGameTime - (60000) );
 		}
 		// openQ4: the last seconds (the openQ4 announcer only)
@@ -32600,6 +32734,10 @@ void idMultiplayerGame::PlayAnnouncerSounds( void ) {
 			gameLocal.GetLocalPlayer()->StartSoundShader( announcerShader, SND_CHANNEL_MP_ANNOUNCER, SSF_NO_CAPTION | SSF_MP_ANNOUNCER, false, &length );
 			currentSoundOverride = snd->allowOverride;
 			lastAnnouncerSound = snd->soundShader;
+			if ( ArenaIntermissionMP( ) && jkx::BufferedAnnouncementMP( lastAnnouncerSound ) ) {
+				// CG_PlayBufferedSounds tests soundTime < time, not <=.
+				length = 751;
+			}
 
 			delete snd;
 		}

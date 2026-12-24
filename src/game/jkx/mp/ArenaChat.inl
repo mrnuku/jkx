@@ -15,17 +15,39 @@ static bool ArenaCanHearMP( idPlayer *sender, idPlayer *recipient, bool siege ) 
 										  ( ArenaWatchingMP( recipient ) || ( siege && recipient->spectating ) ) );
 }
 
+// Q4 snapshots do not carry PERS_ATTACKER. Resolve the last damage source
+// at server receipt, including hits since the client submitted its message.
+// The old attacker-head timeout was disabled in both Raven clients.
+static int ArenaAttackerMP( const idPlayer &sender ) {
+	idEntityPtr<idEntity> ref;
+	if ( !ref.SetSpawnId( sender.spawnArgs.GetInt( "arenaAttacker", "-1" ) ) ) {
+		return -1;
+	}
+	const idEntity *attacker = ref.GetEntity( );
+	return attacker && attacker->IsType( idPlayer::Type ) && attacker->GetInstance( ) == sender.GetInstance( )
+			   ? attacker->entityNumber
+			   : -1;
+}
+
 void idMultiplayerGame::ProcessArenaTell( int clientNum, int target, int spawnId, int order, const char *text ) {
 	const int limit = Min( gameLocal.numClients, MAX_CLIENTS );
-	if ( !gameLocal.isServer || !ArenaTeamsMP( ) || !gameState || clientNum < 0 || clientNum >= limit || target < 0 ||
-		 target >= limit || !IsInGame( clientNum ) || !IsInGame( target ) ||
-		 gameLocal.IsClientTextMuted( clientNum ) ) {
+	if ( !gameLocal.isServer || !ArenaTeamsMP( ) || !gameState || clientNum < 0 || clientNum >= limit ||
+		 !IsInGame( clientNum ) || gameLocal.IsClientTextMuted( clientNum ) ) {
 		return;
 	}
 	idEntity *source	  = gameLocal.entities[ clientNum ];
+	if ( !source || !source->IsType( idPlayer::Type ) ) {
+		return;
+	}
+	if ( jkx::AttackerRequestMP( target, spawnId, order ) ) {
+		target	= ArenaAttackerMP( *static_cast<idPlayer *>( source ) );
+		spawnId = source->spawnArgs.GetInt( "arenaAttacker", "-1" );
+	}
+	if ( target < 0 || target >= limit || !IsInGame( target ) ) {
+		return;
+	}
 	idEntity *destination = gameLocal.entities[ target ];
-	if ( !source || !source->IsType( idPlayer::Type ) || !destination || !destination->IsType( idPlayer::Type ) ||
-		 gameLocal.GetSpawnId( destination ) != spawnId ) {
+	if ( !destination || !destination->IsType( idPlayer::Type ) || gameLocal.GetSpawnId( destination ) != spawnId ) {
 		return;
 	}
 	const mpGameState_t phase	= gameState->GetMPGameState( );

@@ -6863,24 +6863,61 @@ static jkx::teamRequestMP_t ArenaTeamChoice( const char *choice ) {
 }
 
 static void Cmd_ArenaTell_f( const idCmdArgs &args ) {
-	const bool command = !idStr::Icmp( args.Argv( 0 ), "gc" );
+	const char	   *cmd			= args.Argv( 0 );
+	const bool		targetOrder = !idStr::Icmp( cmd, "tcmd" );
+	const bool		attacker	= !idStr::Icmp( cmd, "tell_attacker" );
+	const bool		suicide		= !idStr::Icmp( cmd, "taskSuicide" );
+	const bool		voice		= !idStr::Icmp( cmd, "vtell_target" ) || !idStr::Icmp( cmd, "vtell_attacker" );
+	const bool		command		= targetOrder || !idStr::Icmp( cmd, "gc" );
+	const bool		directed	= targetOrder || attacker || voice || suicide || !idStr::Icmp( cmd, "tell_target" );
+	const int		first		= directed ? 1 : 2;
+	const idPlayer *local		= gameLocal.GetLocalPlayer( );
 	if ( !ArenaCommandsMP( ) || gameLocal.isRepeater || gameLocal.GetDemoState( ) == DEMO_PLAYING ||
-		 ( !gameLocal.isClient && !gameLocal.isListenServer ) || !gameLocal.GetLocalPlayer( ) || args.Argc( ) < 3 ||
-		 ( command && args.Argc( ) != 3 ) ) {
+		 ( !gameLocal.isClient && !gameLocal.isListenServer ) || !local ||
+		 ( ( voice || suicide ) && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) ||
+		 ( !suicide && args.Argc( ) <= first ) || ( command && args.Argc( ) != first + 1 ) ) {
 		return;
 	}
-	const int target = jkx::CommandSlotMP( args.Argv( 1 ), Min( gameLocal.numClients, MAX_CLIENTS ) );
-	if ( target < 0 || !gameLocal.entities[ target ] || !gameLocal.entities[ target ]->IsType( idPlayer::Type ) ) {
+	if ( !idStr::Icmp( cmd, "vtell_attacker" ) ) {
+		idMultiplayerGame::VoiceChat_f( args );
 		return;
 	}
-	const int spawnId = gameLocal.GetSpawnId( gameLocal.entities[ target ] );
-	const int order	  = command ? jkx::CommandSlotMP( args.Argv( 2 ), 7 ) : jkx::ARENA_TELL_TEXT;
+	const int limit	  = Min( gameLocal.numClients, MAX_CLIENTS );
+	int		  target  = jkx::ARENA_TELL_ATTACKER;
+	int		  spawnId = -1;
+	if ( !attacker ) {
+		if ( directed ) {
+			idEntityPtr<idEntity> ref;
+			if ( !ref.SetSpawnId( local->spawnArgs.GetInt( "arenaAim", "-1" ) ) || !ref.GetEntity( ) ||
+				 ref->GetInstance( ) != local->GetInstance( ) ||
+				 !jkx::CrosshairRecipientMP( ref->entityNumber, limit, local->spawnArgs.GetInt( "arenaAimTime" ),
+											 gameLocal.time, targetOrder ) ) {
+				return;
+			}
+			target = ref->entityNumber;
+		} else {
+			target = jkx::CommandSlotMP( args.Argv( 1 ), limit );
+		}
+		if ( target < 0 || !gameLocal.entities[ target ] || !gameLocal.entities[ target ]->IsType( idPlayer::Type ) ) {
+			return;
+		}
+		spawnId = gameLocal.GetSpawnId( gameLocal.entities[ target ] );
+	}
+	if ( voice ) {
+		idCmdArgs tell;
+		tell.AppendArg( "vtell" );
+		tell.AppendArg( va( "%d", target ) );
+		tell.AppendArg( args.Argv( 1 ) );
+		idMultiplayerGame::VoiceChat_f( tell );
+		return;
+	}
+	const int order = command ? jkx::CommandSlotMP( args.Argv( first ), 7 ) : jkx::ARENA_TELL_TEXT;
 	if ( order < 0 ) {
 		return;
 	}
 	idStr text;
 	if ( !command ) {
-		text = args.Args( 2 );
+		text = suicide ? "suicide" : args.Args( first );
 		text.Replace( "&bsl;", "\\" );
 		text.Replace( "&amp;", "&" );
 		if ( text.IsEmpty( ) || text.Length( ) >= MP_CHAT_TOKEN_TEXT_BYTES ) {
@@ -6977,6 +7014,8 @@ static void Cmd_TeamTask_f( const idCmdArgs &args ) {
 		}
 	}
 }
+
+#include "../jkx/mp/Communications.inl"
 
 static void Cmd_Team_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
@@ -7548,6 +7587,15 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "say",					Cmd_Say_f,					CMD_FL_GAME,				"text chat" );
 	cmdSystem->AddCommand( "tell", Cmd_ArenaTell_f, CMD_FL_GAME, "send a private arena message to a player slot" );
 	cmdSystem->AddCommand( "gc", Cmd_ArenaTell_f, CMD_FL_GAME, "send arena order 0-6 to a player slot" );
+	cmdSystem->AddCommand( "tcmd", Cmd_ArenaTell_f, CMD_FL_GAME, "send arena order 0-6 to the crosshair player" );
+	cmdSystem->AddCommand( "tell_target", Cmd_ArenaTell_f, CMD_FL_GAME, "message the crosshair player" );
+	cmdSystem->AddCommand( "tell_attacker", Cmd_ArenaTell_f, CMD_FL_GAME, "message the last attacker" );
+	cmdSystem->AddCommand( "vtell_target", Cmd_ArenaTell_f, CMD_FL_GAME,
+						   "send an Outcast voice cue to the crosshair player" );
+	cmdSystem->AddCommand( "vtell_attacker", Cmd_ArenaTell_f, CMD_FL_GAME,
+						   "send an Outcast voice cue to the last attacker" );
+	cmdSystem->AddCommand( "taskSuicide", Cmd_ArenaTell_f, CMD_FL_GAME,
+						   "request suicide from the Outcast crosshair player" );
 	cmdSystem->AddCommand( "sayTeam",				Cmd_SayTeam_f,				CMD_FL_GAME,				"team text chat" );
 	cmdSystem->AddCommand( "listLocations",			Cmd_ListLocations_f,		CMD_FL_GAME,				"lists the landmarks multiplayer place names come from" );
 	cmdSystem->AddCommand( "addChatLine",			Cmd_AddChatLine_f,			CMD_FL_GAME,				"internal use - core to game chat lines" );
@@ -7769,6 +7817,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 // RAVEN BEGIN
 	// jshepard
 	cmdSystem->AddCommand( "team", Cmd_Team_f, CMD_FL_GAME, "request an arena team or spectator role" );
+	RegisterCommunicationsMP( );
 	cmdSystem->AddCommand( "teamtask", Cmd_TeamTask_f, CMD_FL_GAME, "set an arena team task" );
 	cmdSystem->AddCommand( "callteamvote", Cmd_TeamVote_f, CMD_FL_GAME, "callteamvote leader [slot or name]" );
 	cmdSystem->AddCommand( "teamvote", Cmd_TeamVote_f, CMD_FL_GAME, "cast a team vote" );
