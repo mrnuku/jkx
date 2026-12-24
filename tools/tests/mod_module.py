@@ -147,15 +147,18 @@ def validate_languages(archive: ZipFile) -> None:
     if not items:
         raise RuntimeError("The English JKX table contains no entries")
     retail_objective_languages = {"english", "french", "german", "spanish"}
-    # Outcast omits same-spelling tab labels from these language packages.
-    tab_labels = {"french": {"90064366", "90064371"}, "german": {"90064366"}}
+    # Outcast's strip files omit some unchanged tabs, Batteries and rank names.
+    supplements_by_locale = {"french": {"90064366", "90064371", "90067028"},
+                             "german": {"90064366", "90000566", "90000567"},
+                             "spanish": {"90000566", "90000567"}}
+    rank_ids = {str(first + i) for first in (90000565, 91205138) for i in range(5)}
     # All supplemental languages ship the same Classic catalog. Use their
     # union so a missing entry in the first language is attributed correctly.
     supplements = {language: read_ids(f"strings/{language}_jkx_classic.lang")
                    for language in languages if language not in retail_objective_languages}
     classic_ids = set().union(*supplements.values())
     for language in languages:
-        expected = items | tab_labels.get(language, set())
+        expected = items | supplements_by_locale.get(language, set())
         actual = read_ids(f"strings/{language}_jkx.lang")
         if language not in retail_objective_languages:
             # The supplemental Classic table also carries shared menu strings
@@ -163,7 +166,7 @@ def validate_languages(archive: ZipFile) -> None:
             classic = supplements[language]
             if actual & classic:
                 raise RuntimeError(f"Duplicate JKX localization IDs for {language}: {sorted(actual & classic)}")
-            expected |= objective_ids | classic_ids
+            expected |= objective_ids | classic_ids | rank_ids
             actual |= classic
         if actual != expected:
             raise RuntimeError(f"Incomplete JKX localization for {language}: "

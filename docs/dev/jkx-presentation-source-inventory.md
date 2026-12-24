@@ -7123,3 +7123,7 @@ Use `--impaired` to exercise DrawLagometerMP during play, follow and return with
 #### H26 on-demand presentation media
 
 The Pit and Yavin recipes omitted the H9 disintegration export. Both games supply identical death_smoke.efx, alpha_smoke2, black_smoke2, whiteflare and burn images or definitions in their effective PC archives. The native campaign-assets command reads the selected game's own directory. Both installers now request the smoke and require actor shadow and wake images. Both Yavin recipes also require the Academy concussion beam and ring. Seven ReleaseMapTests passed, including map-specific command and output checks. Fresh retail conversion remains a separate gate.
+
+#### H26 localization packaging
+
+The H24 rank labels and French Batteries supplement are present in the game but the package validator still assumed the older tab-only exceptions. The staged Outcast MP server tables omit Padawan and Jedi in German and Spanish. Require the exact supplemental keys there, both five-rank sets for the eleven additional languages and the French Batteries label. All 16 module packaging tests passed, including five deliberately incomplete packages.
