@@ -582,13 +582,20 @@ def check_rocket(server, held, released, observer, duration):
     print("Rocket release", result, "aim", starts, "victim HP", victims)
 
 
-def check_bolt_graphics(log, path, shooter=0):
+def check_bolt_graphics(log, path, shooter=0, *, charge_sequence=False):
     # A server launch alone doesn't prove the model-less projectile reached Present.
     slots = {"0", "1", "4", "5", "6"}
     expected = {spawn: slot for slot, spawn in re.findall(
         rf"JKX_LAUNCH slot={shooter} weapon=(\d+) spawn=(\d+)", log.read_text(errors="replace")) if slot in slots}
     data = path.read_text(errors="replace")
     rendered = set(re.findall(r"JKX_BOLT_RENDER spawn=(\d+) profile=\S+ layers=[1-9]\d*", data))
+    if charge_sequence:
+        # WP_DEMP2_AltFire traces immediately. Its validated server launch produces
+        # a shell event, unlike the travelling primary in the arsenal scenario.
+        shells = {spawn for spawn, slot in expected.items() if slot == "6"}
+        if len(shells) != 1 or shells & rendered:
+            raise RuntimeError(f"Expected one non-travelling DEMP2 alternate: {shells}, rendered {rendered}")
+        del expected[shells.pop()]
     if path.parents[2].name == f"client{shooter + 1}":
         previews = data.count("JKX_BOLT_PREVIEW ")
         confirmed = data.count("JKX_BOLT_HANDOFF ")
@@ -3829,7 +3836,11 @@ def run(args):
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber or args.sentry == "reject"),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
-                             g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock) or args.hud == "duel"), bot_minPlayers=0), server_commands)
+                             g_gameReviewPause=8 if args.lock == "disconnect" else 30,
+                             # Keep charge probes in warmup while the observer and shooter load.
+                             # An empty live round can reach GAMEREVIEW before the first release.
+                             si_warmup=int(bool(args.lock) or args.hud == "duel" or args.charge),
+                             bot_minPlayers=0), server_commands)
         jobs.append(server)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420 if args.hud or args.outcast_teams else 60)
@@ -4470,7 +4481,7 @@ def run(args):
                     "waitMsec 3000\necho PREDICT_START\n_impulse1\nwaitMsec 1800\n"
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
-            if args.academy_pickup or (args.binoculars == "pickup" and not args.academy_contact):
+            if args.charge or args.academy_pickup or (args.binoculars == "pickup" and not args.academy_contact):
                 # The initial Force prompt owns attack/zoom and may hold the client as a spectator.
                 # Keep the assigned side in Team DM. Switching sides discards the first rifle grant.
                 join = "set ui_spectate Play" if args.academy_pickup else "team free"
@@ -6000,7 +6011,7 @@ def run(args):
             if shots[0] != shots[1]:
                 raise RuntimeError(f"Charge costs or pellet counts disagree: {shots}")
             if not (args.drop or args.jitter or args.latency) and (args.clients == 1 or args.capture_bolts):
-                check_bolt_graphics(log, path, shooter)
+                check_bolt_graphics(log, path, shooter, charge_sequence=True)
                 if args.capture_bolts:
                     local = path.read_text(errors="replace")
                     for phase in ("PREVIEW", "RENDER"):
@@ -6008,7 +6019,7 @@ def run(args):
                             raise RuntimeError(f"Full Bryar charge lost its original layers during {phase}")
                     if args.clients == 2:
                         observer = OUT / "client1/jkx/logs/prediction.log"
-                        check_bolt_graphics(log, observer, shooter)
+                        check_bolt_graphics(log, observer, shooter, charge_sequence=True)
                         remote = observer.read_text(errors="replace")
                         if not re.search(r"JKX_BOLT_RENDER spawn=\d+ profile=bolt_bryar_charge layers=11\b", remote):
                             raise RuntimeError("Observer did not receive full Bryar charge")
