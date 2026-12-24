@@ -726,7 +726,7 @@ The [X5 script registration and ordered dispatch batch](../jkx-sourcemap-qualifi
 
 The [X5 scene interruption batch](../jkx-sourcemap-qualification.md#x5-interrupt-skip-and-resume-scenes) advanced Academy campaign camera zoom. Keep the 19 partial outcomes for callback joins, actor media, render flags, mover cues and authored activation checks.
 
-The [first X6 loading and text pass](../jkx-sourcemap-qualification.md#x6-load-media-and-compose-text) advanced 17 of 31 outcomes across all four variants. The [second X6 overlay and menu data pass](../jkx-sourcemap-qualification.md#x6-overlays-and-menu-data) advanced 10 of 16. The [third pass](../jkx-sourcemap-qualification.md#x6-media-and-session-layers) advances the remaining 20 source outcomes for loading, media, console feedback and layer ordering. The [Classic menu pass](../jkx-sourcemap-qualification.md#x6-menu-input-and-lifecycle) added typed controls, Academy mission actions and preview transitions across the eight **Open, navigate and close menus** responsibilities. Keep their 32 outcomes partial. The [capture and conditions pass](../jkx-sourcemap-qualification.md#x6-menu-capture-and-conditions) covered local editor release, named campaign pages, nested Help, tier predicates and Siege team controls. The [menu event pass](../jkx-sourcemap-qualification.md#x6-menu-event-scripts) connected active datapad, mission, arena Force and Siege controls. The [layout pass](../jkx-sourcemap-qualification.md#x6-menu-layout-and-visibility) connected the two arena player pages and campaign visibility groups. The [character and control pass](../jkx-sourcemap-qualification.md#x6-character-and-control-editing) connected arena name editing, portrait scrolling, campaign part choices and retail Force commands. Continue **Configure character and controls** with menu-slider, menu-text, menu-text-scroll, ui-settings, screenshot-format and server-cvar-change. Keep preview media, graphical character creation and the remaining binding pages open. Batch numbers shift when work closes.
+The [first X6 loading and text pass](../jkx-sourcemap-qualification.md#x6-load-media-and-compose-text) advanced 17 of 31 outcomes across all four variants. The [second X6 overlay and menu data pass](../jkx-sourcemap-qualification.md#x6-overlays-and-menu-data) advanced 10 of 16. The [third pass](../jkx-sourcemap-qualification.md#x6-media-and-session-layers) advances the remaining 20 source outcomes for loading, media, console feedback and layer ordering. The [Classic menu pass](../jkx-sourcemap-qualification.md#x6-menu-input-and-lifecycle) added typed controls, Academy mission actions and preview transitions across the eight **Open, navigate and close menus** responsibilities. Keep their 32 outcomes partial. The [capture and conditions pass](../jkx-sourcemap-qualification.md#x6-menu-capture-and-conditions) covered local editor release, named campaign pages, nested Help, tier predicates and Siege team controls. The [menu event pass](../jkx-sourcemap-qualification.md#x6-menu-event-scripts) connected active datapad, mission, arena Force and Siege controls. The [layout pass](../jkx-sourcemap-qualification.md#x6-menu-layout-and-visibility) connected the two arena player pages and campaign visibility groups. The [character and control pass](../jkx-sourcemap-qualification.md#x6-character-and-control-editing) connected arena name editing, portrait scrolling, campaign part choices and retail Force commands. The [settings and text pass](../jkx-sourcemap-qualification.md#x6-settings-and-text) covered bounded sliders, screenshot preferences, campaign text scrolling, arena fonts and published server settings. Keep the remaining binding, preview, text layout and settings gaps open. Continue **Save, restore and finish a mission** with campaign-summary, mod-selection, save-list, demo-list, credits, campaign-result, failure, selection and crystal-property. Batch numbers shift when work closes.
 
 Return to the X2.1 reset when character creation is available.
 
@@ -743,7 +743,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-399 responsibilities have 805 partial, missing or open variant outcomes in 42 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+397 responsibilities have 798 partial, missing or open variant outcomes in 42 batches. Another 23 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -753,7 +753,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X3 Force presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | X4 Character feedback | 3 | 10 | 3 | 4 | 5 | 8 | 1 |
 | X5 Speech and communication | 3 | 19 | 13 | 0 | 15 | 15 | 0 |
-| X6 Campaign interface | 5 | 37 | 31 | 28 | 32 | 31 | 0 |
+| X6 Campaign interface | 5 | 35 | 29 | 27 | 30 | 29 | 0 |
 | X7 Multiplayer interface | 4 | 48 | 4 | 39 | 4 | 43 | 2 |
 | X8 NPC intelligence | 11 | 133 | 35 | 1 | 61 | 119 | 2 |
 | X9 Academy combat AI | 3 | 39 | 7 | 1 | 21 | 34 | 0 |
@@ -776,8 +776,8 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X5.3 | Interrupt, skip and resume scenes | 19 | **mission** wait, model-frames, skip-flush, sequence-flush, animation, lower-animation, hand-props, render-flags, roff |
 | X6.1 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, menu-actions, menu-focus, menu-sound, menu-layout, menu-conditions, menu-transitions, menu-groups |
 | X6.2 | Open, navigate and close menus | 24 | **presentation** menu-paint, menu-override, display-input, menu-script-state, menu-script-delay, menu-cinematic |
-| X6.3 | Configure character and controls | 30 | **presentation** menu-bind, menu-edit, menu-model-choice, menu-list, character-choice, menu-preview, menu-option · **systems** cvar-registration |
-| X6.4 | Configure character and controls | 20 | **presentation** menu-slider, menu-text, menu-text-scroll, ui-settings, screenshot-format · **systems** server-cvar-change |
+| X6.3 | Configure character and controls | 22 | **presentation** menu-bind, menu-edit, menu-text, menu-text-scroll, menu-model-choice, menu-list |
+| X6.4 | Configure character and controls | 21 | **presentation** menu-option, menu-preview, character-choice, ui-settings · **systems** cvar-registration, server-cvar-change |
 | X6.5 | Save, restore and finish a mission | 16 | **presentation** campaign-summary, mod-selection, save-list, demo-list, credits, campaign-result · **mission** failure, selection, crystal-property |
 | X7.1 | Join and configure a server | 24 | **presentation** server-filter, server-join, server-refresh, server-status, match-setup, arena-list, team-selection, bot-list, client-config · **modes** map-rotation, vote-map · **bots** rmg-trail |
 | X7.2 | Route commands and announcements | 24 | **presentation** client-command-dispatch, direct-chat, team-orders, server-command-dispatch, chat-stack, vote, buffered-announcements, local-announcements · **modes** voice-command, team-leader · **network** special-broadcast |
