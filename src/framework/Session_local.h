@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 #ifndef __SESSIONLOCAL_H__
 #define __SESSIONLOCAL_H__
 #include "NativeInputPublications.h"
+#include "MenuCapture.h"
 #include "MovieTransport.h"
 #include "PresentationPacing.h"
 #include "LoadingFramePacer.h"
@@ -824,6 +825,7 @@ public:
 	// com_frameTime + demoTimeOffset > currentDemoRenderView.
 
 	// TODO: make this private (after sync networking removal and idnet tweaks)
+	openq4::menuCapture_t classicPointerOwner = openq4::MENU_CAPTURE_NONE;
 	idUserInterface *	guiActive;
 	HandleGuiCommand_t	guiHandle;
 

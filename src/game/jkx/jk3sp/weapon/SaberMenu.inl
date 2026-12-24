@@ -19,9 +19,27 @@ void jkx::OpenSaberRewardJK3SP( idPlayer &player, int story ) {
 		CloseForceMenuMP( );
 	}
 	campaignDraft.Open( player, story == 7 ? 1 : 2 );
+	// The draft is transient, but a mandatory page can be saved while
+	// browsing. Never restore focus to a control hidden by a type change.
+	const int row	 = player.spawnArgs.GetInt( "selection_focus", "-1" );
+	const int option = player.spawnArgs.GetInt( "selection_option", "-1" );
+	if ( row >= ( story == 7 ? 5 : 0 ) && row <= 6 && option >= 0 &&
+		 ( story == 7 ? option == 0
+					  : option < SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type,
+												  campaignDraft.alternate ) ) ) {
+		campaignDraft.row	 = row;
+		campaignDraft.option = option;
+	}
 	editingCampaignSabers = true;
 	ui_forceMenu.SetBool( true );
 	usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
+}
+
+static void SaveRewardFocus( idPlayer &player ) {
+	if ( campaignDraft.story && campaignDraft.option >= 0 ) {
+		player.spawnArgs.SetInt( "selection_focus", campaignDraft.row );
+		player.spawnArgs.SetInt( "selection_option", campaignDraft.option );
+	}
 }
 
 static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
@@ -30,7 +48,8 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		return;
 	}
 	if ( !editingCampaignSabers ) {
-		if ( player.health <= 0 || player.spawnArgs.GetBool( "sab_removed" ) ||
+		if ( player.health <= 0 || player.spawnArgs.GetBool( "sab_removed" ) || player.objectiveSystemOpen ||
+			 player.spawnArgs.GetInt( "selection_page" ) || player.spawnArgs.GetInt( "selection_reward" ) ||
 			 player.GetGameTitle( ) != jkx::GAME_JK3 || jkx::CurrentForceMenuMP( ) ) {
 			return;
 		}
@@ -75,6 +94,7 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		}
 		campaignDraft.row	 = row;
 		campaignDraft.option = option;
+		SaveRewardFocus( player );
 		// OpenJK extends Item_Multi_HandleKey to scroll the hovered control.
 		// Scrolling over Continue or an icon must never commit a selection.
 		if ( motion || ( wheel && !jkx::SaberWheelJK3( row ) ) ) {
@@ -88,12 +108,14 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		jkx::MenuFocusSoundSP( player, true );
 		campaignDraft.row	 = campaignDraft.row == 5 ? 6 : 5;
 		campaignDraft.option = 0;
+		SaveRewardFocus( player );
 		return;
 	}
 	if ( !idStr::Icmp( action, "tab" ) ) {
 		jkx::MenuFocusSoundSP( player, true );
 		campaignDraft.option = jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade,
 												 campaignDraft.type, campaignDraft.alternate );
+		SaveRewardFocus( player );
 		return;
 	}
 	const bool enter = click || !idStr::Icmp( action, "enter" );
@@ -146,6 +168,7 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			row = ( row + step ) % 7;
 		} while ( !jkx::SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type, campaignDraft.alternate ) );
 		campaignDraft.option = !row ? campaignDraft.type : row == 3 || row == 4 ? campaignDraft.color[ row - 3 ] : 0;
+		SaveRewardFocus( player );
 	} else if ( campaignDraft.row < 6 &&
 				( enter || !idStr::Icmp( action, "left" ) || !idStr::Icmp( action, "right" ) ) ) {
 		int		  step = reverse || !idStr::Icmp( action, "left" ) ? -1 : 1;
@@ -161,6 +184,7 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			campaignDraft.SaveChoices( player );
 		}
 		campaignDraft.option = !row ? campaignDraft.type : row == 3 || row == 4 ? campaignDraft.color[ row - 3 ] : 0;
+		SaveRewardFocus( player );
 		const char *cue = !campaignDraft.row ? "choose_saber" : campaignDraft.row <= 2 ? "choose_hilt" : "choose_blade";
 		player.StartSoundShader(
 			declManager->FindSound( styleOnly ? "sound/jk3/interface/button1" : va( "jk3/saber_menu/%s", cue ) ),

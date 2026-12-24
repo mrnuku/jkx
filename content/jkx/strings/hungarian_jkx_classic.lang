@@ -659,4 +659,10 @@
 	"#str_91130203" "Kapcsold ki a fénykardodat, hogy a világos oldal ösvényén maradj.\n\nTámadd meg Rosht, hogy áttérj a sötét oldalra."
 	"#str_91130204" "A kilépéshez nyomd meg az ugrás gombot."
 	"#str_91130205" "Réges-régen, egy messzi-messzi\ngalaxisban...."
+	"#str_90001900" "Keresődroid"
+	"#str_90001862" "Keresődroid\nKörülötted lebeg, és megtámadja azokat az ellenfeleket, akikre tüzelsz."
+	"#str_90001902" "Hordozható őrtorony"
+	"#str_90001864" "Hordozható őrtorony\nBekapcsolás után kinyílik, és automatikusan tüzet nyit a közeli ellenfelekre."
+	"#str_91206811" "Néző"
+	"#str_91206812" "Automatikus belépés"
 }

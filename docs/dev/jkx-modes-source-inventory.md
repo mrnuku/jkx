@@ -1565,3 +1565,7 @@ Use the [H26 fixture](../../tools/tests/jkx_match_presentation.py) with and with
 ## X4 damage and corpse cleanup
 
 Academy MP suicide has a live reinforcement guard. The original d71d53e8 Cmd_Kill_f and OpenJK G_Kill reject nonplaying clients. The command path and WantKilled both consult AllowKillCommandMP. SiegeWaitJK3MP already calls ServerSpectate with the team retained until release (88b4b9264, d9c52410b). This closes the missing producer in the D8 review. Native Kill remains the death owner. Check a queued client, the same player after wave release and intermission separately from Duel veto fixtures. This is a source reconciliation.
+
+## X6 menu capture and conditions
+
+Academy g_cmds refuses a spectator switch during tempSpectate. RequestTeamMP applies the existing reinforcement wait to spectator requests while preserving automatic team selection and ordinary server admission. Outcast has no Siege queue. Check both actions on the class page and spectator refusal during a pending wave. See [menu ownership](jkx-presentation-source-inventory.md#x6-menu-capture-and-conditions).

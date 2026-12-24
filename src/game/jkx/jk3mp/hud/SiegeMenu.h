@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../mp/ArenaTeam.h"
+
 namespace jkx {
 constexpr bool CurrentSiegeChoiceJK3MP( bool spectating, int side, int slot, int selectedSide, int selectedSlot ) {
 	return !spectating && slot > 0 && side == selectedSide && slot == selectedSlot;
@@ -23,6 +25,26 @@ constexpr bool SiegeScrollHitJK3MP( int x, int y ) {
 
 constexpr int SiegeThumbJK3MP( int first, int limit ) {
 	return 373 + ( limit > 0 ? 35 * first / limit : 0 );
+}
+
+// siege_class.menu places these two actions beside the team icons.
+// The captions are decorations. Rect_ContainsPoint excludes the border.
+constexpr teamRequestMP_t SiegeTeamHitJK3MP( int x, int y ) {
+	if ( x > 556 && x < 588 ) {
+		if ( y > 45 && y < 77 ) {
+			return teamRequestMP_t::SPECTATOR;
+		}
+		if ( y > 85 && y < 117 ) {
+			return teamRequestMP_t::AUTO;
+		}
+	}
+	return teamRequestMP_t::COUNT;
+}
+
+constexpr teamRequestMP_t NextSiegeActionJK3MP( int side, teamRequestMP_t focus ) {
+	return focus == teamRequestMP_t::SPECTATOR			 ? teamRequestMP_t::AUTO
+		   : focus == teamRequestMP_t::AUTO || side != 2 ? teamRequestMP_t::COUNT
+														 : teamRequestMP_t::SPECTATOR;
 }
 
 constexpr int SiegeFooterJK3MP( int x, int y ) {

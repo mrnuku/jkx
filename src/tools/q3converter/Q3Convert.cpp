@@ -25263,11 +25263,15 @@ static void ExportClassicDatapad( const char *base ) {
 										  "NONE",
 										  "ITEM_BINOCULARS",
 										  "ITEM_BACTA",
+										  "ITEM_SEEKER",
+										  "ITEM_SENTRY_GUN",
 										  "ITEM_LA_GOGGLES",
 										  "ITEM_SECURITY_KEY",
 										  "ITEM_GOODIE_KEY",
 										  "NEURO_SAAV_DESC",
 										  "BACTA_DESC",
+										  "INQUISITOR_DESC",
+										  "PORTABLE_SENTRY_DESC",
 										  "LA_GOGGLES_DESC",
 										  "SECURITY_KEY_DP_DESC",
 										  "GOODIE_KEY_DESC",
@@ -25365,6 +25369,11 @@ static void ExportClassicDatapad( const char *base ) {
 				common->Error( "Missing datapad text %s in %s", package.keys[ i ], package.path );
 			}
 			definition += va( "\"%s\" \"#str_%d\"\n", package.keys[ i ], entry.stringId );
+			// ExportOutcastHoldables publishes these same strip IDs for both modes.
+			if ( !idStr::Icmp( package.keys[ i ], "ITEM_SEEKER" ) ||
+				 !idStr::Icmp( package.keys[ i ], "ITEM_SENTRY_GUN" ) ) {
+				continue;
+			}
 			for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
 				if ( !entry.texts[ language ].IsEmpty( ) ) {
 					AppendJK2ObjectiveString( tables[ language ], entry.stringId, entry.texts[ language ] );

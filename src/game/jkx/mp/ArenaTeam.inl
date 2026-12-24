@@ -181,7 +181,13 @@ void idMultiplayerGame::RequestTeamMP( idPlayer *player, int value, bool forced 
 	}
 	const jkx::teamRequestMP_t request = static_cast<jkx::teamRequestMP_t>( value );
 	const bool				   watch   = request >= jkx::teamRequestMP_t::SPECTATOR;
-	idDict					   updated = *player->GetUserInfo( );
+	// SetTeam cannot convert a temporary Siege spectator to a permanent
+	// one during the reinforcement wait. Check the queued spawn on the
+	// server, even if a client's wave timer has already reached zero.
+	if ( watch && variant == jkx::gameVariant_t::JK3MP && SiegeWaitingJK3MP( *player ) ) {
+		return;
+	}
+	idDict updated = *player->GetUserInfo( );
 	updated.SetBool( "ui_joined", true );
 	updated.Set( "ui_spectate", watch ? "Spectate" : "Play" );
 	if ( !watch && gameLocal.IsTeamGame( ) ) {

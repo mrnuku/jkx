@@ -668,6 +668,7 @@ def arena_text_outputs(title: str) -> list[str]:
     sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":
         sounds.add("sound/jk3/interface/esc.wav")
+        images.update(("textures/jk3/hud/mp_spec_symbol.tga", "textures/jk3/hud/mp_autoteam_symbol.tga"))
         images.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
         images.update(("textures/jk3/hud/siege/gfx/mp/siegeicons/korriban/gate1_outline_stage.jpg",
                        "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))

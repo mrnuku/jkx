@@ -3150,3 +3150,7 @@ X5.3 compares Outcast 85f5846 and Academy d71d53e8 with OpenJK and the JKX paths
 - Both G_Roff implementations place body sounds at the sampled position. Keep OpenJK delivery of multiple notes and the native server mover loop. Test a loop reset, actor notes and removal independently. CGCam_Roff and CG_RoffNotetrackCallback use a different camera path. The native importer accepts Academy TYPE_PATH and emits cumulative samples with reversed roll, cut and lens data. The camera saves its next cue and advances using game time. Inspect cuts, direct FOV and timed zoom on kor1/camera1, t1_sour/rofs/jadenbored_camera and vjun2/roffs/vjun2_piperoom3. Acceleration is synthetic coverage. No camera path is enabled for arena scripts.
 
 See [qualification](jkx-sourcemap-qualification.md#x5-interrupt-skip-and-resume-scenes) for execution evidence and outstanding checks.
+
+## X6 menu capture and conditions
+
+OpenJK UI_DataPadMenu prioritizes Force updates. Academy activation nests first-story Force and weapon help, then restores focus to the parent. Named selection and reward requests require applicable campaign state. Conversion preserves the story and completion predicates. Script redirects retain map admission checks. See [menu ownership](jkx-presentation-source-inventory.md#x6-menu-capture-and-conditions).

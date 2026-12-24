@@ -1259,3 +1259,7 @@ bit remains visible to resistance checks until that attempt finishes.
 The F3 request helpers moved to ThrowRequest.h for the shared player and
 NPC order loop. MP prediction and arena impulses have separate owners.
 See [script effects](jkx-mission-source-inventory.md#x3-scripted-force-orders).
+
+## X6 menu capture and conditions
+
+Both arena ingame_playerforce menus hide the two team powers in non-team play. DrawForceMenu now follows the same visibility predicate as focus and point accounting. No power costs or server grant rules changed. See [menu ownership](jkx-presentation-source-inventory.md#x6-menu-capture-and-conditions).

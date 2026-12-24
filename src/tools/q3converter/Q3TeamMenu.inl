@@ -175,7 +175,9 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 										 "SIEGE_TECH",
 										 "SIEGE_JEDI",
 										 "CANCEL",
-										 "OKAY" };
+										 "OKAY",
+										 "SPECTATOR",
+										 "CAP_AUTO_JOIN" };
 	const char			*stats[]	 = { "HEALTH", "SHIELDS", "SPEED" };
 	const char			*languages[] = { "english", "french", "german", "spanish" };
 	idList<const char *> keys;
@@ -184,7 +186,7 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 	}
 	for ( const char *language : languages ) {
 		idStr output = "{\n";
-		if ( !ReadAcademyMenuLabels( assets, language, headers, 11, 91206800, output ) ||
+		if ( !ReadAcademyMenuLabels( assets, language, headers, 13, 91206800, output ) ||
 			 !ReadSiegeLabels( assets, language, stats, 3, 91206900, output ) ||
 			 !ReadSiegeLabels( assets, language, keys.Ptr( ), keys.Num( ), 91207000, output ) ) {
 			common->Warning( "jkxQ3Convert: incomplete Siege labels for %s", language );
@@ -242,5 +244,7 @@ static bool ArenaTeamImagesMP( assetSet_t &assets, const idStr &title, idStr &ma
 	}
 	return ArenaImageMP( assets, images, materials, "jk3/hud/count", "gfx/mp/count" ) &&
 		   ArenaImageMP( assets, images, materials, "jk3/hud/cross", "gfx/menus/x" ) &&
+		   ArenaImageMP( assets, images, materials, "jk3/hud/mp_spec_symbol", "gfx/2d/mp_spec_symbol" ) &&
+		   ArenaImageMP( assets, images, materials, "jk3/hud/mp_autoteam_symbol", "gfx/2d/mp_autoteam_symbol" ) &&
 		   SiegeScreenJK3MP( assets, images, materials, defs );
 }

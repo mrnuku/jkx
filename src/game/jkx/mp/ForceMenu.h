@@ -107,12 +107,18 @@ struct forceMenu_t {
 		preset = index;
 	}
 
+	// Both ingame_playerforce menus hide the team rows in non-team matches.
+	// An unrelated server restriction disables a visible row instead.
+	constexpr bool VisiblePower( int power ) const {
+		return teams || ( power != forceLoadout_t::TeamHeal && power != forceLoadout_t::TeamForce );
+	}
+
 	constexpr bool Fixed( int power ) const {
 		using fp = forceLoadout_t;
 		if ( !academy && disabled && ( power == fp::Levitation || power >= fp::SaberOffense ) ) {
 			return true;
 		}
-		return ( disabled & ( 1 << power ) ) || ( !teams && ( power == fp::TeamHeal || power == fp::TeamForce ) );
+		return ( disabled & ( 1 << power ) ) || !VisiblePower( power );
 	}
 
 	constexpr int Remaining( ) const {

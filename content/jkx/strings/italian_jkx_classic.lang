@@ -659,4 +659,10 @@
 	"#str_91130203" "Disattiva la spada laser per restare sulla via della luce.\n\nAttacca Rosh per passare al lato oscuro."
 	"#str_91130204" "Premi il tasto SALTO per uscire."
 	"#str_91130205" "Tanto tempo fa, in una galassia lontana,\nlontana...."
+	"#str_90001900" "Droide cercatore"
+	"#str_90001862" "Droide cercatore\nTi vola intorno e attacca i nemici a cui spari."
+	"#str_90001902" "Sentinella portatile"
+	"#str_90001864" "Sentinella portatile\nUna volta attivata si apre e spara automaticamente ai nemici vicini."
+	"#str_91206811" "Spettatore"
+	"#str_91206812" "Ingresso automatico"
 }

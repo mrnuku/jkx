@@ -6,9 +6,11 @@
 #include "../../sp/Inventory.h"
 #include "../../sp/hud/Datapad.h"
 #include "../../sp/hud/MenuFocus.h"
+#include "../../sp/hud/MenuStack.h"
 #include "../../sp/hud/MenuSound.h"
 #include "Campaign.h"
 #include "Loadout.h"
+#include "MenuCondition.h"
 #include "../weapon/SaberMenu.h"
 #include "../../mp/ForceMenu.h"
 #include "../weapon/SaberReward.h"
@@ -61,8 +63,7 @@ void ClearSelection( idDict &state ) {
 }
 
 bool Completed( const idDict &state, const char *map ) {
-	const idStr list = idStr( " " ) + state.GetString( "tiers_complete" ) + " ";
-	return list.Find( va( " %s ", map ), false ) >= 0;
+	return jkx::MenuValueJK3SP( state.GetString( "tiers_complete" ), map );
 }
 
 int ForceStatus( const idDict &state ) {
@@ -99,6 +100,27 @@ struct missionMotion_t {
 
 missionMotion_t missionMotion;
 
+// Both Help windows are children of their corresponding selection menu.
+// Menus_CloseByName pops only the top window, without rerunning onOpen.
+void PushHelp( idDict &state ) {
+	if ( state.GetBool( "selection_help" ) ) {
+		return;
+	}
+	state.SetInt( "selection_parent_cursor", state.GetInt( "selection_cursor" ) );
+	state.SetBool( "selection_help", true );
+}
+
+void PopHelp( idDict &state, int page ) {
+	const int count	 = Rows( state );
+	const int saved	 = state.GetInt( "selection_parent_cursor", "-1" );
+	const int cursor = saved < 0 ? state.GetInt( "selection_cursor" ) : saved;
+	state.SetBool( "selection_help", false );
+	state.Delete( "selection_parent_cursor" );
+	state.SetInt( "selection_cursor",
+				  jkx::RestoreFocusJK3SP( cursor, count + 1, EnabledRows( state, page ) | ( 1u << count ) ) );
+	gameLocal.Printf( "JKX campaign dismissed help page=%d\n", page );
+}
+
 void SetPage( idDict &state, int page ) {
 	const int old = state.GetInt( "selection_page" );
 	if ( page == BRIEFING && old == MISSIONS ) {
@@ -124,13 +146,30 @@ void SetPage( idDict &state, int page ) {
 		}
 	}
 	state.SetInt( "selection_page", page );
-	state.SetBool( "selection_help", page == FORCE && state.GetInt( "selection_story" ) == 1 );
+	state.SetBool( "selection_help", false );
+	state.Delete( "selection_parent_cursor" );
 	const unsigned int enabled = EnabledRows( state, page );
 	const int		   first   = page == FORCE && state.GetInt( "selection_power", "-1" ) >= 0 ? 8 : 0;
 	state.SetInt( "selection_cursor", jkx::CampaignFocus( first - 1, 1, Rows( state ), enabled ) );
+	if ( jkx::CampaignInstructionsJK3SP( state.GetInt( "selection_story" ), page == FORCE, page == WEAPONS,
+										 old == CONFIRM ) ) {
+		PushHelp( state );
+	}
 	state.SetBool( "selection_failed", false );
 	gameLocal.Printf( "JKX campaign page=%d tier=%d story=%d\n", page, state.GetInt( "selection_tier" ),
 					  state.GetInt( "selection_story" ) );
+}
+
+const char *StorySpeaker( const idDict &layout, bool victory, const char *head ) {
+	const char *const actors[] = { "luke", "kyle", "protocol", "wedge" };
+	for ( const char *actor : actors ) {
+		const char *name	= victory && !idStr::Cmp( actor, "protocol" ) ? "prot" : actor;
+		const char *choices = layout.GetString( va( "headtest_%s_%s", victory ? "summary" : "goto", name ) );
+		if ( jkx::MenuValueJK3SP( choices, head ) ) {
+			return actor;
+		}
+	}
+	return "";
 }
 
 void SummaryPage( idPlayer &player, int page ) {
@@ -138,6 +177,7 @@ void SummaryPage( idPlayer &player, int page ) {
 	const int	story	= state.GetInt( "selection_story" );
 	const idStr head	= state.GetString( "selection_head" );
 	const char *speaker = "";
+	const idDict *layout  = gameLocal.FindEntityDefDict( "academy_selection", false );
 	idStr		line;
 	if ( page == ALIGNMENT ) {
 		const bool kyle = gameLocal.random.RandomInt( 101 ) < 50;
@@ -165,10 +205,13 @@ void SummaryPage( idPlayer &player, int page ) {
 			speaker = story == 8 ? "protocol" : story == 3 || story == 4 || story == 10 ? "luke" : "kyle";
 		}
 	}
+	if ( layout && layout->FindKey( "headtest_summary_luke" ) &&
+		 ( page == VICTORY || ( page == STORY && story % 6 == 1 ) ) ) {
+		speaker = StorySpeaker( *layout, page == VICTORY, head );
+	}
 	state.Set( "selection_line", line );
 	state.Set( "selection_speaker", speaker );
 	SetPage( state, page );
-	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
 	if ( layout && !state.GetBool( "selection_silent" ) ) {
 		const char *path = layout->GetString( "voice_" + line );
 		if ( path[ 0 ] ) {
@@ -205,6 +248,14 @@ const char *powerItems[]  = { "heal", "mindtrick", "protect", "absorb", "drain",
 const char *weaponItems[] = { "brifle", "disruptor", "bowcaster", "repeater", "demp",  "flechette", "concussion",
 							  "rocket", "thermal",	 "tripmine",  "detpack",  "saber", "bpistol" };
 
+bool WeaponVisible( const idDict *layout, int story, int index ) {
+	if ( !jkx::LoadoutWeaponJK3( story, index ) ) {
+		return false;
+	}
+	const char *choices = layout ? layout->GetString( va( "storytest_weapon_%s_button", weaponItems[ index ] ) ) : "";
+	return !*choices || jkx::MenuValueJK3SP( choices, va( "%d", story ) );
+}
+
 jkx::loadoutJK3_t Loadout( const idDict &state ) {
 	jkx::loadoutJK3_t result;
 	if ( state.FindKey( "selection_slot0" ) ) {
@@ -228,9 +279,14 @@ unsigned int EnabledRows( const idDict &state, int page ) {
 	unsigned int enabled = ( 1u << count ) - 1;
 	if ( page == MISSIONS ) {
 		const int	tier	  = state.GetInt( "selection_tier" );
-		const idStr completed = state.GetString( "selection_complete" );
+		const char	 *completed = state.GetString( "selection_complete" );
+		const idDict *layout	= gameLocal.FindEntityDefDict( "academy_selection", false );
 		for ( int i = 0; i < 5; ++i ) {
-			if ( completed.Find( missions[ tier * 5 + i ].key, false ) >= 0 ) {
+			const char *key = missions[ tier * 5 + i ].key;
+			if ( layout ) {
+				key = layout->GetString( va( "complete_tier%d_miss%d", tier + 1, i + 1 ), key );
+			}
+			if ( jkx::MenuValueJK3SP( completed, key ) ) {
 				enabled &= ~( 1u << i );
 			}
 		}
@@ -242,9 +298,10 @@ unsigned int EnabledRows( const idDict &state, int page ) {
 			}
 		}
 	} else if ( page == WEAPONS ) {
+		const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
 		const int story = state.GetInt( "selection_story" );
 		for ( int i = 0; i < 11; ++i ) {
-			if ( !jkx::LoadoutWeaponJK3( story, i ) ) {
+			if ( !WeaponVisible( layout, story, i ) ) {
 				enabled &= ~( 1u << i );
 			}
 		}
@@ -306,7 +363,7 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y )
 		if ( page == WEAPONS ) {
 			const jkx::loadoutJK3_t loadout = Loadout( state );
 			for ( int i = 0; i < 11; ++i ) {
-				if ( !jkx::LoadoutWeaponJK3( state.GetInt( "selection_story" ), i ) ) {
+				if ( !WeaponVisible( &layout, state.GetInt( "selection_story" ), i ) ) {
 					continue;
 				}
 				if ( Hit( layout.GetVec4( va( "weapon_%s_button", weaponItems[ i ] ) ), x, y ) ) {
@@ -556,7 +613,25 @@ void jkxCampaign::RecordExit( idDict &state, const idDict &exit ) {
 	}
 }
 
+static bool CampaignDatapad( const idPlayer &player ) {
+	return player.objectiveSystemOpen && player.objectiveSystem && jkxClassicHud::ClassicHudActive( ) &&
+		   cvarSystem->GetCVarBool( "ui_retained" ) && cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0;
+}
+
+static void CloseCampaignOverlay( idPlayer &player ) {
+	if ( CampaignDatapad( player ) ) {
+		player.ToggleObjectives( );
+	}
+	if ( jkx::CampaignSaberMenu( ) ) {
+		jkx::CloseForceMenuMP( );
+	}
+	ui_campaignMenu.SetBool( false );
+}
+
 bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || !player.CanChangeCampaignMap( ) ) {
+		return false;
+	}
 	idDict &state = player.spawnArgs;
 	if ( state.GetInt( "selection_page" ) || state.GetInt( "selection_reward" ) ) {
 		return true;
@@ -565,9 +640,7 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 	const int	reward = jkx::SaberStoryJK3SP( !menu.Icmp( "+saberstyleMenu" ), !menu.Icmp( "+saberMenu" ),
 											   exit.GetInt( "saber_menu" ) );
 	if ( reward ) {
-		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3SP ) {
-			return false;
-		}
+		CloseCampaignOverlay( player );
 		ClearSelection( state );
 		state.SetInt( "selection_reward", reward );
 		jkx::OpenSaberRewardJK3SP( player, reward );
@@ -587,6 +660,7 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 	if ( direct ? weaponMenu < 1 || weaponMenu > 3 : story < 1 || story > 18 ) {
 		return false;
 	}
+	CloseCampaignOverlay( player );
 	ClearSelection( state );
 	state.SetInt( "selection_story", story );
 	state.SetInt( "selection_tier", direct ? weaponMenu - 1 : ( story - 1 ) / 6 );
@@ -636,13 +710,6 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	if ( !page || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
 		return false;
 	}
-	if ( player.health <= 0 ) {
-		if ( page >= ACKNOWLEDGMENT ) {
-			player.StopSound( SND_CHANNEL_RADIO, false );
-		}
-		ClearSelection( state );
-		return false;
-	}
 	const int  move	  = cmd.forwardmove < -32 || cmd.rightmove > 32	  ? 1
 						: cmd.forwardmove > 32 || cmd.rightmove < -32 ? -1
 																	  : 0;
@@ -665,8 +732,7 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	}
 	if ( state.GetBool( "selection_help" ) ) {
 		if ( back || ( accept && !outside ) ) {
-			state.SetBool( "selection_help", false );
-			gameLocal.Printf( "JKX campaign dismissed help page=%d\n", page );
+			PopHelp( state, page );
 		}
 		return true;
 	}
@@ -676,7 +742,7 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	const bool hasHelp = page == FORCE || page == WEAPONS;
 	if ( hasHelp && accept && !back && state.GetInt( "selection_cursor" ) == Rows( state ) ) {
 		jkx::MenuFocusSoundSP( player, true );
-		state.SetBool( "selection_help", true );
+		PushHelp( state );
 		return true;
 	}
 	if ( page >= VICTORY ) {
@@ -739,11 +805,6 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	if ( page == MISSIONS ) {
 		const int	tier = state.GetInt( "selection_tier" );
 		const char *map	 = cursor == 5 ? academy[ tier ] : MissionDestination( tier, cursor, 0 );
-		idDict		pending;
-		pending.Set( "tiers_complete", state.GetString( "selection_complete" ) );
-		if ( Completed( pending, map ) ) {
-			return true;
-		}
 		state.Set( "selection_map", map );
 		state.SetBool( "selection_return", cursor == 5 );
 		state.SetInt( "selection_mission", cursor );
@@ -802,28 +863,93 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	return true;
 }
 
-static bool CampaignDatapad( const idPlayer &player ) {
-	return player.objectiveSystemOpen && player.objectiveSystem && jkxClassicHud::ClassicHudActive( ) &&
-		   cvarSystem->GetCVarBool( "ui_retained" ) && cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0;
+// CL_GenericMenu_f routes to the named ingame page. Use existing state
+// only: a console request never grants a story reward or completes a map.
+void jkxCampaign::OpenNamed( const idCmdArgs &args ) {
+	idPlayer			  *player = gameLocal.GetLocalPlayer( );
+	const jkx::gameTitle_t title  = gameLocal.CampaignTitle( );
+	if ( !player || title == jkx::TITLE_UNSET || gameLocal.inCinematic || gameLocal.GetCamera( ) ||
+		 !player->CanChangeCampaignMap( ) || args.Argc( ) != 2 ) {
+		return;
+	}
+	const char *name	= args.Argv( 1 );
+	idDict	   &state	= player->spawnArgs;
+	const int	page	= state.GetInt( "selection_page" );
+	const bool	academy = title == jkx::GAME_JK3;
+	if ( state.GetInt( "selection_reward" ) || state.GetBool( "selection_committed" ) ) {
+		return;
+	}
+	if ( page ) {
+		if ( ( page == FORCE && !idStr::Icmp( name, "ingameForceHelp" ) ) ||
+			 ( page == WEAPONS && !idStr::Icmp( name, "ingameWpnSelectHelp" ) ) ) {
+			PushHelp( state );
+		}
+		return;
+	}
+	static const char *const pages[] = { "datapadMissionMenu", "datapadWeaponsMenu", "datapadInventoryMenu",
+										 "datapadForcePowersMenu", "datapadMovesMenu" };
+	for ( int i = 0; i < 5; ++i ) {
+		if ( idStr::Icmp( name, pages[ i ] ) || ( i == 2 && academy ) || ( i == 4 && !academy ) ) {
+			continue;
+		}
+		if ( !jkxClassicHud::ClassicHudActive( ) || !player->objectiveSystem ||
+			 !cvarSystem->GetCVarBool( "ui_retained" ) || !cvarSystem->GetCVarInteger( "ui_hudLayout" ) ||
+			 jkx::CampaignSaberMenu( ) ) {
+			return;
+		}
+		if ( !player->objectiveSystemOpen ) {
+			player->ToggleObjectives( );
+		}
+		if ( player->objectiveSystemOpen ) {
+			const int target = i == 4 ? 2 : i;
+			if ( player->objectiveSystem->GetStateInt( "datapad_page" ) != target ) {
+				jkxDatapad::UpdateDatapadSelection( *player, target, 0 );
+			}
+			ui_campaignMenu.SetBool( true );
+		}
+		return;
+	}
+	if ( !academy ) {
+		return;
+	}
+	if ( !idStr::Icmp( name, "saberMenu" ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "saberMenu open" );
+		return;
+	}
+	const int story = state.GetInt( "tier_storyinfo" );
+	if ( !idStr::Icmp( name, "ingameGotoTier" ) || !idStr::Icmp( name, "ingameMissionSelect" ) ||
+		 !idStr::Icmp( name, "ingameWpnSelect" ) ||
+		 ( story > 0 && story <= 18 && !idStr::Icmp( name, va( "ingameMissionSelect%d", ( story - 1 ) / 6 + 1 ) ) ) ) {
+		idDict request;
+		request.Set( "nextMap", va( "+%s", name ) );
+		request.SetInt( "weapon_menu", state.GetInt( "weapon_menu" ) );
+		Open( *player, request );
+	}
 }
 
 bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 	if ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
+	if ( player.health <= 0 || player.spawnArgs.GetBool( "missionStatusShow" ) ) {
+		if ( ui_campaignMenu.GetBool( ) || jkx::CampaignSaberMenu( ) || CampaignDatapad( player ) ) {
+			CloseCampaignOverlay( player );
+		}
+		const int page = player.spawnArgs.GetInt( "selection_page" );
+		if ( page >= ACKNOWLEDGMENT ) {
+			player.StopSound( SND_CHANNEL_RADIO, false );
+		}
+		if ( page || player.spawnArgs.GetInt( "selection_reward" ) ) {
+			ClearSelection( player.spawnArgs );
+		}
+		return false;
+	}
 	const int reward = player.spawnArgs.GetInt( "selection_reward" );
 	if ( reward && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
 		// The draft UI is transient. Restore a pending choice from this
 		// actor's saved fields after loading, before accepting gameplay input.
-		if ( player.health <= 0 ) {
-			if ( jkx::CampaignSaberMenu( ) ) {
-				jkx::CloseForceMenuMP( );
-			}
-			ClearSelection( player.spawnArgs );
-		} else {
-			jkx::OpenSaberRewardJK3SP( player, reward );
-			return true;
-		}
+		jkx::OpenSaberRewardJK3SP( player, reward );
+		return true;
 	}
 	const bool handled = SelectionInput( player, cmd, false );
 	const bool active  = player.spawnArgs.GetInt( "selection_page" ) || CampaignDatapad( player );
@@ -850,7 +976,7 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 		if ( cancel ) {
 			const int page = player->spawnArgs.GetInt( "selection_page" );
 			if ( player->spawnArgs.GetBool( "selection_help" ) ) {
-				player->spawnArgs.SetBool( "selection_help", false );
+				PopHelp( player->spawnArgs, page );
 			} else if ( page == FORCE || page == WEAPONS ) {
 				const idSoundShader *cue = declManager->FindSound( "sound/jk3/interface/menuroam", false );
 				if ( cue ) {
@@ -1330,11 +1456,11 @@ struct selectionView_t {
 		if ( page == MISSIONS ) {
 			Label( layout.GetVec4( group + "map_title" ), Localized( layout, "GALACTIC_MAP" ), menuBlue, 1 );
 			Label( idVec4( 40, 302, 320, 22 ), Localized( strings, "menu_MISSIONS" ), menuBlue, 1 );
+			const unsigned int available = EnabledRows( state, page );
 			for ( int i = 0; i < Rows( state ); ++i ) {
 				const bool returning = i == 5;
 				const int  row		 = tier * 5 + Min( 4, i );
-				const bool done =
-					!returning && idStr( state.GetString( "selection_complete" ) ).Find( missions[ row ].key ) >= 0;
+				const bool done		 = !returning && !( available & ( 1u << i ) );
 				idVec4 r = returning ? idVec4( 52, 443, 290, 19 ) : layout.GetVec4( group + va( "miss%d", i + 1 ) );
 				if ( cursor == i ) {
 					Picture( idVec4( 20, r.y - 2, 380, 22 ), "jk3/classic/menu_buttonback" );
@@ -1420,7 +1546,7 @@ struct selectionView_t {
 		const jkx::loadoutJK3_t loadout = Loadout( state );
 		const int				story	= state.GetInt( "selection_story" );
 		for ( int i = 0; i < 13; ++i ) {
-			if ( i < 11 && !jkx::LoadoutWeaponJK3( story, i ) ) {
+			if ( i < 11 && !WeaponVisible( &layout, story, i ) ) {
 				continue;
 			}
 			const idStr key		 = idStr( "weapon_" ) + weaponItems[ i ];

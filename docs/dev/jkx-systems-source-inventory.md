@@ -1293,3 +1293,7 @@ Kejim Post → Yavin1b (r5_jk2_bb0fd97c) and Yavin1b → Pit (r5_jk3_153d5674) b
 ## X4 mounted poses and holds
 
 - **Academy arena.** G_AllocateVehicleObject, G_CreateFakeClient and G_CleanAllFakeClients allocate and release per-entity backing state. V7 and V10 supersede the earlier missing mount finding. The native vehicle spawner allocates a separate jkxMount. Its positions, passenger life checks, snapshot reader and stale cleanup keep seat ownership independent of the client array. The destructor releases remaining replicas. Native entity lifetime replaces Raven's static vehicle pool and fake-client array, including their separate allocation limits. Check pilot loss, observer re-entry and slot reuse.
+
+## X6 menu capture and conditions
+
+The shared command table registers uimenu for named campaign pages. OpenNamed verifies campaign, player and page context. Both multiplayer modes decline activation. Session input capture preserves binding release through editor changes. See [menu ownership](jkx-presentation-source-inventory.md#x6-menu-capture-and-conditions).

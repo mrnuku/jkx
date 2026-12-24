@@ -4388,7 +4388,8 @@ idSessionLocal::Clear
 ===============
 */
 void idSessionLocal::Clear() {
-	
+	classicPointerOwner = openq4::MENU_CAPTURE_NONE;
+
 	insideUpdateScreen = false;
 	insidePacifierUpdate = false;
 	startupLoadingHandoff = false;
@@ -11087,6 +11088,24 @@ bool Session_IsLoadingOrInitScreen( void ) {
 
 bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
     if (!NativeInput_SessionCurrent()) return false;
+	// Release the original scrollbar before a covering console or GUI takes
+	// input. Focus loss can clear key state without delivering a mouse-up.
+	if ( classicPointerOwner != openq4::MENU_CAPTURE_NONE ) {
+		const bool click = event->evType == SE_KEY && event->evValue == K_MOUSE1;
+		const bool held	 = click ? event->evValue2 != 0 : idKeyInput::IsDown( K_MOUSE1 );
+		const bool covered =
+			!mapSpawned || movieCount || guiActive || guiTest || console->Active( ) || RetainedUI_IsOpen( );
+		if ( openq4::EndPointerCapture( classicPointerOwner, held, covered, click && held ) ) {
+			const bool voice	= classicPointerOwner == openq4::MENU_CAPTURE_VOICE;
+			classicPointerOwner = openq4::MENU_CAPTURE_NONE;
+			if ( mapSpawned && cvarSystem->GetCVarBool( voice ? "ui_voiceMenu" : "ui_forceMenu" ) ) {
+				cmdSystem->BufferCommandText( CMD_EXEC_NOW, voice ? "voiceMenuInput release" : "forceMenu release" );
+				if ( !NativeInput_SessionCurrent( ) ) {
+					return true;
+				}
+			}
+		}
+	}
 	if ( movieCount != 0 ) {
 		const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - movieStart;
 		if ( event->evType == SE_KEY && event->evValue2 == 1 && elapsed >= 1200 &&
@@ -11176,14 +11195,6 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 		return true;
 	}
 
-	// End scrollbar capture without swallowing a release needed by a native binding.
-	if ( event->evType == SE_KEY && event->evValue == K_MOUSE1 && !event->evValue2 ) {
-		if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "voiceMenuInput release" );
-		} else if ( cvarSystem->GetCVarBool( "ui_forceMenu" ) ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu release" );
-		}
-	}
 	if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
 		if ( event->evType == SE_MOUSE ) {
 			cmdSystem->BufferCommandText( CMD_EXEC_NOW,
@@ -11191,6 +11202,9 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 			return true;
 		}
 		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
+			if ( event->evValue == K_MOUSE1 ) {
+				classicPointerOwner = openq4::MENU_CAPTURE_VOICE;
+			}
 			cmdSystem->BufferCommandText(
 				CMD_EXEC_NOW, va( "voiceMenuInput key %d %d", event->evValue, idKeyInput::IsDown( K_CTRL ) ? 1 : 0 ) );
 			return true;
@@ -11245,6 +11259,9 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				command = draft ? "left" : NULL;
 				break;
 			case K_MOUSE1:
+				if ( draft ) {
+					classicPointerOwner = openq4::MENU_CAPTURE_FORCE;
+				}
 				command = draft ? "click" : NULL;
 				break;
 			case K_MOUSE2:

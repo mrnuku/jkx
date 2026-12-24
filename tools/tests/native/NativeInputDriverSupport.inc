@@ -1,5 +1,6 @@
 // Counted engine edges. The sink/effect bodies inserted below are production.
 #include <atomic>
+#include "src/framework/MenuCapture.h"
 #include <cstdarg>
 #include <cstdio>
 static std::vector<std::string> effects;
@@ -21,7 +22,7 @@ static constexpr int MAX_KEYS=K_LAST_KEY;
 static bool Key_IsControllerKey(int){return false;}
 // No headset: a pointer key is the desktop mouse's (VRSystem.cpp).
 static bool VR_HasInputFocus(){return false;}
-static int key_lastInputFamily=0;static constexpr int KEY_INPUT_FAMILY_CONTROLLER=1,KEY_INPUT_FAMILY_DESKTOP=2;
+[[maybe_unused]] static int key_lastInputFamily=0;static constexpr int KEY_INPUT_FAMILY_CONTROLLER=1,KEY_INPUT_FAMILY_DESKTOP=2;
 struct KeySlots{bool operator!=(std::nullptr_t)const{return true;}KeySlot operator[](int key){return {idKeyInput::down[key]};}} keys;
 struct Commands {
     unsigned executions=0,buffers=0;
@@ -29,7 +30,9 @@ struct Commands {
     void ExecuteCommandBuffer(){++executions;}
     void BufferCommandText(int,const char*){++buffers;auto call=std::move(callback);if(call)call();}
 } commandObject,*cmdSystem=&commandObject;
-static constexpr int CMD_EXEC_APPEND=0;
+enum { CMD_EXEC_NOW, CMD_EXEC_INSERT, CMD_EXEC_APPEND };
+// The counted driver endpoint has no developer screenshot binding.
+static void MenuFunctionKey(int key){idKeyInput::ExecKeyBinding(key);}
 using idStr=std::string;
 static unsigned sessionDeliveries=0,scrollSyncs=0,applicationDispatches=0;
 static bool RetainedUI_ProcessEvent(const sysEvent_t*){return false;}
@@ -50,6 +53,7 @@ struct ConsoleEndpoint {
     bool ProcessEvent(const sysEvent_t*,bool){auto call=std::move(callback);if(call)call();return consumes;}
 } consoleObject,*console=&consoleObject;
 class idSessionLocal {
+	openq4::menuCapture_t classicPointerOwner = openq4::MENU_CAPTURE_NONE;
 public:
 	int		 movieCount = 0;
 	unsigned movieStart = 0;
