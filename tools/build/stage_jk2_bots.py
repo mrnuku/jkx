@@ -149,13 +149,17 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
 
     receipt = ROOT / ".tmp/jkx" / f"{title}-arena-text.json"
     installed = runtime / "jkx"
+    digits = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
+    previous = {}
     if receipt.exists():
-        for key, digest in json.loads(receipt.read_text(encoding="utf-8")).items():
+        previous = json.loads(receipt.read_text(encoding="utf-8"))
+        for key, digest in previous.items():
             path = installed / key
             if (not path.is_relative_to(installed) or path.resolve() != path
                     or sha256(path.read_bytes()).hexdigest() != digest):
                 raise ValueError(f"Changed arena HUD file {path}")
-        return
+        if digits <= previous.keys():
+            return
     game = profile / "jkx"
 
     def run(label, command):
@@ -170,13 +174,28 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
     required = {f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
                 f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
                 f"strings/english_{title}mp_server.lang"}
+    required.update(digits)
+    required.update(previous)
     if not required <= set(keys):
         raise ValueError(f"Missing arena HUD outputs {required - set(keys)}")
     for key in keys:
         dest = installed / key
-        if dest.resolve() != dest or dest.exists():
+        if dest.resolve() != dest or (dest.exists() and key not in previous):
             raise FileExistsError(dest)
-    promote_scene(game, installed, keys, {}, receipt)
+    # Refresh the earlier text-only receipt with the full-size score digits.
+    # Preserve the old publication if a native output cannot be installed.
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory(dir=receipt.parent) as temp:
+        for key in previous:
+            backup = Path(temp) / key
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(installed / key, backup)
+        try:
+            promote_scene(game, installed, keys, {}, receipt)
+        except BaseException:
+            for key in previous:
+                shutil.copy2(Path(temp) / key, installed / key)
+            raise
 
 
 def main():

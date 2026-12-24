@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "ClassicHud.h"
 #include "Layers.h"
+#include "CampaignClock.h"
 #include "../sp/hud/Datapad.h"
 #include "../mp/hud/ClassicHud.h"
 #include "../weapon/ArsenalPickupPolicy.h"
@@ -12,6 +13,22 @@ static idCVar cg_hudStyle( "cg_hudStyle", "classic", CVAR_GAME | CVAR_ARCHIVE, "
 
 static idCVar cg_missionInfoFlashTime( "cg_missionInfoFlashTime", "10000", CVAR_GAME | CVAR_INTEGER,
 									   "Datapad update duration in milliseconds" );
+
+static idCVar cg_drawTimer( "cg_drawTimer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+							"Show elapsed level time on the Classic campaign HUD" );
+
+void jkxClassicHud::DrawCampaignClock( ) {
+	if ( gameLocal.isMultiplayer || !cg_drawTimer.GetInteger( ) || !ClassicHudActive( ) ) {
+		return;
+	}
+	const jkx::campaignClock_t clock( gameLocal.time );
+	const idStr				   text		= va( "%d:%02d", clock.minutes, clock.seconds );
+	const bool				   viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const float width = jkxClassicMatchHud::FontMetrics( text ).x;
+	jkxClassicMatchHud::FontLine( text, 635.f - width, 2.f, idVec4( .996f, .796f, .398f, 1.f ) );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
 
 void jkxClassicHud::DrawAmmoWarning( ) {
 	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_981194" ), 320, 64, 560,

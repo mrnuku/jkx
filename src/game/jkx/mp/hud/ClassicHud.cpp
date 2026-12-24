@@ -5,6 +5,7 @@
 #include "../Pickup.h"
 #include "Health.h"
 #include "Disconnect.h"
+#include "Lagometer.h"
 #include "../ScoreRows.h"
 #include "../../jk2mp/Warmup.h"
 #include "../Player.h"
@@ -123,6 +124,36 @@ void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, 
 
 static idCVar cg_lagometer( "cg_lagometer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							"Show network latency and packet loss" );
+
+static void DrawLagometerMP( const jkx::lagometer_t &samples ) {
+	if ( samples.lastSequence < 0 ) {
+		return;
+	}
+	const bool		  academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const idMaterial *back	  = declManager->FindMaterial( academy ? "jk3/classic/lag" : "jk2/classic/lag" );
+	const idMaterial *white	  = declManager->FindMaterial( "_white" );
+	renderSystem->SetColor( colorWhite );
+	renderSystem->DrawStretchPic( 592, 336, 48, 48, 0, 0, 1, 1, back );
+	// Raven uses separate time bases. A slow render frame must not erase intervening snapshots.
+	for ( unsigned i = 0; i < 48; ++i ) {
+		const float x	   = 639.0f - i;
+		const int	offset = samples.frames[ ( samples.frameHead - 1 - i ) % samples.count ];
+		if ( offset ) {
+			const float height = idMath::ClampFloat( 0, 16, idMath::Fabs( float( offset ) ) * ( 16.0f / 300 ) );
+			renderSystem->SetColor( offset > 0 ? colorYellow : colorBlue );
+			renderSystem->DrawStretchPic( x, offset > 0 ? 352 - height : 352, 1, height, 0, 0, 0, 0, white );
+		}
+	}
+	for ( unsigned i = 0; i < 48; ++i ) {
+		const int ping = samples.snapshots[ ( samples.snapshotHead - 1 - i ) % samples.count ];
+		if ( ping ) {
+			const float height = ping < 0 ? 24 : idMath::ClampFloat( 0, 24, ping * ( 24.0f / 900 ) );
+			renderSystem->SetColor( ping < 0 ? colorRed : colorGreen );
+			renderSystem->DrawStretchPic( 639.0f - i, 384 - height, 1, height, 0, 0, 0, 0, white );
+		}
+	}
+	renderSystem->SetColor( colorWhite );
+}
 
 static bool RedTeam( int team ) {
 	return team == TEAM_MARINE;
@@ -266,6 +297,7 @@ void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
 }
 
 #include "PowerIcons.inl"
+#include "Match.inl"
 
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
@@ -350,18 +382,15 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 					  525, 36 + 17 * i, 90, teamColor );
 			}
 		}
-	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-		// Academy's mini-scoreboard has no two-place FFA list.
-		if ( !local->spectating && view.health > 0 && !rvDuelGameState::PowerDuel( ) ) {
-			const bool	duel = gameLocal.gameType == GAME_DUEL;
-			const int	row	 = duel && gameLocal.mpGame.GetRankedPlayer( 0 ) == &view ? 2 : 1;
-			const idStr name = hud.GetStateString( va( "player%d_name", row ) );
+	} else if ( DrawDuelOpponentMP( view, stackBottom ) ) {
+		// The actual challenger or opposing seat replaces the FFA leader.
+	} else if ( MatchAcademyMP( ) ) {
+		if ( cg_drawEnemyInfo.GetBool( ) && !local->spectating && view.health > 0 && gameLocal.gameType != GAME_DUEL ) {
+			const idStr name = hud.GetStateString( "player1_name" );
 			if ( !name.IsEmpty( ) ) {
-				stackBottom = duel ? 90 : 105;
+				stackBottom = 105;
 				Text( name, 630, 82, 155, colorWhite, 1.f, true );
-				if ( !duel ) {
-					Text( hud.GetStateString( "player1_score" ), 630, 97, 60, colorWhite, 1.f, true );
-				}
+				Text( hud.GetStateString( "player1_score" ), 630, 97, 60, colorWhite, 1.f, true );
 			}
 		}
 	} else {
@@ -406,48 +435,44 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			}
 		}
 	}
+	jkx::LagometerMP( ).Frame( gameLocal.framenum, gameLocal.time );
 	if ( cg_lagometer.GetBool( ) ) {
+		DrawLagometerMP( jkx::LagometerMP( ) );
 		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 582, 83, 106, cyan );
 	}
-	if ( state == WARMUP ) {
+	if ( state == WARMUP && !hud.GetStateBool( "oq4_following" ) ) {
 		rvGameState *match = gameLocal.mpGame.GetGameState( );
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && match &&
-			 match->GetNextMPGameState( ) == COUNTDOWN ) {
-			if ( !hud.GetStateBool( "oq4_following" ) ) {
-				const int end		= match->GetNextMPGameStateTime( );
-				const int remaining = jkx::WarmupSecondsJK2MP( gameLocal.time, end );
-				// CG_DrawWarmup plays each count once, even when several
-				// rendered frames show the same movement tick.
-				if ( remaining != hud.GetStateInt( "jkx_warmupCount" ) ) {
-					hud.SetStateInt( "jkx_warmupCount", remaining );
-					if ( remaining >= 1 && remaining <= 3 ) {
-						const announcerSound_t cues[] = { AS_GENERAL_ONE, AS_GENERAL_TWO, AS_GENERAL_THREE };
-						gameLocal.mpGame.ScheduleAnnouncerSound( cues[ remaining - 1 ], gameLocal.time );
-					}
-				}
-				if ( !end ) {
-					Text( common->GetLocalizedString( "#str_41318" ), 320, 78, 450, gold, 1.3f );
-				} else if ( remaining ) {
-					Text( va( common->GetLocalizedString( "#str_41446" ), va( "%d", remaining ) ), 320, 78, 450, gold,
-						  1.3f );
+		if ( !MatchAcademyMP( ) && match && match->GetNextMPGameState( ) == COUNTDOWN ) {
+			const int end		= match->GetNextMPGameStateTime( );
+			const int remaining = jkx::WarmupSecondsJK2MP( gameLocal.time, end );
+			if ( remaining != hud.GetStateInt( "jkx_warmupCount" ) ) {
+				hud.SetStateInt( "jkx_warmupCount", remaining );
+				if ( remaining >= 1 && remaining <= 3 ) {
+					const announcerSound_t cues[] = { AS_GENERAL_ONE, AS_GENERAL_TWO, AS_GENERAL_THREE };
+					gameLocal.mpGame.ScheduleAnnouncerSound( cues[ remaining - 1 ], gameLocal.time );
 				}
 			}
+			if ( !end ) {
+				MatchLineMP( common->GetLocalizedString( "#str_41318" ), 24 );
+			} else if ( remaining ) {
+				MatchLineMP( gameLocal.mpGame.GetLongGametypeName( gameLocal.serverInfo.GetString( "si_gameType" ) ),
+							 90, 1.5f );
+				MatchLineMP( va( common->GetLocalizedString( "#str_41446" ), va( "%d", remaining ) ), 125,
+							 jkx::WarmupScaleMP( remaining ) );
+			}
 		} else {
-			Text( hud.GetStateString( "oq4_warmup_status" ), 320, 78, 450, gold, 1.3f );
+			// Academy's retail server disables the original timer. Native
+			// managed matches still need their ready and countdown prompts.
+			MatchLineMP( hud.GetStateString( "oq4_warmup_status" ), MatchAcademyMP( ) ? 60 : 24 );
 			Text( hud.GetStateString( "readytext" ), 320, 98, 440, colorWhite );
 		}
-	} else if ( hud.GetStateBool( "oq4_countdown" ) ) {
-		Text( hud.GetStateString( "oq4_clock" ), 320, 78, 212, gold, 1.8f );
+	} else if ( hud.GetStateBool( "oq4_countdown" ) && !hud.GetStateBool( "oq4_following" ) ) {
+		Text( hud.GetStateString( "oq4_clock" ), 320, 125, 212, gold, 1.8f );
 	} else if ( state == SUDDENDEATH ) {
 		Text( common->GetLocalizedString( "#str_981197" ), 320, 78, 430, gold, 1.3f );
 	}
 	if ( local->spectating ) {
-		if ( hud.GetStateBool( "oq4_following" ) ) {
-			Text( hud.GetStateString( "oq4_follow_name" ), 320, 346, 290, cyan, 1.25f );
-		}
-		for ( int i = 0; i < 3; i++ ) {
-			Text( hud.GetStateString( va( "spectatetext%d", i ) ), 320, 374 + 18 * i, 330, i ? colorWhite : gold );
-		}
+		DrawSpectatorMP( view, hud );
 	} else if ( hud.GetStateInt( "oq4_respawn" ) ) {
 		const int remaining = hud.GetStateInt( "oq4_respawn_in" );
 		Text( remaining ? va( "%d", remaining ) : common->GetLocalizedString( "#str_981198" ), 320, 344, 360, gold,
@@ -485,57 +510,88 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
+#include "Scoreboard.inl"
+
 void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int local, bool review, int scroll ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	const idVec4	  gold( 1, .82f, .34f, 1 );
-	const idVec4	  blue( .42f, .83f, 1, 1 );
-	const idMaterial *white = declManager->FindMaterial( "_white" );
-	renderSystem->SetColor( idVec4( .01f, .025f, .055f, .84f ) );
-	renderSystem->DrawStretchPic( 68, 53, 504, 374, 0, 0, 1, 1, white );
-	const bool	 teams = gameLocal.IsTeamGame( );
-	const bool	 duel  = gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	const idVec4 red( 1, .35f, .25f, 1 );
-	Text( review ? common->GetLocalizedString( "#str_981207" ) : gameLocal.serverInfo.GetString( "si_name" ), 320, 71,
-		  teams ? 350 : 485, gold, 1.45f );
-	if ( teams ) {
-		const int redTeam = RedTeam( 0 ) ? 0 : 1;
-		Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( redTeam ) ), 108, 71, 57, red, 1.45f );
-		Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( 1 - redTeam ) ), 532, 71, 57, blue, 1.45f );
+	const bool	teams	 = gameLocal.IsTeamGame( );
+	const bool	duel	 = gameLocal.gameType == GAME_DUEL;
+	const bool	academy	 = MatchAcademyMP( );
+	const int	line	 = jkx::BoardHeightMP( count );
+	const int	capacity = jkx::BoardCapacityMP( count );
+	const float scale	 = line == 25 ? 1.f : .75f;
+	int			mine	 = -1;
+	int			rank	 = -1;
+	for ( int i = 0; i < count; ++i ) {
+		if ( rows[ i ].client == local ) {
+			mine = i;
+			if ( !teams && !rows[ i ].spectator && rows[ i ].ping >= 0 ) {
+				rank = i;
+				while ( rank > 0 && rows[ rank - 1 ].score == rows[ i ].score ) {
+					--rank;
+				}
+			}
+			break;
+		}
 	}
-	Text( common->GetLocalizedString( "#str_981203" ), 189, 97, 209, blue );
-	Text( common->GetLocalizedString( "#str_981195" ), 345, 97, 79, blue );
-	Text( common->GetLocalizedString( "#str_981204" ), 431, 97, 75, blue );
-	Text( common->GetLocalizedString( "#str_981205" ), 517, 97, 75, blue );
-	for ( int i = scroll; i < Min( count, scroll + 15 ); i++ ) {
-		const jkxScoreRow &row	= rows[ i ];
-		const int		   y	= 119 + ( i - scroll ) * 20;
-		const bool		   mine = row.client == local;
-		const idVec4	   tint = row.team < 0 ? colorWhite : RedTeam( row.team ) ? red : blue;
-		renderSystem->SetColor( mine ? idVec4( .96f, .68f, .18f, .31f )
-									 : idVec4( tint.x, tint.y, tint.z, i % 2 ? .13f : .06f ) );
-		renderSystem->DrawStretchPic( 76, y - 9, 488, 18, 0, 0, 1, 1, white );
-		const int flag = row.powerups & ( jkx::SCORE_NEUTRAL_FLAG | jkx::SCORE_RED_FLAG | jkx::SCORE_BLUE_FLAG );
-		if ( flag && cg_drawIcons.GetBool( ) && !DrawFlagModelMP( flag, y ) ) {
-			renderSystem->SetColor( flag & jkx::SCORE_NEUTRAL_FLAG ? colorWhite
-									: flag & jkx::SCORE_RED_FLAG   ? red
-																   : blue );
-			renderSystem->DrawStretchPic( 81, y - 6, 2, 13, 0, 0, 1, 1, white );
-			renderSystem->DrawStretchPic( 83, y - 6, 9, 6, 0, 0, 1, 1, white );
+	BoardSummaryMP( rows, count, mine, rank, review );
+	const idMaterial *strip =
+		declManager->FindMaterial( academy ? "jk3/classic/menu_buttonback" : "jk2/classic/menu_buttonback", false );
+	if ( strip ) {
+		renderSystem->SetColor( colorWhite );
+		renderSystem->DrawStretchPic( 60, 81, 520, 40, 0, 0, 1, 1, strip );
+	}
+	BoardLabelMP( MatchLabelMP( "NAME", "#str_981203" ), 100, 86, 235 );
+	BoardLabelMP( duel ? MatchLabelMP( "W_L", "#str_981132" ) : MatchLabelMP( "SCORE", "#str_981195" ), 342, 86, 64 );
+	// Keep JKX's ping column. Academy's PC release disabled this column.
+	BoardLabelMP( MatchLabelMP( "PING", "#str_981204" ), 408, 86, 64 );
+	BoardLabelMP( MatchLabelMP( "TIME", "#str_981205" ), 474, 86, 66 );
+	const idMaterial *white	   = declManager->FindMaterial( "_white" );
+	int				  y		   = 118 + ( teams ? line / 2 : 0 );
+	int				  previous = -2;
+	for ( int i = 0; i <= capacity; ++i ) {
+		const int index = jkx::BoardIndexMP( i, scroll, capacity, mine );
+		if ( index < 0 || index >= count ) {
+			break;
 		}
-		Text( row.name.c_str( ), flag ? 196 : 189, y, flag ? 193 : 207, mine ? gold : tint );
-		if ( row.ping < 0 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			Text( "-", 345, y, 79, colorWhite );
-			Text( "-", 431, y, 75, colorWhite );
-			Text( "-", 517, y, 75, colorWhite );
-			continue;
+		const jkxScoreRow &row	 = rows[ index ];
+		const int		   group = row.spectator || row.ping < 0 ? -1 : teams ? row.team : 0;
+		if ( previous != group ) {
+			if ( i ) {
+				y += 16;
+			}
+			if ( teams && group >= 0 ) {
+				int length = 1;
+				while ( i + length < capacity && index + length < count && rows[ index + length ].team == group ) {
+					++length;
+				}
+				renderSystem->SetColor4( RedTeam( group ) ? 1 : 0, 0, RedTeam( group ) ? 0 : 1, .33f );
+				renderSystem->DrawStretchPic( 95, y - 8, 450, length * line + ( line == 25 ? 8 : 16 ), 0, 0, 1, 1,
+											  white );
+			}
+			previous = group;
 		}
-		const char *score = duel			? va( "%d/%d", row.wins, row.losses )
-							: row.spectator ? common->GetLocalizedString( "#str_981206" )
-											: va( "%d", row.score );
-		Text( score, 345, y, 79, mine ? gold : colorWhite );
-		Text( va( "%d", row.ping ), 431, y, 75, colorWhite );
-		Text( va( "%d", row.minutes ), 517, y, 75, colorWhite );
+		if ( index == mine ) {
+			renderSystem->SetColor4( rank == 0 ? 0 : .7f, rank == 0 || rank == 1 ? 0 : .7f,
+									 rank == 1 || rank == 2 ? 0 : .7f, .7f );
+			renderSystem->DrawStretchPic( 95, y + 2, 450, line, 0, 0, 1, 1, white );
+		}
+		BoardMarkerMP( row, y, scale );
+		BoardLabelMP( row.name, 100, y, 236, .9f * scale );
+		if ( row.ping < 0 && academy ) {
+			BoardLabelMP( "-", 342, y, 64, scale, true );
+			BoardLabelMP( "-", 408, y, 64, scale, true );
+			BoardLabelMP( "-", 474, y, 66, scale, true );
+		} else {
+			const char *score = duel ? ( row.losses < 0 ? va( "%d/-", row.wins ) : va( "%d/%d", row.wins, row.losses ) )
+								: row.spectator ? common->GetLocalizedString( "#str_981206" )
+												: va( "%d", row.score );
+			BoardLabelMP( score, 342, y, 64, scale, true );
+			BoardLabelMP( va( "%d", row.ping ), 408, y, 64, scale, true );
+			BoardLabelMP( va( "%d", row.minutes ), 474, y, 66, scale, true );
+		}
+		y += line;
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

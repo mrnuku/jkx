@@ -25323,6 +25323,7 @@ static void ExportViewBorder( assetSet_t &assets ) {
 #include "Q3Credits.inl"
 #include "Q3Targeting.inl"
 #include "Q3ItemArt.inl"
+#include "Q3Portraits.inl"
 #include "Q3Results.inl"
 
 static void ExportAcademyHud( const char *base, const char *menuList ) {
@@ -25501,8 +25502,8 @@ static void ExportAcademyHud( const char *base, const char *menuList ) {
 	if ( !PublishGeneratedFile( output, materials.c_str( ), materials.Length( ) ) ) {
 		common->Error( "jkxQ3Convert: cannot publish %s", output.c_str( ) );
 	}
-	if ( !ExportCredits( assets ) || !ExportItemArt( assets ) || !ExportResults( assets ) ||
-		 !ExportTargeting( assets ) || !ExportHudMenu( assets, true, menuList, media ) ) {
+	if ( !ExportCredits( assets ) || !ExportPortraits( assets ) || !ExportItemArt( assets ) ||
+		 !ExportResults( assets ) || !ExportTargeting( assets ) || !ExportHudMenu( assets, true, menuList, media ) ) {
 		common->Error( "jkxQ3Convert: failed to export Academy HUD menu" );
 	}
 	common->Printf( "Academy Classic HUD exported\n" );
@@ -25593,8 +25594,9 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 			common->Error( "jkxQ3Convert: failed to export classic HUD image %s", source );
 		}
 	}
-	if ( !ExportCredits( assets ) || !ExportItemArt( assets ) || !ExportResults( assets ) ||
-		 !ExportTargeting( assets ) || !ExportHudMenu( assets, false, menuList, idStrList( ) ) ) {
+	if ( !ExportCredits( assets ) || !ExportPortraits( assets ) || !ExportItemArt( assets ) ||
+		 !ExportResults( assets ) || !ExportTargeting( assets ) ||
+		 !ExportHudMenu( assets, false, menuList, idStrList( ) ) ) {
 		common->Error( "jkxQ3Convert: failed to export Outcast HUD menu" );
 	}
 	const idStr output = "sound/jk2/interface/update.wav";

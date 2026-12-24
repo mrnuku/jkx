@@ -1057,6 +1057,10 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		DrawGoggles( );
 		// Scroll and captions survive a cinematic. Center prints remain above
 		// normal HUD text and misc cameras but are suppressed in cinematics.
+		// CG_DrawTimer survives zoom and camera cutaways, outside the status dials.
+		if ( !intermission && g_showHud.GetBool( ) ) {
+			jkxClassicHud::DrawCampaignClock( );
+		}
 		DrawCampaignInterfaceSP( false );
 		if ( !player->objectiveSystemOpen || !jkxClassicHud::ClassicHudActive( ) ) {
 			DrawSubtitles( );

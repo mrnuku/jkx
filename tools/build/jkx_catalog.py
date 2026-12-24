@@ -105,7 +105,7 @@ def pit():
                     recipe.require(output)
                     if cmd[1] == "jk2-classic-hud":
                         recipe.require("def/jk2_credits.def", "materials/jk2/items.mtr", "strings/english_jk2_results.lang")
-                        recipe.require("def/jk2_hud_menu.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd")
+                        recipe.require("def/jk2_hud_menu.def", "materials/jk2/portraits.mtr", "def/jk2mp_portraits.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd")
     for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3")):
         recipe.convert("--namespace", "jk2", "sound", RETAIL, f"sound/weapons/saber/{cue}.{ext}", cue)
         recipe.require(f"sound/jk2/{cue}.wav")
@@ -212,7 +212,7 @@ def academy(stem):
     recipe.convert("--title", "jk3", "jk3-classic-hud", RETAIL)
     recipe.require("def/jk3_credits.def", "sound/jk3_credits.sndshd", "materials/jk3/items.mtr",
                    "strings/english_jk3_results.lang", "sound/jk3/credits_light.wav", "sound/jk3/credits_dark.wav")
-    recipe.require("materials/jk3/targeting.mtr", "sound/jk3_targeting.sndshd")
+    recipe.require("materials/jk3/portraits.mtr", "def/jk3mp_portraits.def", "materials/jk3/targeting.mtr", "sound/jk3_targeting.sndshd")
     recipe.require("def/jk3_classic.def", "sound/jk3_classic.sndshd", "materials/jk3/classic.mtr",
                    "strings/english_jk3_classic.lang")
     for cue, source in (("hud_select", "sound/interface/sub_select.mp3"),

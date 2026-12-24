@@ -1,0 +1,66 @@
+static void BoardLabelMP( const char *text, int x, int y, int width, float scale = 1.f, bool smallFont = false ) {
+	const float height = ( smallFont ? 18 : 20 ) * scale;
+	jkxClassicMatchHud::Text( text, x, y + height * .5f, width, colorWhite, height / 15, false, true, smallFont );
+}
+
+static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int rank, bool review ) {
+	const rvDuelGameState *duel	 = MatchDuelMP( );
+	const idStr			   title = duel ? DuelTitleMP( *duel, false ) : idStr( "" );
+	MatchLineMP( title.IsEmpty( ) ? ( review ? common->GetLocalizedString( "#str_981207" )
+											 : gameLocal.serverInfo.GetString( "si_name" ) )
+								  : title.c_str( ),
+				 40 );
+	if ( gameLocal.IsTeamGame( ) ) {
+		const int winner = jkx::SiegeJK3MP( ) ? cvarSystem->GetCVarInteger( "g_siegeWinTeam" ) : 0;
+		const int red	 = gameLocal.mpGame.GetScoreForTeam( TEAM_MARINE );
+		const int blue	 = gameLocal.mpGame.GetScoreForTeam( TEAM_STROGG );
+		if ( winner == 1 || winner == 2 ) {
+			MatchLineMP( MatchLabelMP( winner == 1 ? "SIEGETEAM1WIN" : "SIEGETEAM2WIN", "#str_981207" ), 60 );
+		} else if ( red == blue ) {
+			MatchLineMP( va( "%s %d", MatchLabelMP( "TIEDAT", "#str_981138" ), red ), 60 );
+		} else {
+			const char *lead =
+				red > blue ? MatchLabelMP( "RED_LEADS", "#str_981136" ) : MatchLabelMP( "BLUE_LEADS", "#str_981137" );
+			MatchLineMP( va( "%s %d / %d", lead, Max( red, blue ), Min( red, blue ) ), 60 );
+		}
+	} else if ( rank >= 0 ) {
+		const char *place = MatchLabelMP( "PLACE", "" );
+		const char *of	  = MatchLabelMP( "OF", "" );
+		const char *with  = MatchLabelMP( "WITH", "" );
+		if ( *place && *of && *with ) {
+			MatchLineMP( va( "%d %s (%s %d) %s %d", rank + 1, place, of, count, with, rows[ mine ].score ), 60 );
+		} else {
+			MatchLineMP(
+				va( "%d/%d   %s %d", rank + 1, count, common->GetLocalizedString( "#str_981195" ), rows[ mine ].score ),
+				60 );
+		}
+	}
+}
+
+static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
+	const int flag = row.powerups & ( jkx::SCORE_NEUTRAL_FLAG | jkx::SCORE_RED_FLAG | jkx::SCORE_BLUE_FLAG );
+	if ( flag && cg_drawIcons.GetBool( ) ) {
+		if ( !DrawFlagModelMP( flag, y + 9 ) ) {
+			const idMaterial *white = declManager->FindMaterial( "_white" );
+			renderSystem->SetColor( flag & jkx::SCORE_NEUTRAL_FLAG ? colorWhite
+									: flag & jkx::SCORE_RED_FLAG   ? colorRed
+																   : colorBlue );
+			renderSystem->DrawStretchPic( 81, y + 3, 2, 13, 0, 0, 1, 1, white );
+			renderSystem->DrawStretchPic( 83, y + 3, 9, 6, 0, 0, 1, 1, white );
+		}
+	} else if ( rvDuelGameState::PowerDuel( ) ) {
+		const rvDuelGameState *duel	 = MatchDuelMP( );
+		const idPlayer		  *actor = MatchPlayerMP( row.client );
+		if ( duel && actor ) {
+			const jkx::duelTeam_t role = MatchRoleMP( *duel, *actor );
+			if ( role == jkx::duelTeam_t::LONE || role == jkx::duelTeam_t::DOUBLE ) {
+				const char *icon =
+					role == jkx::duelTeam_t::LONE ? "jk3/classic/pduel_icon_lone" : "jk3/classic/pduel_icon_double";
+				MatchIconMP( declManager->FindMaterial( icon, false ), 64, y, 32 * scale );
+			}
+		}
+	}
+	if ( row.reviewReady ) {
+		BoardLabelMP( MatchLabelMP( "READY", "#str_41711" ), MatchAcademyMP( ) ? 51 : 36, y + 2, 47, .7f * scale );
+	}
+}

@@ -17,8 +17,9 @@ def publish(base, run, profile, runtime, receipt, promote):
     material = "materials/jk3/classic.mtr"
     selector = [f"strings/{language}_jk3_selector.lang" for language in ("english", "french", "german", "spanish")]
     targeting = "materials/jk3/targeting.mtr"
+    portraits = "materials/jk3/portraits.mtr"
     cues = "sound/jk3_targeting.sndshd"
-    for key in [material, targeting, cues, *outputs, *selector]:
+    for key in [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *selector]:
         path = installed / key
         if path.is_symlink() or (path.exists() and sha256(path.read_bytes()).hexdigest() != previous.get(key)):
             raise FileExistsError(path)
@@ -46,8 +47,9 @@ def publish(base, run, profile, runtime, receipt, promote):
         raise ValueError("Academy HUD material bindings do not match the exported images")
     if len(paths) < 70:
         raise ValueError("Incomplete HUD dependency list")
-    keys = [material, targeting, cues, *outputs, *audio, *selector]
-    paths.extend(re.findall(r"^map (textures/\S+)", (scratch / targeting).read_text(), re.M))
+    keys = [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *audio, *selector]
+    for sheet in (targeting, portraits):
+        paths.extend(re.findall(r"^map (textures/\S+)", (scratch / sheet).read_text(), re.M))
     paths.extend(re.findall(r"^sound/jk3/\w+/\w+\.wav$", (scratch / cues).read_text(), re.M))
     paths.extend(re.findall(r"^map (textures/\S+)", (scratch / "materials/jk3/items.mtr").read_text(), re.M))
     paths.extend(re.findall(r"^sound/jk3/\w+\.wav$", (scratch / "sound/jk3_credits.sndshd").read_text(), re.M))

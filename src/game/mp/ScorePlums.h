@@ -56,6 +56,7 @@ private:
 
 	scorePlum_t				plums[ MAX_PLUMS ];
 	int						nextPlum;
+	float					lastPlumZ;
 	const idMaterial *		charSetMaterial;
 };
 
