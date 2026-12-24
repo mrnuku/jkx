@@ -1,4 +1,5 @@
 #include "Beast.h"
+#include "../entity/ScreenShake.h"
 #include "../../ai/BeastPolicy.h"
 #include "Throw.h"
 
@@ -31,6 +32,8 @@ void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool
 		return;
 	}
 	if ( smash ) {
+		// The first left-hand impact shakes every view in its PVS, even on a miss.
+		jkxScreenShake::Send( *this, EVENT_RANCOR_SHAKE, origin, 4.0f, 1000, false );
 		jkx::AddAlertEventJK3MP( *this, jkx::OutcastActorOrigin( *this ), 512, jkx::alertLevel_t::DANGER,
 								 jkx::alertType_t::SOUND );
 	}

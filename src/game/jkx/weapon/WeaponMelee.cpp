@@ -153,6 +153,7 @@ stateResult_t jkxWeaponMelee::State_Idle( const stateParms_t &parms ) {
 	if ( owner->GetGameTitle( ) == jkx::GAME_JK3 && alternate && cvarSystem->GetCVarBool( "g_debugMelee" ) ) {
 		const bool	grab = ( owner->usercmd.buttons & BUTTON_ATTACK ) != 0;
 		const char *pose = "BOTH_KYLE_GRAB";
+		jkx::saberMoveName_t kick = jkx::LS_NONE;
 		if ( grab ) {
 			if ( !owner->GetPhysics( )->HasGroundContacts( ) ) {
 				return SRESULT_WAIT;
@@ -161,7 +162,7 @@ stateResult_t jkxWeaponMelee::State_Idle( const stateParms_t &parms ) {
 			if ( owner->oldButtons & BUTTON_ZOOM ) {
 				return SRESULT_WAIT;
 			}
-			const jkx::saberMoveName_t kick = jkx::SelectKickJK3SP( *owner, jkx::PlayerLookEnemy( *owner ) );
+			kick = jkx::SelectKickJK3SP( *owner, jkx::PlayerLookEnemy( *owner ) );
 			if ( kick == jkx::LS_NONE ) {
 				return SRESULT_WAIT;
 			}
@@ -172,6 +173,9 @@ stateResult_t jkxWeaponMelee::State_Idle( const stateParms_t &parms ) {
 			nextAttackTime = animator->CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) + ( grab ? 200 : 0 );
 			owner->spawnArgs.Set( "meleeSpecial", pose );
 			owner->spawnArgs.SetInt( "meleeSpecialUntil", nextAttackTime );
+			if ( !grab ) {
+				owner->AutoKickViewJK3SP( kick );
+			}
 			if ( grab ) {
 				owner->spawnArgs.SetInt( "jkGrabUntil", nextAttackTime );
 			}

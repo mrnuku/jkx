@@ -511,6 +511,9 @@ int jkxWeaponSaber::PlayerPain( idPlayer &player, const char *damageDefName, int
 			if ( priorDebounce < now ) {
 				// Raven restricts this choice to the two poses that look good holding a saber.
 				const int pain = jkx::PickSaberPainAnim( animator );
+				if ( player.health < 10 && cvarSystem->GetCVarInteger( "d_slowmodeath" ) > 5 ) {
+					player.StartMatrixEffectSP( );
+				}
 				if ( saber && player.StartSaberAttackPose( pain, 100, both, saber->actorAttack ) ) {
 					saber->swing.Cancel( );
 					saber->saberMoves.Reset( );

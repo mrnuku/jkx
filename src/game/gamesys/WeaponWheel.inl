@@ -275,10 +275,13 @@ void idPlayer::ApplyWeaponWheelInputMask( void ) {
 	}
 }
 
-static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend ) {
+static void SetPlayerTimeScale( idPlayer &player, float wheelBlend ) {
 	float scale = WeaponWheelLerp( 1.0f, WEAPON_WHEEL_TIMESCALE_SCALE, wheelBlend );
 	if ( idPlayer::UsesJediMovementBounds( ) ) {
 		scale *= jkx::PlayerForceTimeScale( player );
+		if ( !gameLocal.isMultiplayer && player.spawnArgs.FindKey( "matrixStart" ) ) {
+			scale *= jkx::MatrixTimeSP( player );
+		}
 	}
 	if ( common->GetGameTimeScale( ) != scale ) {
 		common->SetGameTimeScale( scale );

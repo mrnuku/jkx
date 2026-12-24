@@ -25114,12 +25114,34 @@ static void ExportClassicDatapad( const char *base ) {
 
 #include "Q3ForceMenu.inl"
 
+static void ExportViewBorder( assetSet_t &assets ) {
+	const char		*source = "gfx/2d/backtile.jpg";
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
+		common->Error( "jkxQ3Convert: missing multiplayer view border %s", source );
+	}
+	idStr image;
+	if ( !SharedSource( source, bytes, "image", image ) ) {
+		image = outputNamespace.Assets( "textures" ) + "classic/backtile.jpg";
+	}
+	// CG_TileClear repeats a 64-pixel tile. The HUD's normal clamp would stretch its outer texels.
+	idStr material = outputNamespace.assets;
+	material += "/classic/backtile\n{\nnoShadows\n{\nmap " + image + "\ncolored\n}\n}\n";
+	const idStr output = outputNamespace.Assets( "materials" ) + "view_border.mtr";
+	if ( !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ||
+		 !PublishGeneratedFile( output, material.c_str( ), material.Length( ) ) ) {
+		common->Error( "jkxQ3Convert: cannot publish view border %s", output.c_str( ) );
+	}
+}
+
 // Academy SP ui/hud.menu, datapad menus and cg_main.cpp.
 static void ExportAcademyHud( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
+	ExportViewBorder( assets );
 	idStrList labels;
 	if ( !ExportForceLabels( assets, true, labels, true ) ) {
 		common->Error( "jkxQ3Convert: missing Academy Force selector text" );
@@ -25282,6 +25304,7 @@ static void ExportClassicHud( const char *base ) {
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
+	ExportViewBorder( assets );
 	static const char *const sources[] = {
 		"gfx/hud/atst_health_frame.tga",
 		"gfx/hud/hudleft.tga",

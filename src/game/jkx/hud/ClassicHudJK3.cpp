@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../gamesys/ViewOverlay.h"
 #include "../../Weapon.h"
 #include "ForceSelector.h"
 #include "../jk3sp/weapon/SaberCombat.h"
@@ -409,10 +410,10 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		}
 	}
 	DrawSelection( player, *layout, selected, switchTime );
-	const int	pickup = playerHud->State( ).GetInt( "pickup_until" ) - gameLocal.time;
+	const float pickupAlpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
 	const char *icon   = playerHud->State( ).GetString( "itemicon" );
-	if ( pickup > 0 && icon[ 0 ] ) {
-		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, pickup / 200.0f ) );
+	if ( pickupAlpha > 0 && icon[ 0 ] ) {
+		renderSystem->SetColor4( 1, 1, 1, pickupAlpha );
 		ClassicPic( 573, 320, 48, 48, icon );
 	}
 	const int battery = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;

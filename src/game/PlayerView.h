@@ -6,6 +6,7 @@
 #ifndef __GAME_PLAYERVIEW_H__
 #define __GAME_PLAYERVIEW_H__
 #include "gamesys/SubtitlePaging.h"
+#include "jkx/mp/ViewTint.h"
 
 /*
 ===============================================================================
@@ -64,6 +65,7 @@ private:
 	int	 campaignNoticeUntil = 0;
 	bool checkpointNotice	 = false;
 	idStr targetNotice;
+	jkx::viewTint_t campaignTint;
 	void DrawCampaignNotice( ) const;
 
 public:
@@ -81,6 +83,8 @@ public:
 // jnewquist: Controller rumble
 	float				CalculateShake( idAngles &shakeAngleOffset ) const;
 	void StartCameraShake( float amplitude, int milliseconds );
+	static void ShakeLocalView( int instance, float amplitude, int milliseconds );
+	void ExplosionEffects( float finish, float scale );
 	// RAVEN END
 
 	// RAVEN BEGIN
