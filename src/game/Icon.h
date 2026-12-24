@@ -12,6 +12,7 @@ public:
 	rvIcon();
 	~rvIcon();
 	void		UpdateIcon( const idVec3 &origin, const idMat3 &axis );
+	void UpdateStatusIcon( const char *name, const idVec3 &origin, const idMat3 &axis, int suppressViewID );
 	qhandle_t	CreateIcon( const char *mtr, int suppressViewID = 0 );
 	void		FreeIcon( void );
 	qhandle_t	GetHandle( void ) const;

@@ -25320,6 +25320,8 @@ static void ExportViewBorder( assetSet_t &assets ) {
 }
 
 // Academy SP ui/hud.menu, datapad menus and cg_main.cpp.
+#include "Q3Targeting.inl"
+
 static void ExportAcademyHud( const char *base, const char *menuList ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -25496,7 +25498,7 @@ static void ExportAcademyHud( const char *base, const char *menuList ) {
 	if ( !PublishGeneratedFile( output, materials.c_str( ), materials.Length( ) ) ) {
 		common->Error( "jkxQ3Convert: cannot publish %s", output.c_str( ) );
 	}
-	if ( !ExportHudMenu( assets, true, menuList, media ) ) {
+	if ( !ExportTargeting( assets ) || !ExportHudMenu( assets, true, menuList, media ) ) {
 		common->Error( "jkxQ3Convert: failed to export Academy HUD menu" );
 	}
 	common->Printf( "Academy Classic HUD exported\n" );
@@ -25587,7 +25589,7 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 			common->Error( "jkxQ3Convert: failed to export classic HUD image %s", source );
 		}
 	}
-	if ( !ExportHudMenu( assets, false, menuList, idStrList( ) ) ) {
+	if ( !ExportTargeting( assets ) || !ExportHudMenu( assets, false, menuList, idStrList( ) ) ) {
 		common->Error( "jkxQ3Convert: failed to export Outcast HUD menu" );
 	}
 	const idStr output = "sound/jk2/interface/update.wav";
@@ -28786,32 +28788,12 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 }
 
 static bool ExportArenaHudArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &source, bool additive ) {
+	idStr path;
+	if ( !ExportHudImage( assets, owned, source, path ) ) {
+		return false;
+	}
 	idStr leaf;
 	source.ExtractFileName( leaf );
-	assetReference_t ref;
-	idList<byte>	 bytes;
-	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
-		common->Warning( "jkxQ3Convert: missing arena HUD art %s", source.c_str( ) );
-		return false;
-	}
-	idStr path;
-	if ( !SharedSource( source, bytes, "image", path ) ) {
-		path = outputNamespace.Assets( "textures" ) + "classic/" + leaf;
-	}
-	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
-	if ( static_cast<idFile *>( prior ) != NULL ) {
-		idList<byte> existing;
-		existing.SetNum( bytes.Num( ) );
-		if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
-			 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: conflicting arena HUD art %s", path.c_str( ) );
-			return false;
-		}
-	} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
-		return false;
-	} else {
-		owned.Append( path );
-	}
 	leaf.StripFileExtension( );
 	materials += outputNamespace.assets;
 	materials += "/classic/" + leaf + "\n{\nnoShadows\n{\n";

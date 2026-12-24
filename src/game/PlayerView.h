@@ -71,6 +71,8 @@ private:
 	int			shieldHandle = -1;
 	void PresentShieldShell( );
 
+	bool binocularFlip	= true;
+	int	 binocularFrame = -1;
 	int gogglesLight = -1;
 	int gogglesFog	 = -1;
 	void PresentGoggles( const renderView_t &view );

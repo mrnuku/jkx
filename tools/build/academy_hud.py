@@ -14,7 +14,9 @@ def publish(base, run, profile, runtime, receipt, promote):
               "noforce": "sound/weapons/force/noforce.mp3"}
     material = "materials/jk3/classic.mtr"
     selector = [f"strings/{language}_jk3_selector.lang" for language in ("english", "french", "german", "spanish")]
-    for key in [material, *outputs, *selector]:
+    targeting = "materials/jk3/targeting.mtr"
+    cues = "sound/jk3_targeting.sndshd"
+    for key in [material, targeting, cues, *outputs, *selector]:
         path = installed / key
         if path.is_symlink() or (path.exists() and sha256(path.read_bytes()).hexdigest() != previous.get(key)):
             raise FileExistsError(path)
@@ -42,10 +44,12 @@ def publish(base, run, profile, runtime, receipt, promote):
         raise ValueError("Academy HUD material bindings do not match the exported images")
     if len(paths) < 70:
         raise ValueError("Incomplete HUD dependency list")
-    keys = [material, *outputs, *audio, *selector]
+    keys = [material, targeting, cues, *outputs, *audio, *selector]
+    paths.extend(re.findall(r"^map (textures/\S+)", (scratch / targeting).read_text(), re.M))
+    paths.extend(re.findall(r"^sound/jk3/\w+/\w+\.wav$", (scratch / cues).read_text(), re.M))
     for key in set(paths):
         if (scratch / key).is_file() and not (installed / key).exists():
-            if key.startswith("textures/jk3/"):
+            if key.startswith(("textures/jk3/", "sound/jk3/")):
                 keys.append(key)
         elif not (installed / key).is_file():
             raise FileNotFoundError(key)

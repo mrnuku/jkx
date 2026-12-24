@@ -2,6 +2,10 @@
 
 namespace jkx {
 // Retail MP forcepowers order, separate from the SP indices and action impulses.
+constexpr bool PromptForceRankMP( bool valid, bool covered, bool demo ) {
+	return !valid && !covered && !demo;
+}
+
 struct forceLoadout_t {
 	enum power_t {
 		Heal,

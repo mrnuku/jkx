@@ -12,6 +12,11 @@ public:
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 
 	bool IsAvailable( ) const;
+
+	bool HasNextCamera( ) const {
+		const idEntity *next = FindTarget( "source_target2", "security_next_entity" );
+		return next && next != this && next->IsType( jkxSecurityViewCamera::Type );
+	}
 	int UseDelay( ) const;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 	void UpdateCommand( const usercmd_t &cmd );

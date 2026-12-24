@@ -87,6 +87,24 @@ void rvIcon::UpdateIcon( const idVec3 &origin, const idMat3 &axis ) {
 	gameRenderWorld->UpdateEntityDef( iconHandle, &renderEnt );
 }
 
+void rvIcon::UpdateStatusIcon( const char *name, const idVec3 &origin, const idMat3 &axis, int suppressViewID ) {
+	const idMaterial *shader = name ? declManager->FindMaterial( name, false ) : NULL;
+	if ( !shader ) {
+		FreeIcon( );
+		return;
+	}
+	if ( iconHandle < 0 ) {
+		CreateIcon( name, suppressViewID );
+	}
+	renderEnt.customShader			  = shader;
+	renderEnt.suppressSurfaceInViewID = suppressViewID;
+	// CG_PlayerFloatSprite uses a radius of ten world units.
+	renderEnt.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = 20.0f;
+	renderEnt.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = 20.0f;
+	renderEnt.bounds								  = renderEnt.hModel->Bounds( &renderEnt );
+	UpdateIcon( origin, axis );
+}
+
 int rvIcon::GetWidth( void ) const {
 	return renderEnt.shaderParms[ SHADERPARM_SPRITE_WIDTH ];
 }

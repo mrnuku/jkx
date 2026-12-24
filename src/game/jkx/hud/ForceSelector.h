@@ -9,8 +9,9 @@ namespace jkx {
 constexpr const char *ForceIcon( int power ) {
 	constexpr const char *icons[] = { "lt_heal",	  "levitation",	  "speed",		   "push",	   "pull",
 									  "lt_telepathy", "dk_grip",	  "dk_l1",		   "dk_rage",  "lt_protect",
-									  "lt_absorb",	  "lt_healother", "dk_forceother", "dk_drain", "sight" };
-	static_assert( sizeof( icons ) / sizeof( icons[ 0 ] ) == forceLoadout_t::See + 1 );
+									  "lt_absorb",	  "lt_healother", "dk_forceother", "dk_drain", "sight",
+									  "saber_attack", "saber_defend", "saber_throw" };
+	static_assert( sizeof( icons ) / sizeof( icons[ 0 ] ) == forceLoadout_t::Count );
 	return icons[ power ];
 }
 }

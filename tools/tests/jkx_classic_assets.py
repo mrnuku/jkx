@@ -216,6 +216,19 @@ def check_media(game):
     powers = ("lt_heal", "speed", "push", "pull", "lt_telepathy", "dk_grip", "dk_l1", "dk_rage",
               "lt_protect", "lt_absorb", "lt_healother", "dk_forceother", "dk_drain", "sight")
     icons.update("jk3/classic/f_icon_" + name for name in powers)
+    for title in ("jk2", "jk3"):
+        targets = (game / f"materials/{title}/targeting.mtr").read_text()
+        names = re.findall(rf"^{title}/classic/(\w+)$", targets, re.M)
+        required = {"lock", "wedge", "binmask", "crop_charge", "zoomwindow", "force_swirl", "c_zero", "c_nine"}
+        if not required.issubset(names) or len(names) != len(set(names)) or re.search(r"^map\s*$", targets, re.M):
+            raise ValueError(f"Check {title} targeting shaders")
+        sounds = (game / f"sound/{title}_targeting.sndshd").read_text()
+        cues = re.findall(rf"^sound/{title}/\w+/\w+\.wav$", sounds, re.M)
+        if len(set(cues)) != (4 if title == "jk3" else 2):
+            raise ValueError(f"Check {title} lock cues")
+        for path in [*cues, *re.findall(r"^map (\S+)$", targets, re.M)]:
+            if not (game / path).is_file():
+                raise FileNotFoundError(path)
     outcast = game / "materials/jk2/force_stars.mtr"
     for title in ("jk2", "jk3"):
         if (game / f"def/{title}mp_roster.def").is_file():

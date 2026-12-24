@@ -56,22 +56,10 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view, int weaponEnd ) {
 	}
 	const jkxHudState state( *static_cast<jkxMultiplayerPlayer *>( &view ) );
 	const int		  now	= gameLocal.time;
-	int				  y		= 340;
-	DrawRocketLock( view );
 	if ( view.inventory.armor > 0 && view.inventory.armor < view.inventory.maxHealth / 4 && ( now / 400 ) % 2 ) {
 		renderSystem->SetColor4( 1, .1f, .1f, .65f );
 		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/armor2" );
 		renderSystem->SetColor( colorWhite );
-	}
-	// Both MP CG_DrawAmmoWarning bodies are disabled. Keep the meter feedback.
-	const bool				 active[] = { state.speed, state.trick, state.grip, state.lightning };
-	static const char *const icons[]  = { "speed", "telepathy", "grip", "l1" };
-	for ( int i = 0; i < 4; i++ ) {
-		if ( active[ i ] ) {
-			renderSystem->SetColor( colorWhite );
-			jkxClassicHud::ClassicPic( 603, y, 28, 28, va( "jk2/classic/force_%s", icons[ i ] ) );
-			y -= 30;
-		}
 	}
 	if ( &view != gameLocal.GetLocalPlayer( ) ) {
 		return;

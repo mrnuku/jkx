@@ -2,6 +2,7 @@
 #include "../gamesys/ViewOverlay.h"
 #include "../../Weapon.h"
 #include "ForceSelector.h"
+#include "PowerIcons.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "ClassicHud.h"
 #include "../sp/camera/Interface.h"
@@ -494,13 +495,20 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 			jkxClassicMatchHud::Text( score.c_str( ), frame.x + ( x - frame.x ) * scale * aspect,
 									  SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f, true );
 		}
-		if ( gameLocal.isMultiplayer ) {
-			jkxClassicMatchHud::DrawRocketLock( player );
-		}
 		DrawAmmo( player, *layout, style, tint );
 		if ( playerHud && boss && boss->health > 0 ) {
 			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 		}
+	}
+	// The Academy campaign disables the duration row. Only Rage recovery
+	// survives CG_DrawActivePowers, independently of the status dials.
+	if ( !gameLocal.isMultiplayer &&
+		 jkx::CampaignRecoveryIcon( gameLocal.time, player.spawnArgs.GetInt( "force_rage_recovery" ),
+									player.spawnArgs.GetBool( "binoculars_active" ) ||
+										player.spawnArgs.GetBool( "goggles_active" ) ||
+										player.spawnArgs.GetBool( "disruptor_zoom" ) ) ) {
+		renderSystem->SetColor( colorWhite );
+		ClassicPic( 96, 400, 40, 40, "jk3/classic/f_icon_ragerec" );
 	}
 	// Only the local client owns a GUI and selector. Following another
 	// player still displays that actor's replicated reserves above.

@@ -1,15 +1,27 @@
 #include "../mp/PosedTrace.h"
 #include "../jk3mp/SnapshotCull.h"
+#include "../mp/DuelContact.h"
+#include "../mp/hud/Pickup.h"
+#include "TargetMP.h"
+
+static idCVar cg_crosshairForceHint( "cg_crosshairForceHint", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+									 "Highlight Force interactions in the campaign" );
+static idCVar cg_crosshairIdentifyTarget( "cg_crosshairIdentifyTarget", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+										  "Identify campaign targets by reticle color" );
+static idCVar cg_drawCrosshairNames( "cg_drawCrosshairNames", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+									 "Identify players under the reticle" );
+static idCVar cg_crosshairX( "cg_crosshairX", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "Fixed reticle X offset" );
+static idCVar cg_crosshairY( "cg_crosshairY", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "Fixed reticle Y offset" );
 
 static idCVar cg_dynamicCrosshair( "cg_dynamicCrosshair", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
-								   "Aim the Academy multiplayer crosshair from the muzzle" );
+								   "Project the reticle from the shot ray (always enabled in Academy campaign)" );
 static idCVar cg_dynamicCrosshairPrecision( "cg_dynamicCrosshairPrecision", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
 											"Test the Academy multiplayer muzzle ray against posed models" );
 
 static idCVar cg_crosshairHealth( "cg_crosshairHealth", "0", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
 								  "Color the multiplayer reticle by the viewed player's health and shields" );
 static idCVar cg_drawCrosshair( "cg_drawCrosshair", "1", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
-								"JK2 projected reticle, 0 off or 1 through 10", 0, 10 );
+								"Reticle, 0 off, 1 through 10 in Outcast or any positive value in Academy", 0, 10 );
 static idCVar cg_crosshairSize( "cg_crosshairSize", "24", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
 								"JK2 reticle size in 480-high screen units", 8, 96 );
 static idCVar cg_crosshairDebug( "cg_crosshairDebug", "0", CVAR_GAME | CVAR_BOOL,
@@ -45,7 +57,9 @@ static const idMaterial *ReticleMaterial( ) {
 	if ( definitions == NULL ) {
 		return NULL;
 	}
-	const int	variant = cg_drawCrosshair.GetInteger( ) % 10;
+	const bool academy =
+		gameLocal.CampaignTitle( ) == jkx::GAME_JK3 || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const int	variant = jkx::CrosshairIndex( academy, cg_drawCrosshair.GetInteger( ) );
 	const char *name	= definitions->GetString( va( "crosshair_%d", variant ) );
 	return *name ? declManager->FindMaterial( name, false ) : NULL;
 }
@@ -61,6 +75,39 @@ static bool ConfirmReticleHitJK3MP( idEntity &entity, const idVec3 &start, const
 	// can veto that hit, even when another body overlaps the same ray.
 	modelTrace_t pose;
 	return gameRenderWorld->ModelTrace( pose, handle, start, end, 0.0f );
+}
+
+static bool UseHintJK3SP( idPlayer &player );
+
+static bool ForceMoverHint( const idEntity &entity, int &flags ) {
+	flags = entity.spawnArgs.GetInt( "source_spawnflags" );
+	if ( entity.IsType( idDoor::Type ) ) {
+		return ( flags & 2 ) || entity.spawnArgs.GetBool( "force_activate" );
+	}
+	return ( flags & 3 ) && !idStr::Icmp( entity.spawnArgs.GetString( "source_classname" ), "func_static" );
+}
+
+static bool ForceTargetSP( idPlayer &player, const idVec3 &eye, const idVec3 &forward, trace_t &trace ) {
+	// CG_ScanForCrosshairEntity looks from the eyes before it tries the muzzle.
+	// A scripted mind trick gets the full ray. Movers use the learned throw radius.
+	gameLocal.TracePoint( &player, trace, eye, eye + forward * 2048.0f,
+						  MASK_OPAQUE | MASK_SHOT_BOUNDINGBOX | CONTENTS_ITEMCLIP, &player );
+	const idEntity *entity = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	if ( !entity || entity->IsHidden( ) ) {
+		return false;
+	}
+	if ( entity->IsType( idActor::Type ) ) {
+		return player.spawnArgs.GetInt( "force_mindtrick_level" ) && entity->health > 0 &&
+			   *entity->spawnArgs.GetString( "mindtrick_function" );
+	}
+	int flags;
+	if ( !ForceMoverHint( *entity, flags ) ) {
+		return false;
+	}
+	const int rank =
+		jkx::ForceHintRank( entity->IsType( idDoor::Type ), flags, player.spawnArgs.GetInt( "force_push_level" ),
+							player.spawnArgs.GetInt( "force_pull_level" ) );
+	return rank > 0 && trace.fraction * 2048.0f <= jk2::ThrowRadius( Min( rank, 3 ) );
 }
 
 void idPlayer::DrawReticle( const renderView_t &view ) {
@@ -87,10 +134,21 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			: NULL;
 	const bool outcastGun = gunner && gunner->UsingEmplaced( );
 	const bool seated	  = outcastGun || mounted || ride || ( arena && arena->OperatingGun( ) );
-	if ( cg_drawCrosshair.GetInteger( ) == 0 || health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating ||
-		 influenceActive != INFLUENCE_NONE || objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) ||
-		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic || IsVRHandAiming( ) ||
-		 weaponWheelBlend > 0.01f ||
+	if ( health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating || influenceActive != INFLUENCE_NONE ||
+		 objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) || GuiActive( ) || gameLocal.GetCamera( ) ||
+		 gameLocal.inCinematic || IsVRHandAiming( ) || weaponWheelBlend > 0.01f ) {
+		return;
+	}
+	const bool academySP = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	// CG_UseIcon is independent of weapon zoom and cg_drawCrosshair.
+	if ( academySP && jkxClassicHud::ClassicHudActive( ) && UseHintJK3SP( *this ) ) {
+		const idMaterial *hint = declManager->FindMaterial( "jk3/classic/useableHint", false );
+		if ( hint ) {
+			renderSystem->SetColor( colorWhite );
+			renderSystem->DrawStretchPic( 50, 285, 64, 64, 0, 0, 1, 1, hint );
+		}
+	}
+	if ( privateCameraView || cg_drawCrosshair.GetInteger( ) == 0 ||
 		 ( !seated && ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ) {
 		return;
 	}
@@ -109,17 +167,23 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	int				mask			 = MASK_SHOT_RENDERMODEL;
 	float			range			 = 4096.0f;
 	bool			confirmPose		 = false;
-	if ( outcastGun ) {
-		mask = MASK_SHOT_BOUNDINGBOX;
-		if ( cg_dynamicCrosshair.GetBool( ) ) {
-			// Both arena guns sight between the barrels with the same downward limit.
-			// Outcast keeps its own trace length and ignores the player only.
-			gunner->EmplacedSightMP( view, start, direction );
-		} else {
-			start	  = view.vieworg;
-			direction = view.viewaxis[ 0 ];
-			range	  = 131072;
+	const bool		projected		 = academySP || cg_dynamicCrosshair.GetBool( );
+	trace_t			hit;
+	const bool		forceTrace =
+		!gameLocal.isMultiplayer && ForceTargetSP( *this, GetEyePosition( ), viewAngles.ToForward( ), hit );
+	if ( forceTrace ) {
+		start	  = GetEyePosition( );
+		direction = viewAngles.ToForward( );
+	} else if ( !projected && !arena ) {
+		start	  = view.vieworg;
+		direction = view.viewaxis[ 0 ];
+		if ( gunner ) {
+			mask  = MASK_SHOT_BOUNDINGBOX;
+			range = 131072;
 		}
+	} else if ( outcastGun ) {
+		mask = MASK_SHOT_BOUNDINGBOX;
+		gunner->EmplacedSightMP( view, start, direction );
 	} else if ( arena ) {
 		const bool	dynamic		 = cg_dynamicCrosshair.GetBool( );
 		const float distanceCull = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" )
@@ -150,11 +214,10 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			secondPassEntity = this;
 		}
 	}
-	trace_t			hit;
 	if ( confirmPose ) {
 		clip->TracePointFiltered( hit, start, start + direction * range, mask, passEntity, secondPassEntity,
 								  ConfirmReticleHitJK3MP );
-	} else {
+	} else if ( !forceTrace ) {
 		clip->Translation( hit, start, start + direction * range, NULL, mat3_identity, mask, passEntity,
 						   secondPassEntity );
 	}
@@ -163,7 +226,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		target = gameLocal.GetTraceEntity( hit );
 	}
 	// Ceiling turrets use a body clip model. Limit the trace to the first opaque hit.
-	if ( !seated && hit.fraction > 0.0f ) {
+	if ( !forceTrace && !seated && hit.fraction > 0.0f ) {
 		trace_t bodyHit;
 		clip->Translation( bodyHit, start, hit.endpos, NULL, mat3_identity, CONTENTS_BODY, passEntity,
 						   secondPassEntity );
@@ -176,7 +239,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		}
 	}
 	// Fixed mines use projectile clipping. Keep other projectile hits out of the aim trace.
-	if ( hit.fraction > 0.0f ) {
+	if ( !forceTrace && hit.fraction > 0.0f ) {
 		trace_t mineHit;
 		clip->Translation( mineHit, start, hit.endpos, NULL, mat3_identity, CONTENTS_PROJECTILECLIP, passEntity,
 						   secondPassEntity );
@@ -189,24 +252,41 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		}
 	}
 	idVec2 screen;
-	if ( ( arena || outcastGun ) && !cg_dynamicCrosshair.GetBool( ) ) {
-		screen.Set( SCREEN_WIDTH * 0.5f, SCREEN_HEIGHT * 0.5f );
+	if ( !projected ) {
+		screen.Set( SCREEN_WIDTH * 0.5f + cg_crosshairX.GetInteger( ),
+					SCREEN_HEIGHT * 0.5f + cg_crosshairY.GetInteger( ) );
 	} else if ( !WorldCoordToScreenCoordFloat( view, hit.endpos, screen ) ) {
 		return;
 	}
+	int		   moverFlags;
+	const bool moverHint = arena && target && !cg_crosshairHealth.GetBool( ) &&
+						   jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER &&
+						   ForceMoverHint( *target, moverFlags ) && !target->spawnArgs.GetBool( "locked" );
+	const bool hint		 = forceTrace && cg_crosshairForceHint.GetBool( );
 	idVec4 color = colorWhite;
-	if ( target != NULL && target->health > 0 ) {
+	if ( hint || moverHint ) {
+		color.Set( .2f, .5f, 1, 1 );
+	} else if ( target != NULL && target->health > 0 &&
+				( gameLocal.isMultiplayer || cg_crosshairIdentifyTarget.GetBool( ) ) ) {
 		if ( jkxClassicHud::MultiplayerActive( ) && target->IsType( jkxMultiplayerPlayer::Type ) ) {
 			const jkxMultiplayerPlayer &other = *static_cast<const jkxMultiplayerPlayer *>( target );
 			const jkxHudState			viewed( other );
-			if ( !viewed.concealed && !other.spectating ) {
-				color =
-					gameLocal.IsTeamGame( ) && other.team == team ? idVec4( 0, 1, 0, 1 ) : idVec4( 1, .15f, .12f, 1 );
-				const bool oldViewport = renderSystem->GetUseUIViewportFor2D( );
-				renderSystem->SetUseUIViewportFor2D( false );
-				jkxClassicMatchHud::Text( gameLocal.userInfo[ other.entityNumber ].GetString( "ui_name" ), screen.x,
-										  screen.y + 23, 200, color );
-				renderSystem->SetUseUIViewportFor2D( oldViewport );
+			if ( !viewed.concealed && !other.spectating && !other.Cloaked( ) ) {
+				const bool ally = ( gameLocal.IsTeamGame( ) && other.team == team ) ||
+								  ( arena && rvDuelGameState::PowerDuel( ) && jkx::SameDuelRoleMP( *arena, other ) );
+				color			= ally ? idVec4( 0, 1, 0, 1 ) : idVec4( 1, 0, 0, 1 );
+				if ( jkx::DuelIsolatedMP( *this, other ) ) {
+					color.Set( .4f, .4f, .4f, 1 );
+				}
+				if ( cg_drawCrosshairNames.GetBool( ) ) {
+					const bool oldViewport = renderSystem->GetUseUIViewportFor2D( );
+					renderSystem->SetUseUIViewportFor2D( false );
+					jkxClassicMatchHud::Text( gameLocal.userInfo[ other.entityNumber ].GetString( "ui_name" ), screen.x,
+											  screen.y + 23, 200, color );
+					renderSystem->SetUseUIViewportFor2D( oldViewport );
+				}
+			} else {
+				target = NULL;
 			}
 		} else if ( target->IsType( jkxTripMine::Type ) ) {
 			color.Set( 1.0f, 0.0f, 0.0f, 1.0f );
@@ -218,7 +298,12 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		} else if ( target->IsType( idAI::Type ) ) {
 			const idActor *actor = static_cast<const idActor *>( target );
-			if ( actor->team == team ) {
+			if ( academySP &&
+				 ( actor->spawnArgs.GetBool( "cloaked" ) || actor->spawnArgs.GetBool( "saboteurCloaked" ) ) ) {
+				color = colorWhite;
+			} else if ( academySP && !idStr::Icmp( spawnArgs.GetString( "npc_team" ), "free" ) ) {
+				color.Set( 1.0f, 0.1f, 0.1f, 1 );
+			} else if ( actor->team == team ) {
 				color.Set( 0.0f, 1.0f, 0.0f, 1.0f );
 			} else if ( actor->team != AITEAM_NEUTRAL ) {
 				color.Set( 1.0f, 0.1f, 0.1f, 1.0f );
@@ -234,7 +319,10 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		return;
 	}
 	const jkxMultiplayerPlayer *viewed = arena ? arena : gunner;
-	const float					height = cg_crosshairSize.GetFloat( ) * ( viewed ? viewed->PickupScaleMP( ) : 1.0f );
+	const float					pickup = viewed				  ? viewed->PickupScaleMP( )
+										 : lastPickupTime > 0 ? jkx::PickupScaleMP( gameLocal.time - lastPickupTime )
+															  : 1.0f;
+	const float					height = cg_crosshairSize.GetFloat( ) * pickup * ( arena && ride ? 2.0f : 1.0f );
 	const float width =
 		height * ( float( SCREEN_WIDTH ) * float( screenHeight ) ) / ( float( SCREEN_HEIGHT ) * float( screenWidth ) );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
@@ -242,6 +330,25 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	renderSystem->SetColor( color );
 	renderSystem->DrawStretchPic( screen.x - width * 0.5f, screen.y - height * 0.5f, width, height, 0, 0, 1, 1,
 								  material );
+	// Change direction at the current brightness, even when the pointer
+	// leaves a switch halfway through the 300 ms fade-in.
+	float glow = moverHint ? 0.5f : 0.0f;
+	if ( !gameLocal.isMultiplayer ) {
+		forceHintBlend	= jkx::ForceHintBlend( forceHintBlend, forceHintActive, gameLocal.time - forceHintTime );
+		forceHintTime	= gameLocal.time;
+		forceHintActive = hint;
+		glow			= cg_crosshairForceHint.GetBool( ) ? forceHintBlend : 0.0f;
+	}
+	if ( glow > 0.0f ) {
+		const idMaterial *swirl = declManager->FindMaterial(
+			academySP || arena ? "jk3/classic/force_swirl" : "jk2/classic/force_swirl", false );
+		if ( swirl ) {
+			const float light = glow * ( .35f + .08f * idMath::Sin( gameLocal.time * .001f ) );
+			renderSystem->SetColor4( light, light, light, 1 );
+			renderSystem->DrawStretchPic( screen.x - width, screen.y - height, width * 2, height * 2, 0, 0, 1, 1,
+										  swirl );
+		}
+	}
 	if ( target && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height );
 	}

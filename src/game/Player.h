@@ -783,6 +783,9 @@ public:
 	void					UpdateZoomGuiViewState( void );
 	void					DrawHUD( idUserInterface *hud );
 	void DrawReticle( const renderView_t &view );
+	int	  forceHintTime	  = 0;
+	float forceHintBlend  = 0.0f;
+	bool  forceHintActive = false;
 	void					DrawInput();
 
 	void					StartRadioChatter ( void );

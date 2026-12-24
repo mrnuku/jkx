@@ -4,6 +4,10 @@
 #include "WeaponRocket.h"
 #include "RocketIntercept.h"
 #include "../mp/RocketLock.h"
+#include "../hud/ClassicHud.h"
+#include "../ai/CeilingTurret.h"
+#include "../ai/NPC.h"
+#include "../vehicle/Mount.h"
 #include "../mp/Player.h"
 #include "Weapon.h"
 #include "../jk3mp/Siege.h"
@@ -51,23 +55,55 @@ void jkxWeaponRocket::Restore( idRestoreGame *savefile ) {
 	lockMsec = idMath::ClampInt( 0, LOCK_FULL_MSEC, lockMsec );
 }
 
-bool jkxWeaponRocket::IsLockCandidate( const idEntity *target ) const {
-	if ( target == NULL || target == owner || target->health <= 0 || target->IsHidden( ) ||
-		 !target->IsType( idActor::GetClassType( ) ) ) {
+bool jkxWeaponRocket::FriendlyLockMP( const idPlayer &viewer, const idEntity &target, bool display ) {
+	if ( target.IsType( idPlayer::Type ) ) {
+		return jkxMultiplayerPlayer::OnSameTeam( viewer, static_cast<const idPlayer &>( target ) );
+	}
+	// OnSameTeam ignores non-vehicle NPCs against players. CG_DrawRocketLocking
+	// also checks the NPC client info and the vehicle pilot before drawing.
+	const bool vehicle = target.IsType( jkxMount::Type );
+	if ( !gameLocal.IsTeamGame( ) || ( !vehicle && !display ) ) {
 		return false;
 	}
-	if ( target->fl.notarget &&
-		 jkx::rocketLock_t::IgnoreTarget( target->fl.notarget,
-										  gameLocal.isMultiplayer && owner->GetGameTitle( ) == jkx::GAME_JK3,
+	const idDict &args = target.spawnArgs;
+	const int	  side =
+		jkx::rocketLock_t::NPCSide( *args.GetString( "team" ) != 0, args.GetInt( "team" ), args.GetInt( "teamowner" ),
+									args.GetInt( "alliedTeam" ), args.GetInt( "teamnodmg" ) );
+	if ( side == ( viewer.team == TEAM_MARINE ? 1 : 2 ) ) {
+		return true;
+	}
+	if ( vehicle && display ) {
+		const jkxMount &craft = static_cast<const jkxMount &>( target );
+		const idActor  *pilot = craft.GetNumPositions( ) ? craft.GetPosition( 0 )->GetDriver( ) : NULL;
+		return pilot && pilot->IsType( idPlayer::Type ) &&
+			   jkxMultiplayerPlayer::OnSameTeam( viewer, *static_cast<const idPlayer *>( pilot ) );
+	}
+	return false;
+}
+
+static bool RocketNPCJK3MP( const idEntity &target ) {
+	return target.IsType( jkxNPC::Type ) || target.IsType( jkxMount::Type );
+}
+
+bool jkxWeaponRocket::IsLockCandidate( const idEntity *target ) const {
+	if ( !target || target == owner || target->health <= 0 || target->IsHidden( ) ) {
+		return false;
+	}
+	if ( !gameLocal.isMultiplayer ) {
+		// CG_ScanForRocketLock accepts clients and WP_TURRET, regardless of team.
+		return ( target->IsType( idActor::Type ) || target->IsType( jkxCeilingTurret::Type ) ||
+				 target->IsType( jkxMount::Type ) ) &&
+			   !target->spawnArgs.GetBool( "cloaked" ) && !target->spawnArgs.GetBool( "saboteurCloaked" );
+	}
+	const bool academy = owner->GetGameTitle( ) == jkx::GAME_JK3;
+	if ( target->GetInstance( ) != owner->GetInstance( ) ||
+		 jkx::rocketLock_t::IgnoreTarget( target->fl.notarget, academy,
 										  target->spawnArgs.GetBool( "cloak_owns_notarget" ) ) ) {
 		return false;
 	}
-	if ( gameLocal.isMultiplayer ) {
-		return target->IsType( idPlayer::Type ) && !static_cast<const idPlayer *>( target )->spectating &&
-			   target->GetInstance( ) == owner->GetInstance( ) &&
-			   !jkxMultiplayerPlayer::OnSameTeam( *owner, *static_cast<const idPlayer *>( target ) );
-	}
-	return static_cast<const idActor *>( target )->team != owner->team;
+	const bool eligible = target->IsType( idPlayer::Type ) ? !static_cast<const idPlayer *>( target )->spectating
+														   : academy && RocketNPCJK3MP( *target );
+	return eligible && !FriendlyLockMP( *owner, *target, false );
 }
 
 void jkxWeaponRocket::ClearLock( ) {
@@ -114,7 +150,7 @@ void jkxWeaponRocket::UpdateLock( ) {
 	} else {
 		const int previous = lockMsec;
 		lockMsec		   = Min( LOCK_FULL_MSEC, lockMsec + gameLocal.msec );
-		if ( previous < LOCK_FULL_MSEC && lockMsec == LOCK_FULL_MSEC ) {
+		if ( previous < LOCK_FULL_MSEC && lockMsec == LOCK_FULL_MSEC && !jkxClassicHud::ClassicHudActive( ) ) {
 			StartSound( "snd_lock", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
 	}
@@ -130,18 +166,19 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 	const idVec3 end = start + aim[ 0 ] * 2048.0f;
 	trace_t		 hit;
 	gameLocal.TracePoint( owner, hit, start, end, MASK_PLAYERSOLID, owner );
-	idEntity *target = hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < MAX_CLIENTS
-						   ? gameLocal.entities[ hit.c.entityNum ]
-						   : NULL;
+	idEntity *target =
+		hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < ( academy ? ENTITYNUM_WORLD : MAX_CLIENTS )
+			? gameLocal.entities[ hit.c.entityNum ]
+			: NULL;
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && ( gameLocal.framenum % 20 == 0 ) ) {
 		gameLocal.Printf( "JKX_ROCKET_AIM slot=%d hit=%d eligible=%d start=(%s) end=(%s)\n", owner->entityNumber,
 						  hit.c.entityNum, IsLockCandidate( target ), start.ToString( ), hit.endpos.ToString( ) );
 	}
 	// The trace can spend the lock on a teammate. Check hostility again
 	// when drawing the indicator and when actually firing the missile.
-	if ( target &&
-		 ( target == owner || !target->IsType( idPlayer::Type ) || target->GetInstance( ) != owner->GetInstance( ) ||
-		   static_cast<idPlayer *>( target )->spectating ) ) {
+	if ( target && ( target == owner || target->GetInstance( ) != owner->GetInstance( ) ||
+					 ( target->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( target )->spectating
+														: !academy || !RocketNPCJK3MP( *target ) ) ) ) {
 		target = NULL;
 	}
 	if ( academy && target && target->IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -175,7 +212,7 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 	lockMsec			= now - rocketLockTime;
 	if ( jkx::rocketLock_t::Wedges( previous, siege ) < 8 && jkx::rocketLock_t::Wedges( lockMsec, siege ) == 8 &&
 		 IsLockCandidate( locked ) ) {
-		if ( owner->IsLocalClient( ) ) {
+		if ( owner->IsLocalClient( ) && !jkxClassicHud::ClassicHudActive( ) ) {
 			StartSound( "snd_lock", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {

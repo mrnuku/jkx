@@ -104,7 +104,7 @@ def pit():
                     recipe.command(*cmd)
                     recipe.require(output)
                     if cmd[1] == "jk2-classic-hud":
-                        recipe.require("def/jk2_hud_menu.def")
+                        recipe.require("def/jk2_hud_menu.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd")
     for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3")):
         recipe.convert("--namespace", "jk2", "sound", RETAIL, f"sound/weapons/saber/{cue}.{ext}", cue)
         recipe.require(f"sound/jk2/{cue}.wav")
@@ -209,6 +209,7 @@ def academy(stem):
     recipe.convert("--title", "jk3", "arena-text", RETAIL)
     recipe.require(*arena_text_outputs("jk3"))
     recipe.convert("--title", "jk3", "jk3-classic-hud", RETAIL)
+    recipe.require("materials/jk3/targeting.mtr", "sound/jk3_targeting.sndshd")
     recipe.require("def/jk3_classic.def", "sound/jk3_classic.sndshd", "materials/jk3/classic.mtr",
                    "strings/english_jk3_classic.lang")
     for cue, source in (("hud_select", "sound/interface/sub_select.mp3"),
