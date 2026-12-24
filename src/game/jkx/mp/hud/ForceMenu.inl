@@ -42,6 +42,8 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, int power, float x, 
 #include "../../jk3mp/SaberMenuHud.inl"
 #include "../../jk3sp/weapon/SaberMenuHud.inl"
 
+#include "PlayerSetup.inl"
+
 bool jkxClassicMatchHud::DrawForceMenu( ) {
 	if ( gameLocal.isMultiplayer && jkx::CurrentForceMenuMP( ) &&
 		 ( gameLocal.mpGame.GetCurrentMenu( ) || gameLocal.mpGame.RetainedMenuCovered( ) ||
@@ -59,6 +61,11 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
+	if ( const jkx::playerSetupMP_t *setup = jkx::CurrentPlayerSetupMP( ) ) {
+		DrawPlayerSetupMP( *setup, *menu );
+		renderSystem->SetUseUIViewportFor2D( viewport );
+		return true;
+	}
 	const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
 						  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
 	const float	 unit	= Min( 1.1f, aspect );

@@ -659,6 +659,16 @@ def arena_text_outputs(title: str) -> list[str]:
         raise ValueError(title)
     images = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
     images.add(f"textures/{title}/hud/charsgrid_med.tga")
+    images.update(f"strings/{lang}_{title}mp_player.lang" for lang in ("english", "french", "german", "spanish"))
+    player = f"textures/{title}/hud/player/"
+    images.update(player + leaf for leaf in ("menu_buttonback_base.jpg", "static_menu.jpg"))
+    if title == "jk2":
+        images.update(player + leaf for leaf in ("menu_blendbox_base.jpg", "menu_blendboxr_base.jpg",
+                                                 "static_menur.jpg", "w_icon_stunbaton.tga"))
+        images.update(f"{player}saber_{color}_{layer}" for color in ("red", "orange", "yellow", "green", "blue", "purple")
+                      for layer in ("base.tga", "glow.jpg", "glow2.jpg"))
+    else:
+        images.update(player + leaf for leaf in ("configforce.jpg", "custom_mp_default.jpg", "saberonly.jpg"))
     images.update(f"textures/{title}/classic/{file}" for file in
                   ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))

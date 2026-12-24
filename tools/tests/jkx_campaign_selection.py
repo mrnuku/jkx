@@ -44,6 +44,13 @@ def check_selection():
     fields = {key.casefold(): value for key, value in entries}
     if len(fields) != len(entries):
         raise ValueError("Duplicate menu field")
+    for menu in ("forcehelp", "weaponhelp"):
+        if fields[f"glow_{menu}_inst_done_button"] != "230 384 170 30":
+            raise ValueError(f"{menu} glow is not in screen coordinates")
+    for power in ("absorb", "heal", "mindtrick", "protect", "drain", "grip", "lightning", "rage"):
+        key = f"power_{power}_fbutton"
+        if fields[f"undo_{key}"] != fields[key]:
+            raise ValueError(f"Incorrect deallocation target for {power}")
     if fields["story_map_3"] != "t1_inter":
         raise ValueError("Wrong story interlude")
     for slot, amount in enumerate((300, 300, 300, 400, 300, 400, 400, 10, 10, 5, 5)):
@@ -61,6 +68,10 @@ def check_selection():
             "t3_rift t3_stamp t3_hevil t3_byss t3_bounty").split()
     for i, destination in enumerate(maps):
         tier, row = i // 5 + 1, i % 5 + 1
+        if (fields[f"glow_tier{tier}_miss{row}"] != f"20 {328 + 23 * (row - 1)} 380 22"
+                or fields[f"glow_tier{tier}_backbut"] != "15 430 200 20"
+                or fields[f"glow_tier{tier}_accbut{row}"] != "200 430 200 20"):
+            raise ValueError(f"Incorrect button glow {destination}")
         if fields[f"map_tier{tier}_accbut{row}"] != destination:
             raise ValueError(f"Wrong mission action {destination}")
         if fields[f"complete_tier{tier}_miss{row}"].casefold() != destination:
@@ -208,13 +219,14 @@ def main():
         # Assign, revoke and reassign Heal, revisit both tutorials then click
         # the explicit Weapon Help button before selecting the loadout.
         positions = [(100, 339), (320, 440), (560, 452), (315, 395),
-                     (65, 110), (65, 110), (65, 110),
+                     (203, 60), (65, 110), (203, 60), (65, 110), (65, 110),
                      (380, 458), (315, 395), (90, 460), (315, 395),
                      (380, 458), (315, 395), (239, 459), (315, 395),
-                     (157, 69), (157, 130), (530, 61), (505, 458), (90, 460),
+                     (53, 65), (53, 130), (157, 69), (157, 130), (530, 61), (505, 458), (90, 460),
                      (505, 458), (505, 458)]
         inputs = "A" * len(positions)
-        captures = {0: "map", 4: "heal", 6: "revoked", 8: "auto-weaponhelp", 14: "weaponhelp", 15: "gear"}
+        captures = {0: "map", 4: "jump", 5: "heal", 7: "allocated", 8: "revoked", 10: "auto-weaponhelp",
+                    16: "weaponhelp", 17: "saber", 18: "pistol", 19: "gear"}
     captures = {index + 1: label for index, label in captures.items()}
     captures[0] = "story"
     inputs = "A" + inputs
@@ -234,6 +246,8 @@ def main():
             commands += ["waitMsec 420", f'screenshot "screenshots/academy-{captures[index]}.png"', "wait 4"]
         command = {"A": "attack", "D": "back 127", "U": "forward 127"}[key]
         commands.extend([f"openq4_testInput 100 {command}", "waitMsec 160", "openq4_testInput 0", "waitMsec 140"])
+        if args.pointer and (x, y) in ((203, 60), (53, 65), (53, 130)):
+            commands += ["testMission call jk3::preview configs/campaign_check.script", "wait 6"]
     # Only the fixture redirects the pending map after checking the retail failure.
     fixture = cfg.with_suffix(".script")
     commands += ["testMission player1", "saber single_2 single_3", "saberColor 1 green", "saberColor 2 purple",
@@ -264,6 +278,11 @@ void prime() {
     player.setKey( "sentry_count", "2" );
     player.setKey( "seeker_count", "3" );
     player.setKey( "ammo_metal_bolts", "42" );
+}
+void preview() {
+    entity player = sys.getEntity( "player1" );
+    sys.println( "SELECT_PREVIEW " + player.getKey( "selection_page" ) + " " +
+                 player.getKey( "selection_hover" ) + " " + player.getKey( "selection_preview" ) );
 }
 void redirect() {
     entity player = sys.getEntity( "player1" );
@@ -319,6 +338,11 @@ void verify() {
     if dismissed != list("23233" if args.pointer else "2323"):
         raise ValueError(f"Tutorial input leaked or missing {dismissed}")
     if args.pointer:
+        # Jump is inspectable until Heal takes the point. Both initial
+        # weapons are read-only and must leave the subsequent choices intact.
+        previews = re.findall(r"SELECT_PREVIEW (\d+) (-?\d+) (\d+)", log)
+        if previews != [("2", "8", "8"), ("2", "-1", "0"), ("3", "11", "11"), ("3", "12", "12")]:
+            raise ValueError(f"Unexpected campaign previews {previews}")
         if re.findall(r"JKX campaign page=(\d+) tier=1 story=8", log) != list("781"):
             raise ValueError("Missing tier two story")
         for speaker in ("wedge", "protocol"):

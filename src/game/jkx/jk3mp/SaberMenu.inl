@@ -14,6 +14,15 @@ const jkx::saberMenu_t *jkx::CurrentSaberMenuMP( int &row, bool &rejected ) {
 	return editingSabers ? &saberDraft : NULL;
 }
 
+static void OpenSaberEditorMP( ) {
+	saberDraft.Open( );
+	saberRow	  = 0;
+	saberRejected = false;
+	editingSabers = true;
+	ui_forceMenu.SetBool( true );
+	usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
+}
+
 static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player && usercmdGen && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
@@ -29,12 +38,7 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 	const char *action = args.Argv( 1 );
 	if ( !editingSabers ) {
 		if ( !jkx::CurrentForceMenuMP( ) && ( args.Argc( ) == 1 || !idStr::Icmp( action, "open" ) ) ) {
-			saberDraft.Open( );
-			saberRow	  = 0;
-			saberRejected = false;
-			editingSabers = true;
-			ui_forceMenu.SetBool( true );
-			usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
+			OpenSaberEditorMP( );
 		}
 		return;
 	}
