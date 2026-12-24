@@ -37,9 +37,21 @@ static void RegisterSceneMedia( gameVariant_t variant ) {
 		// A menu may have parsed this declaration with media caching disabled.
 		gameLocal.CacheDictionaryMedia( force );
 	}
+	// CG_RegisterGraphics warms every selectable reticle, not just the
+	// current crosshair. The HUD may have been parsed before BeginLevelLoad.
+	const idDict *reticles = gameLocal.FindEntityDefDict( "jk2_crosshairs", false );
+	if ( reticles ) {
+		const idKeyValue *entry = NULL;
+		while ( ( entry = reticles->MatchPrefix( "crosshair_", entry ) ) != NULL ) {
+			declManager->FindMaterial( entry->GetValue( ), false );
+		}
+	}
+	const idDict *layout = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_hud_media", false );
+	if ( layout ) {
+		gameLocal.CacheDictionaryMedia( layout );
+	}
 	if ( academy ) {
 		declManager->FindMaterial( "jk3/body/protect", false );
-		const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
 		if ( layout ) {
 			const idKeyValue *entry = NULL;
 			while ( ( entry = layout->MatchPrefix( "pic_", entry ) ) != NULL ) {
