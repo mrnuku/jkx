@@ -1555,3 +1555,9 @@ Both runs of `tools/tests/jkx_mp_prediction.py` rejected a wrong-case password b
 ### H24 configuration handoff
 
 The Siege class slot selects forced appearance as well as equipment. A live matching class request does not rejoin the team. Spectator admission remains separate. Check a forced skin on both a local and remote occupant after a class change. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.
+
+### H26 direct return from follow
+
+Both MP ClientSpawn implementations set ps.clientNum to the spawning slot before choosing weapons. StopFollowing also restores that identity for free camera. Single-player camera handoffs have no roster slot. In JKX, [ServerSpectate](../../src/game/Player.cpp "idPlayer::ServerSpectate") calls [Spectate](../../src/game/Player.cpp "idPlayer::Spectate") before SpawnFromSpawnSpot. The D0 follow cleanup in d9c52410b cleared retained keys but a direct team free skipped the free-camera reset. When returning to play, restore the player’s own slot and clear the previous slot and spawn ID before the next snapshot. Leave the existing Q4 reliable event and bounded spectator field intact. The Academy class cleanup still runs only on entry to spectating.
+
+Use the [H26 fixture](../../tools/tests/jkx_match_presentation.py) with and without --follow-free. Verify that client 2 follows 0, then reports only its own slot in the active HUD before reconnect. The earlier stale slot alone did not establish a stale rendered camera.

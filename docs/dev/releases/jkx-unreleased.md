@@ -204,3 +204,4 @@
 
 - Academy’s Classic HUD shows the original animated Force Sight overlay at every rank. Both campaign timers hide during cinematics and security camera views. Refresh Academy HUD assets to install the two Sight textures.
 - Refresh both multiplayer rosters to see translated power names and controls in the Force setup menu.
+- Returning to play directly from spectator follow now clears the previous player selection in Outcast and Academy multiplayer.

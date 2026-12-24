@@ -34,6 +34,10 @@ def verify(name, data, host, arena, folder, captures):
     following = data.partition("H26_SPECTATE")[2].partition("MP_LOCAL client=2")[0]
     if "JKX_MP_HUD local=2 view=0 " not in following:
         raise RuntimeError("Missing HUD of followed player")
+    returned = data.partition("H26_RETURN")[2].partition(f"Wrote screenshots/{captures['returned'].name}")[0]
+    views = re.findall(r"JKX_MP_HUD local=2 view=(\d+) ", returned)
+    if not views or set(views) != {"2"}:
+        raise RuntimeError(f"Expected only the local HUD after returning to play before reconnect, got {views}")
     net.check_hud(sample, 2, 3, name)
     stock = sample.partition("H26_STOCK_BEGIN")[2].partition("H26_STOCK_END")[0]
     if not stock or "JKX_MP_HUD local=" in stock or "JKX_MP_BOARD rows=" in stock:
@@ -113,7 +117,9 @@ def run(args, title, stamp):
             shot("stock"), "waitMsec 1200", "echo H26_STOCK_END", "set cg_hudStyle classic",
             "waitMsec 4000", "echo H26_SPECTATE", "set ui_spectate Spectate", "waitMsec 9500",
             "follow 0", "waitMsec 1700", "forceMenu commit", "waitMsec 700", REPORT, shot("follow"), "wait 6",
-            "follow free", "waitMsec 1500", "team free", "waitMsec 6500", REPORT, f"set g_autoExecAfterMapLoad {rejoined}", "reconnect"])
+            *(["follow free", "waitMsec 1500"] if args.follow_free else []),
+            "team free", "waitMsec 6500", REPORT, "echo H26_RETURN", "waitMsec 2300", shot("returned"),
+            "wait 6", f"set g_autoExecAfterMapLoad {rejoined}", "reconnect"])
         try:
             launch("server", dict(net_port=28990, net_serverDedicated=1), ["+exec", server])
             net.position_server_console(jobs["server"], args.x)
@@ -159,6 +165,8 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--title", choices=(*ARENAS, "both"), default="both")
+    parser.add_argument("--follow-free", action="store_true",
+                        help="Leave follow explicitly before team free instead of returning directly from follow")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()
