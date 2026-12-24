@@ -6843,3 +6843,7 @@ The eleven H9 rows cover 41 applicable outcomes. Forty have partial paths, one h
 * **particle-area**. In Outcast MP 85f5846, cg_main.c lines 1566–1577 comment out the sole CG_NewParticleArea loop. No game writer for CS_PARTICLES or matching arena key was found across 19 arenas. CG_ClearParticles and CG_AddParticles still run. Neither creates area snow or bubbles. Reopen for an active producer.
 
 H26 requires refreshed native thermal and disruptor exports plus converted pane faces before matched Vulkan checks. Verify visible lifetime, scope misses, impact versus timer explosions, first and third person, duplicate suppression and transient cleanup in both campaigns and arenas.
+
+#### H9 source and fixture checkpoint
+
+Release 163f1a4f8 linked jkx-game_x64.dll SHA-256 E10190950CF81C38B396213159606053BCDD485DDD96E43955A3CDA4348755BE. The client and dedicated server linked. Fresh LLVM 23.1.7 diagnostics reported no errors in affected translation units. All four focused suites passed (JK2 combat policy including the H9 compile-time checks, Q3 BSP, Raven text and BSE particle math). The dashboard regenerated with no affected bindings outstanding. These checks do not exercise runtime media imports, event delivery or drawing. H26 must verify the staged build and the visual cases above.
