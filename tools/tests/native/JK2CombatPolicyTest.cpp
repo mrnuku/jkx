@@ -5719,6 +5719,8 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "X5SpeechTest.inl"
 #include "X5RunnerTest.inl"
 #include "X5VariableTest.inl"
+#include "X5RoffTest.inl"
+#include "X5AnimationTest.inl"
 #include "H4ContactTest.inl"
 #include "H4ReplicaTest.inl"
 #include "H4SpeechTest.inl"

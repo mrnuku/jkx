@@ -37,6 +37,32 @@ inline void ApplyScriptChannelJK3MP( idActor &actor, int part, const scriptChann
 	WriteAnimationHold( actor.spawnArgs, hold );
 }
 
+inline void AssignAnimationTaskJK3MP( idDict &args, bool torso, bool legs ) {
+	animationTasksJK3MP_t tasks = { args.GetInt( "anim_task_serial" ), args.GetInt( "anim_task_upper" ),
+									args.GetInt( "anim_task_lower" ) };
+	tasks.Assign( torso, legs );
+	args.SetInt( "anim_task_serial", tasks.serial );
+	args.SetInt( "anim_task_upper", tasks.upper );
+	args.SetInt( "anim_task_lower", tasks.lower );
+}
+
+inline bool ScriptHoldTaskJK3MP( idActor &actor, const char *field ) {
+	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != gameVariant_t::JK3MP ||
+		 actor.GetGameTitle( ) != GAME_JK3 ) {
+		return false;
+	}
+	const bool torso = !idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" );
+	const bool legs	 = !idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" );
+	if ( !torso && !legs && idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) {
+		return false;
+	}
+	// The shipped server warns without changing either animation timer,
+	// but Q3_Set still replaces the task. Expiry is not a task callback.
+	gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
+	AssignAnimationTaskJK3MP( actor.spawnArgs, !legs, !torso );
+	return true;
+}
+
 inline bool PlayScriptJK3MP( idActor &actor, const char *clip, bool torso, bool legs, bool rage, bool speed ) {
 	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != gameVariant_t::JK3MP || actor.GetGameTitle( ) != GAME_JK3 ||
 		 actor.health <= 0 || !actor.GetAnimator( )->ModelDef( ) ) {
@@ -66,6 +92,9 @@ inline bool PlayScriptJK3MP( idActor &actor, const char *clip, bool torso, bool 
 	}
 	if ( played && torso && legs && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == animation ) {
 		animator.CurrentAnim( ANIMCHANNEL_TORSO )->AllowFrameCommands( false );
+	}
+	if ( played ) {
+		AssignAnimationTaskJK3MP( actor.spawnArgs, torso, legs );
 	}
 	return played;
 }

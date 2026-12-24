@@ -1460,19 +1460,7 @@ void jkxNPC::Present( ) {
 			return;
 		}
 	}
-	// Limit the cinematic cull override to the render submission. AI, PVS
-	// sampling and collision still need the animated model's real bounds.
-	const float radius = spawnArgs.GetFloat( "render_cull_radius" );
-	if ( radius <= 0.0f || !( thinkFlags & TH_UPDATEVISUALS ) ) {
-		idAI::Present( );
-		PresentShield( );
-		return;
-	}
-	const idBounds animated = renderEntity.bounds;
-	const idVec3   extent( radius, radius, radius );
-	renderEntity.bounds.AddBounds( idBounds( -extent, extent ) );
 	idAI::Present( );
-	renderEntity.bounds = animated;
 	PresentShield( );
 }
 
@@ -5251,6 +5239,10 @@ bool jkxNPC::SetScriptActorValue( const char *field, float value ) {
 }
 
 void jkxNPC::Event_SetActor( const char *field, float value ) {
+	if ( gameLocal.isMultiplayer && jkx::ScriptHoldTaskJK3MP( *this, field ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" ) ||
 		 !idStr::Icmp( field, "SET_XVELOCITY" ) || !idStr::Icmp( field, "SET_YVELOCITY" ) ||
 		 !idStr::Icmp( field, "SET_ZVELOCITY" ) || !idStr::Icmp( field, "SET_HEALTH" ) ||
@@ -5304,27 +5296,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		if ( value != 0 ) {
 			spawnArgs.Delete( "falling_to_death" );
 		}
-	} else if ( idStr::Icmp( field, "SET_NO_PVS_CULL" ) == 0 ) {
-		// Academy broadcasts the actor outside the player's PVS. In native
-		// SP the actor is local, but its simulation can still go dormant.
-		if ( value == 1.0f ) {
-			if ( !spawnArgs.FindKey( "broadcast_previous_never_dormant" ) ) {
-				spawnArgs.SetBool( "broadcast_previous_never_dormant", fl.neverDormant );
-			}
-			fl.neverDormant = true;
-		} else if ( value == 0.0f && spawnArgs.FindKey( "broadcast_previous_never_dormant" ) ) {
-			fl.neverDormant = spawnArgs.GetBool( "broadcast_previous_never_dormant" );
-			spawnArgs.Delete( "broadcast_previous_never_dormant" );
-		}
-		idThread::ReturnInt( value == 0.0f || value == 1.0f );
+	} else if ( !idStr::Icmp( field, "SET_NO_PVS_CULL" ) || !idStr::Icmp( field, "SET_RENDER_CULL_RADIUS" ) ) {
+		Event_SetActorUnsupported( field, value );
 		return;
-	} else if ( idStr::Icmp( field, "SET_RENDER_CULL_RADIUS" ) == 0 ) {
-		if ( !( value >= 0.0f && value <= 65536.0f ) ) {
-			idThread::ReturnInt( 0 );
-			return;
-		}
-		spawnArgs.SetFloat( "render_cull_radius", value );
-		UpdateVisuals( );
 	} else if ( idStr::Icmp( field, "SET_WIDTH" ) == 0 ) {
 		idThread::ReturnInt( SetActorWidth( value ) ? 1 : 0 );
 		return;

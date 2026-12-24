@@ -1910,6 +1910,10 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 	if ( campaign.programs && !cached ) {
 		campaign.programs->Register( reference.archive, reference.entry, archiveWork, bytes );
 	}
+	if ( campaign.programs && idStr::CheckExtension( path, ".rof" ) ) {
+		// Camera paths share the archive lookup, but are sampled data, not IBI.
+		return true;
+	}
 	if ( campaign.arenaUse ? campaign.tracks != NULL : campaign.skips != NULL ) {
 		icarusView_t script;
 		if ( uint64_t( bytes.Num( ) ) > campaign.work ||

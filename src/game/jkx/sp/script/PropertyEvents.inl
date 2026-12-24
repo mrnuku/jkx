@@ -37,10 +37,36 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 		// Q3_Set warns for non-client ranks or NPC-only restrictions
 		// on another receiver, but this synchronous SET still completes.
 		const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+		if ( academy && !idStr::Icmp( field, "SET_NO_PVS_CULL" ) ) {
+			// Academy broadcasts the entity outside the player's PVS. In native
+			// SP the entity is local, but its simulation can still go dormant.
+			if ( value == 1.0f ) {
+				if ( !spawnArgs.FindKey( "broadcast_previous_never_dormant" ) ) {
+					spawnArgs.SetBool( "broadcast_previous_never_dormant", fl.neverDormant );
+				}
+				fl.neverDormant = true;
+			} else if ( value == 0.0f && spawnArgs.FindKey( "broadcast_previous_never_dormant" ) ) {
+				fl.neverDormant = spawnArgs.GetBool( "broadcast_previous_never_dormant" );
+				spawnArgs.Delete( "broadcast_previous_never_dormant" );
+			}
+			idThread::ReturnInt( value == 0.0f || value == 1.0f );
+			return;
+		}
+		if ( academy && !idStr::Icmp( field, "SET_RENDER_CULL_RADIUS" ) ) {
+			if ( !( value >= 0.0f && value <= 65536.0f ) ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			spawnArgs.SetFloat( "render_cull_radius", value );
+			UpdateVisuals( );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		const bool throwFlag =
+			academy && ( !idStr::Icmp( field, "SET_FORCE_PUSH" ) || !idStr::Icmp( field, "SET_FORCE_PULL" ) );
 		if ( jkx::ForceRankSP( field, value, academy, false ) ||
 			 ( ( value == 0 || value == 1 ) &&
-			   ( jkx::ScriptPowerFlagSP( field ) || ( academy && ( !idStr::Icmp( field, "SET_FORCE_PUSH" ) ||
-																   !idStr::Icmp( field, "SET_FORCE_PULL" ) ) ) ) ) ) {
+			   ( !idStr::Icmp( field, "SET_MORELIGHT" ) || jkx::ScriptPowerFlagSP( field ) || throwFlag ) ) ) {
 			gameLocal.Warning( "JKX_ACTOR_SET_REQUIRES_AI %s: '%s'", GetName( ), field );
 			idThread::ReturnInt( 1 );
 			return;
@@ -377,6 +403,14 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	const int  endFrame = spawnArgs.GetInt( "anim_end" );
 	const int  frames	= spawnArgs.GetInt( "model_frames" );
 	const bool model	= frames > 0;
+	// Q3_SetStartFrame rejects client models, but the synchronous SET
+	// still completes. Only SET_ENDFRAME owns an animation task here.
+	if ( setMode == 3 && gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+		 IsType( idActor::Type ) ) {
+		gameLocal.Warning( "JKX_STARTFRAME_REQUIRES_MODEL on '%s'", GetName( ) );
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( setMode == 4 || setMode == 5 ) {
 		if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 			 GetGameTitle( ) == jkx::TITLE_UNSET || ( value != 0 && value != 1 ) ) {

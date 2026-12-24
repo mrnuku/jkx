@@ -482,7 +482,9 @@ static bool CanInsertJK3( const icarusView_t &script, const scriptBlock_t &block
 	}
 	for ( int at = block.begin; at < block.end; ) {
 		icarusInstruction_t op;
-		if ( !script.ReadInstruction( at, op ) || op.flags || op.opcode == ID_LOOP || op.opcode == ID_FLUSH ) {
+		// An INSERT can stop an actor's voice and then sever its return
+		// sequence with FLUSH. The inserted receiver remains in control.
+		if ( !script.ReadInstruction( at, op ) || op.flags || op.opcode == ID_LOOP ) {
 			return false;
 		}
 		at = op.nextOffset;
@@ -1692,6 +1694,12 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 AsciiEqual( field, "set_icarus_freeze" ) ? 1 : 0 );
 		return true;
 	}
+	if ( arena && AnimationHoldField( field ) ) {
+		// Q3_SetAnimHoldTime is a server stub, but Q3_Set still assigns
+		// a task to the selected channels. No duration is applied.
+		idStr::snPrintf( line, sizeof( line ), "\towner.jkxSetActor( \"%s\", 0 );\n", field );
+		return true;
+	}
 	if ( arena && ServerActorField( field ) && !ServerActorScalar( field ) ) {
 		if ( ServerCinematicStub( field ) && !ScriptText( operand.Text( ) ) ) {
 			return false;
@@ -2513,7 +2521,7 @@ static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusIn
 }
 
 static bool FormatAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
-							 bool taskBody ) {
+							 bool taskBody, bool arena = false ) {
 	const bool upperHold = IsIndefiniteAnimationHold( script, instruction, true );
 	if ( upperHold || IsIndefiniteAnimationHold( script, instruction ) ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s() ) { return%s; }\n",
@@ -2529,7 +2537,7 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 	const char *channel = !strcmp( play, "jkxPlayLowerAnim" )	? "set_anim_holdtime_lower"
 						  : !strcmp( play, "jkxPlayUpperAnim" ) ? "set_anim_holdtime_upper"
 																: "set_anim_holdtime_both";
-	const char *wait	= AnimationHoldWait( channel, !script.AcademySource( ) || taskBody );
+	const char *wait	= AnimationHoldWait( channel, !arena && ( !script.AcademySource( ) || taskBody ) );
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n%s", play, clip,
 					 taskBody ? " 0" : "", wait );
 	return true;
@@ -3573,6 +3581,18 @@ static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &ta
 		   script.ReadMember( sound, 0, channel ) && IsVoiceChannel( channel.Text( ) );
 }
 
+static bool SingleArenaAnimationTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	icarusInstruction_t animation;
+	icarusMember_t		field;
+	if ( !script.ReadInstruction( task.begin, animation ) || animation.nextOffset != task.end ||
+		 animation.opcode != ID_SET || animation.memberCount != 2 || !script.ReadMember( animation, 0, field ) ||
+		 !field.Text( ) ) {
+		return false;
+	}
+	const char *play = NULL;
+	return BodyClip( script, animation, play ) != NULL || AnimationHoldField( field.Text( ) );
+}
+
 static const char *SingleBodyAnimationTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t animation;
 	if ( !script.ReadInstruction( task.begin, animation ) || animation.nextOffset != task.end ) {
@@ -3843,6 +3863,9 @@ static const scriptBlock_t *InsertedNavGoal( const icarusView_t &script, const s
 }
 
 struct runBinding_t {
+	icarusRunLoad_t load;
+	void		   *loadContext;
+	uint64_t	   *work;
 	char path[ 512 ];
 	char stem[ 81 ];
 	bool complete;
@@ -3851,6 +3874,8 @@ struct runBinding_t {
 	int	 depthBelow;
 	int	 routeDraws;
 };
+
+#include "Q3CameraPath.inl"
 
 static bool IsModelUseCallback( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
@@ -3991,6 +4016,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceToken%d = 0;\n", block.offset );
 			} else if ( MovementWaitTask( script, block ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxOrderThread%d = 0;\n", block.offset );
+			} else if ( arena && SingleArenaAnimationTask( script, block ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tstring jkxAnimToken%d = \"\";\n", block.offset );
 			} else if ( SingleBodyAnimationTask( script, block ) != NULL ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxAnimThread%d = 0;\n", block.offset );
 			}
@@ -4188,6 +4215,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n"
 								 "\tjkxFrameSerial%d = owner.getKey( \"anim_serial\" );\n",
 								 stem, taskBlock.offset, failureValue, taskBlock.offset );
+			} else if ( arena && SingleArenaAnimationTask( script, taskBlock ) ) {
+				// Start immediately, even for delayed WAIT. A thread launched next
+				// frame could overwrite a later replacement in this same script.
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n"
+								 "\tjkxAnimToken%d = owner.getKey( \"anim_task_serial\" );\n",
+								 stem, taskBlock.offset, failureValue, taskBlock.offset );
 			} else if ( voiceOnly ) {
 				idStr::snPrintf( line, sizeof( line ), "\tjkxVoiceToken%d = icarus_%s_task_%d( owner, 0 );\n",
 								 taskBlock.offset, stem, taskBlock.offset );
@@ -4287,6 +4321,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 							 instruction.offset, clipIndex, instruction.offset, instruction.offset,
 							 instruction.offset );
 		} else if ( instruction.opcode == ID_CAMERA ) {
+			if ( CameraCommand( script, instruction ) == EncodedIdentifier( TYPE_PATH ) ) {
+				if ( !runs || !runs->Num( ) ||
+					 !WriteCameraPath( script, instruction, ( *runs )[ 0 ], file, result, taskBody ) ) {
+					return false;
+				}
+				continue;
+			}
 			if ( CameraCommand( script, instruction ) == EncodedIdentifier( TYPE_ENABLE ) ) {
 				icarusInstruction_t fade;
 				float				angle;
@@ -4450,6 +4491,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 "\tif ( jkxOrderThread%d > 0 ) { sys.waitForThread( jkxOrderThread%d ); }\n"
 									 "\tjkxOrderThread%d = 0;\n",
 									 task->offset, task->offset, task->offset );
+				} else if ( arena && SingleArenaAnimationTask( script, *task ) ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\twhile ( !!owner && jkxAnimToken%d != \"\" && ( "
+									 "owner.getKey( \"anim_task_upper\" ) == jkxAnimToken%d || "
+									 "owner.getKey( \"anim_task_lower\" ) == jkxAnimToken%d ) ) { sys.waitFrame(); }\n"
+									 "\tjkxAnimToken%d = \"\";\n",
+									 task->offset, task->offset, task->offset, task->offset );
 				} else if ( SingleBodyAnimationTask( script, *task ) != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
 									 "\tif ( jkxAnimThread%d > 0 ) { sys.waitForThread( jkxAnimThread%d ); }\n"
@@ -4627,7 +4675,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
 						!FormatCinematicSkip( script, instruction, fieldName, line, taskBody ) &&
 						!FormatVideo( script, instruction, fieldName, line, taskBody ) &&
-						!FormatAnimation( script, instruction, line, taskBody ) &&
+						!FormatAnimation( script, instruction, line, taskBody, arena ) &&
 						!FormatLiteralMoverZOffset( script, instruction, fieldName, line, taskBody ) &&
 						!FormatSourceParmSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatRegisterWrite( script, instruction, line, taskBody ) ) {
@@ -4701,13 +4749,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 member.Text( ), taskBody ? " 0" : "" );
 			}
 		} else if ( instruction.opcode == ID_FLUSH ) {
-			// Academy skip sequences stop dialogue before flushing the receiver.
-			// A root RUN may still have no actor owner. Keep its entry restrictions.
-			const bool receiver = script.AcademySource( ) && !root;
-			const bool arenaRoot =
-				root && runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse && !strcmp( stem, ( *runs )[ 0 ].stem );
-			if ( taskBody || branch || ( !receiver && !arenaRoot && ( runs != NULL || instruction.offset != begin ) ) ||
-				 instruction.flags != 0 || instruction.memberCount != 0 ) {
+			// FLUSH makes the current sequence the root even when it follows
+			// a WAIT or SOUND. A child RUN, task or conditional would also
+			// have to discard a return address inside the native call stack.
+			const bool linkedChild = root && runs && runs->Num( ) && strcmp( stem, ( *runs )[ 0 ].stem );
+			if ( taskBody || branch || linkedChild || instruction.flags || instruction.memberCount ) {
 				return false;
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );
@@ -4867,6 +4913,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
 			 "scriptEvent float jkxCameraPan( string tag, float seconds );\n"
 			 "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"
+			 "scriptEvent float jkxCameraSample( vector position, vector rotation, float interval, float cut, vector "
+			 "lens, float duration, float accelerated );\n"
 			 "scriptEvent float jkxCameraShake( float amplitude, float milliseconds );\n"
 			 "scriptEvent float jkxCameraGroup( entity owner, string group );\n"
 			 "scriptEvent float jkxCameraFollow( string group, float speed, float initialLerp );\n"
@@ -5578,6 +5626,9 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
+	root.load			= load;
+	root.loadContext	= loadContext;
+	root.work			= &remainingWork;
 	root.modelCallbacks = modelCallbacks;
 	root.arenaUse		= arenaUse;
 	if ( load == NULL || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 64 ||

@@ -9054,6 +9054,8 @@ static void TestIcarusInactive( ) {
 #include "IcarusExpressionTest.inl"
 #include "IcarusTaskTest.inl"
 #include "X5SequenceTest.inl"
+#include "X5WaitTest.inl"
+#include "X5CameraTest.inl"
 
 static void TestIcarusNestedDoorInsert( ) {
 	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -11111,6 +11113,9 @@ static void TestJKXArsenalPickupPolicy( ) {
 #include "Q3EmplacedTest.inl"
 
 int main( int argc, char **argv ) {
+	if ( argc == 3 && !strcmp( argv[ 1 ], "--camera-path" ) ) {
+		return InspectCameraPath( argv[ 2 ] );
+	}
 	if ( argc == 3 && strcmp( argv[ 1 ], "--flight" ) == 0 ) {
 		return InspectFlight( argv[ 2 ] );
 	}
@@ -11220,6 +11225,8 @@ int main( int argc, char **argv ) {
 	TestIcarusExpressions( );
 	TestIcarusTasks( );
 	TestIcarusSequence( );
+	TestIcarusWait( );
+	TestCameraPath( );
 	TestScriptPresentation( );
 	TestIcarusActivation( );
 	TestIcarusActorFields( );
