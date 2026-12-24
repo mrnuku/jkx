@@ -194,6 +194,14 @@ def check_menu(game, title=None):
                                     ("jk3", "academy_classic", "jk3_classic.def")):
         if title and title != variant:
             continue
+        if variant == "jk3":
+            border = (game / "materials/jk3/view_border.mtr").read_text()
+            shots = re.findall(r"^jk3/loading/([^\s]+)", border, re.M)
+            if len(set(shots)) != len(shots) or not {"load_back", "unknownmap", "yavin1b"} <= set(shots):
+                raise ValueError("Missing or repeated campaign loading art")
+            for image in re.findall(r"^map (textures/\S+)", border, re.M):
+                if not (game / image).stat().st_size:
+                    raise ValueError(f"Empty loading image {image}")
         decl = (game / "def" / filename).read_text(encoding="utf8")
         block = re.search(rf"entityDef {name}\s*{{([^}}]+)}}", decl)
         if not block:

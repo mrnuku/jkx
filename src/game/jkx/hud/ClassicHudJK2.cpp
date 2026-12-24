@@ -203,10 +203,24 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 	if ( !gameLocal.isMultiplayer && ( !menu || !menu->FindKey( jkx::SelectorMenu( force, selection.inventory ) ) ) ) {
 		return;
 	}
-	if ( open && !selection.inventory ) {
+	if ( open && !selection.inventory && ( gameLocal.isMultiplayer || !force ) ) {
 		ClassicSelection( player, selected, force );
-	} else if ( open && !gameLocal.isMultiplayer ) {
-		jkxClassicHud::DrawInventorySP( player );
+	}
+}
+
+void jkxClassicHud::DrawStripJK2SP( idPlayer &player ) {
+	const jkx::selector_t strip( 0, player.classicSelector.itemEndTime, player.classicSelector.forceEndTime );
+	if ( !strip.Visible( gameLocal.time ) ) {
+		return;
+	}
+	const idDict *menu = gameLocal.FindEntityDefDict( "outcast_classic", false );
+	if ( !menu || !menu->FindKey( jkx::SelectorMenu( strip.force, strip.inventory ) ) ) {
+		return;
+	}
+	if ( strip.force ) {
+		ClassicSelection( player, 0, true );
+	} else {
+		DrawInventorySP( player );
 	}
 }
 
@@ -233,6 +247,15 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		}
 	}
 	const bool mp = MultiplayerActive( );
+	if ( !datapad && ( !mp || &player == gameLocal.GetLocalPlayer( ) ) ) {
+		DrawClassicSelector( player, selected, switchTime );
+	}
+	if ( mp ) {
+		jkxClassicMatchHud::DrawPlayer(
+			player, switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0 );
+		jkxClassicMatchHud::DrawBeforeStatsMP( player );
+	}
+	renderSystem->SetColor( colorWhite );
 	// CG_DrawStats does not own the selector, pickups or battery notice.
 	if ( datapad || !jkxClassicHud::HideStatus( player ) ) {
 		// CG_DrawStats falls back to the original bottom corners when
@@ -343,30 +366,15 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 			renderSystem->SetUseUIViewportFor2D( viewport );
 			return;
 		}
+		if ( mp && player.inventory.armor > 0 && player.inventory.armor < player.inventory.maxHealth / 4 &&
+			 ( gameLocal.time / 400 ) % 2 ) {
+			renderSystem->SetColor4( 1, .1f, .1f, .65f );
+			jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/armor2" );
+			renderSystem->SetColor( colorWhite );
+		}
 		if ( playerHud && boss != NULL && boss->health > 0 ) {
 			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 		}
-	}
-	if ( !mp || &player == gameLocal.GetLocalPlayer( ) ) {
-		DrawClassicSelector( player, selected, switchTime );
-	}
-	if ( mp ) {
-		jkxClassicMatchHud::DrawPlayer(
-			player, switchTime > 0 ? switchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0 );
-		renderSystem->SetColor( colorWhite );
-		renderSystem->SetUseUIViewportFor2D( viewport );
-		return;
-	}
-	const float pickupAlpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
-	const char *pickupIcon = playerHud->State( ).GetString( "itemicon" );
-	if ( pickupAlpha > 0 && pickupIcon[ 0 ] ) {
-		renderSystem->SetColor4( 1, 1, 1, pickupAlpha );
-		jkxClassicHud::ClassicPic( 573, 340, 48, 48, pickupIcon );
-	}
-	const int batteryTime = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;
-	if ( batteryTime > 0 ) {
-		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, batteryTime / 1000.0f ) );
-		jkxClassicHud::ClassicPic( 605, 295, 24, 32, "jk2/classic/battery" );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

@@ -429,6 +429,13 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	}
 }
 
+void jkxClassicHud::DrawStripJK3SP( idPlayer &player ) {
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
+	if ( layout ) {
+		DrawSelection( player, *layout, 0, 0 );
+	}
+}
+
 void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss ) {
 	idUserInterface *playerHud = player.IsInVehicle( ) ? player.hud : player.GetHud( );
 	if ( !playerHud && !gameLocal.isMultiplayer ) {
@@ -448,9 +455,6 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		known = true; // CG_DrawHUD always draws the arena Force reserve.
 		force = snapshot.energy;
 		style = jkx::MeterStyle( snapshot.style, true, true );
-		if ( snapshot.zoom ) {
-			return;
-		}
 	} else {
 		known = player.spawnArgs.GetInt( "saber_offense" ) > 0 || player.spawnArgs.GetInt( "saber_defense" ) > 0 ||
 				player.spawnArgs.GetInt( "saber_throw" ) > 0;
@@ -467,6 +471,15 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
+	renderSystem->SetColor( colorWhite );
+	if ( gameLocal.isMultiplayer ) {
+		if ( playerHud && &player == gameLocal.GetLocalPlayer( ) ) {
+			DrawSelection( player, *layout, selected, switchTime );
+		}
+		jkxClassicMatchHud::DrawBeforeStatsMP( player );
+	} else if ( switchTime > 0 ) {
+		DrawSelection( player, *layout, selected, switchTime );
+	}
 	renderSystem->SetColor( colorWhite );
 	if ( !jkxClassicHud::HideStatus( player ) ) {
 		const idVec4 tint = jkx::MeterTint( player );
@@ -525,27 +538,12 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 		}
 	}
-	// The Academy campaign disables the duration row. Only Rage recovery
-	// survives CG_DrawActivePowers, independently of the status dials.
-	if ( !gameLocal.isMultiplayer &&
-		 jkx::CampaignRecoveryIcon( gameLocal.time, player.spawnArgs.GetInt( "force_rage_recovery" ),
-									player.spawnArgs.GetBool( "binoculars_active" ) ||
-										player.spawnArgs.GetBool( "goggles_active" ) ||
-										player.spawnArgs.GetBool( "disruptor_zoom" ) ) ) {
-		renderSystem->SetColor( colorWhite );
-		ClassicPic( 96, 400, 40, 40, "jk3/classic/f_icon_ragerec" );
-	}
 	// Only the local client owns a GUI and selector. Following another
 	// player still displays that actor's replicated reserves above.
-	if ( !playerHud || ( gameLocal.isMultiplayer && &player != gameLocal.GetLocalPlayer( ) ) ) {
+	if ( !gameLocal.isMultiplayer || !playerHud || &player != gameLocal.GetLocalPlayer( ) ) {
 		renderSystem->SetColor( colorWhite );
 		renderSystem->SetUseUIViewportFor2D( viewport );
 		return;
-	}
-	DrawSelection( player, *layout, selected, switchTime );
-	if ( !gameLocal.isMultiplayer && player.spawnArgs.GetInt( "weaponPickupTextTime" ) > gameLocal.time ) {
-		jkxClassicMatchHud::Text( player.spawnArgs.GetString( "cg_WeaponPickupText" ), 320, 13, 640, colorWhite,
-								  1.06f );
 	}
 	const float pickupAlpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
 	const char *icon   = playerHud->State( ).GetString( "itemicon" );

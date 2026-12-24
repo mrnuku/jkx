@@ -37,15 +37,6 @@ static const char *const outcastVoice[] = { "getflag",
 											"kill_gauntlet",
 											"praise" };
 
-// Academy indexes bg_customSiegeSoundNames in all team games. Never accept
-// arbitrary actor sound names, even if a modified client bypasses the command.
-static const char *const academyVoice[] = {
-	"att_attack",	"att_primary",	 "att_second",	  "def_guns",	 "def_position", "def_primary",
-	"def_second",	"reply_coming",	 "reply_go",	  "reply_no",	 "reply_stay",	 "reply_yes",
-	"req_assist",	"req_demo",		 "req_hvy",		  "req_medic",	 "req_sup",		 "req_tech",
-	"spot_air",		"spot_defenses", "spot_emplaced", "spot_sniper", "spot_troops",	 "tac_cover",
-	"tac_fallback", "tac_follow",	 "tac_hold",	  "tac_split",	 "tac_together" };
-
 static_assert( MAX_CLIENTS <= 64 && sizeof( academyVoice ) / sizeof( *academyVoice ) == 29 &&
 			   sizeof( outcastVoice ) / sizeof( *outcastVoice ) == 34 );
 

@@ -164,6 +164,8 @@ static bool ForceTargetSP( idPlayer &player, const idVec3 &eye, const idVec3 &fo
 	return rank > 0 && trace.fraction * 2048.0f <= jk2::ThrowRadius( Min( rank, 3 ) );
 }
 
+#include "../mp/hud/Overlay.h"
+
 void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( !IsJK2ForceWorld( ) && !jkxClassicHud::MultiplayerActive( ) ) {
 		return;
@@ -188,23 +190,26 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			: NULL;
 	const bool outcastGun = gunner && gunner->UsingEmplaced( );
 	const bool seated	  = outcastGun || mounted || ride || ( arena && arena->OperatingGun( ) );
-	if ( health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating || influenceActive != INFLUENCE_NONE ||
-		 objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) || GuiActive( ) || gameLocal.GetCamera( ) ||
-		 gameLocal.inCinematic || IsVRHandAiming( ) || weaponWheelBlend > 0.01f ) {
+	const jkxMultiplayerPlayer *viewed	   = arena ? arena : gunner;
+	const bool					observing  = viewed && spectating;
+	const bool					scoped	   = viewed && jkx::ArenaScopeMP( viewed->ForceGlowStateMP( ).usingBinoculars,
+																		  viewed->ForceGlowStateMP( ).scope.active );
+	if ( ( !observing && ( health <= 0 || spectating ) ) || disableHud || !g_showHud.GetBool( ) ||
+		 influenceActive != INFLUENCE_NONE || objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) ||
+		 GuiActive( ) || gameLocal.GetCamera( ) || gameLocal.inCinematic || IsVRHandAiming( ) ||
+		 weaponWheelBlend > 0.01f ) {
 		return;
 	}
 	const bool academySP = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	// CG_UseIcon is independent of weapon zoom and cg_drawCrosshair.
 	if ( academySP && jkxClassicHud::ClassicHudActive( ) && UseHintJK3SP( *this ) ) {
-		const idMaterial *hint = declManager->FindMaterial( "jk3/classic/useableHint", false );
-		if ( hint ) {
-			renderSystem->SetColor( colorWhite );
-			renderSystem->DrawStretchPic( 50, 285, 64, 64, 0, 0, 1, 1, hint );
-		}
+		jkxClassicHud::QueueUseHint( );
 	}
 	if ( privateCameraView || cg_drawCrosshair.GetInteger( ) == 0 || ( arena && arena->FallingToDeath( ) ) ||
 		 ( gunner && gunner->FallingToDeath( ) ) ||
-		 ( !seated && ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ) {
+		 ( !observing && !seated &&
+		   ( vehicleController.IsDriving( ) || ( zoomed && !scoped ) || !weapon || !weaponEnabled ||
+			 hiddenWeapon ) ) ) {
 		return;
 	}
 	const idMaterial *material = ReticleMaterial( );
@@ -223,17 +228,17 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	float			range			 = 4096.0f;
 	bool			fighterCamera	 = false;
 	bool			confirmPose		 = false;
-	const bool		projected		 = academySP || cg_dynamicCrosshair.GetBool( );
+	const bool		projected		 = !observing && ( academySP || cg_dynamicCrosshair.GetBool( ) );
 	trace_t			hit;
 	const bool		forceTrace =
 		!gameLocal.isMultiplayer && ForceTargetSP( *this, GetEyePosition( ), viewAngles.ToForward( ), hit );
 	if ( forceTrace ) {
 		start	  = GetEyePosition( );
 		direction = viewAngles.ToForward( );
-	} else if ( !projected && !arena ) {
+	} else if ( !projected && ( !arena || observing ) ) {
 		start	  = view.vieworg;
 		direction = view.viewaxis[ 0 ];
-		if ( gunner ) {
+		if ( gunner || observing ) {
 			mask  = MASK_SHOT_BOUNDINGBOX;
 			range = 131072;
 		}
@@ -364,6 +369,11 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		}
 	}
+	if ( observing ) {
+		// CG_DrawCrosshair( NULL, 0 ) never colors a spectator's fixed
+		// sight from the scan used to identify players.
+		target = NULL;
+	}
 	int		   moverFlags;
 	const bool moverHint = arena && target && !cg_crosshairHealth.GetBool( ) &&
 						   jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER &&
@@ -444,7 +454,10 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		}
 	}
-	if ( ( arena || gunner ) && cg_crosshairHealth.GetBool( ) ) {
+	if ( scoped ) {
+		return;
+	}
+	if ( viewed && !observing && cg_crosshairHealth.GetBool( ) ) {
 		color = jkxClassicMatchHud::ColorForHealth( health, inventory.armor );
 	}
 	const int screenWidth  = renderSystem->GetScreenWidth( );
@@ -452,7 +465,6 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( screenWidth <= 0 || screenHeight <= 0 ) {
 		return;
 	}
-	const jkxMultiplayerPlayer *viewed = arena ? arena : gunner;
 	const float					pickup = viewed				  ? viewed->PickupScaleMP( )
 										 : lastPickupTime > 0 ? jkx::PickupScaleMP( gameLocal.time - lastPickupTime )
 															  : 1.0f;
@@ -486,7 +498,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( target && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height );
 	}
-	if ( arena ) {
+	if ( arena && !observing ) {
 		jkxClassicMatchHud::DrawActionTimer( *arena );
 	}
 	renderSystem->SetColor( colorWhite );

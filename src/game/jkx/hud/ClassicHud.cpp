@@ -5,6 +5,8 @@
 #include "Layers.h"
 #include "Text.h"
 #include "CampaignClock.h"
+#include "PowerIcons.h"
+#include "../gamesys/ViewOverlay.h"
 #include "../sp/hud/Datapad.h"
 #include "../mp/hud/ClassicHud.h"
 #include "../weapon/ArsenalPickupPolicy.h"
@@ -172,6 +174,95 @@ bool jkxClassicHud::MultiplayerActive( ) {
 
 #include "../sp/hud/Result.inl"
 
+// SingleView begins each campaign pass before drawing the mask. Only
+// a normal status pass through DrawHUD admits its post-reticle layers.
+static bool campaignStatusDrawn;
+static bool campaignUseHint;
+
+void jkxClassicHud::QueueUseHint( ) {
+	campaignUseHint = true;
+}
+
+void jkxClassicHud::BeginCampaignHud( const idPlayer &player, bool indicators ) {
+	campaignStatusDrawn = false;
+	campaignUseHint		= false;
+	if ( !indicators ) {
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	// Raven fades the battery only during the last second of a recharge notice.
+	const int battery = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;
+	if ( battery > 0 ) {
+		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, battery / 1000.0f ) );
+		ClassicPic( 605, 295, 24, 32, academy ? "jk3/classic/battery" : "jk2/classic/battery" );
+	}
+	// The Academy campaign disables the duration row. Only Rage recovery
+	// survives CG_DrawActivePowers, independently of the status dials.
+	if ( academy && jkx::CampaignRecoveryIcon( gameLocal.time, player.spawnArgs.GetInt( "force_rage_recovery" ),
+											   player.spawnArgs.GetBool( "binoculars_active" ) ||
+												   player.spawnArgs.GetBool( "goggles_active" ) ||
+												   player.spawnArgs.GetBool( "disruptor_zoom" ) ) ) {
+		renderSystem->SetColor( colorWhite );
+		ClassicPic( 96, 400, 40, 40, "jk3/classic/f_icon_ragerec" );
+	}
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+void jkxClassicHud::DrawCampaignPickups( idPlayer &player ) {
+	if ( !campaignStatusDrawn ) {
+		return;
+	}
+	jkxClassicMatchHud::DrawRocketLock( player );
+	idUserInterface *playerHud = player.IsInVehicle( ) ? player.hud : player.GetHud( );
+	if ( !playerHud ) {
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	if ( academy ) {
+		DrawStripJK3SP( player );
+	} else {
+		DrawStripJK2SP( player );
+	}
+	const float alpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
+	const char *icon  = playerHud->State( ).GetString( "itemicon" );
+	if ( alpha > 0 && icon[ 0 ] ) {
+		renderSystem->SetColor4( 1, 1, 1, alpha );
+		ClassicPic( 573, academy ? 320 : 340, 48, 48, icon );
+	}
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+void jkxClassicHud::DrawCampaignItems( idPlayer &player ) {
+	DrawCampaignPickups( player );
+	if ( campaignUseHint ) {
+		const idMaterial *hint = declManager->FindMaterial( "jk3/classic/useableHint", false );
+		if ( hint ) {
+			renderSystem->SetColor( colorWhite );
+			renderSystem->DrawStretchPic( 50, 285, 64, 64, 0, 0, 1, 1, hint );
+		}
+	}
+}
+
+void jkxClassicHud::DrawCampaignMessages( const idPlayer &player ) {
+	if ( !campaignStatusDrawn ) {
+		return;
+	}
+	if ( player.objectiveSystem ) {
+		DrawObjectiveNoticeSP( player );
+	}
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+		 player.spawnArgs.GetInt( "weaponPickupTextTime" ) > gameLocal.time ) {
+		jkxClassicMatchHud::Text( player.spawnArgs.GetString( "cg_WeaponPickupText" ), 320, 13, 640, colorWhite,
+								  1.06f );
+	}
+}
+
 void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 									const idEntity *boss ) {
 	if ( !ClassicHudActive( ) ) {
@@ -198,9 +289,7 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 	}
 	switchTime = jkx::WeaponStripTimeSP( gameLocal.time, switchTime, player.classicSelector.itemEndTime,
 										 player.classicSelector.forceEndTime );
-	if ( !datapad && player.objectiveSystem ) {
-		DrawObjectiveNoticeSP( player );
-	}
+	campaignStatusDrawn = !datapad;
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
 		if ( datapad ) {
 			jkxDatapad::DrawJK3( player );

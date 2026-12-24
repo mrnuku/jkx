@@ -69,6 +69,10 @@ public:
 	static int WeaponAmmo( const idPlayer &player, int slot, const char *weapon );
 	static bool WeaponIconAvailable( const idPlayer &player, int slot );
 	static void DrawCampaignClock( );
+	static void BeginCampaignHud( const idPlayer &player, bool indicators );
+	static void QueueUseHint( );
+	static void DrawCampaignItems( idPlayer &player );
+	static void DrawCampaignMessages( const idPlayer &player );
 	static void DrawAmmoWarning( );
 	static const char *WeaponIconJK3( const char *weapon, bool empty = false );
 	static void CycleInvenJK3MP( idPlayer &player, const char *command );
@@ -76,6 +80,9 @@ public:
 	static void DrawInventorySP( idPlayer &player );
 
 private:
+	static void DrawCampaignPickups( idPlayer &player );
+	static void DrawStripJK2SP( idPlayer &player );
+	static void DrawStripJK3SP( idPlayer &player );
 	static void DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss );
 	static void DrawClassicHealthMeter( int health, int maximum, bool topCenter );
 	static void DrawHUDJK2( idPlayer &player, int selected, int switchTime, bool datapad, const idEntity *boss );

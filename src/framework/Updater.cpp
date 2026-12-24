@@ -429,7 +429,7 @@ void Install( const checkResult_t &check, const fs::path &install ) {
 	Sys_UpdateLaunchArguments( plan.arguments, plan.commandTail );
 	plan.restartFailedMessage = Text( "#str_232512" );
 
-	backgroundDownload_t progress;
+	backgroundDownload_t progress{ };
 	progress.completed = false;
 	progress.url.status = DL_INPROGRESS;
 	progress.url.dltotal = 0;

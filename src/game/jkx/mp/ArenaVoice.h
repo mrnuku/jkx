@@ -3,6 +3,15 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// Academy indexes bg_customSiegeSoundNames in all team games. Never accept
+// arbitrary actor sound names, even if a modified client bypasses the command.
+inline constexpr const char *const academyVoice[] = {
+	"att_attack",	"att_primary",	 "att_second",	  "def_guns",	 "def_position", "def_primary",
+	"def_second",	"reply_coming",	 "reply_go",	  "reply_no",	 "reply_stay",	 "reply_yes",
+	"req_assist",	"req_demo",		 "req_hvy",		  "req_medic",	 "req_sup",		 "req_tech",
+	"spot_air",		"spot_defenses", "spot_emplaced", "spot_sniper", "spot_troops",	 "tac_cover",
+	"tac_fallback", "tac_follow",	 "tac_hold",	  "tac_split",	 "tac_together" };
+
 // Keep the SDK's small snd_voc_* indices intact. An arena request uses the
 // existing VCHAT long and never sends client-supplied shader or chat text.
 enum voiceRoute_t {

@@ -26,6 +26,7 @@
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/CampaignCvars.h"
+#include "jkx/sp/hud/Overlay.h"
 #include "jkx/sp/camera/Skip.h"
 #include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
@@ -40,6 +41,7 @@
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/mp/ArenaPrecache.inl"
+#include "jkx/gamesys/MapMedia.inl"
 #include "jkx/mp/ServerSettings.inl"
 #include "jkx/mp/ArenaPhysics.inl"
 #include "jkx/mp/UserInfo.inl"
@@ -1960,6 +1962,10 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 		const bool				 arena =
 			!isClient && ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP );
 		idDict &accepted = idGameLocal::userInfo[ clientNum ];
+		// Academy disabled the Outcast rename message.
+		const bool	renameSP = variant == jkx::gameVariant_t::JK2SP && !isClient && clientNum == 0 &&
+							   gamestate == GAMESTATE_ACTIVE && entities[ clientNum ] != NULL;
+		const idStr oldName	 = renameSP ? accepted.GetString( "ui_name" ) : "";
 		const bool siegeChange =
 			arena && variant == jkx::gameVariant_t::JK3MP && isServer && entities[ clientNum ] &&
 			entities[ clientNum ]->IsType( jkxMultiplayerPlayer::Type ) && accepted.GetNumKeyVals( ) &&
@@ -2117,6 +2123,9 @@ if ( siegeChange ) {
 		}
 
 		if ( !isClient ) {
+			if ( renameSP && oldName.Cmp( accepted.GetString( "ui_name" ) ) ) {
+				Printf( "%s renamed to %s\n", oldName.c_str( ), accepted.GetString( "ui_name" ) );
+			}
 			// ClientUserinfoChanged publishes the session's leader flag. A
 			// client may choose its team task, but never its leadership.
 			if ( arena ) {
@@ -2585,6 +2594,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	}
 	gameTitle = mapTitle;
 	RegisterContactMedia( gameTitle );
+	jkx::RegisterSceneMedia( GameVariant( ) );
 	g_skill.SetCampaign( CampaignTitle( ) != jkx::TITLE_UNSET );
 	// Reserve the capability before spawning players. Outcast's ordinary
 	// payload stays unchanged. A special FFA map appends objective fields.
@@ -5001,7 +5011,8 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			const double mediaProfileStart = OpenQ4_BeginMapMediaPrecacheCall();
 			declManager->FindType( DECL_EFFECT, p );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_EFFECT, mediaProfileStart );
-		} else if ( MATCH( "fx_" ) ) {
+		} else if ( MATCH( "fx_" ) ||
+					( titled && !key.Icmp( "fx" ) && !idStr::Icmp( dict->GetString( "classname" ), "func_fx" ) ) ) {
 
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
@@ -5176,6 +5187,9 @@ void idGameLocal::SpawnPlayer( int clientNum, bool isBot, const char* botName ) 
 	// they can connect
 	common->DPrintf( "SpawnPlayer: %i\n", clientNum );
 
+	const bool connectSP =
+		jkx::CampaignConnectSP( CampaignTitle( ) != jkx::TITLE_UNSET, clientNum == 0 && !isBot,
+								clientNum == 0 && persistentPlayerInfo[ 0 ].FindKey( "mission_title" ) );
 	// Claim the slot before the entity exists: idPlayer::Spawn reads the user
 	// info, and a bot with only the engine's bare name in there would decide it
 	// was a spectator sitting in the join menu.
@@ -5223,6 +5237,9 @@ void idGameLocal::SpawnPlayer( int clientNum, bool isBot, const char* botName ) 
 		}
 	}
 
+	if ( connectSP ) {
+		Printf( "%s connected\n", userInfo[ clientNum ].GetString( "ui_name" ) );
+	}
 	mpGame.SpawnPlayer( clientNum );
 }
 
@@ -9020,13 +9037,17 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		isMultiplayer && ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP );
 	if ( arena ) {
 		const bool siege = jkx::SiegeJK3MP( );
+		jkx::RegisterArenaMedia( GameVariant( ) );
 		registered.ClearRegisteredItems( GameVariant( ), siege );
-		if ( siege ) {
+		if ( mpGame.ObjectiveRoundMP( ) ) {
 			const idDict *mapDecl = MultiplayerResolveMapDecl( serverInfo.GetString( "si_map" ) );
 			if ( mapDecl ) {
+				jkx::RegisterObjectiveMedia( *mapDecl, siege );
+			}
+			if ( siege && mapDecl ) {
 				jkx::RegisterSiegeItems( registered, *mapDecl );
 				jkx::PrecacheSiegeSabersJK3MP( *mapDecl );
-			} else {
+			} else if ( siege ) {
 				Warning( "Cannot precache Siege classes for unknown map '%s'", serverInfo.GetString( "si_map" ) );
 			}
 		}
