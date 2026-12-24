@@ -85,7 +85,7 @@ function Invoke-Phase($name, [string[]]$lines) {
         throw "The light grid did not finish baking. See $log"
     }
 }
-function Publish-CampaignBatch($name) {
+function Publish-CampaignBatch($name, $outputs) {
     if ($name -eq 'disintegration') {
         $completion = 'jkxQ3Convert: Academy campaign export complete disintegration'
         $allowed = '^(?:materials/jk2/disintegration\.mtr|effects/jk2/disruptor_death_smoke\.fx|textures/jk2/disruptor/(?:(?:alpha_smoke2|black_smoke2|burn)\.tga|whiteflare\.jpg))$'
@@ -94,7 +94,8 @@ function Publish-CampaignBatch($name) {
         $allowed = '^(?:materials/jk2/holdables\.mtr|strings/(?:english|french|german|british|italian|spanish)_jk2_holdables_datapad\.lang)$'
     } elseif ($name -eq 'jk2-arena-text') {
         $completion = 'jkxQ3Convert: exported jk2 arena text'
-        $allowed = '^(?:textures/jk2/hud/(?:ergoec|ocr_a)\.tga|def/jk2mp_hud_text\.def|materials/jk2/hud_text\.mtr|strings/(?:english|french|german|british|italian|spanish)_jk2mp_server\.lang)$'
+        # The recipe enumerates the complete Outcast font, icon, cue and label bank.
+        $allowed = '^(?:textures/jk2/(?:hud|classic)/|sound/jk2/interface/|sound/jk2_|def/jk2mp_|materials/jk2/|strings/)'
     } else {
         $completion = 'jkxQ3Convert: movement media complete'
         $allowed = '^(?:(?:effects|sound|textures)/jk2/movement/[\w-]+\.\w+|materials/jk2_movement\.mtr|sound/jk2_movement\.sndshd)$'
@@ -106,7 +107,8 @@ function Publish-CampaignBatch($name) {
     }
     foreach ($entry in $entries) {
         $key = $entry.Groups[1].Value
-        if ($key -notmatch $allowed) {
+        if ($key -notmatch $allowed -or $key.Contains('..') -or
+            ($name -eq 'jk2-arena-text' -and $key -cnotin $outputs)) {
             throw "Unexpected campaign output: $key"
         }
         Require-Output "q3campaign/$key"
@@ -194,7 +196,7 @@ if ($Setup) {
             $lines = foreach ($cmd in $phase.commands) { Format-Command $cmd }
             Invoke-Phase $phase.name @($lines)
             if ($phase.name -in 'jk2-movement', 'jk2-arena-text', 'jk2-hud-holdables', 'disintegration') {
-                Publish-CampaignBatch $phase.name
+                Publish-CampaignBatch $phase.name $phase.outputs
             }
         }
         foreach ($path in $phase.outputs) { Require-Output $path }

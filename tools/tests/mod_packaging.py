@@ -48,6 +48,22 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_arena_hud_banks(self):
+        import jkx_catalog
+
+        phase, = (p for p in package.recipe()["phases"] if p["name"] == "jk2-arena-text")
+        self.assertEqual(len(set(phase["outputs"])), 55)
+        for name, recipe in jkx_catalog.recipes().items():
+            title = name.split("/")[0]
+            with self.subTest(map=name):
+                for path in (f"def/{title}mp_forcecfg.def", f"textures/{title}/hud/plum10.tga",
+                             f"sound/{title}/interface/menuroam.wav", f"sound/{title}_arena.sndshd",
+                             f"strings/spanish_{title}mp_server.lang"):
+                    self.assertIn(f'require "{path}"', recipe)
+                if title == "jk2":
+                    for path in phase["outputs"]:
+                        self.assertIn(f'require "{path}"', recipe)
+
     def test_outcast_holdables(self):
         import jkx_catalog
 
