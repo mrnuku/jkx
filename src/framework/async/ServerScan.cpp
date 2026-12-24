@@ -366,6 +366,7 @@ idServerScan::LocalClear
 */
 void idServerScan::LocalClear( ) {
 	++revision;
+	m_filterPending = false;
 	scan_state = IDLE;
 	incoming_net = false;
 	lan_pingtime = -1;
@@ -397,6 +398,8 @@ idServerScan::Clear
 void idServerScan::Clear( ) {
 	LocalClear();
 	idList<networkServer_t>::Clear();
+	GUIUpdateSelected( );
+	UpdateBrowserStatus( );
 }
 
 /*
@@ -421,7 +424,6 @@ idServerScan::SetupLANScan
 */
 void idServerScan::SetupLANScan( ) {
 	Clear();
-	GUIUpdateSelected();
 	scan_state = LAN_SCAN;
 	challenge++;
 	lan_pingtime = Sys_Milliseconds();
@@ -513,19 +515,24 @@ idServerScan::AddServer
 ================
 */
 void idServerScan::AddServer( int id, const char *srv ) {
+	// A UDP master packet or the HTTPS fallback can arrive after a
+	// switch to LAN or Favorites. Neither may reopen a finished list.
+	if ( incoming_net && QueueServer( id, srv ) ) {
+		incoming_lastTime = Sys_Milliseconds( ) + INCOMING_TIMEOUT;
+	}
+}
+
+bool idServerScan::QueueServer( int id, const char *srv ) {
 	inServer_t s;
 	if ( net_servers.Num() >= MAX_BROWSER_SERVERS ) {
-		return;
+		return false;
 	}
-	
-	incoming_net = true;
-	incoming_lastTime = Sys_Milliseconds() + INCOMING_TIMEOUT;
 	s.id = id;
 	
 	// using IPs, not hosts
 	if ( !Sys_StringToNetAdr( srv, &s.adr, false ) ) {
 		common->DPrintf( "idServerScan::AddServer: failed to parse server %s\n", srv );
-		return;
+		return false;
 	}
 	if ( !s.adr.port ) {
 		s.adr.port = PORT_SERVER;
@@ -536,11 +543,12 @@ void idServerScan::AddServer( int id, const char *srv ) {
 	// Listing an endpoint once keeps the ping accounting and the browser honest.
 	for ( int i = 0; i < net_servers.Num(); i++ ) {
 		if ( Sys_CompareNetAdrBase( net_servers[ i ].adr, s.adr ) && net_servers[ i ].adr.port == s.adr.port ) {
-			return;
+			return false;
 		}
 	}
 
 	net_servers.Append( s );
+	return true;
 }
 
 /*
@@ -634,6 +642,19 @@ void idServerScan::NetScan( ) {
 		net_info.SetInt( Sys_NetAdrToString( serv ), cur_info );
 		cur_info++;
 	}
+}
+
+void idServerScan::StopRefresh( ) {
+	if ( scan_state == IDLE && !incoming_net ) {
+		return;
+	}
+	scan_state	 = IDLE;
+	incoming_net = false;
+	net_info.Clear( );
+	lastResponder.Clear( );
+	scanned = -1;
+	ApplyFilter( );
+	UpdateLoadProgress( );
 }
 
 /*
@@ -925,7 +946,8 @@ bool idServerScan::ToggleFavoriteServer( int index ) {
 void idServerScan::AddFavoriteServers() {
 	LoadFavorites();
 	for ( int i = 0; i < favorites.Num(); ++i ) {
-		AddServer( i, favorites[i].c_str() );
+		// Local entries must not shorten the initial master response timeout.
+		QueueServer( i, favorites[ i ].c_str( ) );
 	}
 }
 
@@ -1061,13 +1083,15 @@ idServerScan::GetServerDetails
 ================
 */
 bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &players, idStrList &settings ) const {
+	address.Clear( );
+	players.Clear( );
+	settings.Clear( );
 	if ( index < 0 || index >= Num() ) {
 		return false;
 	}
 	const networkServer_t &server = (*this)[ index ];
 	const idDict &info = server.serverInfo;
 	address = Sys_NetAdrToString( server.adr );
-	players.Clear();
 	for ( int i = 0; i < Min( server.clients, MAX_ASYNC_CLIENTS ); ++i ) {
 		players.Append( ServerBrowserText( server.nickname[ i ], MAX_NICKLEN - 1 ) );
 	}
@@ -1085,7 +1109,6 @@ bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &playe
 		{ "#str_107662", info.GetBool( "si_pure" ) ? yes : no },
 		{ "#str_104254", info.GetBool( "si_spectators" ) ? yes : no },
 	};
-	settings.Clear();
 	for ( int i = 0; i < static_cast<int>( sizeof( lines ) / sizeof( lines[0] ) ); ++i ) {
 		settings.Append( va( "%s: %s", common->GetLanguageDict()->GetString( lines[i].label ), lines[i].value.c_str() ) );
 	}
@@ -1301,17 +1324,10 @@ bool idServerScan::IsFiltered( const networkServer_t &server ) {
 		return true;
 	}
 	// password filter
-	keyval = server.serverInfo.FindKey( "si_usePass" );
-	if ( keyval && gui_filter_password.GetInteger() == 1 ) {
-		// show passworded only
-		if ( keyval->GetValue()[ 0 ] == '0' ) {
-			return true;
-		}
-	} else if ( keyval && gui_filter_password.GetInteger() == 2 ) {
-		// show no password only
-		if ( keyval->GetValue()[ 0 ] != '0' ) {
-			return true;
-		}
+	const bool locked = server.serverInfo.GetBool( "si_usePass" );
+	if ( ( gui_filter_password.GetInteger( ) == 1 && !locked ) ||
+		 ( gui_filter_password.GetInteger( ) == 2 && locked ) ) {
+		return true;
 	}
 	// players filter: its bits hide full and empty servers, in the order of
 	// the stock choices (#str_200306: Show All; Hide Full; Hide Empty; Hide
@@ -1471,11 +1487,9 @@ idServerScan::HasActiveFilters
 ================
 */
 bool idServerScan::HasActiveFilters() const {
-	return ( gui_filter_players.GetInteger() & 3 ) != 0 ||
-		gui_filter_password.GetInteger() == 2 ||
-		gui_filter_gameType.GetInteger() != 0 ||
-		gui_filter_mod.GetString()[ 0 ] != '\0' ||
-		playerSearch.Length() > 0;
+	return ( gui_filter_players.GetInteger( ) & 3 ) != 0 || gui_filter_password.GetInteger( ) == 1 ||
+		   gui_filter_password.GetInteger( ) == 2 || gui_filter_gameType.GetInteger( ) != 0 ||
+		   gui_filter_mod.GetString( )[ 0 ] != '\0' || playerSearch.Length( ) > 0;
 }
 
 /*

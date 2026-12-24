@@ -13,6 +13,8 @@ openQ4 demo library and format-neutral playback controls.
 #include "async/RetailNetDemo.h"
 #include "../ui/ListGUILocal.h"
 
+static void Session_ScanDemoEntries( idList<demoLibraryEntry_t> &entries );
+
 namespace {
 
 static const char *DEMO_FILTER_ALL = "all";
@@ -863,10 +865,13 @@ static void Session_DemoFind_f( const idCmdArgs &args ) {
 		return;
 	}
 	const idStr text = args.Args( 1, -1 );
-	sessLocal.RefreshDemoLibrary();
+	// A console search must not replace the catalog behind a selected row
+	// or a pending delete confirmation. The browser refreshes by path.
+	idList<demoLibraryEntry_t> entries;
+	Session_ScanDemoEntries( entries );
 	int found = 0;
-	for ( int i = 0; i < sessLocal.demoLibrary.Num(); i++ ) {
-		const demoLibraryEntry_t &entry = sessLocal.demoLibrary[i];
+	for ( int i = 0; i < entries.Num( ); i++ ) {
+		const demoLibraryEntry_t &entry	   = entries[ i ];
 		const char *fields[] = { entry.displayName.c_str(), entry.mapName.c_str(), entry.gameType.c_str(),
 			entry.serverName.c_str(), entry.players.c_str(), entry.recorder.c_str() };
 		bool match = false;
@@ -880,7 +885,7 @@ static void Session_DemoFind_f( const idCmdArgs &args ) {
 			found++;
 		}
 	}
-	common->Printf( "DEMO_FIND %d of %d demos match \"%s\"\n", found, sessLocal.demoLibrary.Num(), text.c_str() );
+	common->Printf( "DEMO_FIND %d of %d demos match \"%s\"\n", found, entries.Num( ), text.c_str( ) );
 }
 
 // openQ4 MP-22: the recorded players of the playing multi-view demo
@@ -1088,6 +1093,10 @@ Every recording under demos/, probed, newest first.
 ================
 */
 void idSessionLocal::ScanDemoLibrary() {
+	Session_ScanDemoEntries( demoLibrary );
+}
+
+static void Session_ScanDemoEntries( idList<demoLibraryEntry_t> &entries ) {
 	idStrList paths;
 	DemoCollectExtension( paths, ".mvd" );
 	DemoCollectExtension( paths, ".demo" );
@@ -1097,15 +1106,15 @@ void idSessionLocal::ScanDemoLibrary() {
 	DemoCollectExtension( paths, ".part" );
 	DemoCollectExtension( paths, ".ucmd" );
 
-	demoLibrary.Clear();
+	entries.Clear( );
 	for ( int i = 0; i < paths.Num(); i++ ) {
 		demoLibraryEntry_t entry;
 		entry.path = paths[i];
 		DemoProbeEntry( entry );
 
-		int insertAt = demoLibrary.Num();
+		int insertAt = entries.Num( );
 		while ( insertAt > 0 ) {
-			const demoLibraryEntry_t &previous = demoLibrary[insertAt - 1];
+			const demoLibraryEntry_t &previous = entries[ insertAt - 1 ];
 			if ( previous.timestamp > entry.timestamp ||
 				 ( previous.timestamp == entry.timestamp &&
 				   previous.displayName.Icmp( entry.displayName ) <= 0 ) ) {
@@ -1113,7 +1122,7 @@ void idSessionLocal::ScanDemoLibrary() {
 			}
 			insertAt--;
 		}
-		demoLibrary.Insert( entry, insertAt );
+		entries.Insert( entry, insertAt );
 	}
 }
 

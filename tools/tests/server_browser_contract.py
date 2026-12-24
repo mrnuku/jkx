@@ -334,6 +334,9 @@ int main(){
      scan.ToggleFilter(idServerScan::BROWSER_FILTER_PASSWORD);
      assert(gui_filter_password.GetInteger()==2&&scan.IsFilterSet(idServerScan::BROWSER_FILTER_PASSWORD)&&count()==1);
      scan.ToggleFilter(idServerScan::BROWSER_FILTER_PASSWORD);assert(gui_filter_password.GetInteger()==0&&count()==2);
+     gui_filter_password.SetString("1");scan.ApplyFilter();
+     assert(scan.HasActiveFilters()&&count()==1); // No si_usePass key is an open server.
+     scan.ClearFilters();assert(!scan.HasActiveFilters()&&count()==2);
      scan[1].serverInfo.Set("si_usePass","0");
      const int before=scan.GetRevision();
      scan.StepGameTypeFilter(-1);assert(scan.GetGameTypeFilter()==13&&count()==0&&scan.GetRevision()>before);
@@ -371,6 +374,15 @@ int main(){
     assert(idAsyncNetwork::client.queries.size()==4);
     assert(idAsyncNetwork::client.queries[1]=="[2001:db8::1]:28004");
     assert(idAsyncNetwork::client.queries[2]=="localhost:28005"&&idAsyncNetwork::client.queries[3]=="localhost:28006");
+    // A delayed Internet response cannot reopen the standalone Favorites list.
+    restored.AddServer(8,"10.2.0.1:28004");
+    clockValue+=2000;restored.RunFrame();
+    assert(restored.GetState()==idServerScan::IDLE&&idAsyncNetwork::client.queries.size()==4);
+    restored.Clear();restored.NetScan();restored.StartServers(true);restored.AddFavoriteServers();restored.RunFrame();
+    clockValue+=2000;restored.RunFrame();
+    assert(restored.GetState()==idServerScan::NET_SCAN); // still waiting for the initial master reply
+    restored.StopRefresh();
+    assert(restored.GetState()==idServerScan::IDLE&&!gui.State().GetBool("browser_scanning"));
     restored.Shutdown();
     // A loopback server toggled into the favorites is saved in the numeric form.
     {idServerScan local;local.GUIConfig(&gui,"serverList");local.GUIInit();local.SetupLANScan();
@@ -460,6 +472,13 @@ int main(){
      // A server without a name is named by its address.
      auto d=server("10.4.0.1",5,"",0);d.challenge=net.GetChallenge();assert(net.InfoResponse(d)>=0);
      assert(!std::strcmp(net.GetLoadNotice(),"Scanning 2/2: 10.4.0.1:28004")&&net.GetLoadProgress()==1.0f);
+     net.StopRefresh();
+     assert(net.GetState()==idServerScan::IDLE&&net.Num()==2&&!*net.GetLoadNotice());
+     net.AddServer(2,"10.4.0.3:28004");
+     const auto requests=idAsyncNetwork::client.queries.size();
+     net.NetScan();assert(idAsyncNetwork::client.queries.size()==requests+2);
+     assert(net.InfoResponse(d)==-1); // previous scan's challenge
+     net.Clear();assert(!bar.State().GetBool("browser_scanning")&&bar.State().GetInt("browser_count")==0);
      net.Shutdown();}
     // A modified match (roadmap MP-14) says so: the game type as the server's
     // si_modifiers qualifies it, and one more details line. The text is a
@@ -508,6 +527,7 @@ int main(){
      assert(d.GetServerDetails(2,address,players,settings)&&settings[2]==idStr("Round Limit: 9"));
      assert(d.GetServerDetails(3,address,players,settings)&&settings[2]==idStr("Control Time: 120"));
      assert(!d.GetServerDetails(4,address,players,settings)&&!d.GetServerDetails(-1,address,players,settings));
+     assert(address.IsEmpty()&&players.Num()==0&&settings.Num()==0);
      idList<int> order;d.VisibleServers(order);assert(order.Num()==4);
      int dmRow=-1,flagsRow=-1;for(int i=0;i<order.Num();++i){if(order[i]==0)dmRow=i;if(order[i]==1)flagsRow=i;}
      d.GUIUpdateHover();assert(!tip.State().GetBool("serverinfo_visible"));

@@ -92,6 +92,8 @@ public:
 
 	// scan the current list of servers - used for refreshes and while receiving a fresh list
 	void				NetScan( );
+	// Stop discovery without dropping rows or the endpoints for Refresh.
+	void StopRefresh( );
 
 	// clear
 	void				Clear( );
@@ -216,8 +218,8 @@ private:
 	static const int	REFRESH_START		= 10000;	// how long to wait when sending the initial refresh request
 
 	scan_state_t		scan_state;
-	
-	bool				incoming_net;	// set to true while new servers are fed through AddServer
+
+	bool				incoming_net; // only StartServers opens an incoming master list
 	bool				incoming_useTimeout;
 	int					incoming_lastTime;
 	
@@ -270,6 +272,7 @@ private:
 	void				LocalClear( );		// we need to clear some internal data as well
 
 	void				EmitGetInfo( netadr_t &serv );
+	bool QueueServer( int id, const char *srv );
 	void				GUIAdd( int id, const networkServer_t &server );
 	bool				IsFiltered( const networkServer_t &server );
 	void				UpdateBrowserStatus();
