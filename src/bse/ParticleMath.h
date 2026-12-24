@@ -66,6 +66,18 @@ struct SpriteCurve {
 	}
 };
 
+// CLight and CTail both interpolate raw values. In particular a light's
+// colour is not quantized to the vertex colour range.
+inline float EffectValue( float start, float end, float weight ) {
+	return start * weight + end * ( 1.0f - weight );
+}
+
+// Keep the last moving interval through pause. The bolted CTail path
+// constructs its old point three milliseconds behind the current one.
+constexpr int TailStep( int previous, int elapsed, bool relative ) {
+	return relative ? 3 : elapsed > 0 ? elapsed : previous;
+}
+
 // Render views at the same presentation time share one local random
 // sequence. Neither a pause nor a portal advances another emitter's RNG.
 constexpr unsigned int SpriteCurveSeed( unsigned int spawnSeed, int time ) {
@@ -136,10 +148,10 @@ constexpr float BoltRadiusScale( float fraction ) {
 	return 1.0f - fraction * fraction;
 }
 
-// DoBoltSeg steps every 16 units. Its last segment reaches the endpoint
-// even when the remaining length is not an exact multiple of 16.
-constexpr float BoltFraction( int distance, float length ) {
-	return distance + 16 > length ? 1.0f : distance / length;
+// DoBoltSeg stretches the last full step to the tip. A bolt shorter
+// than one step draws nothing, including during the growth interval.
+constexpr float BoltFraction( int distance, float length, int step = 16 ) {
+	return distance + step > length ? 1.0f : distance / length;
 }
 
 constexpr int MAX_BOLT_BRANCHES = 3;

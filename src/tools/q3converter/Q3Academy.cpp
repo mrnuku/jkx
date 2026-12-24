@@ -338,7 +338,14 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	idStr fadeEnvelope = "linear";
 	const bool sprite		= !tail && !oriented && !electricity;
 	idStr	   motion;
-	if ( sprite ) {
+	const bool movingTail = tail && !electricity && !boltedBeam && !fields.FindKey( "origin2" );
+	if ( movingTail ) {
+		motion += "ravenTail\n";
+		if ( !SpriteMotion( fields, "length", "ravenLengthCurve", length, finalLength, motion ) ) {
+			return false;
+		}
+	}
+	if ( sprite || movingTail ) {
 		// FxTemplate initializes all three end values to one. With no flags
 		// the start value is held, even when it came from a random range.
 		if ( !end.Read( fields, "size.end", 2, 1 ) || !finalFade.Read( fields, "alpha.end", 2, 1 ) ||

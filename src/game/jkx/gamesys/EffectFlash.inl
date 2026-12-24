@@ -1,8 +1,18 @@
 #include "EffectFlash.h"
 
 void idPlayerView::QueueEffectFlash( const char *name, const idVec3 &origin ) {
-	const bool pulse = !idStr::Icmp( name, "effects/jk2/demp2_pulse" );
-	if ( !pulse && idStr::Icmp( name, "effects/rocket_wall" ) ) {
+	const bool pulse	  = !idStr::Icmp( name, "effects/jk2/demp2_pulse" );
+	const bool concussion = !idStr::Icmp( name, "effects/jk3/concussion_explosion" );
+	const bool walker	  = !idStr::Icmp( name, "effects/jk3/atst/side_alt_explosion" );
+	if ( !pulse && !concussion && !walker && idStr::Icmp( name, "effects/rocket_wall" ) &&
+		 idStr::Icmp( name, "effects/jk3/ships/mine_impact" ) &&
+		 idStr::Icmp( name, "effects/jk3/ships/conc_impact" ) ) {
+		return;
+	}
+	idPlayer		   *viewer		 = gameLocal.GetLocalPlayer( );
+	const renderView_t *view		 = viewer ? viewer->GetRenderView( ) : NULL;
+	const float			rangeSquared = view ? ( origin - view->vieworg ).LengthSqr( ) : 0;
+	if ( !pulse && rangeSquared > ( concussion ? 300 * 300 : 600 * 600 ) ) {
 		return;
 	}
 	const int now = gameLocal.time;
@@ -18,6 +28,19 @@ void idPlayerView::QueueEffectFlash( const char *name, const idVec3 &origin ) {
 	flash.pulse			 = pulse;
 	flash.scale			 = -1.0f;
 	flash.seed			 = now ^ effectFlashes.Num( );
+	flash.color.Set( 0.6f, 0.5f, 0.4f );
+	idRandom sample( flash.seed );
+	if ( concussion ) {
+		flash.end	  = now + 80 + int( 20 * sample.RandomFloat( ) );
+		flash.color.x = 0.3176f * sample.RandomFloat( );
+		flash.color.y = 0.7137f - 0.1215f * sample.RandomFloat( );
+		flash.color.z = 0.9843f + 0.0157f * sample.RandomFloat( );
+	} else if ( !pulse && jkx::FlashEcho( walker, rangeSquared, sample.RandomFloat( ) ) ) {
+		effectFlash_t echo = flash;
+		echo.start		   = now + 100 + int( 50 * sample.RandomFloat( ) );
+		echo.end		   = echo.start + 150;
+		effectFlashes.Append( echo );
+	}
 }
 
 void idPlayerView::DrawEffectFlashes( const renderView_t &view ) {
@@ -49,7 +72,7 @@ void idPlayerView::DrawEffectFlashes( const renderView_t &view ) {
 			rgb *= jkx::PulseFlashWeight( age, sample.RandomFloat( ) );
 		} else {
 			// rocket/explosion uses the wave weight on a black start color.
-			rgb.Set( 0.6f, 0.5f, 0.4f );
+			rgb = flash.color;
 			rgb *= 1.0f - idMath::Cos( age * ( 5.5f * idMath::PI * 0.001f ) );
 		}
 		rgb *= flash.scale;

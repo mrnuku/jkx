@@ -1107,3 +1107,7 @@ V7 extends network.vehicle-replay.mp.v10 in Academy MP. The native position payl
 ### D6 special FFA rules
 
 The existing capability handshake now advertises revision 2. Require it for Academy and Outcast sessions requesting special rules. The two endpoints use replicated map settings, never a delayed match view. In special FFA the objective state precedes predicted state (23 bits for Holocron or one for Master). Ordinary Outcast adds no fields. Verify cross-revision rejection and equivalent replay after pickup, death and late join. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).
+
+## X1 effect replay
+
+For `presentation.effect-bezier/rule` and `presentation.effect-cylinder/rule` on JK2MP and JK3MP, the local shot and confirmed actor hit use the existing HitScan pass flags. Academy concussion always uses the shot pass. Remote smoke and impact rings use the client presentation clock during prediction rewind. Frozen server frames and new client frames shift local start times once. Ring lifetime uses an independent seed. No snapshot fields changed. Check a rewound miss that becomes a confirmed actor hit and a pause longer than the ribbon lifetime on both host and remote views. See [particle geometry](jkx-presentation-source-inventory.md#x1-particle-geometry).

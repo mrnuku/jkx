@@ -24,6 +24,7 @@
 #include "jkx/mp/vehicle/ArenaEmplaced.h"
 #include "jkx/jk3mp/vehicle/EWeb.h"
 #include "jkx/weapon/SaberMoveController.h"
+#include "jkx/weapon/DisruptorSmoke.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
 // bdube: client entities
@@ -4267,6 +4268,7 @@ gameReturn_t idGameLocal::ClientPrediction( int clientNum, const usercmd_t *clie
 			// restored.
 			// The HUD clock's origin moves with the frozen frame, as on the server.
 			mpGame.RebaseClientPauseClock( frameMsec );
+			jkxDisruptorSmoke::PauseMP( frameMsec );
 			const usercmd_t *savedUsercmds = usercmds;
 			usercmds = NULL;
 			for ( ent = spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {

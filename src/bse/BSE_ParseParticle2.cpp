@@ -1448,14 +1448,19 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
-		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE ) && !token.Icmp( "ravenPairedTint" ) ) {
+		} else if ( mType == PTYPE_LINE && !token.Icmp( "ravenTail" ) ) {
+			mRavenTail = true;
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_LIGHT ) &&
+					!token.Icmp( "ravenPairedTint" ) ) {
 			mPairedTint = true;
-		} else if ( ( mType == PTYPE_SPRITE &&
-					  ( !token.Icmp( "ravenAlphaCurve" ) || !token.Icmp( "ravenSizeCurve" ) ) ) ||
-					( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE ) && !token.Icmp( "ravenRGBCurve" ) ) ) {
-			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" ) ? mAlphaCurve
-											  : !token.Icmp( "ravenRGBCurve" ) ? mRGBCurve
-																			   : mSizeCurve;
+		} else if ( ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_LIGHT ) &&
+					  ( !token.Icmp( "ravenSizeCurve" ) || !token.Icmp( "ravenRGBCurve" ) ) ) ||
+					( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE ) && !token.Icmp( "ravenAlphaCurve" ) ) ||
+					( mType == PTYPE_LINE && !token.Icmp( "ravenLengthCurve" ) ) ) {
+			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" )	  ? mAlphaCurve
+											  : !token.Icmp( "ravenLengthCurve" ) ? mLengthCurve
+											  : !token.Icmp( "ravenRGBCurve" )	  ? mRGBCurve
+																				  : mSizeCurve;
 			if ( !src->ReadToken( &token ) || token.type != TT_NUMBER || !( token.subtype & TT_INTEGER ) ||
 				 token.Length( ) > 2 ) {
 				return false;
@@ -1490,6 +1495,13 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "branch" ) ) {
 			AllocElectricityInfo( );
 			mElecInfo->mBranch = true;
+		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "ravenStep" ) ) {
+			const int step = src->ParseInt( );
+			if ( step != 16 && step != 20 ) {
+				return false;
+			}
+			AllocElectricityInfo( );
+			mElecInfo->mBoltStep = step;
 		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "intensity" ) ) {
 			AllocElectricityInfo( );
 			mElecInfo->mIntensity.x = src->ParseFloat( );
@@ -1951,6 +1963,8 @@ void rvParticleTemplate::Init(void)
 	v1->mAlphaCurve = openq4::bse::SpriteCurve( );
 	v1->mSizeCurve	= openq4::bse::SpriteCurve( );
 	v1->mPairedTint = false;
+	v1->mRavenTail	 = false;
+	v1->mLengthCurve = openq4::bse::SpriteCurve( );
 	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
 	v1->mRotationNearSquared = 0.0f;
@@ -2289,11 +2303,12 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		 mDuration != a.mDuration || mCentre != a.mCentre || mTiling != a.mTiling || mBounce != a.mBounce ||
 		 mPhysicsDistance != a.mPhysicsDistance || mWindDeviationAngle != a.mWindDeviationAngle ||
 		 mAlphaCurve != a.mAlphaCurve || mSizeCurve != a.mSizeCurve || mRGBCurve != a.mRGBCurve ||
-		 mPairedTint != a.mPairedTint || mRotationDelta != a.mRotationDelta ||
-		 mRotationNearSquared != a.mRotationNearSquared || mRotationDecay != a.mRotationDecay ||
-		 mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount || mTrailRepeat != a.mTrailRepeat ||
-		 mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms || mNumFrames != a.mNumFrames ||
-		 mNumImpactEffects != a.mNumImpactEffects || mNumTimeoutEffects != a.mNumTimeoutEffects ) {
+		 mPairedTint != a.mPairedTint || mRavenTail != a.mRavenTail || mLengthCurve != a.mLengthCurve ||
+		 mRotationDelta != a.mRotationDelta || mRotationNearSquared != a.mRotationNearSquared ||
+		 mRotationDecay != a.mRotationDecay || mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount ||
+		 mTrailRepeat != a.mTrailRepeat || mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms ||
+		 mNumFrames != a.mNumFrames || mNumImpactEffects != a.mNumImpactEffects ||
+		 mNumTimeoutEffects != a.mNumTimeoutEffects ) {
 		return false;
 	}
 
@@ -2317,7 +2332,7 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		}
 		if ( mElecInfo->mNumForks != a.mElecInfo->mNumForks || mElecInfo->mGrow != a.mElecInfo->mGrow ||
 			 mElecInfo->mTaper != a.mElecInfo->mTaper || mElecInfo->mBranch != a.mElecInfo->mBranch ||
-			 mElecInfo->mIntensity != a.mElecInfo->mIntensity ||
+			 mElecInfo->mBoltStep != a.mElecInfo->mBoltStep || mElecInfo->mIntensity != a.mElecInfo->mIntensity ||
 			 mElecInfo->mForkSizeMins != a.mElecInfo->mForkSizeMins ||
 			 mElecInfo->mForkSizeMaxs != a.mElecInfo->mForkSizeMaxs ||
 			 mElecInfo->mJitterSize != a.mElecInfo->mJitterSize || mElecInfo->mJitterRate != a.mElecInfo->mJitterRate ||

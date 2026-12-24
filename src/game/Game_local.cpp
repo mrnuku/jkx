@@ -83,6 +83,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "jkx/ai/Jedi.h"
 #include "jkx/weapon/Disruptor.inl"
 #include "jkx/weapon/DisruptorSmoke.inl"
+#include "jkx/weapon/DisruptorImpact.inl"
 #include "jkx/jk3mp/SiegeAdmission.inl"
 #include "jkx/jk3mp/Concussion.h"
 #include "jkx/weapon/ConcussionBeam.inl"
@@ -6272,6 +6273,9 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		// let entities think
 		jkx::UpdateAlerts( competitiveGameplayFrozen );
 		if ( competitiveGameplayFrozen ) {
+			if ( !isClient ) {
+				jkxDisruptorSmoke::PauseMP( msec );
+			}
 			if ( !isClient && rvClassicRules::ArenaCtfActive( ) ) {
 				rvClassicRules::PauseArenaCtf( msec );
 			}
@@ -13692,6 +13696,13 @@ idEntity* idGameLocal::HitScan(
 			// If the hitscan hit a no impact surface we can just return out
 			//assert( tr.c.material );
 			if ( tr.fraction >= 1.0f || (tr.c.material && tr.c.material->GetSurfaceFlags() & SURF_NOIMPACT) ) {
+				// WP_FireConcussionAlt emits EV_CONC_ALT_IMPACT after the
+				// trace loop, even when it broke out on sky or empty range.
+				if ( concussion && drawShotEffects ) {
+					const idVec3 normal = tr.fraction >= 1.0f ? vec3_origin : tr.c.normal;
+					jkxDisruptorSmoke::Emit( tr.endpos, normal );
+					jkxDisruptorImpact::Emit( jkx::impactRing_t::MISS, tr.endpos, normal );
+				}
 				const bool line =
 					drawShotEffects && ( concussionBeam ? jkx::ConcussionBeam( concussion, fxOrigin, tr.endpos, dir )
 														: jkx::DisruptorLine( hitscanDict, fxOrigin, tr.endpos ) );
@@ -13867,8 +13878,12 @@ if ( !liquidTracer && !line ) {
 			if ( ( ( scoped && jkx::DisruptorSmokeHit( variant, target, ent->fl.takedamage ) ) ||
 				   ( concussionBeam && !concussion &&
 					 jkx::DisruptorSmokeHit( jkx::gameVariant_t::JK3SP, target, ent->fl.takedamage ) ) ) &&
-				 ( ent->IsType( idActor::Type ) ? drawActorImpacts : drawShotEffects ) ) {
+				 jkx::SmokePass( concussion, ent->IsType( idActor::Type ), drawActorImpacts, drawShotEffects ) ) {
 				jkxDisruptorSmoke::Emit( collisionPoint, tr.c.normal );
+			}
+			if ( disruptor && ( ent->IsType( idActor::Type ) ? drawActorImpacts : drawShotEffects ) ) {
+				jkxDisruptorImpact::Emit( jkx::DisruptorRing( variant, target, ent->fl.takedamage, scoped ),
+										  collisionPoint, tr.c.normal );
 			}
 			// Concussion passes HL_NONE to Jedi_DodgeEvasion, which always
 			// rejects that hit location. There is no disruptor block attempt.
@@ -14032,8 +14047,10 @@ if ( !liquidTracer && !line ) {
 		fxDir = collisionPoint - fxOrigin;
 		fxDir.Normalize( );
 		// Academy MP steals the disruptor miss ribbon for every final impact.
-		if ( concussion && ( ent->IsType( idActor::Type ) ? drawActorImpacts : drawShotEffects ) ) {
+		if ( concussion &&
+			 jkx::SmokePass( concussion, ent->IsType( idActor::Type ), drawActorImpacts, drawShotEffects ) ) {
 			jkxDisruptorSmoke::Emit( collisionPoint, tr.c.normal );
+			jkxDisruptorImpact::Emit( jkx::impactRing_t::MISS, collisionPoint, tr.c.normal );
 		}
 		const bool line =
 			drawShotEffects && ( concussionBeam ? jkx::ConcussionBeam( concussion, fxOrigin, collisionPoint, dir )

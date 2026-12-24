@@ -6,7 +6,8 @@ namespace jkx {
 // CG_ForceElectrocution. Try a random limb before walking the attachment
 // list. MD5 joints supply the live pose even on rigs without Ghoul2 tags.
 inline void ShockArc( idActor &actor, idRandom &random, bool drained ) {
-	if ( actor.IsHidden( ) || !gameLocal.GetLocalPlayer( ) || g_perfTest_weaponNoFX.GetBool( ) ) {
+	if ( !gameLocal.isNewFrame || actor.IsHidden( ) || !gameLocal.GetLocalPlayer( ) ||
+		 g_perfTest_weaponNoFX.GetBool( ) ) {
 		return;
 	}
 	static const char *const joints[] = { "rradius", "lhand", "rhand", "ltalus", "rtalus", "lower_lumbar", "lradius" };
@@ -41,7 +42,11 @@ inline void ShockArc( idActor &actor, idRandom &random, bool drained ) {
 	gameLocal.TracePoint( &actor, hit, start, start + direction * ( 40.0f + random.RandomFloat( ) * 40.0f ),
 						  CONTENTS_SOLID, NULL );
 	if ( ShockContact( hit.fraction, random.RandomFloat( ), drained ) && hit.endpos != start ) {
-		const char	 *name	 = drained ? "effects/jk3/drain_arc" : "effects/jk2/shock_arc";
+		// CG_ForceElectrocution submits chaos 5 in Academy MP. The
+		// 5.5 in its explanatory example is the campaign value.
+		const char	 *name	 = drained					 ? "effects/jk3/drain_arc"
+							   : gameLocal.isMultiplayer ? "effects/jk3/shock_arc_mp"
+														 : "effects/jk2/shock_arc";
 		const idDecl *effect = declManager->FindType( DECL_EFFECT, name, false );
 		if ( effect ) {
 			gameLocal.PlayEffect( effect, start, ( hit.endpos - start ).ToNormal( ).ToMat3( ), false, hit.endpos );

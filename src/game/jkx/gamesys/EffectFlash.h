@@ -17,4 +17,10 @@ constexpr float PulseFlashWeight( int age, float draw ) {
 	const float delayed = age > 60 ? 1.0f - ( age - 60 ) / 60.0f : 1.0f;
 	return ( linear + delayed ) * 0.5f * draw;
 }
+
+// Scheduler culls before sampling count 0..1. The walker omits
+// the second wave's tighter range.
+constexpr bool FlashEcho( bool walker, float distanceSquared, float draw ) {
+	return ( walker || distanceSquared <= 400 * 400 ) && draw >= 0.5f;
+}
 }

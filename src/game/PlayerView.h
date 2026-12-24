@@ -50,6 +50,7 @@ public:
 
 private:
 	struct effectFlash_t {
+		idVec3 color;
 		idVec3 point;
 		int	   start;
 		int	   end;

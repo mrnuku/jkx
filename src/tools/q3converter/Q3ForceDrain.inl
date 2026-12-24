@@ -35,7 +35,7 @@ static bool ExportForceDrain( assetSet_t &assets, idStr &defs, uint64_t &work, u
 		// CElectricity reuses useBBox and useModel for growth and taper.
 		// MP leaves the renderer's fork budget at zero. The linear size
 		// stage omits its end value, retaining Raven's default radius one.
-		fx += va( "spawner \"bolt\" { count %g,%g locked\nelectricity { grow taper intensity %g,%g "
+		fx += va( "spawner \"bolt\" { count %g,%g locked\nelectricity { ravenStep 20 grow taper intensity %g,%g "
 				  "jitterRate 60 jitterSize 3,7,7 duration %g,%g blend add material \"%s_line\"\n"
 				  "start { size { line %g,%g } ",
 				  bolt.count[ 0 ], bolt.count[ 1 ], bolt.intensity[ 0 ], bolt.intensity[ 1 ], bolt.life[ 0 ] * 0.001f,

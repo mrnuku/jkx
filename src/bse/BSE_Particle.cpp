@@ -33,6 +33,7 @@ struct SElecWork {
 	float step;
 	float fraction;
 	float			branchDistance;
+	int				boltStep;
 	bool			taper;
 };
 
@@ -421,7 +422,11 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	if (generatedOriginNormal || generatedNormal) {
 		normal.Normalize();
 		mVelocity = normal.ToMat3() * mVelocity;
-		TransformLength(normal);
+		if ( !pt->mRavenTail ) {
+			// A tail keeps its signed scalar length along local X. Its
+			// sampled displacement already follows the rotated velocity.
+			TransformLength( normal );
+		}
 	}
 	if (pt->GetFlippedNormal()) {
 		mVelocity = -mVelocity;
@@ -483,7 +488,10 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 		pt->mpDeathTint->HandleRelativeParms(mTintEnv.GetEnd(), mTintEnv.GetStart(), 3);
 	}
 
-	if ( pt->mRGBCurve.flags >= 0 || pt->mPairedTint ) {
+	if ( pt->mRGBCurve.flags >= 0 || pt->mPairedTint ||
+		 ( pt->GetType( ) == PTYPE_LIGHT && pt->mSizeCurve.flags >= 0 ) ||
+		 ( pt->GetType( ) == PTYPE_LINE &&
+		   ( pt->mAlphaCurve.flags >= 0 || pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 ) ) ) {
 		idRandom2 random( rvRandom::GetSeed( ) );
 		if ( pt->mRGBCurve.flags >= 0 ) {
 			mRGBParameter = pt->mRGBCurve.Sample( random.RandomFloat( ) );
@@ -589,6 +597,7 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 }
 
 void rvLineParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime, float fraction, const idVec3& initOffset, const idMat3& initAxis) {
+	mTailStep			   = 0;
 	rvSegmentTemplate* st = segment ? segment->GetSegmentTemplate() : NULL;
 	rvParticleTemplate* pt = st ? st->GetParticleTemplate() : NULL;
 	if (!effect || !pt || !pt->mpSpawnLength || !pt->mpDeathLength) {
@@ -605,6 +614,13 @@ void rvLineParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthT
 	rvParticle::FinishSpawn(effect, segment, birthTime, fraction, initOffset, initAxis);
 	pt->mpDeathLength->HandleRelativeParms(destLength, initLength, 3);
 	AttenuateLength(effect->GetAttenuation(st), *pt->mpSpawnLength);
+	if ( pt->mAlphaCurve.flags >= 0 || pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 ) {
+		idRandom2 random( mCurveSeed );
+		mWidthParameter	 = pt->mSizeCurve.Sample( random.RandomFloat( ) );
+		mLengthParameter = pt->mLengthCurve.Sample( random.RandomFloat( ) );
+		mAlphaParameter	 = pt->mAlphaCurve.Sample( random.RandomFloat( ) );
+		mCurveSeed		 = random.GetSeed( );
+	}
 }
 
 void rvLinkedParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime, float fraction, const idVec3& initOffset, const idMat3& initAxis) {
@@ -1315,30 +1331,63 @@ bool rvLineParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const i
 	idVec4 color;
 	EvaluateTint(pt->mpTintEnvelope, pt->mpFadeEnvelope, evalTime, mOneOverDuration, color);
 
-	if ( pt->mRGBCurve.flags >= 0 ) {
-		float rgbScale = 1.0f;
-		if ( pt->mRGBCurve.Randomized( ) ) {
-			idRandom2 random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
-			rgbScale = random.RandomFloat( );
-		}
-		EvaluateRGB( pt, evalTime, rgbScale, color );
-	}
 	float width = 1.0f;
 	pt->mpSizeEnvelope->Evaluate(mSizeEnv, evalTime, mOneOverDuration, &width);
 
 	idVec3 length(0.0f, 0.0f, 1.0f);
 	pt->mpLengthEnvelope->Evaluate(mLengthEnv, evalTime, mOneOverDuration, length.ToFloatPtr());
+	if ( pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 || pt->mAlphaCurve.flags >= 0 ||
+		 pt->mRGBCurve.flags >= 0 ) {
+		const float age = evalTime * mOneOverDuration;
+		idRandom2	random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
+		if ( pt->mSizeCurve.flags >= 0 ) {
+			const float scale  = pt->mSizeCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+			const float weight = scale * pt->mSizeCurve.StartWeight( age, evalTime, mWidthParameter );
+			width			   = openq4::bse::EffectValue( *mSizeEnv.GetStart( ), *mSizeEnv.GetEnd( ), weight );
+		}
+		if ( pt->mLengthCurve.flags >= 0 ) {
+			const float scale  = pt->mLengthCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+			const float weight = scale * pt->mLengthCurve.StartWeight( age, evalTime, mLengthParameter );
+			for ( int i = 0; i < 3; ++i ) {
+				length[ i ] =
+					openq4::bse::EffectValue( mLengthEnv.GetStart( )[ i ], mLengthEnv.GetEnd( )[ i ], weight );
+			}
+		}
+		const float rgbScale = pt->mRGBCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+		if ( pt->mAlphaCurve.flags >= 0 ) {
+			const float scale  = pt->mAlphaCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+			const float weight = pt->mAlphaCurve.StartWeight( age, evalTime, mAlphaParameter );
+			color[ 3 ]		   = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ), weight, scale );
+		}
+		EvaluateRGB( pt, evalTime, rgbScale, color );
+	}
 	// Retail order: rotate the authored length first; a generated line then keeps
 	// only its magnitude and uses the spawn-frame velocity unrotated.
-	if (!GetLocked() && effect->HasAxisRotated()) {
+	if ( pt->mRavenTail ) {
+		// CTail::CalcNewEndpoint measures the last displacement, not the
+		// instantaneous tangent. Both samples use the same local frame.
+		mTailStep		   = openq4::bse::TailStep( mTailStep, effect->GetPresentationStep( ), GetLocked( ) );
+		const idVec3 saved = mPosition;
+		idVec3		 previous;
+		EvaluatePosition( effect, pt, previous, time - mTailStep * 0.001f );
+		mPosition = saved;
+		previous -= pos;
+		if ( previous.LengthSqr( ) > 0.0f ) {
+			previous.Normalize( );
+		}
+		// A bolted flame jet can have a negative authored length.
+		length = previous * length.x;
+	} else if ( !GetLocked( ) && effect->HasAxisRotated( ) ) {
 		length = effect->GetCurrentAxisTransposed() * (mInitAxis * length);
 	}
 	if (GetGeneratedLine()) {
-		// The length is laid along the direction of travel; without motion it collapses.
-		idVec3 velocity;
-		EvaluateVelocity(effect, velocity, time);
-		velocity.Normalize();
-		length = velocity * openq4::bse::GeneratedLineLength( length.Length( ), GetTrailingLine( ) );
+		if ( !pt->mRavenTail ) {
+			// The length is laid along the direction of travel; without motion it collapses.
+			idVec3 velocity;
+			EvaluateVelocity( effect, velocity, time );
+			velocity.Normalize( );
+			length = velocity * openq4::bse::GeneratedLineLength( length.Length( ), GetTrailingLine( ) );
+		}
 	}
 
 	if (!HasTriCapacity(tri, 4, 6)) {
@@ -1606,13 +1655,18 @@ void rvElectricityParticle::RenderBranch(const rvBSE* effect, struct SElecWork* 
 	bool evaluate = true;
 
 	while (true) {
-		if (pointCount >= 255) {
+		if ( work->boltStep == 20 ? !HasTriCapacity( work->tri, 8, 18 ) : pointCount >= 255 ) {
 			break;
 		}
-		work->coords[pointCount++] = old;
+		// Only forked bolts need the intermediate vertices. Long arena
+		// bolts can outgrow this scratch array without needing a fork.
+		if ( pointCount < 255 ) {
+			work->coords[ pointCount ] = old;
+		}
+		++pointCount;
 
 		if ( work->branchDistance > 0.0f ) {
-			fraction   = openq4::bse::BoltFraction( pointCount * 16, work->branchDistance );
+			fraction   = openq4::bse::BoltFraction( pointCount * work->boltStep, work->branchDistance, work->boltStep );
 			work->step = fraction - previous;
 			evaluate   = fraction < 1.0f;
 		} else if ( 1.0f - work->step * 0.5f <= fraction ) {
@@ -1630,7 +1684,7 @@ void rvElectricityParticle::RenderBranch(const rvBSE* effect, struct SElecWork* 
 		current = start + (end - start) * fraction + accumulatedOffset * noise;
 
 		work->fraction = fraction - work->step;
-		ApplyShape(effect, work, old, current, 2, 0.0f, 1.0f);
+		ApplyShape( effect, work, old, current, work->boltStep == 20 ? 1 : 2, 0.0f, 1.0f );
 
 		old = current;
 		previous = fraction;
@@ -1646,7 +1700,7 @@ void rvElectricityParticle::RenderBranch(const rvBSE* effect, struct SElecWork* 
 			work->coordCount = pointCount + 1;
 		}
 		else {
-			work->coordCount = pointCount;
+			work->coordCount = 256;
 		}
 
 		RenderLineSegment(effect, work, current, 1.0f);
@@ -1741,8 +1795,11 @@ void rvElectricityParticle::ApplyShape(const rvBSE* effect, struct SElecWork* wo
 static void RenderBoltBranches( rvElectricityParticle &particle, const rvBSE *effect, SElecWork work,
 								const idVec3 &start, const idVec3 &end, const idVec3 &tip, int &remaining ) {
 	work.forward		= end - start;
-	work.branchDistance = Min( 2000.0f, work.forward.Length( ) );
-	if ( work.branchDistance < 16.0f || !HasTriCapacity( work.tri, 2, 0 ) ) {
+	work.branchDistance = work.forward.Length( );
+	if ( work.boltStep == 16 ) {
+		work.branchDistance = Min( 2000.0f, work.branchDistance );
+	}
+	if ( work.branchDistance < work.boltStep || !HasTriCapacity( work.tri, 2, 0 ) ) {
 		return;
 	}
 	idVec3 coordinates[ 256 ]; // RenderBranch's scratch space, private to this recursion level
@@ -1874,8 +1931,9 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 	}
 
 	const idVec3 endPos = position + length;
-	if ( info && info->mBranch ) {
-		int remaining = openq4::bse::MAX_BOLT_BRANCHES;
+	if ( info && ( info->mBranch || info->mBoltStep ) ) {
+		work.boltStep = info->mBoltStep ? info->mBoltStep : 16;
+		int remaining = info->mBranch && work.boltStep == 16 ? openq4::bse::MAX_BOLT_BRANCHES : 0;
 		RenderBoltBranches( *this, effect, work, position, endPos, endPos, remaining );
 		rvRandom::Init( previousSeed );
 		return true;
@@ -2016,6 +2074,33 @@ static bool BSE_CombatLightCastsShadows(rvBSE* effect) {
 	return mode != 0;
 }
 
+void rvLightParticle::EvaluateLight( const rvBSE *effect, rvParticleTemplate *pt, float elapsed, idVec4 &tint,
+									 idVec3 &size ) {
+	EvaluateTint( pt->mpTintEnvelope, pt->mpFadeEnvelope, elapsed, mOneOverDuration, tint );
+	EvaluateSize( pt->mpSizeEnvelope, elapsed, mOneOverDuration, size.ToFloatPtr( ) );
+	if ( pt->mSizeCurve.flags < 0 && pt->mRGBCurve.flags < 0 ) {
+		return;
+	}
+
+	// CLight evaluates radius and RGB independently of particle visibility.
+	const float age = elapsed * mOneOverDuration;
+	idRandom2	random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
+	if ( pt->mSizeCurve.flags >= 0 ) {
+		const float scale  = pt->mSizeCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+		const float weight = scale * pt->mSizeCurve.StartWeight( age, elapsed, mRadiusParameter );
+		for ( int i = 0; i < 3; ++i ) {
+			size[ i ] = openq4::bse::EffectValue( mSizeEnv.GetStart( )[ i ], mSizeEnv.GetEnd( )[ i ], weight );
+		}
+	}
+	if ( pt->mRGBCurve.flags >= 0 ) {
+		const float scale  = pt->mRGBCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+		const float weight = scale * pt->mRGBCurve.StartWeight( age, elapsed, mRGBParameter );
+		for ( int i = 0; i < 3; ++i ) {
+			tint[ i ] = openq4::bse::EffectValue( mTintEnv.GetStart( )[ i ], mTintEnv.GetEnd( )[ i ], weight );
+		}
+	}
+}
+
 bool rvLightParticle::InitLight(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	if (mLightDefHandle != -1) {
 		Destroy();
@@ -2041,8 +2126,12 @@ bool rvLightParticle::InitLight(rvBSE* effect, rvSegmentTemplate* st, float time
 	idVec4 tint;
 	idVec3 size;
 	idVec3 position;
-	EvaluateTint(pt->mpTintEnvelope, pt->mpFadeEnvelope, evalTime, mOneOverDuration, tint);
-	EvaluateSize(pt->mpSizeEnvelope, evalTime, mOneOverDuration, size.ToFloatPtr());
+	if ( pt->mSizeCurve.flags >= 0 ) {
+		idRandom2 random( mCurveSeed );
+		mRadiusParameter = pt->mSizeCurve.Sample( random.RandomFloat( ) );
+		mCurveSeed		 = random.GetSeed( );
+	}
+	EvaluateLight( effect, pt, evalTime, tint, size );
 	EvaluatePosition(effect, pt, position, time);
 
 	// The light colour is the raw tint: fade and the owner's colour and brightness are not
@@ -2081,8 +2170,7 @@ bool rvLightParticle::PresentLight(rvBSE* effect, rvParticleTemplate* pt, float 
 	idVec4 tint;
 	idVec3 size;
 	idVec3 position;
-	EvaluateTint(pt->mpTintEnvelope, pt->mpFadeEnvelope, evalTime, mOneOverDuration, tint);
-	EvaluateSize(pt->mpSizeEnvelope, evalTime, mOneOverDuration, size.ToFloatPtr());
+	EvaluateLight( effect, pt, evalTime, tint, size );
 	EvaluatePosition(effect, pt, position, time);
 
 	// Same raw-tint colour as InitLight.

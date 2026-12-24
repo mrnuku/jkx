@@ -20,7 +20,8 @@ effect effects/blaster_deflect
 	spawner "spark_tails" {
 		count 8,20
 		line {
-			generatedLine
+			ravenTail
+			impact { bounce 0.325 }
 			duration 0.7,1.1
 			gravity 0.33,0.42
 			blend add

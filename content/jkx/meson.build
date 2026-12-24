@@ -144,6 +144,7 @@ runtime_data = [
   ['def', 'mouse.def'],
   ['effects', 'force_arc.fx'],
   ['effects', 'shock_arc.fx'],
+  ['effects', 'shock_arc_mp.fx'],
   ['effects', 'drain_arc.fx'],
   ['effects', 'force_touch.fx'],
   ['materials', 'force_puff.mtr'],

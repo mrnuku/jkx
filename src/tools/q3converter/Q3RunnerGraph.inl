@@ -40,6 +40,7 @@ struct runnerStage_t {
 	runnerCurve_t rgbCurve;
 	bool		  pairedTint = false;
 	runnerCurve_t sizeCurve;
+	runnerCurve_t lengthCurve;
 	float bounce[ 2 ]	  = { };
 	float radius[ 2 ]	  = { };
 	float length[ 2 ]	  = { };
@@ -137,7 +138,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				 stage.intensity[ 1 ] < stage.intensity[ 0 ] ) {
 				return false;
 			}
-		} else if ( sprite && !key.Icmp( "spawnFlags" ) ) {
+		} else if ( ( sprite || stage.tail || stage.light ) && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
@@ -178,7 +179,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				return false;
 			}
 		} else if ( stage.tail && !key.Icmp( "length" ) ) {
-			if ( !RunnerEnvelope( lex, stage.length, stage.lengthEnd, 1 ) ) {
+			if ( !RunnerEnvelope( lex, stage.length, stage.lengthEnd, 1, &stage.lengthCurve ) ) {
 				return false;
 			}
 		} else if ( stage.model && ( !key.Icmp( "angle" ) || !key.Icmp( "angleDelta" ) ) ) {
@@ -201,11 +202,13 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			}
 			stage.refCount += count;
 		} else if ( !key.Icmp( "rgb" ) ) {
-			if ( !RunnerEnvelope( lex, stage.tint, stage.tintEnd, 3, sprite ? &stage.rgbCurve : NULL ) ) {
+			if ( !RunnerEnvelope( lex, stage.tint, stage.tintEnd, 3,
+								  sprite || stage.light || stage.tail ? &stage.rgbCurve : NULL ) ) {
 				return false;
 			}
 		} else if ( !key.Icmp( "size" ) ) {
-			if ( !RunnerEnvelope( lex, stage.size, stage.sizeEnd, 1, sprite ? &stage.sizeCurve : NULL ) ) {
+			if ( !RunnerEnvelope( lex, stage.size, stage.sizeEnd, 1,
+								  sprite || stage.light || stage.tail ? &stage.sizeCurve : NULL ) ) {
 				return false;
 			}
 		} else if ( !key.Icmp( "alpha" ) ) {

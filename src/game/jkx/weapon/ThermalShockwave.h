@@ -10,9 +10,16 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
+	void ShiftRingStart( int delta ) {
+		startTime += delta;
+	}
+
+protected:
+	void DrawRings( const idDict *profile, bool impact, int seed = 0 );
+	int startTime = 0;
+
 private:
-	void DrawCylinder( int ring, const idDict &profile, float age );
-	int			   startTime	= 0;
+	void DrawCylinder( int ring, const idDict &profile, float age, bool impact );
 	int			   handles[ 2 ] = { -1, -1 };
 	idRenderModel *models[ 2 ]	= { NULL, NULL };
 };

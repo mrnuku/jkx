@@ -63,7 +63,7 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 	// the head. Fade starts only after the authored percentage of life.
 	const float rate = 100.0f / ( 100.0f - tail.alphaCurve.parm[ 0 ] );
 	media.materials += "table " + root + "_fade { clamp { 0, 1 } }\n";
-	idStr bolt = va( "spawner \"bolt\" { count %g,%g\nline { trailingLine duration %g,%g ", tail.count[ 0 ],
+	idStr bolt = va( "spawner \"bolt\" { count %g,%g\nline { trailingLine ravenTail duration %g,%g ", tail.count[ 0 ],
 					 tail.count[ 1 ], tail.life[ 0 ] * 0.001f, tail.life[ 1 ] * 0.001f );
 	RunnerImpact( bolt, tail );
 	bolt += "material \"" + root + "_shot\"\nstart { ";
@@ -122,12 +122,25 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 		return;
 	}
 	if ( stage.light ) {
-		const float lo = stage.size[ 0 ];
-		const float hi = stage.size[ 1 ];
-		fx += va( "light \"fire\" { light { duration %g,%g material \"lights/defaultPointLight\"\n"
-				  "start { size { line %g,%g,%g,%g,%g,%g } ",
-				  stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f, lo, lo, lo, hi, hi, hi );
-		RunnerVector( fx, "tint", stage.tint, "line" );
+		fx += va( "light \"fire\" { start %g,%g light { duration %g,%g material \"lights/defaultPointLight\"\n",
+				  stage.delay[ 0 ] * 0.001f, stage.delay[ 1 ] * 0.001f, stage.life[ 0 ] * 0.001f,
+				  stage.life[ 1 ] * 0.001f );
+		char text[ 96 ];
+		stage.sizeCurve.Write( text, false, stage.size, stage.sizeEnd );
+		fx += text;
+		stage.rgbCurve.WriteRGB( text, stage.tint, stage.tintEnd );
+		fx += text;
+		if ( stage.pairedTint ) {
+			fx += "ravenPairedTint\n";
+		}
+		fx += "start { ";
+		char endpoint[ 384 ];
+		WriteLightEndpoint( endpoint, stage.size[ 0 ], stage.size[ 1 ], stage.tint );
+		fx += endpoint;
+		RunnerVector( fx, "position", stage.origin );
+		fx += "} motion { size { envelope linear } tint { envelope linear } }\nend { ";
+		WriteLightEndpoint( endpoint, stage.sizeEnd[ 0 ], stage.sizeEnd[ 1 ], stage.tintEnd );
+		fx += endpoint;
 		fx += "} } }\n";
 		return;
 	}
@@ -188,6 +201,7 @@ static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool
 	fx += "spawner \"bolt\" { count 1,1 locked\nelectricity { ";
 	// SP resets the fork budget for each bolt. The MP renderer leaves
 	// its file-static counter at zero, even when RF_FORKED is present.
+	fx += multiplayer ? "ravenStep 20 " : "ravenStep 16 ";
 	if ( bolt.branch && !multiplayer ) {
 		fx += "branch ";
 	}

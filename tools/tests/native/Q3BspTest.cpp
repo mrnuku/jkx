@@ -1959,6 +1959,19 @@ static void TestCoreShieldBevels( ) {
 #include "src/tools/q3converter/Q3Speaker.h"
 #include "Q3VolumeTest.inl"
 
+static void TestRunnerLight( ) {
+	char text[ 384 ];
+	WriteLightEndpoint( text, 120, 120, NULL );
+	Check( !strcmp( text, "size { point 120,120,120 } tint { point 1,1,1 } " ), "vehicle light initial radius" );
+	WriteLightEndpoint( text, 10, 10, NULL );
+	Check( !strcmp( text, "size { point 10,10,10 } tint { point 1,1,1 } " ),
+		   "vehicle light used the sprite alpha fade as a tint endpoint" );
+	const float tint[] = { 1, 0, 0, 0, 1, 0 };
+	WriteLightEndpoint( text, 8, 24, tint );
+	Check( !strcmp( text, "size { line 8,8,8,24,24,24 } tint { line 1,0,0,0,1,0 } " ),
+		   "runner light lost its spherical radius or tint range" );
+}
+
 static void TestBaseCoolantHurt( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 12 * 16 );
@@ -11239,6 +11252,7 @@ int main( int argc, char **argv ) {
 	TestFogVolume( );
 	TestShaderFogParameters( );
 	TestRunnerSmokeShader( );
+	TestRunnerLight( );
 	TestStaticMd3( );
 	TestMd3WeaponTagTrack( );
 	TestLwoExport( );

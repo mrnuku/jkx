@@ -1,3 +1,5 @@
+#include "Disruptor.h"
+
 CLASS_DECLARATION( rvClientEntity, jkxThermalShockwave )
 END_CLASS
 
@@ -12,12 +14,13 @@ void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &positi
 	args.Set( "classname", "thermal_shockwave" );
 	rvClientEntity *effect = NULL;
 	if ( gameLocal.SpawnClientEntityDef( args, &effect ) && effect ) {
-		if ( !effect->IsType( jkxThermalShockwave::Type ) ) {
+		if ( effect->entityNumber < 0 || !effect->IsType( jkxThermalShockwave::Type ) ) {
 			effect->PostEventMS( &EV_Remove, 0 );
 			return;
 		}
 		effect->SetOrigin( position );
-		static_cast<jkxThermalShockwave *>( effect )->startTime = gameLocal.time;
+		static_cast<jkxThermalShockwave *>( effect )->startTime =
+			jkx::SmokeClock( gameLocal.isClient, gameLocal.time, gameLocal.realClientTime );
 		effect->Think( );
 	}
 }
@@ -49,13 +52,24 @@ jkxThermalShockwave::~jkxThermalShockwave( ) {
 }
 
 void jkxThermalShockwave::Think( ) {
-	const int	  elapsed = gameLocal.time - startTime;
-	const idDict *profile = gameLocal.FindEntityDefDict( "thermal_shockwave", false );
-	bool		  alive	  = false;
+	DrawRings( gameLocal.FindEntityDefDict( "thermal_shockwave", false ), false );
+}
+
+void jkxThermalShockwave::DrawRings( const idDict *profile, bool impact, int seed ) {
+	const int elapsed = jkx::SmokeClock( gameLocal.isClient, gameLocal.time, gameLocal.realClientTime ) - startTime;
+	bool	  alive	  = false;
 	for ( int i = 0; i < 2; ++i ) {
-		const int life = profile ? profile->GetInt( va( "life%d", i ) ) : 0;
+		int life = profile ? profile->GetInt( va( "life%d", i ) ) : 0;
+		if ( impact && life ) {
+			// Choose once per burst, reproducibly on restore, without a gameplay draw.
+			const int longest = profile->GetInt( va( "maxLife%d", i ) );
+			if ( longest > life ) {
+				idRandom sample( seed + i );
+				life += sample.RandomInt( longest - life + 1 );
+			}
+		}
 		if ( elapsed >= 0 && elapsed < life ) {
-			DrawCylinder( i, *profile, float( elapsed ) / life );
+			DrawCylinder( i, *profile, float( elapsed ) / life, impact );
 			alive = true;
 		} else if ( handles[ i ] != -1 ) {
 			gameRenderWorld->FreeEntityDef( handles[ i ] );
@@ -67,17 +81,18 @@ void jkxThermalShockwave::Think( ) {
 	}
 }
 
-void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float age ) {
+void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float age, bool impact ) {
 	const idVec3 size	= profile.GetVector( va( "size_%d", ring ) );
 	const idVec3 size2	= profile.GetVector( va( "size2_%d", ring ) );
 	const idVec3 extent = profile.GetVector( va( "extent%d", ring ) );
 	const float	 length = extent.y + age * ( extent.z - extent.y );
 	// Like RB_SurfaceCylinder, put size2 at origin (T=1) and size at
-	// oldorigin (T=0). Both fuse and impact expand along world up.
+	// oldorigin (T=0). Thermal uses world up, hit rings use the contact normal.
 	const float			radii[] = { jkx::ThermalRadius( size2.x, size2.y, size2.z, age ),
 									jkx::ThermalRadius( size.x, size.y, size.z, age ) };
-	const idVec3		base	= GetOrigin( ) + idVec3( 0, 0, extent.x );
-	const idVec3		center	= base + idVec3( 0, 0, length * 0.5f );
+	const idMat3	   &axis	= GetAxis( );
+	const idVec3		base	= GetOrigin( ) + axis[ 2 ] * extent.x;
+	const idVec3		center	= base + axis[ 2 ] * ( length * 0.5f );
 	idPlayer		   *viewer	= gameLocal.GetLocalPlayer( );
 	const renderView_t *view	= viewer ? viewer->GetRenderView( ) : NULL;
 	const int sides = jkx::ThermalSides( gameLocal.isMultiplayer, view ? ( center - view->vieworg ).Length( ) : 0.0f,
@@ -118,14 +133,16 @@ void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float a
 	renderEntity_t effect = { };
 	effect.hModel		  = model;
 	effect.origin		  = base;
-	effect.axis			  = mat3_identity;
+	effect.axis			  = axis;
 	effect.noShadow		  = true;
 	effect.forceUpdate	  = true;
 	effect.bounds		  = tris->bounds.Expand( 1.0f );
 	// Fade the additive stage through its RGB modulation.
-	for ( int i = 0; i < 4; ++i ) {
-		effect.shaderParms[ i ] = 1.0f - age;
+	const idVec4 tint = impact ? profile.GetVec4( va( "tint%d", ring ) ) : colorWhite;
+	for ( int i = 0; i < 3; ++i ) {
+		effect.shaderParms[ i ] = tint[ i ] * tint.w * ( 1.0f - age );
 	}
+	effect.shaderParms[ SHADERPARM_ALPHA ] = tint.w * ( 1.0f - age );
 	if ( handles[ ring ] == -1 ) {
 		handles[ ring ] = gameRenderWorld->AddEntityDef( &effect );
 	} else {

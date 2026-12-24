@@ -249,7 +249,8 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 				  "motion { fade { envelope linear } } end { fade { point 0 } }\n}\n}\n",
 				  i, root.c_str( ), i ? "2" : "" );
 	}
-	fx += "spawner \"tails\" { count 8,21\nline { trailingLine duration 0.7,1.1 blend add gravity 0.4375,0.5625 "
+	fx += "spawner \"tails\" { count 8,21\nline { trailingLine ravenTail duration 0.7,1.1 blend add gravity "
+		  "0.4375,0.5625 "
 		  "material \"" +
 		  root +
 		  "/spark\"\nstart { velocity { box 120,-80,-80,250,80,80 } size { line 0.3,0.4 } length { line 4,0,0,10,0,0 } "

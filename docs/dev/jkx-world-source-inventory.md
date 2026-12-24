@@ -4855,3 +4855,7 @@ The server-only weather finding above omitted the independent Academy arena clie
 ## X1 effect scheduling
 
 InitBBrush uses packed light in both campaign g_breakable.cpp paths and Academy MP g_mover.c. Outcast MP keeps InitMover only. WriteMoverLight binds at the breakable origin. SP removes the bound light when Event_DieGo retires its owner. Academy MP keeps the marker and hides the light after 50 ms, with a client shutdown on receipt of the broken flag. Check a late join and the intact brush. The unrotated render midpoint for sound is independent of that light. Existing maps retain clip-center fallback until reconversion.
+
+## X1 runner geometry
+
+For `presentation.effect-electricity/rule`, `presentation.effect-light/rule` and `presentation.effect-tail/rule` in both titles and modes, the native runner converter exports step spacing, independent light endpoints and signed moving tails. See [particle geometry](jkx-presentation-source-inventory.md#x1-particle-geometry). Regenerate affected effect declarations for existing conversions. No map lighting, navigation or collision rebuild is required. Check a moving attachment across a bounce and a light whose sprite leaves the view.
