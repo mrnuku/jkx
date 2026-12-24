@@ -59,21 +59,22 @@ static void DrawCenterTextSP( const idDict &state, bool academy ) {
 	if ( color == vec4_zero ) {
 		color = colorWhite;
 	}
-	float y = 120.f;
+	const float height = jkxClassicMatchHud::FontMetrics( "" ).y;
+	float		y	   = state.GetFloat( "script_center_y", "120" ) - height * .5f;
 	for ( const char *c = text; *c; ++c ) {
 		if ( *c == '\n' ) {
-			y -= 10.f;
+			y -= height;
 		}
 	}
 	while ( *text ) {
 		const char *end = strchr( text, '\n' );
 		const idStr line( text, 0, end ? int( end - text ) : idStr::Length( text ) );
-		jkxClassicMatchHud::Text( line, 320, y, 640, color, 1.3f );
+		jkxClassicMatchHud::Proportional( line, 320, y, 640, color, 1.f, true );
 		if ( !end ) {
 			break;
 		}
 		text = end + 1;
-		y += 20.f;
+		y += height;
 	}
 }
 

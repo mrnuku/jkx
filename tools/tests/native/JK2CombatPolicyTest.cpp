@@ -5805,6 +5805,9 @@ static_assert( jkx::CreditScroll( 15000 ) == 480 );
 #include "H16MPTest.inl"
 #include "H16SPTest.inl"
 #include "H15DialsTest.inl"
+#include "X6DialTest.inl"
+#include "X6TextTest.inl"
+#include "X6CenterTest.inl"
 #include "H15SPTest.inl"
 #include "H15MPTest.inl"
 static_assert( jkx::RoffClientCues( false, true, false ) );

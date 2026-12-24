@@ -42,6 +42,8 @@
 #include "../weapon/SaberMedia.h"
 #include "SaberFeedback.h"
 #include "../hud/ClassicHud.h"
+#include "hud/ClassicHud.h"
+#include "hud/CenterPrint.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/ForcePresentation.h"
 #include "../weapon/ForceSpeed.h"
@@ -2002,6 +2004,15 @@ static idCVar g_allowDuelSuicide( "g_allowDuelSuicide", "1", CVAR_GAME | CVAR_BO
 								  "Allow suicide during Academy multiplayer duels" );
 static idCVar g_privateDuel( "g_privateDuel", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_SERVERINFO,
 							 "Allow private saber challenges outside team and duel modes" );
+
+static void BeginDuelNoticeMP( idPlayer &actor ) {
+	if ( &actor == gameLocal.GetLocalPlayer( ) && jkxClassicHud::MultiplayerActive( ) ) {
+		const bool	academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		const char *text = jkxClassicMatchHud::LocalizedTokenMP( jkx::TokenSectionMP( academy, true ), "BEGIN_DUEL" );
+		jkxClassicMatchHud::CenterPrint( actor, text ? text : common->GetLocalizedString( "#str_989892" ), 120 );
+	}
+}
+
 #include "PrivateDuel.inl"
 
 bool jkxMultiplayerPlayer::AllowKillCommandMP( ) const {
@@ -2154,11 +2165,19 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 	}
 	if ( event == EVENT_PRIVATE_DUEL ) {
 		if ( !msg.IsReadOverflowed( ) && msg.GetRemainingReadBits( ) == duelBytes * 8 ) {
+			const int previous = spawnArgs.GetInt( "privateDuelOpponent" );
+			const int until	   = spawnArgs.GetInt( "privateDuelUntil" );
 			spawnArgs.SetInt( "privateDuelOpponent", msg.ReadByte( ) );
 			spawnArgs.SetInt( "privateDuelChallenge", msg.ReadByte( ) );
 			spawnArgs.SetInt( "privateDuelUntil", msg.ReadLong( ) );
 			spawnArgs.SetInt( "privateDuelGestureUntil", msg.ReadLong( ) );
 			spawnArgs.SetInt( "privateDuelResult", msg.ReadByte( ) );
+			// EV_PRIVATE_DUEL 2 is a transition. A join snapshot already
+			// in the fight must not restart the announcement.
+			if ( jkx::DuelStartNoticeMP( previous, spawnArgs.GetInt( "privateDuelOpponent" ), until,
+										 spawnArgs.GetInt( "privateDuelUntil" ) ) ) {
+				BeginDuelNoticeMP( *this );
+			}
 			PresentDuelMP( );
 		}
 		return true;

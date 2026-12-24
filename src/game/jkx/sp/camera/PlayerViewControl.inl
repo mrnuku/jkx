@@ -28,6 +28,7 @@ bool idPlayer::BeginPanelTurret( jkxPanelTurret *camera ) {
 	spawnArgs.SetAngles( "panel_return_angles", viewAngles );
 	// Like G_SetViewEntity, transfer the view without hiding the player body.
 	privateCameraView = camera;
+	jkx::ExitViewPromptSP( );
 	StopFiring( );
 	physicsObj.SetLinearVelocity( vec3_origin );
 	return true;
@@ -60,6 +61,7 @@ bool idPlayer::BeginSecurityCamera( jkxSecurityViewCamera *camera ) {
 	spawnArgs.SetInt( "security_next_use", gameLocal.time + camera->UseDelay( ) );
 	// Avoid SetPrivateCameraView: its generic path hides the player body.
 	privateCameraView = camera;
+	jkx::ExitViewPromptSP( );
 	StopFiring( );
 	physicsObj.SetLinearVelocity( vec3_origin );
 	camera->NotifyView( this, true );
@@ -202,6 +204,7 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 		mouse->spawnArgs.SetInt( "security_action", 0 );
 		spawnArgs.SetInt( "security_next_use", 0 );
 		privateCameraView = static_cast<jkxSecurityViewCamera *>( mouse );
+		jkx::ExitViewPromptSP( );
 		StopFiring( );
 		physicsObj.SetLinearVelocity( vec3_origin );
 		idThread::ReturnInt( 1 );
@@ -231,6 +234,10 @@ bool idPlayer::BeginRemoteView( idEntity *mouse, int duration ) {
 	remoteCamera->Initialize( mouse, viewAngles, usercmd );
 	// Keep Kyle visible, solid, and vulnerable at the console.
 	privateCameraView = remoteCamera;
+	// Timed possession uses recast and flyers reserve jump for steering.
+	if ( !duration && remoteCamera->JumpToExit( ) ) {
+		jkx::ExitViewPromptSP( );
+	}
 	StopFiring( );
 	physicsObj.SetLinearVelocity( vec3_origin );
 	return true;

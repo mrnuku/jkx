@@ -5,10 +5,9 @@
 static int TeamColumnMP( idStr &text, bool academy, bool location ) {
 	if ( location && academy && !text.IsEmpty( ) && text[ 0 ] == '@' ) {
 		// CG_GetLocationString takes a qualified key, unlike a cp message.
-		const idDict *table = gameLocal.FindEntityDefDict( "jk3/hud/server", false );
-		const char	 *key	= table ? table->GetString( text.c_str( ) + 1 ) : "";
-		if ( *key ) {
-			text = common->GetLocalizedString( key );
+		const char *label = jkxClassicMatchHud::LocalizedTokenMP( NULL, text.c_str( ) + 1 );
+		if ( label ) {
+			text = label;
 		}
 	}
 	const int	limit  = jkx::TeamColumnLimitMP( academy, location );
@@ -65,6 +64,45 @@ static void TeamPowerupsMP( const idPlayer &actor, bool academy, float x, float 
 			x -= width;
 		}
 	}
+}
+
+// Outcast and OpenJK draw the upper-right team table in unshadowed
+// TINYCHAR cells. Keep native text for names the grid cannot represent.
+static void TeamTextMP( const char *text, float x, float top, int columns, float cell, float height,
+						const idVec4 &color ) {
+	if ( !text || !*text || columns <= 0 ) {
+		return;
+	}
+	const idMaterial *grid =
+		declManager->FindMaterial( MatchAcademyMP( ) ? "jk3/hud/charsgrid_med" : "jk2/hud/charsgrid_med", false );
+	const char *cursor = text;
+	while ( *cursor ) {
+		const int escape = idStr::ColorEscapeLength( cursor );
+		if ( !escape && ( *cursor < 32 || static_cast<byte>( *cursor ) >= 127 ) ) {
+			break;
+		}
+		cursor += escape ? escape : 1;
+	}
+	if ( !grid || *cursor ) {
+		jkxClassicMatchHud::Text( text, x, top, columns * cell, color, 8.f / 15, false, true, false, false, true );
+		return;
+	}
+	renderSystem->SetColor( color );
+	while ( *text && columns > 0 ) {
+		const int escape = TextColorEscape( text, color, false );
+		if ( escape ) {
+			text += escape;
+			continue;
+		}
+		if ( *text != ' ' ) {
+			const jkx::gridGlyph_t glyph( *text );
+			renderSystem->DrawStretchPic( x, top, cell, height, glyph.s, glyph.t, glyph.s2, glyph.t2, grid );
+		}
+		text++;
+		x += cell;
+		columns--;
+	}
+	renderSystem->SetColor( colorWhite );
 }
 
 // JK2 CG_DrawTeamOverlay and the restored OpenJK Academy upper-right call.
@@ -125,18 +163,14 @@ static float DrawTeamOverlayMP( idPlayer &view, idUserInterface &, float top ) {
 	const float stats = left + ( names + locations + 3 ) * cell;
 	for ( int i = 0; i < count; i++ ) {
 		const row_t &row  = rows[ i ];
-		const float	 y	  = top + height * .5f;
-		const float	 size = 8.f / 15;
-		jkxClassicMatchHud::Text( row.name, left + cell, y, cell * names, colorWhite, size, false, true );
+		TeamTextMP( row.name, left + cell, top, names, cell, height, colorWhite );
 		if ( locations ) {
 			const char *place =
 				row.location.IsEmpty( ) ? common->GetLocalizedString( "#str_107186" ) : row.location.c_str( );
-			jkxClassicMatchHud::Text( place, left + ( 2 + names ) * cell, y, locations * cell, colorWhite, size, false,
-									  true );
+			TeamTextMP( place, left + ( 2 + names ) * cell, top, locations, cell, height, colorWhite );
 		}
 		const idVec4 color = jkxClassicMatchHud::ColorForHealth( row.info.health, row.info.armor );
-		jkxClassicMatchHud::Text( va( "%d", row.info.health ), stats + 3 * cell, y, 3 * cell, color, size, true );
-		jkxClassicMatchHud::Text( va( "%d", row.info.armor ), stats + 7 * cell, y, 3 * cell, color, size, true );
+		TeamTextMP( va( "%3i %3i", row.info.health, row.info.armor ), stats, top, 7, cell, height, color );
 		renderSystem->SetColor( colorWhite );
 		const idMaterial *weapon = TeamWeaponMP( *row.actor, row.info.weapon, academy );
 		if ( weapon ) {

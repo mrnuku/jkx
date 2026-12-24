@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../vehicle/VehicleStatic.h"
 #include "Emplaced.h"
+#include "../sp/camera/Interface.h"
 #include "Boarding.h"
 #include "WeaponEmplaced.h"
 #include "../sp/entity/BreakableModel.h"
@@ -123,6 +124,9 @@ int jkxEmplaced::AddDriver( int position, idActor *driver ) {
 	const int added = rvVehicleStatic::AddDriver( position, driver );
 	if ( added < 0 ) {
 		return added;
+	}
+	if ( driver == gameLocal.GetLocalPlayer( ) ) {
+		jkx::ExitViewPromptSP( );
 	}
 	spawnArgs.SetInt( "emplaced_delay", gameLocal.time );
 	const rvVehiclePosition *seat	= GetPosition( added );

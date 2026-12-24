@@ -545,6 +545,8 @@
 	"#str_90067033" "Güvenlik anahtarı"
 	"#str_90067034" "Büyük kalkan takviyesi"
 	"#str_90067035" "Veri pedi"
+	"#str_90067054" "Çıkmak için zıplama tuşuna bas."
+	"#str_90067055" "Uzun zaman önce, çok çok uzak\nbir galakside...."
 	"#str_91130300" "Alındı"
 	"#str_91130301" "E-11 blaster tüfeği"
 	"#str_91130302" "Tenloss DXR-6 bozucu tüfek"
@@ -643,4 +645,6 @@
 	"#str_91130201" "Uçurumu aşmak için turboyu kullan."
 	"#str_91130202" "Yanlış yön"
 	"#str_91130203" "Aydınlık yolda kalmak için ışın kılıcını kapat.\n\nKaranlık tarafa geçmek için Rosh’a saldır."
+	"#str_91130204" "Çıkmak için zıplama tuşuna bas."
+	"#str_91130205" "Uzun zaman önce, çok çok uzak\nbir galakside...."
 }

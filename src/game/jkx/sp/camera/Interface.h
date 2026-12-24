@@ -2,7 +2,12 @@
 
 namespace jkx {
 bool HideCampaignStatus( );
-bool CenterPrintSP( const char *message );
+bool CenterPrintSP( const char *message, int y = 120 );
+void ExitViewPromptSP( bool vehicle = false );
+
+constexpr int ExitViewYSP( bool vehicle ) {
+	return vehicle ? 412 : 456;
+}
 
 constexpr int CenterDurationSP( bool academy, float seconds ) {
 	return academy ? 3000 : int( seconds * 1000.f );

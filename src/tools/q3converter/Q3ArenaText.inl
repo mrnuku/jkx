@@ -238,6 +238,18 @@ static void ExportArenaText( const char *base ) {
 		common->Warning( "jkxQ3Convert: incomplete arena font data" );
 		return;
 	}
+	// CG_DrawChar selects the left half of a 16 by 16 atlas cell.
+	const idStr		 grid = "textures/" + root + "/charsgrid_med.tga";
+	assetReference_t gridSource;
+	idList<byte>	 gridBytes;
+	if ( !assets.Find( "gfx/2d/charsgrid_med.tga", gridSource ) ||
+		 !assets.Read( gridSource, gridBytes, 1024u * 1024u ) ||
+		 !WriteAsset( grid, gridBytes.Ptr( ), gridBytes.Num( ) ) ) {
+		common->Warning( "jkxQ3Convert: missing arena character grid" );
+		return;
+	}
+	materials += root + "/charsgrid_med\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + grid +
+				 "\nclamp\nvertexColor\n}\n}\n";
 	// CG_AddScorePlum uses the full-size number set, including minus at index ten.
 	const char *numbers[] = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "minus" };
 	for ( int i = 0; i < 11; ++i ) {

@@ -545,6 +545,8 @@
 	"#str_90067033" "Klucz bezpieczeństwa"
 	"#str_90067034" "Duży wzmacniacz osłony"
 	"#str_90067035" "Datapad"
+	"#str_90067054" "Aby wyjść, naciśnij przycisk skoku."
+	"#str_90067055" "Dawno, dawno temu w odległej\ngalaktyce...."
 	"#str_91130300" "Zdobyto:"
 	"#str_91130301" "Karabin blasterowy E-11"
 	"#str_91130302" "Karabin dezintegrujący Tenloss DXR-6"
@@ -643,4 +645,6 @@
 	"#str_91130201" "Użyj turbodoładowania, by przeskoczyć nad przepaścią."
 	"#str_91130202" "Zły kierunek"
 	"#str_91130203" "Wyłącz miecz świetlny, by pozostać po jasnej stronie Mocy.\n\nZaatakuj Rosha, by przejść na ciemną stronę."
+	"#str_91130204" "Aby wyjść, naciśnij przycisk skoku."
+	"#str_91130205" "Dawno, dawno temu w odległej\ngalaktyce...."
 }

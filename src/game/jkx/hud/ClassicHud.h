@@ -46,6 +46,7 @@ static const classicWeaponEntry_t academyWeapons[] = {
 
 class jkxClassicHud {
 public:
+	static void SelectorLabel( const char *name, bool force, bool inventory );
 	static bool ClassicHudActive( );
 	static bool Hide2D( );
 	static bool HideStatus( const idPlayer &player );

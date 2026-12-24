@@ -17070,6 +17070,9 @@ void idPlayer::ThinkMatchPaused( int deltaMsec ) {
 		SHIFT_PLAYER_TIME( landTime );
 		SHIFT_PLAYER_TIME( weaponSwitchTime );
 		SHIFT_PLAYER_TIME( classicSelector.spawnWeaponTime );
+		SHIFT_PLAYER_TIME( classicSelector.armorFlashTime );
+		SHIFT_PLAYER_TIME( classicSelector.forceFlashTime );
+		SHIFT_PLAYER_TIME( classicSelector.forceNextFlashTime );
 		weaponSwitch.Shift( deltaMsec );
 		SHIFT_PLAYER_TIME( lastAirDamage );
 		SHIFT_PLAYER_TIME( demoViewAngleTime );

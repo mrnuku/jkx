@@ -826,6 +826,9 @@ bool AddString( idStr &output, int slot, idStr value ) {
 	value.Replace( "\\", "\\\\" );
 	value.Replace( "\"", "\\\"" );
 	value.Replace( "\t", "\\t" );
+	value.Replace( "\r\n", "\n" );
+	value.Replace( "\r", "\n" );
+	value.Replace( "\n", "\\n" );
 	output += va( "\"#str_%d\" \"%s\"\n", slot, value.c_str( ) );
 	return true;
 }
@@ -976,15 +979,20 @@ bool Presentation( assetSet_t &assets ) {
 		}
 		// The common door and speeder scripts and the Rosh choice pass package
 		// references through cp. Keep the complete authored names for lookup.
-		const char *const prompts[] = { "DOOR_ELSEWHERE", "USE_TURBO", "WRONG_WAY", "LSDS_CHOICE" };
-		for ( int i = 0; i < 4; ++i ) {
-			const char *package = i == 3 ? "SP_INGAME" : "MENUS";
-			if ( ( i == 0 || i == 3 ) && !StringTable( assets, language, i == 3 ? "sp_ingame" : "menus", values,
-													   prompts + i, i == 3 ? 1 : 3 ) ) {
+		const char *const prompts[] = { "DOOR_ELSEWHERE", "USE_TURBO", "WRONG_WAY",
+										"LSDS_CHOICE",	  "EXIT_VIEW", "ALONGTIME" };
+		for ( int i = 0; i < 6; ++i ) {
+			const char *package = i >= 3 ? "SP_INGAME" : "MENUS";
+			if ( ( i == 0 || i == 3 ) &&
+				 !StringTable( assets, language, i == 3 ? "sp_ingame" : "menus", values, prompts + i, 3 ) ) {
 				return false;
 			}
 			const int key = 91130200 + i;
-			if ( !AddString( text, key, values.GetString( prompts[ i ] ) ) ) {
+			idStr	  prompt = values.GetString( prompts[ i ] );
+			if ( !idStr::Cmp( prompts[ i ], "ALONGTIME" ) ) {
+				prompt.Replace( "\\n", "\n" );
+			}
+			if ( !AddString( text, key, prompt ) ) {
 				return false;
 			}
 			if ( !idStr::Icmp( language, "english" ) ) {

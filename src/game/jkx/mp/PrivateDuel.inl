@@ -162,6 +162,7 @@ void jkxMultiplayerPlayer::UpdatePrivateDuelMP( ) {
 			 static_cast<jkxWeaponSaber *>( actor->weapon )->SetSaberActive( true ) ) {
 			actor->spawnArgs.SetInt( "privateDuelUntil", 0 );
 			actor->SendPrivateDuelMP( );
+			BeginDuelNoticeMP( *actor );
 		}
 	}
 }

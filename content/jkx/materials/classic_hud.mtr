@@ -145,6 +145,15 @@ jk2/classic/saber_stylesstrong
 		colored
 	}
 }
+jk2/classic/ammo_tick1
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick1.tga
+		colored
+	}
+}
 jk2/classic/ammo_tick1_l
 {
 	{
@@ -169,6 +178,15 @@ jk2/classic/force_tick1
 		blend blend
 		clamp
 		map textures/jk2/classic/force_tick1.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick2
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick2.tga
 		colored
 	}
 }
@@ -199,6 +217,15 @@ jk2/classic/force_tick2
 		colored
 	}
 }
+jk2/classic/ammo_tick3
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick3.tga
+		colored
+	}
+}
 jk2/classic/ammo_tick3_l
 {
 	{
@@ -223,6 +250,15 @@ jk2/classic/force_tick3
 		blend blend
 		clamp
 		map textures/jk2/classic/force_tick3.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick4
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick4.tga
 		colored
 	}
 }
@@ -253,6 +289,15 @@ jk2/classic/force_tick4
 		colored
 	}
 }
+jk2/classic/ammo_tick5
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick5.tga
+		colored
+	}
+}
 jk2/classic/ammo_tick5_l
 {
 	{
@@ -280,6 +325,15 @@ jk2/classic/force_tick5
 		colored
 	}
 }
+jk2/classic/ammo_tick6
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick6.tga
+		colored
+	}
+}
 jk2/classic/ammo_tick6_l
 {
 	{
@@ -304,6 +358,15 @@ jk2/classic/force_tick6
 		blend blend
 		clamp
 		map textures/jk2/classic/force_tick6.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick7
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick7.tga
 		colored
 	}
 }

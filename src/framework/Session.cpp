@@ -7911,6 +7911,7 @@ bool idSessionLocal::NotifyArenaMapChange( bool inGame, bool deferred, int curre
 }
 
 #include "MissionSummary.inl"
+#include "ClassicLoading.inl"
 
 /*
 ===============
@@ -8018,6 +8019,14 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	const bool retainedLoading = guiLoading != legacyLoading;
 
 	if ( guiLoading ) {
+		const char *arena  = isMultiplayerLoad && mapDef ? mapDef->GetString( "title" ) : "";
+		const bool opening = Session_AcademyOpening( spawnMapPath, isMultiplayerLoad, loadingSaveGame && savegameFile );
+		guiLoading->SetStateString( "classic_load", opening ? "jk3"
+													: ( !idStr::Icmp( arena, "jk2" ) || !idStr::Icmp( arena, "jk3" ) )
+														? arena
+														: "" );
+		guiLoading->SetStateBool( "classic_opening", opening );
+		guiLoading->SetStateBool( "classic_continue", false );
 		guiLoading->SetStateFloat( "map_loading", 0.0f );
 		guiLoading->SetStateString( "loading_bkgnd", loadingBackground.c_str() );
 		guiLoading->SetStateInt( "loading_bkgnd_canvasfill", loadingBackgroundCanvasFill ? 1 : 0 );
@@ -9143,6 +9152,7 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	}
 	bool loadingScreenContinued = false;
 	if ( waitForSPContinue ) {
+		guiLoading->SetStateBool( "classic_continue", true );
 		Session_BeginBlockingLoadPresentationFrame();
 		guiLoading->HandleNamedEvent( "FinishedLoading" );
 		guiLoading->StateChanged( common->GetPresentationTime() );
@@ -11826,7 +11836,9 @@ void idSessionLocal::Draw() {
 	if ( startupLogo && !playingLogo ) StopStartupLogo();
 	if ( insideExecuteMapChange ) {
 		if ( guiLoading ) {
-			guiLoading->Redraw( presentationTime );
+			if ( !DrawClassicLoading( *guiLoading, whiteMaterial, mapSpawnData.serverInfo ) ) {
+				guiLoading->Redraw( presentationTime );
+			}
 			if ( !IsMultiplayer( ) ) {
 				DrawMissionSummaryJK2( *guiLoading, whiteMaterial );
 			}

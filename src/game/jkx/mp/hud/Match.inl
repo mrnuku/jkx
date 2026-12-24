@@ -8,10 +8,8 @@ static bool MatchAcademyMP( ) {
 }
 
 static const char *MatchLabelMP( const char *leaf, const char *fallback ) {
-	const bool	  academy = MatchAcademyMP( );
-	const idDict *table	  = gameLocal.FindEntityDefDict( academy ? "jk3/hud/server" : "jk2/hud/server", false );
-	const char	 *key	  = table ? table->GetString( va( "%s_%s", academy ? "MP_INGAME" : "INGAMETEXT", leaf ) ) : "";
-	return common->GetLocalizedString( *key ? key : fallback );
+	const char *value = jkxClassicMatchHud::LocalizedTokenMP( jkx::TokenSectionMP( MatchAcademyMP( ), false ), leaf );
+	return value ? value : common->GetLocalizedString( fallback );
 }
 
 static idPlayer *MatchPlayerMP( int slot ) {

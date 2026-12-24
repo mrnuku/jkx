@@ -2464,6 +2464,48 @@ idCVar		  si_snapshotRevision( "si_snapshotRevision", "2", CVAR_GAME | CVAR_INTE
 static idCVar g_requiredSnapshotRevision( "g_requiredSnapshotRevision", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ROM,
 										  "snapshot revision required on the active server map" );
 
+// CG_RegisterSounds and CG_RegisterGraphics include contacts that have no
+// map entity. Register these once for a map or restore, before any stride,
+// landing or water event. Optional media must not create placeholder decls.
+static void RegisterContactMedia( jkx::gameTitle_t title ) {
+	if ( title == jkx::TITLE_UNSET ) {
+		return;
+	}
+	const bool		  academy = title == jkx::GAME_JK3;
+	const char		 *root	  = academy ? "jk3" : "jk2";
+	const char *const steps[] = { "stone_step", "metal_step", "water_run", "water_walk", "water_wade_0",
+								  "stone_run",	"metal_run",  "wood_walk", "wood_run",	 "rug_step",
+								  "rug_run",	"pipe_step",  "pipe_run",  "grass_step", "grass_run",
+								  "dirt_step",	"dirt_run",	  "sand_walk", "sand_run",	 "gravel_walk",
+								  "gravel_run", "snow_step",  "snow_run",  "mud_walk",	 "mud_run" };
+	for ( const char *step : steps ) {
+		declManager->FindSound( va( "%s/steps/%s", root, step ), false );
+		if ( !academy && !idStr::Cmp( step, "water_wade_0" ) ) {
+			break;
+		}
+	}
+	const char *const cues[] = { "watr_in", "watr_out", "watr_un", "fry", "gurp1", "gurp2" };
+	for ( const char *cue : cues ) {
+		declManager->FindSound( va( "%s/movement/%s", root, cue ), false );
+	}
+	declManager->FindType( DECL_EFFECT, va( "effects/%s/movement/water_impact", root ), false );
+	if ( !academy ) {
+		declManager->FindSound( "jk2/movement/gasp", false );
+		declManager->FindSound( "jk2/movement/land1", false );
+		return;
+	}
+	const char *const surfaces[] = { "lava_splash", "acid_splash", "dirt_large", "gravel_large",
+									 "mud_large",	"sand_large",  "snow_large", "gravel",
+									 "snow",		"sand",		   "mud" };
+	for ( const char *surface : surfaces ) {
+		declManager->FindType( DECL_EFFECT, va( "effects/jk3/movement/%s", surface ), false );
+	}
+	const char *const marks[] = { "footstep_l", "footstep_r", "footstep_heavy_l", "footstep_heavy_r" };
+	for ( const char *mark : marks ) {
+		declManager->FindMaterial( va( "jk3/movement/%s", mark ), false );
+	}
+}
+
 void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	int i;
 // RAVEN BEGIN
@@ -2542,6 +2584,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		Error( "Saved title %s does not match map %s", jkx::GameTitleName( gameTitle ), mapName );
 	}
 	gameTitle = mapTitle;
+	RegisterContactMedia( gameTitle );
 	g_skill.SetCampaign( CampaignTitle( ) != jkx::TITLE_UNSET );
 	// Reserve the capability before spawning players. Outcast's ordinary
 	// payload stays unchanged. A special FFA map appends objective fields.
@@ -4797,6 +4840,8 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 	}
 #endif
 
+	const bool titled  = gameTitle != jkx::TITLE_UNSET;
+	const bool hilt	   = titled && dict->FindKey( "saberType" ) && dict->FindKey( "hilt" );
 	int numVals = dict->GetNumKeyVals();
 	
 	for ( int i = 0; i < numVals; ++i ) {
@@ -4810,8 +4855,12 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			continue;
 		}
 
-		if ( MATCH( "model" ) || ( !kv->GetKey( ).Icmp( "broken_model" ) &&
-								   !idStr::Icmp( dict->GetString( "classname" ), "breakable" ) ) ) {
+		const idStr &key = kv->GetKey( );
+		if ( MATCH( "model" ) ||
+			 ( !key.Icmp( "broken_model" ) &&
+			   ( titled || !idStr::Icmp( dict->GetString( "classname" ), "breakable" ) ) ) ||
+			 ( titled && ( !key.Icmp( "turret_damaged_model" ) || !key.Icmp( "key_model" ) ||
+						   !key.Icmp( "trail_model" ) || ( hilt && !key.Icmp( "hilt" ) ) ) ) ) {
 
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
@@ -4859,7 +4908,8 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			const double mediaProfileStart = OpenQ4_BeginMapMediaPrecacheCall();
 			declManager->FindType( DECL_SOUND, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_SOUND, mediaProfileStart );
-		} else if ( MATCH( "snd_" ) ) {
+		} else if ( MATCH( "snd_" ) ||
+					( hilt && ( !key.Icmp( "soundOn" ) || !key.Icmp( "soundOff" ) || !key.Icmp( "soundLoop" ) ) ) ) {
 
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
@@ -4903,8 +4953,9 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			const double mediaProfileStart = OpenQ4_BeginMapMediaPrecacheCall();
 			declManager->FindType( DECL_MATERIAL, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_MATERIAL, mediaProfileStart );
-		} else if ( MATCH( "mtr_" ) || ( !kv->GetKey( ).Icmp( "shader" ) &&
-										 !idStr::Icmp( dict->GetString( "classname" ), "fixed_beam" ) ) ) {
+		} else if ( MATCH( "mtr_" ) || ( titled && !key.Icmp( "beamShader" ) ) ||
+					( !kv->GetKey( ).Icmp( "shader" ) &&
+					  !idStr::Icmp( dict->GetString( "classname" ), "fixed_beam" ) ) ) {
 
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			

@@ -621,6 +621,15 @@ void TestCampaignMessage( ) {
 	Check( Session_CampaignLoadingName( "Le %22titre%22 %2522%0A" ) == "\"Le \"titre\" %22\n\"",
 		   "quoted campaign title decodes once" );
 	Check( Session_CampaignLoadingName( "A%09B%0DC\\D" ) == "\"A\tB\rC\\D\"", "campaign whitespace and backslash" );
+	Check( Session_AcademyOpening( "JK3/Yavin1", false, false ) &&
+			   !Session_AcademyOpening( "jk3/yavin1", false, true ) &&
+			   !Session_AcademyOpening( "jk3/yavin1", true, false ) &&
+			   !Session_AcademyOpening( "jk3/yavin1b", false, false ) &&
+			   !Session_AcademyOpening( "jk2/yavin1", false, false ),
+		   "Academy opening card lifetime" );
+	Check( Session_LoadTickWidth( -.1f ) == 0 && Session_LoadTickWidth( .5f ) == 180 &&
+			   Session_LoadTickWidth( 2 ) == 360,
+		   "nine forty-pixel load ticks" );
 	Check( Session_UseSavePreview( "jk2", false, true ) && !Session_UseSavePreview( "jk2", false, false ) &&
 			   !Session_UseSavePreview( "jk3", false, true ) && !Session_UseSavePreview( "", false, true ) &&
 			   !Session_UseSavePreview( "jk2", true, true ),
