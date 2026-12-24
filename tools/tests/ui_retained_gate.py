@@ -636,6 +636,7 @@ struct idServerScan {
     void AddFavoriteServers() { calls.push_back("AddFavoriteServers"); }
     void EndServers() { calls.push_back("EndServers"); }
     void NetScan() { calls.push_back("NetScan"); state = NET_SCAN; ++revision; }
+    void StopRefresh() { calls.push_back("StopRefresh"); state = IDLE; ++revision; }
     bool favoritesOnly = false;
     bool IsFavoritesOnly() const { return favoritesOnly; }
     void SetFavoritesOnly(bool only) {
@@ -2121,6 +2122,22 @@ int main() {
         // nothing.
         join->state["join.pick"] = "5"; s.HandleRetainedSessionRequest(join, "joinPick");
         CHECK(join->state["join.selected"] == "-1" && s.retainedJoinAddress.empty());
+        // A refresh replaced index 0 before input was consumed. The original
+        // row cannot select, favorite or connect to its replacement.
+        const auto firstServer = scan.servers[0];
+        scan.servers[0] = server("10.0.0.9:28004", "Replacement", 20, 1); ++scan.revision;
+        join->state["join.pick"] = "1"; s.HandleRetainedSessionRequest(join, "joinPick");
+        CHECK(s.retainedJoinAddress.empty());
+        s.HandleRetainedSessionRequest(join, "joinPick");
+        CHECK(s.retainedJoinAddress == "10.0.0.9:28004");
+        scan.servers[0] = firstServer; ++scan.revision;
+        s.HandleRetainedSessionRequest(join, "joinServer");
+        CHECK(commands.buffered.size() == buffered && s.retainedJoinAddress.empty());
+        s.HandleRetainedSessionRequest(join, "joinPick");
+        scan.visible = {2,1}; ++scan.revision;
+        s.HandleRetainedSessionRequest(join, "joinFavorite");
+        CHECK(scan.favorites.count("10.0.0.1:28004") && join->state["join.selected"] == "-1");
+        scan.visible = {2,0,1}; ++scan.revision; s.UpdateRetainedJoinGame();
         join->state["join.pick"] = "1"; s.HandleRetainedSessionRequest(join, "joinPick");
         CHECK(join->state["join.selected"] == "1" && s.retainedJoinAddress == "10.0.0.1:28004" && SessionSilent(s.played));
         // The chosen server's levelshot, precached, and its favorite state.
@@ -2435,6 +2452,7 @@ int main() {
         // BACK climbs out: at 300 ms the Multiplayer page returns onto JOIN
         // GAME, and the list no longer follows the scan.
         s.HandleRetainedSessionRequest(join, "joinBack");
+        CHECK(scan.calls.back() == "StopRefresh" && scan.state == idServerScan::IDLE);
         CHECK(s.retainedSubpageFrom == join && join->named.back() == "subpageLeave" && !s.retainedSubpageDeeper &&
               s.retainedSubpageUntil == commonObject.time + 300);
         s.HandleRetainedSessionRequest(join, "joinServer"); s.HandleRetainedSessionRequest(join, "joinSpectate");

@@ -4085,6 +4085,67 @@ static sessionMenuSaveSlot_t Session_MenuSaveSlotState( const char *saveName ) {
 	return SESSION_SAVE_SLOT_TAKEN;
 }
 
+static constexpr int Session_SaveOrdinal( const char *suffix ) {
+	return suffix[ 0 ] >= '0' && suffix[ 0 ] <= '9' && suffix[ 1 ] >= '0' && suffix[ 1 ] <= '9' && suffix[ 2 ] == '.'
+			   ? 10 * ( suffix[ 0 ] - '0' ) + ( suffix[ 1 ] - '0' )
+			   : -1;
+}
+
+static_assert( Session_SaveOrdinal( "00.save" ) == 0 && Session_SaveOrdinal( "99.save.prev" ) == 99 );
+static_assert( Session_SaveOrdinal( "1.save" ) == -1 && Session_SaveOrdinal( "001.save" ) == -1 );
+
+// Raven's CreateNextSaveName supplies the first unused number. Keep the
+// native editable field and overwrite prompt, including when all 100 exist.
+static idStr Session_CampaignSaveSuggestion( const char *map ) {
+	idStr path = map;
+	path.BackSlashesToSlashes( );
+	path.StripFileExtension( );
+	if ( !path.Icmpn( "maps/", 5 ) ) {
+		path = path.Mid( 5, path.Length( ) - 5 );
+	}
+	if ( path.IsEmpty( ) ) {
+		return "";
+	}
+	const idDeclEntityDef *def =
+		static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_MAPDEF, path, false ) );
+	const char *title = def ? def->dict.GetString( "jkx_campaign_title" ) : "";
+	// Older conversions have no loading declaration. Read the live world,
+	// never the player's override or a guessed title from the map path.
+	if ( gameEdit && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		const idDict *world = gameEdit->EntityGetSpawnArgs( gameEdit->FindEntity( "world" ) );
+		if ( world && !idStr::Icmp( world->GetString( "classname" ), "worldspawn" ) ) {
+			title = world->GetString( "title", title );
+		}
+	}
+	const char *prefix = !idStr::Icmp( title, "jk2" ) ? "jkii" : !idStr::Icmp( title, "jk3" ) ? "jedi_" : NULL;
+	if ( !prefix ) {
+		return "";
+	}
+	// The displayed list omits damaged files and other campaigns. Also
+	// reserve any interrupted write's sidecars and recovery copies.
+	bool		used[ 100 ] = { };
+	const int	length		= idStr::Length( prefix );
+	const char *gameDir		= cvarSystem->GetCVarString( "fs_game" );
+	idFileList *files =
+		fileSystem->ListFiles( "savegames", ".save|.jpg|.tga|.txt|.prev", false, false, *gameDir ? gameDir : NULL );
+	for ( int i = 0; i < files->GetNumFiles( ); ++i ) {
+		const char *name = files->GetFile( i );
+		if ( !idStr::Icmpn( name, prefix, length ) ) {
+			const int index = Session_SaveOrdinal( name + length );
+			if ( index >= 0 ) {
+				used[ index ] = true;
+			}
+		}
+	}
+	fileSystem->FreeFileList( files );
+	for ( int i = 0; i < 100; ++i ) {
+		if ( !used[ i ] ) {
+			return va( "%s%02d", prefix, i );
+		}
+	}
+	return "";
+}
+
 /*
 ===============
 idSessionLocal::GetSaveGameList
@@ -4166,6 +4227,12 @@ void idSessionLocal::SetSaveGameGuiVars( void ) {
 
 	GetSaveGameList( fileList, fileTimes );
 
+	if ( mapSpawned && !IsMultiplayer( ) ) {
+		const idStr suggested = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
+		if ( !suggested.IsEmpty( ) ) {
+			guiActive->SetStateString( "saveGameName", suggested );
+		}
+	}
 	loadGameList.SetNum( fileList.Num() );
 	for ( i = 0; i < fileList.Num(); i++ ) {
 		loadGameList[i] = fileList[fileTimes[i].index];
@@ -5021,7 +5088,7 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 		}
 
 		if ( !idStr::Icmp( cmd, "loadMod" ) ) {
-			int choice = guiActive->State().GetInt( "modsList_sel_0" );
+			int choice = guiActive->State( ).GetInt( "modsList_sel_0", "-1" );
 			if ( choice >= 0 && choice < modsList.Num() ) {
 				Session_SelectModForCampaign( modsList[ choice ].directory.c_str() );
 				cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "reloadEngine menu\n" );
@@ -6451,6 +6518,17 @@ static void Session_StartupLogoEvent( idUserInterface *menu, const sysEvent_t *e
 	}
 }
 
+static void MenuFunctionKey( int key ) {
+	// OpenJK Menu_HandleKey lets developer F12 choose the encoder. Only
+	// redirect the default screenshot binding, after the menu declines it.
+	if ( key == K_F12 && com_developer.GetBool( ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+		 idKeyInput::KeyIsBoundTo( key, "screenshot" ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "screenshot_ui\n" );
+		return;
+	}
+	idKeyInput::ExecKeyBinding( key );
+}
+
 void idSessionLocal::MenuEvent( const sysEvent_t *event ) {
     if (!NativeInput_SessionCurrent()) return;
 	const char	*menuCommand;
@@ -6504,7 +6582,7 @@ void idSessionLocal::MenuEvent( const sysEvent_t *event ) {
 		if ( menuCommand && menuCommand[0] ) {
 			DispatchCommand( guiRetainedHome, menuCommand );
 		} else if ( event->evType == SE_KEY && event->evValue2 == 1 && event->evValue >= K_F1 && event->evValue <= K_F12 ) {
-			idKeyInput::ExecKeyBinding( event->evValue );
+			MenuFunctionKey( event->evValue );
 		}
 		return;
 	}
@@ -6533,7 +6611,7 @@ void idSessionLocal::MenuEvent( const sysEvent_t *event ) {
 		if ( menuCommand && menuCommand[0] ) {
 			DispatchCommand( card, menuCommand );
 		} else if ( event->evType == SE_KEY && event->evValue2 == 1 && event->evValue >= K_F1 && event->evValue <= K_F12 ) {
-			idKeyInput::ExecKeyBinding( event->evValue );
+			MenuFunctionKey( event->evValue );
 		}
 		return;
 	}
@@ -6561,7 +6639,7 @@ void idSessionLocal::MenuEvent( const sysEvent_t *event ) {
 	if ( !menuCommand || !menuCommand[0] ) {
 		// If the menu didn't handle the event, and it's a key down event for an F key, run the bind
 		if ( event->evType == SE_KEY && event->evValue2 == 1 && event->evValue >= K_F1 && event->evValue <= K_F12 ) {
-			idKeyInput::ExecKeyBinding( event->evValue );
+			MenuFunctionKey( event->evValue );
 		}
 		return;
 	}
@@ -9145,8 +9223,7 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->SetStateInt( "browser.filter", 0 );
 	}
 	// The saves, read while the home hands off: the newest selected to load,
-	// none to save over. Each arrival to save starts with no name, as the
-	// stock page's field did; a restart starts at the level's difficulty.
+	// none to save over. A restart starts at the level's difficulty.
 	if ( restarting ) {
 		page->SetStateInt( "restart.skill", idMath::ClampInt( 0, 4, cvarSystem->GetCVarInteger( "g_skill" ) ) );
 		page->StateChanged( common->GetPresentationTime() );
@@ -9595,6 +9672,12 @@ void idSessionLocal::PublishRetainedSavePage( idUserInterface *gui, int select )
 #ifndef ID_DEDICATED
 	gui->SetStateBool( "save.canOpenFolder", UserStorage_CanOpenFileManager() );
 	BuildRetainedSaveList( gui, select );
+	if ( select < 0 && mapSpawned && !IsMultiplayer( ) ) {
+		const idStr suggested = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
+		if ( !suggested.IsEmpty( ) ) {
+			gui->SetStateString( "save.name", suggested );
+		}
+	}
 	PublishRetainedLoadRows( gui );
 	PublishRetainedSaveSelection( gui, false );
 #endif
@@ -13665,7 +13748,7 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 		index = retainedJoinServers[ selected ];
 		subjectRow = ( selected >= retainedJoinFirst && selected < retainedJoinFirst + RETAINED_JOIN_ROWS )
 			? ( selected - retainedJoinFirst ) : -1;
-	} else if ( hoverRow >= 0 ) {
+	} else if ( hoverRow >= 0 && hoverRow < RETAINED_JOIN_ROWS ) {
 		const int at = retainedJoinFirst + hoverRow;
 		if ( at >= 0 && at < retainedJoinServers.Num() ) {
 			index = retainedJoinServers[ at ];
@@ -13768,14 +13851,45 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	}
 	idServerScan &servers = idAsyncNetwork::client.serverList;
 	if ( !idStr::Icmp( request, "joinBack" ) ) {
+		servers.StopRefresh( );
 		BeginRetainedSubpage( gui, false, RETAINED_SUBPAGE_JOIN_GAME );
 		return;
 	}
 	const bool spectate = !idStr::Icmp( request, "joinSpectate" );
-	if ( spectate || !idStr::Icmp( request, "joinServer" ) ) {
-		if ( gui->State().GetInt( "join.selected", "-1" ) < 0 || retainedJoinAddress.Length() == 0 ) {
+	const bool join			   = spectate || !idStr::Icmp( request, "joinServer" );
+	const bool pick			   = !idStr::Icmp( request, "joinPick" );
+	const bool favoriteRequest = !idStr::Icmp( request, "joinFavorite" );
+	int		   chosen		   = -1;
+	if ( pick || join || favoriteRequest ) {
+		// Input can precede this frame's menu update. A refresh may have
+		// recycled the displayed row's index for a different endpoint.
+		const int row = gui->State( ).GetInt( "join.pick", "-1" );
+		if ( pick && ( row < 0 || row >= retainedJoinRowAddresses.Num( ) ) ) {
 			return;
 		}
+		const idStr &address = pick ? retainedJoinRowAddresses[ row ] : retainedJoinAddress;
+		if ( !address.Length( ) || ( join && gui->State( ).GetInt( "join.selected", "-1" ) < 0 ) ) {
+			return;
+		}
+		idList<int> visible;
+		servers.VisibleServers( visible );
+		for ( int i = 0; i < visible.Num( ); ++i ) {
+			if ( !address.Icmp( Sys_NetAdrToString( servers[ visible[ i ] ].adr ) ) ) {
+				chosen = visible[ i ];
+				break;
+			}
+		}
+		if ( chosen < 0 ) {
+			PublishRetainedJoinGame( gui );
+			return;
+		}
+		if ( pick ) {
+			retainedJoinAddress = address;
+			PublishRetainedJoinGame( gui );
+			return;
+		}
+	}
+	if ( join ) {
 		// SPECTATE joins the chosen server watching (the prompt bar's list
 		// pattern), and JOIN plays, whichever the last join chose.
 		cvarSystem->SetCVarString( "ui_spectate", spectate ? "Spectate" : "Play" );
@@ -13785,15 +13899,6 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		connectArgs.AppendArg( "connect" );
 		connectArgs.AppendArg( retainedJoinAddress.c_str() );
 		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, connectArgs );
-		return;
-	}
-	if ( !idStr::Icmp( request, "joinPick" ) ) {
-		const int row = gui->State().GetInt( "join.pick", "-1" );
-		const int index = retainedJoinFirst + row;
-		if ( row >= 0 && row < RETAINED_JOIN_ROWS && index < retainedJoinServers.Num() && retainedJoinServers[ index ] < servers.Num() ) {
-			retainedJoinAddress = Sys_NetAdrToString( servers[ retainedJoinServers[ index ] ].adr );
-			PublishRetainedJoinGame( gui );
-		}
 		return;
 	}
 	if ( !idStr::Icmp( request, "joinConnect" ) ) {
@@ -13818,20 +13923,16 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		PublishRetainedJoinGame( gui );
 		return;
 	}
-	if ( !idStr::Icmp( request, "joinFavorite" ) ) {
-		for ( int i = 0; i < retainedJoinServers.Num() && retainedJoinAddress.Length() > 0; ++i ) {
-			if ( !retainedJoinAddress.Icmp( Sys_NetAdrToString( servers[ retainedJoinServers[ i ] ].adr ) ) ) {
-				if ( servers.ToggleFavoriteServer( retainedJoinServers[ i ] ) ) {
-					// A notice says so (section 13.13); a removal offers Undo.
-					const bool favorite = servers.IsFavoriteServer( retainedJoinServers[ i ] );
-					PushRetainedNotice( favorite ? "#str_231539" : "#str_231540", RETAINED_NOTICE_FAVORITE, favorite ? "" : "#str_42904",
-						retainedJoinAddress.c_str(), favorite ? RETAINED_NOTICE_UNDO_NONE : RETAINED_NOTICE_UNDO_FAVORITE, false );
-					UpdateRetainedNotices();
-				}
-				PublishRetainedJoinGame( gui );
-				break;
-			}
+	if ( favoriteRequest ) {
+		if ( servers.ToggleFavoriteServer( chosen ) ) {
+			// A notice says so (section 13.13); a removal offers Undo.
+			const bool favorite = servers.IsFavoriteServer( chosen );
+			PushRetainedNotice( favorite ? "#str_231539" : "#str_231540", RETAINED_NOTICE_FAVORITE,
+								favorite ? "" : "#str_42904", retainedJoinAddress.c_str( ),
+								favorite ? RETAINED_NOTICE_UNDO_NONE : RETAINED_NOTICE_UNDO_FAVORITE, false );
+			UpdateRetainedNotices( );
 		}
+		PublishRetainedJoinGame( gui );
 		return;
 	}
 	if ( !idStr::Icmp( request, "joinModPrevious" ) || !idStr::Icmp( request, "joinModNext" ) ) {
@@ -14022,11 +14123,8 @@ void idSessionLocal::PublishRetainedMods( idUserInterface *gui ) {
 // directory.
 void idSessionLocal::SelectRetainedMod( idUserInterface *gui, int row ) {
 #ifndef ID_DEDICATED
-	if ( modsList.Num() == 0 ) {
-		retainedModSelected = -1;
-	} else if ( row >= 0 && row < modsList.Num() ) {
-		retainedModSelected = row;
-	}
+	// Never carry the previous directory into a missing or stale row.
+	retainedModSelected	  = row >= 0 && row < modsList.Num( ) ? row : -1;
 	const idModInfo *info = retainedModSelected >= 0 ? &modsList[ retainedModSelected ] : NULL;
 	gui->SetStateInt( "mods.selected", retainedModSelected );
 	gui->SetStateString( "mods.author", info != NULL ? info->author.c_str() : "" );

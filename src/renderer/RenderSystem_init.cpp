@@ -40,6 +40,7 @@ If you have questions concerning this license or the applicable additional terms
 #endif
 #include "OpenGL/FramebufferSamples.h"
 #include "LevelShotDepth.h"
+#include "ScreenshotFormat.h"
 #include "RendererResourceSettings.h"
 #include "../imagetools/DXT/DXTCodec.h"
 #include "CelShading.h"
@@ -3705,6 +3706,21 @@ idCVar r_screenshotJpgQuality( "r_screenshotJpgQuality", "90", CVAR_RENDERER | C
 idCVar r_screenshotInProgress( "r_screenshotInProgress", "0", CVAR_RENDERER | CVAR_ROM | CVAR_BOOL,
 		"1 while TakeScreenshot is capturing the frame, so transient capture notices stay out of the shot" );
 
+static idCVar ui_screenshotType( "ui_screenshotType", "jpg", CVAR_RENDERER | CVAR_ARCHIVE,
+								 "developer menu screenshot format: jpg/jpeg (0), tga (1), png (2)" );
+
+static const char *R_MenuScreenshotExtension( ) {
+	const jkx::uiScreenshot_t format =
+		jkx::MenuScreenshotFormat( ui_screenshotType.GetString( ), ui_screenshotType.GetInteger( ) );
+	if ( !format.valid ) {
+		common->Printf( "ui_screenshotType '%s' unrecognized, defaulting to JPEG\n", ui_screenshotType.GetString( ) );
+	}
+	if ( format.normalize ) {
+		ui_screenshotType.SetString( format.extension + 1 );
+	}
+	return format.extension;
+}
+
 static const char *R_ScreenshotExtension() {
 	switch ( r_screenshotFormat.GetInteger() ) {
 	case 1:
@@ -5048,6 +5064,10 @@ else TGA).
 */ 
 #define	MAX_BLENDS	256	// to keep the accumulation in shorts
 void R_ScreenShot_f( const idCmdArgs &args ) {
+	const bool menuCapture = !idStr::Icmp( args.Argv( 0 ), "screenshot_ui" );
+	if ( menuCapture && ( args.Argc( ) != 1 || !cvarSystem->GetCVarBool( "developer" ) ) ) {
+		return;
+	}
 	static int lastNumber = 0;
 	idStr checkname;
 	if ( args.Argc() >= 2 && !idStr::Icmp( args.Argv( 1 ), "image" ) ) {
@@ -5156,23 +5176,23 @@ void R_ScreenShot_f( const idCmdArgs &args ) {
 	} interactiveScope;
 
 	if ( interactiveTarget ) {
+		const char *extension		 = menuCapture ? R_MenuScreenshotExtension( ) : R_ScreenshotExtension( );
 		char targetPath[4096] = "";
 		char osPath[4096] = "";
 		char displayName[256] = "";
 		bool isOSPath = false;
 		if ( R_RendererModule_ResolveInteractiveScreenshotTarget(
-				R_ScreenshotExtension(),
-				targetPath, static_cast<int>( sizeof( targetPath ) ),
-				osPath, static_cast<int>( sizeof( osPath ) ),
-				displayName, static_cast<int>( sizeof( displayName ) ),
-				&isOSPath ) && targetPath[0] != '\0' ) {
+				 extension, targetPath, static_cast<int>( sizeof( targetPath ) ), osPath,
+				 static_cast<int>( sizeof( osPath ) ), displayName, static_cast<int>( sizeof( displayName ) ),
+				 &isOSPath ) &&
+			 targetPath[ 0 ] != '\0' ) {
 			checkname = targetPath;
 			r_screenshotExplicitOSPath = isOSPath;
 			r_screenshotNotifyOnSuccess = true;
 			r_screenshotNotifyOSPath = osPath;
 			r_screenshotNotifyDisplayName = displayName;
 		} else {
-			R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname, R_ScreenshotExtension() );
+			R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname, extension );
 		}
 	}
 	r_screenshotActualWrittenPath = checkname;
@@ -7529,6 +7549,7 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "touchGui", R_TouchGui_f, CMD_FL_RENDERER, "touches a gui" );
 	cmdSystem->AddCommand( "guiTraceProbe", R_GuiTraceProbe_f, CMD_FL_RENDERER, "diagnostic: GuiTrace every in-world gui surface and report hits" );
 	cmdSystem->AddCommand( "screenshot", R_ScreenShot_f, CMD_FL_RENDERER, "takes a screenshot" );
+	cmdSystem->AddCommand( "screenshot_ui", R_ScreenShot_f, CMD_FL_RENDERER, "takes a developer menu screenshot" );
 	cmdSystem->AddCommand( "levelshot", R_LevelShot_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "captures a 5-tile levelshot set" );
 	cmdSystem->AddCommand( "levelshotProbe", R_LevelShotProbe_f, CMD_FL_RENDERER | CMD_FL_CHEAT, "renders the camera probes queued in a request file, for levelshot pose tools" );
 	cmdSystem->AddCommand( "envshot", R_EnvShot_f, CMD_FL_RENDERER, "takes an environment shot" );

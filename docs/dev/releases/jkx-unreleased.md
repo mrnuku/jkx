@@ -2,6 +2,10 @@
 
 ## Campaign movement and multiplayer
 
+- Server selections follow the address you saw even when a refresh reorders the list. Back stops the active refresh. Searching demos in the console no longer changes the menu's list.
+- The save page suggests the next free Outcast or Academy slot. You can still type your own name.
+- In developer mode, the default F12 menu capture accepts `ui_screenshotType jpg`, `tga` or `png`. Ordinary screenshots and F8 keep their existing settings.
+
 - Choose a new saber style or hilt at Academy campaign rewards and continue the briefing from the selection screen.
 - Browse Force presets in the Classic multiplayer editor. Use `forcePreset save <name>` to save a draft. Hosts can use `ui_addbot` to choose a bot, team and skill in supported matches.
 
