@@ -1,4 +1,8 @@
 #include "../SetupLayout.h"
+#include "SetupText.h"
+
+static void SetupTextMP( const char *text, float x, float y, float width, const idVec4 &color, int face, float scale,
+						 int align, float upper, float lower, bool caption = false );
 
 static void SetupPictureMP( const char *name, const idVec4 &rect, const idVec4 &color ) {
 	if ( !*name ) {
@@ -111,25 +115,43 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			const char *fallback = setup.skin == 1 ? "#str_981139" : setup.skin == 2 ? "#str_981140" : "#str_234004";
 			text += common->GetLocalizedString( page.GetString( va( "skin%d", setup.skin ), fallback ) );
 		}
-		const int	align = page.GetInt( item + "_textalign" );
-		const float x	  = rect.x + page.GetFloat( item + "_textalignx" );
-		const float y	  = rect.y + page.GetFloat( item + "_textaligny" );
-		const float width = rect.z > 0 ? rect.z : align == 1 ? panel.z - 20 : panel.x + panel.z - x;
-		const float scale = page.GetFloat( item + "_textscale", "1" );
-		jkxClassicMatchHud::Text( text, x, y, width, fore, 1.2f * scale, align == 2, align == 0, false, false, true );
+		const int	align  = page.GetInt( item + "_textalign" );
+		const float x	   = rect.x + page.GetFloat( item + "_textalignx" );
+		const float y	   = rect.y + page.GetFloat( item + "_textaligny" );
+		float		width  = rect.z > 0 ? rect.z : align == 1 ? panel.z - 20 : panel.x + panel.z - x;
+		float		bottom = rect.y + ( rect.w > 0 ? rect.w : 24.f );
+		if ( !name.Icmp( "setcolor" ) ) {
+			bottom = setup.Rect( "headlist" ).y - 1;
+		} else if ( !menu.academy && !name.Icmp( "modeltitle" ) ) {
+			width = setup.Rect( "setcolor" ).x - x - 4;
+		} else if ( menu.academy && menu.chooseJedi && !name.Icmp( "setpoints" ) ) {
+			width = setup.Rect( "jedinonjedi" ).x - x - 4;
+		}
+		const int	face   = page.GetInt( item + "_font", "2" );
+		const float scale  = page.GetFloat( item + "_textscale", "1" );
 		const char *second = page.GetString( item + "_text2" );
+		const float y2	   = rect.y + page.GetFloat( item + "_text2aligny" );
+		SetupTextMP( text, x, y, width, fore, face, scale, align, y, *second ? y2 : bottom );
 		if ( *second ) {
-			jkxClassicMatchHud::Text( common->GetLocalizedString( second ), x,
-									  rect.y + page.GetFloat( item + "_text2aligny" ), width, fore, 1.2f * scale,
-									  align == 2, align == 0, false, false, true );
+			SetupTextMP( common->GetLocalizedString( second ), x, y2, width, fore, face, scale, align, y2, bottom );
 		}
 	}
 	if ( focus >= 0 ) {
 		const char *desc = page.GetString( setup.Key( focus ) + "_desc" );
 		if ( *desc ) {
-			jkxClassicMatchHud::Proportional(
-				common->GetLocalizedString( desc ), page.GetFloat( "descx" ), page.GetFloat( "descy" ), panel.z - 16,
-				page.GetVec4( "desccolor", "1 1 1 1" ), page.GetFloat( "descscale", "1" ), true );
+			const float x	  = page.GetFloat( "descx" );
+			const float y	  = page.GetFloat( "descy" );
+			const float width = 2 * Min( x - 4, SCREEN_WIDTH - x - 4 );
+			// Outcast puts help below the action row. Academy puts it in
+			// the strip between the lower panel and the row's first label.
+			const idVec4 box   = setup.Rect( "background_4" );
+			const float	 upper = menu.academy ? box.y + box.w : y;
+			const float	 lower = menu.academy
+									 ? setup.Rect( "applycurrent" ).y + page.GetFloat( "applycurrent_textaligny" ) - 1
+									 : panel.y + panel.w;
+			SetupTextMP( common->GetLocalizedString( desc ), x, y, width, page.GetVec4( "desccolor", "1 1 1 1" ),
+						 menu.academy ? 4 : 2, page.GetFloat( "descscale", "1" ), page.GetInt( "descalignment", "1" ),
+						 upper, lower, true );
 		}
 	}
 	if ( menu.pointer ) {

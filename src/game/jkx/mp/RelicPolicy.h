@@ -21,6 +21,17 @@ constexpr int RelicReturnTimeMP( int power, int now ) {
 	return now + ( power < 0 ? 20000 : 30000 );
 }
 
+constexpr bool ReplaceHolocronMP( int mask, int limit ) {
+	if ( limit == 0 ) {
+		return false;
+	}
+	int count = 0;
+	for ( int bits = mask; bits; bits &= bits - 1 ) {
+		++count;
+	}
+	return count >= limit;
+}
+
 constexpr bool OlderHolocronMP( int time, int power, int firstTime, int firstPower ) {
 	// HolocronTouch scans powers in enum order, including same-frame pickups.
 	return time < firstTime || ( time == firstTime && power < firstPower );

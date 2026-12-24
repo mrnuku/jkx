@@ -11254,10 +11254,22 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				command = "tab";
 				break;
 			case K_MWHEELUP:
-				command = draft ? "wheelup" : NULL;
+				command = "wheelup";
 				break;
 			case K_MWHEELDOWN:
-				command = draft ? "wheeldown" : NULL;
+				command = "wheeldown";
+				break;
+			case K_PGUP:
+				command = draft ? NULL : "pgup";
+				break;
+			case K_PGDN:
+				command = draft ? NULL : "pgdn";
+				break;
+			case K_HOME:
+				command = draft ? NULL : "home";
+				break;
+			case K_END:
+				command = draft ? NULL : "end";
 				break;
 			case K_DOWNARROW:
 			case K_KP_DOWNARROW:

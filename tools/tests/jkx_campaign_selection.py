@@ -234,6 +234,18 @@ def main():
         positions.insert(0, (554, 450))
     for index, key in enumerate(inputs):
         if args.pointer:
+            if index == 2:
+                # First briefing. Wheel input requires pointer focus. Restore
+                # the top row before clicking the original Accept control.
+                pointer_functions.append("""void hoverBriefing() {
+    entity player = sys.getEntity( "player1" );
+    player.setKey( "selection_pointer", "1" );
+    player.setKey( "selection_x", "200" );
+    player.setKey( "selection_y", "340" );
+}""")
+                commands += ["testMission call jk3::hoverBriefing configs/campaign_check.script", "wait 6"]
+                for direction in ("wheeldown", "pgdn", "home", "end", "wheelup", "home"):
+                    commands += [f"campaignMenuKey {direction}", "wait 2"]
             x, y = positions[index]
             pointer_functions.append(f"""void point{index}() {{
     entity player = sys.getEntity( "player1" );
@@ -334,6 +346,15 @@ void verify() {
         cfg.unlink(missing_ok=True)
     pages = re.findall(r"JKX campaign page=(\d+) tier=0 story=1", log)
     print("Campaign pages", pages)
+    if args.pointer:
+        rows = [(int(start), int(limit)) for start, limit in
+                re.findall(r"Academy campaign scroll page=5 start=(\d+) max=(\d+)", log)]
+        if not rows:
+            raise RuntimeError("The briefing did not scroll")
+        limit = rows[0][1]
+        if [start for start, _ in rows] != [1, limit, 0, limit, limit - 1, 0]:
+            raise RuntimeError(f"Unexpected briefing scroll offsets {rows}")
+        print("Briefing scroll", rows)
     dismissed = re.findall(r"JKX campaign dismissed help page=(\d+)", log)
     if dismissed != list("23233" if args.pointer else "2323"):
         raise ValueError(f"Tutorial input leaked or missing {dismissed}")

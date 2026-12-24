@@ -165,12 +165,10 @@ bool jkxArenaRelic::Pickup( idPlayer *player ) {
 															 touch.until, gameLocal.time ) ) {
 			return false;
 		}
-		const int limit = g_maxHolocronCarry.GetInteger( );
-		int		  count = 0;
-		for ( int bits = mask; bits; bits &= bits - 1 ) {
-			++count;
-		}
-		if ( limit && count >= limit ) {
+		// The cvar holds the operator's next-map request. HolocronTouch
+		// must see the same published cap as current Force regeneration.
+		const int limit = gameLocal.serverInfo.GetInt( "g_maxHolocronCarry", "3" );
+		if ( jkx::ReplaceHolocronMP( mask, limit ) ) {
 			jkxArenaRelic *first = NULL;
 			for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 				if ( !ent->IsType( Type ) ) {

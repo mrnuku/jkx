@@ -37,8 +37,8 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 	static trackedSetting_t settings[] = { { "g_debugMelee", NULL, GAME_JK3 },
 										   { "g_stepSlideFix", NULL, GAME_JK3 },
 										   { "g_noSpecMove", NULL, GAME_JK3 },
-										   { "g_siegeRespawn", NULL, GAME_JK3 },
 										   { "g_ff_objectives" },
+										   { "g_jediVmerc", NULL, GAME_JK3 },
 										   { "g_autoMapCycle" },
 										   { "dmflags" },
 										   { "g_privateDuel" },
@@ -61,7 +61,6 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_forcePowerDisable" },
 										   { "si_jkRules" },
 										   { "g_maxHolocronCarry" },
-										   { "g_jediVmerc", NULL, GAME_JK3 },
 										   { "g_weaponDisable" },
 										   { "g_duelWeaponDisable" },
 										   { "g_allowDuelSuicide", NULL, GAME_JK3 },
@@ -83,6 +82,7 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_weaponTeamRespawn" },
 										   { "g_adaptRespawn", "g_adaptrespawn" },
 										   { "g_forcerespawn" },
+										   { "g_siegeRespawn", NULL, GAME_JK3 },
 										   { "g_inactivity" },
 										   { "g_redteam" },
 										   { "g_blueteam" },
@@ -93,6 +93,7 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_saberDmgVelocityScale", NULL, GAME_JK3 },
 										   { "g_saberDmgDelay_Idle", NULL, GAME_JK3 },
 										   { "g_saberDmgDelay_Wound", NULL, GAME_JK3 },
+										   { "bg_fighterAltControl", NULL, GAME_JK3 },
 										   { "g_powerDuelStartHealth", NULL, GAME_JK3 },
 										   { "g_powerDuelEndHealth", NULL, GAME_JK3 } };
 	for ( trackedSetting_t &setting : settings ) {

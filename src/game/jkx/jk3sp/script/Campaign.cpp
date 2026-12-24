@@ -7,6 +7,7 @@
 #include "../../sp/hud/Datapad.h"
 #include "../../sp/hud/MenuFocus.h"
 #include "../../sp/hud/MenuStack.h"
+#include "../../sp/hud/MenuScroll.h"
 #include "../../sp/hud/MenuSound.h"
 #include "Campaign.h"
 #include "Loadout.h"
@@ -31,6 +32,24 @@ enum page_t {
 	STORY,
 	ALIGNMENT
 };
+
+// Single local campaign view. Hold only text and metrics, never materials,
+// across frames. No gameplay or save state belongs to this menu control.
+struct campaignScroll_t {
+	idStr			  text;
+	idStrList		  lines;
+	idVec4			  rect = idVec4( 0, 0, 0, 0 );
+	int				  lastY;
+	int				  nextPulse;
+	int				  nextAdjust;
+	int				  delay;
+	jkx::menuScroll_t range;
+	int				  start;
+	int				  page;
+	bool			  dragging;
+};
+
+campaignScroll_t campaignScroll;
 
 struct option_t {
 	const char *key;
@@ -122,6 +141,7 @@ void PopHelp( idDict &state, int page ) {
 }
 
 void SetPage( idDict &state, int page ) {
+	campaignScroll = campaignScroll_t{ };
 	const int old = state.GetInt( "selection_page" );
 	if ( page == BRIEFING && old == MISSIONS ) {
 		state.SetInt( "selection_zoom", gameLocal.time );
@@ -333,6 +353,86 @@ unsigned int EnabledRows( const idDict &state, int page ) {
 
 bool Hit( const idVec4 &r, int x, int y ) {
 	return jkx::MenuRectSP( x, y, r.x, r.y, r.z, r.w );
+}
+
+bool ScrollInput( const idDict &state, const char *key, bool press = false, bool held = false ) {
+	campaignScroll_t &scroll = campaignScroll;
+	const bool		  mouse	 = !key;
+	if ( mouse && !held ) {
+		scroll.nextPulse = 0;
+		scroll.dragging	 = false;
+	}
+	if ( !scroll.page || scroll.page != state.GetInt( "selection_page" ) || state.GetBool( "selection_help" ) ||
+		 state.GetBool( "selection_committed" ) || !scroll.range.MaxStart( ) ) {
+		return false;
+	}
+
+	const int  x	   = state.GetInt( "selection_x" );
+	const int  y	   = state.GetInt( "selection_y" );
+	const bool pointer = state.GetBool( "selection_pointer" );
+	const bool focus   = pointer && Hit( scroll.rect, x, y );
+	int		   next	   = scroll.start;
+	if ( mouse ) {
+		const int now = Sys_Milliseconds( );
+		if ( scroll.nextPulse && now > scroll.nextAdjust ) {
+			scroll.nextAdjust = now + 150;
+			scroll.delay	  = Max( 20, scroll.delay - 40 );
+		}
+		const bool repeat = scroll.nextPulse && now > scroll.nextPulse;
+		if ( !scroll.dragging && ( ( !press && !repeat ) || !focus ) ) {
+			return false;
+		}
+		const int offset = y - int( scroll.rect.y ) - 1;
+		const int travel = scroll.range.height - 50;
+		const int thumb	 = 16 + scroll.range.Thumb( next );
+		if ( scroll.dragging && travel > 0 ) {
+			if ( scroll.lastY != y ) {
+				next		 = ( offset - 24 ) * scroll.range.MaxStart( ) / travel;
+				scroll.lastY = y;
+			}
+		} else if ( x < scroll.rect.x + scroll.rect.z - 17 ) {
+			return true;
+		} else if ( offset < 16 || offset >= scroll.range.height - 18 ) {
+			if ( press ) {
+				scroll.delay	  = 500;
+				scroll.nextAdjust = now + 150;
+			}
+			scroll.nextPulse = now + scroll.delay;
+			next += offset < 16 ? -1 : 1;
+		} else if ( repeat ) {
+			return true;
+		} else if ( offset < thumb ) {
+			next -= scroll.range.Page( );
+		} else if ( offset >= thumb + 16 ) {
+			next += scroll.range.Page( );
+		} else {
+			scroll.dragging = true;
+			scroll.lastY	= y;
+		}
+	} else if ( pointer && !focus ) {
+		return false;
+	} else if ( !idStr::Icmp( key, "pgup" ) ) {
+		next -= scroll.range.Page( );
+	} else if ( !idStr::Icmp( key, "pgdn" ) ) {
+		next += scroll.range.Page( );
+	} else if ( !idStr::Icmp( key, "home" ) ) {
+		next = 0;
+	} else if ( !idStr::Icmp( key, "end" ) ) {
+		next = scroll.range.MaxStart( );
+	} else if ( focus && ( !idStr::Icmp( key, "wheelup" ) || !idStr::Icmp( key, "up" ) ) ) {
+		--next;
+	} else if ( focus && ( !idStr::Icmp( key, "wheeldown" ) || !idStr::Icmp( key, "down" ) ) ) {
+		++next;
+	} else {
+		return false;
+	}
+	next = scroll.range.Clamp( next );
+	if ( next != scroll.start ) {
+		scroll.start = next;
+		gameLocal.DPrintf( "Academy campaign scroll page=%d start=%d max=%d\n", scroll.page, next,
+						   scroll.range.MaxStart( ) );
+	}
+	return true;
 }
 
 int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, int &preview ) {
@@ -785,6 +885,9 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	const bool pressed = state.GetBool( "selection_pressed" );
 	if ( !keyboard ) {
 		state.SetBool( "selection_pressed", move || accept || back );
+		if ( ScrollInput( state, NULL, !pressed && ( accept || back ), accept || back ) ) {
+			return true;
+		}
 	}
 	if ( pressed || state.GetBool( "selection_committed" ) ) {
 		return true;
@@ -1058,6 +1161,9 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 	const int	vertical   = !idStr::Icmp( key, "up" ) ? 1 : !idStr::Icmp( key, "down" ) ? -1 : 0;
 	const int	horizontal = !idStr::Icmp( key, "right" ) ? 1 : !idStr::Icmp( key, "left" ) ? -1 : 0;
 	if ( player->spawnArgs.GetInt( "selection_page" ) ) {
+		if ( ScrollInput( player->spawnArgs, key ) || !( vertical || horizontal || enter || cancel || tab ) ) {
+			return;
+		}
 		// In the authored tier pages onESC is empty. Force and weapon
 		// selection only play a cue. Back remains a separate button action.
 		if ( cancel ) {
@@ -1313,7 +1419,88 @@ struct selectionView_t {
 		}
 	}
 
-	void Paragraph( const idVec4 &r, const char *text, const idVec4 &color ) {
+	// Keep the last complete UTF-8 character when a word itself exceeds
+	// the field. Raven reserves the scrollbar and ten pixels even before
+	// the first line has been formed.
+	void ScrollLines( campaignScroll_t &scroll, float scale ) {
+		const float limit = scroll.rect.z - 26;
+		const char *p	  = scroll.text.c_str( );
+		scroll.lines.Clear( );
+		while ( *p && scroll.lines.Num( ) < 256 ) {
+			while ( *p == ' ' ) {
+				++p;
+			}
+			const char *start = p;
+			const char *last  = NULL;
+			float		width = 0;
+			while ( *p && *p != '\n' && *p != '\r' ) {
+				const char *ch = p++;
+				while ( ( byte( *p ) & 0xc0 ) == 0x80 ) {
+					++p;
+				}
+				if ( byte( *ch ) < 128 ) {
+					width += Glyph( *ch ).advance * scale;
+				} else {
+					// Localized glyphs come from the native HUD font. Measure
+					// these only when the text changes, never split a glyph.
+					idList<uiHudPrimitive_t> glyph;
+					uiManager->BuildHudText( idStr( ch, 0, int( p - ch ) ), 0.3f * scale, 128, 128, glyph );
+					width += glyph.Num( ) ? glyph[ 0 ].points[ 2 ].x - glyph[ 0 ].points[ 0 ].x : 0;
+				}
+				if ( width >= limit && ch != start ) {
+					p = last ? last : ch;
+					break;
+				}
+				if ( *ch == ' ' || byte( *ch ) >= 0xe0 ) {
+					last = p;
+				}
+			}
+			scroll.lines.Append( idStr( start, 0, int( p - start ) ) );
+			if ( *p == '\r' ) {
+				++p;
+			}
+			if ( *p == '\n' ) {
+				++p;
+			}
+		}
+	}
+
+	bool ScrollParagraph( const idVec4 &r, const char *text, const idVec4 &color, int spacing, int inset ) {
+		if ( r.z <= 26 || r.w < 50 || !text || !*text ) {
+			return false;
+		}
+		campaignScroll_t &scroll = campaignScroll;
+		const float		  scale	 = Min( 0.78f, spacing / 20.0f );
+		if ( scroll.text != text || scroll.rect != r || scroll.range.lineHeight != spacing ) {
+			scroll.nextPulse = 0;
+			scroll.text		 = text;
+			scroll.rect		 = r;
+			ScrollLines( scroll, scale );
+			scroll.range	= jkx::menuScroll_t{ scroll.lines.Num( ), int( r.w ), spacing };
+			scroll.start	= 0;
+			scroll.dragging = false;
+		}
+		if ( !scroll.range.MaxStart( ) ) {
+			return false;
+		}
+		scroll.page	  = state.GetInt( "selection_page" );
+		const float x = r.x + r.z - 17;
+		Picture( idVec4( x, r.y + 1, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_up_a" );
+		Picture( idVec4( x, r.y + 16, 16, r.w - 31 ), "jk3/saber_menu/scrollbar" );
+		Picture( idVec4( x, r.y + r.w - 17, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_dwn_a" );
+		Picture( idVec4( x, r.y + 17 + scroll.range.Thumb( scroll.start ), 16, 16 ), "jk3/saber_menu/scrollbar_thumb" );
+		const int end = Min( scroll.lines.Num( ), scroll.start + scroll.range.Visible( ) );
+		for ( int i = scroll.start; i < end; ++i ) {
+			const float y = r.y + ( i - scroll.start ) * spacing;
+			Label( idVec4( r.x + 5 + inset, y, r.z - 26, spacing ), scroll.lines[ i ], color, scale, false );
+		}
+		return true;
+	}
+
+	void Paragraph( const idVec4 &r, const char *text, const idVec4 &color, int spacing = 0, int inset = 0 ) {
+		if ( spacing && ScrollParagraph( r, text, color, spacing, inset ) ) {
+			return;
+		}
 		if ( DrawLocalizedMenuText( r, text, color, 0.78f, false, true ) ) {
 			return;
 		}
@@ -1423,7 +1610,8 @@ struct selectionView_t {
 			Item( "summary_botlf" );
 		}
 		const idVec4 text = layout.GetVec4( alignment ? "status_luke_neutral" : "goto_story1text" );
-		Paragraph( text, Localized( layout, state.GetString( "selection_line" ) ), colorWhite );
+		Paragraph( text, Localized( layout, state.GetString( "selection_line" ) ), colorWhite, page == STORY ? 18 : 0,
+				   2 );
 		const idStr face = alignment ? va( "status_%s_face", speaker.c_str( ) )
 									 : va( "summary_%s", speaker == "protocol" ? "prot" : speaker.c_str( ) );
 		Portrait( layout.GetVec4( face ), speaker );
@@ -1590,12 +1778,14 @@ struct selectionView_t {
 				Portrait( layout.GetVec4( group + ( speaker == "protocol" ? "prot" : speaker.c_str( ) ) ), speaker );
 				const idStr text = group + ( tier == 2 ? "accept_text" : va( "accept%dtext", index + 1 ) );
 				Paragraph( layout.GetVec4( text ),
-						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite );
+						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite,
+						   tier == 1 || ( tier == 0 && index == 0 ) ? 18 : 0, 8 );
 				Button( idVec4( 520, 440, 94, 24 ), "menu_NEXT", cursor == 0 );
 				return;
 			}
 			Paragraph( layout.GetVec4( group + "briefing_text" ),
-					   Localized( strings, va( "briefing_%s", state.GetString( "selection_map" ) ) ), colorWhite );
+					   Localized( strings, va( "briefing_%s", state.GetString( "selection_map" ) ) ), colorWhite, 18,
+					   tier == 2 ? 8 : 0 );
 			const idStr accept = group + va( "accbut%d", index + 1 );
 			const idStr back   = group + "backbut";
 			const idStr glow   = "glow_" + ( cursor ? back : accept );
@@ -1638,7 +1828,7 @@ struct selectionView_t {
 						   Localized( descriptions, va( "FORCE_%s_DESC", power ) ), colorWhite );
 				if ( rank > 0 ) {
 					Paragraph( layout.GetVec4( key + va( "_level%ddesc", rank ) ),
-							   Localized( descriptions, va( "FORCE_%s_LVL%d_DESC", power, rank ) ), menuBlue );
+							   Localized( descriptions, va( "FORCE_%s_LVL%d_DESC", power, rank ) ), menuBlue, 13 );
 				}
 			}
 		}
@@ -1708,6 +1898,7 @@ struct selectionView_t {
 }
 
 void jkxCampaign::Shutdown( ) {
+	campaignScroll = campaignScroll_t{ };
 	ui_campaignMenu.SetBool( false );
 	FreePortrait( );
 }
@@ -1727,6 +1918,7 @@ void jkxCampaign::StyleDescription( const char *text ) {
 }
 
 void jkxCampaign::Draw( const idPlayer &player ) {
+	campaignScroll.page = CLOSED;
 	const idDict &state = player.spawnArgs;
 	const int	  page	= state.GetInt( "selection_page" );
 	if ( portraitAnimator && page < ACKNOWLEDGMENT ) {

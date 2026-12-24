@@ -149,7 +149,10 @@ def check_text(batch, title):
         if f"{name}\n{{\nglobal\n{name}.wav\n}}" not in sounds or (batch / f"{name}.wav").stat().st_size <= 44:
             raise ValueError(f"Missing menu cue {name}")
     defs = (batch / f"def/{title}mp_hud_text.def").read_text(encoding="utf8")
-    for font in ("ergoec", "ocr_a"):
+    fonts = ["ergoec", "ocr_a", "anewhope"]
+    if title == "jk3":
+        fonts.append("arialnb")
+    for font in fonts:
         source = defs.split(f"entityDef {title}/hud/{font}\n", 1)[1].split("}", 1)[0]
         glyphs = dict(re.findall(r'"glyph(\d+)" "([^"]+)"', source))
         if not (batch / f"textures/{title}/hud/{font}.tga").stat().st_size:

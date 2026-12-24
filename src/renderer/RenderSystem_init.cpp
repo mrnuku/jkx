@@ -3711,14 +3711,23 @@ static idCVar ui_screenshotType( "ui_screenshotType", "jpg", CVAR_RENDERER | CVA
 
 static const char *R_MenuScreenshotExtension( ) {
 	const jkx::uiScreenshot_t format =
-		jkx::MenuScreenshotFormat( ui_screenshotType.GetString( ), ui_screenshotType.GetInteger( ) );
+		jkx::MenuScreenshotFormat( ui_screenshotType.GetString( ), atoi( ui_screenshotType.GetString( ) ) );
 	if ( !format.valid ) {
 		common->Printf( "ui_screenshotType '%s' unrecognized, defaulting to JPEG\n", ui_screenshotType.GetString( ) );
 	}
 	if ( format.normalize ) {
 		ui_screenshotType.SetString( format.extension + 1 );
 	}
+	ui_screenshotType.ClearModified( );
 	return format.extension;
+}
+
+// OpenJK runs UI_UpdateScreenshot on registration and changes. Normalize
+// before the menu reads the archived choice, even without an F12 capture.
+void jkx::UpdateScreenshot( ) {
+	if ( ui_screenshotType.IsModified( ) ) {
+		R_MenuScreenshotExtension( );
+	}
 }
 
 static const char *R_ScreenshotExtension() {
@@ -7537,6 +7546,7 @@ R_InitCommands
 =================
 */
 void R_InitCommands( void ) {
+	R_MenuScreenshotExtension( );
 	cmdSystem->AddCommand(
 		"rendererLightGridSample", R_LightGridSample_f, CMD_FL_RENDERER,
 		"inspect native light-grid irradiance, optionally blending across an open neighboring portal" );

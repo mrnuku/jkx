@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "ScreenshotFormat.h"
 #include "GLDebugScope.h"
 #include "Model_local.h"
 #include "ModernGLExecutor.h"
@@ -738,6 +739,8 @@ See if some cvars that we watch have changed
 =============
 */
 static void R_CheckCvars( void ) {
+	jkx::UpdateScreenshot( );
+
 	// texture reduction cvars only reach the GPU through a reload
 	globalImages->CheckCvars();
 
