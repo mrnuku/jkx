@@ -1,6 +1,8 @@
 """Refresh generated arena declarations without changing compiled scenes."""
 
 import argparse
+from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -17,9 +19,41 @@ def verify_upgrade(old: bytes, new: bytes, title: str) -> int:
         raise ValueError("Missing or incorrect source identity")
     without_order = new[:keys.start()] + new[keys.end():]
     legacy = re.sub(rb'^"loading_name" "[^"\r\n]*"\n', b'', without_order, count=1, flags=re.M)
-    if old not in (new, without_order, legacy):
+    generations = (new, without_order, legacy)
+    if title == "jk3" and b'"Siege" "1"\n' in new:
+        appearance = rb'^"(siege[12]_class(?:[1-9]|1[0-6])_)model" "[\w-]*"\n"\1skin" "[\w-]*"\n'
+        generations += tuple(re.sub(appearance, b"", body, flags=re.M) for body in generations)
+    if old not in generations:
         raise ValueError("Existing map declaration differs beyond generated metadata")
     return int(keys[1])
+
+
+def replace_checked(target: Path, old: bytes, new: bytes):
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as pending:
+        pending.write(new)
+    path = Path(pending.name)
+    try:
+        if target.read_bytes() != old:
+            raise RuntimeError(f"{target} changed during conversion")
+        path.replace(target)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def publish_declaration(target: Path, old: bytes, new: bytes, receipt: Path):
+    previous = receipt.read_bytes() if receipt.is_file() else None
+    owners = json.loads(previous) if previous is not None else {}
+    key = "def/" + target.name
+    if key in owners and owners[key] != sha256(old).hexdigest():
+        raise ValueError(f"{key} differs from its arena publication receipt")
+    replace_checked(target, old, new)
+    if key in owners:
+        owners[key] = sha256(new).hexdigest()
+        try:
+            replace_checked(receipt, previous, (json.dumps(owners, indent=2, sort_keys=True) + "\n").encode())
+        except Exception:
+            replace_checked(target, new, old)
+            raise
 
 
 def main():
@@ -60,15 +94,7 @@ def main():
         new = output.read_bytes()
         order = verify_upgrade(old, new, title)
         if old != new:
-            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as pending:
-                pending.write(new)
-            path = Path(pending.name)
-            try:
-                if target.read_bytes() != old:
-                    raise RuntimeError(f"{target} changed during conversion")
-                path.replace(target)
-            finally:
-                path.unlink(missing_ok=True)
+            publish_declaration(target, old, new, ROOT / ".tmp/jkx" / f"{stem}-published.json")
         print(f"{title}/{stem}: arenaOrder={order}, {'unchanged' if old == new else 'updated'}")
 
 

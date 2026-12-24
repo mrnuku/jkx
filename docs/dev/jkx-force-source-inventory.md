@@ -1233,3 +1233,7 @@ See [R4 scoreboard projection](jkx-network-source-inventory.md#r3-and-r4-remote-
 ### D6 special FFA rules
 
 Both MP rank owners apply held powers after life restoration. Unlimited Holocron carry counts held powers for regeneration. A Master gains four per normal pulse. Test each title after losing an active power and after a delayed userinfo update. SP inventory grants stay separate. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).
+
+### H24 configuration handoff
+
+Both Classic arena editors now browse the title's dark and light templates. An editor request changes the draft and Custom restores the pre-template allocation. Server restrictions and the existing spectator or respawn gate still decide the active powers. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.

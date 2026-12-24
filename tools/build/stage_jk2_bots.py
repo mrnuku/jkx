@@ -155,6 +155,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
     sounds = {f"sound/{title}/interface/40mom{i:03}.wav" for i in cues}
     sounds.update((f"sound/{title}/interface/talk.wav", f"sound/{title}_arena.sndshd"))
+    digits.update((f"def/{title}mp_forcecfg.def", f"textures/{title}/hud/menus/menu_box_dark.tga"))
     sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":
         sounds.add("sound/jk3/interface/esc.wav")
@@ -184,7 +185,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
 
     keys = collect_campaign_batch(game, run, f"{title}-arena-text",
                                   ["+jkxQ3Convert", "--title", title, "arena-text", str(base), "+quit"],
-                                  f"jkxQ3Convert: exported {title} arena text")
+                                  f"jkxQ3Convert: exported {title} arena text", publish_directly=True)
     required = {f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
                 f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
                 f"strings/english_{title}mp_server.lang"}
@@ -205,7 +206,8 @@ def publish_arena_text(title, base, q4, runtime, profile, cache):
             backup.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(installed / key, backup)
         try:
-            promote_scene(game, installed, keys, {}, receipt)
+            # Roster conversion can already own profile copies of the Force templates.
+            promote_scene(game / "q3campaign", installed, keys, {}, receipt)
         except BaseException:
             for key in previous:
                 shutil.copy2(Path(temp) / key, installed / key)
@@ -244,7 +246,7 @@ def main():
     log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                      cache, label, ["+set", "s_noSound", "1", "+set", "win_xpos", str(args.x),
                                     "+jkxQ3Convert", "--title", title, f"{title}-bots-stage", str(args.retail_base.resolve())],
-                     600, visible=True)
+                     600, visible=True, render_api="vulkan")
     if f"exported {count} {game_name} bot personalities" not in log:
         raise RuntimeError(f"Check {label}.log for bot conversion errors")
     def candidate(relative):
@@ -319,7 +321,8 @@ def main():
         players = Path("jkx/def/jk3mp_players.def")
         player_sounds = Path("jkx/sound/jk3mp_players.sndshd")
         declarations = generated(players).read_text(encoding="ascii")
-        bindings = re.findall(r'^"(\w+)/(\w+)" "(\w+)_model"$', declarations, re.M)
+        ordinary, marker, classes = declarations.partition("entityDef jk3mp_siege_appearances {\n")
+        bindings = re.findall(r'^"(\w+)/(\w+)" "(\w+)_model"$', ordinary, re.M)
         expected = {(family, skin) for family in ("alora2", "lando", "tavion")
                     for skin in ("default", "red", "blue")}
         expected.update({("cultist", "brown"), ("imperial", "commander"), ("imperial", "officer"),
@@ -342,6 +345,16 @@ def main():
                 raise ValueError(f"Incomplete Academy player mesh for {family}/{skin}")
             else:
                 extra.append(stem)
+        class_bindings = re.findall(r'^"(\w+)/(\w+)" "(\w+)_model"$', classes, re.M)
+        class_skins = {(family, "siege") for family in parts}
+        class_skins.update({("jan", "siege"), ("boba_fett", "no_jetpack")})
+        if (not marker or len(class_bindings) != len(class_skins) or
+                {(family, skin) for family, skin, _ in class_bindings} != class_skins):
+            raise ValueError(f"Incomplete Academy Siege appearance inventory: {class_bindings}")
+        for family, skin, stem in class_bindings:
+            if stem != f"mp3bot_{family}_{skin}" or f"mesh models/jk3/{stem}.md5mesh\n" not in classes:
+                raise ValueError(f"Incomplete Academy Siege mesh for {family}/{skin}")
+            extra.append(stem)
         duel_sounds = Path("jkx/sound/jk3mp_duel.sndshd")
         duel = generated(duel_sounds).read_text(encoding="ascii")
         numbered = re.findall(r'^"(jk3mp/voice/\w+)/((?:anger|taunt|deflect|gloat|victory)[123])"\n'
@@ -445,6 +458,9 @@ def main():
         if relative in face_models and src.read_bytes().count(FACE_CHANNELS) != face_models[relative]:
             raise ValueError(f"Missing Academy head channels in {src}")
         if src != dst and dst.exists() and src.read_bytes() != dst.read_bytes():
+            if academy and relative == players and dst.read_bytes() == ordinary.encode("ascii"):
+                # Only the appended class inventory may differ on a Siege upgrade.
+                continue
             if relative in (voices, sounds, Path("jkx/def/jk3mp_players.def"),
                             Path("jkx/sound/jk3mp_players.sndshd")) and numbered_voice_refresh(
                                 dst.read_bytes(), src.read_bytes()):

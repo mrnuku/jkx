@@ -7,6 +7,8 @@
 #include "../../sp/hud/MenuFocus.h"
 #include "Campaign.h"
 #include "Loadout.h"
+#include "../weapon/SaberMenu.h"
+#include "../weapon/SaberReward.h"
 
 namespace {
 idCVar ui_campaignMenu( "ui_campaignMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_ROM,
@@ -510,11 +512,22 @@ void jkxCampaign::RecordExit( idDict &state, const idDict &exit ) {
 
 bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 	idDict &state = player.spawnArgs;
-	if ( state.GetInt( "selection_page" ) ) {
+	if ( state.GetInt( "selection_page" ) || state.GetInt( "selection_reward" ) ) {
 		return true;
 	}
 	const idStr menu   = exit.GetString( "nextMap" );
-	const bool	direct = !menu.Icmp( "+ingameWpnSelect" );
+	const int	reward = jkx::SaberStoryJK3SP( !menu.Icmp( "+saberstyleMenu" ), !menu.Icmp( "+saberMenu" ),
+											   exit.GetInt( "saber_menu" ) );
+	if ( reward ) {
+		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3SP ) {
+			return false;
+		}
+		ClearSelection( state );
+		state.SetInt( "selection_reward", reward );
+		jkx::OpenSaberRewardJK3SP( player, reward );
+		return true;
+	}
+	const bool direct = !menu.Icmp( "+ingameWpnSelect" );
 	if ( !direct && menu.Icmp( "+ingameGotoTier" ) && menu.Icmp( "+ingameMissionSelect" ) &&
 		 menu.Icmp( "+ingameMissionSelect1" ) && menu.Icmp( "+ingameMissionSelect2" ) &&
 		 menu.Icmp( "+ingameMissionSelect3" ) ) {
@@ -549,6 +562,26 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 		SetPage( state, direct ? WEAPONS : MISSIONS );
 	}
 	return true;
+}
+
+void jkxCampaign::ContinueSaber( idPlayer &player ) {
+	idDict	 &state = player.spawnArgs;
+	const int story = state.GetInt( "selection_reward" );
+	if ( story != 7 && story != 13 ) {
+		return;
+	}
+	ClearSelection( state );
+	// Continue commits the tier and narrator immediately. The next map's
+	// weapon and power drafts remain tentative until their own confirmation.
+	state.SetInt( "tier_storyinfo", story );
+	state.Set( "storyhead", story == 7 ? "protocol" : "kyle" );
+	state.SetInt( "selection_story", story );
+	state.SetInt( "selection_tier", ( story - 1 ) / 6 );
+	state.Set( "selection_complete", state.GetString( "tiers_complete" ) );
+	state.Set( "selection_head", state.GetString( "storyhead" ) );
+	state.SetBool( "selection_pressed", true );
+	ui_campaignMenu.SetBool( true );
+	SummaryPage( player, STORY );
 }
 
 static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboard ) {
@@ -727,6 +760,17 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 	if ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
+	const int reward = player.spawnArgs.GetInt( "selection_reward" );
+	if ( reward && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+		// The draft UI is transient. Restore a pending choice from this
+		// actor's saved fields after loading, before accepting gameplay input.
+		if ( player.health <= 0 ) {
+			ClearSelection( player.spawnArgs );
+		} else {
+			jkx::OpenSaberRewardJK3SP( player, reward );
+			return true;
+		}
+	}
 	const bool handled = SelectionInput( player, cmd, false );
 	const bool active  = player.spawnArgs.GetInt( "selection_page" ) || CampaignDatapad( player );
 	if ( ui_campaignMenu.GetBool( ) != active ) {
@@ -888,12 +932,12 @@ struct menuGlyph_t {
 // The Academy atlas is byte indexed. Keep ASCII on the original artwork,
 // but let the HUD shape and wrap an entire UTF-8 run in the language font.
 bool DrawLocalizedMenuText( const idVec4 &r, const char *text, const idVec4 &color, float scale, bool centered,
-							bool paragraph ) {
+							bool paragraph, bool nativeOnly = false ) {
 	const char *p = text;
 	while ( *p && byte( *p ) < 128 ) {
 		++p;
 	}
-	if ( !*p ) {
+	if ( !*p && !nativeOnly ) {
 		return false;
 	}
 	if ( r.z <= 0 || r.w <= 0 ) {
@@ -1349,6 +1393,10 @@ void jkxCampaign::FreePortrait( ) {
 	delete portraitAnimator;
 	portraitAnimator = NULL;
 	portraitName.Clear( );
+}
+
+void jkxCampaign::StyleDescription( const char *text ) {
+	DrawLocalizedMenuText( idVec4( 130, 162, 392, 60 ), text, colorWhite, .78f, false, true, true );
 }
 
 void jkxCampaign::Draw( const idPlayer &player ) {

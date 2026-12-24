@@ -35,6 +35,10 @@ const jkx::forceMenu_t *jkx::CurrentForceMenuMP( ) {
 	return ui_forceMenu.GetBool( ) ? &forceMenu : NULL;
 }
 
+static jkx::forceMenu_t *EditingForceMP( ) {
+	return jkx::CurrentForceMenuMP( ) && !editingSabers && !editingCampaignSabers ? &forceMenu : NULL;
+}
+
 void jkx::CloseForceMenuMP( ) {
 	if ( editingSabers || editingCampaignSabers ) {
 		// Multiplayer returns through mpGame.Draw before the SP cleanup pass.
@@ -65,6 +69,7 @@ static void OpenForceMenuMP( const idPlayer &player ) {
 	forceMenu.powers =
 		jkx::LegalizedForcePowers( cvarSystem->GetCVarString( "forcepowers" ), forceMenu.rank, forceMenu.freeSaber,
 								   forceMenu.teamForce, forceMenu.teams, forceMenu.disabled, forceMenu.academy );
+	ListPresetsMP( forceMenu );
 	if ( !forceMenu.Focusable( forceMenu.selected ) ) {
 		forceMenu.Move( 1 );
 	}
@@ -138,9 +143,13 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 				!idStr::Icmp( action, "wheeldown" ) ) {
 		forceMenu.Move( 1 );
 		ArenaMenuSoundMP( "menuroam" );
-	} else if ( secondary || !idStr::Icmp( action, "left" ) ) {
-		forceMenu.Adjust( -1 );
-	} else if ( enter || !idStr::Icmp( action, "right" ) ) {
-		forceMenu.Adjust( 1 );
+	} else if ( secondary || enter || !idStr::Icmp( action, "left" ) || !idStr::Icmp( action, "right" ) ) {
+		const int direction = secondary || !idStr::Icmp( action, "left" ) ? -1 : 1;
+		if ( forceMenu.selected == jkx::forceMenu_t::Preset ) {
+			StepPresetMP( forceMenu, direction );
+		} else {
+			forceMenu.Adjust( direction );
+			forceMenu.presetCount = presetNames[ forceMenu.powers.side - 1 ].Num( );
+		}
 	}
 }

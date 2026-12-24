@@ -5,6 +5,7 @@
 #include "../jk3mp/hud/VoiceMenu.inl"
 
 static void RegisterCommunicationsMP( ) {
+	cmdSystem->AddCommand( "ui_addbot", Cmd_BotMenu_f, CMD_FL_GAME, "open the arena bot picker on the host" );
 	const char *commands[] = { "nextOrder", "prevTeamMember", "nextTeamMember" };
 	for ( const char *name : commands ) {
 		cmdSystem->AddCommand( name, Cmd_OrderJK2MP, CMD_FL_GAME, "select an Outcast CTF team member or order" );
@@ -20,6 +21,7 @@ static void RegisterCommunicationsMP( ) {
 
 void jkx::ResetCommunicationsMP( ) {
 	CloseVoiceJK3MP( );
+	botChoice		= { };
 	siegeClassShown = false;
 	currentOrder	= { };
 }
@@ -43,7 +45,9 @@ void jkx::DrawCommunicationsMP( ) {
 		 SiegePageJK3MP( ) ) {
 		OpenSiegePageJK3MP( );
 	}
-	if ( ui_voiceMenu.GetBool( ) && siegePicking ) {
+	if ( ui_voiceMenu.GetBool( ) && botPicking ) {
+		DrawBotMenuMP( );
+	} else if ( ui_voiceMenu.GetBool( ) && siegePicking ) {
 		const idDict *page = SiegePageJK3MP( );
 		if ( page ) {
 			DrawSiegePageJK3MP( *page );

@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Choose a new saber style or hilt at Academy campaign rewards and continue the briefing from the selection screen.
+- Browse Force presets in the Classic multiplayer editor. Use `forcePreset save <name>` to save a draft. Hosts can use `ui_addbot` to choose a bot, team and skill in supported matches.
+
 - Navigate Classic datapads and Academy mission choices with the arrow keys. Unavailable choices are skipped. Arena Force allocation now accepts mouse input, and Academy Siege offers class selection on interactive entry.
 
 - Classic team matches show teammate gear, flag notices and Academy radar. In Siege, use `ui_opensiegemenu ingame_siegeclass` to choose a class and view objectives. Refresh arena text assets and Siege entities, and use matching clients and servers for CTF notices.

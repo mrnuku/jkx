@@ -52,19 +52,29 @@ static bool VoiceMenuJK3MP( assetSet_t &assets, idStr &defs, idStr &materials ) 
 			return false;
 		}
 	}
+	return true;
+}
+
+static bool ArenaMenuBoxMP( assetSet_t &assets, const idStr &title, idStr &materials ) {
+	assetReference_t ref;
+	idList<byte>	 bytes;
 	const char *images[] = { "menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg" };
 	idStr		paths[ 3 ];
-	for ( int i = 0; i < 3; ++i ) {
+	const bool		 overlay = title == "jk3";
+	for ( int i = 0; i < ( overlay ? 3 : 1 ); ++i ) {
 		const idStr file = idStr( "gfx/" ) + images[ i ];
-		const idStr path = idStr( "textures/jk3/hud/" ) + images[ i ];
+		const idStr path = idStr( "textures/" ) + title + "/hud/" + images[ i ];
 		if ( !assets.Find( file, ref ) || !assets.Read( ref, bytes, 1024 * 1024 ) ||
 			 !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
 			return false;
 		}
 		paths[ i ] = path;
 	}
-	materials += "jk3/hud/menu_box_ingame\n{\nnoShadows\n{\nblend blend\nmap " + paths[ 0 ] +
-				 "\nclamp\n}\n}\njk3/hud/menu_blendbox\n{\nnoShadows\n{\nblend add\nmap " + paths[ 1 ] +
+	materials += title + "/hud/menu_box_ingame\n{\nnoShadows\n{\nblend blend\nmap " + paths[ 0 ] + "\nclamp\n}\n}\n";
+	if ( !overlay ) {
+		return true;
+	}
+	materials += "jk3/hud/menu_blendbox\n{\nnoShadows\n{\nblend add\nmap " + paths[ 1 ] +
 				 "\nclamp\n}\n{\nblend gl_dst_color, gl_one\nmap " + paths[ 2 ] + "\nscroll time, 0\n}\n}\n";
 	return true;
 }

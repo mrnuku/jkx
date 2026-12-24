@@ -1096,3 +1096,7 @@ Release cd40c894f with register bcdc6e4, DLL SHA-256 `61523272B0C268F1D0E93CAB80
 | Outcast FFA Raven | 4 | 7,124 | 17 | 13 | 1 |
 
 Every participating slot produced rolls. No duplicate slot and frame pairs or roll-to-button discrepancies occurred. The server continued recording briefly after each measurement. All recorded deadlines were zero, so these runs cannot establish lift suppression. The deadline equality and jump plus crouch cases have deterministic coverage only. FFA2 does not qualify weapon timing in this run.
+
+### H24 configuration handoff
+
+The Classic host menu selects from the converted bot roster by name, skill and team. It submits to the existing native bot manager. Siege and managed matches remain outside this path. See [H24 configuration](jkx-presentation-source-inventory.md#h24-configuration) for source review and pending live checks.

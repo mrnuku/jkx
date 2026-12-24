@@ -13193,12 +13193,10 @@ static bool ReadArenaWaypoints( assetSet_t &assets, const bspView_t &bsp, const 
 	return waypoints.Write( "WRAW", 4 ) == 4;
 }
 
-static bool ReadSiegeProfiles( assetSet_t &assets, arena_t &arena ) {
-	idList<siegeClass_t>	 classes;
-	idList<siegeTeam_t>		 teams;
+static bool ReadSiegeDefinitions( assetSet_t &assets, idList<siegeClass_t> &classes, idList<siegeTeam_t> *teams ) {
 	idList<assetReference_t> files;
 	idList<unsigned char>	 data;
-	for ( int pass = 0; pass < 2; ++pass ) {
+	for ( int pass = 0; pass < ( teams ? 2 : 1 ); ++pass ) {
 		const bool team = pass == 1;
 		files.Clear( );
 		if ( !assets.List( team ? "ext_data/siege/teams" : "ext_data/siege/classes", team ? ".team" : ".scl",
@@ -13213,14 +13211,20 @@ static bool ReadSiegeProfiles( assetSet_t &assets, arena_t &arena ) {
 			data.Append( 0 );
 			const char *text   = reinterpret_cast<const char *>( data.Ptr( ) );
 			const int	length = data.Num( ) - 1;
-			if ( team ? !ReadSiegeTeam( text, length, teams.Alloc( ) )
+			if ( team ? !ReadSiegeTeam( text, length, teams->Alloc( ) )
 					  : !ReadSiegeClass( text, length, classes.Alloc( ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid Siege profile %s", files[ i ].name );
 				return false;
 			}
 		}
 	}
-	if ( !BindSiegeClasses( arena, teams, classes ) ) {
+	return true;
+}
+
+static bool ReadSiegeProfiles( assetSet_t &assets, arena_t &arena ) {
+	idList<siegeClass_t> classes;
+	idList<siegeTeam_t>	 teams;
+	if ( !ReadSiegeDefinitions( assets, classes, &teams ) || !BindSiegeClasses( arena, teams, classes ) ) {
 		common->Warning( "jkxQ3Convert: missing or ambiguous Siege team or class for %s / %s",
 						 arena.sides[ 0 ].theme.c_str( ), arena.sides[ 1 ].theme.c_str( ) );
 		return false;
@@ -13789,6 +13793,8 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				}
 				const idStr			key		= va( "siege%d_class%d_", i + 1, slot + 1 );
 				decl += va( "\"%sname\" \"%s\"\n", key.c_str( ), profile.name.c_str( ) );
+				decl += va( "\"%smodel\" \"%s\"\n", key.c_str( ), profile.forcedModel.c_str( ) );
+				decl += va( "\"%sskin\" \"%s\"\n", key.c_str( ), profile.forcedSkin.c_str( ) );
 				decl += va( "\"%smaxHealth\" \"%d\"\n", key.c_str( ), profile.maxHealth );
 				decl += va( "\"%sstartHealth\" \"%d\"\n", key.c_str( ), profile.startHealth );
 				decl += va( "\"%smaxArmor\" \"%d\"\n", key.c_str( ), profile.maxArmor );
@@ -17566,6 +17572,21 @@ static int LimbRoot( const idList<glmSurface_t> &surfaces, const idList<const ch
 			}
 		}
 	}
+	// Academy modular skins hide the common parent, not the whole limb.
+	// Keep every visible child (including other limbs on a detached torso).
+	if ( outputNamespace.academy && !variants && ( !idStr::Icmp( root, "head" ) || !idStr::Icmp( root, "torso" ) ) ) {
+		const idStr parent = idStr( root ) + "_off";
+		for ( int i = 0; i < surfaces.Num( ); ++i ) {
+			if ( parent.Icmp( surfaces[ i ].name ) ) {
+				continue;
+			}
+			for ( int child = 0; child < surfaces.Num( ); ++child ) {
+				if ( materials[ child ] && surfaces[ child ].parent == i ) {
+					return i;
+				}
+			}
+		}
+	}
 	return -1;
 }
 
@@ -17621,8 +17642,9 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 		}
 		const int	stub	  = LimbRoot( surfaces, materials, cut.parent, variants );
 		int			caps[ 2 ] = { -1, -1 };
-		const idStr limbCap	  = va( "%s_cap_%s_off", surfaces[ limb ].name, cut.parent );
-		const idStr bodyCap	  = va( "%s_cap_%s_off", stub >= 0 ? surfaces[ stub ].name : cut.parent, cut.root );
+		const idStr limbCap	  = va( "%s_cap_%s_off", variants ? surfaces[ limb ].name : cut.root, cut.parent );
+		const idStr bodyCap =
+			va( "%s_cap_%s_off", variants && stub >= 0 ? surfaces[ stub ].name : cut.parent, cut.root );
 		for ( int i = 0; i < surfaces.Num( ); ++i ) {
 			const char *name = surfaces[ i ].name;
 			if ( !limbCap.Icmp( name ) ) {
@@ -28790,8 +28812,37 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 		}
 	}
 	mappings += "}\n";
+	// CG_NewClientInfo overrides menu choices with class skins. They need
+	// neither a portrait nor a modular playerchoice.txt combination.
+	idList<siegeClass_t> classes;
+	if ( !ReadSiegeDefinitions( assets, classes, NULL ) ) {
+		return false;
+	}
+	idStr siege = "entityDef jk3mp_siege_appearances {\n";
+	idStr classBodies;
+	for ( int i = 0; i < classes.Num( ); ++i ) {
+		const idStr &model = classes[ i ].forcedModel;
+		const idStr &part  = classes[ i ].forcedSkin;
+		if ( model.IsEmpty( ) || part.IsEmpty( ) ) {
+			continue;
+		}
+		const idStr		 stem = "mp3bot_" + model + "_" + part;
+		assetReference_t skin;
+		if ( models.FindIndex( stem ) >= 0 ||
+			 !assets.Find( "models/players/" + model + "/model_" + part + ".skin", skin ) ) {
+			// A missing skin (reborn/forceuser) retains the normal family fallback.
+			continue;
+		}
+		idDict entry;
+		entry.Set( "model", model );
+		if ( !ExportBotBody( base, entry, classBodies, models, part.c_str( ) ) ) {
+			return false;
+		}
+		siege += va( "\"%s/%s\" \"%s_model\"\n", model.c_str( ), part.c_str( ), stem.c_str( ) );
+	}
+	siege += "}\n";
 	return PublishArenaDecl( "sound/jk3mp_players.sndshd", shaders, owned ) &&
-		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices, owned );
+		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices + siege + classBodies, owned );
 }
 
 static bool ExportArenaHudArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &source, bool additive ) {
@@ -28879,9 +28930,8 @@ static bool ExportForceStars( assetSet_t &assets, idStrList &owned ) {
 		   ExportForceLabels( assets, outputNamespace.academy, owned );
 }
 
-
-static bool ExportForceTemplates( assetSet_t &assets, const idStr &prefix, idStrList &owned ) {
-	idStr decl = idStr( "entityDef " ) + prefix + "_forcecfg {\n";
+static bool BuildForceTemplates( assetSet_t &assets, const idStr &prefix, idStr &decl ) {
+	decl = idStr( "entityDef " ) + prefix + "_forcecfg {\n";
 	for ( const char *side : { "light", "dark" } ) {
 		idList<assetReference_t> files;
 		if ( !assets.List( idStr( "forcecfg/" ) + side, ".fcf", files ) ) {
@@ -28902,7 +28952,13 @@ static bool ExportForceTemplates( assetSet_t &assets, const idStr &prefix, idStr
 		}
 	}
 	decl += "}\n";
-	return PublishArenaDecl( idStr( "def/" ) + prefix + "_forcecfg.def", decl, owned );
+	return true;
+}
+
+static bool ExportForceTemplates( assetSet_t &assets, const idStr &prefix, idStrList &owned ) {
+	idStr decl;
+	return BuildForceTemplates( assets, prefix, decl ) &&
+		   PublishArenaDecl( idStr( "def/" ) + prefix + "_forcecfg.def", decl, owned );
 }
 
 // A cached mesh from a previous roster does not prove that the selected

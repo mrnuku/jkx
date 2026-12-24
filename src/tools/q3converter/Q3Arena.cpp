@@ -329,6 +329,15 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 				return false;
 			}
 			entry.name = value;
+		} else if ( !key.Icmp( "model" ) || !key.Icmp( "skin" ) ) {
+			if ( value.Length( ) >= 64 ||
+				 strspn( value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" ) !=
+					 size_t( value.Length( ) ) ) {
+				return false;
+			}
+			idStr &field = !key.Icmp( "model" ) ? entry.forcedModel : entry.forcedSkin;
+			field		 = value;
+			field.ToLower( );
 		} else if ( !key.Icmp( "uishader" ) ) {
 			entry.portrait = value;
 		} else if ( !key.Icmp( "speed" ) ) {

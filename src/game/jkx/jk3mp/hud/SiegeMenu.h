@@ -1,6 +1,10 @@
 #pragma once
 
 namespace jkx {
+constexpr bool CurrentSiegeChoiceJK3MP( bool spectating, int side, int slot, int selectedSide, int selectedSlot ) {
+	return !spectating && slot > 0 && side == selectedSide && slot == selectedSlot;
+}
+
 // Item_TextScroll_MaxScroll leaves one line of context on the last page.
 // siege_class.menu uses an 85-unit viewport and a 13-unit line height.
 constexpr int siegeDescriptionRows = 85 / 13;

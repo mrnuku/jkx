@@ -1,13 +1,61 @@
 """Protect custom staged bot definitions during a native roster refresh."""
 from pathlib import Path
+from hashlib import sha256
+import json
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from stage_jk2_bots import numbered_voice_refresh, roster_refresh
+from refresh_arena_defs import publish_declaration, verify_upgrade
+
+
+from convert_kejim_campaign import collect_campaign_batch
 
 
 class BotRefresh(unittest.TestCase):
+    def test_direct_publication_preserves_roster_template(self):
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder).resolve()
+            key = "def/jk2mp_forcecfg.def"
+            old = game / key
+            old.parent.mkdir()
+            old.write_bytes(b"roster")
+            fresh = game / "q3campaign" / key
+
+            def export(label, command):
+                fresh.parent.mkdir(parents=True, exist_ok=True)
+                fresh.write_bytes(b"arena")
+                return f"jkxQ3Convert: campaign output {key}\ncomplete"
+
+            self.assertEqual(collect_campaign_batch(game, export, "arena", [], "complete", publish_directly=True), [key])
+            self.assertEqual(old.read_bytes(), b"roster")
+            self.assertEqual(fresh.read_bytes(), b"arena")
+            fresh.unlink()
+            with self.assertRaises(FileExistsError):
+                collect_campaign_batch(game, export, "campaign", [], "complete")
+
+    def test_siege_class_upgrade(self):
+        old = b'"title" "jk3"\n"arenaOrder" "3"\n"Siege" "1"\n"siege1_class1_name" "Scout"\n'
+        new = old + b'"siege1_class1_model" "jan"\n"siege1_class1_skin" "siege"\n'
+        self.assertEqual(verify_upgrade(old, new, "jk3"), 3)
+        for invalid in (new.replace(b"Scout", b"Custom"), new.replace(b"1_skin", b"2_skin")):
+            with self.assertRaises(ValueError):
+                verify_upgrade(old, invalid, "jk3")
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / ".tmp") as work:
+            target = Path(work) / "scene.def"
+            receipt = Path(work) / "receipt.json"
+            target.write_bytes(old)
+            owners = {"def/scene.def": sha256(old).hexdigest(), "map": "unchanged"}
+            receipt.write_text(json.dumps(owners))
+            publish_declaration(target, old, new, receipt)
+            owners["def/scene.def"] = sha256(new).hexdigest()
+            self.assertEqual(json.loads(receipt.read_bytes()), owners)
+            self.assertEqual(target.read_bytes(), new)
+            with self.assertRaises(ValueError):
+                publish_declaration(target, old, new, receipt)
+
     def test_profile(self):
         old = b'entityDef jk2mp_roster {\n}\nentityDef "jk2mp_bot_Luke" {\n"reflex" "200"\n}\n'
         new = old.replace(b'"reflex"', b'"personality" "botfiles/luke.jkb"\n"gender" "male"\n"reflex"')

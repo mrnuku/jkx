@@ -1,4 +1,5 @@
 #include "../mp/SaberLoadout.h"
+#include "../mp/Character.h"
 #include "SaberStyle.h"
 #include "SaberHilts.h"
 
@@ -184,9 +185,11 @@ static void ConfigureSabersJK3MP( idPlayer &player, const idDict &info, saberSty
 									: PlayerHilt( locked ? left : info.GetString( "saber2", "none" ), true );
 	}
 	const int  team	  = side == 1 ? 0 : side == 2 ? 4 : -1;
-	const int  color  = SaberColorMP( info.GetInt( "color1", "4" ), gameLocal.IsTeamGame( ), team, siege,
+	const bool teamColors =
+		TeamAppearanceMP( gameLocal.IsTeamGame( ), true, siege, gameLocal.serverInfo.GetBool( "g_jediVmerc" ) );
+	const int  color  = SaberColorMP( info.GetInt( "color1", "4" ), teamColors, team, siege,
 									  map ? map->GetInt( key + "saberColor", "-1" ) : -1 );
-	const int  other  = SaberColorMP( info.GetInt( "color2", "4" ), gameLocal.IsTeamGame( ), team, siege,
+	const int  other  = SaberColorMP( info.GetInt( "color2", "4" ), teamColors, team, siege,
 									  map ? map->GetInt( key + "saber2Color", "-1" ) : -1 );
 	const bool active = SecondBladeActive( args );
 	BindPlayerSabers( player, first, second, color, other );
