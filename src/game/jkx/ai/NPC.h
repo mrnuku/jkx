@@ -88,6 +88,7 @@ public:
 	bool ClientStale( ) override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void ReplayDroidHeadJK3MP( int clientNum ) const;
+	void SendDisintegration( const idVec3 &point );
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
 								idEntity *attacker = NULL );
@@ -247,7 +248,8 @@ protected:
 		EVENT_CLOAK_OFF,
 		EVENT_SABER_CLASH,
 		EVENT_SABER_LOCK_POSE,
-		EVENT_RANCOR_SHAKE
+		EVENT_RANCOR_SHAKE,
+		EVENT_DISINTEGRATE
 	};
 
 	int lockAnimJK3MP  = 0;

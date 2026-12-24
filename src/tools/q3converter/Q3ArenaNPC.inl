@@ -18,6 +18,23 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 		const idStr root   = outputNamespace.Assets( "sound" ) + scene + "_" + droid.model;
 		const idStr folder = idStr( "sound/chars/" ) + droid.model + "/misc/";
 		idStr		shaders;
+		// DeathFX uses Mark II's explosion cue for astromechs and protocol
+		// droids. Only Gonk selects a death variant from its own bank.
+		const bool gonk = !idStr::Icmp( droid.model, "gonk" );
+		shaders += root + "_explode\n{\n";
+		for ( int i = 1; i <= ( gonk ? 3 : 1 ); ++i ) {
+			const idStr member =
+				gonk ? va( "sound/chars/gonk/misc/death%d.mp3", i ) : "sound/chars/mark2/misc/mark2_explo.mp3";
+			const idStr		 path = root + va( "_explode%d.wav", i );
+			assetReference_t sample;
+			if ( !assets.Find( member, sample ) ||
+				 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+				return false;
+			}
+			owned.Append( path );
+			shaders += path + "\n";
+		}
+		shaders += "}\n";
 		const bool	r5 = !idStr::Icmp( droid.model, "r5d2" );
 		if ( r5 || !idStr::Icmp( droid.model, "r2d2" ) ) {
 			const char *member = r5 ? "sound/chars/r2d2/misc/r2_move_lp2.wav" : "sound/chars/r2d2/misc/r2_move_lp.wav";
@@ -490,6 +507,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			continue;
 		}
 		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_" + droid.model;
+		decl += "\"fx_droid_death\" \"effects/jk2/med_explode\"\n\"snd_droid_death\" \"" + root + "_explode\"\n";
 		if ( model == "r2d2" || model == "r5d2" ) {
 			decl += va( "\"snd_motor\" \"%s_motor\"\n", root.c_str( ) );
 		}

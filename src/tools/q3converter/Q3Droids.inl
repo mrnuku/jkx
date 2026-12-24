@@ -198,6 +198,11 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 					   fields.GetInt( "health", "100" ), fly ? 1 : 2, fields.GetInt( "walkSpeed" ),
 					   fields.GetInt( "runSpeed" ), fields.GetInt( "yawSpeed", "90" ) );
 			if ( fly ) {
+				if ( model == "probe" ) {
+					out += "\"fx_probe_death\" \"effects/jk2/probe_explosion\"\n";
+				} else if ( model == "sentry" ) {
+					out += "\"fx_sentry_death\" \"effects/jk2/med_explode\"\n";
+				}
 				out += va( "\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_speed\" "
 						   "\"%d\"\n\"fly_offset\" \"0\"\n\"fly_bob_strength\" \"0\"\n\"use_aas\" \"%s\"\n",
 						   fields.GetInt( "runSpeed" ), model == "probe" ? "aas_probe" : "aas48" );
@@ -211,7 +216,10 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			} else {
 				out += "\"use_aas\" \"aas32\"\n\"can_pickup_weapons\" \"0\"\n";
 				if ( model == "gonk" ) {
+					out += "\"fx_gonk_death\" \"effects/jk2/med_explode\"\n";
 					out += "\"actor_player_usable\" \"1\"\n\"actor_native_use\" \"1\"\n";
+				} else {
+					out += "\"fx_death\" \"effects/jk2/med_explode\"\n";
 				}
 			}
 		}

@@ -8,6 +8,8 @@ struct jkxGlass::fracture_t {
 		float  gravity;
 		float  bounce;
 		int	   delay;
+		int	   life;
+		bool   impact;
 		bool   visible = false;
 
 		void Advance( jkxGlass &pane, int age, int elapsed, const renderView_t &view );
@@ -87,6 +89,10 @@ void jkxGlass::fracture_t::Build( const idVec3 *v, const idVec3 &point, const id
 				part.bounce		= 0.15f + random.RandomFloat( ) * 0.2f;
 				part.rotation.x = random.CRandomFloat( ) * 40;
 				part.rotation.y = random.CRandomFloat( ) * 40;
+				part.life		= jkx::GlassLifetime( gameLocal.isMultiplayer,
+													  gameLocal.isMultiplayer ? 0.0f : random.RandomFloat( ) );
+				part.impact =
+					jkx::GlassImpact( gameLocal.isMultiplayer, gameLocal.isMultiplayer ? 0.0f : random.RandomFloat( ) );
 				if ( limit && shards.Num( ) >= limit ) {
 					return;
 				}
@@ -100,6 +106,10 @@ void jkxGlass::fracture_t::Build( const idVec3 *v, const idVec3 &point, const id
 }
 
 void jkxGlass::fracture_t::shard_t::Advance( jkxGlass &pane, int age, int elapsed, const renderView_t &view ) {
+	if ( age >= life ) {
+		visible = false;
+		return;
+	}
 	const idVec3 old = origin;
 	if ( age > delay && elapsed > 0 && gravity > 0 ) {
 		const float dt = MS2SEC( elapsed );
@@ -108,6 +118,16 @@ void jkxGlass::fracture_t::shard_t::Advance( jkxGlass &pane, int age, int elapse
 		trace_t		 trace;
 		gameLocal.TracePoint( &pane, trace, origin, end, MASK_SHOT_BOUNDINGBOX | CONTENTS_WATER, &pane );
 		if ( trace.fraction > 0 && trace.fraction < 1 ) {
+			if ( impact ) {
+				// NOIMPACT suppresses the child, but still consumes this shard.
+				life	= 0;
+				visible = false;
+				if ( ( !trace.c.material || !( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) ) &&
+					 *pane.spawnArgs.GetString( "fx_glass_impact" ) ) {
+					gameLocal.PlayEffect( pane.spawnArgs, "fx_glass_impact", trace.endpos, trace.c.normal.ToMat3( ) );
+				}
+				return;
+			}
 			origin = trace.endpos;
 			velocity.z -= gravity * dt * trace.fraction;
 			velocity -= trace.c.normal * ( 2 * ( velocity * trace.c.normal ) );
@@ -160,13 +180,13 @@ void jkxGlass::fracture_t::Present( jkxGlass &pane, const renderView_t &view, in
 	tri.numVerts		= 0;
 	tri.numIndexes		= 0;
 	tri.bounds.Clear( );
-	const dword color = PackColor( idVec4( 1, 1, 1, jkx::GlassAlpha( age ) ) );
 	for ( int i = 0; i < shards.Num( ); ++i ) {
 		const shard_t &part = shards[ i ];
 		if ( !part.visible ) {
 			continue;
 		}
-		const int base = tri.numVerts;
+		const dword color = PackColor( idVec4( 1, 1, 1, jkx::GlassAlpha( age, part.life ) ) );
+		const int	base  = tri.numVerts;
 		for ( int j = 0; j < 4; ++j ) {
 			idDrawVert &v = tri.verts[ tri.numVerts++ ];
 			v.Clear( );
@@ -297,7 +317,7 @@ void jkxGlass::UpdateShards( ) {
 	if ( !gameLocal.isNewFrame ) {
 		return;
 	}
-	if ( !fracture || gameLocal.time - fracture->start >= 6000 ) {
+	if ( !fracture || gameLocal.time - fracture->start >= jkx::GlassLifetime( gameLocal.isMultiplayer, 1.0f ) ) {
 		ClearShards( );
 		BecomeInactive( TH_THINK );
 		return;

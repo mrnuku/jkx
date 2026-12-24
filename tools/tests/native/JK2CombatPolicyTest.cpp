@@ -5713,6 +5713,10 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H10BeamTest.inl"
 #include "H10RemoteTest.inl"
 #include "H10TargetTest.inl"
+#include "H11ShieldTest.inl"
+#include "H11GlassTest.inl"
+#include "H11DisintegrateTest.inl"
+#include "H11ImpactTest.inl"
 static_assert( jkx::RoffClientCues( false, true, false ) );
 static_assert( jkx::RoffClientCues( false, false, false ) );
 static_assert( jkx::RoffClientCues( true, true, false ) );

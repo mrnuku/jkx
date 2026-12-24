@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Charged pistol shots leave larger scorch marks. Armor hits show their direction in multiplayer. Refresh glass, droid, deployable and disintegration assets for the new impact effects.
+
 - First-person weapons now follow alternating steps and settle after landing. Bowcaster and DEMP2 charging use the original flicker and camera response. Rejoining a match waits for both weapon models before displaying them.
 - Refresh the Academy arsenal, weapon views and duelist profiles for concussion rings, Kothos healing beams and optional repeater distortion (`cg_repeaterOrb 1`). Refresh Outcast fixed-beam assets for the campaign laser effects.
 

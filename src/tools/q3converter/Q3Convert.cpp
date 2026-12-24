@@ -12173,9 +12173,53 @@ static bool ExportSiegeIcon( assetSet_t &assets, const char *scene, mapScriptRun
 	return true;
 }
 
+// Both campaign glass_impact profiles emit four tiny shards and choose
+// one of three tumble sounds. The MP poly trap never attaches this effect.
+static bool ExportGlassImpact( assetSet_t &assets, const idStr &stem, idStr &materials, uint64_t &work,
+							   uint64_t &output, idStrList &owned ) {
+	const idStr effect = outputNamespace.Assets( "effects" ) + stem + "_impact";
+	const idStr sound  = outputNamespace.Assets( "sound" ) + stem;
+	idStr		graph  = "effect " + effect + "\n{\nsize 1024\nsound \"tumble\" { soundShader \"" + sound + "\" }\n";
+	idStr		sounds = sound + "\n{\n";
+	assetReference_t source;
+	for ( int i = 1; i <= 3; ++i ) {
+		const idStr sample = va( "%s_%d.wav", sound.c_str( ), i );
+		if ( !assets.Find( i == 1 ? "sound/effects/glass_tumble.wav" : va( "sound/effects/glass_tumble%d.wav", i ),
+						   source ) ||
+			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+			return false;
+		}
+		owned.Append( sample );
+		sounds += sample + "\n";
+	}
+	sounds += "}\n";
+	for ( int i = 1; i <= 2; ++i ) {
+		idList<byte> bytes;
+		const idStr	 shader = outputNamespace.Assets( "textures" ) + stem + va( "_chunk%d", i );
+		const idStr	 image	= shader + ".jpg";
+		if ( !assets.Find( va( "gfx/misc/small_glass%d.jpg", i ), source ) ||
+			 !assets.Read( source, bytes, 1024u * 1024u ) || assets.Diagnostic( ).references > work ||
+			 !PublishSceneMedia( image, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			return false;
+		}
+		work -= assets.Diagnostic( ).references;
+		materials +=
+			shader + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\nvertexColor\nmap " + image + "\n}\n}\n";
+		graph += va( "spawner \"shards%d\" { count 2,2\nsprite { duration 3,3 blend add material \"%s\"\n"
+					 "gravity 0.625,0.6875\nravenAlphaCurve 2 90 90\n"
+					 "start { velocity { box 100,-110,-110,200,110,110 } size { box 1,1,3,3 } fade { point 0.2 } }\n"
+					 "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n",
+					 i, shader.c_str( ) );
+	}
+	graph += "}\n";
+	const idStr bank = idStr( "sound/" ) + outputNamespace.assets + "_" + stem + ".sndshd";
+	return PublishSceneMedia( bank, sounds.c_str( ), sounds.Length( ), output, owned ) &&
+		   PublishSceneMedia( effect + ".fx", graph.c_str( ), graph.Length( ), output, owned );
+}
+
 // CG_DoGlassQuad supplies its own UVs and fading vertex alpha. Keep the
 // declaration scene-owned while sharing the verified image across both games.
-static bool ExportGlassMaterial( assetSet_t &assets, const char *scene, idStr &material, uint64_t &work,
+static bool ExportGlassMaterial( assetSet_t &assets, const char *scene, bool arena, idStr &material, uint64_t &work,
 								 uint64_t &output, idStrList &owned ) {
 	const char		*source = "gfx/misc/test_crackle.tga";
 	assetReference_t image;
@@ -12204,14 +12248,18 @@ static bool ExportGlassMaterial( assetSet_t &assets, const char *scene, idStr &m
 	}
 	const idStr stem = idStr( scene ) + "_glass_shard";
 	material		 = outputNamespace.Assets( "textures" ) + stem;
-	const idStr shader =
+	idStr shader =
 		material + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend blend\nvertexColor\nmap " + path + "\n}\n}\n";
+	if ( !arena && !ExportGlassImpact( assets, stem, shader, work, output, owned ) ) {
+		return false;
+	}
 	return PublishSceneMedia( outputNamespace.Assets( "materials" ) + stem + ".mtr", shader.c_str( ), shader.Length( ),
 							  output, owned );
 }
 
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
-								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+								bool arena, uint64_t externalMemory, uint64_t &work, uint64_t &output,
+								idList<idStr> &owned ) {
 	idStr  glassMaterial;
 	bool tankMedia	  = false;
 	bool checkedMines = false;
@@ -12222,7 +12270,7 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 		mapScriptRunner_t &runner = campaign.entries[ i ];
 		if ( runner.breakableGlass ) {
 			if ( ( glassMaterial.IsEmpty( ) &&
-				   !ExportGlassMaterial( assets, scene, glassMaterial, work, output, owned ) ) ||
+				   !ExportGlassMaterial( assets, scene, arena, glassMaterial, work, output, owned ) ) ||
 				 glassMaterial.Length( ) >= int( sizeof( runner.glassMaterial ) ) ) {
 				return false;
 			}
@@ -14547,7 +14595,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
-				ExportPlacedModels( retailBase, stem, assets, campaign,
+				ExportPlacedModels( retailBase, stem, assets, campaign, isArena,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}
@@ -14557,7 +14605,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		if ( success && emitRunners ) {
 			success =
-				ExportPlacedModels( retailBase, stem, assets, campaign,
+				ExportPlacedModels( retailBase, stem, assets, campaign, isArena,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}

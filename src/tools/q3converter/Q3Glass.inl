@@ -12,7 +12,7 @@ static float GlassTriangleScore( const float *a, const float *b, const float *c 
 }
 
 static bool WriteGlassFaces( mapWriter_t &out, const bspView_t &bsp, const bspModel_t &model,
-							 const mapScriptRunner_t &runner ) {
+							 const mapScriptRunner_t &runner, bool arena ) {
 	if ( !runner.glassMaterial[ 0 ] ) {
 		return true;
 	}
@@ -56,6 +56,11 @@ static bool WriteGlassFaces( mapWriter_t &out, const bspView_t &bsp, const bspMo
 	out.Text( "\"mtr_glass\" \"" );
 	out.Text( runner.glassMaterial );
 	out.Text( "\"\n" );
+	if ( !arena && !idStr::Icmpn( runner.glassMaterial, "textures/", 9 ) ) {
+		out.Text( "\"fx_glass_impact\" \"effects/" );
+		out.Text( runner.glassMaterial + 9 );
+		out.Text( "_impact\"\n" );
+	}
 	for ( int i = 0; i < 2 && best[ i ].score > 0; ++i ) {
 		out.VectorKey( i ? "glass_normal1" : "glass_normal0", best[ i ].vertices[ 0 ].normal );
 		for ( int j = 0; j < 4; ++j ) {

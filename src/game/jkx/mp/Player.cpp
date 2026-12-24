@@ -430,6 +430,7 @@ jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
 	ReleaseObjectiveJK3MP( false );
 	jkx::ClearForceGlows( sightHandles );
 	ClearTeamPowerMP( );
+	ClearShieldHitMP( );
 	ReconcilePickupsMP( true );
 	jkx::ClearForceArc( lightningLight );
 }
@@ -578,6 +579,7 @@ void jkxMultiplayerPlayer::PresentShock( ) {
 	}
 }
 
+#include "ShieldHit.inl"
 #include "DrainFX.inl"
 
 void jkxMultiplayerPlayer::Present( ) {
@@ -588,6 +590,7 @@ void jkxMultiplayerPlayer::Present( ) {
 	PresentShock( );
 	idPlayer::Present( );
 	PresentTeamPowerMP( );
+	PresentShieldHitMP( );
 	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
 		return;
 	}
@@ -1039,6 +1042,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	concussionCommand = -1;
 	ClearForceGlow( );
 	ClearTeamPowerMP( );
+	ClearShieldHitMP( );
 	teamPowerReady[ 0 ]	   = 0;
 	teamPowerReady[ 1 ]	   = 0;
 	forceButtonNeedRelease = false;
@@ -1688,6 +1692,23 @@ bool jkxMultiplayerPlayer::WriteInitialBodyDie( idBitMsg &msg ) const {
 	return true;
 }
 
+void jkxMultiplayerPlayer::SendDisintegration( const idVec3 &point ) {
+	if ( !gameLocal.isServer || !disintegratedLife || disintegratedLife != predicted.life ) {
+		return;
+	}
+	impactLife	= disintegratedLife;
+	impactPoint = point;
+	byte	 buffer[ 16 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( impactLife );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( point[ i ] );
+	}
+	ServerSendInstanceEvent( EVENT_DISINTEGRATE, &msg, false, -1 );
+}
+
 void jkxMultiplayerPlayer::PresentBodyDie( ) {
 	if ( !disintegratedLife || disintegratedLife != predicted.life || !pfl.dead || spectating ) {
 		return;
@@ -1695,8 +1716,10 @@ void jkxMultiplayerPlayer::PresentBodyDie( ) {
 	const int elapsed = Max( gameLocal.time - disintegratedTime, 0 );
 	SetShaderParm( SHADERPARM_TIME_OF_DEATH, MS2SEC( disintegratedTime ) );
 	SetShaderParm( SHADERPARM_ALPHA, Max( 0.0f, 1.0f - elapsed * 0.001f ) );
-	if ( elapsed >= 1000 && !IsHidden( ) ) {
+	if ( elapsed > 1500 && !IsHidden( ) ) {
 		Hide( );
+	} else if ( impactLife == predicted.life && !IsHidden( ) ) {
+		StartDisintegration( impactPoint, disintegratedTime );
 	}
 }
 
@@ -1773,6 +1796,10 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 		msg.WriteLong( disintegratedLife );
 		msg.WriteLong( disintegratedTime );
 		ServerSendInstanceEvent( EVENT_BODY_DIE, &msg, false, -1 );
+		if ( wasDead ) {
+			// BodyDie uses the player's own origin rather than the killing ray.
+			SendDisintegration( jkx::OutcastActorOrigin( *this ) );
+		}
 	}
 	if ( wasDead || !pfl.dead ) {
 		return;
@@ -1968,6 +1995,13 @@ void jkxMultiplayerPlayer::SendPrivateDuelMP( ) const {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_SHIELD_HIT ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 48 && msg.ReadLong( ) == predicted.life ) {
+			const int index = msg.ReadByte( );
+			ReceiveShieldHitMP( index, msg.ReadByte( ) );
+		}
+		return true;
+	}
 	if ( event == EVENT_SCRIPT_ANIMATION ) {
 		if ( gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 &&
 			 msg.GetRemainingReadBits( ) == 8 * scriptAnimationBytes ) {
@@ -2139,6 +2173,18 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 				idlePose.Initial( predicted.life, life, pose, time, msg.ReadLong( ) );
 			} else {
 				idlePose.Queue( predicted.life, life, pose, time );
+			}
+		}
+		return true;
+	}
+	if ( event == EVENT_DISINTEGRATE ) {
+		if ( msg.GetRemainingReadBits( ) == 128 && gameLocal.isClient ) {
+			const int life = msg.ReadLong( );
+			if ( life >= predicted.life && life > impactLife ) {
+				impactLife = life;
+				for ( int i = 0; i < 3; ++i ) {
+					impactPoint[ i ] = msg.ReadFloat( );
+				}
 			}
 		}
 		return true;
@@ -2502,6 +2548,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		predictedTurnTime = 0;
 	}
 	if ( life != predicted.life ) {
+		ClearShieldHitMP( );
 		ClearSoundTrackersMP( *this );
 		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
 			jkx::ClearScriptAnimationJK3MP( spawnArgs );
@@ -5167,6 +5214,7 @@ bool jkxMultiplayerPlayer::ClientStale( ) {
 	itemPressFrame	 = -1;
 	ClearForceGlow( );
 	ClearTeamPowerMP( );
+	ClearShieldHitMP( );
 	ReconcilePickupsMP( true );
 	stepMotion = NULL;
 	// Only the player leaving the snapshot retires its world effects. The

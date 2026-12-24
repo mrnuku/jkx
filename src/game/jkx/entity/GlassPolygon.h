@@ -23,8 +23,18 @@ constexpr glassGrid_t GlassGrid( float width, float height, bool arena ) {
 			 ( vertical + ( width < 100 ? 0.1f : 0.04f ) ) * 0.5f };
 }
 
-constexpr float GlassAlpha( int age ) {
-	return age >= 6000 ? 0.0f : age <= 5100 ? 0.15f : ( 6000 - age ) / 6000.0f;
+// MP passes a fixed lifetime to the poly trap. Only the campaign's
+// direct CPoly pointer permits attaching the secondary impact effect.
+constexpr int GlassLifetime( bool arena, float draw ) {
+	return arena ? 6000 : 3500 + int( draw * 1000 );
+}
+
+constexpr bool GlassImpact( bool arena, float draw ) {
+	return !arena && draw > 0.95f;
+}
+
+constexpr float GlassAlpha( int age, int life = 6000 ) {
+	return age >= life ? 0.0f : age * 100 <= life * 85 ? 0.15f : float( life - age ) / life;
 }
 
 constexpr bool GlassVisible( float forward, float distanceSqr ) {

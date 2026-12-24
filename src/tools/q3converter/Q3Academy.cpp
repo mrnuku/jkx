@@ -294,6 +294,20 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		finalLength = length;
 	}
 	idStr fadeEnvelope = "linear";
+	if ( tables && !idStr::Cmp( name, "death_smoke" ) ) {
+		// Blend the ordinary fade and the late ramp starting at parm percent.
+		const int hold = fields.GetInt( "alpha.parm" );
+		if ( hold <= 0 || hold >= 100 || idStr::Icmp( fields.GetString( "alpha.flags" ), "linear nonlinear" ) ) {
+			return false;
+		}
+		fadeEnvelope = va( "jkx_death_smoke_%d_alpha", index );
+		*tables += "table " + fadeEnvelope + " { clamp { ";
+		for ( int i = 0; i <= 100; ++i ) {
+			const double late = i > hold ? ( i - hold ) / double( 100 - hold ) : 0.0;
+			*tables += va( "%s%.7g", i ? ", " : "", ( i * 0.01 + late ) * 0.5 );
+		}
+		*tables += " } }\n";
+	}
 	if ( tables && !idStr::Icmp( fields.GetString( "alpha.flags" ), "wave" ) ) {
 		const float cycles = fields.GetFloat( "alpha.parm" ) * life.v[ 0 ] * 0.001f;
 		if ( life.v[ 0 ] != life.v[ 1 ] || cycles <= 0 ) {
@@ -463,6 +477,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 }
 
 #include "Q3ConcussionBeam.inl"
+#include "Q3Disintegration.inl"
 
 static bool ClashRunner( idLexer &lex, idDict &parameters, idStr &samples ) {
 	if ( !lex.ExpectTokenString( "FxRunner" ) || !lex.ExpectTokenString( "{" ) ) {
@@ -3634,6 +3649,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 			return idGameDirPolicy::IsPortableSegment( speaker ) && Voice( assets, speaker, scene );
 		}
 		return task == "vegetation" ? ExportVegetation( assets, scene ) : Movies( assets, scene );
+	}
+	if ( task == "disintegration" ) {
+		return args.Argc( ) == 4 && Disintegration( assets );
 	}
 	if ( task == "concussion-beam" ) {
 		return args.Argc( ) == 4 && ConcussionBeam( assets );

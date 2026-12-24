@@ -18100,7 +18100,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	if ( !godmode && jkx::AcademyForce( *this ) && !idStr::Icmp( damageDefName, "damage_openq4_slime" ) ) {
 		jkx::AcidDamage( *this );
 	}
-	if ( armorSave > 0 && shieldHit ) {
+	if ( armorSave > 0 && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->ShieldHitMP( dir, armorSave );
+	} else if ( armorSave > 0 && shieldHit ) {
 		const idVec3 point =
 			jk2::ShieldContactPoint( *this, physicsObj, inflictor, damageDef->dict, contact, location, dir );
 		playerView.AddShieldHit( point, location );

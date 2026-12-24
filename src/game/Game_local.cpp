@@ -13910,6 +13910,7 @@ if ( !liquidTracer && !line ) {
 						idActor *victim =
 							disruptor && ent->IsType( idActor::Type ) ? static_cast<idActor *>( ent ) : NULL;
 						const bool priorSniper = victim && victim->sniperDamage;
+						const bool liveSniperHit = victim && hideKilled && victim->health > 0;
 						if ( victim ) {
 							victim->sniperDamage = hideKilled && ( !isMultiplayer || victim->health > 0 );
 						}
@@ -13926,7 +13927,15 @@ if ( !liquidTracer && !line ) {
 						}
 						inflictedDamage = true;
 						++damagedEntities;
-						if ( hideKilled && ent->health <= 0 && ( !disruptor || ( victim && !isMultiplayer ) ) ) {
+						if ( hideKilled && victim && victim->health <= 0 && !isMultiplayer ) {
+							victim->StartDisintegration( tr.endpos, time );
+						} else if ( isMultiplayer && liveSniperHit && victim->health <= 0 ) {
+							if ( victim->IsType( jkxMultiplayerPlayer::Type ) ) {
+								static_cast<jkxMultiplayerPlayer *>( victim )->SendDisintegration( collisionPoint );
+							} else if ( variant == jkx::gameVariant_t::JK3MP && victim->IsType( jkxNPC::Type ) ) {
+								static_cast<jkxNPC *>( victim )->SendDisintegration( tr.endpos );
+							}
+						} else if ( hideKilled && !disruptor && ent->health <= 0 ) {
 							ent->spawnArgs.SetBool( "disintegrated", true );
 							ent->Hide( );
 						}

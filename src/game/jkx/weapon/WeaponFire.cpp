@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "MissileBounce.h"
+#include "ImpactMark.h"
 #include "WeaponFire.h"
 #include "Bryar.h"
 #include "Bowcaster.h"
@@ -864,7 +865,7 @@ void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
 }
 
 // Project through collision-only brushes onto the surface that is actually drawn.
-static void ProjectWeaponMark( const trace_t &trace, idEntity *hit, float diameter ) {
+static void ProjectWeaponMark( const trace_t &trace, idEntity *hit, float diameter, float rotation ) {
 	if ( !g_decals.GetBool( ) ) {
 		return;
 	}
@@ -882,7 +883,7 @@ static void ProjectWeaponMark( const trace_t &trace, idEntity *hit, float diamet
 
 	constexpr float depth	= 4.0f;
 	const idVec3   &outward = trace.c.normal;
-	const idMat3	axis	= outward.ToMat3( );
+	const idMat3	axis	= idAngles( 0, 0, rotation ).ToMat3( ) * outward.ToMat3( );
 	const idVec3	center	= trace.c.point - outward * depth;
 	const idVec3	side	= axis[ 1 ] * ( diameter * 0.5f );
 	const idVec3	top		= axis[ 2 ] * ( diameter * 0.5f );
@@ -908,14 +909,18 @@ idGameLocal::WeaponImpactEffect
 const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace_t &trace,
 											   float &particleAttenuation ) {
 	particleAttenuation = 1.0f;
-	if ( world == NULL || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || trace.c.material == NULL ||
+	if ( world == NULL || GameVariant( ) == jkx::gameVariant_t::NONE || trace.c.material == NULL ||
 		 ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
 		return GetEffect( attack, "fx_impact", trace.c.materialType, trace.c.material );
 	}
 
 	idEntity  *hit = GetTraceEntity( trace );
 	const bool actorImpact =
-		hit != NULL && ( hit->IsType( idActor::GetClassType( ) ) || hit->IsType( idAFAttachment::GetClassType( ) ) );
+		hit != NULL && ( hit->IsType( idActor::GetClassType( ) ) || hit->IsType( idAFAttachment::GetClassType( ) ) ||
+						 ( hit->GetTeamMaster( ) && hit->GetTeamMaster( )->IsType( idActor::GetClassType( ) ) ) );
+	if ( isMultiplayer && actorImpact ) {
+		return GetEffect( attack, "fx_impact", trace.c.materialType, trace.c.material );
+	}
 	if ( !actorImpact && trace.c.entityNum != ENTITYNUM_WORLD &&
 		 ( hit == NULL ||
 		   !( hit->IsType( idStaticEntity::GetClassType( ) ) || hit->IsType( idMover::GetClassType( ) ) ||
@@ -924,34 +929,53 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 	}
 
 	struct impact_t {
-		const char *definition;
-		float		diameter;
-		const char *wallEffect;
-		bool		chargeScaledSparks;
+		const char		 *definition;
+		jkx::impactMark_t mark;
+		const char		 *wallEffect;
+		bool			  chargeScaledSparks;
 	};
 
-	static const impact_t impacts[] = { { "bryar", 12.5f, "effects/blaster_wall_sparks", true },
-										{ "e11", 12.5f, "effects/blaster_wall_sparks", true },
-										{ "projectile_e11", 12.5f, "effects/blaster_wall_sparks", true },
-										{ "ceiling_turret_projectile", 12.5f, "effects/blaster_wall_sparks", true },
-										{ "ceiling_retail_projectile", 12.5f, "effects/blaster_wall_sparks", true },
-										{ "emplaced", 20.0f, "effects/blaster_wall_sparks", true },
-										{ "bowcaster", 12.5f, NULL },
-										{ "repeater_primary", 7.5f, "effects/repeater_wall_spark" },
-										{ "repeater_alt", 32.0f, NULL },
-										{ "disruptor", 23.0f, NULL },
-										{ "demp2", 33.5f, NULL },
-										{ "flechette_pellet", 12.5f, NULL },
-										{ "flechette_grenade", 50.0f, NULL },
-										{ "rocket", 50.0f, NULL },
-										{ "thermal", 54.5f, NULL } };
-	const char			 *name		= attack.GetString( "classname" );
+	static constexpr impact_t impacts[] = {
+		{ "bryar", jkx::PistolMark( 1 ), "effects/blaster_wall_sparks", true },
+		{ "e11", jkx::PistolMark( 1 ), "effects/blaster_wall_sparks", true },
+		{ "projectile_e11", jkx::PistolMark( 1 ), "effects/blaster_wall_sparks", true },
+		{ "ceiling_turret_projectile", jkx::PistolMark( 1 ), "effects/blaster_wall_sparks", true },
+		{ "ceiling_retail_projectile", jkx::PistolMark( 1 ), "effects/blaster_wall_sparks", true },
+		{ "emplaced", { 10, 10 }, "effects/blaster_wall_sparks", true },
+		{ "bowcaster", { 13, 16, 1, 0, true }, NULL },
+		{ "repeater_primary", { 2.5f, 5 }, "effects/repeater_wall_spark" },
+		{ "repeater_alt", { 40, 60, 1, 0, true }, NULL },
+		{ "disruptor_alt", { 5, 10, 2 }, NULL },
+		{ "disruptor", { 9, 14 }, NULL },
+		{ "demp2_alt", { 10, 30, 2, 0, true }, NULL },
+		{ "demp2", { 14.5f, 19, 2 }, NULL },
+		{ "flechette_pellet", { 5.5f, 7, 1, 900 }, NULL },
+		{ "flechette_grenade", { 25.5f, 29 }, NULL },
+		{ "rocket", { 20, 30 }, NULL },
+		{ "thermal", { 25.5f, 29 }, NULL } };
+	const char *name = attack.GetString( "classname" );
 	for ( const impact_t &impact : impacts ) {
 		if ( idStr::Icmpn( name, impact.definition, strlen( impact.definition ) ) != 0 ) {
 			continue;
 		}
-		if ( !actorImpact ) {
-			ProjectWeaponMark( trace, hit, impact.diameter );
+		// PelletWallEffect already projects the arena pellet, after prediction acceptance.
+		if ( !actorImpact && !( isMultiplayer && attack.GetBool( "flechette_pellet" ) ) ) {
+			idPlayer			   *viewer = GetLocalPlayer( );
+			const renderView_t	   *view   = viewer ? viewer->GetRenderView( ) : NULL;
+			const jkx::impactMark_t mark =
+				attack.GetInt( "bolt_charge" ) > 1 && !idStr::Icmp( impact.definition, "bryar" )
+					? jkx::PistolMark( attack.GetInt( "bolt_charge" ) )
+					: impact.mark;
+			if ( view && mark.Visible( ( view->vieworg - trace.c.point ).LengthSqr( ) ) ) {
+				// Local marks must never advance the gameplay random stream.
+				idRandom  visual( time ^ idMath::Ftoi( trace.c.point.x + trace.c.point.y + trace.c.point.z ) );
+				const int count =
+					mark.count + ( !idStr::Icmp( impact.definition, "repeater_alt" ) ? visual.RandomInt( 2 ) : 0 );
+				for ( int i = 0; i < count; ++i ) {
+					const float angle = mark.rotate ? visual.RandomFloat( ) * 360.0f : 0.0f;
+					ProjectWeaponMark( trace, hit, mark.Diameter( visual.RandomFloat( ) ), angle );
+				}
+			}
 		}
 		if ( impact.wallEffect != NULL ) {
 			const idDecl *wallEffect = declManager->FindType( DECL_EFFECT, impact.wallEffect, false );

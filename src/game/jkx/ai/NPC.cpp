@@ -32,6 +32,7 @@
 #include "../jk3sp/ai/Specialist.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
+#include "DroidDeath.h"
 #include "Capture.h"
 #include "Mark.h"
 #include "MarkPolicy.h"
@@ -635,6 +636,16 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		}
 		// player_die runs the death targets before releasing the timer list.
 		jkx::TimerClear( spawnArgs, jkx::arenaTimersJK3MP );
+		// player_die sends DeathFX once, after target activation and timer
+		// cleanup. Broadcast the server's origin before the corpse moves.
+		if ( *spawnArgs.GetString( "fx_droid_death" ) ) {
+			const bool gonk	 = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "gonk" );
+			idVec3	   point = jkx::OutcastActorOrigin( *this );
+			point.z += jkx::DroidDeathOffset( gonk );
+			gameLocal.PlayEffect( spawnArgs, "fx_droid_death", point, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
+								  true );
+			StartSound( "snd_droid_death", SND_CHANNEL_ANY, 0, true, NULL );
+		}
 		return;
 	}
 	if ( firstDeath && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
