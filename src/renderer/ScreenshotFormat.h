@@ -3,6 +3,8 @@
 // OpenJK's developer menu uses JPEG, TGA, PNG in that order. The normal
 // renderer setting instead numbers TGA, PNG, JPEG. Keep both independent.
 namespace jkx {
+void UpdateScreenshot( );
+
 struct uiScreenshot_t {
 	const char *extension;
 	bool		normalize;

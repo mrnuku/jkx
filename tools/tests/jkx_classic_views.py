@@ -121,13 +121,52 @@ def check(path, width, security=False):
     return counts
 
 
+def check_formats(q4):
+    """Observe the developer menu preference before taking each capture."""
+    opts = ["+set", "developer", "1", "+set", "s_noSound", "1", "+set", "in_mouse", "0",
+            "+set", "fs_screenshotPath", "savepath", "+set", "r_screenshotCopyClipboard", "0",
+            "+set", "r_screenshotFormat", "0", "+set", "ui_screenshotType", "2"]
+    steps = ["map jk2/pit", "wait 30", "echo X6_FORMAT_BEGIN"]
+    for token in (None, "1", "unknown", "JPEG"):
+        if token:
+            steps.append(f"set ui_screenshotType {token}")
+        steps.extend(["wait 8", "ui_screenshotType", "screenshot_ui", "wait 15"])
+    steps.extend(["r_screenshotFormat", "echo X6_FORMAT_END"])
+    label = f"formats-{time.time_ns()}"
+    cfg = PROFILE / "jkx" / f"{label}.cfg"
+    with preserve_profile():
+        with cfg.open("x", encoding="ascii") as stream:
+            stream.write("\n".join(steps) + "\n")
+        try:
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4, PROFILE, ROOT / ".tmp/jkx/runtime-cache",
+                             label, [*opts, "+exec", cfg.name], 240, visible=True, render_api="vulkan")
+        finally:
+            cfg.unlink()
+    sample = log.partition("\nX6_FORMAT_BEGIN")[2].partition("\nX6_FORMAT_END")[0]
+    choices = re.findall(r'"ui_screenshotType" is:"([^"]*)"', sample)
+    if choices != ["png", "tga", "jpg", "JPEG"] or '"r_screenshotFormat" is:"0"' not in sample:
+        raise RuntimeError(f"Unexpected developer screenshot choices {choices}")
+    files = re.findall(r"Wrote screenshots/([^\r\n]+?\.(?:png|tga|jpg))", sample)
+    for file, encoding in zip(files, ("PNG", "TGA", "JPEG", "JPEG"), strict=True):
+        with Image.open(PROFILE / "jkx/screenshots" / file) as shot:
+            if shot.format != encoding or shot.size != (1280, 720):
+                raise RuntimeError(f"Unexpected screenshot {file}: {shot.format}, {shot.size}")
+    print("Developer menu choices", choices, files)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--q4", type=Path, help="Quake 4 install for the staged JKX runtime")
     source.add_argument("--logs", type=Path, nargs=3, metavar=("STANDARD", "WIDE", "SECURITY"),
                         help="Check existing engine logs with their sibling screenshots directory")
+    parser.add_argument("--formats", action="store_true", help="Check menu format changes on Pit only")
     args = parser.parse_args()
+    if args.formats:
+        if not args.q4:
+            parser.error("--formats requires --q4")
+        check_formats(args.q4.resolve(strict=True))
+        return
     logs = args.logs
     if args.q4:
         q4 = args.q4.resolve(strict=True)

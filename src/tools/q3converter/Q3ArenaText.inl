@@ -16,10 +16,13 @@ static bool ArenaFont( assetSet_t &assets, const idStr &root, const char *font, 
 		 !assets.Read( ref, bytes, 7180 ) || bytes.Num( ) != 7180 ) {
 		return false;
 	}
-	const byte *footer	= bytes.Ptr( ) + 256 * 28;
-	const int	point	= ArenaFontShort( footer );
-	const int	height	= ArenaFontShort( footer + 2 );
-	const int	descent = ArenaFontShort( footer + 6 );
+	const byte *footer = bytes.Ptr( ) + 256 * 28;
+	const int	point  = ArenaFontShort( footer );
+	// Raven's older font files (notably Academy arialnb) omit the vertical
+	// metrics. tr_font derives the descent from the point size in that case.
+	const int storedHeight = ArenaFontShort( footer + 2 );
+	const int height	   = storedHeight ? storedHeight : point;
+	const int descent	   = storedHeight ? ArenaFontShort( footer + 6 ) : ( point + 5 ) / 10 + 2;
 	if ( point < 1 || point > 256 || height < 1 || height > 256 || descent < 0 || descent > height ) {
 		return false;
 	}
@@ -235,7 +238,9 @@ static void ExportArenaText( const char *base ) {
 	idStr		materials;
 	idStr		defs;
 	if ( !OpenSources( base, assets ) || !ArenaFont( assets, root, "ergoec", defs, materials ) ||
-		 !ArenaFont( assets, root, "ocr_a", defs, materials ) ) {
+		 !ArenaFont( assets, root, "ocr_a", defs, materials ) ||
+		 !ArenaFont( assets, root, "anewhope", defs, materials ) ||
+		 ( outputNamespace.academy && !ArenaFont( assets, root, "arialnb", defs, materials ) ) ) {
 		common->Warning( "jkxQ3Convert: incomplete arena font data" );
 		return;
 	}

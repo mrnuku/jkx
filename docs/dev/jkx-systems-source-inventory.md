@@ -1297,3 +1297,9 @@ Kejim Post → Yavin1b (r5_jk2_bb0fd97c) and Yavin1b → Pit (r5_jk3_153d5674) b
 ## X6 menu capture and conditions
 
 The shared command table registers uimenu for named campaign pages. OpenNamed verifies campaign, player and page context. Both multiplayer modes decline activation. Session input capture preserves binding release through editor changes. See [menu ownership](jkx-presentation-source-inventory.md#x6-menu-capture-and-conditions).
+
+## X6 published server settings
+
+Both arena variants poll server changes in release order. Outcast retains its 34 release notices. Academy now places Jedi versus Merc after objective friendly fire and Siege respawn after forced respawn, and tracks alternate fighter control. This covers 59 of 68 release names. Registration and actual consumers for g_saberTraceSaberFirst, d_siegeSeekerNPC, d_perPlayerGhoul2, d_saberInterpolate, d_projectileGhoul2Collision, g_slowmoDuelEnd, sv_fps, g_g2TraceLod and RMG remain outside the current JKX table. The debug-only server Ghoul2 switch is excluded.
+
+Retain the D6 notices for si_jkRules and g_maxHolocronCarry (93cd67ad2). Outcast and OpenJK do not track the carry value for announcements. The original Academy release disables that mode. JKX supports the restored mode, and both pickup and regeneration now read the published cap. Pending changes no longer affect pickup decisions before publication. No campaign or wire change.

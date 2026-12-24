@@ -685,6 +685,9 @@ def arena_text_outputs(title: str) -> list[str]:
         images.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
         images.update(f"textures/jk3/hud/{key}" for key in
                       ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
+    images.add(f"textures/{title}/hud/anewhope.tga")
+    if title == "jk3":
+        images.add("textures/jk3/hud/arialnb.tga")
     return [f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
             f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
             *(f"strings/{language}_{title}mp_server.lang" for language in ("english", "french", "german", "spanish")),
