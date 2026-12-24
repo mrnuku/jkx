@@ -25469,6 +25469,7 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 		"gfx/hud/hudright_innerframe.tga",
 		"gfx/hud/armor1.tga",
 		"gfx/hud/armor2.tga",
+		"gfx/hud/armor_tic.tga",
 		"gfx/hud/health.tga",
 		"gfx/hud/health_tic.tga",
 		"gfx/hud/message_off.tga",

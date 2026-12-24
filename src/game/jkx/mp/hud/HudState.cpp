@@ -23,6 +23,10 @@ jkxHudState::jkxHudState( const jkxMultiplayerPlayer &view ) {
 	sentry								= state.sentry;
 	zoom								= state.usingBinoculars || state.scope.active;
 	const idPlayer *local				= gameLocal.GetLocalPlayer( );
+	// CG_Draw2D reads the snapshot rather than speculative command fuel.
+	const bool received = !gameLocal.isClient || view.equipment.life == state.life;
+	jetpackFuel			= !received ? 100 : gameLocal.isClient ? view.equipment.pack.fuel : state.jetpack.fuel;
+	cloakFuel			= !received ? 100 : gameLocal.isClient ? view.equipment.cloak.fuel : state.cloak.fuel;
 	ammoTimerHeight = local == &view && !view.spectating && view.health > 0 && view.GetGameTitle( ) == jkx::GAME_JK3
 						  ? jkx::LocalTimerHeight( now, view.tossableItemDebounce, jkx::TOSS_DEBOUNCE_TIME, state.life,
 												   view.ammoTimerLife )

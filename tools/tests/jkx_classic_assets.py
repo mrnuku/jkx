@@ -45,7 +45,7 @@ def check_languages(game):
                 tables[name] = path.read_bytes()
             for name, raw in tables.items():
                 # The original Outcast string packages are Western Windows text.
-                legacy = name.endswith(("_datapad.lang", "_jkx_objectives.lang", "_kejim_post_captions.lang",
+                legacy = name.endswith(("_jk2mp_server.lang", "_datapad.lang", "_jkx_objectives.lang", "_kejim_post_captions.lang",
                                         "_kejim_base_captions.lang"))
                 table = raw.decode("cp1252" if legacy else "utf8")
                 for key, text in re.findall(r'^\s*"(#str_\d+)"[ \t]+(".*")', table, re.M):
@@ -118,6 +118,7 @@ def check_menu(game, title=None):
                 "lefthud": (0, 368, 112, 112), "righthud": (640, 368, -112, 112),
                 "health_tic1": (20, 392, 28, 28), "armor_tic1": (9, 362, 56, 56),
                 "ammo_tic1": (592, 393, 28, 28), "force_tic4": (521, 416, 56, 56),
+                "ammoinfinite": (565, 455, 6, 12), "color_ammoinfinite": (1, .658, .062, 1),
                 "saberstyle_fast": (555, 437, 24, 24), "score_x": (490,), "score_y": (460,),
                 "color_ammoamount": (1, .658, .062, 1), "color_healthamount": (.835, .015, .015, 1),
                 "color_forceamount": (.359, .524, .722, 1), "color_armoramount": (0, .613, .097, 1),
@@ -139,7 +140,7 @@ def check_menu(game, title=None):
             if len(media) != 105 or media != re.findall(r"^jk3/classic/\w+", material, re.M):
                 raise ValueError("Check Academy Classic HUD preload bindings")
             sound = (game / "sound/jk3_classic.sndshd").read_text(encoding="utf8")
-            for cue in ("hud_select", "hud_change"):
+            for cue in ("hud_select", "hud_change", "noforce"):
                 if f'"snd_{cue}" "jk3/{cue}"' not in decl or f"sound/jk3/{cue}.wav" not in sound:
                     raise ValueError(f"Missing {cue} shader")
         for key, numbers in expected.items():
@@ -183,7 +184,7 @@ def check_media(game):
     check_moves(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
     rects = re.findall(r'^"(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
-    if len(rects) != 25 or dict(rects).get("righthud") != "640 368 -112 112":
+    if len(rects) != 26 or dict(rects).get("righthud") != "640 368 -112 112":
         raise ValueError("Check signed Academy frame and gauge coordinates")
     keys = re.findall(r'"(#str_\d+)"', source)
     if len(keys) != 102 or len(set(keys)) != len(keys):

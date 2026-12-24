@@ -13,6 +13,7 @@
 #include "../weapon/WeaponFire.h"
 #include "../sp/WeaponData.h"
 #include "../sp/Inventory.h"
+#include "Meter.inl"
 
 // Academy SP and MP consume the signed rectangles from ui/hud.menu.
 static void DrawElement( const idDict &layout, const char *key, const char *material ) {
@@ -33,43 +34,23 @@ static void DrawAmount( const idDict &layout, const char *key, int value, const 
 	}
 }
 
-static void DrawTics( const idDict &layout, const char *group, int value, int maximum, bool warning = false ) {
+static void DrawTics( const idDict &layout, const char *group, int value, int maximum, const idVec4 &color,
+					  bool firstLit = true ) {
 	const float level = 4.0f * value / Max( 1, maximum );
 	for ( int i = 4; i > 0; --i ) {
-		float alpha = idMath::ClampFloat( 0, 1, level - ( 4 - i ) );
+		const float alpha = idMath::ClampFloat( 0, 1, level - ( 4 - i ) );
 		if ( alpha <= 0 ) {
 			break;
 		}
-		if ( i == 4 && level < 1 && !idStr::Cmp( group, "armor" ) && ( gameLocal.time / 400 ) % 2 ) {
+		if ( i == 4 && !firstLit ) {
 			continue;
 		}
-		if ( level > 4 && !idStr::Cmp( group, "force" ) ) {
-			alpha = 0.75f + idMath::Sin( gameLocal.time * 0.005f ) * ( level - 4 ) * 0.0625f;
-		}
-		renderSystem->SetColor4( 1, warning ? 0 : 1, warning ? 0 : 1, alpha );
+		renderSystem->SetColor4( color.x, color.y, color.z, alpha );
 		DrawElement( layout, va( "%s_tic%d", group, i ), va( "jk3/classic/%s_tic_%d", group, i ) );
 	}
 }
 
-static int SaberStyleIcon( int level ) {
-	// CG_DrawSaberStyle groups Tavion with fast, dual and staff with medium.
-	switch ( level ) {
-		case 1:
-		case 5:
-			return 0;
-		case 2:
-		case 6:
-		case 7:
-			return 1;
-		case 3:
-		case 4:
-			return 2;
-		default:
-			return -1;
-	}
-}
-
-static void DrawAmmo( idPlayer &player, const idDict &layout, int style ) {
+static void DrawAmmo( idPlayer &player, const idDict &layout, int style, const idVec4 &tint ) {
 	if ( !player.weapon ) {
 		return;
 	}
@@ -79,34 +60,34 @@ static void DrawAmmo( idPlayer &player, const idDict &layout, int style ) {
 		if ( style < 0 ) {
 			return;
 		}
-		renderSystem->SetColor( colorWhite );
+		renderSystem->SetColor( tint );
 		DrawElement( layout, va( "saberstyle_%s", styles[ style ] ),
 					 style == 1 ? "jk3/classic/saber_med" : va( "jk3/classic/saber_%s", styles[ style ] ) );
 		return;
 	}
-	const int rounds = player.weapon->TotalAmmoCount( );
-	if ( rounds < 0 || !idStr::Icmp( name, "weapon_baton" ) ) {
+	const bool baton = !idStr::Icmp( name, "weapon_baton" );
+	if ( gameLocal.isMultiplayer && ( baton || !idStr::Icmp( name, "weapon_melee" ) ) ) {
+		// Academy's zero-cost weapons use the separate "--" item and a full dial.
+		if ( layout.FindKey( "ammoinfinite" ) ) {
+			const idVec4 rect	= layout.GetVec4( "ammoinfinite" );
+			const float	 scale	= idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+			const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
+								  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+			jkxClassicMatchHud::Text( "--", SCREEN_WIDTH + ( rect.x - SCREEN_WIDTH ) * scale * aspect,
+									  SCREEN_HEIGHT + ( rect.y - SCREEN_HEIGHT ) * scale, 32,
+									  layout.GetVec4( "color_ammoinfinite", "1 .658 .062 1" ), 1.f, false, true, true );
+		}
+		DrawTics( layout, "ammo", 8, 8, tint );
 		return;
 	}
-	int maximum;
-	if ( !player.weapon->ReserveKey( maximum ) ) {
-		maximum = player.inventory.MaxAmmoForAmmoClass(
-			&player, rvWeapon::GetAmmoNameForIndex( player.weapon->GetAmmoType( ) ) );
+	const int rounds = player.weapon->TotalAmmoCount( );
+	if ( rounds < 0 || baton ) {
+		return;
 	}
-	if ( player.classicSelector.lastAmmo >= 0 && rounds > player.classicSelector.lastAmmo ) {
-		player.classicSelector.ammoFlashTime = gameLocal.time + 200;
-	}
-	player.classicSelector.lastAmmo = rounds;
-	DrawTics( layout, "ammo", rounds, maximum );
-	idVec4 color = layout.GetVec4( "color_ammoamount", "1 .658 .062 1" );
-	if ( player.weapon->IsReloading( ) ) {
-		color = colorLtGrey;
-	} else if ( !rounds ) {
-		color = colorRed;
-	} else if ( player.classicSelector.ammoFlashTime > gameLocal.time ) {
-		color = colorYellow;
-	}
-	DrawAmount( layout, "ammoamount", rounds, color );
+	const idVec4 normal = layout.GetVec4( "color_ammoamount", "1 .658 .062 1" );
+	DrawAmount( layout, "ammoamount", rounds,
+				gameLocal.isMultiplayer ? tint : jkx::CampaignAmmoColor( player, rounds, normal ) );
+	DrawTics( layout, "ammo", rounds, jkx::MeterCapacity( player ), tint );
 }
 
 int jkxClassicHud::WeaponAmmo( const idPlayer &player, int slot, const char *weapon ) {
@@ -338,7 +319,7 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 
 void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss ) {
 	idUserInterface *playerHud = player.IsInVehicle( ) ? player.hud : player.GetHud( );
-	if ( !playerHud ) {
+	if ( !playerHud && !gameLocal.isMultiplayer ) {
 		return;
 	}
 	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
@@ -351,9 +332,9 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	if ( player.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkxMultiplayerPlayer &view = static_cast<const jkxMultiplayerPlayer &>( player );
 		const jkxHudState			snapshot( view );
-		known = view.HasForcePowersJK3MP( );
+		known = true; // CG_DrawHUD always draws the arena Force reserve.
 		force = snapshot.energy;
-		style = SaberStyleIcon( snapshot.style );
+		style = jkx::MeterStyle( snapshot.style, true, true );
 		if ( snapshot.zoom ) {
 			return;
 		}
@@ -368,26 +349,42 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 			}
 		}
 		force = GetForcePower( player.spawnArgs );
-		style = SaberStyleIcon( jkx::SaberStyleJK3( player ) );
+		style = jkx::MeterStyle( jkx::SaberStyleJK3( player ), true, false );
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
 	if ( !jkxClassicHud::HideStatus( player ) ) {
+		const idVec4 tint = jkx::MeterTint( player );
+		renderSystem->SetColor( tint );
 		DrawElement( *layout, "lefthud", "jk3/classic/hudleft" );
 		DrawElement( *layout, "righthud", "jk3/classic/hudleft" );
-		DrawTics( *layout, "health", player.health, player.inventory.maxHealth );
-		DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth );
+		const bool lit = jkx::ArmorTic( gameLocal.time, player.inventory.armor, player.inventory.maxHealth, true,
+										player.classicSelector.armorFlashTime, player.classicSelector.armorLit );
+		DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth, tint, lit );
+		DrawTics( *layout, "health", player.health, player.inventory.maxHealth, tint );
 		DrawAmount( *layout, "healthamount", player.health,
 					layout->GetVec4( "color_healthamount", ".835 .015 .015 1" ) );
 		DrawAmount( *layout, "armoramount", player.inventory.armor,
 					layout->GetVec4( "color_armoramount", "0 .613 .097 1" ) );
 		if ( known ) {
-			const bool warning = player.classicSelector.forceFlashTime > gameLocal.time &&
-								 ( ( player.classicSelector.forceFlashTime - gameLocal.time ) / 400 ) % 2 == 0;
-			DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, warning );
+			// CG_DrawForcePower pulses the sound, not the red warning color.
+			const bool warning = player.classicSelector.forceFlashTime > gameLocal.time;
+			if ( jkx::ForceWarningCue( gameLocal.time, player.classicSelector.forceFlashTime,
+									   player.classicSelector.forceNextFlashTime ) ) {
+				player.StartSoundShader( declManager->FindSound( "jk3/noforce" ), SND_CHANNEL_ANY, 0, false, NULL );
+			}
+			idVec4 strength = warning ? colorRed : colorWhite;
+			if ( !gameLocal.isMultiplayer && force > JK2_FORCE_MAX_ENERGY ) {
+				const float glow =
+					jkx::ForceGlow( idMath::Sin( gameLocal.time * .005f ), float( force ) / JK2_FORCE_MAX_ENERGY );
+				strength.Set( glow, glow, glow, 1 );
+			}
+			DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, strength );
 			DrawAmount( *layout, "forceamount", force,
-						warning ? colorRed : layout->GetVec4( "color_forceamount", ".359 .524 .722 1" ) );
+						warning && !gameLocal.isMultiplayer
+							? colorRed
+							: layout->GetVec4( "color_forceamount", ".359 .524 .722 1" ) );
 		}
 		if ( gameLocal.isMultiplayer && !rvDuelGameState::PowerDuel( ) ) {
 			// ui/hud.menu score_line is relative to the signed righthud frame.
@@ -408,10 +405,17 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		if ( gameLocal.isMultiplayer ) {
 			jkxClassicMatchHud::DrawRocketLock( player );
 		}
-		DrawAmmo( player, *layout, style );
-		if ( boss && boss->health > 0 ) {
+		DrawAmmo( player, *layout, style, tint );
+		if ( playerHud && boss && boss->health > 0 ) {
 			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 		}
+	}
+	// Only the local client owns a GUI and selector. Following another
+	// player still displays that actor's replicated reserves above.
+	if ( !playerHud || ( gameLocal.isMultiplayer && &player != gameLocal.GetLocalPlayer( ) ) ) {
+		renderSystem->SetColor( colorWhite );
+		renderSystem->SetUseUIViewportFor2D( viewport );
+		return;
 	}
 	DrawSelection( player, *layout, selected, switchTime );
 	const float pickupAlpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
@@ -431,14 +435,14 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-static void VehicleTics( int x, int y, int count, float fraction, const char *material ) {
+void jkxClassicHud::VehicleTics( int x, int y, int count, float fraction, const char *material, const idVec4 &color ) {
 	const bool wide = count == 12;
 	renderSystem->SetColor( colorWhite );
 	jkxClassicHud::ClassicPic( x - ( wide ? 13 : 1 ), y, wide ? 256 : 115, 16,
 							   wide ? "jk3/classic/vehicle_grid" : "jk3/classic/vehicle_grid2", true );
 	const float filled = fraction * count;
 	for ( int i = 0; i < count && i < filled; ++i ) {
-		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, filled - i ) );
+		renderSystem->SetColor4( color.x, color.y, color.z, color.w * Min( 1.0f, filled - i ) );
 		jkxClassicHud::ClassicPic( x + i * ( wide ? 18 : 12 ), y, wide ? 31 : 14, 16, material, true );
 	}
 }
@@ -482,45 +486,4 @@ void jkxClassicHud::DrawPanelTurret( const idEntity &panel ) {
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-void jkxClassicHud::DrawVehicleHud( const idPlayer &player, const jkxMount &mount ) {
-	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
-	const idDict &args	 = mount.spawnArgs;
-	const bool	  legacy = args.GetBool( "legacy_walker" );
-	if ( mount.GetGameTitle( ) == jkx::GAME_JK2 ) {
-		const float fraction = idMath::ClampFloat(
-			0, 1, float( player.health + mount.health ) / Max( 1, player.inventory.maxHealth + mount.MaxHealth( ) ) );
-		renderSystem->SetColor4( 0, 0, 0, 0.3f );
-		ClassicPic( 14, 430, 94, 32, "_white" );
-		renderSystem->SetColor4( 0, 0.25f, 1, 0.5f );
-		ClassicPic( 18, 439, 87 * fraction, 19, "_white" );
-		renderSystem->SetColor( colorWhite );
-		ClassicPic( 2, 416, 128, 64, "jk2/classic/atst_health_frame" );
-	} else {
-		const bool animal	= !idStr::Icmp( args.GetString( "veh_type" ), "VH_ANIMAL" );
-		const int  recharge = args.GetInt( "veh_turboRecharge" );
-		if ( recharge > 0 ) {
-			const int elapsed = gameLocal.time - mount.TurboTime( );
-			renderSystem->SetColor( elapsed > recharge ? colorGreen : colorRed );
-			ClassicPic( 207, 470, 3, -14 * idMath::ClampFloat( 0, 1, float( elapsed ) / recharge ), "_white", true );
-		}
-		renderSystem->SetColor( colorWhite );
-		ClassicPic( 200, 430, 16, 64, "jk3/classic/vehicle_frame", true );
-		ClassicPic( 436, 430, -16, 64, "jk3/classic/vehicle_frame", true );
-		VehicleTics( 203, 432, 12, float( mount.health ) / Max( 1, mount.MaxHealth( ) ),
-					 "jk3/classic/vehicle_health_tick" );
-		if ( !legacy ) {
-			VehicleTics( animal ? 286 : 216, 455, 5, mount.Speed( ) / Max( 1, args.GetInt( "veh_speedMax" ) ),
-						 "jk3/classic/vehicle_turbo_tick" );
-			// SP CG_DrawVehicleHud draws the primary bank only, even on dual-bank walkers.
-			const int capacity = args.GetInt( "veh_weap1AmmoMax" );
-			if ( !animal && capacity > 0 && *args.GetString( "veh_weap1" ) ) {
-				int rounds = capacity;
-				args.GetInt( "rounds1", va( "%d", capacity ), rounds );
-				VehicleTics( 358, 455, 5, float( rounds ) / capacity, "jk3/classic/vehicle_ammo_tick" );
-			}
-		}
-	}
-	renderSystem->SetColor( colorWhite );
-	renderSystem->SetUseUIViewportFor2D( viewport );
-}
+#include "../sp/hud/Vehicle.inl"

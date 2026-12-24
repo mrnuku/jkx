@@ -121,7 +121,7 @@ inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &la
 		for ( int i = 0; i < items.Num( ); ++i ) {
 			const hudWindow_t &item = items[ i ];
 			const idStr		  &key	= item.name == "frame" ? menu.name : item.name;
-			if ( key != menu.name && key != "score_line" && !HudMeterItem( key ) ) {
+			if ( key != menu.name && key != "score_line" && key != "ammoinfinite" && !HudMeterItem( key ) ) {
 				continue;
 			}
 			if ( !item.sized || layout.FindKey( key ) ) {
@@ -135,7 +135,7 @@ inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &la
 				layout.SetFloat( "score_y", rect.y );
 			} else {
 				layout.SetVec4( key, rect );
-				if ( item.colored && key.Find( "amount" ) >= 0 ) {
+				if ( item.colored && ( key.Find( "amount" ) >= 0 || key == "ammoinfinite" ) ) {
 					layout.Set( va( "color_%s", key.c_str( ) ), item.color.ToString( 6 ) );
 				}
 			}

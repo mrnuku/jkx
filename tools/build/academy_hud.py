@@ -10,7 +10,8 @@ def publish(base, run, profile, runtime, receipt, promote):
     installed = runtime / "jkx"
     scratch = profile / "jkx"
     previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
-    sounds = {"hud_select": "sound/interface/sub_select.mp3", "hud_change": "sound/weapons/change.wav"}
+    sounds = {"hud_select": "sound/interface/sub_select.mp3", "hud_change": "sound/weapons/change.wav",
+              "noforce": "sound/weapons/force/noforce.mp3"}
     material = "materials/jk3/classic.mtr"
     selector = [f"strings/{language}_jk3_selector.lang" for language in ("english", "french", "german", "spanish")]
     for key in [material, *outputs, *selector]:

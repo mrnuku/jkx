@@ -6,6 +6,8 @@ static idCVar cg_dynamicCrosshair( "cg_dynamicCrosshair", "1", CVAR_GAME | CVAR_
 static idCVar cg_dynamicCrosshairPrecision( "cg_dynamicCrosshairPrecision", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
 											"Test the Academy multiplayer muzzle ray against posed models" );
 
+static idCVar cg_crosshairHealth( "cg_crosshairHealth", "0", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
+								  "Color the multiplayer reticle by the viewed player's health and shields" );
 static idCVar cg_drawCrosshair( "cg_drawCrosshair", "1", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 								"JK2 projected reticle, 0 off or 1 through 10", 0, 10 );
 static idCVar cg_crosshairSize( "cg_crosshairSize", "24", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
@@ -223,6 +225,9 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		}
 	}
+	if ( ( arena || gunner ) && cg_crosshairHealth.GetBool( ) ) {
+		color = jkxClassicMatchHud::ColorForHealth( health, inventory.armor );
+	}
 	const int screenWidth  = renderSystem->GetScreenWidth( );
 	const int screenHeight = renderSystem->GetScreenHeight( );
 	if ( screenWidth <= 0 || screenHeight <= 0 ) {
@@ -238,6 +243,9 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 								  material );
 	if ( target && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height );
+	}
+	if ( arena ) {
+		jkxClassicMatchHud::DrawActionTimer( *arena );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

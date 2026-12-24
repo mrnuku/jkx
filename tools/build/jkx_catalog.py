@@ -212,7 +212,8 @@ def academy(stem):
     recipe.require("def/jk3_classic.def", "sound/jk3_classic.sndshd", "materials/jk3/classic.mtr",
                    "strings/english_jk3_classic.lang")
     for cue, source in (("hud_select", "sound/interface/sub_select.mp3"),
-                        ("hud_change", "sound/weapons/change.wav")):
+                        ("hud_change", "sound/weapons/change.wav"),
+                        ("noforce", "sound/weapons/force/noforce.mp3")):
         recipe.convert("--title", "jk3", "sound", RETAIL, source, cue)
         recipe.require(f"sound/jk3/{cue}.wav")
     for task in (

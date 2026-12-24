@@ -78,7 +78,7 @@ With --destroy --restore, the Swoop fired once at 9456 ms (deadline 9454), relea
 
 ## Classic instrument checks
 
-The [mounted HUD](../../src/game/jkx/hud/ClassicHudJK3.cpp "jkxClassicHud::DrawVehicleHud") uses the vehicle title for its instruments. The player panel follows the existing campaign dispatch. The native vehicle-hud batch produces the seven original Academy images and a material file. The --hud course captures confirm the Outcast blue health frame, Academy health and speed ticks, and separate player panels on the exposed rides. Speed readings come from the commanded speed. The Academy legacy overlay, independent shield and ammo channels, targeting and Stock presentation remain open.
+The [mounted HUD](../../src/game/jkx/sp/hud/Vehicle.inl "jkxClassicHud::DrawVehicleHud") uses the vehicle title for its instruments. The player panel follows the existing campaign dispatch. The native vehicle-hud batch produces the seven original Academy images and a material file. The --hud course captures confirm the Outcast blue health frame, Academy health and speed ticks, and separate player panels on the exposed rides. Speed readings come from the commanded speed. The Academy legacy overlay, independent shield and ammo channels, targeting and Stock presentation remain open.
 
 All five family runs passed the seat sequence on this build. The independent 250 ms sample clock sometimes includes an extra sample during initial lift (25.1 units). The flat hover test measures the last four cruise samples against the 27-unit support plane, with a two-unit maximum spread. The captures revealed an elevated exposed rider and excessive walker camera elevation. Those require separate attachment and view checks.
 
@@ -158,7 +158,7 @@ The former loss fixture now fails its old expiry assertion because pursuit succe
 
 ### Primary ammunition feedback
 
-[DrawVehicleHud](../../src/game/jkx/hud/ClassicHudJK3.cpp "jkxClassicHud::DrawVehicleHud") uses the first bank capacity until the first shot writes rounds1, then reads the same saved count as UpdateWeapons. [CG_DrawVehicleHud](../../references/OpenJK/code/cgame/cg_draw.cpp#L1120) leaves the upper and lower dual rows disabled. The active five-tick primary row uses partial opacity. Staged Classic --hud --fire checks passed on Swoop and walker. The walker trace recorded 48 primary and 19 secondary rounds after firing. The lower right row was visible on the mounted capture. Depletion to zero and targeting indicators remain unqualified.
+[DrawVehicleHud](../../src/game/jkx/sp/hud/Vehicle.inl "jkxClassicHud::DrawVehicleHud") uses the first bank capacity until the first shot writes rounds1, then reads the same saved count as UpdateWeapons. [CG_DrawVehicleHud](../../references/OpenJK/code/cgame/cg_draw.cpp#L1120) leaves the upper and lower dual rows disabled. The active five-tick primary row uses partial opacity. Staged Classic --hud --fire checks passed on Swoop and walker. The walker trace recorded 48 primary and 19 secondary rounds after firing. The lower right row was visible on the mounted capture. Depletion to zero and targeting indicators remain unqualified.
 
 ### Unoccupied animals
 

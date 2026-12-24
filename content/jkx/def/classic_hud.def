@@ -9,6 +9,7 @@ entityDef classic_hud_media
 	"mtr_armor2" "jk2/classic/armor2"
 	"mtr_health" "jk2/classic/health"
 	"mtr_health_tic" "jk2/classic/health_tic"
+	"mtr_armor_tic" "jk2/classic/armor_tic"
 	"mtr_message_off" "jk2/classic/message_off"
 	"mtr_message_on" "jk2/classic/message_on"
 	"mtr_saber_stylesfast" "jk2/classic/saber_stylesfast"

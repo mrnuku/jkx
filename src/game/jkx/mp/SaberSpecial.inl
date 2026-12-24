@@ -153,6 +153,19 @@ const char *jkxMultiplayerPlayer::SelectSaberSpecialMP( int style, bool pairedJu
 		random.RandomInt( );
 		return saberMoveData[ SaberCommandIndex( random.GetSeed( ), 2 ) ? LS_A_FLIP_STAB : LS_A_FLIP_SLASH ].anim;
 	}
+	// BG_EnoughForcePowerForMove posts EV_NOAMMO only for a valid
+	// gesture. The saber consumes this as a HUD warning, never a switch.
+	const bool localFeedback = IsLocalClient( ) && gameLocal.isNewFrame;
+	const int  both			 = BUTTON_ATTACK | BUTTON_ZOOM;
+	if ( localFeedback && predicted.forcePower < saberKataPowerMP && !predicted.flight.rank &&
+		 ( usercmd.buttons & both ) == both && !WeaponHandActive( ) && !GrappleUntilMP( ) &&
+		 spawnArgs.GetBool( "saber_active", "1" ) ) {
+		const int pairedStyle = PairedStyleJK3MP( spawnArgs );
+		if ( KataGestureMP( style, current, pairedStyle && pairedStyle != style, physics.HasWalkableSupport( ), true,
+							usercmd.forwardmove, usercmd.rightmove, usercmd.upmove ) != LS_NONE ) {
+			classicSelector.forceFlashTime = gameLocal.time + 1000;
+		}
+	}
 	if ( ForceSaberSpecialMP( ) ) {
 		const saberMoveName_t kata = SaberKataMP( style );
 		if ( kata != LS_NONE ) {
@@ -185,9 +198,9 @@ const char *jkxMultiplayerPlayer::SelectSaberSpecialMP( int style, bool pairedJu
 			SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), gameVariant_t::JK3MP );
 		if ( !special ) {
 			move =
-				ForwardSpecialMP( style, secondary, grounded, IsCrouching( ),
+				ForwardGestureMP( style, secondary, grounded, IsCrouching( ),
 								  FlipPoseMP( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), true ).special,
-								  grounded ? 0.0f : GroundDistanceMP( ), vertical, predicted.forcePower );
+								  grounded ? 0.0f : GroundDistanceMP( ), vertical );
 		}
 		if ( move != LS_NONE ) {
 			replacement = HiltAttackJK3(
@@ -202,7 +215,13 @@ const char *jkxMultiplayerPlayer::SelectSaberSpecialMP( int style, bool pairedJu
 		replacement = HiltAttackJK3( spawnArgs, "jumpAtkBackMove" );
 		cost		= 0;
 	}
-	if ( move == LS_NONE || predicted.forcePower < cost ) {
+	if ( move == LS_NONE ) {
+		return NULL;
+	}
+	if ( predicted.forcePower < cost ) {
+		if ( localFeedback ) {
+			classicSelector.forceFlashTime = gameLocal.time + 1000;
+		}
 		return NULL;
 	}
 	const saberMoveName_t chosen = HiltSpecialMP( move, replacement );

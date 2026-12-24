@@ -402,14 +402,17 @@ public:
 
 	struct {
 		int spawnWeaponTime = 0;
-		int forceEndTime = 0;
-		int itemEndTime	   = 0;
-		int item		   = 0;
-		int lastAmmo	   = -1;
-		int ammoFlashTime  = 0;
-		int forceFlashTime = 0;
-		int endTime		 = 0;
-		int openTime	 = 0;
+		int	 forceEndTime		= 0;
+		int	 itemEndTime		= 0;
+		int	 item				= 0;
+		int	 lastAmmo			= -1;
+		int	 ammoFlashTime		= 0;
+		int	 forceFlashTime		= 0;
+		int	 forceNextFlashTime = 0;
+		int	 armorFlashTime		= 0;
+		bool armorLit			= false;
+		int	 endTime			= 0;
+		int	 openTime			= 0;
 	} classicSelector;
 	idUserInterface *		powerupHudCleared;	// openQ4: hud whose powerup slots are hidden with nothing owned since
 	idUserInterface *		mphud;				// hud overlay containing MP elements

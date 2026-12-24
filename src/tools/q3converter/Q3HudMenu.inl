@@ -61,7 +61,7 @@ static bool ExportHudMenu( assetSet_t &assets, bool academy, const char *list, c
 		definition += va( "\"mtr_hud%d\" \"%s\"\n", i, media[ i ].c_str( ) );
 	}
 	idStr			  sounds;
-	const char *const cues[] = { "hud_select", "hud_change" };
+	const char *const cues[] = { "hud_select", "hud_change", "noforce" };
 	for ( const char *cue : cues ) {
 		definition += va( "\"snd_%s\" \"jk3/%s\"\n", cue, cue );
 		sounds += va( "jk3/%s\n{\nglobal\nsound/jk3/%s.wav\n}\n", cue, cue );

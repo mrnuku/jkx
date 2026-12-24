@@ -91,6 +91,15 @@ jk2/classic/health_tic
 		colored
 	}
 }
+jk2/classic/armor_tic
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/armor_tic.tga
+		colored
+	}
+}
 jk2/classic/message_off
 {
 	{

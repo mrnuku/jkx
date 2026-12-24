@@ -42,9 +42,9 @@ constexpr saberMoveName_t KickForInputMP( int forward, int right, bool grounded,
 	return !melee && distance <= 128.0f && vertical < 0.0f ? static_cast<saberMoveName_t>( move ) : LS_NONE;
 }
 
-constexpr saberMoveName_t KataForInputMP( int style, int move, bool secondary, bool grounded, bool both, int forward,
-										  int right, int up, int power ) {
-	if ( secondary || !grounded || !both || forward || right || up > 0 || power < saberKataPowerMP ||
+constexpr saberMoveName_t KataGestureMP( int style, int move, bool secondary, bool grounded, bool both, int forward,
+										 int right, int up ) {
+	if ( secondary || !grounded || !both || forward || right || up > 0 ||
 		 ( move != LS_READY && ( move < LS_S_TL2BR || move > LS_S_T2B ) ) ) {
 		return LS_NONE;
 	}
@@ -66,11 +66,14 @@ constexpr saberMoveName_t KataForInputMP( int style, int move, bool secondary, b
 	}
 }
 
-constexpr saberMoveName_t ForwardSpecialMP( int style, bool secondary, bool grounded, bool crouched, bool specialJump,
-											float distance, float vertical, int power ) {
-	if ( power < saberAltAttackPowerFB ) {
-		return LS_NONE;
-	}
+constexpr saberMoveName_t KataForInputMP( int style, int move, bool secondary, bool grounded, bool both, int forward,
+										  int right, int up, int power ) {
+	return power < saberKataPowerMP ? LS_NONE
+									: KataGestureMP( style, move, secondary, grounded, both, forward, right, up );
+}
+
+constexpr saberMoveName_t ForwardGestureMP( int style, bool secondary, bool grounded, bool crouched, bool specialJump,
+											float distance, float vertical ) {
 	if ( !secondary && !specialJump && distance < 32.0f && vertical > 100.0f ) {
 		if ( style == 2 ) {
 			return LS_A_FLIP_SLASH;
@@ -88,6 +91,13 @@ constexpr saberMoveName_t ForwardSpecialMP( int style, bool secondary, bool grou
 		}
 	}
 	return LS_NONE;
+}
+
+constexpr saberMoveName_t ForwardSpecialMP( int style, bool secondary, bool grounded, bool crouched, bool specialJump,
+											float distance, float vertical, int power ) {
+	return power < saberAltAttackPowerFB
+			   ? LS_NONE
+			   : ForwardGestureMP( style, secondary, grounded, crouched, specialJump, distance, vertical );
 }
 
 constexpr bool BackflipMP( int style, int jumpRank, bool jump, bool recovering, float vertical, float distance ) {
