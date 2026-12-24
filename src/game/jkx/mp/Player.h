@@ -106,7 +106,10 @@ class jkxMultiplayerPlayer : public idPlayer {
 public:
 	bool BlockThrownSaber( const idVec3 &point );
 	bool UsingEmplaced( ) const;
+	void EmplacedSightMP( const renderView_t &view, idVec3 &start, idVec3 &direction ) const;
 	bool OperatingGun( ) const;
+	void EmplacedViewJK3MP( idAngles &angles ) const;
+	void ActionCameraJK3MP( renderView_t &view, float range );
 	bool CanBoardJK3MP( const jkxMount &mount ) const;
 	jkxMount *CurrentMountJK3MP( ) const;
 	void MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd );
@@ -612,6 +615,9 @@ private:
 	void LostEWeb( );
 	bool						  gunHidWeapon = false;
 	idEntityPtr<jkxArenaEmplaced> emplaced;
+	int							  actionCameraTime	 = -1;
+	int							  actionCameraLife	 = 0;
+	idVec3						  actionCameraOrigin = vec3_origin;
 	int							  emplacedTime = 0;
 	void EmplacedCommand( idPhysics_Player &physics, usercmd_t &cmd );
 	void LeaveEmplaced( );

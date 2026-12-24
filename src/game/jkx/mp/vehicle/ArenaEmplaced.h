@@ -30,6 +30,7 @@ public:
 	}
 	void Release( );
 	void Command( jkxMultiplayerPlayer &player, usercmd_t &cmd );
+	idAngles Aim( const idAngles &view ) const;
 
 private:
 	enum {
@@ -44,8 +45,6 @@ private:
 	void UpdateDamage( );
 	void UpdateAppearance( );
 	void Fire( jkxMultiplayerPlayer &player );
-	idAngles Aim( const idAngles &view ) const;
-
 	idEntityPtr<jkxMultiplayerPlayer> occupant;
 	int								  ownerLife	   = 0;
 	int								  ownerSpawnId = 0;

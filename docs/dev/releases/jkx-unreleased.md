@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Third-person cameras follow turns and obstacles more smoothly. Campaign saber attacks adjust framing, walkers change camera height with pitch, and both multiplayer gun sights respect the barrel limit.
+
 - Speaking characters nod during campaign dialogue. Reconverted movement media adds contact shadows and water wakes. Multiplayer clients ignore duplicate pain cues, and repeated Outcast jump events preserve the previous pose.
 
 - Attached models stop blending from the previous joint after a rebind. Campaign characters turn their legs and return their gaze more naturally. Academy multiplayer turrets now fire along the displayed pitch.

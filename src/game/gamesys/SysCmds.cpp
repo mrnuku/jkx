@@ -7240,6 +7240,16 @@ static void Cmd_SetForceMindTrick_f( const idCmdArgs &args ) {
 	gameLocal.Printf( "Mind Trick level: %d\n", player->spawnArgs.GetInt( "force_mindtrick_level" ) );
 }
 
+static void Cmd_LockDisable_f( const idCmdArgs &args ) {
+	if ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
+	// Raven's lock_disable releases player input only. Script cameras and weapon locks are independent.
+	if ( idPlayer *player = gameLocal.GetLocalPlayer( ) ) {
+		player->spawnArgs.SetBool( "script_player_locked", false );
+	}
+}
+
 static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL ) {
@@ -7499,6 +7509,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	for ( const char *command : datapadCommands ) {
 		cmdSystem->AddCommand( command, Cmd_DatapadSelection_f, CMD_FL_GAME, "cycle the active campaign datapad list" );
 	}
+	cmdSystem->AddCommand( "lock_disable", Cmd_LockDisable_f, CMD_FL_GAME, "release the campaign player input lock" );
 	cmdSystem->AddCommand( "forceNext", Cmd_ForceBinding_f, CMD_FL_GAME, "select the next unlocked JK2 Force power" );
 	cmdSystem->AddCommand( "forcePrev", Cmd_ForceBinding_f, CMD_FL_GAME,
 						   "select the previous unlocked JK2 Force power" );
