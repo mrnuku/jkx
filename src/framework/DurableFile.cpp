@@ -668,6 +668,78 @@ bool DurableRemoveExact(const std::string& path, std::string& error) {
     } catch (const std::bad_alloc&) { return Error(error,"Durable removal allocation failed"); }
 }
 
+DurableReadResult DurableStatusExact( const char *path ) {
+	using namespace durable_detail;
+	try {
+		std::string error;
+		Path		parsed;
+		Handle		parent;
+		bool		missing = false;
+		if ( !path || !ParsePath( path, parsed, error ) )
+			return DurableReadResult::Failed;
+#ifndef _WIN32
+		if ( !OpenParent( parsed, parent, error, &missing ) ) {
+			return missing ? DurableReadResult::Missing : DurableReadResult::Failed;
+		}
+#endif
+		if ( !InspectTarget( parsed, parent.value, missing, error ) )
+			return DurableReadResult::Failed;
+		return missing ? DurableReadResult::Missing : DurableReadResult::Present;
+	} catch ( const std::bad_alloc & ) {
+		return DurableReadResult::Failed;
+	}
+}
+
+bool DurableMoveExact( const char *from, const char *to, bool &moved ) {
+	moved = false;
+	try {
+		std::string error;
+		return from && to && DurableMoveExact( from, to, moved, error );
+	} catch ( const std::bad_alloc & ) {
+		return false;
+	}
+}
+
+bool DurableCreateExact( const char *path, const char *bytes, int length ) {
+	if ( !path || !bytes || length < 0 || std::size_t( length ) > DurableFileMaxBytes )
+		return false;
+	try {
+		std::string error;
+		return DurableCreateExact( path, std::string( bytes, length ), error ) == DurableCreateResult::Created;
+	} catch ( const std::bad_alloc & ) {
+		return false;
+	}
+}
+
+bool DurableReplaceExact( const char *path, const char *bytes, int length ) {
+	if ( !path || !bytes || length < 0 || std::size_t( length ) > DurableFileMaxBytes )
+		return false;
+	try {
+		std::string error;
+		return DurableReplaceExact( path, std::string( bytes, length ), error );
+	} catch ( const std::bad_alloc & ) {
+		return false;
+	}
+}
+
+bool DurableRemoveExact( const char *path ) {
+	try {
+		std::string error;
+		return path && DurableRemoveExact( path, error );
+	} catch ( const std::bad_alloc & ) {
+		return false;
+	}
+}
+
+bool DurableFileLease::TryAcquire( const char *path ) {
+	try {
+		std::string error;
+		return path && TryAcquire( path, error );
+	} catch ( const std::bad_alloc & ) {
+		return false;
+	}
+}
+
 struct DurableFileLease::Impl {
     durable_detail::Handle file;
 };

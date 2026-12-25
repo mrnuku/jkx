@@ -62,6 +62,14 @@ bool DurableMoveExact(const std::string& fromPath, const std::string& toPath,
 // Failure after the namespace operation may already have removed the target.
 bool DurableRemoveExact(const std::string& absolutePath, std::string& error);
 
+// Exact-path adapters for engine tools that use idStr. Missing and failed
+// probes must remain distinct when deciding whether publication is safe.
+DurableReadResult DurableStatusExact( const char *path );
+bool DurableMoveExact( const char *from, const char *to, bool &moved );
+bool DurableCreateExact( const char *path, const char *bytes, int length );
+bool DurableReplaceExact( const char *path, const char *bytes, int length );
+bool DurableRemoveExact( const char *path );
+
 // Cross-process, nonblocking exclusion for one trusted exact lock path. Keep the
 // fixed inert lock file permanently: unlinking it would let peers lock different
 // inodes. Windows uses an exclusive sharing handle; POSIX uses flock(LOCK_NB).
@@ -76,7 +84,8 @@ public:
     DurableFileLease(const DurableFileLease&) = delete;
     DurableFileLease& operator=(const DurableFileLease&) = delete;
     bool TryAcquire(const std::string& absolutePath, std::string& error);
-    void Release();
+	bool TryAcquire( const char *path );
+	void Release();
     bool IsHeld() const;
 private:
     struct Impl;
