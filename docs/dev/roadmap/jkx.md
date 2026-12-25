@@ -261,11 +261,12 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
-release preparation. The following stages describe planned functionality.
+release preparation. Q0 is complete for the two retail installations below.
+Q1 is next. Q1–Q9 describe planned functionality.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
-| Q0 | Inventory effective PK3 members and establish BSP export baselines. | Report source archive, normalized path, overrides, type, bytes, disposition and reason. Reconcile per-title totals and benchmark representative scenes. |
+| Q0 ✓ | Inventory effective PK3 members and establish BSP export baselines. | [Native reports](#pk3-inventory-baseline) reconcile both titles. [Scene benchmarks](#bsp-conversion-benchmark) cover Kejim Post and both Yavin maps. |
 | Q1 | Reduce the console entry point to validation and dispatch. Extract format owners with a per-run conversion context. | Preserve existing commands, diagnostics, namespaces, progress, cancellation and memory limits. Compare equivalent loose outputs before changing behavior. |
 | Q2 | Drive asset discovery from one ordered PK3 index per selected title. | Match patch precedence, including noncontiguous archives. Discover unreferenced assets. Detect case collisions, unsafe paths and duplicates. Exclude binaries and unrequested mods. |
 | Q3 | Plan typed jobs in three tiers and validate the playable map whitelist. | Trace each output to its source and handler. Prove two maps reuse one compatible asset. Reject missing references, dependency cycles and unsupported release map or mode requests. |
@@ -405,18 +406,35 @@ failures without recursively launching setup.
 
 #### PK3 inventory baseline
 
-Q0 inventory spot check on the local Steam installations, counting files
-by lowercased, slash-normalized path in ascending archive order.
+The native `jkxQ3Convert --title jk2 inventory "<retail base>"` command
+also accepts `jk3`. It writes `reports/<title>_inventory.tsv` in the
+writable game directory and refuses to replace an existing report. Each row
+records the source archive, central directory ordinal, normalized path,
+uncompressed bytes, type, planned disposition, reason and winning archive
+and ordinal. The report uses the current developer source order, including
+all PK3s in the specified directory. Use clean retail roots until Q2.
 
 | Title | Retail archive numbers | File entries | Unique paths | Superseded entries |
 |---|---|---:|---:|---:|
 | Outcast | 0, 1, 2, 5 | 14,378 | 14,271 | 107 |
 | Academy | 0, 1, 2, 3 | 22,789 | 22,761 | 28 |
 
-Academy's `assets3.pk3` replaces four BSPs. Use those cases to check that
-the map loader and the asset converter select the same winning entries.
-These counts describe the inputs only. Q0 still needs the native disposition
-report and Q2 needs precedence and collision tests.
+The native counts match the earlier independent Steam archive spot check.
+Academy's `assets3.pk3` replaces the CTF1, CTF2, CTF4 and CTF5 BSPs.
+Use those cases in Q2 to check that the map loader and the asset converter
+select the same winning entries.
+
+| Effective paths | Convert | Copy candidate | BSP awaiting whitelist | Excluded | Unsupported |
+|---|---:|---:|---:|---:|---:|
+| Outcast | 10,858 | 3,213 | 45 | 35 | 120 |
+| Academy | 16,632 | 5,889 | 57 | 41 | 142 |
+
+These are provisional plans from normalized names. Q3 must validate handlers
+and payloads before output, including image compatibility. Each game has
+79 unsupported force-feedback files. Outcast has 41 EAX environments and
+Academy has 58 plus five weather files. No unknown extensions remained
+in these inputs. The inventory reads archive directories without extracting
+or verifying member payloads.
 
 #### BSP conversion benchmark
 

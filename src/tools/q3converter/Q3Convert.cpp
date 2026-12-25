@@ -46,6 +46,7 @@
 #include "Q3RunnerRotation.h"
 #include "Q3Material.h"
 #include "Q3Assets.h"
+#include "Q3Inventory.h"
 #include "Q3Arena.h"
 #include "Q3Academy.h"
 #include "Q3TargetPrint.h"
@@ -136,7 +137,8 @@ static int CompareArchiveNames( const idStr *a, const idStr *b ) {
 	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
 }
 
-static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings_t &limits = bspSettings_t( ) ) {
+static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings_t &limits = bspSettings_t( ),
+						 idList<idStr> *archiveNames = NULL ) {
 	idList<idStr> files;
 	if ( Sys_ListFiles( base, ".pk3", files ) <= 0 || files.Num( ) > 32 ) {
 		common->Warning( "jkxQ3Convert: expected 1-32 source PK3 archives in %s", base );
@@ -156,8 +158,13 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 			return false;
 		}
 	}
+	if ( archiveNames != NULL ) {
+		archiveNames->Swap( files );
+	}
 	return true;
 }
+
+#include "Q3Inventory.inl"
 
 static void HashSourceBytes( const unsigned char *bytes, size_t length, char hash[ 65 ] ) {
 	unsigned char digest[ 32 ];
@@ -30500,6 +30507,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
 			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
 	if ( !validArgs ) {
+		common->Printf( "jkxQ3Convert --title jk2|jk3 inventory <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert [--title jk2|jk3] [--namespace jk2|jk3|jkx] model|collision|scene <OS BSP path> "
 						"<model index> "
 						"<output stem>\n" );
@@ -31083,6 +31091,12 @@ void Convert_f( const idCmdArgs &args ) {
 		const char *title = args.Argv( 2 );
 		if ( args.Argc( ) < 4 || ( idStr::Cmp( title, "jk2" ) != 0 && idStr::Cmp( title, "jk3" ) != 0 ) ) {
 			common->Warning( "jkxQ3Convert: expected --title jk2 or jk3 before the command" );
+			return;
+		}
+		if ( idStr::Cmp( args.Argv( 3 ), "inventory" ) == 0 ) {
+			if ( args.Argc( ) != 5 || !ExportInventory( title, args.Argv( 4 ) ) ) {
+				common->Warning( "jkxQ3Convert: inventory failed for %s", title );
+			}
 			return;
 		}
 		idCmdArgs rest;
