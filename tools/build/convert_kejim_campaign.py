@@ -682,7 +682,7 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
     # The native material writer selects the image owner. Only a loose
     # developer export owns the individual HUD copies. Levelshots are
     # fetched directly by name, independently of the material bank.
-    required = {f"textures/{title}/hud/levelshots/" + ("ffa_raven.jpg" if title == "jk2" else "ffa2.jpg"),
+    required = {f"textures/{title}/levelshots/" + ("ffa_raven.jpg" if title == "jk2" else "mp/ffa2.jpg"),
                 f"def/{title}mp_forcecfg.def"}
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
     announcer = "mothma" if title == "jk2" else "protocol"

@@ -41,6 +41,7 @@ struct conversionContext_t {
 	conversionContext_t *recipe		   = NULL;
 	sceneMedia_t		*media		   = NULL;
 	idDict				 installedSounds;
+	idDict				 installedImages;
 	idList<boundItem_t>	 items;
 	int					 itemUses	   = 0;
 	bool				 recipeAcademy = false;

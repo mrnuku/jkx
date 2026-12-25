@@ -146,7 +146,9 @@ def check_teams(batch, title, defs):
 
 def check_text(batch, title):
     """Check native atlas data and distinguish Siege bindings from server strings."""
-    shots = batch / f"textures/{title}/hud/levelshots"
+    shots = batch / f"textures/{title}/levelshots"
+    if title == "jk3":
+        shots = shots / "mp"
     expected = 19 if title == "jk2" else 23
     names = {path.stem for path in shots.glob("*.jpg")}
     if len(names) < expected or any(not re.fullmatch(r"[a-z0-9_-]+", name) for name in names):

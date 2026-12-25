@@ -216,7 +216,9 @@ public:
 	bool HasOutput( const char *path ) override {
 		// During export, a catalog requirement can be satisfied by a verified
 		// title pack. Only actual spool entries participate in publication.
-		if ( activeConversion && activeConversion->media && activeConversion->installedSounds.FindKey( path ) ) {
+		if ( activeConversion && activeConversion->media &&
+			 ( activeConversion->installedSounds.FindKey( path ) ||
+			   activeConversion->installedImages.FindKey( path ) ) ) {
 			return true;
 		}
 		const int i = Find( path );

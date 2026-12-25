@@ -7857,3 +7857,22 @@ movement and environmental effects also use their existing material
 names. Check the actual stage order, scroll expressions, blends,
 source bytes and owning PK4 separately. This changes asset ownership
 only. In-game rendering and the four gameplay scores remain independent.
+
+## Q6 arena preview paths
+
+The arena browser and retained pause screen use the retail levelshot
+directory under the title texture namespace. Academy keeps the multiplayer
+`mp/` component. Outcast uses the map stem directly. The local arena
+declaration still controls eligibility. Server addresses, rotation and
+fallback selection are unchanged.
+
+[RetainedPauseShot](../../src/framework/Session.cpp "idSessionLocal::RetainedPauseShot")
+and [ArenaLevelshots](../../src/tools/q3converter/Q3ArenaText.inl "ArenaLevelshots")
+agree on the path. ExportArenaText checks the source against installed
+media when building packs and writes the same path for standalone exports.
+PublishMultiplayerArena retains its prior selection policy after the
+output namespace move. No new gameplay outcome is credited.
+
+The combined Q6 pack run `20261225T231133.506903Z` verified identical
+bytes for 19 JK2MP and 23 JK3MP previews and restarted offline. Retained
+UI checks passed. Live mounted rendering remains a Q9 check.
