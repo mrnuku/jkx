@@ -279,7 +279,7 @@ Yavin Jaden lines use the active selection and retain their script owner, attenu
 
 ## Campaign program audit
 
-Run `tools/tests/jkx_campaign_audit.py --q4 <installation> --academy <base> --outcast <base>`. The native [IcarusAudit](../../src/tools/q3converter/Q3Convert.cpp "IcarusAudit") enumerates effective IBI files under scripts, including orphaned and actor-owned programs. The isolated profile's reports directory contains one TSV per title with instruction offsets, opcode, literal dependencies, text arguments and the first translation blocker per root. Each root uses the campaign sound resolver and recursive literal RUN linker. Results measure generic translation, excluding actor-specific entry adapters, runtime task execution, level reachability and asset staging.
+Run `tools/tests/jkx_campaign_audit.py --q4 <installation> --academy <base> --outcast <base>`. The native [IcarusAudit](../../src/tools/q3converter/Q3IcarusCommands.inl "IcarusAudit") enumerates effective IBI files under scripts, including orphaned and actor-owned programs. The isolated profile's reports directory contains one TSV per title with instruction offsets, opcode, literal dependencies, text arguments and the first translation blocker per root. Each root uses the campaign sound resolver and recursive literal RUN linker. Results measure generic translation, excluding actor-specific entry adapters, runtime task execution, level reachability and asset staging.
 
 December 15 baseline before extending objectives
 
@@ -310,7 +310,7 @@ The Kejim Post → Yavin1b → reload → Pit → Pit2 run rejected restoring th
 
 ### Campaign exit routes
 
-[AuditCampaignExits](../../src/tools/q3converter/Q3Convert.cpp "AuditCampaignExits") records map entity identities, transition names, targets, metadata and use scripts in the isolated reports directory. All 57 Academy and 45 Outcast BSPs opened. Their 33 and 25 exits include Yavin1b entity 403 to academy1, Yavin2 to +ingameGotoTier with story 1, all fifteen optional missions to +ingameMissionSelect with ++, and separate saber and equipment menus. The native writer preserves an explicit +menu destination and the tier_storyinfo, storyhead, weapon_menu, saber_menu and spawnflags arguments. The ordinary compiled path retains its namespace. The native map fixture exercised both output forms.
+[AuditCampaignExits](../../src/tools/q3converter/Q3IcarusCommands.inl "AuditCampaignExits") records map entity identities, transition names, targets, metadata and use scripts in the isolated reports directory. All 57 Academy and 45 Outcast BSPs opened. Their 33 and 25 exits include Yavin1b entity 403 to academy1, Yavin2 to +ingameGotoTier with story 1, all fifteen optional missions to +ingameMissionSelect with ++, and separate saber and equipment menus. The native writer preserves an explicit +menu destination and the tier_storyinfo, storyhead, weapon_menu, saber_menu and spawnflags arguments. The ordinary compiled path retains its namespace. The native map fixture exercised both output forms.
 
 Outcast target_level_change_use bit 2 suppresses mission information. Academy uses that bit for story sound and tracks tier completion. G_ChangeMap shares the death guard but dispatches + destinations to menus. Emitting a menu route does not establish execution or availability of its destination.
 

@@ -2269,7 +2269,7 @@ Declaration, data table or other file-level reference.
 | Line | Definition | Crosswalk |
 |---:|---|---|
 | — | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp "PrepareCampaignRunners") | [M142](#m142) · Retained · asset conversion |
-| — | [`ExportSkeletal`](../../src/tools/q3converter/Q3Convert.cpp "ExportSkeletal") | — |
+| — | [`ExportSkeletal`](../../src/tools/q3converter/Q3SkeletalExport.inl "ExportSkeletal") | — |
 | — | [`AppendDismemberProbabilities`](../../src/tools/q3converter/Q3Convert.cpp "AppendDismemberProbabilities") | — |
 | — | [`ReadTrooperRank`](../../src/tools/q3converter/Q3Convert.cpp "ReadTrooperRank") | — |
 | — | [`ExportJK2ForceAudio`](../../src/tools/q3converter/Q3Convert.cpp "ExportJK2ForceAudio") | — |
@@ -5115,7 +5115,7 @@ Release 465A14FF5D87 matched the staged DLL. The sweep fixture and five muted Vu
 
 ## S9 Preview attachment inputs
 
-Raven d71d53e8 and OpenJK UI_SaberAttachToChar use *r_hand and *l_hand for Academy menu hilts. Existing hit markers export the third point only. [ExportSightAttachment](../../src/tools/q3converter/Q3Convert.cpp "ExportSightAttachment") now also preserves the weighted triangle for each ordinary hand in both Academy modes. Cap sockets are separate. [AcademyBladeTag](../../src/tools/q3converter/Q3Convert.cpp "AcademyBladeTag") marks a successful legacy *flash fallback so UI_SaberDrawBlade can distinguish it from *blade1. Original missing-tag handling remains unchanged. Outcast keeps its fixed hilt and marker contract.
+Raven d71d53e8 and OpenJK UI_SaberAttachToChar use *r_hand and *l_hand for Academy menu hilts. Existing hit markers export the third point only. [ExportSightAttachment](../../src/tools/q3converter/Q3SkeletalExport.inl "ExportSightAttachment") now also preserves the weighted triangle for each ordinary hand in both Academy modes. Cap sockets are separate. [AcademyBladeTag](../../src/tools/q3converter/Q3Convert.cpp "AcademyBladeTag") marks a successful legacy *flash fallback so UI_SaberDrawBlade can distinguish it from *blade1. Original missing-tag handling remains unchanged. Outcast keeps its fixed hilt and marker contract.
 
 This completes converter inputs only. The presentation owner needs the independent menu actor, both hilt animators, legal profile selection and beam submission to the preview world. Check the different campaign and arena axes, legacy adjustments, noBlade filtering, category changes and cancel without equipment mutation. The Moves tab remains deferred until the demonstrations and their instructions and audio are ready. Neither preview earns implementation credit.
 
