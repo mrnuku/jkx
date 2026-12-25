@@ -1002,6 +1002,12 @@ volume and Post scene change independently of the Academy packs.
 The Release build and native RBSP fixtures passed. Recheck the regenerated
 packs in gameplay before closing the finding.
 
+Both installed Yavin maps requested four missing punch sounds. Include
+the native Academy melee export in each recipe and require its four
+samples, sound shader, effect, material and texture before publication.
+The packaging fixture checks both recipes. Verify sound resolution again
+with the regenerated Academy volume.
+
 #### Q7 packed and loose compilation
 
 Run `tools/tests/jkx_scene_compile.py --q4 <root> --profile <retained>`
