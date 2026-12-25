@@ -814,6 +814,9 @@ static void TestArenaInfantry( ) {
 { classname NPC_Droid_R2D2 spawnflags 1 origin "1664 0 24" }
 { classname NPC_Droid_R5D2 spawnflags 0 origin "1728 0 24" }
 { classname NPC_Droid_Gonk origin "1792 0 24" }
+{ classname NPC_Droid_Probe NPC_type gonk origin "1856 0 24" }
+{ classname NPC_spawner NPC_type remote_sp origin "1920 0 24" }
+{ classname NPC_Droid_Remote origin "1984 0 24" }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
@@ -827,6 +830,13 @@ static void TestArenaInfantry( ) {
 		Check( sp.role && ArenaDroidMatches( sp.role, droids[ i - 26 ] ), "campaign droid alias" );
 		Check( mp.role && ArenaDroidMatches( mp.role, droids[ i - 26 ] ), "arena droid alias" );
 	}
+	const arenaNPC_t probe	= ArenaNPCRole( entities, 30 );
+	const arenaNPC_t remote = ArenaNPCRole( entities, 31 );
+	Check( probe.role && ArenaDroidMatches( probe.role, "probe" ), "arena probe overrides NPC_type" );
+	Check( remote.role && ArenaDroidMatches( remote.role, "remote_sp" ), "explicit practice remote" );
+	const arenaNPC_t seeker = ArenaNPCRole( entities, 32 );
+	Check( !seeker.role || !ArenaDroidMatches( seeker.role, "remote_sp" ),
+		   "retail remote alias belongs to seeker behavior" );
 	const char *const roles[] = { "gran",	 "granshooter", "granboxer", "rodian",
 								  "rodian2", "granboxer",	"rodian",	 "gran2" };
 	for ( int i = 0; i < int( sizeof( roles ) / sizeof( roles[ 0 ] ) ); ++i ) {

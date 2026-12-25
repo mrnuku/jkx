@@ -152,3 +152,57 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 	return WriteAsset( "materials/jk3/small_droids.mtr", materials.c_str( ), materials.Length( ) ) &&
 		   WriteAsset( "sound/jk3_small_droids.sndshd", sounds.c_str( ), sounds.Length( ) );
 }
+
+// Outcast keeps the practice droid in npcs.cfg as remote. Its lower
+// model is distinct from Academy's multipart remote_sp profile.
+static void ExportOutcastRemote( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idDict		  profile;
+	idStr		  materials;
+	idStr		  model;
+	idStr		  fields;
+	idList<idStr> owned;
+	uint64_t	  work	   = bspSettings_t( ).maximumReferences;
+	uint64_t	  budget   = 16u * 1024u * 1024u;
+	const bool	  read	   = ReadOutcastNPCProfile( assets, "remote", profile );
+	const int	  width	   = profile.GetInt( "width" );
+	const int	  height   = profile.GetInt( "height" );
+	const idStr	  stem	   = idStr( outputNamespace.assets ) + "/remote";
+	const idStr	  material = "materials/" + stem + ".mtr";
+	const idStr	  def	   = "def/" + idStr( outputNamespace.assets ) + "_remote.def";
+	bool		  ok =
+		read && !idStr::Icmp( profile.GetString( "legsmodel" ), "remote" ) &&
+		!idStr::Icmp( profile.GetString( "class" ), "remote" ) && width > 0 && width <= 1024 && height > 0 &&
+		height <= 2048 && SmallDroidModel( assets, "remote", "remote", materials, model, stem, &budget, &owned ) &&
+		PublishSceneMedia( material, materials.c_str( ), materials.Length( ), budget, owned ) &&
+		ArenaFlightMedia( assets, outputNamespace.Assets( "sound" ) + "remote", true, fields, work, budget, owned );
+	assets.Close( );
+	if ( ok ) {
+		idStr decl = "entityDef remote {\n\"spawnclass\" \"jkxRemote\"\n\"title\" \"jk2\"\n\"npc_type\" "
+					 "\"remote\"\n\"npc_class\" \"remote\"\n";
+		decl += "\"model\" \"" + model + "\"\n";
+		decl += va( "\"mins\" \"-%d -%d -24\"\n\"maxs\" \"%d %d %d\"\n\"eye_height\" \"%d\"\n\"chest_height\" \"%d\"\n",
+					width, width, width, width, height - 24, height - 28, height / 2 - 24 );
+		decl += "\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"use_aas\" \"aas48\"\n\"weapon_attack\" "
+				"\"bot_laser\"\n\"flying\" \"1\"\n";
+		decl += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"fly_speed\" \"%d\"\n\"turn_rate\" \"%d\"\n",
+					profile.GetInt( "health", "100" ), !profile.FindKey( "health" ), profile.GetInt( "runSpeed" ),
+					profile.GetInt( "yawSpeed" ) );
+		decl += "\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n\"fly_bob_strength\" \"0\"\n";
+		decl += "\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_remote_death\" "
+				"\"effects/jk2/small_explode\"\n\"fx_probe_muzzle\" \"effects/jk2/bryar_flash.fx\"\n";
+		NPCProfileFields( profile, decl, false );
+		decl += fields + "}\n";
+		if ( PublishGeneratedFile( def, decl.c_str( ), decl.Length( ) ) ) {
+			common->Printf( "jkxQ3Convert: exported Outcast practice remote\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "jkxQ3Convert: Outcast practice remote export failed" );
+}

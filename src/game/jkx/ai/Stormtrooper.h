@@ -36,6 +36,7 @@ public:
 
 
 protected:
+	void OnDeath( ) override;
 	bool UsesDefaultSleep( ) const override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 	bool CheckForEnemy( bool useFov, bool force = false ) override;

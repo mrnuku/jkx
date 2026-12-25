@@ -3,7 +3,7 @@
 #include "../../Projectile.h"
 #include "ImperialProbe.h"
 #include "Motor.inl"
-#include "ProbeFlight.h"
+#include "ProbeCombat.h"
 #include "DroidDeath.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
@@ -157,7 +157,7 @@ void jkxImperialProbe::SetFlightClip( const char *clip ) {
 	}
 }
 
-static bool LaunchDroidBoltSP( idActor &owner, const char *projectile, const idVec3 &muzzle, const idVec3 &direction ) {
+static bool LaunchDroidBolt( idActor &owner, const char *projectile, const idVec3 &muzzle, const idVec3 &direction ) {
 	const idDict *definition = gameLocal.FindEntityDefDict( projectile, false );
 	idEntity	 *entity	 = NULL;
 	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
@@ -173,43 +173,51 @@ static bool LaunchDroidBoltSP( idActor &owner, const char *projectile, const idV
 	return true;
 }
 
-bool jkxImperialProbe::FireBlaster( idActor &target, int skill ) {
-	idVec3				muzzle;
-	idMat3				axis;
-	const jointHandle_t joint = GetAnimator( )->GetJointHandle( spawnArgs.GetString( "probe_muzzle_joint" ) );
-	if ( joint == INVALID_JOINT || !GetJointWorldTransform( joint, gameLocal.time, muzzle, axis ) ) {
-		return false;
+bool jkx::ProbeFire( idActor &actor, idActor &target, int skill, bool remote ) {
+	// Both ranged routines spend the timer before attempting the muzzle lookup.
+	idDict	 &args = actor.spawnArgs;
+	const int draw = jk2::RandomInteger( gameLocal.random, ProbeDelayCount( skill, remote ) );
+	args.SetInt( "attackDelay", gameLocal.time + ProbeDelay( skill, remote, draw ) );
+
+	idVec3		muzzle;
+	idVec3		aim;
+	const char *projectile;
+	if ( remote ) {
+		muzzle	   = actor.GetPhysics( )->GetOrigin( );
+		aim		   = jk2::ActorHeadSpot( target );
+		projectile = args.GetString( "def_remote_bolt" );
+	} else {
+		idMat3				axis;
+		const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( args.GetString( "probe_muzzle_joint" ) );
+		if ( joint == INVALID_JOINT || !actor.GetJointWorldTransform( joint, gameLocal.time, muzzle, axis ) ) {
+			return false;
+		}
+		muzzle += args.GetVector( "probe_muzzle_offset" ) * axis;
+		aim = target.GetChestPosition( );
+		aim.x += jk2::RandomInteger( gameLocal.random, 11 );
+		aim.y += jk2::RandomInteger( gameLocal.random, 11 );
+		projectile = skill > 1 ? args.GetString( "def_probe_bolt_hard", "probe_bolt_hard" )
+							   : args.GetString( "def_probe_bolt", "probe_bolt" );
 	}
-	muzzle += spawnArgs.GetVector( "probe_muzzle_offset" ) * axis;
-	idVec3 aim = target.GetChestPosition( );
-	aim.x += gameLocal.random.RandomInt( 11 );
-	aim.y += gameLocal.random.RandomInt( 11 );
 	idVec3 direction = aim - muzzle;
-	if ( direction.Normalize( ) == 0.0f ) {
+	if ( !direction.Normalize( ) || !LaunchDroidBolt( actor, projectile, muzzle, direction ) ) {
 		return false;
 	}
-	const char *projectile = skill == 2 ? spawnArgs.GetString( "def_probe_bolt_hard", "probe_bolt_hard" )
-										: spawnArgs.GetString( "def_probe_bolt", "probe_bolt" );
-	if ( !LaunchDroidBoltSP( *this, projectile, muzzle, direction ) ) {
-		return false;
+	const idVec3 flash = remote ? direction : idVec3( 0, 0, 1 );
+	gameLocal.PlayEffect( args, "fx_probe_muzzle", muzzle, flash.ToMat3( ), false, vec3_origin,
+						  gameLocal.isMultiplayer );
+	if ( !remote ) {
+		// Remote_Fire precaches its sound but never plays it.
+		actor.StartSound( "snd_probe_fire", gameLocal.isMultiplayer ? SND_CHANNEL_ANY : SND_CHANNEL_WEAPON, 0,
+						  gameLocal.isMultiplayer, NULL );
 	}
-	gameLocal.PlayEffect( spawnArgs, "fx_probe_muzzle", muzzle, idVec3( 0, 0, 1 ).ToMat3( ) );
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "PROBE_SHOT actor=%s skill=%d target=%s time=%d\n", GetName( ), skill, target.GetName( ),
-						  gameLocal.time );
-	}
-	StartSound( "snd_probe_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
 	return true;
 }
 
 using jkx::DroidFlightOrderSP;
-using jkx::StrafeDroidSP;
 
 bool jkx::DroidFlightOrderSP( const idDict &args ) {
-	const char *order = args.GetString( "behavior", "bs_default" );
-	return !idStr::Icmp( order, "bs_default" ) || !idStr::Icmp( order, "bs_patrol" ) ||
-		   !idStr::Icmp( order, "bs_stand_guard" ) || !idStr::Icmp( order, "bs_stand_and_shoot" ) ||
-		   !idStr::Icmp( order, "bs_hunt_and_kill" );
+	return IsProbeOrder( args.GetString( "behavior" ) );
 }
 
 bool jkxImperialProbe::UsesProbeBehavior( ) const {
@@ -231,8 +239,8 @@ void jkxImperialProbe::Chatter( bool engaged ) {
 
 // Remote, Sentry, Interrogator and Probe strafe decisions test a point, not the flight
 // hull. The ensuing native physics step handles actual collisions.
-float jkx::StrafeDroidSP( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral,
-						  float lift ) {
+float jkx::StrafeDroid( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral,
+						float lift ) {
 	const idVec3 side	= left * ( gameLocal.random.RandomInt( 2 ) ? 1.0f : -1.0f );
 	const idVec3 origin = actor.GetPhysics( )->GetOrigin( );
 	trace_t		 clearance;
@@ -245,12 +253,20 @@ float jkx::StrafeDroidSP( idActor &actor, const idVec3 &left, idVec3 &velocity, 
 	return clearance.fraction;
 }
 
+float jkx::ProbeStrafe( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, bool remote ) {
+	const float fraction = StrafeDroid( actor, left, velocity, deadline );
+	if ( remote && ProbeCanStrafe( fraction ) ) {
+		actor.StartSound( "snd_remote_hiss", SND_CHANNEL_ANY, 0, gameLocal.isMultiplayer, NULL );
+	}
+	return fraction;
+}
+
 void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, int skill ) {
 	const idVec3 origin = physicsObj.GetOrigin( );
 	// Raven's ImperialProbe_Hunt spends this turn on the strafe attempt, even if
 	// the side trace fails. With no sight, follow the navigator instead.
-	if ( visible && gameLocal.time > spawnArgs.GetInt( "probe_strafe_at" ) ) {
-		const float fraction = StrafeDroidSP( *this, viewAxis[ 1 ], velocity, "probe_strafe_at" );
+	if ( jkx::AirborneStrafe( visible, gameLocal.time, spawnArgs.GetInt( "probe_strafe_at" ) ) ) {
+		const float fraction = jkx::ProbeStrafe( *this, viewAxis[ 1 ], velocity, "probe_strafe_at", false );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "PROBE_STRAFE actor=%s clearance=%.3f\n", GetName( ), fraction );
 		}
@@ -388,28 +404,26 @@ void jkxImperialProbe::ThinkNPC( ) {
 			Drift( );
 			return;
 		}
-		target			   = GetEnemy( );
-		const bool visible = TargetVisibleSP( *static_cast<idActor *>( target ), false );
-		const bool chase   = !spawnArgs.GetBool( "no_enemy_chase" );
-		const int  skill   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-		if ( jkx::ProbeMayShoot( visible, chase ) ||
-			 spawnArgs.GetInt( "probe_route_enemy" ) != gameLocal.GetSpawnId( target ) ||
+		target							 = GetEnemy( );
+		const bool				 visible = TargetVisibleSP( *static_cast<idActor *>( target ), false );
+		const bool				 chase	 = !spawnArgs.GetBool( "no_enemy_chase" );
+		const int				 skill	 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		const jkx::probeRanged_t ranged =
+			jkx::ProbeRanged( visible, chase, jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ), false );
+		if ( ranged.face || spawnArgs.GetInt( "probe_route_enemy" ) != gameLocal.GetSpawnId( target ) ||
 			 !jkx::ProbeAdvances(
 				 ( target->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).ToVec2( ).LengthSqr( ) ) ) {
 			ClearPursuit( );
 		}
-		if ( jkx::ProbeMayShoot( visible, chase ) ) {
+		if ( ranged.face ) {
 			TurnToward( target->GetPhysics( )->GetOrigin( ) );
-			if ( !spawnArgs.GetBool( "no_ranged_fire" ) &&
-				 jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) ) {
-				const int minimum = jkx::ProbeDelayMinimum( skill );
-				const int maximum = jkx::ProbeDelayMaximum( skill );
-				spawnArgs.SetInt( "attackDelay",
-								  gameLocal.time + minimum + gameLocal.random.RandomInt( maximum - minimum + 1 ) );
-				FireBlaster( *static_cast<idActor *>( target ), skill );
-			}
 		}
-		if ( chase ) {
+		if ( ranged.fire && !spawnArgs.GetBool( "no_ranged_fire" ) &&
+			 jkx::ProbeFire( *this, *static_cast<idActor *>( target ), skill, false ) && DebugActions( ) ) {
+			gameLocal.Printf( "PROBE_SHOT actor=%s skill=%d target=%s time=%d\n", GetName( ), skill, target->GetName( ),
+							  gameLocal.time );
+		}
+		if ( ranged.hunt ) {
 			Hunt( *static_cast<idActor *>( target ), visible, velocity, skill );
 		}
 		physicsObj.SetLinearVelocity( velocity );

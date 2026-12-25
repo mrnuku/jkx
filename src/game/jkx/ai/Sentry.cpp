@@ -128,7 +128,7 @@ void jkxSentry::Hunt( idActor &target, bool visible ) {
 	if ( !spawnArgs.GetBool( "no_enemy_chase" ) ) {
 		idVec3 forward = target.GetPhysics( )->GetOrigin( ) - origin;
 		if ( visible && gameLocal.time > spawnArgs.GetInt( "sentry_strafe_at" ) ) {
-			jkx::StrafeDroidSP( *this, viewAxis[ 1 ], velocity, "sentry_strafe_at" );
+			jkx::StrafeDroid( *this, viewAxis[ 1 ], velocity, "sentry_strafe_at" );
 		} else if ( !visible && AcademyBehavior( ) ) {
 			MoveToEntity( &target, 12 );
 			return;

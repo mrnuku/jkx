@@ -1,7 +1,20 @@
 #pragma once
 
-// Outcast and Academy single-player AI_ImperialProbe.cpp, Raven Software and OpenJK contributors.
+#include "NPCLoadout.h"
+
+// AI_ImperialProbe.cpp and NPC_AI_ImperialProbe.c, Raven Software and OpenJK contributors.
 namespace jkx {
+// NPC_BehaviorSet_ImperialProbe delegates every other order to the default set.
+constexpr bool IsProbeOrder( const char *behavior ) {
+	return !*behavior || NPCNameMatch( behavior, "bs_default" ) || NPCNameMatch( behavior, "bs_stand_guard" ) ||
+		   NPCNameMatch( behavior, "bs_stand_and_shoot" ) || NPCNameMatch( behavior, "bs_patrol" ) ||
+		   NPCNameMatch( behavior, "bs_hunt_and_kill" );
+}
+
+constexpr bool AirborneStrafe( bool visible, int now, int standTime ) {
+	return visible && standTime < now;
+}
+
 // NPC_Begin only scales health supplied by the NPC profile. A nonzero
 // authored health override wins even when below the normal difficulty floor.
 constexpr int ProbeHealth( int profile, int authored, int skill ) {
@@ -24,7 +37,11 @@ constexpr float ProbeGoalDecay( float velocity, float difference ) {
 	return reduced > -2 && reduced < 2 ? 0 : reduced;
 }
 
-constexpr float RemoteHeightSP( float velocity, float difference, bool combat ) {
+constexpr float RemoteIdealSquared( float draw ) {
+	return 80 * 80 + 80 * 80 * draw;
+}
+
+constexpr float RemoteHeight( float velocity, float difference, bool combat ) {
 	const float limit = combat ? 2 : 24;
 	if ( difference >= -limit && difference <= limit ) {
 		return velocity;
@@ -34,8 +51,8 @@ constexpr float RemoteHeightSP( float velocity, float difference, bool combat ) 
 }
 
 // Remote_Hunt returns early for a visible target inside the advance
-// threshold. The reverse impulse only survives on Outcast's unseen route.
-constexpr int RemoteThrustSP( float horizontalSquared, float idealSquared, bool visible, int skill ) {
+// threshold. Outcast and the Academy server retain the reverse impulse on an unseen route.
+constexpr int RemoteThrust( float horizontalSquared, float idealSquared, bool visible, int skill ) {
 	const int distance = int( horizontalSquared );
 	if ( visible && distance <= idealSquared * 1.25f ) {
 		return 0;
@@ -77,7 +94,20 @@ constexpr bool ProbeMayShoot( bool visible, bool chase ) {
 	return visible || !chase;
 }
 
-// Both releases calculated these bounds but always rolled 500..3000.
+struct probeRanged_t {
+	bool face;
+	bool fire;
+	bool hunt;
+};
+
+// An unseen target still receives a shot when pursuit is forbidden. Only the probe
+// forces a turn toward the target. The remote spins independently of its shot.
+constexpr probeRanged_t ProbeRanged( bool visible, bool chase, bool delayDone, bool remote ) {
+	const bool ranged = ProbeMayShoot( visible, chase );
+	return { ranged && !remote, ranged && delayDone, chase };
+}
+
+// The releases calculated these bounds but always rolled 500..3000.
 // Keep OpenJK's correction so the calculated skill intervals take effect.
 constexpr int ProbeDelayMinimum( int skill ) {
 	return skill == 1 ? 300 : 500;
@@ -85,5 +115,14 @@ constexpr int ProbeDelayMinimum( int skill ) {
 
 constexpr int ProbeDelayMaximum( int skill ) {
 	return skill == 0 ? 3000 : skill == 1 ? 1500 : 2000;
+}
+
+constexpr int ProbeDelay( int skill, bool remote, int draw ) {
+	// Remote_Ranged always uses 500..3000.
+	return ( remote ? 500 : ProbeDelayMinimum( skill ) ) + draw;
+}
+
+constexpr int ProbeDelayCount( int skill, bool remote ) {
+	return ( remote ? 3000 : ProbeDelayMaximum( skill ) ) - ProbeDelay( skill, remote, 0 ) + 1;
 }
 }

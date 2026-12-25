@@ -3758,8 +3758,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	}
 	if ( arenaNPC && damage > 0 &&
 		 ( !idStr::Icmp( damageDefName, "demp2_damage" ) || !idStr::Icmp( damageDefName, "demp2_pulse_damage" ) ) &&
-		 jkx::IsMarkJK3MP( *static_cast<jkxNPC *>( this ) ) ) {
-		// Codemp amplifies ion damage after armor. Neither Mark uses
+		 ( jkx::IsMarkJK3MP( *static_cast<jkxNPC *>( this ) ) ||
+		   !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "probe" ) ) ) {
+		// Codemp amplifies ion damage after armor. Neither the probe nor the Marks use
 		// the campaign-only saber ceiling here.
 		damage = jkx::MarkDamage( damage, !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" ), true, false );
 	}

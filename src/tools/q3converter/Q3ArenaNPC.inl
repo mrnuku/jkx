@@ -135,7 +135,8 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	const bool	mutant	 = model == "mutant_rancor";
 	const bool	beast	 = sand || mutant || model == "rancor" || model == "wampa";
 	const bool	astromech = model == "r5d2" || model == "r2d2";
-	const bool	humanoid  = !beast && !astromech && model != "gonk" && model != "protocol" && model != "howler";
+	const bool	humanoid =
+		!beast && !astromech && model != "probe" && model != "gonk" && model != "protocol" && model != "howler";
 	const idStr rig		 = humanoid ? "_humanoid" : mutant ? "rancor" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
@@ -261,6 +262,12 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	}
 	const int modelStart = decl.Length( );
 	decl += "model " + name + "_model {\nmesh " + path + ".md5mesh\n";
+	if ( model == "probe" ) {
+		if ( !DroidMuzzles( assets, mesh, gla, 1, fields ) || !*clips.GetString( "BOTH_RUN1" ) ) {
+			return false;
+		}
+		decl += va( "anim BOTH_RUN1 \"%s\"\n", clips.GetString( "BOTH_RUN1" ) );
+	}
 	if ( astromech ) {
 		const char *const turns[] = { "BOTH_TURN_LEFT1", "BOTH_TURN_RIGHT1", "BOTH_RUN1", "BOTH_STAND2" };
 		for ( const char *turn : turns ) {
@@ -374,10 +381,11 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	const char *const aliases[][ 2 ] = {
 		{ "idle", "BOTH_STAND1" }, { "walk", "BOTH_WALK1" }, { "run", "BOTH_RUN1" }, { "death", "BOTH_DEATH1" } };
 	for ( const char *const( &alias )[ 2 ] : aliases ) {
-		const char *animation = clips.GetString( alias[ 1 ] );
+		const char *animation =
+			clips.GetString( model == "probe" && !idStr::Cmp( alias[ 0 ], "walk" ) ? "BOTH_RUN1" : alias[ 1 ] );
 		if ( !*animation ) {
 			if ( ( sand && !idStr::Cmp( alias[ 0 ], "run" ) ) ||
-				 ( ( astromech || model == "gonk" ) && !idStr::Cmp( alias[ 0 ], "death" ) ) ) {
+				 ( ( astromech || model == "gonk" || model == "probe" ) && !idStr::Cmp( alias[ 0 ], "death" ) ) ) {
 				continue;
 			}
 			return false;
@@ -473,6 +481,39 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	return true;
 }
 
+static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, bool remote, idStr &fields, uint64_t &work,
+							  uint64_t &output, idList<idStr> &owned ) {
+	static const struct {
+		const char *key;
+		const char *sample;
+	} cues[] = { { "remote_hiss", "hiss.wav" }, { "probe_hover", "probedroidloop.wav" },
+				 { "probe_fire", "fire.mp3" },	{ "droid_death", "death1.mp3" },
+				 { "anger", "anger1.wav" },		{ "talk1", "probetalk1.mp3" },
+				 { "talk2", "probetalk2.mp3" }, { "talk3", "probetalk3.mp3" } };
+
+	idStr shaders;
+	for ( int i = remote ? 0 : 1; i < ( remote ? 1 : int( sizeof( cues ) / sizeof( cues[ 0 ] ) ) ); ++i ) {
+		const idStr member =
+			idStr( remote ? "sound/chars/remote/misc/" : "sound/chars/probe/misc/" ) + cues[ i ].sample;
+		const idStr		 shader = root + "_" + cues[ i ].key;
+		const idStr		 path	= shader + ".wav";
+		assetReference_t sample;
+		if ( !assets.Find( member, sample ) ||
+			 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+			common->Warning( "jkxQ3Convert: flying droid cue failed: %s", member.c_str( ) );
+			return false;
+		}
+		owned.Append( path );
+		shaders += shader + "\n{\n";
+		if ( !idStr::Cmp( cues[ i ].key, "probe_hover" ) ) {
+			shaders += "looping\n";
+		}
+		shaders += path + "\n}\n";
+		fields += va( "\"snd_%s\" \"%s\"\n", cues[ i ].key, shader.c_str( ) );
+	}
+	return PublishSceneMedia( ActorSoundBank( root ), shaders.c_str( ), shaders.Length( ), output, owned );
+}
+
 static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *skin, idStr &materials, idStr &path,
 							 const idStr &stem, uint64_t *budget, idList<idStr> *owned );
 
@@ -481,15 +522,19 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 							idList<arenaMedia_t> *cache = NULL ) {
 	idDict profile;
 	const bool mouse = !campaign && !idStr::Icmp( role, "mouse" );
-	if ( mouse ) {
+	const bool remote = !campaign && !idStr::Icmp( role, "remote_sp" );
+	if ( mouse || remote ) {
 		if ( !ReadSmallDroidProfile( assets, role, profile ) || idStr::Icmp( profile.GetString( "legsmodel" ), role ) ||
-			 idStr::Icmp( profile.GetString( "class" ), "class_mouse" ) ) {
+			 idStr::Icmp( profile.GetString( "class" ), remote ? "class_remote" : "class_mouse" ) ) {
 			return false;
 		}
+		// WP_BOT_LASER is not an arena inventory slot. These NPCs fire directly.
+		profile.Delete( "weapon" );
+		profile.Delete( "npc_weapons_list" );
 	} else if ( !ReadArenaNPCProfile( assets, role, profile, campaign ) ) {
 		return false;
 	}
-	const idStr model = profile.GetString( mouse ? "legsmodel" : "playerModel" );
+	const idStr model = profile.GetString( mouse || remote ? "legsmodel" : "playerModel" );
 	const idStr skin  = profile.GetString( "customSkin", "default" );
 	const idStr name  = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const bool	boba  = model == "boba_fett";
@@ -519,16 +564,19 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	if ( !media ) {
 		local.key = key;
-		if ( mouse ) {
+		if ( mouse || remote ) {
 			idStr		materials;
-			const idStr stem = idStr( outputNamespace.assets ) + "/" + scene + "_npc_mouse";
-			if ( !SmallDroidModel( assets, role, role, materials, local.model, stem, &output, &owned ) ||
+			const idStr stem = idStr( outputNamespace.assets ) + "/" + scene + "_npc_" + role;
+			if ( !SmallDroidModel( assets, role, remote ? "remote" : role, materials, local.model, stem, &output,
+								   &owned ) ||
 				 !PublishSceneMedia( "materials/" + stem + ".mtr", materials.c_str( ), materials.Length( ), output,
 									 owned ) ) {
 				return false;
 			}
-			local.fields = "\"team\" \"2\"\n\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
-						   "\"can_pickup_weapons\" \"0\"\n\"weapon_none\" \"1\"\n\"use_aas\" \"aas32\"\n";
+			if ( mouse ) {
+				local.fields = "\"team\" \"2\"\n\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
+							   "\"can_pickup_weapons\" \"0\"\n\"weapon_none\" \"1\"\n\"use_aas\" \"aas32\"\n";
+			}
 		} else if ( !ExportArenaMedia( base, scene, role, assets, decl, work, output, owned, campaign, profile,
 									   local ) ) {
 			return false;
@@ -539,6 +587,20 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		media = &local;
 	}
 	idStr fields = media->fields;
+	const bool airborne = remote || model == "probe";
+	if ( airborne ) {
+		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_npc_" + role;
+		if ( !ArenaFlightMedia( assets, root, remote, fields, work, output, owned ) ) {
+			return false;
+		}
+		fields += "\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"weapon_none\" \"1\"\n\"can_pickup_weapons\" \"0\"\n";
+		fields += "\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n\"fly_bob_strength\" \"0\"\n";
+		fields += va( "\"fly_speed\" \"%d\"\n", profile.GetInt( "runSpeed" ) );
+		fields += "\"fx_probe_muzzle\" \"effects/jk2/bryar_flash.fx\"\n";
+		fields += remote ? "\"use_aas\" \"aas48\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
+						   "\"effects/jk2/small_explode\"\n"
+						 : "\"use_aas\" \"aas_probe\"\n\"fx_droid_death\" \"effects/jk2/probe_explosion\"\n";
+	}
 	if ( !campaign && !idStr::Icmp( profile.GetString( "weapon" ), "WP_MELEE" ) ) {
 		for ( int i = 1; i <= 4; ++i ) {
 			fields += va( "\"snd_kick%d\" \"jkx/jk2/melee/punch%d\"\n", i, i );
@@ -597,8 +659,10 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	decl += fields;
 	decl += "\"model\" \"" + media->model + "\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";
-	decl += va( "\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", width, width, width, width, height );
-	decl += va( "\"eye_height\" \"%d\"\n\"npc_profile_health\" \"%d\"\n\"health\" \"%d\"\n", height - 4,
+	const int bottom = airborne ? -24 : 0;
+	decl +=
+		va( "\"mins\" \"-%d -%d %d\"\n\"maxs\" \"%d %d %d\"\n", width, width, bottom, width, width, height + bottom );
+	decl += va( "\"eye_height\" \"%d\"\n\"npc_profile_health\" \"%d\"\n\"health\" \"%d\"\n", height + bottom - 4,
 				profile.GetInt( "health" ), profile.GetInt( "health", "100" ) );
 	if ( kind == "rancor" || kind == "wampa" ) {
 		decl += va( "\"mass\" \"%d\"\n", kind == "rancor" ? 1000 : 300 );

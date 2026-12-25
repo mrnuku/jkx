@@ -76,6 +76,7 @@ PHASES = {
         ("jk2-gonk", "def/gonk_model.def"),
         ("jk2-mark-media", "def/mark_droids.def"),
         ("jk2-mine-media", "def/minemonster.def"),
+        ("jk2-remote-media", "def/jk2_remote.def"),
         ("jk2-probe-media", "def/probe_model.def"),
         ("jk2-probe-debris", "models/jk2/probe_droid_smleg.lwo"),
         ("jk2-interrogator-media", "def/interrogator_model.def"),
