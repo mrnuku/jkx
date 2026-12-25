@@ -73,9 +73,11 @@ def run(q4):
         "testMission call v10hull", "waitMsec 300", f"saveGame {label}", "wait 15",
         f"loadGame {label}", "waitMsec 150", "testMission call v10hull", "wait 3",
         "damage wreck 950 damage_impact", "wait 3", "testMission call v10hull", "waitMsec 5800",
-        "testMission call v10pose", "wait 3", "openq4_testInput 760 jump",
+        # With both campaign friction terms the previous 760 ms lift could
+        # finish below the X-wing's 300-unit landing probe.
+        "testMission call v10pose", "wait 3", "openq4_testInput 1200 jump",
         "waitMsec 430", "testMission call v10pose", "waitMsec 290", "testMission call v10pose",
-        "waitMsec 240", "testMission call v10pose", "wait 4", "quit",
+        "waitMsec 240", "testMission call v10pose", "waitMsec 400", "testMission call v10pose", "wait 4", "quit",
     ]
     flags = []
     for key, value in (("in_mouse", 0), ("in_joystick", 0), ("s_noSound", 1), ("win_noActivate", 1),
