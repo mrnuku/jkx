@@ -509,6 +509,12 @@ def combined_outcast(base, q4, logs, pit, benchmark):
         (logs / "outcast-members.json").write_text(json.dumps(members, indent=2, sort_keys=True), encoding="utf-8")
         if not required or not required <= members.keys():
             raise ValueError(f"Missing Outcast requirements: {sorted(required - members.keys())}")
+        pickup = "models/jk2/weapons2/blaster_r/blaster_w.lwo"
+        if pickup not in members or {"models/jk2/e11_pickup.lwo", "models/jk2/kejim_post_rack_1.lwo"} & members.keys():
+            raise ValueError("Loose campaign must own one retail-relative E-11 pickup")
+        with ZipFile(root / "maps_jk2_kejim_post.pk4") as archive:
+            if pickup.encode() not in archive.read("def/jk2_kejim_post_rack.def"):
+                raise ValueError("Kejim rack does not bind the player pickup")
         check_pit_variant(root, logs, q4)
         with ZipFile(root / "assets_jk23.pk4") as archive:
             check_outcast_voices(archive, members)

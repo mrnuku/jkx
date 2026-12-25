@@ -44,21 +44,9 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 		const idStr		   stem	 = idStr( scene ) + va( "_rack_%d", index );
 		idStr			   model;
 		if ( RackWeapon( item ) ) {
-			model = outputNamespace.Assets( "models" ) + stem + ".lwo";
-			// A suspended weapon has no animated owner. Export the rigid default
-			// skeleton in its bind pose just as for the original E-11 pickup.
-			const int first = owned.Num( );
-			ExportSkeletal( base, entry.member, "*default", stem, NULL, NULL, "-", 0.0f, false, &owned, NULL, NULL,
-							NULL, 1, true );
-			if ( owned.Num( ) == first || owned[ owned.Num( ) - 1 ] != model ) {
+			model = StaticModelPath( entry.member, idVec3( 1, 1, 1 ) );
+			if ( !BindWeaponPickup( base, assets, entry.member, work, output, owned ) ) {
 				return false;
-			}
-			for ( int file = first; file < owned.Num( ); ++file ) {
-				const int bytes = fileSystem->ReadFile( owned[ file ], NULL );
-				if ( bytes < 0 || uint64_t( bytes ) > output ) {
-					return false;
-				}
-				output -= uint64_t( bytes );
 			}
 		} else {
 			mapScriptRunner_t pose = { };

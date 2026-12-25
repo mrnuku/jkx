@@ -38,7 +38,7 @@ materials/jk2/target_beam.mtr models/jk2/base_bridge_crate.lwo models/jk2/base_s
 models/jk2/bryar_view.md5mesh models/jk2/bryar_view_fire.md5anim models/jk2/bryar_view_idle.md5anim
 models/jk2/bryar_view_putaway.md5anim models/jk2/bryar_view_raise.md5anim models/jk2/bryar_world.md5mesh
 models/jk2/items/battery.lwo models/jk2/cinematic2_imperial.md5mesh models/jk2/cinematic2_kyle.md5mesh
-models/jk2/cinematic_jan.md5mesh models/jk2/cinematic_kyle.md5mesh models/jk2/e11_pickup.lwo
+models/jk2/cinematic_jan.md5mesh models/jk2/cinematic_kyle.md5mesh models/jk2/weapons2/blaster_r/blaster_w.lwo
 models/jk2/items/a_pwr_converter.lwo models/jk2/items/a_shield_converter.lwo models/jk2/jan.md5mesh
 models/jk2/jan_booth_console.md5anim models/jk2/jan_booth_talk1.md5anim models/jk2/jan_booth_talk4.md5anim
 models/jk2/jan_both_headnod.md5anim models/jk2/jan_crouch_idle.md5anim models/jk2/jan_crouch_walk.md5anim

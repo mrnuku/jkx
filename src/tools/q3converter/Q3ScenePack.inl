@@ -420,6 +420,15 @@ static bool ExportItemModels( const char *base, assetSet_t &assets, sceneStore_t
 	bound.SetNum( items.Num( ) );
 	for ( int i = 0; i < items.Num( ); ++i ) {
 		bound[ i ].member			   = items[ i ];
+		if ( WeaponPickup( items[ i ] ) ) {
+			idStrList owned;
+			if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
+				 !BindWeaponPickup( base, assets, items[ i ], work, output, owned ) ) {
+				common->Warning( "jkxQ3Convert: could not bind weapon pickup %s", items[ i ].c_str( ) );
+				return false;
+			}
+			continue;
+		}
 		const placedMd3Export_t placed = { pose, assets, 0, work, output, bound[ i ].extents };
 		if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
 			 !ExportStaticMd3( base, items[ i ], NULL, NULL, NULL, &placed, true ) ) {
@@ -441,7 +450,7 @@ static bool StageItemModels( publication_t &transaction, productIndex_t &index, 
 		}
 	}
 	if ( !StageOutputs( transaction, index, store, paths, idStr( "assets_" ) + title + "1.pk4", title, "items",
-						HandlerVersion( "md3" ) ) ) {
+						HandlerVersion( "md3" ) + HandlerVersion( "ghoul_mesh" ) ) ) {
 		return false;
 	}
 	for ( int i = 0; i < paths.Num( ); ++i ) {
@@ -537,7 +546,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 9;
+	const int	campaignVersion = 10;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

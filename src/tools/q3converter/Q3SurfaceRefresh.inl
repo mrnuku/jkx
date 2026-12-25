@@ -266,7 +266,7 @@ static bool HasPlayerBryarSceneBundle( );
 
 static bool HasPlayerE11SceneBundle( ) {
 	static const char *const required[] = { "def/e11_player.def", "def/e11_view.def", "def/e11_effects.def",
-											"models/jk2/e11_pickup.lwo" };
+											"models/jk2/weapons2/blaster_r/blaster_w.lwo" };
 	for ( const char *path : required ) {
 		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
 			common->Warning( "jkxQ3Convert: run jk2-player-e11 before enabling E-11 acquisition; missing '%s'", path );
@@ -297,6 +297,14 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL,
 							 bool sourcePath = false, int *modelFrames = NULL, float frameScale = 1.0f );
 
+// World pickups use the built-in skeleton. Equipped weapons still need their
+// animated meshes and attachment tags.
+static bool WeaponPickup( const char *member ) {
+	return !idStr::Icmp( member, "models/weapons2/blaster_r/blaster_w.glm" ) ||
+		   !idStr::Icmp( member, "models/weapons2/heavy_repeater/heavy_repeater_w.glm" ) ||
+		   !idStr::Icmp( member, "models/weapons2/merr_sonn/merr_sonn_w.glm" );
+}
+
 static bool ItemModel( const char *member ) {
 	// The DEMP2 sphere gets a dedicated shell material, not the MD3's original surface.
 	return !idStr::Icmpn( member, "models/items/", 13 ) && idStr::CheckExtension( member, ".md3" ) &&
@@ -305,8 +313,9 @@ static bool ItemModel( const char *member ) {
 
 // Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
 static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
-	idStr path = outputNamespace.academy || ItemModel( member ) ? outputNamespace.Assets( "models" ) + ( member + 7 )
-																: idStr( member );
+	idStr path = outputNamespace.academy || ItemModel( member ) || WeaponPickup( member )
+					 ? outputNamespace.Assets( "models" ) + ( member + 7 )
+					 : idStr( member );
 	path.StripFileExtension( );
 	if ( scale != idVec3( 1, 1, 1 ) ) {
 		if ( scale.x == scale.y && scale.x == scale.z ) {
