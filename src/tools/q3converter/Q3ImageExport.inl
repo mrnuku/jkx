@@ -18,7 +18,7 @@ static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &refere
 	imageDecodeDiagnostic_t diagnostic;
 	const int				length	= int( strlen( reference.name ) );
 	bool					decoded = false;
-	if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".jpg" ) == 0 ) {
+	if ( idStr::CheckExtension( reference.name, ".jpg" ) || idStr::CheckExtension( reference.name, ".jpeg" ) ) {
 		decoded = R_DecodeJpegMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
 	} else if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".tga" ) == 0 ) {
 		decoded = R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );

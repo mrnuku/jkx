@@ -24,8 +24,39 @@ class sourcePlan_t {
 		return sharedImages.GetString( path, idStr( title ) + "/" + path );
 	}
 
+	// Copy candidates bypass the format exporter. Verify their actual
+	// encoding here before allowing a consumer to depend on them.
+	bool CheckPayload( const assetReference_t &ref, const inventoryPlan_t &plan, idList<byte> &bytes ) {
+		const bspSettings_t &limits = ConversionContext( ).limits;
+		uint64_t			 work	= limits.maximumReferences;
+		if ( !strcmp( plan.type, "image" ) ) {
+			materialSettings_t settings;
+			settings.limits = limits;
+			idList<byte> pixels;
+			int			 width	   = 0;
+			int			 height	   = 0;
+			uint64_t	 peak	   = 0;
+			uint64_t	 imageWork = 1024ull * 1024 * 1024;
+			return assets.MemoryBytes( ) < limits.memoryLimit &&
+				   ReadSourcePixels( assets, ref, limits.memoryLimit - assets.MemoryBytes( ), bytes, pixels, width,
+									 height, work, peak, imageWork, settings ) &&
+				   width > 0 && height > 0;
+		}
+		// Read one winner at a time through the archive CRC check. The
+		// converter for a transform job must still validate its own format.
+		if ( !assets.Read( ref, bytes ) || !bytes.Num( ) ) {
+			return false;
+		}
+		if ( !strcmp( plan.disposition, "copy" ) ) {
+			roqInfo_t info;
+			return !strcmp( plan.reason, "roq" ) && InspectRoq( bytes, info, work );
+		}
+		return true;
+	}
+
 	bool Discover( ) {
 		const bspSettings_t &limits = ConversionContext( ).limits;
+		int					 rejected = 0;
 		for ( int i = 0; i < assets.Count( ); ++i ) {
 			const archiveView_t *archive = assets.Archive( i );
 			for ( int j = 0; j < archive->Count( ); ++j ) {
@@ -48,16 +79,20 @@ class sourcePlan_t {
 				if ( strcmp( plan.disposition, "copy" ) && strcmp( plan.disposition, "convert" ) ) {
 					continue;
 				}
+				idList<byte> bytes;
+				if ( !CheckPayload( winner, plan, bytes ) ) {
+					common->Warning( "jkxQ3Convert: invalid %s payload %s", plan.reason, entry->name );
+					if ( ++rejected >= 32 ) {
+						return false;
+					}
+					continue;
+				}
 				const bool image = !strcmp( plan.type, "image" );
 				// Only unmodified base images can share by source identity.
 				// Keep shader decisions, derived masks and model bindings local.
 				const sharedAsset_t *candidate = image ? SharedEntry( entry->name ) : NULL;
 				if ( candidate && !strcmp( candidate->kind, "image" ) ) {
-					idList<byte> bytes;
 					idStr		 shared;
-					if ( !assets.Read( winner, bytes ) ) {
-						return false;
-					}
 					if ( SharedSource( entry->name, bytes, "image", shared ) ) {
 						sharedImages.Set( entry->name, shared );
 					}
@@ -74,7 +109,7 @@ class sourcePlan_t {
 				}
 			}
 		}
-		return true;
+		return rejected == 0;
 	}
 
 	bool Material( const char *scene, const char *name, int index, sceneAlphaProof_t proof,
