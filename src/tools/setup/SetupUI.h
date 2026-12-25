@@ -16,7 +16,8 @@ enum Error {
 	NO_JEDI,
 	BAD_OUTCAST,
 	BAD_ACADEMY,
-	SAVE_FAILED
+	SAVE_FAILED,
+	INSTALL_FAILED
 };
 
 const char *SetupError( Error error );
@@ -25,6 +26,7 @@ bool LocateSource( idStr &folder, bool academy );
 bool ShowSetup( Settings &settings, const char *error = nullptr );
 int ChooseMap( const idStrList &names );
 bool BeginProgress( const char *map, bool baking, int materials = 0 );
+bool BeginInstallProgress( const char *title );
 bool Progress( int step, int total, const char *item = nullptr );
 void EndProgress( );
 bool AskBake( const char *map );
