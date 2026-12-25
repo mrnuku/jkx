@@ -7893,3 +7893,33 @@ original directional tick suffixes. The native exporter binds another
 winner if its bytes differ. Packed retail comparison verified all 67
 image payloads. This is source and asset evidence only. In-game
 presentation remains a mounted Q9 check.
+
+## Q6 Outcast datapad art
+
+The Outcast campaign and arena selector retain the same open, closed,
+inventory, Force and weapon decisions. DrawClassicSelector now uses the
+four retail prong image names. DrawInventorySP resolves the Outcast
+item bank by the same inventory slot as before. Academy retains its own
+Classic selection. The campaign-only Outcast datapad inventory passes
+the single-stage item image to the retained picture, which consumes an
+image instead of a shader name. This also fixes the seeker and sentry
+entries that previously supplied material names. The Force page still
+uses the learned ranks and original order, with Outcast selecting
+retail glyphs and Academy calling ForceIconJK3.
+
+ExportClassicDatapad retains the language and command contract from
+`1fc71ce47`. Its native art export preserves the original 8 MiB read
+limit. The frame is 4,194,348 bytes. The general HUD limit stays at
+4 MiB. The three strips resolve the winning background and static
+images while retaining all five stages, including the two slow passes
+alternating at 3 Hz. Both retained UI variants reference the nine
+retail frame, cursor, arrow and prong inputs directly.
+
+Related dependency reviews covered the H14 menu cues in `66d6dbe20`
+and `6927e9b7f`, and the arena text change in `25fdea1dc`. Academy
+still binds three global HUD sounds after the Outcast menu branch.
+Both arena text paths try PaintArenaTextMP before falling back to native
+glyphs. No selector timing, grant, text layout or sharing credit changes.
+The loose Classic asset checks cover both title layouts, the seven
+inventory bindings, retained pictures and strip animations. Mounted
+gameplay remains a Q9 check.

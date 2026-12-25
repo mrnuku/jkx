@@ -1,10 +1,10 @@
-static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,
-							const char *folder = "classic/" ) {
+static bool ExportHudImageBounded( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,
+								   const char *folder, uint64_t byteLimit ) {
 	idStr leaf;
 	source.ExtractFileName( leaf );
 	assetReference_t ref;
 	idList<byte>	 bytes;
-	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, byteLimit ) ) {
 		common->Warning( "jkxQ3Convert: missing arena HUD art %s", source.c_str( ) );
 		return false;
 	}
@@ -31,6 +31,11 @@ static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &s
 		owned.Append( path );
 	}
 	return true;
+}
+
+static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,
+							const char *folder = "classic/" ) {
+	return ExportHudImageBounded( assets, owned, source, path, folder, 4u * 1024u * 1024u );
 }
 
 // effects.shader and mp.shader. Keep the two electric scroll patterns

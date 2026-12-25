@@ -99,6 +99,21 @@ def check_interface_images(files, owners, title):
         f"materials/{title}/portraits.mtr": [f"{title}/models/players/bespin_cop/icon_blue.jpg"],
     }
     if title == "jk2":
+        if any(name.startswith("textures/jk2/datapad/") for name in owners):
+            raise ValueError("Redundant datapad image")
+        for folder, stems in (
+            ("menus", "cursor1 dp_arrow_l dp_arrow_lon dp_arrow_r dp_arrow_ron"),
+            ("hud", "datapad2 prong_off prong_on_w prong_on_i prong_on_f"),
+            ("hud", "f_icon_heal f_icon_speed f_icon_push f_icon_pull f_icon_telepathy f_icon_grip f_icon_l1 "
+                    "f_icon_levitation f_icon_saber_attack f_icon_saber_defend f_icon_saber_throw"),
+        ):
+            for stem in stems.split():
+                if owners.get(f"textures/jk2/gfx/{folder}/{stem}.tga") != "assets_jk20.pk4":
+                    raise ValueError(f"Missing Outcast datapad image {stem}")
+        examples["materials/jk2/datapad.mtr"] = [
+            f"jkx/gfx/hud/{name}" for name in ("background.tga", "background_i.tga", "background_f.tga",
+                                              "static_gold.jpg", "static_green.jpg", "static4.jpg")
+        ]
         examples["materials/jk2/classic_icons.mtr"] = [
             "jkx/gfx/2d/battery.tga", "jkx/gfx/2d/numbers/t_zero.tga",
             "jkx/gfx/hud/message_on.tga", "jkx/gfx/hud/i_icon_sentrygun.tga",

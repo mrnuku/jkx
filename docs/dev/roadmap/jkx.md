@@ -1268,10 +1268,20 @@ samples match the packs. Retain unowned legacy files in developer
 installs. Classic checks passed for both layouts, 769 localized keys
 in 15 languages and 88 Academy rectangles including the AT-ST.
 
-Audit the remaining 362 image copies with matching retail bytes
-(266 Outcast, 96 Academy). Change the consuming code or material
+The [Outcast datapad](../jkx-presentation-source-inventory.md#q6-outcast-datapad-art)
+uses direct retail paths, existing inventory materials and three
+native selection strips. Combined installation and offline reuse passed
+in `20261225T233951.165891Z`. The 17 packs total 7,637,180,863 bytes.
+All 32 former copies match their new image sources. Only the generated
+strip material was added. Other member CRCs and strip stage settings
+match the Classic HUD pass. The 8 MiB datapad bound admits the original
+4,194,348-byte frame without increasing the other HUD read limits.
+
+Audit the remaining 330 image copies with matching retail bytes
+(234 Outcast, 96 Academy). Change the consuming code or material
 to use the winning retail path. Do not add path aliases to recipes.
-Start with the Outcast datapad in `content/jkx/materials/classic_hud.mtr`.
+Start with the 111 chunk, runner and emplacement images identified
+through `PanelImage` and `EmplacedImage`. Verify every material consumer.
 Keep genuine derivatives, custom namespaces and standalone
 exports. Repeated generated reflection faces and Kejim light ramps
 require separate ownership checks. Mounted rendering remains part
