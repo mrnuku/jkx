@@ -2380,9 +2380,9 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 				out.Text( stage.video ? "videoMap loop \"" : "map \"" );
 			}
 			if ( stage.tintMask ) {
-				const char *base	  = resolvedImages[ imageOffset ];
+				const char *base = settings.tintLayerSource ? settings.tintLayerSource : resolvedImages[ imageOffset ];
 				const char *extension = strrchr( base, '.' );
-				if ( !extension || idStr::Icmp( extension, ".png" ) ) {
+				if ( !extension || idStr::Icmp( extension, ".png" ) || !archiveView_t::Normalize( base, checked ) ) {
 					return false;
 				}
 				out.Bytes( base, extension - base );
@@ -2440,9 +2440,10 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 				if ( stage.tintMask ) {
 					// The source alpha selects fixed RGB, not transparency. Fade
 					// both layers but attenuate the background only once.
-					const char *base	  = resolvedImages[ image ];
+					const char *base = settings.tintLayerSource ? settings.tintLayerSource : resolvedImages[ image ];
 					const char *extension = strrchr( base, '.' );
-					if ( !extension || idStr::Icmp( extension, ".png" ) ) {
+					if ( !extension || idStr::Icmp( extension, ".png" ) ||
+						 !archiveView_t::Normalize( base, checked ) ) {
 						return false;
 					}
 					out.Bytes( base, extension - base );

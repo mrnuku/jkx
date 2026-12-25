@@ -213,8 +213,33 @@ def check_motion_audio(archive, members, title):
             raise ValueError(f"Unresolved or non-retail sample in {path}")
 
 
+def binding_record(key, data):
+    """Fingerprint the ordered stage syntax separately from referenced image paths."""
+    if key.endswith(".mtr"):
+        parts = re.split(rb'"(textures/[^"\n]+\.(?:png|jpg|tga))"', data)
+        return dict(syntax=hashlib.sha256(b"\0".join(parts[::2])).hexdigest(),
+                    images=[part.decode("ascii") for part in parts[1::2]])
+    if key.endswith(".sky.json"):
+        sky = json.loads(data)
+        # Allocator high-water marks depend on how many outputs the scene owns.
+        del sky["peakWorkingBytes"]
+        return dict(sky=sky)
+    return dict(paths=data.decode("ascii").splitlines())
+
+
+def record_binding(archive, key, records):
+    if key.endswith((".mtr", ".sky.json", ".files")):
+        data = archive.read(key)
+        records[key] = dict(sha256=hashlib.sha256(data).hexdigest(), binding=binding_record(key, data))
+
+
+def save_bindings(logs, stem, records):
+    (logs / f"{stem}.bindings.json").write_text(json.dumps(records, sort_keys=True), encoding="utf-8")
+
+
 def export(name, base, q4, logs):
     title, stem = name.split("/")
+    bindings = {}
     with products(title, stem, ["pack-recipe", name, str(base)], q4, logs) as (root, elapsed):
         pack = root / f"maps_{title}_{stem}.pk4"
         digest = sha256_file(pack)
@@ -224,6 +249,7 @@ def export(name, base, q4, logs):
             members = {}
             for entry in archive.infolist():
                 key = entry.filename
+                record_binding(archive, key, bindings)
                 if key != key.lower() or key in members or key.startswith(("jobs/", "q3campaign/")):
                     raise ValueError(f"Unexpected recipe member {key}")
                 with archive.open(entry) as stream:
@@ -250,6 +276,7 @@ def export(name, base, q4, logs):
                     raise ValueError(f"No procedural foliage for {name}")
             elif "models/jk2/outcast_swamptrooper.md5mesh" not in members:
                 raise ValueError("Missing swamptrooper mesh")
+        save_bindings(logs, stem, bindings)
         (logs / f"{stem}.json").write_text(json.dumps(members, indent=2), encoding="utf-8")
         print(name, len(members), pack.stat().st_size, digest, f"{elapsed:.3f}s", flush=True)
         return members
@@ -489,6 +516,7 @@ def combined_outcast(base, q4, logs, pit, benchmark):
     required = {key.lower() for key in re.findall(r'^    require "([^"]+)"', post + jkx_catalog.recipes()["jk2/pit"], re.M)
                 if not key.endswith((".proc", ".aas32", ".cm"))}
     members = {}
+    bindings = {}
     with products("jk2", "outcast", ["pack-campaign", str(base)], q4, logs) as (root, elapsed):
         stats, _ = campaign_index(root, packs, "1")
         for pack in packs:
@@ -496,6 +524,7 @@ def combined_outcast(base, q4, logs, pit, benchmark):
                 stats[pack]["members"] = len(archive.infolist())
                 for entry in archive.infolist():
                     key = entry.filename
+                    record_binding(archive, key, bindings)
                     if (entry.is_dir() or key != key.lower() or key in members or key.endswith(".pending")
                             or (not entry.file_size and key in required)
                             or key.startswith(("jobs/", "q3campaign/"))):
@@ -506,6 +535,7 @@ def combined_outcast(base, q4, logs, pit, benchmark):
                             raise ValueError(f"Wrong map owner {pack}/{key}")
                     with archive.open(entry) as stream:
                         members[key] = hashlib.file_digest(stream, "sha256").hexdigest()
+        save_bindings(logs, "outcast-members", bindings)
         (logs / "outcast-members.json").write_text(json.dumps(members, indent=2, sort_keys=True), encoding="utf-8")
         if not required or not required <= members.keys():
             raise ValueError(f"Missing Outcast requirements: {sorted(required - members.keys())}")

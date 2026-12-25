@@ -3246,3 +3246,20 @@ Blocked_Mover, Q3_Lerp2Pos and moveAndRotateCallback use the existing Q4 paramet
 - `mission.mover-interpolation` Campaign and Academy arena translation use authored blockage damage once. Settle combined facing before navigation and leave rotation-only movement silent. Native binary endpoint events retain target ownership. Standalone start and end wrappers have no active script producers. Check keys, pickups, occupied brushes and simultaneous deadlines.
 
 Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.
+
+### Q6 material stage bindings
+
+`mission.model-playback.sp.w8clock0` keeps the source stage and frame
+order, entity frame gates and the parm11 shader clock. The converter
+now resolves the image for each slot through the installed title's
+winning source member and SHA-256. A changed extension comes from the
+actual archive lookup. Neither a matching basename nor equal pixels
+from a different member select the path. Explicit custom namespaces,
+mods and standalone exports retain independent output.
+
+The original editor image can come from the media volume while the
+two generated clothing layers retain the surface name from
+`da4806078`. Mounted glow, reflection cube generation, video inspection
+and sky output remain separate. The rechecked SP and MP portal camera
+consumers retain their previous frame and view ownership. No script
+operation, gameplay variant, save layout or network field changed.

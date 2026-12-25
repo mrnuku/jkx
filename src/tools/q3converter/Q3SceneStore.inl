@@ -216,7 +216,7 @@ public:
 	bool HasOutput( const char *path ) override {
 		// During export, a catalog requirement can be satisfied by a verified
 		// title pack. Only actual spool entries participate in publication.
-		if ( activeConversion && activeConversion->audio && activeConversion->installedSounds.FindKey( path ) ) {
+		if ( activeConversion && activeConversion->media && activeConversion->installedSounds.FindKey( path ) ) {
 			return true;
 		}
 		const int i = Find( path );
@@ -321,7 +321,11 @@ public:
 			return true;
 		}
 		if ( i < 0 || entries[ i ].length < 0 ) {
+#ifdef JKX_SETUP
+			return ReadInstalledImage( path, file );
+#else
 			return false;
+#endif
 		}
 		file = new reader_t( *this, entries[ i ] );
 		return true;

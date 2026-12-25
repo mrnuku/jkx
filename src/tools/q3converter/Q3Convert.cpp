@@ -320,6 +320,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			outputs.Append( paths[ i ] );
 		}
 	}
+	idStr	   tintLayerSource;
 	const bool layers = customizable && plan.stages.Num( ) && plan.stages[ 0 ].tintMask;
 	if ( plan.stages.Num( ) ) {
 		plan.stages[ 0 ].tintMask = layers;
@@ -328,6 +329,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		if ( images.Num( ) != 1 || images[ 0 ].builtin || !idStr::CheckExtension( paths[ 0 ], ".png" ) ) {
 			return false;
 		}
+		tintLayerSource			 = paths[ 0 ];
+		settings.tintLayerSource = tintLayerSource.c_str( );
 		idStr base = paths[ 0 ];
 		base.StripFileExtension( );
 		outputs.Append( base + "_tint.png" );
@@ -441,6 +444,12 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 				break;
 			}
 		}
+#ifdef JKX_SETUP
+		if ( !materialVideo && InstalledImage( images[ i ].name, bytes, paths[ i ] ) ) {
+			outputs.RemoveIndex( created );
+			continue;
+		}
+#endif
 		// Generated passes and videos have different processing contracts.
 		idStr shared;
 		if ( !layers && !materialVideo && SharedSource( images[ i ].name, bytes, "image", shared ) ) {

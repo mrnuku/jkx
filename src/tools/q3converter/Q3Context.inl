@@ -27,7 +27,7 @@ struct outputNamespace_t {
 // saves the caller's binding and installs its own defaults before dispatch.
 static outputNamespace_t outputNamespace;
 
-struct sceneAudio_t;
+struct sceneMedia_t;
 
 struct boundItem_t {
 	idStr member;
@@ -39,7 +39,7 @@ struct conversionContext_t {
 	bspSettings_t	   limits;
 	sourceIndex_t	   index;
 	conversionContext_t *recipe		   = NULL;
-	sceneAudio_t		*audio		   = NULL;
+	sceneMedia_t		*media		   = NULL;
 	idDict				 installedSounds;
 	idList<boundItem_t>	 items;
 	int					 itemUses	   = 0;
@@ -56,6 +56,11 @@ struct conversionContext_t {
 // Console commands run synchronously on the main thread. Each invocation
 // owns its context, including when another command is already active.
 static conversionContext_t *activeConversion = NULL;
+
+#ifdef JKX_SETUP
+static bool InstalledImage( const char *source, const idList<byte> &bytes, idStr &path );
+static bool ReadInstalledImage( const char *path, idFile *&file );
+#endif
 
 static bool ReuseSceneAudio( const idList<byte> &input, idFile &file, uint64_t limit, bool mp3, bool &found );
 
