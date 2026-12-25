@@ -17,6 +17,9 @@ enum class specialistMP_t {
 	Mark,
 	Remote,
 	Probe,
+	Seeker,
+	Sentry,
+	Interrogator,
 	Disabled
 };
 
@@ -30,7 +33,7 @@ constexpr int BehaviorIntervalJK3MP( specialistMP_t role, int skill, int rank ) 
 // precedes the team switch, but comes after the large monsters and Fett.
 constexpr bool PreMarchClassJK3MP( specialistMP_t role ) {
 	return role == specialistMP_t::Rancor || role == specialistMP_t::Wampa || role == specialistMP_t::Fett ||
-		   role == specialistMP_t::Remote;
+		   role == specialistMP_t::Remote || role == specialistMP_t::Seeker;
 }
 
 constexpr specialistMP_t SpecialistJK3MP( specialistMP_t role, weapon_t weapon, bool forcedMarch, bool enemyTeam,

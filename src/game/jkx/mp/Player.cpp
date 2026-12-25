@@ -6992,9 +6992,8 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 			return;
 		}
 		if ( gameLocal.isServer && seeker && !SeekerActive( ) && !spectating && health > 0 && !IsInVehicle( ) &&
-			 jkxSeekerDrone::Deploy( *this ) ) {
-			seeker	   = false;
-			droneUntil = gameLocal.time + jkx::seekerLifetimeMP;
+			 jkxSeekerDrone::Deploy( *this, droneUntil ) ) {
+			seeker = false;
 			ItemCueMP( "seeker" );
 			if ( d_predictionLog.GetBool( ) ) {
 				gameLocal.Printf( "JKX_SEEKER_USE slot=%d time=%d\n", entityNumber, gameLocal.time );

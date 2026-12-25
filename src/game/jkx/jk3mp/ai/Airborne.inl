@@ -223,14 +223,16 @@ void jkxNPC::AirborneBehaviorJK3MP( bool remote ) {
 
 bool jkxNPC::AirborneMoveJK3MP( ) {
 	const char *kind = spawnArgs.GetString( "npc_class" );
-	if ( ( idStr::Icmp( kind, "remote" ) && idStr::Icmp( kind, "probe" ) ) || gameLocal.isClient || health <= 0 ||
-		 IsHidden( ) || aifl.scripted || !CanMove( ) || legsAnim.Disabled( ) ||
+	if ( ( idStr::Icmp( kind, "remote" ) && idStr::Icmp( kind, "probe" ) && idStr::Icmp( kind, "seeker" ) &&
+		   !IsType( jkxSentry::Type ) && !IsType( jkxInterrogator::Type ) ) ||
+		 gameLocal.isClient || health <= 0 || IsHidden( ) || aifl.scripted || !CanMove( ) || legsAnim.Disabled( ) ||
 		 move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
 		return false;
 	}
 	const jkx::specialistMP_t role	 = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 	const bool				  remote = role == jkx::specialistMP_t::Remote;
-	if ( !remote &&
+	if ( !remote && role != jkx::specialistMP_t::Sentry && role != jkx::specialistMP_t::Interrogator &&
+		 role != jkx::specialistMP_t::Seeker &&
 		 ( role != jkx::specialistMP_t::Probe || !jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) ) ) {
 		return false;
 	}
@@ -270,7 +272,7 @@ bool jkxNPC::AirborneMoveJK3MP( ) {
 	velocity += move.addVelocity;
 	move.addVelocity.Zero( );
 	physicsObj.SetLinearVelocity( velocity );
-	if ( !remote ) {
+	if ( role == jkx::specialistMP_t::Probe ) {
 		jkx::UpdateMotorLoop( *this, jkx::MovingLoop( true, patrol, true, velocity.LengthSqr( ) > 0 ), "probe_motor",
 							  "snd_probe_hover" );
 	}

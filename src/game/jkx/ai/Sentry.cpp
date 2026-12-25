@@ -1,7 +1,9 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "Sentry.h"
-#include "ProbeFlight.h"
+#include "FlyingDroid.inl"
+#include "../weapon/SaberBlade.h"
+#include "../../mp/match/MatchDeadline.h"
 #include "ImperialProbe.h"
 
 // Copyright (C) 2026 DarkMatter Productions
@@ -21,19 +23,36 @@ void jkxSentry::ResolveMuzzles( ) {
 
 void jkxSentry::Spawn( ) {
 	if ( gameLocal.world == NULL ||
-		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
+		 ( gameLocal.isMultiplayer ? GetGameTitle( ) != jkx::GAME_JK3
+								   : jkx::CampaignTitle( GetGameTitle( ), false ) == jkx::TITLE_UNSET ) ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	// Raven NPC_Begin applies the integer quarter-health increment to NPC.cfg health.
-	skill				 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	const int baseHealth = spawnArgs.GetInt( "health", "150" );
-	health				 = jkx::ProbeHealth( baseHealth, spawnArgs.GetInt( "map_health" ), skill );
+	skill = jkx::FlyingSkill( );
+	if ( !gameLocal.isMultiplayer ) {
+		health = jkx::ProbeHealth( spawnArgs.GetInt( "health", "150" ), spawnArgs.GetInt( "map_health" ), skill );
+	}
 	SetMoveType( MOVETYPE_FLY );
 	ResolveMuzzles( );
 	SetPhase( SHIELDED, 0 );
 	PlayClip( "sleep", true );
-	StartSound( "snd_hover_idle", SND_CHANNEL_BODY, 0, false, NULL );
+	if ( !gameLocal.isMultiplayer ) {
+		SetHover( false );
+	}
+}
+
+void jkxSentry::SetHover( bool engaged ) {
+	const int hover = engaged ? 2 : 1;
+	if ( spawnArgs.GetInt( "sentry_hover" ) != hover ) {
+		StartSound( engaged ? "snd_hover_combat" : "snd_hover_idle", SND_CHANNEL_BODY, 0, gameLocal.isMultiplayer,
+					NULL );
+		spawnArgs.SetInt( "sentry_hover", hover );
+	}
+}
+
+void jkxSentry::ThinkMatchPaused( int deltaMsec ) {
+	jkxNPC::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( nextAction, deltaMsec );
 }
 
 void jkxSentry::Save( idSaveGame *savefile ) const {
@@ -58,6 +77,9 @@ void jkxSentry::Restore( idRestoreGame *savefile ) {
 void jkxSentry::PlayClip( const char *name, bool loop ) {
 	idAnimator *animator = GetAnimator( );
 	const int	clip	 = animator->GetAnim( name );
+	if ( !clip ) {
+		return;
+	}
 	if ( loop ) {
 		animator->CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
 	} else {
@@ -72,7 +94,7 @@ void jkxSentry::SetPhase( phase_t next, int duration ) {
 	spawnArgs.SetBool( "sentry_shielded", phase == SHIELDED );
 }
 
-bool jkxSentry::Fire( idActor &target ) {
+bool jkxSentry::Fire( ) {
 	const int muzzle = burstCount % 3;
 	idVec3	  position;
 	idMat3	  axis;
@@ -81,18 +103,12 @@ bool jkxSentry::Fire( idActor &target ) {
 		return false;
 	}
 	position += muzzleOffsets[ muzzle ] * axis;
-	idVec3 direction = target.GetEyePosition( ) - position;
-	if ( direction.Normalize( ) == 0.0f ) {
-		return false;
-	}
-	trace_t trace;
-	gameLocal.TracePoint( this, trace, position, target.GetEyePosition( ),
-						  MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP, this );
-	if ( trace.fraction < 1.0f && trace.c.entityNum != target.entityNumber ) {
-		return false;
-	}
-	const idDict *definition = gameLocal.FindEntityDefDict( va( "sentry_bolt_%d", skill ), false );
-	idEntity	 *entity	 = NULL;
+	// Sentry_Fire uses the current facing, including aim error during a turn.
+	const idVec3  direction = viewAxis[ 0 ];
+	const idStr	  key		= va( "def_sentry_bolt_%d", skill );
+	const idDict *definition =
+		gameLocal.FindEntityDefDict( spawnArgs.GetString( key, va( "sentry_bolt_%d", skill ) ), false );
+	idEntity *entity = NULL;
 	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
 		 !entity->IsType( idProjectile::Type ) ) {
 		if ( entity != NULL ) {
@@ -103,142 +119,195 @@ bool jkxSentry::Fire( idActor &target ) {
 	idProjectile *bolt = static_cast<idProjectile *>( entity );
 	bolt->Create( this, position, direction );
 	bolt->Launch( position, direction, vec3_origin );
+	if ( *spawnArgs.GetString( "fx_probe_muzzle" ) ) {
+		gameLocal.PlayEffect( spawnArgs, "fx_probe_muzzle", position, direction.ToMat3( ), false, vec3_origin,
+							  gameLocal.isMultiplayer );
+	}
 	spawnArgs.SetInt( "sentry_shots", ++totalShots );
 	return true;
 }
 
 void jkxSentry::Event_UseSentry( idEntity *activator ) {
-	Event_UseNPC( activator );
-	if ( health <= 0 || gameLocal.isMultiplayer ) {
+	if ( health <= 0 || gameLocal.isClient ) {
+		return;
+	}
+	if ( !gameLocal.isMultiplayer ) {
+		Event_UseNPC( activator );
+	} else if ( !*spawnArgs.GetString( "source_targetname" ) ) {
+		Event_UseNPC( activator );
 		return;
 	}
 	ActivateBehaviorSlot( "actor_use_function" );
-	// sentry_use enters ACTIVE directly. The dormant WAKEUP branch is not a second delay.
+	// sentry_use enters ACTIVE directly, preserving the burst and any outstanding attack delay.
 	PlayClip( "powerup", false );
-	burstCount = 0;
-	SetPhase( POWERUP, 0 );
+	if ( phase != EXPOSED ) {
+		phase = SHIELDED;
+		spawnArgs.SetInt( "sentry_phase", phase );
+	}
+	spawnArgs.SetBool( "sentry_active", true );
+	spawnArgs.SetBool( "sentry_shielded", false );
 }
 
 void jkxSentry::Hunt( idActor &target, bool visible ) {
-	idVec3 velocity		= physicsObj.GetLinearVelocity( );
-	velocity.x			= jkx::ProbeDecay( velocity.x );
-	velocity.y			= jkx::ProbeDecay( velocity.y );
-	const idVec3 origin = physicsObj.GetOrigin( );
-	velocity.z = jkx::ProbeCombatHeight( velocity.z, target.GetPhysics( )->GetAbsBounds( )[ 1 ].z - origin.z, 24 );
-	if ( !spawnArgs.GetBool( "no_enemy_chase" ) ) {
-		idVec3 forward = target.GetPhysics( )->GetOrigin( ) - origin;
-		if ( visible && gameLocal.time > spawnArgs.GetInt( "sentry_strafe_at" ) ) {
-			jkx::StrafeDroid( *this, viewAxis[ 1 ], velocity, "sentry_strafe_at" );
-		} else if ( !visible && AcademyBehavior( ) ) {
+	idVec3 velocity = physicsObj.GetLinearVelocity( );
+	idVec3 forward	= jkx::OutcastActorOrigin( target ) - jkx::OutcastActorOrigin( *this );
+	if ( jkx::AirborneStrafe( visible, gameLocal.time, spawnArgs.GetInt( "sentry_strafe_at" ) ) ) {
+		jkx::StrafeDroid( *this, viewAxis[ 1 ], velocity, "sentry_strafe_at" );
+	} else if ( jkx::SentryAdvance( visible, forward.ToVec2( ).LengthSqr( ) ) ) {
+		if ( !visible && !gameLocal.isMultiplayer && AcademyBehavior( ) ) {
 			MoveToEntity( &target, 12 );
 			return;
-		} else if ( !visible || int( forward.ToVec2( ).LengthSqr( ) ) > 256 * 256 ) {
-			if ( visible || FlightRouteJK2( target, forward ) ) {
-				forward.Normalize( );
-				velocity += forward * ( 10.0f + 5.0f * skill );
-			}
+		}
+		if ( visible || jkx::FlyingRoute( *this, target, move.moveDest, forward ) ) {
+			forward.Normalize( );
+			velocity += forward * ( 10.0f + 5.0f * skill );
 		}
 	}
 	physicsObj.SetLinearVelocity( velocity );
 }
 
+void jkxSentry::AdjustFlySpeed( idVec3 &velocity ) {
+	if ( gameLocal.isMultiplayer || health <= 0 || aifl.scripted || !jkx::DroidFlightOrderSP( spawnArgs ) ||
+		 ForcedMarch( ) || move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
+		idAI::AdjustFlySpeed( velocity );
+		return;
+	}
+	if ( move.fl.moving && move.goalEntity ) {
+		idAI::AdjustFlySpeed( velocity );
+		velocity.z =
+			jkx::FlightStepHeight( physicsObj.GetLinearVelocity( ).z, move.seekPos.z - physicsObj.GetOrigin( ).z );
+	} else {
+		// The decision tick already applied friction and hover. Keep that command until the next one.
+		velocity = physicsObj.GetLinearVelocity( );
+	}
+}
+
 void jkxSentry::ThinkNPC( ) {
 	idAI::Think( );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || aifl.scripted || CinematicOwnsBehavior( ) ||
-		 ForcedMarch( ) || !jkx::DroidFlightOrderSP( spawnArgs ) ) {
+		 ForcedMarch( ) || !jkx::DroidFlightOrderSP( spawnArgs ) || IsFrozenSolid( ) ||
+		 gameLocal.time < spawnArgs.GetInt( "sentry_think_at" ) ) {
 		return;
 	}
-	idEntity  *target  = GetEnemy( );
-	if ( target && ( target->health <= 0 || target->fl.notarget ) ) {
+	spawnArgs.SetInt( "sentry_think_at", gameLocal.time + 100 );
+	Decide( );
+}
+
+void jkxSentry::BehaviorJK3MP( ) {
+	Decide( );
+}
+
+void jkxSentry::Decide( ) {
+	const bool arena = gameLocal.isMultiplayer;
+	const int  now	 = gameLocal.time;
+	skill			 = jkx::FlyingSkill( );
+	idEntity *target = GetEnemy( );
+	if ( target &&
+		 ( target->health <= 0 || target->fl.notarget || !( arena ? CheckEnemyJK3MP( false ) : CheckEnemySP( ) ) ) ) {
 		ClearEnemy( target->health <= 0 );
-		target = NULL;
 	}
-	const bool visible = target && target->IsType( idActor::Type ) && IsEnemyVisible( );
-	if ( gameLocal.time >= spawnArgs.GetInt( "sentry_think_at" ) ) {
-		spawnArgs.SetInt( "sentry_think_at", gameLocal.time + 100 );
-		if ( target && target->IsType( idActor::Type ) ) {
-			TurnToward( target->GetPhysics( )->GetOrigin( ) );
-			Hunt( *static_cast<idActor *>( target ), visible );
-		} else if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) || combat.fl.ignoreEnemies ) {
-			if ( phase != SHIELDED ) {
-				PlayClip( "sleep", true );
-				SetPhase( SHIELDED, 0 );
-			}
-			return;
-		} else if ( CheckPlayerTeamStealth( ) ) {
+	target = GetEnemy( );
+	jkx::HoverDroid( *this, move.goalEntity.GetEntity( ), target, true );
+	SetHover( target != NULL );
+	if ( !target ) {
+		if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) || combat.fl.ignoreEnemies ) {
+			PlayClip( "sleep", true );
+			spawnArgs.SetBool( "sentry_shielded", true );
 			return;
 		}
-		if ( !combat.fl.noChatter && gameLocal.time >= spawnArgs.GetInt( "sentry_chatter_at" ) ) {
-			StartSound( va( "snd_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_ANY, 0, false, NULL );
-			spawnArgs.SetInt( "sentry_chatter_at",
-							  gameLocal.time + ( target ? 4000 + gameLocal.random.RandomInt( 6001 )
-														: 2000 + gameLocal.random.RandomInt( 2001 ) ) );
+		if ( arena ? InfantryPatrolJK3MP( ) : CheckPlayerTeamStealth( ) ) {
+			return;
+		}
+		if ( arena ) {
+			UpdateGoalJK3MP( );
 		}
 	}
-	if ( gameLocal.time < nextAction ) {
+	if ( !combat.fl.noChatter && jkx::TimerDone( spawnArgs, "sentry_chatter_at", now ) &&
+		 ( !target || jkx::TimerDone( spawnArgs, "angerNoise", now ) ) ) {
+		StartSound( va( "snd_talk%d", 1 + jk2::RandomInteger( gameLocal.random, 3 ) ), SND_CHANNEL_ANY, 0, arena,
+					NULL );
+		spawnArgs.SetInt( "sentry_chatter_at",
+						  now + ( target ? DecisionDelay( 4000, 10000 ) : DecisionDelay( 2000, 4000 ) ) );
+	}
+	if ( !target || !target->IsType( idActor::Type ) ) {
 		return;
 	}
-	switch ( phase ) {
-		case SHIELDED:
-			if ( visible ) {
-				burstCount = 0;
-				PlayClip( "powerup", false );
-				StartSound( "snd_shield_open", SND_CHANNEL_ANY, 0, false, NULL );
-				StartSound( "snd_hover_combat", SND_CHANNEL_BODY, 0, false, NULL );
-				SetPhase( POWERUP, 250 );
-			}
-			break;
-		case POWERUP:
-			PlayClip( "attack", true );
-			SetPhase( BURST, 0 );
-			break;
-		case BURST:
-			if ( !visible ) {
-				SetPhase( EXPOSED, 500 + gameLocal.random.RandomInt( 1501 ) );
+	idActor	  &actor   = *static_cast<idActor *>( target );
+	const bool visible = arena ? CanSee( target, false ) : TargetVisibleSP( actor, false );
+	TurnToward( target->GetPhysics( )->GetOrigin( ) );
+	const bool chase = arena ? spawnArgs.GetBool( "chaseEnemies", "1" ) : !spawnArgs.GetBool( "no_enemy_chase" );
+	if ( jkx::SentryReady( visible, now, nextAction ) ) {
+		if ( jkx::SentryBurstOver( burstCount ) ) {
+			// Start the exposed window after the final shot debounce, only with a clear target.
+			if ( phase != EXPOSED ) {
+				SetPhase( EXPOSED, DecisionDelay( 500, 2000 ) );
 			} else {
-				const int interval = 250 - skill * 100;
-				if ( Fire( *static_cast<idActor *>( target ) ) && ++burstCount == 7 ) {
-					SetPhase( EXPOSED, 500 + gameLocal.random.RandomInt( 1501 ) );
-				} else {
-					nextAction = gameLocal.time + interval;
-				}
+				burstCount = 0;
+				PlayClip( "shield", false );
+				StartSound( "snd_shield_close", SND_CHANNEL_ANY, 0, arena, NULL );
+				SetPhase( SHIELDED, DecisionDelay( 2000, 3500 ) );
 			}
-			break;
-		case EXPOSED:
-			PlayClip( "shield", false );
-			StartSound( "snd_shield_close", SND_CHANNEL_ANY, 0, false, NULL );
-			StartSound( "snd_hover_idle", SND_CHANNEL_BODY, 0, false, NULL );
-			SetPhase( SHIELDED, 2000 + gameLocal.random.RandomInt( 1501 ) );
-			break;
+		} else if ( phase == SHIELDED ) {
+			spawnArgs.SetBool( "sentry_shielded", false );
+			if ( spawnArgs.GetBool( "sentry_active" ) ) {
+				PlayClip( "powerup", false );
+				StartSound( "snd_shield_open", SND_CHANNEL_ANY, 0, arena, NULL );
+				SetPhase( POWERUP, 250 );
+			} else {
+				// The first Sentry_Fire on an uninitialized unit only enters ACTIVE.
+				spawnArgs.SetBool( "sentry_active", true );
+			}
+		} else {
+			if ( phase == POWERUP ) {
+				PlayClip( "attack", false );
+				SetPhase( BURST, 0 );
+			}
+			if ( Fire( ) ) {
+				++burstCount;
+				nextAction = now + jkx::SentryDebounce( skill );
+			}
+		}
+	}
+	if ( chase ) {
+		Hunt( actor, visible );
 	}
 }
 
 void jkxSentry::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 						float damageScale, int location ) {
 	const int previousHealth = health;
-	idAI::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	jkxNPC::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 	if ( health <= 0 || health >= previousHealth ) {
 		return;
 	}
 	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
-	if ( damage == NULL || !damage->GetBool( "demp" ) ) {
+	if ( ( !damage || !damage->GetBool( "demp" ) ) && idStr::Icmp( damageDefName, "demp2_damage" ) &&
+		 idStr::Icmp( damageDefName, "demp2_pulse_damage" ) ) {
 		return;
 	}
 	burstCount = 0;
-	SetPhase( SHIELDED, 9000 + gameLocal.random.RandomInt( 3001 ) );
+	spawnArgs.SetBool( "sentry_active", true );
+	SetPhase( SHIELDED, DecisionDelay( 9000, 12000 ) );
 	PlayClip( "shield", false );
-	StartSound( "snd_pain", SND_CHANNEL_ANY, 0, false, NULL );
-	StartSound( "snd_hover_idle", SND_CHANNEL_BODY, 0, false, NULL );
+	StartSound( "snd_pain", SND_CHANNEL_ANY, 0, gameLocal.isMultiplayer, NULL );
 }
 
 void jkxSentry::OnDeath( ) {
 	idAI::OnDeath( );
-	StopSound( SND_CHANNEL_BODY, false );
+	StopSound( SND_CHANNEL_BODY, gameLocal.isMultiplayer );
 	spawnArgs.SetBool( "sentry_shielded", false );
-	const idVec3 center = GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	gameLocal.PlayEffect( spawnArgs, "fx_sentry_death", center, idVec3( 0, 0, 1 ).ToMat3( ) );
-	int soundLength = 0;
-	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &soundLength );
-	Hide( );
-	PostEventMS( &EV_Remove, soundLength > 1000 ? soundLength : 1000 );
+	if ( !gameLocal.isMultiplayer ) {
+		DeathEffect( );
+	}
+}
+
+void jkxSentry::DeathJK3MP( ) {
+	DeathEffect( );
+}
+
+void jkxSentry::DeathEffect( ) {
+	const idVec3 origin = jkx::OutcastActorOrigin( *this );
+	gameLocal.PlayEffect( spawnArgs, "fx_sentry_death", origin, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
+						  gameLocal.isMultiplayer );
+	StartSound( "snd_death", SND_CHANNEL_ANY, 0, gameLocal.isMultiplayer, NULL );
 }

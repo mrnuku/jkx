@@ -1,4 +1,5 @@
 #include "NPCSpawn.h"
+#include "../Siege.h"
 #include "../../ai/Motor.inl"
 #include "../entity/ScreenShake.h"
 #include "ActorState.h"
@@ -164,7 +165,9 @@ bool jkxNPC::SpotWouldTelefragJK3MP( ) {
 	for ( int i = 0; i < count; ++i ) {
 		idEntity		  *hit	= touching[ i ];
 		const idClipModel *clip = hit->GetPhysics( )->GetClipModel( );
-		const bool owner = ( clip && clip->GetOwner( ) == this ) || GetPhysics( )->GetClipModel( )->GetOwner( ) == hit;
+		const bool owner = ( spawnArgs.GetInt( "seekerOwnerId" ) &&
+							 spawnArgs.GetInt( "seekerOwnerId" ) == gameLocal.GetSpawnId( hit ) ) ||
+						   ( clip && clip->GetOwner( ) == this ) || GetPhysics( )->GetClipModel( )->GetOwner( ) == hit;
 		if ( jkx::NPCTelefragJK3MP( hit == this, hit->IsType( idPlayer::Type ) || hit->IsType( jkxNPC::Type ),
 									( hit->GetPhysics( )->GetContents( ) & MASK_MONSTERSOLID ) != 0, owner ) ) {
 			return true;
@@ -218,8 +221,20 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	health = jkx::NPCInitialHealthJK3MP( spawnArgs.GetInt( "npc_map_health" ), spawnArgs.GetInt( "npc_profile_health" ),
 										 g_npcspskill.GetInteger( ), jedi, rancor );
 	spawnArgs.SetInt( "max_health", health );
-	if ( ( !idStr::Icmp( kind, "probe" ) || !idStr::Icmp( kind, "remote" ) ) &&
-		 jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Enemy ) {
+	const bool seeker = !idStr::Icmp( kind, "seeker" );
+	if ( jkx::SiegeJK3MP( ) && idStr::Icmp( kind, "vehicle" ) && !( seeker && spawnArgs.GetInt( "seekerOwnerId" ) ) ) {
+		const jkx::npcTeamMP_t foe = jkx::ArenaNPCSide( *this, true );
+		spawnArgs.SetInt( "npc_session_team", foe == jkx::npcTeamMP_t::Player  ? 1
+											  : foe == jkx::npcTeamMP_t::Enemy ? 2
+																			   : 0 );
+	}
+	if ( seeker ) {
+		spawnArgs.SetInt( "count", 30 );
+		spawnArgs.SetBool( "custom_gravity", true );
+		SetMoveType( MOVETYPE_FLY );
+	} else if ( ( !idStr::Icmp( kind, "probe" ) || !idStr::Icmp( kind, "remote" ) || IsType( jkxSentry::Type ) ||
+				  IsType( jkxInterrogator::Type ) ) &&
+				jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Enemy ) {
 		SetMoveType( MOVETYPE_FLY );
 	}
 	if ( spawnArgs.GetInt( "showhealth" ) ) {
@@ -655,6 +670,10 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 void jkxNPC::ApplyDroidPoseJK3MP( ) {
+	if ( IsType( jkxInterrogator::Type ) ) {
+		static_cast<jkxInterrogator *>( this )->ApplyToolsJK3MP( );
+		return;
+	}
 	const jointHandle_t skull = animator.GetJointHandle( "cranium" );
 	if ( skull != INVALID_JOINT ) {
 		animator.SetJointAxis( skull, JOINTMOD_LOCAL, idAngles( 0, 0, droidYaw ).ToMat3( ) );
@@ -783,7 +802,8 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 		return true;
 	}
 	if ( event == EVENT_DROID_POSE && GetGameTitle( ) == jkx::GAME_JK3 ) {
-		if ( gameLocal.isClient && jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) &&
+		if ( gameLocal.isClient &&
+			 ( IsType( jkxInterrogator::Type ) || jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) &&
 			 jkx::AcceptDroidPoseJK3MP( time, droidPoseTime, msg.GetRemainingReadBits( ),
 										spawnArgs.GetBool( "headOff" ) ) ) {
 			droidPoseTime = time;
@@ -996,8 +1016,13 @@ static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
 		role = specialistMP_t::Remote;
 	} else if ( !idStr::Icmp( kind, "probe" ) ) {
 		role = specialistMP_t::Probe;
-	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "interrogator" ) ||
-				!idStr::Icmp( kind, "galakmech" ) ) {
+	} else if ( !idStr::Icmp( kind, "seeker" ) ) {
+		role = specialistMP_t::Seeker;
+	} else if ( actor.IsType( jkxSentry::Type ) && IsProbeOrder( actor.spawnArgs.GetString( "behavior" ) ) ) {
+		role = specialistMP_t::Sentry;
+	} else if ( actor.IsType( jkxInterrogator::Type ) && IsProbeOrder( actor.spawnArgs.GetString( "behavior" ) ) ) {
+		role = specialistMP_t::Interrogator;
+	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "galakmech" ) ) {
 		role = specialistMP_t::Disabled;
 	}
 	const npcTeamMP_t side = ArenaNPCSide( actor );
@@ -1268,9 +1293,15 @@ void jkxNPC::ThinkJK3MP( ) {
 			allied && UsesDefaultBehavior( ) &&
 			jkx::FollowDefaultJK3MP( GetLeader( ) != NULL, GetEnemy( ) != NULL, move.goalEntity.GetEntity( ) != NULL,
 									 move.goalEntity.GetEntity( ) == GetLeader( ), aifl.scripted );
-		if ( !aifl.scripted &&
-			 ( role == jkx::specialistMP_t::Remote ||
-			   ( role == jkx::specialistMP_t::Probe && jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) ) ) ) {
+		if ( !aifl.scripted && role == jkx::specialistMP_t::Seeker ) {
+			SeekerThink( );
+		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Sentry ) {
+			static_cast<jkxSentry *>( this )->BehaviorJK3MP( );
+		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Interrogator ) {
+			static_cast<jkxInterrogator *>( this )->BehaviorJK3MP( );
+		} else if ( !aifl.scripted && ( role == jkx::specialistMP_t::Remote ||
+										( role == jkx::specialistMP_t::Probe &&
+										  jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) ) ) ) {
 			AirborneBehaviorJK3MP( role == jkx::specialistMP_t::Remote );
 		} else if ( waiting && !spawnArgs.FindKey( "searchHome" ) ) {
 			RunBehaviorJK3MP( waiting );

@@ -120,6 +120,16 @@ constexpr int PickupSlotMP( bool academy, int tag ) {
 
 constexpr int seekerLifetimeMP = 30000;
 
+// ItemUse_Seeker spends the item in both branches. A Siege NPC is an
+// independent actor, so only the orbit branch sets EF_SEEKERDRONE.
+constexpr int SeekerDeadlineMP( int now, bool siege, bool npc ) {
+	return siege && npc ? 0 : now + seekerLifetimeMP;
+}
+
+constexpr const char *SeekerSideJK3MP( bool blue, bool red ) {
+	return blue ? "player" : red ? "enemy" : "neutral";
+}
+
 // SeekerDroneUpdate keeps EF_SEEKERDRONE through the deadline itself.
 constexpr bool SeekerActiveMP( int now, int until ) {
 	return until > 0 && now <= until;

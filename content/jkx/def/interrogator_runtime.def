@@ -28,6 +28,13 @@ entityDef damage_interrogator_inject {
 	"dv_scale" "0.3"
 }
 
+entityDef damage_interrogator_melee {
+ "damage" "2"
+ "knockback" "0"
+ "noDifficultyScale" "1"
+ "noDynamicProtection" "1"
+}
+
 entityDef damage_interrogator_poison {
 	"ignore_protect" "1"
 	"damage" "2"
