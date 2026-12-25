@@ -6,7 +6,7 @@ This is an experimental Windows packaging path under [JKX-R06](roadmap.md#jkx-re
 
 Use the normal JKX Windows Release configuration with SDL3. Add `-Djkx_ncnn=<absolute path to the ncnn SDK x64 directory>` for local inference. The alternative `-Djkx_ncnn=source` uses the pinned CMake subproject and still needs independent build qualification. An empty option omits inference.
 
-Run `python tools/build/meson_setup.py compile -C builddir jkx-stage` to publish the linked Windows entry points, matching renderer modules and runtime packs. Stage the game module and remaining dependencies through the usual installation process. A renderer built against the previous export table is incompatible. The engine verifies pack digests before setup can load a map.
+Run `python tools/build/meson_setup.py compile -C builddir jkx-stage` to publish the linked Windows entry points, matching renderer modules, runtime packs, JKX game DLL and mod manifest together. Use the normal install for the remaining dependencies. A renderer built against the previous export table is incompatible. The engine verifies pack digests before setup can load a map.
 
 Use `python tools/build/package_jkx_windows.py --on-demand --baked-maps .install/jkx/maps` to include map recipes and available lighting grids. For a **local test only**, add `--upscale-pack <path to jkxUpscale.pk4>`. See [model provenance](../../LICENSES/jkx-upscale.txt). Redistribution of three model exports remains unverified. Do not distribute that pack.
 

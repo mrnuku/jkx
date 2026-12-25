@@ -37,13 +37,20 @@ class StageTest(unittest.TestCase):
             root = Path(work)
             dest = root / "stage"
             inputs = [root / name for name in ("client", "ded", "icon")]
-            runtime = (root / "pak0.pk4", root / "pak3.pk4", root / "renderer-vk_x64.dll")
+            runtime = (root / "pak0.pk4", root / "pak3.pk4", root / "renderer-vk_x64.dll",
+                       root / "game_x64.dll", root / "jkx.pk4", root / "mod.json")
             for path in inputs + list(runtime):
                 path.write_bytes(path.name.encode())
             stage(dest, *inputs, runtime)
             for path in runtime:
-                out = dest / "baseoq4" if path.suffix == ".pk4" else dest
+                if path.name in ("game_x64.dll", "jkx.pk4", "mod.json"):
+                    out = dest / "jkx"
+                else:
+                    out = dest / "baseoq4" if path.suffix == ".pk4" else dest
                 self.assertEqual((out / path.name).read_bytes(), path.read_bytes())
+            runtime[3].write_bytes(b"new module")
+            stage(dest, *inputs, runtime)
+            self.assertEqual((dest / "jkx/game_x64.dll").read_bytes(), b"new module")
             inputs[0].write_bytes(b"new")
             runtime[1].unlink()
             with self.assertRaises(FileNotFoundError):

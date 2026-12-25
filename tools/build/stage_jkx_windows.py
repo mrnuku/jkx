@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from jkx_runtime import WINDOWS_CLIENT, WINDOWS_ICON, WINDOWS_SERVER
+from jkx_runtime import WINDOWS_CLIENT, WINDOWS_ICON, WINDOWS_SERVER, module_filename
 
 
 def stage(destination: Path, client: Path, server: Path, icon: Path, runtime: tuple[Path, ...] = ()) -> None:
@@ -15,7 +15,9 @@ def stage(destination: Path, client: Path, server: Path, icon: Path, runtime: tu
     # The engine validates pack digests at startup and version-checks the
     # renderer interface. Publish these dependencies before the executables.
     for source in runtime:
-        if source.suffix.lower() == ".pk4":
+        if source.name in ("jkx.pk4", "mod.json", module_filename("win32"), module_filename("win32", "arm64")):
+            name = f"jkx/{source.name}"
+        elif source.suffix.lower() == ".pk4":
             name = f"baseoq4/{source.name}"
         elif source.name.startswith("renderer-") and source.suffix.lower() == ".dll":
             name = source.name

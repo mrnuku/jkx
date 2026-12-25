@@ -4624,7 +4624,7 @@ if get_option('build_jkx_mod')
     # Keep upstream target names for engine tooling. Publish the same linked
     # binaries for JKX, including installs after an incremental engine build.
     jkx_stage = files('tools/build/stage_jkx_windows.py')
-    jkx_stage_content = [] + openq4_pak_files
+    jkx_stage_content = [runtime_module[0], manifest, pack] + openq4_pak_files
     foreach renderer : ['renderer_gl_module_target', 'renderer_vk_module_target']
       if is_variable(renderer)
         jkx_stage_content += [get_variable(renderer)]
