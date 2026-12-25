@@ -3446,6 +3446,9 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	if ( entityNumber == gameLocal.localClientNum ) {
+		jkxMount::SetPilotLook( *this, NULL );
+	}
 	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
 		jkx::ForgetCaptureJK3( *this );
 	}
@@ -12798,6 +12801,9 @@ void idPlayer::UpdateViewAngles( void ) {
 		}
 	}
 
+	const rvVehicle *mounted = vehicleController.GetVehicle( );
+	const bool freeFlight	 = mounted && mounted->IsType( jkxMount::Type ) && vehicleController.GetPosition( ) == 0 &&
+							   static_cast<const jkxMount *>( mounted )->UnrestrainedPitchRollJK3MP( );
 	// clamp the pitch
 	if ( noclip ) {
 		if ( viewAngles.pitch > 89.0f ) {
@@ -12807,17 +12813,16 @@ void idPlayer::UpdateViewAngles( void ) {
 			// don't let the player look up more than 89 degrees while noclipping
 			viewAngles.pitch = -89.0f;
 		}
-	} else {
-		if ( viewAngles.pitch > pm_maxviewpitch.GetFloat() ) {
+	} else if ( !freeFlight ) {
+		if ( viewAngles.pitch > pm_maxviewpitch.GetFloat( ) ) {
 			// don't let the player look down enough to see the shadow of his (non-existant) feet
 			viewAngles.pitch = pm_maxviewpitch.GetFloat();
-		} else if ( viewAngles.pitch < pm_minviewpitch.GetFloat() ) {
+		} else if ( viewAngles.pitch < pm_minviewpitch.GetFloat( ) ) {
 			// don't let the player look up more than 89 degrees
 			viewAngles.pitch = pm_minviewpitch.GetFloat();
 		}
 	}
 
-	const rvVehicle *mounted = vehicleController.GetVehicle( );
 	if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) && IsJK2ForceWorld( ) ) {
 		const jkxEmplaced *gun = static_cast<const jkxEmplaced *>( mounted );
 		// PM_UpdateViewAngles bounds pitch. Neither chair nor the Academy
@@ -22312,6 +22317,9 @@ create the renderView for the current tic
 ==================
 */
 void idPlayer::CalculateRenderView( void ) {
+	if ( IsLocalClient( ) ) {
+		jkxMount::SetPilotLook( *this, vehicleController.GetVehicle( ) );
+	}
 	int i;
 	float range;
 	const int presentationTime = gameLocal.GetPresentationTimeMsec();

@@ -712,10 +712,14 @@ bool jkxNPC::MoveToRetreatPoint( bool reselect, const idVec3 *danger, bool requi
 }
 
 idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
-	using namespace jk2;
 	if ( !spawnArgs.FindKey( "squadPointFlags" ) ) {
 		return idAI::FindCombatPoint( target, cost );
 	}
+	return FindSquadPoint( target, cost, true );
+}
+
+idEntity *jkxNPC::FindSquadPoint( const idEntity &target, int &cost, bool requireRoute ) {
+	using namespace jk2;
 	const idVec3 enemyPosition = target.GetPhysics( )->GetOrigin( );
 	const idVec3 origin		   = physicsObj.GetOrigin( );
 	const idVec3 away		   = origin - enemyPosition;
@@ -750,8 +754,14 @@ idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
 		int	   area;
 		// Academy MP checks the requested flags in NPC_FindCombatPoint.
 		// The SDK's unconditional closer-to-enemy test would reject retreat.
-		if ( gameLocal.isMultiplayer ? !RouteToFreePoint( *point, routed, area, routeCost )
-									 : !EvaluateCombatPoint( *point, target, routeCost ) ) {
+		if ( !requireRoute && !gameLocal.isMultiplayer ) {
+			// RT_CheckJump's second pass can fly over an unreachable edge.
+			// Keep the marker and landing tests even without a ground path.
+			if ( !jkx::CombatPointFree( *this, *point ) || !CombatPointDestination( *point, routed ) ) {
+				continue;
+			}
+		} else if ( gameLocal.isMultiplayer ? !RouteToFreePoint( *point, routed, area, routeCost )
+											: !EvaluateCombatPoint( *point, target, routeCost ) ) {
 			continue;
 		}
 		trace_t sight;

@@ -1,8 +1,22 @@
 static idCVar bg_fighterAltControl( "bg_fighterAltControl", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
 									"Enable Academy arena alternate fighter controls" );
+static idCVar cg_scaleVehicleSensitivity( "cg_scaleVehicleSensitivity", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
+										  "Use the Academy campaign fighter's authored look rates" );
 
 bool jkxMount::Fighter( ) const {
 	return GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_FIGHTER" );
+}
+
+void jkxMount::FighterLookRates( float &pitch, float &yaw ) const {
+	pitch = 0;
+	yaw	  = 0;
+	if ( Fighter( ) && jkx::FighterLookOverrideJK3( gameLocal.isMultiplayer, cg_scaleVehicleSensitivity.GetBool( ),
+													gameLocal.serverInfo.GetBool( "bg_fighterAltControl" ) ) ) {
+		// PC mouse coefficients replace m_pitch/m_yaw. The arena already
+		// scales the steering arc by speed in OpenJK's bounded turn scheme.
+		pitch = spawnArgs.GetFloat( "veh_mousePitch" );
+		yaw	  = spawnArgs.GetFloat( "veh_mouseYaw" );
+	}
 }
 
 void jkxMount::TurnFighter( const rvVehiclePosition &seat, const trace_t &ground, bool inSpace ) {
@@ -12,8 +26,8 @@ void jkxMount::TurnFighter( const rvVehiclePosition &seat, const trace_t &ground
 	const bool	landing =
 		jkx::FighterLandedJK3( valid, speed ) ||
 		jkx::FighterLandingJK3( occupied, valid, speed, seat.mInputCmd.forwardmove, seat.mInputCmd.upmove );
-	const bool alternate =
-		occupied && gameLocal.isMultiplayer && gameLocal.serverInfo.GetBool( "bg_fighterAltControl" );
+	const bool	pilot	   = occupied && seat.GetDriver( )->IsType( idPlayer::Type );
+	const bool	alternate  = UnrestrainedPitchRollJK3MP( );
 	const float rollLimit  = spawnArgs.GetFloat( "veh_rollLimit", "-1" );
 	const float pitchLimit = spawnArgs.GetFloat( "veh_pitchLimit", "-1" );
 	const float maximum	   = spawnArgs.GetFloat( "veh_speedMax" );
@@ -42,22 +56,30 @@ void jkxMount::TurnFighter( const rvVehiclePosition &seat, const trace_t &ground
 	if ( gameLocal.isMultiplayer ) {
 		FighterMalfunctionJK3MP( landing, valid );
 	}
-	const float oldYaw = viewAngles.yaw;
-	if ( steering && occupied && speed > 0 && ( !landing || ground.fraction > 0.1f ) ) {
-		viewAngles.yaw = gameLocal.isMultiplayer && !alternate
+	const float oldYaw	  = viewAngles.yaw;
+	const bool	touchDown = landing && !broken;
+	const bool	control	  = steering && ( touchDown ? occupied : pilot ) &&
+							jkx::FighterYawInputJK3( gameLocal.isMultiplayer, touchDown, ground.fraction, speed );
+	if ( control ) {
+		viewAngles.yaw = gameLocal.isMultiplayer && ( !alternate || touchDown )
 							 ? oldYaw + jkx::GroundYawStepJK3MP( idMath::AngleDelta( seat.mInputAngles.yaw, oldYaw ),
 																 speed, maximum, turn, modifier )
 							 : seat.mInputAngles.yaw;
 	}
-	if ( landing && !broken ) {
+	if ( touchDown ) {
 		if ( speed > 0 ) {
 			viewAngles.pitch =
 				ground.fraction < 0.3f ? 0 : jkx::FighterDecrementJK3( 0.83f, modifier * 10, viewAngles.pitch );
 		}
 		viewAngles.pitch =
 			jkx::FighterDecrementJK3( viewAngles.pitch > 0 ? 0.2f : 0.75f, modifier * 10, viewAngles.pitch );
-	} else if ( steering && occupied && speed > 0 && ( !valid || speed > 200 ) ) {
-		viewAngles.pitch = gameLocal.isMultiplayer && !alternate
+	} else if ( control && alternate ) {
+		// OpenJK's unrestricted branch takes all three rider angles, even
+		// when low over a runway. It does not derive roll from the yaw arc.
+		viewAngles = seat.mInputAngles;
+		FighterNoseJK3MP( valid );
+	} else if ( control && ( !valid || speed > 200 ) ) {
+		viewAngles.pitch = gameLocal.isMultiplayer
 							   ? viewAngles.pitch + jkx::GroundYawStepJK3MP(
 														idMath::AngleDelta( seat.mInputAngles.pitch, viewAngles.pitch ),
 														speed, maximum, turn, modifier )
@@ -67,12 +89,13 @@ void jkxMount::TurnFighter( const rvVehiclePosition &seat, const trace_t &ground
 		}
 		viewAngles.roll -= idMath::ClampFloat( -8, 8, idMath::AngleDelta( viewAngles.yaw, oldYaw ) );
 		viewAngles.roll = jkx::FighterDecrementJK3( 0.93f, modifier * 2, viewAngles.roll );
-	} else if ( !occupied && !inSpace && ground.fraction >= 0.1f &&
-				!jkx::FighterSuspendedJK3( spawnArgs.GetInt( "q3_spawnflags" ), false, speed, 0 ) ) {
+	}
+	if ( !occupied && !inSpace && ground.fraction >= 0.1f &&
+		 !jkx::FighterSuspendedJK3( spawnArgs.GetInt( "q3_spawnflags" ), false, speed, 0 ) ) {
 		viewAngles.pitch = Min( 60.0f, viewAngles.pitch + modifier );
 	}
 	const int strafe = spawnArgs.GetInt( "fighterStrafe" );
-	if ( !strafe && steering ) {
+	if ( !strafe && steering && !alternate ) {
 		viewAngles.yaw -= viewAngles.roll * 0.05f * modifier;
 	} else if ( strafe ) {
 		viewAngles.roll += idMath::AngleDelta( strafe / 2000.0f * rollLimit, viewAngles.roll ) * 0.1f * modifier;
@@ -93,28 +116,14 @@ void jkxMount::FlyFighter( const rvVehiclePosition &seat ) {
 	if ( gameLocal.isMultiplayer ) {
 		jkx::ApplyFighterHullJK3MP( *this, physicsObj, viewAngles );
 		if ( gameLocal.isServer && health > 0 ) {
-			idClipModel *contacts[ MAX_GENTITIES ];
-			const int	 count = gameLocal.ClipModelsTouchingBounds( this, physicsObj.GetAbsBounds( ), CONTENTS_TRIGGER,
-																	 contacts, MAX_GENTITIES );
-			for ( int i = 0; i < count; ++i ) {
-				idEntity *volume = contacts[ i ]->GetEntity( );
-				if ( !volume ) {
-					continue;
-				}
-				const char *type = volume->spawnArgs.GetString( "source_class" );
-				const bool	jump = !idStr::Icmp( type, "trigger_hyperspace" );
-				if ( ( jump || !idStr::Icmp( type, "trigger_shipboundary" ) ) &&
-					 physicsObj.ClipContents( contacts[ i ] ) ) {
-					FlightTriggerJK3MP( *volume, jump );
-					if ( health <= 0 ) {
-						return;
-					}
-				}
+			TouchFlightVolumesJK3MP( );
+			if ( health <= 0 ) {
+				return;
 			}
 		}
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
-	trace_t ground;
+	trace_t		 ground;
 	gameLocal.TraceBounds( this, ground, origin, origin - idVec3( 0, 0, spawnArgs.GetFloat( "veh_landingHeight" ) ),
 						   physicsObj.GetBounds( ), MASK_MONSTERSOLID & ~CONTENTS_BODY, this );
 	bool inSpace = false;
@@ -134,8 +143,8 @@ void jkxMount::FlyFighter( const rvVehiclePosition &seat ) {
 		}
 	}
 	TurnFighter( seat, ground, inSpace );
-	idVec3 velocity = physicsObj.GetLinearVelocity( );
-	int	   gravity	= g_gravity.GetInteger( );
+	idVec3	   velocity	  = physicsObj.GetLinearVelocity( );
+	int		   gravity	  = g_gravity.GetInteger( );
 	const bool hyperspace = gameLocal.isMultiplayer && jkx::InHyperspaceJK3MP( gameLocal.time, hyperSpaceTime );
 	if ( hyperspace ) {
 		const int elapsed = gameLocal.time - hyperSpaceTime;
@@ -165,12 +174,19 @@ void jkxMount::FlyFighter( const rvVehiclePosition &seat ) {
 	// PM_FlyVehicleMove keeps the falling component through friction.
 	const float seconds	 = MS2SEC( gameLocal.GetMSec( ) );
 	const float vertical = velocity.z;
-	const float length	 = velocity.Length( );
-	if ( length > 0 ) {
-		velocity *= Max( 0.0f, 1.0f - Max( length, 100.0f ) * spawnArgs.GetFloat( "veh_friction" ) * seconds / length );
+	const bool	grounded = physicsObj.OnGround( );
+	const float length	 = grounded ? velocity.ToVec2( ).Length( ) : velocity.Length( );
+	idEntity   *support	 = grounded ? physicsObj.GetGroundEntity( ) : NULL;
+	if ( length < 1 ) {
+		// Sub-unit sideways drift stops, but lift and sinking survive.
+		velocity.x = 0;
+		velocity.y = 0;
+	} else {
+		velocity *= jkx::FighterFrictionJK3( gameLocal.isMultiplayer, length, spawnArgs.GetFloat( "veh_friction" ),
+											 seconds, support && support->IsType( idPlayer::Type ) );
 	}
-	if ( vertical < 0 && ( gravity || physicsObj.OnGround( ) ) ) {
-		velocity.z = physicsObj.OnGround( ) ? 0 : vertical;
+	if ( vertical < 0 && ( gravity || grounded ) ) {
+		velocity.z = grounded ? 0 : vertical;
 	}
 	const float wish	= idMath::Fabs( speed );
 	const float current = velocity * viewAxis[ 0 ];

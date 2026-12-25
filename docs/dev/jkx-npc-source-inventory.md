@@ -6163,3 +6163,9 @@ Academy MP `npc.turret-enemy` is inactive. In Raven d71d53e8 and OpenJK, `Jedi_A
 ## X10 impacts and damage
 
 In d71d53e8 codemp/game/NPC_AI_Atst.c, NPC_ATST_Pain calls G_ATSTCheckPain before generic pain. The configured Academy MP walker now selects one of the two authored damage sounds in jkxMount::Pain on a surviving hit. The damage caller identifies idle saber contacts for this synchronous callback and restores its previous flag afterwards. There is no campaign arm removal in that branch. Check one-point idle touches, both surviving damage sounds and lethal silence separately. Other NPCs and autonomous campaign walker pain retain their existing owners.
+
+## X10 flight and recovery
+
+Trace AI_BobaFett.cpp flee and sniper steering through the remembered obstructed step or last sighting on route failure. BobaStopKnockdown leaves movement intact on no-penalty resistance and protects occupied lower channels. RT_Flying_MaintainHeight separates push and hunt deadlines, damps Q3_SetVelocity impulses and applies axis friction. CheckJetJump retries without requiring an AAS path to the landing point, while retaining reservations until release. Generic weapon knockback still needs a matching movement timer. Compare steering at expiry and two officers competing for a point.
+
+In codemp NPC_AI_Jedi.c, grounded Boba checks actual target facing, retries the blocked destination and suppresses mid-jump fire. Flight sets custom zero gravity before Seeker behavior. The disabled pain stop stays disabled. Flame ignition checks both timers while damage continues independently from the opposite hand. Check contact attribution and remote effect emission. The exact sound/boba/jeton.wav, sound/boba/jethover.wav and sound/effects/combustfire.mp3 lookups are unavailable. The item precache in bg_misc.c uses different paths. Audio conversion owns verification of a retail alias before changing those lookups.

@@ -31,6 +31,9 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	// Both server and predicting pilot keep engine time during a timeout.
 	// An expired turbo deadline still anchors the recharge interval.
 	mpMatchShiftTimeOrigin( turboTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( hyperSpaceTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( hyperSoundTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( turnaroundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( nextVehicleFX, deltaMsec );
 	int until = spawnArgs.GetInt( "electrifyTime" );
 	if ( until > 0 ) {

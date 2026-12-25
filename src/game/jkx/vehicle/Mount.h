@@ -4,6 +4,10 @@
 
 class jkxMount : public rvVehicleAnimated {
 public:
+	void TouchFlightVolumesJK3MP( );
+	void FlightTriggerJK3MP( idEntity &volume, bool jump );
+	void FighterLookRates( float &pitch, float &yaw ) const;
+	static void SetPilotLook( const idPlayer &viewer, const rvVehicle *mounted );
 	bool FootPoint( bool left, idVec3 &world );
 	bool DroidPoseJK3MP( bool render, idVec3 &origin, idAngles &angles );
 	CLASS_PROTOTYPE( jkxMount );
@@ -11,6 +15,7 @@ public:
 	void Spawn( );
 	void PilotKilledJK3SP( idActor &pilot );
 	bool Fighter( ) const;
+	bool UnrestrainedPitchRollJK3MP( ) const;
 	void ToggleWeaponsJK3MP( );
 	bool ConfiguredWalker( ) const;
 	void LimitWalkerView( idPlayer &pilot ) const;
@@ -173,7 +178,6 @@ private:
 	idAngles fighterImpact = idAngles( 0, 0, 0 );
 	void WriteHyperspaceJK3MP( idBitMsgDelta &msg ) const;
 	void ReadHyperspaceJK3MP( const idBitMsgDelta &msg );
-	void FlightTriggerJK3MP( idEntity &volume, bool jump );
 	bool ForceHeadingJK3MP( const rvVehiclePosition &seat );
 	int		 hyperSpaceTime	 = 0;
 	int		 hyperSoundTime	 = 0;

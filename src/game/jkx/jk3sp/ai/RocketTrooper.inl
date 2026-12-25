@@ -358,43 +358,17 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 		return;
 	}
 	spawnArgs.SetInt( "jetDecision", gameLocal.time + 100 );
-	if ( gameLocal.time <= spawnArgs.GetInt( "forcePushTime" ) ) {
+	const int	 pushUntil = spawnArgs.GetInt( "forcePushTime" );
+	const idVec3 delta	   = enemy.lastKnownPosition - physicsObj.GetOrigin( );
+	if ( jkx::RocketHeightControlJK3( gameLocal.time, pushUntil ) ) {
+		RocketMaintainHeightJK3( velocity, delta );
+	}
+	if ( !jkx::RocketHuntControlJK3( gameLocal.time, pushUntil ) ) {
 		spawnArgs.Delete( "jetBackoffDelay" );
 		return;
 	}
-	velocity.x = jkx::RocketFrictionJK3( velocity.x );
-	velocity.y = jkx::RocketFrictionJK3( velocity.y );
 	if ( !enemy.ent ) {
-		velocity.z = jkx::RocketFrictionJK3( velocity.z, 2 );
 		return;
-	}
-	const idVec3 delta	= enemy.lastKnownPosition - physicsObj.GetOrigin( );
-	float height = enemy.lastKnownPosition.z;
-	if ( !enemy.ent->GetPhysics( )->HasGroundContacts( ) && enemy.ent->spawnArgs.GetBool( "jump_played_cue" ) &&
-		 enemy.ent->spawnArgs.FindKey( "jump_start_height" ) ) {
-		height = enemy.ent->spawnArgs.GetFloat( "jump_start_height" );
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "JK3_HOVER_JUMP actor=%s t=%d target=%.1f takeoff=%.1f\n", GetName( ), gameLocal.time,
-							  enemy.lastKnownPosition.z, height );
-		}
-	}
-	if ( jkx::TimerDone( spawnArgs, "heightChange", gameLocal.time ) ) {
-		spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
-		// Raven's maxs.z is relative to the waist, not the SDK feet origin.
-		const float halfHeight = ( enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z - 24 ) * 0.5f;
-		const float diff =
-			height + halfHeight + gameLocal.random.RandomFloat( ) * ( halfHeight + 8 ) - physicsObj.GetOrigin( ).z;
-		if ( idMath::Fabs( diff ) > 20 ) {
-			velocity.z = 0.5f * ( velocity.z + idMath::ClampFloat( -200, 200, diff ) );
-		}
-		velocity.z *= 0.85f + gameLocal.random.RandomFloat( ) * 0.4f;
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "JK3_HOVER actor=%s t=%d until=%d velocity=%.1f\n", GetName( ), gameLocal.time,
-							  spawnArgs.GetInt( "heightChange" ), velocity.z );
-		}
-	} else {
-		velocity.z =
-			jkx::RocketMaintainHeight( physicsObj.GetOrigin( ).z - height - 64, delta.ToVec2( ).Length( ), velocity.z );
 	}
 	const bool	 hunt		= RangedChaseEnabled( ) && !IsHoldingPosition( );
 	const bool	 advance	= delta.ToVec2( ).LengthSqr( ) > 256 * 256;
@@ -457,6 +431,48 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	}
 }
 
+void jkxStormtrooper::RocketMaintainHeightJK3( idVec3 &velocity, const idVec3 &delta ) {
+	// Q3_SetVelocity sets PMF_TIME_KNOCKBACK for 500 ms. Raven softens
+	// that impulse instead of applying the normal friction and hover.
+	if ( gameLocal.time < spawnArgs.GetInt( "scriptVelocityUntil" ) ) {
+		velocity *= 0.9f;
+		return;
+	}
+	velocity.x = jkx::RocketFrictionJK3( velocity.x );
+	velocity.y = jkx::RocketFrictionJK3( velocity.y );
+	if ( !enemy.ent ) {
+		velocity.z = jkx::RocketFrictionJK3( velocity.z, 2 );
+		return;
+	}
+	float height = enemy.lastKnownPosition.z;
+	if ( !enemy.ent->GetPhysics( )->HasGroundContacts( ) && enemy.ent->spawnArgs.GetBool( "jump_played_cue" ) &&
+		 enemy.ent->spawnArgs.FindKey( "jump_start_height" ) ) {
+		height = enemy.ent->spawnArgs.GetFloat( "jump_start_height" );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_HOVER_JUMP actor=%s t=%d target=%.1f takeoff=%.1f\n", GetName( ), gameLocal.time,
+							  enemy.lastKnownPosition.z, height );
+		}
+	}
+	if ( jkx::TimerDone( spawnArgs, "heightChange", gameLocal.time ) ) {
+		spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
+		// Raven's maxs.z is relative to the waist, not the SDK feet origin.
+		const float halfHeight = ( enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z - 24 ) * 0.5f;
+		const float diff =
+			height + halfHeight + gameLocal.random.RandomFloat( ) * ( halfHeight + 8 ) - physicsObj.GetOrigin( ).z;
+		if ( idMath::Fabs( diff ) > 20 ) {
+			velocity.z = 0.5f * ( velocity.z + idMath::ClampFloat( -200, 200, diff ) );
+		}
+		velocity.z *= 0.85f + gameLocal.random.RandomFloat( ) * 0.4f;
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_HOVER actor=%s t=%d until=%d velocity=%.1f\n", GetName( ), gameLocal.time,
+							  spawnArgs.GetInt( "heightChange" ), velocity.z );
+		}
+	} else {
+		velocity.z =
+			jkx::RocketMaintainHeight( physicsObj.GetOrigin( ).z - height - 64, delta.ToVec2( ).Length( ), velocity.z );
+	}
+}
+
 // RT_CheckJump / NPC_TryJump. Convert Raven's launch speed to a Q4
 // ballistic request. The physics hull has to clear the entire arc.
 bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
@@ -470,6 +486,8 @@ bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 		return blockedGoal && TryJumpEdgeJK3( *blockedGoal );
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
+	idEntity	*jumpPoint = NULL;
+	idVec3		 jumpGoal;
 	// RT_CheckJump normally tries a clear combat point before jumping
 	// at the enemy. Preserve existing orders and let Q4 own reservations.
 	if ( !blockedGoal && !move.fl.moving && !spawnArgs.GetInt( "cp_point" ) &&
@@ -478,6 +496,14 @@ bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 		const float horizontal = ( enemy.lastKnownPosition - origin ).ToVec2( ).LengthSqr( );
 		spawnArgs.SetInt( "squadPointFlags", jkx::RocketPointFlagsJK3( horizontal ) );
 		const bool assigned = UpdateCombatPoint( true );
+		if ( !assigned && !spawnArgs.GetInt( "cp_point" ) ) {
+			// A rocket jump may reach a point with no walkable route.
+			int cost  = 0;
+			jumpPoint = FindSquadPoint( *GetEnemy( ), cost, false );
+			if ( jumpPoint && !CombatPointDestination( *jumpPoint, jumpGoal ) ) {
+				jumpPoint = NULL;
+			}
+		}
 		spawnArgs.Delete( "squadPointFlags" );
 		spawnArgs.SetInt( "roamTime", now + DecisionDelay( 3000, 12000 ) );
 		if ( assigned ) {
@@ -485,10 +511,17 @@ bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 		}
 	}
 	const bool	 goal	= move.fl.moving && move.moveCommand == MOVE_TO_POSITION;
-	const idVec3 target = blockedGoal ? *blockedGoal : goal ? move.moveDest : enemy.lastKnownPosition;
+	const idVec3 target = blockedGoal ? *blockedGoal
+						  : jumpPoint ? jumpGoal
+						  : goal	  ? move.moveDest
+									  : enemy.lastKnownPosition;
 	const idVec3 delta	= target - origin;
-	if ( !blockedGoal && ( !jkx::JetJumpRange( true, delta.ToVec2( ).Length( ), delta.z ) ||
-						   jkx::ClearPathToSpot( *this, goal ? NULL : GetEnemy( ), target ) ) ) {
+	if ( !blockedGoal &&
+		 ( !jkx::JetJumpRange( true, delta.ToVec2( ).Length( ), delta.z ) || jkx::ClearPathToSpot( *this,
+																								   jumpPoint ? jumpPoint
+																								   : goal ? NULL
+																										  : GetEnemy( ),
+																								   target ) ) ) {
 		return false;
 	}
 	const idAngles direction = ( delta * viewAxis.Transpose( ) ).ToAngles( );
@@ -500,9 +533,19 @@ bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 	}
 	// Both calls in RT_CheckJump are position jumps, even when the point
 	// was obtained from an enemy. Do not select an adjacent landing slot.
-	const idVec3 destination = !blockedGoal && !direct && move.fl.moving ? move.moveDest : target;
-	if ( !TryJumpEdgeJK3( destination ) ) {
+	const bool	 retry		 = !blockedGoal && !direct && move.fl.moving;
+	const idVec3 destination = retry ? move.seekPos : target;
+	if ( jumpPoint && !retry && !jkx::ReserveCombatPoint( *this, *jumpPoint, GetEnemy( ) ) ) {
 		return false;
+	}
+	if ( !TryJumpEdgeJK3( destination ) ) {
+		if ( jumpPoint && !retry ) {
+			ReleaseCombatPoint( );
+		}
+		return false;
+	}
+	if ( jumpPoint && !retry ) {
+		spawnArgs.SetInt( "jetJumpPoint", gameLocal.GetSpawnId( jumpPoint ) );
 	}
 	StopJetLoopsJK3SP( spawnArgs );
 	spawnArgs.SetInt( "jumpJetUntil", now + DecisionDelay( 800, 1500 ) );

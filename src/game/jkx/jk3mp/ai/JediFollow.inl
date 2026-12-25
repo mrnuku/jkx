@@ -48,13 +48,7 @@ void jkxNPC::JediFollowJK3MP( ) {
 		if ( !jkx::ClearPathToGoalJK3MP( *this, goal->GetPhysics( )->GetOrigin( ), goal, blocker ) &&
 			 JediSightJK3MP( *this, *goal ) ) {
 			jediFocusJK3MP = goal;
-			const idVec3 focus =
-				goal->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( goal ) ) : spot;
-			const idAngles desired = ( focus - jk2::ActorHeadSpot( *this ) ).ToAngles( );
-			if ( jk2::JediFacingEnemy(
-					 idMath::AngleNormalize360( desired.yaw ), idMath::AngleNormalize360( move.current_yaw ),
-					 idMath::AngleNormalize360( desired.pitch ), idMath::AngleNormalize360( lookAng.pitch ) ) &&
-				 JediTryJumpJK3MP( goal, spot ) ) {
+			if ( JediFacingJumpJK3MP( *goal, spot ) && JediTryJumpJK3MP( goal, spot ) ) {
 				return;
 			}
 		}

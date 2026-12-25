@@ -6,6 +6,20 @@
 namespace jkx {
 constexpr int fighterVersionJK3MP = 9;
 
+// FighterNPC checks heavy first. Both releases retain the counterintuitive
+// 80% heavy / 60% light ordering, including when a destroyed engine sets both.
+constexpr float FighterEngineLimitJK3MP( float maximum, int flags ) {
+	return maximum * ( flags & 0x20 ? 0.8f : flags & 2 ? 0.6f : 1.0f );
+}
+
+constexpr float FighterFaultScaleJK3MP( float speed, float maximum, bool enabled, bool validGround ) {
+	if ( !enabled || validGround || maximum <= 0 ) {
+		return 1.0f;
+	}
+	const float fraction = speed / ( maximum * 0.75f );
+	return fraction < 0.25f ? 0.25f : fraction > 1.0f ? 1.0f : fraction;
+}
+
 constexpr void FighterDecayJK3MP( float &angle, float &impulse, float modifier, bool pitch ) {
 	const float step = impulse * 0.1f * modifier;
 	if ( step >= -1.0f && step <= 1.0f ) {

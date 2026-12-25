@@ -207,6 +207,10 @@ constexpr bobaResponse_t BobaResponse( bool force, int evade, int choice ) {
 	return force && !choice ? bobaResponse_t::Resist : bobaResponse_t::Fall;
 }
 
+constexpr bool BobaFullResistJK3( bool grounded, bool crouch, bool down, bool special ) {
+	return grounded && !crouch && !down && !special;
+}
+
 constexpr int BobaDirection( float forward, float right ) {
 	return forward >= 0.4f ? 0 : forward <= -0.4f ? 1 : right > 0 ? 3 : 2;
 }

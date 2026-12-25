@@ -1,4 +1,6 @@
 #include "Hyperspace.h"
+#include "FlightBoundary.h"
+#include "../../../mp/match/MatchDeadline.h"
 
 void jkxMount::WriteHyperspaceJK3MP( idBitMsgDelta &msg ) const {
 	msg.WriteLong( hyperSpaceTime );
@@ -34,10 +36,46 @@ static idEntity *FlightMarkerJK3MP( idEntity &volume, const char *key ) {
 	return NULL;
 }
 
+void jkxMount::TouchFlightVolumesJK3MP( ) {
+	if ( !gameLocal.isServer || health <= 0 || GetGameTitle( ) != jkx::GAME_JK3 ||
+		 gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return;
+	}
+	// G_TouchTriggers tests all vehicle hulls. Only the subsequent box
+	// sweep from shipboundary_think is limited to piloted fighters.
+	idClipModel *contacts[ MAX_GENTITIES ];
+	const int count = gameLocal.ClipModelsTouchingBounds( this, physicsObj.GetAbsBounds( ), CONTENTS_TRIGGER, contacts,
+														  MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *volume = contacts[ i ]->GetEntity( );
+		if ( !volume || !volume->IsType( jkxFlightBoundary::Type ) || !physicsObj.ClipContents( contacts[ i ] ) ) {
+			continue;
+		}
+		const bool jump = !idStr::Icmp( volume->spawnArgs.GetString( "source_class" ), "trigger_hyperspace" );
+		FlightTriggerJK3MP( *volume, jump );
+		if ( health <= 0 ) {
+			return;
+		}
+	}
+	// PMove applies forced heading to the rider for any vehicle. Fighters
+	// apply it inside TurnFighter after updating their oriented hull.
+	if ( !Fighter( ) ) {
+		rvVehiclePosition *seat = GetPosition( 0 );
+		if ( seat->GetDriver( ) && ForceHeadingJK3MP( *seat ) ) {
+			seat->mInputAngles = viewAngles;
+			viewAxis		   = viewAngles.ToMat3( );
+		}
+	}
+}
+
 void jkxMount::FlightTriggerJK3MP( idEntity &volume, bool jump ) {
+	if ( !gameLocal.isServer || health <= 0 || volume.GetInstance( ) != GetInstance( ) ||
+		 GetGameTitle( ) != jkx::GAME_JK3 || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return;
+	}
 	const int  now	  = gameLocal.time;
 	const bool active = jkx::InHyperspaceJK3MP( now, hyperSpaceTime );
-	if ( active && ( !jump || !hyperReady || now - hyperSpaceTime < jkx::hyperTransfer ) ) {
+	if ( active && !jkx::FlightTransferJK3MP( jump, hyperReady, now - hyperSpaceTime ) ) {
 		return;
 	}
 	idEntity *entry = FlightMarkerJK3MP( volume, "source_target" );
@@ -45,7 +83,7 @@ void jkxMount::FlightTriggerJK3MP( idEntity &volume, bool jump ) {
 		return;
 	}
 	if ( !active ) {
-		if ( !HasDrivers( ) || spawnArgs.GetInt( "vehRemovedSurfaces" ) ) {
+		if ( !GetPosition( 0 )->GetDriver( ) || spawnArgs.GetInt( "vehRemovedSurfaces" ) ) {
 			Damage( this, this, vec3_origin, "damage_impact", 99999, INVALID_JOINT );
 			return;
 		}
@@ -54,8 +92,12 @@ void jkxMount::FlightTriggerJK3MP( idEntity &volume, bool jump ) {
 			hyperAngles	   = entry->spawnArgs.GetAngles( "source_angles" );
 			hyperReady	   = false;
 		} else {
-			turnaroundTime	= now + 2 * volume.spawnArgs.GetInt( "traveltime" );
+			const int travel = volume.spawnArgs.GetInt( "traveltime" );
+			turnaroundTime	 = mpMatchAddMillisecondsClamped( mpMatchAddMillisecondsClamped( now, travel ), travel );
 			turnaroundPoint = entry->GetPhysics( )->GetOrigin( );
+			if ( volume.IsType( jkxFlightBoundary::Type ) ) {
+				static_cast<jkxFlightBoundary &>( volume ).Refresh( );
+			}
 		}
 		return;
 	}
@@ -65,14 +107,17 @@ void jkxMount::FlightTriggerJK3MP( idEntity &volume, bool jump ) {
 		return;
 	}
 	hyperReady		   = false;
-	const idVec3 local = ( physicsObj.GetOrigin( ) - entry->GetPhysics( )->GetOrigin( ) ) *
+	// Flight hulls are stored at the foot plane. Marker coordinates stay
+	// in Raven space. Convert before rotating, especially at banked exits.
+	const idVec3 center( 0, 0, jkx::fighterCenterJK3MP );
+	const idVec3 local = ( physicsObj.GetOrigin( ) + center - entry->GetPhysics( )->GetOrigin( ) ) *
 						 entry->spawnArgs.GetAngles( "source_angles" ).ToMat3( ).Transpose( );
 	hyperAngles		   = exit->spawnArgs.GetAngles( "source_angles" );
 	viewAngles		   = hyperAngles;
 	viewAxis		   = viewAngles.ToMat3( );
 	// TeleportPlayer offsets one unit vertically. The native bind carries the
 	// pilot through the same transform without a second teleport or unbind.
-	physicsObj.SetOrigin( exit->GetPhysics( )->GetOrigin( ) + local * viewAxis + idVec3( 0, 0, 1 ) );
+	physicsObj.SetOrigin( exit->GetPhysics( )->GetOrigin( ) + local * viewAxis - center + idVec3( 0, 0, 1 ) );
 	physicsObj.SetLinearVelocity( viewAxis[ 0 ] * 400.0f );
 	StartSound( "snd_hyperEnd", SND_CHANNEL_ANY, 0, true, NULL );
 }
@@ -108,7 +153,8 @@ bool jkxMount::ForceHeadingJK3MP( const rvVehiclePosition &seat ) {
 			}
 		}
 	} else {
-		const idAngles target = ( turnaroundPoint - physicsObj.GetOrigin( ) ).ToAngles( );
+		const idAngles target =
+			( turnaroundPoint - physicsObj.GetOrigin( ) - idVec3( 0, 0, jkx::fighterCenterJK3MP ) ).ToAngles( );
 		viewAngles.yaw -= idMath::AngleDelta( seat.mInputAngles.yaw, target.yaw ) * 0.6f * seconds;
 		viewAngles.pitch -= idMath::AngleDelta( seat.mInputAngles.pitch, target.pitch ) * 0.6f * seconds;
 		viewAngles.Normalize180( );

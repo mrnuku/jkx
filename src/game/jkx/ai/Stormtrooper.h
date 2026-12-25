@@ -65,11 +65,12 @@ private:
 	bool TuskenTauntJK3( );
 	bool CanMove( ) const override;
 	void TroopFlank( idVec3 &order, bool eligible );
-	bool StartReaction( const char *clip );
+	bool StartReaction( const char *clip, bool stop = true );
 	void UpdateReaction( );
 	stateResult_t State_Reaction( const stateParms_t &parms );
 	void ThinkNPC( ) override;
 	void AdjustFlySpeed( idVec3 &velocity ) override;
+	void RocketMaintainHeightJK3( idVec3 &velocity, const idVec3 &delta );
 	bool RocketTrooperJK3( );
 	bool RocketFireJK3( idActor &target );
 	void OfficerFlightJK3( );

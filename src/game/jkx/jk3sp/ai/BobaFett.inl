@@ -2,6 +2,7 @@
 #include "BobaDust.inl"
 #include "../weapon/MissileSpeed.h"
 #include "../../weapon/SpecialContact.h"
+#include "../../weapon/SaberOffense.h"
 #include "../../force/ChargedJump.h"
 
 // Academy AI_BobaFett.cpp. Tactical state lives with the actor, including
@@ -378,7 +379,19 @@ bool jkxStormtrooper::BobaStopKnockdown( const idVec3 &direction, bool force ) {
 		return true;
 	}
 	if ( response == jkx::bobaResponse_t::Resist ) {
-		StartReaction( "BOTH_RESISTPUSH" );
+		// WP_ResistForcePush(noPenalty) leaves the shove and navigation
+		// intact. Don't replace a crouch, fall or airborne lower pose.
+		const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		const char		  *pose = legs.AnimFullName( );
+		if ( jkx::BobaFullResistJK3( physicsObj.OnGround( ), jk2::CrouchPose( pose ),
+									 jk2::InKnockdown( legs, gameLocal.time ), jkx::SpinFlipOrRollPose( pose ) ) ) {
+			StartReaction( "BOTH_RESISTPUSH", false );
+		} else {
+			const int clip = animator.GetAnim( "BOTH_RESISTPUSH" );
+			if ( clip ) {
+				animator.PlayAnim( ANIMCHANNEL_TORSO, clip, gameLocal.time, 0 );
+			}
+		}
 		return true;
 	}
 	const bool	 roll	  = response == jkx::bobaResponse_t::Roll;
@@ -487,7 +500,9 @@ bool jkxStormtrooper::BobaUpdate( ) {
 				SetOrigin( refuge );
 				ClearPathAfterRelocation( );
 			} else {
-				CheckJetJump( false, route ? &refuge : &enemy.lastKnownPosition );
+				// STEER::Blocked remembers the obstructed step on a route.
+				// A failed path search instead uses the last sighting.
+				CheckJetJump( false, route ? &move.seekPos : &enemy.lastKnownPosition );
 			}
 		}
 		return true;
@@ -521,7 +536,7 @@ bool jkxStormtrooper::BobaUpdate( ) {
 			spawnArgs.SetInt( "perchBlocked", now );
 		} else if ( jkx::BobaBlockedJump( true, move.moveType == MOVETYPE_FLY,
 										  now - spawnArgs.GetInt( "perchBlocked" ) ) &&
-					CheckJetJump( false, &perch ) ) {
+					CheckJetJump( false, &move.seekPos ) ) {
 			spawnArgs.Delete( "perchBlocked" );
 			return true;
 		}

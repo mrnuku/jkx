@@ -47,11 +47,11 @@ bool jkxMount::FighterFailureJK3MP( const rvVehiclePosition &seat, const trace_t
 }
 
 static float FighterFaultRateJK3MP( const idDict &args, float speed, bool valid, bool pitch ) {
-	const float maximum	 = args.GetFloat( "veh_speedMax" );
-	const float rate	 = args.GetFloat( pitch ? "veh_mousePitch" : "veh_mouseYaw" );
-	const bool	scale	 = !valid && maximum > 0 && args.GetBool( "veh_speedDependantTurning" );
-	const float fraction = scale ? idMath::ClampFloat( 0.25f, 1.0f, speed / ( maximum * 0.75f ) ) : 1.0f;
-	const float wave	 = idMath::Sin( MS2SEC( gameLocal.time ) ) + ( pitch ? 0.0f : 1.0f );
+	const float maximum = args.GetFloat( "veh_speedMax" );
+	const float rate	= args.GetFloat( pitch ? "veh_mousePitch" : "veh_mouseYaw" );
+	const float fraction =
+		jkx::FighterFaultScaleJK3MP( speed, maximum, args.GetBool( "veh_speedDependantTurning" ), valid );
+	const float wave = idMath::Sin( MS2SEC( gameLocal.time ) ) + ( pitch ? 0.0f : 1.0f );
 	return wave * MS2SEC( gameLocal.GetMSec( ) ) * 60.0f * ( rate ? rate * fraction : 1.0f );
 }
 
@@ -113,7 +113,8 @@ void jkxMount::ProcessFighterJK3MP( const rvVehiclePosition &seat, const trace_t
 		forward = 127;
 	}
 	const float acceleration = boosting ? increment * 2.0f : increment;
-	const float maximum		 = boosting ? turbo : spawnArgs.GetFloat( "veh_speedMax" );
+	const float maximum		 = jkx::FighterEngineLimitJK3MP( boosting ? turbo : spawnArgs.GetFloat( "veh_speedMax" ),
+															 spawnArgs.GetInt( "vehDamageFlags" ) );
 	const float minimum		 = spawnArgs.GetFloat( "veh_speedMin" );
 	const float idle		 = spawnArgs.GetFloat( "veh_speedIdle" );
 	const bool	damaged		 = broken || spawnArgs.GetInt( "electrifyTime" ) >= now;
