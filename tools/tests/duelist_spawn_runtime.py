@@ -3133,7 +3133,7 @@ void killShadow() {
             switch_ms = round(1000 * sample.getnframes() / sample.getframerate())
         if len(switch) != 1 or int(switch[0][0]) != tick or abs(int(switch[0][1]) - switch_ms) > 1:
             raise RuntimeError(f"Expected Tavion's {switch_ms} ms shutdown cue at {tick}, saw {switch}")
-        sample = root / f".install/jkx/sound/jk2/npc_voice/tavion/victory{variant}.wav"
+        sample = root / f".install/jkx/sound/jk2/chars/tavion/misc/victory{variant}.wav"
         with wave.open(str(sample)) as voice:
             expected = round(1000 * voice.getnframes() / voice.getframerate())
         if abs(duration - expected) > 1 or until != tick + 3000:
@@ -3199,7 +3199,7 @@ void killShadow() {
         if len(calls) != 1 or not shader:
             raise RuntimeError(f"Expected one numbered detection call during patrol: {calls}")
         tick, variant, duration, until = map(int, calls[0])
-        sample = root / f".install/jkx/sound/jk2/npc_voice/{shader[1]}/jdetected{variant}.wav"
+        sample = root / f".install/jkx/sound/jk2/chars/{shader[1]}/misc/jdetected{variant}.wav"
         with wave.open(str(sample)) as voice:
             expected = round(1000 * voice.getnframes() / voice.getframerate())
         if tick != int(watch[1]) or until != tick + 3000 or abs(duration - expected) > 1:
@@ -3268,7 +3268,7 @@ void killShadow() {
             if len(voice) != 1 or not shader:
                 raise RuntimeError(f"Expected one retail anger cue on ambush release: {voice}")
             tick, variant, duration, until = map(int, voice[0])
-            sample = root / f".install/jkx/sound/jk2/npc_voice/{shader[1]}/anger{variant}.wav"
+            sample = root / f".install/jkx/sound/jk2/chars/{shader[1]}/misc/anger{variant}.wav"
             with wave.open(str(sample)) as wav:
                 expected = round(1000 * wav.getnframes() / wav.getframerate())
             if until != tick + 1000 or abs(duration - expected) > 1:

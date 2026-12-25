@@ -314,6 +314,9 @@ def main() -> int:
              "q3_bound_sky", "q3_bound_sky_implicit", "q3_bound_sprite", "q3_bound_fog", "q3_bound_runners"]
     stems += ["q3_effect_stretch_"+kind for kind in STRETCH_WAVES]
     stems += ["q3_animation_"+kind for kind in (*ANIMATIONS, "missing")]
+    for path in (game / "sound").glob("jk2_q3_bound_runners_cue_*.sndshd"):
+        if path.is_file() and path.resolve() == path:
+            path.unlink()
     for stem in stems:
         for directory in ("maps/q3convert", "models/jk2", "materials/jk2", "source/jk2",
                           "sound/jk2"):
@@ -735,16 +738,28 @@ def main() -> int:
                             '"crusher" "1"', '"wait" "2"')):
         raise AssertionError("The sliding door lost its travel or unlock-only initial state")
     door_cues = dict(re.findall(r'"(snd_\w+)" "(sound/jk2/[^"]+)"', door[2]))
+    samples = {}
+    for shader in (game / "sound").glob("jk2_q3_bound_runners_cue_*.sndshd"):
+        text_body = shader.read_text()
+        cue, = re.findall(r"^(sound/jk2/q3_bound_runners_cue_\d+)\s*\{", text_body, re.M)
+        sample, = re.findall(r"^\s*(sound/jk2/[\w./-]+\.wav)\s*$", text_body, re.M)
+        if cue in samples or shader.stem != "jk2_" + cue.split("/")[-1] or ".." in sample:
+            raise AssertionError(f"Incorrect fixture cue binding {shader}")
+        samples[cue] = sample
     if (set(door_cues) != {"snd_open", "snd_close", "snd_move", "snd_opened", "snd_closed"}
             or door_cues["snd_open"] != door_cues["snd_close"]
             or door_cues["snd_opened"] != door_cues["snd_closed"]
             or len(set(door_cues.values())) != 3
-            or any((game / (cue_path + ".wav")).read_bytes() != door_wav for cue_path in door_cues.values())):
+            or any(samples[door_cues[key]] != f"sound/jk2/movers/doors/{name}.wav"
+                   for key, name in (("snd_open", "start"), ("snd_move", "loop"), ("snd_opened", "end")))
+            or any((game / samples[cue_path]).read_bytes() != door_wav for cue_path in door_cues.values())):
         raise AssertionError("The native door did not retain its three authored sound samples")
-    cues = list((game / "sound/jk2").glob("q3_bound_runners_cue_*.wav"))
     callback_cues = re.findall(r'owner\.startSoundShader\( "(sound/jk2/[^"]+)", 0 \)', runner_script)
-    if (len(cues) != 5 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
-            or (game / (callback_cues[0] + ".wav")).read_bytes() != wav):
+    if (len(samples) != 5 or len(callback_cues) != 2 or callback_cues[0] != callback_cues[1]
+            or samples[callback_cues[0]] != "sound/jk2/fixture.wav"
+            or (game / samples[callback_cues[0]]).read_bytes() != wav
+            or "sound/jk2/fixture_long_voice.wav" not in samples.values()
+            or (game / "sound/jk2/fixture_long_voice.wav").read_bytes() != voice_wav):
         raise AssertionError("Map-bound runner did not share its exported native sound sample")
     npc_triggers = re.findall(r'"name" "(q3_trigger_\d+)"\n"model" "\1"([^{]+)', runner_text)
     npc_trigger = next((args for _, args in npc_triggers if '"npc_touch" "1"' in args), "")
@@ -1489,12 +1504,11 @@ void main() {{
     nav_events = ("JKX_ICARUS_NAVGOAL_RETRY", "JKX_ICARUS_NAVGOAL_ARRIVED", "JKX_ICARUS_NAVGOAL_JOINED")
     if [line for line in lines if line in nav_events] != list(nav_events):
         raise AssertionError("Translated navgoal resumed a failed task or missed the successful join")
-    voice_cue = next(cue for cue in cues if cue.read_bytes() == voice_wav)
-    voice_name = f"sound/jk2/{voice_cue.stem}"
+    voice_name = "sound/jk2/fixture_long_voice"
     if not re.search(r"Playing " + re.escape(voice_name) + r"(?:\.wav)? @", trigger_log):
         raise AssertionError("Unjoined task failed to start its voice sample")
     for cue_key in ("snd_open", "snd_move", "snd_opened"):
-        if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
+        if not re.search(r"Playing " + re.escape(samples[door_cues[cue_key]].removesuffix(".wav")) + r"(?:\.wav)? @", trigger_log):
             raise AssertionError(f"The native mover did not play {cue_key}")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")
     proc = runtime / f"jkx/maps/q3convert/{STEM}.proc"

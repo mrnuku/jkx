@@ -17,7 +17,9 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
-from jkx_setup_recipes import MOVIES, SCENES, SPRITES, VOICE, WIND, check_unions, staged_catalog
+from jkx_setup_recipes import (
+    MOVIES, SCENES, SPRITES, VOICE, WIND, check_dialogue, check_scene_audio, check_unions, staged_catalog,
+)
 from jkx_setup_scenes import scene_files
 
 SHARED = "assets_jkx0.pk4"
@@ -101,7 +103,8 @@ def check_item_owners(files, owners, title):
 
 def check_audio_owners(files, owners, title):
     """Keep shader names independent of physical, title-qualified sample paths."""
-    banks = {"kejim_score": 17} if title == "jk2" else {
+    banks = {"kejim_score": 17, "jedi_voices": 156, "npc_voices": 350} if title == "jk2" else {
+        "jk3_jaden_fmle": 34, "jk3_jaden_male": 25, "jk3_rosh": 53, "jk3_rosh_boss": 52,
         "yavin_score": 9, "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
         "jk3_moves": 10, "jk3_anim": 71, "jk3_steps": 44,
     }
@@ -115,6 +118,31 @@ def check_audio_owners(files, owners, title):
         for sample in samples:
             if not sample.startswith(f"sound/{title}/") or not owners.get(sample, "").startswith(f"assets_{title}2"):
                 raise ValueError(f"{key} does not use a retail media member for {sample}")
+    for stem in MAPS[title]:
+        with ZipFile(files[f"maps_{title}_{stem}.pk4"]) as archive:
+            check_scene_audio(archive, owners, f"{title}/{stem}")
+            for key in archive.namelist():
+                if not key.startswith(f"sound/{title}_{stem}_") or not key.endswith(".sndshd"):
+                    continue
+                if not re.search(r"_(?:cue_|ambient_|triggers\.)", key):
+                    continue
+                refs = re.findall(rb"sound/[^\s]+\.wav", archive.read(key))
+                for ref in refs:
+                    path = ref.decode("ascii")
+                    # TurretSound still produces numbered effect samples for triggers.
+                    if key.endswith("_triggers.sndshd") and re.fullmatch(rf"sound/{title}/{stem}_trigger_(?:runner_)?\d+\.wav", path):
+                        if owners.get(path) != f"maps_{title}_{stem}.pk4":
+                            raise ValueError(f"Unresolved trigger sample {path}")
+                    elif not owners.get(path, "").startswith(f"assets_{title}2"):
+                        raise ValueError(f"{key} does not bind installed media for {ref!r}")
+    if title == "jk3":
+        keys = VOICE | {f"maps/jk3/{stem}.script" for stem in SCENES}
+        keys.update(f"lipsync/jk3_{stem}_captions.lipsync" for stem in SCENES)
+        text = {}
+        for key in keys:
+            with ZipFile(files[owners[key]]) as archive:
+                text[key] = archive.read(key).decode("utf-8")
+        check_dialogue(text, owners, installed=True)
     obsolete = (f"sound/jkx/{title}/music/",)
     from convert_kejim_campaign import OUTCAST_GAMEPLAY_SOUNDS, PLAYER_SABER_SOUNDS
     samples = set(OUTCAST_GAMEPLAY_SOUNDS + PLAYER_SABER_SOUNDS)
@@ -274,12 +302,13 @@ def check_item_reuse(log, title):
 
 
 def check_audio_reuse(log, title):
-    if title == "jk2" and "jkxQ3Convert: jk2 bound 50 direct retail samples" not in log:
-        raise ValueError("Missing direct Outcast bindings to the installed sound volumes")
+    bound = re.search(rf"jkxQ3Convert: {title} bound (\d+) direct retail samples", log)
+    if not bound or int(bound[1]) < (701 if title == "jk2" else 1529):
+        raise ValueError(f"Missing direct {title} voice bindings to the installed sound volumes")
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) decoded samples, (\d+) independent conversions", log)
     if not match or not int(match[1]) or "could not reuse verified audio" in log:
         raise ValueError(f"{title} did not consume verified media during campaign export")
-    return {"reused": int(match[1]), "independent": int(match[2])}
+    return {"direct": int(bound[1]), "reused": int(match[1]), "independent": int(match[2])}
 
 
 def worker(q4, base, profile, logs, label, title, titles, install=False):
@@ -342,7 +371,7 @@ def compare_exports(root, packs, outcast, academy):
     if owners.keys() != expected.keys():
         raise ValueError(f"Missing campaign members: {sorted(expected.keys() - owners.keys())[:10]}")
     if academy:
-        check_unions(text, owners)
+        check_unions(text, owners, installed=True)
     return dict(identical=len(expected) - len(merged), merged=len(merged),
                 maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
                 models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))

@@ -1047,6 +1047,21 @@ The Academy taunt consumer now selects numbered retail basenames after
 profile selection. Campaign and affected scene handler revisions change
 independently of media and compiled-map versions.
 
+The two-title parent fixture took 363.688 seconds to publish 17 packs.
+Outcast bound 701 samples directly and Academy bound 1,529. Another
+328 and 333 requests respectively reused decoded samples with zero
+independent conversions. The prior 17 packs occupied 8,274,643,959 bytes
+and the new set occupied 7,993,708,264. All 2,117 removed WAVs matched
+the referenced samples byte for byte (280,675,524 bytes). Apart from
+those removals only sound declarations changed, with 122 added and 165
+updated. The final handler revision build reopened those packs offline
+in 3.328 seconds. Standalone Pit and Yavin1b produced 5,142 and 9,864
+members with 127 identical shared paths and no conflicts. Both Jaden
+dialogue and subtitle bindings passed the installed ownership check.
+This checks packaging, not audible playback.
+
+The residual scan found 751 byte-identical candidates in 757 remaining
+non-media WAVs (119,379,954 duplicate bytes, 81 ambiguous candidates).
 Continue the PK3 ownership review with the remaining native effect and
 weapon banks, shared bounce samples and the numbered trigger and runner
 sounds still emitted through `TurretSound`. Audit

@@ -45,7 +45,7 @@ def check():
             for cue, ref in markers:
                 if ref.lower().startswith("01jak"):
                     alternate = cue + "_fmle"
-                    sample = f"sound/jk3/jaden_fmle_{ref.lower()}.wav"
+                    sample = f"sound/jk3/chars/jaden_fmle/{ref.lower()}.wav"
                     match = re.search(rf"^{re.escape(alternate)}\s*\{{([^}}]*)\}}", shaders, re.M)
                     assert match and sample in match[1].split() and (game / sample).is_file(), cue
                     female[cue] = alternate

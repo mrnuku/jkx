@@ -61,6 +61,42 @@ def products(title, stem, operation, q4, logs):
         yield game / "products", elapsed
 
 
+def check_scene_audio(archive, members, name):
+    """Validate native cue declarations against the full independent or combined export."""
+    title, stem = name.split("/")
+    prefix = f"sound/{title}/{stem}_cue_"
+    if any(key.startswith(prefix) and key.endswith(".wav") for key in members):
+        raise ValueError(f"Unexpected numbered scene sample in {name}")
+    declared = set()
+    for path in archive.namelist():
+        if not re.fullmatch(rf"sound/{title}_{stem}_cue_\d+\.sndshd", path):
+            continue
+        cue = f"sound/{title}/" + Path(path).stem.removeprefix(title + "_")
+        body = archive.read(path).decode("ascii")
+        samples = re.findall(rf"^\s*(sound/{title}/[\w./-]+\.wav)\s*$", body, re.M)
+        if (body.split()[:2] != [cue, "{"] or len(samples) != 1 or samples[0] not in members
+                or samples[0].startswith(prefix)):
+            raise ValueError(f"Missing retail sample for {path}")
+        declared.add(cue)
+    for suffix in ("map", "script"):
+        key = f"maps/{name}.{suffix}"
+        if key in archive.namelist():
+            references = set(re.findall(rf'"({prefix}\d+)"', archive.read(key).decode("latin-1")))
+            if references - declared:
+                raise ValueError(f"Unresolved scene cues in {key}: {sorted(references - declared)}")
+
+
+def check_outcast_voices(archive, members):
+    if any(key.startswith("sound/jk2/npc_voice/") for key in members):
+        raise ValueError("Unexpected duplicate Outcast voice namespace")
+    for bank in ("npc_voices", "jedi_voices"):
+        text = archive.read(f"sound/{bank}.sndshd").decode("ascii")
+        samples = re.findall(r"^\s*(sound/\S+\.wav)\s*$", text, re.M)
+        if not samples or any(key not in members or not re.fullmatch(r"sound/jk2/chars/[\w-]+/misc/[\w-]+\.wav", key)
+                              for key in samples):
+            raise ValueError(f"Invalid Outcast voice bindings in {bank}")
+
+
 def export(name, base, q4, logs):
     title, stem = name.split("/")
     with products(title, stem, ["pack-recipe", name, str(base)], q4, logs) as (root, elapsed):
@@ -79,6 +115,9 @@ def export(name, base, q4, logs):
             for path in re.findall(r'^    require "([^"]+)"', jkx_catalog.recipes()[name], re.M):
                 if not path.endswith((".proc", ".aas32", ".cm")) and path.lower() not in members:
                     raise ValueError(f"Missing {path}")
+            check_scene_audio(archive, members, name)
+            if title == "jk2":
+                check_outcast_voices(archive, members)
             if title == "jk3":
                 script = archive.read(f"maps/{name}.script")
                 if stem == "yavin1":
@@ -102,10 +141,8 @@ WIND = "models/vegetation.wind"
 SPRITES = "materials/jk3/surface_sprites.mtr"
 
 
-def check_unions(text, owners):
-    bindings = text["def/jk3_jaden_fmle_voice.def"]
-    sounds = text["sound/jk3_jaden_fmle.sndshd"]
-    lips = text["lipsync/jk3_jaden_fmle.lipsync"]
+def check_unions(text, owners, *, installed=False):
+    check_dialogue(text, owners, installed=installed)
     profiles = re.findall(r'^"([^"]+)" (?:treePart|tree|fern|grass)\b', text[WIND], re.M)
     if len(set(profiles)) != len(profiles) or not set(profiles) <= owners.keys():
         raise ValueError("Duplicate or unresolved wind model")
@@ -122,6 +159,13 @@ def check_unions(text, owners):
         foliage = re.findall(r'^"([^"]+)"', text[f"maps/jk3/{stem}.foliage"], re.M)
         if not foliage or not set(foliage) <= owners.keys():
             raise ValueError(f"Incomplete foliage for {stem}")
+
+
+def check_dialogue(text, owners, *, installed):
+    bindings = text["def/jk3_jaden_fmle_voice.def"]
+    sounds = text["sound/jk3_jaden_fmle.sndshd"]
+    lips = text["lipsync/jk3_jaden_fmle.lipsync"]
+    for stem in SCENES:
         captions = text[f"lipsync/jk3_{stem}_captions.lipsync"]
         script = text[f"maps/jk3/{stem}.script"]
         cues = re.findall(r"^// ICARUS sample (sound/jk3/\w+) (01jak\d+)", script, re.I | re.M)
@@ -129,8 +173,10 @@ def check_unions(text, owners):
             raise ValueError(f"Missing dialogue in {stem}")
         for cue, ref in cues:
             alternate = cue + "_fmle"
-            sample = f"sound/jk3/jaden_fmle_{ref.lower()}.wav"
-            if bindings.count(f'"{cue}" "{alternate}"') != 1 or owners.get(sample) != BASE:
+            sample = f"sound/jk3/chars/jaden_fmle/{ref.lower()}.wav"
+            owner = owners.get(sample, "")
+            correct_owner = owner.startswith("assets_jk32") if installed else owner == BASE
+            if bindings.count(f'"{cue}" "{alternate}"') != 1 or not correct_owner:
                 raise ValueError(f"Missing female dialogue binding for {cue}")
             blocks = re.findall(rf"^{re.escape(alternate)}\s*\{{([^}}]+)\}}", sounds, re.M)
             if len(blocks) != 1 or sample not in blocks[0].split():
@@ -199,6 +245,9 @@ def combined(base, q4, logs, exports):
                                 raise ValueError(f"Unexpected campaign payload {key}")
         if expected.keys() != owners.keys():
             raise ValueError(f"Missing combined members: {sorted(expected.keys() - owners.keys())[:10]}")
+        for pack, name in map_packs.items():
+            with ZipFile(root / pack) as archive:
+                check_scene_audio(archive, owners, name)
         check_unions(text, owners)
         # Refresh media independently of the campaign, then retire the
         # entire title. Only the isolated worker profile is ever modified.
@@ -338,10 +387,14 @@ def combined_outcast(base, q4, logs, pit, benchmark):
             raise ValueError(f"Missing Outcast requirements: {sorted(required - members.keys())}")
         check_pit_variant(root, logs, q4)
         with ZipFile(root / "assets_jk23.pk4") as archive:
+            check_outcast_voices(archive, members)
             cues = archive.read("sound/gonk.sndshd").splitlines()
             for name in (b"gonk_chatter", b"gonk_death", b"gonk_charge"):
                 if cues.count(name) != 1:
                     raise ValueError(f"Gonk sound binding missing or ambiguous: {name}")
+        for stem in ("pit", "kejim_post"):
+            with ZipFile(root / f"maps_jk2_{stem}.pk4") as archive:
+                check_scene_audio(archive, members, f"jk2/{stem}")
         source = check_post(root)
         if "omits incomplete first walkway" in (logs / "outcast.log").read_text(errors="replace"):
             raise ValueError("Missing Kejim Post first walkway activation")

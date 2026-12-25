@@ -197,7 +197,7 @@ def roster():
         banks = re.findall(rf"^{cue}\n\{{([^}}]*)\}}", sounds, re.M)
         assert len(banks) == 1, (role, cue)
         for number in range(1, 4):
-            path = f"sound/jk3/{speaker}_deflect{number}.wav"
+            path = f"sound/jk3/chars/{speaker}/misc/deflect{number}.wav"
             assert path in banks[0] and (game / path).is_file(), (role, path)
     for speaker, count in (("tusken", 31), ("noghri1", 29), ("kothos", 50), ("rosh_boss", 52)):
         profile = (defs / f"jk3_{speaker}_voice.def").read_text()
@@ -212,7 +212,7 @@ def roster():
         frames = re.findall(rf"^jk3/npc/{speaker}/snd_jk3frame_0_(\w+)\n\{{([^}}]*)\}}", shaders, re.M)
         assert len(frames) == len(aliases) and {key for key, _ in frames} == aliases, speaker
         for key, body in frames:
-            sample = f"sound/jk3/{speaker}_{key}.wav"
+            sample = f"sound/jk3/chars/{speaker}/misc/{key}.wav"
             assert re.findall(r"^sound/\S+", body, re.M) == [sample] and paths.count(sample) == 2, sample
         assert len(paths) - len(frames) == len(set(paths)) == count, (speaker, len(paths))
         assert all((game / path).stat().st_size > 44 for path in paths)

@@ -211,9 +211,9 @@ def check_frame_voice(game, speaker):
         assert paths and all((game / path).is_file() for path in paths), (speaker, cue)
         return sorted(paths)
     for name in ("choke1", "land1", "jump1", "pain25", "pain50", "pain75", "pain100"):
-        assert samples(f"0_{name}") == [f"sound/jk3/{speaker}_{name}.wav"]
+        assert samples(f"0_{name}") == [f"sound/jk3/chars/{speaker}/misc/{name}.wav"]
     for name in ("choke", "pushed", "death") + (("taunt", "gloat", "combat") if speaker.startswith("kyle") else ()):
-        assert samples(f"0_{name}") == [f"sound/jk3/{speaker}_{name}{i}.wav" for i in range(1, 4)]
+        assert samples(f"0_{name}") == [f"sound/jk3/chars/{speaker}/misc/{name}{i}.wav" for i in range(1, 4)]
     assert samples("30_death") == samples("0_death")
     assert '"snd_jk3frame_0_gasp"' not in profile, speaker
 
