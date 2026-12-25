@@ -1,6 +1,8 @@
 """Check native timing receipts and the BSP benchmark command boundaries."""
+import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
@@ -49,6 +51,79 @@ class BenchmarkTests(unittest.TestCase):
             self.assertFalse(path.anchor)
             self.assertNotIn("..", path.parts)
             self.assertNotEqual(path.parts[0], "maps")
+
+
+class ComparisonTests(unittest.TestCase):
+    def setUp(self):
+        scratch = bench.ROOT / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        work = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(work.cleanup)
+        self.folder = Path(work.name)
+
+    def report(self, *stems, raw=False):
+        data = dict(mode="bsp-only" if raw else "campaign-scene", client="old", archives={}, maps={})
+        for stem in stems:
+            title = bench.TITLES[stem]
+            if not raw:
+                data["archives"][title] = {"assets.pk3": "digest"}
+                if title == "jk2":
+                    data["kejim_inputs"] = {"def/example.def": "input"}
+            command = bench.scene(stem, Path(f"{stem}.bsp"), None if raw else Path("base"))
+            data["maps"][stem] = dict(source="digest", bytes=11, command=command, stable=True, samples=[
+                dict(module="old", brushes=4, outputs={"map": {"bytes": 7, "sha256": "hash"}},
+                     scene_ms=ms, wall_ms=ms+10) for ms in (120, 110, 150)])
+        return data
+
+    def save(self, data, name="results.json"):
+        path = self.folder / name
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def test_split_campaign_and_legacy_medians(self):
+        prior = self.report("yavin1", "yavin1b")
+        del prior["mode"]
+        paths = [self.save(prior), self.save(self.report("kejim_post"), "post.json")]
+        current = self.report("kejim_post", "yavin1")
+        current["client"] = "new"
+        bases = bench.comparison_bases(current, paths)
+        self.assertEqual(set(bases), {"kejim_post", "yavin1"})
+        row = current["maps"]["yavin1"]
+        row.update(median_ms=95, median_wall_ms=140)
+        row["samples"][-1]["module"] = "new"
+        result = bench.compare(row, bases["yavin1"])
+        self.assertEqual(result["changed"], [])
+        self.assertEqual((result["delta_ms"], result["delta_wall_ms"]), (-25, 10))
+
+    def test_raw_output_drift(self):
+        current = self.report("yavin1", raw=True)
+        path = self.save(self.report("yavin1", "yavin1b", raw=True))
+        base = bench.comparison_bases(current, [path])["yavin1"]
+        row = current["maps"]["yavin1"]
+        row.update(median_ms=120, median_wall_ms=130)
+        row["samples"][-1]["outputs"]["map"]["sha256"] = "changed"
+        row["samples"][-1]["brushes"] += 1
+        self.assertEqual(bench.compare(row, base)["changed"], ["outputs", "brushes"])
+
+    def test_reject_incompatible_inputs(self):
+        current = self.report("kejim_post")
+        for key in ("source", "bytes", "command", "mode", "archives", "kejim_inputs"):
+            prior = self.report("kejim_post")
+            fields = prior if key in prior else prior["maps"]["kejim_post"]
+            fields[key] = {} if key in ("archives", "kejim_inputs") else "changed"
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                bench.comparison_bases(current, [self.save(prior)])
+
+    def test_reject_missing_duplicate_or_unstable_baseline(self):
+        current = self.report("yavin1")
+        path = self.save(current)
+        for paths in ([path, path], [self.save(self.report("yavin1b"), "other.json")]):
+            with self.assertRaises(ValueError):
+                bench.comparison_bases(current, paths)
+        prior = self.report("yavin1")
+        prior["maps"]["yavin1"]["samples"][1]["module"] = "different"
+        with self.assertRaisesRegex(ValueError, "unstable"):
+            bench.comparison_bases(current, [self.save(prior)])
 
 
 if __name__ == "__main__":

@@ -467,7 +467,11 @@ python tools/build/benchmark_jkx_bsp.py --q4 "<Quake 4>" --bsp-only --runs 3
 ```
 
 Use `--map kejim_post`, `--map yavin1` or `--map yavin1b` to narrow the
-run. Compare like-for-like executable, module, source and archive identities.
+run. For Q1 and subsequent refactors supply `--compare <prior-results.json>`
+with one or more matching reports. The preflight checks the BSP, scene
+options, retail archives and staged dependencies before launching a worker.
+The comparison allows executable changes, records build identities and
+rejects changed brush counts or output hashes. Compare timings separately.
 Keep results and logs under `.tmp/jkx/bsp-benchmark/`. Time the native
 `scene` command separately from process startup and shutdown. It includes
 scene dependencies and light trimming. It excludes BSP extraction, subsequent

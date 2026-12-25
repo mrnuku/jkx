@@ -120,6 +120,52 @@ def sample(stem, bsp, base, q4, output, label):
                     module=sha256_file(selected_game_module(text, RUNTIME)), outputs=files, warnings=warnings)
 
 
+def comparison_bases(report, paths):
+    """Require one compatible baseline per selected map before starting any worker."""
+    bases = {}
+    for path in paths:
+        prior = json.loads(path.read_text(encoding="utf-8"))
+        for stem in report["maps"].keys() & prior["maps"].keys():
+            if stem in bases:
+                raise ValueError(f"Multiple baselines for {stem}")
+            title = TITLES[stem]
+            row = prior["maps"][stem]
+            current = report["maps"][stem]
+            # The first Q0 Yavin campaign report predates the mode field.
+            mode = prior.get("mode")
+            if "mode" not in prior and prior["archives"].get(title) and "brush-world" in row["command"]:
+                mode = "campaign-scene"
+            if mode != report["mode"]:
+                raise ValueError(f"{path}: {stem} mode mismatch")
+            for key in ("source", "bytes", "command"):
+                if row.get(key) != current[key]:
+                    raise ValueError(f"{path}: {stem} {key} mismatch")
+            if prior["archives"].get(title) != report["archives"].get(title):
+                raise ValueError(f"{path}: {stem} archives mismatch")
+            if stem == "kejim_post" and prior.get("kejim_inputs") != report.get("kejim_inputs"):
+                raise ValueError(f"{path}: {stem} staged dependencies mismatch")
+            samples = row["samples"]
+            if not samples or row.get("stable") is False or any(
+                    s[key] != samples[0][key] for s in samples[1:] for key in ("module", "outputs", "brushes")):
+                raise ValueError(f"{path}: {stem} missing or unstable baseline samples")
+            bases[stem] = dict(path=str(path.resolve()), client=prior["client"], module=samples[0]["module"],
+                               outputs=samples[0]["outputs"], brushes=samples[0]["brushes"],
+                               median_ms=median(s["scene_ms"] for s in samples),
+                               median_wall_ms=median(s["wall_ms"] for s in samples))
+    missing = report["maps"].keys() - bases.keys()
+    if missing:
+        raise ValueError(f"Missing baselines for {', '.join(sorted(missing))}")
+    return bases
+
+
+def compare(row, baseline):
+    latest = row["samples"][-1]
+    changed = [key for key in ("outputs", "brushes") if latest[key] != baseline[key]]
+    return dict(baseline=baseline, changed=changed,
+                delta_ms=row["median_ms"] - baseline["median_ms"],
+                delta_wall_ms=row["median_wall_ms"] - baseline["median_wall_ms"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -129,6 +175,8 @@ def main():
     parser.add_argument("--bsp-only", action="store_true", help="Export the BSP without retail scene dependencies")
     parser.add_argument("--map", choices=TITLES, action="append", dest="maps")
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--compare", type=Path, nargs="+", action="extend", metavar="RESULTS",
+                        help="Check outputs and compare timings against one or more previous results.json files")
     args = parser.parse_args()
     bases = {"jk2": args.outcast, "jk3": args.academy}
     maps = args.maps or [stem for stem in TITLES if args.bsp_only or bases[TITLES[stem]]]
@@ -153,6 +201,10 @@ def main():
         require_file(bsp)
         report["maps"][stem] = dict(source=sha256_file(bsp), bytes=bsp.stat().st_size,
                                      command=scene(stem, bsp, base), samples=[])
+    try:
+        baselines = comparison_bases(report, args.compare) if args.compare else {}
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        parser.error(f"Cannot compare benchmark: {error}")
     output = ROOT / ".tmp/jkx/bsp-benchmark" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     output.mkdir(parents=True)
     print(output, flush=True)
@@ -168,10 +220,18 @@ def main():
             row["median_wall_ms"] = median(s["wall_ms"] for s in samples)
             row["stable"] = (all(result[k] == samples[0][k] for k in ("module", "outputs", "brushes"))
                              if len(samples) > 1 else None)
+            if baselines:
+                row["comparison"] = compare(row, baselines[stem])
             (output / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
             print(result["label"], result["scene_ms"], "ms, median", row["median_ms"], flush=True)
             if row["stable"] is False:
                 raise RuntimeError(f"{stem} output or game module changed between samples")
+            if baselines:
+                comparison = row["comparison"]
+                if comparison["changed"]:
+                    raise RuntimeError(f"{stem} differs from baseline: {', '.join(comparison['changed'])}")
+                print(f"{stem} median change: {comparison['delta_ms']:+g} ms scene, "
+                      f"{comparison['delta_wall_ms']:+g} ms wall", flush=True)
 
 
 if __name__ == "__main__":
