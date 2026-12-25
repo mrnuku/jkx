@@ -273,7 +273,7 @@ first use and startup qualification remain in Q6–Q9.
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
-| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed hidden Outcast setup and offline restart. Check visible progress and cancellation, Academy parent startup and remaining full-conversion scene references. |
+| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both parent installs, offline restarts and SDL progress checks. Check recovery and remaining full-conversion scene references. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
@@ -860,6 +860,18 @@ product and receipt timestamps unchanged. See
 This exercised the parent and child without the visible SDL picker,
 cancel button, map compilation or gameplay. Q8 owns automatic integrity
 checks and repair of existing installations.
+
+The same parent fixture with `--academy <base>` alone took 166.406 s
+to install and mount eight Academy packs and 2.610 s to restart offline.
+`--baseline <direct-install-summary.json>` matched every package and
+record against the independent worker. See
+`.tmp/jkx/retail-pack/20261225T172854.570613Z/summary.json`.
+The Windows native test `openq4-jkx-setup-progress` exercises both
+titles through the production SDL renderer and event filter. It checks
+the request for a visible window, forces it hidden for the test, reads
+the half-filled bar and button pixels, and checks outside and Cancel
+clicks, cancellation persistence and window teardown. This does not
+test a real worker kill or a human interaction with the folder picker.
 
 #### Automatic installer verification
 

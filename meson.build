@@ -3318,6 +3318,13 @@ if build_engine or get_option('build_native_tests')
     endif
   endif
   if get_option('build_native_tests') and build_engine and use_sdl3_backend
+    if get_option('build_jkx_mod') and host_system == 'windows'
+      jkx_setup_progress_test = executable(
+        'openq4-jkx-setup-progress-test', files('tools/tests/native/JKXSetupProgressTest.cpp'),
+        dependencies: sdl3_dep, cpp_args: ['-DUSE_SDL3'], install: false,
+      )
+      test('openq4-jkx-setup-progress', jkx_setup_progress_test, timeout: 30)
+    endif
     text_ingress_test_headers = [root_include_dir] + sdl3_openq4_extension_includes
     android_console_source = custom_target(
       'openq4-android-console-source',
