@@ -399,6 +399,27 @@ exports, including brush counts, output hashes, module and warning lists.
 This compares the shared scene filter and image lookup against the earlier
 exporter. The retail plans contained no `.jpeg` aliases.
 
+#### Q4 conversion compatibility
+
+[The registry](../../../src/tools/q3converter/Q3Handler.inl) assigns a
+version and package family to each of 51 handlers. Increment the affected
+handler when its output semantics change. Keep gameplay builds independent
+of these versions. [Job keys](../../../src/tools/q3converter/Q3JobFingerprint.inl)
+cover the winning source bytes, logical output, handler, version, settings,
+owner, tier, relevant shared asset rule and ordered producer identities.
+Include only the manifest row for this source so an unrelated addition
+does not make the entire installation stale. Derived scenes reference their
+parent job. Scene shader decisions include BSP and shader inputs.
+
+[Owner keys](../../../src/tools/q3converter/Q3OwnerCache.inl) group the
+sorted products of each package. A matching key still requires a verified
+file digest. The staged native `jkxQ3Convert "test-cache"` fixture checked
+a fixed digest, traversal order, handler upgrades and changes to source,
+settings, ownership and shared rules. Changing the JPEG handler invalidated
+the image and its consuming material while preserving the other input.
+An in-memory ZIP fixture checked compatible reuse, an incorrect package
+identity and same-size file damage. Physical publication follows in Q5.
+
 #### PK3 inventory and playable map whitelist
 
 Enumerate the winning member at each normalized path across the selected

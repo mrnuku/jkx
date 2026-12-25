@@ -20006,6 +20006,9 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3BspCommands.inl"
 #include "Q3MapList.inl"
 #include "Q3JobGraphTest.inl"
+#include "Q3Handler.inl"
+#include "Q3JobFingerprint.inl"
+#include "Q3OwnerCache.inl"
 #include "Q3Plan.inl"
 
 // A handler returns true once it recognizes the command, even when the
@@ -20020,6 +20023,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 }
 
 static void DispatchConversion( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-cache" ) ) {
+		common->Printf( "jkxQ3Convert: cache fixtures %s\n",
+						TestHandlers( ) && TestFingerprints( ) && TestOwnerCache( ) ? "passed" : "failed" );
+		return;
+	}
 	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-plan" ) ) {
 		common->Printf( "jkxQ3Convert: planning fixtures %s\n",
 						TestMapList( ) && TestJobGraph( ) ? "passed" : "failed" );
