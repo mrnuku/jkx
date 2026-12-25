@@ -118,6 +118,7 @@ runtime_data = [
   ['def', 'welder.def'],
   ['def', 'world_movers.def'],
   ['materials', 'laser.mtr'],
+  ['materials', 'effect_flash.mtr'],
   ['def', 'client_limb.def'],
   ['def', 'corpse.def'],
   ['def', 'jan.def'],
