@@ -7,6 +7,21 @@ the [roadmap](roadmap/jkx.md).
 
 ## Compare physical and observed ownership
 
+Install clangd-resolverator at `f100616` or later into the inventory Python
+environment, for example with `python -m pip install -e <resolver-checkout>`.
+The `clangd_rslvr.sourcemap` package owns register storage, block lookup,
+reverse indexing, invalidation, sharing groups and placement reports.
+JKX supplies its historical partitions, retail bindings, four variants,
+scoring and campaign policy. Offline commands import the same package
+without requiring a running service. Game builds are unaffected.
+
+Live checks use the named `jkx` service by default. To distribute queries,
+set `JKX_SOURCEMAP_WORKERS` to space-separated names of additional services
+already started for this workspace with LLVM 23.1.7 and the same
+`builddir/compile_commands.json`. Check available memory before adding a
+service. Each has its own clangd process and index state. The tool starts
+none automatically. Unset the variable to restore serial lookup.
+
 For [L0–L7](roadmap/jkx.md#ownership-migration), use the matching register,
 current gameplay inventory, its Tree-sitter environment and the warm `jkx`
 resolver. Run from the repository root.

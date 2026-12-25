@@ -1,6 +1,8 @@
 """Implementation scope is a decision review, independent of retail correspondence and scoring."""
 from collections import Counter, defaultdict
 
+from clangd_rslvr.sourcemap import sharing
+
 import sourcemap_blocks as blocks
 
 
@@ -19,28 +21,9 @@ def scope(variants):
 
 
 def inventory(register):
-    """Group live identical ranges for discovery only. Keep each decision's own evidence."""
-    locations = defaultdict(list)
-    report = register["_blocks"]
-    for parent, link in blocks.mappings(register):
-        key = link["id"]
-        for n, (target, result) in enumerate(zip(link["jkx"], report["results"][key], strict=True), 1):
-            d = target["descriptor"]
-            identity = (d["file"], d["usr"], d["line"], d["column"], d["endLine"],
-                        d["endColumn"], d["kind"], d["fingerprint"])
-            if result["status"] not in blocks.OK or d["provisional"]:
-                identity = (key, n)
-            review = target["sharing"]
-            locations[identity].append(dict(subsystem=parent["area"], block=key, target=n,
-                                            label=link["label"], symbol=target["symbol"],
-                                            mapped=sorted(blocks.applicable(link)), review=review,
-                                            scope="pending" if review == "pending" else scope(review["variants"]),
-                                            resolution=result["status"]))
-    for identity, entries in locations.items():
-        valid = len(identity) > 2
-        variants = sorted({v for entry in entries for v in entry["mapped"]}) if valid else []
-        yield dict(file=identity[0] if valid else None, line=identity[2] if valid else None,
-                   candidate=variants, decisions=entries)
+    groups = ((link["id"], parent["area"], link["label"], blocks.applicable(link), link["jkx"])
+              for parent, link in blocks.mappings(register))
+    return sharing.inventory(groups, register["_blocks"]["results"], scope)
 
 
 def summary(rows, areas):

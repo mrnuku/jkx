@@ -23,7 +23,7 @@ class StorageTests(unittest.TestCase):
             with self.assertRaisesRegex(FileNotFoundError, "git submodule update --init"):
                 store.load(Path(work))
 
-    @patch.object(store, "MAX_BYTES", 1024)
+    @patch.object(store.store, "MAX_BYTES", 1024)
     def test_migrate_and_preserve_ranges(self):
         rows = [{"id": "npc." + name, "area": "npc", "note": "é" * 142} for name in "edcba"]
         data = {"schema": 5, "responsibilities": rows}
@@ -48,7 +48,7 @@ class StorageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Oversized"):
                 store.load(path)
 
-    @patch.object(store, "MAX_BYTES", 1024)
+    @patch.object(store.store, "MAX_BYTES", 1024)
     def test_fragment_history_and_unicode(self):
         history = [{"version": n, "notes": "🗡" * 24} for n in range(25)]
         row = {"id": "npc.test", "area": "npc", "blockMap": [{"history": history}],
@@ -133,6 +133,17 @@ class StorageTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_worker_configuration(self):
+        empty = dict(responsibilities=[])
+        with patch.dict(os.environ, JKX_SOURCEMAP_WORKERS="jkx"):
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                blocks.inspect_targets(empty, {})
+        with patch.dict(os.environ, JKX_SOURCEMAP_WORKERS="extra"):
+            state = dict(clangd="clangd version 23.1.7", result=dict(database="wrong.json"))
+            with patch("clangd_rslvr.service.api_request", return_value=state):
+                with self.assertRaisesRegex(ValueError, "database"):
+                    blocks.inspect_targets(empty, {})
+
     def test_file_local_queries_keep_endpoint_order(self):
         files = [str(Path(__file__)), str(Path(blocks.__file__)), str(Path(__file__))]
         row = {"blockMap": []}
