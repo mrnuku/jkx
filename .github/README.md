@@ -54,30 +54,30 @@ Start-JKX.cmd -Map pit2
 
 The [gameplay sourcemap](../docs/dev/jkx-sourcemap.md) tracks **1,383 responsibilities across 15 subsystems** in Jedi Outcast (JK2) and Jedi Academy (JK3), for single-player (SP) and multiplayer (MP).
 
-The table uses [sourcemap revision `e8ec70f`](https://github.com/mrnuku/jkx-sourcemap/tree/e8ec70fa9e87629ba4b9c93291fe2e2b2c92739d). **Common** measures completion across all four variants. **SP** and **MP** compare both games in that mode. Each column includes only outcomes registered for every variant in its group and awards their weight only when all of them fully implement the outcome. A dash means no eligible outcomes.
+The table uses [sourcemap revision `54f1855`](https://github.com/mrnuku/jkx-sourcemap/tree/54f185538214c78fe3c78d0502b7e8c41512c7db). **Common** measures completion across all four variants. **SP** and **MP** compare both games in that mode. Each column includes only outcomes registered for every variant in its group and awards their weight only when all of them fully implement the outcome. A dash means no eligible outcomes.
 
 🟢 ≥60% · 🟡 40–59% · 🟠 20–39% · 🔴 <20%
 
 | Subsystem | Common | SP | MP | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 🟢 78.5% | 🟢 93.1% | 🟢 74.7% | 🟢 93.1% | 🟢 91.4% | 🟢 89.3% | 🟢 75.5% |
-| Combat | 🟢 86.7% | 🟢 95.2% | 🟢 89.5% | 🟢 95.2% | 🟢 89.5% | 🟢 95.8% | 🟢 95.5% |
-| World entities | 🟢 85.5% | 🟢 89.3% | 🟢 87.1% | 🟢 95.0% | 🟢 92.9% | 🟢 87.1% | 🟢 82.2% |
-| Presentation | 🔴 16.8% | 🟠 25.7% | 🔴 19.5% | 🟠 29.5% | 🟠 22.8% | 🟠 25.8% | 🟠 21.6% |
-| Game systems | 🟢 78.6% | 🟢 96.3% | 🟢 73.3% | 🟢 96.3% | 🟢 80.0% | 🟢 96.3% | 🟢 73.7% |
-| NPCs | 🟢 66.7% | 🟢 75.7% | 🟢 66.7% | 🟢 78.0% | 🟢 100.0% | 🟢 70.7% | 🟠 27.6% |
-| Jedi AI | 🔴 0.0% | 🟢 63.0% | 🟢 100.0% | 🟢 93.5% | 🟢 100.0% | 🟢 61.4% | 🟠 34.8% |
+| Player | 🟢 89.6% | 🟢 96.6% | 🟢 93.2% | 🟢 96.6% | 🟢 95.1% | 🟢 94.7% | 🟢 91.7% |
+| Combat | 🟢 93.3% | 🟢 100.0% | 🟢 94.7% | 🟢 100.0% | 🟢 94.7% | 🟢 100.0% | 🟢 100.0% |
+| World entities | 🟢 95.2% | 🟢 90.9% | 🟢 95.7% | 🟢 95.0% | 🟢 95.7% | 🟢 89.2% | 🟢 94.4% |
+| Presentation | 🟡 52.8% | 🟢 67.6% | 🟡 58.2% | 🟢 67.8% | 🟢 61.0% | 🟢 67.2% | 🟢 61.9% |
+| Game systems | 🟢 78.6% | 🟢 96.3% | 🟢 73.3% | 🟢 96.3% | 🟢 80.0% | 🟢 96.3% | 🟢 78.9% |
+| NPCs | 🟢 100.0% | 🟢 89.3% | 🟢 100.0% | 🟢 89.9% | 🟢 100.0% | 🟢 88.4% | 🟢 76.5% |
+| Jedi AI | 🟢 100.0% | 🟢 97.8% | 🟢 100.0% | 🟢 97.8% | 🟢 100.0% | 🟢 93.0% | 🟢 95.7% |
 | Saber | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 99.2% |
-| Weapons | 🟢 80.8% | 🟢 95.5% | 🟢 83.6% | 🟢 97.0% | 🟢 91.8% | 🟢 94.9% | 🟢 82.8% |
-| Force | 🟢 83.3% | 🟢 100.0% | 🟢 86.9% | 🟢 100.0% | 🟢 97.0% | 🟢 100.0% | 🟢 88.0% |
-| Mission scripting | 🟢 66.7% | 🟢 73.8% | 🟢 75.0% | 🟢 75.7% | 🟢 75.0% | 🟢 74.9% | 🟢 61.0% |
-| Networking | — | 🟢 100.0% | 🟢 94.7% | 🟢 100.0% | 🟢 94.7% | 🟢 100.0% | 🟢 85.2% |
-| Game modes | 🔴 0.0% | 🟡 50.0% | 🟢 75.0% | 🟡 50.0% | 🟢 83.7% | 🟡 50.0% | 🟢 81.5% |
+| Weapons | 🟢 88.5% | 🟢 97.0% | 🟢 93.2% | 🟢 97.0% | 🟢 95.9% | 🟢 96.2% | 🟢 93.1% |
+| Force | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% |
+| Mission scripting | 🟢 100.0% | 🟢 85.5% | 🟢 100.0% | 🟢 85.6% | 🟢 100.0% | 🟢 86.6% | 🟢 77.4% |
+| Networking | — | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% |
+| Game modes | 🔴 0.0% | 🟡 50.0% | 🟢 95.0% | 🟡 50.0% | 🟢 97.7% | 🟡 50.0% | 🟢 95.4% |
 | Bots | — | — | 🟢 100.0% | — | 🟢 100.0% | — | 🟢 97.7% |
-| Vehicles | — | 🟢 85.7% | — | 🟢 85.7% | 🔴 0.0% | 🟡 57.5% | 🟡 44.4% |
-| **Overall** | **64.2%** | **73.7%** | **67.3%** | **77.3%** | **71.7%** | **72.6%** | **59.3%** |
+| Vehicles | — | 🟢 85.7% | — | 🟢 85.7% | 🔴 0.0% | 🟢 82.5% | 🟢 72.2% |
+| **Overall** | **80.8%** | **87.9%** | **84.9%** | **88.6%** | **85.9%** | **87.6%** | **84.0%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 9,958 mapped targets. Of these, 1,661 are shared across all four variants, 2,298 only by the two campaigns and 1,841 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 12,087 mapped targets. Of these, 1,825 are shared across all four variants, 2,449 only by the two campaigns and 2,091 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
