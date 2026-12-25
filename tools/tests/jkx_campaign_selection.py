@@ -56,9 +56,17 @@ def check_selection():
     for slot, amount in enumerate((300, 300, 300, 400, 300, 400, 400, 10, 10, 5, 5)):
         if int(fields[f"ammo_select{slot}"]) != amount:
             raise ValueError(f"Incorrect weapon selection ammunition {slot}")
-        cue = game / fields[f"snd_select{slot}"]
-        if not cue.is_file() or cue.read_bytes()[:4] != b"RIFF":
+        path = fields[f"snd_select{slot}"]
+        cue = game / path
+        if (not re.fullmatch(r"sound/jk3/weapons/[\w/-]+\.wav", path)
+                or not cue.is_file() or cue.read_bytes()[:4] != b"RIFF"):
             raise ValueError(f"Missing selection cue {slot}")
+    if "snd_nomenu" in fields and (fields["snd_nomenu"] != "sound/jk3/misc/nomenu.wav"
+                                  or (game / fields["snd_nomenu"]).stat().st_size <= 44):
+        raise ValueError("Invalid disabled menu sound")
+    for key, path in fields.items():
+        if key.startswith("voice_") and not re.fullmatch(r"sound/jk3/chars/[\w/-]+\.wav", path):
+            raise ValueError(f"Invalid selection voice {key}: {path}")
     if fields["snd_select9"] != fields["snd_select10"] or len({fields[f"snd_select{i}"] for i in range(11)}) != 10:
         raise ValueError("Weapon selection sound aliases disagree with the authored menu")
     for slot, destination in enumerate(("tier_mapname", "hoth2", "vjun1", "taspir1")):

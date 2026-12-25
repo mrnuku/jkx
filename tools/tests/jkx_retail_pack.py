@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_setup_recipes import (
-    MOVIES, SCENES, SPRITES, VOICE, WIND, check_dialogue, check_scene_audio, check_unions, staged_catalog,
+    MOVIES, SCENES, SPRITES, VOICE, WIND, check_academy_samples, check_dialogue, check_scene_audio, check_unions, staged_catalog,
 )
 from jkx_setup_scenes import scene_files
 
@@ -135,6 +135,10 @@ def check_audio_owners(files, owners, title):
                     if not owners.get(path, "").startswith(f"assets_{title}2"):
                         raise ValueError(f"{key} does not bind installed media for {ref!r}")
     if title == "jk3":
+        with ZipFile(files["assets_jk33.pk4"]) as archive:
+            for sample in check_academy_samples(archive, owners):
+                if not owners[sample].startswith("assets_jk32"):
+                    raise ValueError(f"Expected a retail media owner for {sample}")
         keys = VOICE | {f"maps/jk3/{stem}.script" for stem in SCENES}
         keys.update(f"lipsync/jk3_{stem}_captions.lipsync" for stem in SCENES)
         text = {}
@@ -302,7 +306,7 @@ def check_item_reuse(log, title):
 
 def check_audio_reuse(log, title):
     bound = re.search(rf"jkxQ3Convert: {title} bound (\d+) direct retail samples", log)
-    if not bound or int(bound[1]) < (803 if title == "jk2" else 1624):
+    if not bound or int(bound[1]) < (803 if title == "jk2" else 1788):
         raise ValueError(f"Missing direct {title} voice bindings to the installed sound volumes")
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) decoded samples, (\d+) independent conversions", log)
     if not match or not int(match[1]) or "could not reuse verified audio" in log:

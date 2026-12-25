@@ -12,9 +12,34 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_jk3_arena import arena_actor_media, arena_chunks, chunk_graphs, validate_starts
 import convert_jk3_arena as arena
+import convert_yavin as yavin
 
 
 class ArenaPublication(unittest.TestCase):
+    def test_campaign_wave_keeps_one_verified_owner(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as work:
+            root = Path(work).resolve()
+            game = root / "export"
+            key = "sound/jk3/chars/luke/misc/test.wav"
+            receipt = root / ".tmp/jkx/jk3-selection.json"
+            receipt.parent.mkdir(parents=True)
+            data = b"sample"
+            prior = {key: sha256(data).hexdigest()}
+            staged = root / "runtime/jkx" / key
+            for path in (game / key, staged):
+                path.parent.mkdir(parents=True)
+                path.write_bytes(data)
+            with patch.multiple(yavin, ROOT=root, RUNTIME=root / "runtime"):
+                with self.assertRaises(FileExistsError):
+                    list(yavin.campaign_outputs(game, [key], {}))
+                receipt.write_text(json.dumps(prior))
+                self.assertEqual(list(yavin.campaign_outputs(game, [key, "def/x.def"], {})), ["def/x.def"])
+                self.assertEqual(list(yavin.campaign_outputs(game, [key], prior)), [key])
+                (game / key).write_bytes(b"different")
+                with self.assertRaises(ValueError):
+                    list(yavin.campaign_outputs(game, [key], {}))
+                self.assertEqual(staged.read_bytes(), data)
+
     def test_retry_owns_only_generated_files(self):
         args = SimpleNamespace(map="ctf1", step="republish")
         with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as work:

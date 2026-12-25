@@ -34,8 +34,10 @@ def check_howler_assets():
         raise ValueError("Howler model must place Academy's actor origin 24 units above the Q4 hull floor")
     root = RUNTIME / "jkx"
     sound = (root / "sound/jk3_howler.sndshd").read_text(encoding="utf-8")
-    samples = set(re.findall(r"^sound/jk3/y1b_howler_\w+\.wav$", sound, re.M))
-    if len(samples) != 39 or any((root / sample).stat().st_size <= 44 for sample in samples):
+    samples = re.findall(r"^sound/\S+\.wav$", sound, re.M)
+    if (len(samples) != 39 or len(set(samples)) != 39
+            or any(not re.fullmatch(r"sound/jk3/chars/howler/(?:misc/)?\w+\.wav", sample)
+                   or (root / sample).stat().st_size <= 44 for sample in samples)):
         raise ValueError("Incomplete Howler sound bank")
     events = re.findall(r"frame \d+ sound_body (jk3/howler/\w+)", cast)
     if len(events) != 24 or not set(events).issubset(sound.splitlines()):
