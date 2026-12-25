@@ -163,7 +163,7 @@ jkx::jediStepMP_t jkxNPC::JediCombatDistanceJK3MP( idEntity &target, int reach, 
 	if ( jkx::JediFlyingBladeJK3MP( spawnArgs ) &&
 		 !jkx::SaberInBrokenParry( static_cast<jkx::saberMoveName_t>( spawnArgs.GetInt( "saberMove" ) ) ) ) {
 		const float blade = spawnArgs.GetFloat( "saberEntityDist" );
-		step = reach < blade ? step_t::Retreat : reach > blade && reach > 100 ? step_t::Advance : step_t::Hold;
+		step			  = jkx::JediFlightStepJK3MP( reach, blade );
 		jediAltAttackJK3MP =
 			throwReady && spawnArgs.GetBool( "saberLeaving" ) && spawnArgs.GetInt( "force_saberthrow_level" ) > 1;
 	} else if ( !jkx::TimerDone( spawnArgs, "taunting", now ) ) {
@@ -171,12 +171,12 @@ jkx::jediStepMP_t jkxNPC::JediCombatDistanceJK3MP( idEntity &target, int reach, 
 		const int remaining = spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP
 								  ? spawnArgs.GetInt( "forceHandExtendTime" ) - now
 								  : 0;
-		if ( jkx::JediTauntIgniteJK3MP( reach, remaining ) ) {
+		if ( !jkx::JediFlyingBladeJK3MP( spawnArgs ) && jkx::JediTauntIgniteJK3MP( reach, remaining ) ) {
 			SaberActiveJK3MP( true, true );
-			if ( reach <= 64 ) {
-				jediAttackJK3MP = true;
-				spawnArgs.Delete( "taunting" );
-			}
+		}
+		if ( reach <= 64 ) {
+			jediAttackJK3MP = true;
+			spawnArgs.Delete( "taunting" );
 		}
 	} else if ( spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) ) {
 		step = reach > 0 ? jkx::jediStepMP_t::Advance : jkx::jediStepMP_t::Hold;
@@ -217,8 +217,12 @@ jkx::jediStepMP_t jkxNPC::JediCombatDistanceJK3MP( idEntity &target, int reach, 
 			target.IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( &target ) : NULL;
 		const bool gripped = actor && ( target.spawnArgs.GetInt( "force_grip_until" ) > now ||
 										( player && player->GripCrippledJK3MP( ) ) );
-		const bool throwing =
-			actor && ( player ? player->SaberFlight( ).rank != 0 : jkx::JediFlyingBladeJK3MP( target.spawnArgs ) );
+		// Grip only gets its extra roll against an actual throw.
+		const bool throwing = player
+								  ? player->HasThrownSaberJK3MP( )
+								  : target.IsType( jkxNPC::Type ) &&
+										jkx::HasThrownSaberJK3MP( jkx::JediFlyingBladeJK3MP( target.spawnArgs ),
+																  static_cast<jkxNPC &>( target ).jediRetrieveAfter );
 		const bool gripping = actor && ( player ? player->ForceGlowStateMP( ).gripUntil > player->ForceGlowTimeMP( )
 												: target.spawnArgs.GetBool( "force_grip" ) );
 		const bool rush		= enemyGrounded && ( parryDone || rank > jk2::RANK_LT ) && ( reach > 200 || !dontFire );

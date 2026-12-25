@@ -50,6 +50,8 @@
 #include "../sp/weapon/SaberResponse.inl"
 #include "../weapon/SaberSuperBreak.h"
 #include "../jk3sp/ai/Alora.h"
+#include "JediAmbush.h"
+#include "../jk3sp/ai/Specialist.h"
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/ai/JediAttack.h"
 #include "../jk3sp/weapon/Kick.h"
@@ -732,43 +734,24 @@ void jkxJedi::Event_PostSpawn( ) {
 }
 
 bool jkxJedi::CheckAmbushPlayer( idPlayer &player ) {
-	if ( player.health <= 0 || player.fl.notarget || team == player.team || !IsAllowedTarget( &player ) ) {
+	if ( !ValidOpponentSP( &player ) || !IsAllowedTarget( &player ) ) {
 		return false;
 	}
 	const bool cloaked = spawnArgs.GetBool( "cloaked" );
 	if ( !cloaked && UnderPlayerCrosshair( player ) ) {
 		return true;
 	}
-	const idVec3 target		= player.GetPhysics( )->GetOrigin( );
-	const idVec3 offset		= physicsObj.GetOrigin( ) - target;
-	const float	 horizontal = offset.x * offset.x + offset.y * offset.y;
-	if ( !gameLocal.InPlayerPVS( this ) ) {
+	if ( !SharesPVS( player ) ) {
 		return false;
 	}
 	if ( !cloaked ) {
 		lookTarget = &player;
 	}
-	if ( offset.z <= 0.0f || offset.z > 512.0f || horizontal > 384.0f * 384.0f ) {
-		return false;
-	}
-	if ( horizontal > 64.0f * 64.0f ) {
-		const idVec3   eyes	  = GetEyePosition( );
-		const idAngles facing = viewAxis.ToAngles( );
-		const idVec3 spots[] = { target, player.GetEyePosition( ), player.GetPhysics( )->GetAbsBounds( ).GetCenter( ) };
-		bool		 inView	 = false;
-		for ( const idVec3 &spot : spots ) {
-			const idAngles angles = ( spot - eyes ).ToAngles( );
-			if ( idMath::Fabs( idMath::AngleNormalize180( facing.yaw - angles.yaw ) ) <= ( cloaked ? 30.0f : 45.0f ) &&
-				 idMath::Fabs( idMath::AngleNormalize180( facing.pitch - angles.pitch ) ) <= 90.0f ) {
-				inView = true;
-				break;
-			}
-		}
-		if ( !inView ) {
-			return false;
-		}
-	}
-	return CanSee( &player, false );
+	const idVec3 offset		= jkx::OutcastActorOrigin( *this ) - jkx::OutcastActorOrigin( player );
+	const float	 horizontal = offset.ToVec2( ).LengthSqr( );
+	const bool	 inView =
+		horizontal > 4096.0f && jk2::ActorInFOV( *this, player, viewAxis[ 0 ], cloaked ? 30.0f : 45.0f, 90.0f );
+	return jkx::JediAmbushRange( offset.z, horizontal, inView ) && TargetVisibleSP( player, false );
 }
 
 // Patrol detection and NPC_Use release the same suspended pose.
@@ -777,9 +760,7 @@ void jkxJedi::AmbushSP( ) {
 	ReleaseCeilingHold( );
 	StartPhase( RECOVER, "BOTH_CEILING_DROP" );
 	IgniteBlade( GetEnemy( ), false );
-	if ( IsShadowtrooper( ) ) {
-		SetCloaked( false );
-	}
+	SetCloaked( false );
 	const int anger = 1 + JediRandomInt( 3 );
 	if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) &&
 		 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) ) {
@@ -7156,19 +7137,32 @@ void jkxJedi::IgniteBlade( const idEntity *enemy, bool finishingGesture ) {
 }
 
 void jkxJedi::CombatIdle( idEntity &opponent ) {
-	const int			  now = gameLocal.time;
+	const int  now	   = gameLocal.time;
+	const bool academy = AcademyBehavior( );
+	if ( academy && !jkx::JediCanTauntJK3SP( now, spawnArgs.GetInt( "force_rage_until" ),
+											 spawnArgs.GetInt( "force_rage_recovery" ), spawnArgs.GetBool( "scepter" ),
+											 spawnArgs.GetBool( "sithSword" ) ) ) {
+		return;
+	}
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	const bool	bladeTaunt =
+		!academy ||
+		( !jkx::FlightSpecialistJK3( kind ) &&
+		  ( idStr::Icmp( kind, "reborn" ) || jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) );
 	const jk2::jediIdle_t choice = jk2::JediCombatIdle(
-		JediRandomInt, EnemyDistance( opponent ), spawnArgs.GetInt( "aggression" ),
-		idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) == 0, team == TEAM_MARINE,
-		spawnArgs.GetBool( "saber_active" ), !jk2::JediTimerActive( spawnArgs.GetInt( "chatter" ), now ),
+		JediRandomInt, static_cast<int>( EnemyDistance( opponent ) ), spawnArgs.GetInt( "aggression" ),
+		!idStr::Icmp( kind, "shadowtrooper" ), ActorSideSP( *this ) == TEAM_MARINE,
+		bladeTaunt && spawnArgs.GetBool( "saber_active" ), !jk2::JediTimerActive( spawnArgs.GetInt( "chatter" ), now ),
 		jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), now ), SaberInFlight( ) );
 	if ( choice == jk2::jediIdle_t::NONE ) {
 		return;
 	}
 	if ( choice != jk2::jediIdle_t::VOICE ) {
-		spawnArgs.SetBool( "saber_active", false );
+		if ( !academy || jkx::JediExtinguishTauntJK3SP( saberAnimLevel ) ) {
+			spawnArgs.SetBool( "saber_active", false );
+			PlayBladeSwitchSound( false, SND_CHANNEL_ANY );
+		}
 		spawnArgs.SetInt( "aggression", 3 );
-		PlayBladeSwitchSound( false, SND_CHANNEL_ANY );
 	}
 	if ( choice == jk2::jediIdle_t::LOWER_AND_GESTURE ) {
 		spawnArgs.SetInt( "taunting", now + 5500 );
@@ -7891,7 +7885,7 @@ void jkxJedi::ThinkNPC( ) {
 		}
 		idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( !GetEnemy( ) ) {
-			if ( !combat.fl.aware ) {
+			if ( !combat.fl.aware || !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 				return;
 			}
 			idEntity *target = player && CheckAmbushPlayer( *player ) ? player : NULL;
@@ -7900,7 +7894,8 @@ void jkxJedi::ThinkNPC( ) {
 				idEntityPtr<idEntity>	 source;
 				if ( event && event->level >= jkx::alertLevel_t::DANGER && source.SetSpawnId( event->ownerSpawnId ) ) {
 					idEntity *entity = source.GetEntity( );
-					if ( entity && entity->IsType( idActor::Type ) && static_cast<idActor *>( entity )->team == team ) {
+					if ( entity && entity->IsType( idActor::Type ) &&
+						 ActorSideSP( *static_cast<idActor *>( entity ) ) == ActorSideSP( *this ) ) {
 						target = entity;
 						if ( DebugActions( ) ) {
 							gameLocal.Printf( "JEDI_AMBUSH_DANGER t=%d actor=%s owner=%s event=%d age=%d\n",

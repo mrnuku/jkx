@@ -1,4 +1,5 @@
 #include "BobaFett.h"
+#include "Jedi.h"
 #include "../../ai/JetPack.h"
 #include "../../ai/JediPrediction.h"
 #include "../../ai/ClearPath.h"
@@ -126,19 +127,33 @@ void jkxNPC::BobaBehaviorJK3MP( ) {
 		} else if ( !jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) ) {
 			return;
 		}
-		const idVec3 predicted = jkx::JediEnemyInfo( *this, *target, 0.0f ).destination;
-		if ( !jkx::ClearPathToSpot( *this, target, predicted ) ) {
+		const jkx::jediEnemyInfo_t info	 = jkx::JediEnemyInfo( *this, *target, 0.0f );
+		const bool				   chase = spawnArgs.GetBool( "chaseEnemies", "1" );
+		const bool enemyMove			 = move.moveCommand == MOVE_TO_ENEMY && move.goalEntity.GetEntity( ) == target;
+		const bool blocked				 = enemyMove && move.fl.blocked;
+		const bool contact				 = blocked && move.obstacle.GetEntity( ) == target;
+		if ( !jkx::ClearPathToSpot( *this, target, info.destination ) ) {
 			if ( ( visible || ( now - spawnArgs.GetInt( "enemyLastSeenTime" ) < 500 && delta * viewAxis[ 0 ] > 0 ) ) &&
 				 JediTryJumpJK3MP( target, spot ) ) {
 				return;
 			}
-			if ( MoveToEnemy( ) && !move.fl.blocked ) {
+			if ( chase && MoveToEnemy( ) && !blocked && !move.fl.blocked && !move.fl.done ) {
 				return;
 			}
-		} else if ( delta.LengthSqr( ) > 256 * 256 && spawnArgs.GetBool( "chaseEnemies", "1" ) ) {
-			MoveToEnemy( );
-		} else {
-			StopMove( MOVE_STATUS_DONE );
+		}
+		const jkx::jediStepMP_t step =
+			jkx::BobaDistanceJK3MP( int( info.distance ), !jkx::TimerDone( spawnArgs, "flameTime", now ) );
+		const bool retreat = step == jkx::jediStepMP_t::Retreat;
+		const bool request = chase && physicsObj.OnGround( ) && step != jkx::jediStepMP_t::Hold &&
+							 ( !retreat || jkx::TimerDone( spawnArgs, "noRetreat", now ) );
+		jediFocusJK3MP	   = target;
+		const bool moving  = JediStepJK3MP( spot, request, retreat, contact, enemyMove && !blocked );
+		if ( request && JediMoveClearJK3MP( jediForwardJK3MP, jediRightJK3MP, true ) ) {
+			jediRetreatJK3MP = retreat;
+			jediCommandJK3MP = !moving && retreat;
+		} else if ( request ) {
+			jediCommandJK3MP = true;
+			jediRetreatJK3MP = jediForwardJK3MP < 0;
 		}
 	} else {
 		StopMove( MOVE_STATUS_DONE );

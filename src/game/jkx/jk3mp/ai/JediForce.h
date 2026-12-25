@@ -10,6 +10,21 @@ constexpr bool JediPowerHeldJK3MP( bool active, int level ) {
 	return active && level > 1;
 }
 
+// A wall-flip opening suppresses Jedi_FaceEnemy. An established high-rank
+// Grip keeps both view angles fixed even when the target moves.
+constexpr bool JediHoldViewJK3MP( bool canTurn, bool grip, int level ) {
+	return !canTurn || JediPowerHeldJK3MP( grip, level );
+}
+
+// The tactical throw branch compares integer reach against the actual
+// hilt distance. Only the advance has a 100-unit minimum.
+constexpr jediStepMP_t JediFlightStepJK3MP( int reach, float blade ) {
+	if ( reach < blade ) {
+		return jediStepMP_t::Retreat;
+	}
+	return reach > blade && reach > 100 ? jediStepMP_t::Advance : jediStepMP_t::Hold;
+}
+
 constexpr bool JediWoundedJK3MP( int health, int maximum ) {
 	return health < maximum * 0.75f;
 }

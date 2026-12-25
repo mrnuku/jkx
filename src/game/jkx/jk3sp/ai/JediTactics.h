@@ -4,6 +4,17 @@
 
 // Raven Academy AI_Jedi.cpp, Jedi_CombatDistance, Jedi_Aggression and Jedi_ReCalcParryTime.
 namespace jkx {
+
+// Academy Jedi_CombatIdle excludes these before rolling for a taunt.
+constexpr bool JediCanTauntJK3SP( int now, int rageUntil, int recoveryUntil, bool scepter, bool sithSword ) {
+	return now >= rageUntil && now >= recoveryUntil && !scepter && !sithSword;
+}
+
+// Staff and dual users still perform the taunt and change aggression.
+constexpr bool JediExtinguishTauntJK3SP( int style ) {
+	return style != 6 && style != 7;
+}
+
 // Academy AI_Jedi.cpp, Jedi_InSpecialMove. Check healing before nearby enemies.
 enum class twinOrder_t {
 	HEAL,

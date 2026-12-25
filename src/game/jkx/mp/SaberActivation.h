@@ -26,6 +26,12 @@ constexpr saberSwitch_t SaberSwitchMP( bool academy, bool active, bool partial, 
 
 constexpr int SABER_RETRIEVE_DELAY = 3000;
 
+// A detached hilt retains saberInFlight but clears saberEntityNum until
+// retrieval begins. Passing the deadline alone does not recall the hilt.
+constexpr bool HasThrownSaberJK3MP( bool flying, int retrieveAfter ) {
+	return flying && !retrieveAfter;
+}
+
 constexpr bool RetrieveSaberJK3MP( int now, int retrieveAfter, bool attack ) {
 	// MAX_LEAVE_TIME starts after the three-second vulnerable window.
 	return now > retrieveAfter && ( attack || now - retrieveAfter > 20000 );

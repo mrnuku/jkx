@@ -47,6 +47,14 @@ enum class jediStepMP_t {
 	Retreat
 };
 
+// Boba closes for a flame burst and otherwise keeps a ranged weapon standoff.
+constexpr jediStepMP_t BobaDistanceJK3MP( int reach, bool flaming ) {
+	if ( flaming ) {
+		return reach > 50 ? jediStepMP_t::Advance : reach <= 0 ? jediStepMP_t::Retreat : jediStepMP_t::Hold;
+	}
+	return reach > 1024 ? jediStepMP_t::Advance : reach < 200 ? jediStepMP_t::Retreat : jediStepMP_t::Hold;
+}
+
 // Jedi_CombatDistance receives integer reach after subtracting the first
 // blade and body allowance. These are the ordinary movement choices after
 // the special saber and Force opportunities have declined.

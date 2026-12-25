@@ -38,6 +38,7 @@
 #include "PlayerEvent.h"
 #include "SaberStyle.h"
 #include "FlightState.h"
+#include "SaberActivation.h"
 #include "../jk2mp/SaberContact.h"
 #include "../jk3mp/SaberContact.h"
 #include "../jk2mp/Scope.h"
@@ -479,6 +480,10 @@ public:
 	bool HasForcePowersJK3MP( ) const;
 	int SaberDrawStyle( ) const {
 		return predicted.style.DrawLevel( );
+	}
+
+	bool HasThrownSaberJK3MP( ) const {
+		return jkx::HasThrownSaberJK3MP( predicted.flight.rank != 0, retrieveAfter );
 	}
 
 	const jkx::saberFlight_t &SaberFlight( ) const {

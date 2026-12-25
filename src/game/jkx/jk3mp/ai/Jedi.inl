@@ -5,6 +5,14 @@
 #include "../../ai/JediDirection.h"
 #include "../../ai/JediJump.h"
 
+namespace jkx {
+
+static bool JediFlyingBladeJK3MP( const idDict &args ) {
+	return args.GetBool( "saberInFlight" ) || args.GetBool( "saber_inflight" );
+}
+
+} // namespace jkx
+
 bool jkxNPC::JediJumpingJK3MP( idEntity *goal ) {
 	if ( !spawnArgs.FindKey( "forceJumpChasing" ) ) {
 		return false;
@@ -143,8 +151,13 @@ bool jkxNPC::JediWatchPointJK3MP( idVec3 &point ) {
 										   : focus->GetPhysics( )->GetOrigin( );
 	if ( focus == GetEnemy( ) ) {
 		const idVec3 eyes = jk2::ActorHeadSpot( *this );
-		const char	*pose = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-		if ( spawnArgs.GetBool( "saberInFlight" ) || spawnArgs.GetBool( "saber_inflight" ) ) {
+		if ( jkx::JediHoldViewJK3MP( jkx::TimerDone( spawnArgs, "noturn", gameLocal.time ),
+									 spawnArgs.GetBool( "force_grip" ), spawnArgs.GetInt( "force_grip_level" ) ) ) {
+			point = eyes + idAngles( lookAng.pitch, move.current_yaw, 0 ).ToForward( ) * 128;
+			return true;
+		}
+		const char *pose = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		if ( jkx::JediFlyingBladeJK3MP( spawnArgs ) ) {
 			idAngles angles = ( point - eyes ).ToAngles( );
 			angles.pitch += 10;
 			point = eyes + angles.ToForward( ) * 128;
@@ -152,14 +165,13 @@ bool jkxNPC::JediWatchPointJK3MP( idVec3 &point ) {
 					!idStr::Icmp( pose, "BOTH_ATTACK_BACK" ) ) {
 			point = eyes - ( point - eyes );
 		}
-		if ( !jkx::TimerDone( spawnArgs, "noturn", gameLocal.time ) ) {
-			point = eyes + idAngles( ( point - eyes ).ToAngles( ).pitch, move.current_yaw, 0 ).ToForward( ) * 128;
-		}
 	}
 	return true;
 }
 
 void jkxNPC::JediPatrolJK3MP( ) {
+	bool	   immediate = false;
+	const bool lit		 = spawnArgs.GetBool( "saber_active" ) && !spawnArgs.GetInt( "saberHolstered" );
 	if ( !spawnArgs.GetBool( "look_for_enemies" ) ||
 		 ( ( spawnArgs.GetInt( "spawnflags" ) & 16 ) && spawnArgs.FindKey( "noClipPreviousMoveType" ) ) ) {
 		return;
@@ -183,7 +195,32 @@ void jkxNPC::JediPatrolJK3MP( ) {
 		}
 		best	= candidate;
 		closest = distance;
-		if ( jkx::JediPatrolAttackJK3MP( distance, count, spawnArgs.GetBool( "saber_active" ) ) ) {
+		immediate = jkx::JediPatrolAttackJK3MP( distance, count, lit );
+		// A thrown saber heading toward us provokes an attack before the
+		// architecture LOS check, even if its owner is still far away.
+		if ( !immediate && !candidate->spawnArgs.GetInt( "saberHolstered" ) ) {
+			const jkx::saberFlight_t *flight = NULL;
+			if ( candidate->IsType( jkxMultiplayerPlayer::Type ) ) {
+				const jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( candidate );
+				if ( player->HasThrownSaberJK3MP( ) ) {
+					flight = &player->SaberFlight( );
+				}
+			} else if ( candidate->IsType( jkxNPC::Type ) &&
+						static_cast<jkxNPC *>( candidate )->GetGameTitle( ) == jkx::GAME_JK3 ) {
+				const jkxNPC *npc = static_cast<jkxNPC *>( candidate );
+				if ( jkx::HasThrownSaberJK3MP( npc->JediFlightJK3MP( ).rank != 0, npc->jediRetrieveAfter ) ) {
+					flight = &npc->JediFlightJK3MP( );
+				}
+			}
+			if ( flight ) {
+				idVec3		toMe	  = origin - flight->position;
+				idVec3		velocity  = flight->velocity;
+				const float saberDist = toMe.Normalize( );
+				velocity.Normalize( );
+				immediate = jkx::JediIncomingBladeJK3MP( saberDist, velocity * toMe );
+			}
+		}
+		if ( immediate ) {
 			break;
 		}
 	}
@@ -192,7 +229,7 @@ void jkxNPC::JediPatrolJK3MP( ) {
 		JediErosionJK3MP( );
 		return;
 	}
-	if ( !jkx::JediPatrolAttackJK3MP( closest, count, spawnArgs.GetBool( "saber_active" ) ) ) {
+	if ( !immediate ) {
 		if ( !JediSightJK3MP( *this, *best ) ) {
 			return;
 		}
@@ -211,9 +248,16 @@ void jkxNPC::JediPatrolJK3MP( ) {
 			}
 			if ( closest < 440 * 440 || count >= 2 ) {
 				jediFocusJK3MP = best;
-				if ( closest < 330 * 330 ) {
+				if ( closest < 330 * 330 && !jkx::JediFlyingBladeJK3MP( spawnArgs ) ) {
 					SaberActiveJK3MP( true, true );
 				}
+			} else if ( closest < 550 * 550 || count == 1 ) {
+				// Raven checks the timer again after resetting it above.
+				if ( jkx::TimerDone( spawnArgs, "watchTime", now ) ) {
+					jediFocusJK3MP = best;
+				}
+			} else {
+				LookAtEntity( best, MS2SEC( spawnArgs.GetInt( "watchTime" ) - now ) );
 			}
 			return;
 		}
@@ -333,6 +377,26 @@ void jkxNPC::JediGaitJK3MP( idVec3 &delta ) {
 	}
 }
 
+bool jkxNPC::JediStepJK3MP( const idVec3 &spot, bool request, bool retreat, bool contact, bool useSeek ) {
+	const bool advance = request && !contact && MoveToEnemy( );
+	const bool moving  = advance && move.moveCommand == MOVE_TO_ENEMY;
+	if ( !moving && move.moveCommand == MOVE_TO_ENEMY ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	// Contact with the goal ends a native chase, but we can still back away.
+	if ( moving || ( request && retreat && ( contact || advance ) ) ) {
+		// Reverse the selected route after navigation, as Jedi_Move does.
+		idVec3 dir = ( moving && useSeek ? move.seekPos : spot ) - physicsObj.GetOrigin( );
+		dir.z	   = 0;
+		dir.Normalize( );
+		const idMat3 yaw  = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+		const int	 sign = retreat ? -1 : 1;
+		jediForwardJK3MP  = sign * jkx::MoveCommandByte( dir * yaw[ 0 ] );
+		jediRightJK3MP	  = sign * jkx::MoveCommandByte( -( dir * yaw[ 1 ] ) );
+	}
+	return moving;
+}
+
 void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	const int  now			 = gameLocal.time;
 	const bool chase		 = spawnArgs.GetBool( "chaseEnemies", "1" );
@@ -363,8 +427,10 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 		const bool recent =
 			jk2::JediRecentOpponent( now, spawnArgs.GetInt( "enemyLastSeenTime" ),
 									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &target ) );
-		idVec3 point;
-		if ( ( recent || JediSightJK3MP( *this, target ) ) && JediWatchPointJK3MP( point ) ) {
+		if ( recent || JediSightJK3MP( *this, target ) ) {
+			// NPC_FaceEnemy uses the target itself for the chase jump, without
+			// the saber throw pitch offset or backward attack facing.
+			const idVec3 point	 = actor ? jk2::ActorHeadSpot( static_cast<idActor &>( target ) ) : spot;
 			idAngles desired = ( point - jk2::ActorHeadSpot( *this ) ).ToAngles( );
 			desired.Normalize360( );
 			if ( jk2::JediFacingEnemy( desired.yaw, idMath::AngleNormalize360( move.current_yaw ), desired.pitch,
@@ -420,28 +486,13 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	JediStrafeJK3MP( target );
 	JediCombatEventsJK3MP( );
 	const jkx::jediStepMP_t step = JediCombatDistanceJK3MP( target, reach, enemyGrounded );
-	if ( step == jkx::jediStepMP_t::Advance ) {
+	if ( step == jkx::jediStepMP_t::Advance && !jkx::JediFlyingBladeJK3MP( spawnArgs ) ) {
 		SaberActiveJK3MP( true, true );
 	}
 	const bool retreat = step == jkx::jediStepMP_t::Retreat;
 	const bool request = chase && grounded && step != jkx::jediStepMP_t::Hold &&
 						 ( !retreat || jkx::TimerDone( spawnArgs, "noRetreat", now ) );
-	const bool advance = request && !contact && MoveToEnemy( );
-	const bool moving  = advance && move.moveCommand == MOVE_TO_ENEMY;
-	if ( !moving && move.moveCommand == MOVE_TO_ENEMY ) {
-		StopMove( MOVE_STATUS_DONE );
-	}
-	// Contact with the goal ends a native chase, but we can still back away.
-	if ( moving || ( request && retreat && ( contact || advance ) ) ) {
-		// Reverse the selected route after navigation, as Jedi_Move does.
-		idVec3 dir = ( moving && enemyMove && !blocked ? move.seekPos : spot ) - physicsObj.GetOrigin( );
-		dir.z	   = 0;
-		dir.Normalize( );
-		const idMat3 yaw  = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
-		const int	 sign = retreat ? -1 : 1;
-		jediForwardJK3MP  = sign * jkx::MoveCommandByte( dir * yaw[ 0 ] );
-		jediRightJK3MP	  = sign * jkx::MoveCommandByte( -( dir * yaw[ 1 ] ) );
-	}
+	const bool moving  = JediStepJK3MP( spot, request, retreat, contact, enemyMove && !blocked );
 	const int forward = jediForwardJK3MP;
 	const int right	  = jediRightJK3MP;
 	if ( actor && jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER ) {
@@ -458,6 +509,12 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 		}
 	}
 	JediCheckEnemyMovementJK3MP( target, info.distance );
+	// Jedi_CheckJumps applies the script veto after all combat requests,
+	// including jumps selected by the opponent's last movement.
+	if ( spawnArgs.GetBool( "no_acrobatics" ) ) {
+		jediChargeJK3MP = 0;
+		jediUpJK3MP		= 0;
+	}
 	if ( !chase || !grounded ) {
 		return;
 	}

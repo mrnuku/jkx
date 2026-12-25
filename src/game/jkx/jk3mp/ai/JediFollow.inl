@@ -6,6 +6,20 @@ void jkxNPC::JediFollowJK3MP( ) {
 	if ( !GetEnemy( ) ) {
 		JediErosionJK3MP( );
 	}
+	jkxDeadSaber *hilt = static_cast<jkxDeadSaber *>( jediDownedHilt.GetEntity( ) );
+	if ( hilt && jkx::JediFollowHiltJK3MP( hilt->Velocity( ).LengthSqr( ) ) ) {
+		// FollowLeader waits for a stationary hilt. Only break formation
+		// to get it back immediately when there is a live opponent.
+		jediAttackJK3MP = true;
+		if ( GetEnemy( ) && GetEnemy( )->health > 0 ) {
+			const idVec3 spot = hilt->GetPhysics( )->GetOrigin( );
+			if ( !MoveTo( spot, 16 ) ) {
+				jediFocusJK3MP = hilt;
+				JediTryJumpJK3MP( hilt, spot );
+			}
+			return;
+		}
+	}
 	idActor *guide = GetLeader( );
 	if ( !guide ) {
 		const char *assigned = spawnArgs.GetString( "leader" );
@@ -24,28 +38,31 @@ void jkxNPC::JediFollowJK3MP( ) {
 		SetLeader( NULL );
 		guide = NULL;
 	}
-	if ( JediJumpingJK3MP( move.goalEntity.GetEntity( ) ) ) {
+	idEntity *goal = move.goalEntity.GetEntity( );
+	if ( goal && JediJumpingJK3MP( goal ) ) {
 		return;
 	}
-	if ( guide && move.goalEntity.GetEntity( ) == guide ) {
-		const idVec3 spot	 = jkx::ArenaSenseOrigin( *guide );
+	if ( goal && goal != this && goal->GetInstance( ) == GetInstance( ) ) {
+		const idVec3 spot	 = jkx::ArenaSenseOrigin( *goal );
 		idEntity	*blocker = NULL;
-		if ( !jkx::ClearPathToGoalJK3MP( *this, guide->GetPhysics( )->GetOrigin( ), guide, blocker ) &&
-			 JediSightJK3MP( *this, *guide ) ) {
-			jediFocusJK3MP		   = guide;
-			const idAngles desired = ( jk2::ActorHeadSpot( *guide ) - jk2::ActorHeadSpot( *this ) ).ToAngles( );
+		if ( !jkx::ClearPathToGoalJK3MP( *this, goal->GetPhysics( )->GetOrigin( ), goal, blocker ) &&
+			 JediSightJK3MP( *this, *goal ) ) {
+			jediFocusJK3MP = goal;
+			const idVec3 focus =
+				goal->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( goal ) ) : spot;
+			const idAngles desired = ( focus - jk2::ActorHeadSpot( *this ) ).ToAngles( );
 			if ( jk2::JediFacingEnemy(
 					 idMath::AngleNormalize360( desired.yaw ), idMath::AngleNormalize360( move.current_yaw ),
 					 idMath::AngleNormalize360( desired.pitch ), idMath::AngleNormalize360( lookAng.pitch ) ) &&
-				 JediTryJumpJK3MP( guide, spot ) ) {
+				 JediTryJumpJK3MP( goal, spot ) ) {
 				return;
 			}
 		}
-		if ( jk2::JediRetryFollowJump( move.fl.blocked, jediBlockedGoalJK3MP.GetEntity( ) == guide,
+		if ( jk2::JediRetryFollowJump( move.fl.blocked, jediBlockedGoalJK3MP.GetEntity( ) == goal,
 									   jediBlockedDestJK3MP.z - jkx::OutcastActorOrigin( *this ).z ) ) {
 			spawnArgs.SetInt( "jumpChaseDebounce", now - 1 );
 			if ( JediTryJumpJK3MP( NULL, jediBlockedDestJK3MP ) ) {
-				jediFocusJK3MP = guide;
+				jediFocusJK3MP = goal;
 				return;
 			}
 		}
@@ -104,7 +121,9 @@ void jkxNPC::FollowLeaderJK3MP( idActor *guide, bool jedi ) {
 				idEntityPtr<idEntity>	 owner;
 				if ( event && event->level >= jkx::alertLevel_t::SUSPICIOUS ) {
 					spawnArgs.SetInt( "lastAlertID", event->id );
-					if ( owner.SetSpawnId( event->ownerSpawnId ) && owner &&
+					if ( owner.SetSpawnId( event->ownerSpawnId ) && owner && owner->IsType( idActor::Type ) &&
+						 owner->health > 0 &&
+						 jkx::ArenaNPCSide( *owner.GetEntity( ) ) == jkx::ArenaNPCSide( *this, true ) &&
 						 ValidEnemyJK3MP( *owner.GetEntity( ), false ) ) {
 						found = owner.GetEntity( );
 					}
@@ -114,7 +133,8 @@ void jkxNPC::FollowLeaderJK3MP( idActor *guide, bool jedi ) {
 			if ( !found && guide->IsType( idAI::Type ) ) {
 				found = static_cast<idAI *>( guide )->GetEnemy( );
 			}
-			if ( found && found != this && found->IsType( idActor::Type ) && ValidEnemyJK3MP( *found, false ) &&
+			if ( found && found != this && found->IsType( idActor::Type ) && found->health > 0 &&
+				 jkx::ArenaNPCSide( *found ) == jkx::ArenaNPCSide( *this, true ) && ValidEnemyJK3MP( *found, false ) &&
 				 SetEnemy( found ) ) {
 				spawnArgs.SetInt( "enemyCheckDebounceTime", now + 3000 + JediRandomJK3MP( 7001 ) );
 				spawnArgs.SetInt( "enemyLastSeenTime", now );
@@ -135,7 +155,7 @@ void jkxNPC::FollowLeaderJK3MP( idActor *guide, bool jedi ) {
 				if ( move.goalEntity.GetEntity( ) == guide ) {
 					StopMove( MOVE_STATUS_DONE );
 				}
-			} else if ( !JediRecoverHiltJK3MP( ) ) {
+			} else {
 				JediPursueJK3MP( *GetEnemy( ) );
 				JediFinishAttackJK3MP( );
 				if ( GetEnemy( ) ) {
