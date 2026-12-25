@@ -129,18 +129,21 @@ def main():
         assert len(entries) == 29
         shaders = archive / "sound/jk3_sabers.sndshd"
         jobs = (archive / "jobs/sabers.txt").read_text(encoding="ascii")
-        names = re.findall(r"^sound \S+ (sab_\w+)$", jobs, re.M)
-        declarations = re.findall(r"^sound/jk3/(sab_\w+)\n\{\nsound/jk3/(\w+)\.wav\n\}$",
+        assert not re.search(r"^sound ", jobs, re.M)
+        declarations = re.findall(r"^sound/jk3/(sab_\w+)\n\{\n(sound/jk3/[\w./-]+\.wav)\n\}$",
                                   shaders.read_text(encoding="ascii"), re.M)
-        assert names and len(names) == len(set(names))
-        assert declarations == [(name, name) for name in names]
+        names = {name for name, _ in declarations}
+        assert len(names) == len(declarations) == 29
+        for _, wave in declarations:
+            assert ".." not in wave and not wave.startswith("sound/jk3/sab_")
+            assert (archive / wave).is_file() or (batch.parent / wave).is_file(), wave
         assert set(re.findall(r'"sound/jk3/(sab_\w+)\.wav"', catalog)) <= set(names)
         if args.publish_saber_sounds:
             if (runtime / "jkx/def/jk3_sabers.def").read_text(encoding="ascii") != catalog:
                 raise RuntimeError("The installed hilt catalog differs from the native export")
-            for name in names:
-                if not (runtime / f"jkx/sound/jk3/{name}.wav").is_file():
-                    raise FileNotFoundError(name)
+            for _, wave in declarations:
+                if not (runtime / "jkx" / wave).is_file():
+                    raise FileNotFoundError(wave)
             shutil.copyfile(shaders, runtime / "jkx/sound" / shaders.name)
         print(f"Verified {len(names)} explicit saber sound declarations")
         for name, body in entries.items():

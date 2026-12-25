@@ -220,6 +220,46 @@ class CampaignAssetClosure(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Changed equipment"):
                 module.publish_equipment(root, self.fail, "jk3")
 
+    def test_arena_waves_keep_their_verified_publisher(self):
+        import json
+        module = driver("stage_jk2_bots")
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as directory, mock.patch.object(
+                sys, "path", [str(ROOT / "tools/build"), *sys.path]):
+            import convert_kejim_campaign as campaign
+            root = Path(directory).resolve()
+            module.ROOT = root
+            receipt = root / ".tmp/jkx/jk3-arena-text.json"
+            receipt.parent.mkdir(parents=True)
+            bank = "sound/jk3_arena.sndshd"
+            sample = "sound/jk3/player/talk.wav"
+            installed = root / "runtime/jkx"
+            profile = root / "profile/jkx"
+            (installed / sample).parent.mkdir(parents=True)
+            (installed / sample).write_bytes(b"other publisher")
+
+            def export(game, *args, **kwargs):
+                keys = [bank] if (game / sample).exists() else [bank, sample]
+                for key in keys:
+                    target = game / "q3campaign" / key
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(b"other publisher" if key == sample else b"declaration")
+                return keys
+
+            def refresh():
+                module.publish_arena_text("jk3", root, root, installed.parent, profile.parent, root, refresh=True)
+
+            with (mock.patch.object(campaign, "arena_text_outputs", return_value=[bank, sample]),
+                  mock.patch.object(campaign, "collect_campaign_batch", side_effect=export)):
+                refresh()
+                self.assertEqual(list(json.loads(receipt.read_text())), [bank])
+                (profile / sample).parent.mkdir(parents=True)
+                (profile / sample).write_bytes(b"other publisher")
+                refresh()
+                (installed / sample).write_bytes(b"edited")
+                with self.assertRaisesRegex(ValueError, "Unverified"):
+                    refresh()
+                self.assertEqual((installed / sample).read_bytes(), b"edited")
+
     def test_outcast_arsenal_refresh_uses_native_batch_and_preserves_edits(self):
         module = driver("convert_yavin")
         key = "def/jk2_arsenal_data.def"
