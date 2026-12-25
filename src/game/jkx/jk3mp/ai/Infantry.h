@@ -10,7 +10,7 @@ namespace jkx {
 constexpr bool InfantryWeaponJK3MP( weapon_t weapon ) {
 	return weapon == weapon_t::WP_BLASTER || weapon == weapon_t::WP_BLASTER_PISTOL ||
 		   weapon == weapon_t::WP_BRYAR_PISTOL || weapon == weapon_t::WP_REPEATER || weapon == weapon_t::WP_FLECHETTE ||
-		   weapon == weapon_t::WP_ROCKET_LAUNCHER || weapon == weapon_t::WP_MELEE;
+		   weapon == weapon_t::WP_ROCKET_LAUNCHER || weapon == weapon_t::WP_MELEE || weapon == weapon_t::WP_DISRUPTOR;
 }
 
 // NPC_BSST_Attack counts the firer as an ally inside the blast radius.
@@ -74,6 +74,12 @@ constexpr bool InfantryAlternateJK3MP( weapon_t weapon, bool alternate, float di
 		   ( distanceSq >= 128 * 128 || ( weapon != weapon_t::WP_FLECHETTE && weapon != weapon_t::WP_REPEATER ) );
 }
 
+// NPC_ApplyWeaponFireDelay skips the wind-up for a shot inside
+// attackDebounceTime. A request at the deadline starts a new wind-up.
+constexpr int GrenadierWindupJK3MP( bool thermal, int now, int debounce ) {
+	return now < debounce ? 0 : thermal ? 700 : 300;
+}
+
 struct infantryBurstMP_t {
 	int minimum;
 	int maximum;
@@ -82,6 +88,12 @@ struct infantryBurstMP_t {
 
 constexpr infantryBurstMP_t InfantryBurstJK3MP( weapon_t weapon, bool alternate, int skill ) {
 	switch ( weapon ) {
+		case weapon_t::WP_DISRUPTOR:
+			return { 0, 0, alternate ? 2500 - skill * 500 : 1000 };
+		case weapon_t::WP_THERMAL:
+			return { 0, 0, 3000 - skill * 500 };
+		case weapon_t::WP_STUN_BATON:
+			return { 0, 0, 1000 };
 		case weapon_t::WP_MELEE:
 			// NPC_ChangeWeapon leaves the initial burstSpacing at zero.
 			return { 0, 0, 0 };

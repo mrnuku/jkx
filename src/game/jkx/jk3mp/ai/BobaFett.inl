@@ -4,6 +4,10 @@
 #include "../../ai/JediTactics.h"
 #include "../../mp/Animation.h"
 
+namespace jkx {
+static void BobaChangeWeaponJK3MP( jkxNPC &actor, weapon_t weapon, bool alternate );
+}
+
 void jkxNPC::BobaFlyStopJK3MP( ) {
 	// g_combat shuts the pack down even on a grounded kill. The pain
 	// callback and the expired jetPackTime do not perform this transition.
@@ -97,7 +101,12 @@ void jkxNPC::BobaBehaviorJK3MP( ) {
 	const bool	 sniper =
 		jkx::BobaSniperJK3MP( flying, targeted, health, spawnArgs.GetInt( "max_health" ), delta.LengthSqr( ) );
 	const int now = gameLocal.time;
-	idVec3	  aimPoint = spot;
+	if ( sniper ) {
+		jkx::BobaChangeWeaponJK3MP( *this, jkx::weapon_t::WP_DISRUPTOR, true );
+		SniperBehaviorJK3MP( );
+		return;
+	}
+	idVec3 aimPoint = spot;
 	if ( !flying && !sniper && target->IsType( idActor::Type ) && jkx::TimerDone( spawnArgs, "noturn", now ) ) {
 		const float speed =
 			jkx::BobaLeadSpeedJK3MP( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "alt_fire" ), health,
@@ -191,6 +200,7 @@ static void BobaChangeWeaponJK3MP( jkxNPC &actor, weapon_t weapon, bool alternat
 		args.Delete( "burstCount" );
 		args.Delete( "attackHold" );
 		args.SetBool( "burstWeapon", blaster && alternate );
+		args.SetBool( "burstAlternate", alternate );
 		actor.StartSound( "snd_change", SND_CHANNEL_ANY, 0, true, NULL );
 	}
 	// The same-weapon guard skips NPC_ChangeWeapon, but FireDecide still

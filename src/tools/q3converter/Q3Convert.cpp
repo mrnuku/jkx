@@ -18222,6 +18222,57 @@ static bool CompatibleAnimationBank( assetSet_t &assets, const char *path, const
 	return true;
 }
 
+static bool ExportIonShield( assetSet_t &assets, const idStr &root, idStr &def, uint64_t &work, uint64_t &output,
+							 idList<idStr> &owned );
+
+// Ghoul2 strips the "_off" suffix on load. Keep the separately toggled
+// force_shield out of the body's trace mesh and use the same joint layout.
+static bool ExportAssassinShield( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton,
+								  const idList<ravenSkinEntry_t> &skin, const char *stem, idList<idStr> &owned ) {
+	const idStr path	= outputNamespace.Assets( "models" ) + stem + "_shield.md5mesh";
+	const idStr pending = path + ".pending";
+	if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		return false;
+	}
+	const idStr			 root	  = idStr( outputNamespace.assets ) + "/" + stem + "_skin_ion";
+	const idStr			 material = root + "_shield";
+	idList<const char *> materials;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( idStr::Icmp( surface.name, "force_shield_off" ) ) {
+			materials.Append( NULL );
+			continue;
+		}
+		surface.flags &= ~2u;
+		const char *shader = RavenSurfaceShader( surface, skin );
+		if ( !shader || idStr::Icmp( shader, "gfx/misc/ion_shield" ) ) {
+			return false;
+		}
+		materials.Append( material.c_str( ) );
+	}
+	uint64_t work	= bspSettings_t( ).maximumReferences;
+	uint64_t output = 1024u * 1024u;
+	idStr	 def;
+	if ( !ExportIonShield( assets, root, def, work, output, owned ) ) {
+		return false;
+	}
+	bool written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) &&
+				  WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ), false ) && file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, path ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	owned.Append( path );
+	return true;
+}
+
 // A NULL stem requests read-only tag inspection using the same input checks.
 static void ExportSkeletal( const char *base, const char *meshMember, const char *skeletonMember, const char *stem,
 							const int *clip = NULL, const char *clipName = NULL, const char *skinMember = NULL,
@@ -18438,6 +18489,11 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		if ( !written ) {
 			common->Warning( "jkxQ3Convert: could not export limb meshes for %s", stem );
 		}
+	}
+	if ( written && actorLibrary && !refreshMesh && outputNamespace.academy && skinMember &&
+		 !idStr::Icmp( meshMember, "models/players/assassin_droid/model.glm" ) &&
+		 !idStr::Icmp( skinMember, "models/players/assassin_droid/model_default.skin" ) ) {
+		written = ExportAssassinShield( assets, mesh, skeleton, skin, stem, owned );
 	}
 	if ( written && actorLibrary && refreshMesh ) {
 		written = ExportSightAttachment( mesh, skeleton, stem );

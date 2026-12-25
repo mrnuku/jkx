@@ -187,6 +187,16 @@ void jkxNPC::Event_BeginJK3MP( ) {
 		PostEventMS( &EV_NPCBeginJK3MP, Max( wait, 1 ) );
 		return;
 	}
+	if ( !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "rodian" ) ) {
+		// Spawn scripts may still override the sniper's initial accuracy.
+		const int skill = g_npcspskill.GetInteger( );
+		spawnArgs.SetInt( "aim", skill ? skill + 1 + jk2::RandomInteger( gameLocal.random, 2 ) : 1 );
+	}
+	if ( !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "rodian2" ) ) {
+		const int skill = g_npcspskill.GetInteger( );
+		move.turnRate	= spawnArgs.GetFloat( "turn_rate", "90" ) * ( skill == 0 ? 0.75f : skill == 2 ? 1.5f : 1.0f );
+		spawnArgs.SetFloat( "turn_rate", move.turnRate );
+	}
 	const char *kind   = spawnArgs.GetString( "npc_class" );
 	const bool	reborn = !idStr::Icmp( kind, "reborn" ) || !idStr::Icmp( kind, "shadowtrooper" );
 	const bool	jedi   = reborn || !idStr::Icmp( kind, "jedi" );

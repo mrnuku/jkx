@@ -879,8 +879,8 @@ static idVec3 SniperFaceEnemyJK3( jkxNPC &actor, idEntity &target, const idVec3 
 		idEntity *hit = gameLocal.GetTraceEntity( trace );
 		const bool hostile = hit && hit->IsType( idActor::Type ) && target.IsType( idActor::Type ) &&
 							 static_cast<idActor *>( hit )->team == static_cast<idActor &>( target ).team;
-		if ( !hit || !jkx::SpecialistShotSP( hit == &target, hostile, hit->spawnArgs.GetBool( "breakable_glass" ),
-											 hit->CanTakeDamage( ), hit->health, true ) ) {
+		if ( !hit || !jkx::SpecialistShot( hit == &target, hostile, hit->spawnArgs.GetBool( "breakable_glass" ),
+										   hit->CanTakeDamage( ), hit->health, true ) ) {
 			break;
 		}
 	}
@@ -1799,7 +1799,9 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 			}
 		}
 	}
-	if ( spawnArgs.GetBool( "force_fire_action" ) && !spawnArgs.GetBool( "force_fire" ) ) {
+	// WeaponThink cannot request another shot through a raised shield.
+	if ( ( AcademyBehavior( ) && spawnArgs.GetBool( "bubbleShield" ) ) ||
+		 ( spawnArgs.GetBool( "force_fire_action" ) && !spawnArgs.GetBool( "force_fire" ) ) ) {
 		return;
 	}
 	const jkx::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET
@@ -1927,7 +1929,7 @@ void jkxNPC::Event_WeaponChargeFire( const char *attackName, const char *jointNa
 }
 
 void jkxNPC::Event_ScriptedE11Shot( const char *jointName ) {
-	if ( health <= 0 || WeaponPausedSP( ) ||
+	if ( health <= 0 || ( AcademyBehavior( ) && spawnArgs.GetBool( "bubbleShield" ) ) || WeaponPausedSP( ) ||
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
 		 ai_disableAttacks.GetBool( ) || !spawnArgs.GetBool( "force_fire" ) || !UsesAlternateFire( "e11" ) ||
@@ -1946,7 +1948,7 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 		return;
 	}
 	idEntity *target = enemy.ent.GetEntity( );
-	if ( health <= 0 || WeaponPausedSP( ) ||
+	if ( health <= 0 || ( AcademyBehavior( ) && spawnArgs.GetBool( "bubbleShield" ) ) || WeaponPausedSP( ) ||
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
 		 ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "force_fire" ) || !UsesAlternateFire( "e11" ) ||
@@ -2327,7 +2329,8 @@ bool jkxNPC::CheckActions( ) {
 }
 
 bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer ) {
-	if ( action == &actionRangedAttack && ProtectedOpponent( enemy.ent ) ) {
+	if ( action == &actionRangedAttack &&
+		 ( ProtectedOpponent( enemy.ent ) || ( AcademyBehavior( ) && spawnArgs.GetBool( "bubbleShield" ) ) ) ) {
 		return false;
 	}
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "force_fire" );

@@ -1,6 +1,36 @@
 #pragma once
 
 namespace jkx {
+constexpr int BubbleChargeJK3( int armor ) {
+	return armor < 250 ? armor + 1 : 250;
+}
+
+constexpr int BubbleIntensityJK3( int armor ) {
+	return armor > 100 ? armor - 100 : 0;
+}
+
+// CheckArmor returns damage saved. Only DEMP and ordinary damage while
+// shielded spend armor. The down-shield saber case actually saves 75%.
+constexpr int BubbleArmorJK3( int damage, int &armor, bool active, bool immune, bool saber, bool shieldOnly,
+							  bool demp ) {
+	if ( immune ) {
+		return 0;
+	}
+	if ( !active ) {
+		return saber ? damage - int( damage * 0.75f ) : damage;
+	}
+	if ( saber || shieldOnly ) {
+		return 0;
+	}
+	if ( demp ) {
+		armor = 0;
+		return damage;
+	}
+	const int saved = armor < damage ? armor : damage;
+	armor -= saved;
+	return damage - saved;
+}
+
 constexpr bool BubbleShieldReady( int armor, bool down ) {
 	return armor > 100 && !down;
 }

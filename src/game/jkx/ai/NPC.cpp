@@ -548,6 +548,9 @@ int jkxNPC::ClassDamage( int damage, const idDict &definition, const char *damag
 								definition.GetBool( "demp" ), !idStr::Icmpn( damageDefName, "damage_saber_", 13 ) );
 	}
 	if ( definition.GetBool( "demp" ) ) {
+		if ( AcademyBehavior( ) && jkx::ForceClass( *this, "assassin_droid" ) ) {
+			return damage * 7;
+		}
 		return jkx::DroidDamage( GetGameTitle( ), damage, IsType( jkxGroundDroid::Type ),
 								 IsType( jkxImperialProbe::Type ) || IsType( jkxInterrogator::Type ),
 								 IsType( jkxSentry::Type ) );
@@ -584,6 +587,11 @@ void jkxNPC::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const 
 
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	shieldShell.Clear( );
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "bubbleShield" ) ) {
+		bubbleShell.Free( );
+		spawnArgs.SetBool( "bubbleShield", false );
+		spawnArgs.SetInt( "npc_shield", 0 );
+	}
 	if ( gameLocal.isServer && spawnArgs.GetInt( "vehicleDroidOwner" ) ) {
 		ReleaseVehicleDroidJK3MP( false );
 	}
@@ -764,6 +772,8 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Retreat.inl"
 #include "../jk3mp/ai/Infantry.inl"
 #include "../jk3mp/ai/OrderFire.inl"
+#include "../jk3mp/ai/Sniper.inl"
+#include "../jk3mp/ai/Grenadier.inl"
 #include "Replica.inl"
 #include "../weapon/SaberNPC.h"
 #include "../jk3mp/ai/JediHilt.inl"
@@ -798,6 +808,15 @@ void jkxNPC::Spawn( ) {
 			spawnArgs.Set( "fullName", *name ? name : "Humanoid Lifeform" );
 		}
 		jkx::InitNPCLoadout( *this, variant );
+		if ( variant == jkx::gameVariant_t::JK3SP && jkx::ForceClass( *this, "assassin_droid" ) ) {
+			// NPC_SetMiscDefaultData starts the droid charged. The first
+			// behavior tick decides when to expose the shield.
+			spawnArgs.SetInt( "npc_shield", 250 );
+			if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_BLASTER ) {
+				spawnArgs.SetBool( "alt_fire", true );
+			}
+			fl.noknockback = true;
+		}
 		jkx::PrecacheNPCWeapons( spawnArgs, variant );
 		if ( variant == jkx::gameVariant_t::JK3SP &&
 			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_BLASTER_PISTOL ) {
@@ -1465,14 +1484,20 @@ void jkxNPC::ShieldHit( int absorbed, const idVec3 &direction, int location, idE
 
 void jkxNPC::Hide( ) {
 	shieldShell.Free( );
+	bubbleShell.Free( );
 	idAI::Hide( );
 }
+
+#include "../jk3sp/ai/AssassinShield.inl"
 
 void jkxNPC::PresentShield( ) {
 	if ( gameLocal.isMultiplayer ) {
 		shieldShell.PresentMP( *this, 0, false );
 	} else {
 		shieldShell.PresentSP( *this );
+		if ( bubbleShell.shieldHandle >= 0 || ( AcademyBehavior( ) && spawnArgs.GetBool( "bubbleShield" ) ) ) {
+			PresentAssassinShieldJK3( *this, bubbleShell );
+		}
 	}
 }
 
@@ -3313,7 +3338,8 @@ static idVec3 WatchHeadPoint( jkxNPC &observer, idEntity &target ) {
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
-		 ( JediWatchPointJK3MP( point ) || InvestigationLookJK3MP( point ) ) ) {
+		 ( jkx::SpecialistWatchPointJK3MP( *this, point ) || JediWatchPointJK3MP( point ) ||
+		   InvestigationLookJK3MP( point ) ) ) {
 		return true;
 	}
 	idVec3 direction;

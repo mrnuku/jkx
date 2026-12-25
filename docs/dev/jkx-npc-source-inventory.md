@@ -6023,3 +6023,51 @@ The Academy sphere queries have source coverage in both modes. Live contact chec
 * JK3SP AI_Wampa.cpp Wampa_Slash, Wampa_TryGrab, AI_Rancor.cpp Rancor_Swing, Rancor_Smash and Rancor_Bite -> jkxBeast::CheckContacts -> jkxBeast::Strike. JK3MP NPC_AI_Wampa.c and NPC_AI_Rancor.c -> jkxNPC::BeastAttackJK3MP -> jkxNPC::BeastContactJK3MP. Both use jkx::BeastContactRangeJK3 and combat/BoltPolicy.h:jkx::BeastRadiusJK3, BeastRangeJK3, RancorVictimJK3. Inclusive hand 88, bite 100, left-hand smash 128, strict inner half-radius damage. Campaign mutant hand 200 and smash 256. SP swing checks PVS and excludes hidden and Rancor/Wampa-held clients; explicit non-solid exclusion was commented out in both pin and OpenJK. SP smash/bite exclude hidden and Rancor-held actors only, correcting prior blanket capture exclusion. Arena uses EF2_HELD_BY_MONSTER irrespective of hidden, with no additional swing PVS test. Wampa slashes have no Rancor filters. SP Rancor uses gutBolt = *head_mouth in g_client.cpp. MP keeps the explicit actor-origin fallback for unset crotchBolt (w_saber.c UpdateClientRenderinfo, Rancor_SetBolts, rd-vanilla G2API_GetBoltMatrix invalid branch). Wampa SP right-hand grab <=64, miss slap <128. Earlier SP consumers verified separately in JediSpecial.inl KyleCanDoGrab at 72/88, Howler.cpp separate Tongue01 shake and body box, SpecialContact.inl GrabContactSP.
 
 * No conversion edits needed. Installed def/jk3_campaign_beasts.def and jk3_arena_npcs.def bind Rhand/Lhand and rhand_tag_bone/L_hand_bone/jaw_bone with authored offsets. Campaign mutant has 2x rig and own tag offsets.
+
+## X8 patrol and reposition specialists
+
+Raven Academy d71d53e8 and OpenJK retain the active specialist branches in
+`codemp/game/NPC.c`, `NPC_AI_Sniper.c` and `NPC_AI_Grenadier.c`. OpenJK
+renames skill and random APIs and drops unused squad temporaries. JK2MP
+has no corresponding NPC dispatch. The campaign callers retain their
+own combat-point collection and weapon owners. The shared Marksman
+predicates cover reaction scale, ally and glass tests, cone, stopping
+distance, suppression, crouch, relocation and retreat duration. The
+server uses native hull traces, route checks and point reservations.
+
+- **Patrol and pursuit** extend the X8.3 alert and X8.4 cover paths
+  (8a0fd2c28 and 72ce1f756). Stealth precedes alert examination.
+  Danger precedes duplicate rejection. Snipers use 6 minus aim for
+  reaction timing, grenadiers use 5. On arrival restore the appropriate
+  retreat or transition timers. Keep other moves when chase is off.
+  Check competing reservations, loss of a route and pause during a glance.
+- **Snipers** switch from ordinary infantry above 256 units, and back
+  below 128 only with a clear approach. A stance change preserves the
+  initial burst table because NPC_ChangeWeapon is inert. Rodian aim is
+  skill-dependent. Boba uses the same sniper path when his existing
+  grounded distance and opponent checks admit it. Test glass, an ally
+  below 40 health, blocked fire after three seconds unseen, the 512-unit
+  collection boundary, deliberate misses, history lag and hide flag 2.
+- **Grenadiers** use the current thermal or stun baton, even on a
+  different initial profile. Test 64-unit melee range, approach with a
+  raised saber and a forced command before patrol. The native imports
+  include Gran, Gran2, shooter, boxer and both Rodians. Gran profiles
+  grant melee last. Equip the test actor explicitly to exercise thermal
+  and baton paths. ShootThink schedules shotTime and attackDebounceTime
+  together. NPC_ApplyWeaponFireDelay sets 700 or 300 ms before PM_Weapon
+  consumes the button. A tap stripped from last_ucmd does not guarantee
+  a projectile. Verify held orders separately before claiming release
+  timing or resource parity. Keep the X8.5 weapon dependency open.
+- **Academy campaign assassin** extends efa54d3ca. Compare
+  `code/game/AI_AssassinDroid.cpp`, NPC_SetMiscDefaultData, WeaponThink,
+  CheckArmor and G_Damage. Start at 250 armor, recharge one at a time,
+  require more than 100, suppress E11 while raised and preserve class
+  immunities at zero. DEMP, saber, disruptor and flechette take distinct
+  paths. Shock the touching enemy once before checking other eligible
+  actors strictly inside 75 units. The independent G_Throw impulse
+  uses the grounded vertical rule. Export the hidden force_shield_off
+  surface separately and reuse the animated joints. Check damage, death,
+  interruption and reload during a shield cycle. Revisit damage aliases
+  when missing producers arrive.
+
+These are source comparisons. Live checks belong to X8 qualification.

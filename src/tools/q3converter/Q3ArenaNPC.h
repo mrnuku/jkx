@@ -28,6 +28,12 @@ inline constexpr const char *arenaRoles[] = { "rancor",
 											  "stormtrooper",
 											  "stormtrooper2",
 											  "stormpilot",
+											  "gran",
+											  "gran2",
+											  "granshooter",
+											  "granboxer",
+											  "rodian",
+											  "rodian2",
 											  "stofficer",
 											  "stofficeralt",
 											  "stcommander",
@@ -370,8 +376,10 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	const bool swamp   = entities.Equal( *type, "NPC_SwampTrooper" );
 	const bool tusken  = entities.Equal( *type, "NPC_Tusken" );
 	const bool noghri  = entities.Equal( *type, "NPC_Noghri" );
+	const bool gran	   = entities.Equal( *type, "NPC_Gran" );
+	const bool rodian  = entities.Equal( *type, "NPC_Rodian" );
 	const bool generic = entities.Equal( *type, "NPC_spawner" );
-	if ( generic || swamp || tusken || noghri ) {
+	if ( generic || swamp || tusken || noghri || gran || rodian ) {
 		const entityString_t *npc = entities.Find( i, "NPC_type" );
 		if ( generic || ( npc && npc->length ) ) {
 			for ( const char *role : arenaRoles ) {
@@ -393,7 +401,7 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 			break;
 		}
 	}
-	if ( !droid && !swamp && !tusken && !officer && !entities.Equal( *type, "NPC_Stormtrooper" ) ) {
+	if ( !droid && !swamp && !tusken && !gran && !rodian && !officer && !entities.Equal( *type, "NPC_Stormtrooper" ) ) {
 		return { };
 	}
 	float flags = 0;
@@ -402,6 +410,17 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 		return { };
 	}
 	const bool first = ( int( flags ) & 1 ) != 0;
+	if ( gran ) {
+		// SP_NPC_Gran gives SHOOTER priority over BOXER. The ordinary
+		// spawner selects gran2 on a zero draw before any triggered uses.
+		if ( first || ( int( flags ) & 2 ) ) {
+			return { first ? "granshooter" : "granboxer" };
+		}
+		return { "gran", "gran2" };
+	}
+	if ( rodian ) {
+		return { first ? "rodian2" : "rodian" };
+	}
 	if ( droid ) {
 		return { droid->Role( int( flags ) ) };
 	}

@@ -300,6 +300,7 @@ protected:
 	void SendBodyPowerJK3MP( int clientNum ) const;
 
 	jkx::shieldShell_t shieldShell;
+	jkx::shieldShell_t bubbleShell;
 	void PresentShield( );
 
 	int lockAnimJK3MP  = 0;
@@ -449,6 +450,14 @@ protected:
 	void NavigationFireJK3MP( );
 	bool UpdateRetreatJK3MP( );
 	bool InfantryBehaviorJK3MP( );
+	void SniperBehaviorJK3MP( );
+	bool SpecialistPointJK3MP( idEntity &target );
+	void SpecialistPatrolJK3MP( bool sniper );
+	bool SpecialistArrivalJK3MP( bool visible, float distanceSq, bool sniper );
+	bool GrenadierBehaviorJK3MP( );
+	bool GrenadierMoveJK3MP( idEntity &target, bool visible, bool clear, float distanceSq, bool thermal,
+							 bool &faceEnemy );
+	bool FireGrenadierJK3MP( idEntity *target );
 	void ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guided, const idVec3 &eyes,
 							 const idVec3 &muzzle, const idVec3 &aim );
 	bool InfantryPatrolJK3MP( );

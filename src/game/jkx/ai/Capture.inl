@@ -118,6 +118,7 @@ static void MonsterClipJK3( idActor &victim, idActor &holder, bool capture ) {
 
 jkxNPC::~jkxNPC( ) {
 	shieldShell.Clear( );
+	bubbleShell.Free( );
 	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
 		ReleaseVictimJK3( );
 	}
