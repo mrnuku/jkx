@@ -4062,8 +4062,25 @@ static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
 #include "Q3Moves.inl"
 #include "Q3SaberMenu.inl"
 
+static bool BactaSounds( assetSet_t &assets ) {
+	const char *const voices[] = { "m", "f" };
+	for ( const char *voice : voices ) {
+		for ( int i = 1; i <= 4; ++i ) {
+			const idStr source = va( "sound/weapons/force/heal%d_%s.mp3", i, voice );
+			idStr		wave;
+			if ( !BindCampaignSound( assets, source, wave ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "equipment" ) {
+		return args.Argc( ) == 4 && BactaSounds( assets );
+	}
 	if ( task == "vegetation" || task == "movies" || task == "voice" ) {
 		const int	sceneArg = task == "voice" ? 5 : 4;
 		const idStr scene	 = args.Argv( sceneArg );

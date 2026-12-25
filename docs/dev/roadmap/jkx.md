@@ -1108,8 +1108,15 @@ The residual scan found 323 exact matches in 329 remaining non-media
 WAVs (46,453,862 bytes, 52 ambiguous candidates). Use authored references
 to distinguish identical recordings.
 
-Continue with title-wide weapon and actor banks and the shared bounce
-samples. Audit pose-dependent rack weapons and material derivatives
+Q6 Outcast arsenal, mechanical actors and pickup sounds now use
+the original sample path at each consumer. Both titles bind the
+Mark ammunition cue and their own bacta voice sets. The Academy
+equipment command owns the sex-specific sample selection previously
+listed in Python. Physical ownership is independent of shader names,
+scene selection and inventory behavior.
+
+Continue with Force, saber, menu, creature and remaining effect
+banks and shared bounce samples. Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.
 
 #### Q7 mounted map compilation

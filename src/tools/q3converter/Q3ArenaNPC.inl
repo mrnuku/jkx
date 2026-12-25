@@ -1,6 +1,6 @@
-// Sound declarations are not scanned recursively. Keep sample paths and
-// shader names in the scene namespace, but publish the bank beside the other
-// sound declarations so the server can transmit an explicit declaration index.
+// Sound declarations are not scanned recursively. Keep the shader names
+// scene-specific, but publish the bank beside the other declarations so
+// the server can transmit an explicit declaration index.
 static idStr ActorSoundBank( const idStr &root ) {
 	idStr name = root;
 	name.StripPath( );
@@ -27,13 +27,12 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 			const idStr		 member = mouse	 ? "sound/chars/mouse/misc/death1.mp3"
 									  : gonk ? va( "sound/chars/gonk/misc/death%d.mp3", i )
 											 : "sound/chars/mark2/misc/mark2_explo.mp3";
-			const idStr		 path = root + va( "_explode%d.wav", i );
+			idStr			 path;
 			assetReference_t sample;
 			if ( !assets.Find( member, sample ) ||
-				 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+				 !BindRetailSound( assets, sample, path, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 				return false;
 			}
-			owned.Append( path );
 			shaders += path + "\n";
 		}
 		shaders += "}\n";
@@ -42,29 +41,27 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 			const char		*member = mouse ? "sound/chars/mouse/misc/mouse_lp.wav"
 									  : r5	? "sound/chars/r2d2/misc/r2_move_lp2.wav"
 											: "sound/chars/r2d2/misc/r2_move_lp.wav";
-			const idStr path   = root + "_motor.wav";
+			idStr			 path;
 			assetReference_t sample;
 			if ( !assets.Find( member, sample ) ||
-				 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+				 !BindRetailSound( assets, sample, path, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 				common->Warning( "jkxQ3Convert: arena droid motor failed: %s", member );
 				return false;
 			}
-			owned.Append( path );
 			shaders += root + "_motor\n{\nlooping\n" + path + "\n}\n";
 		}
 		// Academy ships no Gonk pain clips. R2's four bands are actual WAVs.
 		const int bands = droid.painExtension ? 4 : 0;
 		for ( int i = 1; i <= bands + droid.count; ++i ) {
 			const idStr		 cue	= i <= bands ? va( "pain%d", i * 25 ) : va( "%s%d", droid.chatter, i - bands );
-			const idStr		 path	= root + "_" + cue + ".wav";
+			idStr			 path;
 			const idStr		 member = folder + cue + ( i <= bands ? droid.painExtension : ".mp3" );
 			assetReference_t sample;
 			if ( !assets.Find( member, sample ) ||
-				 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+				 !BindRetailSound( assets, sample, path, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 				common->Warning( "jkxQ3Convert: arena droid cue failed: %s", member.c_str( ) );
 				return false;
 			}
-			owned.Append( path );
 			shaders += root + "_" + cue + "\n{\n" + path + "\n}\n";
 		}
 		if ( !shaders.IsEmpty( ) &&
@@ -534,14 +531,13 @@ static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, const idStr
 		}
 		const idStr		 member = "sound/chars/" + model + "/misc/" + cues[ i ].file;
 		const idStr		 shader = root + "_" + cues[ i ].key;
-		const idStr		 path	= shader + ".wav";
+		idStr			 path;
 		assetReference_t sample;
 		if ( !assets.Find( member, sample ) ||
-			 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+			 !BindRetailSound( assets, sample, path, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 			common->Warning( "jkxQ3Convert: flying droid cue failed: %s", member.c_str( ) );
 			return false;
 		}
-		owned.Append( path );
 		shaders += shader + "\n{\n";
 		if ( cues[ i ].loop ) {
 			shaders += "looping\n";
@@ -940,7 +936,8 @@ static bool ExportMutantBreath( assetSet_t &assets, uint64_t &output, idList<idS
 		   PublishSceneMedia( "effects/jk3/mrancor/breath.fx", effect.c_str( ), effect.Length( ), output, owned );
 }
 
-static bool ExportMarkAmmo( const char *base, idStr &out, idList<idStr> &owned );
+static bool ExportMarkAmmo( const char *base, assetSet_t &assets, idStr &out, idList<idStr> &owned, uint64_t &output,
+							uint64_t &work );
 
 static void ExportCampaignBeasts( const char *base ) {
 	assetSet_t assets;
@@ -954,14 +951,7 @@ static void ExportCampaignBeasts( const char *base ) {
 	const char	 *roles[] = { "wampa",		 "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast",
 							  "minemonster", "glider" };
 	bool		  ok	  = ExportSandEffects( assets, output, owned ) && ExportMutantBreath( assets, output, owned );
-	assetReference_t pickup;
-	const idStr		 sample = "sound/jk3/campaign_mark_pickup.wav";
-	ok						= ok && ExportMarkAmmo( base, decl, owned ) &&
-							  ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", pickup ) &&
-							  ExportResolvedSound( assets, pickup, sample, 1024u * 1024u, &output, &work );
-	if ( ok ) {
-		owned.Append( sample );
-	}
+	ok					  = ok && ExportMarkAmmo( base, assets, decl, owned, output, work );
 	for ( const char *role : roles ) {
 		if ( !ok ) {
 			break;

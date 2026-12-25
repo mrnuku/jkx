@@ -1448,9 +1448,9 @@ static void Cmd_UseBacta_f( const idCmdArgs &args ) {
 	player->RemoveInventoryItem( item );
 	const int			 sample = 1 + gameLocal.random.RandomInt( 4 );
 	const bool	female = !idStr::Icmp( player->spawnArgs.GetString( "sex", cvarSystem->GetCVarString( "sex" ) ), "f" );
-	const char *cue	   = player->GetGameTitle( ) == jkx::GAME_JK3
-							 ? va( "sound/jk3/bacta_heal%d_%c.wav", sample, female ? 'f' : 'm' )
-							 : va( "sound/jk2/bacta_heal%d.wav", sample );
+	const char			*cue	= player->GetGameTitle( ) == jkx::GAME_JK3
+									  ? va( "sound/jk3/weapons/force/heal%d_%c.wav", sample, female ? 'f' : 'm' )
+									  : va( "sound/jk2/weapons/force/heal%d.wav", sample );
 	player->StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_VOICE, 0, false, NULL );
 }
 

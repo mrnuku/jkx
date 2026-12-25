@@ -165,7 +165,7 @@ def installed_wave(key, receipts):
         raise FileExistsError(target)
     if not receipts:
         for pattern in ("*-voice.json", "*-published.json", "yavin-duelists.json", "*-cast.json",
-                        "jk3-movement.json", "jk3-selection.json"):
+                        "jk3-movement.json", "jk3-selection.json", "jk3-equipment.json", "arena-actors.json", "campaign-beasts.json"):
             for path in (ROOT / ".tmp/jkx").glob(pattern):
                 records = json.loads(path.read_text(encoding="utf-8"))
                 for name, digest in records.items():
@@ -1399,35 +1399,30 @@ def publish_equipment(base, run, title):
     if receipt.resolve() != receipt:
         raise ValueError(receipt)
     if receipt.exists():
-        for key, digest in json.loads(receipt.read_text(encoding="utf-8")).items():
+        previous = json.loads(receipt.read_text(encoding="utf-8"))
+        for key, digest in previous.items():
             path = installed / key
             if (not path.is_relative_to(installed) or path.resolve() != path
                     or sha256(path.read_bytes()).hexdigest() != digest):
                 raise ValueError(f"Changed equipment media {path}")
+        if title == "jk2" or any(key.startswith("sound/jk3/weapons/force/") for key in previous):
+            return
+    if title == "jk3":
+        publish_campaign(base, run, "equipment", receipt.name)
         return
     convert = ["+jkxQ3Convert", "--title", title, "--namespace", title]
-    if title == "jk2":
-        stem = "outcast_seeker"
-        command = (convert + ["md3-model", str(base), "models/players/remote/lower.md3", stem]
-                   + convert + ["sound", str(base), "sound/chars/seeker/misc/hiss.wav", stem])
-        keys = [f"sound/jk2/{stem}.wav", f"models/jk2/{stem}.lwo"]
-    else:
-        command = []
-        keys = []
-        for sex in ("m", "f"):
-            for i in range(1, 5):
-                name = f"heal{i}_{sex}"
-                command += convert + ["sound", str(base), f"sound/weapons/force/{name}.mp3", f"bacta_{name}"]
-                keys.append(f"sound/jk3/bacta_{name}.wav")
+    stem = "outcast_seeker"
+    command = (convert + ["md3-model", str(base), "models/players/remote/lower.md3", stem]
+               + convert + ["sound", str(base), "sound/chars/seeker/misc/hiss.wav", stem])
+    keys = [f"sound/jk2/{stem}.wav", f"models/jk2/{stem}.lwo"]
     for key in keys:
         if (game / key).exists() or (installed / key).exists():
             raise FileExistsError(key)
     run(f"{title}-equipment", command + ["+quit"])
-    if title == "jk2":
-        for directory in ("textures/jk2", "materials/jk2"):
-            for entry in (game / directory).glob(stem + "*"):
-                paths = entry.rglob("*") if entry.is_dir() else [entry]
-                keys.extend(path.relative_to(game).as_posix() for path in paths if path.is_file())
+    for directory in ("textures/jk2", "materials/jk2"):
+        for entry in (game / directory).glob(stem + "*"):
+            paths = entry.rglob("*") if entry.is_dir() else [entry]
+            keys.extend(path.relative_to(game).as_posix() for path in paths if path.is_file())
     for key in keys:
         if (game / key).resolve() != game / key or (installed / key).resolve() != installed / key or (installed / key).exists():
             raise FileExistsError(key)
@@ -1664,7 +1659,7 @@ def main():
                          ) or label in (
                                                           "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
                                                           "outcast-thermal", "outcast-disintegration", "academy-disintegration", "academy-concussion-beam",
-                                                          "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
+                                                          "jk2-movement", "jk3-movement", "jk2-equipment", "academy-equipment",
                                                           "academy-hud-holdables", "outcast-hud-holdables") else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
         if re.search(r"extra commands were ignored|\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):

@@ -1,5 +1,13 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## Q6 arsenal and equipment audio
+
+Outcast droids, the shuttle guard and Academy arena droids keep
+their existing shader keys and actor dispatch. Voice choices,
+loop flags and the optional security camera cues retain their
+original conditions. Shared samples such as Probe talk lines in the
+Interrogator bank have a single physical owner. See [audio ownership](jkx-presentation-source-inventory.md#q6-arsenal-and-equipment-audio).
+
 ## Q6 Academy audio
 
 Academy droid and Howler profiles keep their original shader keys.

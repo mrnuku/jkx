@@ -1320,7 +1320,7 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 static const char *const playerBryarRequired[] = {
 	"def/default_imperial.def",
 	"models/jk2/bryar_world.md5mesh",
-	"sound/jk2/bryar_primary.wav",
+	"sound/jk2/weapons/bryar/fire.wav",
 	"def/bryar_view.def",
 	"models/jk2/bryar_view.md5mesh",
 	"models/jk2/bryar_view_idle.md5anim",
@@ -1329,9 +1329,12 @@ static const char *const playerBryarRequired[] = {
 	"models/jk2/bryar_view_raise.md5anim",
 };
 
+static const char *const playerBryarSamples[] = {
+	"sound/jk2/weapons/bryar/alt_fire.wav",
+	"sound/jk2/weapons/bryar/altcharge.wav",
+};
+
 static const char *const playerBryarOutputs[] = {
-	"sound/jk2/bryar_player_alt_fire.wav",
-	"sound/jk2/bryar_player_charge.wav",
 	"textures/jk2/bryar_front.jpg",
 	"textures/jk2/bryar_side.jpg",
 	"textures/jk2/bryar_blob.tga",

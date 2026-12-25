@@ -25,7 +25,8 @@ TASKS = {
 LEGACY = ("rancor", "wampa", "r5d2", "r5d2_imp")
 BANK = r"models/jk3/anims/v\d+_[a-z0-9_]+"
 CLIP = rf"{BANK}/(?:clips|[\w-]+\.md5anim)"
-SHARED = re.compile(rf"{CLIP}|textures/jkx/[\w./-]+\.(?:jpg|tga)")
+SAMPLE = r"sound/jk3/(?:chars|effects|interface|movers|weapons)/[\w/-]+\.wav"
+SHARED = re.compile(rf"{CLIP}|textures/jkx/[\w./-]+\.(?:jpg|tga)|{SAMPLE}")
 
 
 def checked(root, key):
@@ -158,6 +159,24 @@ def bank_files(keys):
                 yield key
 
 
+def shared_samples(declarations):
+    """Only add files referenced by the native cast and sound banks."""
+    samples = set()
+    for key in declarations:
+        body = checked(SOURCE, key).read_text(encoding="utf-8")
+        samples.update(re.findall(rf'(?:^|[\s"])({SAMPLE})(?=$|[\s"])', body, re.M))
+    for key in sorted(samples):
+        source = checked(SOURCE, key)
+        target = checked(DEST, key)
+        if target.is_file():
+            if target.stat().st_size <= 44 or (source.is_file() and digest(source) != digest(target)):
+                raise ValueError(f"Conflicting shared sample {key}")
+        elif not source.is_file() or source.stat().st_size <= 44:
+            raise ValueError(f"Missing shared sample {key}")
+        else:
+            yield key
+
+
 def stage(args):
     scene, declaration, success = TASKS[args.task]
     pattern = local_outputs(scene, declaration)
@@ -222,9 +241,9 @@ def stage(args):
             text = (SOURCE / declaration).read_text(encoding="utf-8")
             for ammo in ("blaster", "powercell", "metallic_bolts"):
                 stem = f"campaign_mark_ammo_{ammo}"
-                required = {f"models/jk3/{stem}.lwo", f"materials/jk3/{stem}_md3_0.mtr",
-                            "sound/jk3/campaign_mark_pickup.wav"}
-                if not required <= keys or f"entityDef jk3_mark_ammo_{ammo} " not in text:
+                required = {f"models/jk3/{stem}.lwo", f"materials/jk3/{stem}_md3_0.mtr"}
+                actor = re.search(rf"entityDef jk3_mark_ammo_{ammo} \{{([^}}]*)\}}", text)
+                if not required <= keys or not actor or '"snd_acquire" "sound/jk3/weapons/w_pkup.wav"' not in actor[1]:
                     raise ValueError(f"Incomplete Mark ammunition {ammo}")
             breath = "effects/jk3/mrancor/breath.fx"
             if sum("mrancor" in key for key in keys) != 5 or breath not in keys:
@@ -240,6 +259,7 @@ def stage(args):
         banks = [key for key in keys if key.endswith(".sndshd")]
         if not banks or any(Path(key).parent != Path("sound") for key in banks):
             raise ValueError(f"Undiscoverable actor sound bank in {label}")
+        keys.update(shared_samples([declaration, *banks]))
         keys.update(shared_images(SOURCE, DEST, keys))
         keys.update(bank_files(keys))
         assets = {key: value for key, value in previous.items() if SHARED.fullmatch(key)}

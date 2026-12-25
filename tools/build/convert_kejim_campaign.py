@@ -286,6 +286,16 @@ def asset_bundle_path(root: Path, game: Path, relative: str) -> Path:
     return path
 
 
+def outcast_samples(declaration: Path) -> set[str]:
+    """Read direct sample references, leaving sound shader names and source selection to JKX."""
+    data = declaration.read_text(encoding="latin-1")
+    samples = set(re.findall(r'(?im)(?:^|[\s"])(sound/jk2/[^"\s]+\.wav)(?=$|[\s"])', data))
+    for sample in samples:
+        if not re.fullmatch(r"sound/jk2/[\w./-]+\.wav", sample) or ".." in sample:
+            raise ValueError(f"Invalid sound binding {sample!r} in {declaration}")
+    return samples
+
+
 def verify_asset_bundle(bundle: Path, fingerprint: str) -> dict:
     resolved_root(bundle)
     receipt = bundle / "bundle.json"
@@ -310,6 +320,10 @@ def verify_asset_bundle(bundle: Path, fingerprint: str) -> dict:
                 or stat.st_dev != entry.get("device")
                 or not re.fullmatch(r"[0-9a-f]{64}", str(entry.get("sha256")))):
             raise ValueError(f"Campaign asset bundle changed: {source}")
+        if relative.endswith((".sndshd", ".def", ".fx")):
+            for sample in outcast_samples(source):
+                if sample not in files:
+                    raise ValueError(f"Missing Outcast sample {sample} referenced by {relative}")
     return manifest
 
 
@@ -1530,11 +1544,25 @@ def main() -> None:
                          args.timeout)
         if "exported JK2 mouse actor data" not in log:
             raise RuntimeError("Mouse export failed; inspect " + str(profile / (label + "-process.log")))
-        files = ["def/base_mouse.def", "sound/mouse_actor.sndshd"]
-        files.extend(f"sound/jk2/mouse_{cue}.wav" for cue in
-                     ("mousego1", "mousego2", "mousego3", "death1", "pain25", "pain50", "pain75", "pain100"))
-        for name in files:
-            atomic_copy_if_changed(profile / "jkx" / name, runtime / "jkx" / name)
+        game, installed = profile / "jkx", runtime / "jkx"
+        bank = "sound/mouse_actor.sndshd"
+        samples = outcast_samples(game / bank)
+        if len(samples) != 8:
+            raise ValueError("Incomplete mouse actor sound bank")
+        files = []
+        for sample in sorted(samples):
+            source = asset_bundle_path(game, game, sample)
+            dest = asset_bundle_path(installed, installed, sample)
+            if dest.exists():
+                # The native binder reuses an identical installed sample.
+                require_file(dest)
+                if source.exists() and sha256_file(source) != sha256_file(dest):
+                    raise FileExistsError(dest)
+            else:
+                require_file(source)
+                files.append(sample)
+        for name in (*files, bank, "def/base_mouse.def"):
+            atomic_copy_if_changed(game / name, installed / name)
         return
 
     if args.refresh_staged_script or args.source_bsp:
