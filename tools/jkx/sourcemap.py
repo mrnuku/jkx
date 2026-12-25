@@ -753,6 +753,8 @@ def main():
     mode.add_argument("--affected", action="store_true")
     mode.add_argument("--ownership", action="store_true",
                       help="Compare physical JKX folders with live implementation sharing reviews")
+    mode.add_argument("--ownership-snapshot", action="store_true",
+                      help="Inspect the last local sharing.json without rechecking the source tree")
     for action in ("discover", "write", "check"):
         mode.add_argument(f"--{action}-batches", dest="batches", action="store_const", const=action,
                           help=f"{action.capitalize()} the X0–X12 completion batches from registered outcomes")
@@ -766,6 +768,10 @@ def main():
     parser.add_argument("--notes")
     parser.add_argument("--evidence")
     args = parser.parse_args()
+    if args.ownership_snapshot:
+        import sourcemap_ownership
+        sourcemap_ownership.snapshot()
+        return
     if args.batches:
         import sourcemap_batches
         sourcemap_batches.run(args.batches, REGISTER, DOC / "roadmap/jkx.md")

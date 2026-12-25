@@ -72,6 +72,18 @@ class OwnershipTests(unittest.TestCase):
             self.assertEqual(report["files"][0]["file"], placement.ROOT + "weapon/Test.h")
             self.assertIn("incomplete", (Path(work) / "ownership.md").read_text(encoding="utf8"))
 
+    def test_snapshot_is_separate(self):
+        Path(".tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=".tmp") as work, patch.object(placement.blocks, "OUT", Path(work)):
+            with self.assertRaisesRegex(ValueError, "No sharing.json"):
+                placement.snapshot()
+            placement.blocks.write_local("sharing.json", [row("jk2mp")])
+            placement.snapshot()
+            report = json.loads((Path(work) / "ownership-snapshot.json").read_text(encoding="utf8"))
+            self.assertEqual(len(report["snapshot"]), 64)
+            self.assertIn("Offline snapshot", (Path(work) / "ownership-snapshot.md").read_text(encoding="utf8"))
+            self.assertFalse((Path(work) / "ownership.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

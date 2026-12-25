@@ -39,6 +39,12 @@ Review unmapped code, guards, dispatcher responsibilities and include
 dependencies before extracting a policy. Keep the report local. Running
 it changes neither register evidence nor gameplay scores.
 
+For quick exploration between live scans, run
+`python tools/jkx/sourcemap.py --ownership-snapshot`. This reads the last
+local `sharing.json` and writes separate `ownership-snapshot.md` and
+`ownership-snapshot.json` files with the input digest. It does not inspect
+the current checkout. Use the live report for migration decisions.
+
 ## Discover completion batches
 
 Run these commands from the JKX root with the matching register checked out.
