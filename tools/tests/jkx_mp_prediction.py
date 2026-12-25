@@ -322,8 +322,9 @@ def launch(args, role, options, commands):
                     win_noActivate=1, r_fullscreen=0, r_fullscreenDesktop=0,
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
-                    win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
-                    win_ypos=845 if role in ('client3', 'client4') else 80,
+                    # Keep each 720p client inside a 1080p secondary display.
+                    win_xpos=args.x + (540 if role in ('client2', 'client3') else 0),
+                    win_ypos=290 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     if getattr(args, "trick", None):
         settings.update(cg_hudStyle="classic", cg_draw2D=1, com_showFPS=1, com_showLightCount=1)
@@ -1712,7 +1713,10 @@ def check_ctf_presentation(teams, runner, clients, jobs, flags, step):
         pump.with_suffix(".tmp").write_text("// Await next flag transition\n")
         pump.with_suffix(".tmp").replace(pump)
         data = log.read_text(errors="replace").partition(marker + "_BEGIN")[2].partition(marker + "_END")[0]
-        if (f"JKX_MP_HUD local={peer} view={peer} " not in data or
+        # DrawMatch emits its debug sample only on multiples of 30. A busy
+        # client can skip every such frame. Query the actual view at capture.
+        if (not re.search(rf"MP_LOCAL client={peer} entity={peer} .*? spectating=0 ", data) or
+                f"MP_VIEW followView=0 camera=0 vitals={peer} " not in data or
                 not re.search(rf"MP_STATE .*?phase=3 .*?marine={score} strogg=0 ", data) or
                 f"MP_FLAG team=1 state={state} " not in data or "MP_FLAG team=0 state=0 " not in data):
             raise RuntimeError(f"CTF peer {peer} did not see {label} in active play")
@@ -1739,12 +1743,12 @@ def check_ctf_presentation(teams, runner, clients, jobs, flags, step):
             raise RuntimeError(f"Unexpected CTF capture dimensions {width}x{height}")
         return rgba
 
-    # At HUD scale 1 with radar disabled, Team.inl starts at virtual y=61.
+    # At HUD scale 1 the two CTF status lines put the team rows at y=78.
     # Check that both 8-unit rows acquire red shading when the overlay opens.
     plain = pixels("plain")
     overlay = pixels("taken")
     shaded = []
-    for top in (92, 104):
+    for top in (117, 129):
         count = 0
         for y in range(top, top + 11):
             for x in range(1080, 1280):
@@ -1781,9 +1785,10 @@ def academy_ctf_starts(jobs, clients, log, arena, hud=False):
             'set duelPump ""\nwaitMsec 8500\nopenq4_reportMPState\nkill\n'
             'set respawnPump "exec respawn_pump.cfg"\nvstr respawnPump\n')
         batch.with_suffix(".tmp").replace(batch)
-    # Client waitMsec advances on wall time. A busy four-view host can send the
-    # whole press before the server passes its three-second ragdoll interval.
+    # Client waitMsec advances on wall time. Wait for a new server life
+    # before sampling gear, even if a busy client missed an entire press.
     dead = {}
+    presses = {}
     pending = set(range(len(clients)))
     deadline = time.monotonic() + 60
     with log.open("rb") as stream:
@@ -1801,19 +1806,28 @@ def academy_ctf_starts(jobs, clients, log, arena, hud=False):
             if not row:
                 continue
             slot, life, frame, hp = map(int, row.groups())
-            if slot not in pending or hp > 0:
-                continue
-            first = dead.setdefault((slot, life), frame)
-            if (frame - first) * 16 <= 3000:
+            if slot not in pending:
                 continue
             action = clients[slot].parent.parent / "respawn.cfg"
+            if hp <= 0:
+                first = dead.setdefault((slot, life), frame)
+                if (frame - first) * 16 <= 3000 or slot in presses:
+                    continue
+                presses[slot] = life
+                action.with_suffix(".tmp").write_text(
+                    'set in_presentationViewProbeAttack 1\nwaitMsec 350\n'
+                    'set in_presentationViewProbeAttack 0\nwaitMsec 500\n')
+                action.with_suffix(".tmp").replace(action)
+                continue
+            if slot not in presses or life == presses[slot]:
+                continue
             resume = ""
             if hud:
                 (action.parent / "ctf_hud.cfg").write_text("// Wait for CTF HUD sample\n")
                 (action.parent / "ctf_hud_pump.cfg").write_text("waitMsec 500\nexec ctf_hud.cfg\nvstr ctfHudPump\n")
                 resume = 'set ctfHudPump "exec ctf_hud_pump.cfg"\nvstr ctfHudPump\n'
             action.with_suffix(".tmp").write_text(
-                'set respawnPump ""\nset in_presentationViewProbeAttack 1\nwaitMsec 180\n'
+                'set respawnPump ""\n'
                 'set in_presentationViewProbeAttack 0\nwaitMsec 2500\nopenq4_reportMPState\necho CTF_RESPAWN_END\n' + resume)
             action.with_suffix(".tmp").replace(action)
             pending.remove(slot)
@@ -3737,9 +3751,187 @@ def teleport_trial(args, jobs, arena_name):
         probe.unlink(missing_ok=True)
 
 
+def siege_korriban(args, jobs):
+    """Exercise Korriban starts directly or through the objective chain on a listen server with two opposing players."""
+    import json
+    from mp_map_rotation_smoke import Role
+    from mp_round_remote_smoke import write_script
+
+    arena = "jk3/siege_korriban"
+    # SetupGameDirectories searches cache after save. The dev path is not a
+    # search root and the engine pins cdpath to the staged executable's cwd.
+    roots = {"installed": RUNTIME / "jkx", "compile": OUT / "compile/jkx",
+             "charge-light": OUT.parent / "charge-light/jkx"}
+    published = (roots["installed"] / f"maps/{arena}.map").exists()
+    if args.siege_content:
+        if published and args.siege_content != "installed":
+            raise ValueError("The installed Siege map takes priority over fs_cachepath")
+        content = roots[args.siege_content]
+    elif published:
+        content = roots["installed"]
+    else:
+        content = next((root for root in roots.values() if (root / f"maps/{arena}.proc").is_file()), roots["compile"])
+    for suffix in ("map", "proc", "cm"):
+        path = content / f"maps/{arena}.{suffix}"
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing compiled Siege input {path}")
+    decl = (content / "def/jk3_siege_korriban.def").read_text()
+    if not re.search(r'"Siege"\s+"1"', decl):
+        raise AssertionError("Korriban lacks Siege rules")
+    # The converter publishes the native .map, leaving the full BSP entity
+    # inventory in its conversion profile. Keep the same source IDs in either case.
+    starts = {}
+    text = (content / f"maps/{arena}.map").read_text()
+    for block in re.findall(r'(?m)^\{\n"classname" "info_player_team"\n([^{}]+)^}', text):
+        fields = dict(re.findall(r'^"(\w+)" "([^"]*)"', block, re.M))
+        index = int(fields["q3_source_entity"])
+        if fields["name"] != f"q3_start_{index}" or index in starts:
+            raise AssertionError(("Invalid Siege start identity", fields))
+        starts[index] = (fields["arena_start"], fields["source_targetname"])
+    if content.parent != RUNTIME:
+        source = json.loads((content / f"maps/{arena}.entities.json").read_text())
+        authored = {}
+        for entity in source["entities"]:
+            fields = dict(entity["pairs"])
+            if fields.get("classname") in ("info_player_siegeteam1", "info_player_siegeteam2"):
+                authored[entity["id"]] = (fields["classname"], fields["targetname"])
+        if starts != authored:
+            raise AssertionError("Siege start groups differ from the original BSP inventory")
+    print("Siege content", content, flush=True)
+    roles = []
+    for slot, team in enumerate(("Marine", "Strogg")):
+        name = f"client{slot + 1}"
+        game = OUT / name / "jkx"
+        game.mkdir(parents=True, exist_ok=True)
+        role = Role(f"siege{slot}", game)
+        roles.append(role)
+        options = dict(net_port=28990 + slot, net_serverDedicated=0, net_clientServerTimeout=240,
+                       net_serverClientTimeout=240, si_gameType="Team DM", ui_team=team, ui_name=name,
+                       ui_spectate="Play", ui_ready="Ready", model="kyle", developer=1,
+                       r_renderApi="vulkan", r_useLightGrid=0, com_showFPS=1, com_showLightCount=1,
+                       g_autoExecAfterMapLoad="siege_ready.cfg",
+                       g_autoExecAfterMapLoadDelayMs=500, net_forceDrop=0)
+        if content.parent != RUNTIME:
+            options["fs_cachepath"] = content.parent
+        # Both consoles run independent gates. Keep long startup options in
+        # configs so the renderer and network commands fit the startup limit.
+        write_script(game / "siege_ready.cfg", role.start_lines())
+        actions = ["set siegeclass none", "set in_presentationViewProbeAttack 0", 'set in_movementProbe ""']
+        if not slot:
+            actions += ["set si_pure 0", "set si_maxPlayers 4", "set si_minPlayers 2", "set si_teamDamage 0",
+                        "set si_useReady 0", "set si_countDown 3", "set si_warmup 0", "set si_timeLimit 0",
+                        "set g_doWarmup 0", "set g_siegeRespawn 2", "set bot_enable 0", "set bot_minPlayers 0",
+                        "set g_mapRotation 0", "set g_mapQueue 0", "set g_mapPick 0", "set g_password none",
+                        f"spawnServer {arena}"]
+        else:
+            actions.append("connect 127.0.0.1:28990")
+        write_script(game / "siege_start.cfg", actions)
+        proc, role.log = launch(args, name, options, ["+exec", "siege_start.cfg"])
+        jobs.append(proc)
+        wait(proc, role.log, f"ROT_SIEGE{slot}_MAP_LOADED", timeout=420, server=jobs[0])
+
+    def step(slot, *commands):
+        role = roles[slot]
+        begin, end = role.inject(list(commands))
+        wait(jobs[slot], role.log, "\n" + end + " \n", timeout=90, server=jobs[1 - slot])
+        text = role.log.read_text(errors="replace").partition("\n" + begin + " \n")[2].partition("\n" + end)[0]
+        if "entity not found" in text or "not found" in text and "damage def" in text:
+            raise AssertionError(text[-1500:])
+        return text
+
+    def active():
+        for slot in (0, 1):
+            until = time.monotonic() + 120
+            while True:
+                report = step(slot, "openq4_reportMPState")
+                local = re.search(rf"MP_LOCAL client={slot} .*spectating=0", report)
+                players = re.findall(r"MP_PLAYER slot=(\d+) bot=0 team=(\d+) health=[1-9]\d* "
+                                     r"spectating=0 wantSpectate=0 ingame=1", report)
+                if (local and re.search(r"MP_STATE time=\d+ gametype=3 phase=3 ", report)
+                        and (slot or players == [("0", "0"), ("1", "1")] and " bot=1 " not in report)):
+                    break
+                if time.monotonic() >= until:
+                    raise AssertionError(("Siege teams not active", slot, report[-1600:]))
+                time.sleep(0.5)
+
+    def check_spawn(text, slot, group):
+        role = f"info_player_siegeteam{slot + 1}"
+        pool = {i for i, entry in starts.items() if entry == (role, f"spawnset{group}")}
+        matches = re.findall(rf"JKX_SIEGE_START slot={slot} team={slot} role={role} "
+                             r"entity=q3_start_(\d+) candidates=(\d+)", text)
+        if not matches or int(matches[-1][0]) not in pool or int(matches[-1][1]) != len(pool):
+            raise AssertionError(("Siege spawn pool", slot, group, matches, sorted(pool)))
+        print("Siege spawn", slot, group, matches[-1])
+        return int(matches[-1][0])
+
+    active()
+    initial = []
+    for slot in (0, 1):
+        if content.as_posix().lower() not in step(slot, "path").replace("\\", "/").lower():
+            raise AssertionError(("Siege content not mounted", slot, content))
+        initial.append(check_spawn(roles[0].log.read_text(errors="replace"), slot, 1))
+
+    # The native damage and trigger commands require the local player on
+    # the authority. Keep both teams occupied by respawning on their own side.
+    if args.siege_objectives:
+        first = step(0, "damage q3_breakable_579 1 damage_bryar_player",
+                     "damage q3_breakable_579 1499 damage_saber_brush", "wait 2")
+        if "JKX_SIEGE_BREAK" in first or "JKX_SIEGE_OBJECTIVE" in first:
+            raise AssertionError(("Gate admitted the pistol or broke early", first[-1000:]))
+    start = len(roles[0].log.read_text(errors="replace"))
+    for group, slot in ((2, 1), (3, 0)):
+        if args.siege_starts:
+            # EV_Activate toggles an individual point. Disable the previous
+            # set and enable the next for both teams without scoring.
+            actions = [f"trigger q3_start_{index}" for index, (_, target) in starts.items()
+                       if target in (f"spawnset{group - 1}", f"spawnset{group}")]
+        elif group == 2:
+            actions = ["damage q3_breakable_579 1 damage_saber_brush", "waitMsec 1000"]
+        else:
+            actions = ["trigger q3_siege_286", "trigger q3_siege_602", "trigger q3_siege_603", "waitMsec 5500"]
+        step(0, *actions)
+        # Korriban's second and third groups overlap. Clear the opposing
+        # player's hull before asserting the entire enabled pool is free.
+        if group == 3:
+            step(0, f"teleport 1 q3_start_{initial[1]}", "wait 4")
+        before = len(roles[0].log.read_text(errors="replace"))
+        step(slot, "kill")
+        wait(jobs[0], roles[0].log, re.compile(rf"(?s)\A.{{{before}}}.*?JKX_SIEGE_START slot={slot} "),
+             timeout=40, server=jobs[1])
+        check_spawn(roles[0].log.read_text(errors="replace")[before:], slot, group)
+        active()
+
+    log = roles[0].log.read_text(errors="replace")[start:]
+    events = re.findall(r"JKX_SIEGE_(REVEAL|OBJECTIVE) side=1 objective=(\d+)", log)
+    counter = re.findall(r"JKX_SIEGE_COUNTER entity=q3_siege_604 remaining=(\d+)", log)
+    if args.siege_starts:
+        if events or counter or "JKX_SIEGE_BREAK" in log:
+            raise AssertionError(("Direct start toggles activated an objective", events, counter))
+        print("Siege start activation confirmed for all three pools")
+        return
+    if (sorted(i for event, i in events if event == "REVEAL") != ["2", "3", "4", "5"] or
+            events[-1] != ("REVEAL", "5") or
+            [i for event, i in events if event == "OBJECTIVE"] != ["1", "2", "3", "4"] or
+            counter != ["2", "1", "0"]):
+        raise AssertionError(("Siege objectives or crystal counter", events, counter))
+    breaks = re.findall(r"JKX_SIEGE_BREAK entity=q3_breakable_(\d+) time=(\d+) delay=(\d+)", log)
+    opens = re.findall(r"JKX_SIEGE_OPEN entity=q3_breakable_(\d+) time=(\d+) hidden=1 contents=0", log)
+    # Event_DieGo clears collision, activates targets synchronously, then logs OPEN.
+    if ([i for i, _, _ in breaks] != ["579", "585"] or [i for i, _ in opens] != ["579", "585"] or
+            not log.index("JKX_SIEGE_BREAK entity=q3_breakable_585") <
+            log.index("JKX_SIEGE_REVEAL side=1 objective=5") < log.index("JKX_SIEGE_OPEN entity=q3_breakable_585")):
+        raise AssertionError(("Siege brush order", breaks, opens))
+    for (_, start_time, delay), (_, opened), expected in zip(breaks, opens, (0, 5000)):
+        if int(delay) != expected or not expected <= int(opened) - int(start_time) <= expected + 16:
+            raise AssertionError(("Siege brush delay", breaks, opens))
+    print("Siege objectives", events, counter, "brushes", breaks, opens)
+
+
 def run(args):
     jobs = []
     try:
+        if args.siege_objectives or args.siege_starts:
+            return siege_korriban(args, jobs)
         if args.arena_settings:
             return arena_settings(args, jobs)
         if args.foundations:
@@ -6383,6 +6575,12 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--teleport", choices=("jk2", "jk3"),
                           help="Predict an inactive-flag portal and verify authoritative arrival on Pit")
+    parser.add_argument("--siege-content", choices=("installed", "compile", "charge-light"),
+                        help="Siege arena source (default: installed, then compile or charge-light)")
+    scenario.add_argument("--siege-starts", action="store_true",
+                          help="Two-player Vulkan Korriban activation of authored spawn pools without objectives")
+    scenario.add_argument("--siege-objectives", action="store_true",
+                          help="Two-player Vulkan Korriban gate, objectives, counter and Siege respawns")
     scenario.add_argument("--arena-settings", choices=("jk2/ffa_raven", "jk3/ffa2"),
                           help="Check effective server restrictions before and after a global restart")
     scenario.add_argument("--foundations", choices=("jk2/ffa_raven", "jk3/ffa2"),
@@ -6517,6 +6715,8 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.siege_content and not (args.siege_starts or args.siege_objectives):
+        parser.error("--siege-content requires --siege-starts or --siege-objectives")
     if args.g0 and not args.foundations:
         parser.error("--g0 requires --foundations")
     if args.stale_commands and (not args.foundations or args.g0 or args.latency or args.jitter or args.drop):
