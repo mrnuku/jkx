@@ -80,6 +80,34 @@ def check_stage_images(files, owners, title):
                 raise ValueError(f"{name} must bind {path} from {expected}")
 
 
+def check_interface_images(files, owners, title):
+    """Interface declarations keep their shader identities and borrow the PK3 winner."""
+    examples = {
+        f"materials/{title}/hud_text.mtr": ["jkx/fonts/ergoec.tga"],
+        f"materials/{title}_movement.mtr": ["jkx/gfx/damage/shadow.tga", "jkx/gfx/misc/splash.jpg"],
+        f"materials/{title}/portraits.mtr": [f"{title}/models/players/bespin_cop/icon_blue.jpg"],
+    }
+    if title == "jk3":
+        examples.update({
+            "materials/jk3/moves.mtr": ["jk3/gfx/menus/datapad2.jpg"],
+            "materials/jk3/view_border.mtr": ["jk3/gfx/menus/load_back.jpg"],
+            "materials/jk3/saber_menu.mtr": ["jkx/gfx/hud/static_menu.jpg"],
+            "materials/jk3/selection.mtr": ["jk3/gfx/menus/mission_back.jpg"],
+            "materials/jk3/opening.mtr": ["jk3/menu/video/tc_english.tga"],
+        })
+    for key, images in examples.items():
+        with ZipFile(files[owners[key]]) as archive:
+            slots = binding_record(key, archive.read(key))["images"]
+        for path in images:
+            if f"textures/{path}" not in slots:
+                raise ValueError(f"{key} lost retail stage {path}")
+        if key.endswith("/selection.mtr") and len(slots) != 512:
+            raise ValueError("Incomplete Academy selection images")
+        for slot in slots:
+            if owners.get(slot) not in {f"assets_{title}0.pk4", SHARED}:
+                raise ValueError(f"{key} uses non-retail image {slot}")
+
+
 def check_item_owners(files, owners, title):
     """Every ordinary retail item belongs to the title, even without a placement."""
     expected = set("a_pwr_converter a_shield_converter battery binoculars datapad energy_cell forcegem key "
@@ -334,6 +362,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             check_audio_owners(files, owners, title)
             check_item_owners(files, owners, title)
             check_stage_images(files, owners, title)
+            check_interface_images(files, owners, title)
         if "jk3" in titles:
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"
@@ -451,7 +480,7 @@ def check_binding_changes(changes, records, expected, owners, installed):
         for old, new in zip(original["images"], actual["images"], strict=True):
             if old == new:
                 continue
-            match = re.fullmatch(r"textures/(jk[23])/.+/image_\d+\.(jpg|png|tga)", old)
+            match = re.fullmatch(r"textures/(jk[23])/.+\.(?:jpg|png|tga)", old)
             if (not match or not new.startswith((f"textures/{match[1]}/", "textures/jkx/"))
                     or old not in expected or old in owners or
                     installed.get(new) != expected[old] or moved.setdefault(old, new) != new):

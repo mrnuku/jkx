@@ -302,7 +302,7 @@ def academy_cast(recipe, stem):
 def academy_interface(recipe):
     """Run after the saber and footstep jobs that supply the preview library."""
     recipe.campaign("moves")
-    recipe.require("def/jk3_moves.def", "materials/jk3/moves.mtr", "textures/jk3/classic/datapad2.jpg",
+    recipe.require("def/jk3_moves.def", "materials/jk3/moves.mtr",
                    "sound/jk3_moves.sndshd",
                    "sound/jk3/interface/button1.wav", "sound/jk3/interface/esc.wav")
     for cue in ("player/roll1", "weapons/force/jump", *(f"weapons/saber/saberhup{i}" for i in range(1, 7))):
@@ -328,10 +328,9 @@ def academy_interface(recipe):
 def academy(stem):
     recipe = Recipe("jk3/" + stem)
     recipe.convert("--title", "jk3", "movement-media", RETAIL)
-    recipe.require("materials/jk3_movement.mtr", "sound/jk3_movement.sndshd",
-                   "textures/jk3/movement/shadow.tga", "textures/jk3/movement/splash.jpg")
+    recipe.require("materials/jk3_movement.mtr", "sound/jk3_movement.sndshd")
     recipe.convert("--title", "jk3", "arena-text", RETAIL)
-    recipe.require(*arena_text_outputs("jk3"))
+    recipe.require(*arena_text_outputs("jk3", loose=False))
     recipe.convert("--title", "jk3", "jk3-classic-hud", RETAIL)
     recipe.require("def/jk3_credits.def", "sound/jk3_credits.sndshd", "materials/jk3/items.mtr",
                    "strings/english_jk3_results.lang", "sound/jk3/music/endcredits.wav",

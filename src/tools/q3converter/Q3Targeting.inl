@@ -8,6 +8,11 @@ static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &s
 		common->Warning( "jkxQ3Convert: missing arena HUD art %s", source.c_str( ) );
 		return false;
 	}
+#ifdef JKX_SETUP
+	if ( InstalledImage( ref.name, bytes, path ) ) {
+		return true;
+	}
+#endif
 	if ( !SharedSource( source, bytes, "image", path ) ) {
 		path = outputNamespace.Assets( "textures" ) + folder + leaf;
 	}

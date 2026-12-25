@@ -66,9 +66,9 @@ static bool ArenaMenuBoxMP( assetSet_t &assets, const idStr &title, idStr &mater
 	const bool		 overlay = title == "jk3";
 	for ( int i = 0; i < ( overlay ? 3 : 1 ); ++i ) {
 		const idStr file = idStr( "gfx/" ) + images[ i ];
-		const idStr path = idStr( "textures/" ) + title + "/hud/" + images[ i ];
+		idStr		path = idStr( "textures/" ) + title + "/hud/" + images[ i ];
 		if ( !assets.Find( file, ref ) || !assets.Read( ref, bytes, 1024 * 1024 ) ||
-			 !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			 !BindCampaignImage( ref, bytes, path ) ) {
 			return false;
 		}
 		paths[ i ] = path;

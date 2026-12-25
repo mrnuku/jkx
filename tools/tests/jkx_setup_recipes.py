@@ -216,7 +216,8 @@ def check_motion_audio(archive, members, title):
 def binding_record(key, data):
     """Fingerprint the ordered stage syntax separately from referenced image paths."""
     if key.endswith(".mtr"):
-        parts = re.split(rb'"(textures/[^"\n]+\.(?:png|jpg|tga))"', data)
+        # HUD stages also use bare tokens. Keep quoting in the syntax digest.
+        parts = re.split(rb'(?<![^\s"])(textures/[^"\s]+\.(?:png|jpg|tga))(?=["\s]|$)', data)
         return dict(syntax=hashlib.sha256(b"\0".join(parts[::2])).hexdigest(),
                     images=[part.decode("ascii") for part in parts[1::2]])
     if key.endswith(".sky.json"):

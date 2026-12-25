@@ -16,8 +16,8 @@ static bool ArenaImageMP( assetSet_t &assets, idDict &images, idStr &materials, 
 		if ( !assets.Find( source + extension, ref ) ) {
 			continue;
 		}
-		const idStr path = "textures/" + name + extension;
-		if ( !assets.Read( ref, bytes, 4194304 ) || !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+		idStr path = "textures/" + name + extension;
+		if ( !assets.Read( ref, bytes, 4194304 ) || !BindCampaignImage( ref, bytes, path ) ) {
 			return false;
 		}
 		// Keep the retail radar name (yt-1300) intact through both declaration and image lexing.
