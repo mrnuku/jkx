@@ -33,8 +33,8 @@ struct Recipe {
 };
 
 idList<Recipe> catalog;
-// This setup recipe can only supply the combined Outcast export. It has
-// no standalone compilation phase and must never be selectable by map name.
+// Only setup executes this export recipe. Map selection compiles the
+// installed scene after the converter has fitted its projector lights.
 Recipe	  outcastSetup;
 idStrList mounted;
 
@@ -711,7 +711,7 @@ void Maps( const idCmdArgs & ) {
 	idStrList choices;
 	for ( int i = 0; i < q3converter::MapCount( ); ++i ) {
 		const idStr name = q3converter::MapEntry( i ).id;
-		if ( !q3converter::FindMap( name, "sp", false ) || name == outcastSetup.name ) {
+		if ( !q3converter::FindMap( name, "sp", false ) ) {
 			continue;
 		}
 		if ( ( !name.Icmpn( "jk2/", 4 ) ? Active( )->outcast : Active( )->academy ).Length( ) ) {

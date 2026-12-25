@@ -931,7 +931,7 @@ of the three catalog recipes. The two-bounce fixture includes Post and
 Pit2 and excludes experimental Base. The mounted map must still match
 the packaged map digest. None of the five older development maps match
 the current installer bytes. Pit and Pit2 add waypoint markers, Yavin1
-has a different geometry CRC, and Post still needs its light fitting.
+has a different geometry CRC, and this comparison predates the Post fit.
 Keep existing development bakes intact and qualify matching release grids
 against the final export.
 
@@ -971,6 +971,12 @@ the standalone exit, dialogue, sight grid and waypoints. Offline preparation
 took 34.328 seconds for the first compile with 7,471 reachable AAS32 areas
 and 2.750 seconds for cache reuse. This fit generates the light sources.
 Matching two-bounce release grids still require separate qualification.
+
+The configured map picker now includes Post for Outcast installations.
+The same build rejected the older unfitted combined installation before
+dmap and reused the fitted Outcast-only scene twice (2.687 / 2.718 s).
+The SP preflight checks the fixture report and both material files in
+addition to the catalog outputs. Q8 handles automatic repair.
 
 #### Automatic installer verification
 
