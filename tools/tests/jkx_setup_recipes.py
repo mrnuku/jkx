@@ -135,6 +135,40 @@ def check_academy_samples(archive, members, *, followup=True):
     return samples
 
 
+def check_contact_audio(archive, members, title, *, installed=False):
+    """Check the emitting actor's grouped cue and the per-impact physical samples."""
+    bank = f"sound/{title}_saber_bounce.sndshd"
+    waves = [f"sound/{title}/weapons/saber/bounce{i}.wav" for i in range(1, 4)]
+    if archive.read(bank).decode().split() != [f"{title}/saber_bounce", "{", *waves, "}"]:
+        raise ValueError(f"Incorrect bounce bank {bank}")
+    if title == "jk2":
+        contact = []
+        for cue in ("saberhit", "saberhitwall"):
+            samples = [f"sound/jk2/weapons/saber/{cue}{i}.wav" for i in range(1, 4)]
+            contact.extend([cue, "{", *samples, "}"])
+            waves.extend(samples)
+        if archive.read("sound/saber_contacts.sndshd").decode().split() != contact:
+            raise ValueError("Incorrect Outcast contact bank")
+        crystal = "sound/jk2/player/enlightenment.wav"
+        receipt = archive.read("models/jk2/forcegem.files").decode().splitlines()
+        required = {crystal, "models/jk2/items/forcegem.lwo", "textures/jk2/forcegem_icon2.tga"}
+        if not required <= set(receipt) or len(receipt) != len(set(receipt)) or set(receipt).difference(members):
+            raise ValueError("Incomplete Force crystal dependencies")
+        waves.append(crystal)
+    if installed or title == "jk3":
+        key = "sound/jk2_crawl.sndshd" if title == "jk2" else "sound/jk3_opening.sndshd"
+        music = f"sound/{title}/music/cinematic_1.wav"
+        if archive.read(key).decode().split()[:5] != [f"{title}/crawl_music", "{", "global", music, "}"]:
+            raise ValueError(f"Incorrect crawl recording in {key}")
+        waves.append(music)
+    for path in waves:
+        if path not in members or (installed and not members[path].startswith(f"assets_{title}2")):
+            raise ValueError(f"Missing retail audio owner for {path}")
+    if any(key.startswith(("sound/jkx/saber_bounce", "sound/jkx/music/cinematic_1.", "sound/jk2/saberhit",
+                           "sound/jk2/enlightenment.", "sound/saber_bounce.")) for key in members):
+        raise ValueError("Obsolete contact, pickup or crawl audio")
+
+
 def check_bank_audio(archive, members, title):
     """Standalone exports must own the physical samples behind stable cue names."""
     banks = [f"{title}_arena", f"{title}_targeting"]
@@ -200,6 +234,7 @@ def export(name, base, q4, logs):
             check_scene_audio(archive, members, name)
             check_motion_audio(archive, members, title)
             check_bank_audio(archive, members, title)
+            check_contact_audio(archive, members, title)
             if title == "jk3" or "def/bacta.def" in members:
                 check_bacta_samples(members, title)
             if title == "jk2":

@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, check_academy_samples, check_bacta_samples, check_dialogue,
-    check_scene_audio, check_unions, staged_catalog,
+    check_contact_audio, check_scene_audio, check_unions, staged_catalog,
 )
 from jkx_setup_scenes import scene_files
 
@@ -104,6 +104,8 @@ def check_item_owners(files, owners, title):
 
 def check_audio_owners(files, owners, title):
     """Keep shader names independent of physical, title-qualified sample paths."""
+    with ZipFile(files[f"assets_{title}3.pk4"]) as archive:
+        check_contact_audio(archive, owners, title, installed=True)
     banks = {"kejim_score": 17, "jedi_voices": 156, "npc_voices": 350} if title == "jk2" else {
         "jk3_jaden_fmle": 34, "jk3_jaden_male": 25, "jk3_rosh": 53, "jk3_rosh_boss": 52,
         "yavin_score": 9, "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
@@ -266,6 +268,10 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                     if (key != key.lower() or "\\" in key or key.startswith(("jobs/", "q3campaign/"))
                             or key.endswith(".pending") or any(p in {"", ".", ".."} for p in key.split("/"))):
                         raise ValueError(f"Invalid installation member {name}/{key}")
+                    if key.endswith(".wav") and not any(
+                            key.startswith(f"sound/{title}/") and name.startswith(f"assets_{title}2")
+                            for title in titles):
+                        raise ValueError(f"Unexpected sample owner {name}/{key}")
                     if key in owners:
                         raise ValueError(f"Duplicate installation path {key} in {owners[key]} and {name}")
                     if key.startswith("maps/") and not entry.file_size:
