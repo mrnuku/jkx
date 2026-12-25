@@ -354,22 +354,22 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 101 | 119 | 108 | 1 | 41 | 4 | 17 | 65 | 91 | 8 | 0 | 0 |
-| Combat | 28 | 45 | 41 | 0 | 0 | 0 | 0 | 12 | 14 | 7 | 0 | 0 |
-| World | 455 | 476 | 243 | 0 | 73 | 50 | 27 | 160 | 257 | 206 | 4 | 0 |
-| Presentation | 623 | 235 | 506 | 16 | 80 | 48 | 34 | 192 | 165 | 111 | 3 | 0 |
-| Systems | 77 | 93 | 52 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 0 |
-| Npc | 12 | 387 | 7 | 0 | 71 | 109 | 0 | 380 | 423 | 375 | 1 | 0 |
-| Jedi | 0 | 123 | 5 | 0 | 11 | 6 | 0 | 89 | 122 | 66 | 0 | 0 |
-| Saber | 192 | 97 | 146 | 0 | 145 | 10 | 15 | 111 | 99 | 6 | 1 | 0 |
-| Weapon | 306 | 249 | 256 | 0 | 9 | 4 | 4 | 45 | 90 | 4 | 0 | 0 |
-| Force | 31 | 133 | 161 | 1 | 1 | 0 | 4 | 79 | 41 | 5 | 0 | 0 |
-| Mission | 16 | 413 | 10 | 0 | 0 | 4 | 3 | 97 | 111 | 377 | 0 | 0 |
-| Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 56 | 0 | 0 | 0 |
-| Modes | 0 | 7 | 234 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 0 |
+| Player | 101 | 117 | 108 | 1 | 39 | 4 | 17 | 65 | 91 | 8 | 0 | 4 |
+| Combat | 26 | 43 | 38 | 0 | 0 | 0 | 0 | 12 | 12 | 7 | 0 | 9 |
+| World | 452 | 473 | 239 | 0 | 73 | 50 | 27 | 159 | 256 | 206 | 4 | 12 |
+| Presentation | 573 | 229 | 488 | 16 | 76 | 48 | 33 | 175 | 155 | 109 | 3 | 108 |
+| Systems | 75 | 93 | 52 | 0 | 4 | 3 | 2 | 9 | 22 | 7 | 2 | 4 |
+| Npc | 12 | 373 | 7 | 0 | 69 | 107 | 0 | 367 | 418 | 365 | 1 | 46 |
+| Jedi | 0 | 122 | 5 | 0 | 11 | 6 | 0 | 88 | 90 | 66 | 0 | 34 |
+| Saber | 181 | 86 | 139 | 0 | 137 | 10 | 15 | 106 | 94 | 6 | 0 | 48 |
+| Weapon | 302 | 247 | 253 | 0 | 9 | 4 | 4 | 45 | 86 | 4 | 0 | 13 |
+| Force | 29 | 133 | 151 | 1 | 1 | 0 | 4 | 78 | 41 | 5 | 0 | 13 |
+| Mission | 16 | 406 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 366 | 0 | 21 |
+| Network | 0 | 14 | 127 | 0 | 0 | 0 | 0 | 0 | 55 | 0 | 0 | 5 |
+| Modes | 0 | 7 | 231 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 3 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
-| Vehicle | 0 | 39 | 0 | 0 | 139 | 0 | 0 | 42 | 114 | 0 | 0 | 0 |
-| Total | 1841 | 2430 | 2102 | 18 | 574 | 238 | 144 | 1281 | 1789 | 1172 | 14 | 0 |
+| Vehicle | 0 | 38 | 0 | 0 | 137 | 0 | 0 | 42 | 113 | 0 | 0 | 4 |
+| Total | 1767 | 2381 | 2050 | 18 | 556 | 236 | 143 | 1240 | 1726 | 1149 | 13 | 324 |
 
 ### Sharing by variant
 
@@ -377,33 +377,33 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,658 | 5,363 | 57 | 238 |
-| JK2MP | 4,160 | 3,984 | 32 | 144 |
-| JK3SP | 7,259 | 5,363 | 615 | 1,281 |
-| JK3MP | 7,464 | 3,984 | 1,691 | 1,789 |
+| JK2SP | 5,510 | 5,218 | 56 | 236 |
+| JK2MP | 4,033 | 3,858 | 32 | 143 |
+| JK3SP | 7,055 | 5,218 | 597 | 1,240 |
+| JK3MP | 7,234 | 3,858 | 1,650 | 1,726 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 723 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 484 share every mapped decision, 133 mix common and narrower decisions, and 106 have no confirmed four-way decision.
+Of 700 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 471 share every mapped decision, 127 mix common and narrower decisions, and 102 have no confirmed four-way decision.
 
-Of 1,729 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,337, some decisions in 133 and no confirmed decision in 259. These figures include decisions also used in multiplayer.
+Of 1,692 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,307, some decisions in 130 and no confirmed decision in 255. These figures include decisions also used in multiplayer.
 
-Of 1,585 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,225, some decisions in 82 and no confirmed decision in 278. These figures include decisions also used in single-player.
+Of 1,552 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,200, some decisions in 81 and no confirmed decision in 271. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 723 | 0 |
-| SP | 1729 | 0 |
-| MP | 1585 | 0 |
+| Common | 708 | 8 |
+| SP | 1702 | 10 |
+| MP | 1561 | 9 |
 | JK2 | 1 | 0 |
-| JK3 | 166 | 0 |
-| JK2SP | 103 | 0 |
+| JK3 | 166 | 3 |
+| JK2SP | 100 | 1 |
 | JK2MP | 26 | 0 |
-| JK3SP | 565 | 0 |
-| JK3MP | 898 | 0 |
-| Other | 466 | 0 |
+| JK3SP | 554 | 3 |
+| JK3MP | 863 | 4 |
+| Other | 462 | 4 |
 
 
 ## Semantic blocks
@@ -412,9 +412,9 @@ Of 1,585 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 10,658 indexed symbols · 122,144 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7541 unchanged | 4062 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+6082 unchanged | 5266 relocated | 254 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
-0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
+5406 invalidated review axes across 1145 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
@@ -436,6 +436,364 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 16 | 13 | 27 | 0 |
 | jk3sp | 3 | 4 | 32 | 0 |
 
+291,484 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
+
+- jk3mp network.academy-owner · pending behavior, callTree via network.academy-owner.mp.foundations · runtime requalification required
+- jk2sp vehicle.legacy · pending behavior, callTree via vehicle.legacy.sp.1 · runtime requalification required
+- jk3sp vehicle.legacy · pending behavior, callTree via vehicle.legacy.sp.1 · runtime requalification required
+- jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.2 · runtime requalification required
+- jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.m13 · runtime requalification required
+- jk2sp mission.model-frames · pending behavior, callTree via mission.model-frames.sp.1 · runtime requalification required
+- jk3sp mission.model-frames · pending behavior, callTree via mission.model-frames.sp.1 · runtime requalification required
+- jk2sp mission.model-frames · pending behavior, callTree via mission.model-frames.sp.m8 · runtime requalification required
+- jk3sp mission.model-frames · pending behavior, callTree via mission.model-frames.sp.m8 · runtime requalification required
+- jk2mp network.command-replay · pending behavior, callTree via network.command-replay.mp.foundations.jk2mp · runtime requalification required
+- jk3mp network.command-replay · pending behavior, callTree via network.command-replay.mp.foundations.jk3mp · runtime requalification required
+- jk2sp npc.advance · pending behavior, callTree via npc.advance.sp.1 · runtime requalification required
+- jk3sp npc.advance · pending behavior, callTree via npc.advance.sp.1 · runtime requalification required
+- jk3mp npc.advance · pending behavior, callTree via npc.advance.mp.x84 · runtime requalification required
+- jk3mp jedi.hunt · pending behavior, callTree via jedi.hunt.mp.j2 · runtime requalification required
+- jk3mp jedi.timers · pending behavior, callTree via jedi.timers.mp.j1t · runtime requalification required
+- jk3mp jedi.distance · pending behavior, callTree via jedi.distance.mp.j2 · runtime requalification required
+- jk3mp jedi.evade · pending behavior, callTree via jedi.evade.mp.j4 · runtime requalification required
+- jk3mp jedi.attack · pending behavior, callTree via jedi.attack.mp.j5 · runtime requalification required
+- jk3mp weapon.academy-mp-punch · pending behavior, callTree via weapon.academy-mp-punch.mp.1 · runtime requalification required
+- jk2mp weapon.bryar · pending behavior, callTree via weapon.bryar.mp.1 · runtime requalification required
+- jk3mp weapon.bryar · pending behavior, callTree via weapon.bryar.mp.2 · runtime requalification required
+- jk2mp weapon.disruptor · pending behavior, callTree via weapon.disruptor.mp.1 · runtime requalification required
+- jk3mp weapon.disruptor · pending behavior, callTree via weapon.disruptor.mp.1 · runtime requalification required
+- jk2sp saber.lunge · pending behavior, callTree via saber.lunge.sp.1 · runtime requalification required
+- jk3sp saber.lunge · pending behavior, callTree via saber.lunge.sp.2 · runtime requalification required
+- jk2mp saber.lunge · pending behavior, callTree via saber.lunge.mp.1 · runtime requalification required
+- jk3mp saber.lunge · pending behavior, callTree via saber.lunge.mp.1 · runtime requalification required
+- jk2sp saber.flip · pending behavior, callTree via saber.flip.sp.2 · runtime requalification required
+- jk3sp saber.flip · pending behavior, callTree via saber.flip.sp.2 · runtime requalification required
+- jk2mp saber.flip · pending behavior, callTree via saber.flip.mp.1 · runtime requalification required
+- jk3mp saber.flip · pending behavior, callTree via saber.flip.mp.1 · runtime requalification required
+- jk2sp saber.flip · pending behavior, callTree via saber.flip.sp.s42 · runtime requalification required
+- jk2sp saber.lock-entry · pending behavior, callTree via saber.lock-entry.sp.1 · runtime requalification required
+- jk3sp saber.lock-entry · pending behavior, callTree via saber.lock-entry.sp.1 · runtime requalification required
+- jk2mp saber.lock-entry · pending behavior, callTree via saber.lock-entry.mp.1 · runtime requalification required
+- jk3mp saber.lock-entry · pending behavior, callTree via saber.lock-entry.mp.1 · runtime requalification required
+- jk2mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.1 · runtime requalification required
+- jk3mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.1 · runtime requalification required
+- jk2mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.h19 · runtime requalification required
+- jk3mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.h19 · runtime requalification required
+- jk2sp world.effects · pending behavior, callTree via world.effects.sp.1 · runtime requalification required
+- jk3sp world.effects · pending behavior, callTree via world.effects.sp.2 · runtime requalification required
+- jk2mp world.effects · pending behavior, callTree via world.effects.mp.w8media · runtime requalification required
+- jk3mp world.effects · pending behavior, callTree via world.effects.mp.w8media · runtime requalification required
+- jk2mp force.team-heal · pending behavior, callTree via force.team-heal.mp.1 · runtime requalification required
+- jk3mp force.team-heal · pending behavior, callTree via force.team-heal.mp.1 · runtime requalification required
+- jk2mp force.team-energy · pending behavior, callTree via force.team-energy.mp.1 · runtime requalification required
+- jk3mp force.team-energy · pending behavior, callTree via force.team-energy.mp.1 · runtime requalification required
+- jk3sp force.seeing · pending behavior, callTree via force.seeing.sp.1 · runtime requalification required
+- jk2sp npc.remove-order · pending behavior, callTree via npc.remove-order.sp.1 · runtime requalification required
+- jk3sp npc.remove-order · pending behavior, callTree via npc.remove-order.sp.1 · runtime requalification required
+- jk3mp npc.remove-order · pending behavior, callTree via npc.remove-order.mp.n9 · runtime requalification required
+- jk2sp npc.pain · pending behavior, callTree via npc.pain.sp.n8 · runtime requalification required
+- jk3sp npc.pain · pending behavior, callTree via npc.pain.sp.n8 · runtime requalification required
+- jk2sp presentation.picture · pending behavior, callTree via presentation.picture.sp.2 · runtime requalification required
+- jk3sp presentation.picture · pending behavior, callTree via presentation.picture.sp.2 · runtime requalification required
+- jk2mp presentation.picture · pending behavior, callTree via presentation.picture.mp.2 · runtime requalification required
+- jk3mp presentation.picture · pending behavior, callTree via presentation.picture.mp.2 · runtime requalification required
+- jk2sp presentation.picture · pending behavior, callTree via presentation.picture.sp.h14 · runtime requalification required
+- jk3sp presentation.picture · pending behavior, callTree via presentation.picture.sp.h14 · runtime requalification required
+- jk2mp presentation.picture · pending behavior, callTree via presentation.picture.mp.h14 · runtime requalification required
+- jk3mp presentation.picture · pending behavior, callTree via presentation.picture.mp.h14 · runtime requalification required
+- jk3mp jedi.aggression · pending behavior, callTree via jedi.aggression.mp.j1 · runtime requalification required
+- jk3mp jedi.erosion · pending behavior, callTree via jedi.erosion.mp.j1 · runtime requalification required
+- jk3mp jedi.clear-path · pending behavior, callTree via jedi.clear-path.mp.j2 · runtime requalification required
+- jk3mp jedi.style · pending behavior, callTree via jedi.style.mp.j5 · runtime requalification required
+- jk3mp jedi.prediction · pending behavior, callTree via jedi.prediction.mp.j2 · runtime requalification required
+- jk3mp jedi.busy · pending behavior, callTree via jedi.busy.mp.j4 · runtime requalification required
+- jk3mp jedi.block-choice · pending behavior, callTree via jedi.block-choice.mp.j4 · runtime requalification required
+- jk3mp jedi.idle · pending behavior, callTree via jedi.idle.mp.j5 · runtime requalification required
+- jk3mp jedi.hilt-pursuit · pending behavior, callTree via jedi.hilt-pursuit.mp.j9 · runtime requalification required
+- jk3mp jedi.patrol · pending behavior, callTree via jedi.patrol.mp.j2 · runtime requalification required
+- jk3mp jedi.combat-order · pending behavior, callTree via jedi.combat-order.mp.j5 · runtime requalification required
+- jk3mp saber.deflect · pending behavior, callTree via saber.deflect.mp.1 · runtime requalification required
+- jk2sp saber.parry · pending behavior, callTree via saber.parry.sp.1 · runtime requalification required
+- jk3sp saber.parry · pending behavior, callTree via saber.parry.sp.1 · runtime requalification required
+- jk2mp saber.parry · pending behavior, callTree via saber.parry.mp.1 · runtime requalification required
+- jk3mp saber.parry · pending behavior, callTree via saber.parry.mp.1 · runtime requalification required
+- jk2mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
+- jk3mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
+- jk2sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.1 · runtime requalification required
+- jk3sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.1 · runtime requalification required
+- jk2mp saber.strong-leap · pending behavior, callTree via saber.strong-leap.mp.1 · runtime requalification required
+- jk3mp saber.strong-leap · pending behavior, callTree via saber.strong-leap.mp.1 · runtime requalification required
+- jk2sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.s42 · runtime requalification required
+- jk2mp force.eligibility · pending behavior, callTree via force.eligibility.mp.2 · runtime requalification required
+- jk3mp force.eligibility · pending behavior, callTree via force.eligibility.mp.2 · runtime requalification required
+- jk2mp force.lifecycle · pending behavior, callTree via force.lifecycle.mp.1 · runtime requalification required
+- jk3mp force.lifecycle · pending behavior, callTree via force.lifecycle.mp.1 · runtime requalification required
+- jk2sp force.cast-glow · pending behavior, callTree via force.cast-glow.sp.1 · runtime requalification required
+- jk3sp force.cast-glow · pending behavior, callTree via force.cast-glow.sp.1 · runtime requalification required
+- jk2mp force.cast-glow · pending behavior, callTree via force.cast-glow.mp.1 · runtime requalification required
+- jk3mp force.cast-glow · pending behavior, callTree via force.cast-glow.mp.1 · runtime requalification required
+- jk2sp npc.navigation-fire · pending behavior, callTree via npc.navigation-fire.sp.n5 · runtime requalification required
+- jk3sp npc.navigation-fire · pending behavior, callTree via npc.navigation-fire.sp.n5 · runtime requalification required
+- jk2mp network.snapshot · pending behavior, callTree via network.snapshot.mp.1 · runtime requalification required
+- jk3mp network.snapshot · pending behavior, callTree via network.snapshot.mp.1 · runtime requalification required
+- jk3mp network.snapshot · pending behavior, callTree via network.snapshot.mp.foundations · runtime requalification required
+- jk2mp force.dispatch · pending behavior, callTree via force.dispatch.mp.1 · runtime requalification required
+- jk3mp force.dispatch · pending behavior, callTree via force.dispatch.mp.1 · runtime requalification required
+- jk2mp modes.holocron · pending behavior, callTree via modes.holocron.mp.d6 · runtime requalification required
+- jk3mp modes.holocron · pending behavior, callTree via modes.holocron.mp.d6 · runtime requalification required
+- jk2mp combat.momentum · pending behavior, callTree via combat.momentum.mp.review1 · runtime requalification required
+- jk3mp combat.momentum · pending behavior, callTree via combat.momentum.mp.review1 · runtime requalification required
+- jk2sp jedi.deflect-cue · pending behavior, callTree via jedi.deflect-cue.sp.1 · runtime requalification required
+- jk3sp jedi.deflect-cue · pending behavior, callTree via jedi.deflect-cue.sp.1 · runtime requalification required
+- jk3mp npc.voice · pending behavior, callTree via npc.voice.mp.n9 · runtime requalification required
+- jk2sp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.sp.1 · runtime requalification required
+- jk3sp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.sp.1 · runtime requalification required
+- jk2mp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.mp.1 · runtime requalification required
+- jk3mp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.mp.1 · runtime requalification required
+- jk3mp presentation.npc-death-effects · pending behavior, callTree via presentation.npc-death-effects.mp.h11 · runtime requalification required
+- jk2mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
+- jk3mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
+- jk3sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.review2 · runtime requalification required
+- jk2sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.h14 · runtime requalification required
+- jk3sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.h14 · runtime requalification required
+- jk2mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.h14 · runtime requalification required
+- jk3mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.h14 · runtime requalification required
+- jk2mp presentation.state-transition · pending behavior, callTree via presentation.state-transition.mp.h0 · runtime requalification required
+- jk3mp presentation.state-transition · pending behavior, callTree via presentation.state-transition.mp.h0 · runtime requalification required
+- jk2sp npc.enemy-assignment · pending behavior, callTree via npc.enemy-assignment.sp.n1 · runtime requalification required
+- jk3sp npc.enemy-assignment · pending behavior, callTree via npc.enemy-assignment.sp.n1 · runtime requalification required
+- jk3mp npc.enemy-assignment · pending behavior, callTree via npc.enemy-assignment.mp.n1 · runtime requalification required
+- jk3mp npc.mp-flight-stop · pending behavior, callTree via npc.mp-flight-stop.mp.n18b · runtime requalification required
+- jk2sp npc.officer-loss · pending behavior, callTree via npc.officer-loss.sp.n10 · runtime requalification required
+- jk2mp systems.server-cvar-change · pending behavior, callTree via systems.server-cvar-change.mp.g0 · runtime requalification required
+- jk3mp systems.server-cvar-change · pending behavior, callTree via systems.server-cvar-change.mp.g0 · runtime requalification required
+- jk2sp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.sp.foundations · runtime requalification required
+- jk3sp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.sp.foundations · runtime requalification required
+- jk2mp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.mp.foundations · runtime requalification required
+- jk3mp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.mp.foundations · runtime requalification required
+- jk2sp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.sp.review1 · runtime requalification required
+- jk3sp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.sp.review1 · runtime requalification required
+- jk2mp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.mp.review2 · runtime requalification required
+- jk3mp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.mp.review2 · runtime requalification required
+- jk2sp combat.accuracy · pending behavior, callTree via combat.accuracy.sp.review1 · runtime requalification required
+- jk3sp combat.accuracy · pending behavior, callTree via combat.accuracy.sp.review1 · runtime requalification required
+- jk2mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
+- jk3mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
+- jk2sp combat.death-drops · pending behavior, callTree via combat.death-drops.sp.review1 · runtime requalification required
+- jk3sp combat.death-drops · pending behavior, callTree via combat.death-drops.sp.review1 · runtime requalification required
+- jk2mp combat.death-drops · pending behavior, callTree via combat.death-drops.mp.review2 · runtime requalification required
+- jk3mp combat.death-drops · pending behavior, callTree via combat.death-drops.mp.review2 · runtime requalification required
+- jk2sp combat.death-pose · pending behavior, callTree via combat.death-pose.sp.review1 · runtime requalification required
+- jk3sp combat.death-pose · pending behavior, callTree via combat.death-pose.sp.review1 · runtime requalification required
+- jk2mp combat.death-pose · pending behavior, callTree via combat.death-pose.mp.1 · runtime requalification required
+- jk3mp combat.death-pose · pending behavior, callTree via combat.death-pose.mp.1 · runtime requalification required
+- jk3mp combat.siege-heavy-melee · pending behavior, callTree via combat.siege-heavy-melee.mp.1 · runtime requalification required
+- jk2mp world.item-launch · pending behavior, callTree via world.item-launch.mp.review2 · runtime requalification required
+- jk3mp world.item-launch · pending behavior, callTree via world.item-launch.mp.review2 · runtime requalification required
+- jk2sp world.use-trace · pending behavior, callTree via world.use-trace.sp.review1 · runtime requalification required
+- jk3sp world.use-trace · pending behavior, callTree via world.use-trace.sp.review1 · runtime requalification required
+- jk3mp world.use-trace · pending behavior, callTree via world.use-trace.mp.2 · runtime requalification required
+- jk2mp world.weapon-toss · pending behavior, callTree via world.weapon-toss.mp.review1 · runtime requalification required
+- jk3mp world.weapon-toss · pending behavior, callTree via world.weapon-toss.mp.review1 · runtime requalification required
+- jk3sp npc.boba-flame · pending behavior, callTree via npc.boba-flame.sp.inline · runtime requalification required
+- jk3sp npc.boba-survival · pending behavior, callTree via npc.boba-survival.sp.inline · runtime requalification required
+- jk3sp npc.jet-jump · pending behavior, callTree via npc.jet-jump.sp.inline · runtime requalification required
+- jk3sp npc.jet-jump · pending behavior, callTree via npc.jet-jump.sp.n16sp · runtime requalification required
+- jk3sp npc.saboteur-cloak · pending behavior, callTree via npc.saboteur-cloak.sp.n10 · runtime requalification required
+- jk2mp force.team-power-scaling · pending behavior, callTree via force.team-power-scaling.mp.review1 · runtime requalification required
+- jk3mp force.team-power-scaling · pending behavior, callTree via force.team-power-scaling.mp.review1 · runtime requalification required
+- jk2sp saber.hilt-swat · pending behavior, callTree via saber.hilt-swat.sp.review1 · runtime requalification required
+- jk3sp saber.hilt-swat · pending behavior, callTree via saber.hilt-swat.sp.review1 · runtime requalification required
+- jk2mp weapon.pull-disarm · pending behavior, callTree via weapon.pull-disarm.mp.review1 · runtime requalification required
+- jk3mp weapon.pull-disarm · pending behavior, callTree via weapon.pull-disarm.mp.review1 · runtime requalification required
+- jk2sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.review1 · runtime requalification required
+- jk3sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.review1 · runtime requalification required
+- jk2sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.m6 · runtime requalification required
+- jk3sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.m6 · runtime requalification required
+- jk3mp mission.named-kill · pending behavior, callTree via mission.named-kill.mp.m6 · runtime requalification required
+- jk2sp presentation.shield-impact · pending behavior, callTree via presentation.shield-impact.sp.review1 · runtime requalification required
+- jk3sp presentation.shield-impact · pending behavior, callTree via presentation.shield-impact.sp.review1 · runtime requalification required
+- jk3sp jedi.destroyer · pending behavior, callTree via jedi.destroyer.sp.inline · runtime requalification required
+- jk3mp jedi.power-arbitration · pending behavior, callTree via jedi.power-arbitration.mp.j6 · runtime requalification required
+- jk3mp systems.timer-cleanup · pending behavior, callTree via systems.timer-cleanup.mp.foundations · runtime requalification required
+- jk3mp systems.timer-expiry · pending behavior, callTree via systems.timer-expiry.mp.foundations · runtime requalification required
+- jk2mp world.holocron · pending behavior, callTree via world.holocron.mp.x3 · runtime requalification required
+- jk3mp world.holocron · pending behavior, callTree via world.holocron.mp.x3 · runtime requalification required
+- jk2sp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.sp.worldscript · runtime requalification required
+- jk3sp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.sp.worldscript · runtime requalification required
+- jk3sp world.tie-bomb · pending behavior, callTree via world.tie-bomb.sp.w8 · runtime requalification required
+- jk2sp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.sp.m4 · runtime requalification required
+- jk3sp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.sp.m4 · runtime requalification required
+- jk3mp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.mp.m4 · runtime requalification required
+- jk2sp mission.allegiance · pending behavior, callTree via mission.allegiance.sp.m4 · runtime requalification required
+- jk3sp mission.allegiance · pending behavior, callTree via mission.allegiance.sp.m4 · runtime requalification required
+- jk2sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
+- jk3sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
+- jk2sp mission.enemy-orders · pending behavior, callTree via mission.enemy-orders.sp.m6 · runtime requalification required
+- jk3sp mission.enemy-orders · pending behavior, callTree via mission.enemy-orders.sp.m6 · runtime requalification required
+- jk2sp mission.model-playback · pending behavior, callTree via mission.model-playback.sp.w8clock1 · runtime requalification required
+- jk3sp mission.model-playback · pending behavior, callTree via mission.model-playback.sp.w8clock1 · runtime requalification required
+- jk2sp mission.movement-orders · pending behavior, callTree via mission.movement-orders.sp.m5 · runtime requalification required
+- jk3sp mission.movement-orders · pending behavior, callTree via mission.movement-orders.sp.m5 · runtime requalification required
+- jk2mp combat.reattach · pending behavior, callTree via combat.reattach.mp.1 · runtime requalification required
+- jk3mp combat.reattach · pending behavior, callTree via combat.reattach.mp.1 · runtime requalification required
+- jk2sp player.animation-timescale · pending behavior, callTree via player.animation-timescale.sp.owner1 · runtime requalification required
+- jk3sp player.animation-timescale · pending behavior, callTree via player.animation-timescale.sp.owner1 · runtime requalification required
+- jk3sp vehicle.ejection · pending behavior, callTree via vehicle.ejection.sp.owner1 · runtime requalification required
+- jk3mp vehicle.ejection · pending behavior, callTree via vehicle.ejection.mp.v1 · runtime requalification required
+- jk2mp modes.master-saber · pending behavior, callTree via modes.master-saber.mp.d6 · runtime requalification required
+- jk3mp modes.master-saber · pending behavior, callTree via modes.master-saber.mp.d6 · runtime requalification required
+- jk2mp modes.voice-command · pending behavior, callTree via modes.voice-command.mp.d3 · runtime requalification required
+- jk3mp modes.voice-command · pending behavior, callTree via modes.voice-command.mp.d3 · runtime requalification required
+- jk2mp force.mp-validation · pending behavior, callTree via force.mp-validation.mp.owner1 · runtime requalification required
+- jk3mp force.mp-validation · pending behavior, callTree via force.mp-validation.mp.owner1 · runtime requalification required
+- jk2mp force.team-recipients · pending behavior, callTree via force.team-recipients.mp.1 · runtime requalification required
+- jk3mp force.team-recipients · pending behavior, callTree via force.team-recipients.mp.1 · runtime requalification required
+- jk3sp saber.grapple · pending behavior, callTree, structure via saber.grapple.sp.s43 · runtime requalification required
+- jk3sp saber.menu-preview · pending behavior, callTree via saber.menu-preview.sp.s9 · runtime requalification required
+- jk3mp saber.menu-preview · pending behavior, callTree via saber.menu-preview.mp.s9 · runtime requalification required
+- jk3sp saber.paired-jump · pending behavior, callTree via saber.paired-jump.sp.owner1 · runtime requalification required
+- jk3sp saber.special-cost · pending behavior, callTree via saber.special-cost.sp.owner1 · runtime requalification required
+- jk3sp saber.special-cost · pending behavior, callTree via saber.special-cost.sp.s43 · runtime requalification required
+- jk3sp saber.trail-state · pending behavior, callTree via saber.trail-state.sp.owner1 · runtime requalification required
+- jk3mp saber.trail-state · pending behavior, callTree via saber.trail-state.mp.owner2 · runtime requalification required
+- jk2sp saber.trail-state · pending behavior, callTree via saber.trail-state.sp.owner2 · runtime requalification required
+- jk2mp saber.trail-state · pending behavior, callTree via saber.trail-state.mp.owner1 · runtime requalification required
+- jk3mp weapon.mp-concussion · pending behavior, callTree via weapon.mp-concussion.mp.1 · runtime requalification required
+- jk3mp weapon.mp-concussion · pending behavior, callTree via weapon.mp-concussion.mp.2 · runtime requalification required
+- jk2sp weapon.pickup-respawn · pending behavior, callTree via weapon.pickup-respawn.sp.owner1 · runtime requalification required
+- jk3sp weapon.pickup-respawn · pending behavior, callTree via weapon.pickup-respawn.sp.owner1 · runtime requalification required
+- jk2sp npc.anger-alert · pending behavior, callTree via npc.anger-alert.sp.n1 · runtime requalification required
+- jk3sp npc.anger-alert · pending behavior, callTree via npc.anger-alert.sp.n1 · runtime requalification required
+- jk3mp npc.anger-alert · pending behavior, callTree via npc.anger-alert.mp.n1 · runtime requalification required
+- jk2sp npc.animation-events · pending behavior, callTree, structure via npc.animation-events.sp.owner2 · runtime requalification required
+- jk3sp npc.boba-pain · pending behavior, callTree via npc.boba-pain.sp.n16sp · runtime requalification required
+- jk3sp npc.boba-weapon · pending behavior, callTree via npc.boba-weapon.sp.candidate · runtime requalification required
+- jk3sp npc.boba-weapon · pending behavior, callTree via npc.boba-weapon.sp.n16sp · runtime requalification required
+- jk3mp npc.boba-weapon · pending behavior, callTree via npc.boba-weapon.mp.n16b · runtime requalification required
+- jk3sp npc.civilian-default · pending behavior, callTree via npc.civilian-default.sp.n17b · runtime requalification required
+- jk2sp npc.enemy-search · pending behavior, callTree via npc.enemy-search.sp.n4 · runtime requalification required
+- jk3sp npc.enemy-search · pending behavior, callTree via npc.enemy-search.sp.n4 · runtime requalification required
+- jk3mp npc.navigation-jump · pending behavior, callTree via npc.navigation-jump.mp.n3return · runtime requalification required
+- jk3mp npc.server-saber-toggle · pending behavior, callTree via npc.server-saber-toggle.mp.n18b · runtime requalification required
+- jk2sp npc.trooper-pain · pending behavior, callTree via npc.trooper-pain.sp.owner1 · runtime requalification required
+- jk3sp npc.trooper-pain · pending behavior, callTree via npc.trooper-pain.sp.owner1 · runtime requalification required
+- jk3sp npc.turret-enemy · pending behavior, callTree via npc.turret-enemy.sp.n17b · runtime requalification required
+- jk3sp npc.tusken-reaction · pending behavior, callTree via npc.tusken-reaction.sp.n11b · runtime requalification required
+- jk2sp npc.use-response · pending behavior, callTree via npc.use-response.sp.owner1 · runtime requalification required
+- jk3sp npc.use-response · pending behavior, callTree via npc.use-response.sp.owner1 · runtime requalification required
+- jk2sp npc.use-response · pending behavior, callTree via npc.use-response.sp.n9 · runtime requalification required
+- jk3sp npc.use-response · pending behavior, callTree via npc.use-response.sp.n9 · runtime requalification required
+- jk3mp npc.use-response · pending behavior, callTree via npc.use-response.mp.n9 · runtime requalification required
+- jk2sp npc.visibility · pending behavior, callTree via npc.visibility.sp.owner1 · runtime requalification required
+- jk3sp npc.visibility · pending behavior, callTree via npc.visibility.sp.owner1 · runtime requalification required
+- jk2sp npc.visibility · pending behavior, callTree via npc.visibility.sp.n1 · runtime requalification required
+- jk3sp npc.visibility · pending behavior, callTree via npc.visibility.sp.n1 · runtime requalification required
+- jk2sp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.sp.h4 · runtime requalification required
+- jk3sp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.sp.h4 · runtime requalification required
+- jk2mp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.mp.h4 · runtime requalification required
+- jk3mp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.mp.h4 · runtime requalification required
+- jk2sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.owner1 · runtime requalification required
+- jk3sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.owner1 · runtime requalification required
+- jk2sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.h12 · runtime requalification required
+- jk3sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.h12 · runtime requalification required
+- jk2mp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.mp.h12 · runtime requalification required
+- jk3mp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.mp.h12 · runtime requalification required
+- jk2sp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.sp.h4 · runtime requalification required
+- jk3sp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.sp.h4 · runtime requalification required
+- jk2mp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.mp.h4 · runtime requalification required
+- jk3mp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.mp.h4 · runtime requalification required
+- jk2sp presentation.animated-prop · pending behavior, callTree via presentation.animated-prop.sp.h3 · runtime requalification required
+- jk3sp presentation.animated-prop · pending behavior, callTree via presentation.animated-prop.sp.h3 · runtime requalification required
+- jk2mp presentation.auto-switch · pending behavior, callTree via presentation.auto-switch.mp.native · runtime requalification required
+- jk3mp presentation.auto-switch · pending behavior, callTree via presentation.auto-switch.mp.native · runtime requalification required
+- jk2mp presentation.bot-list · pending behavior, callTree via presentation.bot-list.mp.h24 · runtime requalification required
+- jk3mp presentation.bot-list · pending behavior, callTree via presentation.bot-list.mp.h24 · runtime requalification required
+- jk3sp presentation.concussion-beam · pending behavior, callTree via presentation.concussion-beam.sp.owner1 · runtime requalification required
+- jk2mp presentation.direct-chat · pending behavior, callTree via presentation.direct-chat.mp.h20 · runtime requalification required
+- jk3mp presentation.direct-chat · pending behavior, callTree via presentation.direct-chat.mp.h20 · runtime requalification required
+- jk2mp presentation.disintegration · pending behavior, callTree via presentation.disintegration.mp.h11 · runtime requalification required
+- jk3mp presentation.disintegration · pending behavior, callTree via presentation.disintegration.mp.h11 · runtime requalification required
+- jk2mp presentation.display-input · pending behavior, callTree via presentation.display-input.mp.h22 · runtime requalification required
+- jk3mp presentation.display-input · pending behavior, callTree via presentation.display-input.mp.h22 · runtime requalification required
+- jk2sp presentation.disruptor-beam · pending behavior, callTree via presentation.disruptor-beam.sp.owner1 · runtime requalification required
+- jk3sp presentation.disruptor-beam · pending behavior, callTree via presentation.disruptor-beam.sp.owner1 · runtime requalification required
+- jk2mp presentation.disruptor-beam · pending behavior, callTree via presentation.disruptor-beam.mp.owner2 · runtime requalification required
+- jk3mp presentation.disruptor-beam · pending behavior, callTree via presentation.disruptor-beam.mp.owner2 · runtime requalification required
+- jk2sp presentation.effect-bezier · pending behavior, callTree via presentation.effect-bezier.sp.h9 · runtime requalification required
+- jk3sp presentation.effect-bezier · pending behavior, callTree via presentation.effect-bezier.sp.h9 · runtime requalification required
+- jk2mp presentation.effect-bezier · pending behavior, callTree via presentation.effect-bezier.mp.h9 · runtime requalification required
+- jk3mp presentation.effect-bezier · pending behavior, callTree via presentation.effect-bezier.mp.h9 · runtime requalification required
+- jk2sp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.sp.owner1 · runtime requalification required
+- jk3sp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.sp.owner1 · runtime requalification required
+- jk2mp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.mp.owner1 · runtime requalification required
+- jk3mp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.mp.owner1 · runtime requalification required
+- jk2sp presentation.general-model · pending behavior, callTree via presentation.general-model.sp.owner1 · runtime requalification required
+- jk3sp presentation.general-model · pending behavior, callTree via presentation.general-model.sp.owner1 · runtime requalification required
+- jk2mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.owner2 · runtime requalification required
+- jk3mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.owner2 · runtime requalification required
+- jk2sp presentation.general-model · pending behavior, callTree via presentation.general-model.sp.h3 · runtime requalification required
+- jk3sp presentation.general-model · pending behavior, callTree via presentation.general-model.sp.h3 · runtime requalification required
+- jk2mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.h3 · runtime requalification required
+- jk3mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.h3 · runtime requalification required
+- jk3sp presentation.hilt-choice · pending behavior, callTree via presentation.hilt-choice.sp.h24 · runtime requalification required
+- jk3mp presentation.hilt-choice · pending behavior, callTree via presentation.hilt-choice.mp.h24 · runtime requalification required
+- jk3sp presentation.menu-actions · pending behavior, callTree via presentation.menu-actions.sp.owner2 · runtime requalification required
+- jk2mp presentation.menu-actions · pending behavior, callTree via presentation.menu-actions.mp.h22 · runtime requalification required
+- jk3mp presentation.menu-actions · pending behavior, callTree via presentation.menu-actions.mp.h22 · runtime requalification required
+- jk2mp presentation.menu-conditions · pending behavior, callTree via presentation.menu-conditions.mp.h22 · runtime requalification required
+- jk3mp presentation.menu-conditions · pending behavior, callTree via presentation.menu-conditions.mp.h22 · runtime requalification required
+- jk2sp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.sp.h22 · runtime requalification required
+- jk3sp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.sp.h22 · runtime requalification required
+- jk2mp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.mp.h22 · runtime requalification required
+- jk3mp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.mp.h22 · runtime requalification required
+- jk3sp presentation.menu-layout · pending behavior, callTree via presentation.menu-layout.sp.x6 · runtime requalification required
+- jk2sp presentation.menu-lifecycle · pending behavior, callTree via presentation.menu-lifecycle.sp.h22 · runtime requalification required
+- jk3sp presentation.menu-lifecycle · pending behavior, callTree via presentation.menu-lifecycle.sp.h22 · runtime requalification required
+- jk3sp presentation.menu-list · pending behavior, callTree via presentation.menu-list.sp.owner2 · runtime requalification required
+- jk3mp presentation.menu-list · pending behavior, callTree via presentation.menu-list.mp.h23 · runtime requalification required
+- jk3sp presentation.menu-option · pending behavior, callTree via presentation.menu-option.sp.h23 · runtime requalification required
+- jk2mp presentation.menu-override · pending behavior, callTree via presentation.menu-override.mp.x6 · runtime requalification required
+- jk3mp presentation.menu-override · pending behavior, callTree via presentation.menu-override.mp.x6 · runtime requalification required
+- jk3sp presentation.menu-override · pending behavior, callTree via presentation.menu-override.sp.x6 · runtime requalification required
+- jk3sp presentation.menu-paint · pending behavior, callTree via presentation.menu-paint.sp.x6 · runtime requalification required
+- jk3mp presentation.menu-preview · pending behavior, callTree via presentation.menu-preview.mp.h23 · runtime requalification required
+- jk2sp presentation.menu-script-state · pending behavior, callTree via presentation.menu-script-state.sp.native · runtime requalification required
+- jk3sp presentation.menu-script-state · pending behavior, callTree via presentation.menu-script-state.sp.native · runtime requalification required
+- jk3sp presentation.menu-sound · pending behavior, callTree via presentation.menu-sound.sp.owner1 · runtime requalification required
+- jk2mp presentation.menu-sound · pending behavior, callTree via presentation.menu-sound.mp.h22 · runtime requalification required
+- jk3mp presentation.menu-sound · pending behavior, callTree via presentation.menu-sound.mp.h22 · runtime requalification required
+- jk3mp presentation.menu-text · pending behavior, callTree via presentation.menu-text.mp.h23 · runtime requalification required
+- jk2sp presentation.mover-model · pending behavior, callTree via presentation.mover-model.sp.owner1 · runtime requalification required
+- jk3sp presentation.mover-model · pending behavior, callTree via presentation.mover-model.sp.owner1 · runtime requalification required
+- jk2mp presentation.mover-model · pending behavior, callTree via presentation.mover-model.mp.owner2 · runtime requalification required
+- jk3mp presentation.mover-model · pending behavior, callTree via presentation.mover-model.mp.owner2 · runtime requalification required
+- jk2sp presentation.mover-model · pending behavior, callTree via presentation.mover-model.sp.h3 · runtime requalification required
+- jk3sp presentation.mover-model · pending behavior, callTree via presentation.mover-model.sp.h3 · runtime requalification required
+- jk2mp presentation.mover-model · pending behavior, callTree via presentation.mover-model.mp.h3 · runtime requalification required
+- jk3mp presentation.mover-model · pending behavior, callTree via presentation.mover-model.mp.h3 · runtime requalification required
+- jk2mp presentation.network-model-reset · pending behavior, callTree via presentation.network-model-reset.mp.h1 · runtime requalification required
+- jk3mp presentation.network-model-reset · pending behavior, callTree via presentation.network-model-reset.mp.h1 · runtime requalification required
+- jk3mp presentation.npc-client-lifetime · pending behavior, callTree via presentation.npc-client-lifetime.mp.h1 · runtime requalification required
+- jk2mp presentation.player-events · pending behavior, callTree via presentation.player-events.mp.h4 · runtime requalification required
+- jk3mp presentation.player-events · pending behavior, callTree via presentation.player-events.mp.h4 · runtime requalification required
+- jk2sp presentation.powerup-body · pending behavior, callTree via presentation.powerup-body.sp.owner1 · runtime requalification required
+- jk3sp presentation.powerup-body · pending behavior, callTree via presentation.powerup-body.sp.owner1 · runtime requalification required
+- jk2sp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.sp.owner1 · runtime requalification required
+- jk3sp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.sp.owner1 · runtime requalification required
+- jk2mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.owner2 · runtime requalification required
+- jk3mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.owner2 · runtime requalification required
+- jk2sp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.sp.h2 · runtime requalification required
+- jk3sp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.sp.h2 · runtime requalification required
+- jk2mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.h2 · runtime requalification required
+- jk3mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.h2 · runtime requalification required
+- jk2sp presentation.screenshot-format · pending behavior, callTree via presentation.screenshot-format.sp.native · runtime requalification required
+- jk3sp presentation.screenshot-format · pending behavior, callTree via presentation.screenshot-format.sp.native · runtime requalification required
+- jk3mp presentation.screenshot-format · pending behavior, callTree via presentation.screenshot-format.mp.native · runtime requalification required
+- jk3mp presentation.siege-class · pending behavior, callTree via presentation.siege-class.mp.h21 · runtime requalification required
+- jk3mp presentation.surface-debris · pending behavior, callTree via presentation.surface-debris.mp.x1 · runtime requalification required
+- jk3sp presentation.vehicle-fx · pending behavior, callTree via presentation.vehicle-fx.sp.h13 · runtime requalification required
+- jk3mp presentation.vehicle-fx · pending behavior, callTree via presentation.vehicle-fx.mp.h13 · runtime requalification required
 
 ## Source reconciliation
 
@@ -443,10 +801,10 @@ Schema 5 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 446 | 428 | 410 | 446 | 395 |
-| JK2MP | 633 | 618 | 605 | 633 | 600 |
-| JK3SP | 271 | 253 | 232 | 271 | 220 |
-| JK3MP | 258 | 242 | 233 | 258 | 229 |
+| JK2SP | 447 | 1071 | 1062 | 1076 | 395 |
+| JK2MP | 633 | 1002 | 998 | 1002 | 600 |
+| JK3SP | 272 | 1081 | 1074 | 1084 | 220 |
+| JK3MP | 258 | 1030 | 1028 | 1030 | 229 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
 
