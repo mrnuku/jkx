@@ -1186,6 +1186,14 @@ the separate interactive loose files, 67 paths matched and 34 differed.
 Do not overwrite those files. See local
 `.tmp/jkx/setup-recipes/20261225T222018.624969Z`.
 
+The material pass exposed a deployable name lifetime bug. The
+temporary formatting ring wrapped during surface export and changed
+`detpack_ammo_md3_6` to `_md3_6_md3_6`. Hold the world, deployed and
+pickup stems for the duration of their exports. The retail pack test
+checks all five material tags emitted by the two pickup meshes and
+their corresponding declarations. The first Q6 image build at
+`.tmp/jkx/retail-pack/20261225T222655.478988Z` fails that regression.
+
 Audit remaining material derivatives against installed media. Require
 the native consumer to bind the actual retail image where the stage
 uses its bytes unchanged. Preserve custom stage semantics and
