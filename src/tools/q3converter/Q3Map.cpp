@@ -5886,6 +5886,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"paintarget\" \"" );
 					out.Text( runner.painTarget );
 				}
+				// Usable owns the initial shader parameters. ICARUS also
+				// needs the frame capability when it changes them later.
+				if ( runner.shaderFrames ) {
+					out.Text( "\"\n\"shader_frames\" \"1" );
+				}
 				if ( runner.shaderEndFrame ) {
 					out.Text( "\"\n\"anim_end\" \"" );
 					out.Integer( runner.shaderEndFrame );

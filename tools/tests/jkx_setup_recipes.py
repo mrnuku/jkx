@@ -249,6 +249,10 @@ def check_post(root):
     with ZipFile(root / "maps_jk2_kejim_post.pk4") as archive:
         stem = "maps/jk2/kejim_post."
         scene = archive.read(stem + "map")
+        for entity in scene.split(b'"classname" "world_usable"')[1:]:
+            keys = entity.split(b"}", 1)[0]
+            if b'"anim_end"' in keys and b'"shader_frames" "1"' not in keys:
+                raise ValueError("Scripted usable lost its shader frame capability")
         # Both temporary portal models must be discarded. The final map
         # references fitted projections and the canonical fixture paths.
         names = set(archive.namelist())
@@ -333,6 +337,11 @@ def combined_outcast(base, q4, logs, pit, benchmark):
         if not required or not required <= members.keys():
             raise ValueError(f"Missing Outcast requirements: {sorted(required - members.keys())}")
         check_pit_variant(root, logs, q4)
+        with ZipFile(root / "assets_jk23.pk4") as archive:
+            cues = archive.read("sound/gonk.sndshd").splitlines()
+            for name in (b"gonk_chatter", b"gonk_death", b"gonk_charge"):
+                if cues.count(name) != 1:
+                    raise ValueError(f"Gonk sound binding missing or ambiguous: {name}")
         source = check_post(root)
         if "omits incomplete first walkway" in (logs / "outcast.log").read_text(errors="replace"):
             raise ValueError("Missing Kejim Post first walkway activation")

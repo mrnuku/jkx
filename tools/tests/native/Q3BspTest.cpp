@@ -3004,6 +3004,8 @@ static void TestBaseCoolantHurt( ) {
 	receiver.usableModel	   = 1;
 	receiver.brushFlags		   = 64;
 	receiver.brushHealth	   = 40;
+	receiver.shaderFrames	   = true;
+	receiver.shaderEndFrame	   = 1;
 	receiver.wait			   = 0.25f;
 	receiver.usableCallback	   = true;
 	memcpy( receiver.relayTarget, "open", sizeof( "open" ) );
@@ -3014,6 +3016,7 @@ static void TestBaseCoolantHurt( ) {
 	receiverOutput.bytes.Append( 0 );
 	const char *receiverText = reinterpret_cast<const char *>( receiverOutput.bytes.Ptr( ) );
 	Check( strstr( receiverText, "\"classname\" \"world_usable\"" ) &&
+			   strstr( receiverText, "\"shader_frames\" \"1\"\n\"anim_end\" \"1\"" ) &&
 			   strstr( receiverText, "\"source_classname\" \"func_usable\"\n\"source_spawnflags\" \"64\"" ) &&
 			   strstr( receiverText, "\"source_target\" \"open\"\n\"source_target2\" \"close\"\n\"wait\" \"0.25\"" ) &&
 			   strstr( receiverText, "\"health\" \"40\"" ) &&
