@@ -5,6 +5,8 @@
 #include "../../mp/Throw.h"
 #include "../../mp/Drain.h"
 #include "../../mp/ForceDefense.h"
+#include "../../mp/DamageContact.h"
+#include "../../mp/HeldForce.h"
 #include "../../force/Lightning.h"
 
 namespace jkx {
@@ -240,10 +242,52 @@ bool jkxNPC::JediPowerStartJK3MP( const char *power ) {
 	return true;
 }
 
+void jkxNPC::ReceiveLightningFromJK3MP( idActor &caster, int rank, bool melee, const idVec3 &direction,
+										const idVec3 &impactPoint ) {
+	if ( gameLocal.isClient || health <= 0 || !fl.takedamage || GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !jkx::JediLightningTargetJK3MP( jkx::SiegeJK3MP( ), jkx::ForceClass( *this, "vehicle" ) ) ) {
+		return;
+	}
+	const int now	  = gameLocal.time;
+	int		  reserve = spawnArgs.GetInt( "forcePower", "100" );
+	if ( spawnArgs.GetInt( "lightningImmuneUntil" ) >= now ) {
+		spawnArgs.SetInt( "forcePower", Min( 100, reserve + 1 ) );
+		return;
+	}
+	const int roll	   = 1 + JediRandomJK3MP( 2 );
+	const int absorb   = spawnArgs.GetBool( "force_absorb" ) ? jkx::JediPowerRankJK3MP( spawnArgs, "absorb" ) : 0;
+	const int residual = jkx::AbsorbConversionMP( rank, absorb, 1, reserve );
+	if ( residual >= 0 ) {
+		spawnArgs.SetInt( "forcePower", reserve );
+		spawnArgs.SetInt( "lightningImmuneUntil", now + jkx::LightningImmunityMP( residual ) );
+	}
+	const int damage = jkx::LightningDamageMP( true, melee, rank, residual < 0 ? roll : int( residual > 0 ) );
+	if ( damage ) {
+		jkx::DamageAtContactMP( *this, &caster, &caster, direction, "damage_lightning_mp", damage, INVALID_JOINT,
+								impactPoint );
+	}
+	// Even a fully absorbed first hit can electrify and expose the target.
+	if ( !JediRandomJK3MP( 3 ) ) {
+		const char *cue = va( "jkx/jk2/force/lightninghit%d", 1 + JediRandomJK3MP( 3 ) );
+		StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_BODY, 0, true, NULL );
+	}
+	const int until	   = spawnArgs.GetInt( "shockedUntil" );
+	const int deadline = jkx::ElectrifyTime( now, until );
+	if ( deadline != until ) {
+		spawnArgs.SetInt( "shockedUntil", deadline );
+		SendBodyPowerJK3MP( -1 );
+	}
+	if ( spawnArgs.GetBool( "cloaked" ) ) {
+		// Jedi_CheckCloak does not consult the player's item toggle lockout.
+		JediCloakJK3MP( false );
+	}
+}
+
 bool jkxNPC::JediArcJK3MP( const idVec3 &eye, const idVec3 &forward, bool drain, int rank ) {
 	jkxNPC	   &self = *this;
 	idEntity   *targets[ MAX_GENTITIES ];
 	const float radius = drain ? jkx::drainRadiusMP : jkx::lightningRadiusMP;
+	idVec3		impact = vec3_origin;
 	int			count  = 0;
 	if ( rank < 3 ) {
 		trace_t trace;
@@ -251,6 +295,7 @@ bool jkxNPC::JediArcJK3MP( const idVec3 &eye, const idVec3 &forward, bool drain,
 		if ( trace.fraction <= 0 || trace.fraction >= 1 ) {
 			return false;
 		}
+		impact			   = trace.endpos;
 		targets[ count++ ] = gameLocal.GetTraceEntity( trace );
 	} else {
 		count = gameLocal.EntitiesTouchingBounds( &self, idBounds( eye ).Expand( radius ), MASK_ALL, targets,
@@ -281,6 +326,10 @@ bool jkxNPC::JediArcJK3MP( const idVec3 &eye, const idVec3 &forward, bool drain,
 			} else {
 				player.ReceiveLightningJK3MP( self, rank );
 			}
+		} else if ( !drain && victim->IsType( jkxNPC::Type ) ) {
+			static_cast<jkxNPC *>( victim )->ReceiveLightningFromJK3MP(
+				self, rank, jkxWeaponFire::Equipped( self ) == jkx::weapon_t::WP_MELEE, rank < 3 ? forward : dir,
+				rank < 3 ? impact : bounds.GetCenter( ) );
 		} else {
 			int		  reserve  = victim->spawnArgs.GetInt( "forcePower", "100" );
 			const int absorb   = victim->spawnArgs.GetBool( "force_absorb" )

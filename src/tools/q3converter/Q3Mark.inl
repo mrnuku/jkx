@@ -59,8 +59,12 @@ bool GalakAttachments( assetSet_t &assets, idStr &out ) {
 		return false;
 	}
 	out += "entityDef galak_mech_bindings {\n";
-	const char *tags[] = { "antenna_effect", "flasha",	 "flashb",	   "flashc",	 "antenna_base", "hip_fr",
-						   "shldr_l",		 "uchest_r", "l_leg_knee", "r_leg_knee", "l_leg_foot",	 "r_leg_foot" };
+	out += "\"fx_warmup\" \"effects/jk2/galak/beam_warmup\"\n\"fx_beam\" \"effects/jk2/galak/trace_beam\"\n"
+		   "\"fx_small\" \"effects/jk2/env/small_explode2\"\n\"fx_explode\" \"effects/jk2/env/med_explode2\"\n"
+		   "\"fx_death\" \"effects/jk2/galak/explode\"\n";
+	const char *tags[] = { "head_eyes",	   "antenna_effect", "flasha",	  "flashb",	  "flashc",
+						   "antenna_base", "hip_fr",		 "shldr_l",	  "uchest_r", "l_leg_knee",
+						   "r_leg_knee",   "l_leg_foot",	 "r_leg_foot" };
 	for ( const char *tag : tags ) {
 		const idStr			 name		= idStr( "*" ) + tag;
 		skeletalAttachment_t attachment = { name.c_str( ), idStr( ), vec3_origin, ang_zero };

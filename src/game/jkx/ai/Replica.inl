@@ -98,8 +98,8 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 }
 
 void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
-	if ( GetGameTitle( ) == jkx::GAME_JK3 &&
-		 ( spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time || spawnArgs.FindKey( "saber" ) ) ) {
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && ( spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time ||
+											   spawnArgs.FindKey( "saber" ) || spawnArgs.GetBool( "force_rage" ) ) ) {
 		SendBodyPowerJK3MP( clientNum );
 	}
 	if ( spawnArgs.FindKey( "vehicleDroidOwner" ) ) {

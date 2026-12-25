@@ -8,6 +8,7 @@
 #include "GalakMech.h"
 #include "GalakPolicy.h"
 #include "PortableSentry.h"
+#include "Stormtrooper.h"
 
 CLASS_DECLARATION( jkxNPC, jkxGalakMech )
 END_CLASS
@@ -44,6 +45,7 @@ void jkxGalakMech::Spawn( ) {
 		spawnArgs.SetDefaults( bindings );
 	}
 	Cockpit( cinematic );
+	Surface( "torso_antenna_base_cap_off", false );
 	Surface( "torso_shield_off", !cinematic );
 	if ( !cinematic ) {
 		fl.noknockback					  = true;
@@ -79,6 +81,13 @@ void jkxGalakMech::Think( ) {
 	}
 	jkxNPC::Think( );
 	PresentShield( );
+	if ( spawnArgs.GetInt( "galakBeam" ) && !gameLocal.isMultiplayer ) {
+		if ( health <= 0 || IsHidden( ) || cinematic || aifl.scripted || !GetEnemy( ) || GetEnemy( )->health <= 0 ) {
+			StopLaser( );
+		} else {
+			TrackLaser( false );
+		}
+	}
 	if ( !gameLocal.isMultiplayer && aifl.dead && !IsHidden( ) && spawnArgs.FindKey( "galakDeath" ) ) {
 		Dying( );
 	}
@@ -143,7 +152,12 @@ void jkxGalakMech::AdjustHealthByDamage( int damage ) {
 			Explosion( "antenna_base", false );
 			Surface( "torso_antenna", false );
 			Surface( "torso_antenna_base_cap_off", true );
-			spawnArgs.SetInt( "attackDelay", Pose( "BOTH_ALERT1" ) );
+			const int end = Pose( "BOTH_ALERT1" );
+			spawnArgs.SetInt( "attackDelay", end );
+			spawnArgs.SetInt( "standTime", end );
+			if ( move.moveCommand == MOVE_TO_ENEMY ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
 			PlayNumberedVoice( "snd_death", DecisionDelay( 1, 3 ), true );
 		}
 	}
@@ -218,7 +232,7 @@ void jkxGalakMech::Killed( idEntity *inflictor, idEntity *attacker, int damage, 
 	const bool first = !aifl.dead;
 	jkxNPC::Killed( inflictor, attacker, damage, dir, location );
 	if ( first && !gameLocal.isMultiplayer ) {
-		StopSound( SND_CHANNEL_WEAPON, false );
+		StopLaser( );
 		spawnArgs.SetInt( "galakDeath", gameLocal.time );
 		Surface( "torso_shield_off", false );
 	}
@@ -226,7 +240,7 @@ void jkxGalakMech::Killed( idEntity *inflictor, idEntity *attacker, int damage, 
 
 void jkxGalakMech::Dying( ) {
 	const int now = gameLocal.time;
-	if ( now - spawnArgs.GetInt( "galakDeath" ) >= 4000 ) {
+	if ( jk2::GalakFinalExplosion( now, spawnArgs.GetInt( "galakDeath" ) ) ) {
 		gameLocal.PlayEffect( spawnArgs, "fx_death", physicsObj.GetOrigin( ) + idVec3( 0, 0, 24 ), viewAxis );
 		spawnArgs.Delete( "galakDeath" );
 		fl.takedamage = false;
@@ -246,17 +260,14 @@ void jkxGalakMech::Dying( ) {
 		const char				*key	 = roll == 1 ? "lostRight" : "lostLeft";
 		const int				 lost	 = spawnArgs.GetInt( key );
 		if ( !lost ) {
-			Explosion( roll == 1 ? "flasha" : "flashc", roll == 1 );
+			Explosion( jk2::GalakBlastTag( roll ), roll == 1 );
 		}
 		if ( lost >= 0 && lost < ( roll == 1 ? 2 : 4 ) ) {
 			Surface( roll == 1 ? right[ lost ] : left[ lost ], false );
 			spawnArgs.SetInt( key, lost + 1 );
 		}
 	} else {
-		static const char *const tags[] = { "hip_fr",	  "hip_fr",		"shldr_l",	  "shldr_l",
-											"uchest_r",	  "uchest_r",	"cranium",	  "cranium",
-											"l_leg_knee", "r_leg_knee", "l_leg_foot", "r_leg_foot" };
-		Explosion( tags[ roll - 3 ], roll >= 11 );
+		Explosion( jk2::GalakBlastTag( roll ), roll >= 11 );
 	}
 	spawnArgs.SetInt( "dyingExplosion", now + DecisionDelay( 300, 1100 ) );
 }
@@ -320,8 +331,7 @@ void jkxGalakMech::Gloat( idActor &victim ) {
 			return;
 		}
 		StopMove( MOVE_STATUS_DONE );
-		StopSound( SND_CHANNEL_WEAPON, false );
-		spawnArgs.Delete( "galakBeam" );
+		StopLaser( );
 		Cockpit( true );
 	} else if ( gameLocal.time < spawnArgs.GetInt( "galakPose" ) || phase >= 5 ) {
 		return;
@@ -336,46 +346,110 @@ void jkxGalakMech::Gloat( idActor &victim ) {
 	spawnArgs.SetInt( "galakGloat", phase + 1 );
 }
 
+// Client effects and sound emitters retain their native identifiers in SP
+// saves. Keep the two links on the attack, separate from the mech's voice.
+static rvClientEffect *GalakEffect( const idDict &args ) {
+	rvClientEntityPtr<rvClientEntity> effect;
+	if ( effect.SetSpawnId( args.GetInt( "galakFx" ) ) && effect.GetEntity( ) &&
+		 effect->IsType( rvClientEffect::Type ) ) {
+		return static_cast<rvClientEffect *>( effect.GetEntity( ) );
+	}
+	return NULL;
+}
+
+void jkxGalakMech::StopLaser( ) {
+	if ( !spawnArgs.GetInt( "galakBeam" ) ) {
+		return;
+	}
+	if ( rvClientEffect *effect = GalakEffect( spawnArgs ) ) {
+		effect->Stop( true );
+	}
+	const int emitter = spawnArgs.GetInt( "galakCutSound", "-1" );
+	if ( emitter > 0 ) {
+		soundSystem->FreeSoundEmitter( SOUNDWORLD_GAME, emitter, true );
+	}
+	StopSound( SND_CHANNEL_WEAPON, false );
+	spawnArgs.Delete( "galakCutSound" );
+	spawnArgs.Delete( "galakFx" );
+	spawnArgs.Delete( "galakBeam" );
+}
+
+void jkxGalakMech::TrackLaser( bool damageTick ) {
+	idVec3 point;
+	idMat3 axis;
+	Muzzle( "flashc", point, axis );
+	const bool cutting = spawnArgs.GetInt( "galakBeam" ) == 2;
+	trace_t	   trace;
+	idVec3	   end = vec3_origin;
+	if ( cutting ) {
+		const idBounds box( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
+		gameLocal.TraceBounds( this, trace, point, point + axis[ 0 ] * 1024, box, MASK_SHOT_BOUNDINGBOX, this );
+		end = trace.fraction <= 0 ? point : trace.endpos;
+		// NPC_BSGM_Attack has a second loop at the moving cut, in
+		// addition to the one emitted by the mech itself.
+		const int index = spawnArgs.GetInt( "galakCutSound", "-1" );
+		if ( idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) ) {
+			const soundShaderParms_t overrides = { };
+			emitter->UpdateEmitter( end, 0, &overrides );
+		}
+	}
+	// Start each authored graph once. Track the animated hand every
+	// frame without turning the combat decision clock into a damage rate.
+	if ( !spawnArgs.FindKey( "galakFx" ) ) {
+		rvClientEntityPtr<rvClientEffect> effect;
+		effect = gameLocal.PlayEffect( spawnArgs, cutting ? "fx_beam" : "fx_warmup", point, axis, false, end );
+		spawnArgs.SetInt( "galakFx", effect.GetSpawnId( ) );
+	} else if ( rvClientEffect *effect = GalakEffect( spawnArgs ) ) {
+		effect->SetOrigin( point );
+		effect->SetAxis( axis );
+		if ( cutting ) {
+			effect->SetEndOrigin( end );
+		}
+	}
+	if ( !cutting || !damageTick || trace.fraction <= 0 ) {
+		return;
+	}
+	idEntity			*hit   = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
+	const idSoundShader *sound = declManager->FindSound( spawnArgs.GetString( "snd_laserdamage" ), false );
+	if ( hit && hit->fl.takedamage ) {
+		jkx::SoundAtSpot( end, sound );
+		hit->Damage( this, this, axis[ 0 ], "damage_galak_laser", 1, INVALID_JOINT );
+	}
+	if ( !DecisionDelay( 0, 5 ) ) {
+		jkx::SoundAtSpot( end, sound );
+	}
+}
+
 void jkxGalakMech::Laser( ) {
 	const int now	= gameLocal.time;
 	const int phase = spawnArgs.GetInt( "galakBeam" );
-	idVec3	  point;
-	idMat3	  axis;
-	Muzzle( "flashc", point, axis );
 	if ( !phase ) {
 		const int end = Pose( "TORSO_RAISEWEAP2", true );
 		spawnArgs.SetInt( "beamDelay", end );
 		spawnArgs.SetInt( "attackDelay", end + 3000 );
 		spawnArgs.SetInt( "galakBeam", 1 );
-		gameLocal.PlayEffect( spawnArgs, "fx_warmup", point, axis );
 		StartSound( "snd_lasercharge", SND_CHANNEL_WEAPON, 0, false, NULL );
 	} else if ( phase == 1 ) {
 		if ( jkx::TimerDone( spawnArgs, "beamDelay", now ) ) {
+			StopLaser( );
 			const int end = Pose( DecisionDelay( 0, 1 ) ? "BOTH_ATTACK2" : "BOTH_ATTACK7" );
 			spawnArgs.SetInt( "attackDelay", end + DecisionDelay( 1000, 3000 ) );
 			spawnArgs.SetInt( "galakBeam", 2 );
 			StartSound( "snd_lasercutting", SND_CHANNEL_WEAPON, 0, false, NULL );
+			const idSoundShader *sound = declManager->FindSound( spawnArgs.GetString( "snd_lasercutting" ), false );
+			if ( sound ) {
+				const int index = soundSystem->AllocSoundEmitter( SOUNDWORLD_GAME );
+				if ( idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) ) {
+					spawnArgs.SetInt( "galakCutSound", index );
+					emitter->StartSound( sound, SND_CHANNEL_WEAPON );
+				}
+			}
 		}
 	} else if ( now >= spawnArgs.GetInt( "galakPose" ) ) {
-		StopSound( SND_CHANNEL_WEAPON, false );
-		spawnArgs.Delete( "galakBeam" );
+		StopLaser( );
 		spawnArgs.SetInt( "attackDelay", Pose( "TORSO_DROPWEAP2", true ) );
 	} else {
-		trace_t		   trace;
-		const idBounds box( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
-		gameLocal.TraceBounds( this, trace, point, point + axis[ 0 ] * 1024, box, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction <= 0 ) {
-			return;
-		}
-		gameLocal.PlayEffect( spawnArgs, "fx_beam", point, axis, false, trace.endpos );
-		idEntity  *hit	  = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
-		const bool damage = hit && hit->fl.takedamage;
-		if ( damage ) {
-			hit->Damage( this, this, axis[ 0 ], "damage_galak_laser", 1, INVALID_JOINT );
-		}
-		if ( damage || !DecisionDelay( 0, 5 ) ) {
-			jkx::SoundAtSpot( trace.endpos, declManager->FindSound( spawnArgs.GetString( "snd_laserdamage" ), false ) );
-		}
+		TrackLaser( true );
 	}
 }
 
@@ -527,13 +601,31 @@ void jkxGalakMech::Fight( idEntity &target ) {
 	idVec3	   muzzle;
 	idMat3	   axis;
 	Muzzle( alternate ? "flashb" : "flasha", muzzle, axis );
-	trace_t		 trace;
-	const idVec3 spot = actor ? actor->GetEyePosition( ) : target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	gameLocal.TracePoint( this, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, this );
-	idEntity  *hit	 = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
-	const bool ally	 = hit && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == team;
-	const bool clear = pvs && !unsafe && ( !hit || hit == &target || hit->fl.takedamage );
+	const idVec3 spot	= actor ? actor->GetEyePosition( ) : target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const bool	 armed	= !spawnArgs.GetBool( "weapon_none" );
+	idVec3		 impact = vec3_origin;
+	idEntity	*hit	= NULL;
+	bool		 clear	= false;
+	if ( pvs && !unsafe && armed ) {
+		if ( actor ) {
+			HasRifleShot( *actor, muzzle, &hit, &impact );
+		} else {
+			trace_t trace;
+			gameLocal.TracePoint( this, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, this );
+			impact = trace.endpos;
+			hit	   = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
+		}
+		clear =
+			hit && ( hit == &target || hit->fl.takedamage ||
+					 ( actor && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == actor->team ) );
+	}
+	const bool ally =
+		visible && !clear && hit && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == team;
 	if ( pvs ) {
+		const int adjustment = jk2::GalakAimChange( visible, armed, unsafe, clear );
+		if ( adjustment ) {
+			jkx::AdjustAimSP( spawnArgs, adjustment );
+		}
 		spawnArgs.SetInt( "galakSeen", now );
 		if ( visible && clear ) {
 			spawnArgs.SetVector( "galakSpot", goal + idVec3( 0, 0, 24 ) );
@@ -545,17 +637,26 @@ void jkxGalakMech::Fight( idEntity &target ) {
 			spawnArgs.SetInt( "talkDebounce", now + DecisionDelay( 5000, 7000 ) );
 		}
 	}
-	const bool advance = ( !visible || !clear ) && RangedChaseEnabled( ) && !IsHoldingPosition( ) &&
-						 jkx::TimerDone( spawnArgs, "standTime", now );
-	if ( advance ) {
-		if ( physicsObj.GetSlideMoveEntity( ) == &target || ( !move.fl.moving && !MoveToEnemy( ) ) ) {
+	const bool pursuing	 = move.moveCommand == MOVE_TO_ENEMY;
+	const bool standing	 = !jkx::TimerDone( spawnArgs, "standTime", now ) || IsHoldingPosition( );
+	const bool otherGoal = move.fl.moving && !pursuing && move.goalEntity && move.goalEntity.GetEntity( ) != &target;
+	const bool arrived	 = otherGoal && jk2::GalakReachedGoal( aifl.scripted,
+															   physicsObj.GetAbsBounds( ).Expand( 16 ).ContainsPoint(
+																   move.goalEntity->GetPhysics( )->GetOrigin( ) ),
+															   visible, distance );
+	if ( arrived ) {
+		StopMove( MOVE_STATUS_DONE );
+		spawnArgs.SetInt( "attackDelay", now + DecisionDelay( 250, 500 ) );
+	} else if ( !otherGoal && jk2::GalakAdvance( RangedChaseEnabled( ), standing, visible, clear, pursuing ) ) {
+		if ( physicsObj.GetSlideMoveEntity( ) == &target || ( pursuing ? move.fl.blocked : !MoveToEnemy( ) ) ) {
 			ReleaseCombatPoint( );
 			StopMove( MOVE_STATUS_DONE );
 		}
-	} else if ( move.moveCommand == MOVE_TO_ENEMY ) {
+	} else if ( pursuing ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
-	if ( pvs ) {
+	const bool faceEnemy = pvs && ( visible || !clear ) && jkx::TimerDone( spawnArgs, "flee", now );
+	if ( faceEnemy ) {
 		TurnToward( goal );
 	}
 	if ( physicsObj.GetSlideMoveEntity( ) == &target ||
@@ -586,8 +687,9 @@ void jkxGalakMech::Fight( idEntity &target ) {
 		spawnArgs.SetInt( "galakAnger", line + 1 );
 		spawnArgs.SetInt( "voice_next", now + DecisionDelay( 2000, 4000 ) );
 	}
-	if ( !ready || spawnArgs.GetBool( "no_ranged_fire" ) || spawnArgs.GetBool( "force_fire" ) || EnemyInSaberDuel( ) ||
-		 now < spawnArgs.GetInt( "weapon_next_repeater" ) || now < spawnArgs.GetInt( "shotTime" ) ) {
+	if ( arrived || ( !faceEnemy && move.fl.moving ) || !ready || spawnArgs.GetBool( "no_ranged_fire" ) ||
+		 spawnArgs.GetBool( "force_fire" ) || EnemyInSaberDuel( ) || now < spawnArgs.GetInt( "weapon_next_repeater" ) ||
+		 now < spawnArgs.GetInt( "shotTime" ) ) {
 		return;
 	}
 	idVec3 aim = spot - muzzle;
@@ -598,12 +700,14 @@ void jkxGalakMech::Fight( idEntity &target ) {
 			 !spawnArgs.GetVector( "galakSpot", NULL, last ) || DecisionDelay( 0, 10 ) ) {
 			return;
 		}
-		if ( !pvs ) {
+		if ( impact == vec3_origin ) {
+			trace_t trace;
 			gameLocal.TracePoint( this, trace, GetEyePosition( ), GetEyePosition( ) + viewAxis[ 0 ] * 8192,
 								  MASK_SHOT_BOUNDINGBOX, this );
+			impact = trace.endpos;
 		}
-		if ( !jk2::GalakCoverFire( alternate, now - seen, ( trace.endpos - GetEyePosition( ) ).LengthSqr( ),
-								   ( trace.endpos - last ).LengthSqr( ) ) ) {
+		if ( !jk2::GalakCoverFire( alternate, now - seen, ( impact - GetEyePosition( ) ).LengthSqr( ),
+								   ( impact - last ).LengthSqr( ) ) ) {
 			return;
 		}
 		aim = last - muzzle;
@@ -666,10 +770,7 @@ stateResult_t jkxGalakMech::State_Galak( const stateParms_t &parms ) {
 		if ( enemy.ent ) {
 			ClearEnemy( );
 		}
-		if ( spawnArgs.FindKey( "galakBeam" ) ) {
-			StopSound( SND_CHANNEL_WEAPON, false );
-			spawnArgs.Delete( "galakBeam" );
-		}
+		StopLaser( );
 		if ( !CheckPlayerTeamStealth( ) && move.fl.moving ) {
 			move.fl.idealRunning = false;
 		}

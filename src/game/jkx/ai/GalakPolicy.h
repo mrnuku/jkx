@@ -1,6 +1,35 @@
 #pragma once
 
 namespace jk2 {
+// NPC_ShotEntity accepts breakables, including damageable actors. The
+// ally veto only applies to cover fire after that test has failed.
+constexpr int GalakAimChange( bool visible, bool armed, bool unsafe, bool clear ) {
+	if ( !visible ) {
+		return clear ? 0 : -1;
+	}
+	return !armed ? -1 : unsafe ? 0 : clear ? 2 : 1;
+}
+
+constexpr bool GalakAdvance( bool chase, bool standing, bool visible, bool clear, bool pursuing ) {
+	// A clear shot doesn't clear a previously assigned chase goal.
+	return chase && !standing && ( pursuing || !visible || !clear );
+}
+
+constexpr bool GalakReachedGoal( bool pending, bool arrived, bool visible, float distanceSquared ) {
+	return arrived || ( !pending && visible && distanceSquared <= 10000 );
+}
+
+constexpr bool GalakFinalExplosion( int now, int death ) {
+	return now - death >= 4000;
+}
+
+constexpr const char *GalakBlastTag( int roll ) {
+	const char *const tags[] = { "flasha",	   "flashc",	 "hip_fr",	   "hip_fr",	"shldr_l",
+								 "shldr_l",	   "uchest_r",	 "uchest_r",   "head_eyes", "head_eyes",
+								 "l_leg_knee", "r_leg_knee", "l_leg_foot", "r_leg_foot" };
+	return tags[ roll - 1 ];
+}
+
 constexpr bool GalakSmack( bool shield, float distanceSquared, float facing ) {
 	return !shield && distanceSquared < 80 * 80 && facing > 0.3f;
 }

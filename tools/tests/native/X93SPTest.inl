@@ -1,0 +1,15 @@
+#include "../../../src/game/jkx/sp/ai/JediSpawn.h"
+#include "../../../src/game/jkx/jk3sp/ai/EffectLoop.h"
+#include "../../../src/game/jkx/jk3sp/ai/Tavion.h"
+
+static_assert( jkx::JediCloakedSP( false, false, false, false, 1, 0, 200, 99, 100 ) );
+static_assert( !jkx::JediCloakedSP( true, true, false, false, 1, 0, 200, 99, 100 ) );
+static_assert( jkx::JediCloakedSP( true, true, false, false, 1, 100, 100, 100, 100 ) );
+static_assert( !jkx::JediCloakedSP( true, false, false, false, 1, 100, 100, 100, 100 ) );
+static_assert( !jkx::JediCloakedSP( false, true, false, true, 1, 0, 0, 0, 100 ) );
+static_assert( !jkx::JediCloakedSP( true, true, true, false, 1, 0, 0, 0, 100 ) );
+static_assert( jkx::EffectPulseJK3SP( 100, 300, 0, 0 ).next == 400 );
+static_assert( !jkx::EffectPulseJK3SP( 400, 300, 400, 0 ).play );
+static_assert( jkx::EffectPulseJK3SP( 401, 200, 400, 400 ).next == 0 );
+static_assert( jkx::EffectPulseJK3SP( 401, 200, 400, 10400 ).next == 601 );
+static_assert( jkx::SwordRechargeHealthJK3( 99, 100, 1 ) == 100 );

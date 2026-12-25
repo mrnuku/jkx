@@ -110,7 +110,16 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 	return false;
 }
 
-static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite ) {
+struct bossShape_t {
+	float height[ 2 ] = { };
+	float top[ 2 ]	  = { };
+	float topEnd[ 2 ] = { };
+	bool  sphere	  = false;
+	bool  cylinder	  = false;
+};
+
+static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite,
+							 bossShape_t *shape = NULL ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -121,11 +130,42 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				   stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 &&
 				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
-		if ( stage.electricity && !key.Icmp( "spawnFlags" ) ) {
+		if ( shape && !key.Icmp( "height" ) ) {
+			if ( !RunnerRange( lex, shape->height, 1 ) ) {
+				return false;
+			}
+		} else if ( shape && !key.Icmp( "radius" ) ) {
+			if ( !RunnerRange( lex, stage.radius, 1 ) ) {
+				return false;
+			}
+		} else if ( shape && shape->cylinder && !key.Icmp( "size2" ) ) {
+			if ( !RunnerEnvelope( lex, shape->top, shape->topEnd, 1 ) ) {
+				return false;
+			}
+		} else if ( shape && shape->cylinder && !key.Icmp( "length" ) ) {
+			if ( !RunnerEnvelope( lex, stage.length, stage.lengthEnd, 1, &stage.lengthCurve ) ) {
+				return false;
+			}
+		} else if ( shape && !key.Icmp( "origin2" ) ) {
+			if ( !RunnerRange( lex, stage.origin2, 3 ) ) {
+				return false;
+			}
+		} else if ( shape && !key.Icmp( "impactfx" ) ) {
+			// GM_Laser performs the trace and owns impact scheduling.
+			idStr graph;
+			int	  count = 0;
+			if ( !ReadRavenValues( lex, &graph, 1, count ) || count != 1 || graph.Icmp( "galak/spark" ) ) {
+				return false;
+			}
+		} else if ( stage.electricity && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				if ( drain && !flag.Icmp( "rgbComponentInterpolation" ) ) {
 					stage.pairedTint = true;
+					continue;
+				}
+				if ( shape && !flag.Icmp( "evenDistribution" ) ) {
+					// The boss emitter distributes the bolt count over the authored delay.
 					continue;
 				}
 				if ( flag.Icmp( "org2fromTrace" ) ) {
@@ -146,6 +186,9 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
+				if ( shape && !flag.Icmp( "orgOnSphere" ) ) {
+					shape->sphere = true;
+				}
 			}
 		} else if ( debris && stage.sound && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;

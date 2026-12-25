@@ -6143,3 +6143,9 @@ The X8 scan found 70 endpoint changes in 60 mappings where dependency names and 
 | RecordParryJK3MP | 11b949d44 distinguishes predicted guard selection from confirmed counters. CheckBodyParry still records a counter by default for Academy arena NPCs. A later missile guard must not replace the winning counter. |
 
 No new JK2MP NPC path follows from these changes. The separate jedi.attack.mp.j5 mapping also references ThrownContactMP and requires its own contact review before acceptance. The grouped checks above do not establish the outstanding branch-specific checks.
+
+## X9 Resolve boss phases
+
+Outcast 85f5846 and OpenJK codeJK2 AI_GalakMech and GM_Dying distinguish the shield, charge, traced sweep, movement, gloat and terminal phases. Check the shot entity and adjust aim before deciding to advance. Retain the movement goal through temporary obstruction, stop on arrival and respect alert locks. Track flashc and endpoint audio throughout one laser effect. Clear both on interruption. Death rolls 9 and 10 use head_eyes. Preserve the four-second finale and check the antenna and cap surfaces on the actual mesh. Shield hits still use the shared shell and AddHitSP. The converter keeps mechanical joint space independent of humanoid bindings.
+
+Academy MP d71d53e8 has an asserted Galak spawn stub and disabled GM hooks. OpenJK restores the AI calls. The Academy archives contain ext_data/npcs/galak_mech.npc but no galak_mech GLM, GLA or effects/galak graphs. The human Galak model cannot provide the rig. The native arena importer owns the missing profile and dependencies. Before enabling the arena dispatcher, resolve an authored rig and tag table, then verify authoritative shield hits, pursuit, tracked beam interruption, gloat, death effects and late observer recovery. Six arena outcomes remain dependency-blocked. No implicit requirement for Outcast media was added.

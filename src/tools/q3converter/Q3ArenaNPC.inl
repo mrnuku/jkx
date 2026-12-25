@@ -581,6 +581,21 @@ static bool OutcastCreatureMedia( const char *role, bool required ) {
 	return true;
 }
 
+static bool ArenaJediSound( assetSet_t &assets, const idStr &actor, const char *cue, const char *source, bool loop,
+							idStr &fields, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const idStr		 root = outputNamespace.Assets( "sound" ) + actor + "_" + cue;
+	const idStr		 file = root + ".wav";
+	assetReference_t sample;
+	if ( !assets.Find( source, sample ) ||
+		 !ExportResolvedSound( assets, sample, file, 16u * 1024u * 1024u, &output, &work, false ) ) {
+		return false;
+	}
+	owned.Append( file );
+	const idStr shader = root + ( loop ? "\n{\nlooping\n" : "\n{\n" ) + file + "\n}\n";
+	fields += va( "\"snd_%s\" \"%s\"\n", cue, root.c_str( ) );
+	return PublishSceneMedia( ActorSoundBank( root ), shader.c_str( ), shader.Length( ), output, owned );
+}
+
 static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
 							uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign = false,
 							idList<arenaMedia_t> *cache = NULL ) {
@@ -679,6 +694,24 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		media = &local;
 	}
 	idStr fields = media->fields;
+	// The destroyer can share the drain cultist's mesh. Keep its terminal
+	// attack and looping sound on the profile, outside the media cache.
+	if ( !campaign && !idStr::Icmp( role, "cultist_destroyer" ) ) {
+		if ( !ArenaJediSound( assets, idStr( scene ) + "_npc_" + role, "destroyer_loop",
+							  "sound/movers/objects/green_beam_lp2.wav", true, fields, work, output, owned ) ) {
+			return false;
+		}
+		fields += va( "\"def_destroyer_damage\" \"%s_explosion\"\n", name.c_str( ) );
+		decl += va( "entityDef %s_explosion {\n\"damage\" \"200\"\n\"radius\" \"512\"\n\"arenaSplash\" \"1\"\n}\n",
+					name.c_str( ) );
+	}
+	if ( !campaign && !idStr::Icmpn( role, "shadowtrooper", 13 ) &&
+		 ( !ArenaJediSound( assets, idStr( scene ) + "_npc_" + role, "cloak", "sound/chars/shadowtrooper/cloak.wav",
+							false, fields, work, output, owned ) ||
+		   !ArenaJediSound( assets, idStr( scene ) + "_npc_" + role, "decloak", "sound/chars/shadowtrooper/decloak.wav",
+							false, fields, work, output, owned ) ) ) {
+		return false;
+	}
 	const bool airborne = remote || seeker || model == "probe" || model == "interrogator" || model == "sentry";
 	if ( airborne ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_npc_" + role;

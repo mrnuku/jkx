@@ -407,7 +407,7 @@ bool jkxNPC::JediStepJK3MP( const idVec3 &spot, bool request, bool retreat, bool
 	return moving;
 }
 
-void jkxNPC::JediPursueJK3MP( idEntity &target ) {
+void jkxNPC::JediPursueJK3MP( idEntity &target, bool destroyer ) {
 	const int  now			 = gameLocal.time;
 	const bool chase		 = spawnArgs.GetBool( "chaseEnemies", "1" );
 	const bool grounded		 = physicsObj.OnGround( );
@@ -420,6 +420,10 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	const int				   reach   = int( info.distance );
 	const idVec3			   spot	   = jkx::ArenaSenseOrigin( target );
 	if ( JediJumpingJK3MP( &target ) ) {
+		if ( destroyer ) {
+			JediDestroyerAttackJK3MP( reach );
+			return;
+		}
 		JediAttackDecideJK3MP( target, reach );
 		return;
 	}
@@ -469,6 +473,19 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	}
 	spawnArgs.SetInt( "enemyLastSeenTime", now );
 	spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( &target ) );
+	if ( destroyer ) {
+		// The melee cultist skips roaming and strafing. Jedi_Advance
+		// still follows the ordinary blocked-path and jump checks.
+		const bool friendly = jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
+		spawnArgs.SetInt( "aggression",
+						  jkx::JediClampAggression( spawnArgs.GetInt( "aggression", "3" ) + 5, friendly, false ) );
+		if ( chase && grounded && MoveToEnemy( ) ) {
+			move.fl.running = true;
+		}
+		TurnToward( spot );
+		JediDestroyerAttackJK3MP( reach );
+		return;
+	}
 	int aggression = spawnArgs.GetInt( "aggression", "3" );
 	if ( jkx::JediRefreshRoam( spawnArgs, now, JediRandomJK3MP ) ) {
 		if ( spawnArgs.GetBool( "force_rage" ) || spawnArgs.GetInt( "forceRageRecoveryTime" ) > now ) {

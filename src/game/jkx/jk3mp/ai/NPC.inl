@@ -449,6 +449,9 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 															: "";
 	bool		flinch	= false;
 	const bool	demp	= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
+	if ( demp && spawnArgs.GetBool( "cloaked" ) ) {
+		JediCloakJK3MP( false );
+	}
 	bool		shock	= false;
 	if ( !idStr::Icmp( kind, "remote" ) || !idStr::Icmp( kind, "probe" ) ) {
 		// Primary fire arrives on the projectile. A pulse can reuse its damage definition on the shooter.
@@ -706,6 +709,9 @@ void jkxNPC::DamageShockJK3MP( bool demp, bool missile ) {
 	const int now	= gameLocal.time;
 	const int prior = spawnArgs.GetInt( "shockedUntil" );
 	int		  until = prior;
+	if ( demp && spawnArgs.GetBool( "cloaked" ) ) {
+		JediCloakJK3MP( false );
+	}
 	if ( demp && prior < now ) {
 		until = now + 300 + gameLocal.random.RandomInt( 501 );
 	}
@@ -734,6 +740,7 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 			const int until	 = msg.ReadLong( );
 			if ( effect <= 2 && until >= 0 ) {
 				spawnArgs.SetBool( "force_rage", effect == 1 );
+				JediDestroyerLoopJK3MP( effect == 1 );
 				spawnArgs.SetBool( "force_protect", effect == 2 );
 				if ( until > gameLocal.time ) {
 					spawnArgs.SetInt( "shockedUntil", until );
@@ -798,6 +805,7 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	}
 	if ( ( event == EVENT_CLOAK_ON || event == EVENT_CLOAK_OFF ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		spawnArgs.SetBool( "cloaked", event == EVENT_CLOAK_ON );
+		fl.notarget = event == EVENT_CLOAK_ON;
 		return true;
 	}
 	if ( event == EVENT_HILT_FLIGHT && GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -1134,6 +1142,11 @@ void jkxNPC::ThinkJK3MP( ) {
 		   jkxWeaponFire::Equipped( *observed ) != jkx::weapon_t::WP_SABER ) ) {
 		jediBladeOwnerJK3MP = NULL;
 	}
+	if ( health <= 0 && spawnArgs.GetBool( "destroyerLoop" ) ) {
+		JediDestroyerLoopJK3MP( false );
+		spawnArgs.SetBool( "force_rage", false );
+		SendBodyPowerJK3MP( -1 );
+	}
 	if ( health <= 0 && jkx::IsMarkJK3MP( *this ) ) {
 		MarkDyingJK3MP( );
 	}
@@ -1223,7 +1236,7 @@ void jkxNPC::ThinkJK3MP( ) {
 		jediUpJK3MP		   = 0;
 	}
 	if ( !dodging && !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) &&
-		 gameLocal.time >= nextSenseJK3MP ) {
+		 !spawnArgs.GetInt( "destroyerUntil" ) && gameLocal.time >= nextSenseJK3MP ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
 		jediAttackJK3MP				   = false;
@@ -1315,7 +1328,12 @@ void jkxNPC::ThinkJK3MP( ) {
 			allied && UsesDefaultBehavior( ) &&
 			jkx::FollowDefaultJK3MP( GetLeader( ) != NULL, GetEnemy( ) != NULL, move.goalEntity.GetEntity( ) != NULL,
 									 move.goalEntity.GetEntity( ) == GetLeader( ), aifl.scripted );
-		if ( !aifl.scripted && role == jkx::specialistMP_t::Seeker ) {
+		if ( !aifl.scripted && !CinematicOrder( ) && role == jkx::specialistMP_t::Default &&
+			 jkx::JediDestroyerJK3MP( jkx::ForceClass( *this, "reborn" ),
+									  jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_MELEE,
+									  !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "cultist_destroyer" ) ) ) {
+			JediDestroyerJK3MP( );
+		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Seeker ) {
 			SeekerThink( );
 		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Sentry ) {
 			static_cast<jkxSentry *>( this )->BehaviorJK3MP( );
@@ -1401,6 +1419,10 @@ void jkxNPC::ThinkJK3MP( ) {
 			spawnArgs.Delete( "charmPreviousOwner" );
 			RestoreCharm( );
 		}
+	}
+	if ( health > 0 && spawnArgs.GetInt( "destroyerUntil" ) ) {
+		JediDestroyerFinishJK3MP( );
+		return;
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.time >= spawnArgs.GetInt( "npcTraceThink" ) ) {
 		spawnArgs.SetInt( "npcTraceThink", gameLocal.time + 250 );

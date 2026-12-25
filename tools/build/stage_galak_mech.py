@@ -35,7 +35,7 @@ def main():
         label = "galak-mech-actor"
         (scratch / (label + "-process.log")).unlink(missing_ok=True)
         native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True), scratch,
-                   root / ".tmp/jkx/runtime-cache", label, commands, 180)
+                   root / ".tmp/jkx/runtime-cache", label, commands, 180, render_api="vulkan")
     # The converter resolves the complete library from the installed mesh
     # binding, including clips already owned by a previous import.
     publish(root, actor)
@@ -51,7 +51,7 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         (PROFILE / f"jkx/logs/{label}.log").unlink(missing_ok=True)
         return native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True),
-                          PROFILE, root / ".tmp/jkx/runtime-cache", label, command, 180)
+                          PROFILE, root / ".tmp/jkx/runtime-cache", label, command, 180, render_api="vulkan")
 
     command = ["+jkxQ3Convert", "galak-mech-model", inputs[0], "+quit"]
     keys = native_campaign_batch(run, "galak-mech-model", command,
