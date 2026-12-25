@@ -108,10 +108,19 @@ static bool WriteBeamBundle( assetSet_t &assets, bool academy, idList<idStr> &ow
 	assetReference_t	  source;
 	for ( const char *const( &image )[ 2 ] : images ) {
 		const idStr name = image[ 0 ];
-		const idStr texture =
+		idStr		texture =
 			"textures/" + title + "/beam/" + name + ( idStr( image[ 1 ] ).CheckExtension( ".tga" ) ? ".tga" : ".jpg" );
-		if ( !assets.Find( image[ 1 ], source ) || !assets.Read( source, data ) ||
-			 !BeamMediaFile( academy, texture, data.Ptr( ), data.Num( ), output, owned ) ) {
+		if ( !assets.Find( image[ 1 ], source ) || !assets.Read( source, data ) ) {
+			common->Warning( "jkxQ3Convert: missing beam image %s", image[ 1 ] );
+			return false;
+		}
+		// Borrowed images never enter the loose bundle's rollback list.
+		bool installed = false;
+#ifdef JKX_SETUP
+		installed = InstalledImage( source.name, data, texture );
+#endif
+		if ( !installed && !BeamMediaFile( academy, texture, data.Ptr( ), data.Num( ), output, owned ) ) {
+			common->Warning( "jkxQ3Convert: cannot bind beam image %s", image[ 1 ] );
 			return false;
 		}
 		materials += title + "/beam/" + name + "\n{\ntranslucent\nnoShadows\ntwoSided\n";

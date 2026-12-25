@@ -8561,6 +8561,18 @@ static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, u
 	return true;
 }
 
+// A verified retail image is already published by the media pack. Only
+// a local write consumes the scene output budget or belongs to rollback.
+static bool PublishSceneImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path, uint64_t &output,
+							   idList<idStr> &owned ) {
+#ifdef JKX_SETUP
+	if ( InstalledImage( source.name, bytes, path ) ) {
+		return true;
+	}
+#endif
+	return PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned );
+}
+
 static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &output, idList<idStr> &owned ) {
 	idDict images;
 	idStr  materials;
@@ -10764,6 +10776,21 @@ static bool ExportIcarusSoundShader( const idStr &key, const idStr &sample, idSt
 	return true;
 }
 
+static bool PublishInterfaceImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path,
+								   const idStr &prefix, idStrList &owned ) {
+#ifdef JKX_SETUP
+	if ( InstalledImage( source.name, bytes, path ) ) {
+		return true;
+	}
+#endif
+	const idStr output = prefix + path;
+	if ( !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
+		return false;
+	}
+	owned.Append( output );
+	return true;
+}
+
 static void ExportJK2Crawl( const char *base, bool batch ) {
 	const idStr				 prefix			= batch ? "q3campaign/" : "";
 	static const char *const imageNames[]	= { "tc_engl", "tc_francais", "tc_deutsch", "tc_espanol", "tc_taiwanese" };
@@ -10806,7 +10833,8 @@ static void ExportJK2Crawl( const char *base, bool batch ) {
 			success = i != 0;
 			continue;
 		}
-		const idStr				output = prefix + "textures/jk2/jk2_crawl/" + imageNames[ i ] + ".tga";
+		idStr					path   = "textures/jk2/jk2_crawl/" + idStr( imageNames[ i ] ) + ".tga";
+		const idStr				output = prefix + path;
 		idList<byte>			bytes;
 		idList<byte>			decoded;
 		int						width;
@@ -10816,14 +10844,13 @@ static void ExportJK2Crawl( const char *base, bool batch ) {
 				  assets.Read( image, bytes, 16u * 1024u * 1024u ) &&
 				  R_DecodeTgaMemory( bytes.Ptr( ), bytes.Num( ), decoded, width, height, imageDecodeSettings_t( ),
 									 diagnostic ) &&
-				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
+				  PublishInterfaceImage( image, bytes, path, prefix, owned );
 		if ( success ) {
-			owned.Append( output );
 			char declaration[ 256 ];
 			idStr::snPrintf(
 				declaration, sizeof( declaration ),
 				"jk2/crawl/%s\n{\nnoShadows\nnoOverlays\n{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
-				languages[ i ], output.c_str( ) + prefix.Length( ) );
+				languages[ i ], path.c_str( ) );
 			materials += declaration;
 			idStr::snPrintf( declaration, sizeof( declaration ), "\"crawl_%s\" \"jk2/crawl/%s\"\n", languages[ i ],
 							 languages[ i ] );
@@ -14128,12 +14155,11 @@ static void ExportJK2Reticles( const char *base ) {
 		int						height = 0;
 		if ( !assets.Read( reference, encoded, 4u * 1024u * 1024u ) ||
 			 !R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, decode, diagnostic ) ||
-			 !PublishGeneratedFile( paths[ i ], encoded.Ptr( ), encoded.Num( ) ) ) {
+			 !PublishInterfaceImage( reference, encoded, paths[ i ], "", written ) ) {
 			common->Warning( "jkxQ3Convert: failed retail JK2 reticle '%s'", member.c_str( ) );
 			complete = false;
 			break;
 		}
-		written.Append( paths[ i ] );
 		const idStr material = va( "jk2/crosshairs/crosshair%c", 'a' + i );
 		shaders.Printf(
 			"%s\n{\n sort gui\n {\n blend blend\n colored\n linear\n clamp\n forceHighQuality\n map %s\n }\n}\n",

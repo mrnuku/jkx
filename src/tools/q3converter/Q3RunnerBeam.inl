@@ -12,10 +12,10 @@ static bool ExportRunnerBeam( assetSet_t &assets, const idStr &root, uint64_t &w
 	}
 
 	idStr		materials;
-	const idStr plasma = "textures/" + root + "_plasma.jpg";
+	idStr		plasma = "textures/" + root + "_plasma.jpg";
 	if ( !PanelImage( assets, root, "_line", shaders[ 0 ] + ".jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
-		 !EmplacedImage( assets, "gfx/effects/plasma.jpg", plasma, work, output, owned ) ||
+		 !BindSceneImage( assets, "gfx/effects/plasma.jpg", plasma, work, output, owned ) ||
 		 ( !academy && !RunnerRing( "models/" + root + ".lwo", root + "_shell", 95, 20, work, output, owned ) ) ) {
 		return false;
 	}

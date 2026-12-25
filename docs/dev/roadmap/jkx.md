@@ -1280,11 +1280,15 @@ The isolated loose refresh staged 21 new files and zero on repeat.
 Both retained layouts, seven item bindings, eleven Force images and
 the selection strip settings passed the Classic and retained UI checks.
 
-Audit the remaining 330 image copies with matching retail bytes
-(234 Outcast, 96 Academy). Change the consuming code or material
-to use the winning retail path. Do not add path aliases to recipes.
-Start with the 111 chunk, runner and emplacement images identified
-through `PanelImage` and `EmplacedImage`. Verify every material consumer.
+[Scene effects and interface images](../jkx-presentation-source-inventory.md#q6-scene-effect-images)
+now consume installed media directly. Campaign revision 16 removed
+102 Outcast and 93 Academy copies. Run `20261225T235054.540541Z`
+built 17 packs totaling 7,633,891,870 bytes and reused them offline.
+
+Audit the remaining 135 image matches (132 Outcast, three Academy).
+Start with probe death, turret impacts, medium explosions, goggles
+and weapon icons. Change the consuming code or material to use
+the winning retail path. Do not add path aliases to recipes.
 Keep genuine derivatives, custom namespaces and standalone
 exports. Repeated generated reflection faces and Kejim light ramps
 require separate ownership checks. Mounted rendering remains part

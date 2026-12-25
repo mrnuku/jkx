@@ -101,8 +101,8 @@ static bool IonExplosionEffect( assetSet_t &assets, const idStr &root, idStr &so
 		return false;
 	}
 	// marks.shader maps burnmark4 to the burnmark3 image in both releases.
-	const idStr burn = "textures/" + root + "_burn.tga";
-	if ( !EmplacedImage( assets, "gfx/damage/burnmark3.tga", burn, work, output, owned ) ) {
+	idStr burn = "textures/" + root + "_burn.tga";
+	if ( !BindSceneImage( assets, "gfx/damage/burnmark3.tga", burn, work, output, owned ) ) {
 		return false;
 	}
 	materials += root +
@@ -118,8 +118,8 @@ static bool IonExplosionEffect( assetSet_t &assets, const idStr &root, idStr &so
 		materials += material + "\n{\nnoShadows\ntranslucent\ntwoSided\n";
 		for ( int frame = 0; frame < 7; ++frame ) {
 			const idStr source = va( "gfx/exp/%s_%d.jpg", i ? "exp1" : "rocket", frame + 1 );
-			const idStr path   = "textures/" + material + va( "_%d.jpg", frame );
-			if ( !EmplacedImage( assets, source, path, work, output, owned ) ) {
+			idStr		path   = "textures/" + material + va( "_%d.jpg", frame );
+			if ( !BindSceneImage( assets, source, path, work, output, owned ) ) {
 				return false;
 			}
 			materials +=

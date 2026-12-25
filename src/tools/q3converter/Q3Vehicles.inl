@@ -757,11 +757,12 @@ static bool VehicleHUD( assetSet_t &assets ) {
 		idStr name = image;
 		name.StripFileExtension( );
 		const idStr		 source = idStr( !name.Icmpn( "vehicle_", 8 ) ? "gfx/hud/" : "gfx/menus/radar/" ) + image;
-		const idStr		 path	= idStr( "textures/jk3/classic/" ) + image;
+		idStr			 path	= idStr( "textures/jk3/classic/" ) + image;
 		assetReference_t ref;
 		idList<byte>	 bytes;
 		if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4194304 ) ||
-			 !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			 !BindCampaignImage( ref, bytes, path ) ) {
+			common->Warning( "jkxQ3Convert: cannot bind vehicle HUD image %s", source.c_str( ) );
 			return false;
 		}
 		materials += "jk3/classic/" + name + "\n{\nnoShadows\n{\nblend " +

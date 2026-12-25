@@ -4966,3 +4966,12 @@ The previous player and rack E-11 LWOs match the new pickup in
 PNTS, all three VMAP chunks, POLS and PTAG. TAGS and SURF now name
 the one pickup material. This checks asset identity only. Live shelf
 pickup and equipped animation remain part of grouped qualification.
+
+### Q6 scene image consumers
+
+[Scene effect image review](jkx-presentation-source-inventory.md#q6-scene-effect-images)
+covers emplacement and E-Web effects, flyby explosions, runners and
+clouds. The converter keeps generated rain masks and vegetation material
+identities. The three Yavin sprite stages now use the extensionless
+paths of their verified retail TGAs. Neither map placement nor weather
+timing changes.

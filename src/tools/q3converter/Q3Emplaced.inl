@@ -167,20 +167,6 @@ static bool EmplacedBolt( assetSet_t &assets, const idStr &root, const idStr &na
 	return true;
 }
 
-static bool EmplacedImage( assetSet_t &assets, const idStr &member, const idStr &path, uint64_t &work, uint64_t &output,
-						   idList<idStr> &owned ) {
-	assetReference_t source;
-	idList<byte>	 bytes;
-	if ( !assets.Find( member, source ) || !assets.Read( source, bytes, 1024u * 1024u ) ||
-		 work < assets.Diagnostic( ).references ||
-		 !PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
-		common->Warning( "jkxQ3Convert: missing emplacement media '%s'", member.c_str( ) );
-		return false;
-	}
-	work -= assets.Diagnostic( ).references;
-	return true;
-}
-
 // The SP gun and E-Web share the emplaced destruction effect. Arena
 // weapons use EFFECT_EXPLOSION_DETPACK. Translate the primary flash,
 // sprite sequences and sound here, independently of weapon damage.
@@ -197,8 +183,8 @@ static bool EmplacedExplosion( assetSet_t &assets, const idStr &root, bool mp, i
 		for ( int frame = 0; frame < ( mp ? 1 : 7 ); ++frame ) {
 			const idStr source =
 				mp ? va( "gfx/misc/exp02_%d.jpg", i + 2 ) : va( "gfx/exp/exp%d_%d.jpg", i ? 3 : 1, frame + 1 );
-			const idStr path = "textures/" + material + va( "_%d.jpg", frame );
-			if ( !EmplacedImage( assets, source, path, work, output, owned ) ) {
+			idStr path = "textures/" + material + va( "_%d.jpg", frame );
+			if ( !BindSceneImage( assets, source, path, work, output, owned ) ) {
 				return false;
 			}
 			materials += "{\n";
@@ -286,9 +272,9 @@ static bool ExportEmplaced( const char *base, const char *scene, bool web, bool 
 			return false;
 		}
 		if ( mp ) {
-			const idStr path = "textures/" + root + "_damaged.jpg";
-			if ( !EmplacedImage( assets, "models/map_objects/imp_mine/turret_chair_dmg.jpg", path, work, output,
-								 owned ) ) {
+			idStr path = "textures/" + root + "_damaged.jpg";
+			if ( !BindSceneImage( assets, "models/map_objects/imp_mine/turret_chair_dmg.jpg", path, work, output,
+								  owned ) ) {
 				return false;
 			}
 			materials += root + "_damaged\n{\ndiffusemap " + path + "\n}\n";
