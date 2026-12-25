@@ -9,8 +9,24 @@ constexpr bool TroopJoinJK3( bool merge, int ownCount, int otherCount, float dis
 	return ownCount + otherCount <= troopLimit && distanceSquared < limit * limit && distanceSquared < nearest;
 }
 
+// SP_misc_turret omits SVF_NONNPC_ENEMY on the turbo cannon. A
+// deployed sentry has the same noDamageTeam test as an ordinary turret.
+constexpr bool TroopTurretJK3( bool turbo, int protectedTeam, int observerTeam ) {
+	return !turbo && protectedTeam != observerTeam;
+}
+
+// CalcEntitySpot(SPOT_HEAD) removes the player's lean after the scan
+// used the actual eye point. idTech's second basis vector points left.
+template<class Point> constexpr Point TroopHeadJK3( const Point &eye, const Point &left, int lean ) {
+	return eye + left * lean;
+}
+
 constexpr bool TroopSight( float distance, float range, float alignment, bool saber ) {
 	return distance < range && alignment * ( saber ? 0.9f : 0.8f ) > 0.1f;
+}
+
+constexpr float TroopResultSpeedJK3( float distance, int msec ) {
+	return msec > 0 ? ( distance / msec ) * 1000.0f : 0.0f;
 }
 
 constexpr bool TroopHearing( float distance, float range, float speedRatio, bool saber ) {

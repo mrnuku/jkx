@@ -126,6 +126,9 @@ public:	// common physics interface
 	bool					IsAtRest( void ) const;
 	int						GetRestStartTime( void ) const;
 
+	idVec3 GetMoveDelta( ) const {
+		return current.origin - saved.origin;
+	}
 	void					SaveState( void );
 	void					RestoreState( void );
 

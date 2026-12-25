@@ -372,7 +372,10 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	}
 
 	if ( spawnArgs.GetBool( "trooperPain" ) ) {
-		spawnArgs.SetBool( "underFire", true );
+		if ( spawnArgs.GetBool( "infantryDuck" ) ) {
+			SetCombatPointCrouch( false );
+			spawnArgs.Delete( "infantryDuck" );
+		}
 		jkx::TrooperPainPosture( spawnArgs, now );
 	}
 	const int	skill	= g_npcspskill.GetInteger( );
@@ -1133,7 +1136,22 @@ void jkxNPC::ThinkJK3MP( ) {
 		nextSenseJK3MP =
 			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
 		const bool classFirst = jkx::PreMarchClassJK3MP( role );
+		if ( role == jkx::specialistMP_t::Default && GetEnemy( ) && !aifl.scripted && !ForcedMarch( ) &&
+			 !WaitingForOrder( ) && !spawnArgs.GetBool( "locked_enemy" ) ) {
+			TrackPursuit( );
+		}
 		const bool waiting	  = WaitingForOrder( );
+		if ( waiting || aifl.scripted || ForcedMarch( ) ) {
+			// A replacement move owns its goal, even if the old item survives.
+			spawnArgs.Delete( "weaponGoalJK3MP" );
+			spawnArgs.Delete( "fleeUnarmed" );
+			spawnArgs.Delete( "fleeDanger" );
+		}
+		if ( spawnArgs.GetBool( "infantryDuck" ) && ( !GetEnemy( ) || aifl.scripted || ForcedMarch( ) || waiting ||
+													  jkx::TimerDone( spawnArgs, "duck", gameLocal.time ) ) ) {
+			SetCombatPointCrouch( false );
+			spawnArgs.Delete( "infantryDuck" );
+		}
 		if ( ( waiting || aifl.scripted || ForcedMarch( ) || spawnArgs.GetBool( "no_groups" ) || !GetEnemy( ) ) &&
 			 ( spawnArgs.GetInt( "cp_point" ) || spawnArgs.GetBool( "infantryScout" ) ) &&
 			 ( waiting || aifl.scripted || ForcedMarch( ) || jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) ) {
@@ -1169,6 +1187,10 @@ void jkxNPC::ThinkJK3MP( ) {
 									 move.goalEntity.GetEntity( ) == GetLeader( ), aifl.scripted );
 		if ( waiting && !spawnArgs.FindKey( "searchHome" ) ) {
 			RunBehaviorJK3MP( waiting );
+		} else if ( role == jkx::specialistMP_t::Default && !aifl.scripted && !ForcedMarch( ) &&
+					( ( spawnArgs.GetBool( "fleeUnarmed" ) && UpdateRetreatJK3MP( ) ) ||
+					  ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_NONE && RecoverWeaponJK3MP( ) ) ) ) {
+			// A disarmed soldier owns this command until it escapes, surrenders or finds a weapon.
 		} else if ( role != jkx::specialistMP_t::Jedi && role != jkx::specialistMP_t::Disabled &&
 					role != jkx::specialistMP_t::Wampa && !ForcedMarch( ) && ( follow || idleFollow ) ) {
 			// Class-specific behavior sets delegate explicit follow to Default.
@@ -1258,6 +1280,9 @@ void jkxNPC::ThinkJK3MP( ) {
 		ThrowMoveJK3MP( );
 	} else {
 		idAI::Think( );
+	}
+	if ( !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) && !aifl.scripted && !WaitingForOrder( ) ) {
+		TouchWeaponsJK3MP( );
 	}
 	if ( arenaSaberMoves.get( ) ) {
 		if ( !down && !dodging ) {

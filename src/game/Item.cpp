@@ -10,6 +10,7 @@
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/SaberPickup.h"
 #include "jkx/mp/Player.h"
+#include "jkx/ai/NPC.h"
 #include "jkx/mp/ArenaRespawn.inl"
 #include "jkx/mp/ai/BotHearing.h"
 #include "jkx/sp/Inventory.h"
@@ -1628,6 +1629,9 @@ void idItem::Event_Touch( idEntity *other, trace_t *trace ) {
 // RAVEN END
 if ( campaign && ( droppedWeapon || jkx::IsLooseCampaignItem( spawnArgs ) ) ) {
 	jkx::TouchCampaignItemSP( *other, *this );
+} else if ( gameLocal.isServer && gameLocal.isMultiplayer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			spawnArgs.FindKey( "tossSlot" ) && other->IsType( jkxNPC::Type ) ) {
+	static_cast<jkxNPC *>( other )->PickupWeaponJK3MP( *this );
 }
 		return;
 	}

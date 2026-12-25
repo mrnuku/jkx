@@ -56,6 +56,10 @@ constexpr int EffectiveOrderJK3MP( int temporary, int active, int fallback ) {
 	return temporary > 1 ? temporary : active > 1 ? active : fallback;
 }
 
+constexpr bool OrderFireReadyJK3MP( bool allowed, int now, int weaponUntil, int shotTime, int attackDelay ) {
+	return allowed && now >= weaponUntil && now >= shotTime && now >= attackDelay;
+}
+
 constexpr bool ProtectedOrderJK3MP( bool dontShoot, bool enemyTeam, bool npc, int surrender, int now, bool march ) {
 	return dontShoot || ( !enemyTeam && npc && ( surrender > now || march ) );
 }

@@ -37,6 +37,7 @@ static void OrderJK3MP( jkxNPC &actor, jk2::squadState_t state ) {
 	if ( state != jk2::squadState_t::SCOUT ) {
 		args.Delete( "trackLastSpot" );
 		args.Delete( "trackPosition" );
+		args.Delete( "trackSpeech" );
 	}
 }
 }
@@ -126,9 +127,9 @@ void jkxNPC::SquadOrdersJK3MP( jk2::squad_t &group ) {
 			} else if ( args.GetBool( "underFire" ) ) {
 				flags =
 					UnderFirePointFlags( jkxWeaponFire::Equipped( *target ), distance, member->health, rank, retreat );
-			} else if ( state != squadState_t::TRANSITION &&
-						( jkx::InfantryRocketUnsafeJK3MP( weapon, distance ) ||
-						  ( exposed && distance < Square( 256.0f ) && jkx::HasActiveSaber( *target ) ) ) ) {
+			} else if ( jkx::AvoidCloseThreatJK3MP( member->SharesPVS( *target ), state == squadState_t::TRANSITION,
+													jkx::InfantryRocketUnsafeJK3MP( weapon, distance ), exposed,
+													jkx::HasActiveSaber( *target ), distance ) ) {
 				flags = CP_AVOID_ENEMY | CP_CLEAR | CP_AVOID;
 			}
 		}
@@ -145,6 +146,9 @@ void jkxNPC::SquadOrdersJK3MP( jk2::squad_t &group ) {
 			continue;
 		}
 		if ( !flags && contact == jkx::enemyContact_t::SCOUT ) {
+			// Only the first scout calls the chase. Save the cue until the
+			// mover can actually take the route, after the stick delay.
+			args.SetBool( "trackSpeech", !group.stateCounts[ static_cast<int>( squadState_t::SCOUT ) ] );
 			args.SetInt( "attackDelay", now + DecisionDelay( 1000, 2000 ) );
 			const int stick = now + DecisionDelay( 500, 1500 );
 			args.SetInt( "stick", stick );
@@ -331,11 +335,31 @@ bool jkxNPC::TransferMoveGoalJK3MP( jkxNPC &other ) {
 	return true;
 }
 
+void jkxNPC::HoldPositionJK3MP( ) {
+	if ( aifl.scripted || WaitingForOrder( ) ) {
+		return;
+	}
+	if ( spawnArgs.GetInt( "squadState" ) == int( jk2::squadState_t::RETREAT ) ) {
+		spawnArgs.Delete( "flee" );
+	}
+	spawnArgs.SetInt( "verifyCP", gameLocal.time + DecisionDelay( 1000, 3000 ) );
+	jkx::FailCombatPoint( *this );
+	StopMove( MOVE_STATUS_DONE );
+	jkx::OrderJK3MP( *this, jk2::squadState_t::STAND_AND_SHOOT );
+}
+
 void jkxNPC::CheckScoutArrivalJK3MP( bool visible, bool clear, bool recovering ) {
 	const int  now	   = gameLocal.time;
 	const bool scout   = spawnArgs.GetBool( "infantryScout" );
 	const int  pointId = spawnArgs.GetInt( "cp_point" );
 	if ( !scout && !pointId ) {
+		const jk2::squadState_t order = static_cast<jk2::squadState_t>( spawnArgs.GetInt( "squadState" ) );
+		// ST_CheckMoveState drops a runner whose goal vanished. A weapon
+		// pickup can also own TRANSITION without reserving a combat point.
+		if ( !move.goalEntity && !spawnArgs.FindKey( "weaponGoalJK3MP" ) && !spawnArgs.GetBool( "fleeUnarmed" ) &&
+			 ( order == jk2::squadState_t::RETREAT || order == jk2::squadState_t::TRANSITION ) ) {
+			jkx::OrderJK3MP( *this, jk2::squadState_t::STAND_AND_SHOOT );
+		}
 		return;
 	}
 	idEntity			 *target = GetEnemy( );
@@ -364,8 +388,7 @@ void jkxNPC::CheckScoutArrivalJK3MP( bool visible, bool clear, bool recovering )
 	idVec3					destination = spawnArgs.GetVector( "trackPosition" );
 	if ( point ) {
 		if ( !CombatPointDestination( *point, destination ) ) {
-			jkx::FailCombatPoint( *this );
-			jkx::OrderJK3MP( *this, jk2::squadState_t::STAND_AND_SHOOT );
+			HoldPositionJK3MP( );
 			return;
 		}
 		if ( spawnArgs.GetBool( "cp_arrived" ) ) {
@@ -406,9 +429,14 @@ void jkxNPC::CheckScoutArrivalJK3MP( bool visible, bool clear, bool recovering )
 	}
 	const bool collision = physicsObj.GetMoveResult( ) == MM_BLOCKED && move.fl.moving && move.startTime < now;
 	if ( collision || move.fl.blocked ) {
-		idEntity *blocker = collision ? physicsObj.GetSlideMoveEntity( ) : move.obstacle.GetEntity( );
-		if ( blocker && blocker->IsType( jkxNPC::Type ) &&
-			 TransferMoveGoalJK3MP( *static_cast<jkxNPC *>( blocker ) ) ) {
+		idEntity  *blocker	   = collision ? physicsObj.GetSlideMoveEntity( ) : move.obstacle.GetEntity( );
+		const bool transferred = blocker && blocker != target && blocker->IsType( jkxNPC::Type ) &&
+								 TransferMoveGoalJK3MP( *static_cast<jkxNPC *>( blocker ) );
+		if ( jkx::HoldPositionJK3MP( blocker == target, move.fl.blocked, transferred ) ) {
+			HoldPositionJK3MP( );
+			return;
+		}
+		if ( transferred ) {
 			return;
 		}
 	}
@@ -433,9 +461,11 @@ void jkxNPC::CheckScoutArrivalJK3MP( bool visible, bool clear, bool recovering )
 		started = MoveTo( destination, 16 );
 	}
 	if ( !started ) {
-		jkx::FailCombatPoint( *this );
-		StopMove( MOVE_STATUS_DONE );
-		jkx::OrderJK3MP( *this, jk2::squadState_t::STAND_AND_SHOOT );
-		spawnArgs.SetInt( "roamTime", now + DecisionDelay( 1000, 4000 ) );
+		HoldPositionJK3MP( );
+	} else if ( tracking && spawnArgs.GetBool( "trackSpeech" ) ) {
+		spawnArgs.Delete( "trackSpeech" );
+		jkxNPC	  *chief	= jkx::InvestigationCommanderJK3MP( *this );
+		const bool imperial = chief && !idStr::Icmp( chief->spawnArgs.GetString( "npc_class" ), "imperial" );
+		jkx::InvestigationSpeechJK3MP( imperial && !DecisionDelay( 0, 3 ) ? *chief : *this, "snd_chase", 3 );
 	}
 }

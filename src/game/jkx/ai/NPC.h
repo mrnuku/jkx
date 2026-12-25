@@ -21,6 +21,9 @@ extern const idEventDef AI_PlayUpperAnim;
 extern const idEventDef AI_PlayLowerAnim;
 extern const idEventDef AI_PlayBodyAnim;
 
+int ActorSideSP( const idActor &actor );
+idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool validate );
+
 namespace jkx {
 struct alertEvent_t;
 enum class jediStepMP_t;
@@ -194,6 +197,8 @@ public:
 	bool MovingLegsJK3MP( ) const;
 	bool UpdateAngles( );
 	const char *ForwardGaitJK3MP( const char *clip );
+	void PullWeaponJK3MP( idPlayer &caster, int rank );
+	bool PickupWeaponJK3MP( idItem &drop );
 	bool PickupTargetItem( idItem &item, int flags );
 	static bool CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank );
 	static void ResistFakePush( idActor &caster, idActor &receiver, int rank );
@@ -226,7 +231,7 @@ protected:
 	void RecordShotSP( jkx::weapon_t weapon, bool alternate );
 	void RunAndShootSP( );
 	void ChangeWeaponSP( const char *attackName );
-	void TrackPursuitSP( );
+	void TrackPursuit( );
 	void UpdateBlockedNavigationJK3( );
 	static constexpr float chaseSpeeds[] = { 300, 200, 400, 500, 600, 700, 800 };
 	int PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEntity *goal, float actorGravity,
@@ -433,6 +438,11 @@ protected:
 	idEntity *InvestigationPointJK3MP( const idVec3 &suspicion );
 	bool TransferMoveGoalJK3MP( jkxNPC &other );
 	void CheckScoutArrivalJK3MP( bool visible, bool clear, bool recovering );
+	void TouchWeaponsJK3MP( );
+	bool RecoverWeaponJK3MP( );
+	void HoldPositionJK3MP( );
+	void OrderFireJK3MP( idActor &target, const idVec3 &muzzle, const idVec3 &aim );
+	void NavigationFireJK3MP( );
 	bool UpdateRetreatJK3MP( );
 	bool InfantryBehaviorJK3MP( );
 	void ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guided, const idVec3 &eyes,
@@ -539,6 +549,7 @@ protected:
 	float RangedWeaponDistance( ) const;
 	bool CheckPlayerTeamStealth( );
 	bool CheckEnemiesInSpotlightJK3( );
+	bool SightLineSP( const idVec3 &eyes, const idVec3 &point, const idEntity &target );
 	bool TargetVisibleSP( idActor &target, bool useFov );
 	bool ReconsiderPlayerSP( );
 	void CheckLookTarget( );

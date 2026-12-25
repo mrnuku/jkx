@@ -25,6 +25,7 @@ constexpr bool ReachedSearchGoal( bool search, float horizontalSquared, float he
 	return horizontalSquared + ( search && height < 24.0f ? 0.0f : height * height ) < ( search ? 1024.0f : 64.0f );
 }
 
+int SearchTargetNodeJK3MP( const idAI &actor, const idVec3 &feet );
 int SearchNodeJK3MP( const idAI &actor );
 struct arenaRoute_t;
 bool UnlockedDoorJK3MP( idEntity *obstacle );

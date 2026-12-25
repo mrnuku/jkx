@@ -354,7 +354,6 @@ void jkxNPC::CheckLookTarget( ) {
 	}
 }
 
-static int ActorSideSP( const idActor &actor );
 static int EnemySideSP( const idActor &actor );
 
 void jkxNPC::Respond( idPlayer &user ) {
@@ -760,8 +759,10 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Throw.inl"
 #include "../jk3mp/ai/Investigation.inl"
 #include "../jk3mp/ai/Squad.inl"
+#include "../jk3mp/ai/Recovery.inl"
 #include "../jk3mp/ai/Retreat.inl"
 #include "../jk3mp/ai/Infantry.inl"
+#include "../jk3mp/ai/OrderFire.inl"
 #include "Replica.inl"
 #include "../weapon/SaberNPC.h"
 #include "../jk3mp/ai/JediHilt.inl"
@@ -2056,7 +2057,7 @@ void jkxNPC::Think( ) {
 	}
 	if ( enemy.ent && health > 0 && !aifl.scripted && !CinematicOwnsBehavior( ) && !gameLocal.isMultiplayer &&
 		 !spawnArgs.GetBool( "locked_enemy" ) ) {
-		TrackPursuitSP( );
+		TrackPursuit( );
 	}
 	marchHeld = false;
 	if ( CanRecoverWeapon( ) ) {
@@ -2700,7 +2701,10 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 				!idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_wander" ) ) {
 		UpdateWaypointOrder( );
 	} else if ( AdvanceFightOrder( ) ) {
-		UpdateAdvanceFight( );
+		// Academy server orders run on NPC command ticks, not native state polls.
+		if ( !gameLocal.isMultiplayer ) {
+			UpdateAdvanceFight( );
+		}
 	} else if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
 	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
@@ -3331,7 +3335,7 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 
 // Both emplaced_gun_use and eweb_use transfer non-NPC enemy status
 // to the mount while occupied. Always resolve the live seat after a load.
-static idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool validate ) {
+idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool validate ) {
 	if ( gameLocal.isMultiplayer || observer.GetGameTitle( ) != jkx::GAME_JK3 || !candidate ||
 		 !candidate->IsType( jkxEmplaced::Type ) ) {
 		return candidate;
@@ -3487,7 +3491,7 @@ static int ProfileSideSP( const char *name, int fallback ) {
 	return !idStr::Icmp( name, "enemy" ) ? AITEAM_STROGG : fallback;
 }
 
-static int ActorSideSP( const idActor &actor ) {
+int ActorSideSP( const idActor &actor ) {
 	return actor.spawnArgs.FindKey( "charmUntil" )
 			   ? actor.team
 			   : ProfileSideSP( actor.spawnArgs.GetString( "npc_team" ), actor.team );
@@ -3896,6 +3900,26 @@ static float HorizontalSightSP( const idDict &args ) {
 
 // NPC_TargetVisible and NPC_CheckEnemyStealth test a three-spot field of
 // view separately from the opaque trace. Seeing the legs alone is not LOS.
+// G_ClearLOS can pass through three panes. CTroop scans a single
+// position, while the ordinary entity test tries both chest and head.
+bool jkxNPC::SightLineSP( const idVec3 &eyes, const idVec3 &point, const idEntity &target ) {
+	idEntity *ignore = this;
+	idVec3	  start	 = eyes;
+	for ( int pane = 0; pane <= 3; ++pane ) {
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, start, point, MASK_OPAQUE, ignore );
+		if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == &target ) {
+			return true;
+		}
+		ignore = gameLocal.GetTraceEntity( trace );
+		if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
+			break;
+		}
+		start = trace.endpos;
+	}
+	return false;
+}
+
 bool jkxNPC::TargetVisibleSP( idActor &target, bool useFov ) {
 	if ( useFov && !jk2::ActorInFOV( *this, target, viewAxis[ 0 ], HorizontalSightSP( spawnArgs ),
 									 spawnArgs.GetFloat( "vfov", "60" ) ) ) {
@@ -3904,23 +3928,7 @@ bool jkxNPC::TargetVisibleSP( idActor &target, bool useFov ) {
 	idVec3 spots[ 3 ];
 	ActorSightPoints( target, spots );
 	const idVec3 eyes = jk2::ActorHeadSpot( *this );
-	for ( int i = 0; i < 2; ++i ) {
-		idEntity *ignore = this;
-		idVec3	  start	 = eyes;
-		for ( int pane = 0; pane <= 3; ++pane ) {
-			trace_t trace;
-			gameLocal.TracePoint( this, trace, start, spots[ i ], MASK_OPAQUE, ignore );
-			if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == &target ) {
-				return true;
-			}
-			ignore = gameLocal.GetTraceEntity( trace );
-			if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
-				break;
-			}
-			start = trace.endpos;
-		}
-	}
-	return false;
+	return SightLineSP( eyes, spots[ 0 ], target ) || SightLineSP( eyes, spots[ 1 ], target );
 }
 
 bool jkxNPC::ReconsiderPlayerSP( ) {
@@ -4703,8 +4711,9 @@ void jkxNPC::Event_CaptureGoal( const char *target ) {
 	if ( *target ) {
 		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			idEntity *goal = gameLocal.entities[ i ];
-			if ( goal && ( !idStr::Icmp( target, goal->spawnArgs.GetString( "source_targetname" ) ) ||
-						   !idStr::Icmp( target, goal->spawnArgs.GetString( "navgoal_name" ) ) ) ) {
+			if ( goal && ( !gameLocal.isMultiplayer || goal->GetInstance( ) == GetInstance( ) ) &&
+				 ( !idStr::Icmp( target, goal->spawnArgs.GetString( "source_targetname" ) ) ||
+				   !idStr::Icmp( target, goal->spawnArgs.GetString( "navgoal_name" ) ) ) ) {
 				spawnArgs.SetInt( "captureGoal", gameLocal.GetSpawnId( goal ) );
 				spawnArgs.SetInt( "goalTime", gameLocal.time + 100000 );
 				idThread::ReturnInt( 1 );

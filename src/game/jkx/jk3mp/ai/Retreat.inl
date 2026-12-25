@@ -63,25 +63,42 @@ bool jkxNPC::StartFleeJK3MP( idEntity *enemyActor, const idVec3 &danger, int min
 
 bool jkxNPC::UpdateRetreatJK3MP( ) {
 	const int now = gameLocal.time;
-	if ( jkx::TimerDone( spawnArgs, "flee", now ) || aifl.scripted || WaitingForOrder( ) ||
-		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) {
+	const bool	 armed		 = jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE;
+	const bool	 interrupted = armed || aifl.scripted || WaitingForOrder( ) || ForcedMarch( );
+	const idVec3 danger		 = spawnArgs.GetVector( "fleeDanger" );
+	if ( interrupted || jkx::TimerDone( spawnArgs, "flee", now ) ) {
 		spawnArgs.Delete( "fleeUnarmed" );
 		spawnArgs.Delete( "fleeDanger" );
 		jkx::OrderJK3MP( *this, jk2::squadState_t::IDLE );
-		return false;
+		// BSFlee clears its temporary override at expiry, but still finishes
+		// this command. A new StartFlee decision belongs to the next tick.
+		if ( interrupted ) {
+			return false;
+		}
 	}
-	const int next = jkx::FleeNeighborJK3MP( *this, spawnArgs.GetVector( "fleeDanger" ) );
-	idVec3	  position;
-	if ( jkx::SearchPositionJK3MP( *this, next, position ) &&
-		 ( aas ? MoveTo( position, 0 ) : StartMove( MOVE_TO_POSITION, position, 0, NULL, NULL, 0 ) ) ) {
-		return true;
+	const int  next = jkx::FleeNeighborJK3MP( *this, danger );
+	idVec3	   position;
+	const bool reverse = !jkx::SearchPositionJK3MP( *this, next, position );
+	bool	   moved   = false;
+	if ( !reverse ) {
+		const bool following = move.moveCommand == MOVE_TO_POSITION && move.moveDest.Compare( position, 0.01f );
+		moved = following
+					? move.fl.moving && !move.fl.blocked
+					: jkx::SquadRouteJK3MP( *this, position, NULL ) &&
+						  StartMove( MOVE_TO_POSITION, position, PointReachableAreaNum( position ), NULL, NULL, 0 );
+		if ( moved ) {
+			move.fl.running = true;
+			return true;
+		}
 	}
-	// NPC_BSFlee surrenders only after an unarmed escape fails. The
-	// original reuses pushed speech because there is no surrender bank.
+	// NPC_CheckSurrender has no live affirmative branches. NPC_BSFlee
+	// alone reaches NPC_Surrender when this unarmed actor cannot escape.
 	StopMove( MOVE_STATUS_DONE );
-	if ( spawnArgs.GetInt( "weaponUntil" ) <= now && spawnArgs.GetInt( "forceHandExtendTime" ) <= now ) {
-		if ( spawnArgs.GetInt( "surrenderTime" ) < now - 5000 ) {
-			spawnArgs.Delete( "squadSpeech" );
+	const bool prone = spawnArgs.GetInt( "forceHandExtend" ) == handKnockdownJK3MP ||
+					   jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), now );
+	if ( jkx::SurrenderJK3MP( armed, moved, reverse, spawnArgs.GetInt( "weaponUntil" ) > now, prone ) ) {
+		if ( jkx::SurrenderCueJK3MP( spawnArgs.GetInt( "surrenderTime" ), now ) ) {
+			spawnArgs.Delete( "blockedSpeechDebounceTime" );
 			AddVoiceEventJK3MP( "snd_pushed", DecisionDelay( 1, 3 ), 3000 );
 		}
 		spawnArgs.SetInt( "surrenderTime", now + 1000 );

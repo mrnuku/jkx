@@ -76,6 +76,13 @@ void jkxNPC::SetOrderJK3MP( const char *field, const char *name ) {
 
 bool jkxNPC::ApplyOrderJK3MP( int requested, bool scripted ) {
 	const bool wampa = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" );
+	const int  pickup = spawnArgs.GetInt( "weaponGoalJK3MP" );
+	if ( pickup && move.goalEntity.GetSpawnId( ) == pickup ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	spawnArgs.Delete( "weaponGoalJK3MP" );
+	spawnArgs.Delete( "fleeUnarmed" );
+	spawnArgs.Delete( "fleeDanger" );
 	const int  order = jkx::DispatchOrderJK3MP( requested, wampa );
 	if ( order == 5 && !scripted ) {
 		// G_ActivateBehavior only selects BS_NOCLIP. Q3_SetBState is the
@@ -112,7 +119,8 @@ bool jkxNPC::RunBehaviorJK3MP( bool waiting ) {
 		}
 		return true;
 	}
-	if ( spawnArgs.GetBool( "fleeUnarmed" ) && UpdateRetreatJK3MP( ) ) {
+	if ( AdvanceFightOrder( ) ) {
+		UpdateAdvanceFight( );
 		return true;
 	}
 	if ( !idStr::Icmp( behavior, "bs_sleep" ) && SleepJK3MP( ) ) {

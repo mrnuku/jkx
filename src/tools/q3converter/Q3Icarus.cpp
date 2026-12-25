@@ -5292,6 +5292,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				supported = FormatAnimation( script, op, line, false );
 			} else if ( field && AsciiEqual( field, "set_loopsound" ) ) {
 				supported = script.ReadMember( op, 1, value ) && ScriptText( value.Text( ) ) && *value.Text( );
+			} else if ( field && AsciiEqual( field, "set_capture" ) ) {
+				char line[ 384 ];
+				supported = FormatNamedTarget( script, op, field, line, false );
 			} else if ( field && AsciiEqual( field, "set_navgoal" ) ) {
 				// The shipped server acknowledges this setter without assigning a goal.
 				supported = ReadNavGoal( script, op ) != NULL;

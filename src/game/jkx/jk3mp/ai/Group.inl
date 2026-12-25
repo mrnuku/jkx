@@ -396,7 +396,11 @@ static void OfficerLossJK3MP( jk2::squad_t &group, jkxNPC &officer, int rank ) {
 				args.SetInt( "attackDelay", gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 				DropAggressionJK3MP( *actor, 3 );
 			}
-			InvestigationSpeechJK3MP( *actor, "snd_cover", 5 );
+			// Both ST_StartFlee and ST_MarkToCover recheck membership.
+			// BSET_FLEE may have detached this actor since the decision.
+			if ( group.members.Num( ) > 1 && MemberSquadJK3MP( *actor ) == &group ) {
+				InvestigationSpeechJK3MP( *actor, "snd_cover", 5 );
+			}
 			args.SetInt( "currentAim", args.GetInt( "currentAim" ) - 1 - jk2::RandomInteger( gameLocal.random, 15 ) );
 		}
 		// The grunt penalty deliberately stacks with this second loss.

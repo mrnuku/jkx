@@ -9104,6 +9104,7 @@ static void TestArenaBehaviorOrders( ) {
 	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int				  offset		= 8;
 	const char *const fields[][ 2 ] = { { "SET_DEFAULT_BSTATE", "BS_FOLLOW_LEADER" },
+										{ "SET_CAPTURE", "rally" },
 										{ "SET_TEMP_BSTATE", "BS_ADVANCE_FIGHT" },
 										{ "SET_NAVGOAL", "post" },
 										{ "SET_LEADER", "ally" },
@@ -9134,6 +9135,7 @@ static void TestArenaBehaviorOrders( ) {
 			   strstr( text, "jkxSetScriptField( \"SET_TEMP_BSTATE\", \"BS_ADVANCE_FIGHT\" )" ) &&
 			   strstr( text, "jkxSetScriptField( \"SET_BEHAVIOR_STATE\", \"BS_JUMP\" )" ) &&
 			   strstr( text, "jkxSetScriptField( \"SET_BEHAVIOR_STATE\", \"BS_NOCLIP\" )" ) &&
+			   strstr( text, "setActorCaptureGoal( owner, \"rally\" )" ) &&
 			   strstr( text, "SERVER_UNSUPPORTED SET_NAVGOAL" ) && strstr( text, "SERVER_UNSUPPORTED SET_LEADER" ) &&
 			   strstr( text, "SERVER_UNSUPPORTED SET_FOLLOWDIST" ) &&
 			   !strstr( text, "owner.jkxStartNavGoal( \"post\"" ) &&

@@ -520,9 +520,13 @@ static const waypointGraph_t *ArenaGraph( const idAI &actor ) {
 	return &navigation[ instance ].graph;
 }
 
-int SearchNodeJK3MP( const idAI &actor ) {
+int SearchTargetNodeJK3MP( const idAI &actor, const idVec3 &feet ) {
 	const waypointGraph_t *graph = ArenaGraph( actor );
-	return graph && graph->nodes.Num( ) ? RouteEndpoint( *graph, actor, actor.GetPhysics( )->GetOrigin( ) ) : -1;
+	return graph && graph->nodes.Num( ) ? RouteEndpoint( *graph, actor, feet ) : -1;
+}
+
+int SearchNodeJK3MP( const idAI &actor ) {
+	return SearchTargetNodeJK3MP( actor, actor.GetPhysics( )->GetOrigin( ) );
 }
 
 bool SearchPositionJK3MP( const idAI &actor, int index, idVec3 &feet ) {
