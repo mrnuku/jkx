@@ -78,10 +78,38 @@ class ArchiveTests(unittest.TestCase):
                         ("textures/lamp.tga", b"last"), ("textures/empty.tga", b"")])
         result = self.inspect("textures/lamp.tga")
         self.assertEqual(result["duplicates"], 1)
+        self.assertEqual(result["collisions"], 1)
         self.assertEqual(result["entries"], 3)
         self.assertEqual(result["selectedOrdinal"], 2)
         self.assertEqual(result["sha256"], hashlib.sha256(b"last").hexdigest())
         self.assertEqual(self.inspect("textures/empty.tga")["sha256"], hashlib.sha256(b"").hexdigest())
+
+    def test_exact_duplicates_and_normalized_collisions(self):
+        self.write_zip([("textures/a", b"first"), ("textures/a", b"last")])
+        result = self.inspect("textures/a")
+        self.assertEqual((result["duplicates"], result["collisions"]), (1, 0))
+        self.assertEqual(result["sha256"], hashlib.sha256(b"last").hexdigest())
+
+        # Patch the original separator in both headers since Python's ZIP
+        # writer can translate backslashes on Windows.
+        self.write_zip([("Textures/a", b"one"), ("textures/a", b"two"), ("Textures/a", b"three"),
+                        ("textures!a", b"last"), ("textures/b", b"old"), ("Textures/B", b"new")])
+        self.path.write_bytes(self.path.read_bytes().replace(b"textures!a", b"textures\\a"))
+        result = self.inspect("textures/a")
+        self.assertEqual((result["duplicates"], result["collisions"]), (4, 3))
+        self.assertEqual(result["selectedOrdinal"], 3)
+        self.assertEqual(result["sha256"], hashlib.sha256(b"last").hexdigest())
+
+    def test_invalid_directory_paths(self):
+        for name in ("../", "/", "textures//", "textures/../", "aux/", "C:/bad/"):
+            with self.subTest(name=name):
+                self.write_zip([(name, b"")])
+                self.assertEqual(self.inspect(passed=False)["error"], 3)
+        info = zipfile.ZipInfo("../hidden")
+        info.create_system = 3
+        info.external_attr = (stat.S_IFDIR | 0o755) << 16
+        self.write_zip([(info, b"")])
+        self.assertEqual(self.inspect(passed=False)["error"], 3)
 
     def library(self, *archives, name="textures/shared", memory=512*1024*1024,
                 work=64*1024*1024, mode="none", passed=True):
