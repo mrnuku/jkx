@@ -181,32 +181,110 @@ def compare_exports(root, packs, outcast, academy):
                 models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))
 
 
-def parent_startup(q4, bases, scratch, logs, summary, baseline, references):
+def prepared_outputs(setup, name):
+    maps = setup / "maps"
+    outputs = {}
+    for path in maps.glob(f"*/jkx/maps/{name}.proc"):
+        directory = path.parents[3]
+        files = [path.with_suffix(ext) for ext in (".proc", ".cm", ".aas32")]
+        if path.with_suffix(".lin").exists() or not all(p.is_file() and p.stat().st_size for p in files):
+            raise ValueError(f"Incomplete compiled map at {path}")
+        if path.with_suffix(".map").exists():
+            raise ValueError(f"Compilation copied or re-exported the source map at {path}")
+        geometry = set()
+        for file in files:
+            with file.open("rb") as stream:
+                # PROC, CM and AAS share the geometry CRC after the format header.
+                geometry.add(int(stream.read(128).split()[2]))
+        if len(geometry) != 1:
+            raise ValueError(f"Compiled geometry CRC mismatch at {path}")
+        receipt = directory / "done-0"
+        manifest = directory / "manifest"
+        if receipt.read_text(encoding="ascii") != directory.name or not manifest.is_file():
+            raise ValueError(f"Incomplete compiler receipt at {directory}")
+        files.extend((receipt, manifest))
+        for file in files:
+            outputs[file.relative_to(setup).as_posix()] = dict(sha256=sha256_file(file), mtime_ns=file.stat().st_mtime_ns)
+    if not outputs:
+        raise ValueError(f"No compiled .proc/.cm/.aas32 for {name} under {maps}")
+    return outputs
+
+
+def prepare_offline(q4, profile, logs, summary, names):
+    setup = profile / "setup"
+    for name in names:
+        previous = None
+        for attempt in (1, 2):
+            label = f"prepare_{name.replace('/', '_')}_{attempt}_{time.time_ns()}"
+            command = ["+set", "jkx_configured", "1", "+jkxPrepareMap", name]
+            started = time.time_ns()
+            try:
+                log, result = launch(q4, profile, setup / "content", logs, label, command)
+            finally:
+                for child in setup.glob("**/jkx/logs/prepare.log"):
+                    if child.stat().st_mtime_ns >= started and child.is_file() and not child.is_symlink():
+                        shutil.copyfile(child, logs / f"{label}_{child.parents[2].name}.log")
+            if (f"JKX prepared {name}" not in log or "JKX preparation failed" in log
+                    or "JKX worker failed" in log or "JKX setup failed" in log):
+                raise RuntimeError(f"Offline map preparation failed for {name}; see {logs / (label + '.log')}")
+            result["outputs"] = prepared_outputs(setup, name)
+            result["pending"] = sorted(path.name for path in setup.glob("pending-*"))
+            for key, before in summary["workers"]["offline"]["mtime_ns"].items():
+                item = setup / key if key.startswith("installer/") else setup / "content/jkx" / key
+                if item.stat().st_mtime_ns != before:
+                    raise ValueError(f"Preparing {name} changed installed file {key}")
+            summary["workers"][label] = result
+            (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            if previous and (previous["outputs"] != result["outputs"] or previous["pending"] != result["pending"]):
+                raise ValueError(f"Second preparation rebuilt {name} or left another pending generation")
+            previous = result
+            print(name, "pass", attempt, result["seconds"], "seconds", flush=True)
+
+
+def parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare):
     titles = tuple(sorted(bases))
     summary["titles"] = titles
-    with tempfile.TemporaryDirectory(prefix="retail-parent-", dir=scratch) as tmp:
+    directory = nullcontext(retained) if retained else tempfile.TemporaryDirectory(prefix="retail-parent-", dir=scratch)
+    with directory as tmp:
         profile = Path(tmp)
         setup = profile / "setup"
         cache = setup / "content"
         root = cache / "jkx"
-        root.mkdir(parents=True)
-        (root / UNRELATED).write_bytes(NOTES)
+        reuse = (root / "installation.cfg").is_file()
+        if retained:
+            summary["profile"] = str(profile)
+            print("Reusing" if reuse else "Retaining", profile, flush=True)
+        if not reuse:
+            if any(profile.iterdir()):
+                raise ValueError(f"Use an empty or already installed test profile: {profile}")
+            root.mkdir(parents=True)
+            (root / UNRELATED).write_bytes(NOTES)
         installer = setup / "installer"
         receipt = installer / "done-0"
         child_log = installer / "jkx/logs/prepare.log"
         spool = installer / "jkx/install.spool"
-        spool.parent.mkdir(parents=True)
-        spool.write_bytes(b"interrupted export")
-        receipt.write_bytes(b"stale")
         intent = installer / "selection.pending"
         journal = root / "jkx-publish.journal"
+        if reuse:
+            if summary["interrupted"] or intent.exists() or journal.exists():
+                raise ValueError("Interruption checks require a fresh profile")
+            existing = inspect_products(root, titles, install=True, mounted=True)
+            existing["mtime_ns"] = {key: (root / key).stat().st_mtime_ns for key in existing["sha256"]}
+            existing["mtime_ns"]["installer/done-0"] = receipt.stat().st_mtime_ns
+            if any(references):
+                existing["comparison"] = compare_exports(root, existing["packs"], *references)
+            summary["workers"]["parent"] = existing
+        else:
+            spool.parent.mkdir(parents=True)
+            spool.write_bytes(b"interrupted export")
+            receipt.write_bytes(b"stale")
         if summary["interrupted"]:
             intent.write_bytes(b"setup1\n")
             partial = f"assets_{titles[0]}0.pk4"
             (root / f"{partial}.pending").write_bytes(b"interrupted volume")
             record = f'jkxPublish 1 writing\n"{partial}" "-" "-"\n'.encode("ascii")
             journal.write_bytes(record + f'complete "{hashlib.sha256(record).hexdigest()}"\n'.encode("ascii"))
-        for label in ("parent", "offline"):
+        for label in (("offline",) if reuse else ("parent", "offline")):
             # Simulate the source going offline without changing the retail installation.
             sources = ["" if title not in bases else
                        (bases[title] if label == "parent" else profile / f"missing-{title}").as_posix()
@@ -219,12 +297,14 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references):
             command = ["+set", "jkx_configured", "1"]
             if label == "parent" and not summary["interrupted"]:
                 command.extend(("+set", "jkx_setup", "1"))
+            launch_label = f"{label}_{time.time_ns()}" if reuse else label
             try:
-                log, result = launch(q4, profile, cache, logs, label, command)
+                log, result = launch(q4, profile, cache, logs, launch_label, command)
             finally:
                 if child_log.is_file() and not child_log.is_symlink():
                     shutil.copyfile(child_log, logs / f"{label}-prepare.log")
-            if "JKX missing or invalid setup profile" in log or receipt.read_text(encoding="ascii").strip() != titles[-1]:
+            if ("JKX missing or invalid setup profile" in log or "JKX setup failed" in log
+                    or receipt.read_text(encoding="ascii").strip() != titles[-1]):
                 raise RuntimeError(f"Invalid unattended setup or missing installer receipt in {logs}")
             result.update(inspect_products(root, titles, install=True, mounted=True))
             if label == "parent" and any(references):
@@ -252,9 +332,12 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references):
                 raise ValueError(f"Parent installation differs from {baseline} ({key})")
             print("Matched direct worker hashes", key, flush=True)
         print("Retail parent installation and offline reuse passed", flush=True)
+        if prepare:
+            prepare_offline(q4, profile, logs, summary, prepare)
 
 
-def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False, references=(None, None)):
+def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False, references=(None, None),
+        retained=None, prepare=None):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
@@ -262,7 +345,7 @@ def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False
     results = {}
     summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, interrupted=interrupted, workers=results)
     if parent:
-        return parent_startup(q4, bases, scratch, logs, summary, baseline, references)
+        return parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare)
     snapshots = {}
     for first, second in (("jk2", "jk3"), ("jk3", "jk2")):
         # Retain hashes across runs so only one retail installation occupies disk.
@@ -307,18 +390,35 @@ if __name__ == "__main__":
     parser.add_argument("--academy", type=Path, help="Academy GameData/base")
     parser.add_argument("--install", action="store_true", help="Include campaign assets and playable maps")
     parser.add_argument("--parent", action="store_true", help="Install the supplied titles through setup, then restart offline")
+    parser.add_argument("--prepare", nargs="+", choices=[f"{t}/{m}" for t in MAPS for m in MAPS[t]],
+                        help="Prepare each installed map twice offline and check compiled output reuse")
+    parser.add_argument("--profile", type=Path, help=f"Retain or reuse an existing isolated directory below {SCRATCH}")
     parser.add_argument("--baseline", type=Path, help="Compare parent output with a direct --install summary.json")
     parser.add_argument("--interrupted", action="store_true", help="Resume a pending selection without forcing setup")
     parser.add_argument("--outcast-reference", type=Path, help="Combined Outcast outcast-members.json")
     parser.add_argument("--academy-reference", type=Path, help="Independent yavin1.json and yavin1b.json directory")
     args = parser.parse_args()
-    bases = {title: path.resolve(strict=True) for title, path in (("jk2", args.outcast), ("jk3", args.academy)) if path}
+    if args.profile:
+        args.profile = resolved_root(args.profile)
+        if resolved_root(SCRATCH) not in args.profile.parents:
+            parser.error("--profile must be an existing directory strictly below the converter scratch root")
+    bases = {title: path for title, path in (("jk2", args.outcast), ("jk3", args.academy)) if path}
+    if args.profile and (args.profile / "setup/content/jkx/installation.cfg").is_file():
+        installed = {title for title in MAPS if (args.profile / f"setup/content/jkx/assets_{title}3.pk4").is_file()}
+        if bases and bases.keys() != installed:
+            parser.error("Requested titles differ from the installed profile")
+        bases = {title: None for title in installed}
+    else:
+        bases = {title: path.resolve(strict=True) for title, path in bases.items()}
     if not bases or (not args.parent and len(bases) != 2):
         parser.error("Supply both titles, or at least one with --parent")
     refs = (args.outcast_reference, args.academy_reference)
-    if (args.baseline or args.interrupted or any(refs)) and not args.parent:
+    if (args.profile or args.prepare or args.baseline or args.interrupted or any(refs)) and not args.parent:
         parser.error("Startup checks require --parent")
-    if (refs[0] and not args.outcast) or (refs[1] and not args.academy):
+    if args.prepare and any(name.split("/")[0] not in bases for name in args.prepare):
+        parser.error("--prepare requires an installed title for each map")
+    if (refs[0] and "jk2" not in bases) or (refs[1] and "jk3" not in bases):
         parser.error("Supply the corresponding game for each scene reference")
     with staged_catalog() if args.install or args.parent else nullcontext():
-        run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline, args.interrupted, refs)
+        run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline,
+            args.interrupted, refs, args.profile, args.prepare)

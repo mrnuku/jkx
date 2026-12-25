@@ -935,6 +935,28 @@ has a different geometry CRC, and Post still needs its light fitting.
 Keep existing development bakes intact and qualify matching release grids
 against the final export.
 
+Run `tools/tests/jkx_retail_pack.py --parent --q4 <root> --profile <scratch>
+--prepare jk2/pit jk2/pit2 jk3/yavin1 jk3/yavin1b` with a retained combined
+test installation under the converter scratch root. To seed an empty
+directory, supply both retail roots with `--outcast` and `--academy`.
+The fixture points setup at absent sources, checks package timestamps,
+compares worker receipts, manifests and output hashes and timestamps on
+restart, and rejects a loose map copy, a leak file or mismatched geometry
+headers. The staged Release client matched the link output (SHA-256
+`d815e2f21acae086cab305d208df6ff575c291107dac4c21b8ea2948f319e0ed`).
+
+| Offline Vulkan preparation | First process (s) | Repeat (s) | Reachable AAS32 areas |
+|---|---:|---:|---:|
+| Pit | 7.375 | 2.984 | 473 |
+| Pit2 | 6.750 | 2.922 | 473 |
+| Yavin1 | 126.234 | 3.015 | 16,469 |
+| Yavin1b | 275.578 | 3.156 | 54,069 |
+
+Both Yavin geometry CRCs differ from the historical loose files. These
+measurements cover preparation and reuse, without entering gameplay.
+Q7 remains open for Post, fresh loose comparisons, script and declaration
+resolution in gameplay, lighting and rejection of damaged inputs.
+
 #### Automatic installer verification
 
 Maintain two small local records outside the generated archives.
