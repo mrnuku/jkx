@@ -967,6 +967,16 @@ The installed-volume repeat in
 all SHA-256 identities. The direct-worker order fixture now exercises
 repeat installation separately from offline startup.
 
+The Windows `jkx-stage` target formerly published a new converter
+without relinking changed gameplay consumers. It now depends on the
+game DLL, mod manifest and JKX pack as well as the engine dependencies.
+After staging, the installed module and linked `jkx-game_x64.dll`
+matched at `1b2ab439e799`. The two obsolete direct Outcast strings
+were absent. The manifest, JKX pack and all nine loose saber samples
+matched their respective build or archive outputs. The three Windows
+staging checks, 22 packaging checks and six catalog checks passed.
+Live flight, impact and save restoration remain in the gameplay batch.
+
 Remove the remaining flat sound exports in the Outcast campaign and
 packaging helpers by changing the owning consumers to retail paths.
 Static item meshes and their material dependencies still require a

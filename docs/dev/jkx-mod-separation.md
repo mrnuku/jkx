@@ -43,7 +43,7 @@ After a full build, refresh the Windows entry points and install the matching
 manifest with the existing JKX build configuration.
 
 ```powershell
-python tools/build/meson_setup.py compile -C builddir jkx-stage jkx-manifest
+python tools/build/meson_setup.py compile -C builddir jkx-stage
 python tools/build/meson_setup.py install -C builddir --no-rebuild --skip-subprojects
 python tools/jkx/netradiant.py --refresh-profile
 ```
@@ -51,7 +51,10 @@ python tools/jkx/netradiant.py --refresh-profile
 The last command applies only to existing JKX NetRadiant installations.
 New installations already select `jkx.exe`. The `jkx-stage` target links the
 normal engine targets and publishes `jkx.exe`, `jkx-ded.exe` and `jkx.ico`
-under `.install/`. A normal Meson install also publishes these files. The
+under `.install/`. It also builds and stages the game module, `mod.json`
+and `jkx.pk4` under `.install/jkx/`. Compare the installed DLL to the
+linked `builddir/content/jkx/jkx-game_x64.dll` on x64. A normal Meson
+install also publishes these files. The
 upstream executable names stay in `builddir/`. JKX skips the openQ4 updater
 and its release checks because the two products ship independently.
 Engine compatibility identifiers and player paths remain unchanged.
