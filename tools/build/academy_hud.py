@@ -64,7 +64,8 @@ def publish(base, run, profile, runtime, receipt, promote):
     keys = [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *selector]
     for sheet in (targeting, portraits, border, hit, body):
         paths.extend(re.findall(r"^map (textures/\S+)", (scratch / sheet).read_text(), re.M))
-    paths.extend(re.findall(r"^sound/jk3/\w+/\w+\.wav$", (scratch / cues).read_text(), re.M))
+    samples[cues] = {f"sound/jk3/{folder}/{cue}.wav"
+                     for folder in ("weapons/rocket", "vehicles/weapons/common") for cue in ("tick", "lock")}
     paths.extend(re.findall(r"^map (textures/\S+)", (scratch / "materials/jk3/items.mtr").read_text(), re.M))
     for sheet, expected in samples.items():
         declared = re.findall(r"^sound/jk3/\S+\.wav$", (scratch / sheet).read_text(), re.M)

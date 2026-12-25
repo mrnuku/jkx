@@ -31,6 +31,38 @@ def driver(script="convert_kejim_campaign"):
 
 
 class CampaignAssetClosure(unittest.TestCase):
+    def test_classic_art_refresh_protects_existing_media(self):
+        import json
+        import re
+        module = driver("../jkx/stage_mp_icons")
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
+            root = Path(tmp).resolve()
+            installed = root / "installed"
+            game = root / "profile"
+            receipt = root / "hud.json"
+            material = "materials/jk2/classic_icons.mtr"
+            fixed = (ROOT / "content/jkx/materials/classic_hud.mtr").read_text(encoding="utf8")
+            images = set(re.findall(r'map\s+"?(textures/jk2/gfx/[^"\s]+)', fixed))
+            shared = [f"textures/jkx/gfx/hud/{n}.tga" for n in range(16)]
+            for name in [*images, *shared]:
+                path = game / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"retail")
+            (game / material).parent.mkdir(parents=True)
+            (game / material).write_text("".join(f"map {key}\n" for key in shared))
+            existing = installed / shared[0]
+            existing.parent.mkdir(parents=True)
+            existing.write_bytes(b"edited")
+            with self.assertRaises(FileExistsError):
+                module.stage(game, installed, receipt)
+            self.assertFalse(receipt.exists())
+            self.assertEqual(existing.read_bytes(), b"edited")
+            existing.write_bytes(b"retail")
+            module.stage(game, installed, receipt)
+            owned = json.loads(receipt.read_text())
+            self.assertEqual(set(owned), images | set(shared[1:]) | {material})
+            self.assertEqual(existing.read_bytes(), b"retail")
+
     def export_fixture(self, module, calls, check):
         scratch = ROOT / ".tmp"
         scratch.mkdir(exist_ok=True)
