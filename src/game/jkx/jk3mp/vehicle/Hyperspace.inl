@@ -48,7 +48,21 @@ void jkxMount::TouchFlightVolumesJK3MP( ) {
 														  MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *volume = contacts[ i ]->GetEntity( );
-		if ( !volume || !volume->IsType( jkxFlightBoundary::Type ) || !physicsObj.ClipContents( contacts[ i ] ) ) {
+		if ( !volume ) {
+			continue;
+		}
+		// The SDK already touches triggers on vehicles with touchtriggers set.
+		// Other Academy hulls still contact hurt and space brushes without a pilot.
+		if ( !touchTriggers && volume->IsType( idTrigger_Hurt::Type ) && volume->spawnArgs.GetBool( "brush_trigger" ) &&
+			 physicsObj.ClipContents( contacts[ i ] ) ) {
+			trace_t touch = { };
+			volume->ProcessEvent( &EV_Touch, this, &touch );
+			if ( health <= 0 ) {
+				return;
+			}
+			continue;
+		}
+		if ( !volume->IsType( jkxFlightBoundary::Type ) || !physicsObj.ClipContents( contacts[ i ] ) ) {
 			continue;
 		}
 		const bool jump = !idStr::Icmp( volume->spawnArgs.GetString( "source_class" ), "trigger_hyperspace" );

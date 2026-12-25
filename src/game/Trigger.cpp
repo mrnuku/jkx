@@ -10,6 +10,7 @@
 #include "jkx/entity/TriggerPolicy.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/entity/Hazard.h"
+#include "jkx/vehicle/Mount.h"
 #include "jkx/ai/Stormtrooper.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/SiegeItem.h"
@@ -1966,7 +1967,10 @@ void idTrigger_Hurt::Event_Toggle( idEntity *activator ) {
 			if ( !( spawnArgs.GetInt( "spawnflags" ) & 2 ) ) {
 				return;
 			}
-			spawnArgs.SetInt( "hurt_activator", activator && activator->IsType( idPlayer::Type )
+			spawnArgs.SetInt( "hurt_activator", activator && ( activator->IsType( idPlayer::Type ) ||
+															   ( GetGameTitle( ) == jkx::GAME_JK3 &&
+																 ( activator->IsType( jkxNPC::Type ) ||
+																   activator->IsType( jkxMount::Type ) ) ) )
 													? gameLocal.GetSpawnId( activator )
 													: 0 );
 		} else if ( !spawnArgs.GetString( "source_targetname" )[ 0 ] ) {

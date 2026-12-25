@@ -5908,6 +5908,9 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X112MPTest.inl"
 #include "X113SharedTest.inl"
 #include "X113MPTest.inl"
+#include "X121SharedTest.inl"
+#include "X121MPTest.inl"
+#include "X121SPTest.inl"
 
 static_assert( jkx::SaberGlowOffset( 1 ) == 4 && jkx::SaberGlowOffset( 14 ) == -9 );
 static_assert( jkx::SaberGlowStrength( 0, false, 0.1f ) == 25 / 255.0f );

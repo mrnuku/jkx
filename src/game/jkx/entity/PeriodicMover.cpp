@@ -2,6 +2,7 @@
 #include "PeriodicMover.h"
 #include "MoverPolicy.h"
 #include "MoverUse.h"
+#include "../script/Motion.h"
 #include "../jk3mp/BrushDamage.h"
 #include "../mp/Breakable.h"
 #include "../mp/BrushExplosion.h"
@@ -49,6 +50,22 @@ void jkxPeriodicMover::Spawn( ) {
 	} else {
 		Pendulum( );
 	}
+}
+
+float jkxPeriodicMover::RadarRadiusJK3MP( ) const {
+	if ( IsHidden( ) || GetGameTitle( ) != jkx::GAME_JK3 || !( spawnArgs.GetInt( "source_spawnflags" ) & 2 ) ||
+		 idStr::Icmp( spawnArgs.GetString( "source_classname" ), "func_rotating" ) ) {
+		return 0;
+	}
+	const idBounds &bounds = physicsObj.GetBounds( );
+	return ( bounds[ 1 ] - bounds[ 0 ] ).Length( ) * 0.5f;
+}
+
+idVec3 jkxPeriodicMover::RadarOriginJK3MP( int time ) const {
+	if ( !GetBindMaster( ) && physicsObj.GetLinearExtrapolationType( ) == EXTRAPOLATION_DECELSINE ) {
+		return physicsObj.SampleLinearExtrapolation( time );
+	}
+	return physicsObj.GetOrigin( );
 }
 
 void jkxPeriodicMover::LaunchAsteroid( const idVec3 &start, const idVec3 &end, int duration, const idAngles &angles,
@@ -215,16 +232,9 @@ bool jkxPeriodicMover::CrushBlocker( idEntity *obstacle ) {
 void jkxPeriodicMover::Event_TeamBlocked( idEntity *part, idEntity *obstacle ) {
 	// Ordinary periodic movers have no blocked callback. Q3_Lerp2Origin
 	// installs Blocked_Mover on a damaging asteroid after the team rollback.
-	if ( !asteroid || !damage || !obstacle || obstacle == gameLocal.world || gameLocal.isClient ) {
-		return;
+	if ( asteroid ) {
+		jkx::BlockedMover( *this, obstacle, damage );
 	}
-	// Never free a connected client. Native bodies are independent entities
-	// and drop through the non-client path. Items stay available for pickup.
-	if ( !obstacle->IsType( idItem::Type ) && !obstacle->IsType( idActor::Type ) ) {
-		obstacle->PostEventMS( &EV_Remove, 0 );
-		return;
-	}
-	obstacle->Damage( this, this, vec3_origin, "damage_mover_crush", damage, INVALID_JOINT );
 }
 
 void jkxPeriodicMover::Event_PartBlocked( idEntity *obstacle ) {

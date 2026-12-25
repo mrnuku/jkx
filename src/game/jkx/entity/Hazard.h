@@ -9,6 +9,24 @@ constexpr bool HurtSoundMP( bool academy, int flags, int damage ) {
 	return !academy && damage != -1 && !( flags & 4 );
 }
 
+enum class hurtFall_t {
+	Ordinary,
+	Player,
+	NPC,
+	Object
+};
+
+constexpr hurtFall_t HurtFallMP( int damage, bool player, bool academy, bool npc ) {
+	if ( damage != -1 ) {
+		return hurtFall_t::Ordinary;
+	}
+	return player ? hurtFall_t::Player : academy && npc ? hurtFall_t::NPC : hurtFall_t::Object;
+}
+
+// The -1 trigger uses Q3_INFINITE for an NPC client, but only 99999
+// damage for an ordinary destructible without player state.
+constexpr int HURT_NPC_FALL_JK3MP = 16777216;
+
 constexpr int HurtIntervalMP( int flags, int damage ) {
 	// Falling volumes must accept every occupant, even during the same frame.
 	return damage == -1 ? 0 : ( flags & 16 ) ? 1000 : HURT_FRAME;

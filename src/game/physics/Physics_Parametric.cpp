@@ -381,6 +381,12 @@ extrapolation_t idPhysics_Parametric::GetLinearExtrapolationType( void ) const {
 	return current.linearExtrapolation.GetExtrapolationType();
 }
 
+idVec3 idPhysics_Parametric::SampleLinearExtrapolation( int time ) const {
+	// Prediction must not disturb the cached sample used by Evaluate.
+	const idExtrapolate<idVec3> sample = current.linearExtrapolation;
+	return sample.GetCurrentValue( time );
+}
+
 /*
 ================
 idPhysics_Parametric::GetAngularExtrapolationType

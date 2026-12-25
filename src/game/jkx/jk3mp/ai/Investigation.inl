@@ -149,21 +149,12 @@ bool jkxNPC::InvestigateJK3MP( bool active ) {
 			idVec3 goal = event->position;
 			bool   walk = false;
 			if ( pursue ) {
-				// Expand around Raven's waist, then use native feet for movement.
-				// Only expansion failure tries a combat point, never a long drop.
-				const idVec3   offset = -physicsObj.GetGravityNormal( ) * 24.0f;
-				const idBounds bounds = physicsObj.GetBounds( ).Rotate( physicsObj.GetAxis( ) ).Translate( -offset );
-				const int	   mask	  = ( physicsObj.GetClipMask( ) & ~CONTENTS_BODY ) | CONTENTS_AAS_SOLID;
-				if ( jkx::ExpandPointToBBox( *this, goal, bounds, mask ) ) {
-					trace_t floor;
-					gameLocal.TraceBounds( this, floor, goal, goal + physicsObj.GetGravityNormal( ) * 512.0f, bounds,
-										   mask, this );
-					if ( floor.fraction < 1 ) {
-						goal = floor.endpos;
-						spawnArgs.SetVector( "investigateDestination", goal - offset );
-						walk = true;
-					}
-				} else {
+				idVec3						   feet;
+				const jkx::investigationHull_t result = jkx::InvestigationHull( *this, goal, feet );
+				if ( result == jkx::investigationHull_t::Reachable ) {
+					spawnArgs.SetVector( "investigateDestination", feet );
+					walk = true;
+				} else if ( result == jkx::investigationHull_t::Blocked ) {
 					idEntity *point = InvestigationPointJK3MP( goal );
 					if ( point ) {
 						spawnArgs.SetVector( "investigateDestination", point->GetPhysics( )->GetOrigin( ) );

@@ -2,6 +2,8 @@
 
 class jkxPeriodicMover : public idMover_Periodic {
 public:
+	float RadarRadiusJK3MP( ) const;
+	idVec3 RadarOriginJK3MP( int time ) const;
 	CLASS_PROTOTYPE( jkxPeriodicMover );
 	void Spawn( );
 	void LaunchAsteroid( const idVec3 &start, const idVec3 &end, int duration, const idAngles &angles,

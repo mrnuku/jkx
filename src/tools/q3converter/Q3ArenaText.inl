@@ -225,6 +225,18 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 			return false;
 		}
 	}
+	if ( outputNamespace.academy ) {
+		// CG_DrawRadar requests a WAV but assets0 ships the MP3. The alarm
+		// follows the predicted impact direction instead of playing globally.
+		const idStr		 path = "sound/jk3/vehicles/common/impactalarm.wav";
+		assetReference_t sample;
+		if ( !assets.Find( "sound/vehicles/common/impactalarm.mp3", sample ) ||
+			 !ExportResolvedSound( assets, sample, "q3campaign/" + path ) ) {
+			return false;
+		}
+		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+		shaders += "jk3/vehicles/common/impactalarm\n{\nminDistance 80\nmaxDistance 1200\n" + path + "\n}\n";
+	}
 	return WriteAsset( "sound/" + title + "_arena.sndshd", shaders.c_str( ), shaders.Length( ) );
 }
 

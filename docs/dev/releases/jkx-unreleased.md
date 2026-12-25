@@ -2,6 +2,10 @@
 
 ## Campaign movement and multiplayer
 
+- Scripted moving brushes now respect authored crush damage. Reconvert affected maps to import the damage setting.
+- Academy multiplayer now warns mounted players about approaching radar-marked rotors. Enclosed seats protect riders from space exposure, and shielded droids can deflect discarded hilts.
+- Stationary flechette pellets now report their resting pose to other players in both games.
+
 - Moving brushes can carry their secondary meshes in both games. Academy scenery now uses separate campaign and arena visibility distances, and animated props keep time when revealed. Reconvert affected maps to pick up the new model data.
 - Lights from sky effects stay in the sky view. Update the executable, renderer and game module together.
 

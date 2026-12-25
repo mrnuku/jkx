@@ -1462,10 +1462,18 @@ void jkxNPC::ThinkJK3MP( ) {
 		JediWeaponCommandJK3MP( );
 		JediWallRunJK3MP( );
 	}
-	if ( ( down || throwUntilJK3MP > gameLocal.time ) && health > 0 && !IsHidden( ) ) {
+	const bool	 thrown	  = ( down || throwUntilJK3MP > gameLocal.time ) && health > 0 && !IsHidden( );
+	const idVec3 previous = physicsObj.GetOrigin( );
+	if ( thrown ) {
 		ThrowMoveJK3MP( );
 	} else {
 		idAI::Think( );
+	}
+	// G_TouchTriggers also runs on a stationary command. Moving AI
+	// already touches trigger brushes in the SDK movement path.
+	if ( ( thrown || previous == physicsObj.GetOrigin( ) ) && health > 0 && !aifl.dead && !IsHidden( ) &&
+		 !spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
+		TouchTriggers( idTrigger_Hurt::Type );
 	}
 	if ( !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) && !aifl.scripted && !WaitingForOrder( ) ) {
 		TouchWeaponsJK3MP( );

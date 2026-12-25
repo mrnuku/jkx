@@ -89,21 +89,47 @@ void idTrigger_Hurt::HurtTouchMP( idEntity &other ) {
 	if ( !idStr::Icmp( spawnArgs.GetString( "source_class" ), "trigger_space" ) ) {
 		if ( player && academy ) {
 			player->SpaceTouch( *this );
+		} else if ( academy && other.IsType( jkxMount::Type ) ) {
+			jkxMount &mount = static_cast<jkxMount &>( other );
+			for ( int i = 0; i < mount.GetNumPositions( ); ++i ) {
+				idActor *driver = mount.GetPosition( i )->GetDriver( );
+				if ( driver && driver->IsType( jkxMultiplayerPlayer::Type ) ) {
+					jkxMultiplayerPlayer &rider = *static_cast<jkxMultiplayerPlayer *>( driver );
+					if ( rider.CurrentMountJK3MP( ) == &mount ) {
+						rider.SpaceTouch( *this );
+					}
+				}
+			}
 		}
 		return;
 	}
 	if ( gameLocal.time < nextTime || !other.CanTakeDamage( ) ) {
 		return;
 	}
-	if ( player && academy &&
-		 !jkx::HurtSiegePlayer( jkx::SiegeJK3MP( ), spawnArgs.GetString( "source_team" )[ 0 ] != 0,
-								spawnArgs.GetInt( "source_team" ), player->team == TEAM_MARINE ? 1 : 2 ) ) {
+	const bool vehicle = academy && other.IsType( jkxMount::Type );
+	const bool npc	   = academy && ( vehicle || other.IsType( jkxNPC::Type ) );
+	if ( npc && other.health <= 0 ) {
 		return;
+	}
+	if ( academy && ( player || vehicle ) ) {
+		// Siege tests the authored vehicle owner, independent of the pilot.
+		const int side = vehicle ? other.spawnArgs.GetInt( "teamowner" ) : player->team == TEAM_MARINE ? 1 : 2;
+		if ( !jkx::HurtSiegePlayer( jkx::SiegeJK3MP( ), spawnArgs.GetString( "source_team" )[ 0 ] != 0,
+									spawnArgs.GetInt( "source_team" ), side ) ) {
+			return;
+		}
 	}
 	const int flags	 = spawnArgs.GetInt( "spawnflags" );
 	const int damage = spawnArgs.GetInt( "dmg" );
-	if ( damage == -1 && player ) {
+	const jkx::hurtFall_t fall	 = jkx::HurtFallMP( damage, player != NULL, academy, npc );
+	if ( fall == jkx::hurtFall_t::Player ) {
 		player->StartFallingToDeath( );
+		return;
+	}
+	if ( fall == jkx::hurtFall_t::NPC ) {
+		// No fade or shared cooldown. NPCs, including occupied vehicles,
+		// take self-inflicted MOD_FALLING immediately via their own death code.
+		other.Damage( &other, &other, idVec3( 0, 1, 0 ), "damage_fall", jkx::HURT_NPC_FALL_JK3MP, INVALID_JOINT );
 		return;
 	}
 	nextTime = gameLocal.time + jkx::HurtIntervalMP( flags, damage );
@@ -116,7 +142,7 @@ void idTrigger_Hurt::HurtTouchMP( idEntity &other ) {
 	owner.SetSpawnId( spawnArgs.GetInt( "hurt_activator" ) );
 	idEntity *attacker = owner.GetEntity( ) ? owner.GetEntity( ) : this;
 	// Both MP games OR DAMAGE_NO_PROTECTION back in even with flag 8 clear.
-	const int actualDmg = damage == -1 ? 99999 : damage ? damage : 5;
+	const int actualDmg = fall == jkx::hurtFall_t::Object ? 99999 : damage ? damage : 5;
 	other.Damage( attacker, attacker, vec3_origin, spawnArgs.GetString( "def_damage_unprotected" ), float( actualDmg ),
 				  INVALID_JOINT );
 }

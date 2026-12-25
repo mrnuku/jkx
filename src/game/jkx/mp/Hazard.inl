@@ -227,8 +227,32 @@ static bool InSpaceJK3MP( idPlayer &actor, idEntity &volume ) {
 	return volume.GetPhysics( )->GetAbsBounds( ).ContainsPoint( point );
 }
 
+static bool EnclosedRiderJK3MP( const jkxMultiplayerPlayer &player ) {
+	const jkxMount *mount = player.CurrentMountJK3MP( );
+	return mount && mount->spawnArgs.GetBool( "veh_hideRider" ) &&
+		   ( mount->OwnsSeatMP( player ) || mount->ReplicaSeatMP( player ) > 0 );
+}
+
+void jkxMultiplayerPlayer::ClearSpace( ) {
+	if ( gameLocal.isServer && spaceLife ) {
+		spaceVolume		 = NULL;
+		spaceLife		 = 0;
+		spaceSuffocation = 0;
+		SendHazard( HAZARD_SPACE );
+	}
+}
+
 void jkxMultiplayerPlayer::SpaceTouch( idEntity &volume ) {
-	if ( !gameLocal.isServer || spectating || GetGameTitle( ) != jkx::GAME_JK3 || !InSpaceJK3MP( *this, volume ) ) {
+	if ( !gameLocal.isServer || spectating || GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+	// space_touch clears the old exposure even when the cabin puts
+	// the rider's origin outside the volume touching the hull.
+	if ( EnclosedRiderJK3MP( *this ) ) {
+		ClearSpace( );
+		return;
+	}
+	if ( !InSpaceJK3MP( *this, volume ) ) {
 		return;
 	}
 	if ( !spaceVolume.GetEntity( ) ) {
@@ -246,12 +270,8 @@ void jkxMultiplayerPlayer::UpdateSpace( idPhysics_Player &physics ) {
 	if ( spaceLife != predicted.life || !spaceLife ) {
 		return;
 	}
-	if ( !volume || !InSpaceJK3MP( *this, *volume ) ) {
-		if ( gameLocal.isServer ) {
-			spaceVolume = NULL;
-			spaceLife	= 0;
-			SendHazard( HAZARD_SPACE );
-		}
+	if ( !volume || EnclosedRiderJK3MP( *this ) || !InSpaceJK3MP( *this, *volume ) ) {
+		ClearSpace( );
 		return;
 	}
 	if ( gameLocal.isServer && jkx::SuffocateJK3MP( gameLocal.time, spaceSuffocation ) ) {

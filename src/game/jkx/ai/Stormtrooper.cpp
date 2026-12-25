@@ -352,19 +352,10 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 // NPC_ST_InvestigateEvent first tries the alert position itself. Both games
 // expand the hull from the waist. The SDK actor origin is at its feet.
 bool jkxStormtrooper::InvestigationDestination( const idVec3 &position, idVec3 &goal ) {
-	const int		   mask	  = ( physicsObj.GetClipMask( ) & ~CONTENTS_BODY ) | CONTENTS_AAS_SOLID;
-	const idMat3	  &axis	  = physicsObj.GetAxis( );
-	const idVec3	   offset = -physicsObj.GetGravityNormal( ) * 24.0f;
-	const idBounds	   bounds = physicsObj.GetBounds( ).Rotate( axis ).Translate( -offset );
-	idVec3			   center = position;
-	if ( jkx::ExpandPointToBBox( *this, center, bounds, mask ) ) {
-		// Once the box fits, an alert more than 512 units above a floor
-		// is too high to investigate. Only expansion failure tries cover.
-		trace_t floor;
-		gameLocal.TraceBounds( this, floor, center, center + physicsObj.GetGravityNormal( ) * 512.0f, bounds, mask,
-							   this );
-		goal = floor.endpos - offset;
-		return floor.fraction < 1.0f;
+	idVec3						   center = position;
+	const jkx::investigationHull_t result = jkx::InvestigationHull( *this, center, goal );
+	if ( result != jkx::investigationHull_t::Blocked ) {
+		return result == jkx::investigationHull_t::Reachable;
 	}
 
 	// NPC_CollectCombatPoints skips marked INVESTIGATE and SQUAD points

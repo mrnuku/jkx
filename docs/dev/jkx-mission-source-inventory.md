@@ -3238,3 +3238,11 @@ mission.fire-policy JK2SP + JK3SP. NPC_ExecuteBState:1890/2274 strips attack on 
 mission.attack-callback JK2SP + JK3SP + JK3MP. NPC.cpp:1132/1262 and NPC.c:842 require BUTTON_ATTACK, invoke before ClientThink, and strip repeat from last_ucmd. Existing CheckAttackScript + ActivateBehaviorSlot resolve SP orders and authoritative JK3MP orders/functions. Fixed JK2 GalakMech::Fight WeaponThink bypass (AI_GalakMech.cpp:1117), JK3SP Boba_FireDecide:614/627/663 replaces primary. jkxStormtrooper::SelectBobaAlternateJK3 now runs before PerformAction tests callbacks. BobaAlternateCommandJK3 suppresses alternate-only rocket, disruptor and E11, Event_CombatE11Shot skips Boba alternate followups. Other SP SCF_ALT_FIRE retains primary. Direct timed beasts, SaberDroid, Mark and sentry attacks are not button producers. JK3MP InfantryBehaviorJK3MP, OrderFireJK3MP, BobaFett.inl, NPC.inl and JediFollow.inl already call server CheckAttackScript (including the persistent search path). Verify one callback per accepted primary, none on guided Boba, pellets, animation events, or MP clients, and attackscript SET_WEAPON substitution during action.
 
 The two script fire policies and attack callbacks retain native animation and server execution. Check the Galak Mech primary, alternate Boba input and scripted interruption separately. Mounted grants remain partial under the vehicle and emplacement owners. Verify acquisition, muzzle ownership and exit restoration before treating those slots as portable weapons. See [NPC fire](jkx-npc-source-inventory.md#x8-aim-equip-and-fire).
+
+## X12 trajectories and triggers
+
+Blocked_Mover, Q3_Lerp2Pos and moveAndRotateCallback use the existing Q4 parametric mover. Campaign blockers retain keys and active script owners. Academy MP protects pickups. JK2MP has no script producer here.
+
+- `mission.mover-interpolation` Campaign and Academy arena translation use authored blockage damage once. Settle combined facing before navigation and leave rotation-only movement silent. Native binary endpoint events retain target ownership. Standalone start and end wrappers have no active script producers. Check keys, pickups, occupied brushes and simultaneous deadlines.
+
+Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.

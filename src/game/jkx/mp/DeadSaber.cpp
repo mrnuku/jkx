@@ -13,7 +13,7 @@ END_CLASS
 bool jkx::deadSaberMotion_t::Redirect( idEntity &other, const idVec3 &normal ) {
 	// MakeDeadSaber assigns WP_SABER but leaves methodOfDeath unset.
 	// It cannot bypass the heavy-only mover check as a MOD_SABER hit.
-	if ( !outcast && MissileBarrierJK3MP( other ) ) {
+	if ( !outcast && ( MissileBarrierJK3MP( other ) || MarkShieldJK3MP( other ) ) ) {
 		delta = DeflectMissileJK3MP( other, normal ) * delta.Length( );
 		return true;
 	}
