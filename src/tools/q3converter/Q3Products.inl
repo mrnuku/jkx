@@ -108,6 +108,11 @@ static bool RenderMedia( assetSet_t &assets, const conversionJob_t &job, idFile_
 }
 
 static idStr ProductOSPath( const idStr &name ) {
+	if ( !ConversionContext( ).productDirectory.IsEmpty( ) ) {
+		idStr path = ConversionContext( ).productDirectory;
+		path.AppendPath( name );
+		return path;
+	}
 	return fileSystem->RelativePathToOSPath( idStr( "products/" ) + name, "fs_savepath" );
 }
 
@@ -225,6 +230,9 @@ struct mediaProgress_t {
 		bytes += size;
 		const unsigned now = Sys_Milliseconds( );
 		if ( done == total || now - previous >= 1000 ) {
+#ifdef JKX_SETUP
+			jkxSetup::InstallProgress( done, total, path, bytes );
+#endif
 			common->Printf( "jkxQ3Convert: media %d/%d, %llu bytes written, %u ms, %s\n", done, total,
 							static_cast<unsigned long long>( bytes ), now - started, path );
 			previous = now;

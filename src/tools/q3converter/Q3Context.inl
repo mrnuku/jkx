@@ -35,6 +35,7 @@ struct conversionContext_t {
 	bool				 recipeAcademy = false;
 	idStrList		   mods;
 	idStr			   sourceRoot;
+	idStr				 productDirectory;
 
 	conversionContext_t( )										  = default;
 	conversionContext_t( const conversionContext_t & )			  = delete;

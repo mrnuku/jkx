@@ -45,11 +45,12 @@ def check_install_paths(owners, titles):
                     raise ValueError(f"Expected {path} in {pack}, found {owners.get(path)}")
 
 
-def inspect_products(root, titles, install=False):
+def inspect_products(root, titles, install=False, *, mounted=False):
     if (root / UNRELATED).read_bytes() != NOTES:
         raise ValueError(f"Unrelated file modified in {root}")
     files = {path.relative_to(root).as_posix(): path for path in root.rglob("*")
-             if path.is_file() and path != root / "jkx-publish.lock"}
+             if path.is_file() and path != root / "jkx-publish.lock"
+             and not (mounted and path.relative_to(root).parts[0] in {"_oq4", "generated", "cache"})}
     packs = sorted(name for name in files if name.endswith(".pk4"))
     if not titles:
         if files.keys() != {UNRELATED}:
@@ -99,44 +100,102 @@ def inspect_products(root, titles, install=False):
     return dict(sha256=digests, packs=details)
 
 
-def worker(q4, base, profile, logs, label, title, titles, install=False):
-    mode = "remove" if base is None else "pack-install" if install else "pack"
-    command = ["+set", "jkx_worker", "1", "+jkxQ3Convert", "--title", title, mode]
-    if base is not None:
-        command.append(str(base))
+def launch(q4, profile, cache, logs, label, command):
     engine = profile / f"jkx/logs/{label}.log"
     print(label, flush=True)
     start = time.monotonic()
     try:
-        text = native_run(CLIENT, RUNTIME, q4, profile, profile / "cache", label, command, 1200, render_api="vulkan")
+        text = native_run(CLIENT, RUNTIME, q4, profile, cache, label, command, 1200, render_api="vulkan")
     finally:
         elapsed = time.monotonic() - start
         for path in (engine, profile / f"{label}-process.log"):
             if path.is_file() and not path.is_symlink():
                 shutil.copyfile(path, logs / path.name)
-    log = engine.read_text(encoding="utf-8", errors="replace")
-    if (re.search(r"extra commands were ignored|(?:FATAL )?ERROR:", text, re.I)
-            or f"jkxQ3Convert: {mode} failed for {title}" in log):
+    if re.search(r"extra commands were ignored|(?:FATAL )?ERROR:", text, re.I):
         raise RuntimeError(f"Check worker diagnostics in {logs / engine.name}")
+    return engine.read_text(encoding="utf-8", errors="replace"), dict(
+        seconds=round(elapsed, 3), command=command, module=sha256_file(selected_game_module(text, RUNTIME)))
+
+
+def worker(q4, base, profile, logs, label, title, titles, install=False):
+    mode = "remove" if base is None else "pack-install" if install else "pack"
+    command = ["+set", "jkx_worker", "1", "+jkxQ3Convert", "--title", title, mode]
+    if base is not None:
+        command.append(str(base))
+    log, result = launch(q4, profile, profile / "cache", logs, label, command)
+    if f"jkxQ3Convert: {mode} failed for {title}" in log:
+        raise RuntimeError(f"Check worker diagnostics in {logs / (label + '.log')}")
     if any((profile / "jkx").rglob("*.pending")):
         raise RuntimeError(f"{label} left pending files")
     if install:
         loose = [key for key, _ in scene_files(profile / "jkx")]
         if loose:
             raise RuntimeError(f"{label} left loose files: {loose[:5]}")
-    result = inspect_products(profile / "jkx/products", titles, install)
-    result.update(seconds=round(elapsed, 3), command=command, module=sha256_file(selected_game_module(text, RUNTIME)))
+    result.update(inspect_products(profile / "jkx/products", titles, install))
     print(label, result["seconds"], "seconds", result["packs"], flush=True)
     return result
 
 
-def run(q4, bases, install=False):
+def parent_startup(q4, outcast, scratch, logs, summary):
+    with tempfile.TemporaryDirectory(prefix="retail-parent-", dir=scratch) as tmp:
+        profile = Path(tmp)
+        setup = profile / "setup"
+        cache = setup / "content"
+        root = cache / "jkx"
+        root.mkdir(parents=True)
+        (root / UNRELATED).write_bytes(NOTES)
+        installer = setup / "installer"
+        receipt = installer / "done-0"
+        child_log = installer / "jkx/logs/prepare.log"
+        spool = installer / "jkx/install.spool"
+        spool.parent.mkdir(parents=True)
+        spool.write_bytes(b"interrupted export")
+        receipt.write_bytes(b"stale")
+        for label, source in (("parent", outcast), ("offline", profile / "missing-base")):
+            # Simulate the source going offline without changing the retail installation.
+            fields = (q4.as_posix(), source.as_posix(), "", "auto", "background", "gameplay")
+            if any(re.search(r'["\r\n]', value) for value in fields):
+                raise ValueError("Invalid path in setup profile")
+            config = "setup1\n" + "".join(f'"{value}"\n' for value in fields)
+            (setup / "setup.cfg").write_text(config, encoding="utf-8", newline="\n")
+            command = ["+set", "jkx_configured", "1"]
+            if label == "parent":
+                command.extend(("+set", "jkx_setup", "1"))
+            try:
+                log, result = launch(q4, profile, cache, logs, label, command)
+            finally:
+                if child_log.is_file() and not child_log.is_symlink():
+                    shutil.copyfile(child_log, logs / f"{label}-prepare.log")
+            if "JKX missing or invalid setup profile" in log or receipt.read_text(encoding="ascii").strip() != "jk2":
+                raise RuntimeError(f"Invalid unattended setup or missing installer receipt in {logs}")
+            result.update(inspect_products(root, ("jk2",), install=True, mounted=True))
+            if spool.exists() or (installer / "source").exists() or not (installer / "progress").stat().st_size:
+                raise RuntimeError("Installer scratch cleanup or progress reporting failed")
+            for pack, info in result["packs"].items():
+                if f"{pack} ({info['members']} files)" not in log:
+                    raise ValueError(f"{label} did not mount {pack}")
+            times = {key: (root / key).stat().st_mtime_ns for key in result["sha256"]}
+            times["installer/done-0"] = receipt.stat().st_mtime_ns
+            result["mtime_ns"] = times
+            summary["workers"][label] = result
+            (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            print(label, result["seconds"], "seconds", result["packs"], flush=True)
+        first = summary["workers"]["parent"]
+        second = summary["workers"]["offline"]
+        if first["sha256"] != second["sha256"] or first["mtime_ns"] != second["mtime_ns"]:
+            raise ValueError("Offline startup relaunched the installer or changed installed files")
+        print("Retail parent installation and offline reuse passed", flush=True)
+
+
+def run(q4, bases, install=False, parent=False):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
     print(logs, flush=True)
     results = {}
-    summary = dict(client=sha256_file(CLIENT), install=install, workers=results)
+    summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, workers=results)
+    if parent:
+        return parent_startup(q4, bases["jk2"], scratch, logs, summary)
     snapshots = {}
     for first, second in (("jk2", "jk3"), ("jk3", "jk2")):
         # Retain hashes across runs so only one retail installation occupies disk.
@@ -178,9 +237,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--outcast", type=Path, required=True, help="Outcast GameData/base")
-    parser.add_argument("--academy", type=Path, required=True, help="Academy GameData/base")
+    parser.add_argument("--academy", type=Path, help="Academy GameData/base")
     parser.add_argument("--install", action="store_true", help="Include campaign assets and playable maps")
+    parser.add_argument("--parent", action="store_true", help="Run Outcast setup through the parent, then restart offline")
     args = parser.parse_args()
-    bases = {"jk2": args.outcast.resolve(strict=True), "jk3": args.academy.resolve(strict=True)}
-    with staged_catalog() if args.install else nullcontext():
-        run(args.q4.resolve(strict=True), bases, args.install)
+    bases = {"jk2": args.outcast.resolve(strict=True)}
+    if not args.parent:
+        if not args.academy:
+            parser.error("--academy is required unless using --parent")
+        bases["jk3"] = args.academy.resolve(strict=True)
+    with staged_catalog() if args.install or args.parent else nullcontext():
+        run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent)

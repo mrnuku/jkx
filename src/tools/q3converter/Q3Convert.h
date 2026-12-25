@@ -12,6 +12,9 @@ public:
 };
 
 bool RunJobs( const char *path, const char *retail, campaignOutput_t *output );
+#ifdef JKX_SETUP
+bool InstallTitle( const char *title, const char *base, const char *destination );
+#endif
 void Convert_f( const idCmdArgs &args );
 }
 #endif

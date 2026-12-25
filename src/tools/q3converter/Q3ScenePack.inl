@@ -124,6 +124,9 @@ static bool StageOutputs( publication_t &transaction, productIndex_t &index, sce
 		FingerprintText( stream, member.digest );
 		total += member.size;
 		if ( ( i + 1 ) % 256 == 0 || i + 1 == paths.Num( ) ) {
+#ifdef JKX_SETUP
+			jkxSetup::InstallProgress( i + 1, paths.Num( ), leaf, total );
+#endif
 			common->Printf( "jkxQ3Convert: %s %d/%d, %llu bytes, %u ms\n", leaf.c_str( ), i + 1, paths.Num( ),
 							static_cast<unsigned long long>( total ), unsigned( Sys_Milliseconds( ) ) - started );
 		}
@@ -284,8 +287,19 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 	sceneStore_t		 store;
 	assetSet_t			 assets;
 	conversionContext_t &context = ConversionContext( );
-	const idStr			 scratch =
-		ProductOSPath( va( "jkx-scene-%llu.spool", static_cast<unsigned long long>( Sys_GetClockTicks( ) ) ) );
+	idStr				 scratch;
+	if ( context.productDirectory.IsEmpty( ) ) {
+		scratch =
+			ProductOSPath( va( "jkx-scene-%llu.spool", static_cast<unsigned long long>( Sys_GetClockTicks( ) ) ) );
+	} else {
+		// The publication lease excludes other workers. Reclaim only the
+		// installer's private scratch file after a cancelled or crashed run.
+		scratch = fileSystem->RelativePathToOSPath( "install.spool", "fs_savepath" );
+		if ( openq4::DurableStatusExact( scratch ) == openq4::DurableReadResult::Present &&
+			 !openq4::DurableRemoveExact( scratch ) ) {
+			return false;
+		}
+	}
 	idStrList archives;
 	if ( context.recipe || !index.Load( ) || !RetailArchives( base, context.output.academy, archives, true ) ||
 		 !OpenSources( base, assets ) || !store.Begin( scratch ) ) {

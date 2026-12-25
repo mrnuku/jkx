@@ -8,6 +8,9 @@ namespace jkxSetup {
 #if defined( JKX_SETUP ) && defined( USE_SDL3 ) && !defined( ID_DEDICATED )
 bool Prepare( const char *name );
 void RegisterCommands( );
+struct Settings;
+bool InstallSelection( const Settings &settings, const Settings &previous, bool &cancelled );
+void InstallProgress( int step, int total, const char *item, uint64_t bytes );
 bool Promote( q3converter::campaignOutput_t *output );
 bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutput_t &output );
 bool ExportCampaign( const char *title, const char *base, q3converter::campaignOutput_t &output );
