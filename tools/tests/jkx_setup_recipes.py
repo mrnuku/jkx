@@ -517,6 +517,14 @@ def combined_outcast(base, q4, logs, pit, benchmark):
                 raise ValueError("Kejim rack does not bind the player pickup")
         check_pit_variant(root, logs, q4)
         with ZipFile(root / "assets_jk23.pk4") as archive:
+            # This cue expands beyond the hall importer's 256 KiB source cap.
+            # Both exporters must agree on one decoded file in the loose campaign.
+            impact = "sound/jk2/weapons/rocket/hit_wall.wav"
+            if archive.getinfo(impact).file_size <= 256 * 1024:
+                raise ValueError("Kejim no longer exercises large decoded sample reuse")
+            for bank in ("sound/player_rocket.sndshd", "sound/post_hall_explosions.sndshd"):
+                if impact.encode() not in archive.read(bank):
+                    raise ValueError(f"{bank} does not share the rocket wall impact")
             check_outcast_voices(archive, members)
             check_motion_audio(archive, members, "jk2")
             cues = archive.read("sound/gonk.sndshd").splitlines()

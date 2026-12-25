@@ -10139,13 +10139,17 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 	if ( compareExisting ) {
 		// A loose export may share a sample with another map. Never claim
 		// another export's file for rollback, or accept a different override.
-		idFile_Memory audio;
-		const bool	  mp3 = idStr::CheckExtension( reference.name, ".mp3" );
-		if ( !( mp3 ? WriteDecodedMp3( bytes, audio, inputLimit ) : WriteRetailWave( bytes, audio, inputLimit ) ) ) {
+		// inputLimit bounds the archive member. The previously published PCM
+		// can be larger and already accounts for its own output budget.
+		idFileLocal existing( fileSystem->OpenFileRead( output ) );
+		if ( !static_cast<idFile *>( existing ) || existing->Length( ) <= 0 ) {
 			return false;
 		}
-		idFileLocal existing( fileSystem->OpenFileRead( output ) );
-		if ( !static_cast<idFile *>( existing ) || existing->Length( ) != audio.Length( ) ) {
+		const uint64_t limit = uint64_t( existing->Length( ) );
+		idFile_Memory  audio;
+		const bool	   mp3 = idStr::CheckExtension( reference.name, ".mp3" );
+		if ( !( mp3 ? WriteDecodedMp3( bytes, audio, limit ) : WriteRetailWave( bytes, audio, limit ) ) ||
+			 existing->Length( ) != audio.Length( ) ) {
 			return false;
 		}
 		byte buffer[ 8192 ];
