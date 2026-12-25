@@ -14,6 +14,7 @@
 #include "../jk3sp/ai/Infantry.h"
 #include "../jk3sp/ai/Specialist.h"
 #include "../sp/ai/Marksman.h"
+#include "Investigation.inl"
 
 static const idEventDef AI_BobaRespawn( "<bobaRespawn>" );
 CLASS_DECLARATION( jkxNPC, jkxStormtrooper )
@@ -772,22 +773,8 @@ void jkxStormtrooper::Investigate( ) {
 	TurnToward( InvestigationLook( ) );
 }
 
-// ST_LookAround first faces the actual disturbance, then scans at
-// head height. Turning only the body loses the initial vertical gaze.
 idVec3 jkxStormtrooper::InvestigationLook( ) {
-	const int	 start	  = spawnArgs.GetInt( "pauseTime" );
-	const int	 duration = Max( 1, spawnArgs.GetInt( "investigateUntil" ) - start );
-	const int	 quarter  = jkx::InvestigationQuarter( gameLocal.time - start, duration );
-	const idVec3 goal	  = spawnArgs.GetVector( "investigateGoal" );
-	if ( !quarter ) {
-		return goal;
-	}
-	const idVec3 origin = jkx::OutcastActorOrigin( *this );
-	idAngles	 facing = ( goal - origin ).ToAngles( );
-	facing.yaw += jkx::InvestigationYaw( quarter );
-	idVec3 point = origin + facing.ToForward( ) * 64.0f;
-	point.z		 = jk2::ActorHeadSpot( *this ).z;
-	return point;
+	return jkx::InvestigationLook( *this );
 }
 
 // ST_Commander defaults to asynchronous group AI. One member receives a

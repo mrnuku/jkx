@@ -8,7 +8,7 @@ enum class sleepAction_t {
 	WAIT
 };
 
-inline sleepAction_t SleepShuffle( int now, int shuffleUntil, int sleepUntil ) {
+constexpr sleepAction_t SleepShuffle( int now, int shuffleUntil, int sleepUntil ) {
 	if ( shuffleUntil < now ) {
 		return sleepAction_t::STIR;
 	}

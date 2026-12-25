@@ -51,6 +51,7 @@
 #include "jkx/mp/ArenaStart.inl"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/ai/Squad.h"
+#include "jkx/jk3mp/ai/Group.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "awakening/MissionScripts.h"
 #include "awakening/ContentRepairs.h"
@@ -4397,6 +4398,7 @@ void idGameLocal::MapShutdown( void ) {
 	jkx::ClearAlertEvents( );
 	jkx::ClearArenaWaypoints( );
 	jk2::ClearSquads( );
+	jkx::ClearSquadsJK3MP( );
 	if ( ( gamestate == GAMESTATE_NOMAP || gamestate == GAMESTATE_UNINITIALIZED ) &&
 		mapFileName.IsEmpty() && gameRenderWorld == NULL ) {
 		return;
@@ -6346,6 +6348,13 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 
 		// let entities think
 		jkx::UpdateAlerts( competitiveGameplayFrozen );
+		if ( isServer && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			if ( competitiveGameplayFrozen ) {
+				jkx::ShiftSquadsJK3MP( msec );
+			} else {
+				jkx::RefreshSquadsJK3MP( );
+			}
+		}
 		if ( competitiveGameplayFrozen ) {
 			if ( !isClient ) {
 				jkxDisruptorSmoke::PauseMP( msec );

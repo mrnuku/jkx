@@ -112,6 +112,12 @@ bool jkxNPC::RunBehaviorJK3MP( bool waiting ) {
 		}
 		return true;
 	}
+	if ( spawnArgs.GetBool( "fleeUnarmed" ) && UpdateRetreatJK3MP( ) ) {
+		return true;
+	}
+	if ( !idStr::Icmp( behavior, "bs_sleep" ) && SleepJK3MP( ) ) {
+		return true;
+	}
 	if ( !wampa && waiting && !spawnArgs.FindKey( "searchHome" ) ) {
 		return true;
 	}

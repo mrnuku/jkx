@@ -4,7 +4,7 @@
 
 namespace jkx {
 
-static npcTeamMP_t ArenaNPCSide( const idEntity &actor, bool opponent = false, bool retaining = false ) {
+npcTeamMP_t ArenaNPCSide( const idEntity &actor, bool opponent, bool retaining ) {
 	if ( actor.IsType( idPlayer::Type ) ) {
 		return PlayerTeamJK3MP( gameLocal.IsTeamGame( ), static_cast<const idPlayer &>( actor ).team == TEAM_MARINE,
 								retaining );

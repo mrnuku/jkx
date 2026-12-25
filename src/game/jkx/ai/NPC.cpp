@@ -87,6 +87,8 @@
 #include "../weapon/SaberOffense.h"
 #include "Waypoints.h"
 #include "Squad.h"
+#include "../jk3mp/ai/Group.h"
+#include "../sp/ai/CombatPoint.inl"
 #include "Victory.h"
 #include "SquadTactics.h"
 #include "../OutcastRandom.h"
@@ -627,6 +629,10 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 			if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
 				BobaFlyStopJK3MP( );
 			}
+			if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+				ReleaseCombatPoint( );
+				jkx::SquadMemberKilledJK3MP( *this );
+			}
 			jkx::DeathAlert( *this, attacker );
 		} else {
 			jk2::SquadMemberKilled( *this );
@@ -743,6 +749,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 
 #include "EnemySearch.h"
 #include "../jk3mp/ai/Perception.inl"
+#include "../jk3mp/ai/Group.inl"
 #include "Steering.inl"
 #include "../jk3mp/ai/Gait.h"
 #include "../jk3mp/ai/Steering.inl"
@@ -751,6 +758,9 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Behavior.inl"
 #include "../jk3mp/ai/NPC.inl"
 #include "../jk3mp/ai/Throw.inl"
+#include "../jk3mp/ai/Investigation.inl"
+#include "../jk3mp/ai/Squad.inl"
+#include "../jk3mp/ai/Retreat.inl"
 #include "../jk3mp/ai/Infantry.inl"
 #include "Replica.inl"
 #include "../weapon/SaberNPC.h"
@@ -2693,7 +2703,7 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		UpdateAdvanceFight( );
 	} else if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
-	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
+	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
 				gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
 		const bool saber  = jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER;
 		const bool senior = IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->Rank( ) > jk2::RANK_LT_JG;
@@ -3282,7 +3292,8 @@ static idVec3 WatchHeadPoint( jkxNPC &observer, idEntity &target ) {
 }
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
-	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && JediWatchPointJK3MP( point ) ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 ( JediWatchPointJK3MP( point ) || InvestigationLookJK3MP( point ) ) ) {
 		return true;
 	}
 	idVec3 direction;

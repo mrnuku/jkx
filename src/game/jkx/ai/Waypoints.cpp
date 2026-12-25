@@ -304,16 +304,16 @@ bool WaypointPosition( int index, idVec3 &feet ) {
 
 // NPC_BSFlee considers outgoing edges in their authored order. The first
 // direction passing its own random threshold wins, even if a later edge is better.
-int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
-	if ( !Valid( index ) ) {
+static int FleeEdge( const jkx::waypointGraph_t &network, int index, const idVec3 &feet, const idVec3 &danger ) {
+	if ( index < 0 || index >= network.nodes.Num( ) ) {
 		return -1;
 	}
 	idVec3 dangerDir = danger - feet;
 	dangerDir.Normalize( );
-	const jkx::waypoint_t &node = graph.nodes[ index ];
+	const jkx::waypoint_t &node = network.nodes[ index ];
 	for ( int i = 0; i < node.count; ++i ) {
-		const int next	 = graph.edges[ node.first + i ];
-		idVec3	  runDir = graph.nodes[ next ].feet - feet;
+		const int next	 = network.edges[ node.first + i ];
+		idVec3	  runDir = network.nodes[ next ].feet - feet;
 		runDir.Normalize( );
 		const float threshold = RandomInteger( gameLocal.random, 32768 ) * ( 0.5f / 32768.0f );
 		if ( runDir * dangerDir <= threshold ) {
@@ -325,6 +325,10 @@ int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
 
 // Outcast CNavigator::GetPathCost examines edges in authored order, including
 // returning immediately when an edge has no rank in the destination's row.
+int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
+	return FleeEdge( graph, index, feet, danger );
+}
+
 static int RankedPathCost( const jkx::waypointGraph_t &graph, int start, int end ) {
 	if ( !graph.nodes[ start ].count ) {
 		return InfiniteWaypointCost;
@@ -528,6 +532,20 @@ bool SearchPositionJK3MP( const idAI &actor, int index, idVec3 &feet ) {
 	}
 	feet = graph->nodes[ index ].feet;
 	return true;
+}
+
+int FleeNeighborJK3MP( const idAI &actor, const idVec3 &danger ) {
+	const waypointGraph_t *network = ArenaGraph( actor );
+	return network ? jk2::FleeEdge( *network, SearchNodeJK3MP( actor ), actor.GetPhysics( )->GetOrigin( ), danger )
+				   : -1;
+}
+
+int CombatRouteCostJK3MP( const idAI &actor, int start, int end ) {
+	const waypointGraph_t *network = ArenaGraph( actor );
+	if ( !network || start < 0 || end < 0 || start >= network->nodes.Num( ) || end >= network->nodes.Num( ) ) {
+		return jk2::InfiniteWaypointCost;
+	}
+	return start == end ? 0 : jk2::RankedPathCost( *network, start, end );
 }
 
 int SearchNeighborJK3MP( const idAI &actor, int index ) {

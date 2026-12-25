@@ -101,6 +101,10 @@ public:
 	}
 
 	bool JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, float distance, bool missile );
+	bool SharesPVS( idEntity &other );
+	bool StartFleeJK3MP( idEntity *enemyActor, const idVec3 &danger, int minTime, int maxTime, bool great = true );
+	bool DangerJK3MP( const jkx::alertEvent_t *event );
+	void SquadOrdersJK3MP( jk2::squad_t &group );
 	void StartFleeSP( const jkx::alertEvent_t &event, int minimum, int maximum );
 	void OfficerResponseJK2( idEntity *opponent, bool flee );
 	void ClientPredictionThink( ) override;
@@ -423,6 +427,13 @@ protected:
 	idVec3				  jediBlockedDestJK3MP = vec3_origin;
 	bool				  jediRetreatJK3MP	   = false;
 	void BobaBehaviorJK3MP( );
+	bool SleepJK3MP( );
+	bool InvestigateJK3MP( bool active );
+	bool InvestigationLookJK3MP( idVec3 &point );
+	idEntity *InvestigationPointJK3MP( const idVec3 &suspicion );
+	bool TransferMoveGoalJK3MP( jkxNPC &other );
+	void CheckScoutArrivalJK3MP( bool visible, bool clear, bool recovering );
+	bool UpdateRetreatJK3MP( );
 	bool InfantryBehaviorJK3MP( );
 	void ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guided, const idVec3 &eyes,
 							 const idVec3 &muzzle, const idVec3 &aim );
@@ -510,7 +521,6 @@ protected:
 	bool Evade( idEntity &other );
 	bool ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal, idVec3 &destination,
 						  float &travel, const char *&result, bool reset = false, int clip = CONTENTS_MONSTERCLIP );
-	bool SharesPVS( idEntity &other );
 	bool LeaderVisibleForFollow( ) override;
 	bool CheckLeaderVisibility( idActor &guide );
 	bool CanShootAt( idActor &target, const idVec3 &muzzle );
