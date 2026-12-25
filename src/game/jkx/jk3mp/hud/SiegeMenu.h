@@ -3,6 +3,12 @@
 #include "../../mp/ArenaTeam.h"
 
 namespace jkx {
+// CG_GetClassCount reads the team's installed class. A userinfo request
+// can precede the reinforcement that actually changes the player's kit.
+constexpr int SiegeRosterSlotJK3MP( bool spectator, int team, int side, int approvedSide, int slot, int count ) {
+	return !spectator && team == side && approvedSide == side && slot > 0 && slot <= count && count <= 16 ? slot : 0;
+}
+
 constexpr bool CurrentSiegeChoiceJK3MP( bool spectating, int side, int slot, int selectedSide, int selectedSlot ) {
 	return !spectating && slot > 0 && side == selectedSide && slot == selectedSlot;
 }

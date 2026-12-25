@@ -6,6 +6,7 @@ class jkxSiegeBrush : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxSiegeBrush );
 	void Spawn( );
+	void ThinkMatchPaused( int deltaMsec ) override;
 	jkx::netHealthJK3MP_t DisplayHealth( ) const;
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 				 float damageScale, int location ) override;

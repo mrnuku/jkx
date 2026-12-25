@@ -505,15 +505,17 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 		int count = 0;
 		for ( int client = 0; client < gameLocal.numClients; ++client ) {
 			idPlayer *player = gameLocal.GetClientByNum( client );
-			if ( player && !player->wantSpectate &&
-				 player->team == ( siegePageSide == 1 ? TEAM_MARINE : TEAM_STROGG ) && player->GetUserInfo( ) ) {
-				const char *choice =
-					player->spawnArgs.GetString( "siege_class", player->GetUserInfo( )->GetString( "siegeclass" ) );
-				const int chosen = jkx::FindSiegeClassJK3MP( map, siegePageSide, choice );
-				if ( chosen && map.GetInt( va( "siege%d_class%d_playerClass", siegePageSide, chosen ) ) ==
-								   jkx::SiegeButtonClassJK3MP( i ) ) {
-					++count;
-				}
+			if ( !player ) {
+				continue;
+			}
+			const int side	 = player->team == TEAM_MARINE ? 1 : player->team == TEAM_STROGG ? 2 : 0;
+			const int chosen = jkx::SiegeRosterSlotJK3MP( player->spectating, side, siegePageSide,
+														  player->spawnArgs.GetInt( "siege_class_side" ),
+														  player->spawnArgs.GetInt( "siege_class_slot" ),
+														  map.GetInt( va( "siege%d_classCount", siegePageSide ) ) );
+			if ( chosen && map.GetInt( va( "siege%d_class%d_playerClass", siegePageSide, chosen ), "-1" ) ==
+							   jkx::SiegeButtonClassJK3MP( i ) ) {
+				++count;
 			}
 		}
 		jkxClassicMatchHud::Text( va( "%d", count ), x + 22, 216, 44, colorWhite, 1 );

@@ -1,6 +1,19 @@
 #pragma once
 
 namespace jkx {
+// CG_SagaObjectiveCompleted and CG_SiegeObjectiveCompleted look up the
+// goal under the winning team, then choose its audience. Round results
+// always come from the viewer's own faction. Map indices are one-based.
+struct objectiveAudienceMP_t {
+	int	 group;
+	int	 viewer;
+	bool won;
+};
+
+constexpr objectiveAudienceMP_t ObjectiveAudienceMP( int winner, int viewer, int objective ) {
+	return { objective ? winner : viewer, viewer, winner == viewer };
+}
+
 // CenterPrint carries a side and one signed short. Reserve the low five
 // bits for objectives 1..16 (zero is round over), zero high bits for
 // world activation. Neither retail client displays the event's player.

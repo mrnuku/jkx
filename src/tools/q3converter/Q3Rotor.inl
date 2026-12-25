@@ -67,15 +67,22 @@ static bool ExportChunkBank( const char *base, const idStr &root, const idStr &n
 		   PublishSceneMedia( "def/" + root + ".def", def.c_str( ), def.Length( ), output, owned );
 }
 
+#include "Q3SiegeEffects.inl"
+
 static bool ExportRotors( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
 						  const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues, uint64_t held,
 						  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	const idStr name   = idStr( outputNamespace.assets ) + "_" + scene + "_chunks";
 	const idStr root   = idStr( outputNamespace.assets ) + "/" + scene + "_chunks";
 	bool		chunks = false;
+	idDict		siegeEffects;
 	for ( int n = 0; n < campaign.entries.Num( ); ++n ) {
 		const mapScriptRunner_t &runner = campaign.entries[ n ];
 		const int				 i		= runner.sourceEntity;
+		if ( runner.siegeItem &&
+			 !ExportSiegeEffects( entities, i, root, assets, siegeEffects, cues, work, output, owned ) ) {
+			return false;
+		}
 		if ( !runner.periodicMover && !runner.siegeBrush ) {
 			continue;
 		}

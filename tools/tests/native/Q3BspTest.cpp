@@ -2705,7 +2705,9 @@ static void TestBaseCoolantHurt( ) {
 										"{ classname target_scriptrunner parm1 +3 } "
 										"{ classname misc_siege_item targetname crystal target4 accept target6 return "
 										"health 10 health 25 canpickup 1 canpickup 0 healingclass Medic healingrate 250 "
-										"deathfx mp/crystal }";
+										"deathfx mp/crystal } "
+										"{ classname info_siege_radaricon origin \"4 8 12\" startoff 1 targetname gateicon "
+										"icon gfx/menus/radar/goalitem }";
 	idList<unsigned char> arenaBytes  = EntityFixture( arenaText, sizeof( arenaText ) );
 	bspView_t			  arenaBsp;
 	entityView_t		  arenaEntities;
@@ -2722,6 +2724,10 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, triggerMap, arena, report ), "arena script trigger export" );
 	triggerMap.bytes.Append( 0 );
 	const char *brush = reinterpret_cast<const char *>( triggerMap.bytes.Ptr( ) );
+	Check( strstr( brush, "\"radar_marker\" \"1\"" ) && strstr( brush, "\"startOffRadar\" \"1\"" ) &&
+			   strstr( brush, "\"source_targetname\" \"gateicon\"" ) &&
+			   strstr( brush, "\"radar_icon\" \"gfx/menus/radar/goalitem\"" ),
+		   "independent Siege radar marker lost identity, icon or initial state" );
 	Check( strstr( brush, "\"arena_script\" \"1\"" ) && strstr( brush, "\"function\" \"jk3::icarus_runner_1\"" ) &&
 			   strstr( brush, "\"source_spawnflags\" \"8\"\n\"alliedTeam\" \"1\"\n\"siegetrig\" \"1\"\n\"idealclass\" "
 							  "\"defender\"" ) &&
