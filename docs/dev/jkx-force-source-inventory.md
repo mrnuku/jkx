@@ -1263,3 +1263,10 @@ See [script effects](jkx-mission-source-inventory.md#x3-scripted-force-orders).
 ## X6 menu capture and conditions
 
 Both arena ingame_playerforce menus hide the two team powers in non-team play. DrawForceMenu now follows the same visibility predicate as focus and point accounting. No power costs or server grant rules changed. See [menu ownership](jkx-presentation-source-inventory.md#x6-menu-capture-and-conditions).
+
+## Q6 datapad Force icons
+
+The `force.holocron-grant.sp.1` consumer still filters by learned rank
+before displaying a power. Only its Outcast image source moved to
+`gfx/hud`. Academy keeps ForceIconJK3. Both Outcast selector paths keep
+their existing timing and eligibility. See [Q6 Outcast datapad art](jkx-presentation-source-inventory.md#q6-outcast-datapad-art).

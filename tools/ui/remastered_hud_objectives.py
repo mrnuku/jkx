@@ -482,17 +482,17 @@ def classic_mission(doc: HudDocument) -> dict:
                        "display": ui.keyword("flex"), "flex-direction": ui.keyword("column")}, rows)
     doc.bind("mission-list.visibility", "mission-list", "display", sel(op("==", page, 0), "flex", "none"))
     def artwork(key, asset, x, y, width, height, sx=1, sy=1):
-        return picture(key, f"textures/jk2/datapad/{asset}", {
+        return picture(key, f"textures/jk2/gfx/{asset}", {
             **ui.absolute(left=u(x), top=u(y), width=u(width), height=u(height)),
             "image-offset-x": num(0), "transform": ui.transform(sx=sx, sy=sy)}, fit="fill")
 
-    frame = artwork("datapad-frame", "datapad2", 0, 0, 640, 480)
+    frame = artwork("datapad-frame", "hud/datapad2", 0, 0, 640, 480)
     details = []
     for tab, prong in ((1, "prong_on_w"), (2, "prong_on_i"), (3, "prong_on_f")):
         key = f"datapad-strip{tab}"
         details.append(full(key, [
-            artwork(key + "-left", prong, 105, 285, 40, 80),
-            artwork(key + "-right", prong, 496, 285, 40, 80, sx=-1)]))
+            artwork(key + "-left", "hud/" + prong, 105, 285, 40, 80),
+            artwork(key + "-right", "hud/" + prong, 496, 285, 40, 80, sx=-1)]))
         doc.show(key, op("==", page, tab))
     for i in range(7):
         size = 80 if i == 3 else 40
@@ -530,13 +530,14 @@ def classic_mission(doc: HudDocument) -> dict:
         mouse_y = S(doc.number("datapad_y"))
         hover = AND(op(">=", mouse_x, x), op("<=", mouse_x, x+32), op(">=", mouse_y, 384), op("<=", mouse_y, 410))
         node = f"datapad-arrow-{side}"
-        arrow = artwork(node, "dp_arrow_" + side, x, 384, 32, 26)
+        asset = "menus/dp_arrow_" + side
+        arrow = artwork(node, asset, x, 384, 32, 26)
         arrow["properties"]["display"] = ui.keyword("block")
         doc.show(node, op("!=", page, 0))
-        stem = "textures/jk2/datapad/dp_arrow_" + side
+        stem = "textures/jk2/gfx/" + asset
         doc.bind(node + ".asset", node, "image", sel(hover, stem + "on", stem))
         buttons.append(arrow)
-    cursor = artwork("datapad-pointer", "cursor1", 0, 0, 48, 48)
+    cursor = artwork("datapad-pointer", "menus/cursor1", 0, 0, 48, 48)
     for prop, axis in (("left", "x"), ("top", "y")):
         doc.bind("datapad-pointer." + prop, "datapad-pointer", prop, op("*", u(1), S(doc.number("datapad_" + axis))))
     academy = S(doc.boolean("datapad_academy"))

@@ -16165,6 +16165,61 @@ static bool ExportOutcastHoldables( const char *base ) {
 }
 
 // Local retail media for the classic Outcast HUD. See Raven's CG_RegisterGraphics.
+static bool ExportHudImageBounded( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,
+								   const char *folder, uint64_t byteLimit );
+
+static bool ExportDatapadArt( assetSet_t &assets ) {
+	idStrList owned;
+	// The retail frame alone is 4 MiB plus its TGA header and footer.
+	const uint64_t			 byteLimit = 8u * 1024u * 1024u;
+	static const char *const icons[]   = {
+		"gfx/menus/cursor1.tga",		   "gfx/menus/dp_arrow_l.tga",		  "gfx/menus/dp_arrow_lon.tga",
+		"gfx/menus/dp_arrow_r.tga",		   "gfx/menus/dp_arrow_ron.tga",	  "gfx/hud/datapad2.tga",
+		"gfx/hud/prong_off.tga",		   "gfx/hud/prong_on_w.tga",		  "gfx/hud/prong_on_i.tga",
+		"gfx/hud/prong_on_f.tga",		   "gfx/hud/f_icon_heal.tga",		  "gfx/hud/f_icon_speed.tga",
+		"gfx/hud/f_icon_push.tga",		   "gfx/hud/f_icon_pull.tga",		  "gfx/hud/f_icon_telepathy.tga",
+		"gfx/hud/f_icon_grip.tga",		   "gfx/hud/f_icon_l1.tga",			  "gfx/hud/f_icon_levitation.tga",
+		"gfx/hud/f_icon_saber_attack.tga", "gfx/hud/f_icon_saber_defend.tga", "gfx/hud/f_icon_saber_throw.tga",
+	};
+	// Inventory uses the item materials. The retained UI reads these images directly.
+	for ( const char *source : icons ) {
+		idStr path;
+		if ( !ExportHudImageBounded( assets, owned, source, path, NULL, byteLimit ) ||
+			 path != idStr( "textures/jk2/" ) + source ) {
+			return false;
+		}
+	}
+
+	struct strip_t {
+		const char *name;
+		const char *background;
+		const char *noise;
+	};
+
+	static const strip_t strips[] = {
+		{ "weapons", "gfx/hud/background.tga", "gfx/hud/static_gold.jpg" },
+		{ "inventory", "gfx/hud/background_i.tga", "gfx/hud/static_green.jpg" },
+		{ "force", "gfx/hud/background_f.tga", "gfx/hud/static4.jpg" },
+	};
+	// Outcast datapad selection strips alternate the slow passes at 3 Hz.
+	idStr materials = "table datapadStaticPulse { snap { 1, 0 } }\n";
+	for ( const strip_t &strip : strips ) {
+		idStr background;
+		idStr noise;
+		if ( !ExportHudImageBounded( assets, owned, strip.background, background, NULL, byteLimit ) ||
+			 !ExportHudImageBounded( assets, owned, strip.noise, noise, NULL, byteLimit ) ) {
+			return false;
+		}
+		materials += idStr( "jk2/datapad/" ) + strip.name + "\n{\n{\nblend blend\nclamp\nmap " + background + "\n}\n";
+		const idStr stage = "{\nblend gl_one, gl_one_minus_src_color\nmap " + noise + "\nscroll time * ";
+		materials += stage + "0.3, 0\nrgb datapadStaticPulse[time * 3 + 0.5]\n}\n";
+		materials += stage + "-0.3, 0\nrgb datapadStaticPulse[time * 3]\n}\n";
+		materials += stage + "1, 0\n}\n";
+		materials += stage + "-1, 0\n}\n}\n";
+	}
+	return PublishGeneratedFile( "materials/jk2/datapad.mtr", materials.c_str( ), materials.Length( ) );
+}
+
 static void ExportClassicDatapad( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -16307,27 +16362,8 @@ static void ExportClassicDatapad( const char *base ) {
 			}
 		}
 	}
-	static const char *const icons[] = {
-		"cursor1",			 "dp_arrow_l",			"dp_arrow_lon",		   "dp_arrow_r",
-		"dp_arrow_ron",		 "static_gold",			"static_green",		   "static4",
-		"datapad2",			 "background",			"background_i",		   "background_f",
-		"prong_off",		 "prong_on_w",			"prong_on_i",		   "prong_on_f",
-		"i_icon_zoom",		 "i_icon_bacta",		"i_icon_goggles",	   "i_icon_security_key",
-		"i_icon_goodie_key", "f_icon_heal",			"f_icon_speed",		   "f_icon_push",
-		"f_icon_pull",		 "f_icon_telepathy",	"f_icon_grip",		   "f_icon_l1",
-		"f_icon_levitation", "f_icon_saber_attack", "f_icon_saber_defend", "f_icon_saber_throw" };
-	for ( const char *icon : icons ) {
-		const char *directory =
-			( idStr::Cmpn( icon, "dp_arrow_", 9 ) == 0 || idStr::Cmp( icon, "cursor1" ) == 0 ) ? "menus" : "hud";
-		const char		*extension = idStr::Cmpn( icon, "static", 6 ) == 0 ? "jpg" : "tga";
-		const idStr		 member	   = va( "gfx/%s/%s.%s", directory, icon, extension );
-		const idStr		 dest	   = va( "textures/jk2/datapad/%s.%s", icon, extension );
-		assetReference_t ref;
-		idList<byte>	 bytes;
-		if ( !assets.Find( member, ref ) || !assets.Read( ref, bytes, 8u * 1024u * 1024u ) ||
-			 !PublishGeneratedFile( dest, bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Error( "Cannot export datapad image %s", member.c_str( ) );
-		}
+	if ( !ExportDatapadArt( assets ) ) {
+		common->Error( "Cannot export Outcast datapad art" );
 	}
 	for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
 		const idStr table = idStr( "{\n" ) + tables[ language ] + "}\n";

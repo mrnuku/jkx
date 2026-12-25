@@ -153,18 +153,16 @@ const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
 struct hudItem_t {
 	const char *label;
 	const char *icon;
-	const char *outcast;
 	const char *command;
 };
 
-static const hudItem_t inventoryItems[] = {
-	{ "ITEM_BINOCULARS", "zoom", "jk2/classic/holdable1", "use_electrobinoculars" },
-	{ "ITEM_BACTA", "bacta", "jk2/classic/holdable0", "use_bacta" },
-	{ "ITEM_LA_GOGGLES", "goggles", "textures/jk2/datapad/i_icon_goggles", "use_lightamp_goggles" },
-	{ "ITEM_SENTRY_GUN", "sentrygun", "jk2/classic/holdable2", "use_sentry" },
-	{ "ITEM_SEEKER", "seeker", "jk2/classic/seeker", "use_seeker" },
-	{ "ITEM_GOODIE_KEY", "goodie_key", "textures/jk2/datapad/i_icon_goodie_key", NULL },
-	{ "ITEM_SECURITY_KEY", "security_key", "textures/jk2/datapad/i_icon_security_key", NULL } };
+static const hudItem_t inventoryItems[] = { { "ITEM_BINOCULARS", "zoom", "use_electrobinoculars" },
+											{ "ITEM_BACTA", "bacta", "use_bacta" },
+											{ "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" },
+											{ "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" },
+											{ "ITEM_SEEKER", "seeker", "use_seeker" },
+											{ "ITEM_GOODIE_KEY", "goodie_key", NULL },
+											{ "ITEM_SECURITY_KEY", "security_key", NULL } };
 static constexpr int itemCount = sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
 static_assert( itemCount == CLASSIC_SP_ITEM_COUNT );
 
@@ -238,7 +236,7 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 		const int		 size = jkx::InventoryIconSize( offset );
 		renderSystem->SetColor( colorWhite );
 		ClassicPic( jkx::InventoryIconX( offset ), jkx::InventoryIconY( offset ), size, size,
-					academy ? va( "jk3/classic/i_icon_%s", item.icon ) : item.outcast, true );
+					va( academy ? "jk3/classic/i_icon_%s" : "jk2/items/i_icon_%s", item.icon ), true );
 		InventoryNumber( offset, counts[ slot ], academy );
 	}
 	if ( labels ) {

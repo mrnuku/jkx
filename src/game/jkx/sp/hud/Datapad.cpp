@@ -151,13 +151,13 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 		};
 
 		static const itemEntry_t sources[] = {
-			{ "ITEM_BINOCULARS", "NEURO_SAAV_DESC", "textures/jk2/datapad/i_icon_zoom" },
-			{ "ITEM_BACTA", "BACTA_DESC", "textures/jk2/datapad/i_icon_bacta" },
-			{ "ITEM_SEEKER", "INQUISITOR_DESC", "jk2/classic/seeker" },
-			{ "ITEM_LA_GOGGLES", "LA_GOGGLES_DESC", "textures/jk2/datapad/i_icon_goggles" },
-			{ "ITEM_SENTRY_GUN", "PORTABLE_SENTRY_DESC", "jk2/classic/holdable2" },
-			{ "ITEM_GOODIE_KEY", "GOODIE_KEY_DESC", "textures/jk2/datapad/i_icon_goodie_key" },
-			{ "ITEM_SECURITY_KEY", "SECURITY_KEY_DP_DESC", "textures/jk2/datapad/i_icon_security_key" } };
+			{ "ITEM_BINOCULARS", "NEURO_SAAV_DESC", "jk2/items/i_icon_zoom" },
+			{ "ITEM_BACTA", "BACTA_DESC", "jk2/items/i_icon_bacta" },
+			{ "ITEM_SEEKER", "INQUISITOR_DESC", "jk2/items/i_icon_seeker" },
+			{ "ITEM_LA_GOGGLES", "LA_GOGGLES_DESC", "jk2/items/i_icon_goggles" },
+			{ "ITEM_SENTRY_GUN", "PORTABLE_SENTRY_DESC", "jk2/items/i_icon_sentrygun" },
+			{ "ITEM_GOODIE_KEY", "GOODIE_KEY_DESC", "jk2/items/i_icon_goodie_key" },
+			{ "ITEM_SECURITY_KEY", "SECURITY_KEY_DP_DESC", "jk2/items/i_icon_security_key" } };
 		static_assert( sizeof( sources ) / sizeof( sources[ 0 ] ) == CLASSIC_SP_ITEM_COUNT );
 		for ( int i = 0; i < CLASSIC_SP_ITEM_COUNT; ++i ) {
 			const int count = jkx::InventoryCountSP( player, jkx::InventorySlotSP( i ) );
@@ -169,8 +169,15 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 			entry.ordinal		  = i;
 			entry.title			  = DatapadText( *strings, sources[ i ].name );
 			entry.description	  = DatapadText( *strings, sources[ i ].desc );
-			entry.icon			  = sources[ i ].icon;
-			entry.count			  = count;
+			// Retained pictures consume the image selected by the single-stage item material.
+			const idMaterial *material = declManager->FindMaterial( sources[ i ].icon, false );
+			if ( material && material->GetState( ) != DS_DEFAULTED ) {
+				const char *image = material->ImageName( );
+				if ( image && idStr::Icmp( image, "_scratch" ) ) {
+					entry.icon = image;
+				}
+			}
+			entry.count = count;
 		}
 	} else if ( page == 3 ) {
 		struct powerEntry_t {
@@ -222,7 +229,7 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 				entry.description += "\n";
 				entry.description += DatapadText( descriptions, va( "FORCE_%s_LVL%d_DESC", source.name, rank ) );
 				entry.icon =
-					academy ? ForceIconJK3( source.icon ) : va( "textures/jk2/datapad/f_icon_%s", source.icon );
+					academy ? ForceIconJK3( source.icon ) : va( "textures/jk2/gfx/hud/f_icon_%s", source.icon );
 				entry.count = rank;
 			}
 		}

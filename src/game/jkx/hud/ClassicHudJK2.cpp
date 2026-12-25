@@ -190,11 +190,11 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 									  strip );
 	}
 	if ( background ) {
-		const char *prong = "textures/jk2/datapad/prong_off";
+		const char *prong = "textures/jk2/gfx/hud/prong_off";
 		if ( open ) {
-			prong = selection.inventory ? "textures/jk2/datapad/prong_on_i"
-					: force				? "textures/jk2/datapad/prong_on_f"
-										: "textures/jk2/datapad/prong_on_w";
+			prong = selection.inventory ? "textures/jk2/gfx/hud/prong_on_i"
+					: force				? "textures/jk2/gfx/hud/prong_on_f"
+										: "textures/jk2/gfx/hud/prong_on_w";
 		}
 		renderSystem->SetColor( jkx::MeterTint( player ) );
 		jkxClassicHud::ClassicPic( origin.x + 37 + offset, origin.y - 10, 40, 80, prong );
