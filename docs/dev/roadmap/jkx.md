@@ -901,6 +901,15 @@ The five merged voice, caption and vegetation files passed the
 two-scene binding checks. These are export comparisons. Q7 still
 needs to prove engine resolution, compilation and lighting at first use.
 
+#### Q7 mounted map compilation
+
+The first offline Pit compile leaked from entity 1. Its PK4 held
+`materials/jk2/pit.mtr`, but recursive declaration scans missed the
+folder because the ZIP contained only file entries. The native filesystem
+now lists immediate child folders from member paths, retaining the current
+search and pure-pack filters. Repeating the compile with the same archives
+sealed Pit and Pit2 without geometry changes or exceptions to leak checks.
+
 #### Automatic installer verification
 
 Maintain two small local records outside the generated archives.
