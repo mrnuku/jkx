@@ -1412,7 +1412,17 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			  ( stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCALE &&
 				stage.modifiers[ 0 ].values[ 0 ] > 0 && stage.modifiers[ 0 ].values[ 0 ] <= 1 &&
 				stage.modifiers[ 0 ].values[ 1 ] > 0 && stage.modifiers[ 0 ].values[ 1 ] <= 1 ) );
-		if ( stage.environment && ( kept > 0 || reflectionBase ) && !plan.sourceSprite &&
+		// Academy overlays a glowing environment pass on some lit models.
+		// Glow tags this additive pass for Raven's separate bloom buffer.
+		// Keep the full reflection in the normal pass, just like other glow stages.
+		const bool modelGlow = stage.glow && stage.blend == MATERIAL_ADD && kept == 1 && record->stageCount == 2 &&
+							   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].sourceLightingDiffuse &&
+							   plan.stages[ 0 ].blend == MATERIAL_OPAQUE && stage.modifierCount == 0;
+		// A crystal shell can consist entirely of this pass. It adds light
+		// over the scene without sealing the surface or writing depth.
+		const bool glowShell = record->stageCount == 1 && stage.glow && stage.blend == MATERIAL_ADD &&
+							   !stage.constantAlpha && stage.modifierCount == 0;
+		if ( stage.environment && ( kept > 0 || reflectionBase || glowShell ) && !plan.sourceSprite &&
 			 !plan.nativeReflectionImage[ 0 ] && !plan.replacedEnvironmentStages &&
 			 ( reflectionBase || stage.blend == MATERIAL_ADD || alphaWeighted || inverseAlpha || modulateDestination ||
 			   doubleModulate ) &&
@@ -1421,9 +1431,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 ( reflectionBase || stage.modifierCount == 0 ||
 			   ( stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCROLL ) ) &&
 			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor &&
-			 !stage.inverseVertexColor && !stage.glow && stage.alphaWave.kind == materialWave_t::NONE &&
-			 stage.rgbWave.kind == materialWave_t::NONE ) {
+			 !stage.inverseVertexColor && ( !stage.glow || modelGlow || glowShell ) &&
+			 stage.alphaWave.kind == materialWave_t::NONE && stage.rgbWave.kind == materialWave_t::NONE ) {
 			// Preserve the environment pass at its authored position among the retained stages.
+			if ( glowShell ) {
+				plan.translucent = true;
+				plan.noShadows	 = true;
+			}
 			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
 			plan.nativeReflectionGain  = alphaWeighted && stage.constantAlpha ? stage.color[ 3 ] : 1.0f;
 			plan.nativeReflectionAlpha = alphaWeighted;
@@ -1695,7 +1709,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	}
 	if ( plan.sourcePortal ) {
 		plan.noShadows = true;
-	} else if ( kept == 0 ) {
+	} else if ( kept == 0 && !( plan.nativeReflectionStage == 0 && plan.translucent ) ) {
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.sourceShader = shader;
@@ -1746,10 +1760,10 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 	if ( ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) || imageCount < 0 ||
 		 resolvedCount < imageCount + int( reflection ) || !plan.valid ||
 		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1
-						  : !plan.sourcePortal && plan.stages.Num( ) < 1 ) ||
+						  : !plan.sourcePortal && plan.stages.Num( ) < 1 && !( reflection && plan.translucent ) ) ||
 		 ( plan.sourcePortal && ( !settings.boundWorldMirror || plan.sourceSky || plan.implicitImage ) ) ||
 		 plan.stages.Num( ) > settings.maximumStages || NativeSurfaceName( plan.surface.type ) == NULL ||
-		 plan.surface.flags >= SURFACE_FLAG_COUNT || ( imageCount != 0 && resolvedImages == NULL ) ||
+		 plan.surface.flags >= SURFACE_FLAG_COUNT || ( ( imageCount != 0 || reflection ) && resolvedImages == NULL ) ||
 		 ( !plan.implicitImage && source.Shader( plan.sourceShader ) == NULL ) ||
 		 ( plan.implicitImage && ( plan.sourceShader != -1 || plan.stages.Num( ) != 1 ) ) ||
 		 !archiveView_t::Normalize( nativeName, checked ) ) {
@@ -2129,7 +2143,7 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 				out.Scalar( plan.reflectionInverseAlpha );
 				out.Text( "\n" );
 			} else {
-				out.Text( i == 0								? "{\nblend gl_one, gl_zero\n"
+				out.Text( i == 0 && plan.stages.Num( ) > 0		? "{\nblend gl_one, gl_zero\n"
 						  : plan.reflectionDoubleModulate		? "{\nblend gl_dst_color, gl_src_color\n"
 						  : plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n"
 																: "{\nblend add\n" );
