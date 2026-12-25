@@ -277,6 +277,15 @@ Q1 is next. Q1–Q9 describe planned functionality.
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
 
+#### Q1 extraction evidence
+
+The first structural pass moved 18 groups from `Q3Convert.cpp` into direct
+includes in the same translation unit, covering sources, materials, map and
+lighting export, model and skeletal output, media and ICARUS. Expanding those
+includes restored the original source exactly before formatting. The Windows
+Release client compiled. Keep reviewed gameplay decision bodies at their
+existing source-map owners. Command context and export comparison follow.
+
 #### PK3 inventory and playable map whitelist
 
 Enumerate the winning member at each normalized path across the selected

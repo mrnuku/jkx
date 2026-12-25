@@ -1,0 +1,460 @@
+static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output, idList<idStr> &owned );
+
+static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
+					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
+					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
+					   uint64_t remainingOutput = 512u * 1024u * 1024u, const mapFog_t *fogs = NULL, int fogCount = 0,
+					   const sunLight_t *suns = NULL, int sunCount = 0, const lightRaySettings_t *pointTrim = NULL,
+					   const lightRaySettings_t *spotTrim = NULL, const mapSurfaceLight_t *surfaceLights = NULL,
+					   int surfaceLightCount = 0, bool groupPoints = false, campaignRunners_t *campaign = NULL,
+					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
+					   bool inlineWorld = false, bool bakeOnlyPoints = false,
+					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
+					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
+					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
+					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL,
+					   const idList<mapPortal_t> *portals = NULL, const idList<mapRemap_t> *remaps = NULL,
+					   const idStr *weatherMedia = NULL, idList<idStr> *sceneFiles = NULL ) {
+	entitySettings_t entitySettings;
+	entitySettings.limits.maximumReferences = remainingWork;
+	if ( brushWorld ) {
+		if ( materials == NULL || materialCount != bsp.RecordCount( LUMP_SHADERS ) ) {
+			return false;
+		}
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
+					 ( sizeof( bool ) + 7 * sizeof( int ) + sizeof( unsigned char ) );
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( sizeof( int ) + sizeof( siblingUV_t ) );
+	}
+	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
+		common->Warning( "jkxQ3Convert: scene dependencies exhaust working memory" );
+		return false;
+	}
+	entitySettings.limits.memoryLimit -= size_t( extraHeld );
+	entityView_t entities;
+	if ( !entities.Open( bsp, entitySettings ) ) {
+		common->Warning( "jkxQ3Convert: source entity decode failed (%d, entity %d, byte %d)",
+						 int( entities.Diagnostic( ).error ), entities.Diagnostic( ).entity,
+						 entities.Diagnostic( ).offset );
+		return false;
+	}
+	mapSettings_t	   settings;
+	idList<mapStart_t> starts;
+	settings.geometry.limits.memoryLimit -= size_t( extraHeld );
+	settings.geometry.limits.maximumReferences = remainingWork;
+	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry, campaign != NULL,
+						 outputNamespace.academy, arena != NULL ) ) {
+		return false;
+	}
+	retainedLightSet_t lights;
+	ambientLight_t	   ambient;
+	sunLight_t		   gridSun;
+	idList<int>		   sunShafts;
+	if ( materials != NULL && modelIndex == 0 ) {
+		bspModel_t world;
+		if ( !bsp.ReadModel( 0, world ) || !DecodeAmbientLight( entities, world, ambient, outputNamespace.academy ) ) {
+			common->Warning( "jkxQ3Convert: invalid worldspawn ambient lighting or world bounds" );
+			return false;
+		}
+		settings.ambient = &ambient;
+		if ( hasSceneSky && sunCount == 0 && starts.Num( ) && bsp.RecordCount( LUMP_LIGHT_ARRAY ) > 0 ) {
+			sourceGridView_t grid;
+			uint64_t		&work = settings.geometry.limits.maximumReferences;
+			if ( grid.Open( bsp, entities, settings.geometry.limits, work ) &&
+				 ( RecoverGridSun( grid, world, starts[ 0 ].origin, work, gridSun ) ||
+				   ( brushWorld && outputNamespace.academy &&
+					 RecoverShaftSun( bsp, grid, world, starts[ 0 ].origin, work, gridSun, sunShafts ) ) ) ) {
+				suns	 = &gridSun;
+				sunCount = 1;
+				common->Printf( "jkxQ3Convert: recovered grid sun direction %g %g %g color %g %g %g\n",
+								gridSun.direction[ 0 ], gridSun.direction[ 1 ], gridSun.direction[ 2 ],
+								gridSun.color[ 0 ], gridSun.color[ 1 ], gridSun.color[ 2 ] );
+			}
+		}
+		lightSettings_t lightSettings;
+		lightSettings.limits				   = entitySettings.limits;
+		lightSettings.limits.maximumReferences = settings.geometry.limits.maximumReferences;
+		lightSettings.q3map2TargetCompatibility = true;
+		const uint64_t sourceHeld =
+			uint64_t( bsp.FileBytes( ) ) + uint64_t( starts.NumAllocated( ) ) * sizeof( mapStart_t );
+		if ( !lights.Open( entities, sourceHeld, lightSettings ) ) {
+			common->Warning( "jkxQ3Convert: retained light export failed (%d, entity %d)",
+							 int( lights.Diagnostic( ).error ), lights.Diagnostic( ).sourceEntity );
+			return false;
+		}
+		for ( int index = 0; index < lights.Count( ); ++index ) {
+			const retainedLight_t &light = *lights.Light( index );
+			if ( light.ambiguousTargetResolved ) {
+				common->Warning( "jkxQ3Convert: source light %d has an ambiguous target; selected entity %d by the "
+								 "q3map2 first-exact compatibility rule",
+								 light.sourceEntity, light.targetEntity );
+			}
+			if ( light.missingTargetFallback ) {
+				const entityString_t &target = *entities.Find( light.sourceEntity, "target" );
+				common->Warning(
+					"jkxQ3Convert: source light %d target '%.*s' is absent; exported as a point at its authored origin",
+					light.sourceEntity, Min( target.length, 96 ), entities.StringData( target ) );
+			}
+		}
+		const uint64_t lightStorage = uint64_t( lights.Count( ) + 16 ) * sizeof( retainedLight_t );
+		if ( lightStorage >= settings.geometry.limits.memoryLimit ) {
+			common->Warning( "jkxQ3Convert: retained lights exhaust scene working memory" );
+			return false;
+		}
+		settings.geometry.limits.memoryLimit -= size_t( lightStorage );
+		settings.geometry.limits.maximumReferences -= lights.Diagnostic( ).references;
+		settings.retainedLights = &lights;
+		settings.pointTrim		= pointTrim;
+		settings.spotTrim		= spotTrim;
+		settings.projectorAreas = projectorAreas;
+		settings.worldTriangles = worldTriangles;
+		settings.inlineWorld	= inlineWorld;
+		settings.bakeOnlyPoints = bakeOnlyPoints;
+	}
+	settings.entities	= &entities;
+	settings.surfaceSource = &bsp;
+	settings.starts		= starts.Ptr( );
+	settings.startCount = starts.Num( );
+	settings.fogs		   = fogs;
+	settings.fogCount	   = fogCount;
+	settings.surfaceLights	   = surfaceLights;
+	settings.surfaceLightCount = surfaceLightCount;
+	settings.groupPoints	   = groupPoints;
+	settings.suns			 = suns;
+	settings.sunCount		 = sunCount;
+	// Brush worlds already retain the authored solids. Reconstruct BSP cells only for mesh worlds.
+	settings.structuralCells = materials != NULL && !brushWorld;
+	unsigned char digest[ 32 ];
+	idCrypto::SHA256( sourceBytes, size_t( bsp.FileBytes( ) ), digest );
+	char		sourceHash[ 65 ];
+	const char *hex = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		sourceHash[ i * 2 ]		= hex[ digest[ i ] >> 4 ];
+		sourceHash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
+	}
+	sourceHash[ 64 ]		 = '\0';
+	settings.sourceBspSha256 = sourceHash;
+	if ( arena != NULL ) {
+		settings.multiplayerArena = true;
+		settings.botLevelFlags = arena->levelFlags;
+	}
+	settings.assetNamespace	 = outputNamespace.assets;
+	settings.academyScene	 = outputNamespace.academy && modelIndex == 0 && materials != NULL;
+	const idStr base		 = idStr( outputNamespace.maps ) + "/" + stem;
+	idStr		outputs[ 6 ];
+	outputs[ 0 ] = outputNamespace.Assets( "materials" ) + stem + ".mtr";
+	outputs[ 1 ] = idStr( "maps/" ) + base + ".map";
+	outputs[ 2 ] = idStr( "maps/" ) + base + ".entities.json";
+	outputs[ 3 ] =
+		brushWorld ? idStr( "reports/" ) + base + ".residual.lwo" : outputNamespace.Assets( "models" ) + stem + ".lwo";
+	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
+	settings.campaignModelStem = stem;
+	idFile_Memory asteroidDefs;
+	if ( arena && outputNamespace.academy && sceneFiles ) {
+		settings.asteroidDefs = &asteroidDefs;
+	}
+	settings.volumeCues		   = volumeCues;
+	settings.remaps			   = remaps;
+	if ( weatherMedia ) {
+		for ( int i = 0; i < WEATHER_BINDINGS; ++i ) {
+			settings.weatherMedia[ i ] = weatherMedia[ i ].c_str( );
+		}
+	}
+	settings.portals		   = portals;
+	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
+		settings.jk2TavionDuel		 = true;
+		settings.jk2PlayerDefinition = "player_pit";
+	}
+	if ( campaign != NULL ) {
+		if ( campaign->playerDefinition != NULL &&
+			 strcmp( sourceHash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) != 0 &&
+			 strcmp( sourceHash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) != 0 ) {
+			common->Warning( "jkxQ3Convert: JK2 player selection requires a pinned retail Kejim BSP" );
+			return false;
+		}
+		settings.objectImpactRoot	 = campaign->objectImpactRoot.c_str( );
+		settings.objectHurt			 = campaign->objectHurt;
+		settings.jk2PlayerDefinition = campaign->playerDefinition;
+		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
+		settings.arenaRoffs			 = &campaign->arenaRoffs;
+		settings.vehicleCallbacks	 = &campaign->vehicleCallbacks;
+		settings.scriptRunners		 = campaign->entries.Ptr( );
+		settings.railSounds			 = campaign->railSounds;
+		settings.scriptRunnerCount = campaign->entries.Num( );
+	}
+	outputs[ 5 ] = idStr( "reports/" ) + base + ".surfaces.tsv";
+	idStr	   pending[ 6 ];
+	const bool hasScript = campaign != NULL && campaign->script.Length( ) > 0;
+	const int  count	 = brushWorld ? 6 : ( hasScript ? 5 : ( withModel ? 4 : 3 ) );
+	for ( int i = 0; i < count; ++i ) {
+		if ( i == 4 && !hasScript ) {
+			continue;
+		}
+		pending[ i ] = i == 1 && projectorAreas != NULL ? idStr( "maps/" ) + base + "_area_pending.map"
+														: outputs[ i ] + ".pending";
+		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 || fileSystem->ReadFile( pending[ i ], NULL ) >= 0 ) {
+			common->Warning( "jkxQ3Convert: output set already exists: %s", outputs[ i ].c_str( ) );
+			return false;
+		}
+	}
+	const idStr prefix			   = outputNamespace.Assets( "textures" ) + stem + "/collision";
+	settings.materialPrefix = prefix.c_str( );
+	const idStr surfaceLightPrefix = outputNamespace.Assets( "lights" ) + outputNamespace.LightStem( stem );
+	settings.surfaceLightPrefix	   = surfaceLightPrefix.c_str( );
+	settings.skipProvisionalRamps  = skipProvisionalRamps;
+	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
+	brushSiblingIndex_t brushSiblings;
+	idList<siblingUV_t> siblingMaterials;
+	idList<bool>		nativeSurfaces;
+	if ( brushWorld ) {
+		nativeSurfaces.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
+		for ( int i = 0; i < nativeSurfaces.Num( ); ++i ) {
+			nativeSurfaces[ i ] = false;
+		}
+		siblingMaterials.SetNum( materialCount );
+		for ( int shader = 0; shader < materialCount; ++shader ) {
+			const idMaterial *material =
+				materials[ shader ] != NULL ? declManager->FindMaterial( materials[ shader ], false ) : NULL;
+			siblingMaterials[ shader ] = SiblingMaterialUV( material );
+		}
+		if ( !brushSiblings.Build( bsp, modelIndex, siblingMaterials.Ptr( ),
+								   settings.geometry.limits.maximumReferences ) ) {
+			return false;
+		}
+		settings.brushSiblings		= &brushSiblings;
+		settings.brushTextureMatrix = TexturedBrushSide;
+		settings.terrainBlends		 = terrainBlends;
+		settings.entityTextureMatrix = EntityTextureMatrix;
+		settings.nonBlockingFace	= NonBlockingFace;
+		settings.brushMaterials		= materials;
+		if ( bakedSurfaces ) {
+			for ( int i = 0; i < bakedSurfaces->Num( ); ++i ) {
+				nativeSurfaces[ ( *bakedSurfaces )[ i ] ] = true;
+			}
+		}
+		if ( sunShafts.Num( ) ) {
+			common->Printf( "jkxQ3Convert: replaced %d dust surfaces with window sunlight\n", sunShafts.Num( ) );
+			for ( int i = 0; i < sunShafts.Num( ); ++i ) {
+				nativeSurfaces[ sunShafts[ i ] ] = true;
+			}
+		}
+		settings.nativeSurfaces		= &nativeSurfaces;
+	}
+	mapReport_t materialReport;
+	mapReport_t mapReport;
+	mapReport_t entityReport;
+	idList<bool> sprites;
+	if ( withModel && materials != NULL ) {
+		sprites.SetNum( materialCount );
+		for ( int i = 0; i < materialCount; ++i ) {
+			const idMaterial *material =
+				materials[ i ] != NULL ? declManager->FindMaterial( materials[ i ], false ) : NULL;
+			sprites[ i ] = material != NULL && material->Deform( ) == DFRM_SPRITE;
+		}
+	}
+	lwoReport_t modelReport;
+	bool		success = true;
+	bool		created[ 6 ] = { };
+	for ( int i = 0; i < count && success; ++i ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ) {
+			continue;
+		}
+		idFileLocal file( fileSystem->OpenFileWrite( pending[ i ] ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			common->Warning( "jkxQ3Convert: cannot open pending output %s", pending[ i ].c_str( ) );
+			success = false;
+			break;
+		}
+		created[ i ]		 = true;
+		settings.outputLimit = remainingOutput;
+		if ( i == 0 ) {
+			success = WriteCollisionMaterials( *static_cast<idFile *>( file ), settings, materialReport );
+			settings.geometry.limits.maximumReferences -= materialReport.references;
+		} else if ( i == 1 ) {
+			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
+			if ( success && ( mapReport.vehicleCount || mapReport.deferredVehicles ) ) {
+				common->Printf( "jkxQ3Convert: mobile actors %d deferred %d\n", mapReport.vehicleCount,
+								mapReport.deferredVehicles );
+			}
+			if ( success && bakedEntities != NULL ) {
+				const int length = bakedEntities->Length( );
+				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
+								   file->Write( bakedEntities->c_str( ), length ) == length;
+				mapReport.bytesWritten += length;
+			}
+			if ( success && campaign != NULL && !campaign->ambienceEntities.IsEmpty( ) ) {
+				const int length = campaign->ambienceEntities.Length( );
+				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
+								   file->Write( campaign->ambienceEntities.c_str( ), length ) == length;
+				mapReport.bytesWritten += length;
+			}
+			settings.geometry.limits.maximumReferences -= mapReport.references;
+		} else if ( i == 2 ) {
+			success = WriteEntityProvenance( *static_cast<idFile *>( file ), settings, entityReport );
+			settings.geometry.limits.maximumReferences -= entityReport.references;
+		} else if ( i == 5 ) {
+			bspModel_t world   = { };
+			success			   = bsp.ReadModel( modelIndex, world );
+			const char *header = "surface\ttype\tmaterial\ttriangles\tbrush\tside\twave\tuv\tstatus\n";
+			success			   = success && file->Write( header, strlen( header ) ) == int( strlen( header ) );
+			for ( int j = world.firstSurface; success && j < world.firstSurface + world.surfaceCount; ++j ) {
+				bspSurface_t surface;
+				bspShader_t	 shader;
+				success = bsp.ReadSurface( j, surface ) && bsp.ReadShader( surface.shader, shader );
+				if ( !success ) {
+					break;
+				}
+				const char *status = "brush-fragment-discarded";
+				if ( nativeSurfaces[ j ] ) {
+					status = "native-or-empty";
+				} else if ( surface.type == MST_FLARE || ( shader.surfaceFlags & raven::SURF_NODRAW ) ||
+							( ( shader.contents & raven::CONTENTS_FOG ) && materials[ surface.shader ] == NULL ) ) {
+					status = "non-drawing";
+				} else if ( surface.type == MST_TRIANGLE_SOUP ) {
+					status = "baked-mesh";
+				} else if ( surface.type != MST_PLANAR ) {
+					status = "unhandled-nonmodel";
+				}
+				const idStr line = va(
+					"%d\t%d\t%s\t%d\t%d\t%d\t%d\t%s\t%s\n", j, int( surface.type ), shader.name, surface.indexCount / 3,
+					brushSiblings.Brush( j ), brushSiblings.Side( j ), brushSiblings.Depth( j ),
+					siblingMaterials[ surface.shader ] == SIBLING_UV_REPEAT ? "repeat" : "exact", status );
+				success = uint64_t( file->Tell( ) ) + line.Length( ) <= remainingOutput &&
+						  file->Write( line.c_str( ), line.Length( ) ) == line.Length( );
+			}
+		} else if ( i == 4 ) {
+			const int length = campaign->script.Length( );
+			success			 = uint64_t( length ) <= remainingOutput &&
+							   file->Write( campaign->script.GetDataPtr( ), length ) == length;
+		} else {
+			lwoSettings_t modelSettings;
+			modelSettings.geometry			= settings.geometry;
+			modelSettings.materialNames		= materials;
+			modelSettings.materialNameCount = materialCount;
+			modelSettings.spriteMaterials	= sprites.Ptr( );
+			modelSettings.nativeSurfaces	= settings.nativeSurfaces;
+			modelSettings.triangleSoupOnly	= brushWorld;
+			modelSettings.omitFogBoundaries = materials != NULL;
+			modelSettings.outputLimit		= remainingOutput;
+			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
+		}
+		if ( success ) {
+			remainingOutput -= i == 0	? materialReport.bytesWritten
+							   : i == 1 ? mapReport.bytesWritten
+							   : i == 2 ? entityReport.bytesWritten
+							   : i == 3 ? modelReport.bytesWritten
+										: uint64_t( file->Tell( ) );
+			success = file->Sync( );
+		}
+	}
+	if ( success && projectorAreas != NULL ) {
+		idMapFile generated;
+		if ( !generated.Parse( pending[ 1 ], true, false, false ) ) {
+			common->Warning( "jkxQ3Convert: cannot parse pending native map for area verification: %s",
+							 pending[ 1 ].c_str( ) );
+			success = false;
+		} else if ( generated.GetGeometryCRC( ) != projectorMapCRC ) {
+			common->Warning( "jkxQ3Convert: generated map geometry does not match the native PROC (%u versus %u)",
+							 generated.GetGeometryCRC( ), projectorMapCRC );
+			success = false;
+		}
+	}
+	// Multiplayer clients resolve dynamically spawned brush models by entityDef index.
+	// Publish the definitions before promoting their map so a collision rolls back the scene.
+	if ( success && asteroidDefs.Length( ) > 0 && sceneFiles ) {
+		const idStr path = idStr( "def/" ) + outputNamespace.assets + "_" + stem + "_asteroids.def";
+		success =
+			PublishSceneMedia( path, asteroidDefs.GetDataPtr( ), asteroidDefs.Length( ), remainingOutput, *sceneFiles );
+		if ( !success ) {
+			common->Warning( "jkxQ3Convert: could not publish asteroid templates %s", path.c_str( ) );
+		}
+	}
+	bool promoted[ 6 ] = { };
+	for ( int i = 0; i < count && success; ++i ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ) {
+			continue;
+		}
+		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );
+		if ( success ) {
+			promoted[ i ] = true;
+		}
+	}
+	if ( success ) {
+		success = DeclManager_RegisterFile( outputs[ 0 ], DECL_MATERIAL );
+		if ( !success ) {
+			common->Warning( "jkxQ3Convert: generated map material file could not be registered" );
+		}
+	}
+	if ( !success ) {
+		for ( int i = 0; i < count; ++i ) {
+			if ( created[ i ] ) {
+				fileSystem->RemoveFileChecked( pending[ i ] );
+			}
+		}
+		for ( int i = 0; i < count; ++i ) {
+			if ( promoted[ i ] ) {
+				fileSystem->RemoveFileChecked( outputs[ i ] );
+			}
+		}
+		if ( modelReport.error == LWO_BAD_SPRITE ) {
+			common->Warning( "jkxQ3Convert: source surface %d is not a supported billboard quad",
+							 modelReport.geometry.sourceIndex );
+		}
+		common->Warning(
+			"jkxQ3Convert: native map export failed (materials %d, map %d, geometry %d, entities %d, model %d)",
+			int( materialReport.error ), int( mapReport.error ), int( mapReport.geometry.error ),
+			int( entityReport.error ), int( modelReport.error ) );
+		if ( mapReport.failedLightEntity >= 0 ) {
+			common->Warning(
+				"jkxQ3Convert: light trim trace failed at source light %d (sample/work limit, cancellation "
+				"or invalid BSP)",
+				mapReport.failedLightEntity );
+		}
+		return false;
+	}
+	if ( pointTrim != NULL ) {
+		common->Printf( "jkxQ3Convert: trimmed %d point lights with %llu %s rays\n", mapReport.trimmedPointLights,
+						static_cast<unsigned long long>( mapReport.pointRays ),
+						worldTriangles != NULL ? "combined brush/triangle" : "world-brush" );
+	}
+	if ( groupPoints ) {
+		common->Printf( "jkxQ3Convert: assigned %d overlapping authored lights to the subgroup\n",
+						mapReport.groupedAuthoredLights );
+	}
+	if ( spotTrim != NULL ) {
+		common->Printf( "jkxQ3Convert: trimmed %d spotlights (%d tilted caps) with %llu world-brush rays\n",
+						mapReport.trimmedSpotlights, mapReport.tiltedSpotlights,
+						static_cast<unsigned long long>( mapReport.spotlightRays ) );
+	}
+	if ( projectorAreas != NULL ) {
+		common->Printf( "jkxQ3Convert: native areas trimmed %d spotlight volumes\n", mapReport.areaTrimmedSpotlights );
+	}
+	if ( bakeOnlyPoints ) {
+		common->Printf( "jkxQ3Convert: tagged %d static point lights for grid capture only\n",
+						mapReport.bakeOnlyPointLights );
+	}
+	if ( mapReport.structuralBrushes > 0 ) {
+		common->Printf( "jkxQ3Convert: reconstructed %d structural brushes from source BSP leaves\n",
+						mapReport.structuralBrushes );
+	}
+	if ( settings.retainedLights != NULL ) {
+		common->Printf( "jkxQ3Convert: emitted %d retained source lights\n", mapReport.retainedLights );
+	}
+	common->Printf( "jkxQ3Convert: wrote %s (%d brushes: %d opaque, %d non-opaque solid, %d filtered)\n",
+					outputs[ 1 ].c_str( ), mapReport.brushes, mapReport.opaqueBrushes, mapReport.nonOpaqueBrushes,
+					mapReport.filteredBrushes );
+	common->Printf( "jkxQ3Convert: %d non-collision brushes, %d source portal volumes reported; native portals, "
+					"surface collision, campaign entities and material conversion remain unqualified.\n",
+					mapReport.nonCollisionBrushes, mapReport.sourceAreaPortals );
+	common->Printf(
+		"jkxQ3Convert: retained %d source entities / %d ordered pairs in %s; exported %d player-start markers.\n",
+		entities.Count( ), entities.PairCount( ), outputs[ 2 ].c_str( ), mapReport.playerStarts );
+	return true;
+}
+
+static uint64_t PathMemory( const idList<idStr> &paths ) {
+	uint64_t memory = uint64_t( paths.NumAllocated( ) ) * sizeof( idStr );
+	for ( int i = 0; i < paths.Num( ); ++i ) {
+		memory += uint64_t( paths[ i ].Allocated( ) );
+	}
+	return memory;
+}
