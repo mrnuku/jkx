@@ -14,7 +14,7 @@ bool GridDigestMatches( const byte *digest, const idStr &expected ) {
 }
 
 bool GridMapDigest( const char *path, byte *digest ) {
-	idFile	   *source = fileSystem->OpenExplicitFileRead( path );
+	idFile	   *source = fileSystem->OpenFileRead( path, false );
 	idFileLocal file( source );
 	if ( !source || source->Length( ) <= 0 ) {
 		return false;
@@ -91,8 +91,7 @@ bool InstallGrid( const char *map, const char *pending ) {
 	}
 	idStr base = pending;
 	base.AppendPath( "jkx" );
-	idStr scene = base;
-	scene.AppendPath( va( "maps/%s.map", map ) );
+	const idStr scene = va( "maps/%s.map", map );
 	byte digest[ idCrypto::SHA256_DIGEST_BYTES ];
 	if ( !GridMapDigest( scene, digest ) ) {
 		return false;

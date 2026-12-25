@@ -202,6 +202,8 @@ idStr Digest( const idStr &path ) {
 	return result;
 }
 
+#include "InstalledScene.inl"
+
 bool Complete( const Recipe &r, const idStr &dir ) {
 	for ( int i = 0; i < r.requirements.Num( ); ++i ) {
 		if ( !Regular( dir + "/jkx/" + r.requirements[ i ] ) ) {
@@ -260,11 +262,11 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 		return false;
 	}
 	idToken key;
-	int		checked = 0;
+	idStrList checked;
 	while ( lexer.ReadToken( &hash ) ) {
 		if ( hash == "complete" ) {
 			return lexer.ReadTokenOnLine( &key ) && key == r.key && !lexer.ReadToken( &hash ) && !lexer.HadError( ) &&
-				   checked >= r.requirements.Num( );
+				   checked.Num( ) == r.requirements.Num( );
 		}
 		if ( !lexer.ReadTokenOnLine( &key ) || !Safe( key ) || hash != Digest( dir + "/jkx/" + key ) ) {
 			return false;
@@ -273,7 +275,12 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 			 key.CheckExtension( ".skin" ) || key.CheckExtension( ".fx" ) || key.CheckExtension( ".lipsync" ) ) {
 			declarations.Append( key );
 		}
-		++checked;
+		if ( r.requirements.FindIndex( key ) >= 0 ) {
+			if ( checked.FindIndex( key ) >= 0 ) {
+				return false;
+			}
+			checked.Append( key );
+		}
 	}
 	return false;
 }
@@ -381,17 +388,6 @@ bool RunCommands( const Recipe &r, const idStr &dir, int phase, const idStr &ret
 	return phase <= current;
 }
 
-bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
-	size_t len;
-	char  *folder = static_cast<char *>( SDL_LoadFile( dir + "/source", &len ) );
-	if ( !folder ) {
-		return false;
-	}
-	idStr retail = folder;
-	SDL_free( folder );
-	return RunCommands( r, dir, phase, retail, NULL );
-}
-
 void InstallWorker( const idCmdArgs &args ) {
 	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) || !cvarSystem->GetCVarBool( "r_hiddenWindow" ) ||
 		 args.Argc( ) != 3 || ( idStr::Cmp( args.Argv( 1 ), "jk2" ) && idStr::Cmp( args.Argv( 1 ), "jk3" ) ) ||
@@ -436,22 +432,23 @@ void Worker( const idCmdArgs &args ) {
 		 args.Argc( ) != 3 ) {
 		return;
 	}
-	const Recipe *r	  = Lookup( args.Argv( 1 ) );
+	const q3converter::mapEntry_t *map = q3converter::FindMap( args.Argv( 1 ), "sp", false );
+	Recipe						   r;
 	idStr		  dir = cvarSystem->GetCVarString( "fs_savepath" );
 	dir.BackSlashesToSlashes( );
-	if ( !r || dir.Find( "/pending-" ) < 0 || !Regular( dir + "/source" ) ) {
+	if ( !map || dir.Find( "/pending-" ) < 0 || !InstalledRecipe( *map, r ) ) {
 		return;
 	}
 	const int phase = atoi( args.Argv( 2 ) );
 	if ( phase == -1 ) {
-		if ( !Regular( dir + "/jkx/maps/" + r->name + ".lightgridpack" ) ) {
+		if ( !Regular( dir + "/jkx/maps/" + r.name + ".lightgridpack" ) ) {
 			return;
 		}
-	} else if ( phase < 0 || !RunStage( *r, dir, phase ) ) {
+	} else if ( phase != 0 || !RunCommands( r, dir, phase, "", NULL ) ) {
 		common->Warning( "JKX worker failed on %s phase %d", args.Argv( 1 ), phase );
 		return;
 	}
-	SDL_SaveFile( dir + va( "/done-%d", phase ), r->key.c_str( ), r->key.Length( ) );
+	SDL_SaveFile( dir + va( "/done-%d", phase ), r.key.c_str( ), r.key.Length( ) );
 }
 
 bool Launch( const Recipe &r, const idStr &dir, int phase, const Settings *install = NULL,
@@ -461,100 +458,106 @@ bool Launch( const Recipe &r, const idStr &dir, int phase, const Settings *insta
 	idStr		map		= r.name;
 	const char	   *command	 = install ? "+jkxInstallTitle" : "+jkxBuildPhase";
 	const Settings *settings = install ? install : Active( );
-	const char *args[] = { Sys_EXEPath( ),
-						   "+set",
-						   "fs_game",
-						   "jkx",
-						   "+set",
-						   "fs_basepath",
-						   settings->quake4.c_str( ),
-						   "+set",
-						   "fs_savepath",
-						   dir.c_str( ),
-						   "+set",
-						   "fs_homepath",
-						   dir.c_str( ),
-						   "+set",
-						   "fs_devpath",
-						   dir.c_str( ),
-						   "+set",
-						   "fs_cachepath",
-						   dir.c_str( ),
-						   "+set",
-						   "jkx_worker",
-						   "1",
-						   "+set",
-						   "com_gameMode",
-						   "SP",
-						   "+set",
-						   "si_gameType",
-						   "singleplayer",
-						   "+set",
-						   "win_allowMultipleInstances",
-						   "1",
-						   "+set",
-						   "sys_allowMultipleInstances",
-						   "1",
-						   "+set",
-						   "win_noActivate",
-						   "1",
-						   "+set",
-						   "win_viewlog",
-						   "0",
-						   "+set",
-						   "r_hiddenWindow",
-						   "1",
-						   "+set",
-						   "r_renderApi",
-						   install && !idStr::Icmp( cvarSystem->GetCVarString( "r_renderApi" ), "vulkan" ) ? "vulkan"
-																										   : "gl",
-						   "+set",
-						   "r_fullscreen",
-						   "0",
-						   "+set",
-						   "r_fullscreenDesktop",
-						   "0",
-						   "+set",
-						   "r_borderless",
-						   "0",
-						   "+set",
-						   "r_borderlessDefaultMigrated",
-						   "1",
-						   "+set",
-						   "s_volume",
-						   "0",
-						   "+set",
-						   "s_musicVolume",
-						   "0",
-						   "+set",
-						   "com_skipLogoVideos",
-						   "1",
-						   "+set",
-						   "com_skipModVideos",
-						   "1",
-						   "+set",
-						   "g_autoSkipCinematics",
-						   "1",
-						   "+set",
-						   "ui_autoJoin",
-						   "0",
-						   "+set",
-						   "logFile",
-						   "1",
-						   "+set",
-						   "logFileName",
-						   "logs/prepare.log",
-						   "+set",
-						   "com_skipLoadingContinue",
-						   "1",
-						   "+set",
-						   "com_loadingContinueAutoAdvance",
-						   "1",
-						   command,
-						   map.c_str( ),
-						   number.c_str( ),
-						   "+quit",
-						   nullptr };
+	const idStr		cache	 = install ? dir : idStr( Root( ) ) + "content";
+	const char	   *args[]	 = { Sys_EXEPath( ),
+								 "+set",
+								 "fs_game",
+								 "jkx",
+								 "+set",
+								 "fs_basepath",
+								 settings->quake4.c_str( ),
+								 "+set",
+								 "fs_savepath",
+								 dir.c_str( ),
+								 "+set",
+								 "fs_homepath",
+								 dir.c_str( ),
+								 "+set",
+								 "fs_devpath",
+								 dir.c_str( ),
+								 "+set",
+								 "fs_cachepath",
+								 cache.c_str( ),
+								 "+set",
+								 "com_binaryRead",
+								 "0",
+								 "+set",
+								 "com_binaryWrite",
+								 "0",
+								 "+set",
+								 "jkx_worker",
+								 "1",
+								 "+set",
+								 "com_gameMode",
+								 "SP",
+								 "+set",
+								 "si_gameType",
+								 "singleplayer",
+								 "+set",
+								 "win_allowMultipleInstances",
+								 "1",
+								 "+set",
+								 "sys_allowMultipleInstances",
+								 "1",
+								 "+set",
+								 "win_noActivate",
+								 "1",
+								 "+set",
+								 "win_viewlog",
+								 "0",
+								 "+set",
+								 "r_hiddenWindow",
+								 "1",
+								 "+set",
+								 "r_renderApi",
+								 !idStr::Icmp( cvarSystem->GetCVarString( "r_renderApi" ), "vulkan" ) ? "vulkan" : "gl",
+								 "+set",
+								 "r_fullscreen",
+								 "0",
+								 "+set",
+								 "r_fullscreenDesktop",
+								 "0",
+								 "+set",
+								 "r_borderless",
+								 "0",
+								 "+set",
+								 "r_borderlessDefaultMigrated",
+								 "1",
+								 "+set",
+								 "s_volume",
+								 "0",
+								 "+set",
+								 "s_musicVolume",
+								 "0",
+								 "+set",
+								 "com_skipLogoVideos",
+								 "1",
+								 "+set",
+								 "com_skipModVideos",
+								 "1",
+								 "+set",
+								 "g_autoSkipCinematics",
+								 "1",
+								 "+set",
+								 "ui_autoJoin",
+								 "0",
+								 "+set",
+								 "logFile",
+								 "1",
+								 "+set",
+								 "logFileName",
+								 "logs/prepare.log",
+								 "+set",
+								 "com_skipLoadingContinue",
+								 "1",
+								 "+set",
+								 "com_loadingContinueAutoAdvance",
+								 "1",
+								 command,
+								 map.c_str( ),
+								 number.c_str( ),
+								 "+quit",
+								 nullptr };
 	const char *launch[ sizeof( args ) / sizeof( args[ 0 ] ) + 64 ];
 	int			argc = 0;
 	while ( args[ argc ] && idStr::Cmp( args[ argc ], command ) ) {
@@ -666,30 +669,13 @@ bool Launch( const Recipe &r, const idStr &dir, int phase, const Settings *insta
 }
 
 bool Build( const Recipe &r, const idStr &dir ) {
-	const char *title  = r.name.Icmpn( "jk2/", 4 ) == 0 ? "jk2" : "jk3";
-	idStr		folder = r.name.Icmpn( "jk2/", 4 ) == 0 ? Active( )->outcast : Active( )->academy;
-	if ( !folder.Length( ) || !ValidSource( folder, !idStr::Icmp( title, "jk3" ) ) ) {
-		if ( cvarSystem->GetCVarBool( "r_hiddenWindow" ) || !Repair( title ) ) {
-			return false;
-		}
-		folder = r.name.Icmpn( "jk2/", 4 ) == 0 ? Active( )->outcast : Active( )->academy;
-	}
-	if ( !SDL_CreateDirectory( dir + "/jkx" ) || !SDL_SaveFile( dir + "/source", folder.c_str( ), folder.Length( ) ) ) {
+	if ( !SDL_CreateDirectory( dir + "/jkx" ) ) {
 		return false;
-	}
-	int count = 1;
-	for ( int i = 0; i < r.commands.Num( ); ++i ) {
-		if ( r.commands[ i ][ 0 ] == "restart" ) {
-			++count;
-		}
 	}
 	if ( !BeginProgress( r.name, false ) ) {
 		return false;
 	}
-	bool ok = true;
-	for ( int i = 0; i < count && ok; ++i ) {
-		ok = Launch( r, dir, i );
-	}
+	bool ok = Launch( r, dir, 0 );
 	EndProgress( );
 	if ( !ok || !Complete( r, dir ) || !InstallGrid( r.name, dir ) ) {
 		return false;
@@ -705,12 +691,11 @@ bool Build( const Recipe &r, const idStr &dir ) {
 			return false;
 		}
 	}
-	SDL_RemovePath( dir + "/source" );
 	return Publish( r, dir );
 }
 
 void Precompute( const idCmdArgs &args ) {
-	if ( !Active( ) || args.Argc( ) != 2 || !Lookup( args.Argv( 1 ) ) ) {
+	if ( !Active( ) || args.Argc( ) != 2 || !q3converter::FindMap( args.Argv( 1 ), "sp", false ) ) {
 		common->Printf( "Use jkxPrepareMap <catalog name> from a configured installation\n" );
 		return;
 	}
@@ -724,8 +709,11 @@ void Maps( const idCmdArgs & ) {
 		return;
 	}
 	idStrList choices;
-	for ( int i = 0; i < catalog.Num( ); ++i ) {
-		const idStr &name = catalog[ i ].name;
+	for ( int i = 0; i < q3converter::MapCount( ); ++i ) {
+		const idStr name = q3converter::MapEntry( i ).id;
+		if ( !q3converter::FindMap( name, "sp", false ) || name == outcastSetup.name ) {
+			continue;
+		}
 		if ( ( !name.Icmpn( "jk2/", 4 ) ? Active( )->outcast : Active( )->academy ).Length( ) ) {
 			choices.Append( name );
 		}
@@ -1056,10 +1044,15 @@ bool Prepare( const char *name ) {
 		common->Warning( "JKX catalog unavailable" );
 		return false;
 	}
-	const Recipe *r = Lookup( name );
-	if ( !r ) {
-		return true;
+	const q3converter::mapEntry_t *map = q3converter::FindMap( name, "sp", false );
+	if ( !map ) {
+		return idStr::Icmpn( name, "jk2/", 4 ) && idStr::Icmpn( name, "jk3/", 4 );
 	}
+	Recipe compiled;
+	if ( !InstalledRecipe( *map, compiled ) ) {
+		return false;
+	}
+	const Recipe *r	   = &compiled;
 	const idStr root = Root( );
 	const idStr dir	 = root + "maps/" + r->key;
 	if ( mounted.FindIndex( dir ) >= 0 && fileSystem->ReadFile( "maps/" + r->name + ".map", nullptr ) > 0 ) {
