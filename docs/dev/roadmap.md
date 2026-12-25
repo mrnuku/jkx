@@ -489,7 +489,7 @@ and a packed source-grid writer remain open.
   Windows Release selected the JKX DLL and reached player spawn on both Kejim
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
-- [ ] **JKX-R05 - P1, incremental port rebuild.** Follow [X0–X12 completion batches](roadmap/jkx.md#cross-subsystem-completion-campaigns) from item feedback through remaining exceptions. Review architecture at 60% per variant.
+- [ ] **JKX-R05 - P1, incremental port rebuild.** Follow [L0–L7 ownership migration](roadmap/jkx.md#ownership-migration) before resuming [X0–X12 completion batches](roadmap/jkx.md#cross-subsystem-completion-campaigns). Retain the 60% review per variant.
   Naming/class-layout follow-up completed: `docs/dev/jkx-naming.json` records
   the 39 class extractions/renames and retail-first runtime mappings. Kejim
   Post/Pit Release checks passed with existing numerical lighting and grids.

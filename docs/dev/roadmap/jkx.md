@@ -256,9 +256,26 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 
 ## Phase 2 — Implementation across all four variants
 
+### Ownership migration
+
+Use the existing schema 5 [sharing reviews](../jkx-sourcemap.md#implementation-sharing) to guide placement across JK2SP, JK2MP, JK3SP and JK3MP in one game DLL. Keep the X campaign paused during this structural pass. Preserve its open outcomes and evidence.
+
+| Stage | Work | Exit check |
+|---|---|---|
+| L0 | Compare physical folders and reviewed participants with `python tools/jkx/sourcemap.py --ownership`. | Reconcile matrix totals with the dashboard. Separate repeated mappings, mixed ranges, irregular combinations, external paths and unresolved reviews. |
+| L1 | Establish dependency rules for all nine scopes and audit direct includes. | Identify sibling imports and cycles. Distinguish legitimate dispatcher dependencies from policy leaks and add regression checks. |
+| L2 | Extract Academy decisions used in both modes into `jk3/`. Start with saber bindings and fighter controls. | Confirm SP and MP callers independently. Preserve mode-specific rounding, loadout and replication. |
+| L3 | Isolate verified Outcast cross-mode decisions in `jk2/`. Review Classic HUD and footstep consumers first. | Retain campaign selectors separately. Document any group too small to justify extraction. |
+| L4 | Correct shared `sp/` and `mp/` placement. Trace MP lightning and throw helpers and campaign pickup eligibility. | Remove unnecessary sibling imports while preserving title-specific targeting and knockdown rules. |
+| L5 | Split mixed implementations by decision where a boundary improves maintenance. | Keep mixed dispatchers and irregular combinations with their existing owners when appropriate. Record exact participants and reasons for exceptions. |
+| L6 | Move remaining verified shared subsystems to explicit `common/` in small mechanical commits. | Check includes, build manifests, fixtures, rename detection and bindings after each group. Leave native SDK and converter files in place. |
+| L7 | Compare the final placement report with L0 and reconcile outstanding bindings. | Validate the dashboard, review residual exceptions and run grouped regressions across affected variants before returning to X batches. |
+
+Use one coherent dependency group per batch. Trace all four paths with Git history and warm clangd-rslvr before extraction. Preserve existing behavior and stable IDs, update evidence and rebind affected targets in each stage. Follow [batched qualification](../jkx-sourcemap-qualification.md) including save, prediction and replication checks. Record blockers with an owner and next check. Changes in placement alone earn no implementation credit.
+
 ### Common-first campaigns
 
-Start with [X0–X12 completion batches](#cross-subsystem-completion-campaigns). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+After [L0–L7](#ownership-migration), resume [X0–X12 completion batches](#cross-subsystem-completion-campaigns). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
