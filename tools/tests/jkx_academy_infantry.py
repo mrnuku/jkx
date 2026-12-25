@@ -115,20 +115,27 @@ def run(q4, skill, group):
                      f'testMission call preparePush "configs/{label}.script"',
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
                      "waitMsec 500", 'spawn academy_boba_fett name hunter team 1 origin "180 -4643 905" angle 0 neverDormant 1',
-                     "waitMsec 300", "testMission call launchHunter", "waitMsec 450", "testMission hunter",
+                     # A vertical impulse by itself does not request jet flight. Raven's
+                     # falling trigger starts the pack on contact with a jet-capable NPC.
+                     "waitMsec 300", 'spawn world_hurt name flight_zone origin "180 -4643 975" mins "-48 -48 -40" maxs "48 48 100" spawnflags 36',
+                     "testMission call launchHunter", "waitMsec 450", "remove flight_zone", "testMission hunter",
                      "openq4_testInput 100 impulse 55 aim hunter",
-                     "waitMsec 300", "testMission hunter", "testMission call readPush", "remove hunter", "remove victim",
+                     "waitMsec 32", "testMission call readPush", "waitMsec 268", "testMission hunter", "remove hunter", "remove victim",
                      "waitMsec 1600", "setviewpos 600 -4643 971 0 180 0", "notarget", "waitMsec 500",
                      'spawn academy_rockettrooper2officer name officer team 1 origin "180 -4643 905" angle 0 neverDormant 1',
-                     "waitMsec 650", "openq4_testInput 1500 jump", "waitMsec 750", "testMission player1",
+                     # Isolate a held Force jump from the contextual saber flip-stab.
+                     "give weapons", "weapon 2", "waitMsec 1600", "openq4_testInput 1500 jump", "waitMsec 80",
+                     "testMission player1", "waitMsec 420", "testMission player1",
                      "waitMsec 2000", "testMission player1", "testMission officer"]
     if group == "counter":
         commands += ["setviewpos 300 -4643 971 0 0 0", "waitMsec 500",
                      f'testMission call preparePush "configs/{label}.script"', "waitMsec 500", "testMission player1", "testMission call readPush"]
         for yaw in (0, 90, 180, 270, 180, 180):
             commands += [f'spawn academy_boba_fett name receiver team 1 ignore_enemies 1 origin "440 -4643 905" angle {yaw} neverDormant 1',
-                         "waitMsec 550", "openq4_testInput 100 impulse 54 aim receiver", "waitMsec 280",
-                         "testMission receiver", "testMission player1", "testMission call readPush", "waitMsec 1200", "remove receiver", "waitMsec 700"]
+                         # Sample the cast before regeneration, then sample the pose at 280 ms.
+                         "waitMsec 550", "openq4_testInput 100 impulse 54 aim receiver", "waitMsec 32",
+                         "testMission call readPush", "waitMsec 248", "testMission receiver", "testMission player1",
+                         "waitMsec 1200", "remove receiver", "waitMsec 700"]
     for role, gap in GROUPS[group]:
         flags = "no_groups 1" if group == "heavy" else ""
         if group == "cloak":
