@@ -126,17 +126,36 @@ def check_audio_owners(files, owners, title):
                      player_baton=2, player_bowcaster=6, player_bryar=2, player_demp2=6, player_detpack=5,
                      player_disruptor=8, player_flechette=6, player_repeater=5, player_rocket=6, player_thermal=8,
                      player_tripmine=6, post_hall_explosions=2, probe=7, security_cameras=1, shuttle_guard=7)
+        banks.update(force=29, jk2_arena=29, jk2_beam=6, jk2_feedback=5, jk2_targeting=2,
+                     minemonster=20, turret_fire=2)
         banks.update(footsteps=8, jk2_animation=49, jk2_mp_splash=4, jk2_victory=1, jk2_movement=40)
     else:
-        banks["jk3_movement"] = 84
+        banks.update(jk3_movement=84, jk3_arena=25, jk3_beam=6, jk3_feedback=2, jk3_targeting=4,
+                     jk3_boba_dust=5, jk3_concussion_flight=1, jk3_saber_menu=3, jk3_sabers=29)
+        banks["jk3/boss"] = 4
+    # Several retail members decode to identical PCM. A hash-only lookup
+    # can still select the wrong source and break an independent install.
+    bindings = {
+        f"{title}_targeting": {"rocket/tick": "weapons/rocket/tick", "rocket/lock": "weapons/rocket/lock"},
+        f"{title}_arena": {"interface/talk": "player/talk"},
+    }
+    if title == "jk3":
+        bindings["jk3_sabers"] = {"sab_audio_3": "null", "sab_block1": "weapons/saber/saberblock1"}
+        bindings["jk3_boba_dust"] = {f"boba_boot{i}": f"player/footsteps/boot{i}" for i in range(1, 5)}
+        bindings["jk3_targeting"].update({"vehicle/tick": "vehicles/weapons/common/tick",
+                                          "vehicle/lock": "vehicles/weapons/common/lock"})
     for wave in check_bacta_samples(owners, title):
         if not owners[wave].startswith(f"assets_{title}2"):
             raise ValueError(f"Expected a retail media owner for {wave}")
     for bank, count in banks.items():
         key = f"sound/{bank}.sndshd"
         with ZipFile(files[owners[key]]) as archive:
-            samples = {row.strip() for row in archive.read(key).decode("utf-8").splitlines()
-                       if row.strip().endswith(".wav")}
+            text = archive.read(key).decode("utf-8")
+            samples = {row.strip() for row in text.splitlines() if row.strip().endswith(".wav")}
+        for cue, expected in bindings.get(bank, {}).items():
+            blocks = re.findall(rf"^sound/{title}/{re.escape(cue)}\s*\{{([^}}]*)\}}", text, re.M)
+            if len(blocks) != 1 or re.findall(r"sound/\S+\.wav", blocks[0]) != [f"sound/{title}/{expected}.wav"]:
+                raise ValueError(f"{key} lost the authored sample for {cue}")
         if len(samples) != count:
             raise ValueError(f"{key} has {len(samples)} unique samples, expected {count}")
         for sample in samples:

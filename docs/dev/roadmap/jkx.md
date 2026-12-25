@@ -1133,6 +1133,16 @@ and the affected scene revisions invalidate earlier path layouts.
 Keep explicit networked shader names separate from their physical
 sample dependencies.
 
+Combined setup and offline reuse passed (17 packs, 7,889,390,015 bytes,
+276.563 and 2.906 seconds respectively). Comparing against the preceding
+equipment pass accounted for all 91 Outcast and 76 Academy WAV removals.
+161 were byte-identical and six beam sparks preserved every PCM sample
+through unsigned 8-bit to signed 16-bit expansion. Eleven duplicate
+candidates remain (15,250,660 bytes). Pit and Yavin1b exported independently
+in 32.021 and 78.199 seconds with 127 identical shared paths, zero conflicts.
+Local evidence under `.tmp/jkx` is in `retail-pack/20261225T214559.703094Z`
+and `setup-recipes/20261225T215054.603715Z`. In-game playback remains open.
+
 Continue with Outcast saber contacts, the Force crystal, shared
 bounce and crawl sample ownership. Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.

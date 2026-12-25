@@ -135,6 +135,33 @@ def check_academy_samples(archive, members, *, followup=True):
     return samples
 
 
+def check_bank_audio(archive, members, title):
+    """Standalone exports must own the physical samples behind stable cue names."""
+    banks = [f"{title}_arena", f"{title}_targeting"]
+    if title == "jk2":
+        banks.append("force")
+    else:
+        banks.extend(("jk3_beam", "jk3_sabers", "jk3_saber_menu", "jk3_boba_dust", "jk3_feedback",
+                      "jk3_concussion_flight", "jk3/boss"))
+    for bank in banks:
+        path = f"sound/{bank}.sndshd"
+        if path not in members:
+            raise ValueError(f"Missing sound bank {path}")
+        text = archive.read(path).decode("utf-8")
+        waves = re.findall(r"(?m)^\s*(sound/\S+\.wav)\s*$", text)
+        if not waves or any(not wave.startswith(f"sound/{title}/") or wave not in members for wave in waves):
+            raise ValueError(f"Unresolved sample in {path}")
+        if bank == "jk3_sabers":
+            names = re.findall(r"(?m)^sound/jk3/(sab_\w+)$", text)
+            if len(set(names)) != 29 or len(waves) != 29 or any(w.startswith("sound/jk3/sab_") for w in waves):
+                raise ValueError("Academy hilt shaders must reference retail samples")
+        if bank.endswith("_beam"):
+            for wave in waves:
+                with archive.open(wave) as stream:
+                    if stream.read(36)[34:] != b"\x10\x00":
+                        raise ValueError(f"Expected expanded PCM16 for {wave}")
+
+
 def check_motion_audio(archive, members, title):
     banks = {f"sound/{title}_movement.sndshd"}
     if title == "jk2":
@@ -172,6 +199,7 @@ def export(name, base, q4, logs):
                     raise ValueError(f"Missing {path}")
             check_scene_audio(archive, members, name)
             check_motion_audio(archive, members, title)
+            check_bank_audio(archive, members, title)
             if title == "jk3" or "def/bacta.def" in members:
                 check_bacta_samples(members, title)
             if title == "jk2":
