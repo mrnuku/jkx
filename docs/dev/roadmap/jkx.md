@@ -910,6 +910,22 @@ now lists immediate child folders from member paths, retaining the current
 search and pure-pack filters. Repeating the compile with the same archives
 sealed Pit and Pit2 without geometry changes or exceptions to leak checks.
 
+The configured SP worker now reads the mounted map and dependencies,
+including Pit's parent assets for Pit2. The compile key covers the mounted
+map bytes, catalog recipe, scene packs and applicable title and shared
+volume records. Setup remains the sole BSP export step. The worker checks
+the recipe again before dmap and the parent validates the receipt and
+distinct hashed PROC, CM and AAS32 entries before mounting the result.
+Q8 owns startup verification of the full asset volumes.
+
+With both source paths unavailable, first preparation and reuse took
+7.375 / 2.984 seconds for Pit and 6.750 / 2.922 seconds for Pit2, including
+Vulkan startup. Both PROC files and Pit2 CM matched the development
+files byte for byte. All six compiled headers agreed on geometry CRC
+`2185889249`. The older loose Pit CM and both AAS32 files differed in
+bytes. Compare against freshly compiled equivalent inputs before claiming
+collision or route equivalence.
+
 #### Automatic installer verification
 
 Maintain two small local records outside the generated archives.
