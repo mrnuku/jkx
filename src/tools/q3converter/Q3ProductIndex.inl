@@ -108,16 +108,12 @@ static bool CommitProducts( publication_t &transaction, const productIndex_t &in
 		   StageRecord( transaction, "installation.sha256", sums ) && transaction.Commit( );
 }
 
-static bool PublishMedia( publication_t &transaction, const char *title, assetSet_t &assets, const jobGraph_t &graph,
-						  idList<productMember_t> &members, const idStrList &keys, mediaProgress_t &progress ) {
-	productIndex_t index;
-	if ( !index.Load( ) ) {
-		common->Warning( "jkxQ3Convert: invalid media records or modified package, preserving existing files" );
-		return false;
-	}
+static bool StageMedia( publication_t &transaction, productIndex_t &index, const char *title, assetSet_t &assets,
+						const jobGraph_t &graph, idList<productMember_t> &members, const idStrList &keys,
+						mediaProgress_t &progress, int &changed ) {
 	const int consumer = !idStr::Cmp( title, "jk2" ) ? 1 : 2;
 	idDict	  wanted;
-	int		  changed = 0;
+	changed = 0;
 	for ( int first = 0; first < members.Num( ); ) {
 		const idStr			  &owner = members[ first ].owner;
 		const idStr			   leaf	 = owner + ".pk4";
@@ -181,7 +177,19 @@ static bool PublishMedia( publication_t &transaction, const char *title, assetSe
 			index.consumers.Delete( leaf );
 		}
 	}
-	return !changed || CommitProducts( transaction, index );
+	return true;
+}
+
+static bool PublishMedia( publication_t &transaction, const char *title, assetSet_t &assets, const jobGraph_t &graph,
+						  idList<productMember_t> &members, const idStrList &keys, mediaProgress_t &progress ) {
+	productIndex_t index;
+	if ( !index.Load( ) ) {
+		common->Warning( "jkxQ3Convert: invalid media records or modified package, preserving existing files" );
+		return false;
+	}
+	int changed;
+	return StageMedia( transaction, index, title, assets, graph, members, keys, progress, changed ) &&
+		   ( !changed || CommitProducts( transaction, index ) );
 }
 
 static bool ExportMedia( const char *title, const char *base, bool packed ) {
