@@ -3,6 +3,23 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// Q3_SetAim uses atoi and ignores values outside the 1..5 scale.
+constexpr int ScriptAimSP( float value ) {
+	return value >= 1.0f && value < 6.0f ? int( value ) : 0;
+}
+
+// SCF_DONT_FIRE stops autonomous choices. Explicit SCF_FIRE_WEAPON
+// still requests WeaponThink, including the windup of a charged shot.
+constexpr bool SuppressChargeSP( bool suppressed, bool forced ) {
+	return suppressed && !forced;
+}
+
+// NPC_ExecuteBState protects surrendering and escorted prisoners.
+// Academy's rampaging creatures ignore that rule except for Tuskens.
+constexpr bool SparePrisonerSP( bool academy, bool hostile, bool freeTeam, bool tusken, int draw ) {
+	return !hostile && ( !academy || !freeTeam || ( tusken && draw != 0 ) );
+}
+
 // A scripted move can keep its existing opponent with LOOK disabled.
 // Preserve the script's destination and never seek a new opponent then.
 constexpr bool NavGoalFireSP( bool hasGoal, bool done, bool reached, bool hasEnemy, bool look ) {

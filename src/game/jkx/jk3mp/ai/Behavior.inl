@@ -147,7 +147,14 @@ bool jkxNPC::RunBehaviorJK3MP( bool waiting ) {
 			// A marker-only graph can still be waiting for CalculatePaths.
 			// Enemy checks do not require a valid home node.
 			if ( search ) {
-				CheckClassicEnemyJK3MP( );
+				if ( CheckClassicEnemyJK3MP( ) ) {
+					const bool temporary = spawnArgs.GetBool( "temporarySearch" );
+					EndSearch( "bs_hunt_and_kill" );
+					if ( !temporary ) {
+						RunAndShootJK3MP( );
+					}
+					return true;
+				}
 			} else if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && CheckEnemyJK3MP( ) && wampa ) {
 				BeastRoarJK3MP( false );
 				lookForNewEnemyJK3MP = gameLocal.time + 5000 + gameLocal.random.RandomInt( 10001 );
@@ -169,5 +176,7 @@ bool jkxNPC::RunBehaviorJK3MP( bool waiting ) {
 		lookForNewEnemyJK3MP = gameLocal.time + 5000 + gameLocal.random.RandomInt( 10001 );
 		EndSearch( "bs_default" );
 	}
-	return !GetEnemy( );
+	// A persistent search executes RunAndShoot itself on acquisition.
+	// Keep the default specialist from taking a second decision this command.
+	return search || !GetEnemy( );
 }

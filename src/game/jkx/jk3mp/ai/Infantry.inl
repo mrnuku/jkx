@@ -1,4 +1,6 @@
 #include "Infantry.h"
+#include "../../ai/Attack.h"
+#include "../../ai/FollowerAim.inl"
 #include "BobaFett.h"
 #include "../../ai/StormtrooperTactics.h"
 #include "../../weapon/WeaponMelee.h"
@@ -105,10 +107,33 @@ static void InfantryAimJK3MP( idDict &args, int change, int now, int skill ) {
 		return;
 	}
 	if ( args.FindKey( "aimDebounce" ) ) {
-		args.SetInt( "currentAim",
-					 idMath::ClampInt( -30, args.GetInt( "aim", "3" ), args.GetInt( "currentAim" ) + change ) );
+		args.SetInt( "currentAim", AdjustAimJK3MP( args.GetInt( "currentAim" ), change, args.GetInt( "aim", "3" ) ) );
 	}
 	args.SetInt( "aimDebounce", now + 500 + ( 3 - skill ) * 100 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+}
+
+// NPC_ShotEntity probes the chest with a small box only for the E-11.
+// Use centered hull maxima rather than measuring from the feet.
+static void ShotEntityJK3MP( jkxNPC &self, trace_t &trace, const idVec3 &muzzle, idEntity &target, weapon_t weapon ) {
+	idVec3 spot = ArenaSenseOrigin( target );
+	if ( target.IsType( idActor::Type ) ) {
+		spot				   = jk2::ActorHeadSpot( static_cast<idActor &>( target ) );
+		const idBounds &bounds = target.GetPhysics( )->GetBounds( );
+		const bool		walker = !idStr::Icmp( target.spawnArgs.GetString( "npc_class" ), "atst" );
+		spot.z -= InfantryChestJK3MP( bounds[ 1 ].z - bounds[ 0 ].z - 24, walker );
+	}
+	const float half = InfantryLaneJK3MP( weapon );
+	if ( half > 0 ) {
+		const idVec3 size( half, half, half );
+		gameLocal.TraceBounds( &self, trace, muzzle, spot, idBounds( -size, size ), MASK_SHOT_BOUNDINGBOX, &self );
+	} else {
+		gameLocal.TracePoint( &self, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, &self );
+	}
+}
+
+static bool GlassBrushJK3MP( const idEntity &hit ) {
+	return !idStr::Icmp( hit.spawnArgs.GetString( "classname" ), "glass_pane" ) ||
+		   hit.spawnArgs.GetBool( "glass_pane" );
 }
 
 static void BlockedShotJK3MP( jkxNPC &actor, idEntity *hit ) {
@@ -136,8 +161,10 @@ static void BlockedShotJK3MP( jkxNPC &actor, idEntity *hit ) {
 }
 
 static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternate, int now, int skill ) {
-	const infantryBurstMP_t burst = InfantryBurstJK3MP( weapon, alternate, skill );
-	int						count = args.GetInt( "burstCount" );
+	const bool				initial = args.GetBool( "burstAlternate", alternate ? "1" : "0" );
+	const infantryBurstMP_t burst =
+		InfantryBurstJK3MP( weapon, initial, args.FindKey( "burstSkill" ) ? args.GetInt( "burstSkill" ) : skill );
+	int count = args.GetInt( "burstCount" );
 	// ShootThink starts a burst with the first shot already fired. Its
 	// sampled count is the number of additional shots before the pause.
 	if ( burst.maximum ) {
@@ -148,6 +175,7 @@ static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternat
 	}
 	args.SetInt( "burstCount", count );
 	args.SetInt( "shotTime", count ? now : now + burst.spacing );
+	args.SetInt( "attackDebounceTime", now + burst.spacing );
 }
 
 } // namespace jkx
@@ -259,6 +287,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	const idVec3 muzzle = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, eyes, viewAxis );
 	bool		 clear	= false;
 	bool		 ally	= false;
+	idVec3		 impact = vec3_origin;
 	if ( visible ) {
 		spawnArgs.SetInt( "enemyLastSeenTime", now );
 		spawnArgs.SetInt( "lastSeenEnemyTime", now );
@@ -267,16 +296,16 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 			ally = true;
 		} else if ( facing ) {
 			trace_t trace;
-			gameLocal.TracePoint( this, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, this );
+			jkx::ShotEntityJK3MP( *this, trace, muzzle, *target, weapon );
+			impact			 = trace.endpos;
 			idEntity  *hit	 = trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_WORLD
 								   ? gameLocal.entities[ trace.c.entityNum ]
 								   : NULL;
 			const bool actor = hit && hit->IsType( idActor::Type );
-			clear = jkx::InfantryClearJK3MP( hit == target || trace.fraction == 1,
-											 actor && jkx::ArenaNPCSide( *hit ) == jkx::ArenaNPCSide( *this, true ),
-											 hit && hit->fl.takedamage, hit && hit->spawnArgs.GetBool( "glass_pane" ),
-											 hit ? hit->health : 0 );
-			ally  = actor && jkx::ArenaNPCSide( *hit ) == jkx::ArenaNPCSide( *this );
+			clear			 = jkx::InfantryClearJK3MP(
+				hit == target, actor && jkx::ArenaNPCSide( *hit ) == jkx::ArenaNPCSide( *this, true ),
+				hit && hit->fl.takedamage, hit && jkx::GlassBrushJK3MP( *hit ), hit ? hit->health : 0 );
+			ally = actor && jkx::ArenaNPCSide( *hit ) == jkx::ArenaNPCSide( *this );
 			jkx::InfantryAimJK3MP( spawnArgs, clear ? 2 : 1, now, skill );
 			if ( clear ) {
 				spawnArgs.SetInt( "lastClearShotTime", now );
@@ -344,20 +373,25 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 			 jk2::RandomInteger( gameLocal.random, 11 ) || !spawnArgs.GetVector( "enemyLastSeenLocation", "", aim ) ) {
 			return true;
 		}
-		trace_t trace;
-		gameLocal.TracePoint( this, trace, muzzle, muzzle + viewAxis[ 0 ] * 8192, MASK_SHOT_BOUNDINGBOX, this );
+		// ST_CheckFireState reuses the obstructing shot. A new ray from
+		// the head is only needed when the lane had no impact position.
+		if ( impact == vec3_origin ) {
+			trace_t trace;
+			gameLocal.TracePoint( this, trace, eyes, eyes + viewAxis[ 0 ] * 8192, MASK_SHOT_BOUNDINGBOX, this );
+			impact = trace.endpos;
+		}
 		const bool explosive =
 			rocket || weapon == jkx::weapon_t::WP_FLECHETTE || ( weapon == jkx::weapon_t::WP_REPEATER && alternate );
-		if ( !jkx::BobaSuppressJK3MP( explosive, Max( now - lastSeen, now - seen ),
-									  ( trace.endpos - muzzle ).LengthSqr( ), ( trace.endpos - aim ).LengthSqr( ) ) ) {
+		if ( !jkx::BobaSuppressJK3MP( explosive, Max( now - lastSeen, now - seen ), ( impact - eyes ).LengthSqr( ),
+									  ( impact - aim ).LengthSqr( ) ) ) {
 			return true;
 		}
 		TurnToward( aim );
 	}
 	idEntity *opponent = target->IsType( idAI::Type ) ? static_cast<idAI *>( target )->GetEnemy( ) : NULL;
 	if ( spawnArgs.GetBool( "dontFire" ) || jkx::ProtectedTargetJK3MP( *this, *target ) ||
-		 ( opponent && jkxWeaponFire::Equipped( *target ) == jkx::weapon_t::WP_SABER &&
-		   jkxWeaponFire::Equipped( *opponent ) == jkx::weapon_t::WP_SABER ) ||
+		 jkx::DuelFireJK3MP( opponent != NULL, jkxWeaponFire::Equipped( *target ),
+							 opponent ? jkxWeaponFire::Equipped( *opponent ) : jkx::weapon_t::WP_NONE ) ||
 		 now < spawnArgs.GetInt( "weaponUntil" ) || now < spawnArgs.GetInt( "shotTime" ) ||
 		 !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
 		return true;
@@ -378,6 +412,9 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 								 const idVec3 &muzzle, const idVec3 &aim ) {
 	const int now	= gameLocal.time;
 	const int skill = g_npcspskill.GetInteger( );
+	if ( !guided ) {
+		spawnArgs.SetInt( "attackButtonUntil", now + 100 );
+	}
 	if ( weapon == jkx::weapon_t::WP_MELEE ) {
 		// The shipped arena sends unarmed Reborn to ST_Default. Even the
 		// named Force cultists use ordinary PM_Weapon punches on attack.

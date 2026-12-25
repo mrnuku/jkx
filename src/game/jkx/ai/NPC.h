@@ -43,6 +43,9 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	int ShotSpacingSP( ) const;
+	bool HasOffhandPistolJK3( ) const;
+	void MountPistolsJK3( );
 	static void CheckVictoryScript( idEntity *attacker, idActor &victim );
 	int ScriptGaitFlags( ) const;
 
@@ -230,6 +233,7 @@ protected:
 	bool CanAttackEnemy( idEntity &target, bool stationary );
 	void RecordShotSP( jkx::weapon_t weapon, bool alternate );
 	void RunAndShootSP( );
+	void RunAndShootJK3MP( );
 	void ChangeWeaponSP( const char *attackName );
 	void TrackPursuit( );
 	void UpdateBlockedNavigationJK3( );
@@ -456,7 +460,7 @@ protected:
 	bool CreatureBehaviorJK3MP( );
 	void BeastBehaviorJK3MP( bool rancor );
 	void BeastAttackJK3MP( bool rancor, float distance, bool charge );
-	void BeastContactJK3MP( const char *joint, float radius, bool grab, bool smash, bool bite, bool backhand );
+	void BeastContactJK3MP( const char *joint, bool grab, bool smash, bool bite, bool backhand );
 	bool BeastRoarJK3MP( bool rancor );
 	void CreatureAttackJK3MP( bool mine, float height );
 	void CreatureContactJK3MP( bool mine, int damage );
@@ -582,7 +586,7 @@ protected:
 	void BSEmplaced( );
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );
 
-	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
+	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis, bool lastShot = false );
 	idAnimatedEntity *CreateSaberHilts( );
 	void UpdateWristHiltsJK3( );
 	void PickupSaberSP( const idDict &item );

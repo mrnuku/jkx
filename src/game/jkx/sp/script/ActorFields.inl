@@ -134,7 +134,7 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 			value = args.GetBool( "npc_shields" ) ? 16384.0f : 0.0f;
 		}
 	} else if ( !idStr::Icmp( name, "SET_SHOT_SPACING" ) ) {
-		value = args.GetFloat( "burstSpacing" );
+		value = float( static_cast<jkxNPC &>( owner ).ShotSpacingSP( ) );
 	} else if ( !idStr::Icmp( name, "SET_NOAVOID" ) ) {
 		value = static_cast<jkxNPC &>( owner ).ScriptIgnoresObstacles( ) ? 32.0f : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_CHASE_ENEMIES" ) ) {

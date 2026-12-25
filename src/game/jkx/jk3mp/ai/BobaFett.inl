@@ -248,16 +248,14 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 	const bool	 rocket = weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER;
 	const idVec3 muzzle = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, jk2::ActorHeadSpot( *this ), viewAxis );
 	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, this );
+	jkx::ShotEntityJK3MP( *this, trace, muzzle, target, weapon );
 	idEntity  *hit	 = trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_WORLD
 						   ? gameLocal.entities[ trace.c.entityNum ]
 						   : NULL;
 	const bool actor = hit && hit->IsType( idActor::Type );
-	const bool clear =
-		visible && facing && !( rocket && distanceSq < 128 * 128 ) &&
-		( trace.fraction == 1 || hit == &target ||
-		  ( actor && jkx::ArenaNPCSide( *hit ) == jkx::ArenaNPCSide( *this, true ) ) ||
-		  ( hit && hit->fl.takedamage && ( hit->health < 40 || hit->spawnArgs.GetBool( "glass_pane" ) ) ) );
+	const bool clear = visible && facing && !( rocket && distanceSq < 128 * 128 ) &&
+					   ( hit == &target || ( actor && jkx::ArenaNPCSide( *hit ) == jkx::ArenaNPCSide( *this, true ) ) ||
+						 ( hit && hit->fl.takedamage && ( hit->health < 40 || jkx::GlassBrushJK3MP( *hit ) ) ) );
 	idVec3 aim = aimPoint;
 	if ( clear ) {
 		spawnArgs.SetVector( "enemyLastSeenLocation", spot );

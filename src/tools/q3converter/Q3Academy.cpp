@@ -1643,6 +1643,13 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			}
 		}
 	}
+	if ( infantry && library.FindKey( "BOTH_GUNSIT1" ) ) {
+		// Academy PM_Weapon selects this short torso clip with two pistols.
+		if ( !BindClip( out, "BOTH_GUNSIT1", library.GetString( "BOTH_GUNSIT1" ) ) ) {
+			return false;
+		}
+		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
+	}
 	if ( companion || infantry ) {
 		if ( !BindClip( out, "ranged_attack", library.GetString( "BOTH_ATTACK2" ) ) ) {
 			return false;

@@ -10,23 +10,25 @@ void jkxNPC::RecordShotSP( jkx::weapon_t weapon, bool alternate ) {
 		}
 		return;
 	}
+	const bool dual	   = academy && weapon == jkx::weapon_t::WP_BLASTER_PISTOL && HasOffhandPistolJK3( );
 	const bool single  = spawnArgs.FindKey( "burstSpacing" ) != NULL;
-	const int  spacing = single ? spawnArgs.GetInt( "burstSpacing" )
-								: jkx::ShotSpacingSP( weapon, academy, alternate, skill,
-													  !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) );
+	const int  spacing =
+		single ? spawnArgs.GetInt( "burstSpacing" )
+			   : jkx::ShotSpacingSP( weapon, academy, alternate, skill,
+									 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ), dual );
 	if ( !single && spacing <= 0 ) {
 		return;
 	}
 	// The initial shot starts the count. Only subsequent inputs consume it.
 	// The alternate E-11 already schedules these inputs as animation events.
 	int count = 0;
-	if ( !single && ( ( weapon == jkx::weapon_t::WP_REPEATER && !alternate ) ||
+	if ( !single && ( dual || ( weapon == jkx::weapon_t::WP_REPEATER && !alternate ) ||
 					  ( weapon == jkx::weapon_t::WP_BLASTER && alternate ) ) ) {
 		count = spawnArgs.GetInt( "burstCount" );
 		if ( count > 0 ) {
 			--count;
 		} else {
-			count = weapon == jkx::weapon_t::WP_REPEATER ? DecisionDelay( 3, 10 ) : 3;
+			count = dual ? DecisionDelay( 4, 12 ) : weapon == jkx::weapon_t::WP_REPEATER ? DecisionDelay( 3, 10 ) : 3;
 		}
 	}
 	spawnArgs.SetInt( "burstCount", count );

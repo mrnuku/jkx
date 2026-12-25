@@ -2,6 +2,7 @@
 #include "../entity/ScreenShake.h"
 #include "../../ai/BeastPolicy.h"
 #include "Throw.h"
+#include "../../combat/BoltRange.h"
 
 namespace jkx {
 
@@ -19,10 +20,11 @@ static idVec3 BeastThrowDirectionJK3MP( float yaw ) {
 
 } // namespace jkx
 
-void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool smash, bool bite, bool backhand ) {
-	const bool rancor = jkx::SpeciesJK3MP( this, "rancor" );
-	idVec3	   origin;
-	idMat3	   axis;
+void jkxNPC::BeastContactJK3MP( const char *joint, bool grab, bool smash, bool bite, bool backhand ) {
+	const bool	rancor = jkx::SpeciesJK3MP( this, "rancor" );
+	const float radius = jkx::BeastRadiusJK3( false, smash, bite );
+	idVec3		origin;
+	idMat3		axis;
 	if ( bite ) {
 		// Rancor_Bite requests crotchBolt. UpdateClientRenderinfo clears
 		// that humanoid bolt and Rancor_SetBolts never assigns it. Ghoul2
@@ -38,19 +40,20 @@ void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool
 								 jkx::alertType_t::SOUND );
 	}
 	// Wampa_Slash rolls once per swipe. Rancor damage is rolled for each victim.
-	const int slash = rancor	 ? 0
-					  : backhand ? 10 + jk2::RandomInteger( gameLocal.random, 6 )
-								 : 20 + jk2::RandomInteger( gameLocal.random, 11 );
-	idEntity *nearby[ 128 ];
-	const int count =
-		gameLocal.EntitiesTouchingBounds( this, idBounds( origin, origin ).Expand( radius ), -1, nearby, 128 );
+	const int			  slash = rancor	 ? 0
+								  : backhand ? 10 + jk2::RandomInteger( gameLocal.random, 6 )
+											 : 20 + jk2::RandomInteger( gameLocal.random, 11 );
+	idEntityPtr<idEntity> nearby[ jkx::MAX_BOLT_ENTITIES ];
+	const int			  count = jkx::BeastCandidatesJK3( *this, origin, radius, nearby );
 	for ( int i = 0; i < count; ++i ) {
-		if ( nearby[ i ] == this || !nearby[ i ]->IsType( idActor::Type ) ) {
+		idEntity *hit = nearby[ i ].GetEntity( );
+		if ( !hit || hit == this || !hit->IsType( idActor::Type ) ) {
 			continue;
 		}
-		idActor	   &actor	   = *static_cast<idActor *>( nearby[ i ] );
-		const float distanceSq = ( jkx::OutcastActorOrigin( actor ) - origin ).LengthSqr( );
-		if ( distanceSq > radius * radius || ( rancor && jkx::CapturedJK3( actor ) ) ) {
+		idActor				   &actor	   = *static_cast<idActor *>( hit );
+		const float				distanceSq = ( jkx::OutcastActorOrigin( actor ) - origin ).LengthSqr( );
+		const jkx::beastRange_t range = jkx::BeastContactRangeJK3( actor, distanceSq, radius, rancor, smash, bite );
+		if ( range == jkx::beastRange_t::Miss ) {
 			continue;
 		}
 		const char *kind = actor.spawnArgs.GetString( "npc_class" );
@@ -66,7 +69,7 @@ void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool
 			continue;
 		}
 		const bool stagger = jkx::BeastStaggerClassJK3( kind );
-		const bool inner   = distanceSq < 64 * 64;
+		const bool inner   = range == jkx::beastRange_t::Hit;
 		// Rancor_Swing selects the throw angles before rolling damage.
 		idVec3 push = vec3_origin;
 		if ( rancor && !smash && !bite ) {
@@ -84,7 +87,7 @@ void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool
 			actor.Damage( this, this, vec3_origin, "damage_beast_melee", float( damage ), INVALID_JOINT );
 		}
 		jkx::BeastSoundJK3MP( *this, bite ? "snd_chomp" : "snd_swipehit" );
-		bool knock = false;
+		bool knock		= false;
 		bool thrownDown = false;
 		if ( smash ) {
 			knock = stagger && ( inner || actor.GetPhysics( )->HasGroundContacts( ) );
@@ -173,28 +176,28 @@ void jkxNPC::BeastAttackJK3MP( bool rancor, float distance, bool charge ) {
 		switch ( attack ) {
 			case beastAttack_t::Slash:
 			case beastAttack_t::Leap:
-				BeastContactJK3MP( first ? "*r_hand" : "*l_hand", 88, false, false, false, false );
+				BeastContactJK3MP( first ? "*r_hand" : "*l_hand", false, false, false, false );
 				if ( first ) {
 					spawnArgs.SetInt( "attack_dmg2", now + 100 );
 				}
 				break;
 			case beastAttack_t::Backhand:
 				if ( first ) {
-					BeastContactJK3MP( "*l_hand", 88, false, false, false, true );
+					BeastContactJK3MP( "*l_hand", false, false, false, true );
 				}
 				break;
 			case beastAttack_t::Smash:
 				if ( first ) {
-					BeastContactJK3MP( "*l_hand", 128, false, true, false, false );
+					BeastContactJK3MP( "*l_hand", false, true, false, false );
 				}
 				break;
 			case beastAttack_t::Swing:
 				if ( first ) {
-					BeastContactJK3MP( "*r_hand", 88, true, false, false, false );
+					BeastContactJK3MP( "*r_hand", true, false, false, false );
 				}
 				break;
 			case beastAttack_t::Charge:
-				BeastContactJK3MP( NULL, 100, false, false, true, false );
+				BeastContactJK3MP( NULL, false, false, true, false );
 				if ( first ) {
 					spawnArgs.SetInt( "attack_dmg2", now + 450 );
 				}
@@ -234,7 +237,7 @@ void jkxNPC::BeastAttackJK3MP( bool rancor, float distance, bool charge ) {
 		const int remaining = animator.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( ) - now;
 		if ( jkx::RancorSwingJK3( false, remaining ) ) {
 			const bool grab = remaining < 1200 || remaining > 1350 || !jk2::RandomInteger( gameLocal.random, 3 );
-			BeastContactJK3MP( "*r_hand", 88, grab, false, false, false );
+			BeastContactJK3MP( "*r_hand", grab, false, false, false );
 		}
 	}
 	jkx::TimerDone2( spawnArgs, "attacking", now, true );

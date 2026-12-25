@@ -117,6 +117,10 @@ def roster():
             decl = (defs / f"jk3_{model}.def").read_text()
             assert "frame 2 ai_attack weapon rhand" in decl
             clips = ["ranged_attack", "walk", "run", "idle", "pain", "death"]
+            if name == "cultistcommando":
+                assert fields["npc_weapon"] == "wp_blaster_pistol" and fields["npc_rank"] == "ltcomm"
+                clips.append("BOTH_GUNSIT1")
+                assert re.search(r'^anim BOTH_GUNSIT1 "[^"]+"\s*\{\s*frame 2 ai_attack weapon rhand\s*\}', decl, re.M)
             if name in civilians:
                 clips += ["BOTH_COWER1", "BOTH_COWER1_START", "BOTH_COWER1_STOP",
                           "TORSO_SURRENDER_START", "TORSO_SURRENDER_STOP"]
@@ -134,6 +138,9 @@ def roster():
                 assert (game / path).is_file()
             mesh = re.search(r'^mesh (\S+)', decl, re.M)[1]
             assert (game / mesh).is_file()
+            if name == "cultistcommando":
+                joints = (game / mesh).read_text().split("mesh {", 1)[0]
+                assert '"rhang_tag_bone"' in joints and '"lhang_tag_bone"' in joints
             if name in infantry:
                 infantry_models[name] = mesh
             continue

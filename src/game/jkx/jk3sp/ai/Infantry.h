@@ -213,6 +213,11 @@ constexpr int BobaDirection( float forward, float right ) {
 
 constexpr int BOBA_FLAME_MS = 3000;
 
+constexpr bool BobaAlternateCommandJK3( weapon_t weapon, bool alternate ) {
+	return alternate && ( weapon == weapon_t::WP_BLASTER || weapon == weapon_t::WP_DISRUPTOR ||
+						  weapon == weapon_t::WP_ROCKET_LAUNCHER );
+}
+
 constexpr bool BobaFireReady( weapon_t weapon, float distance, int unseen ) {
 	return unseen < 1000 && ( weapon == weapon_t::WP_BLASTER || weapon == weapon_t::WP_DISRUPTOR ||
 							  ( weapon == weapon_t::WP_ROCKET_LAUNCHER && distance > 400 ) );

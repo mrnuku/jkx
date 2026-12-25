@@ -116,7 +116,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 	}
 	const bool	 wampa	= Wampa( );
 	const bool	 mutant = Mutant( );
-	const float	 radius = smash ? ( mutant ? 256 : 128 ) : bite ? 100 : mutant ? 200 : 88;
+	const float	 radius = jkx::BeastRadiusJK3( mutant, smash, bite );
 	const int	 slash	= wampa ? ( backhand ? Roll( 10, 15 ) : Roll( 20, 30 ) ) : 0;
 	const idVec3 origin = jkx::OutcastActorOrigin( *this );
 	if ( smash ) {
@@ -129,6 +129,8 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			}
 		}
 	}
+	idEntityPtr<idEntity> targets[ jkx::MAX_BOLT_ENTITIES ];
+	const int			  count = jkx::BeastCandidatesJK3( *this, point, radius, targets );
 	if ( !wampa && !bite ) {
 		// First sweep the hand's travel, then test the path from the body.
 		const idVec3 previous = spawnArgs.GetVector( "lastBeastHand" );
@@ -151,10 +153,8 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			hit->Damage( this, this, vec3_origin, "damage_beast_melee", damage, INVALID_JOINT );
 		}
 	}
-	idEntity *targets[ 128 ];
-	const int count = jkx::GetEntsNearBolt( *this, point, radius, targets );
 	for ( int i = 0; i < count; ++i ) {
-		idEntity *hit = targets[ i ];
+		idEntity *hit = targets[ i ].GetEntity( );
 		if ( !hit || hit == this ) {
 			continue;
 		}
@@ -164,12 +164,13 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			}
 			continue;
 		}
-		idActor	   &actor	 = *static_cast<idActor *>( hit );
-		const float distance = ( jkx::OutcastActorOrigin( actor ) - point ).LengthSqr( );
-		if ( distance > Square( radius ) || ( !wampa && ( actor.IsHidden( ) || jkx::CapturedJK3( actor ) ) ) ) {
+		idActor				   &actor	 = *static_cast<idActor *>( hit );
+		const float				distance = ( jkx::OutcastActorOrigin( actor ) - point ).LengthSqr( );
+		const jkx::beastRange_t range	 = jkx::BeastContactRangeJK3( actor, distance, radius, !wampa, smash, bite );
+		if ( range == jkx::beastRange_t::Miss ) {
 			continue;
 		}
-		const bool inner = distance < Square( radius * 0.5f );
+		const bool inner = range == jkx::beastRange_t::Hit;
 		if ( wampa ) {
 			actor.Damage( this, this, vec3_origin, "damage_beast_melee", slash, INVALID_JOINT );
 			if ( backhand ) {
@@ -181,7 +182,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			continue;
 		}
 		if ( !smash && !bite ) {
-			if ( !actor.GetPhysics( )->GetContents( ) || !SharesPVS( actor ) || ( grab && Hold( actor ) ) ) {
+			if ( !SharesPVS( actor ) || ( grab && Hold( actor ) ) ) {
 				continue;
 			}
 			// A normal swing throws without direct damage. FASTKILL never applies to clients.

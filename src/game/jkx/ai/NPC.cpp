@@ -51,6 +51,7 @@
 #include "../sp/ClassDamage.h"
 #include "../sp/DeathDrops.h"
 #include "../sp/script/Equipment.h"
+#include "../sp/NPCFire.h"
 #include "../sp/force/PullDisarm.h"
 #include "../sp/force/ThrowActor.h"
 #include "../jk3sp/force/ScriptThrow.h"
@@ -798,6 +799,10 @@ void jkxNPC::Spawn( ) {
 		}
 		jkx::InitNPCLoadout( *this, variant );
 		jkx::PrecacheNPCWeapons( spawnArgs, variant );
+		if ( variant == jkx::gameVariant_t::JK3SP &&
+			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_BLASTER_PISTOL ) {
+			MountPistolsJK3( );
+		}
 	}
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	if ( AcademyBehavior( ) ) {
@@ -1923,6 +1928,13 @@ void jkxNPC::Think( ) {
 	}
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 && !aifl.dead ) {
 		MatchPlayerWeaponSP( );
+		// Academy rolls once per decision, not once for every shot check.
+		if ( AcademyBehavior( ) && GetEnemy( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "tusken" ) &&
+			 ActorSideSP( *this ) == -1 && !GetEnemy( )->spawnArgs.GetBool( "no_npc_shots" ) &&
+			 gameLocal.time >= spawnArgs.GetInt( "tuskenMercyTime" ) ) {
+			spawnArgs.SetInt( "tuskenMercy", DecisionDelay( 0, 4 ) );
+			spawnArgs.SetInt( "tuskenMercyTime", gameLocal.time + 100 );
+		}
 	}
 	if ( spawnArgs.FindKey( "hiddenDist" ) ) {
 		spawnArgs.Delete( "hiddenDist" );
@@ -2952,7 +2964,9 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	}
 	if ( scan && ( arena ? CheckClassicEnemyJK3MP( ) : ( enemy.ent || CheckForEnemy( true, false ) ) ) ) {
 		EndSearch( academy ? "bs_default" : "bs_hunt_and_kill" );
-		if ( !arena && search && jkx::SearchFiresSP( temporary, academy, false ) ) {
+		if ( arena && search && jkx::SearchFiresJK3MP( temporary, false ) ) {
+			RunAndShootJK3MP( );
+		} else if ( !arena && search && jkx::SearchFiresSP( temporary, academy, false ) ) {
 			RunAndShootSP( );
 		}
 		return;
@@ -2998,7 +3012,9 @@ void jkxNPC::UpdateWaypointOrder( ) {
 		const int current = SearchNode( goal );
 		if ( search && current < 0 ) {
 			EndSearch( "bs_stand_guard" );
-			if ( !arena && jkx::SearchFiresSP( temporary, academy, true ) ) {
+			if ( arena && jkx::SearchFiresJK3MP( temporary, true ) ) {
+				RunAndShootJK3MP( );
+			} else if ( !arena && jkx::SearchFiresSP( temporary, academy, true ) ) {
 				RunAndShootSP( );
 			}
 			return;
@@ -5412,13 +5428,12 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		SetAlternateFire( value != 0.0f );
 	} else if ( idStr::Icmp( field, "SET_AIM" ) == 0 ) {
-		if ( !( value >= 1.0f && value < 6.0f ) ) {
-			idThread::ReturnInt( 0 );
-			return;
+		// An ignored aim order must not abort the remaining script.
+		const int aim = jkx::ScriptAimSP( value );
+		if ( aim ) {
+			spawnArgs.SetInt( "aim", aim );
+			spawnArgs.SetFloat( "attack_accuracy", 2.0f * float( 6 - aim ) );
 		}
-		// Convert the Raven aim scale to the SDK shot jitter in degrees.
-		spawnArgs.SetInt( "aim", int( value ) );
-		spawnArgs.SetFloat( "attack_accuracy", 2.0f * float( 6 - int( value ) ) );
 	} else if ( idStr::Icmp( field, "SET_LOCKYAW_OFF" ) == 0 && value == 0.0f ) {
 		spawnArgs.SetBool( "yaw_locked", false );
 	} else if ( idStr::Icmp( field, "SET_LOCKYAW" ) == 0 ||
@@ -5628,7 +5643,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "no_npc_shots", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
 			spawnArgs.SetBool( "no_ranged_fire", enabled );
-			if ( enabled ) {
+			if ( jkx::SuppressChargeSP( enabled, spawnArgs.GetBool( "weapon_charge_forced" ) ) ) {
 				CancelWeaponCharge( );
 			}
 		} else if ( idStr::Icmp( field, "SET_LOCKED_ENEMY" ) == 0 ) {
@@ -6388,7 +6403,15 @@ bool jkxNPC::EquipBlaster( bool pistol ) {
 		}
 	}
 	held->Show( );
-	ChangeWeaponSP( pistol ? "bryar" : "e11" );
+	if ( pistol ) {
+		// The Academy pistol shares a Bryar projectile but has its own cost
+		// and cadence. Existing campaign declarations name the shared bolt.
+		held->spawnArgs.Set( "muzzle_attack", "blaster_pistol" );
+		if ( !spawnArgs.FindKey( "def_attack_blaster_pistol" ) ) {
+			spawnArgs.Set( "def_attack_blaster_pistol", spawnArgs.GetString( "def_attack_bryar" ) );
+		}
+	}
+	ChangeWeaponSP( pistol ? "blaster_pistol" : "e11" );
 	spawnArgs.SetBool( "weapon_none", false );
 	ForceTacticalUpdate( );
 	return true;
