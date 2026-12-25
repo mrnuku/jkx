@@ -18,16 +18,17 @@ def check_group(title, group, samples, publish):
     path = GAME / f"sound/{title}_{group}.sndshd"
     text = path.read_text(encoding="utf-8")
     root = f"sound/{title}/{group}/"
+    sample_root = f"sound/{title}/weapons/melee/" if group == "melee" else root
     for cue, files in samples.items():
         key = root + cue
         blocks = re.findall(rf"(?m)^{re.escape(key)}\s*\{{([^}}]*)\}}", text)
-        expected = [root + name + ".wav" for name in files]
+        expected = [sample_root + name + ".wav" for name in files]
         if cue == "loop":
             expected[:0] = ["looping", "noRandomStart"]
         if len(blocks) != 1 or blocks[0].split() != expected:
             raise AssertionError(f"Incorrect native shader {key} in {path}")
         for name in files:
-            sample = GAME / (root + name + ".wav")
+            sample = GAME / (sample_root + name + ".wav")
             with sample.open("rb") as stream:
                 header = stream.read(12)
             if header[:4] != b"RIFF" or header[8:] != b"WAVE":

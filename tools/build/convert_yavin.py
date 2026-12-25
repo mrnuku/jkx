@@ -1344,9 +1344,11 @@ def read_jobs(path, allowed):
     return jobs
 
 
-def campaign_assets(base, run, task, *options):
-    command = ["+jkxQ3Convert", "--title", "jk3", "campaign-assets", str(base), task, *options, "+quit"]
-    return native_campaign_batch(run, "academy-" + task, command, f"jkxQ3Convert: Academy campaign export complete {task}")
+def campaign_assets(base, run, task, *options, title="jk3"):
+    game = "Outcast" if title == "jk2" else "Academy"
+    command = ["+jkxQ3Convert", "--title", title, "campaign-assets", str(base), task, *options, "+quit"]
+    return native_campaign_batch(run, game.lower() + "-" + task, command,
+                                 f"jkxQ3Convert: {game} campaign export complete {task}")
 
 
 def native_campaign_batch(run, label, command, completion):
@@ -1555,7 +1557,7 @@ def publish_hit_feedback(base, run, title, task="hit-feedback"):
             (game / key).unlink(missing_ok=True)
 
 
-def publish_campaign(base, run, task, filename):
+def publish_campaign(base, run, task, filename, *, title="jk3"):
     receipt = ROOT / ".tmp/jkx" / filename
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
     if task == "jk2-hud-holdables":
@@ -1567,7 +1569,7 @@ def publish_campaign(base, run, task, filename):
         if keys != ["def/jk2_arsenal_data.def"]:
             raise ValueError(f"Unexpected Outcast arsenal outputs: {keys}")
     else:
-        keys = campaign_assets(base, run, task)
+        keys = campaign_assets(base, run, task, title=title)
     for key in keys:
         dest = RUNTIME / "jkx" / key
         if dest.resolve() != dest or (dest.exists() and sha256(dest.read_bytes()).hexdigest() != previous.get(key)):
@@ -1607,7 +1609,7 @@ def main():
                              "character-refresh", "sabers", "refresh-script", "hit-feedback", "body-effects",
                          ) or label in (
                                                           "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
-                                                          "outcast-thermal", "academy-disintegration", "academy-concussion-beam",
+                                                          "outcast-thermal", "outcast-disintegration", "academy-disintegration", "academy-concussion-beam",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
                                                           "academy-hud-holdables", "outcast-hud-holdables") else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
@@ -1665,7 +1667,7 @@ def main():
             promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-punch.json"
         keys = ["textures/jk3/melee/steam.jpg", "effects/jk3/melee.fx", "sound/jk3_melee.sndshd",
-                "materials/jk3/melee.mtr", *(f"sound/jk3/melee/punch{i}.wav" for i in range(1, 5))]
+                "materials/jk3/melee.mtr", *(f"sound/jk3/weapons/melee/punch{i}.wav" for i in range(1, 5))]
         if receipt.exists():
             previous = publish_arena_sound_file(RUNTIME / "jkx", receipt, "jk3", "melee")
             for key in keys:
@@ -1816,7 +1818,7 @@ def main():
         if args.step == "selection":
             return
     if args.step == "disintegration":
-        publish_campaign(base, run, "disintegration", "disintegration.json")
+        publish_campaign(base, run, "disintegration", "disintegration.json", title=args.title)
         return
     if args.step == "concussion-beam":
         publish_campaign(base, run, "concussion-beam", "jk3-concussion-beam.json")
