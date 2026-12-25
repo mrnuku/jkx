@@ -29,4 +29,13 @@ constexpr bool JediCloakSP( bool academy, bool shadowClass, bool shadowType ) {
 	return shadowClass && ( !academy || shadowType );
 }
 
+// The pain timer's exact boundary leaves the device in its previous state.
+// Academy sets EF_FORCE_DRAINED on grabs, not ordinary ranged Drain hits.
+constexpr bool JediCloakedSP( bool academy, bool cloaked, bool lit, bool thrown, int health, int gripUntil,
+							  int grabbedUntil, int painUntil, int now ) {
+	if ( lit || thrown || health <= 0 || gripUntil > now || ( academy && grabbedUntil > now ) || painUntil > now ) {
+		return false;
+	}
+	return painUntil < now || cloaked;
+}
 }

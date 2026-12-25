@@ -7602,3 +7602,9 @@ Academy SP Sand Creature pulses use the movement particle converter with the sou
 ## X8 capture and release victims
 
 Raven d71d53e8 FxSystem::GetBoltMatrix exchanges the first two axes. The native converter preserves negative Z on the mouth and imports four mrancor/breath groups for a 280 ms pulse. FxScheduler chooses spark elasticity once per particle. BSE accepts descending bounce ranges and leaves scalar random sequences unchanged. The Wampa uses the Rancor swipe sample. Humanoid models bind captive legs and hang poses. Check the pulse against direct damage, spark collision and channel interruption. Player severing uses the existing limb owner. NPC cut replication and death and jump cue equivalence remain unresolved.
+
+## X9 Resolve boss phases
+
+Trace EV_KOTHOS_BEAM through the two hand choices and linked partner separately from health transfer. Preserve the line and burst graphs from 7eeb0aed7. The Kothos pulse belongs on Rosh and eligible healers, with the independent rise interval. Academy sword and scepter effects are bound by the native duelist export. Outcast Galak's mechanical attachments and effects belong to its own export.
+
+The native boss reader extends the existing runner envelopes. It exports sprite, light, beam, electricity, sound and impact stages into Q4 effect declarations. The runner's FinishSpawn curve seed remains owned by BSE. Keep visual differences open for the authored cylinder rims, randomized shader alternatives, Galak spark impacts and exact sphere distributions. Check the three slam rings and footprint against retail, including the two radius envelopes and height. The current oriented layer alone cannot verify the cylinder volume. Check additive intensity and transient sound ownership in Vulkan before claiming visual parity.

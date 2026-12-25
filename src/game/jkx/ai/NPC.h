@@ -89,6 +89,8 @@ public:
 	void ApplyLockPoseJK3MP( );
 	bool JediLockAttackJK3MP( int remaining );
 	void JediFlightUpdateJK3MP( );
+	void ReceiveLightningFromJK3MP( idActor &caster, int rank, bool melee, const idVec3 &direction,
+									const idVec3 &impactPoint );
 
 	const jkx::saberFlight_t &JediFlightJK3MP( ) const {
 		return jediFlightJK3MP;
@@ -361,6 +363,10 @@ protected:
 	void RateNewEnemyJK3MP( const idEntity &target );
 	void JediErosionJK3MP( int amount = -1 );
 	void JediPainJK3MP( idEntity *attacker );
+	void JediDestroyerJK3MP( );
+	void JediDestroyerAttackJK3MP( int reach );
+	void JediDestroyerFinishJK3MP( );
+	void JediDestroyerLoopJK3MP( bool active );
 	void JediCloakJK3MP( bool active );
 	void PresentCloakJK3MP( );
 	const idDeclSkin *jediCloakSkin	   = NULL;
@@ -428,7 +434,7 @@ protected:
 	void AlliedPatrolJK3MP( );
 	bool ApplyOrderJK3MP( int requested, bool scripted );
 	bool JediStepJK3MP( const idVec3 &spot, bool request, bool retreat, bool contact, bool useSeek );
-	void JediPursueJK3MP( idEntity &target );
+	void JediPursueJK3MP( idEntity &target, bool destroyer = false );
 	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
 	bool JediMoveClearJK3MP( int forward, int right, bool reset );
 	bool JediStrafeJK3MP( idEntity &target, bool defensive = false );

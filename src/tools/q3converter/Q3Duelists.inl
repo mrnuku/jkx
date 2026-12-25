@@ -149,7 +149,7 @@ static bool DeflectVoice( assetSet_t &assets, idDict &profile, idDict &speakers,
 }
 
 static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out,
-							   const idStr *droidHand = NULL ) {
+							   const idStr *droidHand = NULL, const idStr *swordTag = NULL ) {
 	out += va( "entityDef academy_%s\n{\n", role );
 	if ( profile.FindKey( "saberLockDistanceOffset" ) ) {
 		out += va( "\"saberLockDistanceOffset\" \"%s\"\n", profile.GetString( "saberLockDistanceOffset" ) );
@@ -184,6 +184,25 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 )def";
 	}
 	out += "\"def_saber_damage\" \"damage_academy_saber\"\n";
+	if ( !idStr::Icmp( profile.GetString( "class" ), "class_saboteur" ) ||
+		 !idStr::Icmpn( role, "shadowtrooper", 13 ) ) {
+		out += "\"snd_cloak\" \"duelist_cloak\"\n\"snd_decloak\" \"duelist_decloak\"\n";
+	}
+	if ( !idStr::Icmp( role, "tavion_scepter" ) ) {
+		out += "\"fx_beamWarmup\" \"effects/jk3/scepter/beam_warmup\"\n\"fx_slamWarmup\" "
+			   "\"effects/jk3/scepter/slam_warmup\"\n"
+			   "\"fx_scepterImpact\" \"effects/jk3/scepter/impact\"\n\"fx_scepterSlam\" \"effects/jk3/scepter/slam\"\n";
+	} else if ( !idStr::Icmp( role, "tavion_sith_sword" ) ) {
+		out += "\"fx_sword\" \"effects/jk3/scepter/sword\"\n";
+		out += "\"fx_swordRecharge\" \"effects/jk3/scepter/recharge\"\n\"fx_swordInvincibility\" "
+			   "\"effects/jk3/scepter/invincibility\"\n";
+	} else if ( !idStr::Icmp( role, "dkothos" ) || !idStr::Icmp( role, "vkothos" ) ||
+				!idStr::Icmp( role, "rosh_dark" ) ) {
+		out += "\"fx_kothosRecharge\" \"effects/jk3/force/kothos_recharge\"\n";
+	}
+	if ( swordTag ) {
+		out += *swordTag;
+	}
 	idStr npcClass = profile.GetString( "class" );
 	npcClass.StripLeading( "class_" );
 	if ( !idStr::Icmp( role, "dkothos" ) || !idStr::Icmp( role, "vkothos" ) ) {
@@ -301,7 +320,8 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 	out += va( "\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", role, binding.c_str( ) );
 	out += va( "\"npc_class\" \"%s\"\n", profile.GetString( "class" ) + 6 );
 	out += va( "\"maxs\" \"16 16 %d\"\n", profile.GetInt( "height", "64" ) );
-	if ( !idStr::Icmp( profile.GetString( "class" ), "class_saboteur" ) ) {
+	if ( !idStr::Icmp( profile.GetString( "class" ), "class_saboteur" ) ||
+		 !idStr::Icmpn( role, "shadowtrooper", 13 ) ) {
 		out += "\"snd_cloak\" \"duelist_cloak\"\n\"snd_decloak\" \"duelist_decloak\"\n";
 	}
 	// Saboteur and SaboteurCommando say WP_BLASTER_RIFLE, which is not
@@ -602,7 +622,12 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			}
 			InfantryDefinition( role, binding, profile, !armored, out );
 		} else if ( !plan ) {
-			DuelistDefinition( role, binding, profile, out );
+			idStr	   socket;
+			const bool sword = !idStr::Icmp( role, "tavion_sith_sword" );
+			if ( sword && !AcademySwordTag( assets, socket ) ) {
+				return false;
+			}
+			DuelistDefinition( role, binding, profile, out, NULL, sword ? &socket : NULL );
 		}
 	}
 	if ( plan ) {
@@ -629,7 +654,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
-		if ( !ExportTargetBeamMedia( assets, true ) ) {
+		if ( !ExportTargetBeamMedia( assets, true ) || !ExportBossEffects( assets, true ) ) {
 			return false;
 		}
 		// In SP_NPC_Jedi draw zero means Jedi2. ShadowTrooper uses the opposite order.

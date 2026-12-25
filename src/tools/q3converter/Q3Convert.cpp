@@ -23224,6 +23224,7 @@ static void ExportGeneratorSparks( const char *base ) {
 }
 
 #include "Q3BeamMedia.inl"
+#include "Q3BossEffects.inl"
 
 static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	const idStr image		= coreBeam ? "textures/jk2/core_beam.jpg" : "textures/jk2/target_beam.jpg";
@@ -26151,6 +26152,16 @@ bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int
 					  muzzle.joint.c_str( ), prefix, key.c_str( ), double( muzzle.offset.x ), double( muzzle.offset.y ),
 					  double( muzzle.offset.z ) );
 	}
+	return true;
+}
+
+bool AcademySwordTag( assetSet_t &assets, idStr &output ) {
+	ravenRigidTag_t tag;
+	idStr			joint;
+	if ( !ReadJK2SaberTag( assets, "models/weapons2/sith_scepter/sith_sword_w.glm", "*weapon", joint, tag, true ) ) {
+		return false;
+	}
+	AppendJK2SaberTag( output, "sword_weapon", joint, tag );
 	return true;
 }
 

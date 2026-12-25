@@ -23,14 +23,16 @@ void jkxNPC::JediPainJK3MP( idEntity *attacker ) {
 }
 
 void jkxNPC::JediCloakJK3MP( bool active ) {
+	// Even a repeated check restores FL_NOTARGET after external flag changes.
+	if ( active || spawnArgs.GetBool( "cloaked" ) || jkx::ForceClass( *this, "shadowtrooper" ) ) {
+		fl.notarget = active;
+	}
 	if ( spawnArgs.GetBool( "cloaked" ) == active ) {
 		return;
 	}
 	spawnArgs.SetBool( "cloaked", active );
-	fl.notarget = active;
 	ServerSendInstanceEvent( active ? EVENT_CLOAK_ON : EVENT_CLOAK_OFF, NULL, false, -1 );
-	const char *cue = active ? "sound/jk3/deployables/cloak" : "sound/jk3/deployables/decloak";
-	StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_ITEM, 0, true, NULL );
+	StartSound( active ? "snd_cloak" : "snd_decloak", SND_CHANNEL_ITEM, 0, true, NULL );
 }
 
 void jkxNPC::PresentCloakJK3MP( ) {
@@ -222,4 +224,97 @@ bool jkxNPC::JediVictoryJK3MP( bool fett ) {
 	}
 	spawnArgs.SetInt( "enemyCheckDebounceTime", now + 1000 + JediRandomJK3MP( 2001 ) );
 	return true;
+}
+
+// OpenJK adds a melee-only behavior before forced march. The temporary
+// rage is a body effect, not a player Force cast with an upkeep timer.
+void jkxNPC::JediDestroyerJK3MP( ) {
+	idEntity *target = GetEnemy( );
+	if ( !target || target->health <= 0 || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ) {
+		if ( target ) {
+			ClearEnemy( false );
+		}
+		JediPatrolJK3MP( );
+		return;
+	}
+	if ( !spawnArgs.GetInt( "charmUntil" ) && !spawnArgs.GetBool( "force_rage" ) ) {
+		spawnArgs.SetBool( "force_rage", true );
+		SendBodyPowerJK3MP( -1 );
+		JediDestroyerLoopJK3MP( true );
+	}
+	if ( GetPainDebounceTime( ) <= gameLocal.time && CheckClassicEnemyJK3MP( ) && GetEnemy( ) ) {
+		JediPursueJK3MP( *GetEnemy( ), true );
+	}
+}
+
+void jkxNPC::JediDestroyerLoopJK3MP( bool active ) {
+	if ( active == spawnArgs.GetBool( "destroyerLoop" ) ||
+		 idStr::Icmp( spawnArgs.GetString( "npc_type" ), "cultist_destroyer" ) ) {
+		return;
+	}
+	// The body-power event also reaches initial observers. Start the loop
+	// locally on each peer so a late join does not restart everyone else.
+	if ( active ) {
+		StartSound( "snd_destroyer_loop", SND_CHANNEL_BODY2, 0, false, NULL );
+	} else {
+		StopSound( SND_CHANNEL_BODY2, false );
+	}
+	spawnArgs.SetBool( "destroyerLoop", active );
+}
+
+void jkxNPC::JediDestroyerAttackJK3MP( int reach ) {
+	if ( !jkx::JediArmDestroyerJK3MP( reach ) ) {
+		return;
+	}
+	// OpenJK holds BOTH_FORCE_RAGE until its torso timer expires. The
+	// windup survives target loss and cannot be interrupted by damage.
+	const int anim = animator.GetAnim( "BOTH_FORCE_RAGE" );
+	if ( !anim ) {
+		return;
+	}
+	StopMove( MOVE_STATUS_DONE );
+	animator.Clear( ANIMCHANNEL_TORSO, gameLocal.time, 0 );
+	animator.Clear( ANIMCHANNEL_LEGS, gameLocal.time, 0 );
+	animator.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+	const int until = gameLocal.time + animator.AnimLength( anim );
+	fl.takedamage	= false;
+	SetPainDebounceTime( until );
+	spawnArgs.SetInt( "destroyerUntil", until );
+	if ( !spawnArgs.GetBool( "force_rage" ) ) {
+		spawnArgs.SetBool( "force_rage", true );
+		SendBodyPowerJK3MP( -1 );
+	}
+}
+
+void jkxNPC::JediDestroyerFinishJK3MP( ) {
+	const int now	= gameLocal.time;
+	const int until = spawnArgs.GetInt( "destroyerUntil" );
+	if ( until < 0 ) {
+		return;
+	}
+	if ( now >= nextSenseJK3MP ) {
+		nextSenseJK3MP = now + jkx::NPC_BEGIN_MS;
+		if ( jkx::JediExplodeJK3MP( until, now ) ) {
+			// WP_Explode deliberately drops team protection and damage
+			// reception before applying splash, then fires linked targets.
+			spawnArgs.SetInt( "destroyerUntil", -1 );
+			spawnArgs.Set( "npc_team", "team_free" );
+			spawnArgs.SetBool( "force_rage", false );
+			JediDestroyerLoopJK3MP( false );
+			SendBodyPowerJK3MP( -1 );
+			gameLocal.RadiusDamage( jkx::OutcastActorOrigin( *this ), this, this, NULL, NULL,
+									spawnArgs.GetString( "def_destroyer_damage" ) );
+			ActivateTargets( this );
+			PostEventMS( &EV_Remove, 50 );
+			return;
+		}
+		if ( GetEnemy( ) ) {
+			TurnToward( jkx::ArenaSenseOrigin( *GetEnemy( ) ) );
+		}
+	}
+	Turn( );
+	physicsObj.SetDelta( vec3_origin );
+	RunPhysics( );
+	UpdateAnimation( );
+	Present( );
 }

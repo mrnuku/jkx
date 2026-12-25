@@ -1,8 +1,10 @@
 jkxGalakMech::~jkxGalakMech( ) {
+	StopLaser( );
 	ClearShield( );
 }
 
 void jkxGalakMech::Hide( ) {
+	StopLaser( );
 	ClearShield( );
 	jkxNPC::Hide( );
 }

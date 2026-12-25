@@ -199,12 +199,53 @@ class SpecialistJobs(unittest.TestCase):
                 if "dual" in suffix or "staff" in suffix:
                     self.assertEqual(fields["saberAnimLevel"], "5")
 
+    def test_boss_media(self):
+        for title, filename, bindings in (
+            ("jk3", "jk3_duelists", {
+                "academy_tavion_scepter": ("beamWarmup", "slamWarmup", "scepterSlam", "scepterImpact"),
+                "academy_tavion_sith_sword": ("sword", "swordRecharge", "swordInvincibility"),
+                "academy_dkothos": ("kothosRecharge",),
+                "academy_vkothos": ("kothosRecharge",),
+                "academy_rosh_dark": ("kothosRecharge",),
+            }),
+            ("jk2", "jk2_galak_mech", {
+                "galak_mech_bindings": ("warmup", "beam", "small", "explode", "death"),
+            }),
+        ):
+            with self.subTest(title=title):
+                path = DEST / "def" / f"{filename}.def"
+                if not path.is_file():
+                    self.skipTest(f"{title} actors not staged")
+                actors = dict(re.findall(r"entityDef\s+(\w+)\s*\{([^}]+)\}", path.read_text()))
+                if title == "jk3":
+                    for part in ("joint", "origin", "axis"):
+                        self.assertIn(f'"sword_weapon_{part}"', actors["academy_tavion_sith_sword"])
+                    for role in ("academy_shadowtrooper", "academy_shadowtrooper2"):
+                        for cue in ("cloak", "decloak"):
+                            self.assertIn(f'"snd_{cue}" "duelist_{cue}"', actors[role])
+                materials = (DEST / f"materials/{title}/boss.mtr").read_text()
+                for image in re.findall(r"^map (\S+)", materials, re.M):
+                    self.assertTrue((DEST / image).is_file(), image)
+                for role, cues in bindings.items():
+                    fields = dict(re.findall(r'"fx_(\w+)" "([^"]+)"', actors[role]))
+                    for cue in cues:
+                        graph = (DEST / (fields[cue] + ".fx")).read_text()
+                        self.assertIn(f"effect {fields[cue]}\n", graph)
+                        for material in re.findall(r'material "([^"]+/boss/[^"]+)"', graph):
+                            self.assertIn(material + "\n{", materials)
+
     def test_arena_named_duelists(self):
         path = DEST / TASKS["arena-actors"][1]
         if not path.is_file():
             self.skipTest("Academy arena cast is not staged")
         cast = path.read_text()
         actors = dict(re.findall(r"entityDef\s+jk3_arena_npc_(\w+)\s*\{([^}]+)\}", cast))
+        destroyer = dict(re.findall(r'"(\w+)" "([^"]+)"', actors["cultist_destroyer"]))
+        self.assertIn('anim BOTH_FORCE_RAGE "', cast.split("model " + destroyer["model"] + " {", 1)[1].split("\nentityDef ", 1)[0])
+        self.assertTrue((DEST / (destroyer["snd_destroyer_loop"] + ".wav")).is_file())
+        explosion = actors[destroyer["def_destroyer_damage"].removeprefix("jk3_arena_npc_")]
+        for key, value in (("damage", 200), ("radius", 512), ("arenaSplash", 1)):
+            self.assertIn(f'"{key}" "{value}"', explosion)
         hilts = set(re.findall(r"entityDef\s+jk3_saber_(\w+)", (DEST / "def/jk3_sabers.def").read_text()))
         profiles = {}
         for role in ("luke", "desann", "tavion", "tavion_new", "tavion_scepter", "tavion_sith_sword", "kyle", "alora",
@@ -226,6 +267,8 @@ class SpecialistJobs(unittest.TestCase):
                         self.assertEqual(len(clips), 1, pose)
                         self.assertTrue((DEST / clips[0]).is_file(), pose)
                 if role.startswith("shadowtrooper"):
+                    for cue in ("snd_cloak", "snd_decloak"):
+                        self.assertTrue((DEST / (profiles[role][cue] + ".wav")).is_file())
                     for action in ("CLING", "DROP"):
                         clip = re.search(rf'anim BOTH_CEILING_{action} "([^"]+)"', model[1])
                         self.assertIsNotNone(clip)

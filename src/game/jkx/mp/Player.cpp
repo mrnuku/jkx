@@ -8843,8 +8843,15 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 	if ( &victim == this || !victim.fl.takedamage || victim.health <= 0 || victim.GetInstance( ) != GetInstance( ) ) {
 		return;
 	}
-	// ForceShootLightning can trace an object, but both games require
-	// traceEnt->client before applying damage or electrifying the victim.
+	// Arena NPCs have a client in codemp. Outcast's arena has no such
+	// actors, and a generic damageable entity is not a Force recipient.
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && victim.IsType( jkxNPC::Type ) ) {
+		if ( jkx::DuelOpponentMP( *this ) < 0 && ForceUse( ).CanUseFPNow( jkx::forceLoadout_t::Lightning ) ) {
+			static_cast<jkxNPC &>( victim ).ReceiveLightningFromJK3MP(
+				*this, ForceRank( "force_lightning_level" ), GetCurrentWeapon( ) == 12, direction, impactPoint );
+		}
+		return;
+	}
 	if ( !victim.IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}

@@ -7,22 +7,65 @@
 #include "JediRecovery.h"
 #include "Tavion.h"
 
-static void ScepterBeamJK3( idAnimatedEntity *staff, idDict &args ) {
-	if ( !jkx::BoltPulseJK3SP( args, "scepterBeamEnd", "scepterBeamNext", 50 ) ) {
+// Raven attaches warmup, beam and sword arcs in weapon space. A missing
+// socket must not put an effect at the actor's feet.
+static void WeaponEffectJK3( idAnimatedEntity &model, const idDict &sockets, const char *tag, const idDict &effects,
+							 const char *key ) {
+	const char *name = effects.GetString( key );
+	const char *bone = sockets.GetString( va( "%s_joint", tag ) );
+	if ( !*name || !*bone ) {
 		return;
 	}
+	const jointHandle_t joint  = model.GetAnimator( )->GetJointHandle( bone );
+	const idDecl	   *effect = declManager->FindType( DECL_EFFECT, name, false );
+	if ( joint != INVALID_JOINT && effect ) {
+		const idVec3 local = sockets.GetVector( va( "%s_origin", tag ) );
+		const idMat3 axis  = sockets.GetMatrix( va( "%s_axis", tag ) );
+		model.PlayEffect( effect, joint, local, axis, false );
+	}
+}
+
+static void ScepterFlashJK3( idAnimatedEntity *staff, const idDict *effects, const char *key ) {
 	const idDict *profile = staff ? jkx::SaberHiltDefinition( *staff ) : NULL;
-	if ( !profile || !profile->FindKey( "fx_scepterBeam" ) ) {
-		return;
+	if ( profile ) {
+		WeaponEffectJK3( *staff, *profile, "flash", effects ? *effects : *profile, key );
 	}
-	const idDecl *effect = declManager->FindType( DECL_EFFECT, profile->GetString( "fx_scepterBeam" ), false );
-	if ( !effect ) {
-		return;
+}
+
+static void ScepterBeamJK3( idAnimatedEntity *staff, idDict &args ) {
+	if ( jkx::BoltPulseJK3SP( args, "scepterBeamEnd", "scepterBeamNext", 50 ) ) {
+		ScepterFlashJK3( staff, NULL, "fx_scepterBeam" );
 	}
-	const jointHandle_t flash = staff->GetAnimator( )->GetJointHandle( profile->GetString( "flash_joint" ) );
-	if ( flash != INVALID_JOINT ) {
-		staff->PlayEffect( effect, flash, profile->GetVector( "flash_origin" ), profile->GetMatrix( "flash_axis" ),
-						   false );
+}
+
+// Unlike weapon-space effects, NPC protection emits in world space at
+// each sampled root. Previously emitted particles stay behind.
+static void ShieldEffectJK3( jkxJedi &actor, const char *key ) {
+	idVec3 origin;
+	idMat3 axis;
+	if ( !actor.IsHidden( ) && actor.spawnArgs.FindKey( key ) &&
+		 actor.GetJointWorldTransform( static_cast<jointHandle_t>( 0 ), gameLocal.time, origin, axis ) ) {
+		gameLocal.PlayEffect( actor.spawnArgs, key, origin, axis, false );
+	}
+}
+
+static void SwordEffectsJK3( jkxJedi &actor, idAnimatedEntity *sword ) {
+	idDict &args = actor.spawnArgs;
+	if ( sword && !sword->IsHidden( ) && args.FindKey( "fx_sword" ) &&
+		 jkx::EffectPulseJK3SP( gameLocal.time, 300, args.GetInt( "swordArcNext" ), 0 ).play ) {
+		// NPC_spawn bolts the indefinite arc to *flash. The Sith sword
+		// exports that legacy tag as blade1, distinct from *weapon.
+		args.SetInt( "swordArcNext", gameLocal.time + 300 );
+		const idDict *profile = jkx::SaberHiltDefinition( *sword );
+		if ( profile && profile->GetBool( "blade1_legacyFlash" ) ) {
+			WeaponEffectJK3( *sword, *profile, "blade1", args, "fx_sword" );
+		}
+	}
+	if ( jkx::BoltPulseJK3SP( args, "swordRechargeEnd", "swordRechargeNext", 200 ) && sword && !sword->IsHidden( ) ) {
+		WeaponEffectJK3( *sword, args, "sword_weapon", args, "fx_swordRecharge" );
+	}
+	if ( jkx::BoltPulseJK3SP( args, "swordShieldEnd", "swordShieldNext", 200 ) ) {
+		ShieldEffectJK3( actor, "fx_swordInvincibility" );
 	}
 }
 
@@ -39,6 +82,9 @@ bool jkxJedi::RechargeSwordJK3( ) {
 	spawnArgs.SetBool( "script_undying", false );
 	spawnArgs.SetInt( "swordCharges", charges - 1 );
 	jkx::SetForceInvincibleSP( spawnArgs, false, 0, phaseEnd + 10000 );
+	spawnArgs.SetInt( "swordRechargeEnd", phaseEnd );
+	spawnArgs.SetInt( "swordShieldEnd", phaseEnd + 10000 );
+	SwordEffectsJK3( *this, hilt.GetEntity( ) );
 	spawnArgs.SetInt( "rechargeDebounce", phaseEnd + 20000 + JediRandomInt( 10001 ) );
 	return true;
 }
@@ -56,7 +102,11 @@ bool jkxJedi::StartSpecialJK3( const char *clip, const char *sound, int extra ) 
 	if ( idStr::Icmp( clip, "BOTH_KYLE_MISS" ) ) {
 		SetPainDebounceTime( nextAttack );
 	}
-	if ( !idStr::Icmp( clip, "BOTH_SCEPTER_HOLD" ) ) {
+	if ( !idStr::Icmp( clip, "BOTH_SCEPTER_START" ) ) {
+		ScepterFlashJK3( OffhandHilt( ), &spawnArgs, "fx_beamWarmup" );
+	} else if ( !idStr::Icmp( clip, "BOTH_TAVION_SCEPTERGROUND" ) ) {
+		ScepterFlashJK3( OffhandHilt( ), &spawnArgs, "fx_slamWarmup" );
+	} else if ( !idStr::Icmp( clip, "BOTH_SCEPTER_HOLD" ) ) {
 		spawnArgs.SetInt( "scepterBeamEnd", gameLocal.time + 10000 );
 		spawnArgs.Delete( "scepterBeamNext" );
 		ScepterBeamJK3( OffhandHilt( ), spawnArgs );
@@ -159,6 +209,15 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 		const idVec3 end	   = slam ? base - idVec3( 0, 0, 128 ) : base + direction * 512.0f;
 		trace_t		 trace;
 		gameLocal.TracePoint( this, trace, base, end, MASK_SHOT_RENDERMODEL, this );
+		// Even a rejected damage candidate gets a beam impact at each
+		// sampled contact. The slam also fires at the end of a clear trace.
+		if ( slam || trace.fraction < 1.0f ) {
+			const char *key = slam ? "fx_scepterSlam" : "fx_scepterImpact";
+			if ( spawnArgs.FindKey( key ) ) {
+				const idVec3 normal = trace.fraction < 1.0f ? trace.c.normal : idVec3( 0, 0, 1 );
+				gameLocal.PlayEffect( spawnArgs, key, trace.endpos, normal.ToMat3( ), false );
+			}
+		}
 		if ( slam ) {
 			StartSoundShader( declManager->FindSound( "sound/jk3/duelist_slam.wav" ), SND_CHANNEL_ITEM, 0, false,
 							  NULL );

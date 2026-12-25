@@ -44,6 +44,8 @@ private:
 	void Dying( );
 	void Gloat( idActor &victim );
 	void Laser( );
+	void StopLaser( );
+	void TrackLaser( bool damageTick );
 	void Strike( idActor &target, int attack );
 	bool Lob( const idVec3 &start, idEntity &target, idVec3 &velocity );
 	void Fight( idEntity &target );

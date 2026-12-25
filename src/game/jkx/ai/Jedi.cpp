@@ -830,6 +830,10 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	tactic = static_cast<phase_t>( savedPhase );
 	if ( AcademyBehavior( ) ) {
 		jkx::RestoreBoltLoopJK3SP( spawnArgs, "scepterBeamEnd", "scepterBeamNext" );
+		spawnArgs.Delete( "swordArcNext" );
+		jkx::RestoreBoltLoopJK3SP( spawnArgs, "swordRechargeEnd", "swordRechargeNext" );
+		jkx::RestoreBoltLoopJK3SP( spawnArgs, "swordShieldEnd", "swordShieldNext" );
+		jkx::RestoreBoltLoopJK3SP( spawnArgs, "twinShieldEnd", "twinShieldNext" );
 	}
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "waitingForTwins" ) && gameLocal.time >= phaseEnd &&
 		 animator.ModelDef( ) ) {
@@ -848,10 +852,10 @@ void jkxJedi::SetCloaked( bool active ) {
 	}
 	spawnArgs.SetBool( "cloaked", active );
 	spawnArgs.SetInt( "uncloaking", gameLocal.time + 2000 );
-	int		   length = 0;
-	const bool played = StartSoundShader(
-		declManager->FindSound( active ? "sound/jk2/shadow_cloak.wav" : "sound/jk2/shadow_decloak.wav" ),
-		SND_CHANNEL_ITEM, 0, false, &length );
+	const char *cue = AcademyBehavior( ) ? spawnArgs.GetString( active ? "snd_cloak" : "snd_decloak" )
+										 : ( active ? "sound/jk2/shadow_cloak.wav" : "sound/jk2/shadow_decloak.wav" );
+	int			length = 0;
+	const bool	played = *cue && StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_ITEM, 0, false, &length );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_CLOAK t=%d actor=%s active=%d duration=%d sound=%d\n", gameLocal.time, GetName( ),
 						  int( active ), 2000, played ? length : 0 );
@@ -863,13 +867,10 @@ void jkxJedi::CheckCloak( ) {
 							!idStr::Icmpn( spawnArgs.GetString( "npc_type" ), "shadowtrooper", 13 ) ) ) {
 		return;
 	}
-	const int painUntil = GetPainDebounceTime( );
-	if ( health <= 0 || spawnArgs.GetBool( "saber_active" ) || SaberInFlight( ) ||
-		 gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) || gameLocal.time < painUntil ) {
-		SetCloaked( false );
-	} else if ( gameLocal.time > painUntil ) {
-		SetCloaked( true );
-	}
+	SetCloaked( jkx::JediCloakedSP( AcademyBehavior( ), spawnArgs.GetBool( "cloaked" ),
+									spawnArgs.GetBool( "saber_active" ), SaberInFlight( ), health,
+									spawnArgs.GetInt( "force_grip_until" ), spawnArgs.GetInt( "force_drain_grabbed" ),
+									GetPainDebounceTime( ), gameLocal.time ) );
 }
 
 void jkxJedi::OnDeath( ) {
@@ -7862,6 +7863,14 @@ void jkxJedi::ThinkNPC( ) {
 						  legs->Length( ) - Max( 0, legs->GetEndTime( ) - gameLocal.time ), viewAxis[ 0 ].ToYaw( ) );
 	}
 	applyingFlipYaw = false;
+	if ( AcademyBehavior( ) && gameLocal.isNewFrame ) {
+		if ( spawnArgs.GetBool( "sithSword" ) || spawnArgs.FindKey( "swordShieldEnd" ) ) {
+			SwordEffectsJK3( *this, hilt.GetEntity( ) );
+		}
+		if ( spawnArgs.FindKey( "twinShieldEnd" ) ) {
+			TwinShieldJK3( *this );
+		}
+	}
 	if ( spawnArgs.FindKey( "jediSpecial" ) && InSpecialMoveJK3( ) ) {
 		UpdateBlade( );
 		return;

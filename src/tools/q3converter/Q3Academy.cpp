@@ -3938,8 +3938,8 @@ bool ExportGalakMech( assetSet_t &assets ) {
 		}
 		shaders += sample + "\n}\n";
 	}
-	return GalakAttachments( assets, out ) && WriteText( "sound/jk2_galak_mech_combat.sndshd", shaders ) &&
-		   WriteText( "def/jk2_galak_mech.def", out );
+	return GalakAttachments( assets, out ) && ExportBossEffects( assets, false ) &&
+		   WriteText( "sound/jk2_galak_mech_combat.sndshd", shaders ) && WriteText( "def/jk2_galak_mech.def", out );
 }
 
 bool ExportLegacyWalker( assetSet_t &assets ) {

@@ -1,6 +1,12 @@
 #include "Specialist.h"
 #include "Twins.h"
 
+static void TwinShieldJK3( jkxJedi &actor ) {
+	if ( jkx::BoltPulseJK3SP( actor.spawnArgs, "twinShieldEnd", "twinShieldNext", 200 ) ) {
+		ShieldEffectJK3( actor, "fx_kothosRecharge" );
+	}
+}
+
 void jkxJedi::HoldTwinPoseJK3( int anim, bool restore ) {
 	if ( !anim || !animator.NumFrames( anim ) ) {
 		return;
@@ -147,27 +153,28 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 		// The two visual requests belong to this pulse, independent of
 		// the amount restored. Keep presentation draws off the AI stream.
 		idRandom	 visual( now ^ ( entityNumber * 7919 ) );
-		const idVec3 end = goal + idVec3( 0, 0, 24 );
+		const idVec3 end = jkx::OutcastActorOrigin( *partner );
 		for ( int i = 0; i < 2; ++i ) {
-			const bool			line   = i == 1;
-			const char		   *effect = line ? "fx_kothosLine" : "fx_kothosBeam";
-			const char		   *hand   = jkx::KothosHandJK3( line, jk2::RandomInteger( visual, 2 ) != 0 );
-			const jointHandle_t joint  = animator.GetJointHandle( hand );
-			idVec3				start;
-			idMat3				axis;
-			if ( *spawnArgs.GetString( effect ) && joint != INVALID_JOINT &&
-				 GetJointWorldTransform( joint, now, start, axis ) && start != end ) {
+			const bool	line   = i == 1;
+			const char *effect = line ? "fx_kothosLine" : "fx_kothosBeam";
+			const char *hand   = jkx::KothosHandJK3( line, jk2::RandomInteger( visual, 2 ) != 0 );
+			const char *marker = !idStr::Icmp( hand, "rhand" ) ? "*r_hand" : "*l_hand";
+			idVec3		start;
+			if ( *spawnArgs.GetString( effect ) && jkx::GetBoltPosition( *this, marker, hand, start ) &&
+				 start != end ) {
 				gameLocal.PlayEffect( spawnArgs, effect, start, ( end - start ).ToNormal( ).ToMat3( ), false, end );
 			}
 		}
 		const int before = partner->health;
 		partner->health	 = jkx::KothosHealJK3( before, maximum, skill, JediRandomInt( 4 + skill ) );
 		jkx::SetForceInvincibleSP( partner->spawnArgs, false, now + 500 );
-		if ( partner->health == maximum ) {
-			partner->FinishTwinHealJK3( true );
-		}
+		const bool rising = partner->health == maximum && partner->FinishTwinHealJK3( true );
+		partner->spawnArgs.SetInt( "twinShieldEnd", rising ? partner->phaseEnd : now + 500 );
+		TwinShieldJK3( *partner );
 		if ( skill ) {
 			jkx::SetForceInvincibleSP( spawnArgs, false, now + 500 );
+			spawnArgs.SetInt( "twinShieldEnd", now + 500 );
+			TwinShieldJK3( *this );
 		}
 		const int count = spawnArgs.GetInt( "healRoshCount", "100" ) - 1;
 		spawnArgs.SetInt( "healRoshCount", count > 0 ? count : 100 );

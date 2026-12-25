@@ -39,6 +39,8 @@ bool BuildCrawlAudio( assetSet_t &assets, const char *local, idFile_Memory &audi
 bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration );
 bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int count, idStr &output );
 bool AcademyScepterTags( assetSet_t &assets, idStr &output );
+bool AcademySwordTag( assetSet_t &assets, idStr &output );
+bool ExportBossEffects( assetSet_t &assets, bool academy );
 bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output );
 bool ExportGalakMech( assetSet_t &assets );
 bool ExportLegacyWalker( assetSet_t &assets );
