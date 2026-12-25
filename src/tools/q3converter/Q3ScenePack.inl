@@ -37,13 +37,32 @@ static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char
 	return store.Good( );
 }
 
-static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const char *base, idStrList &paths ) {
+static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const char *base, idStrList &paths,
+						   bool recipe ) {
 	const bool pit	 = !idStr::Cmp( map.options, "pit" );
 	const bool sight = !idStr::Cmp( map.options, "yavin1b" );
 	{
 		idFileOverlayScope capture( store );
-		if ( ( sight && !SceneCommand( store, map, base, "sight-grid" ) ) ||
-			 !SceneCommand( store, map, base, "scene" ) || ( pit && !SceneCommand( store, map, base, "waypoints" ) ) ) {
+		if ( recipe ) {
+#ifdef JKX_SETUP
+			assetSet_t			 assets;
+			conversionContext_t &context = ConversionContext( );
+			if ( context.recipe || !OpenSources( base, assets ) ) {
+				return false;
+			}
+			context.recipeAcademy = context.output.academy;
+			context.recipe		  = &context;
+			const bool exported	  = jkxSetup::ExportRecipe( map.id, base, store );
+			context.recipe		  = NULL;
+			if ( !exported ) {
+				return false;
+			}
+#else
+			return false;
+#endif
+		} else if ( ( sight && !SceneCommand( store, map, base, "sight-grid" ) ) ||
+					!SceneCommand( store, map, base, "scene" ) ||
+					( pit && !SceneCommand( store, map, base, "waypoints" ) ) ) {
 			return false;
 		}
 	}
@@ -89,7 +108,8 @@ static bool StageScene( publication_t &transaction, productIndex_t &index, scene
 	for ( int i = 0; i < paths.Num( ); ++i ) {
 		const idStr &path = paths[ i ];
 		idList<byte> bytes;
-		if ( idStr::CheckExtension( path, ".pending" ) || !store.Fetch( path, bytes ) ) {
+		if ( !path.Cmpn( "jobs/", 5 ) || !path.Cmpn( "q3campaign/", 11 ) || idStr::CheckExtension( path, ".pending" ) ||
+			 !store.Fetch( path, bytes ) ) {
 			common->Warning( "jkxQ3Convert: unfinished scene member %s", path.c_str( ) );
 			return false;
 		}
@@ -123,7 +143,7 @@ static bool StageScene( publication_t &transaction, productIndex_t &index, scene
 	return true;
 }
 
-static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map, const char *base ) {
+static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map, const char *base, bool recipe ) {
 	productIndex_t index;
 	if ( !index.Load( ) ) {
 		common->Warning( "jkxQ3Convert: invalid installation records or modified package" );
@@ -133,7 +153,7 @@ static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map
 	idStrList	 paths;
 	const idStr	 scratch =
 		ProductOSPath( va( "jkx-scene-%llu.spool", static_cast<unsigned long long>( Sys_GetClockTicks( ) ) ) );
-	if ( !store.Begin( scratch ) || !GenerateScene( store, map, base, paths ) ||
+	if ( !store.Begin( scratch ) || !GenerateScene( store, map, base, paths, recipe ) ||
 		 !StageScene( transaction, index, store, map, paths ) ) {
 		return false;
 	}
@@ -160,7 +180,7 @@ static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map
 	return CommitProducts( transaction, index );
 }
 
-static bool ExportScenePack( const char *title, const char *id, const char *base ) {
+static bool ExportScenePack( const char *title, const char *id, const char *base, bool recipe ) {
 	const mapEntry_t *map = FindMap( id, "sp", false );
 	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) || !map || map->derived || idStr::Cmpn( map->id, title, 3 ) ||
 		 !ValidateMapList( ) ) {
@@ -176,7 +196,7 @@ static bool ExportScenePack( const char *title, const char *id, const char *base
 			common->Warning( "jkxQ3Convert: %s", transaction.Error( ) );
 			return false;
 		}
-		if ( PublishSceneGroup( transaction, *map, base ) ) {
+		if ( PublishSceneGroup( transaction, *map, base, recipe ) ) {
 			return true;
 		}
 		if ( *transaction.Error( ) ) {

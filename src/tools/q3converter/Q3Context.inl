@@ -31,6 +31,8 @@ struct conversionContext_t {
 	outputNamespace_t &output = outputNamespace;
 	bspSettings_t	   limits;
 	sourceIndex_t	   index;
+	conversionContext_t *recipe		   = NULL;
+	bool				 recipeAcademy = false;
 	idStrList		   mods;
 	idStr			   sourceRoot;
 
@@ -55,6 +57,7 @@ class conversionScope_t {
 public:
 	explicit conversionScope_t( conversionContext_t &context )
 		: previous( activeConversion ), callerOutput( context.output ) {
+		context.recipe	 = previous ? previous->recipe : NULL;
 		context.output	 = outputNamespace_t( );
 		activeConversion = &context;
 	}

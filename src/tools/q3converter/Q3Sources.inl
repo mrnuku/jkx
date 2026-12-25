@@ -3,6 +3,13 @@
 static bool OpenSources( const char *base, assetSet_t &assets,
 						 const bspSettings_t &limits = ConversionContext( ).limits ) {
 	conversionContext_t &context = ConversionContext( );
+	// Recipe subcommands still have independent output settings and budgets.
+	// Only borrow an index with the same ordered sources. Some Outcast jobs
+	// explicitly select the Academy adapter for shared effect definitions.
+	if ( context.recipe && context.recipe != &context && !context.mods.Num( ) &&
+		 context.output.academy == context.recipe->recipeAcademy && !context.recipe->sourceRoot.Cmp( base ) ) {
+		return context.recipe->index.View( assets, limits );
+	}
 	if ( !context.index.Assets( ).Count( ) ) {
 		if ( !context.index.Open( base, context.output.academy, context.mods, limits ) ) {
 			return false;

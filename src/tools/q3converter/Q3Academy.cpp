@@ -13,6 +13,7 @@
 #include "Q3Md3.h"
 #include "Q3Lwo.h"
 #include "Q3ShaderLibrary.h"
+#include "../../framework/FileOverlay.h"
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
 #include "../../game/jkx/jk3sp/script/MissionFailure.h"
@@ -1065,9 +1066,12 @@ bool ReadGenerated( const idStr &path, idStr &text, bool scratchOnly = false ) {
 	if ( path.Find( ".." ) >= 0 || path.Find( ':' ) >= 0 || path.Find( '\\' ) >= 0 ) {
 		return false;
 	}
-	idFile *source = fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( path, "fs_savepath" ) );
-	if ( !source && !scratchOnly ) {
-		source = fileSystem->OpenFileRead( path, false );
+	idFile *source = NULL;
+	if ( !idFileOverlayScope::ReadGenerated( path, source ) ) {
+		source = fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( path, "fs_savepath" ) );
+		if ( !source && !scratchOnly ) {
+			source = fileSystem->OpenFileRead( path, false );
+		}
 	}
 	idFileLocal file( source );
 	if ( !source || source->Length( ) <= 0 || source->Length( ) > 64 * 1024 * 1024 ) {
