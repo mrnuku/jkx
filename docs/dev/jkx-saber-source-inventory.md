@@ -1,5 +1,23 @@
 # Lightsaber source inventory and function crosswalk
 
+## Q6 retail saber samples
+
+The Academy animation bank, Moves previews, clash shader and direct
+flight and wall sounds use the same decoded samples under
+`sound/jk3/weapons/saber/`. The retail MP3 or WAV member determines the
+path. The shader still owns distance, random selection and looping.
+The installed media volume supplies the PCM. Loose exports use the
+same paths.
+
+For `saber.hum`, `UpdateFlightSound` still calls `FlightSound` with the
+original hilt, rank and return state. Only the Academy MP spin fallback
+and SP Sith sword sample names changed. For `saber.wall-sound`,
+`PresentScorch` still requests `SaberWallSound` with the same actor,
+blade index and contact. Only Academy MP tracks the cooldown per blade.
+Retain SP actor versus MP contact positioning. Outcast bindings,
+timing and combat decisions remain unchanged. The Q6 archive comparison
+verified identical sample bytes. It does not establish live MP playback.
+
 ## Blade animation and optional HDR presentation
 
 Both OpenJK SP versions of `CG_DoSaber` vary core and glow radii independently and widen short blades. JKX samples smooth waves from simulation time and actor identity instead of drawing random numbers per view. At full extension the white core varies by up to 9.5% and the colored layers by up to 4.5%. The short-blade multiplier is bounded and uses extension before wall clipping. The light retains its material hum with up to 2.4% additional modulation. Bound render updates reuse the same sampling rule.

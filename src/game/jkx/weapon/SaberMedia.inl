@@ -55,9 +55,8 @@ void SaberWallSound( idActor &actor, int index, const idVec3 &position ) {
 	}
 	actor.spawnArgs.SetInt( key, gameLocal.time );
 	const int cue = 1 + jk2::RandomInteger( gameLocal.random, 3 );
-	PlayHiltSound(
-		actor, gameLocal.isMultiplayer ? position : actor.GetPhysics( )->GetOrigin( ),
-		va( academy ? "sound/jk3/anim_weapons_saber_saberhitwall%d.wav" : "sound/jk2/saberhitwall%d.wav", cue ) );
+	PlayHiltSound( actor, gameLocal.isMultiplayer ? position : actor.GetPhysics( )->GetOrigin( ),
+				   va( academy ? "sound/jk3/weapons/saber/saberhitwall%d.wav" : "sound/jk2/saberhitwall%d.wav", cue ) );
 }
 
 void SaberFallSound( idActor &owner, const idDict &state, const idVec3 &position ) {

@@ -60,11 +60,27 @@ static bool ExportHudMenu( assetSet_t &assets, bool academy, const char *list, c
 	for ( int i = 0; i < media.Num( ); ++i ) {
 		definition += va( "\"mtr_hud%d\" \"%s\"\n", i, media[ i ].c_str( ) );
 	}
-	idStr			  sounds;
-	const char *const cues[] = { "hud_select", "hud_change", "noforce" };
-	for ( const char *cue : cues ) {
-		definition += va( "\"snd_%s\" \"jk3/%s\"\n", cue, cue );
-		sounds += va( "jk3/%s\n{\nglobal\nsound/jk3/%s.wav\n}\n", cue, cue );
+	idStr sounds;
+
+	struct hudCue_t {
+		const char *shader;
+		const char *member;
+	};
+
+	const hudCue_t cues[] = { { "hud_select", "sound/interface/sub_select.mp3" },
+							  { "hud_change", "sound/weapons/change.wav" },
+							  { "noforce", "sound/weapons/force/noforce.mp3" } };
+	for ( const hudCue_t &cue : cues ) {
+		assetReference_t ref;
+		if ( !assets.Find( cue.member, ref ) ) {
+			return false;
+		}
+		const idStr file = RetailWavePath( ref.name );
+		if ( fileSystem->ReadFile( file, NULL ) < 0 && !ExportResolvedSound( assets, ref, file ) ) {
+			return false;
+		}
+		definition += va( "\"snd_%s\" \"jk3/%s\"\n", cue.shader, cue.shader );
+		sounds += va( "jk3/%s\n{\nglobal\n%s\n}\n", cue.shader, file.c_str( ) );
 	}
 	definition += "}\n";
 	return PublishGeneratedFile( "sound/jk3_classic.sndshd", sounds.c_str( ), sounds.Length( ) ) &&

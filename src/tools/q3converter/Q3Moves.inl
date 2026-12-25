@@ -119,15 +119,16 @@ static bool ExportAcademyMoves( assetSet_t &assets ) {
 	// ui/ingame.menu names the same samples as the humanoid animation
 	// bank. A move preview plays one specific cue globally, without the
 	// positional attenuation or random choice of a gameplay swing.
-	idStr shaders = "jk3/moves_jump\n{\nglobal\nsound/jk3/anim_weapons_force_jump.wav\n}\n"
-					"jk3/moves_roll\n{\nglobal\nsound/jk3/anim_player_roll1.wav\n}\n";
+	idStr shaders = "jk3/moves_jump\n{\nglobal\nsound/jk3/weapons/force/jump.wav\n}\n"
+					"jk3/moves_roll\n{\nglobal\nsound/jk3/player/roll1.wav\n}\n";
 	for ( int i = 1; i <= 6; ++i ) {
-		shaders += va( "jk3/moves_saber%d\n{\nglobal\nsound/jk3/anim_weapons_saber_saberhup%d.wav\n}\n", i, i );
+		shaders += va( "jk3/moves_saber%d\n{\nglobal\nsound/jk3/weapons/saber/saberhup%d.wav\n}\n", i, i );
 	}
 	static const char *const buttons[] = { "button", "esc" };
 	for ( const char *button : buttons ) {
 		const idStr	  source = idStr::Cmp( button, "esc" ) ? "sound/interface/button1.mp3" : "sound/interface/esc.mp3";
-		const idStr	  target = va( "sound/jk3/moves_%s.wav", button );
+		const idStr	  target =
+			idStr::Cmp( button, "esc" ) ? "sound/jk3/interface/button1.wav" : "sound/jk3/interface/esc.wav";
 		idFile_Memory audio;
 		if ( !BuildCampaignSound( assets, source, audio ) ||
 			 !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {

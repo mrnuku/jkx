@@ -355,14 +355,14 @@ def inventory():
     assert 'soundShader "jk3/saber/clash"' in layers["sound"]
     clash_bank = (game / "sound/jk3_clash.sndshd").read_text()
     for i in range(1, 4):
-        sample = f"sound/jk3/anim_weapons_saber_saberhitwall{i}.wav"
+        sample = f"sound/jk3/weapons/saber/saberhitwall{i}.wav"
         assert sample in clash_bank and (game / sample).stat().st_size > 44
     shaders = (game / "sound/jk3_steps.sndshd").read_text()
     for cue in ("stone_step", "stone_run", "metal_step", "metal_run", "wood_walk", "wood_run",
                 "rug_step", "rug_run", "water_walk", "water_run", "water_wade_0"):
         assert f"jk3/steps/{cue}\n" in shaders
         for variant in range(1, 5):
-            sample = f"sound/jk3/step_{cue}{variant}.wav"
+            sample = f"sound/jk3/player/footsteps/{cue}{variant}.wav"
             assert sample in shaders and (game / sample).stat().st_size > 44, sample
     bank = (game / "sound/jk3_anim.sndshd").read_text()
     shaders = re.findall(r"^jk3/anim/(\S+)$", bank, re.M)
@@ -372,19 +372,19 @@ def inventory():
     for speed in ("walk", "run"):
         for stem in ("saberdroid/droid", "mark1/misc/mark1_fs"):
             assert f"chars/{stem}_{speed}_" in shaders
-            prefix = stem.replace("/", "_")
             for number in range(1, 5):
-                assert f"anim_chars_{prefix}_{speed}_{number}.wav" in samples
+                assert f"chars/{stem}_{speed}_{number}.wav" in samples
     staff = re.search(r"^jk3/anim/weapons/tusken_staff/swing\n\{([^}]+)\}", bank, re.M)
     assert staff and re.findall(r"^sound/jk3/(\S+)$", staff[1], re.M) == [
-        f"anim_weapons_tusken_staff_swing{i}.wav" for i in range(1, 5)]
+        f"weapons/tusken_staff/swing{i}.wav" for i in range(1, 5)]
     for first in (1, 4, 7):
         group = re.search(rf"^jk3/anim/weapons/saber/saberhup_{first}_{first + 2}\n\{{([^}}]+)\}}", bank, re.M)
         assert group and re.findall(r"^sound/jk3/(\S+)$", group[1], re.M) == [
-            f"anim_weapons_saber_saberhup{i}.wav" for i in range(first, first + 3)], first
-    assert "anim_weapons_saber_saberhitwall1.wav" in samples
-    assert sum(sample.startswith("step_stone_step") for sample in samples) == 4
+            f"weapons/saber/saberhup{i}.wav" for i in range(first, first + 3)], first
+    assert "weapons/saber/saberhitwall1.wav" in samples
+    assert sum(sample.startswith("player/footsteps/stone_step") for sample in samples) == 4
     for sample in samples:
+        assert "/" in sample and not sample.startswith(("step_", "anim_")), sample
         assert (game / "sound/jk3" / sample).stat().st_size > 44, sample
     joints = None
     for family, counts in FAMILIES.items():
