@@ -64,6 +64,8 @@
 #include "Q3AmbientBank.h"
 #include "RavenFlags.h"
 #include <minimp3.h>
+#include <zlib-ng.h>
+#include "../../framework/DurableFile.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../framework/Session_local.h"
 #include "../../idlib/CryptoHash.h"
@@ -20011,6 +20013,8 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3OwnerCache.inl"
 #include "Q3Plan.inl"
 #include "Q3Cache.inl"
+#include "Q3PackWriter.inl"
+#include "Q3Publish.inl"
 
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
@@ -20024,6 +20028,16 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 }
 
 static void DispatchConversion( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-pack" ) ) {
+		idStr dir = fileSystem->RelativePathToOSPath( "pack-fixtures/jkx-publish.lock", "fs_savepath" );
+		fileSystem->CreateOSPath( dir );
+		dir.StripFilename( );
+		const bool writer  = TestPackWriter( );
+		const bool journal = TestPublication( dir );
+		common->Printf( "jkxQ3Convert: pack fixtures %s (writer %d, journal %d)\n",
+						writer && journal ? "passed" : "failed", writer, journal );
+		return;
+	}
 	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-cache" ) ) {
 		common->Printf( "jkxQ3Convert: cache fixtures %s\n",
 						TestHandlers( ) && TestFingerprints( ) && TestOwnerCache( ) ? "passed" : "failed" );

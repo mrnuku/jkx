@@ -1,0 +1,436 @@
+// All writers and recovery take the same permanent OS lease. The journal
+// claims only absent pending names until every staged digest is verified.
+// A sealed journal records both generations before the first rename.
+static bool PublicationLeaf( const char *leaf ) {
+	if ( !leaf ) {
+		return false;
+	}
+	const char *fixed[] = { "installation.cfg", "installation.sha256", "assets_jkx0.pk4", "assets_jk20.pk4",
+							"assets_jk21.pk4",	"assets_jk22.pk4",	   "assets_jk23.pk4", "assets_jk30.pk4",
+							"assets_jk31.pk4",	"assets_jk32.pk4",	   "assets_jk33.pk4" };
+	for ( const char *name : fixed ) {
+		if ( !idStr::Cmp( leaf, name ) ) {
+			return true;
+		}
+	}
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		idStr id = MapEntry( i ).id;
+		id.Replace( "/", "_" );
+		if ( "maps_" + id + ".pk4" == leaf || "compiled_" + id + ".pk4" == leaf ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool PublicationHash( const idStr &path, idStr &digest ) {
+	const openq4::DurableReadResult state = openq4::DurableStatusExact( path );
+	if ( state == openq4::DurableReadResult::Missing ) {
+		digest = "-";
+		return true;
+	}
+	if ( state != openq4::DurableReadResult::Present ) {
+		return false;
+	}
+	idFileLocal file( fileSystem->OpenExplicitFileRead( path ) );
+	if ( !static_cast<idFile *>( file ) || file->Length( ) < 0 ) {
+		return false;
+	}
+	idCrypto::SHA256Stream stream;
+	byte				   data[ 16384 ];
+	for ( int left = file->Length( ); left > 0; ) {
+		const int size = Min( int( sizeof( data ) ), left );
+		if ( file->Read( data, size ) != size ) {
+			return false;
+		}
+		stream.Update( data, size );
+		left -= size;
+	}
+	digest = FinishFingerprint( stream );
+	return true;
+}
+
+static bool TestPublication( const char *osDirectory );
+
+class publication_t {
+	struct member_t {
+		idStr leaf;
+		idStr oldHash;
+		idStr newHash;
+		idStr live;
+		idStr backup;
+		idStr pending;
+		bool  reserved = false;
+	};
+
+	openq4::DurableFileLease lease;
+	idStr					 root;
+	idStr					 journal;
+	idStr					 error;
+	idList<member_t>		 members;
+	bool					 claimed = false;
+
+	bool Fail( const char *message ) {
+		error = message;
+		return false;
+	}
+
+	member_t *Find( const char *leaf ) {
+		for ( int i = 0; i < members.Num( ); ++i ) {
+			if ( members[ i ].leaf == leaf ) {
+				return &members[ i ];
+			}
+		}
+		return NULL;
+	}
+
+	bool CompleteGroup( ) {
+		return members.Num( ) && ( Find( "installation.cfg" ) != NULL ) == ( Find( "installation.sha256" ) != NULL );
+	}
+
+	idStr Record( bool ready ) const {
+		idStr data = ready ? "jkxPublish 1 ready\n" : "jkxPublish 1 writing\n";
+		for ( int i = 0; i < members.Num( ); ++i ) {
+			const member_t &item = members[ i ];
+			if ( ready || item.reserved ) {
+				data += va( "\"%s\" \"%s\" \"%s\"\n", item.leaf.c_str( ), ready ? item.oldHash.c_str( ) : "-",
+							ready ? item.newHash.c_str( ) : "-" );
+			}
+		}
+		char digest[ 65 ];
+		HashSourceBytes( reinterpret_cast<const byte *>( data.c_str( ) ), data.Length( ), digest );
+		data += va( "complete \"%s\"\n", digest );
+		return data;
+	}
+
+	bool WriteJournal( bool ready ) {
+		const idStr record = Record( ready );
+		const bool	ok	   = claimed ? openq4::DurableReplaceExact( journal, record, record.Length( ) )
+									 : openq4::DurableCreateExact( journal, record, record.Length( ) );
+		if ( !ok ) {
+			return Fail( "could not persist publication intent" );
+		}
+		claimed = true;
+		return true;
+	}
+
+	bool ReadJournal( bool &ready ) {
+		idFileLocal file( fileSystem->OpenExplicitFileRead( journal ) );
+		if ( !static_cast<idFile *>( file ) || file->Length( ) <= 0 || file->Length( ) > 65536 ) {
+			return false;
+		}
+		const int	 size = file->Length( );
+		idList<char> data;
+		data.SetNum( size + 1 );
+		if ( file->Read( data.Ptr( ), size ) != size || memchr( data.Ptr( ), 0, size ) ) {
+			return false;
+		}
+		data[ size ] = 0;
+		idLexer lexer( LEXFL_NOFATALERRORS | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOSTRINGCONCAT );
+		if ( !lexer.LoadMemory( data.Ptr( ), size, "JKX publication" ) || !lexer.ExpectTokenString( "jkxPublish" ) ||
+			 !lexer.ExpectTokenString( "1" ) ) {
+			return false;
+		}
+		ready = lexer.CheckTokenString( "ready" );
+		if ( !ready && !lexer.ExpectTokenString( "writing" ) ) {
+			return false;
+		}
+		while ( !lexer.CheckTokenString( "complete" ) ) {
+			idToken leaf;
+			idToken oldHash;
+			idToken newHash;
+			if ( !CachedField( lexer, leaf ) || !PublicationLeaf( leaf ) || Find( leaf ) ||
+				 !CachedField( lexer, oldHash ) || !CachedField( lexer, newHash ) ||
+				 ( ready && ( !CacheHex( newHash ) || ( oldHash != "-" && !CacheHex( oldHash ) ) ) ) ) {
+				return false;
+			}
+			member_t &item = members.Alloc( );
+			item.leaf	   = leaf;
+			item.oldHash   = oldHash;
+			item.newHash   = newHash;
+			item.reserved  = true;
+		}
+		// Exact reserialization also checks the digest, trailer and end of file.
+		return !lexer.HadError( ) && members.Num( ) && ( !ready || CompleteGroup( ) ) && Record( ready ) == data.Ptr( );
+	}
+
+	bool Inspect( member_t &item ) {
+		const idStr path = root + item.leaf;
+		return PublicationHash( path, item.live ) && PublicationHash( path + ".previous", item.backup ) &&
+			   PublicationHash( path + ".pending", item.pending );
+	}
+
+	// If every live digest is new, the generation is complete, including
+	// when cleanup was interrupted. Otherwise preflight the entire rollback
+	// before touching a single path. Never remove an unrecognized file.
+	bool Resolve( bool &installed ) {
+		installed = true;
+		for ( int i = 0; i < members.Num( ); ++i ) {
+			member_t &item = members[ i ];
+			if ( !Inspect( item ) || ( item.live != "-" && item.live != item.oldHash && item.live != item.newHash ) ||
+				 ( item.backup != "-" && item.backup != item.oldHash ) ||
+				 ( item.pending != "-" && item.pending != item.newHash ) ) {
+				return Fail( "unexpected publication file or digest" );
+			}
+			installed = installed && item.live == item.newHash;
+		}
+		if ( !installed ) {
+			for ( int i = 0; i < members.Num( ); ++i ) {
+				const member_t &item = members[ i ];
+				if ( item.live != item.oldHash && item.backup != item.oldHash ) {
+					return Fail( "previous generation is incomplete" );
+				}
+			}
+		}
+		for ( int i = 0; i < members.Num( ); ++i ) {
+			const member_t &item = members[ i ];
+			const idStr		path = root + item.leaf;
+			if ( !installed && item.live != item.oldHash ) {
+				bool moved = false;
+				if ( ( item.live != "-" && !openq4::DurableRemoveExact( path ) ) ||
+					 ( item.backup != "-" && !openq4::DurableMoveExact( path + ".previous", path, moved ) ) ) {
+					return Fail( "cannot restore publication backup" );
+				}
+			} else if ( item.backup != "-" && !openq4::DurableRemoveExact( path + ".previous" ) ) {
+				return Fail( "cannot retire publication backup" );
+			}
+			if ( item.pending != "-" && !openq4::DurableRemoveExact( path + ".pending" ) ) {
+				return Fail( "cannot retire publication pending file" );
+			}
+		}
+		return openq4::DurableRemoveExact( journal ) || Fail( "cannot retire publication journal" );
+	}
+
+	bool Recover( ) {
+		const openq4::DurableReadResult state = openq4::DurableStatusExact( journal );
+		if ( state == openq4::DurableReadResult::Missing ) {
+			return true;
+		}
+		bool ready = false;
+		if ( state != openq4::DurableReadResult::Present || !ReadJournal( ready ) ) {
+			return Fail( "invalid publication journal" );
+		}
+		if ( ready ) {
+			bool installed = false;
+			return Resolve( installed );
+		}
+		for ( int i = 0; i < members.Num( ); ++i ) {
+			if ( !openq4::DurableRemoveExact( root + members[ i ].leaf + ".pending" ) ) {
+				return Fail( "cannot discard interrupted stream" );
+			}
+		}
+		return openq4::DurableRemoveExact( journal ) || Fail( "cannot retire publication intent" );
+	}
+
+	bool Prepare( ) {
+		if ( !CompleteGroup( ) ) {
+			return Fail( "incomplete publication group" );
+		}
+		for ( int i = 0; i < members.Num( ); ++i ) {
+			member_t &item = members[ i ];
+			if ( !Inspect( item ) || item.backup != "-" || item.pending != item.newHash ) {
+				return Fail( "publication pending digest mismatch or occupied backup" );
+			}
+			item.oldHash = item.live;
+		}
+		return WriteJournal( true );
+	}
+
+	bool Install( const member_t &item ) {
+		if ( item.oldHash == item.newHash ) {
+			return true;
+		}
+		const idStr path  = root + item.leaf;
+		bool		moved = false;
+		return ( item.oldHash == "-" || openq4::DurableMoveExact( path, path + ".previous", moved ) ) &&
+			   openq4::DurableMoveExact( path + ".pending", path, moved );
+	}
+
+	friend bool TestPublication( const char *osDirectory );
+
+public:
+	bool Begin( const char *osDirectory ) {
+		if ( lease.IsHeld( ) || !osDirectory || !*osDirectory ) {
+			return Fail( "invalid publication directory or already active" );
+		}
+		error.Clear( );
+		members.Clear( );
+		claimed = false;
+		root	= osDirectory;
+		if ( root[ root.Length( ) - 1 ] != '/' && root[ root.Length( ) - 1 ] != PATHSEPERATOR_CHAR ) {
+			root += "/";
+		}
+		journal = root + "jkx-publish.journal";
+		if ( !lease.TryAcquire( root + "jkx-publish.lock" ) ) {
+			return Fail( "cannot acquire publication lease" );
+		}
+		if ( !Recover( ) ) {
+			lease.Release( );
+			return false;
+		}
+		members.Clear( );
+		return true;
+	}
+
+	bool Reserve( const char *leaf ) {
+		if ( !lease.IsHeld( ) || !error.IsEmpty( ) || !PublicationLeaf( leaf ) || Find( leaf ) ) {
+			return Fail( "invalid or duplicate publication reservation" );
+		}
+		const idStr path = root + leaf;
+		if ( openq4::DurableStatusExact( path + ".pending" ) != openq4::DurableReadResult::Missing ||
+			 openq4::DurableStatusExact( path + ".previous" ) != openq4::DurableReadResult::Missing ) {
+			return Fail( "publication pending file or backup already exists" );
+		}
+		member_t &item = members.Alloc( );
+		item.leaf	   = leaf;
+		item.reserved  = true;
+		return WriteJournal( false );
+	}
+
+	// A caller can also adopt a finished pending file. Only Reserve grants
+	// recovery permission to remove unfinished bytes before Prepare.
+	bool Add( const char *leaf, const char *expectedSha256 ) {
+		if ( !lease.IsHeld( ) || !error.IsEmpty( ) || !PublicationLeaf( leaf ) || !expectedSha256 ||
+			 !CacheHex( expectedSha256 ) ) {
+			return Fail( "invalid publication member or digest" );
+		}
+		member_t *item = Find( leaf );
+		if ( !item ) {
+			item	   = &members.Alloc( );
+			item->leaf = leaf;
+		}
+		if ( !item->newHash.IsEmpty( ) ||
+			 openq4::DurableStatusExact( root + leaf + ".pending" ) != openq4::DurableReadResult::Present ) {
+			return Fail( "duplicate or missing pending file" );
+		}
+		item->newHash = expectedSha256;
+		return true;
+	}
+
+	bool Commit( ) {
+		if ( !lease.IsHeld( ) ) {
+			return Fail( "publication lease not held" );
+		}
+		bool success = error.IsEmpty( ) && Prepare( );
+		if ( success ) {
+			for ( int i = 0; i < members.Num( ); ++i ) {
+				if ( !Install( members[ i ] ) ) {
+					success = Fail( "publication rename failed" );
+					break;
+				}
+			}
+			bool installed = false;
+			success		   = Resolve( installed ) && installed && success;
+			if ( !success && error.IsEmpty( ) ) {
+				Fail( "publication rolled back" );
+			}
+		}
+		lease.Release( );
+		return success;
+	}
+
+	const char *Error( ) const {
+		return error.c_str( );
+	}
+};
+
+static bool RecoverPublication( const char *osDirectory ) {
+	publication_t recovery;
+	return recovery.Begin( osDirectory );
+}
+
+static bool TestPublication( const char *osDirectory ) {
+	if ( PublicationLeaf( "../assets_jk20.pk4" ) || PublicationLeaf( "jkx.pk4" ) ||
+		 PublicationLeaf( "assets_jk24.pk4" ) || !PublicationLeaf( "compiled_jk2_pit.pk4" ) ) {
+		return false;
+	}
+	const char *pack	= "assets_jk20.pk4";
+	const char *stale	= "assets_jk21.pk4";
+	const char *files[] = { pack, "installation.cfg", "installation.sha256" };
+	char		oldHash[ 65 ];
+	char		newHash[ 65 ];
+	HashSourceBytes( reinterpret_cast<const byte *>( "old" ), 3, oldHash );
+	HashSourceBytes( reinterpret_cast<const byte *>( "new" ), 3, newHash );
+	idStr root;
+	{
+		publication_t writer;
+		if ( !writer.Begin( osDirectory ) || RecoverPublication( osDirectory ) ) {
+			return false;
+		}
+		root = writer.root;
+		for ( const char *leaf : files ) {
+			if ( openq4::DurableStatusExact( root + leaf ) != openq4::DurableReadResult::Missing ) {
+				return false;
+			}
+		}
+		if ( !openq4::DurableCreateExact( root + pack, "old", 3 ) ||
+			 !openq4::DurableCreateExact( root + stale + ".pending", "old", 3 ) || writer.Reserve( stale ) ) {
+			return false;
+		}
+	}
+	// Abandoned stream, bad digest and missing half of the record pair.
+	for ( int fault = 0; fault < 3; ++fault ) {
+		publication_t writer;
+		const char	 *leaf = fault == 2 ? files[ 1 ] : pack;
+		if ( !writer.Begin( osDirectory ) || !writer.Reserve( leaf ) ||
+			 !openq4::DurableCreateExact( root + leaf + ".pending", "new", 3 ) ||
+			 ( fault && ( !writer.Add( leaf, fault == 1 ? oldHash : newHash ) || writer.Commit( ) ) ) ) {
+			return false;
+		}
+	}
+	// Interrupt after backup, after replacement, after adding a new file, then after
+	// installing the entire set. Finally exercise a regular no-change commit.
+	for ( int count = 0; count <= 4; ++count ) {
+		{
+			publication_t writer;
+			if ( !writer.Begin( osDirectory ) ) {
+				return false;
+			}
+			for ( const char *leaf : files ) {
+				if ( !writer.Reserve( leaf ) || !openq4::DurableCreateExact( root + leaf + ".pending", "new", 3 ) ||
+					 !writer.Add( leaf, newHash ) ) {
+					return false;
+				}
+			}
+			if ( count == 4 ) {
+				if ( !writer.Commit( ) ) {
+					return false;
+				}
+			} else {
+				if ( !writer.Prepare( ) ) {
+					return false;
+				}
+				bool moved = false;
+				if ( !count && !openq4::DurableMoveExact( root + pack, root + pack + ".previous", moved ) ) {
+					return false;
+				}
+				for ( int i = 0; i < count; ++i ) {
+					if ( !writer.Install( writer.members[ i ] ) ) {
+						return false;
+					}
+				}
+			}
+		}
+		if ( !RecoverPublication( osDirectory ) || !RecoverPublication( osDirectory ) ) {
+			return false;
+		}
+		idStr digest;
+		for ( const char *leaf : files ) {
+			const char *expected = count >= 3 ? newHash : ( leaf == pack ? oldHash : "-" );
+			if ( !PublicationHash( root + leaf, digest ) || digest != expected ||
+				 !PublicationHash( root + leaf + ".previous", digest ) || digest != "-" ||
+				 !PublicationHash( root + leaf + ".pending", digest ) || digest != "-" ) {
+				return false;
+			}
+		}
+		if ( !PublicationHash( root + stale + ".pending", digest ) || digest != oldHash ) {
+			return false;
+		}
+	}
+	for ( const char *leaf : files ) {
+		if ( !openq4::DurableRemoveExact( root + leaf ) ) {
+			return false;
+		}
+	}
+	return openq4::DurableRemoveExact( root + stale + ".pending" );
+}
