@@ -144,7 +144,7 @@ class sourcePlan_t {
 				if ( strcmp( plan.disposition, "copy" ) && strcmp( plan.disposition, "convert" ) ) {
 					continue;
 				}
-				if ( items && ItemModel( entry->name ) ) {
+				if ( items && ( ItemModel( entry->name ) || WeaponPickup( entry->name ) ) ) {
 					items->Append( entry->name );
 				}
 				if ( mediaOnly && strcmp( plan.disposition, "copy" ) && strcmp( plan.reason, "wave_pcm" ) &&

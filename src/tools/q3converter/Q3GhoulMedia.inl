@@ -2,7 +2,7 @@ static bool ReadGhoulAsset( assetSet_t &assets, const char *path, idList<byte> &
 	assetReference_t source;
 	if ( !assets.Find( path, source ) || !assets.Read( source, bytes, 64u * 1024u * 1024u ) ||
 		 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ) {
-		common->Warning( "jkxQ3Convert: could not read misc_model_ghoul dependency '%s'", path );
+		common->Warning( "jkxQ3Convert: could not read GLM dependency '%s'", path );
 		return false;
 	}
 	work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
@@ -11,13 +11,19 @@ static bool ReadGhoulAsset( assetSet_t &assets, const char *path, idList<byte> &
 
 static bool ExportGhoulModel( assetSet_t &assets, const char *path, const idStr &stem, const float *scale,
 							  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	// Only placed Ghoul models supply a transform. Inventory models are
+	// unscaled and rigid, so they can be placed independently by every rack.
+	const bool	pickup = !scale;
+	const idStr model =
+		pickup ? StaticModelPath( path, idVec3( 1, 1, 1 ) ) : outputNamespace.Assets( "models" ) + stem + ".md5mesh";
+	const bool	 existing = pickup && fileSystem->ReadFile( model, NULL ) >= 0;
 	idList<byte> meshBytes;
 	idList<byte> skeletonBytes;
 	if ( !ReadGhoulAsset( assets, path, meshBytes, work ) ) {
 		return false;
 	}
 	const char *animation = glmView_t::SourceAnimation( meshBytes.Ptr( ), meshBytes.Num( ) );
-	if ( !animation ) {
+	if ( !animation || ( pickup && strcmp( animation, "*default" ) ) ) {
 		return false;
 	}
 	glaView_t skeleton;
@@ -44,7 +50,7 @@ static bool ExportGhoulModel( assetSet_t &assets, const char *path, const idStr 
 	idList<idStr>			 native;
 	idList<const char *>	 materials;
 	idList<ravenSkinEntry_t> skin;
-	if ( !BindSkeletalMaterials( assets, mesh, "-", stem, held, native, materials, owned, false, NULL, NULL, false,
+	if ( !BindSkeletalMaterials( assets, mesh, "-", stem, held, native, materials, owned, false, NULL, NULL, existing,
 								 skin ) ) {
 		return false;
 	}
@@ -59,7 +65,24 @@ static bool ExportGhoulModel( assetSet_t &assets, const char *path, const idStr 
 	// The active SP_misc_model_ghoul path initializes the model only.
 	// Its old Kyle animation experiment is outside the live branch.
 	idFile_Memory payload;
-	const idStr	  model = outputNamespace.Assets( "models" ) + stem + ".md5mesh";
+	if ( pickup ) {
+		if ( !WriteRigidGlm( payload, mesh, materials.Ptr( ) ) || uint64_t( payload.Length( ) ) > work ) {
+			return false;
+		}
+		work -= uint64_t( payload.Length( ) );
+		if ( existing ) {
+			// A loose map can follow the player equipment export. Verify the
+			// prior mesh without adding it to this transaction's rollback.
+			void	  *bytes = NULL;
+			const int  size	 = fileSystem->ReadFile( model, &bytes );
+			const bool equal = bytes && size == payload.Length( ) && !memcmp( bytes, payload.GetDataPtr( ), size );
+			if ( bytes ) {
+				fileSystem->FreeFile( bytes );
+			}
+			return equal;
+		}
+		return PublishSceneMedia( model, payload.GetDataPtr( ), payload.Length( ), output, owned );
+	}
 	bspSettings_t limits;
 	limits.maximumReferences = Min( limits.maximumReferences, work );
 	if ( !WriteMd5Mesh( payload, mesh, skeleton, limits, materials.Ptr( ), false, scale ) ||
@@ -71,6 +94,27 @@ static bool ExportGhoulModel( assetSet_t &assets, const char *path, const idStr 
 	const idStr name = idStr( outputNamespace.assets ) + "_" + stem;
 	const idStr def	 = "model " + name + "\n{\nmesh " + model + "\n}\n";
 	return PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned );
+}
+
+static bool BindWeaponPickup( const char *base, assetSet_t &assets, const char *member, uint64_t &work,
+							  uint64_t &output, idList<idStr> &owned ) {
+	if ( !WeaponPickup( member ) ) {
+		return false;
+	}
+	conversionContext_t &context = ConversionContext( );
+	conversionContext_t *parent	 = context.recipe;
+	if ( parent && parent != &context && !context.mods.Num( ) && context.output.academy == parent->recipeAcademy &&
+		 !parent->sourceRoot.Cmp( base ) && ( !outputNamespace.modelRemaps || !outputNamespace.modelRemaps->Num( ) ) ) {
+		for ( int i = 0; i < parent->items.Num( ); ++i ) {
+			if ( !parent->items[ i ].member.Cmp( member ) ) {
+				++parent->itemUses;
+				return fileSystem->ReadFile( StaticModelPath( member, idVec3( 1, 1, 1 ) ), NULL ) > 0;
+			}
+		}
+	}
+	idStr stem;
+	idStr( member ).ExtractFileBase( stem );
+	return ExportGhoulModel( assets, member, stem, NULL, work, output, owned );
 }
 
 static bool ExportGhoulMedia( const entityView_t &entities, assetSet_t &assets, const char *stem, uint64_t &work,

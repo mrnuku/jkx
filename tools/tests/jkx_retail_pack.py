@@ -62,8 +62,11 @@ def check_item_owners(files, owners, title):
     if expected != actual:
         raise ValueError(f"{pack} item coverage differs by {sorted(expected ^ actual)}")
     with ZipFile(files[pack]) as archive:
-        for stem in sorted(expected):
-            key = prefix + stem + ".lwo"
+        pickups = {f"models/{title}/weapons2/{name}.lwo" for name in
+                   ("blaster_r/blaster_w", "heavy_repeater/heavy_repeater_w", "merr_sonn/merr_sonn_w")}
+        for key in sorted({prefix + stem + ".lwo" for stem in expected} | pickups):
+            if owners.get(key) != pack:
+                raise ValueError(f"{key} must come from the PK3 item pass in {pack}")
             mesh = archive.read(key)
             if mesh[:4] != b"FORM" or mesh[8:16] != b"LWO2TAGS":
                 raise ValueError(f"Missing native model tags in {key}")
@@ -75,7 +78,8 @@ def check_item_owners(files, owners, title):
                 end = tags.index(0)
                 tag = tags[:end].decode("ascii")
                 tags = tags[(end + 2) & ~1:]
-                match = re.fullmatch(rf"textures/{title}/(md3_[0-9a-f]{{8}}_md3_\d+)/material", tag)
+                pattern = rf"{Path(key).stem}_skin_\d+" if key in pickups else r"md3_[0-9a-f]{8}_md3_\d+"
+                match = re.fullmatch(rf"textures/{title}/({pattern})/material", tag)
                 if not match:
                     raise ValueError(f"Unexpected material {tag} in {key}")
                 material = f"materials/{title}/{match[1]}.mtr"
@@ -84,6 +88,13 @@ def check_item_owners(files, owners, title):
     # Check the consumer too. An orphaned item in the right pack cannot
     # satisfy a declaration that still asks for the former flat name.
     if title == "jk2":
+        for pack_name, definition in (("assets_jk23.pk4", "def/e11_player.def"),
+                                      ("maps_jk2_kejim_post.pk4", "def/jk2_kejim_post_rack.def")):
+            with ZipFile(files[pack_name]) as archive:
+                if b'"models/jk2/weapons2/blaster_r/blaster_w.lwo"' not in archive.read(definition):
+                    raise ValueError(f"{definition} bypasses the retail weapon pickup")
+        if {"models/jk2/e11_pickup.lwo", "models/jk2/kejim_post_rack_1.lwo"} & owners.keys():
+            raise ValueError("Obsolete E-11 alias in installation")
         consumers = {
             "assets_jk23.pk4": "a_pwr_converter a_shield_converter bacta battery binoculars "
                                "energy_cell key medpac psd psd_sm rockets",

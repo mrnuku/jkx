@@ -4940,3 +4940,29 @@ Review of G_RunObject, G_CheckInSolid, G_ExpandPointToBBox, hurt_touch, SP_func_
 - `world.vacuum` Academy enclosed seats clear active suffocation on contact before origin containment. UpdateSpace repeats the cabin check. Compare an exposed pilot and a bound passenger, including boarding during suffocation and leaving the volume.
 
 Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.
+
+### Q6 rigid weapon pickups
+
+`world.racks.sp.w5` retains the retail `GunRackAddItem` placement,
+rotation, quantities and suspended collision setup reviewed in
+`50fb3ed55`. Both campaigns can bind the three rack weapons before
+scene export. The player E-11 and Kejim rack now request
+`models/jk2/weapons2/blaster_r/blaster_w.lwo`. The item exporter
+selects the winning blaster, heavy repeater and Merr-Sonn world GLMs
+from each title's PK3s. The installed model is reused only for the
+same retail base and title without mods or active remaps. Loose
+campaign output checks an existing rigid mesh against a fresh
+serialization and keeps that earlier file out of rollback.
+
+`world.skeletal-model.sp.w8` retains the scaled MD5 mesh and native
+model declaration from `e0be81cba` for placed `misc_model_ghoul`
+entities. Only the inventory caller requests an unscaled rigid LWO
+and requires the embedded default skeleton. Equipped weapons still
+use their animated world models. Q1 moved the output namespace into
+command context in `ba2bb07a0`. The Academy scenery condition in
+`PrepareRack` is unchanged. Neither review changes multiplayer dispatch.
+
+The previous player and rack E-11 LWOs match the new pickup in
+PNTS, all three VMAP chunks, POLS and PTAG. TAGS and SURF now name
+the one pickup material. This checks asset identity only. Live shelf
+pickup and equipped animation remain part of grouped qualification.

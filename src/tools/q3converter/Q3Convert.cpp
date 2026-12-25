@@ -11324,8 +11324,6 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 
 #include "Q3SkeletalExport.inl"
 
-#include "Q3RackMedia.inl"
-
 static bool EnsureKyleGameplayRig( const char *base ) {
 	if ( fileSystem->ReadFile( "models/jk2/kyle_gameplay.md5mesh", NULL ) <= 0 ) {
 		ExportSkeletal( base, "models/players/kyle/model.glm", "models/players/_humanoid/_humanoid.gla",
@@ -13067,6 +13065,7 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 
 #include "Q3ArenaNPC.inl"
 #include "Q3Turret.inl"
+#include "Q3RackMedia.inl"
 
 // The encounter plays the same graph as a map dustFall runner, even on a
 // map with no placed runner. Leave file ownership with the campaign export.
@@ -17902,8 +17901,7 @@ static void ExportJK2PlayerE11( const char *base ) {
 										   "sound/weapons/blaster/select.mp3", "sound/weapons/w_pkup.wav" };
 	static const char *const shaders[] = { "e11_player_fire", "e11_player_alt_fire", "e11_player_select",
 										   "e11_player_pickup" };
-	static const char *const outputs[] = { "sound/e11_player.sndshd", "def/e11_player.def",
-										   "models/jk2/e11_pickup.lwo" };
+	static const char *const outputs[] = { "sound/e11_player.sndshd", "def/e11_player.def" };
 	if ( fileSystem->ReadFile( "def/e11_view.def", NULL ) <= 0 ||
 		 fileSystem->ReadFile( "models/jk2/e11_world.md5mesh", NULL ) <= 0 ||
 		 fileSystem->ReadFile( "def/e11_effects.def", NULL ) <= 0 ) {
@@ -17942,7 +17940,7 @@ static void ExportJK2PlayerE11( const char *base ) {
 		"entityDef player_bryar_e11\n{\n\"inherit\" \"player_bryar\"\n"
 		"\"def_weapon1\" \"weapon_e11\"\n}\n"
 		"entityDef item_e11\n{\n\"weapon_physics\" \"1\"\n\"spawnclass\" \"idMoveableItem\"\n"
-		"\"model\" \"models/jk2/e11_pickup.lwo\"\n"
+		"\"model\" \"models/jk2/weapons2/blaster_r/blaster_w.lwo\"\n"
 		"\"inv_weapon\" \"weapon_e11\"\n\"inv_ammo_blaster\" \"15\"\n"
 		"\"inv_name\" \"#str_107400\"\n\"snd_acquire\" \"e11_player_pickup\"\n"
 		"\"triggerbounds\" \"32 32 24\"\n\"mins\" \"-7 -2 -4\"\n\"maxs\" \"16 3 8\"\n"
@@ -17975,9 +17973,8 @@ static void ExportJK2PlayerE11( const char *base ) {
 		owned.Append( outputs[ 0 ] );
 		if ( PublishGeneratedFile( outputs[ 1 ], definition, sizeof( definition ) - 1 ) ) {
 			owned.Append( outputs[ 1 ] );
-			ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "e11_pickup", NULL, NULL, "-",
-							0.0f, false, &owned, NULL, NULL, NULL, 1, true );
-			if ( fileSystem->ReadFile( outputs[ 2 ], NULL ) > 0 ) {
+			if ( BindWeaponPickup( base, assets, "models/weapons2/blaster_r/blaster_w.glm", workBudget, outputBudget,
+								   owned ) ) {
 				common->Printf( "jkxQ3Convert: exported native player E-11 definition and four retail cues\n" );
 				return;
 			}

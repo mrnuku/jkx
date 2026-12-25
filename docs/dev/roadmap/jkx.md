@@ -1163,8 +1163,15 @@ both contact banks were staged using the native converter. See local
 upgrade, reverse installation order, removal and live contact playback
 remain release checks.
 
-Audit pose-dependent rack weapons and material derivatives
-independently of the ordinary MD3 item set.
+Q6 [rigid weapon pickups](../jkx-world-source-inventory.md#q6-rigid-weapon-pickups)
+selects all three rack weapon GLMs from each title's winning PK3
+members before scene export. The E-11 pickup and rack share the
+retail-relative LWO. Keep the equipped animated meshes independent.
+
+Audit remaining material derivatives against installed media. Require
+the native consumer to bind the actual retail image where the stage
+uses its bytes unchanged. Preserve custom stage semantics and
+standalone exports.
 
 #### Q7 mounted map compilation
 
