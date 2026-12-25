@@ -43,6 +43,32 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 		common->Warning( "jkxQ3Convert: MD3 output already exists: %s", output.c_str( ) );
 		return false;
 	}
+	// Only the installer owns this table. Loose files and independent exports
+	// must still prove byte identity. A scene remap needs the source surfaces.
+	conversionContext_t &context = ConversionContext( );
+	conversionContext_t *parent	 = context.recipe;
+	if ( parent && parent != &context && sourcePath && !modelFrames && !entityModeShader &&
+		 scale == idVec3( 1, 1, 1 ) && ItemModel( logical ) && !context.mods.Num( ) &&
+		 context.output.academy == parent->recipeAcademy && !parent->sourceRoot.Cmp( base ) &&
+		 ( !outputNamespace.modelRemaps || !outputNamespace.modelRemaps->Num( ) ) &&
+		 ( !placed || ( !placed->runner.placedAngles[ 0 ] && !placed->runner.placedAngles[ 1 ] &&
+						!placed->runner.placedAngles[ 2 ] ) ) ) {
+		for ( int i = 0; i < parent->items.Num( ); ++i ) {
+			const boundItem_t &item = parent->items[ i ];
+			if ( item.member.Cmp( logical ) ) {
+				continue;
+			}
+			if ( !exists ) {
+				common->Warning( "jkxQ3Convert: missing installed item binding %s", output.c_str( ) );
+				return false;
+			}
+			if ( placed && placed->extents ) {
+				memcpy( placed->extents, item.extents, sizeof( item.extents ) );
+			}
+			++parent->itemUses;
+			return true;
+		}
+	}
 	assetSet_t			  localAssets;
 	assetSet_t			 &assets = placed != NULL ? placed->assets : localAssets;
 	assetReference_t	  reference;
