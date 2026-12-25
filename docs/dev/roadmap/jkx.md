@@ -436,6 +436,22 @@ Academy has 58 plus five weather files. No unknown extensions remained
 in these inputs. The inventory reads archive directories without extracting
 or verifying member payloads.
 
+Run [the isolated inventory check](../../../tools/build/inventory_jkx_pk3.py)
+with one or both game roots and the same staged client and scratch root as
+the benchmark. Reports, logs and summary hashes stay under
+`.tmp/jkx/pk3-inventory/<run>/`.
+
+```text
+python tools/build/inventory_jkx_pk3.py --q4 "<Quake 4>" --outcast "<Jedi Outcast/GameData/base>" --academy "<Jedi Academy/GameData/base>"
+```
+
+Two isolated Vulkan worker runs on the staged Windows Release client
+(`d4eecb099d99` SHA-256 prefix) produced identical TSV hashes and summary
+records. The validator checked every winning reference, normalized path and
+native count. Five inventory tests, five benchmark tests, twelve archive
+tests and the native material fixtures passed. This qualifies inventory
+generation only. The earlier BSP timings retain their original build identity.
+
 #### BSP conversion benchmark
 
 Run [the benchmark](../../../tools/build/benchmark_jkx_bsp.py) with the staged
