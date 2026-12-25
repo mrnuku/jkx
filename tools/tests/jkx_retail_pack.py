@@ -108,6 +108,10 @@ def check_audio_owners(files, owners, title):
         "yavin_score": 9, "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
         "jk3_moves": 10, "jk3_anim": 71, "jk3_steps": 44,
     }
+    if title == "jk2":
+        banks.update(footsteps=8, jk2_animation=49, jk2_mp_splash=4, jk2_victory=1, jk2_movement=40)
+    else:
+        banks["jk3_movement"] = 84
     for bank, count in banks.items():
         key = f"sound/{bank}.sndshd"
         with ZipFile(files[owners[key]]) as archive:
@@ -122,18 +126,13 @@ def check_audio_owners(files, owners, title):
         with ZipFile(files[f"maps_{title}_{stem}.pk4"]) as archive:
             check_scene_audio(archive, owners, f"{title}/{stem}")
             for key in archive.namelist():
-                if not key.startswith(f"sound/{title}_{stem}_") or not key.endswith(".sndshd"):
+                if key.endswith(".wav"):
+                    raise ValueError(f"{stem} still owns a decoded sample: {key}")
+                if not key.endswith(".sndshd"):
                     continue
-                if not re.search(r"_(?:cue_|ambient_|triggers\.)", key):
-                    continue
-                refs = re.findall(rb"sound/[^\s]+\.wav", archive.read(key))
-                for ref in refs:
+                for ref in re.findall(rb"sound/[^\s]+\.wav", archive.read(key)):
                     path = ref.decode("ascii")
-                    # TurretSound still produces numbered effect samples for triggers.
-                    if key.endswith("_triggers.sndshd") and re.fullmatch(rf"sound/{title}/{stem}_trigger_(?:runner_)?\d+\.wav", path):
-                        if owners.get(path) != f"maps_{title}_{stem}.pk4":
-                            raise ValueError(f"Unresolved trigger sample {path}")
-                    elif not owners.get(path, "").startswith(f"assets_{title}2"):
+                    if not owners.get(path, "").startswith(f"assets_{title}2"):
                         raise ValueError(f"{key} does not bind installed media for {ref!r}")
     if title == "jk3":
         keys = VOICE | {f"maps/jk3/{stem}.script" for stem in SCENES}
@@ -303,7 +302,7 @@ def check_item_reuse(log, title):
 
 def check_audio_reuse(log, title):
     bound = re.search(rf"jkxQ3Convert: {title} bound (\d+) direct retail samples", log)
-    if not bound or int(bound[1]) < (701 if title == "jk2" else 1529):
+    if not bound or int(bound[1]) < (803 if title == "jk2" else 1624):
         raise ValueError(f"Missing direct {title} voice bindings to the installed sound volumes")
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) decoded samples, (\d+) independent conversions", log)
     if not match or not int(match[1]) or "could not reuse verified audio" in log:
