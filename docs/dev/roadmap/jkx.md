@@ -339,6 +339,22 @@ explicitly. Three developer selection fixtures and ten release map checks
 passed. The legacy Windows Outcast installer passed a synthetic mixed-case
 patch and mod precedence check. Interactive installation remains untested.
 
+#### Q3 map selection and planning
+
+The [whitelist](../../../src/tools/q3converter/Q3MapList.inc) records five
+playable maps across existing packages. On-demand setup accepts Pit and both
+Yavin maps. Standalone Outcast accepts Kejim Post, Pit and Pit2. The catalog
+builder checks recipe support and standalone membership. The native worker
+checks the map ID and SP eligibility and reads the declared BSP. Two
+experimental campaign entries and five development arenas stay outside
+release builds. Five catalog fixtures and ten release map checks passed.
+
+The [native graph](../../../src/tools/q3converter/Q3JobGraph.h) resolves
+producers before consumers within setup, loading and optional enhancement.
+The staged `jkxQ3Convert "test-plan"` fixture checked the whitelist, duplicate
+ownership, missing dependencies, invalid tier edges and cycles, including
+a 50,000-job chain without recursive traversal.
+
 #### PK3 inventory and playable map whitelist
 
 Enumerate the winning member at each normalized path across the selected

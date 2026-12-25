@@ -3,6 +3,7 @@
 #ifdef JKX_SETUP
 #include "Setup.h"
 #include "../q3converter/Q3Convert.h"
+#include "../q3converter/Q3MapList.h"
 #include "../q3converter/Q3SourceIndex.h"
 #include "../../idlib/CryptoHash.h"
 #include "../../framework/GameDirPolicy.h"
@@ -60,7 +61,17 @@ bool LoadCatalog( ) {
 			 !idGameDirPolicy::IsPortableSegment( t.c_str( ) + 4 ) ) {
 			return false;
 		}
-		r.name = t;
+		const q3converter::mapEntry_t *map = q3converter::FindMap( t, "sp", false );
+		if ( !map || map->derived || !idStr::Cmpn( map->options, "standalone_", 11 ) ) {
+			common->Warning( "JKX: no on-demand release recipe for %s", t.c_str( ) );
+			return false;
+		}
+		for ( int i = 0; i < parsed.Num( ); ++i ) {
+			if ( !parsed[ i ].name.Icmp( map->id ) ) {
+				return false;
+			}
+		}
+		r.name = map->id;
 		if ( !lexer.ReadToken( &t ) || t.Length( ) != 64 || strspn( t, "0123456789abcdef" ) != 64 ||
 			 !lexer.ExpectTokenString( "{" ) ) {
 			return false;
@@ -244,13 +255,16 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 }
 
 bool Extract( const Recipe &r, const idStr &root, const idStr &path ) {
-	const idStr member = "maps/" + r.name.Mid( 4, r.name.Length( ) - 4 ) + ".bsp";
+	const q3converter::mapEntry_t *map = q3converter::FindMap( r.name, "sp", false );
+	if ( !map || map->derived ) {
+		return false;
+	}
 	q3converter::sourceIndex_t	  index;
 	q3converter::assetReference_t reference;
 	const idStrList				  mods;
 	idList<byte>				  bytes;
 	return index.Open( root, !r.name.Icmpn( "jk3/", 4 ), mods, q3converter::bspSettings_t( ) ) &&
-		   index.Assets( ).Find( member, reference ) && index.Assets( ).Read( reference, bytes ) &&
+		   index.Assets( ).Find( map->source, reference ) && index.Assets( ).Read( reference, bytes ) &&
 		   SDL_SaveFile( path, bytes.Ptr( ), bytes.Num( ) );
 }
 } // namespace
