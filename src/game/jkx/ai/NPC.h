@@ -116,6 +116,13 @@ public:
 	void ClientPredictionThink( ) override;
 	bool ClientStale( ) override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	void MarkBehaviorJK3MP( );
+	void MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, int location );
+	void MarkDeathJK3MP( );
+	void MarkDyingJK3MP( );
+	void MarkSurfacesJK3MP( int mask );
+	void SendMarkSurfacesJK3MP( int clientNum = -1 ) const;
+	const idVec3 *markContact = NULL;
 	void ReplayDroidHeadJK3MP( int clientNum ) const;
 	void BatonShockJK3MP( );
 	void DamageShockJK3MP( bool demp, bool missile );
@@ -294,7 +301,8 @@ protected:
 		EVENT_BATON_SHOCK,
 		EVENT_NPC_SHIELD_HIT,
 		EVENT_BODY_POWER,
-		EVENT_DROID_POSE
+		EVENT_DROID_POSE,
+		EVENT_MARK_SURFACES
 	};
 
 	void SendBodyPowerJK3MP( int clientNum ) const;

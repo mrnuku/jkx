@@ -6071,3 +6071,14 @@ server uses native hull traces, route checks and point reservations.
   when missing producers arrive.
 
 These are source comparisons. Live checks belong to X8 qualification.
+
+## X8 patrol and disable ground droids
+
+Source review against Outcast 85f5846 and Academy d71d53e8, OpenJK 260c59c2 and JKX history 40d29e49e, 4446b0530, efa54d3ca, f2e050824, 62ce3bd07 and 01e4f2672. JK2MP has no corresponding NPC dispatcher. Native Q4 retains navigation, collision, animator playback, removal events and client event transport.
+
+- **Patrol and pain.** Compare AI_Droid.cpp in both campaigns with codemp NPC_AI_Droid.c, NPC_spawn, NPC_reactions and G_CheckMovingLoopingSounds. The arena uses goal-directed walk or run, weaving, reverse and spin before generic movement. Patrol chatter requires a goal. A mouse can reverse without a health draw. DEMP arms shock and spin. R2 retains its dome in campaign play. Arena R2 and R5 share the passenger and roaming checks and replay lost heads. Academy SP honors ignored pain. Check a full-health hit, DEMP, repeat contact and a stop across PVS re-entry.
+- **Profile and motor.** Resolve mouse legsmodel as a static MD3, including chatter and a motion loop. Campaign standing contact retains zero-damage pain. The arena routes ordinary touch through the server. Check generated aliases, imperial flags, names, trigger ownership and motor silence on death. Campaign script callbacks, protocol coverage and incomplete mechanical media remain separate converter checks.
+- **Mark I and II.** Both campaign AI_Mark files share stealth acquisition, pursuit, range tests, damage thresholds and socket fire. Mark I selects an independent death sound and falling clip, then checks intact arms at 100 ms intervals during that fall. Preserve key and Academy script or capture restrictions. Mark II patrol keeps the silent randomized timer. Compare direct hits with blast centers, arm and tube loss above 40, canister loss above 1, shield transitions and corpse re-entry after save/load. Arena DEMP amplification follows armor. Confirm surface replay for late observers.
+- **Source differences.** Raven codemp NPC.c disables both Mark behaviors. OpenJK enables them. Arena tactics follow that maintained path on equipped actors. The retail Academy archives have profiles but lack both Mark chassis. The original Outcast Mark II lacks the named canisters and Mark I lacks the sleep clip. The model importer needs compatible authored rigs before end-to-end testing of those branches. Do not silently substitute another title's assets. Check part effects, death media, sockets and actual surfaces independently from state decisions.
+
+Source decisions and pending live qualification are tracked separately.

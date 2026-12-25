@@ -8,7 +8,7 @@ CLASS_DECLARATION( jkxGroundDroid, jkxMouseDroid )
 EVENT( EV_Touch, jkxMouseDroid::Event_Touch )
 END_CLASS
 
-// The Outcast lower.md3 contains one pose and no skeletal locomotion channels.
+// The mouse lower.md3 contains one pose and no skeletal locomotion channels.
 CLASS_STATES_DECLARATION( jkxMouseDroid )
 STATE( "Torso_Idle", jkxMouseDroid::State_StaticPose )
 STATE( "Legs_Idle", jkxMouseDroid::State_StaticPose )
@@ -22,14 +22,20 @@ stateResult_t jkxMouseDroid::State_StaticPose( const stateParms_t &parms ) {
 
 void jkxMouseDroid::Spawn( ) {
 	spawnArgs.Set( "npc_class", "mouse" );
-	physicsObj.SetMaxStepHeight( 8.0f );
-	combat.fl.ignoreEnemies = true;
-	fl.notarget				= true;
-	allowJointMod			= false;
-	allowEyeFocus			= false;
+	if ( !gameLocal.isMultiplayer ) {
+		physicsObj.SetMaxStepHeight( 8.0f );
+		combat.fl.ignoreEnemies = true;
+	}
+	fl.notarget	  = true;
+	allowJointMod = false;
+	allowEyeFocus = false;
 }
 
 void jkxMouseDroid::Think( ) {
+	if ( gameLocal.isMultiplayer ) {
+		jkxNPC::Think( );
+		return;
+	}
 	const bool backing	= spawnArgs.GetBool( "backingUp" ) || spawnArgs.GetInt( "retreatMsec" ) > 0;
 	const bool spinning = spawnArgs.GetBool( "spinning" );
 	jkxGroundDroid::Think( );
@@ -44,10 +50,15 @@ void jkxMouseDroid::Think( ) {
 
 // AI_Droid.cpp: pain clears SCF_LOOK_FOR_ENEMIES and the next Droid_Run consumes BACKINGUP.
 bool jkxMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( gameLocal.isMultiplayer ) {
+		return jkxNPC::Pain( inflictor, attacker, damage, dir, location );
+	}
 	if ( jkx::IgnoreDroidPainSP( AcademyBehavior( ), spawnArgs.GetBool( "ignore_pain" ) ) ) {
 		return false;
 	}
 	spawnArgs.SetBool( "look_for_enemies", false );
+	spawnArgs.Delete( "spinning" );
+	spawnArgs.Delete( "retreatMsec" );
 	spawnArgs.SetBool( "backingUp", true );
 	// NPC_Droid_Pain copies the navigation angles to s.angles. It leaves the command's desired yaw intact.
 	viewAxis = idAngles( 0.0f, spawnArgs.GetFloat( "lastPathYaw" ), 0.0f ).ToMat3( );
@@ -76,8 +87,12 @@ bool jkxMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, c
 
 void jkxMouseDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 							float damageScale, int location ) {
-	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
-	const int	  before = health;
+	if ( gameLocal.isMultiplayer ) {
+		jkxNPC::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+		return;
+	}
+	const idDict		   *damage	 = gameLocal.FindEntityDefDict( damageDefName, false );
+	const int				before	 = health;
 	const jk2::painSource_t previous = painSource;
 	painSource						 = ClassifyPainSource( damageDefName );
 	jkxGroundDroid::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
@@ -86,13 +101,18 @@ void jkxMouseDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 		 !jkx::IgnoreDroidPainSP( AcademyBehavior( ), spawnArgs.GetBool( "ignore_pain" ) ) ) {
 		spawnArgs.Delete( "backingUp" );
 		spawnArgs.SetBool( "spinning", true );
-		spawnArgs.SetInt( "shockedUntil", gameLocal.time + 3000 );
+		spawnArgs.SetInt( "shockedUntil", jkx::DroidShockDeadline( gameLocal.time ) );
 	}
 }
 
 void jkxMouseDroid::ThinkNPC( ) {
-	if ( UsesDroidBehavior( ) && ( spawnArgs.GetBool( "backingUp" ) || spawnArgs.GetBool( "spinning" ) ||
-								   spawnArgs.GetInt( "retreatMsec" ) > 0 ) ) {
+	if ( gameLocal.isMultiplayer ) {
+		jkxNPC::ThinkNPC( );
+		return;
+	}
+	if ( UsesDroidBehavior( ) && !IsFrozenSolid( ) && !aifl.scripted &&
+		 ( spawnArgs.GetBool( "backingUp" ) || spawnArgs.GetBool( "spinning" ) ||
+		   spawnArgs.GetInt( "retreatMsec" ) > 0 ) ) {
 		if ( spawnArgs.GetBool( "spinning" ) ) {
 			// The normal mouse has no roam timer. Droid_Spin ends on this decision.
 			spawnArgs.Delete( "spinning" );
@@ -168,6 +188,10 @@ void jkxMouseDroid::ThinkNPC( ) {
 }
 
 void jkxMouseDroid::Event_Touch( idEntity *other, trace_t *trace ) {
+	if ( gameLocal.isMultiplayer ) {
+		jkxNPC::OnTouch( other, trace );
+		return;
+	}
 	const float walkableNormal = 0.7f;
 	if ( other->IsType( idPlayer::Type ) && other->health > 0 && health > 0 && physicsObj.HasGroundContacts( ) &&
 		 trace->c.normal * -physicsObj.GetGravityNormal( ) >= walkableNormal ) {
@@ -177,6 +201,10 @@ void jkxMouseDroid::Event_Touch( idEntity *other, trace_t *trace ) {
 }
 
 void jkxMouseDroid::OnDeath( ) {
+	if ( gameLocal.isMultiplayer ) {
+		jkxNPC::OnDeath( );
+		return;
+	}
 	idAI::OnDeath( );
 	ClearRemoteCommand( );
 	GetPhysics( )->SetContents( 0 );

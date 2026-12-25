@@ -45,15 +45,16 @@ def local_outputs(scene, declaration):
     stem = rf"{scene}_npc_[a-z0-9_]+"
     return re.compile("|".join((
         re.escape(declaration),
+        r"(?:models/jk3/arena_npc_mouse\.lwo|materials/jk3/arena_npc_mouse\.mtr|textures/jk3/arena_npc_mouse\.jpg)" if scene == "arena" else r"(?!)",
         rf"sound/jk3_{stem}\.sndshd",
-        r"sound/jk3_arena_(?:r2d2|r5d2|gonk|protocol)\.sndshd" if scene == "arena" else r"(?!)",
+        r"sound/jk3_arena_(?:r2d2|r5d2|gonk|protocol|mouse)\.sndshd" if scene == "arena" else r"(?!)",
         # Old nested declarations are receipt-owned for cleanup only.
         rf"def/jk3_sight_{stem}\.def",
         rf"models/jk3/{stem}\.(?:md5mesh|q3anims)",
         rf"materials/jk3/{stem}_skin_\d+\.mtr",
         rf"textures/jk3/{stem}_skin_\d+/(?:image_\d+|reflection_[np][xyz])\.(?:png|jpg|tga|dds)",
         rf"sound/jk3/{stem}\.(?:wav|sndshd)",
-        r"sound/jk3/arena_(?:r2d2|r5d2|gonk|protocol)\w*\.(?:wav|sndshd)" if scene == "arena" else r"(?!)",
+        r"sound/jk3/arena_(?:r2d2|r5d2|gonk|protocol|mouse)\w*\.(?:wav|sndshd)" if scene == "arena" else r"(?!)",
     )))
 
 

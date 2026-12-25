@@ -3,12 +3,13 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "Mark.h"
-#include "DroidDeath.h"
+#include "Capture.h"
 #include "Motor.inl"
 #include "MarkPolicy.h"
+#include "MarkCombat.h"
+#include "../mp/DamageContact.h"
 #include "../OutcastRandom.h"
 #include "../gamesys/Timer.h"
-#include "../weapon/SaberBlade.h"
 
 CLASS_DECLARATION( jkxNPC, jkxMark )
 END_CLASS
@@ -28,20 +29,10 @@ void jkxMark::Spawn( ) {
 	}
 }
 
-bool jkxMark::Socket( const char *name, idVec3 &origin, idMat3 &axis ) {
-	const jointHandle_t joint = animator.GetJointHandle( spawnArgs.GetString( va( "%s_joint", name ) ) );
-	if ( joint == INVALID_JOINT || !GetJointWorldTransform( joint, gameLocal.time, origin, axis ) ) {
-		return false;
-	}
-	origin += spawnArgs.GetVector( va( "%s_offset", name ) ) * axis;
-	axis = spawnArgs.GetAngles( va( "%s_angles", name ) ).ToMat3( ) * axis;
-	return true;
-}
-
 void jkxMark::ExplodePart( const char *surface, const char *socket ) {
 	idVec3 point;
 	idMat3 axis;
-	if ( Socket( socket, point, axis ) ) {
+	if ( jkx::MarkSocket( *this, socket, point, axis ) ) {
 		gameLocal.PlayEffect( spawnArgs, "fx_explode", point, axis );
 		gameLocal.PlayEffect( spawnArgs, "fx_smoke", point, axis );
 	}
@@ -52,17 +43,6 @@ void jkxMark::ExplodePart( const char *surface, const char *socket ) {
 	}
 }
 
-bool jkxMark::Pose( const char *name, int channel ) {
-	const int clip = animator.GetAnim( name );
-	if ( !clip ) {
-		return true;
-	}
-	if ( animator.CurrentAnim( channel )->AnimNum( ) != clip ) {
-		animator.PlayAnim( channel, clip, gameLocal.time, 0 );
-	}
-	return animator.CurrentAnim( channel )->GetEndTime( ) <= gameLocal.time;
-}
-
 void jkxMark::HitPart( const char *surface, int damage ) {
 	if ( !surface || !*surface || spawnArgs.GetBool( va( "lost_%s", surface ) ) ) {
 		return;
@@ -70,7 +50,7 @@ void jkxMark::HitPart( const char *surface, int damage ) {
 	const bool second = Second( );
 	if ( !second && !idStr::Icmp( surface, "torso_front" ) ) {
 		if ( !jk2::RandomInteger( gameLocal.random, 4 ) && damage > 5 ) {
-			Pose( "BOTH_PAIN1", ANIMCHANNEL_ALL );
+			jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 		}
 		return;
 	}
@@ -92,7 +72,7 @@ void jkxMark::HitPart( const char *surface, int damage ) {
 	}
 	ExplodePart( surface, left ? "flash3" : right ? "flash4" : surface );
 	if ( !second && !left && !right ) {
-		Pose( "BOTH_PAIN1", ANIMCHANNEL_ALL );
+		jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 	}
 	// The first destroyed canister kills Mark II. Mark I can keep fighting
 	// with either weapon until the second arm fails.
@@ -102,8 +82,31 @@ void jkxMark::HitPart( const char *surface, int damage ) {
 	}
 }
 
+bool jkx::DamageMarkContact( idEntity &victim, idEntity *inflictor, idEntity *attacker, const idVec3 &dir,
+							 const char *damageDefName, float scale, int location, const idVec3 &point ) {
+	if ( !victim.IsType( jkxNPC::Type ) ) {
+		return false;
+	}
+	jkxNPC &actor = static_cast<jkxNPC &>( victim );
+	if ( gameLocal.isMultiplayer ? !IsMarkJK3MP( actor ) : !actor.IsType( jkxMark::Type ) ) {
+		return false;
+	}
+	// The G2 surface belongs to this damage call. A nested failure hit
+	// must not inherit the pod location that triggered it.
+	idEntityPtr<jkxNPC> self( &actor );
+	const idVec3	   *previous = actor.markContact;
+	actor.markContact			 = &point;
+	actor.Damage( inflictor, attacker, dir, damageDefName, scale, location );
+	if ( self.GetEntity( ) ) {
+		actor.markContact = previous;
+	}
+	return true;
+}
+
 bool jkxMark::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	const bool pain = jkxNPC::Pain( inflictor, attacker, damage, dir, location );
+	const idVec3 *contact = markContact;
+	markContact			  = NULL;
+	const bool pain		  = jkxNPC::Pain( inflictor, attacker, damage, dir, location );
 	// A protection may absorb some of a failure hit. Do not count it as
 	// another component strike, even when inside an active saber trace.
 	if ( gameLocal.isMultiplayer || health <= 0 ||
@@ -112,53 +115,12 @@ bool jkxMark::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 		return pain;
 	}
 	StartSound( "snd_pain", SND_CHANNEL_BODY, 0, false, NULL );
-	if ( inflictor && inflictor->IsType( idProjectile::Type ) && dir.LengthSqr( ) > 0 && GetModelDefHandle( ) >= 0 ) {
-		// The projectile hits the native hull first. Resolve the incoming
-		// ray on the posed mesh before crediting damage to an individual pod.
-		const idVec3 point = inflictor->GetPhysics( )->GetOrigin( );
-		const idVec3 ray   = dir.ToNormal( ) * GetPhysics( )->GetBounds( ).Size( ).Length( );
-		modelTrace_t hit;
-		if ( gameRenderWorld->ModelTrace( hit, GetModelDefHandle( ), point - ray, point + ray, 0 ) ) {
-			HitPart( hit.surfaceName, damage );
-		}
+	if ( contact ) {
+		HitPart( jkx::MarkHitSurface( *this, *contact, dir ), damage );
 	} else if ( SaberDamageRegion( ) == jkx::HL_ARM_LT || SaberDamageRegion( ) == jkx::HL_ARM_RT ) {
 		HitPart( SaberDamageRegion( ) == jkx::HL_ARM_LT ? "l_arm" : "r_arm", damage );
 	}
 	return pain;
-}
-
-void jkxMark::Fire( bool rocket, bool dying ) {
-	int bolt = rocket ? 5 : 1;
-	if ( !rocket && !Second( ) && !dying ) {
-		bolt = spawnArgs.GetInt( "markBarrel" ) % 4 + 1;
-		spawnArgs.SetInt( "markBarrel", bolt );
-	}
-	idVec3 muzzle;
-	idMat3 axis;
-	if ( !Socket( va( "flash%d", bolt ), muzzle, axis ) ) {
-		return;
-	}
-	idVec3 forward = axis[ 0 ];
-	if ( !dying && enemy.ent ) {
-		idEntity	*target = enemy.ent.GetEntity( );
-		const idVec3 head	= target->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( target ) )
-															  : target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		forward				= head - muzzle;
-		if ( forward.Normalize( ) == 0 ) {
-			return;
-		}
-	}
-	if ( !rocket || dying ) {
-		gameLocal.PlayEffect( spawnArgs, "fx_muzzle", muzzle, forward.ToMat3( ) );
-	}
-	StartSound( "snd_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
-	idEntity *ent = gameLocal.SpawnEntityDef( rocket ? "mark_rocket_projectile" : "mark_blaster_projectile", NULL );
-	if ( ent && ent->IsType( idProjectile::Type ) ) {
-		idProjectile *shot = static_cast<idProjectile *>( ent );
-		shot->SetInstance( GetInstance( ) );
-		shot->Create( this, muzzle, forward );
-		shot->Launch( muzzle, forward, vec3_origin );
-	}
 }
 
 void jkxMark::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
@@ -168,13 +130,9 @@ void jkxMark::Killed( idEntity *inflictor, idEntity *attacker, int damage, const
 	}
 	// A second lethal hit on a Mark I wreck triggers DeathFX immediately.
 	// It must not replay scoring, callbacks or the original inventory drop.
-	if ( !IsHidden( ) && fl.takedamage ) {
-		const idVec3 center = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::HeavyDroidDeathOffset( ) );
-		for ( int i = 0; i < 3; ++i ) {
-			const idVec3 point = center - viewAxis[ 1 ] * jkx::MarkDeathRight( i );
-			gameLocal.PlayEffect( spawnArgs, "fx_death", point, idVec3( 0, 0, 1 ).ToMat3( ) );
-		}
-		StartSound( "snd_explode", SND_CHANNEL_BODY, 0, false, NULL );
+	if ( !IsHidden( ) && fl.takedamage &&
+		 jkx::MarkDeathExplosion( sniperDamage, spawnArgs.FindKey( "disintegrate_time" ) != NULL ) ) {
+		jkx::MarkDeathFX( *this, viewAxis[ 1 ], false );
 		fl.takedamage = false;
 		GetPhysics( )->SetContents( 0 );
 		Hide( );
@@ -185,28 +143,36 @@ void jkxMark::Killed( idEntity *inflictor, idEntity *attacker, int damage, const
 void jkxMark::OnDeath( ) {
 	jkxNPC::OnDeath( );
 	spawnArgs.SetBool( "sentry_shielded", false );
+	// player_die calls DeathFX on the original death too. Only the
+	// subsequent corpse hit removes Mark I before the fall finishes.
+	jkx::MarkDeathFX( *this, viewAxis[ 1 ], Second( ) );
 	if ( Second( ) ) {
-		const idVec3 point = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::HeavyDroidDeathOffset( ) );
-		gameLocal.PlayEffect( spawnArgs, "fx_death", point, idVec3( 0, 0, 1 ).ToMat3( ) );
-		StartSound( "snd_explode", SND_CHANNEL_BODY, 0, false, NULL );
 		return;
 	}
 	const idStr sound = spawnArgs.GetString( jk2::RandomInteger( gameLocal.random, 2 ) ? "snd_death2" : "snd_death1" );
 	spawnArgs.Set( "snd_death", sound );
-	spawnArgs.Set( "death_anim", jk2::RandomInteger( gameLocal.random, 10 ) >= 5 ? "BOTH_DEATH2" : "BOTH_DEATH1" );
+	spawnArgs.Set( "death_anim", jkx::MarkSecondDeathPose( 1 + jk2::RandomInteger( gameLocal.random, 10 ) )
+									 ? "BOTH_DEATH2"
+									 : "BOTH_DEATH1" );
 }
 
 void jkxMark::Dying( ) {
 	const int now  = gameLocal.time;
 	const int clip = spawnArgs.GetInt( "death_anim_index" );
-	if ( !clip || IsInVehicle( ) || idThread::ActorRunning( gameLocal.GetSpawnId( this ) ) ||
-		 animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ||
+	if ( !clip || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ||
 		 animator.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( ) <= now || now < spawnArgs.GetInt( "markDeathThink" ) ) {
 		return;
 	}
+	const int			  id = gameLocal.GetSpawnId( this );
 	idEntityPtr<idEntity> key;
-	if ( key.SetSpawnId( spawnArgs.GetInt( "corpseKeyItem" ) ) && key.GetEntity( ) &&
-		 key->spawnArgs.GetInt( "corpse_key" ) == gameLocal.GetSpawnId( this ) && !key->IsHidden( ) ) {
+	const bool			  carrying = key.SetSpawnId( spawnArgs.GetInt( "corpseKeyItem" ) ) && key.GetEntity( ) &&
+									 key->spawnArgs.GetInt( "corpse_key" ) == id && !key->IsHidden( );
+	const bool			  academy  = AcademyBehavior( );
+	idEntityPtr<idEntity> holder;
+	const bool held = academy && ( jkx::CapturedJK3( *this ) ||
+								   ( holder.SetSpawnId( spawnArgs.GetInt( "heldByClient" ) ) && holder.GetEntity( ) &&
+									 holder->spawnArgs.GetInt( "heldClient" ) == id ) );
+	if ( !jkx::MarkDyingSP( academy, carrying, academy && idThread::ActorRunning( id ), IsInVehicle( ), held ) ) {
 		return;
 	}
 	spawnArgs.SetInt( "markDeathThink", now + 100 );
@@ -221,10 +187,10 @@ void jkxMark::Dying( ) {
 		spawnArgs.SetInt( "dyingExplosion", now + 300 + jk2::RandomInteger( gameLocal.random, 701 ) );
 	}
 	if ( !spawnArgs.GetBool( "lost_l_arm" ) && !jk2::RandomInteger( gameLocal.random, 5 ) ) {
-		Fire( false, true );
+		jkx::MarkFire( *this, NULL, false, false, true );
 	}
 	if ( !spawnArgs.GetBool( "lost_r_arm" ) && !jk2::RandomInteger( gameLocal.random, 10 ) ) {
-		Fire( true, true );
+		jkx::MarkFire( *this, NULL, false, true, true );
 	}
 }
 
@@ -266,8 +232,8 @@ void jkxMark::AttackFirst( bool clear, int distance ) {
 	StopMove( MOVE_STATUS_DONE );
 	if ( jkx::MarkRocket( spawnArgs.GetBool( "lost_l_arm" ), spawnArgs.GetBool( "lost_r_arm" ), distance ) ) {
 		spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
-		Pose( "BOTH_ATTACK2", ANIMCHANNEL_TORSO );
-		Fire( true, false );
+		jkx::MarkPose( *this, "BOTH_ATTACK2", ANIMCHANNEL_TORSO );
+		jkx::MarkFire( *this, enemy.ent.GetEntity( ), Second( ), true, false );
 		return;
 	}
 	const int burst = spawnArgs.GetInt( "markBurst" ) + 1;
@@ -278,8 +244,8 @@ void jkxMark::AttackFirst( bool clear, int distance ) {
 	}
 	spawnArgs.SetInt( "markBurst", burst );
 	if ( jkx::TimerStart( spawnArgs, "attackDelay2", now, 50 ) ) {
-		Fire( false, false );
-		Pose( "BOTH_ATTACK1", ANIMCHANNEL_ALL );
+		jkx::MarkFire( *this, enemy.ent.GetEntity( ), Second( ), false, false );
+		jkx::MarkPose( *this, "BOTH_ATTACK1", ANIMCHANNEL_ALL );
 	}
 }
 
@@ -297,12 +263,12 @@ void jkxMark::AttackSecond( bool clear, int distance ) {
 	switch ( action ) {
 		case jkx::markAction_t::GET_UP:
 			spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::RISING ) );
-			Pose( "BOTH_RUN1STOP", ANIMCHANNEL_ALL );
+			jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL );
 			spawnArgs.SetInt( "runTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 5001 ) );
 			break;
 		case jkx::markAction_t::RISE:
 			spawnArgs.SetBool( "sentry_shielded", false );
-			if ( Pose( "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
+			if ( jkx::MarkPose( *this, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
 				spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::UP ) );
 			}
 			break;
@@ -313,7 +279,7 @@ void jkxMark::AttackSecond( bool clear, int distance ) {
 			// Refresh on each dropping tick. The last roll delays standing
 			// when the enemy keeps moving in and out of sight.
 			spawnArgs.SetInt( "downTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
-			if ( Pose( "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
+			if ( jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
 				spawnArgs.SetBool( "sentry_shielded", true );
 				spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::DOWN ) );
 			}
@@ -323,7 +289,7 @@ void jkxMark::AttackSecond( bool clear, int distance ) {
 				const bool up = stance == jkx::markStance_t::UP;
 				spawnArgs.SetInt( "attackDelay",
 								  now + ( up ? 500 : 100 ) + jk2::RandomInteger( gameLocal.random, up ? 1501 : 401 ) );
-				Fire( false, false );
+				jkx::MarkFire( *this, enemy.ent.GetEntity( ), Second( ), false, false );
 			} else if ( stance == jkx::markStance_t::UP ) {
 				Hunt( );
 			}
@@ -351,14 +317,21 @@ stateResult_t jkxMark::State_Mark( const stateParms_t &parms ) {
 	}
 	if ( !enemy.ent ) {
 		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
-			CheckForEnemy( true, false );
-			if ( enemy.ent && !Second( ) ) {
-				StartSound( "snd_wakeup", SND_CHANNEL_BODY, 0, false, NULL );
-			} else if ( move.fl.moving ) {
+			if ( CheckPlayerTeamStealth( ) ) {
+				if ( !Second( ) ) {
+					StartSound( "snd_wakeup", SND_CHANNEL_BODY, 0, false, NULL );
+				}
+				return SRESULT_WAIT;
+			}
+			if ( move.fl.moving ) {
 				move.fl.idealRunning = false;
 			}
+			// Mark2_Patrol arms patrolNoise even though it plays no sound.
+			if ( Second( ) && jkx::TimerDone( spawnArgs, "patrolNoise", gameLocal.time ) ) {
+				spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+			}
 		} else if ( !Second( ) ) {
-			Pose( "BOTH_SLEEP1", ANIMCHANNEL_ALL );
+			jkx::MarkPose( *this, "BOTH_SLEEP1", ANIMCHANNEL_ALL );
 		}
 		return SRESULT_WAIT;
 	}

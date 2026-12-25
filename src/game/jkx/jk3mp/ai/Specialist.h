@@ -14,6 +14,7 @@ enum class specialistMP_t {
 	Fett,
 	Creature,
 	Droid,
+	Mark,
 	Disabled
 };
 

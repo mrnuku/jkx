@@ -1,9 +1,9 @@
 // Raven's mouse and remote_sp use a single lower.md3 pose. The remote
 // playerModel in the same NPC file is the seeker, not the practice droid.
-static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *skin, idStr &materials, idStr &path ) {
+static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *skin, idStr &materials, idStr &path,
+							 const idStr &stem, uint64_t *budget, idList<idStr> *owned ) {
 	const idStr			  source   = va( "models/players/%s/lower.md3", role );
 	const idStr			  shader   = va( "models/players/droids/%s.tga", skin );
-	const idStr			  stem	   = va( "jk3/duelist_droid_%s", role );
 	const idStr			  material = "models/" + stem;
 	const idStr			  image	   = "textures/" + stem + ".jpg";
 	assetReference_t	  ref;
@@ -46,6 +46,10 @@ static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *s
 	}
 	path = material + ".lwo";
 	materials += material + "\n{\n\tdiffusemap " + image + "\n}\n";
+	if ( budget && owned ) {
+		return PublishSceneMedia( image, bytes.Ptr( ), bytes.Num( ), *budget, *owned ) &&
+			   PublishSceneMedia( path, model.GetDataPtr( ), model.Length( ), *budget, *owned );
+	}
 	return WriteAsset( image, bytes.Ptr( ), bytes.Num( ) ) && WriteAsset( path, model.GetDataPtr( ), model.Length( ) );
 }
 
@@ -71,7 +75,8 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 		idStr		model;
 		if ( !ReadSmallDroidProfile( assets, role, profile ) || idStr::Icmp( profile.GetString( "legsmodel" ), role ) ||
 			 idStr::Icmp( profile.GetString( "class" ), va( "class_%s", kind ) ) ||
-			 !SmallDroidModel( assets, role, kind, materials, model ) ) {
+			 !SmallDroidModel( assets, role, kind, materials, model, idStr( "jk3/duelist_droid_" ) + role, NULL,
+							   NULL ) ) {
 			common->Warning( "jkxQ3Convert: invalid Academy static droid %s", role );
 			return false;
 		}

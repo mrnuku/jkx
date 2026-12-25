@@ -17,14 +17,11 @@ protected:
 
 private:
 	bool Second( ) const;
-	bool Socket( const char *name, idVec3 &origin, idMat3 &axis );
 	void ExplodePart( const char *surface, const char *socket );
 	void HitPart( const char *surface, int damage );
 	void Dying( );
-	void Fire( bool rocket, bool dying );
 	void Hunt( );
 	void AttackFirst( bool clear, int distance );
 	void AttackSecond( bool clear, int distance );
-	bool Pose( const char *name, int channel );
 	stateResult_t State_Mark( const stateParms_t &parms );
 };

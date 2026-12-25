@@ -79,6 +79,10 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 	if ( GetGameTitle( ) != jkx::GAME_JK3 ) {
 		return;
 	}
+	if ( jkx::IsMarkJK3MP( *this ) && spawnArgs.GetInt( "markLost" ) ) {
+		// Replay the cumulative loss mask on PVS entry without replaying impacts.
+		SendMarkSurfacesJK3MP( clientNum );
+	}
 	if ( jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
 		if ( spawnArgs.GetBool( "headOff" ) ) {
 			ReplayActorEventJK3MP( clientNum, EVENT_DROID_HEAD_OFF );
@@ -138,6 +142,19 @@ void jkxNPC::SendActorLookJK3MP( int clientNum ) const {
 		ServerSendInstanceEvent( EVENT_DROID_LOOK, &msg, false, -1 );
 	} else {
 		ReplayNPCEventJK3MP( *this, clientNum, EVENT_DROID_LOOK, &msg );
+	}
+}
+
+void jkxNPC::SendMarkSurfacesJK3MP( int clientNum ) const {
+	byte	 buffer[ 1 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( spawnArgs.GetInt( "markLost" ) & 255 );
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( EVENT_MARK_SURFACES, &msg, false, -1 );
+	} else {
+		ReplayNPCEventJK3MP( *this, clientNum, EVENT_MARK_SURFACES, &msg );
 	}
 }
 

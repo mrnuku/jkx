@@ -20,11 +20,13 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 		idStr		shaders;
 		// DeathFX uses Mark II's explosion cue for astromechs and protocol
 		// droids. Only Gonk selects a death variant from its own bank.
+		const bool mouse = !idStr::Icmp( droid.model, "mouse" );
 		const bool gonk = !idStr::Icmp( droid.model, "gonk" );
 		shaders += root + "_explode\n{\n";
 		for ( int i = 1; i <= ( gonk ? 3 : 1 ); ++i ) {
-			const idStr member =
-				gonk ? va( "sound/chars/gonk/misc/death%d.mp3", i ) : "sound/chars/mark2/misc/mark2_explo.mp3";
+			const idStr		 member = mouse	 ? "sound/chars/mouse/misc/death1.mp3"
+									  : gonk ? va( "sound/chars/gonk/misc/death%d.mp3", i )
+											 : "sound/chars/mark2/misc/mark2_explo.mp3";
 			const idStr		 path = root + va( "_explode%d.wav", i );
 			assetReference_t sample;
 			if ( !assets.Find( member, sample ) ||
@@ -36,8 +38,10 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 		}
 		shaders += "}\n";
 		const bool	r5 = !idStr::Icmp( droid.model, "r5d2" );
-		if ( r5 || !idStr::Icmp( droid.model, "r2d2" ) ) {
-			const char *member = r5 ? "sound/chars/r2d2/misc/r2_move_lp2.wav" : "sound/chars/r2d2/misc/r2_move_lp.wav";
+		if ( mouse || r5 || !idStr::Icmp( droid.model, "r2d2" ) ) {
+			const char		*member = mouse ? "sound/chars/mouse/misc/mouse_lp.wav"
+									  : r5	? "sound/chars/r2d2/misc/r2_move_lp2.wav"
+											: "sound/chars/r2d2/misc/r2_move_lp.wav";
 			const idStr path   = root + "_motor.wav";
 			assetReference_t sample;
 			if ( !assets.Find( member, sample ) ||
@@ -469,14 +473,23 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	return true;
 }
 
+static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *skin, idStr &materials, idStr &path,
+							 const idStr &stem, uint64_t *budget, idList<idStr> *owned );
+
 static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
 							uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign = false,
 							idList<arenaMedia_t> *cache = NULL ) {
 	idDict profile;
-	if ( !ReadArenaNPCProfile( assets, role, profile, campaign ) ) {
+	const bool mouse = !campaign && !idStr::Icmp( role, "mouse" );
+	if ( mouse ) {
+		if ( !ReadSmallDroidProfile( assets, role, profile ) || idStr::Icmp( profile.GetString( "legsmodel" ), role ) ||
+			 idStr::Icmp( profile.GetString( "class" ), "class_mouse" ) ) {
+			return false;
+		}
+	} else if ( !ReadArenaNPCProfile( assets, role, profile, campaign ) ) {
 		return false;
 	}
-	const idStr model = profile.GetString( "playerModel" );
+	const idStr model = profile.GetString( mouse ? "legsmodel" : "playerModel" );
 	const idStr skin  = profile.GetString( "customSkin", "default" );
 	const idStr name  = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const bool	boba  = model == "boba_fett";
@@ -506,7 +519,18 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	if ( !media ) {
 		local.key = key;
-		if ( !ExportArenaMedia( base, scene, role, assets, decl, work, output, owned, campaign, profile, local ) ) {
+		if ( mouse ) {
+			idStr		materials;
+			const idStr stem = idStr( outputNamespace.assets ) + "/" + scene + "_npc_mouse";
+			if ( !SmallDroidModel( assets, role, role, materials, local.model, stem, &output, &owned ) ||
+				 !PublishSceneMedia( "materials/" + stem + ".mtr", materials.c_str( ), materials.Length( ), output,
+									 owned ) ) {
+				return false;
+			}
+			local.fields = "\"team\" \"2\"\n\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
+						   "\"can_pickup_weapons\" \"0\"\n\"weapon_none\" \"1\"\n\"use_aas\" \"aas32\"\n";
+		} else if ( !ExportArenaMedia( base, scene, role, assets, decl, work, output, owned, campaign, profile,
+									   local ) ) {
 			return false;
 		}
 		if ( cache ) {
@@ -568,7 +592,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			decl += "\"spawnflags\" \"1\"\n";
 		}
 	} else {
-		decl += "\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n";
+		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n",
+					mouse ? "jkxMouseDroid" : "jkxNPC" );
 	}
 	decl += fields;
 	decl += "\"model\" \"" + media->model + "\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";
@@ -583,8 +608,10 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			continue;
 		}
 		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_" + droid.model;
-		decl += "\"fx_droid_death\" \"effects/jk2/med_explode\"\n\"snd_droid_death\" \"" + root + "_explode\"\n";
-		if ( model == "r2d2" || model == "r5d2" ) {
+		decl += mouse ? "\"fx_droid_death\" \"effects/jk2/small_explode\"\n"
+					  : "\"fx_droid_death\" \"effects/jk2/med_explode\"\n";
+		decl += "\"snd_droid_death\" \"" + root + "_explode\"\n";
+		if ( mouse || model == "r2d2" || model == "r5d2" ) {
 			decl += va( "\"snd_motor\" \"%s_motor\"\n", root.c_str( ) );
 		}
 		for ( int i = 1; i <= droid.count; ++i ) {

@@ -29,6 +29,7 @@
 #include "../gamesys/ShieldContact.h"
 #include "../sp/ShieldImpact.h"
 #include "../jk3mp/ai/Timers.h"
+#include "../jk3mp/ai/Specialist.h"
 #include "../jk3sp/entity/AcidRain.h"
 #include "../jk3sp/WindPose.h"
 #include "../jk3sp/ai/Howler.h"
@@ -41,6 +42,7 @@
 #include "../gamesys/ActorPose.h"
 #include "Capture.h"
 #include "Mark.h"
+#include "MarkCombat.h"
 #include "MarkPolicy.h"
 #include "GalakMech.h"
 #include "Gonk.h"
@@ -676,10 +678,13 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		jkx::TimerClear( spawnArgs, jkx::arenaTimersJK3MP );
 		// player_die sends DeathFX once, after target activation and timer
 		// cleanup. Broadcast the server's origin before the corpse moves.
-		if ( *spawnArgs.GetString( "fx_droid_death" ) ) {
+		if ( jkx::IsMarkJK3MP( *this ) ) {
+			MarkDeathJK3MP( );
+		} else if ( *spawnArgs.GetString( "fx_droid_death" ) ) {
 			const bool gonk	 = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "gonk" );
 			idVec3	   point = jkx::OutcastActorOrigin( *this );
-			point.z += jkx::DroidDeathOffset( gonk );
+			point.z +=
+				!idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mouse" ) ? -20 : jkx::DroidDeathOffset( gonk );
 			gameLocal.PlayEffect( spawnArgs, "fx_droid_death", point, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
 								  true );
 			StartSound( "snd_droid_death", SND_CHANNEL_ANY, 0, true, NULL );
@@ -764,6 +769,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "Locomotion.inl"
 #include "../jk3mp/ai/JediAttack.h"
 #include "../jk3mp/ai/Behavior.inl"
+#include "../jk3mp/ai/Mark.inl"
 #include "../jk3mp/ai/NPC.inl"
 #include "../jk3mp/ai/Throw.inl"
 #include "../jk3mp/ai/Investigation.inl"
@@ -1001,6 +1007,22 @@ bool jkxNPC::CinematicOrder( ) const {
 
 // NPC_BSCinematic sets movement before its watch target overrides the facing.
 bool jkxNPC::DirectionalTurnToward( const idVec3 &position ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !WaitingForOrder( ) && !ForcedMarch( ) &&
+		 jkx::ArenaGroundDroid( spawnArgs.GetString( "npc_class" ) ) ) {
+		const jkx::droidOrder_t order = jkx::ArenaDroidOrder( *this );
+		if ( order == jkx::droidOrder_t::Spin || order == jkx::droidOrder_t::Headless ||
+			 order == jkx::droidOrder_t::BackUp ) {
+			return TurnToward( move.ideal_yaw );
+		}
+		const bool patrol = order == jkx::droidOrder_t::Patrol;
+		if ( move.goalEntity && ( patrol || ( order == jkx::droidOrder_t::Run && !move.fl.blocked ) ) ) {
+			const bool	mouse	= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mouse" );
+			const float yaw		= ( position - physicsObj.GetOrigin( ) ).ToYaw( );
+			move.idealDirection = MOVEDIR_FORWARD;
+			return TurnToward( yaw +
+							   jkx::DroidWeave( patrol, mouse ? 25.0f : 0.0f ) * idMath::Sin( gameLocal.time * 0.5f ) );
+		}
+	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && move.moveCommand == MOVE_TO_ENEMY &&
 		 enemy.ent ) {
 		// Combat movement keeps the opponent in front while steering independently around obstructions.
@@ -1178,12 +1200,18 @@ bool jkxNPC::UpdateRunStatus( ) {
 		// would force walk when there is no navigation destination.
 		return move.fl.idealRunning != move.fl.running;
 	}
-	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
-		 ( spawnArgs.FindKey( "searchHome" ) ||
-		   ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" ) &&
-			 spawnArgs.GetBool( "look_for_enemies", "1" ) && move.goalEntity ) ) ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "searchHome" ) ) {
 		move.fl.idealRunning = false;
 		return move.fl.running;
+	}
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !WaitingForOrder( ) && !ForcedMarch( ) &&
+		 jkx::ArenaGroundDroid( spawnArgs.GetString( "npc_class" ) ) ) {
+		const jkx::droidOrder_t order = jkx::ArenaDroidOrder( *this );
+		if ( order == jkx::droidOrder_t::Patrol || order == jkx::droidOrder_t::Run ||
+			 order == jkx::droidOrder_t::BackUp ) {
+			move.fl.idealRunning = order != jkx::droidOrder_t::Patrol;
+			return move.fl.idealRunning != move.fl.running;
+		}
 	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && move.moveCommand == MOVE_TO_ENEMY &&
 		 enemy.ent && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
