@@ -1276,6 +1276,9 @@ All 32 former copies match their new image sources. Only the generated
 strip material was added. Other member CRCs and strip stage settings
 match the Classic HUD pass. The 8 MiB datapad bound admits the original
 4,194,348-byte frame without increasing the other HUD read limits.
+The isolated loose refresh staged 21 new files and zero on repeat.
+Both retained layouts, seven item bindings, eleven Force images and
+the selection strip settings passed the Classic and retained UI checks.
 
 Audit the remaining 330 image copies with matching retail bytes
 (234 Outcast, 96 Academy). Change the consuming code or material

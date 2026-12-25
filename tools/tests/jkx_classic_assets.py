@@ -351,8 +351,41 @@ def check_menu(game, title=None):
             check_text(game / "q3campaign", variant)
 
 
+def check_outcast_datapad(game):
+    hud = game / "textures/jk2/gfx/hud"
+    for power in ("heal", "speed", "push", "pull", "telepathy", "grip", "l1", "levitation",
+                  "saber_attack", "saber_defend", "saber_throw"):
+        if not (hud / f"f_icon_{power}.tga").is_file():
+            raise ValueError(f"Missing Outcast Force icon {power}")
+    if not (hud / "prong_off.tga").is_file():
+        raise ValueError("Missing closed Outcast selector")
+    strips = (game / "materials/jk2/datapad.mtr").read_text(encoding="ascii")
+    for tab, background, noise in (("weapons", "background", "static_gold"),
+                                   ("inventory", "background_i", "static_green"),
+                                   ("force", "background_f", "static4")):
+        strip = strips.split(f"jk2/datapad/{tab}\n", 1)[1].split("jk2/datapad/", 1)[0]
+        images = re.findall(r"^map (\S+)$", strip, re.M)
+        if ([Path(p).stem for p in images] != [background, *([noise] * 4)]
+                or not all((game / p).is_file() for p in images)
+                or re.findall(r"^scroll time \* (\S+), 0$", strip, re.M) != ["0.3", "-0.3", "1", "-1"]
+                or re.findall(r"^rgb datapadStaticPulse\[(.+)\]$", strip, re.M) != ["time * 3 + 0.5", "time * 3"]):
+            raise ValueError(f"Check Outcast datapad strip {tab}")
+    items = (game / "materials/jk2/items.mtr").read_text(encoding="ascii")
+    for icon in ("zoom", "bacta", "seeker", "goggles", "sentrygun", "goodie_key", "security_key"):
+        stage = re.search(rf"^jk2/items/i_icon_{icon}\s+[^}}]*?map (\S+)", items, re.M)
+        if not stage or Path(stage[1]).stem != f"i_icon_{icon}" or not (game / stage[1]).is_file():
+            raise ValueError(f"Check Outcast inventory icon {icon}")
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        for suffix in ("", "_strogg"):
+            ui = package.read(f"guis/hud/remastered_objectives{suffix}.rui").decode("utf8")
+            images = set(re.findall(r'textures/jk2/gfx/(?:menus|hud)/\w+', ui))
+            if len(images) != 9 or not all((game / (p + ".tga")).is_file() for p in images):
+                raise ValueError(f"Check Outcast datapad images {suffix}")
+
+
 def check(game):
     check_menu(game)
+    check_outcast_datapad(game)
     for title in ("jk2", "jk3"):
         check_text(game, title)
     check_languages(game)
