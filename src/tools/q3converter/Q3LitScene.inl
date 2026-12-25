@@ -1,3 +1,10 @@
+// A shader lump includes compiler bevels and collision-only brush sides.
+// Only rendered surfaces request image stages from the material exporter.
+static bool NeedsSceneMaterial( const bspSurface_t &surface, const bspShader_t &shader ) {
+	return surface.type != MST_FLARE && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
+		   ( surface.type == MST_PATCH || surface.indexCount > 0 );
+}
+
 // Published map text carries the spawner's role, while the cast definitions
 // own attachments. Refresh the role alone, leaving geometry and other keys intact.
 static bool ExportCastBindings( const char *stem, const campaignRunners_t &campaign ) {
@@ -339,8 +346,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				return;
 			}
 		}
-		if ( surface.type != MST_FLARE && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
-			 ( surface.type == MST_PATCH || surface.indexCount > 0 ) ) {
+		if ( NeedsSceneMaterial( surface, shader ) ) {
 			used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
 		}
 	}
@@ -435,8 +441,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 						 !bsp.ReadShader( surface.shader, shader ) ) {
 						return;
 					}
-					if ( surface.type != MST_FLARE && ( shader.surfaceFlags & raven::SURF_NODRAW ) == 0 &&
-						 ( surface.type == MST_PATCH || surface.indexCount > 0 ) ) {
+					if ( NeedsSceneMaterial( surface, shader ) ) {
 						used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
 					}
 				}
