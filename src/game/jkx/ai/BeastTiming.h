@@ -2,9 +2,25 @@
 
 namespace jkx {
 
-// Both Wampa defaults try a replacement immediately on invalidation, but
+constexpr bool BeastRoarReadyJK3( bool rancor, int wait, int now ) {
+	return rancor ? wait == 0 : wait < now;
+}
+
+// Only the switch to all fours needs a visible target. Run timers
+// preserve the current gait even if the target crosses a threshold.
+constexpr int WampaPaceJK3( bool arena, bool visible, float distance, int speed ) {
+	if ( visible && distance > ( arena ? 384 : 350 ) && speed == ( arena ? 180 : 200 ) ) {
+		return 1;
+	}
+	if ( distance > ( arena ? 256 : 200 ) && speed == 300 ) {
+		return 2;
+	}
+	return distance < ( arena ? 128 : 100 ) ? 3 : 0;
+}
+
+// Both beast defaults try a replacement immediately on invalidation, but
 // may continue attacking the body. Roll the timeout again on each check.
-constexpr bool WampaLostEnemyJK3( int now, int deathTime, int delay ) {
+constexpr bool BeastLostEnemyJK3( int now, int deathTime, int delay ) {
 	return now - deathTime > delay;
 }
 

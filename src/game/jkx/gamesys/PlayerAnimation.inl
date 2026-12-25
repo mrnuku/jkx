@@ -62,6 +62,15 @@ static idCVar g_fixWeaponAttackAnim( "g_fixWeaponAttackAnim", "1",
 									 "Academy MP: correct concussion rifle and old Bryar attack animations" );
 
 const char *idPlayer::BodyLegClip( ) const {
+	if ( !gameLocal.isMultiplayer && health > 0 && spawnArgs.FindKey( "monsterHolder" ) ) {
+		// PM_Footsteps forces the captured player's legs while the torso
+		// remains available to the weapon and pain code.
+		const idActor *holder = jkx::CapturingMonsterJK3( *this );
+		if ( holder && !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "rancor" ) &&
+			 animator.GetAnim( "BOTH_SWIM_IDLE1" ) ) {
+			return "BOTH_SWIM_IDLE1";
+		}
+	}
 	const bool moving  = PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) );
 	const bool running = ( usercmd.buttons & BUTTON_RUN ) != 0;
 	if ( gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {

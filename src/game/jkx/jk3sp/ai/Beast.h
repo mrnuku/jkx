@@ -9,6 +9,9 @@ public:
 	void Think( ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
+public:
+	void DropPose( );
+
 private:
 	stateResult_t State_Beast( const stateParms_t &parms );
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
@@ -24,7 +27,7 @@ private:
 	void HandleVictim( idActor &target );
 	void CheckContacts( );
 	void Breath( );
-	void Attack( const idVec3 &offset, bool charge, bool brush = false );
+	void Attack( const idVec3 &offset, bool charge, float brushRange = -1 );
 	bool AttackBrush( idEntity &obstacle );
 	void Pursue( const idVec3 &offset, bool visible );
 	void Patrol( );

@@ -80,14 +80,16 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	const char *kind   = spawnArgs.GetString( "npc_class" );
 	const bool	mine   = !idStr::Icmp( kind, "minemonster" );
 	const bool	howler = !idStr::Icmp( kind, "howler" );
+	const bool	beast  = !idStr::Icmp( kind, "wampa" ) || !idStr::Icmp( kind, "rancor" );
 	if ( !arena ) {
 		const idAnimBlend *body		= animator.CurrentAnim( ANIMCHANNEL_ALL );
 		const bool		   mineGait = mine && !aifl.scripted && !CinematicOwnsBehavior( ) &&
 									  ( !idStr::Icmp( body->AnimFullName( ), "BOTH_RUN1" ) ||
 										!idStr::Icmp( body->AnimFullName( ), "BOTH_WALK1" ) );
 		if ( marchHeld || ( body->AnimNum( ) && !mineGait ) ) {
-			// The Howler already applied its full-body gait in ApplyScriptMoveSpeed.
-			if ( howler && !marchHeld && !aifl.scripted && delta.ToVec2( ).LengthSqr( ) > VECTOR_EPSILON ) {
+			// These monsters already applied their full-body gait in ApplyScriptMoveSpeed.
+			if ( ( howler || beast ) && !marchHeld && !aifl.scripted &&
+				 delta.ToVec2( ).LengthSqr( ) > VECTOR_EPSILON ) {
 				spawnArgs.SetFloat( "lastPathYaw", delta.ToYaw( ) );
 			}
 			return;
@@ -115,7 +117,7 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	const bool	 running	  = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
 	const int	 walk		  = int( jkx::GaitSpeed( spawnArgs, false ) );
 	const int	 base		  = int( jkx::GaitSpeed( spawnArgs, true ) );
-	const bool	 rememberPath = mine || howler;
+	const bool	 rememberPath = mine || howler || beast;
 	const int	 run		  = arena ? jkx::RunSpeedJK3MP( kind, base ) : base;
 	const int	 requested	  = running ? run : walk;
 	const float	 distance	  = ( move.moveDest - origin ).Length( );

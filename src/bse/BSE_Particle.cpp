@@ -387,6 +387,10 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	mInitAxis = mat3_identity;
 	mTrailRepeat = pt->GetTrailRepeat();
 
+	// Raven elasticity is chosen once at birth, including descending
+	// ranges. Native scalar declarations must not advance the RNG.
+	mImpactBounce = pt->mBounce.x == pt->mBounce.y ? pt->mBounce.x : rvRandom::flrand( pt->mBounce );
+
 	SpawnVector(pt->mpSpawnVelocity, mVelocity);
 	SpawnVector(pt->mpSpawnAcceleration, mAcceleration);
 	SpawnVector(pt->mpSpawnFriction, mFriction);
@@ -844,7 +848,7 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		}
 	}
 
-	if (pt->mBounce != 0.0f) {
+	if ( mImpactBounce != 0.0f ) {
 		Bounce(effect, pt, trace.endpos, trace.c.normal, time);
 	}
 
@@ -865,7 +869,7 @@ void rvParticle::Bounce(rvBSE* effect, rvParticleTemplate* pt, idVec3 endPos, id
 	EvaluateVelocity(effect, velocity, time);
 	velocity = frameAxis * velocity;
 	velocity -= normal * (2.0f * (velocity * normal));
-	velocity *= pt->mBounce;
+	velocity *= mImpactBounce;
 
 	// Motion restarts from the impact point in the particle's motion frame so unlocked
 	// particles stay consistent with mInitEffectPos/mInitAxis/mAcceleration.

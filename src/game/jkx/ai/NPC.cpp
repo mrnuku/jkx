@@ -33,6 +33,7 @@
 #include "../jk3sp/entity/AcidRain.h"
 #include "../jk3sp/WindPose.h"
 #include "../jk3sp/ai/Howler.h"
+#include "../jk3sp/ai/Beast.h"
 #include "../jk3sp/ai/Spawn.h"
 #include "../jk3sp/ai/Specialist.h"
 #include "Stormtrooper.h"

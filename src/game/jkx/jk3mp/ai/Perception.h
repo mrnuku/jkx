@@ -11,6 +11,14 @@ enum class npcTeamMP_t {
 	Neutral
 };
 
+bool ArenaBeast( const char *kind );
+
+// Beast defaults compare the age of a body before giving up on it.
+// An entity that has gone stale or hidden must still be forgotten.
+constexpr bool DropDeadEnemyJK3MP( bool dead, bool arenaBeast ) {
+	return dead && !arenaBeast;
+}
+
 npcTeamMP_t ArenaNPCSide( const idEntity &actor, bool opponent = false, bool retaining = false );
 
 // NPC_ValidEnemy treats FFA clients as player allies. The older ValidEnemy

@@ -13,6 +13,14 @@ entityDef damage_beast_crush {
  "noGod" "1"
 }
 
+// Rancor_Crush passes zero damage flags, unlike a devouring bite.
+entityDef damage_beast_crush_mp {
+ "damage" "1"
+ "scaleEntityDamage" "1"
+ "knockback" "0"
+ "noDifficultyScale" "1"
+}
+
 entityDef damage_beast_breath {
  "inherit" "damage_beast_melee"
 }

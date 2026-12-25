@@ -2,10 +2,10 @@
 
 namespace {
 
-static_assert( jkx::BeastRoarReadyJK3MP( true, 0, 1000 ) );
-static_assert( !jkx::BeastRoarReadyJK3MP( true, 1, 20000 ) );
-static_assert( !jkx::BeastRoarReadyJK3MP( false, 5000, 5000 ) );
-static_assert( jkx::BeastRoarReadyJK3MP( false, 5000, 5001 ) );
+static_assert( jkx::BeastRoarReadyJK3( true, 0, 1000 ) );
+static_assert( !jkx::BeastRoarReadyJK3( true, 1, 20000 ) );
+static_assert( !jkx::BeastRoarReadyJK3( false, 5000, 5000 ) );
+static_assert( jkx::BeastRoarReadyJK3( false, 5000, 5001 ) );
 static_assert( jkx::BeastChargeJK3MP( true, 170, -30, 30 ) );
 static_assert( jkx::BeastChargeJK3MP( true, 330, 30, -30 ) );
 static_assert( !jkx::BeastChargeJK3MP( true, 331, 0, 0 ) );

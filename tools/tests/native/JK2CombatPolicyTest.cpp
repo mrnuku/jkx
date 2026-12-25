@@ -2004,8 +2004,8 @@ static_assert( jkx::RequestSaberJK3MP( false, true, true, false, false, true ) )
 static_assert( !jkx::RequestSaberJK3MP( false, false, false, false, false, true ) );
 static_assert( !jkx::RequestSaberJK3MP( false, false, false, false, true, false ) );
 static_assert( jkx::RequestSaberJK3MP( false, false, false, false, false, false ) );
-static_assert( !jkx::WampaLostEnemyJK3( 17000, 2000, 15000 ) );
-static_assert( jkx::WampaLostEnemyJK3( 17001, 2000, 15000 ) );
+static_assert( !jkx::BeastLostEnemyJK3( 17000, 2000, 15000 ) );
+static_assert( jkx::BeastLostEnemyJK3( 17001, 2000, 15000 ) );
 static_assert( jkx::ProbeCombatHeight( 0, 60, 24 ) == 12 );
 static_assert( jkx::ProbeCombatHeight( 0, 4, 16, 2 ) == 2 );
 static_assert( jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_STAFF, true ) );
@@ -5873,6 +5873,9 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X52SharedTest.inl"
 #include "X52SPTest.inl"
 #include "X52MPTest.inl"
+#include "X53SPTest.inl"
+#include "X53SharedTest.inl"
+#include "X53MPTest.inl"
 #include "X83MPTest.inl"
 #include "X83SharedTest.inl"
 #include "X83SPTest.inl"

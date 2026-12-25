@@ -13,6 +13,7 @@ AI.cpp
 #include "../jkx/weapon/SaberSweep.h"
 #include "../jkx/weapon/ForceGrip.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/jk3mp/ai/Perception.h"
 #include "../jkx/ai/Corpse.h"
 #include "../jkx/combat/Death.h"
 #include "../jkx/sp/Score.h"
@@ -1737,7 +1738,9 @@ void idAI::Think( void ) {
 				SetEnemy(enemyAct->GetVehicleController().GetVehicle());	// always get angry at the enemy's vehicle first, not the enemy himself
 			} else {
 				bool enemyDead = ( ( enemyEnt->fl.takedamage && enemyEnt->health <= 0 ) || ( enemyAct && enemyAct->health <= 0 ) );
-				if ( enemyDead || enemyEnt->fl.notarget || enemyEnt->IsHidden( ) ||
+				const bool beast =
+					enemyDead && ArenaObserver( *this ) && jkx::ArenaBeast( spawnArgs.GetString( "npc_class" ) );
+				if ( jkx::DropDeadEnemyJK3MP( enemyDead, beast ) || enemyEnt->fl.notarget || enemyEnt->IsHidden( ) ||
 					 ( enemyAct && !ArenaObserver( *this ) && jkxJedi::AreAllies( *this, *enemyAct ) ) ) {
 					ClearEnemy ( enemyDead );
 				}

@@ -85,11 +85,12 @@ static void BeastCues( const idStr &model, const idStr &root, idDict &samples, i
 									 "snort_3.wav",	 "snort_4.wav", "breath_start.mp3", "breath_loop.wav" };
 	const char *const sandCues[] = { "voice1.mp3", "voice2.mp3", "voice3.mp3", "slither.wav" };
 	const int		  misc		 = sand ? 7 : 11;
-	const int		  extra		 = sand ? 4 : rancor ? 8 : 0;
+	const int		  extra		 = sand ? 4 : rancor ? 8 : model == "wampa" ? 1 : 0;
 	for ( int i = 0; i < misc + extra; ++i ) {
 		const idStr file   = i < misc ? idStr( "misc/" ) + common[ i ] + ".mp3"
 									  : idStr( sand ? sandCues[ i - misc ] : direct[ i - misc ] );
-		const idStr member = idStr( "sound/chars/" ) + ( rancor ? "rancor" : model.c_str( ) ) + "/" + file;
+		const idStr member = idStr( "sound/chars/" ) +
+							 ( rancor || ( i >= misc && model == "wampa" ) ? "rancor" : model.c_str( ) ) + "/" + file;
 		if ( !samples.FindKey( member ) ) {
 			samples.Set( member, va( "%s_%d.wav", root.c_str( ), samples.GetNumKeyVals( ) ) );
 		}
@@ -374,9 +375,11 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 		}
 		// bg_misc.c WeaponAttackAnim distinguishes pistols and long guns.
 		// G_SpecialRollGetup also needs all four recoveries on unarmed humanoids.
-		const char *const poses[] = { "BOTH_ATTACK2",		"BOTH_ATTACK3",		   "BOTH_KNOCKDOWN1",
-									  "BOTH_GETUP1",		"BOTH_FORCE_GETUP_B1", "BOTH_GETUP_BROLL_F",
-									  "BOTH_GETUP_BROLL_B", "BOTH_GETUP_BROLL_L",  "BOTH_GETUP_BROLL_R" };
+		const char *const poses[] = {
+			"BOTH_ATTACK2",		   "BOTH_ATTACK3",		 "BOTH_KNOCKDOWN1",	   "BOTH_GETUP1",
+			"BOTH_FORCE_GETUP_B1", "BOTH_GETUP_BROLL_F", "BOTH_GETUP_BROLL_B", "BOTH_GETUP_BROLL_L",
+			"BOTH_GETUP_BROLL_R",  "BOTH_SWIM_IDLE1",	 "BOTH_FALLDEATH1",	   "BOTH_DEATHBACKWARD2",
+			"BOTH_GRABBED",		   "BOTH_HANG_IDLE",	 "BOTH_HANG_ATTACK",   "BOTH_HANG_PAIN" };
 		for ( const char *pose : poses ) {
 			const char *clip = clips.GetString( pose );
 			if ( !*clip ) {
@@ -746,7 +749,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n",
 					model == "sand_creature" ? "jkxSandCreature" : "jkxBeast" );
 		if ( model == "mutant_rancor" ) {
-			decl += "\"spawnflags\" \"1\"\n";
+			decl += "\"spawnflags\" \"1\"\n\"fx_breath\" \"effects/jk3/mrancor/breath.fx\"\n";
 		}
 	} else {
 		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n",
@@ -869,6 +872,32 @@ static void ExportArenaCast( const char *base ) {
 
 #include "Q3SandEffects.inl"
 
+static bool ExportMutantBreath( assetSet_t &assets, uint64_t &output, idList<idStr> &owned ) {
+	idStr  effect;
+	idStr  materials;
+	idDict imagesByShader;
+	if ( !BuildMutantBreath( assets, effect, imagesByShader ) ) {
+		return false;
+	}
+	for ( int i = 0; i < imagesByShader.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = imagesByShader.GetKeyVal( i );
+		assetReference_t  ref;
+		idList<byte>	  bytes;
+		idStr			  leaf = entry->GetValue( );
+		leaf.StripPath( );
+		const idStr path = "textures/jk3/mrancor/" + leaf;
+		if ( !assets.Find( entry->GetValue( ), ref ) || !assets.Read( ref, bytes ) ||
+			 !PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			return false;
+		}
+		materials +=
+			va( "jk3/mrancor/%s\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend %s\nmap %s\nvertexColor\n}\n}\n",
+				entry->GetKey( ).c_str( ), entry->GetKey( ) == "puffdark" ? "blend" : "add", path.c_str( ) );
+	}
+	return PublishSceneMedia( "materials/jk3/mrancor.mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/jk3/mrancor/breath.fx", effect.c_str( ), effect.Length( ), output, owned );
+}
+
 static void ExportCampaignBeasts( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -880,7 +909,7 @@ static void ExportCampaignBeasts( const char *base ) {
 	uint64_t	  output  = 512u * 1024u * 1024u;
 	const char	 *roles[] = { "wampa",		 "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast",
 							  "minemonster", "glider" };
-	bool		  ok	  = ExportSandEffects( assets, output, owned );
+	bool		  ok	  = ExportSandEffects( assets, output, owned ) && ExportMutantBreath( assets, output, owned );
 	for ( const char *role : roles ) {
 		if ( !ok ) {
 			break;

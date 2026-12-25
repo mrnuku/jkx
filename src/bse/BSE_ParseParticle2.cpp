@@ -463,7 +463,8 @@ bool rvParticleTemplate::ParseImpact(rvDeclEffect* effect, idParser* src)
 			}
 			else
 			{
-				v4->mBounce = src->ParseFloat();
+				v4->mBounce.x = src->ParseFloat( );
+				v4->mBounce.y = src->CheckTokenString( "," ) ? src->ParseFloat( ) : v4->mBounce.x;
 			}
 		}
 		else
@@ -1988,7 +1989,7 @@ void rvParticleTemplate::Init(void)
 	v1->mGravity.x = 0.0;
 	v1->mTiling = 8.0;
 	v1->mPhysicsDistance = 0.0;
-	v1->mBounce = 0.0;
+	v1->mBounce.Zero( );
 	v1->mDuration.x = 0.0020000001;
 	v1->mDuration.y = 0.0020000001;
 	v1->mCentre.z = 0.0;

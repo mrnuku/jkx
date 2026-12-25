@@ -1,6 +1,7 @@
 #pragma once
 
 class idActor;
+class idPlayer;
 class idVec3;
 class idMat3;
 
@@ -10,6 +11,33 @@ const idActor *CapturingMonsterJK3( const idActor &victim );
 bool CapturedJK3( const idActor &victim );
 void MonsterPoseJK3( idActor &victim, const char *clip );
 void ClearCaptureJK3( idActor &victim );
+void ForgetCaptureJK3( idActor &victim );
+bool FollowRancorJK3MP( idPlayer &player );
+
+enum class monsterDrop_t {
+	Fall,
+	Hide,
+	Remove
+};
+
+constexpr monsterDrop_t RancorDropJK3( bool multiplayer, bool player, bool mouth, bool dead ) {
+	if ( !dead ) {
+		return monsterDrop_t::Fall;
+	}
+	if ( multiplayer ) {
+		return mouth ? monsterDrop_t::Hide : monsterDrop_t::Fall;
+	}
+	return player ? monsterDrop_t::Hide : mouth ? monsterDrop_t::Remove : monsterDrop_t::Fall;
+}
+
+constexpr int RancorDelayMaxJK3SP( int skill ) {
+	return 4000 + ( 2 - skill ) * 2000;
+}
+
+constexpr bool RancorReplicaJK3MP( bool sameInstance, bool stale, bool hidden, bool alive, int joint, int hand,
+								   int jaw ) {
+	return sameInstance && !stale && !hidden && alive && joint >= 0 && ( joint == hand || joint == jaw );
+}
 
 // PM_Footsteps keeps both idle timers at 100ms while suspended.
 // Wampa_DropVictim extends the two body timers and weaponTime together.

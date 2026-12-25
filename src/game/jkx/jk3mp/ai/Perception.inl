@@ -25,7 +25,7 @@ npcTeamMP_t ArenaNPCSide( const idEntity &actor, bool opponent, bool retaining )
 	return !idStr::Icmp( side, "neutral" ) ? npcTeamMP_t::Neutral : npcTeamMP_t::Free;
 }
 
-static bool ArenaBeast( const char *kind ) {
+bool ArenaBeast( const char *kind ) {
 	return !idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "wampa" );
 }
 
@@ -258,17 +258,16 @@ void jkxNPC::PerceptionJK3MP( ) {
 		}
 		return;
 	}
-	const bool wampa = !idStr::Icmp( kind, "wampa" );
-	if ( ( wampa || current->health > 0 ) && !idStr::Icmp( kind, current->spawnArgs.GetString( "npc_class" ) ) ) {
+	if ( !idStr::Icmp( kind, current->spawnArgs.GetString( "npc_class" ) ) ) {
 		if ( spawnArgs.GetInt( "infightUntil" ) < now ) {
 			CheckEnemyJK3MP( );
 		}
 		return;
 	}
 	const bool retain = ValidEnemyJK3MP( *current, true );
-	if ( wampa && !retain ) {
+	if ( !retain ) {
 		lookForNewEnemyJK3MP = 0;
-		if ( jkx::WampaLostEnemyJK3( now, current->spawnArgs.GetInt( "deathTime" ),
+		if ( jkx::BeastLostEnemyJK3( now, current->spawnArgs.GetInt( "deathTime" ),
 									 10000 + jk2::RandomInteger( gameLocal.random, 5001 ) ) ) {
 			ClearEnemy( current->health <= 0 );
 			UpdateGoalJK3MP( );
@@ -283,8 +282,6 @@ void jkxNPC::PerceptionJK3MP( ) {
 	if ( found && found != current && SetEnemy( found ) ) {
 		previousEnemyJK3MP	 = current;
 		lookForNewEnemyJK3MP = now + 5000 + gameLocal.random.RandomInt( 10001 );
-	} else if ( !retain && !wampa ) {
-		ClearEnemy( current->health <= 0 );
 	} else {
 		lookForNewEnemyJK3MP = now + 2000 + gameLocal.random.RandomInt( 3001 );
 	}
