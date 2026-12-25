@@ -736,6 +736,13 @@ members and eight differing paths. Produce a single movie set including
 ja03 and generate Jaden's female voice, captions and vegetation for both
 scenes together before publishing. See `overlap.json` in the fixture log.
 
+The scene store now isolates sibling exports while retaining visibility
+of title prerequisites. Rejoining the views compares normalized paths,
+original spelling, length and bytes. Identical members acquire one title
+owner. Different payloads at the same path fail the generation before
+publication. The native `test-pack` fixture includes both outcomes and
+checks that map-local outputs remain independently selectable.
+
 Q6 remains open for combining the independent recipes into shared, title
 and map products, fitting standalone Post and measuring the integrated
 installer. Do not mount the independent recipe packs together. The
