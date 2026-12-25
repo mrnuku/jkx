@@ -736,11 +736,7 @@ def publish(path, text, write):
         require(path.is_file() and path.read_text(encoding="utf8") == text, f"Stale {path}. Run with --write.")
 
 
-def dashboard_row(row):
-    """Keep live evidence only. Never pass this projection to a register writer."""
-    for link in row.get("blockMap", []):
-        link.pop("history", None)
-    return row
+dashboard_row = store.live_row
 
 
 def main():
@@ -778,7 +774,8 @@ def main():
         return
     # Drop prior reviews as each partition is decoded. Only read-only
     # dashboard commands may omit them. Migration and review need every entry.
-    register = store.load(REGISTER, project=dashboard_row if args.write or args.check or args.ownership else None)
+    read_only = args.write or args.check or args.ownership or args.check_blocks or args.affected or args.check_links
+    register = store.load(REGISTER, project=dashboard_row if read_only else None)
     if args.migrate:
         text = blocks.migrate(json.dumps(register, ensure_ascii=False, indent=2))
         register = json.loads(text, object_pairs_hook=unique)

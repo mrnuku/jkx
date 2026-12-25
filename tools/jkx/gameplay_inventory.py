@@ -421,7 +421,7 @@ def main():
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--output", type=Path, default=Path(".tmp/gameplay-inventory.json"))
     args = parser.parse_args()
-    register = sourcemap_store.load()
+    register = sourcemap_store.load(project=sourcemap_store.live_row)
     decisions = list(ownership.inventory(register))
     files = dict(paths())
     for name in REPORTS:

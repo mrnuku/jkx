@@ -107,7 +107,7 @@ def collect(data, groups):
                 continue
             if path not in sources:
                 sources[path] = (ROOT / path).read_text(encoding="utf8", errors="replace").splitlines()
-            if value.split("::")[-1] not in sources[path][number - 1]:
+            if not 1 <= number <= len(sources[path]) or value.split("::")[-1] not in sources[path][number - 1]:
                 raise ValueError(f"Stale {path}:{number} {value}. Refresh gameplay_inventory.py")
     return counts, rows, skipped
 
