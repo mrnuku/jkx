@@ -245,7 +245,7 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 
 // Both PC browsers ask for levelshots/<arena map>. Outcast shares its
 // directory with the campaign while Academy's arena names start with mp/.
-static bool ArenaLevelshots( assetSet_t &assets, const idStr &root ) {
+static bool ArenaLevelshots( assetSet_t &assets, const idStr &title ) {
 	const bool				 academy = outputNamespace.academy;
 	idList<assetReference_t> shots;
 	idList<assetReference_t> scripts;
@@ -285,9 +285,10 @@ static bool ArenaLevelshots( assetSet_t &assets, const idStr &root ) {
 		if ( !arena.Playable( ) ) {
 			continue;
 		}
-		const idStr path = "textures/" + root + "/levelshots/" + name + ".jpg";
+		const idStr path  = "textures/" + title + "/levelshots/" + stem + ".jpg";
+		idStr		image = path;
 		if ( !assets.Read( shots[ i ], bytes, 4 * 1024 * 1024 ) || bytes.Num( ) < 3 || bytes[ 0 ] != 0xff ||
-			 bytes[ 1 ] != 0xd8 || !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			 bytes[ 1 ] != 0xd8 || !BindCampaignImage( shots[ i ], bytes, image ) || image != path ) {
 			return false;
 		}
 		++written;
@@ -308,7 +309,7 @@ static void ExportArenaText( const char *base ) {
 		common->Warning( "jkxQ3Convert: incomplete arena font data" );
 		return;
 	}
-	if ( !ArenaLevelshots( assets, root ) ) {
+	if ( !ArenaLevelshots( assets, title ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s arena levelshots", title.c_str( ) );
 		return;
 	}

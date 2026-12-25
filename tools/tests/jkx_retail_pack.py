@@ -82,6 +82,17 @@ def check_stage_images(files, owners, title):
 
 def check_interface_images(files, owners, title):
     """Interface declarations keep their shader identities and borrow the PK3 winner."""
+    prefix = f"textures/{title}/levelshots/"
+    if title == "jk3":
+        prefix += "mp/"
+    shots = [name for name in owners if name.startswith(prefix)
+             and re.fullmatch(r"(?:ffa|ctf|duel|siege)[a-z0-9_-]+\.jpg", name[len(prefix):])]
+    if len(shots) != (19 if title == "jk2" else 23) or any(
+            name.startswith(f"textures/{title}/hud/levelshots/") for name in owners):
+        raise ValueError(f"Unexpected {title} arena preview inventory")
+    for name in shots:
+        if owners[name] != f"assets_{title}0.pk4":
+            raise ValueError(f"Wrong retail preview owner for {name}")
     examples = {
         f"materials/{title}/hud_text.mtr": ["jkx/fonts/ergoec.tga"],
         f"materials/{title}_movement.mtr": ["jkx/gfx/damage/shadow.tga", "jkx/gfx/misc/splash.jpg"],

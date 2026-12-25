@@ -8276,7 +8276,9 @@ idStr idSessionLocal::RetainedPauseShot( const char *mapPath, const char *entity
 			 ( !idStr::Cmp( title, "jk2" ) || !idStr::Cmp( title, "jk3" ) ) && !idStr::Icmpn( path, title, 3 ) &&
 			 path[ 3 ] == '/' && path[ 4 ] &&
 			 strspn( path + 4, "abcdefghijklmnopqrstuvwxyz0123456789_-" ) == strlen( path + 4 ) ) {
-			candidates.Append( va( "textures/%s/hud/levelshots/%s.jpg", title, path + 4 ) );
+			// Academy keeps multiplayer previews separate from campaign levelshots.
+			const char *folder = !idStr::Cmp( title, "jk3" ) ? "levelshots/mp" : "levelshots";
+			candidates.Append( va( "textures/%s/%s/%s.jpg", title, folder, path + 4 ) );
 		}
 		if ( !idStr::Icmp( mapDeclDict.GetString( "loadgui", "" ), "guis/loading/intro.gui" ) ) {
 			candidates.Append( "gfx/guis/loadscreens/e3_load" );

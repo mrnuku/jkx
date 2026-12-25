@@ -3399,12 +3399,13 @@ int main() {
         CHECK(s.RetainedPauseShot("game/building_b") == "gfx/guis/loadscreens/defstation.tga"); // its loadimage is not installed
         CHECK(s.RetainedPauseShot("game/unknown") == "gfx/guis/loadscreens/generic");
         for (const std::string title : {"jk2", "jk3"}) {
-            std::string map = title + "/arena", shot = "textures/" + title + "/hud/levelshots/arena.jpg";
+            std::string folder = "textures/" + title + (title == "jk3" ? "/levelshots/mp/" : "/levelshots/");
+            std::string map = title + "/arena", shot = folder + "arena.jpg";
             mapDecls[map] = idDict{{{"title", title}, {"arenaOrder", "0"}, {"path", map}}};
             fileSystemObject.files.insert(shot);
             CHECK(s.RetainedPauseShot(map.c_str()) == shot);
             mapDecls[map].values["path"] = title + "/sub/arena";
-            fileSystemObject.files.insert("textures/" + title + "/hud/levelshots/sub/arena.jpg");
+            fileSystemObject.files.insert(folder + "sub/arena.jpg");
             CHECK(s.RetainedPauseShot(map.c_str()) == "gfx/guis/loadscreens/generic");
             mapDecls.erase(map);
         }

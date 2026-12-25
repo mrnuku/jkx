@@ -176,7 +176,6 @@ static bool StageDerivedScene( publication_t &transaction, productIndex_t &index
 struct sceneMedia_t {
 	idList<productMember_t> members;
 	idDict					images;
-	idDict					boundImages;
 	idDict					mp3;
 	idDict					pcm;
 	idDict					volumes;
@@ -262,7 +261,7 @@ static bool InstalledImage( const char *source, const idList<byte> &bytes, idStr
 		return false;
 	}
 	path = member.path;
-	media->boundImages.SetInt( path, index );
+	owner.installedImages.SetInt( path, index );
 	return true;
 }
 
@@ -272,8 +271,9 @@ static bool ReadInstalledImage( const char *path, idFile *&file ) {
 	if ( !activeConversion || idStr::Icmpn( path, "textures/", 9 ) ) {
 		return false;
 	}
-	sceneMedia_t *media = activeConversion->recipe ? activeConversion->recipe->media : activeConversion->media;
-	const int	  index = media ? media->boundImages.GetInt( path, "-1" ) : -1;
+	conversionContext_t &owner = activeConversion->recipe ? *activeConversion->recipe : *activeConversion;
+	sceneMedia_t		*media = owner.media;
+	const int			 index = media ? owner.installedImages.GetInt( path, "-1" ) : -1;
 	if ( index < 0 ) {
 		return false;
 	}
@@ -572,7 +572,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		media.archive.Close( );
 		if ( install ) {
 			common->Printf( "jkxQ3Convert: %s bound %d direct retail images\n", title,
-							media.boundImages.GetNumKeyVals( ) );
+							context.installedImages.GetNumKeyVals( ) );
 			common->Printf( "jkxQ3Convert: %s bound %d direct retail samples\n", title,
 							context.installedSounds.GetNumKeyVals( ) );
 			common->Printf( "jkxQ3Convert: %s reused %d retail item bindings\n", title, context.itemUses );
@@ -613,7 +613,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 12;
+	const int	campaignVersion = 13;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

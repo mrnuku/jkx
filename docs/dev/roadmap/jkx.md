@@ -1241,10 +1241,17 @@ still differs on two actor definitions. Neither was overwritten.
 See setup-recipes runs `20261225T230158.615114Z` and
 `20261225T230337.019324Z`.
 
-Audit the remaining 471 image copies with matching retail bytes
-(352 Outcast, 119 Academy). Trace their consumers before replacing
-paths. Start with the arena preview lookup in `Session.cpp`
-and the Outcast datapad in `content/jkx/materials/classic_hud.mtr`.
+Arena preview lookup and native export now use the retail levelshot
+directories directly. Combined install and offline restart passed in
+`.tmp/jkx/retail-pack/20261225T231133.506903Z`. The 17 packs total
+7,639,222,930 bytes, down 2,197,189 bytes. All 19 Outcast and 23
+Academy previews match the prior images byte for byte. No unrelated
+member CRC changed.
+
+Audit the remaining 429 image copies with matching retail bytes
+(333 Outcast, 96 Academy). Change the consuming code or material
+to use the winning retail path. Do not add path aliases to recipes.
+Start with the Outcast datapad in `content/jkx/materials/classic_hud.mtr`.
 Keep genuine derivatives, custom namespaces and standalone
 exports. Repeated generated reflection faces and Kejim light ramps
 require separate ownership checks. Mounted rendering remains part
