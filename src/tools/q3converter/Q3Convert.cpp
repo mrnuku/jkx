@@ -9944,6 +9944,11 @@ static bool WritePcm16Header( idFile &file, unsigned int pcmBytes, int channels,
 }
 
 static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, uint64_t outputLimit ) {
+	bool	   found;
+	const bool success = ReuseSceneAudio( bytes, file, outputLimit, true, found );
+	if ( found ) {
+		return success;
+	}
 	int		  inputBytes = bytes.Num( );
 	const int id3v1Size	 = 128;
 	// Short Raven cues can end before minimp3's initial frame-sync window.
@@ -10080,6 +10085,11 @@ static bool WriteRetailWave( const idList<byte> &bytes, idFile &file, uint64_t l
 		return false;
 	}
 	if ( !memcmp( bytes.Ptr( ) + 12, "fmt ", 4 ) && bytes[ 34 ] == 8 ) {
+		bool	   found;
+		const bool success = ReuseSceneAudio( bytes, file, limit, false, found );
+		if ( found ) {
+			return success;
+		}
 		return WriteExpandedPcm8( bytes, file, limit );
 	}
 	return uint64_t( bytes.Num( ) ) <= limit && file.Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( );

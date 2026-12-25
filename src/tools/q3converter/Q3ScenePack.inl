@@ -171,13 +171,77 @@ static bool StageDerivedScene( publication_t &transaction, productIndex_t &index
 		   StageScene( transaction, index, store, derived, outputs );
 }
 
+// Jobs can request the same sample through different declarations. Bind by
+// input bytes and decoder, never by the consumer's choice of output name.
+struct sceneAudio_t {
+	idList<productMember_t> members;
+	idDict					mp3;
+	idDict					pcm;
+	idDict					volumes;
+	archiveView_t			archive;
+	idStr					opened;
+	int						hits   = 0;
+	int						misses = 0;
+	bool					failed = false;
+
+	bool Read( const productMember_t &member, idList<byte> &wave, uint64_t limit ) {
+		if ( opened != member.owner ) {
+			opened.Clear( );
+			const char *path = volumes.GetString( member.owner );
+			idFileLocal volume( fileSystem->OpenExplicitFileRead( path ) );
+			if ( !static_cast<idFile *>( volume ) || !archive.Open( path, volume->Length( ) ) ) {
+				common->Warning( "jkxQ3Convert: could not open media volume %s", path );
+				return false;
+			}
+			opened = member.owner;
+		}
+		const int ordinal = archive.Find( member.path );
+		if ( ordinal < 0 || !archive.Read( ordinal, wave, limit ) || wave.Num( ) < 44 ) {
+			return false;
+		}
+		if ( !member.digest.IsEmpty( ) ) {
+			char digest[ 65 ];
+			HashSourceBytes( wave, digest );
+			return member.digest == digest;
+		}
+		// The product index already verified the complete installed volume.
+		return true;
+	}
+};
+
+static bool ReuseSceneAudio( const idList<byte> &input, idFile &file, uint64_t limit, bool mp3, bool &found ) {
+	found				= false;
+	sceneAudio_t *audio = activeConversion && activeConversion->recipe ? activeConversion->recipe->audio : NULL;
+	if ( !audio ) {
+		return false;
+	}
+	char digest[ 65 ];
+	HashSourceBytes( input, digest );
+	const int index = ( mp3 ? audio->mp3 : audio->pcm ).GetInt( digest, "-1" );
+	if ( index < 0 ) {
+		++audio->misses;
+		return false;
+	}
+	found						  = true;
+	const productMember_t &member = audio->members[ index ];
+	idList<byte>		   wave;
+	// The MP3 writer rewinds to patch the WAV header and leaves the cursor
+	// immediately after it. Preserve this for seekable campaign consumers.
+	if ( !audio->Read( member, wave, limit ) || file.Write( wave.Ptr( ), wave.Num( ) ) != wave.Num( ) ||
+		 ( mp3 && file.Seek( 44, FS_SEEK_SET ) != 0 ) ) {
+		audio->failed = true;
+		common->Warning( "jkxQ3Convert: could not reuse verified audio %s", member.path.c_str( ) );
+		return false;
+	}
+	++audio->hits;
+	return true;
+}
+
 #ifdef JKX_SETUP
-// A scene needs these files while generating declarations and scripts. Drop
-// them from the scene only once the media owner proves byte identity.
-static bool StageInstallMedia( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
+static bool StageInstallMedia( publication_t &transaction, productIndex_t &index, sceneAudio_t &audio,
 							   const char *title, assetSet_t &assets ) {
 	sourcePlan_t			plan( assets, title );
-	idList<productMember_t> members;
+	idList<productMember_t> &members = audio.members;
 	idStrList				keys;
 	mediaProgress_t			progress;
 	int						changed;
@@ -187,6 +251,27 @@ static bool StageInstallMedia( publication_t &transaction, productIndex_t &index
 		common->Warning( "jkxQ3Convert: could not stage %s media (%s)", title, plan.Error( ) );
 		return false;
 	}
+	for ( int i = 0; i < members.Num( ); ++i ) {
+		const conversionJob_t &job = plan.Graph( ).Job( members[ i ].index );
+		// Nested console commands have a fresh conversion context. Resolve
+		// the transaction's physical volume here, before entering any of them.
+		const productMember_t &member = members[ i ];
+		if ( !audio.volumes.FindKey( member.owner ) ) {
+			audio.volumes.Set( member.owner,
+							   ProductOSPath( member.owner + ( member.digest.IsEmpty( ) ? ".pk4" : ".pk4.pending" ) ) );
+		}
+		if ( job.handler == "decode_mp3" ) {
+			audio.mp3.SetInt( job.sourceDigest, i );
+		} else if ( job.handler == "wave_pcm" ) {
+			audio.pcm.SetInt( job.sourceDigest, i );
+		}
+	}
+	return true;
+}
+
+// A scene needs these files while generating declarations and scripts. Drop
+// them from the scene only once the media owner proves byte identity.
+static bool MatchInstallMedia( sceneStore_t &store, const char *title, const idList<productMember_t> &members ) {
 	int			  matched = 0;
 	archiveView_t archive;
 	idStr		  opened;
@@ -309,14 +394,25 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		common->Warning( "jkxQ3Convert: check retail archives, product checksums and scratch access" );
 		return false;
 	}
+	sceneAudio_t audio;
+	if ( install && !StageInstallMedia( transaction, index, audio, title, assets ) ) {
+		return false;
+	}
 	{
 		idFileOverlayScope capture( store );
+		context.audio		  = install ? &audio : NULL;
 		context.recipeAcademy = context.output.academy;
 		context.recipe		  = &context;
 		const bool exported	  = ( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
 								jkxSetup::ExportCampaign( title, base, store );
 		context.recipe		  = NULL;
-		if ( !exported ) {
+		context.audio		  = NULL;
+		audio.archive.Close( );
+		if ( install ) {
+			common->Printf( "jkxQ3Convert: %s reused %d decoded samples, %d independent conversions\n", title,
+							audio.hits, audio.misses );
+		}
+		if ( !exported || audio.failed ) {
 			return false;
 		}
 		for ( int i = 0; i < MapCount( ); ++i ) {
@@ -328,7 +424,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 			}
 		}
 	}
-	if ( install && ( !StageInstallMedia( transaction, index, store, title, assets ) ||
+	if ( install && ( !MatchInstallMedia( store, title, audio.members ) ||
 					  !StageCommonCampaign( transaction, index, store, context.output.academy ? 2 : 1 ) ) ) {
 		return false;
 	}
