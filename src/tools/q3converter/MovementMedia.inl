@@ -76,8 +76,8 @@ static bool WeaponFeedback( assetSet_t &assets, const idStr &title, idStr &sound
 							"demp2", "flechette", "merrsonn", "thermal", "tripmine", "detpack" };
 	for ( const char *icon : icons ) {
 		const idStr leaf = va( "w_icon_%s_na", icon );
-		const idStr path = "textures/" + title + "/classic/" + leaf + ".tga";
-		if ( !CopyImage( assets, "gfx/hud/" + leaf + ".tga", path ) ) {
+		idStr		path = "textures/" + title + "/classic/" + leaf + ".tga";
+		if ( !CampaignImage( assets, "gfx/hud/" + leaf + ".tga", path ) ) {
 			return false;
 		}
 		materials += title + "/classic/" + leaf + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + path +
@@ -113,8 +113,8 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 		material.StripPath( );
 		idStr leaf = media[ i ].source;
 		leaf.StripPath( );
-		const idStr path = "textures/" + title + "/movement/" + leaf;
-		if ( !CopyImage( assets, media[ i ].source, path ) ) {
+		idStr path = "textures/" + title + "/movement/" + leaf;
+		if ( !CampaignImage( assets, media[ i ].source, path ) ) {
 			return false;
 		}
 		materials += title + "/movement/" + material + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend ";
@@ -124,16 +124,18 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 	// gfx.shader distinguishes the additive surface wake from the
 	// alpha-blended contact mark. Both consumers provide vertex colour.
 	const idStr contact = "textures/" + title + "/movement/";
-	if ( !CopyImage( assets, "gfx/damage/shadow.tga", contact + "shadow.tga" ) ||
-		 !CopyImage( assets, "gfx/misc/splash.jpg", contact + "splash.jpg" ) ) {
+	idStr		shadow	= contact + "shadow.tga";
+	idStr		splash	= contact + "splash.jpg";
+	if ( !CampaignImage( assets, "gfx/damage/shadow.tga", shadow ) ||
+		 !CampaignImage( assets, "gfx/misc/splash.jpg", splash ) ) {
 		return false;
 	}
 	materials +=
 		title +
 		"/actor/markShadow\n{\ntranslucent\nnoShadows\nnoImpact\ntwoSided\npolygonOffset\n{\nblend blend\nmap " +
-		contact + "shadow.tga\nclamp\nvertexColor\n}\n}\n";
-	materials += title + "/actor/wake\n{\ntranslucent\nnoShadows\nnoImpact\ntwoSided\n{\nblend add\nmap " + contact +
-				 "splash.jpg\nclamp\nvertexColor\n}\n}\n";
+		shadow + "\nclamp\nvertexColor\n}\n}\n";
+	materials += title + "/actor/wake\n{\ntranslucent\nnoShadows\nnoImpact\ntwoSided\n{\nblend add\nmap " + splash +
+				 "\nclamp\nvertexColor\n}\n}\n";
 	if ( academy ) {
 		// Academy decals.shader mirrors the right print for the left foot.
 		// Keep the normal and heavy tread images independent.
@@ -141,8 +143,8 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 		for ( const char *weight : weights ) {
 			const idStr stem  = idStr( "footstep_" ) + weight;
 			const idStr image = stem + "r.tga";
-			const idStr path  = "textures/" + title + "/movement/" + image;
-			if ( !CopyImage( assets, idStr( "gfx/decals/steps/" ) + image, path ) ) {
+			idStr		path  = "textures/" + title + "/movement/" + image;
+			if ( !CampaignImage( assets, idStr( "gfx/decals/steps/" ) + image, path ) ) {
 				return false;
 			}
 			for ( int i = 0; i < 2; ++i ) {

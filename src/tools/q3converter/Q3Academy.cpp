@@ -73,6 +73,12 @@ bool CopyImage( assetSet_t &assets, const char *source, const idStr &path ) {
 	return Source( assets, source, bytes ) && WriteAsset( path, bytes.Ptr( ), bytes.Num( ) - 1 );
 }
 
+static bool CampaignImage( assetSet_t &assets, const char *source, idStr &path ) {
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	return assets.Find( source, ref ) && assets.Read( ref, bytes ) && BindCampaignImage( ref, bytes, path );
+}
+
 struct image_t {
 	const char *shader;
 	const char *source;
@@ -661,8 +667,8 @@ bool Environment( assetSet_t &assets ) {
 		material.StripPath( );
 		idStr leaf = image.source;
 		leaf.StripPath( );
-		const idStr path = "textures/jk3/env/" + leaf;
-		if ( !CopyImage( assets, image.source, path ) ) {
+		idStr path = "textures/jk3/env/" + leaf;
+		if ( !CampaignImage( assets, image.source, path ) ) {
 			return false;
 		}
 		materials += "jk3/env/" + material + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend ";
@@ -3274,8 +3280,8 @@ bool Movies( assetSet_t &assets, const idStr &scene ) {
 				"\"duration_ms\" \"81000\"\n\"audio\" \"jk3/crawl_music\"\n\"crawl\" \"1\"\n"
 				"\"crawl_start_ms\" \"9000\"\n\"crawl_fade_ms\" \"2480\"\n\"crawl_uv_per_ms\" \"0.000015\"\n";
 			for ( const char *language : languages ) {
-				const idStr texture = va( "textures/jk3/crawl/tc_%s.tga", language );
-				if ( !CopyImage( assets, va( "menu/video/tc_%s.tga", language ), texture ) ) {
+				idStr texture = va( "textures/jk3/crawl/tc_%s.tga", language );
+				if ( !CampaignImage( assets, va( "menu/video/tc_%s.tga", language ), texture ) ) {
 					return false;
 				}
 				definitions += va( "\"crawl_%s\" \"jk3/crawl/%s\"\n", language, language );

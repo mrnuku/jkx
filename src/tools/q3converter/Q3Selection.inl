@@ -29,8 +29,8 @@ struct selectionMedia_t {
 			return false;
 		}
 		const idStr material = "jk3/selection/" + name;
-		const idStr path	 = idStr( "textures/jk3/selection/" ) + ref.name;
-		if ( !CopyImage( assets, ref.name, path ) ) {
+		idStr		path	 = idStr( "textures/jk3/selection/" ) + ref.name;
+		if ( !CampaignImage( assets, ref.name, path ) ) {
 			return false;
 		}
 		images.Set( name, material );

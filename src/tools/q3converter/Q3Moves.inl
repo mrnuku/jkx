@@ -133,8 +133,10 @@ static bool ExportAcademyMoves( assetSet_t &assets ) {
 		}
 		shaders += va( "jk3/moves_%s\n{\nglobal\n%s\n}\n", button, target.c_str( ) );
 	}
-	return CopyImage( assets, "gfx/menus/datapad2.jpg", "textures/jk3/classic/datapad2.jpg" ) &&
+	idStr image = "textures/jk3/classic/datapad2.jpg";
+	return CampaignImage( assets, "gfx/menus/datapad2.jpg", image ) &&
 		   WriteText( "materials/jk3/moves.mtr", "jk3/classic/datapad2\n{\nnoShadows\n{\nblend blend\nclamp\n"
-												 "map textures/jk3/classic/datapad2.jpg\ncolored\n}\n}\n" ) &&
+												 "map " +
+													 image + "\ncolored\n}\n}\n" ) &&
 		   WriteText( "sound/jk3_moves.sndshd", shaders ) && WriteText( "def/jk3_moves.def", definition + "}\n" );
 }

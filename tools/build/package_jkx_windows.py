@@ -34,12 +34,11 @@ def recipe():
         return ["jkxQ3Convert", command, *args]
 
     phase("jk2-movement", [convert("--title", "jk2", "movement-media", retail)],
-          ["materials/jk2_movement.mtr", "sound/jk2_movement.sndshd",
-           "textures/jk2/movement/shadow.tga", "textures/jk2/movement/splash.jpg"])
+          ["materials/jk2_movement.mtr", "sound/jk2_movement.sndshd"])
     phase("disintegration", [convert("--title", "jk2", "campaign-assets", retail, "disintegration")],
           ["materials/jk2/disintegration.mtr", "effects/jk2/disruptor_death_smoke.fx"])
     phase("jk2-arena-text", [convert("--title", "jk2", "arena-text", retail)],
-          campaign.arena_text_outputs("jk2"))
+          campaign.arena_text_outputs("jk2", loose=False))
     phase("jk2-hud-holdables", [convert("jk2-hud-holdables", retail)],
           ["materials/jk2/holdables.mtr", "textures/jkx/gfx/hud/i_icon_seeker.tga",
            "textures/jkx/gfx/hud/i_icon_shieldwall.tga",

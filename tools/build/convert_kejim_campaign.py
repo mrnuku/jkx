@@ -675,48 +675,55 @@ def stage_weapon_effects(game: Path, destination: Path) -> None:
             shutil.copyfileobj(reader, writer)
 
 
-def arena_text_outputs(title: str) -> list[str]:
+def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
     """Files needed by the campaign and multiplayer consumers of ExportArenaText."""
     if title not in ("jk2", "jk3"):
         raise ValueError(title)
-    images = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
-    images.add(f"textures/{title}/hud/levelshots/" + ("ffa_raven.jpg" if title == "jk2" else "ffa2.jpg"))
-    images.add(f"textures/{title}/hud/charsgrid_med.tga")
-    images.update(f"strings/{lang}_{title}mp_player.lang" for lang in ("english", "french", "german", "spanish"))
-    player = f"textures/{title}/hud/player/"
-    images.update(player + leaf for leaf in ("menu_buttonback_base.jpg", "static_menu.jpg"))
-    if title == "jk2":
-        images.update(player + leaf for leaf in ("menu_blendbox_base.jpg", "menu_blendboxr_base.jpg",
-                                                 "static_menur.jpg", "w_icon_stunbaton.tga"))
-        images.update(f"{player}saber_{color}_{layer}" for color in ("red", "orange", "yellow", "green", "blue", "purple")
-                      for layer in ("base.tga", "glow.jpg", "glow2.jpg"))
-    else:
-        images.update(player + leaf for leaf in ("configforce.jpg", "custom_mp_default.jpg", "saberonly.jpg"))
-    images.update(f"textures/{title}/classic/{file}" for file in
-                  ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
+    # The native material writer selects the image owner. Only a loose
+    # developer export owns the individual HUD copies. Levelshots are
+    # fetched directly by name, independently of the material bank.
+    required = {f"textures/{title}/hud/levelshots/" + ("ffa_raven.jpg" if title == "jk2" else "ffa2.jpg"),
+                f"def/{title}mp_forcecfg.def"}
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
     announcer = "mothma" if title == "jk2" else "protocol"
     sounds = {f"sound/{title}/chars/{announcer}/misc/40mom{i:03}.wav" for i in cues}
     sounds.update((f"sound/{title}/player/talk.wav", f"sound/{title}_arena.sndshd"))
-    images.update((f"def/{title}mp_forcecfg.def", f"textures/{title}/hud/menus/menu_box_dark.tga"))
+    required.update(f"strings/{lang}_{title}mp_player.lang" for lang in ("english", "french", "german", "spanish"))
     sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":
         sounds.add("sound/jk3/interface/esc.wav")
         sounds.add("sound/jk3/vehicles/common/impactalarm.wav")
-        images.update(("textures/jk3/hud/mp_spec_symbol.tga", "textures/jk3/hud/mp_autoteam_symbol.tga"))
-        images.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
-        images.update(("textures/jk3/hud/siege/gfx/mp/siegeicons/korriban/gate1_outline_stage.jpg",
-                       "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))
-        images.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
-        images.update(f"textures/jk3/hud/{key}" for key in
-                      ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
-    images.add(f"textures/{title}/hud/anewhope.tga")
-    if title == "jk3":
-        images.add("textures/jk3/hud/arialnb.tga")
-    return [f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
-            f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
+        required.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
+        required.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
+    if loose:
+        images = {f"textures/{title}/hud/plum{i}.tga" for i in range(11)}
+        images.add(f"textures/{title}/hud/charsgrid_med.tga")
+        player = f"textures/{title}/hud/player/"
+        images.update(player + leaf for leaf in ("menu_buttonback_base.jpg", "static_menu.jpg"))
+        if title == "jk2":
+            images.update(player + leaf for leaf in ("menu_blendbox_base.jpg", "menu_blendboxr_base.jpg",
+                                                     "static_menur.jpg", "w_icon_stunbaton.tga"))
+            images.update(f"{player}saber_{color}_{layer}" for color in ("red", "orange", "yellow", "green", "blue", "purple")
+                          for layer in ("base.tga", "glow.jpg", "glow2.jpg"))
+        else:
+            images.update(player + leaf for leaf in ("configforce.jpg", "custom_mp_default.jpg", "saberonly.jpg"))
+        images.update(f"textures/{title}/classic/{file}" for file in
+                      ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
+        images.update((f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
+                       f"textures/{title}/hud/menus/menu_box_dark.tga"))
+        if title == "jk3":
+            images.update(("textures/jk3/hud/mp_spec_symbol.tga", "textures/jk3/hud/mp_autoteam_symbol.tga"))
+            images.update(("textures/jk3/hud/siege/gfx/mp/siegeicons/korriban/gate1_outline_stage.jpg",
+                           "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))
+            images.update(f"textures/jk3/hud/{key}" for key in
+                          ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
+        images.add(f"textures/{title}/hud/anewhope.tga")
+        if title == "jk3":
+            images.add("textures/jk3/hud/arialnb.tga")
+        required.update(images)
+    return [f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
             *(f"strings/{language}_{title}mp_server.lang" for language in ("english", "french", "german", "spanish")),
-            *sorted(images | sounds)]
+            *sorted(required | sounds)]
 
 
 def export_assets(run, game: Path, retail: Path) -> None:

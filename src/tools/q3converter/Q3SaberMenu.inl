@@ -80,16 +80,16 @@ static bool ExportSaberMenu( assetSet_t &assets ) {
 										 "scrollbar_thumb.jpg",
 										 "scrollbar_arrow_up_a.tga",
 										 "scrollbar_arrow_dwn_a.tga" };
-	const char				*noise	 = "textures/jk3/saber_menu/static_menu.jpg";
-	if ( !CopyImage( assets, "gfx/hud/static_menu.jpg", noise ) ) {
+	idStr					 noise	 = "textures/jk3/saber_menu/static_menu.jpg";
+	if ( !CampaignImage( assets, "gfx/hud/static_menu.jpg", noise ) ) {
 		return false;
 	}
 	idStr materials;
 	for ( const char *file : icons ) {
 		idStr icon = file;
 		icon.StripFileExtension( );
-		const idStr path = va( "textures/jk3/saber_menu/%s", file );
-		if ( !CopyImage( assets, va( "gfx/menus/%s", file ), path ) ) {
+		idStr path = va( "textures/jk3/saber_menu/%s", file );
+		if ( !CampaignImage( assets, va( "gfx/menus/%s", file ), path ) ) {
 			return false;
 		}
 		const bool button	= icon == "menu_buttonback";
@@ -102,7 +102,7 @@ static bool ExportSaberMenu( assetSet_t &assets ) {
 			static const char *const buttonRates[] = { "-1", "1", "-1.3", "1.3" };
 			static const char *const panelRates[]  = { "1", "-1", "1.7", "-1.7" };
 			for ( int i = 0; i < 4; ++i ) {
-				materials += va( "{\nblend gl_dst_color, gl_one\nmap %s\nscroll time * %s, 0\n}\n", noise,
+				materials += va( "{\nblend gl_dst_color, gl_one\nmap %s\nscroll time * %s, 0\n}\n", noise.c_str( ),
 								 button ? buttonRates[ i ] : panelRates[ i ] );
 			}
 		}

@@ -10,9 +10,9 @@ static bool ArenaFont( assetSet_t &assets, const idStr &root, const char *font, 
 	idList<byte>	 bytes;
 	const idStr		 source	  = idStr( "fonts/" ) + font;
 	const idStr		 material = root + "/" + font;
-	const idStr		 atlas	  = "textures/" + material + ".tga";
+	idStr			 atlas	  = "textures/" + material + ".tga";
 	if ( !assets.Find( source + ".tga", ref ) || !assets.Read( ref, bytes, 2u * 1024u * 1024u ) ||
-		 !WriteAsset( atlas, bytes.Ptr( ), bytes.Num( ) ) || !assets.Find( source + ".fontdat", ref ) ||
+		 !BindCampaignImage( ref, bytes, atlas ) || !assets.Find( source + ".fontdat", ref ) ||
 		 !assets.Read( ref, bytes, 7180 ) || bytes.Num( ) != 7180 ) {
 		return false;
 	}
@@ -313,12 +313,11 @@ static void ExportArenaText( const char *base ) {
 		return;
 	}
 	// CG_DrawChar selects the left half of a 16 by 16 atlas cell.
-	const idStr		 grid = "textures/" + root + "/charsgrid_med.tga";
+	idStr			 grid = "textures/" + root + "/charsgrid_med.tga";
 	assetReference_t gridSource;
 	idList<byte>	 gridBytes;
 	if ( !assets.Find( "gfx/2d/charsgrid_med.tga", gridSource ) ||
-		 !assets.Read( gridSource, gridBytes, 1024u * 1024u ) ||
-		 !WriteAsset( grid, gridBytes.Ptr( ), gridBytes.Num( ) ) ) {
+		 !assets.Read( gridSource, gridBytes, 1024u * 1024u ) || !BindCampaignImage( gridSource, gridBytes, grid ) ) {
 		common->Warning( "jkxQ3Convert: missing arena character grid" );
 		return;
 	}
@@ -328,11 +327,11 @@ static void ExportArenaText( const char *base ) {
 	const char *numbers[] = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "minus" };
 	for ( int i = 0; i < 11; ++i ) {
 		const idStr		 material = root + va( "/plum%d", i );
-		const idStr		 image	  = "textures/" + material + ".tga";
+		idStr			 image	  = "textures/" + material + ".tga";
 		assetReference_t ref;
 		idList<byte>	 bytes;
 		if ( !assets.Find( va( "gfx/2d/numbers/%s.tga", numbers[ i ] ), ref ) ||
-			 !assets.Read( ref, bytes, 1024u * 1024u ) || !WriteAsset( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+			 !assets.Read( ref, bytes, 1024u * 1024u ) || !BindCampaignImage( ref, bytes, image ) ) {
 			common->Warning( "jkxQ3Convert: missing arena digit %s", numbers[ i ] );
 			return;
 		}

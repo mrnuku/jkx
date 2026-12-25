@@ -1216,11 +1216,39 @@ fewer assets than the full installation. See local setup-recipes runs
 `20261225T223749.415881Z` and `20261225T224308.320514Z`. Run these
 separately from parent setup while they share the staged catalog.
 
-Audit hand-named texture copies (starting with the Moves page's
-`gfx/menus/datapad2.jpg`) and light fixtures separately. Trace
-their consumers before replacing paths. Preserve genuine derivatives,
-custom namespaces and standalone exports. Mounted rendering remains
-part of Q9.
+Q6 [interface image ownership](../jkx-presentation-source-inventory.md#q6-interface-image-ownership)
+binds selection screens, saber menus, Moves, portraits, campaign
+previews, arena fonts, Classic stages and movement effects in native
+code. The first run failed on a stale Outcast shadow requirement.
+Catalog checks now require the consumer declaration and retain
+direct levelshots. The loose checks still cover all 86 Outcast and
+80 Academy arena outputs. Campaign revision 12 owns the new layout.
+
+Combined setup took 310.0 seconds and offline reuse 2.938 seconds.
+The 17 packs total 7,641,420,119 bytes, down 47,110,626 bytes from
+revision 11. All 1,241 changed slots in 20 material files matched
+their previous bytes and retained stage syntax. This removed 166
+Outcast and 996 Academy textures, including all 512 selection copies.
+No other member content changed. See local retail-pack run
+`20261225T225627.388438Z`.
+
+The independent five-map comparison accounted for 16,716 identical
+members, five merged banks, 2,355 relocated images and 996 checked
+bindings. Both Yavin archive hashes and all 9,793 Outcast member
+hashes matched the previous standalone runs. The separate interactive
+tree still has 34 differences and the independent Pit reference
+still differs on two actor definitions. Neither was overwritten.
+See setup-recipes runs `20261225T230158.615114Z` and
+`20261225T230337.019324Z`.
+
+Audit the remaining 471 image copies with matching retail bytes
+(352 Outcast, 119 Academy). Trace their consumers before replacing
+paths. Start with the arena preview lookup in `Session.cpp`
+and the Outcast datapad in `content/jkx/materials/classic_hud.mtr`.
+Keep genuine derivatives, custom namespaces and standalone
+exports. Repeated generated reflection faces and Kejim light ramps
+require separate ownership checks. Mounted rendering remains part
+of Q9.
 
 #### Q7 mounted map compilation
 

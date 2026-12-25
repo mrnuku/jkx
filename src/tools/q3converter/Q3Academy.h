@@ -34,6 +34,7 @@ inline constexpr const char playerChannels[] = "channel torso ( *lower_lumbar *M
 											   "channel legs ( *origin -*lower_lumbar -*Motion -*face )\n"
 											   "channel head ( *face )\n";
 bool PublishWalkIKDefinition( const idStr &output, idStr definition );
+bool BindCampaignImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path );
 bool BindCampaignSound( assetSet_t &assets, const char *member, idStr &wave );
 bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &audio );
 bool BindCrawlAudio( assetSet_t &assets, bool batch, idStr &wave, idStrList &owned );

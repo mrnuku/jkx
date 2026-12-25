@@ -7831,3 +7831,29 @@ Raven d71d53e8 and OpenJK retain CanUseInfrontOf, G_IsTriggerUsable and the came
 The H16 path from 873b85e16 now follows CG_PlayerLockedWeaponSpeech through G_SoundOnEnt, CG_CustomSound and S_RegisterSound. A filename census of assets0–3 in Academy found zero 09kyk015, 09kyk016 or 16kyk007 entries. Outcast assets1 has nine localized entries. A missing cue is expected silence. Check voice busy, camera, jump and repeated selection at the exact 3000 ms boundary.
 
 [Batch qualification](jkx-sourcemap-qualification.md#x0-pickup-follow-up) records executable checks separately.
+
+## Q6 interface image ownership
+
+The H1 loading, H6 view border, H14 HUD layout and X6 arena text
+consumers keep their existing material and layout names. The native
+exporter selects each image by the winning PK3 member and verified
+bytes. The standalone exporter still writes local copies. Neither
+the catalog nor the installer supplies path aliases.
+
+- `presentation.loading.sp.h1` and `presentation.view-border.mp.h6`
+  keep the repeated tile, load_tick2, additive caps and Academy
+  preview aspect from the existing border path (`88490c9e1`).
+- `presentation.hud-menu-data.sp.owner3` and
+  `presentation.hud-menu-data.mp.owner4` use the shared HUD image
+  reader with its 4 MiB limit and loose collision check. Keep Academy
+  scanlines, additive panels and signed layout data (`04f3efec8`).
+- `presentation.menu-text.mp.x6` retains both arenas' glyph metrics,
+  half-cell grid and eleven whole-cell score digits. Direct arena
+  levelshots keep their explicit paths. The menu declaration still
+  owns the atlas, pulse, rotation and team tint stages.
+
+The Moves page, selection screens, saber panels, portraits, opening crawl,
+movement and environmental effects also use their existing material
+names. Check the actual stage order, scroll expressions, blends,
+source bytes and owning PK4 separately. This changes asset ownership
+only. In-game rendering and the four gameplay scores remain independent.

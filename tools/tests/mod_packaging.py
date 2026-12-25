@@ -89,15 +89,17 @@ class ReleaseMapTests(unittest.TestCase):
         phase, = (p for p in package.recipe()["phases"] if p["name"] == "jk2-arena-text")
         outputs = phase["outputs"]
         self.assertEqual(len(outputs), len(set(outputs)))
-        self.assertCountEqual(outputs, jkx_catalog.arena_text_outputs("jk2"))
+        self.assertCountEqual(outputs, jkx_catalog.arena_text_outputs("jk2", loose=False))
+        loose = jkx_catalog.arena_text_outputs("jk2")
         self.assertIn("textures/jk2/hud/levelshots/ffa_raven.jpg", outputs)
         for color in ("red", "orange", "yellow", "green", "blue", "purple"):
             for layer in ("base.tga", "glow.jpg", "glow2.jpg"):
-                self.assertIn(f"textures/jk2/hud/player/saber_{color}_{layer}", outputs)
+                self.assertIn(f"textures/jk2/hud/player/saber_{color}_{layer}", loose)
+                self.assertNotIn(f"textures/jk2/hud/player/saber_{color}_{layer}", outputs)
         for name, recipe in jkx_catalog.recipes().items():
             title = name.split("/")[0]
             with self.subTest(map=name):
-                for path in (f"def/{title}mp_forcecfg.def", f"textures/{title}/hud/plum10.tga",
+                for path in (f"def/{title}mp_forcecfg.def", f"materials/{title}/hud_text.mtr",
                              f"sound/{title}/interface/menuroam.wav", f"sound/{title}_arena.sndshd",
                              f"strings/spanish_{title}mp_server.lang"):
                     self.assertIn(f'require "{path}"', recipe)
@@ -137,14 +139,39 @@ class ReleaseMapTests(unittest.TestCase):
                     f"jkxQ3Convert: {game} campaign export complete disintegration",
                 )
 
+    def test_retail_stage_ownership(self):
+        from jkx_retail_pack import binding_record, check_binding_changes
+
+        key = "materials/jk3/moves.mtr"
+        old = "textures/jk3/classic/datapad2.jpg"
+        new = "textures/jk3/gfx/menus/datapad2.jpg"
+
+        def stages(path):
+            return binding_record(key, f'map {path}\nmap "{path}"\n'.encode())
+
+        def compare(path, digest, actual):
+            return check_binding_changes(
+                {key: actual}, {key: dict(binding=stages(old), sha256="before")},
+                {key: "before", old: "image"}, {key: "scene"}, {path: digest})
+
+        self.assertEqual(compare(new, "image", stages(new)), {old: new})
+        other = "textures/jk2/gfx/menus/datapad2.jpg"
+        for path, digest, actual in (
+                (new, "changed", stages(new)), (other, "image", stages(other)),
+                (new, "image", dict(stages(new), syntax="changed")),
+                (new, "image", dict(stages(new), images=[new]))):
+            with self.subTest(path=path, digest=digest, actual=actual), self.assertRaises(ValueError):
+                compare(path, digest, actual)
+
     def test_presentation_dependencies(self):
         import jkx_catalog
 
         for name, recipe in jkx_catalog.recipes().items():
             with self.subTest(map=name):
                 title = name.split("/")[0]
+                self.assertIn(f'require "materials/{title}_movement.mtr"', recipe)
                 for image in ("shadow.tga", "splash.jpg"):
-                    self.assertIn(f'require "textures/{title}/movement/{image}"', recipe)
+                    self.assertNotIn(f'require "textures/{title}/movement/{image}"', recipe)
                 self.assertIn('require "effects/jk2/disruptor_death_smoke.fx"', recipe)
                 self.assertIn('require "materials/jk2/disintegration.mtr"', recipe)
                 self.assertEqual(recipe.count('"campaign-assets" "@retail@" "concussion-beam"'),

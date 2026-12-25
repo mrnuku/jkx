@@ -10239,6 +10239,17 @@ static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source,
 	return PublishRetailSound( false, assets, source, wave, owned, limit, outputBudget, workBudget );
 }
 
+// UI material names are stable. Only the image slot follows the winning PK3
+// member. A standalone campaign still owns and writes its local image.
+bool BindCampaignImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path ) {
+#ifdef JKX_SETUP
+	if ( InstalledImage( source.name, bytes, path ) ) {
+		return true;
+	}
+#endif
+	return WriteAsset( path, bytes.Ptr( ), bytes.Num( ) );
+}
+
 bool BindCampaignSound( assetSet_t &assets, const char *member, idStr &wave ) {
 	assetReference_t source;
 	idStrList		 owned;
@@ -16335,6 +16346,19 @@ static void ExportClassicDatapad( const char *base ) {
 #include "Q3ForceMenu.inl"
 #include "Q3HudMenu.inl"
 
+static bool PublishLoadingImage( const assetReference_t &ref, const idList<byte> &bytes, idStr &path ) {
+#ifdef JKX_SETUP
+	if ( InstalledImage( ref.name, bytes, path ) ) {
+		return true;
+	}
+#endif
+	idStr shared;
+	if ( SharedSource( ref.name, bytes, "image", shared ) ) {
+		path = shared;
+	}
+	return PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) );
+}
+
 static void ExportViewBorder( assetSet_t &assets ) {
 	const char		*source = "gfx/2d/backtile.jpg";
 	assetReference_t ref;
@@ -16342,9 +16366,9 @@ static void ExportViewBorder( assetSet_t &assets ) {
 	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
 		common->Error( "jkxQ3Convert: missing multiplayer view border %s", source );
 	}
-	idStr image;
-	if ( !SharedSource( source, bytes, "image", image ) ) {
-		image = outputNamespace.Assets( "textures" ) + "classic/backtile.jpg";
+	idStr image = outputNamespace.Assets( "textures" ) + "classic/backtile.jpg";
+	if ( !PublishLoadingImage( ref, bytes, image ) ) {
+		common->Error( "jkxQ3Convert: cannot publish %s", image.c_str( ) );
 	}
 	// CG_TileClear repeats a 64-pixel tile. The HUD's normal clamp would stretch its outer texels.
 	idStr material = outputNamespace.assets;
@@ -16360,10 +16384,8 @@ static void ExportViewBorder( assetSet_t &assets ) {
 		if ( !assets.Find( path, ref ) || !assets.Read( ref, pixels, 4194304 ) ) {
 			common->Error( "jkxQ3Convert: missing loading media %s", path.c_str( ) );
 		}
-		if ( !SharedSource( path, pixels, "image", texture ) ) {
-			texture = outputNamespace.Assets( "textures" ) + "classic/" + file;
-		}
-		if ( !PublishGeneratedFile( texture, pixels.Ptr( ), pixels.Num( ) ) ) {
+		texture = outputNamespace.Assets( "textures" ) + "classic/" + file;
+		if ( !PublishLoadingImage( ref, pixels, texture ) ) {
 			common->Error( "jkxQ3Convert: cannot publish %s", texture.c_str( ) );
 		}
 		material += idStr( outputNamespace.assets ) + "/classic/" + sourceNames[ i ] +
@@ -16389,18 +16411,15 @@ static void ExportViewBorder( assetSet_t &assets ) {
 				common->Error( "jkxQ3Convert: missing Academy loading art %s", path.c_str( ) );
 			}
 			idStr texture;
-			if ( !SharedSource( path, pixels, "image", texture ) ) {
-				texture = outputNamespace.Assets( "textures" ) + "loading/" + name + ".jpg";
-			}
-			if ( !PublishGeneratedFile( texture, pixels.Ptr( ), pixels.Num( ) ) ) {
+			texture = outputNamespace.Assets( "textures" ) + "loading/" + name + ".jpg";
+			if ( !PublishLoadingImage( ref, pixels, texture ) ) {
 				common->Error( "jkxQ3Convert: cannot publish %s", texture.c_str( ) );
 			}
 			material += "jk3/loading/" + name + "\n{\nnoShadows\n{\nclamp\nmap " + texture + "\ncolored\n}\n}\n";
 		}
 	}
 	const idStr output = outputNamespace.Assets( "materials" ) + "view_border.mtr";
-	if ( !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ||
-		 !PublishGeneratedFile( output, material.c_str( ), material.Length( ) ) ) {
+	if ( !PublishGeneratedFile( output, material.c_str( ), material.Length( ) ) ) {
 		common->Error( "jkxQ3Convert: cannot publish view border %s", output.c_str( ) );
 	}
 }
@@ -16547,30 +16566,13 @@ static void ExportAcademyHud( const char *base, const char *menuList ) {
 	idStrList media;
 	idStr materials;
 	for ( const char *source : sources ) {
-		assetReference_t ref;
-		idList<byte>	 bytes;
-		if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
-			common->Error( "jkxQ3Convert: missing Academy HUD image %s", source );
+		idStr	  path;
+		idStrList owned;
+		if ( !ExportHudImage( assets, owned, source, path ) ) {
+			common->Error( "jkxQ3Convert: cannot bind Academy HUD image %s", source );
 		}
 		idStr leaf;
 		idStr( source ).ExtractFileName( leaf );
-		idStr path;
-		if ( !SharedSource( source, bytes, "image", path ) ) {
-			path = outputNamespace.Assets( "textures" ) + "classic/" + leaf;
-		}
-		void	 *prior	 = NULL;
-		const int length = fileSystem->ReadFile( path, &prior );
-		if ( length >= 0 ) {
-			const bool same = prior != NULL && length == bytes.Num( ) && memcmp( prior, bytes.Ptr( ), length ) == 0;
-			if ( prior != NULL ) {
-				fileSystem->FreeFile( prior );
-			}
-			if ( !same ) {
-				common->Error( "jkxQ3Convert: conflicting HUD image %s", path.c_str( ) );
-			}
-		} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Error( "jkxQ3Convert: cannot publish HUD image %s", path.c_str( ) );
-		}
 		leaf.StripFileExtension( );
 		media.Append( va( "jk3/classic/%s", leaf.c_str( ) ) );
 		materials += outputNamespace.assets;
