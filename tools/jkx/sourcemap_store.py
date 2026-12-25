@@ -13,6 +13,13 @@ def _require_checkout(path):
                                 "-- tools/jkx/sourcemap from the repository root.")
 
 
+def live_row(row):
+    """Keep live evidence only. Never pass this projection to a register writer."""
+    for link in row.get("blockMap", []):
+        link.pop("history", None)
+    return row
+
+
 def load(path=ROOT, *, project=None):
     _require_checkout(path)
     return store.load(path, project=project, split=SPLIT)
