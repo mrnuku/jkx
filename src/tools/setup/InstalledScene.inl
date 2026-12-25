@@ -81,6 +81,17 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 			return false;
 		}
 	}
+	// The catalog requirements describe the initial topology pass. Earlier
+	// installs had that map but no real projection images or fixture pass.
+	if ( dependencies == &outcastSetup ) {
+		const idStr materials = "materials/" + r.name;
+		if ( fileSystem->ReadFile( stem + ".fixtures.json", NULL ) <= 0 ||
+			 fileSystem->ReadFile( materials + "_fixtures.mtr", NULL ) <= 0 ||
+			 fileSystem->ReadFile( materials + "_fitted_surface_lights.mtr", NULL ) <= 0 ) {
+			common->Warning( "JKX missing fitted lighting for %s. Run setup again.", map.id );
+			return false;
+		}
+	}
 	byte digest[ idCrypto::SHA256_DIGEST_BYTES ];
 	if ( !GridMapDigest( stem + ".map", digest ) ) {
 		common->Warning( "JKX cannot read mounted scene %s", map.id );
