@@ -29,7 +29,7 @@ def run(q4, fighter_binding=None):
             f'spawn train_corner title {title} source_targetname {title}_c origin "840 {y + 40} 80"',
             # Cmd_Spawn_f defaults to the viewer's yaw + 180. Establish a
             # +90 degree turn so the expected -18 degree bank is deterministic.
-            f'spawn train title {title} name {title}_train angle 0 model models/jk2/cargo_battery.lwo '
+            f'spawn train title {title} name {title}_train angle 0 model models/jk2/items/battery.lwo '
             f'mins "-4 -4 -4" maxs "4 4 4" origin "800 {y} 80" source_targetname {title}_parked '
             f'source_target {title}_a train_linear {linear}',
             f'spawn moving_beam_target title {title} name {title}_beam train_count 3 '
@@ -48,7 +48,7 @@ def run(q4, fighter_binding=None):
                      "spawn world_target title jk2 name kill_counter source_classname target_counter "
                      "source_targetname destroyed count 3",
                      "spawn train title jk2 name fighter source_targetname parked source_target jk2_a "
-                     'origin "800 -1220 480" model models/jk2/cargo_battery.lwo health 10 '
+                     'origin "800 -1220 480" model models/jk2/items/battery.lwo health 10 '
                      f"source_spawnflags 2048 source_target3 destroyed def_flight {fighter_binding}",
                      "waitMsec 300", "listSpawnArgs fighter", "damage fighter 20", "wait 5",
                      "listSpawnArgs kill_counter"]

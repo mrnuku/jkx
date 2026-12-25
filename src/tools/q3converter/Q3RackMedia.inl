@@ -1,5 +1,6 @@
 // Both campaigns use the same items.dat meshes, with one difference in
-// medpac bounds. Keep each scene's declarations and media in its own bundle.
+// medpac bounds. Keep scene-specific declarations, but use the same
+// identity-pose MD3 as loose pickups of that item.
 static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 							 uint64_t memory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	struct rackMedia_t {
@@ -41,8 +42,9 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 		const rackItem_t   item	 = rackItem_t( index );
 		const rackMedia_t &entry = media[ index ];
 		const idStr		   stem	 = idStr( scene ) + va( "_rack_%d", index );
-		const idStr		   model = outputNamespace.Assets( "models" ) + stem + ".lwo";
+		idStr			   model;
 		if ( RackWeapon( item ) ) {
+			model = outputNamespace.Assets( "models" ) + stem + ".lwo";
 			// A suspended weapon has no animated owner. Export the rigid default
 			// skeleton in its bind pose just as for the original E-11 pickup.
 			const int first = owned.Num( );
@@ -64,7 +66,8 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 				pose.placedScale[ axis ] = 1.0f;
 			}
 			const placedMd3Export_t placed = { pose, assets, memory + PathMemory( owned ), work, output };
-			if ( !ExportStaticMd3( base, entry.member, stem, &owned, NULL, &placed ) ) {
+			model						   = StaticModelPath( entry.member, idVec3( 1, 1, 1 ) );
+			if ( !ExportStaticMd3( base, entry.member, NULL, &owned, NULL, &placed, true ) ) {
 				return false;
 			}
 		}

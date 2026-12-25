@@ -586,7 +586,7 @@ def check_prop_callbacks(root, profile, q4, native_run):
         commands += [
             f'spawn breakable_model name {name} title {title} source_classname misc_model_breakable '
             f'origin "352 {-1080 - index * 80} 230" mins "-8 -8 -8" maxs "8 8 8" health 20 '
-            'model models/jk2/bacta.lwo model_broken models/jk2/arsenal_rockets.lwo '
+            'model models/jk2/items/bacta.lwo model_broken models/jk2/items/rockets.lwo '
             'source_spawnflags 2113 function propUse pain_function propPain death_function propDeath',
             "wait 4", f"damage {name} 2 damage_saber_brush", "wait 4", f"trigger {name}", "wait 4",
         ]

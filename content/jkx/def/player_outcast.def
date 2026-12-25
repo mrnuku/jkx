@@ -44,7 +44,7 @@ entityDef damage_lightning_mp {
 
 entityDef item_binoculars {
 	"spawnclass" "idItem"
-	"model" "models/jk2/light_amp_goggles.lwo"
+	"model" "models/jk2/items/binoculars.lwo"
 	"inv_carry" "1"
 	"inv_binoculars" "1"
 	"mins" "-8 -8 0"

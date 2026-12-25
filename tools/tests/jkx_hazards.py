@@ -21,14 +21,14 @@ def run(q4):
         commands += [
             f"spawn world_target title {title} name {title}_counter source_classname target_counter "
             f"source_targetname {title}_blast count 10",
-            f'spawn gas_tank title {title} name {title}_tank origin "900 {y} 0" model models/jk2/cargo_battery.lwo '
+            f'spawn gas_tank title {title} name {title}_tank origin "900 {y} 0" model models/jk2/items/battery.lwo '
             f"source_targetname {title}_use source_target {title}_blast health 128",
             f'spawn base_tripmine title {title} name {title}_mine origin "800 {y} 25" '
             f'tripmine_angles "90 0 0" source_targetname {title}_mine source_spawnflags 4',
         ]
     commands += [
         "spawn world_target title jk3 name bomb_counter source_classname target_counter source_targetname disarmed count 10",
-        'spawn planted_bomb title jk3 name device model models/jk2/cargo_battery.lwo origin "970 -1220 0" '
+        'spawn planted_bomb title jk3 name device model models/jk2/items/battery.lwo origin "970 -1220 0" '
         'source_targetname planted source_target disarmed', "wait 6",
         "echo BOMB_HIDDEN", "listSpawnArgs device", "trigger device", "echo BOMB_ON", "listSpawnArgs device",
         "trigger device", "trigger device", "echo BOMB_OFF", "listSpawnArgs device", "echo BOMB_DONE",

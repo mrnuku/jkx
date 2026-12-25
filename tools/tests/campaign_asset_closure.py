@@ -71,7 +71,7 @@ class CampaignAssetClosure(unittest.TestCase):
         self.assertEqual(arsenal[0][1], "def/jk2_arsenal_data.def")
         self.assertEqual(arsenal[-1][1], "def/arsenal_pickups.def")
         self.assertEqual(module.ADDITIONAL_OUTPUTS["jk2-arsenal-pickups"],
-                         "models/jk2/arsenal_rockets.lwo")
+                         "models/jk2/items/rockets.lwo")
 
     def test_asset_commands_use_read_only_retail_argument_and_check_publications(self):
         module = driver()
@@ -85,7 +85,7 @@ class CampaignAssetClosure(unittest.TestCase):
         self.assertEqual(arguments, expected)
         self.assertIn(game / "def/jk2_arsenal_data.def", checked)
         self.assertIn(game / "def/arsenal_pickups.def", checked)
-        self.assertIn(game / "models/jk2/arsenal_rockets.lwo", checked)
+        self.assertIn(game / "models/jk2/items/rockets.lwo", checked)
         for media in ("models/jk2/demp2_shell.lwo", "textures/jk2/demp2_shell.jpg",
                       "materials/jk2/demp2_shell.mtr", "effects/jk2/demp2_shell_1300_2.fx",
                       "effects/jk2/demp2_shell_1300_4.fx",

@@ -61,7 +61,7 @@ def run(q4):
                 "notarget", "testMission call setupSight configs/" + unit.name, "wait 5",
                 'spawn rosh_penin_noforce name witness title jk3 team 1 ignore_enemies 1 origin "146 0 4" angle 180 passive 1 neverDormant 1',
                 'spawn item_e11 name pickup origin "120 65 16" angle 90',
-                'spawn func_static name hint model models/jk2/floor_station_shield.lwo forcevisible 1 origin "120 -65 4"',
+                'spawn func_static name hint model models/jk2/items/a_shield_converter.lwo forcevisible 1 origin "120 -65 4"',
                 "setviewpos -160 0 72 5 0 0", "wait 60", "testMission witness",
                 'screenshot "screenshots/sight-open.png"', "trigger gate", "wait 35",
                 'screenshot "screenshots/sight-closed.png"', "testMission call firstRank", "waitMsec 120",

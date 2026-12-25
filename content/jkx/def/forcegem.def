@@ -1,6 +1,6 @@
 entityDef ammo_force {
 	"spawnclass"	"idMoveableItem"
-	"model"			"models/jk2/forcegem.lwo"
+	"model"			"models/jk2/items/forcegem.lwo"
 	"mins"			"-8 -8 0"
 	"maxs"			"8 8 16"
 	"triggerbounds"	"16 16 16"

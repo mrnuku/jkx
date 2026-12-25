@@ -28,7 +28,7 @@ def run(q4):
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     script = cfg.with_suffix(".script")
-    mover = ('spawn rail_mover title jk3 model models/jk2/cargo_battery.lwo mins "-4 -4 -4" maxs "4 4 4" '
+    mover = ('spawn rail_mover title jk3 model models/jk2/items/battery.lwo mins "-4 -4 -4" maxs "4 4 4" '
              'rail_mins "-4 -4 -4" rail_maxs "4 4 4"')
     track = ('spawn rail_track title jk3 speed 8 radius 32 rail_mins "768 -1280 0" rail_maxs "1280 -1152 128"')
     # A fixture-only cue exercises single playback without requiring an unconverted rail map's sound bank.
