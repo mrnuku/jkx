@@ -136,7 +136,9 @@ def worker(q4, base, profile, logs, label, title, titles, install=False):
     return result
 
 
-def parent_startup(q4, outcast, scratch, logs, summary):
+def parent_startup(q4, bases, scratch, logs, summary, baseline):
+    titles = tuple(sorted(bases))
+    summary["titles"] = titles
     with tempfile.TemporaryDirectory(prefix="retail-parent-", dir=scratch) as tmp:
         profile = Path(tmp)
         setup = profile / "setup"
@@ -151,9 +153,12 @@ def parent_startup(q4, outcast, scratch, logs, summary):
         spool.parent.mkdir(parents=True)
         spool.write_bytes(b"interrupted export")
         receipt.write_bytes(b"stale")
-        for label, source in (("parent", outcast), ("offline", profile / "missing-base")):
+        for label in ("parent", "offline"):
             # Simulate the source going offline without changing the retail installation.
-            fields = (q4.as_posix(), source.as_posix(), "", "auto", "background", "gameplay")
+            sources = ["" if title not in bases else
+                       (bases[title] if label == "parent" else profile / f"missing-{title}").as_posix()
+                       for title in ("jk2", "jk3")]
+            fields = (q4.as_posix(), *sources, "auto", "background", "gameplay")
             if any(re.search(r'["\r\n]', value) for value in fields):
                 raise ValueError("Invalid path in setup profile")
             config = "setup1\n" + "".join(f'"{value}"\n' for value in fields)
@@ -166,9 +171,9 @@ def parent_startup(q4, outcast, scratch, logs, summary):
             finally:
                 if child_log.is_file() and not child_log.is_symlink():
                     shutil.copyfile(child_log, logs / f"{label}-prepare.log")
-            if "JKX missing or invalid setup profile" in log or receipt.read_text(encoding="ascii").strip() != "jk2":
+            if "JKX missing or invalid setup profile" in log or receipt.read_text(encoding="ascii").strip() != titles[-1]:
                 raise RuntimeError(f"Invalid unattended setup or missing installer receipt in {logs}")
-            result.update(inspect_products(root, ("jk2",), install=True, mounted=True))
+            result.update(inspect_products(root, titles, install=True, mounted=True))
             if spool.exists() or (installer / "source").exists() or not (installer / "progress").stat().st_size:
                 raise RuntimeError("Installer scratch cleanup or progress reporting failed")
             for pack, info in result["packs"].items():
@@ -184,10 +189,16 @@ def parent_startup(q4, outcast, scratch, logs, summary):
         second = summary["workers"]["offline"]
         if first["sha256"] != second["sha256"] or first["mtime_ns"] != second["mtime_ns"]:
             raise ValueError("Offline startup relaunched the installer or changed installed files")
+        if baseline:
+            key = "jk2_then_jk3" if len(titles) == 2 else f"only_{titles[0]}"
+            expected = json.loads(baseline.read_text(encoding="utf-8"))["workers"][key]["sha256"]
+            if first["sha256"] != expected:
+                raise ValueError(f"Parent installation differs from {baseline} ({key})")
+            print("Matched direct worker hashes", key, flush=True)
         print("Retail parent installation and offline reuse passed", flush=True)
 
 
-def run(q4, bases, install=False, parent=False):
+def run(q4, bases, install=False, parent=False, baseline=None):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
@@ -195,7 +206,7 @@ def run(q4, bases, install=False, parent=False):
     results = {}
     summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, workers=results)
     if parent:
-        return parent_startup(q4, bases["jk2"], scratch, logs, summary)
+        return parent_startup(q4, bases, scratch, logs, summary, baseline)
     snapshots = {}
     for first, second in (("jk2", "jk3"), ("jk3", "jk2")):
         # Retain hashes across runs so only one retail installation occupies disk.
@@ -236,15 +247,16 @@ def run(q4, bases, install=False, parent=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--outcast", type=Path, required=True, help="Outcast GameData/base")
+    parser.add_argument("--outcast", type=Path, help="Outcast GameData/base")
     parser.add_argument("--academy", type=Path, help="Academy GameData/base")
     parser.add_argument("--install", action="store_true", help="Include campaign assets and playable maps")
-    parser.add_argument("--parent", action="store_true", help="Run Outcast setup through the parent, then restart offline")
+    parser.add_argument("--parent", action="store_true", help="Install the supplied titles through setup, then restart offline")
+    parser.add_argument("--baseline", type=Path, help="Compare parent output with a direct --install summary.json")
     args = parser.parse_args()
-    bases = {"jk2": args.outcast.resolve(strict=True)}
-    if not args.parent:
-        if not args.academy:
-            parser.error("--academy is required unless using --parent")
-        bases["jk3"] = args.academy.resolve(strict=True)
+    bases = {title: path.resolve(strict=True) for title, path in (("jk2", args.outcast), ("jk3", args.academy)) if path}
+    if not bases or (not args.parent and len(bases) != 2):
+        parser.error("Supply both titles, or at least one with --parent")
+    if args.baseline and not args.parent:
+        parser.error("--baseline requires --parent")
     with staged_catalog() if args.install or args.parent else nullcontext():
-        run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent)
+        run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline)
