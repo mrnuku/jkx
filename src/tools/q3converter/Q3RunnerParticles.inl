@@ -25,12 +25,12 @@ static bool SpraySounds( flybyMedia_t &media, const runnerStage_t &stage ) {
 	for ( int i = 0; i < stage.refCount; ++i ) {
 		assetReference_t source;
 		const idStr		 shader = "sound/" + media.root + va( "_shot_%d", i );
-		const idStr		 sample = shader + ".wav";
+		idStr			 sample;
 		if ( !ResolveIcarusSound( media.assets, stage.refs[ i ], source ) ||
-			 !ExportResolvedSound( media.assets, source, sample, 1024u * 1024u, &media.output, &media.work ) ) {
+			 !BindRetailSound( media.assets, source, sample, media.owned, 1024u * 1024u, &media.output,
+							   &media.work ) ) {
 			return false;
 		}
-		media.owned.Append( sample );
 		// Outcast CHAN_LESS_ATTEN starts falling off at 8 * 256, then
 		// attenuates by 0.0008 per unit. OpenJK later shortened that range.
 		media.sounds += shader + "\n{\nminDistance 2048\nmaxDistance 3298\n" + sample + "\n}\n";

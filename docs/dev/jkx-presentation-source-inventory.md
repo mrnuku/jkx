@@ -58,6 +58,33 @@ Recheck numbered taunts, mover sounds, dialogue and music playback in
 the grouped runtime qualification. Package closure alone cannot verify
 channel priority or audible results.
 
+## Q6 movement and effect samples
+
+JK2 animation events and victory banks retain their fixed variant and
+probability keys. Both titles keep the original rig frame ordering and
+duplicate handling. The motion, footstep and splash shaders now point
+to the winning retail member, with the WAV extension for decoded
+samples. Use the same rule for glass, debris, emplacements, runner
+effects and trigger sounds. In particular, keep the panel turret shot
+and muzzle sound separate, and retain all three spray alternatives
+and their long attenuation range.
+
+The installer verifies the media owner before binding each wave.
+Loose campaign commands report only newly staged files for promotion.
+An earlier command's output must match the decoded bytes and never
+enters the later command's rollback list. The unsigned PCM8 branch
+in `WriteRetailWave` can reuse verified expansion since `9ea6c458f`.
+Native PCM16 retains the original chunks.
+
+The associated effect review also traces `c52f4026d`. The stage
+reader accepts four sprite or model choices and three sound choices.
+BSE validates alternative materials and selects one per sprite only
+when there are multiple choices. The sound path change leaves that
+draw and trail eligibility intact.
+
+Check audible contact timing, spray attenuation and multi-source
+turret fire during grouped gameplay qualification.
+
 ## JK2MP bolt flight
 
 ### 2026-12-13 — Model-less projectile flight

@@ -1062,11 +1062,16 @@ This checks packaging, not audible playback.
 
 The residual scan found 751 byte-identical candidates in 757 remaining
 non-media WAVs (119,379,954 duplicate bytes, 81 ambiguous candidates).
-Continue the PK3 ownership review with the remaining native effect and
-weapon banks, shared bounce samples and the numbered trigger and runner
-sounds still emitted through `TurretSound`. Audit
-pose-dependent rack weapons and material derivatives independently of
-the ordinary MD3 item set.
+Q6 movement and scene effects now bind the authored members directly.
+This includes both movement banks, Outcast footsteps, splashes,
+animation and victory cues, rig events, glass, trigger and runner
+sounds, chunk banks and mounted weapons. Retain the individual
+declarations for distances, looping and randomized selection.
+Campaign outputs use the ordinary native promotion boundary.
+
+Continue with title-wide weapon and actor banks and the shared bounce
+samples. Audit pose-dependent rack weapons and material derivatives
+independently of the ordinary MD3 item set.
 
 #### Q7 mounted map compilation
 

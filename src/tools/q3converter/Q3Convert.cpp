@@ -8754,13 +8754,12 @@ static bool ExportGlassImpact( assetSet_t &assets, const idStr &stem, idStr &mat
 	idStr		sounds = sound + "\n{\n";
 	assetReference_t source;
 	for ( int i = 1; i <= 3; ++i ) {
-		const idStr sample = va( "%s_%d.wav", sound.c_str( ), i );
+		idStr sample;
 		if ( !assets.Find( i == 1 ? "sound/effects/glass_tumble.wav" : va( "sound/effects/glass_tumble%d.wav", i ),
 						   source ) ||
-			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+			 !BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &output, &work ) ) {
 			return false;
 		}
-		owned.Append( sample );
 		sounds += sample + "\n";
 	}
 	sounds += "}\n";
@@ -10211,8 +10210,8 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 	return true;
 }
 
-static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source, idStr &wave, idStrList &owned,
-							 uint64_t limit, uint64_t *outputBudget, uint64_t *workBudget ) {
+static bool PublishRetailSound( bool campaign, assetSet_t &assets, const assetReference_t &source, idStr &wave,
+								idStrList &owned, uint64_t limit, uint64_t *outputBudget, uint64_t *workBudget ) {
 	wave = RetailWavePath( source.name );
 #ifdef JKX_SETUP
 	bool found = false;
@@ -10224,15 +10223,33 @@ static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source,
 		return true;
 	}
 #endif
-	const bool exists = fileSystem->ReadFile( wave, NULL ) >= 0;
-	if ( !ExportResolvedSound( assets, source, wave, limit, outputBudget, workBudget, false, exists ) ) {
+	// Campaign outputs wait for the command's promotion. A prior command
+	// may already have published this sample under its final name.
+	const idStr destination = campaign && fileSystem->ReadFile( wave, NULL ) < 0 ? "q3campaign/" + wave : wave;
+	const bool	exists		= fileSystem->ReadFile( destination, NULL ) >= 0;
+	if ( !ExportResolvedSound( assets, source, destination, limit, outputBudget, workBudget, false, exists ) ) {
 		common->Warning( "jkxQ3Convert: cannot bind retail sample '%s'", wave.c_str( ) );
 		return false;
 	}
 	if ( !exists ) {
-		owned.Append( wave );
+		owned.Append( destination );
+		if ( campaign ) {
+			common->Printf( "jkxQ3Convert: campaign output %s\n", wave.c_str( ) );
+		}
 	}
 	return true;
+}
+
+static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source, idStr &wave, idStrList &owned,
+							 uint64_t limit, uint64_t *outputBudget, uint64_t *workBudget ) {
+	return PublishRetailSound( false, assets, source, wave, owned, limit, outputBudget, workBudget );
+}
+
+bool BindCampaignSound( assetSet_t &assets, const char *member, idStr &wave ) {
+	assetReference_t source;
+	idStrList		 owned;
+	return ResolveIcarusSound( assets, member, source ) &&
+		   PublishRetailSound( true, assets, source, wave, owned, 16u * 1024u * 1024u, NULL, NULL );
 }
 
 #include "Q3MediaOutput.inl"
@@ -11801,13 +11818,10 @@ static bool JK2AnimationSample( assetSet_t &assets, const char *actor, const idS
 	idStr samples;
 	for ( int i = first; i <= last; ++i ) {
 		idStr source = logical;
-		idStr path	 = "sound/jk2/anim/" + stem;
 		if ( first ) {
 			const idStr number = va( "%d", i );
 			source.Insert( number, source.Length( ) - 4 );
-			path += number;
 		}
-		path += ".wav";
 		assetReference_t entry;
 		if ( !assets.Find( source, entry ) ) {
 			source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
@@ -11826,6 +11840,7 @@ static bool JK2AnimationSample( assetSet_t &assets, const char *actor, const idS
 				return false;
 			}
 		}
+		const idStr path = RetailWavePath( entry.name );
 		if ( sources ) {
 			if ( sources->FindKey( path ) && source != sources->GetString( path ) ) {
 				return false;
@@ -12027,14 +12042,17 @@ static void ExportJK2AnimationSounds( const char *base, bool victory ) {
 		const idKeyValue *entry = banks.GetKeyVal( i );
 		declaration += entry->GetKey( ) + "\n{\nminDistance 40\nmaxDistance 600\n" + entry->GetValue( ) + "}\n";
 	}
+	// Animation ranges can reuse the same numbered voice or saber clip.
+	idStrList owned;
 	uint64_t budget = 32u * 1024u * 1024u;
 	uint64_t work	= bspSettings_t( ).maximumReferences;
 	int		 index	= 0;
 	for ( ; index < sources.GetNumKeyVals( ); ++index ) {
 		const idKeyValue *sound = sources.GetKeyVal( index );
 		assetReference_t  entry;
+		idStr			  wave;
 		if ( !assets.Find( sound->GetValue( ), entry ) ||
-			 !ExportResolvedSound( assets, entry, sound->GetKey( ), 1024u * 1024u, &budget, &work ) ) {
+			 !BindRetailSound( assets, entry, wave, owned, 1024u * 1024u, &budget, &work ) ) {
 			break;
 		}
 	}
@@ -12047,9 +12065,8 @@ static void ExportJK2AnimationSounds( const char *base, bool victory ) {
 		}
 		fileSystem->RemoveFileChecked( output );
 	}
-	while ( index > 0 ) {
-		--index;
-		fileSystem->RemoveFileChecked( sources.GetKeyVal( index )->GetKey( ) );
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: incomplete JK2 animation sound export" );
 }
@@ -12229,13 +12246,12 @@ static void ExportJK2Footsteps( const char *base, bool splash ) {
 		for ( int sample = 1; sample <= 4; ++sample ) {
 			assetReference_t reference;
 			const idStr		 source = va( "sound/player/footsteps/%s%d.wav", cue, sample );
-			const idStr		 path	= va( "sound/jk2/footstep_%s%d.wav", cue, sample );
+			idStr			 path;
 			if ( !assets.Find( source, reference ) ||
-				 !ExportResolvedSound( assets, reference, path, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+				 !BindRetailSound( assets, reference, path, owned, 1024u * 1024u, &outputBudget, &workBudget ) ) {
 				success = false;
 				break;
 			}
-			owned.Append( path );
 			declaration += path + "\n";
 		}
 		declaration += "}\n";

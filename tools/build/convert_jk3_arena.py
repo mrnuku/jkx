@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 from convert_kejim_campaign import bake_scene_grid, native_run, require_file
 from jkx_sources import retail_archives
-from convert_yavin import CONVERT, PROFILE, ROOT, RUNTIME, model_dependencies, promote_scene, publish_movement, read_member, runner_media, scene_audio
+from convert_yavin import CONVERT, PROFILE, ROOT, RUNTIME, model_dependencies, promote_scene, publish_movement, read_member, runner_media, scene_audio, sound_samples
 
 
 def source(base, stem):
@@ -174,10 +174,14 @@ def ammo_supply_media(game, stem, text):
         raise ValueError(f"Missing dispenser binding for {stem}")
     root = f"jk3/{stem}_ammo_all"
     declaration = f"def/{root}.def"
-    media = {declaration, f"sound/{root}.sndshd", f"sound/{root}.wav"}
+    bank = f"sound/{root}.sndshd"
+    media = {declaration, bank}
     for key in media:
         require_file(game / key)
     body = (game / declaration).read_text()
+    if list(sound_samples(game / bank)) != ["sound/jk3/player/pickupenergy.wav"]:
+        raise ValueError(f"Incorrect dispenser sample for {stem}")
+    media.add("sound/jk3/player/pickupenergy.wav")
     models = re.findall(r'"model" "(models/jk3/[\w./-]+\.lwo)"', body)
     if len(models) != 1 or ".." in models[0].split("/") or f'"snd_acquire" "sound/{root}"' not in body:
         raise ValueError(f"Invalid dispenser media for {stem}")
@@ -235,9 +239,10 @@ def arena_chunks(game, installed, stem, text):
     graphs, effects = chunk_graphs(root, definition, text)
     meshes = set(re.findall(r'^"model_\w+" "(models/jk3/chunks/\w+/\w+\.lwo)"$', definition, re.M))
     samples = set(re.findall(rf'^"snd_\w+" "(sound/{root}_\w+)"$', definition, re.M))
-    sounds = (game / bank).read_text().splitlines()
-    if len(meshes) != 32 or len(samples) != 17 or any(
-            name not in sounds or name + ".wav" not in sounds for name in samples):
+    sounds = (game / bank).read_text()
+    names = re.findall(rf"^(sound/{root}_\w+)\n\{{", sounds, re.M)
+    waves = set(sound_samples(game / bank))
+    if len(meshes) != 32 or len(names) != 17 or set(names) != samples or len(waves) != 17:
         raise ValueError(f"Incomplete chunk model or sound bank for {stem}")
     keys = {declaration, bank, f"materials/{root}.mtr"}
     materials = set()
@@ -253,7 +258,7 @@ def arena_chunks(game, installed, stem, text):
         keys.add(key)
         if graph in effects:
             keys.add("materials/" + graph.removeprefix("effects/") + ".mtr")
-    keys.update(sample + ".wav" for sample in samples)
+    keys.update(waves)
     for key in list(keys):
         if key.endswith(".mtr"):
             require_file(game / key)
@@ -286,7 +291,10 @@ def arena_actor_media(game, stem, text):
         if (len(meshes) != 1 or f'"def_medpak_instant" "{item}"' not in text
                 or not body.startswith(f"entityDef {item}\n") or f'"snd_acquire" "sound/{medpak}"' not in body):
             raise ValueError(f"Incorrect medpak binding for {stem}")
-        keys.update((declaration, f"sound/{medpak}.sndshd", f"sound/{medpak}.wav"))
+        bank = f"sound/{medpak}.sndshd"
+        if list(sound_samples(game / bank)) != ["sound/jk3/player/pickuphealth.wav"]:
+            raise ValueError(f"Incorrect medpak sample for {stem}")
+        keys.update((declaration, bank))
     if '"def_eweb"' in text:
         declaration = f"def/{name}_eweb.def"
         require_file(game / declaration)
@@ -334,9 +342,11 @@ def arena_actor_media(game, stem, text):
         for skin in re.findall(rf'shader "textures/({root}_{role}_skin_\d+)/material"', (game / mesh).read_text()):
             keys.add(f"materials/{skin}.mtr")
     for key in list(keys):
-        if key.endswith((".sndshd", ".mtr")):
+        if key.endswith(".sndshd"):
+            keys.update(sound_samples(game / key))
+        elif key.endswith(".mtr"):
             require_file(game / key)
-            keys.update(re.findall(rf'(?:sound|textures)/{root}_[\w/-]+\.(?:wav|jpg|tga|png)\b',
+            keys.update(re.findall(rf'textures/{root}_[\w/-]+\.(?:jpg|tga|png)\b',
                                    (game / key).read_text()))
     return keys, meshes
 

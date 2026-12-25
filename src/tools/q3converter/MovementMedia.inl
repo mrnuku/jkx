@@ -1,12 +1,7 @@
 // Register the movement subset independently of individual campaign maps.
-static bool MovementSample( assetSet_t &assets, const idStr &title, const idStr &source, idStr &sounds,
-							const char *prefix = "" ) {
-	idFile_Memory audio;
-	idStr		  leaf = source;
-	leaf.StripPath( );
-	leaf.SetFileExtension( "wav" );
-	const idStr sample = "sound/" + title + "/movement/" + prefix + leaf;
-	if ( !BuildCampaignSound( assets, source, audio ) || !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
+static bool MovementSample( assetSet_t &assets, const idStr &source, idStr &sounds ) {
+	idStr sample;
+	if ( !BindCampaignSound( assets, source, sample ) ) {
 		common->Warning( "jkxQ3Convert: cannot publish %s", source.c_str( ) );
 		return false;
 	}
@@ -41,7 +36,7 @@ static bool MovementEffect( assetSet_t &assets, const idStr &title, const char *
 			}
 			sounds += shader + "\n{\nminDistance 40\nmaxDistance 600\n";
 			while ( lex.ReadToken( &token ) && token != "]" ) {
-				if ( token.Find( "sound/player/" ) != 0 || !MovementSample( assets, title, token, sounds ) ) {
+				if ( token.Find( "sound/player/" ) != 0 || !MovementSample( assets, token, sounds ) ) {
 					return false;
 				}
 				sound = true;
@@ -73,7 +68,7 @@ static bool MovementEffect( assetSet_t &assets, const idStr &title, const char *
 // suffix. Academy's Classic HUD already exports every entry except the saber.
 static bool WeaponFeedback( assetSet_t &assets, const idStr &title, idStr &sounds, idStr &materials ) {
 	sounds += title + "/noammo\n{\nglobal\n";
-	if ( !MovementSample( assets, title, "sound/weapons/noammo.wav", sounds ) ) {
+	if ( !MovementSample( assets, "sound/weapons/noammo.wav", sounds ) ) {
 		return false;
 	}
 	sounds += "}\n";
@@ -195,7 +190,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 			sounds += "looping\n";
 		}
 		const idStr source = gasp ? "sound/chars/kyle/misc/gasp.mp3" : va( "sound/player/%s.wav", cue );
-		if ( !MovementSample( assets, title, source, sounds ) ) {
+		if ( !MovementSample( assets, source, sounds ) ) {
 			return false;
 		}
 		sounds += "}\n";
@@ -213,7 +208,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 		for ( const char *cue : underwater ) {
 			const idStr source = va( "sound/chars/%s/misc/%s.mp3", voice, cue );
 			sounds += title + "/movement/" + prefix + cue + "\n{\nminDistance 40\nmaxDistance 600\n";
-			if ( !MovementSample( assets, title, source, sounds, prefix ) ) {
+			if ( !MovementSample( assets, source, sounds ) ) {
 				return false;
 			}
 			sounds += "}\n";
@@ -230,7 +225,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 			const char *group = academy ? groups[ i ] : outcast[ i ];
 			sounds += title + va( "/steps/%s\n{\nminDistance 40\nmaxDistance 600\n", group );
 			for ( int n = 1; n <= 4; ++n ) {
-				if ( !MovementSample( assets, title, va( "sound/player/footsteps/%s%d.mp3", group, n ), sounds ) ) {
+				if ( !MovementSample( assets, va( "sound/player/footsteps/%s%d.mp3", group, n ), sounds ) ) {
 					return false;
 				}
 			}
@@ -241,7 +236,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 		// CG_EntityEvent distinguishes the impact sample from Kyle's
 		// custom voice. Both source files have the same leaf name.
 		sounds += "jk2/movement/land1\n{\nminDistance 40\nmaxDistance 600\n";
-		if ( !MovementSample( assets, title, "sound/player/land1.wav", sounds ) ) {
+		if ( !MovementSample( assets, "sound/player/land1.wav", sounds ) ) {
 			return false;
 		}
 		sounds += "}\n";
@@ -251,7 +246,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 			leaf.StripPath( );
 			leaf.StripFileExtension( );
 			sounds += va( "jk2/movement/%s\n{\nminDistance 40\nmaxDistance 600\n", leaf.c_str( ) );
-			if ( !MovementSample( assets, title, impact, sounds ) ) {
+			if ( !MovementSample( assets, impact, sounds ) ) {
 				return false;
 			}
 			sounds += "}\n";
@@ -259,7 +254,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 		const char *voices[] = { "land1", "pain100", "jump1" };
 		for ( const char *voice : voices ) {
 			sounds += va( "jk2/movement/kyle_%s\n{\nminDistance 40\nmaxDistance 600\n", voice );
-			if ( !MovementSample( assets, title, va( "sound/chars/kyle/misc/%s.mp3", voice ), sounds, "kyle_" ) ) {
+			if ( !MovementSample( assets, va( "sound/chars/kyle/misc/%s.mp3", voice ), sounds ) ) {
 				return false;
 			}
 			sounds += "}\n";

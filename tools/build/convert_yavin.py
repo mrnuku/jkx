@@ -150,7 +150,7 @@ def native_programs(stem, maps, report, *, script=None):
 
 def runner_media(game, stem):
     """Include all map-local dependencies produced by the native effect exporter."""
-    for directory in ("effects", "sound", "materials", "textures", "models"):
+    for directory in ("effects", "materials", "textures", "models"):
         for path in (game / directory / "jk3").glob(f"{stem}_runner_*"):
             if path.is_file():
                 yield path.relative_to(game).as_posix()
@@ -164,7 +164,7 @@ def installed_wave(key, receipts):
     if target.resolve() != target or not target.is_file():
         raise FileExistsError(target)
     if not receipts:
-        for pattern in ("*-voice.json", "*-published.json", "yavin-duelists.json", "*-cast.json"):
+        for pattern in ("*-voice.json", "*-published.json", "yavin-duelists.json", "*-cast.json", "jk3-movement.json"):
             for path in (ROOT / ".tmp/jkx").glob(pattern):
                 records = json.loads(path.read_text(encoding="utf-8"))
                 for name, digest in records.items():
@@ -176,17 +176,22 @@ def installed_wave(key, receipts):
     return True
 
 
+def sound_samples(path, title="jk3"):
+    """Follow the sample lines emitted by the native sound declaration writer."""
+    for sample in re.findall(r'(?im)^\s*(?:leadin\s+)?"?(sound/[^"\s]+\.wav)"?\s*$', path.read_text()):
+        if not re.fullmatch(rf"sound/{title}/[\w./-]+\.wav", sample) or ".." in sample:
+            raise ValueError(f"Invalid sound binding in {path}: {sample}")
+        yield sample
+
+
 def scene_audio(game, stem):
-    """The native cue, trigger and ambient shaders own sample selection."""
+    """Scene banks include nested runner and chunk declarations alongside flat cues."""
     samples = set()
     receipts = {}
-    for suffix in ("cue_*", "objective_cue_*", "siege_cue_*", "triggers", "ambient_*"):
-        for path in sorted(game.glob(f"sound/jk3_{stem}_{suffix}.sndshd")):
+    for prefix in ("sound/jk3_", "sound/jk3/"):
+        for path in sorted(game.glob(f"{prefix}{stem}_*.sndshd")):
             yield path.relative_to(game).as_posix()
-            for sample in re.findall(r'(?im)^\s*(?:leadin\s+)?"?(sound/jk3/[^"\s]+\.wav)"?\s*$', path.read_text()):
-                if not re.fullmatch(r"sound/jk3/[\w./-]+\.wav", sample) or ".." in sample:
-                    raise ValueError(f"Invalid sound binding in {path}: {sample}")
-                samples.add(sample)
+            samples.update(sound_samples(path))
     for key in sorted(samples):
         if installed_wave(key, receipts):
             if (game / key).exists() and (game / key).read_bytes() != (RUNTIME / "jkx" / key).read_bytes():
@@ -323,6 +328,8 @@ def publish(game):
 
 
 def scene_file(key):
+    if key.endswith(".sndshd") and key.startswith(("sound/jk3_yavin1_", "sound/jk3/yavin1_")):
+        return True
     if re.match(r"^(effects|sound|materials|textures|models)/jk3/yavin1_runner_", key):
         return True
     if key.startswith("models/jk3/compiled/surface_yavin1_"):
@@ -1434,23 +1441,34 @@ def publish_movement(base, run, title, *, refresh=False):
             if (not dest.is_relative_to(installed) or dest.resolve() != dest
                     or sha256(dest.read_bytes()).hexdigest() != digest):
                 raise FileExistsError(dest)
-        if not refresh:
+        if not refresh and not any(key.startswith(f"sound/{title}/movement/") for key in
+                                   sound_samples(installed / f"sound/{title}_movement.sndshd", title)):
             return
 
     keys = export_movement_media(game, run, base, title)
     backups = {}
     try:
+        shared = set()
+        for sample in set(sound_samples(game / f"sound/{title}_movement.sndshd", title)):
+            if sample in keys:
+                continue
+            dest = installed / sample
+            if dest.resolve() != dest or not dest.is_file() or dest.stat().st_size <= 44:
+                raise ValueError(f"Missing movement sample {sample}")
         for key in keys:
             dest = installed / key
             if dest.resolve() != dest:
                 raise FileExistsError(dest)
             if dest.exists():
                 data = dest.read_bytes()
+                if key not in previous and key.endswith(".wav") and data == (game / key).read_bytes():
+                    shared.add(key)
+                    continue
                 if sha256(data).hexdigest() != previous.get(key):
                     raise FileExistsError(dest)
                 backups[dest] = data
         try:
-            promote_scene(game, installed, keys, previous, receipt)
+            promote_scene(game, installed, [key for key in keys if key not in shared], previous, receipt)
         except BaseException:
             for dest, data in backups.items():
                 if not dest.exists():

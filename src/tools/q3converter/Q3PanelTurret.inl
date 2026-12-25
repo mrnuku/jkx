@@ -8,12 +8,11 @@ static bool PanelAudio( assetSet_t &assets, const idStr &root, const char *suffi
 	sounds += shader + "\n{\nminDistance 345.6\nmaxDistance 595.6\n";
 	for ( int i = 0; i < members.Num( ); ++i ) {
 		assetReference_t source;
-		const idStr		 sample = shader + va( "_%d.wav", i );
+		idStr			 sample;
 		if ( !ResolveIcarusSound( assets, members[ i ], source ) ||
-			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+			 !BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &output, &work ) ) {
 			return false;
 		}
-		owned.Append( sample );
 		sounds += sample + "\n";
 	}
 	sounds += "}\n";
