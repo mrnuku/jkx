@@ -1,0 +1,178 @@
+"""Time native JKX scene export from extracted BSPs without publishing or baking maps."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+from statistics import median
+import tempfile
+from time import perf_counter
+
+from convert_kejim_campaign import (GROUPED_GRID_LIGHTING, ROOT, native_run, require_file,
+                                    resolved_root, scene_arguments, selected_game_module, sha256_file)
+
+TITLES = {"kejim_post": "jk2", "yavin1": "jk3", "yavin1b": "jk3"}
+RUNTIME = ROOT / ".install"
+CLIENT = RUNTIME / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
+SCRATCH = ROOT / ".tmp/jkx/test-profiles/converter-export"
+# Staged dependencies checked by the JK2 player and campaign entity exporters.
+# Copy into scratch before timing, without mounting the existing scene.
+KEJIM_INPUTS = """
+def/arsenal_pickups.def def/bacta.def def/base_security.def def/bryar_view.def def/cargo.def
+def/cinematic2_actors.def def/cinematic_actors.def def/default_imperial.def def/e11_effects.def
+def/e11_player.def def/e11_view.def def/floor_stations.def def/gonk_model.def def/interrogator_model.def
+def/jan_armed.def def/jan_booth.def def/jan_crouch.def def/jan_lift.def def/kyle_presentation.def
+def/light_amp_goggles.def def/player_bryar.def def/post_booth.def def/probe_model.def def/rack_items.def
+def/security_cameras.def def/sentry_model.def def/shield_pickups.def def/shuttle_guards.def
+effects/jk2/bryar_altflash.fx effects/jk2/bryar_flash.fx effects/jk2/bryar_impact.fx
+effects/jk2/post_fuel_jet.fx effects/jk2/post_fuel_jet_large.fx effects/jk2/post_fuel_smoke.fx
+effects/jk2/post_generator_trail.fx effects/jk2/post_hall_huge.fx effects/jk2/post_hall_ion.fx
+effects/jk2/post_hall_small.fx effects/jk2/post_hall_steam.fx effects/jk2/post_hall_trail.fx
+effects/jk2/thermal_explosion.fx materials/jk2/core_beam.mtr materials/jk2/player_bryar.mtr
+materials/jk2/target_beam.mtr models/jk2/base_bridge_crate.lwo models/jk2/base_security_officer.md5mesh
+models/jk2/bryar_view.md5mesh models/jk2/bryar_view_fire.md5anim models/jk2/bryar_view_idle.md5anim
+models/jk2/bryar_view_putaway.md5anim models/jk2/bryar_view_raise.md5anim models/jk2/bryar_world.md5mesh
+models/jk2/cargo_battery.lwo models/jk2/cinematic2_imperial.md5mesh models/jk2/cinematic2_kyle.md5mesh
+models/jk2/cinematic_jan.md5mesh models/jk2/cinematic_kyle.md5mesh models/jk2/e11_pickup.lwo
+models/jk2/floor_station_ammo.lwo models/jk2/floor_station_shield.lwo models/jk2/jan.md5mesh
+models/jk2/jan_booth_console.md5anim models/jk2/jan_booth_talk1.md5anim models/jk2/jan_booth_talk4.md5anim
+models/jk2/jan_both_headnod.md5anim models/jk2/jan_crouch_idle.md5anim models/jk2/jan_crouch_walk.md5anim
+models/jk2/jan_crouch_walk_backwards.md5anim models/jk2/jan_idle.md5anim models/jk2/jan_run.md5anim
+models/jk2/jan_walk.md5anim models/jk2/post_generator.lwo models/jk2/post_generator_wreck.lwo
+models/jk2/post_radar_dish.lwo models/jk2/rack_energy.lwo models/jk2/security_camera_base.lwo
+models/jk2/security_camera_head.lwo models/jk2/sentry.md5mesh models/jk2/stormtrooper.md5mesh
+models/jk2/stormtrooper_crouch_idle.md5anim models/jk2/stormtrooper_crouch_walk.md5anim
+models/jk2/stormtrooper_ranged_attack.md5anim sound/floor_stations.sndshd sound/gonk.sndshd
+sound/jk2/bryar_player_alt_fire.wav sound/jk2/bryar_player_charge.wav sound/jk2/bryar_primary.wav
+sound/player_bryar.sndshd sound/security_cameras.sndshd textures/jk2/bryar_blob.tga
+textures/jk2/bryar_front.jpg textures/jk2/bryar_glow.jpg textures/jk2/bryar_icon.tga
+textures/jk2/bryar_side.jpg textures/jk2/core_beam.jpg
+""".split()
+
+
+def scene(stem, bsp, base):
+    if base is None:
+        title = TITLES[stem]
+        return ["+jkxQ3Convert", "--title", title, "--namespace", title, "scene", str(bsp), "0", stem]
+    if TITLES[stem] == "jk2":
+        return scene_arguments(base, "post", bsp, GROUPED_GRID_LIGHTING, link_base=False)
+    return ["+jkxQ3Convert", "--title", "jk3", "--namespace", "jk3", "scene", str(bsp),
+            "0", stem, str(base), "trim-lights", "8", "64", "surface-lights", "group-points", "brush-world"]
+
+
+def measure(log, stem):
+    marks = re.findall(r"^\[(-?\d+)\]JKX_BSP_(BEGIN|END)\b", log, re.M)
+    if [name for _, name in marks] != ["BEGIN", "END"]:
+        raise ValueError(f"Missing or duplicate benchmark markers for {stem}: {marks}")
+    elapsed = int(marks[1][0]) - int(marks[0][0])
+    section = log.split("]JKX_BSP_BEGIN", 1)[1].split("]JKX_BSP_END", 1)[0]
+    if "omits incomplete first walkway" in section:
+        raise ValueError(f"Incomplete {stem} scene, check the staged dependencies")
+    path = f"maps/{TITLES[stem]}/{stem}.map"
+    receipts = re.findall(r"jkxQ3Convert: wrote " + re.escape(path) + r" \((\d+) brushes:", section)
+    if elapsed <= 0 or len(receipts) != 1 or not int(receipts[0]):
+        raise ValueError(f"Invalid export receipt for {stem}")
+    return elapsed, int(receipts[0])
+
+
+def sample(stem, bsp, base, q4, output, label):
+    args = scene(stem, bsp, base)
+    with tempfile.TemporaryDirectory(prefix="bsp-", dir=SCRATCH) as tmp:
+        profile = Path(tmp)
+        cache = profile / "cache"
+        cache.mkdir()
+        if base is not None and TITLES[stem] == "jk2":
+            for name in KEJIM_INPUTS:
+                target = profile / "jkx" / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(RUNTIME / "jkx" / name, target)
+        # Match installer isolation. Mounted developer outputs otherwise make
+        # the converter reject its own destination as already published.
+        config = profile / "jkx/configs/bsp_timer.cfg"
+        config.parent.mkdir(parents=True)
+        config.write_text("set logFile 1\nset com_timestampPrints 2\necho JKX_BSP_BEGIN\n", encoding="ascii")
+        command = ["+set", "jkx_worker", "1", "+exec", "configs/bsp_timer.cfg",
+                   *args, "+echo", "JKX_BSP_END"]
+        start = perf_counter()
+        try:
+            text = native_run(CLIENT, RUNTIME, q4, profile, cache, label, command, 1800, render_api="vulkan")
+        finally:
+            wall = perf_counter() - start
+            for source in (profile / "jkx/logs" / f"{label}.log", profile / f"{label}-process.log"):
+                if source.is_file():
+                    (output / source.name).write_bytes(source.read_bytes())
+        log = (output / f"{label}.log").read_text(encoding="utf8", errors="replace")
+        if re.search(r"extra commands were ignored|(?:FATAL )?ERROR:", text, re.I):
+            raise RuntimeError(f"Check conversion diagnostics in {output}")
+        warnings = re.findall(r"WARNING: .*?jkxQ3Convert: (.*)", log, re.I)
+        if warnings:
+            print(f"{label} conversion warnings: {len(warnings)} (see {label}.log)", flush=True)
+        elapsed, brushes = measure(log, stem)
+        files = {}
+        extensions = ("map", "entities.json", "script") if base else ("map", "entities.json")
+        for ext in extensions:
+            path = profile / "jkx/maps" / TITLES[stem] / f"{stem}.{ext}"
+            require_file(path)
+            files[ext] = dict(bytes=path.stat().st_size, sha256=sha256_file(path))
+        return dict(label=label, scene_ms=elapsed, wall_ms=round(wall * 1000), brushes=brushes,
+                    module=sha256_file(selected_game_module(text, RUNTIME)), outputs=files, warnings=warnings)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--outcast", type=Path, help="Outcast GameData/base")
+    parser.add_argument("--academy", type=Path, help="Academy GameData/base")
+    parser.add_argument("--bsp-dir", type=Path, default=ROOT / ".tmp/jkx")
+    parser.add_argument("--bsp-only", action="store_true", help="Export the BSP without retail scene dependencies")
+    parser.add_argument("--map", choices=TITLES, action="append", dest="maps")
+    parser.add_argument("--runs", type=int, default=3)
+    args = parser.parse_args()
+    bases = {"jk2": args.outcast, "jk3": args.academy}
+    maps = args.maps or [stem for stem in TITLES if args.bsp_only or bases[TITLES[stem]]]
+    if not maps or args.runs < 1 or len(set(maps)) != len(maps):
+        parser.error("Select a title, distinct maps and a positive run count")
+    q4 = args.q4.resolve(strict=True)
+    resolved_root(SCRATCH)
+    report = dict(client=sha256_file(CLIENT), maps={}, archives={},
+                  mode="bsp-only" if args.bsp_only else "campaign-scene")
+    for stem in maps:
+        title = TITLES[stem]
+        if not args.bsp_only and not bases[title]:
+            parser.error(f"Missing retail base for {stem}")
+        base = None if args.bsp_only else bases[title].resolve(strict=True)
+        if base and title not in report["archives"]:
+            report["archives"][title] = {p.name: sha256_file(p) for p in sorted(base.glob("*.pk3"))}
+            if not report["archives"][title]:
+                parser.error(f"No PK3 archives found in {base}")
+        if base and title == "jk2":
+            report["kejim_inputs"] = {name: sha256_file(RUNTIME / "jkx" / name) for name in KEJIM_INPUTS}
+        bsp = (args.bsp_dir / f"{stem}.bsp").resolve(strict=True)
+        require_file(bsp)
+        report["maps"][stem] = dict(source=sha256_file(bsp), bytes=bsp.stat().st_size,
+                                     command=scene(stem, bsp, base), samples=[])
+    output = ROOT / ".tmp/jkx/bsp-benchmark" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    output.mkdir(parents=True)
+    print(output, flush=True)
+    for n in range(args.runs):
+        for stem in maps:
+            row = report["maps"][stem]
+            base = None if args.bsp_only else bases[TITLES[stem]].resolve()
+            result = sample(stem, (args.bsp_dir / f"{stem}.bsp").resolve(), base,
+                            q4, output, f"{stem}-{n+1}")
+            samples = row["samples"]
+            samples.append(result)
+            row["median_ms"] = median(s["scene_ms"] for s in samples)
+            row["median_wall_ms"] = median(s["wall_ms"] for s in samples)
+            row["stable"] = (all(result[k] == samples[0][k] for k in ("module", "outputs", "brushes"))
+                             if len(samples) > 1 else None)
+            (output / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
+            print(result["label"], result["scene_ms"], "ms, median", row["median_ms"], flush=True)
+            if row["stable"] is False:
+                raise RuntimeError(f"{stem} output or game module changed between samples")
+
+
+if __name__ == "__main__":
+    main()
