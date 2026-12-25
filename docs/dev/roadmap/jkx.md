@@ -1261,6 +1261,13 @@ passed combined install and offline restart. The 17 packs total
 one material file entered. All 64 Classic declarations kept their
 stage settings and identical source images. Other member CRCs match.
 
+The loose icon refresh now invokes the native HUD exporter. It staged
+52 files, reused 16 installed images and published zero HUD changes on
+repeat. All 67 loose images, both targeting declarations and their six
+samples match the packs. Retain unowned legacy files in developer
+installs. Classic checks passed for both layouts, 769 localized keys
+in 15 languages and 88 Academy rectangles including the AT-ST.
+
 Audit the remaining 362 image copies with matching retail bytes
 (266 Outcast, 96 Academy). Change the consuming code or material
 to use the winning retail path. Do not add path aliases to recipes.

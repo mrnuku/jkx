@@ -29,8 +29,11 @@ def check_languages(game):
     for icon in ("mp_spec_symbol", "mp_autoteam_symbol"):
         if not (game / f"textures/jk3/hud/{icon}.tga").is_file():
             raise ValueError(f"Missing Siege control {icon}")
-    for icon in ("bacta", "zoom", "sentrygun"):
-        if not (game / f"textures/jk2/classic/i_icon_{icon}.tga").is_file():
+    icons = (game / "materials/jk2/classic_icons.mtr").read_text(encoding="ascii")
+    for slot, icon in enumerate(("bacta", "zoom", "sentrygun")):
+        stage = re.search(rf"^jk2/classic/holdable{slot}\s+[^}}]*?map (\S+)", icons, re.M)
+        if (not stage or stage[1] not in {f"textures/{title}/gfx/hud/i_icon_{icon}.tga" for title in ("jk2", "jkx")}
+                or not (game / stage[1]).is_file()):
             raise ValueError(f"Missing Outcast holdable {icon}")
     languages = sorted(p.name.removesuffix("_jkx.lang") for p in (content / "strings").glob("*_jkx.lang"))
     if len(languages) != 15:
@@ -388,8 +391,12 @@ def check_media(game):
     check_moves(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
     rects = re.findall(r'^"(?!color_)(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
-    # Original dials, three selectors, tauntaun, vehicle and Siege timer.
-    if len(rects) != 26 + 3 + 6 + 47 + 3 or dict(rects).get("righthud") != "640 368 -112 112":
+    # Original dials, selectors, tauntaun, AT-ST, swoop and Siege timer.
+    walker = {k: v for k, v in rects if k.startswith("atsthud_")}
+    if walker != {"atsthud_background": "5 378 100 100", "atsthud_outer_frame": "5 378 100 100",
+                  "atsthud_left_pic": "10 388 90 80"}:
+        raise ValueError("Check Academy AT-ST frame coordinates")
+    if len(rects) != 26 + 3 + 6 + 3 + 47 + 3 or dict(rects).get("righthud") != "640 368 -112 112":
         raise ValueError("Check signed Academy frame and gauge coordinates")
     keys = re.findall(r'"(#str_\d+)"', source)
     if len(keys) != 112 or len(set(keys)) != len(keys):
@@ -480,8 +487,12 @@ def check_media(game):
         if not required.issubset(names) or len(names) != len(set(names)) or re.search(r"^map\s*$", targets, re.M):
             raise ValueError(f"Check {title} targeting shaders")
         sounds = (game / f"sound/{title}_targeting.sndshd").read_text()
-        cues = re.findall(rf"^sound/{title}/\w+/\w+\.wav$", sounds, re.M)
-        if len(set(cues)) != (4 if title == "jk3" else 2):
+        cues = re.findall(rf"^sound/{title}/\S+\.wav$", sounds, re.M)
+        folders = ["weapons/rocket"]
+        if title == "jk3":
+            folders.append("vehicles/weapons/common")
+        if sorted(cues) != sorted(f"sound/{title}/{folder}/{cue}.wav" for folder in folders
+                                 for cue in ("tick", "lock")):
             raise ValueError(f"Check {title} lock cues")
         for path in [*cues, *re.findall(r"^map (\S+)$", targets, re.M)]:
             if not (game / path).is_file():
