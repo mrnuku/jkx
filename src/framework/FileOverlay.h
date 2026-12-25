@@ -24,6 +24,10 @@ public:
 	idFileOverlayScope( const idFileOverlayScope & )			= delete;
 	idFileOverlayScope &operator=( const idFileOverlayScope & ) = delete;
 
+	// Query only the active overlay. A handled NULL hides other copies.
+	// The caller closes any returned handle before leaving the scope.
+	static bool ReadGenerated( const char *path, idFile *&file );
+
 private:
 	idFileOverlay *const previous;
 };

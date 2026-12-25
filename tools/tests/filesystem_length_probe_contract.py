@@ -368,11 +368,17 @@ static void OverlayProbes() {
 	const char *path = "textures/base/wall.tga";
 	ProbeOverlay overlay;
 	assert( !FS_OverlayRoot( "fs_savepath" ) );
+	idFile *generated = nullptr;
+	assert( !idFileOverlayScope::ReadGenerated( path, generated ) && !generated );
 	{
 		idFileOverlayScope scope( overlay );
 		assert( FS_OverlayRoot( "fs_savepath" ) && FS_OverlayRoot( "fs_devpath" ) );
 		assert( !FS_OverlayRoot( "fs_cachepath" ) && !FS_OverlayRoot( "fs_basepath" ) );
-		std::thread outside( [] { assert( !FS_OverlayRoot( "fs_savepath" ) ); } );
+		std::thread outside( [path] {
+			idFile *other = nullptr;
+			assert( !FS_OverlayRoot( "fs_savepath" ) );
+			assert( !idFileOverlayScope::ReadGenerated( path, other ) && !other );
+		} );
 		outside.join();
 		ID_TIME_T stamp = 0;
 		assert( f.fs.ReadFile( path, nullptr, &stamp ) == 11 && stamp == 1234 );
@@ -387,6 +393,7 @@ static void OverlayProbes() {
 			ProbeOverlay hide;
 			hide.length = -1;
 			idFileOverlayScope inner( hide );
+			assert( idFileOverlayScope::ReadGenerated( path, generated ) && !generated );
 			assert( f.fs.ReadFile( path, nullptr, nullptr ) == -1 );
 			assert( f.fs.ReadFile( path, &data, nullptr ) == -1 && !data && !f.pak.referenced );
 		}
@@ -408,6 +415,10 @@ static void OverlayProbes() {
 		assert( !f.fs.OpenFileReadSearch( path, FSFLAG_SEARCH_PAKS, nullptr, false, nullptr, &probe ) );
 		assert( probe.found && probe.length == 70000 && overlay.count == 7 );
 		f.fs.looseFiles.push_back( "local.txt" );
+		assert( idFileOverlayScope::ReadGenerated( path, generated ) && generated && generated->Length() == 11 );
+		f.fs.CloseFile( generated );
+		generated = nullptr;
+		assert( !idFileOverlayScope::ReadGenerated( "local.txt", generated ) && !generated );
 		assert( f.fs.ReadFile( "local.txt", nullptr, nullptr ) == 99 );
 	}
 	assert( f.fs.ReadFile( path, nullptr, nullptr ) == 70000 && idFile::live == 0 );
@@ -657,6 +668,7 @@ def main() -> None:
     helpers = "\n".join(function_body(source, signature) for signature in (
         "idFileOverlayScope::idFileOverlayScope(",
         "idFileOverlayScope::~idFileOverlayScope(",
+        "bool idFileOverlayScope::ReadGenerated(",
         "static bool FS_OverlayRoot(",
         "static void FS_AppendLooseDirectoryKey(",
         "static bool FS_IsGeneratedImageCachePath(",

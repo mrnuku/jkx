@@ -688,6 +688,11 @@ archive hashes also matched the independent first run. See
 `.tmp/jkx/bsp-benchmark/20261225T162854.616696Z/results.json` and
 `.tmp/jkx/bsp-benchmark/20261225T162723.093254Z/results.json`.
 
+Generated-file readers can now consult the active output scope before
+opening an explicit scratch file. The filesystem probe fixture checks
+thread isolation, nested scope restoration and handled missing files.
+The Release client and dedicated builds passed.
+
 Q6 remains open for publishing the remaining base declarations and gameplay
 dependencies, linking campaign products and measuring the integrated
 installer. The command comparisons above do not establish a playable
