@@ -332,6 +332,13 @@ Both inventory summaries matched Q1, including 107 overridden entries in
 Outcast and 28 in Academy. Academy CTF1, CTF2, CTF4 and CTF5 all resolve
 to assets3. This verifies source selection only. Playable map gates follow in Q3.
 
+Developer [archive selection](../../../tools/build/jkx_sources.py) mirrors
+the native layer order for unchanged input extraction. Setup recipes include
+the title's archive order in their digest. Both Academy score jobs select JK3
+explicitly. Three developer selection fixtures and ten release map checks
+passed. The legacy Windows Outcast installer passed a synthetic mixed-case
+patch and mod precedence check. Interactive installation remains untested.
+
 #### PK3 inventory and playable map whitelist
 
 Enumerate the winning member at each normalized path across the selected

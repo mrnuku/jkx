@@ -12,6 +12,7 @@ from pathlib import Path
 
 from convert_kejim_campaign import (bake_scene_grid, collect_campaign_batch, export_movement_media,
                                     native_run, require_file)
+from jkx_sources import retail_archives
 from shared_images import dependencies as shared_images
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,7 +24,7 @@ CONVERT = ["+jkxQ3Convert", "--title", "jk3", "--namespace", "jk3"]
 
 def source_members(base):
     members = {}
-    for pk in sorted(base.glob("assets*.pk3")):
+    for pk in retail_archives(base, "jk3"):
         with zipfile.ZipFile(pk) as archive:
             seen = set()
             for name in archive.namelist():
@@ -1455,7 +1456,7 @@ def publish_score(base, run):
     for root in (game, installed):
         if any((root / key).exists() for key in keys) or any((root / directory).rglob("*.wav")):
             raise FileExistsError(f"Unowned Yavin score files under {root}")
-    run("yavin-score", ["+jkxQ3Convert", "jk3-score", str(base)])
+    run("yavin-score", ["+jkxQ3Convert", "--title", "jk3", "jk3-score", str(base)])
     keys.extend(sorted(path.relative_to(game).as_posix() for path in (game / directory).rglob("*.wav")))
     if len(keys) != 11:
         raise ValueError("Expected two loops, six transitions and the death cue")

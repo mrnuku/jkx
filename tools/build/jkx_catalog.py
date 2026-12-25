@@ -6,6 +6,7 @@ from pathlib import Path
 
 import package_jkx_windows
 from convert_kejim_campaign import arena_text_outputs
+from jkx_sources import retail_names
 
 # Pit and both Yavin recipes now emit team, rank and ordered NPC equipment
 # from the retail profiles even when their command lines are unchanged.
@@ -56,8 +57,10 @@ class Recipe:
         for output in self.required:
             self.emit("require", output)
         body = "".join(f"    {line}\n" for line in self.lines)
+        # The same commands once consumed every PK3 in the input directory.
+        sources = " ".join(retail_names(self.name.partition("/")[0]))
         digest = hashlib.sha256(
-            f"{VERSION}\n{self.name}\n{body}".encode("ascii")
+            f"{VERSION}\n{self.name}\n{sources}\n{body}".encode("ascii")
         ).hexdigest()
         return f'map "{self.name}" "{digest}" {{\n{body}}}\n'
 
@@ -273,7 +276,7 @@ def academy(stem):
         "def/jk3_arsenal_data.def",
         "models/vegetation.wind",
     )
-    recipe.convert("jk3-score", RETAIL)
+    recipe.convert("--title", "jk3", "jk3-score", RETAIL)
     recipe.require("def/yavin_score.def", "sound/yavin_score.sndshd")
     recipe.campaign("sabers")
     recipe.emit("jobs", "jobs/sabers.txt")

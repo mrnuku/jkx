@@ -10,6 +10,7 @@ import re
 import subprocess
 from zipfile import ZipFile
 
+from jkx_sources import retail_archives
 from convert_kejim_campaign import (
     MAX_BSP, PROC_AREA_COUNT, ROOT, SCENE_RECEIPT, native_run, require_file,
     resolved_root, sha256_file, verify_empty_slots,
@@ -25,9 +26,7 @@ COMPILED_ONE_AREA = re.compile(r"(?m)^\s*1 areas[ \t]*$")
 
 
 def inventory(retail: Path) -> dict[str, dict]:
-    archives = sorted(retail.glob("*.pk3"), key=lambda path: path.name.casefold())
-    if not 1 <= len(archives) <= 32 or len({p.name.casefold() for p in archives}) != len(archives):
-        raise ValueError("Expected 1–32 distinct retail PK3s")
+    archives = retail_archives(retail, "jk2")
     maps = {}
     for path in archives:
         require_file(path)

@@ -1,9 +1,12 @@
 """Refresh the three JK2MP holdable images in the existing Classic texture output."""
 import argparse
+import sys
 from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from jkx_sources import retail_archives
 
 
 def main():
@@ -15,11 +18,15 @@ def main():
         parser.error(f"Missing Classic conversion at {output}")
     names = {f"gfx/hud/i_icon_{name}.tga" for name in ("bacta", "zoom", "sentrygun")}
     images = {}
-    for archive in sorted(args.base.glob("assets*.pk3")):
+    for archive in retail_archives(args.base, "jk2"):
         with zipfile.ZipFile(archive) as source:
+            seen = set()
             for info in source.infolist():
-                key = info.filename.lower()
+                key = info.filename.casefold()
                 if key in names:
+                    if key in seen:
+                        raise ValueError(f"Ambiguous {key} in {archive}")
+                    seen.add(key)
                     images[key] = source.read(info)
     if names - images.keys():
         parser.error(f"Missing images {sorted(names - images.keys())}")

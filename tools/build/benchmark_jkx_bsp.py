@@ -10,6 +10,7 @@ from statistics import median
 import tempfile
 from time import perf_counter
 
+from jkx_sources import retail_archives
 from convert_kejim_campaign import (GROUPED_GRID_LIGHTING, ROOT, native_run, require_file,
                                     resolved_root, scene_arguments, selected_game_module, sha256_file)
 
@@ -192,9 +193,7 @@ def main():
             parser.error(f"Missing retail base for {stem}")
         base = None if args.bsp_only else bases[title].resolve(strict=True)
         if base and title not in report["archives"]:
-            report["archives"][title] = {p.name: sha256_file(p) for p in sorted(base.glob("*.pk3"))}
-            if not report["archives"][title]:
-                parser.error(f"No PK3 archives found in {base}")
+            report["archives"][title] = {p.name: sha256_file(p) for p in retail_archives(base, title)}
         if base and title == "jk2":
             report["kejim_inputs"] = {name: sha256_file(RUNTIME / "jkx" / name) for name in KEJIM_INPUTS}
         bsp = (args.bsp_dir / f"{stem}.bsp").resolve(strict=True)
