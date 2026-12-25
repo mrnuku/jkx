@@ -978,6 +978,21 @@ dmap and reused the fitted Outcast-only scene twice (2.687 / 2.718 s).
 The SP preflight checks the fixture report and both material files in
 addition to the catalog outputs. Q8 handles automatic repair.
 
+#### Q7 damaged inputs
+
+Use the retained Outcast-only profile with `--prepare jk2/pit --negative`.
+The Vulkan parent rejected a changed scene digest before compilation.
+Replacing the PROC hash forced a fresh compile (6.094 s), as did replacing
+the CM row with a second valid PROC row while preserving the record count
+(6.219 s). Each repair produced a new receipt and one valid hash per
+required file. The fixture restored its original checksum list and cache
+generation and confirmed unchanged hashes and timestamps. It never writes
+the PK4s. Q9 separately checks payload corruption with an unchanged ZIP
+directory.
+
+Q7 remains open for fresh loose comparisons, script and declaration
+resolution in gameplay and matching release lighting.
+
 #### Automatic installer verification
 
 Maintain two small local records outside the generated archives.
