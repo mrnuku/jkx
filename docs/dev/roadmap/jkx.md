@@ -1168,6 +1168,24 @@ selects all three rack weapon GLMs from each title's winning PK3
 members before scene export. The E-11 pickup and rack share the
 retail-relative LWO. Keep the equipped animated meshes independent.
 
+The combined parent fixture bound 19 Outcast and 20 Academy items.
+Installation took 339.641 seconds and offline reuse 3.484 seconds
+with 17 packs totaling 7,874,741,139 bytes. The six old pickup files
+disappeared. Of the retained paths only the two E-11 declarations
+changed CRC or size. See local
+`.tmp/jkx/retail-pack/20261225T221224.437755Z`.
+
+The standalone Outcast check initially lost the hall explosion bank.
+The 26,041-byte rocket hit MP3 decodes to 285,740 bytes, which
+exceeds the 256 KiB source cap. Compare decoded data within the
+existing file's length while retaining the input cap and exact byte
+check. Independent Pit passed in 33.054 seconds and the four-pack
+Outcast campaign in 80.738 seconds. The E-11 mesh, both declarations,
+rocket WAV and both sound banks match the installed hashes. Against
+the separate interactive loose files, 67 paths matched and 34 differed.
+Do not overwrite those files. See local
+`.tmp/jkx/setup-recipes/20261225T222018.624969Z`.
+
 Audit remaining material derivatives against installed media. Require
 the native consumer to bind the actual retail image where the stage
 uses its bytes unchanged. Preserve custom stage semantics and
