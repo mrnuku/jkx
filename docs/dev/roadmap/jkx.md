@@ -1093,10 +1093,11 @@ Patch subdivision supplies only position, UV and normal. Copy those
 fields into cleared triangles and use the native uncolored PROC alpha
 before vertex sharing. Leave brush blend planes and inlined vertex
 colors alone. The dmap handler and compiled cache are now version 2.
-Repeat the five-map comparison with the rebuilt compiler.
-
-Q7 remains open for fresh loose comparisons, script and declaration
-resolution in gameplay and matching release lighting.
+The rebuilt client `4e93f7cb311a` repeated the comparison in
+`.tmp/jkx/scene-compile/20261225T190610.085427Z/summary.json`.
+Pit, Pit2, Kejim Post, Yavin1 and Yavin1b matched on geometry CRC
+and all 15 PROC, CM and AAS32 file hashes between loose and packed inputs.
+Q7 still needs matching release lighting and rejection of mismatched grids.
 
 #### Automatic installer verification
 
