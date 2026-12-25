@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
+from jkx_actor_session import actor_session
 
 UNIT = """
 void npcUsed(entity actor) {
@@ -64,7 +65,7 @@ def run(q4):
             (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", name,
-                             ["+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
+                             actor_session(cfg), 180, visible=False, render_api="vulkan")
         finally:
             cfg.unlink()
     finally:
