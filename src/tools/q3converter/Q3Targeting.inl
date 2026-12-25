@@ -14,7 +14,7 @@ static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &s
 	}
 #endif
 	if ( !SharedSource( source, bytes, "image", path ) ) {
-		path = outputNamespace.Assets( "textures" ) + folder + leaf;
+		path = outputNamespace.Assets( "textures" ) + ( folder ? folder + leaf : ref.name );
 	}
 	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
 	if ( static_cast<idFile *>( prior ) != NULL ) {

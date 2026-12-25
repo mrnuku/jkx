@@ -16614,8 +16614,6 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 		"gfx/hud/armor_tic.tga",
 		"gfx/hud/health.tga",
 		"gfx/hud/health_tic.tga",
-		"gfx/hud/message_off.tga",
-		"gfx/hud/message_on.tga",
 
 		"gfx/hud/static5.jpg",
 		"gfx/hud/static8.jpg",
@@ -16651,17 +16649,6 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 		"gfx/hud/ammo_tick7-l.tga",
 		"gfx/hud/ammo_tick7-r.tga",
 		"gfx/hud/force_tick7.tga",
-		"gfx/2d/numbers/t_zero.tga",
-		"gfx/2d/numbers/t_one.tga",
-		"gfx/2d/numbers/t_two.tga",
-		"gfx/2d/numbers/t_three.tga",
-		"gfx/2d/numbers/t_four.tga",
-		"gfx/2d/numbers/t_five.tga",
-		"gfx/2d/numbers/t_six.tga",
-		"gfx/2d/numbers/t_seven.tga",
-		"gfx/2d/numbers/t_eight.tga",
-		"gfx/2d/numbers/t_nine.tga",
-		"gfx/2d/battery.tga",
 		"gfx/hud/f_icon_heal.tga",
 		"gfx/hud/f_icon_speed.tga",
 		"gfx/hud/f_icon_push.tga",
@@ -16669,25 +16656,46 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 		"gfx/hud/f_icon_telepathy.tga",
 		"gfx/hud/f_icon_grip.tga",
 		"gfx/hud/f_icon_l1.tga",
-		"gfx/hud/i_icon_bacta.tga",
-		"gfx/hud/i_icon_zoom.tga",
-		"gfx/hud/i_icon_sentrygun.tga",
 	};
+	idStrList owned;
 	for ( const char *source : sources ) {
-		idStr output = "textures/jk2/classic/";
-		idStr leaf;
-		idStr( source ).ExtractFileName( leaf );
-		leaf.Replace( "-", "_" );
-		output += leaf;
-		if ( fileSystem->ReadFile( output, NULL ) > 0 ) {
-			continue;
+		idStr path;
+		if ( !ExportHudImage( assets, owned, source, path, NULL ) || path != idStr( "textures/jk2/" ) + source ) {
+			common->Error( "jkxQ3Convert: failed to bind classic HUD image %s", source );
 		}
-		assetReference_t reference;
-		idList<byte>	 bytes;
-		if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 4u * 1024u * 1024u ) ||
-			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Error( "jkxQ3Convert: failed to export classic HUD image %s", source );
+	}
+
+	// The two titles share these images only for matching retail content.
+	// Keep the material names stable when a PK3 overrides one of them.
+	struct classicIcon_t {
+		const char *material;
+		const char *source;
+		bool		clamp;
+	};
+
+	static const classicIcon_t icons[] = {
+		{ "message_off", "gfx/hud/message_off.tga", true }, { "message_on", "gfx/hud/message_on.tga", true },
+		{ "digit0", "gfx/2d/numbers/t_zero.tga", true },	{ "digit1", "gfx/2d/numbers/t_one.tga", true },
+		{ "digit2", "gfx/2d/numbers/t_two.tga", true },		{ "digit3", "gfx/2d/numbers/t_three.tga", true },
+		{ "digit4", "gfx/2d/numbers/t_four.tga", true },	{ "digit5", "gfx/2d/numbers/t_five.tga", true },
+		{ "digit6", "gfx/2d/numbers/t_six.tga", true },		{ "digit7", "gfx/2d/numbers/t_seven.tga", true },
+		{ "digit8", "gfx/2d/numbers/t_eight.tga", true },	{ "digit9", "gfx/2d/numbers/t_nine.tga", true },
+		{ "battery", "gfx/2d/battery.tga", true },			{ "holdable0", "gfx/hud/i_icon_bacta.tga", false },
+		{ "holdable1", "gfx/hud/i_icon_zoom.tga", false },	{ "holdable2", "gfx/hud/i_icon_sentrygun.tga", false },
+	};
+
+	idStr materials;
+	for ( const classicIcon_t &icon : icons ) {
+		idStr path;
+		if ( !ExportHudImage( assets, owned, icon.source, path, NULL ) ) {
+			common->Error( "jkxQ3Convert: failed to export classic HUD image %s", icon.source );
 		}
+		materials += idStr( "jk2/classic/" ) + icon.material + "\n{\n";
+		materials += icon.clamp ? "{\nblend blend\nclamp\n" : "noShadows\n{\nblend blend\n";
+		materials += "map " + path + "\ncolored\n}\n}\n";
+	}
+	if ( !PublishGeneratedFile( "materials/jk2/classic_icons.mtr", materials.c_str( ), materials.Length( ) ) ) {
+		common->Error( "jkxQ3Convert: failed to export classic HUD materials" );
 	}
 	if ( !ExportCredits( assets ) || !ExportPortraits( assets ) || !ExportItemArt( assets ) ||
 		 !ExportResults( assets ) || !ExportTargeting( assets ) ||

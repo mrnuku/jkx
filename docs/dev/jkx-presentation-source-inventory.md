@@ -7876,3 +7876,20 @@ output namespace move. No new gameplay outcome is credited.
 The combined Q6 pack run `20261225T231133.506903Z` verified identical
 bytes for 19 JK2MP and 23 JK3MP previews and restarted offline. Retained
 UI checks passed. Live mounted rendering remains a Q9 check.
+
+## Q6 Outcast Classic materials
+
+Both Outcast modes still enter ExportClassicHud through the H14 menu
+export introduced in `04f3efec8`. The two menu-data mappings and their
+view-border and loading dependencies were checked with clangd 23.1.7.
+The border runs first in both modes. Menu parsing, Academy loading,
+held-item selection and meter values retain their prior owners.
+
+The Classic material names, blending, clamp settings, scanline math,
+shadow flags and vertex colors match `1c27d4d36` across 64 declarations.
+The fixed stages use 51 retail-relative image paths, including the
+original directional tick suffixes. The native exporter binds another
+16 images through the verified shared manifest or the title-local
+winner if its bytes differ. Packed retail comparison verified all 67
+image payloads. This is source and asset evidence only. In-game
+presentation remains a mounted Q9 check.

@@ -1254,8 +1254,15 @@ images. Both receipts verified (135 and 249 files), with no retired
 preview entries. The closure fixture checks that a modified preview
 stops publication before the original is removed.
 
-Audit the remaining 429 image copies with matching retail bytes
-(333 Outcast, 96 Academy). Change the consuming code or material
+Outcast Classic now binds 51 fixed stages directly and resolves the
+16 shared candidates in native code. Run `20261225T232531.996419Z`
+passed combined install and offline restart. The 17 packs total
+7,638,752,011 bytes. Against the preview pass, 67 copies left and
+one material file entered. All 64 Classic declarations kept their
+stage settings and identical source images. Other member CRCs match.
+
+Audit the remaining 362 image copies with matching retail bytes
+(266 Outcast, 96 Academy). Change the consuming code or material
 to use the winning retail path. Do not add path aliases to recipes.
 Start with the Outcast datapad in `content/jkx/materials/classic_hud.mtr`.
 Keep genuine derivatives, custom namespaces and standalone

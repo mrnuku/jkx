@@ -753,6 +753,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
                     require_file(game / sample)
             if name == "jk2-classic-hud":
                 require_file(game / "materials/jk2/view_border.mtr")
+                require_file(game / "materials/jk2/classic_icons.mtr")
                 require_file(game / "def/jk2_credits.def")
                 require_file(game / "materials/jk2/items.mtr")
                 require_file(game / "strings/english_jk2_results.lang")
