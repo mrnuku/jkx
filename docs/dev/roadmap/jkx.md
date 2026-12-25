@@ -977,6 +977,18 @@ matched their respective build or archive outputs. The three Windows
 staging checks, 22 packaging checks and six catalog checks passed.
 Live flight, impact and save restoration remain in the gameplay batch.
 
+The PK3 plan now selects ordinary `models/items/*.md3` winners before
+campaign export. The combined setup run under
+`.tmp/jkx/retail-pack/20261225T195434.525103Z/` bound 16 Outcast
+and 17 Academy meshes before either title's scene jobs. The DEMP2 sphere
+retains its dedicated shell binding. Each title's volume 1 owns the
+identity-pose models and their native surface declarations. Racks,
+standalone inventory, player equipment and scene admission now use
+`models/<title>/items/<retail stem>.lwo` directly. Preserve the existing
+gameplay entity names. Keep specialized poses and animations separate.
+Require volume 1 for installed scene compilation and retain it during
+media-only updates. Check all item TAGS against the owning materials.
+
 Remove the remaining flat sound exports in the Outcast campaign and
 packaging helpers by changing the owning consumers to retail paths.
 Static item meshes and their material dependencies still require a

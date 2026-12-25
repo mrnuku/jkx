@@ -138,7 +138,7 @@ def stage_force_crystal(root, retail, q4):
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+jkxQ3Convert", "jk2-force-crystal", str(retail.resolve(strict=True))], 120)
     files = set((source / manifest).read_text().splitlines())
-    if not {"models/jk2/forcegem.lwo", "textures/jk2/forcegem_icon2.tga", "sound/jk2/enlightenment.wav"} <= files:
+    if not {"models/jk2/items/forcegem.lwo", "textures/jk2/forcegem_icon2.tga", "sound/jk2/enlightenment.wav"} <= files:
         raise ValueError("Incomplete Force crystal asset manifest")
     entries = []
     for path in sorted(files | {manifest.as_posix()}):

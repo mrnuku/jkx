@@ -46,6 +46,39 @@ def check_install_paths(owners, titles):
                     raise ValueError(f"Expected {path} in {pack}, found {owners.get(path)}")
 
 
+def check_item_owners(files, owners, title):
+    """Every ordinary retail item belongs to the title, even without a placement."""
+    expected = set("a_pwr_converter a_shield_converter battery binoculars datapad energy_cell forcegem key "
+                   "medpac metallic_bolts power_cell psd psd_sm remote rockets".split())
+    expected.update({"bacta"} if title == "jk2" else {"big_bacta", "power_converter"})
+    pack = f"assets_{title}1.pk4"
+    prefix = f"models/{title}/items/"
+    actual = {Path(key).stem for key, owner in owners.items()
+              if owner == pack and key.startswith(prefix) and key.endswith(".lwo")}
+    if expected != actual:
+        raise ValueError(f"{pack} item coverage differs by {sorted(expected ^ actual)}")
+    with ZipFile(files[pack]) as archive:
+        for stem in sorted(expected):
+            key = prefix + stem + ".lwo"
+            mesh = archive.read(key)
+            if mesh[:4] != b"FORM" or mesh[8:16] != b"LWO2TAGS":
+                raise ValueError(f"Missing native model tags in {key}")
+            tags = mesh[20:20 + int.from_bytes(mesh[16:20], "big")]
+            if not tags:
+                raise ValueError(f"Empty material list in {key}")
+            # LWO2 strings include a NUL and padding to the next even byte.
+            while tags:
+                end = tags.index(0)
+                tag = tags[:end].decode("ascii")
+                tags = tags[(end + 2) & ~1:]
+                match = re.fullmatch(rf"textures/{title}/(md3_[0-9a-f]{{8}}_md3_\d+)/material", tag)
+                if not match:
+                    raise ValueError(f"Unexpected material {tag} in {key}")
+                material = f"materials/{title}/{match[1]}.mtr"
+                if owners.get(material) != pack or tag.encode() not in archive.read(material):
+                    raise ValueError(f"Missing model material {material} in {pack}")
+
+
 def check_audio_owners(files, owners, title):
     """Keep shader names independent of physical, title-qualified sample paths."""
     banks = {"kejim_score": 17} if title == "jk2" else {
@@ -91,7 +124,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         return dict(sha256={UNRELATED: sha256_file(files[UNRELATED])}, packs={})
     if files.keys() != set(packs) | {UNRELATED, "installation.cfg", "installation.sha256"}:
         raise ValueError(f"Unexpected installation contents: {sorted(files)}")
-    indices = (0, 2, 3) if install else (0, 2)
+    indices = (0, 1, 2, 3) if install else (0, 2)
     shared = {SHARED, SHARED_CAMPAIGN} if install else {SHARED}
     if not shared <= files.keys() or any(f"assets_{title}{index}.pk4" not in packs
                                          for title in titles for index in indices):
@@ -132,6 +165,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         check_install_paths(owners, titles)
         for title in titles:
             check_audio_owners(files, owners, title)
+            check_item_owners(files, owners, title)
         if "jk3" in titles:
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"

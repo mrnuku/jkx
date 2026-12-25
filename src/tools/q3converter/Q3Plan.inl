@@ -119,7 +119,7 @@ class sourcePlan_t {
 		return true;
 	}
 
-	bool Discover( bool mediaOnly ) {
+	bool Discover( bool mediaOnly, idStrList *items = NULL ) {
 		const bspSettings_t &limits = ConversionContext( ).limits;
 		int					 rejected = 0;
 		for ( int i = 0; i < assets.Count( ); ++i ) {
@@ -143,6 +143,9 @@ class sourcePlan_t {
 				}
 				if ( strcmp( plan.disposition, "copy" ) && strcmp( plan.disposition, "convert" ) ) {
 					continue;
+				}
+				if ( items && ItemModel( entry->name ) ) {
+					items->Append( entry->name );
 				}
 				if ( mediaOnly && strcmp( plan.disposition, "copy" ) && strcmp( plan.reason, "wave_pcm" ) &&
 					 strcmp( plan.reason, "decode_mp3" ) ) {
@@ -350,8 +353,8 @@ public:
 		return mediaBounds[ index ];
 	}
 
-	bool BuildMedia( ) {
-		return Discover( true ) && graph.Count( ) && graph.Resolve( ordered );
+	bool BuildMedia( idStrList *items = NULL ) {
+		return Discover( true, items ) && graph.Count( ) && graph.Resolve( ordered );
 	}
 
 	const jobGraph_t &Graph( ) const {

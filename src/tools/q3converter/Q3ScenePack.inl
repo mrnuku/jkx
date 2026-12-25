@@ -239,13 +239,13 @@ static bool ReuseSceneAudio( const idList<byte> &input, idFile &file, uint64_t l
 
 #ifdef JKX_SETUP
 static bool StageInstallMedia( publication_t &transaction, productIndex_t &index, sceneAudio_t &audio,
-							   const char *title, assetSet_t &assets ) {
+							   const char *title, assetSet_t &assets, idStrList &items ) {
 	sourcePlan_t			plan( assets, title );
 	idList<productMember_t> &members = audio.members;
 	idStrList				keys;
 	mediaProgress_t			progress;
 	int						changed;
-	if ( !plan.BuildMedia( ) || !PlanMediaMembers( plan, members ) ||
+	if ( !plan.BuildMedia( &items ) || !PlanMediaMembers( plan, members ) ||
 		 !Fingerprints( plan.Graph( ), plan.Order( ), keys ) ||
 		 !StageMedia( transaction, index, title, assets, plan.Graph( ), members, keys, progress, changed ) ) {
 		common->Warning( "jkxQ3Convert: could not stage %s media (%s)", title, plan.Error( ) );
@@ -370,6 +370,53 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 
 #include "Q3SceneLighting.inl"
 
+// Bind a model's original surfaces once, before any map can choose a
+// presentation or a pose. The scene overlay makes these prerequisites
+// readable to every consumer, including scripted inventory and racks.
+static bool ExportItemModels( const char *base, assetSet_t &assets, sceneStore_t &store, idStrList &items,
+							  idStrList &products ) {
+	mapScriptRunner_t pose = { };
+	for ( int i = 0; i < 3; ++i ) {
+		pose.placedScale[ i ] = 1.0f;
+	}
+	items.Sort( );
+	const bspSettings_t	   &limits = ConversionContext( ).limits;
+	uint64_t				work   = limits.maximumReferences;
+	uint64_t				output = 512u * 1024u * 1024u;
+	const placedMd3Export_t placed = { pose, assets, 0, work, output };
+	for ( int i = 0; i < items.Num( ); ++i ) {
+		if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
+			 !ExportStaticMd3( base, items[ i ], NULL, NULL, NULL, &placed, true ) ) {
+			common->Warning( "jkxQ3Convert: could not bind item %s", items[ i ].c_str( ) );
+			return false;
+		}
+	}
+	common->Printf( "jkxQ3Convert: bound %d retail item models before scene export\n", items.Num( ) );
+	return store.Paths( products, "" );
+}
+
+static bool StageItemModels( publication_t &transaction, productIndex_t &index, sceneStore_t &store, const char *title,
+							 const idStrList &products ) {
+	// MatchInstallMedia has already verified and removed base image duplicates.
+	idStrList paths;
+	for ( int i = 0; i < products.Num( ); ++i ) {
+		if ( store.HasOutput( products[ i ] ) ) {
+			paths.Append( products[ i ] );
+		}
+	}
+	if ( !StageOutputs( transaction, index, store, paths, idStr( "assets_" ) + title + "1.pk4", title, "items",
+						HandlerVersion( "md3" ) ) ) {
+		return false;
+	}
+	for ( int i = 0; i < paths.Num( ); ++i ) {
+		bool removed = false;
+		if ( !store.Remove( paths[ i ], removed ) || !removed ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool PublishCampaign( publication_t &transaction, const char *title, const char *base, bool install ) {
 	productIndex_t		 index;
 	sceneStore_t		 store;
@@ -395,11 +442,16 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		return false;
 	}
 	sceneAudio_t audio;
-	if ( install && !StageInstallMedia( transaction, index, audio, title, assets ) ) {
+	idStrList	 items;
+	idStrList	 itemProducts;
+	if ( install && !StageInstallMedia( transaction, index, audio, title, assets, items ) ) {
 		return false;
 	}
 	{
 		idFileOverlayScope capture( store );
+		if ( install && !ExportItemModels( base, assets, store, items, itemProducts ) ) {
+			return false;
+		}
 		context.audio		  = install ? &audio : NULL;
 		context.recipeAcademy = context.output.academy;
 		context.recipe		  = &context;
@@ -425,6 +477,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		}
 	}
 	if ( install && ( !MatchInstallMedia( store, title, audio.members ) ||
+					  !StageItemModels( transaction, index, store, title, itemProducts ) ||
 					  !StageCommonCampaign( transaction, index, store, context.output.academy ? 2 : 1 ) ) ) {
 		return false;
 	}

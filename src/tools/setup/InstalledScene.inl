@@ -70,7 +70,7 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	if ( lexer.HadError( ) || !inputs.FindKey( scene ) || !inputs.FindKey( parent ) ||
 		 !inputs.FindKey( assets + "3.pk4" ) || !inputs.FindKey( "assets_jkx3.pk4" ) ||
 		 !inputs.FindKey( "assets_jkx0.pk4" ) || !inputs.FindKey( assets + "0.pk4" ) ||
-		 !inputs.FindKey( assets + "2.pk4" ) ) {
+		 !inputs.FindKey( assets + "1.pk4" ) || !inputs.FindKey( assets + "2.pk4" ) ) {
 		common->Warning( "JKX incomplete package set for %s", map.id );
 		return false;
 	}

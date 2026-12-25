@@ -13,7 +13,7 @@ def run(q4):
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     aim = "spawn world_target title jk3 source_classname target_relay source_targetname aim"
-    model = ('spawn thrown_model title jk3 model models/jk2/cargo_battery.lwo '
+    model = ('spawn thrown_model title jk3 model models/jk2/items/battery.lwo '
              'mins "-4 -4 -4" maxs "4 4 4" nodrop 1 angle 90')
     commands = [
         "developer 1", "timescale 1", "g_knockback 1000", "com_skipLoadingContinue 1",

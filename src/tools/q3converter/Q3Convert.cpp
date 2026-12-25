@@ -2667,6 +2667,26 @@ static bool ReadCreatureFields( const entityView_t &entities, int index, mapScri
 	return true;
 }
 
+static idStr StaticModelPath( const char *member, const idVec3 &scale );
+
+// The standalone definitions and shelves have different item rules but use
+// the same unscaled retail geometry.
+struct staticItem_t {
+	const char *member;
+
+	idStr Path( ) const {
+		return StaticModelPath( member, idVec3( 1, 1, 1 ) );
+	}
+
+	bool Export( const char *base, idList<idStr> &owned ) const;
+};
+
+static const staticItem_t stationModels[] = { { "models/items/a_shield_converter.md3" },
+											  { "models/items/a_pwr_converter.md3" } };
+static const staticItem_t batteryModel	  = { "models/items/battery.md3" };
+static const staticItem_t energyModel	  = { "models/items/energy_cell.md3" };
+static const staticItem_t keyModel		  = { "models/items/key.md3" };
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -2738,14 +2758,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		fileSystem->ReadFile( "def/bacta.def", NULL ) > 0 && fileSystem->ReadFile( "def/shield_pickups.def", NULL ) > 0;
 	const bool			  haveFloorStations = fileSystem->ReadFile( "def/floor_stations.def", NULL ) > 0 &&
 											  fileSystem->ReadFile( "sound/floor_stations.sndshd", NULL ) > 0 &&
-											  fileSystem->ReadFile( "models/jk2/floor_station_shield.lwo", NULL ) > 0 &&
-											  fileSystem->ReadFile( "models/jk2/floor_station_ammo.lwo", NULL ) > 0;
+											  fileSystem->ReadFile( stationModels[ 0 ].Path( ), NULL ) > 0 &&
+											  fileSystem->ReadFile( stationModels[ 1 ].Path( ), NULL ) > 0;
 	const bool			  haveBactaBundle	= fileSystem->ReadFile( "def/bacta.def", NULL ) > 0;
 	const bool			  haveShieldBundle	= fileSystem->ReadFile( "def/shield_pickups.def", NULL ) > 0;
-	const bool			  haveLooseBattery	= fileSystem->ReadFile( "def/cargo.def", NULL ) > 0 &&
-											  fileSystem->ReadFile( "models/jk2/cargo_battery.lwo", NULL ) > 0;
-	const bool			  haveLooseBlasterAmmo		  = fileSystem->ReadFile( "def/rack_items.def", NULL ) > 0 &&
-														fileSystem->ReadFile( "models/jk2/rack_energy.lwo", NULL ) > 0;
+	const bool			  haveLooseBattery =
+		fileSystem->ReadFile( "def/cargo.def", NULL ) > 0 && fileSystem->ReadFile( batteryModel.Path( ), NULL ) > 0;
+	const bool haveLooseBlasterAmmo =
+		fileSystem->ReadFile( "def/rack_items.def", NULL ) > 0 && fileSystem->ReadFile( energyModel.Path( ), NULL ) > 0;
 	int		   loosePickupCount			   = 0;
 	bool				  haveBaseTripMine		 = false;
 	bool				  checkedGuardAssets	 = false;
@@ -8889,7 +8909,11 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 		if ( runner.placedModel[ 0 ] != '\0' ) {
 			continue;
 		}
-		if ( ( outputNamespace.academy && runner.placedScenery ) ||
+		const bool staticItem = !runner.modelFrames && ItemModel( runner.placedSource ) &&
+								runner.placedAngles[ 0 ] == 0 && runner.placedAngles[ 1 ] == 0 &&
+								runner.placedAngles[ 2 ] == 0 && runner.placedScale[ 0 ] == 1 &&
+								runner.placedScale[ 1 ] == 1 && runner.placedScale[ 2 ] == 1;
+		if ( staticItem || ( outputNamespace.academy && runner.placedScenery ) ||
 			 ( !arena && runner.modelFrames && runner.sourceModelClass[ 0 ] ) ) {
 			mapScriptRunner_t pose = { };
 			idVec3			  scale;
@@ -10843,6 +10867,10 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 }
 
 #include "Q3ModelExport.inl"
+
+bool staticItem_t::Export( const char *base, idList<idStr> &owned ) const {
+	return ExportStaticMd3( base, member, NULL, &owned, NULL, NULL, true );
+}
 
 #include "Q3Orb.inl"
 
@@ -13751,10 +13779,9 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	}
 	definitions += "anim walk models/jk2/base_security_officer_walk.md5anim\n"
 				   "anim run models/jk2/base_security_officer_run.md5anim\n";
-	const char *const sourceModels[] = { "models/map_objects/kejim/sec_panel.md3", "models/items/key.md3" };
-	const char *const modelStems[]	 = { "base_security_panel", "base_security_key" };
-	for ( int i = 0; i < 2 && success; ++i ) {
-		success = ExportStaticMd3( base, sourceModels[ i ], modelStems[ i ], &owned );
+	if ( success ) {
+		success = ExportStaticMd3( base, "models/map_objects/kejim/sec_panel.md3", "base_security_panel", &owned ) &&
+				  keyModel.Export( base, owned );
 	}
 	const char *const sourceSounds[] = { "sound/movers/sec_panel_fail.mp3", "sound/movers/sec_panel_pass.mp3",
 										 "sound/weapons/key_pkup.mp3" };
@@ -13796,7 +13823,9 @@ static void ExportJK2BaseSecurity( const char *base ) {
 				   "\"snd_fail\" \"sound/jk2/base_security_fail\"\n"
 				   "\"snd_pass\" \"sound/jk2/base_security_pass\"\n}\n"
 				   "entityDef base_security_key\n{\n\"spawnclass\" \"idItem\"\n"
-				   "\"model\" \"models/jk2/base_security_key.lwo\"\n"
+				   "\"model\" \"" +
+				   keyModel.Path( ) +
+				   "\"\n"
 				   "\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 4\"\n"
 				   "\"inv_name\" \"#str_981108\"\n\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n"
 				   "\"triggerbounds\" \"16 16 16\"\n"
@@ -13951,7 +13980,7 @@ static void ExportJK2PostBooth( ) {
 	const idStr output = "def/post_booth.def";
 	if ( fileSystem->ReadFile( "def/base_security.def", NULL ) <= 0 ||
 		 fileSystem->ReadFile( "models/jk2/base_security_officer.md5mesh", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "models/jk2/base_security_key.lwo", NULL ) <= 0 ) {
+		 fileSystem->ReadFile( keyModel.Path( ), NULL ) <= 0 ) {
 		common->Warning( "jkxQ3Convert: export jk2-base-security before the Post booth bundle" );
 		return;
 	}
@@ -14061,6 +14090,7 @@ static void ExportJK2Reticles( const char *base ) {
 }
 
 static void ExportJK2Bacta( const char *base ) {
+	const staticItem_t bactaModel = { "models/items/bacta.md3" };
 	const idStr output = "def/bacta.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 bacta bundle already exists" );
@@ -14068,7 +14098,7 @@ static void ExportJK2Bacta( const char *base ) {
 	}
 	idList<idStr> owned;
 	assetSet_t	  assets;
-	bool success = ExportStaticMd3( base, "models/items/bacta.md3", "bacta", &owned ) && OpenSources( base, assets );
+	bool		  success	   = bactaModel.Export( base, owned ) && OpenSources( base, assets );
 	uint64_t outputBudget = 8u * 1024u * 1024u;
 	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; success && i <= 4; ++i ) {
@@ -14081,12 +14111,12 @@ static void ExportJK2Bacta( const char *base ) {
 			owned.Append( path );
 		}
 	}
-	static const char text[] =
-		"entityDef bacta\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/jk2/bacta.lwo\"\n"
-		"\"inv_carry\" \"1\"\n\"inv_name\" \"#str_981113\"\n\"inv_bacta\" \"1\"\n"
-		"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
-		"\"snd_acquire\" \"sound/jk2/bacta_pickup\"\n}\n";
-	if ( success && PublishGeneratedFile( output, text, sizeof( text ) - 1 ) ) {
+	const idStr text = "entityDef bacta\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"" + bactaModel.Path( ) +
+					   "\"\n"
+					   "\"inv_carry\" \"1\"\n\"inv_name\" \"#str_981113\"\n\"inv_bacta\" \"1\"\n"
+					   "\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
+					   "\"snd_acquire\" \"sound/jk2/bacta_pickup\"\n}\n";
+	if ( success && PublishGeneratedFile( output, text.c_str( ), text.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 bacta model and cues\n" );
 		return;
 	}
@@ -14109,7 +14139,6 @@ static void ExportJK2FloorStations( const char *base ) {
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	const char *const models[] = { "models/items/a_shield_converter.md3", "models/items/a_pwr_converter.md3" };
 	const char *const names[]  = { "floor_station_shield", "floor_station_ammo" };
 	const char *const cues[]   = { "run", "done", "empty" };
 	const char *const sourceSounds[ 2 ][ 3 ] = {
@@ -14125,8 +14154,8 @@ static void ExportJK2FloorStations( const char *base ) {
 	bool		  success	   = true;
 	for ( int station = 0; success && station < 2; ++station ) {
 		defs += va( "entityDef %s\n{\n\"inherit\" \"floor_station\"\n\"noclipmodel\" \"1\"\n"
-					"\"model\" \"models/jk2/%s.lwo\"\n",
-					names[ station ], names[ station ] );
+					"\"model\" \"%s\"\n",
+					names[ station ], stationModels[ station ].Path( ).c_str( ) );
 		for ( int cue = 0; success && cue < 3; ++cue ) {
 			const idStr		 cueName = idStr( names[ station ] ) + "_" + cues[ cue ];
 			const idStr		 sample	 = idStr( "sound/jk2/" ) + cueName + ".wav";
@@ -14148,7 +14177,7 @@ static void ExportJK2FloorStations( const char *base ) {
 	assets.Close( );
 	// Use the ordinary native animation writer so parm8/parm9 select the empty frame.
 	for ( int station = 0; success && station < 2; ++station ) {
-		success = ExportStaticMd3( base, models[ station ], names[ station ], &owned );
+		success = stationModels[ station ].Export( base, owned );
 	}
 	if ( success && PublishGeneratedFile( soundDeclaration, sounds.c_str( ), sounds.Length( ) ) ) {
 		owned.Append( soundDeclaration );
@@ -14164,6 +14193,8 @@ static void ExportJK2FloorStations( const char *base ) {
 }
 
 static void ExportJK2ShieldPickups( const char *base ) {
+	const staticItem_t largeModel = { "models/items/psd.md3" };
+	const staticItem_t smallModel = { "models/items/psd_sm.md3" };
 	const idStr definition = "def/shield_pickups.def";
 	const idStr sound	   = "sound/jk2/shield_pickup.wav";
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
@@ -14171,8 +14202,7 @@ static void ExportJK2ShieldPickups( const char *base ) {
 		return;
 	}
 	idList<idStr>	 owned;
-	bool			 success = ExportStaticMd3( base, "models/items/psd_sm.md3", "shield_small", &owned ) &&
-							   ExportStaticMd3( base, "models/items/psd.md3", "shield_large", &owned );
+	bool			 success = smallModel.Export( base, owned ) && largeModel.Export( base, owned );
 	assetSet_t		 assets;
 	assetReference_t source;
 	uint64_t		 outputBudget = 1024u * 1024u;
@@ -14184,15 +14214,18 @@ static void ExportJK2ShieldPickups( const char *base ) {
 	} else {
 		success = false;
 	}
-	static const char text[] =
+	const idStr text =
 		"entityDef shield_small\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
-		"\"models/jk2/shield_small.lwo\"\n"
+		"\"" +
+		smallModel.Path( ) +
+		"\"\n"
 		"\"inv_armor\" \"25\"\n\"inv_name\" \"#str_981112\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
 		"\"mins\" \"-8 -8 -4\"\n\"maxs\" \"8 8 16\"\n"
 		"\"snd_acquire\" \"sound/jk2/shield_pickup\"\n}\n"
 		"entityDef shield_large\n{\n\"inherit\" \"shield_small\"\n"
-		"\"model\" \"models/jk2/shield_large.lwo\"\n\"inv_armor\" \"50\"\n}\n";
-	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+		"\"model\" \"" +
+		largeModel.Path( ) + "\"\n\"inv_armor\" \"50\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text.c_str( ), text.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 shield pickups and acquisition cue\n" );
 		return;
 	}
@@ -14203,6 +14236,7 @@ static void ExportJK2ShieldPickups( const char *base ) {
 }
 
 static void ExportJK2RackItems( const char *base ) {
+	const staticItem_t medpacModel = { "models/items/medpac.md3" };
 	const idStr definition = "def/rack_items.def";
 	const idStr sound	   = "sound/jk2/rack_pickup.wav";
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
@@ -14214,8 +14248,7 @@ static void ExportJK2RackItems( const char *base ) {
 	assetReference_t source;
 	uint64_t		 outputBudget = 1024u * 1024u;
 	uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
-	bool			 success	  = ExportStaticMd3( base, "models/items/energy_cell.md3", "rack_energy", &owned ) &&
-									ExportStaticMd3( base, "models/items/medpac.md3", "rack_medpac", &owned );
+	bool			 success	  = energyModel.Export( base, owned ) && medpacModel.Export( base, owned );
 	if ( success && OpenSources( base, assets ) && ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", source ) &&
 		 ExportResolvedSound( assets, source, sound, 1024u * 1024u, &outputBudget, &workBudget ) ) {
 		owned.Append( sound );
@@ -14223,16 +14256,18 @@ static void ExportJK2RackItems( const char *base ) {
 		success = false;
 	}
 	// The stock items.dat rows specify 25 energy and 20 health. GunRackAddItem adds 10 energy on hard.
-	static const char text[] =
-		"entityDef rack_energy\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/jk2/rack_energy.lwo\"\n"
-		"\"inv_ammo_blaster\" \"25\"\n\"inv_name\" \"#str_981150\"\n\"triggerbounds\" \"16 16 16\"\n"
-		"\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n"
-		"entityDef rack_energy_hard\n{\n\"inherit\" \"rack_energy\"\n\"inv_ammo_blaster\" \"35\"\n}\n"
-		"entityDef rack_medpac\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"models/jk2/rack_medpac.lwo\"\n"
-		"\"inv_health\" \"20\"\n\"inv_name\" \"#str_981151\"\n\"triggerbounds\" \"16 16 16\"\n"
-		"\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n"
-		"entityDef rack_e11\n{\n\"inherit\" \"item_e11\"\n\"spawnclass\" \"idItem\"\n}\n";
-	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+	const idStr text = "entityDef rack_energy\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"" + energyModel.Path( ) +
+					   "\"\n"
+					   "\"inv_ammo_blaster\" \"25\"\n\"inv_name\" \"#str_981150\"\n\"triggerbounds\" \"16 16 16\"\n"
+					   "\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n"
+					   "entityDef rack_energy_hard\n{\n\"inherit\" \"rack_energy\"\n\"inv_ammo_blaster\" \"35\"\n}\n"
+					   "entityDef rack_medpac\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"" +
+					   medpacModel.Path( ) +
+					   "\"\n"
+					   "\"inv_health\" \"20\"\n\"inv_name\" \"#str_981151\"\n\"triggerbounds\" \"16 16 16\"\n"
+					   "\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n"
+					   "entityDef rack_e11\n{\n\"inherit\" \"item_e11\"\n\"spawnclass\" \"idItem\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text.c_str( ), text.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 rack item bundle\n" );
 		return;
 	}
@@ -14254,8 +14289,7 @@ static void ExportJK2Cargo( const char *base ) {
 	assetSet_t	  assets;
 	uint64_t	  outputBudget = 2u * 1024u * 1024u;
 	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
-	bool		  success =
-		ExportStaticMd3( base, "models/items/battery.md3", "cargo_battery", &owned ) && OpenSources( base, assets );
+	bool		  success	   = batteryModel.Export( base, owned ) && OpenSources( base, assets );
 	for ( int i = 0; success && i < 2; ++i ) {
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, sources[ i ], source ) &&
@@ -14264,18 +14298,19 @@ static void ExportJK2Cargo( const char *base ) {
 			owned.Append( outputs[ i ] );
 		}
 	}
-	static const char text[] =
-		"entityDef cargo\n{\n\"inherit\" \"breakable\"\n\"breakable\" \"1\"\n\"health\" \"25\"\n"
-		"\"damage_filter\" \"heavy\"\n\"breakable_splash\" \"damage_cargo\"\n"
-		"\"snd_break\" \"sound/jk2/cargo_explode\"\n"
-		"\"fx_break\" \"effects/explosions/surface/medium.fx\"\n}\n"
-		"entityDef damage_cargo\n{\n\"damage\" \"1\"\n\"radius\" \"96\"\n"
-		"\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n"
-		"entityDef cargo_battery\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
-		"\"models/jk2/cargo_battery.lwo\"\n"
-		"\"inv_name\" \"#str_981152\"\n\"triggerbounds\" \"16 16 16\"\n\"battery_pickup\" \"1000\"\n"
-		"\"snd_acquire\" \"sound/jk2/battery_pickup\"\n}\n";
-	if ( success && PublishGeneratedFile( definition, text, sizeof( text ) - 1 ) ) {
+	const idStr text = "entityDef cargo\n{\n\"inherit\" \"breakable\"\n\"breakable\" \"1\"\n\"health\" \"25\"\n"
+					   "\"damage_filter\" \"heavy\"\n\"breakable_splash\" \"damage_cargo\"\n"
+					   "\"snd_break\" \"sound/jk2/cargo_explode\"\n"
+					   "\"fx_break\" \"effects/explosions/surface/medium.fx\"\n}\n"
+					   "entityDef damage_cargo\n{\n\"damage\" \"1\"\n\"radius\" \"96\"\n"
+					   "\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n"
+					   "entityDef cargo_battery\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
+					   "\"" +
+					   batteryModel.Path( ) +
+					   "\"\n"
+					   "\"inv_name\" \"#str_981152\"\n\"triggerbounds\" \"16 16 16\"\n\"battery_pickup\" \"1000\"\n"
+					   "\"snd_acquire\" \"sound/jk2/battery_pickup\"\n}\n";
+	if ( success && PublishGeneratedFile( definition, text.c_str( ), text.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 cargo effects and battery pickup\n" );
 		return;
 	}
@@ -16580,6 +16615,7 @@ static void ExportClassicHud( const char *base, const char *menuList ) {
 }
 
 static void ExportJK2LightAmpGoggles( const char *base ) {
+	const staticItem_t gogglesModel = { "models/items/binoculars.md3" };
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
@@ -16607,14 +16643,16 @@ static void ExportJK2LightAmpGoggles( const char *base ) {
 		return;
 	}
 	idList<idStr> owned;
-	if ( !ExportStaticMd3( base, "models/items/binoculars.md3", "light_amp_goggles", &owned ) ) {
+	if ( !gogglesModel.Export( base, owned ) ) {
 		return;
 	}
-	const char definition[] = "entityDef light_amp_goggles\n{\n\"spawnclass\" \"idItem\"\n"
-							  "\"model\" \"models/jk2/light_amp_goggles.lwo\"\n\"inv_name\" \"#str_981128\"\n"
-							  "\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"8 8 8\"\n"
-							  "\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n}\n";
-	if ( !PublishGeneratedFile( descriptor, definition, sizeof( definition ) - 1 ) ) {
+	const idStr definition = "entityDef light_amp_goggles\n{\n\"spawnclass\" \"idItem\"\n"
+							 "\"model\" \"" +
+							 gogglesModel.Path( ) +
+							 "\"\n\"inv_name\" \"#str_981128\"\n"
+							 "\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"8 8 8\"\n"
+							 "\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n}\n";
+	if ( !PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
 		for ( int i = 0; i < owned.Num( ); ++i ) {
 			fileSystem->RemoveFileChecked( owned[ i ] );
 		}
@@ -17226,6 +17264,7 @@ entityDef shadow_pair_2
 
 // WP_SetSaberModel selects three NPC models in addition to the player's hilt.
 static void ExportJK2ForceCrystal( const char *base ) {
+	const staticItem_t crystalModel = { "models/items/forcegem.md3" };
 	const char *manifest = "models/jk2/forcegem.files";
 	const char *icon	 = "textures/jk2/forcegem_icon2.tga";
 	const char *sound	 = "sound/jk2/enlightenment.wav";
@@ -17242,7 +17281,7 @@ static void ExportJK2ForceCrystal( const char *base ) {
 	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/hud/forcegem_icon2.tga", image ) ||
 		 !assets.Read( image, bytes, 1024u * 1024u ) ||
 		 !ResolveIcarusSound( assets, "sound/player/enlightenment.wav", sample ) ||
-		 !ExportStaticMd3( base, "models/items/forcegem.md3", "forcegem", &owned ) ) {
+		 !crystalModel.Export( base, owned ) ) {
 		common->Warning( "jkxQ3Convert: missing Force crystal resources" );
 		return;
 	}
@@ -19142,6 +19181,7 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 }
 
 static void ExportJK2ArsenalPickups( const char *base ) {
+	const staticItem_t rocketsModel	  = { "models/items/rockets.md3" };
 	const char *const dependencies[] = {
 		"def/player_repeater.def",	"def/player_flechette.def", "def/player_rocket.def",
 		"def/player_demp2.def",		"def/player_thermal.def",	"def/player_bowcaster.def",
@@ -19156,7 +19196,7 @@ static void ExportJK2ArsenalPickups( const char *base ) {
 	const idStr output		 = "def/arsenal_pickups.def";
 	const idStr iconPath	 = "textures/jk2/arsenal_rockets_icon.tga";
 	const idStr materialPath = "materials/jk2/arsenal_pickups.mtr";
-	const idStr paths[]		 = { output, iconPath, materialPath, "models/jk2/arsenal_rockets.lwo" };
+	const idStr paths[]		 = { output, iconPath, materialPath };
 	for ( const idStr &path : paths ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "jkxQ3Convert: arsenal pickup output already exists: %s", path.c_str( ) );
@@ -19164,7 +19204,7 @@ static void ExportJK2ArsenalPickups( const char *base ) {
 		}
 	}
 	idList<idStr>		  owned;
-	bool				  success = ExportStaticMd3( base, "models/items/rockets.md3", "arsenal_rockets", &owned );
+	bool				  success = rocketsModel.Export( base, owned );
 	assetSet_t			  assets;
 	assetReference_t	  source;
 	idList<unsigned char> bytes;
@@ -19207,7 +19247,9 @@ static void ExportJK2ArsenalPickups( const char *base ) {
 	}
 	declarations +=
 		"entityDef ammo_rockets\n{\n\"spawnclass\" \"idItem\"\n"
-		"\"model\" \"models/jk2/arsenal_rockets.lwo\"\n\"inv_ammo_rocketlauncher\" \"3\"\n"
+		"\"model\" \"" +
+		rocketsModel.Path( ) +
+		"\"\n\"inv_ammo_rocketlauncher\" \"3\"\n"
 		"\"inv_icon\" \"textures/jk2/arsenal_rockets_icon\"\n\"inv_name\" \"#str_981120\"\n"
 		"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"triggerbounds\" \"32 32 24\"\n"
 		"\"snd_acquire\" \"e11_player_pickup\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n";

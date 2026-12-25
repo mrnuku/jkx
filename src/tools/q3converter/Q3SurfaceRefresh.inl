@@ -297,9 +297,16 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL,
 							 bool sourcePath = false, int *modelFrames = NULL, float frameScale = 1.0f );
 
+static bool ItemModel( const char *member ) {
+	// The DEMP2 sphere gets a dedicated shell material, not the MD3's original surface.
+	return !idStr::Icmpn( member, "models/items/", 13 ) && idStr::CheckExtension( member, ".md3" ) &&
+		   idStr::Icmp( member, "models/items/sphere.md3" ) != 0;
+}
+
 // Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
 static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
-	idStr path = outputNamespace.academy ? outputNamespace.Assets( "models" ) + ( member + 7 ) : idStr( member );
+	idStr path = outputNamespace.academy || ItemModel( member ) ? outputNamespace.Assets( "models" ) + ( member + 7 )
+																: idStr( member );
 	path.StripFileExtension( );
 	if ( scale != idVec3( 1, 1, 1 ) ) {
 		if ( scale.x == scale.y && scale.x == scale.z ) {

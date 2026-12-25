@@ -37,14 +37,14 @@ effects/jk2/thermal_explosion.fx materials/jk2/core_beam.mtr materials/jk2/playe
 materials/jk2/target_beam.mtr models/jk2/base_bridge_crate.lwo models/jk2/base_security_officer.md5mesh
 models/jk2/bryar_view.md5mesh models/jk2/bryar_view_fire.md5anim models/jk2/bryar_view_idle.md5anim
 models/jk2/bryar_view_putaway.md5anim models/jk2/bryar_view_raise.md5anim models/jk2/bryar_world.md5mesh
-models/jk2/cargo_battery.lwo models/jk2/cinematic2_imperial.md5mesh models/jk2/cinematic2_kyle.md5mesh
+models/jk2/items/battery.lwo models/jk2/cinematic2_imperial.md5mesh models/jk2/cinematic2_kyle.md5mesh
 models/jk2/cinematic_jan.md5mesh models/jk2/cinematic_kyle.md5mesh models/jk2/e11_pickup.lwo
-models/jk2/floor_station_ammo.lwo models/jk2/floor_station_shield.lwo models/jk2/jan.md5mesh
+models/jk2/items/a_pwr_converter.lwo models/jk2/items/a_shield_converter.lwo models/jk2/jan.md5mesh
 models/jk2/jan_booth_console.md5anim models/jk2/jan_booth_talk1.md5anim models/jk2/jan_booth_talk4.md5anim
 models/jk2/jan_both_headnod.md5anim models/jk2/jan_crouch_idle.md5anim models/jk2/jan_crouch_walk.md5anim
 models/jk2/jan_crouch_walk_backwards.md5anim models/jk2/jan_idle.md5anim models/jk2/jan_run.md5anim
 models/jk2/jan_walk.md5anim models/jk2/post_generator.lwo models/jk2/post_generator_wreck.lwo
-models/jk2/post_radar_dish.lwo models/jk2/rack_energy.lwo models/jk2/security_camera_base.lwo
+models/jk2/post_radar_dish.lwo models/jk2/items/energy_cell.lwo models/jk2/security_camera_base.lwo
 models/jk2/security_camera_head.lwo models/jk2/sentry.md5mesh models/jk2/stormtrooper.md5mesh
 models/jk2/stormtrooper_crouch_idle.md5anim models/jk2/stormtrooper_crouch_walk.md5anim
 models/jk2/stormtrooper_ranged_attack.md5anim sound/floor_stations.sndshd sound/gonk.sndshd
