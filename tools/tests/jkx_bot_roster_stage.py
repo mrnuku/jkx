@@ -60,6 +60,15 @@ class BotRefresh(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 collect_campaign_batch(game, export, "campaign", [], "complete")
 
+    def test_siege_speed_upgrade(self):
+        old = b'"title" "jk3"\n"arenaOrder" "3"\n"Siege" "1"\n"siege1_class1_playerClass" "0"\n'
+        new = old + b'"siege1_class1_speed" "1.25"\n'
+        self.assertEqual(verify_upgrade(old, new, "jk3"), 3)
+        with self.assertRaises(ValueError):
+            verify_upgrade(new.replace(b"1.25", b"2.5"), new, "jk3")
+        with self.assertRaises(ValueError):
+            verify_upgrade(old, new.replace(b"1_speed", b"2_speed"), "jk3")
+
     def test_siege_class_upgrade(self):
         old = b'"title" "jk3"\n"arenaOrder" "3"\n"Siege" "1"\n"siege1_class1_name" "Scout"\n'
         new = old + b'"siege1_class1_model" "jan"\n"siege1_class1_skin" "siege"\n'

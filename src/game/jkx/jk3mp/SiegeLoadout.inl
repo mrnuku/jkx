@@ -25,6 +25,7 @@ static bool InstallSiegeClassJK3MP( jkxMultiplayerPlayer &player, siegeLoadout_t
 	player.spawnArgs.Set( "siege_class", name );
 	player.spawnArgs.SetInt( "siege_class_side", loadout.side );
 	player.spawnArgs.SetInt( "siege_class_slot", loadout.slot );
+	player.spawnArgs.Set( "siege_class_speed", loadout.map->GetString( loadout.key + "speed", "1" ) );
 	player.spawnArgs.SetInt( "siege_saber_stance", loadout.map->GetInt( loadout.key + "saberStance" ) );
 	player.spawnArgs.SetInt( "siege_class_index", index );
 	player.spawnArgs.Set( "siege_model", loadout.map->GetString( loadout.key + "model" ) );
@@ -53,6 +54,7 @@ static void ClearSiegeIdentityJK3MP( jkxMultiplayerPlayer &player ) {
 	player.spawnArgs.Delete( "siege_stat_viewer" );
 	player.spawnArgs.Delete( "siege_class_side" );
 	player.spawnArgs.Delete( "siege_class_slot" );
+	player.spawnArgs.Delete( "siege_class_speed" );
 	player.spawnArgs.Delete( "siege_saber_stance" );
 	player.spawnArgs.SetInt( "siege_class_index", -1 );
 	player.spawnArgs.Delete( "siege_start_health" );

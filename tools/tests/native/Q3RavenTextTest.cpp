@@ -461,7 +461,7 @@ void TestSiegeProfiles( arena_t &scenario ) {
 						   "weapons WP_BLASTER|WP_REPEATER maxhealth 125 maxarmor 100 startarmor 0 "
 						   "holdables HI_EWEB|HI_YSALIMIRI|HI_SEEKER } description \"@GUNNER\"";
 	const char demo[] =
-		"ClassInfo { name Demo weapons WP_BLASTER_PISTOL|WP_ROCKET_LAUNCHER starthealth 90 maxarmor 45 "
+		"ClassInfo { name Demo weapons WP_BLASTER_PISTOL|WP_ROCKET_LAUNCHER starthealth 90 maxarmor 45 speed 1.25 "
 		"classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO|CFL_HEAVYMELEE|CFL_MORESABERDMG|CFL_FASTFORCEREGEN "
 		"forcepowers FP_JUMP,1|FP_PUSH,2||FP_PULL,2|FP_GRIP,1|FP_LIGHTNING,1|FP_DRAIN,2 "
 		"holdables \"HI_SHIELD | HI_MEDPAC\" }";
@@ -488,8 +488,8 @@ void TestSiegeProfiles( arena_t &scenario ) {
 		   "Siege all powers" );
 	Check( ReadSiegeClass( levels, sizeof( levels ) - 1, entry ) && !strcmp( entry.forcePowers, "020000000000005003" ),
 		   "Siege Force aliases, level limits and default rank" );
-	Check( ReadSiegeClass( demo, sizeof( demo ) - 1, entry ) && entry.name == "Demo" && entry.maxHealth == 100 &&
-			   !strcmp( entry.forcePowers, "010220110000020000" ) &&
+	Check( ReadSiegeClass( demo, sizeof( demo ) - 1, entry ) && entry.name == "Demo" && entry.speed == 1.25f &&
+			   entry.maxHealth == 100 && !strcmp( entry.forcePowers, "010220110000020000" ) &&
 			   entry.weapons == ( ( 1 << 2 ) | ( 1 << 4 ) | ( 1 << 11 ) ) && entry.startHealth == 90 &&
 			   entry.startArmor == 45 && entry.extraAmmo && entry.singleRocket && entry.heavyMelee &&
 			   entry.moreSaberDamage && entry.fastForceRegen && entry.holdables == ( ( 1 << 2 ) | ( 1 << 3 ) ),

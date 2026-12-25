@@ -34,9 +34,12 @@ constexpr int JediPowerCostJK3MP( int power, int rank ) {
 	}
 }
 
-constexpr bool JediPowerReserveJK3MP( int power, int rank, int energy, int overrideCost, int disabled ) {
+constexpr bool JediPowerReserveJK3MP( int power, int rank, int energy, int overrideCost, int disabled,
+									  bool active = false ) {
 	const int cost = JediPowerCostJK3MP( power, rank );
-	return cost && !( disabled & ( 1 << power ) ) && energy >= ( overrideCost > 0 ? overrideCost : cost );
+	// WP_ForcePowerAvailable allows a live channel to be selected again
+	// even below its initial reserve. Starting a new cast remains separate.
+	return cost && !( disabled & ( 1 << power ) ) && ( active || energy >= ( overrideCost > 0 ? overrideCost : cost ) );
 }
 
 // NPC_stats accepts ranks through five. Seeing requires an active

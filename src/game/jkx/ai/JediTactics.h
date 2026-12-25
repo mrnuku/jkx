@@ -574,12 +574,19 @@ inline bool JediCanUseWall( bool botClip, bool nonBrush, float facing, float for
 // PM_JumpForDir and ForceJump give forward/backward input precedence over strafing.
 // ClientThink_real evaluates the supporting NPC's rank before its team.
 template<class Random>
-inline bool JediLandingKnockdown( Random &random, bool supportDesann, bool jumperLuke, bool jumperDesann,
-								  bool supportSaber, int rank, bool enemyTeam ) {
+constexpr bool JediLandingKnockdown( Random &random, bool supportDesann, bool jumperLuke, bool jumperDesann,
+									 bool supportSaber, int rank, bool enemyTeam, bool academy = false,
+									 bool controlled = false, bool thirdPerson = false ) {
 	if ( supportDesann && !jumperLuke ) {
 		return false;
 	}
-	const bool vulnerable = !supportSaber || rank < random( RANK_CAPTAIN + 2 );
+	// Academy checks Desann before drawing for the supporting NPC. Only a
+	// player-controlled NPC gets a second chance after passing its rank check.
+	if ( academy && jumperDesann ) {
+		return true;
+	}
+	const bool vulnerable =
+		!supportSaber || rank < random( RANK_CAPTAIN + 2 ) || ( controlled && random( 4 ) == 0 && thirdPerson );
 	return ( vulnerable && enemyTeam ) || jumperDesann;
 }
 

@@ -26,4 +26,10 @@ constexpr bool CounterGlowSP( bool running, bool noPenalty ) {
 	return !running && !noPenalty;
 }
 
+// Jedi_PlayBlockedPushSound reserves speech even when G_AddVoiceEvent
+// declines a busy voice channel. Academy filters friendly pushes first.
+constexpr bool BlockedPushSoundSP( bool academy, bool enemy, bool sameSide, int health, int deadline, int now ) {
+	return ( !academy || enemy || !sameSide ) && health > 0 && deadline < now;
+}
+
 } // namespace jkx

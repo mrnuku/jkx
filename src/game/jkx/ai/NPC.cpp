@@ -57,6 +57,8 @@
 #include "../sp/script/Equipment.h"
 #include "../sp/NPCFire.h"
 #include "../sp/force/PullDisarm.h"
+#include "../sp/force/Jump.h"
+#include "../jk3sp/Movement.h"
 #include "../sp/force/ThrowActor.h"
 #include "../jk3sp/force/ScriptThrow.h"
 #include "../sp/ai/ForceCounter.h"
@@ -1445,6 +1447,8 @@ void jkxNPC::EndControl( ) {
 	spawnArgs.Delete( "playerControlled" );
 	spawnArgs.Delete( "controlledAim" );
 	spawnArgs.Delete( "controlledJumpHeld" );
+	spawnArgs.Delete( "controlledJumpStart" );
+	spawnArgs.Delete( "controlledJumpExtend" );
 	physicsObj.SetDelta( vec3_origin );
 	move.ideal_yaw						 = move.current_yaw;
 	renderEntity.suppressSurfaceInViewID = 0;
@@ -1469,11 +1473,40 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	// ClientThink transfers upmove as well as direction. Only the scripted
 	// droid camera consumes jump to return to the player. Keep one launch
 	// per press and let the native monster physics resolve the flight.
-	const bool jump = cmd.upmove >= 10;
-	if ( jump && !spawnArgs.GetBool( "controlledJumpHeld" ) && !paused && !held &&
-		 !jkx::ForceClass( *this, "sentry" ) && !jkx::ForceClass( *this, "atst" ) && physicsObj.HasGroundContacts( ) &&
-		 physicsObj.GetGravity( ).LengthSqr( ) > 0.0f ) {
-		physicsObj.SetLinearVelocity( delta * speed - physicsObj.GetGravityNormal( ) * 225.0f );
+	const bool	 jump	 = jkx::JumpHeldSP( cmd.upmove, false );
+	const bool	 allowed = !paused && !held && !gameLocal.inCinematic && !jk2::InKnockdown( legs, gameLocal.time ) &&
+						   !jkx::CantJumpSP( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ) ) &&
+						   physicsObj.GetGravity( ).LengthSqr( ) > 0.0f;
+	const idVec3 up		 = -physicsObj.GetGravityNormal( );
+	const int	 rank	 = spawnArgs.GetInt( "force_jump_level" );
+	if ( jump && !spawnArgs.GetBool( "controlledJumpHeld" ) && allowed && physicsObj.HasGroundContacts( ) ) {
+		physicsObj.SetLinearVelocity( delta * speed + up * jkx::JK2_JUMP_VELOCITY );
+		if ( rank > 0 ) {
+			spawnArgs.SetFloat( "controlledJumpStart", physicsObj.GetOrigin( ) * up );
+			spawnArgs.SetBool( "controlledJumpExtend", true );
+		}
+	} else if ( spawnArgs.FindKey( "controlledJumpStart" ) ) {
+		const idVec3 velocity = physicsObj.GetLinearVelocity( );
+		const float	 ascent	  = velocity * up;
+		if ( !allowed || rank <= 0 || ascent <= 0 || physicsObj.OnGround( ) ) {
+			spawnArgs.Delete( "controlledJumpStart" );
+			spawnArgs.Delete( "controlledJumpExtend" );
+		} else {
+			const char *pose = legs.AnimFullName( );
+			if ( !jump || spawnArgs.GetBool( "trigger_pushed" ) || jkx::InSpecialJump( pose ) ||
+				 ( AcademyBehavior( ) && jkx::SpecialJumpJK3( pose ) ) ) {
+				spawnArgs.Delete( "controlledJumpExtend" );
+			}
+			// WP_ForcePowerDrain never debits an NPC. Releasing jump
+			// ends extension, but PM_AirMove still checks the height cap.
+			const float start = spawnArgs.GetFloat( "controlledJumpStart" );
+			const float next  = jkx::ControlledAscentSP(
+				rank, start, physicsObj.GetOrigin( ) * up - start, ascent, MS2SEC( gameLocal.msec ),
+				spawnArgs.GetBool( "controlledJumpExtend" ), spawnArgs.GetInt( "forcePower", "100" ) );
+			if ( next != ascent ) {
+				physicsObj.SetLinearVelocity( velocity + up * ( next - ascent ) );
+			}
+		}
 	}
 	if ( jump != spawnArgs.GetBool( "controlledJumpHeld" ) ) {
 		spawnArgs.SetBool( "controlledJumpHeld", jump );

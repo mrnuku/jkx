@@ -31,6 +31,7 @@ enum class jediStepMP_t;
 }
 
 namespace jk2 {
+enum class jediDefense_t;
 struct squad_t;
 bool ActorSightPose( idActor &actor, idVec3 &eyes, idVec3 *forward, bool centerOnHull );
 idVec3 ActorHeadSpot( idActor &actor );
@@ -431,9 +432,11 @@ protected:
 	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
 	bool JediMoveClearJK3MP( int forward, int right, bool reset );
 	bool JediStrafeJK3MP( idEntity &target, bool defensive = false );
+	bool JediProjectBladeJK3MP( idActor &target, const idVec3 &oldBase, const idVec3 &oldTip );
 	void JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idVec3 &direction, float distance );
 	void JediMissileJK3MP( );
-	bool JediFlipJK3MP( float side, bool occupied, bool attacking );
+	jk2::jediDefense_t JediFlipJK3MP( float side, bool occupied, bool attacking );
+	void JediWallRunJK3MP( );
 	idEntityPtr<idActor> jediBladeOwnerJK3MP;
 	idVec3				 jediBladeBaseJK3MP = vec3_origin;
 	idVec3				 jediBladeTipJK3MP	= vec3_origin;

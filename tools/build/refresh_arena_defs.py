@@ -27,6 +27,11 @@ def verify_upgrade(old: bytes, new: bytes, title: str) -> int:
     order, without_order, legacy = metadata_generations(new, title)
     generations = (new, without_order, legacy)
     if title == "jk3" and b'"Siege" "1"\n' in new:
+        # Older converters emitted the class multiplier only in menu data.
+        # Accept the exact pre-speed layout, never a changed existing speed.
+        speed = (rb'^("(siege[12]_class(?:[1-9]|1[0-6])_)playerClass" "[0-5]"\n)'
+                 rb'"\2speed" "-?\d+(?:\.\d+)?(?:e[+-]?\d+)?"\n')
+        generations += tuple(re.sub(speed, rb'\1', body, flags=re.M) for body in generations)
         appearance = rb'^"(siege[12]_class(?:[1-9]|1[0-6])_)model" "[\w-]*"\n"\1skin" "[\w-]*"\n'
         generations += tuple(re.sub(appearance, b"", body, flags=re.M) for body in generations)
     if old not in generations:

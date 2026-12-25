@@ -45,7 +45,8 @@ bool jkxNPC::JediPowerAvailableJK3MP( const char *power, int overrideCost ) cons
 		   jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP &&
 		   jkx::JediPowerReserveJK3MP( jkx::JediPowerIndexJK3MP( power ), jkx::JediPowerRankJK3MP( spawnArgs, power ),
 									   spawnArgs.GetInt( "forcePower", "100" ), overrideCost,
-									   gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) );
+									   gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ),
+									   spawnArgs.GetBool( va( "force_%s", power ) ) );
 }
 
 bool jkxNPC::JediDodgeEvasionJK3MP( const idVec3 &point ) {

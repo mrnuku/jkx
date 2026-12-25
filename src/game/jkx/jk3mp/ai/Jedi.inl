@@ -7,6 +7,18 @@
 
 namespace jkx {
 
+static bool JediRollPoseJK3MP( const char *clip ) {
+	return !idStr::Cmp( clip, "BOTH_ROLL_F" ) || !idStr::Cmp( clip, "BOTH_ROLL_B" ) ||
+		   !idStr::Cmp( clip, "BOTH_ROLL_L" ) || !idStr::Cmp( clip, "BOTH_ROLL_R" );
+}
+
+// BG_InRoll additionally admits a timed rolling get-up. Neither predicate
+// treats the similarly named saber roll-stab as a movement roll.
+static bool JediRollingJK3MP( const char *clip, int remaining ) {
+	return remaining > 0 && ( JediRollPoseJK3MP( clip ) || !idStr::Cmpn( clip, "BOTH_GETUP_FROLL_", 17 ) ||
+							  !idStr::Cmpn( clip, "BOTH_GETUP_BROLL_", 17 ) );
+}
+
 static bool JediFlyingBladeJK3MP( const idDict &args ) {
 	return args.GetBool( "saberInFlight" ) || args.GetBool( "saber_inflight" );
 }
@@ -36,9 +48,7 @@ bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
 		return false;
 	}
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const char		  *pose = legs.AnimFullName( );
-	const bool rolling = !idStr::Icmpn( pose, "BOTH_ROLL_", 10 ) || !idStr::Icmpn( pose, "BOTH_GETUP_BROLL_", 17 ) ||
-						 !idStr::Icmpn( pose, "BOTH_GETUP_FROLL_", 17 );
+	const bool		   rolling = jkx::JediRollingJK3MP( legs.AnimFullName( ), legs.GetEndTime( ) - now );
 	const bool actor   = target && target->IsType( idActor::Type );
 	if ( !jkx::JediJumpGoalJK3MP( actor, actor && target->GetPhysics( )->HasGroundContacts( ),
 								  jk2::InKnockdown( legs, now ), rolling, legs.GetEndTime( ) - now ) ) {

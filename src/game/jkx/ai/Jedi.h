@@ -30,6 +30,7 @@ public:
 										  idVec3 &outgoing, bool canReflect ) override;
 
 public:
+	static bool DodgeShotSP( idEntity &target, idEntity &shooter, const idVec3 &start, const idVec3 &end );
 	bool DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3 &end );
 	static bool AreAllies( const idActor &a, const idActor &b );
 	bool StartSpeederRollJK3( const char *clip, int hold );

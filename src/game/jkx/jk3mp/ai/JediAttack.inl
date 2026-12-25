@@ -93,7 +93,7 @@ bool jkxNPC::JediAttackDecideJK3MP( idEntity &target, int reach ) {
 		spawnArgs.Delete( "attackDebounceTime" );
 		spawnArgs.Delete( "saberBlocked" );
 	}
-	if ( !jediAttackJK3MP && !jediAltAttackJK3MP ) {
+	if ( jkx::JediRequestCutJK3MP( request, jediAttackJK3MP, jediAltAttackJK3MP ) ) {
 		// ShootThink sets both clocks to now for WP_SABER. Weapon time
 		// limits actual swings independently of these input requests.
 		if ( now < spawnArgs.GetInt( "shotTime" ) ) {

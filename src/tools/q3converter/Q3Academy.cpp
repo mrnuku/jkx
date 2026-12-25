@@ -1709,6 +1709,10 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		   !BindClip( out, "BOTH_CONSOLE1", library.GetString( "BOTH_CONSOLE1" ) ) ) ) {
 		return false;
 	}
+	if ( !cinematic && !family && role != "jaden" &&
+		 !BindJediReactions( out, modelStart, library, actor == "academy_reborn" || actor.Find( "duelist_" ) == 0 ) ) {
+		return false;
+	}
 	out += "}\n";
 	if ( family ) {
 		return true;

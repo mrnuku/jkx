@@ -2510,3 +2510,13 @@ The on-foot NPC owner applies G_AddPushVecToUcmd's last projected command before
 ## X8 capture and release victims
 
 Raven d71d53e8 PM_AdjustAnglesForHeldByMonster and BG_AttachToRancor use separate campaign and arena transforms. History 60f881dea and 4211ec74b connects the reciprocal spawn identities to Q4 joint binding. Campaign uses the displaced mouth, hanging weapon restrictions and separate Rancor legs. Arena uses the raw jaw and hand tag, reconstructs the view including roll from native bind snapshots and clears it on release. Reject a replacement bind and clear reciprocal state on removal. No added wire or save fields. Check hand to mouth, pause, reload, death, respawn, disconnect, late join and AF handoff.
+
+## X9 React and counter
+
+Both SP releases and OpenJK check PM_GentCantJump and PM_ForceJumpingUp during remote control. Follow rank-four possession through BeginRemoteView, MouseCamera command transfer, ControlCommand and EndControl. Keep scripted exit separate. Share class vetoes, ascent and release state, without charging an NPC the player's levitation debit. Native movement still owns contact and landing.
+
+Academy MP checks both hilts through ForceUse and BeginMove. Native mounted control bypasses on-foot movement. The debugThrow producer for pre/post throw is outside the final build. Retail vehicle-specific movement remains with its vehicle owner.
+
+Both MP titles apply the accepted private duel countdown before BG_AdjustClientSpeed. Invitations alone leave movement enabled. Academy converts the active Siege class multiplier into integer base speed before applying movement modifiers and clears class speed with ownership. Keep predicted command replay and authority on the same base. Outcast's cheat-only usingATST mode has no ordinary arena producer. Snapshot reception retains the observer ReceiveCharge dependency from d58d1d1bc. No wire fields changed.
+
+Check possession release, held ascent, saved control, countdown equality and a replay after Siege class replacement during grouped qualification.

@@ -470,8 +470,15 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 		// in flight and on landing. Append after all existing snapshot poses.
 		// A scripted weapon change can arm any humanoid. Keep the two
 		// thermal phases independent of the initial weapon in the profile.
-		const char *const poses[] = { "BOTH_CROUCH1", "BOTH_INAIR1", "BOTH_LAND1", "BOTH_THERMAL_READY",
-									  "BOTH_THERMAL_THROW" };
+		const char *const poses[] = { "BOTH_CROUCH1",
+									  "BOTH_INAIR1",
+									  "BOTH_LAND1",
+									  "BOTH_THERMAL_READY",
+									  "BOTH_THERMAL_THROW",
+									  "BOTH_WALL_RUN_LEFT_STOP",
+									  "BOTH_WALL_RUN_RIGHT_STOP",
+									  "BOTH_WALL_RUN_LEFT_FLIP",
+									  "BOTH_WALL_RUN_RIGHT_FLIP" };
 		for ( const char *pose : poses ) {
 			const char *clip = clips.GetString( pose );
 			if ( !*clip || fileSystem->ReadFile( clip, NULL ) <= 0 ) {

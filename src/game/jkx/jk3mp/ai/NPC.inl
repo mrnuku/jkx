@@ -1125,6 +1125,15 @@ void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
 	}
+	// A switch can happen between two AI decisions. Only the spawn ID
+	// and copied blade endpoints survive the observed command.
+	idActor *observed = jediBladeOwnerJK3MP.GetEntity( );
+	if ( observed &&
+		 ( observed != GetEnemy( ) || observed->health <= 0 || observed->IsHidden( ) ||
+		   observed->GetInstance( ) != GetInstance( ) || !observed->spawnArgs.GetBool( "saber_active", "1" ) ||
+		   jkxWeaponFire::Equipped( *observed ) != jkx::weapon_t::WP_SABER ) ) {
+		jediBladeOwnerJK3MP = NULL;
+	}
 	if ( health <= 0 && jkx::IsMarkJK3MP( *this ) ) {
 		MarkDyingJK3MP( );
 	}
@@ -1411,6 +1420,7 @@ void jkxNPC::ThinkJK3MP( ) {
 	if ( arenaSaberMoves.get( ) && !dodging && !down && !locked && !jediRetrieveAfter && !aifl.dead && health > 0 &&
 		 !IsHidden( ) ) {
 		JediWeaponCommandJK3MP( );
+		JediWallRunJK3MP( );
 	}
 	if ( ( down || throwUntilJK3MP > gameLocal.time ) && health > 0 && !IsHidden( ) ) {
 		ThrowMoveJK3MP( );

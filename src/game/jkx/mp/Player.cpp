@@ -6517,7 +6517,12 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	const bool				running	 = ( usercmd.buttons & BUTTON_RUN ) != 0;
 	const idPhysics_Player &physics	 = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	const bool				grounded = physics.HasWalkableSupport( );
-	jkx::speedMP_t			movement{ academy, gameLocal.serverInfo.GetInt( "g_speed", "250" ) };
+	const bool				siege	 = academy && jkx::SiegeJK3MP( ) && jkx::ActiveSiegeOwnerJK3MP( *this );
+	const int				base	 = jkx::BaseSpeedMP( gameLocal.serverInfo.GetInt( "g_speed", "250" ), siege,
+														 siege ? spawnArgs.GetFloat( "siege_class_speed", "1" ) : 1.0f,
+														 spawnArgs.GetInt( "privateDuelOpponent" ),
+														 spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time );
+	jkx::speedMP_t			movement{ academy, base };
 	// Academy can recover into a roll immediately. Read the original
 	// command before UpdateRoll replaces it and BeginMove locks input.
 	if ( academy && jkx::KnockedDown( predicted.hand ) && !gameLocal.mpGame.ArenaCampaignLocksPlayers( ) &&
