@@ -1020,6 +1020,23 @@ timestamps and checksums. The standalone gameplay and spin jobs emitted
 module matched the linked DLL at `dbb07986f77c`. Gameplay playback checks
 remain in the grouped live batch.
 
+The Q6 combined archive comparison removed exactly 45 Outcast sample
+aliases (3,348,838 bytes uncompressed). The only other changed member
+was `sound/player_saber.sndshd`. The parent fixture now writes
+`sample-copies.json` alongside its local summary. It uses size and CRC
+to shortlist candidates, then compares the actual bytes within the
+title or across titles for a shared consumer. Never use a matching
+digest to choose an authored reference.
+
+After this change 2,868 of 2,874 WAVs outside the media volumes have
+byte-identical candidates (400,055,478 bytes before compression).
+369 have multiple matches. These counts describe the combined retail
+setup, not guaranteed savings. The other six are the two titles'
+`beam_spark1` through `beam_spark3`. The beam importer copies 8-bit
+samples directly from `sound/ambience/`. Both titles' 44.1 kHz PCM16
+media samples match the original amplitudes after unsigned-to-signed
+expansion. Recheck the beam shader and loose export before retiring them.
+
 Continue the PK3 ownership review with the remaining native effect and
 weapon banks, shared bounce samples and scripted scene cues. Audit
 pose-dependent rack weapons and material derivatives independently of
