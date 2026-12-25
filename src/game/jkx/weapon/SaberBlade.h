@@ -368,12 +368,13 @@ inline const char *FlightSound( const idActor &owner, const idDict *profile, int
 		return profile->GetString( "spinSound" );
 	}
 	if ( gameLocal.isMultiplayer ) {
-		return academy ? "sound/jk3/weapons/saber/saberspin.wav" : "sound/jk2/saberspin.wav";
+		return academy ? "sound/jk3/weapons/saber/saberspin.wav" : "sound/jk2/weapons/saber/saberspin.wav";
 	}
 	if ( profile && !idStr::Icmp( profile->GetString( "saberType" ), "SABER_SITH_SWORD" ) ) {
 		return "sound/jk3/weapons/saber/saberspinoff.wav";
 	}
-	return va( "sound/jk2/saberspin%d.wav", SaberSpinCueSP( rank ) );
+	return va( academy ? "sound/jk3/weapons/saber/saberspin%d.wav" : "sound/jk2/weapons/saber/saberspin%d.wav",
+			   SaberSpinCueSP( rank ) );
 }
 
 inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank, bool returning,

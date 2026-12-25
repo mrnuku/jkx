@@ -63,6 +63,12 @@ def check_audio_owners(files, owners, title):
             if not sample.startswith(f"sound/{title}/") or not owners.get(sample, "").startswith(f"assets_{title}2"):
                 raise ValueError(f"{key} does not use a retail media member for {sample}")
     obsolete = (f"sound/jkx/{title}/music/",)
+    for cue in ("saberspin", "saberspin1", "saberspin2", "saberspin3", "saberhit"):
+        sample = f"sound/{title}/weapons/saber/{cue}.wav"
+        if not owners.get(sample, "").startswith(f"assets_{title}2"):
+            raise ValueError(f"Missing retail saber sample {sample}")
+        if title == "jk2" and f"sound/jk2/{cue}.wav" in owners:
+            raise ValueError(f"Redundant Outcast saber sample {cue}")
     if title == "jk3":
         obsolete += ("sound/jk3/anim_", "sound/jk3/step_", "sound/jk3/credits_light.wav",
                      "sound/jk3/credits_dark.wav", "sound/jk3/moves_button.wav", "sound/jk3/moves_esc.wav",

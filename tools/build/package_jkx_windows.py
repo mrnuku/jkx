@@ -50,6 +50,8 @@ def recipe():
         "energy_crackle": "sound/effects/energy_crackle.wav",
         "use_sentry": "sound/player/use_sentry.mp3",
     }.items()], ["sound/jk2/lightning_loop.wav", "sound/jk2/use_sentry.wav"])
+    phase("outcast-saber-sounds", [convert("--title", "jk2", "outcast-saber-sounds", retail)],
+          campaign.OUTCAST_SABER_SOUNDS)
     phase("jan", [convert(cmd, retail) for cmd in
                   ("jk2-gameplay-facial-poses", "jk2-jan-gameplay")], ["def/jan_gameplay_media.def"])
     phase("force-puff", [convert("jk2-force-puff", retail)], ["textures/jk2/force_push.jpg"])

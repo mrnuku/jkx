@@ -138,12 +138,6 @@ def outcast_hud_outputs(recipe):
                    "def/jk2mp_portraits.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd")
 
 
-def outcast_saber_sounds(recipe):
-    for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3")):
-        recipe.convert("--namespace", "jk2", "sound", RETAIL, f"sound/weapons/saber/{cue}.{ext}", cue)
-        recipe.require(f"sound/jk2/{cue}.wav")
-
-
 def standalone_post():
     """Setup exports the standalone scene. Only the lazy worker runs dmap."""
     plan = package_jkx_windows.recipe()
@@ -154,7 +148,6 @@ def standalone_post():
             recipe.command(*cmd)
         recipe.require(*phase["outputs"])
     outcast_hud_outputs(recipe)
-    outcast_saber_sounds(recipe)
     for cmd in plan["maps"][stem]["commands"]:
         recipe.command(*cmd)
     recipe.emit("restart")
@@ -174,6 +167,7 @@ def pit():
         "jk2-arena-text",
         "jk2-hud-holdables",
         "sound",
+        "outcast-saber-sounds",
         "force-puff",
         "bryar",
         "arsenal",
@@ -209,7 +203,6 @@ def pit():
                     recipe.require(output)
                     if cmd[1] == "jk2-classic-hud":
                         outcast_hud_outputs(recipe)
-    outcast_saber_sounds(recipe)
     for cmd in plan["maps"]["pit"]["commands"]:
         recipe.command(*cmd)
     return recipe.compile("waypoints")

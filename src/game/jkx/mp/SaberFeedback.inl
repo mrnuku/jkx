@@ -81,7 +81,7 @@ void jkxMultiplayerPlayer::PlaySaberFeedbackMP( const saberFeedback_t &hit ) {
 	}
 	if ( !clash && ( hit.tier || !academy ) ) {
 		const idSoundShader *custom = jkx::SaberProfileSound( *this, 0, "hitSound" );
-		const char			*sound	= academy ? "saberhit" : "sound/jk2/saberhit.wav";
+		const char			*sound	= academy ? "saberhit" : "sound/jk2/weapons/saber/saberhit.wav";
 		jkx::PlayHiltSound( *this, hit.point, custom ? custom->GetName( ) : sound );
 	}
 }

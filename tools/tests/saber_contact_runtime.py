@@ -787,7 +787,7 @@ def check_throw_ranks(text):
         assert low and "JKX_PLAYER_SABER_THROW" not in low, f"Rank {rank} launched below the 20-point reserve"
         trial = text.partition(f"THROW_CASE_{rank}")[2].partition(f"THROW_END_{rank}")[0]
         sounds = re.findall(r"^SABER_FLIGHT_SOUND .*?actor=player1 sample=(\S+) origin=(.*?) duration=(\d+)$", trial, re.M)
-        assert [sample for sample, _, _ in sounds] == [f"sound/jk2/saberspin{4-rank}.wav", "sound/jk2/saberhum4.wav"], sounds
+        assert [sample for sample, _, _ in sounds] == [f"sound/jk2/weapons/saber/saberspin{4-rank}.wav", "sound/jk2/saberhum4.wav"], sounds
         assert all(int(duration) > 0 for _, _, duration in sounds) and sounds[0][1] != sounds[1][1], sounds
         aim = re.findall(r"^SABER_THROW_AIM t=\d+ actor=player1 range=([\d.]+) posed=(\d) eyeOffset=([\d.]+) handOffset=([\d.]+)$", trial, re.M)
         assert aim and float(aim[0][0]) == (256 if rank == 1 else 400)
@@ -1668,13 +1668,13 @@ void prepareTravel() {
     if args.flight_audio_reload:
         original, restored = text.split("AUDIO_ORIGINAL ", 1)[1].split("AUDIO_RESTORED ", 1)
         restored, return_only = restored.split("RETURN_RESTORED ", 1)
-        for section, cues in ((original, ("saberspin3", "saberhum4", "saberhum4")),
-                              (restored, ("saberspin3", "saberhum4", "saberhum4")),
+        for section, cues in ((original, ("weapons/saber/saberspin3", "saberhum4", "saberhum4")),
+                              (restored, ("weapons/saber/saberspin3", "saberhum4", "saberhum4")),
                               (return_only, ("saberhum4", "saberhum4"))):
             snapshots = re.findall(r"SOUND_OUTPUT .*?SOUND_VOICES_END", section, re.S)
             assert len(snapshots) == len(cues)
             for snapshot, cue in zip(snapshots, cues, strict=True):
-                playing = re.findall(r"^SOUND_VOICE .*?state=playing .*?sample=sound/jk2/(saber(?:spin|hum)\d+)\.wav$", snapshot, re.M)
+                playing = re.findall(r"^SOUND_VOICE .*?state=playing .*?sample=sound/jk2/(weapons/saber/saberspin\d+|saberhum\d+)\.wav$", snapshot, re.M)
                 assert playing == [cue], (cue, playing)
             assert section.count("JKX_PLAYER_SABER_CATCH") == 1
         transition = r"^SABER_FLIGHT_SOUND .*actor=player1 .+$"

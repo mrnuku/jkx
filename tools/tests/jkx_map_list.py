@@ -40,18 +40,18 @@ class MapListTest(unittest.TestCase):
         rows = [re.findall(r'"([^"]+)"', line) for line in commands.splitlines()[1:]]
         plan = package_jkx_windows.recipe()
         phases = [cmd for phase in plan["phases"] for cmd in phase["commands"]]
-        self.assertEqual(rows[:len(phases)], phases)
-        self.assertEqual(rows[len(phases):-3], [
-            ["jkxQ3Convert", "--namespace", "jk2", "sound", "@retail@", f"sound/weapons/saber/{cue}.{ext}", cue]
-            for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3"))
-        ])
+        self.assertEqual(rows[:-3], phases)
+        self.assertEqual(rows.count(["jkxQ3Convert", "--title", "jk2", "outcast-saber-sounds", "@retail@"]), 1)
         self.assertEqual(rows[-3:], plan["maps"]["kejim_post"]["commands"])
         self.assertEqual([cmd[3] for cmd in rows[-3:]], ["scene", "sight-grid", "waypoints"])
         outputs = re.findall(r'^    require "([^"]+)"$', required, re.M)
         self.assertEqual(len(outputs), len(set(outputs)))
         self.assertTrue(all(path in outputs for phase in plan["phases"] for path in phase["outputs"]))
-        for cue in ("saberspin", "saberhit"):
-            self.assertIn(f"sound/jk2/{cue}.wav", outputs)
+        for recipe in (post, jkx_catalog.recipes()["jk2/pit"]):
+            self.assertEqual(recipe.count('"outcast-saber-sounds" "@retail@"'), 1)
+            for cue in ("saberspin", "saberhit", "saberspin1", "saberspin2", "saberspin3"):
+                self.assertIn(f'require "sound/jk2/weapons/saber/{cue}.wav"', recipe)
+                self.assertNotIn(f'require "sound/jk2/{cue}.wav"', recipe)
         self.assertEqual([path for path in outputs if path.startswith("maps/")], [
             f"maps/jk2/kejim_post.{suffix}" for suffix in ("map", "script", "entities.json", "sightgrid", "waypoints")
         ])
