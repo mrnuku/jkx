@@ -269,12 +269,12 @@ release preparation. The following stages describe planned functionality.
 | Q1 | Reduce the console entry point to validation and dispatch. Extract format owners with a per-run conversion context. | Preserve existing commands, diagnostics, namespaces, progress, cancellation and memory limits. Compare equivalent loose outputs before changing behavior. |
 | Q2 | Drive asset discovery from one ordered PK3 index per selected title. | Match patch precedence, including noncontiguous archives. Discover unreferenced assets. Detect case collisions, unsafe paths and duplicates. Exclude binaries and unrequested mods. |
 | Q3 | Plan typed jobs in three tiers and validate the playable map whitelist. | Trace each output to its source and handler. Prove two maps reuse one compatible asset. Reject missing references, dependency cycles and unsupported release map or mode requests. |
-| Q4 | Cache converted dependencies and record ownership. | Fingerprint effective source bytes, dependencies, shared manifest, converter version and settings. Verify no-op reruns, targeted rebuilds, repair and use without mounted retail sources on valid cache hits. |
-| Q5 | Write deterministic native PK4s or loose output from the same plan. | Reopen and verify every member, stable ordering, compression, size limits, checksums and duplicate paths. Failed writes leave the previous generation usable. |
+| Q4 | Cache converted dependencies by owner and version each converter independently. | Fingerprint effective source bytes, dependencies, shared manifest, handler version and settings. Confirm a gameplay-only update reuses valid packs offline and a handler change invalidates only dependent outputs. |
+| Q5 | Stream directly into native PK4s or write loose developer files from the same plan. | Check bounded memory, readback during conversion, deterministic ordering, compression, size limits, duplicate paths and member CRCs. Test interrupted publication and rollback. |
 | Q6 | Generate base packs and export all playable maps for installed titles at setup. | Check scene equivalence against full conversion, including brush geometry, model placement and script references. Measure both install orders, each title alone and removal of either. Show item progress, elapsed time, bytes and actionable failures. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
-| Q8 | Integrate the installer, hidden compilation worker, console precomputation and optional PBR cache. | Verify cancellation, restart, repair, hardware fallback and a playable base while enhancements run. Measure first and repeat loads independently. |
-| Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps from clean profiles without loose development content. Check offline reuse, save and settings preservation, NetRadiant loose mode, package manifests and release exclusions. |
+| Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
+| Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
 
 #### PK3 inventory and playable map whitelist
 
@@ -337,7 +337,7 @@ configs out of generated packs. Interpret required settings through typed handle
 | `jkx.pk4` | Repository-authored runtime content |
 | `assets_jkx0.pk4` | Shared outputs with verified source and conversion dependency identity |
 | `assets_jk20.pk4` … `assets_jk23.pk4`, `assets_jk30.pk4` … `assets_jk33.pk4` | Per-title families for materials and textures, models and animations, audio, and gameplay and scripts. Reserve additional volumes if size requires them. |
-| `maps_jk2_kejim_post.pk4`, `maps_jk3_yavin1b.pk4` and peers | Map-specific converted and compiled outputs |
+| `maps_jk2_kejim_post.pk4`, `maps_jk3_yavin1b.pk4` and peers | Setup exports and map-specific metadata. Track first-load compiled outputs separately so compilation leaves verified setup packs intact. |
 | `jkx_grids.pk4`, `jkxUpscale.pk4` | Separate lighting and optional inference inputs, subject to packaging approval. Keep generated PBR cache independent. |
 
 Generate retail-derived packs on the player's machine. Never mirror the PK3
@@ -348,6 +348,62 @@ Extend the loose-only map manifest to validate owned pack paths and member
 lists before mounting and registering declarations. Retain rejection of
 arbitrary archives. Publish validated generations atomically and protect
 manual edits. Keep retail-derived content out of the public installer.
+
+#### Direct PK4 writing
+
+Give native exporters a common output interface for loose files and archive
+members. Stream converted bytes into one `.pk4.pending` per destination with
+bounded buffers. Avoid an intermediate extracted asset tree. Support consumers
+that read earlier results through an index of finished members. Handle seeks
+and header backpatches in bounded per-member storage before compression.
+Fail explicitly when a job exceeds its budget or archive format limits.
+
+Use normalized names, stable ordering, fixed timestamps and reproducible
+compression settings. Finalize the directory, reopen the archive, check names
+and sizes against the plan, and decompress members to verify CRC32. Hash the
+finished archive. Publish packs and installation records as one recoverable
+generation. Keep pending files out of the mount list and restore the last
+valid generation after interruption. Replace affected packs as units. Avoid
+incremental patch chains and preserve unaffected packs.
+
+#### Automatic installer verification
+
+Maintain two small local records outside the generated archives.
+
+- `jkx/installation.cfg` records the format version, installed titles,
+  whitelist revision, converter versions and package ownership. Compare
+  these with the running build's requirements to decide compatibility.
+- `jkx/installation.sha256` records every installed converter-owned PK4 in
+  standard `sha256sum` text format, one lowercase 64-digit hexadecimal digest,
+  two spaces and a relative PK4 filename per line. Verify independently with
+  `sha256sum -c installation.sha256` from the package directory.
+
+Read both on every interactive launch before mounting converted content.
+Use `idLexer` without includes or expansion. Preserve each digest as text,
+including leading zeroes and digit-only hashes. Validate complete lines,
+safe canonical names, case-insensitive uniqueness and exact membership
+against the expected installed set. Exclude optional unbuilt jobs, writable
+PBR caches and user files. Keep upstream engine verification independent.
+Local checksums detect accidental changes and cannot authenticate a release.
+
+Reuse the file identity checks in [FileSystem.cpp](../../../src/framework/FileSystem.cpp)
+with a separate JKX cache sized for the installed list. The engine's verified
+pack record currently holds 16 entries. Require the same expected digest,
+path, size, timestamps, file identity, directory CRC digest and entry count
+for a cache hit. Hash the entire PK4 on any uncertainty or forced verification.
+Refresh the cache on a successful match. Stored ZIP CRCs alone cannot detect
+damaged payloads. Deep verification should read each member to locate damage.
+
+Continue silently when valid. On missing, corrupt or incompatible content,
+automatically reopen the installer splash with the affected packages and
+reason. Rebuild only failed or outdated packages and their affected dependents,
+then verify again before resuming startup. Request original directories only
+when reconstruction needs them. Never bless unknown files by regenerating
+checksums from an unverified installation. Keep saves, settings, shared
+assets and manual edits intact. Dedicated and hidden workers must report
+failures without recursively launching setup.
+
+#### PK3 inventory baseline
 
 Q0 inventory spot check on the local Steam installations, counting files
 by lowercased, slash-normalized path in ascending archive order.
