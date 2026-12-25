@@ -10,6 +10,7 @@ bool Prepare( const char *name );
 void RegisterCommands( );
 bool Promote( q3converter::campaignOutput_t *output );
 bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutput_t &output );
+bool ExportCampaign( const char *title, const char *base, q3converter::campaignOutput_t &output );
 #else
 inline bool Prepare( const char * ) {
 	return true;

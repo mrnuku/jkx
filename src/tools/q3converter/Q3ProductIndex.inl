@@ -165,7 +165,8 @@ static bool PublishMedia( publication_t &transaction, const char *title, assetSe
 	for ( int i = index.keys.GetNumKeyVals( ) - 1; i >= 0; --i ) {
 		const idStr leaf  = index.keys.GetKeyVal( i )->GetKey( );
 		const int	prior = index.consumers.GetInt( leaf );
-		if ( wanted.FindKey( leaf ) || !( prior & consumer ) || ( members.Num( ) && !leaf.Cmpn( "maps_", 5 ) ) ) {
+		const bool	campaign = !leaf.Cmpn( "maps_", 5 ) || leaf == "assets_jk33.pk4" || leaf == "assets_jk23.pk4";
+		if ( wanted.FindKey( leaf ) || !( prior & consumer ) || ( members.Num( ) && campaign ) ) {
 			continue;
 		}
 		++changed;
