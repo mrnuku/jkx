@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
+from jkx_actor_session import actor_session
 
 ACTOR = "q3_combat_actor_spawner_616_actor"
 UNIT = """
@@ -44,6 +45,31 @@ void strikeStick() {
 void fallSample() {
     sys.println("FALL_SAMPLE pose=" + $player1.getKey("parryFallPose"));
 }
+void knockDownNPC() {
+    float attempt;
+    for (attempt = 0; attempt < 8; attempt++) {
+        strikeStaff();
+        sys.wait(1);
+        if ($staff_target.getFloatKey("staffFall") > 0) { return; }
+        sys.wait(1);
+    }
+}
+void knockDownPlayer() {
+    float attempt;
+    for (attempt = 0; attempt < 8; attempt++) {
+        strikeStaff();
+        sys.wait(1);
+        if ($player1.getKey("parryFallPose") != "") {
+            fallSample();
+            sys.wait(5);
+            fallSample();
+            sys.wait(2.2);
+            fallSample();
+            return;
+        }
+        sys.wait(1);
+    }
+}
 void healthSample() {
     sys.println("STAFFSTATE " + $staff_user.getKey("staff_move") + " " + $staff_user.getOrigin());
     sys.println("POSITIONS " + $player1.getOrigin() + " " + $victim1.getOrigin());
@@ -77,12 +103,12 @@ def run(q4):
     commands += ["give weaponnum 13", "give ammo", "testWeaponScope weapon_concussion_rifle", "waitMsec 1600",
                  "testMission call healthSample", "wait 10", "openq4_testInput 75 zoom", "waitMsec 500",
                  "testMission call healthSample", "waitMsec 4000",
-                 # At skill 3 every Tusken roll crosses 19, independent of the RNG stream.
-                 "echo BEGIN_FALL", "g_skill 3", "testMission call strikeStaff", "waitMsec 4600",
+                 # Jedi Master projects to campaign skill 2. Rolls of 15 and
+                 # 18 should leave the target standing. Retry ordinary swings.
+                 "echo BEGIN_FALL", "g_skill 3", "testMission call knockDownNPC", "waitMsec 19000",
                  "remove staff_target", "remove side_target", "wait 10", "echo BEGIN_PLAYER_FALL",
-                 "setviewpos 363 -4660 978 0 0 0", "waitMsec 500", "testMission call strikeStaff",
-                 "waitMsec 1000", "testMission call fallSample", "waitMsec 5000", "testMission call fallSample",
-                 "waitMsec 2200", "testMission call fallSample", "wait 5", "quit"]
+                 "setviewpos 363 -4660 978 0 0 0", "waitMsec 500", "testMission call knockDownPlayer",
+                 "waitMsec 24000", "wait 5", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -91,8 +117,7 @@ def run(q4):
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+exec", "configs/" + cfg.name],
-                         180, visible=True, render_api="vulkan")
+                         actor_session(cfg), 300, visible=False, render_api="vulkan")
     finally:
         cfg.unlink(missing_ok=True)
         unit.unlink(missing_ok=True)
@@ -117,6 +142,12 @@ def run(q4):
         raise AssertionError("Expected three contacts and no fourth hit")
     initial, _, trial = segment.partition("BEGIN_FALL")
     npc, _, player = trial.partition("BEGIN_PLAYER_FALL")
+    for target, trace in (("staff_target", npc), ("player1", player)):
+        rolls = [int(x) for x in re.findall(r"STAFF_DAMAGE weapon=tusken_staff amount=(\d+)", trace)]
+        if (not rolls or any(x not in range(15, 31, 3) for x in rolls)
+                or any(x > 19 for x in rolls[:-1]) or rolls[-1] <= 19
+                or trace.count(f"STAFF_FALL actor={target} ") != 1):
+            raise AssertionError((target, rolls))
     fall = re.search(r"STAFF_FALL actor=staff_target fall=([23]) t=(\d+)", npc)
     rise = re.search(r"STAFF_RISE actor=staff_target fall=([23]) t=(\d+)", npc)
     if not fall or not rise or fall[1] != rise[1] or not 1200 <= int(rise[2]) - int(fall[2]) <= 1750:
