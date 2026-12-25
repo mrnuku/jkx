@@ -1,7 +1,8 @@
 """Verify native retail media or full campaign packages in both installation and removal orders."""
 
 import argparse
-from contextlib import contextmanager, nullcontext
+from collections import defaultdict
+from contextlib import ExitStack, contextmanager, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -219,6 +220,33 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                         if path.encode("ascii") not in archive.read(key):
                             raise ValueError(f"{key} does not use {path}")
     return dict(sha256=digests, packs=details)
+
+
+def audit_sample_copies(root, packs, logs):
+    """Find redundant bytes for review. Only the native importer can decide which source to use."""
+    candidates = defaultdict(list)
+    remaining = []
+    with ExitStack() as stack:
+        for name in sorted(packs):
+            archive = stack.enter_context(ZipFile(root / name))
+            for entry in archive.infolist():
+                if not entry.filename.endswith(".wav"):
+                    continue
+                title = entry.filename.split("/", 2)[1]
+                if name.startswith(("assets_jk22", "assets_jk32")):
+                    candidates[entry.CRC, entry.file_size].append((archive, entry, title))
+                else:
+                    remaining.append((name, archive, entry, title))
+        rows = []
+        for name, archive, entry, title in remaining:
+            data = archive.read(entry)
+            matches = sorted(other.filename for pack, other, owner in candidates[entry.CRC, entry.file_size]
+                             if title in (owner, "jkx") and pack.read(other) == data)
+            rows.append(dict(pack=name, path=entry.filename, bytes=len(data), matches=matches))
+    (logs / "sample-copies.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    matched = [row for row in rows if row["matches"]]
+    return dict(reviewed=len(rows), identical=len(matched), bytes=sum(row["bytes"] for row in matched),
+                ambiguous=sum(len(row["matches"]) > 1 for row in matched))
 
 
 def launch(q4, profile, cache, logs, label, command):
@@ -582,6 +610,8 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
         second = summary["workers"]["offline"]
         if first["sha256"] != second["sha256"] or first["mtime_ns"] != second["mtime_ns"]:
             raise ValueError("Offline startup relaunched the installer or changed installed files")
+        summary["sampleCopies"] = audit_sample_copies(root, first["packs"], logs)
+        (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         if baseline:
             key = "jk2_then_jk3" if len(titles) == 2 else f"only_{titles[0]}"
             expected = json.loads(baseline.read_text(encoding="utf-8"))["workers"][key]["sha256"]
