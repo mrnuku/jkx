@@ -1,5 +1,6 @@
 #include "Infantry.h"
 #include "BobaFett.h"
+#include "../../ai/StormtrooperTactics.h"
 #include "../../weapon/WeaponMelee.h"
 
 namespace jkx {
@@ -67,9 +68,9 @@ bool jkxNPC::InfantryPatrolJK3MP( ) {
 			 jkx::ArenaNPCSide( *candidate ) != sought || !ValidEnemyJK3MP( *candidate, false ) ) {
 			continue;
 		}
-		idActor		&actor		= static_cast<idActor &>( *candidate );
-		const idVec3 spot		= jkx::ArenaSenseOrigin( actor );
-		const float	 distanceSq = ( spot - origin ).LengthSqr( );
+		idActor		 &actor		 = static_cast<idActor &>( *candidate );
+		const idVec3  spot		 = jkx::ArenaSenseOrigin( actor );
+		const float	  distanceSq = ( spot - origin ).LengthSqr( );
 		const idDict &args		 = actor.spawnArgs;
 		const bool	  flying	 = actor.IsType( jkxMultiplayerPlayer::Type )
 									   ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberFlight( ).rank != 0
@@ -108,6 +109,30 @@ static void InfantryAimJK3MP( idDict &args, int change, int now, int skill ) {
 					 idMath::ClampInt( -30, args.GetInt( "aim", "3" ), args.GetInt( "currentAim" ) + change ) );
 	}
 	args.SetInt( "aimDebounce", now + 500 + ( 3 - skill ) * 100 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+}
+
+static void BlockedShotJK3MP( jkxNPC &actor, idEntity *hit ) {
+	idDict			   &args  = actor.spawnArgs;
+	const int			now	  = gameLocal.time;
+	const jk2::squad_t *group = CurrentSquadJK3MP( actor );
+	const bool			buddy = group && hit && group->members.FindIndex( gameLocal.GetSpawnId( hit ) ) >= 0;
+	const int			until = InfantryDuckUntilJK3MP( args.GetInt( "roamTime" ), args.GetInt( "stick" ) );
+	switch ( jk2::ResolveBlockedShot( !TimerDone( args, "duck", now ), !TimerDone( args, "stand", now ), buddy,
+									  buddy && !TimerDone( hit->spawnArgs, "duck", now ),
+									  buddy && !TimerDone( hit->spawnArgs, "stand", now ) ) ) {
+		case jk2::blockedShot_t::DUCK_SQUADMATE:
+			hit->spawnArgs.SetInt( "duck", until );
+			break;
+		case jk2::blockedShot_t::STAND:
+			args.SetInt( "stand", until );
+			break;
+		case jk2::blockedShot_t::SEEK_CLEAR_SHOT:
+			args.Delete( "roamTime" );
+			args.Delete( "stick" );
+			args.Delete( "duck" );
+			// Raven writes "attakDelay", leaving the actual attackDelay unchanged.
+			break;
+	}
 }
 
 static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternate, int now, int skill ) {
@@ -256,6 +281,8 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 			if ( clear ) {
 				spawnArgs.SetInt( "lastClearShotTime", now );
 				spawnArgs.SetVector( "enemyLastSeenLocation", spot );
+			} else {
+				jkx::BlockedShotJK3MP( *this, hit );
 			}
 		}
 	} else if ( SharesPVS( *target ) ) {
@@ -283,8 +310,27 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	} else if ( !scout && !spawnArgs.GetInt( "cp_point" ) ) {
 		UpdateGoalJK3MP( );
 	}
-	if ( visible || ( !scout && inPVS ) ) {
+	const jk2::squadState_t order	= static_cast<jk2::squadState_t>( spawnArgs.GetInt( "squadState" ) );
+	const bool				retreat = order == jk2::squadState_t::RETREAT;
+	const bool running = jkx::InfantryRunnerJK3MP( scout, retreat, order == jk2::squadState_t::TRANSITION );
+	const bool moving  = move.fl.moving && !recovering;
+	if ( moving ) {
+		spawnArgs.Delete( "duck" );
+	}
+	const bool duck = !jkx::TimerDone( spawnArgs, "duck", now );
+	if ( duck != spawnArgs.GetBool( "infantryDuck" ) ) {
+		SetCombatPointCrouch( duck );
+		spawnArgs.SetBool( "infantryDuck", duck );
+	}
+	const bool faceEnemy =
+		jkx::InfantryFaceEnemyJK3MP( visible, inPVS, scout, retreat, !jkx::TimerDone( spawnArgs, "flee", now ) );
+	if ( faceEnemy ) {
 		TurnToward( spot );
+	} else if ( moving ) {
+		// ST_CheckMoveState turns a retreating trooper along the route.
+		// Never fire backwards while running away, even with clear LOS.
+		TurnToward( move.moveDest );
+		return true;
 	}
 	if ( recovering ) {
 		return true;
@@ -293,7 +339,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	if ( !clear ) {
 		// ST_CheckFireState only permits covering fire for another runner.
 		const int seen = spawnArgs.GetInt( "enemyLastSeenTime" );
-		if ( !runner || scout || ally || !facing || !physicsObj.GetLinearVelocity( ).Compare( vec3_origin ) ||
+		if ( !runner || running || ally || !facing || !physicsObj.GetLinearVelocity( ).Compare( vec3_origin ) ||
 			 seen <= 0 || now - lastSeen >= 10000 || now - seen >= 10000 ||
 			 jk2::RandomInteger( gameLocal.random, 11 ) || !spawnArgs.GetVector( "enemyLastSeenLocation", "", aim ) ) {
 			return true;

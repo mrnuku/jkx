@@ -24,6 +24,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
 #include "GalakMech.h"
+#include "../jk3mp/ai/Perception.h"
 #include "Attack.h"
 #include "Jedi.h"
 #include "Stormtrooper.h"
@@ -2081,25 +2082,34 @@ void jkxNPC::UpdateAdvanceFight( ) {
 		move.range	  = 16.0f;
 		spawnArgs.SetInt( "goalTime", gameLocal.time + 100000 );
 	}
+	// NPC_BSAdvanceFight has no BSRun call. An empty movement command
+	// completes TID_BSTATE even if captureGoal was never assigned.
 	spawnArgs.Delete( "advanceFightPending" );
-	if ( !enemy.ent ) {
+	const bool arena = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP;
+	if ( arena ) {
+		CheckClassicEnemyJK3MP( );
+	} else if ( !enemy.ent ) {
 		CheckForEnemy( true, false );
 	}
 	if ( aifl.action || spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "no_ranged_fire" ) ) {
 		return;
 	}
 	idEntity *target = enemy.ent;
-	if ( !target || !target->IsType( idActor::Type ) || target->health <= 0 || ProtectedOpponent( target ) ) {
+	if ( !target || !target->IsType( idActor::Type ) || target->health <= 0 ||
+		 ( !arena && ProtectedOpponent( target ) ) ) {
 		return;
 	}
-	const idActor &opponent = *static_cast<idActor *>( target );
+	idActor		  &opponent = *static_cast<idActor *>( target );
 	idVec3		   muzzle;
 	idMat3		   axis;
-	if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
+	if ( arena ) {
+		muzzle = jkxWeaponFire::CalcMuzzlePointMP( jkxWeaponFire::Equipped( *this ), true, jk2::ActorHeadSpot( *this ),
+												   viewAxis );
+	} else if ( !GetAttachedMuzzle( spawnArgs.GetString( "weapon_attack", "e11" ), muzzle, axis ) ) {
 		muzzle = GetEyePosition( );
 	}
 	const idBounds &bounds = target->GetPhysics( )->GetAbsBounds( );
-	// Outcast's standing origin is 24 units above its hull bottom.
+	// Both titles measure the standing origin 24 units above the hull bottom.
 	idVec3 localMax = target->GetPhysics( )->GetBounds( )[ 1 ];
 	localMax.z -= 24.0f;
 	const idVec3 center	  = bounds[ 0 ] + localMax * 0.5f;
@@ -2108,27 +2118,36 @@ void jkxNPC::UpdateAdvanceFight( ) {
 		return;
 	}
 	TurnToward( center );
+	idVec3 aimPoint = center;
 	float scale = 1.0f;
-	if ( enemy.fl.inFov ) {
+	if ( arena ? jk2::ActorInFOV( *this, opponent, viewAxis[ 0 ], spawnArgs.GetFloat( "hfov", "90" ),
+								  spawnArgs.GetFloat( "vfov", "60" ) )
+			   : enemy.fl.inFov ) {
 		const idVec3 head	 = opponent.GetEyePosition( );
 		// Raven's NPC_BSAdvanceFight tries the head when cover blocks the center shot.
 		// Check the firing lane for allies before considering suppressive fire.
 		const idVec3 spots[] = { center, head };
 		trace_t		 trace;
 		idActor		*hitActor = NULL;
+		bool		 deadOn	  = false;
 		for ( int i = 0; i < 2; ++i ) {
 			gameLocal.TracePoint( this, trace, muzzle, spots[ i ], MASK_SHOT_BOUNDINGBOX, this );
 			idEntity *hit = gameLocal.GetTraceEntity( trace );
 			hitActor	  = hit && hit->IsType( idActor::Type ) ? static_cast<idActor *>( hit ) : NULL;
-			if ( hitActor && hitActor->team == opponent.team ) {
+			deadOn = hitActor &&
+					 ( arena ? hitActor == target || jkx::ArenaNPCSide( *this, true ) == jkx::ArenaNPCSide( *hitActor )
+							 : hitActor->team == opponent.team );
+			if ( deadOn ) {
 				break;
 			}
 			if ( i == 0 ) {
 				scale *= 0.75f;
 			}
 		}
-		if ( !hitActor || hitActor->team != opponent.team ) {
-			if ( hitActor && hitActor->team == team ) {
+		aimPoint = trace.endpos;
+		if ( !deadOn ) {
+			if ( hitActor &&
+				 ( arena ? jkx::ArenaNPCSide( *hitActor ) == jkx::ArenaNPCSide( *this ) : hitActor->team == team ) ) {
 				return;
 			}
 			scale *= 0.5f;
@@ -2148,7 +2167,11 @@ void jkxNPC::UpdateAdvanceFight( ) {
 	}
 	if ( jkx::NPCCheckAttack( spawnArgs.GetFloat( "aggression", "3" ), scale, gameLocal.random.RandomFloat( ),
 							  gameLocal.time, spawnArgs.GetInt( "shotTime" ) ) ) {
-		PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+		if ( arena ) {
+			OrderFireJK3MP( opponent, muzzle, aimPoint );
+		} else {
+			PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+		}
 	}
 }
 
@@ -2192,6 +2215,10 @@ void jkxNPC::UpdateNavGoalCombat( ) {
 	idEntity *goal = move.goalEntity.GetEntity( );
 	if ( !jkx::NavGoalFireSP( goal != NULL, move.fl.done, goal && ReachedGoal( *goal ), enemy.ent != NULL,
 							  spawnArgs.GetBool( "look_for_enemies", "1" ) ) ) {
+		return;
+	}
+	if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP ) {
+		NavigationFireJK3MP( );
 		return;
 	}
 	idAI::UpdateNavGoalCombat( );

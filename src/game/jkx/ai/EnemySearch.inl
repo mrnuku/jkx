@@ -82,7 +82,7 @@ bool jkxNPC::CheckEnemySP( bool checkAlerts ) {
 	return false;
 }
 
-void jkxNPC::TrackPursuitSP( ) {
+void jkxNPC::TrackPursuit( ) {
 	if ( !enemy.ent->IsType( idActor::Type ) || enemy.ent->health <= 0 ) {
 		return;
 	}
@@ -96,6 +96,8 @@ void jkxNPC::TrackPursuitSP( ) {
 	const int  spawnId	  = gameLocal.GetSpawnId( &target );
 	const bool sameTarget = spawnArgs.GetInt( "pursuitTarget" ) == spawnId;
 	const int  previous	  = sameTarget ? spawnArgs.GetInt( "pursuitNode", "-1" ) : -1;
+	const bool arena	  = gameLocal.isMultiplayer;
+	// A blocked route alone never sets NPCAI_LOST in the Academy server.
 	if ( hidden && !SharesPVS( target ) ) {
 		// NPC_CheckEnemy tests range first. A far target can be replaced
 		// without abandoning the chase when there is no closer opponent.
@@ -105,8 +107,12 @@ void jkxNPC::TrackPursuitSP( ) {
 			return;
 		}
 		if ( jkx::SearchLastWaypointSP( hunting, pursuing, previous ) ) {
+			if ( arena ) {
+				ActivateOrderJK3MP( "bs_search" );
+			} else {
+				spawnArgs.SetBool( "temporarySearch", true );
+			}
 			SearchStart( previous );
-			spawnArgs.SetBool( "temporarySearch", true );
 		}
 		ClearEnemy( );
 		return;
@@ -114,8 +120,9 @@ void jkxNPC::TrackPursuitSP( ) {
 	// Keep the last reachable node while pursuing, never sample the hidden
 	// target's new position when the observer has already lost contact.
 	if ( hunting && pursuing && ( !sameTarget || gameLocal.time >= spawnArgs.GetInt( "pursuitNext" ) ) ) {
-		const int node = AcademyBehavior( ) ? SearchNodeJK3( previous, target.GetPhysics( )->GetOrigin( ) )
-											: jk2::NearestWaypoint( target, previous );
+		const int node = arena				  ? jkx::SearchTargetNodeJK3MP( *this, target.GetPhysics( )->GetOrigin( ) )
+						 : AcademyBehavior( ) ? SearchNodeJK3( previous, target.GetPhysics( )->GetOrigin( ) )
+											  : jk2::NearestWaypoint( target, previous );
 		spawnArgs.SetInt( "pursuitNext", gameLocal.time + 100 );
 		if ( !sameTarget || ( node >= 0 && node != previous ) ) {
 			spawnArgs.SetInt( "pursuitTarget", spawnId );

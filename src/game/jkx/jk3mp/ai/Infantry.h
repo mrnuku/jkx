@@ -22,6 +22,19 @@ constexpr bool InfantryGuideJK3MP( weapon_t weapon, bool moving, int skill ) {
 	return weapon == weapon_t::WP_ROCKET_LAUNCHER && !moving && skill > 1;
 }
 
+// ST_CheckFireState lets a runner take a clear shot, never a speculative one.
+constexpr bool InfantryRunnerJK3MP( bool scout, bool retreat, bool transition ) {
+	return scout || retreat || transition;
+}
+
+constexpr bool InfantryFaceEnemyJK3MP( bool visible, bool inPVS, bool scout, bool retreat, bool fleeing ) {
+	return !retreat && !fleeing && ( visible || ( inPVS && !scout ) );
+}
+
+constexpr int InfantryDuckUntilJK3MP( int roam, int stick ) {
+	return roam > stick ? roam : stick;
+}
+
 // NPC_CheckEnemyStealth requires saberHolstered == 0. A player with one
 // blade of a pair lit still has an active saber, but misses this bonus.
 constexpr bool InfantryBladeJK3MP( bool activeEquipped, bool flying, int holstered, int sabers, int firstMask,

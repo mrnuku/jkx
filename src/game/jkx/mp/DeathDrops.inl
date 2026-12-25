@@ -1,6 +1,7 @@
 #include "../OutcastRandom.h"
 #include "../jk3mp/Siege.h"
 #include "DeathDrops.h"
+#include "../jk3mp/ai/Recovery.h"
 #include "../../Item.h"
 
 void jkxMultiplayerPlayer::ReturnCarriedFlag( bool suicide, bool noDrop ) {
@@ -16,31 +17,40 @@ void jkxMultiplayerPlayer::ReturnCarriedFlag( bool suicide, bool noDrop ) {
 	}
 }
 
-static idEntity *LaunchItem( jkxMultiplayerPlayer &player, const char *pickup, int slot, int quantity,
-							 const idVec3 &velocity, bool disarmed ) {
+static idEntity *LaunchItem( idPlayer &player, const char *pickup, int slot, int quantity, const idVec3 &velocity,
+							 bool disarmed, idActor *victim = NULL ) {
+	idActor		  &source  = victim ? *victim : player;
 	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
 	const idAngles angles( jkx::LaunchPitch( slot, academy ), velocity.ToYaw( ), jkx::LaunchRoll( slot, academy ) );
 	idDict args;
-	args.SetVector( "origin", jkx::OutcastActorOrigin( player ) );
-	args.SetInt( "instance", player.GetInstance( ) );
+	args.SetVector( "origin", jkx::OutcastActorOrigin( source ) );
+	args.SetInt( "instance", source.GetInstance( ) );
 	args.SetMatrix( "rotation", angles.ToMat3( ) );
 	args.SetInt( slot ? "tossCount" : "count", quantity );
 	if ( disarmed ) {
-		args.SetInt( "tossOwner", gameLocal.GetSpawnId( &player ) );
+		args.SetInt( "tossOwner", gameLocal.GetSpawnId( &source ) );
 		args.SetInt( "tossUntil", gameLocal.time + 1500 );
 	}
 	idEntity *item = player.DropItem( pickup, args, velocity );
 	if ( item ) {
 		item->PostEventMS( &EV_Remove, 30000 );
 		if ( d_predictionLog.GetBool( ) ) {
-			const idVec3 offset = item->GetPhysics( )->GetOrigin( ) - player.GetPhysics( )->GetOrigin( );
+			const idVec3 offset = item->GetPhysics( )->GetOrigin( ) - source.GetPhysics( )->GetOrigin( );
 			gameLocal.Printf( "JKX_LAUNCH_ITEM slot=%d item=%d weapon=%d offset=%.2f speed=%.2f pitch=%.0f roll=%.0f "
-							  "until=%d time=%d\n", player.entityNumber, item->entityNumber, slot, offset.z,
+							  "until=%d time=%d\n",
+							  source.entityNumber, item->entityNumber, slot, offset.z,
 							  item->GetPhysics( )->GetLinearVelocity( ).Length( ), angles.pitch, angles.roll,
 							  item->spawnArgs.GetInt( "tossUntil" ), gameLocal.time );
 		}
 	}
 	return item;
+}
+
+bool jkx::LaunchNPCWeaponJK3MP( idPlayer &caster, idActor &owner, int slot, int count, const idVec3 &velocity ) {
+	// The player declaration owns the converted weapon drops. The NPC
+	// supplies the actual launch origin, pickup lock and instance.
+	const char *pickup = caster.spawnArgs.GetString( va( "def_toss%d", slot ) );
+	return *pickup && LaunchItem( caster, pickup, slot, count, velocity, true, &owner );
 }
 
 static void DropDeathItem( jkxMultiplayerPlayer &player, const char *pickup, int slot, int quantity, float angle ) {

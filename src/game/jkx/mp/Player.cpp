@@ -7532,6 +7532,17 @@ static bool ThrowVisibleMP( idPlayer &actor, idEntity &other, const idVec3 &orig
 							  trace.fraction == 1 || trace.c.entityNum == other.entityNumber );
 }
 
+static bool ThrowArcMP( idEntity &other, int rank, const idVec3 &eye, const idAngles &angles ) {
+	if ( rank == 1 ) {
+		return true;
+	}
+	const float	 halfArc = rank == 2 ? 30 : 90;
+	const idVec3 waist	 = other.GetPhysics( )->GetOrigin( ) - other.GetPhysics( )->GetGravityNormal( ) * 24;
+	idAngles	 delta	 = ( waist - eye ).ToAngles( ) - angles;
+	delta.Normalize180( );
+	return idMath::Fabs( delta.pitch ) <= halfArc && idMath::Fabs( delta.yaw ) <= halfArc;
+}
+
 void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	jkx::BotForceSoundMP( entityNumber );
 	predicted.forcePower -= 20;
@@ -7565,14 +7576,8 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 			 ( rank > 1 && check && !ForcePowerUsableOn( *static_cast<jkxMultiplayerPlayer *>( other ), power ) ) ) {
 			continue;
 		}
-		if ( rank > 1 ) {
-			const float	 halfArc = rank == 2 ? 30 : 90;
-			const idVec3 waist	 = other->GetPhysics( )->GetOrigin( ) - other->GetPhysics( )->GetGravityNormal( ) * 24;
-			idAngles	 delta	 = ( waist - CommandEyePosition( ) ).ToAngles( ) - viewAngles;
-			delta.Normalize180( );
-			if ( idMath::Fabs( delta.pitch ) > halfArc || idMath::Fabs( delta.yaw ) > halfArc ) {
-				continue;
-			}
+		if ( !ThrowArcMP( *other, rank, eye, viewAngles ) ) {
+			continue;
 		}
 		if ( ThrowVisibleMP( *this, *other, origin, eye, forward, academy, pvs, false ) ) {
 			ApplyThrow( *static_cast<jkxMultiplayerPlayer *>( other ), rank, pull );
@@ -7581,6 +7586,7 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	// Native point projectiles need not carry solid contents. Collect brush
 	// uses first so callbacks cannot invalidate the active entity walk.
 	idList<idEntityPtr<idEntity>> brushes;
+	idList<idEntityPtr<jkxNPC>>	  disarms;
 	for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other; other = other->spawnNode.Next( ) ) {
 		if ( ( aimed && aimed != other ) || other->GetInstance( ) != GetInstance( ) || other->IsHidden( ) ) {
 			continue;
@@ -7596,6 +7602,10 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 				missile.RedirectForceMissile( *this, dir,
 											  jkx::ReflectedSpeedMP( velocity.Length( ), shooter == this ) );
 			}
+		} else if ( academy && pull && other->IsType( jkxNPC::Type ) && other->health > 0 && !jkx::SiegeJK3MP( ) &&
+					jkx::DuelOpponentMP( *this ) < 0 && ThrowArcMP( *other, rank, eye, viewAngles ) &&
+					ThrowVisibleMP( *this, *other, origin, eye, forward, academy, pvs, false ) ) {
+			disarms.Alloc( ) = static_cast<jkxNPC *>( other );
 		} else if ( !pull && other->IsType( jkxDeadSaber::Type ) ) {
 			if ( ThrowVisibleMP( *this, *other, origin, eye, forward, academy, pvs, false ) ) {
 				static_cast<jkxDeadSaber *>( other )->Push( origin, forward );
@@ -7611,6 +7621,12 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
+	// LaunchItem inserts a new entity. Finish gathering candidates first.
+	for ( int i = 0; i < disarms.Num( ); ++i ) {
+		if ( disarms[ i ].GetEntity( ) ) {
+			disarms[ i ]->PullWeaponJK3MP( *this, rank );
+		}
+	}
 	jkx::ForceDoor( *this, origin, eye, forward, 1024.0f, 0.6f, pull, rank );
 	for ( int i = 0; i < brushes.Num( ); ++i ) {
 		idEntity *other = brushes[ i ].GetEntity( );

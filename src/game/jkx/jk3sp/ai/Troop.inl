@@ -1,4 +1,7 @@
 #include "Troop.h"
+#include "../../ai/CeilingTurret.h"
+#include "../../ai/PortableSentry.h"
+#include "../../vehicle/Emplaced.h"
 
 bool jkxStormtrooper::ForceThrowReceiver( ) const {
 	return BobaReceiver( ) ||
@@ -289,6 +292,78 @@ static jkxStormtrooper *NearbyTroopJK3( jkxStormtrooper &actor, bool merge ) {
 	return result;
 }
 
+namespace jkx {
+// Pmove measures completed displacement. Pushing against a wall
+// must not make a stationary target sound like a running one.
+// RunPhysics saves the starting origin and restores it on rollback.
+static float TroopMoveSpeedJK3( idEntity &target ) {
+	idPhysics *body = target.GetPhysics( );
+	if ( body->IsType( idPhysics_Player::Type ) ) {
+		return TroopResultSpeedJK3( static_cast<idPhysics_Player *>( body )->GetMoveDelta( ).Length( ),
+									gameLocal.msec );
+	}
+	if ( body->IsType( idPhysics_Monster::Type ) && !body->IsAtRest( ) ) {
+		return TroopResultSpeedJK3( static_cast<idPhysics_Monster *>( body )->GetMoveDelta( ).Length( ),
+									gameLocal.msec );
+	}
+	return 0.0f;
+}
+
+// CTroop::ScanForTarget retains the gun itself as the tracked entity.
+// Only G_SetEnemy resolves an emplaced gun to its current operator.
+static idEntity *TroopTargetJK3( jkxStormtrooper &observer, idEntity *candidate ) {
+	if ( !candidate || candidate == &observer || candidate->health <= 0 || candidate->fl.notarget ||
+		 candidate->IsHidden( ) || !observer.IsAllowedTarget( candidate ) || !observer.CanAssignEnemy( *candidate ) ) {
+		return NULL;
+	}
+	if ( candidate->IsType( idActor::Type ) ) {
+		return observer.ValidOpponentSP( candidate ) ? candidate : NULL;
+	}
+	if ( candidate->IsType( jkxCeilingTurret::Type ) ) {
+		const jkxCeilingTurret &gun = *static_cast<jkxCeilingTurret *>( candidate );
+		return TroopTurretJK3( gun.Turbo( ), gun.ProtectedTeam( ), ActorSideSP( observer ) ) ? candidate : NULL;
+	}
+	if ( candidate->IsType( jkxPortableSentry::Type ) ) {
+		const jkxPortableSentry &gun = *static_cast<jkxPortableSentry *>( candidate );
+		const int				 side =
+			gun.Owner( ) ? ActorSideSP( *gun.Owner( ) ) : gun.spawnArgs.GetInt( "turret_protected_team", "-1" );
+		return TroopTurretJK3( false, side, ActorSideSP( observer ) ) ? candidate : NULL;
+	}
+	return candidate->IsType( jkxEmplaced::Type ) && ControlledEnemySP( observer, candidate, true ) ? candidate : NULL;
+}
+
+static idVec3 TroopScanPointJK3( idEntity &target ) {
+	if ( !target.IsType( idActor::Type ) ) {
+		return target.GetPhysics( )->GetOrigin( );
+	}
+	idActor &actor = static_cast<idActor &>( target );
+	if ( !actor.spawnArgs.GetInt( "leanofs" ) ) {
+		return OutcastActorOrigin( actor );
+	}
+	if ( actor.IsType( idPlayer::Type ) ) {
+		const idVec3 &eye = static_cast<idPlayer &>( actor ).firstPersonViewOrigin;
+		return eye != vec3_origin ? eye : actor.GetEyePosition( );
+	}
+	idVec3 eye;
+	jk2::ActorSightPose( actor, eye, NULL, false );
+	return eye;
+}
+
+static idVec3 TroopAimPointJK3( idEntity &target, const idVec3 &scan ) {
+	if ( !target.IsType( idActor::Type ) ) {
+		return scan;
+	}
+	if ( target.IsType( idPlayer::Type ) ) {
+		const idPlayer &player = static_cast<idPlayer &>( target );
+		const int		lean   = player.spawnArgs.GetInt( "leanofs" );
+		if ( lean && player.firstPersonViewOrigin != vec3_origin ) {
+			return TroopHeadJK3( scan, player.viewAngles.ToMat3( )[ 1 ], lean );
+		}
+	}
+	return jk2::ActorHeadSpot( static_cast<idActor &>( target ) );
+}
+} // namespace jkx
+
 // Trooper_UpdateTroop and CTroop::Update. Keep the roster on its actors:
 // spawn IDs survive saves, and a dead or reassigned leader owns no global slot.
 bool jkxStormtrooper::ScanTroopTargetJK3( ) {
@@ -393,16 +468,17 @@ bool jkxStormtrooper::ScanTroopTargetJK3( ) {
 	args.SetInt( "troopCount", count );
 	idEntityPtr<idEntity> tracked;
 	tracked.SetSpawnId( args.GetInt( "troopTarget" ) );
-	idEntity *target = head->HostileEnemy( tracked.GetEntity( ), true );
-	if ( !target || target->IsHidden( ) || !head->CanAssignEnemy( *target ) ) {
-		target = NULL;
+	idEntity *target = jkx::TroopTargetJK3( *head, tracked.GetEntity( ) );
+	if ( head->spawnArgs.GetBool( "locked_enemy" ) && head->GetEnemy( ) ) {
+		target = jkx::TroopTargetJK3( *head, head->GetEnemy( ) );
+	}
+	if ( !target || target != tracked.GetEntity( ) ) {
+		// A replacement must earn its own firing window, even if the
+		// previous target was visible immediately before the switch.
 		args.Delete( "troopSeen" );
 		args.Delete( "troopAim" );
 	}
-	if ( head->spawnArgs.GetBool( "locked_enemy" ) && head->GetEnemy( ) ) {
-		target = head->HostileEnemy( head->GetEnemy( ), true );
-	}
-	const idVec3 eye  = head->GetEyePosition( );
+	const idVec3 eye  = jk2::ActorHeadSpot( *head );
 	const float	 view = args.GetFloat( "vis_range", "1024" );
 	const float	 hear = args.GetFloat( "earshot", args.GetString( "earRange", "1024" ) );
 	// Only the leader scans. A tracked opponent is not replaced by a
@@ -410,26 +486,28 @@ bool jkxStormtrooper::ScanTroopTargetJK3( ) {
 	const int first = target ? target->entityNumber : 0;
 	const int stop	= target ? first + 1 : gameLocal.num_entities;
 	for ( int i = first; i < stop; ++i ) {
-		idEntity *ent = gameLocal.entities[ i ];
-		if ( !head->HostileEnemy( ent, true ) || ent->IsHidden( ) || !head->CanAssignEnemy( *ent ) ) {
+		idEntity *ent = jkx::TroopTargetJK3( *head, gameLocal.entities[ i ] );
+		if ( !ent ) {
 			continue;
 		}
-		idActor		&actor	  = *static_cast<idActor *>( ent );
-		const idVec3 position = jkx::OutcastActorOrigin( actor );
+		const idVec3 position = jkx::TroopScanPointJK3( *ent );
 		idVec3		 toward	  = position - jkx::OutcastActorOrigin( *head );
 		const float	 distance = toward.Normalize( );
-		const bool	 saber	  = jkx::HasActiveSaber( actor );
+		const bool	 saber	  = ent->IsType( idActor::Type ) && jkx::HasActiveSaber( *ent );
 		bool		 seen	  = false;
 		if ( jkx::TroopSight( distance, view, toward * head->viewAxis[ 0 ], saber ) ) {
-			trace_t trace;
-			gameLocal.TracePoint( head, trace, eye, position, MASK_OPAQUE, head );
-			seen = trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == ent;
+			seen = head->SightLineSP( eye, position, *ent );
 		}
-		if ( !seen && !jkx::TroopHearing( distance, hear,
-										  ent->GetPhysics( )->GetLinearVelocity( ).Length( ) /
-											  Max( 1, cvarSystem->GetCVarInteger( "g_speed" ) ),
-										  saber ) ) {
+		if ( !seen &&
+			 !jkx::TroopHearing( distance, hear,
+								 jkx::TroopMoveSpeedJK3( *ent ) / Max( 1, cvarSystem->GetCVarInteger( "g_speed" ) ),
+								 saber ) ) {
 			continue;
+		}
+		if ( head->DebugActions( ) &&
+			 ( target != ent || ent->spawnArgs.GetInt( "leanofs" ) || ( seen && !args.FindKey( "troopSeen" ) ) ) ) {
+			gameLocal.Printf( "JK3_TROOP_TARGET actor=%s target=%s seen=%d lean=%d point=(%s)\n", head->GetName( ),
+							  ent->GetName( ), seen, ent->spawnArgs.GetInt( "leanofs" ), position.ToString( 2 ) );
 		}
 		if ( !target || now - args.GetInt( "troopKnown" ) > 8000 ) {
 			head->PlayCombatVoice( target ? "sight" : "detected" );
@@ -440,7 +518,7 @@ bool jkxStormtrooper::ScanTroopTargetJK3( ) {
 		args.SetBool( "troopVisited", false );
 		if ( seen ) {
 			args.SetInt( "troopSeen", now );
-			args.SetVector( "troopAim", jk2::ActorHeadSpot( actor ) - idVec3( 0, 0, 10 ) );
+			args.SetVector( "troopAim", jkx::TroopAimPointJK3( *ent, position ) - idVec3( 0, 0, 10 ) );
 		}
 		break;
 	}
@@ -538,14 +616,14 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 	}
 	idEntityPtr<idEntity> tracked;
 	tracked.SetSpawnId( head->spawnArgs.GetInt( "troopTarget" ) );
-	idEntity *target = HostileEnemy( tracked.GetEntity( ), true );
-	if ( !target || target->IsHidden( ) || !CanAssignEnemy( *target ) ||
-		 ( spawnArgs.GetBool( "locked_enemy" ) && GetEnemy( ) && GetEnemy( ) != target ) ) {
+	idEntity *target   = jkx::TroopTargetJK3( *this, tracked.GetEntity( ) );
+	idEntity *opponent = ControlledEnemySP( *this, target, true );
+	if ( !opponent || ( spawnArgs.GetBool( "locked_enemy" ) && GetEnemy( ) && GetEnemy( ) != opponent ) ) {
 		return false;
 	}
-	if ( GetEnemy( ) != target ) {
-		SetEnemy( target );
-		if ( GetEnemy( ) != target ) {
+	if ( GetEnemy( ) != opponent ) {
+		SetEnemy( opponent );
+		if ( GetEnemy( ) != opponent ) {
 			return false;
 		}
 	}
@@ -668,8 +746,7 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 		if ( buddy->team == team && buddy->health > 0 && buddy->AcademyBehavior( ) && !buddy->aifl.scripted &&
 			 !buddy->ForcedMarch( ) && !buddy->leader && !buddy->spawnArgs.GetBool( "weapon_none" ) &&
 			 jkx::TroopEligible( jkxWeaponFire::Equipped( *buddy ), buddy->spawnArgs.GetBool( "no_groups" ) ) &&
-			 jkx::TroopCanKneel( buddy->GetPhysics( )->GetLinearVelocity( ).Length( ),
-								 buddy->spawnArgs.GetBool( "troopKneel" ), now,
+			 jkx::TroopCanKneel( jkx::TroopMoveSpeedJK3( *buddy ), buddy->spawnArgs.GetBool( "troopKneel" ), now,
 								 buddy->spawnArgs.GetInt( "kneelTime" ) ) ) {
 			buddy->spawnArgs.SetBool( "troopKneel", true );
 			buddy->spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );

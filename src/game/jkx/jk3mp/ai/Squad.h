@@ -28,4 +28,15 @@ constexpr bool PassSquadGoalJK3MP( bool blocked, bool script, bool sameSquad, bo
 constexpr int NextSquadMemberJK3MP( int current, int members ) {
 	return current + 1 >= members ? 0 : current + 1;
 }
+
+// ST_Move holds immediately on contact with the enemy. Native obstacle
+// avoidance can still route around other contacts until navigation fails.
+constexpr bool HoldPositionJK3MP( bool enemyContact, bool blocked, bool transferred ) {
+	return enemyContact || ( blocked && !transferred );
+}
+
+constexpr bool AvoidCloseThreatJK3MP( bool inPVS, bool transitioning, bool unsafeRocket, bool exposed, bool saber,
+									  float distanceSq ) {
+	return inPVS && !transitioning && ( unsafeRocket || ( exposed && saber && distanceSq < 256 * 256 ) );
+}
 }

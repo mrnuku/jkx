@@ -24,8 +24,9 @@ public:
 				 const float damageScale, const int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
-private:
 	bool Turbo( ) const;
+
+private:
 	void PlayTurboAnim( const char *name );
 	bool SetTurretEnemy( idEntity *target );
 	void Event_SetNamedEnemy( const char *target );
