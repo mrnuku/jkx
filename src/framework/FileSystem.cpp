@@ -4125,7 +4125,26 @@ int idFileSystemLocal::GetFileList( const char *relativePath, const idStrList &e
 				if ( pathLength && ( name[ pathLength ] == '\0' || name[pathLength - 1] != '/' ) ) {
 					continue;
 				}
- 
+
+				// ZIP writers can omit directory entries. Recursive declaration
+				// scans still need each immediate child, once per search path.
+				if ( extensions.Num( ) == 1 && extensions[ 0 ] == "/" ) {
+					const char *child = name + pathLength;
+					const char *slash = strchr( child, '/' );
+					if ( !slash || slash == child ) {
+						continue;
+					}
+					work = buildBuffer[ i ].name.Mid( pathLength, static_cast<int>( slash - child ) );
+					if ( work == "." || work == ".." ) {
+						continue;
+					}
+					if ( fullRelativePath && pathLength ) {
+						work = idStr( relativePath ) + "/" + work;
+					}
+					AddUnique( work, list, hashIndex );
+					continue;
+				}
+
 				// make sure the file is not in a subdirectory
 				for ( j = pathLength; name[j+1] != '\0'; j++ ) {
 					if ( name[j] == '/' ) {
