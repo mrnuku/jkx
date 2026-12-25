@@ -2,14 +2,27 @@
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 from pathlib import Path
 import shutil
 import sys
 import tempfile
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, sha256_file
+
+
+def scene_files(game):
+    for path in game.rglob("*"):
+        key = path.relative_to(game)
+        if key.parts[0] in {"_oq4", "cache", "configs", "generated", "logs", "products"}:
+            continue
+        if path.parent == game and (path.name == "config.spec" or path.suffix == ".cfg"):
+            continue
+        if path.is_file():
+            yield key.as_posix(), path
 
 
 def loose_reference(q4, base, logs):
@@ -22,20 +35,80 @@ def loose_reference(q4, base, logs):
         command = ["+set", "jkx_worker", "1",
                    "+jkxQ3Convert", "extract", str(base / "assets0.pk3"), "maps/pit.bsp", "pit",
                    "+jkxQ3Convert", "--namespace", "jk2", "scene", str(bsp), "0", "pit", str(base), "brush-world",
+                   "+jkxQ3Convert", "--namespace", "jk2", "waypoints", str(bsp), "pit", str(base),
                    "+jkxQ3Convert", "test-pit-variant", str(pit)]
         native_run(CLIENT, RUNTIME, q4, profile, cache, "reference", command, 300, render_api="vulkan")
         log = profile / "jkx/logs/reference.log"
         shutil.copyfile(log, logs / log.name)
         variant, = (line for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
                     if line.startswith("jkxQ3Convert: Pit2 variant "))
-        return sha256_file(bsp), sha256_file(pit), variant
+        members = {key: sha256_file(path) for key, path in scene_files(profile / "jkx") if path != bsp}
+        if "maps/jk2/pit.waypoints" not in members:
+            raise ValueError("Missing loose Pit waypoint reference")
+        return sha256_file(bsp), sha256_file(pit), variant, members
+
+
+def export_pack(q4, base, profile, logs, *, reject=False):
+    label = "invalid_pit" if reject else "packed_pit"
+    game = profile / "jkx"
+    engine = game / f"logs/{label}.log"
+    command = ["+set", "jkx_worker", "1", "+jkxQ3Convert", "--title", "jk2", "pack-scene", "jk2/pit", str(base)]
+    try:
+        native_run(CLIENT, RUNTIME, q4, profile, profile / "cache", label, command, 300, render_api="vulkan")
+    finally:
+        for path in (engine, profile / f"{label}-process.log"):
+            if path.is_file():
+                shutil.copyfile(path, logs / path.name)
+    log = engine.read_text(encoding="utf-8", errors="replace")
+    if ("jkxQ3Convert: pack-scene failed for jk2/pit" in log) != reject:
+        raise RuntimeError(f"Unexpected pack-scene result in {logs / engine.name}")
+    loose = [name for name, _ in scene_files(game)]
+    if loose:
+        raise ValueError(f"Packed export leaked loose files: {loose[:10]}")
+    root = game / "products"
+    return {path.relative_to(root).as_posix(): sha256_file(path) for path in root.rglob("*")
+            if path.is_file() and path != root / "jkx-publish.lock"}
+
+
+def packed_scenes(q4, base, logs, variant, members):
+    with tempfile.TemporaryDirectory(prefix="pit-pack-", dir=resolved_root(SCRATCH)) as tmp:
+        profile = Path(tmp)
+        (profile / "cache").mkdir()
+        root = profile / "jkx/products"
+        published = export_pack(q4, base, profile, logs)
+        _, length, digest = variant.rsplit(" ", 2)
+        packs = {"maps_jk2_pit.pk4": members, "maps_jk2_pit2.pk4": {"maps/jk2/pit2.map": digest}}
+        if published.keys() != packs.keys() | {"installation.cfg", "installation.sha256"}:
+            raise ValueError(f"Unexpected scene products: {sorted(published)}")
+        expected = [f"{published[name]}  {name}" for name in sorted(packs)]
+        if (root / "installation.sha256").read_text(encoding="ascii").splitlines() != expected:
+            raise ValueError("Incorrect scene package checksums")
+        cfg = (root / "installation.cfg").read_text(encoding="utf-8")
+        for name, contents in packs.items():
+            if f'"{name}"' not in cfg:
+                raise ValueError(f"Missing package record for {name}")
+            with ZipFile(root / name) as archive:
+                if sorted(archive.namelist()) != sorted(contents):
+                    delta = sorted(set(archive.namelist()) ^ contents.keys())
+                    raise ValueError(f"{name} has duplicate or mismatched members: {delta[:10]}")
+                for entry in archive.infolist():
+                    with archive.open(entry) as stream:
+                        if hashlib.file_digest(stream, "sha256").hexdigest() != contents[entry.filename]:
+                            raise ValueError(f"{name}/{entry.filename} differs from loose conversion")
+                    if entry.filename == "maps/jk2/pit2.map" and entry.file_size != int(length):
+                        raise ValueError("Incorrect Pit2 variant length")
+            print(name, len(contents), "members", published[name], flush=True)
+        empty = profile / "empty-base"
+        empty.mkdir()
+        if export_pack(q4, empty, profile, logs, reject=True) != published:
+            raise ValueError("Failed Pit re-export changed the previous generation")
 
 
 def run(q4, outcast, academy):
     logs = ROOT / ".tmp/jkx/setup-scenes" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
     print(logs, sha256_file(CLIENT), flush=True)
-    bsp_hash, pit_hash, variant = loose_reference(q4, outcast, logs)
+    bsp_hash, pit_hash, variant, members = loose_reference(q4, outcast, logs)
     with tempfile.TemporaryDirectory(prefix="scenes-", dir=resolved_root(SCRATCH)) as tmp:
         profile = Path(tmp)
         cache = profile / "cache"
@@ -71,7 +144,8 @@ def run(q4, outcast, academy):
             print(path, sha256_file(generated))
             if sha256_file(generated) != sha256_file(reference):
                 raise ValueError(f"{path} differs from staged reference")
-        print("Setup scene checks passed")
+    packed_scenes(q4, outcast, logs, variant, members)
+    print("Setup scene checks passed")
 
 
 if __name__ == "__main__":

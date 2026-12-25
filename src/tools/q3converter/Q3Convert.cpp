@@ -66,6 +66,7 @@
 #include <minimp3.h>
 #include <zlib-ng.h>
 #include "../../framework/DurableFile.h"
+#include "../../framework/FileOverlay.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../framework/Session_local.h"
 #include "../../idlib/CryptoHash.h"
@@ -20018,6 +20019,8 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3PitVariant.inl"
 #include "Q3Products.inl"
 #include "Q3ProductIndex.inl"
+#include "Q3SceneStore.inl"
+#include "Q3ScenePack.inl"
 
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
@@ -20054,8 +20057,9 @@ static void DispatchConversion( const idCmdArgs &args ) {
 		dir.StripFilename( );
 		const bool writer  = TestPackWriter( );
 		const bool journal = TestPublication( dir );
-		common->Printf( "jkxQ3Convert: pack fixtures %s (writer %d, journal %d)\n",
-						writer && journal ? "passed" : "failed", writer, journal );
+		const bool store   = TestSceneStore( dir + "/test-scene.spool" );
+		common->Printf( "jkxQ3Convert: pack fixtures %s (writer %d, journal %d, scene %d)\n",
+						writer && journal && store ? "passed" : "failed", writer, journal, store );
 		return;
 	}
 	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-cache" ) ) {
@@ -20117,6 +20121,13 @@ static void DispatchConversion( const idCmdArgs &args ) {
 		if ( !idStr::Cmp( args.Argv( first ), "remove" ) ) {
 			if ( args.Argc( ) != first + 1 || context.mods.Num( ) || !ExportMedia( title, NULL, true ) ) {
 				common->Warning( "jkxQ3Convert: remove failed for %s", title );
+			}
+			return;
+		}
+		if ( !idStr::Cmp( args.Argv( first ), "pack-scene" ) ) {
+			if ( args.Argc( ) != first + 3 ||
+				 !ExportScenePack( title, args.Argv( first + 1 ), args.Argv( first + 2 ) ) ) {
+				common->Warning( "jkxQ3Convert: pack-scene failed for %s", args.Argv( first + 1 ) );
 			}
 			return;
 		}

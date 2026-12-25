@@ -1,0 +1,190 @@
+// Keep scene-dependent declarations, attachments and geometry together.
+// A derived map inherits its parent's outputs and owns only its map text.
+static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char *base, const char *operation ) {
+	const char *stem = map.id + 4;
+	idCmdArgs	args;
+	args.AppendArg( "jkxQ3Convert" );
+	args.AppendArg( operation );
+	args.AppendArg( idStr( "@" ) + map.id );
+	const bool scene = !idStr::Cmp( operation, "scene" );
+	if ( scene ) {
+		args.AppendArg( "0" );
+	}
+	args.AppendArg( stem );
+	args.AppendArg( base );
+	if ( idStr::Cmp( args.Argv( args.Argc( ) - 1 ), base ) ) {
+		return false;
+	}
+	if ( scene ) {
+		if ( !idStr::Cmp( map.lighting, "grouped" ) ) {
+			args.AppendArg( "trim-lights" );
+			args.AppendArg( "8" );
+			args.AppendArg( "64" );
+			args.AppendArg( "surface-lights" );
+			args.AppendArg( "group-points" );
+		}
+		const bool post = !idStr::Cmp( map.options, "standalone_post" );
+		if ( post ) {
+			args.AppendArg( "jk2-runners" );
+		}
+		args.AppendArg( "brush-world" );
+		if ( post ) {
+			args.AppendArg( "jk2-player-kyle" );
+			args.AppendArg( "skip-provisional-ramps" );
+		}
+	}
+	ConvertBspCommand( args );
+	return store.Good( );
+}
+
+static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const char *base, idStrList &paths ) {
+	const bool pit	 = !idStr::Cmp( map.options, "pit" );
+	const bool sight = !idStr::Cmp( map.options, "yavin1b" );
+	{
+		idFileOverlayScope capture( store );
+		if ( ( sight && !SceneCommand( store, map, base, "sight-grid" ) ) ||
+			 !SceneCommand( store, map, base, "scene" ) || ( pit && !SceneCommand( store, map, base, "waypoints" ) ) ) {
+			return false;
+		}
+	}
+	if ( !store.Paths( paths ) ) {
+		return false;
+	}
+	const idStr stem = idStr( "maps/" ) + map.id;
+	if ( paths.FindIndex( stem + ".map" ) < 0 || paths.FindIndex( stem + ".entities.json" ) < 0 ||
+		 ( pit && paths.FindIndex( stem + ".waypoints" ) < 0 ) || ( !pit && paths.FindIndex( stem + ".script" ) < 0 ) ||
+		 ( sight && paths.FindIndex( stem + ".sightgrid" ) < 0 ) ) {
+		common->Warning( "jkxQ3Convert: missing required outputs for %s", map.id );
+		return false;
+	}
+	return true;
+}
+
+static bool StageScene( publication_t &transaction, productIndex_t &index, sceneStore_t &store, const mapEntry_t &map,
+						const idStrList &paths ) {
+	idStr name = map.id;
+	name.Replace( "/", "_" );
+	const idStr leaf	= "maps_" + name + ".pk4";
+	const int	version = HandlerVersion( map.options );
+	if ( !version || !paths.Num( ) ||
+		 ( !index.keys.FindKey( leaf ) &&
+		   openq4::DurableStatusExact( ProductOSPath( leaf ) ) != openq4::DurableReadResult::Missing ) ||
+		 !transaction.Reserve( leaf ) ) {
+		common->Warning( "jkxQ3Convert: cannot reserve scene pack %s", leaf.c_str( ) );
+		return false;
+	}
+	productSink_t sink;
+	if ( !sink.Begin( leaf ) ) {
+		return false;
+	}
+	idCrypto::SHA256Stream stream;
+	FingerprintText( stream, "jkx.scene.zip.v1" );
+	FingerprintText( stream, map.id );
+	FingerprintText( stream, SceneSettings( map ) );
+	FingerprintText( stream, va( "%d", version ) );
+	idList<productMember_t> members;
+	members.SetNum( paths.Num( ) );
+	const unsigned started = Sys_Milliseconds( );
+	uint64_t	   total   = 0;
+	for ( int i = 0; i < paths.Num( ); ++i ) {
+		const idStr &path = paths[ i ];
+		idList<byte> bytes;
+		if ( idStr::CheckExtension( path, ".pending" ) || !store.Fetch( path, bytes ) ) {
+			common->Warning( "jkxQ3Convert: unfinished scene member %s", path.c_str( ) );
+			return false;
+		}
+		productMember_t &member = members[ i ];
+		member.path				= path;
+		member.compress			= !idStr::CheckExtension( path, ".jpg" ) && !idStr::CheckExtension( path, ".png" ) &&
+								  !idStr::CheckExtension( path, ".roq" ) && !idStr::CheckExtension( path, ".wav" );
+		const char	 *data		= bytes.Num( ) ? reinterpret_cast<const char *>( bytes.Ptr( ) ) : "";
+		idFile_Memory content( path, data, bytes.Num( ) );
+		if ( !sink.Write( member, content ) ) {
+			common->Warning( "jkxQ3Convert: cannot pack %s", path.c_str( ) );
+			return false;
+		}
+		FingerprintText( stream, path );
+		FingerprintText( stream, member.digest );
+		total += member.size;
+		if ( ( i + 1 ) % 256 == 0 || i + 1 == paths.Num( ) ) {
+			common->Printf( "jkxQ3Convert: %s %d/%d, %llu bytes, %u ms\n", leaf.c_str( ), i + 1, paths.Num( ),
+							static_cast<unsigned long long>( total ), unsigned( Sys_Milliseconds( ) ) - started );
+		}
+	}
+	idStr hash;
+	if ( !sink.Finish( ) || !VerifyProducts( leaf, members, 0, members.Num( ), hash ) ||
+		 !transaction.Add( leaf, hash ) ) {
+		common->Warning( "jkxQ3Convert: scene verification failed for %s", leaf.c_str( ) );
+		return false;
+	}
+	index.keys.Set( leaf, FinishFingerprint( stream ) );
+	index.hashes.Set( leaf, hash );
+	index.consumers.SetInt( leaf, productIndex_t::Allowed( leaf ) );
+	return true;
+}
+
+static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map, const char *base ) {
+	productIndex_t index;
+	if ( !index.Load( ) ) {
+		common->Warning( "jkxQ3Convert: invalid installation records or modified package" );
+		return false;
+	}
+	sceneStore_t store;
+	idStrList	 paths;
+	const idStr	 scratch =
+		ProductOSPath( va( "jkx-scene-%llu.spool", static_cast<unsigned long long>( Sys_GetClockTicks( ) ) ) );
+	if ( !store.Begin( scratch ) || !GenerateScene( store, map, base, paths ) ||
+		 !StageScene( transaction, index, store, map, paths ) ) {
+		return false;
+	}
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		const mapEntry_t &derived = MapEntry( i );
+		if ( !derived.derived || idStr::Cmp( derived.source, map.id ) || !FindMap( derived.id, "sp", false ) ) {
+			continue;
+		}
+		idList<byte> source;
+		idStr		 variant;
+		if ( idStr::Cmp( derived.options, "standalone_pit2" ) ||
+			 !store.Fetch( idStr( "maps/" ) + map.id + ".map", source ) ||
+			 !BuildPitVariant( reinterpret_cast<const char *>( source.Ptr( ) ), source.Num( ), variant ) ) {
+			common->Warning( "jkxQ3Convert: failed to derive %s from %s", derived.id, map.id );
+			return false;
+		}
+		idStrList outputs;
+		outputs.Append( idStr( "maps/" ) + derived.id + ".map" );
+		if ( !store.Store( outputs[ 0 ], reinterpret_cast<const byte *>( variant.c_str( ) ), variant.Length( ) ) ||
+			 !StageScene( transaction, index, store, derived, outputs ) ) {
+			return false;
+		}
+	}
+	return CommitProducts( transaction, index );
+}
+
+static bool ExportScenePack( const char *title, const char *id, const char *base ) {
+	const mapEntry_t *map = FindMap( id, "sp", false );
+	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) || !map || map->derived || idStr::Cmpn( map->id, title, 3 ) ||
+		 !ValidateMapList( ) ) {
+		common->Warning( "jkxQ3Convert: expected a playable source map for %s in an isolated worker", title );
+		return false;
+	}
+	idStr dir = ProductOSPath( "jkx-publish.lock" );
+	fileSystem->CreateOSPath( dir );
+	dir.StripFilename( );
+	{
+		publication_t transaction;
+		if ( !transaction.Begin( dir ) ) {
+			common->Warning( "jkxQ3Convert: %s", transaction.Error( ) );
+			return false;
+		}
+		if ( PublishSceneGroup( transaction, *map, base ) ) {
+			return true;
+		}
+		if ( *transaction.Error( ) ) {
+			common->Warning( "jkxQ3Convert: %s", transaction.Error( ) );
+		}
+	}
+	if ( !RecoverPublication( dir ) ) {
+		common->Warning( "jkxQ3Convert: interrupted scene publication requires attention" );
+	}
+	return false;
+}

@@ -14,10 +14,10 @@ struct productIndex_t {
 		if ( !PublicationLeaf( leaf ) ) {
 			return 0;
 		}
-		if ( !leaf.Cmpn( "assets_jk2", 10 ) ) {
+		if ( !leaf.Cmpn( "assets_jk2", 10 ) || !leaf.Cmpn( "maps_jk2_", 9 ) ) {
 			return 1;
 		}
-		if ( !leaf.Cmpn( "assets_jk3", 10 ) ) {
+		if ( !leaf.Cmpn( "assets_jk3", 10 ) || !leaf.Cmpn( "maps_jk3_", 9 ) ) {
 			return 2;
 		}
 		return 0;
@@ -96,6 +96,18 @@ static bool StageRecord( publication_t &transaction, const char *leaf, const idS
 		   transaction.Add( leaf, digest );
 }
 
+static bool CommitProducts( publication_t &transaction, const productIndex_t &index ) {
+	if ( !index.keys.GetNumKeyVals( ) ) {
+		return transaction.Remove( "installation.cfg", index.cfgHash ) &&
+			   transaction.Remove( "installation.sha256", index.sumsHash ) && transaction.Commit( );
+	}
+	idStr cfg;
+	idStr sums;
+	index.Encode( cfg, sums );
+	return StageRecord( transaction, "installation.cfg", cfg ) &&
+		   StageRecord( transaction, "installation.sha256", sums ) && transaction.Commit( );
+}
+
 static bool PublishMedia( publication_t &transaction, const char *title, assetSet_t &assets, const jobGraph_t &graph,
 						  idList<productMember_t> &members, const idStrList &keys, mediaProgress_t &progress ) {
 	productIndex_t index;
@@ -153,7 +165,7 @@ static bool PublishMedia( publication_t &transaction, const char *title, assetSe
 	for ( int i = index.keys.GetNumKeyVals( ) - 1; i >= 0; --i ) {
 		const idStr leaf  = index.keys.GetKeyVal( i )->GetKey( );
 		const int	prior = index.consumers.GetInt( leaf );
-		if ( wanted.FindKey( leaf ) || !( prior & consumer ) ) {
+		if ( wanted.FindKey( leaf ) || !( prior & consumer ) || ( members.Num( ) && !leaf.Cmpn( "maps_", 5 ) ) ) {
 			continue;
 		}
 		++changed;
@@ -168,18 +180,7 @@ static bool PublishMedia( publication_t &transaction, const char *title, assetSe
 			index.consumers.Delete( leaf );
 		}
 	}
-	if ( !changed ) {
-		return true;
-	}
-	idStr cfg;
-	idStr sums;
-	if ( !index.keys.GetNumKeyVals( ) ) {
-		return transaction.Remove( "installation.cfg", index.cfgHash ) &&
-			   transaction.Remove( "installation.sha256", index.sumsHash ) && transaction.Commit( );
-	}
-	index.Encode( cfg, sums );
-	return StageRecord( transaction, "installation.cfg", cfg ) &&
-		   StageRecord( transaction, "installation.sha256", sums ) && transaction.Commit( );
+	return !changed || CommitProducts( transaction, index );
 }
 
 static bool ExportMedia( const char *title, const char *base, bool packed ) {

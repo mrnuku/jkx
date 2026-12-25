@@ -652,11 +652,28 @@ interface changed. Release client and dedicated builds passed, along with
 `tools/tests/filesystem_length_probe_contract.py` for scoped overrides,
 PK4 length probes and directory caching.
 
-Q6 remains open for routing the scene writers and their intermediate
-reads through the package sink, linking the derived map into setup,
-publishing the remaining base declarations and gameplay dependencies,
-and measuring the integrated installer. The command comparisons above
-do not establish a playable installation without loose data.
+In an isolated worker, `jkxQ3Convert --title jk2 pack-scene jk2/pit <base>`
+now publishes Pit and its derived Pit2 together under `products/`. The
+same command accepts the playable source IDs for Kejim Post and both
+Yavin maps with their respective titles. A single append-only scratch
+file backs seekable scene intermediates and is removed on normal scope
+exit. No loose asset tree is required for output. Bounds are 512 MiB per
+member, 768 MiB of concurrent writer payload and a signed 32-bit spool
+offset. Publication verifies members before replacing the product index
+and checksums. Replacing media retains scene packs. Removing a title
+also retires that title's scene packs.
+
+The staged Release fixture compared all 32 Pit members and the Pit2 map
+against fresh loose exports, then rejected a missing source directory
+without changing the installed generation. Both package digests repeated
+across builds. See `.tmp/jkx/setup-scenes/20261225T162658.210662Z/`.
+The native scene store and media transaction fixtures passed in
+`.tmp/jkx/converter-pack/20261225T162801.006101Z/`.
+
+Q6 remains open for publishing the remaining base declarations and gameplay
+dependencies, linking campaign products and measuring the integrated
+installer. The command comparisons above do not establish a playable
+installation without loose data.
 
 #### Automatic installer verification
 
