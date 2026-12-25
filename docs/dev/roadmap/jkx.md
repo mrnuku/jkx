@@ -1248,6 +1248,12 @@ directories directly. Combined install and offline restart passed in
 Academy previews match the prior images byte for byte. No unrelated
 member CRC changed.
 
+The loose refresh verified existing HUD sounds against the native media
+packs in an isolated profile. All 42 staged previews matched the packed
+images. Both receipts verified (135 and 249 files), with no retired
+preview entries. The closure fixture checks that a modified preview
+stops publication before the original is removed.
+
 Audit the remaining 429 image copies with matching retail bytes
 (333 Outcast, 96 Academy). Change the consuming code or material
 to use the winning retail path. Do not add path aliases to recipes.
