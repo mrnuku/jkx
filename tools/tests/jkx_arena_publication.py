@@ -1,16 +1,65 @@
 """Verify Academy arena dependencies without publishing a scene."""
 import json
+from hashlib import sha256
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_jk3_arena import arena_actor_media, arena_chunks, chunk_graphs, validate_starts
+import convert_jk3_arena as arena
 
 
 class ArenaPublication(unittest.TestCase):
+    def test_retry_owns_only_generated_files(self):
+        args = SimpleNamespace(map="ctf1", step="republish")
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as work:
+            root = Path(work).resolve()
+            profile = root / "profile"
+            runtime = root / "runtime"
+            original = {"maps/jk3/ctf1.map": b"old map", "models/jk3/flags/r_flag.md3": b"unscaled"}
+            for key, data in original.items():
+                target = runtime / "jkx" / key
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            receipt = root / ".tmp/jkx/ctf1-published.json"
+            receipt.parent.mkdir(parents=True)
+            receipt.write_text(json.dumps({key: sha256(data).hexdigest() for key, data in original.items()}))
+            key = "maps/jk3/ctf1.entities.json"
+            metadata = profile / "jkx" / key
+            retry = profile / "ctf1-refresh/failed" / key
+            for path, data in ((metadata, b"old metadata"), (retry, b"fresh metadata")):
+                path.parent.mkdir(parents=True)
+                path.write_bytes(data)
+            installed_map = runtime / "jkx/maps/jk3/ctf1.map"
+            with (patch.multiple(arena, ROOT=root, RUNTIME=runtime, PROFILE=profile),
+                  patch.object(arena, "publish") as publish,
+                  patch.object(arena.subprocess, "run") as run):
+                with self.assertRaises(json.JSONDecodeError):
+                    arena.refresh(args)
+                self.assertEqual(metadata.read_bytes(), b"old metadata")
+                self.assertEqual(retry.read_bytes(), b"fresh metadata")
+                self.assertEqual(installed_map.read_bytes(), b"old map")
+                publish.assert_not_called()
+                installed_map.write_bytes(b"edited")
+                with self.assertRaises(FileExistsError):
+                    arena.refresh(args)
+                self.assertEqual(installed_map.read_bytes(), b"edited")
+                installed_map.write_bytes(b"old map")
+                with patch.object(arena, "validate_prepared_arena"):
+                    publish.side_effect = ValueError("unresolved dependency")
+                    with self.assertRaisesRegex(ValueError, "unresolved dependency"):
+                        arena.refresh(args)
+                    self.assertEqual(installed_map.read_bytes(), b"old map")
+                    self.assertEqual(metadata.read_bytes(), b"old metadata")
+                    self.assertEqual(retry.read_bytes(), b"fresh metadata")
+                    publish.assert_called_once_with("ctf1", {"models/jk3/flags/r_flag.md3": sha256(b"unscaled").hexdigest()})
+                    run.assert_not_called()
+
     def test_ctf_scene_bindings(self):
         source = [
             {"classname": "info_player_deathmatch", "origin": "0 0 0"},
