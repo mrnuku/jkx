@@ -3,9 +3,11 @@
 import argparse
 import hashlib
 from pathlib import Path
+import re
+from typing import NamedTuple
 
 import package_jkx_windows
-from convert_kejim_campaign import arena_text_outputs
+from convert_kejim_campaign import STEMS, arena_text_outputs
 from jkx_sources import retail_names
 
 # Pit and both Yavin recipes now emit team, rank and ordered NPC equipment
@@ -14,6 +16,68 @@ VERSION = 2
 RETAIL = "@retail@"
 BSP = "@bsp@"
 HUMANOID = "models/players/_humanoid/_humanoid.gla"
+MAP_LIST = Path(__file__).resolve().parents[2] / "src/tools/q3converter/Q3MapList.inc"
+MAP_ROW = re.compile(
+    r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*'
+    r'"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*(true|false)\s*\},'
+)
+
+
+class MapRow(NamedTuple):
+    name: str
+    source: str
+    modes: str
+    profile: str
+    lighting: str
+    status: str
+    derived: bool
+
+
+def release_rows(text):
+    """Read the repository's native whitelist, preserving its declared job order."""
+    seen = set()
+    standalone = set()
+    jobs = []
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("//"):
+            continue
+        match = MAP_ROW.fullmatch(line)
+        if not match:
+            raise ValueError(f"Invalid {MAP_LIST.name} row {number}")
+        row = MapRow(*match.groups()[:-1], match[7] == "true")
+        if row.name.casefold() in seen:
+            raise ValueError(f"Duplicate map {row.name}")
+        seen.add(row.name.casefold())
+        if row.status in ("development", "experimental"):
+            continue
+        if row.status != "playable" or row.modes != "sp":
+            raise ValueError(f"Unsupported release status or mode for {row.name}")
+
+        # These are the capabilities of the existing recipe builders. A new
+        # playable map needs a matching builder before it can enter a package.
+        title, _, stem = row.name.partition("/")
+        if row.profile == "standalone_pit2":
+            if (row.name, row.source, row.lighting, row.derived) != ("jk2/pit2", "jk2/pit", "retail", True):
+                raise ValueError(f"Unsupported derived map {row.name}")
+        else:
+            if row.derived or row.source != f"maps/{stem}.bsp":
+                raise ValueError(f"Source mismatch for {row.name}")
+            if row.profile == "standalone_post":
+                supported = title == "jk2" and stem == STEMS["post"]
+            elif row.profile == "pit":
+                supported = title == "jk2" and stem == "pit"
+            else:
+                supported = title == "jk3" and stem == row.profile and stem in ("yavin1b", "yavin1")
+            if not supported or row.lighting != ("retail" if row.profile == "pit" else "grouped"):
+                raise ValueError(f"Unsupported release recipe for {row.name}")
+        if title == "jk2":
+            standalone.add(stem)
+        if not row.profile.startswith("standalone_"):
+            jobs.append(row)
+    if standalone != set(package_jkx_windows.recipe()["maps"]):
+        raise ValueError("Standalone map recipes differ from the native whitelist")
+    return jobs
 
 
 class Recipe:
@@ -349,11 +413,8 @@ def academy(stem):
 
 
 def recipes():
-    return {
-        "jk2/pit": pit(),
-        "jk3/yavin1b": academy("yavin1b"),
-        "jk3/yavin1": academy("yavin1"),
-    }
+    return {row.name: pit() if row.profile == "pit" else academy(row.profile)
+            for row in release_rows(MAP_LIST.read_text(encoding="ascii"))}
 
 
 def catalog():

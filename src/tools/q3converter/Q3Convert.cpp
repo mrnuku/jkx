@@ -48,6 +48,8 @@
 #include "Q3Assets.h"
 #include "Q3SourceIndex.h"
 #include "Q3Inventory.h"
+#include "Q3MapList.h"
+#include "Q3JobGraph.h"
 #include "Q3Arena.h"
 #include "Q3Academy.h"
 #include "Q3TargetPrint.h"
@@ -20002,6 +20004,8 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3ActorCommands.inl"
 #include "Q3MediaCommands.inl"
 #include "Q3BspCommands.inl"
+#include "Q3MapList.inl"
+#include "Q3JobGraphTest.inl"
 
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
@@ -20015,6 +20019,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 }
 
 static void DispatchConversion( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-plan" ) ) {
+		common->Printf( "jkxQ3Convert: planning fixtures %s\n",
+						TestMapList( ) && TestJobGraph( ) ? "passed" : "failed" );
+		return;
+	}
 	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "emission-mask" ) == 0 ) {
 		if ( args.Argc( ) != 5 && args.Argc( ) != 7 ) {
 			common->Printf( "jkxQ3Convert emission-mask <retail-base> <source-material> <textures/output.tga> "

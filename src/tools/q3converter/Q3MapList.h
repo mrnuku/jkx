@@ -1,0 +1,18 @@
+#pragma once
+
+namespace q3converter {
+struct mapEntry_t {
+	const char *id;
+	const char *source;
+	const char *modes;
+	const char *options;
+	const char *lighting;
+	const char *status;
+	bool		derived;
+};
+
+int MapCount( );
+const mapEntry_t &MapEntry( int index );
+const mapEntry_t *FindMap( const char *id, const char *mode, bool developer );
+bool ValidateMapList( );
+} // namespace q3converter
