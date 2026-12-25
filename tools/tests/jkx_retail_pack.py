@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_setup_recipes import (
-    MOVIES, SCENES, SPRITES, VOICE, WIND, check_academy_samples, check_dialogue, check_scene_audio, check_unions, staged_catalog,
+    MOVIES, SCENES, SPRITES, VOICE, WIND, check_academy_samples, check_bacta_samples, check_dialogue,
+    check_scene_audio, check_unions, staged_catalog,
 )
 from jkx_setup_scenes import scene_files
 
@@ -109,9 +110,28 @@ def check_audio_owners(files, owners, title):
         "jk3_moves": 10, "jk3_anim": 71, "jk3_steps": 44,
     }
     if title == "jk2":
+        direct = {
+            "def/bacta.def": 1, "def/base_security.def": 3, "def/base_tripmine.def": 2, "def/cargo.def": 2,
+            "def/mark_droids.def": 3, "def/rack_items.def": 2, "def/shield_pickups.def": 1,
+            "effects/jk2/base_crystal_break.fx": 2, "effects/jk2/base_tripmine.fx": 1,
+        }
+        with ZipFile(files["assets_jk23.pk4"]) as archive:
+            for path, count in direct.items():
+                samples = re.findall(rb'sound/jk2/[\w./-]+\.wav', archive.read(path))
+                if len(samples) != count or any(not owners.get(w.decode("ascii"), "").startswith("assets_jk22")
+                                                for w in samples):
+                    raise ValueError(f"Unresolved Outcast item or effect in {path}")
+        banks.update(ceiling_turret=4, default_imperial=1, e11_player=4, floor_stations=6, gonk=6,
+                     interrogator=7, jk2_remote=1, jk2_sentry=9, mark_droids=10, mouse_actor=8, mouse_motor=1,
+                     player_baton=2, player_bowcaster=6, player_bryar=2, player_demp2=6, player_detpack=5,
+                     player_disruptor=8, player_flechette=6, player_repeater=5, player_rocket=6, player_thermal=8,
+                     player_tripmine=6, post_hall_explosions=2, probe=7, security_cameras=1, shuttle_guard=7)
         banks.update(footsteps=8, jk2_animation=49, jk2_mp_splash=4, jk2_victory=1, jk2_movement=40)
     else:
         banks["jk3_movement"] = 84
+    for wave in check_bacta_samples(owners, title):
+        if not owners[wave].startswith(f"assets_{title}2"):
+            raise ValueError(f"Expected a retail media owner for {wave}")
     for bank, count in banks.items():
         key = f"sound/{bank}.sndshd"
         with ZipFile(files[owners[key]]) as archive:
@@ -306,7 +326,7 @@ def check_item_reuse(log, title):
 
 def check_audio_reuse(log, title):
     bound = re.search(rf"jkxQ3Convert: {title} bound (\d+) direct retail samples", log)
-    if not bound or int(bound[1]) < (803 if title == "jk2" else 1788):
+    if not bound or int(bound[1]) < (922 if title == "jk2" else 1796):
         raise ValueError(f"Missing direct {title} voice bindings to the installed sound volumes")
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) decoded samples, (\d+) independent conversions", log)
     if not match or not int(match[1]) or "could not reuse verified audio" in log:

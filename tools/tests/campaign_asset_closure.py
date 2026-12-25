@@ -194,6 +194,32 @@ class CampaignAssetClosure(unittest.TestCase):
                 self.assertEqual(dest.read_bytes(), b"edited")
                 self.assertEqual(neighbor.read_bytes(), b"unchanged")
 
+    def test_academy_equipment_follows_native_output(self):
+        module = driver("convert_yavin")
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as directory:
+            root = Path(directory).resolve()
+            module.ROOT = root
+            module.RUNTIME = root / "runtime"
+            module.PROFILE = root / ".tmp/jkx/test-profiles/equipment"
+            key = "sound/jk3/weapons/force/heal1_f.wav"
+
+            def convert(label, command):
+                self.assertEqual(label, "academy-equipment")
+                self.assertEqual(command, ["+jkxQ3Convert", "--title", "jk3", "campaign-assets",
+                                           str(root), "equipment", "+quit"])
+                output = module.PROFILE / "jkx/q3campaign" / key
+                output.parent.mkdir(parents=True)
+                output.write_bytes(b"native sample")
+                return f"jkxQ3Convert: campaign output {key}\njkxQ3Convert: Academy campaign export complete equipment"
+
+            module.publish_equipment(root, convert, "jk3")
+            dest = module.RUNTIME / "jkx" / key
+            self.assertEqual(dest.read_bytes(), b"native sample")
+            module.publish_equipment(root, self.fail, "jk3")
+            dest.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Changed equipment"):
+                module.publish_equipment(root, self.fail, "jk3")
+
     def test_outcast_arsenal_refresh_uses_native_batch_and_preserves_edits(self):
         module = driver("convert_yavin")
         key = "def/jk2_arsenal_data.def"

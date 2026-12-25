@@ -105,6 +105,15 @@ def check_outcast_voices(archive, members):
             raise ValueError(f"Invalid Outcast voice bindings in {bank}")
 
 
+def check_bacta_samples(members, title):
+    suffixes = ("_m", "_f") if title == "jk3" else ("",)
+    waves = {f"sound/{title}/weapons/force/heal{i}{suffix}.wav"
+             for suffix in suffixes for i in range(1, 5)}
+    if not waves.issubset(members) or any(key.startswith(f"sound/{title}/bacta_heal") for key in members):
+        raise ValueError(f"Incorrect {title} bacta voice dependencies")
+    return waves
+
+
 def check_academy_samples(archive, members, *, followup=True):
     """Both the independent export and the installed media must resolve these consumers."""
     prefixes = ("sound/jk3/duelist_", "sound/jk3/selection/", "sound/jk3/y1b_howler_")
@@ -163,6 +172,8 @@ def export(name, base, q4, logs):
                     raise ValueError(f"Missing {path}")
             check_scene_audio(archive, members, name)
             check_motion_audio(archive, members, title)
+            if title == "jk3" or "def/bacta.def" in members:
+                check_bacta_samples(members, title)
             if title == "jk2":
                 check_outcast_voices(archive, members)
             if title == "jk3":
