@@ -802,11 +802,27 @@ static void TestArenaInfantry( ) {
 { classname NPC_MineMonster origin "896 0 24" }
 { classname NPC_Tie_Pilot NPC_type snowtrooper origin "960 0 24" }
 { classname NPC_spawner NPC_type StormPilot origin "1024 0 24" }
+{ classname NPC_Gran origin "1088 0 24" }
+{ classname NPC_Gran spawnflags 3 origin "1152 0 24" }
+{ classname NPC_Gran spawnflags 2 origin "1216 0 24" }
+{ classname NPC_Rodian spawnflags 2 origin "1280 0 24" }
+{ classname NPC_Rodian spawnflags 1 origin "1344 0 24" }
+{ classname NPC_Rodian spawnflags 1 NPC_type GranBoxer origin "1408 0 24" }
+{ classname NPC_Gran spawnflags 3 NPC_type Rodian origin "1472 0 24" }
+{ classname NPC_spawner NPC_type Gran2 origin "1536 0 24" }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "arena infantry fixture" );
+	const char *const roles[] = { "gran",	 "granshooter", "granboxer", "rodian",
+								  "rodian2", "granboxer",	"rodian",	 "gran2" };
+	for ( int i = 0; i < int( sizeof( roles ) / sizeof( roles[ 0 ] ) ); ++i ) {
+		const arenaNPC_t npc = ArenaNPCRole( entities, 18 + i );
+		Check( npc.role && ArenaDroidMatches( npc.role, roles[ i ] ) &&
+				   ( i == 0 ? npc.alternate && ArenaDroidMatches( npc.alternate, "gran2" ) : !npc.alternate ),
+			   "arena Gran or Rodian flag priority, random profile or explicit override" );
+	}
 	mapStart_t	  start = { 1, { 0, 0, 24 }, { 1, 0, 0, 0, 1, 0, 0, 0, 1 } };
 	mapSettings_t settings;
 	settings.entities		   = &entities;
@@ -846,6 +862,10 @@ static void TestArenaInfantry( ) {
 	Check( strstr( out, "jk3_fixture_npc_noghri_spawner" ) && strstr( out, "jk3_fixture_npc_stofficeralt_spawner" ),
 		   "Noghri default or explicit NPC_type" );
 	const char *pilot = strstr( out, "jk3_fixture_npc_stormpilot_spawner" );
+	Check( strstr( out, "jk3_fixture_npc_gran_spawner" ) &&
+			   strstr( out, "\"def_npc_alt\" \"jk3_fixture_npc_gran2\"" ) &&
+			   strstr( out, "jk3_fixture_npc_rodian_spawner" ) && strstr( out, "jk3_fixture_npc_rodian2_spawner" ),
+		   "arena Gran and Rodian spawners must reference converted actor definitions" );
 	Check( pilot && strstr( pilot + 1, "jk3_fixture_npc_stormpilot_spawner" ),
 		   "Tie pilot alias must override NPC_type and the profile must also work on generic spawners" );
 	const char *howler = strstr( out, "jk3_fixture_npc_howler_spawner" );

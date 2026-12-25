@@ -1,4 +1,5 @@
 #include "Infantry.h"
+#include "Sniper.h"
 #include "../../ai/Attack.h"
 #include "../../ai/FollowerAim.inl"
 #include "BobaFett.h"
@@ -183,19 +184,33 @@ static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternat
 bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	const bool			allied = jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
-	if ( !jkx::InfantryWeaponJK3MP( weapon ) || ( !allied && jkx::ArenaNPCSide( *this ) != jkx::npcTeamMP_t::Enemy ) ||
-		 ForcedMarch( ) || aifl.scripted || WaitingForOrder( ) ) {
-		return false;
-	}
-	const char *kind = spawnArgs.GetString( "npc_class" );
-	if ( idStr::Icmp( kind, "stormtrooper" ) && idStr::Icmp( kind, "swamptrooper" ) && idStr::Icmp( kind, "reborn" ) &&
-		 idStr::Icmp( kind, "tusken" ) ) {
+	if ( ( !allied && jkx::ArenaNPCSide( *this ) != jkx::npcTeamMP_t::Enemy ) || ForcedMarch( ) || aifl.scripted ||
+		 WaitingForOrder( ) ) {
 		return false;
 	}
 	const char *state = spawnArgs.GetString( "behavior" );
 	if ( *state && idStr::Icmp( state, "bs_default" ) && idStr::Icmp( state, "bs_stand_guard" ) &&
 		 idStr::Icmp( state, "bs_patrol" ) && idStr::Icmp( state, "bs_stand_and_shoot" ) &&
 		 idStr::Icmp( state, "bs_hunt_and_kill" ) ) {
+		return false;
+	}
+	// NPC_RunBehavior gives enemy weapon specialists first refusal, including
+	// actors whose current equipment differs from their initial loadout.
+	if ( !allied ) {
+		if ( weapon == jkx::weapon_t::WP_THERMAL || weapon == jkx::weapon_t::WP_STUN_BATON ) {
+			return GrenadierBehaviorJK3MP( );
+		}
+		if ( weapon == jkx::weapon_t::WP_DISRUPTOR && spawnArgs.GetBool( "alt_fire" ) ) {
+			SniperBehaviorJK3MP( );
+			return true;
+		}
+	}
+	if ( !jkx::InfantryWeaponJK3MP( weapon ) ) {
+		return false;
+	}
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	if ( idStr::Icmp( kind, "stormtrooper" ) && idStr::Icmp( kind, "swamptrooper" ) && idStr::Icmp( kind, "reborn" ) &&
+		 idStr::Icmp( kind, "rodian" ) && idStr::Icmp( kind, "gran" ) && idStr::Icmp( kind, "tusken" ) ) {
 		return false;
 	}
 	const int now	 = gameLocal.time;
@@ -276,7 +291,11 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	delta.Normalize( );
 	const bool facing	 = jkx::BobaFacingJK3MP( distanceSq, delta * viewAxis[ 0 ] );
 	const bool rocket	 = weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER;
-	bool	   alternate = jkx::InfantryAlternateJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), distanceSq );
+	if ( !allied && weapon == jkx::weapon_t::WP_DISRUPTOR && jkx::SniperModeJK3MP( false, distanceSq, false ) > 0 ) {
+		spawnArgs.SetBool( "alt_fire", true );
+		return true;
+	}
+	bool alternate = jkx::InfantryAlternateJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), distanceSq );
 	if ( !alternate && spawnArgs.GetBool( "alt_fire" ) ) {
 		spawnArgs.SetBool( "alt_fire", false );
 	}
@@ -451,10 +470,53 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 		spawnArgs.SetInt( "weaponUntil",
 						  now + ( guided ? 1000 + jk2::RandomInteger( gameLocal.random, 1501 ) : profile.fireTime ) );
 		const bool pistol = weapon == jkx::weapon_t::WP_BLASTER_PISTOL || weapon == jkx::weapon_t::WP_BRYAR_PISTOL;
-		const int  clip	  = animator.GetAnim( pistol ? "BOTH_ATTACK2" : "BOTH_ATTACK3" );
+		const int  clip	  = animator.GetAnim( weapon == jkx::weapon_t::WP_THERMAL ? "BOTH_THERMAL_THROW"
+											  : pistol							  ? "BOTH_ATTACK2"
+																				  : "BOTH_ATTACK3" );
 		if ( clip ) {
 			animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
 		}
 		weaponPresentation.Fired( *this, *definition, alternate, muzzle, direction.ToMat3( ) );
 	}
+}
+
+bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
+	const int			now		= gameLocal.time;
+	const jkx::weapon_t weapon	= jkxWeaponFire::Equipped( *this );
+	const bool			thermal = weapon == jkx::weapon_t::WP_THERMAL;
+	if ( now < spawnArgs.GetInt( "shotTime" ) || now < spawnArgs.GetInt( "weaponUntil" ) ||
+		 spawnArgs.GetBool( "dontFire" ) || ( thermal && spawnArgs.GetBool( "no_ranged_fire" ) ) ||
+		 ( target && jkx::ProtectedTargetJK3MP( *this, *target ) ) ) {
+		return false;
+	}
+	const bool alternate = spawnArgs.GetBool( "alt_fire" );
+	if ( !alternate ) {
+		CheckAttackScript( );
+		if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
+			return false;
+		}
+	}
+	const int windup = jkx::GrenadierWindupJK3MP( thermal, now, spawnArgs.GetInt( "attackDebounceTime" ) );
+	if ( windup ) {
+		// ShootThink consumes the request before PM_Weapon tests weaponTime.
+		// A tap is stripped from last_ucmd. Do not invent a delayed projectile.
+		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate, now, g_npcspskill.GetInteger( ) );
+		spawnArgs.SetInt( "weaponUntil", now + windup );
+		return true;
+	}
+	const idVec3 eyes	= jk2::ActorHeadSpot( *this );
+	const idVec3 muzzle = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, eyes, viewAxis );
+	const idVec3 aim	= target ? jkx::ArenaSenseOrigin( *target ) : muzzle + viewAxis[ 0 ];
+	if ( thermal ) {
+		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, aim );
+	} else {
+		jkxWeaponFire::FireStunBatonMP( *this, eyes, viewAxis, viewAxis[ 0 ] );
+		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate, now, g_npcspskill.GetInteger( ) );
+		spawnArgs.SetInt( "weaponUntil", now + jkxWeaponFire::Profile( *this, weapon, alternate ).fireTime );
+		const int clip = animator.GetAnim( "BOTH_ATTACK3" );
+		if ( clip ) {
+			animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
+		}
+	}
+	return true;
 }

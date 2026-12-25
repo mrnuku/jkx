@@ -436,8 +436,11 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	if ( !campaign && humanoid ) {
 		// NPC_BSJump holds the legs through crouch, then both channels
 		// in flight and on landing. Append after all existing snapshot poses.
-		const char *const jump[] = { "BOTH_CROUCH1", "BOTH_INAIR1", "BOTH_LAND1" };
-		for ( const char *pose : jump ) {
+		// A scripted weapon change can arm any humanoid. Keep the two
+		// thermal phases independent of the initial weapon in the profile.
+		const char *const poses[] = { "BOTH_CROUCH1", "BOTH_INAIR1", "BOTH_LAND1", "BOTH_THERMAL_READY",
+									  "BOTH_THERMAL_THROW" };
+		for ( const char *pose : poses ) {
 			const char *clip = clips.GetString( pose );
 			if ( !*clip || fileSystem->ReadFile( clip, NULL ) <= 0 ) {
 				common->Warning( "jkxQ3Convert: missing %s on %s", pose, role );

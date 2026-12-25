@@ -1,9 +1,34 @@
-static void BubbleShieldPushEnt( jkxStormtrooper &owner, idEntity &other, bool touchedEnemy ) {
-	if ( !other.IsType( idActor::Type ) || other.health <= 0 ||
-		 !idStr::Icmp( other.spawnArgs.GetString( "npc_class" ), "assassin_droid" ) ) {
+#include "../../sp/force/ThrowActor.h"
+
+// G_Throw is independent of the preceding DAMAGE_NO_KNOCKBACK hit.
+// ForceThrow adds a minimum launch speed which this bubble does not.
+static void BubbleShieldThrowJK3( idActor &actor, const idVec3 &direction ) {
+	const char *kind = actor.spawnArgs.GetString( "npc_class" );
+	if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "sand_creature" ) ) {
 		return;
 	}
-	idVec3 dir = other.GetPhysics( )->GetOrigin( ) - owner.GetPhysics( )->GetOrigin( );
+	idPhysics  &physics = *actor.GetPhysics( );
+	const float speed	= jkx::ThrowSpeedSP( g_knockback.GetFloat( ), 10, actor.spawnArgs.GetFloat( "physicsBounce" ) );
+	const bool	gravity = g_gravity.GetFloat( ) > 0;
+	idVec3		impulse = direction * ( speed * ( gravity ? 0.8f : 1.0f ) );
+	impulse.z = direction.z * speed * jkx::ThrowVerticalScaleSP( true, physics.HasGroundContacts( ), gravity );
+	physics.SetLinearVelocity( physics.GetLinearVelocity( ) + impulse );
+	const int hold = jkx::ThrowHoldSP( 10 );
+	if ( actor.IsType( idPlayer::Type ) ) {
+		static_cast<idPhysics_Player *>( static_cast<idPlayer &>( actor ).GetPlayerPhysics( ) )->SetKnockBack( hold );
+	} else if ( actor.spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time &&
+				actor.spawnArgs.GetInt( "damageMoveUntil" ) <= gameLocal.time ) {
+		actor.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + hold );
+	}
+}
+
+static void BubbleShieldPushEnt( jkxStormtrooper &owner, idEntity &other, bool touchedEnemy ) {
+	if ( !other.IsType( idActor::Type ) ||
+		 ( !touchedEnemy && !idStr::Icmp( other.spawnArgs.GetString( "npc_class" ), "assassin_droid" ) ) ) {
+		return;
+	}
+	idActor &actor = static_cast<idActor &>( other );
+	idVec3	 dir   = jkx::OutcastActorOrigin( actor ) - jkx::OutcastActorOrigin( owner );
 	if ( !jkx::BubbleShieldContact( dir.LengthSqr( ), touchedEnemy ) ) {
 		return;
 	}
@@ -11,21 +36,25 @@ static void BubbleShieldPushEnt( jkxStormtrooper &owner, idEntity &other, bool t
 	const int damage =
 		( idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) + 1 ) * ( 5 + jk2::RandomInteger( gameLocal.random, 6 ) );
 	other.Damage( &owner, &owner, dir, "damage_assassin_shock", static_cast<float>( damage ), INVALID_JOINT );
-	other.GetPhysics( )->SetLinearVelocity( other.GetPhysics( )->GetLinearVelocity( ) + dir * 10.0f );
+	BubbleShieldThrowJK3( actor, dir );
 	other.spawnArgs.SetInt( "shockedUntil", gameLocal.time + 1000 );
 }
 
 static void BubbleShieldUpdate( jkxStormtrooper &owner, idEntity *opponent, int lastSeen ) {
-	idDict	 &args	= owner.spawnArgs;
-	const int now	= gameLocal.time;
-	const int armor = Min( 250, args.GetInt( "npc_shield" ) + 1 );
+	idDict	 &args = owner.spawnArgs;
+	const int now  = gameLocal.time;
+	if ( owner.health <= 0 ) {
+		args.SetBool( "bubbleShield", false );
+		return;
+	}
+	const int armor = jkx::BubbleChargeJK3( args.GetInt( "npc_shield" ) );
 	args.SetInt( "npc_shield", armor );
-	const bool active =
-		owner.health > 0 && jkx::BubbleShieldReady( armor, !jkx::TimerDone( args, "ShieldsDown", now ) );
+	const bool active = jkx::BubbleShieldReady( armor, !jkx::TimerDone( args, "ShieldsDown", now ) );
 	args.SetBool( "bubbleShield", active );
 	if ( !active ) {
 		return;
 	}
+	args.SetInt( "bubbleIntensity", jkx::BubbleIntensityJK3( armor ) );
 	// Raven schedules the firing gap now but still repels on this tick.
 	if ( now - lastSeen < 1000 && jkx::TimerDone( args, "ShieldsUp", now ) ) {
 		args.SetInt( "ShieldsDown", now + 2000 );
@@ -40,7 +69,7 @@ static void BubbleShieldUpdate( jkxStormtrooper &owner, idEntity *opponent, int 
 		}
 	}
 	idEntity	  *nearby[ 128 ];
-	const idBounds bounds = idBounds( owner.GetPhysics( )->GetOrigin( ) ).Expand( 75.0f );
+	const idBounds bounds = idBounds( jkx::OutcastActorOrigin( owner ) ).Expand( 75.0f );
 	const int	   count  = gameLocal.EntitiesTouchingBounds( &owner, bounds, MASK_MONSTERSOLID, nearby, 128 );
 	for ( int i = 0; i < count; ++i ) {
 		if ( nearby[ i ] != touched && nearby[ i ] != &owner ) {
