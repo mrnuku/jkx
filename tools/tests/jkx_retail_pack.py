@@ -77,6 +77,25 @@ def check_item_owners(files, owners, title):
                 material = f"materials/{title}/{match[1]}.mtr"
                 if owners.get(material) != pack or tag.encode() not in archive.read(material):
                     raise ValueError(f"Missing model material {material} in {pack}")
+    # Check the consumer too. An orphaned item in the right pack cannot
+    # satisfy a declaration that still asks for the former flat name.
+    if title == "jk2":
+        consumers = {
+            "assets_jk23.pk4": "a_pwr_converter a_shield_converter bacta battery binoculars "
+                               "energy_cell key medpac psd psd_sm rockets",
+            "maps_jk2_kejim_post.pk4": "energy_cell key medpac",
+        }
+    else:
+        consumers = {"maps_jk3_yavin1b.pk4": "medpac psd psd_sm"}
+    for leaf, names in consumers.items():
+        required = {prefix + name + ".lwo" for name in names.split()}
+        with ZipFile(files[leaf]) as archive:
+            for entry in archive.namelist():
+                if entry.endswith((".def", ".map")):
+                    data = archive.read(entry)
+                    required = {path for path in required if path.encode("ascii") not in data}
+        if required:
+            raise ValueError(f"{leaf} lost item references {sorted(required)}")
 
 
 def check_audio_owners(files, owners, title):
@@ -198,6 +217,13 @@ def launch(q4, profile, cache, logs, label, command):
         seconds=round(elapsed, 3), command=command, module=sha256_file(selected_game_module(text, RUNTIME)))
 
 
+def check_item_reuse(log, title):
+    match = re.search(rf"jkxQ3Convert: {title} reused (\d+) retail item bindings", log)
+    if not match or not int(match[1]):
+        raise ValueError(f"{title} did not consume the PK3 item bindings during scene export")
+    return int(match[1])
+
+
 def check_audio_reuse(log, title):
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) decoded samples, (\d+) independent conversions", log)
     if not match or not int(match[1]) or "could not reuse verified audio" in log:
@@ -218,6 +244,7 @@ def worker(q4, base, profile, logs, label, title, titles, install=False):
     if install:
         if base is not None:
             result["audio"] = check_audio_reuse(log, title)
+            result["items"] = check_item_reuse(log, title)
         loose = [key for key, _ in scene_files(profile / "jkx")]
         if loose:
             raise RuntimeError(f"{label} left loose files: {loose[:5]}")
@@ -510,7 +537,9 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
                 raise RuntimeError(f"Invalid unattended setup or missing installer receipt in {logs}")
             if label == "parent" and not reuse:
                 # The setup child rewrites its log once per selected title.
-                result["audio"] = check_audio_reuse(child_log.read_text(encoding="utf-8", errors="replace"), titles[-1])
+                prepared = child_log.read_text(encoding="utf-8", errors="replace")
+                result["audio"] = check_audio_reuse(prepared, titles[-1])
+                result["items"] = check_item_reuse(prepared, titles[-1])
             result.update(inspect_products(root, titles, install=True, mounted=True))
             if label == "parent" and any(references):
                 result["comparison"] = compare_exports(root, result["packs"], *references)

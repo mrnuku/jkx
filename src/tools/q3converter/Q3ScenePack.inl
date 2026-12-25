@@ -383,8 +383,11 @@ static bool ExportItemModels( const char *base, assetSet_t &assets, sceneStore_t
 	const bspSettings_t	   &limits = ConversionContext( ).limits;
 	uint64_t				work   = limits.maximumReferences;
 	uint64_t				output = 512u * 1024u * 1024u;
-	const placedMd3Export_t placed = { pose, assets, 0, work, output };
+	idList<boundItem_t>	   &bound  = ConversionContext( ).items;
+	bound.SetNum( items.Num( ) );
 	for ( int i = 0; i < items.Num( ); ++i ) {
+		bound[ i ].member			   = items[ i ];
+		const placedMd3Export_t placed = { pose, assets, 0, work, output, bound[ i ].extents };
 		if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
 			 !ExportStaticMd3( base, items[ i ], NULL, NULL, NULL, &placed, true ) ) {
 			common->Warning( "jkxQ3Convert: could not bind item %s", items[ i ].c_str( ) );
@@ -461,6 +464,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		context.audio		  = NULL;
 		audio.archive.Close( );
 		if ( install ) {
+			common->Printf( "jkxQ3Convert: %s reused %d retail item bindings\n", title, context.itemUses );
 			common->Printf( "jkxQ3Convert: %s reused %d decoded samples, %d independent conversions\n", title,
 							audio.hits, audio.misses );
 		}

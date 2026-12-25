@@ -989,10 +989,27 @@ gameplay entity names. Keep specialized poses and animations separate.
 Require volume 1 for installed scene compilation and retain it during
 media-only updates. Check all item TAGS against the owning materials.
 
+The first fixture misread the even-byte padding between datapad surface
+tags. Rechecking the same combined products with the corrected reader
+verified 17 archives, including 56 Outcast and 65 Academy item members.
+The consumer check covers 11 Outcast definition paths plus three item
+paths each in Kejim Post and Yavin1b. Setup retains frame-zero extents
+with the current title's bound members. Independent exports, modified
+source sets, custom materials, nonidentity transforms and active scene
+remaps still require their own checks.
+
+The repeat workers in `.tmp/jkx/retail-pack/reuse-1798228882687647400/`
+reused 15 Outcast and three Academy item bindings. All 17 PK4s and the
+installation records matched the first generation by SHA-256 after each
+title. The staged and linked game DLLs matched at `e26bf3a7c877`.
+This verifies export and reuse. Live pickup rendering remains pending.
+
 Remove the remaining flat sound exports in the Outcast campaign and
 packaging helpers by changing the owning consumers to retail paths.
-Static item meshes and their material dependencies still require a
-map-independent discovery and binding check.
+Start with the direct sample readers behind `JEDI_SOUND_CUES` and the
+baton, shock and sentry cues. Keep catalog commands for actual conversion
+work only. Audit remaining pose-dependent rack weapons and material
+derivatives independently of the ordinary MD3 item set.
 
 #### Q7 mounted map compilation
 

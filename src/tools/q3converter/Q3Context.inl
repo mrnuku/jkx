@@ -29,12 +29,19 @@ static outputNamespace_t outputNamespace;
 
 struct sceneAudio_t;
 
+struct boundItem_t {
+	idStr member;
+	float extents[ 3 ];
+};
+
 struct conversionContext_t {
 	outputNamespace_t &output = outputNamespace;
 	bspSettings_t	   limits;
 	sourceIndex_t	   index;
 	conversionContext_t *recipe		   = NULL;
 	sceneAudio_t		*audio		   = NULL;
+	idList<boundItem_t>	 items;
+	int					 itemUses	   = 0;
 	bool				 recipeAcademy = false;
 	idStrList		   mods;
 	idStr			   sourceRoot;
