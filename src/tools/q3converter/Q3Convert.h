@@ -8,6 +8,7 @@ public:
 	virtual ~campaignOutput_t( )			   = default;
 	virtual bool PromoteCampaign( )			   = 0;
 	virtual bool HasOutput( const char *path ) = 0;
+	virtual bool SelectScene( const char *id ) = 0;
 };
 
 bool RunJobs( const char *path, const char *retail, campaignOutput_t *output );

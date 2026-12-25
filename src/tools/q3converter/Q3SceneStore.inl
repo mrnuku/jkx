@@ -7,6 +7,7 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 
 	struct entry_t {
 		idStr path;
+		idStr scene;
 		int	  offset  = 0;
 		int	  length  = -1;
 		bool  writing = false;
@@ -15,6 +16,7 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 	idList<entry_t> entries;
 	idHashIndex		names;
 	idStr			scratch;
+	idStr			scene;
 	idFile		   *spool	 = NULL;
 	int				buffered = 0;
 	int				writers	 = 0;
@@ -83,6 +85,7 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 			return Fail( "duplicate or invalid member or spool size limit exceeded", entry.path );
 		}
 		entry.offset = spool->Length( );
+		entry.scene	 = scene;
 		if ( length && spool->Write( data, length ) != length ) {
 			return Fail( "spool write failed", entry.path );
 		}
@@ -215,6 +218,42 @@ public:
 		return i >= 0 && entries[ i ].length > 0;
 	}
 
+	bool SelectScene( const char *id ) override {
+		if ( !Good( ) || writers || ( id && !FindMap( id, "sp", false ) ) ) {
+			return false;
+		}
+		scene = id ? id : "";
+		// Each scene can read the common prerequisites, but must resolve its
+		// own dependencies independently of export order. Rejoin the views
+		// before linking dialogue and vegetation across the campaign.
+		names.Clear( );
+		for ( int i = 0; i < entries.Num( ); ++i ) {
+			entry_t &entry = entries[ i ];
+			if ( entry.length < 0 || ( id && !entry.scene.IsEmpty( ) && entry.scene != scene ) ) {
+				continue;
+			}
+			const int prior = Find( entry.path );
+			if ( prior < 0 ) {
+				if ( !Good( ) ) {
+					return false;
+				}
+				names.Add( names.GenerateKey( entry.path, false ), i );
+				continue;
+			}
+			entry_t		&other = entries[ prior ];
+			idList<byte> left;
+			idList<byte> right;
+			if ( entry.path != other.path || entry.length != other.length ||
+				 !Load( entry.offset, entry.length, left ) || !Load( other.offset, other.length, right ) ||
+				 ( entry.length && memcmp( left.Ptr( ), right.Ptr( ), entry.length ) ) ) {
+				return Fail( "conflicting scene outputs", entry.path );
+			}
+			other.scene.Clear( );
+			entry.length = -1;
+		}
+		return true;
+	}
+
 	bool PromoteCampaign( ) override {
 		// Copy the name before promotion. Adding the target can move entries.
 		const int count = entries.Num( );
@@ -232,13 +271,13 @@ public:
 		return Good( );
 	}
 
-	bool Paths( idStrList &sorted ) const {
+	bool Paths( idStrList &sorted, const char *owner = NULL ) const {
 		sorted.Clear( );
 		if ( !Good( ) || writers ) {
 			return false;
 		}
 		for ( int i = 0; i < entries.Num( ); ++i ) {
-			if ( entries[ i ].length >= 0 ) {
+			if ( entries[ i ].length >= 0 && ( !owner || entries[ i ].scene == owner ) ) {
 				char key[ 512 ];
 				if ( !archiveView_t::Normalize( entries[ i ].path, key ) ) {
 					return false;
@@ -305,6 +344,15 @@ public:
 			Fail( "invalid promotion", from );
 		} else {
 			entries[ target ].offset = entries[ source ].offset;
+			entries[ target ].scene	 = entries[ source ].scene;
+			// A campaign-wide pass can still emit map-local sidecars.
+			if ( entries[ target ].scene.IsEmpty( ) && !idStr::Cmpn( to, "maps/", 5 ) ) {
+				idStr id = to + 5;
+				id.StripFileExtension( );
+				if ( FindMap( id, "sp", false ) ) {
+					entries[ target ].scene = id;
+				}
+			}
 			entries[ target ].length = entries[ source ].length;
 			entries[ source ].length = -1;
 			result					 = true;
@@ -371,6 +419,25 @@ static bool TestSceneStore( const char *scratchOSPath ) {
 		if ( reader->Seek( 1, FS_SEEK_SET ) || reader->Read( tail, 2 ) != 2 || memcmp( tail, "BC", 2 ) ||
 			 !store.Remove( path, result ) || !result || store.Fetch( path, bytes ) || !store.Store( path, NULL, 0 ) ||
 			 !store.Fetch( path, bytes ) || bytes.Num( ) || !store.Good( ) ) {
+			return false;
+		}
+	}
+	for ( int conflict = 0; conflict <= 1; ++conflict ) {
+		sceneStore_t store;
+		idStrList	 paths;
+		const byte	 data[] = { 1, 2 };
+		const char	*shared = "textures/jk3/common.tga";
+		if ( !store.Begin( scratchOSPath ) || !store.Store( "def/base.def", data, 1 ) ||
+			 !store.SelectScene( "jk3/yavin1b" ) || !store.Store( shared, data, 1 ) ||
+			 !store.Store( "maps/jk3/yavin1b.map", data, 1 ) || !store.SelectScene( "jk3/yavin1" ) ||
+			 store.HasOutput( shared ) || !store.HasOutput( "def/base.def" ) ||
+			 !store.Store( shared, data + conflict, 1 ) || !store.Store( "maps/jk3/yavin1.map", data, 1 ) ||
+			 store.SelectScene( NULL ) != ( conflict == 0 ) ) {
+			return false;
+		}
+		if ( !conflict && ( !store.Paths( paths, "" ) || paths.Num( ) != 2 || !store.HasOutput( shared ) ||
+							!store.Paths( paths, "jk3/yavin1" ) || paths.Num( ) != 1 ||
+							paths[ 0 ] != "maps/jk3/yavin1.map" || !store.HasOutput( "maps/jk3/yavin1b.map" ) ) ) {
 			return false;
 		}
 	}
