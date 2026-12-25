@@ -2,6 +2,7 @@
 
 #include "../GameVariant.h"
 #include "ItemDefinitions.h"
+#include "../weapon/ArsenalPickupPolicy.h"
 
 namespace jkx {
 const arenaItemDef_t *FindItemMP( const char *classname, bool academy );
@@ -44,6 +45,15 @@ constexpr bool ArenaWeaponDisabled( int disabled, int slot, bool academy ) {
 // metal bolts as the repeater; none of these require a new snapshot field.
 constexpr int ArenaAmmoSlot( int slot ) {
 	return slot == 0 || slot == 13 ? 1 : slot == 14 ? 5 : slot;
+}
+
+inline const char *ArenaReserveKey( int slot ) {
+	slot = ArenaAmmoSlot( slot );
+	if ( slot == 1 || slot == 8 ) {
+		return slot == 1 ? "ammo_blaster" : "ammo_rocketlauncher";
+	}
+	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
+	return policy ? policy->ammoKey : "";
 }
 
 // Academy tests the base ammoData maximum even for a double-ammo class.
@@ -126,7 +136,10 @@ constexpr int ArenaWeaponQuantity( int count, int current, bool teamDeathmatch, 
 	if ( teamDeathmatch || dropped ) {
 		return quantity;
 	}
-	return current * 2 < quantity ? quantity - current : quantity / 2;
+	if ( current < quantity - 2147483647 ) {
+		return 2147483647;
+	}
+	return current * 2LL < quantity ? quantity - current : quantity / 2;
 }
 
 constexpr int ArenaHealthLimit( int maximum, int quantity ) {

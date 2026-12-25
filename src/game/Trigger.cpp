@@ -441,8 +441,37 @@ void idTrigger_Multi::Event_FindTargets( void ) {
 idTrigger_Multi::CheckFacing
 ================
 */
+static idVec3 TriggerDirectionSP( const idVec3 &angles ) {
+	// InitTrigger leaves movedir zero when the source has no angles.
+	if ( angles == vec3_origin ) {
+		return vec3_origin;
+	}
+	if ( angles.x == 0 && angles.z == 0 && ( angles.y == -1 || angles.y == -2 ) ) {
+		return idVec3( 0, 0, angles.y == -1 ? 1 : -1 );
+	}
+	return idAngles( angles.x, angles.y, angles.z ).ToForward( );
+}
+
+bool jkx::TriggerFacingSP( const idEntity &trigger, const idEntity &other ) {
+	const idDict &args = trigger.spawnArgs;
+	idVec3		  angles;
+	if ( !args.GetVector( "trigger_angles", NULL, angles ) ) {
+		angles.Set( 0, args.GetFloat( "angleFacing" ), 0 );
+	}
+	if ( !other.IsType( idActor::Type ) ) {
+		return false;
+	}
+	const idVec3 forward = other.IsType( idPlayer::Type )
+							   ? static_cast<const idPlayer &>( other ).viewAngles.ToForward( )
+							   : static_cast<const idActor &>( other ).viewAxis[ 0 ];
+	return TriggerDirectionSP( angles ) * forward >= 0.5f;
+}
+
 bool idTrigger_Multi::CheckFacing( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "facing" ) ) {
+		if ( !gameLocal.isMultiplayer && BrushTrigger( ) ) {
+			return activator && jkx::TriggerFacingSP( *this, *activator );
+		}
 		if ( !activator || !activator->IsType( idPlayer::GetClassType() ) ) {
 			return true;
 		}
@@ -572,6 +601,21 @@ static bool TriggerObjectivesJK3MP( idEntity &trigger, idPlayer *player ) {
 	return !haltTrigger;
 }
 
+bool jkx::TriggerTeamSP( const idEntity &trigger, const idEntity *other ) {
+	const int required = trigger.spawnArgs.GetInt( "trigger_team" );
+	if ( !required ) {
+		return true;
+	}
+	if ( !other || !other->IsType( idActor::Type ) ) {
+		return false;
+	}
+	const idActor &actor = *static_cast<const idActor *>( other );
+	// SetScriptTeamSP puts TEAM_FREE on Q4's neutral list.
+	return TriggerSideSP( required, actor.team == AITEAM_MARINE, actor.team == AITEAM_STROGG,
+						  actor.team == AITEAM_NEUTRAL &&
+							  idStr::Icmp( actor.spawnArgs.GetString( "npc_team" ), "free" ) != 0 );
+}
+
 void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	if ( gameLocal.isClient || spawnArgs.GetBool( "inactive" ) || spawnArgs.GetBool( "trigger_retired" ) ||
 		 spawnArgs.GetBool( "trigger_firing" ) || EventIsPosted( &EV_TriggerAction ) ) {
@@ -580,6 +624,10 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	const bool outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
 	idPlayer  *player = activator && activator->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( activator ) : NULL;
 	const int  flags  = spawnArgs.GetInt( "source_spawnflags" );
+	// Only Touch_Multi checks team membership. Use_Multi can still fire a relay.
+	if ( touch && !gameLocal.isMultiplayer && !jkx::TriggerTeamSP( *this, activator ) ) {
+		return;
+	}
 	if ( gameLocal.isMultiplayer && !outcastMP && !AllowTriggerJK3MP( spawnArgs, player, touch ) ) {
 		return;
 	}
@@ -631,17 +679,8 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 										  static_cast<idAI &>( actor ).lastAttackTime >= gameLocal.previousTime;
 		const float radius = spawnArgs.GetFloat( "hide_radius" );
 		if ( jkx::ConcealedByTrigger( radius, GetPhysics( )->GetAbsBounds( ).ContainsPoint( eye ), firing ) ) {
-			const idVec3 angles	   = spawnArgs.GetVector( "hide_angles" );
-			idVec3		 direction = vec3_origin;
-			if ( angles != vec3_origin ) {
-				if ( angles.x == 0 && angles.z == 0 && ( angles.y == -1 || angles.y == -2 ) ) {
-					direction.z = angles.y == -1 ? 1 : -1;
-				} else {
-					direction = idAngles( angles.x, angles.y, angles.z ).ToForward( );
-				}
-			}
 			actor.spawnArgs.SetFloat( "hiddenDist", radius );
-			actor.spawnArgs.SetVector( "hiddenDir", direction );
+			actor.spawnArgs.SetVector( "hiddenDir", TriggerDirectionSP( spawnArgs.GetVector( "hide_angles" ) ) );
 		}
 	}
 

@@ -73,6 +73,30 @@ static void SetNPCBladeTint( idDict &args ) {
 	}
 }
 
+// Resolve random once, while equipping the NPC. G_DropSaberItem takes
+// the actual color of blade zero, never another draw from the .sab.
+static void InitNPCBladeColorsJK3( idDict &args ) {
+	for ( int slot = 1; slot <= 2; ++slot ) {
+		const idDict *hilt = jkx::SaberDefinition( args.GetString( slot == 1 ? "saber" : "saber2" ) );
+		if ( !jkx::ValidHilt( hilt ) || args.FindKey( va( "sab_color%d_1", slot ) ) ) {
+			continue;
+		}
+		const char *key = jkx::NPCBladeColorKeyJK3( slot );
+		idDict		overrides;
+		if ( args.FindKey( key ) ) {
+			overrides.Set( "saberColor", args.GetString( key ) );
+		}
+		jkx::PickupSaberColorsJK3( args, overrides, hilt, slot );
+		for ( int blade = 2; blade <= hilt->GetInt( "numBlades", "1" ); ++blade ) {
+			const char *color = args.GetString( va( "%s%d", key, blade ) );
+			if ( *color ) {
+				args.Set( va( "sab_color%d_%d", slot, blade ), jkx::PickupSaberColorJK3( color ) );
+			}
+		}
+	}
+	SetNPCBladeTint( args );
+}
+
 static bool SelectNPCHiltJK3( idDict &args, const idDict &item, bool had ) {
 	const char	 *type		 = item.GetString( "saberType" );
 	const bool	  player	 = !idStr::Icmp( type, "player" );

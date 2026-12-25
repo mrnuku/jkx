@@ -720,6 +720,9 @@ int jkx::NPCAmmoCount( const idDict &args, weapon_t weapon ) {
 void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 	const char *key = NPCAmmo( weapon ).key;
 	if ( key ) {
+		if ( amount > 0 ) {
+			args.Delete( va( "balance_%s", key ) );
+		}
 		args.SetInt( key, amount );
 	}
 }
@@ -6888,7 +6891,8 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		if ( after < 0 ) {
 			return false;
 		}
-		spawnArgs.SetInt( "ammo_emplaced", after );
+		const int reserve = spawnArgs.GetInt( "ammo_emplaced" );
+		spawnArgs.SetInt( "ammo_emplaced", jkx::GrantAmmo( spawnArgs, "ammo_emplaced", reserve, count, after ) );
 	} else if ( item.spawnArgs.FindKey( "inv_ammo_force" ) ) {
 		if ( !GiveForceAmmoSP( item.spawnArgs.GetInt( "inv_ammo_force" ), item.spawnArgs.GetInt( "count" ) ) ) {
 			return false;
@@ -6957,7 +6961,9 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		if ( !ammoOnly || explosive ) {
 			spawnArgs.SetInt( "npc_weapons", weapons | bit );
 		}
-		jkx::SetNPCAmmo( spawnArgs, weapon, after );
+		const int requested = jkx::PickupQuantitySP( ammoOnly, jkx::DroppedItemSP( item.spawnArgs ), quantity,
+													 item.spawnArgs.GetInt( "count" ) );
+		jkx::SetNPCAmmo( spawnArgs, weapon, jkx::GrantAmmo( spawnArgs, pool.key, reserve, requested, after ) );
 	}
 	if ( dropped && DebugActions( ) && *item.spawnArgs.GetString( "inv_weapon" ) ) {
 		gameLocal.Printf( "NPC_RECOVER_WEAPON actor=%s item=%s age=%d\n", GetName( ), item.GetName( ),

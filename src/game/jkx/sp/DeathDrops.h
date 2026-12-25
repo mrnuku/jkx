@@ -8,7 +8,10 @@ class idEntity;
 
 namespace jkx {
 
-constexpr const char *MarkAmmoDropSP( bool second, int roll ) {
+constexpr const char *MarkAmmoDropSP( bool second, int roll, bool academy = false ) {
+	if ( academy ) {
+		return roll > 1 ? "jk3_mark_ammo_metallic_bolts" : second ? "jk3_mark_ammo_powercell" : "jk3_mark_ammo_blaster";
+	}
 	return roll > 1 ? "mark_ammo_metallic_bolts" : second ? "mark_ammo_powercell" : "mark_ammo_blaster";
 }
 

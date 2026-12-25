@@ -437,6 +437,23 @@ static bool WriteArenaScriptFields( mapWriter_t &out, const mapSettings_t &setti
 	return true;
 }
 
+static int CampaignTriggerTeam( const entityView_t &entities, int source, bool academy ) {
+	const entityString_t *team = entities.LastField( source, "team" );
+	if ( !team || !team->length ) {
+		return 0;
+	}
+	// TranslateTeamName returns TEAM_FREE for unknown names. Academy's
+	// TeamTable also takes enum names and returns -1 on a failed lookup.
+	const char *const names[]  = { "free", "player", "enemy", "neutral" };
+	const char *const tokens[] = { "TEAM_FREE", "TEAM_PLAYER", "TEAM_ENEMY", "TEAM_NEUTRAL" };
+	for ( int i = 0; i < 4; ++i ) {
+		if ( entities.Equal( *team, names[ i ] ) || ( academy && entities.Equal( *team, tokens[ i ] ) ) ) {
+			return i;
+		}
+	}
+	return academy ? -1 : 0;
+}
+
 static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t &trigger, mapWriter_t &out,
 								  const mapSettings_t &settings, mapReport_t &report ) {
 	bspModel_t model;
@@ -484,6 +501,13 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 					   settings.entities->Equal( *type, "trigger_multiple" ) ) ) {
 			out.Text( "\"\n\"source_classname\" \"" );
 			out.Text( settings.entities->Equal( *type, "trigger_once" ) ? "trigger_once" : "trigger_multiple" );
+			if ( !settings.multiplayerArena && ( settings.jk2Campaign || settings.academyScene ) ) {
+				const int team = CampaignTriggerTeam( *settings.entities, trigger.sourceEntity, settings.academyScene );
+				if ( team ) {
+					out.Text( "\"\n\"trigger_team\" \"" );
+					out.Integer( team );
+				}
+			}
 		}
 	}
 	out.Text( "\"\n\"source_target\" \"" );
@@ -512,7 +536,8 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 			report.error = MAP_BAD_INPUT;
 			return false;
 		}
-		if ( found && radius ) {
+		const bool conceal = found && radius;
+		if ( conceal || trigger.triggerFacing ) {
 			float angles[ 3 ] = { };
 			if ( !settings.entities->Vector( trigger.sourceEntity, "angles", angles, found ) ) {
 				report.error = MAP_BAD_INPUT;
@@ -521,10 +546,15 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 			if ( !found ) {
 				angles[ 1 ] = trigger.triggerYaw;
 			}
-			out.Text( "\"hide_radius\" \"" );
-			out.Scalar( radius );
-			out.Text( "\"\n" );
-			out.VectorKey( "hide_angles", angles );
+			if ( conceal ) {
+				out.Text( "\"hide_radius\" \"" );
+				out.Scalar( radius );
+				out.Text( "\"\n" );
+				out.VectorKey( "hide_angles", angles );
+			}
+			if ( trigger.triggerFacing ) {
+				out.VectorKey( "trigger_angles", angles );
+			}
 		}
 	}
 	if ( settings.entities && settings.multiplayerArena && !settings.academyScene &&

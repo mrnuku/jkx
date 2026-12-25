@@ -129,7 +129,8 @@ bool jkxMultiplayerPlayer::UseDispenserOnJK3MP( jkxMultiplayerPlayer &target ) {
 		// The supplier owns the cadence, even across a change of recipient.
 		// The recipient's loop is refreshed on every eligible use.
 		if ( transfer.refill ) {
-			target.SetWeaponReserve( ammo.slot, current + transfer.refill );
+			target.SetWeaponReserve( ammo.slot, jkx::GrantAmmo( target.spawnArgs, jkx::ArenaReserveKey( ammo.slot ),
+																current, transfer.refill, current + transfer.refill ) );
 		}
 		medSupplyDebounce	 = transfer.nextSupply;
 		target.isMedSupplied = now + 500;

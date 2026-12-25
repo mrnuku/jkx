@@ -2840,8 +2840,8 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
-	const char ambientText[] =
-		"{ classname worldspawn } { classname trigger_once soundSet forest radius 96 angles \"0 45 0\" }";
+	const char ambientText[] = "{ classname worldspawn } { classname trigger_once team TEAM_ENEMY soundSet forest "
+							   "radius 96 angles \"0 45 0\" }";
 	idList<unsigned char> ambientBytes	= EntityFixture( ambientText, sizeof( ambientText ) );
 	bspView_t			  ambientBsp;
 	entityView_t		  ambientEntities;
@@ -2860,6 +2860,19 @@ static void TestBaseCoolantHurt( ) {
 	const char *hiding = reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) );
 	Check( strstr( hiding, "\"hide_radius\" \"96\"" ) && strstr( hiding, "\"hide_angles\" \"0 45 0\"" ),
 		   "campaign trigger lost directional concealment" );
+	Check( !strstr( hiding, "\"trigger_team\"" ), "Outcast accepted an Academy enum team alias" );
+	mapSettings_t academyTrigger = settings;
+	academyTrigger.jk2Campaign	 = false;
+	academyTrigger.academyScene	 = true;
+	actorTrigger.triggerFacing	 = true;
+	testFile_t teamOutput;
+	Check( WriteCollisionMap( bsp, 0, teamOutput, academyTrigger, report ), "Academy campaign trigger export" );
+	teamOutput.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( teamOutput.bytes.Ptr( ) ), "\"trigger_team\" \"2\"" ),
+		   "Academy campaign trigger lost the enemy team restriction" );
+	Check( strstr( reinterpret_cast<const char *>( teamOutput.bytes.Ptr( ) ), "\"trigger_angles\" \"0 45 0\"" ),
+		   "Academy campaign trigger lost the authored facing angles" );
+	actorTrigger.triggerFacing		  = false;
 	const char arenaText[]			  = "{ classname worldspawn } { classname trigger_once parm16 \"gate open\" "
 										"teamuser 1 alliedTeam 2 team 1 siegetrig 1 idealclass defender teambalance 1 } "
 										"{ classname target_scriptrunner parm1 +3 } "
@@ -2895,6 +2908,7 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( brush, "\"wait\" \"-1\"" ),
 		   "Arena trigger lost its receiver, sparse parameters or one-shot timing" );
 	Check( !strstr( brush, "\"teambalance\"" ), "trigger_once imported trigger_multiple team policy" );
+	Check( !strstr( brush, "\"trigger_team\"" ), "campaign restriction leaked into Siege" );
 	{
 		const char			  teamText[] = "{ classname worldspawn } { classname trigger_multiple teamnodmg 2 "
 										   "teambalance 1 target3 winRed target4 winBlue }";

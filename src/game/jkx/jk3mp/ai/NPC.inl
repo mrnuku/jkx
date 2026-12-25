@@ -1475,7 +1475,7 @@ void jkxNPC::ThinkJK3MP( ) {
 		 !spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
 		TouchTriggers( idTrigger_Hurt::Type );
 	}
-	if ( !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) && !aifl.scripted && !WaitingForOrder( ) ) {
+	if ( !aifl.dead && health > 0 && !IsHidden( ) && !spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
 		TouchWeaponsJK3MP( );
 	}
 	if ( arenaSaberMoves.get( ) ) {

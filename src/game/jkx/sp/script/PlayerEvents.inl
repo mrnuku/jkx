@@ -302,6 +302,7 @@ bool idPlayer::SetScriptWeaponSP( int order ) {
 		} else {
 			spawnArgs.SetInt( ammo.key, maximum );
 		}
+		spawnArgs.Delete( va( "balance_%s", ammo.key ) );
 	} else if ( kind == jkx::weapon_t::WP_SABER || kind == jkx::weapon_t::WP_STUN_BATON ) {
 		// AMMO_FORCE is separate from the player's current Force power.
 		spawnArgs.SetInt( "ammo_force", jkxWeaponFire::AmmoMaximumSP( *this, "ammo_force", 100 ) );

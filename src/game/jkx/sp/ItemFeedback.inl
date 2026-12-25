@@ -26,12 +26,12 @@ void jkx::LockedWeaponSpeechSP( idPlayer &player, bool jumping ) {
 	// weapons. Never interrupt a scripted CHAN_VOICE task for a refusal.
 	const char *line = jumping ? "16kyk007" : gameLocal.random.RandomFloat( ) > .5f ? "09kyk015" : "09kyk016";
 	args.SetInt( "speechDebounceTime", gameLocal.time + 3000 );
-	// Academy retains the Kyle calls but does not ship the corresponding cues.
-	if ( player.GetGameTitle( ) == GAME_JK2 ) {
-		const idSoundShader *sound = declManager->FindSound( va( "jk2/%s", line ), false );
-		if ( sound ) {
-			player.StartSoundShader( sound, SND_CHANNEL_VOICE, 0, false, NULL );
-		}
+	// Like CG_TryPlayCustomSound, a missing cue still spends the cooldown.
+	// Academy names Kyle's lines but ships none of the three recordings.
+	const char			*title = player.GetGameTitle( ) == GAME_JK3 ? "jk3" : "jk2";
+	const idSoundShader *sound = declManager->FindSound( va( "%s/%s", title, line ), false );
+	if ( sound ) {
+		player.StartSoundShader( sound, SND_CHANNEL_VOICE, 0, false, NULL );
 	}
 }
 

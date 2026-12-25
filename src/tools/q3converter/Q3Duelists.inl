@@ -227,6 +227,14 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 	NPCProfileFields( profile, out );
 	AppendNPCScaleSP( profile.GetVector( "profileAxes" ), out );
 	DuelistFields( profile, out );
+	// saberColor2 belongs to blade two of the first hilt. The second
+	// hilt has its own saber2Color namespace in NPC_ParseParms.
+	const char *colors[] = { "saberColor", "saber2Color", "saberColor2", "saberColor3", "saberColor4" };
+	for ( const char *key : colors ) {
+		if ( profile.FindKey( key ) ) {
+			out += va( "\"%s\" \"%s\"\n", key, profile.GetString( key ) );
+		}
+	}
 	out += va( "\"snd_deflect\" \"%s\"\n", profile.GetString( "snd_deflect" ) );
 	out += "}\n";
 }

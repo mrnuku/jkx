@@ -5,6 +5,7 @@
 #include "../mp/DuelContact.h"
 #include "../mp/hud/Pickup.h"
 #include "TargetMP.h"
+#include "../entity/TriggerPolicy.h"
 
 static idCVar cg_crosshairForceHint( "cg_crosshairForceHint", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 									 "Highlight Force interactions in the campaign" );
@@ -106,7 +107,7 @@ static bool TriggerUseHintJK3SP( idPlayer &player ) {
 		const idDict &args = trigger->spawnArgs;
 		if ( !args.GetBool( "require_use" ) || args.GetBool( "aim_use_replaced" ) || args.GetBool( "inactive" ) ||
 			 args.GetBool( "trigger_retired" ) || args.GetBool( "noTouch" ) || args.GetBool( "noClient" ) ||
-			 args.GetBool( "onlyVehicle" ) ) {
+			 args.GetBool( "onlyVehicle" ) || !jkx::TriggerTeamSP( *trigger, &player ) ) {
 			continue;
 		}
 		// Native campaign TouchTriggers also admits bounds overlap for
@@ -115,11 +116,8 @@ static bool TriggerUseHintJK3SP( idPlayer &player ) {
 			 !player.GetPhysics( )->ClipContents( models[ i ] ) ) {
 			continue;
 		}
-		if ( args.GetBool( "facing" ) ) {
-			const idVec3 forward = idAngles( 0, args.GetFloat( "angleFacing" ), 0 ).ToForward( );
-			if ( forward * player.viewAngles.ToForward( ) < 0.5f ) {
-				continue;
-			}
+		if ( args.GetBool( "facing" ) && !jkx::TriggerFacingSP( *trigger, player ) ) {
+			continue;
 		}
 		const char *target = args.GetString( "source_target" );
 		// Raven's G_IsTriggerUsable excludes these authored destinations

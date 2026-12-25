@@ -884,3 +884,11 @@ Apply hunter protection at the existing team-damage gate unless the attack bypas
 ## X0 item feedback
 
 - `combat.death-drops` — Campaign TossClientItems shares launch draws and Mark I/II randomized ammunition. Disarm restrictions gate saber drops. Outcast Mark media comes from jk2-mark-media. Academy needs independent Mark pickup declarations and the equipment owner must check dropped hilt identity and color through pickup. In both arenas the current weapon, reserve, no-drop, flag return and timed powerup paths now have A1 and A7 producers. Check occupied slots and residual timers at death before OwnerDied.
+
+## X0 pickup follow-up
+
+- `combat.death-drops` Mark I and II retain the two random count draws and now select title-qualified ammo definitions. Academy NPCs resolve authored colors before creating hilts. The optional OpenJK saber exchange copies actual blade zero and the hilt key through the drop. Outcast retains its own lost weapon path.
+
+TossClientItems and NPC_ParseParms distinguish saberColor2 on blade two from saber2Color on the second hilt. Test named and random blades through death and exchange with g_saberPickuppableDroppedSabers enabled, then repeat with it disabled. Refresh duelist profiles and campaign-beasts. Academy has the three pickup models and w_pkup audio, but lacks both Mark actor GLMs and their rigs. The character conversion owner needs a valid rig before an Academy-only Mark encounter can be qualified.
+
+[Batch qualification](jkx-sourcemap-qualification.md#x0-pickup-follow-up) records executable checks separately.

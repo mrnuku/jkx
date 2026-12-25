@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../ai/NPCLoadout.h"
 #include "../../mp/Charge.h"
 #include "../../mp/DeathDrops.h"
 
@@ -26,6 +27,25 @@ constexpr bool RecoverDropJK3MP( bool dropped, bool clientZeroActivator, bool un
 								 int pain, int surrender, int stamp, int now ) {
 	return dropped && !clientZeroActivator && unarmed && enemy && !forced && pain < now && surrender < now &&
 		   now - stamp >= 3000;
+}
+
+// Touch_Item excludes these classes even on an ALLOWNPC pickup. This
+// is independent of which behavior dispatcher currently owns the NPC.
+constexpr bool ItemClassJK3MP( const char *kind ) {
+	const char *const excluded[] = { "atst", "gonk",   "mark1",	 "mark2",  "mouse", "probe",	"protocol", "r2d2",
+									 "r5d2", "seeker", "remote", "rancor", "wampa", "ugnaught", "sentry" };
+	for ( const char *name : excluded ) {
+		if ( NPCNameMatch( kind, name ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+constexpr bool ItemPermissionJK3MP( int flags, bool recovery ) {
+	// ITMSF_ALLOWNPC permits contact independently of the old-drop
+	// exception. ITMSF_NOPLAYER is defined but never tested in MP.
+	return ( flags & 4 ) || recovery;
 }
 
 constexpr bool SurrenderJK3MP( bool armed, bool moved, bool reverse, bool busy, bool prone ) {

@@ -1,4 +1,8 @@
 #include "Recovery.h"
+#include "../../mp/ItemTouch.h"
+#include "../../mp/Pickup.h"
+#include "../Dispenser.h"
+#include "../Siege.h"
 #include "../../mp/ForcePowers.h"
 #include "../../jk2mp/ForcePowers.h"
 #include "../../../Item.h"
@@ -75,52 +79,84 @@ static void ClearRecoveryJK3MP( jkxNPC &actor ) {
 
 bool jkxNPC::PickupWeaponJK3MP( idItem &drop ) {
 	const int now = gameLocal.time;
-	if ( !gameLocal.isServer || health <= 0 || aifl.dead || !jkx::EligibleDropJK3MP( *this, drop ) ||
-		 jkx::ArenaSpecialist( *this, false ) != jkx::specialistMP_t::Default ||
-		 !jkx::RecoverDropJK3MP( true, false, jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_NONE,
-								 GetEnemy( ) != NULL, ForcedMarch( ), painTime, spawnArgs.GetInt( "surrenderTime" ), 0,
-								 now ) ||
+	if ( health <= 0 || aifl.dead || IsHidden( ) || spawnArgs.FindKey( "noClipPreviousMoveType" ) ||
+		 !jkx::ItemClassJK3MP( spawnArgs.GetString( "npc_class" ) ) ||
 		 !jkx::CanGrabToss( drop.spawnArgs.GetInt( "tossOwner" ), gameLocal.GetSpawnId( this ),
 							drop.spawnArgs.GetInt( "tossUntil" ), now ) ) {
 		return false;
 	}
-	const int			slot	= drop.spawnArgs.GetInt( "tossSlot" );
-	const jkx::weapon_t weapon	= jkx::ArenaWeapon( slot, true );
-	const int			reserve = spawnArgs.GetInt( jkx::NPCAmmo( weapon ).key );
-	const int			maximum = jkx::ArenaAmmoLimit( slot, 0 );
-	if ( !jkx::CanGrabDroppedWeapon( true, slot, reserve, maximum ) ) {
+	const bool	 dropped = drop.spawnArgs.GetBool( "dropped" );
+	const idVec3 delta	 = jkx::OutcastActorOrigin( *this ) - drop.GetPhysics( )->GetOrigin( );
+	if ( !jkx::PlayerTouchesItemMP( delta.x, delta.y, delta.z, dropped ) ) {
 		return false;
 	}
-	if ( spawnArgs.GetInt( "weaponGoalJK3MP" ) == gameLocal.GetSpawnId( &drop ) ) {
+	const bool recovery =
+		dropped && jkx::RecoverDropJK3MP( true, false, jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_NONE,
+										  GetEnemy( ) != NULL, ForcedMarch( ), painTime,
+										  spawnArgs.GetInt( "surrenderTime" ), 0, now );
+	if ( !jkx::ItemPermissionJK3MP( drop.spawnArgs.GetInt( "spawnflags" ), recovery ) ) {
+		return false;
+	}
+	const bool toss = drop.spawnArgs.FindKey( "tossSlot" ) != NULL;
+	if ( toss && !jkx::EligibleDropJK3MP( *this, drop ) ) {
+		return false;
+	}
+	const jkx::arenaItemDef_t *item = toss ? jkx::FindWeaponForSlotMP( drop.spawnArgs.GetInt( "tossSlot" ), true )
+										   : jkx::FindItemMP( drop.spawnArgs.GetString( "arena_item" ), true );
+	if ( !item ) {
+		return false;
+	}
+	if ( item->type == jkx::arenaItemType_t::HEALTH ) {
+		const int maximum = jkx::ArenaHealthLimit( spawnArgs.GetInt( "max_health" ), item->quantity );
+		if ( spawnArgs.GetBool( "force_rage" ) || health >= maximum ) {
+			return false;
+		}
+		health += jkx::HealthPickupAmount( health, maximum, item->quantity, drop.spawnArgs.GetInt( "count" ) );
+		return true;
+	}
+	const bool gun = item->type == jkx::arenaItemType_t::WEAPON;
+	if ( !gun && item->type != jkx::arenaItemType_t::AMMO ) {
+		return false;
+	}
+	const int slot = item->slot[ 1 ];
+	if ( slot >= 0 ) {
+		const jkx::weapon_t weapon	= jkx::ArenaWeapon( slot, true );
+		const int			reserve = jkx::NPCAmmoCount( spawnArgs, weapon );
+		const int			maximum = jkx::ArenaAmmoLimit( slot, 0 );
+		const bool			owned	= ( spawnArgs.GetInt( "npc_weapons" ) & jkx::NPCWeaponBit( weapon ) ) != 0;
+		if ( gun ? !jkx::CanGrabArenaWeapon( true, slot, owned && !dropped, reserve, maximum ) : reserve >= maximum ) {
+			return false;
+		}
+	} else if ( gun || ( item->tag[ 1 ] == 1 && !jkx::CanGrabForceAmmoMP( spawnArgs.GetInt( "ammo_force" ) ) ) ) {
+		return false;
+	}
+	if ( !GrantItemJK3MP( drop ) ) {
+		return false;
+	}
+	if ( recovery && spawnArgs.GetInt( "weaponGoalJK3MP" ) == gameLocal.GetSpawnId( &drop ) ) {
 		jkx::ClearRecoveryJK3MP( *this );
 		if ( move.goalEntity.GetEntity( ) == &drop ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
 	}
-	// Pickup_Weapon adds possession and reserve only. The unarmed humanoid
-	// NPC path in PM_Weapon returns without selecting the newly owned gun.
-	const int count	   = drop.spawnArgs.GetInt( "tossCount" );
-	const int quantity = jkx::ArenaWeaponQuantity( count ? count : jkx::TossQuantity( slot, true ), 0, false, true );
-	spawnArgs.SetInt( "npc_weapons", spawnArgs.GetInt( "npc_weapons" ) | jkx::NPCWeaponBit( weapon ) );
-	jkx::SetNPCAmmo( spawnArgs, weapon, jkx::ArenaAmmoAfterPickup( true, reserve, maximum, quantity, false ) );
-	drop.pickedUp = true;
-	drop.Hide( );
-	drop.PostEventMS( &EV_Remove, 0 );
 	return true;
 }
 
 void jkxNPC::TouchWeaponsJK3MP( ) {
-	if ( !GetEnemy( ) || jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) {
+	if ( !jkx::ItemClassJK3MP( spawnArgs.GetString( "npc_class" ) ) ) {
 		return;
 	}
+	// G_TouchTriggers measures item reach from ps.origin. An NPC can
+	// pick up a nearby gun without its physical hull crossing the trigger.
+	const idVec3   waist = jkx::OutcastActorOrigin( *this );
+	const idBounds search( waist - idVec3( 44, 36, 36 ), waist + idVec3( 50, 36, 36 ) );
 	idClipModel *contacts[ MAX_GENTITIES ];
-	const int count = gameLocal.ClipModelsTouchingBounds( this, physicsObj.GetAbsBounds( ), CONTENTS_TRIGGER, contacts,
-														  MAX_GENTITIES );
+	const int count = gameLocal.ClipModelsTouchingBounds( this, search, CONTENTS_TRIGGER, contacts, MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *other = contacts[ i ]->GetEntity( );
-		if ( other && other->IsType( idItem::Type ) && other->spawnArgs.FindKey( "tossSlot" ) &&
-			 physicsObj.ClipContents( contacts[ i ] ) ) {
-			PickupWeaponJK3MP( *static_cast<idItem *>( other ) );
+		if ( other && other->IsType( idItem::Type ) &&
+			 ( other->spawnArgs.FindKey( "tossSlot" ) || other->spawnArgs.FindKey( "arena_item" ) ) ) {
+			static_cast<idItem *>( other )->PickupArenaNPCJK3MP( *this );
 		}
 	}
 }
@@ -207,5 +243,59 @@ bool jkxNPC::RecoverWeaponJK3MP( ) {
 	spawnArgs.SetInt( "weaponGoalJK3MP", gameLocal.GetSpawnId( nearest ) );
 	spawnArgs.Delete( "tempBehavior" );
 	jkx::OrderJK3MP( *this, jk2::squadState_t::TRANSITION );
+	return true;
+}
+
+// Touch_Item has already accepted the pickup. As with player grants, keep
+// the comparison tag separate from weaponData's destination ammo pool.
+bool jkxNPC::GrantItemJK3MP( const idItem &item ) {
+	const idDict			  &args = item.spawnArgs;
+	const bool				   toss = args.FindKey( "tossSlot" ) != NULL;
+	const jkx::arenaItemDef_t *def	= toss ? NULL : jkx::FindItemMP( args.GetString( "arena_item" ), true );
+	if ( !gameLocal.isServer || ( !toss && ( !def || ( def->type != jkx::arenaItemType_t::AMMO &&
+													   def->type != jkx::arenaItemType_t::WEAPON ) ) ) ) {
+		return false;
+	}
+	const bool siege   = jkx::SiegeJK3MP( );
+	const bool doubled = siege && spawnArgs.GetBool( "siege_double_ammo" );
+	const int  owned   = spawnArgs.GetInt( "npc_weapons" );
+	if ( def && !idStr::Icmp( def->classname, "ammo_all" ) ) {
+		constexpr int slots[] = { 1, 3, 5, 8, 11, 9, 10 };
+		for ( int slot : slots ) {
+			const char *key		= jkx::ArenaReserveKey( slot );
+			const int	current = spawnArgs.GetInt( key );
+			const bool	have	= ( owned & jkx::NPCWeaponBit( jkx::ArenaWeapon( slot, true ) ) ) != 0;
+			const int	gain	= jkx::AmmoAllGainJK3MP( slot, siege, doubled, have, current );
+			if ( gain ) {
+				spawnArgs.SetInt( key, jkx::GrantAmmo( spawnArgs, key, current, gain, current + gain ) );
+			}
+		}
+		return true;
+	}
+	const int	slot	 = toss ? args.GetInt( "tossSlot" ) : def->slot[ 1 ];
+	const bool	weapon	 = toss || def->type == jkx::arenaItemType_t::WEAPON;
+	const bool	force	 = def && !idStr::Icmp( def->classname, "ammo_force" );
+	const char *key		 = force ? "ammo_force" : jkx::ArenaReserveKey( slot );
+	const int	maximum	 = force ? jkx::forceAmmoMaxMP : jkx::ArenaAmmoLimit( slot, 0 );
+	const int	current	 = *key ? spawnArgs.GetInt( key ) : 0;
+	const int	count	 = args.GetInt( toss ? "tossCount" : "count" );
+	int			quantity = count ? count : toss ? jkx::TossQuantity( slot, true ) : def->quantity;
+	if ( weapon ) {
+		const int	compare = jkx::ArenaComparisonSlot( slot, true );
+		const char *pool	= jkx::CompareEmplacedMP( slot, true ) ? "ammo_emplaced"
+							  : compare							   ? jkx::ArenaReserveKey( compare )
+																   : "";
+		const int	supply	= *pool ? jkx::SignedReserve( spawnArgs, pool, spawnArgs.GetInt( pool ) ) : 0;
+		quantity			= jkx::ArenaWeaponQuantity( quantity, supply, gameLocal.gameType == GAME_TDM && !siege,
+														toss || args.GetBool( "dropped" ) );
+	}
+	const int accepted = jkx::ArenaAmmoAfterPickup( true, current, maximum, quantity, doubled );
+	const int after	   = jkx::GrantAmmo( spawnArgs, key, current, quantity, accepted );
+	if ( *key ) {
+		spawnArgs.SetInt( key, after );
+	}
+	if ( weapon || ( slot >= 9 && slot <= 11 && after > 0 ) ) {
+		spawnArgs.SetInt( "npc_weapons", owned | jkx::NPCWeaponBit( jkx::ArenaWeapon( slot, true ) ) );
+	}
 	return true;
 }

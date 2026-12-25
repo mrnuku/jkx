@@ -172,10 +172,13 @@ void jkxFloorStation::UseCampaign( idPlayer *player ) {
 				// Source consumes one packet regardless of the number of receiving pools.
 				charge -= packet;
 				if ( blaster >= 0 && blaster < blasterMax ) {
-					blaster += Min( blasterMax - blaster, packet );
+					blaster = jkx::GrantAmmo( player->spawnArgs, "ammo_blaster", blaster, packet,
+											  Min( blasterMax, blaster + packet ) );
 				}
-				powercell = Min( powercellMax, powercell + packet );
-				bolts	  = Min( boltsMax, bolts + packet );
+				powercell = jkx::GrantAmmo( player->spawnArgs, "ammo_powercell", powercell, packet,
+											Min( powercellMax, powercell + packet ) );
+				bolts	  = jkx::GrantAmmo( player->spawnArgs, "ammo_metal_bolts", bolts, packet,
+											Min( boltsMax, bolts + packet ) );
 				player->spawnArgs.SetInt( "ammo_powercell", powercell );
 				player->spawnArgs.SetInt( "ammo_metal_bolts", bolts );
 				if ( player->GetHud( ) != NULL ) {
@@ -268,12 +271,15 @@ void jkxFloorStation::CheckRecharge( ) {
 static void GiveStationAmmoJK2MP( idPlayer &player, int packet ) {
 	// Native blaster ammo reserves the all-ones value for infinite ammo.
 	// The two nine-bit JKX snapshot reserves have no sentinel.
-	const int index			 = rvWeapon::GetAmmoIndexForName( "ammo_blaster" );
-	int		 &blaster		 = player.inventory.ammo[ index ];
-	blaster					 = jkx::StationAmmoJK2MP( blaster, packet, ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 2 );
+	const int index	  = rvWeapon::GetAmmoIndexForName( "ammo_blaster" );
+	int		 &blaster = player.inventory.ammo[ index ];
+	blaster = jkx::GrantAmmo( player.spawnArgs, "ammo_blaster", blaster, packet,
+							  jkx::StationAmmoJK2MP( blaster, packet, ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 2 ) );
 	const char *const keys[] = { "ammo_powercell", "ammo_metal_bolts" };
 	for ( const char *key : keys ) {
-		player.spawnArgs.SetInt( key, jkx::StationAmmoJK2MP( player.spawnArgs.GetInt( key ), packet, 511 ) );
+		const int reserve = player.spawnArgs.GetInt( key );
+		player.spawnArgs.SetInt( key, jkx::GrantAmmo( player.spawnArgs, key, reserve, packet,
+													  jkx::StationAmmoJK2MP( reserve, packet, 511 ) ) );
 	}
 }
 
@@ -294,7 +300,8 @@ static void GiveStationAmmoJK3MP( idPlayer &player, jkx::stationAmmo_t &state, b
 		const int	maximum = slot == 0	  ? 800
 							  : slot == 1 ? 300
 										  : jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
-		const int	amount	= jkx::StationAmmoJK3MP( state, current, maximum, floorUnit, noDrain, slot == 8 && siege );
+		const int	after	= jkx::StationAmmoJK3MP( state, current, maximum, floorUnit, noDrain, slot == 8 && siege );
+		const int	amount	= jkx::GrantAmmo( player.spawnArgs, key, current, Max( 0, after - current ), after );
 		if ( native ) {
 			player.inventory.ammo[ index ] = amount;
 		} else {

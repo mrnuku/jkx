@@ -2,6 +2,10 @@
 
 ## Campaign movement and multiplayer
 
+- Reconverted campaign triggers now respect team restrictions and facing. Academy's use icon also checks whether you can actually mount an E-Web.
+- Academy NPCs retain their equipped blade colors when dropping collectible sabers. Refresh duelist profiles and campaign beast assets for the updated drops.
+- Custom ammo pickups that subtract more than you carry now reduce the next grant without enabling unlimited fire. Academy multiplayer NPCs can collect eligible weapons, ammunition and health.
+
 - Scripted moving brushes now respect authored crush damage. Reconvert affected maps to import the damage setting.
 - Academy multiplayer now warns mounted players about approaching radar-marked rotors. Enclosed seats protect riders from space exposure, and shielded droids can deflect discarded hilts.
 - Stationary flechette pellets now report their resting pose to other players in both games.

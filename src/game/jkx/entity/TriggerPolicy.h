@@ -1,6 +1,15 @@
 #pragma once
 
+class idEntity;
+
 namespace jkx {
+
+bool TriggerTeamSP( const idEntity &trigger, const idEntity *other );
+bool TriggerFacingSP( const idEntity &trigger, const idEntity &other );
+
+constexpr bool TriggerSideSP( int required, bool player, bool enemy, bool neutral ) {
+	return !required || ( required == 1 && player ) || ( required == 2 && enemy ) || ( required == 3 && neutral );
+}
 
 // Only SP_trigger_multiple reads max_pilots. Trigger_once shares
 // Touch_Multi but keeps its zero-initialized limit. Use_Multi bypasses it.

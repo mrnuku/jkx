@@ -6,6 +6,30 @@
 #include "../sp/Inventory.h"
 #include "../sp/ItemFeedback.h"
 
+int jkx::SignedReserve( const idDict &args, const char *key, int reserve ) {
+	return reserve == 0 && key && *key ? Min( 0, args.GetInt( va( "balance_%s", key ) ) ) : reserve;
+}
+
+int jkx::GrantAmmo( idDict &args, const char *key, int reserve, int requested, int accepted ) {
+	if ( !key || !*key ) {
+		return accepted;
+	}
+	const idStr name	= va( "balance_%s", key );
+	const int	balance = PickupBalance( reserve, args.GetInt( name ), requested, accepted );
+	if ( balance < 0 && reserve >= 0 ) {
+		args.SetInt( name, balance );
+		return 0;
+	}
+	args.Delete( name );
+	return balance;
+}
+
+void jkx::ClearAmmoBalances( idDict &args ) {
+	while ( const idKeyValue *entry = args.MatchPrefix( "balance_ammo_" ) ) {
+		args.Delete( entry->GetKey( ) );
+	}
+}
+
 CLASS_DECLARATION( idItem, jkxArsenalPickup )
 END_CLASS
 
@@ -59,7 +83,7 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	arsenalPickupPolicy_t policy  = *defaults;
 	const char			 *reserve = policy.slot == 8 ? "ammo_rocketlauncher" : policy.ammoKey;
 	policy.maximum				  = jkxWeaponFire::AmmoMaximumSP( *player, reserve, policy.maximum );
-	const bool ammoOnly = spawnArgs.GetBool( "arsenal_ammo_only" );
+	const bool ammoOnly			  = spawnArgs.GetBool( "arsenal_ammo_only" );
 	// In both campaigns the deployable ammo is also the weapon. Rockets only replenish ammo.
 	const bool grantsWeapon	 = !ammoOnly || policy.slot > 8;
 	const int  weaponsBefore = player->inventory.weapons;
@@ -75,17 +99,21 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	} else if ( *reserve ) {
 		current = player->spawnArgs.GetInt( policy.ammoKey );
 	}
-	current	   = idMath::ClampInt( 0, policy.maximum, current );
+	const bool unlimited			   = current < 0;
+	current							   = idMath::ClampInt( 0, policy.maximum, current );
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const idDict *data = ammoOnly ? jkx::FindItemForAmmoSP( variant, reserve )
 								  : jkx::FindItemForWeaponSP( variant, jkxWeaponFire::FromDefinition( policy.weapon ) );
-	const int	  quantity = data ? data->GetInt( "source_count" ) : -1;
-	int amount = 0;
+	const int				 quantity  = data ? data->GetInt( "source_count" ) : -1;
+	int						 amount	   = 0;
+	int						 requested = 0;
 	if ( !PlanArsenalPickup( policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount,
-							 jkx::DroppedItemSP( spawnArgs ), quantity ) ||
+							 jkx::DroppedItemSP( spawnArgs ), quantity, &requested ) ||
 		 ( grantsWeapon && !jkx::GrantArsenalSlotSP( *player, policy.slot, updateHud ) ) ) {
 		return false;
 	}
+	amount =
+		jkx::GrantAmmo( player->spawnArgs, reserve, unlimited ? -1 : current, requested, current + amount ) - current;
 	if ( policy.slot == 8 ) {
 		player->spawnArgs.SetInt( "max_ammo_rocketlauncher", policy.maximum );
 		player->inventory.ammo[ ammoIndex ] = current + amount;
