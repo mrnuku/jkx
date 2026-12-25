@@ -8,6 +8,44 @@ constexpr bool CanBoardDriverSeat( int position, bool eligibleDriver, int riderH
 	return position == 0 && eligibleDriver && riderHealth > 0 && vehicleHealth > 0 && !inactive;
 }
 
+// The board lock belongs to the vehicle. An already seated fighter
+// passenger cannot bypass it by taking a different position.
+constexpr bool BoardingBusyJK3( int now, int until, bool bucking ) {
+	return bucking || now < until;
+}
+
+enum class ejectSide_t {
+	Left,
+	Right,
+	Front,
+	Rear,
+	Top
+};
+
+// VEH_TryEject's bottom case supplies no vector. Wrap to left after top.
+constexpr ejectSide_t EjectSideJK3( ejectSide_t first, int attempt ) {
+	return static_cast<ejectSide_t>( ( int( first ) + attempt ) % 5 );
+}
+
+constexpr ejectSide_t EjectRollJK3MP( int forward, int right ) {
+	return right > 0	 ? ejectSide_t::Right
+		   : right < 0	 ? ejectSide_t::Left
+		   : forward > 0 ? ejectSide_t::Front
+						 : ejectSide_t::Rear;
+}
+
+// PM_VehicleWeaponAnimate is the arena pilot override, independent of
+// the campaign's walk threshold, bank poses and turbo deadline.
+constexpr const char *RiderPoseJK3MP( bool animal, float speed, float maximum ) {
+	if ( speed < 0 ) {
+		return animal ? "BOTH_VT_WALK_REV" : "BOTH_VS_REV";
+	}
+	if ( !animal ) {
+		return "BOTH_VS_IDLE";
+	}
+	return speed <= 0 ? "BOTH_VT_IDLE" : speed > maximum ? "BOTH_VT_TURBO" : "BOTH_VT_RUN_FWD";
+}
+
 // A respawn can reuse the same entity and bind while the previous seat snapshot is still current.
 constexpr bool CanResolveMountMP( int expectedSpawnId, int expectedLife, int spawnId, int life, bool sameInstance,
 								  bool stale, bool alive, bool spectating ) {

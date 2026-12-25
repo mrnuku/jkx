@@ -40,6 +40,11 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	// Eject keeps the seat unavailable for one second of play. Only the
 	// server admits a new driver, even when the previous pilot has left.
 	if ( !gameLocal.isClient ) {
+		if ( spawnArgs.FindKey( "vehiclePilotCheck" ) ) {
+			int lastCheck = spawnArgs.GetInt( "vehiclePilotCheck" );
+			mpMatchShiftTimeOrigin( lastCheck, deltaMsec );
+			spawnArgs.SetInt( "vehiclePilotCheck", lastCheck );
+		}
 		int reboardAfter = spawnArgs.GetInt( "reboardAfter" );
 		if ( reboardAfter > 0 ) {
 			mpMatchShiftOptionalDeadline( reboardAfter, deltaMsec );
@@ -431,6 +436,15 @@ void jkxMount::ClientPredictionThink( ) {
 		if ( clip && ( rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ||
 					   rider->CurrentAnim( ANIMCHANNEL_ALL )->GetStartTime( ) != boardingStart ) ) {
 			rider->PlayAnim( ANIMCHANNEL_ALL, clip, boardingStart, 0 );
+		}
+		// A late join sees the animal and pilot at the same point in
+		// the original mounting cycle, including across a pause.
+		if ( animal ) {
+			const int	 mountClip = animator.GetAnim( pose );
+			idAnimBlend *current   = animator.CurrentAnim( ANIMCHANNEL_ALL );
+			if ( mountClip && ( current->AnimNum( ) != mountClip || current->GetStartTime( ) != boardingStart ) ) {
+				animator.PlayAnim( ANIMCHANNEL_ALL, mountClip, boardingStart, 0 );
+			}
 		}
 	}
 	// Local presentation needs the command just installed by SetInput.

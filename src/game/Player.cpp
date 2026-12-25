@@ -11250,6 +11250,25 @@ void idPlayer::UpdateFocus( void ) {
 	// mekberg: removed check to see if attack was held.
 // RAVEN END
 
+#ifndef _XENON
+	// openQ4: pm_isZoomed is this process's look-sensitivity scale. Every player's
+	// Think wrote it, so on a listen server the host's mouse slowed whenever the
+	// player who thought last was scoped, and the host's own scope was undone by
+	// anyone who was not.
+	if ( IsLocalClient( ) && ( GetGameTitle( ) == jkx::GAME_JK3 ||
+							   ( !gameLocal.inCinematic && !spectating && !g_perfTest_noPlayerFocus.GetBool( ) ) ) ) {
+		const bool academy	  = GetGameTitle( ) == jkx::GAME_JK3;
+		const bool gun		  = gameLocal.isMultiplayer && academy && !spectating && health > 0 &&
+								IsType( jkxMultiplayerPlayer::Type ) &&
+								static_cast<jkxMultiplayerPlayer *>( this )->OperatingGun( );
+		const int  zoomedSlow = jkx::EmplacedLookPercent( gameLocal.isMultiplayer, academy, gun,
+														  !spectating && zoomed ? pm_zoomedSlow.GetInteger( ) : 0 );
+		if ( pm_isZoomed.GetInteger( ) != zoomedSlow ) {
+			pm_isZoomed.SetInteger( zoomedSlow );
+		}
+	}
+#endif
+
 	// No focus during cinimatics
 	if ( gameLocal.inCinematic ) {
 		return;
@@ -11267,19 +11286,6 @@ void idPlayer::UpdateFocus( void ) {
 	if ( g_perfTest_noPlayerFocus.GetBool() ) {
 		return;
 	}
-
-#ifndef _XENON
-	// openQ4: pm_isZoomed is this process's look-sensitivity scale. Every player's
-	// Think wrote it, so on a listen server the host's mouse slowed whenever the
-	// player who thought last was scoped, and the host's own scope was undone by
-	// anyone who was not.
-	if ( IsLocalClient() ) {
-		const int zoomedSlow = zoomed ? pm_zoomedSlow.GetInteger() : 0;
-		if ( pm_isZoomed.GetInteger() != zoomedSlow ) {
-			pm_isZoomed.SetInteger( zoomedSlow );
-		}
-	}
-#endif
 
 #ifdef _XENON
 	if ( cursor ) {
@@ -12814,20 +12820,19 @@ void idPlayer::UpdateViewAngles( void ) {
 	const rvVehicle *mounted = vehicleController.GetVehicle( );
 	if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) && IsJK2ForceWorld( ) ) {
 		const jkxEmplaced *gun = static_cast<const jkxEmplaced *>( mounted );
-		if ( gun->GetGameTitle( ) == jkx::GAME_JK3 ) {
-			// Academy PM_UpdateViewAngles leaves yaw free on the E-Web.
-			viewAngles.pitch = gun->EWeb( ) ? idMath::ClampFloat( -15.0f, 10.0f, viewAngles.pitch )
-											: idMath::ClampFloat( -35.0f, 30.0f, viewAngles.pitch );
-		} else {
+		// PM_UpdateViewAngles bounds pitch. Neither chair nor the Academy
+		// E-Web clamps yaw. Keep any explicitly authored motor speed.
+		viewAngles.pitch = jkx::EmplacedPitchSP( gun->EWeb( ), viewAngles.pitch );
+		if ( gun->GetGameTitle( ) == jkx::GAME_JK2 && mounted->spawnArgs.FindKey( "emplaced_turn_rate" ) ) {
 			const float turnRate =
-				idMath::ClampFloat( 1.0f, 720.0f, mounted->spawnArgs.GetFloat( "emplaced_turn_rate", "180" ) );
+				idMath::ClampFloat( 1.0f, 720.0f, mounted->spawnArgs.GetFloat( "emplaced_turn_rate" ) );
 			const float maximumTurn = turnRate * MS2SEC( gameLocal.GetMSec( ) );
 			const float yawDelta	= idMath::AngleDelta( viewAngles.yaw, previous.yaw );
 			viewAngles.yaw =
 				idMath::AngleNormalize180( previous.yaw + idMath::ClampFloat( -maximumTurn, maximumTurn, yawDelta ) );
-			const float pitchDelta = idMath::ClampFloat( -35.0f, 30.0f, viewAngles.pitch ) - previous.pitch;
-			viewAngles.pitch	   = idMath::ClampFloat(
-				-35.0f, 30.0f, previous.pitch + idMath::ClampFloat( -maximumTurn, maximumTurn, pitchDelta ) );
+			viewAngles.pitch =
+				jkx::EmplacedPitchSP( false, previous.pitch + idMath::ClampFloat( -maximumTurn, maximumTurn,
+																				  viewAngles.pitch - previous.pitch ) );
 		}
 		viewAngles.roll = 0.0f;
 	}
@@ -16625,6 +16630,17 @@ void idPlayer::Think( void ) {
 			// Failed clearance adds another half second before the ordinary debounce.
 			gun->spawnArgs.SetInt( "emplaced_delay", gameLocal.time + 500 );
 		}
+#ifndef _XENON
+		// A campaign driver returns from Think before UpdateFocus. Publish
+		// only the local sensitivity, never the player's archived setting.
+		if ( IsLocalClient( ) ) {
+			const int percent = jkx::EmplacedLookPercent( false, academy, IsInVehicle( ) && health > 0,
+														  zoomed ? pm_zoomedSlow.GetInteger( ) : 0 );
+			if ( pm_isZoomed.GetInteger( ) != percent ) {
+				pm_isZoomed.SetInteger( percent );
+			}
+		}
+#endif
 		// RunEmplacedWeapon consumes jump before Q4 can queue its delayed eject.
 		usercmd.upmove = 0;
 		usercmd.buttons &= leave ? 0 : ( BUTTON_ATTACK | BUTTON_ZOOM );

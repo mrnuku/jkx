@@ -91,6 +91,8 @@ private:
 	bool CollideJK3MP( const trace_t &collision, const idVec3 &velocity );
 	void ReleaseReplicaMP( );
 	void CheckPilotMP( );
+	void CheckPilotTimeoutJK3( );
+	void Event_VehicleSpawnScript( );
 	static constexpr int maxPassengers					= 10;
 	int					 passengerLife[ maxPassengers ] = { };
 	int BoardPassengerMP( idActor &driver );
@@ -138,7 +140,7 @@ private:
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
 	void Event_StartNavGoal( const char *goalName );
 	void Event_NavGoalStatus( const char *goalName );
-	void ATSTPatrol( );
+	void ATSTPatrol( const idVec3 *aim = NULL );
 	void ATSTAttack( );
 	jkxMount *AnimalUpdateLeader( );
 	void AnimalDefault( );

@@ -9,6 +9,7 @@ class idVec3;
 namespace jkx {
 bool SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents );
 bool SpawnOccupied( const idEntity &spot, const idBounds &bounds, const idEntity *ignore );
+bool SafeSpawnBlockedJK3( const idEntity &spot, const idVec3 &source );
 
 constexpr bool ShySpawn( int flags, bool onStart ) {
 	// SP_NPC_spawner goes directly to NPC_Spawn_Go during map initialization.

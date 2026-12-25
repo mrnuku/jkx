@@ -1575,6 +1575,7 @@ struct campaignRunners_t {
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
 	idList<flightClip_t>	   arenaRoffs;
+	idList<int>				   vehicleCallbacks;
 	idList<mapScriptRunner_t>  entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
@@ -9321,6 +9322,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
 		settings.arenaRoffs			 = &campaign->arenaRoffs;
+		settings.vehicleCallbacks	 = &campaign->vehicleCallbacks;
 		settings.scriptRunners		 = campaign->entries.Ptr( );
 		settings.railSounds			 = campaign->railSounds;
 		settings.scriptRunnerCount = campaign->entries.Num( );
@@ -11213,6 +11215,37 @@ static const academyInfantry_t *AcademyInfantrySpawner( const entityView_t &enti
 	return NULL;
 }
 
+static bool LinkVehicleCallbacks( const entityView_t &entities, int i, campaignRunContext_t &context,
+								  campaignRunners_t &campaign, const char *scene ) {
+	const char *fields[] = { "spawnscript", "deathscript" };
+	const char *roles[]	 = { "vehicle_spawn", "vehicle_death" };
+	for ( int j = 0; j < 2; ++j ) {
+		const entityString_t *field = entities.LastField( i, fields[ j ] );
+		if ( !field ) {
+			continue;
+		}
+		mapScriptRunner_t link = { };
+		link.sourceEntity	   = i;
+		char callback[ 512 ];
+		if ( !entities.CopyString( *field, callback, sizeof( callback ) ) ) {
+			return false;
+		}
+		const int before = campaign.script.Length( );
+		if ( !CanonicalIcarusPath( callback, link.sourceScript ) ||
+			 !LinkCampaignRunner( context, campaign, scene, link, roles[ j ] ) ) {
+			if ( context.work == 0 || campaign.script.Length( ) != before ) {
+				return false;
+			}
+			// A scripted mount cannot become a plain seat when a required
+			// callback is unavailable. Leave the entire source entity deferred.
+			common->Warning( "jkxQ3Convert: deferred vehicle %s '%s' on entity %d", fields[ j ], callback, i );
+			return true;
+		}
+	}
+	campaign.vehicleCallbacks.Append( i );
+	return true;
+}
+
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, const arena_t &arena,
 								campaignRunners_t &campaign, uint64_t &work, idList<skipBinding_t> *bindings = NULL ) {
 	const bool		 multiplayer = !arena.longName.IsEmpty( );
@@ -11996,6 +12029,18 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			return false;
 		}
 		door.doorSoundSet = true;
+	}
+	if ( !multiplayer ) {
+		campaignRunContext_t context = { assets, work };
+		for ( int i = 1; i < entities.Count( ); ++i ) {
+			const entityString_t *type = entities.Find( i, "classname" );
+			if ( type && entities.Equal( *type, "NPC_Vehicle" ) &&
+				 ( entities.Find( i, "spawnscript" ) || entities.Find( i, "deathscript" ) ) &&
+				 VehicleProfile( entities, i, false ) &&
+				 !LinkVehicleCallbacks( entities, i, context, campaign, scene ) ) {
+				return false;
+			}
+		}
 	}
 	// G_SpawnGEntityFromSpawnVars starts BSET_SPAWN on the entity itself.
 	// NPC spawners own their separate startup path. A spawn role emits a

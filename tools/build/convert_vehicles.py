@@ -97,7 +97,8 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         (PROFILE / f"jkx/logs/{label}.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 600, visible=True)
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 600, visible=True,
+                         render_api="vulkan")
         if re.search(r"ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
             raise RuntimeError(f"Check {label} diagnostics")
         return log

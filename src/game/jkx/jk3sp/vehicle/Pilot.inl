@@ -1,4 +1,5 @@
 #include "../../sp/camera/MatrixFocus.h"
+#include "Transfer.h"
 
 // Raven SP AI_GalakMech.cpp. Pilot dispatch precedes the normal infantry behavior.
 bool jkxNPC::GetMasterPosition( idVec3 &origin, idMat3 &axis ) const {
@@ -549,16 +550,21 @@ bool jkxNPC::PilotMasterUpdate( ) {
 
 // SpeederNPC.cpp AnimateRiders releases the old pilot at the end of the throwee clip.
 bool jkxNPC::PilotThrown( ) {
-	idEntity  *master = GetBindMaster( );
-	jkxMount  *ride	  = master && master->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( master ) : NULL;
-	idActor	  *driver = ride ? ride->GetPosition( 0 )->GetDriver( ) : NULL;
-	const bool active = driver && driver == enemy.ent.GetEntity( ) && driver->health > 0 && ride->health > 0 &&
-						health > 0 && !aifl.scripted && !gameLocal.inCinematic;
+	idEntity *master  = GetBindMaster( );
+	jkxMount *ride	  = master && master->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( master ) : NULL;
+	idActor	 *driver  = ride ? ride->GetPosition( 0 )->GetDriver( ) : NULL;
+	const int current = driver ? gameLocal.GetSpawnId( driver ) : 0;
+	// SpeederNPC::AnimateRiders releases on the throwee timer, independent
+	// of the displaced pilot's combat target. Older saves have only the seat.
+	const int  boarder = spawnArgs.FindKey( "throwPilotDriver" ) ? spawnArgs.GetInt( "throwPilotDriver" ) : current;
+	const bool active  = jkx::TransferDriverJK3( boarder, current, driver != NULL ) && driver->health > 0 &&
+						 ride->health > 0 && health > 0 && !aifl.scripted && !gameLocal.inCinematic;
 	if ( active && gameLocal.time < spawnArgs.GetInt( "throwPilotUntil" ) ) {
 		idAnimatedEntity::Think( );
 		return true;
 	}
 	spawnArgs.Delete( "throwPilotUntil" );
+	spawnArgs.Delete( "throwPilotDriver" );
 	if ( ride ) {
 		Unbind( );
 	}

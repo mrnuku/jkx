@@ -91,7 +91,7 @@ static bool ShySpawnVisible( const idVec3 &source ) {
 	return false;
 }
 
-static bool SafeSpawnBlockedJK3( const idEntity &spot, const idVec3 &source ) {
+bool jkx::SafeSpawnBlockedJK3( const idEntity &spot, const idVec3 &source ) {
 	idEntity *nearby[ MAX_GENTITIES ];
 	const int count =
 		gameLocal.EntitiesTouchingBounds( &spot, idBounds( source ).Expand( 64 ), MASK_ALL, nearby, MAX_GENTITIES );
@@ -175,7 +175,7 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	const bool shy	 = jkx::ShySpawn( flags, spawnArgs.GetBool( "spawn_on_start" ) );
 	if ( !*selected && ( shy || safe ) ) {
 		const idVec3 origin = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
-		if ( ( shy && ShySpawnVisible( origin ) ) || ( safe && SafeSpawnBlockedJK3( *this, origin ) ) ) {
+		if ( ( shy && ShySpawnVisible( origin ) ) || ( safe && jkx::SafeSpawnBlockedJK3( *this, origin ) ) ) {
 			// Only SHY leaves a periodic think scheduled. An unsafe ordinary
 			// Academy use declines without consuming the spawner.
 			if ( shy ) {

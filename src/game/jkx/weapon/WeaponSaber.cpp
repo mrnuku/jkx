@@ -3203,15 +3203,20 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 			const bool	 airborne  = !arena && !animal && !idStr::Icmp( pose, "BOTH_VS_AIR" );
 			const bool	 finishing = !animal && current->GetEndTime( ) > gameLocal.time &&
 									 !idStr::Icmpn( current->AnimFullName( ), "BOTH_VS_LAND_", 13 );
+			// PM_VehicleWeaponAnimate requests the single VT_IDLE_S. As
+			// in PM_SetAnim, an absent pose leaves the current channels alone.
+			const bool reverse =
+				arena && ( !idStr::Cmp( pose, "BOTH_VT_WALK_REV" ) || !idStr::Cmp( pose, "BOTH_VS_REV" ) );
 			const int clip =
-				rider.GetAnim( arena ? ( animal ? "BOTH_VT_IDLE_SR" : "BOTH_VS_IDLE_SR" )
-									 : va( "%s_S%s", animal ? "BOTH_VT_IDLE" : pose, inLeft ? "L" : "R" ) );
+				rider.GetAnim( reverse ? pose
+							   : arena ? ( animal ? "BOTH_VT_IDLE_S" : "BOTH_VS_IDLE_SR" )
+									   : va( "%s_S%s", animal ? "BOTH_VT_IDLE" : pose, inLeft ? "L" : "R" ) );
 			if ( clip && current->AnimNum( ) != clip && ( !finishing || airborne ) ) {
 				rider.ClearAllAnims( gameLocal.time, 0 );
 				if ( landing || airborne ) {
 					rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, landing ? 100 : 800 );
 				} else {
-					rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, animal ? 100 : 300 );
+					rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, reverse ? 600 : arena ? 0 : 300 );
 				}
 			}
 		}

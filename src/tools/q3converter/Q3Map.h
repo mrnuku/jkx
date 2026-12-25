@@ -505,6 +505,7 @@ struct mapSettings_t {
 	bool					  bakeOnlyPoints	 = false;
 	bool					  groupPoints		 = false;
 	const idList<flightClip_t> *arenaRoffs			 = NULL;
+	const idList<int>		   *vehicleCallbacks	 = NULL;
 	const mapScriptRunner_t	   *scriptRunners		 = NULL;
 	int						  scriptRunnerCount	 = 0;
 	bool						jk2TavionDuel		 = false;
@@ -516,6 +517,7 @@ struct mapSettings_t {
 const char *WorldTargetClass( const entityView_t &entities, int index, bool academy, bool multiplayer );
 bool GiveOnlyItem( const entityView_t &entities, const char *name );
 const char *PlayerStartClass( const entityView_t &entities, int index, bool academy, bool multiplayer );
+const char *VehicleProfile( const entityView_t &entities, int index, bool arena );
 
 struct mapStart_t {
 	int	  sourceEntity;

@@ -18,6 +18,11 @@ constexpr walkerOrder_t WalkerOrderSP( bool enemy, bool look, bool chase ) {
 	return look ? walkerOrder_t::Patrol : walkerOrder_t::Idle;
 }
 
+// ATST_Hunt sets the enemy as a goal only when there isn't already one.
+constexpr bool WalkerFollowsMarkerSP( walkerOrder_t order, int status ) {
+	return order != walkerOrder_t::Hold && status == 0;
+}
+
 constexpr float WalkerSightRangeSP( bool academy, float range ) {
 	return !academy && range < 1024.0f ? 1024.0f : range;
 }

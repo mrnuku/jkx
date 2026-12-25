@@ -86,17 +86,19 @@ static int AnimalNeighbor( idAAS &aas, int area ) {
 }
 
 jkxMount *jkxMount::AnimalUpdateLeader( ) {
-	const idVec3 origin	  = physicsObj.GetOrigin( );
-	const int	 self	  = gameLocal.GetSpawnId( this );
-	const int	 old	  = spawnArgs.GetInt( "animalLeader" );
-	int			 leaders  = 0;
-	jkxMount	*closest  = NULL;
-	jkxMount	*previous = NULL;
-	float		 nearest  = 0.0f;
+	const idVec3 origin		 = physicsObj.GetOrigin( );
+	const int	 self		 = gameLocal.GetSpawnId( this );
+	const int	 old		 = spawnArgs.GetInt( "animalLeader" );
+	jkxMount	*packs[ 10 ] = { };
+	int			 count		 = 0;
+	int			 best		 = -1;
+	jkxMount	*closest	 = NULL;
+	jkxMount	*previous	 = NULL;
+	float		 nearest	 = 0.0f;
 	// Self references form the pack list. Use spawn IDs so newly spawned
 	// animals cannot inherit a removed leader's followers on slot reuse.
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-		if ( ent == this || !ent->IsType( jkxMount::Type ) || ent->health <= 0 ||
+		if ( !ent->IsType( jkxMount::Type ) || ent->health <= 0 ||
 			 idStr::Icmp( ent->spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 			continue;
 		}
@@ -105,16 +107,44 @@ jkxMount *jkxMount::AnimalUpdateLeader( ) {
 			continue;
 		}
 		const int id = gameLocal.GetSpawnId( other );
-		if ( id == old ) {
+		if ( id == old && other != this ) {
 			previous = other;
 		}
 		if ( other->spawnArgs.GetInt( "animalLeader" ) != id ) {
 			continue;
 		}
-		++leaders;
+		int slot = other->spawnArgs.GetInt( "animalPackSlot", "-1" );
+		if ( slot < 0 || slot >= 10 || packs[ slot ] ) {
+			// Saves predating pack slots used spawn order.
+			slot = 0;
+			while ( slot < 10 && packs[ slot ] ) {
+				++slot;
+			}
+			if ( slot == 10 ) {
+				continue;
+			}
+			other->spawnArgs.SetInt( "animalPackSlot", slot );
+		}
+		packs[ slot ] = other;
+		count		  = Max( count, slot + 1 );
+	}
+	// Match erase_swap rather than sorting the leaders by entity number.
+	for ( int i = 0; i < count; ++i ) {
+		while ( i < count && !packs[ i ] ) {
+			--count;
+			packs[ i ] = packs[ count ];
+			if ( packs[ i ] ) {
+				packs[ i ]->spawnArgs.SetInt( "animalPackSlot", i );
+			}
+		}
+		jkxMount *other = packs[ i ];
+		if ( !other || other == this ) {
+			continue;
+		}
 		const float range = ( other->physicsObj.GetOrigin( ) - origin ).LengthSqr( );
-		if ( !closest || range < nearest ) {
+		if ( jkx::NearerAnimalPack( range, i, nearest, best ) ) {
 			nearest = range;
+			best	= i;
 			closest = other;
 		}
 	}
@@ -128,8 +158,11 @@ jkxMount *jkxMount::AnimalUpdateLeader( ) {
 		if ( selected == old && jkx::LeaveAnimalPack( ( previous->physicsObj.GetOrigin( ) - origin ).LengthSqr( ) ) ) {
 			selected = 0;
 		}
-	} else if ( jkx::CanLeadPack( leaders ) ) {
+	} else if ( self == old ) {
 		selected = self;
+	} else if ( jkx::CanLeadPack( count ) ) {
+		selected = self;
+		spawnArgs.SetInt( "animalPackSlot", count );
 	}
 	spawnArgs.SetInt( "animalLeader", selected );
 	idEntityPtr<jkxMount> leader;
@@ -170,9 +203,9 @@ static idVec3 AnimalFollowPoint( jkxMount &leader, const idVec3 &origin, float r
 static idVec3 AnimalSeparation( jkxMount &actor, const idVec3 &origin, float radius ) {
 	idEntity	*nearby[ MAX_GENTITIES ];
 	const idVec3 range( radius + 60, radius + 60, radius * 2 );
-	const int	 count = gameLocal.EntitiesTouchingBounds( &actor, idBounds( origin - range, origin + range ),
-														   MASK_MONSTERSOLID, nearby, MAX_GENTITIES );
-	idVec3		 steer = vec3_origin;
+	const int	 count	   = gameLocal.EntitiesTouchingBounds( &actor, idBounds( origin - range, origin + range ),
+															   MASK_MONSTERSOLID, nearby, MAX_GENTITIES );
+	idVec3		 steer	   = vec3_origin;
 	int			 neighbors = 0;
 	for ( int i = 0; i < count && neighbors < 20; ++i ) {
 		const idEntity *other = nearby[ i ];
@@ -201,13 +234,13 @@ void jkxMount::AnimalDefault( ) {
 		physicsObj.SetDelta( vec3_origin );
 		return;
 	}
-	const int	 now	= gameLocal.time;
-	const idVec3 origin = physicsObj.GetOrigin( );
-	idAAS		*aas	= gameLocal.GetAAS( "aas32" );
-	const int	 area	= aas ? aas->PointReachableAreaNum( origin, physicsObj.GetBounds( ), AREA_REACHABLE_WALK ) : 0;
-	jkxMount	*leader = AnimalUpdateLeader( );
-	idVec3		 goal	= origin;
-	bool		 walk	= true;
+	const int	 now	 = gameLocal.time;
+	const idVec3 origin	 = physicsObj.GetOrigin( );
+	idAAS		*aas	 = gameLocal.GetAAS( "aas32" );
+	const int	 area	 = aas ? aas->PointReachableAreaNum( origin, physicsObj.GetBounds( ), AREA_REACHABLE_WALK ) : 0;
+	jkxMount	*leader	 = AnimalUpdateLeader( );
+	idVec3		 goal	 = origin;
+	bool		 walk	 = true;
 	const float	 maximum = spawnArgs.GetFloat( "veh_speedMax" );
 	float		 desired = maximum;
 	const jkx::animalReaction_t reaction =
@@ -226,23 +259,31 @@ void jkxMount::AnimalDefault( ) {
 			walk = false;
 		}
 	} else if ( leader ) {
-		const float	 radius		 = physicsObj.GetBounds( ).GetRadius( );
-		const float	 leaderSpeed = leader->physicsObj.GetLinearVelocity( ).Length( );
+		spawnArgs.Delete( "animalGoal" );
+		const float radius		= physicsObj.GetBounds( ).GetRadius( );
+		const float leaderSpeed = leader->physicsObj.GetLinearVelocity( ).Length( );
 		// The range check samples the previous shared follow position.
 		// A distant follower still paths back to a stationary leader.
-		bool		 local = ( leader->spawnArgs.GetVector( "followPos" ) - origin ).LengthSqr( ) < Square( 1000.0f );
-		const idVec3 follow		 = AnimalFollowPoint( *leader, origin, radius, leaderSpeed );
+		bool		 local	= ( leader->spawnArgs.GetVector( "followPos" ) - origin ).LengthSqr( ) < Square( 1000.0f );
+		const idVec3 follow = AnimalFollowPoint( *leader, origin, radius, leaderSpeed );
 		int			 destination = 0;
 		if ( !local && area ) {
 			destination = aas->PointReachableAreaNum( follow, physicsObj.GetBounds( ), AREA_REACHABLE_WALK );
-			for ( const idReachability *reach = aas->GetFile( )->GetArea( area ).reach; reach; reach = reach->next ) {
-				if ( reach->travelType == TFL_WALK && reach->toAreaNum == destination ) {
-					local = true;
-					break;
+			if ( destination ) {
+				bool linked = false;
+				for ( const idReachability *reach = aas->GetFile( )->GetArea( area ).reach; reach;
+					  reach						  = reach->next ) {
+					if ( reach->travelType == TFL_WALK && reach->toAreaNum == destination ) {
+						linked = true;
+						break;
+					}
 				}
+				local = jkx::AnimalNeighboringPoint(
+					area == destination, linked,
+					( aas->AreaCenter( area ) - aas->AreaCenter( destination ) ).LengthSqr( ) );
 			}
 		}
-		idVec3		 seek		 = vec3_origin;
+		idVec3 seek = vec3_origin;
 		if ( !local || now - leader->spawnArgs.GetInt( "animalLastMove" ) <= 500 ) {
 			seek				 = follow - origin;
 			seek.z				 = 0;
@@ -263,22 +304,45 @@ void jkxMount::AnimalDefault( ) {
 		desired = maximum * Min( 1.0f, seek.Normalize( ) );
 		goal	= origin + seek * desired;
 		walk	= desired <= maximum * 0.275f;
-	} else if ( area ) {
-		if ( now > spawnArgs.GetInt( "investigateDebounceTime" ) ) {
-			const int  choice = gameLocal.random.RandomInt( 11 );
-			const bool moving = choice < 9;
+	} else {
+		bool hasPath = false;
+		if ( area && spawnArgs.FindKey( "animalGoal" ) ) {
+			const idVec3 destination = spawnArgs.GetVector( "animalGoal" );
+			const int	 end = aas->PointReachableAreaNum( destination, physicsObj.GetBounds( ), AREA_REACHABLE_WALK );
+			aasPath_t	 path;
+			if ( end && ( destination - origin ).ToVec2( ).LengthSqr( ) > Square( 20.0f ) &&
+				 aas->WalkPathToGoal( path, area, origin, end, destination, TFL_WALK | TFL_AIR ) &&
+				 path.type == PATHTYPE_WALK ) {
+				goal	= path.moveGoal;
+				hasPath = true;
+			} else {
+				spawnArgs.Delete( "animalGoal" );
+			}
+		}
+		if ( jkx::AnimalChooseRoam( hasPath, now, spawnArgs.GetInt( "investigateDebounceTime" ) ) ) {
+			const jkx::animalRoam_t choice = jkx::AnimalRoam( gameLocal.random.RandomInt( 11 ) );
+			const bool				moving = choice != jkx::animalRoam_t::Stand;
 			spawnArgs.SetBool( "animalWalk", moving && !gameLocal.random.RandomInt( 2 ) );
 			const int duration =
 				moving ? 3000 + gameLocal.random.RandomInt( 7001 ) : 2000 + gameLocal.random.RandomInt( 4001 );
 			spawnArgs.SetInt( "investigateDebounceTime", now + duration );
-			const int next		  = choice < 8 ? AnimalNeighbor( *aas, area ) : 0;
-			idVec3	  destination = next ? aas->AreaCenter( next ) : origin;
-			if ( choice == 8 ) {
-				destination += idAngles( 0, gameLocal.random.RandomInt( 360 ), 0 ).ToForward( ) * 256.0f;
+			spawnArgs.SetBool( "animalWander", choice == jkx::animalRoam_t::Wander );
+			spawnArgs.Delete( "animalGoal" );
+			const int next = area && choice == jkx::animalRoam_t::Route ? AnimalNeighbor( *aas, area ) : 0;
+			if ( next ) {
+				spawnArgs.SetVector( "animalGoal", aas->AreaCenter( next ) );
 			}
-			spawnArgs.SetVector( "animalGoal", destination );
+		} else if ( !hasPath && spawnArgs.GetBool( "animalWander" ) ) {
+			// STEER::Wander perturbs roll, which CVec3::AngToVec ignores.
+			// Keep the draw, follow velocity and start east at rest.
+			idVec3 direction = physicsObj.GetLinearVelocity( );
+			if ( direction.Normalize( ) > 0.1f ) {
+				gameLocal.random.RandomInt( 11 );
+			} else {
+				direction.Set( 1, 0, 0 );
+			}
+			goal = origin + direction * 70.0f;
 		}
-		goal = spawnArgs.GetVector( "animalGoal" );
 		walk = spawnArgs.GetBool( "animalWalk" );
 	}
 	idVec3 direction	 = goal - origin;
@@ -286,7 +350,9 @@ void jkxMount::AnimalDefault( ) {
 	const float distance = direction.Normalize( );
 	const float seconds	 = MS2SEC( gameLocal.GetMSec( ) );
 	speed				 = 0;
-	if ( distance > 20.0f && area ) {
+	// Pathless wandering requires a clear hull and floor, not a navigation node.
+	const bool wandering = !leader && reaction == jkx::animalReaction_t::NORMAL && spawnArgs.GetBool( "animalWander" );
+	if ( distance > 20.0f && ( area || wandering ) ) {
 		const float turn = spawnArgs.GetFloat( "veh_turningSpeed" ) * 60.0f * seconds;
 		viewAngles.yaw += idMath::ClampFloat( -turn, turn, idMath::AngleDelta( direction.ToYaw( ), viewAngles.yaw ) );
 		viewAxis		   = viewAngles.ToMat3( );
