@@ -1150,6 +1150,19 @@ The shared campaign pack contains only the six disintegration assets.
 During a two-title upgrade retain the previous shared audio while
 the other campaign still lacks its title-local bank.
 
+The combined installation passed with 17 packs (7,874,138,203 bytes,
+348.282 seconds to install and 3.235 seconds for offline reuse).
+All 11 retired samples matched their replacements byte for byte,
+including both titles' copies of the shared recordings. All 8,435
+Outcast and 13,204 Academy WAVs live in the four retail media volumes.
+No other pack contains a WAV. Standalone Pit and Yavin1b passed
+with 123 identical overlaps and zero conflicts. The loose crystal and
+both contact banks were staged using the native converter. See local
+`.tmp/jkx/retail-pack/20261225T215828.628089Z` and
+`.tmp/jkx/setup-recipes/20261225T220019.622464Z`. The two-title
+upgrade, reverse installation order, removal and live contact playback
+remain release checks.
+
 Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.
 
