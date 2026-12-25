@@ -14709,9 +14709,9 @@ static void ExportJK2Gonk( const char *base ) {
 		if ( i == 0 ) {
 			sounds += "gonk_chatter\n{\n";
 		} else if ( i == 2 ) {
-			sounds += "}\njkx_gonk_death\n{\n";
+			sounds += "}\ngonk_death\n{\n";
 		} else if ( i == 5 ) {
-			sounds += "}\njkx_gonk_charge\n{\n";
+			sounds += "}\ngonk_charge\n{\n";
 		}
 		sounds += sample + "\n";
 	}

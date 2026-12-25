@@ -990,6 +990,18 @@ generation and confirmed unchanged hashes and timestamps. It never writes
 the PK4s. Q9 separately checks payload corruption with an unchanged ZIP
 directory.
 
+#### Q7 gameplay dependencies
+
+The first installed gameplay pass reached Pit, Pit2 and both Yavin maps
+with player and AAS probes. Kejim Post exposed stale Gonk shader names and
+the generator pipe lost its ICARUS frame capability after conversion to a
+world usable. Export the sounds under the names requested by the actor
+definition and carry the frame flag alongside the end frame. The native
+usable still initializes its shader parameters. The Outcast campaign
+volume and Post scene change independently of the Academy packs.
+The Release build and native RBSP fixtures passed. Recheck the regenerated
+packs in gameplay before closing the finding.
+
 Q7 remains open for fresh loose comparisons, script and declaration
 resolution in gameplay and matching release lighting.
 

@@ -347,7 +347,9 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	return store.Paths( paths, "" ) && StageOutputs( transaction, index, store, paths, leaf, title, settings, 1 ) &&
+	const int	campaignVersion = context.output.academy ? 1 : 2;
+	return store.Paths( paths, "" ) &&
+		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );
 }
 #endif
