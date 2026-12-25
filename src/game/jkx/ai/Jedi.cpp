@@ -6,6 +6,7 @@
 #include "../jk3sp/Character.h"
 #include "../jk3sp/ai/EffectLoop.inl"
 #include "../sp/script/ScriptAnimation.h"
+#include "../sp/script/Invincibility.h"
 #include "../sp/Door.h"
 #include "../sp/Roll.h"
 #include "../sp/camera/TimeView.h"
@@ -1377,16 +1378,14 @@ static jkxJedi *RoshPartner( const jkxJedi &self, bool twin ) {
 
 void jkxJedi::AdjustHealthByDamage( int damage ) {
 	if ( AcademyBehavior( ) ) {
-		if ( spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) {
+		if ( jkx::ForceInvincibleSP( spawnArgs, gameLocal.time ) ) {
 			return;
 		}
 		if ( health > 0 && damage >= health && spawnArgs.GetBool( "darkRosh" ) && RoshPartner( *this, true ) ) {
 			damage = health - 1;
 		}
 	}
-	if ( spawnArgs.GetInt( "swordInvincibleUntil" ) <= gameLocal.time ) {
-		idAI::AdjustHealthByDamage( damage );
-	}
+	idAI::AdjustHealthByDamage( damage );
 }
 
 static bool DeflectGrab( const idActor &actor ) {
@@ -4475,8 +4474,7 @@ bool jkxJedi::EvasionSaber( idActor &opponent, bool attacking ) {
 bool jkxJedi::CanGuardHeldBlade( ) const {
 	// Rosh cannot guard while the twins save him, even before the first healing pulse.
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "darkRosh" ) &&
-		 ( ( health == 1 && RoshPartner( *this, true ) ) ||
-		   spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) {
+		 ( ( health == 1 && RoshPartner( *this, true ) ) || jkx::ForceInvincibleSP( spawnArgs, gameLocal.time ) ) ) {
 		return false;
 	}
 	const phase_t phase = CombatPhase( );
@@ -5308,10 +5306,10 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 void jkxJedi::ForceKnockdown( idActor &caster, bool pull, bool strong, bool breakLock ) {
 	const bool academy = AcademyBehavior( );
 	if ( health <= 0 ||
-		 ( academy && ( jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ||
-						( spawnArgs.GetBool( "darkRosh" ) &&
-						  ( spawnArgs.GetBool( "waitingForTwins" ) ||
-							spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) ) ) ) {
+		 ( academy &&
+		   ( jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ||
+			 ( spawnArgs.GetBool( "darkRosh" ) && ( spawnArgs.GetBool( "waitingForTwins" ) ||
+													jkx::ForceInvincibleSP( spawnArgs, gameLocal.time ) ) ) ) ) ) {
 		return;
 	}
 	if ( saberMoves.Paired( ) ) {
@@ -5438,8 +5436,8 @@ bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 				jkx::ForcePowerStopJK3( *this, jkx::campaignPower_t::Drain );
 			}
 		}
-		if ( spawnArgs.GetBool( "darkRosh" ) && ( spawnArgs.GetBool( "waitingForTwins" ) ||
-												  spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) {
+		if ( spawnArgs.GetBool( "darkRosh" ) &&
+			 ( spawnArgs.GetBool( "waitingForTwins" ) || jkx::ForceInvincibleSP( spawnArgs, gameLocal.time ) ) ) {
 			return true;
 		}
 		// NPCs can break a Drain grab by pushing their own captor. Pull
@@ -5910,6 +5908,19 @@ bool jkxJedi::SaberUnavailable( ) const {
 
 bool jkxJedi::SaberInFlight( ) const {
 	return saberThrowStart >= 0;
+}
+
+void jkxJedi::RemoveScriptSaber( ) {
+	// Q3_RemoveEnt frees the saber immediately, before the hidden client
+	// expires. Do not drop a loose weapon or dispatch death behavior.
+	ClearThrownSaber( );
+	presentation.Clear( );
+	if ( hilt.GetEntity( ) ) {
+		hilt.GetEntity( )->Hide( );
+	}
+	if ( OffhandHilt( ) ) {
+		OffhandHilt( )->Hide( );
+	}
 }
 
 void jkxJedi::ClearThrownSaber( ) {

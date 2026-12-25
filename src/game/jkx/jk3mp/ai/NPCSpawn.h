@@ -11,6 +11,12 @@ constexpr int NPCSpawnCountJK3MP( int count ) {
 	return count ? count : 1;
 }
 
+// Only SP_NPC_spawner applies the zero default. A later SET_COUNT of
+// zero still allows the pending spawn and then disables the use callback.
+constexpr int NPCRemainingJK3MP( bool triggered, int count ) {
+	return !triggered ? 0 : count == -1 ? -1 : count > 1 ? count - 1 : 0;
+}
+
 constexpr int NPCSpawnWaitJK3MP( float seconds ) {
 	return seconds == 0 ? 500 : int( seconds * 1000 );
 }

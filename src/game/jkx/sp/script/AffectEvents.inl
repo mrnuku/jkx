@@ -4,6 +4,10 @@
 #include "../../script/Association.h"
 
 static bool HasScriptBehavior( const idDict &args ) {
+	// ICARUS_ValidEnt also promotes spawners carrying only BSET_SPAWN.
+	if ( gameLocal.isMultiplayer && *args.GetString( "spawnscript" ) ) {
+		return true;
+	}
 	const char *const keys[] = {
 		"function",			  "spawn_function", "mover_use_function", "actor_use_function", "actor_pain_function",
 		"pain_function",	  "death_function", "anger_function",	  "attack_function",	"victory_function",
@@ -79,6 +83,8 @@ static const char *ScriptTargetKey( idEntity &owner, const char *field ) {
 		return gameLocal.isMultiplayer ? "" : owner.IsType( jkxEmplaced::Type ) ? "source_paintarget" : "paintarget";
 	}
 	if ( !idStr::Icmp( field, "SET_REMOVE_TARGET" ) ) {
+		// Academy MP follows OpenJK's restored NPC target3 setter. The
+		// original server only warned and left the map value unchanged.
 		return owner.IsType( jkxNPC::Type ) ? "source_target3" : "";
 	}
 	return NULL;
@@ -118,7 +124,11 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		// The unsupported Academy MP target fields are completed no-ops.
 		if ( *targetKey ) {
 			if ( !idStr::Icmp( value, "NULL" ) ) {
-				spawnArgs.Delete( targetKey );
+				if ( renameTarget && !gameLocal.isMultiplayer && entityNumber == gameLocal.localClientNum ) {
+					spawnArgs.Set( targetKey, "" );
+				} else {
+					spawnArgs.Delete( targetKey );
+				}
 			} else {
 				spawnArgs.Set( targetKey, value );
 			}
@@ -200,13 +210,7 @@ void idEntity::Event_ScriptFreeze( const char *target, float frozen ) {
 		if ( !receiver || receiver->GetInstance( ) != GetInstance( ) ) {
 			continue;
 		}
-		const idDict &args = receiver->spawnArgs;
-		const char	 *name = args.GetString( "source_targetname" );
-		if ( !*name && !gameLocal.isMultiplayer && i == gameLocal.localClientNum &&
-			 !args.FindKey( "scriptOriginalAlias" ) ) {
-			// ClientSpawn gives the campaign player both names.
-			name = ActorScriptAlias( *receiver );
-		}
+		const char *name  = ScriptTargetName( *receiver );
 		const bool alias = match.slot < 0 && !idStr::Icmp( ActorScriptAlias( *receiver ), target );
 		if ( match.Visit( i, !idStr::Icmp( name, target ), alias ) ) {
 			break;

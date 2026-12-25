@@ -1,3 +1,4 @@
+#include "Invincibility.h"
 #include "ScriptAnimation.h"
 
 static bool ScriptHasFullName( const idEntity &owner ) {
@@ -51,7 +52,7 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		const bool				   lower = !idStr::Icmp( name, "SET_ANIM_HOLDTIME_LOWER" );
 		const jkx::animationHold_t hold	 = jkx::ReadAnimationHold( args );
 		value = float( jkx::AnimationTimeLeft( gameLocal.time, lower ? hold.lower : hold.upper ) );
-	} else if ( !idStr::Icmp( name, "SET_WIDTH" ) && owner.GetPhysics( ) ) {
+	} else if ( !idStr::Icmp( name, "SET_WIDTH" ) && ( npc || gameLocal.isMultiplayer ) && owner.GetPhysics( ) ) {
 		// All three releases return mins[0], not diameter or positive half-width.
 		value = owner.GetPhysics( )->GetBounds( )[ 0 ][ 0 ];
 	} else if ( ( player || npc ) && ( !idStr::Icmp( name, "SET_XVELOCITY" ) || !idStr::Icmp( name, "SET_YVELOCITY" ) ||
@@ -84,7 +85,7 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_VAMPIRE" ) ) {
 		value = args.GetBool( "script_vampire" ) ? 1.0f : 0.0f;
 	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_FORCE_INVINCIBLE" ) ) {
-		value = args.GetBool( "force_invincible" ) ? 1.0f : 0.0f;
+		value = jkx::ForceInvincibleSP( args, gameLocal.time ) ? 1.0f : 0.0f;
 	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_DISMEMBERABLE" ) ) {
 		value = args.GetBool( "dismembered" ) ? 0.0f : 1.0f;
 	} else if ( !idStr::Icmp( name, "SET_FRICTION" ) && ( npc || player ) ) {

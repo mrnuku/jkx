@@ -238,10 +238,6 @@ bool jkxNPC::CheckClassicEnemyJK3MP( ) {
 }
 
 void jkxNPC::PerceptionJK3MP( ) {
-	marchHeld = ForcedMarch( ) && move.goalEntity && !SomeoneLookingJK3MP( );
-	if ( marchHeld ) {
-		move.lastMoveTime = gameLocal.time;
-	}
 	const char *kind = spawnArgs.GetString( "npc_class" );
 	if ( !jkx::ArenaBeast( kind ) ) {
 		// The neutral R5's default droid behavior doesn't hunt clients.

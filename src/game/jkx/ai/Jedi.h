@@ -59,6 +59,7 @@ public:
 	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position, const idActor *owner = NULL );
 	bool LoseHeldSaber( const idVec3 &velocity, const char *reason, bool dying = false );
 	bool DropSaberScriptSP( const idVec3 &position );
+	void RemoveScriptSaber( );
 
 	idAnimatedEntity *SaberMarkHilt( int index ) const {
 		return index >= 8 ? OffhandHilt( ) : hilt.GetEntity( );

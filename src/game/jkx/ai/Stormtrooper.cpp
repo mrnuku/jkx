@@ -184,8 +184,12 @@ bool jkxStormtrooper::Pain( idEntity *inflictor, idEntity *attacker, int damage,
 // Friendly specialists still acquire enemies through the team-aware NPC scan.
 // The trooper patrol's player scan is specific to enemy infantry.
 static bool TrooperDispatch( const jkxStormtrooper &actor, bool forcedMarch ) {
+	if ( forcedMarch ) {
+		return false;
+	}
 	return actor.team == AITEAM_STROGG || ( !gameLocal.isMultiplayer && actor.GetGameTitle( ) == jkx::GAME_JK3 &&
-											!forcedMarch && jkx::PreTeamWeaponJK3( jkxWeaponFire::Equipped( actor ) ) );
+											( jkx::FlightSpecialistJK3( actor.spawnArgs.GetString( "npc_class" ) ) ||
+											  jkx::PreTeamWeaponJK3( jkxWeaponFire::Equipped( actor ) ) ) );
 }
 
 bool jkxStormtrooper::CheckActions( ) {

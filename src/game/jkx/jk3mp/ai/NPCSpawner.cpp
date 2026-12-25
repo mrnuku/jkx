@@ -36,14 +36,22 @@ void jkxNPCSpawner::Spawn( ) {
 	if ( !idStr::Icmp( spawnArgs.GetString( "source_classname" ), "NPC_StormtrooperOfficer" ) ) {
 		spawnArgs.SetInt( "spawnflags", spawnArgs.GetInt( "spawnflags" ) | 1 );
 	}
-	remaining = jkx::NPCSpawnCountJK3MP( spawnArgs.GetInt( "count" ) );
-	if ( !*spawnArgs.GetString( "source_targetname" ) ) {
+	// SET_COUNT and SET_WAIT write the live fields. Only the map values
+	// are defaulted and converted from seconds by SP_NPC_spawner.
+	spawnArgs.SetInt( "count", jkx::NPCSpawnCountJK3MP( spawnArgs.GetInt( "count" ) ) );
+	spawnArgs.SetInt( "wait", jkx::NPCSpawnWaitJK3MP( spawnArgs.GetFloat( "wait" ) ) );
+	if ( spawnArgs.FindKey( "npc_spawn_angles" ) ) {
+		SetAngles( spawnArgs.GetAngles( "npc_spawn_angles" ) );
+	}
+	// SET_TARGETNAME changes lookup, not the use function assigned at spawn.
+	triggered = *spawnArgs.GetString( "source_targetname" ) != 0;
+	if ( !triggered ) {
 		PostEventMS( &EV_NPCCreate, jkx::NPC_AUTO_SPAWN_MS );
 	}
 }
 
 void jkxNPCSpawner::Event_Use( idEntity *activator ) {
-	if ( !remaining || !*spawnArgs.GetString( "source_targetname" ) ) {
+	if ( exhausted || !triggered ) {
 		return;
 	}
 	CancelEvents( &EV_NPCCreate );
@@ -77,24 +85,20 @@ bool jkxNPCSpawner::SeenByPlayerZero( ) {
 }
 
 void jkxNPCSpawner::Event_Create( ) {
-	if ( !remaining ) {
+	// A scripted removal supersedes delayed and shy spawn attempts.
+	if ( exhausted || EventIsPosted( &EV_Remove ) ) {
 		return;
 	}
-	const int  flags	 = spawnArgs.GetInt( "spawnflags" );
-	const bool triggered = *spawnArgs.GetString( "source_targetname" ) != 0;
+	const int flags = spawnArgs.GetInt( "spawnflags" );
 	if ( triggered && ( flags & 2048 ) && SeenByPlayerZero( ) ) {
 		PostEventMS( &EV_NPCCreate, 1000 );
 		return;
 	}
 	// NPC_Spawn_Do consumes a spawn before allocating the child. Automatic
 	// spawners never acquire a use function, regardless of their count.
-	const bool last = !triggered || ( remaining != -1 && remaining <= 1 );
-	if ( remaining > 1 ) {
-		--remaining;
-	}
-	if ( last ) {
-		remaining = 0;
-	}
+	const int remaining = jkx::NPCRemainingJK3MP( triggered, spawnArgs.GetInt( "count" ) );
+	spawnArgs.SetInt( "count", remaining );
+	exhausted	  = remaining == 0;
 	idVec3 origin = GetPhysics( )->GetOrigin( );
 	// The spawner has zero bounds. NPC_ParseParms assigns the child
 	// hull later and NPC_Begin lifts embedded feet with G_CheckInSolid.
@@ -109,16 +113,19 @@ void jkxNPCSpawner::Event_Create( ) {
 	origin.z -= 24.0f;
 	idDict args;
 	args.SetVector( "origin", origin );
-	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
+	// NPC_Spawn_Do copies the current angles, including a scripted turn.
+	const idAngles angles = GetPhysics( )->GetAxis( ).ToAngles( );
+	args.SetFloat( "angle", angles.yaw );
+	args.SetAngles( "npc_spawn_angles", angles );
 	args.SetInt( "instance", GetInstance( ) );
 	args.SetInt( "spawnflags", flags );
-	args.SetInt( "npc_wait_ms", jkx::NPCSpawnWaitJK3MP( spawnArgs.GetFloat( "wait" ) ) );
+	args.SetInt( "npc_wait_ms", spawnArgs.GetInt( "wait" ) );
 	args.SetInt( "npc_map_health", spawnArgs.GetInt( "npc_map_health" ) );
 	jkx::CopySpawnerFullName( args, spawnArgs, gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_npc" ), false ) );
 	args.Set( "source_targetname", spawnArgs.GetString( "npc_targetname" ) );
 	args.Set( "source_script_targetname", spawnArgs.GetString( "npc_targetname" ) );
 	const char *close = spawnArgs.GetString( "closetarget" );
-	args.Set( "source_target", last && *close ? close : spawnArgs.GetString( "npc_target" ) );
+	args.Set( "source_target", exhausted && *close ? close : spawnArgs.GetString( "npc_target" ) );
 	// NPC_Spawn_Do transfers healing metadata only to vehicles.
 	const char *keys[] = { "actor_use_function", "attack_function", "victory_function",	   "actor_player_usable",
 						   "paintarget",		 "source_target2",	"source_target3",	   "source_target4",
@@ -143,7 +150,7 @@ void jkxNPCSpawner::Event_Create( ) {
 		gameLocal.Warning( "Could not spawn NPC for %s", GetName( ) );
 		return;
 	}
-	if ( last ) {
+	if ( exhausted ) {
 		PostEventMS( &EV_Remove, 0 );
 		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), this );
 	}

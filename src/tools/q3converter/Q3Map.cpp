@@ -528,7 +528,8 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		}
 	}
 	if ( settings.entities && settings.multiplayerArena && !settings.academyScene &&
-		 ( !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "roffname", "roffname", false ) ||
+		 ( !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "teamnodmg", "teamnodmg", false ) ||
+		   !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "roffname", "roffname", false ) ||
 		   !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "rofftarget", "rofftarget", false ) ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
@@ -551,6 +552,13 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 			 !WriteTargetString( out, entities, i, "siegetrig", "siegetrig", false ) ||
 			 !WriteTargetString( out, entities, i, "usetime", "usetime", false ) ||
 			 !WriteTargetValue( out, entities, entities.LastField( i, "idealclass" ), "idealclass", false ) ) {
+			return false;
+		}
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( type && entities.Equal( *type, "trigger_multiple" ) && entities.Find( i, "teambalance" ) &&
+			 ( !WriteTargetString( out, entities, i, "teambalance", "teambalance", false ) ||
+			   !WriteTargetString( out, entities, i, "target3", "source_target3", false ) ||
+			   !WriteTargetString( out, entities, i, "target4", "source_target4", false ) ) ) {
 			return false;
 		}
 	}

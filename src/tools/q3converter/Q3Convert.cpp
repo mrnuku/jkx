@@ -9053,8 +9053,7 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, 
 			}
 		} else {
 			if ( flags < 0 || flags > 7 || flags != int( flags ) ||
-				 ( !runner.relayTarget[ 0 ] && !HasShaderRemap( entities, i ) && !entities.Find( i, "roffname" ) ) ||
-				 entities.Find( i, "teamnodmg" ) ) {
+				 ( !runner.relayTarget[ 0 ] && !HasShaderRemap( entities, i ) && !entities.Find( i, "roffname" ) ) ) {
 				common->Printf( "Outcast deferred trigger %d (activation or ROFF)\n", i );
 				continue;
 			}
@@ -11540,25 +11539,20 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					}
 					continue;
 				}
+				int siegeItem = 0;
+				int balance	  = 0;
 				if ( multiplayer ) {
-					int siegeItem;
-					int balance;
 					int useTime;
 					if ( !ArenaBrushInt( entities, i, "siegetrig", siegeItem ) ||
-						 !ArenaBrushInt( entities, i, "teambalance", balance ) ||
+						 ( entities.Equal( *type, "trigger_multiple" ) &&
+						   !ArenaBrushInt( entities, i, "teambalance", balance ) ) ||
 						 !ArenaBrushInt( entities, i, "usetime", useTime ) ) {
 						return false;
 					}
-					if ( balance && entities.Equal( *type, "trigger_multiple" ) ) {
-						common->Warning( "jkxQ3Convert: trigger %d requires siegetrig=%d teambalance=%d usetime=%d", i,
-										 siegeItem, balance, useTime );
-						if ( arenaUse || arenaSpawn ) {
-							return false;
-						}
-					}
 				}
-				if ( !hideRadius && !entities.Find( i, "usescript" ) && !arenaSpawn && !runner.relayTarget[ 0 ] &&
-					 !HasAmbientSet( entities, i ) && !( multiplayer && HasShaderRemap( entities, i ) ) ) {
+				if ( !siegeItem && !balance && !hideRadius && !entities.Find( i, "usescript" ) && !arenaSpawn &&
+					 !runner.relayTarget[ 0 ] && !HasAmbientSet( entities, i ) &&
+					 !( multiplayer && HasShaderRemap( entities, i ) ) ) {
 					continue;
 				}
 				runner.triggerModel = modelIndex;

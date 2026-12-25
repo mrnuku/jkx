@@ -31,6 +31,7 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		out.Scalar( angles[ 1 ] );
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
+		out.VectorKey( "npc_spawn_angles", angles );
 		if ( npc.randomSaber ) {
 			out.Text( "\"cultist_prefix\" \"" );
 			out.Text( settings.assetNamespace );
@@ -49,6 +50,7 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		}
 		const char *const keys[][ 2 ] = { { "classname", "source_classname" },
 										  { "targetname", "source_targetname" },
+										  { "script_targetname", "source_script_targetname" },
 										  { "target", "source_target" },
 										  { "npc_targetname", "npc_targetname" },
 										  { "npc_target", "npc_target" },
@@ -134,13 +136,13 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		} else if ( !WriteTargetString( out, entities, i, "spawnscript", "spawnscript" ) ) {
 			return false;
 		}
-		if ( attack || victory || pain || flee || script[ 0 ] ) {
-			for ( int slot = 1; slot <= 16; ++slot ) {
-				char key[ 24 ];
-				idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
-				if ( !WriteTargetString( out, entities, i, key + 7, key, false ) ) {
-					return false;
-				}
+		// A later AFFECT can read parameters even when the child has no
+		// initial behavior. Keep sparse slots independent of callback imports.
+		for ( int slot = 1; slot <= 16; ++slot ) {
+			char key[ 24 ];
+			idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+			if ( !WriteTargetString( out, entities, i, key + 7, key, false ) ) {
+				return false;
 			}
 		}
 		out.Text( "}\n" );

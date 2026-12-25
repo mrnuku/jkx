@@ -175,7 +175,8 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	const float	 distanceSq = delta.LengthSqr( );
 	delta.Normalize( );
 	const bool facing	 = jkx::BobaFacingJK3MP( distanceSq, delta * viewAxis[ 0 ] );
-	const bool alternate = jkx::InfantryAlternateJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), distanceSq );
+	const bool rocket	 = weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER;
+	bool	   alternate = jkx::InfantryAlternateJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), distanceSq );
 	if ( !alternate && spawnArgs.GetBool( "alt_fire" ) ) {
 		spawnArgs.SetBool( "alt_fire", false );
 	}
@@ -190,7 +191,9 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		spawnArgs.SetInt( "enemyLastSeenTime", now );
 		spawnArgs.SetInt( "lastSeenEnemyTime", now );
 		spawnArgs.SetVector( "enemyLastSeenPos", spot );
-		if ( facing ) {
+		if ( jkx::InfantryRocketUnsafeJK3MP( weapon, distanceSq ) ) {
+			ally = true;
+		} else if ( facing ) {
 			trace_t trace;
 			gameLocal.TracePoint( this, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, this );
 			idEntity  *hit	 = trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_WORLD
@@ -265,7 +268,15 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		}
 	}
 	spawnArgs.SetBool( "infantryScout", scout );
-	if ( scout && !scripted && jkx::TimerDone( spawnArgs, "stick", now ) && CanMove( ) ) {
+	const bool recovering = rocket && now < spawnArgs.GetInt( "weaponUntil" );
+	if ( recovering ) {
+		// During launcher recovery the current goal is retained without a movement command.
+		if ( !clear ) {
+			spawnArgs.Delete( "weaponUntil" );
+		} else {
+			spawnArgs.SetInt( "attackDelay", now + 3000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+		}
+	} else if ( scout && !scripted && jkx::TimerDone( spawnArgs, "stick", now ) && CanMove( ) ) {
 		if ( spawnArgs.GetBool( "trackLastSpot" ) ) {
 			const idVec3 destination = spawnArgs.GetVector( "trackPosition" );
 			if ( ( destination - physicsObj.GetOrigin( ) ).LengthSqr( ) <= 16 * 16 ) {
@@ -283,6 +294,9 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	if ( visible || ( !scout && SharesPVS( *target ) ) ) {
 		TurnToward( spot );
 	}
+	if ( recovering ) {
+		return true;
+	}
 	idVec3 aim = spot;
 	if ( !clear ) {
 		// ST_CheckFireState only permits covering fire for another runner.
@@ -295,7 +309,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		trace_t trace;
 		gameLocal.TracePoint( this, trace, muzzle, muzzle + viewAxis[ 0 ] * 8192, MASK_SHOT_BOUNDINGBOX, this );
 		const bool explosive =
-			weapon == jkx::weapon_t::WP_FLECHETTE || ( weapon == jkx::weapon_t::WP_REPEATER && alternate );
+			rocket || weapon == jkx::weapon_t::WP_FLECHETTE || ( weapon == jkx::weapon_t::WP_REPEATER && alternate );
 		if ( !jkx::BobaSuppressJK3MP( explosive, Max( now - lastSeen, now - seen ),
 									  ( trace.endpos - muzzle ).LengthSqr( ), ( trace.endpos - aim ).LengthSqr( ) ) ) {
 			return true;
@@ -310,7 +324,14 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		 !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
 		return true;
 	}
-	CheckAttackScript( );
+	const bool guided =
+		jkx::InfantryGuideJK3MP( weapon, move.fl.moving, skill ) && !jk2::RandomInteger( gameLocal.random, 4 );
+	if ( guided ) {
+		// ALT replaces ATTACK for this shot only. NPC_CheckAttackScript tests ATTACK.
+		alternate = true;
+	} else {
+		CheckAttackScript( );
+	}
 	if ( weapon == jkx::weapon_t::WP_MELEE ) {
 		// The shipped arena sends unarmed Reborn to ST_Default. Even the
 		// named Force cultists use ordinary PM_Weapon punches on attack.
@@ -344,7 +365,8 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	}
 	if ( fired ) {
 		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate, now, skill );
-		spawnArgs.SetInt( "weaponUntil", now + profile.fireTime );
+		spawnArgs.SetInt( "weaponUntil",
+						  now + ( guided ? 1000 + jk2::RandomInteger( gameLocal.random, 1501 ) : profile.fireTime ) );
 		const bool pistol = weapon == jkx::weapon_t::WP_BLASTER_PISTOL || weapon == jkx::weapon_t::WP_BRYAR_PISTOL;
 		const int  clip	  = animator.GetAnim( pistol ? "BOTH_ATTACK2" : "BOTH_ATTACK3" );
 		if ( clip ) {

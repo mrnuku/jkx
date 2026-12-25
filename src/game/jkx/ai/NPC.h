@@ -49,6 +49,7 @@ public:
 	bool SetScriptActorValue( const char *field, float value );
 	void SetScriptAngles( const idAngles &angles );
 	void BobaFlyStopJK3MP( );
+	void StopForRemovalJK3MP( );
 	bool SaberActiveJK3MP( bool automatic, bool active, bool forceOn = false );
 	bool JediPowerAvailableJK3MP( const char *power, int overrideCost = 0 ) const;
 	bool JediPowerStartJK3MP( const char *power );

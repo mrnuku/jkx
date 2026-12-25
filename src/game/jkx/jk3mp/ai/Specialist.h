@@ -25,12 +25,16 @@ constexpr int BehaviorIntervalJK3MP( specialistMP_t role, int skill, int rank ) 
 
 // NPC_RunBehavior tests the current weapon before class. Forced march
 // precedes the team switch, but comes after the large monsters and Fett.
+constexpr bool PreMarchClassJK3MP( specialistMP_t role ) {
+	return role == specialistMP_t::Rancor || role == specialistMP_t::Wampa || role == specialistMP_t::Fett;
+}
+
 constexpr specialistMP_t SpecialistJK3MP( specialistMP_t role, weapon_t weapon, bool forcedMarch, bool enemyTeam,
 										  bool neutral ) {
 	if ( weapon == weapon_t::WP_SABER ) {
 		return specialistMP_t::Jedi;
 	}
-	if ( role == specialistMP_t::Rancor || role == specialistMP_t::Wampa || role == specialistMP_t::Fett ) {
+	if ( PreMarchClassJK3MP( role ) ) {
 		return role;
 	}
 	if ( forcedMarch ) {
