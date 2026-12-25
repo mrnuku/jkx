@@ -79,12 +79,9 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 	return true;
 }
 
-static bool StageScene( publication_t &transaction, productIndex_t &index, sceneStore_t &store, const mapEntry_t &map,
-						const idStrList &paths ) {
-	idStr name = map.id;
-	name.Replace( "/", "_" );
-	const idStr leaf	= "maps_" + name + ".pk4";
-	const int	version = HandlerVersion( map.options );
+static bool StageOutputs( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
+						  const idStrList &paths, const idStr &leaf, const char *owner, const idStr &settings,
+						  int version ) {
 	if ( !version || !paths.Num( ) ||
 		 ( !index.keys.FindKey( leaf ) &&
 		   openq4::DurableStatusExact( ProductOSPath( leaf ) ) != openq4::DurableReadResult::Missing ) ||
@@ -98,8 +95,8 @@ static bool StageScene( publication_t &transaction, productIndex_t &index, scene
 	}
 	idCrypto::SHA256Stream stream;
 	FingerprintText( stream, "jkx.scene.zip.v1" );
-	FingerprintText( stream, map.id );
-	FingerprintText( stream, SceneSettings( map ) );
+	FingerprintText( stream, owner );
+	FingerprintText( stream, settings );
 	FingerprintText( stream, va( "%d", version ) );
 	idList<productMember_t> members;
 	members.SetNum( paths.Num( ) );
@@ -143,6 +140,56 @@ static bool StageScene( publication_t &transaction, productIndex_t &index, scene
 	return true;
 }
 
+static bool StageScene( publication_t &transaction, productIndex_t &index, sceneStore_t &store, const mapEntry_t &map,
+						const idStrList &paths ) {
+	idStr name = map.id;
+	name.Replace( "/", "_" );
+	return StageOutputs( transaction, index, store, paths, "maps_" + name + ".pk4", map.id, SceneSettings( map ),
+						 HandlerVersion( map.options ) );
+}
+
+#ifdef JKX_SETUP
+static bool PublishCampaign( publication_t &transaction, const char *title, const char *base ) {
+	productIndex_t		 index;
+	sceneStore_t		 store;
+	assetSet_t			 assets;
+	conversionContext_t &context = ConversionContext( );
+	const idStr			 scratch =
+		ProductOSPath( va( "jkx-scene-%llu.spool", static_cast<unsigned long long>( Sys_GetClockTicks( ) ) ) );
+	idStrList archives;
+	if ( context.recipe || !index.Load( ) || !RetailArchives( base, context.output.academy, archives, true ) ||
+		 !OpenSources( base, assets ) || !store.Begin( scratch ) ) {
+		common->Warning( "jkxQ3Convert: check retail archives, product checksums and scratch access" );
+		return false;
+	}
+	{
+		idFileOverlayScope capture( store );
+		context.recipeAcademy = context.output.academy;
+		context.recipe		  = &context;
+		const bool exported	  = jkxSetup::ExportCampaign( title, base, store );
+		context.recipe		  = NULL;
+		if ( !exported ) {
+			return false;
+		}
+	}
+	idStrList paths;
+	idStr	  settings;
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		const mapEntry_t &map = MapEntry( i );
+		if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
+			continue;
+		}
+		if ( !store.Paths( paths, map.id ) || !StageScene( transaction, index, store, map, paths ) ) {
+			return false;
+		}
+		settings += SceneSettings( map ) + "\n";
+	}
+	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
+	return store.Paths( paths, "" ) && StageOutputs( transaction, index, store, paths, leaf, title, settings, 1 ) &&
+		   CommitProducts( transaction, index );
+}
+#endif
+
 static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map, const char *base, bool recipe ) {
 	productIndex_t index;
 	if ( !index.Load( ) ) {
@@ -181,9 +228,9 @@ static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map
 }
 
 static bool ExportScenePack( const char *title, const char *id, const char *base, bool recipe ) {
-	const mapEntry_t *map = FindMap( id, "sp", false );
-	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) || !map || map->derived || idStr::Cmpn( map->id, title, 3 ) ||
-		 !ValidateMapList( ) ) {
+	const mapEntry_t *map = id ? FindMap( id, "sp", false ) : NULL;
+	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) ||
+		 ( id && ( !map || map->derived || idStr::Cmpn( map->id, title, 3 ) ) ) || !ValidateMapList( ) ) {
 		common->Warning( "jkxQ3Convert: expected a playable source map for %s in an isolated worker", title );
 		return false;
 	}
@@ -196,7 +243,12 @@ static bool ExportScenePack( const char *title, const char *id, const char *base
 			common->Warning( "jkxQ3Convert: %s", transaction.Error( ) );
 			return false;
 		}
-		if ( PublishSceneGroup( transaction, *map, base, recipe ) ) {
+#ifdef JKX_SETUP
+		if ( !id && PublishCampaign( transaction, title, base ) ) {
+			return true;
+		}
+#endif
+		if ( map && PublishSceneGroup( transaction, *map, base, recipe ) ) {
 			return true;
 		}
 		if ( *transaction.Error( ) ) {

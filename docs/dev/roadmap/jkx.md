@@ -743,11 +743,40 @@ owner. Different payloads at the same path fail the generation before
 publication. The native `test-pack` fixture includes both outcomes and
 checks that map-local outputs remain independently selectable.
 
-Q6 remains open for combining the independent recipes into shared, title
-and map products, fitting standalone Post and measuring the integrated
-installer. Do not mount the independent recipe packs together. The
-command comparisons above do not establish a playable installation
-without loose data.
+The isolated worker now accepts `jkxQ3Convert --title jk3 pack-campaign "<base>"`.
+It runs the Yavin1b prerequisite list once, including all four movies.
+It then exports each scene independently, links the student callbacks,
+and consumes both scripts and maps for one female voice bank, caption set,
+sprite material library and wind table. A missing or unrecognized playable
+Academy recipe stops generation. One publication transaction covers all
+three archives and the two installation records.
+
+| Combined Academy recipe output | Members | PK4 bytes |
+|---|---:|---:|
+| `assets_jk33.pk4` | 9,342 | 739,247,443 |
+| `maps_jk3_yavin1.pk4` | 588 | 52,437,866 |
+| `maps_jk3_yavin1b.pk4` | 555 | 57,972,747 |
+
+`tools/tests/jkx_setup_recipes.py --combined --q4 <root> --academy <base>`
+generates the independent references first. To reuse recorded member
+hashes, supply `--references .tmp/jkx/setup-recipes/20261225T163925.258301Z`.
+The combined run took 87.931 s including Vulkan worker startup. Its
+849,658,056 bytes save 714,290,185 bytes (45.7%) over two independent
+recipes. The test verified all 10,485 paths against the reference union,
+including the followup movie hashes and both maps' dialogue, localized
+caption IDs and vegetation bindings. A synthetic media refresh retained
+the three archive hashes and removing Academy retired all products.
+The unavailable Yavin1b trigger sound `sound/world/electro` remains.
+See `.tmp/jkx/setup-recipes/20261225T164652.931728Z/campaign.json` and
+`.tmp/jkx/converter-pack/20261225T164841.353591Z/first.log` for the
+native duplicate rejection, writer and recovery fixtures.
+
+Q6 remains open for fitting standalone Post, combining title outputs
+with real media packs and measuring the integrated installer. The current
+campaign pack includes converted media and models. Check actual ownership
+and bytes against the media job graph before combining those products,
+especially shared images, movies and decoded audio. Do not mount the
+independent recipe packs together. These checks cover export only.
 
 #### Automatic installer verification
 

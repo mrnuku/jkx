@@ -20125,6 +20125,15 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			}
 			return;
 		}
+#ifdef JKX_SETUP
+		if ( !idStr::Cmp( args.Argv( first ), "pack-campaign" ) ) {
+			if ( args.Argc( ) != first + 2 || context.mods.Num( ) || idStr::Cmp( title, "jk3" ) ||
+				 !ExportScenePack( title, NULL, args.Argv( first + 1 ), true ) ) {
+				common->Warning( "jkxQ3Convert: pack-campaign failed for %s", title );
+			}
+			return;
+		}
+#endif
 		const bool recipe = !idStr::Cmp( args.Argv( first ), "pack-recipe" );
 		if ( recipe || !idStr::Cmp( args.Argv( first ), "pack-scene" ) ) {
 			if ( args.Argc( ) != first + 3 || ( recipe && context.mods.Num( ) ) ||
