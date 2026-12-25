@@ -1,0 +1,282 @@
+// A job key identifies one logical product. A format owner can emit several
+// physical files for it (e.g. geometry, declaration and skin for one mesh).
+enum conversionTier_t {
+	SETUP_TIER,
+	LOAD_TIER,
+	ENHANCE_TIER
+};
+
+static int ProductTier( const inventoryPlan_t &plan ) {
+	return !strcmp( plan.type, "model" ) || !strcmp( plan.type, "animation" ) || !strcmp( plan.type, "skin" )
+			   ? LOAD_TIER
+			   : SETUP_TIER;
+}
+
+class sourcePlan_t {
+	assetSet_t	   &assets;
+	const char	   *title;
+	jobGraph_t		graph;
+	shaderLibrary_t library;
+	idDict			sharedImages;
+	idList<int>		ordered;
+
+	idStr Key( const char *path ) const {
+		return sharedImages.GetString( path, idStr( title ) + "/" + path );
+	}
+
+	bool Discover( ) {
+		const bspSettings_t &limits = ConversionContext( ).limits;
+		for ( int i = 0; i < assets.Count( ); ++i ) {
+			const archiveView_t *archive = assets.Archive( i );
+			for ( int j = 0; j < archive->Count( ); ++j ) {
+				if ( limits.cancelled && limits.cancelled( limits.context ) ) {
+					return false;
+				}
+				const archiveEntry_t *entry = archive->Entry( j );
+				assetReference_t	  winner;
+				if ( !assets.Find( entry->name, winner ) ) {
+					return false;
+				}
+				if ( winner.archive != i || winner.entry != j ) {
+					continue;
+				}
+				const inventoryPlan_t plan = InventoryPlan( entry->name );
+				if ( !strcmp( plan.disposition, "unsupported" ) ) {
+					common->Warning( "jkxQ3Convert: unsupported %s (%s)", entry->name, plan.reason );
+					continue;
+				}
+				if ( strcmp( plan.disposition, "copy" ) && strcmp( plan.disposition, "convert" ) ) {
+					continue;
+				}
+				const bool image = !strcmp( plan.type, "image" );
+				// Only unmodified base images can share by source identity.
+				// Keep shader decisions, derived masks and model bindings local.
+				const sharedAsset_t *candidate = image ? SharedEntry( entry->name ) : NULL;
+				if ( candidate && !strcmp( candidate->kind, "image" ) ) {
+					idList<byte> bytes;
+					idStr		 shared;
+					if ( !assets.Read( winner, bytes ) ) {
+						return false;
+					}
+					if ( SharedSource( entry->name, bytes, "image", shared ) ) {
+						sharedImages.Set( entry->name, shared );
+					}
+				}
+				const idStr key = Key( entry->name );
+				if ( !graph.Add( key, entry->name, plan.reason, ProductTier( plan ) ) ) {
+					return false;
+				}
+				if ( image && !idStr::Cmpn( entry->name, "textures/", 9 ) ) {
+					const idStr enhanced = "pbr/" + key;
+					if ( !graph.Add( enhanced, entry->name, "pbr", ENHANCE_TIER ) || !graph.Require( enhanced, key ) ) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	bool Material( const char *scene, const char *name, int index, sceneAlphaProof_t proof,
+				   const sceneVertexLight_t &lighting ) {
+		const libraryDefinition_t *definition = library.Definition( library.Find( name ) );
+		if ( definition == NULL ) {
+			assetReference_t image;
+			if ( assets.Image( name, image ) ) {
+				return image.builtin || graph.Require( scene, Key( image.name ) );
+			}
+			common->Warning( "jkxQ3Convert: unresolved BSP shader %s in %s", name, scene );
+			return false;
+		}
+		const libraryFile_t *file	 = library.File( definition->file );
+		const idStr			 binding = idStr( "material/" ) + scene + va( "/%d", index );
+		if ( !graph.Add( binding, file->source.name, "bind_shader", SETUP_TIER ) || !graph.Require( scene, binding ) ||
+			 !graph.Require( binding, Key( file->source.name ) ) ) {
+			return false;
+		}
+		materialSettings_t settings;
+		settings.academySky					   = outputNamespace.academy;
+		settings.academyWater				   = outputNamespace.academy;
+		settings.entityShaderClock			   = true;
+		settings.assumeZeroEntityTextureOffset = true;
+		settings.brushBlendWeights			   = true;
+		settings.vertexAlphaIsOpaque		   = proof == SCENE_ALPHA_OPAQUE || proof == SCENE_RGBA_WHITE;
+		settings.vertexColorIsWhite			   = proof == SCENE_RGBA_WHITE;
+		settings.brushVertexLight			   = lighting.count ? lighting.rgb : NULL;
+		materialDiagnostic_t diagnostic;
+		materialPlan_t		 plan;
+		if ( !PlanMaterial( file->view, definition->shader, settings, plan, diagnostic ) ) {
+			common->Warning( "jkxQ3Convert: scene material binding required for %s (%d)\n", name,
+							 int( diagnostic.error ) );
+			return false;
+		}
+		for ( int i = 0; i < plan.stages.Num( ); ++i ) {
+			const materialStage_t &stage = plan.stages[ i ];
+			for ( int frame = 0; frame < stage.frameCount; ++frame ) {
+				const char		*path = stage.FrameImage( frame );
+				assetReference_t image;
+				if ( !( stage.video ? assets.Find( path, image ) : assets.Image( path, image ) ) ) {
+					common->Warning( "jkxQ3Convert: missing %s required by %s", path, name );
+					return false;
+				}
+				if ( !image.builtin && !graph.Require( binding, Key( image.name ) ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	bool Scene( const mapEntry_t &map, const char *mode, bool developer ) {
+		const idStr scene	 = idStr( "maps/" ) + map.id + ".map";
+		const idStr compiled = idStr( "maps/" ) + map.id + ".proc";
+		if ( !graph.Add( scene, map.source, map.options, SETUP_TIER ) ||
+			 !graph.Add( compiled, map.source, "dmap", LOAD_TIER ) || !graph.Require( compiled, scene ) ) {
+			return false;
+		}
+		if ( map.derived ) {
+			const mapEntry_t *parent = FindMap( map.source, mode, developer );
+			return parent && Scene( *parent, mode, developer ) &&
+				   graph.Require( scene, idStr( "maps/" ) + parent->id + ".map" );
+		}
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		bspView_t		 bsp;
+		if ( !assets.Find( map.source, ref ) || !assets.Read( ref, bytes, 256u * 1024u * 1024u ) ||
+			 !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: missing or invalid BSP %s", map.source );
+			return false;
+		}
+		if ( !library.IsValid( ) && !library.Open( assets ) ) {
+			common->Warning( "jkxQ3Convert: cannot index shaders for %s", map.id );
+			return false;
+		}
+		idList<int> used;
+		used.AssureSize( bsp.RecordCount( LUMP_SHADERS ), 0 );
+		for ( int i = 0; i < bsp.RecordCount( LUMP_SURFACES ); ++i ) {
+			bspSurface_t surface;
+			bspShader_t	 shader;
+			if ( !bsp.ReadSurface( i, surface ) || !bsp.ReadShader( surface.shader, shader ) ) {
+				return false;
+			}
+			if ( NeedsSceneMaterial( surface, shader ) ) {
+				used[ surface.shader ] = 1;
+			}
+		}
+		idList<sceneAlphaProof_t>  proof;
+		idList<sceneVertexLight_t> lighting;
+		uint64_t				   work = ConversionContext( ).limits.maximumReferences;
+		if ( !VerifySceneVertexAlpha( bsp, used, work, proof, lighting ) ) {
+			return false;
+		}
+		bool valid = true;
+		for ( int i = 0; i < used.Num( ); ++i ) {
+			bspShader_t shader;
+			if ( used[ i ] &&
+				 ( !bsp.ReadShader( i, shader ) || !Material( scene, shader.name, i, proof[ i ], lighting[ i ] ) ) ) {
+				valid = false;
+			}
+		}
+		return valid;
+	}
+
+public:
+	sourcePlan_t( assetSet_t &input, const char *selected ) : assets( input ), title( selected ) {
+	}
+
+	bool Build( const mapEntry_t *selected, const char *mode, bool developer ) {
+		if ( !Discover( ) ) {
+			return false;
+		}
+		if ( selected ) {
+			if ( !Scene( *selected, mode, developer ) ) {
+				return false;
+			}
+		} else {
+			for ( int i = 0; i < MapCount( ); ++i ) {
+				const mapEntry_t &map = MapEntry( i );
+				if ( !idStr::Cmpn( map.id, title, 3 ) && !strcmp( map.status, "playable" ) &&
+					 !Scene( map, "sp", false ) ) {
+					return false;
+				}
+			}
+		}
+		return graph.Resolve( ordered );
+	}
+
+	const char *Error( ) const {
+		return graph.Error( );
+	}
+
+	bool Write( idFile &file ) const {
+		const char		*tiers[] = { "setup", "load", "background" };
+		const idStrList &names	 = ConversionContext( ).index.Names( );
+		idStr			 row	 = "tier\toutput\thandler\tsource\tarchive\tordinal\tdependencies\n";
+		if ( file.Write( row.c_str( ), row.Length( ) ) != row.Length( ) ) {
+			return false;
+		}
+		for ( int i = 0; i < ordered.Num( ); ++i ) {
+			const conversionJob_t &job = graph.Job( ordered[ i ] );
+			assetReference_t	   ref;
+			const bool			   member = assets.Find( job.source, ref );
+			sprintf( row, "%s\t%s\t%s\t%s\t%s\t%d", tiers[ job.tier ], job.output.c_str( ), job.handler.c_str( ),
+					 job.source.c_str( ), member ? names[ ref.archive ].c_str( ) : "-",
+					 member ? assets.Archive( ref.archive )->Entry( ref.entry )->ordinal : -1 );
+			for ( int j = 0; j < job.dependencies.Num( ); ++j ) {
+				row += "\t";
+				row += job.dependencies[ j ];
+			}
+			row += "\n";
+			if ( file.Write( row.c_str( ), row.Length( ) ) != row.Length( ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+};
+
+static bool ExportPlan( const idCmdArgs &args, const char *title, int first ) {
+	const int  count	 = args.Argc( ) - first;
+	const bool developer = count == 5 && !idStr::Cmp( args.Argv( first + 4 ), "developer" );
+	if ( !ValidateMapList( ) || ( count != 2 && count != 4 && !developer ) ) {
+		common->Warning( "jkxQ3Convert --title <jk2|jk3> plan <base> [<title/map> <mode> [developer]]" );
+		return false;
+	}
+	const mapEntry_t *map  = NULL;
+	const char		 *mode = args.Argv( first + 3 );
+	if ( count > 2 ) {
+		map = FindMap( args.Argv( first + 2 ), mode, developer );
+		if ( !map || idStr::Cmpn( map->id, title, 3 ) ) {
+			common->Warning( "jkxQ3Convert: unavailable map or mode for %s", title );
+			return false;
+		}
+	}
+	assetSet_t assets;
+	if ( !OpenSources( args.Argv( first + 1 ), assets ) ) {
+		return false;
+	}
+	sourcePlan_t plan( assets, title );
+	if ( !plan.Build( map, mode, developer ) ) {
+		common->Warning( "jkxQ3Convert: failed to plan %s %s", title, plan.Error( ) );
+		return false;
+	}
+	const idStr output	= idStr( "reports/" ) + title + "_plan.tsv";
+	const idStr pending = output + ".pending";
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		return false;
+	}
+	bool success = false;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			return false;
+		}
+		success = plan.Write( *static_cast<idFile *>( file ) ) && file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: planned %s in %s\n", title, output.c_str( ) );
+	return true;
+}

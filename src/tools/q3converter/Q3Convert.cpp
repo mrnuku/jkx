@@ -20006,6 +20006,7 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3BspCommands.inl"
 #include "Q3MapList.inl"
 #include "Q3JobGraphTest.inl"
+#include "Q3Plan.inl"
 
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
@@ -20069,6 +20070,12 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			}
 			context.mods.Append( args.Argv( first + 1 ) );
 			first += 2;
+		}
+		if ( !idStr::Cmp( args.Argv( first ), "plan" ) ) {
+			if ( !ExportPlan( args, title, first ) ) {
+				common->Warning( "jkxQ3Convert: no plan published for %s", title );
+			}
+			return;
 		}
 		if ( idStr::Cmp( args.Argv( first ), "inventory" ) == 0 ) {
 			if ( args.Argc( ) != first + 2 || !ExportInventory( title, args.Argv( first + 1 ) ) ) {

@@ -44,11 +44,7 @@ static const sharedAsset_t sharedAssets[] = {
 #include "SharedAssets.inc"
 };
 
-// A material keeps its title-specific definition even when the input image is common.
-static bool SharedSource( const char *name, const idList<unsigned char> &bytes, const char *kind, idStr &output ) {
-	if ( idStr::Cmp( outputNamespace.assets, outputNamespace.academy ? "jk3" : "jk2" ) != 0 ) {
-		return false;
-	}
+static const sharedAsset_t *SharedEntry( const char *name ) {
 	idStr path = name;
 	path.BackSlashesToSlashes( );
 	path.ToLower( );
@@ -63,19 +59,28 @@ static bool SharedSource( const char *name, const idList<unsigned char> &bytes, 
 		} else if ( order > 0 ) {
 			first = mid + 1;
 		} else {
-			if ( strcmp( entry.kind, kind ) != 0 ) {
-				return false;
-			}
-			char hash[ 65 ];
-			HashSourceBytes( bytes, hash );
-			if ( entry.length != bytes.Num( ) || strcmp( hash, entry.hash ) != 0 ) {
-				common->Warning( "jkxQ3Convert: modified source %s stays title-local", name );
-				return false;
-			}
-			output = "textures/jkx/";
-			output += path.Icmpn( "textures/", 9 ) == 0 ? entry.path + 9 : entry.path;
-			return true;
+			return &entry;
 		}
 	}
-	return false;
+	return NULL;
+}
+
+// A material keeps its title-specific definition even when the input image is common.
+static bool SharedSource( const char *name, const idList<unsigned char> &bytes, const char *kind, idStr &output ) {
+	if ( idStr::Cmp( outputNamespace.assets, outputNamespace.academy ? "jk3" : "jk2" ) != 0 ) {
+		return false;
+	}
+	const sharedAsset_t *entry = SharedEntry( name );
+	if ( entry == NULL || strcmp( entry->kind, kind ) ) {
+		return false;
+	}
+	char hash[ 65 ];
+	HashSourceBytes( bytes, hash );
+	if ( entry->length != bytes.Num( ) || strcmp( hash, entry->hash ) != 0 ) {
+		common->Warning( "jkxQ3Convert: modified source %s stays title-local", name );
+		return false;
+	}
+	output = "textures/jkx/";
+	output += !idStr::Icmpn( entry->path, "textures/", 9 ) ? entry->path + 9 : entry->path;
+	return true;
 }
