@@ -43,6 +43,10 @@ public:
 	static void CheckVictoryScript( idEntity *attacker, idActor &victim );
 	int ScriptGaitFlags( ) const;
 
+	bool ScriptIgnoresEnemies( ) const {
+		return combat.fl.ignoreEnemies;
+	}
+
 	bool ScriptIgnoresObstacles( ) const {
 		return move.fl.ignoreObstacles;
 	}
@@ -50,6 +54,7 @@ public:
 	void SetScriptAngles( const idAngles &angles );
 	void BobaFlyStopJK3MP( );
 	void StopForRemovalJK3MP( );
+	void SetOrderJK3MP( const char *field, const char *name );
 	bool SaberActiveJK3MP( bool automatic, bool active, bool forceOn = false );
 	bool JediPowerAvailableJK3MP( const char *power, int overrideCost = 0 ) const;
 	bool JediPowerStartJK3MP( const char *power );
@@ -181,6 +186,8 @@ public:
 	void ApplyScriptInputSP( idVec3 &delta );
 	void UpdateGaitIntent( idVec3 &delta );
 	void UpdateGaitJK3MP( idVec3 &delta );
+	bool DirectGaitJK3MP( ) const;
+	bool MovingLegsJK3MP( ) const;
 	bool UpdateAngles( );
 	const char *ForwardGaitJK3MP( const char *clip );
 	bool PickupTargetItem( idItem &item, int flags );
@@ -384,6 +391,11 @@ protected:
 	jkx::saberMoveName_t jediParriedJK3MP = jkx::LS_NONE;
 	void JediPatrolJK3MP( );
 	void JediFollowJK3MP( );
+	void FollowLeaderJK3MP( idActor *guide, bool jedi );
+	void FollowerFireJK3MP( idActor &target );
+	void GuardLeaderJK3MP( );
+	void AlliedPatrolJK3MP( );
+	bool ApplyOrderJK3MP( int requested, bool scripted );
 	void JediPursueJK3MP( idEntity &target );
 	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
 	bool JediMoveClearJK3MP( int forward, int right, bool reset );
@@ -412,6 +424,8 @@ protected:
 	bool				  jediRetreatJK3MP	   = false;
 	void BobaBehaviorJK3MP( );
 	bool InfantryBehaviorJK3MP( );
+	void ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guided, const idVec3 &eyes,
+							 const idVec3 &muzzle, const idVec3 &aim );
 	bool InfantryPatrolJK3MP( );
 	bool JediJumpingJK3MP( idEntity *goal );
 	bool JediTryJumpJK3MP( idEntity *target, const idVec3 &spot );

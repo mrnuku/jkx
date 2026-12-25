@@ -59,6 +59,8 @@
 #include "../jk3sp/force/ThrowDefense.h"
 #include "../sp/script/ForceOrders.h"
 #include "../sp/script/ActorPolicy.h"
+#include "../sp/script/TargetName.h"
+#include "../sp/script/Orders.h"
 #include "../script/Movement.h"
 #include "../sp/Lean.h"
 #include "../sp/script/ScriptAnimation.h"
@@ -901,7 +903,14 @@ void jkxNPC::CustomMove( ) {
 			// restart a completed order when it later leaves the volume.
 			spawnArgs.SetInt( "noClipCompletedGoal", goal.GetSpawnId( ) );
 			spawnArgs.Delete( "noClipGoal" );
-			spawnArgs.SetInt( "goalTime", gameLocal.time );
+			if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+				activeGoalJK3MP = jkx::ClearGoal( *this );
+				if ( activeGoalJK3MP ) {
+					spawnArgs.SetInt( "noClipGoal", activeGoalJK3MP.GetSpawnId( ) );
+				}
+			} else {
+				spawnArgs.SetInt( "goalTime", gameLocal.time );
+			}
 		}
 		physicsObj.SetLinearVelocity( vec3_origin );
 		return;
@@ -918,15 +927,25 @@ void jkxNPC::CustomMove( ) {
 	Turn( );
 	// NPC_BSNoClip projects the direction onto yaw axes and floors each command byte.
 	const idMat3 axes	 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
-	const float	 forward = idMath::Floor( ( direction * axes[ 0 ] ) * 127.0f );
-	const float	 right	 = idMath::Floor( -( direction * axes[ 1 ] ) * 127.0f );
+	float		 forward = idMath::Floor( ( direction * axes[ 0 ] ) * 127.0f );
+	float		 right	 = idMath::Floor( -( direction * axes[ 1 ] ) * 127.0f );
 	const float	 up		 = idMath::Floor( direction.z * 127.0f );
-	idVec3		 wish	 = axes[ 0 ] * forward - axes[ 1 ] * right + idVec3( 0, 0, up );
-	wish.Normalize( );
-	const bool	walk  = move.fl.noRun;
-	const float speed = jkx::GaitSpeed( spawnArgs, !walk );
+	const bool	 arena	 = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
+	const bool	 walk	 = move.fl.noRun;
+	if ( arena && walk ) {
+		const int limit = int( jkx::GaitSpeed( spawnArgs, false ) );
+		forward			= jkx::JediWalkAxisJK3MP( int( forward ), limit );
+		right			= jkx::JediWalkAxisJK3MP( int( right ), limit );
+	}
+	idVec3		wish	   = axes[ 0 ] * forward - axes[ 1 ] * right + idVec3( 0, 0, up );
+	const float horizontal = wish.ToVec2( ).Length( );
+	const float length	   = wish.Normalize( );
+	const float axis	   = Max( idMath::Fabs( forward ), idMath::Fabs( right ) );
+	const float speed	   = jkx::GaitSpeed( spawnArgs, arena || !walk );
 	const float desired =
-		speed * Max( idMath::Fabs( up ), Max( idMath::Fabs( forward ), idMath::Fabs( right ) ) ) / 127.0f;
+		arena ? jkx::NoclipSpeedJK3MP( jkx::RunSpeedJK3MP( spawnArgs.GetString( "npc_class" ), int( speed ) ), axis,
+									   horizontal, length )
+			  : speed * Max( idMath::Fabs( up ), axis ) / 127.0f;
 	// PM_NoclipMove applies stop friction before projecting acceleration onto the wish direction.
 	idVec3		velocity = physicsObj.GetLinearVelocity( );
 	const float current	 = velocity.Length( );
@@ -935,7 +954,8 @@ void jkxNPC::CustomMove( ) {
 	} else {
 		velocity *= Max( 0.0f, current - Max( current, 100.0f ) * 9.0f * dt ) / current;
 	}
-	velocity += wish * idMath::ClampFloat( 0.0f, 12.0f * dt * desired, desired - velocity * wish );
+	const float acceleration = jkx::NoclipAcceleration( arena );
+	velocity += wish * idMath::ClampFloat( 0.0f, acceleration * dt * desired, desired - velocity * wish );
 	physicsObj.SetLinearVelocity( velocity );
 	physicsObj.SetOrigin( start + dt * velocity );
 }
@@ -1118,6 +1138,11 @@ bool jkxNPC::CanMove( ) const {
 }
 
 bool jkxNPC::UpdateRunStatus( ) {
+	if ( DirectGaitJK3MP( ) ) {
+		// The command already selected walk or run. The native fallback
+		// would force walk when there is no navigation destination.
+		return move.fl.idealRunning != move.fl.running;
+	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
 		 ( spawnArgs.FindKey( "searchHome" ) ||
 		   ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" ) &&
@@ -1215,6 +1240,9 @@ stateResult_t jkxNPC::State_HeldPose( const stateParms_t &parms ) {
 }
 
 void jkxNPC::JumpClip( const char *clip, bool both ) {
+	if ( gameLocal.isMultiplayer && !HasAnim( ANIMCHANNEL_LEGS, clip ) ) {
+		return;
+	}
 	SetAnimState( ANIMCHANNEL_LEGS, "JumpAnim", 0 );
 	PlayAnim( ANIMCHANNEL_LEGS, clip, 0 );
 	if ( both ) {
@@ -1268,7 +1296,11 @@ void jkxNPC::UpdateJumpOrder( ) {
 			}
 			break;
 		case CROUCHING:
-			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) && physicsObj.GetGravity( ).LengthSqr( ) > 0.0f ) {
+			// A nonhuman rig without the requested pose does not acquire
+			// a legs timer. Do not wait on an unrelated looping idle.
+			if ( ( AnimDone( ANIMCHANNEL_LEGS, 0 ) ||
+				   ( gameLocal.isMultiplayer && !HasAnim( ANIMCHANNEL_LEGS, "BOTH_CROUCH1" ) ) ) &&
+				 physicsObj.GetGravity( ).LengthSqr( ) > 0.0f ) {
 				if ( !AcademyBehavior( ) ) {
 					spawnArgs.SetBool( "jumpPreviousNoKnockback", fl.noknockback );
 					fl.noknockback = true;
@@ -1288,14 +1320,22 @@ void jkxNPC::UpdateJumpOrder( ) {
 			}
 			break;
 		case LANDING:
-			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) ) {
+			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) ||
+				 ( gameLocal.isMultiplayer && !HasAnim( ANIMCHANNEL_LEGS, "BOTH_LAND1" ) ) ) {
 				if ( jkx::RetryJumpSP( AcademyBehavior( ), goal->spawnArgs.FindKey( "navgoal_name" ) != NULL,
 									   ReachedGoal( *goal ) ) ) {
 					spawnArgs.SetInt( "jumpPhase", FACING );
 					break;
 				}
 				ClearJumpOrder( );
-				spawnArgs.SetInt( "goalTime", gameLocal.time );
+				// NPC_BSJump clears the flag on landing. Outcast and
+				// Academy MP also set it during launch.
+				fl.noknockback = false;
+				if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+					activeGoalJK3MP = jkx::ClearGoal( *this );
+				} else {
+					spawnArgs.SetInt( "goalTime", gameLocal.time );
+				}
 				spawnArgs.SetInt( "jumpCompletedGoal", gameLocal.GetSpawnId( goal ) );
 			}
 			break;
@@ -1983,6 +2023,26 @@ void jkxNPC::Think( ) {
 	}
 	if ( spawnArgs.FindKey( "charmUntil" ) && gameLocal.time > spawnArgs.GetInt( "charmUntil" ) ) {
 		RestoreCharm( );
+	}
+	if ( !gameLocal.isMultiplayer &&
+		 ( spawnArgs.FindKey( "charmUntil" ) || spawnArgs.FindKey( "scriptStanceSuspended" ) ) ) {
+		// NPC_ApplyScriptFlags ignores walking and crouching while a
+		// charmed NPC is moving. Leave both orders set for the next stop.
+		const bool suspend = jkx::SuspendStanceSP( spawnArgs.GetInt( "charmUntil" ) > gameLocal.time, move.fl.moving );
+		if ( suspend != spawnArgs.GetBool( "scriptStanceSuspended" ) ) {
+			if ( suspend ) {
+				spawnArgs.SetBool( "scriptStanceSuspended", true );
+			} else {
+				spawnArgs.Delete( "scriptStanceSuspended" );
+			}
+			if ( spawnArgs.GetBool( "script_walking" ) ) {
+				move.fl.noRun = !suspend && !move.fl.noWalk;
+			}
+			if ( spawnArgs.GetBool( "script_crouched" ) && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) &&
+				 HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) {
+				SetCombatPointCrouch( !suspend );
+			}
+		}
 	}
 	if ( enemy.ent && health > 0 && !aifl.scripted && !CinematicOwnsBehavior( ) && !gameLocal.isMultiplayer &&
 		 !spawnArgs.GetBool( "locked_enemy" ) ) {
@@ -4563,15 +4623,17 @@ static idEntity *FindGazeTargetSP( const char *target, bool look ) {
 	// Academy falls back to script_targetname and finally NPC_targetname.
 	// An earlier alias must never preempt a later real targetname.
 	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
-	if ( !idStr::Icmp( target, academy ? "player" : "kyle" ) && gameLocal.GetLocalPlayer( ) ) {
-		return gameLocal.GetLocalPlayer( );
-	}
 	const char *const keys[] = { "source_targetname", "source_script_targetname", "NPC_targetname" };
 	const int		  passes = academy && look ? 3 : 1;
 	for ( int pass = 0; *target && pass < passes; ++pass ) {
 		for ( int slot = 0; slot < ENTITYNUM_MAX_NORMAL; ++slot ) {
 			idEntity *candidate = gameLocal.entities[ slot ];
-			if ( candidate && !idStr::Icmp( candidate->spawnArgs.GetString( keys[ pass ] ), target ) ) {
+			if ( !candidate ) {
+				continue;
+			}
+			const char *name =
+				pass ? candidate->spawnArgs.GetString( keys[ pass ] ) : jkx::ScriptTargetName( *candidate );
+			if ( !idStr::Icmp( name, target ) ) {
 				return candidate;
 			}
 		}
@@ -4753,18 +4815,26 @@ void jkxNPC::Event_SetNamedEnemy( const char *target ) {
 		return;
 	}
 	if ( idStr::Icmp( target, "null" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
-		spawnArgs.Delete( "script_enemy" );
-		ClearEnemy( );
+		// Academy G_ClearEnemy refuses to release a valid locked
+		// opponent. Both titles allow a subsequent explicit replacement.
+		const bool locked = spawnArgs.GetBool( "locked_enemy" );
+		if ( !jkx::KeepScriptEnemySP( AcademyBehavior( ), locked, locked && ValidOpponentSP( GetEnemy( ) ) ) ) {
+			ClearEnemy( );
+			// G_ClearEnemy itself does not consume SVF_LOCKEDENEMY.
+			if ( locked ) {
+				spawnArgs.SetBool( "locked_enemy", true );
+			}
+		}
 		idThread::ReturnInt( 1 );
 		return;
 	}
 	// Q3_SetEnemy searches targetname only. A damageable object can be an
-	// authored enemy too. SetEnemy retains the native live-target checks.
-	idEntity *destination = ControlledEnemySP( *this, FindGazeTargetSP( target, false ), true );
-	if ( !destination || destination == this || destination->health <= 0 || destination->fl.notarget ||
-		 !SetEnemy( destination, true ) ) {
+	// authored enemy too. Failure leaves the previous enemy intact and
+	// completes the script order, so the following SETs still run.
+	idEntity *destination = ControlledEnemySP( *this, jkx::FindScriptTargetSP( *this, target ), true );
+	if ( !destination || destination == this || destination->fl.notarget || !SetEnemy( destination, true ) ) {
 		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
-		idThread::ReturnInt( 0 );
+		idThread::ReturnInt( 1 );
 		return;
 	}
 	spawnArgs.SetInt( "script_enemy", gameLocal.GetSpawnId( destination ) );
@@ -4836,6 +4906,14 @@ void jkxNPC::SearchStart( int home ) {
 }
 
 void jkxNPC::SetBehaviorOrder( int order ) {
+	// Q3_SetBState can take over the current goal. Neither jumping nor
+	// noclip should keep issuing the old path's ground movement commands.
+	int arenaGoal = 0;
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && ( order == 5 || order == 8 ) ) {
+		arenaGoal = move.goalEntity && move.fl.moving
+						? gameLocal.GetSpawnId( move.goalEntity )
+						: spawnArgs.GetInt( "jumpGoal", spawnArgs.GetString( "noClipGoal", "0" ) );
+	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) && order != 11 ) {
 		StopMove( MOVE_STATUS_DONE );
 		spawnArgs.Delete( "fleeGoalEntity" );
@@ -4886,6 +4964,10 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	}
 	spawnArgs.Delete( "temporaryStandGuard" );
 	SetNoClipOrder( order == 5 );
+	if ( arenaGoal ) {
+		StopMove( MOVE_STATUS_DONE );
+		spawnArgs.SetInt( order == 5 ? "noClipGoal" : "jumpGoal", arenaGoal );
+	}
 	// Run an Academy companion's movement while Q4 suspends unrelated
 	// actors during a camera shot. Only release the flag this order acquired.
 	if ( AcademyBehavior( ) ) {
@@ -5143,7 +5225,9 @@ bool jkxNPC::UsesDefaultSleep( ) const {
 }
 
 int jkxNPC::ScriptGaitFlags( ) const {
-	return ( move.fl.crouching ? 1 : 0 ) | ( move.fl.noRun ? 2 : 0 ) | ( move.fl.noWalk ? 32 : 0 );
+	const bool walking	= spawnArgs.GetBool( "script_walking", move.fl.noRun ? "1" : "0" );
+	const bool crouched = spawnArgs.GetBool( "script_crouched", move.fl.crouching ? "1" : "0" );
+	return ( crouched ? 1 : 0 ) | ( walking ? 2 : 0 ) | ( move.fl.noWalk ? 32 : 0 );
 }
 
 void jkxNPC::SetScriptAngles( const idAngles &angles ) {
@@ -5453,15 +5537,14 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		const bool enabled = value == 1.0f;
 		if ( idStr::Icmp( field, "SET_RUNNING" ) == 0 ) {
+			const bool walking = ( ScriptGaitFlags( ) & 2 ) != 0;
+			spawnArgs.SetBool( "script_walking", walking );
 			move.fl.noWalk = enabled;
-			if ( enabled ) {
-				move.fl.noRun = false;
-			}
+			move.fl.noRun  = !spawnArgs.GetBool( "scriptStanceSuspended" ) && jkx::ScriptWalkSP( walking, enabled );
 		} else if ( idStr::Icmp( field, "SET_WALKING" ) == 0 ) {
-			move.fl.noRun = enabled;
-			if ( enabled ) {
-				move.fl.noWalk = false;
-			}
+			spawnArgs.SetBool( "script_walking", enabled );
+			move.fl.noRun =
+				!spawnArgs.GetBool( "scriptStanceSuspended" ) && jkx::ScriptWalkSP( enabled, move.fl.noWalk );
 		} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_SHIELDS" ) ) {
 			// Q3_SetShields changes permission only. The next cloak request
 			// observes it, including the normal decloak timer.
@@ -5484,16 +5567,17 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			combat.fl.ignoreEnemies = enabled;
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_CROUCHED" ) == 0 ) {
+			spawnArgs.SetBool( "script_crouched", enabled );
 			if ( enabled &&
 				 ( !HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) || !HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) ) {
 				gameLocal.Warning( "JKX_CROUCH_ANIMATION_UNAVAILABLE on '%s'", GetName( ) );
-				idThread::ReturnInt( 0 );
+				idThread::ReturnInt( 1 );
 				return;
 			}
 			// An explicit script command owns the pose independently of a combat point.
 			spawnArgs.Delete( "saberDuckUntil" );
 			spawnArgs.Delete( "cp_crouched" );
-			SetCombatPointCrouch( enabled );
+			SetCombatPointCrouch( enabled && !spawnArgs.GetBool( "scriptStanceSuspended" ) );
 		} else if ( idStr::Icmp( field, "SET_HOLD_DISABLE_ENEMY_PROXIMITY" ) == 0 ) {
 			spawnArgs.SetBool( "hold_disable_enemy_proximity", enabled );
 			if ( IsHoldingPosition( ) ) {
@@ -5548,11 +5632,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		} else if ( idStr::Icmp( field, "SET_NO_FALLTODEATH" ) == 0 ) {
 			spawnArgs.SetBool( "no_fall_to_death", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_KNOCKBACK" ) == 0 ) {
-			if ( spawnArgs.FindKey( "jumpPreviousNoKnockback" ) ) {
-				spawnArgs.SetBool( "jumpPreviousNoKnockback", enabled );
-			} else {
-				fl.noknockback = enabled;
-			}
+			Event_SetScriptActorValue( field, value );
+			return;
 		} else if ( idStr::Icmp( field, "SET_UNDYING" ) == 0 ) {
 			spawnArgs.SetBool( "script_undying", enabled );
 		} else if ( idStr::Icmp( field, "SET_INVINCIBLE" ) == 0 ) {

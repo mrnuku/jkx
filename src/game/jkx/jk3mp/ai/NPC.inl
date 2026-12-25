@@ -1151,8 +1151,20 @@ void jkxNPC::ThinkJK3MP( ) {
 			 droid == jkx::droidOrder_t::Patrol ) {
 			jkx::DroidTurnJK3MP( animator, idMath::AngleDelta( move.current_yaw, move.ideal_yaw ) );
 		}
+		const bool follow = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" );
+		const bool allied =
+			role == jkx::specialistMP_t::Default && jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
+		const bool idleFollow =
+			allied && UsesDefaultBehavior( ) &&
+			jkx::FollowDefaultJK3MP( GetLeader( ) != NULL, GetEnemy( ) != NULL, move.goalEntity.GetEntity( ) != NULL,
+									 move.goalEntity.GetEntity( ) == GetLeader( ), aifl.scripted );
 		if ( waiting && !spawnArgs.FindKey( "searchHome" ) ) {
 			RunBehaviorJK3MP( waiting );
+		} else if ( role != jkx::specialistMP_t::Jedi && role != jkx::specialistMP_t::Disabled &&
+					role != jkx::specialistMP_t::Wampa && !ForcedMarch( ) && ( follow || idleFollow ) ) {
+			// Class-specific behavior sets delegate explicit follow to Default.
+			// The ordinary allied fallback can also follow without a script order.
+			FollowLeaderJK3MP( GetLeader( ), false );
 		} else if ( droid == jkx::droidOrder_t::Headless ) {
 			const int now = gameLocal.time;
 			if ( now <= spawnArgs.GetInt( "droidsmoketotal" ) && spawnArgs.GetInt( "smoke" ) < now ) {
@@ -1178,6 +1190,10 @@ void jkxNPC::ThinkJK3MP( ) {
 			} else if ( role == jkx::specialistMP_t::Jedi ) {
 				JediMissileJK3MP( );
 				JediBehaviorJK3MP( );
+				if ( GetEnemy( ) && jkx::ProtectedTargetJK3MP( *this, *GetEnemy( ) ) ) {
+					jediAttackJK3MP	   = false;
+					jediAltAttackJK3MP = false;
+				}
 				if ( jediAttackJK3MP ) {
 					CheckAttackScript( );
 				}

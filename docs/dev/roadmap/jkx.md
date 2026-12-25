@@ -743,7 +743,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-354 responsibilities have 718 partial, missing or open variant outcomes in 41 batches. Another 26 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+345 responsibilities have 703 partial, missing or open variant outcomes in 41 batches. Another 26 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -755,7 +755,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X5 Speech and communication | 3 | 19 | 13 | 0 | 15 | 15 | 0 |
 | X6 Campaign interface | 4 | 26 | 24 | 25 | 24 | 26 | 0 |
 | X7 Multiplayer interface | 4 | 21 | 3 | 15 | 3 | 18 | 4 |
-| X8 NPC intelligence | 11 | 126 | 32 | 0 | 58 | 113 | 3 |
+| X8 NPC intelligence | 11 | 117 | 29 | 0 | 54 | 105 | 3 |
 | X9 Academy combat AI | 3 | 39 | 7 | 1 | 21 | 34 | 0 |
 | X10 Mounted gameplay | 4 | 44 | 5 | 2 | 28 | 37 | 8 |
 | X11 Environmental presentation | 3 | 33 | 19 | 11 | 30 | 23 | 7 |
@@ -783,7 +783,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X7.3 | Follow, score and rotate players | 9 | **presentation** match-board, duel-opponent, lagometer, team-overlay, obituary |
 | X7.4 | Carry flags and complete objectives | 7 | **presentation** flags, radar, siege-class · **modes** siege-brush-damage, siege-pain-trigger |
 | X8.1 | Spawn and place scripted actors | 10 | **mission** actor-stats, damage-guards, retarget, actor-relocation |
-| X8.2 | Navigate and accept orders | 24 | **mission** insert-navigation, movement-orders, scripted-movement, enemy-orders, motion-input · **npc** orders, navigation-jump, forward-gait, follow-route, leader, jump-order, noclip-order, patrol-order, stand-guard · **player** push-command |
+| X8.2 | Navigate and accept orders | 9 | **mission** motion-input · **npc** follow-route, forward-gait, orders, stand-guard · **player** push-command |
 | X8.3 | Investigate and form squads | 13 | **npc** investigate, investigation-scan, group, group-contact, scout, scout-arrival, reserve, transfer, squad-order, officer-loss, sleep-shuffle, sleep-wake, danger-response |
 | X8.4 | Choose cover and engage | 13 | **npc** troop-target, trooper-pursuit, trooper-pain, trooper-aggression, trooper-cover, trooper-withdrawal, advance, flee, surrender, weapon-recovery, hunt-and-kill, navigation-fire |
 | X8.5 | Aim, equip and fire | 19 | **npc** aim, attack-admission, attack-delay, fire-lane, bolt-range, duel-fire, switch-weapon, track-shoot · **mission** aim-parameters, equip-weapon, fire-policy, attack-callback |

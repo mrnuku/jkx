@@ -172,8 +172,11 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_NO_KNOCKBACK" ) ) {
+	if ( !idStr::Icmp( field, "SET_NO_KNOCKBACK" ) ) {
 		fl.noknockback = value != 0.0f;
+		if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "jumpPreviousNoKnockback" ) ) {
+			spawnArgs.SetBool( "jumpPreviousNoKnockback", fl.noknockback );
+		}
 		idThread::ReturnInt( 1 );
 		return;
 	}
@@ -334,7 +337,7 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *other = gameLocal.entities[ i ];
 		if ( !other || other->GetInstance( ) != GetInstance( ) || !other->GetPhysics( ) ||
-			 idStr::Icmp( target, ScriptTargetName( *other ) ) ) {
+			 idStr::Icmp( target, jkx::ScriptTargetName( *other ) ) ) {
 			continue;
 		}
 		idVec3 position = other->GetPhysics( )->GetOrigin( );

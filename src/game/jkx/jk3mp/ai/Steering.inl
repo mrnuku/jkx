@@ -214,6 +214,21 @@ static droidOrder_t ArenaDroidOrder( const jkxNPC &actor ) {
 
 } // namespace jkx
 
+bool jkxNPC::DirectGaitJK3MP( ) const {
+	if ( !gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || !jediCommandJK3MP || health <= 0 ||
+		 aifl.scripted || aifl.pain || aifl.action || move.fl.disabled || move.moveType != MOVETYPE_ANIM ||
+		 WaitingForOrder( ) ) {
+		return false;
+	}
+	const idEntity *focus = jediFocusJK3MP.GetEntity( );
+	return focus && jkx::DirectFocusJK3MP( focus == enemy.ent.GetEntity( ), focus == GetLeader( ),
+										   focus == move.goalEntity.GetEntity( ) );
+}
+
+bool jkxNPC::MovingLegsJK3MP( ) const {
+	return jkx::MovingLegsJK3MP( DirectGaitJK3MP( ), move.fl.moving, jediForwardJK3MP, jediRightJK3MP );
+}
+
 void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 	if ( health > 0 &&
 		 ( spawnArgs.GetInt( "takingPain" ) >= gameLocal.time || spawnArgs.GetInt( "rageTime" ) >= gameLocal.time ||
@@ -233,8 +248,7 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 			return;
 		}
 	}
-	if ( jediCommandJK3MP && health > 0 && !aifl.scripted && !aifl.pain && !aifl.action && !move.fl.disabled &&
-		 move.moveType == MOVETYPE_ANIM && jediFocusJK3MP && jediFocusJK3MP == enemy.ent && !WaitingForOrder( ) ) {
+	if ( DirectGaitJK3MP( ) ) {
 		JediGaitJK3MP( delta );
 		return;
 	}

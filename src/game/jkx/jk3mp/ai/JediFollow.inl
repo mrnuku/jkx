@@ -45,11 +45,48 @@ void jkxNPC::JediFollowJK3MP( ) {
 									   jediBlockedDestJK3MP.z - jkx::OutcastActorOrigin( *this ).z ) ) {
 			spawnArgs.SetInt( "jumpChaseDebounce", now - 1 );
 			if ( JediTryJumpJK3MP( NULL, jediBlockedDestJK3MP ) ) {
+				jediFocusJK3MP = guide;
 				return;
 			}
 		}
 	}
 
+	FollowLeaderJK3MP( guide, true );
+}
+
+void jkxNPC::GuardLeaderJK3MP( ) {
+	if ( !GetEnemy( ) && jkx::GuardScan( gameLocal.random.RandomFloat( ) ) ) {
+		idEntity *opponent = PickEnemyJK3MP( );
+		if ( opponent ) {
+			SetEnemy( opponent );
+		}
+	}
+	// NPC_BSStandGuard clears the temporary order on contact, including
+	// an enemy supplied by pain before the guard had a chance to scan.
+	if ( GetEnemy( ) ) {
+		spawnArgs.Delete( "temporaryStandGuard" );
+		if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_guard" ) ) {
+			spawnArgs.Set( "behavior", "bs_stand_and_shoot" );
+		}
+	}
+}
+
+void jkxNPC::FollowLeaderJK3MP( idActor *guide, bool jedi ) {
+	const int now = gameLocal.time;
+	if ( guide && ( guide->health <= 0 || guide->GetInstance( ) != GetInstance( ) ) ) {
+		if ( move.goalEntity.GetEntity( ) == guide ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		SetLeader( NULL );
+		guide = NULL;
+	}
+	if ( !guide ) {
+		spawnArgs.SetBool( "temporaryStandGuard", true );
+		GuardLeaderJK3MP( );
+		return;
+	}
+	spawnArgs.Delete( "temporaryStandGuard" );
+	const bool armed	= jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE;
 	idEntity *opponent = GetEnemy( );
 	if ( opponent && ( opponent->health <= 0 || opponent->fl.notarget || opponent->IsHidden( ) ||
 					   opponent->GetInstance( ) != GetInstance( ) ) ) {
@@ -86,27 +123,34 @@ void jkxNPC::JediFollowJK3MP( ) {
 				}
 			}
 		}
-		if ( GetEnemy( ) ) {
-			// BS_HUNT_AND_KILL takes over on the next behavior tick.
-			if ( guide && move.goalEntity.GetEntity( ) == guide ) {
-				StopMove( MOVE_STATUS_DONE );
+	} else if ( armed && spawnArgs.GetInt( "enemyCheckDebounceTime" ) < now &&
+				( spawnArgs.GetInt( "mind_trick_until" ) < now || spawnArgs.GetInt( "tempBehavior" ) != 2 ) ) {
+		CheckClassicEnemyJK3MP( );
+	}
+	if ( armed && GetEnemy( ) ) {
+		if ( jedi && spawnArgs.GetInt( "tempBehavior" ) != 2 ) {
+			// A saber user breaks formation on the next decision. Explicit
+			// temporary follow is the exception.
+			if ( !opponent ) {
+				if ( move.goalEntity.GetEntity( ) == guide ) {
+					StopMove( MOVE_STATUS_DONE );
+				}
+			} else if ( !JediRecoverHiltJK3MP( ) ) {
+				JediPursueJK3MP( *GetEnemy( ) );
+				JediFinishAttackJK3MP( );
+				if ( GetEnemy( ) ) {
+					JediMatchSpeedJK3MP( *GetEnemy( ) );
+				}
 			}
 			return;
 		}
+		if ( GetEnemy( )->IsType( idActor::Type ) ) {
+			FollowerFireJK3MP( *static_cast<idActor *>( GetEnemy( ) ) );
+		}
 	} else {
-		if ( spawnArgs.GetInt( "enemyCheckDebounceTime" ) < now ) {
-			CheckClassicEnemyJK3MP( );
-		}
-		if ( GetEnemy( ) && !JediRecoverHiltJK3MP( ) ) {
-			JediPursueJK3MP( *GetEnemy( ) );
-			JediFinishAttackJK3MP( );
-			if ( GetEnemy( ) ) {
-				JediMatchSpeedJK3MP( *GetEnemy( ) );
-			}
-		}
-		return;
+		TurnToward( jk2::ActorHeadSpot( *guide ) );
 	}
-	if ( !guide || FollowLeaderBlocked( ) ) {
+	if ( FollowLeaderBlocked( ) ) {
 		return;
 	}
 	const float	 follow = spawnArgs.GetFloat( "follow_distance" ) > 0 ? spawnArgs.GetFloat( "follow_distance" ) : 96.0f;
@@ -122,5 +166,63 @@ void jkxNPC::JediFollowJK3MP( ) {
 		jediRetreatJK3MP = true;
 	} else if ( move.goalEntity.GetEntity( ) == guide || move.moveCommand == MOVE_TO_ENEMY ) {
 		StopMove( MOVE_STATUS_DONE );
+	}
+}
+
+#include "../../ai/FollowerAim.inl"
+
+void jkxNPC::FollowerFireJK3MP( idActor &target ) {
+	const jkx::weapon_t weapon	   = jkxWeaponFire::Equipped( *this );
+	const int			now		   = gameLocal.time;
+	const int			skill	   = g_npcspskill.GetInteger( );
+	const float			horizontal = spawnArgs.GetFloat( "hfov", "90" );
+	const float			vertical   = spawnArgs.GetFloat( "vfov", "60" );
+	if ( !jk2::ActorInFOV( *this, target, viewAxis[ 0 ], horizontal, vertical ) || !JediSightJK3MP( *this, target ) ) {
+		jkx::InfantryAimJK3MP( spawnArgs, -1, now, skill );
+		return;
+	}
+	const idVec3   eyes	  = jk2::ActorHeadSpot( *this );
+	const idVec3   muzzle = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, eyes, viewAxis );
+	idVec3		   offsets;
+	idVec3		   errors;
+	const idAngles desired	= jkx::FollowerAimPoint( spawnArgs, target, muzzle, offsets, errors );
+	idAngles	   aim		= viewAxis[ 0 ].ToAngles( );
+	const float	   yawError = idMath::Fabs( idMath::AngleDelta(
+		aim.yaw, ( jkx::ArenaSenseOrigin( target ) - jkx::OutcastActorOrigin( *this ) ).ToYaw( ) ) );
+	jkx::TurnFollowerAim( aim, desired, errors );
+	TurnToward( muzzle + aim.ToForward( ) * 512.0f );
+	const bool clear = CanShootAt( target, muzzle );
+	jkx::InfantryAimJK3MP( spawnArgs, clear ? 2 : 1, now, skill );
+	if ( !clear || jkx::ProtectedTargetJK3MP( *this, target ) ||
+		 !jkx::FollowFireJK3MP( yawError, horizontal, vertical ) || spawnArgs.GetBool( "dontFire" ) ||
+		 now < spawnArgs.GetInt( "weaponUntil" ) || now < spawnArgs.GetInt( "shotTime" ) ||
+		 !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
+		return;
+	}
+	if ( weapon == jkx::weapon_t::WP_SABER ) {
+		jediAttackJK3MP = true;
+	} else if ( jkx::InfantryWeaponJK3MP( weapon ) ) {
+		CheckAttackScript( );
+		ShootInfantryJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), false, eyes, muzzle,
+							muzzle + aim.ToForward( ) * 512.0f );
+	}
+}
+
+void jkxNPC::AlliedPatrolJK3MP( ) {
+	// ST_Attack's player-team fallback leaves the current goal intact
+	// and walks. Only a strictly expired vigilance timer allows a scan.
+	const int now = gameLocal.time;
+	if ( jkx::PatrolDue( now, spawnArgs.GetInt( "enemyCheckDebounceTime" ) ) ) {
+		spawnArgs.SetInt( "enemyCheckDebounceTime",
+						  jkx::PatrolDeadline( now, spawnArgs.GetFloat( "vigilance", "0.1" ) ) );
+		if ( CheckClassicEnemyJK3MP( ) ) {
+			spawnArgs.Set( "behavior", "bs_hunt_and_kill" );
+			return;
+		}
+	}
+	spawnArgs.Delete( "investigateSoundDebounceTime" );
+	UpdateGoalJK3MP( );
+	if ( move.fl.moving && !move.fl.noWalk ) {
+		move.fl.idealRunning = false;
 	}
 }

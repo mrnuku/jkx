@@ -433,6 +433,19 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	if ( !campaign && humanoid && !BindArenaHumanoidEvents( assets, stem, decl, modelStart ) ) {
 		return false;
 	}
+	if ( !campaign && humanoid ) {
+		// NPC_BSJump holds the legs through crouch, then both channels
+		// in flight and on landing. Append after all existing snapshot poses.
+		const char *const jump[] = { "BOTH_CROUCH1", "BOTH_INAIR1", "BOTH_LAND1" };
+		for ( const char *pose : jump ) {
+			const char *clip = clips.GetString( pose );
+			if ( !*clip || fileSystem->ReadFile( clip, NULL ) <= 0 ) {
+				common->Warning( "jkxQ3Convert: missing %s on %s", pose, role );
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", pose, clip );
+		}
+	}
 	if ( tagCount ) {
 
 		if ( beast ) {

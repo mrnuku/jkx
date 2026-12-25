@@ -4,6 +4,7 @@
 #include "../ItemData.h"
 #include "../ItemFeedback.h"
 #include "../../script/Movement.h"
+#include "../../ai/Locomotion.h"
 
 void idPlayer::Event_LookTarget( const char *target ) {
 	if ( !IsJK2ForceWorld( ) || !target[ 0 ] ) {
@@ -184,7 +185,7 @@ bool idPlayer::SetScriptActorValue( const char *field, float value ) {
 	if ( !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" ) ) {
 		if ( !gameLocal.isMultiplayer ) {
 			const char *key = !idStr::Icmp( field, "SET_FORWARDMOVE" ) ? "forced_forwardmove" : "forced_rightmove";
-			spawnArgs.SetInt( key, static_cast<signed char>( amount ) );
+			spawnArgs.SetInt( key, jkx::ScriptCommandByte( amount ) );
 		}
 	} else if ( !idStr::Icmp( field, "SET_ARMOR" ) ) {
 		inventory.armor = jkx::ScriptVital( amount, inventory.maxHealth, true, true );
@@ -363,8 +364,7 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 			return;
 		}
 		if ( idStr::Icmp( field, "SET_NO_KNOCKBACK" ) == 0 ) {
-			fl.noknockback = value != 0.0f;
-			idThread::ReturnInt( 1 );
+			Event_SetScriptActorValue( field, value );
 			return;
 		}
 		if ( idStr::Icmp( field, "SET_UNDYING" ) == 0 ) {

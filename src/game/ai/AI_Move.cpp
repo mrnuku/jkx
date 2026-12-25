@@ -3736,6 +3736,18 @@ void idAI::FlyMove( void ) {
 	// turn
 	FlyTurn();
 
+	// ClientAlterSpeed applies forced axes after constructing the NPC
+	// command. Keep the fly controller's vertical velocity and contacts.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 && IsType( jkxNPC::Type ) &&
+		 gameLocal.msec > 0 &&
+		 ( spawnArgs.GetInt( "forced_forwardmove" ) || spawnArgs.GetInt( "forced_rightmove" ) ||
+		   spawnArgs.GetInt( "script_lean" ) || spawnArgs.GetInt( "leanofs" ) ) ) {
+		const float seconds = MS2SEC( gameLocal.msec );
+		idVec3		delta	= physicsObj.GetLinearVelocity( ) * seconds;
+		static_cast<jkxNPC *>( this )->ApplyScriptInputSP( delta );
+		physicsObj.SetLinearVelocity( delta / seconds );
+	}
+
 	// run the physics for this frame
 	oldorigin = physicsObj.GetOrigin();
 	physicsObj.UseFlyMove( true );
@@ -4033,10 +4045,13 @@ idAI::AnimMove
 =====================
 */
 void idAI::AnimMove( void ) {
+	const bool directGait =
+		gameLocal.isMultiplayer && IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( this )->DirectGaitJK3MP( );
 
 	// RVMasterMove requires a loaded AAS and owns a separate obstacle
 	// search. NPC goals use GetMovePos even on marker-only arena routes.
-	if ( ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_POSITION_DIRECT && !NPCGoalMove( *this ) ) {
+	if ( ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_POSITION_DIRECT && !NPCGoalMove( *this ) &&
+		 !directGait ) {
 		RVMasterMove();
 		return;
 	}
@@ -4120,7 +4135,7 @@ void idAI::AnimMove( void ) {
 			move.fl.allowPrevAnimMove = false;
 			StopMove( MOVE_STATUS_DONE );
 		}
-	} else if ( move.fl.allowAnimMove ) {
+	} else if ( directGait || move.fl.allowAnimMove ) {
 		GetAnimMoveDelta( oldaxis, viewAxis, delta );
 		ApplyScriptMoveSpeed( delta );
 	} else if ( move.fl.allowPrevAnimMove ) {
@@ -4156,8 +4171,8 @@ void idAI::AnimMove( void ) {
 		static_cast<jkxNPC *>( this )->UpdateMoveIntent( delta );
 	}
 
-	if ( !aifl.action && move.moveCommand > NUM_NONMOVING_COMMANDS && move.moveCommand != MOVE_SLIDE_TO_POSITION &&
-		 move.moveCommand != MOVE_WANDER ) {
+	if ( !directGait && !aifl.action && move.moveCommand > NUM_NONMOVING_COMMANDS &&
+		 move.moveCommand != MOVE_SLIDE_TO_POSITION && move.moveCommand != MOVE_WANDER ) {
 		//actually *trying* to move to a goal
 		if ( goalDist < delta.ToVec2().LengthFast() ) {
 			delta.x = goalDelta.x;

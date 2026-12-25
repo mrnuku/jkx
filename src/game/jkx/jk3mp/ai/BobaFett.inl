@@ -289,7 +289,8 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		TurnToward( aim );
 	}
 	const idDict *definition = jkxWeaponFire::Definition( weapon );
-	if ( !definition || now < spawnArgs.GetInt( "shotTime" ) || spawnArgs.GetBool( "dontFire" ) ) {
+	if ( !definition || now < spawnArgs.GetInt( "shotTime" ) || spawnArgs.GetBool( "dontFire" ) ||
+		 jkx::ProtectedTargetJK3MP( *this, target ) ) {
 		return;
 	}
 	const bool					   guided	 = rocket && !jk2::RandomInteger( gameLocal.random, 4 );

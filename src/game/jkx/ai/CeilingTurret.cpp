@@ -4,6 +4,7 @@
 #include "CeilingTurret.h"
 #include "TurretPolicy.h"
 #include "../sp/WeaponStats.h"
+#include "../sp/script/TargetName.h"
 #include "../vehicle/Emplaced.h"
 #include "../entity/ObjectDeath.h"
 #include "NPC.h"
@@ -259,16 +260,10 @@ void jkxCeilingTurret::Event_SetNamedEnemy( const char *target ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	const char *playerName	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
-	idEntity   *destination = !idStr::Icmp( target, playerName ) ? gameLocal.GetLocalPlayer( ) : NULL;
-	for ( int i = 0; !destination && i < ENTITYNUM_MAX_NORMAL; ++i ) {
-		idEntity *candidate = gameLocal.entities[ i ];
-		if ( candidate && candidate->GetInstance( ) == GetInstance( ) &&
-			 !idStr::Icmp( target, candidate->spawnArgs.GetString( "source_targetname" ) ) ) {
-			destination = candidate;
-		}
+	if ( !SetTurretEnemy( jkx::FindScriptTargetSP( *this, target ) ) ) {
+		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
 	}
-	idThread::ReturnInt( SetTurretEnemy( destination ) );
+	idThread::ReturnInt( 1 );
 }
 
 bool jkxCeilingTurret::Friendly( const idEntity *entity ) const {

@@ -95,6 +95,17 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP &&
+		 ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) || !idStr::Icmp( field, "SET_TEMP_BSTATE" ) ||
+		   !idStr::Icmp( field, "SET_DEFAULT_BSTATE" ) ) ) {
+		if ( IsType( jkxNPC::Type ) ) {
+			static_cast<jkxNPC *>( this )->SetOrderJK3MP( field, value );
+		} else {
+			gameLocal.Warning( "%s: '%s' is not an NPC", field, GetName( ) );
+		}
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	const bool	renameTarget = !idStr::Icmp( field, "SET_TARGETNAME" );
 	const bool	useScript	 = !idStr::Icmp( field, "SET_USESCRIPT" );
 	const bool	delayed		 = !idStr::Icmp( field, "SET_DELAYEDSCRIPT" );
@@ -210,7 +221,7 @@ void idEntity::Event_ScriptFreeze( const char *target, float frozen ) {
 		if ( !receiver || receiver->GetInstance( ) != GetInstance( ) ) {
 			continue;
 		}
-		const char *name  = ScriptTargetName( *receiver );
+		const char *name  = jkx::ScriptTargetName( *receiver );
 		const bool alias = match.slot < 0 && !idStr::Icmp( ActorScriptAlias( *receiver ), target );
 		if ( match.Visit( i, !idStr::Icmp( name, target ), alias ) ) {
 			break;

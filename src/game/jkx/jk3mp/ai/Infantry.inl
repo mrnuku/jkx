@@ -126,7 +126,8 @@ static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternat
 
 bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-	if ( !jkx::InfantryWeaponJK3MP( weapon ) || jkx::ArenaNPCSide( *this ) != jkx::npcTeamMP_t::Enemy ||
+	const bool			allied = jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
+	if ( !jkx::InfantryWeaponJK3MP( weapon ) || ( !allied && jkx::ArenaNPCSide( *this ) != jkx::npcTeamMP_t::Enemy ) ||
 		 ForcedMarch( ) || aifl.scripted || WaitingForOrder( ) ) {
 		return false;
 	}
@@ -145,6 +146,22 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	idEntity *target = GetEnemy( );
 	if ( target && painTime > now ) {
 		return true;
+	}
+	// NPC_BSDefault sends allied infantry into ST_Attack only after contact.
+	if ( allied && !target ) {
+		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && CheckClassicEnemyJK3MP( ) ) {
+			target = GetEnemy( );
+		} else {
+			return false;
+		}
+	}
+	if ( allied && target && !ValidEnemyJK3MP( *target, false ) ) {
+		if ( !CheckEnemyJK3MP( false ) ) {
+			ClearEnemy( target->health <= 0 );
+			AlliedPatrolJK3MP( );
+			return true;
+		}
+		target = GetEnemy( );
 	}
 	if ( target && !ValidEnemyJK3MP( *target, false ) ) {
 		ClearEnemy( target->health <= 0 );
@@ -317,7 +334,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		TurnToward( aim );
 	}
 	idEntity *opponent = target->IsType( idAI::Type ) ? static_cast<idAI *>( target )->GetEnemy( ) : NULL;
-	if ( spawnArgs.GetBool( "dontFire" ) ||
+	if ( spawnArgs.GetBool( "dontFire" ) || jkx::ProtectedTargetJK3MP( *this, *target ) ||
 		 ( opponent && jkxWeaponFire::Equipped( *target ) == jkx::weapon_t::WP_SABER &&
 		   jkxWeaponFire::Equipped( *opponent ) == jkx::weapon_t::WP_SABER ) ||
 		 now < spawnArgs.GetInt( "weaponUntil" ) || now < spawnArgs.GetInt( "shotTime" ) ||
@@ -332,6 +349,14 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	} else {
 		CheckAttackScript( );
 	}
+	ShootInfantryJK3MP( weapon, alternate, guided, eyes, muzzle, aim );
+	return true;
+}
+
+void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guided, const idVec3 &eyes,
+								 const idVec3 &muzzle, const idVec3 &aim ) {
+	const int now	= gameLocal.time;
+	const int skill = g_npcspskill.GetInteger( );
 	if ( weapon == jkx::weapon_t::WP_MELEE ) {
 		// The shipped arena sends unarmed Reborn to ST_Default. Even the
 		// named Force cultists use ordinary PM_Weapon punches on attack.
@@ -343,12 +368,12 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 			spawnArgs.SetInt( "weaponUntil", now + 400 );
 			jkxWeaponMelee::PunchJK3MP( *this, eyes, viewAxis, punch );
 		}
-		return true;
+		return;
 	}
 	const idDict *definition = jkxWeaponFire::Definition( weapon );
 	idVec3		  direction	 = aim - muzzle;
 	if ( !definition || direction.Normalize( ) == 0 ) {
-		return true;
+		return;
 	}
 	const jkx::weaponFireProfile_t profile = jkxWeaponFire::Profile( *this, weapon, alternate );
 	bool						   fired   = false;
@@ -374,5 +399,4 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		}
 		weaponPresentation.Fired( *this, *definition, alternate, muzzle, direction.ToMat3( ) );
 	}
-	return true;
 }
