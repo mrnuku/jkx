@@ -71,7 +71,13 @@ class ReleaseMapTests(unittest.TestCase):
         import jkx_catalog
 
         phase, = (p for p in package.recipe()["phases"] if p["name"] == "jk2-arena-text")
-        self.assertEqual(len(set(phase["outputs"])), 55)
+        outputs = phase["outputs"]
+        self.assertEqual(len(outputs), len(set(outputs)))
+        self.assertCountEqual(outputs, jkx_catalog.arena_text_outputs("jk2"))
+        self.assertIn("textures/jk2/hud/levelshots/ffa_raven.jpg", outputs)
+        for color in ("red", "orange", "yellow", "green", "blue", "purple"):
+            for layer in ("base.tga", "glow.jpg", "glow2.jpg"):
+                self.assertIn(f"textures/jk2/hud/player/saber_{color}_{layer}", outputs)
         for name, recipe in jkx_catalog.recipes().items():
             title = name.split("/")[0]
             with self.subTest(map=name):
