@@ -6128,3 +6128,18 @@ On Release game module `bcacd0014`, the mixed Pit use fixture observed one voice
 On Yavin1b, both Mine Monster titles showed no pain state on nine damage and entered pain on ten. Their prey fell from 500 to 480 and 470 respectively. A standard Rancor displaced its rival with ATTACK2 without recorded damage. Five mutant trials observed repeated breath deadlines and dealt 22, 36, 26, 37 and 13 damage. These checks cover measured combat events, leaving visible effect fidelity and captive restoration separate.
 
 The specialist fire fixture exercises the actual skill cap. At effective skill two, a legal staff hit can roll below the knockdown threshold. The check allows eight attempts, rejects missed knockdowns on qualifying hits and checks recovery on both actors. A 21-point contact produced a matched NPC fall and rise 1,552 ms apart. Player fall and get-up cleared, three penetration targets lost 225 each, the fourth stayed intact and gas pulsed 27 times through 3,024 ms.
+
+## X8 actor dependency review
+
+The X8 scan found 70 endpoint changes in 60 mappings where dependency names and kinds match in order and the enclosing fingerprints, structures and guards remain intact. This review follows the actual callees. It retains the existing variant decisions and historical evidence, with no additional gameplay or runtime credit.
+
+| Dependency | Review and downstream check |
+|---|---|
+| ActorSideSP and ControlledEnemySP | The shared declarations in NPC.h replace file-local identities. CheckEnemySP, pain, use, hostility, civilian selection and named enemy lookup still use the campaign owner. ActorSideSP selects charmed team before profile fallback. ControlledEnemySP keeps validation distinct from pain attribution. Check possessed targets and charm expiry in both campaigns. |
+| GetAttachedMuzzle | 1dfd70673 added lastShot, default false. The attachment path rejects MP. Only the Academy offhand pistol changes which joint supplies the next or last shot. The caller's broader advance policy does not confer that behavior on arenas. Check alternating hands and primary-only profiles. |
+| Hide and Pain | 43dff63c1 and 8a728469f free shield and bubble render handles before native hiding. Removal, Boba concealment and Destroyer cleanup retain their own triggers. e30eaa4ca sends only living authoritative seekers through SeekerPain in campaigns and Academy MP. Ordinary trooper pain still reaches idAI. Check shield teardown and electrical pain independently. |
+| ReleaseVictimJK3 | bcacd0014 keeps dropping enabled by default for death cleanup. The captured actor loses the binding, clipping override and stored pose before release. This edge in Killed does not extend creature behavior to Outcast. Check holder death with and without a victim. |
+| ArenaHiltDefinition and SaberActiveJK3MP | a0d02150e put the hilt declaration ahead of the Academy NPC callers and added the optional forceOn input. Ordinary ignition still defaults to false for that override. Check the living, server, Academy MP and equipped-saber gates before interpreting pursuit, evasion, erosion, missile and attack requests. Equipment lookup remains by actual slot. |
+| RecordParryJK3MP | 11b949d44 distinguishes predicted guard selection from confirmed counters. CheckBodyParry still records a counter by default for Academy arena NPCs. A later missile guard must not replace the winning counter. |
+
+No new JK2MP NPC path follows from these changes. The separate jedi.attack.mp.j5 mapping also references ThrownContactMP and requires its own contact review before acceptance. The grouped checks above do not establish the outstanding branch-specific checks.

@@ -354,22 +354,22 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 101 | 117 | 108 | 1 | 39 | 4 | 17 | 65 | 91 | 8 | 0 | 4 |
+| Player | 101 | 117 | 108 | 1 | 41 | 4 | 17 | 65 | 91 | 8 | 0 | 2 |
 | Combat | 26 | 43 | 38 | 0 | 0 | 0 | 0 | 12 | 12 | 7 | 0 | 9 |
-| World | 452 | 473 | 239 | 0 | 73 | 50 | 27 | 159 | 256 | 206 | 4 | 12 |
-| Presentation | 573 | 229 | 488 | 16 | 76 | 48 | 33 | 175 | 155 | 109 | 3 | 108 |
-| Systems | 75 | 93 | 52 | 0 | 4 | 3 | 2 | 9 | 22 | 7 | 2 | 4 |
-| Npc | 12 | 373 | 7 | 0 | 69 | 107 | 0 | 367 | 418 | 365 | 1 | 46 |
-| Jedi | 0 | 122 | 5 | 0 | 11 | 6 | 0 | 88 | 90 | 66 | 0 | 34 |
+| World | 452 | 474 | 239 | 0 | 73 | 50 | 27 | 159 | 256 | 206 | 4 | 11 |
+| Presentation | 573 | 229 | 488 | 16 | 76 | 48 | 33 | 175 | 157 | 109 | 3 | 106 |
+| Systems | 75 | 93 | 52 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 2 |
+| Npc | 12 | 387 | 7 | 0 | 71 | 107 | 0 | 380 | 421 | 375 | 1 | 4 |
+| Jedi | 0 | 122 | 5 | 0 | 11 | 6 | 0 | 89 | 115 | 66 | 0 | 8 |
 | Saber | 181 | 86 | 139 | 0 | 137 | 10 | 15 | 106 | 94 | 6 | 0 | 48 |
-| Weapon | 302 | 247 | 253 | 0 | 9 | 4 | 4 | 45 | 86 | 4 | 0 | 13 |
+| Weapon | 302 | 248 | 253 | 0 | 9 | 4 | 4 | 45 | 86 | 4 | 0 | 12 |
 | Force | 29 | 133 | 151 | 1 | 1 | 0 | 4 | 78 | 41 | 5 | 0 | 13 |
-| Mission | 16 | 406 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 366 | 0 | 21 |
+| Mission | 16 | 409 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 366 | 0 | 18 |
 | Network | 0 | 14 | 127 | 0 | 0 | 0 | 0 | 0 | 55 | 0 | 0 | 5 |
 | Modes | 0 | 7 | 231 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 3 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 38 | 0 | 0 | 137 | 0 | 0 | 42 | 113 | 0 | 0 | 4 |
-| Total | 1767 | 2381 | 2050 | 18 | 556 | 236 | 143 | 1240 | 1726 | 1149 | 13 | 324 |
+| Total | 1767 | 2400 | 2050 | 18 | 560 | 236 | 143 | 1254 | 1758 | 1159 | 13 | 245 |
 
 ### Sharing by variant
 
@@ -377,10 +377,10 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,510 | 5,218 | 56 | 236 |
+| JK2SP | 5,539 | 5,246 | 57 | 236 |
 | JK2MP | 4,033 | 3,858 | 32 | 143 |
-| JK3SP | 7,055 | 5,218 | 597 | 1,240 |
-| JK3MP | 7,234 | 3,858 | 1,650 | 1,726 |
+| JK3SP | 7,101 | 5,246 | 601 | 1,254 |
+| JK3MP | 7,280 | 3,858 | 1,664 | 1,758 |
 
 ### Candidate overlap
 
@@ -388,22 +388,22 @@ The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lis
 
 Of 700 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 471 share every mapped decision, 127 mix common and narrower decisions, and 102 have no confirmed four-way decision.
 
-Of 1,692 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,307, some decisions in 130 and no confirmed decision in 255. These figures include decisions also used in multiplayer.
+Of 1,701 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,314, some decisions in 132 and no confirmed decision in 255. These figures include decisions also used in multiplayer.
 
 Of 1,552 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,200, some decisions in 81 and no confirmed decision in 271. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 708 | 8 |
-| SP | 1702 | 10 |
+| Common | 709 | 9 |
+| SP | 1710 | 9 |
 | MP | 1561 | 9 |
 | JK2 | 1 | 0 |
-| JK3 | 166 | 3 |
+| JK3 | 166 | 2 |
 | JK2SP | 100 | 1 |
 | JK2MP | 26 | 0 |
-| JK3SP | 554 | 3 |
-| JK3MP | 863 | 4 |
-| Other | 462 | 4 |
+| JK3SP | 557 | 2 |
+| JK3MP | 877 | 3 |
+| Other | 467 | 4 |
 
 
 ## Semantic blocks
@@ -412,9 +412,9 @@ Of 1,552 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 10,658 indexed symbols · 122,144 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-6082 unchanged | 5266 relocated | 254 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+6223 unchanged | 5195 relocated | 184 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
-5406 invalidated review axes across 1145 responsibilities. Prior evidence stays in the register.
+5398 invalidated review axes across 1144 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
@@ -436,7 +436,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 16 | 13 | 27 | 0 |
 | jk3sp | 3 | 4 | 32 | 0 |
 
-291,484 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
+213,520 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
 
 - jk3mp network.academy-owner · pending behavior, callTree via network.academy-owner.mp.foundations · runtime requalification required
 - jk2sp vehicle.legacy · pending behavior, callTree via vehicle.legacy.sp.1 · runtime requalification required
@@ -449,13 +449,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3sp mission.model-frames · pending behavior, callTree via mission.model-frames.sp.m8 · runtime requalification required
 - jk2mp network.command-replay · pending behavior, callTree via network.command-replay.mp.foundations.jk2mp · runtime requalification required
 - jk3mp network.command-replay · pending behavior, callTree via network.command-replay.mp.foundations.jk3mp · runtime requalification required
-- jk2sp npc.advance · pending behavior, callTree via npc.advance.sp.1 · runtime requalification required
-- jk3sp npc.advance · pending behavior, callTree via npc.advance.sp.1 · runtime requalification required
-- jk3mp npc.advance · pending behavior, callTree via npc.advance.mp.x84 · runtime requalification required
-- jk3mp jedi.hunt · pending behavior, callTree via jedi.hunt.mp.j2 · runtime requalification required
-- jk3mp jedi.timers · pending behavior, callTree via jedi.timers.mp.j1t · runtime requalification required
-- jk3mp jedi.distance · pending behavior, callTree via jedi.distance.mp.j2 · runtime requalification required
-- jk3mp jedi.evade · pending behavior, callTree via jedi.evade.mp.j4 · runtime requalification required
 - jk3mp jedi.attack · pending behavior, callTree via jedi.attack.mp.j5 · runtime requalification required
 - jk3mp weapon.academy-mp-punch · pending behavior, callTree via weapon.academy-mp-punch.mp.1 · runtime requalification required
 - jk2mp weapon.bryar · pending behavior, callTree via weapon.bryar.mp.1 · runtime requalification required
@@ -488,11 +481,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk2mp force.team-energy · pending behavior, callTree via force.team-energy.mp.1 · runtime requalification required
 - jk3mp force.team-energy · pending behavior, callTree via force.team-energy.mp.1 · runtime requalification required
 - jk3sp force.seeing · pending behavior, callTree via force.seeing.sp.1 · runtime requalification required
-- jk2sp npc.remove-order · pending behavior, callTree via npc.remove-order.sp.1 · runtime requalification required
-- jk3sp npc.remove-order · pending behavior, callTree via npc.remove-order.sp.1 · runtime requalification required
-- jk3mp npc.remove-order · pending behavior, callTree via npc.remove-order.mp.n9 · runtime requalification required
-- jk2sp npc.pain · pending behavior, callTree via npc.pain.sp.n8 · runtime requalification required
-- jk3sp npc.pain · pending behavior, callTree via npc.pain.sp.n8 · runtime requalification required
 - jk2sp presentation.picture · pending behavior, callTree via presentation.picture.sp.2 · runtime requalification required
 - jk3sp presentation.picture · pending behavior, callTree via presentation.picture.sp.2 · runtime requalification required
 - jk2mp presentation.picture · pending behavior, callTree via presentation.picture.mp.2 · runtime requalification required
@@ -501,22 +489,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3sp presentation.picture · pending behavior, callTree via presentation.picture.sp.h14 · runtime requalification required
 - jk2mp presentation.picture · pending behavior, callTree via presentation.picture.mp.h14 · runtime requalification required
 - jk3mp presentation.picture · pending behavior, callTree via presentation.picture.mp.h14 · runtime requalification required
-- jk3mp jedi.aggression · pending behavior, callTree via jedi.aggression.mp.j1 · runtime requalification required
-- jk3mp jedi.erosion · pending behavior, callTree via jedi.erosion.mp.j1 · runtime requalification required
-- jk3mp jedi.clear-path · pending behavior, callTree via jedi.clear-path.mp.j2 · runtime requalification required
-- jk3mp jedi.style · pending behavior, callTree via jedi.style.mp.j5 · runtime requalification required
-- jk3mp jedi.prediction · pending behavior, callTree via jedi.prediction.mp.j2 · runtime requalification required
-- jk3mp jedi.busy · pending behavior, callTree via jedi.busy.mp.j4 · runtime requalification required
-- jk3mp jedi.block-choice · pending behavior, callTree via jedi.block-choice.mp.j4 · runtime requalification required
-- jk3mp jedi.idle · pending behavior, callTree via jedi.idle.mp.j5 · runtime requalification required
-- jk3mp jedi.hilt-pursuit · pending behavior, callTree via jedi.hilt-pursuit.mp.j9 · runtime requalification required
-- jk3mp jedi.patrol · pending behavior, callTree via jedi.patrol.mp.j2 · runtime requalification required
-- jk3mp jedi.combat-order · pending behavior, callTree via jedi.combat-order.mp.j5 · runtime requalification required
 - jk3mp saber.deflect · pending behavior, callTree via saber.deflect.mp.1 · runtime requalification required
-- jk2sp saber.parry · pending behavior, callTree via saber.parry.sp.1 · runtime requalification required
-- jk3sp saber.parry · pending behavior, callTree via saber.parry.sp.1 · runtime requalification required
-- jk2mp saber.parry · pending behavior, callTree via saber.parry.mp.1 · runtime requalification required
-- jk3mp saber.parry · pending behavior, callTree via saber.parry.mp.1 · runtime requalification required
 - jk2mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
 - jk3mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
 - jk2sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.1 · runtime requalification required
@@ -532,8 +505,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3sp force.cast-glow · pending behavior, callTree via force.cast-glow.sp.1 · runtime requalification required
 - jk2mp force.cast-glow · pending behavior, callTree via force.cast-glow.mp.1 · runtime requalification required
 - jk3mp force.cast-glow · pending behavior, callTree via force.cast-glow.mp.1 · runtime requalification required
-- jk2sp npc.navigation-fire · pending behavior, callTree via npc.navigation-fire.sp.n5 · runtime requalification required
-- jk3sp npc.navigation-fire · pending behavior, callTree via npc.navigation-fire.sp.n5 · runtime requalification required
 - jk2mp network.snapshot · pending behavior, callTree via network.snapshot.mp.1 · runtime requalification required
 - jk3mp network.snapshot · pending behavior, callTree via network.snapshot.mp.1 · runtime requalification required
 - jk3mp network.snapshot · pending behavior, callTree via network.snapshot.mp.foundations · runtime requalification required
@@ -545,12 +516,10 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp combat.momentum · pending behavior, callTree via combat.momentum.mp.review1 · runtime requalification required
 - jk2sp jedi.deflect-cue · pending behavior, callTree via jedi.deflect-cue.sp.1 · runtime requalification required
 - jk3sp jedi.deflect-cue · pending behavior, callTree via jedi.deflect-cue.sp.1 · runtime requalification required
-- jk3mp npc.voice · pending behavior, callTree via npc.voice.mp.n9 · runtime requalification required
 - jk2sp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.sp.1 · runtime requalification required
 - jk3sp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.sp.1 · runtime requalification required
 - jk2mp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.mp.1 · runtime requalification required
 - jk3mp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.mp.1 · runtime requalification required
-- jk3mp presentation.npc-death-effects · pending behavior, callTree via presentation.npc-death-effects.mp.h11 · runtime requalification required
 - jk2mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
 - jk3mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
 - jk3sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.review2 · runtime requalification required
@@ -560,11 +529,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.h14 · runtime requalification required
 - jk2mp presentation.state-transition · pending behavior, callTree via presentation.state-transition.mp.h0 · runtime requalification required
 - jk3mp presentation.state-transition · pending behavior, callTree via presentation.state-transition.mp.h0 · runtime requalification required
-- jk2sp npc.enemy-assignment · pending behavior, callTree via npc.enemy-assignment.sp.n1 · runtime requalification required
-- jk3sp npc.enemy-assignment · pending behavior, callTree via npc.enemy-assignment.sp.n1 · runtime requalification required
-- jk3mp npc.enemy-assignment · pending behavior, callTree via npc.enemy-assignment.mp.n1 · runtime requalification required
-- jk3mp npc.mp-flight-stop · pending behavior, callTree via npc.mp-flight-stop.mp.n18b · runtime requalification required
-- jk2sp npc.officer-loss · pending behavior, callTree via npc.officer-loss.sp.n10 · runtime requalification required
 - jk2mp systems.server-cvar-change · pending behavior, callTree via systems.server-cvar-change.mp.g0 · runtime requalification required
 - jk3mp systems.server-cvar-change · pending behavior, callTree via systems.server-cvar-change.mp.g0 · runtime requalification required
 - jk2sp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.sp.foundations · runtime requalification required
@@ -590,16 +554,9 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp combat.siege-heavy-melee · pending behavior, callTree via combat.siege-heavy-melee.mp.1 · runtime requalification required
 - jk2mp world.item-launch · pending behavior, callTree via world.item-launch.mp.review2 · runtime requalification required
 - jk3mp world.item-launch · pending behavior, callTree via world.item-launch.mp.review2 · runtime requalification required
-- jk2sp world.use-trace · pending behavior, callTree via world.use-trace.sp.review1 · runtime requalification required
-- jk3sp world.use-trace · pending behavior, callTree via world.use-trace.sp.review1 · runtime requalification required
 - jk3mp world.use-trace · pending behavior, callTree via world.use-trace.mp.2 · runtime requalification required
 - jk2mp world.weapon-toss · pending behavior, callTree via world.weapon-toss.mp.review1 · runtime requalification required
 - jk3mp world.weapon-toss · pending behavior, callTree via world.weapon-toss.mp.review1 · runtime requalification required
-- jk3sp npc.boba-flame · pending behavior, callTree via npc.boba-flame.sp.inline · runtime requalification required
-- jk3sp npc.boba-survival · pending behavior, callTree via npc.boba-survival.sp.inline · runtime requalification required
-- jk3sp npc.jet-jump · pending behavior, callTree via npc.jet-jump.sp.inline · runtime requalification required
-- jk3sp npc.jet-jump · pending behavior, callTree via npc.jet-jump.sp.n16sp · runtime requalification required
-- jk3sp npc.saboteur-cloak · pending behavior, callTree via npc.saboteur-cloak.sp.n10 · runtime requalification required
 - jk2mp force.team-power-scaling · pending behavior, callTree via force.team-power-scaling.mp.review1 · runtime requalification required
 - jk3mp force.team-power-scaling · pending behavior, callTree via force.team-power-scaling.mp.review1 · runtime requalification required
 - jk2sp saber.hilt-swat · pending behavior, callTree via saber.hilt-swat.sp.review1 · runtime requalification required
@@ -613,10 +570,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp mission.named-kill · pending behavior, callTree via mission.named-kill.mp.m6 · runtime requalification required
 - jk2sp presentation.shield-impact · pending behavior, callTree via presentation.shield-impact.sp.review1 · runtime requalification required
 - jk3sp presentation.shield-impact · pending behavior, callTree via presentation.shield-impact.sp.review1 · runtime requalification required
-- jk3sp jedi.destroyer · pending behavior, callTree via jedi.destroyer.sp.inline · runtime requalification required
-- jk3mp jedi.power-arbitration · pending behavior, callTree via jedi.power-arbitration.mp.j6 · runtime requalification required
-- jk3mp systems.timer-cleanup · pending behavior, callTree via systems.timer-cleanup.mp.foundations · runtime requalification required
-- jk3mp systems.timer-expiry · pending behavior, callTree via systems.timer-expiry.mp.foundations · runtime requalification required
 - jk2mp world.holocron · pending behavior, callTree via world.holocron.mp.x3 · runtime requalification required
 - jk3mp world.holocron · pending behavior, callTree via world.holocron.mp.x3 · runtime requalification required
 - jk2sp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.sp.worldscript · runtime requalification required
@@ -625,16 +578,10 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk2sp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.sp.m4 · runtime requalification required
 - jk3sp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.sp.m4 · runtime requalification required
 - jk3mp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.mp.m4 · runtime requalification required
-- jk2sp mission.allegiance · pending behavior, callTree via mission.allegiance.sp.m4 · runtime requalification required
-- jk3sp mission.allegiance · pending behavior, callTree via mission.allegiance.sp.m4 · runtime requalification required
 - jk2sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
 - jk3sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
-- jk2sp mission.enemy-orders · pending behavior, callTree via mission.enemy-orders.sp.m6 · runtime requalification required
-- jk3sp mission.enemy-orders · pending behavior, callTree via mission.enemy-orders.sp.m6 · runtime requalification required
 - jk2sp mission.model-playback · pending behavior, callTree via mission.model-playback.sp.w8clock1 · runtime requalification required
 - jk3sp mission.model-playback · pending behavior, callTree via mission.model-playback.sp.w8clock1 · runtime requalification required
-- jk2sp mission.movement-orders · pending behavior, callTree via mission.movement-orders.sp.m5 · runtime requalification required
-- jk3sp mission.movement-orders · pending behavior, callTree via mission.movement-orders.sp.m5 · runtime requalification required
 - jk2mp combat.reattach · pending behavior, callTree via combat.reattach.mp.1 · runtime requalification required
 - jk3mp combat.reattach · pending behavior, callTree via combat.reattach.mp.1 · runtime requalification required
 - jk2sp player.animation-timescale · pending behavior, callTree via player.animation-timescale.sp.owner1 · runtime requalification required
@@ -663,32 +610,8 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp weapon.mp-concussion · pending behavior, callTree via weapon.mp-concussion.mp.2 · runtime requalification required
 - jk2sp weapon.pickup-respawn · pending behavior, callTree via weapon.pickup-respawn.sp.owner1 · runtime requalification required
 - jk3sp weapon.pickup-respawn · pending behavior, callTree via weapon.pickup-respawn.sp.owner1 · runtime requalification required
-- jk2sp npc.anger-alert · pending behavior, callTree via npc.anger-alert.sp.n1 · runtime requalification required
-- jk3sp npc.anger-alert · pending behavior, callTree via npc.anger-alert.sp.n1 · runtime requalification required
-- jk3mp npc.anger-alert · pending behavior, callTree via npc.anger-alert.mp.n1 · runtime requalification required
 - jk2sp npc.animation-events · pending behavior, callTree, structure via npc.animation-events.sp.owner2 · runtime requalification required
-- jk3sp npc.boba-pain · pending behavior, callTree via npc.boba-pain.sp.n16sp · runtime requalification required
-- jk3sp npc.boba-weapon · pending behavior, callTree via npc.boba-weapon.sp.candidate · runtime requalification required
-- jk3sp npc.boba-weapon · pending behavior, callTree via npc.boba-weapon.sp.n16sp · runtime requalification required
 - jk3mp npc.boba-weapon · pending behavior, callTree via npc.boba-weapon.mp.n16b · runtime requalification required
-- jk3sp npc.civilian-default · pending behavior, callTree via npc.civilian-default.sp.n17b · runtime requalification required
-- jk2sp npc.enemy-search · pending behavior, callTree via npc.enemy-search.sp.n4 · runtime requalification required
-- jk3sp npc.enemy-search · pending behavior, callTree via npc.enemy-search.sp.n4 · runtime requalification required
-- jk3mp npc.navigation-jump · pending behavior, callTree via npc.navigation-jump.mp.n3return · runtime requalification required
-- jk3mp npc.server-saber-toggle · pending behavior, callTree via npc.server-saber-toggle.mp.n18b · runtime requalification required
-- jk2sp npc.trooper-pain · pending behavior, callTree via npc.trooper-pain.sp.owner1 · runtime requalification required
-- jk3sp npc.trooper-pain · pending behavior, callTree via npc.trooper-pain.sp.owner1 · runtime requalification required
-- jk3sp npc.turret-enemy · pending behavior, callTree via npc.turret-enemy.sp.n17b · runtime requalification required
-- jk3sp npc.tusken-reaction · pending behavior, callTree via npc.tusken-reaction.sp.n11b · runtime requalification required
-- jk2sp npc.use-response · pending behavior, callTree via npc.use-response.sp.owner1 · runtime requalification required
-- jk3sp npc.use-response · pending behavior, callTree via npc.use-response.sp.owner1 · runtime requalification required
-- jk2sp npc.use-response · pending behavior, callTree via npc.use-response.sp.n9 · runtime requalification required
-- jk3sp npc.use-response · pending behavior, callTree via npc.use-response.sp.n9 · runtime requalification required
-- jk3mp npc.use-response · pending behavior, callTree via npc.use-response.mp.n9 · runtime requalification required
-- jk2sp npc.visibility · pending behavior, callTree via npc.visibility.sp.owner1 · runtime requalification required
-- jk3sp npc.visibility · pending behavior, callTree via npc.visibility.sp.owner1 · runtime requalification required
-- jk2sp npc.visibility · pending behavior, callTree via npc.visibility.sp.n1 · runtime requalification required
-- jk3sp npc.visibility · pending behavior, callTree via npc.visibility.sp.n1 · runtime requalification required
 - jk2sp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.sp.h4 · runtime requalification required
 - jk3sp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.sp.h4 · runtime requalification required
 - jk2mp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.mp.h4 · runtime requalification required
@@ -774,7 +697,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp presentation.mover-model · pending behavior, callTree via presentation.mover-model.mp.h3 · runtime requalification required
 - jk2mp presentation.network-model-reset · pending behavior, callTree via presentation.network-model-reset.mp.h1 · runtime requalification required
 - jk3mp presentation.network-model-reset · pending behavior, callTree via presentation.network-model-reset.mp.h1 · runtime requalification required
-- jk3mp presentation.npc-client-lifetime · pending behavior, callTree via presentation.npc-client-lifetime.mp.h1 · runtime requalification required
 - jk2mp presentation.player-events · pending behavior, callTree via presentation.player-events.mp.h4 · runtime requalification required
 - jk3mp presentation.player-events · pending behavior, callTree via presentation.player-events.mp.h4 · runtime requalification required
 - jk2sp presentation.powerup-body · pending behavior, callTree via presentation.powerup-body.sp.owner1 · runtime requalification required
@@ -801,9 +723,9 @@ Schema 5 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 447 | 1071 | 1062 | 1076 | 395 |
+| JK2SP | 447 | 1069 | 1060 | 1074 | 395 |
 | JK2MP | 633 | 1002 | 998 | 1002 | 600 |
-| JK3SP | 272 | 1081 | 1074 | 1084 | 220 |
+| JK3SP | 272 | 1079 | 1072 | 1082 | 220 |
 | JK3MP | 258 | 1030 | 1028 | 1030 | 229 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
