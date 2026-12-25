@@ -295,9 +295,15 @@ public:
 		return i >= 0 && entries[ i ].length >= 0 && Load( entries[ i ].offset, entries[ i ].length, bytes );
 	}
 
-	bool Store( const char *path, const byte *data, int size ) {
+	bool Store( const char *path, const byte *data, int size, const char *owner = NULL ) {
 		const int i = Find( path, true );
-		return i >= 0 && Append( i, data, size );
+		if ( i < 0 || !Append( i, data, size ) ) {
+			return false;
+		}
+		if ( owner ) {
+			entries[ i ].scene = owner;
+		}
+		return true;
 	}
 
 	bool Read( const char *path, idFile *&file ) override {

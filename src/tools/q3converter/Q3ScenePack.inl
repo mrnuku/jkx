@@ -148,6 +148,25 @@ static bool StageScene( publication_t &transaction, productIndex_t &index, scene
 						 HandlerVersion( map.options ) );
 }
 
+// A variant consumes the exact parent map that will be published, including
+// its converted material names. Only the derived map belongs in its pack.
+static bool StageDerivedScene( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
+							   const mapEntry_t &derived ) {
+	idList<byte> source;
+	idStr		 variant;
+	if ( idStr::Cmp( derived.options, "standalone_pit2" ) ||
+		 !store.Fetch( idStr( "maps/" ) + derived.source + ".map", source ) ||
+		 !BuildPitVariant( reinterpret_cast<const char *>( source.Ptr( ) ), source.Num( ), variant ) ) {
+		common->Warning( "jkxQ3Convert: failed to derive %s from %s", derived.id, derived.source );
+		return false;
+	}
+	idStrList outputs;
+	outputs.Append( idStr( "maps/" ) + derived.id + ".map" );
+	return store.Store( outputs[ 0 ], reinterpret_cast<const byte *>( variant.c_str( ) ), variant.Length( ),
+						derived.id ) &&
+		   StageScene( transaction, index, store, derived, outputs );
+}
+
 #ifdef JKX_SETUP
 static bool PublishCampaign( publication_t &transaction, const char *title, const char *base ) {
 	productIndex_t		 index;
@@ -179,7 +198,11 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
 			continue;
 		}
-		if ( !store.Paths( paths, map.id ) || !StageScene( transaction, index, store, map, paths ) ) {
+		if ( map.derived ) {
+			if ( !StageDerivedScene( transaction, index, store, map ) ) {
+				return false;
+			}
+		} else if ( !store.Paths( paths, map.id ) || !StageScene( transaction, index, store, map, paths ) ) {
 			return false;
 		}
 		settings += SceneSettings( map ) + "\n";
@@ -209,18 +232,7 @@ static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map
 		if ( !derived.derived || idStr::Cmp( derived.source, map.id ) || !FindMap( derived.id, "sp", false ) ) {
 			continue;
 		}
-		idList<byte> source;
-		idStr		 variant;
-		if ( idStr::Cmp( derived.options, "standalone_pit2" ) ||
-			 !store.Fetch( idStr( "maps/" ) + map.id + ".map", source ) ||
-			 !BuildPitVariant( reinterpret_cast<const char *>( source.Ptr( ) ), source.Num( ), variant ) ) {
-			common->Warning( "jkxQ3Convert: failed to derive %s from %s", derived.id, map.id );
-			return false;
-		}
-		idStrList outputs;
-		outputs.Append( idStr( "maps/" ) + derived.id + ".map" );
-		if ( !store.Store( outputs[ 0 ], reinterpret_cast<const byte *>( variant.c_str( ) ), variant.Length( ) ) ||
-			 !StageScene( transaction, index, store, derived, outputs ) ) {
+		if ( !StageDerivedScene( transaction, index, store, derived ) ) {
 			return false;
 		}
 	}
