@@ -98,6 +98,18 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         details[name] = dict(bytes=files[name].stat().st_size, members=count)
     if install:
         check_install_paths(owners, titles)
+        if "jk3" in titles:
+            for i in range(1, 5):
+                leaf = f"punch{i}.wav"
+                path = "sound/jk3/weapons/melee/" + leaf
+                if (not owners.get(path, "").startswith("assets_jk32")
+                        or "sound/jk3/melee/" + leaf in owners
+                        or "sound/jk3/anim_weapons_melee_" + leaf in owners):
+                    raise ValueError(f"Expected a single retail media owner for {path}")
+                for key in ("def/jk3_jaden.def", "sound/jk3_anim.sndshd", "sound/jk3_melee.sndshd"):
+                    with ZipFile(files[owners[key]]) as archive:
+                        if path.encode("ascii") not in archive.read(key):
+                            raise ValueError(f"{key} does not use {path}")
     return dict(sha256=digests, packs=details)
 
 

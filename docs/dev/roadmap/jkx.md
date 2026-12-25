@@ -261,8 +261,9 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
-release preparation. Q0 through Q6 cover inventory, planning, conversion
-compatibility, the native package writer and retail setup. First use,
+release preparation. Q0 through Q5 cover inventory, planning, conversion
+compatibility and the native package writer. Q6 setup works but still
+needs the [asset ownership audit](#q6-asset-ownership). First use,
 startup verification and release qualification remain in Q7–Q9.
 
 | Stage | Deliverable | Acceptance check |
@@ -273,7 +274,7 @@ startup verification and release qualification remain in Q7–Q9.
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
-| Q6 ✓ | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. |
+| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. Finish [asset ownership](#q6-asset-ownership). |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
@@ -901,6 +902,24 @@ The five merged voice, caption and vegetation files passed the
 two-scene binding checks. These are export comparisons. Q7 still
 needs to prove engine resolution, compilation and lighting at first use.
 
+#### Q6 asset ownership
+
+`BuildMedia` selects copies, PCM and decoded MP3s from winning archive
+members independently of the map list. `PublishCampaign` still runs
+scene exports before comparing their outputs with those media packs.
+Removing identical bytes at publication does not prove independent
+discovery. Trace remaining reusable material, model, sound and effect
+outputs to the PK3 job that owns them. Compare title inventories with
+and without scene selection. Keep geometry, placement and genuinely
+map-dependent derivatives with the scene.
+
+Fix incorrect references at the native consumer. Preserve the retail
+relative path under the title namespace and change only the extension
+required by the decoder. Never add a catalog command to manufacture
+an alias. Keep actual shader, animation and effect policy in native code.
+The Outcast disintegration importer now selects Outcast archive precedence
+even though both titles use the same effect parser.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held
@@ -1002,11 +1021,12 @@ volume and Post scene change independently of the Academy packs.
 The Release build and native RBSP fixtures passed. Recheck the regenerated
 packs in gameplay before closing the finding.
 
-Both installed Yavin maps requested four missing punch sounds. Include
-the native Academy melee export in each recipe and require its four
-samples, sound shader, effect, material and texture before publication.
-The packaging fixture checks both recipes. Verify sound resolution again
-with the regenerated Academy volume.
+The initial recipe fix for four missing punch sounds exposed duplicate
+samples. Jaden, the animation bank and the impact shader now reference
+the same `sound/jk3/weapons/melee/punchN.wav` media members. Native
+conversion owns the impact effect and its bindings. The retail pack test
+checks all three consumers and rejects the two obsolete sample paths.
+Verify sound resolution again with the regenerated Academy volume.
 
 #### Q7 packed and loose compilation
 

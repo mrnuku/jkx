@@ -1781,10 +1781,10 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			   "{\n"
 			   "\"inherit\" \"player_humanoid\"\n"
 			   "\"snd_saber_slam\" \"sound/jk3/melee/saber_slam.wav\"\n"
-			   "\"snd_kick1\" \"sound/jk3/melee/punch1.wav\"\n"
-			   "\"snd_kick2\" \"sound/jk3/melee/punch2.wav\"\n"
-			   "\"snd_kick3\" \"sound/jk3/melee/punch3.wav\"\n"
-			   "\"snd_kick4\" \"sound/jk3/melee/punch4.wav\"\n"
+			   "\"snd_kick1\" \"sound/jk3/weapons/melee/punch1.wav\"\n"
+			   "\"snd_kick2\" \"sound/jk3/weapons/melee/punch2.wav\"\n"
+			   "\"snd_kick3\" \"sound/jk3/weapons/melee/punch3.wav\"\n"
+			   "\"snd_kick4\" \"sound/jk3/weapons/melee/punch4.wav\"\n"
 			   "\"custom_character\" \"1\"\n"
 			   "\"weapon_joint\" \"rhang_tag_bone\"\n"
 			   "\"weapon_angles\" \"0 -90 0\"\n"
@@ -2468,6 +2468,12 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 				common->Warning( "jkxQ3Convert: missing %s sample %d for %s", cue.sample.c_str( ), n,
 								 cue.clip.c_str( ) );
 				return false;
+			}
+			// The impact bank and the player use the same four retail samples.
+			if ( source.Find( "sound/weapons/melee/punch" ) == 0 ) {
+				source.SetFileExtension( "wav" );
+				shaders += "sound/jk3/" + source.Mid( 6, source.Length( ) - 6 ) + "\n";
+				continue;
 			}
 			idStr stem;
 			if ( source.Find( "sound/player/footsteps/stone_step" ) == 0 ) {

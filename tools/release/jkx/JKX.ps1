@@ -102,7 +102,7 @@ function Invoke-Phase($name, [string[]]$lines) {
 }
 function Publish-CampaignBatch($name, $outputs) {
     if ($name -eq 'disintegration') {
-        $completion = 'jkxQ3Convert: Academy campaign export complete disintegration'
+        $completion = 'jkxQ3Convert: Outcast campaign export complete disintegration'
         $allowed = '^(?:materials/jk2/disintegration\.mtr|effects/jk2/disruptor_death_smoke\.fx|textures/jk2/disruptor/(?:(?:alpha_smoke2|black_smoke2|burn)\.tga|whiteflare\.jpg))$'
     } elseif ($name -eq 'jk2-hud-holdables') {
         $completion = 'jkxQ3Convert: Outcast holdable export complete'

@@ -36,9 +36,7 @@ def recipe():
     phase("jk2-movement", [convert("--title", "jk2", "movement-media", retail)],
           ["materials/jk2_movement.mtr", "sound/jk2_movement.sndshd",
            "textures/jk2/movement/shadow.tga", "textures/jk2/movement/splash.jpg"])
-    # The shared death_smoke importer is registered under campaign-assets.
-    # It reads only Outcast's own archive root here.
-    phase("disintegration", [convert("--title", "jk3", "campaign-assets", retail, "disintegration")],
+    phase("disintegration", [convert("--title", "jk2", "campaign-assets", retail, "disintegration")],
           ["materials/jk2/disintegration.mtr", "effects/jk2/disruptor_death_smoke.fx"])
     phase("jk2-arena-text", [convert("--title", "jk2", "arena-text", retail)],
           campaign.arena_text_outputs("jk2"))

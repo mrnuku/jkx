@@ -314,7 +314,8 @@ static bool ExportMeleeImpacts( flybyMedia_t &media, bool punch ) {
 	media.sounds += shader + "\n{\n";
 	for ( int i = 0; i < samples.Num( ); ++i ) {
 		assetReference_t source;
-		const idStr		 path = shader + va( "%d.wav", i + 1 );
+		const idStr		 path = punch ? outputNamespace.Assets( "sound" ) + va( "weapons/melee/punch%d.wav", i + 1 )
+									  : shader + va( "%d.wav", i + 1 );
 		if ( !ResolveIcarusSound( media.assets, samples[ i ], source ) ||
 			 !ExportResolvedSound( media.assets, source, path, 1024u * 1024u, &media.output, &media.work ) ) {
 			return false;
@@ -324,6 +325,20 @@ static bool ExportMeleeImpacts( flybyMedia_t &media, bool punch ) {
 	}
 	media.sounds += "}\n";
 	return media.Publish( punch );
+}
+
+static bool ExportPunchImpacts( assetSet_t &assets ) {
+	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
+	uint64_t	  output = 8u * 1024u * 1024u;
+	idList<idStr> owned;
+	flybyMedia_t  media = { assets, work, output, owned, idStr( outputNamespace.assets ) + "/melee", "", "", "" };
+	if ( !ExportMeleeImpacts( media, true ) ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		return false;
+	}
+	return true;
 }
 
 static bool ExportObjectImpacts( const char *scene, assetSet_t &assets, uint64_t &work, uint64_t &output,

@@ -40,27 +40,25 @@ static bool DispatchPresentationCommand( const idCmdArgs &args ) {
 		}
 		return true;
 	}
-	if ( outputNamespace.academy && args.Argc( ) >= 4 && !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
+	// Both games ship death_smoke. Use the selected title's patch order even
+	// though the shared importer lives with the Academy campaign assets.
+	const bool disintegration = args.Argc( ) == 4 && !idStr::Cmp( args.Argv( 3 ), "disintegration" );
+	if ( ( outputNamespace.academy || disintegration ) && args.Argc( ) >= 4 &&
+		 !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
+		const char *title = outputNamespace.academy ? "Academy" : "Outcast";
 		assetSet_t assets;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ||
 			 ( !idStr::Cmp( args.Argv( 3 ), "arsenal" ) &&
 			   ( !ExportAcademyWalkerRocket( args.Argv( 2 ), assets ) || !ExportRepeaterOrb( assets ) ) ) ) {
-			common->Warning( "jkxQ3Convert: Academy campaign export failed for %s", args.Argv( 3 ) );
+			common->Warning( "jkxQ3Convert: %s campaign export failed for %s", title, args.Argv( 3 ) );
 		} else {
-			common->Printf( "jkxQ3Convert: Academy campaign export complete %s\n", args.Argv( 3 ) );
+			common->Printf( "jkxQ3Convert: %s campaign export complete %s\n", title, args.Argv( 3 ) );
 		}
 		return true;
 	}
 	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-punch" ) ) {
 		assetSet_t	  assets;
-		uint64_t	  work	 = bspSettings_t( ).maximumReferences;
-		uint64_t	  output = 8u * 1024u * 1024u;
-		idList<idStr> owned;
-		flybyMedia_t  media = { assets, work, output, owned, idStr( outputNamespace.assets ) + "/melee", "", "", "" };
-		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportMeleeImpacts( media, true ) ) {
-			for ( int i = 0; i < owned.Num( ); ++i ) {
-				fileSystem->RemoveFileChecked( owned[ i ] );
-			}
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportPunchImpacts( assets ) ) {
 			common->Warning( "jkxQ3Convert: incomplete Academy punch impact" );
 		} else {
 			common->Printf( "jkxQ3Convert: exported Academy punch impact\n" );

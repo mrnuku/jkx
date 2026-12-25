@@ -52,7 +52,8 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 			}
 			context.recipeAcademy = context.output.academy;
 			context.recipe		  = &context;
-			const bool exported	  = jkxSetup::ExportRecipe( map.id, base, store );
+			const bool exported	  = ( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
+									jkxSetup::ExportRecipe( map.id, base, store );
 			context.recipe		  = NULL;
 			if ( !exported ) {
 				return false;
@@ -312,7 +313,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		idFileOverlayScope capture( store );
 		context.recipeAcademy = context.output.academy;
 		context.recipe		  = &context;
-		const bool exported	  = jkxSetup::ExportCampaign( title, base, store );
+		const bool exported	  = ( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
+								jkxSetup::ExportCampaign( title, base, store );
 		context.recipe		  = NULL;
 		if ( !exported ) {
 			return false;
@@ -347,7 +349,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = context.output.academy ? 1 : 2;
+	const int	campaignVersion = context.output.academy ? 2 : 3;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

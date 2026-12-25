@@ -378,9 +378,6 @@ def academy(stem):
     recipe.require("def/jk3_sabers.def", "sound/jk3_sabers.sndshd", "textures/jk3/swordtrail.jpg",
                    "textures/jk3/saberburnmark2.tga", "textures/jk3/saberglowmark.jpg")
     recipe.convert("--title", "jk3", "saber-bounce", RETAIL)
-    recipe.convert("--title", "jk3", "jk3-punch", RETAIL)
-    recipe.require("textures/jk3/melee/steam.jpg", "effects/jk3/melee.fx", "sound/jk3_melee.sndshd",
-                   "materials/jk3/melee.mtr", *(f"sound/jk3/melee/punch{i}.wav" for i in range(1, 5)))
     recipe.campaign("footsteps")
     recipe.emit("jobs", "jobs/voice.txt")
     academy_interface(recipe)

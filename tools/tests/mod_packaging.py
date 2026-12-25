@@ -117,6 +117,26 @@ class ReleaseMapTests(unittest.TestCase):
                 for path in phase["outputs"]:
                     self.assertIn(f'require "{path}"', recipe)
 
+    def test_disintegration_sources(self):
+        import jkx_catalog
+
+        recipes = {**jkx_catalog.recipes(), "jk2/kejim_post": jkx_catalog.standalone_post()}
+        for name, recipe in recipes.items():
+            with self.subTest(map=name):
+                title = name.partition("/")[0]
+                commands = [line.strip() for line in recipe.splitlines() if line.endswith('"disintegration"')]
+                self.assertEqual(commands, [
+                    f'command "jkxQ3Convert" "--title" "{title}" "campaign-assets" "@retail@" "disintegration"'
+                ])
+        for title, game in (("jk2", "Outcast"), ("jk3", "Academy")):
+            with self.subTest(title=title), patch.object(yavin, "native_campaign_batch") as batch:
+                yavin.campaign_assets("base", None, "disintegration", title=title)
+                batch.assert_called_once_with(
+                    None, game.lower() + "-disintegration",
+                    ["+jkxQ3Convert", "--title", title, "campaign-assets", "base", "disintegration", "+quit"],
+                    f"jkxQ3Convert: {game} campaign export complete disintegration",
+                )
+
     def test_presentation_dependencies(self):
         import jkx_catalog
 
@@ -125,14 +145,11 @@ class ReleaseMapTests(unittest.TestCase):
                 title = name.split("/")[0]
                 for image in ("shadow.tga", "splash.jpg"):
                     self.assertIn(f'require "textures/{title}/movement/{image}"', recipe)
-                self.assertEqual(recipe.count('"campaign-assets" "@retail@" "disintegration"'), 1)
                 self.assertIn('require "effects/jk2/disruptor_death_smoke.fx"', recipe)
                 self.assertIn('require "materials/jk2/disintegration.mtr"', recipe)
                 self.assertEqual(recipe.count('"campaign-assets" "@retail@" "concussion-beam"'),
                                  int(title == "jk3"))
-                self.assertEqual(recipe.count('"jk3-punch" "@retail@"'), int(title == "jk3"))
-                for i in range(1, 5):
-                    self.assertEqual(f'require "sound/jk3/melee/punch{i}.wav"' in recipe, title == "jk3")
+                self.assertNotIn('"jk3-punch"', recipe)
                 for path in ("materials/jk3/concussion_beam.mtr", "effects/jk3/concussion_beam.fx",
                              "effects/jk3/concussion_ring.fx"):
                     self.assertEqual(f'require "{path}"' in recipe, title == "jk3")
