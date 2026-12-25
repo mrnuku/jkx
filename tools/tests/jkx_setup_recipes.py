@@ -291,17 +291,32 @@ WIND = "models/vegetation.wind"
 SPRITES = "materials/jk3/surface_sprites.mtr"
 
 
+def check_sprite_images(material, owners, *, installed):
+    prefix = "textures/jk3/vegetation/"
+    loose = {path[:-4] for path in owners if path.startswith(prefix) and path.endswith(".tga")}
+    sprites = {prefix + "gfx/sprites/" + name for name in ("y_grass_tall", "ss_hangvine", "ss_hangvine2")}
+    if loose != (set() if installed else sprites):
+        raise ValueError("Unexpected local vegetation images")
+    sections = re.split(r"^(textures/\S+)$", material, flags=re.M)
+    if sorted(sections[1::2]) != sorted(sprites):
+        raise ValueError("Incomplete Yavin vegetation material union")
+    bindings = {}
+    for sprite, body in zip(sections[1::2], sections[2::2], strict=True):
+        images = re.findall(r"^ map (\S+)$", body, re.M)
+        member = sprite.removeprefix(prefix)
+        expected = {f"textures/{title}/{member}" for title in ("jk3", "jkx")} if installed else {sprite}
+        if len(images) != 1 or images[0] not in expected or images[0] + ".tga" not in owners:
+            raise ValueError(f"Missing sprite texture binding for {sprite}")
+        bindings[sprite + ".tga"] = images[0] + ".tga"
+    return bindings
+
+
 def check_unions(text, owners, *, installed=False):
     check_dialogue(text, owners, installed=installed)
     profiles = re.findall(r'^"([^"]+)" (?:treePart|tree|fern|grass)\b', text[WIND], re.M)
     if len(set(profiles)) != len(profiles) or not set(profiles) <= owners.keys():
         raise ValueError("Duplicate or unresolved wind model")
-    sprites = [path[:-4] for path in owners if path.startswith("textures/jk3/vegetation/") and path.endswith(".tga")]
-    if not sprites or sorted(sprites) != sorted(re.findall(r"^textures/\S+", text[SPRITES], re.M)):
-        raise ValueError("Vegetation materials do not cover the union of sprite images")
-    for sprite in sprites:
-        if text[SPRITES].splitlines().count(f" map {sprite}") != 1:
-            raise ValueError(f"Missing sprite texture binding for {sprite}")
+    check_sprite_images(text[SPRITES], owners, installed=installed)
 
     for stem in SCENES:
         if not any(path.startswith(f"models/jk3/compiled/surface_{stem}_") for path in profiles):
