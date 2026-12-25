@@ -20129,10 +20129,11 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			return;
 		}
 #ifdef JKX_SETUP
-		if ( !idStr::Cmp( args.Argv( first ), "pack-campaign" ) ) {
+		const bool install = !idStr::Cmp( args.Argv( first ), "pack-install" );
+		if ( install || !idStr::Cmp( args.Argv( first ), "pack-campaign" ) ) {
 			if ( args.Argc( ) != first + 2 || context.mods.Num( ) ||
-				 !ExportScenePack( title, NULL, args.Argv( first + 1 ), true ) ) {
-				common->Warning( "jkxQ3Convert: pack-campaign failed for %s", title );
+				 !ExportScenePack( title, NULL, args.Argv( first + 1 ), true, install ) ) {
+				common->Warning( "jkxQ3Convert: %s failed for %s", args.Argv( first ), title );
 			}
 			return;
 		}

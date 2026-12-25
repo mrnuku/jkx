@@ -9,7 +9,7 @@ static bool PublicationLeaf( const char *leaf ) {
 	}
 	const char *fixed[] = { "installation.cfg", "installation.sha256", "assets_jkx0.pk4", "assets_jk20.pk4",
 							"assets_jk21.pk4",	"assets_jk22.pk4",	   "assets_jk23.pk4", "assets_jk30.pk4",
-							"assets_jk31.pk4",	"assets_jk32.pk4",	   "assets_jk33.pk4" };
+							"assets_jk31.pk4",	"assets_jk32.pk4",	   "assets_jk33.pk4", "assets_jkx3.pk4" };
 	for ( const char *name : fixed ) {
 		if ( !idStr::Cmp( leaf, name ) ) {
 			return true;

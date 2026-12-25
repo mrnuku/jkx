@@ -168,7 +168,118 @@ static bool StageDerivedScene( publication_t &transaction, productIndex_t &index
 }
 
 #ifdef JKX_SETUP
-static bool PublishCampaign( publication_t &transaction, const char *title, const char *base ) {
+// A scene needs these files while generating declarations and scripts. Drop
+// them from the scene only once the media owner proves byte identity.
+static bool StageInstallMedia( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
+							   const char *title, assetSet_t &assets ) {
+	sourcePlan_t			plan( assets, title );
+	idList<productMember_t> members;
+	idStrList				keys;
+	mediaProgress_t			progress;
+	int						changed;
+	if ( !plan.BuildMedia( ) || !PlanMediaMembers( plan, members ) ||
+		 !Fingerprints( plan.Graph( ), plan.Order( ), keys ) ||
+		 !StageMedia( transaction, index, title, assets, plan.Graph( ), members, keys, progress, changed ) ) {
+		common->Warning( "jkxQ3Convert: could not stage %s media (%s)", title, plan.Error( ) );
+		return false;
+	}
+	int			  matched = 0;
+	archiveView_t archive;
+	idStr		  opened;
+	for ( int i = 0; i < members.Num( ); ++i ) {
+		const productMember_t &member = members[ i ];
+		if ( !store.HasOutput( member.path ) ) {
+			continue;
+		}
+		idList<byte> bytes;
+		if ( !store.Fetch( member.path, bytes ) ) {
+			return false;
+		}
+		char digest[ 65 ];
+		HashSourceBytes( bytes, digest );
+		idStr expected = member.digest;
+		if ( expected.IsEmpty( ) ) {
+			// A reused volume did not pass through this job's writer.
+			if ( opened != member.owner ) {
+				const idStr path = ProductOSPath( member.owner + ".pk4" );
+				idFileLocal file( fileSystem->OpenExplicitFileRead( path ) );
+				if ( !static_cast<idFile *>( file ) || !archive.Open( path, file->Length( ) ) ) {
+					return false;
+				}
+				opened = member.owner;
+			}
+			const int ordinal = archive.Find( member.path );
+			if ( ordinal < 0 || !archive.Read( ordinal, bytes, bytes.Num( ) ) ) {
+				return false;
+			}
+			char cached[ 65 ];
+			HashSourceBytes( bytes, cached );
+			expected = cached;
+		}
+		bool removed = false;
+		if ( expected != digest || !store.Remove( member.path, removed ) || !removed ) {
+			common->Warning( "jkxQ3Convert: conflicting campaign and media outputs for %s", member.path.c_str( ) );
+			return false;
+		}
+		++matched;
+	}
+	common->Printf( "jkxQ3Convert: verified %d %s campaign members supplied by media packs\n", matched, title );
+	return store.Good( );
+}
+
+// Both retail campaigns generate these same declarations and dependencies.
+// Fixed membership keeps installation order and removal independent.
+static bool StageCommonCampaign( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
+								 int consumer ) {
+	static const char *const paths[] = { "effects/jk2/disruptor_death_smoke.fx",
+										 "materials/jk2/disintegration.mtr",
+										 "sound/jkx/music/cinematic_1.wav",
+										 "sound/jkx/saber_bounce1.wav",
+										 "sound/jkx/saber_bounce2.wav",
+										 "sound/jkx/saber_bounce3.wav",
+										 "sound/saber_bounce.sndshd",
+										 "textures/jk2/disruptor/alpha_smoke2.tga",
+										 "textures/jk2/disruptor/black_smoke2.tga",
+										 "textures/jk2/disruptor/burn.tga",
+										 "textures/jk2/disruptor/whiteflare.jpg" };
+	const char				*leaf	 = "assets_jkx3.pk4";
+	const int				 prior	 = index.consumers.GetInt( leaf );
+	idStrList				 commonPaths;
+	for ( const char *path : paths ) {
+		commonPaths.Append( path );
+	}
+	if ( prior & ~consumer ) {
+		const idStr	  fileName = ProductOSPath( leaf );
+		idFileLocal	  file( fileSystem->OpenExplicitFileRead( fileName ) );
+		archiveView_t archive;
+		if ( !static_cast<idFile *>( file ) || !archive.Open( fileName, file->Length( ) ) ||
+			 archive.Count( ) != commonPaths.Num( ) ) {
+			return false;
+		}
+		for ( const char *path : paths ) {
+			idList<byte> bytes;
+			idList<byte> existing;
+			const int	 ordinal = archive.Find( path );
+			if ( ordinal < 0 || !store.Fetch( path, bytes ) || !archive.Read( ordinal, existing, bytes.Num( ) ) ||
+				 existing.Num( ) != bytes.Num( ) || memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
+				common->Warning( "jkxQ3Convert: different shared campaign input for %s", path );
+				return false;
+			}
+		}
+	} else if ( !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 1 ) ) {
+		return false;
+	}
+	index.consumers.SetInt( leaf, prior | consumer );
+	for ( const char *path : paths ) {
+		bool removed = false;
+		if ( !store.Remove( path, removed ) || !removed ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool PublishCampaign( publication_t &transaction, const char *title, const char *base, bool install ) {
 	productIndex_t		 index;
 	sceneStore_t		 store;
 	assetSet_t			 assets;
@@ -190,6 +301,10 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		if ( !exported ) {
 			return false;
 		}
+	}
+	if ( install && ( !StageInstallMedia( transaction, index, store, title, assets ) ||
+					  !StageCommonCampaign( transaction, index, store, context.output.academy ? 2 : 1 ) ) ) {
+		return false;
 	}
 	idStrList paths;
 	idStr	  settings;
@@ -239,7 +354,7 @@ static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map
 	return CommitProducts( transaction, index );
 }
 
-static bool ExportScenePack( const char *title, const char *id, const char *base, bool recipe ) {
+static bool ExportScenePack( const char *title, const char *id, const char *base, bool recipe, bool install = false ) {
 	const mapEntry_t *map = id ? FindMap( id, "sp", false ) : NULL;
 	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) ||
 		 ( id && ( !map || map->derived || idStr::Cmpn( map->id, title, 3 ) ) ) || !ValidateMapList( ) ) {
@@ -256,7 +371,7 @@ static bool ExportScenePack( const char *title, const char *id, const char *base
 			return false;
 		}
 #ifdef JKX_SETUP
-		if ( !id && PublishCampaign( transaction, title, base ) ) {
+		if ( !id && PublishCampaign( transaction, title, base, install ) ) {
 			return true;
 		}
 #endif
