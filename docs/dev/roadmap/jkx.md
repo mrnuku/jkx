@@ -771,6 +771,14 @@ See `.tmp/jkx/setup-recipes/20261225T164652.931728Z/campaign.json` and
 `.tmp/jkx/converter-pack/20261225T164841.353591Z/first.log` for the
 native duplicate rejection, writer and recovery fixtures.
 
+The distribution catalog now carries a separate `setup "jk2/kejim_post"`
+record. Its 159 prerequisite commands cover all 93 Pit prerequisites.
+Three more commands export standalone Post, its Sight grid and waypoint
+graph. The installer record has 234 requirements and cannot be selected
+by the on-demand map lookup. It contains neither dmap nor a transition
+to Kejim Base. The three existing lazy recipes stayed byte-identical.
+The map list and packaging suites passed 6 and 20 checks respectively.
+
 Q6 remains open for fitting standalone Post, combining title outputs
 with real media packs and measuring the integrated installer. The current
 campaign pack includes converted media and models. Check actual ownership

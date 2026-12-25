@@ -24,7 +24,10 @@ struct Recipe {
 };
 
 idList<Recipe> catalog;
-idStrList	   mounted;
+// This setup recipe can only supply the combined Outcast export. It has
+// no standalone compilation phase and must never be selectable by map name.
+Recipe	  outcastSetup;
+idStrList mounted;
 
 bool Regular( const idStr &name ) {
 	SDL_PathInfo info;
@@ -54,16 +57,23 @@ bool LoadCatalog( ) {
 	idLexer lexer( LEXFL_NOFATALERRORS | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOSTRINGCONCAT );
 	lexer.LoadMemory( data, data.Length( ), "jkx/catalog.cfg" );
 	idList<Recipe> parsed;
+	Recipe		   setup;
 	idToken		   t;
 	while ( lexer.ReadToken( &t ) ) {
-		Recipe r;
-		if ( t != "map" || !lexer.ReadToken( &t ) || ( t.Icmpn( "jk2/", 4 ) && t.Icmpn( "jk3/", 4 ) ) ||
+		Recipe	   r;
+		const bool installer = t == "setup";
+		if ( ( !installer && t != "map" ) || !lexer.ReadToken( &t ) ||
+			 ( t.Icmpn( "jk2/", 4 ) && t.Icmpn( "jk3/", 4 ) ) ||
 			 !idGameDirPolicy::IsPortableSegment( t.c_str( ) + 4 ) ) {
 			return false;
 		}
 		const q3converter::mapEntry_t *map = q3converter::FindMap( t, "sp", false );
-		if ( !map || map->derived || !idStr::Cmpn( map->options, "standalone_", 11 ) ) {
-			common->Warning( "JKX: no on-demand release recipe for %s", t.c_str( ) );
+		if ( !map || map->derived ||
+			 ( installer ? !setup.name.IsEmpty( ) || idStr::Cmp( map->id, "jk2/kejim_post" ) ||
+							   idStr::Cmp( map->options, "standalone_post" )
+						 : !idStr::Cmpn( map->options, "standalone_", 11 ) ) ) {
+			common->Warning( "JKX: invalid or duplicate %s recipe for %s", installer ? "setup" : "on-demand",
+							 t.c_str( ) );
 			return false;
 		}
 		for ( int i = 0; i < parsed.Num( ); ++i ) {
@@ -100,12 +110,17 @@ bool LoadCatalog( ) {
 		if ( t != "}" || !r.requirements.Num( ) || !r.commands.Num( ) ) {
 			return false;
 		}
-		parsed.Append( r );
+		if ( installer ) {
+			setup = r;
+		} else {
+			parsed.Append( r );
+		}
 	}
 	if ( lexer.HadError( ) ) {
 		return false;
 	}
 	catalog = parsed;
+	outcastSetup = setup;
 	return catalog.Num( ) > 0;
 }
 
@@ -680,6 +695,116 @@ bool CheckRecipeOutputs( const Recipe &recipe, q3converter::campaignOutput_t &ou
 	return true;
 }
 
+bool RunExportRows( const Recipe &recipe, int begin, int end, int restart, const char *base,
+					q3converter::campaignOutput_t &output, bool unionAssets = false ) {
+	Recipe part;
+	part.name = recipe.name;
+	for ( int i = begin; i < end; ++i ) {
+		const int index = part.commands.Append( recipe.commands[ i ] );
+		if ( unionAssets && ( i == begin || i == end - 1 ) ) {
+			// Omit the scene argument to consume BOTH Academy scripts and foliage sets.
+			idStrList &row = part.commands[ index ];
+			row.SetNum( row.Num( ) - 1 );
+		}
+	}
+	part.commands.Append( recipe.commands[ restart ] );
+	return RunCommands( part, "", 0, base, &output );
+}
+
+struct outcastRecipe_t {
+	const Recipe *recipe  = NULL;
+	int			  first	  = -1;
+	int			  restart = -1;
+
+	bool Read( const Recipe &source, bool post ) {
+		recipe						  = &source;
+		const idList<idStrList> &rows = source.commands;
+		for ( int i = 0; i < rows.Num( ); ++i ) {
+			const idStrList &row = rows[ i ];
+			if ( row[ 0 ] == "restart" ) {
+				restart = i;
+				break;
+			}
+			if ( row[ 0 ] != "command" || row[ 1 ] != "jkxQ3Convert" ) {
+				return false;
+			}
+			if ( first < 0 && row.FindIndex( "@bsp@" ) >= 0 ) {
+				first = i;
+			}
+		}
+		if ( first <= 0 || restart - first != ( post ? 3 : 2 ) || ( post && restart + 1 != rows.Num( ) ) ) {
+			return false;
+		}
+		const char *stem = source.name.c_str( ) + 4;
+		for ( int i = first; i < restart; ++i ) {
+			const idStrList &row = rows[ i ];
+			if ( row.Num( ) < 7 || row[ 2 ] != "--namespace" || row[ 3 ] != "jk2" || row[ 5 ] != "@bsp@" ) {
+				return false;
+			}
+			if ( i == first ) {
+				if ( row.Num( ) < 10 || row[ 4 ] != "scene" || row[ 6 ] != "0" || row[ 7 ] != stem ||
+					 row[ 8 ] != "@retail@" || row.FindIndex( "brush-world" ) < 0 ) {
+					return false;
+				}
+				// Standalone Post has no compiled Base destination.
+				if ( post &&
+					 ( row.FindIndex( "jk2-runners" ) < 0 || row.FindIndex( "jk2-next-base" ) >= 0 ||
+					   row.FindIndex( "jk2-player-kyle" ) < 0 || row.FindIndex( "skip-provisional-ramps" ) < 0 ) ) {
+					return false;
+				}
+			} else if ( i == restart - 1 ) {
+				if ( row.Num( ) != 8 || row[ 4 ] != "waypoints" || row[ 6 ] != stem || row[ 7 ] != "@retail@" ) {
+					return false;
+				}
+			} else if ( row.Num( ) != 7 || row[ 4 ] != "sight-grid" || row[ 6 ] != stem ) {
+				return false;
+			}
+		}
+		const char *suffixes[] = { ".map", ".entities.json", ".waypoints", ".script", ".sightgrid" };
+		for ( int i = 0; i < ( post ? 5 : 3 ); ++i ) {
+			if ( source.requirements.FindIndex( "maps/" + source.name + suffixes[ i ] ) < 0 ) {
+				return false;
+			}
+		}
+		return true;
+	}
+};
+
+bool ExportOutcast( const char *base, q3converter::campaignOutput_t &output ) {
+	const Recipe				  *pit	 = Lookup( "jk2/pit" );
+	const q3converter::mapEntry_t *child = q3converter::FindMap( "jk2/pit2", "sp", false );
+	if ( !pit || outcastSetup.name.IsEmpty( ) || !child || !child->derived || pit->name != child->source ) {
+		common->Warning( "JKX Outcast setup requires Kejim Post, Pit and its Pit2 variant" );
+		return false;
+	}
+	for ( int i = 0; i < q3converter::MapCount( ); ++i ) {
+		const q3converter::mapEntry_t &map = q3converter::MapEntry( i );
+		if ( !idStr::Cmpn( map.id, "jk2/", 4 ) && q3converter::FindMap( map.id, "sp", false ) && pit->name != map.id &&
+			 outcastSetup.name != map.id && child != &map ) {
+			common->Warning( "JKX unsupported Outcast campaign recipe %s", map.id );
+			return false;
+		}
+	}
+	outcastRecipe_t scenes[ 2 ];
+	if ( !scenes[ 0 ].Read( outcastSetup, true ) || !scenes[ 1 ].Read( *pit, false ) ) {
+		common->Warning( "JKX incomplete Outcast campaign recipes" );
+		return false;
+	}
+	// The installer prefix includes Pit's actors, HUD and saber samples.
+	if ( !RunExportRows( outcastSetup, 0, scenes[ 0 ].first, scenes[ 0 ].restart, base, output ) ) {
+		return false;
+	}
+	for ( const outcastRecipe_t &scene : scenes ) {
+		if ( !output.SelectScene( scene.recipe->name ) ||
+			 !RunExportRows( *scene.recipe, scene.first, scene.restart, scene.restart, base, output ) ) {
+			common->Warning( "JKX failed to export campaign scene %s", scene.recipe->name.c_str( ) );
+			return false;
+		}
+	}
+	return output.SelectScene( NULL ) && CheckRecipeOutputs( outcastSetup, output ) &&
+		   CheckRecipeOutputs( *pit, output );
+}
+
 // The on-demand recipes are complete standalone exports. For installation,
 // keep their actual command rows and split at the authored dependency edges.
 bool AcademyCommand( const idStrList &row, const char *task, bool campaign ) {
@@ -752,18 +877,7 @@ struct academyRecipe_t {
 	}
 
 	bool Run( int begin, int end, const char *base, q3converter::campaignOutput_t &output ) const {
-		Recipe part;
-		part.name = recipe->name;
-		for ( int i = begin; i < end; ++i ) {
-			const int index = part.commands.Append( recipe->commands[ i ] );
-			if ( i == tail || i == tail + 2 ) {
-				// Omit the scene argument to consume BOTH scripts and foliage sets.
-				idStrList &row = part.commands[ index ];
-				row.SetNum( row.Num( ) - 1 );
-			}
-		}
-		part.commands.Append( recipe->commands[ restart ] );
-		return RunCommands( part, "", 0, base, &output );
+		return RunExportRows( *recipe, begin, end, restart, base, output, begin == tail );
 	}
 };
 } // namespace
@@ -778,7 +892,13 @@ bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutp
 }
 
 bool ExportCampaign( const char *title, const char *base, q3converter::campaignOutput_t &output ) {
-	if ( !title || idStr::Cmp( title, "jk3" ) || !base || !*base ) {
+	if ( !title || !base || !*base ) {
+		return false;
+	}
+	if ( !idStr::Cmp( title, "jk2" ) ) {
+		return ExportOutcast( base, output );
+	}
+	if ( idStr::Cmp( title, "jk3" ) ) {
 		return false;
 	}
 	academyRecipe_t followup;
