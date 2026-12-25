@@ -182,11 +182,13 @@ static bool ServerStringsJK3( assetSet_t &assets, idStr &defs ) {
 }
 
 static bool InterfaceCue( assetSet_t &assets, const assetReference_t &sample, const idStr &name, idStr &shaders ) {
-	const idStr path = name + ".wav";
-	if ( !ExportResolvedSound( assets, sample, "q3campaign/" + path ) ) {
+	// Keep the announcer shader IDs stable even when the titles use
+	// different speakers for the same 40mom cue.
+	idStr	  path;
+	idStrList owned;
+	if ( !PublishRetailSound( true, assets, sample, path, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
 		return false;
 	}
-	common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
 	shaders += name + "\n{\nglobal\n" + path + "\n}\n";
 	return true;
 }
@@ -228,13 +230,10 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 	if ( outputNamespace.academy ) {
 		// CG_DrawRadar requests a WAV but assets0 ships the MP3. The alarm
 		// follows the predicted impact direction instead of playing globally.
-		const idStr		 path = "sound/jk3/vehicles/common/impactalarm.wav";
-		assetReference_t sample;
-		if ( !assets.Find( "sound/vehicles/common/impactalarm.mp3", sample ) ||
-			 !ExportResolvedSound( assets, sample, "q3campaign/" + path ) ) {
+		idStr path;
+		if ( !BindCampaignSound( assets, "sound/vehicles/common/impactalarm.mp3", path ) ) {
 			return false;
 		}
-		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
 		shaders += "jk3/vehicles/common/impactalarm\n{\nminDistance 80\nmaxDistance 1200\n" + path + "\n}\n";
 	}
 	return WriteAsset( "sound/" + title + "_arena.sndshd", shaders.c_str( ), shaders.Length( ) );

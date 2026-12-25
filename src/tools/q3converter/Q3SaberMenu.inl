@@ -111,11 +111,9 @@ static bool ExportSaberMenu( assetSet_t &assets ) {
 	idStr					 sounds;
 	static const char *const choices[] = { "choose_saber", "choose_hilt", "choose_blade" };
 	for ( const char *choice : choices ) {
-		const idStr	  source = va( "sound/interface/%s.mp3", choice );
-		const idStr	  path	 = va( "sound/jk3/saber_menu/%s.wav", choice );
-		idFile_Memory audio;
-		if ( !BuildCampaignSound( assets, source, audio ) ||
-			 !WriteAsset( path, audio.GetDataPtr( ), audio.Length( ) ) ) {
+		const idStr source = va( "sound/interface/%s.mp3", choice );
+		idStr		path;
+		if ( !BindCampaignSound( assets, source, path ) ) {
 			return false;
 		}
 		sounds += va( "jk3/saber_menu/%s\n{\nglobal\n%s\n}\n", choice, path.c_str( ) );

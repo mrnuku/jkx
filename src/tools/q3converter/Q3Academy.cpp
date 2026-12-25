@@ -711,22 +711,20 @@ bool Environment( assetSet_t &assets ) {
 			return false;
 		}
 	}
-	idStr sounds = "sound/jk3/boba_dust\n{\nsound/jk3/boba_dust.wav\n}\n";
+	idStr dust;
+	idStr rocks;
+	if ( !BobaDustGraph( assets, dust ) || !BindCampaignSound( assets, "sound/effects/fallingrocks.mp3", rocks ) ) {
+		return false;
+	}
+	idStr sounds = "sound/jk3/boba_dust\n{\n" + rocks + "\n}\n";
 	for ( int i = 1; i <= 4; ++i ) {
-		idFile_Memory step;
-		const idStr	  source = va( "sound/player/footsteps/boot%d.mp3", i );
-		const idStr	  path	 = va( "sound/jk3/boba_boot%d", i );
-		if ( !BuildCampaignSound( assets, source.c_str( ), step ) ||
-			 !WriteAsset( path + ".wav", step.GetDataPtr( ), step.Length( ) ) ) {
+		idStr step;
+		if ( !BindCampaignSound( assets, va( "sound/player/footsteps/boot%d.mp3", i ), step ) ) {
 			return false;
 		}
-		sounds += va( "%s\n{\n%s.wav\n}\n", path.c_str( ), path.c_str( ) );
+		sounds += va( "sound/jk3/boba_boot%d\n{\n%s\n}\n", i, step.c_str( ) );
 	}
-	idFile_Memory rocks;
-	idStr		  dust;
-	return BobaDustGraph( assets, dust ) && BuildCampaignSound( assets, "sound/effects/fallingrocks.mp3", rocks ) &&
-		   WriteAsset( "sound/jk3/boba_dust.wav", rocks.GetDataPtr( ), rocks.Length( ) ) &&
-		   WriteText( "sound/jk3_boba_dust.sndshd", sounds ) && WriteText( "effects/jk3/chunks/dustfall.fx", dust ) &&
+	return WriteText( "sound/jk3_boba_dust.sndshd", sounds ) && WriteText( "effects/jk3/chunks/dustfall.fx", dust ) &&
 		   BladeClash( assets, materials ) && WriteText( "materials/jk3/env.mtr", materials );
 }
 
@@ -901,10 +899,8 @@ bool Presentation( assetSet_t &assets ) {
 	const char *const optics[] = { "zoomstart", "zoomend" };
 	idStr			  cues;
 	for ( const char *name : optics ) {
-		idFile_Memory audio;
-		const idStr	  file = va( "sound/jk3/%s.wav", name );
-		if ( !BuildCampaignSound( assets, va( "sound/interface/%s.mp3", name ), audio ) ||
-			 !WriteAsset( file, audio.GetDataPtr( ), audio.Length( ) ) ) {
+		idStr file;
+		if ( !BindCampaignSound( assets, va( "sound/interface/%s.mp3", name ), file ) ) {
 			return false;
 		}
 		cues += va( "jk3/%s\n{\n%s\n}\n", name, file.c_str( ) );
@@ -1780,7 +1776,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		out += "entityDef player_jaden\n"
 			   "{\n"
 			   "\"inherit\" \"player_humanoid\"\n"
-			   "\"snd_saber_slam\" \"sound/jk3/melee/saber_slam.wav\"\n"
+			   "\"snd_saber_slam\" \"sound/jk3/movers/objects/saber_slam.wav\"\n"
 			   "\"snd_kick1\" \"sound/jk3/weapons/melee/punch1.wav\"\n"
 			   "\"snd_kick2\" \"sound/jk3/weapons/melee/punch2.wav\"\n"
 			   "\"snd_kick3\" \"sound/jk3/weapons/melee/punch3.wav\"\n"
@@ -3754,18 +3750,16 @@ bool ExportArsenalBatch( assetSet_t &assets, bool academy ) {
 		return false;
 	}
 	if ( academy ) {
-		idFile_Memory slam;
-		if ( !BuildCampaignSound( assets, "sound/movers/objects/saber_slam.mp3", slam ) ||
-			 !WriteAsset( "sound/jk3/melee/saber_slam.wav", slam.GetDataPtr( ), slam.Length( ) ) ) {
+		idStr slam;
+		if ( !BindCampaignSound( assets, "sound/movers/objects/saber_slam.mp3", slam ) ) {
 			return false;
 		}
 	}
 	if ( academy && output.Find( "\"jk3/concussion_flight\"" ) >= 0 ) {
-		idFile_Memory audio;
-		if ( !BuildCampaignSound( assets, "sound/weapons/concussion/missleloop.wav", audio ) ||
-			 !WriteAsset( "sound/jk3/concussion_flight.wav", audio.GetDataPtr( ), audio.Length( ) ) ||
+		idStr audio;
+		if ( !BindCampaignSound( assets, "sound/weapons/concussion/missleloop.wav", audio ) ||
 			 !WriteText( "sound/jk3_concussion_flight.sndshd",
-						 "jk3/concussion_flight\n{\nlooping\nsound/jk3/concussion_flight.wav\n}\n" ) ) {
+						 "jk3/concussion_flight\n{\nlooping\n" + audio + "\n}\n" ) ) {
 			return false;
 		}
 	}
@@ -3944,11 +3938,8 @@ bool ExportGalakMech( assetSet_t &assets ) {
 	idStr		shaders;
 	const char *sounds[] = { "skewerhit", "lasercharge", "lasercutting", "laserdamage" };
 	for ( const char *sound : sounds ) {
-		idFile_Memory audio;
-		const idStr	  source = va( "sound/weapons/galak/%s.wav", sound );
-		const idStr	  sample = va( "sound/jk2/weapons/galak/%s.wav", sound );
-		if ( !BuildCampaignSound( assets, source, audio ) ||
-			 !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
+		idStr sample;
+		if ( !BindCampaignSound( assets, va( "sound/weapons/galak/%s.wav", sound ), sample ) ) {
 			return false;
 		}
 		shaders += va( "jk2_galak_%s\n{\n", sound );
@@ -4111,7 +4102,7 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		idStr model;
 		idStr shaders;
 		return SaberCatalog( assets, definitions, jobs, model, &shaders ) &&
-			   SaberPresentationMedia( assets, jobs, shaders ) && WriteText( "sound/jk3_sabers.sndshd", shaders ) &&
+			   SaberPresentationMedia( assets, shaders ) && WriteText( "sound/jk3_sabers.sndshd", shaders ) &&
 			   WriteText( "jobs/sabers.txt", jobs ) && WriteText( "def/jk3_sabers.def", definitions );
 	}
 	if ( task == "arsenal" ) {

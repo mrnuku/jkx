@@ -17,7 +17,7 @@ CUES = (
     ("jk2", "player/roll1", "sound/player/roll1.wav", ROLL, None),
     ("jk2", "chars/mark1/misc/anger", "sound/chars/mark1/misc/anger.wav", SILENCE, None),
     ("jk3", "player/roll1", "sound/player/roll1.wav", ROLL, "footsteps-voice.json"),
-    ("jk3", "sab_audio_3", "sound/null.wav", SILENCE, "jk3-sabers.json"),
+    ("jk3", "null", "sound/null.wav", SILENCE, "jk3-sabers.json"),
 )
 
 

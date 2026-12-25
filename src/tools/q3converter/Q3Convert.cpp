@@ -10594,12 +10594,11 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned,
 	for ( const char *line : cues ) {
 		const char		*folder = !idStr::Icmpn( line, "zoom", 4 ) ? "interface" : "chars/kyle";
 		assetReference_t source;
-		const idStr		 file = va( "sound/jk2/%s.wav", line );
+		idStr			 file;
 		if ( !ResolveIcarusSound( assets, va( "sound/%s/%s.mp3", folder, line ), source ) ||
-			 !ExportResolvedSound( assets, source, prefix + file ) ) {
+			 !PublishRetailSound( !prefix.IsEmpty( ), assets, source, file, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
 			return false;
 		}
-		owned.Append( prefix + file );
 		voices += va( "jk2/%s\n{\n%s\n}\n", line, file.c_str( ) );
 	}
 	if ( !PublishJK2ObjectiveFile( prefix + "sound/jk2_feedback.sndshd", voices.c_str( ), voices.Length( ), owned ) ) {
@@ -10714,6 +10713,11 @@ static void ExportJK2ObjectivePresentation( const char *base, bool batch ) {
 	}
 	if ( batch ) {
 		for ( int i = 0; i < owned.Num( ); ++i ) {
+			// PublishRetailSound already reported each new batch WAV. Keep
+			// it in owned for rollback without duplicating its receipt.
+			if ( idStr::CheckExtension( owned[ i ], ".wav" ) ) {
+				continue;
+			}
 			common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) + prefix.Length( ) );
 		}
 	}
@@ -14567,20 +14571,19 @@ static void ExportJK2ForceAudio( const char *base ) {
 	for ( const forceAudio_t &cue : cues ) {
 		const idStr source = idStr( idStr::Cmpn( cue.source, "sound/", 6 ) ? "sound/weapons/force/" : "" ) + cue.source;
 		const idStr		 shader = idStr( "jkx/jk2/force/" ) + cue.power;
-		const idStr		 output = "sound/" + shader + ".wav";
+		idStr			 output;
 		assetReference_t reference;
 		if ( !assets.Find( source, reference ) ||
-			 !ExportResolvedSound( assets, reference, output, 512u * 1024u, &outputBudget, &workBudget ) ) {
+			 !BindRetailSound( assets, reference, output, owned, 512u * 1024u, &outputBudget, &workBudget ) ) {
 			common->Warning( "jkxQ3Convert: unavailable JK2 Force sample '%s'", source.c_str( ) );
 			complete = false;
 			break;
 		}
-		owned.Append( output );
 		declarations += va( "%s\n{\n%sminDistance 2\nmaxDistance 24\nvolumeDb 0\n%s\n}\n", shader.c_str( ),
 							idStr( cue.power ).Right( 4 ) == "loop" ? "looping\n" : "", output.c_str( ) );
 		defs += va( "\"snd_%s\" \"%s\"\n", cue.power, shader.c_str( ) );
 	}
-	const int cueCount = owned.Num( );
+	constexpr int cueCount = int( sizeof( cues ) / sizeof( cues[ 0 ] ) );
 	if ( complete && !ExportTeamPowerShell( assets, workBudget, outputBudget, owned ) ) {
 		common->Warning( "jkxQ3Convert: unavailable team power shell" );
 		complete = false;
@@ -16069,7 +16072,7 @@ static void ExportJK2TurretAudio( const char *base ) {
 		return;
 	}
 	const char *const source[] = { "sound/weapons/blaster/fire.wav", "sound/weapons/emplaced/fire.wav" };
-	const char *const output[] = { "sound/jk2/ceiling_turret_fire.wav", "sound/jk2/emplaced_fire.wav" };
+	bool			  complete = true;
 	const char *const shader[] = { "ceiling_turret_fire", "emplaced_fire" };
 	assetSet_t		  assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -16081,15 +16084,15 @@ static void ExportJK2TurretAudio( const char *base ) {
 	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; i < int( sizeof( source ) / sizeof( source[ 0 ] ) ); ++i ) {
 		assetReference_t reference;
+		idStr			 wave;
 		if ( !ResolveIcarusSound( assets, source[ i ], reference ) ||
-			 !ExportResolvedSound( assets, reference, output[ i ], 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			 !BindRetailSound( assets, reference, wave, owned, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			complete = false;
 			break;
 		}
-		owned.Append( output[ i ] );
-		definition += va( "%s\n{\n%s\n}\n", shader[ i ], output[ i ] );
+		definition += va( "%s\n{\n%s\n}\n", shader[ i ], wave.c_str( ) );
 	}
-	if ( owned.Num( ) == int( sizeof( source ) / sizeof( source[ 0 ] ) ) &&
-		 PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
+	if ( complete && PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
 		return;
 	}
 	for ( int i = 0; i < owned.Num( ); ++i ) {

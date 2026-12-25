@@ -159,10 +159,8 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 				if ( !assets.Find( member, source ) ) {
 					member.SetFileExtension( "mp3" );
 				}
-				idFile_Memory audio;
-				const idStr	  file = va( "sound/%s/%s_%d.wav", root.c_str( ), cue.c_str( ), j );
-				if ( !BuildCampaignSound( assets, member, audio ) ||
-					 !WriteAsset( file, audio.GetDataPtr( ), audio.Length( ) ) ) {
+				idStr file;
+				if ( !BindCampaignSound( assets, member, file ) ) {
 					common->Warning( "jkxQ3Convert: boss cue %s", member.c_str( ) );
 					return false;
 				}

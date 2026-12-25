@@ -1,5 +1,21 @@
 # Outcast and JKX client presentation
 
+## Q6 retail sound banks
+
+Academy keeps the 29 explicit hilt and combat shader IDs required by
+multiplayer since `931536c9d`. Native saber export now binds each
+declaration to the resolved PK3 recording. Only skeletal models need
+follow-up jobs. The definition-only catalog lookup does not write audio.
+For instance, `sound/jk3/sab_audio_3` binds to `sound/jk3/null.wav`,
+even though several other retail files contain identical silence.
+
+Both games retain the interface cue names for announcements while
+using their own speaker and talk samples. Targeting, beam impacts,
+Outcast Force and Mine Monster banks, and Academy boot and boss effects
+use the same retail lookup. Beam sparks now follow the standard unsigned
+8-bit PCM expansion. The grouped scuttle cue retains the individual
+five sounds and attenuation. No gameplay or networking decisions changed.
+
 ## Q6 arsenal and equipment audio
 
 The native Outcast exporters resolve weapon, pickup, station, security,

@@ -140,9 +140,9 @@ static bool WriteBeamBundle( assetSet_t &assets, bool academy, idList<idStr> &ow
 	}
 	idStr sounds = title + "_beam_spark\n{\n";
 	for ( int i = 1; i <= 6; ++i ) {
-		const idStr name = va( "sound/%s/beam_spark%d.wav", title.c_str( ), i );
-		if ( !assets.Find( va( "sound/ambience/spark%d.wav", i ), source ) || !assets.Read( source, data ) ||
-			 !BeamMediaFile( academy, name, data.Ptr( ), data.Num( ), output, owned ) ) {
+		idStr name;
+		if ( !assets.Find( va( "sound/ambience/spark%d.wav", i ), source ) ||
+			 !PublishRetailSound( academy, assets, source, name, owned, 8u * 1024u * 1024u, &output, NULL ) ) {
 			return false;
 		}
 		sounds += name + "\n";

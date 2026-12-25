@@ -1126,8 +1126,15 @@ See local retail-pack/20261225T213138.605977Z and
 setup-recipes/20261225T213644.487383Z under .tmp/jkx. These checks
 cover file resolution. Gameplay playback remains a qualification gate.
 
-Continue with Force, saber, menu, creature and remaining effect
-banks and shared bounce samples. Audit pose-dependent rack weapons and material derivatives
+Q6 [retail sound banks](../jkx-presentation-source-inventory.md#q6-retail-sound-banks)
+move the remaining interface, Force, hilt, creature, turret, targeting
+and effect bindings into the native exporters. Campaign revision 8
+and the affected scene revisions invalidate earlier path layouts.
+Keep explicit networked shader names separate from their physical
+sample dependencies.
+
+Continue with Outcast saber contacts, the Force crystal, shared
+bounce and crawl sample ownership. Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.
 
 #### Q7 mounted map compilation

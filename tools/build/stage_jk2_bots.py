@@ -179,13 +179,28 @@ def publish_arena_text(title, base, q4, runtime, profile, cache, *, refresh=Fals
     keys = collect_campaign_batch(game, run, f"{title}-arena-text",
                                   ["+jkxQ3Convert", "--title", title, "arena-text", str(base), "+quit"],
                                   f"jkxQ3Convert: exported {title} arena text", publish_directly=True)
-    required.update(previous)
-    if not required <= set(keys):
-        raise ValueError(f"Missing arena HUD outputs {required - set(keys)}")
+    # A prior command may already own the retail sample. The native
+    # exporter checks the profile copy and omits it from this batch.
+    reused = set()
+    for key in required.difference(keys):
+        if not key.endswith(".wav"):
+            raise ValueError(f"Missing arena HUD output {key}")
+        source = game / key
+        dest = installed / key
+        if (source.resolve() != source or dest.resolve() != dest
+                or not source.is_file() or not dest.is_file() or source.read_bytes() != dest.read_bytes()):
+            raise ValueError(f"Unverified arena HUD sample {key}")
     for key in keys:
         dest = installed / key
-        if dest.resolve() != dest or (dest.exists() and key not in previous):
+        if dest.resolve() != dest:
             raise FileExistsError(dest)
+        if dest.exists() and key not in previous:
+            if not key.endswith(".wav") or (game / "q3campaign" / key).read_bytes() != dest.read_bytes():
+                raise FileExistsError(dest)
+            reused.add(key)
+    for key in reused:
+        (game / "q3campaign" / key).unlink()
+    keys = [key for key in keys if key not in reused]
     # Earlier receipts may lack the score digits or the announcer bank.
     # Preserve the old publication if a native output cannot be installed.
     from tempfile import TemporaryDirectory
@@ -196,7 +211,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache, *, refresh=Fals
             shutil.copy2(installed / key, backup)
         try:
             # Roster conversion can already own profile copies of the Force templates.
-            promote_scene(game / "q3campaign", installed, keys, {}, receipt)
+            promote_scene(game / "q3campaign", installed, keys, previous.copy(), receipt)
         except BaseException:
             for key in previous:
                 shutil.copy2(Path(temp) / key, installed / key)

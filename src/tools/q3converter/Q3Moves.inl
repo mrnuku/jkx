@@ -126,12 +126,9 @@ static bool ExportAcademyMoves( assetSet_t &assets ) {
 	}
 	static const char *const buttons[] = { "button", "esc" };
 	for ( const char *button : buttons ) {
-		const idStr	  source = idStr::Cmp( button, "esc" ) ? "sound/interface/button1.mp3" : "sound/interface/esc.mp3";
-		const idStr	  target =
-			idStr::Cmp( button, "esc" ) ? "sound/jk3/interface/button1.wav" : "sound/jk3/interface/esc.wav";
-		idFile_Memory audio;
-		if ( !BuildCampaignSound( assets, source, audio ) ||
-			 !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {
+		const idStr source = idStr::Cmp( button, "esc" ) ? "sound/interface/button1.mp3" : "sound/interface/esc.mp3";
+		idStr		target;
+		if ( !BindCampaignSound( assets, source, target ) ) {
 			return false;
 		}
 		shaders += va( "jk3/moves_%s\n{\nglobal\n%s\n}\n", button, target.c_str( ) );

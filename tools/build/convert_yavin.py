@@ -165,7 +165,9 @@ def installed_wave(key, receipts):
         raise FileExistsError(target)
     if not receipts:
         for pattern in ("*-voice.json", "*-published.json", "yavin-duelists.json", "*-cast.json",
-                        "jk3-movement.json", "jk3-selection.json", "jk3-equipment.json", "arena-actors.json", "campaign-beasts.json"):
+                        "jk3-movement.json", "jk3-selection.json", "jk3-sabers.json", "jk3-arena-text.json",
+                        "jk3-equipment.json", "arena-actors.json", "campaign-beasts.json", "jk3-arsenal.json",
+                        "jk3-presentation.json", "jk3-saber-menu.json", "yavin-env.json"):
             for path in (ROOT / ".tmp/jkx").glob(pattern):
                 records = json.loads(path.read_text(encoding="utf-8"))
                 for name, digest in records.items():
@@ -952,7 +954,7 @@ def refresh_students(base, run):
 
 
 def publish_sabers(base, run):
-    """The native catalog owns retail parsing and the model and sound job list."""
+    """The native catalog emits the sound bank directly and lists the required hilt models."""
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
     receipt = ROOT / ".tmp/jkx/jk3-sabers.json"
@@ -964,19 +966,19 @@ def publish_sabers(base, run):
     *media, plan, definition = campaign_assets(base, run, "sabers")
     commands = []
     required = []
-    for job in read_jobs(game / plan, {"skeletal-skin", "sound"}):
+    for job in read_jobs(game / plan, {"skeletal-skin"}):
         stem = job[-1]
         if not re.fullmatch("sab_[a-z0-9_]+", stem):
             raise ValueError(stem)
-        key = f"sound/jk3/{stem}.wav" if job[0] == "sound" else f"models/jk3/{stem}.md5mesh"
+        key = f"models/jk3/{stem}.md5mesh"
         if key not in previous:
             required.append(key)
             if not (game / key).exists():
                 commands.append(CONVERT + [job[0], str(base), *job[1:]])
     for i in range(0, len(commands), 6):
         run(f"academy-sabers-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
-    keys = [definition, *media]
-    for folder in ("models/jk3", "sound/jk3", "materials/jk3", "textures/jk3"):
+    keys = [definition, *campaign_outputs(game, media, previous)]
+    for folder in ("models/jk3", "materials/jk3", "textures/jk3"):
         for path in (game / folder).glob("sab_*"):
             for item in (path.rglob("*") if path.is_dir() else [path]):
                 if item.is_file():
