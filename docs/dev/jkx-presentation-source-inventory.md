@@ -1,5 +1,21 @@
 # Outcast and JKX client presentation
 
+## Q6 contact and crawl audio
+
+[Contact and dropped-hilt playback](jkx-saber-source-inventory.md#q6-contact-and-crawl-audio)
+uses the actor's retail bank. The Outcast Force crystal uses its
+`player/enlightenment.wav` recording. A generated crystal receipt
+lists required model, icon and sample references independently
+of rollback ownership.
+
+For `presentation.credits`, the two crawl shaders keep global playback
+and resolve their own `music/cinematic_1.mp3` through the media pack.
+The previous credit music change in `66d6dbe20` retains both Academy
+ending choices. The RoQ size limit and inspector moved to
+`Q3ImageExport.inl` without changing the duration decision. The
+source review covers the binding changes only. Playback remains a
+live qualification item.
+
 ## Q6 retail sound banks
 
 Academy keeps the 29 explicit hilt and combat shader IDs required by

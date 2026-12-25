@@ -54,6 +54,7 @@ jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idActor &actor, const idVec3 &positio
 	}
 	idDict args;
 	args.SetVector( "origin", position );
+	args.Set( "snd_bounce", academy ? "jk3/saber_bounce" : "jk2/saber_bounce" );
 	idEntity *entity = gameLocal.SpawnEntityDef( "deadsaber", &args );
 	if ( !entity || !entity->IsType( Type ) ) {
 		return NULL;

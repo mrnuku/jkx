@@ -55,8 +55,10 @@ void SaberWallSound( idActor &actor, int index, const idVec3 &position ) {
 	}
 	actor.spawnArgs.SetInt( key, gameLocal.time );
 	const int cue = 1 + jk2::RandomInteger( gameLocal.random, 3 );
-	PlayHiltSound( actor, gameLocal.isMultiplayer ? position : actor.GetPhysics( )->GetOrigin( ),
-				   va( academy ? "sound/jk3/weapons/saber/saberhitwall%d.wav" : "sound/jk2/saberhitwall%d.wav", cue ) );
+	PlayHiltSound(
+		actor, gameLocal.isMultiplayer ? position : actor.GetPhysics( )->GetOrigin( ),
+		va( academy ? "sound/jk3/weapons/saber/saberhitwall%d.wav" : "sound/jk2/weapons/saber/saberhitwall%d.wav",
+			cue ) );
 }
 
 void SaberFallSound( idActor &owner, const idDict &state, const idVec3 &position ) {
@@ -82,10 +84,10 @@ void SaberFallSound( idActor &owner, const idDict &state, const idVec3 &position
 		}
 	}
 	const int sample = 1 + jk2::RandomInteger( gameLocal.random, 3 );
-	PlayHiltSound(
-		owner, position,
-		va( owner.GetGameTitle( ) == GAME_JK3 ? "sound/jkx/saber_bounce%d.wav" : "sound/jk2/weapons/saber/bounce%d.wav",
-			sample ) );
+	PlayHiltSound( owner, position,
+				   va( owner.GetGameTitle( ) == GAME_JK3 ? "sound/jk3/weapons/saber/bounce%d.wav"
+														 : "sound/jk2/weapons/saber/bounce%d.wav",
+					   sample ) );
 }
 
 static void SaberWallBounceJK3( idActor &actor, int index ) {

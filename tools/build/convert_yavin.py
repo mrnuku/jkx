@@ -1329,44 +1329,56 @@ def publish_character_voice(base, run, speaker="rosh"):
 
 def publish_movies(base, run):
     """Use native RoQ validation and the Academy cl_cin.cpp crawl timings."""
-    from shared_music import DESTINATION, validate_shared
+    from shared_music import crawl_sample, validate_crawl
     receipt = ROOT / ".tmp/jkx/jk3-movies.json"
+    if receipt.resolve() != receipt:
+        raise ValueError(receipt)
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    music = crawl_sample("jk3")
+    shader = "sound/jk3_opening.sndshd"
     names = ("jk0101_sw", "ja01", "ja02", "ja03")
     game = RUNTIME / "jkx"
     scratch = PROFILE / "jkx"
     for key, digest in previous.items():
         path = game / key
-        if path.resolve() != path or sha256(path.read_bytes()).hexdigest() != digest:
+        if not path.is_relative_to(game) or path.resolve() != path or sha256(path.read_bytes()).hexdigest() != digest:
             raise FileExistsError(path)
-    if previous:
-        shader = (game / "sound/jk3_opening.sndshd").read_bytes()
-        if DESTINATION.encode() in shader:
-            validate_shared(scratch / DESTINATION, game / DESTINATION)
-        elif "sound/jk3/crawl.wav" not in previous:
-            raise ValueError("Unowned Academy crawl music")
     names = [name for name in names if f"video/jk3/{name}.roq" not in previous]
-    if not names:
+    if not names and music in previous and shader in previous:
+        validate_crawl(game, "jk3")
         return
+    # Older receipts covered the opening declarations and RoQs alone.
+    # Rebuild the native binding without touching other titles' music.
+    if music not in previous and (game / music).exists():
+        raise FileExistsError(game / music)
     keys = [f"video/jk3/{name}.roq" for name in names]
     command = []
     for name in names:
         command += CONVERT + ["roq", str(base), f"video/{name}.roq", name]
-    run("academy-videos", command + ["+quit"])
+    if command:
+        run("academy-videos", command + ["+quit"])
     keys.extend(campaign_assets(base, run, "movies"))
-    if DESTINATION in keys:
-        validate_shared(scratch / DESTINATION, game / DESTINATION)
-        keys.remove(DESTINATION)
-        if (game / DESTINATION).exists():
-            (scratch / DESTINATION).unlink()
-        else:
-            (game / DESTINATION).parent.mkdir(parents=True, exist_ok=True)
-            (scratch / DESTINATION).rename(game / DESTINATION)
+    if shader not in keys or (music not in keys and music not in previous):
+        raise ValueError("Missing native Academy crawl outputs")
+    validate_crawl(scratch, "jk3", sample_root=game if music not in keys else None)
+    backups = {}
     for key in keys:
         require_file(scratch / key)
-        if ((game / key).exists() and key not in previous) or (game / key).resolve() != game / key:
-            raise FileExistsError(game / key)
-    promote_scene(scratch, game, keys, previous, receipt)
+        dest = game / key
+        if dest.resolve() != dest:
+            raise FileExistsError(dest)
+        if dest.exists():
+            data = dest.read_bytes()
+            if sha256(data).hexdigest() != previous.get(key):
+                raise FileExistsError(dest)
+            backups[dest] = data
+    try:
+        promote_scene(scratch, game, keys, previous, receipt)
+    except BaseException:
+        for path, data in backups.items():
+            if not path.exists():
+                path.write_bytes(data)
+        raise
 
 
 def read_jobs(path, allowed):

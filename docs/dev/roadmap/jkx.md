@@ -1143,8 +1143,14 @@ in 32.021 and 78.199 seconds with 127 identical shared paths, zero conflicts.
 Local evidence under `.tmp/jkx` is in `retail-pack/20261225T214559.703094Z`
 and `setup-recipes/20261225T215054.603715Z`. In-game playback remains open.
 
-Continue with Outcast saber contacts, the Force crystal, shared
-bounce and crawl sample ownership. Audit pose-dependent rack weapons and material derivatives
+Q6 [contact and crawl audio](../jkx-presentation-source-inventory.md#q6-contact-and-crawl-audio)
+uses title media for both crawl recordings, the Force crystal and all
+saber impacts. Campaign revision 9 owns each grouped bounce shader.
+The shared campaign pack contains only the six disintegration assets.
+During a two-title upgrade retain the previous shared audio while
+the other campaign still lacks its title-local bank.
+
+Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.
 
 #### Q7 mounted map compilation
