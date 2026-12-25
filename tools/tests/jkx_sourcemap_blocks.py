@@ -133,6 +133,19 @@ class StorageTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_file_local_queries_keep_endpoint_order(self):
+        files = [str(Path(__file__)), str(Path(blocks.__file__)), str(Path(__file__))]
+        row = {"blockMap": []}
+        for i, file in enumerate(files):
+            desc = dict(file=file, line=i + 1, column=1, kind="Function", context=[], fingerprint=str(i))
+            row["blockMap"].append(dict(id=str(i), jkx=[dict(symbol=f"{file}:f{i}", descriptor=desc)]))
+        index = {f"{file}:f{i}": [(file, i + 1, "")] for i, file in enumerate(files)}
+        with patch.object(blocks, "query", side_effect=lambda batch: [{"id": t["line"]} for t in batch]) as query:
+            results = blocks.inspect_targets({"responsibilities": [row]}, index)
+        self.assertEqual([task["file"] for task in query.call_args.args[0]], sorted(files))
+        self.assertEqual(list(results), ["0", "1", "2"])
+        self.assertEqual([items[0]["id"] for items in results.values()], [1, 2, 3])
+
     def test_dependency_paths_stay_local(self):
         root = dict(variant="jk3sp", id="npc.attack", axes=["behavior"], chain=["attack"])
         child = dict(root, id="npc.follow", chain=["attack", "follow"])

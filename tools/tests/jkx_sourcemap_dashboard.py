@@ -12,6 +12,14 @@ import sourcemap
 
 
 class DashboardTest(unittest.TestCase):
+    def test_dashboard_projection_keeps_current_evidence(self):
+        source = {"id": "test.live", "blockMap": [{"id": "test.live.sp", "history": [{"prior": 1}],
+                                                 "jkx": [{"descriptor": {"line": 5}}]}]}
+        projected = sourcemap.dashboard_row(deepcopy(source))
+        self.assertIn("history", source["blockMap"][0])
+        self.assertNotIn("history", projected["blockMap"][0])
+        self.assertEqual(source["blockMap"][0]["jkx"], projected["blockMap"][0]["jkx"])
+
     def test_native_link_lookup_is_scoped_and_cached(self):
         source = "src/framework/async/AsyncClient.cpp"
         link = f'[Replay](../../{source} "idAsyncClient::Replay")'

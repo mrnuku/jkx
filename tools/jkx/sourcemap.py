@@ -736,6 +736,13 @@ def publish(path, text, write):
         require(path.is_file() and path.read_text(encoding="utf8") == text, f"Stale {path}. Run with --write.")
 
 
+def dashboard_row(row):
+    """Keep live evidence only. Never pass this projection to a register writer."""
+    for link in row.get("blockMap", []):
+        link.pop("history", None)
+    return row
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -761,7 +768,9 @@ def main():
         import sourcemap_batches
         sourcemap_batches.run(args.batches, REGISTER, DOC / "roadmap/jkx.md")
         return
-    register = store.load(REGISTER)
+    # Drop prior reviews as each partition is decoded. Only read-only
+    # dashboard commands may omit them. Migration and review need every entry.
+    register = store.load(REGISTER, project=dashboard_row if args.write or args.check else None)
     if args.migrate:
         text = blocks.migrate(json.dumps(register, ensure_ascii=False, indent=2))
         register = json.loads(text, object_pairs_hook=unique)
