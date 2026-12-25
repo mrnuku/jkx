@@ -282,6 +282,8 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 	return true;
 }
 
+#include "Q3SceneLighting.inl"
+
 static bool PublishCampaign( publication_t &transaction, const char *title, const char *base, bool install ) {
 	productIndex_t		 index;
 	sceneStore_t		 store;
@@ -314,6 +316,14 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		context.recipe		  = NULL;
 		if ( !exported ) {
 			return false;
+		}
+		for ( int i = 0; i < MapCount( ); ++i ) {
+			const mapEntry_t &map = MapEntry( i );
+			if ( !idStr::Cmpn( map.id, title, 3 ) && FindMap( map.id, "sp", false ) &&
+				 !idStr::Cmp( map.options, "standalone_post" ) && !FitSceneLighting( store, map, assets, base ) ) {
+				common->Warning( "jkxQ3Convert: portal lighting fit failed for %s", map.id );
+				return false;
+			}
 		}
 	}
 	if ( install && ( !StageInstallMedia( transaction, index, store, title, assets ) ||

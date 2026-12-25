@@ -954,8 +954,23 @@ headers. The staged Release client matched the link output (SHA-256
 
 Both Yavin geometry CRCs differ from the historical loose files. These
 measurements cover preparation and reuse, without entering gameplay.
-Q7 remains open for Post, fresh loose comparisons, script and declaration
-resolution in gameplay, lighting and rejection of damaged inputs.
+#### Q7 Kejim Post lighting fit
+
+The second version of the standalone Post converter runs two temporary
+portal builds inside the scene overlay during setup. It registers the
+generated materials, fits the surface lights against the first PROC and
+uses the second PROC for fixture projections after the exit ramp changes.
+Each pass checks the geometry CRC and preserves the script and entity
+metadata byte for byte. Neither PROC enters the package.
+
+An Outcast-only Vulkan setup took 133.187 seconds. The converter trimmed
+192 volumes and refreshed 988 surface lights, including two on the mover.
+Twelve source lights produced 20 fixture projectors. The package check
+verified all 1,008 projected materials and 2,016 matching ramp images,
+the standalone exit, dialogue, sight grid and waypoints. Offline preparation
+took 34.328 seconds for the first compile with 7,471 reachable AAS32 areas
+and 2.750 seconds for cache reuse. This fit generates the light sources.
+Matching two-bounce release grids still require separate qualification.
 
 #### Automatic installer verification
 

@@ -249,6 +249,25 @@ def check_post(root):
     with ZipFile(root / "maps_jk2_kejim_post.pk4") as archive:
         stem = "maps/jk2/kejim_post."
         scene = archive.read(stem + "map")
+        # Both temporary portal models must be discarded. The final map
+        # references fitted projections and the canonical fixture paths.
+        names = set(archive.namelist())
+        if any(path.startswith("maps/") and (not path.startswith(stem) or
+                path.endswith((".proc", ".lin", ".cm", ".aas32"))) for path in names):
+            raise ValueError("Unexpected intermediate Kejim scene in the release pack")
+        report = json.loads(archive.read(stem + "fixtures.json"))
+        if (report["convertedSourceLights"], report["projectorHeads"]) != (12, 20):
+            raise ValueError("Incomplete Kejim fixture fit")
+        bindings = set(re.findall(rb'"texture" "(lights/jk2/[^"]+)"', scene))
+        ramps = set()
+        for suffix, count in (("_fitted_surface_lights", 988), ("_fixtures", 20)):
+            material = archive.read(f"materials/jk2/kejim_post{suffix}.mtr")
+            lights = re.findall(rb"^lightFalloffImage (lights/jk2/\S+)_z\.tga$", material, re.M)
+            if len(lights) != count or len(set(lights)) != count or not bindings.issuperset(lights):
+                raise ValueError(f"Incorrect Kejim projected light bindings for {suffix}")
+            ramps.update(light.decode("ascii") + ext for light in lights for ext in ("_xy.tga", "_z.tga"))
+        if ramps != {key for key in names if key.startswith("lights/jk2/")}:
+            raise ValueError("Missing or orphaned Kejim light ramps")
         if b'"player" "player_kyle"' not in scene or b'"nextMap" "jk2/kejim_base"' in scene:
             raise ValueError("Expected standalone Kejim Post with Kyle and no transition to Base")
         script = archive.read(stem + "script")
