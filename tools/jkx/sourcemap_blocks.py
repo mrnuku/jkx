@@ -111,8 +111,10 @@ def mappings(register):
 
 def query(items):
     from clangd_rslvr.service import api_request
+    # One request serializes multiple AST loads. Cold SDK translation units
+    # can take several minutes together even on the warm clangd service.
     response = api_request(Path.cwd(), "jkx", "POST", "/v1/query",
-                           {"operation": "block-batch", "items": items}, timeout=180)
+                           {"operation": "block-batch", "items": items}, timeout=720)
     if not response["clangd"].startswith("clangd version 23.1.7"):
         raise ValueError("Check jkx service clangd version")
     return response["result"]
@@ -248,7 +250,10 @@ def inspect_targets(register, index):
         if task["operation"] == "block-list" and task["line"]:
             task["anchors"] = anchors[key]
     results = {}
-    keys = list(tasks)
+    # Register order revisits the same large translation units across
+    # subsystems. Keep each file together while clangd still has its AST.
+    # The endpoint loop below restores register order for impact traversal.
+    keys = sorted(tasks, key=lambda key: tasks[key]["file"])
     for i in range(0, len(keys), 16):
         group = keys[i:i+16]
         results.update(zip(group, query([tasks[k] for k in group]), strict=True))
