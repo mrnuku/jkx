@@ -926,6 +926,15 @@ files byte for byte. All six compiled headers agreed on geometry CRC
 bytes. Compare against freshly compiled equivalent inputs before claiming
 collision or route equivalence.
 
+Release grid packaging follows the full playable whitelist independently
+of the three catalog recipes. The two-bounce fixture includes Post and
+Pit2 and excludes experimental Base. The mounted map must still match
+the packaged map digest. None of the five older development maps match
+the current installer bytes. Pit and Pit2 add waypoint markers, Yavin1
+has a different geometry CRC, and Post still needs its light fitting.
+Keep existing development bakes intact and qualify matching release grids
+against the final export.
+
 #### Automatic installer verification
 
 Maintain two small local records outside the generated archives.
