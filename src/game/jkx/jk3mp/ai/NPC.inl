@@ -372,6 +372,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	}
 
 	if ( spawnArgs.GetBool( "trooperPain" ) ) {
+		spawnArgs.SetBool( "underFire", true );
 		jkx::TrooperPainPosture( spawnArgs, now );
 	}
 	const int	skill	= g_npcspskill.GetInteger( );
@@ -1133,6 +1134,14 @@ void jkxNPC::ThinkJK3MP( ) {
 			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
 		const bool classFirst = jkx::PreMarchClassJK3MP( role );
 		const bool waiting	  = WaitingForOrder( );
+		if ( ( waiting || aifl.scripted || ForcedMarch( ) || spawnArgs.GetBool( "no_groups" ) || !GetEnemy( ) ) &&
+			 ( spawnArgs.GetInt( "cp_point" ) || spawnArgs.GetBool( "infantryScout" ) ) &&
+			 ( waiting || aifl.scripted || ForcedMarch( ) || jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) ) {
+			ReleaseCombatPoint( );
+			spawnArgs.Delete( "infantryScout" );
+			spawnArgs.Delete( "trackLastSpot" );
+			jkx::SetSquadStateJK3MP( *this, 0 );
+		}
 		// NPC_BSDefault tests armed observers even while holding a nav goal.
 		// The ordinary wait state bypasses PerceptionJK3MP entirely.
 		marchHeld = ForcedMarch( ) && move.goalEntity && !SomeoneLookingJK3MP( );

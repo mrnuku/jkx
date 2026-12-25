@@ -130,7 +130,8 @@ void jkxNPCSpawner::Event_Create( ) {
 	const char *keys[] = { "actor_use_function", "attack_function", "victory_function",	   "actor_player_usable",
 						   "paintarget",		 "source_target2",	"source_target3",	   "source_target4",
 						   "teamowner",			 "teamnodmg",		"alliedTeam",		   "npc_map_team",
-						   "showhealth",		 "spawnscript",		"actor_pain_function", "fleescript" };
+						   "showhealth",		 "spawnscript",		"actor_pain_function", "fleescript",
+						   "awakescript" };
 	for ( const char *key : keys ) {
 		if ( spawnArgs.FindKey( key ) ) {
 			args.Set( key, spawnArgs.GetString( key ) );

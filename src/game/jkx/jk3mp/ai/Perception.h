@@ -1,5 +1,7 @@
 #pragma once
 
+class idEntity;
+
 namespace jkx {
 
 enum class npcTeamMP_t {
@@ -8,6 +10,8 @@ enum class npcTeamMP_t {
 	Player,
 	Neutral
 };
+
+npcTeamMP_t ArenaNPCSide( const idEntity &actor, bool opponent = false, bool retaining = false );
 
 // NPC_ValidEnemy treats FFA clients as player allies. The older ValidEnemy
 // retention check instead switches on the session's red/blue team alone.

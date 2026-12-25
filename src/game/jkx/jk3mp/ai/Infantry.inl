@@ -48,8 +48,11 @@ static bool ShootJK3MP( jkxNPC &actor, const idDict &definition, weapon_t weapon
 
 bool jkxNPC::InfantryPatrolJK3MP( ) {
 	const int now = gameLocal.time;
-	if ( combat.fl.ignoreEnemies || spawnArgs.GetInt( "mind_trick_until" ) >= now ||
-		 !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+	// Sleep shuffle calls the stealth test directly rather than going
+	// through patrol's confusion and LOOK_FOR_ENEMIES checks.
+	const bool shuffle = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" );
+	if ( !shuffle && ( combat.fl.ignoreEnemies || spawnArgs.GetInt( "mind_trick_until" ) >= now ||
+					   !spawnArgs.GetBool( "look_for_enemies", "1" ) ) ) {
 		return false;
 	}
 	const idVec3		   origin = jkx::OutcastActorOrigin( *this );
@@ -172,19 +175,46 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
 		spawnArgs.Delete( "infantryTarget" );
-		if ( !InfantryPatrolJK3MP( ) ) {
+		jkx::CombatSquadJK3MP( *this );
+		const bool investigating = spawnArgs.FindKey( "investigateUntil" ) != NULL;
+		if ( InfantryPatrolJK3MP( ) ) {
+			if ( investigating ) {
+				jkx::InvestigationSpeechJK3MP( *this, "snd_detected", 5 );
+			}
+		} else if ( !InvestigateJK3MP( investigating ) ) {
 			UpdateGoalJK3MP( );
 		}
+		return true;
+	}
+	if ( spawnArgs.FindKey( "investigateUntil" ) ) {
+		if ( spawnArgs.GetBool( "investigateWalk" ) && move.moveCommand == MOVE_TO_POSITION &&
+			 move.moveDest.Compare( spawnArgs.GetVector( "investigateDestination" ), 0.01f ) ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		spawnArgs.Delete( "investigateUntil" );
+		spawnArgs.Delete( "investigateWalk" );
+	}
+	if ( !jkx::CombatSquadJK3MP( *this ) && jkx::TimerDone( spawnArgs, "flee", now ) &&
+		 DangerJK3MP( jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DANGER, false ) ) ) {
 		return true;
 	}
 	const int	 targetId = gameLocal.GetSpawnId( target );
 	const idVec3 spot	  = jkx::ArenaSenseOrigin( *target );
 	if ( spawnArgs.GetInt( "infantryTarget" ) != targetId ) {
+		if ( spawnArgs.GetInt( "infantryTarget" ) && spawnArgs.GetBool( "infantryScout" ) ) {
+			ReleaseCombatPoint( );
+			jkx::OrderJK3MP( *this, jk2::squadState_t::IDLE );
+		}
 		spawnArgs.SetInt( "infantryTarget", targetId );
 		spawnArgs.SetInt( "lastClearShotTime", now );
 		spawnArgs.SetInt( "lastSeenEnemyTime", now );
 		spawnArgs.SetVector( "enemyLastSeenPos", spot );
-		spawnArgs.Delete( "infantryScout" );
+	}
+	// ST_Commander acts on the last completed group contact. The current
+	// member contributes this frame's sight and shot results afterwards.
+	jkx::CommandSquadJK3MP( *this );
+	if ( target != GetEnemy( ) || spawnArgs.GetBool( "fleeUnarmed" ) ) {
+		return true;
 	}
 	const int	 skill		= g_npcspskill.GetInteger( );
 	const idVec3 eyes		= jk2::ActorHeadSpot( *this );
@@ -232,60 +262,17 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		spawnArgs.SetInt( "enemyLastSeenTime", now );
 		jkx::InfantryAimJK3MP( spawnArgs, -1, now, skill );
 	}
-	const bool scripted	 = move.goalEntity && move.moveCommand != MOVE_TO_ENEMY;
-	const bool chase	 = spawnArgs.GetBool( "chaseEnemies", "1" ) && !spawnArgs.GetBool( "no_groups" ) &&
-						   jkx::TimerDone( spawnArgs, "flee", now );
-	int		   lastClear = spawnArgs.GetInt( "lastClearShotTime" );
-	int		   lastSeen	 = spawnArgs.GetInt( "lastSeenEnemyTime" );
-	idVec3	   lastSpot	 = spawnArgs.GetVector( "enemyLastSeenPos" );
-	bool	   runner	 = false;
-	int		   members	 = 1;
-	if ( !clear && !spawnArgs.GetBool( "no_groups" ) && target->IsType( idActor::Type ) ) {
-		// Share the most recent direct observation among active infantry
-		// fighting the same opponent. Never carry it across a recycled slot.
-		for ( idEntity *member = gameLocal.spawnedEntities.Next( ); member; member = member->spawnNode.Next( ) ) {
-			if ( member == this || member->health <= 0 || !member->IsType( jkxNPC::Type ) ||
-				 member->GetInstance( ) != GetInstance( ) || member->spawnArgs.GetInt( "infantryTarget" ) != targetId ||
-				 static_cast<jkxNPC *>( member )->GetEnemy( ) != target || member->spawnArgs.GetBool( "no_groups" ) ||
-				 jkx::ArenaNPCSide( *member ) != jkx::ArenaNPCSide( *this ) ) {
-				continue;
-			}
-			++members;
-			lastClear = Max( lastClear, member->spawnArgs.GetInt( "lastClearShotTime" ) );
-			if ( member->spawnArgs.GetInt( "lastSeenEnemyTime" ) > lastSeen ) {
-				lastSeen = member->spawnArgs.GetInt( "lastSeenEnemyTime" );
-				lastSpot = member->spawnArgs.GetVector( "enemyLastSeenPos" );
-			}
-			runner |= member->spawnArgs.GetBool( "infantryScout" );
-		}
-	}
-	bool scout = spawnArgs.GetBool( "infantryScout" );
-	if ( scout && ( clear || !chase ) ) {
-		if ( !scripted ) {
-			StopMove( MOVE_STATUS_DONE );
-		}
-		scout = false;
-	} else if ( !scout && !runner && jkx::InfantryScoutJK3MP( chase, scripted, clear, now - lastClear ) &&
-				jkx::TimerDone( spawnArgs, "roamTime", now ) && target->IsType( idActor::Type ) ) {
-		const bool lost = now - lastSeen > 10000;
-		if ( lost || !jk2::RandomInteger( gameLocal.random, members + 1 ) ) {
-			// ST_TrackEnemy searches the last sighting. ST_HuntEnemy uses
-			// the enemy itself when a scout cannot obtain a combat point.
-			const int hold = lost ? 500 + jk2::RandomInteger( gameLocal.random, 1001 )
-								  : 250 + jk2::RandomInteger( gameLocal.random, 751 );
-			spawnArgs.SetInt( "stick", now + hold );
-			spawnArgs.Delete( "stand" );
-			spawnArgs.SetInt( "scoutTime", now + hold + 5000 + jk2::RandomInteger( gameLocal.random, 5001 ) );
-			spawnArgs.SetInt( "attackDelay", now + ( lost ? 1000 + jk2::RandomInteger( gameLocal.random, 1001 )
-														  : 250 + jk2::RandomInteger( gameLocal.random, 251 ) ) );
-			spawnArgs.SetBool( "trackLastSpot", lost );
-			spawnArgs.SetVector( "trackPosition",
-								 lastSpot - jkx::ArenaSenseOrigin( *target ) + target->GetPhysics( )->GetOrigin( ) );
-			scout = true;
-		}
-	}
-	spawnArgs.SetBool( "infantryScout", scout );
+	const bool inPVS = visible || SharesPVS( *target );
+	jkx::SquadContactJK3MP( *this, inPVS, visible, clear );
 	const bool recovering = rocket && now < spawnArgs.GetInt( "weaponUntil" );
+	// Reaching cover ends the retreat even if the flee timer is still running.
+	CheckScoutArrivalJK3MP( visible, clear, recovering );
+	const bool			scout	 = spawnArgs.GetBool( "infantryScout" );
+	const jk2::squad_t *group	 = jkx::CurrentSquadJK3MP( *this );
+	const int			lastSeen = group ? group->lastSeenEnemyTime : spawnArgs.GetInt( "lastSeenEnemyTime" );
+	const bool			runner	 = group && ( group->stateCounts[ static_cast<int>( jk2::squadState_t::SCOUT ) ] ||
+											  group->stateCounts[ static_cast<int>( jk2::squadState_t::TRANSITION ) ] ||
+											  group->stateCounts[ static_cast<int>( jk2::squadState_t::RETREAT ) ] );
 	if ( recovering ) {
 		// During launcher recovery the current goal is retained without a movement command.
 		if ( !clear ) {
@@ -293,22 +280,10 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		} else {
 			spawnArgs.SetInt( "attackDelay", now + 3000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 		}
-	} else if ( scout && !scripted && jkx::TimerDone( spawnArgs, "stick", now ) && CanMove( ) ) {
-		if ( spawnArgs.GetBool( "trackLastSpot" ) ) {
-			const idVec3 destination = spawnArgs.GetVector( "trackPosition" );
-			if ( ( destination - physicsObj.GetOrigin( ) ).LengthSqr( ) <= 16 * 16 ) {
-				spawnArgs.SetBool( "infantryScout", false );
-				StopMove( MOVE_STATUS_DONE );
-			} else {
-				MoveTo( destination, 16 );
-			}
-		} else {
-			MoveToEnemy( );
-		}
-	} else {
+	} else if ( !scout && !spawnArgs.GetInt( "cp_point" ) ) {
 		UpdateGoalJK3MP( );
 	}
-	if ( visible || ( !scout && SharesPVS( *target ) ) ) {
+	if ( visible || ( !scout && inPVS ) ) {
 		TurnToward( spot );
 	}
 	if ( recovering ) {

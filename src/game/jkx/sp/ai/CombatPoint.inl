@@ -19,8 +19,11 @@ inline bool OwnsCombatPoint( const idAI &actor, const idEntity &point ) {
 }
 
 inline bool ReserveCombatPoint( idAI &actor, idEntity &point, const idEntity *target ) {
-	if ( gameLocal.isMultiplayer || actor.GetGameTitle( ) == TITLE_UNSET || actor.health <= 0 ||
-		 !point.spawnArgs.GetBool( "combat_point" ) || !CombatPointFree( actor, point ) ) {
+	if ( ( gameLocal.isMultiplayer &&
+		   ( !gameLocal.isServer || actor.GetGameTitle( ) != GAME_JK3 || actor.GetInstance( ) != point.GetInstance( ) ||
+			 ( target && actor.GetInstance( ) != target->GetInstance( ) ) ) ) ||
+		 actor.GetGameTitle( ) == TITLE_UNSET || actor.health <= 0 || !point.spawnArgs.GetBool( "combat_point" ) ||
+		 !CombatPointFree( actor, point ) ) {
 		return false;
 	}
 	const int next	   = gameLocal.GetSpawnId( &point );

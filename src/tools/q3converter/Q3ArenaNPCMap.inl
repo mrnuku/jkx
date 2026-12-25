@@ -114,6 +114,18 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		if ( !pain && !WriteTargetString( out, entities, i, "painscript", "actor_pain_function" ) ) {
 			return false;
 		}
+		if ( !ArenaNPCScript( entities, i, script, "awakescript" ) ) {
+			return false;
+		}
+		const bool awake = script[ 0 ] != 0;
+		if ( awake ) {
+			out.Text( "\"awakescript\" \"jk3::icarus_npc_awake_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+		}
+		if ( !awake && !WriteTargetString( out, entities, i, "awakescript", "awakescript" ) ) {
+			return false;
+		}
 		if ( !ArenaNPCScript( entities, i, script, "fleescript" ) ) {
 			return false;
 		}

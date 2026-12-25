@@ -12,6 +12,7 @@
 #include "../sp/ai/Scout.h"
 #include "../weapon/SaberBlade.h"
 #include "Squad.h"
+#include "../jk3mp/ai/Squad.h"
 #include "SquadTactics.h"
 #include "StormtrooperTactics.h"
 #include "../sp/ai/Companion.h"
@@ -618,11 +619,18 @@ bool jkxNPC::EvaluateCombatPoint( idEntity &point, const idEntity &target, int &
 }
 
 bool jkxNPC::RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost ) {
-	if ( !jkx::CombatPointFree( *this, point ) ) {
+	if ( ( gameLocal.isMultiplayer &&
+		   ( GetInstance( ) != point.GetInstance( ) || jkx::OwnsCombatPoint( *this, point ) ) ) ||
+		 !jkx::CombatPointFree( *this, point ) ) {
 		return false;
 	}
-	if ( !aas || !CombatPointDestination( point, destination ) ) {
+	if ( !CombatPointDestination( point, destination ) ) {
 		return false;
+	}
+	if ( !aas ) {
+		area = 0;
+		cost = 0;
+		return gameLocal.isMultiplayer && jkx::SquadRouteJK3MP( *this, destination, &point );
 	}
 	const idVec3 origin	  = physicsObj.GetOrigin( );
 	const int	 from	  = PointReachableAreaNum( origin );
@@ -647,7 +655,8 @@ bool jkxNPC::MoveToRetreatPoint( bool reselect, const idVec3 *danger, bool requi
 	int				  bestPass	   = 4;
 	float			  bestDistance = 0.0f;
 	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
-		if ( !point->spawnArgs.GetBool( "combat_point" ) || ( point->spawnArgs.GetInt( "spawnflags" ) & 8 ) ) {
+		if ( ( gameLocal.isMultiplayer && point->GetInstance( ) != GetInstance( ) ) ||
+			 !point->spawnArgs.GetBool( "combat_point" ) || ( point->spawnArgs.GetInt( "spawnflags" ) & 8 ) ) {
 			continue;
 		}
 		const idVec3 origin	  = point->GetPhysics( )->GetOrigin( );
@@ -716,25 +725,33 @@ idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
 	idEntity	*best		   = NULL;
 	const bool	 ranked		   = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 &&
 								 ( spawnArgs.GetInt( "squadPointFlags" ) & CP_NEAREST );
-	const int	 waypoint	   = ranked ? NearestWaypoint( *this, -1 ) : -1;
+	const int waypoint = ranked ? NearestWaypoint( *this, -1 )
+						 : gameLocal.isMultiplayer && ( spawnArgs.GetInt( "squadPointFlags" ) & CP_NEAREST )
+							 ? jkx::SearchNodeJK3MP( *this )
+							 : -1;
 	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
-		if ( !point->spawnArgs.GetBool( "combat_point" ) ) {
+		if ( ( gameLocal.isMultiplayer && point->GetInstance( ) != GetInstance( ) ) ||
+			 !point->spawnArgs.GetBool( "combat_point" ) ) {
 			continue;
 		}
 		const idVec3 position = point->GetPhysics( )->GetOrigin( );
 		const idVec3 offset	  = position - enemyPosition;
 		const float	 distance = offset.LengthSqr( );
 		const int	 marker	  = point->spawnArgs.GetInt( "spawnflags" );
-		// Academy collects around the squad member. The enemy remains
+		// Academy SP collects around the squad member. The enemy remains
 		// the reference for approach, flank and retreat tests.
-		const float collectionDistance =
-			GetGameTitle( ) == jkx::GAME_JK3 ? ( position - origin ).LengthSqr( ) : distance;
+		const float collectionDistance = AcademyBehavior( ) ? ( position - origin ).LengthSqr( ) : distance;
 		if ( collectionDistance >= Square( 512.0f ) || ( marker & 8 ) ||
 			 spawnArgs.GetInt( "cp_failed" ) == gameLocal.GetSpawnId( point ) ) {
 			continue;
 		}
 		int routeCost = 0;
-		if ( !EvaluateCombatPoint( *point, target, routeCost ) ) {
+		idVec3 routed;
+		int	   area;
+		// Academy MP checks the requested flags in NPC_FindCombatPoint.
+		// The SDK's unconditional closer-to-enemy test would reject retreat.
+		if ( gameLocal.isMultiplayer ? !RouteToFreePoint( *point, routed, area, routeCost )
+									 : !EvaluateCombatPoint( *point, target, routeCost ) ) {
 			continue;
 		}
 		trace_t sight;
@@ -786,12 +803,14 @@ idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
 		// or inaccessible points even when the authored graph has a rank.
 		const int destination = point->spawnArgs.GetInt( "combat_waypoint", "-1" );
 		if ( ( flags & CP_NEAREST ) && waypoint >= 0 && destination >= 0 ) {
-			routeCost = WaypointPathCost( waypoint, destination );
+			routeCost = gameLocal.isMultiplayer ? jkx::CombatRouteCostJK3MP( *this, waypoint, destination )
+												: WaypointPathCost( waypoint, destination );
 			if ( routeCost >= InfiniteWaypointCost ) {
 				continue;
 			}
 		}
-		const float score = ranked && ( flags & CP_NEAREST ) ? float( routeCost ) : collectionDistance;
+		const bool	pathRank = ranked || ( gameLocal.isMultiplayer && waypoint >= 0 && destination >= 0 );
+		const float score	 = pathRank && ( flags & CP_NEAREST ) ? float( routeCost ) : collectionDistance;
 		if ( pass < bestPass || ( pass == bestPass && score < bestScore ) ) {
 			best	  = point;
 			bestScore = score;

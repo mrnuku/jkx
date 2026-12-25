@@ -787,7 +787,7 @@ static void TestArenaInfantry( ) {
 { classname worldspawn }
 { classname info_player_deathmatch origin "0 0 24" }
 { classname NPC_Stormtrooper NPC_type snowtrooper fullName "Guard One" spawnscript "scenes/start" parm16 tail origin "64 0 24" }
-{ classname NPC_StormtrooperOfficer spawnscript bs_cinematic attackscript "scenes/shot" painscript "scenes/hit" fleescript bs_wait parm2 fire origin "128 0 24" }
+{ classname NPC_StormtrooperOfficer spawnscript bs_cinematic attackscript "scenes/shot" painscript "scenes/hit" awakescript "scenes/wake" fleescript bs_wait parm2 fire origin "128 0 24" }
 { classname NPC_StormtrooperOfficer spawnflags 14 origin "192 0 24" }
 { classname NPC_SwampTrooper spawnflags 1 origin "256 0 24" }
 { classname NPC_Tusken spawnflags 1 origin "320 0 24" }
@@ -824,6 +824,7 @@ static void TestArenaInfantry( ) {
 	Check( strstr( out, "\"spawnscript\" \"jk3::icarus_npc_spawn_2\"" ) &&
 			   strstr( out, "\"fullName\" \"Guard One\"" ) && strstr( out, "\"source_parm16\" \"tail\"" ) &&
 			   strstr( out, "\"attack_function\" \"jk3::icarus_npc_attack_3\"" ) &&
+			   strstr( out, "\"awakescript\" \"jk3::icarus_npc_awake_3\"" ) &&
 			   strstr( out, "\"actor_pain_function\" \"jk3::icarus_npc_pain_3\"" ) &&
 			   strstr( out, "\"fleescript\" \"bs_wait\"" ) && strstr( out, "\"source_parm2\" \"fire\"" ) &&
 			   strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),

@@ -38,6 +38,8 @@ enum class routeResult_t {
 routeResult_t FollowRouteJK3MP( const idAI &actor, const idVec3 &goal, const idEntity *target, arenaRoute_t &route,
 								idVec3 &next );
 bool SearchPositionJK3MP( const idAI &actor, int index, idVec3 &feet );
+int FleeNeighborJK3MP( const idAI &actor, const idVec3 &danger );
+int CombatRouteCostJK3MP( const idAI &actor, int start, int end );
 int SearchNeighborJK3MP( const idAI &actor, int index );
 void ClearArenaWaypoints( );
 void InitArenaWaypoints( int instance );

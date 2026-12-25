@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../OutcastRandom.h"
 #include "AlertEvents.h"
+#include "../jk3mp/ai/Perception.h"
 #include "SightGrid.h"
 #include "Waypoints.h"
 #include "NPC.h"
@@ -262,7 +263,9 @@ static bool DangerousTo( const idActor &actor, const alertEvent_t &event ) {
 	const idEntity *source = owner.GetEntity( );
 	const bool		client = source && source->IsType( idActor::Type );
 	return HostileDanger( event.level, client, source == &actor,
-						  client && static_cast<const idActor *>( source )->team == actor.team );
+						  client && ( gameLocal.isMultiplayer
+										  ? ArenaNPCSide( *source ) == ArenaNPCSide( actor )
+										  : static_cast<const idActor *>( source )->team == actor.team ) );
 }
 
 bool DangerMusicJK2( const idPlayer &player ) {

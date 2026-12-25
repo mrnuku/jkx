@@ -5849,6 +5849,9 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X82MPTest.inl"
 #include "X82SPTest.inl"
 #include "X82SharedTest.inl"
+#include "X83MPTest.inl"
+#include "X83SharedTest.inl"
+#include "X83SPTest.inl"
 #include "X8MissionMPTest.inl"
 #include "X7SiegeDamageTest.inl"
 static_assert( jkx::SiegeRosterSlotJK3MP( false, 1, 1, 1, 6, 6 ) == 6 );

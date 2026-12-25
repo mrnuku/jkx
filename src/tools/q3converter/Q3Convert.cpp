@@ -11958,6 +11958,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_pain" ) ) ) ) {
 				return false;
 			}
+			if ( !ArenaNPCScript( entities, i, callback, "awakescript" ) ||
+				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_awake" ) ) ) ) {
+				return false;
+			}
 			if ( !ArenaNPCScript( entities, i, callback, "fleescript" ) ||
 				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
 									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_flee" ) ) ) ) {
