@@ -5,6 +5,40 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+## Compare physical and observed ownership
+
+For [L0–L7](roadmap/jkx.md#ownership-migration), use the matching register,
+current gameplay inventory, its Tree-sitter environment and the warm `jkx`
+resolver. Run from the repository root.
+
+```text
+python tools/jkx/sourcemap.py --ownership
+```
+
+The command resolves live blocks and applies the same sharing invalidation as
+the dashboard. It writes local `.tmp/sourcemap/ownership.md` and
+`.tmp/sourcemap/ownership.json`. The usual dashboard `--write` also emits
+the report from the same resolver pass. Compare the matrix column totals by name
+with the [dashboard](jkx-sourcemap.md#implementation-sharing) at the same
+revision. Each mapping target counts once. The file queue groups exact
+resolved ranges, so duplicated targets need only one location inspection.
+Use the JSON block ID and one-based target number to recover each review.
+
+Physical scope is the first scope directory below `src/game/jkx/`, with
+legacy unprefixed subsystems counted as common. External paths include SDK
+and converter targets. They contribute to totals only. A candidate has one
+reviewed active participant set with a different conventional folder.
+Aligned files already match. Inactive decisions have no destination.
+Mixed files or ranges have multiple active sets. Irregular ones have a
+single set outside the nine scopes. Pending or unresolved targets make
+the file incomplete, even if other ranges suggest a move. Unresolved
+targets retain their registered path and count separately from resolved
+ranges. Resolver unavailability fails the command.
+
+Review unmapped code, guards, dispatcher responsibilities and include
+dependencies before extracting a policy. Keep the report local. Running
+it changes neither register evidence nor gameplay scores.
+
 ## Discover completion batches
 
 Run these commands from the JKX root with the matching register checked out.

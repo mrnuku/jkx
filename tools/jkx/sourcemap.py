@@ -751,6 +751,8 @@ def main():
     for name in ("write", "check", "audit", "discover", "discover-jkx", "migrate", "check-blocks", "generate-candidates"):
         mode.add_argument("--" + name, action="store_true")
     mode.add_argument("--affected", action="store_true")
+    mode.add_argument("--ownership", action="store_true",
+                      help="Compare physical JKX folders with live implementation sharing reviews")
     for action in ("discover", "write", "check"):
         mode.add_argument(f"--{action}-batches", dest="batches", action="store_const", const=action,
                           help=f"{action.capitalize()} the X0–X12 completion batches from registered outcomes")
@@ -770,7 +772,7 @@ def main():
         return
     # Drop prior reviews as each partition is decoded. Only read-only
     # dashboard commands may omit them. Migration and review need every entry.
-    register = store.load(REGISTER, project=dashboard_row if args.write or args.check else None)
+    register = store.load(REGISTER, project=dashboard_row if args.write or args.check or args.ownership else None)
     if args.migrate:
         text = blocks.migrate(json.dumps(register, ensure_ascii=False, indent=2))
         register = json.loads(text, object_pairs_hook=unique)
@@ -826,7 +828,14 @@ def main():
         blocks.save_links(REGISTER, register)
         return
     register = blocks.effective(register, report)
-    blocks.write_local("sharing.json", list(sharing.inventory(register)))
+    sharing_rows = list(sharing.inventory(register))
+    if args.ownership or args.write:
+        import sourcemap_ownership
+        sourcemap_ownership.write(sharing_rows)
+        if args.ownership:
+            return
+    blocks.write_local("sharing.json", sharing_rows)
+    del sharing_rows
     if args.affected and args.location:
         path, _, line = args.location.rpartition(":")
         references = report["reverse"]["files"].get(Path(path).as_posix(), [])
