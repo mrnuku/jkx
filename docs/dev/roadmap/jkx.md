@@ -693,6 +693,16 @@ opening an explicit scratch file. The filesystem probe fixture checks
 thread isolation, nested scope restoration and handled missing files.
 The Release client and dedicated builds passed.
 
+The full Pit recipe initially stopped at the swamptrooper's hand-loss
+sound. The Outcast stormpilot, stormtrooper and swamptrooper all name
+`sound/chars/stormtrooper/bodyfall%d.wav` (1–2) for
+`BOTH_RIGHTHANDCHOPPEDOFF`. Neither extension resolves. The converter
+now applies the existing missing-sample rule by bank and range. The
+separate `bodyfall_trooper` impact bank stays intact. The clean-profile
+repeat exported the guard and dependent weapons without converter
+warnings. Compare `.tmp/jkx/setup-recipes/20261225T163453.814147Z/pit.log`
+and `.tmp/jkx/setup-recipes/20261225T163925.258301Z/pit.log`.
+
 Q6 remains open for publishing the remaining base declarations and gameplay
 dependencies, linking campaign products and measuring the integrated
 installer. The command comparisons above do not establish a playable

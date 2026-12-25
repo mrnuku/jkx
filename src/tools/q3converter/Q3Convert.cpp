@@ -11708,9 +11708,9 @@ static bool JK2AnimationSample( assetSet_t &assets, const char *actor, const idS
 		if ( !assets.Find( source, entry ) ) {
 			source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
 			if ( !assets.Find( source, entry ) ) {
-				// Retail has no stormtrooper hand-loss bodyfall or shadowtrooper
-				// death bank. CG_PlayerAnimSounds skips the missing sample.
-				if ( ( !idStr::Icmp( actor, "stormtrooper" ) && stem == "chars/stormtrooper/bodyfall" ) ||
+				// Stormpilot, stormtrooper and swamptrooper all reference the
+				// same absent hand-loss bank. CG_PlayerAnimSounds skips it.
+				if ( ( stem == "chars/stormtrooper/bodyfall" && first == 1 && last == 2 ) ||
 					 ( !idStr::Icmp( actor, "shadowtrooper" ) && stem == "chars/shadowtrooper/misc/death" ) ) {
 					if ( banks ) {
 						common->Printf( "jkxQ3Convert: omitted missing JK2 %s gesture bank %s (%d..%d)\n", actor,
