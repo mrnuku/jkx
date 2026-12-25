@@ -262,7 +262,7 @@ The Q0–Q9 campaign prepares independent Outcast, Academy and combined installa
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
 release preparation. Q0 through Q5 cover inventory, planning, conversion
-compatibility and the native package writer. Q6 is next. Full retail setup,
+compatibility and the native package writer. Q6 is in progress. Full retail setup,
 first use and startup qualification remain in Q6–Q9.
 
 | Stage | Deliverable | Acceptance check |
@@ -273,7 +273,7 @@ first use and startup qualification remain in Q6–Q9.
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
-| Q6 | Generate base packs and export all playable maps for installed titles at setup. | Check scene equivalence against full conversion, including brush geometry, model placement and script references. Measure both install orders, each title alone and removal of either. Show item progress, elapsed time, bytes and actionable failures. |
+| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Retail media](#q6-retail-setup) passed both orders and removals. Check scene equivalence against full conversion, including brush geometry, model placement and script references. Measure complete setup and show item progress, elapsed time, bytes and actionable failures. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
@@ -579,6 +579,38 @@ finished archive. Publish packs and installation records as one recoverable
 generation. Keep pending files out of the mount list and restore the last
 valid generation after interruption. Replace affected packs as units. Avoid
 incremental patch chains and preserve unaffected packs.
+
+#### Q6 retail setup
+
+The first retail exports rejected oversized decoded audio packs in both
+games. The planner now scans MP3 frame lengths without synthesizing PCM,
+reserves space for WAV expansion and ZIP headers and starts numbered audio
+volumes before reaching the signed file limit. Per-volume fingerprints
+cover the actual sorted jobs. Progress reports count completed items,
+payload bytes written and elapsed milliseconds. The local media index
+tracks both consumers of the shared pack. `jkxQ3Convert --title jk2 remove`
+or its `jk3` equivalent retires that title's owned media under the same
+publication lease and journal, without requiring the source archives.
+
+Run `python tools/tests/jkx_retail_pack.py --q4 <root> --outcast <base> --academy <base>`.
+The isolated Vulkan workers on client `c5f3ab69d3fb` produced identical
+checksums for both installation orders. Each removal restored the surviving
+standalone file set and preserved the unrelated test file. See
+`.tmp/jkx/retail-pack/20261225T160733.314050Z/summary.json`.
+
+| Media step | Outcast first | Academy first |
+|---|---:|---:|
+| First title | 47.797 s | 73.640 s |
+| Add other title | 72.078 s | 47.328 s |
+| Remove first title | 13.407 s | 16.359 s |
+
+Combined output contained 29,288 members in seven PK4s totaling
+7,276,648,726 bytes. Each title used one image and two audio/video packs,
+plus 1,453 shared images in a single 73,723,291-byte pack. Media alone
+uses approximately the provisional two-minute setup budget. Measure
+decoding, compression, verification and map costs before moving more
+expensive jobs into setup. These timings exclude the installer UI,
+scene packs and remaining gameplay assets.
 
 #### Automatic installer verification
 
