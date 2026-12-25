@@ -46,6 +46,7 @@ private:
 	float idealPitch = 0.0f;
 	int	  idleTime	 = 0;
 	int	  aimFrame	 = -1;
+	int	  lastAimTime = -1;
 	void RemoveMP( bool destroyed, idEntity *attacker );
 	idPhysics_RigidBody body;
 	int					ownerTeam	 = 0;

@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "WeaponThermal.h"
 #include "TriggerPolicy.h"
+#include "../jk3sp/vehicle/RiderWeapon.h"
 #include "../mp/Charge.h"
 #include "Weapon.h"
 
@@ -44,6 +45,64 @@ void jkxWeaponThermal::ProcessTrigger( bool altFire ) {
 		weaponChargeTime = gameLocal.time;
 		chargeAlternate	 = alternate;
 		StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
+	}
+}
+
+void jkxWeaponThermal::RiderTriggerJK3SP( const idMat3 &axis, bool enabled, bool attack, bool alternate ) {
+	if ( !enabled || wfl.disabled || ( weaponChargeTime >= 0 && chargeAlternate ) ) {
+		CancelTrigger( );
+		return;
+	}
+	// PM_RidingVehicle reserves alternate attack for the vehicle. It
+	// bypasses PM_Weapon altogether, so a held throw is not released.
+	if ( alternate ) {
+		return;
+	}
+	if ( gameLocal.time < nextAttackTime ) {
+		nextAttackTime = jkx::RiderWeaponDeadlineJK3SP( gameLocal.time, nextAttackTime, gameLocal.msec, false );
+		return;
+	}
+	if ( attack ) {
+		const bool saved = wsfl.attack;
+		wsfl.attack		 = true;
+		ProcessTrigger( false );
+		wsfl.attack = saved;
+		return;
+	}
+	if ( weaponChargeTime < 0 ) {
+		return;
+	}
+	const int held = gameLocal.time - weaponChargeTime;
+	CancelTrigger( );
+	idVec3 hand;
+	idMat3 joint;
+	if ( !worldModel || !worldModel->GetMasterPosition( hand, joint ) ) {
+		return;
+	}
+	// FireWeapon uses the visible rider's weapon point and forward axis.
+	// The hidden first-person view model must not supply a launch point.
+	const idVec3 muzzle			= hand + owner->spawnArgs.GetVector( "weapon_offset" ) * joint;
+	const idVec3 previousOrigin = playerViewOrigin;
+	const idMat3 previousAxis	= playerViewAxis;
+	const idVec3 previousPush	= pushVelocity;
+	playerViewOrigin			= muzzle;
+	playerViewAxis				= axis;
+	pushVelocity.Zero( );
+	throwTime				  = held;
+	const fireProfile_t shot  = FireProfile( false );
+	const bool			fired = AttackWithAmmoCost( false, shot.numProjectiles, shot.spread, 0.0f, shot.power,
+													shot.energyPerShot, true, 0.0f, &muzzle );
+	throwTime				  = 0;
+	playerViewOrigin		  = previousOrigin;
+	playerViewAxis			  = previousAxis;
+	pushVelocity			  = previousPush;
+	if ( fired ) {
+		const bool empty = AmmoAvailable( ) == 0;
+		nextAttackTime = jkx::RiderWeaponDeadlineJK3SP( gameLocal.time, gameLocal.time + ( empty ? 50 : shot.fireTime ),
+														gameLocal.msec, false );
+		if ( empty ) {
+			jkxWeaponFire::OutOfAmmoChange( *owner, jkx::weapon_t::WP_THERMAL );
+		}
 	}
 }
 

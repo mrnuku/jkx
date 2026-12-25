@@ -25,6 +25,7 @@
 #include "../sp/LookEnemy.h"
 #include "../weapon/WeaponFire.h"
 #include "../weapon/WeaponSaber.h"
+#include "../weapon/WeaponThermal.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../jk3sp/vehicle/Effects.h"
 #include "../jk3sp/vehicle/Walker.h"
@@ -643,7 +644,8 @@ void jkxMount::StopExhaust( ) {
 	}
 }
 
-bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface, idVec3 *point, idVec3 *normal ) {
+bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface, idVec3 *point, idVec3 *normal,
+							 const idDict *weapon ) {
 	idVec3 base;
 	idVec3 first;
 	idVec3 second;
@@ -673,7 +675,13 @@ bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface, 
 	if ( normal ) {
 		*normal = direction[ 0 ];
 	}
-	gameLocal.PlayEffect( spawnArgs, effect, position, direction );
+	if ( weapon ) {
+		// EVENT_PLAYEFFECT transmits the posed local offset and axis. A
+		// joint-only event would lose the weighted GLM tag's offset.
+		PlayEffect( gameLocal.GetEffect( *weapon, effect ), position, direction, false, vec3_origin, true, false );
+	} else {
+		gameLocal.PlayEffect( spawnArgs, effect, position, direction );
+	}
 	return true;
 }
 
@@ -1021,6 +1029,14 @@ void jkxMount::AttachRiders( ) {
 			RiderBlasterPose( player, viewAxis, animal, pose, boostRight ? 1 : input.rightmove, attack,
 							  spawnArgs.GetBool( "trace_vehicle" ) );
 			return;
+		} else if ( jkx::WeaponFromRetail( selected, true ) == jkx::weapon_t::WP_THERMAL &&
+					slot == player.GetCurrentWeapon( ) && player.weapon &&
+					player.weapon->IsType( jkxWeaponThermal::Type ) ) {
+			const bool enabled = !spawnArgs.GetBool( "riderSwitching" ) && IsShootingEnabled( ) &&
+								 player.WeaponIsEnabled( ) && !gameLocal.inCinematic;
+			player.weapon->ShowWorldModel( );
+			static_cast<jkxWeaponThermal *>( player.weapon )
+				->RiderTriggerJK3SP( viewAxis, enabled, attack, ( input.buttons & BUTTON_ZOOM ) != 0 );
 		} else if ( !selected && player.weapon && player.weapon->GetWorldModel( ) &&
 					!player.weapon->GetWorldModel( )->IsHidden( ) ) {
 			player.weapon->Hide( );
@@ -1777,6 +1793,7 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 	}
 	idVec3 starts[ 12 ];
 	idVec3 directions[ 12 ];
+	idVec3 barrels[ 12 ];
 	for ( int i = 0; i < 12; ++i ) {
 		if ( !( volley.fire & ( 1 << i ) ) ) {
 			continue;
@@ -1784,6 +1801,7 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 		if ( !VehicleMuzzle( *definition, i + 1, starts[ i ], directions[ i ] ) ) {
 			return;
 		}
+		barrels[ i ]	   = directions[ i ];
 		const bool correct = spawnArgs.GetBool( va( "veh_weap%dAim", slot ) );
 		if ( arena ) {
 			VehicleAimJK3MP( *pilot, correct, starts[ i ], directions[ i ] );
@@ -1791,6 +1809,9 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 			VehicleAimJK3SP( *pilot, starts[ i ], directions[ i ] );
 		}
 	}
+	const jkx::muzzleTrace_t trace = arena ? jkx::muzzleTrace_t::FromOrigin : jkx::muzzleTrace_t::AtMuzzleHeight;
+	const idBounds bounds = arena ? idBounds( definition->GetVector( "mins" ), definition->GetVector( "maxs" ) )
+								  : idBounds( vec3_origin ).Expand( jkx::MuzzleRadius( trace ) );
 	for ( int i = 0; i < 12; ++i ) {
 		if ( volley.wait & ( 1 << i ) ) {
 			spawnArgs.SetInt( va( "gunReady%d", i + 1 ), gameLocal.time + volley.delay );
@@ -1798,14 +1819,25 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 		if ( !( volley.fire & ( 1 << i ) ) || ammo < cost ) {
 			continue;
 		}
-		if ( !LaunchVehicleShot( pilot, *definition, i + 1, starts[ i ], directions[ i ] ) ) {
+		const idVec3 launch = jkxBoltProjectile::TraceSetStartBounds( *this, starts[ i ], trace, bounds );
+		if ( !LaunchVehicleShot( pilot, *definition, i + 1, launch, directions[ i ] ) ) {
 			continue;
+		}
+		// The flash uses the original barrel even when aim or a wall
+		// changed the projectile. Only the arena bolts it to the vehicle.
+		if ( *definition->GetString( "fx_vehicle_muzzle" ) ) {
+			if ( arena ) {
+				const idStr tag = va( "muzzle%d", i + 1 );
+				VehiclePulse( tag, "fx_vehicle_muzzle", false, NULL, NULL, definition );
+			} else {
+				gameLocal.PlayEffect( *definition, "fx_vehicle_muzzle", starts[ i ], barrels[ i ].ToMat3( ) );
+			}
 		}
 		ammo -= cost;
 		spawnArgs.SetInt( va( "rounds%d", slot ), ammo );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 			gameLocal.Printf( "vehicleShot %d %s %s muzzle=%d ammo=%d origin=%s\n", gameLocal.time, GetName( ),
-							  name.c_str( ), i + 1, ammo, starts[ i ].ToString( 1 ) );
+							  name.c_str( ), i + 1, ammo, launch.ToString( 1 ) );
 		}
 	}
 	if ( arena && ( volley.fire & ( volley.fire - 1 ) ) == 0 ) {
@@ -1835,33 +1867,39 @@ bool jkxMount::VehicleMuzzle( const idDict &definition, int index, idVec3 &muzzl
 	if ( !IsShootingEnabled( ) || !TagPoint( va( "muzzle%d", index ), offset ) ) {
 		return false;
 	}
-	muzzle = physicsObj.GetOrigin( ) + offset * viewAxis;
-	trace_t		   trace;
-	const idBounds bounds( definition.GetVector( "mins" ), definition.GetVector( "maxs" ) );
-	gameLocal.TraceBounds( this, trace, physicsObj.GetAbsBounds( ).GetCenter( ), muzzle, bounds, MASK_SOLID, this );
-	if ( trace.fraction < 1.0f ) {
+	// WP_CalcVehMuzzle levels ground mounts. The campaign instead uses
+	// CG_Player's interpolated axis and horizontal velocity prediction.
+	const idMat3 axis = gameLocal.isMultiplayer && ( ArenaGroundMount( ) || ConfiguredWalker( ) )
+							? idAngles( 0, viewAngles.yaw, 0 ).ToMat3( )
+							: viewAxis;
+	muzzle			  = physicsObj.GetOrigin( ) + offset * axis;
+	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
+		trace_t		   trace;
+		const idBounds bounds( definition.GetVector( "mins" ), definition.GetVector( "maxs" ) );
+		gameLocal.TraceBounds( this, trace, physicsObj.GetAbsBounds( ).GetCenter( ), muzzle, bounds, MASK_SOLID, this );
+		return trace.fraction >= 1.0f;
+	}
+	if ( !gameLocal.isMultiplayer ) {
+		const idVec3 velocity = physicsObj.GetLinearVelocity( );
+		muzzle.x += jkx::MuzzleAdvanceJK3SP( velocity.x );
+		muzzle.y += jkx::MuzzleAdvanceJK3SP( velocity.y );
+	}
+	// Academy CG_Player uses the bolt's negative Y axis. Pose the two other tag vertices too.
+	idVec3 first;
+	idVec3 second;
+	if ( !TagPoint( va( "muzzle%dVertex0", index ), first ) || !TagPoint( va( "muzzle%dVertex1", index ), second ) ) {
 		return false;
 	}
-
-	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
-		// Academy CG_Player uses the bolt's negative Y axis. Pose the two other tag vertices too.
-		idVec3 first;
-		idVec3 second;
-		if ( !TagPoint( va( "muzzle%dVertex0", index ), first ) ||
-			 !TagPoint( va( "muzzle%dVertex1", index ), second ) ) {
-			return false;
-		}
-		idVec3 side = first - offset;
-		if ( !side.Normalize( ) ) {
-			return false;
-		}
-		forward = first - second;
-		forward -= side * ( side * forward );
-		if ( !forward.Normalize( ) ) {
-			return false;
-		}
-		forward *= viewAxis;
+	idVec3 side = first - offset;
+	if ( !side.Normalize( ) ) {
+		return false;
 	}
+	forward = first - second;
+	forward -= side * ( side * forward );
+	if ( !forward.Normalize( ) ) {
+		return false;
+	}
+	forward *= axis;
 	return true;
 }
 
@@ -1880,11 +1918,8 @@ bool jkxMount::LaunchVehicleShot( idEntity *owner, const idDict &definition, int
 	}
 	shot->Create( owner, muzzle, forward, this, owner );
 	shot->Launch( muzzle, forward, vec3_origin );
-	// WP_FireVehicleWeapon emits a flash for each muzzle that actually fired.
-	// Use the same posed socket as the shot, including linked banks.
-	if ( !gameLocal.isClient && definition.GetString( "fx_vehicle_muzzle" )[ 0 ] ) {
-		gameLocal.PlayEffect( definition, "fx_vehicle_muzzle", muzzle, forward.ToMat3( ), false, vec3_origin,
-							  gameLocal.isMultiplayer, false );
+	if ( spawnArgs.GetBool( "legacy_walker" ) && *definition.GetString( "fx_vehicle_muzzle" ) ) {
+		gameLocal.PlayEffect( definition, "fx_vehicle_muzzle", muzzle, forward.ToMat3( ) );
 	}
 	if ( !spawnArgs.GetBool( "legacy_walker" ) && !definition.FindKey( "veh_lifetime" ) &&
 		 definition.GetInt( "health" ) > 0 ) {

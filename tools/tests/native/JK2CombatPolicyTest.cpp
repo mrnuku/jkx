@@ -5891,6 +5891,9 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X101SharedTest.inl"
 #include "X101SPTest.inl"
 #include "X101MPTest.inl"
+#include "X102SharedTest.inl"
+#include "X102SPTest.inl"
+#include "X102MPTest.inl"
 #include "src/game/jkx/jk3mp/vehicle/PilotTimeout.h"
 static_assert( jkx::PilotTimeoutJK3MP( false, false, false, 0, 0, 20000, 0 ) == jkx::pilotTimeout_t::REFRESH );
 static_assert( jkx::PilotTimeoutJK3MP( true, true, false, 0, 0, 20000, 0 ) == jkx::pilotTimeout_t::REFRESH );

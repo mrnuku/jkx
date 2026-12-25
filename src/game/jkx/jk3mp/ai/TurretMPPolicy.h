@@ -43,9 +43,25 @@ constexpr bool TurretCandidateMP( float distance, float best, bool client, bool 
 	return distance < best || ( client && !foundClient );
 }
 
-constexpr float TurretAimHeightMP( float height ) {
-	// The Hoth gun aims halfway from Raven's player origin to the top
-	// of the hull. Native player heights include the 24 units below it.
-	return 24.0f + ( height - 24.0f ) * 0.5f;
+// Hoth can replace a nearer victim with an AT-ST, but a subsequent
+// nearer non-walker still wins. G2 instead favours its first client.
+constexpr bool HothCandidateMP( float distance, float best, bool walker, bool hasBest, bool bestWalker ) {
+	return distance < best || ( walker && hasBest && !bestWalker );
+}
+
+constexpr int TurretRescanMP( int now, bool client ) {
+	return now + ( client ? 3000 : 500 );
+}
+
+// UpdateClientRenderinfo uses ps.viewheight even on non-humanoids.
+// PM_CheckDuck sets DEFAULT_MAXS_2 or CROUCH_MAXS_2 minus four.
+constexpr float TurretClientEyeMP( bool crouched ) {
+	return crouched ? 12.0f : 36.0f;
+}
+
+constexpr float TurretAimHeightMP( float height, float offset = 24.0f ) {
+	// Hoth aims halfway from Raven's origin to the hull top. Flying
+	// droids already retain their native origin instead of standing on it.
+	return offset + ( height - offset ) * 0.5f;
 }
 }

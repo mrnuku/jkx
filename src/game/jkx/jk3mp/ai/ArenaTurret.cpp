@@ -1,6 +1,10 @@
 #include "../../../Game_local.h"
 #include "ArenaTurret.h"
 #include "ArenaTurretHead.h"
+#include "NPCSpawn.h"
+#include "../../ai/NPC.h"
+#include "../../vehicle/Mount.h"
+#include "../../weapon/WeaponFire.h"
 #include "../../weapon/TurretBolt.h"
 #include "../BrushDamage.h"
 #include "../Dispenser.h"
@@ -226,12 +230,42 @@ void jkxArenaTurret::ClientPredictionThink( ) {
 }
 
 static bool TurretSpectator( const idEntity &other ) {
-	return other.IsType( idPlayer::Type ) && static_cast<const idPlayer &>( other ).spectating;
+	if ( !other.IsType( idPlayer::Type ) ) {
+		return false;
+	}
+	const idPlayer &player = static_cast<const idPlayer &>( other );
+	// OpenJK also drops temporary spectators while waiting for the Siege wave.
+	return player.spectating || gameLocal.mpGame.SiegeWaitingJK3MP( player );
+}
+
+static bool TurretClientMP( const idEntity &other ) {
+	return other.IsType( idPlayer::Type ) || other.IsType( jkxNPC::Type ) || other.IsType( jkxMount::Type );
+}
+
+static bool HothWalkerMP( const idEntity &other ) {
+	return other.IsType( jkxMount::Type ) && !idStr::Icmp( other.spawnArgs.GetString( "veh_name" ), "atst_vehicle" );
+}
+
+static int TurretSessionTeamMP( const idEntity &other ) {
+	if ( other.IsType( idPlayer::Type ) ) {
+		return gameLocal.IsTeamGame( ) ? ( static_cast<const idPlayer &>( other ).team == TEAM_MARINE ? 1 : 2 ) : 0;
+	}
+	// NPC_spawn assigns sessionTeam from the authored NPC, independent of
+	// faction and of any player who later takes the controls of a vehicle.
+	const idDict &args = other.spawnArgs;
+	if ( args.FindKey( "npc_session_team" ) ) {
+		return args.GetInt( "npc_session_team" );
+	}
+	return jkx::NPCTeamJK3MP(
+		*args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ), args.GetInt( "teamowner" ),
+		args.GetInt( "teamuser", args.GetString( "alliedTeam", "0" ) ), args.GetInt( "teamnodmg" ) );
 }
 
 static idVec3 TurretTargetOrigin( const idEntity &other ) {
 	idVec3 origin = other.GetPhysics( )->GetOrigin( );
-	if ( other.IsType( idPlayer::Type ) ) {
+	if ( other.IsType( jkxNPC::Type ) ) {
+		origin.z += other.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+	} else if ( other.IsType( idPlayer::Type ) || other.IsType( jkxMount::Type ) ) {
 		origin.z += 24.0f;
 	}
 	return origin;
@@ -241,9 +275,12 @@ static idVec3 TurretTarget( idEntity &other, bool hoth ) {
 	idVec3 point = other.GetPhysics( )->GetOrigin( );
 	if ( hoth ) {
 		const float height = other.GetPhysics( )->GetBounds( )[ 1 ].z;
-		point.z += other.IsType( idPlayer::Type ) ? jkx::TurretAimHeightMP( height ) : height * 0.5f;
+		point.z += jkx::TurretAimHeightMP( height, TurretTargetOrigin( other ).z - point.z );
 	} else if ( other.IsType( idPlayer::Type ) ) {
 		point = static_cast<idPlayer &>( other ).GetEyePosition( );
+	} else if ( TurretClientMP( other ) ) {
+		point = TurretTargetOrigin( other );
+		point.z += jkx::TurretClientEyeMP( other.spawnArgs.GetBool( "crouch_hull_applied" ) );
 	}
 	return point;
 }
@@ -308,10 +345,9 @@ bool jkxArenaTurret::FindEnemies( ) {
 		if ( other.GetPhysics( )->GetAbsBounds( ).ShortestDistance( center ) >= radius ) {
 			continue;
 		}
-		const bool client = other.IsType( idPlayer::Type );
+		const bool client = TurretClientMP( other );
 		if ( client ) {
-			if ( alliedTeam && gameLocal.IsTeamGame( ) &&
-				 ( static_cast<idPlayer &>( other ).team == TEAM_MARINE ? 1 : 2 ) == alliedTeam ) {
+			if ( alliedTeam && TurretSessionTeamMP( other ) == alliedTeam ) {
 				continue;
 			}
 		} else {
@@ -326,7 +362,10 @@ bool jkxArenaTurret::FindEnemies( ) {
 			}
 		}
 		const float distance = ( TurretTargetOrigin( other ) - origin ).LengthSqr( );
-		if ( jkx::TurretCandidateMP( distance, best, client && !hoth, foundClient ) && CanSee( other, true ) ) {
+		const bool	prefer	 = hoth ? jkx::HothCandidateMP( distance, best, HothWalkerMP( other ), candidate != NULL,
+															candidate && HothWalkerMP( *candidate ) )
+									: jkx::TurretCandidateMP( distance, best, client, foundClient );
+		if ( prefer && CanSee( other, true ) ) {
 			candidate = &other;
 			best	  = distance;
 			foundClient |= client;
@@ -520,7 +559,7 @@ void jkxArenaTurret::BaseThink( ) {
 	}
 	idEntity *target = enemy.GetEntity( );
 	if ( visible && !hoth && target ) {
-		lastMoveTime = now + ( target->IsType( idPlayer::Type ) ? 3000 : 500 );
+		lastMoveTime = jkx::TurretRescanMP( now, TurretClientMP( *target ) );
 	}
 	if ( target && TurretSpectator( *target ) ) {
 		enemy	= NULL;
@@ -590,9 +629,11 @@ void jkxArenaTurret::Damage( idEntity *inflictor, idEntity *attacker, const idVe
 			return;
 		}
 	}
-	if ( attacker && attacker->IsType( idPlayer::Type ) &&
-		 jkx::CampaignWeapon( static_cast<idPlayer *>( attacker )->GetCurrentWeapon( ), true ) ==
-			 jkx::weapon_t::WP_DEMP2 ) {
+	if ( attacker &&
+		 ( ( attacker->IsType( idPlayer::Type ) &&
+			 jkx::CampaignWeapon( static_cast<idPlayer *>( attacker )->GetCurrentWeapon( ), true ) ==
+				 jkx::weapon_t::WP_DEMP2 ) ||
+		   ( attacker->IsType( jkxNPC::Type ) && jkxWeaponFire::Equipped( *attacker ) == jkx::weapon_t::WP_DEMP2 ) ) ) {
 		attackDebounceTime = jkx::TurretDisruptedUntil( gameLocal.time, gameLocal.random.RandomFloat( ), 2000 );
 		painDebounceTime   = attackDebounceTime;
 	}

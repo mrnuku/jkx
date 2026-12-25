@@ -627,6 +627,7 @@ void jkxPortableSentry::TurretClientRunMP( ) {
 			idealPitch			   = desired.pitch;
 		} else {
 			// dustTrailTime advances only during idle, even across a lock.
+			yaw		   = jkx::TurretIdleYawMP( yaw );
 			idealYaw   = yaw + jkx::TurretIdleTurnMP( gameLocal.time, idleTime );
 			idealPitch = 0;
 			idleTime   = gameLocal.time;
@@ -637,6 +638,13 @@ void jkxPortableSentry::TurretClientRunMP( ) {
 	const float tilt = idealPitch + 90;
 	yaw				 = jkx::CreepToPositionMP( idealYaw, yaw );
 	pitch			 = jkx::CreepToPositionMP( tilt < 0 ? tilt + 360 : tilt, pitch + 90 ) - 90;
+	// Both arena clients advance the angles on a clock rewind but skip
+	// the hinge write for that frame (TurretClientRun).
+	const int previousTime = lastAimTime;
+	lastAimTime			   = gameLocal.time;
+	if ( gameLocal.time < previousTime ) {
+		return;
+	}
 	ApplyAim( );
 }
 

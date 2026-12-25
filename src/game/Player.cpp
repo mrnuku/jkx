@@ -14178,6 +14178,11 @@ void idPlayer::UpdateRiderWeaponJK3MP( ) {
 	if ( !jkx::RiderSlotJK3MP( idealWeapon ) || ( !remote && !( inventory.weapons & ( 1 << idealWeapon ) ) ) ) {
 		idealWeapon = currentWeapon;
 	}
+	// PM_CanSetWeaponAnims defers WEAPONREADY until the pilot is back on
+	// foot. Preserve the interrupted command's remaining weaponTime.
+	if ( !remote && static_cast<jkxMultiplayerPlayer *>( this )->PauseWeaponHand( weaponSwitch ) ) {
+		return;
+	}
 	const bool raising = WeaponRaising( );
 	if ( UpdateWeaponSwitch( ) && weapon ) {
 		if ( raising && !WeaponRaising( ) ) {
@@ -16660,9 +16665,12 @@ void idPlayer::Think( void ) {
 				const int		held	  = args.GetInt( "riderWeapon" );
 				const int		requested = args.GetInt( "riderRequested", args.GetString( "riderWeapon" ) );
 				if ( held != requested || WeaponDropping( ) || WeaponRaising( ) ) {
-					const int next = held == 3 && weapon
-										 ? Max( weapon->GetNextAttackTime( ), spawnArgs.GetInt( "riderBlasterUntil" ) )
-										 : 0;
+					int next = 0;
+					if ( weapon && held == 3 ) {
+						next = Max( weapon->GetNextAttackTime( ), spawnArgs.GetInt( "riderBlasterUntil" ) );
+					} else if ( weapon && jkx::WeaponFromRetail( held, true ) == jkx::weapon_t::WP_THERMAL ) {
+						next = weapon->GetNextAttackTime( );
+					}
 					if ( jkx::RiderSwitchJK3SP( weaponSwitch, gameLocal.time, gameLocal.GetMSec( ), held, requested,
 												next, ( usercmd.buttons & BUTTON_ZOOM ) != 0 ) ) {
 						const int  slot	 = requested ? jkxWeaponFire::RetailWeaponSlotSP( *this, requested ) : -1;

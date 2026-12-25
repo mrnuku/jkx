@@ -2,6 +2,7 @@
 #pragma once
 #include "../combat/HitRegion.h"
 #include "WeaponIdentity.h"
+#include "Muzzle.h"
 
 class jkxBoltProjectile : public idProjectile {
 public:
@@ -51,6 +52,8 @@ public:
 	static void Present( presentation_t &visual, int entityNumber, const char *profile, int charge, bool blaster,
 						 int age, const idVec3 &origin, const idVec3 &direction, int tailMsec = 0 );
 	static idVec3 TraceSetStart( idEntity &owner, const idVec3 &muzzle, jkx::weapon_t weapon, bool alternate );
+	static idVec3 TraceSetStartBounds( idEntity &owner, const idVec3 &muzzle, jkx::muzzleTrace_t trace,
+									   const idBounds &box );
 	void Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity, float timeSinceFire,
 				 float damagePower ) override;
 

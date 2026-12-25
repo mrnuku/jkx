@@ -35,6 +35,10 @@ constexpr bool EmplacedExitMP( bool academy, int forward, float groundDistance )
 	return forward < 0 || ( academy && groundDistance > 32.0f );
 }
 
+constexpr bool EmplacedWeaponBlockedMP( bool jediMaster, int duelOpponent ) {
+	return jediMaster || duelOpponent != 0;
+}
+
 // Check the installed state of both ends after resolving their spawn IDs.
 // Neither a new life nor a stale replica can inherit a riding command.
 constexpr bool MountedUserMP( int gunHealth, int ownerLife, int life, int health, bool spectating, bool stale,
