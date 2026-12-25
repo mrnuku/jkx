@@ -261,8 +261,9 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
-release preparation. Q0 through Q3 are complete for the two retail installations
-below. Q4 is next. Q4–Q9 describe planned functionality.
+release preparation. Q0 through Q4 cover inventory, planning and conversion
+compatibility for the two retail installations below. Q5 is next. Physical
+package creation, installation and startup qualification remain in Q5–Q9.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
@@ -270,7 +271,7 @@ below. Q4 is next. Q4–Q9 describe planned functionality.
 | Q1 ✓ | Reduce the console entry point to validation and dispatch. Extract format owners with a per-run conversion context. | [Extraction evidence](#q1-extraction-evidence) covers the command split, namespace restoration and loose export comparisons. |
 | Q2 ✓ | Drive asset discovery from one ordered PK3 index per selected title. | [Archive validation](#q2-archive-validation) covers patch precedence, unreferenced assets, collisions, unsafe paths, duplicates and explicit mod selection. Inventory excludes binaries from conversion. |
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
-| Q4 | Cache converted dependencies by owner and version each converter independently. | Fingerprint effective source bytes, dependencies, shared manifest, handler version and settings. Confirm a gameplay-only update reuses valid packs offline and a handler change invalidates only dependent outputs. |
+| Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 | Stream directly into native PK4s or write loose developer files from the same plan. | Check bounded memory, readback during conversion, deterministic ordering, compression, size limits, duplicate paths and member CRCs. Test interrupted publication and rollback. |
 | Q6 | Generate base packs and export all playable maps for installed titles at setup. | Check scene equivalence against full conversion, including brush geometry, model placement and script references. Measure both install orders, each title alone and removal of either. Show item progress, elapsed time, bytes and actionable failures. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
@@ -419,6 +420,32 @@ settings, ownership and shared rules. Changing the JPEG handler invalidated
 the image and its consuming material while preserving the other input.
 An in-memory ZIP fixture checked compatible reuse, an incorrect package
 identity and same-size file damage. Physical publication follows in Q5.
+
+Use `jkxQ3Convert --title jk2 cache "<base>"` in a fresh writable profile
+to write `reports/jk2_cache.cfg` and `reports/jk2_keys.tsv`. Substitute
+`jk3` for Academy. The [native reader](../../../src/tools/q3converter/Q3Cache.inl)
+opens that profile's exact record for `jkxQ3Convert --title jk2 reuse`.
+It verifies the complete body and reconstructs the dependency order with
+`idLexer` before recomputing keys against the current handler registry,
+map profiles and sharing rules. The resulting `reports/jk2_reuse.tsv`
+describes compatibility. It cannot certify that an output exists or mount
+a pack. Keep these developer audit files separate from installer records.
+
+Run `python tools/tests/jkx_conversion_cache.py --q4 "<Q4>" --outcast "<JK2 base>" --academy "<JK3 base>"`.
+The staged Windows Release client (`b5223bf4f8b4`, matching the linked
+binary) passed three isolated Vulkan worker runs. The second worker received
+only the two cache records, with no JK retail paths. It reproduced every
+job fingerprint, including 1,453 shared image jobs and 438 shared optional
+derivatives. The third worker rejected truncated copies of both records.
+
+| Title | Planned jobs | Compatible offline | Package and cache owners |
+|---|---:|---:|---:|
+| JK2 | 15,779 | 15,779 | 13 |
+| JK3 | 24,919 | 24,919 | 11 |
+
+These runs used one game module. The build identifier is deliberately
+absent from conversion keys. Repeat with a changed gameplay binary and
+populated packages during the Q9 upgrade check.
 
 #### PK3 inventory and playable map whitelist
 
