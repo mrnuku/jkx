@@ -96,8 +96,6 @@ effect effects/rocket_wall
 	}
 	shake "shock" {
 		duration 0.5,0.8
-		scale 1.5
-		attenuateEmitter
-		attenuation 0,350
+		ravenShake ( 1 2 300 400 )
 	}
 }

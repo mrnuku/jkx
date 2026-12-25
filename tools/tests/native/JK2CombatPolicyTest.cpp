@@ -5903,6 +5903,15 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X111SharedTest.inl"
 #include "X111SPTest.inl"
 #include "X111MPTest.inl"
+#include "X112SharedTest.inl"
+#include "X112SPTest.inl"
+#include "X112MPTest.inl"
+
+static_assert( jkx::SaberGlowOffset( 1 ) == 4 && jkx::SaberGlowOffset( 14 ) == -9 );
+static_assert( jkx::SaberGlowStrength( 0, false, 0.1f ) == 25 / 255.0f );
+static_assert( jkx::SaberGlowStrength( 1, true, 0.1f ) == 0.1f );
+static_assert( jkx::SaberGlowStrength( 15, false, 0.1f ) == 0.1f );
+static_assert( jkx::SaberGlowStrength( 15, true, 0.1f ) == 1.0f );
 #include "src/game/jkx/jk3mp/hud/Radar.h"
 static_assert( jkx::TargetVehicleAlphaJK3MP( -1 ) == 0 );
 static_assert( jkx::TargetVehicleAlphaJK3MP( 1000 ) == 1 );

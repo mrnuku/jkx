@@ -123,6 +123,10 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
+	if ( stage.shake ) {
+		stage.radius[ 0 ] = 10.0f;
+		stage.radius[ 1 ] = 10.0f;
+	}
 	idToken key;
 	while ( lex.ReadToken( &key ) ) {
 		if ( key == "}" ) {
@@ -219,7 +223,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				stage.physics |= debris && !flag.Icmp( "usePhysics" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
 			}
-		} else if ( debris && !key.Icmp( "bounce" ) ) {
+		} else if ( debris && ( !key.Icmp( "bounce" ) || ( stage.shake && !key.Icmp( "intensity" ) ) ) ) {
 			if ( !RunnerRange( lex, stage.bounce, 1 ) ) {
 				return false;
 			}

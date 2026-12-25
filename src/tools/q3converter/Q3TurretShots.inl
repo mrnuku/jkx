@@ -38,7 +38,7 @@ static bool ExportTurboImpact( assetSet_t &assets, const idStr &root, idStr &mat
 	fx += "spawner \"glow\" { count 1,1\noriented { duration 0.35,0.35 blend add material \"" + root +
 		  "_impact_glow\"\nstart { size { point 240,240 } tint { point 0.2,0.5,0 } fade { point 1 } }\n"
 		  "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n"
-		  "shake \"shock\" { duration 0.5,0.8 scale 1 attenuateEmitter attenuation 0,250 }\n"
+		  "shake \"shock\" { duration 0.5,0.8 ravenShake ( 0 1 250 250 ) }\n"
 		  "sound \"impact\" { soundShader \"sound/" +
 		  root + "_impact\" }\n}\n";
 	return PublishSceneMedia( "effects/" + root + "_impact.fx", fx.c_str( ), fx.Length( ), output, owned );
@@ -97,7 +97,7 @@ static bool ExportTurretShot( assetSet_t &assets, const char *stem, bool multipl
 	fx += va( "light \"flash\" { light { duration 0.05,0.05 material \"lights/defaultPointLight\"\n"
 			  "start { size { point %s } tint { point %s } } } }\n",
 			  turbo ? "120,120,120" : "75,75,75", turbo ? tint : "1,0.1,0.1" );
-	fx += "shake \"kick\" { duration 0.05,0.05 scale 0.35 attenuateEmitter attenuation 0,60 }\n";
+	fx += "shake \"kick\" { duration 0.05,0.05 ravenShake ( 0.3 0.4 60 60 ) }\n";
 	fx += "sound \"shot\" { soundShader \"sound/" + root + "_fire\" }\n}\n";
 	idStr def;
 	if ( !multiplayer ) {

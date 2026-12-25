@@ -12427,7 +12427,9 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 
 	// add angles based on bob
 	// make sure the bob is visible even at low speeds
-	speed = xyspeed > 200 ? xyspeed : 200;
+	const bool	arenaView = gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type );
+	const float viewSpeed = arenaView ? jkx::BobSpeedMP( xyspeed ) : xyspeed;
+	speed				  = viewSpeed > 200 ? viewSpeed : 200;
 
 	delta = bobfracsin * pm_bobpitch.GetFloat() * speed;
 	if ( physicsObj.IsCrouching() ) {
@@ -12446,17 +12448,19 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 	// calculate position for view bobbing
 	viewBob.Zero();
 
-	if ( physicsObj.HasSteppedUp() ) {
+	const float step = arenaView ? jkx::StepChangeMP( physicsObj.GetStepUp( ) ) : physicsObj.GetStepUp( );
+	if ( physicsObj.HasSteppedUp( ) && ( !arenaView || step > 0.0f ) ) {
 
 		// check for stepping up before a previous step is completed
 		deltaTime = gameLocal.time - stepUpTime;
 		if ( deltaTime < STEPUP_TIME ) {
-			stepUpDelta = stepUpDelta * ( STEPUP_TIME - deltaTime ) / STEPUP_TIME + physicsObj.GetStepUp();
+			stepUpDelta = stepUpDelta * ( STEPUP_TIME - deltaTime ) / STEPUP_TIME + step;
 		} else {
-			stepUpDelta = physicsObj.GetStepUp();
+			stepUpDelta = step;
 		}
-		if ( stepUpDelta > 2.0f * pm_stepsize.GetFloat() ) {
-			stepUpDelta = 2.0f * pm_stepsize.GetFloat();
+		const float cap = arenaView ? 32.0f : 2.0f * pm_stepsize.GetFloat( );
+		if ( stepUpDelta > cap ) {
+			stepUpDelta = cap;
 		}
 		stepUpTime = gameLocal.time;
 	}
@@ -12470,7 +12474,7 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 	}
 
 	// add bob height after any movement smoothing
-	bob = bobfracsin * xyspeed * pm_bobup.GetFloat();
+	bob = bobfracsin * viewSpeed * pm_bobup.GetFloat( );
 	if ( bob > 6 ) {
 		bob = 6;
 	}
@@ -16184,16 +16188,27 @@ void idPlayer::LoadDeferredModel( void ) {
 	}
 }
 
+static void ClearRemoteOpticsSP( idPlayer &player );
+
 static void MonsterInputJK3( idPlayer &player, usercmd_t &cmd ) {
 	// The captor owns the restraint, including a mixed-title victim.
 	if ( player.spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) {
 		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	}
-	if ( !jkx::CapturedJK3( player ) ) {
+	const idActor *captor = jkx::CapturingMonsterJK3( player );
+	if ( !captor ) {
 		if ( !gameLocal.isClient && player.spawnArgs.FindKey( "monsterHolder" ) ) {
 			jkx::ClearCaptureJK3( player );
 		}
 		return;
+	}
+	if ( !gameLocal.isMultiplayer && player.GetGameTitle( ) == jkx::GAME_JK3 &&
+		 jkx::CaptureViewJK3SP( captor ) == jkx::captureView_t::Sand ) {
+		cmd.buttons &= ~BUTTON_ZOOM;
+		if ( player.IsZoomed( ) || player.spawnArgs.GetBool( "binoculars_active" ) ||
+			 player.spawnArgs.GetBool( "goggles_active" ) || player.spawnArgs.GetBool( "disruptor_zoom" ) ) {
+			ClearRemoteOpticsSP( player );
+		}
 	}
 	cmd.forwardmove	 = 0;
 	cmd.rightmove	 = 0;
@@ -18735,6 +18750,9 @@ idPlayer::Teleport
 ============
 */
 void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxMultiplayerPlayer::Type ) ) {
+		chaseTime = -1;
+	}
 	jkx::ResetMovementJK3( *this );
 	jkxSaberMoveController::Discontinuity( *this );
 	jkx::ResetActorHistorySP( *this );
@@ -19274,7 +19292,7 @@ static idCVar cg_thirdPersonPitchOffset( "cg_thirdPersonPitchOffset", "0", CVAR_
 static idCVar cg_thirdPersonHorzOffset( "cg_thirdPersonHorzOffset", "0", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
 										"Third person lateral offset" );
 
-static void ChasePoint( idVec3 &current, const idVec3 &ideal, float damp, int elapsed ) {
+static void ChasePoint( idVec3 &current, const idVec3 &ideal, float damp, float elapsed ) {
 	if ( elapsed < 0 || damp >= 1.0f ) {
 		current = ideal;
 	} else if ( elapsed > 0 && damp > 0.0f ) {
@@ -19313,28 +19331,78 @@ void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bo
 			}
 		}
 		float pitchOffset = 0.0f;
+		const float baseRange	= range;
+		jkxNPC	   *remote		= jkx::ViewActorSP( privateCameraView );
 		if ( !gameLocal.isMultiplayer ) {
-			const float baseRange = range;
-			jkx::AttackViewSP( *this, range, angle, pitchOffset );
-			jkx::MatrixViewSP( *this, baseRange, range, angle, pitchOffset );
+			if ( remote ) {
+				angles = renderView->viewaxis.ToAngles( );
+				height = jkx::RemoteHeightSP( *remote );
+			}
+			const int source = remote ? gameLocal.GetSpawnId( privateCameraView ) : -1;
+			if ( source != presentationAltViewSource ) {
+				chaseTime = -1;
+			}
+			jkx::AttackViewSP( *this, remote, range, angle, pitchOffset );
+			if ( !remote ) {
+				jkx::MatrixViewSP( *this, baseRange, range, angle, pitchOffset );
+			}
 		}
-		const int	elapsed = chaseTime < 0 ? -1 : gameLocal.time - chaseTime;
+		const idActor *holder = !following && academy ? jkx::CapturingMonsterJK3( *this ) : NULL;
+		const bool	   rancorMP =
+			gameLocal.isMultiplayer && holder && !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "rancor" );
+		const jkx::captureView_t held =
+			gameLocal.isMultiplayer ? jkx::captureView_t::Free : jkx::CaptureViewJK3SP( holder );
+		const bool sand = held == jkx::captureView_t::Sand;
+		if ( !gameLocal.isMultiplayer && holder ) {
+			height = jkx::HeldHeightJK3SP( held, height );
+			if ( range == baseRange && !spawnArgs.FindKey( "matrixStart" ) ) {
+				range = jkx::HeldRangeJK3SP( held, jkx::ActorAxisSP( holder->spawnArgs.GetFloat( "beast_scale", "1" ) ),
+											 range );
+			}
+		}
+		if ( gameLocal.isMultiplayer ) {
+			range = jkx::HeldRangeJK3MP( rancorMP, range );
+			// Only seed a new action shot from the ordinary chase. While
+			// following the blade, Raven leaves both chase springs alone.
+			if ( !following && academy && IsType( jkxMultiplayerPlayer::Type ) &&
+				 static_cast<jkxMultiplayerPlayer *>( this )->ActionCameraJK3MP( *renderView, range, true ) ) {
+				renderView->viewID = 0;
+				return;
+			}
+		} else {
+			range -= jkx::PlayerSpeedViewSP( *this ).range;
+		}
+		const int	elapsed = gameLocal.isMultiplayer ? jkx::ChaseElapsedMP( chaseTime, gameLocal.time )
+							  : chaseTime < 0		  ? -1
+													  : gameLocal.time - chaseTime;
 		const float limit	= gameLocal.isMultiplayer && elapsed >= 0 ? 80.0f : 89.0f;
 		angles.pitch =
 			idMath::ClampFloat( -limit, limit, angles.pitch + pitchOffset + cg_thirdPersonPitchOffset.GetFloat( ) );
 		angles.yaw += angle;
+		if ( rancorMP || sand || held == jkx::captureView_t::Rancor ) {
+			angles.Set( 0.0f, idMath::AngleNormalize180( holder->viewAxis[ 0 ].ToYaw( ) + 180.0f ), 0.0f );
+		}
 		const float turn  = idMath::Fabs( idMath::AngleNormalize180( angles.yaw - chaseYaw ) );
 		const float stiff = jkx::ChaseStiffness( turn, elapsed );
 		const float damp  = jkx::ChaseDamping( academy, cg_thirdPersonCameraDamp.GetFloat( ), angles.pitch, stiff );
-		origin			  = GetEyePosition( );
+		origin					 = remote ? renderView->vieworg : GetEyePosition( );
 		const idVec3 idealTarget = origin + idVec3( 0, 0, height );
 		const idVec3 forward	 = angles.ToForward( );
 		// Dampen both endpoints independently. Clip the focus before tracing the camera arm.
 		const idEntity *ground		   = physicsObj.GetGroundEntity( );
 		const bool		movingPlatform = !gameLocal.isMultiplayer && ground && ground->IsType( idMover::Type ) &&
 										 ground->GetPhysics( )->GetLinearVelocity( ).LengthSqr( ) > 0;
-		ChasePoint( chaseTarget, idealTarget, cg_thirdPersonTargetDamp.GetFloat( ), movingPlatform ? -1 : elapsed );
-		ChasePoint( chaseEye, idealTarget - range * forward, damp, movingPlatform ? -1 : elapsed );
+		// In slow motion both SP damping curves run on real rather than scaled game time.
+		const float interval =
+			gameLocal.isMultiplayer
+				? float( elapsed )
+				: jkx::ChaseIntervalSP( movingPlatform ? -1 : elapsed,
+										cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) );
+		// A swallowed player can be beneath the terrain. Use the monster's Raven origin
+		// for the camera arm and both collision sweeps, keeping focus on the victim.
+		const idVec3 anchor = sand ? holder->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ) : idealTarget;
+		ChasePoint( chaseTarget, idealTarget, cg_thirdPersonTargetDamp.GetFloat( ), interval );
+		ChasePoint( chaseEye, anchor - range * forward, damp, interval );
 		if ( clip ) {
 			bounds = idBounds( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
 			if ( !gameLocal.isMultiplayer && physicsObj.IsCrouching( ) ) {
@@ -19342,9 +19410,9 @@ void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bo
 				gameLocal.TraceBounds( this, trace, origin, origin + idVec3( 0, 0, 6 ), bounds, MASK_SOLID, this );
 				origin = trace.endpos;
 			}
-			gameLocal.TraceBounds( this, trace, origin, chaseTarget, bounds, MASK_SOLID, this );
+			gameLocal.TraceBounds( this, trace, sand ? anchor : origin, chaseTarget, bounds, MASK_SOLID, this );
 			chaseTarget = trace.endpos;
-			gameLocal.TraceBounds( this, trace, chaseTarget, chaseEye, bounds, MASK_SOLID, this );
+			gameLocal.TraceBounds( this, trace, sand ? anchor : chaseTarget, chaseEye, bounds, MASK_SOLID, this );
 			chaseEye = trace.endpos;
 		}
 		chaseTime			   = gameLocal.time;
@@ -22363,6 +22431,11 @@ void idPlayer::CalculateRenderView( void ) {
 		// get origin, axis, and fov
 		if ( privateCameraView ) {
 			privateCameraView->GetViewParms( renderView );
+			if ( pm_thirdPerson.GetBool( ) && jkx::ViewActorSP( privateCameraView ) ) {
+				OffsetThirdPersonView( pm_thirdPersonAngle.GetFloat( ), pm_thirdPersonRange.GetFloat( ),
+									   pm_thirdPersonHeight.GetFloat( ), pm_thirdPersonClip.GetBool( ), true );
+				chasing = true;
+			}
 			altViewKind = PRESENTATION_ALT_VIEW_PRIVATE_CAMERA;
 			altViewSource = privateCameraView;
 		} else {
@@ -22371,6 +22444,11 @@ void idPlayer::CalculateRenderView( void ) {
 			altViewKind = PRESENTATION_ALT_VIEW_CAMERA;
 			altViewSource = gameLocal.GetCamera();
 		}
+	} else if ( gameLocal.isMultiplayer && ReviewCameraMP( *this ) && ( !vrSystem || !vrSystem->IsActive( ) ) ) {
+		// Intermission spawns are camera anchors, with no viewheight or bob.
+		renderView->vieworg	 = physicsObj.GetOrigin( );
+		renderView->viewaxis = viewAngles.ToMat3( );
+		gameLocal.CalcFov( 80.0f, renderView->fov_x, renderView->fov_y );
 	} else {
 		bool cameraIsSet = false;
 		const followCamera_t followCamera = FollowCameraMode();
@@ -22379,7 +22457,20 @@ void idPlayer::CalculateRenderView( void ) {
 			gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxMultiplayerPlayer::Type )
 				? static_cast<jkxMultiplayerPlayer *>( this )
 				: NULL;
+		const bool campaign = !gameLocal.isMultiplayer && IsJK2ForceWorld( ) && gameLocal.GetLocalPlayer( ) == this;
+		const bool sand		= campaign && GetGameTitle( ) == jkx::GAME_JK3 &&
+							  jkx::CaptureViewJK3SP( jkx::CapturingMonsterJK3( *this ) ) == jkx::captureView_t::Sand;
+		if ( sand ) {
+			fov = DefaultFov( );
+		}
+		if ( campaign && !IsInVehicle( ) && ( sand || ( !zoomed && !spawnArgs.GetBool( "binoculars_active" ) ) ) ) {
+			fov = idMath::ClampFloat( 1.0f, 179.0f, fov + jkx::PlayerSpeedViewSP( *this ).fov );
+		}
 		const bool gunView = arena && health > 0 && arena->OperatingGun( );
+		const bool combatView = gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) &&
+								followCamera == FOLLOW_CAMERA_FIRST && !remotePose.following &&
+								( !vrSystem || !vrSystem->IsActive( ) ) &&
+								static_cast<jkxMultiplayerPlayer *>( this )->CombatCameraMP( );
 
 		// First try out any camera views that can possibly fail.
 		if( !cameraIsSet ){
@@ -22440,8 +22531,8 @@ void idPlayer::CalculateRenderView( void ) {
 // RAVEN END
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON_VEHICLE;
-			} else if ( gunView ||
-						( pm_thirdPerson.GetBool( ) && !spawnArgs.GetBool( "goggles_active" ) &&
+			} else if ( gunView || sand ||
+						( ( pm_thirdPerson.GetBool( ) || combatView ) && !spawnArgs.GetBool( "goggles_active" ) &&
 						  !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "disruptor_zoom" ) ) ) {
 				OffsetThirdPersonView( pm_thirdPersonAngle.GetFloat( ), pm_thirdPersonRange.GetFloat( ),
 									   pm_thirdPersonHeight.GetFloat( ), pm_thirdPersonClip.GetBool( ), true );
@@ -22455,6 +22546,21 @@ void idPlayer::CalculateRenderView( void ) {
 				altViewKind = PRESENTATION_ALT_VIEW_DEATH;
 			} else {
 				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
+				if ( campaign && health > 0 && !zoomed && !spawnArgs.GetBool( "binoculars_active" ) &&
+					 !spawnArgs.GetBool( "goggles_active" ) && ( !vrSystem || !vrSystem->IsActive( ) ) ) {
+					const jkx::weapon_t equipped = jkxWeaponFire::Equipped( *this );
+					if ( equipped == jkx::weapon_t::WP_SABER || equipped == jkx::weapon_t::WP_MELEE ) {
+						// Blend the ordinary 32-unit saber lift toward the eye when looking
+						// vertically. Keep the shot origin and the native tracked head untouched.
+						const idVec3 &forward = renderView->viewaxis[ 0 ];
+						const float	  blend	  = jkx::SaberEyeBlendSP( renderView->viewaxis.ToAngles( ).pitch );
+						const idVec3  lift( 0, 0, ( 24.0f + 32.0f - EyeHeight( ) ) * ( 1.0f - blend ) );
+						const idVec3  eye = renderView->vieworg + lift - forward * ( 2.0f + 6.0f * blend );
+						trace_t		  trace;
+						gameLocal.TracePoint( this, trace, renderView->vieworg, eye, MASK_SOLID, this );
+						renderView->vieworg = trace.endpos;
+					}
+				}
 				SmoothenRenderView( true );
 				// set the viewID to the clientNum + 1, so we can suppress the right player bodies and
 				// allow the right player view weapons

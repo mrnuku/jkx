@@ -173,8 +173,9 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 			continue;
 		}
 		if ( stage.shake ) {
-			fx += va( "shake \"shock\" { duration %g,%g scale %g attenuateEmitter attenuation 0,%g }\n",
-					  stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f, stage.bounce[ 0 ], stage.radius[ 1 ] );
+			fx += va( "shake \"shock\" { duration %g,%g ravenShake ( %g %g %g %g ) }\n", stage.life[ 0 ] * 0.001f,
+					  stage.life[ 1 ] * 0.001f, stage.bounce[ 0 ], stage.bounce[ 1 ], stage.radius[ 0 ],
+					  stage.radius[ 1 ] );
 			continue;
 		}
 		if ( visual &&

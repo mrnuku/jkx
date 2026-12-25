@@ -23,13 +23,37 @@ static bool GrappleCameraJK3SP( const char *legs ) {
 	return false;
 }
 
-static void AttackViewSP( idPlayer &player, float &range, float &angle, float &pitchOffset ) {
+static jkxNPC *ViewActorSP( idCamera *camera ) {
+	if ( gameLocal.isMultiplayer || !camera || !camera->IsType( jkxMouseCamera::Type ) ) {
+		return NULL;
+	}
+	idEntity *target = static_cast<jkxMouseCamera *>( camera )->GetViewEntity( );
+	return target && target->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( target ) : NULL;
+}
+
+static float RemoteHeightSP( const jkxNPC &actor ) {
+	// Raven uses a fixed eye offset for the small controllable droids.
+	const char *kind	 = actor.spawnArgs.GetString( "npc_class" );
+	const char *droids[] = { "gonk", "interrogator", "sentry", "probe", "mouse", "r2d2", "r5d2" };
+	for ( const char *droid : droids ) {
+		if ( !idStr::Icmp( kind, droid ) ) {
+			return 4.0f;
+		}
+	}
+	return actor.GetEyePosition( ).z - actor.GetPhysics( )->GetOrigin( ).z - 24.0f;
+}
+
+static void AttackViewSP( idPlayer &player, jkxNPC *remote, float &range, float &angle, float &pitchOffset ) {
 	const gameTitle_t title = CampaignTitle( player.GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( title == TITLE_UNSET || player.health <= 0 || gameLocal.GetLocalPlayer( ) != &player ||
 		 player.IsInVehicle( ) || gameLocal.inCinematic || gameLocal.GetCamera( ) ) {
 		return;
 	}
-	idAnimator			 &animator	 = *player.GetAnimator( );
+	if ( remote && ( remote->GetGameTitle( ) != GAME_JK3 || !remote->spawnArgs.GetBool( "playerControlled" ) ) ) {
+		return;
+	}
+	idActor				 &actor		 = remote ? static_cast<idActor &>( *remote ) : static_cast<idActor &>( player );
+	idAnimator			 &animator	 = *actor.GetAnimator( );
 	const idAnimBlend	 &upper		 = *animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const idAnimBlend	 &lower		 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const char			 *torso		 = upper.AnimFullName( );
@@ -38,7 +62,12 @@ static void AttackViewSP( idPlayer &player, float &range, float &angle, float &p
 	const attackClockSP_t legClock	 = AttackClockSP( lower );
 	const attackClockSP_t mixed		 = { torsoClock.length, legClock.remaining };
 	saberMoveName_t		  move		 = LS_NONE;
-	if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+	if ( remote && remote->IsType( jkxJedi::Type ) ) {
+		const jkxSaberMoveController &moves = static_cast<jkxJedi *>( remote )->HeldMoves( );
+		if ( moves.Committed( ) ) {
+			move = moves.Current( );
+		}
+	} else if ( !remote && player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( );
 		if ( moves.Committed( ) ) {
 			move = moves.Current( );
@@ -64,8 +93,8 @@ static void AttackViewSP( idPlayer &player, float &range, float &angle, float &p
 	}
 	if ( !idStr::Icmp( legs, "BOTH_ROLL_STAB" ) ) {
 		// A stored offhand mask survives holstering. Only a lit second saber frames the roll.
-		if ( player.spawnArgs.GetBool( "saber_active", "1" ) && player.spawnArgs.GetInt( "sab_mask2" ) &&
-			 SaberDefinition( player.spawnArgs.GetString( "sab_secondary" ) ) ) {
+		if ( actor.spawnArgs.GetBool( "saber_active", "1" ) && actor.spawnArgs.GetInt( "sab_mask2" ) &&
+			 SaberDefinition( actor.spawnArgs.GetString( "sab_secondary" ) ) ) {
 			range += legClock.PullBack( );
 		}
 	} else if ( !idStr::Icmp( torso, "BOTH_FORCE_DRAIN_GRAB_START" ) ) {
@@ -78,7 +107,7 @@ static void AttackViewSP( idPlayer &player, float &range, float &angle, float &p
 		// The victim is locked too, but only the attacker gets the orbit.
 		return;
 	} else if ( GrappleCameraJK3SP( legs ) ) {
-		if ( CircleGrappleJK3SP( d_slowmodeath.GetInteger( ) ) && legClock.remaining > 0 ) {
+		if ( !remote && CircleGrappleJK3SP( d_slowmodeath.GetInteger( ) ) && legClock.remaining > 0 ) {
 			range += legClock.PullBack( );
 			angle += legClock.Progress( ) * 360.0f;
 		}
@@ -92,7 +121,7 @@ static void AttackViewSP( idPlayer &player, float &range, float &angle, float &p
 	} else if ( wall || !idStr::Icmp( legs, "BOTH_FORCEWALLRUNFLIP_END" ) ||
 				!idStr::Icmp( legs, "BOTH_FORCEWALLREBOUND_BACK" ) ) {
 		range += legClock.PullBack( );
-	} else if ( !idStr::Icmp( torso, "BOTH_A6_SABERPROTECT" ) ) {
+	} else if ( !remote && !idStr::Icmp( torso, "BOTH_A6_SABERPROTECT" ) ) {
 		const float distance = torsoClock.Protect( );
 		range += distance;
 		pitchOffset += distance * 0.5f;

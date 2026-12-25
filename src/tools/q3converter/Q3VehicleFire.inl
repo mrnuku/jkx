@@ -98,12 +98,12 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
 		range_t intensity;
 		range_t radius;
 		if ( !intensity.Read( fields, fields.FindKey( "intensity" ) ? "intensity" : "bounce" ) ||
-			 !radius.Read( fields, "radius" ) ) {
+			 !radius.Read( fields, "radius", 2, 10 ) ) {
 			return false;
 		}
-		output += "shake \"shock\" {\nduration " + life.Format( 1000 ) +
-				  va( "\nscale %g\nattenuateEmitter\nattenuation 0,%g\n}\n",
-					  ( intensity.v[ 0 ] + intensity.v[ 1 ] ) * 0.5, ( radius.v[ 0 ] + radius.v[ 1 ] ) * 0.5 );
+		output +=
+			"shake \"shock\" {\nduration " + life.Format( 1000 ) +
+			va( "\nravenShake ( %g %g %g %g )\n}\n", intensity.v[ 0 ], intensity.v[ 1 ], radius.v[ 0 ], radius.v[ 1 ] );
 		return true;
 	}
 	range_t size;

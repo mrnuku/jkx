@@ -310,6 +310,34 @@ bool ExportVehicleShieldCube( assetSet_t &assets ) {
 	return true;
 }
 
+static bool ExportMasterMedia( flybyMedia_t &media ) {
+	// CG_RegisterSounds registers these as global one-shots. The score
+	// ducks while they play, so they cannot share its sound class.
+	static const char *const stingers[] = { "goodsmall", "badsmall" };
+	for ( const char *cue : stingers ) {
+		const idStr		 member = idStr( "music/" ) + cue + ".mp3";
+		const idStr		 wave	= "sound/" + media.root + "/" + cue + ".wav";
+		assetReference_t source;
+		if ( !media.assets.Find( member, source ) ||
+			 !ExportResolvedSound( media.assets, source, wave, 2u * 1024u * 1024u, &media.output, &media.work ) ) {
+			common->Warning( "jkxQ3Convert: missing arena stinger %s", member.c_str( ) );
+			return false;
+		}
+		media.owned.Append( wave );
+		media.sounds += outputNamespace.Assets( "music" ) + cue + "\n{\nglobal\nsoundClass 0\n" + wave + "\n}\n";
+	}
+	// Both mp.shader files use the rotating chrome environment stage.
+	const idStr cube = "textures/" + media.root + "/sightbubble";
+	if ( !ExportArenaCube( media, cube, "gfx/effects/chrome" ) ) {
+		return false;
+	}
+	media.materials += media.root +
+					   "/sightbubble\n{\nnoShadows\ntranslucent\n{\nblend gl_dst_color, gl_one\n"
+					   "colored\ntexgen reflect\ncubeMap " +
+					   cube + "\nrotate time * -0.55555556\n}\n}\n";
+	return true;
+}
+
 static bool ExportDeployables( flybyMedia_t &media ) {
 	const bool				 academy = outputNamespace.academy;
 	const char				*member	 = academy ? "effects/sparks/spark_explosion.efx" : "effects/spark_explosion.efx";
@@ -330,7 +358,8 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 		 !media.Audio( "/damage", "sound/effects/bumpfield.mp3" ) || !media.Audio( "/expire", refs[ 6 ] ) ||
 		 !media.Image( "/spark", "gfx/misc/spark.jpg" ) || !media.Image( "/spark2", "gfx/misc/spark2.jpg" ) ||
 		 !media.Image( "/steam", "gfx/misc/steam.jpg" ) || !ExportSeekerSmoke( media ) ||
-		 !ExportShieldMaterials( media ) || !ExportCarriedFlags( media ) || !ExportOrbitModels( media ) ) {
+		 !ExportShieldMaterials( media ) || !ExportCarriedFlags( media ) || !ExportOrbitModels( media ) ||
+		 !ExportMasterMedia( media ) ) {
 		return false;
 	}
 	if ( academy && ( !ExportCloakCube( media ) || !media.Audio( "/jeton", "sound/chars/boba/jeton.wav" ) ||

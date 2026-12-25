@@ -5,6 +5,7 @@
 #include "RelicPolicy.h"
 #include "Orbit.h"
 #include "ObjectTrajectory.h"
+#include "../weapon/SaberPulse.h"
 
 CLASS_DECLARATION( idItem, jkxArenaRelic )
 END_CLASS
@@ -17,6 +18,7 @@ jkxArenaRelic::~jkxArenaRelic( ) {
 }
 
 void jkxArenaRelic::FreeModelDef( ) {
+	jkx::ClearSaberPulse( masterPulse );
 	if ( shellHandle >= 0 ) {
 		gameRenderWorld->FreeEntityDef( shellHandle );
 		shellHandle = -1;
@@ -26,8 +28,22 @@ void jkxArenaRelic::FreeModelDef( ) {
 
 void jkxArenaRelic::Present( ) {
 	idItem::Present( );
-	if ( !gameLocal.isNewFrame || power < 0 || power >= jkx::forceLoadout_t::Count || IsHidden( ) ||
-		 modelDefHandle < 0 || !renderEntity.hModel || gameLocal.localClientNum < 0 ) {
+	if ( !gameLocal.isNewFrame || power >= jkx::forceLoadout_t::Count || IsHidden( ) || modelDefHandle < 0 ||
+		 !renderEntity.hModel || gameLocal.localClientNum < 0 ) {
+		return;
+	}
+	if ( power < 0 ) {
+		// In Jedi Master the loose weapon always glows. CG_General adds
+		// the depth-hacked Sight pass instead of a guiding hand.
+		idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( !viewer || viewer->GetInstance( ) != GetInstance( ) || !jkx::JediMasterMP( ) ) {
+			jkx::ClearSaberPulse( masterPulse );
+			return;
+		}
+		const char *material =
+			GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/deployables/sightbubble" : "jk2/deployables/sightbubble";
+		jkx::PresentSaberPulse( masterPulse, renderEntity, *viewer, true, NULL,
+								declManager->FindMaterial( material, false ) );
 		return;
 	}
 	// CG_General submits the original pickup first. Only the alignment
@@ -222,7 +238,7 @@ void jkxArenaRelic::Release( idPlayer &player, idPlayer *killer, bool death ) {
 		}
 	}
 	if ( owner.IsJediMasterMP( ) ) {
-		owner.ReleaseMasterSaberMP( );
+		owner.ReleaseMasterSaberMP( death );
 	}
 	if ( owner.HolocronsMP( ) ) {
 		owner.SetHolocronsMP( 0 );

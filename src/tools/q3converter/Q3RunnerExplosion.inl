@@ -52,7 +52,7 @@ static bool ExportRunnerExplosion( assetSet_t &assets, const idStr &root, bool i
 		  "tint { line 1,1,0.4353,0.9451,0.4078,0.01176 } fade { point 1 } }\n"
 		  "motion { size { envelope linear } fade { envelope linear } }\n"
 		  "end { size { line 45,45,50,50 } fade { point 0 } }\n}\n}\n"
-		  "shake \"shock\" { duration 0.3,0.4 scale 3 attenuateEmitter attenuation 0,250 }\n"
+		  "shake \"shock\" { duration 0.3,0.4 ravenShake ( 2 4 200 300 ) }\n"
 		  "spawner \"fire\" { count 3,3 start 0,0.15\nsprite { duration 0.8,1.3 blend add material \"" +
 		  root +
 		  "_fire\"\nstart { position { box 0,-20,-20,5,20,20 } velocity { box 5,-5,-5,10,5,5 } rotate { box -0.5,0.5 } "

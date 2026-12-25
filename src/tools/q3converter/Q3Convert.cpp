@@ -20788,23 +20788,22 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 
 static void ExportJK2PostGeneratorTrail( const char *base ) {
 	const idStr effect = "effects/jk2/post_generator_trail.fx";
-	const char	payload[] =
-		"effect effects/jk2/post_generator_trail\n{\nsize 512\n"
-		"spawner \"fireball\" { count 1,1 sprite { duration 0.8,1.4 blend add "
-		"material \"jkx/post/hall_trail_1\" "
-		"start { position { box -10,-10,-10,10,10,10 } velocity { box 0,0,0,20,0,0 } "
-		"rotate { box 0,1 } size { line 25,25,30,30 } fade { line 0.7,1 } } "
-		"motion { size { envelope fast_in_slow_out } fade { envelope linear } } "
-		"end { size { line 85,85,100,100 } fade { point 0 } } } }\n"
-		"spawner \"smoke\" { start 0.8,1 count 1,1 sprite { duration 1,3 blend add "
-		"material \"jkx/post/hall_trail_3\" gravity -0.014,-0.001 "
-		"start { position { box -20,-25,-25,0,25,25 } rotate { box 0,1 } "
-		"size { line 15,15,20,20 } fade { point 0.4 } } "
-		"motion { size { envelope linear } fade { envelope fast_in_slow_out } } "
-		"end { size { line 60,60,90,90 } fade { point 0 } } } }\n"
-		"light \"flash\" { light { duration 0.001,0.02 material \"lights/defaultPointLight\" "
-		"start { size { line 60,60,60,140,140,140 } tint { point 1,1,1 } } } }\n"
-		"shake \"local_shake\" { duration 0.05,0.05 scale 2 attenuateEmitter attenuation 0,800 }\n}\n";
+	const char	payload[] = "effect effects/jk2/post_generator_trail\n{\nsize 512\n"
+							"spawner \"fireball\" { count 1,1 sprite { duration 0.8,1.4 blend add "
+							"material \"jkx/post/hall_trail_1\" "
+							"start { position { box -10,-10,-10,10,10,10 } velocity { box 0,0,0,20,0,0 } "
+							"rotate { box 0,1 } size { line 25,25,30,30 } fade { line 0.7,1 } } "
+							"motion { size { envelope fast_in_slow_out } fade { envelope linear } } "
+							"end { size { line 85,85,100,100 } fade { point 0 } } } }\n"
+							"spawner \"smoke\" { start 0.8,1 count 1,1 sprite { duration 1,3 blend add "
+							"material \"jkx/post/hall_trail_3\" gravity -0.014,-0.001 "
+							"start { position { box -20,-25,-25,0,25,25 } rotate { box 0,1 } "
+							"size { line 15,15,20,20 } fade { point 0.4 } } "
+							"motion { size { envelope linear } fade { envelope fast_in_slow_out } } "
+							"end { size { line 60,60,90,90 } fade { point 0 } } } }\n"
+							"light \"flash\" { light { duration 0.001,0.02 material \"lights/defaultPointLight\" "
+							"start { size { line 60,60,60,140,140,140 } tint { point 1,1,1 } } } }\n"
+							"shake \"local_shake\" { duration 0.05,0.05 ravenShake ( 2 2 800 800 ) }\n}\n";
 	if ( fileSystem->ReadFile( effect, NULL ) < 0 && PublishGeneratedFile( effect, payload, sizeof( payload ) - 1 ) ) {
 		DeclManager_RegisterFile( effect, DECL_EFFECT );
 	}
@@ -20870,7 +20869,7 @@ static void ExportJK2PostHallTrail( const char *base ) {
 	}
 	effectText += "light \"flash\" { light { duration 0.001,0.02 material \"lights/defaultPointLight\"\n"
 				  "start { size { line 60,60,60,140,140,140 } tint { point 1,1,1 } }\n}\n}\n"
-				  "shake \"local_shake\" { duration 0.05,0.05 scale 2 attenuateEmitter attenuation 0,200 }\n}\n";
+				  "shake \"local_shake\" { duration 0.05,0.05 ravenShake ( 2 2 200 200 ) }\n}\n";
 	const void *data[]	  = { images[ 0 ].Ptr( ), images[ 1 ].Ptr( ), images[ 2 ].Ptr( ), materialText.c_str( ),
 							  effectText.c_str( ) };
 	const int	lengths[] = { images[ 0 ].Num( ), images[ 1 ].Num( ), images[ 2 ].Num( ), materialText.Length( ),
@@ -21078,6 +21077,7 @@ static bool ExportMapMine( const char *base, idList<idStr> *published ) {
 		"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
 		"map textures/jk2/base_tripmine_flash.jpg\nclamp\nvertexColor\n}\n}\n";
 	const char effect[] = "effect effects/jk2/base_tripmine\n{\n"
+						  "shake \"shock\" { duration 0.5,0.8 ravenShake ( 2 3 300 300 ) }\n"
 						  "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
 						  "material \"jkx/tripmine/flash\"\nstart { size { point 42,42 } fade { point 1 } }\n"
 						  "motion { size { envelope linear } fade { envelope linear } }\n"
@@ -27373,6 +27373,7 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 	const char		  effect[]	  = "effect effects/jk2/bowcaster_impact\n"
 									"{\n"
 									"size 64\n"
+									"shake \"shock\" { duration 0.5,0.8 ravenShake ( 0.2 0.5 50 50 ) }\n"
 									"spawner \"impact\"\n"
 									"{\n"
 									"count 1,1\n"
@@ -27511,14 +27512,15 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 	common->Warning( "jkxQ3Convert: player Bowcaster export failed; incomplete owned outputs removed" );
 }
 
-static bool PublishRepeaterBlast( const idStr &path ) {
+static bool PublishRepeaterBlast( const idStr &path, bool concussion ) {
 	const char blast[] = "{\nsize 128\n"
+						 "shake \"shock\" { duration 0.5,0.8 ravenShake ( %s 300 400 ) }\n"
 						 "spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.35\nblend add\n"
 						 "material \"jkx/repeater/shock\"\nstart { size { point 28,28 } fade { point 1 } }\n"
 						 "end { size { point 84,84 } fade { point 0 } }\n}\n}\n}\n";
 	idStr	   name	   = path;
 	name.StripFileExtension( );
-	const idStr effect = va( "effect %s\n%s", name.c_str( ), blast );
+	const idStr effect = "effect " + name + "\n" + va( blast, concussion ? "3 12" : "2 4" );
 	return PublishGeneratedFile( path, effect.c_str( ), effect.Length( ) );
 }
 
@@ -27666,7 +27668,7 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 		if ( !success ) {
 			break;
 		}
-		success = PublishRepeaterBlast( path );
+		success = PublishRepeaterBlast( path, path == concussionPath );
 		if ( success ) {
 			owned.Append( path );
 		}
@@ -29716,7 +29718,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "impact-media" ) ) {
 		assetSet_t assets;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !PublishDisruptorDefinition( assets ) ||
-			 !PublishRepeaterBlast( "effects/jk3/concussion_explosion.fx" ) ) {
+			 !PublishRepeaterBlast( "effects/jk3/concussion_explosion.fx", true ) ) {
 			common->Warning( "jkxQ3Convert: impact media refresh failed" );
 			return;
 		}

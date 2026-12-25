@@ -96,7 +96,8 @@ public:
 	float				CalculateShake( idAngles &shakeAngleOffset ) const;
 	void StartCameraShake( float amplitude, int milliseconds );
 	static void ShakeLocalView( int instance, float amplitude, int milliseconds );
-	void ExplosionEffects( float finish, float scale );
+	static idPlayer *ShakeView( );
+	void ExplosionEffects( float time, float scale, bool relative );
 	// RAVEN END
 
 	// RAVEN BEGIN

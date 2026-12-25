@@ -12,6 +12,7 @@
 #include "BSE_Envelope.h"
 #include "BSE_Particle.h"
 #include "BSE.h"
+#include "CameraShake.h"
 
 void rvSegmentTemplate::CreateParticleTemplate(rvDeclEffect* effect, idParser* src, int particleType)
 {
@@ -99,7 +100,8 @@ bool rvSegmentTemplate::Compare(const rvSegmentTemplate& a) const
 		}
 	}
 
-	if (mScale != a.mScale || mDetail != a.mDetail || mAttenuation != a.mAttenuation) {
+	if ( mScale != a.mScale || mDetail != a.mDetail || mAttenuation != a.mAttenuation ||
+		 mCameraShake != a.mCameraShake ) {
 		return false;
 	}
 
@@ -222,6 +224,7 @@ void rvSegmentTemplate::Duplicate(const rvSegmentTemplate& copy)
 	mLocalDuration = copy.mLocalDuration;
 	mScale = copy.mScale;
 	mAttenuation = copy.mAttenuation;
+	mCameraShake	   = copy.mCameraShake;
 	mParticleCap = copy.mParticleCap;
 	mDetail = copy.mDetail;
 	mCount = copy.mCount;
@@ -248,6 +251,7 @@ void rvSegmentTemplate::Init(rvDeclEffect* decl)
 	mLocalStartTime.Zero();
 	mLocalDuration.Zero();
 	mAttenuation.Zero();
+	mCameraShake.Zero( );
 	mParticleCap = 0.0f;
 	mScale = 1.0f;
 	mDetail = 0.0f;
@@ -395,6 +399,7 @@ void rvSegmentTemplate::operator=(const rvSegmentTemplate& copy)
 	this->mLocalDuration = copy.mLocalDuration;
 	this->mScale = copy.mScale;
 	this->mAttenuation = copy.mAttenuation;
+	mCameraShake			 = copy.mCameraShake;
 	this->mParticleCap = copy.mParticleCap;
 	this->mDetail = copy.mDetail;
 	this->mCount = copy.mCount;
@@ -539,21 +544,20 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			mFreqShift.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mFreqShift.y = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("attenuation"))
-		{
+		} else if ( !token.Icmp( "ravenShake" ) ) {
+			if ( mSegType != SEG_SHAKE || !lexer->Parse1DMatrix( 4, mCameraShake.ToFloatPtr( ) ) ||
+				 !openq4::bse::ValidCameraShake( mCameraShake.x, mCameraShake.y, mCameraShake.z, mCameraShake.w ) ) {
+				return false;
+			}
+		} else if ( !token.Icmp( "attenuation" ) ) {
 			mAttenuation.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mAttenuation.y = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("volume"))
-		{
+		} else if ( !token.Icmp( "volume" ) ) {
 			mSoundVolume.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mSoundVolume.y = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("soundShader"))
-		{
+		} else if ( !token.Icmp( "soundShader" ) ) {
 			if (!lexer->ReadToken(&token)) {
 				return false;
 			}
@@ -568,81 +572,47 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			}
 			mLocalDuration.x = effecta;
 			mLocalDuration.y = effecta;
-		}
-		else if (!token.Icmp("detail"))
-		{
+		} else if ( !token.Icmp( "detail" ) ) {
 			mDetail = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("duration"))
-		{
+		} else if ( !token.Icmp( "duration" ) ) {
 			mLocalDuration.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mLocalDuration.y = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("start"))
-		{
+		} else if ( !token.Icmp( "start" ) ) {
 			mLocalStartTime.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mLocalStartTime.y = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("density"))
-		{
+		} else if ( !token.Icmp( "density" ) ) {
 			mDensity.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mDensity.y = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("count") || !token.Icmp("rate"))
-		{
+		} else if ( !token.Icmp( "count" ) || !token.Icmp( "rate" ) ) {
 			mCount.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mCount.y = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("particleCap"))
-		{
+		} else if ( !token.Icmp( "particleCap" ) ) {
 			mParticleCap = lexer->ParseFloat();
-		}
-		else if (!token.Icmp("debris"))
-		{
+		} else if ( !token.Icmp( "debris" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_DEBRIS);
-		}
-		else if (!token.Icmp("orientedlinked"))
-		{
+		} else if ( !token.Icmp( "orientedlinked" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_ORIENTEDLINKED);
-		}
-		else if (!token.Icmp("linked"))
-		{
+		} else if ( !token.Icmp( "linked" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_LINKED);
-		}
-		else if (!token.Icmp("electricity"))
-		{
+		} else if ( !token.Icmp( "electricity" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_ELECTRICITY);
-		}
-		else if (!token.Icmp("light"))
-		{
+		} else if ( !token.Icmp( "light" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_LIGHT);
-		}
-		else if (!token.Icmp("model"))
-		{
+		} else if ( !token.Icmp( "model" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_MODEL);
-		}
-		else if (!token.Icmp("decal"))
-		{
+		} else if ( !token.Icmp( "decal" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_DECAL);
-		}
-		else if (!token.Icmp("oriented"))
-		{
+		} else if ( !token.Icmp( "oriented" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_ORIENTED);
-		}
-		else if (!token.Icmp("line"))
-		{
+		} else if ( !token.Icmp( "line" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_LINE);
-		}
-		else if (!token.Icmp("sprite"))
-		{
+		} else if ( !token.Icmp( "sprite" ) ) {
 			CreateParticleTemplate(effect, lexer, PTYPE_SPRITE);
-		}
-		else
-		{
+		} else {
 			common->Warning("^4BSE:^1 Invalid segment parameter '%s' (file: %s, line: %d)", token.c_str(), lexer->GetFileName(), lexer->GetLineNum());
 		}
 	}

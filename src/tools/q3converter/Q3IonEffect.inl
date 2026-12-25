@@ -79,7 +79,7 @@ static bool IonFireEffect( assetSet_t &assets, const idStr &root, idStr &sounds,
 		  "end { size { line 40,60 } fade { point 0 } }\n}\n}\n"
 		  "light \"flash\" { light { duration 0.04,0.04 material \"lights/defaultPointLight\"\n"
 		  "start { size { point 300,300,300 } tint { point 0.8,0.3,0.3 } } } }\n"
-		  "shake \"kick\" { duration 0.5,0.8 scale 1.5 attenuateEmitter attenuation 0,1400 }\n"
+		  "shake \"kick\" { duration 0.5,0.8 ravenShake ( 1.5 1.5 1400 1400 ) }\n"
 		  "sound \"shot\" { soundShader \"sound/" +
 		  root + "_fire\" }\n}\n";
 	return PublishSceneMedia( "effects/" + root + suffix + ".fx", fx.c_str( ), fx.Length( ), output, owned );
@@ -158,7 +158,7 @@ static bool IonExplosionEffect( assetSet_t &assets, const idStr &root, idStr &so
 		  "light \"flash\" { light { duration 0.95,0.95 material \"lights/defaultPointLight\"\n"
 		  "start { size { point 350,350,350 } } motion { size { envelope linear } } "
 		  "end { size { point 100,100,100 } } } }\n"
-		  "shake \"shock\" { duration 0.5,0.8 scale 1.5 attenuateEmitter attenuation 0,350 }\n"
+		  "shake \"shock\" { duration 0.5,0.8 ravenShake ( 1 2 300 400 ) }\n"
 		  "sound \"boom\" { soundShader \"sound/" +
 		  root +
 		  "_boom\" }\n"

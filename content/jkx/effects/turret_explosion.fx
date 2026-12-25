@@ -13,9 +13,7 @@ effect effects/jk2/turret_explosion
 	}
 	shake "shock" {
 		duration 0.5,0.8
-		scale 2.5
-		attenuateEmitter
-		attenuation 0,300
+		ravenShake ( 2 3 300 300 )
 	}
 	spawner "lingering smoke" {
 		count 8,8
