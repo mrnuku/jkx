@@ -83,7 +83,7 @@ class sourcePlan_t {
 		return true;
 	}
 
-	bool Discover( ) {
+	bool Discover( bool mediaOnly ) {
 		const bspSettings_t &limits = ConversionContext( ).limits;
 		int					 rejected = 0;
 		for ( int i = 0; i < assets.Count( ); ++i ) {
@@ -106,6 +106,10 @@ class sourcePlan_t {
 					continue;
 				}
 				if ( strcmp( plan.disposition, "copy" ) && strcmp( plan.disposition, "convert" ) ) {
+					continue;
+				}
+				if ( mediaOnly && strcmp( plan.disposition, "copy" ) && strcmp( plan.reason, "wave_pcm" ) &&
+					 strcmp( plan.reason, "decode_mp3" ) ) {
 					continue;
 				}
 				idList<byte> bytes;
@@ -133,7 +137,7 @@ class sourcePlan_t {
 					 !BindProduct( graph, title, key, digest, plan.disposition ) ) {
 					return false;
 				}
-				if ( image && !idStr::Cmpn( entry->name, "textures/", 9 ) ) {
+				if ( !mediaOnly && image && !idStr::Cmpn( entry->name, "textures/", 9 ) ) {
 					const idStr enhanced = "pbr/" + key;
 					if ( !graph.Add( enhanced, entry->name, "pbr", ENHANCE_TIER ) || !graph.Require( enhanced, key ) ||
 						 !BindProduct( graph, title, enhanced, digest, "optional" ) ) {
@@ -273,7 +277,7 @@ public:
 	}
 
 	bool Build( const mapEntry_t *selected, const char *mode, bool developer ) {
-		if ( !Discover( ) ) {
+		if ( !Discover( false ) ) {
 			return false;
 		}
 		if ( selected ) {
@@ -294,6 +298,10 @@ public:
 
 	const char *Error( ) const {
 		return graph.Error( );
+	}
+
+	bool BuildMedia( ) {
+		return Discover( true ) && graph.Count( ) && graph.Resolve( ordered );
 	}
 
 	const jobGraph_t &Graph( ) const {
