@@ -33,7 +33,7 @@ class MapRow(NamedTuple):
     derived: bool
 
 
-def release_rows(text):
+def release_rows(text, *, include_standalone=False):
     """Read the repository's native whitelist, preserving its declared job order."""
     seen = set()
     standalone = set()
@@ -73,7 +73,7 @@ def release_rows(text):
                 raise ValueError(f"Unsupported release recipe for {row.name}")
         if title == "jk2":
             standalone.add(stem)
-        if not row.profile.startswith("standalone_"):
+        if include_standalone or not row.profile.startswith("standalone_"):
             jobs.append(row)
     if standalone != set(package_jkx_windows.recipe()["maps"]):
         raise ValueError("Standalone map recipes differ from the native whitelist")
@@ -441,6 +441,12 @@ def academy(stem):
     )
     recipe.campaign("vegetation", stem)
     return recipe.compile("script", "foliage")
+
+
+def lighting_maps():
+    # Derived and standalone maps have independent bakes even when they
+    # share an export recipe or don't appear in the interactive menu.
+    return [row.name for row in release_rows(MAP_LIST.read_text(encoding="ascii"), include_standalone=True)]
 
 
 def recipes():

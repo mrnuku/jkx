@@ -132,13 +132,13 @@ def build_lighting(target, names, maps):
 
 
 def add_on_demand(archive, temp, args):
-    from jkx_catalog import catalog, recipes
+    from jkx_catalog import catalog, lighting_maps
 
     archive.writestr("jkx/catalog.cfg", catalog())
     archive.write(args.runtime / "renderer-vk_x64.dll", "renderer-vk_x64.dll")
     if args.baked_maps:
         grids = temp / "grids.pk4"
-        build_lighting(grids, recipes(), args.baked_maps)
+        build_lighting(grids, lighting_maps(), args.baked_maps)
         archive.write(grids, "lighting/grids.pk4", compress_type=0)
     if args.upscale_pack:
         # Explicit local packaging only. The Luminous ONNX exports still need review.

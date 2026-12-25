@@ -48,7 +48,7 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
-    def test_release_catalog_includes_installer_without_lazy_lighting(self):
+    def test_release_catalog_and_lighting_have_independent_map_lists(self):
         import jkx_catalog
 
         (ROOT / ".tmp").mkdir(exist_ok=True)
@@ -60,7 +60,7 @@ class ReleaseMapTests(unittest.TestCase):
             with ZipFile(data, "w") as archive, patch.object(package, "build_lighting") as lighting:
                 (root / "grids.pk4").write_bytes(b"fixture")
                 package.add_on_demand(archive, root, args)
-                self.assertEqual(list(lighting.call_args.args[1]), list(jkx_catalog.recipes()))
+                self.assertEqual(list(lighting.call_args.args[1]), jkx_catalog.lighting_maps())
             with ZipFile(data) as archive:
                 self.assertEqual(archive.read("jkx/catalog.cfg"), jkx_catalog.catalog().encode("ascii"))
 
@@ -133,6 +133,28 @@ class ReleaseMapTests(unittest.TestCase):
                 for path in ("materials/jk3/concussion_beam.mtr", "effects/jk3/concussion_beam.fx",
                              "effects/jk3/concussion_ring.fx"):
                     self.assertEqual(f'require "{path}"' in recipe, title == "jk3")
+
+    def test_standalone_lighting_uses_each_playable_scene(self):
+        import jkx_catalog
+        names = jkx_catalog.lighting_maps()
+        self.assertCountEqual(names, ["jk2/pit", "jk2/pit2", "jk2/kejim_post", "jk3/yavin1", "jk3/yavin1b"])
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
+            root = Path(tmp)
+            (root / "renderer-vk_x64.dll").write_bytes(b"fixture")
+            maps = root / "maps"
+            (maps / "jk2").mkdir(parents=True)
+            for name in ("jk2/pit2", "jk2/kejim_post", "jk2/kejim_base"):
+                source = maps / name
+                source.with_suffix(".map").write_bytes(name.encode())
+                source.with_suffix(".lightgrid").write_text(
+                    f'map "maps/{name}" bounces 2 settingsHash 0x12345678')
+                source.with_suffix(".lightgridpack").write_bytes(b"LGPK\x02" + bytes(11) + b"xV4\x12!")
+            with ZipFile(root / "package.zip", "x") as archive:
+                package.add_on_demand(archive, root, argparse.Namespace(runtime=root, baked_maps=maps, upscale_pack=None))
+            with ZipFile(root / "grids.pk4") as grids:
+                self.assertCountEqual(grids.namelist(), ["index.cfg", "maps/jk2/pit2.lightgridpack",
+                                                        "maps/jk2/kejim_post.lightgridpack"])
 
     def test_on_demand_catalog_and_unmounted_grid(self):
         (ROOT / ".tmp").mkdir(exist_ok=True)
