@@ -522,6 +522,11 @@ manual edits. Keep retail-derived content out of the public installer.
 
 #### Direct PK4 writing
 
+The Q5 publication layer uses the [engine's durable file operations](../../../src/framework/DurableFile.h)
+through exact-path adapters. Probing distinguishes absent paths from errors
+and nonregular files. The staged Release build and the native checkpoint
+fixture passed after adding these adapters.
+
 Give native exporters a common output interface for loose files and archive
 members. Stream converted bytes into one `.pk4.pending` per destination with
 bounded buffers. Avoid an intermediate extracted asset tree. Support consumers
