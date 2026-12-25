@@ -34,6 +34,13 @@ constexpr saberMoveName_t JediCounterPoseJK3MP( saberMoveName_t move, saberMoveN
 	return !broken && JediGuardCounterJK3MP( parried ) ? parried : move;
 }
 
+// Lock pressure and parry counters call WeaponThink before the usual
+// primary/alternate input check. A queued throw still has first refusal.
+constexpr bool JediRequestCutJK3MP( jk2::jediAttack_t request, bool primary, bool alternate ) {
+	return request == jk2::jediAttack_t::PRESS_LOCK || request == jk2::jediAttack_t::COUNTER ||
+		   ( request == jk2::jediAttack_t::CUT && !primary && !alternate );
+}
+
 constexpr bool JediTauntIgniteJK3MP( int reach, int remaining ) {
 	return reach <= 64 || ( remaining > 0 && remaining < 200 );
 }

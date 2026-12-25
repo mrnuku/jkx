@@ -41,6 +41,7 @@
 #include "jkx/gamesys/Animation.h"
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/sp/MovementSpeed.h"
+#include "jkx/sp/force/Jump.h"
 #include "jkx/movement/Movement.h"
 #include "jkx/movement/Direction.h"
 #include "jkx/jk3mp/ForceRegen.h"
@@ -227,13 +228,9 @@ static jkx::campaignControl_t CampaignControl( const idPlayer &player ) {
 								 player.spawnArgs.GetInt( "force_drain_grabbed" ) );
 }
 
-// Outcast wp_saber.cpp levitation ranks and ForcePowerRun drain cadence.
-static const float JK2_JUMP_VELOCITY		= 225.0f;
-static const float JK2_JUMP_HEIGHTS[]	   = { 32.0f, 96.0f, 192.0f, 384.0f };
-
+// Outcast wp_saber.cpp ForcePowerRun drain cadence.
 static const int   JK2_JUMP_ENERGY_COST		= 5;
 static const int   JK2_JUMP_DRAIN_INTERVAL	= 100;
-static const float JK2_JUMP_STRENGTHS[]		= { 0.0f, 420.0f, 590.0f, 840.0f };
 static const int   JK2_FORCE_RECOVERY_STEP	= 100;
 
 static const int JK2_FORCE_PUSH_IMPULSE	  = 54;
@@ -12183,7 +12180,7 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 		const bool		 tracked   = spawnArgs.GetBool( "fall_tracking" );
 		const float		 drop	   = spawnArgs.GetFloat( "fall_departure" ) - physicsObj.GetOrigin( ) * -gravityNormal;
 		const int		 rank	   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
-		const float allowance = Max( 128.0f, JK2_JUMP_HEIGHTS[ rank ] );
+		const float		 allowance = Max( 128.0f, jkx::JK2_JUMP_HEIGHTS[ rank ] );
 		const float		 speed	   = idMath::Fabs( oldVelocity * gravityNormal );
 		const bool		 crouched  = physicsObj.IsCrouching( );
 		jkx::landingSP_t landing =
@@ -15302,7 +15299,7 @@ void idPlayer::Move( void ) {
 		// Academy tests Rage recovery at the acrobatics branch, not in PM_ForceJumpingUp.
 		forceJumpRank				 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
-		jumpHeight = gravityMagnitude > 0.0f ? Square( JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
+		jumpHeight = gravityMagnitude > 0.0f ? Square( jkx::JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
 		jkx::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,
 							  !interrupted && !jumpBlocked && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
 								  influenceActive != INFLUENCE_LEVEL2,

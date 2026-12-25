@@ -13905,6 +13905,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				decl += va( "\"%smaxArmor\" \"%d\"\n", key.c_str( ), profile.maxArmor );
 				decl += va( "\"%sstartArmor\" \"%d\"\n", key.c_str( ), profile.startArmor );
 				decl += va( "\"%splayerClass\" \"%d\"\n", key.c_str( ), profile.playerClass );
+				decl += va( "\"%sspeed\" \"%.9g\"\n", key.c_str( ), profile.speed );
 				decl += va( "\"%sindex\" \"%d\"\n", key.c_str( ), profile.index );
 				decl += va( "\"%sweapons\" \"%d\"\n", key.c_str( ), profile.weapons );
 				decl += va( "\"%sforcepowers\" \"%s\"\n", key.c_str( ), profile.forcePowers );
@@ -19408,6 +19409,9 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 					return false;
 				}
 				updated += va( "anim BOTH_ATTACK10 \"%s\"\n", pose );
+			}
+			if ( !BindJediReactions( updated, 0, paths, duelist ) ) {
+				return false;
 			}
 			updated += definition.c_str( ) + end;
 			definition = updated;

@@ -1,5 +1,6 @@
 #pragma once
 #include "../weapon/SaberMoveData.h"
+#include "PrivateDuel.h"
 
 namespace jkx {
 // JK2MP PM_WalkMove adds horizontal components separately. A diagonal
@@ -34,6 +35,19 @@ constexpr saberSpeedMP_t ReplaySaberSpeedMP( int time, int processed, bool rejec
 		return original;
 	}
 	return { };
+}
+
+// ClientThink_real stores the Siege-scaled float in an integer basespeed
+// before BG_AdjustClientSpeed. A pending invitation has no opponent yet.
+constexpr int BaseSpeedMP( int speed, bool siege, float classScale, int opponent, int until, int now ) {
+	if ( opponent && DuelCountdownMP( until, now ) ) {
+		return 0;
+	}
+	if ( !siege ) {
+		return speed;
+	}
+	const float scaled = speed * classScale;
+	return !( scaled > 0 ) ? 0 : scaled >= 32767 ? 32767 : static_cast<int>( scaled );
 }
 
 // Both g_speed defaults are 250. BG_AdjustClientSpeed starts from

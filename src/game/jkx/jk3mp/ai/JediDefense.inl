@@ -1,4 +1,5 @@
 #include "JediDefense.h"
+#include "../../movement/Wall.h"
 #include "../../weapon/SaberMissile.h"
 #include "../../weapon/SaberTraceSettings.h"
 #include "../../jk2mp/SaberThrow.h"
@@ -43,7 +44,7 @@ static int JediReCalcParryTimeJK3MP( const idDict &args, jk2::jediDefense_t defe
 bool jkxNPC::JediParryingJK3MP( ) const {
 	const int guard = spawnArgs.GetInt( "saberBlocked" );
 	return gameLocal.isServer && gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 &&
-		   guard >= jkx::LS_PARRY_UP && guard <= jkx::LS_PARRY_LL && spawnArgs.GetBool( "saber_active" ) &&
+		   guard >= jkx::LS_PARRY_UP && guard <= jkx::LS_REFLECT_LL && spawnArgs.GetBool( "saber_active" ) &&
 		   !jkx::JediFlyingBladeJK3MP( spawnArgs ) &&
 		   ( !jkx::TimerDone( spawnArgs, "parryTime", gameLocal.time ) ||
 			 spawnArgs.GetInt( "missileGuardUntil" ) > gameLocal.time );
@@ -90,7 +91,7 @@ void jkxNPC::JediMissileJK3MP( ) {
 	if ( jkx::TimerDone( spawnArgs, "parryTime", gameLocal.time ) &&
 		 spawnArgs.GetInt( "missileGuardUntil" ) <= gameLocal.time ) {
 		const int guard = spawnArgs.GetInt( "saberBlocked" );
-		if ( guard >= jkx::LS_PARRY_UP && guard <= jkx::LS_PARRY_LL ) {
+		if ( guard >= jkx::LS_PARRY_UP && guard <= jkx::LS_REFLECT_LL ) {
 			spawnArgs.Delete( "saberBlocked" );
 		}
 	}
@@ -102,6 +103,65 @@ void jkxNPC::JediMissileJK3MP( ) {
 	if ( bolt &&
 		 JediBlockAtJK3MP( bolt->GetPhysics( )->GetOrigin( ), bolt->GetPhysics( )->GetLinearVelocity( ), 0, true ) ) {
 		SaberActiveJK3MP( true, true );
+	}
+}
+
+namespace jkx {
+
+static int JediWallSideJK3MP( const idAnimBlend &legs ) {
+	if ( legs.IsDone( gameLocal.time ) ) {
+		return 0;
+	}
+	if ( !idStr::Icmp( legs.AnimFullName( ), "BOTH_WALL_RUN_LEFT" ) ) {
+		return -1;
+	}
+	return !idStr::Icmp( legs.AnimFullName( ), "BOTH_WALL_RUN_RIGHT" ) ? 1 : 0;
+}
+
+static void JediEvadePoseJK3MP( idAnimator &animator, int anim, bool legsOnly ) {
+	animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+	if ( !legsOnly ) {
+		animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
+	}
+}
+
+} // namespace jkx
+
+// PM_AdjustAngleForWallRun runs on interim commands too. Academy checks
+// forward clearance along the new tangent, but moves along the old heading.
+void jkxNPC::JediWallRunJK3MP( ) {
+	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( aifl.scripted || aifl.pain || GetPhysics( ) != &physicsObj || legs.GetEndTime( ) - gameLocal.time <= 500 ) {
+		return;
+	}
+	const int side = jkx::JediWallSideJK3MP( legs );
+	if ( !side ) {
+		return;
+	}
+	const idBounds hull( idVec3( -15, -15, 0 ), idVec3( 15, 15, 24 ) );
+	const idVec3   origin = jkx::OutcastActorOrigin( *this );
+	const idVec3   inward = -viewAxis[ 1 ] * ( 128.0f * side );
+	trace_t		   wall;
+	gameLocal.TraceBounds( this, wall, origin, origin + inward, hull, MASK_PLAYERSOLID, this );
+	if ( wall.fraction < 1 && jkx::WallRunSurfaceJK3( wall.c.normal.z ) ) {
+		const float	 yaw  = idMath::AngleNormalize180( wall.c.normal.ToYaw( ) - side * 90.0f );
+		const idMat3 axis = idAngles( 0, yaw, 0 ).ToMat3( );
+		trace_t		 block;
+		gameLocal.TraceBounds( this, block, origin, origin + axis[ 0 ] * 32, hull, MASK_PLAYERSOLID, this );
+		if ( !jkx::WallRunBlockedJK3( block.fraction, block.fraction < 1 ? block.c.normal * axis[ 0 ] : 0 ) ) {
+			idVec3 velocity = viewAxis[ 0 ] * jkx::WallRunSpeed( jediForwardJK3MP ) + inward;
+			velocity.z		= physicsObj.GetLinearVelocity( ).z;
+			physicsObj.SetLinearVelocity( velocity );
+			move.current_yaw = yaw;
+			move.ideal_yaw	 = yaw;
+			move.turnVel	 = 0;
+			viewAxis		 = axis;
+			return;
+		}
+	}
+	const int stop = animator.GetAnim( side < 0 ? "BOTH_WALL_RUN_LEFT_STOP" : "BOTH_WALL_RUN_RIGHT_STOP" );
+	if ( stop ) {
+		jkx::JediEvadePoseJK3MP( animator, stop, false );
 	}
 }
 
@@ -122,16 +182,18 @@ bool jkxNPC::JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, flo
 	const char				  *pose		 = torso.AnimFullName( );
 	const bool				   special	 = jkx::SpecialAttackForVariant( pose, jkx::gameVariant_t::JK3MP );
 	const jkx::saberMoveName_t moveName	 = static_cast<jkx::saberMoveName_t>( spawnArgs.GetInt( "saberMove" ) );
-	const bool				   attacking = moveName >= jkx::LS_A_TL2BR && moveName <= jkx::LS_A_FLIP_SLASH;
+	const bool				   attacking = jkx::SaberAttackContactJK3MP( moveName );
 	const bool				   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
 	const bool				   knocked	 = jk2::InKnockdown( legs, now );
-	const bool				   occupied	 = knocked || !idStr::Icmpn( legs.AnimFullName( ), "BOTH_ROLL_", 10 );
-	const bool				   flying	 = jkx::JediFlyingBladeJK3MP( spawnArgs );
-	const bool				   busy =
+	const bool occupied = knocked || jkx::JediRollingJK3MP( legs.AnimFullName( ), legs.GetEndTime( ) - now );
+	const bool flying	= jkx::JediFlyingBladeJK3MP( spawnArgs );
+	const bool busy =
 		!missile &&
 		( flying ||
 		  jkx::JediSaberBusy( fast, torso.GetEndTime( ) - now, attacking && spawnArgs.GetInt( "saberAnimLevel" ) == 3,
-							  special || jkx::SpinFlipOrRollPose( pose ), jkx::SaberInBrokenParry( moveName ) ) );
+							  special || jkx::SpinningSaberAnim( pose ) || jkx::FlipPoseMP( pose, true ).flipping ||
+								  jkx::JediRollPoseJK3MP( pose ),
+							  jkx::SaberInBrokenParry( moveName ) ) );
 	const bool grounded = physicsObj.OnGround( );
 	const bool eligible =
 		( distance > 16 && ( JediRandomJK3MP( 3 ) || busy ) ) || flying || !spawnArgs.GetBool( "saber_active" );
@@ -169,15 +231,20 @@ bool jkxNPC::JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, flo
 			jkx::PlayClipJK3MP( animator, butterfly );
 			idVec3 velocity = physicsObj.GetLinearVelocity( );
 			velocity.z		= 225;
+			spawnArgs.SetFloat( "forceJumpZStart", physicsObj.GetOrigin( ).z );
+			StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
 			physicsObj.SetLinearVelocity( velocity );
 			jediUpJK3MP = 0;
 			parry		= false;
 		}
 		// Raven assigns the flip result even when it returns NONE. The
 		// queued jump survives, with a low guard if the landing is unsafe.
-		if ( acrobatics && JediFlipJK3MP( side, occupied || special, attacking || starting ) ) {
-			parry	= false;
-			defense = jk2::jediDefense_t::CARTWHEEL;
+		if ( !spawnArgs.GetBool( "no_acrobatics" ) && spawnArgs.GetInt( "forceRageRecoveryTime" ) <= now &&
+			 !spawnArgs.GetBool( "force_rage" ) ) {
+			defense = JediFlipJK3MP( side, occupied || special || butterfly, attacking || starting );
+			if ( defense != jk2::jediDefense_t::NONE ) {
+				parry = false;
+			}
 		}
 	} else if ( !busy && dodge &&
 				( guard == jk2::guardSide_t::UPPER_RIGHT || guard == jk2::guardSide_t::UPPER_LEFT ) ) {
@@ -198,7 +265,7 @@ bool jkxNPC::JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, flo
 		parry = false;
 	}
 	if ( parry ) {
-		const jkx::saberMoveName_t moveNameGuard = jkx::JediGuardJK3MP( guard );
+		const jkx::saberMoveName_t moveNameGuard = jkx::JediGuardMoveJK3MP( jkx::JediGuardJK3MP( guard ), missile );
 		spawnArgs.SetInt( "saberBlocked", moveNameGuard );
 		const int clip =
 			animator.GetAnim( jkxSaberMoveController::Clip( moveNameGuard, spawnArgs.GetInt( "saberAnimLevel" ) ) );
@@ -230,7 +297,9 @@ bool jkxNPC::JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, flo
 	} else {
 		// Jedi_SaberBlock makes a second, independent timing draw even
 		// after BlockGo returned EVASION_NONE.
-		SaberActiveJK3MP( true, true );
+		if ( !flying ) {
+			SaberActiveJK3MP( true, true );
+		}
 		const int delay = jkx::JediReCalcParryTimeJK3MP( spawnArgs, defense, duration );
 		spawnArgs.SetInt( "parryReCalcTime", now + JediRandomJK3MP( delay + 1 ) );
 		if ( jkx::TimerDone( spawnArgs, "parryTime", now ) ) {
@@ -244,13 +313,32 @@ bool jkxNPC::JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, flo
 
 // Jedi_CheckFlipEvasions traces a shallow hull around the waist. The
 // signed probe distance is intentional, including the left wall test.
-bool jkxNPC::JediFlipJK3MP( float side, bool occupied, bool attacking ) {
+jk2::jediDefense_t jkxNPC::JediFlipJK3MP( float side, bool occupied, bool attacking ) {
 	const int			  now  = gameLocal.time;
+	const idAnimBlend	 &legsPose = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const int			  wall	   = jkx::JediWallSideJK3MP( legsPose );
+	if ( wall ) {
+		if ( !jkx::JediWallReleaseJK3MP( wall, side, now - legsPose.GetStartTime( ), legsPose.GetEndTime( ) - now ) ) {
+			return jk2::jediDefense_t::NONE;
+		}
+		const int release = animator.GetAnim( wall < 0 ? "BOTH_WALL_RUN_LEFT_FLIP" : "BOTH_WALL_RUN_RIGHT_FLIP" );
+		if ( !release ) {
+			return jk2::jediDefense_t::NONE;
+		}
+		idVec3 velocity = physicsObj.GetLinearVelocity( );
+		velocity.x *= 0.5f;
+		velocity.y *= 0.5f;
+		velocity += viewAxis[ 1 ] * ( 150.0f * wall );
+		physicsObj.SetLinearVelocity( velocity );
+		jkx::JediEvadePoseJK3MP( animator, release, spawnArgs.GetInt( "weaponUntil" ) > now );
+		StartSound( "snd_jump1", SND_CHANNEL_VOICE, 0, true, NULL );
+		return jk2::jediDefense_t::OTHER;
+	}
 	const jk2::jediRank_t rank = static_cast<jk2::jediRank_t>( spawnArgs.GetInt( "rank" ) );
 	const char			 *clip =
 		jk2::JediLateralFlip( JediRandomJK3MP, jkx::ForceClass( *this, "desann" ), rank, occupied, side >= 0 );
 	if ( !clip ) {
-		return false;
+		return jk2::jediDefense_t::NONE;
 	}
 	const idVec3 right	= -viewAxis[ 1 ];
 	const idVec3 origin = jkx::OutcastActorOrigin( *this );
@@ -272,7 +360,7 @@ bool jkxNPC::JediFlipJK3MP( float side, bool occupied, bool attacking ) {
 		const float		speed  = velocity * viewAxis[ 0 ];
 		if ( !jk2::JediCanUseWall( ( trace.c.contents & CONTENTS_AAS_SOLID ) != 0,
 								   hit && hit != gameLocal.world && hit->IsType( idActor::Type ), facing, speed ) ) {
-			return false;
+			return jk2::jediDefense_t::NONE;
 		}
 		float best = trace.fraction * check <= 32 ? check : 0;
 		gameLocal.TraceBounds( this, trace, origin, origin - right * check, hull, mask, this );
@@ -281,14 +369,14 @@ bool jkxNPC::JediFlipJK3MP( float side, bool occupied, bool attacking ) {
 			velocity = right * ( side > 0 ? 150.0f : -150.0f );
 		} else {
 			if ( best && speed < 0 ) {
-				return false;
+				return jk2::jediDefense_t::NONE;
 			}
 			const float distance = -check * trace.fraction;
 			if ( distance <= 32 && ( !best || distance < best ) ) {
 				best = -check;
 			}
 			if ( !best ) {
-				return false;
+				return jk2::jediDefense_t::NONE;
 			}
 			clip = best > 0 ? "BOTH_WALL_RUN_RIGHT" : "BOTH_WALL_RUN_LEFT";
 		}
@@ -296,10 +384,10 @@ bool jkxNPC::JediFlipJK3MP( float side, bool occupied, bool attacking ) {
 	}
 	const int anim = animator.GetAnim( clip );
 	if ( !anim ) {
-		return false;
+		return jk2::jediDefense_t::NONE;
 	}
 	const bool legs = wheel ? attacking : spawnArgs.GetInt( "weaponUntil" ) > now;
-	animator.PlayAnim( legs ? ANIMCHANNEL_LEGS : ANIMCHANNEL_ALL, anim, now, 0 );
+	jkx::JediEvadePoseJK3MP( animator, anim, legs );
 	if ( wheel ) {
 		spawnArgs.SetInt( "weaponUntil", now + animator.AnimLength( anim ) );
 		jediChargeJK3MP = 0;
@@ -307,7 +395,20 @@ bool jkxNPC::JediFlipJK3MP( float side, bool occupied, bool attacking ) {
 	jediUpJK3MP = 0;
 	physicsObj.SetLinearVelocity( velocity );
 	spawnArgs.SetFloat( "forceJumpZStart", physicsObj.GetOrigin( ).z );
-	return true;
+	StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
+	return jkx::JediFlipResponseJK3MP( wheel );
+}
+
+bool jkxNPC::JediProjectBladeJK3MP( idActor &target, const idVec3 &oldBase, const idVec3 &oldTip ) {
+	idVec3 incoming;
+	idVec3 motion;
+	float  gap;
+	if ( !jkx::JediIncomingSwing( *this, target, jediBladeBaseJK3MP, jediBladeTipJK3MP, jediBladeBaseJK3MP - oldBase,
+								  jediBladeTipJK3MP - oldTip, incoming, motion, gap ) ) {
+		spawnArgs.SetInt( "parryTime", gameLocal.time - 1 );
+		return false;
+	}
+	return JediBlockAtJK3MP( incoming, motion, gap, false );
 }
 
 void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idVec3 &direction, float distance ) {
@@ -333,37 +434,35 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 	}
 	// The MP caller checks blade zero of the first hilt. Never combine
 	// samples from different attackers or across a gap in server decisions.
-	idVec3	  base;
-	idVec3	  tip;
+	idVec3			base;
+	idVec3			tip;
 	rvWeapon *weapon = player ? player->weapon : NULL;
-	bool	  swing	 = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
-					   static_cast<jkxWeaponSaber *>( weapon )->ReadAttackingBlade( base, tip );
-	if ( npc && target.spawnArgs.GetBool( "saber_active" ) ) {
-		const jkxSaberMoveController &moves = npc->ArenaSaberMoves( );
-		swing = moves.AttackingBlade( ) && moves.ReadBladeSample( 0, gameLocal.framenum, base, tip );
+	jkxWeaponSaber *saber =
+		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
+	const jkxSaberMoveController *moves = saber ? &saber->HeldMoves( ) : npc ? npc->arenaSaberMoves.get( ) : NULL;
+	const bool held		= moves && !( flight && flight->rank ) && target.spawnArgs.GetBool( "saber_active", "1" ) &&
+						  jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER;
+	bool	   measured = held && moves->ReadBladeSample( 0, gameLocal.framenum, base, tip );
+	if ( !measured && held && saber ) {
+		measured = saber->ReadAttackingBlade( base, tip );
 	}
+	const bool swing = measured && moves->AttackingBlade( );
 	const bool sampled =
-		swing && jediBladeOwnerJK3MP.GetEntity( ) == &target && now - jediBladeTimeJK3MP <= jkx::NPC_BEGIN_MS * 2;
+		measured && jkx::JediBladeSampleJK3MP( jediBladeOwnerJK3MP.GetEntity( ) == &target, now - jediBladeTimeJK3MP,
+											   jkx::NPC_BEGIN_MS * 2, ( base - jediBladeBaseJK3MP ).LengthSqr( ),
+											   jkx::SABER_MAX_POSE_STEP );
 	const idVec3 oldBase = jediBladeBaseJK3MP;
 	const idVec3 oldTip	 = jediBladeTipJK3MP;
-	jediBladeOwnerJK3MP	 = swing ? &target : NULL;
-	if ( swing ) {
+	jediBladeOwnerJK3MP	 = measured ? &target : NULL;
+	if ( measured ) {
 		jediBladeBaseJK3MP = base;
 		jediBladeTipJK3MP  = tip;
 		jediBladeTimeJK3MP = now;
 	}
-	if ( sampled && !flying && jkx::TimerDone( spawnArgs, "parryReCalcTime", now ) &&
-		 spawnArgs.GetInt( "saberDefenseDebounce" ) <= now ) {
-		idVec3 incoming;
-		idVec3 motion;
-		float  gap;
-		if ( jkx::JediIncomingSwing( *this, target, base, tip, base - oldBase, tip - oldTip, incoming, motion, gap ) ) {
-			if ( JediBlockAtJK3MP( incoming, motion, gap, false ) ) {
-				return;
-			}
-		} else {
-			spawnArgs.SetInt( "parryTime", now - 1 );
-		}
+	const bool canProject = sampled && !flying && jkx::TimerDone( spawnArgs, "parryReCalcTime", now ) &&
+							spawnArgs.GetInt( "saberDefenseDebounce" ) <= now;
+	if ( canProject && swing && JediProjectBladeJK3MP( target, oldBase, oldTip ) ) {
+		return;
 	}
 	const bool lightning = player ? player->ForceGlowStateMP( ).lightningUntil > player->ForceGlowTimeMP( )
 								  : npc && npc->spawnArgs.GetBool( "force_lightning" );
@@ -420,14 +519,15 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 						   !spawnArgs.GetBool( "no_acrobatics" ) && spawnArgs.GetInt( "forceRageRecoveryTime" ) < now &&
 						   !spawnArgs.GetBool( "force_rage" ) &&
 						   !jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), now );
+	jk2::jediEvade_t action = jk2::jediEvade_t::NONE;
 	if ( choice <= 3 ) {
 		if ( push && parryDone ) {
 			JediPowerStartJK3MP( "push" );
 		}
 	} else if ( choice > 12 || flying ) {
 		if ( !JediRandomJK3MP( 6 ) || !JediStrafeJK3MP( target, true ) ) {
-			const jk2::jediEvade_t action = jk2::JediFailedStrafe( JediRandomJK3MP, lightning, throwing, distance,
-																   attacking, aggression, parryDone, push, acrobat );
+			action = jk2::JediFailedStrafe( JediRandomJK3MP, lightning, throwing, distance, attacking, aggression,
+											parryDone, push, acrobat );
 			if ( action == jk2::jediEvade_t::PUSH ) {
 				JediPowerStartJK3MP( "push" );
 			} else if ( action == jk2::jediEvade_t::JUMP ) {
@@ -442,6 +542,9 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 			spawnArgs.SetInt( "jumpChaseDebounce", now + 2000 + JediRandomJK3MP( 3001 ) );
 		}
 	}
+	if ( canProject && jkx::JediLateBlockJK3MP( choice, action, flying, swing ) ) {
+		JediProjectBladeJK3MP( target, oldBase, oldTip );
+	}
 	spawnArgs.Delete( "walking" );
 	spawnArgs.Delete( "taunting" );
 }
@@ -453,7 +556,8 @@ void jkxNPC::RecordParryJK3MP( const idVec3 &point, bool counter ) {
 	idVec3		 flat = point - eye;
 	flat.z			  = 0;
 	flat.Normalize( );
-	const jkx::saberMoveName_t guard = jkx::SaberParryQuadrant( true, point.z - eye.z, flat * -viewAxis[ 1 ] );
+	const jkx::saberMoveName_t guard =
+		jkx::JediGuardMoveJK3MP( jkx::SaberParryQuadrant( true, point.z - eye.z, flat * -viewAxis[ 1 ] ), !counter );
 	if ( counter ) {
 		spawnArgs.SetInt( "confirmedParry", guard );
 	}

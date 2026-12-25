@@ -3407,7 +3407,12 @@ void jkxJedi::ReadIncomingSwing( bool decide ) {
 		blade = ClosestBladeJK3( *this, moves, base, tip );
 	}
 	const int  previousBlade = spawnArgs.GetInt( "observedBlade" );
-	const bool continuous	 = observedAttacker.GetEntity( ) == attacker && blade == previousBlade;
+	const bool continuous =
+		jkx::JediSwingContinuousSP( observedAttacker.GetEntity( ) == attacker, blade == previousBlade,
+									gameLocal.framenum, spawnArgs.GetInt( "observedBladeFrame", "-1" ) );
+	if ( observed ) {
+		spawnArgs.SetInt( "observedBladeFrame", gameLocal.framenum );
+	}
 	if ( blade != previousBlade ) {
 		spawnArgs.SetInt( "observedBlade", blade );
 	}
@@ -3578,9 +3583,9 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	const bool		   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
 	const bool legsOccupied = InChaseRoll( *legPose, gameLocal.time ) || jk2::InKnockdown( *legPose, gameLocal.time );
 	const bool		   duckActive	= !jkx::TimerDone( spawnArgs, "saberDuckUntil", gameLocal.time );
-	const bool		   canDodge		= grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
-									  !jkx::SpinningSaberAnim( torsoClip ) && !specialAttack;
-	const bool strongCut = saberAnimLevel == 3 && attacking;
+	const bool		   canDodge		= grounded && !move.fl.crouching && !duckActive;
+	const bool		   attackFree	= !attacking && !starting && !jkx::SpinningSaberAnim( torsoClip ) && !specialAttack;
+	const bool		   strongCut	= saberAnimLevel == 3 && attacking;
 	const bool		   busy =
 		!missile &&
 		( SaberInFlight( ) || jkx::JediSaberBusy( jkx::JediBusyBypassSP( academy, QuickReactions( ) ),
@@ -3591,7 +3596,8 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	}
 	const bool dodgeEligible = ( distance > 16.0f && ( JediRandomInt( 3 ) != 0 || busy ) ) || SaberInFlight( ) ||
 							   !spawnArgs.GetBool( "saber_active" );
-	const bool bodyDodge = dodgeEligible && !busy && jk2::JediCanDodge( Rank( ) ) && canDodge;
+	const bool bodyDodge =
+		dodgeEligible && !busy && jk2::JediCanDodge( Rank( ) ) && canDodge && ( SaberInFlight( ) || attackFree );
 	const bool dodge	 = bodyDodge && !legsOccupied;
 	if ( DebugActions( ) && bodyDodge && legsOccupied ) {
 		gameLocal.Printf( "JEDI_DODGE_LEGS t=%d actor=%s clip=%s end=%d height=%.1f side=%.1f\n", gameLocal.time,
@@ -3652,10 +3658,12 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	// Jedi_CheckFlipEvasions: clear the low obstacle hull on the side away
 	// from the incoming blade before committing to a lateral aerial.
 	const bool lowJumpDecision = lowEvasion && grounded;
-	const bool rage			   = academy && ( gameLocal.time < spawnArgs.GetInt( "force_rage_until" ) ||
-											  gameLocal.time <= spawnArgs.GetInt( "force_rage_recovery" ) );
-	const bool acrobatics	   = !rage && !spawnArgs.GetBool( "no_acrobatics" );
-	if ( academy && acrobatics && lowEvasion &&
+	const bool raging		   = gameLocal.time < spawnArgs.GetInt( "force_rage_until" );
+	const int  recovery		   = spawnArgs.GetInt( "force_rage_recovery" );
+	const bool allowed		   = !spawnArgs.GetBool( "no_acrobatics" );
+	const bool acrobatics	   = allowed && jkx::JediCanAcrobatSP( academy, raging, recovery, gameLocal.time );
+	const bool flipAllowed	   = allowed && jkx::JediCanFlipSP( academy, raging, recovery, gameLocal.time );
+	if ( academy && flipAllowed && lowEvasion &&
 		 jkx::JediWallReleaseJK3( WallRunSide( *legPose ), side, gameLocal.time - legPose->GetStartTime( ),
 								  wallTime ) &&
 		 JumpOffRunningWall( WallRunSide( *legPose ), *legPose ) ) {
@@ -3692,7 +3700,7 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	}
 	const bool	left		 = side >= 0.0f;
 	const bool	flipOccupied = startedButterfly || aerialOccupied;
-	const char *lateralClip	 = tryLowJump && !WallRunSide( *legPose )
+	const char *lateralClip	 = lowJumpDecision && flipAllowed && !WallRunSide( *legPose )
 								   ? jk2::JediLateralFlip( JediRandomInt,
 														   academy ? jkx::ForceClass( *this, "desann" )
 																   : idStr::Icmp( GetEntityDefName( ), "desann" ) == 0,
@@ -3701,10 +3709,12 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	if ( lateralClip != NULL ) {
 		const idMat3 axes	 = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( );
 		const idVec3 lateral = axes[ 1 ] * ( left ? 1.0f : -1.0f );
-		const idVec3 origin	 = GetPhysics( )->GetOrigin( );
+		const idVec3 origin	 = jkx::OutcastActorOrigin( *this );
 		idBounds	 hull	 = GetPhysics( )->GetBounds( );
-		hull[ 0 ].z			 = academy ? hull[ 0 ].z + 18.0f : 0.0f;
-		hull[ 1 ].z			 = 24.0f;
+		// Academy raises the hull floor one step from the feet. Outcast
+		// uses a zero lower extent relative to the elevated actor origin.
+		hull[ 0 ].z = academy ? GetPhysics( )->GetAbsBounds( )[ 0 ].z - origin.z + 18.0f : 0.0f;
+		hull[ 1 ].z = 24.0f;
 		trace_t clearance;
 		gameLocal.TraceBounds( this, clearance, origin, origin + lateral * 128.0f, hull,
 							   MASK_MONSTERCLIP | CONTENTS_AAS_SOLID, this );
@@ -4034,7 +4044,7 @@ void jkxJedi::JumpOffGroundActor( ) {
 	if ( idStr::Icmpn( clip, "BOTH_JUMPFLIP", 13 ) == 0 ) {
 		return;
 	}
-	const bool hostile		  = actor.team != team;
+	const bool hostile		  = ActorSideSP( actor ) != ActorSideSP( *this );
 	const bool spinning		  = academy && !idStr::Icmp( clip, "BOTH_JUMPATTACK6" );
 	idVec3	   impactVelocity = physicsObj.GetLinearVelocity( );
 	bool	   forced		  = false;
@@ -4067,10 +4077,17 @@ void jkxJedi::JumpOffGroundActor( ) {
 	// support is eligible here only through a forced hit or Desann.
 	bool knock = forced;
 	if ( !forced && npc ) {
-		knock = jk2::JediLandingKnockdown( JediRandomInt, jkx::ForceClass( actor, "desann" ),
-										   jkx::ForceClass( *this, "luke" ), desann,
-										   under && jkx::HasEquippedSaber( *under ),
-										   under ? under->Rank( ) : jk2::RANK_CIVILIAN, hostile && !spinning );
+		const bool controlled = actor.spawnArgs.GetBool( "playerControlled" );
+		idPlayer  *viewer	  = controlled ? gameLocal.GetLocalPlayer( ) : NULL;
+		const bool third	  = viewer && pm_thirdPerson.GetBool( ) && !viewer->IsZoomed( ) &&
+								!viewer->spawnArgs.GetBool( "binoculars_active" ) &&
+								!viewer->spawnArgs.GetBool( "goggles_active" ) &&
+								!viewer->spawnArgs.GetBool( "disruptor_zoom" );
+		knock				  = jk2::JediLandingKnockdown( JediRandomInt, jkx::ForceClass( actor, "desann" ),
+														   jkx::ForceClass( *this, "luke" ), desann,
+														   jkxWeaponFire::Equipped( actor ) == jkx::weapon_t::WP_SABER,
+														   under ? under->Rank( ) : actor.spawnArgs.GetInt( "rank" ),
+														   hostile && !spinning, academy, controlled, third );
 	} else if ( !npc && desann ) {
 		knock = true;
 	}
@@ -4357,9 +4374,9 @@ bool jkxJedi::EvasionSaber( idActor &opponent, bool attacking ) {
 	}
 	const int	aggression = spawnArgs.GetInt( "aggression", "3" );
 	const idVec3 &enemyDirection = info.direction;
-	const float	  distance		 = info.distance;
+	const float	  distance		 = static_cast<int>( info.distance );
 	int			whichDefense = 100;
-	if ( saberMoves.Committed( ) || SaberInFlight( ) ) {
+	if ( WeaponBusy( ) || SaberInFlight( ) ) {
 		if ( JediRandomInt( 11 ) < aggression ) {
 			return false;
 		}
@@ -4527,32 +4544,34 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 	return !broken;
 }
 
-// Outcast AI_Jedi::Jedi_DodgeEvasion and G_GetHitLocFromSurfName (MOD_UNKNOWN).
-bool jkxJedi::DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3 &end ) {
-	const int now = gameLocal.time;
-	const bool saber = jkx::HasEquippedSaber( *this );
-	if ( health <= 0 || ( !saber && !( AcademyBehavior( ) && spawnArgs.GetInt( "force_jump_level" ) > 0 ) ) ||
-		 !GetPhysics( )->HasGroundContacts( ) || now < spawnArgs.GetInt( "dodgeMoveUntil" ) ||
-		 GetModelDefHandle( ) < 0 ) {
+// Jedi_DodgeEvasion and G_GetHitLocFromSurfName (MOD_UNKNOWN).
+static bool ShotDodgePoseSP( jkxNPC &target, const idVec3 &start, const idVec3 &end, const char *&surface,
+							 const char *&clip, bool &low ) {
+	const int	  now  = gameLocal.time;
+	const idDict &args = target.spawnArgs;
+	if ( target.health <= 0 || !target.GetPhysics( )->HasGroundContacts( ) ||
+		 !jkx::JediDodgeReadySP( now, args.GetInt( "dodgeMoveUntil" ), args.GetInt( "damageMoveUntil" ),
+								 args.GetInt( "scriptVelocityUntil" ) ) ||
+		 target.GetModelDefHandle( ) < 0 ) {
 		return false;
 	}
 	modelTrace_t hit;
-	if ( !gameRenderWorld->ModelTrace( hit, GetModelDefHandle( ), start, end, 0.0f ) || !hit.surfaceName ) {
+	if ( !gameRenderWorld->ModelTrace( hit, target.GetModelDefHandle( ), start, end, 0.0f ) || !hit.surfaceName ) {
 		return false;
 	}
-	const char				*surface	  = hit.surfaceName;
-	const char				*clip		  = NULL;
-	bool					 low		  = !idStr::Cmpn( surface, "hips", 4 ) || !idStr::Cmpn( surface, "r_leg", 5 ) ||
+	surface								  = hit.surfaceName;
+	clip								  = NULL;
+	low									  = !idStr::Cmpn( surface, "hips", 4 ) || !idStr::Cmpn( surface, "r_leg", 5 ) ||
 											!idStr::Cmpn( surface, "l_leg", 5 );
 	static const char *const dodgeClips[] = { "BOTH_DODGE_FL", "BOTH_DODGE_FR", "BOTH_DODGE_BL",
 											  "BOTH_DODGE_BR", "BOTH_DODGE_L",	"BOTH_DODGE_R" };
 	if ( !idStr::Cmpn( surface, "torso", 5 ) ) {
-		idVec3				chest = GetPhysics( )->GetOrigin( );
-		idMat3				axis  = viewAxis;
+		idVec3				chest = target.GetPhysics( )->GetOrigin( );
+		idMat3				axis  = target.viewAxis;
 		idVec3				jointOrigin;
 		idMat3				jointAxis;
-		const jointHandle_t joint = animator.GetJointHandle( "thoracic" );
-		if ( joint != INVALID_JOINT && GetJointWorldTransform( joint, now, jointOrigin, jointAxis ) ) {
+		const jointHandle_t joint = target.GetAnimator( )->GetJointHandle( "thoracic" );
+		if ( joint != INVALID_JOINT && target.GetJointWorldTransform( joint, now, jointOrigin, jointAxis ) ) {
 			chest = jointOrigin;
 			axis  = ( -jointAxis[ 2 ] ).ToAngles( ).ToMat3( );
 		}
@@ -4579,6 +4598,69 @@ bool jkxJedi::DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3
 		clip = "BOTH_DODGE_L";
 	} else if ( !idStr::Cmpn( surface, "l_arm", 5 ) || !idStr::Cmpn( surface, "l_hand", 6 ) ) {
 		clip = "BOTH_DODGE_R";
+	}
+	return low || clip;
+}
+
+bool jkxJedi::DodgeShotSP( idEntity &target, idEntity &shooter, const idVec3 &start, const idVec3 &end ) {
+	if ( gameLocal.isMultiplayer || !target.IsType( jkxNPC::Type ) ) {
+		return false;
+	}
+	jkxNPC	  &npc	   = static_cast<jkxNPC &>( target );
+	const bool academy = npc.GetGameTitle( ) == jkx::GAME_JK3;
+	const bool boba	   = jkx::ForceClass( npc, "bobafett" );
+	if ( !jkx::JediShotTargetSP( academy, jkxWeaponFire::Equipped( npc ) == jkx::weapon_t::WP_SABER, boba,
+								 jkx::ForceClass( npc, "reborn" ) ) ) {
+		return false;
+	}
+	if ( npc.IsType( jkxJedi::Type ) ) {
+		return static_cast<jkxJedi &>( npc ).DodgeEvasion( shooter, start, end );
+	}
+	// Academy dispatches Boba through the trooper, not the saber controller.
+	const char *surface;
+	const char *clip;
+	bool		low;
+	if ( !ShotDodgePoseSP( npc, start, end, surface, clip, low ) ) {
+		return false;
+	}
+	const int now = gameLocal.time;
+	if ( !npc.GetEnemy( ) && npc.ValidOpponentSP( &shooter ) ) {
+		npc.SetEnemy( &shooter );
+	}
+	if ( low ) {
+		if ( npc.spawnArgs.GetBool( "no_acrobatics" ) ||
+			 jk2::InKnockdown( *npc.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), now ) ||
+			 now < npc.spawnArgs.GetInt( "force_rage_until" ) || now < npc.spawnArgs.GetInt( "force_rage_recovery" ) ||
+			 ( boba && !JediRandomInt( 2 ) ) ) {
+			return false;
+		}
+		idVec3 velocity = npc.GetPhysics( )->GetLinearVelocity( );
+		velocity.z += 280;
+		npc.GetPhysics( )->SetLinearVelocity( velocity );
+		return true;
+	}
+	idAnimator &rig	 = *npc.GetAnimator( );
+	const int	anim = rig.GetAnim( clip );
+	if ( !anim ) {
+		return false;
+	}
+	rig.PlayAnim( ANIMCHANNEL_TORSO, anim, now, 0 );
+	rig.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, now, 0 );
+	const int until = rig.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+	npc.spawnArgs.SetInt( "damageMoveUntil", until + 100 + JediRandomInt( 901 ) );
+	npc.spawnArgs.SetInt( "force_speed_until", until );
+	jkx::PlayForceCue( npc, "snd_speed" );
+	return true;
+}
+
+bool jkxJedi::DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3 &end ) {
+	const int	now	  = gameLocal.time;
+	const bool	saber = jkx::HasEquippedSaber( *this );
+	const char *surface;
+	const char *clip;
+	bool		low;
+	if ( !ShotDodgePoseSP( *this, start, end, surface, clip, low ) ) {
+		return false;
 	}
 	if ( low ) {
 		if ( !GetEnemy( ) && ( !AcademyBehavior( ) || ValidOpponentSP( &shooter ) ) ) {
@@ -5368,7 +5450,8 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 		spawnArgs.SetInt( "dodgeMoveUntil", phaseEnd );
 	}
 	int sound = 0;
-	if ( ( !academy || GetEnemy( ) == &caster || team != caster.team ) && spawnArgs.GetInt( "voice_next" ) < now ) {
+	if ( jkx::BlockedPushSoundSP( academy, GetEnemy( ) == &caster, ActorSideSP( *this ) == ActorSideSP( caster ),
+								  health, spawnArgs.GetInt( "voice_next" ), now ) ) {
 		if ( !IsSpeaking( ) ) {
 			StartSound( "snd_pushfail", SND_CHANNEL_VOICE, 0, false, &sound );
 		}

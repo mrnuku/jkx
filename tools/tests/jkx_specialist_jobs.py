@@ -219,6 +219,12 @@ class SpecialistJobs(unittest.TestCase):
                     self.assertIn(fields["saber2"], hilts)
                 model = re.search(rf"model\s+{re.escape(fields['model'])}\s*\{{(.*?)^\}}", cast, re.M | re.S)
                 self.assertIsNotNone(model)
+                for side in ("LEFT", "RIGHT"):
+                    for phase in ("STOP", "FLIP"):
+                        pose = f"BOTH_WALL_RUN_{side}_{phase}"
+                        clips = re.findall(rf'anim {pose} "([^"]+)"', model[1])
+                        self.assertEqual(len(clips), 1, pose)
+                        self.assertTrue((DEST / clips[0]).is_file(), pose)
                 if role.startswith("shadowtrooper"):
                     for action in ("CLING", "DROP"):
                         clip = re.search(rf'anim BOTH_CEILING_{action} "([^"]+)"', model[1])

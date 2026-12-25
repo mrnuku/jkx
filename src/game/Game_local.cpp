@@ -13667,7 +13667,8 @@ idEntity* idGameLocal::HitScan(
 			? ( owner ? jkx::GameVariant( owner->GetGameTitle( ), isMultiplayer ) : GameVariant( ) )
 			: jkx::gameVariant_t::NONE;
 	const bool disruptor  = variant != jkx::gameVariant_t::NONE;
-	const int  traceLimit = scoped ? idMath::ClampInt( 1, 3, maximumHits ) : 10;
+	const bool campaignConcussion = concussionBeam && !isMultiplayer;
+	const int  traceLimit		  = campaignConcussion ? 3 : scoped ? idMath::ClampInt( 1, 3, maximumHits ) : 10;
 	int		   traces	  = 0;
 	if ( disruptor && isMultiplayer && !isClient ) {
 		// Prediction and observers need only the trace tier. The server still
@@ -13844,11 +13845,10 @@ if ( !liquidTracer && !line ) {
 				goto hitScanDone;
 			}
 
-			if ( disruptor && !isMultiplayer && owner ) {
+			if ( ( disruptor || campaignConcussion ) && !isMultiplayer && owner ) {
 				idEntity *target = GetTraceEntity( tr );
-				const bool self	  = scoped && target == owner;
-				if ( self || ( target && target->IsType( jkxJedi::Type ) &&
-							   static_cast<jkxJedi *>( target )->DodgeEvasion( *owner, start, end ) ) ) {
+				const bool self	  = ( scoped || campaignConcussion ) && target == owner;
+				if ( self || ( target && jkxJedi::DodgeShotSP( *target, *owner, start, end ) ) ) {
 					// Primary retries against the original endpoint. Each sniper
 					// trace, including a dodge, spends one charge-budget slot.
 					if ( scoped && !self && drawShotEffects &&
@@ -13856,10 +13856,13 @@ if ( !liquidTracer && !line ) {
 						jkx::DisruptorLine( hitscanDict, fxOrigin, tr.endpos );
 					}
 					if ( ++traces >= traceLimit ) {
+						if ( campaignConcussion && drawShotEffects ) {
+							jkx::ConcussionBeam( false, fxOrigin, tr.endpos, dir );
+						}
 						goto hitScanDone;
 					}
 					start = tr.endpos;
-					if ( scoped ) {
+					if ( scoped || campaignConcussion ) {
 						end = start + traceRange;
 						if ( jkx::DisruptorSegmented( variant ) ) {
 							fxOrigin = start;
@@ -14131,7 +14134,7 @@ if ( !liquidTracer && !line ) {
 
 
 			// Keep the SDK rail policy separate from the Raven actor and mover rules.
-			const bool rail = !disruptor && !concussion &&
+			const bool rail = !disruptor && !concussion && ( !campaignConcussion || ++traces < traceLimit ) &&
 							  ( ent->IsType( idActor::Type ) || ( penetrateDamageable && inflictedDamage ) ) &&
 							  penetrate > 0.0f && ( maximumHits == 0 || damagedEntities < maximumHits ) &&
 							  ( !isMultiplayer || penetrations < maxPenetrations );

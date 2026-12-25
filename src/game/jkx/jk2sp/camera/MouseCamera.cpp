@@ -3,6 +3,7 @@
 #include "../../ai/MouseDroid.h"
 #include "../../ai/GroundDroid.h"
 #include "../../ai/Jedi.h"
+#include "../../sp/force/Jump.h"
 
 
 CLASS_DECLARATION( idCamera, jkxMouseCamera )
@@ -53,14 +54,7 @@ bool jkxMouseCamera::JumpToExit( ) const {
 	if ( target->IsType( jkxGroundDroid::Type ) ) {
 		return true;
 	}
-	const char *const classes[] = { "atst",		"gonk", "mark1", "mark2",  "mouse",	 "probe",
-									"protocol", "r2d2", "r5d2",	 "seeker", "remote", "sentry" };
-	for ( const char *name : classes ) {
-		if ( !idStr::Icmp( target->spawnArgs.GetString( "npc_class", target->GetEntityDefName( ) ), name ) ) {
-			return true;
-		}
-	}
-	return false;
+	return jkx::CantJumpSP( target->spawnArgs.GetString( "npc_class", target->GetEntityDefName( ) ) );
 }
 
 void jkxMouseCamera::ReleaseTarget( ) {
