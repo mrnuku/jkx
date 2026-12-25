@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import struct
 import tempfile
 from time import perf_counter
 from zipfile import ZipFile
@@ -140,6 +141,22 @@ def check_unions(text, owners):
                 raise ValueError(f"Incorrect female subtitle for {cue}")
 
 
+def campaign_index(root, packs, mask):
+    files = {path.relative_to(root).as_posix() for path in root.rglob("*")
+             if path.is_file() and path != root / "jkx-publish.lock"}
+    if files != set(packs) | {"installation.cfg", "installation.sha256"}:
+        raise ValueError(f"Unexpected campaign products: {sorted(files)}")
+    cfg = (root / "installation.cfg").read_text(encoding="ascii")
+    records = re.findall(r'^pack "([^"]+)" "[a-f0-9]{64}" "([123])"$', cfg, re.M)
+    if records != [(name, mask) for name in sorted(packs)]:
+        raise ValueError("Incorrect campaign package ownership")
+    stats = {name: dict(bytes=(root / name).stat().st_size, sha256=sha256_file(root / name)) for name in sorted(packs)}
+    sums = [f"{info['sha256']}  {name}" for name, info in stats.items()]
+    if (root / "installation.sha256").read_text(encoding="ascii").splitlines() != sums:
+        raise ValueError("Incorrect campaign package checksums")
+    return stats, sums
+
+
 def combined(base, q4, logs, exports):
     first, second = (exports[f"jk3/{stem}"] for stem in SCENES)
     common = first.keys() & second.keys()
@@ -155,22 +172,12 @@ def combined(base, q4, logs, exports):
     wanted = VOICE | {WIND, SPRITES}
     for stem in SCENES:
         wanted.update((f"maps/jk3/{stem}.script", f"maps/jk3/{stem}.foliage", f"lipsync/jk3_{stem}_captions.lipsync"))
-    owners, text, stats = {}, {}, {}
+    owners, text = {}, {}
     with products("jk3", "campaign", ["pack-campaign", str(base)], q4, logs) as (root, elapsed):
-        files = {path.relative_to(root).as_posix() for path in root.rglob("*")
-                 if path.is_file() and path != root / "jkx-publish.lock"}
-        if files != set(packs) | {"installation.cfg", "installation.sha256"}:
-            raise ValueError(f"Unexpected campaign products: {sorted(files)}")
-        sums = []
-        cfg = (root / "installation.cfg").read_text(encoding="ascii")
-        if re.findall(r'^pack "([^"]+)" "[a-f0-9]{64}" "2"$', cfg, re.M) != packs:
-            raise ValueError("Incorrect Academy package ownership")
+        stats, sums = campaign_index(root, packs, "2")
         for pack in packs:
-            path = root / pack
-            digest = sha256_file(path)
-            sums.append(f"{digest}  {pack}")
-            with ZipFile(path) as archive:
-                stats[pack] = dict(members=len(archive.infolist()), bytes=path.stat().st_size, sha256=digest)
+            with ZipFile(root / pack) as archive:
+                stats[pack]["members"] = len(archive.infolist())
                 for entry in archive.infolist():
                     key = entry.filename
                     if key in owners or key not in expected:
@@ -190,8 +197,6 @@ def combined(base, q4, logs, exports):
                         with archive.open(entry) as stream:
                             if hashlib.file_digest(stream, "sha256").hexdigest() != expected[key]:
                                 raise ValueError(f"Unexpected campaign payload {key}")
-        if (root / "installation.sha256").read_text(encoding="ascii").splitlines() != sums:
-            raise ValueError("Incorrect Academy package checksums")
         if expected.keys() != owners.keys():
             raise ValueError(f"Missing combined members: {sorted(expected.keys() - owners.keys())[:10]}")
         check_unions(text, owners)
@@ -217,6 +222,136 @@ def combined(base, q4, logs, exports):
         print("Academy campaign", report, flush=True)
 
 
+def check_pit_variant(root, logs, q4):
+    profile = root.parent.parent
+    with ZipFile(root / "maps_jk2_pit.pk4") as archive:
+        # Feed the exact combined map to the native transform. The standalone
+        # recipe can resolve more prerequisites than a Pit-only export.
+        pit = profile / "pit.map"
+        pit.write_bytes(archive.read("maps/jk2/pit.map"))
+    command = ["+set", "jkx_worker", "1", "+jkxQ3Convert", "test-pit-variant", str(pit)]
+    engine = profile / "jkx/logs/variant.log"
+    try:
+        native_run(CLIENT, RUNTIME, q4, profile, profile / "cache", "variant", command, 300, render_api="vulkan")
+    finally:
+        for path in (engine, profile / "variant-process.log"):
+            if path.is_file():
+                shutil.copyfile(path, logs / path.name)
+    log = engine.read_text(encoding="utf-8", errors="replace")
+    with ZipFile(root / "maps_jk2_pit2.pk4") as archive:
+        data = archive.read("maps/jk2/pit2.map")
+        receipt = f"jkxQ3Convert: Pit2 variant {len(data)} {hashlib.sha256(data).hexdigest()}"
+        if archive.namelist() != ["maps/jk2/pit2.map"] or log.splitlines().count(receipt) != 1:
+            raise ValueError("Pit2 is not the native variant of the packaged Pit map")
+
+
+def check_post(root):
+    with ZipFile(root / "maps_jk2_kejim_post.pk4") as archive:
+        stem = "maps/jk2/kejim_post."
+        scene = archive.read(stem + "map")
+        if b'"player" "player_kyle"' not in scene or b'"nextMap" "jk2/kejim_base"' in scene:
+            raise ValueError("Expected standalone Kejim Post with Kyle and no transition to Base")
+        script = archive.read(stem + "script")
+        if b"jkxVoice(" not in script or b"sound/jk2/kejim_post_cue_" not in script:
+            raise ValueError("Missing Kejim Post dialogue")
+        entities = json.loads(archive.read(stem + "entities.json"))
+        if dict(entities["entities"][0]["pairs"]).get("classname") != "worldspawn":
+            raise ValueError("Missing Kejim Post worldspawn")
+        grid = archive.read(stem + "sightgrid")
+        magic, x, y, z, palette = struct.unpack_from("<4sI8xI8xI8xI", grid)
+        if magic != b"STG1" or not min(x, y, z, palette) or len(grid) != 44 + 12 * palette + 2 * x * y * z:
+            raise ValueError("Invalid Kejim Post sight grid")
+        graph = archive.read(stem + "waypoints")
+        magic, count = struct.unpack_from("<4sI", graph)
+        if magic != b"WPG2" or not 0 < count <= 4096:
+            raise ValueError("Invalid Kejim Post waypoint graph")
+        offset = 8
+        for _ in range(count):
+            edges, = struct.unpack_from("<I", graph, offset + 20)
+            offset += 24 + edges * 9 + count * 4
+        if offset != len(graph):
+            raise ValueError("Incomplete Kejim Post waypoint graph")
+        return entities["sourceBspSha256"]
+
+
+def differences(label, previous, current):
+    changed = {}
+    for key in sorted(previous):
+        if previous[key] != current.get(key):
+            changed[key] = dict(reference=previous[key], combined=current.get(key))
+            print(label, key, previous[key], "->", current.get(key, "absent"))
+    print(label, len(previous) - len(changed), "matches,", len(changed), "differences", flush=True)
+    return changed
+
+
+def combined_outcast(base, q4, logs, pit, benchmark):
+    from benchmark_jkx_bsp import KEJIM_INPUTS
+
+    stages = ("pit", "pit2", "kejim_post")
+    packs = ["assets_jk23.pk4", *(f"maps_jk2_{stem}.pk4" for stem in stages)]
+    post, = re.findall(r'^setup "jk2/kejim_post" "[a-f0-9]{64}" \{\n(.*?)^\}', jkx_catalog.catalog(), re.M | re.S)
+    required = {key.lower() for key in re.findall(r'^    require "([^"]+)"', post + jkx_catalog.recipes()["jk2/pit"], re.M)
+                if not key.endswith((".proc", ".aas32", ".cm"))}
+    members = {}
+    with products("jk2", "outcast", ["pack-campaign", str(base)], q4, logs) as (root, elapsed):
+        stats, _ = campaign_index(root, packs, "1")
+        for pack in packs:
+            with ZipFile(root / pack) as archive:
+                stats[pack]["members"] = len(archive.infolist())
+                for entry in archive.infolist():
+                    key = entry.filename
+                    if (entry.is_dir() or key != key.lower() or key in members or key.endswith(".pending")
+                            or (not entry.file_size and key in required)
+                            or key.startswith(("jobs/", "q3campaign/"))):
+                        raise ValueError(f"Unexpected member {pack}/{key}")
+                    if key.startswith("maps/jk2/"):
+                        stem = key.split("/")[2].split(".")[0]
+                        if stem not in stages or pack != f"maps_jk2_{stem}.pk4":
+                            raise ValueError(f"Wrong map owner {pack}/{key}")
+                    with archive.open(entry) as stream:
+                        members[key] = hashlib.file_digest(stream, "sha256").hexdigest()
+        (logs / "outcast-members.json").write_text(json.dumps(members, indent=2, sort_keys=True), encoding="utf-8")
+        if not required or not required <= members.keys():
+            raise ValueError(f"Missing Outcast requirements: {sorted(required - members.keys())}")
+        check_pit_variant(root, logs, q4)
+        source = check_post(root)
+        if "omits incomplete first walkway" in (logs / "outcast.log").read_text(errors="replace"):
+            raise ValueError("Missing Kejim Post first walkway activation")
+        staged = {}
+        for key in {key for key in members if key.startswith("maps/jk2/")} | set(KEJIM_INPUTS):
+            path = RUNTIME / "jkx" / key
+            if path.is_file():
+                staged[key] = sha256_file(path)
+        diffs = {"staged": differences("staged", staged, members),
+                 "pit": differences("independent Pit", pit, members)}
+        # Post supplies anatomical facial clips before these two Pit actors
+        # are exported. Independent Pit uses its own generated clip paths.
+        actors = {"def/default_imperial.def", "def/tavion.def"}
+        unexpected = diffs["pit"].keys() - actors
+        if unexpected:
+            raise ValueError(f"Unexpected independent Pit differences: {sorted(unexpected)}")
+        with ZipFile(root / "assets_jk23.pk4") as archive:
+            for actor in actors:
+                lines = archive.read(actor).decode("ascii").splitlines()
+                for pose in ("FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD"):
+                    clip = f"models/jk2/anatomical_{pose.lower()}.md5anim"
+                    if ([line for line in lines if line.startswith(f"anim {pose} ")] != [f"anim {pose} {clip}"]
+                            or not archive.getinfo(clip).file_size):
+                        raise ValueError(f"Missing or ambiguous anatomical binding {actor}/{pose}")
+        if benchmark:
+            row = json.loads(benchmark.read_text(encoding="utf-8"))["maps"]["kejim_post"]
+            if row["source"] != source or row.get("stable") is False:
+                raise ValueError("Kejim benchmark has mismatched source or unstable samples")
+            outputs = row["samples"][0]["outputs"]
+            previous = {f"maps/jk2/kejim_post.{ext}": item["sha256"] for ext, item in outputs.items()}
+            diffs["benchmark"] = differences("Kejim benchmark", previous, members)
+            if diffs["benchmark"]:
+                raise ValueError("Kejim Post differs from the independent scene export")
+        report = dict(seconds=elapsed, packages=stats, total=len(members), requirements=len(required), differences=diffs)
+        (logs / "outcast.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print("Outcast campaign", len(members), "members", stats, f"{elapsed:.3f}s", flush=True)
+
+
 def compare_members(exports):
     """Keep distinct declarations visible even when the map geometry agrees."""
     report = {}
@@ -232,17 +367,25 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--outcast", type=Path)
-    parser.add_argument("--academy", type=Path, required=True)
+    parser.add_argument("--academy", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--map", action="append", choices=jkx_catalog.recipes())
     mode.add_argument("--combined", action="store_true", help="Check both Academy recipes in one installation")
-    parser.add_argument("--references", type=Path, help="Reuse independent yavin1.json and yavin1b.json with --combined")
+    mode.add_argument("--combined-outcast", action="store_true", help="Check standalone Kejim Post, Pit and Pit2")
+    parser.add_argument("--references", type=Path, help="Reuse independent recipe JSON files from this directory")
+    parser.add_argument("--benchmark", type=Path, help="Compare Outcast against a prior Kejim BSP results.json")
     args = parser.parse_args()
-    if args.references and not args.combined:
-        parser.error("--references requires --combined")
+    if args.references and not (args.combined or args.combined_outcast):
+        parser.error("--references requires --combined or --combined-outcast")
+    if args.benchmark and not args.combined_outcast:
+        parser.error("--benchmark requires --combined-outcast")
     names = [f"jk3/{stem}" for stem in SCENES] if args.combined else args.map or jkx_catalog.recipes()
+    if args.combined_outcast:
+        names = ["jk2/pit"]
     if not args.outcast and any(name.startswith("jk2/") for name in names):
         parser.error("--outcast is required for JK2 recipes")
+    if not args.academy and any(name.startswith("jk3/") for name in names):
+        parser.error("--academy is required for JK3 recipes")
     logs = ROOT / ".tmp/jkx/setup-recipes" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
     print(logs, sha256_file(CLIENT), flush=True)
@@ -250,13 +393,18 @@ if __name__ == "__main__":
     with staged_catalog():
         for name in names:
             if args.references:
-                path = args.references / (name.split("/")[1] + ".json")
+                path = args.references
+                if not (args.combined_outcast and path.is_file()):
+                    path = path / (name.split("/")[1] + ".json")
                 exports[name] = json.loads(path.read_text(encoding="utf-8"))
                 continue
             base = args.outcast if name.startswith("jk2/") else args.academy
             exports[name] = export(name, base.resolve(strict=True), args.q4.resolve(strict=True), logs)
         if args.combined:
             combined(args.academy.resolve(strict=True), args.q4.resolve(strict=True), logs, exports)
+        if args.combined_outcast:
+            combined_outcast(args.outcast.resolve(strict=True), args.q4.resolve(strict=True), logs,
+                              exports["jk2/pit"], args.benchmark)
     overlap = compare_members(exports)
     (logs / "overlap.json").write_text(json.dumps(overlap, indent=2), encoding="utf-8")
     for pair, row in overlap.items():

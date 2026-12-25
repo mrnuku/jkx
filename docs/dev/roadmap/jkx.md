@@ -779,7 +779,28 @@ by the on-demand map lookup. It contains neither dmap nor a transition
 to Kejim Base. The three existing lazy recipes stayed byte-identical.
 The map list and packaging suites passed 6 and 20 checks respectively.
 
-Q6 remains open for fitting standalone Post, combining title outputs
+Outcast `pack-campaign` exported 7,775 unique members in 50.272 seconds
+across `assets_jk23.pk4` and separate Post, Pit and Pit2 archives. All
+237 export requirements passed. Pit2 contains only its derived map.
+The first run lost 11 explosion receivers because setup generated their
+effects after the declaration scan. Registering missing declarations on
+lookup restored the first walkway. All three Post benchmark products
+now match the independent export byte for byte. Of 5,142 independent
+Pit members, only the Tavion and default Imperial definitions changed.
+Both use Post's five anatomical speech and death clips. Check those
+bindings explicitly. The existing developer tree differed on 24 of
+104 sampled files and was left untouched. See
+`.tmp/jkx/setup-recipes/20261225T170210.980063Z/outcast.json`.
+
+The shared executor regression retained all 10,485 Academy members
+and passed media refresh and removal. See
+`.tmp/jkx/setup-recipes/20261225T165450.450075Z/campaign.json`.
+The Outcast campaign and independent Yavin exports overlap on 162
+paths, all byte-identical. Give those files one owner during integration.
+Verify final Post light fitting in Q7 once the compiled portal geometry
+exists. The setup comparison covers the precompile map.
+
+Q6 remains open for combining title outputs
 with real media packs and measuring the integrated installer. The current
 campaign pack includes converted media and models. Check actual ownership
 and bytes against the media job graph before combining those products,

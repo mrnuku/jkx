@@ -5313,8 +5313,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "jkxQ3Convert: invalid Post hall explosion %d", index );
 				return false;
 			}
+			// A setup worker can generate the effect after the initial declaration scan.
 			if ( fileSystem->ReadFile( effectFile, NULL ) <= 0 ||
-				 declManager->FindType( DECL_EFFECT, effectDecl.c_str( ), false ) == NULL ) {
+				 ( !declManager->FindType( DECL_EFFECT, effectDecl.c_str( ), false ) &&
+				   ( !DeclManager_RegisterFile( effectFile, DECL_EFFECT ) ||
+					 !declManager->FindType( DECL_EFFECT, effectDecl.c_str( ), false ) ) ) ) {
 				common->Warning( "jkxQ3Convert: missing Post hall explosion %d (run jk2-post-hall-explosions)", index );
 				if ( baseExitStem != NULL ) {
 					return false;
@@ -20127,7 +20130,7 @@ static void DispatchConversion( const idCmdArgs &args ) {
 		}
 #ifdef JKX_SETUP
 		if ( !idStr::Cmp( args.Argv( first ), "pack-campaign" ) ) {
-			if ( args.Argc( ) != first + 2 || context.mods.Num( ) || idStr::Cmp( title, "jk3" ) ||
+			if ( args.Argc( ) != first + 2 || context.mods.Num( ) ||
 				 !ExportScenePack( title, NULL, args.Argv( first + 1 ), true ) ) {
 				common->Warning( "jkxQ3Convert: pack-campaign failed for %s", title );
 			}
