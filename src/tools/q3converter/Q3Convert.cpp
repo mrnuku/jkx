@@ -20026,6 +20026,21 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3SceneStore.inl"
 #include "Q3ScenePack.inl"
 
+#ifdef JKX_SETUP
+bool InstallTitle( const char *title, const char *base, const char *destination ) {
+	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) || !cvarSystem->GetCVarBool( "r_hiddenWindow" ) ||
+		 ( idStr::Cmp( title, "jk2" ) && idStr::Cmp( title, "jk3" ) ) || !destination || !*destination ) {
+		return false;
+	}
+	conversionContext_t			 context;
+	const conversionScope_t		 scope( context );
+	const outputNamespaceScope_t names( title );
+	context.output.academy	 = !idStr::Cmp( title, "jk3" );
+	context.productDirectory = destination;
+	return base ? ExportScenePack( title, NULL, base, true, true ) : ExportMedia( title, NULL, true );
+}
+#endif
+
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
 static void ConvertWithNamespace( const idCmdArgs &args ) {

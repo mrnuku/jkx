@@ -1,5 +1,6 @@
 #include "../../idlib/precompiled.h"
 #include "Setup.h"
+#include "MapCache.h"
 
 #if defined( USE_SDL3 ) && !defined( ID_DEDICATED )
 #include "../../framework/Unzip.h"
@@ -229,6 +230,9 @@ bool Repair( const char *title ) {
 }
 
 void Startup( ) {
+	if ( cvarSystem->GetCVarBool( "jkx_worker" ) ) {
+		return;
+	}
 	const bool requested  = cvarSystem->GetCVarBool( "jkx_setup" );
 	const bool unattended = cvarSystem->GetCVarBool( "r_hiddenWindow" ) && cvarSystem->GetCVarBool( "jkx_configured" );
 	if ( !requested && !unattended && !Automatic( ) ) {
@@ -268,15 +272,30 @@ void Startup( ) {
 		Sys_Quit( );
 		return;
 	}
-	if ( requested || !loaded || error ) {
+	const Settings previous		= loaded ? settings : Settings( );
+	const bool	   firstInstall = !unattended && !SDL_GetPathInfo( Join( root, "content/jkx/installation.cfg" ), NULL );
+	if ( requested || !loaded || error || firstInstall ) {
 		do {
-			if ( !ShowSetup( settings, error ) ) {
+			if ( !unattended && !ShowSetup( settings, error ) ) {
 				Sys_Quit( );
 				return;
 			}
 			error = Validate( settings );
-			if ( !error && !Save( path, settings ) ) {
+			bool cancelled = false;
+			if ( !error && !InstallSelection( settings, previous, cancelled ) ) {
+				if ( cancelled ) {
+					Sys_Quit( );
+					return;
+				}
+				error = SetupError( INSTALL_FAILED );
+			}
+			if ( !error && !unattended && !Save( path, settings ) ) {
 				error = SetupError( SAVE_FAILED );
+			}
+			if ( error && unattended ) {
+				common->Warning( "JKX setup failed: %s", error );
+				Sys_Quit( );
+				return;
 			}
 		} while ( error );
 	}
