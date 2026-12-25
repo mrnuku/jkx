@@ -62,9 +62,9 @@ static bool RotorMaterial( flybyMedia_t &media, idDict &materials, const idStr &
 static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const idStr &path ) {
 	const float *size = stage.size;
 	if ( stage.shake ) {
-		fx += va( "shake \"shock\" { duration %g,%g scale %g attenuateEmitter attenuation 0,%g }\n",
-				  stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f, ( stage.bounce[ 0 ] + stage.bounce[ 1 ] ) * 0.5f,
-				  ( stage.radius[ 0 ] + stage.radius[ 1 ] ) * 0.5f );
+		fx +=
+			va( "shake \"shock\" { duration %g,%g ravenShake ( %g %g %g %g ) }\n", stage.life[ 0 ] * 0.001f,
+				stage.life[ 1 ] * 0.001f, stage.bounce[ 0 ], stage.bounce[ 1 ], stage.radius[ 0 ], stage.radius[ 1 ] );
 		return;
 	}
 	const float a = stage.gravity[ 0 ] / -800.0f;

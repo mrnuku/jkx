@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "MouseCamera.h"
+#include "../../sp/camera/TimeView.h"
 #include "../../ai/MouseDroid.h"
 #include "../../ai/GroundDroid.h"
 #include "../../ai/Jedi.h"
@@ -125,6 +126,12 @@ void jkxMouseCamera::GetViewParms( renderView_t *view ) {
 		return;
 	}
 	if ( target->IsType( jkxNPC::Type ) ) {
+		if ( !gameLocal.isMultiplayer && !pm_thirdPerson.GetBool( ) ) {
+			const idDict &args = target->spawnArgs;
+			const float	  horizontal =
+				args.FindKey( "hfov" ) ? args.GetFloat( "hfov" ) : args.GetFloat( "fov", "180" ) * 0.5f;
+			gameLocal.CalcFov( jkx::RemoteEyeFovSP( horizontal ), view->fov_x, view->fov_y );
+		}
 		view->vieworg  = static_cast<jkxNPC *>( target )->GetEyePosition( );
 		view->viewaxis = mouseAngles.ToMat3( );
 	} else {

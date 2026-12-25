@@ -265,7 +265,7 @@ static bool BomberEffects( flybyMedia_t &media ) {
 				  : i == 1 ? "line 300,300,330,330"
 						   : "point 1,1" );
 	}
-	fx += "shake \"shock\" { duration 0.15,0.2 scale 6.5 }\n"
+	fx += "shake \"shock\" { duration 0.15,0.2 ravenShake ( 4 9 10 10 ) }\n"
 		  "sound \"impact\" { soundShader \"sound/" +
 		  root +
 		  "_concussion\" }\n"

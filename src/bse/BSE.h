@@ -329,6 +329,7 @@ private:
 	idVec2					mLocalStartTime;				// Start time of segment wrt effect
 	idVec2					mLocalDuration;					// Min and max duration
 	idVec2					mAttenuation;					// How effect fades off to the distance
+	idVec4					mCameraShake; // Intensity and radius ranges, or zero for native attenuation
 	float					mParticleCap;
 	float					mScale;
 	float					mDetail;						// bse_scale value that culls out this segment

@@ -14,6 +14,7 @@
 #include "BSE_SpawnDomains.h"
 #include "BSE.h"
 #include "ParticleOrder.h"
+#include "CameraShake.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -422,6 +423,24 @@ bool rvSegment::Check(rvBSE* effect, float time, float offset) {
 		SetExpired(true);
 		return true;
 	case SEG_SHAKE:
+		if ( game && st->mCameraShake.z > 0.0f ) {
+			// Unlike native SEG_SHAKE, only intensity decays with distance.
+			// Start the sampled lifetime on delivery, even on a delayed frame.
+			const idVec4 &range		= st->mCameraShake;
+			const float	  intensity = range.x == range.y ? range.x : rvRandom::flrand( range.x, range.y );
+			const int	  radius	= int( range.z == range.w ? range.z : rvRandom::flrand( range.z, range.w ) );
+			idVec3		  origin;
+			idMat3		  axis;
+			game->GetPlayerView( origin, axis );
+			const float distance = ( origin - effect->GetCurrentOrigin( ) ).Length( );
+			const float scale	 = openq4::bse::CameraShakeAmplitude( intensity, radius, distance );
+			if ( scale >= 0.0f ) {
+				game->StartViewEffect( VIEWEFFECT_CAMERA_SHAKE, mSegEndTime - mSegStartTime, scale );
+			}
+			SetExpired( true );
+			return true;
+		}
+		[[fallthrough]];
 	case SEG_TUNNEL:
 	case SEG_DOUBLEVISION:
 		if (game) {

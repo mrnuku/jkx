@@ -11,9 +11,7 @@ effect effects/jk2/probe_explosion
 	}
 	shake "shock" {
 		duration 0.5,0.8
-		scale 3
-		attenuateEmitter
-		attenuation 0,250
+		ravenShake ( 2 4 200 300 )
 	}
 	spawner "fire" {
 		count 3,3

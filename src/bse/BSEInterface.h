@@ -7,7 +7,8 @@ enum
 {
 	VIEWEFFECT_DOUBLEVISION = 0,
 	VIEWEFFECT_SHAKE,
-	VIEWEFFECT_TUNNEL
+	VIEWEFFECT_TUNNEL,
+	VIEWEFFECT_CAMERA_SHAKE // Relative duration in seconds and camera-attenuated intensity
 };
 
 typedef enum {

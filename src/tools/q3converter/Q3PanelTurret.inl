@@ -121,7 +121,7 @@ static bool PanelMuzzle( assetSet_t &assets, const idStr &root, idStr &sounds, i
 			  : academy ? tint
 						: "1,0.7,0.2" );
 	if ( !compactFlash ) {
-		fx += "shake \"kick\" { duration 0.08,0.08 scale 1 attenuateEmitter attenuation 0,160 }\n";
+		fx += "shake \"kick\" { duration 0.08,0.08 ravenShake ( 0.9 1.1 160 160 ) }\n";
 	}
 	// Mounted weapons play the firing cue on the weapon's sound channel.
 	if ( !gun ) {

@@ -3,9 +3,7 @@ effect effects/jk2/baton_impact {
 	size 24
 	shake "contact" {
 		duration 0.125,0.125
-		scale 3.2
-		attenuateEmitter
-		attenuation 0,70
+		ravenShake ( 3.2 3.2 70 70 )
 	}
 	spawner "flash" {
 		count 1,2

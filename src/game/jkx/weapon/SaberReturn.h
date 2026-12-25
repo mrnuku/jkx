@@ -17,4 +17,14 @@ constexpr float SaberPulseStrength( float wave ) {
 	return wave * 0.08f + 0.1f;
 }
 
+// CG_AddRefEntWithTransportEffect and CG_General iterate -4 through 9
+// along the negative hilt axis. Slot zero is the model itself.
+constexpr float SaberGlowOffset( int slot ) {
+	return float( 5 - slot );
+}
+
+constexpr float SaberGlowStrength( int slot, bool bubble, float pulse ) {
+	return slot == 0 ? int( pulse * 255 ) / 255.0f : slot == 15 && bubble ? 1.0f : pulse;
+}
+
 } // namespace jkx

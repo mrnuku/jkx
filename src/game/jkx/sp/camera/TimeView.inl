@@ -1,5 +1,6 @@
 #pragma once
 #include "TimeView.h"
+#include "../ActorScale.h"
 #include "MatrixFocus.h"
 
 namespace jkx {
@@ -16,6 +17,32 @@ static bool JediInRoomSP( idPlayer &player ) {
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 	return present;
+}
+
+static speedViewSP_t PlayerSpeedViewSP( const idPlayer &player ) {
+	const int until = player.spawnArgs.GetInt( "force_speed_until" );
+	if ( !SpeedActive( gameLocal.time, until ) ) {
+		return { };
+	}
+	const int rank	   = player.spawnArgs.GetInt( "force_speed_level" );
+	const int duration = int( JK2_FORCE_SPEED_DURATION * ForceSpeedScale( rank ) );
+	return SpeedViewSP( rank, duration, until - gameLocal.time );
+}
+
+static captureView_t CaptureViewJK3SP( const idActor *holder ) {
+	if ( holder ) {
+		const char *kind = holder->spawnArgs.GetString( "npc_class" );
+		if ( !idStr::Icmp( kind, "sand_creature" ) ) {
+			return captureView_t::Sand;
+		}
+		if ( !idStr::Icmp( kind, "wampa" ) ) {
+			return captureView_t::Wampa;
+		}
+		if ( !idStr::Icmp( kind, "rancor" ) ) {
+			return captureView_t::Rancor;
+		}
+	}
+	return captureView_t::Free;
 }
 
 static void PlayerDeathViewSP( idPlayer &player, const char *damage ) {
@@ -62,14 +89,14 @@ bool MatrixFocusViewJK3SP( idPlayer &player, float &range, float &angle ) {
 }
 
 static float MatrixTimeSP( idPlayer &player ) {
-	const int  elapsed	= gameLocal.time - player.spawnArgs.GetInt( "matrixStart" );
-	const int  duration = player.spawnArgs.GetInt( "matrixDuration" );
-	const bool falling	= player.spawnArgs.GetBool( "matrixFalling" );
-	const bool camera	= player.GetGameTitle( ) == GAME_JK3 && ( gameLocal.inCinematic || gameLocal.GetCamera( ) );
-	const rvVehicle *ride	  = player.GetVehicleController( ).GetVehicle( );
-	const bool		 landed	  = player.spawnArgs.FindKey( "matrixSpeeder" ) &&
-								( !ride || gameLocal.GetSpawnId( ride ) != player.spawnArgs.GetInt( "matrixSpeeder" ) ||
-								  !ride->spawnArgs.GetBool( "vehFlying" ) );
+	const int		 elapsed  = gameLocal.time - player.spawnArgs.GetInt( "matrixStart" );
+	const int		 duration = player.spawnArgs.GetInt( "matrixDuration" );
+	const bool		 falling  = player.spawnArgs.GetBool( "matrixFalling" );
+	const bool		 camera = player.GetGameTitle( ) == GAME_JK3 && ( gameLocal.inCinematic || gameLocal.GetCamera( ) );
+	const rvVehicle *ride	= player.GetVehicleController( ).GetVehicle( );
+	const bool		 landed = player.spawnArgs.FindKey( "matrixSpeeder" ) &&
+							  ( !ride || gameLocal.GetSpawnId( ride ) != player.spawnArgs.GetInt( "matrixSpeeder" ) ||
+								!ride->spawnArgs.GetBool( "vehFlying" ) );
 	if ( duration <= 0 || landed || ( player.spawnArgs.FindKey( "matrixEnemy" ) && !MatrixEnemyJK3SP( player ) ) ||
 		 DeathViewDoneSP( elapsed, duration, falling, falling && player.GetPhysics( )->HasGroundContacts( ),
 						  cvarSystem->GetCVarBool( "cg_missionstatusscreen" ), camera ) ) {

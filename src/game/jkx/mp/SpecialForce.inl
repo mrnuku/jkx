@@ -86,12 +86,38 @@ bool jkxMultiplayerPlayer::TakeMasterSaberMP( ) {
 	spawnArgs.SetBool( "saber_active", true );
 	ResetWeaponSwitch( );
 	SetWeapon( 2 );
+	if ( gameLocal.isListenServer ) {
+		MasterCueMP( true );
+	}
 	return true;
 }
 
-void jkxMultiplayerPlayer::ReleaseMasterSaberMP( ) {
+void jkxMultiplayerPlayer::MasterCueMP( bool taking ) {
+	if ( entityNumber != gameLocal.localClientNum || !jkx::JediMasterMP( ) ) {
+		return;
+	}
+	// Raven's Academy release disabled the wasJediMaster assignment on
+	// death. OpenJK restores that cue for the supported Jedi Master mode.
+	const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const char *cue		= taking ? ( academy ? "music/jk3/goodsmall" : "music/jk2/goodsmall" )
+								 : ( academy ? "music/jk3/badsmall" : "music/jk2/badsmall" );
+	soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, cue );
+	masterMusic.Start( gameLocal.time );
+}
+
+void jkxMultiplayerPlayer::UpdateMasterMusicMP( ) {
+	if ( masterMusic.Update( gameLocal.time ) ) {
+		const float db = idMath::ScaleToDb( masterMusic.level * 0.1f );
+		soundSystem->FadeSoundClasses( SOUNDWORLD_GAME, SOUND_CLASS_MUSICAL, db, 0.0f );
+	}
+}
+
+void jkxMultiplayerPlayer::ReleaseMasterSaberMP( bool death ) {
 	if ( !gameLocal.isServer || !isJediMaster ) {
 		return;
+	}
+	if ( death && gameLocal.isListenServer ) {
+		MasterCueMP( false );
 	}
 	isJediMaster = false;
 	ApplySpecialForceMP( );

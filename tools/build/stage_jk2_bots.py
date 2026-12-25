@@ -95,8 +95,10 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     orbit = [f"models/{title}/deployables/{kind}{power}.md3"
              for kind in ("orbit", "pickup") for power in range(18)]
     gear = ["def/jk3mp_jetpack.def", "models/jk3/deployables/jetpack.md5mesh"] if title == "jk3" else []
-    cues = [f"sound/{title}/deployables/{cue}.wav" for cue in ("medpac", "seeker")]
-    if {model, f"textures/{title}/deployables/boonshell.jpg", *flags, *orbit, *gear, *cues} <= previous.keys():
+    cues = [f"sound/{title}/deployables/{cue}.wav" for cue in ("medpac", "seeker", "goodsmall", "badsmall")]
+    bubble = [f"textures/{title}/deployables/sightbubble_{face}.tga" for face in ("px", "nx", "py", "ny", "pz", "nz")]
+    required = {model, f"textures/{title}/deployables/boonshell.jpg", *flags, *orbit, *gear, *cues, *bubble}
+    if required <= previous.keys():
         return
     label = f"{title}-deployables"
     for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
@@ -125,6 +127,8 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
         for folder in ("sound", "textures", "effects"):
             keys.extend(path.relative_to(game).as_posix()
                         for path in (game / folder / title / "deployables").rglob("*") if path.is_file())
+        if missing := required - set(keys):
+            raise ValueError(f"Missing {title} deployable assets: {sorted(missing)}")
         if not previous.keys() <= set(keys):
             raise ValueError(f"Missing earlier {title} deployable assets")
         for key in keys:

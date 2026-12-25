@@ -25,6 +25,7 @@ private:
 	void DropRelic( idPlayer &player, idPlayer *killer, bool death );
 	idAnimator			  pose;
 	int					  shellHandle = -1;
+	qhandle_t			  masterPulse[ 16 ] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 	idEntityPtr<idPlayer> carrier;
 	idVec3				  home;
 	int					  power			= -1;

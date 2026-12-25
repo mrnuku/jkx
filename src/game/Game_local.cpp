@@ -10602,7 +10602,8 @@ void idGameLocal::StartViewEffect( int type, float time, float scale )
 			break;
 
 		case VIEWEFFECT_SHAKE:
-			view->ExplosionEffects( time, scale );
+		case VIEWEFFECT_CAMERA_SHAKE:
+			view->ExplosionEffects( time, scale, type == VIEWEFFECT_CAMERA_SHAKE );
 			// Controller feedback remains independent of screen shake.
 			player->VRBlastPulse( scale );
 			break;
@@ -10628,7 +10629,7 @@ void idGameLocal::GetPlayerView( idVec3 &origin, idMat3 &axis )
 	idPlayer		*player;
 	renderView_t	*view;
 
-	player = GetLocalPlayer();
+	player = GameVariant( ) == jkx::gameVariant_t::JK3MP ? idPlayerView::ShakeView( ) : GetLocalPlayer( );
 	if( player )
 	{
 		view = player->GetRenderView();

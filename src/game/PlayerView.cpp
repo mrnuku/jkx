@@ -1402,7 +1402,19 @@ void idPlayerView::LiquidWash( void ) {
 	}
 
 	idVec4 wash;
-	if ( liquidViewContents & CONTENTS_LAVA ) {
+	if ( player && player->GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// CG_Draw2DScreenTints uses the same wave in both Academy modes.
+		// Only the flat fallback needs this wash. The native underwater
+		// pass already accounts for the depth of the liquid.
+		const float wave = idMath::Sin( MS2SEC( gameLocal.time ) * 0.4f * idMath::TWO_PI );
+		if ( liquidViewContents & CONTENTS_LAVA ) {
+			wash.Set( 0.7f, 0, 0, 0.5f + 0.15f * wave );
+		} else if ( liquidViewContents & CONTENTS_SLIME ) {
+			wash.Set( 0, 0.7f, 0, 0.4f + 0.1f * wave );
+		} else {
+			wash.Set( 0, 0.2f, 0.8f, 0.3f + 0.05f * wave );
+		}
+	} else if ( liquidViewContents & CONTENTS_LAVA ) {
 		wash.Set( 0.65f, 0.14f, 0.02f, 0.65f );
 	} else if ( liquidViewContents & CONTENTS_SLIME ) {
 		wash.Set( 0.16f, 0.36f, 0.06f, 0.55f );
@@ -1795,31 +1807,36 @@ void idPlayerView::DrawPausedScene( idUserInterface *hud, const renderView_t *vi
 	}
 }
 
-void idPlayerView::ExplosionEffects( float finish, float scale ) {
+void idPlayerView::ExplosionEffects( float time, float scale, bool relative ) {
 	if ( jkx::ExplosionShake( gameLocal.GameVariant( ) ) ) {
-		// SEG_SHAKE already attenuates against the camera. Its time is an
-		// absolute deadline in seconds, unlike CGCam_Shake's duration.
-		ShakeLocalView( player->GetInstance( ), scale, SEC2MS( finish ) - gameLocal.time );
-	} else if ( !gameLocal.isMultiplayer ) {
-		SetShakeParms( finish, scale );
+		// Raven submits a full duration, native SEG_SHAKE an absolute deadline.
+		const int milliseconds = relative ? int( time * 1000.0f + 0.5f ) : SEC2MS( time ) - gameLocal.time;
+		if ( relative || scale > 0.0f ) {
+			ShakeLocalView( player->GetInstance( ), scale, milliseconds );
+		}
+	} else if ( !relative && !gameLocal.isMultiplayer ) {
+		SetShakeParms( time, scale );
 	}
 }
 
-void idPlayerView::ShakeLocalView( int instance, float amplitude, int milliseconds ) {
+idPlayer *idPlayerView::ShakeView( ) {
 	idPlayer *view = gameLocal.GetLocalPlayer( );
-	if ( !view || milliseconds <= 0 || amplitude <= 0.0f || ScreenShakeScale( ) <= 0.0f ) {
-		return;
-	}
 	// Follow the owner of the actual rendered view, including spectators.
-	if ( gameLocal.isMultiplayer && view->spectating && view->spectator != view->entityNumber ) {
+	if ( view && gameLocal.isMultiplayer && view->spectating && view->spectator != view->entityNumber ) {
 		idEntity *follow =
 			view->spectator >= 0 && view->spectator < MAX_CLIENTS ? gameLocal.entities[ view->spectator ] : NULL;
-		if ( !follow || !follow->IsType( idPlayer::Type ) ) {
-			return;
+		if ( !follow || !follow->IsType( idPlayer::Type ) || follow->GetInstance( ) != view->GetInstance( ) ) {
+			return NULL;
 		}
 		view = static_cast<idPlayer *>( follow );
 	}
-	if ( view->GetInstance( ) == instance ) {
+	return view;
+}
+
+void idPlayerView::ShakeLocalView( int instance, float amplitude, int milliseconds ) {
+	idPlayer *view = ShakeView( );
+	if ( view && view->GetInstance( ) == instance && milliseconds > 0 && amplitude >= 0.0f &&
+		 ScreenShakeScale( ) > 0.0f ) {
 		view->playerView.StartCameraShake( jkx::ShakeAmplitude( amplitude ) * ScreenShakeScale( ), milliseconds );
 	}
 }
@@ -2002,6 +2019,12 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 	renderView_t shakenView;
 	if ( !menuPaused && !g_skipViewEffects.GetBool( ) && ApplyCameraShake( *view, shakenView ) ) {
 		view = &shakenView;
+	}
+	if ( !menuPaused && gameLocal.isMultiplayer ) {
+		idPlayer *local = gameLocal.GetLocalPlayer( );
+		if ( local && local->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( local )->UpdateMasterMusicMP( );
+		}
 	}
 
 	if ( g_skipViewEffects.GetBool() ) {

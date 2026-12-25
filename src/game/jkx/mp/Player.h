@@ -3,6 +3,7 @@
 #include "../gamesys/ShieldShell.h"
 #include "BoltPrediction.h"
 #include "ArenaSpecial.h"
+#include "ArenaView.h"
 #include "RelicPolicy.h"
 #include "Recoil.h"
 #include "ViewTint.h"
@@ -117,7 +118,8 @@ public:
 	bool OperatingGun( ) const;
 	void DrawScreenTintsMP( bool thirdPerson );
 	void EmplacedViewJK3MP( idAngles &angles ) const;
-	void ActionCameraJK3MP( renderView_t &view, float range );
+	bool CombatCameraMP( ) const;
+	bool ActionCameraJK3MP( renderView_t &view, float range, bool continuing = false );
 	bool CanBoardJK3MP( const jkxMount &mount ) const;
 	jkxMount *CurrentMountJK3MP( ) const;
 	void MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd );
@@ -197,7 +199,8 @@ public:
 	}
 
 	bool TakeMasterSaberMP( );
-	void ReleaseMasterSaberMP( );
+	void ReleaseMasterSaberMP( bool death );
+	void UpdateMasterMusicMP( );
 
 	bool IsJediMasterMP( ) const {
 		return isJediMaster;
@@ -721,6 +724,8 @@ private:
 	int	 holocronBits	  = 0;
 	jkx::holocronTouchMP_t holocronTouch;
 	int	 acquiredHolocron = -1;
+	void MasterCueMP( bool taking );
+	jkx::masterMusicMP_t masterMusic;
 	bool isJediMaster	  = false;
 	void ApplySpecialForceMP( );
 	void SelectHolocronMP( int power );

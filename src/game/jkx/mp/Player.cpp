@@ -437,6 +437,9 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
+	if ( masterMusic.level < 10 ) {
+		soundSystem->FadeSoundClasses( SOUNDWORLD_GAME, SOUND_CLASS_MUSICAL, 0.0f, 0.0f );
+	}
 	ReleaseObjectiveJK3MP( false );
 	jkx::ClearForceGlows( sightHandles );
 	ClearTeamPowerMP( );
@@ -2523,6 +2526,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	triggerPrediction		 = { };
+	const bool previousMaster = isJediMaster;
 	const int previousHealth = health;
 	const int previousView	 = spectator;
 	idPlayer::ReadFromSnapshot( msg );
@@ -2550,6 +2554,12 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	predicted.Read( msg );
 	const bool newLife	   = life != predicted.life;
 	const bool viewChanged = spectator != previousView;
+	// Only confirmed ownership edges produce a cue. Rejoining, changing
+	// spectator target and replaying commands must not replay the stinger.
+	if ( !newLife && !viewChanged && gameLocal.isClient && !spectating && previousMaster != isJediMaster &&
+		 ( isJediMaster ? health > 0 : previousHealth > 0 && health <= 0 ) ) {
+		MasterCueMP( isJediMaster );
+	}
 	if ( newLife || viewChanged ) {
 		// CG_TransitionPlayerState rebases the old sample on a follow cut.
 		// A snapshot can skip death, so the native respawn alone is insufficient.
@@ -4330,25 +4340,34 @@ void jkxMultiplayerPlayer::EmplacedViewJK3MP( idAngles &angles ) const {
 	angles.yaw = emplaced.GetEntity( )->Aim( angles ).yaw;
 }
 
-void jkxMultiplayerPlayer::ActionCameraJK3MP( renderView_t &view, float range ) {
+bool jkxMultiplayerPlayer::CombatCameraMP( ) const {
+	return health > 0 && !spectating &&
+		   jkx::CombatCameraMP( GetGameTitle( ) == jkx::GAME_JK3, KnockedDown( ), FallingToDeath( ),
+								GetCurrentWeapon( ) == 12, GrappleUntilMP( ) && grapplePose < 6 );
+}
+
+bool jkxMultiplayerPlayer::ActionCameraJK3MP( renderView_t &view, float range, bool continuing ) {
 	if ( GetGameTitle( ) != jkx::GAME_JK3 || !cg_thirdPersonSpecialCam.GetBool( ) || health <= 0 || spectating ||
 		 IsInVehicle( ) || OperatingGun( ) || !SpecialJumpAttackMP( weapon, true ) ) {
-		return;
+		return false;
 	}
 	const int now = gameLocal.time;
 	idVec3	  base;
 	const int sampled = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).PrimaryBladeBase( base );
 	if ( !jkx::ActionSampleJK3MP( now, sampled ) ) {
-		return;
+		return false;
 	}
 	const idVec3 origin	   = jkx::OutcastActorOrigin( *this );
 	idVec3		 direction = base - origin;
 	if ( !direction.Normalize( ) ) {
-		return;
+		return false;
 	}
 	// Seed from the ordinary third-person offset. Repeated predictions
 	// of one command must not advance the camera multiple times.
 	if ( actionCameraLife != predicted.life || !jkx::ActionSampleJK3MP( now, actionCameraTime ) ) {
+		if ( continuing ) {
+			return false;
+		}
 		actionCameraOrigin = view.vieworg;
 		actionCameraLife   = predicted.life;
 		actionCameraTime   = -1;
@@ -4367,7 +4386,9 @@ void jkxMultiplayerPlayer::ActionCameraJK3MP( renderView_t &view, float range ) 
 	if ( direction.LengthSqr( ) > 0.0f ) {
 		view.vieworg  = trace.endpos;
 		view.viewaxis = direction.ToAngles( ).ToMat3( );
+		return true;
 	}
+	return false;
 }
 
 const char *jkxMultiplayerPlayer::EWebLegs( ) const {

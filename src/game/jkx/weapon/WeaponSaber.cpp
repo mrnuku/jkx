@@ -9,6 +9,7 @@
 #include "SaberEquipment.h"
 #include "SaberWrist.h"
 #include "SaberReturn.h"
+#include "SaberPulse.h"
 #include "HiltAnimation.h"
 #include "../movement/Gait.h"
 #include "../jk3sp/weapon/SaberControl.inl"
@@ -2204,13 +2205,73 @@ void jkxWeaponSaber::PresentThrownBlade( idAnimatedEntity &hilt, const idVec3 &p
 	}
 }
 
-void jkxWeaponSaber::ClearReturnPulse( ) {
-	for ( qhandle_t &handle : returnPulse ) {
+void jkx::ClearSaberPulse( qhandle_t ( &handles )[ 16 ] ) {
+	for ( qhandle_t &handle : handles ) {
 		if ( handle != -1 ) {
 			gameRenderWorld->FreeEntityDef( handle );
 			handle = -1;
 		}
 	}
+}
+
+void jkx::PresentSaberPulse( qhandle_t ( &handles )[ 16 ], const renderEntity_t &model, idPlayer &viewer, bool pulse,
+							 const idVec3 *hand, const idMaterial *bubble ) {
+	const renderView_t *view  = viewer.GetRenderView( );
+	const idMaterial   *shell = declManager->FindMaterial( "jkx/saber/return_shell", false );
+	const idMaterial   *glow  = declManager->FindMaterial( "jkx/saber/contact_glow", false );
+	if ( !view || !shell || !glow ) {
+		ClearSaberPulse( handles );
+		return;
+	}
+	// CG_AddRefEntWithTransportEffect adds the yellow tint over the original
+	// hilt, then marks its length and, only while guiding it, the player's hand.
+	const float light = jkx::SaberPulseStrength( idMath::Sin( gameLocal.time * 0.003f ) );
+	for ( int i = 0; i < 16; ++i ) {
+		qhandle_t &handle = handles[ i ];
+		if ( i == 15 ? !hand && !bubble : !pulse ) {
+			if ( handle != -1 ) {
+				gameRenderWorld->FreeEntityDef( handle );
+				handle = -1;
+			}
+			continue;
+		}
+		renderEntity_t layer = { };
+		if ( i == 0 || ( i == 15 && bubble ) ) {
+			layer			   = model;
+			layer.callback	   = NULL;
+			layer.callbackData = NULL;
+			layer.customShader = i == 0 ? shell : bubble;
+			if ( i == 15 ) {
+				layer.weaponDepthHackInViewID = view->viewID;
+			}
+		} else {
+			const float size   = i == 15 ? 8.0f : 5.5f;
+			layer.origin	   = i == 15 ? *hand : model.origin + model.axis[ 2 ] * SaberGlowOffset( i );
+			layer.axis		   = view->viewaxis;
+			layer.bounds	   = idBounds( vec3_origin ).Expand( size );
+			layer.hModel	   = renderModelManager->FindModel( "_sprite" );
+			layer.customShader = glow;
+			layer.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = size;
+			layer.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
+		}
+		// Only the model RGB is packed to bytes. FX sprites use floating alpha.
+		const float strength				  = SaberGlowStrength( i, bubble != NULL, light );
+		layer.entityNum						  = model.entityNum;
+		layer.noShadow						  = true;
+		layer.shaderParms[ SHADERPARM_RED ]	  = strength;
+		layer.shaderParms[ SHADERPARM_GREEN ] = strength;
+		layer.shaderParms[ SHADERPARM_BLUE ]  = 0;
+		layer.shaderParms[ SHADERPARM_ALPHA ] = 1;
+		if ( handle == -1 ) {
+			handle = gameRenderWorld->AddEntityDef( &layer );
+		} else {
+			gameRenderWorld->UpdateEntityDef( handle, &layer );
+		}
+	}
+}
+
+void jkxWeaponSaber::ClearReturnPulse( ) {
+	jkx::ClearSaberPulse( returnPulse );
 }
 
 void jkxWeaponSaber::PresentReturnPulse( const renderEntity_t &model ) {
@@ -2225,55 +2286,9 @@ void jkxWeaponSaber::PresentReturnPulse( const renderEntity_t &model ) {
 		ClearReturnPulse( );
 		return;
 	}
-	const renderView_t *view  = viewer->GetRenderView( );
-	const idMaterial   *shell = declManager->FindMaterial( "jkx/saber/return_shell", false );
-	const idMaterial   *glow  = declManager->FindMaterial( "jkx/saber/contact_glow", false );
-	if ( !view || !shell || !glow ) {
-		ClearReturnPulse( );
-		return;
-	}
-	// CG_AddRefEntWithTransportEffect adds the yellow tint over the original
-	// hilt, then marks its length and, only while guiding it, the player's hand.
-	const float light = jkx::SaberPulseStrength( idMath::Sin( gameLocal.time * 0.003f ) );
-	idVec3		hand;
-	const bool	guiding = ( arena || jkx::EquippedSaber( owner ) ) && jkx::SaberThrowHand( *owner, hand );
-	for ( int i = 0; i < 16; ++i ) {
-		qhandle_t &handle = returnPulse[ i ];
-		if ( i == 15 ? !guiding : !pulse ) {
-			if ( handle != -1 ) {
-				gameRenderWorld->FreeEntityDef( handle );
-				handle = -1;
-			}
-			continue;
-		}
-		renderEntity_t layer = { };
-		if ( i == 0 ) {
-			layer			   = model;
-			layer.callback	   = NULL;
-			layer.callbackData = NULL;
-			layer.customShader = shell;
-		} else {
-			const float size   = i == 15 ? 8.0f : 5.5f;
-			layer.origin	   = i == 15 ? hand : model.origin + model.axis[ 2 ] * float( 5 - i );
-			layer.axis		   = view->viewaxis;
-			layer.bounds	   = idBounds( vec3_origin ).Expand( size );
-			layer.hModel	   = renderModelManager->FindModel( "_sprite" );
-			layer.customShader = glow;
-			layer.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = size;
-			layer.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
-		}
-		layer.entityNum						  = model.entityNum;
-		layer.noShadow						  = true;
-		layer.shaderParms[ SHADERPARM_RED ]	  = light;
-		layer.shaderParms[ SHADERPARM_GREEN ] = light;
-		layer.shaderParms[ SHADERPARM_BLUE ]  = 0;
-		layer.shaderParms[ SHADERPARM_ALPHA ] = 1;
-		if ( handle == -1 ) {
-			handle = gameRenderWorld->AddEntityDef( &layer );
-		} else {
-			gameRenderWorld->UpdateEntityDef( handle, &layer );
-		}
-	}
+	idVec3	   hand;
+	const bool guiding = ( arena || jkx::EquippedSaber( owner ) ) && jkx::SaberThrowHand( *owner, hand );
+	jkx::PresentSaberPulse( returnPulse, model, *viewer, pulse, guiding ? &hand : NULL, NULL );
 }
 
 bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles,

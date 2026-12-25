@@ -206,12 +206,12 @@ static bool VehicleFlash( idLexer &lex, bool shake, idStr &output ) {
 	if ( shake ) {
 		range_t radius;
 		range_t bounce;
-		if ( !radius.Read( fields, "radius" ) || !bounce.Read( fields, "bounce" ) ) {
+		if ( !radius.Read( fields, "radius", 2, 10 ) ||
+			 !bounce.Read( fields, fields.FindKey( "intensity" ) ? "intensity" : "bounce" ) ) {
 			return false;
 		}
 		output += "shake \"shock\" {\nduration " + life.Format( 1000 ) +
-				  va( "\nscale %g\nattenuateEmitter\nattenuation 0,%g\n}\n", ( bounce.v[ 0 ] + bounce.v[ 1 ] ) * 0.5,
-					  ( radius.v[ 0 ] + radius.v[ 1 ] ) * 0.5 );
+				  va( "\nravenShake ( %g %g %g %g )\n}\n", bounce.v[ 0 ], bounce.v[ 1 ], radius.v[ 0 ], radius.v[ 1 ] );
 	} else {
 		const int start = fields.GetInt( "start" );
 		const int end	= fields.GetInt( "end" );
