@@ -20096,6 +20096,12 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			context.mods.Append( args.Argv( first + 1 ) );
 			first += 2;
 		}
+		if ( !idStr::Cmp( args.Argv( first ), "remove" ) ) {
+			if ( args.Argc( ) != first + 1 || context.mods.Num( ) || !ExportMedia( title, NULL, true ) ) {
+				common->Warning( "jkxQ3Convert: remove failed for %s", title );
+			}
+			return;
+		}
 		const bool packed = !idStr::Cmp( args.Argv( first ), "pack" );
 		if ( packed || !idStr::Cmp( args.Argv( first ), "loose" ) ) {
 			if ( args.Argc( ) != first + 2 || !ExportMedia( title, args.Argv( first + 1 ), packed ) ) {

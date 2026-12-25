@@ -9,7 +9,8 @@ struct productMember_t {
 	bool  compress = false;
 };
 
-static bool PlanMediaMembers( const jobGraph_t &graph, idList<productMember_t> &members ) {
+static bool PlanMediaMembers( const sourcePlan_t &plan, idList<productMember_t> &members ) {
+	const jobGraph_t &graph = plan.Graph( );
 	idHashIndex seen( 65536, 65536 );
 	members.SetNum( graph.Count( ) );
 	for ( int i = 0; i < graph.Count( ); ++i ) {
@@ -58,6 +59,29 @@ static bool PlanMediaMembers( const jobGraph_t &graph, idList<productMember_t> &
 		sorted[ i ] = members[ order[ i ].index ];
 	}
 	members.Swap( sorted );
+	uint64_t volumeBytes = 22;
+	int		 volume		 = 0;
+	for ( int i = 0; i < members.Num( ); ++i ) {
+		productMember_t &member = members[ i ];
+		if ( member.owner != "assets_jk22" && member.owner != "assets_jk32" ) {
+			continue;
+		}
+		// Audio and video use ZIP STORE. Account for both file headers
+		// and both copies of the path before opening the destination.
+		const uint64_t bound = uint64_t( plan.MediaBound( member.index ) ) + 76 + 2 * member.path.Length( );
+		if ( volumeBytes + bound > 0x7fffffffu ) {
+			++volume;
+			volumeBytes = 22;
+		}
+		if ( volume > 15 ) {
+			common->Warning( "jkxQ3Convert: more than 16 audio volumes at %s", member.path.c_str( ) );
+			return false;
+		}
+		if ( volume ) {
+			member.owner += va( "_%02d", volume );
+		}
+		volumeBytes += bound;
+	}
 	return true;
 }
 
@@ -192,8 +216,24 @@ static bool VerifyProducts( const idStr &leaf, const idList<productMember_t> &me
 	return PublicationHash( path, hash ) && CacheHex( hash );
 }
 
-static bool EmitMedia( assetSet_t &assets, const jobGraph_t &graph, idList<productMember_t> &members, int first,
-					   int end, const char *pack ) {
+struct mediaProgress_t {
+	unsigned started  = Sys_Milliseconds( );
+	unsigned previous = started;
+	uint64_t bytes	  = 0;
+
+	void Advance( int done, int total, int size, const char *path ) {
+		bytes += size;
+		const unsigned now = Sys_Milliseconds( );
+		if ( done == total || now - previous >= 1000 ) {
+			common->Printf( "jkxQ3Convert: media %d/%d, %llu bytes written, %u ms, %s\n", done, total,
+							static_cast<unsigned long long>( bytes ), now - started, path );
+			previous = now;
+		}
+	}
+};
+
+static bool EmitMedia( mediaProgress_t &progress, assetSet_t &assets, const jobGraph_t &graph,
+					   idList<productMember_t> &members, int first, int end, const char *pack ) {
 	productSink_t sink;
 	if ( !sink.Begin( pack ) ) {
 		return false;
@@ -205,6 +245,7 @@ static bool EmitMedia( assetSet_t &assets, const jobGraph_t &graph, idList<produ
 			common->Warning( "jkxQ3Convert: failed to emit %s", member.path.c_str( ) );
 			return false;
 		}
+		progress.Advance( i + 1, members.Num( ), member.size, member.path );
 		if ( i == first ) {
 			// Validate read-after-write while the archive has no directory.
 			idList<byte> readback;

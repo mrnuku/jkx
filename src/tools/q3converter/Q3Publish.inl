@@ -1,6 +1,8 @@
 // All writers and recovery take the same permanent OS lease. The journal
 // claims only absent pending names until every staged digest is verified.
 // A sealed journal records both generations before the first rename.
+// "-" in a sealed record means absence in that generation. A removal
+// has a verified old hash and no new bytes or pending-file ownership.
 static bool PublicationLeaf( const char *leaf ) {
 	if ( !leaf ) {
 		return false;
@@ -12,6 +14,14 @@ static bool PublicationLeaf( const char *leaf ) {
 		if ( !idStr::Cmp( leaf, name ) ) {
 			return true;
 		}
+	}
+	// Audio starts in assets_jk22.pk4 or assets_jk32.pk4. Only the
+	// following fifteen signed-length volumes belong to that same owner.
+	if ( !idStr::Cmpn( leaf, "assets_jk22_", 12 ) || !idStr::Cmpn( leaf, "assets_jk32_", 12 ) ) {
+		const char *number = leaf + 12;
+		return ( ( number[ 0 ] == '0' && number[ 1 ] >= '1' && number[ 1 ] <= '9' ) ||
+				 ( number[ 0 ] == '1' && number[ 1 ] >= '0' && number[ 1 ] <= '5' ) ) &&
+			   !idStr::Cmp( number + 2, ".pk4" );
 	}
 	for ( int i = 0; i < MapCount( ); ++i ) {
 		idStr id = MapEntry( i ).id;
@@ -85,7 +95,10 @@ class publication_t {
 	}
 
 	bool CompleteGroup( ) {
-		return members.Num( ) && ( Find( "installation.cfg" ) != NULL ) == ( Find( "installation.sha256" ) != NULL );
+		const member_t *cfg	 = Find( "installation.cfg" );
+		const member_t *sums = Find( "installation.sha256" );
+		return members.Num( ) &&
+			   ( ( !cfg && !sums ) || ( cfg && sums && ( cfg->newHash == "-" ) == ( sums->newHash == "-" ) ) );
 	}
 
 	idStr Record( bool ready ) const {
@@ -141,14 +154,15 @@ class publication_t {
 			idToken newHash;
 			if ( !CachedField( lexer, leaf ) || !PublicationLeaf( leaf ) || Find( leaf ) ||
 				 !CachedField( lexer, oldHash ) || !CachedField( lexer, newHash ) ||
-				 ( ready && ( !CacheHex( newHash ) || ( oldHash != "-" && !CacheHex( oldHash ) ) ) ) ) {
+				 ( ready && ( ( newHash != "-" && !CacheHex( newHash ) ) ||
+							  ( oldHash != "-" && !CacheHex( oldHash ) ) || ( oldHash == "-" && newHash == "-" ) ) ) ) {
 				return false;
 			}
 			member_t &item = members.Alloc( );
 			item.leaf	   = leaf;
 			item.oldHash   = oldHash;
 			item.newHash   = newHash;
-			item.reserved  = true;
+			item.reserved  = !ready || newHash != "-";
 		}
 		// Exact reserialization also checks the digest, trailer and end of file.
 		return !lexer.HadError( ) && members.Num( ) && ( !ready || CompleteGroup( ) ) && Record( ready ) == data.Ptr( );
@@ -231,6 +245,9 @@ class publication_t {
 			if ( !Inspect( item ) || item.backup != "-" || item.pending != item.newHash ) {
 				return Fail( "publication pending digest mismatch or occupied backup" );
 			}
+			if ( item.newHash == "-" && item.live != item.oldHash ) {
+				return Fail( "publication removal source changed" );
+			}
 			item.oldHash = item.live;
 		}
 		return WriteJournal( true );
@@ -243,7 +260,7 @@ class publication_t {
 		const idStr path  = root + item.leaf;
 		bool		moved = false;
 		return ( item.oldHash == "-" || openq4::DurableMoveExact( path, path + ".previous", moved ) ) &&
-			   openq4::DurableMoveExact( path + ".pending", path, moved );
+			   ( item.newHash == "-" || openq4::DurableMoveExact( path + ".pending", path, moved ) );
 	}
 
 	friend bool TestPublication( const char *osDirectory );
@@ -307,6 +324,27 @@ public:
 		return true;
 	}
 
+	// Removals participate only in the sealed journal. Before Prepare there
+	// is no staged artifact to clean up and the original stays live.
+	bool Remove( const char *leaf, const char *expectedOldSha256 ) {
+		if ( !lease.IsHeld( ) || !error.IsEmpty( ) || !PublicationLeaf( leaf ) || Find( leaf ) || !expectedOldSha256 ||
+			 !CacheHex( expectedOldSha256 ) ) {
+			return Fail( "invalid publication removal or digest" );
+		}
+		const idStr path = root + leaf;
+		idStr		live;
+		if ( openq4::DurableStatusExact( path + ".pending" ) != openq4::DurableReadResult::Missing ||
+			 openq4::DurableStatusExact( path + ".previous" ) != openq4::DurableReadResult::Missing ||
+			 !PublicationHash( path, live ) || live != expectedOldSha256 ) {
+			return Fail( "publication removal source mismatch or occupied sidecar" );
+		}
+		member_t &item = members.Alloc( );
+		item.leaf	   = leaf;
+		item.oldHash   = live;
+		item.newHash   = "-";
+		return true;
+	}
+
 	bool Commit( ) {
 		if ( !lease.IsHeld( ) ) {
 			return Fail( "publication lease not held" );
@@ -340,6 +378,21 @@ static bool RecoverPublication( const char *osDirectory ) {
 }
 
 static bool TestPublication( const char *osDirectory ) {
+	const char *invalidVolumes[] = { "assets_jk22_00.pk4",	"assets_jk32_16.pk4", "assets_jk22_1.pk4",
+									 "assets_jk22_001.pk4", "assets_jk22_01.PK4", "assets_jk32_09.pk4.tmp",
+									 "assets_jk21_01.pk4",	"assets_jkx2_01.pk4", "assets_jk32_",
+									 "assets_jk22_0" };
+	for ( const char *leaf : invalidVolumes ) {
+		if ( PublicationLeaf( leaf ) ) {
+			return false;
+		}
+	}
+	for ( int i = 1; i <= 15; ++i ) {
+		if ( !PublicationLeaf( va( "assets_jk22_%02d.pk4", i ) ) ||
+			 !PublicationLeaf( va( "assets_jk32_%02d.pk4", i ) ) ) {
+			return false;
+		}
+	}
 	if ( PublicationLeaf( "../assets_jk20.pk4" ) || PublicationLeaf( "jkx.pk4" ) ||
 		 PublicationLeaf( "assets_jk24.pk4" ) || !PublicationLeaf( "compiled_jk2_pit.pk4" ) ) {
 		return false;
@@ -427,10 +480,77 @@ static bool TestPublication( const char *osDirectory ) {
 			return false;
 		}
 	}
-	for ( const char *leaf : files ) {
-		if ( !openq4::DurableRemoveExact( root + leaf ) ) {
+	// No removal may claim someone else's sidecar or trust an absent,
+	// changed, or already scheduled member.
+	for ( int fault = 0; fault < 5; ++fault ) {
+		publication_t writer;
+		if ( !writer.Begin( osDirectory ) || ( fault == 0 && writer.Remove( pack, oldHash ) ) ||
+			 ( fault == 1 && writer.Remove( stale, oldHash ) ) ||
+			 ( fault == 2 && ( !writer.Remove( pack, newHash ) || writer.Remove( pack, newHash ) ) ) ||
+			 ( fault == 3 && ( !writer.Remove( files[ 1 ], newHash ) || writer.Commit( ) ) ) ||
+			 ( fault == 4 && ( !writer.Remove( pack, newHash ) ||
+							   !openq4::DurableReplaceExact( root + pack, "old", 3 ) || writer.Commit( ) ) ) ) {
 			return false;
 		}
 	}
-	return openq4::DurableRemoveExact( root + stale + ".pending" );
+	idStr digest;
+	if ( !PublicationHash( root + pack, digest ) || digest != oldHash ||
+		 !openq4::DurableReplaceExact( root + pack, "new", 3 ) ) {
+		return false;
+	}
+	// Remove one pack and retain an updated record pair. Stop during
+	// staging, after sealing, after each rename, and during cleanup.
+	for ( int count = -1; count <= 3; ++count ) {
+		{
+			publication_t writer;
+			if ( !writer.Begin( osDirectory ) || !writer.Remove( pack, newHash ) ) {
+				return false;
+			}
+			for ( int i = 1; i < 3; ++i ) {
+				if ( !writer.Reserve( files[ i ] ) ||
+					 !openq4::DurableCreateExact( root + files[ i ] + ".pending", "old", 3 ) ||
+					 !writer.Add( files[ i ], oldHash ) ) {
+					return false;
+				}
+			}
+			if ( count >= 0 && !writer.Prepare( ) ) {
+				return false;
+			}
+			for ( int i = 0; i < count; ++i ) {
+				if ( !writer.Install( writer.members[ i ] ) ) {
+					return false;
+				}
+			}
+			if ( count == 3 && !openq4::DurableRemoveExact( root + pack + ".previous" ) ) {
+				return false;
+			}
+		}
+		if ( !RecoverPublication( osDirectory ) || !RecoverPublication( osDirectory ) ) {
+			return false;
+		}
+		for ( const char *leaf : files ) {
+			const char *expected = count == 3 ? ( leaf == pack ? "-" : oldHash ) : newHash;
+			if ( !PublicationHash( root + leaf, digest ) || digest != expected ||
+				 !PublicationHash( root + leaf + ".previous", digest ) || digest != "-" ||
+				 !PublicationHash( root + leaf + ".pending", digest ) || digest != "-" ) {
+				return false;
+			}
+		}
+	}
+	// Removing the final title can retire the index itself in one group.
+	{
+		publication_t writer;
+		if ( !writer.Begin( osDirectory ) || !writer.Remove( files[ 1 ], oldHash ) ||
+			 !writer.Remove( files[ 2 ], oldHash ) || !writer.Commit( ) ) {
+			return false;
+		}
+	}
+	for ( const char *leaf : files ) {
+		if ( !PublicationHash( root + leaf, digest ) || digest != "-" ||
+			 !PublicationHash( root + leaf + ".previous", digest ) || digest != "-" ) {
+			return false;
+		}
+	}
+	return PublicationHash( root + stale + ".pending", digest ) && digest == oldHash &&
+		   openq4::DurableRemoveExact( root + stale + ".pending" );
 }

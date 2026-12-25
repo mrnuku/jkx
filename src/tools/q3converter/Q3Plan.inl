@@ -41,8 +41,44 @@ static idStr SceneSettings( const mapEntry_t &map ) {
 	return idStr( map.options ) + "/" + map.lighting;
 }
 
+// A compressed song can expand to several times its PK3 size. Scan the
+// same frame boundaries as WriteDecodedMp3 without synthesizing samples.
+// Decoder reservoir warmup can discard frames, so this is an upper bound.
+static int MediaSizeBound( const char *handler, const idList<byte> &bytes ) {
+	constexpr int audioLimit = 64 * 1024 * 1024;
+	if ( !idStr::Cmp( handler, "wave_pcm" ) ) {
+		return int( Min( uint64_t( audioLimit ), uint64_t( bytes.Num( ) ) * 2 + 44 ) );
+	}
+	if ( idStr::Cmp( handler, "decode_mp3" ) ) {
+		return bytes.Num( );
+	}
+	int length = bytes.Num( );
+	if ( length >= 128 && !memcmp( bytes.Ptr( ) + length - 128, "TAG", 3 ) ) {
+		length -= 128;
+	}
+	mp3dec_t decoder;
+	mp3dec_init( &decoder );
+	int size = 44;
+	for ( int offset = 0; offset < length; ) {
+		mp3dec_frame_info_t frame = { };
+		const int frames = mp3dec_decode_frame( &decoder, bytes.Ptr( ) + offset, length - offset, NULL, &frame );
+		if ( frame.frame_bytes <= 0 || frame.frame_bytes > length - offset ) {
+			break;
+		}
+		offset += frame.frame_bytes;
+		if ( frames > 0 && frame.channels >= 1 && frame.channels <= 2 ) {
+			size += frames * frame.channels * 2;
+			if ( size >= audioLimit ) {
+				return audioLimit;
+			}
+		}
+	}
+	return size;
+}
+
 class sourcePlan_t {
 	assetSet_t	   &assets;
+	idList<int>		mediaBounds;
 	const char	   *title;
 	jobGraph_t		graph;
 	shaderLibrary_t library;
@@ -136,6 +172,16 @@ class sourcePlan_t {
 				if ( !graph.Add( key, entry->name, plan.reason, ProductTier( plan ) ) ||
 					 !BindProduct( graph, title, key, digest, plan.disposition ) ) {
 					return false;
+				}
+				if ( mediaOnly ) {
+					const int index = graph.Find( key );
+					if ( index < 0 ) {
+						return false;
+					}
+					if ( mediaBounds.Num( ) <= index ) {
+						mediaBounds.AssureSize( index + 1 );
+					}
+					mediaBounds[ index ] = MediaSizeBound( plan.reason, bytes );
 				}
 				if ( !mediaOnly && image && !idStr::Cmpn( entry->name, "textures/", 9 ) ) {
 					const idStr enhanced = "pbr/" + key;
@@ -298,6 +344,10 @@ public:
 
 	const char *Error( ) const {
 		return graph.Error( );
+	}
+
+	int MediaBound( int index ) const {
+		return mediaBounds[ index ];
 	}
 
 	bool BuildMedia( ) {

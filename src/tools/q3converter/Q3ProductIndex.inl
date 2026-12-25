@@ -3,6 +3,25 @@
 struct productIndex_t {
 	idDict keys;
 	idDict hashes;
+	idDict consumers;
+	idStr  cfgHash;
+	idStr  sumsHash;
+
+	static int Allowed( const idStr &leaf ) {
+		if ( leaf == "assets_jkx0.pk4" ) {
+			return 3;
+		}
+		if ( !PublicationLeaf( leaf ) ) {
+			return 0;
+		}
+		if ( !leaf.Cmpn( "assets_jk2", 10 ) ) {
+			return 1;
+		}
+		if ( !leaf.Cmpn( "assets_jk3", 10 ) ) {
+			return 2;
+		}
+		return 0;
+	}
 
 	void Encode( idStr &cfg, idStr &sums ) const {
 		idStrList leaves;
@@ -10,11 +29,11 @@ struct productIndex_t {
 			leaves.Append( keys.GetKeyVal( i )->GetKey( ) );
 		}
 		leaves.Sort( );
-		cfg = "jkxMedia 1\n";
+		cfg = "jkxMedia 2\n";
 		sums.Clear( );
 		for ( int i = 0; i < leaves.Num( ); ++i ) {
 			const idStr &leaf = leaves[ i ];
-			cfg += "pack \"" + leaf + "\" \"" + keys.GetString( leaf ) + "\"\n";
+			cfg += "pack \"" + leaf + "\" \"" + keys.GetString( leaf ) + "\" \"" + consumers.GetString( leaf ) + "\"\n";
 			sums += idStr( hashes.GetString( leaf ) ) + "  " + leaf + "\n";
 		}
 	}
@@ -34,20 +53,24 @@ struct productIndex_t {
 		text[ file->Length( ) ] = 0;
 		idLexer lexer( LEXFL_NOFATALERRORS | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOSTRINGCONCAT );
 		if ( !lexer.LoadMemory( text, file->Length( ), "JKX media index" ) || !lexer.ExpectTokenString( "jkxMedia" ) ||
-			 !lexer.ExpectTokenString( "1" ) ) {
+			 !lexer.ExpectTokenString( "2" ) ) {
 			return false;
 		}
 		idToken token;
 		while ( lexer.ReadToken( &token ) ) {
 			idToken leaf;
 			idToken key;
+			idToken mask;
 			idStr	hash;
 			if ( token != "pack" || !CachedField( lexer, leaf ) || !PublicationLeaf( leaf ) ||
 				 !leaf.CheckExtension( "pk4" ) || keys.FindKey( leaf ) || !CachedField( lexer, key ) ||
-				 !CacheHex( key ) || !PublicationHash( ProductOSPath( leaf ), hash ) || !CacheHex( hash ) ) {
+				 !CacheHex( key ) || !CachedField( lexer, mask ) || mask.Length( ) != 1 || mask[ 0 ] < '1' ||
+				 mask[ 0 ] > '3' || ( ( mask[ 0 ] - '0' ) & ~Allowed( leaf ) ) ||
+				 !PublicationHash( ProductOSPath( leaf ), hash ) || !CacheHex( hash ) ) {
 				return false;
 			}
 			keys.Set( leaf, key );
+			consumers.Set( leaf, mask );
 			hashes.Set( leaf, hash );
 		}
 		// Recreate both records from the validated names and the files on
@@ -55,11 +78,13 @@ struct productIndex_t {
 		idStr cfg;
 		idStr sums;
 		Encode( cfg, sums );
-		idStr actual;
+		char cfgDigest[ 65 ];
+		HashSourceBytes( reinterpret_cast<const byte *>( text ), file->Length( ), cfgDigest );
+		cfgHash = cfgDigest;
 		char  expected[ 65 ];
 		HashSourceBytes( reinterpret_cast<const byte *>( sums.c_str( ) ), sums.Length( ), expected );
 		return keys.GetNumKeyVals( ) && !lexer.HadError( ) && cfg.Length( ) == file->Length( ) && cfg == text &&
-			   PublicationHash( checksum, actual ) && actual == expected;
+			   PublicationHash( checksum, sumsHash ) && sumsHash == expected;
 	}
 };
 
@@ -71,32 +96,46 @@ static bool StageRecord( publication_t &transaction, const char *leaf, const idS
 		   transaction.Add( leaf, digest );
 }
 
-static bool PublishMedia( publication_t &transaction, assetSet_t &assets, const jobGraph_t &graph,
-						  idList<productMember_t> &members, const idDict &owners ) {
+static bool PublishMedia( publication_t &transaction, const char *title, assetSet_t &assets, const jobGraph_t &graph,
+						  idList<productMember_t> &members, const idStrList &keys, mediaProgress_t &progress ) {
 	productIndex_t index;
 	if ( !index.Load( ) ) {
 		common->Warning( "jkxQ3Convert: invalid media records or modified package, preserving existing files" );
 		return false;
 	}
-	int changed = 0;
+	const int consumer = !idStr::Cmp( title, "jk2" ) ? 1 : 2;
+	idDict	  wanted;
+	int		  changed = 0;
 	for ( int first = 0; first < members.Num( ); ) {
 		const idStr			  &owner = members[ first ].owner;
 		const idStr			   leaf	 = owner + ".pk4";
 		int					   end	 = first;
 		idCrypto::SHA256Stream stream;
 		FingerprintText( stream, "jkx.media.zip.v1" );
-		FingerprintText( stream, owners.GetString( owner ) );
+		FingerprintText( stream, owner );
 		while ( end < members.Num( ) && members[ end ].owner == owner ) {
+			FingerprintText( stream, keys[ members[ end ].index ] );
 			FingerprintText( stream, members[ end ].path );
 			FingerprintText( stream, members[ end ].compress ? "deflate" : "store" );
 			++end;
 		}
 		const idStr key = FinishFingerprint( stream );
+		wanted.Set( leaf, "1" );
+		const int prior = index.consumers.GetInt( leaf );
+		if ( !( prior & consumer ) ) {
+			index.consumers.SetInt( leaf, prior | consumer );
+			++changed;
+		}
 		if ( key != index.keys.GetString( leaf ) ) {
+			if ( prior & ~consumer ) {
+				common->Warning( "jkxQ3Convert: different shared inputs for %s, preserving the other installation",
+								 leaf.c_str( ) );
+				return false;
+			}
 			idStr hash;
 			if ( ( !index.keys.FindKey( leaf ) &&
 				   openq4::DurableStatusExact( ProductOSPath( leaf ) ) != openq4::DurableReadResult::Missing ) ||
-				 !transaction.Reserve( leaf ) || !EmitMedia( assets, graph, members, first, end, leaf ) ||
+				 !transaction.Reserve( leaf ) || !EmitMedia( progress, assets, graph, members, first, end, leaf ) ||
 				 !VerifyProducts( leaf, members, first, end, hash ) || !transaction.Add( leaf, hash ) ) {
 				common->Warning( "jkxQ3Convert: cannot publish %s", leaf.c_str( ) );
 				return false;
@@ -104,14 +143,40 @@ static bool PublishMedia( publication_t &transaction, assetSet_t &assets, const 
 			index.keys.Set( leaf, key );
 			index.hashes.Set( leaf, hash );
 			++changed;
+		} else {
+			progress.Advance( end, members.Num( ), 0, leaf );
 		}
 		first = end;
+	}
+	// Retire obsolete volumes when input shrinks. Removing a title is
+	// the same operation with an empty set of requested packages.
+	for ( int i = index.keys.GetNumKeyVals( ) - 1; i >= 0; --i ) {
+		const idStr leaf  = index.keys.GetKeyVal( i )->GetKey( );
+		const int	prior = index.consumers.GetInt( leaf );
+		if ( wanted.FindKey( leaf ) || !( prior & consumer ) ) {
+			continue;
+		}
+		++changed;
+		if ( prior & ~consumer ) {
+			index.consumers.SetInt( leaf, prior & ~consumer );
+		} else {
+			if ( !transaction.Remove( leaf, index.hashes.GetString( leaf ) ) ) {
+				return false;
+			}
+			index.keys.Delete( leaf );
+			index.hashes.Delete( leaf );
+			index.consumers.Delete( leaf );
+		}
 	}
 	if ( !changed ) {
 		return true;
 	}
 	idStr cfg;
 	idStr sums;
+	if ( !index.keys.GetNumKeyVals( ) ) {
+		return transaction.Remove( "installation.cfg", index.cfgHash ) &&
+			   transaction.Remove( "installation.sha256", index.sumsHash ) && transaction.Commit( );
+	}
 	index.Encode( cfg, sums );
 	return StageRecord( transaction, "installation.cfg", cfg ) &&
 		   StageRecord( transaction, "installation.sha256", sums ) && transaction.Commit( );
@@ -121,16 +186,16 @@ static bool ExportMedia( const char *title, const char *base, bool packed ) {
 	assetSet_t				assets;
 	sourcePlan_t			plan( assets, title );
 	idList<productMember_t> members;
-	if ( !OpenSources( base, assets ) || !plan.BuildMedia( ) || !PlanMediaMembers( plan.Graph( ), members ) ) {
+	mediaProgress_t			progress;
+	if ( base && ( !OpenSources( base, assets ) || !plan.BuildMedia( ) || !PlanMediaMembers( plan, members ) ) ) {
 		common->Warning( "jkxQ3Convert: cannot plan media for %s (%s)", title, plan.Error( ) );
 		return false;
 	}
 	if ( !packed ) {
-		return EmitMedia( assets, plan.Graph( ), members, 0, members.Num( ), NULL );
+		return EmitMedia( progress, assets, plan.Graph( ), members, 0, members.Num( ), NULL );
 	}
 	idStrList keys;
-	idDict	  owners;
-	if ( !Fingerprints( plan.Graph( ), plan.Order( ), keys ) || !OwnerKeys( plan.Graph( ), keys, owners ) ) {
+	if ( base && !Fingerprints( plan.Graph( ), plan.Order( ), keys ) ) {
 		return false;
 	}
 	idStr dir = ProductOSPath( "jkx-publish.lock" );
@@ -142,10 +207,12 @@ static bool ExportMedia( const char *title, const char *base, bool packed ) {
 			common->Warning( "jkxQ3Convert: %s", transaction.Error( ) );
 			return false;
 		}
-		if ( PublishMedia( transaction, assets, plan.Graph( ), members, owners ) ) {
+		if ( PublishMedia( transaction, title, assets, plan.Graph( ), members, keys, progress ) ) {
 			return true;
 		}
-		common->Warning( "jkxQ3Convert: media transaction failed (%s)", transaction.Error( ) );
+		if ( *transaction.Error( ) ) {
+			common->Warning( "jkxQ3Convert: media transaction failed (%s)", transaction.Error( ) );
+		}
 	}
 	if ( !RecoverPublication( dir ) ) {
 		common->Warning( "jkxQ3Convert: pending media recovery requires attention" );
