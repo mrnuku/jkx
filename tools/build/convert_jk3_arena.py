@@ -62,18 +62,22 @@ def validate_lifts(source, text):
         kind = row.get("classname")
         if kind == "trigger_hurt" and row.get("dmg") == "-1":
             marker = f'"name" "q3_trigger_{index}"'
-            if text.count(marker) != 1 or '"falling_to_death" "1"' not in text.split(marker)[1].split("\n{", 1)[0]:
+            block = text.partition(marker)[2].split("\n{", 1)[0]
+            if (text.count(marker) != 1 or '"falling_to_death" "1"' not in block
+                    or '"dmg" "-1"' not in block):
                 raise ValueError(f"Missing fall hazard {index}")
         if kind not in ("func_door", "func_plat"):
             continue
         name = f"q3_{kind[5:]}_{index}"
-        marker = f'"classname" "{kind}"\n"name" "{name}"\n"model" "{name}"'
+        native = "world_binary" if kind == "func_plat" else kind
+        marker = f'"classname" "{native}"\n"name" "{name}"\n"model" "{name}"'
         if text.count(marker) != 1:
             raise ValueError(f"Missing or duplicate lift {name}")
         block = text.split(marker)[1].split("\n{", 1)[0]
         attrs = dict(re.findall(r'^"([^"]+)" "([^"]*)"', block, re.M))
         flags = int(row.get("spawnflags", 0))
-        if (int(attrs.get("crusher", 0)) != bool(flags & 4)
+        if (attrs.get("source_classname") != kind
+                or int(attrs.get("crusher", 0)) != bool(flags & 4)
                 or int(attrs.get("start_open", 0)) != bool(flags & 1)
                 or float(attrs["speed"]) != float(row["speed"])):
             raise ValueError(f"Lift settings mismatch on {name}")
@@ -137,11 +141,14 @@ def validate_starts(maps, stem):
             index = flags[0]["id"]
             marker = (f'"classname" "mp_ctf_{kind}_flag"\n"name" "q3_flag_{index}"\n'
                       f'"q3_source_entity" "{index}"\n"arena_item" "{key}"')
-            marker += f'\n"model" "models/jk3/flags/{side[0]}_flag.md3"\n"skin" ""\n"origin" "'
+            # H3 exports world flags at Raven's 70% frame scale. The suffix
+            # is the converter's round-trip decimal representation of a float.
+            binding = re.escape(marker) + rf'\n"model" "models/jk3/flags/{side[0]}_flag_(\d+\.\d+)x\.md3"\n'
+            match = re.search(binding + r'"skin" ""\n"origin" "([^"]+)"', text)
             expected_point = tuple(map(float, dict(flags[0]["pairs"])["origin"].split()))
-            if text.count(marker) != 1:
+            if text.count(marker) != 1 or not match or abs(float(match[1]) - 0.7) > 1e-7:
                 raise ValueError(f"{stem}: missing or duplicate {key} or incorrect flag binding")
-            point = tuple(map(float, text.split(marker)[1].split('"', 1)[0].split()))
+            point = tuple(map(float, match[2].split()))
             if len(point) != 3 or any(abs(a - b) > 0.001 for a, b in zip(point, expected_point, strict=True)):
                 raise ValueError(f"{stem}: {key} moved from {expected_point} to {point}")
     actual = [(role, int(index), tuple(map(float, xyz.split())), flags)
@@ -174,6 +181,162 @@ def ammo_supply_media(game, stem, text):
     if len(models) != 1 or ".." in models[0].split("/") or f'"snd_acquire" "sound/{root}"' not in body:
         raise ValueError(f"Invalid dispenser media for {stem}")
     return media, models[0]
+
+
+def chunk_graphs(root, definition, text):
+    """Match the native chunk bank, including every numbered graph and map-owned item effect."""
+    pairs = re.findall(r'^"(fx_\w+)" "([^"]+)"$', definition, re.M)
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError(f"Duplicate effect key in {root}")
+    graphs = set()
+    for leaf in ("glassbreak", "metalexplode", "sparkexplode", "grateexplode",
+                 "ropebreak", "rockbreaklg", "rockbreakmed"):
+        key = f"fx_{leaf}"
+        count = fields.pop(key + "_choices", "1")
+        if not re.fullmatch("[1-8]", count):
+            raise ValueError(f"Invalid {key} choices in {root}")
+        for index in range(int(count)):
+            suffix = f"_{index}" if index else ""
+            name = f"effects/{root}_{leaf}{suffix}"
+            if fields.pop(key + suffix, None) != name:
+                raise ValueError(f"Missing or invalid binding for {name}")
+            graphs.add(name)
+    if fields:
+        raise ValueError(f"Unrecognized effect bindings in {root}: {sorted(fields)}")
+    effects = set(re.findall(r'^"fx_(?:death(?:_1)?|respawn)" "([^"]+)"$', text, re.M))
+    if any(not re.fullmatch(rf"effects/{root}_[a-z0-9_]+", name) for name in effects):
+        raise ValueError(f"Unexpected Siege effect path in {root}")
+    if root == "jk3/siege_korriban_chunks":
+        returns = {f"effects/{root}_{leaf}" for leaf in ("bluecrystalrespawn", "greencrystalrespawn",
+                                                         "redcrystalrespawn", "scepterrespawn", "drainwide_new")}
+        if set(re.findall(r'^"fx_respawn" "([^"]+)"$', text, re.M)) != returns:
+            raise ValueError("Incomplete Korriban Siege item return effects")
+    return graphs, effects
+
+
+def arena_chunks(game, installed, stem, text):
+    """Only publish standalone effects selected by the native map and declaration."""
+    root = f"jk3/{stem}_chunks"
+    for directory in (game, installed):
+        for suffix in (".fx", ".fx.pending"):
+            bundle = directory / f"effects/{root}{suffix}"
+            if bundle.exists():
+                raise FileExistsError(f"Conflicting chunk effect bundle {bundle}")
+    declaration = f"def/{root}.def"
+    bank = f"sound/{root}.sndshd"
+    require_file(game / declaration)
+    require_file(game / bank)
+    definition = (game / declaration).read_text()
+    name = root.replace("/", "_")
+    if f'"def_chunks" "{name}"' not in text or not definition.startswith(f"entityDef {name}\n"):
+        raise ValueError(f"Incorrect chunk bank for {stem}")
+    graphs, effects = chunk_graphs(root, definition, text)
+    meshes = set(re.findall(r'^"model_\w+" "(models/jk3/chunks/\w+/\w+\.lwo)"$', definition, re.M))
+    samples = set(re.findall(rf'^"snd_\w+" "(sound/{root}_\w+)"$', definition, re.M))
+    sounds = (game / bank).read_text().splitlines()
+    if len(meshes) != 32 or len(samples) != 17 or any(
+            name not in sounds or name + ".wav" not in sounds for name in samples):
+        raise ValueError(f"Incomplete chunk model or sound bank for {stem}")
+    keys = {declaration, bank, f"materials/{root}.mtr"}
+    materials = set()
+    for graph in sorted(graphs | effects):
+        key = graph + ".fx"
+        require_file(game / key)
+        body = (game / key).read_text()
+        if re.findall(r"^effect\s+(\S+)", body, re.M) != [graph]:
+            raise ValueError(f"Expected a single matching effect in {key}")
+        if not set(re.findall(r'\bmodel "([^"]+)"', body)) <= meshes:
+            raise ValueError(f"Unknown chunk model in {key}")
+        materials.update(re.findall(r'\bmaterial "([^"]+)"', body))
+        keys.add(key)
+        if graph in effects:
+            keys.add("materials/" + graph.removeprefix("effects/") + ".mtr")
+    keys.update(sample + ".wav" for sample in samples)
+    for key in list(keys):
+        if key.endswith(".mtr"):
+            require_file(game / key)
+            shaders = (game / key).read_text()
+            materials.difference_update(shaders.splitlines())
+            keys.update(re.findall(rf'textures/{root}_\w+\.(?:jpg|tga|png)\b', shaders))
+    for shader in materials:
+        match = re.fullmatch(r"textures/jk3/(md3_[0-9a-f]+_md3_\d+)/material", shader)
+        if not match:
+            raise ValueError(f"Unknown chunk material {shader}")
+        keys.add(f"materials/jk3/{match[1]}.mtr")
+    return keys, meshes
+
+
+def arena_actor_media(game, stem, text):
+    """Follow explicit bindings only. A shared mesh may already belong to another scene."""
+    root = f"jk3/{stem}"
+    name = f"jk3_{stem}"
+    npc = name + "_npc_rancor"
+    keys = set()
+    roles = []
+    meshes = []
+    if '"def_medpak_instant"' in text:
+        medpak = f"{root}_item_medpak_instant"
+        declaration = f"def/{medpak}.def"
+        require_file(game / declaration)
+        body = (game / declaration).read_text()
+        meshes = re.findall(r'^"model" "(models/jk3/[\w/-]+\.lwo)"$', body, re.M)
+        item = name + "_item_medpak_instant"
+        if (len(meshes) != 1 or f'"def_medpak_instant" "{item}"' not in text
+                or not body.startswith(f"entityDef {item}\n") or f'"snd_acquire" "sound/{medpak}"' not in body):
+            raise ValueError(f"Incorrect medpak binding for {stem}")
+        keys.update((declaration, f"sound/{medpak}.sndshd", f"sound/{medpak}.wav"))
+    if '"def_eweb"' in text:
+        declaration = f"def/{name}_eweb.def"
+        require_file(game / declaration)
+        eweb = (game / declaration).read_text()
+        binding = name + "_eweb_binding"
+        if f'"def_eweb" "{binding}"' not in text or f"entityDef {binding}\n" not in eweb:
+            raise ValueError(f"Incorrect E-Web binding for {stem}")
+        keys.update((declaration, f"sound/{name}_eweb.sndshd", f"materials/{name}_eweb.mtr"))
+        roles.append("eweb")
+        for anim in ("idle", "fire", "assemble"):
+            key = f"models/{root}_eweb_{anim}.md5anim"
+            if f"anim {anim} {key}\n" not in eweb:
+                raise ValueError(f"Missing E-Web animation binding for {key}")
+            keys.add(key)
+        for effect in ("flash", "explode"):
+            key = f"effects/{root}_eweb_{effect}.fx"
+            if f'"fx_emplaced_{effect}" "{key}"' not in eweb:
+                raise ValueError(f"Missing E-Web effect binding for {key}")
+            keys.add(key)
+    if '"fx_teleport_' in text:
+        keys.update((f"materials/{root}_teleport.mtr", f"sound/{name}_triggers.sndshd"))
+        for part in ("in", "out", "light", "shell", "bolt1", "bolt2"):
+            effect = "core" if part in ("in", "out") else part
+            graph = f"effects/{root}_teleport_{effect}"
+            if f'"fx_teleport_{part}" "{graph}"' not in text:
+                raise ValueError(f"Missing teleport effect binding for {graph}")
+            keys.add(graph + ".fx")
+    keys.update(sample + ".wav" for sample in re.findall(rf'"(sound/{root}_cue_\d+)"', text))
+    if f'"classname" "{npc}_spawner"' in text:
+        declaration = f"def/{name}_npcs.def"
+        index = f"models/{root}_npc_rancor.q3anims"
+        require_file(game / declaration)
+        require_file(game / index)
+        library = (game / index).read_text().strip().strip('"')
+        if not re.fullmatch(r"models/jk3/anims/\w+/clips", library):
+            raise ValueError(f"Unexpected Rancor animation library: {library}")
+        roles.append("npc_rancor")
+        keys.update((declaration, index, library, f"def/jk3_sight_{stem}_npc_rancor.def", f"sound/{npc}.sndshd"))
+        keys.update(re.findall(r'models/jk3/anims/\w+/[\w-]+\.md5anim\b', (game / declaration).read_text()))
+    for role in roles:
+        mesh = f"models/{root}_{role}.md5mesh"
+        require_file(game / mesh)
+        keys.add(mesh)
+        for skin in re.findall(rf'shader "textures/({root}_{role}_skin_\d+)/material"', (game / mesh).read_text()):
+            keys.add(f"materials/{skin}.mtr")
+    for key in list(keys):
+        if key.endswith((".sndshd", ".mtr")):
+            require_file(game / key)
+            keys.update(re.findall(rf'(?:sound|textures)/{root}_[\w/-]+\.(?:wav|jpg|tga|png)\b',
+                                   (game / key).read_text()))
+    return keys, meshes
 
 
 def publish(stem):
@@ -210,6 +373,13 @@ def publish(stem):
     supply, battery = ammo_supply_media(game, stem, text)
     keys.update(supply)
     meshes.add(battery)
+    if '"def_chunks"' in text or stem == "siege_korriban":
+        chunks, debris = arena_chunks(game, installed, stem, text)
+        keys.update(chunks)
+        meshes.update(debris)
+    media, pickups = arena_actor_media(game, stem, text)
+    keys.update(media)
+    meshes.update(pickups)
     if any(".." in key.split("/") for key in meshes):
         raise ValueError("Invalid arena model path")
     keys.update(meshes)
