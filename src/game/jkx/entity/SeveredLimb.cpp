@@ -168,6 +168,17 @@ void jkxSeveredLimb::CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t loca
 	const idMat3		yaw	   = idAngles( 0, actor.viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
 	const jkx::hitLoc_t region =
 		weaponHand ? jkx::HL_HAND_RT : jkx::LimbLocationMP( academy, location, height, -( delta * yaw[ 1 ] ) );
+	DismemberMP( actor, region, saberMotion );
+}
+
+// G_Dismember is also called directly after a monster kill. Those
+// callers already selected the part and do not roll saber damage gates.
+void jkxSeveredLimb::DismemberMP( idActor &actor, jkx::hitLoc_t region, const idVec3 *saberMotion ) {
+	if ( !gameLocal.isMultiplayer || gameLocal.isClient || actor.health > 0 ||
+		 !actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		return;
+	}
+	const bool			academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
 	const cutPart_t	   *part   = CutPart( region );
 	if ( !part ) {
 		return;

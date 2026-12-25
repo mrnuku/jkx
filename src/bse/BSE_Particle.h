@@ -271,6 +271,7 @@ protected:
 				int				mFlags;
 
 				// Fixed at spawn time
+				float			mImpactBounce = 0.0f;
 				float			mStartTime;								// World start time of particle in seconds
 				float			mEndTime;								// End of particle's life
 				float			mOneOverDuration;						// Envelope rate scale, fixed at spawn so constant segments extending mEndTime keep their speed
@@ -711,61 +712,23 @@ public:
 	friend		class				rvSegment;
 	friend		class				rvDeclEffectEditLocal;
 
-									rvParticleTemplate( void ) :
-										mFlags( 0 ),
-										mTraceModelIndex( -1 ),
-										mType( 0 ),
-										mMaterial( NULL ),
-										mModel( NULL ),
-										mGravity( vec2_zero ),
-										mDuration( vec2_zero ),
-										mCentre( vec3_origin ),
-										mTiling( 0.0f ),
-										mBounce( 0.0f ),
-										mPhysicsDistance( 0.0f ),
-										mWindDeviationAngle( 0.0f ),
-										mVertexCount( 0 ),
-										mIndexCount( 0 ),
-										mTrailRepeat( 0 ),
-										mNumSizeParms( 0 ),
-										mNumRotateParms( 0 ),
-										mNumFrames( 0 ),
-										mTrailInfo( NULL ),
-										mElecInfo( NULL ),
-										mpSpawnPosition( NULL ),
-										mpSpawnDirection( NULL ),
-										mpSpawnVelocity( NULL ),
-										mpSpawnAcceleration( NULL ),
-										mpSpawnFriction( NULL ),
-										mpSpawnTint( NULL ),
-										mpSpawnFade( NULL ),
-										mpSpawnSize( NULL ),
-										mpSpawnRotate( NULL ),
-										mpSpawnAngle( NULL ),
-										mpSpawnOffset( NULL ),
-										mpSpawnLength( NULL ),
-										mpSpawnWindStrength( NULL ),
-										mpTintEnvelope( NULL ),
-										mpFadeEnvelope( NULL ),
-										mpSizeEnvelope( NULL ),
-										mpRotateEnvelope( NULL ),
-										mpAngleEnvelope( NULL ),
-										mpOffsetEnvelope( NULL ),
-										mpLengthEnvelope( NULL ),
-										mpDeathTint( NULL ),
-										mpDeathFade( NULL ),
-										mpDeathSize( NULL ),
-										mpDeathRotate( NULL ),
-										mpDeathAngle( NULL ),
-										mpDeathOffset( NULL ),
-										mpDeathLength( NULL ),
-										mNumImpactEffects( 0 ),
-										mNumTimeoutEffects( 0 ) {
-											for ( int i = 0; i < BSE_NUM_SPAWNABLE; ++i ) {
-												mImpactEffects[i] = NULL;
-												mTimeoutEffects[i] = NULL;
-											}
-										}
+	rvParticleTemplate( void )
+		: mFlags( 0 ), mTraceModelIndex( -1 ), mType( 0 ), mMaterial( NULL ), mModel( NULL ), mGravity( vec2_zero ),
+		  mDuration( vec2_zero ), mCentre( vec3_origin ), mTiling( 0.0f ), mBounce( 0.0f, 0.0f ),
+		  mPhysicsDistance( 0.0f ), mWindDeviationAngle( 0.0f ), mVertexCount( 0 ), mIndexCount( 0 ), mTrailRepeat( 0 ),
+		  mNumSizeParms( 0 ), mNumRotateParms( 0 ), mNumFrames( 0 ), mTrailInfo( NULL ), mElecInfo( NULL ),
+		  mpSpawnPosition( NULL ), mpSpawnDirection( NULL ), mpSpawnVelocity( NULL ), mpSpawnAcceleration( NULL ),
+		  mpSpawnFriction( NULL ), mpSpawnTint( NULL ), mpSpawnFade( NULL ), mpSpawnSize( NULL ), mpSpawnRotate( NULL ),
+		  mpSpawnAngle( NULL ), mpSpawnOffset( NULL ), mpSpawnLength( NULL ), mpSpawnWindStrength( NULL ),
+		  mpTintEnvelope( NULL ), mpFadeEnvelope( NULL ), mpSizeEnvelope( NULL ), mpRotateEnvelope( NULL ),
+		  mpAngleEnvelope( NULL ), mpOffsetEnvelope( NULL ), mpLengthEnvelope( NULL ), mpDeathTint( NULL ),
+		  mpDeathFade( NULL ), mpDeathSize( NULL ), mpDeathRotate( NULL ), mpDeathAngle( NULL ), mpDeathOffset( NULL ),
+		  mpDeathLength( NULL ), mNumImpactEffects( 0 ), mNumTimeoutEffects( 0 ) {
+		for ( int i = 0; i < BSE_NUM_SPAWNABLE; ++i ) {
+			mImpactEffects[ i ]	 = NULL;
+			mTimeoutEffects[ i ] = NULL;
+		}
+	}
 									~rvParticleTemplate( void ) {}
 
 				bool				operator== ( const rvParticleTemplate& a ) const { return( Compare( a ) ); }
@@ -906,7 +869,7 @@ private:
 			idVec3					mCentre;								// Centre of bounds for normal generation
 
 			float					mTiling;								// Multiplier for texcoords
-			float					mBounce;
+			idVec2					 mBounce;
 			float					mPhysicsDistance;
 			float					mWindDeviationAngle;
 			idVec2					mRotationDelta		 = idVec2( 0.0f, 0.0f );

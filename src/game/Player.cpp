@@ -3449,6 +3449,9 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
+		jkx::ForgetCaptureJK3( *this );
+	}
 	if ( spawnArgs.FindKey( "matrixStart" ) && !gameLocal.isMultiplayer ) {
 		common->SetGameTimeScale( 1.0f );
 	}
@@ -12639,6 +12642,10 @@ void idPlayer::UpdateViewAngles( void ) {
 		}
 		return;
 	}
+	if ( gameLocal.isClient && health > 0 && !spectating && !privateCameraView && GetBindMaster( ) &&
+		 jkx::FollowRancorJK3MP( *this ) ) {
+		return;
+	}
 	if ( !gameLocal.isClient && spawnArgs.FindKey( "monsterHolder" ) && jkx::CapturedJK3( *this ) &&
 		 !privateCameraView && GetBindMaster( ) &&
 		 idStr::Icmp( GetBindMaster( )->spawnArgs.GetString( "npc_class" ), "sand_creature" ) ) {
@@ -14190,13 +14197,13 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 	if ( spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) {
 		return;
 	}
-	if ( const idActor *holder = jkx::CapturingMonsterJK3( *this ) ) {
+	const idActor *monster = jkx::CapturingMonsterJK3( *this );
+	if ( monster && !idStr::Icmp( monster->spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
 		// The hanging weapon path still permits selection, but not a
 		// reload, holdable, or Force command.
 		const bool select =
 			( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) || impulse == IMPULSE_14 || impulse == IMPULSE_15;
-		if ( !select || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 ||
-			 idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
+		if ( !select || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 ) {
 			return;
 		}
 	}
@@ -16171,6 +16178,9 @@ static void MonsterInputJK3( idPlayer &player, usercmd_t &cmd ) {
 		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	}
 	if ( !jkx::CapturedJK3( player ) ) {
+		if ( !gameLocal.isClient && player.spawnArgs.FindKey( "monsterHolder" ) ) {
+			jkx::ClearCaptureJK3( player );
+		}
 		return;
 	}
 	cmd.forwardmove	 = 0;

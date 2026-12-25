@@ -199,7 +199,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
 			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
 			   bool oriented = false, bool shortFields = false, bool electricity = false,
-			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE ) {
+			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE, bool boltPulse = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -310,6 +310,18 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	if ( !length.Read( fields, "length.start" ) || !finalLength.Read( fields, "length.end" ) ||
 		 !finalTint.Read( fields, "rgb.end", 6, 1 ) ) {
 		return false;
+	}
+	if ( boltPulse ) {
+		// FxSystem::GetBoltMatrix exchanges the socket's first two axes.
+		// Keep negative Z aligned with the Rancor's breath damage trace.
+		range_t *vectors[] = { &origin, &velocity, &acceleration };
+		for ( range_t *vector : vectors ) {
+			for ( int j = 0; j < 6; j += 3 ) {
+				const double x	   = vector->v[ j ];
+				vector->v[ j ]	   = vector->v[ j + 1 ];
+				vector->v[ j + 1 ] = x;
+			}
+		}
 	}
 	if ( boltedBeam ) {
 		// FxSystem::GetBoltMatrix swaps the first two vectors. This authored
@@ -501,6 +513,13 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				 spawnFlags.Find( "axisFromSphere" ) >= 0 ) {
 				output += " generatedNormal";
 			}
+		}
+		if ( boltPulse && idStr( fields.GetString( "flags" ) ).Find( "usePhysics", false ) >= 0 ) {
+			range_t bounce;
+			if ( !bounce.Read( fields, "bounce" ) ) {
+				return false;
+			}
+			output += " impact { bounce " + bounce.Format( ) + " }";
 		}
 		output += ( !oriented || movement ) &&
 						  ( idStr( image.source ).Find( ".tga" ) >= 0 ||
@@ -1268,7 +1287,8 @@ static bool BindExpressions( idStr &out, const idDict &library, bool speechBound
 }
 
 static bool BindWampaVictim( idStr &out, const idDict &library ) {
-	const char *const hanging[] = { "BOTH_GRABBED", "BOTH_HANG_IDLE", "BOTH_HANG_ATTACK", "BOTH_HANG_PAIN" };
+	const char *const hanging[] = { "BOTH_GRABBED", "BOTH_HANG_IDLE", "BOTH_HANG_ATTACK", "BOTH_HANG_PAIN",
+									"BOTH_SWIM_IDLE1" };
 	for ( const char *clip : hanging ) {
 		if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
 			return false;
@@ -3475,6 +3495,41 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 }
 
 } // namespace
+
+bool BuildMutantBreath( assetSet_t &assets, idStr &output, idDict &imagesByShader ) {
+	const image_t media[] = { { "gfx/effects/snowpuff2", "gfx/effects/snowpuff2.tga" },
+							  { "gfx/effects/puffdark", "gfx/effects/darkpuff.tga" },
+							  { "gfx/misc/fxflare", "gfx/misc/flare.jpg" } };
+	const char	 *source  = "effects/mrancor/breath.efx";
+	idList<byte>  bytes;
+	if ( !Source( assets, source, bytes ) ) {
+		return false;
+	}
+	idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, source, lexerFlags );
+	// The actor restarts each pulse on its current mouth transform.
+	if ( !lex.ExpectTokenString( "repeatDelay" ) || lex.ParseInt( ) != 280 ) {
+		return false;
+	}
+	for ( const image_t &image : media ) {
+		idStr shader = image.shader;
+		shader.StripPath( );
+		imagesByShader.Set( shader, image.source );
+	}
+	output = "effect effects/jk3/mrancor/breath\n{\nsize 1024\n";
+	idToken token;
+	int		index = 0;
+	while ( lex.ReadToken( &token ) ) {
+		if ( token.Icmp( "Particle" ) ||
+			 !Particle( lex, "breath", index, output, 0, false, media, 3, false, NULL, false, false, NULL, "jk3",
+						"jk3/mrancor", false, false, false, spriteRotation_t::ACADEMY_SP, true ) ) {
+			common->Warning( "jkxQ3Convert: unsupported %s component %d", source, index );
+			return false;
+		}
+		++index;
+	}
+	output += "}\n";
+	return index == 4 && !lex.HadError( );
+}
 
 bool BuildSandPulse( assetSet_t &assets, const char *name, idStr &output, idList<idStr> &sounds ) {
 	const image_t media[] = { { "textures/danger/sand_decal", "textures/danger/sand_decal1.png" },

@@ -46,6 +46,9 @@ def local_outputs(scene, declaration):
     static = r"arena_npc_(?:mouse|remote_sp|remote|seeker)"
     return re.compile("|".join((
         re.escape(declaration),
+        r"(?:materials/jk3/mrancor\.mtr|effects/jk3/mrancor/breath\.fx"
+        r"|textures/jk3/mrancor/(?:snowpuff2\.tga|darkpuff\.tga|flare\.jpg))"
+        if scene == "campaign" else r"(?!)",
         r"(?:materials/jk3/sand\.mtr|sound/jk3_sand\.sndshd|sound/jk3/sand/(?:dirt[1-4]|wall_smash)\.wav"
         r"|textures/jk3/sand/(?:sand_decal1\.png|wclouda\.tga)|effects/jk3/sand/sand_(?:move(?:_breach)?|spray)\.fx)"
         if scene == "campaign" else r"(?!)",
@@ -69,10 +72,13 @@ def scratch_files(scene, pattern):
         if re.fullmatch(rf"{scene}_npc_[a-z0-9_]+_skin_\d+\.(?:image|shader)(?:\.pending)?", path.name):
             yield checked(SOURCE, path.relative_to(SOURCE).as_posix())
     if scene == "campaign":
-        for folder in ("sound/jk3/sand", "textures/jk3/sand", "effects/jk3/sand", "materials/jk3", "sound"):
+        for folder in ("sound/jk3/sand", "textures/jk3/sand", "effects/jk3/sand",
+                       "textures/jk3/mrancor", "effects/jk3/mrancor", "materials/jk3", "sound"):
             for path in (SOURCE / folder).glob("*"):
                 key = path.relative_to(SOURCE).as_posix()
-                if path.is_file() and pattern.fullmatch(key.removesuffix(".pending")) and "sand" in key:
+                # The scene glob below owns campaign_npc_sand_creature skins.
+                # Yield each file once so rollback can move it atomically.
+                if path.is_file() and "campaign_" not in key and pattern.fullmatch(key.removesuffix(".pending")):
                     yield checked(SOURCE, key)
     for folder in ("def", "models/jk3", "materials/jk3", "textures/jk3", "sound/jk3", "sound"):
         for entry in (SOURCE / folder).glob(f"*{scene}_*"):
@@ -205,6 +211,16 @@ def stage(args):
                 expected = {f"models/jk3/{model}.lwo", f"materials/jk3/{model}.mtr", f"textures/jk3/{model}.jpg"}
                 if missing := expected - keys:
                     raise ValueError(f"Incomplete static droid {model}: {sorted(missing)}")
+        if scene == "campaign":
+            breath = "effects/jk3/mrancor/breath.fx"
+            if sum("mrancor" in key for key in keys) != 5 or breath not in keys:
+                raise RuntimeError("Incomplete mutant Rancor effect bundle")
+            pulse = (SOURCE / breath).read_text()
+            # The converter orders scalar ranges, including descending source pairs.
+            if (pulse.count('spawner "breath_') != 4 or pulse.count("impact { bounce 0.3,0.7 }") != 1
+                    or any(f'"jk3/mrancor/{name}"' not in pulse for name in ("puffdark", "snowpuff2", "fxflare"))
+                    or f'"fx_breath" "{breath}"' not in (SOURCE / declaration).read_text()):
+                raise ValueError("Invalid mutant Rancor breath bindings or impact range")
         if scene == "campaign" and len([key for key in keys if "/sand/" in key]) != 10:
             raise ValueError(f"Incomplete Sand Creature media in {label}")
         banks = [key for key in keys if key.endswith(".sndshd")]

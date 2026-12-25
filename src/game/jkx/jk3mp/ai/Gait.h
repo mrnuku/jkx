@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../ai/BeastTiming.h"
 #include "../../movement/Gait.h"
 #include "../../movement/Movement.h"
 #include "../../sp/MovementSpeed.h"
@@ -34,13 +35,7 @@ enum class wampaGait_t {
 };
 
 constexpr wampaGait_t WampaGaitJK3MP( bool visible, float distance, int runSpeed ) {
-	if ( visible && distance > 384 && runSpeed == 180 ) {
-		return wampaGait_t::Far;
-	}
-	if ( distance > 256 && runSpeed == 300 ) {
-		return wampaGait_t::Close;
-	}
-	return distance < 128 ? wampaGait_t::Walk : wampaGait_t::Keep;
+	return static_cast<wampaGait_t>( WampaPaceJK3( true, visible, distance, runSpeed ) );
 }
 
 constexpr const char *ForwardClipJK3MP( bool rancor, bool wampa, bool running, int runSpeed ) {

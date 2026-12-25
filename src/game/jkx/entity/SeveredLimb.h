@@ -31,6 +31,7 @@ public:
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
 	static void CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &impact, int damage,
 										 const idVec3 *saberMotion, bool lockFinisher = false );
+	static void DismemberMP( idActor &actor, jkx::hitLoc_t region, const idVec3 *saberMotion = NULL );
 	static jkxSeveredLimb *LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point,
 										const idVec3 &velocity, int seed );
 

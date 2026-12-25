@@ -7598,3 +7598,7 @@ The four-client CTF check exposed a second instance of the font atlas defect fix
 ## X8 wake and pursue creatures
 
 Academy SP Sand Creature pulses use the movement particle converter with the source-oriented image alpha. Existing non-movement particles, tails, intervals and camera-facing effects keep their original path. Check wclouda and the sand mark against the authored motion and breach effect in the [creature batch](jkx-npc-source-inventory.md#x8-wake-and-pursue-creatures).
+
+## X8 capture and release victims
+
+Raven d71d53e8 FxSystem::GetBoltMatrix exchanges the first two axes. The native converter preserves negative Z on the mouth and imports four mrancor/breath groups for a 280 ms pulse. FxScheduler chooses spark elasticity once per particle. BSE accepts descending bounce ranges and leaves scalar random sequences unchanged. The Wampa uses the Rancor swipe sample. Humanoid models bind captive legs and hang poses. Check the pulse against direct damage, spark collision and channel interruption. Player severing uses the existing limb owner. NPC cut replication and death and jump cue equivalence remain unresolved.

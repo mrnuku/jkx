@@ -743,7 +743,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-265 responsibilities have 575 partial, missing or open variant outcomes in 37 batches. Another 29 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+258 responsibilities have 561 partial, missing or open variant outcomes in 37 batches. Another 29 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -755,7 +755,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X5 Speech and communication | 3 | 19 | 13 | 0 | 15 | 15 | 0 |
 | X6 Campaign interface | 4 | 26 | 24 | 25 | 24 | 26 | 0 |
 | X7 Multiplayer interface | 4 | 21 | 3 | 15 | 3 | 18 | 4 |
-| X8 NPC intelligence | 7 | 37 | 9 | 0 | 22 | 29 | 6 |
+| X8 NPC intelligence | 7 | 30 | 9 | 0 | 15 | 22 | 6 |
 | X9 Academy combat AI | 3 | 39 | 7 | 1 | 21 | 34 | 0 |
 | X10 Mounted gameplay | 4 | 44 | 5 | 2 | 28 | 37 | 8 |
 | X11 Environmental presentation | 3 | 33 | 19 | 11 | 30 | 23 | 7 |
@@ -788,7 +788,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X8.4 | Choose cover and engage | 1 | **npc** hunt-and-kill |
 | X8.5 | Aim, equip and fire | 4 | **npc** attack-delay, duel-fire · **mission** equip-weapon |
 | X8.6 | Patrol and disable ground droids | 14 | **npc** droid-profile, mouse, mark1-fire, mark2-fire, mark1-corpse-fire, specialist-mark1, mark1-patrol, specialist-mark2, mark2-patrol, mark2-components |
-| X8.7 | Capture and release victims | 21 | **npc** specialist-wampa, server-wampa-combat, wampa-pursuit, specialist-rancor, rancor-pursuit, wampa-contact, rancor-contact, rancor-breakable, specialist-mutant, wampa-pain, rancor-pain · **player** monster-capture |
+| X8.7 | Capture and release victims | 7 | **npc** wampa-contact, rancor-contact, specialist-mutant, rancor-breakable, rancor-pursuit |
 | X9.1 | Track and approach opponents | 18 | **jedi** spawn, ambush-watch, ambush-drop, follow, hunt, distance, patrol, facing, strafe, erosion, idle, enemy-motion, cone |
 | X9.2 | React and counter | 21 | **jedi** combat-order, attack, power-choice, block-choice, evade, busy, flip-clearance, dodge, support-jump, resistance-cue · **player** force-jump, speed-modifiers |
 | X9.3 | Resolve boss phases | 24 | **jedi** cloak, shadow-assets, sith-recharge, scepter-beam-start, scepter-slam, scepter-contact, special-phase, destroyer · **presentation** kothos-beam · **npc** galak, galak-movement, galak-laser, galak-dying, galak-gloat |

@@ -1601,7 +1601,10 @@ def main():
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
-                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "capture-bindings", "sabers", "refresh-script", "hit-feedback", "body-effects") or label in (
+                         render_api="vulkan" if args.step in (
+                             "duelists", "duelist-profiles", "capture-bindings", "player-bindings",
+                             "character-refresh", "sabers", "refresh-script", "hit-feedback", "body-effects",
+                         ) or label in (
                                                           "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
                                                           "outcast-thermal", "academy-disintegration", "academy-concussion-beam",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",

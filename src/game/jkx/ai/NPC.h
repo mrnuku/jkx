@@ -136,7 +136,7 @@ public:
 	bool CaptureVictimJK3( idActor &victim, const char *joint );
 	idActor *HeldVictimJK3( ) const;
 	bool CanReleaseVictimJK3( ) const;
-	void ReleaseVictimJK3( );
+	void ReleaseVictimJK3( bool dropping = true );
 	void UpdateVictimJK3( );
 
 	bool ContactFall( ) {

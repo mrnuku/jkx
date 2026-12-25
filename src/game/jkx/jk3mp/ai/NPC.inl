@@ -398,9 +398,11 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		}
 		// Neither monster falls through to NPC_Pain, even on a missed flinch.
 		const bool hand = held && !spawnArgs.FindKey( "clearGrabbed" );
+		const bool roaring = rancor ? !idStr::Icmp( pose, "BOTH_STAND1TO2" )
+									: !idStr::Icmp( pose, "BOTH_GESTURE1" ) || !idStr::Icmp( pose, "BOTH_GESTURE2" );
 		if ( ( !infighting && !( hand && !jk2::RandomInteger( gameLocal.random, 5 ) ) &&
 			   jk2::RandomInteger( gameLocal.random, rancor ? 201 : 101 ) >= damage ) ||
-			 now <= spawnArgs.GetInt( "takingPain" ) || now <= spawnArgs.GetInt( "rageTime" ) ) {
+			 !jkx::TimerDone( spawnArgs, "takingPain", now ) || roaring ) {
 			return false;
 		}
 		if ( BeastRoarJK3MP( rancor ) ) {
@@ -412,6 +414,13 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 					 : !idStr::Icmp( pose, "BOTH_ATTACK1" ) || !idStr::Icmp( pose, "BOTH_ATTACK3" ) );
 		if ( !jkx::BeastFlinchJK3MP( infighting, health, attacking ) ) {
 			return false;
+		}
+		// A flinch faces the last route even when the attack had turned toward prey.
+		move.current_yaw = idMath::AngleNormalize180( spawnArgs.GetFloat( "lastPathYaw" ) );
+		viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+		spawnArgs.SetBool( "beastWaiting", true );
+		if ( move.moveCommand == MOVE_TO_ENEMY ) {
+			StopMove( MOVE_STATUS_DONE );
 		}
 		spawnArgs.Delete( "attacking" );
 		const char *name =

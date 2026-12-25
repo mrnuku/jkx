@@ -10,6 +10,8 @@
 #include "../../weapon/SaberBlade.h"
 #include "../../gamesys/Timer.h"
 #include "../../OutcastRandom.h"
+#include "../../entity/Glass.h"
+#include "../../entity/Maglock.h"
 #include "../../sp/entity/BreakableBrush.h"
 #include "../../sp/entity/BreakableModel.h"
 
@@ -29,9 +31,10 @@ int Skill( ) {
 	return idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 }
 
-bool Breakable( idEntity *ent ) {
-	return ent && ent->fl.takedamage &&
-		   ( ent->IsType( jkxBreakableBrush::Type ) || ent->IsType( jkxBreakableModel::Type ) );
+bool Breakable( idEntity *ent, const idEntity &breaker ) {
+	return ent && ent->fl.takedamage && jkx::BreakableAttacker( *ent, &breaker ) &&
+		   ( ent->IsType( jkxBreakableBrush::Type ) || ent->IsType( jkxBreakableModel::Type ) ||
+			 ent->IsType( jkxGlass::Type ) || ent->IsType( jkxMaglock::Type ) );
 }
 }
 
@@ -63,11 +66,18 @@ bool jkxBeast::Playing( const char *name ) const {
 	return !idStr::Icmp( spawnArgs.GetString( "beastPose" ), name );
 }
 
+void jkxBeast::DropPose( ) {
+	if ( health > 0 && !Playing( "BOTH_STAND2TO1" ) ) {
+		Play( "BOTH_STAND2TO1" );
+	}
+	spawnArgs.SetInt( "attacking", 0 );
+}
+
 bool jkxBeast::Roar( ) {
 	const int now  = gameLocal.time;
 	const int last = spawnArgs.GetInt( "beastRoar" );
 	// The rancor's wait is a latch. The wampa can roar again after a delay.
-	if ( Wampa( ) ? last >= now : last != 0 ) {
+	if ( !jkx::BeastRoarReadyJK3( !Wampa( ), last, now ) ) {
 		return false;
 	}
 	spawnArgs.SetInt( "beastRoar", Wampa( ) ? now + Roll( 5000, 20000 ) : 1 );
@@ -104,6 +114,9 @@ bool jkxBeast::Hold( idActor &target ) {
 	if ( Wampa( ) ) {
 		Play( "BOTH_HOLD_END" );
 		spawnArgs.Delete( "takingPain" );
+	} else if ( target.health > 0 ) {
+		// The campaign calls pain directly on a live grab without taking health.
+		target.Pain( this, this, 0, vec3_origin, INVALID_JOINT );
 	}
 	return true;
 }
@@ -140,7 +153,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 							  CONTENTS_SOLID | CONTENTS_BODY, this );
 		idEntity *hit	 = gameLocal.GetTraceEntity( trace );
 		int		  damage = smash ? 200 : 100;
-		if ( !Breakable( hit ) ) {
+		if ( !Breakable( hit, *this ) ) {
 			idVec3 up = origin;
 			if ( !smash ) {
 				up.z += ( physicsObj.GetBounds( )[ 1 ].z - 24 ) * 0.75f;
@@ -149,7 +162,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			hit	   = gameLocal.GetTraceEntity( trace );
 			damage = 200;
 		}
-		if ( Breakable( hit ) ) {
+		if ( Breakable( hit, *this ) ) {
 			hit->Damage( this, this, vec3_origin, "damage_beast_melee", damage, INVALID_JOINT );
 		}
 	}
@@ -159,7 +172,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			continue;
 		}
 		if ( !hit->IsType( idActor::Type ) ) {
-			if ( smash && Breakable( hit ) && !Roll( 0, 1 ) ) {
+			if ( smash && Breakable( hit, *this ) && !Roll( 0, 1 ) ) {
 				hit->Damage( this, this, vec3_origin, "damage_beast_melee", 100, INVALID_JOINT );
 			}
 			continue;
@@ -176,7 +189,9 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			if ( backhand ) {
 				Toss( actor, 65, 300, true );
 			} else if ( actor.health > 0 && !Roll( 0, 3 ) ) {
-				StaffKnockdown( actor, viewAxis[ 0 ], true, 35, this );
+				const idAngles hitAngles( jk2::RandomFloat( gameLocal.random, -25, -15 ),
+										  viewAxis[ 0 ].ToYaw( ) + jk2::RandomFloat( gameLocal.random, 25, 50 ), 0 );
+				StaffKnockdown( actor, hitAngles.ToForward( ), true, 35, this );
 			}
 			StartSound( "snd_swipe", SND_CHANNEL_ANY, 0, false, NULL );
 			continue;
@@ -223,14 +238,15 @@ void jkxBeast::HandleVictim( idActor &target ) {
 						( Playing( "BOTH_HOLD_DROP" ) && now <= spawnArgs.GetInt( "beastDropAt" ) ) ) ) {
 			return;
 		}
+		const bool voluntary = Playing( "BOTH_HOLD_DROP" );
 		if ( !FastKill( target ) && CanReleaseVictimJK3( ) ) {
 			ReleaseVictimJK3( );
-			if ( wampa ) {
+			if ( wampa && voluntary ) {
 				spawnArgs.SetInt( "attacking", now + 1000 + Roll( 500, 1000 ) * ( 3 - Skill( ) ) );
 			}
 			return;
 		}
-		if ( now < end ) {
+		if ( wampa || now < end ) {
 			return;
 		}
 	}
@@ -257,8 +273,8 @@ void jkxBeast::HandleVictim( idActor &target ) {
 			spawnArgs.SetInt( "attacking", now + duration + Roll( 3000, 10000 ) );
 		} else if ( Playing( "BOTH_HOLD_ATTACK" ) && end > now &&
 					jkx::TimerDone2( spawnArgs, "grabAttackDamage", now, true ) ) {
-			StartSound( "snd_swipe", SND_CHANNEL_ANY, 0, false, NULL );
-			target.Damage( this, this, vec3_origin, "damage_beast_crush", Roll( 25, 40 ), INVALID_JOINT );
+			StartSound( "snd_swipehit", SND_CHANNEL_ANY, 0, false, NULL );
+			target.Damage( this, this, vec3_origin, "damage_beast_melee", Roll( 25, 40 ), INVALID_JOINT );
 			if ( target.health <= 0 ) {
 				spawnArgs.SetInt( "sniffCorpse", now + Roll( 2000, 5000 ) );
 			}
@@ -269,8 +285,15 @@ void jkxBeast::HandleVictim( idActor &target ) {
 		return;
 	}
 	if ( jkx::TimerDone( spawnArgs, "attacking", now ) && jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) {
-		const bool bite		= !FastKill( target ) && target.health > 0 && Roll( 0, 1 );
-		const int  duration = Play( bite ? "BOTH_ATTACK1" : "BOTH_ATTACK3" );
+		const bool bite = !FastKill( target ) && target.health > 0 && Roll( 0, 1 );
+		if ( !bite && target.health > 0 ) {
+			idAnimator *rig	 = target.GetAnimator( );
+			const int	fall = rig->GetAnim( "BOTH_FALLDEATH1" );
+			if ( fall ) {
+				rig->PlayAnim( ANIMCHANNEL_TORSO, fall, now, 0 );
+			}
+		}
+		const int duration = Play( bite ? "BOTH_ATTACK1" : "BOTH_ATTACK3" );
 		spawnArgs.SetInt( "attack_dmg", now + ( bite ? 450 : 900 ) );
 		spawnArgs.SetInt( "attacking", now + duration + int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) );
 	}
@@ -372,13 +395,16 @@ void jkxBeast::Breath( ) {
 	}
 }
 
-void jkxBeast::Attack( const idVec3 &offset, bool charge, bool brush ) {
+void jkxBeast::Attack( const idVec3 &offset, bool charge, float brushRange ) {
 	const int now = gameLocal.time;
 	if ( !jkx::TimerDone( spawnArgs, "attacking", now ) ||
 		 ( !Wampa( ) && !jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) ) {
 		return;
 	}
-	const float distance = offset.Length( );
+	const bool brush = brushRange >= 0;
+	// Rancor_AttackBBrush uses contact distance for attack selection,
+	// but the actual center height chooses the reach animation.
+	const float distance = brush ? brushRange : offset.Length( );
 	const float scale	 = spawnArgs.GetFloat( "beast_scale", "1" );
 	const int	band	 = jkx::BeastHeightBandJK3( offset.z, scale );
 	const char *pose;
@@ -441,15 +467,12 @@ void jkxBeast::Attack( const idVec3 &offset, bool charge, bool brush ) {
 		spawnArgs.SetInt( "breathAttack", now + length - 500 );
 		StartSound( "snd_breath_start", SND_CHANNEL_WEAPON, 0, false, NULL );
 		StartSound( "snd_breath_loop", SND_CHANNEL_BODY, 0, false, NULL );
-		const jointHandle_t joint = animator.GetJointHandle( spawnArgs.GetString( "head_mouth_joint" ) );
-		if ( joint != INVALID_JOINT && *spawnArgs.GetString( "fx_breath" ) ) {
-			PlayEffect( "fx_breath", joint, true );
-		}
+		spawnArgs.SetInt( "beastBreathFX", now );
 	} else {
 		spawnArgs.SetInt( "attack_dmg", now + delay );
 	}
 	if ( !Wampa( ) && debounce && !brush && enemy.ent && enemy.ent->IsType( idPlayer::Type ) ) {
-		spawnArgs.SetInt( "attackDebounce", now + length + Roll( 2000, 4000 + ( 2 - Skill( ) ) * 2000 ) );
+		spawnArgs.SetInt( "attackDebounce", now + length + Roll( 2000, jkx::RancorDelayMaxJK3SP( Skill( ) ) ) );
 	}
 	spawnArgs.SetInt( "attacking", now + length + int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) );
 }
@@ -459,8 +482,8 @@ bool jkxBeast::AttackBrush( idEntity &obstacle ) {
 	if ( !jkx::TimerDone( spawnArgs, "blockedEntityIgnore", now ) ) {
 		return false;
 	}
-	if ( spawnArgs.GetInt( "beastObstacle" ) != obstacle.entityNumber + 1 ) {
-		spawnArgs.SetInt( "beastObstacle", obstacle.entityNumber + 1 );
+	if ( spawnArgs.GetInt( "beastObstacle" ) != gameLocal.GetSpawnId( &obstacle ) ) {
+		spawnArgs.SetInt( "beastObstacle", gameLocal.GetSpawnId( &obstacle ) );
 		spawnArgs.SetInt( "beastObstructed", now + 5000 );
 	} else if ( now > spawnArgs.GetInt( "beastObstructed" ) ) {
 		spawnArgs.SetInt( "blockedEntityIgnore", now + 25000 );
@@ -475,20 +498,26 @@ bool jkxBeast::AttackBrush( idEntity &obstacle ) {
 	dir.z				  = 0;
 	const float gap		  = dir.Normalize( ) - physicsObj.GetBounds( )[ 1 ].x - ( size.x + size.y ) * 0.25f;
 	TurnToward( center );
+	float range = 0;
 	if ( gap >= 128 * spawnArgs.GetFloat( "beast_scale", "1" ) ) {
 		// Irregular obstacles can extend well beyond their estimated width.
 		trace_t		 check;
 		const idVec3 start = physicsObj.GetOrigin( );
 		gameLocal.TraceBounds( this, check, start, start + dir * 64, physicsObj.GetBounds( ), physicsObj.GetClipMask( ),
 							   this );
+		if ( check.fraction <= 0 ) {
+			spawnArgs.Delete( "beastObstacle" );
+			return false;
+		}
+		range = 64 * check.fraction;
 		if ( check.fraction >= 1 || gameLocal.GetTraceEntity( check ) != &obstacle ) {
 			MoveTo( center, 8 );
 			return true;
 		}
 	}
+	Attack( offset, false, range );
 	spawnArgs.Delete( "attackDebounce" );
 	enemy.lastVisibleTime = now;
-	Attack( offset, false, true );
 	return true;
 }
 
@@ -497,17 +526,17 @@ void jkxBeast::Pursue( const idVec3 &offset, bool visible ) {
 	const idVec3 start = physicsObj.GetOrigin( );
 	const idVec3 goal  = enemy.ent->GetPhysics( )->GetOrigin( );
 	if ( Wampa( ) ) {
-		if ( visible && jkx::TimerDone( spawnArgs, "runfar", now ) && jkx::TimerDone( spawnArgs, "runclose", now ) &&
+		if ( jkx::TimerDone( spawnArgs, "runfar", now ) && jkx::TimerDone( spawnArgs, "runclose", now ) &&
 			 jkx::TimerDone( spawnArgs, "walk", now ) ) {
-			const int	speed	 = spawnArgs.GetInt( "run_speed", "200" );
-			const float distance = offset.Length( );
-			if ( distance > 350 && speed == 200 ) {
+			const int speed = spawnArgs.GetInt( "run_speed", "200" );
+			const int pace	= jkx::WampaPaceJK3( false, visible, offset.Length( ), speed );
+			if ( pace == 1 ) {
 				spawnArgs.SetInt( "run_speed", 300 );
 				spawnArgs.SetInt( "runfar", now + Roll( 4000, 8000 ) );
-			} else if ( distance > 200 && speed == 300 ) {
+			} else if ( pace == 2 ) {
 				spawnArgs.SetInt( "run_speed", 200 );
 				spawnArgs.SetInt( "runclose", now + Roll( 5000, 10000 ) );
-			} else if ( distance < 100 ) {
+			} else if ( pace == 3 ) {
 				spawnArgs.SetInt( "run_speed", 200 );
 				spawnArgs.SetInt( "walk", now + Roll( 6000, 12000 ) );
 			}
@@ -527,7 +556,13 @@ void jkxBeast::Pursue( const idVec3 &offset, bool visible ) {
 							   physicsObj.GetClipMask( ) & ~CONTENTS_MONSTERCLIP, this );
 	}
 	idEntity *hit = check.fraction < 1 ? gameLocal.GetTraceEntity( check ) : NULL;
-	if ( Breakable( hit ) && AttackBrush( *hit ) ) {
+	if ( hit && hit != enemy.ent.GetEntity( ) && hit->IsType( idActor::Type ) && ValidOpponentSP( hit ) &&
+		 !Roll( 0, 9 ) && SetEnemy( hit ) ) {
+		spawnArgs.Delete( "beastSniff" );
+		spawnArgs.SetInt( "lookForNewEnemy", now + Roll( 2000, 5000 ) );
+		return;
+	}
+	if ( Breakable( hit, *this ) && AttackBrush( *hit ) ) {
 		return;
 	}
 	spawnArgs.Delete( "beastObstacle" );
@@ -535,12 +570,18 @@ void jkxBeast::Pursue( const idVec3 &offset, bool visible ) {
 		return;
 	}
 	// A rancor can make progress even without an AAS route for its hull.
-	if ( check.fraction >= 0.25f || hit == enemy.ent.GetEntity( ) || Breakable( hit ) ) {
+	if ( check.fraction >= 0.25f || hit == enemy.ent.GetEntity( ) || Breakable( hit, *this ) ) {
 		MoveTo( goal, 8 );
-	} else if ( SharesPVS( *enemy.ent.GetEntity( ) ) && jkx::TimerDone( spawnArgs, "frustrationAttack", now ) ) {
-		const bool close =
-			offset.LengthFast( ) < physicsObj.GetBounds( )[ 1 ].x + 128 * spawnArgs.GetFloat( "beast_scale", "1" );
-		Attack( offset, ( !close || !Roll( 0, 5 ) ) && Roll( 0, 1 ) );
+	} else if ( SharesPVS( *enemy.ent.GetEntity( ) ) ) {
+		const bool close = offset.ToVec2( ).Length( ) <
+						   physicsObj.GetBounds( )[ 1 ].x + 128 * spawnArgs.GetFloat( "beast_scale", "1" );
+		if ( !close ) {
+			MoveTo( goal, 8 );
+		}
+		if ( !jkx::TimerDone( spawnArgs, "frustrationAttack", now ) ) {
+			return;
+		}
+		Attack( offset, enemy.ent->health > 0 && ( !close || !Roll( 0, 5 ) ) && Roll( 0, 1 ) );
 		spawnArgs.SetInt( "frustrationAttack", now + ( close ? Roll( 2000, 5000 ) : Roll( 5000, 15000 ) ) );
 	}
 }
@@ -598,23 +639,27 @@ void jkxBeast::Combat( ) {
 		jkx::AddAlertEvent( *this, jkx::OutcastActorOrigin( *this ), 512, jkx::alertLevel_t::DANGER_GREAT,
 							jkx::alertType_t::SOUND );
 	}
-	const bool infighting =
-		wampa && enemy.ent && !idStr::Icmp( enemy.ent->spawnArgs.GetString( "npc_class" ), "wampa" );
-	if ( wampa && !infighting && !ValidOpponentSP( GetEnemy( ) ) ) {
+	const char *kind	   = wampa ? "wampa" : "rancor";
+	const bool	infighting = enemy.ent && !idStr::Icmp( enemy.ent->spawnArgs.GetString( "npc_class" ), kind );
+	if ( !infighting && !ValidOpponentSP( GetEnemy( ) ) ) {
 		spawnArgs.Delete( "lookForNewEnemy" );
-		if ( !enemy.ent ||
-			 jkx::WampaLostEnemyJK3( now, enemy.ent->spawnArgs.GetInt( "deathTime" ), Roll( 10000, 15000 ) ) ) {
-			ClearEnemy( true );
-			Patrol( );
-			return;
+		if ( !enemy.ent || ( !wampa && ( spawnArgs.GetInt( "spawnflags" ) & 2 ) ) ||
+			 jkx::BeastLostEnemyJK3( now, enemy.ent->spawnArgs.GetInt( "deathTime" ), Roll( 10000, 15000 ) ) ) {
+			// A mutant returns to the player when no other prey remains.
+			idPlayer *player = Mutant( ) ? gameLocal.GetLocalPlayer( ) : NULL;
+			if ( !player || player->health <= 0 || !SetEnemy( player ) ) {
+				ClearEnemy( true );
+				Patrol( );
+				return;
+			}
+			spawnArgs.Delete( "beastSniff" );
 		}
 	}
 	if ( infighting ) {
-		if ( jkx::TimerDone( spawnArgs, "wampaInfight", now ) ) {
+		if ( jkx::TimerDone( spawnArgs, wampa ? "wampaInfight" : "rancorInfight", now ) ) {
 			CheckEnemySP( );
 		}
-	} else if ( jkx::TimerDone( spawnArgs, "lookForNewEnemy", now ) &&
-				( wampa || jkx::TimerDone( spawnArgs, "rancorInfight", now ) ) ) {
+	} else if ( jkx::TimerDone( spawnArgs, "lookForNewEnemy", now ) ) {
 		idEntity  *other   = NearestVisibleEnemy( );
 		const bool changed = other && other != enemy.ent.GetEntity( ) && SetEnemy( other );
 		if ( changed ) {
@@ -634,8 +679,9 @@ void jkxBeast::Combat( ) {
 			return;
 		}
 		Pursue( offset, false );
-		if ( !wampa && !move.fl.moving && now > enemy.lastVisibleTime + 5000 &&
-			 jkx::TimerDone( spawnArgs, "confusionDebounce", now ) && !Roll( 0, 20 ) ) {
+		if ( !wampa && !move.fl.moving && jkx::TimerDone( spawnArgs, "attacking", now ) &&
+			 now > enemy.lastVisibleTime + 5000 && jkx::TimerDone( spawnArgs, "confusionDebounce", now ) &&
+			 !Roll( 0, 20 ) ) {
 			const int duration = Play( Roll( 0, 1 ) ? "BOTH_GUARD_IDLE1" : "BOTH_GUARD_LOOKAROUND1" );
 			spawnArgs.SetInt( "confusionTime", now + duration );
 			spawnArgs.SetInt( "confusionDebounce", now + duration + Roll( 4000, 8000 ) );
@@ -646,7 +692,8 @@ void jkxBeast::Combat( ) {
 	const float distance = offset.Length( );
 	const bool	advance	 = distance > physicsObj.GetBounds( )[ 1 ].x + ( wampa ? 48 : 128 * scale );
 	const float cone	 = wampa ? 20 : 30;
-	const bool charge = advance && jkx::BeastChargeRangeJK3( wampa, distance, scale ) &&
+	const bool charge = advance && enemy.ent->health > 0 && ( !Mutant( ) || enemy.ent->IsType( idActor::Type ) ) &&
+						jkx::BeastChargeRangeJK3( wampa, distance, scale ) &&
 						idMath::Fabs( idMath::AngleNormalize180( offset.ToYaw( ) - viewAxis[ 0 ].ToYaw( ) ) ) <= cone &&
 						idMath::Fabs( idMath::AngleNormalize180( offset.ToPitch( ) ) ) <= cone &&
 						!Roll( 0, wampa		  ? 6
@@ -707,9 +754,6 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 		}
 		return SRESULT_WAIT;
 	}
-	if ( !Wampa( ) && enemy.ent && enemy.ent->health <= 0 ) {
-		ClearEnemy( true );
-	}
 	if ( enemy.ent ) {
 		Combat( );
 	} else {
@@ -717,7 +761,25 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 	}
 	if ( now >= spawnArgs.GetInt( "beastPoseEnd" ) ) {
 		spawnArgs.Delete( "beastPose" );
-		const int anim = animator.GetAnim( !move.fl.moving ? "idle" : move.fl.idealRunning ? "run" : "walk" );
+		// PM_Footsteps selects gait from runSpeed. The Rancor only walks.
+		const bool	running = Wampa( ) && move.fl.idealRunning;
+		const bool	fast	= spawnArgs.GetInt( "run_speed" ) == 300;
+		const char *gait	= running					 ? ( fast ? "BOTH_RUN1" : "BOTH_RUN2" )
+							  : Wampa( ) && health <= 50 ? "BOTH_WALK2"
+														 : "BOTH_WALK1";
+		const int	anim	= animator.GetAnim( move.fl.moving ? gait : "idle" );
+		if ( move.fl.moving && running ) {
+			const int prior = animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( );
+			if ( prior && prior == animator.GetAnim( fast ? "BOTH_RUN2" : "BOTH_RUN1" ) ) {
+				const char *transition = fast ? "BOTH_RUN2TORUN1" : "BOTH_RUN1TORUN2";
+				const int	clip	   = animator.GetAnim( transition );
+				if ( clip ) {
+					animator.PlayAnim( ANIMCHANNEL_ALL, clip, now, 0 );
+					spawnArgs.SetInt( "beastPoseEnd", now + animator.AnimLength( clip ) );
+					return SRESULT_WAIT;
+				}
+			}
+		}
 		if ( anim && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != anim ) {
 			animator.CycleAnim( ANIMCHANNEL_ALL, anim, now, 80 );
 		}
@@ -728,9 +790,20 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 void jkxBeast::Think( ) {
 	if ( spawnArgs.FindKey( "breathAttack" ) && ( health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
 												  jkx::TimerDone( spawnArgs, "breathAttack", gameLocal.time ) ) ) {
-		StopEffect( "fx_breath" );
+		spawnArgs.Delete( "beastBreathFX" );
 		StopSound( SND_CHANNEL_BODY, false );
 		spawnArgs.Delete( "breathAttack" );
+	}
+	// mrancor/breath repeats from the posed bolt, not the jaw bone.
+	// Sample at render ticks independently from the 100 ms damage cadence.
+	if ( spawnArgs.FindKey( "breathAttack" ) && gameLocal.time >= spawnArgs.GetInt( "beastBreathFX" ) &&
+		 *spawnArgs.GetString( "fx_breath" ) ) {
+		idVec3 origin;
+		idMat3 axis;
+		if ( jkx::MonsterJointJK3( *this, "*head_mouth", origin, axis ) ) {
+			PlayEffect( "fx_breath", origin, axis, false );
+			spawnArgs.SetInt( "beastBreathFX", gameLocal.time + 280 );
+		}
 	}
 	jkxNPC::Think( );
 }
@@ -741,7 +814,7 @@ bool jkxBeast::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 	}
 	const int  now	 = gameLocal.time;
 	const bool wampa = Wampa( );
-	const bool held	 = HeldVictimJK3( ) != NULL;
+	const bool held	 = HeldVictimJK3( ) != NULL && !spawnArgs.FindKey( "clearGrabbed" );
 	if ( !wampa && ( spawnArgs.GetBool( "ignorepain" ) || !jkx::TimerDone( spawnArgs, "breathAttack", now ) ) ) {
 		return false;
 	}
@@ -753,15 +826,16 @@ bool jkxBeast::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 	}
 	const char *kind = spawnArgs.GetString( "npc_class" );
 	const bool	same = attacker && !idStr::Icmp( kind, attacker->spawnArgs.GetString( "npc_class" ) );
-	if ( !held && attacker && attacker != this && attacker != enemy.ent.GetEntity( ) && attacker->health > 0 &&
-		 attacker->IsType( idActor::Type ) && !attacker->fl.notarget &&
+	if ( !HeldVictimJK3( ) && attacker && attacker != this && attacker != enemy.ent.GetEntity( ) &&
+		 attacker->health > 0 && attacker->IsType( idActor::Type ) && !attacker->fl.notarget &&
 		 ( ( attacker->IsType( idPlayer::Type ) && !Roll( 0, 3 ) ) || !enemy.ent || enemy.ent->health <= 0 ||
 		   !idStr::Icmp( kind, enemy.ent->spawnArgs.GetString( "npc_class" ) ) ||
 		   ( !Roll( 0, 4 ) &&
 			 ( attacker->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) <
 				 ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) ) {
-		SetEnemy( attacker );
-		spawnArgs.Delete( "beastSniff" );
+		if ( SetEnemy( attacker ) ) {
+			spawnArgs.Delete( "beastSniff" );
+		}
 		spawnArgs.SetInt( "lookForNewEnemy", now + Roll( 5000, 15000 ) );
 		if ( same ) {
 			spawnArgs.SetInt( wampa ? "wampaInfight" : "rancorInfight", now + Roll( 2000, 5000 ) );
@@ -778,13 +852,19 @@ bool jkxBeast::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 							  : Playing( "BOTH_MELEE1" ) || Playing( "BOTH_MELEE2" ) || Playing( "BOTH_ATTACK2" ) ||
 									Playing( "BOTH_ATTACK10" ) || Playing( "BOTH_ATTACK11" );
 	// Near death only another beast of the same kind can force a flinch.
-	if ( ( held && attacker != HeldVictimJK3( ) && ( Playing( "BOTH_ATTACK1" ) || Playing( "BOTH_ATTACK3" ) ) ) ||
-		 !jkx::BeastCanFlinchJK3( health, same ) || ( locked && now < spawnArgs.GetInt( "beastPoseEnd" ) ) ) {
+	// Raven left the victim-only bite interruption guard disabled.
+	if ( !jkx::BeastCanFlinchJK3( health, same ) || ( locked && now < spawnArgs.GetInt( "beastPoseEnd" ) ) ) {
 		return false;
 	}
 	spawnArgs.Delete( "attacking" );
 	spawnArgs.Delete( "attack_dmg" );
 	spawnArgs.Delete( "attack_dmg2" );
+	if ( spawnArgs.FindKey( "lastPathYaw" ) ) {
+		move.current_yaw = spawnArgs.GetFloat( "lastPathYaw" );
+		move.ideal_yaw	 = move.current_yaw;
+		move.turnVel	 = 0;
+		viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	}
 	const int duration = Play( ( wampa ? Roll( 0, 1 ) != 0 : held ) ? "BOTH_PAIN2" : "BOTH_PAIN1" );
 	spawnArgs.SetInt( "takingPain", now + duration + Roll( 0, 500 * ( 2 - Skill( ) ) ) );
 	if ( wampa ) {
