@@ -6,7 +6,23 @@ assetSet_t::~assetSet_t( ) {
 }
 
 void assetSet_t::Close( ) {
-	archives.DeleteContents( true );
+	if ( borrowed ) {
+		archives.Clear( );
+		borrowed = false;
+	} else {
+		archives.DeleteContents( true );
+	}
+}
+
+bool assetSet_t::Bind( const assetSet_t &owner, const bspSettings_t &limits ) {
+	if ( Count( ) || owner.borrowed || !owner.Count( ) || owner.MemoryBytes( ) >= limits.memoryLimit ) {
+		return false;
+	}
+	borrowed   = true;
+	archives   = owner.archives;
+	settings   = limits;
+	diagnostic = owner.diagnostic;
+	return true;
 }
 
 uint64_t assetSet_t::MemoryBytes( ) const {
@@ -31,7 +47,7 @@ const archiveDiagnostic_t &assetSet_t::Diagnostic( ) const {
 
 bool assetSet_t::Add( const char *osPath, int fileBytes, const bspSettings_t &limits ) {
 	diagnostic = archiveDiagnostic_t( );
-	if ( archives.Num( ) == 32 ) {
+	if ( borrowed || archives.Num( ) == 32 ) {
 		diagnostic.error = ARCHIVE_WORK_LIMIT;
 		return false;
 	}

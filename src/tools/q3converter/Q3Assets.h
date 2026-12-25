@@ -33,6 +33,11 @@ public:
 	const archiveDiagnostic_t &Diagnostic( ) const;
 
 private:
+	friend class sourceIndex_t;
+	// Command-local views borrow immutable directory tables. The command
+	// index outlives every view. Reads on the handles are synchronous.
+	bool Bind( const assetSet_t &owner, const bspSettings_t &limits );
+	bool					borrowed = false;
 	idList<archiveView_t *> archives;
 	bspSettings_t			settings;
 	archiveDiagnostic_t		diagnostic;

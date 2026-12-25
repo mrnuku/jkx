@@ -30,7 +30,8 @@ static outputNamespace_t outputNamespace;
 struct conversionContext_t {
 	outputNamespace_t &output = outputNamespace;
 	bspSettings_t	   limits;
-	idStrList		   archiveNames;
+	sourceIndex_t	   index;
+	idStrList		   mods;
 	idStr			   sourceRoot;
 
 	conversionContext_t( )										  = default;

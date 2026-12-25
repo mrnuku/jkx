@@ -120,7 +120,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 			( !surfaceRefreshTriangles || surfaceRefreshDepth || surfaceRefreshAreas ) &&
 			( !surfaceRefreshStaticModels || ( surfaceRefreshTriangles && surfaceRefreshAreas ) ) ) );
 	if ( !validArgs ) {
-		common->Printf( "jkxQ3Convert --title jk2|jk3 inventory <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk2|jk3 [--mod <archive.pk3> ...] inventory <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert [--title jk2|jk3] [--namespace jk2|jk3|jkx] model|collision|scene <OS BSP path> "
 						"<model index> "
 						"<output stem>\n" );

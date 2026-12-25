@@ -3,6 +3,7 @@
 
 #if defined( USE_SDL3 ) && !defined( ID_DEDICATED )
 #include "../../framework/Unzip.h"
+#include "../q3converter/Q3SourceIndex.h"
 #include "../../sys/FolderPolicy.h"
 #include <SDL3/SDL.h>
 
@@ -51,12 +52,13 @@ bool FindBase( idStr &folder, bool academy ) {
 	}
 	folder.BackSlashesToSlashes( );
 	const char *map		   = academy ? "maps/yavin1.bsp" : "maps/kejim_post.bsp";
-	const char *patch	   = academy ? "assets3.pk3" : "assets5.pk3";
 	const char *suffixes[] = { "", "base", "GameData/base", "gamedata/base" };
 	for ( const char *suffix : suffixes ) {
 		const idStr base = Join( folder, suffix );
-		if ( Archive( Join( base, "assets0.pk3" ), map ) && Archive( Join( base, "assets1.pk3" ) ) &&
-			 Archive( Join( base, "assets2.pk3" ) ) && Archive( Join( base, patch ) ) ) {
+		idStrList	names;
+		if ( q3converter::RetailArchives( base, academy, names, true ) && Archive( Join( base, names[ 0 ] ), map ) &&
+			 Archive( Join( base, names[ 1 ] ) ) && Archive( Join( base, names[ 2 ] ) ) &&
+			 Archive( Join( base, names[ 3 ] ) ) ) {
 			folder = base;
 			return true;
 		}

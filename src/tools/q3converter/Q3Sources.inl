@@ -1,36 +1,19 @@
-static int CompareArchiveNames( const idStr *a, const idStr *b ) {
-	const int order = idStr::Icmp( a->c_str( ), b->c_str( ) );
-	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
-}
+#include "Q3SourceIndex.inl"
 
 static bool OpenSources( const char *base, assetSet_t &assets,
 						 const bspSettings_t &limits = ConversionContext( ).limits ) {
 	conversionContext_t &context = ConversionContext( );
-	idStrList			&files	 = context.archiveNames;
-	if ( files.Num( ) == 0 || context.sourceRoot.Cmp( base ) != 0 ) {
-		files.Clear( );
-		if ( Sys_ListFiles( base, ".pk3", files ) <= 0 || files.Num( ) > 32 ) {
-			files.Clear( );
-			common->Warning( "jkxQ3Convert: expected 1-32 source PK3 archives in %s", base );
+	if ( !context.index.Assets( ).Count( ) ) {
+		if ( !context.index.Open( base, context.output.academy, context.mods, limits ) ) {
 			return false;
 		}
-		files.Sort( CompareArchiveNames );
 		context.sourceRoot = base;
 	}
-	for ( int i = 0; i < files.Num( ); ++i ) {
-		if ( i != 0 && idStr::Icmp( files[ i ], files[ i - 1 ] ) == 0 ) {
-			common->Warning( "jkxQ3Convert: case-colliding source archive names" );
-			return false;
-		}
-		const idStr path = idStr( base ) + "/" + files[ i ];
-		idFileLocal file( fileSystem->OpenExplicitFileRead( path ) );
-		if ( static_cast<idFile *>( file ) == NULL || !assets.Add( path, file->Length( ), limits ) ) {
-			common->Warning( "jkxQ3Convert: source archive failed: %s (error %d)", path.c_str( ),
-							 int( assets.Diagnostic( ).error ) );
-			return false;
-		}
+	if ( context.sourceRoot.Cmp( base ) != 0 ) {
+		common->Warning( "jkxQ3Convert: source root changed inside one command" );
+		return false;
 	}
-	return true;
+	return context.index.View( assets, limits );
 }
 
 #include "Q3Inventory.inl"
