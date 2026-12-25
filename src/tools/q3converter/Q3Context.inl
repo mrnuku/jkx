@@ -27,11 +27,14 @@ struct outputNamespace_t {
 // saves the caller's binding and installs its own defaults before dispatch.
 static outputNamespace_t outputNamespace;
 
+struct sceneAudio_t;
+
 struct conversionContext_t {
 	outputNamespace_t &output = outputNamespace;
 	bspSettings_t	   limits;
 	sourceIndex_t	   index;
 	conversionContext_t *recipe		   = NULL;
+	sceneAudio_t		*audio		   = NULL;
 	bool				 recipeAcademy = false;
 	idStrList		   mods;
 	idStr			   sourceRoot;
@@ -45,6 +48,8 @@ struct conversionContext_t {
 // Console commands run synchronously on the main thread. Each invocation
 // owns its context, including when another command is already active.
 static conversionContext_t *activeConversion = NULL;
+
+static bool ReuseSceneAudio( const idList<byte> &input, idFile &file, uint64_t limit, bool mp3, bool &found );
 
 static conversionContext_t &ConversionContext( ) {
 	assert( activeConversion != NULL );

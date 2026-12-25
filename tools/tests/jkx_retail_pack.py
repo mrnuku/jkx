@@ -164,6 +164,13 @@ def launch(q4, profile, cache, logs, label, command):
         seconds=round(elapsed, 3), command=command, module=sha256_file(selected_game_module(text, RUNTIME)))
 
 
+def check_audio_reuse(log, title):
+    match = re.search(rf"jkxQ3Convert: {title} reused (\d+) decoded samples, (\d+) independent conversions", log)
+    if not match or not int(match[1]) or "could not reuse verified audio" in log:
+        raise ValueError(f"{title} did not consume verified media during campaign export")
+    return {"reused": int(match[1]), "independent": int(match[2])}
+
+
 def worker(q4, base, profile, logs, label, title, titles, install=False):
     mode = "remove" if base is None else "pack-install" if install else "pack"
     command = ["+set", "jkx_worker", "1", "+jkxQ3Convert", "--title", title, mode]
@@ -175,6 +182,8 @@ def worker(q4, base, profile, logs, label, title, titles, install=False):
     if any((profile / "jkx").rglob("*.pending")):
         raise RuntimeError(f"{label} left pending files")
     if install:
+        if base is not None:
+            result["audio"] = check_audio_reuse(log, title)
         loose = [key for key, _ in scene_files(profile / "jkx")]
         if loose:
             raise RuntimeError(f"{label} left loose files: {loose[:5]}")
@@ -465,6 +474,9 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
             if ("JKX missing or invalid setup profile" in log or "JKX setup failed" in log
                     or receipt.read_text(encoding="ascii").strip() != titles[-1]):
                 raise RuntimeError(f"Invalid unattended setup or missing installer receipt in {logs}")
+            if label == "parent" and not reuse:
+                # The setup child rewrites its log once per selected title.
+                result["audio"] = check_audio_reuse(child_log.read_text(encoding="utf-8", errors="replace"), titles[-1])
             result.update(inspect_products(root, titles, install=True, mounted=True))
             if label == "parent" and any(references):
                 result["comparison"] = compare_exports(root, result["packs"], *references)
@@ -521,6 +533,8 @@ def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False
                 (f"remove_{first}", first, None, (second,)),
             ]
             if install:
+                # Exercise the verified existing volumes, not just newly staged .pending files.
+                steps.insert(1, (f"repeat_{first}", first, bases[first], (first,)))
                 steps.append((f"remove_last_{second}", second, None, ()))
             for label, title, base, titles in steps:
                 result = worker(q4, base, profile, logs, label, title, titles, install)

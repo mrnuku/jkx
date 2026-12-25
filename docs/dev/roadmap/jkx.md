@@ -905,8 +905,9 @@ needs to prove engine resolution, compilation and lighting at first use.
 #### Q6 asset ownership
 
 `BuildMedia` selects copies, PCM and decoded MP3s from winning archive
-members independently of the map list. `PublishCampaign` still runs
-scene exports before comparing their outputs with those media packs.
+members independently of the map list. During installation,
+`PublishCampaign` stages media first. It still runs scene exports to
+build declarations and checks overlapping outputs against the media.
 Removing identical bytes at publication does not prove independent
 discovery. Trace remaining reusable material, model, sound and effect
 outputs to the PK3 job that owns them. Compare title inventories with
@@ -943,10 +944,31 @@ third spin sample, which has no animation cue. See the [direct playback
 review](../jkx-saber-source-inventory.md#q6-direct-flight-and-impact-playback).
 This comparison covers package contents, not gameplay feedback.
 
-The writer still verifies identical outputs after conversion. Eliminate
-duplicate decoding by resolving a job against its verified media owner
-before requesting the campaign export. Keep the standalone loose path
-and the campaign-only diagnostic usable without installed media.
+Setup stages the PK3 media plan before campaign jobs. Nested commands
+inherit the installer’s volume paths and resolve MP3 and PCM8 work by
+source digest and decoder. They read the verified pending or installed
+volume, respect the caller's size budget and retain the final byte check
+before dropping an overlapping campaign output. A failed read of a
+matched member stops publication. Standalone loose and campaign-only
+exports still decode directly.
+
+The initial test exposed a nested command looking for the transaction
+in its private output directory. Resolving the volumes in the parent
+fixed this. The combined run in
+`.tmp/jkx/retail-pack/20261225T193156.827042Z/` reused 992 Outcast
+and 1,876 Academy decoded samples with zero independent decode requests.
+All 15 archives and installation records retained their previous SHA-256
+identities. Offline restart preserved the timestamps. Setup took 305.1 s
+versus 328.0 s in the preceding run. These are individual observations.
+The installed-volume repeat in
+`.tmp/jkx/retail-pack/reuse-1798227723130355400/` ran each title's
+`pack-install` against a copy of that combined generation. The same
+992 and 1,876 requests read existing volumes. Both exports preserved
+all SHA-256 identities. The direct-worker order fixture now exercises
+repeat installation separately from offline startup.
+
+Remove the remaining flat sound exports in the Outcast campaign and
+packaging helpers by changing the owning consumers to retail paths.
 Static item meshes and their material dependencies still require a
 map-independent discovery and binding check.
 
