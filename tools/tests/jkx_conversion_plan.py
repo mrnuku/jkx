@@ -98,14 +98,19 @@ def run(args):
         missing = profile / "missing"
         missing.mkdir()
         with ZipFile(missing / "assets0.pk3", "w") as archive:
+            archive.writestr("gamex86.dll", b"fixture")
+        broken = profile / "broken"
+        broken.mkdir()
+        with ZipFile(broken / "assets0.pk3", "w") as archive:
             archive.writestr("textures/test.tga", b"fixture")
+            archive.writestr("video/test.roq", b"fixture")
         lines = ['jkxQ3Convert "test-plan"']
         for title, base in (("jk2", args.outcast), ("jk3", args.academy)):
             lines.append(f'jkxQ3Convert "--title" "{title}" inventory "{base.resolve().as_posix()}"')
         for title, base, request in (
             ("jk3", args.academy, "jk3/ffa2 ffa"), ("jk2", args.outcast, "jk2/pit duel"),
             ("jk2", args.outcast, "jk3/yavin1 sp"), ("jk2", missing, "jk2/pit sp"),
-            ("jk2", args.outcast, ""), ("jk3", args.academy, ""),
+            ("jk3", broken, "jk3/yavin1 sp"), ("jk2", args.outcast, ""), ("jk3", args.academy, ""),
         ):
             lines.append(f'jkxQ3Convert "--title" "{title}" plan "{base.resolve().as_posix()}" {request}')
         config.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -121,6 +126,9 @@ def run(args):
             raise RuntimeError("Check negative cases and native graph fixtures")
         if "missing or invalid BSP maps/pit.bsp" not in log or list(output.glob("*.pending")):
             raise RuntimeError("Missing BSP recovery failed")
+        for invalid in ("invalid tga payload textures/test.tga", "invalid roq payload video/test.roq"):
+            if invalid not in log:
+                raise RuntimeError(f"Missed negative payload check {invalid}")
         first, second = [check(output / f"{title}_plan.tsv", title) for title in ("jk2", "jk3")]
         common = first.keys() & second.keys()
         if not common or first != second:
