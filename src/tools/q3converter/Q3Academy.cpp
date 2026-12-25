@@ -2715,7 +2715,7 @@ bool CeremonyCast( assetSet_t &assets, bool plan ) {
 }
 
 // Academy's Howler uses lower-body sound events even on full-body clips.
-static bool HowlerSounds( assetSet_t &assets, bool plan, idStr &output ) {
+static bool HowlerSounds( assetSet_t &assets ) {
 	struct group_t {
 		const char *name;
 		int			first;
@@ -2735,20 +2735,16 @@ static bool HowlerSounds( assetSet_t &assets, bool plan, idStr &output ) {
 		for ( int i = group.first; i <= group.last; i += group.first == 25 ? 25 : 1 ) {
 			const idStr		 suffix = i ? va( "%d", i ) : "";
 			const idStr		 source = idStr( "sound/chars/howler/" ) + group.name + suffix + ".mp3";
-			const idStr		 name	= "y1b_howler_" + key + suffix;
-			assetReference_t ref;
-			if ( !assets.Find( source, ref ) ) {
+			idStr			 sample;
+			if ( !BindCampaignSound( assets, source, sample ) ) {
 				common->Warning( "Missing Howler sound %s", source.c_str( ) );
 				return false;
 			}
-			if ( plan ) {
-				output += "sound " + source + " " + name + "\n";
-			}
-			shaders += "sound/jk3/" + name + ".wav\n";
+			shaders += sample + "\n";
 		}
 		shaders += "}\n";
 	}
-	return plan || WriteText( "sound/jk3_howler.sndshd", shaders );
+	return WriteText( "sound/jk3_howler.sndshd", shaders );
 }
 
 static int HowlerSoundOffset( const idStr &pose, int frame ) {
@@ -2905,9 +2901,6 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 			   "y1b_trooper_run BOTH_RUN1 200\n";
 		out += "skeletal-skin models/players/howler/model.glm models/players/howler/howler.gla "
 			   "models/players/howler/model_default.skin y1b_howler\n";
-		if ( !HowlerSounds( assets, true, out ) ) {
-			return false;
-		}
 		const char *poses[] = { "BOTH_STAND1",	"BOTH_WALK1",	"BOTH_RUN1",	 "BOTH_PAIN1", "BOTH_DEATH1",
 								"BOTH_ATTACK1", "BOTH_ATTACK2", "BOTH_GESTURE1", "BOTH_JUMP1", "BOTH_WALKBACK1",
 								"BOTH_LAND1",	"BOTH_ATTACK3", "BOTH_STAND6" };
@@ -2973,7 +2966,7 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 	out += "model y1b_howler_model\n{\nmesh models/jk3/y1b_howler.md5mesh\noffset ( 0 0 24 )\n"
 		   "anim idle models/jk3/y1b_howler_both_stand1.md5anim\n"
 		   "anim ik_pose models/jk3/y1b_howler_both_stand1.md5anim\n";
-	if ( !HowlerSounds( assets, false, out ) || !HowlerAnimations( assets, out ) ) {
+	if ( !HowlerSounds( assets ) || !HowlerAnimations( assets, out ) ) {
 		return false;
 	}
 	out += "}\n"

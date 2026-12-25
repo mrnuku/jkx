@@ -1088,6 +1088,12 @@ The staged Release rerun `20261225T210715.139101Z` exported Pit
 matched. These checks cover sample identity and packaging only.
 Audible playback remains a gameplay qualification check.
 
+Q6 Academy mission selection, Howlers, duelists and droids now bind
+retail audio directly. Direct scepter consumers use the weapon path.
+Native campaign commands publish the dependencies of their own
+declarations. No secondary sound jobs are needed for these banks.
+The original cue ordering, shader names and loop decisions remain.
+
 Continue with title-wide weapon and actor banks and the shared bounce
 samples. Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.

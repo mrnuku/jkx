@@ -164,7 +164,8 @@ def installed_wave(key, receipts):
     if target.resolve() != target or not target.is_file():
         raise FileExistsError(target)
     if not receipts:
-        for pattern in ("*-voice.json", "*-published.json", "yavin-duelists.json", "*-cast.json", "jk3-movement.json"):
+        for pattern in ("*-voice.json", "*-published.json", "yavin-duelists.json", "*-cast.json",
+                        "jk3-movement.json", "jk3-selection.json"):
             for path in (ROOT / ".tmp/jkx").glob(pattern):
                 records = json.loads(path.read_text(encoding="utf-8"))
                 for name, digest in records.items():
@@ -174,6 +175,19 @@ def installed_wave(key, receipts):
     if sha256(target.read_bytes()).hexdigest() != receipts.get(key):
         raise FileExistsError(f"Unmanaged or edited sound {target}")
     return True
+
+
+def campaign_outputs(game, keys, previous):
+    """Leave a verified loose retail wave with its first publisher."""
+    receipts = {}
+    for key in keys:
+        if (key not in previous and key.startswith("sound/jk3/") and key.endswith(".wav")
+                and installed_wave(key, receipts)):
+            source = game / key
+            if source.resolve() != source or sha256(source.read_bytes()).hexdigest() != receipts[key]:
+                raise ValueError(f"Conflicting native sound {key}")
+            continue
+        yield key
 
 
 def sound_samples(path, title="jk3"):
@@ -1119,7 +1133,7 @@ def publish_duelists(base, run, *, gaits_only=False):
             require_file(installed / index)
     if failures:
         raise RuntimeError(failures)
-    keys.extend(campaign_assets(base, run, "duelists"))
+    keys.extend(campaign_outputs(game, campaign_assets(base, run, "duelists"), previous))
     if len(set(key.casefold() for key in keys)) != len(keys):
         raise ValueError("Duplicate duelist output")
     for key in keys:
@@ -1147,13 +1161,7 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False):
     plan, = campaign_assets(base, run, task + "-plan")
     commands = []
     expected = []
-    for job in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip", "sound"}):
-        if job[0] == "sound":
-            key = f"sound/jk3/{job[2]}.wav"
-            expected.append(key)
-            if key not in previous and not (game / key).exists():
-                commands.append(CONVERT + ["sound", str(base), *job[1:]])
-            continue
+    for job in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip"}):
         clip = job[0] == "skeletal-clip"
         name = job[3 if clip else 4]
         key = f"models/jk3/{name}." + ("md5anim" if clip else "md5mesh")
@@ -1167,8 +1175,8 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False):
         run(f"academy-{task}-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
     for key in expected:
         require_file((installed if key in previous else game) / key)
-    declarations = campaign_assets(base, run, task)
-    keys = declarations + [key for key in expected if key.startswith("sound/") and key not in previous]
+    # Native cast declarations emit their own retail-relative sound dependencies.
+    keys = list(campaign_outputs(game, campaign_assets(base, run, task), previous))
     for folder, pattern in (("models/jk3", f"{prefix}_*"), ("materials/jk3", f"{prefix}_*"),
                             ("textures/jk3", f"{prefix}_*"), ("def", f"jk3_sight_{prefix}_*.def")):
         for path in (game / folder).glob(pattern):
@@ -1613,6 +1621,8 @@ def publish_campaign(base, run, task, filename, *, title="jk3"):
             raise ValueError(f"Unexpected Outcast arsenal outputs: {keys}")
     else:
         keys = campaign_assets(base, run, task, title=title)
+        if title == "jk3":
+            keys = list(campaign_outputs(PROFILE / "jkx", keys, previous))
     for key in keys:
         dest = RUNTIME / "jkx" / key
         if dest.resolve() != dest or (dest.exists() and sha256(dest.read_bytes()).hexdigest() != previous.get(key)):

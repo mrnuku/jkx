@@ -212,24 +212,23 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			}
 		}
 		for ( int j = 0; j < int( sizeof( cues ) / sizeof( cues[ 0 ] ) ); ++j ) {
-			if ( model != cues[ j ].model ) {
+			if ( plan || model != cues[ j ].model ) {
 				continue;
 			}
 			const idStr stem = "duelist_droid_" + model + "_" + cues[ j ].key;
-			if ( !plan ) {
-				out += va( "\"snd_%s\" \"%s\"\n", cues[ j ].key, stem.c_str( ) );
-			}
+			out += va( "\"snd_%s\" \"%s\"\n", cues[ j ].key, stem.c_str( ) );
 			if ( seen.FindKey( stem ) ) {
 				continue;
 			}
 			seen.Set( stem, role );
-			if ( plan ) {
-				// R5's second motor loop ships in R2's sound bank.
-				const idStr bank = model == "r5d2" && cues[ j ].loop ? "r2d2" : model.c_str( );
-				out += "sound sound/chars/" + bank + "/misc/" + cues[ j ].file + " " + stem + "\n";
-			} else {
-				sounds += stem + "\n{\n" + ( cues[ j ].loop ? "looping\n" : "" ) + "sound/jk3/" + stem + ".wav\n}\n";
+			// R5's second motor loop ships in R2's sound bank.
+			const idStr bank   = model == "r5d2" && cues[ j ].loop ? "r2d2" : model.c_str( );
+			const idStr member = "sound/chars/" + bank + "/misc/" + cues[ j ].file;
+			idStr		wave;
+			if ( !BindCampaignSound( assets, member, wave ) ) {
+				return false;
 			}
+			sounds += stem + "\n{\n" + ( cues[ j ].loop ? "looping\n" : "" ) + wave + "\n}\n";
 		}
 		if ( !plan ) {
 			out += "}\n";

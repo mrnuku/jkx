@@ -4920,7 +4920,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 		power	 = FORCE_PULL;
 		rule	 = "take_saber";
 	} else if ( academy && spawnArgs.GetBool( "scepter" ) && OffhandHilt( ) && !JediRandomInt( 21 ) ) {
-		StartSpecialJK3( "BOTH_SCEPTER_START", "sound/jk3/duelist_beam.wav", 200 );
+		StartSpecialJK3( "BOTH_SCEPTER_START", "sound/jk3/weapons/scepter/beam_warmup.wav", 200 );
 		return true;
 	} else {
 		const int scale =

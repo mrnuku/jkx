@@ -398,6 +398,39 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 
 #include "Q3Droids.inl"
 
+static bool DuelistSounds( assetSet_t &assets, idStr &sounds ) {
+	// Scepter attacks also address individual samples directly. Only the
+	// sustained beam uses the looping shader in this bank.
+	static const struct {
+		const char *member;
+		const char *shader;
+		bool		loop;
+	} cues[] = { { "sound/chars/shadowtrooper/cloak.wav", "duelist_cloak", false },
+				 { "sound/chars/shadowtrooper/decloak.wav", "duelist_decloak", false },
+				 { "sound/chars/boba/bf_blast-off.mp3", "duelist_takeoff", false },
+				 { "sound/chars/boba/bf_jetpack_lp.wav", "duelist_jet", true },
+				 { "sound/chars/boba/bf_land.mp3", "duelist_land", false },
+				 { "sound/weapons/change.wav", "duelist_change", false },
+				 { "sound/weapons/boba/bf_flame.mp3", "duelist_flame", false },
+				 { "sound/movers/objects/green_beam_lp2.wav", "duelist_rage", true },
+				 { "sound/weapons/scepter/beam_warmup.mp3", NULL, false },
+				 { "sound/weapons/scepter/loop.wav", "duelist_beam_loop", true },
+				 { "sound/weapons/scepter/slam_warmup.mp3", NULL, false },
+				 { "sound/weapons/scepter/slam.mp3", NULL, false },
+				 { "sound/weapons/scepter/recharge.mp3", NULL, false } };
+
+	for ( int i = 0; i < int( sizeof( cues ) / sizeof( cues[ 0 ] ) ); ++i ) {
+		idStr wave;
+		if ( !BindCampaignSound( assets, cues[ i ].member, wave ) ) {
+			return false;
+		}
+		if ( cues[ i ].shader ) {
+			sounds += va( "%s\n{\n%s%s\n}\n", cues[ i ].shader, cues[ i ].loop ? "looping\n" : "", wave.c_str( ) );
+		}
+	}
+	return true;
+}
+
 static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	const bool				 plan	 = task == "duelists-plan";
 	const bool				 base	 = task == "academy_reborn";
@@ -647,19 +680,6 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 				out += entry->GetValue( );
 			}
 		}
-		out += "sound sound/chars/shadowtrooper/cloak.wav duelist_cloak\n"
-			   "sound sound/chars/shadowtrooper/decloak.wav duelist_decloak\n"
-			   "sound sound/chars/boba/bf_blast-off.mp3 duelist_takeoff\n"
-			   "sound sound/chars/boba/bf_jetpack_lp.wav duelist_jet\n"
-			   "sound sound/chars/boba/bf_land.mp3 duelist_land\n"
-			   "sound sound/weapons/change.wav duelist_change\n"
-			   "sound sound/weapons/boba/bf_flame.mp3 duelist_flame\n"
-			   "sound sound/movers/objects/green_beam_lp2.wav duelist_rage\n"
-			   "sound sound/weapons/scepter/beam_warmup.mp3 duelist_beam\n"
-			   "sound sound/weapons/scepter/loop.wav duelist_loop\n"
-			   "sound sound/weapons/scepter/slam_warmup.mp3 duelist_slam_warmup\n"
-			   "sound sound/weapons/scepter/slam.mp3 duelist_slam\n"
-			   "sound sound/weapons/scepter/recharge.mp3 duelist_recharge\n";
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
@@ -722,17 +742,8 @@ entityDef academy_shadow_pair_2
 			   "\"0\"\n\"noDifficultyScale\" \"1\"\n}\n"
 			   "entityDef damage_cultist_destroyer\n{\n\"damage\" \"1000\"\n\"radius\" "
 			   "\"384\"\n\"noDifficultyScale\" \"1\"\n}\n";
-		return WriteText( "sound/jk3_duelists.sndshd",
-						  deflectSounds + droidSounds +
-							  "duelist_cloak\n{\nsound/jk3/duelist_cloak.wav\n}\n"
-							  "duelist_decloak\n{\nsound/jk3/duelist_decloak.wav\n}\n"
-							  "duelist_takeoff\n{\nsound/jk3/duelist_takeoff.wav\n}\n"
-							  "duelist_jet\n{\nlooping\nsound/jk3/duelist_jet.wav\n}\n"
-							  "duelist_land\n{\nsound/jk3/duelist_land.wav\n}\n"
-							  "duelist_change\n{\nsound/jk3/duelist_change.wav\n}\n"
-							  "duelist_flame\n{\nsound/jk3/duelist_flame.wav\n}\n"
-							  "duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
-							  "duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
+		idStr sounds = deflectSounds + droidSounds;
+		return DuelistSounds( assets, sounds ) && WriteText( "sound/jk3_duelists.sndshd", sounds ) &&
 			   WriteText( "def/jk3_duelists.def", out );
 	}
 	out += "entityDef damage_academy_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n";

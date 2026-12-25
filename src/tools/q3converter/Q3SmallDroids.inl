@@ -53,10 +53,9 @@ static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *s
 	return WriteAsset( image, bytes.Ptr( ), bytes.Num( ) ) && WriteAsset( path, model.GetDataPtr( ), model.Length( ) );
 }
 
-static bool SmallDroidSound( assetSet_t &assets, const char *member, const idStr &name, idStr &sounds ) {
-	idFile_Memory audio;
-	const idStr	  sample = "sound/jk3/" + name + ".wav";
-	if ( !BuildCampaignSound( assets, member, audio ) || !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
+static bool SmallDroidSound( assetSet_t &assets, const char *member, idStr &sounds ) {
+	idStr sample;
+	if ( !BindCampaignSound( assets, member, sample ) ) {
 		common->Warning( "jkxQ3Convert: cannot import droid sound %s", member );
 		return false;
 	}
@@ -107,7 +106,7 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 				   "\"fx_remote_death\" \"effects/jk2/small_explode\"\n\"fx_probe_muzzle\" "
 				   "\"effects/jk2/bryar_flash.fx\"\n}\n";
 			sounds += "duelist_droid_remote_hiss\n{\n";
-			if ( !SmallDroidSound( assets, "sound/chars/remote/misc/hiss.wav", "duelist_droid_remote_hiss", sounds ) ) {
+			if ( !SmallDroidSound( assets, "sound/chars/remote/misc/hiss.wav", sounds ) ) {
 				return false;
 			}
 			sounds += "}\n";
@@ -123,7 +122,7 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 				if ( !idStr::Cmp( cue, "chatter" ) ) {
 					for ( int i = 1; i <= 3; ++i ) {
 						const idStr member = va( "sound/chars/mouse/misc/mousego%d.mp3", i );
-						if ( !SmallDroidSound( assets, member, name + va( "%d", i ), sounds ) ) {
+						if ( !SmallDroidSound( assets, member, sounds ) ) {
 							return false;
 						}
 					}
@@ -137,7 +136,7 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 					} else if ( !idStr::Cmp( cue, "shocked" ) ) {
 						member = "sound/effects/energy_crackle.wav";
 					}
-					if ( !SmallDroidSound( assets, member, name, sounds ) ) {
+					if ( !SmallDroidSound( assets, member, sounds ) ) {
 						return false;
 					}
 				}
