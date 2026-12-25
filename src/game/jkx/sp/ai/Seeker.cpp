@@ -4,7 +4,9 @@
 #include "../../../ai/AI_Manager.h"
 #include "../../../../aas/AASFile.h"
 #include "Seeker.h"
-#include "SeekerPolicy.h"
+#include "../../ai/Seeker.h"
+#include "../../gamesys/Timer.h"
+#include "../../jk3mp/ai/Perception.h"
 #include "../../ai/NPC.h"
 #include "../../weapon/SaberBlade.h"
 #include "../Inventory.h"
@@ -93,20 +95,26 @@ void jkxSeeker::Restore( idRestoreGame *savefile ) {
 	}
 }
 
-bool jkxSeeker::Visible( idActor &actor ) const {
+static idVec3 SeekerOrigin( idEntity &self ) {
+	return self.IsType( idActor::Type ) ? jkx::OutcastActorOrigin( static_cast<idActor &>( self ) )
+										: self.GetPhysics( )->GetOrigin( );
+}
+
+bool jkx::SeekerVisible( idEntity &self, idActor &actor ) {
 	// G_ClearLOS checks chest, then head, and allows three glass panes.
 	const idVec3 spots[] = { jkx::OutcastActorOrigin( actor ), jk2::ActorHeadSpot( actor ) };
 	for ( const idVec3 &spot : spots ) {
-		idVec3			start  = GetPhysics( )->GetOrigin( );
-		const idEntity *ignore = this;
+		idVec3			start  = SeekerOrigin( self );
+		const idEntity *ignore = &self;
 		for ( int pane = 0; pane <= 3; ++pane ) {
 			trace_t trace;
-			gameLocal.TracePoint( this, trace, start, spot, MASK_OPAQUE, ignore );
+			gameLocal.TracePoint( &self, trace, start, spot, MASK_OPAQUE, ignore );
 			if ( trace.fraction == 1 || trace.c.entityNum == actor.entityNumber ) {
 				return true;
 			}
 			ignore = gameLocal.GetTraceEntity( trace );
-			if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
+			if ( !ignore || ( !ignore->spawnArgs.GetBool( "breakable_glass" ) &&
+							  idStr::Icmp( ignore->spawnArgs.GetString( "classname" ), "glass_pane" ) ) ) {
 				break;
 			}
 			start = trace.endpos;
@@ -115,27 +123,44 @@ bool jkxSeeker::Visible( idActor &actor ) const {
 	return false;
 }
 
-idActor *jkxSeeker::FindEnemy( ) {
+bool jkxSeeker::Visible( idActor &actor ) {
+	return jkx::SeekerVisible( *this, actor );
+}
+
+idActor *jkx::AcquireSeekerEnemy( idEntity &self ) {
 	float		 bestDistance = jkx::SEEKER_BEST_DISTANCE;
 	idActor		*best		  = NULL;
-	const idVec3 origin		  = GetPhysics( )->GetOrigin( );
+	const idVec3 origin		  = SeekerOrigin( self );
 	// Raven passes unshifted +/-1024 to EntitiesInBox. Preserve JKX's
 	// drone-centered search on levels far from world zero.
 	const idBounds box = idBounds( origin ).Expand( jkx::SEEKER_RADIUS );
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-		if ( !ent->IsType( jkxNPC::Type ) || ent->health <= 0 || ent->IsHidden( ) ||
-			 ent->GetInstance( ) != GetInstance( ) || !box.IntersectsBounds( ent->GetPhysics( )->GetAbsBounds( ) ) ) {
+		if ( ent == &self || ent->health <= 0 || ent->IsHidden( ) || ent->GetInstance( ) != self.GetInstance( ) ||
+			 !box.IntersectsBounds( ent->GetPhysics( )->GetAbsBounds( ) ) ) {
+			continue;
+		}
+		const bool playing = ent->IsType( idPlayer::Type ) && !static_cast<idPlayer *>( ent )->spectating &&
+							 !static_cast<idPlayer *>( ent )->noclip;
+		if ( !SeekerScansActor( gameLocal.isMultiplayer, ent->IsType( jkxNPC::Type ), playing ) ) {
 			continue;
 		}
 		idActor	   *actor	 = static_cast<idActor *>( ent );
-		const float distance = origin.Dist2XY( actor->GetPhysics( )->GetOrigin( ) );
-		if ( jkx::SeekerCandidateSP( actor->team == AITEAM_MARINE, actor->team == AITEAM_NEUTRAL, distance,
-									 bestDistance ) &&
-			 Visible( *actor ) ) {
+		const float distance = origin.Dist2XY( OutcastActorOrigin( *actor ) );
+		const int	own		 = self.IsType( idActor::Type ) ? static_cast<idActor &>( self ).team : AITEAM_MARINE;
+		const bool	friendly =
+			gameLocal.isMultiplayer ? ArenaNPCSide( self ) == ArenaNPCSide( *actor ) : actor->team == own;
+		const bool neutral =
+			gameLocal.isMultiplayer ? ArenaNPCSide( *actor ) == npcTeamMP_t::Neutral : actor->team == AITEAM_NEUTRAL;
+		if ( SeekerCandidate( friendly, neutral, distance, bestDistance ) && SeekerVisible( self, *actor ) ) {
 			best		 = actor;
 			bestDistance = distance;
 		}
 	}
+	return best;
+}
+
+idActor *jkxSeeker::FindEnemy( ) {
+	idActor *best = jkx::AcquireSeekerEnemy( *this );
 	if ( best ) {
 		phase = gameLocal.random.RandomFloat( ) * 6.3f;
 	}
@@ -143,11 +168,14 @@ idActor *jkxSeeker::FindEnemy( ) {
 }
 
 void jkxSeeker::Strafe( idVec3 &velocity ) {
-	idActor		*target = enemy.GetEntity( );
+	jkx::StrafeSeeker( *this, enemy.GetEntity( ), GetPhysics( )->GetAxis( ), velocity );
+}
+
+void jkx::StrafeSeeker( idEntity &self, idActor *target, const idMat3 &view, idVec3 &velocity ) {
 	const bool	 local	= gameLocal.random.RandomFloat( ) > 0.7f || !target;
-	const idVec3 origin = GetPhysics( )->GetOrigin( );
+	const idVec3 origin = SeekerOrigin( self );
 	const float	 side	= gameLocal.random.RandomInt( 2 ) ? -1.0f : 1.0f;
-	idMat3		 axis	= GetPhysics( )->GetAxis( );
+	idMat3		 axis	= view;
 	idVec3		 goal	= origin;
 	if ( !local ) {
 		idVec3 eyes;
@@ -158,15 +186,15 @@ void jkxSeeker::Strafe( idVec3 &velocity ) {
 	}
 	const idVec3 lateral = axis[ 1 ] * -side;
 	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, origin, goal + lateral * 200, MASK_SOLID, this );
-	if ( !jkx::SeekerStrafeSP( trace.fraction ) ) {
+	gameLocal.TracePoint( &self, trace, origin, goal + lateral * 200, MASK_SOLID, &self );
+	if ( !jkx::SeekerStrafe( trace.fraction ) ) {
 		return;
 	}
 	idVec3 impulse = local ? lateral * 100 : trace.endpos - origin;
-	impulse.z	   = impulse.z * 0.25f + 32;
+	impulse.z	   = impulse.z * ( local ? 1.0f : 0.25f ) + 32;
 	velocity += impulse;
-	StartSound( "snd_hiss", SND_CHANNEL_BODY, 0, false, NULL );
-	spawnArgs.SetInt( "standTime", gameLocal.time + ( local ? 1000 : 2500 ) + gameLocal.random.RandomInt( 500 ) );
+	self.StartSound( "snd_hiss", SND_CHANNEL_BODY, 0, gameLocal.isMultiplayer, NULL );
+	self.spawnArgs.SetInt( "standTime", gameLocal.time + ( local ? 1000 : 2500 ) + gameLocal.random.RandomInt( 500 ) );
 }
 
 bool jkxSeeker::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
@@ -179,12 +207,17 @@ bool jkxSeeker::Pain( idEntity *inflictor, idEntity *attacker, int damage, const
 }
 
 void jkxSeeker::MaintainHeight( idActor *target, idVec3 &velocity ) {
-	if ( target && gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
-		spawnArgs.SetInt( "heightChange", gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+	jkx::MaintainSeekerHeight( *this, target, velocity );
+}
+
+void jkx::MaintainSeekerHeight( idEntity &self, idActor *target, idVec3 &velocity ) {
+	idDict &args = self.spawnArgs;
+	if ( target && TimerDone( args, "heightChange", gameLocal.time ) ) {
+		args.SetInt( "heightChange", gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 		const float z		= jkx::OutcastActorOrigin( *target ).z;
 		const float height	= target->GetPhysics( )->GetAbsBounds( )[ 1 ].z - z;
 		const float desired = z + jk2::RandomFloat( gameLocal.random, height * 0.5f, height + 8.0f );
-		velocity.z			= jkx::SeekerHeightSP( velocity.z, desired - GetPhysics( )->GetOrigin( ).z );
+		velocity.z			= jkx::SeekerHeight( velocity.z, desired - SeekerOrigin( self ).z );
 	} else if ( !target ) {
 		velocity.z *= 0.7f;
 		if ( idMath::Fabs( velocity.z ) < 2 ) {
@@ -199,19 +232,35 @@ void jkxSeeker::MaintainHeight( idActor *target, idVec3 &velocity ) {
 	}
 }
 
-void jkxSeeker::Fire( idActor &target ) {
-	const idVec3 origin = GetPhysics( )->GetOrigin( );
+bool jkx::FireSeeker( idEntity &self, idActor &target, idEntity *credit ) {
+	const idVec3 origin = SeekerOrigin( self );
 	idVec3		 dir	= jk2::ActorHeadSpot( target ) - origin;
-	dir.Normalize( );
+	if ( !dir.Normalize( ) ) {
+		return false;
+	}
+	// Raven offsets the projectile to clear the drone hull. The muzzle
+	// effect still belongs at the drone origin.
 	const idVec3 muzzle = origin + dir * 15;
-	idEntity	*entity = gameLocal.SpawnEntityDef( "academy_seeker_projectile", NULL );
+	idEntity	*entity =
+		gameLocal.SpawnEntityDef( self.spawnArgs.GetString( "def_seeker_bolt", "academy_seeker_projectile" ), NULL );
 	if ( !entity || !entity->IsType( idProjectile::Type ) ) {
-		return;
+		return false;
 	}
 	idProjectile *shot = static_cast<idProjectile *>( entity );
-	shot->SetInstance( GetInstance( ) );
-	shot->Create( this, muzzle, dir );
+	shot->SetInstance( self.GetInstance( ) );
+	shot->Create( credit ? credit : &self, muzzle, dir, credit ? &self : NULL );
 	shot->Launch( muzzle, dir, vec3_origin );
+	if ( *self.spawnArgs.GetString( "fx_muzzle" ) ) {
+		gameLocal.PlayEffect( self.spawnArgs, "fx_muzzle", origin, dir.ToMat3( ), false, vec3_origin,
+							  gameLocal.isMultiplayer );
+	}
+	return true;
+}
+
+void jkxSeeker::Fire( idActor &target ) {
+	if ( !jkx::FireSeeker( *this, target, NULL ) ) {
+		return;
+	}
 	attackDelay = gameLocal.time + 250 + jk2::RandomInteger( gameLocal.random, 2251 );
 	--count;
 	if ( developer.GetBool( ) ) {
@@ -221,7 +270,7 @@ void jkxSeeker::Fire( idActor &target ) {
 }
 
 // Use the actor hull for final clearance. AAS may use a larger bounding box.
-static bool SeekerPathToGoal( idAAS *aas, const idVec3 &origin, idVec3 &goal ) {
+bool jkx::SeekerPathToGoal( idAAS *aas, const idVec3 &origin, idVec3 &goal ) {
 	if ( !aas || !aas->GetSettings( ) ) {
 		return false;
 	}
@@ -245,13 +294,13 @@ static bool SeekerPathToGoal( idAAS *aas, const idVec3 &origin, idVec3 &goal ) {
 	return true;
 }
 
-void jkxSeeker::Navigate( idActor &target, idVec3 &velocity ) {
+void jkxSeeker::Navigate( idActor &target, idVec3 &velocity, bool pursuit ) {
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	idVec3		 goal	= target.GetEyePosition( );
 	trace_t		 ahead;
 	gameLocal.TraceBounds( this, ahead, origin, goal, seekerBounds, MASK_PLAYERSOLID, this );
 	if ( ahead.fraction < 1 && ahead.c.entityNum != target.entityNumber &&
-		 SeekerPathToGoal( gameLocal.GetAAS( spawnArgs.GetString( "use_aas", "aas32" ) ), origin, goal ) &&
+		 jkx::SeekerPathToGoal( gameLocal.GetAAS( spawnArgs.GetString( "use_aas", "aas32" ) ), origin, goal ) &&
 		 g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "SEEKER_ROUTE from=%s goal=%s\n", origin.ToString( 1 ), goal.ToString( 1 ) );
 	}
@@ -259,7 +308,11 @@ void jkxSeeker::Navigate( idActor &target, idVec3 &velocity ) {
 	const float distance  = direction.Normalize( );
 	if ( distance > 0 ) {
 		SetAxis( idAngles( 0, direction.ToYaw( ), 0 ).ToMat3( ) );
-		velocity = direction * Min( distance * 10.0f, 500.0f );
+		if ( jkx::SeekerMoveToGoal( GetGameTitle( ) == jkx::GAME_JK3, pursuit ) ) {
+			velocity = direction * Min( distance * 10.0f, 500.0f );
+		} else {
+			velocity += direction * jkx::SeekerThrust( g_skill.GetInteger( ) );
+		}
 	}
 }
 
@@ -282,6 +335,11 @@ void jkxSeeker::Fly( idVec3 velocity ) {
 	}
 	spawnArgs.SetVector( "seekerVelocity", velocity );
 	Present( );
+}
+
+idVec3 jkx::SeekerOrbitVelocity( const idVec3 &direction, float phase ) {
+	const float angle = MS2SEC( gameLocal.time ) + phase;
+	return ( direction + idVec3( 56 * idMath::Cos( angle ), 56 * idMath::Sin( angle ), 40 ) ) * 0.8f;
 }
 
 void jkxSeeker::Think( ) {
@@ -307,31 +365,31 @@ void jkxSeeker::Think( ) {
 	MaintainHeight( target, velocity );
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	if ( target ) {
-		const bool visible = Visible( *target );
-		const bool chase   = !spawnArgs.GetBool( "no_enemy_chase" );
-		if ( visible || !chase ) {
-			if ( count <= 0 ) {
-				PostEventMS( &EV_Remove, 0 );
-				return;
-			}
-			if ( gameLocal.time >= attackDelay ) {
-				Fire( *target );
-			}
+		const bool				visible = Visible( *target );
+		const bool				chase	= !spawnArgs.GetBool( "no_enemy_chase" );
+		const jkx::seekerShot_t shot =
+			jkx::SeekerRanged( chase, visible, count, !attackDelay || attackDelay < gameLocal.time );
+		if ( shot == jkx::seekerShot_t::EXHAUSTED ) {
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		if ( shot == jkx::seekerShot_t::FIRE ) {
+			Fire( *target );
 		}
 		const idVec3 goal	   = jkx::OutcastActorOrigin( *target );
 		idVec3		 direction = goal - origin;
 		SetAxis( idAngles( 0, direction.ToYaw( ), 0 ).ToMat3( ) );
-		switch ( jkx::SeekerHuntSP( chase, visible, spawnArgs.GetInt( "standTime" ), gameLocal.time,
-									origin.Dist2XY( goal ) ) ) {
+		switch ( jkx::SeekerHunt( chase, visible, spawnArgs.GetInt( "standTime" ), gameLocal.time,
+								  origin.Dist2XY( goal ) ) ) {
 			case jkx::seekerHunt_t::STRAFE:
 				Strafe( velocity );
 				break;
 			case jkx::seekerHunt_t::ADVANCE:
 				direction.Normalize( );
-				velocity += direction * ( 10 + 2 * g_skill.GetInteger( ) );
+				velocity += direction * jkx::SeekerThrust( g_skill.GetInteger( ) );
 				break;
 			case jkx::seekerHunt_t::ROUTE:
-				Navigate( *target, velocity );
+				Navigate( *target, velocity, true );
 				break;
 			case jkx::seekerHunt_t::HOLD:
 				break;
@@ -341,16 +399,14 @@ void jkxSeeker::Think( ) {
 		if ( g_debugWeapon.GetBool( ) ) {
 			gameLocal.Printf( "SEEKER_FOLLOW distance=%.1f\n", ( goal - origin ).Length( ) );
 		}
-		if ( origin.Dist2XY( goal ) < Square( 80.0f ) ) {
-			const float angle = MS2SEC( gameLocal.time ) + phase;
-			goal += idVec3( 56 * idMath::Cos( angle ), 56 * idMath::Sin( angle ), 0 );
-			velocity += ( goal - origin ) * 0.8f;
+		if ( jkx::SeekerOrbit( origin.Dist2XY( goal ) ) ) {
+			velocity += jkx::SeekerOrbitVelocity( jkx::OutcastActorOrigin( *player ) - origin, phase );
 		} else {
-			if ( gameLocal.time >= spawnArgs.GetInt( "seekerhiss" ) ) {
+			if ( jkx::TimerDone( spawnArgs, "seekerhiss", gameLocal.time ) ) {
 				StartSound( "snd_hiss", SND_CHANNEL_BODY, 0, false, NULL );
 				spawnArgs.SetInt( "seekerhiss", gameLocal.time + 1000 + gameLocal.random.RandomInt( 1000 ) );
 			}
-			Navigate( *player, velocity );
+			Navigate( *player, velocity, false );
 		}
 		// Loss of sight alone never restarts acquisition. Newly found
 		// enemies enter Seeker_Attack on the next behavior tick.

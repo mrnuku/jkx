@@ -84,6 +84,7 @@ bool jkxPortableSentry::Place( idPlayer &player ) {
 	}
 	idDict args;
 	args.Set( "classname", "PAS" );
+	args.SetInt( "turret_protected_team", ActorSideSP( player ) );
 	args.Set( "title", jkx::GameTitleName( player.GetGameTitle( ) ) );
 	args.SetVector( "origin", floor.endpos );
 	idEntity *entity = NULL;
@@ -196,15 +197,26 @@ static bool SentryEnemyMP( const idActor &actor, int ownerTeam, bool academy ) {
 		return false;
 	}
 	const idDict &args = actor.spawnArgs;
-	const int	  side =
+	if ( args.FindKey( "npc_session_team" ) ) {
+		return args.GetInt( "npc_session_team" ) != ( ownerTeam == TEAM_MARINE ? 1 : 2 );
+	}
+	const int side =
 		jkx::NPCTeamJK3MP( *args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ),
 						   args.GetInt( "teamowner" ), args.GetInt( "alliedTeam" ), args.GetInt( "teamnodmg" ) );
 	return !gameLocal.IsTeamGame( ) || side != ( ownerTeam == TEAM_MARINE ? 1 : 2 );
 }
 
 idActor *jkxPortableSentry::FindEnemy( const idVec3 &muzzle ) {
-	const idActor	 *deployer		= owner.GetEntity( );
-	const int		  protectedTeam = deployer ? deployer->team : spawnArgs.GetInt( "turret_protected_team", "-1" );
+	const idActor *deployer = owner.GetEntity( );
+	// Older saves may only have the activator. New placements preserve
+	// playerTeam at placement even if the deployer later changes sides.
+	int protectedTeam = spawnArgs.GetInt( "turret_protected_team", "-1" );
+	if ( !gameLocal.isMultiplayer ) {
+		if ( deployer && !spawnArgs.FindKey( "turret_protected_team" ) ) {
+			protectedTeam = ActorSideSP( *deployer );
+		}
+		protectedTeam = jkx::SentryProtectedSide( deployer != NULL, protectedTeam, AITEAM_NEUTRAL );
+	}
 	idActor			 *best			= NULL;
 	const float		  configured	= spawnArgs.GetFloat( "radius" );
 	const float		  radius		= gameLocal.isMultiplayer ? 800.0f : configured ? configured : 512.0f;
@@ -222,7 +234,7 @@ idActor *jkxPortableSentry::FindEnemy( const idVec3 &muzzle ) {
 			continue;
 		}
 		if ( gameLocal.isMultiplayer ? !SentryEnemyMP( *actor, ownerTeam, GetGameTitle( ) == jkx::GAME_JK3 )
-									 : actor->team == ( protectedTeam < 0 ? AITEAM_NEUTRAL : protectedTeam ) ) {
+									 : ActorSideSP( *actor ) == protectedTeam ) {
 			continue;
 		}
 		idVec3 actorOrigin = actor->GetPhysics( )->GetOrigin( );
@@ -315,9 +327,11 @@ void jkxPortableSentry::Track( ) {
 	const int now	 = gameLocal.time;
 	idActor	 *target = enemy.GetEntity( );
 	if ( target ) {
-		if ( target->health > 0 && Visible( *target, muzzle, false ) ) {
+		const jkx::sentryTrack_t track = jkx::SentryTrack(
+			false, target->health > 0, target->health > 0 && Visible( *target, muzzle, false ), now, lostTargetUntil );
+		if ( track == jkx::sentryTrack_t::Renew ) {
 			lostTargetUntil = now + 500 + gameLocal.random.RandomFloat( ) * 150;
-		} else if ( lostTargetUntil < now ) {
+		} else if ( track == jkx::sentryTrack_t::Lose ) {
 			target = NULL;
 			enemy  = NULL;
 			StartSound( "snd_shutdown", SND_CHANNEL_BODY, 0, false, NULL );
@@ -540,16 +554,16 @@ void jkxPortableSentry::ThinkMP( ) {
 	if ( now > expireTime ) {
 		target = NULL;
 	} else if ( target ) {
-		const bool invalid = target->health <= 0 || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ||
-							 !SentryEnemyMP( *target, ownerTeam, GetGameTitle( ) == jkx::GAME_JK3 );
-		if ( ( invalid || !Visible( *target, muzzle, false ) ) && lostTargetUntil < now ) {
-			// Unlike SP, only an actual loss starts the anti-oscillation timer.
+		// Session team and vehicle checks belong to acquisition only.
+		const bool alive = target->health > 0 && !target->IsHidden( ) && target->GetInstance( ) == GetInstance( );
+		const jkx::sentryTrack_t track =
+			jkx::SentryTrack( true, alive, alive && Visible( *target, muzzle, false ), now, lostTargetUntil );
+		if ( track == jkx::sentryTrack_t::Lose ) {
 			lostTargetUntil = now + 500 + int( gameLocal.random.RandomFloat( ) * 150 );
 			pingUntil		= now + 5000;
 			StartSound( "snd_shutdown", SND_CHANNEL_BODY, 0, true, NULL );
 			target = NULL;
-		}
-		if ( invalid ) {
+		} else if ( track == jkx::sentryTrack_t::Clear ) {
 			target = NULL;
 		}
 	}

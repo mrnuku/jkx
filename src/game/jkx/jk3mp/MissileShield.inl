@@ -10,7 +10,7 @@ inline bool MarkShieldJK3MP( const idEntity &target ) {
 		return false;
 	}
 	const char *kind = target.spawnArgs.GetString( "npc_class" );
-	return !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "mark2" );
+	return !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "mark2" ) || !idStr::Icmp( kind, "sentry" );
 }
 
 inline bool MissileBarrierJK3MP( const idEntity &target ) {
@@ -23,7 +23,7 @@ inline bool DeflectsBoltJK3MP( const idEntity &target, const char *damage ) {
 	if ( !damage || !damage[ 0 ] || BrushDamageAllowed( damage, true ) ) {
 		return false;
 	}
-	// Shielded clients deflect about their current view angle. Both
+	// Shielded clients deflect about their current view angle. These
 	// chassis let ion fire through, even during a shielded stance.
 	if ( MarkShieldJK3MP( target ) ) {
 		return idStr::Icmp( damage, "demp2_damage" ) && idStr::Icmp( damage, "demp2_pulse_damage" ) &&

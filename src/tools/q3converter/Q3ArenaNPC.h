@@ -54,6 +54,10 @@ inline constexpr const char *arenaRoles[] = { "rancor",
 											  "mouse",
 											  "probe",
 											  "remote_sp",
+											  "remote",
+											  "seeker",
+											  "sentry",
+											  "interrogator",
 											  "cultist",
 											  "cultist_grip",
 											  "cultist_lightning",
@@ -248,6 +252,9 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 		if ( entities.Equal( type, "NPC_Droid_Probe" ) ) {
 			return { "probe" };
 		}
+		if ( entities.Equal( type, "NPC_Droid_Seeker" ) ) {
+			return { "seeker_npc" };
+		}
 		if ( entities.Equal( type, "NPC_Droid_Remote" ) ) {
 			return { "remote_sp" };
 		}
@@ -388,6 +395,18 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	}
 	// SP_NPC_Droid_Remote in codemp selects remote (CLASS_SEEKER).
 	// Only an explicit remote_sp profile selects the enemy practice droid.
+	if ( entities.Equal( *type, "NPC_Droid_Remote" ) ) {
+		return { "remote" };
+	}
+	if ( entities.Equal( *type, "NPC_Droid_Seeker" ) ) {
+		return { "seeker" };
+	}
+	if ( entities.Equal( *type, "NPC_Droid_Sentry" ) ) {
+		return { "sentry" };
+	}
+	if ( entities.Equal( *type, "NPC_Droid_Interrogator" ) ) {
+		return { "interrogator" };
+	}
 	if ( entities.Equal( *type, "NPC_Monster_Rancor" ) ) {
 		return { "rancor" };
 	}

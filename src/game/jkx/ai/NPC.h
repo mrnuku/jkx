@@ -205,6 +205,10 @@ public:
 	void UpdateGaitJK3MP( idVec3 &delta );
 	bool DirectGaitJK3MP( ) const;
 	bool AirborneMoveJK3MP( );
+	bool SeekerMoveSP( );
+	void SeekerThink( );
+	void SeekerPain( );
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 	void AirborneBehaviorJK3MP( bool remote );
 	void AirbornePainJK3MP( idEntity *attacker, bool remote, int damage, bool pulse );
 	bool MovingLegsJK3MP( ) const;

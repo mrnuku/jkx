@@ -3642,8 +3642,10 @@ void idAI::FlyMove( void ) {
 	}
 
 	// Dont move when movement is disabled
-	const bool airborne = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) &&
-						  static_cast<jkxNPC *>( this )->AirborneMoveJK3MP( );
+	const bool airborne =
+		IsType( jkxNPC::Type ) && ( gameLocal.isMultiplayer ? GetGameTitle( ) == jkx::GAME_JK3 &&
+																  static_cast<jkxNPC *>( this )->AirborneMoveJK3MP( )
+															: static_cast<jkxNPC *>( this )->SeekerMoveSP( ) );
 	if ( !airborne && ( !CanMove( ) || legsAnim.Disabled( ) ) ) {
 		// Still allow turning though
 		FlyTurn ( );
@@ -3681,7 +3683,7 @@ void idAI::FlyMove( void ) {
 	}
 
 	if ( airborne ) {
-		// Probe and remote thrust already include their height correction. Keep the native collision step below.
+		// Droid thrust already include their height correction. Keep the native collision step below.
 		Turn( );
 	} else if ( move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
 		idVec3 vel = vec3_zero;

@@ -43,9 +43,11 @@ def digest(path):
 
 def local_outputs(scene, declaration):
     stem = rf"{scene}_npc_[a-z0-9_]+"
+    static = r"arena_npc_(?:mouse|remote_sp|remote|seeker)"
     return re.compile("|".join((
         re.escape(declaration),
-        r"(?:models/jk3/arena_npc_(?:mouse|remote_sp)\.lwo|materials/jk3/arena_npc_(?:mouse|remote_sp)\.mtr|textures/jk3/arena_npc_(?:mouse|remote_sp)\.jpg)" if scene == "arena" else r"(?!)",
+        rf"(?:models/jk3/{static}\.lwo|materials/jk3/{static}\.mtr|textures/jk3/{static}\.jpg)"
+        if scene == "arena" else r"(?!)",
         rf"sound/jk3_{stem}\.sndshd",
         r"sound/jk3_arena_(?:r2d2|r5d2|gonk|protocol|mouse)\.sndshd" if scene == "arena" else r"(?!)",
         # Old nested declarations are receipt-owned for cleanup only.
@@ -186,6 +188,14 @@ def stage(args):
                 if path.parent != SOURCE / "source/jk3"}
         if declaration not in keys or any(key.endswith(".pending") for key in keys):
             raise ValueError(f"Incomplete native export {label}")
+        if scene == "arena":
+            # A cached static model may serve multiple NPC names. Check the
+            # actual declaration before publishing any part of its asset set.
+            text = (SOURCE / declaration).read_text(encoding="utf-8")
+            for model in re.findall(r'"model"\s+"models/jk3/(arena_npc_[a-z0-9_]+)\.lwo"', text):
+                expected = {f"models/jk3/{model}.lwo", f"materials/jk3/{model}.mtr", f"textures/jk3/{model}.jpg"}
+                if missing := expected - keys:
+                    raise ValueError(f"Incomplete static droid {model}: {sorted(missing)}")
         banks = [key for key in keys if key.endswith(".sndshd")]
         if not banks or any(Path(key).parent != Path("sound") for key in banks):
             raise ValueError(f"Undiscoverable actor sound bank in {label}")

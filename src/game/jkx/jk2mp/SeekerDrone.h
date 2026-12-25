@@ -4,7 +4,7 @@ class jkxSeekerDrone : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxSeekerDrone );
 	void Spawn( );
-	static bool Deploy( idPlayer &player );
+	static bool Deploy( idPlayer &player, int &until );
 	void Think( ) override;
 	void ClientPredictionThink( ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;

@@ -301,6 +301,10 @@ class SpecialistJobs(unittest.TestCase):
         for task, (scene, declaration, _) in TASKS.items():
             owned = local_outputs(scene, declaration)
             self.assertTrue(owned.fullmatch(declaration))
+            for role in ("mouse", "remote_sp", "remote", "seeker", "unowned"):
+                for folder, ext in (("models", "lwo"), ("materials", "mtr"), ("textures", "jpg")):
+                    name = f"{folder}/jk3/arena_npc_{role}.{ext}"
+                    self.assertEqual(bool(owned.fullmatch(name)), task == "arena-actors" and role != "unowned")
             self.assertTrue(owned.fullmatch(f"sound/jk3_{scene}_npc_wampa.sndshd"))
             self.assertEqual(bool(owned.fullmatch("sound/jk3_arena_r2d2.sndshd")), task == "arena-actors")
             self.assertTrue(owned.fullmatch(f"models/jk3/{scene}_npc_wampa.md5mesh"))

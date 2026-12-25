@@ -81,6 +81,7 @@ entityDef pas_damage {
 
 entityDef academy_seeker {
  "spawnclass" "jkxSeeker"
+ "fx_muzzle" "effects/jk2/bryar_flash.fx"
  "model" "models/jk3/academy_seeker.lwo"
  "snd_hiss" "sound/jk3/academy_seeker.wav"
  "mins" "-8 -8 -24"
@@ -94,7 +95,46 @@ entityDef outcast_seeker {
 	"snd_hiss" "sound/jk2/outcast_seeker.wav"
 }
 
+// Both campaign seeker profiles use the remote lower model, the player's
+// team and the same flyswim movement values. Inventory drones keep their
+// own lifetime and save path above.
+entityDef academy_seeker_npc {
+	"inherit" "academy_seeker"
+	"spawnclass" "jkxNPC"
+	"title" "jk3"
+	"npc_class" "seeker"
+	"npc_type" "seeker"
+	"npc_team" "player"
+	"npc_enemy_team" "enemy"
+	"team" "0"
+	"npc_default_health" "1"
+	"weapon_none" "1"
+	"can_pickup_weapons" "0"
+	"use_combat_bbox" "1"
+	"eye_height" "4"
+	"chest_height" "-8"
+	"flying" "1"
+	"fly_speed" "500"
+	"fly_offset" "0"
+	"fly_bob_strength" "0"
+	"fly_pitch_max" "0"
+	"fly_roll_max" "0"
+	"script_walk_speed" "150"
+	"script_run_speed" "500"
+	"turn_rate" "120"
+	"fov" "160"
+	"use_aas" "aas48"
+}
+
+entityDef outcast_seeker_npc {
+	"inherit" "academy_seeker_npc"
+	"title" "jk2"
+	"model" "models/jk2/outcast_seeker.lwo"
+	"snd_hiss" "sound/jk2/outcast_seeker.wav"
+}
+
 entityDef academy_seeker_projectile {
+ "networkSync" "1"
  "inherit" "pas_projectile"
  "velocity" "1000 0 0"
  "def_damage" "academy_seeker_damage"

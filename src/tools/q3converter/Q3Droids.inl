@@ -92,46 +92,23 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 		const char *key;
 		const char *file;
 		bool		loop;
-	} cues[] = { { "gonk", "gonk_death", "death1.mp3", false },
-				 { "gonk", "chatter1", "gonktalk1.mp3", false },
-				 { "gonk", "chatter2", "gonktalk2.mp3", false },
-				 { "probe", "probe_hover", "probedroidloop.wav", true },
-				 { "probe", "probe_anger", "anger1.wav", false },
-				 { "probe", "probe_fire", "fire.mp3", false },
-				 { "probe", "probe_death", "death1.mp3", false },
-				 { "probe", "probe_talk1", "probetalk1.mp3", false },
-				 { "probe", "probe_talk2", "probetalk2.mp3", false },
-				 { "probe", "probe_talk3", "probetalk3.mp3", false },
-				 { "interrogator", "interrogator_hover", "torture_droid_lp.wav", true },
-				 { "interrogator", "interrogator_inject", "torture_droid_inject.mp3", false },
-				 { "interrogator", "interrogator_death", "int_droid_explo.mp3", false },
-				 { "sentry", "talk1", "talk1.wav", false },
-				 { "sentry", "talk2", "talk2.wav", false },
-				 { "sentry", "talk3", "talk3.wav", false },
-				 { "sentry", "hover_idle", "sentry_hover_1_lp.wav", true },
-				 { "sentry", "hover_combat", "sentry_hover_2_lp.wav", true },
-				 { "sentry", "death", "sentry_explo.mp3", false },
-				 { "sentry", "pain", "sentry_pain.mp3", false },
-				 { "sentry", "shield_open", "sentry_shield_open.mp3", false },
-				 { "sentry", "shield_close", "sentry_shield_close.mp3", false },
-				 { "r2d2", "motor", "r2_move_lp.wav", true },
-				 { "r2d2", "chatter1", "r2d2talk01.mp3", false },
-				 { "r2d2", "chatter2", "r2d2talk02.mp3", false },
-				 { "r2d2", "chatter3", "r2d2talk03.mp3", false },
-				 { "r2d2", "pain25", "pain25.wav", false },
-				 { "r2d2", "pain50", "pain50.wav", false },
-				 { "r2d2", "pain75", "pain75.wav", false },
-				 { "r2d2", "pain100", "pain100.wav", false },
-				 { "r5d2", "motor", "r2_move_lp2.wav", true },
-				 { "r5d2", "chatter1", "r5talk1.mp3", false },
-				 { "r5d2", "chatter2", "r5talk2.mp3", false },
-				 { "r5d2", "chatter3", "r5talk3.mp3", false },
-				 { "r5d2", "chatter4", "r5talk4.mp3", false },
-				 { "r5d2", "pain25", "pain25.mp3", false },
-				 { "r5d2", "pain50", "pain50.mp3", false },
-				 { "r5d2", "pain75", "pain75.mp3", false },
-				 { "r5d2", "pain100", "pain100.mp3", false },
-				 { "r5d2", "death", "r5explode.mp3", false } };
+	} cues[] = {
+		{ "gonk", "gonk_death", "death1.mp3", false },		 { "gonk", "chatter1", "gonktalk1.mp3", false },
+		{ "gonk", "chatter2", "gonktalk2.mp3", false },		 { "probe", "probe_hover", "probedroidloop.wav", true },
+		{ "probe", "probe_anger", "anger1.wav", false },	 { "probe", "probe_fire", "fire.mp3", false },
+		{ "probe", "probe_death", "death1.mp3", false },	 { "probe", "probe_talk1", "probetalk1.mp3", false },
+		{ "probe", "probe_talk2", "probetalk2.mp3", false }, { "probe", "probe_talk3", "probetalk3.mp3", false },
+
+#include "Q3FlightCues.inl"
+		{ "r2d2", "chatter1", "r2d2talk01.mp3", false },	 { "r2d2", "chatter2", "r2d2talk02.mp3", false },
+		{ "r2d2", "chatter3", "r2d2talk03.mp3", false },	 { "r2d2", "pain25", "pain25.wav", false },
+		{ "r2d2", "pain50", "pain50.wav", false },			 { "r2d2", "pain75", "pain75.wav", false },
+		{ "r2d2", "pain100", "pain100.wav", false },		 { "r5d2", "motor", "r2_move_lp2.wav", true },
+		{ "r5d2", "chatter1", "r5talk1.mp3", false },		 { "r5d2", "chatter2", "r5talk2.mp3", false },
+		{ "r5d2", "chatter3", "r5talk3.mp3", false },		 { "r5d2", "chatter4", "r5talk4.mp3", false },
+		{ "r5d2", "pain25", "pain25.mp3", false },			 { "r5d2", "pain50", "pain50.mp3", false },
+		{ "r5d2", "pain75", "pain75.mp3", false },			 { "r5d2", "pain100", "pain100.mp3", false },
+		{ "r5d2", "death", "r5explode.mp3", false } };
 
 	if ( !MechanicalActors( assets, sources, plan, out ) || ( !plan && !SmallDroids( assets, out ) ) ) {
 		return false;

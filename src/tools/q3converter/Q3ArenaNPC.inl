@@ -135,12 +135,13 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	const bool	mutant	 = model == "mutant_rancor";
 	const bool	beast	 = sand || mutant || model == "rancor" || model == "wampa";
 	const bool	astromech = model == "r5d2" || model == "r2d2";
-	const bool	humanoid =
-		!beast && !astromech && model != "probe" && model != "gonk" && model != "protocol" && model != "howler";
+	const bool	flightRig = model == "interrogator" || model == "sentry";
+	const bool	humanoid  = !flightRig && !beast && !astromech && model != "probe" && model != "gonk" &&
+							model != "protocol" && model != "howler";
 	const idStr rig		 = humanoid ? "_humanoid" : mutant ? "rancor" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
-	const idStr material = "models/players/" + model + "/model_" + skin + ".skin";
+	const idStr material  = model == "sentry" ? idStr( "-" ) : "models/players/" + model + "/model_" + skin + ".skin";
 	const float scale	 = profile.GetFloat( "scale", "100" ) / 100.0f;
 	idStr		kind	 = profile.GetString( "class" );
 	kind.StripLeading( "class_" );
@@ -262,6 +263,22 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	}
 	const int modelStart = decl.Length( );
 	decl += "model " + name + "_model {\nmesh " + path + ".md5mesh\n";
+	if ( model == "sentry" ) {
+		if ( !DroidMuzzles( assets, mesh, gla, 3, fields ) ) {
+			return false;
+		}
+		const char *const phases[][ 2 ] = { { "sleep", "BOTH_SLEEP1" },
+											{ "attack", "BOTH_ATTACK1" },
+											{ "shield", "BOTH_FLY_SHIELDED" },
+											{ "powerup", "BOTH_POWERUP1" } };
+		for ( const char *const( &phase )[ 2 ] : phases ) {
+			const char *clip = clips.GetString( phase[ 1 ] );
+			if ( !*clip ) {
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", phase[ 0 ], clip );
+		}
+	}
 	if ( model == "probe" ) {
 		if ( !DroidMuzzles( assets, mesh, gla, 1, fields ) || !*clips.GetString( "BOTH_RUN1" ) ) {
 			return false;
@@ -384,7 +401,7 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 		const char *animation =
 			clips.GetString( model == "probe" && !idStr::Cmp( alias[ 0 ], "walk" ) ? "BOTH_RUN1" : alias[ 1 ] );
 		if ( !*animation ) {
-			if ( ( sand && !idStr::Cmp( alias[ 0 ], "run" ) ) ||
+			if ( ( flightRig && idStr::Cmp( alias[ 0 ], "idle" ) ) || ( sand && !idStr::Cmp( alias[ 0 ], "run" ) ) ||
 				 ( ( astromech || model == "gonk" || model == "probe" ) && !idStr::Cmp( alias[ 0 ], "death" ) ) ) {
 				continue;
 			}
@@ -481,20 +498,31 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	return true;
 }
 
-static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, bool remote, idStr &fields, uint64_t &work,
+static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, const idStr &model, idStr &fields, uint64_t &work,
 							  uint64_t &output, idList<idStr> &owned ) {
 	static const struct {
+		const char *model;
 		const char *key;
-		const char *sample;
-	} cues[] = { { "remote_hiss", "hiss.wav" }, { "probe_hover", "probedroidloop.wav" },
-				 { "probe_fire", "fire.mp3" },	{ "droid_death", "death1.mp3" },
-				 { "anger", "anger1.wav" },		{ "talk1", "probetalk1.mp3" },
-				 { "talk2", "probetalk2.mp3" }, { "talk3", "probetalk3.mp3" } };
+		const char *file;
+		bool		loop;
+	} cues[] = {
 
+#include "Q3FlightCues.inl"
+		{ "seeker", "hiss", "hiss.wav", false },
+		{ "remote", "remote_hiss", "hiss.wav", false },
+		{ "probe", "probe_hover", "probedroidloop.wav", true },
+		{ "probe", "probe_fire", "fire.mp3", false },
+		{ "probe", "droid_death", "death1.mp3", false },
+		{ "probe", "anger", "anger1.wav", false },
+		{ "probe", "talk1", "probetalk1.mp3", false },
+		{ "probe", "talk2", "probetalk2.mp3", false },
+		{ "probe", "talk3", "probetalk3.mp3", false } };
 	idStr shaders;
-	for ( int i = remote ? 0 : 1; i < ( remote ? 1 : int( sizeof( cues ) / sizeof( cues[ 0 ] ) ) ); ++i ) {
-		const idStr member =
-			idStr( remote ? "sound/chars/remote/misc/" : "sound/chars/probe/misc/" ) + cues[ i ].sample;
+	for ( int i = 0; i < int( sizeof( cues ) / sizeof( cues[ 0 ] ) ); ++i ) {
+		if ( model != cues[ i ].model ) {
+			continue;
+		}
+		const idStr		 member = "sound/chars/" + model + "/misc/" + cues[ i ].file;
 		const idStr		 shader = root + "_" + cues[ i ].key;
 		const idStr		 path	= shader + ".wav";
 		assetReference_t sample;
@@ -505,7 +533,7 @@ static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, bool remote
 		}
 		owned.Append( path );
 		shaders += shader + "\n{\n";
-		if ( !idStr::Cmp( cues[ i ].key, "probe_hover" ) ) {
+		if ( cues[ i ].loop ) {
 			shaders += "looping\n";
 		}
 		shaders += path + "\n}\n";
@@ -523,7 +551,18 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	idDict profile;
 	const bool mouse = !campaign && !idStr::Icmp( role, "mouse" );
 	const bool remote = !campaign && !idStr::Icmp( role, "remote_sp" );
-	if ( mouse || remote ) {
+	const bool seeker = !campaign && ( !idStr::Icmp( role, "remote" ) || !idStr::Icmp( role, "seeker" ) );
+	if ( seeker ) {
+		const bool lower = !idStr::Icmp( role, "seeker" );
+		if ( !( lower ? ReadSmallDroidProfile( assets, role, profile )
+					  : ReadArenaNPCProfile( assets, role, profile, false ) ) ||
+			 idStr::Icmp( profile.GetString( lower ? "legsmodel" : "playerModel" ), "remote" ) ||
+			 idStr::Icmp( profile.GetString( "class" ), "class_seeker" ) ) {
+			return false;
+		}
+		profile.Delete( "weapon" );
+		profile.Delete( "npc_weapons_list" );
+	} else if ( mouse || remote ) {
 		if ( !ReadSmallDroidProfile( assets, role, profile ) || idStr::Icmp( profile.GetString( "legsmodel" ), role ) ||
 			 idStr::Icmp( profile.GetString( "class" ), remote ? "class_remote" : "class_mouse" ) ) {
 			return false;
@@ -534,7 +573,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	} else if ( !ReadArenaNPCProfile( assets, role, profile, campaign ) ) {
 		return false;
 	}
-	const idStr model = profile.GetString( mouse || remote ? "legsmodel" : "playerModel" );
+	const idStr model = seeker ? "remote" : profile.GetString( mouse || remote ? "legsmodel" : "playerModel" );
 	const idStr skin  = profile.GetString( "customSkin", "default" );
 	const idStr name  = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const bool	boba  = model == "boba_fett";
@@ -564,11 +603,13 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	if ( !media ) {
 		local.key = key;
-		if ( mouse || remote ) {
+		// Use the same lower.md3 as the campaign inventory seeker. The retail
+		// remote profile has no standalone GLM in Academy's archives.
+		if ( mouse || remote || seeker ) {
 			idStr		materials;
 			const idStr stem = idStr( outputNamespace.assets ) + "/" + scene + "_npc_" + role;
-			if ( !SmallDroidModel( assets, role, remote ? "remote" : role, materials, local.model, stem, &output,
-								   &owned ) ||
+			if ( !SmallDroidModel( assets, seeker ? "remote_sp" : role, remote || seeker ? "remote" : role, materials,
+								   local.model, stem, &output, &owned ) ||
 				 !PublishSceneMedia( "materials/" + stem + ".mtr", materials.c_str( ), materials.Length( ), output,
 									 owned ) ) {
 				return false;
@@ -587,19 +628,31 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		media = &local;
 	}
 	idStr fields = media->fields;
-	const bool airborne = remote || model == "probe";
+	const bool airborne = remote || seeker || model == "probe" || model == "interrogator" || model == "sentry";
 	if ( airborne ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_npc_" + role;
-		if ( !ArenaFlightMedia( assets, root, remote, fields, work, output, owned ) ) {
+		if ( !ArenaFlightMedia( assets, root, remote ? idStr( "remote" ) : kind, fields, work, output, owned ) ) {
 			return false;
 		}
-		fields += "\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"weapon_none\" \"1\"\n\"can_pickup_weapons\" \"0\"\n";
+		fields += seeker ? "\"team\" \"0\"\n" : "\"team\" \"1\"\n";
+		fields += "\"flying\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"weapon_none\" \"1\"\n\"can_pickup_weapons\" \"0\"\n";
 		fields += "\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n\"fly_bob_strength\" \"0\"\n";
 		fields += va( "\"fly_speed\" \"%d\"\n", profile.GetInt( "runSpeed" ) );
 		fields += "\"fx_probe_muzzle\" \"effects/jk2/bryar_flash.fx\"\n";
-		fields += remote ? "\"use_aas\" \"aas48\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
-						   "\"effects/jk2/small_explode\"\n"
-						 : "\"use_aas\" \"aas_probe\"\n\"fx_droid_death\" \"effects/jk2/probe_explosion\"\n";
+		if ( seeker ) {
+			fields += "\"use_aas\" \"aas48\"\n\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" "
+					  "\"effects/jk2/bryar_flash.fx\"\n";
+		} else if ( model == "sentry" ) {
+			fields +=
+				"\"use_aas\" \"aas48\"\n\"offsetModel\" \"0 0 24\"\n\"fx_sentry_death\" \"effects/jk2/med_explode\"\n";
+		} else if ( model == "interrogator" ) {
+			fields +=
+				"\"use_aas\" \"aas48\"\n\"fx_interrogator_death\" \"effects/weapons/grenadelauncher/detonate.fx\"\n";
+		} else {
+			fields += remote ? "\"use_aas\" \"aas48\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
+							   "\"effects/jk2/small_explode\"\n"
+							 : "\"use_aas\" \"aas_probe\"\n\"fx_droid_death\" \"effects/jk2/probe_explosion\"\n";
+		}
 	}
 	if ( !campaign && !idStr::Icmp( profile.GetString( "weapon" ), "WP_MELEE" ) ) {
 		for ( int i = 1; i <= 4; ++i ) {
@@ -655,11 +708,14 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 	} else {
 		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n",
-					mouse ? "jkxMouseDroid" : "jkxNPC" );
+					mouse					  ? "jkxMouseDroid"
+					: model == "sentry"		  ? "jkxSentry"
+					: model == "interrogator" ? "jkxInterrogator"
+											  : "jkxNPC" );
 	}
 	decl += fields;
 	decl += "\"model\" \"" + media->model + "\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";
-	const int bottom = airborne ? -24 : 0;
+	const int bottom = airborne && model != "sentry" ? -24 : 0;
 	decl +=
 		va( "\"mins\" \"-%d -%d %d\"\n\"maxs\" \"%d %d %d\"\n", width, width, bottom, width, width, height + bottom );
 	decl += va( "\"eye_height\" \"%d\"\n\"npc_profile_health\" \"%d\"\n\"health\" \"%d\"\n", height + bottom - 4,

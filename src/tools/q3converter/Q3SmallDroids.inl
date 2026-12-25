@@ -178,7 +178,7 @@ static void ExportOutcastRemote( const char *base ) {
 		!idStr::Icmp( profile.GetString( "class" ), "remote" ) && width > 0 && width <= 1024 && height > 0 &&
 		height <= 2048 && SmallDroidModel( assets, "remote", "remote", materials, model, stem, &budget, &owned ) &&
 		PublishSceneMedia( material, materials.c_str( ), materials.Length( ), budget, owned ) &&
-		ArenaFlightMedia( assets, outputNamespace.Assets( "sound" ) + "remote", true, fields, work, budget, owned );
+		ArenaFlightMedia( assets, outputNamespace.Assets( "sound" ) + "remote", "remote", fields, work, budget, owned );
 	assets.Close( );
 	if ( ok ) {
 		idStr decl = "entityDef remote {\n\"spawnclass\" \"jkxRemote\"\n\"title\" \"jk2\"\n\"npc_type\" "

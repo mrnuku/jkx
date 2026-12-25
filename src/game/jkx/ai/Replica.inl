@@ -83,7 +83,9 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 		// Replay the cumulative loss mask on PVS entry without replaying impacts.
 		SendMarkSurfacesJK3MP( clientNum );
 	}
-	if ( jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
+	if ( IsType( jkxInterrogator::Type ) ) {
+		SendDroidPoseJK3MP( clientNum );
+	} else if ( jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
 		if ( spawnArgs.GetBool( "headOff" ) ) {
 			ReplayActorEventJK3MP( clientNum, EVENT_DROID_HEAD_OFF );
 		} else {

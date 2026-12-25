@@ -681,6 +681,10 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		// cleanup. Broadcast the server's origin before the corpse moves.
 		if ( jkx::IsMarkJK3MP( *this ) ) {
 			MarkDeathJK3MP( );
+		} else if ( IsType( jkxSentry::Type ) ) {
+			static_cast<jkxSentry *>( this )->DeathJK3MP( );
+		} else if ( IsType( jkxInterrogator::Type ) ) {
+			static_cast<jkxInterrogator *>( this )->DeathJK3MP( );
 		} else if ( *spawnArgs.GetString( "fx_droid_death" ) ) {
 			const bool gonk	 = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "gonk" );
 			idVec3	   point = jkx::OutcastActorOrigin( *this );
@@ -781,6 +785,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "ProbeFlight.h"
 #include "../jk3mp/ai/NPC.inl"
 #include "../jk3mp/ai/Airborne.inl"
+#include "Seeker.inl"
 #include "../jk3mp/ai/Throw.inl"
 #include "../jk3mp/ai/Investigation.inl"
 #include "../jk3mp/ai/Squad.inl"
@@ -824,6 +829,11 @@ void jkxNPC::Spawn( ) {
 			spawnArgs.Set( "fullName", *name ? name : "Humanoid Lifeform" );
 		}
 		jkx::InitNPCLoadout( *this, variant );
+		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) ) {
+			spawnArgs.SetInt( "count", 30 );
+			spawnArgs.SetBool( "custom_gravity", true );
+			SetMoveType( MOVETYPE_FLY );
+		}
 		if ( variant == jkx::gameVariant_t::JK3SP && jkx::ForceClass( *this, "assassin_droid" ) ) {
 			// NPC_SetMiscDefaultData starts the droid charged. The first
 			// behavior tick decides when to expose the shield.
@@ -2355,7 +2365,34 @@ void jkxNPC::UpdatePatrolOrder( ) {
 	}
 }
 
+bool jkxNPC::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
+	if ( health > 0 && !gameLocal.isClient && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) &&
+		 ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
+		SeekerPain( );
+		if ( health <= 0 ) {
+			return false;
+		}
+	}
+	return idAI::Pain( inflictor, attacker, damage, direction, location );
+}
+
+bool jkxNPC::SeekerMoveSP( ) {
+	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) || health <= 0 || IsHidden( ) || aifl.scripted ||
+		 CinematicOwnsBehavior( ) || !CanMove( ) || move.moveCommand == MOVE_SLIDE_TO_POSITION || move.fl.moving ) {
+		return false;
+	}
+	physicsObj.SetLinearVelocity( physicsObj.GetLinearVelocity( ) + move.addVelocity );
+	move.addVelocity.Zero( );
+	return true;
+}
+
 void jkxNPC::ThinkNPC( ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) && !aifl.scripted && !aifl.dead &&
+		 !CinematicOwnsBehavior( ) && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
+		SeekerThink( );
+		idAI::Think( );
+		return;
+	}
 	const bool canDecide = team == AITEAM_MARINE && !aifl.scripted && !aifl.dead && !CinematicOwnsBehavior( ) &&
 						   !IsFrozenSolid( ) && ( thinkFlags & TH_THINK );
 	if ( canDecide && AcademyBehavior( ) && !spawnArgs.GetBool( "temporarySearch" ) ) {

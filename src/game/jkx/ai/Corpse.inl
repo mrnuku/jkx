@@ -132,7 +132,9 @@ static stateResult_t RemoveBody( idAI &actor, gameVariant_t variant ) {
 		if ( KeepCorpse( variant, kind, args.GetInt( "corpseAlertEnemy" ) != 0, args.GetBool( "heal_rosh" ) ) ) {
 			return SRESULT_DONE;
 		}
-		if ( CheckCorpseView( variant, kind, actor.team == AITEAM_STROGG ) && LookingAtCorpse( actor ) ) {
+		// NPC_RemoveBody frees exploding droids before applying the ordinary enemy visibility test.
+		if ( kind != corpseKind_t::INTERROGATOR && kind != corpseKind_t::EXPLODES &&
+			 CheckCorpseView( variant, kind, actor.team == AITEAM_STROGG ) && LookingAtCorpse( actor ) ) {
 			return SRESULT_DELAY( 1000 );
 		}
 	}

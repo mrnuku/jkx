@@ -17,11 +17,11 @@ private:
 	int					  enemyCheckDebounceTime = 0;
 	int					  count					 = 30;
 	float				  phase					 = 0.0f;
-	bool Visible( idActor &actor ) const;
+	bool Visible( idActor &actor );
 	idActor *FindEnemy( );
 	void Fire( idActor &target );
 	void Strafe( idVec3 &velocity );
 	void MaintainHeight( idActor *target, idVec3 &velocity );
-	void Navigate( idActor &target, idVec3 &velocity );
+	void Navigate( idActor &target, idVec3 &velocity, bool pursuit );
 	void Fly( idVec3 velocity );
 };
