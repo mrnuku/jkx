@@ -2,6 +2,8 @@
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
+#include "../ai/NPC.h"
+#include "../sp/ai/JediCone.h"
 #include "SaberTraceSettings.h"
 #include "SaberEntry.h"
 #include "../jk3sp/Movement.h"
@@ -2200,21 +2202,39 @@ void jkxSaberMoveController::SubmitExtraThrow( idActor &actor, const idVec3 &hil
 
 // Outcast Jedi_FindEnemyInCone uses the actor origins, including for the visibility trace.
 static idEntity *FindEnemyInCone( idActor &wielder, const idVec3 &forward, idEntity *fallback, bool logCandidates ) {
-	const idVec3	  origin  = jkx::OutcastActorOrigin( wielder );
-	const idBounds	  bounds  = idBounds( origin ).Expand( 1024.0f );
-	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
-	idEntity		 *best	  = fallback;
+	const idVec3	  origin   = jkx::OutcastActorOrigin( wielder );
+	const idBounds	  bounds   = idBounds( origin ).Expand( 1024.0f );
+	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( origin );
+	idEntity		 *best	   = fallback;
+	const bool		  campaign = !gameLocal.isMultiplayer && wielder.GetGameTitle( ) != jkx::TITLE_UNSET;
+	idEntity		 *nearby[ MAX_GENTITIES ];
+	int				  count = 0;
+	if ( campaign ) {
+		count = gameLocal.EntitiesTouchingBounds( &wielder, bounds, MASK_ALL, nearby, MAX_GENTITIES );
+	} else {
+		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( wielder.team ) ); actor;
+			  actor			 = actor->teamNode.Next( ) ) {
+			if ( bounds.IntersectsBounds( actor->GetPhysics( )->GetAbsBounds( ) ) ) {
+				nearby[ count++ ] = actor;
+			}
+		}
+	}
+	const int sought = campaign ? EnemySideSP( wielder ) : 0;
 	// Retail leaves bestDist unchanged and accepts each qualifying actor in enumeration order.
-	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( wielder.team ) ); actor;
-		  actor			 = actor->teamNode.Next( ) ) {
-		if ( actor->health <= 0 || actor->IsHidden( ) ||
-			 !bounds.IntersectsBounds( actor->GetPhysics( )->GetAbsBounds( ) ) ) {
+	for ( int i = 0; i < count; ++i ) {
+		if ( nearby[ i ] == &wielder || !nearby[ i ]->IsType( idActor::Type ) ) {
+			continue;
+		}
+		idActor *actor = static_cast<idActor *>( nearby[ i ] );
+		if ( actor->health <= 0 || actor->IsHidden( ) ) {
 			continue;
 		}
 		const idVec3 target	   = jkx::OutcastActorOrigin( *actor );
 		idVec3		 direction = target - origin;
 		const float	 distance  = direction.Normalize( );
-		if ( direction * forward < 0.3f || !gameLocal.pvs.InCurrentPVS( pvs, target ) ) {
+		const float	 dot	   = direction * forward;
+		if ( ( campaign ? !jkx::JediConeTargetSP( sought, ActorSideSP( *actor ), dot ) : dot < 0.3f ) ||
+			 !gameLocal.pvs.InCurrentPVS( pvs, target ) ) {
 			continue;
 		}
 		trace_t trace;

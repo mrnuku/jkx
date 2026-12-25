@@ -359,8 +359,6 @@ void jkxNPC::CheckLookTarget( ) {
 	}
 }
 
-static int EnemySideSP( const idActor &actor );
-
 void jkxNPC::Respond( idPlayer &user ) {
 	// NPC_TempLookTarget leaves an existing valid gaze alone.
 	const bool held = GetGameTitle( ) == jkx::GAME_JK3 && jkx::CapturedJK3( *this );
@@ -3615,7 +3613,7 @@ int ActorSideSP( const idActor &actor ) {
 			   : ProfileSideSP( actor.spawnArgs.GetString( "npc_team" ), actor.team );
 }
 
-static int EnemySideSP( const idActor &actor ) {
+int EnemySideSP( const idActor &actor ) {
 	const int fallback = actor.team == AITEAM_MARINE ? AITEAM_STROGG : AITEAM_MARINE;
 	if ( actor.spawnArgs.FindKey( "script_enemy_team" ) ) {
 		return actor.spawnArgs.GetInt( "script_enemy_team" );

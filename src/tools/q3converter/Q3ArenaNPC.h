@@ -13,6 +13,7 @@ inline constexpr const char *arenaRoles[] = { "rancor",
 											  "desann",
 											  "tavion",
 											  "tavion_new",
+											  "tavion_scepter",
 											  "tavion_sith_sword",
 											  "kyle",
 											  "alora",
@@ -164,8 +165,8 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 				}
 			}
 			if ( academy ) {
-				const char *roles[] = { "jedi",	 "jedi2",	   "jedimaster", "jeditrainer",		 "kyle",
-										"alora", "alora_dual", "tavion_new", "tavion_sith_sword" };
+				const char *roles[] = { "jedi",	 "jedi2",	   "jedimaster", "jeditrainer",	   "kyle",
+										"alora", "alora_dual", "tavion_new", "tavion_scepter", "tavion_sith_sword" };
 				for ( const char *role : roles ) {
 					if ( entities.Equal( *npc, role ) ) {
 						return { role };
@@ -173,9 +174,6 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 				}
 				if ( !multiplayer && entities.Equal( *npc, "kyle_boss" ) ) {
 					return { "kyle_boss" };
-				}
-				if ( !multiplayer && entities.Equal( *npc, "tavion_scepter" ) ) {
-					return { "tavion_scepter" };
 				}
 			}
 			return { };
@@ -212,7 +210,8 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 		return { };
 	}
 	if ( jedi ) {
-		// RANDOM uses a modular player skin, never the default Jedi pair.
+		// Retain OpenJK's MASTER and RANDOM arena choices. The released
+		// server only checked TRAINER. RANDOM needs a modular student.
 		if ( flags & 4 ) {
 			return { };
 		}
@@ -228,9 +227,8 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 		return { flags & 1 ? "alora_dual" : "alora" };
 	}
 	if ( entities.Equal( type, "NPC_Tavion_New" ) ) {
-		if ( multiplayer ) {
-			return { flags & 1 ? "tavion_sith_sword" : "tavion_new" };
-		}
+		// Both Academy spawners give SCEPTER priority over SITH_SWORD.
+		// MP ignores the profile's unsupported WP_SCEPTER grant, not the profile.
 		return { flags & 1 ? "tavion_scepter" : flags & 2 ? "tavion_sith_sword" : "tavion_new" };
 	}
 	return { };

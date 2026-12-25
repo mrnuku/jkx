@@ -9,10 +9,6 @@
 
 namespace jkx {
 
-static bool JediFlyingBladeJK3MP( const idDict &args ) {
-	return args.GetBool( "saberInFlight" ) || args.GetBool( "saber_inflight" );
-}
-
 static int JediReCalcParryTimeJK3MP( const idDict &args, jk2::jediDefense_t defense, int remaining ) {
 	const int			  skill	 = g_npcspskill.GetInteger( );
 	const jk2::jediRank_t rank	 = static_cast<jk2::jediRank_t>( args.GetInt( "rank" ) );

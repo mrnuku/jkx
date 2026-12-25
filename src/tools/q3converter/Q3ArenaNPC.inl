@@ -624,8 +624,10 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	// One mesh, clip set and voice bank can serve many combat profiles.
 	// Keep every hilt, style, rank and equipment decision on the actor.
+	// The scepter profile uses CLASS_REBORN on Tavion's ordinary rig.
+	const char *mediaClass = model == "tavion_new" && kind == "reborn" ? "tavion" : kind.c_str( );
 	const idStr key =
-		va( "%s/%s/%s/%s/%s/%s/%s/%s/%d", model.c_str( ), skin.c_str( ), kind.c_str( ),
+		va( "%s/%s/%s/%s/%s/%s/%s/%s/%d", model.c_str( ), skin.c_str( ), mediaClass,
 			profile.GetString( "scale", "100" ), profile.GetString( "sndjedi" ), profile.GetString( "sndcombat" ),
 			profile.GetString( "snd" ), profile.GetString( "sndextra" ), int( saber ) );
 	arenaMedia_t		local;

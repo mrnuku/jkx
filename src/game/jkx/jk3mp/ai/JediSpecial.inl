@@ -116,8 +116,8 @@ bool jkxNPC::JediAmbushJK3MP( ) {
 		if ( !exposed ) {
 			const idVec3 delta = jkx::OutcastActorOrigin( *this ) - jkx::OutcastActorOrigin( *player );
 			if ( !SharesPVS( *player ) ||
-				 !jkx::JediAmbushRangeJK3MP( delta.z, delta.ToVec2( ).LengthSqr( ),
-											 jk2::ActorInFOV( *this, *player, viewAxis[ 0 ], cloak ? 30 : 45, 90 ) ) ||
+				 !jkx::JediAmbushRange( delta.z, delta.ToVec2( ).LengthSqr( ),
+										jk2::ActorInFOV( *this, *player, viewAxis[ 0 ], cloak ? 30 : 45, 90 ) ) ||
 				 !JediSightJK3MP( *this, *player ) ) {
 				continue;
 			}
@@ -128,6 +128,22 @@ bool jkxNPC::JediAmbushJK3MP( ) {
 			JediDropJK3MP( false );
 			return true;
 		}
+	}
+	// A danger alert can break the ambush even when no player was seen.
+	const jkx::alertEvent_t *event = jkx::CheckAlertEvents( *this );
+	idEntityPtr<idEntity>	 owner;
+	if ( event && event->level >= jkx::alertLevel_t::DANGER && owner.SetSpawnId( event->ownerSpawnId ) && owner &&
+		 owner->IsType( idActor::Type ) && owner->GetInstance( ) == GetInstance( ) &&
+		 jkx::JediAmbushDangerJK3MP( owner.GetEntity( ) == this,
+									 jkx::ArenaNPCSide( *owner.GetEntity( ) ) == jkx::ArenaNPCSide( *this ) ) ) {
+		// G_SetEnemy asserts against self. The alert still starts the drop and delay.
+		if ( owner.GetEntity( ) != this && !owner->fl.notarget &&
+			 spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time ) {
+			SetEnemy( owner.GetEntity( ) );
+		}
+		spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
+		spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + JediRandomJK3MP( 2001 ) );
+		JediDropJK3MP( false );
 	}
 	return true;
 }

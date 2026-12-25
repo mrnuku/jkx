@@ -207,7 +207,7 @@ class SpecialistJobs(unittest.TestCase):
         actors = dict(re.findall(r"entityDef\s+jk3_arena_npc_(\w+)\s*\{([^}]+)\}", cast))
         hilts = set(re.findall(r"entityDef\s+jk3_saber_(\w+)", (DEST / "def/jk3_sabers.def").read_text()))
         profiles = {}
-        for role in ("luke", "desann", "tavion", "tavion_new", "tavion_sith_sword", "kyle", "alora",
+        for role in ("luke", "desann", "tavion", "tavion_new", "tavion_scepter", "tavion_sith_sword", "kyle", "alora",
                      "alora_dual", "shadowtrooper", "shadowtrooper2", "jedi", "jedi2", "jedimaster", "jeditrainer"):
             with self.subTest(role=role):
                 fields = dict(re.findall(r'"(\w+)"\s+"([^"]*)"', actors[role]))
@@ -228,6 +228,13 @@ class SpecialistJobs(unittest.TestCase):
         self.assertEqual(profiles["alora_dual"]["npc_class"], "alora")
         self.assertEqual(profiles["alora_dual"]["saber2"], "single_4")
         self.assertEqual(profiles["tavion_sith_sword"]["npc_class"], "desann")
+        scepter = profiles["tavion_scepter"]
+        self.assertEqual(scepter["model"], profiles["tavion_new"]["model"])
+        self.assertEqual(scepter["npc_class"], "reborn")
+        self.assertEqual(scepter["health"], "400")
+        self.assertEqual(scepter["saber"], "tavion")
+        self.assertEqual(scepter["saberAnimLevel"], "5")
+        self.assertEqual(scepter["npc_weapons_list"], "wp_saber")
         self.assertEqual(profiles["jedimaster"]["saber"], "dual_3")
         self.assertIn("snd_pushed1", profiles["luke"])
         self.assertIn("snd_victory1", profiles["kyle"])

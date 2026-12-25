@@ -22,6 +22,7 @@ extern const idEventDef AI_PlayLowerAnim;
 extern const idEventDef AI_PlayBodyAnim;
 
 int ActorSideSP( const idActor &actor );
+int EnemySideSP( const idActor &actor );
 idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool validate );
 
 namespace jkx {
@@ -425,6 +426,7 @@ protected:
 	void GuardLeaderJK3MP( );
 	void AlliedPatrolJK3MP( );
 	bool ApplyOrderJK3MP( int requested, bool scripted );
+	bool JediStepJK3MP( const idVec3 &spot, bool request, bool retreat, bool contact, bool useSeek );
 	void JediPursueJK3MP( idEntity &target );
 	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
 	bool JediMoveClearJK3MP( int forward, int right, bool reset );
