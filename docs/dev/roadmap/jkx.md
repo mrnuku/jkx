@@ -261,9 +261,9 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
-release preparation. Q0 through Q4 cover inventory, planning and conversion
-compatibility for the two retail installations below. Q5 is next. Physical
-package creation, installation and startup qualification remain in Q5–Q9.
+release preparation. Q0 through Q5 cover inventory, planning, conversion
+compatibility and the native package writer. Q6 is next. Full retail setup,
+first use and startup qualification remain in Q6–Q9.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
@@ -272,7 +272,7 @@ package creation, installation and startup qualification remain in Q5–Q9.
 | Q2 ✓ | Drive asset discovery from one ordered PK3 index per selected title. | [Archive validation](#q2-archive-validation) covers patch precedence, unreferenced assets, collisions, unsafe paths, duplicates and explicit mod selection. Inventory excludes binaries from conversion. |
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
-| Q5 | Stream directly into native PK4s or write loose developer files from the same plan. | Check bounded memory, readback during conversion, deterministic ordering, compression, size limits, duplicate paths and member CRCs. Test interrupted publication and rollback. |
+| Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
 | Q6 | Generate base packs and export all playable maps for installed titles at setup. | Check scene equivalence against full conversion, including brush geometry, model placement and script references. Measure both install orders, each title alone and removal of either. Show item progress, elapsed time, bytes and actionable failures. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
@@ -536,6 +536,34 @@ digests and repeated recovery after each publication boundary. The writer
 limits one member to 512 MiB and one ZIP32 archive to 2,147,483,647 bytes
 and 65,534 members. These checks cover the writer and journal independently
 of the media exporter.
+
+The [media exporter](../../../src/tools/q3converter/Q3Products.inl) exercises
+both sinks with `jkxQ3Convert --title <jk2|jk3> <pack|loose> <retail-base>`.
+Use an isolated writable profile. These development commands select images,
+RoQs and audio from the effective source index. They write to
+`jkx/products/` under the profile. A seekable buffer holds one converted
+member at a time, including WAV header rewrites. The exporter sorts references
+because moving records containing inline strings with a byte sort caused a
+heap failure on the first run. It reads back the first member during output
+and verifies every finalized member against its planned name, compression,
+length, CRC and payload hash before committing.
+
+Run `python tools/tests/jkx_converter_pack.py --q4 <retail-q4-root>` after
+staging. All ten isolated Vulkan worker runs passed on client `e552702f3839`
+after the sort correction. The synthetic PK3 contained three TGA images
+and an 8-bit PCM sample. Loose and packed payloads matched the expected
+images and 16-bit WAV. Both installation orders produced the same four
+PK4s and two records byte for byte. Repeat export kept package timestamps,
+one image edit replaced only its pack, and same-length damage in either
+title prevented publication. The BSP-only comparison against Q0 passed
+for Kejim Post and both Yavin maps. Local evidence lives in
+`.tmp/jkx/converter-pack/20261225T155935.201990Z/` and
+`.tmp/jkx/bsp-benchmark/20261225T160017.935096Z/`.
+
+The fixture's media index is scoped to the product directory. Q6 must
+qualify real retail handlers, shared ownership and title removal alongside
+the playable scenes. Keep the installation-wide records and startup checks
+below separate from this development fixture.
 
 Give native exporters a common output interface for loose files and archive
 members. Stream converted bytes into one `.pk4.pending` per destination with

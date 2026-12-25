@@ -20015,6 +20015,8 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3Cache.inl"
 #include "Q3PackWriter.inl"
 #include "Q3Publish.inl"
+#include "Q3Products.inl"
+#include "Q3ProductIndex.inl"
 
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
@@ -20093,6 +20095,13 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			}
 			context.mods.Append( args.Argv( first + 1 ) );
 			first += 2;
+		}
+		const bool packed = !idStr::Cmp( args.Argv( first ), "pack" );
+		if ( packed || !idStr::Cmp( args.Argv( first ), "loose" ) ) {
+			if ( args.Argc( ) != first + 2 || !ExportMedia( title, args.Argv( first + 1 ), packed ) ) {
+				common->Warning( "jkxQ3Convert: %s failed for %s", args.Argv( first ), title );
+			}
+			return;
 		}
 		const bool reuse = !idStr::Cmp( args.Argv( first ), "reuse" );
 		if ( reuse || !idStr::Cmp( args.Argv( first ), "cache" ) ) {
