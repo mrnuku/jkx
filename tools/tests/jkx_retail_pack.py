@@ -98,6 +98,17 @@ def check_interface_images(files, owners, title):
         f"materials/{title}_movement.mtr": ["jkx/gfx/damage/shadow.tga", "jkx/gfx/misc/splash.jpg"],
         f"materials/{title}/portraits.mtr": [f"{title}/models/players/bespin_cop/icon_blue.jpg"],
     }
+    if title == "jk2":
+        examples["materials/jk2/classic_icons.mtr"] = [
+            "jkx/gfx/2d/battery.tga", "jkx/gfx/2d/numbers/t_zero.tga",
+            "jkx/gfx/hud/message_on.tga", "jkx/gfx/hud/i_icon_sentrygun.tga",
+        ]
+        fixed = (ROOT / "content/jkx/materials/classic_hud.mtr").read_text(encoding="utf8")
+        paths = set(re.findall(r'map\s+"?(textures/jk2/gfx/[^"\s]+)', fixed))
+        if len(paths) != 51 or any(owners.get(path) != "assets_jk20.pk4" for path in paths):
+            raise ValueError("Missing or misplaced Outcast Classic HUD stages")
+        if any(f"textures/jk2/classic/{Path(path).name.replace('-', '_')}" in owners for path in paths):
+            raise ValueError("Redundant Outcast Classic HUD image")
     if title == "jk3":
         examples.update({
             "materials/jk3/moves.mtr": ["jk3/gfx/menus/datapad2.jpg"],
@@ -112,6 +123,8 @@ def check_interface_images(files, owners, title):
         for path in images:
             if f"textures/{path}" not in slots:
                 raise ValueError(f"{key} lost retail stage {path}")
+        if key.endswith("/classic_icons.mtr") and len(slots) != 16:
+            raise ValueError("Incomplete Outcast Classic HUD icons")
         if key.endswith("/selection.mtr") and len(slots) != 512:
             raise ValueError("Incomplete Academy selection images")
         for slot in slots:
