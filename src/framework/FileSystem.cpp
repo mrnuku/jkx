@@ -162,6 +162,11 @@ idFileOverlayScope::~idFileOverlayScope( ) {
 	fileOverlay = previous;
 }
 
+bool idFileOverlayScope::ReadGenerated( const char *path, idFile *&file ) {
+	file = NULL;
+	return fileOverlay && path && *path && fileOverlay->Read( path, file );
+}
+
 static bool FS_OverlayRoot( const char *basePath ) {
 	return fileOverlay && basePath &&
 		   ( !idStr::Icmp( basePath, "fs_devpath" ) || !idStr::Icmp( basePath, "fs_savepath" ) );
