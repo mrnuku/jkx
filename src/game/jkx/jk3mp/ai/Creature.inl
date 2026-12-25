@@ -1,16 +1,21 @@
 #include "../../gamesys/Timer.h"
 
+static float CreatureDrawJK3MP( ) {
+	return jk2::RandomFloat( gameLocal.random, 0, 1 );
+}
+
 void jkxNPC::CreatureContactJK3MP( bool mine, int damage ) {
 	// Both MP attacks trace forward from currentOrigin, even on a rig
 	// with a mouth bolt. The first object in the way takes the blow.
-	const idVec3 start = jkx::OutcastActorOrigin( *this );
+	const idVec3 forward = idAngles( lookAng.pitch, move.current_yaw, 0 ).ToForward( );
+	const idVec3 start	 = jkx::OutcastActorOrigin( *this );
 	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, start, start + viewAxis[ 0 ] * 54.0f, MASK_SHOT_BOUNDINGBOX, this );
+	gameLocal.TracePoint( this, trace, start, start + forward * 54.0f, MASK_SHOT_BOUNDINGBOX, this );
 	const bool contact = trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_NONE;
 	if ( contact && trace.c.entityNum != ENTITYNUM_WORLD ) {
 		idEntity *hit = gameLocal.entities[ trace.c.entityNum ];
 		if ( hit && hit->fl.takedamage ) {
-			hit->Damage( this, this, viewAxis[ 0 ], "academy_melee_damage", float( damage ), INVALID_JOINT );
+			hit->Damage( this, this, forward, "academy_melee_damage", float( damage ), INVALID_JOINT );
 		}
 	}
 	if ( mine ) {
@@ -26,16 +31,13 @@ void jkxNPC::CreatureContactJK3MP( bool mine, int damage ) {
 void jkxNPC::CreatureAttackJK3MP( bool mine, float height ) {
 	const int now = gameLocal.time;
 	if ( !spawnArgs.FindKey( "attacking" ) ) {
-		// Preserve the conditional random draws for elevated targets.
-		const bool high		   = mine && ( ( height > 10 && jk2::RandomFloat( gameLocal.random, 0, 1 ) > 0.1f ) ||
-										   jk2::RandomFloat( gameLocal.random, 0, 1 ) > 0.8f );
-		const bool shortStrike = mine && !high && jk2::RandomFloat( gameLocal.random, 0, 1 ) > 0.5f;
-		const bool heavy	   = shortStrike && jk2::RandomFloat( gameLocal.random, 0, 1 ) > 0.8f;
-		const jkx::creatureStrike_t strike = jkx::CreatureStrikeJK3MP( mine, high, shortStrike, heavy );
-		const int					extra  = !mine || high ? int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) : 0;
-		spawnArgs.SetInt( "attacking", now + strike.duration + extra );
-		jkx::PlayClipJK3MP( animator, strike.clip );
-		spawnArgs.SetInt( !mine ? "attack_dmg" : strike.heavy ? "attack2_dmg" : "attack1_dmg", now + strike.delay );
+		const jkx::mineAttack_t strike = jkx::CreatureStrikeJK3MP( mine, height, CreatureDrawJK3MP );
+		spawnArgs.SetInt( "attacking", now + strike.duration );
+		jkx::PlayClipJK3MP( animator, strike.animation );
+		spawnArgs.SetInt( !mine					? "attack_dmg"
+						  : strike.damage == 10 ? "attack2_dmg"
+												: "attack1_dmg",
+						  now + strike.impact );
 	} else if ( jkx::TimerDone2( spawnArgs, mine ? "attack1_dmg" : "attack_dmg", now, true ) ) {
 		CreatureContactJK3MP( mine, 5 );
 	} else if ( mine && jkx::TimerDone2( spawnArgs, "attack2_dmg", now, true ) ) {
@@ -44,18 +46,27 @@ void jkxNPC::CreatureAttackJK3MP( bool mine, float height ) {
 	jkx::TimerDone2( spawnArgs, "attacking", now, true );
 }
 
+bool jkxNPC::HoldCreatureGoalJK3MP( ) const {
+	// Howler_Idle issues no movement. Keep the existing Q4 goal available
+	// when the actor resumes its patrol or a script takes control.
+	if ( aifl.scripted || !jkx::CreatureIdleHoldsGoalJK3MP(
+							  !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "minemonster" ),
+							  spawnArgs.GetBool( "look_for_enemies", "1" ), enemy.ent.GetEntity( ) != NULL ) ) {
+		return false;
+	}
+	return jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) &&
+		   jkx::ArenaSpecialist( *this, ForcedMarch( ) ) == jkx::specialistMP_t::Creature;
+}
+
 bool jkxNPC::CreatureBehaviorJK3MP( ) {
 	const char *kind = spawnArgs.GetString( "npc_class" );
 	const bool	mine = !idStr::Icmp( kind, "minemonster" );
 	if ( !mine && idStr::Icmp( kind, "howler" ) ) {
 		return false;
 	}
-	const char *order	 = spawnArgs.GetString( "behavior" );
-	const bool	standard = !*order || !idStr::Icmp( order, "bs_default" ) || !idStr::Icmp( order, "bs_stand_guard" ) ||
-						   !idStr::Icmp( order, "bs_patrol" ) || !idStr::Icmp( order, "bs_stand_and_shoot" ) ||
-						   !idStr::Icmp( order, "bs_hunt_and_kill" );
-	if ( !jkx::CreatureBehaviorJK3MP( jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Enemy, ForcedMarch( ),
-									  jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER, standard ) ) {
+	// ArenaSpecialist already checks weapon, forced march and team.
+	// These two sets intercept exactly the same orders as the probe.
+	if ( !jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) ) {
 		return false;
 	}
 	const int	 now	= gameLocal.time;
@@ -70,19 +81,24 @@ bool jkxNPC::CreatureBehaviorJK3MP( ) {
 			// Only the Mine Monster follows an idle navigation goal.
 			if ( mine ) {
 				UpdateGoalJK3MP( );
+				if ( move.goalEntity ) {
+					move.fl.running = true;
+				}
 			}
 			return true;
 		}
 		spawnArgs.Delete( "creatureWaiting" );
 		UpdateGoalJK3MP( );
-		if ( !move.goalEntity && jkx::TimerDone( spawnArgs, "patrolTime", now ) ) {
+		if ( move.goalEntity ) {
+			move.fl.running = true;
+		} else if ( jkx::TimerDone( spawnArgs, "patrolTime", now ) ) {
 			spawnArgs.SetInt( "patrolTime", now + int( jk2::RandomFloat( gameLocal.random, 0, 10000 ) ) );
 		}
 		// Raven's FIXME applies to both patrols. Only slot zero gets
 		// this proximity shortcut before the ordinary enemy search.
 		idEntity *first = gameLocal.entities[ 0 ];
 		if ( first && first->IsType( idPlayer::Type ) && first->GetInstance( ) == GetInstance( ) &&
-			 ( jkx::ArenaSenseOrigin( *first ) - origin ).LengthSqr( ) < 256 * 256 ) {
+			 jkx::CreatureNoticesJK3MP( mine, ( jkx::ArenaSenseOrigin( *first ) - origin ).LengthSqr( ) ) ) {
 			SetEnemy( first );
 		}
 		if ( !CheckEnemyJK3MP( ) && mine ) {
@@ -99,27 +115,34 @@ bool jkxNPC::CreatureBehaviorJK3MP( ) {
 	if ( visible ) {
 		UpdateGoalJK3MP( );
 	}
-	// An unflagged goalRadius of 128 is a box overlap in NAV_HitNavGoal.
-	if ( !visible || ( move.goalEntity &&
-					   ( move.goalEntity.GetEntity( ) != target ||
-						 !physicsObj.GetAbsBounds( ).IntersectsBounds( idBounds( spot, spot ).Expand( 128 ) ) ) ) ) {
+	// FaceEnemy is a Q4 orientation request, not a pending Raven goal.
+	// NAV_HitNavGoal uses an unflagged box overlap at goalRadius 128.
+	const bool	 goal	 = move.moveCommand != MOVE_FACE_ENEMY && move.goalEntity &&
+						   ( move.goalEntity.GetEntity( ) != target ||
+							 !physicsObj.GetAbsBounds( ).IntersectsBounds( idBounds( spot, spot ).Expand( 128 ) ) );
+	const idVec3 delta	 = spot - origin;
+	const bool	 waiting = spawnArgs.GetBool( "creatureWaiting" );
+	const jkx::creatureActionMP_t action =
+		jkx::CreatureActionJK3MP( mine, visible, goal, delta.x * delta.x + delta.y * delta.y, waiting,
+								  jkx::TimerDone( spawnArgs, "attacking", now ) );
+	if ( action == jkx::creatureActionMP_t::Hunt ) {
 		MoveToEnemy( );
+		move.fl.running = true;
 		return true;
 	}
 	TurnToward( spot );
-	const idVec3 delta	 = spot - origin;
-	const bool	 waiting = spawnArgs.GetBool( "creatureWaiting" );
-	if ( jkx::CreatureAdvanceJK3MP( delta.x * delta.x + delta.y * delta.y, waiting,
-									jkx::TimerDone( spawnArgs, "attacking", now ) ) ) {
+	if ( action == jkx::creatureActionMP_t::Advance ) {
 		if ( jkx::TimerDone2( spawnArgs, "takingPain", now, true ) ) {
 			spawnArgs.Delete( "creatureWaiting" );
 		} else if ( !waiting ) {
 			MoveToEnemy( );
+			move.fl.running = true;
 		}
 	} else {
 		if ( move.moveCommand == MOVE_TO_ENEMY ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
+		FaceEnemy( );
 		CreatureAttackJK3MP( mine, delta.z );
 	}
 	return true;

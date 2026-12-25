@@ -258,6 +258,11 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 		   move.moveCommand != MOVE_TO_POSITION && move.moveCommand != MOVE_TO_POSITION_DIRECT ) ) {
 		return;
 	}
+	if ( HoldCreatureGoalJK3MP( ) ) {
+		move.lastMoveTime = gameLocal.time;
+		delta.Zero( );
+		return;
+	}
 	// Arena NPC clips have no baked stride. The server translates Raven's
 	// movement command into the local delta consumed by GetAnimMoveDelta.
 	idVec3 direction = move.seekPos - physicsObj.GetOrigin( );

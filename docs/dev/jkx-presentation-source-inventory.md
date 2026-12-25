@@ -7594,3 +7594,7 @@ This review covers arena presentation only. Both campaigns retain their own obje
 ### X7 Classic team colors
 
 The four-client CTF check exposed a second instance of the font atlas defect fixed in d82590ceb. DrawTeamOverlayMP supplied a red surface color while ArenaImageMP emitted a vertex-colored stage. The submitted vertices are white, including the rotated radar arrow. Convert the two titles' team images to read the surface color and alpha. Keep the texture data and geometry intact. The arena-text receipt must be refreshed for an existing installation. The asset check now verifies the material keyword in each title.
+
+## X8 wake and pursue creatures
+
+Academy SP Sand Creature pulses use the movement particle converter with the source-oriented image alpha. Existing non-movement particles, tails, intervals and camera-facing effects keep their original path. Check wclouda and the sand mark against the authored motion and breach effect in the [creature batch](jkx-npc-source-inventory.md#x8-wake-and-pursue-creatures).

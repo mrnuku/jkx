@@ -3,10 +3,11 @@
 #include "../../../Game_local.h"
 #include "../../../ai/AI_Manager.h"
 #include "MineMonster.h"
-#include "MineMonsterPolicy.h"
+#include "../../ai/MineMonsterPolicy.h"
 #include "../../gamesys/Timer.h"
 #include "../../OutcastRandom.h"
 #include "../../weapon/SaberBlade.h"
+#include "../../weapon/WeaponFire.h"
 
 CLASS_DECLARATION( jkxNPC, jkxMineMonster )
 END_CLASS
@@ -17,7 +18,8 @@ END_CLASS_STATES
 
 bool jkxMineMonster::MineBehavior( ) const {
 	if ( gameLocal.isMultiplayer || team != AITEAM_STROGG || aifl.scripted || CinematicOwnsBehavior( ) ||
-		 ForcedMarch( ) || spawnArgs.GetBool( "temporarySearch" ) ) {
+		 ForcedMarch( ) || spawnArgs.GetBool( "temporarySearch" ) || spawnArgs.GetBool( "emplaced" ) ||
+		 !jkx::MineWeaponAllowsSP( GetGameTitle( ) == jkx::GAME_JK3, jkxWeaponFire::Equipped( *this ) ) ) {
 		return false;
 	}
 	const char *state = spawnArgs.GetString( "behavior", "bs_default" );
@@ -30,18 +32,29 @@ bool jkxMineMonster::CheckActions( ) {
 	return !MineBehavior( ) && jkxNPC::CheckActions( );
 }
 
+bool jkxMineMonster::UpdateRunStatus( ) {
+	// Both Idle and Patrol clear BUTTON_WALKING before following a goal.
+	// The ordinary NPC patrol handler would select walking again.
+	if ( jkx::MineRunSP( move.fl.moving, move.goalEntity.GetEntity( ) != NULL, move.fl.noRun ) && MineBehavior( ) ) {
+		move.fl.idealRunning = true;
+		return !move.fl.running;
+	}
+	return jkxNPC::UpdateRunStatus( );
+}
+
 bool jkxMineMonster::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	if ( gameLocal.isMultiplayer ) {
 		return jkxNPC::Pain( inflictor, attacker, damage, dir, location );
 	}
 	PlayPainSound( damage );
-	if ( !jkx::MineInterruptSP( damage ) ) {
+	const int duration = jkx::MinePainDuration( damage );
+	if ( !duration ) {
 		return false;
 	}
 	// The two releases remove "attacking1_dmg" and "attacking2_dmg".
 	// Their real attack1_dmg / attack2_dmg timers survive the interruption.
 	spawnArgs.Delete( "attacking" );
-	spawnArgs.SetInt( "takingPain", gameLocal.time + 1350 );
+	spawnArgs.SetInt( "takingPain", gameLocal.time + duration );
 	spawnArgs.SetBool( "mineWaiting", true );
 	move.current_yaw = spawnArgs.GetFloat( "lastPathYaw" );
 	move.ideal_yaw	 = move.current_yaw;
@@ -55,9 +68,6 @@ bool jkxMineMonster::Pain( idEntity *inflictor, idEntity *attacker, int damage, 
 
 void jkxMineMonster::Patrol( ) {
 	const bool goal = move.fl.moving && move.goalEntity;
-	if ( goal && !move.fl.noRun ) {
-		move.fl.idealRunning = true;
-	}
 	if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 		return;
 	}
@@ -68,7 +78,7 @@ void jkxMineMonster::Patrol( ) {
 	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player && player->health > 0 && player->GetInstance( ) == GetInstance( ) &&
-		 jkx::MineSensePlayerSP(
+		 jkx::MineSensePlayer(
 			 ( jkx::OutcastActorOrigin( *player ) - jkx::OutcastActorOrigin( *this ) ).LengthSqr( ) ) ) {
 		SetEnemy( player );
 	}
@@ -103,7 +113,7 @@ static float MineAttackRoll( ) {
 void jkxMineMonster::Attack( float height ) {
 	const int now = gameLocal.time;
 	if ( !spawnArgs.FindKey( "attacking" ) ) {
-		const jkx::mineAttack_t attack = jkx::MineAttackSP( height, MineAttackRoll );
+		const jkx::mineAttack_t attack = jkx::MineAttack( height, MineAttackRoll );
 		spawnArgs.SetInt( "attacking", now + attack.duration );
 		const int clip = animator.GetAnim( attack.animation );
 		if ( clip ) {
@@ -127,15 +137,19 @@ void jkxMineMonster::Combat( ) {
 	const bool visible = actor ? TargetVisibleSP( *static_cast<idActor *>( target ), false ) : enemy.fl.visible;
 	// MAX_DISTANCE is the goal threshold. The shorter bite range still
 	// requires closing the last gap after that navigation goal is reached.
+	const idBounds &bounds = physicsObj.GetAbsBounds( );
 	if ( !visible || ( move.fl.moving && move.goalEntity &&
-					   ( move.goalEntity != target || ( goal - origin ).LengthSqr( ) > 128 * 128 ) ) ) {
+					   ( move.goalEntity != target ||
+						 !jkx::MineReachedSP( GetGameTitle( ) == jkx::GAME_JK3, ( goal - origin ).LengthSqr( ),
+											  bounds.ContainsPoint( goal ),
+											  bounds.IntersectsBounds( idBounds( goal, goal ).Expand( 128 ) ) ) ) ) ) {
 		MoveToEnemy( );
 		return;
 	}
 	const int  now	   = gameLocal.time;
 	const bool waiting = spawnArgs.GetBool( "mineWaiting" );
 	FaceEnemy( );
-	if ( jkx::MineAdvanceSP( origin.Dist2XY( goal ), waiting, jkx::TimerDone( spawnArgs, "attacking", now ) ) ) {
+	if ( jkx::MineAdvance( origin.Dist2XY( goal ), waiting, jkx::TimerDone( spawnArgs, "attacking", now ) ) ) {
 		if ( jkx::TimerDone2( spawnArgs, "takingPain", now, true ) ) {
 			spawnArgs.Delete( "mineWaiting" );
 		} else if ( !waiting ) {
@@ -150,14 +164,10 @@ stateResult_t jkxMineMonster::State_MineMonster( const stateParms_t &parms ) {
 	if ( !MineBehavior( ) ) {
 		return State_DefaultCombat( parms );
 	}
-	if ( !parms.stage ) {
-		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
-		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
-		return SRESULT_STAGE( 1 );
-	}
-	if ( gameLocal.time < spawnArgs.GetInt( "mineThink" ) || IsFrozenSolid( ) ) {
+	if ( health <= 0 || gameLocal.time < spawnArgs.GetInt( "mineThink" ) || IsFrozenSolid( ) ) {
 		return SRESULT_WAIT;
 	}
+	move.fl.allowAnimMove = true;
 	spawnArgs.SetInt( "mineThink", gameLocal.time + 100 );
 	if ( enemy.ent && enemy.ent->health <= 0 ) {
 		ClearEnemy( );
@@ -166,6 +176,18 @@ stateResult_t jkxMineMonster::State_MineMonster( const stateParms_t &parms ) {
 		Combat( );
 	} else {
 		Patrol( );
+	}
+	// This rig has no leg or torso channel. Let full-body pain and
+	// attack clips finish before the next PM_Footsteps gait takes over.
+	const idAnimBlend *body = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	if ( !body->AnimNum( ) || body->IsDone( gameLocal.time ) || body->GetCycleCount( ) < 0 ) {
+		UpdateRunStatus( );
+		move.fl.running	  = move.fl.idealRunning;
+		const bool moving = move.fl.moving && CanMove( );
+		const int  gait	  = animator.GetAnim( !moving ? "BOTH_STAND1" : move.fl.running ? "BOTH_RUN1" : "BOTH_WALK1" );
+		if ( gait && body->AnimNum( ) != gait ) {
+			animator.CycleAnim( ANIMCHANNEL_ALL, gait, gameLocal.time, 0 );
+		}
 	}
 	return SRESULT_WAIT;
 }

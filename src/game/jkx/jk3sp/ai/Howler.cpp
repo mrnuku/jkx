@@ -2,7 +2,7 @@
 #include "Howler.h"
 #include "BoltPolicy.h"
 #include "EffectLoop.inl"
-#include "../../sp/ai/HowlerPolicy.h"
+#include "../../ai/HowlerPolicy.h"
 #include "../../ai/AlertEvents.h"
 #include "../../combat/BoltRange.h"
 #include "../../weapon/SaberBlade.h"
@@ -30,7 +30,7 @@ void jkxHowler::TryDamage( bool tongue, int damage ) {
 	// when Academy explicitly requests the animated tongue segment.
 	const bool academy	 = AcademyBehavior( );
 	idVec3	   start	 = jkx::OutcastActorOrigin( *this );
-	idVec3 direction = viewAxis[ 0 ];
+	idVec3	   direction = viewAxis[ 0 ];
 	idVec3	   end		 = start + direction * ( academy ? 108.0f : 54.0f );
 	if ( tongue ) {
 		if ( !jkx::GetBoltPosition( *this, NULL, "Tongue01", start ) ||
@@ -235,9 +235,12 @@ void jkxHowler::Attack( float distance, bool howl ) {
 		spawnArgs.SetInt( "attackEnd", end );
 		spawnArgs.SetInt( "attacking", end + ( spawnArgs.GetBool( "berserk" ) ? 0 : Draw( 0, 1500 ) ) );
 		spawnArgs.SetBool( "howling", false );
-		spawnArgs.SetInt( "standing", 0 );
-		spawnArgs.SetInt( "walking", 0 );
-		spawnArgs.SetInt( "running", end + 5000 );
+		// Berserk attacks leave gait timers alone and can chain immediately.
+		if ( !spawnArgs.GetBool( "berserk" ) ) {
+			spawnArgs.SetInt( "standing", 0 );
+			spawnArgs.SetInt( "walking", 0 );
+			spawnArgs.SetInt( "running", end + 5000 );
+		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "HOWLER_ATTACK actor=%s clip=%s distance=%.1f end=%d\n", GetName( ), clip, distance,
 							  end );
@@ -318,10 +321,10 @@ bool jkxHowler::TryJump( const idVec3 &offset, bool retry ) {
 	}
 
 	// Academy NPC_TryJump rotates through eight landing spots to avoid landing on the enemy.
-	const float		 radius			 = 1.5f * ( physicsObj.GetBounds( )[ 1 ].x + target->GetBounds( )[ 1 ].x );
-	const idVec3	 start			 = physicsObj.GetOrigin( );
-	const float		 gravity		 = physicsObj.GetGravity( ).z;
-	int				 side			 = spawnArgs.GetInt( "jumpSide" );
+	const float	 radius	 = 1.5f * ( physicsObj.GetBounds( )[ 1 ].x + target->GetBounds( )[ 1 ].x );
+	const idVec3 start	 = physicsObj.GetOrigin( );
+	const float	 gravity = physicsObj.GetGravity( ).z;
+	int			 side	 = spawnArgs.GetInt( "jumpSide" );
 	for ( int i = 0; i < 8; ++i ) {
 		side			   = jkx::JumpSideJK3( side );
 		const idVec3 probe = target->GetOrigin( ) +
@@ -458,7 +461,7 @@ void jkxHowler::Patrol( bool academy ) {
 		idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( player && player->health > 0 && !player->fl.notarget && !player->IsHidden( ) && !player->noclip &&
 			 player->team != team &&
-			 jkx::HowlerNoticesPlayerSP(
+			 jkx::HowlerNoticesPlayer(
 				 ( player->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) {
 			SetEnemy( player );
 		}
@@ -518,7 +521,13 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 		}
 	}
 	if ( enemy.ent && enemy.ent->health <= 0 ) {
-		ClearEnemy( true );
+		// Academy immediately looks for a better opponent but keeps the
+		// corpse of the old one until it loses interest or the body goes.
+		spawnArgs.Delete( "lookForNewEnemy" );
+		const int death = enemy.ent->spawnArgs.GetInt( "deathTime" );
+		if ( !academy || !death || !jkx::HowlerRetainJK3SP( now, death, Draw( 10000, 15000 ) ) ) {
+			ClearEnemy( true );
+		}
 	}
 	if ( !enemy.ent ) {
 		Patrol( academy );
@@ -531,8 +540,8 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 }
 
 stateResult_t jkxHowler::CombatJK3( int now ) {
-	idVec3		 offset	  = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
-	const int	 backup	  = spawnArgs.GetInt( "jumpBackupTime" );
+	idVec3	  offset = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+	const int backup = spawnArgs.GetInt( "jumpBackupTime" );
 	if ( backup ) {
 		const bool sameTarget = spawnArgs.GetInt( "jumpBackupTarget" ) == gameLocal.GetSpawnId( enemy.ent );
 		if ( sameTarget && now < backup && move.moveCommand == MOVE_OUT_OF_RANGE ) {
@@ -606,7 +615,8 @@ stateResult_t jkxHowler::CombatJK3( int now ) {
 void jkxHowler::PursueJK3( const idVec3 &offset, float distance, bool visible ) {
 	const int now = gameLocal.time;
 	if ( !physicsObj.OnGround( ) ) {
-		if ( animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) == animator.GetAnim( "jump" ) ) {
+		const int airborne = animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( );
+		if ( airborne && ( airborne == animator.GetAnim( "jump" ) || airborne == animator.GetAnim( "BOTH_INAIR1" ) ) ) {
 			TryDamage( false, 10 );
 		}
 		return;
@@ -621,11 +631,11 @@ void jkxHowler::PursueJK3( const idVec3 &offset, float distance, bool visible ) 
 		}
 		const bool berserk	  = spawnArgs.GetBool( "berserk" );
 		const bool randomJump = !Draw( 0, visible ? 30 : berserk ? 3 : 10 );
-		if ( ( randomJump || move.fl.blocked ) && TryJump( offset ) ) {
-			return;
-		}
-		if ( !MoveToEnemy( ) ) {
-			if ( randomJump || !TryJump( offset ) ) {
+		// A random leap replaces the move request even when the arc fails.
+		// Do not issue both a second jump attempt and a ground move.
+		if ( randomJump || ( move.fl.blocked && now >= spawnArgs.GetInt( "jumpNextCheckTime" ) ) || !MoveToEnemy( ) ) {
+			TurnToward( enemy.ent->GetPhysics( )->GetOrigin( ) );
+			if ( !TryJump( offset ) ) {
 				Gait( "idle" );
 			}
 			return;
@@ -639,7 +649,7 @@ bool jkxHowler::Pain( idEntity *inflictor, idEntity *attacker, int damage, const
 	if ( !academy && ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ) ) {
 		return jkxNPC::Pain( inflictor, attacker, damage, dir, location );
 	}
-	if ( !jkx::HowlerInterruptSP( academy, spawnArgs.GetBool( "berserk" ), damage ) ) {
+	if ( !jkx::HowlerInterrupt( academy, spawnArgs.GetBool( "berserk" ), damage ) ) {
 		return false;
 	}
 	const bool result = jkxNPC::Pain( inflictor, attacker, damage, dir, location );
@@ -653,13 +663,19 @@ bool jkxHowler::Pain( idEntity *inflictor, idEntity *attacker, int damage, const
 		spawnArgs.SetInt( "aggression", spawnArgs.GetInt( "aggression", "3" ) + damage );
 		StopHowl( );
 	}
+	if ( spawnArgs.FindKey( "lastPathYaw" ) ) {
+		move.current_yaw = spawnArgs.GetFloat( "lastPathYaw" );
+		move.ideal_yaw	 = move.current_yaw;
+		move.turnVel	 = 0;
+		viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	}
 	StopMove( MOVE_STATUS_DONE );
 	const int pain = animator.GetAnim( "pain" );
 	if ( pain ) {
 		animator.PlayAnim( ANIMCHANNEL_ALL, pain, now, 0 );
 	}
 	if ( !academy ) {
-		spawnArgs.SetInt( "takingPain", now + 2900 );
+		spawnArgs.SetInt( "takingPain", now + jkx::HOWLER_PAIN_HOLD );
 		return true;
 	}
 	spawnArgs.SetInt( "takingPain", now + ( pain ? animator.AnimLength( pain ) : 0 ) );

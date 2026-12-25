@@ -209,6 +209,9 @@ struct mapScriptRunner_t {
 	bool				 actorJanBoothReady;
 	bool				 actorHandProps;
 	float			 actorYaw;
+	float				  actorRadius;
+	int					  actorCount;
+	int					  actorHealth;
 	bool			 actorInitialCrouch;
 	bool			 actorSpawnCallback;
 	char				 actorSpawnDef[ 48 ];

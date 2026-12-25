@@ -8,7 +8,8 @@ static bool BuildMineMonster( const char *base, assetSet_t &assets, idStr &out, 
 	}
 	const char *model = "models/players/minemonster/model.glm";
 	const char *rig	  = "models/players/minemonster/minemonster.gla";
-	ExportSkeletal( base, model, rig, role, NULL, NULL, "-", 0.0f, false, &owned );
+	ExportSkeletal( base, model, rig, role, NULL, NULL, "models/players/minemonster/model_default.skin", 0.0f, false,
+					&owned );
 	if ( !owned.Num( ) ) {
 		return false;
 	}
@@ -26,9 +27,12 @@ static bool BuildMineMonster( const char *base, assetSet_t &assets, idStr &out, 
 			common->Warning( "jkxQ3Convert: missing Mine Monster clip %s", clips[ i ] );
 			return false;
 		}
-		out += va( "anim %s models/jk2/%s.md5anim\n", clips[ i ], stem.c_str( ) );
+		// minemonster/animsounds.cfg has one LOWERSOUNDS event at
+		// source frame zero. This rig has a single full-body channel.
+		const char *event = !idStr::Cmp( clips[ i ], "BOTH_RUN1" ) ? " {\nframe 1 sound_body jk2/mine/scuttle\n}" : "";
+		out += va( "anim %s models/jk2/%s.md5anim%s\n", clips[ i ], stem.c_str( ), event );
 		if ( i < int( sizeof( aliases ) / sizeof( aliases[ 0 ] ) ) ) {
-			out += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+			out += va( "anim %s models/jk2/%s.md5anim%s\n", aliases[ i ], stem.c_str( ), event );
 		}
 	}
 	out += "}\nentityDef damage_mine_bite {\n\"damage\" \"1\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" "
@@ -67,7 +71,45 @@ static bool BuildMineMonster( const char *base, assetSet_t &assets, idStr &out, 
 			out += va( "\"snd_%s\" \"%s\"\n", cue.c_str( ), key.c_str( ) );
 		}
 	}
+	sounds += "jk2/mine/scuttle\n{\nminDistance 2\nmaxDistance 30.48\n";
+	for ( int i = 1; i <= 5; ++i ) {
+		sounds += va( "sound/jk2/mine/scuttle%d.wav\n", i );
+	}
+	sounds += "}\n";
 	out += "\"snd_death\" \"jk2/mine/death1\"\n}\n";
+	return true;
+}
+
+static bool BuildGlider( const char *base, assetSet_t &assets, idStr &out, idList<idStr> &owned ) {
+	idDict profile;
+	if ( !ReadOutcastNPCProfile( assets, "glider", profile ) ||
+		 idStr::Icmp( profile.GetString( "playerModel" ), "glider" ) ) {
+		return false;
+	}
+	const char *mesh  = "models/players/glider/model.glm";
+	const char *rig	  = "models/players/glider/model.gla";
+	int			start = owned.Num( );
+	ExportSkeletal( base, mesh, rig, "glider", NULL, NULL, "models/players/glider/model_default.skin", 0.0f, true,
+					&owned );
+	if ( owned.Num( ) == start ) {
+		return false;
+	}
+	start = owned.Num( );
+	ExportSkeletal( base, mesh, rig, "glider_fly", NULL, "GLIDER_FLY", NULL, 0.0f, false, &owned );
+	if ( owned.Num( ) == start ) {
+		return false;
+	}
+	// Glider has just GLIDER_FLY and empty sound tables. Keep its neutral
+	// NPC definition independent of the hostile Mine Monster.
+	out += "model glider_model {\nmesh models/jk2/glider.md5mesh\n"
+		   "anim GLIDER_FLY models/jk2/glider_fly.md5anim\nanim idle models/jk2/glider_fly.md5anim\n}\n"
+		   "entityDef glider {\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk2\"\n\"model\" \"glider_model\"\n"
+		   "\"npc_type\" \"glider\"\n\"npc_class\" \"glider\"\n\"team\" \"2\"\n\"use_combat_bbox\" \"1\"\n"
+		   "\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n\"offsetModel\" \"0 0 24\"\n\"eye_height\" \"58\"\n";
+	out += va( "\"health\" \"%d\"\n\"turn_rate\" \"%d\"\n", profile.GetInt( "health", "100" ),
+			   profile.GetInt( "yawSpeed", "90" ) );
+	NPCProfileFields( profile, out, false );
+	out += "}\n";
 	return true;
 }
 
@@ -86,7 +128,7 @@ static void ExportJK2MineMedia( const char *base ) {
 	idStr		  out;
 	idStr		  sounds;
 	idList<idStr> owned;
-	const bool	  ok = BuildMineMonster( base, assets, out, sounds, owned );
+	const bool	  ok = BuildMineMonster( base, assets, out, sounds, owned ) && BuildGlider( base, assets, out, owned );
 	assets.Close( );
 	if ( ok && PublishGeneratedFile( shaders, sounds.c_str( ), sounds.Length( ) ) ) {
 		owned.Append( shaders );

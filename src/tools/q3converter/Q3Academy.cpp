@@ -502,7 +502,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				output += " generatedNormal";
 			}
 		}
-		output += !oriented &&
+		output += ( !oriented || movement ) &&
 						  ( idStr( image.source ).Find( ".tga" ) >= 0 ||
 							( movement && idStr( image.source ).Find( ".png" ) >= 0 ) ) &&
 						  ( !burst || material != "burst" )
@@ -3475,6 +3475,56 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 }
 
 } // namespace
+
+bool BuildSandPulse( assetSet_t &assets, const char *name, idStr &output, idList<idStr> &sounds ) {
+	const image_t media[] = { { "textures/danger/sand_decal", "textures/danger/sand_decal1.png" },
+							  { "gfx/effects/wclouda", "gfx/effects/wclouda.tga" } };
+	const idStr	  source  = va( "effects/env/%s.efx", name );
+	idList<byte>  bytes;
+	if ( !Source( assets, source, bytes ) ) {
+		return false;
+	}
+	idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, source, lexerFlags );
+	idToken token;
+	int		index = 0;
+	output		  = va( "effect effects/jk3/sand/%s\n{\nsize 512\n", name );
+	while ( lex.ReadToken( &token ) ) {
+		if ( !index && !token.Icmp( "repeatDelay" ) ) {
+			// AI_SandCreature owns the pulse cadence, not an fx_runner.
+			lex.ParseInt( );
+		} else if ( !token.Icmp( "Sound" ) ) {
+			if ( sounds.Num( ) || !lex.ExpectTokenString( "{" ) || !lex.ExpectTokenString( "sounds" ) ||
+				 !lex.ExpectTokenString( "[" ) ) {
+				return false;
+			}
+			while ( lex.ReadToken( &token ) && token != "]" ) {
+				if ( token.Find( "sound/" ) != 0 || token.Find( ".." ) >= 0 || sounds.Num( ) >= 4 ) {
+					return false;
+				}
+				sounds.Append( token );
+			}
+			if ( !sounds.Num( ) || token != "]" || !lex.ExpectTokenString( "}" ) ) {
+				return false;
+			}
+			output += va( "sound \"sand\" { soundShader \"jk3/sand/%s\" }\n", name );
+		} else {
+			const bool tail		= !token.Icmp( "Tail" );
+			const bool oriented = !token.Icmp( "OrientedParticle" );
+			// The spray tail has ten evenly timed samples. Movement uses
+			// a random zero-to-two count and must keep its ranged spawner.
+			const bool distribute = tail && !idStr::Icmp( name, "sand_spray" );
+			if ( ( !tail && !oriented && token.Icmp( "Particle" ) ) ||
+				 !Particle( lex, name, index, output, 0, tail, media, 2, false, NULL, false, distribute, NULL, "jk3",
+							"jk3/sand", oriented, false, false, spriteRotation_t::ACADEMY_SP ) ) {
+				common->Warning( "jkxQ3Convert: unsupported %s component %d", source.c_str( ), index );
+				return false;
+			}
+			++index;
+		}
+	}
+	output += "}\n";
+	return index > 0 && !lex.HadError( );
+}
 
 bool BindArenaHumanoidEvents( assetSet_t &assets, const idStr &actor, idStr &output, int modelStart ) {
 	// CG_G2EvIndexForModel looks beside the GLA. MP NPCs with a humanoid

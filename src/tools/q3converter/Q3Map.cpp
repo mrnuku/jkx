@@ -4136,6 +4136,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( "\"\n\"def_spawn_actor\" \"" );
 			out.Text( runner.actorSpawnDef );
+			if ( runner.actorRadius > 0 ) {
+				out.Text( "\"\n\"radius\" \"" );
+				out.Scalar( runner.actorRadius );
+			}
+			if ( runner.actorCount > 1 || runner.actorCount == -1 ) {
+				out.Text( "\"\n\"spawn_count\" \"" );
+				out.Integer( runner.actorCount );
+			}
+			if ( runner.actorHealth > 0 ) {
+				out.Text( "\"\n\"health\" \"" );
+				out.Integer( runner.actorHealth );
+			}
 			if ( runner.sourceScript[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"source_spawn_script\" \"" );
 				out.Text( runner.sourceScript );

@@ -5,6 +5,7 @@
 #include "../../ai/Capture.h"
 #include "../../gamesys/Timer.h"
 #include "../../weapon/SaberBlade.h"
+#include "../../weapon/ThermalProjectile.h"
 #include "../../weapon/SpecialContact.h"
 #include "../../OutcastRandom.h"
 
@@ -32,6 +33,19 @@ void jkxSandCreature::Present( ) {
 	jkxNPC::Present( );
 }
 
+bool jkxSandCreature::LeavesTurf( const idVec3 &direction, float speed ) const {
+	const float radius = spawnArgs.GetFloat( "radius" );
+	if ( radius <= 0 ) {
+		return false;
+	}
+	const idVec3 home	 = spawnArgs.GetVector( "origin" );
+	const idVec3 current = physicsObj.GetOrigin( );
+	// Raven checks the next hundredth of a second against the authored
+	// turf. A creature pushed outside its range is allowed to come back.
+	return jkx::SandLeaveTurf( radius, current.Dist2XY( home ),
+							   ( current + direction * ( speed / 100 ) ).Dist2XY( home ) );
+}
+
 void jkxSandCreature::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	if ( !Autonomous( ) || !move.fl.moving || !CanMove( ) ) {
 		jkxNPC::ApplyScriptMoveSpeed( delta );
@@ -41,7 +55,7 @@ void jkxSandCreature::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	direction.z		 = 0;
 	direction.Normalize( );
 	const float speed = spawnArgs.GetFloat( move.fl.idealRunning ? "run_speed" : "walk_speed" );
-	delta			  = direction * ( speed * MS2SEC( gameLocal.msec ) );
+	delta			  = LeavesTurf( direction, speed ) ? vec3_origin : direction * ( speed * MS2SEC( gameLocal.msec ) );
 }
 
 void jkxSandCreature::Shake( float scale, int duration ) {
@@ -60,6 +74,9 @@ int jkxSandCreature::Pose( const char *name ) {
 		return 0;
 	}
 	animator.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+	if ( !idStr::Icmp( name, "BOTH_ATTACK1" ) || !idStr::Icmp( name, "BOTH_ATTACK2" ) ) {
+		spawnArgs.SetInt( "sandAttackEnd", gameLocal.time + animator.AnimLength( clip ) );
+	}
 	return animator.AnimLength( clip );
 }
 
@@ -77,6 +94,9 @@ bool jkxSandCreature::Pain( idEntity *inflictor, idEntity *attacker, int damage,
 	// Even a hit during the debounce loses the current vibration.
 	ClearEnemy( );
 	spawnArgs.Delete( "sandGoal" );
+	if ( !spawnArgs.GetInt( "sandSwallowed" ) ) {
+		spawnArgs.Delete( "sandThermal" );
+	}
 	StopMove( MOVE_STATUS_DONE );
 	return react;
 }
@@ -143,29 +163,48 @@ void jkxSandCreature::CheckMovingEnts( ) {
 	idEntity	*nearby[ 128 ];
 	const int	 count = gameLocal.EntitiesTouchingBounds(
 		this, idBounds( origin ).Expand( spawnArgs.GetFloat( "earshot", "1024" ) ), MASK_ALL, nearby, 128 );
-	float	 bestScore = 0;
-	idActor *best	   = NULL;
+	float	  bestScore = 0;
+	idEntity *best		= NULL;
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *ent = nearby[ i ];
-		if ( ent == this || !ent->IsType( idActor::Type ) || ent->fl.notarget || ent->IsHidden( ) ) {
+		if ( ent == this || ent->fl.notarget || ent->IsHidden( ) ) {
 			continue;
 		}
-		idActor	   &actor = *static_cast<idActor *>( ent );
-		const char *kind  = actor.spawnArgs.GetString( "npc_class" );
-		if ( actor.health <= 0 || jkx::CapturedJK3( actor ) || actor.GetGroundEntity( ) != gameLocal.world ||
-			 !idStr::Icmp( kind, "sand_creature" ) || !idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "atst" ) ) {
+		float  speedSquared;
+		idVec3 position;
+		if ( ent->IsType( jkxThermalProjectile::Type ) ) {
+			jkxThermalProjectile &thermal = *static_cast<jkxThermalProjectile *>( ent );
+			if ( !thermal.IsMovingMissile( ) || thermal.spawnArgs.GetInt( "sandHolder" ) ) {
+				continue;
+			}
+			speedSquared = thermal.FlightDeltaSP( ).LengthSqr( );
+			position	 = thermal.GetPhysics( )->GetOrigin( );
+		} else if ( ent->IsType( idActor::Type ) ) {
+			idActor &actor = *static_cast<idActor *>( ent );
+			// Raven commented out the rancor and AT-ST exclusion.
+			if ( actor.health <= 0 || jkx::CapturedJK3( actor ) || actor.GetGroundEntity( ) != gameLocal.world ||
+				 !idStr::Icmp( actor.spawnArgs.GetString( "npc_class" ), "sand_creature" ) ) {
+				continue;
+			}
+			speedSquared = actor.GetPhysics( )->GetLinearVelocity( ).LengthSqr( );
+			position	 = jkx::OutcastActorOrigin( actor );
+		} else {
 			continue;
 		}
-		const float score = jkx::SandScore( actor.GetPhysics( )->GetLinearVelocity( ).LengthSqr( ),
-											( jkx::OutcastActorOrigin( actor ) - origin ).LengthSqr( ) );
+		const float score = jkx::SandScore( speedSquared, ( position - origin ).LengthSqr( ) );
 		if ( score > bestScore ) {
 			bestScore = score;
-			best	  = &actor;
+			best	  = ent;
 		}
 	}
 	if ( best ) {
 		Seek( best->GetPhysics( )->GetOrigin( ) );
-		SetEnemy( best );
+		if ( best->IsType( jkxThermalProjectile::Type ) ) {
+			ClearEnemy( );
+			spawnArgs.SetInt( "sandThermal", gameLocal.GetSpawnId( best ) );
+		} else if ( SetEnemy( best ) ) {
+			spawnArgs.Delete( "sandThermal" );
+		}
 	}
 }
 
@@ -177,6 +216,17 @@ void jkxSandCreature::Travel( bool walk ) {
 		return;
 	}
 	move.fl.idealRunning = !walk;
+	idVec3 direction	 = dest - physicsObj.GetOrigin( );
+	direction.Normalize( );
+	if ( LeavesTurf( direction, spawnArgs.GetFloat( walk ? "walk_speed" : "run_speed" ) ) ) {
+		StopMove( MOVE_STATUS_DONE );
+		return;
+	}
+	MoveEffect( );
+}
+
+void jkxSandCreature::MoveEffect( ) {
+	spawnArgs.SetInt( "sandMoving", gameLocal.time );
 	Shake( 0.375f, 250 );
 	if ( !spawnArgs.GetBool( "sandSlither" ) ) {
 		StartSound( "snd_slither", SND_CHANNEL_BODY, 0, false, NULL );
@@ -194,46 +244,89 @@ void jkxSandCreature::Travel( bool walk ) {
 			spawnArgs.SetInt( "breachDebounce", end + jk2::RandomInteger( gameLocal.random, 10001 ) );
 		}
 	}
+	const char *effect = jkx::TimerDone( spawnArgs, "breaching", now ) ? "fx_sand_move" : "fx_sand_move_breach";
+	if ( *spawnArgs.GetString( effect ) ) {
+		idVec3 point = physicsObj.GetOrigin( );
+		point.z		 = physicsObj.GetAbsBounds( )[ 0 ].z + 2;
+		gameLocal.PlayEffect( spawnArgs, effect, point, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin, false );
+	}
 }
 
-void jkxSandCreature::Chase( idActor &target ) {
+void jkxSandCreature::Chase( idEntity &target ) {
 	const int  now	  = gameLocal.time;
-	const bool locked = spawnArgs.GetBool( "lockedEnemy" );
+	const bool locked = spawnArgs.GetBool( "locked_enemy" );
 	int		   age	  = now - spawnArgs.GetInt( "sandSeen" );
-	if ( ( !locked && age > 10000 ) || jkx::CapturedJK3( target ) || target.health <= 0 ) {
+	idActor	  *actor  = target.IsType( idActor::Type ) ? static_cast<idActor *>( &target ) : NULL;
+	if ( ( !locked && age > 10000 ) || ( actor && ( jkx::CapturedJK3( *actor ) || actor->health <= 0 ) ) ||
+		 ( !actor && ( target.IsHidden( ) || target.spawnArgs.GetInt( "sandHolder" ) ) ) ) {
 		ClearEnemy( );
+		spawnArgs.Delete( "sandThermal" );
+		spawnArgs.Delete( "sandGoal" );
+		spawnArgs.Delete( "locked_enemy" );
 		StopMove( MOVE_STATUS_DONE );
 		return;
 	}
-	const idVec3 origin			 = jkx::OutcastActorOrigin( *this );
-	const float	 distanceSquared = ( jkx::OutcastActorOrigin( target ) - origin ).LengthSqr( );
-	const float	 speedSquared	 = target.GetPhysics( )->GetLinearVelocity( ).LengthSqr( );
-	if ( locked || ( target.GetGroundEntity( ) == gameLocal.world &&
-					 jkx::SandScore( speedSquared, distanceSquared ) >= -37500 && speedSquared > 0 ) ) {
+	const idVec3 origin		  = jkx::OutcastActorOrigin( *this );
+	const idVec3 point		  = actor ? jkx::OutcastActorOrigin( *actor ) : target.GetPhysics( )->GetOrigin( );
+	const float	 speedSquared = actor ? actor->GetPhysics( )->GetLinearVelocity( ).LengthSqr( )
+									  : static_cast<jkxThermalProjectile &>( target ).FlightDeltaSP( ).LengthSqr( );
+	if ( locked ) {
+		spawnArgs.SetInt( "sandSeen", now );
+		age = 0;
+	}
+	if ( jkx::SandTracks( locked, !actor || actor->GetGroundEntity( ) == gameLocal.world, speedSquared,
+						  ( point - origin ).LengthSqr( ) ) ) {
 		Seek( target.GetPhysics( )->GetOrigin( ) );
 		age = 0;
 	}
 	if ( age > 5000 ) {
 		CheckMovingEnts( );
-		if ( enemy.ent.GetEntity( ) != &target ) {
+		if ( actor ? enemy.ent.GetEntity( ) != actor
+				   : gameLocal.GetSpawnId( &target ) != spawnArgs.GetInt( "sandThermal" ) ) {
 			return;
 		}
+		age = now - spawnArgs.GetInt( "sandSeen" );
 	}
-	// Raven deliberately leaves a two-second gap between chasing and searching.
+	// Non-client goals use a common feet plane for attack distance.
+	idVec3 offset = point - origin;
+	if ( !actor ) {
+		offset.z = target.GetPhysics( )->GetAbsBounds( )[ 0 ].z - physicsObj.GetAbsBounds( )[ 0 ].z;
+	}
+	const float distanceSquared = offset.LengthSqr( );
 	if ( jkx::SandChase( age, distanceSquared ) ) {
 		Travel( false );
 	} else {
+		// During the two-second dead zone even a new sound only stirs sand.
 		StopMove( MOVE_STATUS_DONE );
+		if ( !locked && age <= 5000 &&
+			 jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::MINOR, true, jkx::alertSense_t::SOUND ) ) {
+			MoveEffect( );
+		}
 	}
 	if ( !jkx::TimerDone( spawnArgs, "breaching", now ) ) {
 		return;
 	}
 	if ( distanceSquared < 128 ) {
-		Strike( target, false );
-	} else if ( jkx::SandMiss( distanceSquared ) && jkx::TimerDone( spawnArgs, "missDebounce", now ) &&
+		if ( actor ) {
+			move.current_yaw = actor->viewAxis[ 0 ].ToYaw( );
+			move.ideal_yaw	 = move.current_yaw;
+			viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+			Strike( *actor, false );
+		} else {
+			const int length = Pose( "BOTH_ATTACK1" );
+			if ( length > 0 ) {
+				spawnArgs.SetInt( "attacking", now + length );
+				spawnArgs.SetInt( "sandSwallowed", gameLocal.GetSpawnId( &target ) );
+				target.spawnArgs.SetInt( "sandHolder", gameLocal.GetSpawnId( this ) );
+				target.GetPhysics( )->SetContents( 0 );
+				target.GetPhysics( )->SetClipMask( 0 );
+				Shake( 0.75f, length );
+			}
+		}
+	} else if ( actor && jkx::SandMiss( distanceSquared ) && jkx::TimerDone( spawnArgs, "missDebounce", now ) &&
 				origin != spawnArgs.GetVector( "sandMiss" ) && !jk2::RandomInteger( gameLocal.random, 11 ) &&
 				!locked ) {
-		Strike( target, true );
+		Strike( *actor, true );
 		spawnArgs.SetVector( "sandMiss", origin );
 		spawnArgs.SetInt( "missDebounce", now + 3000 + jk2::RandomInteger( gameLocal.random, 7001 ) );
 	}
@@ -251,7 +344,12 @@ void jkxSandCreature::Surface( ) {
 					NULL );
 		spawnArgs.SetInt( "speaking", now + 3000 + jk2::RandomInteger( gameLocal.random, 7001 ) );
 	}
-	if ( !move.fl.moving && spawnArgs.GetBool( "sandSlither" ) ) {
+	if ( jkx::SandSpray( spawnArgs.GetInt( "sandAttackEnd" ) - now ) && *spawnArgs.GetString( "fx_sand_spray" ) ) {
+		const idVec3 point = jkx::OutcastActorOrigin( *this ) - idVec3( 0, 0, 40 );
+		gameLocal.PlayEffect( spawnArgs, "fx_sand_spray", point, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
+							  false );
+	}
+	if ( spawnArgs.GetInt( "sandMoving" ) != now && spawnArgs.GetBool( "sandSlither" ) ) {
 		StopSound( SND_CHANNEL_BODY, false );
 		spawnArgs.Delete( "sandSlither" );
 	}
@@ -287,9 +385,27 @@ stateResult_t jkxSandCreature::State_SandCreature( const stateParms_t &parms ) {
 				victim->PostEventMS( &EV_Remove, 0 );
 			}
 		}
+		idEntityPtr<idEntity> thermal;
+		if ( spawnArgs.GetInt( "sandThermal" ) ) {
+			thermal.SetSpawnId( spawnArgs.GetInt( "sandThermal" ) );
+			if ( !thermal || !thermal->IsType( jkxThermalProjectile::Type ) || thermal->IsHidden( ) ||
+				 spawnArgs.GetInt( "sandSwallowed" ) ) {
+				if ( thermal && thermal->IsType( jkxThermalProjectile::Type ) &&
+					 thermal->spawnArgs.GetInt( "sandHolder" ) == gameLocal.GetSpawnId( this ) ) {
+					static_cast<jkxThermalProjectile *>( thermal.GetEntity( ) )
+						->Explode( NULL, true, NULL, "snd_explode" );
+				}
+				thermal = NULL;
+				spawnArgs.Delete( "sandThermal" );
+				spawnArgs.Delete( "sandSwallowed" );
+				spawnArgs.Delete( "sandGoal" );
+			}
+		}
 		idEntity *target = enemy.ent.GetEntity( );
-		if ( target && target->IsType( idActor::Type ) ) {
-			Chase( *static_cast<idActor *>( target ) );
+		if ( thermal ) {
+			Chase( *thermal.GetEntity( ) );
+		} else if ( target && target->IsType( idActor::Type ) ) {
+			Chase( *target );
 		} else {
 			CheckMovingEnts( );
 			Travel( true );

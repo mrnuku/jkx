@@ -1,31 +1,43 @@
 #include "src/game/jkx/jk3mp/ai/Creature.h"
+#include "src/game/jkx/jk3mp/ai/Specialist.h"
 
 namespace {
 
-// Only an enemy-team profile reaches the two MP specialist combat routines.
-static_assert( !jkx::CreatureBehaviorJK3MP( false, false, false, true ) );
-static_assert( jkx::CreatureBehaviorJK3MP( true, false, false, true ) );
-static_assert( !jkx::CreatureBehaviorJK3MP( true, true, false, true ) );
-static_assert( !jkx::CreatureBehaviorJK3MP( true, false, true, true ) );
-static_assert( !jkx::CreatureBehaviorJK3MP( true, false, false, false ) );
+// NPC_RunBehavior admits the two creatures through its enemy branch.
+constexpr bool ArenaCreatureN14( bool enemy, bool march, bool saber ) {
+	const jkx::weapon_t weapon = saber ? jkx::weapon_t::WP_SABER : jkx::weapon_t::WP_NONE;
+	return jkx::SpecialistJK3MP( jkx::specialistMP_t::Creature, weapon, march, enemy, false ) ==
+		   jkx::specialistMP_t::Creature;
+}
+
+static_assert( !ArenaCreatureN14( false, false, false ) );
+static_assert( ArenaCreatureN14( true, false, false ) );
+static_assert( !ArenaCreatureN14( true, true, false ) );
+static_assert( !ArenaCreatureN14( true, false, true ) );
 static_assert( jkx::CreaturePainJK3MP( false, 9 ) == 0 );
 static_assert( jkx::CreaturePainJK3MP( false, 10 ) == 2900 );
 static_assert( jkx::CreaturePainJK3MP( true, 9 ) == 0 );
 static_assert( jkx::CreaturePainJK3MP( true, 10 ) == 1350 );
-static_assert( !jkx::CreatureAdvanceJK3MP( 54 * 54, false, true ) );
-static_assert( jkx::CreatureAdvanceJK3MP( 54 * 54 + 1, false, true ) );
-static_assert( jkx::CreatureAdvanceJK3MP( 0, true, true ) );
-static_assert( !jkx::CreatureAdvanceJK3MP( 128 * 128, false, false ) );
 
-constexpr jkx::creatureStrike_t howlerBite = jkx::CreatureStrikeJK3MP( false, false, false, false );
-constexpr jkx::creatureStrike_t mineBite1  = jkx::CreatureStrikeJK3MP( true, false, true, false );
-constexpr jkx::creatureStrike_t mineBite2  = jkx::CreatureStrikeJK3MP( true, false, false, false );
-constexpr jkx::creatureStrike_t mineBite3  = jkx::CreatureStrikeJK3MP( true, false, true, true );
-constexpr jkx::creatureStrike_t mineBite4  = jkx::CreatureStrikeJK3MP( true, true, false, false );
-static_assert( howlerBite.duration == 1700 && howlerBite.delay == 200 && !howlerBite.heavy );
-static_assert( mineBite1.duration == 850 && mineBite1.delay == 450 && !mineBite1.heavy );
-static_assert( mineBite2.duration == 1250 && mineBite2.delay == 700 && !mineBite2.heavy );
-static_assert( mineBite3.duration == 850 && mineBite3.delay == 400 && mineBite3.heavy );
-static_assert( mineBite4.duration == 1750 && mineBite4.delay == 950 && mineBite4.heavy );
+struct creatureDrawN14_t {
+	float rolls[ 3 ];
+	int	  next = 0;
+
+	constexpr float operator( )( ) {
+		return rolls[ next++ ];
+	}
+};
+
+constexpr bool StrikeN14( bool mine, float a, float b, float c, int duration, int delay, int damage ) {
+	creatureDrawN14_t		draw   = { { a, b, c } };
+	const jkx::mineAttack_t attack = jkx::CreatureStrikeJK3MP( mine, 0, draw );
+	return attack.duration == duration && attack.impact == delay && attack.damage == damage;
+}
+
+static_assert( StrikeN14( false, 0, 0, 0, 1700, 200, 5 ) );
+static_assert( StrikeN14( true, 0, 0.6f, 0, 850, 450, 5 ) );
+static_assert( StrikeN14( true, 0, 0, 0, 1250, 700, 5 ) );
+static_assert( StrikeN14( true, 0, 0.6f, 0.9f, 850, 400, 10 ) );
+static_assert( StrikeN14( true, 0.9f, 0, 0, 1750, 950, 10 ) );
 
 } // namespace

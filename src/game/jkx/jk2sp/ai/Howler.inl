@@ -4,8 +4,8 @@ void jkxHowler::AttackJK2( ) {
 	const int now = gameLocal.time;
 	if ( !spawnArgs.FindKey( "attacking" ) ) {
 		StopMove( MOVE_STATUS_DONE );
-		spawnArgs.SetInt( "attacking", now + jkx::HowlerRecoveryJK2( jk2::RandomFloat( gameLocal.random, 0, 1 ) ) );
-		spawnArgs.SetInt( "attack_dmg", now + 200 );
+		spawnArgs.SetInt( "attacking", now + jkx::HowlerRecovery( jk2::RandomFloat( gameLocal.random, 0, 1 ) ) );
+		spawnArgs.SetInt( "attack_dmg", now + jkx::HOWLER_BITE_DELAY );
 		const int attack = animator.GetAnim( "melee_attack" );
 		if ( attack ) {
 			animator.PlayAnim( ANIMCHANNEL_ALL, attack, now, 0 );
@@ -26,13 +26,14 @@ void jkxHowler::CombatJK2( ) {
 	}
 	// The original checks line of sight before the attack clock. A wall
 	// delays the bite check until the next clear decision.
-	const float distance = ( target - physicsObj.GetOrigin( ) ).ToVec2( ).Length( );
-	if ( visible && ( !jkx::TimerDone( spawnArgs, "attacking", now ) ||
-					  ( distance <= jkx::HowlerReachSP( false, false ) && !spawnArgs.FindKey( "takingPain" ) ) ) ) {
+	const float distanceSquared = target.Dist2XY( physicsObj.GetOrigin( ) );
+	const bool	hasGoal			= move.fl.moving && move.goalEntity && move.goalEntity != enemy.ent.GetEntity( );
+	if ( jkx::HowlerBite( visible, hasGoal, distanceSquared, spawnArgs.FindKey( "takingPain" ) != NULL,
+						  jkx::TimerDone( spawnArgs, "attacking", now ) ) ) {
 		AttackJK2( );
 		return;
 	}
-	if ( visible && spawnArgs.FindKey( "takingPain" ) ) {
+	if ( visible && !hasGoal && spawnArgs.FindKey( "takingPain" ) ) {
 		jkx::TimerDone2( spawnArgs, "takingPain", now, true );
 		return;
 	}

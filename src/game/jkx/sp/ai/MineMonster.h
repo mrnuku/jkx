@@ -10,6 +10,7 @@ public:
 
 protected:
 	bool CheckActions( ) override;
+	bool UpdateRunStatus( ) override;
 
 private:
 	bool MineBehavior( ) const;

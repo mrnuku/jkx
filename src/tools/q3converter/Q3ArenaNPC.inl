@@ -545,10 +545,39 @@ static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, const idStr
 static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *skin, idStr &materials, idStr &path,
 							 const idStr &stem, uint64_t *budget, idList<idStr> *owned );
 
+// Academy includes both NPC profiles, but the skeletons and animation
+// sets ship with Outcast. A general cast can omit missing optional roles.
+// A scene explicitly referencing one must fail before emitting its spawner.
+static bool OutcastCreatureMedia( const char *role, bool required ) {
+	const bool mine = !idStr::Icmp( role, "minemonster" );
+	if ( !mine && idStr::Icmp( role, "glider" ) ) {
+		return true;
+	}
+	const char *const paths[] = {
+		"def/minemonster.def", mine ? "models/jk2/minemonster.md5mesh" : "models/jk2/glider.md5mesh",
+		mine ? "models/jk2/minemonster_both_attack4.md5anim" : "models/jk2/glider_fly.md5anim",
+		mine ? "sound/minemonster.sndshd" : NULL };
+	for ( const char *path : paths ) {
+		if ( path && fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			const char *message = "jkxQ3Convert: %s Academy %s requires jk2-mine-media (%s missing)\n";
+			if ( required ) {
+				common->Warning( message, "requested", role, path );
+			} else {
+				common->Printf( message, "optional", role, path );
+			}
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
 							uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign = false,
 							idList<arenaMedia_t> *cache = NULL ) {
-	idDict profile;
+	if ( !OutcastCreatureMedia( role, true ) ) {
+		return false;
+	}
+	idDict	   profile;
 	const bool mouse = !campaign && !idStr::Icmp( role, "mouse" );
 	const bool remote = !campaign && !idStr::Icmp( role, "remote_sp" );
 	const bool seeker = !campaign && ( !idStr::Icmp( role, "remote" ) || !idStr::Icmp( role, "seeker" ) );
@@ -585,6 +614,11 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		 !idGameDirPolicy::IsPortableSegment( kind ) || !( scale > 0 && scale <= 10 ) ) {
 		return false;
 	}
+	const bool mine	  = !idStr::Icmp( role, "minemonster" );
+	const bool glider = !idStr::Icmp( role, "glider" );
+	if ( ( mine || glider ) && ( model.Icmp( role ) || kind.Icmp( role ) || scale != 1.0f ) ) {
+		return false;
+	}
 	// One mesh, clip set and voice bank can serve many combat profiles.
 	// Keep every hilt, style, rank and equipment decision on the actor.
 	const idStr key =
@@ -618,6 +652,11 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 				local.fields = "\"team\" \"2\"\n\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
 							   "\"can_pickup_weapons\" \"0\"\n\"weapon_none\" \"1\"\n\"use_aas\" \"aas32\"\n";
 			}
+		} else if ( mine || glider ) {
+			// Inherit the converted clip, sound and collision bindings. Title,
+			// spawn class, hull, health and NPC stats belong to Academy below.
+			local.model	 = model + "_model";
+			local.fields = "\"inherit\" \"" + model + "\"\n";
 		} else if ( !ExportArenaMedia( base, scene, role, assets, decl, work, output, owned, campaign, profile,
 									   local ) ) {
 			return false;
@@ -694,13 +733,16 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		fields += va( "\"saber_offense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_OFFENSE" ) ) );
 		fields += va( "\"saberAnimLevel\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "saberStyle" ) ) );
 	}
-	const int width	 = profile.GetInt( "width", "15" );
+	// Glider inherits playerMins when its profile omits width.
+	const int width	 = profile.GetInt( "width", campaign && glider ? "16" : "15" );
 	const int height = profile.GetInt( "height", "64" );
 	if ( width < 1 || height < 1 || width > 1024 || height > 2048 ) {
 		return false;
 	}
 	decl += "entityDef " + name + " {\n";
-	if ( campaign ) {
+	if ( campaign && ( mine || glider ) ) {
+		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n", mine ? "jkxMineMonster" : "jkxNPC" );
+	} else if ( campaign ) {
 		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n",
 					model == "sand_creature" ? "jkxSandCreature" : "jkxBeast" );
 		if ( model == "mutant_rancor" ) {
@@ -712,6 +754,11 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 					: model == "sentry"		  ? "jkxSentry"
 					: model == "interrogator" ? "jkxInterrogator"
 											  : "jkxNPC" );
+	}
+	if ( campaign && model == "sand_creature" ) {
+		decl += "\"fx_sand_move\" \"effects/jk3/sand/sand_move.fx\"\n"
+				"\"fx_sand_move_breach\" \"effects/jk3/sand/sand_move_breach.fx\"\n"
+				"\"fx_sand_spray\" \"effects/jk3/sand/sand_spray.fx\"\n";
 	}
 	decl += fields;
 	decl += "\"model\" \"" + media->model + "\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";
@@ -797,8 +844,11 @@ static void ExportArenaCast( const char *base ) {
 		return;
 	}
 	idList<arenaMedia_t> cache;
-	bool success = true;
+	bool				 success = true;
 	for ( const char *role : arenaRoles ) {
+		if ( !OutcastCreatureMedia( role, false ) ) {
+			continue;
+		}
 		if ( !ExportArenaNPC( base, "arena", role, assets, decl, work, output, owned, false, &cache ) ) {
 			common->Warning( "jkxQ3Convert: arena profile failed: %s", role );
 			success = false;
@@ -817,6 +867,8 @@ static void ExportArenaCast( const char *base ) {
 	common->Warning( "jkxQ3Convert: arena cast failed" );
 }
 
+#include "Q3SandEffects.inl"
+
 static void ExportCampaignBeasts( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -826,9 +878,16 @@ static void ExportCampaignBeasts( const char *base ) {
 	idStr		  decl;
 	uint64_t	  work	  = 512u * 1024u * 1024u;
 	uint64_t	  output  = 512u * 1024u * 1024u;
-	const char	 *roles[] = { "wampa", "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast" };
-	bool		  ok	  = true;
+	const char	 *roles[] = { "wampa",		 "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast",
+							  "minemonster", "glider" };
+	bool		  ok	  = ExportSandEffects( assets, output, owned );
 	for ( const char *role : roles ) {
+		if ( !ok ) {
+			break;
+		}
+		if ( !OutcastCreatureMedia( role, false ) ) {
+			continue;
+		}
 		if ( !ExportArenaNPC( base, "campaign", role, assets, decl, work, output, owned, true ) ) {
 			common->Warning( "jkxQ3Convert: campaign beast profile failed: %s", role );
 			ok = false;

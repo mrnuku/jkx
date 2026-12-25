@@ -1,40 +1,47 @@
 #pragma once
 
+#include "../../ai/HowlerPolicy.h"
+#include "../../ai/MineMonsterPolicy.h"
+
 namespace jkx {
 
-// NPC_RunBehavior reaches these classes only in the enemy team switch.
-// The stock free Howler still receives its class-specific pain callback.
-constexpr bool CreatureBehaviorJK3MP( bool enemyTeam, bool forcedMarch, bool saber, bool standardOrder ) {
-	return enemyTeam && !forcedMarch && !saber && standardOrder;
-}
-
+// Class pain is installed independently of the enemy-only behavior set.
+// The arena Howler retains the Outcast threshold even on Academy maps.
 constexpr int CreaturePainJK3MP( bool mine, int damage ) {
-	return damage < 10 ? 0 : mine ? 1350 : 2900;
+	return mine ? MinePainDuration( damage ) : HowlerInterrupt( false, false, damage ) ? HOWLER_PAIN_HOLD : 0;
 }
 
-constexpr bool CreatureAdvanceJK3MP( float distanceSq, bool waiting, bool attackDone ) {
-	return ( distanceSq > 54 * 54 || waiting ) && attackDone;
+constexpr bool CreatureNoticesJK3MP( bool mine, float distanceSquared ) {
+	return mine ? MineSensePlayer( distanceSquared ) : HowlerNoticesPlayer( distanceSquared );
 }
 
-struct creatureStrike_t {
-	const char *clip;
-	int			duration;
-	int			delay;
-	bool		heavy;
+constexpr bool CreatureIdleHoldsGoalJK3MP( bool mine, bool look, bool enemy ) {
+	return !mine && !look && !enemy;
+}
+
+enum class creatureActionMP_t {
+	Hunt,
+	Advance,
+	Bite
 };
 
-constexpr creatureStrike_t CreatureStrikeJK3MP( bool mine, bool high, bool shortStrike, bool heavy ) {
-	if ( !mine ) {
-		return { "BOTH_ATTACK1", 1700, 200, false };
+constexpr creatureActionMP_t CreatureActionJK3MP( bool mine, bool visible, bool goal, float distanceSq, bool waiting,
+												  bool attackDone ) {
+	// Both combat routines check LOS and pending navigation before even
+	// servicing a delayed bite. Preserve the timers while pursuing.
+	if ( !visible || goal ) {
+		return creatureActionMP_t::Hunt;
 	}
-	if ( high ) {
-		return { "BOTH_ATTACK4", 1750, 950, true };
+	const bool advance = mine ? MineAdvance( distanceSq, waiting, attackDone )
+							  : !HowlerBite( visible, goal, distanceSq, waiting, attackDone );
+	return advance ? creatureActionMP_t::Advance : creatureActionMP_t::Bite;
+}
+
+template<class Draw> constexpr mineAttack_t CreatureStrikeJK3MP( bool mine, float height, Draw &draw ) {
+	if ( mine ) {
+		return MineAttack( height, draw );
 	}
-	if ( !shortStrike ) {
-		return { "BOTH_ATTACK2", 1250, 700, false };
-	}
-	return heavy ? creatureStrike_t{ "BOTH_ATTACK3", 850, 400, true }
-				 : creatureStrike_t{ "BOTH_ATTACK1", 850, 450, false };
+	return { "BOTH_ATTACK1", HowlerRecovery( draw( ) ), HOWLER_BITE_DELAY, 5 };
 }
 
 } // namespace jkx

@@ -7,6 +7,8 @@
 namespace q3converter {
 
 inline constexpr const char *arenaRoles[] = { "rancor",
+											  "minemonster",
+											  "glider",
 											  "luke",
 											  "desann",
 											  "tavion",
@@ -234,8 +236,54 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 	return { };
 }
 
+inline const char *LegacyCreature( const entityView_t &entities, const entityString_t &type ) {
+	if ( entities.Equal( type, "NPC_MineMonster" ) ) {
+		return "minemonster";
+	}
+	if ( entities.Equal( type, "NPC_Monster_Glider" ) ) {
+		return "glider";
+	}
+	return NULL;
+}
+
+inline bool CampaignBeast( const char *role ) {
+	const char *names[] = { "minemonster",		  "glider", "rancor", "mutant_rancor", "sand_creature",
+							"sand_creature_fast", "wampa" };
+	for ( const char *name : names ) {
+		if ( !idStr::Icmp( role, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
 inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const entityString_t &type,
 									 bool multiplayer ) {
+	const char *legacy = LegacyCreature( entities, type );
+	if ( legacy ) {
+		return { legacy };
+	}
+	if ( !multiplayer ) {
+		if ( entities.Equal( type, "NPC_Monster_Mutant_Rancor" ) ) {
+			return { "mutant_rancor" };
+		}
+		if ( entities.Equal( type, "NPC_Monster_Wampa" ) ) {
+			return { "wampa" };
+		}
+		const bool sand = entities.Equal( type, "NPC_Monster_Sand_Creature" );
+		if ( sand || entities.Equal( type, "NPC_Monster_Rancor" ) ) {
+			float flags = 0;
+			bool  found = false;
+			if ( !entities.Scalar( i, "spawnflags", flags, found ) || !( flags >= 0 && flags <= 65535 ) ||
+				 flags != int( flags ) ) {
+				return { };
+			}
+			const bool alternate = ( int( flags ) & 1 ) != 0;
+			if ( sand ) {
+				return { alternate ? "sand_creature_fast" : "sand_creature" };
+			}
+			return { alternate ? "mutant_rancor" : "rancor" };
+		}
+	}
 	// These campaign aliases overwrite NPC_type before SP_NPC_spawner.
 	if ( !multiplayer ) {
 		for ( const arenaDroid_t &profile : arenaDroids ) {

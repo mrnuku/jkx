@@ -369,6 +369,10 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		spawnArgs.Delete( "attacking" );
 		spawnArgs.SetInt( "takingPain", now + hold );
 		spawnArgs.SetBool( "creatureWaiting", true );
+		// NPC_MoveToGoal saved the last route even during a combat slide.
+		// Restore its facing for the flinch without replacing the next aim.
+		move.current_yaw = idMath::AngleNormalize180( spawnArgs.GetFloat( "lastPathYaw" ) );
+		viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
 		return jkx::PlayClipJK3MP( animator, "BOTH_PAIN1" ) > 0;
 	}
 	if ( jkx::ArenaBeast( kind ) ) {

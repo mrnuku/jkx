@@ -11,6 +11,7 @@
 #include "../mp/ObjectContact.h"
 #include "../sp/weapon/ThermalRoll.h"
 #include "../ai/AlertEvents.h"
+#include "../ai/Capture.h"
 
 #include "ThermalShockwave.inl"
 
@@ -22,8 +23,8 @@ END_CLASS
 
 void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 &pushVelocity,
 								   float timeSinceFire, float power ) {
-	const bool player = GetOwner( ) && GetOwner( )->IsType( idPlayer::Type );
-	const bool fullDamage = player || jkxWeaponShooter::ArenaShooter( GetOwner( ) );
+	const bool				 player		= GetOwner( ) && GetOwner( )->IsType( idPlayer::Type );
+	const bool				 fullDamage = player || jkxWeaponShooter::ArenaShooter( GetOwner( ) );
 	const jkx::gameVariant_t variant	= gameLocal.GameVariant( );
 	const bool				 arena		= variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 	idProjectile::Launch( start, dir, arena ? vec3_origin : pushVelocity, timeSinceFire,
@@ -129,10 +130,29 @@ idVec3 jkxThermalProjectile::ImpactVelocitySP( ) const {
 	return jkx::GravityDelta( FlightDeltaSP( ), physicsObj.GetGravity( ), MS2SEC( elapsed ) );
 }
 
+static idActor *SandHolderJK3SP( const idDict &args ) {
+	idEntityPtr<idEntity> holder;
+	if ( holder.SetSpawnId( args.GetInt( "sandHolder" ) ) && holder && holder->IsType( idActor::Type ) ) {
+		return static_cast<idActor *>( holder.GetEntity( ) );
+	}
+	return NULL;
+}
+
 void jkxThermalProjectile::RunProjectilePhysics( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) || state != LAUNCHED ) {
 		idProjectile::RunProjectilePhysics( );
+		return;
+	}
+	if ( variant == jkx::gameVariant_t::JK3SP && spawnArgs.GetInt( "sandHolder" ) ) {
+		// G_RunMissile follows the mouth while the fuse still thinks.
+		idActor *holder = SandHolderJK3SP( spawnArgs );
+		idVec3	 point;
+		idMat3	 axis;
+		if ( holder && jkx::MonsterJointJK3( *holder, "mouth", point, axis ) ) {
+			physicsObj.SetOrigin( point );
+			UpdateVisuals( );
+		}
 		return;
 	}
 	const int frame = gameLocal.time - Max( gameLocal.previousTime, spawnArgs.GetInt( "thermalLaunch" ) );
@@ -156,10 +176,10 @@ void jkxThermalProjectile::RunProjectilePhysics( ) {
 	if ( gravity != physicsObj.GetGravity( ) ) {
 		physicsObj.SetGravity( gravity );
 	}
-	const idVec3 start	  = physicsObj.GetOrigin( );
-	const idVec3 delta	  = FlightDeltaSP( );
-	const float	 elapsed  = MS2SEC( gameLocal.time - epoch );
-	const idVec3 end	  = jkx::ThermalPositionSP( base, delta, gravity, elapsed );
+	const idVec3 start	 = physicsObj.GetOrigin( );
+	const idVec3 delta	 = FlightDeltaSP( );
+	const float	 elapsed = MS2SEC( gameLocal.time - epoch );
+	const idVec3 end	 = jkx::ThermalPositionSP( base, delta, gravity, elapsed );
 	trace_t		 trace;
 	// idProjectile::Think owns liquid crossings over the complete displacement.
 	const int mask = physicsObj.GetClipMask( ) & ~MASK_WATER;
@@ -400,7 +420,7 @@ void jkxThermalProjectile::CheckSupportMP( int frame ) {
 		const int hit = int( frame * trace.fraction );
 		velocity	  = delta;
 		velocity.z	  = jkx::GravityDelta( velocity.z, -jkx::objectGravityMP, MS2SEC( hit ) );
-		velocity = jkx::BounceItem( velocity, trace.c.normal, 0.5f );
+		velocity	  = jkx::BounceItem( velocity, trace.c.normal, 0.5f );
 	}
 	physicsObj.SetLinearVelocity( velocity );
 }
@@ -420,6 +440,15 @@ bool jkxThermalProjectile::Collide( const trace_t &collision, const idVec3 &velo
 
 void jkxThermalProjectile::ThermalThink( ) {
 	if ( state != LAUNCHED || spawnArgs.GetBool( "thermalWarning" ) ) {
+		return;
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP && spawnArgs.GetInt( "sandHolder" ) ) {
+		idActor *holder = SandHolderJK3SP( spawnArgs );
+		if ( !holder || holder->health <= 0 || gameLocal.time >= holder->spawnArgs.GetInt( "sandAttackEnd" ) ) {
+			PostEventMS( &EV_Explode, 50 + gameLocal.random.RandomInt( 1951 ) );
+		} else {
+			PostEventMS( &EV_ThermalThink, 300 );
+		}
 		return;
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "thermalDeadline" ) ) {
@@ -482,6 +511,19 @@ void jkxThermalProjectile::Explode( const trace_t *collision, bool showExplodeFX
 		return;
 	}
 	CancelEvents( &EV_ThermalThink );
+	if ( variant == jkx::gameVariant_t::JK3SP && spawnArgs.GetInt( "sandHolder" ) ) {
+		// thermalDetonatorExplode substitutes TD_ALT_DAMAGE to the holder
+		// for the normal warning and radius damage, even on a primary throw.
+		fl.takedamage	= false;
+		idActor *holder = SandHolderJK3SP( spawnArgs );
+		if ( holder ) {
+			holder->Damage( this, GetOwner( ), vec3_origin, spawnArgs.GetString( "def_damage" ), 1, INVALID_JOINT );
+		}
+		spawnArgs.Set( "def_splash_damage", "" );
+		jkxThermalShockwave::Detonate( *this, physicsObj.GetOrigin( ) );
+		idProjectile::Explode( collision, showExplodeFX, ignore, sndExplode );
+		return;
+	}
 	if ( collision == NULL && !spawnArgs.GetBool( "thermalWarning" ) ) {
 		spawnArgs.SetBool( "thermalWarning", true );
 		if ( g_debugWeapon.GetBool( ) ) {
