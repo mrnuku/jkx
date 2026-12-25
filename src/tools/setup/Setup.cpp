@@ -4,6 +4,7 @@
 
 #if defined( USE_SDL3 ) && !defined( ID_DEDICATED )
 #include "../../framework/Unzip.h"
+#include "../../framework/DurableFile.h"
 #include "../q3converter/Q3SourceIndex.h"
 #include "../../sys/FolderPolicy.h"
 #include <SDL3/SDL.h>
@@ -186,13 +187,7 @@ bool Save( const idStr &path, const Settings &candidate ) {
 		data += *field;
 		data += "\"\n";
 	}
-	const idStr temp = path + ".tmp";
-	if ( !SDL_SaveFile( temp.c_str( ), data.c_str( ), data.Length( ) ) ||
-		 !SDL_RenamePath( temp.c_str( ), path.c_str( ) ) ) {
-		SDL_RemovePath( temp.c_str( ) );
-		return false;
-	}
-	return true;
+	return openq4::DurableReplaceExact( path, data.c_str( ), data.Length( ) );
 }
 } // namespace
 
@@ -258,6 +253,27 @@ void Startup( ) {
 		SDL_free( directory );
 	}
 	root.BackSlashesToSlashes( );
+	// Serialize the entire selection, including setup.cfg. Each title also
+	// holds the converter's publication lease during its own transaction.
+	const idStr				 installer = Join( root, "installer" );
+	const idStr				 intent	   = Join( installer, "selection.pending" );
+	const idStr				 products  = Join( root, "content/jkx" );
+	openq4::DurableFileLease selection;
+	openq4::DurableFileLease publication;
+	if ( !SDL_CreateDirectory( installer ) || !SDL_CreateDirectory( products ) ||
+		 !selection.TryAcquire( Join( installer, "setup.lock" ) ) ||
+		 !publication.TryAcquire( Join( products, "jkx-publish.lock" ) ) ) {
+		if ( !unattended ) {
+			SDL_ShowSimpleMessageBox( SDL_MESSAGEBOX_ERROR, "JKX", SetupError( INSTALL_FAILED ), nullptr );
+		}
+		common->Warning( "JKX cannot acquire setup and publication locks" );
+		Sys_Quit( );
+		return;
+	}
+	const bool interrupted =
+		openq4::DurableStatusExact( intent ) != openq4::DurableReadResult::Missing ||
+		openq4::DurableStatusExact( Join( products, "jkx-publish.journal" ) ) != openq4::DurableReadResult::Missing;
+	publication.Release( );
 	const idStr path  = Join( root, "setup.cfg" );
 	settings.model	  = "auto";
 	settings.schedule = "background";
@@ -272,9 +288,8 @@ void Startup( ) {
 		Sys_Quit( );
 		return;
 	}
-	const Settings previous		= loaded ? settings : Settings( );
 	const bool	   firstInstall = !unattended && !SDL_GetPathInfo( Join( root, "content/jkx/installation.cfg" ), NULL );
-	if ( requested || !loaded || error || firstInstall ) {
+	if ( requested || !loaded || error || firstInstall || interrupted ) {
 		do {
 			if ( !unattended && !ShowSetup( settings, error ) ) {
 				Sys_Quit( );
@@ -282,7 +297,12 @@ void Startup( ) {
 			}
 			error = Validate( settings );
 			bool cancelled = false;
-			if ( !error && !InstallSelection( settings, previous, cancelled ) ) {
+			// A worker can be killed between title commits. Keep this marker
+			// until both the selected packages and the settings are durable.
+			if ( !error && !openq4::DurableReplaceExact( intent, "setup1\n", 7 ) ) {
+				error = SetupError( SAVE_FAILED );
+			}
+			if ( !error && !InstallSelection( settings, cancelled ) ) {
 				if ( cancelled ) {
 					Sys_Quit( );
 					return;
@@ -290,6 +310,9 @@ void Startup( ) {
 				error = SetupError( INSTALL_FAILED );
 			}
 			if ( !error && !unattended && !Save( path, settings ) ) {
+				error = SetupError( SAVE_FAILED );
+			}
+			if ( !error && !openq4::DurableRemoveExact( intent ) ) {
 				error = SetupError( SAVE_FAILED );
 			}
 			if ( error && unattended ) {

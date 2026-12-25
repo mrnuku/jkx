@@ -261,9 +261,9 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
-release preparation. Q0 through Q5 cover inventory, planning, conversion
-compatibility and the native package writer. Q6 is in progress. Full retail setup,
-first use and startup qualification remain in Q6–Q9.
+release preparation. Q0 through Q6 cover inventory, planning, conversion
+compatibility, the native package writer and retail setup. First use,
+startup verification and release qualification remain in Q7–Q9.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
@@ -273,7 +273,7 @@ first use and startup qualification remain in Q6–Q9.
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
-| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both parent installs, offline restarts and SDL progress checks. Check recovery and remaining full-conversion scene references. |
+| Q6 ✓ | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
@@ -872,6 +872,34 @@ the request for a visible window, forces it hidden for the test, reads
 the half-filled bar and button pixels, and checks outside and Cancel
 clicks, cancellation persistence and window teardown. This does not
 test a real worker kill or a human interaction with the folder picker.
+
+The parent now holds a setup lease across the selection and checks for
+an interrupted publication under the writer lease before mounting packs.
+It retains `installer/selection.pending` until the title transactions
+and interactive settings save succeed. A retry runs the worker's existing
+journal recovery and checks actual installed campaign packs when retiring
+a deselected title. This covers a title committed before a failed save.
+
+On Release client `36603e915a37`, a combined parent launch with an
+unfinished Outcast volume, matching writing journal, stale receipt,
+scratch file and pending selection resumed without forcing setup.
+Installation took 247.031 s. All 15 packs and both records matched the
+direct install. Both retail paths were then made unavailable to the test
+profile. The restart mounted the same packs in 2.563 s with unchanged
+hashes and timestamps. See `.tmp/jkx/retail-pack/20261225T173348.652048Z/`
+for `summary.json` and the separate installed-member audit
+`comparison.json`.
+
+Reproduce with `tools/tests/jkx_retail_pack.py --parent --interrupted`,
+both retail bases and the Quake 4 root. Pass the direct install's
+`summary.json` to `--baseline`, the combined Outcast recipe's
+`outcast-members.json` to `--outcast-reference` and the independent
+Yavin export directory to `--academy-reference`. The comparison
+matched 18,093 members byte for byte, including five map files with
+their placements, seven scripts and 2,031 LWO or MD5 mesh files.
+The five merged voice, caption and vegetation files passed the
+two-scene binding checks. These are export comparisons. Q7 still
+needs to prove engine resolution, compilation and lighting at first use.
 
 #### Automatic installer verification
 

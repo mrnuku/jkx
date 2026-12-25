@@ -3,6 +3,7 @@
 import argparse
 from contextlib import nullcontext
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -15,7 +16,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
-from jkx_setup_recipes import staged_catalog
+from jkx_setup_recipes import MOVIES, SCENES, SPRITES, VOICE, WIND, check_unions, staged_catalog
 from jkx_setup_scenes import scene_files
 
 SHARED = "assets_jkx0.pk4"
@@ -136,7 +137,51 @@ def worker(q4, base, profile, logs, label, title, titles, install=False):
     return result
 
 
-def parent_startup(q4, bases, scratch, logs, summary, baseline):
+def compare_exports(root, packs, outcast, academy):
+    """Compare finished installation members even when ownership moved to media or a shared pack."""
+    expected, merged, wanted = {}, set(), set()
+    if outcast:
+        expected = json.loads(outcast.read_text(encoding="utf-8"))
+        for stem in MAPS["jk2"]:
+            if f"maps/jk2/{stem}.map" not in expected:
+                raise ValueError(f"Incomplete Outcast reference for {stem}")
+    if academy:
+        first, second = [json.loads((academy / f"{stem}.json").read_text(encoding="utf-8")) for stem in SCENES]
+        merged = VOICE | {WIND, SPRITES}
+        if {k for k in first.keys() & second.keys() if first[k] != second[k]} != merged | MOVIES:
+            raise ValueError("Unexpected Academy reference conflicts")
+        for key, digest in (first | second).items():
+            if expected.setdefault(key, digest) != digest:
+                raise ValueError(f"Different cross-title references for {key}")
+        wanted.update(merged)
+        for stem in SCENES:
+            wanted.update((f"maps/jk3/{stem}.script", f"maps/jk3/{stem}.foliage", f"lipsync/jk3_{stem}_captions.lipsync"))
+    owners, text = {}, {}
+    for pack in packs:
+        with ZipFile(root / pack) as archive:
+            for entry in archive.infolist():
+                key = entry.filename
+                if key not in expected:
+                    continue
+                if key in owners:
+                    raise ValueError(f"Duplicate campaign member {key}")
+                owners[key] = pack
+                if key in wanted:
+                    text[key] = archive.read(entry).decode("utf-8")
+                if key not in merged:
+                    with archive.open(entry) as stream:
+                        if hashlib.file_digest(stream, "sha256").hexdigest() != expected[key]:
+                            raise ValueError(f"Installed output differs from campaign export: {pack}/{key}")
+    if owners.keys() != expected.keys():
+        raise ValueError(f"Missing campaign members: {sorted(expected.keys() - owners.keys())[:10]}")
+    if academy:
+        check_unions(text, owners)
+    return dict(identical=len(expected) - len(merged), merged=len(merged),
+                maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
+                models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))
+
+
+def parent_startup(q4, bases, scratch, logs, summary, baseline, references):
     titles = tuple(sorted(bases))
     summary["titles"] = titles
     with tempfile.TemporaryDirectory(prefix="retail-parent-", dir=scratch) as tmp:
@@ -153,6 +198,14 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline):
         spool.parent.mkdir(parents=True)
         spool.write_bytes(b"interrupted export")
         receipt.write_bytes(b"stale")
+        intent = installer / "selection.pending"
+        journal = root / "jkx-publish.journal"
+        if summary["interrupted"]:
+            intent.write_bytes(b"setup1\n")
+            partial = f"assets_{titles[0]}0.pk4"
+            (root / f"{partial}.pending").write_bytes(b"interrupted volume")
+            record = f'jkxPublish 1 writing\n"{partial}" "-" "-"\n'.encode("ascii")
+            journal.write_bytes(record + f'complete "{hashlib.sha256(record).hexdigest()}"\n'.encode("ascii"))
         for label in ("parent", "offline"):
             # Simulate the source going offline without changing the retail installation.
             sources = ["" if title not in bases else
@@ -164,7 +217,7 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline):
             config = "setup1\n" + "".join(f'"{value}"\n' for value in fields)
             (setup / "setup.cfg").write_text(config, encoding="utf-8", newline="\n")
             command = ["+set", "jkx_configured", "1"]
-            if label == "parent":
+            if label == "parent" and not summary["interrupted"]:
                 command.extend(("+set", "jkx_setup", "1"))
             try:
                 log, result = launch(q4, profile, cache, logs, label, command)
@@ -174,7 +227,10 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline):
             if "JKX missing or invalid setup profile" in log or receipt.read_text(encoding="ascii").strip() != titles[-1]:
                 raise RuntimeError(f"Invalid unattended setup or missing installer receipt in {logs}")
             result.update(inspect_products(root, titles, install=True, mounted=True))
-            if spool.exists() or (installer / "source").exists() or not (installer / "progress").stat().st_size:
+            if label == "parent" and any(references):
+                result["comparison"] = compare_exports(root, result["packs"], *references)
+            if (spool.exists() or (installer / "source").exists() or intent.exists() or journal.exists()
+                    or not (installer / "progress").stat().st_size):
                 raise RuntimeError("Installer scratch cleanup or progress reporting failed")
             for pack, info in result["packs"].items():
                 if f"{pack} ({info['members']} files)" not in log:
@@ -198,15 +254,15 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline):
         print("Retail parent installation and offline reuse passed", flush=True)
 
 
-def run(q4, bases, install=False, parent=False, baseline=None):
+def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False, references=(None, None)):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
     print(logs, flush=True)
     results = {}
-    summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, workers=results)
+    summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, interrupted=interrupted, workers=results)
     if parent:
-        return parent_startup(q4, bases, scratch, logs, summary, baseline)
+        return parent_startup(q4, bases, scratch, logs, summary, baseline, references)
     snapshots = {}
     for first, second in (("jk2", "jk3"), ("jk3", "jk2")):
         # Retain hashes across runs so only one retail installation occupies disk.
@@ -252,11 +308,17 @@ if __name__ == "__main__":
     parser.add_argument("--install", action="store_true", help="Include campaign assets and playable maps")
     parser.add_argument("--parent", action="store_true", help="Install the supplied titles through setup, then restart offline")
     parser.add_argument("--baseline", type=Path, help="Compare parent output with a direct --install summary.json")
+    parser.add_argument("--interrupted", action="store_true", help="Resume a pending selection without forcing setup")
+    parser.add_argument("--outcast-reference", type=Path, help="Combined Outcast outcast-members.json")
+    parser.add_argument("--academy-reference", type=Path, help="Independent yavin1.json and yavin1b.json directory")
     args = parser.parse_args()
     bases = {title: path.resolve(strict=True) for title, path in (("jk2", args.outcast), ("jk3", args.academy)) if path}
     if not bases or (not args.parent and len(bases) != 2):
         parser.error("Supply both titles, or at least one with --parent")
-    if args.baseline and not args.parent:
-        parser.error("--baseline requires --parent")
+    refs = (args.outcast_reference, args.academy_reference)
+    if (args.baseline or args.interrupted or any(refs)) and not args.parent:
+        parser.error("Startup checks require --parent")
+    if (refs[0] and not args.outcast) or (refs[1] and not args.academy):
+        parser.error("Supply the corresponding game for each scene reference")
     with staged_catalog() if args.install or args.parent else nullcontext():
-        run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline)
+        run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline, args.interrupted, refs)

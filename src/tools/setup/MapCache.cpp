@@ -7,7 +7,6 @@
 #include "../q3converter/Q3MapList.h"
 #include "../../idlib/CryptoHash.h"
 #include "../../framework/GameDirPolicy.h"
-#include "../../framework/DurableFile.h"
 #include "../../sys/FolderPolicy.h"
 #include <SDL3/SDL.h>
 
@@ -757,20 +756,18 @@ void InstallProgress( int step, int total, const char *item, uint64_t bytes ) {
 	SDL_SaveFile( installProgressPath, &current, sizeof( current ) );
 }
 
-bool InstallSelection( const Settings &settings, const Settings &previous, bool &cancelled ) {
+bool InstallSelection( const Settings &settings, bool &cancelled ) {
 	cancelled = false;
 	idStr dir = Root( );
 	dir.AppendPath( "installer" );
-	openq4::DurableFileLease lease;
-	if ( !SDL_CreateDirectory( dir ) || !lease.TryAcquire( dir + "/setup.lock" ) ) {
-		return false;
-	}
 	// Finish requested installs before retiring a deselected title.
 	for ( int phase = 0; phase <= 1; ++phase ) {
 		for ( int i = 0; i < 2; ++i ) {
 			const idStr &source = i ? settings.academy : settings.outcast;
-			const idStr &old	= i ? previous.academy : previous.outcast;
-			if ( phase ? !source.IsEmpty( ) || old.IsEmpty( ) : source.IsEmpty( ) ) {
+			// A cancelled selection can have committed a title that is
+			// absent from the last saved setup.cfg. Consult its actual pack.
+			const idStr pack = idStr( Root( ) ) + ( i ? "content/jkx/assets_jk33.pk4" : "content/jkx/assets_jk23.pk4" );
+			if ( phase ? !source.IsEmpty( ) || !Regular( pack ) : source.IsEmpty( ) ) {
 				continue;
 			}
 			Recipe request;
@@ -782,6 +779,7 @@ bool InstallSelection( const Settings &settings, const Settings &previous, bool 
 			if ( SDL_GetPathInfo( done, NULL ) ||
 				 ( !phase && !SDL_SaveFile( dir + "/source", source.c_str( ), source.Length( ) ) ) ||
 				 !BeginInstallProgress( request.name ) ) {
+				SDL_RemovePath( dir + "/source" );
 				return false;
 			}
 			const bool ok = Launch( request, dir, phase, &settings, &cancelled );
