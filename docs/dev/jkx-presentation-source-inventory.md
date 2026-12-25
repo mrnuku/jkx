@@ -1,5 +1,29 @@
 # Outcast and JKX client presentation
 
+## Q6 Academy audio
+
+Academy mission selection now binds the retail weapons, mission and
+summary recordings to the existing selection fields. The optional
+menu cue remains optional. The paired detpack and mine slots retain
+one sample. Menu visibility, focus and action ordering from
+`fab705f9d` are unchanged. Only the sample member changes.
+
+Howler, duelist and droid declarations keep the playback names,
+looping flags and distance settings. The native exporter resolves
+the authored path, including the R2 bank used by R5's second motor.
+The three direct scepter consumers and the recharge declaration
+use the retail weapon directory. See the [Jedi](jkx-jedi-source-inventory.md#q6-academy-audio)
+and [NPC](jkx-npc-source-inventory.md#q6-academy-audio) checks.
+The conversion checks do not establish audible gameplay parity.
+
+The block review also followed the existing Help call into
+`Paragraph` with its default spacing and inset from `209adb8d1`.
+The skeletal export, source lookup, namespace and emitter decisions
+retain their signatures in their extracted converter files. The
+inline death-drop and blade-color helpers from `2ecc29637` and
+`e07935edb` still use actor title and equipment slot respectively.
+These dependency updates carry no new gameplay credit.
+
 ## Q6 gameplay sound bindings
 
 The PK3 sound index owns 40 direct Outcast gameplay samples and five

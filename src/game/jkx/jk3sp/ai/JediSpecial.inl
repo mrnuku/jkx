@@ -168,7 +168,7 @@ bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
 	if ( spawnArgs.GetBool( "scepter" ) && OffhandHilt( ) ) {
 		const bool slam = jkx::ScepterSlamJK3( reach, spawnArgs.GetInt( "aggression" ) );
 		if ( slam && JediRandomInt( 21 ) == 0 ) {
-			return StartSpecialJK3( "BOTH_TAVION_SCEPTERGROUND", "sound/jk3/duelist_slam_warmup.wav", 0 );
+			return StartSpecialJK3( "BOTH_TAVION_SCEPTERGROUND", "sound/jk3/weapons/scepter/slam_warmup.wav", 0 );
 		}
 	}
 	return false;
@@ -219,8 +219,8 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 			}
 		}
 		if ( slam ) {
-			StartSoundShader( declManager->FindSound( "sound/jk3/duelist_slam.wav" ), SND_CHANNEL_ITEM, 0, false,
-							  NULL );
+			StartSoundShader( declManager->FindSound( "sound/jk3/weapons/scepter/slam.wav" ), SND_CHANNEL_ITEM, 0,
+							  false, NULL );
 			ScepterSlamJK3( trace.endpos, skill );
 			return;
 		}

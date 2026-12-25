@@ -73,10 +73,7 @@ struct selectionMedia_t {
 		// The trip mine button also plays the detpack cue.
 		idStr target = selectionSounds.GetString( args[ 6 ] );
 		if ( target.IsEmpty( ) ) {
-			target = va( "sound/jk3/selection/select%d.wav", slot );
-			idFile_Memory audio;
-			if ( !BuildCampaignSound( assets, args[ 6 ], audio ) ||
-				 !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {
+			if ( !BindCampaignSound( assets, args[ 6 ], target ) ) {
 				common->Warning( "jkxQ3Convert: cannot export weapon selection sound %s", args[ 6 ].c_str( ) );
 				return false;
 			}
@@ -140,10 +137,11 @@ struct selectionMedia_t {
 									( !idStr::Icmp( prefix, "forcehelp_" ) || !idStr::Icmp( prefix, "weaponhelp_" ) ) &&
 									lex.CheckTokenString( "sound/misc/nomenu.wav" ) &&
 									!fields.FindKey( "snd_nomenu" ) ) {
-							idFile_Memory audio;
-							if ( BuildCampaignSound( assets, "sound/misc/nomenu.wav", audio ) ) {
-								const char *target = "sound/jk3/selection/nomenu.wav";
-								if ( !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {
+							assetReference_t entry;
+							if ( assets.Find( "sound/misc/nomenu.wav", entry ) ||
+								 assets.Find( "sound/misc/nomenu.mp3", entry ) ) {
+								idStr target;
+								if ( !BindCampaignSound( assets, entry.name, target ) ) {
 									return false;
 								}
 								fields.Set( "snd_nomenu", target );
@@ -469,10 +467,8 @@ bool Selection( assetSet_t &assets ) {
 		idStr		cue;
 		source.ExtractFileBase( cue );
 		cues.Append( cue );
-		const idStr	  target = va( "sound/jk3/selection/%s.wav", missions[ i ] );
-		idFile_Memory audio;
-		if ( source.IsEmpty( ) || !BuildCampaignSound( assets, source, audio ) ||
-			 !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {
+		idStr target;
+		if ( source.IsEmpty( ) || !BindCampaignSound( assets, source, target ) ) {
 			common->Warning( "jkxQ3Convert: invalid mission acknowledgment %s (%s)", key.c_str( ), source.c_str( ) );
 			return false;
 		}
@@ -518,11 +514,9 @@ bool Selection( assetSet_t &assets ) {
 			references.Append( line );
 		}
 		names.Append( field );
-		const idStr	  path = "sound/jk3/selection/" + field + ".wav";
-		idFile_Memory audio;
+		idStr path;
 		cue.ToLower( );
-		if ( !BuildCampaignSound( assets, "sound/chars/" + cue + ".mp3", audio ) ||
-			 !WriteAsset( path, audio.GetDataPtr( ), audio.Length( ) ) ) {
+		if ( !BindCampaignSound( assets, "sound/chars/" + cue + ".mp3", path ) ) {
 			common->Warning( "jkxQ3Convert: missing summary audio %s", cue.c_str( ) );
 			return false;
 		}

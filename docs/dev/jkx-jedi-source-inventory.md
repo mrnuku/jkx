@@ -2,6 +2,17 @@
 
 Source baseline: JKX `7e4bfa8b4`, Outcast single-player OpenJK `260c59c2`. Start here for Luke, Tavion, Desann, Reborn and Shadowtrooper decisions. Use the [saber crosswalk](jkx-saber-source-inventory.md) for shared move execution and contact, the [Force crosswalk](jkx-force-source-inventory.md) for power execution, and the [NPC crosswalk](jkx-npc-source-inventory.md) for inherited orders and perception.
 
+## Q6 Academy audio
+
+Academy SP keeps the scepter timing from `23ef37dcb`. The beam
+request starts the warmup with its existing 200 ms offset. The
+slam request retains its reach, aggression and random gates. A
+confirmed slam plays the item-channel hit before applying damage.
+Those direct calls now reference `sound/jk3/weapons/scepter/`.
+Recharge retains its looping shader. The duelist bank uses the
+same retail sound owner as [selection and NPCs](jkx-presentation-source-inventory.md#q6-academy-audio).
+No tactical or MP rule changed.
+
 ## Shared SP reaction voice decisions
 
 Source review on 2026-12-16 covers M079 and M080. Both Raven SP titles and their clean OpenJK counterparts share the bodies in `AI_Jedi.cpp`. Their callers still matter. These are source findings without a new audio or combat trial.

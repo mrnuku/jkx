@@ -1,5 +1,14 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## Q6 Academy audio
+
+Academy droid and Howler profiles keep their original shader keys.
+Droid model and skin selection, including the arena profile dispatch
+from `e30eaa4ca`, stay independent of the physical sound path.
+The R5 loop continues to use the R2 source. The Howler's pain bank
+still steps by 25, and its other banks retain ordered choices and
+attenuation. See [retail sample checks](jkx-presentation-source-inventory.md#q6-academy-audio).
+
 ## Direct sentry destruction
 
 Outcast MP g_items.c turret_die on lethal damage maps to jkxPortableSentry::Killed and RemoveMP. The two-client destroy fixture verified immediate removal without entering the two-second magazine or expiry shutdown. ClientStale delegates to native Q4 and records model and collision release under d_predictionLog.
