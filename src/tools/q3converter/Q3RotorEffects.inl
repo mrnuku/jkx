@@ -161,12 +161,14 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 		def += va( "\"fx_%s_choices\" \"%d\"\n", leaf, choices );
 	}
 	for ( int k = 0; k < choices; ++k ) {
-		idStr &fx = media.effects;
-		fx += "effect " + name;
+		// Native effects are unique-file declarations. MiscModelExplosion
+		// chooses a numbered spawn key before looking up the effect.
+		idStr effect = name;
 		if ( k ) {
-			fx += va( "_%d", k );
+			effect += va( "_%d", k );
+			def += va( "\"fx_%s_%d\" \"%s\"\n", leaf, k, effect.c_str( ) );
 		}
-		fx += "\n{\nsize 512\n";
+		idStr fx	 = "effect " + effect + "\n{\nsize 512\n";
 		int choice = k;
 		for ( int i = 0; i < count; ++i ) {
 			const runnerStage_t &stage		  = stages[ i ];
@@ -180,12 +182,22 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 			}
 		}
 		fx += "}\n";
+		if ( !PublishSceneMedia( effect + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned ) ) {
+			return false;
+		}
 	}
 	return true;
 }
 
 static bool ExportRotorEffects( assetSet_t &assets, const idStr &root, idStr &def, uint64_t &work, uint64_t &output,
 								idList<idStr> &owned ) {
+	// The old bundle registers its first graph under the same name as
+	// the standalone file. Never publish both into a mounted game.
+	const idStr bundle = "effects/" + root + ".fx";
+	if ( fileSystem->ReadFile( bundle, NULL ) >= 0 || fileSystem->ReadFile( bundle + ".pending", NULL ) >= 0 ) {
+		common->Warning( "jkxQ3Convert: conflicting chunk effect bundle '%s'", bundle.c_str( ) );
+		return false;
+	}
 	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
 	idDict		 materials;
 	for ( const char *leaf : rotorEffects ) {
@@ -195,7 +207,5 @@ static bool ExportRotorEffects( assetSet_t &assets, const idStr &root, idStr &de
 		}
 	}
 	return PublishSceneMedia( "materials/" + root + ".mtr", media.materials.c_str( ), media.materials.Length( ), output,
-							  owned ) &&
-		   PublishSceneMedia( "effects/" + root + ".fx", media.effects.c_str( ), media.effects.Length( ), output,
 							  owned );
 }

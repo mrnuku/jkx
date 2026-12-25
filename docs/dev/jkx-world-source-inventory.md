@@ -4891,3 +4891,9 @@ items or forget a previous carrier. Only loose items return after 30 seconds.
 Native frame cadence replaces the 50 ms thinker. D6RelicTest checks death,
 fade, replacement and deadline boundaries. Live carrier transitions still
 need a staged Holocron arena.
+
+### X7 arena debris declarations
+
+Academy MP breakable brushes and rotating machinery use the same chunk bank. The native effect parser stops after the first declaration in each unique file. The previous grouped export registered glass but left rock and other effects unavailable. ExportRotorEffects and RotorGraph now emit one file per graph and bind numbered choices to the keys consumed by MiscModelExplosion. Existing effect timing, material resolution, damage and actor dispatch stay with their prior owners. The five Siege return bindings remain independent. Korriban generated 18 chunk graphs and five return graphs. No SP or Outcast dispatch changed.
+
+The CTF1 export also exposes six unbound projected surface lights for later environmental presentation review. Q3Map.cpp emits three bindings each to q3_mover_19 and q3_mover_135 while the active platform entities use q3_plat_19 and q3_plat_135. Check the bound mover name against the generated entity set and the projected light transform during travel. The lift and objective checks do not qualify this lighting path.
