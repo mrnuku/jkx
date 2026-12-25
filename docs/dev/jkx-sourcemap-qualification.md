@@ -755,3 +755,10 @@ Source commit `52555624e`, register `68c6a42`. Of 24 actionable outcomes, 15 adv
 * LLVM 23.1.7 Release built the game, client, dedicated server and renderers. Eleven translation units returned fresh diagnostics without errors. The linked and staged game DLLs matched SHA-256 `4A31E6E00C196EAC2C84AF476E9481C38931747224F96C12437EADAEEA02805D`.
 * The combat policy test with all three X83 fixture groups, saber sweep, Q3 BSP, archive materials and Raven text tests passed. These checks cover isolated decisions and conversion. Live qualification remains pending.
 * At the X8 boundary, use Vulkan and `d_predictionLog 1` to compare JKX_SQUAD, JKX_SQUAD_ORDER and JKX_SQUAD_LOSS. Check wake callbacks, personal versus group sight, scout arrival, blocked transfers, commander loss with and without a lieutenant, and lone retreat before timer expiry. Repeat across pause, forced march and slot reuse. Recheck campaign investigation offsets and reservation release.
+
+## X8 choose cover and engage
+
+* [Source review](jkx-npc-source-inventory.md#x8-choose-cover-and-engage) covers one Academy campaign and twelve Academy server outcomes. The server hunt remains partial. The Galak Mech attack owner must supply the authored lob velocity before checking pursuit outside the target's PVS.
+* LLVM 23.1.7 Release and fresh resolver diagnostics for eleven translation units passed. The staged and linked game DLLs have SHA-256 `5CE6DADA1D0E21BC933D49C8969585B78CA7C56E4F6C6BB62C377B91E868D079`.
+* Combat policy with the four X84 fixture groups, saber sweep, Q3 BSP, archive materials and Raven text passed. These cover hearing, cover, surrender, firing and capture orders at decision or converter level.
+* Pending grouped Vulkan checks include a leaning campaign target behind glass, a suppressed server squad losing its officer, capture orders under fire and a disarmed soldier reaching a dropped weapon or surrendering after a failed escape. Check remote item visibility separately from server pickup acceptance.
