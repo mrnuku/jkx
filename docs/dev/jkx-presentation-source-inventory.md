@@ -7612,3 +7612,9 @@ The native boss reader extends the existing runner envelopes. It exports sprite,
 ## X10 boarding and control
 
 Outcast 85f5846 and Academy d71d53e8 PM_UpdateViewAngles and CG_RunEmplacedWeapon retain the original locked gun pitch range and Academy E-Web exception. CG_DrawActiveFrame scales SP aim to a quarter. Academy arena guns use a fifth. Outcast MP's reduction is walker-specific. Q4 publishes integer sensitivity only for the local player. Check entry, zoom, death, failed clearance and successful exit on a listen server. GetEyePosition owns the SP mount offset. The Academy arena CG_EmplacedView path retains its own yaw and pitch. CG_CheckPassengerTurretView requires the YT-1300 gunner joints. The native vehicle importer must first resolve the missing retail rig, then check both passenger view tags in a connected arena. Lambda's commented turrets do not substitute for it.
+
+## X10 mounted weapon control
+
+Both multiplayer TurretClientRun paths use the server aim request and creep each rendered hinge by integer arc choice, float snap and Raven's 361 wrap. Fold residual yaw above 360 only on idle. A clock rewind advances angles but skips that hinge write. Check remote idle, lock, shutdown and returning to visibility. Academy SP predicts muzzle position 75 ms horizontally and keeps the posed barrel for the flash before launch correction. MP uses the native bound effect offset and axis. Recheck a moving barrel on another client. Per-frame tag resampling and the four absent authored media references from H13 remain open.
+
+Classic campaign health already uses player health for protected guns. For vulnerable seats Outcast uses the gun maximum and its health meter, Academy keeps the player maximum and vehicle frame. The H15 fixtures cover the denominators. Compare the rendered frames in protected and damageable seats during grouped qualification.

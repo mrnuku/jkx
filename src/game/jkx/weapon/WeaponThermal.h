@@ -8,6 +8,7 @@ public:
 
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
+	void RiderTriggerJK3SP( const idMat3 &axis, bool enabled, bool attack, bool alternate );
 
 	bool ChargeAlternate( ) const {
 		return chargeAlternate;

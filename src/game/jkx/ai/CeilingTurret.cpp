@@ -6,6 +6,7 @@
 #include "../sp/WeaponStats.h"
 #include "../sp/script/TargetName.h"
 #include "../vehicle/Emplaced.h"
+#include "../weapon/SaberBlade.h"
 #include "../entity/ObjectDeath.h"
 #include "NPC.h"
 #include "AlertEvents.h"
@@ -273,7 +274,10 @@ bool jkxCeilingTurret::Friendly( const idEntity *entity ) const {
 
 bool jkxCeilingTurret::CanSee( idEntity &actor, bool acquiring ) const {
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
-	const idVec3 other	= actor.GetPhysics( )->GetOrigin( );
+	// Both campaign turrets use currentOrigin for range and PVS. The
+	// separate eye trace is biased only during acquisition.
+	const idVec3 other = actor.IsType( idActor::Type ) ? jkx::OutcastActorOrigin( static_cast<idActor &>( actor ) )
+													   : actor.GetPhysics( )->GetOrigin( );
 	if ( actor.health <= 0 || ( other - origin ).LengthSqr( ) >= radius * radius ||
 		 ( acquiring && ( actor.fl.notarget || !actor.fl.takedamage || actor.IsHidden( ) || Friendly( &actor ) ) ) ) {
 		return false;
@@ -315,7 +319,7 @@ idActor *jkxCeilingTurret::FindEnemies( ) const {
 			continue;
 		}
 		idActor	   *actor	 = static_cast<idActor *>( candidate );
-		const float distance = ( actor->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
+		const float distance = ( jkx::OutcastActorOrigin( *actor ) - origin ).LengthSqr( );
 		// Raven turret_find_enemies keeps the current choice on a tie. A nearer
 		// candidate only replaces it after the acquisition trace clears.
 		if ( distance < bestDistance && CanSee( *actor, true ) ) {

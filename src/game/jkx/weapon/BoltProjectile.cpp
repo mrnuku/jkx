@@ -283,12 +283,16 @@ void jkxBoltProjectile::Hide( ) {
 idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle, jkx::weapon_t weapon, bool alternate ) {
 	const jkx::muzzleTrace_t trace =
 		jkx::MuzzleTrace( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ), weapon, alternate );
+	return TraceSetStartBounds( owner, muzzle, trace, idBounds( vec3_origin ).Expand( jkx::MuzzleRadius( trace ) ) );
+}
+
+idVec3 jkxBoltProjectile::TraceSetStartBounds( idEntity &owner, const idVec3 &muzzle, jkx::muzzleTrace_t trace,
+											   const idBounds &box ) {
 	const bool actor = owner.IsType( idActor::Type );
 	if ( trace == jkx::muzzleTrace_t::None || ( !actor && !owner.IsType( jkxWeaponShooter::Type ) ) ) {
 		return muzzle;
 	}
-	idVec3		   start = owner.GetPhysics( )->GetOrigin( );
-	const idBounds box	 = idBounds( vec3_origin ).Expand( jkx::MuzzleRadius( trace ) );
+	idVec3 start = owner.GetPhysics( )->GetOrigin( );
 	if ( trace == jkx::muzzleTrace_t::AtMuzzleHeight ) {
 		// SP WP_TraceSetStart always uses a five-unit box on the muzzle plane.
 		start.z = muzzle.z;
@@ -308,8 +312,8 @@ idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle, 
 		}
 	}
 	const int mask = CONTENTS_SOLID | CONTENTS_PROJECTILECLIP;
-	trace_t clearance;
-	if ( trace == jkx::muzzleTrace_t::FromOrigin ) {
+	trace_t	  clearance;
+	if ( trace == jkx::muzzleTrace_t::FromOrigin && box[ 0 ] == vec3_origin && box[ 1 ] == vec3_origin ) {
 		if ( gameLocal.Contents( &owner, start, NULL, mat3_identity, mask, &owner ) ||
 			 !gameLocal.TracePoint( &owner, clearance, start, muzzle, mask, &owner ) ) {
 			return muzzle;

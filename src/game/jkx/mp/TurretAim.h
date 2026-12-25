@@ -22,6 +22,12 @@ constexpr float CreepToPositionMP( float ideal, float current ) {
 	return current > 360 ? current - 361 : current;
 }
 
+// TurretClientRun folds a fractional overshoot only on entering the
+// idle branch. Doing this during tracking changes the next arc choice.
+constexpr float TurretIdleYawMP( float yaw ) {
+	return yaw > 360 ? yaw - 361 : yaw;
+}
+
 constexpr float TurretIdleTurnMP( int now, int last ) {
 	return !last ? 0.0f : now - last >= 12000 ? 360.0f : float( ( now - last ) * 0.03 );
 }

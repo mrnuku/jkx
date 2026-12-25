@@ -4565,7 +4565,8 @@ bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const
 	const bool alternate = ( input.buttons & BUTTON_ZOOM ) != 0;
 	const bool attack = ( !gameLocal.isClient || IsLocalClient( ) ) && mount.IsShootingEnabled( ) &&
 						GetCurrentWeapon( ) == GetIdealWeapon( ) && !WeaponJustRaised( ) && WeaponIsEnabled( ) &&
-						!gameLocal.inCinematic && !itemHeld &&
+						!gameLocal.inCinematic && !itemHeld && !WeaponHandActive( ) && !weaponHand.pending &&
+						itemPressFrame != gameLocal.framenum &&
 						( !gameLocal.mpGame.GetGameState( ) || !gameLocal.mpGame.GetGameState( )->WeaponsLocked( ) ) &&
 						( ( input.buttons & BUTTON_ATTACK ) || ( slot == 1 && alternate ) );
 	if ( active && weapon->IsType( jkxWeaponSaber::Type ) ) {

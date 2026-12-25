@@ -1,4 +1,13 @@
 #include "Volley.h"
+#include "../weapon/BoltProjectile.h"
+#include "../weapon/SaberBlade.h"
+
+static idVec3 VehicleShotOriginJK3( const jkxMount &ride ) {
+	// WriteCampaignVehicles translates Raven's actor origin to Q4's foot plane.
+	idVec3 origin = ride.GetPhysics( )->GetOrigin( );
+	origin.z	  = jkx::VehicleOriginHeightJK3( origin.z );
+	return origin;
+}
 
 void jkxMount::RechargeWeapons( ) {
 	// Update runs even with no pilot. The next unit starts a new interval,
@@ -37,15 +46,15 @@ void jkxMount::ToggleWeaponsJK3MP( ) {
 }
 
 bool jkxMount::VehicleCameraTraceJK3MP( idActor &pilot, const idVec3 &end, float best, trace_t &hit ) {
-	const idVec3 origin	  = physicsObj.GetOrigin( );
+	const idVec3 origin	  = VehicleShotOriginJK3( *this );
 	const float	 strafe	  = spawnArgs.GetInt( "fighterStrafe" ) / 2000.0f;
-	const float	 range	  = spawnArgs.GetFloat( "veh_cameraRange" ) + idMath::Fabs( strafe ) * 100;
-	const float	 lateral  = spawnArgs.GetFloat( "veh_cameraHorzOffset" ) - strafe * 80;
+	const float	 range	  = jkx::StrafeRangeJK3MP( spawnArgs.GetFloat( "veh_cameraRange" ), strafe );
+	const float	 lateral  = jkx::StrafeOffsetJK3MP( spawnArgs.GetFloat( "veh_cameraHorzOffset" ), strafe );
 	float		 vertical = spawnArgs.GetFloat( "veh_cameraVertOffset" );
 	idAngles	 angles	  = viewAngles;
 	if ( spawnArgs.GetBool( "veh_cameraPitchDependantVertOffset" ) ) {
 		const float pitch = idMath::AngleNormalize180( GetPosition( 0 )->mInputAngles.pitch );
-		vertical		  = pitch > 0 ? Max( -170.0f, 130.0f - pitch * 10 ) : pitch < 0 ? 130 : 30;
+		vertical		  = jkx::SeatHeight( pitch, false );
 		angles.pitch -= pitch * 0.75f;
 	} else {
 		angles.pitch += spawnArgs.GetFloat( "veh_cameraPitchOffset" );
@@ -79,13 +88,13 @@ bool jkxMount::VehicleCameraTraceJK3MP( idActor &pilot, const idVec3 &end, float
 }
 
 void jkxMount::VehicleSightJK3MP( idVec3 &start, idVec3 &direction ) const {
-	start = physicsObj.GetOrigin( );
+	start = VehicleShotOriginJK3( *this );
 	start.z += jkx::SightHeightJK3MP( ConfiguredWalker( ), spawnArgs.GetFloat( "veh_height" ) );
 	direction = viewAngles.ToForward( );
 }
 
 void jkxMount::VehicleAimJK3MP( idActor &pilot, bool correct, const idVec3 &muzzle, idVec3 &direction ) {
-	const idVec3 origin	  = physicsObj.GetOrigin( );
+	const idVec3 origin	  = VehicleShotOriginJK3( *this );
 	idVec3		 axis	  = viewAngles.ToForward( );
 	const float	 distance = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" ) : 6000;
 	trace_t		 hit;
@@ -110,7 +119,8 @@ void jkxMount::VehicleAimJK3MP( idActor &pilot, bool correct, const idVec3 &muzz
 		if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
 			axis = idAngles( 0, viewAngles.yaw, 0 ).ToForward( );
 		}
-		gameLocal.TracePoint( this, hit, origin, origin + axis * 32768, MASK_SHOT_BOUNDINGBOX, this );
+		gameLocal.TracePoint( this, hit, origin, origin + axis * 32768, MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP,
+							  this );
 		if ( hit.fraction <= 0 || hit.fraction >= 1 ) {
 			return;
 		}
@@ -126,9 +136,10 @@ void jkxMount::VehicleAimJK3MP( idActor &pilot, bool correct, const idVec3 &muzz
 }
 
 void jkxMount::VehicleAimJK3SP( idActor &pilot, const idVec3 &muzzle, idVec3 &direction ) {
-	const idVec3 origin = physicsObj.GetOrigin( );
+	const idVec3 origin = VehicleShotOriginJK3( *this );
 	trace_t		 hit;
-	gameLocal.TracePoint( this, hit, origin, origin + viewAngles.ToForward( ) * 8192, MASK_SHOT_BOUNDINGBOX, this );
+	gameLocal.TracePoint( this, hit, origin, origin + viewAngles.ToForward( ) * 8192,
+						  MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP, this );
 	// The released campaign converges even when the trace misses.
 	direction = hit.endpos - muzzle;
 	direction.Normalize( );
@@ -138,7 +149,9 @@ void jkxMount::VehicleAimJK3SP( idActor &pilot, const idVec3 &muzzle, idVec3 &di
 	}
 	rvVehicle *ride =
 		enemy->IsType( idActor::Type ) ? static_cast<idActor *>( enemy )->GetVehicleController( ).GetVehicle( ) : NULL;
-	idVec3 aim = enemy->GetPhysics( )->GetOrigin( ) - muzzle;
+	idVec3 aim = ( enemy->IsType( idActor::Type ) ? jkx::OutcastActorOrigin( *static_cast<idActor *>( enemy ) )
+												  : enemy->GetPhysics( )->GetOrigin( ) ) -
+				 muzzle;
 	if ( aim.Normalize( ) &&
 		 jkx::PilotAimJK3SP( aim * direction, ride && ride->spawnArgs.GetBool( "slideBraking" ) ) ) {
 		direction = aim;
@@ -146,7 +159,7 @@ void jkxMount::VehicleAimJK3SP( idActor &pilot, const idVec3 &muzzle, idVec3 &di
 }
 
 void jkxMount::TrackMissileJK3MP( idActor &pilot ) {
-	const idVec3 origin = physicsObj.GetOrigin( );
+	const idVec3 origin = VehicleShotOriginJK3( *this );
 	const idVec3 end	= origin + viewAngles.ToForward( ) * 16384;
 	trace_t		 trace;
 	gameLocal.TracePoint( this, trace, origin, end, MASK_PLAYERSOLID, this );
@@ -159,7 +172,9 @@ void jkxMount::TrackMissileJK3MP( idActor &pilot ) {
 	idEntity  *hit	   = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
 	const int  now	   = gameLocal.time;
 	const bool expired = spawnArgs.GetInt( "rocketTargetTime" ) < now;
-	if ( hit && hit->spawnArgs.GetBool( "cloak_owns_notarget" ) ) {
+	if ( jkx::DropVehicleLockJK3MP( hit && hit->spawnArgs.GetBool( "cloak_owns_notarget" ),
+									trace.fraction >= 1 || trace.c.entityNum >= ENTITYNUM_NONE, now,
+									spawnArgs.GetInt( "rocketTargetTime" ) ) ) {
 		spawnArgs.Delete( "rocketTarget" );
 	} else if ( hit && hit != &pilot && ( hit->IsType( idActor::Type ) || hit->IsType( jkxMount::Type ) ) ) {
 		const int number = gameLocal.GetSpawnId( hit );
@@ -170,7 +185,5 @@ void jkxMount::TrackMissileJK3MP( idActor &pilot ) {
 		if ( number == spawnArgs.GetInt( "rocketTarget" ) ) {
 			spawnArgs.SetInt( "rocketTargetTime", now + 500 );
 		}
-	} else if ( expired ) {
-		spawnArgs.Delete( "rocketTarget" );
 	}
 }

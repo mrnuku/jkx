@@ -265,19 +265,29 @@ bool idPlayer::SetScriptItemSP( int order ) {
 }
 
 bool idPlayer::SetScriptWeaponSP( int order ) {
+	rvVehicle *ride	 = GetVehicleController( ).GetVehicle( );
+	const bool rider = GetGameTitle( ) == jkx::GAME_JK3 && ride && ride->IsType( jkxMount::Type ) &&
+					   ride->spawnArgs.FindKey( "riderWeapon" );
 	if ( order == -1 || order == 0 ) {
 		if ( order == -1 ) {
 			jkx::TossClientItems( *this, NULL, jkx::HL_NONE, "" );
 		}
 		// Q3_SetWeapon selects WP_NONE without WP_DropWeapon's inventory
 		// subtraction. A later selection can still use the player's reserve.
+		if ( rider ) {
+			ride->spawnArgs.SetInt( "riderWeapon", 0 );
+			ride->spawnArgs.Delete( "riderRequested" );
+			ride->spawnArgs.Delete( "riderSwitching" );
+			ResetWeaponSwitch( );
+		}
 		UnequipSP( );
 		return true;
 	}
 	const jkx::weapon_t kind = jkx::ScriptWeaponSP( order );
 	const char		   *name = jkx::GiveWeaponName( int( kind ) );
 	const int			slot = name ? SlotForWeapon( name ) : -1;
-	if ( slot < 0 || !gameLocal.FindEntityDefDict( name, false ) ) {
+	const idDict	   *definition = name ? gameLocal.FindEntityDefDict( name, false ) : NULL;
+	if ( slot < 0 || !definition ) {
 		return false;
 	}
 	const jkx::npcAmmo_t ammo = jkx::NPCAmmo( kind );
@@ -298,18 +308,29 @@ bool idPlayer::SetScriptWeaponSP( int order ) {
 	}
 	inventory.weapons |= 1 << slot;
 	inventory.ammoIndices[ slot ] = inventory.AmmoIndexForWeaponClass( name );
-	idealWeapon					  = slot;
-	SetWeapon( slot );
-	weaponCatchup = false;
-	weapon->SetReadyState( );
+	if ( rider ) {
+		// G_SetWeapon grants inventory first. CG_ChangeWeapon supplies a
+		// selection to the next command, leaving drop/raise to PM_Weapon.
+		if ( jkx::RiderRequestJK3SP( kind, spawnArgs.GetBool( "lock_player_weapons" ) ) ) {
+			ride->spawnArgs.SetInt( "riderRequested", jkx::WeaponNumberJK3( kind ) );
+			idealWeapon		 = slot;
+			weaponSwitchTime = SetWeaponSelectTime( *this );
+		}
+	} else {
+		idealWeapon = slot;
+		SetWeapon( slot );
+		weaponCatchup = false;
+		weapon->SetReadyState( );
+		definition = &weapon->spawnArgs;
+	}
 	UpdateHudWeapon( );
 	const idDict *pickup = jkx::FindItemForWeaponSP( gameLocal.GameVariant( ), kind );
 	if ( pickup ) {
 		jkx::ItemFeedbackSP( *this, *pickup );
 	}
 	if ( hud ) {
-		hud->SetStateString( "itemtext", common->GetLocalizedString( weapon->spawnArgs.GetString( "inv_name" ) ) );
-		hud->SetStateString( "itemicon", jkxClassicHud::WeaponHudIcon( weapon->spawnArgs ) );
+		hud->SetStateString( "itemtext", common->GetLocalizedString( definition->GetString( "inv_name" ) ) );
+		hud->SetStateString( "itemicon", jkxClassicHud::WeaponHudIcon( *definition ) );
 		hud->SetStateInt( "pickup_until", gameLocal.time + 3000 );
 		hud->HandleNamedEvent( "itemPickup" );
 	}

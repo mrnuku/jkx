@@ -107,7 +107,7 @@ private:
 	void StopExhaust( );
 	void UpdateExhaust( );
 	bool VehiclePulse( const char *tag, const char *effect, bool surface = false, idVec3 *point = NULL,
-					   idVec3 *normal = NULL );
+					   idVec3 *normal = NULL, const idDict *weapon = NULL );
 	void UpdateSpeederEffectsJK3SP( );
 	void UpdateEffectsJK3MP( );
 	int nextVehicleFX = 0;

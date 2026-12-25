@@ -1,6 +1,21 @@
 #pragma once
 
 namespace jkx {
+// CG_Player predicts campaign muzzle positions 75 ms ahead on the horizontal plane.
+constexpr float MuzzleAdvanceJK3SP( float velocity ) {
+	return velocity * 0.075f;
+}
+
+// PM_RocketLock retains a vehicle lock across hits on non-client entities.
+// Only an empty trace uses the 500 ms grace period. A cloaked hit clears immediately.
+constexpr bool DropVehicleLockJK3MP( bool cloaked, bool missed, int now, int deadline ) {
+	return cloaked || ( missed && now > deadline );
+}
+
+constexpr float VehicleOriginHeightJK3( float feet ) {
+	return feet + 24.0f;
+}
+
 // PM_Weapon consumes time before checking the trigger. Keep the fractional
 // tick on sustained fire, but never bank unused time across an idle interval.
 constexpr int VehicleWeaponTimeJK3MP( int remaining, int elapsed ) {

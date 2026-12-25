@@ -177,8 +177,15 @@ idAngles jkxArenaEmplaced::Aim( const idAngles &view ) const {
 
 void jkxArenaEmplaced::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
 	const bool reciprocal = occupant.GetEntity( ) == &player && player.emplaced.GetEntity( ) == this;
-	if ( player.IsJediMasterMP( ) ||
-		 !jkx::MountedUserMP( health, ownerLife, player.predicted.life, player.health, player.spectating,
+	// Outcast TryUse runs after the duel update but before PM_Weapon.
+	// It can occupy the gun this tick. Drop it before firing and still
+	// apply the ordinary remount delay, even on a simultaneous attack.
+	if ( reciprocal &&
+		 jkx::EmplacedWeaponBlockedMP( player.IsJediMasterMP( ), player.spawnArgs.GetInt( "privateDuelOpponent" ) ) ) {
+		Release( );
+		return;
+	}
+	if ( !jkx::MountedUserMP( health, ownerLife, player.predicted.life, player.health, player.spectating,
 							  fl.networkStale || player.fl.networkStale, player.GetInstance( ) == GetInstance( ) ) ||
 		 !jkx::MountedCommandMP( reciprocal, player.noclip, gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) ) {
 		return;
