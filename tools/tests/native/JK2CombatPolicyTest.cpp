@@ -4090,6 +4090,7 @@ static bool CheckNPCClocksJK3MP( ) {
 		timerFixture_t duck		 = { true, 0 };
 		timerFixture_t attack	 = { true, 500 };
 		timerFixture_t velocity	 = { true, 700 };
+		timerFixture_t push		 = { true, 2000 };
 		timerFixture_t unrelated = { true, 123 };
 
 		timerFixture_t *Find( const char *name ) {
@@ -4101,6 +4102,9 @@ static bool CheckNPCClocksJK3MP( ) {
 			}
 			if ( !std::strcmp( name, "scriptVelocityUntil" ) ) {
 				return &velocity;
+			}
+			if ( !std::strcmp( name, "pushVecTime" ) ) {
+				return &push;
 			}
 			return !std::strcmp( name, "respawnTime" ) ? &unrelated : nullptr;
 		}
@@ -4129,7 +4133,8 @@ static bool CheckNPCClocksJK3MP( ) {
 	}
 	jkx::TimerClear( timers, jkx::arenaTimersJK3MP );
 	return !timers.duck.present && !timers.attack.present && timers.unrelated.present && timers.velocity.present &&
-		   timers.velocity.deadline == 850 && !jkx::TimerDone2( timers.attack, "attack_dmg2", 900, true );
+		   timers.velocity.deadline == 850 && timers.push.present && timers.push.deadline == 2150 &&
+		   !jkx::TimerDone2( timers.attack, "attack_dmg2", 900, true );
 }
 }
 
@@ -5841,6 +5846,9 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X7FlagsTest.inl"
 #include "X7SagaTest.inl"
 #include "X8CampaignActorTest.inl"
+#include "X82MPTest.inl"
+#include "X82SPTest.inl"
+#include "X82SharedTest.inl"
 #include "X8MissionMPTest.inl"
 #include "X7SiegeDamageTest.inl"
 static_assert( jkx::SiegeRosterSlotJK3MP( false, 1, 1, 1, 6, 6 ) == 6 );

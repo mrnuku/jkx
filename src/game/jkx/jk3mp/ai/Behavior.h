@@ -50,6 +50,26 @@ constexpr bool BehaviorSlotJK3MP( int order ) {
 	return order >= 1 && order <= 12 && order != 3 && order != 11;
 }
 
+// NPC_ExecuteBState selects the temporary behavior first. BS_DEFAULT
+// means no override, then the persistent state can adopt its fallback.
+constexpr int EffectiveOrderJK3MP( int temporary, int active, int fallback ) {
+	return temporary > 1 ? temporary : active > 1 ? active : fallback;
+}
+
+constexpr bool ProtectedOrderJK3MP( bool dontShoot, bool enemyTeam, bool npc, int surrender, int now, bool march ) {
+	return dontShoot || ( !enemyTeam && npc && ( surrender > now || march ) );
+}
+
+constexpr bool FollowFireJK3MP( float yawError, float horizontal, float vertical ) {
+	// Both calls are NPC_GetHFOVPercentage, even the one using vfov.
+	return horizontal > 0 && vertical > 0 && ( horizontal - yawError ) / horizontal > 0.6f &&
+		   ( vertical - yawError ) / vertical > 0.5f;
+}
+
+constexpr bool FollowDefaultJK3MP( bool guide, bool enemy, bool goal, bool goalIsGuide, bool pending ) {
+	return guide && !enemy && ( !goal || ( goalIsGuide && !pending ) );
+}
+
 constexpr int DispatchOrderJK3MP( int order, bool wampa ) {
 	// NPC_RunBehavior handles cinematic before the Wampa's unconditional
 	// class routine. Rancors and droids fall through to the generic orders.

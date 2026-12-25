@@ -4,6 +4,7 @@
 #include "../../weapon/ThermalProjectile.h"
 #include "../../weapon/TripMine.h"
 #include "../LookEnemy.h"
+#include "TargetName.h"
 #include "../ai/Seeker.h"
 
 void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
@@ -21,16 +22,6 @@ void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
 		}
 	}
 	ActivateNamedTargets( target, source, this );
-}
-
-// ClientSpawn gives the local campaign player both names. A scripted
-// rename can clear targetname without clearing the ICARUS association.
-static const char *ScriptTargetName( const idEntity &entity ) {
-	if ( !gameLocal.isMultiplayer && entity.entityNumber == gameLocal.localClientNum ) {
-		const char *initial = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
-		return entity.spawnArgs.GetString( "source_targetname", initial );
-	}
-	return entity.spawnArgs.GetString( "source_targetname" );
 }
 
 // G_Find scans targetname, not the ICARUS association table. KILL stops
@@ -57,7 +48,7 @@ static idEntity *NextScriptVictim( idEntity &owner, const char *target, int &ind
 		if ( !entity || entity->GetInstance( ) != owner.GetInstance( ) ) {
 			continue;
 		}
-		if ( !idStr::Icmp( ScriptTargetName( *entity ), target ) ) {
+		if ( !idStr::Icmp( jkx::ScriptTargetName( *entity ), target ) ) {
 			return entity;
 		}
 	}

@@ -1,8 +1,30 @@
 #pragma once
 
 #include "../../movement/Gait.h"
+#include "../../movement/Movement.h"
+#include "../../sp/MovementSpeed.h"
 
 namespace jkx {
+
+constexpr bool DirectFocusJK3MP( bool enemy, bool leader, bool goal ) {
+	// A follower's retry can target a temporary landing point. The
+	// original guide must still own its active follow goal.
+	return enemy || ( leader && goal );
+}
+
+constexpr bool MovingLegsJK3MP( bool direct, bool navigating, int forward, int right ) {
+	return direct ? forward != 0 || right != 0 : navigating;
+}
+
+constexpr float NoclipAcceleration( bool academyArena ) {
+	return academyArena ? AccelerationMP( false ) : groundAccelerate;
+}
+
+// codemp PM_CmdScale omits upmove, even though PM_NoclipMove
+// adds that command to the final wish vector.
+constexpr float NoclipSpeedJK3MP( float speed, float axis, float horizontal, float length ) {
+	return horizontal > 0.0f ? speed * axis * length / ( 127.0f * horizontal ) : 0.0f;
+}
 
 enum class wampaGait_t {
 	Keep,

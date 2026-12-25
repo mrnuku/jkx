@@ -1,4 +1,5 @@
 #include "Invincibility.h"
+#include "Orders.h"
 #include "ScriptAnimation.h"
 
 static bool ScriptHasFullName( const idEntity &owner ) {
@@ -111,6 +112,18 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = args.GetBool( "force_immune" ) ? 2097152.0f : 0.0f;
 	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_NO_ACROBATICS" ) ) {
 		value = args.GetBool( "no_acrobatics" ) ? 8388608.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_IGNOREENEMIES" ) ) {
+		value = static_cast<jkxNPC &>( owner ).ScriptIgnoresEnemies( ) ? 524288.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_LOCKED_ENEMY" ) ) {
+		value = args.GetBool( "locked_enemy" ) ? 262144.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_IGNOREALERTS" ) ) {
+		value = args.GetBool( "ignore_alerts" ) ? 8192.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_LOOK_FOR_ENEMIES" ) ) {
+		value = args.GetBool( "look_for_enemies", "1" ) ? 2048.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_FORCED_MARCH" ) ) {
+		const int gait = static_cast<jkxNPC &>( owner ).ScriptGaitFlags( );
+		value		   = float( jkx::ScriptMarchReadSP( owner.GetGameTitle( ) == jkx::GAME_JK3, ( gait & 1 ) != 0,
+														args.GetBool( "no_response" ), args.GetInt( "script_lean" ) ) );
 	} else if ( !idStr::Icmp( name, "SET_IGNOREPAIN" ) ) {
 		value = args.GetBool( "ignore_pain" ) ? 1.0f : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_SHIELDS" ) ) {

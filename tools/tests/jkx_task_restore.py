@@ -9,6 +9,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
+# Use the actual join helper declared by the Academy map script. The marker
+# is deliberately distant so the inner WAIT saves with movement outstanding.
+ACADEMY_NAV = """
+void restoreNavInner(entity actor) {
+    string serial = actor.getKey("navtask_fixture");
+    sys.println("RESTORE_NAV join " + serial);
+    if (!jkxIcarusJoinNavGoal(actor, actor.getKey("navgoal_task"), 0, serial)) { return; }
+    if (actor.getKey("navgoal_serial") != serial) { return; }
+    sys.println("RESTORE_NAV arrived " + serial);
+}
+void restoreNavMiddle(entity actor) {
+    actor.jkxInsertAffect("nav_actor", "restoreNavInner", "fixture:nav_inner");
+    sys.println("RESTORE_NAV middle " + actor.getKey("navgoal_serial"));
+}
+void restoreNavOuter(entity actor) {
+    if (!actor.jkxSetActor("SET_BEHAVIOR_STATE", 5)) { return; }
+    if (actor.jkxStartNavGoal("fixture_goal") != 0) { return; }
+    actor.setKey("navtask_fixture", actor.getKey("navgoal_serial"));
+    sys.println("RESTORE_NAV start " + actor.getKey("navgoal_serial"));
+    actor.jkxInsertAffect("nav_actor", "restoreNavMiddle", "fixture:nav_middle");
+    sys.println("RESTORE_NAV outer " + actor.getKey("navgoal_serial"));
+}
+"""
+
 # Use the same callback and waitForThread path as converted AFFECT / DO / WAIT.
 # Release both leaves only after replacing one actor's work in the restored world.
 SCRIPT = """
@@ -361,7 +385,14 @@ def run(q4, title):
         source = "scriptEvent void jkxInsertAffect(string target, string callback, string source);\n" + source
         source = "scriptEvent void jkxAffect(string target, string callback, string source);\n" + source
     else:
-        commands += ["devmap jk3/yavin1b", "waitMsec 10000"]
+        commands += ["devmap jk3/yavin1b", "waitMsec 10000",
+                     'spawn rosh_penin_noforce name nav_receiver source_script_targetname nav_actor title jk3 '
+                     'ignore_enemies 1 neverDormant 1 origin "304 -4800 475"',
+                     'spawn script_runner name nav_destination navgoal_name fixture_goal origin "944 -4800 475"']
+        source = ACADEMY_NAV + source.replace(
+            'sys.println("RESTORE_TASK inner_wait");',
+            'sys.println("RESTORE_TASK inner_wait");\n'
+            '    $player1.jkxAffect("nav_actor", "restoreNavOuter", "fixture:nav_outer");')
     source = source.replace("@VOICE@", "sound/jk2/kejim_post_cue_2" if title == "jk2" else "sound/jk3/yavin1_cue_22")
     commands += [
         "god", "notarget", "spawn script_runner name task_keep source_script_targetname keeper",
@@ -407,6 +438,13 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    if title == "jk3":
+        prior = re.findall(r"^RESTORE_NAV (\w+) (\d+)", before, re.M)
+        resumed = re.findall(r"^RESTORE_NAV (\w+) (\d+)", after, re.M)
+        serial = prior[0][1] if prior else "0"
+        if (serial == "0" or prior != [("start", serial), ("join", serial)] or
+                resumed != [(step, serial) for step in ("arrived", "middle", "outer")]):
+            raise RuntimeError(f"Academy navigation INSERT across restore: {prior} -> {resumed}")
     # Worldspawn owns a separate one-shot runner even if activated manually.
     world = re.findall(r"^RESTORE_WORLD (\w+)", log, re.M)
     if world != ["task_world"] or "RESTORE_WORLD task_world" not in before:

@@ -3,6 +3,7 @@
 #include "../../../Projectile.h"
 #include "../../../vehicle/VehicleStatic.h"
 #include "ScriptRunner.h"
+#include "TargetName.h"
 #include "../../entity/TargetActions.h"
 #include "../../entity/TargetPolicy.h"
 
@@ -68,13 +69,11 @@ void jkxScriptRunner::Event_SetNamedEnemy( const char *target ) {
 	if ( !idStr::Icmp( target, "none" ) || !idStr::Icmp( target, "null" ) ) {
 		spawnArgs.Delete( "script_enemy" );
 	} else {
-		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
-			idEntity *candidate = gameLocal.entities[ i ];
-			if ( candidate && !idStr::Icmp( target, candidate->spawnArgs.GetString( "source_targetname" ) ) ) {
-				spawnArgs.SetInt( "script_enemy", gameLocal.GetSpawnId( candidate ) );
-				idThread::ReturnInt( 1 );
-				return;
-			}
+		idEntity *candidate = jkx::FindScriptTargetSP( *this, target );
+		if ( candidate && !candidate->fl.notarget ) {
+			spawnArgs.SetInt( "script_enemy", gameLocal.GetSpawnId( candidate ) );
+			idThread::ReturnInt( 1 );
+			return;
 		}
 		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
 	}

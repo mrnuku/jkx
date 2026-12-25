@@ -3289,14 +3289,18 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 		if ( npc && !npc->CanAssignEnemy( *newEnemy ) ) {
 			return false;
 		}
-		if ( newEnemy->health <= 0 || newEnemy->fl.notarget ) {
+		// Q3_SetEnemy deliberately permits a dead target. G_SetEnemy
+		// checks FL_NOTARGET, while later autonomous checks own validity.
+		const bool ordered = npc && authored && !gameLocal.isMultiplayer;
+		if ( ( !ordered && newEnemy->health <= 0 ) || newEnemy->fl.notarget ) {
 			return false;
 		}
 		const bool inVehicle = newEnemy->IsType( idActor::GetClassType() ) && static_cast<idActor*>( newEnemy )->IsInVehicle();
-		if ( newEnemy->IsHidden() && !inVehicle ) {
+		if ( !ordered && newEnemy->IsHidden( ) && !inVehicle ) {
 			return false;
 		}
-		if ( newEnemy->IsType( idPlayer::GetClassType() ) && static_cast<idPlayer*>( newEnemy )->noclip ) {
+		if ( !ordered && newEnemy->IsType( idPlayer::GetClassType( ) ) &&
+			 static_cast<idPlayer *>( newEnemy )->noclip ) {
 			return false;
 		}
 		// nor one a scripted fight does not name ("onlyTarget")

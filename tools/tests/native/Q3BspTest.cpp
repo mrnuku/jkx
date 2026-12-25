@@ -8271,7 +8271,7 @@ static void TestIcarusActorStats( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_AGGRESSION\", 4 )" ) &&
 			   strstr( script, "owner.jkxSetActor( \"SET_UNDYING\", 1 )" ) &&
-			   strstr( script, "owner.jkxSetActor( \"SET_NO_KNOCKBACK\", 0 )" ) &&
+			   strstr( script, "owner.jkxSetScriptActorValue( \"SET_NO_KNOCKBACK\", 0 )" ) &&
 			   strstr( script, "owner.jkxSetActor( \"SET_NO_FALLTODEATH\", 1 )" ),
 		   "ICARUS actor stat values" );
 }
@@ -9098,6 +9098,47 @@ static void TestIcarusInactive( ) {
 #include "X5SequenceTest.inl"
 #include "X5WaitTest.inl"
 #include "X5CameraTest.inl"
+
+static void TestArenaBehaviorOrders( ) {
+	unsigned char	  bytes[ 1024 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int				  offset		= 8;
+	const char *const fields[][ 2 ] = { { "SET_DEFAULT_BSTATE", "BS_FOLLOW_LEADER" },
+										{ "SET_TEMP_BSTATE", "BS_ADVANCE_FIGHT" },
+										{ "SET_NAVGOAL", "post" },
+										{ "SET_LEADER", "ally" },
+										{ "SET_FOLLOWDIST", "250" },
+										{ "SET_BEHAVIOR_STATE", "BS_JUMP" },
+										{ "SET_BEHAVIOR_STATE", "BS_NOCLIP" },
+										{ "SET_BEHAVIOR_STATE", "BS_ADVANCE_FIGHT" } };
+	for ( const char *const( &pair )[ 2 ] : fields ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 0 ] );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 1 ] );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	char				failure[ 512 ];
+	uint64_t			work = 100000;
+	testFile_t			output;
+	icarusRunFixture_t	child = { bytes, offset, 0 };
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/orders", "orders", &output, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+		   "Academy server behavior setters rejected" );
+	output.bytes.Append( 0 );
+	const char *text	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *advance = strstr( text, "jkxSetScriptField( \"SET_BEHAVIOR_STATE\", \"BS_ADVANCE_FIGHT\" )" );
+	const char *pending = strstr( text, "advanceFightPending" );
+	Check( strstr( text, "jkxSetScriptField( \"SET_DEFAULT_BSTATE\", \"BS_FOLLOW_LEADER\" )" ) &&
+			   strstr( text, "jkxSetScriptField( \"SET_TEMP_BSTATE\", \"BS_ADVANCE_FIGHT\" )" ) &&
+			   strstr( text, "jkxSetScriptField( \"SET_BEHAVIOR_STATE\", \"BS_JUMP\" )" ) &&
+			   strstr( text, "jkxSetScriptField( \"SET_BEHAVIOR_STATE\", \"BS_NOCLIP\" )" ) &&
+			   strstr( text, "SERVER_UNSUPPORTED SET_NAVGOAL" ) && strstr( text, "SERVER_UNSUPPORTED SET_LEADER" ) &&
+			   strstr( text, "SERVER_UNSUPPORTED SET_FOLLOWDIST" ) &&
+			   !strstr( text, "owner.jkxStartNavGoal( \"post\"" ) &&
+			   !strstr( text, "owner.jkxSetActor( \"SET_FOLLOWDIST\"" ) && advance && pending && pending > advance,
+		   "Server task ownership or warning-only setters diverged" );
+}
 
 static void TestIcarusNestedDoorInsert( ) {
 	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -11280,6 +11321,7 @@ int main( int argc, char **argv ) {
 	TestIcarusFrameJoin( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
+	TestArenaBehaviorOrders( );
 	TestIcarusActorPatrol( );
 	TestIcarusThreePointPatrol( );
 	TestIcarusTimedUseCycle( );

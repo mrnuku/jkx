@@ -84,6 +84,8 @@ void jkx::AdjustAimSP( idDict &args, int change ) {
 	}
 }
 
+#include "FollowerAim.inl"
+
 // NPC_BSFollowLeader calls NPC_AimWiggle and NPC_UpdateFiringAngles once per behavior decision.
 void jkxNPC::UpdateFollowerAim( ) {
 	idEntity *target = enemy.ent.GetEntity( );
@@ -112,33 +114,15 @@ void jkxNPC::UpdateFollowerAim( ) {
 	spawnArgs.SetBool( "followEnemyInFov", inFov );
 	const bool canShoot = inFov && CanShootAt( *static_cast<idActor *>( target ), muzzle );
 	spawnArgs.SetBool( "followEnemyShootable", canShoot );
-	idVec3 offsets = spawnArgs.GetVector( "aimOfs" );
-	idVec3 errors  = spawnArgs.GetVector( "lastAimError" );
-	if ( spawnArgs.GetInt( "aimErrorDebounceTime" ) < gameLocal.time ) {
-		const idBounds &bounds = target->GetPhysics( )->GetBounds( );
-		offsets.x = 0.3f * ( bounds[ 0 ].x + gameLocal.random.RandomFloat( ) * ( bounds[ 1 ].x - bounds[ 0 ].x ) );
-		offsets.y = 0.3f * ( bounds[ 0 ].y + gameLocal.random.RandomFloat( ) * ( bounds[ 1 ].y - bounds[ 0 ].y ) );
-		offsets.z = -Max( 0.0f, bounds[ 1 ].z - 24.0f ) * gameLocal.random.RandomFloat( );
-		const float spread = 6 - spawnArgs.GetInt( "aim", "3" );
-		if ( jk2::RandomInteger( gameLocal.random, 2 ) ) {
-			errors.y = spread * gameLocal.random.CRandomFloat( );
-		}
-		if ( jk2::RandomInteger( gameLocal.random, 2 ) ) {
-			errors.x = spread * gameLocal.random.CRandomFloat( );
-		}
-		spawnArgs.SetVector( "aimOfs", offsets );
-		spawnArgs.SetVector( "lastAimError", errors );
-		spawnArgs.SetInt( "aimErrorDebounceTime", gameLocal.time + 250 + jk2::RandomInteger( gameLocal.random, 1751 ) );
-	}
-	const idVec3   head	   = jk2::ActorHeadSpot( *static_cast<idActor *>( target ) );
-	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
+	idVec3		   offsets;
+	idVec3		   errors;
+	const idAngles desired =
+		jkx::FollowerAimPoint( spawnArgs, *static_cast<idActor *>( target ), muzzle, offsets, errors );
 	jkx::AdjustAimSP( spawnArgs, canShoot ? 2 : 1 );
 	// ClientThink_real records lastAngles before applying this move's view command.
 	spawnArgs.SetAngles( "previousFollowAim", aim );
 	spawnArgs.SetInt( "followAimChanged", gameLocal.time );
-	aim.yaw += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.yaw, aim.yaw ) ) + errors.y;
-	aim.pitch += idMath::ClampFloat( -7.0f, 7.0f, idMath::AngleDelta( desired.pitch, aim.pitch ) ) + errors.x;
-	aim.Normalize180( );
+	jkx::TurnFollowerAim( aim, desired, errors );
 	spawnArgs.SetAngles( "followAimAngles", aim );
 	spawnArgs.SetInt( "followAimEnemy", targetId );
 	const int previousDeadline = spawnArgs.GetInt( "followAimNext" );

@@ -1459,10 +1459,10 @@ static bool VelocityField( const char *field ) {
 // These commands reach Q3_Set in Academy MP, but the release completes
 // them without passing the order on to an NPC. OpenJK later restored some.
 static bool ServerMovementStub( const char *field ) {
-	const char *const fields[] = { "set_forwardmove",  "set_rightmove", "set_location",		 "set_look_target",
-								   "set_running",	   "set_walking",	"set_chase_enemies", "set_crouched",
-								   "set_forced_march", "set_noavoid",	"set_dont_flee",	 "set_use_cp_nearest",
-								   "set_shot_spacing" };
+	const char *const fields[] = { "set_leader",		"set_followdist",	  "set_forwardmove",  "set_rightmove",
+								   "set_location",		"set_look_target",	  "set_running",	  "set_walking",
+								   "set_chase_enemies", "set_crouched",		  "set_forced_march", "set_noavoid",
+								   "set_dont_flee",		"set_use_cp_nearest", "set_shot_spacing" };
 	for ( const char *name : fields ) {
 		if ( AsciiEqual( field, name ) ) {
 			return true;
@@ -1532,13 +1532,16 @@ static bool ActorCombatRead( const char *field, bool arena ) {
 	return field &&
 		   ( AsciiEqual( field, "set_anim_holdtime_lower" ) || AsciiEqual( field, "set_anim_holdtime_upper" ) ||
 			 AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_invincible" ) ||
-			 ( !arena && ( SpeechField( field ) || AsciiEqual( field, "set_player_locked" ) ||
-						   AsciiEqual( field, "set_lock_player_weapons" ) || AsciiEqual( field, "set_timescale" ) ||
-						   AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_no_force" ) ||
-						   AsciiEqual( field, "set_no_acrobatics" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
-						   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
-						   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
-						   AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
+			 ( !arena && ( AsciiEqual( field, "set_ignoreenemies" ) || AsciiEqual( field, "set_ignorealerts" ) ||
+						   AsciiEqual( field, "set_locked_enemy" ) || AsciiEqual( field, "set_look_for_enemies" ) ||
+						   AsciiEqual( field, "set_forced_march" ) || SpeechField( field ) ||
+						   AsciiEqual( field, "set_player_locked" ) || AsciiEqual( field, "set_lock_player_weapons" ) ||
+						   AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_morelight" ) ||
+						   AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
+						   AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
+						   AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
+						   AsciiEqual( field, "set_force_invincible" ) || AsciiEqual( field, "set_ignorepain" ) ||
+						   AsciiEqual( field, "set_undying" ) ) ) );
 }
 
 static bool ServerEquipmentOrder( const char *field ) {
@@ -1653,7 +1656,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		idStr::Copynz( line, "\towner.jkxCleanDamagingEnts();\n", sizeof( line ) );
 		return true;
 	}
-	if ( ( arena && ( AsciiEqual( field, "set_no_knockback" ) || AsciiEqual( field, "set_saberactive" ) ) ) ||
+	if ( AsciiEqual( field, "set_no_knockback" ) || ( arena && AsciiEqual( field, "set_saberactive" ) ) ||
 		 AsciiEqual( field, "set_notarget" ) || ( !arena && CampaignDamageGuard( field ) ) ) {
 		const char *text = operand.Text( );
 		if ( !text || ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) ) {
@@ -3895,10 +3898,15 @@ static bool IsModelUseCallback( const icarusView_t &script, const icarusInstruct
 		   AsciiEqual( field.Text( ), "set_usescript" ) && script.LiteralDependency( instruction ) != NULL;
 }
 
+static bool ServerBehaviorField( const char *field ) {
+	return field && ( AsciiEqual( field, "set_behavior_state" ) || AsciiEqual( field, "set_temp_bstate" ) ||
+					  AsciiEqual( field, "set_default_bstate" ) );
+}
+
 static bool ActivationField( const char *field, bool arena ) {
 	return field &&
-		   ( AsciiEqual( field, "set_remove_target" ) || AsciiEqual( field, "set_count" ) ||
-			 AsciiEqual( field, "set_wait" ) || AsciiEqual( field, "set_target" ) ||
+		   ( ( arena && ServerBehaviorField( field ) ) || AsciiEqual( field, "set_remove_target" ) ||
+			 AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) || AsciiEqual( field, "set_target" ) ||
 			 AsciiEqual( field, "set_targetname" ) || AsciiEqual( field, "set_usescript" ) ||
 			 ( !arena && ( AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ||
 						   AsciiEqual( field, "set_delayedscript" ) || AsciiEqual( field, "set_delayscripttime" ) ) ) );
@@ -4621,7 +4629,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"function\", \"jk3::icarus_%s\" );\n",
 								 ( *runs )[ target ].stem );
-			} else if ( ActivationField( fieldName, false ) && ( runs || !DeferredField( fieldName ) ) ) {
+			} else if ( ActivationField( fieldName, arena ) && ( runs || !DeferredField( fieldName ) ) ) {
 				char value[ 128 ];
 				if ( !ActivationOperand( script, instruction, fieldName, value ) ) {
 					return false;
@@ -4644,10 +4652,18 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 										 ( *runs )[ target ].stem );
 					}
 				}
+				// Only Q3_SetBState holds TID_BSTATE for BS_ADVANCE_FIGHT.
+				// Its temporary and default counterparts finish immediately.
+				const char *wait = "";
+				if ( arena && AsciiEqual( fieldName, "set_behavior_state" ) &&
+					 AsciiEqual( value, "bs_advance_fight" ) ) {
+					wait = "\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( "
+						   "\"advanceFightPending\" ) ) { sys.waitFrame(); }\n";
+				}
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
-								 "return%s; }\n",
-								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "" );
+								 "return%s; }\n%s",
+								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "", wait );
 			} else if ( fieldName &&
 						( AsciiEqual( fieldName, "set_attackscript" ) ||
 						  AsciiEqual( fieldName, "set_victoryscript" ) ) &&
@@ -5276,6 +5292,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				supported = FormatAnimation( script, op, line, false );
 			} else if ( field && AsciiEqual( field, "set_loopsound" ) ) {
 				supported = script.ReadMember( op, 1, value ) && ScriptText( value.Text( ) ) && *value.Text( );
+			} else if ( field && AsciiEqual( field, "set_navgoal" ) ) {
+				// The shipped server acknowledges this setter without assigning a goal.
+				supported = ReadNavGoal( script, op ) != NULL;
 			} else if ( ServerActorField( field ) ) {
 				char line[ 384 ];
 				supported = FormatActorSet( script, op, field, line, false, true );

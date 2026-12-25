@@ -219,7 +219,8 @@ void jkxNPC::JediWeaponCommandJK3MP( ) {
 		 arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_START ||
 		 arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ||
 		 spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "saberLockTime" ) >= now ||
-		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER || !GetEnemy( ) || GetEnemy( )->health <= 0 ) {
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER || !GetEnemy( ) || GetEnemy( )->health <= 0 ||
+		 jkx::ProtectedTargetJK3MP( *this, *GetEnemy( ) ) ) {
 		return;
 	}
 	if ( jediAltAttackJK3MP && JediThrowJK3MP( *GetEnemy( ) ) ) {

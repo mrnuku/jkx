@@ -1,18 +1,83 @@
 #include "Behavior.h"
 
-bool jkxNPC::ActivateOrderJK3MP( const char *name ) {
+namespace jkx {
+
+// NPC_ExecuteBState suppresses both attack buttons after dispatch. The
+// native weapon calls fire immediately, so check before committing a shot.
+static bool ProtectedTargetJK3MP( const jkxNPC &actor, const idEntity &target ) {
+	return ProtectedOrderJK3MP( target.spawnArgs.GetBool( "no_npc_shots" ), ArenaNPCSide( actor ) == npcTeamMP_t::Enemy,
+								target.IsType( jkxNPC::Type ), target.spawnArgs.GetInt( "surrenderTime" ),
+								gameLocal.time, target.spawnArgs.GetBool( "forced_march" ) );
+}
+
+} // namespace jkx
+
+static int OrderIndexJK3MP( const char *name ) {
 	int requested = 1;
 	for ( ; requested < NumBehaviorOrders; ++requested ) {
 		if ( jkx::BehaviorSlotJK3MP( requested ) && !idStr::Icmp( name, behaviorOrders[ requested ] ) ) {
 			break;
 		}
 	}
-	if ( requested == NumBehaviorOrders ) {
+	return requested == NumBehaviorOrders ? 0 : requested;
+}
+
+bool jkxNPC::ActivateOrderJK3MP( const char *name ) {
+	const int requested = OrderIndexJK3MP( name );
+	if ( !requested ) {
 		return false;
 	}
+	// G_ActivateBehavior clears the override but does not reset defaultBehavior.
+	spawnArgs.Delete( "tempBehavior" );
+	const int active = jkx::EffectiveOrderJK3MP( 1, requested, spawnArgs.GetInt( "defaultBehavior", "1" ) );
+	spawnArgs.SetInt( "baseBehavior", active );
+	return ApplyOrderJK3MP( active, false );
+}
+
+void jkxNPC::SetOrderJK3MP( const char *field, const char *name ) {
+	const int requested = OrderIndexJK3MP( name );
+	if ( !requested ) {
+		return;
+	}
+	const bool normal	 = !idStr::Icmp( field, "SET_BEHAVIOR_STATE" );
+	int		   active	 = spawnArgs.GetInt( "baseBehavior", "1" );
+	int		   temporary = spawnArgs.GetInt( "tempBehavior", "1" );
+	int		   fallback	 = spawnArgs.GetInt( "defaultBehavior", "1" );
+	if ( normal ) {
+		if ( ( requested == 9 || requested == 10 ) && SearchNode( -1 ) < 0 ) {
+			// A failed script search preserves both the old order and its override.
+			return;
+		}
+		temporary = 1;
+		active	  = requested;
+		if ( requested == 1 ) {
+			fallback = 1;
+		}
+		touchedGoalJK3MP = NULL;
+	} else if ( !idStr::Icmp( field, "SET_TEMP_BSTATE" ) ) {
+		temporary = requested;
+	} else {
+		fallback = requested;
+		spawnArgs.SetInt( "defaultBehavior", fallback );
+		if ( active != 1 || temporary != 1 ) {
+			return;
+		}
+	}
+	const int next = jkx::EffectiveOrderJK3MP( temporary, active, fallback );
+	spawnArgs.SetInt( "baseBehavior", temporary == 1 ? next : active );
+	spawnArgs.SetInt( "defaultBehavior", fallback );
+	if ( temporary == 1 ) {
+		spawnArgs.Delete( "tempBehavior" );
+	} else {
+		spawnArgs.SetInt( "tempBehavior", temporary );
+	}
+	ApplyOrderJK3MP( next, normal );
+}
+
+bool jkxNPC::ApplyOrderJK3MP( int requested, bool scripted ) {
 	const bool wampa = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" );
 	const int  order = jkx::DispatchOrderJK3MP( requested, wampa );
-	if ( order == 5 ) {
+	if ( order == 5 && !scripted ) {
 		// G_ActivateBehavior only selects BS_NOCLIP. Q3_SetBState is the
 		// separate operation that actually disables collision on a client.
 		ClearWaypointOrder( );
@@ -37,6 +102,10 @@ bool jkxNPC::RunBehaviorJK3MP( bool waiting ) {
 	}
 	const char *behavior = spawnArgs.GetString( "behavior" );
 	if ( !idStr::Icmp( behavior, "bs_noclip" ) ) {
+		if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
+			// The scripted SET path moves through CustomMove, not the ordinary nav goal.
+			return true;
+		}
 		UpdateGoalJK3MP( );
 		if ( !move.goalEntity ) {
 			physicsObj.SetLinearVelocity( vec3_origin );

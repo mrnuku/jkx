@@ -196,9 +196,12 @@ void jkxNPC::ApplyScriptInputSP( idVec3 &delta ) {
 			right = 0;
 		}
 	}
-	const bool	walking = move.fl.noRun || ( move.fl.moving && !move.fl.running );
-	const float speed =
-		distance && gameLocal.msec ? distance / MS2SEC( gameLocal.msec ) : jkx::GaitSpeed( spawnArgs, true );
+	const bool walking = !move.fl.noWalk && ( move.fl.noRun || ( move.fl.moving && !move.fl.running ) );
+	// Do not reapply a partial command to last frame's already scaled
+	// flight velocity. ClientAlterSpeed starts with the requested speed.
+	const float speed = move.moveType == MOVETYPE_FLY ? jkx::GaitSpeed( spawnArgs, !walking )
+						: distance && gameLocal.msec  ? distance / MS2SEC( gameLocal.msec )
+													  : jkx::GaitSpeed( spawnArgs, true );
 	direction = viewAxis[ 0 ] * forward - viewAxis[ 1 ] * right;
 	direction.Normalize( );
 	const float scale = Max( idMath::Abs( forward ), idMath::Abs( right ) ) / 127.0f;

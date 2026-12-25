@@ -1753,6 +1753,13 @@ stateResult_t idAI::State_Head_Idle ( const stateParms_t& parms ) {
 ===============================================================================
 */
 
+static bool MovingLegs( const idAI &actor ) {
+	if ( gameLocal.isMultiplayer && actor.IsType( jkxNPC::Type ) ) {
+		return static_cast<const jkxNPC &>( actor ).MovingLegsJK3MP( );
+	}
+	return actor.move.fl.moving;
+}
+
 /*
 ================
 idAI::State_Legs_Idle
@@ -1806,11 +1813,11 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			if ( animator.IsBlending ( ANIMCHANNEL_LEGS, gameLocal.time ) ) {
 				return SRESULT_WAIT;
 			}
-		
-			if ( move.fl.moving && CanMove() ) {
+
+			if ( MovingLegs( *this ) && CanMove( ) ) {
 				PostAnimState ( ANIMCHANNEL_LEGS, "Legs_Move", 2 );
 				return SRESULT_DONE;
-			} 
+			}
 			return SRESULT_WAIT;			
 	}	
 	return SRESULT_ERROR;
@@ -1858,7 +1865,7 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 	move.fl.allowPrevAnimMove = false;
 	
 	// If not moving forward just go back to idle
-	if ( !move.fl.moving || !CanMove() ) {
+	if ( !MovingLegs( *this ) || !CanMove( ) ) {
 		PostAnimState ( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
 		return SRESULT_DONE;
 	}
@@ -1935,7 +1942,7 @@ stateResult_t idAI::State_Legs_MoveThink ( const stateParms_t& parms ) {
 	move.fl.allowPrevAnimMove = false;
 
 	// If not moving anymore then go back to idle
-	if ( !move.fl.moving || !CanMove() ) {
+	if ( !MovingLegs( *this ) || !CanMove( ) ) {
 		PostAnimState ( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
 		return SRESULT_DONE;
 	}
