@@ -50,6 +50,7 @@ static bool BuildMineMonster( const char *base, assetSet_t &assets, idStr &out, 
 	NPCProfileFields( profile, out, false );
 	uint64_t	output	 = 16u * 1024u * 1024u;
 	uint64_t	work	 = bspSettings_t( ).maximumReferences;
+	idStr		scuttleSamples;
 	const char *groups[] = { "bite", "miss", "pain", "death", "scuttle" };
 	for ( const char *group : groups ) {
 		const bool death   = !idStr::Cmp( group, "death" );
@@ -59,23 +60,21 @@ static bool BuildMineMonster( const char *base, assetSet_t &assets, idStr &out, 
 			const idStr		 cue	= va( "%s%d", group, !idStr::Cmp( group, "pain" ) ? 25 * i : i );
 			const idStr		 key	= "jk2/mine/" + cue;
 			const idStr		 member = "sound/chars/mine/misc/" + cue + ".mp3";
-			const idStr		 sample = "sound/" + key + ".wav";
+			idStr			 sample;
 			assetReference_t source;
 			if ( !ResolveIcarusSound( assets, member, source ) ||
-				 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+				 !BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &output, &work ) ) {
 				common->Warning( "jkxQ3Convert: missing Mine Monster cue %s", member.c_str( ) );
 				return false;
 			}
-			owned.Append( sample );
+			if ( scuttle ) {
+				scuttleSamples += sample + "\n";
+			}
 			sounds += key + "\n{\nminDistance 2\nmaxDistance 30.48\n" + sample + "\n}\n";
 			out += va( "\"snd_%s\" \"%s\"\n", cue.c_str( ), key.c_str( ) );
 		}
 	}
-	sounds += "jk2/mine/scuttle\n{\nminDistance 2\nmaxDistance 30.48\n";
-	for ( int i = 1; i <= 5; ++i ) {
-		sounds += va( "sound/jk2/mine/scuttle%d.wav\n", i );
-	}
-	sounds += "}\n";
+	sounds += "jk2/mine/scuttle\n{\nminDistance 2\nmaxDistance 30.48\n" + scuttleSamples + "}\n";
 	out += "\"snd_death\" \"jk2/mine/death1\"\n}\n";
 	return true;
 }

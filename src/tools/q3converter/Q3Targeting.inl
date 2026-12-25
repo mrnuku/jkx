@@ -298,12 +298,12 @@ static bool ExportTargeting( assetSet_t &assets ) {
 	for ( int vehicle = 0; vehicle <= int( academy ); ++vehicle ) {
 		for ( const char *cue : cues ) {
 			const idStr stem = outputNamespace.Assets( "sound" ) + ( vehicle ? "vehicle/" : "rocket/" ) + cue;
-			const idStr file = stem + ".wav";
+			idStr		file;
 			const idStr member =
 				idStr( vehicle ? "sound/vehicles/weapons/common/" : "sound/weapons/rocket/" ) + cue + ".mp3";
 			assetReference_t sample;
 			if ( !assets.Find( member, sample ) ||
-				 ( fileSystem->ReadFile( file, NULL ) < 0 && !ExportResolvedSound( assets, sample, file ) ) ) {
+				 !BindRetailSound( assets, sample, file, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
 				return false;
 			}
 			sounds += stem + "\n{\n" + file + "\n}\n";

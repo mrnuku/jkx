@@ -695,8 +695,9 @@ def arena_text_outputs(title: str) -> list[str]:
     images.update(f"textures/{title}/classic/{file}" for file in
                   ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
-    sounds = {f"sound/{title}/interface/40mom{i:03}.wav" for i in cues}
-    sounds.update((f"sound/{title}/interface/talk.wav", f"sound/{title}_arena.sndshd"))
+    announcer = "mothma" if title == "jk2" else "protocol"
+    sounds = {f"sound/{title}/chars/{announcer}/misc/40mom{i:03}.wav" for i in cues}
+    sounds.update((f"sound/{title}/player/talk.wav", f"sound/{title}_arena.sndshd"))
     images.update((f"def/{title}mp_forcecfg.def", f"textures/{title}/hud/menus/menu_box_dark.tga"))
     sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":

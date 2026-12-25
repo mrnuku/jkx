@@ -72,11 +72,10 @@ static bool ExportHudMenu( assetSet_t &assets, bool academy, const char *list, c
 							  { "noforce", "sound/weapons/force/noforce.mp3" } };
 	for ( const hudCue_t &cue : cues ) {
 		assetReference_t ref;
-		if ( !assets.Find( cue.member, ref ) ) {
-			return false;
-		}
-		const idStr file = RetailWavePath( ref.name );
-		if ( fileSystem->ReadFile( file, NULL ) < 0 && !ExportResolvedSound( assets, ref, file ) ) {
+		idStr			 file;
+		idStrList		 owned;
+		if ( !assets.Find( cue.member, ref ) ||
+			 !BindRetailSound( assets, ref, file, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
 			return false;
 		}
 		definition += va( "\"snd_%s\" \"jk3/%s\"\n", cue.shader, cue.shader );
