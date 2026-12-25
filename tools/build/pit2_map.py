@@ -6,15 +6,7 @@ import re
 
 MAPS = Path(__file__).resolve().parents[2] / ".install/jkx/maps/jk2"
 EDITOR_HASH = "d2e7c154373389507114fb511938a357e8ac739211771037ecda5034ec85f186"
-POSITIONS = {"7": "376 -1384 416", "8": "968 -1384 416",
-             "10": "376 -792 416", "11": "968 -792 416"}
-EXTRA = [
-    dict(classname="target_give", name="pit2_spawn_shield", origin="312 -1080 216",
-         onSpawn="0", item1="shield_large", item2="shield_large"),
-    dict(classname="target_bossBattle", name="pit2_boss_meter", target="tavion", origin="328 -1080 216"),
-    dict(classname="light", name="pit2_light_1", q3_source_entity="11", q3_light_style="0",
-         origin="672 -1088 624", _color="1 1 1", light_radius="603.542 611.542 739.542"),
-]
+DELTA = Path(__file__).resolve().parents[2] / "src/tools/q3converter/Q3PitVariant.inc"
 HEADER = re.compile(r'(?m)^\{\n((?:"[^"\n]+" "[^"\n]*"\n)+)')
 PAIR = re.compile(r'^"([^"]+)" "([^"]*)"$', re.M)
 
@@ -39,18 +31,32 @@ def generate(text):
     data = entities(text)
     if data["worldspawn"]["player"] != "player_pit" or data["tavion"]["classname"] != "tavion":
         raise ValueError("Unexpected Pit world or opponent")
-    data["worldspawn"]["player"] = "player_pit2"
     start = data["q3_start_6"]
     if start["classname"] != "info_player_start" or "target" in start or "target2" in start:
         raise ValueError("Unexpected Pit spawn")
-    start.update(target="pit2_spawn_shield", target2="pit2_boss_meter")
-    for number in [*POSITIONS, "4", "9"]:
-        key = "q3_light_" + number
+    # The native converter embeds this same map-scoped entity delta.
+    literal = DELTA.read_text(encoding="utf-8").strip()
+    if not literal.startswith('R"jk2_pit2(') or not literal.endswith(')jk2_pit2"'):
+        raise ValueError("Invalid Pit2 recipe")
+    extra = []
+    seen = set()
+    for match in HEADER.finditer(literal.removeprefix('R"jk2_pit2(').removesuffix(')jk2_pit2"')):
+        pairs = PAIR.findall(match[1])
+        edit = dict(pairs)
+        key = edit["name"]
+        if key in seen or len(edit) != len(pairs):
+            raise ValueError(f"Ambiguous Pit2 edit {key}")
+        seen.add(key)
+        if "classname" in edit:
+            extra.append(edit)
+            continue
+        del edit["name"]
         fields = data[key]
-        if fields["classname"] != "light" or fields["q3_source_entity"] != number:
-            raise ValueError(key)
-        if number in POSITIONS:
-            fields.update(origin=POSITIONS[number], _color="1 1 1", light_radius="307.542 315.542 531.542")
+        if key.startswith("q3_light_"):
+            if fields["classname"] != "light" or fields["q3_source_entity"] != key.removeprefix("q3_light_"):
+                raise ValueError(key)
+        if edit:
+            fields.update(edit)
         else:
             block = header(fields) + "}\n"
             if text.count(block) != 1:
@@ -62,7 +68,7 @@ def generate(text):
         fields = dict(PAIR.findall(match[1]))
         return header(data[fields.get("name", fields["classname"])])
 
-    result = HEADER.sub(replace, text) + "".join(header(e) + "}\n" for e in EXTRA)
+    result = HEADER.sub(replace, text) + "".join(header(e) + "}\n" for e in extra)
     if sum(e["classname"] == "light" for e in entities(result).values()) != 5:
         raise ValueError("Unexpected Pit2 light count")
     return result
