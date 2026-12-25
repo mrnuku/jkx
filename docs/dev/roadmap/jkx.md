@@ -261,13 +261,13 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
-release preparation. Q0 is complete for the two retail installations below.
-Q1 is next. Q1–Q9 describe planned functionality.
+release preparation. Q0 and Q1 are complete for the two retail installations
+below. Q2 is next. Q2–Q9 describe planned functionality.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
 | Q0 ✓ | Inventory effective PK3 members and establish BSP export baselines. | [Native reports](#pk3-inventory-baseline) reconcile both titles. [Scene benchmarks](#bsp-conversion-benchmark) cover Kejim Post and both Yavin maps. |
-| Q1 | Reduce the console entry point to validation and dispatch. Extract format owners with a per-run conversion context. | Preserve existing commands, diagnostics, namespaces, progress, cancellation and memory limits. Compare equivalent loose outputs before changing behavior. |
+| Q1 ✓ | Reduce the console entry point to validation and dispatch. Extract format owners with a per-run conversion context. | [Extraction evidence](#q1-extraction-evidence) covers the command split, namespace restoration and loose export comparisons. |
 | Q2 | Drive asset discovery from one ordered PK3 index per selected title. | Match patch precedence, including noncontiguous archives. Discover unreferenced assets. Detect case collisions, unsafe paths and duplicates. Exclude binaries and unrequested mods. |
 | Q3 | Plan typed jobs in three tiers and validate the playable map whitelist. | Trace each output to its source and handler. Prove two maps reuse one compatible asset. Reject missing references, dependency cycles and unsupported release map or mode requests. |
 | Q4 | Cache converted dependencies by owner and version each converter independently. | Fingerprint effective source bytes, dependencies, shared manifest, handler version and settings. Confirm a gameplay-only update reuses valid packs offline and a handler change invalidates only dependent outputs. |
@@ -284,7 +284,30 @@ includes in the same translation unit, covering sources, materials, map and
 lighting export, model and skeletal output, media and ICARUS. Expanding those
 includes restored the original source exactly before formatting. The Windows
 Release client compiled. Keep reviewed gameplay decision bodies at their
-existing source-map owners. Command context and export comparison follow.
+existing source-map owners.
+
+The [command entry](../../../src/tools/q3converter/Q3Convert.cpp) creates
+one [context](../../../src/tools/q3converter/Q3Context.inl) per invocation.
+Title and namespace options share that context across eight command groups.
+The [source reader](../../../src/tools/q3converter/Q3Sources.inl) reuses the
+sorted archive names for a root during one run. Q2 still needs the validated
+retail index. Existing callbacks bind output state synchronously on the main
+thread. Keep these calls serialized. A nested scope restores the preceding
+binding. The split preserves operation-specific limits, cancellation checks
+and progress reporting. Those branches were reviewed structurally.
+
+The staged Windows Release client (`78251030d693` SHA-256 prefix) matched
+the linked executable. One isolated Vulkan comparison per Q0 scene and mode
+matched all six brush counts, checked file hashes and warning lists. Both
+retail inventory TSV hashes matched Q0. These single samples establish
+output consistency only. The native archive and material fixtures passed,
+as did nine benchmark tests and five inventory validator tests.
+
+Run `python tools/tests/jkx_converter_context.py --q4 "<Quake 4>"` with
+other workers stopped. The same-process fixture verified two synthetic
+source roots, Academy and shared output namespaces, a failed lookup and
+subsequent default Outcast output. A concurrent launch failed filesystem
+root verification. The isolated run passed.
 
 #### PK3 inventory and playable map whitelist
 

@@ -3,14 +3,20 @@ static int CompareArchiveNames( const idStr *a, const idStr *b ) {
 	return order != 0 ? order : idStr::Cmp( a->c_str( ), b->c_str( ) );
 }
 
-static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings_t &limits = bspSettings_t( ),
-						 idList<idStr> *archiveNames = NULL ) {
-	idList<idStr> files;
-	if ( Sys_ListFiles( base, ".pk3", files ) <= 0 || files.Num( ) > 32 ) {
-		common->Warning( "jkxQ3Convert: expected 1-32 source PK3 archives in %s", base );
-		return false;
+static bool OpenSources( const char *base, assetSet_t &assets,
+						 const bspSettings_t &limits = ConversionContext( ).limits ) {
+	conversionContext_t &context = ConversionContext( );
+	idStrList			&files	 = context.archiveNames;
+	if ( files.Num( ) == 0 || context.sourceRoot.Cmp( base ) != 0 ) {
+		files.Clear( );
+		if ( Sys_ListFiles( base, ".pk3", files ) <= 0 || files.Num( ) > 32 ) {
+			files.Clear( );
+			common->Warning( "jkxQ3Convert: expected 1-32 source PK3 archives in %s", base );
+			return false;
+		}
+		files.Sort( CompareArchiveNames );
+		context.sourceRoot = base;
 	}
-	files.Sort( CompareArchiveNames );
 	for ( int i = 0; i < files.Num( ); ++i ) {
 		if ( i != 0 && idStr::Icmp( files[ i ], files[ i - 1 ] ) == 0 ) {
 			common->Warning( "jkxQ3Convert: case-colliding source archive names" );
@@ -23,9 +29,6 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 							 int( assets.Diagnostic( ).error ) );
 			return false;
 		}
-	}
-	if ( archiveNames != NULL ) {
-		archiveNames->Swap( files );
 	}
 	return true;
 }

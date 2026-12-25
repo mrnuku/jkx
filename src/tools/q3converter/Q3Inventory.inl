@@ -41,9 +41,10 @@ static bool WriteInventory( idFile &file, const assetSet_t &assets, const idList
 
 static bool ExportInventory( const char *title, const char *base ) {
 	assetSet_t			assets;
-	idList<idStr>		names;
-	const bspSettings_t limits;
-	if ( !OpenSources( base, assets, limits, &names ) ) {
+	const conversionContext_t &context = ConversionContext( );
+	const idStrList			  &names   = context.archiveNames;
+	const bspSettings_t		  &limits  = context.limits;
+	if ( !OpenSources( base, assets, limits ) ) {
 		return false;
 	}
 	for ( int i = 0; i < names.Num( ); ++i ) {
