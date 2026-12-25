@@ -1,5 +1,7 @@
 """L0 placement audit. Physical placement never changes observed execution."""
 from collections import Counter, defaultdict
+import hashlib
+import json
 
 import sourcemap_blocks as blocks
 
@@ -64,7 +66,11 @@ def inventory(rows):
 
 
 def markdown(report):
-    lines = ["# Physical and observed ownership", "",
+    lines = ["# Physical and observed ownership", ""]
+    if "snapshot" in report:
+        lines += ["**Offline snapshot** from `sharing.json`. The current checkout was not checked.",
+                  "", f"Input SHA-256 `{report['snapshot']}`", ""]
+    lines += [
              f"{report['targets']:,} mapped targets across {report['resolvedRanges']:,} resolved ranges "
              f"with {report['unresolved']:,} unresolved targets.", "",
              "Rows show physical folders. Columns count target reviews including repeated mappings. "
@@ -91,10 +97,22 @@ def markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def write(rows):
+def snapshot():
+    source = blocks.OUT / "sharing.json"
+    if not source.is_file():
+        raise ValueError("No sharing.json. Refresh the dashboard with --write first.")
+    data = source.read_bytes()
+    write(json.loads(data), digest=hashlib.sha256(data).hexdigest())
+
+
+def write(rows, *, digest=None):
     report = inventory(rows)
-    blocks.write_local("ownership.json", report)
-    path = blocks.OUT / "ownership.md"
+    stem = "ownership"
+    if digest:
+        stem += "-snapshot"
+        report["snapshot"] = digest
+    blocks.write_local(stem + ".json", report)
+    path = blocks.OUT / (stem + ".md")
     path.write_text(markdown(report), encoding="utf8", newline="\n")
     print(path, report["fileCounts"])
     if report["unresolved"]:
