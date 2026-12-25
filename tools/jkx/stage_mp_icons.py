@@ -34,6 +34,20 @@ def stage_targeting(game, installed, receipt):
     publish(game, installed, receipt, shader, cues)
 
 
+def stage_datapad(game, installed, receipt):
+    material = "materials/jk2/datapad.mtr"
+    strips = (game / material).read_text(encoding="utf8")
+    paths = set(re.findall(r"^map (textures/(?:jk2|jkx)/gfx/hud/\w+\.(?:jpg|tga))$", strips, re.M))
+    if len(paths) != 6 or strips.count("\nmap ") != 15:
+        raise ValueError("Incomplete native datapad strips")
+    # This profile contains only the datapad export. Direct UI images
+    # have no material declaration and existing verified files are omitted.
+    for path in (game / "textures/jk2/gfx").rglob("*.tga"):
+        paths.add(path.relative_to(game).as_posix())
+    count = publish(game, installed, receipt, material, paths)
+    print(f"Verified Outcast datapad export, staged {count} files")
+
+
 def publish(game, installed, receipt, declaration, dependencies):
     previous = json.loads(receipt.read_text(encoding="utf8")) if receipt.is_file() else {}
     pending = []
@@ -77,6 +91,14 @@ def main():
                    180, render_api="vulkan")
         stage(profile / "jkx", RUNTIME / "jkx", ROOT / ".tmp/jkx/jk2-classic-hud.json")
         stage_targeting(profile / "jkx", RUNTIME / "jkx", ROOT / ".tmp/jkx/jk2-targeting.json")
+    with tempfile.TemporaryDirectory(prefix="datapad-", dir=SCRATCH) as tmp:
+        profile = Path(tmp).resolve()
+        cache = profile / "cache"
+        cache.mkdir()
+        native_run(CLIENT, RUNTIME, args.q4.resolve(), profile, cache, "datapad",
+                   ["+set", "s_noSound", "1", "+jkxQ3Convert", "jk2-classic-datapad", str(args.base.resolve())],
+                   180, render_api="vulkan")
+        stage_datapad(profile / "jkx", RUNTIME / "jkx", ROOT / ".tmp/jkx/jk2-datapad-art.json")
 
 
 if __name__ == "__main__":
