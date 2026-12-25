@@ -875,6 +875,53 @@ int MaterialFixtures( ) {
 			   strstr( floorText, "blend add\ntexgen reflect\ncubeMap \"textures/test/cube\"" ) != NULL &&
 			   strstr( floorText, "blend specularmap" ) == NULL,
 		   "Kejim floor cubemap stage replaced the lit base or retained the white specular approximation" );
+	const unsigned char scepter[] =
+		"models/map_objects/mp/mp_scepter {\nq3map_nolightmap\n"
+		"{map models/weapons2/sith_scepter/sith_scepter blendFunc GL_ONE GL_ZERO rgbGen lightingDiffuse}\n"
+		"{map textures/rift/env_crystal_red blendFunc GL_ONE GL_ONE glow tcGen environment}\n}\n"
+		"models/test/unsupported {\n{map test rgbGen lightingDiffuse}\n"
+		"{map reflection blendFunc blend glow tcGen environment}\n}\n";
+	Check( source.Open( scepter, sizeof( scepter ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 1 && plan.stages[ 0 ].diffuse && plan.nativeReflectionStage == 1 &&
+			   !strcmp( plan.nativeReflectionImage, "textures/rift/env_crystal_red" ) &&
+			   plan.nativeReflectionGain == 1.0f && !plan.replacedEnvironmentStages && !plan.nativeSpecular,
+		   "Siege scepter lost lit base or additive glow reflection" );
+	materialFile_t scepterMaterial;
+	Check(
+		WriteMaterial( source, plan, "textures/test/scepter", floorImages, 2, scepterMaterial, settings, diagnostic ),
+		"Siege scepter cubemap output failed" );
+	scepterMaterial.bytes.Append( 0 );
+	const char *scepterText = reinterpret_cast<const char *>( scepterMaterial.bytes.Ptr( ) );
+	Check( strstr( scepterText, "blend diffusemap" ) &&
+			   strstr( scepterText, "blend add\ntexgen reflect\ncubeMap \"textures/test/cube\"" ),
+		   "Siege scepter did not render both passes" );
+	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ) && !plan.valid,
+		   "Non-additive glow reflection was accepted" );
+	const unsigned char crystalShells[] =
+		"textures/rift/env_crystal_red {\nsurfaceparm nonopaque\nsurfaceparm forcefield\nq3map_nolightmap\n"
+		"{map textures/rift/env_crystal_red blendFunc GL_ONE GL_ONE glow tcGen environment}\n}\n"
+		"textures/rift/env_crystal_green {\nsurfaceparm nonopaque\nsurfaceparm forcefield\nq3map_nolightmap\n"
+		"{map textures/rift/env_crystal_green blendFunc GL_ONE GL_ONE glow tcGen environment}\n}\n"
+		"textures/rift/env_crystal_blue {\nsurfaceparm nonopaque\nsurfaceparm forcefield\nq3map_nolightmap\n"
+		"{map textures/rift/env_crystal blendFunc GL_ONE GL_ONE glow tcGen environment}\n}\n";
+	const char *const shellImages[] = { "textures/rift/env_crystal_red", "textures/rift/env_crystal_green",
+										"textures/rift/env_crystal" };
+	Check( source.Open( crystalShells, sizeof( crystalShells ) ), "crystal shells invalid" );
+	for ( int i = 0; i < 3; ++i ) {
+		Check( PlanMaterial( source, i, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
+				   plan.stages.Num( ) == 0 && plan.nativeReflectionStage == 0 &&
+				   !strcmp( plan.nativeReflectionImage, shellImages[ i ] ),
+			   "crystal did not retain its sole environment pass" );
+		materialFile_t shell;
+		Check( WriteMaterial( source, plan, "textures/test/shell", floorImages + 1, 1, shell, settings, diagnostic ),
+			   "reflection-only output failed" );
+		shell.bytes.Append( 0 );
+		const char *shellText = reinterpret_cast<const char *>( shell.bytes.Ptr( ) );
+		Check( strstr( shellText, "translucent" ) &&
+				   strstr( shellText, "blend add\ntexgen reflect\ncubeMap \"textures/test/cube\"" ) &&
+				   !strstr( shellText, "blend diffusemap" ) && !strstr( shellText, "blend gl_one, gl_zero" ),
+			   "reflection-only material became opaque" );
+	}
 	const unsigned char grate[] = "textures/test/grate {\nq3map_nolightmap\n{map grate blendFunc GL_ONE GL_SRC_ALPHA "
 								  "depthWrite rgbGen vertex tcMod scale 4 4}\n}";
 	Check( source.Open( grate, sizeof( grate ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
