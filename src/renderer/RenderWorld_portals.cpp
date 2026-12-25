@@ -908,6 +908,23 @@ void idRenderWorldLocal::AddAreaEntityRefs( int areaNum, const portalStack_t *ps
 			}
 		}
 
+		// Placed scenery can have a pivot below the floor. Use its adjusted
+		// sample for connectivity, never for distance or model placement.
+		const renderEntity_t &model = entity->parms;
+		if ( model.visibilityRangeSquared > 0.0f ) {
+			if ( ( model.origin - tr.viewDef->renderView.vieworg ).LengthSqr( ) > model.visibilityRangeSquared ) {
+				continue;
+			}
+			if ( tr.viewDef->areaNum >= 0 && tr.viewDef->connectedAreas ) {
+				idVec3 sample = model.origin;
+				sample.z += model.visibilitySampleZ;
+				const int sampleArea = PointInArea( sample );
+				if ( sampleArea >= 0 && !tr.viewDef->connectedAreas[ sampleArea ] ) {
+					continue;
+				}
+			}
+		}
+
 		// cull reference bounds
 		if ( CullEntityByPortals( entity, ps ) ) {
 			// we are culled out through this portal chain, but it might

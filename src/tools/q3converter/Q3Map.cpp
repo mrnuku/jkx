@@ -2072,7 +2072,7 @@ static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings
 		}
 	}
 	out.VectorKey( "origin", runner.origin );
-	if ( settings.academyScene ) {
+	if ( settings.academyScene || ( !mp && runner.modelFrames > 0 ) ) {
 		out.VectorKey( "angles", runner.placedAngles );
 	}
 	out.VectorKey( "mins", runner.placedBounds[ 0 ] );
@@ -2256,6 +2256,50 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 #include "Q3TurretMap.inl"
 #include "Q3EmplacedMap.inl"
 
+static bool WriteMoverAttachment( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	const int source = runner.sourceEntity;
+	if ( !settings.entities || !settings.volumeCues || !settings.entities->Find( source, "model2" ) ) {
+		return true;
+	}
+	const entityView_t	 &entities = *settings.entities;
+	const entityString_t *type	   = entities.Find( source, "classname" );
+	if ( !type ) {
+		return false;
+	}
+	// Academy arena rotors and breakables already write their full cue
+	// list alongside damage media. Other movers only consume model2 here.
+	if ( settings.multiplayerArena && settings.academyScene &&
+		 ( runner.siegeBrush || ( runner.periodicMover && entities.Equal( *type, "func_rotating" ) ) ) ) {
+		return true;
+	}
+	for ( int i = 0; i < settings.volumeCues->Num( ); ++i ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+		if ( cue.sourceEntity != source || idStr::Icmp( cue.key, "model2" ) ) {
+			continue;
+		}
+		out.Text( "\"model2\" \"" );
+		out.Text( cue.shader );
+		out.Text( "\"\n" );
+		if ( runner.slidingDoor ) {
+			out.VectorKey( "origin", runner.origin );
+		}
+		if ( !settings.multiplayerArena && settings.academyScene ) {
+			float angles[ 3 ];
+			bool  found;
+			if ( !entities.Vector( source, "modelAngles", angles, found ) ) {
+				return false;
+			}
+			if ( found ) {
+				out.VectorKey( "modelAngles", angles );
+			}
+		} else if ( settings.academyScene && entities.Equal( *type, "func_static" ) ) {
+			return WriteTargetString( out, entities, source, "model2scale", "model2scale" );
+		}
+		break;
+	}
+	return true;
+}
+
 static void WriteMoverModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
 							 bool placedBrushMover, bool editable, bool hasCollision ) {
 	if ( !editable && ( runner.collisionOnlyMover || runner.externalBrushClip ) ) {
@@ -2280,7 +2324,8 @@ static void WriteMoverModel( mapWriter_t &out, const mapSettings_t &settings, co
 				  : runner.breakable	 ? "q3_breakable_"
 										 : "q3_usable_" );
 		out.Integer( runner.sourceEntity );
-	} else if ( runner.brushTrain && runner.collisionOnlyMover && !settings.multiplayerArena ) {
+	} else if ( runner.brushTrain && runner.collisionOnlyMover && !settings.multiplayerArena && settings.entities &&
+				FighterTrain( *settings.entities, runner.sourceEntity ) ) {
 		out.Text( "models/" );
 		out.Text( settings.assetNamespace );
 		out.Text( "/" );
@@ -3155,11 +3200,18 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 	for ( int axis = 0; axis < 3; ++axis ) {
 		runner.placedScale[ axis ] = 1;
 	}
-	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, found ) ||
+	bool hasVector;
+	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, hasVector ) ||
 		 !entities.Scalar( index, "modelscale", uniform, found ) ) {
 		return false;
 	}
+	runner.academyStatic = academyStatic;
 	for ( int axis = 0; axis < 3; ++axis ) {
+		// Academy CG_CreateModelFromSpawnEnt computes the diagonal from raw
+		// vector scale, even when uniform scale overrides the displayed mesh.
+		const float component = runner.placedScale[ axis ];
+		runner.placedCullScale[ axis ] =
+			multiplayer ? ( hasVector ? component : 0.0f ) : ( uniform != 0 ? uniform : component );
 		if ( uniform != 0 ) {
 			runner.placedScale[ axis ] = uniform;
 		} else if ( runner.placedScale[ axis ] == 0 ) {
@@ -4696,12 +4748,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"source_class\" \"" );
 			const bool gun	= runner.rackKind == MAP_RACK_GUN;
 			const bool ammo = runner.rackKind == MAP_RACK_AMMO;
-			out.Text(
-				displaySaber ? "weapon_saber"
-				: gun ? "misc_model_gun_rack"
-					  : ( ammo ? "misc_model_ammo_rack"
-							   : ( !loose && runner.placedScenery && !runner.modelFrames ? "misc_model_static"
-																						 : "misc_model_breakable" ) ) );
+			out.Text( displaySaber ? "weapon_saber"
+					  : gun		   ? "misc_model_gun_rack"
+								   : ( ammo ? "misc_model_ammo_rack"
+											: ( !loose && runner.placedScenery && !runner.modelFrames &&
+														( !settings.academyScene || runner.academyStatic )
+													? "misc_model_static"
+													: "misc_model_breakable" ) ) );
 			out.Text( "\"\n\"source_model\" \"" );
 			out.Text( runner.placedSource );
 			out.Text( "\"\n\"model\" \"" );
@@ -4771,6 +4824,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( settings.academyScene && runner.placedScenery ) {
 				out.MatrixKey( "rotation", runner.placedAxis );
+				if ( runner.academyStatic ) {
+					float diagonal[ 3 ];
+					for ( int axis = 0; axis < 3; ++axis ) {
+						diagonal[ axis ] = runner.placedExtents[ axis ] * runner.placedCullScale[ axis ];
+						if ( !bspView_t::FloatIsFinite( diagonal[ axis ] ) ) {
+							return false;
+						}
+					}
+					out.VectorKey( "source_cull_size", diagonal );
+				}
 				if ( runner.placedCullOffset != 0 ) {
 					out.Text( "\"source_zoffset\" \"" );
 					out.Scalar( runner.placedCullOffset );
@@ -5808,7 +5871,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
-			if ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) {
+			if ( !WriteMoverAttachment( out, settings, runner ) ||
+				 ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) ) {
 				return false;
 			}
 			if ( runner.forceVisible ) {

@@ -114,6 +114,9 @@ struct mapScriptRunner_t {
 	char				  placedModel[ 256 ];
 	float				  placedScale[ 3 ];
 	float				  placedCullOffset;
+	float				  placedCullScale[ 3 ];
+	float				  placedExtents[ 3 ];
+	bool				  academyStatic;
 	float				  placedAngles[ 3 ];
 	float				  placedAxis[ 3 ][ 3 ];
 	float				  placedBounds[ 2 ][ 3 ];

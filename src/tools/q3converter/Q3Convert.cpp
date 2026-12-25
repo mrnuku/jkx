@@ -4,6 +4,7 @@
 #include "../../imagetools/PNG/PNGCodec.h"
 #include "Q3Lwo.h"
 #include "Q3Md3.h"
+#include "../../idlib/Endian.h"
 #include "Q3Map.h"
 #include "Q3Flyby.h"
 #include "Q3Wave.h"
@@ -11005,6 +11006,7 @@ struct placedMd3Export_t {
 	uint64_t				 held;
 	uint64_t				&work;
 	uint64_t				&output;
+	float					*extents = NULL;
 };
 
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
@@ -12225,7 +12227,7 @@ static bool ExportBreakableVariants( const char *base, const char *scene, assetS
 	idStr::Copynz( runner.replacementStem, path, sizeof( runner.replacementStem ) );
 	mapScriptRunner_t pose = { };
 	memcpy( pose.placedScale, runner.placedScale, sizeof( pose.placedScale ) );
-	if ( !outputNamespace.academy ) {
+	if ( !outputNamespace.academy && !runner.modelFrames ) {
 		memcpy( pose.placedAngles, runner.placedAngles, sizeof( pose.placedAngles ) );
 	}
 	for ( int i = 0; i < ( barrel ? 3 : 2 ); ++i ) {
@@ -12468,34 +12470,43 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 			--work;
 			const mapScriptRunner_t &previous = campaign.entries[ j ];
 			if ( previous.placedModel[ 0 ] != '\0' &&
-				 ( ( !runner.modelFrames && !previous.modelFrames ) || ( runner.siegeItem && previous.siegeItem ) ) &&
+				 ( ( !runner.modelFrames && !previous.modelFrames ) ||
+				   ( runner.modelFrames == -1 && previous.modelFrames > 0 ) ||
+				   ( runner.siegeItem && previous.siegeItem ) ) &&
 				 strcmp( runner.placedSource, previous.placedSource ) == 0 &&
 				 memcmp( runner.placedScale, previous.placedScale, sizeof( runner.placedScale ) ) == 0 &&
 				 ( outputNamespace.academy ||
 				   memcmp( runner.placedAngles, previous.placedAngles, sizeof( runner.placedAngles ) ) == 0 ) ) {
 				idStr::Copynz( runner.placedModel, previous.placedModel, sizeof( runner.placedModel ) );
+				memcpy( runner.placedExtents, previous.placedExtents, sizeof( runner.placedExtents ) );
+				if ( runner.modelFrames == -1 ) {
+					runner.modelFrames = previous.modelFrames;
+				}
 				break;
 			}
 		}
 		if ( runner.placedModel[ 0 ] != '\0' ) {
 			continue;
 		}
-		if ( outputNamespace.academy && runner.placedScenery ) {
+		if ( ( outputNamespace.academy && runner.placedScenery ) ||
+			 ( !arena && runner.modelFrames && runner.sourceModelClass[ 0 ] ) ) {
 			mapScriptRunner_t pose = { };
 			idVec3			  scale;
 			for ( int axis = 0; axis < 3; ++axis ) {
 				scale[ axis ]			 = runner.placedScale[ axis ];
-				pose.placedScale[ axis ] = scale[ axis ];
+				pose.placedScale[ axis ] = runner.modelFrames ? 1.0f : scale[ axis ];
 			}
-			const placedMd3Export_t placed = { pose, assets, externalMemory + PathMemory( owned ), work, output };
+			const placedMd3Export_t placed = { pose, assets, externalMemory + PathMemory( owned ),
+											   work, output, runner.placedExtents };
 			idStr					path   = StaticModelPath( runner.placedSource, scale );
 			if ( runner.modelFrames ) {
 				path.SetFileExtension( "md3" );
 			}
 			if ( size_t( path.Length( ) ) >= sizeof( runner.placedModel ) ||
 				 !ExportStaticMd3( base, runner.placedSource, NULL, &owned, NULL, &placed, true,
-								   runner.modelFrames ? &runner.modelFrames : NULL ) ) {
-				common->Warning( "jkxQ3Convert: cannot export Academy model %s at entity %d", runner.placedSource,
+								   runner.modelFrames ? &runner.modelFrames : NULL,
+								   runner.modelFrames ? scale.x : 1.0f ) ) {
+				common->Warning( "jkxQ3Convert: cannot export placed model %s at entity %d", runner.placedSource,
 								 runner.sourceEntity );
 				return false;
 			}
@@ -17071,6 +17082,18 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes, modelFrames ) ) {
 		common->Warning( "jkxQ3Convert: malformed or unsupported static MD3 %s", logical );
 		return false;
+	}
+	if ( placed && placed->extents ) {
+		// R_ModelBounds reports frame zero. ReadStaticMd3 validated the frame
+		// table above. Preserve unscaled sizes for repeated model instances.
+		const unsigned char *frame = bytes.Ptr( ) + ReadLittleUInt32( bytes.Ptr( ) + 92 );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			const float extent = ReadLittleFloat32( frame + 12 + axis * 4 ) - ReadLittleFloat32( frame + axis * 4 );
+			if ( !bspView_t::FloatIsFinite( extent ) ) {
+				return false;
+			}
+			placed->extents[ axis ] = extent;
+		}
 	}
 	if ( !modelFrames ) {
 		bytes.Clear( );

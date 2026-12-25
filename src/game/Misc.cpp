@@ -10,6 +10,7 @@ Various utility objects and functions.
 #include "Game_local.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/Push.h"
+#include "jkx/entity/StaticVisibility.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/movement/HullClearance.inl"
@@ -2571,6 +2572,21 @@ void idStaticEntity::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( runGui );
 }
 
+static void SetStaticVisibilityJK3( idStaticEntity &entity, renderEntity_t &model ) {
+	idVec3 size;
+	if ( entity.GetGameTitle( ) != jkx::GAME_JK3 || !entity.spawnArgs.GetVector( "source_cull_size", "0 0 0", size ) ||
+		 idStr::Icmp( entity.spawnArgs.GetString( "source_class" ), "misc_model_static" ) ) {
+		return;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		const float range			 = gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" );
+		model.visibilityRangeSquared = jkx::StaticRangeSquaredJK3MP( range, size.Length( ) );
+	} else {
+		model.visibilityRangeSquared = jkx::StaticRangeSquaredJK3SP( size.LengthSqr( ) );
+	}
+	model.visibilitySampleZ = jkx::StaticSampleOffsetJK3( entity.spawnArgs.GetFloat( "source_zoffset" ) );
+}
+
 /*
 ===============
 idStaticEntity::Restore
@@ -2584,6 +2600,10 @@ void idStaticEntity::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( fadeStart );
 	savefile->ReadInt( fadeEnd );
 	savefile->ReadBool( runGui );
+	SetStaticVisibilityJK3( *this, renderEntity );
+	if ( modelDefHandle != -1 && renderEntity.visibilityRangeSquared > 0.0f ) {
+		gameRenderWorld->UpdateEntityDef( modelDefHandle, &renderEntity );
+	}
 }
 
 static bool IsMccLandingBorkedLift( const idStaticEntity *ent ) {
@@ -2632,6 +2652,7 @@ void idStaticEntity::Spawn( void ) {
 	bool solid;
 	bool hidden;
 	bool keepContents;
+	SetStaticVisibilityJK3( *this, renderEntity );
 
 	if ( !idStr::Icmp( GetEntityDefName( ), "info_map_marker" ) ) {
 		jkx::SpawnNavigationMarker( *this );

@@ -228,6 +228,9 @@ static void TestStaticModelPose( fixture_t fixture ) {
 				   first.placedScale[ 1 ] == 5 && first.placedScale[ 2 ] == 5 && first.origin[ 2 ] == 12 &&
 				   first.placedCullOffset == ( academy ? 48 : 0 ),
 			   "Taspir static model scalar precedence, roll and cull sample" );
+		Check( first.academyStatic == academy && ( !academy || ( first.placedCullScale[ 0 ] == ( arena ? 2 : 5 ) &&
+																 first.placedCullScale[ 2 ] == ( arena ? 4 : 5 ) ) ),
+			   "Academy campaign uses uniform scale for culling and arena preserves the raw vector" );
 		mapScriptRunner_t second = { };
 		Check( ReadPlacedTransform( entities, 2, second, academy, arena ) && second.placedAngles[ 0 ] == 7 &&
 				   second.placedAngles[ 1 ] == ( academy && arena ? -2 : 8 ) && second.placedAngles[ 2 ] == 9 &&
@@ -239,6 +242,8 @@ static void TestStaticModelPose( fixture_t fixture ) {
 				   third.placedAngles[ 1 ] == ( academy && !arena ? 0 : 8 ) &&
 				   third.placedAngles[ 2 ] == ( academy && !arena ? 0 : 9 ),
 			   "static zero yaw override" );
+		Check( !academy || ( third.placedCullScale[ 0 ] == ( arena ? 0 : 1 ) && third.placedScale[ 0 ] == 1 ),
+			   "absent arena scale vector must not enlarge the cutoff or collapse the displayed mesh" );
 		mapScriptRunner_t fourth = { };
 		Check( ReadPlacedTransform( entities, 4, fourth, academy, arena ) && fourth.placedScale[ 0 ] == 1 &&
 				   fourth.placedScale[ 1 ] == 2 && fourth.placedScale[ 2 ] == 1,
@@ -250,7 +255,8 @@ static void TestFighterTrain( fixture_t fixture ) {
 	const char source[] =
 		"{ classname worldspawn }\n"
 		"{ classname func_train model *1 spawnflags 2049 health 10 target start target3 destroyed linear 1 }\n"
-		"{ classname func_train model *2 spawnflags 1 target start model2 models/map_objects/ships/tie_fighter.md3 }\n"
+		"{ classname func_train model *2 spawnflags 1 target start modelAngles \"0 90 0\" model2 "
+		"models/map_objects/ships/tie_fighter.md3 }\n"
 		"{ classname path_corner origin \"16 32 48\" targetname start target end }\n"
 		"{ classname path_corner origin \"32 64 96\" targetname end }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
@@ -266,6 +272,10 @@ static void TestFighterTrain( fixture_t fixture ) {
 		settings.assetNamespace		  = settings.academyScene ? "jk3" : "jk2";
 		settings.campaignModelStem	  = "fixture";
 		settings.entities			  = &entities;
+		idList<mapVolumeCue_t> cues;
+		const mapVolumeCue_t   secondary = { 2, "model2", "models/fixture/secondary.lwo" };
+		cues.Append( secondary );
+		settings.volumeCues			  = &cues;
 		mapScriptRunner_t trains[ 2 ] = { };
 		for ( int j = 0; j < 2; ++j ) {
 			trains[ j ].sourceEntity  = j + 1;
@@ -286,6 +296,10 @@ static void TestFighterTrain( fixture_t fixture ) {
 		Check( ship && ordinary && !strstr( map, "\"classname\" \"flyby\"" ) &&
 				   !SwitchKey( ordinary, "\"def_flight\"" ),
 			   "duplicate train rendering or model2-only fighter" );
+		Check( SwitchKey( ordinary, "\"model2\" \"models/fixture/secondary.lwo\"" ) &&
+				   SwitchKey( ordinary, "\"bmodel\" \"1\"" ) && !SwitchKey( ship, "\"model2\"" ) &&
+				   SwitchKey( ordinary, "\"modelAngles\" \"0 90 0\"" ) == ( variant == 2 ),
+			   "model2 follows its brush, with a separate Academy campaign angle offset" );
 		if ( settings.multiplayerArena ) {
 			Check( !strstr( map, "\"def_flight\"" ), "campaign train fighter leaked to multiplayer" );
 			continue;
@@ -466,6 +480,10 @@ static void TestAsteroidField( fixture_t fixture ) {
 		settings.campaignModelStem = "fixture";
 		settings.entities		   = &entities;
 		settings.scriptRunners	   = &rock;
+		// ExportMoverModels emits an ordinary unscaled rotor in the other
+		// variants. Only the Academy arena has the scaled asteroid template.
+		idStr::Copynz( cues[ 0 ].shader, variant == 3 ? bindings[ 0 ].shader : "models/fixture/rocks.lwo",
+					   sizeof( cues[ 0 ].shader ) );
 		settings.volumeCues		   = &cues;
 		settings.scriptRunnerCount = 1;
 		testFile_t defs;
@@ -485,7 +503,8 @@ static void TestAsteroidField( fixture_t fixture ) {
 			   "duplicate or missing template identity" );
 		if ( variant != 3 ) {
 			Check( !field && !*def && !strstr( map, "\"asteroid_def\"" ) && !strstr( map, "\"def_chunks\"" ) &&
-					   !strstr( map, "rocks_1.25x.lwo" ),
+					   !strstr( map, "rocks_1.25x.lwo" ) &&
+					   SwitchKey( mover, "\"model2\" \"models/fixture/rocks.lwo\"" ),
 				   "asteroids outside Academy MP" );
 			continue;
 		}

@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Moving brushes can carry their secondary meshes in both games. Academy scenery now uses separate campaign and arena visibility distances, and animated props keep time when revealed. Reconvert affected maps to pick up the new model data.
+- Lights from sky effects stay in the sky view. Update the executable, renderer and game module together.
+
 - Server selections follow the address you saw even when a refresh reorders the list. Back stops the active refresh. Searching demos in the console no longer changes the menu's list.
 - The save page suggests the next free Outcast or Academy slot. You can still type your own name.
 - In developer mode, the default F12 menu capture accepts `ui_screenshotType jpg`, `tga` or `png`. Ordinary screenshots and F8 keep their existing settings.

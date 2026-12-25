@@ -532,6 +532,11 @@ public:
 
 	bool					CanInterpolate(void) { return(mCurrentTime - mLastTime > BSE_TIME_EPSILON); }
 	void					UpdateFromOwner(renderEffect_t* parms, float time, bool init = false);
+
+	int GetLightViewID( ) const {
+		return mLightViewID;
+	}
+
 	void					LoopInstant(float time);
 	void					LoopLooping(float time);
 	virtual bool			Service(renderEffect_t* parms, float ownerTime, float presentationTime, bool spawn, bool& forcePush);
@@ -609,6 +614,7 @@ private:
 	idVec4					mTint;						// Overridable tint
 	float					mBrightness;				// Overall brightness of effect
 	float					mShaderParms[MAX_ENTITY_SHADER_PARMS];	// Owner shader parms for light/material control
+	int						mLightViewID = 0;
 	float					mCost;						// Best guess at how expensive the effect is
 
 	idVec3					mViewOrg;

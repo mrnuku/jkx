@@ -688,8 +688,17 @@ void rvBSE::DisplayDebugInfo(const struct renderEffect_s* parms, const struct vi
 	}
 }
 
+// A portal effect belongs to the sky scene. Its light is submitted separately
+// from its surfaces. First-person effects still illuminate the shared world.
+static constexpr int EffectLightViewID( int surfaceViewID ) {
+	return surfaceViewID == -1 ? surfaceViewID : 0;
+}
+
+static_assert( EffectLightViewID( -1 ) == -1 && EffectLightViewID( 0 ) == 0 && EffectLightViewID( 1 ) == 0 );
+
 void rvBSE::UpdateFromOwner(renderEffect_s* parms, float time, bool init)
 {
+	mLightViewID = EffectLightViewID( parms->allowSurfaceInViewID );
 	mLastTime = mCurrentTime;
 	mLastOrigin = mCurrentOrigin;
 

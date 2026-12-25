@@ -13,6 +13,16 @@ constexpr float PresentationRadiusSP( int actorRadius, float scriptRadius ) {
 // already owns parms 8..10 and brush frame selection owns 8 and 9.
 constexpr int SHADERPARM_DISABLE_SHADER_ANIM = 11;
 
+// EF_ANIM_ALLFAST samples the same clock for every prop, including
+// models first shown by a later USE. Never accumulate event drift.
+constexpr int FastModelFrameSP( int now, int frames ) {
+	return now >= 0 && frames > 1 ? ( now / 100 ) % frames : 0;
+}
+
+constexpr int FastModelDelaySP( int now ) {
+	return now >= 0 ? 100 - now % 100 : 100;
+}
+
 // Raven G_Animate advances one MD3 frame per SP simulation interval.
 constexpr int NextModelFrame( int frame, int start, int end, bool loop = false ) {
 	if ( frame == end ) {

@@ -138,7 +138,8 @@
 //      low-latency sleep and simulation/input markers for VK_NV_low_latency2
 //      (NVIDIA Reflex) and VK_AMD_anti_lag (AMD Anti-Lag).
 // 48 - append SetDebugHudTimings and extend retired HUD samples.
-#define RENDER_API_VERSION			48
+// 49 - append renderEntity_t range and portal visibility metadata.
+#define RENDER_API_VERSION			49
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;

@@ -291,6 +291,10 @@ void jkxBreakableModel::Spawn( ) {
 	GetPhysics( )->SetContents( solid		 ? CONTENTS_SOLID
 								: health > 0 ? CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL
 											 : 0 );
+	if ( ( flags & 2 ) && jkx::ModelClass( *this, "misc_model_breakable" ) && spawnArgs.GetInt( "model_frames" ) > 1 ) {
+		spawnArgs.SetBool( "autoanimate", true );
+		Event_AdvanceModelFrame( );
+	}
 	if ( !cargo && !barrel && GetGameTitle( ) == jkx::GAME_JK3 && ( flags & 4096 ) ) {
 		Hide( );
 		GetPhysics( )->SetContents( 0 );

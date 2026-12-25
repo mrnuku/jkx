@@ -5900,6 +5900,9 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X104MPTest.inl"
 #include "X104SharedTest.inl"
 #include "X104SPTest.inl"
+#include "X111SharedTest.inl"
+#include "X111SPTest.inl"
+#include "X111MPTest.inl"
 #include "src/game/jkx/jk3mp/hud/Radar.h"
 static_assert( jkx::TargetVehicleAlphaJK3MP( -1 ) == 0 );
 static_assert( jkx::TargetVehicleAlphaJK3MP( 1000 ) == 1 );

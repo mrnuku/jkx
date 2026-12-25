@@ -262,6 +262,10 @@ typedef struct renderEntity_s {
 // jmarshall
 	int						referenceSound;
 // jmarshall end
+	// Optional per-view cutoff and portal sample for a placed model. A zero
+	// cutoff retains ordinary bounds-only visibility.
+	float visibilityRangeSquared;
+	float visibilitySampleZ;
 } renderEntity_t;
 
 typedef struct renderLight_s {

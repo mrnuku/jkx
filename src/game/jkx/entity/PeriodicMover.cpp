@@ -42,9 +42,6 @@ void jkxPeriodicMover::Spawn( ) {
 		}
 		breakableRotor = academyMP && health > 0;
 		fl.takedamage  = breakableRotor;
-		if ( academyMP ) {
-			jkx::AttachBrushModel( *this );
-		}
 		Rotate( jkx::RotationStarts( gameLocal.isMultiplayer, flags ) );
 	} else if ( !idStr::Icmp( type, "func_bobbing" ) ) {
 		spawnArgs.SetVector( "bob_origin", origin );
