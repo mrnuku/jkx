@@ -28,6 +28,7 @@ public:
 	bool Read( const assetReference_t &reference, idList<unsigned char> &out,
 			   uint64_t byteLimit = 64u * 1024u * 1024u );
 	int Count( ) const;
+	const archiveView_t *Archive( int index ) const;
 	uint64_t MemoryBytes( ) const;
 	const archiveDiagnostic_t &Diagnostic( ) const;
 

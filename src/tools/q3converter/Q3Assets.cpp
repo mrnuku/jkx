@@ -21,6 +21,10 @@ int assetSet_t::Count( ) const {
 	return archives.Num( );
 }
 
+const archiveView_t *assetSet_t::Archive( int index ) const {
+	return index >= 0 && index < archives.Num( ) ? archives[ index ] : NULL;
+}
+
 const archiveDiagnostic_t &assetSet_t::Diagnostic( ) const {
 	return diagnostic;
 }
