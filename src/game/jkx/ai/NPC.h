@@ -482,6 +482,7 @@ protected:
 	void BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper, const idVec3 &aimPoint );
 	void BobaFlameJK3MP( );
 	bool CreatureBehaviorJK3MP( );
+	bool HoldCreatureGoalJK3MP( ) const;
 	void BeastBehaviorJK3MP( bool rancor );
 	void BeastAttackJK3MP( bool rancor, float distance, bool charge );
 	void BeastContactJK3MP( const char *joint, bool grab, bool smash, bool bite, bool backhand );

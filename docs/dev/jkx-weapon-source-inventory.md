@@ -2767,3 +2767,7 @@ Keep the grounded, busy-hand and power exclusions. The arena AI owns the 300 ms 
 ## X8 deploy sentries and seekers
 
 Raven d71d53e8 codemp g_items.c ItemUse_Seeker and NPC_spawn.c NPC_SpawnType agree with OpenJK 260c59c2 on the optional Siege NPC. The authoritative impulse consumes an eligible seeker. Ordinary JK2MP and JK3MP retain the orbiting drone and deadline. Siege with d_siegeSeekerNPC enabled instead spawns remote with the activator's identity, without the orbit flag or 30-second lock. Keep prediction and native projectile transport separate from server target selection. Test both settings, repeated use, owner removal, enemy selection and observer presentation. See [NPC pursuit and targeting](jkx-npc-source-inventory.md#x8-deploy-sentries-and-seekers).
+
+## X8 wake and pursue creatures
+
+Academy SP only. Raven d71d53e8 g_missile.cpp and g_weapon.cpp handle a Sand Creature swallowing a thermal. OpenJK relocates the thermal logic to wp_thermal.cpp. Follow the holder's gut attachment, keep the delayed detonation and apply the 100 damage to the holder instead of also exploding against nearby actors. Preserve ordinary flight and arena projectile authority. Check capture, reload and a single terminal hit with a nearby bystander. See [creature decisions](jkx-npc-source-inventory.md#x8-wake-and-pursue-creatures).

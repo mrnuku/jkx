@@ -743,7 +743,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 <!-- JKX completion batches begin -->
 
-276 responsibilities have 594 partial, missing or open variant outcomes in 38 batches. Another 26 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
+265 responsibilities have 575 partial, missing or open variant outcomes in 37 batches. Another 29 outcomes are dependency-blocked. A responsibility can have both kinds of outcome. Counts are unweighted.
 
 | Campaign | Batches | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP | Blocked |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -755,7 +755,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X5 Speech and communication | 3 | 19 | 13 | 0 | 15 | 15 | 0 |
 | X6 Campaign interface | 4 | 26 | 24 | 25 | 24 | 26 | 0 |
 | X7 Multiplayer interface | 4 | 21 | 3 | 15 | 3 | 18 | 4 |
-| X8 NPC intelligence | 8 | 48 | 12 | 0 | 30 | 37 | 3 |
+| X8 NPC intelligence | 7 | 37 | 9 | 0 | 22 | 29 | 6 |
 | X9 Academy combat AI | 3 | 39 | 7 | 1 | 21 | 34 | 0 |
 | X10 Mounted gameplay | 4 | 44 | 5 | 2 | 28 | 37 | 8 |
 | X11 Environmental presentation | 3 | 33 | 19 | 11 | 30 | 23 | 7 |
@@ -788,8 +788,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X8.4 | Choose cover and engage | 1 | **npc** hunt-and-kill |
 | X8.5 | Aim, equip and fire | 4 | **npc** attack-delay, duel-fire · **mission** equip-weapon |
 | X8.6 | Patrol and disable ground droids | 14 | **npc** droid-profile, mouse, mark1-fire, mark2-fire, mark1-corpse-fire, specialist-mark1, mark1-patrol, specialist-mark2, mark2-patrol, mark2-components |
-| X8.7 | Wake and pursue creatures | 19 | **npc** creature-profile, specialist-howler, specialist-mine-monster, mine-monster-patrol, howler-patrol, howler-pursuit, howler-leap, howler-sonic, howler-pain, mine-monster-pain, specialist-sand-creature |
-| X8.8 | Capture and release victims | 21 | **npc** specialist-wampa, server-wampa-combat, wampa-pursuit, specialist-rancor, rancor-pursuit, wampa-contact, rancor-contact, rancor-breakable, specialist-mutant, wampa-pain, rancor-pain · **player** monster-capture |
+| X8.7 | Capture and release victims | 21 | **npc** specialist-wampa, server-wampa-combat, wampa-pursuit, specialist-rancor, rancor-pursuit, wampa-contact, rancor-contact, rancor-breakable, specialist-mutant, wampa-pain, rancor-pain · **player** monster-capture |
 | X9.1 | Track and approach opponents | 18 | **jedi** spawn, ambush-watch, ambush-drop, follow, hunt, distance, patrol, facing, strafe, erosion, idle, enemy-motion, cone |
 | X9.2 | React and counter | 21 | **jedi** combat-order, attack, power-choice, block-choice, evade, busy, flip-clearance, dodge, support-jump, resistance-cue · **player** force-jump, speed-modifiers |
 | X9.3 | Resolve boss phases | 24 | **jedi** cloak, shadow-assets, sith-recharge, scepter-beam-start, scepter-slam, scepter-contact, special-phase, destroyer · **presentation** kothos-beam · **npc** galak, galak-movement, galak-laser, galak-dying, galak-gloat |
@@ -811,6 +810,9 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 - X7 jk3mp `presentation.hack-progress` / `rule`
 - X8 jk3mp `mission.solidity` / `visibility`
 - X8 jk3mp `weapon.npc-fire` / `profile`
+- X8 jk2sp `npc.creature-profile` / `legacy-media`
+- X8 jk3sp `npc.creature-profile` / `legacy-media`
+- X8 jk3mp `npc.creature-profile` / `legacy-media`
 - X8 jk3sp `weapon.wampa-timing` / `rule`
 - X10 jk3mp `vehicle.autonomous` / `behavior`
 - X10 jk3sp `vehicle.oriented-hull` / `rule`

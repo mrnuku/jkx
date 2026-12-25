@@ -21,7 +21,9 @@ private:
 	void Strike( idActor &target, bool miss );
 	void CheckMovingEnts( );
 	void Seek( const idVec3 &pos );
-	void Chase( idActor &target );
+	void Chase( idEntity &target );
+	void MoveEffect( );
+	bool LeavesTurf( const idVec3 &direction, float speed ) const;
 	void Travel( bool walk );
 	void Surface( );
 	stateResult_t State_SandCreature( const stateParms_t &parms );

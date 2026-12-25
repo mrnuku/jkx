@@ -825,6 +825,34 @@ static void TestArenaInfantry( ) {
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "arena infantry fixture" );
+	{
+		static const char	  aliases[] = R"map({ classname worldspawn }
+{ classname NPC_MineMonster NPC_type stormtrooper }
+{ classname NPC_Monster_Glider NPC_type probe }
+{ classname NPC_Monster_Rancor spawnflags 1 }
+{ classname NPC_Monster_Mutant_Rancor }
+{ classname NPC_Monster_Sand_Creature spawnflags 1 }
+{ classname NPC_Monster_Sand_Creature }
+{ classname NPC_Monster_Wampa }
+)map";
+		idList<unsigned char> data		= EntityFixture( aliases, sizeof( aliases ) );
+		bspView_t			  source;
+		entityView_t		  actors;
+		Check( source.Open( data.Ptr( ), data.Num( ) ) && actors.Open( source ), "creature fixture" );
+		const char *expected[] = { "minemonster",		 "glider",		  "mutant_rancor", "mutant_rancor",
+								   "sand_creature_fast", "sand_creature", "wampa" };
+		for ( int i = 1; i <= 7; ++i ) {
+			const arenaNPC_t profile = AcademySpecialist( actors, i, *actors.Find( i, "classname" ), false );
+			Check( profile.role && CampaignBeast( profile.role ) &&
+					   ArenaDroidMatches( profile.role, expected[ i - 1 ] ),
+				   "campaign beast alias" );
+			if ( i <= 3 ) {
+				const arenaNPC_t arena = ArenaNPCRole( actors, i );
+				Check( arena.role && ArenaDroidMatches( arena.role, i == 3 ? "rancor" : expected[ i - 1 ] ),
+					   "arena creature alias" );
+			}
+		}
+	}
 	const char *const droids[] = { "mouse", "r2d2_imp", "r5d2", "gonk" };
 	for ( int i = 26; i < 30; ++i ) {
 		const entityString_t &type = *entities.Find( i, "classname" );
@@ -901,9 +929,8 @@ static void TestArenaInfantry( ) {
 		   "Tie pilot alias must override NPC_type and the profile must also work on generic spawners" );
 	const char *howler = strstr( out, "jk3_fixture_npc_howler_spawner" );
 	Check( howler && strstr( howler + 1, "jk3_fixture_npc_howler_spawner" ) &&
-			   !strstr( out, "jk3_fixture_npc_rancor_spawner" ) &&
-			   !strstr( out, "jk3_fixture_npc_minemonster_spawner" ),
-		   "arena Howler aliases or unavailable Mine Monster assets" );
+			   !strstr( out, "jk3_fixture_npc_rancor_spawner" ) && strstr( out, "jk3_fixture_npc_minemonster_spawner" ),
+		   "arena Howler and Mine Monster aliases must resolve before the media check" );
 }
 
 static void TestSpectatorStart( ) {

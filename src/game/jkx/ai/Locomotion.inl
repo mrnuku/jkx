@@ -77,11 +77,22 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 		 GetGameTitle( ) == jkx::TITLE_UNSET || ( arena && GetGameTitle( ) != jkx::GAME_JK3 ) ) {
 		return;
 	}
+	const char *kind   = spawnArgs.GetString( "npc_class" );
+	const bool	mine   = !idStr::Icmp( kind, "minemonster" );
+	const bool	howler = !idStr::Icmp( kind, "howler" );
 	if ( !arena ) {
-		if ( marchHeld || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
+		const idAnimBlend *body		= animator.CurrentAnim( ANIMCHANNEL_ALL );
+		const bool		   mineGait = mine && !aifl.scripted && !CinematicOwnsBehavior( ) &&
+									  ( !idStr::Icmp( body->AnimFullName( ), "BOTH_RUN1" ) ||
+										!idStr::Icmp( body->AnimFullName( ), "BOTH_WALK1" ) );
+		if ( marchHeld || ( body->AnimNum( ) && !mineGait ) ) {
+			// The Howler already applied its full-body gait in ApplyScriptMoveSpeed.
+			if ( howler && !marchHeld && !aifl.scripted && delta.ToVec2( ).LengthSqr( ) > VECTOR_EPSILON ) {
+				spawnArgs.SetFloat( "lastPathYaw", delta.ToYaw( ) );
+			}
 			return;
 		}
-		if ( delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
+		if ( !mineGait && delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
 			// NPC_BSCinematic can watch someone other than the goal. The
 			// backwards gait plays in place while the command drives travel.
 			if ( !aifl.scripted || !CinematicOrder( ) || !spawnArgs.GetInt( "watch_target_id" ) ||
@@ -101,21 +112,30 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 		delta.Zero( );
 		return;
 	}
-	const bool	 running   = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
-	const int	 walk	   = int( jkx::GaitSpeed( spawnArgs, false ) );
-	const int	 base	   = int( jkx::GaitSpeed( spawnArgs, true ) );
-	const int	 run	   = arena ? jkx::RunSpeedJK3MP( spawnArgs.GetString( "npc_class" ), base ) : base;
-	const int	 requested = running ? run : walk;
-	const float	 distance  = ( move.moveDest - origin ).Length( );
-	const idMat3 yaw	   = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	const bool	 running	  = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
+	const int	 walk		  = int( jkx::GaitSpeed( spawnArgs, false ) );
+	const int	 base		  = int( jkx::GaitSpeed( spawnArgs, true ) );
+	const bool	 rememberPath = mine || howler;
+	const int	 run		  = arena ? jkx::RunSpeedJK3MP( kind, base ) : base;
+	const int	 requested	  = running ? run : walk;
+	const float	 distance	  = ( move.moveDest - origin ).Length( );
+	const idMat3 yaw		  = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
 	idVec3		 velocity;
 	if ( !arena && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		velocity = jkx::SeekVelocityJK3( physicsObj.GetLinearVelocity( ), direction, requested, distance, move.range );
+		// Academy STEER::DeActivate retains the last nonzero steering heading through a stop.
+		if ( rememberPath && velocity.LengthSqr( ) > 0 ) {
+			spawnArgs.SetFloat( "lastPathYaw", velocity.ToYaw( ) );
+		}
 		idVec3 heading = velocity;
 		if ( heading.Normalize( ) > 0 && jkx::MoveCommandByte( heading * yaw[ 0 ] ) < 0 ) {
 			velocity *= 0.75f;
 		}
 	} else {
+		// NPC_MoveToGoal saves the route direction before turning or strafing.
+		if ( rememberPath ) {
+			spawnArgs.SetFloat( "lastPathYaw", direction.ToYaw( ) );
+		}
 		const bool slide = move.idealDirection != MOVEDIR_FORWARD || ( move.goalEntity && move.goalEntity == leader ) ||
 						   ( enemy.ent && move.goalEntity && move.goalEntity->spawnArgs.GetBool( "combat_point" ) );
 		const bool enemyGoal = move.moveCommand == MOVE_TO_ENEMY || ( enemy.ent && move.goalEntity == enemy.ent );

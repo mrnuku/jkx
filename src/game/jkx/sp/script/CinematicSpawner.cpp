@@ -210,7 +210,7 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	}
 	const char *const behaviorKeys[] = { "message",		   "def_security_key", "key_model",	 "snd_key_pickup",
 										 "awakescript",	   "lostenemyscript",  "fleescript", "paintarget",
-										 "source_target3", "opentarget",	   "nodelay" };
+										 "source_target3", "opentarget",	   "nodelay",	 "radius" };
 	for ( int i = 0; i < sizeof( behaviorKeys ) / sizeof( behaviorKeys[ 0 ] ); ++i ) {
 		const idKeyValue *key = spawnArgs.FindKey( behaviorKeys[ i ] );
 		if ( key ) {
@@ -218,7 +218,13 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		}
 	}
 	if ( combatSpawn ) {
-		args.Set( "name", va( "%s_actor", GetName( ) ) );
+		// Reusable spawners let the engine assign a unique name to each live sibling.
+		if ( !spawnArgs.FindKey( "spawn_count" ) ) {
+			args.Set( "name", va( "%s_actor", GetName( ) ) );
+		}
+		if ( spawnArgs.GetInt( "health" ) > 0 ) {
+			args.SetInt( "health", spawnArgs.GetInt( "health" ) );
+		}
 		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );
 		const idKeyValue *deathTarget = spawnArgs.FindKey( "source_death_target" );
 		if ( deathTarget != NULL ) {
@@ -318,9 +324,14 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		physics->SetContents( 0 );
 		physics->SetClipMask( physics->GetClipMask( ) & ~CONTENTS_BODY );
 	}
-	spawned = true;
-	// A one-shot spawner retires its dispatch alias. Cinematic actors inherit it above.
-	spawnArgs.Delete( "source_targetname" );
+	// NPC_Spawn consumes one use per actor, with -1 reserved for unlimited activations.
+	const int remaining = spawnArgs.GetInt( "spawn_count", "1" );
+	spawned				= remaining != -1 && remaining <= 1;
+	if ( spawned ) {
+		spawnArgs.Delete( "source_targetname" );
+	} else if ( remaining > 1 ) {
+		spawnArgs.SetInt( "spawn_count", remaining - 1 );
+	}
 	if ( function != NULL ) {
 		RunTargetScript( function, actor, callback, *this );
 	}
