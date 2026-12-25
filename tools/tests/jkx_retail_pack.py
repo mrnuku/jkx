@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_setup_recipes import (
-    MOVIES, SCENES, SPRITES, VOICE, WIND, check_academy_samples, check_bacta_samples, check_dialogue,
+    MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
     check_contact_audio, check_scene_audio, check_unions, staged_catalog,
 )
 from jkx_setup_scenes import scene_files
@@ -48,6 +48,36 @@ def check_install_paths(owners, titles):
                 path = f"maps/{title}/{stem}.{suffix}"
                 if owners.get(path) != pack:
                     raise ValueError(f"Expected {path} in {pack}, found {owners.get(path)}")
+
+
+def check_stage_images(files, owners, title):
+    """Check actual resolved source extensions, consumer slots and generated derivatives."""
+    prefix = f"textures/{title}/"
+    stale = [name for name in owners if name.startswith(prefix)
+             and re.search(r"/image_\d+\.(jpg|png|tga)$", name)]
+    if stale:
+        raise ValueError(f"Unbound retail stage images in {title}: {stale[:5]}")
+    # Both original energy-cell shaders request TGA. The Academy winner is PNG.
+    extension = "tga" if title == "jk2" else "png"
+    probes = {"md3_99ae6840_md3_0": [f"models/items/energy_cell.{extension}"]}
+    if title == "jk2":
+        probes["pit_m12"] = ["impgarrison/grate01.jpg"] * 2
+        for index in (91, 95):
+            probes[f"kejim_post_prop_{index}_md3_0"] = ["models/map_objects/kejim/weaponsrack.jpg"]
+    else:
+        probes["md3_20d75d3a_md3_0"] = ["models/map_objects/imperial/bunk.jpg",
+                                      "models/map_objects/imperial/bunk_glow.jpg"]
+        probes["jedi_hf_part_0"] = ["models/players/jedi_hf/pants_01.png",
+                                    "jedi_hf_part_0/image_0_fixed.png", "jedi_hf_part_0/image_0_tint.png"]
+    for stem, images in probes.items():
+        name = f"materials/{title}/{stem}.mtr"
+        with ZipFile(files[owners[name]]) as archive:
+            material = archive.read(name)
+        for image in set(images):
+            path = prefix + image
+            expected = owners[name] if image.startswith(stem + "/") else f"assets_{title}0.pk4"
+            if owners.get(path) != expected or material.count(f'"{path}"'.encode()) < images.count(image):
+                raise ValueError(f"{name} must bind {path} from {expected}")
 
 
 def check_item_owners(files, owners, title):
@@ -303,6 +333,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         for title in titles:
             check_audio_owners(files, owners, title)
             check_item_owners(files, owners, title)
+            check_stage_images(files, owners, title)
         if "jk3" in titles:
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"
@@ -401,9 +432,55 @@ def worker(q4, base, profile, logs, label, title, titles, install=False):
     return result
 
 
+def check_binding_changes(changes, records, expected, owners, installed):
+    """Allow ownership moves only when every displaced stage still uses the same bytes."""
+    moved = {}
+    for key, actual in changes.items():
+        record = records.get(key)
+        if not record or record["sha256"] != expected[key]:
+            raise ValueError(f"Regenerate independent references with binding data for {key}")
+        original = record["binding"]
+        if key.endswith(".files"):
+            continue
+        if key.endswith(".sky.json"):
+            if actual != original:
+                raise ValueError(f"Sky metadata changed for {key}")
+            continue
+        if original["syntax"] != actual["syntax"]:
+            raise ValueError(f"Material syntax changed for {key}")
+        for old, new in zip(original["images"], actual["images"], strict=True):
+            if old == new:
+                continue
+            match = re.fullmatch(r"textures/(jk[23])/.+/image_\d+\.(jpg|png|tga)", old)
+            if (not match or not new.startswith((f"textures/{match[1]}/", "textures/jkx/"))
+                    or old not in expected or old in owners or
+                    installed.get(new) != expected[old] or moved.setdefault(old, new) != new):
+                raise ValueError(f"Changed image for {key}: {old} -> {new}")
+    for key, actual in changes.items():
+        if not key.endswith(".files"):
+            continue
+        prior = records[key]["binding"]["paths"]
+        # Loose receipts include dependencies now owned by the image and
+        # item packs. The model itself stays listed even when prebound.
+        borrowed = {path for path in prior if path in moved or path in installed
+                    or (path.startswith(("source/", "materials/")) and owners.get(path) in
+                        {"assets_jk21.pk4", "assets_jk31.pk4"})}
+        paths = actual["paths"]
+        if (not set(prior) - set(paths) <= borrowed or not set(paths) <= set(prior)
+                or len(set(paths)) != len(paths) or not set(paths) <= owners.keys()):
+            raise ValueError(f"Invalid ownership list {key}")
+    return moved
+
+
 def compare_exports(root, packs, outcast, academy):
     """Compare finished installation members even when ownership moved to media or a shared pack."""
     expected, merged, wanted = {}, set(), set()
+    records, changes, installed = {}, {}, {}
+    manifests = ([outcast] if outcast else []) + ([academy / f"{stem}.json" for stem in SCENES] if academy else [])
+    for manifest in manifests:
+        sidecar = manifest.with_suffix(".bindings.json")
+        if sidecar.exists():
+            records.update(json.loads(sidecar.read_text(encoding="utf-8")))
     if outcast:
         expected = json.loads(outcast.read_text(encoding="utf-8"))
         for stem in MAPS["jk2"]:
@@ -425,6 +502,9 @@ def compare_exports(root, packs, outcast, academy):
         with ZipFile(root / pack) as archive:
             for entry in archive.infolist():
                 key = entry.filename
+                if pack in {"assets_jk20.pk4", "assets_jk30.pk4", SHARED} and key.startswith("textures/"):
+                    with archive.open(entry) as stream:
+                        installed[key] = hashlib.file_digest(stream, "sha256").hexdigest()
                 if key not in expected:
                     continue
                 if key in owners:
@@ -435,12 +515,16 @@ def compare_exports(root, packs, outcast, academy):
                 if key not in merged:
                     with archive.open(entry) as stream:
                         if hashlib.file_digest(stream, "sha256").hexdigest() != expected[key]:
-                            raise ValueError(f"Installed output differs from campaign export: {pack}/{key}")
-    if owners.keys() != expected.keys():
-        raise ValueError(f"Missing campaign members: {sorted(expected.keys() - owners.keys())[:10]}")
+                            if not key.endswith((".mtr", ".sky.json", ".files")):
+                                raise ValueError(f"Installed output differs from campaign export: {pack}/{key}")
+                            changes[key] = binding_record(key, archive.read(entry))
+    moved = check_binding_changes(changes, records, expected, owners, installed)
+    if owners.keys() | moved.keys() != expected.keys():
+        raise ValueError(f"Missing campaign members: {sorted(expected.keys() - owners.keys() - moved.keys())[:10]}")
     if academy:
         check_unions(text, owners, installed=True)
-    return dict(identical=len(expected) - len(merged), merged=len(merged),
+    return dict(identical=len(owners) - len(merged) - len(changes), merged=len(merged),
+                relocated_images=len(moved), reviewed_bindings=len(changes),
                 maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
                 models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))
 

@@ -1194,10 +1194,33 @@ checks all five material tags emitted by the two pickup meshes and
 their corresponding declarations. The first Q6 image build at
 `.tmp/jkx/retail-pack/20261225T222655.478988Z` fails that regression.
 
-Audit remaining material derivatives against installed media. Require
-the native consumer to bind the actual retail image where the stage
-uses its bytes unchanged. Preserve custom stage semantics and
-standalone exports.
+Q6 [material stages](../jkx-mission-source-inventory.md#q6-material-stage-bindings)
+resolve the actual winning PK3 image in the native exporter. Use its
+verified title or shared media path directly. Keep path decisions out
+of setup recipes. Generated tint, glow and reflection inputs retain
+independent ownership. Campaign revision 11 invalidates old layouts.
+
+Compared with the rack build, 982 declarations changed only their
+image paths. All 2,083 changed references retained identical bytes.
+Removing 1,206 numbered duplicates saved 186,210,394 bytes net across
+17 packs (7,688,530,745 bytes). The first parent run published the
+packs but lacked a verified startup log. An isolated offline restart
+passed in 4.125 seconds. See local retail-pack runs
+`20261225T223450.878372Z` and `20261225T224245.250967Z`.
+
+Independent Outcast and Yavin reference exports covered five maps,
+seven scripts and 2,027 models. The installed comparison counted
+17,898 identical members, five merged declarations, 1,193 relocated
+images and 976 checked binding changes. The independent scenes cover
+fewer assets than the full installation. See local setup-recipes runs
+`20261225T223749.415881Z` and `20261225T224308.320514Z`. Run these
+separately from parent setup while they share the staged catalog.
+
+Audit hand-named texture copies (starting with the Moves page's
+`gfx/menus/datapad2.jpg`) and light fixtures separately. Trace
+their consumers before replacing paths. Preserve genuine derivatives,
+custom namespaces and standalone exports. Mounted rendering remains
+part of Q9.
 
 #### Q7 mounted map compilation
 

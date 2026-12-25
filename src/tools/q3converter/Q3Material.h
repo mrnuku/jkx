@@ -205,6 +205,9 @@ struct materialDiagnostic_t {
 };
 
 struct materialSettings_t {
+	// Generated tint passes stay with the clothing material even when
+	// the unmodified editor image belongs to a retail media pack.
+	const char	 *tintLayerSource = NULL;
 	bool		  academyWater = false;
 	bool		  academySky   = false;
 	bspSettings_t limits;
