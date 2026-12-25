@@ -8,7 +8,7 @@ struct productIndex_t {
 	idStr  sumsHash;
 
 	static int Allowed( const idStr &leaf ) {
-		if ( leaf == "assets_jkx0.pk4" ) {
+		if ( leaf == "assets_jkx0.pk4" || leaf == "assets_jkx3.pk4" ) {
 			return 3;
 		}
 		if ( !PublicationLeaf( leaf ) ) {
@@ -161,7 +161,8 @@ static bool StageMedia( publication_t &transaction, productIndex_t &index, const
 	for ( int i = index.keys.GetNumKeyVals( ) - 1; i >= 0; --i ) {
 		const idStr leaf  = index.keys.GetKeyVal( i )->GetKey( );
 		const int	prior = index.consumers.GetInt( leaf );
-		const bool	campaign = !leaf.Cmpn( "maps_", 5 ) || leaf == "assets_jk33.pk4" || leaf == "assets_jk23.pk4";
+		const bool	campaign = !leaf.Cmpn( "maps_", 5 ) || leaf == "assets_jk33.pk4" || leaf == "assets_jk23.pk4" ||
+							   leaf == "assets_jkx3.pk4";
 		if ( wanted.FindKey( leaf ) || !( prior & consumer ) || ( members.Num( ) && campaign ) ) {
 			continue;
 		}

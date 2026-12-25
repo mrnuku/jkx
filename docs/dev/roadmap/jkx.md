@@ -273,7 +273,7 @@ first use and startup qualification remain in Q6–Q9.
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
-| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Retail media](#q6-retail-setup) passed both orders and removals. Check scene equivalence against full conversion, including brush geometry, model placement and script references. Measure complete setup and show item progress, elapsed time, bytes and actionable failures. |
+| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. Connect interactive setup, check scene equivalence against full conversion and measure setup with item progress, elapsed time, bytes and actionable failures. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
@@ -800,12 +800,41 @@ paths, all byte-identical. Give those files one owner during integration.
 Verify final Post light fitting in Q7 once the compiled portal geometry
 exists. The setup comparison covers the precompile map.
 
-Q6 remains open for combining title outputs
-with real media packs and measuring the integrated installer. The current
-campaign pack includes converted media and models. Check actual ownership
-and bytes against the media job graph before combining those products,
-especially shared images, movies and decoded audio. Do not mount the
-independent recipe packs together. These checks cover export only.
+Use `jkxQ3Convert --title jk2 pack-install <base>` or its `jk3`
+equivalent in the isolated catalog worker. The worker stages media,
+campaign and map volumes under one publication lease for the requested
+title. It commits both records only after all packs verify. The separate
+`pack-campaign` and `pack-recipe` diagnostics remain standalone exports.
+Do not mount those diagnostic archives alongside installed products.
+
+The worker compares each overlap against the media writer's verified
+SHA-256 or reads the member from the previously verified installed pack.
+It omits 339 Outcast and 311 Academy copies, including seven decoded
+WAVs across the two titles. Of the 162 common campaign paths, 151
+images already belong to `assets_jkx0.pk4`. The eleven remaining
+disintegration, music and saber dependencies share `assets_jkx3.pk4`.
+Adding the second title checks all eleven files against the existing
+pack before acquiring ownership. Removing the last consumer retires it.
+
+Run `python tools/tests/jkx_retail_pack.py --install --q4 <root> --outcast <base> --academy <base>`.
+The isolated Vulkan workers using client `39c11e7f47b9` recorded the
+following results in `.tmp/jkx/retail-pack/20261225T170812.060193Z/summary.json`.
+Times include worker startup and archive verification. For combined
+installs the table sums both workers.
+
+| Installation order | Seconds | PK4s | Unique members | Package bytes |
+|---|---:|---:|---:|---:|
+| Outcast alone | 90.687 | 9 | 19,084 | 3,358,721,710 |
+| Academy alone | 153.047 | 8 | 29,267 | 5,255,542,203 |
+| Outcast then Academy | 251.500 | 15 | 46,887 | 8,526,085,150 |
+| Academy then Outcast | 242.063 | 15 | 46,887 | 8,526,085,150 |
+
+Both orders produced identical SHA-256 values for every archive and
+both records. Either removal restored the surviving standalone set.
+Removing the final title preserved the unrelated file and retired all
+managed products. The test checked member uniqueness and required map
+outputs for all five scenes. Interactive setup, loading and gameplay
+were outside this worker test.
 
 #### Automatic installer verification
 
