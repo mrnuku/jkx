@@ -49,7 +49,7 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	idToken		hash;
 	idToken		key;
 	idDict		inputs;
-	idStr		identity = "jkx.compile.1\n" + r.name + "\n" + dependencies->key + "\n";
+	idStr		identity = "jkx.compile.2\n" + r.name + "\n" + dependencies->key + "\n";
 	const idStr assets	 = "assets_" + title;
 	while ( lexer.ReadToken( &hash ) ) {
 		if ( hash.Length( ) != 64 || strspn( hash, "0123456789abcdef" ) != 64 || !lexer.ReadTokenOnLine( &key ) ||

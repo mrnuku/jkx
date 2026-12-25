@@ -1002,6 +1002,27 @@ volume and Post scene change independently of the Academy packs.
 The Release build and native RBSP fixtures passed. Recheck the regenerated
 packs in gameplay before closing the finding.
 
+#### Q7 packed and loose compilation
+
+Run `tools/tests/jkx_scene_compile.py --q4 <root> --profile <retained>`
+after preparing the selected maps. The fixture checks the installation
+and compiled receipts, extracts unchanged members to disposable compiler
+inputs, and invokes the staged Vulkan client with a separate write root.
+It requires equal geometry CRCs and exact PROC, CM and AAS32 hashes.
+Retain divergent PROC files and per-section diagnostics under
+`.tmp/jkx/scene-compile/`.
+
+The initial comparison agreed on all five collision files, all five
+navigation files and both Pit PROCs. Kejim and both Yavin PROCs differed.
+On Yavin1 the portal, node and shadow sections matched. The first
+divergent patch had 650 versus 638 unique vertices across 1,830 indexes.
+The same position on a colored patch carried different RGBA bytes.
+Patch subdivision supplies only position, UV and normal. Copy those
+fields into cleared triangles and use the native uncolored PROC alpha
+before vertex sharing. Leave brush blend planes and inlined vertex
+colors alone. The dmap handler and compiled cache are now version 2.
+Repeat the five-map comparison with the rebuilt compiler.
+
 Q7 remains open for fresh loose comparisons, script and declaration
 resolution in gameplay and matching release lighting.
 

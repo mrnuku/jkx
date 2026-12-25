@@ -325,9 +325,18 @@ static void ParseSurface( const idMapPatch *patch, const idSurface *surface, con
 
 	for ( i = 0; i < surface->GetNumIndexes(); i += 3 ) {
 		tri = AllocTri();
-		tri->v[2] = (*surface)[surface->GetIndexes()[i+0]];
-		tri->v[1] = (*surface)[surface->GetIndexes()[i+2]];
-		tri->v[0] = (*surface)[surface->GetIndexes()[i+1]];
+		// MAP patches have no RGBA field. Subdivision only defines position,
+		// normal and UV. Copying the other bytes makes vertex sharing depend
+		// on allocator contents. Use the PROC loader's uncolored vertex default.
+		const int order[] = { 1, 2, 0 };
+		for ( int j = 0; j < 3; ++j ) {
+			const idDrawVert &source = ( *surface )[ surface->GetIndexes( )[ i + order[ j ] ] ];
+			idDrawVert		 &dest	 = tri->v[ j ];
+			dest.xyz				 = source.xyz;
+			dest.st					 = source.st;
+			dest.normal				 = source.normal;
+			dest.color[ 3 ]			 = 255;
+		}
 		tri->material = material;
 		tri->next = prim->tris;
 		prim->tris = tri;

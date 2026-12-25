@@ -67,7 +67,7 @@ static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t
 													{ "academy1", 1, productFamily_t::SCENE },
 													{ "arena", 1, productFamily_t::SCENE },
 													{ "bind_shader", 1, productFamily_t::BINDING },
-													{ "dmap", 1, productFamily_t::COMPILED },
+													{ "dmap", 2, productFamily_t::COMPILED },
 													{ "pbr", 1, productFamily_t::PBR } };
 
 static const productHandler_t *FindHandler( const char *name ) {
