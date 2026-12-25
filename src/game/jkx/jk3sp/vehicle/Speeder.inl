@@ -371,6 +371,7 @@ bool jkxMount::CollideJK3SP( const trace_t &collision, const idVec3 &velocity ) 
 				attacker->spawnArgs.SetInt( "ramVictim", victimId );
 				const idVec3 left = idAngles( 0, victim->viewAngles.yaw, 0 ).ToMat3( )[ 1 ];
 				jkx::ContactThrowSP( *victim, frames > 0 ? -left : left, 250.0f );
+				VehicleImpactEffectJK3( *victim, collision.c.normal );
 				if ( attacker->spawnArgs.GetBool( "trace_vehicle" ) ) {
 					gameLocal.Printf( "ramHit %d %s victim=%s\n", gameLocal.time, attacker->GetName( ),
 									  victim->GetName( ) );
@@ -429,6 +430,9 @@ bool jkxMount::CollideJK3SP( const trace_t &collision, const idVec3 &velocity ) 
 				}
 			}
 			if ( magnitude > 10 ) {
+				if ( jkx::ImpactEffectJK3SP( magnitude, speed ) ) {
+					VehicleImpactEffectJK3( *this, normal );
+				}
 				spawnArgs.SetBool( "vehCrashing", true );
 			}
 			if ( magnitude >= 1 ) {

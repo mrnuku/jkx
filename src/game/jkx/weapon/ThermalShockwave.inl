@@ -3,9 +3,10 @@
 CLASS_DECLARATION( rvClientEntity, jkxThermalShockwave )
 END_CLASS
 
-void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &position, const idVec3 *shipNormal ) {
-	const char	   *profile = shipNormal ? "ship_shockwave" : "thermal_shockwave";
-	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &position, const idVec3 *shipNormal,
+									const char *impactProfile ) {
+	const char *profile = impactProfile ? impactProfile : ( shipNormal ? "ship_shockwave" : "thermal_shockwave" );
+	idPlayer   *viewer	= gameLocal.GetLocalPlayer( );
 	if ( !viewer || viewer->GetInstance( ) != source.GetInstance( ) ||
 		 !gameLocal.FindEntityDefDict( profile, false ) ) {
 		return;
@@ -13,6 +14,9 @@ void jkxThermalShockwave::Detonate( const idEntity &source, const idVec3 &positi
 	// The missile can be removed before the longer cylinder expires.
 	idDict args;
 	args.Set( "classname", profile );
+	if ( impactProfile && viewer->GetRenderView( ) ) {
+		args.SetFloat( "impactDistanceSquared", ( position - viewer->GetRenderView( )->vieworg ).LengthSqr( ) );
+	}
 	rvClientEntity *effect = NULL;
 	if ( gameLocal.SpawnClientEntityDef( args, &effect ) && effect ) {
 		if ( effect->entityNumber < 0 || !effect->IsType( jkxThermalShockwave::Type ) ) {
@@ -63,8 +67,14 @@ void jkxThermalShockwave::Think( ) {
 void jkxThermalShockwave::DrawRings( const idDict *profile, bool impact, int seed ) {
 	const int elapsed = jkx::SmokeClock( gameLocal.isClient, gameLocal.time, gameLocal.realClientTime ) - startTime;
 	bool	  alive	  = false;
-	for ( int i = 0; i < 2; ++i ) {
-		int life = profile ? profile->GetInt( va( "life%d", i ) ) : 0;
+	const int count	  = profile ? idMath::ClampInt( 0, 4, profile->GetInt( "rings", "2" ) ) : 0;
+	for ( int i = 0; i < count; ++i ) {
+		if ( !jkx::ImpactVisibleJK3( profile->GetFloat( va( "cull%d", i ) ),
+									 spawnArgs.GetFloat( "impactDistanceSquared" ) ) ) {
+			continue;
+		}
+		const int age  = elapsed - profile->GetInt( va( "delay%d", i ) );
+		int		  life = profile->GetInt( va( "life%d", i ) );
 		if ( impact && life ) {
 			// Choose once per burst, reproducibly on restore, without a gameplay draw.
 			const int longest = profile->GetInt( va( "maxLife%d", i ) );
@@ -73,8 +83,10 @@ void jkxThermalShockwave::DrawRings( const idDict *profile, bool impact, int see
 				life += sample.RandomInt( longest - life + 1 );
 			}
 		}
-		if ( elapsed >= 0 && elapsed < life ) {
-			DrawCylinder( i, *profile, float( elapsed ) / life, impact );
+		if ( age < 0 && life > 0 ) {
+			alive = true;
+		} else if ( age >= 0 && age < life ) {
+			DrawCylinder( i, *profile, float( age ) / life, impact );
 			alive = true;
 		} else if ( handles[ i ] != -1 ) {
 			gameRenderWorld->FreeEntityDef( handles[ i ] );
@@ -90,7 +102,7 @@ void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float a
 	const idVec3 size	= profile.GetVector( va( "size_%d", ring ) );
 	const idVec3 size2	= profile.GetVector( va( "size2_%d", ring ) );
 	const idVec3 extent = profile.GetVector( va( "extent%d", ring ) );
-	const float	 length = extent.y + age * ( extent.z - extent.y );
+	const float length = jkx::ThermalRadius( extent.y, extent.z, profile.GetFloat( va( "lengthSplit%d", ring ) ), age );
 	// Like RB_SurfaceCylinder, put size2 at origin (T=1) and size at
 	// oldorigin (T=0). Thermal uses world up, hit rings use the contact normal.
 	const float			radii[] = { jkx::ThermalRadius( size2.x, size2.y, size2.z, age ),

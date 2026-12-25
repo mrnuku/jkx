@@ -1751,6 +1751,12 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 						continue;
 					}
 					static_cast<idActor *>( entities[ slot ] )->ReplayDisintegrationJK3MP( clientNum );
+					if ( entities[ slot ]->IsType( jkxMount::Type ) ) {
+						// The first acknowledged hull also covers a new spectator,
+						// an instance transfer or a return through a portal.
+						static_cast<jkxMount *>( entities[ slot ] )->SendGaugesJK3MP( clientNum );
+						continue;
+					}
 					if ( !entities[ slot ]->IsType( jkxNPC::Type ) ) {
 						continue;
 					}

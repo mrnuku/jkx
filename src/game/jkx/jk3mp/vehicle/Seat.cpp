@@ -78,6 +78,9 @@ int jkxMount::BoundRiderCount( ) const {
 }
 
 int jkxMount::ReplicaSeatMP( const idActor &driver ) const {
+	if ( fl.networkStale || driver.fl.networkStale || driver.GetBindMaster( ) != this ) {
+		return -1;
+	}
 	if ( OwnsSeatMP( driver ) ) {
 		return 0;
 	}
@@ -132,7 +135,8 @@ bool jkxMount::PromotePassengerMP( ) {
 		jkxMultiplayerPlayer *driver = static_cast<jkxMultiplayerPlayer *>( from->GetDriver( ) );
 		if ( !driver || driver->MountLifeMP( ) != passengerLife[ i - 1 ] || driver->health <= 0 || driver->spectating ||
 			 driver->fl.networkStale || driver->GetInstance( ) != GetInstance( ) ||
-			 driver->GetVehicleController( ).GetVehicle( ) != this ) {
+			 driver->GetVehicleController( ).GetVehicle( ) != this ||
+			 driver->GetVehicleController( ).GetPosition( ) != i || driver->GetBindMaster( ) != this ) {
 			continue;
 		}
 		while ( next < i && GetPosition( next )->mDriver.GetSpawnId( ) ) {
@@ -161,6 +165,7 @@ bool jkxMount::PromotePassengerMP( ) {
 			spawnArgs.Delete( "boardingUntil" );
 			spawnArgs.Delete( "rocketTarget" );
 			spawnArgs.Delete( "chargingBank" );
+			weaponTimeMP = 0;
 			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 				gameLocal.Printf( "promote %d %s driver %s seat=0\n", gameLocal.time, GetName( ), driver->GetName( ) );
 			}
@@ -202,6 +207,12 @@ void jkxMount::CheckPilotMP( ) {
 		boardingPose					= 0;
 		GetPosition( 0 )->mDriver		= NULL;
 		GetPosition( 0 )->fl.inputValid = false;
+		GetPosition( 0 )->mInputCmd		= usercmd_t( );
+		GetPosition( 0 )->mOldInputCmd	= usercmd_t( );
+		weaponTimeMP					= 0;
+		spawnArgs.Delete( "chargingBank" );
+		spawnArgs.Delete( "rocketTarget" );
+		spawnArgs.SetInt( "reboardAfter", gameLocal.time + 1000 );
 		if ( drivers ) {
 			UpdateDrivers( -1 );
 		}
@@ -214,6 +225,82 @@ void jkxMount::CheckPilotMP( ) {
 		RemoveDriver( 0, true );
 	} else if ( !OwnsSeatMP( *driver ) ) {
 		driver->ProcessEvent( &AI_PostExitVehicle, true );
+	}
+}
+
+void jkxMount::SendGaugesJK3MP( int clientNum ) {
+	static_assert( EVENT_HULL_GAUGES < 256 );
+	if ( !pilotSpawnId || health <= 0 ) {
+		gauges = { };
+		return;
+	}
+	if ( !*spawnArgs.GetString( "veh_weap1" ) || ( clientNum < 0 && !gameLocal.isNewFrame ) ) {
+		return;
+	}
+	jkx::vehicleGaugeMP_t state{ pilotSpawnId,
+								 pilotLife,
+								 spawnArgs.GetInt( "rounds1", spawnArgs.GetString( "veh_weap1AmmoMax", "0" ) ),
+								 spawnArgs.GetInt( "rounds2", spawnArgs.GetString( "veh_weap2AmmoMax", "0" ) ),
+								 spawnArgs.GetInt( "rocketTarget", "-1" ),
+								 ( spawnArgs.GetBool( "weaponLinked1" ) ? 1 : 0 ) |
+									 ( spawnArgs.GetBool( "weaponLinked2" ) ? 2 : 0 ) };
+	if ( spawnArgs.GetInt( "ammoWarningPilot" ) == pilotSpawnId &&
+		 spawnArgs.GetInt( "ammoWarningLife" ) == pilotLife ) {
+		state.warning	   = spawnArgs.GetInt( "ammoWarning" );
+		state.warningUntil = spawnArgs.GetInt( "ammoWarningUntil" );
+	}
+	if ( clientNum < 0 && !state.Publish( gauges, gameLocal.time, nextGaugeUpdate ) ) {
+		return;
+	}
+	byte	 buffer[ MAX_EVENT_PARAM_SIZE ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( state.pilot );
+	msg.WriteLong( state.life );
+	msg.WriteLong( state.primary );
+	msg.WriteLong( state.secondary );
+	msg.WriteLong( state.lock );
+	msg.WriteByte( state.links | ( state.warning << 2 ) );
+	msg.WriteLong( state.warningUntil );
+	if ( clientNum < 0 ) {
+		// Coalesce automatic fire and recharge. Link, lock and ownership
+		// transitions must reach the display without waiting for this timer.
+		gauges			= state;
+		nextGaugeUpdate = gameLocal.time + 150;
+		ServerSendInstanceEvent( EVENT_HULL_GAUGES, &msg, false, -1 );
+		return;
+	}
+	byte	 packet[ MAX_EVENT_PARAM_SIZE + 16 ];
+	idBitMsg initial;
+	initial.Init( packet, sizeof( packet ) );
+	initial.BeginWriting( );
+	initial.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	initial.WriteLong( gameLocal.GetSpawnId( this ) );
+	initial.WriteByte( EVENT_HULL_GAUGES );
+	initial.WriteLong( gameLocal.time );
+	initial.WriteBits( msg.GetSize( ), idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	initial.WriteData( msg.GetData( ), msg.GetSize( ) );
+	networkSystem->ServerSendReliableMessage( clientNum, initial );
+}
+
+bool jkxMount::GaugesReadyJK3MP( ) const {
+	return gameLocal.isServer || gauges.Matches( pilotSpawnId, pilotLife );
+}
+
+void jkxMount::ApplyGaugesJK3MP( ) {
+	// A promotion event may precede the snapshot that installs its pilot.
+	// Keep it pending but remove the old lock before another rider can see it.
+	spawnArgs.Delete( "rocketTarget" );
+	if ( !gauges.Matches( pilotSpawnId, pilotLife ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "rounds1", gauges.primary );
+	spawnArgs.SetInt( "rounds2", gauges.secondary );
+	spawnArgs.SetBool( "weaponLinked1", ( gauges.links & 1 ) != 0 );
+	spawnArgs.SetBool( "weaponLinked2", ( gauges.links & 2 ) != 0 );
+	if ( gauges.lock != -1 ) {
+		spawnArgs.SetInt( "rocketTarget", gauges.lock );
 	}
 }
 
@@ -294,6 +381,7 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		ReleaseReplicaMP( );
 		pilotSpawnId = incoming;
 		pilotLife	 = life;
+		ApplyGaugesJK3MP( );
 	}
 	const bool changeModel = choice >= 0 && choice != modelChoice;
 	if ( changeModel ) {
@@ -344,7 +432,7 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		// The driver's bind can resolve later in this snapshot. Only remote
 		// hulls skip the local Pmove obstruction test.
 		idPlayer  *local  = gameLocal.GetLocalPlayer( );
-		const bool remote = !local || !pilotSpawnId || gameLocal.GetSpawnId( local ) != pilotSpawnId;
+		const bool remote = !local || !OwnsSeatMP( *local );
 		jkx::ApplyFighterHullJK3MP( *this, physicsObj, viewAngles, remote );
 		if ( health > 0 ) {
 			SetFlightPose( pose );
@@ -391,8 +479,9 @@ void jkxMount::PredictMountJK3MP( ) {
 	}
 	const rvVehiclePosition &seat  = *GetPosition( 0 );
 	idActor					*pilot = seat.GetDriver( );
-	if ( !seat.fl.inputValid || !pilot || pilot != gameLocal.GetLocalPlayer( ) || !OwnsSeatMP( *pilot ) ||
-		 pilot->GetVehicleController( ).GetVehicle( ) != this || pilot->GetBindMaster( ) != this ) {
+	if ( !pilot || pilot != gameLocal.GetLocalPlayer( ) || pilot->GetVehicleController( ).GetVehicle( ) != this ||
+		 !jkx::PilotCommandJK3MP( OwnsSeatMP( *pilot ), pilot->GetVehicleController( ).GetPosition( ),
+								  pilot->GetBindMaster( ) == this, seat.fl.inputValid ) ) {
 		return;
 	}
 	if ( fighter ) {

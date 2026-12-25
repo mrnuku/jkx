@@ -1,6 +1,16 @@
 #pragma once
 
 namespace jkx {
+// FxScheduler first culls a primitive against the view, then schedules
+// an evenly distributed group in steps of (max - min) / count.
+constexpr bool ImpactVisibleJK3( float range, float distanceSquared ) {
+	return range <= 0.0f || distanceSquared <= range * range;
+}
+
+constexpr int ImpactDelayJK3( int index, int count, int minimum, int maximum ) {
+	return count > 0 ? index * ( maximum - minimum ) / count : 0;
+}
+
 // FX_LINEAR plus FX_NONLINEAR is an even blend with a second ramp
 // which remains at the initial radius until its own authored breakpoint.
 constexpr float ThermalRadius( float start, float end, float percent, float age ) {

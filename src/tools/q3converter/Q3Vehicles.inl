@@ -338,10 +338,11 @@ static idStr VehicleDeclName( const idStr &name ) {
 // A profile may reuse a sample, but loop and one-shot shader identities differ.
 static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
 						   const char *prefix = "jk3/mounts/", bool exportSounds = true ) {
-	const char *const keys[] = { "soundOn",		 "soundLoop",		 "soundTurbo",	"soundFlyBy",  "soundFlyBy2",
-								 "soundShift1",	 "soundShift2",		 "soundShift3", "soundShift4", "hatchOpen",
-								 "soundTakeOff", "soundEngineStart", "soundLand",	"soundOff",	   "soundHyper",
-								 "loopSound",	 "vehicleFire",		 "hyperEnd" };
+	const char *const keys[] = {
+		"soundOn",	   "soundLoop",	  "soundTurbo",	 "soundFlyBy", "soundFlyBy2",  "soundShift1",
+		"soundShift2", "soundShift3", "soundShift4", "hatchOpen",  "soundTakeOff", "soundEngineStart",
+		"soundLand",   "soundOff",	  "soundHyper",	 "loopSound",  "vehicleFire",  "hyperEnd",
+		"linkweaps",   "damaged1",	  "damaged2",	 "noammo" };
 	for ( const char *key : keys ) {
 		// StartDeathDelay picks the same loop in both releases. SP checks
 		// armorGoneFX, MP checks flammable. The runtime decides when to play it.
@@ -352,12 +353,24 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 		// The trigger supplies a common arrival cue. soundHyper is the
 		// independently authored Imperial or Rebel departure cue.
 		const bool hyperEnd = !idStr::Icmp( key, "hyperEnd" );
-		if ( hyperEnd && idStr::Icmp( fields.GetString( "type" ), "VH_FIGHTER" ) ) {
+		const bool link		= !idStr::Icmp( key, "linkweaps" );
+		const bool empty	= !idStr::Icmp( key, "noammo" );
+		if ( empty && !fields.GetString( "weap1" )[ 0 ] ) {
 			continue;
 		}
-		const char *member = fire		? "sound/vehicles/common/fire_lp.wav"
-							 : hyperEnd ? "sound/vehicles/common/hyperend.wav"
-										: fields.GetString( key );
+		const bool walkerPain = !idStr::Icmpn( key, "damaged", 7 );
+		if ( ( hyperEnd || link ) && idStr::Icmp( fields.GetString( "type" ), "VH_FIGHTER" ) ) {
+			continue;
+		}
+		if ( walkerPain && idStr::Icmp( fields.GetString( "type" ), "VH_WALKER" ) ) {
+			continue;
+		}
+		const char *member = fire		  ? "sound/vehicles/common/fire_lp.wav"
+							 : hyperEnd	  ? "sound/vehicles/common/hyperend.wav"
+							 : link		  ? "sound/vehicles/common/linkweaps.wav"
+							 : empty	  ? "sound/weapons/noammo.wav"
+							 : walkerPain ? va( "sound/chars/atst/atst_%s.wav", key )
+										  : fields.GetString( key );
 		if ( !*member ) {
 			continue;
 		}
@@ -451,6 +464,30 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	}
 	output += "entityDef " + VehicleDeclName( "jk3_vehicle_" + key ) + " {\n\"inherit\" \"jk3_vehicle_profile_" + key +
 			  "\"\n";
+	// Hull contact is a one-shot graph with its own randomized sound list,
+	// independent of the weapon projectile's impactFX and the engine loop.
+	idStr impact = fields.GetString( "impactFX" );
+	if ( !impact.IsEmpty( ) ) {
+		impact.ToLower( );
+		if ( impact != "ships/scrape_sparks" ) {
+			common->Warning( "jkxQ3Convert: unsupported vehicle impact %s", impact.c_str( ) );
+			return false;
+		}
+		const idStr name = "effects/jk3/" + impact;
+		if ( !seen.FindKey( name ) ) {
+			idStr graph = "effect " + name + "\n{\n";
+			idStr audit;
+			idStr profile;
+			int	  index = 0;
+			int	  rings = 0;
+			if ( !VehicleFireGraph( assets, impact, seen, sounds, graph, audit, true, index, profile, rings ) ||
+				 !index || !profile.IsEmpty( ) || !WriteText( name + ".fx", graph + "}\n" ) ) {
+				return false;
+			}
+			seen.SetBool( name, true );
+		}
+		output += "\"fx_impact\" \"" + name + "\"\n";
+	}
 	if ( ( fighter && ( !VehicleFlightEffects( assets, fields, seen, output ) ||
 						!VehicleBurst( assets, fields, seen, sounds, output, false, true ) ) ) ||
 		 ( type.Icmp( "VH_ANIMAL" ) &&
@@ -510,6 +547,34 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	return true;
 }
 
+// CG_DrawVehicleDamageHUD uses the profile's image handles for both panels.
+static bool VehicleIndicators( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &materials ) {
+	const char *const keys[] = { "dmgIndicFrame", "dmgIndicBackground", "dmgIndicShield", "icon_front",
+								 "icon_back",	  "icon_left",			"icon_right" };
+	for ( const char *key : keys ) {
+		const char *value = fields.GetString( key );
+		if ( !*value ) {
+			continue;
+		}
+		char path[ 512 ];
+		if ( !archiveView_t::Normalize( value, path ) || idStr::Cmpn( path, "gfx/menus/radar/", 16 ) ) {
+			return false;
+		}
+		const idStr name = idStr( "jk3/" ) + path;
+		if ( seen.FindKey( name ) ) {
+			continue;
+		}
+		const idStr dest = "textures/" + name + ".tga";
+		if ( !CopyImage( assets, idStr( path ) + ".tga", dest ) ) {
+			common->Warning( "jkxQ3Convert: missing vehicle indicator %s", path );
+			return false;
+		}
+		materials += name + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + dest + "\nvertexColor\n}\n}\n";
+		seen.Set( name, path );
+	}
+	return true;
+}
+
 static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons, idStr &output, idStr &audit,
 							idStr *models, bool plan, idStr *actors = NULL ) {
 	idList<assetReference_t> sources;
@@ -535,6 +600,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 	idDict seen;
 	idStr  sounds;
 	idDict primary;
+	idStr  indicators;
 	idDict declarations;
 	for ( int i = 0; i < sources.Num( ); ++i ) {
 		const idStr	 source = sources[ i ].name;
@@ -582,7 +648,9 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				if ( !available ) {
 					audit += "missing-rig " + block + " " + source + "\n";
 				}
-				if ( available && actors && !VehicleActor( assets, npcs, key, fields, seen, sounds, *actors ) ) {
+				if ( available && actors &&
+					 ( !VehicleActor( assets, npcs, key, fields, seen, sounds, *actors ) ||
+					   !VehicleIndicators( assets, fields, seen, indicators ) ) ) {
 					return false;
 				}
 				if ( available && models && !VehicleModels( assets, fields, seen, plan, *models ) ) {
@@ -610,7 +678,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				if ( !VehicleSounds( assets, fields, seen, sounds, cue, "jk3/mounts/", actors != NULL ) ) {
 					return false;
 				}
-				if ( !VehicleFireMedia( assets, fields, seen, sounds, cue, audit, actors != NULL ) ) {
+				if ( !VehicleFireMedia( assets, fields, seen, sounds, cue, audit, output, actors != NULL ) ) {
 					return false;
 				}
 				VehicleShot( key, fields, 1, cue, output );
@@ -623,6 +691,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 		}
 	}
 	return declarations.GetNumKeyVals( ) > 0 &&
+		   ( indicators.IsEmpty( ) || WriteText( "materials/jk3/vehicle_indicators.mtr", indicators ) ) &&
 		   ( sounds.IsEmpty( ) ||
 			 WriteText( equipment ? "sound/jk3_mount_shots.sndshd" : "sound/jk3_mounts.sndshd", sounds ) );
 }
@@ -676,16 +745,18 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 	return WriteText( "jobs/vehicles.txt", audit ) && WriteText( "def/jk3_vehicle_data.def", output );
 }
 
-// Academy ui/hud.menu, swoopvehiclehud and tauntaunhud.
+// Academy ui/hud.menu, swoopvehiclehud, tauntaunhud and atsthud.
 static bool VehicleHUD( assetSet_t &assets ) {
-	const char *const images[] = { "vehicle_frame.tga",		 "vehicle_grid.jpg",		"vehicle_grid2.jpg",
-								   "vehicle_turbo_tick.tga", "vehicle_health_tick.tga", "vehicle_armor_tick.tga",
-								   "vehicle_ammo_tick.tga" };
+	const char *const images[] = { "vehicle_frame.tga",		  "vehicle_grid.jpg",
+								   "vehicle_grid2.jpg",		  "vehicle_turbo_tick.tga",
+								   "vehicle_health_tick.tga", "vehicle_armor_tick.tga",
+								   "vehicle_ammo_tick.tga",	  "circle_base.tga",
+								   "circle_base_frame.tga",	  "atst_dam.tga" };
 	idStr			  materials;
 	for ( const char *image : images ) {
 		idStr name = image;
 		name.StripFileExtension( );
-		const idStr		 source = idStr( "gfx/hud/" ) + image;
+		const idStr		 source = idStr( !name.Icmpn( "vehicle_", 8 ) ? "gfx/hud/" : "gfx/menus/radar/" ) + image;
 		const idStr		 path	= idStr( "textures/jk3/classic/" ) + image;
 		assetReference_t ref;
 		idList<byte>	 bytes;

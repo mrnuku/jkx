@@ -32,7 +32,7 @@ void jkxMount::SpawnDroidJK3MP( ) {
 	}
 }
 
-void jkxMount::ReleaseDroidJK3MP( bool kill, bool vulnerableOnly ) {
+void jkxMount::ReleaseDroidJK3MP( bool kill, bool vulnerableOnly, idEntity *credit ) {
 	idEntityPtr<jkxNPC> unit;
 	unit.SetSpawnId( spawnArgs.GetInt( "vehicleDroid" ) );
 	if ( !vulnerableOnly ) {
@@ -44,7 +44,8 @@ void jkxMount::ReleaseDroidJK3MP( bool kill, bool vulnerableOnly ) {
 	unit->ReleaseVehicleDroidJK3MP( vulnerableOnly );
 	if ( kill && unit->health > 0 ) {
 		unit->StopSound( SND_CHANNEL_VOICE, false );
-		unit->Damage( gameLocal.world, gameLocal.world, vec3_origin, "damage_mount_suicide", 1.0f, INVALID_JOINT );
+		idEntity *killer = credit ? credit : gameLocal.world;
+		unit->Damage( killer, killer, vec3_origin, "damage_mount_suicide", 1.0f, INVALID_JOINT );
 	}
 }
 

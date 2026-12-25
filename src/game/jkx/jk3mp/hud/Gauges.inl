@@ -1,4 +1,5 @@
 #include "../../hud/Vehicle.h"
+#include "DamageHud.inl"
 
 static void DrawEquipmentBarJK3MP( float x, float y, float height, bool cloak, bool jetpack ) {
 	if ( height <= 0 ) {
@@ -37,7 +38,7 @@ static void DrawEquipmentGaugesJK3MP( const jkxMultiplayerPlayer &view, const jk
 	}
 }
 
-static void DrawVehicleAmmoJK3MP( const idDict &args, int bank, bool dual ) {
+static void DrawVehicleAmmoJK3MP( const idDict &args, int bank, bool dual, bool warn ) {
 	const int capacity = args.GetInt( va( "veh_weap%dAmmoMax", bank ) );
 	if ( capacity <= 0 ) {
 		return;
@@ -46,7 +47,8 @@ static void DrawVehicleAmmoJK3MP( const idDict &args, int bank, bool dual ) {
 	const char *group  = !dual		 ? "swoopvehiclehud_ammo"
 						 : bank == 1 ? "swoopvehiclehud_ammoupper"
 									 : "swoopvehiclehud_ammolower";
-	jkxClassicHud::VehicleTics( group, 5, float( rounds ) / capacity, colorWhite, dual );
+	const idVec4 tint	= warn ? idVec4( 1, 0, 0, idMath::Sin( gameLocal.time * 0.005f ) * .5f + .5f ) : colorWhite;
+	jkxClassicHud::VehicleTics( group, 5, warn ? 1.0f : float( rounds ) / capacity, tint, dual );
 }
 
 bool jkxClassicMatchHud::DrawVehicleHudMP( const idPlayer &player, const jkxMount &mount ) {
@@ -60,8 +62,18 @@ bool jkxClassicMatchHud::DrawVehicleHudMP( const idPlayer &player, const jkxMoun
 	const int	  recharge = args.GetInt( "veh_turboRecharge" );
 	renderSystem->SetColor( elapsed > recharge ? colorGreen : colorRed );
 	jkxClassicHud::VehicleBar( "swoopvehiclehud_turborecharge", elapsed, recharge );
-	if ( args.GetInt( "veh_weap1Link" ) == 2 || args.GetInt( "veh_weap2Link" ) == 2 ||
-		 ( gameLocal.isServer && ( args.GetBool( "weaponLinked1" ) || args.GetBool( "weaponLinked2" ) ) ) ) {
+	const bool linked =
+		args.GetInt( "veh_weap1Link" ) == 2 || args.GetInt( "veh_weap2Link" ) == 2 ||
+		( mount.GaugesReadyJK3MP( ) && ( args.GetBool( "weaponLinked1" ) || args.GetBool( "weaponLinked2" ) ) );
+	static bool drawLink = false;
+	if ( drawLink != linked && mount.GaugesReadyJK3MP( ) ) {
+		drawLink		= linked;
+		const char *cue = args.GetString( "snd_linkweaps" );
+		if ( *cue ) {
+			soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, cue );
+		}
+	}
+	if ( linked ) {
 		renderSystem->SetColor( colorCyan );
 		jkxClassicHud::VehicleBar( "swoopvehiclehud_weaponslinked" );
 	}
@@ -84,16 +96,31 @@ bool jkxClassicMatchHud::DrawVehicleHudMP( const idPlayer &player, const jkxMoun
 	const int shields = args.GetInt( "veh_shields" );
 	jkxClassicHud::VehicleTics( "swoopvehiclehud_armor", 5,
 								shields > 0 ? float( args.GetInt( "vehShields" ) ) / shields : 0 );
-	// The native mount snapshot has no ammunition or optional link state.
-	// Do not display a full magazine on remote clients after the pilot fires.
-	if ( gameLocal.isServer && *args.GetString( "veh_weap1" ) ) {
+	if ( mount.GaugesReadyJK3MP( ) && *args.GetString( "veh_weap1" ) ) {
 		const bool dual = *args.GetString( "veh_weap2" ) != 0;
-		DrawVehicleAmmoJK3MP( args, 1, dual );
-		if ( dual ) {
-			DrawVehicleAmmoJK3MP( args, 2, true );
+		const jkx::vehicleGaugeMP_t &state	= mount.VehicleGaugesJK3MP( );
+		const int					 warn	= state.warningUntil > gameLocal.time ? state.warning : 0;
+		idPlayer					*viewer = gameLocal.GetLocalPlayer( );
+		if ( warn && viewer == &player &&
+			 ( viewer->spawnArgs.GetInt( "hudAmmoWarningUntil" ) != state.warningUntil ||
+			   viewer->spawnArgs.GetInt( "hudAmmoWarningBank" ) != warn ) ) {
+			viewer->spawnArgs.SetInt( "hudAmmoWarningUntil", state.warningUntil );
+			viewer->spawnArgs.SetInt( "hudAmmoWarningBank", warn );
+			const char *cue = args.GetString( "snd_noammo" );
+			if ( *cue ) {
+				soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, cue );
+			}
 		}
+		DrawVehicleAmmoJK3MP( args, 1, dual, warn == 1 );
+		if ( dual ) {
+			DrawVehicleAmmoJK3MP( args, 2, true, warn == 2 );
+		}
+	}
+	const bool hidden = args.GetBool( "veh_hideRider" );
+	if ( hidden ) {
+		DrawVehicleDamageMP( player, mount );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
-	return !args.GetBool( "veh_hideRider" );
+	return !hidden;
 }

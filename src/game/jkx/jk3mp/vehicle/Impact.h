@@ -2,6 +2,15 @@
 #include "Damage.h"
 
 namespace jkx {
+// G_Damage suppresses NPC pain for idle saber contact after armor.
+constexpr bool WalkerPainJK3MP( bool saber, int take ) {
+	return take > ( saber ? 1 : 0 );
+}
+
+constexpr bool ImpactDamageJK3MP( bool fighter, bool terrain, int flags ) {
+	return fighter || !terrain || !( flags & 1 );
+}
+
 struct vehicleImpactMP_t {
 	int	 selfDamage;
 	int	 targetDamage;
@@ -14,9 +23,12 @@ struct vehicleImpactMP_t {
 // thresholds and the hit timer. It does not apply the normal wall slowdown.
 constexpr vehicleImpactMP_t VehicleImpactJK3MP( float horizontal, float vertical, float speed, float mass,
 												float toughness, bool pilotMissile, bool rotor, bool slow, bool actor,
-												int now, int debounce, bool fighter, float multiplier ) {
+												int now, int debounce, bool fighter, float multiplier,
+												bool vehicle = false ) {
 	const float magnitude = speed * mass / 50.0f;
-	const bool	landing	  = horizontal < 100.0f && vertical > -100.0f && !( fighter && actor );
+	// All ET_NPC contacts bypass the fighter landing exemption, including
+	// another vehicle. Only non-vehicle targets get the humanoid multiplier.
+	const bool landing = horizontal < 100.0f && vertical > -100.0f && !( fighter && ( actor || vehicle ) );
 	if ( pilotMissile || toughness <= 0.0f || ( !rotor && ( landing || magnitude < 100.0f || debounce >= now ) ) ) {
 		return { };
 	}

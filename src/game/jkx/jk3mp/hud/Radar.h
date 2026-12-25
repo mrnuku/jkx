@@ -1,6 +1,14 @@
 #pragma once
 
 namespace jkx {
+constexpr float TargetVehicleAlphaJK3MP( int elapsed ) {
+	return elapsed < 0 || elapsed >= 3000 ? 0.0f : elapsed <= 1000 ? 1.0f : ( 3000 - elapsed ) / 2000.0f;
+}
+
+constexpr int VehicleRegionDamageJK3MP( int flags, int region ) {
+	return ( ( flags >> region ) & 1 ) | ( ( ( flags >> ( region + 4 ) ) & 1 ) << 1 );
+}
+
 constexpr float RadarScaleJK3MP( float height, bool player, bool vehicle ) {
 	const float delta = height / ( vehicle ? 4096.0f : 1024.0f );
 	const float upper = player ? 1.0f : 0.5f;

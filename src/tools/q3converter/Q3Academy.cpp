@@ -24,6 +24,8 @@
 #include "Q3WeaponFields.h"
 #include "../../idlib/LangDict.h"
 
+#include "../../game/jkx/weapon/ThermalCylinder.h"
+
 namespace q3converter {
 namespace {
 const int lexerFlags =
