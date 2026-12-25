@@ -73,12 +73,47 @@ class BotRefresh(unittest.TestCase):
             target.write_bytes(old)
             owners = {"def/scene.def": sha256(old).hexdigest(), "map": "unchanged"}
             receipt.write_text(json.dumps(owners))
-            publish_declaration(target, old, new, receipt)
+            publish_declaration(target, old, new, receipt, "jk3")
             owners["def/scene.def"] = sha256(new).hexdigest()
             self.assertEqual(json.loads(receipt.read_bytes()), owners)
             self.assertEqual(target.read_bytes(), new)
             with self.assertRaises(ValueError):
-                publish_declaration(target, old, new, receipt)
+                publish_declaration(target, old, new, receipt, "jk3")
+
+    def test_prior_metadata_receipt(self):
+        body = b'"name" "Imperial Drop Zone"\n"CTF" "1"\n'
+        loading = b'"loading_name" "Imperial Drop Zone"\n' + body
+        fresh = b'"title" "jk3"\n"arenaOrder" "0"\n' + loading
+        custom = fresh.replace(b'"CTF" "1"', b'"CTF" "0"')
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / ".tmp") as work:
+            target = Path(work) / "jk3_ctf1.def"
+            receipt = Path(work) / "receipt.json"
+            key = "def/" + target.name
+            target.write_bytes(fresh)
+            for prior in (body, loading):
+                owners = {key: sha256(prior).hexdigest(), "map": "unchanged"}
+                receipt.write_text(json.dumps(owners))
+                self.assertEqual(publish_declaration(target, fresh, fresh, receipt, "jk3"), "receipt repaired")
+                owners[key] = sha256(fresh).hexdigest()
+                self.assertEqual(json.loads(receipt.read_bytes()), owners)
+                self.assertEqual(target.read_bytes(), fresh)
+                self.assertEqual(publish_declaration(target, fresh, fresh, receipt, "jk3"), "unchanged")
+
+            receipt.write_text(json.dumps({"map": "unchanged"}))
+            self.assertEqual(publish_declaration(target, fresh, fresh, receipt, "jk3"), "unchanged")
+            self.assertEqual(json.loads(receipt.read_bytes()), {"map": "unchanged"})
+            receipt.write_text(json.dumps({key: sha256(custom).hexdigest()}))
+            with self.assertRaises(ValueError):
+                publish_declaration(target, fresh, fresh, receipt, "jk3")
+            target.write_bytes(custom)
+            receipt.write_text(json.dumps({key: sha256(body).hexdigest()}))
+            before = receipt.read_bytes()
+            with self.assertRaises(ValueError):
+                verify_upgrade(custom, fresh, "jk3")
+            with self.assertRaises(RuntimeError):
+                publish_declaration(target, fresh, fresh, receipt, "jk3")
+            self.assertEqual(receipt.read_bytes(), before)
+            self.assertEqual(target.read_bytes(), custom)
 
     def test_profile(self):
         old = b'entityDef jk2mp_roster {\n}\nentityDef "jk2mp_bot_Luke" {\n"reflex" "200"\n}\n'
