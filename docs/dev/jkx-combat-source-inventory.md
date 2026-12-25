@@ -2,6 +2,14 @@
 
 [Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
+## Q6 arsenal and equipment audio
+
+The shared Mark drop exporter takes the asset source and work
+and output budgets so either title can resolve the pickup recording
+independently. The three ammunition classes still come from the
+same supply definitions. The title-specific drop rules, pickup
+amounts and item models are unchanged. See [audio ownership](jkx-presentation-source-inventory.md#q6-arsenal-and-equipment-audio).
+
 ## Blast exposure and falloff
 
 The four `G_RadiusDamage` paths measure distance to the nearest point of the victim bounds, discard distances at or beyond the radius and apply linear falloff. Compare [Outcast SP](../../references/OpenJK/codeJK2/game/g_combat.cpp#L5463), [Outcast MP](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c#L2701), [Academy SP](../../references/OpenJK/code/game/g_combat.cpp#L6850) and [Academy MP](../../references/OpenJK/codemp/game/g_combat.c#L5613).

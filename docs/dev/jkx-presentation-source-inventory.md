@@ -1,5 +1,21 @@
 # Outcast and JKX client presentation
 
+## Q6 arsenal and equipment audio
+
+The native Outcast exporters resolve weapon, pickup, station, security,
+droid and shuttle-guard samples through the retail media owner.
+Keep declarations for grouping, attenuation and looping. The hall
+explosion cues from `2409e25f2` still use two attenuation ranges
+for the same rocket sample. Thermal bounce and flechette ricochet
+retain the original choices. All muzzle, projectile, impact and
+sprite definitions keep their authored timings.
+
+See [weapon and equipment consumers](jkx-weapon-source-inventory.md#q6-arsenal-and-equipment-audio),
+[mechanical profiles](jkx-npc-source-inventory.md#q6-arsenal-and-equipment-audio)
+and [death drops](jkx-combat-source-inventory.md#q6-arsenal-and-equipment-audio).
+These are conversion and binding checks only. The gameplay and
+implementation-sharing scores are unchanged.
+
 ## Q6 Academy audio
 
 Academy mission selection now binds the retail weapons, mission and

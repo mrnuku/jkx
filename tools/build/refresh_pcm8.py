@@ -14,8 +14,8 @@ from stage_direct_run_game_module import atomic_copy_if_changed, atomic_write_te
 ROLL = "1cd7fa6431ed0f8ffcd22b2f0b8ef430dfaf1552e9d17af5e1e5d87d8bfd5c59"
 SILENCE = "5fd8312c0e9930eccba9ce806fd30d2abe6c06d1e55d1082bfd77494339c7750"
 CUES = (
-    ("jk2", "anim/player/roll1", "sound/player/roll1.wav", ROLL, None),
-    ("jk2", "interrogator_anger", "sound/chars/mark1/misc/anger.wav", SILENCE, None),
+    ("jk2", "player/roll1", "sound/player/roll1.wav", ROLL, None),
+    ("jk2", "chars/mark1/misc/anger", "sound/chars/mark1/misc/anger.wav", SILENCE, None),
     ("jk3", "player/roll1", "sound/player/roll1.wav", ROLL, "footsteps-voice.json"),
     ("jk3", "sab_audio_3", "sound/null.wav", SILENCE, "jk3-sabers.json"),
 )

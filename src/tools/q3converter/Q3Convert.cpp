@@ -12472,14 +12472,13 @@ static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned 
 	idStr	 declarations;
 	for ( int i = 0; i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ); ++i ) {
 		const idStr		 source = idStr( "sound/chars/st1/misc/" ) + clips[ i ] + ".mp3";
-		const idStr		 sample = idStr( "sound/jk2/shuttle_guard_" ) + clips[ i ] + ".wav";
+		idStr			 sample;
 		assetReference_t reference;
 		if ( !ResolveIcarusSound( assets, source.c_str( ), reference ) ||
-			 !ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			 !BindRetailSound( assets, reference, sample, owned, 1024u * 1024u, &outputBudget, &workBudget ) ) {
 			common->Warning( "jkxQ3Convert: cannot export shuttle guard voice '%s'", source.c_str( ) );
 			return false;
 		}
-		owned.Append( sample );
 		// Match the distance endpoints of Raven's normal voice channel.
 		if ( i < 4 ) {
 			declarations +=
@@ -13046,29 +13045,29 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 	}
 	const char *const sourceSounds[] = { "sound/chars/turret/startup.mp3", "sound/chars/turret/shutdown.mp3",
 										 "sound/chars/turret/ping.mp3", "sound/chars/turret/move.wav" };
-	const char *const outputSounds[] = { "sound/jk2/ceiling_turret_startup.wav",
-										 "sound/jk2/ceiling_turret_shutdown.wav", "sound/jk2/ceiling_turret_ping.wav",
-										 "sound/jk2/ceiling_turret_move.wav" };
+	idStr			  outputSounds[ 4 ];
 	uint64_t outputBudget = 4u * 1024u * 1024u;
 	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; i < 4 && success; ++i ) {
 		assetReference_t reference;
 		success =
 			ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
-			ExportResolvedSound( assets, reference, outputSounds[ i ], 1024u * 1024u, &outputBudget, &workBudget );
-		if ( success ) {
-			owned.Append( outputSounds[ i ] );
-		}
+			BindRetailSound( assets, reference, outputSounds[ i ], owned, 1024u * 1024u, &outputBudget, &workBudget );
 	}
 	if ( success ) {
 		const idStr definition = CeilingTurretDefinition( muzzle );
-		const char *soundShader =
-			"ceiling_turret_startup\n{\nsound/jk2/ceiling_turret_startup.wav\n}\n"
-			"ceiling_turret_shutdown\n{\nsound/jk2/ceiling_turret_shutdown.wav\n}\n"
-			"ceiling_turret_ping\n{\nsound/jk2/ceiling_turret_ping.wav\n}\n"
-			"ceiling_turret_move\n{\nlooping\nnoRandomStart\nsound/jk2/ceiling_turret_move.wav\n}\n";
+		const idStr soundShader = "ceiling_turret_startup\n{\n" + outputSounds[ 0 ] +
+								  "\n}\n"
+								  "ceiling_turret_shutdown\n{\n" +
+								  outputSounds[ 1 ] +
+								  "\n}\n"
+								  "ceiling_turret_ping\n{\n" +
+								  outputSounds[ 2 ] +
+								  "\n}\n"
+								  "ceiling_turret_move\n{\nlooping\nnoRandomStart\n" +
+								  outputSounds[ 3 ] + "\n}\n";
 		const idStr soundDecl = "sound/ceiling_turret.sndshd";
-		if ( PublishGeneratedFile( soundDecl, soundShader, strlen( soundShader ) ) ) {
+		if ( PublishGeneratedFile( soundDecl, soundShader.c_str( ), soundShader.Length( ) ) ) {
 			owned.Append( soundDecl );
 			if ( PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
 				common->Printf(
@@ -13125,17 +13124,15 @@ static void ExportJK2CrystalBreak( const char *base ) {
 	idList<idStr>	  owned;
 	const char *const soundInputs[]	 = { "sound/weapons/explosions/glassbreak1.wav",
 										 "sound/weapons/explosions/cargoexplode.wav" };
-	const char *const soundOutputs[] = { "sound/jk2/crystal_glassbreak.wav", "sound/jk2/crystal_cargoexplode.wav" };
+	idStr			  soundOutputs[ 2 ];
 	uint64_t		  outputBudget	 = 512u * 1024u;
 	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
 	bool			  success		 = true;
 	for ( int i = 0; i < 2 && success; ++i ) {
 		assetReference_t reference;
-		success = assets.Find( soundInputs[ i ], reference ) &&
-				  ExportResolvedSound( assets, reference, soundOutputs[ i ], 128u * 1024u, &outputBudget, &workBudget );
-		if ( success ) {
-			owned.Append( soundOutputs[ i ] );
-		}
+		success =
+			assets.Find( soundInputs[ i ], reference ) &&
+			BindRetailSound( assets, reference, soundOutputs[ i ], owned, 128u * 1024u, &outputBudget, &workBudget );
 	}
 	const char *const imageInputs[]	 = { "gfx/misc/small_glass1.jpg", "gfx/misc/small_glass2.jpg" };
 	const char *const imageOutputs[] = { "textures/jk2/crystal_glass1.jpg", "textures/jk2/crystal_glass2.jpg" };
@@ -13164,23 +13161,27 @@ static void ExportJK2CrystalBreak( const char *base ) {
 							   "map textures/jk2/crystal_glass1.jpg\nclamp\nvertexColor\n}\n}\n"
 							   "jkx/crystal/glass2\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
 							   "map textures/jk2/crystal_glass2.jpg\nclamp\nvertexColor\n}\n}\n";
-	const char	effect[]	 = "effect effects/jk2/base_crystal_break\n{\n"
-							   "sound \"glass\"\n{\nsoundShader \"sound/jk2/crystal_glassbreak\"\n}\n"
-							   "sound \"cargo\"\n{\nsoundShader \"sound/jk2/crystal_cargoexplode\"\n}\n"
-							   "spawner \"glass1\"\n{\ncount 1,1\nsprite\n{\nduration 0.25,0.40\nblend add\n"
-							   "material \"jkx/crystal/glass1\"\nstart { size { point 12,12 } fade { point 0.5 } }\n"
-							   "motion { size { envelope linear } fade { envelope linear } }\n"
-							   "end { size { point 27,27 } fade { point 0 } }\n}\n}\n"
-							   "spawner \"glass2\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.55\nblend add\n"
-							   "material \"jkx/crystal/glass2\"\nstart { size { point 6,6 } fade { point 0.5 } }\n"
-							   "motion { size { envelope linear } fade { envelope linear } }\n"
-							   "end { size { point 20,20 } fade { point 0 } }\n}\n}\n}\n";
+	const idStr effect = "effect effects/jk2/base_crystal_break\n{\n"
+						 "sound \"glass\"\n{\nsoundShader \"" +
+						 soundOutputs[ 0 ] +
+						 "\"\n}\n"
+						 "sound \"cargo\"\n{\nsoundShader \"" +
+						 soundOutputs[ 1 ] +
+						 "\"\n}\n"
+						 "spawner \"glass1\"\n{\ncount 1,1\nsprite\n{\nduration 0.25,0.40\nblend add\n"
+						 "material \"jkx/crystal/glass1\"\nstart { size { point 12,12 } fade { point 0.5 } }\n"
+						 "motion { size { envelope linear } fade { envelope linear } }\n"
+						 "end { size { point 27,27 } fade { point 0 } }\n}\n}\n"
+						 "spawner \"glass2\"\n{\ncount 1,1\nsprite\n{\nduration 0.35,0.55\nblend add\n"
+						 "material \"jkx/crystal/glass2\"\nstart { size { point 6,6 } fade { point 0.5 } }\n"
+						 "motion { size { envelope linear } fade { envelope linear } }\n"
+						 "end { size { point 20,20 } fade { point 0 } }\n}\n}\n}\n";
 	if ( success && fileSystem->ReadFile( materialPath, NULL ) < 0 &&
 		 fileSystem->ReadFile( materialPath + ".pending", NULL ) < 0 &&
 		 fileSystem->ReadFile( effectPath + ".pending", NULL ) < 0 &&
 		 PublishGeneratedFile( materialPath, materials, sizeof( materials ) - 1 ) ) {
 		owned.Append( materialPath );
-		if ( PublishGeneratedFile( effectPath, effect, sizeof( effect ) - 1 ) ) {
+		if ( PublishGeneratedFile( effectPath, effect.c_str( ), effect.Length( ) ) ) {
 			common->Printf( "jkxQ3Convert: exported authored JK2 crystal break audio and native glass sprites\n" );
 			return;
 		}
@@ -13688,18 +13689,14 @@ static bool ExportMapMine( const char *base, idList<idStr> *published ) {
 	bool			  success		 = owned.Num( ) != 0;
 	const char *const sourceSounds[] = { "sound/weapons/laser_trap/warning.mp3",
 										 "sound/weapons/laser_trap/hum_loop.wav", "sound/weapons/thermal/explode.mp3" };
-	const idStr		  audio			 = outputNamespace.Assets( "sound" ) + "base_tripmine_";
-	const idStr		  soundPaths[]	 = { audio + "arm.wav", audio + "hum.wav", audio + "explode.wav" };
+	idStr			  soundPaths[ 3 ];
 	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
 	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; i < 3 && success; ++i ) {
-		const idStr		 output = soundPaths[ i ];
 		assetReference_t reference;
-		success = ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
-				  ExportResolvedSound( assets, reference, output, 1024u * 1024u, &outputBudget, &workBudget );
-		if ( success ) {
-			owned.Append( output );
-		}
+		success =
+			ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
+			BindRetailSound( assets, reference, soundPaths[ i ], owned, 1024u * 1024u, &outputBudget, &workBudget );
 	}
 	const char *const sourceImages[] = { "gfx/misc/whiteline2.jpg", "gfx/exp/rocket_2.jpg" };
 	const idStr		  texture		 = outputNamespace.Assets( "textures" ) + "base_tripmine_";
@@ -13733,19 +13730,23 @@ static bool ExportMapMine( const char *base, idList<idStr> *published ) {
 		"rotate 0.25\ncenterScale 1, 10\nred 0.05\ngreen 0.05\nblue 0.15\n}\n}\n"
 		"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
 		"map textures/jk2/base_tripmine_flash.jpg\nclamp\nvertexColor\n}\n}\n";
-	const char effect[] = "effect effects/jk2/base_tripmine\n{\n"
-						  "shake \"shock\" { duration 0.5,0.8 ravenShake ( 2 3 300 300 ) }\n"
-						  "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
-						  "material \"jkx/tripmine/flash\"\nstart { size { point 42,42 } fade { point 1 } }\n"
-						  "motion { size { envelope linear } fade { envelope linear } }\n"
-						  "end { size { point 80,80 } fade { point 0 } }\n}\n}\n"
-						  "sound \"explosion\"\n{\nsoundShader \"sound/jk2/base_tripmine_explode\"\n}\n}\n";
-	const char definitions[] =
+	const idStr effect = "effect effects/jk2/base_tripmine\n{\n"
+						 "shake \"shock\" { duration 0.5,0.8 ravenShake ( 2 3 300 300 ) }\n"
+						 "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
+						 "material \"jkx/tripmine/flash\"\nstart { size { point 42,42 } fade { point 1 } }\n"
+						 "motion { size { envelope linear } fade { envelope linear } }\n"
+						 "end { size { point 80,80 } fade { point 0 } }\n}\n}\n"
+						 "sound \"explosion\"\n{\nsoundShader \"" +
+						 soundPaths[ 2 ] + "\"\n}\n}\n";
+	const idStr definitions =
 		"entityDef base_tripmine\n{\n\"inherit\" \"tripmine\"\n"
 		"\"model\" \"models/jk2/base_tripmine.lwo\"\n"
 		"\"beamShader\" \"jkx/tripmine/base_beam\"\n\"fx_explode\" \"effects/jk2/base_tripmine\"\n"
-		"\"snd_arm\" \"sound/jk2/base_tripmine_arm\"\n"
-		"\"snd_hum\" \"sound/jk2/base_tripmine_hum\"\n}\n";
+		"\"snd_arm\" \"" +
+		soundPaths[ 0 ] +
+		"\"\n"
+		"\"snd_hum\" \"" +
+		soundPaths[ 1 ] + "\"\n}\n";
 	const idStr files[]	   = { outputNamespace.Assets( "materials" ) + "base_tripmine.mtr",
 							   outputNamespace.Assets( "effects" ) + "base_tripmine.fx", descriptor };
 	idStr		contents[] = { materials, effect, definitions };
@@ -13854,18 +13855,13 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	}
 	const char *const sourceSounds[] = { "sound/movers/sec_panel_fail.mp3", "sound/movers/sec_panel_pass.mp3",
 										 "sound/weapons/key_pkup.mp3" };
-	const char *const sounds[]		 = { "sound/jk2/base_security_fail.wav", "sound/jk2/base_security_pass.wav",
-										 "sound/jk2/base_security_pickup.wav" };
+	idStr			  sounds[ 3 ];
 	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
 	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; i < 3 && success; ++i ) {
 		assetReference_t reference;
-		const idStr		 sound = sounds[ i ];
 		success = ResolveIcarusSound( assets, sourceSounds[ i ], reference ) &&
-				  ExportResolvedSound( assets, reference, sound, 1024u * 1024u, &outputBudget, &workBudget );
-		if ( success ) {
-			owned.Append( sound );
-		}
+				  BindRetailSound( assets, reference, sounds[ i ], owned, 1024u * 1024u, &outputBudget, &workBudget );
 	}
 	definitions += "}\nentityDef base_security_officer\n{\n\"inherit\" \"humanoid_death\"\n";
 	definitions += rankField;
@@ -13889,8 +13885,12 @@ static void ExportJK2BaseSecurity( const char *base ) {
 				   "\"model\" \"models/jk2/base_security_panel.lwo\"\n\"solid\" \"1\"\n\"usable\" \"1\"\n"
 				   "\"mins\" \"-8 -8 -8\"\n\"maxs\" \"8 8 8\"\n"
 				   "\"security_inventory_name\" \"#str_981108\"\n"
-				   "\"snd_fail\" \"sound/jk2/base_security_fail\"\n"
-				   "\"snd_pass\" \"sound/jk2/base_security_pass\"\n}\n"
+				   "\"snd_fail\" \"" +
+				   sounds[ 0 ] +
+				   "\"\n"
+				   "\"snd_pass\" \"" +
+				   sounds[ 1 ] +
+				   "\"\n}\n"
 				   "entityDef base_security_key\n{\n\"spawnclass\" \"idItem\"\n"
 				   "\"model\" \"" +
 				   keyModel.Path( ) +
@@ -13898,7 +13898,8 @@ static void ExportJK2BaseSecurity( const char *base ) {
 				   "\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 4\"\n"
 				   "\"inv_name\" \"#str_981108\"\n\"inv_carry\" \"1\"\n\"respawn\" \"0\"\n"
 				   "\"triggerbounds\" \"16 16 16\"\n"
-				   "\"snd_acquire\" \"sound/jk2/base_security_pickup\"\n}\n";
+				   "\"snd_acquire\" \"" +
+				   sounds[ 2 ] + "\"\n}\n";
 	for ( int key = 2; key <= 4; ++key ) {
 		definitions += va( "entityDef base_security_key%d\n{\n\"inherit\" \"base_security_key\"\n"
 						   "\"inv_name\" \"#str_%d\"\n}\n",
@@ -13923,16 +13924,14 @@ static void ExportJK2DefaultImperial( const char *base ) {
 
 	const idStr		  descriptor  = "def/default_imperial.def";
 	const idStr		  soundDecl	  = "sound/default_imperial.sndshd";
-	const idStr		  soundOutput = "sound/jk2/bryar_primary.wav";
+	idStr			  soundOutput;
 	const char *const officerDef  = "def/base_security.def";
 	if ( fileSystem->ReadFile( officerDef, NULL ) <= 0 || !DeclManager_RegisterFile( officerDef, DECL_ENTITYDEF ) ) {
 		common->Warning( "jkxQ3Convert: export Base security before the default Imperial officer" );
 		return;
 	}
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ||
-		 fileSystem->ReadFile( soundDecl, NULL ) >= 0 || fileSystem->ReadFile( soundDecl + ".pending", NULL ) >= 0 ||
-		 fileSystem->ReadFile( soundOutput, NULL ) >= 0 ||
-		 fileSystem->ReadFile( soundOutput + ".pending", NULL ) >= 0 ) {
+		 fileSystem->ReadFile( soundDecl, NULL ) >= 0 || fileSystem->ReadFile( soundDecl + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: default Imperial bundle outputs already exist" );
 		return;
 	}
@@ -13978,14 +13977,11 @@ static void ExportJK2DefaultImperial( const char *base ) {
 		uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
 		success = OpenSources( base, assets ) &&
 				  ResolveIcarusSound( assets, "sound/weapons/bryar/fire.mp3", reference ) &&
-				  ExportResolvedSound( assets, reference, soundOutput, 1024u * 1024u, &outputBudget, &workBudget );
-		if ( success ) {
-			owned.Append( soundOutput );
-		}
+				  BindRetailSound( assets, reference, soundOutput, owned, 1024u * 1024u, &outputBudget, &workBudget );
 	}
 	if ( success ) {
-		const char sound[] = "bryar_primary\n{\nsound/jk2/bryar_primary.wav\n}\n";
-		success			   = PublishGeneratedFile( soundDecl, sound, sizeof( sound ) - 1 );
+		const idStr sound = "bryar_primary\n{\n" + soundOutput + "\n}\n";
+		success			  = PublishGeneratedFile( soundDecl, sound.c_str( ), sound.Length( ) );
 		if ( success ) {
 			owned.Append( soundDecl );
 		}
@@ -14170,21 +14166,19 @@ static void ExportJK2Bacta( const char *base ) {
 	bool		  success	   = bactaModel.Export( base, owned ) && OpenSources( base, assets );
 	uint64_t outputBudget = 8u * 1024u * 1024u;
 	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
+	idStr		  samples[ 5 ];
 	for ( int i = 0; success && i <= 4; ++i ) {
 		const idStr member = i == 0 ? "sound/weapons/w_pkup.wav" : va( "sound/weapons/force/heal%d.mp3", i );
-		const idStr		 path	= i == 0 ? "sound/jk2/bacta_pickup.wav" : va( "sound/jk2/bacta_heal%d.wav", i );
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, member, source ) &&
-				  ExportResolvedSound( assets, source, path, 1024u * 1024u, &outputBudget, &workBudget );
-		if ( success ) {
-			owned.Append( path );
-		}
+				  BindRetailSound( assets, source, samples[ i ], owned, 1024u * 1024u, &outputBudget, &workBudget );
 	}
 	const idStr text = "entityDef bacta\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"" + bactaModel.Path( ) +
 					   "\"\n"
 					   "\"inv_carry\" \"1\"\n\"inv_name\" \"#str_981113\"\n\"inv_bacta\" \"1\"\n"
 					   "\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
-					   "\"snd_acquire\" \"sound/jk2/bacta_pickup\"\n}\n";
+					   "\"snd_acquire\" \"" +
+					   samples[ 0 ] + "\"\n}\n";
 	if ( success && PublishGeneratedFile( output, text.c_str( ), text.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 bacta model and cues\n" );
 		return;
@@ -14227,16 +14221,15 @@ static void ExportJK2FloorStations( const char *base ) {
 					names[ station ], stationModels[ station ].Path( ).c_str( ) );
 		for ( int cue = 0; success && cue < 3; ++cue ) {
 			const idStr		 cueName = idStr( names[ station ] ) + "_" + cues[ cue ];
-			const idStr		 sample	 = idStr( "sound/jk2/" ) + cueName + ".wav";
+			idStr			 sample;
 			assetReference_t reference;
 			success = assets.Find( sourceSounds[ station ][ cue ], reference ) &&
-					  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget );
+					  BindRetailSound( assets, reference, sample, owned, 1024u * 1024u, &outputBudget, &workBudget );
 			if ( !success ) {
 				common->Warning( "jkxQ3Convert: missing or invalid floor-station cue '%s'",
 								 sourceSounds[ station ][ cue ] );
 				break;
 			}
-			owned.Append( sample );
 			sounds +=
 				va( "%s\n{\n%s%s\n}\n", cueName.c_str( ), cue == 0 ? "looping\nnoRandomStart\n" : "", sample.c_str( ) );
 			defs += va( "\"snd_station_%s\" \"%s\"\n", cues[ cue ], cueName.c_str( ) );
@@ -14265,7 +14258,7 @@ static void ExportJK2ShieldPickups( const char *base ) {
 	const staticItem_t largeModel = { "models/items/psd.md3" };
 	const staticItem_t smallModel = { "models/items/psd_sm.md3" };
 	const idStr definition = "def/shield_pickups.def";
-	const idStr sound	   = "sound/jk2/shield_pickup.wav";
+	idStr			   sound;
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 shield pickup bundle already exists" );
 		return;
@@ -14276,13 +14269,9 @@ static void ExportJK2ShieldPickups( const char *base ) {
 	assetReference_t source;
 	uint64_t		 outputBudget = 1024u * 1024u;
 	uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
-	if ( success && OpenSources( base, assets ) &&
-		 ResolveIcarusSound( assets, "sound/player/pickupshield.mp3", source ) &&
-		 ExportResolvedSound( assets, source, sound, 1024u * 1024u, &outputBudget, &workBudget ) ) {
-		owned.Append( sound );
-	} else {
-		success = false;
-	}
+	success = success && OpenSources( base, assets ) &&
+			  ResolveIcarusSound( assets, "sound/player/pickupshield.mp3", source ) &&
+			  BindRetailSound( assets, source, sound, owned, 1024u * 1024u, &outputBudget, &workBudget );
 	const idStr text =
 		"entityDef shield_small\n{\n\"spawnclass\" \"idItem\"\n\"model\" "
 		"\"" +
@@ -14290,7 +14279,9 @@ static void ExportJK2ShieldPickups( const char *base ) {
 		"\"\n"
 		"\"inv_armor\" \"25\"\n\"inv_name\" \"#str_981112\"\n\"respawn\" \"0\"\n\"triggerbounds\" \"16 16 16\"\n"
 		"\"mins\" \"-8 -8 -4\"\n\"maxs\" \"8 8 16\"\n"
-		"\"snd_acquire\" \"sound/jk2/shield_pickup\"\n}\n"
+		"\"snd_acquire\" \"" +
+		sound +
+		"\"\n}\n"
 		"entityDef shield_large\n{\n\"inherit\" \"shield_small\"\n"
 		"\"model\" \"" +
 		largeModel.Path( ) + "\"\n\"inv_armor\" \"50\"\n}\n";
@@ -14307,7 +14298,7 @@ static void ExportJK2ShieldPickups( const char *base ) {
 static void ExportJK2RackItems( const char *base ) {
 	const staticItem_t medpacModel = { "models/items/medpac.md3" };
 	const idStr definition = "def/rack_items.def";
-	const idStr sound	   = "sound/jk2/rack_pickup.wav";
+	idStr			   sound;
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 rack item bundle already exists" );
 		return;
@@ -14318,23 +14309,24 @@ static void ExportJK2RackItems( const char *base ) {
 	uint64_t		 outputBudget = 1024u * 1024u;
 	uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
 	bool			 success	  = energyModel.Export( base, owned ) && medpacModel.Export( base, owned );
-	if ( success && OpenSources( base, assets ) && ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", source ) &&
-		 ExportResolvedSound( assets, source, sound, 1024u * 1024u, &outputBudget, &workBudget ) ) {
-		owned.Append( sound );
-	} else {
-		success = false;
-	}
+	success = success && OpenSources( base, assets ) &&
+			  ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", source ) &&
+			  BindRetailSound( assets, source, sound, owned, 1024u * 1024u, &outputBudget, &workBudget );
 	// The stock items.dat rows specify 25 energy and 20 health. GunRackAddItem adds 10 energy on hard.
 	const idStr text = "entityDef rack_energy\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"" + energyModel.Path( ) +
 					   "\"\n"
 					   "\"inv_ammo_blaster\" \"25\"\n\"inv_name\" \"#str_981150\"\n\"triggerbounds\" \"16 16 16\"\n"
-					   "\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n"
+					   "\"snd_acquire\" \"" +
+					   sound +
+					   "\"\n}\n"
 					   "entityDef rack_energy_hard\n{\n\"inherit\" \"rack_energy\"\n\"inv_ammo_blaster\" \"35\"\n}\n"
 					   "entityDef rack_medpac\n{\n\"spawnclass\" \"idItem\"\n\"model\" \"" +
 					   medpacModel.Path( ) +
 					   "\"\n"
 					   "\"inv_health\" \"20\"\n\"inv_name\" \"#str_981151\"\n\"triggerbounds\" \"16 16 16\"\n"
-					   "\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n"
+					   "\"snd_acquire\" \"" +
+					   sound +
+					   "\"\n}\n"
 					   "entityDef rack_e11\n{\n\"inherit\" \"item_e11\"\n\"spawnclass\" \"idItem\"\n}\n";
 	if ( success && PublishGeneratedFile( definition, text.c_str( ), text.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 rack item bundle\n" );
@@ -14348,7 +14340,7 @@ static void ExportJK2RackItems( const char *base ) {
 
 static void ExportJK2Cargo( const char *base ) {
 	const idStr		  definition = "def/cargo.def";
-	const idStr		  outputs[]	 = { "sound/jk2/cargo_explode.wav", "sound/jk2/battery_pickup.wav" };
+	idStr			  outputs[ 2 ];
 	const char *const sources[] = { "sound/weapons/explosions/cargoexplode.wav", "sound/interface/pickup_battery.mp3" };
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 cargo bundle already exists" );
@@ -14362,14 +14354,13 @@ static void ExportJK2Cargo( const char *base ) {
 	for ( int i = 0; success && i < 2; ++i ) {
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, sources[ i ], source ) &&
-				  ExportResolvedSound( assets, source, outputs[ i ], 1024u * 1024u, &outputBudget, &workBudget );
-		if ( success ) {
-			owned.Append( outputs[ i ] );
-		}
+				  BindRetailSound( assets, source, outputs[ i ], owned, 1024u * 1024u, &outputBudget, &workBudget );
 	}
 	const idStr text = "entityDef cargo\n{\n\"inherit\" \"breakable\"\n\"breakable\" \"1\"\n\"health\" \"25\"\n"
 					   "\"damage_filter\" \"heavy\"\n\"breakable_splash\" \"damage_cargo\"\n"
-					   "\"snd_break\" \"sound/jk2/cargo_explode\"\n"
+					   "\"snd_break\" \"" +
+					   outputs[ 0 ] +
+					   "\"\n"
 					   "\"fx_break\" \"effects/explosions/surface/medium.fx\"\n}\n"
 					   "entityDef damage_cargo\n{\n\"damage\" \"1\"\n\"radius\" \"96\"\n"
 					   "\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n"
@@ -14378,7 +14369,8 @@ static void ExportJK2Cargo( const char *base ) {
 					   batteryModel.Path( ) +
 					   "\"\n"
 					   "\"inv_name\" \"#str_981152\"\n\"triggerbounds\" \"16 16 16\"\n\"battery_pickup\" \"1000\"\n"
-					   "\"snd_acquire\" \"sound/jk2/battery_pickup\"\n}\n";
+					   "\"snd_acquire\" \"" +
+					   outputs[ 1 ] + "\"\n}\n";
 	if ( success && PublishGeneratedFile( definition, text.c_str( ), text.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 cargo effects and battery pickup\n" );
 		return;
@@ -14730,10 +14722,9 @@ static void ExportJK2SecurityCameras( const char *base ) {
 			continue;
 		}
 		const idStr name = idStr( "security_camera_" ) + slots[ i ];
-		const idStr wave = idStr( "sound/jk2/" ) + name + ".wav";
-		success			 = ExportResolvedSound( assets, reference, wave, 1024u * 1024u, &outputBudget, &workBudget );
+		idStr		wave;
+		success = BindRetailSound( assets, reference, wave, owned, 1024u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( wave );
 			soundDecl +=
 				va( "%s\n{\n%s%s\n}\n", name.c_str( ), i == 2 ? "looping\nnoRandomStart\n" : "", wave.c_str( ) );
 			def += va( "\"snd_security_%s\" \"%s\"\n", slots[ i ], name.c_str( ) );
@@ -14824,15 +14815,14 @@ static void ExportJK2Gonk( const char *base ) {
 	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
 	bool			  success		 = true;
 	for ( int i = 0; success && i < int( sizeof( sourceSounds ) / sizeof( sourceSounds[ 0 ] ) ); ++i ) {
-		const idStr		 sample = idStr( "sound/jk2/gonk_" ) + va( "%d.wav", i );
+		idStr			 sample;
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, sourceSounds[ i ], source ) &&
-				  ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &outputBudget, &workBudget );
 		if ( !success ) {
 			common->Warning( "jkxQ3Convert: missing or invalid Gonk cue '%s'", sourceSounds[ i ] );
 			break;
 		}
-		owned.Append( sample );
 		if ( i == 0 ) {
 			sounds += "gonk_chatter\n{\n";
 		} else if ( i == 2 ) {
@@ -14916,15 +14906,14 @@ static void ExportJK2InterrogatorMedia( const char *base ) {
 	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
 	bool		  success	   = true;
 	for ( const interrogatorCue_t &cue : cues ) {
-		const idStr		 sample = idStr( "sound/jk2/interrogator_" ) + cue.name + ".wav";
+		idStr			 sample;
 		assetReference_t source;
 		if ( !ResolveIcarusSound( assets, cue.source, source ) ||
-			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			 !BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &outputBudget, &workBudget ) ) {
 			common->Warning( "jkxQ3Convert: missing or invalid interrogator cue '%s'", cue.source );
 			success = false;
 			break;
 		}
-		owned.Append( sample );
 		sounds += va( "interrogator_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name,
 					  cue.loop ? "looping\n" : "", sample.c_str( ) );
 		media += va( "\"snd_interrogator_%s\" \"interrogator_%s\"\n", cue.name, cue.name );
@@ -14996,15 +14985,14 @@ static void ExportJK2ProbeMedia( const char *base ) {
 	bool					success		 = true;
 	for ( const probeCue_t &cue : cues ) {
 		const idStr		 sourceName = idStr( "sound/chars/probe/misc/" ) + cue.source;
-		const idStr		 sample		= idStr( "sound/jk2/probe_" ) + cue.name + ".wav";
+		idStr			 sample;
 		assetReference_t source;
 		if ( !ResolveIcarusSound( assets, sourceName, source ) ||
-			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			 !BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &outputBudget, &workBudget ) ) {
 			common->Warning( "jkxQ3Convert: missing or invalid probe cue '%s'", sourceName.c_str( ) );
 			success = false;
 			break;
 		}
-		owned.Append( sample );
 		sounds += va( "probe_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name, cue.loop ? "looping\n" : "",
 					  sample.c_str( ) );
 		media += va( "\"snd_probe_%s\" \"probe_%s\"\n", cue.name, cue.name );
@@ -15413,15 +15401,14 @@ static void ExportJK2SentrySounds( const char *base ) {
 	for ( int i = 0; success && i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
 		const idStr		 source = idStr( "sound/chars/sentry/misc/" ) + sources[ i ];
 		const idStr		 name	= idStr( "sentry_" ) + names[ i ];
-		const idStr		 sample = idStr( "sound/jk2/" ) + name + ".wav";
+		idStr			 sample;
 		assetReference_t reference;
 		success = ResolveIcarusSound( assets, source, reference ) &&
-				  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, reference, sample, owned, 1024u * 1024u, &outputBudget, &workBudget );
 		if ( !success ) {
 			common->Warning( "jkxQ3Convert: cannot export sentry sound '%s'", source.c_str( ) );
 			break;
 		}
-		owned.Append( sample );
 		if ( i < 6 ) {
 			declaration += name + "\n{\n";
 			if ( i < 2 ) {
@@ -15446,7 +15433,7 @@ static void ExportJK2SentrySounds( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 sentry sound export failed; incomplete owned outputs removed" );
 }
 
-static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned, bool refreshOwned ) {
+static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned ) {
 	const char		  definition[] = "entityDef mouse_droid\n{\n"
 									 "\"spawnclass\" \"jkxMouseDroid\"\n"
 									 "\"inherit\" \"mouse_actor\"\n"
@@ -15458,14 +15445,13 @@ static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned, bool ref
 	const char *const cues[]	   = { "mousego1", "mousego2", "mousego3", "death1",
 									   "pain25",   "pain50",   "pain75",   "pain100" };
 	for ( int i = 0; i < int( sizeof( cues ) / sizeof( cues[ 0 ] ) ); ++i ) {
-		const idStr		 sample = va( "sound/jk2/mouse_%s.wav", cues[ i ] );
+		idStr			 sample;
 		const idStr		 path	= va( "sound/chars/mouse/misc/%s.mp3", cues[ i ] );
 		assetReference_t reference;
 		if ( !ResolveIcarusSound( assets, path, reference ) ||
-			 !ExportResolvedSound( assets, reference, sample, 1024u * 1024u, NULL, NULL, refreshOwned ) ) {
+			 !BindRetailSound( assets, reference, sample, owned, 1024u * 1024u, NULL, NULL ) ) {
 			return false;
 		}
-		owned.Append( sample );
 		if ( i == 3 ) {
 			sounds += "}\n";
 		}
@@ -15490,17 +15476,14 @@ static void ExportJK2BaseMouse( const char *base, bool actorOnly ) {
 		return;
 	}
 	idList<idStr>	 owned;
-	const idStr		 motor		   = "sound/jk2/mouse_motor.wav";
-	const idStr		 soundDecl	   = "sound/mouse_motor.sndshd";
-	const char		 declaration[] = "mouse_motor\n{\nlooping\n"
-									 "sound/jk2/mouse_motor.wav\n}\n";
+	const idStr		 soundDecl = "sound/mouse_motor.sndshd";
 	assetSet_t		 assets;
 	assetReference_t reference;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
 	if ( actorOnly ) {
-		if ( ExportMouseActor( assets, owned, true ) ) {
+		if ( ExportMouseActor( assets, owned ) ) {
 			common->Printf( "jkxQ3Convert: exported JK2 mouse actor data\n" );
 		} else {
 			common->Warning( "jkxQ3Convert: mouse actor export failed" );
@@ -15508,19 +15491,20 @@ static void ExportJK2BaseMouse( const char *base, bool actorOnly ) {
 		return;
 	}
 	if ( !ResolveIcarusSound( assets, "sound/chars/mouse/misc/mouse_lp.wav", reference ) ||
-		 fileSystem->ReadFile( motor, NULL ) >= 0 || fileSystem->ReadFile( soundDecl, NULL ) >= 0 ) {
+		 fileSystem->ReadFile( soundDecl, NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: mouse motor source missing or outputs already exist" );
 		return;
 	}
-	bool success = ExportResolvedSound( assets, reference, motor );
+	idStr motor;
+	bool  success = BindRetailSound( assets, reference, motor, owned, 16u * 1024u * 1024u, NULL, NULL );
 	if ( success ) {
-		owned.Append( motor );
-		success = PublishGeneratedFile( soundDecl, declaration, sizeof( declaration ) - 1 );
+		const idStr declaration = "mouse_motor\n{\nlooping\n" + motor + "\n}\n";
+		success					= PublishGeneratedFile( soundDecl, declaration.c_str( ), declaration.Length( ) );
 	}
 	if ( success ) {
 		owned.Append( soundDecl );
 		success = ExportStaticMd3( base, "models/players/mouse/lower.md3", "base_mouse", &owned ) &&
-				  ExportMouseActor( assets, owned, false );
+				  ExportMouseActor( assets, owned );
 	}
 	if ( success ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 Base mouse bundle\n" );
@@ -15668,9 +15652,24 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 
 #include "Q3LightRefresh.inl"
 
+static bool HasArsenalAsset( const char *path ) {
+#ifdef JKX_SETUP
+	if ( idStr::CheckExtension( path, ".wav" ) ) {
+		bool found = false;
+		if ( !InstalledSound( path, found ) ) {
+			return false;
+		}
+		if ( found ) {
+			return true;
+		}
+	}
+#endif
+	return fileSystem->ReadFile( path, NULL ) > 0;
+}
+
 static bool HasPlayerBryarBundle( ) {
 	for ( const char *path : playerBryarRequired ) {
-		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+		if ( !HasArsenalAsset( path ) ) {
 			common->Warning( "jkxQ3Convert: player Bryar requires '%s'", path );
 			return false;
 		}
@@ -15681,6 +15680,12 @@ static bool HasPlayerBryarBundle( ) {
 static bool HasPlayerBryarSceneBundle( ) {
 	if ( !HasPlayerBryarBundle( ) ) {
 		return false;
+	}
+	for ( const char *path : playerBryarSamples ) {
+		if ( !HasArsenalAsset( path ) ) {
+			common->Warning( "jkxQ3Convert: run jk2-player-bryar before scene export; missing '%s'", path );
+			return false;
+		}
 	}
 	for ( const char *path : playerBryarOutputs ) {
 		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
@@ -15713,16 +15718,21 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	uint64_t		  outputBudget	 = 2u * 1024u * 1024u;
 	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
 	int				  written		 = 0;
-	for ( const char *source : sourceSounds ) {
+	idStrList		  owned;
+	idStr			  sound;
+	const char *const shaders[] = { "bryar_player_alt_fire", "bryar_player_charge" };
+	bool			  bound		= true;
+	for ( int i = 0; i < 2; ++i ) {
 		assetReference_t reference;
-		if ( !ResolveIcarusSound( assets, source, reference ) ||
-			 !ExportResolvedSound( assets, reference, playerBryarOutputs[ written ], 256u * 1024u, &outputBudget,
-								   &workBudget ) ) {
+		idStr			 sample;
+		if ( !ResolveIcarusSound( assets, sourceSounds[ i ], reference ) ||
+			 !BindRetailSound( assets, reference, sample, owned, 256u * 1024u, &outputBudget, &workBudget ) ) {
+			bound = false;
 			break;
 		}
-		++written;
+		sound += va( "%s\n{\n%s\n}\n", shaders[ i ], sample.c_str( ) );
 	}
-	if ( written == 2 ) {
+	if ( bound ) {
 		for ( const char *source : sourceImages ) {
 			assetReference_t reference;
 			idList<byte>	 bytes;
@@ -15733,8 +15743,6 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			++written;
 		}
 	}
-	static const char sound[]	  = "bryar_player_alt_fire\n{\nsound/jk2/bryar_player_alt_fire.wav\n}\n"
-									"bryar_player_charge\n{\nsound/jk2/bryar_player_charge.wav\n}\n";
 	static const char materials[] =
 		"jkx/bryar/front\n{\ntranslucent\nnoShadows\ntwoSided\n"
 		"{\nblend add\nmap textures/jk2/bryar_front.jpg\nclamp\nvertexColor\n}\n}\n"
@@ -15797,8 +15805,8 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	const char *const effectImages[] = { "front", "side", "blob" };
 	const char *const effectSizes[]	 = { "6,6", "10,10", "8,8" };
 	const char *const effectTimes[]	 = { "0.08,0.08", "0.13,0.13", "0.16,0.16" };
-	const char *const texts[]		 = { sound, materials };
-	if ( written == 7 ) {
+	const char *const texts[]		 = { sound.c_str( ), materials };
+	if ( written == 5 ) {
 		for ( const char *text : texts ) {
 			if ( !PublishGeneratedFile( playerBryarOutputs[ written ], text, strlen( text ) ) ) {
 				break;
@@ -15806,7 +15814,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 9 ) {
+	if ( written == 7 ) {
 		// Use the original sprite images. Native BSE sprites approximate Raven's EFX envelopes.
 		for ( int i = 0; i < 3; ++i ) {
 			idStr effect = va( "effect effects/jk2/bryar_%s\n{\nsize 128\n"
@@ -15821,7 +15829,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 12 &&
+	if ( written == 10 &&
 		 PublishGeneratedFile( playerBryarOutputs[ written ], definition, sizeof( definition ) - 1 ) ) {
 		common->Printf( "jkxQ3Convert: exported native player Bryar definitions, retail sounds and bolt profiles\n" );
 		return;
@@ -15832,6 +15840,9 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			common->Warning( "jkxQ3Convert: cannot remove failed Bryar output '%s'", playerBryarOutputs[ written ] );
 		}
 	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
 	common->Warning( "jkxQ3Convert: player Bryar asset bundle export failed" );
 }
 
@@ -15840,8 +15851,6 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 										   "sound/weapons/explosions/explosion_huge3.mp3" };
 	static const char *const images[]  = { "gfx/exp/rocket_3.jpg", "gfx/misc/exp01_2.jpg", "gfx/misc/steam2.jpg" };
 	static const char *const outputs[] = {
-		"sound/jk2/post_hall_rocket.wav",
-		"sound/jk2/post_hall_huge3.wav",
 		"textures/jk2/post_hall_rocket.jpg",
 		"textures/jk2/post_hall_glow.jpg",
 		"textures/jk2/post_hall_dust.jpg",
@@ -15864,16 +15873,16 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 	}
 	uint64_t outputBudget = 2u * 1024u * 1024u;
 	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
-	int		 written	  = 0;
-	for ( const char *source : sounds ) {
+	idStrList owned;
+	idStr	  samples[ 2 ];
+	bool	  success = true;
+	for ( int i = 0; i < 2 && success; ++i ) {
 		assetReference_t reference;
-		if ( !ResolveIcarusSound( assets, source, reference ) ||
-			 !ExportResolvedSound( assets, reference, outputs[ written ], 256u * 1024u, &outputBudget, &workBudget ) ) {
-			break;
-		}
-		++written;
+		success = ResolveIcarusSound( assets, sounds[ i ], reference ) &&
+				  BindRetailSound( assets, reference, samples[ i ], owned, 256u * 1024u, &outputBudget, &workBudget );
 	}
-	if ( written == 2 ) {
+	int written = 0;
+	if ( success ) {
 		for ( const char *source : images ) {
 			assetReference_t reference;
 			idList<byte>	 bytes;
@@ -15884,11 +15893,14 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 			++written;
 		}
 	}
-	static const char soundDecls[] =
-		"post_hall_rocket\n{\nminDistance 345.6\nmaxDistance 595.6\nsound/jk2/post_hall_rocket.wav\n}\n"
-		"post_hall_ion_rocket\n{\nminDistance 691.2\nmaxDistance "
-		"1191.2\nsound/jk2/post_hall_rocket.wav\n}\n"
-		"post_hall_huge3\n{\nminDistance 345.6\nmaxDistance 595.6\nsound/jk2/post_hall_huge3.wav\n}\n";
+	const idStr		  soundDecls = "post_hall_rocket\n{\nminDistance 345.6\nmaxDistance 595.6\n" + samples[ 0 ] +
+								   "\n}\n"
+								   "post_hall_ion_rocket\n{\nminDistance 691.2\nmaxDistance "
+								   "1191.2\n" +
+								   samples[ 0 ] +
+								   "\n}\n"
+								   "post_hall_huge3\n{\nminDistance 345.6\nmaxDistance 595.6\n" +
+								   samples[ 1 ] + "\n}\n";
 	static const char materialDecls[] =
 		"jkx/hall_explosion/rocket\n{\ntranslucent\nnoShadows\ntwoSided\n"
 		"{\nblend add\nmap textures/jk2/post_hall_rocket.jpg\nclamp\nvertexColor\n}\n}\n"
@@ -15896,8 +15908,8 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 		"{\nblend add\nmap textures/jk2/post_hall_glow.jpg\nclamp\nvertexColor\n}\n}\n"
 		"jkx/hall_explosion/dust\n{\ntranslucent\nnoShadows\ntwoSided\n"
 		"{\nblend add\nmap textures/jk2/post_hall_dust.jpg\nclamp\nvertexColor\n}\n}\n";
-	const char *const decls[] = { soundDecls, materialDecls };
-	if ( written == 5 ) {
+	const char *const decls[] = { soundDecls.c_str( ), materialDecls };
+	if ( written == 3 ) {
 		for ( const char *decl : decls ) {
 			if ( !PublishGeneratedFile( outputs[ written ], decl, int( strlen( decl ) ) ) ) {
 				break;
@@ -15905,7 +15917,7 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 7 ) {
+	if ( written == 5 ) {
 		// Raven's per-particle distribution, animated rocket material, decals and light are not reproduced by these sprites.
 		static const struct {
 			const char *name;
@@ -15959,6 +15971,9 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 	if ( written == int( sizeof( outputs ) / sizeof( outputs[ 0 ] ) ) ) {
 		common->Printf( "jkxQ3Convert: exported Post hall explosion cues and native sprite approximations\n" );
 		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	while ( written > 0 ) {
 		--written;
@@ -17903,9 +17918,9 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 static void ExportJK2PlayerE11( const char *base ) {
 	static const char *const inputs[]  = { "sound/weapons/blaster/fire.mp3", "sound/weapons/blaster/alt_fire.mp3",
 										   "sound/weapons/blaster/select.mp3", "sound/weapons/w_pkup.wav" };
-	static const char *const outputs[] = { "sound/jk2/e11_player_fire.wav",	  "sound/jk2/e11_player_alt_fire.wav",
-										   "sound/jk2/e11_player_select.wav", "sound/jk2/e11_player_pickup.wav",
-										   "sound/e11_player.sndshd",		  "def/e11_player.def",
+	static const char *const shaders[] = { "e11_player_fire", "e11_player_alt_fire", "e11_player_select",
+										   "e11_player_pickup" };
+	static const char *const outputs[] = { "sound/e11_player.sndshd", "def/e11_player.def",
 										   "models/jk2/e11_pickup.lwo" };
 	if ( fileSystem->ReadFile( "def/e11_view.def", NULL ) <= 0 ||
 		 fileSystem->ReadFile( "models/jk2/e11_world.md5mesh", NULL ) <= 0 ||
@@ -17928,19 +17943,19 @@ static void ExportJK2PlayerE11( const char *base ) {
 	}
 	uint64_t outputBudget = 1024u * 1024u;
 	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
-	int		 written	  = 0;
-	for ( const char *input : inputs ) {
+	idStrList owned;
+	idStr	  sound;
+	bool	  success = true;
+	for ( int i = 0; i < 4; ++i ) {
 		assetReference_t reference;
-		if ( !ResolveIcarusSound( assets, input, reference ) ||
-			 !ExportResolvedSound( assets, reference, outputs[ written ], 256u * 1024u, &outputBudget, &workBudget ) ) {
+		idStr			 sample;
+		if ( !ResolveIcarusSound( assets, inputs[ i ], reference ) ||
+			 !BindRetailSound( assets, reference, sample, owned, 256u * 1024u, &outputBudget, &workBudget ) ) {
+			success = false;
 			break;
 		}
-		++written;
+		sound += va( "%s\n{\n%s\n}\n", shaders[ i ], sample.c_str( ) );
 	}
-	static const char sound[] = "e11_player_fire\n{\nsound/jk2/e11_player_fire.wav\n}\n"
-								"e11_player_alt_fire\n{\nsound/jk2/e11_player_alt_fire.wav\n}\n"
-								"e11_player_select\n{\nsound/jk2/e11_player_select.wav\n}\n"
-								"e11_player_pickup\n{\nsound/jk2/e11_player_pickup.wav\n}\n";
 	static const char definition[] =
 		"entityDef player_bryar_e11\n{\n\"inherit\" \"player_bryar\"\n"
 		"\"def_weapon1\" \"weapon_e11\"\n}\n"
@@ -17974,22 +17989,21 @@ static void ExportJK2PlayerE11( const char *base ) {
 		"\"velocity\" \"2300 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" \"\"\n}\n"
 		"entityDef damage_e11_player\n{\n\"impact_push\" \"300\"\n\"inherit\" \"damage_blaster\"\n"
 		"\"damage\" \"20\"\n\"scaleEntityDamage\" \"1\"\n}\n";
-	if ( written == 4 && PublishGeneratedFile( outputs[ written ], sound, sizeof( sound ) - 1 ) ) {
-		++written;
+	if ( success && PublishGeneratedFile( outputs[ 0 ], sound.c_str( ), sound.Length( ) ) ) {
+		owned.Append( outputs[ 0 ] );
+		if ( PublishGeneratedFile( outputs[ 1 ], definition, sizeof( definition ) - 1 ) ) {
+			owned.Append( outputs[ 1 ] );
+			ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "e11_pickup", NULL, NULL, "-",
+							0.0f, false, &owned, NULL, NULL, NULL, 1, true );
+			if ( fileSystem->ReadFile( outputs[ 2 ], NULL ) > 0 ) {
+				common->Printf( "jkxQ3Convert: exported native player E-11 definition and four retail cues\n" );
+				return;
+			}
+		}
 	}
-	if ( written == 5 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
-		++written;
-		ExportSkeletal( base, "models/weapons2/blaster_r/blaster_w.glm", "*default", "e11_pickup", NULL, NULL, "-",
-						0.0f, false, NULL, NULL, NULL, NULL, 1, true );
-	}
-	if ( written == 6 && fileSystem->ReadFile( outputs[ written ], NULL ) > 0 ) {
-		common->Printf( "jkxQ3Convert: exported native player E-11 definition and four retail cues\n" );
-		return;
-	}
-	while ( written > 0 ) {
-		--written;
-		if ( !fileSystem->RemoveFileChecked( outputs[ written ] ) ) {
-			common->Warning( "jkxQ3Convert: cannot remove failed E-11 player output '%s'", outputs[ written ] );
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		if ( !fileSystem->RemoveFileChecked( owned[ i ] ) ) {
+			common->Warning( "jkxQ3Convert: cannot remove failed E-11 player output '%s'", owned[ i ].c_str( ) );
 		}
 	}
 	common->Warning( "jkxQ3Convert: player E-11 export failed" );
@@ -18027,12 +18041,11 @@ static void ExportJK2PlayerBaton( const char *base ) {
 	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; success && i < 2; ++i ) {
 		const idStr		 cue	= idStr( "baton_" ) + cues[ i ];
-		const idStr		 output = "sound/jk2/" + cue + ".wav";
+		idStr			 output;
 		assetReference_t reference;
-		success = fileSystem->ReadFile( output, NULL ) < 0 && ResolveIcarusSound( assets, sources[ i ], reference ) &&
-				  ExportResolvedSound( assets, reference, output, 256u * 1024u, &outputBudget, &workBudget );
+		success = ResolveIcarusSound( assets, sources[ i ], reference ) &&
+				  BindRetailSound( assets, reference, output, owned, 256u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( output );
 			sounds += va( "%s\n{\n%s\n}\n", cue.c_str( ), output.c_str( ) );
 		}
 	}
@@ -18128,11 +18141,10 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 	for ( int i = 0; success && i < 6; ++i ) {
 		assetReference_t source;
 		const idStr		 retail = idStr( "sound/weapons/bowcaster/" ) + cueSources[ i ];
-		const idStr		 sample = va( "sound/jk2/bowcaster_%s.wav", cueNames[ i ] );
+		idStr			 sample;
 		success = ResolveIcarusSound( assets, retail.c_str( ), source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
 			sounds += va( "bowcaster_%s\n{\n%s\n}\n", cueNames[ i ], sample.c_str( ) );
 		}
 	}
@@ -18362,12 +18374,11 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; success && i < 5; ++i ) {
 		const idStr		 sourceName = "sound/weapons/repeater/" + idStr( cueSources[ i ] );
-		const idStr		 sample		= va( "sound/jk2/repeater_%s.wav", cueNames[ i ] );
+		idStr			 sample;
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, sourceName, source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
 			sounds += va( "repeater_%s\n{\n%s\n}\n", cueNames[ i ], sample.c_str( ) );
 		}
 	}
@@ -18540,12 +18551,11 @@ static void ExportJK2PlayerRocket( const char *base ) {
 			break;
 		}
 		const idStr		 name	= "sound/weapons/rocket/" + idStr( cue.source );
-		const idStr		 sample = va( "sound/jk2/rocket_%s.wav", cue.name );
+		idStr			 sample;
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, name, source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
 			sounds += va( "rocket_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
 		}
 	}
@@ -18693,12 +18703,11 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 		if ( !success ) {
 			break;
 		}
-		const idStr		 sample = va( "sound/jk2/demp2_%s.wav", cue.name );
+		idStr			 sample;
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, cue.source, source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
 			sounds += va( "demp2_%s\n{\n%s\n}\n", cue.name, sample.c_str( ) );
 		}
 	}
@@ -18913,22 +18922,24 @@ static void ExportJK2PlayerThermal( const char *base ) {
 	idStr			   sounds;
 	uint64_t		   outputBudget = 8u * 1024u * 1024u;
 	uint64_t		   workBudget	= bspSettings_t( ).maximumReferences;
+	idStr			   bounce;
 	for ( const thermalCue_t &cue : cues ) {
 		if ( !success ) {
 			break;
 		}
 		const idStr		 sourceName = idStr( "sound/weapons/thermal/" ) + cue.source;
-		const idStr		 sample		= va( "sound/jk2/thermal_%s.wav", cue.name );
+		idStr			 sample;
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, sourceName, source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
+			if ( !idStr::Cmpn( cue.name, "bounce", 6 ) ) {
+				bounce += sample + "\n";
+			}
 			sounds += va( "thermal_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
 		}
 	}
-	sounds += "thermal_bounce\n{\nsound/jk2/thermal_bounce1.wav\n"
-			  "sound/jk2/thermal_bounce2.wav\n}\n";
+	sounds += "thermal_bounce\n{\n" + bounce + "}\n";
 	const char		  effect[]	  = "effect effects/jk2/thermal_explosion\n{\nsize 256\n"
 									"spawner \"fire\"\n{\ncount 3,3\nsprite\n{\nduration 0.7,0.7\nblend add\n"
 									"material \"jkx/thermal/fire\"\nstart { size { point 22,22 } fade { point 1 } }\n"
@@ -19100,12 +19111,11 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 			break;
 		}
 		const idStr		 sourceName = idStr( "sound/weapons/disruptor/" ) + cue.source;
-		const idStr		 sample		= va( "sound/jk2/disruptor_%s.wav", cue.name );
+		idStr			 sample;
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, sourceName, source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
 			sounds += va( "disruptor_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
 		}
 	}
@@ -19292,11 +19302,10 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 		const deployCue_t &cue		  = cues[ i ];
 		const char		  *directory  = pack || i == 3 || i == 4 ? "detpack" : "laser_trap";
 		const idStr		   sourceName = va( "sound/weapons/%s/%s", directory, cue.source );
-		const idStr		   sample	  = va( "sound/jk2/%s_%s.wav", name, cue.alias );
+		idStr			   sample;
 		success = ResolveIcarusSound( assets, sourceName, source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
 			sounds += va( "%s_%s\n{\n%s%s\n}\n", name, cue.alias, cue.loop ? "looping\n" : "", sample.c_str( ) );
 		}
 	}
@@ -19321,13 +19330,13 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 
 static void ExportJK2ArsenalPickups( const char *base ) {
 	const staticItem_t rocketsModel	  = { "models/items/rockets.md3" };
-	const char *const dependencies[] = {
+	const char *const  dependencies[] = {
 		"def/player_repeater.def",	"def/player_flechette.def", "def/player_rocket.def",
 		"def/player_demp2.def",		"def/player_thermal.def",	"def/player_bowcaster.def",
 		"def/player_disruptor.def", "def/player_tripmine.def",	"def/player_detpack.def",
-		"def/player_baton.def",		"def/e11_player.def",		"sound/jk2/e11_player_pickup.wav" };
+		"def/player_baton.def",		"def/e11_player.def",		"sound/jk2/weapons/w_pkup.wav" };
 	for ( const char *dependency : dependencies ) {
-		if ( fileSystem->ReadFile( dependency, NULL ) <= 0 ) {
+		if ( !HasArsenalAsset( dependency ) ) {
 			common->Warning( "jkxQ3Convert: arsenal pickup dependency is missing: %s", dependency );
 			return;
 		}
@@ -19479,24 +19488,25 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 	const char *const sources[] = { "fire.mp3",		 "alt_fire.mp3",   "ricochet1.wav",
 									"ricochet2.wav", "shot_death.mp3", "select.mp3" };
 	const char *const cues[]	= { "fire", "alt_fire", "ricochet1", "ricochet2", "explode", "select" };
+	idStr			  ricochets;
 	idStr			  sounds;
 	uint64_t		  outputBudget = 4u * 1024u * 1024u;
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; success && i < 6; ++i ) {
 		const idStr		 name	= "sound/weapons/flechette/" + idStr( sources[ i ] );
-		const idStr		 sample = va( "sound/jk2/flechette_%s.wav", cues[ i ] );
+		idStr			 sample;
 		assetReference_t source;
 		success = ResolveIcarusSound( assets, name, source ) &&
-				  ExportResolvedSound( assets, source, sample, 512u * 1024u, &outputBudget, &workBudget );
+				  BindRetailSound( assets, source, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
-			owned.Append( sample );
-			if ( i < 2 || i > 3 ) {
+			if ( i == 2 || i == 3 ) {
+				ricochets += sample + "\n";
+			} else {
 				sounds += va( "flechette_%s\n{\n%s\n}\n", cues[ i ], sample.c_str( ) );
 			}
 		}
 	}
-	sounds += "flechette_ricochet\n{\nsound/jk2/flechette_ricochet1.wav\n"
-			  "sound/jk2/flechette_ricochet2.wav\n}\n";
+	sounds += "flechette_ricochet\n{\n" + ricochets + "}\n";
 	const char		  materials[]	= "jkx/flechette/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
 									  "{\nblend add\nmap textures/jk2/flechette_glow.jpg\nclamp\ncolored\n}\n}\n";
 	const char		  effect[]		= "effect effects/jk2/flechette_blast\n{\nsize 128\n"

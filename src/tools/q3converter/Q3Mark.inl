@@ -228,14 +228,13 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 		const idStr		 key	= idStr( role ) + "_" + ( motor ? "move_lp" : cues[ i ] );
 		const idStr		 member = idStr( "sound/chars/" ) + role + "/misc/" + ( i >= 4 ? cues[ i ] : key.c_str( ) ) +
 								  ( motor || i >= 4 ? ".wav" : ".mp3" );
-		const idStr		 sample = "sound/jk2/" + key + ".wav";
+		idStr			 sample;
 		assetReference_t source;
 		if ( !ResolveIcarusSound( assets, member, source ) ||
-			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+			 !BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &output, &work ) ) {
 			common->Warning( "jkxQ3Convert: missing Mark cue %s", member.c_str( ) );
 			return false;
 		}
-		owned.Append( sample );
 		sounds += key + "\n{\nminDistance 2\nmaxDistance 30.48\n" + ( motor ? "looping\n" : "" ) + sample + "\n}\n";
 		out += va( "\"snd_%s\" \"%s\"\n", motor ? "motor" : i == 2 ? "explode" : cues[ i ], key.c_str( ) );
 	}
@@ -243,7 +242,14 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 	return true;
 }
 
-static bool ExportMarkAmmo( const char *base, idStr &out, idList<idStr> &owned ) {
+static bool ExportMarkAmmo( const char *base, assetSet_t &assets, idStr &out, idList<idStr> &owned, uint64_t &output,
+							uint64_t &work ) {
+	assetReference_t source;
+	idStr			 pickup;
+	if ( !ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", source ) ||
+		 !BindRetailSound( assets, source, pickup, owned, 1024u * 1024u, &output, &work ) ) {
+		return false;
+	}
 	const char *classes[] = { "ammo_blaster", "ammo_powercell", "ammo_metallic_bolts" };
 	for ( const char *name : classes ) {
 		const campaignSupply_t *supply = CampaignSupply( name );
@@ -257,7 +263,7 @@ static bool ExportMarkAmmo( const char *base, idStr &out, idList<idStr> &owned )
 				   "\"model\" \"%s\"\n\"source_classname\" \"%s\"\n\"inv_name\" \"%s\"\n"
 				   "\"%s\" \"%d\"\n\"snd_acquire\" \"%s\"\n}\n",
 				   classname.c_str( ), model.c_str( ), name, supply->label, supply->grant, supply->quantity,
-				   outputNamespace.academy ? "sound/jk3/campaign_mark_pickup" : "sound/jk2/rack_pickup" );
+				   pickup.c_str( ) );
 	}
 	return true;
 }
@@ -277,8 +283,11 @@ static void ExportJK2MarkMedia( const char *base ) {
 	idStr		  out;
 	idStr		  sounds;
 	idList<idStr> owned;
+	uint64_t	  output = 1024u * 1024u;
+	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
 	const bool	  ok = MarkPartEffects( assets, owned ) && BuildMarkActor( base, assets, false, out, sounds, owned ) &&
-					   BuildMarkActor( base, assets, true, out, sounds, owned ) && ExportMarkAmmo( base, out, owned );
+					   BuildMarkActor( base, assets, true, out, sounds, owned ) &&
+					   ExportMarkAmmo( base, assets, out, owned, output, work );
 	assets.Close( );
 	if ( ok && PublishGeneratedFile( shaders, sounds.c_str( ), sounds.Length( ) ) ) {
 		owned.Append( shaders );

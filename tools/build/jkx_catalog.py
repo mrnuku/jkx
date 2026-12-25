@@ -269,6 +269,7 @@ def academy_cast(recipe, stem):
         )
         recipe.campaign("character", family)
         recipe.require(f"def/jk3_character_{family}.def")
+    recipe.campaign("equipment")
     recipe.campaign("jaden")
     recipe.campaign("rosh_penin")
     # Duelist gait jobs supply aliases used by the base Reborn declaration.

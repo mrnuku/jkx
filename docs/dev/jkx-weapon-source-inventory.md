@@ -1,5 +1,18 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Q6 arsenal and equipment audio
+
+The player and Imperial Bryar banks now bind their PK3 members.
+The scene prerequisite checks accept either the verified installed
+media member or the standalone wave. Outcast arsenal pickup and
+weapon exports share the weapon pickup sound without claiming
+ownership of a sample written by a different producer.
+
+`Cmd_UseBacta_f` retains the four choices and the Academy gender
+branch from `a928187bd`. The two title paths point to the original
+force/heal members with the decoded WAV extension. Academy equipment
+now emits both voice sets natively. See [audio ownership](jkx-presentation-source-inventory.md#q6-arsenal-and-equipment-audio).
+
 ## Q6 direct gameplay sounds
 
 The [gameplay sound review](jkx-presentation-source-inventory.md#q6-gameplay-sound-bindings)
