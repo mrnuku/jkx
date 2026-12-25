@@ -124,6 +124,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 						"[<title/map> <mode> [developer]]\n" );
 		common->Printf( "jkxQ3Convert --title jk2|jk3 [--mod <archive.pk3> ...] inventory <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title jk2|jk3 pack|loose <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk2|jk3 pack-scene <title/map> <retail base directory> (worker)\n" );
 		common->Printf( "jkxQ3Convert --title jk2|jk3 remove\n" );
 		common->Printf( "Use @title/map as the scene BSP to read a playable map from the retail base.\n" );
 		common->Printf( "jkxQ3Convert [--title jk2|jk3] [--namespace jk2|jk3|jkx] model|collision|scene <OS BSP path> "
