@@ -309,6 +309,16 @@ source roots, Academy and shared output namespaces, a failed lookup and
 subsequent default Outcast output. A concurrent launch failed filesystem
 root verification. The isolated run passed.
 
+#### Q2 archive validation
+
+The archive reader counts exact repeats and spelling collisions separately
+within one PK3. Low-level inspection retains last-entry lookup. Fourteen
+native archive fixtures cover case and slash aliases, repeated identical
+members, malformed directory paths, resource limits and cancellation.
+Across different archives, retain ordered replacements including spelling
+changes. The installed patches contain nine such paths in Outcast and seven
+in Academy.
+
 #### PK3 inventory and playable map whitelist
 
 Enumerate the winning member at each normalized path across the selected

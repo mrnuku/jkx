@@ -20,6 +20,7 @@ void archiveView_t::Close( ) {
 	valid = false;
 	entries.Clear( );
 	duplicates = 0;
+	collisions = 0;
 	if ( handle != NULL ) {
 		unzClose( static_cast<unzFile>( handle ) );
 		handle = NULL;
@@ -152,14 +153,17 @@ bool archiveView_t::Open( const char *osPath, int fileBytes, const bspSettings_t
 			Close( );
 			return Fail( ARCHIVE_UNSUPPORTED, i );
 		}
-		const char last = name[ info.size_filename - 1 ];
-		if ( last != '/' && last != '\\' && mode != 0040000 ) {
-			archiveEntry_t entry;
-			memset( &entry, 0, sizeof( entry ) );
-			if ( !Normalize( name, entry.name ) ) {
-				Close( );
-				return Fail( ARCHIVE_BAD_PATH, i );
-			}
+		const char last				 = name[ info.size_filename - 1 ];
+		const bool trailingSeparator = last == '/' || last == '\\';
+		if ( trailingSeparator ) {
+			name[ info.size_filename - 1 ] = '\0';
+		}
+		archiveEntry_t entry = { };
+		if ( !Normalize( name, entry.name ) ) {
+			Close( );
+			return Fail( ARCHIVE_BAD_PATH, i );
+		}
+		if ( !trailingSeparator && mode != 0040000 ) {
 			entry.directoryPosition = uint32_t( position );
 			entry.size				= uint32_t( info.uncompressed_size );
 			entry.compressedSize	= uint32_t( info.compressed_size );
@@ -187,6 +191,50 @@ bool archiveView_t::Open( const char *osPath, int fileBytes, const bspSettings_t
 			++duplicates;
 		}
 	}
+	// Reuse the emptied sort heap for original spellings of duplicate
+	// groups only. Looking at adjacent ordinals alone would count A,a,A
+	// as two collisions. Keep the logical index in its last-wins order.
+	for ( int first = 0; duplicates && first < kept; ) {
+		int end = first + 1;
+		while ( end < kept && !strcmp( entries[ first ].name, entries[ end ].name ) ) {
+			++end;
+		}
+		if ( end == first + 1 ) {
+			first = end;
+			continue;
+		}
+		for ( int j = first; j < end; ++j ) {
+			diagnostic.ordinal = entries[ j ].ordinal;
+			if ( !Poll( ) ) {
+				Close( );
+				return false;
+			}
+			archiveEntry_t spelling = entries[ j ];
+			unz_file_info  info;
+			if ( unzSetCurrentFileInfoPosition( static_cast<unzFile>( handle ), spelling.directoryPosition ) !=
+					 UNZ_OK ||
+				 unzGetCurrentFileInfo( static_cast<unzFile>( handle ), &info, spelling.name, sizeof( spelling.name ),
+										NULL, 0, NULL, 0 ) != UNZ_OK ||
+				 info.size_filename >= sizeof( spelling.name ) ) {
+				Close( );
+				return Fail( ARCHIVE_BAD_DIRECTORY, diagnostic.ordinal );
+			}
+			spelling.name[ info.size_filename ] = '\0';
+			heap.HeapAdd( spelling );
+		}
+		while ( heap.Num( ) ) {
+			if ( !Poll( ) ) {
+				Close( );
+				return false;
+			}
+			const archiveEntry_t spelling = heap[ 0 ];
+			heap.HeapPop( );
+			if ( heap.Num( ) && strcmp( spelling.name, heap[ 0 ].name ) != 0 ) {
+				++collisions;
+			}
+		}
+		first = end;
+	}
 	valid = true;
 	return true;
 }
@@ -201,6 +249,10 @@ int archiveView_t::Count( ) const {
 
 int archiveView_t::DuplicateCount( ) const {
 	return valid ? duplicates : 0;
+}
+
+int archiveView_t::CollisionCount( ) const {
+	return valid ? collisions : 0;
 }
 
 const archiveEntry_t *archiveView_t::Entry( int index ) const {

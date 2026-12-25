@@ -55,7 +55,8 @@ static void PrintQuoted( const char *text ) {
 
 static int AuditShaders( archiveView_t &archive ) {
 	uint64_t peak = archive.Diagnostic( ).peakMemoryBytes;
-	printf( "{\"entries\":%d,\"duplicates\":%d,\"shaders\":[", archive.Count( ), archive.DuplicateCount( ) );
+	printf( "{\"entries\":%d,\"duplicates\":%d,\"collisions\":%d,\"shaders\":[", archive.Count( ),
+			archive.DuplicateCount( ), archive.CollisionCount( ) );
 	idList<unsigned char> bytes;
 	int					  count = 0;
 	bool				  ok	= true;
@@ -221,12 +222,14 @@ int main( int argc, char **argv ) {
 		}
 	}
 	const archiveDiagnostic_t &result = archive.Diagnostic( );
-	printf( "{\"ok\":%s,\"entries\":%d,\"duplicates\":%d,\"selectedOrdinal\":%d,\"bytes\":%d,\"sha256\":\"%s\","
+	printf( "{\"ok\":%s,\"entries\":%d,\"duplicates\":%d,\"collisions\":%d,\"selectedOrdinal\":%d,\"bytes\":%d,"
+			"\"sha256\":\"%s\","
 			"\"error\":%d,\"ordinal\":%d,\"references\":%llu,\"bytesRead\":%llu,\"bytesWritten\":%llu,"
 			"\"peakMemoryBytes\":%llu}\n",
-			ok ? "true" : "false", archive.Count( ), archive.DuplicateCount( ), ordinal, bytes.Num( ), digestHex,
-			int( result.error ), result.ordinal, static_cast<unsigned long long>( result.references ),
-			static_cast<unsigned long long>( result.bytesRead ), static_cast<unsigned long long>( result.bytesWritten ),
+			ok ? "true" : "false", archive.Count( ), archive.DuplicateCount( ), archive.CollisionCount( ), ordinal,
+			bytes.Num( ), digestHex, int( result.error ), result.ordinal,
+			static_cast<unsigned long long>( result.references ), static_cast<unsigned long long>( result.bytesRead ),
+			static_cast<unsigned long long>( result.bytesWritten ),
 			static_cast<unsigned long long>( result.peakMemoryBytes ) );
 	return ok ? 0 : 1;
 }

@@ -52,7 +52,10 @@ public:
 	void Close( );
 	bool IsValid( ) const;
 	int Count( ) const;
+	// All repeated logical paths, including alternate spellings.
 	int DuplicateCount( ) const;
+	// Distinct extra spellings after case and separator normalization.
+	int CollisionCount( ) const;
 	const archiveEntry_t *Entry( int index ) const;
 	// Case-insensitive normalized lookup. Last central-directory duplicate wins.
 	int Find( const char *logicalPath ) const;
@@ -66,6 +69,7 @@ private:
 	void				  *handle	  = NULL;
 	bool				   valid	  = false;
 	int					   duplicates = 0;
+	int					   collisions = 0;
 	idList<archiveEntry_t> entries;
 	bspSettings_t		   settings;
 	archiveDiagnostic_t	   diagnostic;
