@@ -4,7 +4,8 @@
 // attention affects G_ChooseLookEnemy's rating, not boarding permission.
 bool jkxMount::JumpToEnemyVeh( idActor &driver, int side ) {
 	if ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || !driver.IsType( idPlayer::Type ) ||
-		 !side || idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+		 spawnArgs.FindKey( "transferTarget" ) || !side ||
+		 idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
 		return false;
 	}
 	idActor *pilot = jkx::PlayerLookEnemy( static_cast<idPlayer &>( driver ) );
@@ -21,7 +22,7 @@ bool jkxMount::JumpToEnemyVeh( idActor &driver, int side ) {
 		return false;
 	}
 	jkxMount *target = static_cast<jkxMount *>( vehicle );
-	if ( target->vfl.scripted ) {
+	if ( target->vfl.scripted || target->spawnArgs.GetBool( "autonomous" ) ) {
 		return false;
 	}
 	idVec3 delta = pilot->GetPhysics( )->GetOrigin( ) - driver.GetPhysics( )->GetOrigin( );
@@ -65,8 +66,8 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 		 !pilot->IsType( jkxNPC::Type ) || !rider->IsType( idPlayer::Type ) ) {
 		return;
 	}
-	jkxNPC *oldPilot = static_cast<jkxNPC *>( pilot );
-	rvVehicle *vehicle = oldPilot->GetVehicleController( ).GetVehicle( );
+	jkxNPC	  *oldPilot = static_cast<jkxNPC *>( pilot );
+	rvVehicle *vehicle	= oldPilot->GetVehicleController( ).GetVehicle( );
 	if ( !vehicle || !vehicle->IsType( jkxMount::Type ) || gameLocal.GetSpawnId( vehicle ) != destination ||
 		 vehicle->GetPosition( 0 )->GetDriver( ) != pilot || vehicle->health <= 0 || vehicle->IsLocked( ) ||
 		 vehicle->IsFrozen( ) || vehicle->IsFlipped( ) || vehicle->spawnArgs.GetBool( "inactive" ) ||
@@ -74,7 +75,9 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 		return;
 	}
 	jkxMount *target = static_cast<jkxMount *>( vehicle );
-	if ( vfl.scripted || target->vfl.scripted || IsFrozen( ) ) {
+	if ( vfl.scripted || target->vfl.scripted || IsFrozen( ) || IsFlipped( ) || spawnArgs.GetBool( "inactive" ) ||
+		 spawnArgs.GetBool( "autonomous" ) || target->spawnArgs.GetBool( "autonomous" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
 		return;
 	}
 	const idVec3 velocity = physicsObj.GetLinearVelocity( );
@@ -103,6 +106,7 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 	// The displaced pilot is a temporary animated attachment, never a second driver.
 	idAnimator *anim = oldPilot->GetAnimator( );
 	const int	clip = anim->GetAnim( "BOTH_VS_MOUNTTHROWEE" );
+	oldPilot->spawnArgs.SetInt( "throwPilotDriver", gameLocal.GetSpawnId( rider ) );
 	oldPilot->spawnArgs.SetInt( "throwPilotUntil", gameLocal.time + anim->AnimLength( clip ) );
 	oldPilot->spawnArgs.SetInt( "throwPilotContents", oldPilot->GetPhysics( )->GetContents( ) );
 	oldPilot->GetPhysics( )->SetContents( 0 );

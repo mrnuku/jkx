@@ -8,6 +8,9 @@
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
+#include "../gamesys/Animation.h"
+#include "../weapon/ForceSpeed.h"
+#include "../weapon/ForcePresentation.h"
 #include "FighterPose.h"
 #include "FighterDeath.h"
 #include "Hull.inl"
@@ -27,10 +30,12 @@
 #include "../jk3sp/vehicle/Walker.h"
 #include "../jk3sp/vehicle/Front.h"
 #include "../sp/Roll.h"
+#include "../sp/entity/BreakableModel.h"
 #include "../entity/SeveredLimb.h"
 
 static const idEventDef EV_MountTransfer( "<mountTransfer>", "eed" );
 static const idEventDef EV_MountDeathUpdate( "<mountDeathUpdate>", "EEdvd" );
+static const idEventDef EV_VehicleSpawnScript( "<vehicleSpawnScript>" );
 
 CLASS_DECLARATION( rvVehicleAnimated, jkxMount )
 EVENT( AI_StartNavGoal, jkxMount::Event_StartNavGoal )
@@ -38,7 +43,14 @@ EVENT( AI_NavGoalStatus, jkxMount::Event_NavGoalStatus )
 EVENT( EV_MountTransfer, jkxMount::Event_Transfer )
 EVENT( EV_Activate, jkxMount::Event_Mount )
 EVENT( EV_MountDeathUpdate, jkxMount::Event_DeathUpdate )
+EVENT( EV_VehicleSpawnScript, jkxMount::Event_VehicleSpawnScript )
 END_CLASS
+
+void jkxMount::Event_VehicleSpawnScript( ) {
+	if ( health > 0 ) {
+		jkx::BreakableBehavior( *this, "vehicle_spawn_function" );
+	}
+}
 
 bool jkxMount::ConfiguredWalker( ) const {
 	return !spawnArgs.GetBool( "legacy_walker" ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_WALKER" );
@@ -67,6 +79,10 @@ void jkxMount::Spawn( ) {
 		gameLocal.Warning( "Invalid mount %s", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;
+	}
+	if ( !legacy && ( spawnArgs.GetInt( "q3_spawnflags" ) & 1 ) ) {
+		spawnArgs.SetInt( "vehiclePilotCheck", gameLocal.time );
+		fl.neverDormant = true;
 	}
 	if ( Fighter( ) ) {
 		fl.noknockback	 = true;
@@ -119,6 +135,9 @@ void jkxMount::Spawn( ) {
 	}
 	healthMax	  = health;
 	fl.takedamage = health > 0;
+	if ( !legacy && !arena && *spawnArgs.GetString( "vehicle_spawn_function" ) ) {
+		PostEventMS( &EV_VehicleSpawnScript, gameLocal.GetMSec( ) );
+	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 		spawnArgs.SetVector( "animalGoal", physicsObj.GetOrigin( ) );
 		spawnArgs.SetInt( "investigateDebounceTime", gameLocal.time + 2000 + gameLocal.random.RandomInt( 4001 ) );
@@ -185,7 +204,11 @@ void jkxMount::SetWalkerHatch( bool open ) {
 }
 
 bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const {
-	if ( ( pos == 0 && ConfiguredWalker( ) ) || Fighter( ) ) {
+	const bool	walker = ConfiguredWalker( );
+	const char *kind   = spawnArgs.GetString( "veh_type" );
+	const bool	exposed =
+		GetGameTitle( ) == jkx::GAME_JK3 && ( !idStr::Icmp( kind, "VH_SPEEDER" ) || !idStr::Icmp( kind, "VH_ANIMAL" ) );
+	if ( ( pos == 0 && ( walker || exposed ) ) || Fighter( ) ) {
 		const rvVehiclePosition *seat  = GetPosition( pos );
 		const idActor			*pilot = seat ? seat->GetDriver( ) : NULL;
 		if ( !pilot ) {
@@ -197,11 +220,24 @@ bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const
 		const idPhysics *body	= pilot->GetPhysics( );
 		const idVec3	&start	= body->GetOrigin( );
 		const float		 radius = physicsObj.GetBounds( )[ 1 ].ToVec2( ).Length( );
-		const float		 rider =
-			gameLocal.isMultiplayer ? idVec2( 15, 15 ).Length( ) : body->GetBounds( )[ 1 ].ToVec2( ).Length( );
+		// Codemp restores the normal player hull for the test. Exposed
+		// riders may still have the larger seated hull or disabled contents.
+		idClipModel		   standing;
+		const idClipModel *hull = body->GetClipModel( );
+		if ( gameLocal.isMultiplayer ) {
+			standing.LoadModel( idTraceModel( idBounds( idVec3( -15, -15, 0 ), idVec3( 15, 15, 64 ) ) ), NULL );
+			hull = &standing;
+		}
+		const float rider = hull->GetBounds( )[ 1 ].ToVec2( ).Length( );
 		axis = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
-		// Rear is first for Use. Raven's bottom case supplies no vector.
-		const idVec3 directions[] = { -axis[ 0 ], axis[ 2 ], axis[ 1 ], -axis[ 1 ], axis[ 0 ] };
+		// VEH_Init starts left. Walker Use and EjectAll explicitly select
+		// rear and top respectively. A directional roll chooses its own side.
+		const jkx::ejectSide_t first =
+			health <= 0 ? jkx::ejectSide_t::Top
+			: walker
+				? jkx::ejectSide_t::Rear
+				: static_cast<jkx::ejectSide_t>( idMath::ClampInt( 0, 4, pilot->spawnArgs.GetInt( "ejectSide" ) ) );
+		const idVec3 directions[] = { axis[ 1 ], -axis[ 1 ], axis[ 0 ], -axis[ 0 ], axis[ 2 ] };
 		// Hidden passengers share the pilot origin. Ignore only the other
 		// seated bodies during the sweep, never the hull at the destination.
 		idStaticList<idClipModel *, maxPassengers> occupants;
@@ -216,13 +252,13 @@ bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const
 			}
 		}
 		bool clear = false;
-		for ( const idVec3 &direction : directions ) {
-			const idVec3 end = start + direction * ( ( radius + rider ) * ( Fighter( ) ? 1.0f : 1.2f ) );
+		for ( int i = 0; i < 5; ++i ) {
+			const idVec3 &direction = directions[ int( jkx::EjectSideJK3( first, i ) ) ];
+			const idVec3  end		= start + direction * ( ( radius + rider ) * ( walker ? 1.2f : 1.0f ) );
 			trace_t		 trace;
-			gameLocal.Translation( this, trace, start, end, body->GetClipModel( ), mat3_identity, MASK_PLAYERSOLID,
-								   this, pilot );
+			gameLocal.Translation( this, trace, start, end, hull, mat3_identity, MASK_PLAYERSOLID, this, pilot );
 			if ( trace.fraction == 1.0f &&
-				 !gameLocal.Contents( pilot, end, body->GetClipModel( ), mat3_identity, MASK_PLAYERSOLID, pilot ) ) {
+				 !gameLocal.Contents( pilot, end, hull, mat3_identity, MASK_PLAYERSOLID, pilot ) ) {
 				origin = end;
 				clear  = true;
 				break;
@@ -263,7 +299,9 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		}
 		return -1;
 	}
-	if ( spawnArgs.GetBool( "autonomous" ) ||
+	if ( jkx::BoardingBusyJK3( gameLocal.time, spawnArgs.GetInt( "boardingUntil" ),
+							   spawnArgs.GetBool( "vehBucking" ) ) ||
+		 spawnArgs.GetBool( "autonomous" ) ||
 		 !jkx::CanBoardDriverSeat( position, driver && !driver->IsInVehicle( ), driver ? driver->health : 0, health,
 								   IsLocked( ) || spawnArgs.GetBool( "inactive" ) ) ||
 		 IsFrozen( ) || vfl.scripted ) {
@@ -283,7 +321,8 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	idVec3 approach = driver->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
 	approach.z		= 0;
 	approach.Normalize( );
-	const float rightDot = -( approach * viewAxis[ 1 ] );
+	// ValidateBoard uses yaw only, even on a banking speeder.
+	const float rightDot = -( approach * idAngles( 0, viewAngles.yaw, 0 ).ToMat3( )[ 1 ] );
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
 	if ( added >= 0 && !gameLocal.isMultiplayer && driver == gameLocal.GetLocalPlayer( ) ) {
 		jkx::ExitViewPromptSP( true );
@@ -333,7 +372,9 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		const int	clip	   = rider->GetAnim( pose );
 		const int	animalClip = animal ? animator.GetAnim( pose ) : 0;
 		if ( clip && ( !animal || animalClip ) ) {
-			const int length = animal ? animator.AnimLength( animalClip ) : rider->AnimLength( clip );
+			const int length = animal	  ? jkx::NominalAnimLength( animator, animalClip )
+							   : transfer ? rider->AnimLength( clip )
+										  : jkx::NominalAnimLength( *rider, clip );
 			const int until	 = gameLocal.time + ( transfer ? length : jkx::BoardingDurationJK3( animal, length ) );
 			spawnArgs.SetInt( "boardingUntil", until );
 			if ( gameLocal.isMultiplayer ) {
@@ -379,6 +420,11 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	jkxWeaponSaber *saber = spawnArgs.GetBool( "riderSaber" ) ? RiderSaber( GetPosition( 0 )->GetDriver( ) ) : NULL;
 	idActor		   *previous = GetPosition( 0 )->GetDriver( );
 	const bool		legacy	 = spawnArgs.GetBool( "legacy_walker" );
+	// Campaign Eject refuses an ordinary release while mounting. Arena
+	// UpdateRider gates voluntary exits before entering Eject instead.
+	if ( !legacy && !gameLocal.isMultiplayer && !force && gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
+		return false;
+	}
 	// DriveATST uses idle for stationary turns and slopes. RUN1START
 	// already owns the legs even during its zero-speed windup.
 	if ( legacy && !jkx::WalkerEjectSP( force, animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ==
@@ -789,6 +835,13 @@ void jkxMount::Think( ) {
 		}
 		CheckPilotMP( );
 	}
+	if ( health > 0 && spawnArgs.FindKey( "vehiclePilotCheck" ) ) {
+		idEntityPtr<idEntity> owner( this );
+		CheckPilotTimeoutJK3( );
+		if ( !owner.GetEntity( ) ) {
+			return;
+		}
+	}
 	// Keep Q4's seat and physics tick without accumulating a second root delta.
 	const idVec3 start = physicsObj.GetOrigin( );
 	rvVehicle::Think( );
@@ -911,7 +964,9 @@ void jkxMount::AttachRiders( ) {
 		spawnArgs.Delete( "vehCrashing" );
 	}
 	const char *pose = animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
-	if ( gameLocal.time < turboTime && ( !animal || speed > 0 ) ) {
+	if ( gameLocal.isMultiplayer ) {
+		pose = jkx::RiderPoseJK3MP( animal, speed, spawnArgs.GetFloat( "veh_speedMax" ) );
+	} else if ( gameLocal.time < turboTime && ( !animal || speed > 0 ) ) {
 		pose = animal ? "BOTH_VT_TURBO" : "BOTH_VS_TURBO";
 	} else if ( !animal && spawnArgs.GetBool( "vehFlying" ) ) {
 		pose = "BOTH_VS_AIR";
@@ -1015,15 +1070,16 @@ void jkxMount::AttachRiders( ) {
 			pose = "BOTH_VS_IDLE_G";
 		}
 	}
-	if ( !animal && speed < -0.018f * spawnArgs.GetFloat( "veh_speedMax" ) ) {
-		pose = "BOTH_VS_REV";
-	} else if ( animal ) {
+	if ( !gameLocal.isMultiplayer && animal ) {
 		pose = jkx::AnimalRiderGaitJK3( speed, spawnArgs.GetFloat( "veh_speedMax" ),
 										!( seat->mInputCmd.buttons & BUTTON_RUN ), gameLocal.time < turboTime );
 	}
 	const int	clip  = rider->GetAnim( pose );
 	if ( clip && rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
-		const int blend = animal ? ( speed > 0 && gameLocal.time < turboTime ? 50 : 300 ) : 0;
+		const int blend = gameLocal.isMultiplayer								   ? ( speed < 0 ? 600 : 0 )
+						  : gameLocal.time < turboTime && ( !animal || speed > 0 ) ? 50
+						  : !animal && spawnArgs.GetBool( "vehFlying" )			   ? 800
+																				   : 300;
 		rider->ClearAllAnims( gameLocal.time, blend );
 		rider->CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, blend );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
@@ -1141,6 +1197,26 @@ void jkxMount::RunPrePhysics( ) {
 			if ( !driver->IsInVehicle( ) ) {
 				OnExit( );
 				driver->GetPhysics( )->SetLinearVelocity( launch );
+				if ( driver->IsType( idPlayer::Type ) ) {
+					idAnimator &rider = *driver->GetAnimator( );
+					const int	jump  = rider.GetAnim( "BOTH_JUMP1" );
+					if ( jump ) {
+						const int hold =
+							jkx::CampaignAnimHold( rider.AnimLength( jump ), jkx::GetTimeScaleMod( *driver ) );
+						driver->spawnArgs.Set( "jump_pose", "BOTH_JUMP1" );
+						driver->spawnArgs.SetBool( "jump_legs_only", false );
+						driver->spawnArgs.SetInt( "jump_pose_end", gameLocal.time + hold );
+					}
+					driver->spawnArgs.SetFloat( "jump_start_height", driver->GetPhysics( )->GetOrigin( ) *
+																		 -driver->GetPhysics( )->GetGravityNormal( ) );
+					driver->spawnArgs.SetBool( "jump_extend", true );
+					const int			  index = driver->GetSoundEmitter( );
+					const idSoundEmitter *voice =
+						index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+					if ( !voice || !voice->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+						jkx::PlayForceCue( *driver, "snd_jump" );
+					}
+				}
 				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 					gameLocal.Printf( "jumpOff %d %s velocity=%s\n", gameLocal.time, GetName( ), launch.ToString( 1 ) );
 				}
@@ -1519,6 +1595,21 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 		return;
 	}
 	spawnArgs.SetBool( "vehDestroyed", true );
+	if ( !gameLocal.isMultiplayer && *spawnArgs.GetString( "vehicle_death_function" ) ) {
+		idEntityPtr<idEntity> owner( this );
+		jkx::BreakableBehavior( *this, "vehicle_death_function" );
+		if ( !owner.GetEntity( ) ) {
+			return;
+		}
+	}
+	const char *target = spawnArgs.GetString( "vehicle_death_target" );
+	if ( *target && !gameLocal.isClient ) {
+		idEntityPtr<idEntity> owner( this );
+		ActivateNamedTargets( target, GetName( ), this );
+		if ( !owner.GetEntity( ) ) {
+			return;
+		}
+	}
 	if ( gameLocal.isServer && spawnArgs.FindKey( "vehicleDroid" ) ) {
 		ReleaseDroidJK3MP( spawnArgs.GetBool( "veh_killRiderOnDeath" ) );
 	}

@@ -1595,11 +1595,14 @@ static void TestEntities( ) {
 		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type xwing }\n"
 		"{ classname NPC_Vehicle origin \"2 4 48\" NPC_type swoop targetname old targetname relay "
 		"NPC_targetname discarded saberColor riders count 2 count -1 health 450 spawnflags 2048 angle 90 }\n"
-		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname scripted deathscript die }\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname scripted deathscript die parm16 text "
+		"}\n"
 		"{ classname NPC_Vehicle origin \"1 2 32\" targetname dormant spawnscript start }\n"
-		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname herd count 3 }\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname herd count 3 "
+		"noVisTime 200 endFrame 800 NPC_target gone target spent closetarget last }\n"
 		"{ classname NPC_Vehicle origin \"5 6 80\" NPC_type X-Wing dropTime 0.1255 }\n"
-		"{ classname NPC_Vehicle origin \"6 7 80\" NPC_type YT-1300 }\n";
+		"{ classname NPC_Vehicle origin \"6 7 80\" NPC_type YT-1300 }\n"
+		"{ classname NPC_Vehicle origin \"20 30 180\" NPC_type swoop spawnflags 4112 }\n";
 	idList<unsigned char> vehicleBytes = EntityFixture( vehicles, sizeof( vehicles ) );
 	bspView_t			  vehicleBsp;
 	entityView_t		  vehicleEntities;
@@ -1609,15 +1612,21 @@ static void TestEntities( ) {
 	course.entities		= &vehicleEntities;
 	course.academyScene = true;
 	testFile_t fixture;
-	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 7 &&
+	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 8 &&
 			   report.deferredVehicles == 4,
 		   "Academy mount dispatch" );
 	fixture.bytes.Append( 0 );
 	const char *textVehicles = reinterpret_cast<const char *>( fixture.bytes.Ptr( ) );
+	Check( strstr( textVehicles, "\"q3_spawnflags\" \"4112\"\n\"angle\" \"0\"\n\"spawn_on_start\" \"1\"" ),
+		   "Unnamed SAFE/DROPTOFLOOR vehicle must pass through spawn checks" );
 	Check( strstr( textVehicles, "\"classname\" \"jk3_vehicle_x-wing\"" ) &&
 			   strstr( textVehicles, "\"origin\" \"5 6 56\"" ) && !strstr( textVehicles, "jk3_vehicle_yt-1300" ) &&
 			   !strstr( textVehicles, "vehicle_drop_time" ),
 		   "Academy campaign fighter dispatch, feet or missing rig" );
+	Check( strstr( textVehicles, "\"source_targetname\" \"herd\"\n\"vehicle_no_vis_time\" \"800\"\n"
+								 "\"vehicle_death_target\" \"gone\"\n\"vehicle_spawn_target\" \"spent\"\n"
+								 "\"vehicle_close_target\" \"last\"\n\"count\" \"3\"" ),
+		   "Academy campaign vehicle lost visibility interval or final-use target routing" );
 	Check( strstr( textVehicles, "\"classname\" \"vehicle_spawner\"\n\"def_vehicle\" \"jk3_vehicle_swoop\"" ) &&
 			   strstr( textVehicles, "\"source_targetname\" \"delayed\"\n\"count\" \"1\"" ) &&
 			   strstr( textVehicles, "\"q3_spawnflags\" \"2048\"\n\"angle\" \"90\"\n\"source_targetname\" \"relay\"\n"
@@ -1625,8 +1634,27 @@ static void TestEntities( ) {
 									 "\"origin\" \"2 4 24\"" ) &&
 			   !strstr( textVehicles, "\"source_targetname\" \"riders\"" ) &&
 			   strstr( textVehicles, "\"def_vehicle\" \"jk3_vehicle_tauntaun\"" ) &&
-			   strstr( textVehicles, "\"source_targetname\" \"herd\"\n\"count\" \"3\"" ),
+			   !strstr( textVehicles, "\"source_targetname\" \"scripted\"" ) &&
+			   !strstr( textVehicles, "\"source_targetname\" \"dormant\"" ),
 		   "Academy vehicle activation lost trigger, actor alias, pose, armor or use count" );
+	idList<int> linkedVehicles;
+	linkedVehicles.Append( 7 );
+	linkedVehicles.Append( 8 );
+	course.vehicleCallbacks = &linkedVehicles;
+	testFile_t callbacks;
+	Check( WriteCollisionMap( vehicleBsp, 0, callbacks, course, report ) && report.vehicleCount == 10 &&
+			   report.deferredVehicles == 2,
+		   "Academy vehicle callback dispatch" );
+	callbacks.bytes.Append( 0 );
+	const char *linkedText = reinterpret_cast<const char *>( callbacks.bytes.Ptr( ) );
+	Check( strstr( linkedText,
+				   "\"source_targetname\" \"scripted\"\n"
+				   "\"vehicle_death_function\" \"jk3::icarus_vehicle_death_7\"\n\"source_parm16\" \"text\"" ) &&
+			   strstr( linkedText, "\"source_targetname\" \"dormant\"\n"
+								   "\"vehicle_spawn_function\" \"jk3::icarus_vehicle_spawn_8\"" ) &&
+			   !strstr( linkedText, "\"spawn_function\"" ),
+		   "Academy callbacks must belong to the spawned vehicle" );
+	course.vehicleCallbacks			   = NULL;
 	const entityString_t *firstName	   = vehicleEntities.Find( 1, "NPC_targetname" );
 	Check( firstName && vehicleEntities.Equal( *firstName, "swoops" ) &&
 			   strstr( textVehicles, "\"source_targetname\" \"playerswoop\"" ) &&
@@ -1657,7 +1685,7 @@ static void TestEntities( ) {
 		"1 "
 		"showhealth 1 healingclass \"imperial tech\" healingrate 250 healingsound sound/test.wav }\n"
 		"{ classname NPC_Vehicle origin \"4 4 48\" NPC_type swoop_mp2 targetname fast NPC_target fast "
-		"spawnflags 1 dmg 25000 speed 512 delay 5 count -1 }\n"
+		"spawnflags 1 dmg 25000 speed 512 delay 5 count -1 target used closetarget final }\n"
 		"{ classname misc_atst_drivable origin \"2 3 48\" }\n"
 		"{ classname NPC_Droid_ATST origin \"1 3 48\" }\n"
 		"{ classname NPC_Vehicle origin \"5 6 80\" NPC_type tie-bomber2 dropTime 0.1255 }\n";
@@ -1687,6 +1715,7 @@ static void TestEntities( ) {
 			   strstr( arenaSeats,
 					   "\"spawn_actor_alias\" \"pilotless\"\n\"spawn_on_start\" \"1\"\n\"vehicle_delay\" \"2000\"" ) &&
 			   !strstr( arenaSeats, "\"source_targetname\" \"pilotless\"" ) &&
+			   strstr( arenaSeats, "\"vehicle_spawn_target\" \"used\"\n\"vehicle_close_target\" \"final\"" ) &&
 			   strstr( arenaSeats,
 					   "\"source_targetname\" \"walker\"\n\"spawn_actor_alias\" \"rear\"\n"
 					   "\"alliedTeam\" \"1\"\n\"vehicle_delay\" \"10000\"\n\"vehicle_death_target\" \"walker\"" ) &&

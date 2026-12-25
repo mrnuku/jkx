@@ -157,7 +157,7 @@ void jkxMount::Event_NavGoalStatus( const char *goalName ) {
 	idThread::ReturnInt( current ? spawnArgs.GetInt( "walkerGoalStatus", "-1" ) : -1 );
 }
 
-void jkxMount::ATSTPatrol( ) {
+void jkxMount::ATSTPatrol( const idVec3 *aim ) {
 	usercmd_t cmd = { };
 	if ( spawnArgs.GetInt( "walkerGoalStatus", "-1" ) ) {
 		DriveATST( cmd, viewAngles );
@@ -189,12 +189,20 @@ void jkxMount::ATSTPatrol( ) {
 			if ( distance > 0 ) {
 				cmd.forwardmove = 127;
 			}
-			DriveATST( cmd, distance > 0 ? delta.ToAngles( ) : viewAngles );
+			if ( aim ) {
+				cmd.buttons |= BUTTON_RUN;
+				DriveATST( cmd, aim->ToAngles( ) );
+				idVec3 direction( delta.x, delta.y, 0 );
+				direction.Normalize( );
+				physicsObj.SetDelta( direction * speed * MS2SEC( gameLocal.GetMSec( ) ) );
+			} else {
+				DriveATST( cmd, distance > 0 ? delta.ToAngles( ) : viewAngles );
+			}
 			return;
 		}
 	}
 	spawnArgs.SetInt( "walkerGoalStatus", status );
-	DriveATST( cmd, viewAngles );
+	DriveATST( cmd, aim ? aim->ToAngles( ) : viewAngles );
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "walkerGoal %d %s %s status=%d origin=%s\n", gameLocal.time, GetName( ),
 						  spawnArgs.GetString( "walkerGoalName" ), status, origin.ToString( 1 ) );
@@ -390,21 +398,26 @@ void jkxMount::ATSTAttack( ) {
 		ATSTPatrol( );
 		return;
 	}
-	// Do not count time spent fighting against the no-progress timeout.
-	if ( !spawnArgs.GetInt( "walkerGoalStatus", "-1" ) ) {
-		spawnArgs.Delete( "walkerDistance" );
-	}
 	const idVec3 aim	 = target->GetEyePosition( );
-	idVec3		 heading = aim - eye;
-	if ( order == jkx::walkerOrder_t::Hunt ) {
+	const idVec3 heading = aim - eye;
+	if ( jkx::WalkerFollowsMarkerSP( order, spawnArgs.GetInt( "walkerGoalStatus", "-1" ) ) ) {
+		ATSTPatrol( &heading );
+	} else if ( order == jkx::walkerOrder_t::Hunt ) {
 		cmd.forwardmove = 127;
 		cmd.buttons |= BUTTON_RUN;
-		idVec3 waypoint;
-		if ( RouteToGoal( target->GetPhysics( )->GetOrigin( ), waypoint ) ) {
-			heading = waypoint - origin;
-		}
+		// NPC_CheckCombatMove keeps facing the target while navigating a detour.
+		DriveATST( cmd, heading.ToAngles( ) );
+		idVec3		 waypoint;
+		const idVec3 destination = target->GetPhysics( )->GetOrigin( );
+		idVec3		 direction	 = ( RouteToGoal( destination, waypoint ) ? waypoint : destination ) - origin;
+		direction.z				 = 0;
+		direction.Normalize( );
+		physicsObj.SetDelta( direction * speed * MS2SEC( gameLocal.GetMSec( ) ) );
+	} else {
+		// Holding fire position suspends any pending marker timeout.
+		spawnArgs.Delete( "walkerDistance" );
+		DriveATST( cmd, heading.ToAngles( ) );
 	}
-	DriveATST( cmd, heading.ToAngles( ) );
 	// Keep native movement running between Raven behavior decisions. Do
 	// not redraw the side bank or advance the firing timer on interim ticks.
 	if ( gameLocal.time < spawnArgs.GetInt( "nextScan" ) ) {

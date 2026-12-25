@@ -74,6 +74,7 @@
 #include "vehicle/ArenaEmplaced.h"
 #include "../jk3mp/ActionCamera.h"
 #include "../vehicle/Mount.h"
+#include "../vehicle/Boarding.h"
 #include "../jk3mp/vehicle/RiderWeapon.h"
 #include "../jk3mp/RiderPose.h"
 #include "vehicle/EmplacedPolicy.h"
@@ -4586,14 +4587,13 @@ bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const
 	idAnimBlend	  *current = rider.CurrentAnim( ANIMCHANNEL_ALL );
 	const char	  *prefix  = animal ? "BOTH_VT_" : "BOTH_VS_";
 	const char	  *suffix  = input.rightmove < 0 ? "ATL_G" : input.rightmove > 0 ? "ATR_G" : "ATF_G";
-	const char	  *name	   = fired				  ? va( "%s%s", prefix, suffix )
-							 : mount.Speed( ) < 0 ? ( animal ? "BOTH_VT_WALK_REV" : "BOTH_VS_REV" )
-												  : va( "%sIDLE_G", prefix );
+	const bool	   reverse = mount.Speed( ) < 0;
+	const char	  *name	   = fired ? va( "%s%s", prefix, suffix ) : reverse ? pose : va( "%sIDLE_G", prefix );
 	const int	   clip	   = rider.GetAnim( name );
 	if ( clip && fired ) {
-		rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 100 );
+		rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 200 );
 	} else if ( clip && current->AnimNum( ) != clip && current->GetEndTime( ) <= gameLocal.time ) {
-		rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 100 );
+		rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, reverse ? 600 : 0 );
 	}
 	return true;
 }
@@ -4644,8 +4644,15 @@ void jkxMultiplayerPlayer::MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd ) 
 		return;
 	}
 	const idVec3 velocity = mount.GetPhysics( )->GetLinearVelocity( );
-	const bool	 grounded = mount.GetPhysics( )->HasGroundContacts( );
-	if ( !ExitVehicle( false ) || IsInVehicle( ) ) {
+	const bool			   flying	= mount.spawnArgs.GetBool( "vehFlying" );
+	const bool			   roll		= !use && up < 0;
+	const jkx::ejectSide_t side		= jkx::EjectRollJK3MP( cmd.forwardmove, cmd.rightmove );
+	if ( roll ) {
+		spawnArgs.SetInt( "ejectSide", int( side ) );
+	}
+	const bool leftSeat = ExitVehicle( false ) && !IsInVehicle( );
+	spawnArgs.Delete( "ejectSide" );
+	if ( !leftSeat ) {
 		return;
 	}
 	if ( !use && up > 0 ) {
@@ -4653,8 +4660,30 @@ void jkxMultiplayerPlayer::MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd ) 
 		launch.z += jkx::normalJumpVelocity;
 		GetPhysics( )->SetLinearVelocity( launch );
 		predicted.jumpHeld = true;
-	} else if ( !use && up < 0 && grounded ) {
+		predicted.jumpStart			= GetPhysics( )->GetOrigin( ) * -GetPhysics( )->GetGravityNormal( );
+		const int			  index = GetSoundEmitter( );
+		const idSoundEmitter *voice = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+		if ( !voice || !voice->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, true, NULL );
+		}
+	} else if ( roll && !flying ) {
+		// UpdateRider rolls only after a successful exit. Its sideways
+		// preference differs from PM_TryRoll on diagonal commands.
 		GetPhysics( )->SetLinearVelocity( velocity * 0.25f );
+		const jkx::jumpMove_t move	   = side == jkx::ejectSide_t::Left	   ? jkx::jumpMove_t::RollLeft
+										 : side == jkx::ejectSide_t::Right ? jkx::jumpMove_t::RollRight
+										 : side == jkx::ejectSide_t::Front ? jkx::jumpMove_t::RollForward
+																		   : jkx::jumpMove_t::RollBack;
+		const int			  duration = JumpMoveLengthMP( animator, move );
+		if ( duration > 0 ) {
+			StartJumpMove( move );
+			predicted.jumpLegsOnly = false;
+			predicted.jumping	   = false;
+			predicted.levitating   = false;
+			spawnArgs.SetInt( "roll_direction", int( move ) - int( jkx::jumpMove_t::RollForward ) );
+			spawnArgs.SetInt( "roll_until", gameLocal.time + JumpLegDuration( duration ) );
+			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		}
 	}
 }
 

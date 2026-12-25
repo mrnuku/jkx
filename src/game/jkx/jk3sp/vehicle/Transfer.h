@@ -6,4 +6,10 @@ namespace jkx {
 constexpr int SavedJumpSideJK3( int now, int until, float dot, int side, float height ) {
 	return side && height > -50.0f && height < 50.0f && now < until ? ( dot > 0 ? 1 : dot < 0 ? -1 : 0 ) : 0;
 }
+
+// The displaced pilot need not have chosen the boarder as its own enemy.
+// A later driver must never inherit the throw or receive credit for the kill.
+constexpr bool TransferDriverJK3( int expected, int actual, bool occupied ) {
+	return occupied && expected == actual;
+}
 }

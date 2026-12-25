@@ -169,9 +169,18 @@ bool jkxEmplaced::RemoveDriver( int position, bool force ) {
 		return false;
 	}
 	idAngles last = seat->fl.inputValid ? seat->mInputAngles : spawnArgs.GetAngles( "emplaced_start_aim", "0 0 0" );
+	idPlayer  *local	   = gameLocal.GetLocalPlayer( );
+	const bool localDriver = seat->GetDriver( ) == local;
 	if ( !rvVehicleStatic::RemoveDriver( position, force ) ) {
 		return false;
 	}
+#ifndef _XENON
+	// A forced dismount can hand control straight to a cinematic,
+	// before the player's on-foot sensitivity update runs.
+	if ( localDriver ) {
+		pm_isZoomed.SetInteger( local->IsZoomed( ) ? pm_zoomedSlow.GetInteger( ) : 0 );
+	}
+#endif
 	if ( !EWeb( ) ) {
 		last.pitch = 0.0f;
 	}

@@ -5888,6 +5888,17 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X93SharedTest.inl"
 #include "X93SPTest.inl"
 #include "X93MPTest.inl"
+#include "X101SharedTest.inl"
+#include "X101SPTest.inl"
+#include "X101MPTest.inl"
+#include "src/game/jkx/jk3mp/vehicle/PilotTimeout.h"
+static_assert( jkx::PilotTimeoutJK3MP( false, false, false, 0, 0, 20000, 0 ) == jkx::pilotTimeout_t::REFRESH );
+static_assert( jkx::PilotTimeoutJK3MP( true, true, false, 0, 0, 20000, 0 ) == jkx::pilotTimeout_t::REFRESH );
+static_assert( jkx::PilotTimeoutJK3MP( false, true, false, 0, 0, 1, 0 ) == jkx::pilotTimeout_t::DESTROY );
+static_assert( jkx::PilotTimeoutJK3MP( false, true, true, 511, 0, 10001, 0 ) == jkx::pilotTimeout_t::REFRESH );
+static_assert( jkx::PilotTimeoutJK3MP( false, true, true, 512, 0, 10000, 0 ) == jkx::pilotTimeout_t::WAIT );
+static_assert( jkx::PilotTimeoutJK3MP( false, true, true, 512, 0, 10001, 0 ) == jkx::pilotTimeout_t::DESTROY );
+static_assert( jkx::PilotTimeoutJK3MP( false, true, true, 120, 120, 25001, 25000 ) == jkx::pilotTimeout_t::DESTROY );
 #include "X92SPTest.inl"
 #include "X92MPTest.inl"
 #include "X7SiegeDamageTest.inl"

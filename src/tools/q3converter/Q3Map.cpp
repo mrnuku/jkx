@@ -1590,6 +1590,19 @@ static bool WriteArenaVehicleKeys( mapWriter_t &out, const entityView_t &entitie
 	return true;
 }
 
+const char *VehicleProfile( const entityView_t &entities, int index, bool arena ) {
+	const entityString_t *profile	  = entities.LastField( index, "NPC_type", arena ? NULL : "saberType" );
+	const char *const	  supported[] = { "swoop",		 "swoop_cin",	 "swoop_mp",	  "swoop_mp2",	"atst_vehicle",
+										  "tauntaun",	 "wildtauntaun", "lambdashuttle", "tie-bomber", "tie-bomber2",
+										  "tie-fighter", "x-wing",		 "z-95" };
+	for ( const char *candidate : supported ) {
+		if ( !profile || entities.Equal( *profile, candidate ) ) {
+			return candidate;
+		}
+	}
+	return NULL;
+}
+
 // SP_NPC_Vehicle and SP_NPC_Droid_ATST can be dormant spawners. Do not materialize
 // a deferred or script-owned spawn as a live driver seat at map load.
 static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
@@ -1610,9 +1623,12 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 			continue;
 		}
 		const entityString_t *trigger = configurable ? entities.LastField( i, "targetname" ) : NULL;
-		const bool			  spawner = arena || trigger;
-		if ( ( npc && entities.Find( i, "targetname" ) ) || entities.Find( i, "spawnscript" ) ||
-			 ( spawner && entities.Find( i, "deathscript" ) ) ) {
+		bool				  spawner = arena || trigger;
+		const bool			  linked =
+			configurable && !arena && settings.vehicleCallbacks && settings.vehicleCallbacks->FindIndex( i ) >= 0;
+		const bool scripted =
+			entities.Find( i, "spawnscript" ) || ( ( spawner || configurable ) && entities.Find( i, "deathscript" ) );
+		if ( ( npc && entities.Find( i, "targetname" ) ) || ( scripted && !linked ) ) {
 			++report.deferredVehicles;
 			continue;
 		}
@@ -1622,16 +1638,7 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		} else if ( npc ) {
 			definition = settings.academyScene ? "academy_droid_atst" : "npc_droid_atst";
 		} else {
-			const entityString_t *profile	  = entities.LastField( i, "NPC_type", arena ? NULL : "saberType" );
-			const char *const	  supported[] = {
-				"swoop",		 "swoop_cin",  "swoop_mp",	  "swoop_mp2",	 "atst_vehicle", "tauntaun", "wildtauntaun",
-				"lambdashuttle", "tie-bomber", "tie-bomber2", "tie-fighter", "x-wing",		 "z-95" };
-			for ( const char *candidate : supported ) {
-				if ( !profile || entities.Equal( *profile, candidate ) ) {
-					definition = candidate;
-					break;
-				}
-			}
+			definition = VehicleProfile( entities, i, arena );
 			if ( !definition ) {
 				++report.deferredVehicles;
 				continue;
@@ -1651,6 +1658,17 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		}
 		// Native hulls use the foot plane. The SP hull bottom is DEFAULT_MINS_2.
 		origin[ 2 ] -= 24.0f;
+		// Even unnamed campaign vehicles need NPC_Spawn_Do for SAFE,
+		// DROPTOFLOOR and the final allocation's target chain.
+		int vehicleFlags = 0;
+		if ( configurable && !VehicleSpawnInteger( entities, i, "spawnflags", vehicleFlags ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		const bool immediate =
+			configurable && !spawner &&
+			( ( vehicleFlags & ( 16 | 4096 ) ) || entities.Find( i, "target" ) || entities.Find( i, "closetarget" ) );
+		spawner = spawner || immediate;
 		out.Text( "{\n\"classname\" \"" );
 		if ( spawner ) {
 			// NPC_VehicleSpawnUse calls G_VehicleSpawn directly in SP and
@@ -1681,9 +1699,46 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
+			if ( linked ) {
+				// NPC_Spawn_Do copies behavior sets to the allocated actor.
+				// These keys must not dispatch on the dormant spawner.
+				if ( entities.Find( i, "spawnscript" ) ) {
+					out.Text( "\"vehicle_spawn_function\" \"jk3::icarus_vehicle_spawn_" );
+					out.Integer( i );
+					out.Text( "\"\n" );
+				}
+				if ( entities.Find( i, "deathscript" ) ) {
+					out.Text( "\"vehicle_death_function\" \"jk3::icarus_vehicle_death_" );
+					out.Integer( i );
+					out.Text( "\"\n" );
+				}
+				for ( int slot = 1; slot <= 16; ++slot ) {
+					char key[ 24 ];
+					idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+					if ( !WriteTargetString( out, entities, i, key + 7, key, false ) ) {
+						report.error = MAP_BAD_INPUT;
+						return false;
+					}
+				}
+			}
+			if ( immediate ) {
+				out.Text( "\"spawn_on_start\" \"1\"\n" );
+			}
+			if ( configurable && !arena &&
+				 ( !WriteTargetValue( out, entities, entities.LastField( i, "noVisTime", "endFrame" ),
+									  "vehicle_no_vis_time", false ) ||
+				   !WriteTargetValue( out, entities, entities.LastField( i, "NPC_target" ), "vehicle_death_target",
+									  false ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
 			if ( spawner ) {
 				int uses;
 				if ( !VehicleSpawnInteger( entities, i, "count", uses ) ||
+					 !WriteTargetValue( out, entities, entities.LastField( i, "target" ), "vehicle_spawn_target",
+										false ) ||
+					 !WriteTargetValue( out, entities, entities.LastField( i, "closetarget" ), "vehicle_close_target",
+										false ) ||
 					 ( arena && ( !WriteArenaVehicleKeys( out, entities, i, trigger != NULL ) ||
 								  !WriteSiegeHealing( out, settings, i ) ) ) ) {
 					report.error = MAP_BAD_INPUT;
