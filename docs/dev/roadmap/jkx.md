@@ -8,7 +8,7 @@ Advanced `upstream/openq4` from `9453fe45b` to `846507f84` and merged into JKX f
 
 The isolated Kejim Post smoke reached gameplay at (1692, -1692, -3.8) with 49 view lights and shut down cleanly. The optional `jkxStatus` command was unavailable. Shadow mapping remained off, so this run leaves the Yavin shadow crash unqualified.
 
-The [common-first campaigns](#common-first-campaigns) set the active order. The initial coverage work and original Academy sequence preserve earlier checkpoints and evidence.
+Prioritize the [converter and PK4 campaign](#converter-and-pk4-campaign) for release preparation. Retain the [common-first campaigns](#common-first-campaigns) for gameplay. The initial coverage work and original Academy sequence preserve earlier checkpoints and evidence.
 
 ## Phase 1 — Establish coverage
 
@@ -255,6 +255,166 @@ Show fixture results separately. Also show verified weight over total applicable
 For example, if four equal outcomes are applicable, two are implemented and one has passed gameplay, implementation is 50%, gameplay verification is 50% of implemented work and verified coverage is 25% of total scope.
 
 ## Phase 2 — Implementation across all four variants
+
+### Converter and PK4 campaign
+
+The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
+one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
+one runtime and editable developer output. Keep L and X work paused during
+release preparation. The following stages describe planned functionality.
+
+| Stage | Deliverable | Acceptance check |
+|---|---|---|
+| Q0 | Inventory effective PK3 members and establish BSP export baselines. | Report source archive, normalized path, overrides, type, bytes, disposition and reason. Reconcile per-title totals and benchmark representative scenes. |
+| Q1 | Reduce the console entry point to validation and dispatch. Extract format owners with a per-run conversion context. | Preserve existing commands, diagnostics, namespaces, progress, cancellation and memory limits. Compare equivalent loose outputs before changing behavior. |
+| Q2 | Drive asset discovery from one ordered PK3 index per selected title. | Match patch precedence, including noncontiguous archives. Discover unreferenced assets. Detect case collisions, unsafe paths and duplicates. Exclude binaries and unrequested mods. |
+| Q3 | Plan typed jobs in three tiers and validate the playable map whitelist. | Trace each output to its source and handler. Prove two maps reuse one compatible asset. Reject missing references, dependency cycles and unsupported release map or mode requests. |
+| Q4 | Cache converted dependencies and record ownership. | Fingerprint effective source bytes, dependencies, shared manifest, converter version and settings. Verify no-op reruns, targeted rebuilds, repair and use without mounted retail sources on valid cache hits. |
+| Q5 | Write deterministic native PK4s or loose output from the same plan. | Reopen and verify every member, stable ordering, compression, size limits, checksums and duplicate paths. Failed writes leave the previous generation usable. |
+| Q6 | Generate base packs and export all playable maps for installed titles at setup. | Check scene equivalence against full conversion, including brush geometry, model placement and script references. Measure both install orders, each title alone and removal of either. Show item progress, elapsed time, bytes and actionable failures. |
+| Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
+| Q8 | Integrate the installer, hidden compilation worker, console precomputation and optional PBR cache. | Verify cancellation, restart, repair, hardware fallback and a playable base while enhancements run. Measure first and repeat loads independently. |
+| Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps from clean profiles without loose development content. Check offline reuse, save and settings preservation, NetRadiant loose mode, package manifests and release exclusions. |
+
+#### PK3 inventory and playable map whitelist
+
+Enumerate the winning member at each normalized path across the selected
+retail archives. Give reusable assets canonical paths independent of which
+map requests them first. Plan each distinct conversion once, including assets
+outside the current map selection. A BSP supplies geometry, placements and
+dependency references. Let the registry own conversion, sharing and scheduling.
+Keep genuinely map-specific derivatives scoped to their map.
+
+Maintain a version-controlled whitelist with a title-qualified map ID,
+source BSP or derived-map recipe, supported modes, conversion options,
+lighting profile and release status. For example, Pit2 derives from Pit
+and needs its authored overrides instead of a separate retail BSP.
+Only qualified `playable` entries for installed titles participate in release
+setup, menus, rotation and campaign progression. Check direct map requests
+against the same list. Explain unavailable transitions without silently
+substituting another map. Keep `experimental` and `development` entries
+behind explicit developer selection. Benchmark fixtures confer no release
+status. Adding a map must leave unrelated asset identities unchanged.
+
+#### Conversion tiers
+
+Use the same native registry for all entry points. Choose the tier per job
+from dependency requirements and measured cost. Include decoding, output
+bytes and total pack write time when evaluating seemingly cheap operations.
+
+1. **Setup splash.** Validate selected retail roots and index their archives.
+   Export every whitelisted playable BSP and derived map, including the
+   metadata needed to reproduce the full scene. Resolve geometry-affecting
+   shader and model decisions here. Validate against the campaign exporter
+   before adopting the split. The bare benchmark alone cannot prove equivalence.
+   Prepare inexpensive reusable assets such as compatible images and audio,
+   localization, HUD art, bot profiles, NPC, saber and vehicle definitions,
+   material declarations and supported script, ROFF and effect translations.
+   Measure total SSD setup time across the playable list against a provisional
+   two-minute target before promoting MD3s or common humanoid clips.
+2. **Map loading.** Reuse the exported map. Resolve remaining required
+   models, animations, derived materials and map-specific script dependencies.
+   Compile through a hidden instance of the same executable when needed. Use
+   matching shipped lighting or offer local baking or unbaked play. Reuse
+   validated results across maps. Keep bulk precomputation console-only.
+3. **Background enhancement.** Keep optional upscaling and PBR derivatives in
+   a writable cache. Apply cache hits at load, prioritize nearby materials,
+   crossfade new results and defer new transitions under pressure. Retain
+   automatic hardware selection, three GPU presets and console-only CPU jobs.
+   Missing enhancements must leave the base presentation usable.
+
+#### Package ownership
+
+Resolve overrides before conversion. Replace the setup worker's fixed
+`assets5` to `assets0` lookup and the developer converter's unrestricted
+directory scan with the same validated title inventory. Classify members
+as converted, copied, shared, excluded, unsupported or failed. Unknown
+members require diagnostics. Keep QVMs, native binaries, demos and unapproved
+configs out of generated packs. Interpret required settings through typed handlers.
+
+| Proposed output under `jkx/` | Ownership |
+|---|---|
+| `jkx.pk4` | Repository-authored runtime content |
+| `assets_jkx0.pk4` | Shared outputs with verified source and conversion dependency identity |
+| `assets_jk20.pk4` … `assets_jk23.pk4`, `assets_jk30.pk4` … `assets_jk33.pk4` | Per-title families for materials and textures, models and animations, audio, and gameplay and scripts. Reserve additional volumes if size requires them. |
+| `maps_jk2_kejim_post.pk4`, `maps_jk3_yavin1b.pk4` and peers | Map-specific converted and compiled outputs |
+| `jkx_grids.pk4`, `jkxUpscale.pk4` | Separate lighting and optional inference inputs, subject to packaging approval. Keep generated PBR cache independent. |
+
+Generate retail-derived packs on the player's machine. Never mirror the PK3
+boundaries blindly. Keep title-specific shaders independent of shared image
+data. Record member provenance and consuming titles, prevent duplicate
+declarations and test actual Q4 search order across loose and packed inputs.
+Extend the loose-only map manifest to validate owned pack paths and member
+lists before mounting and registering declarations. Retain rejection of
+arbitrary archives. Publish validated generations atomically and protect
+manual edits. Keep retail-derived content out of the public installer.
+
+Q0 inventory spot check on the local Steam installations, counting files
+by lowercased, slash-normalized path in ascending archive order.
+
+| Title | Retail archive numbers | File entries | Unique paths | Superseded entries |
+|---|---|---:|---:|---:|
+| Outcast | 0, 1, 2, 5 | 14,378 | 14,271 | 107 |
+| Academy | 0, 1, 2, 3 | 22,789 | 22,761 | 28 |
+
+Academy's `assets3.pk3` replaces four BSPs. Use those cases to check that
+the map loader and the asset converter select the same winning entries.
+These counts describe the inputs only. Q0 still needs the native disposition
+report and Q2 needs precedence and collision tests.
+
+#### BSP conversion benchmark
+
+Run [the benchmark](../../../tools/build/benchmark_jkx_bsp.py) with the staged
+`.install` client, an existing `.tmp/jkx/test-profiles/converter-export/`
+scratch root and pre-extracted retail BSPs in `.tmp/jkx/` or specify
+`--bsp-dir`. Supply either or both title roots. Kejim's campaign exporter
+checks previously converted assets, so stage its dependencies first. The
+benchmark copies those inputs from `.install/jkx/` before timing each run.
+
+```text
+python tools/build/benchmark_jkx_bsp.py --q4 "<Quake 4>" --outcast "<Jedi Outcast/GameData/base>" --academy "<Jedi Academy/GameData/base>" --runs 3
+python tools/build/benchmark_jkx_bsp.py --q4 "<Quake 4>" --bsp-only --runs 3
+```
+
+Use `--map kejim_post`, `--map yavin1` or `--map yavin1b` to narrow the
+run. Compare like-for-like executable, module, source and archive identities.
+Keep results and logs under `.tmp/jkx/bsp-benchmark/`. Time the native
+`scene` command separately from process startup and shutdown. It includes
+scene dependencies and light trimming. It excludes BSP extraction, subsequent
+surface refresh, `dmap`, light baking, PK4 writing and PBR enhancement.
+
+The `--bsp-only` command uses the native export path without a retail asset
+root. It produces different geometry and dependencies. Treat it as a separate
+baseline. Subtracting these timings cannot isolate material conversion cost.
+Each sample uses a fresh hidden Vulkan worker with isolated outputs. The OS
+file cache may be warm. Compare brush counts, module SHA-256 and map, entity
+and (for campaign scenes) script hashes across repeats within each mode.
+Review warnings in the JSON and full logs. Repeated hashes establish
+reproducibility of those files only. Review scene completeness separately.
+
+Local Q0 baseline, three samples per cell, median native command time.
+SHA-256 prefixes identify the staged client `ece27c726591`, game module
+`a93af8791ade` and corresponding retail `assets0.pk3` BSPs.
+
+| Scene | BSP SHA-256 | BSP only | Campaign scene | Campaign brushes | Converter warnings per campaign run |
+|---|---|---:|---:|---:|---:|
+| Kejim Post | `7758dd300182` | 0.733 s | 73.582 s | 6,098 | 34 |
+| Yavin1 | `d953735df25f` | 1.168 s | 44.307 s | 5,776 | 0 |
+| Yavin1b | `bc1a632f2615` | 1.834 s | 43.093 s | 11,640 | 1 |
+
+All six repeat groups matched the checked hashes and brush counts. The
+Kejim fixture used 95 previously staged files. Reject the preliminary run
+that omitted the first walkway. The corrected run verified its callbacks
+and receivers but retained patrol voice, actor, script, door and effect
+warnings. Both Kejim and Yavin1b reported an unavailable trigger sound
+(`sound/world/electro`). These are isolated export observations.
+
+The first campaign samples logged 200 scene shader exports on Kejim Post,
+96 on Yavin1 and 65 on Yavin1b. Their last scene shader receipts arrived
+34.85, 18.23 and 11.90 seconds into the respective jobs. Sound and MD3
+receipts continued almost to the end of each run. Instrument archive reads,
+material conversion, model export and reusable dependency hits separately
+in Q1 before deciding which jobs to move to setup.
 
 ### Ownership migration
 
