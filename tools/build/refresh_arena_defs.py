@@ -12,20 +12,26 @@ import time
 from convert_kejim_campaign import MAX_BSP, ROOT, native_run, retail_member
 
 
-def verify_upgrade(old: bytes, new: bytes, title: str) -> int:
-    """Only permit new metadata on an otherwise unchanged generated declaration."""
+def metadata_generations(new: bytes, title: str) -> tuple[int, bytes, bytes]:
+    """Derive both earlier metadata layouts from the verified native output."""
     keys = re.search(rb'^"title" "' + title.encode() + rb'"\n"arenaOrder" "([0-9]+)"\n', new, re.M)
     if not keys:
         raise ValueError("Missing or incorrect source identity")
     without_order = new[:keys.start()] + new[keys.end():]
     legacy = re.sub(rb'^"loading_name" "[^"\r\n]*"\n', b'', without_order, count=1, flags=re.M)
+    return int(keys[1]), without_order, legacy
+
+
+def verify_upgrade(old: bytes, new: bytes, title: str) -> int:
+    """Only permit new metadata on an otherwise unchanged generated declaration."""
+    order, without_order, legacy = metadata_generations(new, title)
     generations = (new, without_order, legacy)
     if title == "jk3" and b'"Siege" "1"\n' in new:
         appearance = rb'^"(siege[12]_class(?:[1-9]|1[0-6])_)model" "[\w-]*"\n"\1skin" "[\w-]*"\n'
         generations += tuple(re.sub(appearance, b"", body, flags=re.M) for body in generations)
     if old not in generations:
         raise ValueError("Existing map declaration differs beyond generated metadata")
-    return int(keys[1])
+    return order
 
 
 def replace_checked(target: Path, old: bytes, new: bytes):
@@ -40,10 +46,24 @@ def replace_checked(target: Path, old: bytes, new: bytes):
         path.unlink(missing_ok=True)
 
 
-def publish_declaration(target: Path, old: bytes, new: bytes, receipt: Path):
+def publish_declaration(target: Path, old: bytes, new: bytes, receipt: Path, title: str) -> str:
     previous = receipt.read_bytes() if receipt.is_file() else None
     owners = json.loads(previous) if previous is not None else {}
     key = "def/" + target.name
+    if old == new:
+        # An earlier metadata-only refresh could publish the new declaration
+        # without advancing the scene receipt. Never adopt an edited file or
+        # a receipt for any generation other than those exact older layouts.
+        if key not in owners or owners[key] == sha256(new).hexdigest():
+            return "unchanged"
+        _, without_order, legacy = metadata_generations(new, title)
+        if owners[key] not in (sha256(without_order).hexdigest(), sha256(legacy).hexdigest()):
+            raise ValueError(f"{key} differs from its arena publication receipt")
+        if target.read_bytes() != new:
+            raise RuntimeError(f"{target} changed during conversion")
+        owners[key] = sha256(new).hexdigest()
+        replace_checked(receipt, previous, (json.dumps(owners, indent=2, sort_keys=True) + "\n").encode())
+        return "receipt repaired"
     if key in owners and owners[key] != sha256(old).hexdigest():
         raise ValueError(f"{key} differs from its arena publication receipt")
     replace_checked(target, old, new)
@@ -54,6 +74,7 @@ def publish_declaration(target: Path, old: bytes, new: bytes, receipt: Path):
         except Exception:
             replace_checked(target, new, old)
             raise
+    return "updated"
 
 
 def main():
@@ -93,9 +114,8 @@ def main():
             raise RuntimeError(f"No native declaration receipt for {stem}")
         new = output.read_bytes()
         order = verify_upgrade(old, new, title)
-        if old != new:
-            publish_declaration(target, old, new, ROOT / ".tmp/jkx" / f"{stem}-published.json")
-        print(f"{title}/{stem}: arenaOrder={order}, {'unchanged' if old == new else 'updated'}")
+        status = publish_declaration(target, old, new, ROOT / ".tmp/jkx" / f"{stem}-published.json", title)
+        print(f"{title}/{stem}: arenaOrder={order}, {status}")
 
 
 if __name__ == "__main__":
