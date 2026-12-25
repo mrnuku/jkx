@@ -119,35 +119,129 @@ def publish(root, actor):
     print(f"{actor}: {len(changed)} changed runtime files")
 
 
-def stage_force_crystal(root, retail, q4):
+def stage_contact_audio(root, title, retail, q4):
+    """Refresh loose saber banks and their native sample dependencies in place."""
+    import os
+    import tempfile
     from convert_kejim_campaign import native_run
 
     scratch = root / ".tmp/jkx/converter-scratch"
     runtime = root / ".install"
-    manifest = Path("models/jk2/forcegem.files")
-    source = scratch / "jkx"
-    if not (source / manifest).is_file():
-        if (runtime / "jkx" / manifest).is_file():
-            source = runtime / "jkx"
-        else:
-            if not retail or not q4:
-                raise ValueError("Force crystal conversion requires --retail and --q4")
-            label = "force-crystal"
-            (scratch / f"{label}-process.log").unlink(missing_ok=True)
-            native_run(runtime / "jkx.exe", runtime, q4.resolve(strict=True), scratch,
-                       root / ".tmp/jkx/runtime-cache", label,
-                       ["+jkxQ3Convert", "jk2-force-crystal", str(retail.resolve(strict=True))], 120)
-    files = set((source / manifest).read_text().splitlines())
-    if not {"models/jk2/items/forcegem.lwo", "textures/jk2/forcegem_icon2.tga", "sound/jk2/enlightenment.wav"} <= files:
-        raise ValueError("Incomplete Force crystal asset manifest")
-    entries = []
-    for path in sorted(files | {manifest.as_posix()}):
-        asset = (source / path).resolve(strict=True)
-        if not asset.is_relative_to(source) or not asset.is_file():
-            raise ValueError(f"Invalid Force crystal asset: {path}")
-        entries.append((str(asset), path))
-    if source != runtime / "jkx":
-        stage(runtime / "jkx", scratch / "force-crystal-stage.json", entries)
+    installed = runtime / "jkx"
+    if scratch.resolve() != scratch or installed.resolve() != installed:
+        raise ValueError("Redirected saber staging directory")
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="saber-audio-", dir=scratch) as directory:
+        profile = Path(directory)
+        cache = profile / "cache"
+        cache.mkdir()
+        client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
+        task = "jk2-saber-contacts" if title == "jk2" else "saber-bounce"
+        native_run(client, runtime, q4.resolve(strict=True), profile, cache, "contact-audio",
+                   ["+set", "jkx_worker", "1", "+jkxQ3Convert", "--title", title, task,
+                    str(retail.resolve(strict=True))], 120, render_api="vulkan")
+        game = profile / "jkx"
+        banks = [f"sound/{title}_saber_bounce.sndshd"]
+        if title == "jk2":
+            banks.append("sound/saber_contacts.sndshd")
+        samples = set()
+        for bank in banks:
+            source = game / bank
+            target = installed / bank
+            if target.resolve() != target:
+                raise ValueError(target)
+            lines = source.read_text(encoding="ascii").splitlines()
+            if target.exists():
+                # Accept only a path-only change to a previously generated bank.
+                old = target.read_text(encoding="ascii").splitlines()
+                for before, after in zip(old, lines, strict=True):
+                    if before == after:
+                        continue
+                    previous = installed / before
+                    if (not re.fullmatch(r"sound/[\w/-]+\.wav", before)
+                            or not re.fullmatch(r"sound/[\w/-]+\.wav", after)
+                            or previous.resolve() != previous or previous.read_bytes() != (game / after).read_bytes()):
+                        raise FileExistsError(target)
+            samples.update(line for line in lines if line.endswith(".wav"))
+        if len(samples) != (9 if title == "jk2" else 3):
+            raise ValueError("Incomplete native saber bank")
+        for key in samples:
+            dest = installed / key
+            if (not re.fullmatch(rf"sound/{title}/[\w/-]+\.wav", key) or dest.resolve() != dest
+                    or (dest.exists() and dest.read_bytes() != (game / key).read_bytes())):
+                raise FileExistsError(dest)
+        stage(installed, scratch / f"{title}-contacts.json",
+              [(str(game / key), key) for key in [*sorted(samples), *banks]])
+
+
+def stage_force_crystal(root, retail, q4):
+    import os
+    import tempfile
+    from convert_kejim_campaign import native_run
+
+    scratch = root / ".tmp/jkx/converter-scratch"
+    runtime = root / ".install"
+    installed = runtime / "jkx"
+    manifest = "models/jk2/forcegem.files"
+    required = {"models/jk2/items/forcegem.lwo", "textures/jk2/forcegem_icon2.tga",
+                "sound/jk2/player/enlightenment.wav"}
+    material = re.compile(r"(?:materials/jk2/md3_[0-9a-f]{8}_md3_\d+\.mtr|"
+                          r"source/jk2/md3_[0-9a-f]{8}_md3_\d+\.(?:shader|image)|"
+                          r"textures/jkx/models/items/forcegem\.(?:jpg|tga|png)|"
+                          r"textures/jk2/md3_[0-9a-f]{8}_md3_\d+/[a-z0-9_]+\.(?:tga|png|jpg))")
+    if scratch.resolve() != scratch or installed.resolve() != installed:
+        raise ValueError("Redirected Force crystal staging directory")
+
+    def publish(source):
+        receipt = source / manifest
+        if receipt.resolve() != receipt:
+            raise ValueError("Redirected Force crystal receipt")
+        if not receipt.is_file():
+            return False
+        files = receipt.read_text(encoding="utf-8").splitlines()
+        if not required.issubset(files) or not any(name.endswith(".mtr") for name in files) or not any(
+                name.startswith(("textures/jk2/md3_", "textures/jkx/")) for name in files):
+            return False
+        if len(set(files)) != len(files) or any(
+                name not in required and not material.fullmatch(name) for name in files):
+            raise ValueError("Invalid Force crystal asset manifest")
+        entries = []
+        for name in files:
+            asset = source / name
+            destination = installed / name
+            if asset.resolve() != asset or destination.resolve() != destination:
+                raise ValueError(f"Redirected Force crystal asset: {name}")
+            if not asset.is_file():
+                if name in required and destination.is_file() and destination.stat().st_size:
+                    continue
+                return False
+            if not asset.stat().st_size:
+                return False
+            if source != installed:
+                if destination.is_file() and asset.read_bytes() != destination.read_bytes():
+                    raise ValueError(f"Conflicting Force crystal asset: {name}")
+                entries.append((str(asset), name))
+        if source != installed:
+            entries.append((str(receipt), manifest))
+            stage(installed, scratch / "force-crystal-stage.json", entries)
+        return True
+
+    if publish(installed) or publish(scratch / "jkx"):
+        return
+    if not retail or not q4:
+        raise ValueError("Force crystal conversion requires --retail and --q4")
+    # Keep old receipts intact until a fresh native export validates in isolation.
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="force-crystal-", dir=scratch) as directory:
+        profile = Path(directory)
+        cache = profile / "cache"
+        cache.mkdir()
+        client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
+        native_run(client, runtime, q4.resolve(strict=True), profile, cache, "force-crystal",
+                   ["+set", "jkx_worker", "1", "+jkxQ3Convert", "--title", "jk2", "jk2-force-crystal",
+                    str(retail.resolve(strict=True))], 120, render_api="vulkan")
+        if not publish(profile / "jkx"):
+            raise ValueError("Incomplete Force crystal asset manifest")
 
 
 def stage_jedi_voices(root, retail, q4, refresh=False, bundle="jedi"):
@@ -235,13 +329,19 @@ if __name__ == "__main__":
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
     mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail player, item and Jedi blade sounds")
+    mode.add_argument("--contact-audio", choices=("jk2", "jk3"), help="refresh native saber contact sounds only")
     mode.add_argument("--crystal-only", action="store_true", help="stage the Shadowtrooper death pickup")
     mode.add_argument("--hilts-only", action="store_true", help="export and stage the three retail NPC saber hilts")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
-    parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
+    parser.add_argument("--retail", type=Path, help="Retail GameData/base for the selected title")
     parser.add_argument("--q4", type=Path, help="Quake 4 installation")
     parser.add_argument("--build-navigation", action="store_true", help="build Pit navigation for the larger Desann hull")
     args = parser.parse_args()
+    if args.contact_audio:
+        if not args.retail or not args.q4 or args.actors or args.build_navigation:
+            parser.error("--contact-audio requires --retail and --q4 without actors or navigation")
+        stage_contact_audio(Path(__file__).resolve().parents[2], args.contact_audio, args.retail, args.q4)
+        raise SystemExit(0)
     for actor in args.actors:
         if actor not in actors:
             parser.error(f"unknown Pit duelist {actor}")

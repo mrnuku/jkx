@@ -1,5 +1,21 @@
 # Lightsaber source inventory and function crosswalk
 
+## Q6 contact and crawl audio
+
+For `saber.wall-sound`, both titles resolve the selected wall impact
+under their own `weapons/saber` directory. Position still comes from
+the actor in SP and the contact in MP. Academy MP still keeps a
+per-blade deadline. For `saber.fall-sound` the profile and Sith sword
+branches precede the same three-way fallback as before.
+
+For `saber.dead-hilt`, the server selects the grouped bounce shader
+from the same actor title as the hilt model before spawning. The
+existing MP collision response broadcasts the chosen bank. No change
+to snapshot data, rebound eligibility or trajectory. Both banks can
+coexist in one installation. Loose stages can refresh the native
+banks with `stage_pit_duelists.py --contact-audio jk2` or `jk3`,
+plus the corresponding `--retail` and `--q4` directories.
+
 ## Q6 retail saber samples
 
 The Academy animation bank, Moves previews, clash shader and direct

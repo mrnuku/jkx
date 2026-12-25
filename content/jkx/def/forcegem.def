@@ -8,5 +8,5 @@ entityDef ammo_force {
 	"nodrop"		"1"
 	"inv_ammo_force" "100"
 	"inv_icon"		"textures/jk2/forcegem_icon2"
-	"snd_acquire"	"sound/jk2/enlightenment.wav"
+	"snd_acquire"	"sound/jk2/player/enlightenment.wav"
 }

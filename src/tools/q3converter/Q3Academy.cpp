@@ -3240,10 +3240,9 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 }
 
 bool Movies( assetSet_t &assets, const idStr &scene ) {
-	idFile_Memory audio;
-	idStr		  binding;
-	if ( !BuildCrawlAudio( assets, "sound/jk3/crawl.wav", audio, binding ) ||
-		 !WriteAsset( binding, audio.GetDataPtr( ), audio.Length( ) ) ) {
+	idStrList owned;
+	idStr	  binding;
+	if ( !BindCrawlAudio( assets, true, binding, owned ) ) {
 		return false;
 	}
 	idStr		materials;

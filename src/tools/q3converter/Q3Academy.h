@@ -36,7 +36,7 @@ inline constexpr const char playerChannels[] = "channel torso ( *lower_lumbar *M
 bool PublishWalkIKDefinition( const idStr &output, idStr definition );
 bool BindCampaignSound( assetSet_t &assets, const char *member, idStr &wave );
 bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &audio );
-bool BuildCrawlAudio( assetSet_t &assets, const char *local, idFile_Memory &audio, idStr &binding );
+bool BindCrawlAudio( assetSet_t &assets, bool batch, idStr &wave, idStrList &owned );
 bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration );
 bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int count, idStr &output );
 bool AcademyScepterTags( assetSet_t &assets, idStr &output );

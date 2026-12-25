@@ -346,11 +346,6 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 								 int consumer ) {
 	static const char *const paths[] = { "effects/jk2/disruptor_death_smoke.fx",
 										 "materials/jk2/disintegration.mtr",
-										 "sound/jkx/music/cinematic_1.wav",
-										 "sound/jkx/saber_bounce1.wav",
-										 "sound/jkx/saber_bounce2.wav",
-										 "sound/jkx/saber_bounce3.wav",
-										 "sound/saber_bounce.sndshd",
 										 "textures/jk2/disruptor/alpha_smoke2.tga",
 										 "textures/jk2/disruptor/black_smoke2.tga",
 										 "textures/jk2/disruptor/burn.tga",
@@ -361,12 +356,13 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 	for ( const char *path : paths ) {
 		commonPaths.Append( path );
 	}
-	if ( prior & ~consumer ) {
+	bool publish = !( prior & ~consumer );
+	if ( !publish ) {
 		const idStr	  fileName = ProductOSPath( leaf );
 		idFileLocal	  file( fileSystem->OpenExplicitFileRead( fileName ) );
 		archiveView_t archive;
 		if ( !static_cast<idFile *>( file ) || !archive.Open( fileName, file->Length( ) ) ||
-			 archive.Count( ) != commonPaths.Num( ) ) {
+			 archive.Count( ) < commonPaths.Num( ) ) {
 			return false;
 		}
 		for ( const char *path : paths ) {
@@ -379,7 +375,20 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 				return false;
 			}
 		}
-	} else if ( !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 1 ) ) {
+		// During a two-title upgrade the older campaign still references
+		// shared audio. Retire the surplus only after both banks are local.
+		if ( archive.Count( ) > commonPaths.Num( ) ) {
+			const char	 *other = consumer == 1 ? "jk3" : "jk2";
+			const idStr	  path	= ProductOSPath( va( "assets_%s3.pk4", other ) );
+			idFileLocal	  campaign( fileSystem->OpenExplicitFileRead( path ) );
+			archiveView_t bank;
+			if ( !static_cast<idFile *>( campaign ) || !bank.Open( path, campaign->Length( ) ) ) {
+				return false;
+			}
+			publish = bank.Find( va( "sound/%s_saber_bounce.sndshd", other ) ) >= 0;
+		}
+	}
+	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 2 ) ) {
 		return false;
 	}
 	index.consumers.SetInt( leaf, prior | consumer );
@@ -528,7 +537,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 8;
+	const int	campaignVersion = 9;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

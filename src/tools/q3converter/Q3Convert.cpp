@@ -10051,25 +10051,6 @@ bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, in
 	return true;
 }
 
-bool BuildCrawlAudio( assetSet_t &assets, const char *local, idFile_Memory &audio, idStr &binding ) {
-	const char		*member = "music/cinematic_1.mp3";
-	assetReference_t ref;
-	idList<byte>	 bytes;
-	if ( !assets.Find( member, ref ) || !assets.Read( ref, bytes, 16u * 1024u * 1024u ) ||
-		 !WriteDecodedMp3( bytes, audio, 64u * 1024u * 1024u ) ) {
-		return false;
-	}
-	binding = local;
-	char hash[ 65 ];
-	HashSourceBytes( ( const byte * )audio.GetDataPtr( ), audio.Length( ), hash );
-	idStr shared;
-	if ( !idStr::Cmp( hash, "64abd8b39c0976df8ff6736b0c86ad1ca4b52b8099e40662b2e62316f954b8fc" ) &&
-		 SharedSource( member, bytes, "audio", shared ) ) {
-		binding = "sound/jkx/music/cinematic_1.wav";
-	}
-	return true;
-}
-
 static unsigned int ReadWaveU32( const unsigned char *bytes ) {
 	return unsigned( bytes[ 0 ] ) | unsigned( bytes[ 1 ] ) << 8 | unsigned( bytes[ 2 ] ) << 16 |
 		   unsigned( bytes[ 3 ] ) << 24;
@@ -10250,6 +10231,15 @@ bool BindCampaignSound( assetSet_t &assets, const char *member, idStr &wave ) {
 	idStrList		 owned;
 	return ResolveIcarusSound( assets, member, source ) &&
 		   PublishRetailSound( true, assets, source, wave, owned, 16u * 1024u * 1024u, NULL, NULL );
+}
+
+bool BindCrawlAudio( assetSet_t &assets, bool batch, idStr &wave, idStrList &owned ) {
+	// Music lives outside sound/. Preserve the crawl's decoded size limit
+	// while using the same title-relative member as the media pack.
+	assetReference_t source;
+	uint64_t		 budget = 64u * 1024u * 1024u;
+	return assets.Find( "music/cinematic_1.mp3", source ) &&
+		   PublishRetailSound( batch, assets, source, wave, owned, budget, &budget, NULL );
 }
 
 #include "Q3MediaOutput.inl"
@@ -10759,10 +10749,8 @@ static void ExportJK2Crawl( const char *base, bool batch ) {
 	static const char		 defPath[]		= "def/jk2_opening_movies.def";
 	const int				 languageCount = int( sizeof( imageNames ) / sizeof( imageNames[ 0 ] ) );
 	assetSet_t				 assets;
-	idFile_Memory			 audio;
 	idStr					 musicPath;
-	if ( !OpenSources( base, assets ) || !BuildCrawlAudio( assets, "sound/jk2/jk2_crawl.wav", audio, musicPath ) ) {
-		common->Warning( "jkxQ3Convert: missing JK2 opening crawl music" );
+	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
 	idList<idStr> owned;
@@ -10779,6 +10767,12 @@ static void ExportJK2Crawl( const char *base, bool batch ) {
 		common->Warning( "jkxQ3Convert: invalid Outcast closing movie" );
 		return;
 	}
+	if ( !BindCrawlAudio( assets, batch, musicPath, owned ) ) {
+		common->Warning( "jkxQ3Convert: missing JK2 opening crawl music" );
+		return;
+	}
+	// PublishRetailSound already logged any newly generated campaign sample.
+	const int firstArtwork = owned.Num( );
 	materials += "jkx/jk2/video/outcast\n{\n{\nvideoMap video/jk2/outcast.roq\ncolored\n}\n}\n";
 	bool success = true;
 	for ( int i = 0; i < languageCount && success; ++i ) {
@@ -10830,24 +10824,9 @@ static void ExportJK2Crawl( const char *base, bool batch ) {
 			owned.Append( output );
 		}
 	}
-	const idStr musicOutput = prefix + musicPath;
-	if ( success && fileSystem->ReadFile( musicOutput, NULL ) >= 0 ) {
-		void	 *prior	 = NULL;
-		const int length = fileSystem->ReadFile( musicOutput, &prior );
-		success			 = prior && length == audio.Length( ) && !memcmp( prior, audio.GetDataPtr( ), length );
-		if ( prior ) {
-			fileSystem->FreeFile( prior );
-		}
-	} else if ( success ) {
-		success = RefreshFileSlotAvailable( musicOutput ) &&
-				  PublishGeneratedFile( musicOutput, audio.GetDataPtr( ), audio.Length( ) );
-		if ( success ) {
-			owned.Append( musicOutput );
-		}
-	}
 	if ( success ) {
 		if ( batch ) {
-			for ( int i = 0; i < owned.Num( ); ++i ) {
+			for ( int i = firstArtwork; i < owned.Num( ); ++i ) {
 				common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) + prefix.Length( ) );
 			}
 		}
@@ -17043,7 +17022,6 @@ static void ExportJK2WeaponPresentation( const char *base ) {
 struct saberContact_t {
 	const char *member;
 	const char *shader;
-	const char *sample;
 };
 
 static bool ExportSaberContacts( assetSet_t &assets, const idStr &output, const saberContact_t *cues, int count ) {
@@ -17056,12 +17034,11 @@ static bool ExportSaberContacts( assetSet_t &assets, const idStr &output, const 
 		sounds += va( "%s\n{\n", cues[ cue ].shader );
 		for ( int i = 1; success && i <= 3; ++i ) {
 			const idStr		 source = va( "sound/weapons/saber/%s%d.wav", cues[ cue ].member, i );
-			const idStr		 sample = va( "sound/%s%d.wav", cues[ cue ].sample, i );
+			idStr			 sample;
 			assetReference_t reference;
-			success = RefreshFileSlotAvailable( sample ) && ResolveIcarusSound( assets, source, reference ) &&
-					  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
+			success = ResolveIcarusSound( assets, source, reference ) &&
+					  BindRetailSound( assets, reference, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 			if ( success ) {
-				owned.Append( sample );
 				sounds += sample + "\n";
 			}
 		}
@@ -17079,17 +17056,18 @@ static bool ExportSaberContacts( assetSet_t &assets, const idStr &output, const 
 static void ExportSaberBounce( assetSet_t &assets ) {
 	// Both titles ship the same three MP3s. Publish independently so a
 	// missing optional bounce never rolls back the original contact bank.
-	const idStr output = "sound/saber_bounce.sndshd";
+	const idStr output = idStr( "sound/" ) + outputNamespace.assets + "_saber_bounce.sndshd";
 	if ( !RefreshFileSlotAvailable( output ) ) {
 		common->Printf( "jkxQ3Convert: saber bounce sound bundle already exists\n" );
 		return;
 	}
-	const saberContact_t bounce = { "bounce", "saber_bounce", "jkx/saber_bounce" };
+	const idStr			 shader = idStr( outputNamespace.assets ) + "/saber_bounce";
+	const saberContact_t bounce = { "bounce", shader.c_str( ) };
 	if ( !ExportSaberContacts( assets, output, &bounce, 1 ) ) {
 		common->Warning( "jkxQ3Convert: could not export saber bounce sounds" );
 		return;
 	}
-	common->Printf( "jkxQ3Convert: exported three shared saber bounce sounds\n" );
+	common->Printf( "jkxQ3Convert: exported three retail saber bounce sounds\n" );
 }
 
 static void ExportOutcastSounds( const char *base, const char *const *samples, int count ) {
@@ -17199,8 +17177,7 @@ static void ExportJK2SaberContacts( const char *base ) {
 		common->Warning( "jkxQ3Convert: JK2 saber contact sound bundle already exists" );
 		return;
 	}
-	const saberContact_t contacts[] = { { "saberhit", "saberhit", "jk2/saberhit" },
-										{ "saberhitwall", "saberhitwall", "jk2/saberhitwall" } };
+	const saberContact_t contacts[] = { { "saberhit", "saberhit" }, { "saberhitwall", "saberhitwall" } };
 	if ( !ExportSaberContacts( assets, output, contacts, 2 ) ) {
 		common->Warning( "jkxQ3Convert: could not export JK2 saber contact sounds" );
 		return;
@@ -17426,9 +17403,7 @@ static void ExportJK2ForceCrystal( const char *base ) {
 	const staticItem_t crystalModel = { "models/items/forcegem.md3" };
 	const char *manifest = "models/jk2/forcegem.files";
 	const char *icon	 = "textures/jk2/forcegem_icon2.tga";
-	const char *sound	 = "sound/jk2/enlightenment.wav";
-	if ( !RefreshFileSlotAvailable( manifest ) || !RefreshFileSlotAvailable( icon ) ||
-		 !RefreshFileSlotAvailable( sound ) ) {
+	if ( !RefreshFileSlotAvailable( manifest ) || !RefreshFileSlotAvailable( icon ) ) {
 		common->Warning( "jkxQ3Convert: Force crystal bundle already exists" );
 		return;
 	}
@@ -17446,11 +17421,15 @@ static void ExportJK2ForceCrystal( const char *base ) {
 	}
 	if ( PublishGeneratedFile( icon, bytes.Ptr( ), bytes.Num( ) ) ) {
 		owned.Append( icon );
-		if ( ExportResolvedSound( assets, sample, sound ) ) {
-			owned.Append( sound );
+		idStr sound;
+		if ( BindRetailSound( assets, sample, sound, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
+			// A reused model or sample belongs in the receipt but never in rollback.
+			idStrList dependencies = owned;
+			dependencies.AddUnique( crystalModel.Path( ) );
+			dependencies.AddUnique( sound );
 			idStr files;
-			for ( int i = 0; i < owned.Num( ); ++i ) {
-				files += owned[ i ] + "\n";
+			for ( int i = 0; i < dependencies.Num( ); ++i ) {
+				files += dependencies[ i ] + "\n";
 			}
 			if ( PublishGeneratedFile( manifest, files.c_str( ), files.Length( ) ) ) {
 				return;
