@@ -1,5 +1,6 @@
 #include "../../weapon/SaberOffense.h"
 #include "RocketTrooper.h"
+#include "../../ai/JetPack.h"
 #include "EffectLoop.h"
 #include "../../ai/ClearPath.h"
 
@@ -211,9 +212,11 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
 	const bool	 boba	= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" );
-	if ( boba ) {
-		spawnArgs.SetInt( "count", 16777216 ); // Q3_INFINITE, Seeker shot count
-	}
+	// Both jet users borrow Seeker's shot counter. UseFlyMove handles
+	// zero gravity while retaining the native up axis for movement.
+	spawnArgs.SetInt( "count", 16777216 ); // Q3_INFINITE
+	spawnArgs.SetInt( "target_gravity", 0 );
+	spawnArgs.SetBool( "custom_gravity", true );
 	if ( boba && !duration ) {
 		duration = DecisionDelay( 3000, 10000 );
 	}
@@ -252,11 +255,7 @@ void jkxStormtrooper::RocketeersAvoidDangerousFalls( ) {
 }
 
 void jkxStormtrooper::FlyStopJK3( ) {
-	if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
-		// Boba shares Seeker's shot counter only while the pack is active.
-		spawnArgs.SetInt( "count", 0 );
-	}
-	spawnArgs.Delete( "jetPackTime" );
+	spawnArgs.Delete( "waypointJet" );
 	StopJetLoopsJK3SP( spawnArgs );
 	spawnArgs.Delete( "jetAirborne" );
 	spawnArgs.Delete( "officerJet" );
@@ -266,11 +265,9 @@ void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetBackoffDelay" );
 	spawnArgs.Delete( "backoffTime" );
 	StopSound( SND_CHANNEL_BODY, false );
-	if ( !IsHidden( ) && !CinematicOwnsBehavior( ) ) {
-		StartSound( "snd_land", SND_CHANNEL_ITEM, 0, false, NULL );
-	}
-	spawnArgs.SetInt( "jetRecharge", gameLocal.time + DecisionDelay( 1000, 5000 ) );
-	spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + DecisionDelay( 500, 2000 ) );
+	// The campaign emits the landing cue even on an interrupted flight.
+	StartSound( "snd_land", SND_CHANNEL_ITEM, 0, false, NULL );
+	jkx::StopJetTimersJK3( *this );
 	if ( move.moveType == MOVETYPE_FLY ) {
 		physicsObj.UseFlyMove( false );
 		SetMoveType( MOVETYPE_ANIM );

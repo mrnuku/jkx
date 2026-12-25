@@ -15,6 +15,8 @@ enum class specialistMP_t {
 	Creature,
 	Droid,
 	Mark,
+	Remote,
+	Probe,
 	Disabled
 };
 
@@ -27,7 +29,8 @@ constexpr int BehaviorIntervalJK3MP( specialistMP_t role, int skill, int rank ) 
 // NPC_RunBehavior tests the current weapon before class. Forced march
 // precedes the team switch, but comes after the large monsters and Fett.
 constexpr bool PreMarchClassJK3MP( specialistMP_t role ) {
-	return role == specialistMP_t::Rancor || role == specialistMP_t::Wampa || role == specialistMP_t::Fett;
+	return role == specialistMP_t::Rancor || role == specialistMP_t::Wampa || role == specialistMP_t::Fett ||
+		   role == specialistMP_t::Remote;
 }
 
 constexpr specialistMP_t SpecialistJK3MP( specialistMP_t role, weapon_t weapon, bool forcedMarch, bool enemyTeam,

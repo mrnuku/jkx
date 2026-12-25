@@ -52,6 +52,8 @@ inline constexpr const char *arenaRoles[] = { "rancor",
 											  "protocol",
 											  "protocol_imp",
 											  "mouse",
+											  "probe",
+											  "remote_sp",
 											  "cultist",
 											  "cultist_grip",
 											  "cultist_lightning",
@@ -381,6 +383,11 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	if ( !type ) {
 		return { };
 	}
+	if ( entities.Equal( *type, "NPC_Droid_Probe" ) ) {
+		return { "probe" };
+	}
+	// SP_NPC_Droid_Remote in codemp selects remote (CLASS_SEEKER).
+	// Only an explicit remote_sp profile selects the enemy practice droid.
 	if ( entities.Equal( *type, "NPC_Monster_Rancor" ) ) {
 		return { "rancor" };
 	}

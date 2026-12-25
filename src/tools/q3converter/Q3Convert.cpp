@@ -29727,6 +29727,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2MarkMedia( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-remote-media" ) == 0 ) {
+		ExportOutcastRemote( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-media" ) == 0 ) {
 		ExportJK2ProbeMedia( args.Argv( 2 ) );
 		return;
@@ -30443,6 +30447,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-interrogator-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mark-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mine-media <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-remote-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-turret-impact-images <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-debris <retail base directory>\n" );

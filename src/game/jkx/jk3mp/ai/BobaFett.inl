@@ -1,4 +1,5 @@
 #include "BobaFett.h"
+#include "../../ai/JetPack.h"
 #include "../../ai/JediPrediction.h"
 #include "../../ai/ClearPath.h"
 #include "../../ai/JediTactics.h"
@@ -15,11 +16,8 @@ void jkxNPC::BobaFlyStopJK3MP( ) {
 		physicsObj.UseFlyMove( false );
 		SetMoveType( MOVETYPE_ANIM );
 	}
-	spawnArgs.Delete( "jetPackTime" );
-	spawnArgs.SetInt( "count", 0 );
 	StopSound( SND_CHANNEL_BODY, true );
-	spawnArgs.SetInt( "jetRecharge", gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 4001 ) );
-	spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 1501 ) );
+	jkx::StopJetTimersJK3( *this );
 }
 
 void jkxNPC::BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible ) {

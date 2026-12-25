@@ -204,6 +204,9 @@ public:
 	void UpdateGaitIntent( idVec3 &delta );
 	void UpdateGaitJK3MP( idVec3 &delta );
 	bool DirectGaitJK3MP( ) const;
+	bool AirborneMoveJK3MP( );
+	void AirborneBehaviorJK3MP( bool remote );
+	void AirbornePainJK3MP( idEntity *attacker, bool remote, int damage, bool pulse );
 	bool MovingLegsJK3MP( ) const;
 	bool UpdateAngles( );
 	const char *ForwardGaitJK3MP( const char *clip );

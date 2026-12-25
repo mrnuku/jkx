@@ -3642,7 +3642,9 @@ void idAI::FlyMove( void ) {
 	}
 
 	// Dont move when movement is disabled
-	if ( !CanMove() || legsAnim.Disabled ( ) ) {
+	const bool airborne = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) &&
+						  static_cast<jkxNPC *>( this )->AirborneMoveJK3MP( );
+	if ( !airborne && ( !CanMove( ) || legsAnim.Disabled( ) ) ) {
 		// Still allow turning though
 		FlyTurn ( );
 
@@ -3678,7 +3680,10 @@ void idAI::FlyMove( void ) {
 		return;
 	}
 
-	if ( move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
+	if ( airborne ) {
+		// Probe and remote thrust already include their height correction. Keep the native collision step below.
+		Turn( );
+	} else if ( move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
 		idVec3 vel = vec3_zero;
 		if ( gameLocal.time < move.startTime + move.duration ) {
 			idVec3 targetPos = move.moveDest - move.moveDir * MS2SEC( move.startTime + move.duration - gameLocal.time );
@@ -3733,8 +3738,9 @@ void idAI::FlyMove( void ) {
 		physicsObj.SetLinearVelocity( vel );
 	}
 
-	// turn
-	FlyTurn();
+	if ( !airborne ) {
+		FlyTurn( );
+	}
 
 	// ClientAlterSpeed applies forced axes after constructing the NPC
 	// command. Keep the fly controller's vertical velocity and contacts.

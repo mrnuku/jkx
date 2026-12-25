@@ -103,7 +103,7 @@ void jkxInterrogator::Hunt( const idVec3 &origin, idEntity &target, const idVec3
 		const float difference = targetOrigin.z + 32.0f - origin.z;
 		const float lift	   = idMath::Fabs( difference ) > 8.0f ? ( difference < 0 ? -2.0f : 2.0f ) : difference;
 		if ( jkx::ProbeCanStrafe(
-				 jkx::StrafeDroidSP( *this, viewAxis[ 1 ], velocity, "interrogator_strafe_at", 32.0f, lift ) ) ) {
+				 jkx::StrafeDroid( *this, viewAxis[ 1 ], velocity, "interrogator_strafe_at", 32.0f, lift ) ) ) {
 			physicsObj.SetLinearVelocity( velocity );
 			return;
 		}

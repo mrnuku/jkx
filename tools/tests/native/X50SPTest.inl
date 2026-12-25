@@ -1,0 +1,17 @@
+#include "src/game/jkx/ai/ProbeFlight.h"
+#include "src/game/jkx/jk3sp/ai/RocketTrooper.h"
+
+static_assert( jkx::RemoteIdealSquared( 0 ) == 6400 && jkx::RemoteIdealSquared( 1 ) == 12800 );
+static_assert( jkx::RemoteThrust( 12000.9f, jkx::RemoteIdealSquared( 0.5f ), true, 2 ) == 0 );
+static_assert( jkx::RemoteThrust( 12001, jkx::RemoteIdealSquared( 0.5f ), true, 2 ) == 20 );
+static_assert( !jkx::ProbeRanged( false, false, true, true ).face );
+static_assert( jkx::ProbeRanged( false, false, true, true ).fire );
+static_assert( !jkx::ProbeRanged( false, true, true, true ).fire );
+static_assert( !jkx::StopJetJK3SP( 0, true, true, false, false, false ) );
+static_assert( !jkx::StopJetJK3SP( 1, false, false, false, false, true ) );
+static_assert( jkx::StopJetJK3SP( 1, true, false, false, false, true ) );
+static_assert( jkx::StopJetJK3SP( 1, false, true, false, false, true ) );
+static_assert( jkx::StopJetJK3SP( -1, false, false, false, false, false ) );
+static_assert( !jkx::StopJetJK3SP( -1, false, false, true, false, false ) );
+static_assert( !jkx::StopJetJK3SP( -1, false, false, false, true, false ) );
+static_assert( jkx::StopJetJK3SP( -1, true, false, true, true, false ) );

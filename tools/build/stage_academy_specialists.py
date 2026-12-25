@@ -45,7 +45,7 @@ def local_outputs(scene, declaration):
     stem = rf"{scene}_npc_[a-z0-9_]+"
     return re.compile("|".join((
         re.escape(declaration),
-        r"(?:models/jk3/arena_npc_mouse\.lwo|materials/jk3/arena_npc_mouse\.mtr|textures/jk3/arena_npc_mouse\.jpg)" if scene == "arena" else r"(?!)",
+        r"(?:models/jk3/arena_npc_(?:mouse|remote_sp)\.lwo|materials/jk3/arena_npc_(?:mouse|remote_sp)\.mtr|textures/jk3/arena_npc_(?:mouse|remote_sp)\.jpg)" if scene == "arena" else r"(?!)",
         rf"sound/jk3_{stem}\.sndshd",
         r"sound/jk3_arena_(?:r2d2|r5d2|gonk|protocol|mouse)\.sndshd" if scene == "arena" else r"(?!)",
         # Old nested declarations are receipt-owned for cleanup only.

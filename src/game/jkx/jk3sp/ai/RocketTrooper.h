@@ -18,6 +18,12 @@ constexpr bool JetBounceJK3( bool boba, bool officer ) {
 	return !boba && officer;
 }
 
+// JET_Flying checks the move state. Boba's finite jetPackTime is
+// not an independent request to shut the pack off when it expires.
+constexpr bool StopJetJK3SP( int pack, bool interrupted, bool landed, bool waypoint, bool officer, bool enemy ) {
+	return pack != 0 && ( interrupted || landed || ( !waypoint && !officer && !enemy ) );
+}
+
 constexpr int RocketPointFlagsJK3( float horizontalSquared ) {
 	return jk2::CP_CLEAR | ( horizontalSquared > 2048 * 2048 ? jk2::CP_APPROACH_ENEMY
 							 : horizontalSquared < 256 * 256 ? jk2::CP_RETREAT

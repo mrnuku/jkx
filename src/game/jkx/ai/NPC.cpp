@@ -38,6 +38,7 @@
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
 #include "DroidDeath.h"
+#include "Motor.inl"
 #include "DroidPose.h"
 #include "../gamesys/ActorPose.h"
 #include "Capture.h"
@@ -683,11 +684,18 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		} else if ( *spawnArgs.GetString( "fx_droid_death" ) ) {
 			const bool gonk	 = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "gonk" );
 			idVec3	   point = jkx::OutcastActorOrigin( *this );
-			point.z +=
-				!idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mouse" ) ? -20 : jkx::DroidDeathOffset( gonk );
+			const char *kind  = spawnArgs.GetString( "npc_class" );
+			if ( !idStr::Icmp( kind, "probe" ) ) {
+				jkx::UpdateMotorLoop( *this, false, "probe_motor", "snd_probe_hover" );
+				point.z += jkx::ProbeDeathOffset( );
+			} else if ( idStr::Icmp( kind, "remote" ) ) {
+				point.z += !idStr::Icmp( kind, "mouse" ) ? -20 : jkx::DroidDeathOffset( gonk );
+			}
 			gameLocal.PlayEffect( spawnArgs, "fx_droid_death", point, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
 								  true );
-			StartSound( "snd_droid_death", SND_CHANNEL_ANY, 0, true, NULL );
+			if ( *spawnArgs.GetString( "snd_droid_death" ) ) {
+				StartSound( "snd_droid_death", SND_CHANNEL_ANY, 0, true, NULL );
+			}
 		}
 		return;
 	}
@@ -770,7 +778,9 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/JediAttack.h"
 #include "../jk3mp/ai/Behavior.inl"
 #include "../jk3mp/ai/Mark.inl"
+#include "ProbeFlight.h"
 #include "../jk3mp/ai/NPC.inl"
+#include "../jk3mp/ai/Airborne.inl"
 #include "../jk3mp/ai/Throw.inl"
 #include "../jk3mp/ai/Investigation.inl"
 #include "../jk3mp/ai/Squad.inl"

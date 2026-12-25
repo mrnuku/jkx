@@ -4,9 +4,10 @@
 
 namespace jkx {
 bool DroidFlightOrderSP( const idDict &args );
-float StrafeDroidSP( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral = 256.0f,
-					 float lift = 32.0f );
+float StrafeDroid( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral = 256.0f,
+				   float lift = 32.0f );
 }
+
 class jkxImperialProbe : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxImperialProbe );
@@ -33,5 +34,4 @@ private:
 	void Chatter( bool engaged );
 	void Hunt( idActor &target, bool visible, idVec3 &velocity, int skill );
 	void SetFlightClip( const char *clip );
-	bool FireBlaster( idActor &target, int skill );
 };

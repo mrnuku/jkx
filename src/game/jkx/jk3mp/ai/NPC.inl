@@ -218,6 +218,10 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	health = jkx::NPCInitialHealthJK3MP( spawnArgs.GetInt( "npc_map_health" ), spawnArgs.GetInt( "npc_profile_health" ),
 										 g_npcspskill.GetInteger( ), jedi, rancor );
 	spawnArgs.SetInt( "max_health", health );
+	if ( ( !idStr::Icmp( kind, "probe" ) || !idStr::Icmp( kind, "remote" ) ) &&
+		 jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Enemy ) {
+		SetMoveType( MOVETYPE_FLY );
+	}
 	if ( spawnArgs.GetInt( "showhealth" ) ) {
 		spawnArgs.SetInt( "maxhealth", health );
 	}
@@ -418,7 +422,12 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	bool		flinch	= false;
 	const bool	demp	= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
 	bool		shock	= false;
-	if ( !idStr::Icmp( kind, "mouse" ) ) {
+	if ( !idStr::Icmp( kind, "remote" ) || !idStr::Icmp( kind, "probe" ) ) {
+		// Primary fire arrives on the projectile. A pulse can reuse its damage definition on the shooter.
+		const bool pulse = demp && ( !idStr::Icmp( def, "demp2_pulse_damage" ) || !inflictor ||
+									 !inflictor->IsType( idProjectile::Type ) );
+		AirbornePainJK3MP( attacker, !idStr::Icmp( kind, "remote" ), damage, pulse );
+	} else if ( !idStr::Icmp( kind, "mouse" ) ) {
 		spawnArgs.SetBool( "look_for_enemies", false );
 		spawnArgs.SetBool( "backingUp", !demp );
 		spawnArgs.SetBool( "spinning", demp );
@@ -983,6 +992,10 @@ static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
 		// OpenJK enables these enemy behavior sets. The original codemp
 		// dispatcher asserted and returned before calling either one.
 		role = specialistMP_t::Mark;
+	} else if ( !idStr::Icmp( kind, "remote" ) ) {
+		role = specialistMP_t::Remote;
+	} else if ( !idStr::Icmp( kind, "probe" ) ) {
+		role = specialistMP_t::Probe;
 	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "interrogator" ) ||
 				!idStr::Icmp( kind, "galakmech" ) ) {
 		role = specialistMP_t::Disabled;
@@ -1255,7 +1268,11 @@ void jkxNPC::ThinkJK3MP( ) {
 			allied && UsesDefaultBehavior( ) &&
 			jkx::FollowDefaultJK3MP( GetLeader( ) != NULL, GetEnemy( ) != NULL, move.goalEntity.GetEntity( ) != NULL,
 									 move.goalEntity.GetEntity( ) == GetLeader( ), aifl.scripted );
-		if ( waiting && !spawnArgs.FindKey( "searchHome" ) ) {
+		if ( !aifl.scripted &&
+			 ( role == jkx::specialistMP_t::Remote ||
+			   ( role == jkx::specialistMP_t::Probe && jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) ) ) ) {
+			AirborneBehaviorJK3MP( role == jkx::specialistMP_t::Remote );
+		} else if ( waiting && !spawnArgs.FindKey( "searchHome" ) ) {
 			RunBehaviorJK3MP( waiting );
 		} else if ( role == jkx::specialistMP_t::Default && !aifl.scripted && !ForcedMarch( ) &&
 					( ( spawnArgs.GetBool( "fleeUnarmed" ) && UpdateRetreatJK3MP( ) ) ||

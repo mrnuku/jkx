@@ -71,6 +71,17 @@ entityDef damage_bot_laser {
 	"noDynamicProtection" "1"
 }
 
+entityDef remote_droid_bolt {
+ "inherit" "bryar_player_projectile"
+ "velocity" "1000 0 0"
+ "speed" "1000"
+ "fuse" "10"
+ "mins" "0 0 0"
+ "maxs" "0 0 0"
+ "death_only_player_impulse" "1"
+ "def_damage" "probe_damage_hard"
+}
+
 entityDef probe_bolt {
 	"inherit" "bryar_player_projectile"
 	"velocity" "1600 0 0"

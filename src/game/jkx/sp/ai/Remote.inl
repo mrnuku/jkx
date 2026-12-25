@@ -23,9 +23,7 @@ bool jkxRemote::CheckActions( ) {
 }
 
 void jkxRemote::Strafe( idVec3 &velocity ) {
-	if ( jkx::ProbeCanStrafe( StrafeDroidSP( *this, viewAxis[ 1 ], velocity, "remote_strafe_at" ) ) ) {
-		StartSound( "snd_remote_hiss", SND_CHANNEL_ANY, 0, false, NULL );
-	}
+	jkx::ProbeStrafe( *this, viewAxis[ 1 ], velocity, "remote_strafe_at", true );
 }
 
 bool jkxRemote::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
@@ -49,7 +47,7 @@ void jkxRemote::MaintainHeight( idVec3 &velocity ) {
 			const int		 offset		= DecisionDelay( 0, Max( 0, int( other->GetBounds( )[ 1 ].z - bottom + 8 ) ) );
 			const float		 difference = other->GetOrigin( ).z + bottom + offset - height;
 			if ( idMath::Fabs( difference ) > 2 ) {
-				velocity.z = jkx::RemoteHeightSP( velocity.z, difference, true );
+				velocity.z = jkx::RemoteHeight( velocity.z, difference, true );
 				StartSound( "snd_remote_hiss", SND_CHANNEL_ANY, 0, false, NULL );
 			}
 		}
@@ -61,7 +59,7 @@ void jkxRemote::MaintainHeight( idVec3 &velocity ) {
 		goal = previous.GetEntity( );
 	}
 	if ( goal ) {
-		velocity.z = jkx::RemoteHeightSP( velocity.z, goal->GetPhysics( )->GetOrigin( ).z - height, false );
+		velocity.z = jkx::RemoteHeight( velocity.z, goal->GetPhysics( )->GetOrigin( ).z - height, false );
 	}
 }
 
@@ -75,7 +73,7 @@ void jkxRemote::AdjustFlySpeed( idVec3 &velocity ) {
 }
 
 void jkxRemote::Hunt( idActor &target, bool visible, float idealSquared, idVec3 &velocity ) {
-	if ( visible && gameLocal.time > spawnArgs.GetInt( "remote_strafe_at" ) ) {
+	if ( jkx::AirborneStrafe( visible, gameLocal.time, spawnArgs.GetInt( "remote_strafe_at" ) ) ) {
 		Strafe( velocity );
 		return;
 	}
@@ -84,8 +82,8 @@ void jkxRemote::Hunt( idActor &target, bool visible, float idealSquared, idVec3 
 		return;
 	}
 	idVec3	  direction = jkx::OutcastActorOrigin( target ) - physicsObj.GetOrigin( );
-	const int thrust	= jkx::RemoteThrustSP( direction.ToVec2( ).LengthSqr( ), idealSquared, visible,
-											   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
+	const int thrust	= jkx::RemoteThrust( direction.ToVec2( ).LengthSqr( ), idealSquared, visible,
+											 idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
 	if ( !thrust || ( !visible && !FlightRouteJK2( target, direction ) ) ) {
 		return;
 	}
@@ -94,32 +92,25 @@ void jkxRemote::Hunt( idActor &target, bool visible, float idealSquared, idVec3 
 }
 
 void jkxRemote::Fire( idActor &target ) {
-	const idVec3 muzzle	   = physicsObj.GetOrigin( );
-	idVec3		 direction = jk2::ActorHeadSpot( target ) - muzzle;
-	if ( direction.Normalize( ) &&
-		 LaunchDroidBoltSP( *this, spawnArgs.GetString( "def_remote_bolt" ), muzzle, direction ) ) {
-		// The sound is precached but neither game's Remote_Fire plays it.
-		gameLocal.PlayEffect( spawnArgs, "fx_probe_muzzle", muzzle, direction.ToMat3( ) );
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "REMOTE_SHOT actor=%s target=%s time=%d\\n", GetName( ), target.GetName( ),
-							  gameLocal.time );
-		}
+	// The sound is precached but neither game's Remote_Fire plays it.
+	if ( jkx::ProbeFire( *this, target, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ), true ) && DebugActions( ) ) {
+		gameLocal.Printf( "REMOTE_SHOT actor=%s target=%s time=%d\n", GetName( ), target.GetName( ), gameLocal.time );
 	}
 }
 
 void jkxRemote::AttackRemote( idActor &target, idVec3 &velocity ) {
 	const bool	visible		 = TargetVisibleSP( target, false );
 	const bool	chase		 = !spawnArgs.GetBool( "no_enemy_chase" );
-	const float idealSquared = 80 * 80 * ( 1.0f + gameLocal.random.RandomFloat( ) );
+	const float idealSquared = jkx::RemoteIdealSquared( gameLocal.random.RandomFloat( ) );
 	if ( ( visible || !chase ) && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == &target ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
-	if ( jkx::ProbeMayShoot( visible, chase ) && !spawnArgs.GetBool( "no_ranged_fire" ) &&
-		 jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) ) {
-		spawnArgs.SetInt( "attackDelay", gameLocal.time + DecisionDelay( 500, 3000 ) );
+	const jkx::probeRanged_t ranged =
+		jkx::ProbeRanged( visible, chase, jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ), true );
+	if ( ranged.fire && !spawnArgs.GetBool( "no_ranged_fire" ) ) {
 		Fire( target );
 	}
-	if ( chase ) {
+	if ( ranged.hunt ) {
 		Hunt( target, visible, idealSquared, velocity );
 	}
 }

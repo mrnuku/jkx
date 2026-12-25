@@ -3555,7 +3555,7 @@ bool ReadOutcastNPCProfile( assetSet_t &assets, const char *role, idDict &profil
 	}
 	idList<assetReference_t> sources;
 	sources.Append( source );
-	return ReadActorProfile( assets, sources, role, profile );
+	return ReadActorProfile( assets, sources, role, profile, false, false, !idStr::Icmp( role, "remote" ) );
 }
 
 bool ReadSmallDroidProfile( assetSet_t &assets, const char *role, idDict &profile ) {

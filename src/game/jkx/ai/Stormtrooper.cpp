@@ -799,6 +799,15 @@ bool jkxStormtrooper::CheckSurrender( ) {
 
 // WaitingForOrder and staff falls can bypass ThinkNPC entirely. Relinquish
 // specialist animation and hull ownership before the new order binds its pose.
+void jkxStormtrooper::OnDeath( ) {
+	// player_die calls JET_FlyStop before corpse handling. Native Killed
+	// has already installed MOVETYPE_DEAD, so use the pack's own state.
+	if ( AcademyBehavior( ) && spawnArgs.GetInt( "jetPackTime" ) ) {
+		FlyStopJK3( );
+	}
+	jkxNPC::OnDeath( );
+}
+
 void jkxStormtrooper::Think( ) {
 	if ( !jetLoopsInitialized && AcademyBehavior( ) ) {
 		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
@@ -940,9 +949,10 @@ void jkxStormtrooper::ThinkNPC( ) {
 	if ( !waypointJet && spawnArgs.FindKey( "waypointJet" ) ) {
 		spawnArgs.Delete( "waypointJet" );
 	}
-	if ( end && ( health <= 0 || landed ||
-				  ( !waypointJet && !spawnArgs.GetBool( "officerJet" ) && ( !enemy.ent || enemy.ent->health <= 0 ) ) ||
-				  leader || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || IsHidden( ) ) ) {
+	if ( end && AcademyBehavior( ) &&
+		 jkx::StopJetJK3SP(
+			 end, health <= 0 || leader || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || IsHidden( ),
+			 landed, waypointJet, spawnArgs.GetBool( "officerJet" ), enemy.ent && enemy.ent->health > 0 ) ) {
 		FlyStopJK3( );
 	}
 	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
