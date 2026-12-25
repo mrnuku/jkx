@@ -29,13 +29,12 @@ static bool TurretSound( assetSet_t &assets, const idStr &name, const char *memb
 						 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	assetReference_t source;
 	const idStr		 shader = "sound/" + name;
-	const idStr		 sample = shader + ".wav";
+	idStr			 sample;
 	if ( !ResolveIcarusSound( assets, member, source ) ||
-		 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+		 !BindRetailSound( assets, source, sample, owned, 1024u * 1024u, &output, &work ) ) {
 		common->Warning( "jkxQ3Convert: missing turret sound '%s'", member );
 		return false;
 	}
-	owned.Append( sample );
 	sounds += shader + "\n{\n";
 	if ( loop ) {
 		sounds += "looping\nnoRandomStart\n";

@@ -1,6 +1,7 @@
 """Refresh the gameplay walk-IK declarations from staged assets using the native converter."""
 import argparse
 import os
+import re
 from pathlib import Path
 
 from convert_kejim_campaign import ROOT, native_run
@@ -15,13 +16,13 @@ def install_bank(retail: Path, q4: Path, victory: bool) -> None:
     runtime = stage / "jkx"
     if victory:
         bank = Path("sound/jk2_victory.sndshd")
-        samples = [Path("sound/jk2/anim/chars/kyle/misc/taunt1.wav")]
+        samples = [Path("sound/jk2/chars/kyle/misc/taunt1.wav")]
         expected, command, label = "jk2/anim/0/chars/kyle/misc/taunt1_0_0", "jk2-victory", "victory-refresh"
     else:
         bank = Path("sound/jk2_mp_splash.sndshd")
-        samples = [Path(f"sound/jk2/footstep_splash{i}.wav") for i in range(1, 5)]
+        samples = [Path(f"sound/jk2/player/footsteps/splash{i}.wav") for i in range(1, 5)]
         expected, command, label = "footstep_splash", "jk2-mp-splashes", "mp-splash-refresh"
-    paths = [*samples, bank]
+    paths = [path for path in samples if not (runtime / path).exists()] + [bank]
     ready = (runtime / bank).exists()
     if not ready:
         for path in paths:
@@ -36,7 +37,8 @@ def install_bank(retail: Path, q4: Path, victory: bool) -> None:
     if not shader or shader[0] != expected:
         raise ValueError(bank)
     for path in samples:
-        if shader.count(path.as_posix()) != 1 or (source / path).stat().st_size <= 44:
+        wave = (source if path in paths else runtime) / path
+        if shader.count(path.as_posix()) != 1 or wave.resolve() != wave or wave.stat().st_size <= 44:
             raise ValueError(path)
     if not ready:
         for path in paths:
@@ -70,8 +72,9 @@ def refresh(retail: Path, q4: Path, *, duelists_only: bool = False) -> None:
     bank = Path("sound/jk2_animation.sndshd")
     need_bank = not duelists_only and not (runtime / bank).is_file()
     if need_bank:
-        if (game / bank).exists() or (game / "sound/jk2/anim").exists():
+        if (game / bank).exists():
             raise FileExistsError("Pending Outcast animation sound export")
+        existing = set((game / "sound/jk2").rglob("*.wav"))
         commands[:0] = ["+jkxQ3Convert", "jk2-anim-sounds", str(retail)]
     label = "foot-placement-refresh"
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -80,10 +83,22 @@ def refresh(retail: Path, q4: Path, *, duelists_only: bool = False) -> None:
                render_api="vulkan" if duelists_only else None)
     outputs = set()
     if need_bank:
-        samples = set((game / "sound/jk2/anim").rglob("*.wav"))
-        if not (game / bank).is_file() or not samples:
+        samples = set(re.findall(r"^sound/\S+\.wav$", (game / bank).read_text(), re.M))
+        if not samples:
             raise RuntimeError("Missing native Outcast animation sounds")
-        outputs.update(samples)
+        for sample in samples:
+            if not re.fullmatch(r"sound/jk2/[\w./-]+\.wav", sample) or ".." in sample:
+                raise ValueError(sample)
+            source, dest = game / sample, runtime / sample
+            if source.resolve() != source or dest.resolve() != dest:
+                raise ValueError(sample)
+            if dest.exists():
+                if dest.stat().st_size <= 44 or (source.exists() and source.read_bytes() != dest.read_bytes()):
+                    raise FileExistsError(dest)
+            elif source in existing or source.stat().st_size <= 44:
+                raise ValueError(source)
+            else:
+                outputs.add(source)
         outputs.add(game / bank)
     for name in names:
         relative = Path("def") / f"{name}.def"

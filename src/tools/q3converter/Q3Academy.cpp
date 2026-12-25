@@ -2154,15 +2154,10 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 			seen.Set( cue.shader, model );
 			shaders += cue.shader + "\n{\n";
 			for ( int n = cue.first; n <= cue.last; ++n ) {
-				idStr		  source;
-				idFile_Memory audio;
-				if ( !AnimationSample( assets, cue, n, source ) || !BuildCampaignSound( assets, source, audio ) ) {
+				idStr source;
+				idStr sample;
+				if ( !AnimationSample( assets, cue, n, source ) || !BindCampaignSound( assets, source, sample ) ) {
 					common->Warning( "jkxQ3Convert: missing %s sample %d for %s", cue.sample.c_str( ), n, model );
-					return false;
-				}
-				source.StripFileExtension( );
-				const idStr sample = "sound/" + title + "/anim/" + source.Mid( 6, source.Length( ) - 6 ) + ".wav";
-				if ( !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
 					return false;
 				}
 				shaders += sample + "\n";
