@@ -75,7 +75,7 @@ class OwnershipTests(unittest.TestCase):
     def test_snapshot_is_separate(self):
         Path(".tmp").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=".tmp") as work, patch.object(placement.blocks, "OUT", Path(work)):
-            with self.assertRaisesRegex(ValueError, "No sharing.json"):
+            with self.assertRaisesRegex(ValueError, "Missing sharing.json"):
                 placement.snapshot()
             placement.blocks.write_local("sharing.json", [row("jk2mp")])
             placement.snapshot()

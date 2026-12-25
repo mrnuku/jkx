@@ -3,7 +3,12 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+import os
+from functools import partial
 from pathlib import Path
+
+from clangd_rslvr.sourcemap import reconcile
+from clangd_rslvr.sourcemap.reconcile import AXES, OK, invalidated
 
 PINS = {"jk2": "Jedi-Outcast@85f5846", "jk3": "Jedi-Academy@d71d53e",
         "openjk": "OpenJK@260c59c2", "q4": "openQ4@9453fe45b", "jkx": "jkx@HEAD"}
@@ -109,14 +114,14 @@ def mappings(register):
             yield parent, link
 
 
-def query(items):
+def query(items, *, instance="jkx"):
     from clangd_rslvr.service import api_request
     # One request serializes multiple AST loads. Cold SDK translation units
     # can take several minutes together even on the warm clangd service.
-    response = api_request(Path.cwd(), "jkx", "POST", "/v1/query",
+    response = api_request(Path.cwd(), instance, "POST", "/v1/query",
                            {"operation": "block-batch", "items": items}, timeout=720)
     if not response["clangd"].startswith("clangd version 23.1.7"):
-        raise ValueError("Check jkx service clangd version")
+        raise ValueError(f"Check {instance} service clangd version")
     return response["result"]
 
 
@@ -217,74 +222,29 @@ def save_links(path, register, text=None):
     temp.replace(path)
 
 
+def _groups(register):
+    return ((link["id"], link["jkx"]) for _, link in mappings(register))
+
+
 def inspect_targets(register, index):
-    from clangd_rslvr.blocks import resolve
-    endpoints = [(link["id"], target) for _, link in mappings(register) for target in link["jkx"]]
-    tasks = {}
-    anchors = {}
-    for _, target in endpoints:
-        old = target["descriptor"]
-        name, _, ordinal = target["symbol"].partition("@")
-        matches = index.get(name, [])
-        if ordinal.isdigit() and 0 < int(ordinal) <= len(matches):
-            # Same one-based ordering as sourcemap.resolve. The live USR still
-            # has to match, even if edits have reordered the overloads.
-            file, line, _ = matches[int(ordinal) - 1]
-        elif not ordinal and len(matches) == 1:
-            file, line, _ = matches[0]
-        else:
-            file, line = old["file"], None
-        key = (target["symbol"], old.get("width"))
-        # A whole function needs one dependency walk. Enumerating every nested
-        # branch of the campaign importer can exceed the service timeout.
-        # Collect every branch sharing a query, even when a whole-body
-        # request appears first. Search both the old lines and moved bodies.
-        anchor = {k: old[k] for k in ("kind", "line", "fingerprint")}
-        if anchor not in anchors.setdefault(key, []):
-            anchors[key].append(anchor)
-        if line and old["kind"] in {"Function", "CXXMethod", "CXXDestructor"} and not old["context"]:
-            tasks.setdefault(key, dict(operation="block-at", file=file, line=line, column=old["column"]))
-        else:
-            tasks[key] = dict(operation="block-list", file=file, line=line, width=old.get("width"))
-    for key, task in tasks.items():
-        if task["operation"] == "block-list" and task["line"]:
-            task["anchors"] = anchors[key]
-    results = {}
-    # Register order revisits the same large translation units across
-    # subsystems. Keep each file together while clangd still has its AST.
-    # The endpoint loop below restores register order for impact traversal.
-    keys = sorted(tasks, key=lambda key: tasks[key]["file"])
-    for i in range(0, len(keys), 16):
-        group = keys[i:i+16]
-        results.update(zip(group, query([tasks[k] for k in group]), strict=True))
-    for key, task in tasks.items():
-        if task["operation"] == "block-at" and results[key] == []:
-            # The declaration may have moved horizontally since review.
-            results[key], = query([dict(operation="block-list", file=task["file"], line=task["line"])])
-    report = {}
-    for identity, target in endpoints:
-        choices = results[target["symbol"], target["descriptor"].get("width")]
-        if not isinstance(choices, list) and not Path(target["descriptor"]["file"]).is_file():
-            choices = []
-        result = resolve(target["descriptor"], choices) if isinstance(choices, list) else choices
-        report.setdefault(identity, []).append(result)
-    return report
+    names = os.environ.get("JKX_SOURCEMAP_WORKERS", "").split()
+    if len({"jkx", *names}) != len(names) + 1:
+        raise ValueError("Use distinct extra resolver instances and omit the primary jkx instance")
+    if names:
+        from clangd_rslvr.service import api_request
+        database = Path("builddir/compile_commands.json").resolve()
+        for name in ["jkx", *names]:
+            status = api_request(Path.cwd(), name, "GET", "/v1/status", timeout=10)
+            actual = status["result"].get("database")
+            if not actual or Path(actual).resolve() != database or not status["clangd"].startswith("clangd version 23.1.7"):
+                raise ValueError(f"Check {name} service database and clangd version")
+    workers = [partial(query, instance=name) for name in names]
+    endpoints = ((key, target) for key, targets in _groups(register) for target in targets)
+    return reconcile.inspect_targets(endpoints, index, query, additional_workers=workers)
 
 
 def reverse(register):
-    by_file, by_usr, callers = {}, {}, {}
-    for _, link in mappings(register):
-        for endpoint in link["jkx"]:
-            d = endpoint["descriptor"]
-            by_file.setdefault(d["file"], []).append([d["line"], d["endLine"], link["id"]])
-            by_usr.setdefault(d["usr"], set()).add(link["id"])
-    for _, link in mappings(register):
-        for endpoint in link["jkx"]:
-            for dep in endpoint["descriptor"]["dependencies"]:
-                for source in by_usr.get(dep["usr"], ()):
-                    if source != link["id"]:
-                        callers.setdefault(source, set()).add(link["id"])
-    return dict(files=by_file, callers={k: sorted(v) for k, v in sorted(callers.items())})
+    return reconcile.reverse(_groups(register))
 
 
 def write_local(name, data):
@@ -292,45 +252,10 @@ def write_local(name, data):
     (OUT / name).write_text(json.dumps(data, sort_keys=True, ensure_ascii=True), encoding="utf8")
 
 
-AXES = ("structure", "callTree", "behavior")
-OK = {"unchanged", "relocated"}
-
-
-def invalidated(result):
-    if result["status"] in OK:
-        return set()
-    changed = set(result.get("changed", ()))
-    if result["status"] != "modified" or changed - {"dependencies", "fingerprint", "guards"}:
-        return set(AXES)
-    return {"callTree", "behavior"} if "dependencies" in changed else {"behavior"}
-
-
 def impacts(register, results):
-    """Propagate within each variant. Keep one shortest causal path per root."""
-    lookup = {link["id"]: (p, link) for p, link in mappings(register)}
-    graph = reverse(register)["callers"]
-    changes = []
-    for identity, entries in results.items():
-        axes = set().union(*(invalidated(entry) for entry in entries))
-        if not axes:
-            continue
-        _, root = lookup[identity]
-        for title in ("jk2", "jk3"):
-            variant = title + root["mode"]
-            queue = [[identity]]
-            seen = set()
-            for chain in queue:
-                current = chain[-1]
-                parent, link = lookup[current]
-                if (current in seen or title not in link or link["mode"] != root["mode"]
-                        or variant not in link.get("variants", [variant])):
-                    continue
-                seen.add(current)
-                active = axes if len(chain) == 1 else axes - {"structure"}
-                changes.append(dict(id=parent["id"], variant=variant, chain=chain,
-                                    axes=sorted(active), runtime="behavior" in active))
-                queue.extend(chain + [child] for child in graph.get(current, []))
-    return changes
+    groups = ((link["id"], parent["id"], sorted(applicable(link)), link["jkx"])
+              for parent, link in mappings(register))
+    return reconcile.impacts(groups, results)
 
 
 def check(register, index):
@@ -390,44 +315,7 @@ DISPATCH_NAMES = {
 
 
 def sharing_impacts(register, results):
-    """Review reachability at the changed endpoint and its direct dispatch edges.
-
-    The reverse graph in impacts() answers a different question. A caller can
-    observe a changed result without changing which variants execute it.
-    """
-    affected = set()
-    callees = set()
-    endpoints = []
-    for _, link in mappings(register):
-        key = link["id"]
-        for i, target in enumerate(link["jkx"], 1):
-            old = target["descriptor"]
-            endpoints.append((key, i, old["usr"]))
-            if key not in results:
-                continue
-            result = results[key][i - 1]
-            if result["status"] in OK:
-                continue
-            current = result.get("current", {})
-            changes = set(result.get("changed", ()))
-            before, after = [
-                {dep["usr"] for dep in desc.get("dependencies", ()) if dep.get("usr")}
-                for desc in (old, current)
-            ]
-            # A new or removed call affects the destination even if its own
-            # body is unchanged. Never join unrelated locals on an empty USR.
-            edges = before ^ after
-            # Negating a mode check can leave both the statement shape and
-            # the set of references intact, including in whole functions.
-            dispatch = any(dep.get("name") in DISPATCH_NAMES for dep in old.get("dependencies", ()))
-            gate = (result["status"] != "modified" or not changes or not current
-                    or bool(changes - {"fingerprint", "dependencies"})
-                    or ("fingerprint" in changes and dispatch))
-            if gate or edges:
-                affected.add((key, i))
-                callees.update(before | after if gate else edges)
-    affected.update((key, i) for key, i, usr in endpoints if usr in callees)
-    return affected
+    return reconcile.sharing_impacts(_groups(register), results, DISPATCH_NAMES)
 
 
 def invalidate_sharing(register, results):
