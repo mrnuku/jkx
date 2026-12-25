@@ -467,66 +467,19 @@ def refresh(args):
             pending.rmdir()
 
 
-def check_siege_starts(run, maps, stem, objectives):
-    """Exercise group activation directly or through Korriban objective and relay entities."""
-    source = json.loads((maps / f"{stem}.entities.json").read_text())
-    starts = {e["id"]: dict(e["pairs"]) for e in source["entities"]
-              if dict(e["pairs"]).get("classname") in ("info_player_siegeteam1", "info_player_siegeteam2")}
-    commands = [f"spawnServer jk3/{stem}", "wait 400", "openq4_reportMPState"]
-    for index, team in enumerate(("Strogg", "Marine"), 1):
-        if objectives:
-            if index == 1:
-                commands.extend(["damage q3_breakable_579 1 damage_bryar_player",
-                                 "damage q3_breakable_579 1499 damage_saber_brush",
-                                 "echo SIEGE_GATE_STILL_CLOSED", "wait 2",
-                                 "damage q3_breakable_579 1 damage_saber_brush"])
-            else:
-                commands.extend(["trigger q3_siege_286", "trigger q3_siege_602",
-                                 "trigger q3_siege_603", "waitMsec 5500"])
-        else:
-            groups = (f"spawnset{index}", f"spawnset{index + 1}")
-            commands.extend(f"trigger q3_start_{i}" for i, fields in starts.items() if fields.get("targetname") in groups)
-        commands.extend([f"set ui_team {team}", "waitMsec 6000", "openq4_reportMPState"])
-    commands += ["echo JKX_SIEGE_SPAWNS_END", "quit", ""]
-    cfg = PROFILE / "jkx/configs/siege-starts.cfg"
-    with cfg.open("x", encoding="ascii") as stream:
-        stream.write("\n".join(commands))
-    try:
-        log = run("siege-objectives" if objectives else "siege-starts", ["+set", "developer", "1", "+set", "ui_team", "Marine",
-                                   "+set", "r_useLightGrid", "0", "+set", "d_predictionLog", "1",
-                                   "+set", "com_skipLoadingContinue", "1", "+exec", f"configs/{cfg.name}"])
-    finally:
-        cfg.unlink()
-    choices = re.findall(r"JKX_SIEGE_START slot=0 team=(\d) role=(\w+) entity=q3_start_(\d+) candidates=(\d+)", log)
-    if "JKX_SIEGE_SPAWNS_END" not in log or len(choices) != 3 or "entity not found" in log:
-        raise RuntimeError(f"Incomplete Siege start test {choices}")
-    for index, (team, role, entity, count) in enumerate(choices):
-        expected = f"info_player_siegeteam{1 + index % 2}"
-        pool = [i for i, fields in starts.items() if fields["classname"] == expected
-                and fields.get("targetname") == f"spawnset{index + 1}"]
-        if int(team) != index % 2 or role != expected or int(entity) not in pool or int(count) != len(pool):
-            raise RuntimeError(f"Unexpected Siege pool {index + 1} in {choices}")
-    if objectives:
-        events = re.findall(r"JKX_SIEGE_(REVEAL|OBJECTIVE) side=1 objective=(\d+)", log)
-        counter = re.findall(r"JKX_SIEGE_COUNTER entity=q3_siege_604 remaining=(\d+)", log)
-        if (sorted(i for event, i in events if event == "REVEAL") != ["2", "3", "4", "5"] or
-                events[-1] != ("REVEAL", "5") or
-                [i for event, i in events if event == "OBJECTIVE"] != ["1", "2", "3", "4"] or
-                counter != ["2", "1", "0"]):
-            raise RuntimeError(f"Unexpected Siege objectives or crystal counter {events} {counter}")
-        starts_at = re.findall(r"JKX_SIEGE_BREAK entity=q3_breakable_(\d+) time=(\d+) delay=(\d+)", log)
-        opens = re.findall(r"JKX_SIEGE_OPEN entity=q3_breakable_(\d+) time=(\d+) hidden=1 contents=0", log)
-        if ([i for i, _, _ in starts_at] != ["579", "585"] or [i for i, _ in opens] != ["579", "585"] or
-                "SIEGE_GATE_STILL_CLOSED" not in log or
-                log.index("JKX_SIEGE_OPEN entity=q3_breakable_585") > log.index("JKX_SIEGE_REVEAL side=1 objective=5") or
-                log.index("SIEGE_GATE_STILL_CLOSED") > log.index("JKX_SIEGE_BREAK entity=q3_breakable_579")):
-            raise RuntimeError(f"Unexpected Siege brush sequence {starts_at} {opens}")
-        for (_, start, delay), (_, opened), expected in zip(starts_at, opens, (0, 5000)):
-            if int(delay) != expected or not expected <= int(opened) - int(start) <= expected + 16:
-                raise RuntimeError(f"Incorrect Siege brush delay {starts_at} {opens}")
-        print("Siege brush transitions", starts_at, opens)
-        print("Siege objective events", events, counter)
-    print("Siege point activation", choices)
+def check_siege_starts(args):
+    """Siege waits for opponents. Run both cases through the same two-seat harness."""
+    command = [sys.executable, str(ROOT / "tools/tests/jkx_mp_prediction.py"),
+               "--q4", str(args.q4.resolve(strict=True)), "--x", str(args.x), "--" + args.step]
+    content = args.siege_content
+    # Prefer this tool's own unpublished conversion over an older prediction
+    # compile, but never shadow a published arena with a lower-priority path.
+    if (not content and not (RUNTIME / "jkx/maps/jk3/siege_korriban.map").exists()
+            and (PROFILE / "jkx/maps/jk3/siege_korriban.proc").is_file()):
+        content = "charge-light"
+    if content:
+        command.extend(["--siege-content", content])
+    subprocess.run(command, check=True, timeout=args.timeout)
 
 
 def main():
@@ -538,6 +491,9 @@ def main():
     arenas.append("siege_korriban")
     parser.add_argument("--timeout", type=int, default=1800, help="Seconds per native phase, including dense arena grid bakes")
     parser.add_argument("--map", choices=arenas, default="ffa3")
+    parser.add_argument("--x", type=int, default=7680, help="Secondary display X for two-client Siege checks")
+    parser.add_argument("--siege-content", choices=("installed", "compile", "charge-light"),
+                        help="Siege check content source (default: installed arena, then isolated conversion)")
     parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh", "siege-starts", "siege-objectives"])
     args = parser.parse_args()
     if args.timeout < 1:
@@ -550,8 +506,8 @@ def main():
     if args.step in ("siege-starts", "siege-objectives"):
         if stem != "siege_korriban":
             parser.error("Siege checks require --map siege_korriban")
-        mode = "Team DM"
-    elif args.step == "grid":
+        return check_siege_starts(args)
+    if args.step == "grid":
         declaration = (PROFILE / f"jkx/def/jk3_{stem}.def").read_text()
         mode = next((name for name in ("CTF", "DM", "Duel", "Team DM") if f'"{name}" "1"' in declaration), None)
         if not mode:
@@ -567,9 +523,7 @@ def main():
                                         "+set", "com_showLightCount", "1", *command], args.timeout,
                           visible=True, arena_mode=mode)
 
-    if args.step in ("siege-starts", "siege-objectives"):
-        check_siege_starts(run, maps, stem, args.step == "siege-objectives")
-    elif args.step == "refresh":
+    if args.step == "refresh":
         refresh(args)
     elif args.step == "scene":
         log = run(f"{stem}-scene", CONVERT + ["scene", str(source(base, stem)), "0", stem, str(base),
