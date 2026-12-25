@@ -1037,8 +1037,19 @@ samples directly from `sound/ambience/`. Both titles' 44.1 kHz PCM16
 media samples match the original amplitudes after unsigned-to-signed
 expansion. Recheck the beam shader and loose export before retiring them.
 
+Q6 voice and scene binding now uses the winning retail member for
+Outcast NPC voices, Academy voice banks and numbered deflections, both
+Jaden dialogue profiles, scene cues, speakers, ambient sets and target
+music. Keep generated shader identifiers where they carry script,
+caption or playback semantics. The native producer binds the physical
+sample. Do not repair paths in the installer catalog or staging scripts.
+The Academy taunt consumer now selects numbered retail basenames after
+profile selection. Campaign and affected scene handler revisions change
+independently of media and compiled-map versions.
+
 Continue the PK3 ownership review with the remaining native effect and
-weapon banks, shared bounce samples and scripted scene cues. Audit
+weapon banks, shared bounce samples and the numbered trigger and runner
+sounds still emitted through `TurretSound`. Audit
 pose-dependent rack weapons and material derivatives independently of
 the ordinary MD3 item set.
 

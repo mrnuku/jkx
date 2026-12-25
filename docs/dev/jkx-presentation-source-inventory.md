@@ -27,6 +27,37 @@ This leaves character-specific voice selection there for separate review.
 These are source and package checks. The review does not change gameplay
 scores or certify live voice, combat or mixed-title playback.
 
+## Q6 retail voice and scene audio
+
+The retail speaker directory and numbered basename identify a recording.
+The shader still owns the playback policy. JK2SP resolves the NPC, Jedi
+and Shadow directories from the character definition. JK3SP voice banks
+and deflection jobs use the same path as animation events. In
+`jkx::TauntSoundJK3` the profile has already selected the bank, so the
+numbered search compares the retail basename and retries slot one.
+An unnumbered taunt still cannot satisfy that search. Neither the draw
+nor the actor's channel changes. Academy's alternate dialogue binds
+the corresponding female recording and retains the original subtitle.
+
+Both SP and MP scene exports preserve trigger, speaker, local ambient,
+intro and loop identities. A default cue now explicitly references its
+sample without adding attenuation or global playback flags. The SP
+intro/loop distinction and MP dynamic score selection still precede
+sample binding. Missing subwaves retain their slots. Installer exports
+verify the title volume. Loose exports compare existing PCM before
+reuse and leave pre-existing samples out of rollback.
+
+Other exporters still use exclusive file creation by default. Their
+dependency on the sound writer acquired a comparison parameter, with
+no change to their choices. The Kejim Base security definition also
+reflects the earlier key model migration in `50fb3ed55`. The control
+panel still uses the dedicated MD3 export and the key now comes from
+the item binding. Neither changes starting weapons.
+
+Recheck numbered taunts, mover sounds, dialogue and music playback in
+the grouped runtime qualification. Package closure alone cannot verify
+channel priority or audible results.
+
 ## JK2MP bolt flight
 
 ### 2026-12-13 — Model-less projectile flight

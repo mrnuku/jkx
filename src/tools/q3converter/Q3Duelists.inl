@@ -134,8 +134,9 @@ static bool DeflectVoice( assetSet_t &assets, idDict &profile, idDict &speakers,
 			assetReference_t ref;
 			const idStr		 path = va( "sound/chars/%s/misc/deflect%d.mp3", speaker.c_str( ), i );
 			if ( assets.Find( path, ref ) ) {
-				jobs += va( "sound %s %s_deflect%d\n", path.c_str( ), speaker.c_str( ), i );
-				samples += va( "sound/jk3/%s_deflect%d.wav\n", speaker.c_str( ), i );
+				const idStr stem = VoiceSampleStem( path );
+				jobs += "sound " + path + " " + stem + "\n";
+				samples += "sound/jk3/" + stem + ".wav\n";
 			}
 		}
 		if ( samples.IsEmpty( ) ) {

@@ -43,12 +43,11 @@ static bool ExportAmbientSet( const localSoundSet_t &set, assetSet_t &assets, co
 		}
 		const idStr suffix = loop ? "loop" : va( "wave%d", i );
 		const idStr shader = "sound/" + root + va( "ambient_%d_", index ) + suffix;
-		const idStr path   = shader + ".wav";
+		idStr		path;
 		if ( !AddAmbientKey( cues, prefix + suffix, shader ) ||
-			 !ExportResolvedSound( assets, source, path, 16u * 1024u * 1024u, &output, &work ) ) {
+			 !BindRetailSound( assets, source, path, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 			return false;
 		}
-		owned.Append( path );
 		sounds += shader + "\n{\nglobal\n";
 		if ( loop ) {
 			sounds += "looping\n";

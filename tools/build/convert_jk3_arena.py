@@ -314,7 +314,8 @@ def arena_actor_media(game, stem, text):
             if f'"fx_teleport_{part}" "{graph}"' not in text:
                 raise ValueError(f"Missing teleport effect binding for {graph}")
             keys.add(graph + ".fx")
-    keys.update(sample + ".wav" for sample in re.findall(rf'"(sound/{root}_cue_\d+)"', text))
+    for cue in re.findall(rf'"sound/{root}_cue_(\d+)"', text):
+        keys.add(f"sound/{name}_cue_{cue}.sndshd")
     if f'"classname" "{npc}_spawner"' in text:
         declaration = f"def/{name}_npcs.def"
         index = f"models/{root}_npc_rancor.q3anims"
@@ -362,8 +363,6 @@ def publish(stem, retained=None):
         raise ValueError("Expected Academy arena identity and starts")
     keys.update(lighting_files(game, stem))
     keys.update(scene_audio(game, stem))
-    for pattern in (f"sound/jk3/{stem}_siege_cue_*.wav", f"sound/jk3_{stem}_siege_cue_*.sndshd"):
-        keys.update(path.relative_to(game).as_posix() for path in game.glob(pattern) if path.is_file())
     keys.update(runner_media(game, stem))
     materials = game / "materials/jk3"
     keys.add(f"materials/jk3/{stem}.mtr")

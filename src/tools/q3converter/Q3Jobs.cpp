@@ -96,7 +96,7 @@ bool RunJob( const idStrList &words, const char *retail, bool allowVoice, campai
 		args.AppendArg( "anatomical" );
 	}
 	cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, args );
-	return Generated( output );
+	return Generated( output ) || ( op == "sound" && destination && destination->HasOutput( output ) );
 }
 } // namespace
 

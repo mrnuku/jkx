@@ -173,8 +173,8 @@ void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity ) {
 	if ( shader ) {
 		// CG_RegisterCustomSounds retries only the first numbered slot.
 		// The separate unnumbered taunt in the same shader is not a match.
-		const idStr wanted	 = va( "%s_%s%d", profile, bank, variant );
-		const idStr fallback = va( "%s_%s1", profile, bank );
+		const idStr wanted	 = va( "%s%d", bank, variant );
+		const idStr fallback = va( "%s1", bank );
 		for ( int i = 0; i < shader->GetNumSounds( ); ++i ) {
 			idStr sample = shader->GetSound( i );
 			sample.StripPath( );

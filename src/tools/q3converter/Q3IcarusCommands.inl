@@ -31,6 +31,12 @@ static void ExportIcarusSound( const char *base, const char *member, const char 
 		common->Warning( "jkxQ3Convert: cannot find retail sound '%s'", member );
 		return;
 	}
+	if ( canonical ) {
+		idStr	  wave;
+		idStrList owned;
+		BindRetailSound( assets, reference, wave, owned, 16u * 1024u * 1024u, NULL, NULL );
+		return;
+	}
 	ExportResolvedSound( assets, reference, outputNamespace.Assets( "sound" ) + stem + ".wav" );
 }
 
@@ -425,9 +431,9 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 			published.Append( sound.path );
 			if ( sound.mode != ICARUS_SOUND_DEFAULT ) {
 				idStr shader;
-				success =
-					ExportIcarusSoundShader( sound.path, shader, outputBudget, false, sound.mode == ICARUS_SOUND_GLOBAL,
-											 sound.mode == ICARUS_SOUND_LOOP, sound.mode == ICARUS_SOUND_ARENA );
+				success = ExportIcarusSoundShader( sound.path, sound.path, shader, outputBudget, false,
+												   sound.mode == ICARUS_SOUND_GLOBAL, sound.mode == ICARUS_SOUND_LOOP,
+												   sound.mode == ICARUS_SOUND_ARENA );
 				if ( success ) {
 					published.Append( shader );
 				}

@@ -752,12 +752,20 @@ static idStr RetailWavePath( const char *member ) {
 }
 
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
+#ifdef JKX_SETUP
+static bool InstalledSound( const char *path, bool &found );
+#endif
+
+static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source, idStr &wave, idStrList &owned,
+							 uint64_t limit, uint64_t *outputBudget, uint64_t *workBudget );
+
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
-								 uint64_t *workBudget = NULL, bool refreshOwned = false );
+								 uint64_t *workBudget = NULL, bool refreshOwned = false, bool compareExisting = false );
 
-static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
-									 bool globalVoice = false, bool looping = false, bool arena = false );
+static bool ExportIcarusSoundShader( const idStr &key, const idStr &sample, idStr &output, uint64_t &outputBudget,
+									 bool music = false, bool globalVoice = false, bool looping = false,
+									 bool arena = false );
 static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, const char *stem,
 									const idList<icarusSoundEntry_t> &sounds, idStrList &owned );
 static bool PublishGeneratedFile( const idStr &output, const void *data, int length );
@@ -872,12 +880,11 @@ static bool PublishLocalSound( assetSet_t &assets, const idStr &name, const idSt
 		return true;
 	}
 	const idStr leaf = name + ( slot ? va( "_%d", slot ) : "_loop" );
-	const idStr path = outputNamespace.Assets( "sound" ) + leaf + ".wav";
-	if ( !ExportResolvedSound( assets, source, path, 16u * 1024u * 1024u, &outputBudget, &work ) ) {
+	idStr		path;
+	if ( !BindRetailSound( assets, source, path, owned, 16u * 1024u * 1024u, &outputBudget, &work ) ) {
 		common->Warning( "jkxQ3Convert: cannot export local ambient sample '%s'", sample.c_str( ) );
 		return false;
 	}
-	owned.Append( path );
 
 	// The set's own gain and radius are applied in addition to normal spatialization.
 	const idStr shader = idStr( outputNamespace.assets ) + "_" + leaf;
@@ -10134,8 +10141,8 @@ bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &
 }
 
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
-								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget,
-								 bool refreshOwned ) {
+								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget, bool refreshOwned,
+								 bool compareExisting ) {
 	idList<unsigned char> bytes;
 	const uint64_t		  maxInput = 16u * 1024u * 1024u;
 	if ( !assets.Read( reference, bytes, inputLimit < maxInput ? inputLimit : maxInput ) ) {
@@ -10148,6 +10155,28 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 			return false;
 		}
 		*workBudget -= work;
+	}
+	if ( compareExisting ) {
+		// A loose export may share a sample with another map. Never claim
+		// another export's file for rollback, or accept a different override.
+		idFile_Memory audio;
+		const bool	  mp3 = idStr::CheckExtension( reference.name, ".mp3" );
+		if ( !( mp3 ? WriteDecodedMp3( bytes, audio, inputLimit ) : WriteRetailWave( bytes, audio, inputLimit ) ) ) {
+			return false;
+		}
+		idFileLocal existing( fileSystem->OpenFileRead( output ) );
+		if ( !static_cast<idFile *>( existing ) || existing->Length( ) != audio.Length( ) ) {
+			return false;
+		}
+		byte buffer[ 8192 ];
+		for ( int offset = 0; offset < audio.Length( ); ) {
+			const int count = Min( int( sizeof( buffer ) ), audio.Length( ) - offset );
+			if ( existing->Read( buffer, count ) != count || memcmp( buffer, audio.GetDataPtr( ) + offset, count ) ) {
+				return false;
+			}
+			offset += count;
+		}
+		return true;
 	}
 	const idStr pending = output + ".pending";
 	if ( ( !refreshOwned && fileSystem->ReadFile( output, NULL ) >= 0 ) ||
@@ -10179,6 +10208,30 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 		return false;
 	}
 	common->Printf( "jkxQ3Convert: exported sound '%s' -> %s\n", reference.name, output.c_str( ) );
+	return true;
+}
+
+static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source, idStr &wave, idStrList &owned,
+							 uint64_t limit, uint64_t *outputBudget, uint64_t *workBudget ) {
+	wave = RetailWavePath( source.name );
+#ifdef JKX_SETUP
+	bool found = false;
+	if ( !InstalledSound( wave, found ) ) {
+		common->Warning( "jkxQ3Convert: missing installed retail sample '%s'", wave.c_str( ) );
+		return false;
+	}
+	if ( found ) {
+		return true;
+	}
+#endif
+	const bool exists = fileSystem->ReadFile( wave, NULL ) >= 0;
+	if ( !ExportResolvedSound( assets, source, wave, limit, outputBudget, workBudget, false, exists ) ) {
+		common->Warning( "jkxQ3Convert: cannot bind retail sample '%s'", wave.c_str( ) );
+		return false;
+	}
+	if ( !exists ) {
+		owned.Append( wave );
+	}
 	return true;
 }
 
@@ -10651,9 +10704,9 @@ static void ExportJK2ObjectivePresentation( const char *base, bool batch ) {
 					kejimObjectiveCount + OUTCAST_FAILURE_COUNT );
 }
 
-static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music,
-									 bool globalVoice, bool looping, bool arena ) {
-	idStr shader = sample;
+static bool ExportIcarusSoundShader( const idStr &key, const idStr &sample, idStr &output, uint64_t &outputBudget,
+									 bool music, bool globalVoice, bool looping, bool arena ) {
+	idStr shader = key;
 	shader.StripFileExtension( );
 	idStr basename = shader;
 	basename.StripPath( );
@@ -15135,8 +15188,8 @@ static bool ReadNpcVoiceDirectories( const idList<unsigned char> &bytes, const c
 }
 
 static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const npcVoiceCue_t &cue,
-							   const idStr &directory, idStr &defs, idStr &declarations, idList<idStr> &owned,
-							   uint64_t &output, uint64_t &work, const idStr &prefix ) {
+							   const idStr &directory, idStr &defs, idStr &declarations, idDict &samples,
+							   idList<idStr> &owned, uint64_t &output, uint64_t &work, const idStr &prefix ) {
 	idStr	  waves;
 	const int variants = cue.numbered ? 5 : 1;
 	for ( int index = 0; !directory.IsEmpty( ) && index < variants + int( cue.unnumberedFallback ); ++index ) {
@@ -15154,14 +15207,26 @@ static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const np
 		if ( !assets.Find( member + ".wav", reference ) && !assets.Find( member + ".mp3", reference ) ) {
 			continue;
 		}
-		const idStr wave = idStr( "sound/jk2/npc_voice/" ) + directory + "/" + sample + ".wav";
-		const idStr dest = prefix + wave;
-		if ( owned.FindIndex( dest ) < 0 ) {
-			if ( owned.Num( ) >= 512 ||
-				 !ExportResolvedSound( assets, reference, dest, 2u * 1024u * 1024u, &output, &work ) ) {
+		// Profiles and categories can resolve to the same retail cue. Count
+		// reused samples too, but roll back only files created by this bundle.
+		idStr wave = samples.GetString( reference.name );
+		if ( wave.IsEmpty( ) ) {
+			constexpr uint64_t limit = 2u * 1024u * 1024u;
+			if ( samples.GetNumKeyVals( ) >= 512 ) {
 				return false;
 			}
-			owned.Append( dest );
+			if ( !prefix.IsEmpty( ) ) {
+				// Refresh stages an isolated copy without changing shader paths.
+				wave			 = RetailWavePath( reference.name );
+				const idStr dest = prefix + wave;
+				if ( !ExportResolvedSound( assets, reference, dest, limit, &output, &work ) ) {
+					return false;
+				}
+				owned.Append( dest );
+			} else if ( !BindRetailSound( assets, reference, wave, owned, limit, &output, &work ) ) {
+				return false;
+			}
+			samples.Set( reference.name, wave );
 		}
 		waves += wave + "\n";
 	}
@@ -15249,6 +15314,7 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 		{ "gasp", "gasp", NPC_VOICE_REGULAR, false },		 { "pushfail", "pushfail", NPC_VOICE_JEDI, false } };
 	idStr		  defs = va( "// Retail ext_data/npcs.cfg SHA-256 %s\n", hash );
 	idStr		  declarations;
+	idDict		  samples;
 	idList<idStr> owned;
 	uint64_t	  output  = 64u * 1024u * 1024u;
 	uint64_t	  work	  = bspSettings_t( ).maximumReferences;
@@ -15276,8 +15342,8 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 													: int( sizeof( cues ) / sizeof( cues[ 0 ] ) );
 		for ( int cueIndex = 0; cueIndex < cueCount; ++cueIndex ) {
 			const npcVoiceCue_t &cue = selectedCues[ cueIndex ];
-			if ( !ExportNpcVoiceCue( assets, profile, cue, directories[ cue.source ], defs, declarations, owned, output,
-									 work, prefix ) ) {
+			if ( !ExportNpcVoiceCue( assets, profile, cue, directories[ cue.source ], defs, declarations, samples,
+									 owned, output, work, prefix ) ) {
 				success = false;
 				break;
 			}
@@ -15289,11 +15355,10 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 	}
 	if ( success && !declarations.IsEmpty( ) &&
 		 PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
-		const int samples = owned.Num( );
 		owned.Append( sounds );
 		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
 			common->Printf( "jkxQ3Convert: exported %d native JK2 NPC voice profiles and %d retail samples\n",
-							bundle.count, samples );
+							bundle.count, samples.GetNumKeyVals( ) );
 			return;
 		}
 	}
@@ -16992,10 +17057,6 @@ static void ExportSaberBounce( assetSet_t &assets ) {
 	}
 	common->Printf( "jkxQ3Convert: exported three shared saber bounce sounds\n" );
 }
-
-#ifdef JKX_SETUP
-static bool InstalledSound( const char *path, bool &found );
-#endif
 
 static void ExportOutcastSounds( const char *base, const char *const *samples, int count ) {
 	assetSet_t assets;
