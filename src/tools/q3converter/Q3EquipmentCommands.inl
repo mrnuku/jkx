@@ -163,6 +163,10 @@ static bool DispatchEquipmentCommand( const idCmdArgs &args ) {
 		ExportJK2TurretEffects( args.Argv( 2 ) );
 		return true;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "outcast-saber-sounds" ) ) {
+		ExportOutcastSaberSounds( args.Argv( 2 ) );
+		return true;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "saber-bounce" ) ) {
 		assetSet_t assets;
 		if ( OpenSources( args.Argv( 2 ), assets ) ) {

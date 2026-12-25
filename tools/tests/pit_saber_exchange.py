@@ -4285,7 +4285,8 @@ void presentAlternateTarget() {
         return_original = original.split("NPC_RETURN_ORIGINAL ", 1)[1]
         catch = r"^DUEL_SABER_CATCH t=(\d+) actor=desann$"
         catch_time = re.search(catch, original, re.M)[1]
-        for section, cues in ((original, ("saberspin2", "saberhum2")), (restored, ("saberspin2", "saberhum2")),
+        for section, cues in ((original, ("weapons/saber/saberspin2", "saberhum2")),
+                              (restored, ("weapons/saber/saberspin2", "saberhum2")),
                               (return_only, ("saberhum2",))):
             assert not re.search(r"^SABER_HELD_HUM .*actor=player1 ", section, re.M), "Idle spectator hum restarted"
             completed = re.search(catch, section, re.M)
@@ -4293,7 +4294,7 @@ void presentAlternateTarget() {
             snapshots = re.findall(r"SOUND_OUTPUT .*?SOUND_VOICES_END", section[:completed.start()], re.S)
             assert len(snapshots) == len(cues)
             for snapshot, cue in zip(snapshots, cues, strict=True):
-                voices = re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/(saberspin2|saberhum2)\.wav$", snapshot, re.M)
+                voices = re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/(weapons/saber/saberspin2|saberhum2)\.wav$", snapshot, re.M)
                 assert len(re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/saberhum4\.wav$", snapshot, re.M)) == 1
                 assert voices == [cue], (cue, voices)
             assert f"SABER_HELD_HUM t={int(catch_time) + 16} actor=desann sample=" in section

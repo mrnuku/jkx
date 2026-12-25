@@ -932,6 +932,17 @@ shader names, loop flags and transition times. The independent loose
 44 step samples. Preserve earlier developer outputs with existing receipts.
 See [saber playback ownership](../jkx-saber-source-inventory.md#q6-retail-saber-samples).
 
+The follow-up combined installation in
+`.tmp/jkx/retail-pack/20261225T192225.484516Z/` passed offline reuse.
+The only member changes against the prior 15 packages were removal of
+the five flat Outcast saber samples (243,056 bytes before compression).
+The title-qualified replacements in both games matched each removed
+sample byte for byte. The native Outcast sound export checks existing
+members before resuming. Loose Academy conversion also requests the
+third spin sample, which has no animation cue. See the [direct playback
+review](../jkx-saber-source-inventory.md#q6-direct-flight-and-impact-playback).
+This comparison covers package contents, not gameplay feedback.
+
 The writer still verifies identical outputs after conversion. Eliminate
 duplicate decoding by resolving a job against its verified media owner
 before requesting the campaign export. Keep the standalone loose path

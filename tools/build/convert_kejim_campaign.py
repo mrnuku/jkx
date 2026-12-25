@@ -235,13 +235,15 @@ JEDI_SOUND_CUES = {
     "player_pushed2": "sound/chars/kyle/misc/pushed2.mp3",
     "player_pushed3": "sound/chars/kyle/misc/pushed3.mp3",
     "player_saber_jump": "sound/chars/kyle/misc/jump1.mp3",
-    **{f"saberspin{i}": f"sound/weapons/saber/saberspin{i}.wav" for i in range(1, 4)},
     **{f"saberhum{i}": f"sound/weapons/saber/saberhum{i}.wav" for i in range(2, 6)},
     **{f"saberhup{i}": f"sound/weapons/saber/saberhup{i}.mp3" for i in range(2, 10)},
     **{cue: f"sound/weapons/saber/{cue}.mp3" for cue in
        ("enemy_saber_on", "enemy_saber_off", "bounce1", "bounce2", "bounce3", "saber_catch")},
     **{f"blaster_reflect{i}": f"sound/weapons/blaster/reflect{i}.mp3" for i in range(1, 4)},
 }
+
+OUTCAST_SABER_SOUNDS = [f"sound/jk2/weapons/saber/{cue}.wav" for cue in
+                         ("saberspin", "saberhit", "saberspin1", "saberspin2", "saberspin3")]
 
 
 def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str) -> dict:
@@ -269,6 +271,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "targeting": ["materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd"],
         "portableSentryClips": PAS_CLIPS,
         "jediBladeCues": JEDI_SOUND_CUES,
+        "outcastSaberSounds": OUTCAST_SABER_SOUNDS,
         "forcePuff": "gfx/effects/force_push.jpg",
     }
 
@@ -603,6 +606,11 @@ def export_jedi_sounds(run, game: Path, retail: Path | None) -> list[Path]:
             if retail is None:
                 raise ValueError("The Outcast retail base is required to convert missing Jedi sounds")
             commands.extend(("+jkxQ3Convert", "sound", str(retail), JEDI_SOUND_CUES[sample.stem], sample.stem))
+    if any(not (game / path).is_file() for path in OUTCAST_SABER_SOUNDS):
+        if retail is None:
+            raise ValueError("The Outcast retail base is required to convert missing saber sounds")
+        commands.extend(("+jkxQ3Convert", "--title", "jk2", "outcast-saber-sounds", str(retail)))
+    samples.extend(map(Path, OUTCAST_SABER_SOUNDS))
     if commands:
         run("jedi-blade-sounds", commands)
     for sample in samples:

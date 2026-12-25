@@ -16945,6 +16945,42 @@ static void ExportSaberBounce( assetSet_t &assets ) {
 	common->Printf( "jkxQ3Convert: exported three shared saber bounce sounds\n" );
 }
 
+static void ExportOutcastSaberSounds( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	// Flight and MP impact playback address individual samples, independent of the contact shaders.
+	const char *const samples[] = { "saberspin.wav", "saberspin1.wav", "saberspin2.wav", "saberspin3.wav",
+									"saberhit.mp3" };
+	for ( const char *sample : samples ) {
+		const idStr	  member = idStr( "sound/weapons/saber/" ) + sample;
+		const idStr	  output = RetailWavePath( member );
+		idFile_Memory audio;
+		if ( !BuildCampaignSound( assets, member, audio ) ) {
+			common->Warning( "jkxQ3Convert: missing Outcast saber sound '%s'", member.c_str( ) );
+			return;
+		}
+		const int length = fileSystem->ReadFile( output, NULL );
+		if ( length >= 0 ) {
+			void	  *data = NULL;
+			const bool same = length == audio.Length( ) && fileSystem->ReadFile( output, &data ) == length && data &&
+							  !memcmp( data, audio.GetDataPtr( ), length );
+			if ( data ) {
+				fileSystem->FreeFile( data );
+			}
+			if ( !same ) {
+				common->Warning( "jkxQ3Convert: conflicting Outcast saber sound '%s'", output.c_str( ) );
+				return;
+			}
+		} else if ( fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
+					!PublishGeneratedFile( output, audio.GetDataPtr( ), audio.Length( ) ) ) {
+			common->Warning( "jkxQ3Convert: could not export Outcast saber sound '%s'", member.c_str( ) );
+			return;
+		}
+	}
+}
+
 static void ExportJK2SaberContacts( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {

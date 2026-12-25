@@ -2482,6 +2482,8 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 		}
 		shaders += "}\n";
 	}
+	// FlightSound selects all three ranks. The frame cues above only supply spins 1 and 2.
+	jobs += "sound sound/weapons/saber/saberspin3.wav weapons/saber/saberspin3\n";
 	// The first sample also has its own authored frame cue.
 	for ( int i = 2; i <= 3; ++i ) {
 		jobs += va( "sound sound/weapons/saber/saberhitwall%d.mp3 weapons/saber/saberhitwall%d\n", i, i );
