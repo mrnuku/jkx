@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../entity/ItemMotion.h"
 #include "../mp/Player.h"
+#include "../weapon/SaberBlade.h"
 #include "BrushDamage.h"
 #include "SiegeItem.h"
 #include "SiegeItemPolicy.h"
@@ -131,6 +132,10 @@ void jkxSiegeItem::Release( bool death ) {
 	}
 	releasing = true;
 	if ( death ) {
+		if ( carrier.GetEntity( ) ) {
+			// The immediate death hook precedes the next 50 ms item think.
+			SetOrigin( jkx::OutcastActorOrigin( *carrier.GetEntity( ) ) );
+		}
 		idEntityPtr<idEntity> self( this );
 		Fire( "source_target6" );
 		if ( !self.GetEntity( ) ) {
@@ -138,9 +143,9 @@ void jkxSiegeItem::Release( bool death ) {
 		}
 	}
 	idPlayer *player = carrier.GetEntity( );
-	if ( !finished && death && player && !jkx::NoDrop( *this, player->GetPhysics( )->GetOrigin( ) ) ) {
+	if ( !finished && death && player && !jkx::NoDrop( *this, jkx::OutcastActorOrigin( *player ) ) ) {
 		// OpenJK retries above the body, then behind it when the victim died facing a wall.
-		idVec3 pos = player->GetPhysics( )->GetOrigin( );
+		idVec3 pos = jkx::OutcastActorOrigin( *player );
 		for ( int attempt = 0; attempt < 3; attempt++ ) {
 			if ( DropClear( pos ) ) {
 				SetOrigin( pos );
@@ -148,7 +153,7 @@ void jkxSiegeItem::Release( bool death ) {
 				velocity.y	= gameLocal.random.RandomInt( 161 ) - 80;
 				velocity.z	= 40 + gameLocal.random.RandomInt( 41 );
 				gravityStep = 0;
-				returnAt	= gameLocal.time + 20000;
+				returnAt	= gameLocal.time + jkx::siegeReturnDelayMP;
 				RemoveOwner( );
 				SetContents( );
 				releasing = false;
@@ -164,20 +169,28 @@ void jkxSiegeItem::Release( bool death ) {
 }
 
 void jkxSiegeItem::ReturnHome( ) {
-	RemoveOwner( );
-	returnAt  = 0;
-	flashing  = false;
-	painUntil = 0;
-	velocity.Zero( );
-	gravityStep = 0;
+	// SiegeItemRespawnEffect fires target5 at the old location, even without
+	// a visual effect. A target chain may destroy the objective immediately.
+	releasing = true;
+	idEntityPtr<idEntity> self( this );
+	Fire( "source_target5" );
+	if ( !self.GetEntity( ) || finished ) {
+		return;
+	}
 	if ( *spawnArgs.GetString( "fx_respawn" ) ) {
 		gameLocal.PlayEffect( spawnArgs, "fx_respawn", GetPhysics( )->GetOrigin( ), idVec3( 0, 0, 1 ).ToMat3( ), false,
 							  vec3_origin, true );
 		gameLocal.PlayEffect( spawnArgs, "fx_respawn", home, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin, true );
 	}
 	SetOrigin( home );
+	RemoveOwner( );
+	returnAt  = 0;
+	flashing  = false;
+	painUntil = 0;
+	velocity.Zero( );
+	gravityStep = 0;
+	releasing	= false;
 	SetContents( );
-	Fire( "source_target5" );
 }
 
 bool jkxSiegeItem::Deliver( jkxMultiplayerPlayer &player, const char *goal ) {
@@ -215,9 +228,11 @@ bool jkxSiegeItem::Pain( idEntity *inflictor, idEntity *attacker, int damage, co
 
 void jkxSiegeItem::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	if ( !gameLocal.isClient && !finished ) {
+		fl.takedamage = false;
 		if ( *spawnArgs.GetString( "fx_death" ) ) {
-			gameLocal.PlayEffect( spawnArgs, "fx_death", GetPhysics( )->GetOrigin( ), idVec3( 0, 0, 1 ).ToMat3( ),
-								  false, vec3_origin, true );
+			const bool alternate = *spawnArgs.GetString( "fx_death_1" ) && gameLocal.random.RandomInt( 2 );
+			gameLocal.PlayEffect( spawnArgs, alternate ? "fx_death_1" : "fx_death", GetPhysics( )->GetOrigin( ),
+								  idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin, true );
 		}
 		Finish( "source_target4" );
 	}
@@ -274,18 +289,25 @@ void jkxSiegeItem::Think( ) {
 				chargeAt = gameLocal.time + spawnArgs.GetInt( "health_chargerate" );
 			}
 		}
+		idEntityPtr<idEntity> self( this );
 		if ( carrier.GetSpawnId( ) ) {
 			idPlayer *player = carrier.GetEntity( );
 			if ( !player || player->spectating || player->GetInstance( ) != GetInstance( ) || player->health < 1 ) {
 				Release( player && !player->spectating && player->health < 1 );
 			} else {
-				SetOrigin( player->GetPhysics( )->GetOrigin( ) );
+				SetOrigin( jkx::OutcastActorOrigin( *player ) );
 			}
 		} else if ( spawnArgs.GetBool( "usephysics", "1" ) ) {
 			MoveItem( );
 		}
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
 		if ( jkx::SiegeReturnDue( returnAt, gameLocal.time ) ) {
 			ReturnHome( );
+			if ( !self.GetEntity( ) ) {
+				return;
+			}
 		}
 	}
 	UpdateVisuals( );

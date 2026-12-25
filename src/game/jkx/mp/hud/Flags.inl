@@ -10,16 +10,16 @@ static void DrawFlagStatusMP( const idPlayer &view ) {
 	if ( !state || !state->IsType( rvCTFGameState::GetClassType( ) ) ) {
 		return;
 	}
-	rvCTFGameState &ctf		  = *static_cast<rvCTFGameState *>( state );
-	const bool		red		  = view.team == TEAM_MARINE;
-	const bool		haveEnemy = ctf.GetFlagState( red ? TEAM_STROGG : TEAM_MARINE ) == FS_TAKEN;
-	const bool		lostOwn	  = ctf.GetFlagState( view.team ) == FS_TAKEN;
-	const bool		academy	  = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	rvCTFGameState				 &ctf	  = *static_cast<rvCTFGameState *>( state );
+	const bool					  red	  = view.team == TEAM_MARINE;
+	const jkx::flagPossessionMP_t held	  = jkx::FlagPossessionMP( red, ctf.GetFlagState( TEAM_MARINE ) == FS_TAKEN,
+																   ctf.GetFlagState( TEAM_STROGG ) == FS_TAKEN );
+	const bool					  academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	for ( int i = 0; i < 2; ++i ) {
-		if ( !( i ? lostOwn : haveEnemy ) ) {
+		if ( !( i ? held.lostOwn : held.haveEnemy ) ) {
 			continue;
 		}
-		const jkx::flagStatusMP_t flag = jkx::FlagStatusMP( academy, red, i != 0, haveEnemy );
+		const jkx::flagStatusMP_t flag = jkx::FlagStatusMP( academy, red, i != 0, held.haveEnemy );
 		renderSystem->SetColor( colorWhite );
 		jkxClassicHud::ClassicPic(
 			flag.x, flag.y, 32, 32,

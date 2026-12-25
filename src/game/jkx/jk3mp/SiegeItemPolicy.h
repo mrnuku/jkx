@@ -19,6 +19,8 @@ constexpr int SiegeItemCharge( int health, int maximum, int amount, int deadline
 			   : health;
 }
 
+constexpr int siegeReturnDelayMP = 20000;
+
 constexpr bool SiegeReturnDue( int deadline, int now ) {
 	return deadline && deadline < now;
 }

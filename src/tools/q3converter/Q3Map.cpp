@@ -3826,10 +3826,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			float origin[ 3 ];
 			bool  found;
-			if ( !entities.Find( i, "icon" ) ) {
-				continue;
-			}
-			if ( marker >= 31 || !entities.Vector( i, "origin", origin, found ) || !found ) {
+			// SP_info_siege_radaricon requires an icon. Skipping a malformed
+			// marker would also shift every subsequent replicated bit.
+			const entityString_t *icon = entities.Find( i, "icon" );
+			if ( !icon || !icon->length || marker >= 31 || !entities.Vector( i, "origin", origin, found ) || !found ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}

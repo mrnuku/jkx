@@ -1,6 +1,17 @@
 #pragma once
 
 namespace jkx {
+struct flagPossessionMP_t {
+	bool haveEnemy;
+	bool lostOwn;
+};
+
+// CG_YourTeamHasFlag and CG_OtherTeamHasFlag read the displayed
+// player's team, including when a spectator follows the other side.
+constexpr flagPossessionMP_t FlagPossessionMP( bool redPlayer, bool redTaken, bool blueTaken ) {
+	return redPlayer ? flagPossessionMP_t{ blueTaken, redTaken } : flagPossessionMP_t{ redTaken, blueTaken };
+}
+
 struct flagStatusMP_t {
 	int	 x;
 	int	 y;
@@ -17,5 +28,11 @@ constexpr flagStatusMP_t FlagStatusMP( bool academy, bool redPlayer, bool own, b
 
 constexpr bool FlagTakeSoundMP( bool otherAtBase, int lastTaken, int now ) {
 	return otherAtBase || lastTaken <= now - 10000;
+}
+
+// Academy CG_GetCTFMessageEvent drops the unnamed return message.
+// The return sound is a separate EV_GLOBAL_TEAM_SOUND in both games.
+constexpr bool FlagReturnTextMP( bool academy, bool recovered, bool timeout ) {
+	return !timeout && ( recovered || !academy );
 }
 }

@@ -5838,6 +5838,14 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X7AnnounceTest.inl"
 #include "X7DispatchTest.inl"
 #include "X7BoardTest.inl"
+#include "X7FlagsTest.inl"
+#include "X7SagaTest.inl"
+#include "X7SiegeDamageTest.inl"
+static_assert( jkx::SiegeRosterSlotJK3MP( false, 1, 1, 1, 6, 6 ) == 6 );
+static_assert( jkx::SiegeRosterSlotJK3MP( false, 2, 2, 1, 4, 6 ) == 0 );
+static_assert( jkx::SiegeRosterSlotJK3MP( true, 1, 1, 1, 2, 6 ) == 0 );
+static_assert( jkx::SiegeRosterSlotJK3MP( false, 2, 1, 2, 3, 6 ) == 0 );
+static_assert( jkx::SiegeRosterSlotJK3MP( false, 1, 1, 1, 7, 6 ) == 0 );
 #include "X7ModesTest.inl"
 #include "X7SummaryTest.inl"
 #include "X7OrdersTest.inl"

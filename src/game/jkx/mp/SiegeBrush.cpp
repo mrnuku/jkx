@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../../Projectile.h"
 #include "../jk3mp/BrushDamage.h"
 #include "Breakable.h"
 #include "BrushExplosion.h"
@@ -48,7 +49,15 @@ void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 		 idStr::Icmp( damageDefName, "damage_saber_3" ) ) {
 		return;
 	}
-	if ( !jkx::BrushDamageAllowed( damageDefName, !idStr::Icmp( filter, "heavy" ), attacker ) ) {
+	const bool heavy = !idStr::Icmp( filter, "heavy" );
+	// The two native projectiles share one damageDef between impact and
+	// radius. Explode stops the missile before requesting RadiusDamage.
+	const bool directOnly =
+		!idStr::Icmp( damageDefName, "rocket_damage" ) || !idStr::Icmp( damageDefName, "repeater_alt_damage" );
+	const bool detonated = inflictor && inflictor->IsType( idProjectile::Type ) &&
+						   !static_cast<const idProjectile *>( inflictor )->IsMovingMissile( );
+	if ( !jkx::HeavyBrushHitMP( heavy, directOnly, detonated ) ||
+		 !jkx::BrushDamageAllowed( damageDefName, heavy, attacker ) ) {
 		return;
 	}
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
@@ -161,6 +170,13 @@ void jkxSiegeBrush::Event_DieGo( idEntity *attacker ) {
 	}
 	if ( !academy ) {
 		StartSound( "snd_break", SND_CHANNEL_WEAPON, 0, false, NULL );
+	}
+}
+
+void jkxSiegeBrush::ThinkMatchPaused( int deltaMsec ) {
+	idEntity::ThinkMatchPaused( deltaMsec );
+	if ( painDebounceTime > 0 ) {
+		painDebounceTime += deltaMsec;
 	}
 }
 

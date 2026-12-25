@@ -124,6 +124,10 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		if ( stage.electricity && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
+				if ( drain && !flag.Icmp( "rgbComponentInterpolation" ) ) {
+					stage.pairedTint = true;
+					continue;
+				}
 				if ( flag.Icmp( "org2fromTrace" ) ) {
 					return false;
 				}
@@ -161,6 +165,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 						stage.branch = true;
 					} else if ( !flag.Icmp( "useBBox" ) ) {
 						stage.grow = true;
+					} else if ( drain && !flag.Icmp( "useAlpha" ) ) {
+						stage.alpha = true;
 					} else {
 						return false;
 					}
@@ -257,12 +263,13 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 	return false;
 }
 
-static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t *stages, int &num, uint64_t &work,
-							 bool debris = false ) {
+template<int capacity>
+static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
+							 uint64_t &work, bool debris = false, bool siege = false ) {
 	num = 0;
 	assetReference_t source;
 	idList<byte>	 bytes;
-	if ( !stages || !assets.Find( member, source ) || !assets.Read( source, bytes, 64u * 1024u ) ||
+	if ( !assets.Find( member, source ) || !assets.Read( source, bytes, 64u * 1024u ) ||
 		 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ) {
 		return false;
 	}
@@ -281,12 +288,12 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			lex.SkipRestOfLine( );
 			continue;
 		}
-		if ( count >= 6 ) {
+		if ( count >= capacity ) {
 			return false;
 		}
 		runnerStage_t stage;
-		const bool	  drain =
-			!idStr::Icmp( member, "effects/mp/drain.efx" ) || !idStr::Icmp( member, "effects/mp/drainwide.efx" );
+		const bool	  drain = siege || !idStr::Icmp( member, "effects/mp/drain.efx" ) ||
+							  !idStr::Icmp( member, "effects/mp/drainwide.efx" );
 		stage.electricity =
 			( drain || !idStr::Icmp( member, "effects/env/electricity.efx" ) ) && !type.Icmp( "electricity" );
 		stage.light = !type.Icmp( "light" );

@@ -762,6 +762,19 @@ void TestArena( ) {
 		   "Saga uses Imperial then Rebel regardless of file order and accepts sparse objectives" );
 	Check( !ReadSaga( sagaText, sizeof( sagaText ) - 2, saga ) && !ReadSaga( sagaText, 8192, saga ),
 		   "Saga rejects an unterminated group or a full-size input buffer" );
+	const char sagaKeys[] =
+		"imperial { wonround \"wrong side\" } Imperial { RequiredObjectives 3 RequiredObjectives 1 "
+		"WonRound \"wrong case\" wonround \"Victory\" Objective01 { final 1 } "
+		"Objective1 { message_imperial \"First\" message_imperial \"Second\" sound_rebel \"sound/lose.wav\" } "
+		"wonround \"Late\" Objective2 { message_imperial \"Next\" } }";
+	Check( ReadSaga( sagaKeys, sizeof( sagaKeys ) - 1, saga ) && saga.sides[ 0 ].required == 3 &&
+			   saga.sides[ 0 ].roundMessage[ 0 ] == "Victory" && !saga.sides[ 1 ].present &&
+			   saga.sides[ 0 ].objectives[ 0 ].message[ 0 ] == "First" &&
+			   saga.sides[ 0 ].objectives[ 0 ].sound[ 1 ] == "sound/lose.wav" &&
+			   saga.sides[ 0 ].objectives[ 1 ].message[ 0 ] == "Next",
+		   "Saga resolves first exact paired key per team and numbered objective" );
+	const char unquoted[] = "Rebel { lostround MissingQuotes }";
+	Check( !ReadSaga( unquoted, sizeof( unquoted ) - 1, saga ), "Saga display text must be quoted" );
 	TestSiegeProfiles( scenario );
 	Check( !ReadSiege( mission, sizeof( mission ) - 2, scenario ) &&
 			   !ReadSiege( mission, sizeof( mission ) - 1, arena ),

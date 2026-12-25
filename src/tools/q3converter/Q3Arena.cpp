@@ -493,6 +493,25 @@ static bool ReadMissionCue( idStr &out, const idStr &value, bool saga ) {
 	return true;
 }
 
+// Unlike Academy's case-insensitive lookup, CGSagaGetPairedValue and
+// GetPairedValue search for the first exact key in each Outcast group.
+// Bit positions also distinguish quoted presentation fields from the two
+// gameplay values read without quotes. Ignore unknown script metadata.
+static int SagaField( const idStr &name, bool objective ) {
+	static const char *const fields[][ 2 ] = { { "RequiredObjectives", "final" },
+											   { "attackers", "target" },
+											   { "wonround", "message_imperial" },
+											   { "lostround", "message_rebel" },
+											   { "roundover_sound_wewon", "sound_imperial" },
+											   { "roundover_sound_welost", "sound_rebel" } };
+	for ( int i = 0; i < int( sizeof( fields ) / sizeof( fields[ 0 ] ) ); ++i ) {
+		if ( name == fields[ i ][ objective ? 1 : 0 ] ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 static bool ReadMissionGroups( const char *text, int length, arena_t &arena, bool saga ) {
 	if ( !text || length <= 0 || length > 65536 || memchr( text, 0, length ) ) {
 		return false;
@@ -523,6 +542,7 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 		bool			  teams		= false;
 		siegeSide_t		 *side		= NULL;
 		siegeObjective_t *objective = NULL;
+		int				  sagaFields[ 2 ] = { };
 		while ( lexer.ReadToken( &key ) ) {
 			if ( key == "}" ) {
 				if ( depth == 0 ) {
@@ -551,20 +571,23 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 					}
 					if ( pass ) {
 						for ( siegeSide_t &candidate : sides ) {
-							if ( !candidate.present && !candidate.name.Icmp( group ) ) {
+							if ( !candidate.present &&
+								 ( saga ? candidate.name == group : !candidate.name.Icmp( group ) ) ) {
 								side		  = &candidate;
 								side->present = true;
 							}
 						}
 					}
 					if ( side ) {
-						depth = 1;
+						sagaFields[ 0 ] = 0;
+						depth			= 1;
 						continue;
 					}
 				} else if ( depth == 1 && side && !key.Icmpn( "Objective", 9 ) ) {
 					int index;
 					if ( SiegeNumber( key.c_str( ) + 9, index ) && index >= 1 && index <= 16 &&
-						 !side->objectives[ index - 1 ].present ) {
+						 !side->objectives[ index - 1 ].present && ( !saga || key == va( "Objective%d", index ) ) ) {
+						sagaFields[ 1 ]	   = 0;
 						objective		   = &side->objectives[ index - 1 ];
 						objective->present = true;
 						depth			   = 2;
@@ -575,6 +598,17 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 					return false;
 				}
 				continue;
+			}
+			if ( saga && side ) {
+				const int field = SagaField( key, objective != NULL );
+				int		 &seen	= sagaFields[ objective ? 1 : 0 ];
+				if ( field < 0 || ( seen & ( 1 << field ) ) ) {
+					continue;
+				}
+				seen |= 1 << field;
+				if ( field >= 2 && value.type != TT_STRING ) {
+					return false;
+				}
 			}
 			if ( !pass && !depth && !saga && !key.Icmp( "mapgraphic" ) ) {
 				arena.mapGraphic = value;
