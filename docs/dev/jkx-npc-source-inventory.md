@@ -6159,3 +6159,7 @@ Academy AI_Animal NPC_AnimalUpdateLeader counts self-led packs, preserves slot t
 ## X10 mounted weapon control
 
 Academy MP `npc.turret-enemy` is inactive. In Raven d71d53e8 and OpenJK, `Jedi_Attack` requires both WP_TURRET and the exact PAS class before testing depleted ammunition and switching to a valid activator or clearing the enemy. The arena deployable producer in g_items.c assigns sentryGun. No PAS producer exists in either game tree's MP code. JKX keeps campaign owner transfer separate. Recheck with a depleted turret and a valid enemy owner if an arena PAS spawner is introduced. This exclusion earns no implementation or runtime claim.
+
+## X10 impacts and damage
+
+In d71d53e8 codemp/game/NPC_AI_Atst.c, NPC_ATST_Pain calls G_ATSTCheckPain before generic pain. The configured Academy MP walker now selects one of the two authored damage sounds in jkxMount::Pain on a surviving hit. The damage caller identifies idle saber contacts for this synchronous callback and restores its previous flag afterwards. There is no campaign arm removal in that branch. Check one-point idle touches, both surviving damage sounds and lethal silence separately. Other NPCs and autonomous campaign walker pain retain their existing owners.

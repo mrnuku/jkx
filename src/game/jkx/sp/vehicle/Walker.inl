@@ -30,9 +30,13 @@ void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	if ( gameLocal.isMultiplayer && fl.takedamage && !idStr::Icmp( damageDefName, "demp2_damage" ) ) {
 		DempShockJK3MP( inflictor == attacker );
 	}
-	const int before = health;
-	const int shields = spawnArgs.GetInt( "vehShields" );
+	const int  before		 = health;
+	const int  shields		 = spawnArgs.GetInt( "vehShields" );
+	const bool previousSaber = walkerSaberHit;
+	walkerSaberHit =
+		gameLocal.isMultiplayer && ConfiguredWalker( ) && !idStr::Icmpn( damageDefName, "damage_saber_", 13 );
 	rvVehicleAnimated::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	walkerSaberHit = previousSaber;
 	if ( gameLocal.isMultiplayer && attacker && attacker != this &&
 		 ( before > health || shields > spawnArgs.GetInt( "vehShields" ) ) ) {
 		// Remember the last attacker even when only the shields took damage.

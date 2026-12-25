@@ -34,6 +34,22 @@ void jkxMount::ShieldHitJK3MP( int absorbed ) {
 }
 
 bool jkxMount::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_HULL_GAUGES ) {
+		if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 msg.GetRemainingReadBits( ) == 6 * 32 + 8 ) {
+			gauges.pilot		= msg.ReadLong( );
+			gauges.life			= msg.ReadLong( );
+			gauges.primary		= msg.ReadLong( );
+			gauges.secondary	= msg.ReadLong( );
+			gauges.lock			= msg.ReadLong( );
+			const int flags		= msg.ReadByte( );
+			gauges.links		= flags & 3;
+			gauges.warning		= flags >> 2;
+			gauges.warningUntil = msg.ReadLong( );
+			ApplyGaugesJK3MP( );
+		}
+		return true;
+	}
 	if ( event == EVENT_HULL_DISINTEGRATE && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 		jkx::ReceiveDisintegrationJK3MP( *this, time, msg );

@@ -154,7 +154,8 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	const float					 scale = jkx::FighterImpactScaleJK3MP( viewAngles.pitch, hit->fl.takedamage, vehicle );
 	const jkx::vehicleImpactMP_t impact =
 		fighter ? jkx::VehicleImpactJK3MP( horizontal, approachVelocity.z, approachVelocity.Length( ), mass, toughness,
-										   missile, rotor, false, actor, gameLocal.time, debounce, true, scale )
+										   missile, rotor, false, actor && gameLocal.isServer, gameLocal.time, debounce,
+										   true, scale, vehicle && gameLocal.isServer )
 				: jkx::SpeederImpactJK3MP( horizontal, approachVelocity.z, approachVelocity.Length( ), mass, toughness,
 										   missile, rotor, brush, actor, gameLocal.time, debounce );
 	if ( !impact.selfDamage ) {
@@ -192,11 +193,15 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	if ( !gameLocal.isServer ) {
 		return false;
 	}
-	if ( spawnArgs.FindKey( "fx_impact" ) ) {
-		PlayEffect( "fx_impact", physicsObj.GetOrigin( ), viewAxis );
+	// EV_PLAY_EFFECT_ID uses the vehicle's forward direction. The impact
+	// timer and effect still fire on terrain that exempts the speeder hull.
+	VehicleImpactEffectJK3( *this, viewAxis[ 0 ] );
+	const bool terrain	  = !idStr::Icmp( hit->spawnArgs.GetString( "source_classname" ), "terrain" );
+	const bool damageHull = jkx::ImpactDamageJK3MP( fighter, terrain, hit->spawnArgs.GetInt( "q3_spawnflags" ) );
+	if ( damageHull ) {
+		spawnArgs.SetInt( "vehLastImpactDmg", impact.magnitude );
+		Damage( gameLocal.world, gameLocal.world, vec3_zero, "damage_impact", impact.selfDamage, INVALID_JOINT );
 	}
-	spawnArgs.SetInt( "vehLastImpactDmg", impact.magnitude );
-	Damage( gameLocal.world, gameLocal.world, vec3_zero, "damage_impact", impact.selfDamage, INVALID_JOINT );
 	if ( fighter && spawnArgs.GetBool( "veh_surfDestruction" ) ) {
 		const jkx::shipRegionMP_t first = FlyVehicleImpactDirJK3MP( *this, collision, viewAxis, viewAngles.yaw );
 		DamageRegionJK3MP( first, impact.magnitude * 7, rotor, true );
@@ -217,7 +222,7 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "impactMP %d %s target=%d speed=%.1f damage=%d health=%d\n", gameLocal.time, GetName( ),
-						  number, approachVelocity.Length( ), impact.selfDamage, health );
+						  number, approachVelocity.Length( ), damageHull ? impact.selfDamage : 0, health );
 	}
 	return false;
 }

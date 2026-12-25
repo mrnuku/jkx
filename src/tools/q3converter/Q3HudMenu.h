@@ -140,8 +140,8 @@ inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &la
 		}
 		const bool selector = menu.name == "inventoryselecthud" || menu.name == "weaponselecthud" ||
 							  menu.name == "forceselecthud" || ( !academy && menu.name == "iconbackground" );
-		const bool auxiliary =
-			academy && ( menu.name == "swoopvehiclehud" || menu.name == "tauntaunhud" || menu.name == "mp_timer" );
+		const bool auxiliary = academy && ( menu.name == "swoopvehiclehud" || menu.name == "tauntaunhud" ||
+											menu.name == "atsthud" || menu.name == "mp_timer" );
 		if ( !selector && !auxiliary && menu.name != "lefthud" && menu.name != "righthud" ) {
 			continue;
 		}
@@ -186,7 +186,12 @@ inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &la
 			if ( !item.background.IsEmpty( ) ) {
 				idStr image = item.background;
 				image.StripFileExtension( );
-				if ( image == "gfx/mp/count" ) {
+				if ( menu.name == "atsthud" &&
+					 ( image == "gfx/menus/radar/circle_base" || image == "gfx/menus/radar/circle_base_frame" ||
+					   image == "gfx/menus/radar/atst_dam" ) ) {
+					image.StripPath( );
+					image = "jk3/classic/" + image;
+				} else if ( image == "gfx/mp/count" ) {
 					image = "jk3/hud/count";
 				} else if ( !image.Icmpn( "gfx/hud/", 8 ) && image.Length( ) > 8 && image.Find( ".." ) < 0 &&
 							image.Find( '"' ) < 0 && image.Find( '\\' ) < 0 && image.Find( '\n' ) < 0 &&

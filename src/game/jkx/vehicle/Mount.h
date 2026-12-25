@@ -1,5 +1,6 @@
 #pragma once
 #include "../../vehicle/VehicleAnimated.h"
+#include "../jk3mp/vehicle/GaugeState.h"
 
 class jkxMount : public rvVehicleAnimated {
 public:
@@ -14,6 +15,12 @@ public:
 	bool ConfiguredWalker( ) const;
 	void LimitWalkerView( idPlayer &pilot ) const;
 	void PredictMountJK3MP( );
+	void SendGaugesJK3MP( int clientNum );
+	bool GaugesReadyJK3MP( ) const;
+
+	const jkx::vehicleGaugeMP_t &VehicleGaugesJK3MP( ) const {
+		return gauges;
+	}
 	void ThinkMatchPaused( int deltaMsec ) override;
 	bool OwnsSeatMP( const idActor &driver ) const;
 	int ReplicaSeatMP( const idActor &driver ) const;
@@ -35,6 +42,7 @@ public:
 	bool GetNominalShotRay( idVec3 &start, idVec3 &direction );
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 				 float damageScale, int location ) override;
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void DamageAtContactJK3MP( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 							   float scale, int location, const idVec3 &point );
 
@@ -69,13 +77,17 @@ public:
 private:
 	enum {
 		EVENT_HULL_SHIELD = rvVehicleAnimated::EVENT_MAXEVENTS,
-		EVENT_HULL_DISINTEGRATE
+		EVENT_HULL_DISINTEGRATE,
+		EVENT_HULL_GAUGES
 	};
 
+	jkx::vehicleGaugeMP_t gauges;
+	int					  nextGaugeUpdate = 0;
+	void ApplyGaugesJK3MP( );
 	int shieldDeadline = 0;
 	void ShieldHitJK3MP( int absorbed );
 	void SpawnDroidJK3MP( );
-	void ReleaseDroidJK3MP( bool kill, bool vulnerableOnly = false );
+	void ReleaseDroidJK3MP( bool kill, bool vulnerableOnly = false, idEntity *credit = NULL );
 	// Synchronous damage callbacks only. The caller chooses the death event before returning.
 	bool selectingDeathDelay = false;
 	int ApplyHullDamage( int damage, const idDict &damageDef, idEntity *inflictor ) override;
@@ -178,6 +190,8 @@ private:
 							  int &gravity );
 	void ProcessWalkerJK3MP( const rvVehiclePosition &seat );
 	void ProcessMoveCommandsJK3( const rvVehiclePosition &seat );
+	// Scoped to rvVehicle::Damage, whose synchronous Pain callback has no damage definition.
+	bool walkerSaberHit = false;
 	// Same physics step only. Monster slide callbacks receive velocity after clipping.
 	idVec3 approachVelocity = vec3_origin;
 	float speed		= 0.0f;

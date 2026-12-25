@@ -87,6 +87,24 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 		}
 		materials += "}\n";
 	}
+	// marks.shader maps burnmark4 to the third burn image. The proton
+	// ripple has two independent, oppositely scrolling modulation passes.
+	if ( !CopyImage( assets, "gfx/damage/burnmark3.tga", "textures/jk3/ships/burnmark3.tga" ) ||
+		 !CopyImage( assets, "gfx/effects/scorch_mp.tga", "textures/jk3/ships/scorch_mp.tga" ) ||
+		 !CopyImage( assets, "gfx/effects/shock_ripple.jpg", "textures/jk3/ships/shock_ripple.jpg" ) ) {
+		return false;
+	}
+	materials +=
+		"jk3/ships/burnmark4\n{\ntranslucent\nnoShadows\npolygonOffset\ndecalInfo 10 1 ( 1 1 1 1 ) ( 1 1 1 0 )\n"
+		"{\nblend blend\nmap textures/jk3/ships/burnmark3.tga\nclamp\nvertexColor\n}\n}\n"
+		"jk3/ships/scorch_mp\n{\ntranslucent\nnoShadows\ntwoSided\npolygonOffset\ndecalInfo 10 1 ( 1 1 1 1 ) ( 1 1 1 0 "
+		")\n"
+		"{\nblend blend\nmap textures/jk3/ships/scorch_mp.tga\nclamp\nvertexColor\n}\n}\n"
+		"jk3/ships/shock_ripple\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend gl_dst_color, gl_src_color\nmap textures/jk3/ships/shock_ripple.jpg\nscale 3, 1\nscroll time * 0.9, "
+		"0\n}\n"
+		"{\nblend gl_dst_color, gl_src_color\nmap textures/jk3/ships/shock_ripple.jpg\nscale 2, 1\nscroll time * -0.4, "
+		"0\n}\n}\n";
 	return WriteText( "materials/jk3/vehicle_explosion.mtr", materials );
 }
 

@@ -10,6 +10,7 @@
 #include "../Game_local.h"
 #include "ClientEffect.h"
 #include "EffectLifetime.h"
+#include "../jkx/vehicle/ShotImpact.inl"
 
 /*
 ===============================================================================
@@ -300,6 +301,10 @@ bool rvClientEffect::Play ( int _startTime, bool _loop, const idVec3& endOrigin 
 		idPlayer *viewer = gameLocal.GetLocalPlayer( );
 		if ( viewer ) {
 			viewer->playerView.QueueEffectFlash( renderEffect.declEffect->GetName( ), worldOrigin );
+			if ( gameLocal.gameTitle == jkx::GAME_JK3 ) {
+				jkx::VehicleShotImpactJK3( *viewer, renderEffect.declEffect->GetName( ), worldOrigin, worldAxis,
+										   entityNumber );
+			}
 		}
 	}
 

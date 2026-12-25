@@ -68,6 +68,14 @@ void jkxClassicHud::DrawVehicleHud( const idPlayer &player, const jkxMount &moun
 		// G_DriveATST represents the walker's armor and rider's health on
 		// one actor. Academy normalizes their sum against the walker alone.
 		jkxClassicHud::VehicleFrame( float( player.health + mount.health ) / Max( 1, mount.MaxHealth( ) ) );
+		// CG_DrawATSTHud adds the walker silhouette after the health tics.
+		// Configurable walkers use the ordinary vehicle display instead.
+		const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
+		if ( layout && layout->FindKey( "atsthud_background" ) ) {
+			VehicleImage( *layout, "atsthud_background", colorWhite );
+			VehicleImage( *layout, "atsthud_outer_frame", colorWhite );
+			VehicleImage( *layout, "atsthud_left_pic", colorWhite );
+		}
 		renderSystem->SetColor( colorWhite );
 	} else {
 		VehicleResourcesJK3SP( mount );

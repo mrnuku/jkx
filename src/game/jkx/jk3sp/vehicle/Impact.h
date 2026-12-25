@@ -1,6 +1,10 @@
 #pragma once
 
 namespace jkx {
+constexpr bool ImpactEffectJK3SP( float magnitude, float speed ) {
+	return magnitude > 10.0f && speed > 100.0f;
+}
+
 // PM_ClientImpact admits vehicles even on the ground. Only the side ram
 // runs before DoImpact's separate airborne test.
 constexpr bool VehicleContactJK3SP( float speed, float mass ) {

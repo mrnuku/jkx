@@ -5894,6 +5894,18 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X102SharedTest.inl"
 #include "X102SPTest.inl"
 #include "X102MPTest.inl"
+#include "X103SharedTest.inl"
+#include "X103SPTest.inl"
+#include "X103MPTest.inl"
+#include "src/game/jkx/jk3mp/hud/Radar.h"
+static_assert( jkx::TargetVehicleAlphaJK3MP( -1 ) == 0 );
+static_assert( jkx::TargetVehicleAlphaJK3MP( 1000 ) == 1 );
+static_assert( jkx::TargetVehicleAlphaJK3MP( 2000 ) == .5f );
+static_assert( jkx::TargetVehicleAlphaJK3MP( 3000 ) == 0 );
+static_assert( jkx::VehicleRegionDamageJK3MP( 0x4a, 0 ) == 0 );
+static_assert( jkx::VehicleRegionDamageJK3MP( 0x4a, 1 ) == 1 );
+static_assert( jkx::VehicleRegionDamageJK3MP( 0x4a, 2 ) == 2 );
+static_assert( jkx::VehicleRegionDamageJK3MP( 0x88, 3 ) == 3 );
 #include "src/game/jkx/jk3mp/vehicle/PilotTimeout.h"
 static_assert( jkx::PilotTimeoutJK3MP( false, false, false, 0, 0, 20000, 0 ) == jkx::pilotTimeout_t::REFRESH );
 static_assert( jkx::PilotTimeoutJK3MP( true, true, false, 0, 0, 20000, 0 ) == jkx::pilotTimeout_t::REFRESH );

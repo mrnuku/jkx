@@ -48,9 +48,8 @@ static bool VehicleFireSound( assetSet_t &assets, idLexer &lex, const idStr &eff
 	return true;
 }
 
-static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
+static bool VehicleStageFields( idLexer &lex, idDict &fields ) {
 	idToken token;
-	idDict	fields;
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -61,7 +60,16 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
 				break;
 			}
 			prefix.Clear( );
-		} else if ( !token.Icmp( "size" ) || !token.Icmp( "rgb" ) || !token.Icmp( "alpha" ) ) {
+		} else if ( !token.Icmp( "shaders" ) || !token.Icmp( "shader" ) || !token.Icmp( "playfx" ) ) {
+			if ( !lex.ExpectTokenString( "[" ) ) {
+				return false;
+			}
+			int index = 0;
+			while ( lex.ReadToken( &token ) && token != "]" ) {
+				fields.Set( va( "media%d", index++ ), token );
+			}
+		} else if ( !token.Icmp( "size" ) || !token.Icmp( "size2" ) || !token.Icmp( "length" ) ||
+					!token.Icmp( "rgb" ) || !token.Icmp( "alpha" ) ) {
 			if ( !lex.ExpectTokenString( "{" ) ) {
 				return false;
 			}
@@ -72,6 +80,14 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
 			value.StripTrailingWhitespace( );
 			fields.Set( prefix + token, value );
 		}
+	}
+	return token == "}" && prefix.IsEmpty( ) && !lex.HadError( );
+}
+
+static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
+	idDict fields;
+	if ( !VehicleStageFields( lex, fields ) ) {
+		return false;
 	}
 	// FxTemplate starts all primitives at 50 ms. Most muzzle lights omit life.
 	range_t life;
@@ -107,8 +123,99 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
 	return true;
 }
 
+static bool VehicleRing( idLexer &lex, int &rings, idStr &profile ) {
+	idDict	fields;
+	range_t delay;
+	if ( !VehicleStageFields( lex, fields ) ||
+		 idStr::Icmp( fields.GetString( "media0" ), "gfx/effects/shock_ripple" ) || !delay.Read( fields, "delay" ) ) {
+		return false;
+	}
+	const int count = fields.GetInt( "count", "1" );
+	const int life	= fields.GetInt( "life" );
+	if ( life < 1 || count < 1 || count > 4 - rings ||
+		 ( count > 1 && idStr::FindText( fields.GetString( "spawnFlags" ), "evenDistribution" ) < 0 ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		const int n = rings++;
+		profile += va( "\"life%d\" \"%d\"\n\"delay%d\" \"%d\"\n\"cull%d\" \"%d\"\n", n, life, n,
+					   jkx::ImpactDelayJK3( i, count, int( delay.v[ 0 ] ), int( delay.v[ 1 ] ) ), n,
+					   fields.GetInt( "cullrange" ) );
+		const char *const sizes[] = { "size", "size2" };
+		for ( const char *key : sizes ) {
+			profile += va( "\"%s_%d\" \"%g %g %g\"\n", key, n, fields.GetFloat( va( "%s.start", key ) ),
+						   fields.GetFloat( va( "%s.end", key ) ), fields.GetFloat( va( "%s.parm", key ) ) );
+		}
+		profile += va( "\"extent%d\" \"0 %g %g\"\n\"lengthSplit%d\" \"%g\"\n", n, fields.GetFloat( "length.start" ),
+					   fields.GetFloat( "length.end", fields.GetString( "length.start" ) ), n,
+					   fields.GetFloat( "length.parm" ) );
+	}
+	return true;
+}
+
+static bool VehicleMark( idLexer &lex, idStr &profile ) {
+	idDict	fields;
+	range_t radius;
+	range_t count;
+	range_t rotation;
+	if ( !VehicleStageFields( lex, fields ) || !radius.Read( fields, "size.start" ) ||
+		 !count.Read( fields, "count", 2, 1 ) || !rotation.Read( fields, "rotation" ) ) {
+		return false;
+	}
+	const char *name = fields.GetString( "media0" );
+	if ( idStr::Icmp( name, "gfx/damage/burnmark4" ) && idStr::Icmp( name, "gfx/effects/scorch_mp" ) ) {
+		return false;
+	}
+	idStr leaf = name;
+	leaf.StripPath( );
+	profile += va( "\"mtr_mark\" \"jk3/ships/%s\"\n\"markRange\" \"%d\"\n\"markCount\" \"%g %g\"\n"
+				   "\"markRadius\" \"%g %g\"\n\"markRotation\" \"%g %g\"\n",
+				   leaf.c_str( ), fields.GetInt( "cullrange" ), count.v[ 0 ], count.v[ 1 ], radius.v[ 0 ],
+				   radius.v[ 1 ], rotation.v[ 0 ], rotation.v[ 1 ] );
+	return true;
+}
+
+static bool VehicleShotSmoke( assetSet_t &assets, idLexer &lex, idDict &seen, idStr &profile, bool publish ) {
+	idDict	fields;
+	range_t delay;
+	range_t count;
+	if ( !VehicleStageFields( lex, fields ) || !delay.Read( fields, "delay" ) || !count.Read( fields, "count", 2, 1 ) ||
+		 idStr::Icmp( fields.GetString( "media0" ), "volumetric/black_smoke" ) ||
+		 idStr::Icmp( fields.GetString( "media1" ), "volumetric/smoke" ) ) {
+		return false;
+	}
+	profile += va( "\"smokeCount\" \"%g %g\"\n\"smokeDelay\" \"%g %g\"\n", count.v[ 0 ], count.v[ 1 ], delay.v[ 0 ],
+				   delay.v[ 1 ] );
+	for ( int i = 0; i < 2; ++i ) {
+		const idStr child = fields.GetString( va( "media%d", i ) );
+		idStr		leaf  = child;
+		leaf.StripPath( );
+		const idStr name = "effects/jk3/ships/" + leaf;
+		profile += va( "\"fx_smoke%d\" \"%s\"\n", i, name.c_str( ) );
+		if ( seen.FindKey( name ) ) {
+			continue;
+		}
+		const idStr	 source = "effects/" + child + ".efx";
+		idList<byte> bytes;
+		if ( !Source( assets, source, bytes ) ) {
+			return false;
+		}
+		idLexer input( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, source, lexerFlags );
+		idStr	graph = "effect " + name + "\n{\n";
+		if ( !input.ExpectTokenString( "Particle" ) ||
+			 !Particle( input, "smoke", 0, graph, 0, false, vehicleImages,
+						sizeof( vehicleImages ) / sizeof( vehicleImages[ 0 ] ), true, NULL, false, false, NULL, "jk3",
+						"jk3/ships", false, true ) ||
+			 ( publish && !WriteText( name + ".fx", graph + "}\n" ) ) ) {
+			return false;
+		}
+		seen.SetBool( name, true );
+	}
+	return true;
+}
+
 static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &seen, idStr &sounds, idStr &output,
-							  idStr &audit, bool publish, int &index ) {
+							  idStr &audit, bool publish, int &index, idStr &profile, int &rings ) {
 	const idStr	 path = "effects/" + effect + ".efx";
 	idList<byte> bytes;
 	if ( !Source( assets, path, bytes ) ) {
@@ -140,11 +247,31 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 				return false;
 			}
 		} else if ( !token.Icmp( "FxRunner" ) && effect == "ships/swoop_blasterhit" ) {
-			// This runner has one immediate child. Smoke further down the graph
-			// selects a delayed random child, which cannot be flattened.
+			// The immediate spark child shares its parent's point. Its own
+			// delayed smoke below retains the independent random choice.
 			if ( !lex.SkipUntilString( "[" ) || !lex.ExpectTokenString( "blaster/sparks" ) ||
 				 !lex.ExpectTokenString( "]" ) || !lex.ExpectTokenString( "}" ) ||
-				 !VehicleFireGraph( assets, "blaster/sparks", seen, sounds, output, audit, publish, index ) ) {
+				 !VehicleFireGraph( assets, "blaster/sparks", seen, sounds, output, audit, publish, index, profile,
+									rings ) ) {
+				return false;
+			}
+		} else if ( !token.Icmp( "Decal" ) ) {
+			if ( !VehicleMark( lex, profile ) ) {
+				return false;
+			}
+		} else if ( !token.Icmp( "Cylinder" ) && effect == "ships/proton_impact" ) {
+			if ( !VehicleRing( lex, rings, profile ) ) {
+				return false;
+			}
+		} else if ( !token.Icmp( "FxRunner" ) && ( effect == "atst/wall_impact" || effect == "blaster/sparks" ) ) {
+			if ( !VehicleShotSmoke( assets, lex, seen, profile, publish ) ) {
+				return false;
+			}
+		} else if ( !token.Icmp( "Flash" ) && ( effect == "atst/side_alt_explosion" || effect == "ships/mine_impact" ||
+												effect == "ships/conc_impact" ) ) {
+			// QueueEffectFlash receives the accepted parent once, including
+			// remotely broadcast hits, and samples the optional echo there.
+			if ( !lex.SkipBracedSection( ) ) {
 				return false;
 			}
 		} else {
@@ -158,7 +285,7 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 }
 
 static bool VehicleFireMedia( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &cue,
-							  idStr &audit, bool publish ) {
+							  idStr &audit, idStr &profiles, bool publish ) {
 	const char *const keys[] = { "muzzleFX", "impactFX" };
 	for ( int i = 0; i < 2; ++i ) {
 		idStr effect = fields.GetString( keys[ i ] );
@@ -176,10 +303,21 @@ static bool VehicleFireMedia( assetSet_t &assets, const idDict &fields, idDict &
 		if ( !seen.FindKey( name ) ) {
 			idStr output = "effect " + name + "\n{\n";
 			int	  index	 = 0;
-			if ( !VehicleFireGraph( assets, effect, seen, sounds, output, audit, publish, index ) || !index ||
-				 ( publish && !WriteText( name + ".fx", output + "}\n" ) ) ) {
+			idStr profile;
+			int	  rings = 0;
+			if ( !VehicleFireGraph( assets, effect, seen, sounds, output, audit, publish, index, profile, rings ) ||
+				 !index || ( publish && !WriteText( name + ".fx", output + "}\n" ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid shot effect %s", effect.c_str( ) );
 				return false;
+			}
+			if ( !profile.IsEmpty( ) ) {
+				profiles += "entityDef vehicle_contact/" + effect + " {\n";
+				if ( rings ) {
+					profiles += va( "\"spawnclass\" \"jkxThermalShockwave\"\n\"material\" "
+									"\"jk3/ships/shock_ripple\"\n\"rings\" \"%d\"\n",
+									rings );
+				}
+				profiles += profile + "}\n";
 			}
 			seen.SetBool( name, true );
 		}

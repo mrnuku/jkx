@@ -53,6 +53,15 @@ constexpr bool CanResolveMountMP( int expectedSpawnId, int expectedLife, int spa
 		   alive && !spectating;
 }
 
+// A hidden passenger shares the attachment, never the pilot's controls.
+constexpr bool PilotCommandJK3MP( bool currentLife, int position, bool bound, bool currentInput ) {
+	return currentLife && position == 0 && bound && currentInput;
+}
+
+constexpr bool ImmediateCrewDeathJK3MP( int explosionDelay, bool hidden, bool droid ) {
+	return !explosionDelay && ( hidden || droid );
+}
+
 constexpr bool ReboardBlockedJK3( bool legacy, bool transfer, int now, int reboardAfter ) {
 	return !legacy && !transfer && now < reboardAfter;
 }

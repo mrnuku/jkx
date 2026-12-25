@@ -53,8 +53,7 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 		const idPlayer *pilot	 = RadarPilotJK3MP( mount );
 		const bool		aimed  = pilot && view.spawnArgs.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( pilot ) &&
 								 view.spawnArgs.GetInt( "arenaAimTime", "-1" ) == gameLocal.time;
-		const bool		locked = gameLocal.isServer && ride->spawnArgs.GetInt( "chargingBank" ) &&
-								 ride->spawnArgs.GetInt( "rocketTarget", "-1" ) == gameLocal.GetSpawnId( ent );
+		const bool locked = ride->spawnArgs.GetInt( "rocketTarget", "-1" ) == gameLocal.GetSpawnId( ent );
 		// Near or occluded vehicles only get brackets while targeted.
 		trace_t trace;
 		if ( !aimed && !locked &&

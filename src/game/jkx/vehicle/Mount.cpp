@@ -2,6 +2,7 @@
 #include "Mount.h"
 #include "../sp/camera/Interface.h"
 #include "Camera.h"
+#include "Volley.h"
 #include "../sp/camera/MatrixFocus.h"
 #include "../sp/camera/TimeView.h"
 #include "../mp/Player.h"
@@ -679,8 +680,13 @@ bool jkxMount::VehiclePulse( const char *tag, const char *effect, bool surface, 
 		// EVENT_PLAYEFFECT transmits the posed local offset and axis. A
 		// joint-only event would lose the weighted GLM tag's offset.
 		PlayEffect( gameLocal.GetEffect( *weapon, effect ), position, direction, false, vec3_origin, true, false );
-	} else {
+	} else if ( surface ) {
+		// CG_CreateSurfaceSmoke and detached fragments stay in world space.
 		gameLocal.PlayEffect( spawnArgs, effect, position, direction );
+	} else {
+		// Bolted fighter exhaust and SP armor and turbo pulses follow the
+		// hull between scheduler ticks. The next pulse samples the tag again.
+		PlayEffect( gameLocal.GetEffect( spawnArgs, effect ), position, direction, false, vec3_origin, false, false );
 	}
 	return true;
 }
@@ -853,6 +859,9 @@ void jkxMount::Think( ) {
 	// Keep Q4's seat and physics tick without accumulating a second root delta.
 	const idVec3 start = physicsObj.GetOrigin( );
 	rvVehicle::Think( );
+	if ( gameLocal.isServer && gameLocal.isMultiplayer ) {
+		SendGaugesJK3MP( -1 );
+	}
 	// SP PMove measures the distance actually travelled. A slide can change
 	// the final velocity after the vehicle has already covered part of the step.
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.GetMSec( ) > 0 ) {
@@ -1344,8 +1353,37 @@ void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 	physicsObj.SetDelta( viewAxis[ 0 ] * speed * MS2SEC( gameLocal.GetMSec( ) ) );
 }
 
+// Impact pulses are world effects at the source vehicle origin, not
+// attachments to a moving hull. The arena uses one server broadcast.
+static void VehicleImpactEffectJK3( jkxMount &ride, const idVec3 &direction ) {
+	if ( !*ride.spawnArgs.GetString( "fx_impact" ) || direction == vec3_zero ) {
+		return;
+	}
+	idVec3 origin = ride.GetPhysics( )->GetOrigin( );
+	origin.z	  = jkx::VehicleOriginHeightJK3( origin.z );
+	gameLocal.PlayEffect( ride.spawnArgs, "fx_impact", origin, direction.ToMat3( ), false, vec3_origin,
+						  gameLocal.isMultiplayer );
+}
+
 #include "../jk3sp/vehicle/Speeder.inl"
 #include "../jk3mp/vehicle/Impact.inl"
+
+bool jkxMount::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( gameLocal.isMultiplayer && ConfiguredWalker( ) ) {
+		if ( !jkx::WalkerPainJK3MP( walkerSaberHit, damage ) ) {
+			return false;
+		}
+		// NPC_ATST_Pain plays G_ATSTCheckPain before generic pain debounce.
+		// Unlike campaign AT-STs, the arena walker does not lose its side guns.
+		if ( gameLocal.isServer ) {
+			const char *key = gameLocal.random.RandomInt( 2 ) ? "snd_damaged1" : "snd_damaged2";
+			if ( *spawnArgs.GetString( key ) ) {
+				StartSound( key, SND_CHANNEL_ITEM, 0, true, NULL );
+			}
+		}
+	}
+	return rvVehicleAnimated::Pain( inflictor, attacker, damage, dir, location );
+}
 
 bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
@@ -1626,14 +1664,37 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 			return;
 		}
 	}
+	idEntity *credit =
+		gameLocal.isMultiplayer ? static_cast<idEntity *>( gameLocal.world ) : gameLocal.GetLocalPlayer( );
+	// player_die credits immediate vehicle kills before EjectAll. A forced
+	// short crash timer does not change the profile's explosionDelay.
+	const int  delay	 = spawnArgs.GetInt( "veh_explosionDelay" );
+	const bool immediate = gameLocal.isServer && gameLocal.isMultiplayer &&
+						   jkx::ImmediateCrewDeathJK3MP( delay, spawnArgs.GetBool( "veh_hideRider" ), false );
+	if ( immediate || ( gameLocal.isServer && !delay && spawnArgs.FindKey( "vehicleDroid" ) ) ) {
+		// Native Damage records the current attacker after Killed returns.
+		credit = attacker && attacker != this && attacker->IsType( idActor::Type ) ? attacker
+																				   : ShipCrashKillerJK3MP( *this );
+		if ( credit == gameLocal.world ) {
+			credit = GetPosition( 0 )->GetDriver( );
+		}
+		if ( credit && credit->IsType( jkxMount::Type ) ) {
+			idActor *pilot = static_cast<jkxMount *>( credit )->GetPosition( 0 )->GetDriver( );
+			if ( pilot ) {
+				credit = pilot;
+			}
+		}
+		if ( !credit ) {
+			credit = this;
+		}
+	}
 	if ( gameLocal.isServer && spawnArgs.FindKey( "vehicleDroid" ) ) {
-		ReleaseDroidJK3MP( spawnArgs.GetBool( "veh_killRiderOnDeath" ) );
+		const bool destroy = jkx::ImmediateCrewDeathJK3MP( delay, false, true );
+		ReleaseDroidJK3MP( destroy || spawnArgs.GetBool( "veh_killRiderOnDeath" ), false, credit );
 	}
 	fl.takedamage = false;
 	health		  = 0;
 	StopSound( SND_CHANNEL_BODY3, false );
-	idEntity *credit =
-		gameLocal.isMultiplayer ? static_cast<idEntity *>( gameLocal.world ) : gameLocal.GetLocalPlayer( );
 	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
 		// Destruction must finish the exit before rvVehicle::Killed visits the seat.
 		for ( int i = GetNumPositions( ) - 1; i >= 0; --i ) {
@@ -1644,9 +1705,8 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 			OnExit( );
 			driver->CancelEvents( &AI_PostExitVehicle );
 			driver->ProcessEvent( &AI_PostExitVehicle, true );
-			// EjectAll uses campaign player or arena world credit. If the
-			// forced exit failed, native destruction still owns that seat.
-			if ( !GetPosition( i )->IsOccupied( ) && spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) {
+			// If forced exit failed, native destruction still owns that seat.
+			if ( !GetPosition( i )->IsOccupied( ) && ( immediate || spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) ) {
 				driver->StopSound( SND_CHANNEL_VOICE, false );
 				driver->Damage( credit, credit, vec3_origin, "damage_mount_suicide", 1.0f, INVALID_JOINT );
 			}
@@ -1775,6 +1835,19 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 	}
 	const bool				   arena = gameLocal.isMultiplayer;
 	const idStr				   next	 = va( "nextMuzzle%d", slot );
+	if ( arena && jkx::VehicleAmmoWarningJK3MP(
+					  bank, ready, spawnArgs.GetInt( next ),
+					  link == 2 || ( link == 1 && spawnArgs.GetBool( va( "weaponLinked%d", slot ) ) ), ammo, cost ) ) {
+		// CG_EntityEvent does not restart a warning on the same bank.
+		if ( spawnArgs.GetInt( "ammoWarning" ) != slot || spawnArgs.GetInt( "ammoWarningUntil" ) < gameLocal.time ||
+			 spawnArgs.GetInt( "ammoWarningPilot" ) != pilotSpawnId ||
+			 spawnArgs.GetInt( "ammoWarningLife" ) != pilotLife ) {
+			spawnArgs.SetInt( "ammoWarning", slot );
+			spawnArgs.SetInt( "ammoWarningUntil", gameLocal.time + 500 );
+			spawnArgs.SetInt( "ammoWarningPilot", pilotSpawnId );
+			spawnArgs.SetInt( "ammoWarningLife", pilotLife );
+		}
+	}
 	const jkx::vehicleVolley_t volley =
 		arena ? jkx::VehicleVolleyJK3MP( bank, ready, spawnArgs.GetInt( next ), delay, link,
 										 spawnArgs.GetBool( va( "weaponLinked%d", slot ) ), ammo, cost )
