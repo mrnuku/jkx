@@ -339,7 +339,7 @@ def arena_actor_media(game, stem, text):
     return keys, meshes
 
 
-def publish(stem):
+def publish(stem, retained=None):
     """Promote only validated native outputs and dependencies used by this arena."""
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
@@ -395,8 +395,35 @@ def publish(stem):
             continue
         require_file(source)
         fresh.append(key)
-    promote_scene(game, installed, fresh, {}, ROOT / ".tmp/jkx" / f"{stem}-published.json")
+    promote_scene(game, installed, fresh, dict(retained or {}), ROOT / ".tmp/jkx" / f"{stem}-published.json")
     print(f"Published {len(fresh)} arena files for jk3/{stem} plus shared images")
+
+
+def validate_prepared_arena(game, stem):
+    """Require the completed native scene, compile and one-bounce bake before retrying publication."""
+    maps = game / "maps/jk3"
+    validate_starts(maps, stem)
+    if (maps / f"{stem}.lin").exists():
+        raise ValueError(f"Unresolved leak in {stem}")
+    scene = maps / f"{stem}.map"
+    for suffix in (".proc", ".cm", ".aas32", ".lightgrid", ".lightgridpack"):
+        asset = maps / (stem + suffix)
+        require_file(asset)
+        if asset.stat().st_mtime_ns < scene.stat().st_mtime_ns:
+            raise ValueError(f"Stale arena output {asset}")
+    grid = (maps / f"{stem}.lightgrid").read_text()
+    if not grid.startswith("LGRID 8") or f'map "maps/jk3/{stem}"' not in grid:
+        raise ValueError(f"Incorrect grid identity for {stem}")
+    for phase, tokens in (
+            ("scene", (f"jkxQ3Convert: wrote maps/jk3/{stem}.map (", "jkxQ3Convert: lit scene bound ")),
+            ("compile", ("seconds to create AAS",)),
+            ("grid-bake", (f"JKX_CAMPAIGN_{stem.upper()}_GRID_END", "bakeLightGrids: phase timings",
+                           f"bakeLightGrids: jk3/{stem} bounce 1/1", f"LightGrid setup for maps/jk3/{stem} found no baked assets"))):
+        log = game / f"logs/{stem}-{phase}.log"
+        text = log.read_text(errors="replace")
+        if (log.stat().st_mtime_ns < scene.stat().st_mtime_ns or "another copy comes first" in text
+                or any(token not in text for token in tokens)):
+            raise ValueError(f"Incomplete or stale {phase} receipt for {stem}")
 
 
 def refresh(args):
@@ -407,17 +434,27 @@ def refresh(args):
     installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
     pending = PROFILE / f"{stem}-refresh"
-    if pending.exists() or f"maps/jk3/{stem}.map" not in previous:
+    prepared = args.step == "republish"
+    failed = pending / "failed"
+    if (pending.exists() != prepared or f"maps/jk3/{stem}.map" not in previous
+            or prepared and (not failed.is_dir() or pending.resolve() != pending or
+                             any(p.is_file() and not p.is_relative_to(failed) for p in pending.rglob("*")))):
         raise ValueError(f"Check arena ownership and pending refresh at {pending}")
     paths = []
+    retained = {}
     for key, digest in previous.items():
         path = installed / key
         if not path.resolve().is_relative_to(installed) or path.resolve() != path or not path.is_file():
             raise ValueError(path)
         if sha256(path.read_bytes()).hexdigest() != digest:
             raise FileExistsError(f"Edited arena asset {path}")
+        # H3 introduced separate scaled world flags. Keep the receipt and
+        # original meshes for consumers of the unscaled model paths.
+        if stem.startswith("ctf") and key in ("models/jk3/flags/r_flag.md3", "models/jk3/flags/b_flag.md3"):
+            retained[key] = digest
+            continue
         if not key.startswith("textures/jkx/"):
-            if (game / key).exists():
+            if not prepared and (game / key).exists():
                 raise FileExistsError(game / key)
             paths.append((path, pending / "published" / key))
     for key in previous:
@@ -432,29 +469,45 @@ def refresh(args):
             if not path.is_file() or path.resolve() != path:
                 raise ValueError(path)
             paths.append((path, pending / "metadata" / path.relative_to(game)))
+    if prepared:
+        # A failed refresh restores the earlier metadata and leaves the new
+        # counterparts under failed/. Never accept arbitrary replacement paths.
+        metadata = {p.relative_to(game) for p, _ in paths if p.is_relative_to(game)}
+        for path in failed.rglob("*"):
+            if path.resolve() != path or (path.is_file() and path.relative_to(failed) not in metadata):
+                raise ValueError(f"Unrecognized arena retry input {path}")
+        paths = [(path, target) for path, target in paths if path.is_relative_to(installed)
+                 or (failed / path.relative_to(game)).is_file()]
+        paths.sort(key=lambda pair: pair[0].is_relative_to(installed))
     parked = []
     try:
+        verified = False
         for path, target in paths:
+            if prepared and not verified and path.is_relative_to(installed):
+                validate_prepared_arena(game, stem)
+                verified = True
             target.parent.mkdir(parents=True, exist_ok=True)
             path.replace(target)
             parked.append((path, target))
-        for step in ("scene", "compile", "grid"):
+            if prepared and path.is_relative_to(game):
+                (failed / path.relative_to(game)).replace(path)
+        for step in (() if prepared else ("scene", "compile", "grid")):
             subprocess.run([sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy),
                             "--map", stem, "--timeout", str(args.timeout), step], check=True)
         for key in previous:
-            if key.startswith("textures/jkx/") or key.startswith(("maps/", "env/", "lights/")):
+            if key in retained or key.startswith(("textures/jkx/", "maps/", "env/", "lights/")):
                 continue
             if not (game / key).is_file():
                 raise FileNotFoundError(f"Refusing to remove a previously published asset: {key}")
-        publish(stem)
+        publish(stem, retained)
     except BaseException:
         for path, target in reversed(parked):
             if path.exists():
                 if path.is_relative_to(installed):
                     raise FileExistsError(f"Unexpected installed file {path}, original at {target}")
-                failed = pending / "failed" / path.relative_to(game)
-                failed.parent.mkdir(parents=True, exist_ok=True)
-                path.replace(failed)
+                retry = failed / path.relative_to(game)
+                retry.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(retry)
             target.replace(path)
         raise
     else:
@@ -494,7 +547,8 @@ def main():
     parser.add_argument("--x", type=int, default=7680, help="Secondary display X for two-client Siege checks")
     parser.add_argument("--siege-content", choices=("installed", "compile", "charge-light"),
                         help="Siege check content source (default: installed arena, then isolated conversion)")
-    parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh", "siege-starts", "siege-objectives"])
+    parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh", "republish",
+                                         "siege-starts", "siege-objectives"])
     args = parser.parse_args()
     if args.timeout < 1:
         parser.error("--timeout must be positive")
@@ -523,7 +577,7 @@ def main():
                                         "+set", "com_showLightCount", "1", *command], args.timeout,
                           visible=True, arena_mode=mode)
 
-    if args.step == "refresh":
+    if args.step in ("refresh", "republish"):
         refresh(args)
     elif args.step == "scene":
         log = run(f"{stem}-scene", CONVERT + ["scene", str(source(base, stem)), "0", stem, str(base),
