@@ -920,6 +920,25 @@ an alias. Keep actual shader, animation and effect policy in native code.
 The Outcast disintegration importer now selects Outcast archive precedence
 even though both titles use the same effect parser.
 
+The next combined setup run (`.tmp/jkx/retail-pack/20261225T184846.314054Z/`)
+compared the two score banks, Academy credits, HUD, Moves, clash, animation
+and step banks with the prior combined install. The eight banks point
+to retail-relative samples in the title media packs. All changed PCM
+references matched the prior samples by SHA-256. The Outcast campaign
+pack lost 17 redundant WAVs and the Academy pack lost 125. Their combined
+size decreased by 269,254,372 bytes. The native exporter preserves
+shader names, loop flags and transition times. The independent loose
+`convert_yavin.py footsteps` run matched 67 renamed animation cues and
+44 step samples. Preserve earlier developer outputs with existing receipts.
+See [saber playback ownership](../jkx-saber-source-inventory.md#q6-retail-saber-samples).
+
+The writer still verifies identical outputs after conversion. Eliminate
+duplicate decoding by resolving a job against its verified media owner
+before requesting the campaign export. Keep the standalone loose path
+and the campaign-only diagnostic usable without installed media.
+Static item meshes and their material dependencies still require a
+map-independent discovery and binding check.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held
@@ -1042,6 +1061,18 @@ scene, script and compiler product. It probes the live player, navigation,
 Tavion, Jan, Kejim objectives and Rosh and preserves per-map logs under
 `.tmp/jkx/installed-gameplay/`. Package inspection alone does not qualify
 these gameplay checks.
+
+The combined offline run in `.tmp/jkx/installed-gameplay/20261225T190512.255510Z/`
+passed all five maps with Vulkan client `4e93f7cb311a` and game module
+`a93af8791ade`. The latter matched the linked JKX DLL. The filesystem
+resolved the MAP and applicable scripts in the intended map PK4 and
+the compiled outputs in the matching generation. All five maps had
+nonempty AAS32 graphs and zero bad feature spans. The two Pits found
+Tavion, Kejim handed the intro to Jan with both opening objectives active,
+and Yavin1b found Rosh. No missing sound or invalid brush frame diagnostic
+occurred. These probes establish entry and initial script state only.
+Yavin1b's first prepare took 284.110 seconds and the offline repeat took
+3.468 seconds including client startup.
 
 #### Q7 packed and loose compilation
 

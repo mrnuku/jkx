@@ -112,9 +112,11 @@ static bool ExportCredits( assetSet_t &assets ) {
 		idStr music;
 		for ( int i = 0; i < 2; ++i ) {
 			const idStr cue	 = outputNamespace.Assets( "sound" ) + ( i ? "credits_dark" : "credits_light" );
-			const idStr file = cue + ".wav";
-			if ( !assets.Find( i ? "music/vjun3/vjun3_explore.mp3" : "music/endcredits.mp3", ref ) ||
-				 ( fileSystem->ReadFile( file, NULL ) < 0 && !ExportResolvedSound( assets, ref, file ) ) ) {
+			if ( !assets.Find( i ? "music/vjun3/vjun3_explore.mp3" : "music/endcredits.mp3", ref ) ) {
+				return false;
+			}
+			const idStr file = RetailWavePath( ref.name );
+			if ( fileSystem->ReadFile( file, NULL ) < 0 && !ExportResolvedSound( assets, ref, file ) ) {
 				return false;
 			}
 			music += cue + "\n{\n" + file + "\n}\n";

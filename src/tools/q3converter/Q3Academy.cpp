@@ -604,7 +604,7 @@ static bool ClashRunner( idLexer &lex, idDict &parameters, idStr &samples ) {
 		if ( !lex.ExpectTokenString( va( "sound/weapons/saber/saberhitwall%d.mp3", i ) ) ) {
 			return false;
 		}
-		samples += va( "sound/jk3/anim_weapons_saber_saberhitwall%d.wav\n", i );
+		samples += va( "sound/jk3/weapons/saber/saberhitwall%d.wav\n", i );
 	}
 	parameters.Delete( "runnerOffset" );
 	return lex.ExpectTokenString( "]" ) && lex.ExpectTokenString( "}" ) && !lex.ReadToken( &token ) && !lex.HadError( );
@@ -2469,23 +2469,13 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 								 cue.clip.c_str( ) );
 				return false;
 			}
-			// The impact bank and the player use the same four retail samples.
-			if ( source.Find( "sound/weapons/melee/punch" ) == 0 ) {
-				source.SetFileExtension( "wav" );
-				shaders += "sound/jk3/" + source.Mid( 6, source.Length( ) - 6 ) + "\n";
-				continue;
-			}
-			idStr stem;
-			if ( source.Find( "sound/player/footsteps/stone_step" ) == 0 ) {
-				source.ExtractFileBase( stem );
-				stem = "step_" + stem;
-			} else {
-				stem = "anim_" + source.Mid( 6, source.Length( ) - 6 );
-				stem.StripFileExtension( );
-				stem.Replace( "/", "_" );
-				if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
-					return false;
-				}
+			// Keep the media owner's path even for loose jobs. The impact
+			// bank and the step groups already supply these two sets.
+			source.ToLower( );
+			idStr stem = source.Mid( 6, source.Length( ) - 6 );
+			stem.StripFileExtension( );
+			if ( source.Find( "sound/weapons/melee/punch" ) != 0 &&
+				 source.Find( "sound/player/footsteps/stone_step" ) != 0 ) {
 				jobs += "sound " + source + " " + stem + "\n";
 			}
 			shaders += "sound/jk3/" + stem + ".wav\n";
@@ -2494,7 +2484,7 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 	}
 	// The first sample also has its own authored frame cue.
 	for ( int i = 2; i <= 3; ++i ) {
-		jobs += va( "sound sound/weapons/saber/saberhitwall%d.mp3 anim_weapons_saber_saberhitwall%d\n", i, i );
+		jobs += va( "sound sound/weapons/saber/saberhitwall%d.mp3 weapons/saber/saberhitwall%d\n", i, i );
 	}
 	return WriteText( "sound/jk3_anim.sndshd", shaders );
 }
@@ -2507,15 +2497,15 @@ static bool FootstepSounds( assetSet_t &assets ) {
 	for ( const char *group : groups ) {
 		shaders += va( "jk3/steps/%s\n{\nminDistance 40\nmaxDistance 600\n", group );
 		for ( int i = 1; i <= 4; ++i ) {
-			const idStr		 stem	= va( "%s%d", group, i );
-			const idStr		 source = "sound/player/footsteps/" + stem + ".mp3";
+			const idStr		 stem	= va( "player/footsteps/%s%d", group, i );
+			const idStr		 source = "sound/" + stem + ".mp3";
 			assetReference_t entry;
 			if ( !assets.Find( source, entry ) ) {
 				common->Warning( "jkxQ3Convert: missing %s", source.c_str( ) );
 				return false;
 			}
-			jobs += "sound " + source + " step_" + stem + "\n";
-			shaders += "sound/jk3/step_" + stem + ".wav\n";
+			jobs += "sound " + source + " " + stem + "\n";
+			shaders += "sound/jk3/" + stem + ".wav\n";
 		}
 		shaders += "}\n";
 	}

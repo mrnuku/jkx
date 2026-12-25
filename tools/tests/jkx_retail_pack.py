@@ -46,6 +46,32 @@ def check_install_paths(owners, titles):
                     raise ValueError(f"Expected {path} in {pack}, found {owners.get(path)}")
 
 
+def check_audio_owners(files, owners, title):
+    """Keep shader names independent of physical, title-qualified sample paths."""
+    banks = {"kejim_score": 17} if title == "jk2" else {
+        "yavin_score": 9, "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
+        "jk3_moves": 10, "jk3_anim": 71, "jk3_steps": 44,
+    }
+    for bank, count in banks.items():
+        key = f"sound/{bank}.sndshd"
+        with ZipFile(files[owners[key]]) as archive:
+            samples = {row.strip() for row in archive.read(key).decode("utf-8").splitlines()
+                       if row.strip().endswith(".wav")}
+        if len(samples) != count:
+            raise ValueError(f"{key} has {len(samples)} unique samples, expected {count}")
+        for sample in samples:
+            if not sample.startswith(f"sound/{title}/") or not owners.get(sample, "").startswith(f"assets_{title}2"):
+                raise ValueError(f"{key} does not use a retail media member for {sample}")
+    obsolete = (f"sound/jkx/{title}/music/",)
+    if title == "jk3":
+        obsolete += ("sound/jk3/anim_", "sound/jk3/step_", "sound/jk3/credits_light.wav",
+                     "sound/jk3/credits_dark.wav", "sound/jk3/moves_button.wav", "sound/jk3/moves_esc.wav",
+                     "sound/jk3/hud_select.wav", "sound/jk3/hud_change.wav", "sound/jk3/noforce.wav")
+    for name in owners:
+        if name.startswith(obsolete) and name.endswith(".wav"):
+            raise ValueError(f"Unnecessary sample alias {name}")
+
+
 def inspect_products(root, titles, install=False, *, mounted=False):
     if (root / UNRELATED).read_bytes() != NOTES:
         raise ValueError(f"Unrelated file modified in {root}")
@@ -98,6 +124,8 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         details[name] = dict(bytes=files[name].stat().st_size, members=count)
     if install:
         check_install_paths(owners, titles)
+        for title in titles:
+            check_audio_owners(files, owners, title)
         if "jk3" in titles:
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"

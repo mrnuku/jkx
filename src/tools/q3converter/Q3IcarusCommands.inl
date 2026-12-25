@@ -1,15 +1,33 @@
 static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
-	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+	// Animation jobs can reuse the canonical media path, never an arbitrary
+	// destination directory supplied by a job or console argument.
+	char	   logical[ 512 ];
+	const bool normalized = archiveView_t::Normalize( member, logical );
+	const bool canonical  = outputNamespace.academy && strchr( stem, '/' );
+	if ( canonical ) {
+		if ( !normalized || idStr::Cmpn( logical, "sound/", 6 ) ||
+			 ( !idStr::CheckExtension( logical, ".mp3" ) && !idStr::CheckExtension( logical, ".wav" ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid sound source for canonical output" );
+			return;
+		}
+		char  checked[ 512 ];
+		idStr expected = logical + 6;
+		expected.StripFileExtension( );
+		if ( expected != stem || !archiveView_t::Normalize( stem, checked ) ) {
+			common->Warning( "jkxQ3Convert: sound output differs from the retail path" );
+			return;
+		}
+	} else if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid sound output stem" );
 		return;
 	}
 	assetSet_t		 assets;
 	assetReference_t reference;
-	char			 logical[ 512 ];
-	const bool		 music = archiveView_t::Normalize( member, logical ) && idStr::Cmpn( logical, "music/", 6 ) == 0 &&
+	const bool		 music = normalized && idStr::Cmpn( logical, "music/", 6 ) == 0 &&
 							 ( idStr::CheckExtension( logical, ".mp3" ) || idStr::CheckExtension( logical, ".wav" ) );
 	if ( !OpenSources( base, assets ) ||
-		 !( music ? assets.Find( logical, reference ) : ResolveIcarusSound( assets, member, reference ) ) ) {
+		 !( ( music || canonical ) ? assets.Find( logical, reference )
+								   : ResolveIcarusSound( assets, member, reference ) ) ) {
 		common->Warning( "jkxQ3Convert: cannot find retail sound '%s'", member );
 		return;
 	}

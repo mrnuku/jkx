@@ -330,9 +330,13 @@ def check_menu(game, title=None):
                 if f"jk3/classic/f_icon_{icon}" not in media:
                     raise ValueError(f"Academy datapad missing Force icon {icon}")
             sound = (game / "sound/jk3_classic.sndshd").read_text(encoding="utf8")
-            for cue in ("hud_select", "hud_change", "noforce"):
-                if f'"snd_{cue}" "jk3/{cue}"' not in decl or f"sound/jk3/{cue}.wav" not in sound:
+            for cue, member in (("hud_select", "interface/sub_select"), ("hud_change", "weapons/change"),
+                                ("noforce", "weapons/force/noforce")):
+                sample = f"sound/jk3/{member}.wav"
+                if f'"snd_{cue}" "jk3/{cue}"' not in decl or f"jk3/{cue}\n{{\nglobal\n{sample}\n}}" not in sound:
                     raise ValueError(f"Missing {cue} shader")
+                if (game / sample).stat().st_size <= 44:
+                    raise ValueError(f"Empty {cue} sample")
         expected.update({f"{key}selecthud": (30, 410, 0, 0) for key in ("inventory", "weapon", "force")})
         for key, numbers in expected.items():
             if tuple(map(float, values.get(key, "").split())) != numbers:
@@ -443,8 +447,10 @@ def check_media(game):
             if not (game / path).is_file():
                 raise FileNotFoundError(path)
         if title == "jk3":
-            for side in ("light", "dark"):
-                if (game / f"sound/jk3/credits_{side}.wav").stat().st_size <= 44:
+            music = (game / "sound/jk3_credits.sndshd").read_text()
+            for side, member in (("light", "endcredits"), ("dark", "vjun3/vjun3_explore")):
+                sample = f"sound/jk3/music/{member}.wav"
+                if f"sound/jk3/credits_{side}\n{{\n{sample}\n}}" not in music or (game / sample).stat().st_size <= 44:
                     raise ValueError("Check Academy ending music")
         targets = (game / f"materials/{title}/targeting.mtr").read_text()
         names = re.findall(rf"^{title}/classic/(\w+)$", targets, re.M)

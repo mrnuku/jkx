@@ -24,8 +24,7 @@ static bool PlanMediaMembers( const sourcePlan_t &plan, idList<productMember_t> 
 		} else if ( job.handler == "roq" ) {
 			member.path = outputNamespace.Assets( "video" ) + ( !idStr::Cmpn( path, "video/", 6 ) ? path + 6 : path );
 		} else if ( job.handler == "wave_pcm" || job.handler == "decode_mp3" ) {
-			member.path = outputNamespace.Assets( "sound" ) + ( !idStr::Cmpn( path, "sound/", 6 ) ? path + 6 : path );
-			member.path.SetFileExtension( "wav" );
+			member.path = RetailWavePath( path );
 		} else {
 			member.path =
 				outputNamespace.Assets( "textures" ) + ( !idStr::Cmpn( path, "textures/", 9 ) ? path + 9 : path );

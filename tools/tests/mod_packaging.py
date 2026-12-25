@@ -76,7 +76,7 @@ class ReleaseMapTests(unittest.TestCase):
                              '"@retail@" "vehicle-hud"', '"@retail@" "portraits-plan"', 'jobs "jobs/portraits.txt"',
                              '"@retail@" "portraits"', '"@retail@" "selection"', "restart"):
                     position = recipe.index(step, position + 1)
-                for path in ("def/jk3_moves.def", "sound/jk3/anim_weapons_saber_saberhup6.wav",
+                for path in ("def/jk3_moves.def", "sound/jk3/weapons/saber/saberhup6.wav",
                              "materials/jk3/saber_menu.mtr", "def/jk3_portraits.def",
                              "models/jk3/portrait_protocol.md5mesh", "def/jk3_selection.def",
                              "strings/french_jk3_moves.lang", "strings/german_jk3_saber_menu.lang",

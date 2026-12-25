@@ -1454,16 +1454,20 @@ def publish_score(base, run):
         return
     game = PROFILE / "jkx"
     keys = ["def/yavin_score.def", "sound/yavin_score.sndshd"]
-    directory = "sound/jkx/jk3/music"
+    directory = "sound/jk3/music"
     for root in (game, installed):
-        if any((root / key).exists() for key in keys) or any((root / directory).rglob("*.wav")):
+        if any((root / key).exists() for key in keys):
             raise FileExistsError(f"Unowned Yavin score files under {root}")
+    existing = set((game / directory).rglob("*.wav"))
     run("yavin-score", ["+jkxQ3Convert", "--title", "jk3", "jk3-score", str(base)])
-    keys.extend(sorted(path.relative_to(game).as_posix() for path in (game / directory).rglob("*.wav")))
+    keys.extend(sorted(path.relative_to(game).as_posix() for path in (game / directory).rglob("*.wav")
+                       if path not in existing))
     if len(keys) != 11:
         raise ValueError("Expected two loops, six transitions and the death cue")
     for key in keys:
         require_file(game / key)
+        if (installed / key).exists():
+            raise FileExistsError(key)
     promote_scene(game, installed, keys, {}, receipt)
 
 
@@ -1582,7 +1586,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Retail source title for shared asset steps")
-    parser.add_argument("step", choices=("hud-layout", "body-effects", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "capture-bindings", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("footsteps", "hud-layout", "body-effects", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "capture-bindings", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1602,9 +1606,10 @@ def main():
     def run(label, command):
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=args.step != "footsteps",
                          cinematics=args.step in ("grid", "restore-grid"),
                          render_api="vulkan" if args.step in (
+                             "footsteps",
                              "duelists", "duelist-profiles", "capture-bindings", "player-bindings",
                              "character-refresh", "sabers", "refresh-script", "hit-feedback", "body-effects",
                          ) or label in (
@@ -1617,6 +1622,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "footsteps":
+        publish_character_voice(base, run, "footsteps")
+        return
     if args.step in ("hit-feedback", "body-effects"):
         publish_hit_feedback(base, run, args.title, args.step)
         return
@@ -1829,8 +1837,8 @@ def main():
     if args.step in ("moves", "hud", "presentation"):
         # The eight preview cues alias the normal Academy animation samples.
         # Keep their existing receipt as the sole owner of the decoded audio.
-        samples = ["player_roll1", "weapons_force_jump", *(f"weapons_saber_saberhup{i}" for i in range(1, 7))]
-        paths = [RUNTIME / f"jkx/sound/jk3/anim_{name}.wav" for name in samples]
+        samples = ["player/roll1", "weapons/force/jump", *(f"weapons/saber/saberhup{i}" for i in range(1, 7))]
+        paths = [RUNTIME / f"jkx/sound/jk3/{name}.wav" for name in samples]
         if not all(path.is_file() for path in paths):
             publish_character_voice(base, run, "footsteps")
         for path in paths:

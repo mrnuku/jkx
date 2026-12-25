@@ -742,6 +742,15 @@ struct campaignRunners_t {
 	const char				  *playerDefinition = NULL;
 };
 
+// Shader identifiers carry playback policy. The decoded sample keeps the
+// winning PK3 member's relative path even when several cues use it.
+static idStr RetailWavePath( const char *member ) {
+	idStr wave = outputNamespace.Assets( "sound" ) + ( !idStr::Icmpn( member, "sound/", 6 ) ? member + 6 : member );
+	wave.SetFileExtension( "wav" );
+	wave.ToLower( );
+	return wave;
+}
+
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
@@ -14272,12 +14281,16 @@ static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr
 		return true;
 	}
 	assetReference_t reference;
-	const idStr		 wave = "sound/" + cue + ".wav";
-	if ( !assets.Find( member + ".mp3", reference ) ||
-		 !ExportResolvedSound( assets, reference, wave, 16u * 1024u * 1024u, &outputBudget, &workBudget ) ) {
+	if ( !assets.Find( member + ".mp3", reference ) ) {
 		return false;
 	}
-	owned.Append( wave );
+	const idStr wave = RetailWavePath( reference.name );
+	if ( owned.FindIndex( wave ) < 0 ) {
+		if ( !ExportResolvedSound( assets, reference, wave, 16u * 1024u * 1024u, &outputBudget, &workBudget ) ) {
+			return false;
+		}
+		owned.Append( wave );
+	}
 	unsigned char header[ 44 ];
 	idFileLocal	  file( fileSystem->OpenFileRead( wave, false ) );
 	if ( static_cast<idFile *>( file ) == NULL || file->Read( header, sizeof( header ) ) != int( sizeof( header ) ) ||

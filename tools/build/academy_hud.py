@@ -18,8 +18,11 @@ def publish(base, run, profile, runtime, receipt, promote):
     installed = runtime / "jkx"
     scratch = profile / "jkx"
     previous = json.loads(receipt.read_text()) if receipt.is_file() else {}
-    sounds = {"hud_select": "sound/interface/sub_select.mp3", "hud_change": "sound/weapons/change.wav",
-              "noforce": "sound/weapons/force/noforce.mp3"}
+    samples = {
+        "sound/jk3_classic.sndshd": {"sound/jk3/interface/sub_select.wav", "sound/jk3/weapons/change.wav",
+                                     "sound/jk3/weapons/force/noforce.wav"},
+        "sound/jk3_credits.sndshd": {"sound/jk3/music/endcredits.wav", "sound/jk3/music/vjun3/vjun3_explore.wav"},
+    }
     material = "materials/jk3/classic.mtr"
     selector = [f"strings/{language}_jk3_selector.lang" for language in ("english", "french", "german", "spanish")]
     targeting = "materials/jk3/targeting.mtr"
@@ -46,17 +49,7 @@ def publish(base, run, profile, runtime, receipt, promote):
             raise FileExistsError(path)
         if (scratch / key).exists():
             raise FileExistsError(scratch / key)
-    command = ["+jkxQ3Convert", "--title", "jk3", "jk3-classic-hud", str(base)]
-    audio = []
-    for stem, sample in sounds.items():
-        key = f"sound/jk3/{stem}.wav"
-        if (installed / key).exists():
-            if sha256((installed / key).read_bytes()).hexdigest() != previous.get(key):
-                raise FileExistsError(key)
-        else:
-            command.extend(["+jkxQ3Convert", "--title", "jk3", "sound", str(base), sample, stem])
-            audio.append(key)
-    log = run("academy-hud", command + ["+quit"])
+    log = run("academy-hud", ["+jkxQ3Convert", "--title", "jk3", "jk3-classic-hud", str(base), "+quit"])
     if "Academy Classic HUD exported" not in log:
         raise RuntimeError("Academy HUD extraction failed")
     paths = re.findall(r"^map (textures/[^\s]+)", (scratch / material).read_text(), re.M)
@@ -68,12 +61,16 @@ def publish(base, run, profile, runtime, receipt, promote):
         raise ValueError("Academy HUD material bindings do not match the exported images")
     if len(paths) < 70:
         raise ValueError("Incomplete HUD dependency list")
-    keys = [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *audio, *selector]
+    keys = [material, targeting, portraits, "def/jk3mp_portraits.def", cues, *outputs, *selector]
     for sheet in (targeting, portraits, border, hit, body):
         paths.extend(re.findall(r"^map (textures/\S+)", (scratch / sheet).read_text(), re.M))
     paths.extend(re.findall(r"^sound/jk3/\w+/\w+\.wav$", (scratch / cues).read_text(), re.M))
     paths.extend(re.findall(r"^map (textures/\S+)", (scratch / "materials/jk3/items.mtr").read_text(), re.M))
-    paths.extend(re.findall(r"^sound/jk3/\w+\.wav$", (scratch / "sound/jk3_credits.sndshd").read_text(), re.M))
+    for sheet, expected in samples.items():
+        declared = re.findall(r"^sound/jk3/\S+\.wav$", (scratch / sheet).read_text(), re.M)
+        if set(declared) != expected or len(declared) != len(expected):
+            raise ValueError(f"Unexpected Academy audio bindings in {sheet}")
+        paths.extend(declared)
     for key in set(paths):
         if (scratch / key).is_file() and not (installed / key).exists():
             if key.startswith(("textures/jk3/", "textures/jkx/", "sound/jk3/")):

@@ -310,9 +310,9 @@ def academy_interface(recipe):
     recipe.campaign("moves")
     recipe.require("def/jk3_moves.def", "materials/jk3/moves.mtr", "textures/jk3/classic/datapad2.jpg",
                    "sound/jk3_moves.sndshd",
-                   "sound/jk3/moves_button.wav", "sound/jk3/moves_esc.wav")
-    for cue in ("player_roll1", "weapons_force_jump", *(f"weapons_saber_saberhup{i}" for i in range(1, 7))):
-        recipe.require(f"sound/jk3/anim_{cue}.wav")
+                   "sound/jk3/interface/button1.wav", "sound/jk3/interface/esc.wav")
+    for cue in ("player/roll1", "weapons/force/jump", *(f"weapons/saber/saberhup{i}" for i in range(1, 7))):
+        recipe.require(f"sound/jk3/{cue}.wav")
     recipe.campaign("saber-menu")
     recipe.require("materials/jk3/saber_menu.mtr", "sound/jk3_saber_menu.sndshd")
     recipe.campaign("vehicle-hud")
@@ -340,16 +340,13 @@ def academy(stem):
     recipe.require(*arena_text_outputs("jk3"))
     recipe.convert("--title", "jk3", "jk3-classic-hud", RETAIL)
     recipe.require("def/jk3_credits.def", "sound/jk3_credits.sndshd", "materials/jk3/items.mtr",
-                   "strings/english_jk3_results.lang", "sound/jk3/credits_light.wav", "sound/jk3/credits_dark.wav")
+                   "strings/english_jk3_results.lang", "sound/jk3/music/endcredits.wav",
+                   "sound/jk3/music/vjun3/vjun3_explore.wav")
     recipe.require("materials/jk3/portraits.mtr", "def/jk3mp_portraits.def", "materials/jk3/targeting.mtr", "sound/jk3_targeting.sndshd")
     recipe.require("materials/jk3/view_border.mtr")
     recipe.require("def/jk3_classic.def", "sound/jk3_classic.sndshd", "materials/jk3/classic.mtr",
-                   "strings/english_jk3_classic.lang")
-    for cue, source in (("hud_select", "sound/interface/sub_select.mp3"),
-                        ("hud_change", "sound/weapons/change.wav"),
-                        ("noforce", "sound/weapons/force/noforce.mp3")):
-        recipe.convert("--title", "jk3", "sound", RETAIL, source, cue)
-        recipe.require(f"sound/jk3/{cue}.wav")
+                   "strings/english_jk3_classic.lang", "sound/jk3/interface/sub_select.wav",
+                   "sound/jk3/weapons/change.wav", "sound/jk3/weapons/force/noforce.wav")
     for task in (
         "environment",
         "presentation",
