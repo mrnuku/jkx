@@ -223,24 +223,31 @@ bool jkxStormtrooper::CheckActions( ) {
 			actionAnimNum = clip;
 		}
 	}
-	if ( accepted && AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
-		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-		if ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_DISRUPTOR ) {
-			SetAlternateFire( spawnArgs.GetInt( "bobaFireDelay" ) != 0 );
-			spawnArgs.Delete( "bobaFireDelay" );
-			spawnArgs.Delete( "bobaFireTarget" );
-		} else if ( weapon == jkx::weapon_t::WP_BLASTER &&
-					jkx::TimerDone( spawnArgs, "nextBlasterAltFireDecide", gameLocal.time ) ) {
-			const int  now = gameLocal.time;
-			const bool alt = DecisionDelay( 0, spawnArgs.GetInt( "bobaCount" ) * 2 + 3 ) > 2;
-			if ( alt != spawnArgs.GetBool( "alt_fire" ) ) {
-				SetAlternateFire( alt );
-			}
-			spawnArgs.SetInt( "nextBlasterAltFireDecide",
-							  now + ( alt ? DecisionDelay( 3000, 8000 ) : DecisionDelay( 2000, 5000 ) ) );
-		}
-	}
 	return accepted;
+}
+
+// Boba_FireDecide replaces ATTACK with ALT, unlike ordinary SCF_ALT_FIRE.
+// Resolve the mode before NPC_CheckAttackScript consumes the primary bit.
+bool jkxStormtrooper::SelectBobaAlternateJK3( ) {
+	if ( !BobaReceiver( ) ) {
+		return false;
+	}
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	if ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_DISRUPTOR ) {
+		SetAlternateFire( spawnArgs.GetInt( "bobaFireDelay" ) != 0 );
+		spawnArgs.Delete( "bobaFireDelay" );
+		spawnArgs.Delete( "bobaFireTarget" );
+	} else if ( weapon == jkx::weapon_t::WP_BLASTER &&
+				jkx::TimerDone( spawnArgs, "nextBlasterAltFireDecide", gameLocal.time ) ) {
+		const int  now = gameLocal.time;
+		const bool alt = DecisionDelay( 0, spawnArgs.GetInt( "bobaCount" ) * 2 + 3 ) > 2;
+		if ( alt != spawnArgs.GetBool( "alt_fire" ) ) {
+			SetAlternateFire( alt );
+		}
+		spawnArgs.SetInt( "nextBlasterAltFireDecide",
+						  now + ( alt ? DecisionDelay( 3000, 8000 ) : DecisionDelay( 2000, 5000 ) ) );
+	}
+	return jkx::BobaAlternateCommandJK3( weapon, spawnArgs.GetBool( "alt_fire" ) );
 }
 
 // Raven's NPC_BSST_Attack tests the facing cone before tracing the shot.

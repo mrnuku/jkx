@@ -37,7 +37,11 @@ void jkxNPC::FirstContactDelay( const idEntity &target ) {
 	using W				   = jkx::weapon_t;
 	const W		  weapon   = jkxWeaponFire::Equipped( *this );
 	const bool	  arena	   = gameLocal.isMultiplayer;
-	const idVec3 &position = target.GetPhysics( )->GetOrigin( );
+	idVec3		  position = target.GetPhysics( )->GetOrigin( );
+	if ( arena && target.IsType( idActor::Type ) ) {
+		// Codemp's r.currentOrigin is above the feet by the hull offset.
+		position.z += target.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+	}
 	if ( AcademyBehavior( ) && leader && leader->IsType( idPlayer::Type ) && weapon == W::WP_SABER &&
 		 !( target.IsType( jkxNPC::Type ) &&
 			jkxWeaponFire::Equipped( static_cast<const jkxNPC &>( target ) ) == W::WP_SABER ) ) {
@@ -49,7 +53,7 @@ void jkxNPC::FirstContactDelay( const idEntity &target ) {
 	const bool ally	 = team == AITEAM_MARINE;
 	// G_AttackDelay intentionally points from the target back to the
 	// observer. Facing away adds up to four seconds before the first shot.
-	idVec3 dir = GetEyePosition( ) - position;
+	idVec3 dir = ( arena ? jk2::ActorHeadSpot( *this ) : GetEyePosition( ) ) - position;
 	dir.Normalize( );
 	int delay =
 		( ally ? skill : 4 - skill ) * 500 + idMath::Ftoi( idMath::Floor( ( viewAxis[ 0 ] * dir + 1.0f ) * 2000.0f ) );

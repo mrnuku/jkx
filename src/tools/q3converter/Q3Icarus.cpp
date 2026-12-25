@@ -1894,8 +1894,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		const uint32_t bits = ReadU32( operand.data );
 		float		   authored;
 		memcpy( &authored, &bits, sizeof( authored ) );
-		if ( !( authored >= ( aim ? 1.0f : 0.0f ) && authored <= 65536.0f ) || ( aim && authored >= 6.0f ) ||
-			 ( moveSpeed && authored > 2000.0f ) ) {
+		// Q3_SetAim silently ignores invalid ranks. Leave that choice to the NPC.
+		if ( aim ? !( authored >= -2147483648.0f && authored < 2147483648.0f )
+				 : !( authored >= 0.0f && authored <= 65536.0f ) || ( moveSpeed && authored > 2000.0f ) ) {
 			return false;
 		}
 		value = aim ? float( int( authored ) ) : authored;

@@ -624,6 +624,11 @@ void jkxGalakMech::Fight( idEntity &target ) {
 			aim = velocity;
 		}
 	}
+	// Galak requests WeaponThink here rather than an SDK ranged action.
+	if ( ProtectedOpponent( &target ) || spawnArgs.GetBool( "weapon_none" ) ) {
+		return;
+	}
+	CheckAttackScript( );
 	spawnArgs.SetVector( "galakAim", aim );
 	Attack( "repeater", INVALID_JOINT, &target, vec3_origin );
 	spawnArgs.Delete( "galakAim" );

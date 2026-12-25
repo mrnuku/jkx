@@ -183,7 +183,7 @@ def main():
                 print(line)
         if "ROSH_CHECK_END" not in log:
             raise RuntimeError("Incomplete companion session")
-        if not (args.exercise or args.trees) and log.count("ROSH_STATE npc_roshFollow bryar 1 1") != 2:
+        if not (args.exercise or args.trees) and log.count("ROSH_STATE npc_roshFollow blaster_pistol 1 1") != 2:
             raise RuntimeError("Missing Rosh state before or after restore")
         if args.exercise or args.trees:
             positions = re.findall(r"testMission: name=" + ACTOR + r".*?origin=\(([^)]+)\)", log)

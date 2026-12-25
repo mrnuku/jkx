@@ -26,6 +26,7 @@ public:
 	void Think( ) override;
 	bool ForceThrowReceiver( ) const;
 	void ReceiveForceThrow( idActor &caster, bool pull, int rank );
+	bool SelectBobaAlternateJK3( );
 	bool BobaStopKnockdown( const idVec3 &direction, bool force );
 	bool BobaFaceEnemy( idActor &target, jkx::weapon_t weapon, bool alternate, idVec3 &direction );
 	void RocketeersAvoidDangerousFalls( );

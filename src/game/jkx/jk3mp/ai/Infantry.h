@@ -99,6 +99,34 @@ constexpr infantryBurstMP_t InfantryBurstJK3MP( weapon_t weapon, bool alternate,
 	}
 }
 
+constexpr float InfantryChestJK3MP( float maximum, bool walker ) {
+	return walker ? 0.0f : maximum * 0.2f;
+}
+
+constexpr float InfantryLaneJK3MP( weapon_t weapon ) {
+	return weapon == weapon_t::WP_BLASTER ? 2.0f : 0.0f;
+}
+
+constexpr int AdjustAimJK3MP( int previous, int change, int aim ) {
+	const int next = previous + change;
+	return next > aim ? aim : next < -30 ? -30 : next;
+}
+
+constexpr bool DuelFireJK3MP( bool fighting, weapon_t target, weapon_t opponent ) {
+	return fighting && target == weapon_t::WP_SABER && opponent == weapon_t::WP_SABER;
+}
+
+constexpr bool SearchFiresJK3MP( bool temporary, bool invalidWaypoint ) {
+	return invalidWaypoint || !temporary;
+}
+
+constexpr float TrackScaleJK3MP( float tolerance, float error, bool retry, float roll ) {
+	if ( tolerance <= 0 || ( retry && error > roll * tolerance ) ) {
+		return 0;
+	}
+	return ( retry ? 0.375f : 0.5f ) * ( tolerance - error + 1 ) / tolerance;
+}
+
 constexpr bool InfantryClearJK3MP( bool enemy, bool hostile, bool damageable, bool glass, int health ) {
 	return enemy || hostile || ( damageable && ( glass || health < 40 ) );
 }

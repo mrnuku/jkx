@@ -169,8 +169,6 @@ void jkxNPC::FollowLeaderJK3MP( idActor *guide, bool jedi ) {
 	}
 }
 
-#include "../../ai/FollowerAim.inl"
-
 void jkxNPC::FollowerFireJK3MP( idActor &target ) {
 	const jkx::weapon_t weapon	   = jkxWeaponFire::Equipped( *this );
 	const int			now		   = gameLocal.time;

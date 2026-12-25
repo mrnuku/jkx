@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../jk3sp/ai/Infantry.h"
+#include "../weapon/JK2CombatPolicy.h"
 
 namespace jkx {
 
@@ -22,9 +23,17 @@ constexpr bool NPCCheckAttack( float aggression, float scale, float roll, int no
 	return aggression * ( scale == 0 ? 1.0f : scale ) >= roll * 4.0f && shotTime <= now;
 }
 
-constexpr int ShotSpacingSP( weapon_t weapon, bool academy, bool alternate, int skill, bool saboteur ) {
+constexpr bool SecondPistolJK3( bool reborn, int rank, bool matching, bool primary ) {
+	return reborn && rank >= jk2::RANK_LT_COMM && primary && !matching;
+}
+
+constexpr int ShotSpacingSP( weapon_t weapon, bool academy, bool alternate, int skill, bool saboteur,
+							 bool dual = false ) {
 	if ( !academy && weapon == weapon_t::WP_THERMAL ) {
 		return 3000 - skill * 500;
+	}
+	if ( academy && weapon == weapon_t::WP_BLASTER_PISTOL && dual ) {
+		return skill == 0 ? 600 : skill == 1 ? 400 : 250;
 	}
 	if ( academy && weapon == weapon_t::WP_BLASTER_PISTOL && saboteur ) {
 		return skill == 0 ? 900 : skill == 1 ? 600 : 400;

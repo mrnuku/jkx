@@ -279,10 +279,6 @@ bool jkxNPC::SetScriptWeaponSP( int order ) {
 	} else if ( weapon == W::WP_MELEE || weapon == W::WP_BOT_LASER ) {
 		RemoveGunAttachments( );
 	}
-	if ( pistol ) {
-		// Existing Academy Imperial clips and projectile use the Bryar attack.
-		spawnArgs.Set( "weapon_attack", "bryar" );
-	}
 	const idDict *data = jkx::WeaponDataSP( jkx::GameVariant( GetGameTitle( ), false ), weapon );
 	if ( data && data->FindKey( "source_weapontype" ) ) {
 		spawnArgs.Set( "npc_weapon", data->GetString( "source_weapontype" ) );
@@ -391,6 +387,18 @@ void jkxNPC::MatchPlayerWeaponSP( bool initial ) {
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "NPC_MATCH_WEAPON actor=%s attack=%s initial=%d\n", GetName( ), attack, int( initial ) );
 	}
+}
+
+int jkxNPC::ShotSpacingSP( ) const {
+	if ( spawnArgs.FindKey( "burstSpacing" ) ) {
+		return spawnArgs.GetInt( "burstSpacing" );
+	}
+	// ChangeWeapon restores the weapon-specific spacing. Keep the script
+	// getter on the same defaults as ShootThink without enabling an override.
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	return jkx::ShotSpacingSP( weapon, AcademyBehavior( ), spawnArgs.GetBool( "alt_fire" ),
+							   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ),
+							   !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ), HasOffhandPistolJK3( ) );
 }
 
 void jkxNPC::SetAlternateFire( bool enabled ) {
@@ -680,9 +688,17 @@ bool jkxNPC::ProtectedOpponent( const idEntity *target ) const {
 	if ( FollowerHoldsFire( ) || target->spawnArgs.GetBool( "no_npc_shots" ) ) {
 		return true;
 	}
-	return team == AITEAM_MARINE && target->IsType( jkxNPC::Type ) &&
-		   ( target->spawnArgs.GetInt( "surrenderTime" ) > gameLocal.time ||
-			 target->spawnArgs.GetBool( "forced_march" ) );
+	if ( !target->IsType( jkxNPC::Type ) || ( target->spawnArgs.GetInt( "surrenderTime" ) <= gameLocal.time &&
+											  !target->spawnArgs.GetBool( "forced_march" ) ) ) {
+		return false;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		return team == AITEAM_MARINE;
+	}
+	const int  side	  = ActorSideSP( *this );
+	const bool tusken = side == -1 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "tusken" );
+	return jkx::SparePrisonerSP( AcademyBehavior( ), side == AITEAM_STROGG, side == -1, tusken,
+								 spawnArgs.GetInt( "tuskenMercy" ) );
 }
 
 void jkxNPC::Event_MeleeContact( const char *attackName ) {
@@ -1318,13 +1334,20 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 								  dir.ToString( 5 ), int( enemy.fl.visible ) );
 			}
 			RecordShotSP( sharedWeapon, alternate );
+			const bool	dual	  = sharedWeapon == jkx::weapon_t::WP_BLASTER_PISTOL && HasOffhandPistolJK3( );
+			const bool	left	  = dual && spawnArgs.GetBool( "nextPistolLeft" );
 			const float diversity = gameLocal.random.CRandomFloat( );
 			for ( int attachment = 0; attachment < attachments.Num( ); ++attachment ) {
 				idEntity *model = attachments[ attachment ].ent.GetEntity( );
-				if ( model != NULL && !model->IsHidden( ) &&
+				if ( model != NULL && !model->IsHidden( ) && model->spawnArgs.GetBool( "offhand_pistol" ) == left &&
 					 idStr::Cmp( model->spawnArgs.GetString( "muzzle_attack" ), attackName ) == 0 ) {
 					jkxWeaponFire::ShotShaderParms( *model, diversity );
 				}
+			}
+			// WP_FireBlasterPistol alternates only on release. Keep the flash
+			// on the previous hand until the next round actually fires.
+			if ( dual ) {
+				spawnArgs.SetBool( "nextPistolLeft", !left );
 			}
 			weaponPresentation.Fired( *this, *weaponDefinition, alternate, muzzleOrigin, muzzleAxis );
 			spawnArgs.Set( "weapon_effect_attack", attackName );
@@ -1359,6 +1382,56 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	return lastProjectile;
 }
 
+// NPC_Begin grants the second pistol by class and rank. ChangeWeapon
+// subsequently looks at the mounted model, never just the profile name.
+void jkxNPC::MountPistolsJK3( ) {
+	const bool matching = spawnArgs.GetBool( "matchPlayerWeapon" );
+	const bool reborn	= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "reborn" );
+	if ( !reborn || animator.GetJointHandle( "lhang_tag_bone" ) == INVALID_JOINT ) {
+		return;
+	}
+	const char *attack		   = jkxWeaponFire::AttackName( jkx::weapon_t::WP_BLASTER_PISTOL );
+	const bool	primaryMounted = EnsureWeaponAttachment( attack );
+	if ( !jkx::SecondPistolJK3( reborn, spawnArgs.GetInt( "rank" ), matching, primaryMounted ) ||
+		 HasOffhandPistolJK3( ) ) {
+		return;
+	}
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *primary = attachments[ i ].ent.GetEntity( );
+		if ( !primary || primary->GetBindMaster( ) != this || !primary->spawnArgs.GetBool( "weapon_attachment" ) ||
+			 idStr::Cmp( primary->spawnArgs.GetString( "muzzle_attack" ), attack ) ) {
+			continue;
+		}
+		idDict		args;
+		const char *keys[] = { "classname",			 "spawnclass",	  "model",		  "angles",
+							   "joint_local_offset", "muzzle_offset", "muzzle_attack" };
+		for ( const char *key : keys ) {
+			args.Set( key, primary->spawnArgs.GetString( key ) );
+		}
+		args.Set( "joint", "lhang_tag_bone" );
+		args.SetBool( "weapon_attachment", true );
+		args.SetBool( "offhand_pistol", true );
+		args.SetBool( "remove", true );
+		args.SetBool( "noclipmodel", true );
+		idEntity *left = NULL;
+		if ( gameLocal.SpawnEntityDef( args, &left, false ) && left ) {
+			Attach( left );
+		}
+		return;
+	}
+}
+
+bool jkxNPC::HasOffhandPistolJK3( ) const {
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		const idEntity *held = attachments[ i ].ent.GetEntity( );
+		if ( held && held->GetBindMaster( ) == this && !held->IsHidden( ) &&
+			 held->spawnArgs.GetBool( "offhand_pistol" ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 	const jkx::weapon_t kind = jkxWeaponFire::FromAttack( attackName );
 	if ( kind == jkx::weapon_t::WP_NONE || kind == jkx::weapon_t::WP_SABER ) {
@@ -1369,6 +1442,9 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 	for ( int i = 0; i < attachments.Num( ); ++i ) {
 		idEntity *item = attachments[ i ].ent.GetEntity( );
 		if ( item == NULL || !item->spawnArgs.GetBool( "weapon_attachment" ) ) {
+			continue;
+		}
+		if ( item->spawnArgs.GetBool( "offhand_pistol" ) ) {
 			continue;
 		}
 		if ( mount == NULL ) {
@@ -1395,6 +1471,9 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 	if ( selected == NULL ) {
 		const char *mountName =
 			spawnArgs.GetString( "blaster_attachment", spawnArgs.GetString( "def_attach_e11", "e11_held" ) );
+		if ( kind == jkx::weapon_t::WP_BLASTER_PISTOL && AcademyBehavior( ) ) {
+			mountName = "academy_pistol_held";
+		}
 		const idDict *binding = mount ? &mount->spawnArgs : gameLocal.FindEntityDefDict( mountName, false );
 		if ( !binding || animator.GetJointHandle( binding->GetString( "joint" ) ) == INVALID_JOINT ) {
 			return false;
@@ -1408,7 +1487,7 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 		args.Set( "spawnclass", "idAnimatedEntity" );
 		args.Set( "model", definition->GetString( "model_world" ) );
 		args.Set( "joint", binding->GetString( "joint" ) );
-		args.Set( "joint_local_offset", binding->GetString( "joint_local_offset" ) );
+		args.Set( "joint_local_offset", binding->GetString( "joint_local_offset", "0 0 0" ) );
 		args.Set( "angles", binding->GetString( "angles" ) );
 		args.SetBool( "weapon_attachment", true );
 		args.SetBool( "remove", true );
@@ -1450,7 +1529,9 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 	for ( int i = 0; i < attachments.Num( ); ++i ) {
 		idEntity *item = attachments[ i ].ent.GetEntity( );
 		if ( item != NULL && item->spawnArgs.GetBool( "weapon_attachment" ) ) {
-			if ( item == selected ) {
+			if ( item == selected ||
+				 ( kind == jkx::weapon_t::WP_BLASTER_PISTOL && item->spawnArgs.GetBool( "offhand_pistol" ) &&
+				   !item->EventIsPosted( &EV_Remove ) ) ) {
 				item->Show( );
 			} else {
 				item->Hide( );
@@ -1461,8 +1542,9 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 }
 
 void jkxNPC::UpdateWeaponPresentation( ) {
-	if ( health <= 0 || IsHidden( ) ||
-		 ( spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "no_ranged_fire" ) ) ) {
+	if ( health <= 0 || IsHidden( ) || spawnArgs.GetBool( "weapon_none" ) ||
+		 jkx::SuppressChargeSP( spawnArgs.GetBool( "no_ranged_fire" ),
+								!gameLocal.isMultiplayer && spawnArgs.GetBool( "force_fire" ) ) ) {
 		CancelWeaponCharge( );
 		weaponPresentation.Clear( );
 		return;
@@ -1481,7 +1563,7 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 	}
 	idVec3 origin;
 	idMat3 axis;
-	if ( !GetAttachedMuzzle( attack, origin, axis ) ) {
+	if ( !GetAttachedMuzzle( attack, origin, axis, !charging[ 0 ] ) ) {
 		GetMuzzle( INVALID_JOINT, origin, axis );
 	}
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) {
@@ -1549,14 +1631,16 @@ bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &attachment, idEntity *
 	return hit->health > 0 && ( hit->health < 40 || hit->spawnArgs.GetBool( "breakable_glass" ) );
 }
 
-bool jkxNPC::GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis ) {
+bool jkxNPC::GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis, bool lastShot ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return false;
 	}
+	const bool left = jkxWeaponFire::FromAttack( attackName ) == jkx::weapon_t::WP_BLASTER_PISTOL &&
+					  HasOffhandPistolJK3( ) && ( spawnArgs.GetBool( "nextPistolLeft" ) != lastShot );
 	for ( int i = 0; i < attachments.Num( ); ++i ) {
 		idEntity *weapon = attachments[ i ].ent.GetEntity( );
 		if ( weapon == NULL || weapon->IsHidden( ) || weapon->GetBindMaster( ) != this ||
-			 weapon->GetBindJoint( ) == INVALID_JOINT ||
+			 weapon->GetBindJoint( ) == INVALID_JOINT || weapon->spawnArgs.GetBool( "offhand_pistol" ) != left ||
 			 idStr::Cmp( weapon->spawnArgs.GetString( "muzzle_attack" ), attackName ) != 0 ) {
 			continue;
 		}
@@ -1605,7 +1689,8 @@ bool jkxNPC::WeaponPausedSP( ) {
 bool jkxNPC::BeginWeaponCharge( const char *attackName, bool alternate ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::FromAttack( attackName );
 	if ( health <= 0 || IsHidden( ) || ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "weapon_none" ) ||
-		 spawnArgs.GetBool( "no_ranged_fire" ) || spawnArgs.FindKey( "weapon_charge_attack" ) ||
+		 jkx::SuppressChargeSP( spawnArgs.GetBool( "no_ranged_fire" ), spawnArgs.GetBool( "force_fire" ) ) ||
+		 spawnArgs.FindKey( "weapon_charge_attack" ) ||
 		 gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
 		return false;
 	}
@@ -1748,6 +1833,9 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	const bool authoredFire = spawnArgs.GetBool( "force_fire" );
 	const bool altE11		= alternate && idStr::Cmp( attackName, "e11" ) == 0;
 	idEntity  *target		= authoredFire && altE11 ? NULL : enemy.ent.GetEntity( );
+	if ( authoredFire && altE11 && ProtectedOpponent( enemy.ent ) ) {
+		return;
+	}
 	if ( altE11 && ( gameLocal.time < spawnArgs.GetInt( "authored_e11_next" ) ||
 					 ( !authoredFire && ( target == NULL || target->health <= 0 ) ) ) ) {
 		return;
@@ -1806,7 +1894,8 @@ void jkxNPC::Event_WeaponChargeFire( const char *attackName, const char *jointNa
 	const bool forced	 = spawnArgs.GetBool( "force_fire" );
 	const bool alternate = UsesAlternateFire( attackName );
 	if ( health <= 0 || IsHidden( ) || ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "weapon_none" ) ||
-		 spawnArgs.GetBool( "no_ranged_fire" ) || spawnArgs.GetBool( "playerControlled" ) ||
+		 jkx::SuppressChargeSP( spawnArgs.GetBool( "no_ranged_fire" ), forced ) ||
+		 spawnArgs.GetBool( "playerControlled" ) ||
 		 jkxWeaponFire::Equipped( *this ) != jkxWeaponFire::FromAttack( attackName ) ||
 		 spawnArgs.GetBool( "weapon_charge_alt", alternate ? "1" : "0" ) != alternate ||
 		 !jkx::NPCChargeValid( spawnArgs.GetBool( "weapon_charge_forced", forced ? "1" : "0" ), forced, targetSpawnId,
@@ -1867,7 +1956,9 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 		CancelEvents( &AI_CombatE11Shot );
 		return;
 	}
-	CheckAttackScript( );
+	if ( !AcademyBehavior( ) || idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+		CheckAttackScript( );
+	}
 	if ( !Attack( "e11", animator.GetJointHandle( jointName ), target ) ) {
 		CancelEvents( &AI_CombatE11Shot );
 	}
@@ -2196,7 +2287,8 @@ void jkxNPC::UpdateCinematicFire( ) {
 	const int burstSpacing = single
 								 ? spawnArgs.GetInt( "burstSpacing" )
 								 : jkx::ShotSpacingSP( weapon, true, UsesAlternateFire( attackName ), skill,
-													   !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) );
+													   !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ),
+													   HasOffhandPistolJK3( ) );
 	if ( single || burstSpacing > 0 ) {
 		const int jitter = weapon == jkx::weapon_t::WP_BOT_LASER ? 0 : DecisionDelay( -100, 100 );
 		spawnArgs.SetInt( "NoAnimFireDelay",
@@ -2252,13 +2344,22 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 	if ( !TryAction( action, condition, timer, authoredFire, readyTime, trackRangedTarget ) ) {
 		return false;
 	}
+	if ( action == &actionRangedAttack && HasOffhandPistolJK3( ) ) {
+		const int clip = animator.GetAnim( "BOTH_GUNSIT1" );
+		if ( clip ) {
+			actionAnimNum = clip;
+		}
+	}
 	if ( authoredFire ) {
 		spawnArgs.SetBool( "force_fire_action", true );
 	}
 	if ( trackRangedTarget ) {
 		spawnArgs.SetBool( "track_ranged_target", true );
 	}
-	if ( !gameLocal.isMultiplayer && ( action == &actionRangedAttack || action == &actionMeleeAttack ) &&
+	const bool bobaAlt = action == &actionRangedAttack && !authoredFire && AcademyBehavior( ) &&
+						 IsType( jkxStormtrooper::Type ) &&
+						 static_cast<jkxStormtrooper *>( this )->SelectBobaAlternateJK3( );
+	if ( !bobaAlt && !gameLocal.isMultiplayer && ( action == &actionRangedAttack || action == &actionMeleeAttack ) &&
 		 gameLocal.time >= spawnArgs.GetInt( "shotTime" ) && !spawnArgs.GetBool( "weapon_none" ) &&
 		 ( authoredFire || !spawnArgs.GetBool( "no_ranged_fire" ) ) && !ProtectedOpponent( enemy.ent ) ) {
 		// Academy specialists can replace the primary button outright.
@@ -2305,7 +2406,9 @@ void idAI::UpdateAimSpine( ) {
 	const int		   torsoClip	= torso->AnimNum( );
 	const bool		   scriptedFire = spawnArgs.GetBool( "force_fire_action" ) || spawnArgs.GetBool( "force_fire" );
 	const bool		   firing =
-		torsoClip > 0 && torsoClip == animator.GetAnim( "ranged_attack" ) && !torso->IsDone( gameLocal.time );
+		torsoClip > 0 &&
+		( torsoClip == animator.GetAnim( "ranged_attack" ) || torsoClip == animator.GetAnim( "BOTH_GUNSIT1" ) ) &&
+		!torso->IsDone( gameLocal.time );
 	const bool ready  = torsoClip > 0 && ( !aifl.scripted || AllowNavGoalCombat( ) ) &&
 						( torsoClip == animator.GetAnim( "TORSO_WEAPONREADY2" ) ||
 						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||

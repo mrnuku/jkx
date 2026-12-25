@@ -204,6 +204,13 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	}
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	jkx::InitNPCLoadout( *this, jkx::gameVariant_t::JK3MP );
+	// NPC_Begin calls ChangeWeapon after loadout. Clearing SCF_ALT_FIRE
+	// at point blank changes the shot but does not refresh its burst table.
+	spawnArgs.SetBool( "burstAlternate", spawnArgs.GetBool( "alt_fire" ) );
+	spawnArgs.SetInt( "burstSkill", g_npcspskill.GetInteger( ) );
+	spawnArgs.Delete( "shotTime" );
+	spawnArgs.Delete( "burstCount" );
+	spawnArgs.Delete( "attackHold" );
 	if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
 		ArenaSaberMoves( );
 		JediEquipmentStyleJK3MP( );

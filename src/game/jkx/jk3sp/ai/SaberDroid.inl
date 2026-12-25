@@ -90,7 +90,7 @@ void jkxJedi::SaberDroidAttackJK3( ) {
 		FaceDuelOpponent( target );
 	}
 	if ( ready && close && !saberMoves.Committed( ) && !heldSaberInWater && !spawnArgs.GetBool( "no_ranged_fire" ) &&
-		 !spawnArgs.GetBool( "fire_weapon" ) && jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
+		 !spawnArgs.GetBool( "force_fire" ) && jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
 		const int				   swing	 = JediRandomInt( 4 );
 		const jkx::saberMoveName_t attacks[] = { jkx::LS_A_TR2BL, jkx::LS_A_BL2TR, jkx::LS_A_L2R, jkx::LS_A_L2R };
 		const int				   styles[]	 = { 2, 1, 1, 3 };
