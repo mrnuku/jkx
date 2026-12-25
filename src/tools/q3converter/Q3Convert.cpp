@@ -19222,25 +19222,30 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	}
 	idList<idStr> owned;
 	bool		  success = ExportTaggedWeaponView( base, pack ? JK2_VIEW_DETPACK : JK2_VIEW_TRIPMINE, &owned );
+	// Surface export uses va() repeatedly and can wrap its temporary ring
+	// before the last material is named. Own the stems for the whole call.
+	const idStr	  worldStem	   = idStr( name ) + "_world";
+	const idStr	  deployedStem = idStr( name ) + "_deployed";
+	const idStr	  ammoStem	   = idStr( name ) + "_ammo";
 	const char	 *worldSource =
 		pack ? "models/weapons2/detpack/det_pack_w.glm" : "models/weapons2/laser_trap/laser_trap_w.glm";
 	if ( success ) {
 		const int before = owned.Num( );
-		ExportSkeletal( base, worldSource, "*default", va( "%s_world", name ), NULL, NULL, "-", 0.0f, false, &owned );
+		ExportSkeletal( base, worldSource, "*default", worldStem, NULL, NULL, "-", 0.0f, false, &owned );
 		success = owned.Num( ) > before;
 	}
 	if ( success ) {
 		const int before = owned.Num( );
 		const char *projectileSource = pack ? "models/weapons2/detpack/det_pack_proj.glm" : worldSource;
 		// idProjectile has no animator. Export the rigid projectile as a static model.
-		ExportSkeletal( base, projectileSource, "*default", va( "%s_deployed", name ), NULL, NULL, "-", 0.0f, false,
-						&owned, NULL, NULL, NULL, 1, true );
+		ExportSkeletal( base, projectileSource, "*default", deployedStem, NULL, NULL, "-", 0.0f, false, &owned, NULL,
+						NULL, NULL, 1, true );
 		success = owned.Num( ) > before;
 	}
 	if ( success ) {
 		success = ExportStaticMd3(
 			base, pack ? "models/weapons2/detpack/det_pack_pu.md3" : "models/weapons2/laser_trap/laser_trap_pu.md3",
-			va( "%s_ammo", name ), &owned );
+			ammoStem, &owned );
 	}
 	assetReference_t	  source;
 	idList<unsigned char> bytes;

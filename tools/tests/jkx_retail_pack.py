@@ -88,6 +88,15 @@ def check_item_owners(files, owners, title):
     # Check the consumer too. An orphaned item in the right pack cannot
     # satisfy a declaration that still asks for the former flat name.
     if title == "jk2":
+        with ZipFile(files["assets_jk23.pk4"]) as archive:
+            for weapon, surfaces in (("detpack", (0, 1, 6)), ("tripmine", (0, 10))):
+                mesh = archive.read(f"models/jk2/{weapon}_ammo.lwo")
+                tags = mesh[20:20 + int.from_bytes(mesh[16:20], "big")]
+                for surface in surfaces:
+                    stem = f"{weapon}_ammo_md3_{surface}"
+                    tag = f"textures/jk2/{stem}/material".encode()
+                    if tag not in tags or tag not in archive.read(f"materials/jk2/{stem}.mtr"):
+                        raise ValueError(f"Unstable deployable material name {stem}")
         for pack_name, definition in (("assets_jk23.pk4", "def/e11_player.def"),
                                       ("maps_jk2_kejim_post.pk4", "def/jk2_kejim_post_rack.def")):
             with ZipFile(files[pack_name]) as archive:
