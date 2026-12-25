@@ -239,22 +239,36 @@ inline void SetLooseHiltSpin( idDict &state, const idAngles &angles, float yawSp
 	state.SetInt( "throw_spin_time", gameLocal.time );
 }
 
+inline const char *SaberCatchSample( const idActor &owner ) {
+	return owner.GetGameTitle( ) == GAME_JK3 ? "sound/jk3/weapons/saber/saber_catch.wav"
+											 : "sound/jk2/weapons/saber/saber_catch.wav";
+}
+
+inline const char *SaberJumpSample( const idActor &owner ) {
+	return owner.GetGameTitle( ) == GAME_JK3 ? "sound/jk3/chars/kyle/misc/jump1.wav"
+											 : "sound/jk2/chars/kyle/misc/jump1.wav";
+}
+
 // CG_SaberHumSoundForEnt selects the hum from the wielder's class and team.
 inline const char *SaberHumSample( const idActor &owner ) {
 	if ( gameLocal.isMultiplayer ) {
 		return "saber_hum";
 	}
+	const bool	academy = owner.GetGameTitle( ) == GAME_JK3;
 	const char *type = owner.spawnArgs.GetString( "npc_class", owner.GetEntityDefName( ) );
 	if ( !idStr::Icmp( type, "desann" ) ) {
-		return "sound/jk2/saberhum2.wav";
+		return academy ? "sound/jk3/weapons/saber/saberhum2.wav" : "sound/jk2/weapons/saber/saberhum2.wav";
 	}
 	if ( !idStr::Icmp( type, "luke" ) ) {
-		return "sound/jk2/saberhum5.wav";
+		return academy ? "sound/jk3/weapons/saber/saberhum5.wav" : "sound/jk2/weapons/saber/saberhum5.wav";
 	}
 	if ( owner.IsType( idPlayer::Type ) || !idStr::Icmp( type, "kyle" ) ) {
-		return "sound/jk2/saberhum4.wav";
+		return academy ? "sound/jk3/weapons/saber/saberhum4.wav" : "sound/jk2/weapons/saber/saberhum4.wav";
 	}
-	return owner.team == TEAM_STROGG ? "sound/jk2/saberhum3.wav" : "saber_hum";
+	if ( owner.team == TEAM_STROGG ) {
+		return academy ? "sound/jk3/weapons/saber/saberhum3.wav" : "sound/jk2/weapons/saber/saberhum3.wav";
+	}
+	return "saber_hum";
 }
 
 inline void HeldHumMP( const idActor &owner, idDict &state, const char *primary, const char *secondary ) {

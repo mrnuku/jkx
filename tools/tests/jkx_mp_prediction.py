@@ -5548,7 +5548,7 @@ def run(args):
             if len(impact) != 1 or "JKX_KICK_SOUND " in owner + victim:
                 raise RuntimeError(f"Expected a single server impact cue {impact}")
             for data in (owner, victim):
-                heard = re.findall(r"Playing sound/jk2/punch([1-4])(?:\.wav)? @", data, re.I)
+                heard = re.findall(r"Playing sound/jk2/weapons/melee/punch([1-4])(?:\.wav)? @", data, re.I)
                 if heard != impact:
                     raise RuntimeError(f"Kick sound starts {heard}, expected {impact}")
             print("Kick sound on both clients", impact)

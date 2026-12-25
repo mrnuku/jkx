@@ -216,6 +216,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only|--mesh-only]\n"
 						"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, "
 						"rebornboss, shadowtrooper, shadowtrooper2\n" );
+		common->Printf( "jkxQ3Convert --title jk2 outcast-gameplay-sounds <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert outcast-saber-sounds <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert saber-bounce <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-contacts <retail base directory>\n" );

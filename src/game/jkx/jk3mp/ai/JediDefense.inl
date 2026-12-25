@@ -83,7 +83,7 @@ bool jkxNPC::BlockDisruptorJK3MP( const idVec3 &point, const idVec3 &normal ) {
 	const idVec3 axis = normal == vec3_origin ? idVec3( 0, 1, 0 ) : normal;
 	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/blaster_deflect", false ), point, axis.ToMat3( ),
 						  false, vec3_origin, true, false, EC_IMPACT );
-	StartSoundShader( declManager->FindSound( "jkx/blaster/deflect", false ), SND_CHANNEL_BODY, 0, true, NULL );
+	StartSoundShader( declManager->FindSound( "jkx/jk3/blaster/deflect", false ), SND_CHANNEL_BODY, 0, true, NULL );
 	return true;
 }
 

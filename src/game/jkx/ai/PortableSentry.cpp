@@ -94,7 +94,10 @@ bool jkxPortableSentry::Place( idPlayer &player ) {
 	jkxPortableSentry &sentry = *static_cast<jkxPortableSentry *>( entity );
 	sentry.owner			  = &player;
 	sentry.GetPhysics( )->SetContents( sentry.GetPhysics( )->GetContents( ) | CONTENTS_PLAYERCLIP );
-	player.StartSoundShader( declManager->FindSound( "sound/jk2/use_sentry.wav" ), SND_CHANNEL_ITEM, 0, false, NULL );
+	player.StartSoundShader( declManager->FindSound( player.GetGameTitle( ) == jkx::GAME_JK3
+														 ? "sound/jk3/player/use_sentry.wav"
+														 : "sound/jk2/player/use_sentry.wav" ),
+							 SND_CHANNEL_ITEM, 0, false, NULL );
 	return true;
 }
 

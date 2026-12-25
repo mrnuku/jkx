@@ -5702,8 +5702,10 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		}
 	}
 	if ( power == FORCE_LIGHTNING && rank > 1 ) {
-		StartSoundShader( declManager->FindSound( "sound/jk2/lightning_loop.wav" ), SND_CHANNEL_POWERUP, SSF_LOOPING,
-						  false, NULL );
+		StartSoundShader( declManager->FindSound( GetGameTitle( ) == jkx::GAME_JK3
+													  ? "sound/jk3/weapons/force/lightning2.wav"
+													  : "sound/jk2/weapons/force/lightning2.wav" ),
+						  SND_CHANNEL_POWERUP, SSF_LOOPING, false, NULL );
 	}
 	if ( powerDef.cue != NULL ) {
 		jkx::PlayForceCue( *this, powerDef.cue );
@@ -6129,7 +6131,9 @@ bool jkxJedi::DropSaberScriptSP( const idVec3 &position ) {
 void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bool fromHand ) {
 	const idDict *profile =
 		AcademyBehavior( ) && hilt.GetEntity( ) ? jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) : NULL;
-	const char *off = team == TEAM_MARINE ? "saber_off" : "sound/jk2/enemy_saber_off.wav";
+	const char *off = team == TEAM_MARINE				 ? "saber_off"
+					  : GetGameTitle( ) == jkx::GAME_JK3 ? "sound/jk3/weapons/saber/enemy_saber_off.wav"
+														 : "sound/jk2/weapons/saber/enemy_saber_off.wav";
 	jkx::PlayHiltSound( *this, position, profile ? profile->GetString( "soundOff", off ) : off );
 	const float	   spin = jkx::HiltSpinSpeed( spawnArgs.GetInt( "force_saber_throw_level" ) );
 	const bool	   returning = !fromHand && spawnArgs.GetBool( "npc_saber_return" );
@@ -6197,7 +6201,7 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		return;
 	}
 	if ( jkx::RecoverDroppedSaberSP( now, settled, false ) ) {
-		jkx::PlayHiltSound( *this, position, "sound/jk2/saber_catch.wav" );
+		jkx::PlayHiltSound( *this, position, jkx::SaberCatchSample( *this ) );
 		ClearThrownSaber( );
 		hilt.GetEntity( )->Show( );
 		if ( DebugActions( ) ) {
@@ -6269,7 +6273,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 							  clearance.fraction, int( broken ) );
 		}
 		if ( !startSolid && clearance.fraction == 1.0f && !broken && health > 0 ) {
-			jkx::PlayHiltSound( *this, position, "sound/jk2/saber_catch.wav" );
+			jkx::PlayHiltSound( *this, position, jkx::SaberCatchSample( *this ) );
 			ClearThrownSaber( );
 			weapon->Show( );
 			IgniteBlade( GetEnemy( ), false );
@@ -7162,8 +7166,10 @@ void jkxJedi::PlayBladeSwitchSound( bool active, s_channelType channel ) {
 		cue = profile->GetString( active ? "soundOn" : "soundOff" );
 	} else if ( team == TEAM_MARINE ) {
 		cue = active ? spawnArgs.GetString( "snd_saber_on" ) : "saber_off";
+	} else if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		cue = active ? "sound/jk3/weapons/saber/enemy_saber_on.wav" : "sound/jk3/weapons/saber/enemy_saber_off.wav";
 	} else {
-		cue = active ? "sound/jk2/enemy_saber_on.wav" : "sound/jk2/enemy_saber_off.wav";
+		cue = active ? "sound/jk2/weapons/saber/enemy_saber_on.wav" : "sound/jk2/weapons/saber/enemy_saber_off.wav";
 	}
 	int length = 0;
 	StartSoundShader( declManager->FindSound( cue ), channel, 0, false, &length );

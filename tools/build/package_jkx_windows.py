@@ -45,11 +45,8 @@ def recipe():
            "textures/jkx/gfx/hud/i_icon_shieldwall.tga",
            *(f"strings/{language}_jk2_holdables_datapad.lang"
              for language in ("english", "british", "french", "german", "italian", "spanish"))])
-    phase("sound", [convert("sound", retail, path, cue) for cue, path in {
-        **campaign.JEDI_SOUND_CUES, "baton_idle": "sound/weapons/baton/idle.wav",
-        "energy_crackle": "sound/effects/energy_crackle.wav",
-        "use_sentry": "sound/player/use_sentry.mp3",
-    }.items()], ["sound/jk2/lightning_loop.wav", "sound/jk2/use_sentry.wav"])
+    phase("outcast-gameplay-sounds", [convert("--title", "jk2", "outcast-gameplay-sounds", retail)],
+          campaign.OUTCAST_GAMEPLAY_SOUNDS)
     phase("outcast-saber-sounds", [convert("--title", "jk2", "outcast-saber-sounds", retail)],
           campaign.OUTCAST_SABER_SOUNDS)
     phase("jan", [convert(cmd, retail) for cmd in
@@ -58,7 +55,8 @@ def recipe():
     for name, items in campaign.PHASES.items():
         phase(name, [convert(cmd, *([] if cmd in campaign.NO_RETAIL_ARGUMENT else [retail]))
                      for cmd, _ in items], [path for _, path in items] +
-              [campaign.ADDITIONAL_OUTPUTS[cmd] for cmd, _ in items if cmd in campaign.ADDITIONAL_OUTPUTS])
+              [campaign.ADDITIONAL_OUTPUTS[cmd] for cmd, _ in items if cmd in campaign.ADDITIONAL_OUTPUTS] +
+              [path for cmd, _ in items if cmd == "jk2-player-saber" for path in campaign.PLAYER_SABER_SOUNDS])
     for actor in ("tavion", "luke", "desann", "reborn"):
         phase(actor, [convert("jk2-" + actor, retail)], ["def/" + actor + ".def"])
     phase("duel-media", [convert(cmd, retail) for cmd in ("jk2-jedi-voices", "jk2-force-crystal")],

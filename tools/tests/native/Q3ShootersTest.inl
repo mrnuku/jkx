@@ -48,7 +48,7 @@ static void TestShooters( ) {
 				   ( !shot || ( strstr( shot, "\"jk3_shooter_emplaced_projectile\"" ) &&
 								!strstr( shot + 1, "\"def_emplaced_projectile\"" ) ) ),
 			   "point shooters lost the SP gun bolt or assigned it to a Repeater grenade" );
-		Check( ( strstr( text, "\"snd_kick4\" \"jkx/jk2/melee/punch4\"" ) != NULL ) == ( academy && mp ),
+		Check( ( strstr( text, "\"snd_kick4\" \"jkx/jk3/melee/punch4\"" ) != NULL ) == ( academy && mp ),
 			   "point baton lost the MP contact cues" );
 		if ( mp ) {
 			const char *point = strstr( text, "q3_shooter_point_7" );

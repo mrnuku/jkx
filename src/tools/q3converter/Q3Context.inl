@@ -40,6 +40,7 @@ struct conversionContext_t {
 	sourceIndex_t	   index;
 	conversionContext_t *recipe		   = NULL;
 	sceneAudio_t		*audio		   = NULL;
+	idDict				 installedSounds;
 	idList<boundItem_t>	 items;
 	int					 itemUses	   = 0;
 	bool				 recipeAcademy = false;

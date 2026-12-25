@@ -163,6 +163,14 @@ static bool DispatchEquipmentCommand( const idCmdArgs &args ) {
 		ExportJK2TurretEffects( args.Argv( 2 ) );
 		return true;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "outcast-gameplay-sounds" ) ) {
+		if ( outputNamespace.academy || idStr::Cmp( outputNamespace.assets, "jk2" ) ) {
+			common->Warning( "jkxQ3Convert: outcast-gameplay-sounds requires Outcast assets" );
+			return true;
+		}
+		ExportOutcastGameplaySounds( args.Argv( 2 ) );
+		return true;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "outcast-saber-sounds" ) ) {
 		ExportOutcastSaberSounds( args.Argv( 2 ) );
 		return true;

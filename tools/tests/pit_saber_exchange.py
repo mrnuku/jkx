@@ -609,11 +609,10 @@ def neutral_aim_commands(style):
 
 
 def check_swing_audio(trace, root, required):
-    samples = root / ".install/jkx/sound/jk2"
+    samples = root / ".install/jkx/sound/jk2/weapons/saber"
     durations = {}
     for cue in range(1, 10):
-        name = "saber_swing" if cue == 1 else f"saberhup{cue}"
-        with wave.open(str(samples / f"{name}.wav")) as sound:
+        with wave.open(str(samples / f"saberhup{cue}.wav")) as sound:
             durations[cue] = 1000 * sound.getnframes() / sound.getframerate()
     observed = set()
     for actor, move, style, cue, duration in re.findall(
@@ -4224,7 +4223,7 @@ void presentAlternateTarget() {
                 health_at_end = re.findall(r"^testMission: name=player1 health=(-?\d+)", later, re.M)
                 assert health_at_end and min(map(int, health_at_end)) > 0, health_at_end
             recovery = later[:attack.start()]
-            catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", recovery, re.M)
+            catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/weapons/saber/saber_catch.wav ", recovery, re.M)
             assert len(catches) == 1 and recovery.count("JKX_PLAYER_SABER_CATCH") == 1
             assert int(disarm[1]) < int(release[1]) <= int(catches[0]) <= int(attack[1])
             heights = re.findall(r"^testMission: name=player1 .*?origin=\([-\d.]+ [-\d.]+ ([-\d.]+)\)", trial, re.M)
@@ -4285,8 +4284,8 @@ void presentAlternateTarget() {
         return_original = original.split("NPC_RETURN_ORIGINAL ", 1)[1]
         catch = r"^DUEL_SABER_CATCH t=(\d+) actor=desann$"
         catch_time = re.search(catch, original, re.M)[1]
-        for section, cues in ((original, ("weapons/saber/saberspin2", "saberhum2")),
-                              (restored, ("weapons/saber/saberspin2", "saberhum2")),
+        for section, cues in ((original, ("saberspin2", "saberhum2")),
+                              (restored, ("saberspin2", "saberhum2")),
                               (return_only, ("saberhum2",))):
             assert not re.search(r"^SABER_HELD_HUM .*actor=player1 ", section, re.M), "Idle spectator hum restarted"
             completed = re.search(catch, section, re.M)
@@ -4294,8 +4293,8 @@ void presentAlternateTarget() {
             snapshots = re.findall(r"SOUND_OUTPUT .*?SOUND_VOICES_END", section[:completed.start()], re.S)
             assert len(snapshots) == len(cues)
             for snapshot, cue in zip(snapshots, cues, strict=True):
-                voices = re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/(weapons/saber/saberspin2|saberhum2)\.wav$", snapshot, re.M)
-                assert len(re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/saberhum4\.wav$", snapshot, re.M)) == 1
+                voices = re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/weapons/saber/(saberspin2|saberhum2)\.wav$", snapshot, re.M)
+                assert len(re.findall(r"^SOUND_VOICE .+?state=playing .+?sample=sound/jk2/weapons/saber/saberhum4\.wav$", snapshot, re.M)) == 1
                 assert voices == [cue], (cue, voices)
             assert f"SABER_HELD_HUM t={int(catch_time) + 16} actor=desann sample=" in section
         recheck = r"^DUEL_RECHECK .*actor=desann .+$"
@@ -4654,7 +4653,7 @@ void presentAlternateTarget() {
                         match = re.search(r"SABER_FLIGHT_REFLECT .*owner=desann .*gap=([\d.]+) speed=([\d.]+) after=([\d.]+)", bolt)
                         if not match or float(match[1]) > 32 or abs(float(match[2]) - float(match[3])) > 0.02:
                             raise RuntimeError("Missing speed-preserving blade reflection")
-                        cue = re.search(r"SABER_HILT_SOUND .*owner=desann sample=sound/jk2/blaster_reflect[123]\.wav .*duration=(\d+)", bolt)
+                        cue = re.search(r"SABER_HILT_SOUND .*owner=desann sample=sound/jk2/weapons/blaster/reflect[123]\.wav .*duration=(\d+)", bolt)
                         if not cue or int(cue[1]) <= 0:
                             raise RuntimeError("The retail blaster deflection cue did not play")
                         splash = re.search(r"SABER_FLIGHT_DETONATE .*owner=desann .*distance=([\d.]+)", rocket)
@@ -4736,7 +4735,7 @@ void presentAlternateTarget() {
                 if not settle or not end or not int(drop[1]) < int(settle[1]) < int(end[2]):
                     raise RuntimeError("Hilt did not fall, settle and return in order")
                 for tick, pattern in ((drop[1], "enemy_saber_off"), (settle[1], "bounce[123]"), (end[2], "saber_catch")):
-                    cue = re.search(rf"^SABER_HILT_SOUND t={tick} owner=desann sample=(sound/jk2/{pattern}\.wav) origin=.* duration=(\d+)$", native_trace, re.M)
+                    cue = re.search(rf"^SABER_HILT_SOUND t={tick} owner=desann sample=(sound/jk2/weapons/saber/{pattern}\.wav) origin=.* duration=(\d+)$", native_trace, re.M)
                     if not cue:
                         raise RuntimeError(f"Missing positional {pattern} at {tick}")
                     with wave.open(str(root / ".install/jkx" / cue[1])) as wav:

@@ -166,7 +166,7 @@ def pit():
         "disintegration",
         "jk2-arena-text",
         "jk2-hud-holdables",
-        "sound",
+        "outcast-gameplay-sounds",
         "outcast-saber-sounds",
         "force-puff",
         "bryar",

@@ -1,5 +1,14 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Q6 direct gameplay sounds
+
+The [gameplay sound review](jkx-presentation-source-inventory.md#q6-gameplay-sound-bindings)
+follows the baton loop, sentry placement, punch, deflection and impact
+bindings. The `idProjectile::Collide` call still passes the impact point
+and omits the optional `DamageAtContactMP` argument introduced in
+`4e46339fc`. Its default remains a direct hit. The helper signature
+changed independently of the sound selection.
+
 ## Optional HDR bolt presentation
 
 JKX scales the existing E-11 and Bryar core, line and head in the floating-point scene. Charge overlays and other beams retain their original material inputs. Refresh `jk2-e11-effects` and `jk2-player-bryar` with the native converter. Zero brightness parameter selects the original material stage.

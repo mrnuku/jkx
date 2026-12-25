@@ -48,6 +48,12 @@ class MapListTest(unittest.TestCase):
         self.assertEqual(len(outputs), len(set(outputs)))
         self.assertTrue(all(path in outputs for phase in plan["phases"] for path in phase["outputs"]))
         for recipe in (post, jkx_catalog.recipes()["jk2/pit"]):
+            self.assertEqual(recipe.count('"outcast-gameplay-sounds" "@retail@"'), 1)
+            for cue in ("weapons/force/lightning2", "weapons/baton/idle", "player/use_sentry",
+                        "effects/energy_crackle", "weapons/saber/saberhum4", "chars/kyle/misc/pain25"):
+                self.assertIn(f'require "sound/jk2/{cue}.wav"', recipe)
+            for alias in ("lightning_loop", "baton_idle", "use_sentry", "energy_crackle", "saberhum4", "player_pain25"):
+                self.assertNotIn(f'"sound/jk2/{alias}.wav"', recipe)
             self.assertEqual(recipe.count('"outcast-saber-sounds" "@retail@"'), 1)
             for cue in ("saberspin", "saberhit", "saberspin1", "saberspin2", "saberspin3"):
                 self.assertIn(f'require "sound/jk2/weapons/saber/{cue}.wav"', recipe)

@@ -238,6 +238,30 @@ static bool ReuseSceneAudio( const idList<byte> &input, idFile &file, uint64_t l
 }
 
 #ifdef JKX_SETUP
+// Standalone exports still need loose WAVs. An installer command only
+// binds the exact media member, without writing another copy to the spool.
+static bool InstalledSound( const char *path, bool &found ) {
+	found						 = false;
+	conversionContext_t &context = ConversionContext( );
+	conversionContext_t *parent	 = context.recipe;
+	if ( !parent || !parent->audio ) {
+		return true;
+	}
+	sceneAudio_t &audio = *parent->audio;
+	if ( !context.mods.Num( ) && context.output.academy == parent->recipeAcademy ) {
+		for ( int i = 0; i < audio.members.Num( ); ++i ) {
+			const productMember_t &member = audio.members[ i ];
+			if ( !member.path.Cmp( path ) && audio.volumes.FindKey( member.owner ) ) {
+				parent->installedSounds.SetInt( path, i );
+				found = true;
+				return true;
+			}
+		}
+	}
+	audio.failed = true;
+	return false;
+}
+
 static bool StageInstallMedia( publication_t &transaction, productIndex_t &index, sceneAudio_t &audio,
 							   const char *title, assetSet_t &assets, idStrList &items ) {
 	sourcePlan_t			plan( assets, title );
@@ -464,6 +488,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		context.audio		  = NULL;
 		audio.archive.Close( );
 		if ( install ) {
+			common->Printf( "jkxQ3Convert: %s bound %d direct retail samples\n", title,
+							context.installedSounds.GetNumKeyVals( ) );
 			common->Printf( "jkxQ3Convert: %s reused %d retail item bindings\n", title, context.itemUses );
 			common->Printf( "jkxQ3Convert: %s reused %d decoded samples, %d independent conversions\n", title,
 							audio.hits, audio.misses );

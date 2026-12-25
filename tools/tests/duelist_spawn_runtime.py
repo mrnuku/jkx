@@ -313,7 +313,7 @@ def check_player_knockaway(trace, mode):
                 recoil = re.search(rf"^SABER_BIND actor=player1 move=\d+ clip=(BOTH_V1_\S+) .*start={tick} end=(\d+) event=blade_contact$", trial, re.M)
                 assert recoil, f"No recoil bound at knockaway {tick}"
                 recovery = trial[hit.end():].partition("DUEL_KNOCKAWAY")[0]
-                catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", recovery, re.M)
+                catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/weapons/saber/saber_catch.wav ", recovery, re.M)
                 assert all(int(t) >= int(recoil[2]) for t in catches), (tick, recoil[2], catches)
                 poses = re.findall(rf"^testMissionAnim: name=player1 .* time=(\d+) start={tick} end={recoil[2]} .*torsoClip={recoil[1]}$", recovery, re.M)
                 if catches and any(int(tick) < int(t) < int(recoil[2]) for t in poses):
@@ -347,7 +347,7 @@ def check_knockaway_restore(trace):
     assert any(f"start={start} end={end} legsClip={clip} torsoClip={clip}" in event for event in events)
     assert all("sample=saber_off " not in event for event in events)
     assert events.count("JKX_PLAYER_SABER_CATCH") == 1
-    catch = next(event for event in events if "sample=sound/jk2/saber_catch.wav " in event)
+    catch = next(event for event in events if "sample=sound/jk2/weapons/saber/saber_catch.wav " in event)
     assert int(re.search(r"t=(\d+)", catch)[1]) >= int(end)
     for interval in (live, restored):
         after_catch = interval.split("JKX_PLAYER_SABER_CATCH", 1)[1].split("KNOCKAWAY_END", 1)[0]
@@ -2705,12 +2705,12 @@ void killShadow() {
         assert "JKX_PLAYER_SABER_CATCH" in clear and "PLAYER_HILT_SETTLE" not in obstructed + clear
         ground = airborne_trial.split("GROUND_PULL ", 1)[1].split("GROUND_PULL_END", 1)[0]
         assert ground.count("JKX_PLAYER_SABER_CATCH") == 1 and "PLAYER_HILT_TIMEOUT" not in ground
-        grounded_catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", ground, re.M)
+        grounded_catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/weapons/saber/saber_catch.wav ", ground, re.M)
         assert len(grounded_catch) == 1
         guiding = re.findall(r"^PLAYER_HILT_GUIDE t=(\d+) torso=BOTH_SABERPULL$", ground, re.M)
         assert len(guiding) == 1 and int(guiding[0]) < int(grounded_catch[0]), (guiding, grounded_catch)
         print(f"Attack retrieved the resting hilt at {grounded_catch[0]} ms")
-        catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", clear, re.M)
+        catch = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/weapons/saber/saber_catch.wav ", clear, re.M)
         assert len(catch) == 1
         passive = airborne_trial.split("AIRBORNE_NO_INPUT ", 1)[1].split("AIRBORNE_NO_INPUT_END", 1)[0]
         assert "JKX_PLAYER_SABER_CATCH" not in passive
@@ -2766,7 +2766,7 @@ void killShadow() {
             assert event and event[2] == settle[1] and event[3] == settle[2]
             assert 15000 < int(event[1]) - int(event[2]) <= 15016
         assert timeout.search(first)[0] == timeout.search(restored)[0]
-        sound = re.compile(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=(sound/jk2/(?:bounce[123]|saber_catch)\.wav) origin=(.*?) duration=(\d+)$", re.M)
+        sound = re.compile(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=(sound/jk2/weapons/saber/(?:bounce[123]|saber_catch)\.wav) origin=(.*?) duration=(\d+)$", re.M)
         for section in (first.partition("SAVE_LOOSE_HILT")[2], restored):
             cues = sound.findall(section)
             event = timeout.search(section)
@@ -2812,7 +2812,7 @@ void killShadow() {
         assert not re.search(r"^SABER_LOCK_EXERT .* actor=player1 ", entry, re.M)
         player_cues = re.findall(r"^SABER_LOCK_EXERT t=(\d+) actor=player1 cue=(\S+) variant=(\d+) duration=(\d+)$", log, re.M)
         for tick, cue, variant, duration in player_cues:
-            expected = f"sound/jk2/player_pushed{variant}.wav" if int(variant) else "sound/jk2/player_saber_jump.wav"
+            expected = f"sound/jk2/chars/kyle/misc/pushed{variant}.wav" if int(variant) else "sound/jk2/chars/kyle/misc/jump1.wav"
             assert cue == expected and int(duration) > 0, (cue, variant, duration)
             assert re.search(rf"^SABER_LOCK_STRENGTH t={tick} actor=player1 ", log, re.M)
         assert player_cues and any(int(row[2]) for row in player_cues), player_cues
@@ -2823,7 +2823,7 @@ void killShadow() {
             frames = [int(f) for f in re.findall(r"^SABER_LOCK_TICK t=\d+ actor=player1 .*?frame=(\d+)", section, re.M)]
             if "SABER_UNLOCK" in section:
                 assert re.search(r"SABER_UNLOCK .*winner=player1 strength=2", section)
-                voice = re.search(r"SABER_LOCK_VOICE t=(\d+) actor=player1 sample=sound/jk2/player_saber_jump.wav duration=(\d+)", section)
+                voice = re.search(r"SABER_LOCK_VOICE t=(\d+) actor=player1 sample=sound/jk2/chars/kyle/misc/jump1.wav duration=(\d+)", section)
                 assert voice and int(voice[2]) > 0 and f"SABER_UNLOCK time={voice[1]}" in section
                 print(voice[0])
                 assert tap >= 2
@@ -3128,8 +3128,8 @@ void killShadow() {
         if len(calls) != 1:
             raise RuntimeError(f"Expected one victory call after shutdown: {calls}")
         tick, variant, duration, until = map(int, calls[0])
-        switch = re.findall(r"^JEDI_BLADE_SOUND t=(\d+) actor=victor active=0 cue=sound/jk2/enemy_saber_off\.wav duration=(\d+)$", log, re.M)
-        with wave.open(str(root / ".install/jkx/sound/jk2/enemy_saber_off.wav")) as sample:
+        switch = re.findall(r"^JEDI_BLADE_SOUND t=(\d+) actor=victor active=0 cue=sound/jk2/weapons/saber/enemy_saber_off\.wav duration=(\d+)$", log, re.M)
+        with wave.open(str(root / ".install/jkx/sound/jk2/weapons/saber/enemy_saber_off.wav")) as sample:
             switch_ms = round(1000 * sample.getnframes() / sample.getframerate())
         if len(switch) != 1 or int(switch[0][0]) != tick or abs(int(switch[0][1]) - switch_ms) > 1:
             raise RuntimeError(f"Expected Tavion's {switch_ms} ms shutdown cue at {tick}, saw {switch}")

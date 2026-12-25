@@ -157,7 +157,7 @@ void jkxLooseSaber::Think( ) {
 		bool	startSolid;
 		jkx::TraceSaberCatch( *owner, hand, clearance, startSolid );
 		if ( !startSolid && clearance.fraction == 1.0f ) {
-			jkx::PlayHiltSound( *owner, position, "sound/jk2/saber_catch.wav" );
+			jkx::PlayHiltSound( *owner, position, jkx::SaberCatchSample( *owner ) );
 			Finish( true );
 		}
 		return;
@@ -203,7 +203,7 @@ void jkxLooseSaber::Think( ) {
 		const bool touching = owner->GetPhysics( )->GetAbsBounds( ).ContainsPoint( position );
 
 		if ( settled >= 0 && gameLocal.time - settled > 15000 ) {
-			jkx::PlayHiltSound( *owner, position, "sound/jk2/saber_catch.wav" );
+			jkx::PlayHiltSound( *owner, position, jkx::SaberCatchSample( *owner ) );
 			Finish( false );
 			return;
 		}

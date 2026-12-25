@@ -1,5 +1,32 @@
 # Outcast and JKX client presentation
 
+## Q6 gameplay sound bindings
+
+The PK3 sound index owns 40 direct Outcast gameplay samples and five
+player saber shader inputs previously published under flat aliases.
+Their retail-relative WAVs match the old Outcast PCM by SHA-256. The
+five spin and hit samples already used their retail paths. The combined
+installer now checks all 50 dependencies against the title media volume
+before accepting the scene requirements. Loose exports still decode.
+
+The actor or projectile selects its title's media independently of the
+map. Both games supply the same 37 nonvoice inputs in the new group.
+The eight Kyle pain, jump and exertion inputs differ between games.
+The existing Jaden pain branch still uses the configured character keys.
+The lock and special-move paths that requested Kyle still request Kyle.
+This leaves character-specific voice selection there for separate review.
+
+| Consumer | Decision retained across the applicable variants |
+|---|---|
+| Saber swing, switch, hum and fall | Keep hilt and class precedence, team, style, random bank and loop flags. The Academy shared bounce shader still has a separate owner. |
+| Catch, hilt recovery, lock release, pain and specials | Keep the contact test, deadlines, voice priority, initiator, winner and movement request. Only the sound binding changes. |
+| Force lightning, shock, sentry, mover and baton | Keep channel ownership, spawn overrides, deployment, looping and impact eligibility. |
+| Missile reflection and ricochet | Select the title bank after accepting the collision or saber reflection. Preserve response direction, damage, effect and the three-way sample draw. |
+| Arena NPCs and point shooters | Academy MP melee declarations bind four Academy punch shaders. Keep the existing campaign exclusion, equipment gate and MP dispatch. |
+
+These are source and package checks. The review does not change gameplay
+scores or certify live voice, combat or mixed-title playback.
+
 ## JK2MP bolt flight
 
 ### 2026-12-13 — Model-less projectile flight

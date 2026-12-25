@@ -30,6 +30,16 @@ fallback addresses the individual `weapons/saber/saberhit.wav`;
 Academy keeps its randomized shader. Preserve each mapped caller's
 existing variant scope, event ordering and deduplication.
 
+## Q6 gameplay sound bindings
+
+The [gameplay sound review](jkx-presentation-source-inventory.md#q6-gameplay-sound-bindings)
+covers the nine swing choices, class hum, switch, catches and clash
+recovery. The Outcast player bank still defines `saber_swing`,
+`saber_block`, `saber_on`, `saber_off` and looping `saber_hum`. Its sample
+paths now use the same weapon directory as the direct readers. Both
+titles retain the original one-based swing draw. A configured Academy
+hilt can still override it.
+
 ## Blade animation and optional HDR presentation
 
 Both OpenJK SP versions of `CG_DoSaber` vary core and glow radii independently and widen short blades. JKX samples smooth waves from simulation time and actor identity instead of drawing random numbers per view. At full extension the white core varies by up to 9.5% and the colored layers by up to 4.5%. The short-blade multiplier is bounded and uses extension before wall clipping. The light retains its material hum with up to 2.4% additional modulation. Bound render updates reuse the same sampling rule.

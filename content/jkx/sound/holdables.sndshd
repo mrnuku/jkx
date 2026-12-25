@@ -1,43 +1,70 @@
 jkx/jk2/items/binoculars_start
 {
-	sound/jk2/binoculars_start.wav
+	sound/jk2/interface/zoomstart.wav
 }
 
 jkx/jk2/items/binoculars_end
 {
-	sound/jk2/binoculars_end.wav
+	sound/jk2/interface/zoomend.wav
 }
 
 jkx/jk2/items/use_bacta
 {
 	minDistance 2
 	maxDistance 24
-	sound/jk2/use_bacta.wav
+	sound/jk2/items/use_bacta.wav
 }
 
 jkx/jk2/melee/punch1
 {
-	sound/jk2/punch1.wav
+	sound/jk2/weapons/melee/punch1.wav
 }
 
 jkx/jk2/melee/punch2
 {
-	sound/jk2/punch2.wav
+	sound/jk2/weapons/melee/punch2.wav
 }
 
 jkx/jk2/melee/punch3
 {
-	sound/jk2/punch3.wav
+	sound/jk2/weapons/melee/punch3.wav
 }
 
 jkx/jk2/melee/punch4
 {
-	sound/jk2/punch4.wav
+	sound/jk2/weapons/melee/punch4.wav
 }
 
 jkx/blaster/deflect
 {
-	sound/jk2/blaster_reflect1.wav
-	sound/jk2/blaster_reflect2.wav
-	sound/jk2/blaster_reflect3.wav
+	sound/jk2/weapons/blaster/reflect1.wav
+	sound/jk2/weapons/blaster/reflect2.wav
+	sound/jk2/weapons/blaster/reflect3.wav
+}
+
+jkx/jk3/melee/punch1
+{
+	sound/jk3/weapons/melee/punch1.wav
+}
+
+jkx/jk3/melee/punch2
+{
+	sound/jk3/weapons/melee/punch2.wav
+}
+
+jkx/jk3/melee/punch3
+{
+	sound/jk3/weapons/melee/punch3.wav
+}
+
+jkx/jk3/melee/punch4
+{
+	sound/jk3/weapons/melee/punch4.wav
+}
+
+jkx/jk3/blaster/deflect
+{
+	sound/jk3/weapons/blaster/reflect1.wav
+	sound/jk3/weapons/blaster/reflect2.wav
+	sound/jk3/weapons/blaster/reflect3.wav
 }

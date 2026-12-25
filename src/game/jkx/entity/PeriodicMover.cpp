@@ -201,7 +201,10 @@ bool jkxPeriodicMover::ImpactInsteadOfPush( ) const {
 
 void jkxPeriodicMover::Event_Touch( idEntity *other, trace_t *trace ) {
 	if ( !gameLocal.isMultiplayer && other && other->IsType( idActor::Type ) && ImpactInsteadOfPush( ) ) {
-		const idSoundShader *crackle = declManager->FindSound( "sound/jk2/energy_crackle.wav", false );
+		const idSoundShader *crackle =
+			declManager->FindSound( GetGameTitle( ) == jkx::GAME_JK3 ? "sound/jk3/effects/energy_crackle.wav"
+																	 : "sound/jk2/effects/energy_crackle.wav",
+									false );
 		if ( crackle ) {
 			other->StartSoundShader( crackle, SND_CHANNEL_BODY, 0, false, NULL );
 		}
