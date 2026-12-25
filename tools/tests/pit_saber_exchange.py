@@ -1915,7 +1915,7 @@ def check_attack_voices(trace, stage):
             raise RuntimeError(f"Invalid attack speech for {actor} at {tick}")
         declaration = (stage / "def" / f"{actor}.def").read_text()
         profile = re.search(r'"voice_profile"\s+"([^"]+)"', declaration)[1]
-        folder = stage / "sound/jk2/npc_voice" / profile
+        folder = stage / "sound/jk2/chars" / profile / "misc"
         sample = folder / f"combat{variant}.wav"
         if not sample.is_file():
             sample = folder / "combat1.wav"
@@ -1940,9 +1940,9 @@ def check_hilt_deflection_voices(trace, voices):
         if int(until) != int(tick) + 3000:
             raise RuntimeError(f"Incorrect speech deadline for {actor}'s hilt deflection at {tick}")
         if int(duration):
-            sample = voices / actor / f"deflect{variant}.wav"
+            sample = voices / actor / "misc" / f"deflect{variant}.wav"
             if not sample.is_file():
-                sample = voices / actor / "deflect1.wav"
+                sample = voices / actor / "misc" / "deflect1.wav"
             with wave.open(str(sample)) as sound:
                 expected = 1000 * sound.getnframes() / sound.getframerate()
             if abs(int(duration) - expected) > 2:
@@ -4497,7 +4497,7 @@ void presentAlternateTarget() {
             if not spoken:
                 raise RuntimeError("No numbered deflection voice played on repulsion")
             for tick, event, duration, until in spoken:
-                with wave.open(str(root / f".install/jkx/sound/jk2/npc_voice/tavion/deflect{event}.wav")) as sound:
+                with wave.open(str(root / f".install/jkx/sound/jk2/chars/tavion/misc/deflect{event}.wav")) as sound:
                     expected = 1000 * sound.getnframes() / sound.getframerate()
                 if tick not in {t for t, _ in repelled} or abs(int(duration) - expected) > 2 or int(until) - int(tick) != 3000:
                     raise RuntimeError(f"Deflection voice mismatch: {tick}, {event}, {duration}, {until}")
@@ -4691,7 +4691,7 @@ void presentAlternateTarget() {
             played = check_attack_voices(native_trace, root / ".install/jkx")
             if args.attack_voice and not played:
                 raise RuntimeError("Wounded Reborn produced no audible attack voice")
-            check_hilt_deflection_voices(native_trace, root / ".install/jkx/sound/jk2/npc_voice")
+            check_hilt_deflection_voices(native_trace, root / ".install/jkx/sound/jk2/chars")
             if args.single_frame_recoil:
                 check_single_frame_recoil(native_trace)
             if args.duck_landing:
@@ -4943,7 +4943,7 @@ void presentAlternateTarget() {
                     raise RuntimeError("No audible long-range chase event")
                 profile_name = "desann" if args.opponent == "desann" else "reborn1"
                 for tick, reach, variant, duration, until in events:
-                    folder = root / ".install/jkx/sound/jk2/npc_voice" / profile_name
+                    folder = root / ".install/jkx/sound/jk2/chars" / profile_name / "misc"
                     sample = folder / f"jchase{variant}.wav"
                     with wave.open(str(sample if sample.exists() else folder / "jchase1.wav")) as sound:
                         expected = 1000 * sound.getnframes() / sound.getframerate()
@@ -5091,7 +5091,7 @@ void presentAlternateTarget() {
                     if not played:
                         raise RuntimeError("Luke never played a choke sound during Grip")
                     for tick, event, duration, until in played:
-                        sample = root / f".install/jkx/sound/jk2/npc_voice/luke/choke{event}.wav"
+                        sample = root / f".install/jkx/sound/jk2/chars/luke/misc/choke{event}.wav"
                         with wave.open(str(sample)) as sound:
                             expected = 1000 * sound.getnframes() / sound.getframerate()
                         if abs(int(duration) - expected) > 2 or int(until) != int(tick) + 5000:
@@ -5106,7 +5106,7 @@ void presentAlternateTarget() {
                     if not played:
                         raise RuntimeError("Desann never delivered a Grip taunt during the observation")
                     for tick, event, duration in played:
-                        sample = root / f".install/jkx/sound/jk2/npc_voice/desann/taunt{event}.wav"
+                        sample = root / f".install/jkx/sound/jk2/chars/desann/misc/taunt{event}.wav"
                         with wave.open(str(sample)) as sound:
                             expected = 1000 * sound.getnframes() / sound.getframerate()
                         if abs(int(duration) - expected) > 2:

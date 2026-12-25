@@ -95,8 +95,11 @@ def check_ceremony(maps):
     if sorted(int(i) for i, _ in cues) != list(range(15)) or len({key for _, key in cues}) != 15:
         raise ValueError(f"Incomplete ceremony captions {cues}")
     for i, _ in cues:
-        if (game / f"sound/jk3/academy1_cue_{i}.wav").stat().st_size <= 44:
-            raise ValueError(f"Empty ceremony audio {i}")
+        shader = (game / f"sound/jk3_academy1_cue_{i}.sndshd").read_text()
+        samples = re.findall(r"^\s*(sound/jk3/chars/[\w./-]+\.wav)\s*$", shader, re.M)
+        if (not re.search(rf"^sound/jk3/academy1_cue_{i}\s*\{{", shader, re.M) or len(samples) != 1
+                or ".." in samples[0] or (game / samples[0]).stat().st_size <= 44):
+            raise ValueError(f"Missing or empty ceremony audio {i}")
     for language in ("english", "french", "german", "spanish"):
         localized = (game / f"strings/{language}_jk3_academy1.lang").read_text(encoding="utf-8-sig")
         keys = Counter(re.findall(r'^"(#str_\d+)"\s+".+"$', localized, re.M))
