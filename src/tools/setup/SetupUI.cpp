@@ -32,7 +32,7 @@ struct Catalog {
 	const char *bakePrompt;
 	const char *bake;
 	const char *skip;
-	const char *errors[ 5 ];
+	const char *errors[ INSTALL_FAILED + 1 ];
 };
 
 const Catalog english = {
@@ -60,7 +60,9 @@ const Catalog english = {
 	{ "Choose the Quake 4 folder containing q4base/pak001.pk4.", "Select Jedi Outcast, Jedi Academy or both.",
 	  "Check the Jedi Outcast installation. GameData/base must contain Outcast assets0, 1, 2 and 5.",
 	  "Check the Jedi Academy installation. GameData/base must contain Academy assets0, 1, 2 and 3.",
-	  "Could not save setup.cfg. Check folder permissions and the selected paths." } };
+	  "Could not save setup.cfg. Check folder permissions and the selected paths.",
+	  ( "Installation failed. Check free disk space and the original game files.\n"
+		"For details, see installer/jkx/logs/prepare.log." ) } };
 
 const Catalog german = {
 	"JKX   /   KARTE KONVERTIEREN",
@@ -87,7 +89,9 @@ const Catalog german = {
 	{ "Den Quake 4-Ordner mit q4base/pak001.pk4 auswaehlen.", "Jedi Outcast, Jedi Academy oder beide auswaehlen.",
 	  "Jedi Outcast pruefen. GameData/base muss assets0, 1, 2 und 5 von Outcast enthalten.",
 	  "Jedi Academy pruefen. GameData/base muss assets0, 1, 2 und 3 von Academy enthalten.",
-	  "setup.cfg konnte nicht gespeichert werden. Schreibrechte und Pfade pruefen." } };
+	  "setup.cfg konnte nicht gespeichert werden. Schreibrechte und Pfade pruefen.",
+	  ( "Installation fehlgeschlagen. Freien Speicherplatz und Originalspieldateien pruefen.\n"
+		"Details stehen in installer/jkx/logs/prepare.log." ) } };
 
 const Catalog french = {
 	"JKX   /   CONVERSION DE CARTE",
@@ -116,7 +120,9 @@ const Catalog french = {
 	  "Choisissez Jedi Outcast, Jedi Academy ou les deux.",
 	  "Verifiez Jedi Outcast. GameData/base doit contenir les archives assets0, 1, 2 et 5 de ce jeu.",
 	  "Verifiez Jedi Academy. GameData/base doit contenir les archives assets0, 1, 2 et 3 de ce jeu.",
-	  "Impossible d'enregistrer setup.cfg. Verifiez les chemins et les droits d'ecriture." } };
+	  "Impossible d'enregistrer setup.cfg. Verifiez les chemins et les droits d'ecriture.",
+	  ( "Echec de l'installation. Verifiez l'espace disque disponible et les fichiers du jeu d'origine.\n"
+		"Pour plus de details, consultez installer/jkx/logs/prepare.log." ) } };
 
 const Catalog spanish = {
 	"JKX   /   CONVERSION DEL MAPA",
@@ -144,7 +150,10 @@ const Catalog spanish = {
 	{ "Elige la carpeta de Quake 4 que contiene q4base/pak001.pk4.", "Selecciona Jedi Outcast, Jedi Academy o ambos.",
 	  "Comprueba Jedi Outcast. GameData/base debe contener los archivos assets0, 1, 2 y 5 de este juego.",
 	  "Comprueba Jedi Academy. GameData/base debe contener los archivos assets0, 1, 2 y 3 de este juego.",
-	  "No se pudo guardar setup.cfg. Comprueba las rutas y los permisos de escritura." } };
+	  "No se pudo guardar setup.cfg. Comprueba las rutas y los permisos de escritura.",
+	  ( "No se pudo completar la instalacion. Comprueba el espacio libre en disco y los archivos originales del "
+		"juego.\n"
+		"Para mas detalles, consulta installer/jkx/logs/prepare.log." ) } };
 
 const Catalog &Language( ) {
 	SDL_Locale	 **locales = SDL_GetPreferredLocales( nullptr );
@@ -550,9 +559,10 @@ struct ProgressWindow {
 	SDL_Renderer  *renderer;
 	const Catalog *text;
 	const char	  *title;
-	idStr		   map;
+	idStr		   subject;
 	Uint64		   start;
 	Uint64		   nextDraw;
+	bool		   installing;
 	bool		   cancelled;
 	bool		   restoreHiddenCursor;
 };
@@ -599,7 +609,7 @@ void EndProgress( ) {
 	SDL_QuitSubSystem( SDL_INIT_VIDEO );
 }
 
-bool BeginProgress( const char *map, bool baking, int materials ) {
+static bool OpenProgress( const char *subject, bool baking, int materials, bool installing ) {
 	EndProgress( );
 	if ( cvarSystem->GetCVarBool( "r_hiddenWindow" ) ) {
 		return true;
@@ -607,13 +617,17 @@ bool BeginProgress( const char *map, bool baking, int materials ) {
 	if ( !SDL_InitSubSystem( SDL_INIT_VIDEO ) ) {
 		return false;
 	}
-	progress.text	= &Language( );
-	progress.title	= baking ? progress.text->baking : progress.text->converting;
-	if ( materials > 0 ) {
+	progress.text		= &Language( );
+	progress.installing = installing;
+	if ( installing ) {
+		progress.title = progress.text->title;
+	} else if ( materials > 0 ) {
 		progress.title = progress.text->enhancing;
+	} else {
+		progress.title = baking ? progress.text->baking : progress.text->converting;
 	}
-	progress.map	= map ? map : "";
-	progress.window = SDL_CreateWindow( progress.title, 936, 276, SDL_WINDOW_RESIZABLE );
+	progress.subject = subject ? subject : "";
+	progress.window	 = SDL_CreateWindow( progress.title, 936, 276, SDL_WINDOW_RESIZABLE );
 	if ( !progress.window ) {
 		SDL_QuitSubSystem( SDL_INIT_VIDEO );
 		return false;
@@ -634,7 +648,25 @@ bool BeginProgress( const char *map, bool baking, int materials ) {
 		EndProgress( );
 		return false;
 	}
+	if ( installing ) {
+		// Show the first real item immediately, even before a long export.
+		progress.nextDraw = 0;
+	}
 	return true;
+}
+
+bool BeginProgress( const char *map, bool baking, int materials ) {
+	return OpenProgress( map, baking, materials, false );
+}
+
+bool BeginInstallProgress( const char *title ) {
+	if ( title && !idStr::Cmp( title, "jk2" ) ) {
+		return OpenProgress( "Jedi Outcast", false, 0, true );
+	}
+	if ( title && !idStr::Cmp( title, "jk3" ) ) {
+		return OpenProgress( "Jedi Academy", false, 0, true );
+	}
+	return false;
 }
 
 bool Progress( int step, int total, const char *item ) {
@@ -650,9 +682,13 @@ bool Progress( int step, int total, const char *item ) {
 	progress.nextDraw		= now + 100;
 	SDL_Renderer  *renderer = progress.renderer;
 	const Catalog &text		= *progress.text;
-	Header( renderer, progress.title, progress.map.Right( 71 ).c_str( ) );
+	Header( renderer, progress.title, progress.subject.Right( 71 ).c_str( ) );
 	if ( item && *item ) {
-		Label( renderer, 20, 118, idStr( item ).Right( 71 ).c_str( ), 0xb6e5f5 );
+		// Installation items include a byte count and a potentially long path.
+		const idStr value = item;
+		const idStr line  = progress.installing && value.Length( ) > 71 ? value.Left( 34 ) + "..." + value.Right( 34 )
+																		: value.Right( 71 );
+		Label( renderer, 20, 118, line.c_str( ), 0xb6e5f5 );
 	}
 	Plate( renderer, { 20, 84, 584, 23 }, 0x183048 );
 	if ( total > 0 ) {
