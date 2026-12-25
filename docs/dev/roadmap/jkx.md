@@ -1028,6 +1028,21 @@ conversion owns the impact effect and its bindings. The retail pack test
 checks all three consumers and rejects the two obsolete sample paths.
 Verify sound resolution again with the regenerated Academy volume.
 
+The combined setup run under `.tmp/jkx/retail-pack/20261225T183202.460366Z/`
+used staged client `9b70bc03cdc0` matching the Release build. Each of the
+four samples occurred once in `assets_jk32_01.pk4`. All three declarations
+referenced all four, and neither old sample layout remained. The Post
+package check passed, including the generator frame flag. The exported
+Gonk shader declares both `gonk_charge` and `gonk_death`.
+
+Run `tools/tests/jkx_installed_gameplay.py --q4 <root> --profile <retained>
+--maps jk2/pit jk2/pit2 jk2/kejim_post jk3/yavin1 jk3/yavin1b` after
+offline preparation. The fixture checks actual filesystem reads for each
+scene, script and compiler product. It probes the live player, navigation,
+Tavion, Jan, Kejim objectives and Rosh and preserves per-map logs under
+`.tmp/jkx/installed-gameplay/`. Package inspection alone does not qualify
+these gameplay checks.
+
 #### Q7 packed and loose compilation
 
 Run `tools/tests/jkx_scene_compile.py --q4 <root> --profile <retained>`
