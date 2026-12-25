@@ -785,3 +785,11 @@ Implementation 4e46339fc, register d744f8d. The [ground droid review](jkx-npc-so
 - LLVM 23.1.7 Release client, both renderers, dedicated server and unified game compiled. Linked and staged game DLL SHA-256 matched 73C1F9B98FD6786182FE9FC149FA55CCFEA360E8665F2CBB3558C893FFD1CF57. Fresh resolver checks passed. Combat policy, saber sweep, archive materials, Raven text and BSP fixtures passed including droid aliases, reaction selection, direct part thresholds, Mark stance and corpse gates.
 - Native Vulkan arena conversion on the Arc B580 published 3,861 files. Verified the staged mouse LWO, JPEG, material and all nine sound shader sample paths. The separate Academy roster check passed for 30 infantry, four civilians, 13 droids and 53 Jedi.
 - Pending grouped X8 gameplay checks include patrol, collision, motor loop, DEMP, corpse timing, late observer and restored surface state. The converter needs the outstanding profile aliases, original Mark chassis and canister bindings. The script importer needs activated mouse callbacks. Verify each on authored assets before closing those partial outcomes. Native conversion alone establishes no combat or multiplayer runtime result.
+
+## X8 acquire and pursue airborne targets
+
+Implementation f9cc70f13 and register 86c95d9. The [airborne review](jkx-npc-source-inventory.md#x8-acquire-and-pursue-airborne-targets) closed 17 source outcomes across 13 responsibilities. JK2SP accounts for two, JK3SP three and JK3MP twelve. JK2MP has no corresponding actor dispatch.
+
+- LLVM 23.1.7 Release client, both renderers, dedicated server and unified DLL built. Linked and staged DLL SHA-256 matched E8E0F03EACDD8EF4BEBC1F2390259E5DE1A19795B30BA835A9EFC6C6FA8F903A. Fresh resolver diagnostics, combat policy, sweep, BSP, Raven text, archive material and batch checks passed.
+- Native Vulkan conversion verified six Outcast practice droid outputs and published 3,878 Academy arena files. Checked probe gun joint, aas_probe selection, seven probe samples, remote_sp LWO, material, hiss and bolt binding. Roster validation passed for 30 infantry, four civilians, 13 droids and 53 Jedi.
+- Pending grouped X8 gameplay checks cover pursuit, blocked strafe, simultaneous fire, interruption of jet flight, restore and remote observation. Conversion and fixtures alone do not verify these encounters.
