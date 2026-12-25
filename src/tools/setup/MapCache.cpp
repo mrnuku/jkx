@@ -3,8 +3,8 @@
 #ifdef JKX_SETUP
 #include "Setup.h"
 #include "../q3converter/Q3Convert.h"
+#include "../q3converter/Q3Archive.h"
 #include "../q3converter/Q3MapList.h"
-#include "../q3converter/Q3SourceIndex.h"
 #include "../../idlib/CryptoHash.h"
 #include "../../framework/GameDirPolicy.h"
 #include <SDL3/SDL.h>
@@ -254,19 +254,6 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 	return false;
 }
 
-bool Extract( const Recipe &r, const idStr &root, const idStr &path ) {
-	const q3converter::mapEntry_t *map = q3converter::FindMap( r.name, "sp", false );
-	if ( !map || map->derived ) {
-		return false;
-	}
-	q3converter::sourceIndex_t	  index;
-	q3converter::assetReference_t reference;
-	const idStrList				  mods;
-	idList<byte>				  bytes;
-	return index.Open( root, !r.name.Icmpn( "jk3/", 4 ), mods, q3converter::bspSettings_t( ) ) &&
-		   index.Assets( ).Find( map->source, reference ) && index.Assets( ).Read( reference, bytes ) &&
-		   SDL_SaveFile( path, bytes.Ptr( ), bytes.Num( ) );
-}
 } // namespace
 
 bool Promote( ) {
@@ -302,11 +289,10 @@ bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
 	}
 	idStr retail = folder;
 	SDL_free( folder );
-	idStr bsp = dir + "/" + r.name.Mid( 4, r.name.Length( ) - 4 ) + ".bsp";
-	if ( !phase && !Extract( r, retail, bsp ) ) {
-		return false;
-	}
-	int current = 0;
+	// Keep the catalog token stable for installed recipes. The converter
+	// resolves it through the same winning archive index as other inputs.
+	const idStr bsp		= idStr( "@" ) + r.name;
+	int			current = 0;
 	for ( int i = 0; i < r.commands.Num( ); ++i ) {
 		const idStrList &row = r.commands[ i ];
 		if ( row[ 0 ] == "restart" ) {
@@ -324,13 +310,24 @@ bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
 			continue;
 		}
 		idCmdArgs args;
+		bool	  sightGrid = false;
 		for ( int j = 1; j < row.Num( ); ++j ) {
 			idStr arg = row[ j ];
+			if ( arg == "@bsp@" && row[ j - 1 ] == "sight-grid" ) {
+				sightGrid = true;
+			}
 			arg.Replace( "@retail@", retail );
 			arg.Replace( "@pending@", dir );
 			arg.Replace( "@bsp@", bsp );
 			args.AppendArg( arg );
 			if ( args.Argc( ) != j || arg.Cmp( args.Argv( j - 1 ) ) ) {
+				return false;
+			}
+		}
+		if ( sightGrid ) {
+			// Previous catalogs passed only the extracted BSP and stem.
+			args.AppendArg( retail );
+			if ( args.Argc( ) != row.Num( ) || retail.Cmp( args.Argv( row.Num( ) - 1 ) ) ) {
 				return false;
 			}
 		}
@@ -343,7 +340,6 @@ bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
 		if ( !Complete( r, dir ) ) {
 			return false;
 		}
-		SDL_RemovePath( bsp );
 	}
 	return phase <= current;
 }
