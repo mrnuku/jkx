@@ -130,6 +130,9 @@ class ReleaseMapTests(unittest.TestCase):
                 self.assertIn('require "materials/jk2/disintegration.mtr"', recipe)
                 self.assertEqual(recipe.count('"campaign-assets" "@retail@" "concussion-beam"'),
                                  int(title == "jk3"))
+                self.assertEqual(recipe.count('"jk3-punch" "@retail@"'), int(title == "jk3"))
+                for i in range(1, 5):
+                    self.assertEqual(f'require "sound/jk3/melee/punch{i}.wav"' in recipe, title == "jk3")
                 for path in ("materials/jk3/concussion_beam.mtr", "effects/jk3/concussion_beam.fx",
                              "effects/jk3/concussion_ring.fx"):
                     self.assertEqual(f'require "{path}"' in recipe, title == "jk3")
