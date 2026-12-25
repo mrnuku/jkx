@@ -672,20 +672,20 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
 			const uint64_t			  held	= assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget +
 											  PathMemory( owned ) + nameStorage + keyStorage;
-			success = held < limits.memoryLimit &&
-					  ExportResolvedSound( assets, sound.reference, sound.path, limits.memoryLimit - held,
-										   &remainingOutput, &remainingWork );
+			idStr sample;
+			idStr shader;
+			// Keep each authored playback policy, even when two cues use
+			// the same sample. Default cues used to rely on implicit shaders.
+			success =
+				held < limits.memoryLimit &&
+				BindRetailSound( assets, sound.reference, sample, owned, limits.memoryLimit - held, &remainingOutput,
+								 &remainingWork ) &&
+				ExportIcarusSoundShader( sound.path, sample, shader, remainingOutput, sound.music,
+										 sound.mode == ICARUS_SOUND_GLOBAL, sound.looping,
+										 sound.mode == ICARUS_SOUND_ARENA ||
+											 ( sound.mode == ICARUS_SOUND_DEFAULT && !sound.music && !sound.looping ) );
 			if ( success ) {
-				owned.Append( sound.path );
-				if ( sound.mode != ICARUS_SOUND_DEFAULT || sound.music || sound.looping ) {
-					idStr shader;
-					success = ExportIcarusSoundShader( sound.path, shader, remainingOutput, sound.music,
-													   sound.mode == ICARUS_SOUND_GLOBAL, sound.looping,
-													   sound.mode == ICARUS_SOUND_ARENA );
-					if ( success ) {
-						owned.Append( shader );
-					}
-				}
+				owned.Append( shader );
 			}
 		}
 		if ( success && brushWorld && refreshMap == NULL ) {

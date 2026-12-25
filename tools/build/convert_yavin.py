@@ -156,29 +156,50 @@ def runner_media(game, stem):
                 yield path.relative_to(game).as_posix()
 
 
+def installed_wave(key, receipts):
+    """Keep one verified loose owner when dialogue, actor and arena banks share a wave."""
+    target = RUNTIME / "jkx" / key
+    if not target.exists():
+        return False
+    if target.resolve() != target or not target.is_file():
+        raise FileExistsError(target)
+    if not receipts:
+        for pattern in ("*-voice.json", "*-published.json", "yavin-duelists.json", "*-cast.json"):
+            for path in (ROOT / ".tmp/jkx").glob(pattern):
+                records = json.loads(path.read_text(encoding="utf-8"))
+                for name, digest in records.items():
+                    if name.startswith("sound/jk3/") and name.endswith(".wav"):
+                        if receipts.setdefault(name, digest) != digest:
+                            raise ValueError(f"Conflicting loose sound receipts for {name}")
+    if sha256(target.read_bytes()).hexdigest() != receipts.get(key):
+        raise FileExistsError(f"Unmanaged or edited sound {target}")
+    return True
+
+
 def scene_audio(game, stem):
-    """Stage the native scene's trigger and ambient shaders and their resolved samples together."""
-    yield from objective_audio(game, stem, "jk3")
-    for pattern in (f"sound/jk3/{stem}_trigger_*.wav", f"sound/jk3_{stem}_triggers.sndshd",
-                    f"sound/jk3/{stem}_ambient_*.wav", f"sound/jk3_{stem}_ambient_*.sndshd"):
-        for path in game.glob(pattern):
+    """The native cue, trigger and ambient shaders own sample selection."""
+    samples = set()
+    receipts = {}
+    for suffix in ("cue_*", "objective_cue_*", "siege_cue_*", "triggers", "ambient_*"):
+        for path in sorted(game.glob(f"sound/jk3_{stem}_{suffix}.sndshd")):
             yield path.relative_to(game).as_posix()
-
-
-def objective_audio(game, stem, title):
-    """Keep local announcer shaders and samples together for Saga and Siege."""
-    for pattern in (f"sound/{title}/{stem}_objective_cue_*.wav", f"sound/{title}_{stem}_objective_cue_*.sndshd"):
-        for path in game.glob(pattern):
-            yield path.relative_to(game).as_posix()
+            for sample in re.findall(r'(?im)^\s*(?:leadin\s+)?"?(sound/jk3/[^"\s]+\.wav)"?\s*$', path.read_text()):
+                if not re.fullmatch(r"sound/jk3/[\w./-]+\.wav", sample) or ".." in sample:
+                    raise ValueError(f"Invalid sound binding in {path}: {sample}")
+                samples.add(sample)
+    for key in sorted(samples):
+        if installed_wave(key, receipts):
+            if (game / key).exists() and (game / key).read_bytes() != (RUNTIME / "jkx" / key).read_bytes():
+                raise ValueError(f"Conflicting native sound {key}")
+            continue
+        require_file(game / key)
+        yield key
 
 
 def campaign_audio(game, stem):
     yield from scene_audio(game, stem)
     yield from runner_media(game, stem)
     yield f"lipsync/jk3_{stem}_captions.lipsync"
-    for pattern in (f"sound/jk3/{stem}_cue_*.wav", f"sound/jk3_{stem}_cue_*.sndshd"):
-        for path in game.glob(pattern):
-            yield path.relative_to(game).as_posix()
 
 
 def inventory(stem, members, maps):
@@ -306,7 +327,7 @@ def scene_file(key):
         return True
     if key.startswith("models/jk3/compiled/surface_yavin1_"):
         return True
-    return key.startswith(("lipsync/jk3_yavin1_captions.lipsync", "sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_",
+    return key.startswith(("lipsync/jk3_yavin1_captions.lipsync", "sound/jk3_yavin1_cue_",
                            "sound/jk3/yavin1_ambient_", "sound/jk3_yavin1_ambient_",
                            "sound/jk3/yavin1_trigger_", "sound/jk3_yavin1_triggers.sndshd", "maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
                            "materials/jk3/yavin1", "textures/jk3/md3_", "textures/jk3/yavin1"))
@@ -980,15 +1001,13 @@ def publish_duelist_profiles(base, run):
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
     commands = []
     keys = []
+    receipts = {}
     for key, source in sounds.items():
-        dest = installed / key
-        if dest.exists():
-            if sha256(dest.read_bytes()).hexdigest() != previous.get(key):
-                raise FileExistsError(dest)
+        if installed_wave(key, receipts):
             continue
         if (game / key).exists():
             raise FileExistsError(game / key)
-        commands.append(CONVERT + ["sound", str(base), source, Path(key).stem])
+        commands.append(CONVERT + ["sound", str(base), source, key.removeprefix("sound/jk3/").removesuffix(".wav")])
         keys.append(key)
     run_duelist_jobs(run, "duelist-audio", commands)
     for key in keys:
@@ -1044,9 +1063,10 @@ def publish_duelists(base, run, *, gaits_only=False):
         if keys:
             promote_scene(game, installed, keys, previous, receipt)
         return
+    receipts = {}
     for _, source, stem in sounds:
         key = f"sound/jk3/{stem}.wav"
-        if key not in previous:
+        if key not in previous and not installed_wave(key, receipts):
             if not (game / key).exists():
                 commands.append(CONVERT + ["sound", str(base), source, stem])
             keys.append(key)
@@ -1253,9 +1273,10 @@ def publish_character_voice(base, run, speaker="rosh"):
             else campaign_assets(base, run, "voice", speaker))
     keys.remove("jobs/voice.txt")
     commands = []
+    receipts = {}
     for _, path, stem in read_jobs(game / "jobs/voice.txt", {"sound"}):
         key = f"sound/jk3/{stem}.wav"
-        if key in previous:
+        if key in previous or installed_wave(key, receipts):
             continue
         keys.append(key)
         commands.append(CONVERT + ["sound", str(base), path, stem])

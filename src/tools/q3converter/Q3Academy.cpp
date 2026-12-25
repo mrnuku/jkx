@@ -1874,6 +1874,14 @@ static const char *AnimationEventModel( const char *npcType, const idStr &model 
 	return "";
 }
 
+// The sound job adds the title directory and the decoded wave extension.
+static idStr VoiceSampleStem( const idStr &member ) {
+	idStr stem = member.Mid( 6, member.Length( ) - 6 );
+	stem.StripFileExtension( );
+	stem.ToLower( );
+	return stem;
+}
+
 static bool MechanicalCues( assetSet_t &assets, const idStr &model, const idDict &counts, const idDict &first,
 							idDict &commands );
 #include "Q3Duelists.inl"
@@ -3148,10 +3156,17 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 		if ( cue.IsEmpty( ) ) {
 			return false;
 		}
-		const idStr stem = speaker + "_" + name;
-		samples.Set( name, "sound/jk3/" + stem + ".wav\n" );
+		// Animation and numbered voice banks share the same converted sample.
+		// A second source format may not silently overwrite that output.
+		if ( samples.FindKey( name ) ) {
+			common->Warning( "jkxQ3Convert: conflicting voice sample %s", path.c_str( ) );
+			return false;
+		}
+		const idStr stem   = VoiceSampleStem( path );
+		const idStr sample = "sound/jk3/" + stem + ".wav\n";
+		samples.Set( name, sample );
 		cues.AddUnique( cue );
-		groups.Set( cue, idStr( groups.GetString( cue ) ) + "sound/jk3/" + stem + ".wav\n" );
+		groups.Set( cue, idStr( groups.GetString( cue ) ) + sample );
 		jobs += "sound " + path + " " + stem + "\n";
 	}
 	const char *required[] = { "death", "anger", "pain100", "ffwarn", "combat" };
@@ -3204,19 +3219,21 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 				if ( !assets.Find( source, entry ) ) {
 					return false;
 				}
+				const idStr sample = VoiceSampleStem( source );
 				if ( dialogue.FindIndex( ref ) < 0 ) {
-					jobs += "sound " + source + " " + speaker + "_" + ref + "\n";
+					jobs += "sound " + source + " " + sample + "\n";
 					dialogue.Append( ref );
 				}
 				idStr original;
+				const idStr male = "sound/jk3/chars/jaden_male/" + ref + ".wav";
 				idStr leaf = cue;
 				leaf.StripPath( );
 				if ( !ReadGenerated( "sound/jk3_" + leaf + ".sndshd", original, !scene.IsEmpty( ) ) ||
-					 original.Find( cue + ".wav" ) < 0 ) {
+					 original.Find( male ) < 0 ) {
 					return false;
 				}
 				const idStr alternate = cue + "_fmle";
-				original.Replace( cue + ".wav", "sound/jk3/" + speaker + "_" + ref + ".wav" );
+				original.Replace( male, "sound/jk3/" + sample + ".wav" );
 				original.Replace( cue, alternate );
 				shaders += original + "\n";
 				definition += "\"" + cue + "\" \"" + alternate + "\"\n";

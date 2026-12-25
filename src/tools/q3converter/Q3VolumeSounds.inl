@@ -57,11 +57,10 @@ static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t 
 				return true;
 			}
 			const idStr shader = "sound/" + root + va( "speaker_%d", published.GetNumKeyVals( ) );
-			const idStr sample = shader + ".wav";
-			if ( !ExportResolvedSound( assets, source, sample, 16u * 1024u * 1024u, &output, &work ) ) {
+			idStr		sample;
+			if ( !BindRetailSound( assets, source, sample, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 				return false;
 			}
-			owned.Append( sample );
 			sounds += shader + "\n{\n" + sample + "\n}\n";
 			published.Set( member, shader );
 		}
@@ -242,20 +241,18 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 		if ( !dynamic && tracks.loop[ 0 ] ) {
 			assetReference_t loop;
 			if ( FindTargetMusic( assets, tracks.loop, loop ) && idStr::Icmp( source.name, loop.name ) ) {
-				const idStr intro = shader + "_intro.wav";
-				if ( !ExportResolvedSound( assets, source, intro, 16u * 1024u * 1024u, &output, &work ) ) {
+				idStr intro;
+				if ( !BindRetailSound( assets, source, intro, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 					return false;
 				}
-				owned.Append( intro );
 				leadin = "leadin " + intro + "\n";
 				source = loop;
 			}
 		}
-		const idStr sample = shader + ".wav";
-		if ( !ExportResolvedSound( assets, source, sample, 16u * 1024u * 1024u, &output, &work ) ) {
+		idStr sample;
+		if ( !BindRetailSound( assets, source, sample, owned, 16u * 1024u * 1024u, &output, &work ) ) {
 			return false;
 		}
-		owned.Append( sample );
 		sounds += shader + "\n{\nglobal\nlooping\nnoRandomStart\nsoundClass 3\n" + leadin + sample + "\n}\n";
 		published.Set( key, shader );
 	}

@@ -175,7 +175,7 @@ def stage_jedi_voices(root, retail, q4, refresh=False, bundle="jedi"):
         native_run(runtime / "jkx.exe", runtime, q4.resolve(strict=True), scratch,
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+jkxQ3Convert", f"jk2-{bundle}-voices", str(retail.resolve(strict=True)), *(["refresh"] if refresh else [])], 120)
-    samples = re.findall(r"^sound/jk2/npc_voice/[\w]+/[\w]+\.wav$", (export / sounds).read_text(), re.M)
+    samples = re.findall(r"^sound/jk2/chars/[\w]+/misc/[\w]+\.wav$", (export / sounds).read_text(), re.M)
     profiles = set(re.findall(r"^entityDef voice_(\w+)$", (export / definition).read_text(), re.M))
     expected = ({"desann", "reborn1", "reborn2", "reborn3"} if bundle == "jedi" else
                 {"stormtrooper", "stofficer", "stcommander", "imperial", "jan", "tavion", "luke"})
@@ -342,7 +342,7 @@ if __name__ == "__main__":
         sounds = Path("sound/shadow_voices.sndshd")
         files = {sounds, Path("def/shadow_voices.def"), Path("sound/jk2/shadow_cloak.wav"),
                  Path("sound/jk2/shadow_decloak.wav")}
-        samples = re.findall(r"^sound/jk2/npc_voice/shadow[12]/[\w]+\.wav$", (source / sounds).read_text(), re.M)
+        samples = re.findall(r"^sound/jk2/chars/shadow[12]/misc/[\w]+\.wav$", (source / sounds).read_text(), re.M)
         if not samples:
             raise RuntimeError("Missing Shadowtrooper voice samples")
         files.update(map(Path, samples))
