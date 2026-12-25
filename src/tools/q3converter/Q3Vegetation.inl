@@ -33,12 +33,17 @@ static bool ReadLayer( assetSet_t &assets, const shaderView_t &view, int stage, 
 			}
 			layer.material = "textures/jk3/vegetation/" + name;
 			if ( !images.FindKey( name ) ) {
-				if ( !CopyImage( assets, name + ".tga", layer.material + ".tga" ) ) {
+				assetReference_t source;
+				idList<byte>	 bytes;
+				idStr			 path = layer.material + ".tga";
+				if ( !assets.Find( name + ".tga", source ) || !assets.Read( source, bytes ) || !bytes.Num( ) ||
+					 !BindCampaignImage( source, bytes, path ) ) {
 					return false;
 				}
+				path.StripFileExtension( );
 				images.SetBool( name, true );
 				materials += layer.material + "\n{\n twoSided\n forceShadows\n nonsolid\n { blend diffusemap\n map " +
-							 layer.material + "\n alphaTest 0.75294\n vertexColor\n }\n}\n";
+							 path + "\n alphaTest 0.75294\n vertexColor\n }\n}\n";
 			}
 		} else if ( view.Equal( key, "surfaceSprites" ) ) {
 			if ( line->tokenCount != 6 || !view.Equal( key + 1, "vertical" ) || !view.Number( key + 2, layer.width ) ||

@@ -19,19 +19,29 @@ static bool PanelAudio( assetSet_t &assets, const idStr &root, const char *suffi
 	return members.Num( ) != 0;
 }
 
-static bool PanelImage( assetSet_t &assets, const idStr &root, const char *suffix, const char *member,
-						const char *blend, const char *color, idStr &materials, uint64_t &work, uint64_t &output,
-						idList<idStr> &owned ) {
+// A material owns its stage settings. The underlying frame can belong
+// to the retail pack even when several effects play it at different rates.
+static bool BindSceneImage( assetSet_t &assets, const idStr &member, idStr &path, uint64_t &work, uint64_t &output,
+							idList<idStr> &owned ) {
 	assetReference_t source;
 	idList<byte>	 bytes;
-	const idStr		 material = root + suffix;
-	const idStr		 path	  = "textures/" + material + ( idStr::CheckExtension( member, ".tga" ) ? ".tga" : ".jpg" );
 	if ( !assets.Find( member, source ) || !assets.Read( source, bytes, 1024u * 1024u ) ||
-		 assets.Diagnostic( ).references > work ||
-		 !PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+		 assets.Diagnostic( ).references > work || bytes.Num( ) <= 0 ) {
+		common->Warning( "jkxQ3Convert: cannot read scene image '%s'", member.c_str( ) );
 		return false;
 	}
 	work -= assets.Diagnostic( ).references;
+	return PublishSceneImage( source, bytes, path, output, owned );
+}
+
+static bool PanelImage( assetSet_t &assets, const idStr &root, const char *suffix, const char *member,
+						const char *blend, const char *color, idStr &materials, uint64_t &work, uint64_t &output,
+						idList<idStr> &owned ) {
+	const idStr material = root + suffix;
+	idStr		path	 = "textures/" + material + ( idStr::CheckExtension( member, ".tga" ) ? ".tga" : ".jpg" );
+	if ( !BindSceneImage( assets, member, path, work, output, owned ) ) {
+		return false;
+	}
 	materials += material + "\n{\nnoShadows\ntranslucent\ntwoSided\n{\nblend " + blend + "\nmap " + path + "\nclamp\n" +
 				 color + "\n}\n}\n";
 	return true;

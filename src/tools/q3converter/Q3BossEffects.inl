@@ -13,7 +13,12 @@ static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &sh
 	}
 	material = root + "/" + leaf;
 	if ( seen.FindKey( material ) ) {
-		return !shader.Icmp( seen.GetString( material ) );
+		if ( shader.Icmp( seen.GetString( material ) ) ) {
+			common->Warning( "jkxQ3Convert: conflicting boss shaders %s and %s for %s", seen.GetString( material ),
+							 shader.c_str( ), material.c_str( ) );
+			return false;
+		}
+		return true;
 	}
 	seen.Set( material, shader );
 	idStr image = shader;
@@ -48,10 +53,10 @@ static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &sh
 		assetReference_t source;
 		idList<byte>	 bytes;
 		const char		*extension = assets.Find( image + ".jpg", source ) ? ".jpg" : ".tga";
-		const idStr		 path	   = "textures/" + material + va( "_%d", frame ) + extension;
+		idStr			 path	   = "textures/" + material + va( "_%d", frame ) + extension;
 		if ( !assets.Find( image + extension, source ) || !assets.Read( source, bytes, 8u * 1024u * 1024u ) ||
-			 !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: missing boss image %s", image.c_str( ) );
+			 !BindCampaignImage( source, bytes, path ) ) {
+			common->Warning( "jkxQ3Convert: cannot bind boss image %s%s", image.c_str( ), extension );
 			return false;
 		}
 		materials += "{\n";

@@ -38,9 +38,9 @@ static bool ExportSandEffects( assetSet_t &assets, uint64_t &output, idList<idSt
 		idList<byte>	 bytes;
 		idStr			 leaf = images[ i ];
 		leaf.StripPath( );
-		const idStr path = "textures/jk3/sand/" + leaf;
+		idStr path = "textures/jk3/sand/" + leaf;
 		if ( !assets.Find( images[ i ], ref ) || !assets.Read( ref, bytes ) ||
-			 !PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			 !PublishSceneImage( ref, bytes, path, output, owned ) ) {
 			return false;
 		}
 		materials += i ? "jk3/sand/wclouda\n{\n" : "jk3/sand/sand_decal\n{\npolygonOffset\n";

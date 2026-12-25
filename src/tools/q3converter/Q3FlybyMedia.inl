@@ -196,9 +196,9 @@ static bool FlybyExplosion( flybyMedia_t &media, const char *base, const char *s
 	// Both marks.shader files resolve burnmark4 to burnmark3.tga.
 	for ( int i = 0; i < 2; ++i ) {
 		const idStr mark = root + ( i ? "_burn4" : "_burn1" );
-		const idStr path = "textures/" + mark + ".tga";
-		if ( !EmplacedImage( media.assets, i ? "gfx/damage/burnmark3.tga" : "gfx/damage/burnmark1.tga", path,
-							 media.work, media.output, media.owned ) ) {
+		idStr		path = "textures/" + mark + ".tga";
+		if ( !BindSceneImage( media.assets, i ? "gfx/damage/burnmark3.tga" : "gfx/damage/burnmark1.tga", path,
+							  media.work, media.output, media.owned ) ) {
 			return false;
 		}
 		media.materials += mark + "\n{\ntranslucent\nnoShadows\ntwoSided\npolygonOffset\n{\nblend blend\nmap " + path +

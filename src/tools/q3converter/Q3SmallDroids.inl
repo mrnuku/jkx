@@ -5,7 +5,7 @@ static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *s
 	const idStr			  source   = va( "models/players/%s/lower.md3", role );
 	const idStr			  shader   = va( "models/players/droids/%s.tga", skin );
 	const idStr			  material = "models/" + stem;
-	const idStr			  image	   = "textures/" + stem + ".jpg";
+	idStr				  image	   = "textures/" + stem + ".jpg";
 	assetReference_t	  ref;
 	idList<byte>		  bytes;
 	idList<surfaceMesh_t> meshes;
@@ -45,12 +45,18 @@ static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *s
 		return false;
 	}
 	path = material + ".lwo";
+	if ( budget && owned ) {
+		if ( !PublishSceneImage( ref, bytes, image, *budget, *owned ) ) {
+			return false;
+		}
+	} else if ( !BindCampaignImage( ref, bytes, image ) ) {
+		return false;
+	}
 	materials += material + "\n{\n\tdiffusemap " + image + "\n}\n";
 	if ( budget && owned ) {
-		return PublishSceneMedia( image, bytes.Ptr( ), bytes.Num( ), *budget, *owned ) &&
-			   PublishSceneMedia( path, model.GetDataPtr( ), model.Length( ), *budget, *owned );
+		return PublishSceneMedia( path, model.GetDataPtr( ), model.Length( ), *budget, *owned );
 	}
-	return WriteAsset( image, bytes.Ptr( ), bytes.Num( ) ) && WriteAsset( path, model.GetDataPtr( ), model.Length( ) );
+	return WriteAsset( path, model.GetDataPtr( ), model.Length( ) );
 }
 
 static bool SmallDroidSound( assetSet_t &assets, const char *member, idStr &sounds ) {

@@ -45,8 +45,9 @@ static bool ConcussionBeam( assetSet_t &assets ) {
 		leaf.StripPath( );
 		idStr extension;
 		idStr( image.source ).ExtractFileExtension( extension );
-		const idStr texture = "textures/jk3/concussion/" + leaf + "." + extension;
-		if ( !CopyImage( assets, image.source, texture ) ) {
+		idStr texture = "textures/jk3/concussion/" + leaf + "." + extension;
+		if ( !CampaignImage( assets, image.source, texture ) ) {
+			common->Warning( "jkxQ3Convert: cannot bind concussion image %s", image.source );
 			return false;
 		}
 		const bool line = leaf == "blueline" || leaf == "whiteline2";

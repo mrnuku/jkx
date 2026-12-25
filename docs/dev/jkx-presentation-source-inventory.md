@@ -7923,3 +7923,26 @@ glyphs. No selector timing, grant, text layout or sharing credit changes.
 The loose Classic asset checks cover both title layouts, the seven
 inventory bindings, retained pictures and strip animations. Mounted
 gameplay remains a Q9 check.
+
+## Q6 scene effect images
+
+The native converter now chooses the image path while constructing
+each material. Setup binds the verified winning PK3 member under its
+title or shared namespace. The material name, graph timing, blend mode
+and frame order stay local to the consumer. Only locally written files
+consume the scene output budget and participate in rollback. Loose
+exports keep their own images.
+
+The four-way disruptor export checks five generated files and two
+independently owned images on reentry. Both campaign target beams and
+both Academy concussion beams follow the same ownership rule. The
+Outcast crawl and reticles retain their decode checks. The review also
+covered the MP review-camera input guard in `62124372b` and the
+campaign mover namespace dependency. Neither changes emplacement or
+train behavior. Thirteen block reviews and seven sharing rechecks
+retain the previous variant scopes. No gameplay or runtime credit changed.
+
+Combined install `20261225T235054.540541Z` changed 238 image references
+in 26 materials. Comparing against the datapad run confirmed matching
+bytes from 88 retail images and identical remaining material syntax.
+All other retained members matched by CRC. Mounted visuals await Q9.

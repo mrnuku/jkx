@@ -56,9 +56,8 @@ static bool ExportCloudLayer( assetSet_t &assets, const idStr &root, idStr *name
 		common->Warning( "jkxQ3Convert: fx_cloudlayer cannot bind gfx/world/haze or haze2: gfx/world/bhaze missing" );
 		return true;
 	}
-	const idStr texture =
-		"textures/" + root + "_haze" + ( idStr::CheckExtension( source.name, ".jpg" ) ? ".jpg" : ".tga" );
-	if ( !EmplacedImage( assets, source.name, texture, work, output, owned ) ) {
+	idStr texture = "textures/" + root + "_haze" + ( idStr::CheckExtension( source.name, ".jpg" ) ? ".jpg" : ".tga" );
+	if ( !BindSceneImage( assets, source.name, texture, work, output, owned ) ) {
 		return false;
 	}
 	for ( int i = WEATHER_HAZE; i <= WEATHER_HAZE2; ++i ) {
@@ -118,8 +117,8 @@ static bool ExportBurstFrames( assetSet_t &assets, const idStr &burst, int set, 
 	const int rate = set == 1 ? 7 : 6;
 	materials += burst + "\n{\nnoShadows\ntranslucent\ntwoSided\n";
 	for ( int i = 0; i < 7; ++i ) {
-		const idStr path = "textures/" + burst + va( "_%d.jpg", i );
-		if ( !EmplacedImage( assets, va( "gfx/exp/exp%d_%d.jpg", set, i + 1 ), path, work, output, owned ) ) {
+		idStr path = "textures/" + burst + va( "_%d.jpg", i );
+		if ( !BindSceneImage( assets, va( "gfx/exp/exp%d_%d.jpg", set, i + 1 ), path, work, output, owned ) ) {
 			return false;
 		}
 		// Explosion 1 and 3 blend adjacent one-shot frames at 7 and 6 Hz.
