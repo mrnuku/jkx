@@ -527,6 +527,16 @@ through exact-path adapters. Probing distinguishes absent paths from errors
 and nonregular files. The staged Release build and the native checkpoint
 fixture passed after adding these adapters.
 
+The staged `jkxQ3Convert test-pack` fixtures passed for the native
+[ZIP writer](../../../src/tools/q3converter/Q3PackWriter.inl) and
+[publication journal](../../../src/tools/q3converter/Q3Publish.inl).
+They exercised stored and deflated member readback before finalization,
+corrupt and truncated input, repeat output, lease contention, rejected
+digests and repeated recovery after each publication boundary. The writer
+limits one member to 512 MiB and one ZIP32 archive to 2,147,483,647 bytes
+and 65,534 members. These checks cover the writer and journal independently
+of the media exporter.
+
 Give native exporters a common output interface for loose files and archive
 members. Stream converted bytes into one `.pk4.pending` per destination with
 bounded buffers. Avoid an intermediate extracted asset tree. Support consumers
