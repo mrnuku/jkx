@@ -46,6 +46,7 @@
 #include "Q3RunnerRotation.h"
 #include "Q3Material.h"
 #include "Q3Assets.h"
+#include "Q3SourceIndex.h"
 #include "Q3Inventory.h"
 #include "Q3Arena.h"
 #include "Q3Academy.h"
@@ -20048,15 +20049,27 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			common->Warning( "jkxQ3Convert: expected --title jk2 or jk3 before the command" );
 			return;
 		}
-		if ( idStr::Cmp( args.Argv( 3 ), "inventory" ) == 0 ) {
-			if ( args.Argc( ) != 5 || !ExportInventory( title, args.Argv( 4 ) ) ) {
+		const outputNamespaceScope_t scope( title );
+		outputNamespace.academy		 = idStr::Cmp( title, "jk3" ) == 0;
+		conversionContext_t &context = ConversionContext( );
+		int					 first	 = 3;
+		while ( first < args.Argc( ) && !idStr::Cmp( args.Argv( first ), "--mod" ) ) {
+			if ( first + 2 >= args.Argc( ) ) {
+				common->Warning( "jkxQ3Convert: expected --mod <archive.pk3> before the command" );
+				return;
+			}
+			context.mods.Append( args.Argv( first + 1 ) );
+			first += 2;
+		}
+		if ( idStr::Cmp( args.Argv( first ), "inventory" ) == 0 ) {
+			if ( args.Argc( ) != first + 2 || !ExportInventory( title, args.Argv( first + 1 ) ) ) {
 				common->Warning( "jkxQ3Convert: inventory failed for %s", title );
 			}
 			return;
 		}
 		idCmdArgs rest;
 		rest.AppendArg( args.Argv( 0 ) );
-		for ( int i = 3; i < args.Argc( ); ++i ) {
+		for ( int i = first; i < args.Argc( ); ++i ) {
 			if ( idStr::Cmp( args.Argv( i ), "--title" ) == 0 ||
 				 ( idStr::Cmp( title, "jk3" ) == 0 && idStr::Cmpn( args.Argv( i ), "jk2-", 4 ) == 0 ) ) {
 				common->Warning( "jkxQ3Convert: conflicting source title or campaign options" );
@@ -20064,8 +20077,6 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			}
 			rest.AppendArg( args.Argv( i ) );
 		}
-		const outputNamespaceScope_t scope( title );
-		outputNamespace.academy = idStr::Cmp( title, "jk3" ) == 0;
 		DispatchConversion( rest );
 		return;
 	}

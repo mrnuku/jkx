@@ -261,14 +261,14 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 The Q0–Q9 campaign prepares independent Outcast, Academy and combined installations using
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
-release preparation. Q0 and Q1 are complete for the two retail installations
-below. Q2 is next. Q2–Q9 describe planned functionality.
+release preparation. Q0 through Q2 are complete for the two retail installations
+below. Q3 is next. Q3–Q9 describe planned functionality.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
 | Q0 ✓ | Inventory effective PK3 members and establish BSP export baselines. | [Native reports](#pk3-inventory-baseline) reconcile both titles. [Scene benchmarks](#bsp-conversion-benchmark) cover Kejim Post and both Yavin maps. |
 | Q1 ✓ | Reduce the console entry point to validation and dispatch. Extract format owners with a per-run conversion context. | [Extraction evidence](#q1-extraction-evidence) covers the command split, namespace restoration and loose export comparisons. |
-| Q2 | Drive asset discovery from one ordered PK3 index per selected title. | Match patch precedence, including noncontiguous archives. Discover unreferenced assets. Detect case collisions, unsafe paths and duplicates. Exclude binaries and unrequested mods. |
+| Q2 ✓ | Drive asset discovery from one ordered PK3 index per selected title. | [Archive validation](#q2-archive-validation) covers patch precedence, unreferenced assets, collisions, unsafe paths, duplicates and explicit mod selection. Inventory excludes binaries from conversion. |
 | Q3 | Plan typed jobs in three tiers and validate the playable map whitelist. | Trace each output to its source and handler. Prove two maps reuse one compatible asset. Reject missing references, dependency cycles and unsupported release map or mode requests. |
 | Q4 | Cache converted dependencies by owner and version each converter independently. | Fingerprint effective source bytes, dependencies, shared manifest, handler version and settings. Confirm a gameplay-only update reuses valid packs offline and a handler change invalidates only dependent outputs. |
 | Q5 | Stream directly into native PK4s or write loose developer files from the same plan. | Check bounded memory, readback during conversion, deterministic ordering, compression, size limits, duplicate paths and member CRCs. Test interrupted publication and rollback. |
@@ -290,8 +290,7 @@ The [command entry](../../../src/tools/q3converter/Q3Convert.cpp) creates
 one [context](../../../src/tools/q3converter/Q3Context.inl) per invocation.
 Title and namespace options share that context across eight command groups.
 The [source reader](../../../src/tools/q3converter/Q3Sources.inl) reuses the
-sorted archive names for a root during one run. Q2 still needs the validated
-retail index. Existing callbacks bind output state synchronously on the main
+validated index for a root during one command. Existing callbacks bind output state synchronously on the main
 thread. Keep these calls serialized. A nested scope restores the preceding
 binding. The split preserves operation-specific limits, cancellation checks
 and progress reporting. Those branches were reviewed structurally.
@@ -318,6 +317,20 @@ members, malformed directory paths, resource limits and cancellation.
 Across different archives, retain ordered replacements including spelling
 changes. The installed patches contain nine such paths in Outcast and seven
 in Academy.
+
+The [native index](../../../src/tools/q3converter/Q3SourceIndex.inl) selects
+assets0, assets1 and assets2 followed by assets5 for JK2 or assets3 for JK3.
+Setup requires the full set. Developer commands can use a nonempty subset.
+Map extraction and asset lookup use the same last-wins rule. The converter
+rejects ambiguous filenames and duplicate members within a selected layer.
+Only developer commands can append named layers in increasing priority, e.g.
+`jkxQ3Convert --title jk3 --mod extra.pk3 --mod patch.pk3 inventory "<base>"`.
+Each must be a distinct PK3 basename in that directory.
+
+The staged Release client passed [same-process selection and failure recovery](../../../tools/tests/jkx_converter_context.py).
+Both inventory summaries matched Q1, including 107 overridden entries in
+Outcast and 28 in Academy. Academy CTF1, CTF2, CTF4 and CTF5 all resolve
+to assets3. This verifies source selection only. Playable map gates follow in Q3.
 
 #### PK3 inventory and playable map whitelist
 
@@ -453,8 +466,8 @@ also accepts `jk3`. It writes `reports/<title>_inventory.tsv` in the
 writable game directory and refuses to replace an existing report. Each row
 records the source archive, central directory ordinal, normalized path,
 uncompressed bytes, type, planned disposition, reason and winning archive
-and ordinal. The report uses the current developer source order, including
-all PK3s in the specified directory. Use clean retail roots until Q2.
+and ordinal. The report follows [the selected archive order](#q2-archive-validation)
+and ignores unrequested mods.
 
 | Title | Retail archive numbers | File entries | Unique paths | Superseded entries |
 |---|---|---:|---:|---:|
