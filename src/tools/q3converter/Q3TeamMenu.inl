@@ -22,8 +22,10 @@ static bool ArenaImageMP( assetSet_t &assets, idDict &images, idStr &materials, 
 		}
 		// Keep the retail radar name (yt-1300) intact through both declaration and image lexing.
 		const char *quote = name.Find( '-' ) >= 0 ? "\"" : "";
-		materials += va( "%s%s%s\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap %s%s%s\nclamp\nvertexColor\n}\n}\n",
-						 quote, name.c_str( ), quote, quote, path.c_str( ), quote );
+		// Classic draws white vertices. Team tint, radar pulses and menu
+		// focus come from SetColor on the submitted surface.
+		materials += va( "%s%s%s\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap %s%s%s\nclamp\ncolored\n}\n}\n", quote,
+						 name.c_str( ), quote, quote, path.c_str( ), quote );
 		images.Set( name, source );
 		images.Set( name + "_path", path );
 		return true;

@@ -106,6 +106,8 @@ def check_teams(batch, title, defs):
     for key in ("defer", "colorbar", "mpi_rflag_x", "mpi_bflag_x"):
         if f"{title}/classic/{key}" not in shaders:
             raise ValueError(f"Missing Classic team material {title}/{key}")
+        if "colored" not in materials.split(f"{title}/classic/{key}\n", 1)[1].split("}", 1)[0].splitlines():
+            raise ValueError(f"{title}/{key} ignores the Classic HUD surface color")
     if title != "jk3":
         return
     if ('"jk3/hud/radar/yt-1300"' not in materials or
