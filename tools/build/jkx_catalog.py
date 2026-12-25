@@ -118,6 +118,9 @@ class Recipe:
         )
         for suffix in ("map", "entities.json", "proc", "cm", "aas32", *suffixes):
             self.require(f"{path}.{suffix}")
+        return self.record("map")
+
+    def record(self, keyword):
         for output in self.required:
             self.emit("require", output)
         body = "".join(f"    {line}\n" for line in self.lines)
@@ -126,7 +129,39 @@ class Recipe:
         digest = hashlib.sha256(
             f"{VERSION}\n{self.name}\n{sources}\n{body}".encode("ascii")
         ).hexdigest()
-        return f'map "{self.name}" "{digest}" {{\n{body}}}\n'
+        return f'{keyword} "{self.name}" "{digest}" {{\n{body}}}\n'
+
+
+def outcast_hud_outputs(recipe):
+    recipe.require("materials/jk2/view_border.mtr", "def/jk2_credits.def", "materials/jk2/items.mtr",
+                   "strings/english_jk2_results.lang", "def/jk2_hud_menu.def", "materials/jk2/portraits.mtr",
+                   "def/jk2mp_portraits.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd")
+
+
+def outcast_saber_sounds(recipe):
+    for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3")):
+        recipe.convert("--namespace", "jk2", "sound", RETAIL, f"sound/weapons/saber/{cue}.{ext}", cue)
+        recipe.require(f"sound/jk2/{cue}.wav")
+
+
+def standalone_post():
+    """Setup exports the standalone scene. Only the lazy worker runs dmap."""
+    plan = package_jkx_windows.recipe()
+    stem = STEMS["post"]
+    recipe = Recipe("jk2/" + stem)
+    for phase in plan["phases"]:
+        for cmd in phase["commands"]:
+            recipe.command(*cmd)
+        recipe.require(*phase["outputs"])
+    outcast_hud_outputs(recipe)
+    outcast_saber_sounds(recipe)
+    for cmd in plan["maps"][stem]["commands"]:
+        recipe.command(*cmd)
+    recipe.emit("restart")
+    for suffix in ("map", "script", "entities.json", "sightgrid", "waypoints"):
+        recipe.require(f"maps/{recipe.name}.{suffix}")
+    recipe.required = list(dict.fromkeys(recipe.required))
+    return recipe.record("setup")
 
 
 def pit():
@@ -173,12 +208,8 @@ def pit():
                     recipe.command(*cmd)
                     recipe.require(output)
                     if cmd[1] == "jk2-classic-hud":
-                        recipe.require("materials/jk2/view_border.mtr")
-                        recipe.require("def/jk2_credits.def", "materials/jk2/items.mtr", "strings/english_jk2_results.lang")
-                        recipe.require("def/jk2_hud_menu.def", "materials/jk2/portraits.mtr", "def/jk2mp_portraits.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd")
-    for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3")):
-        recipe.convert("--namespace", "jk2", "sound", RETAIL, f"sound/weapons/saber/{cue}.{ext}", cue)
-        recipe.require(f"sound/jk2/{cue}.wav")
+                        outcast_hud_outputs(recipe)
+    outcast_saber_sounds(recipe)
     for cmd in plan["maps"]["pit"]["commands"]:
         recipe.command(*cmd)
     return recipe.compile("waypoints")
@@ -418,7 +449,7 @@ def recipes():
 
 
 def catalog():
-    return "".join(recipes().values())
+    return "".join(recipes().values()) + standalone_post()
 
 
 if __name__ == "__main__":

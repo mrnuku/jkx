@@ -27,6 +27,35 @@ class MapListTest(unittest.TestCase):
                 self.assertIn(f'require "maps/{name}.proc"', body)
                 self.assertIn(f'require "maps/{name}.cm"', body)
 
+    def test_installer_post_only_exports_precompile_outputs(self):
+        maps = "".join(jkx_catalog.recipes().values())
+        catalog = jkx_catalog.catalog()
+        self.assertTrue(catalog.startswith(maps))
+        post = catalog[len(maps):]
+        self.assertRegex(post, r'^setup "jk2/kejim_post" "[a-f0-9]{64}" \{\n')
+        self.assertEqual(post.count("}\n"), 1)
+        self.assertNotIn('"dmap"', post)
+        self.assertNotIn('"jk2-next-base"', post)
+        commands, required = post.split("    restart\n")
+        rows = [re.findall(r'"([^"]+)"', line) for line in commands.splitlines()[1:]]
+        plan = package_jkx_windows.recipe()
+        phases = [cmd for phase in plan["phases"] for cmd in phase["commands"]]
+        self.assertEqual(rows[:len(phases)], phases)
+        self.assertEqual(rows[len(phases):-3], [
+            ["jkxQ3Convert", "--namespace", "jk2", "sound", "@retail@", f"sound/weapons/saber/{cue}.{ext}", cue]
+            for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3"))
+        ])
+        self.assertEqual(rows[-3:], plan["maps"]["kejim_post"]["commands"])
+        self.assertEqual([cmd[3] for cmd in rows[-3:]], ["scene", "sight-grid", "waypoints"])
+        outputs = re.findall(r'^    require "([^"]+)"$', required, re.M)
+        self.assertEqual(len(outputs), len(set(outputs)))
+        self.assertTrue(all(path in outputs for phase in plan["phases"] for path in phase["outputs"]))
+        for cue in ("saberspin", "saberhit"):
+            self.assertIn(f"sound/jk2/{cue}.wav", outputs)
+        self.assertEqual([path for path in outputs if path.startswith("maps/")], [
+            f"maps/jk2/kejim_post.{suffix}" for suffix in ("map", "script", "entities.json", "sightgrid", "waypoints")
+        ])
+
     def test_release_order_comes_from_whitelist(self):
         lines = self.text.splitlines()
         rows = [line for line in lines if line.startswith("{")]

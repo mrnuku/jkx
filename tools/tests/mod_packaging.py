@@ -48,6 +48,22 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_release_catalog_includes_installer_without_lazy_lighting(self):
+        import jkx_catalog
+
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
+            root = Path(tmp)
+            (root / "renderer-vk_x64.dll").write_bytes(b"fixture")
+            args = argparse.Namespace(runtime=root, baked_maps=root, upscale_pack=None)
+            data = io.BytesIO()
+            with ZipFile(data, "w") as archive, patch.object(package, "build_lighting") as lighting:
+                (root / "grids.pk4").write_bytes(b"fixture")
+                package.add_on_demand(archive, root, args)
+                self.assertEqual(list(lighting.call_args.args[1]), list(jkx_catalog.recipes()))
+            with ZipFile(data) as archive:
+                self.assertEqual(archive.read("jkx/catalog.cfg"), jkx_catalog.catalog().encode("ascii"))
+
     def test_academy_classic_menu_order(self):
         import jkx_catalog
 
