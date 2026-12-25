@@ -44,6 +44,7 @@ def verify(log, target):
     tossed = "BOTH_HOLD_MISS" in attacks and any(
         abs(float(origin.split()[0]) - start[0]) > 32 for _, origin, _ in samples[1:])
     assert damage or grabbed or tossed, (target, poses, samples)
+    print(target, sorted(attacks), "damage", damage, "grab", grabbed, "toss", tossed)
 
 
 def run(q4):
@@ -81,7 +82,11 @@ def run(q4):
             output.write("\n".join(commands) + "\n")
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+exec", "configs/" + cfg.name],
+                         ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                          "+set", "r_screen", "1", "+set", "r_mode", "-1",
+                          "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
+                          "+set", "com_showFPS", "1", "+set", "com_showLightCount", "1",
+                          "+exec", "configs/" + cfg.name],
                          180, render_api="vulkan", visible=False)
     finally:
         cfg.unlink(missing_ok=True)
