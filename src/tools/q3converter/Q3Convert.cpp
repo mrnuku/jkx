@@ -7276,16 +7276,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				   ( triggerOnce || runner.wait < 0 ||
 					 !entities.Scalar( index, "speed", runner.triggerExitDelay, found ) ||
 					 runner.triggerExitDelay < 0 || runner.triggerExitDelay > 600 ) ) ||
-				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) ||
-				 entities.Find( index, "team" ) != NULL || runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 ||
-				 runner.origin[ 2 ] != 0 ||
+				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) || runner.origin[ 0 ] != 0 ||
+				 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 ( !hideRadius && runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' &&
 				   !HasAmbientSet( entities, index ) ) ||
 				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
 				 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
-				 !entities.Scalar( index, "angle", runner.triggerYaw, found ) ||
-				 ( ( int( flags ) & 2 ) != 0 && ( !found || runner.triggerYaw < 0 || runner.triggerYaw > 360 ) ) ) {
+				 !entities.Scalar( index, "angle", runner.triggerYaw, found ) ) {
 				common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (unsupported source fields)", index );
 				continue;
 			}

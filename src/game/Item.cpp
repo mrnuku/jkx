@@ -1181,6 +1181,23 @@ bool idItem::Pickup( idPlayer *player ) {
 		jkx::ItemFeedbackSP( *player, record ? *record : spawnArgs );
 	}
 
+	return FinishPickup( *player, campaignDrop, dropped, givenToPlayer );
+}
+
+bool idItem::PickupArenaNPCJK3MP( jkxNPC &actor ) {
+	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !CanPickUp( ) || pickedUp ||
+		 actor.GetInstance( ) != GetInstance( ) || spawnArgs.GetInt( "givenToPlayer", "-1" ) != -1 ||
+		 ( gameLocal.mpGame.GetGameState( ) && gameLocal.mpGame.GetGameState( )->PickupsDisabled( ) ) ||
+		 !actor.PickupWeaponJK3MP( *this ) ) {
+		return false;
+	}
+	return FinishPickup( actor, false, spawnArgs.GetBool( "dropped" ), -1 );
+}
+
+// Touch_Item fires the same targets and schedules the same respawn for an
+// NPC. Only real clients have a pickup message, an inventory HUD and bot slots.
+bool idItem::FinishPickup( idEntity &recipient, bool campaignDrop, bool dropped, int givenToPlayer ) {
+	idPlayer *player = recipient.IsType( idPlayer::Type ) ? static_cast<idPlayer *>( &recipient ) : NULL;
 	const jkx::arenaItemDef_t *arenaItem = jkx::ArenaMapItem( *this );
 	const int				   adjusted	 = arenaItem ? jkx::PickupDelayMP( *this, *arenaItem ) : 0;
 	if ( arenaItem && !adjusted ) {
@@ -1188,7 +1205,7 @@ bool idItem::Pickup( idPlayer *player ) {
 		return true;
 	}
 
-	if ( gameLocal.isServer ) {
+	if ( gameLocal.isServer && player ) {
 		if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
 			const jkx::arenaItemDef_t *item = arenaItem;
 			if ( !item && spawnArgs.GetBool( "dropped" ) ) {
@@ -1219,7 +1236,7 @@ bool idItem::Pickup( idPlayer *player ) {
  	if ( gameLocal.isMultiplayer && spawnArgs.GetBool( "globalAcquireSound" ) ) {
 		gameLocal.mpGame.PlayGlobalItemAcquireSound( entityDefNumber );
 	} else {
-		StartSound( "snd_acquire", SND_CHANNEL_ITEM, 0, false, NULL );
+		StartSound( "snd_acquire", SND_CHANNEL_ITEM, 0, !player, NULL );
 	}
 		
 	// trigger our targets
@@ -1227,16 +1244,18 @@ bool idItem::Pickup( idPlayer *player ) {
 						   GetGameTitle( ) != jkx::TITLE_UNSET && *spawnArgs.GetString( "source_target" );
 	if ( arenaItem && *spawnArgs.GetString( "source_target" ) ) {
 		idEntityPtr<idItem>	  source( this );
-		idEntityPtr<idPlayer> user( player );
-		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), player );
+		idEntityPtr<idEntity> user( &recipient );
+		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), &recipient );
 		if ( !source.GetEntity( ) || !user.GetEntity( ) ) {
 			return true;
 		}
 	} else if ( !namedDrop ) {
-		ActivateTargets( player );
+		ActivateTargets( &recipient );
 	}
 
-	player->lastPickupTime = gameLocal.time;
+	if ( player ) {
+		player->lastPickupTime = gameLocal.time;
+	}
 
 	//if a placed item and si_weaponStay is on and we're a weapon, don't remove and respawn
 	if ( gameLocal.IsMultiplayer() ) {
@@ -1325,12 +1344,12 @@ bool idItem::Pickup( idPlayer *player ) {
 
 	// openQ4: Classic mega health starts draining now and holds its respawn until the
 	// holder is back at the normal limit; Think starts the clock from there.
-	const bool classicMegaDeferred = respawn && !dropped && !no_respawn &&
-		gameLocal.IsClassicRuleset() && spawnArgs.FindKey( "inv_megahealth" ) != NULL;
+	const bool classicMegaDeferred = player && respawn && !dropped && !no_respawn && gameLocal.IsClassicRuleset( ) &&
+									 spawnArgs.FindKey( "inv_megahealth" ) != NULL;
 
 	// openQ4: bots time the pickups they witness, the way a player does.
 	// Deferred Classic mega health notifies bots again in idItem::Think when its respawn actually starts.
-	if ( gameLocal.isMultiplayer && gameLocal.isServer ) {
+	if ( player && gameLocal.isMultiplayer && gameLocal.isServer ) {
 		botManager.OnItemPickup( this, player, ( respawn && !dropped && !no_respawn && !classicMegaDeferred ) ? respawn : 0.0f );
 	}
 
@@ -1375,7 +1394,7 @@ bool idItem::Pickup( idPlayer *player ) {
 	StopEffect( "fx_idle" );
 
 	if ( namedDrop ) {
-		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), player );
+		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), &recipient );
 	}
 	return true;
 }
@@ -1630,8 +1649,9 @@ void idItem::Event_Touch( idEntity *other, trace_t *trace ) {
 if ( campaign && ( droppedWeapon || jkx::IsLooseCampaignItem( spawnArgs ) ) ) {
 	jkx::TouchCampaignItemSP( *other, *this );
 } else if ( gameLocal.isServer && gameLocal.isMultiplayer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-			spawnArgs.FindKey( "tossSlot" ) && other->IsType( jkxNPC::Type ) ) {
-	static_cast<jkxNPC *>( other )->PickupWeaponJK3MP( *this );
+			other->IsType( jkxNPC::Type ) &&
+			( spawnArgs.FindKey( "tossSlot" ) || spawnArgs.FindKey( "arena_item" ) ) ) {
+	PickupArenaNPCJK3MP( *static_cast<jkxNPC *>( other ) );
 }
 		return;
 	}

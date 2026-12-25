@@ -940,6 +940,8 @@ static bool ExportMutantBreath( assetSet_t &assets, uint64_t &output, idList<idS
 		   PublishSceneMedia( "effects/jk3/mrancor/breath.fx", effect.c_str( ), effect.Length( ), output, owned );
 }
 
+static bool ExportMarkAmmo( const char *base, idStr &out, idList<idStr> &owned );
+
 static void ExportCampaignBeasts( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -952,6 +954,14 @@ static void ExportCampaignBeasts( const char *base ) {
 	const char	 *roles[] = { "wampa",		 "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast",
 							  "minemonster", "glider" };
 	bool		  ok	  = ExportSandEffects( assets, output, owned ) && ExportMutantBreath( assets, output, owned );
+	assetReference_t pickup;
+	const idStr		 sample = "sound/jk3/campaign_mark_pickup.wav";
+	ok						= ok && ExportMarkAmmo( base, decl, owned ) &&
+							  ResolveIcarusSound( assets, "sound/weapons/w_pkup.wav", pickup ) &&
+							  ExportResolvedSound( assets, pickup, sample, 1024u * 1024u, &output, &work );
+	if ( ok ) {
+		owned.Append( sample );
+	}
 	for ( const char *role : roles ) {
 		if ( !ok ) {
 			break;

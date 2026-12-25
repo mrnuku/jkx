@@ -2771,3 +2771,14 @@ Raven d71d53e8 codemp g_items.c ItemUse_Seeker and NPC_spawn.c NPC_SpawnType agr
 ## X8 wake and pursue creatures
 
 Academy SP only. Raven d71d53e8 g_missile.cpp and g_weapon.cpp handle a Sand Creature swallowing a thermal. OpenJK relocates the thermal logic to wp_thermal.cpp. Follow the holder's gut attachment, keep the delayed detonation and apply the 100 damage to the holder instead of also exploding against nearby actors. Preserve ordinary flight and arena projectile authority. Check capture, reload and a single terminal hit with a nearby bystander. See [creature decisions](jkx-npc-source-inventory.md#x8-wake-and-pursue-creatures).
+
+## X0 pickup follow-up
+
+- `weapon.ammo-grant` Accepted signed grants retain a per-pool remainder at zero instead of writing a negative count to Q4. Later grants and arena weapon comparisons include it. Campaign persistence carries balances. MP clears them at respawn and leaves replay of the playable reserve on the existing snapshot path.
+- `weapon.pickup-touch` Academy arena NPCs now check class exclusions, ALLOWNPC or old-drop recovery, contact and ownership before granting weapons, ammunition or health through server item completion. NPC inventory and timed effect owners still need armor, holdable and powerup consumers. Test each on an authored flag 4 item and verify eligibility, cap and expiry.
+
+Raven Add_Ammo2 and arena Add_Ammo cap above the maximum. Academy arena admission still checks the cap before granting. The native infinite sentinel stays independent from a signed pickup balance. Exercise 2, −8, +4, +3 through campaign travel and an arena correction. The expected balances are −6, −2 and 1 while the visible counts are 0, 0 and 1. Negative custom SP Force crystals still require the Force meter owner to reconcile regen and spending below zero. Check the first regen tick after a crystal exceeds the available energy in magnitude.
+
+The JK3MP Touch_Item path extends 72ce1f756. The installed arena item survey found no placed flag 4 pickups. Use a controlled pickup with stationary and moving NPCs and compare recovery at 2999 and 3000 ms. No new snapshot or save fields.
+
+[Batch qualification](jkx-sourcemap-qualification.md#x0-pickup-follow-up) records executable checks separately.

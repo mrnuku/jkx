@@ -46,6 +46,10 @@ def local_outputs(scene, declaration):
     static = r"arena_npc_(?:mouse|remote_sp|remote|seeker)"
     return re.compile("|".join((
         re.escape(declaration),
+        r"(?:models/jk3/campaign_mark_ammo_(?:blaster|powercell|metallic_bolts)\.lwo"
+        r"|materials/jk3/campaign_mark_ammo_(?:blaster|powercell|metallic_bolts)_md3_\d+\.mtr"
+        r"|textures/jk3/campaign_mark_ammo_(?:blaster|powercell|metallic_bolts)_md3_\d+/image_\d+\.(?:jpg|tga|png|dds)"
+        r"|sound/jk3/campaign_mark_pickup\.wav)" if scene == "campaign" else r"(?!)",
         r"(?:materials/jk3/mrancor\.mtr|effects/jk3/mrancor/breath\.fx"
         r"|textures/jk3/mrancor/(?:snowpuff2\.tga|darkpuff\.tga|flare\.jpg))"
         if scene == "campaign" else r"(?!)",
@@ -72,6 +76,9 @@ def scratch_files(scene, pattern):
         if re.fullmatch(rf"{scene}_npc_[a-z0-9_]+_skin_\d+\.(?:image|shader)(?:\.pending)?", path.name):
             yield checked(SOURCE, path.relative_to(SOURCE).as_posix())
     if scene == "campaign":
+        for path in (SOURCE / "source/jk3").glob("campaign_mark_ammo_*_md3_*.*"):
+            if re.fullmatch(r"campaign_mark_ammo_(?:blaster|powercell|metallic_bolts)_md3_\d+\.(?:image|shader)(?:\.pending)?", path.name):
+                yield checked(SOURCE, path.relative_to(SOURCE).as_posix())
         for folder in ("sound/jk3/sand", "textures/jk3/sand", "effects/jk3/sand",
                        "textures/jk3/mrancor", "effects/jk3/mrancor", "materials/jk3", "sound"):
             for path in (SOURCE / folder).glob("*"):
@@ -212,6 +219,13 @@ def stage(args):
                 if missing := expected - keys:
                     raise ValueError(f"Incomplete static droid {model}: {sorted(missing)}")
         if scene == "campaign":
+            text = (SOURCE / declaration).read_text(encoding="utf-8")
+            for ammo in ("blaster", "powercell", "metallic_bolts"):
+                stem = f"campaign_mark_ammo_{ammo}"
+                required = {f"models/jk3/{stem}.lwo", f"materials/jk3/{stem}_md3_0.mtr",
+                            "sound/jk3/campaign_mark_pickup.wav"}
+                if not required <= keys or f"entityDef jk3_mark_ammo_{ammo} " not in text:
+                    raise ValueError(f"Incomplete Mark ammunition {ammo}")
             breath = "effects/jk3/mrancor/breath.fx"
             if sum("mrancor" in key for key in keys) != 5 or breath not in keys:
                 raise RuntimeError("Incomplete mutant Rancor effect bundle")

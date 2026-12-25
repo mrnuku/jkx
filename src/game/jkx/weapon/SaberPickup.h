@@ -12,6 +12,10 @@ constexpr bool ReplacePrimarySaberJK3( bool hadSaber, bool solo, bool newTwoHand
 	return solo || newTwoHanded || ( hadSaber && currentTwoHanded );
 }
 
+constexpr const char *NPCBladeColorKeyJK3( int slot ) {
+	return slot == 2 ? "saber2Color" : "saberColor";
+}
+
 const char *PickupSaberColorJK3( const char *name );
 void PickupSaberColorsJK3( idDict &args, const idDict &item, const idDict *hilt, int slot );
 idVec3 SaberNameTint( const char *name );

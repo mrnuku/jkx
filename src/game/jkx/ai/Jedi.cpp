@@ -380,6 +380,8 @@ void jkxJedi::SetMatchedSaberStyleSP( int style ) {
 	spawnArgs.SetInt( "saberAnimLevel", saberAnimLevel );
 }
 
+static void InitNPCBladeColorsJK3( idDict &args );
+
 void jkxJedi::Spawn( ) {
 	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "forcePower" ) ) {
 		spawnArgs.SetInt( "forcePower", jkx::ForceMaximumJK3( spawnArgs.GetInt( "forcePowerMax" ) ) );
@@ -478,6 +480,9 @@ void jkxJedi::Spawn( ) {
 									   !idStr::Icmp( kind, "desann" ) || IsShadowtrooper( ) );
 	if ( academy || outcastJedi ) {
 		jkx::JediClearTimers( spawnArgs, jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), gameLocal.time );
+	}
+	if ( academy && !gameLocal.isMultiplayer ) {
+		InitNPCBladeColorsJK3( spawnArgs );
 	}
 	hilt = CreateSaberHilts( );
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "sithSword" ) ) {

@@ -1233,6 +1233,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	// other ps.ammo entries it must not carry into a new life.
 	if ( gameLocal.isServer ) {
 		spawnArgs.SetInt( "ammo_emplaced", 0 );
+		jkx::ClearAmmoBalances( spawnArgs );
 		// Both ClientSpawn paths leave AMMO_FORCE empty. RestoreInventory
 		// skips unnamed pools, so clear this one before the first Think.
 		if ( ForceAmmoMP( ) >= 0 ) {
@@ -8049,7 +8050,8 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 			const bool owned   = ( inventory.weapons & ( 1 << slot ) ) != 0;
 			const int  gain	   = jkx::AmmoAllGainJK3MP( slot, siege, doubled, owned, current );
 			if ( gain ) {
-				SetWeaponReserve( slot, current + gain );
+				SetWeaponReserve(
+					slot, jkx::GrantAmmo( spawnArgs, jkx::ArenaReserveKey( slot ), current, gain, current + gain ) );
 			}
 		}
 		// BG_CanItemBeGrabbed accepts the all-ammo tag even at capacity.
@@ -8124,25 +8126,28 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	} else if ( item == "ammo_force" ) {
 		// The grab check uses 100. OpenJK's Siege bonus applies to every
 		// Add_Ammo pool, including AMMO_FORCE, independently of Force energy.
-		int &reserve = inventory.ammo[ jkx::forceAmmoPoolMP ];
-		reserve		 = jkx::ArenaAmmoAfterPickup( academy, reserve, jkx::forceAmmoMaxMP,
-												  count ? count : definition->quantity, doubled );
+		int		 &reserve  = inventory.ammo[ jkx::forceAmmoPoolMP ];
+		const int quantity = count ? count : definition->quantity;
+		const int after	   = jkx::ArenaAmmoAfterPickup( academy, reserve, jkx::forceAmmoMaxMP, quantity, doubled );
+		reserve			   = jkx::GrantAmmo( spawnArgs, "ammo_force", reserve, quantity, after );
 	} else {
-		const int slot = definition->slot[ academy ];
-		const bool isWeapon = definition->type == jkx::arenaItemType_t::WEAPON;
+		const int  slot		 = definition->slot[ academy ];
+		const bool isWeapon	 = definition->type == jkx::arenaItemType_t::WEAPON;
 		const bool dropped	 = args.GetBool( "dropped" );
 		const bool explosive = slot >= 9 && slot <= 11;
-		const int  maximum	= jkx::ArenaAmmoLimit( slot, 0 );
-		const int current = WeaponReserve( slot );
-		int quantity = count ? count : definition->quantity;
+		const int  maximum	 = jkx::ArenaAmmoLimit( slot, 0 );
+		const int  current	 = WeaponReserve( slot );
+		int		   quantity	 = count ? count : definition->quantity;
 		if ( isWeapon ) {
 			const int compare = jkx::ArenaComparisonSlot( slot, academy );
-			const int supply  = jkx::CompareEmplacedMP( slot, academy ) ? spawnArgs.GetInt( "ammo_emplaced" )
-								: compare								? WeaponReserve( compare )
-																		: 0;
+			const int supply =
+				jkx::CompareEmplacedMP( slot, academy ) ? spawnArgs.GetInt( "ammo_emplaced" )
+				: compare ? jkx::SignedReserve( spawnArgs, jkx::ArenaReserveKey( compare ), WeaponReserve( compare ) )
+						  : 0;
 			quantity = jkx::ArenaWeaponQuantity( quantity, supply, gameLocal.gameType == GAME_TDM && !siege, dropped );
 		}
-		SetWeaponReserve( slot, jkx::ArenaAmmoAfterPickup( academy, current, maximum, quantity, doubled ) );
+		const int after = jkx::ArenaAmmoAfterPickup( academy, current, maximum, quantity, doubled );
+		SetWeaponReserve( slot, jkx::GrantAmmo( spawnArgs, jkx::ArenaReserveKey( slot ), current, quantity, after ) );
 		// Touch_Item grants the matching weapon for explosive ammo, but never for loose rockets.
 		if ( isWeapon || ( explosive && WeaponReserve( slot ) > 0 ) ) {
 			inventory.weapons |= 1 << slot;
@@ -8172,7 +8177,8 @@ bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {
 	const bool doubled = jkx::SiegeJK3MP( ) && spawnArgs.GetBool( "siege_double_ammo" );
 	const int  count	= args.GetInt( "tossCount" );
 	const int  quantity = jkx::ArenaWeaponQuantity( count ? count : fallback, 0, false, true );
-	SetWeaponReserve( slot, jkx::ArenaAmmoAfterPickup( academy, reserve, maximum, quantity, doubled ) );
+	const int  after	= jkx::ArenaAmmoAfterPickup( academy, reserve, maximum, quantity, doubled );
+	SetWeaponReserve( slot, jkx::GrantAmmo( spawnArgs, jkx::ArenaReserveKey( slot ), reserve, quantity, after ) );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_RECLAIM slot=%d weapon=%d before=%d reserve=%d time=%d\n", entityNumber, slot, reserve,
 						  WeaponReserve( slot ), gameLocal.time );

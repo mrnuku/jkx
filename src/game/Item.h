@@ -19,6 +19,8 @@ extern const idEventDef EV_SetGravity;
 ===============================================================================
 */
 
+class jkxNPC;
+
 class idItem : public idEntity {
 public:
 	CLASS_PROTOTYPE( idItem );
@@ -89,6 +91,7 @@ public:
 	idEntityPtr<idPlayer>	classicMegaHolder;
 	float					classicMegaRespawn;
 
+	bool PickupArenaNPCJK3MP( jkxNPC &actor );
 	bool CanPickUp( ) const {
 		return canPickUp && !IsHidden( );
 	}
@@ -97,6 +100,7 @@ public:
 protected:
 
 	void					UpdateTrigger( void );
+	bool FinishPickup( idEntity &recipient, bool campaignDrop, bool dropped, int givenToPlayer );
 	void BindPickupPose( idAnimator &pose, const char *binding );
 	void RunItem( );
 	trace_t *itemContact = NULL;

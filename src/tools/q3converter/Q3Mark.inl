@@ -247,15 +247,17 @@ static bool ExportMarkAmmo( const char *base, idStr &out, idList<idStr> &owned )
 	const char *classes[] = { "ammo_blaster", "ammo_powercell", "ammo_metallic_bolts" };
 	for ( const char *name : classes ) {
 		const campaignSupply_t *supply = CampaignSupply( name );
-		const idStr				stem   = idStr( "mark_" ) + name;
+		const idStr				stem	  = idStr( outputNamespace.academy ? "campaign_mark_" : "mark_" ) + name;
+		const idStr				classname = idStr( outputNamespace.academy ? "jk3_mark_" : "mark_" ) + name;
 		if ( !supply || !ExportStaticMd3( base, supply->model, stem, &owned ) ) {
 			return false;
 		}
 		const idStr model = outputNamespace.Assets( "models" ) + stem + ".lwo";
 		out += va( "entityDef %s {\n\"inherit\" \"campaign_ammo\"\n\"spawnclass\" \"idMoveableItem\"\n"
 				   "\"model\" \"%s\"\n\"source_classname\" \"%s\"\n\"inv_name\" \"%s\"\n"
-				   "\"%s\" \"%d\"\n\"snd_acquire\" \"sound/jk2/rack_pickup\"\n}\n",
-				   stem.c_str( ), model.c_str( ), name, supply->label, supply->grant, supply->quantity );
+				   "\"%s\" \"%d\"\n\"snd_acquire\" \"%s\"\n}\n",
+				   classname.c_str( ), model.c_str( ), name, supply->label, supply->grant, supply->quantity,
+				   outputNamespace.academy ? "sound/jk3/campaign_mark_pickup" : "sound/jk2/rack_pickup" );
 	}
 	return true;
 }

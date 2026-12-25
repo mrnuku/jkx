@@ -220,6 +220,7 @@ public:
 	const char *ForwardGaitJK3MP( const char *clip );
 	void PullWeaponJK3MP( idPlayer &caster, int rank );
 	bool PickupWeaponJK3MP( idItem &drop );
+	bool GrantItemJK3MP( const idItem &item );
 	bool PickupTargetItem( idItem &item, int flags );
 	static bool CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank );
 	static void ResistFakePush( idActor &caster, idActor &receiver, int rank );

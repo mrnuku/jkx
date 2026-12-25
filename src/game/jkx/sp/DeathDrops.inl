@@ -240,7 +240,8 @@ static idEntity *DropItem( idActor &actor, weapon_t weapon, int count, float ang
 static void DropMarkAmmoSP( idActor &actor, bool second ) {
 	// Both TossClientItems branches choose bolts on the high roll. The
 	// other pool follows the droid model, independent of remaining shots.
-	const char	*name	  = MarkAmmoDropSP( second, 1 + jk2::RandomInteger( gameLocal.random, 2 ) );
+	const char *name =
+		MarkAmmoDropSP( second, 1 + jk2::RandomInteger( gameLocal.random, 2 ), actor.GetGameTitle( ) == GAME_JK3 );
 	const idVec3 velocity = DropVelocitySP( actor, 0.0f );
 	const char	*target	  = actor.spawnArgs.GetString( "opentarget" );
 	idDict		 args;

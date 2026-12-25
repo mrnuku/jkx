@@ -4953,6 +4953,11 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "ammo_tripmine", spawnArgs.GetInt( "ammo_tripmine" ) );
 		playerInfo.SetInt( "ammo_detpack", spawnArgs.GetInt( "ammo_detpack" ) );
 		playerInfo.SetInt( "ammo_emplaced", spawnArgs.GetInt( "ammo_emplaced" ) );
+		jkx::ClearAmmoBalances( playerInfo );
+		for ( const idKeyValue *entry = spawnArgs.MatchPrefix( "balance_ammo_" ); entry;
+			  entry					  = spawnArgs.MatchPrefix( "balance_ammo_", entry ) ) {
+			playerInfo.Set( entry->GetKey( ), entry->GetValue( ) );
+		}
 		playerInfo.SetInt( "battery_charge", spawnArgs.GetInt( "battery_charge", "2500" ) );
 		// SV_Player_EndOfLevelSave carries inventory counts. These deployables
 		// live outside Q4's inv_* dictionaries. Deployed actors stay in the old map.
@@ -7260,7 +7265,8 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 			if ( requested <= 0 || current == maximum ) {
 				return false;
 			}
-			spawnArgs.SetInt( statname, current + Min( requested, maximum - current ) );
+			const int accepted = current + Min( requested, maximum - current );
+			spawnArgs.SetInt( statname, jkx::GrantAmmo( spawnArgs, statname, current, requested, accepted ) );
 			return true;
 		}
 	}
@@ -7418,10 +7424,11 @@ static bool GiveLooseAmmoSP( idPlayer &player, const char *key, int requested, b
 	if ( after < 0 || ( newWeapon && !jkx::GrantArsenalSlotSP( player, slot, updateHud ) ) ) {
 		return false;
 	}
+	const int available = jkx::GrantAmmo( player.spawnArgs, key, current, requested, after );
 	if ( native ) {
-		*native = after;
+		*native = available;
 	} else {
-		player.spawnArgs.SetInt( key, after );
+		player.spawnArgs.SetInt( key, available );
 	}
 	return true;
 }
@@ -10376,6 +10383,10 @@ static bool UseHintJK3SP( idPlayer &player ) {
 	}
 	if ( target->IsType( jkxMount::Type ) ) {
 		return !target->spawnArgs.GetBool( "legacy_walker" ) || player.GetGroundEntity( ) == target;
+	}
+	if ( target->IsType( jkxEmplaced::Type ) ) {
+		const jkxEmplaced &gun = *static_cast<jkxEmplaced *>( target );
+		return !gun.EWeb( ) || gun.CanMount( player );
 	}
 	if ( target->IsType( idItem::Type ) && jkx::IsLooseCampaignItem( target->spawnArgs ) ) {
 		return UsablePickupSP( player, *static_cast<idItem *>( target ) );

@@ -5911,6 +5911,17 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "X121SharedTest.inl"
 #include "X121MPTest.inl"
 #include "X121SPTest.inl"
+#include "X01ReturnSharedTest.inl"
+#include "X01ReturnMPTest.inl"
+#include "X01ReturnSPTest.inl"
+
+static_assert( jkx::TriggerSideSP( 0, false, false, false ) );
+static_assert( jkx::TriggerSideSP( 1, true, false, false ) );
+static_assert( !jkx::TriggerSideSP( 2, true, false, false ) );
+static_assert( jkx::TriggerSideSP( 2, false, true, false ) );
+static_assert( jkx::TriggerSideSP( 3, false, false, true ) );
+static_assert( !jkx::TriggerSideSP( 3, false, false, false ) );
+static_assert( !jkx::TriggerSideSP( -1, false, true, false ) );
 
 static_assert( jkx::SaberGlowOffset( 1 ) == 4 && jkx::SaberGlowOffset( 14 ) == -9 );
 static_assert( jkx::SaberGlowStrength( 0, false, 0.1f ) == 25 / 255.0f );

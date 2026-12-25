@@ -7663,3 +7663,14 @@ Reviewed Raven 85f5846 and d71d53e8, OpenJK, the H7 and H11 callers, and the sub
 - CAS_GetBModelSound and Academy's trap read the authored start, middle or end entry. ReadWorldMovers, CollectDoorSounds and ReadAcademyScenery cover scene-owned script brushes and platforms as well as doors. Keep Outcast MP lookup independent. Check short moves and a reversal before the next snapshot.
 - G_CheckMovingLoopingSounds follows the moving motor channel. A dedicated server can broadcast successfully without a local emitter. Record that start once, stop on death or stale visibility and replay to an entering Academy client through the existing sound event. Outcast and Academy campaign ground droids, Marks and probes retain class gates. Academy arena Mark II still needs a motor key, model and ThinkJK3MP dispatch. Verify one start and one stop after a PVS round trip.
 - Academy G_SoundAtSpot includes Boba's hidden respawn footsteps. Event_BobaRespawn samples the negative XY offsets, height and three to eight footfalls with the four exported boot cues. Check location and timing independently of pilot flybys, thunder and rail sounds.
+
+## X0 pickup follow-up
+
+- `presentation.use-hint` Use the same campaign team and facing restrictions for trigger contact and the Academy use icon. Direct activation bypasses touch checks. E-Web hints use CanMount. CG_Draw2D exits before CG_UseIcon on security cameras even when the next camera is reachable.
+- `presentation.locked-weapon-voice` Both clients gate on the local voice task and three-second debounce. Academy requests the same three Kyle samples as Outcast. Missing registration returns zero and custom playback refuses it. Keep the timer and search only the owning title, including in combined installs.
+
+Raven d71d53e8 and OpenJK retain CanUseInfrontOf, G_IsTriggerUsable and the camera early return. The H17 camera chain from d3528dcae remains usable without the normal icon. Touch_Multi checks team before facing. TranslateTeamName treats unknown Outcast names as free. Academy TeamTable accepts TEAM_ aliases and rejects unknown teams. Reconvert campaign triggers to retain the team and full facing vector.
+
+The H16 path from 873b85e16 now follows CG_PlayerLockedWeaponSpeech through G_SoundOnEnt, CG_CustomSound and S_RegisterSound. A filename census of assets0–3 in Academy found zero 09kyk015, 09kyk016 or 16kyk007 entries. Outcast assets1 has nine localized entries. A missing cue is expected silence. Check voice busy, camera, jump and repeated selection at the exact 3000 ms boundary.
+
+[Batch qualification](jkx-sourcemap-qualification.md#x0-pickup-follow-up) records executable checks separately.
