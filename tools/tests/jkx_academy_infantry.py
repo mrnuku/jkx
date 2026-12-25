@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
+from jkx_actor_session import actor_session
 
 
 GROUPS = {
@@ -28,6 +29,55 @@ GROUPS = {
     "cloak": (("saboteursniper", 420),),
     "ranged": (("saboteursniper", 420), ("gran2", 53), ("gran", 380)),
 }
+
+
+def verify_pursuit(group, log):
+    print(*re.findall(r"(?:JK3_JUMP|JK3_BOBA_POINT|testMission: name=(?:jumper|fett)).*", log), sep="\n")
+    blocked, ballistic, powered = re.split(r"JUMP_(?:BALLISTIC|POWERED)", log)
+    # Visible, stationary opposition need not reach the arc solver on
+    # every tick. Check the observed decision and retain the timer trace.
+    assert "actor=jumper enemy=mark visible=1" in blocked
+    assert "testMission: name=barrier health=0 hidden=0 contents=1" in blocked
+    assert "JK3_JUMP actor=jumper" not in blocked and "JUMP_CHECK " in blocked
+    assert "legsClip=idle torsoClip=idle" in blocked
+    for trial in (ballistic, powered):
+        assert trial.count("JK3_JUMP actor=jumper") == 1
+        poses = re.findall(r"testMissionAnim: name=jumper .*?legsClip=(\w+) torsoClip=(\w+)", trial)
+        assert poses == [("BOTH_FORCEJUMP1", "BOTH_FORCEJUMP1"), ("idle", "idle")], poses
+    assert "JK3_JET actor=jumper start=" not in ballistic
+    assert "JK3_JET actor=jumper start=" in powered
+    flight, landing = [list(map(float, s.split())) for s in re.findall(r"testMission: name=jumper .*?origin=\((.*?)\)", ballistic)]
+    assert flight[2] > 933 and landing[0] > 418 and abs(landing[2] - 900) < 2
+    assert "JK3_BOBA_POINT actor=fett goal=distant" not in log
+    assert "JK3_BOBA_POINT actor=fett goal=refuge respawn=0" in log
+    assert "testMission: name=fett health=1 hidden=1" in log
+    if group == "restore":
+        _, log = re.split(r"loading a v\d+ savegame", log)
+    assert log.count("JK3_BOBA_POINT actor=fett goal=refuge respawn=1") == 1
+    assert "JK3_BOBA actor=fett count=1" in log
+    assert "testMission: name=fett health=400 hidden=0" in log.split("goal=refuge respawn=1")[-1]
+
+
+def verify_interrupt(log):
+    print(*re.findall(r"(?:JK3_BOBA_INTERRUPT|EVASION_STATE).*", log), sep="\n")
+    cases = re.split(r"EVASION_\d+ ", log)[1:]
+    assert len(cases) == 6
+    kinds = set()
+    for index, case in enumerate(cases):
+        assert case.count("JK3_BOBA_COUNTER actor=receiver ") == 1
+        states = re.findall(r"EVASION_STATE end=(\d*) roll=(\d*) hull=(\d*) clip=(\w*)", case)
+        assert f"Saved 'academy_fett_evade_{index}'" in case and "TAKEOVER bs_cinematic" in case
+        assert len(states) >= 3
+        if states[0][0]:
+            poses = re.findall(r"testMissionAnim: name=receiver .*?start=(\d+) end=(-?\d+) legsClip=(\w+) torsoClip=(\w+)", case)
+            assert len(poses) == 3 and poses[0] == poses[1] and states[0] == states[-2]
+            assert poses[0][2:] == (states[0][3],) * 2 and states[0][3] not in poses[2][2:]
+            if states[0][3].startswith("BOTH_ROLL"):
+                assert states[0][1:3] == ("1", "1")
+            kinds.add(states[0][3].split("_")[1])
+            assert "JK3_BOBA_INTERRUPT actor=receiver " in case
+        assert all(value in ("", "0") for value in states[-1]), states
+    assert {"ROLL", "FLIP"} <= kinds
 
 
 def run(q4, skill, group):
@@ -54,9 +104,10 @@ def run(q4, skill, group):
                          'spawn academy_boba_fett name receiver team 1 ignore_enemies 1 origin "440 -4643 905" angle 180 neverDormant 1',
                          "waitMsec 550", f"openq4_testInput 100 impulse {impulse} aim receiver", "waitMsec 200",
                          "testMission receiver", "testMission call inspectEvade"]
-            if index == 1:
-                commands += ["saveGame academy_fett_roll", "wait 15", "loadGame academy_fett_roll", "wait 3",
-                             "testMission receiver", "testMission call inspectEvade"]
+            # The random draw selecting a roll is not tied to an impulse index.
+            slot = f"academy_fett_evade_{index}"
+            commands += [f"saveGame {slot}", "wait 15", f"loadGame {slot}", "wait 3",
+                         "testMission receiver", "testMission call inspectEvade"]
             commands += ["testMission call interruptEvade", "waitMsec 180", "testMission receiver",
                          "testMission call inspectEvade", "waitMsec 1000", "remove receiver", "waitMsec 700"]
     if group == "air":
@@ -116,13 +167,27 @@ def run(q4, skill, group):
     if group in ("pursuit", "restore"):
         commands += [
             'spawn func_static name barrier origin "390 -4643 900" mins "-12 -120 0" maxs "12 120 33" solid 1',
-            'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+            # A stationary humanoid fills the landing hull. Keep this
+            # rejection separate from the lower astromech and jet handoff.
+            'spawn rosh_penin_noforce name mark team 0 follow_distance 900 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
             'spawn academy_rockettrooper2 name jumper team 1 origin "180 -4643 905" angle 0 neverDormant 1',
-            "waitMsec 600", "testMission jumper", "waitMsec 1600", "testMission jumper", "remove jumper", "remove mark",
+            "waitMsec 200", f'testMission call challengeMark "configs/{label}.script"',
+            "waitMsec 1500", "testMission jumper", "testMission mark", "testMission barrier",
+            f'testMission call sampleJump "configs/{label}.script"',
+            "remove jumper", "remove mark", "wait 15"]
+        for mode, recharge in (("BALLISTIC", 999999), ("POWERED", 0)):
+            commands += [f"echo JUMP_{mode}",
+                         'spawn academy_r2d2 name mark team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+                         f'spawn academy_rockettrooper2 name jumper team 1 origin "180 -4643 905" angle 0 neverDormant 1 jetRecharge {recharge}',
+                         "waitMsec 200", "testMission call challengeMark", "waitMsec 600", "testMission jumper",
+                         # Vacate the arrival point after takeoff so the
+                         # ballistic trial lands on the floor, not the droid.
+                         "remove mark", "waitMsec 1600", "testMission jumper", "remove jumper", "wait 15"]
+        commands += [
             "waitMsec 2000", "setviewpos 294 -4843 510 90", "waitMsec 1000",
             'spawn func_static name distant combat_point 1 spawnflags 2 solid 0 origin "502 -4656 385"',
             'spawn func_static name refuge combat_point 1 spawnflags 2 solid 0 origin "338 -4656 370"',
-            'spawn rosh_penin_noforce name bait team 0 ignore_enemies 1 health 5000 origin "224 -4656 315" angle 0 passive 1 neverDormant 1',
+            'spawn rosh_penin_noforce name bait team 0 ignore_enemies 1 follow_distance 900 health 5000 origin "224 -4656 315" angle 0 passive 1 neverDormant 1',
             'spawn academy_boba_fett name fett team 1 no_acrobatics 1 origin "368 -4656 345" angle 180 neverDormant 1',
             "waitMsec 900", "testMission fett", "damage fett 900 damage_boba_flame", "waitMsec 2000",
             "testMission fett", "waitMsec 16000", "testMission fett"]
@@ -174,6 +239,12 @@ def run(q4, skill, group):
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
+    if group in ("pursuit", "restore"):
+        # RT_CheckJump requires an enemy. Sight alone can leave the actor
+        # evaluating a suspicious target for longer than the jump trial.
+        with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
+            script.write('void challengeMark() { entity bot = sys.getEntity("jumper"); bot.setEnemy(sys.getEntity("mark")); }\n')
+            script.write('void sampleJump() { entity bot = sys.getEntity("jumper"); sys.println("JUMP_CHECK next=" + bot.getKey("jumpNextCheckTime") + " until=" + bot.getKey("waypointJumpTime")); }\n')
     if group == "cloak":
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
             script.write('void releaseCloak() { entity bot = sys.getEntity("hunter"); sys.println("RELEASE_CLOAK"); bot.jkxSetActor("SET_SHIELDS",0); bot.jkxSetActor("SET_CLOAK",0); }\n')
@@ -186,7 +257,9 @@ def run(q4, skill, group):
             if group == "air":
                 script.write("void launchHunter() { entity bot = sys.getEntity(\"hunter\"); bot.setLinearVelocity('0 0 400'); }\n")
             if group == "interrupt":
-                script.write('void interruptEvade() { entity bot = sys.getEntity("receiver"); bot.setKey("forced_march","1"); }\n')
+                # NPC_RunBehavior dispatches Boba before forced march. Only
+                # cinematic ownership takes precedence over his counter.
+                script.write('void interruptEvade() { entity bot = sys.getEntity("receiver"); bot.jkxSetActor("SET_BEHAVIOR_STATE",7); sys.println("TAKEOVER " + bot.getKey("behavior")); }\n')
                 script.write('void inspectEvade() { entity bot = sys.getEntity("receiver"); sys.println("EVASION_STATE end=" + bot.getKey("bobaEvadeUntil") + " roll=" + bot.getKey("bobaRolling") + " hull=" + bot.getKey("crouch_hull_applied") + " clip=" + bot.getKey("specialistClip")); }\n')
             for rank in (1, 2, 3):
                 script.write(f'void setPush{rank}() {{ $player1.setKey("force_push_level","{rank}"); }}\n')
@@ -194,11 +267,11 @@ def run(q4, skill, group):
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         180, render_api="vulkan", visible=False)
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, actor_session(cfg),
+                         420 if group == "interrupt" else 180, render_api="vulkan", visible=False)
     finally:
         cfg.unlink(missing_ok=True)
-        if group in ("counter", "resist", "interrupt", "air", "perch", "cloak"):
+        if group in ("counter", "resist", "interrupt", "air", "perch", "cloak", "restore", "pursuit"):
             cfg.with_suffix(".script").unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "backoff":
@@ -223,24 +296,7 @@ def run(q4, skill, group):
         assert re.findall(r"JK3_HAZARD_PUSH .*?speed=(-?\d+)", log) == ["0", "-40", "80", "80", "-40"]
         assert re.findall(r"testMissionAnim: name=receiver .*?legsClip=BOTH_PAIN(\d)", log) == ["1", "4", "4", "1"]
     if group == "interrupt":
-        print(*re.findall(r"(?:JK3_BOBA_INTERRUPT|EVASION_STATE).*", log), sep="\n")
-        cases = re.split(r"EVASION_\d+ ", log)[1:]
-        assert len(cases) == 6 and "Saved 'academy_fett_roll'" in cases[1]
-        kinds = set()
-        for index, case in enumerate(cases):
-            assert case.count("JK3_BOBA_COUNTER actor=receiver ") == 1
-            states = re.findall(r"EVASION_STATE end=(\d*) roll=(\d*) hull=(\d*) clip=(\w*)", case)
-            assert len(states) >= 2
-            if index == 1:
-                poses = re.findall(r"testMissionAnim: name=receiver .*?start=(\d+) end=(\d+) legsClip=(\w+)", case)
-                assert len(poses) == 3 and poses[0] == poses[1] and states[0] == states[-2]
-                assert states[0][1:3] == ("1", "1")
-            if states[0][0]:
-                kinds.add(states[0][3].split("_")[1])
-                assert "JK3_BOBA_INTERRUPT actor=receiver " in case
-                assert "torsoClip=TORSO_SURRENDER_START" in case
-            assert all(value in ("", "0") for value in states[-1]), states
-        assert {"ROLL", "FLIP"} <= kinds
+        verify_interrupt(log)
     if group == "air":
         print(*re.findall(r"(?:JK3_BOBA_COUNTER|JK3_JET|JK3_HOVER_JUMP|PUSH_TEST).*", log), sep="\n")
         assert "JK3_BOBA_COUNTER actor=hunter flying=1" in log
@@ -309,18 +365,7 @@ def run(q4, skill, group):
     assert "unknown NPC voice profile 'tusken'" not in log
     assert "unknown NPC voice profile 'noghri1'" not in log
     if group in ("pursuit", "restore"):
-        print(*re.findall(r"(?:JK3_JUMP|JK3_BOBA_POINT|testMission: name=(?:jumper|fett)).*", log), sep="\n")
-        assert log.count("JK3_JUMP actor=jumper") == 1
-        flight, landing = [list(map(float, s.split())) for s in re.findall(r"testMission: name=jumper .*?origin=\((.*?)\)", log)]
-        assert flight[2] > 933 and landing[0] > 418 and abs(landing[2] - 900) < 2
-        assert "JK3_BOBA_POINT actor=fett goal=distant" not in log
-        assert "JK3_BOBA_POINT actor=fett goal=refuge respawn=0" in log
-        assert "testMission: name=fett health=1 hidden=1" in log
-        if group == "restore":
-            _, log = re.split(r"loading a v\d+ savegame", log)
-        assert log.count("JK3_BOBA_POINT actor=fett goal=refuge respawn=1") == 1
-        assert "JK3_BOBA actor=fett count=1" in log
-        assert "testMission: name=fett health=400 hidden=0" in log.split("goal=refuge respawn=1")[-1]
+        verify_pursuit(group, log)
     if group == "heavy":
         assert "JK3_TROOP actor=wing head=captain slot=1" in log
         assert "JK3_TROOP actor=wing head=wing slot=0" in log.split("head=captain slot=1")[-1]
