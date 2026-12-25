@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 import benchmark_jkx_bsp as bench
@@ -17,6 +18,28 @@ class BenchmarkTests(unittest.TestCase):
 
     def test_only_command_time(self):
         self.assertEqual(bench.measure(self.begin + self.export + self.end, "yavin1"), (141, 5776))
+
+    def test_packed_scene(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp)
+            pack = game / "products/maps_jk3_yavin1.pk4"
+            pack.parent.mkdir()
+            with ZipFile(pack, "w") as archive:
+                archive.writestr("maps/jk3/yavin1.map", b"fixture")
+            files, info = bench.packed_outputs(game, "yavin1", ["map"])
+            self.assertEqual(files["map"]["bytes"], 7)
+            self.assertEqual(info["members"], 1)
+            self.assertEqual(info["sha256"], bench.sha256_file(pack))
+            leak = game / "maps/escaped.map"
+            leak.parent.mkdir()
+            leak.touch()
+            with self.assertRaisesRegex(ValueError, "Unexpected loose"):
+                bench.packed_outputs(game, "yavin1", ["map"])
+            leak.unlink()
+            with ZipFile(pack, "a") as archive:
+                archive.writestr("maps/jk3/Yavin1.map", b"collision")
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                bench.packed_outputs(game, "yavin1", ["map"])
 
     def test_invalid_receipts(self):
         for log in (self.begin + self.end, self.export + self.begin + self.end,
