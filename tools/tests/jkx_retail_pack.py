@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
-    check_contact_audio, check_scene_audio, check_unions, staged_catalog,
+    check_contact_audio, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
 )
 from jkx_setup_scenes import scene_files
 
@@ -78,6 +78,48 @@ def check_stage_images(files, owners, title):
             expected = owners[name] if image.startswith(stem + "/") else f"assets_{title}0.pk4"
             if owners.get(path) != expected or material.count(f'"{path}"'.encode()) < images.count(image):
                 raise ValueError(f"{name} must bind {path} from {expected}")
+
+
+def check_effect_images(files, owners, title):
+    """Generated stages must consume the winning media pack directly."""
+    if title == "jk2":
+        stages = {"beam": 5, "crosshairs": 9, "disruptor_lines": 2, "force_drain": 2, "jk2_crawl": 5,
+                  "kejim_post_chunks": 34, "mark_parts": 17, "remote": 1}
+        stages.update({f"kejim_post_runner_{i}": n for i, n in [(1, 1), (17, 17), (25, 3), (26, 3), (35, 2)]})
+        ordered = {
+            "crosshairs": [f"gfx/2d/crosshair{i}.tga" for i in "abcdefghi"],
+            "disruptor_lines": ["gfx/effects/redline.jpg", "gfx/misc/whiteline2.jpg"],
+            "jk2_crawl": [f"menu/video/tc_{lang}.tga" for lang in
+                          ("engl", "francais", "deutsch", "espanol", "taiwanese")],
+        }
+    else:
+        stages = {"beam": 9, "boss": 14, "concussion_beam": 5, "melee": 1, "small_droids": 2,
+                  "duelist_droid_assassin_droid_default_skin_ion_shield": 2, "vehicle_hud": 10}
+        for scene in SCENES:
+            stages[scene + "_chunks"] = 34
+            stages[scene + "_weather"] = 2
+        ordered = {"concussion_beam": ["gfx/effects/gcircle.tga", "gfx/misc/steam3.jpg", "flares/flare_ring2.png",
+                                       "gfx/effects/blueline.jpg", "gfx/misc/whiteline2.jpg"]}
+        with ZipFile(files[owners[SPRITES]]) as archive:
+            sprites = check_sprite_images(archive.read(SPRITES).decode(), owners, installed=True)
+        for path in sprites.values():
+            if owners[path] not in {SHARED, "assets_jk30.pk4"}:
+                raise ValueError(f"Wrong vegetation owner for {path}")
+    materials = {f"materials/{title}/{stem}.mtr": count for stem, count in stages.items()}
+    if title == "jk2":
+        materials["materials/jk2_kejim_post_emplaced.mtr"] = 19
+    for name, count in materials.items():
+        with ZipFile(files[owners[name]]) as archive:
+            images = binding_record(name, archive.read(name))["images"]
+        if len(images) != count:
+            raise ValueError(f"Unexpected image count in {name}")
+        for path in images:
+            namespace = path.split("/")[1]
+            if namespace not in {title, "jkx"} or owners.get(path) != f"assets_{namespace}0.pk4":
+                raise ValueError(f"Unexpected image owner for {name} -> {path}")
+        stem = Path(name).stem
+        if stem in ordered and [path.split("/", 2)[2] for path in images] != ordered[stem]:
+            raise ValueError(f"Changed image order in {name}")
 
 
 def check_interface_images(files, owners, title):
@@ -402,6 +444,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             check_item_owners(files, owners, title)
             check_stage_images(files, owners, title)
             check_interface_images(files, owners, title)
+            check_effect_images(files, owners, title)
         if "jk3" in titles:
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"
@@ -587,10 +630,18 @@ def compare_exports(root, packs, outcast, academy):
                                 raise ValueError(f"Installed output differs from campaign export: {pack}/{key}")
                             changes[key] = binding_record(key, archive.read(entry))
     moved = check_binding_changes(changes, records, expected, owners, installed)
+    if academy:
+        # The two scene materials merge into one declaration set. Validate
+        # each extensionless image against its independent loose digest.
+        sprites = check_sprite_images(text[SPRITES], owners | installed, installed=True)
+        for old, new in sprites.items():
+            if old not in expected or installed.get(new) != expected[old]:
+                raise ValueError(f"Changed sprite image {old} -> {new}")
+        moved.update(sprites)
     if owners.keys() | moved.keys() != expected.keys():
         raise ValueError(f"Missing campaign members: {sorted(expected.keys() - owners.keys() - moved.keys())[:10]}")
     if academy:
-        check_unions(text, owners, installed=True)
+        check_unions(text, owners | installed, installed=True)
     return dict(identical=len(owners) - len(merged) - len(changes), merged=len(merged),
                 relocated_images=len(moved), reviewed_bindings=len(changes),
                 maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
