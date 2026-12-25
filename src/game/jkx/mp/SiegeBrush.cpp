@@ -18,9 +18,6 @@ void jkxSiegeBrush::Spawn( ) {
 	health			   = spawnArgs.GetInt( "health" );
 	fl.takedamage	   = jkx::BrushTakesDamage( academy, flags, health );
 	fl.usable		   = jkx::BrushPlayerUse( academy, flags );
-	if ( academy ) {
-		jkx::AttachBrushModel( *this );
-	}
 }
 
 jkx::netHealthJK3MP_t jkxSiegeBrush::DisplayHealth( ) const {

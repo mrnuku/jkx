@@ -10,6 +10,7 @@
 #include "jkx/sp/ActorScale.h"
 #include "jkx/jk3mp/ai/ActorState.h"
 #include "jkx/jk3mp/entity/PropScale.h"
+#include "jkx/entity/BrushModel.h"
 #include "jkx/sp/script/FramePolicy.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
@@ -875,6 +876,16 @@ void idEntity::Spawn( void ) {
 	fl.triggerAnim = spawnArgs.GetBool( "trigger_anim" );
 	CorrectAwakeningMissionWaypoint( this );
 
+	// InitMover gives inline models and generated rotating asteroid
+	// templates the same attachment. Ordinary model2 keys can instead be
+	// damage states (for example a turret), never a second submission.
+	if ( spawnArgs.FindKey( "model2" ) &&
+		 ( spawnArgs.GetBool( "bmodel" ) ||
+		   !idStr::Icmp( spawnArgs.GetString( "source_classname" ), "func_rotating" ) ) &&
+		 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::NONE ) {
+		jkx::AttachBrushModel( *this );
+	}
+
 	// precache decls
 	declManager->FindType( DECL_ENTITYDEF, "damage_crush", false, false );
 // RAVEN END
@@ -1680,10 +1691,11 @@ int idEntity::SubmitPropJK3MP( const idEntity *owner, int handle, const renderEn
 	if ( owner && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && owner->spawnArgs.FindKey( "iModelScale" ) &&
 		 source && source->IsReloadable( ) && !source->IsStaticWorldModel( ) && !source->IsDefaultModel( ) &&
 		 source->IsDynamicModel( ) == DM_STATIC && source->NumBaseSurfaces( ) > 0 ) {
-		const bool	mover = owner->IsType( idMover::Type ) || owner->IsType( idMover_Binary::Type ) ||
-							owner->IsType( idMover_Periodic::Type );
+		const bool	mover = owner->spawnArgs.GetBool( "bmodel" ) || owner->IsType( idMover::Type ) ||
+							owner->IsType( idMover_Binary::Type ) || owner->IsType( idMover_Periodic::Type );
 		const float baked =
-			secondary && !idStr::Icmp( owner->spawnArgs.GetString( "source_classname" ), "func_rotating" )
+			secondary && ( !idStr::Icmp( owner->spawnArgs.GetString( "source_classname" ), "func_rotating" ) ||
+						   !idStr::Icmp( owner->spawnArgs.GetString( "source_classname" ), "func_static" ) )
 				? owner->spawnArgs.GetFloat( "model2scale" )
 				: 0;
 		scale = jkx::PropScaleJK3MP( owner->spawnArgs.GetInt( "iModelScale" ), mover, secondary, baked );

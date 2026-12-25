@@ -105,6 +105,11 @@ rvClientModel::PresentPresentation
 ================
 */
 void rvClientModel::PresentPresentation( int presentationTime ) {
+	// A clip-only mover has no render handle to free when Hide runs.
+	if ( bindMaster && bindMaster->IsHidden( ) && !classname.Icmp( "brush_attachment" ) ) {
+		FreeEntityDef( );
+		return;
+	}
 	// Hide client entities bound to a hidden entity
 	if ( bindMaster && (bindMaster->IsHidden ( ) || (bindMaster->GetRenderEntity()->hModel && bindMaster->GetModelDefHandle() == -1) ) ) {
 		return;
@@ -112,6 +117,12 @@ void rvClientModel::PresentPresentation( int presentationTime ) {
 
 	renderEntity.origin = worldOrigin;
 	renderEntity.axis = worldAxis;
+	if ( !gameLocal.isMultiplayer && bindMaster && !classname.Icmp( "brush_attachment" ) &&
+		 bindMaster->GetGameTitle( ) == jkx::GAME_JK3 && bindMaster->spawnArgs.FindKey( "modelAngles" ) ) {
+		// Academy campaign CG_Mover adds the Euler offset after evaluating
+		// the mover. Rotating the brush itself would also rotate collision.
+		renderEntity.axis = ( worldAxis.ToAngles( ) + bindMaster->spawnArgs.GetAngles( "modelAngles" ) ).ToMat3( );
+	}
 	renderEntity_t presentationRenderEntity = renderEntity;
 	renderEntity_t *submittedRenderEntity = &renderEntity;
 	idAnimator *animator = GetAnimator();

@@ -377,6 +377,15 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 }
 
 void idEntity::Event_AdvanceModelFrame( ) {
+	if ( spawnArgs.GetBool( "autoanimate" ) ) {
+		const int frames = spawnArgs.GetInt( "model_frames" );
+		if ( frames > 1 && !spawnArgs.GetBool( "broken" ) ) {
+			const int sample = jkx::FastModelFrameSP( gameLocal.time, frames );
+			SetShaderParm( SHADERPARM_MD3_FRAME, sample );
+			PostEventMS( &EV_AdvanceModelFrame, jkx::FastModelDelaySP( gameLocal.time ) );
+		}
+		return;
+	}
 	const int end	= spawnArgs.GetInt( "anim_end" );
 	const int frame = int( renderEntity.shaderParms[ SHADERPARM_MD3_FRAME ] );
 	const int start = spawnArgs.GetInt( "anim_start" );
@@ -448,6 +457,9 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	// EF_ANIM_ALLFAST bypasses G_Animate. SET still edits s.frame, but
+	// CG_General displays the global clock rather than that field.
+	const bool automatic = model && spawnArgs.GetBool( "autoanimate" );
 	const int channel = model ? SHADERPARM_MD3_FRAME : 9;
 	if ( setMode == 1 ) {
 		SetShaderParm( 8, value );
@@ -455,16 +467,27 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 		spawnArgs.SetInt( "anim_end", int( value ) );
 	} else if ( setMode == 3 ) {
 		spawnArgs.SetInt( "anim_start", int( value ) );
-		SetShaderParm( channel, int( value ) );
+		if ( automatic ) {
+			spawnArgs.SetInt( "anim_script_frame", int( value ) );
+		} else {
+			SetShaderParm( channel, int( value ) );
+		}
 	} else {
-		SetShaderParm( channel, jkx::SetAnimFrame( int( renderEntity.shaderParms[ channel ] ),
-												   spawnArgs.GetInt( "anim_start" ), endFrame, int( value ) ) );
+		const int current =
+			automatic ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
+		const int next = jkx::SetAnimFrame( current, spawnArgs.GetInt( "anim_start" ), endFrame, int( value ) );
+		if ( automatic ) {
+			spawnArgs.SetInt( "anim_script_frame", next );
+		} else {
+			SetShaderParm( channel, next );
+		}
 	}
 	if ( model ) {
 		// Editing the range must not restart the frame clock or cancel a
 		// pending completion when SET_ANIMFRAME seeks directly to the end.
-		const bool advancing = EventIsPosted( &EV_AdvanceModelFrame );
-		const int  frame	 = int( renderEntity.shaderParms[ channel ] );
+		const bool advancing = !automatic && EventIsPosted( &EV_AdvanceModelFrame );
+		const int  frame =
+			automatic ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
 		const int  end		 = spawnArgs.GetInt( "anim_end" );
 		if ( setMode == 2 ) {
 			// A replacement owns the new task. Keep the token exactly
@@ -472,7 +495,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 			spawnArgs.SetInt( "anim_serial", ( spawnArgs.GetInt( "anim_serial" ) & 0x7fffff ) + 1 );
 			spawnArgs.SetBool( "anim_pending", jkx::ModelFramePendingSP( frame, end, advancing ) );
 		}
-		if ( !advancing && frame != end ) {
+		if ( !automatic && !advancing && frame != end ) {
 			PostEventMS( &EV_AdvanceModelFrame, 50 );
 		}
 	}

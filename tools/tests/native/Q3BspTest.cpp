@@ -5796,6 +5796,11 @@ static void TestStaticMd3( ) {
 	Check( BindMd3Frames( animated, bindings, 0.7f ) && animated[ 456 ] == 29 && animated[ 432 ] == 211 &&
 			   animated[ 433 ] == 255 && animated[ 438 ] == 64,
 		   "CTF flag must scale both frames without changing packed normals" );
+	Check( BindMd3Frames( animated, bindings, 2.0f ) && animated[ 456 ] == 58 && animated[ 432 ] == 166 &&
+			   animated[ 433 ] == 255 && animated[ 438 ] == 64,
+		   "AUTOANIMATE must scale signed coordinates in every frame without changing normals" );
+	animated[ 457 ] = 64;
+	Check( !BindMd3Frames( animated, bindings, 2.0f ), "MD3 accepted a scaled vertex past signed 16-bit range" );
 	PutInt( animated.Ptr( ) + 220 + 72, 1 );
 	Check( !ReadStaticMd3( animated.Ptr( ), animated.Num( ), limits, meshes, &frames ),
 		   "MD3 accepted a surface missing a vertex frame" );

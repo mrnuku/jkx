@@ -2190,6 +2190,7 @@ bool rvLightParticle::InitLight(rvBSE* effect, rvSegmentTemplate* st, float time
 	// The light colour is the raw tint: fade and the owner's colour and brightness are not
 	// applied, and the alpha parm stays zero. A missing material uses the default light.
 	memset(&mLight, 0, sizeof(mLight));
+	mLight.allowLightInViewID			   = effect->GetLightViewID( );
 	mLight.origin = effect->GetCurrentOrigin() + effect->GetCurrentAxis() * position;
 	mLight.lightRadius.x = Max(1.0f, size.x);
 	mLight.lightRadius.y = Max(1.0f, size.y);
@@ -2227,6 +2228,7 @@ bool rvLightParticle::PresentLight(rvBSE* effect, rvParticleTemplate* pt, float 
 	EvaluatePosition(effect, pt, position, time);
 
 	// Same raw-tint colour as InitLight.
+	mLight.allowLightInViewID			   = effect->GetLightViewID( );
 	mLight.origin = effect->GetCurrentOrigin() + effect->GetCurrentAxis() * position;
 	mLight.lightRadius.x = Max(1.0f, size.x);
 	mLight.lightRadius.y = Max(1.0f, size.y);

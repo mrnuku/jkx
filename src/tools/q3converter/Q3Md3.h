@@ -11,7 +11,7 @@ namespace q3converter {
 bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits, idList<surfaceMesh_t> &meshes,
 					int *frameCount = NULL );
 
-// Rebind validated MD3 shader records without changing vertex frames or tags.
+// Rebind shader records and optionally scale all frames, bounds and tag origins.
 bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &materials, float scale = 1.0f );
 
 // Bake positive scale and a proper Raven row-basis rotation. Cancelled or

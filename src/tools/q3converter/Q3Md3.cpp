@@ -167,8 +167,8 @@ static float Md3TagDot( const float left[ 3 ], const float right[ 3 ] ) {
 	return left[ 0 ] * right[ 0 ] + left[ 1 ] * right[ 1 ] + left[ 2 ] * right[ 2 ];
 }
 
-// CG_Item scales the whole animated model, including its tags. Keep the
-// runtime axis orthonormal by shrinking validated MD3 positions at import.
+// CG_Item and CG_General scale animated models, including their tags.
+// Bake the uniform scale here to keep runtime axes orthonormal.
 static bool ShrinkMd3Points( unsigned char *data, uint32_t length, uint32_t offset, uint64_t count, uint32_t stride,
 							 uint32_t first, uint32_t components, float scale ) {
 	if ( offset > length || count > ( length - offset ) / stride ) {
@@ -200,7 +200,7 @@ bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &ma
 	const uint32_t frames = Md3Unsigned( bytes.Ptr( ) + 76 );
 	if ( scale != 1.0f ) {
 		const uint32_t tags = Md3Unsigned( bytes.Ptr( ) + 80 );
-		if ( !( scale > 0 && scale < 1 ) || !frames || frames > length / 56 ||
+		if ( !( scale > 0 && scale <= 1024 ) || !frames || frames > length / 56 ||
 			 !ShrinkMd3Points( bytes.Ptr( ), length, Md3Unsigned( bytes.Ptr( ) + 92 ), frames, 56, 0, 10, scale ) ||
 			 !ShrinkMd3Points( bytes.Ptr( ), length, Md3Unsigned( bytes.Ptr( ) + 96 ), uint64_t( frames ) * tags, 112,
 							   64, 3, scale ) ) {
@@ -227,7 +227,11 @@ bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &ma
 				for ( int axis = 0; axis < 3; ++axis ) {
 					unsigned char *p	  = surface + xyz + v * 8 + axis * 2;
 					const int16_t  coord  = static_cast<int16_t>( ReadLittleUInt16( p ) );
-					const uint16_t scaled = static_cast<uint16_t>( static_cast<int>( roundf( coord * scale ) ) );
+					const float	   value  = roundf( coord * scale );
+					if ( value < -32768 || value > 32767 ) {
+						return false;
+					}
+					const uint16_t scaled = static_cast<uint16_t>( static_cast<int>( value ) );
 					p[ 0 ]				  = static_cast<unsigned char>( scaled );
 					p[ 1 ]				  = static_cast<unsigned char>( scaled >> 8 );
 				}

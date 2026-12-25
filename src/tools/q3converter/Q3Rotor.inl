@@ -69,6 +69,62 @@ static bool ExportChunkBank( const char *base, const idStr &root, const idStr &n
 
 #include "Q3SiegeEffects.inl"
 
+// InitMover records modelindex2 independently of the inline BSP model.
+// Export one native mesh for each scaled source and leave collision on the brush.
+static bool ExportMoverModels( const bspView_t &bsp, const entityView_t &entities, const char *base, bool multiplayer,
+							   assetSet_t &assets, campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues,
+							   uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	for ( int n = 0; n < campaign.entries.Num( ); ++n ) {
+		mapScriptRunner_t &runner = campaign.entries[ n ];
+		const int		   i	  = runner.sourceEntity;
+		if ( runner.usableModel <= 0 ||
+			 !( runner.worldBrush || runner.periodicMover || runner.brushTrain || runner.slidingDoor ||
+				runner.platform || runner.binaryButton || runner.siegeBrush || runner.scriptedMover ) ) {
+			continue;
+		}
+		const entityString_t *model = entities.Find( i, "model2" );
+		const entityString_t *type	= entities.Find( i, "classname" );
+		if ( !type || !model || !model->length ) {
+			continue;
+		}
+		char path[ 512 ];
+		char source[ 512 ];
+		if ( !entities.CopyAssetPath( i, "model2", path, sizeof( path ) ) ||
+			 !archiveView_t::Normalize( path, source ) ) {
+			return false;
+		}
+		if ( !MoverModelAttachment( multiplayer, runner.brushTrain && FighterTrain( entities, i ),
+									runner.placedSource[ 0 ] != 0, idStr::CheckExtension( source, ".glm" ) ) ) {
+			continue;
+		}
+		const bool scaled = entities.Equal( *type, "func_rotating" ) || entities.Equal( *type, "func_static" );
+		bool	   found;
+		float	   percent = 0;
+		if ( multiplayer && outputNamespace.academy && scaled &&
+			 !entities.Scalar( i, "model2scale", percent, found ) ) {
+			return false;
+		}
+		bspModel_t hull;
+		if ( !bsp.ReadModel( runner.usableModel, hull ) ) {
+			return false;
+		}
+		runner.collisionOnlyMover = !hull.surfaceCount && hull.brushCount > 0;
+		const float		  scale	  = MoverModelScale( outputNamespace.academy, multiplayer, scaled, percent );
+		const idStr		  mesh	  = StaticModelPath( source, idVec3( scale, scale, scale ) );
+		mapScriptRunner_t pose	  = { };
+		for ( float &factor : pose.placedScale ) {
+			factor = scale;
+		}
+		const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+		if ( ( owned.FindIndex( mesh ) < 0 && !ExportStaticMd3( base, source, NULL, &owned, NULL, &placed, true ) ) ||
+			 !RotorCue( cues, i, "model2", mesh ) ) {
+			common->Warning( "jkxQ3Convert: could not export model2 '%s' for entity %d", source, i );
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool ExportRotors( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
 						  const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues, uint64_t held,
 						  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
@@ -92,27 +148,6 @@ static bool ExportRotors( const entityView_t &entities, const char *base, const 
 			continue;
 		}
 		bool				  found;
-		const entityString_t *model = entities.Find( i, "model2" );
-		if ( model && model->length ) {
-			float percent = 0;
-			char  path[ 512 ];
-			char  source[ 512 ];
-			if ( !entities.CopyAssetPath( i, "model2", path, sizeof( path ) ) ||
-				 !archiveView_t::Normalize( path, source ) ||
-				 ( rotor && !entities.Scalar( i, "model2scale", percent, found ) ) ) {
-				return false;
-			}
-			const float		  scale = RotorModelScale( percent );
-			mapScriptRunner_t pose	= { };
-			for ( float &factor : pose.placedScale ) {
-				factor = scale;
-			}
-			const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
-			if ( !ExportStaticMd3( base, source, NULL, &owned, NULL, &placed, true ) ||
-				 !RotorCue( cues, i, "model2", StaticModelPath( source, idVec3( scale, scale, scale ) ) ) ) {
-				return false;
-			}
-		}
 		float health = 0;
 		if ( rotor && !entities.Scalar( i, "health", health, found ) ) {
 			return false;

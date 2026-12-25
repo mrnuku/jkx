@@ -199,6 +199,8 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 		}
 		work -= entities.Diagnostic( ).references;
 		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web, shot ) ||
+			 !ExportMoverModels( bsp, entities, base, multiplayer, assets, campaign, volumeCues, held, work, output,
+								 owned ) ||
 			 ( multiplayer && outputNamespace.academy &&
 			   !ExportArenaNPCs( entities, base, stem, assets, work, output, owned ) ) ||
 			 ( multiplayer && outputNamespace.academy &&

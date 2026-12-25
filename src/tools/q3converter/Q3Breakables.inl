@@ -231,8 +231,11 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 			}
 			// Keep the original MD3 samples for animated switches. The static
 			// LWO path discards the frames selected by SET_STARTFRAME/ENDFRAME.
-			if ( !brush && outputNamespace.academy && entities.Find( i, "usescript" ) &&
-				 runner.placedScale[ 0 ] == 1 && runner.placedScale[ 1 ] == 1 && runner.placedScale[ 2 ] == 1 ) {
+			// AUTOANIMATE is independent of use scripts. CG_General uses the
+			// global 10 Hz frame even for models that start hidden.
+			if ( !brush && ( ( flags & 2 ) || ( outputNamespace.academy && entities.Find( i, "usescript" ) ) ) &&
+				 runner.placedScale[ 0 ] == runner.placedScale[ 1 ] &&
+				 runner.placedScale[ 0 ] == runner.placedScale[ 2 ] ) {
 				runner.modelFrames = -1;
 			}
 		} else if ( entities.Find( i, "painscript" ) || entities.Find( i, "deathscript" ) ||
