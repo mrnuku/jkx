@@ -734,6 +734,24 @@ void jkxNPC::SendDisintegration( const idVec3 &point ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_STARTSOUNDSHADER && gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 msg.GetRemainingReadBits( ) == 40 && msg.GetData( )[ msg.GetSize( ) - 1 ] == SND_CHANNEL_BODY2 ) {
+		const char *motor = spawnArgs.GetString( "snd_motor", spawnArgs.GetString( "snd_probe_hover" ) );
+		if ( *motor ) {
+			idBitMsg	  copy	= msg;
+			const idDecl *sound = idGameLocal::ReadDecl( copy, DECL_SOUND );
+			if ( sound && sound == declManager->FindSound( motor, false ) ) {
+				// Ordered stops supersede a delayed loop. An acknowledged PVS
+				// entry can also race the initial broadcast, so don't rewind it.
+				const idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, GetSoundEmitter( ) );
+				if ( !fl.networkStale && !aifl.dead &&
+					 ( !emitter || !emitter->CurrentlyPlaying( SND_CHANNEL_BODY2 ) ) ) {
+					StartSoundShader( static_cast<const idSoundShader *>( sound ), SND_CHANNEL_BODY2, 0, false, NULL );
+				}
+				return true;
+			}
+		}
+	}
 	if ( event == EVENT_BODY_POWER && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 40 ) {
 			const int effect = msg.ReadByte( );

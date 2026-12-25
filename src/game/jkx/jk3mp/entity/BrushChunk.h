@@ -3,6 +3,7 @@
 namespace jkx {
 void BrushChunks( idEntity &brush, bool pain, bool noExplosion = false );
 void BreakableModelChunks( idEntity &model );
+bool CampaignBreakExplosion( idEntity &owner, bool model );
 void BrushDebrisJK2MP( idEntity &brush );
 void ReceiveBrushChunks( const idBitMsg &msg );
 }

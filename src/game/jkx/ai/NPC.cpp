@@ -676,6 +676,8 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 				return;
 			}
 		}
+		jkx::UpdateMotorLoop( *this, false );
+		jkx::UpdateMotorLoop( *this, false, "probe_motor", "snd_probe_hover" );
 		// player_die runs the death targets before releasing the timer list.
 		jkx::TimerClear( spawnArgs, jkx::arenaTimersJK3MP );
 		// player_die sends DeathFX once, after target activation and timer
@@ -691,7 +693,6 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 			idVec3	   point = jkx::OutcastActorOrigin( *this );
 			const char *kind  = spawnArgs.GetString( "npc_class" );
 			if ( !idStr::Icmp( kind, "probe" ) ) {
-				jkx::UpdateMotorLoop( *this, false, "probe_motor", "snd_probe_hover" );
 				point.z += jkx::ProbeDeathOffset( );
 			} else if ( idStr::Icmp( kind, "remote" ) ) {
 				point.z += !idStr::Icmp( kind, "mouse" ) ? -20 : jkx::DroidDeathOffset( gonk );

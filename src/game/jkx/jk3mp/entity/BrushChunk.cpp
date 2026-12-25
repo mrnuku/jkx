@@ -51,10 +51,7 @@ static idVec3 ChunkOrigin( const idBounds &bounds, idRandom &random ) {
 
 static void MiscModelExplosion( const idDict &media, const debris_t &debris, idRandom &random ) {
 	const jkx::chunkMedia_t profile = jkx::ChunkMedia( debris.material, debris.explosion, false );
-	if ( !profile.effect ) {
-		return;
-	}
-	const int bursts = profile.bursts + 7 * debris.explosion;
+	const int				bursts	= jkx::ChunkBursts( profile, debris.explosion );
 	for ( int i = 0; i < bursts; ++i ) {
 		const idVec3 position  = ChunkOrigin( debris.bounds, random );
 		idVec3		 direction = position - debris.bounds.GetCenter( );
@@ -205,6 +202,34 @@ static void SendChunks( idEntity &brush, const idDeclEntityDef *media, const deb
 }
 
 namespace jkx {
+static float BreakSize( const idBounds &bounds ) {
+	return idMath::Sqrt( idMath::Sqrt( bounds.GetVolume( ) ) ) * 1.75f;
+}
+
+bool CampaignBreakExplosion( idEntity &owner, bool model ) {
+	if ( gameLocal.isMultiplayer || !gameLocal.world || !gameLocal.GetLocalPlayer( ) ) {
+		return false;
+	}
+	const char			  *name	 = owner.spawnArgs.GetString( "def_chunks" );
+	const idDeclEntityDef *media = *name ? gameLocal.FindEntityDef( name, false ) : NULL;
+	if ( !media || media->IsImplicit( ) ) {
+		return false;
+	}
+	debris_t debris = { };
+	debris.material =
+		chunkMaterial_t( owner.spawnArgs.GetInt( model ? "material" : "q3_material", model ? "8" : "0" ) );
+	debris.bounds	   = owner.GetPhysics( )->GetAbsBounds( );
+	debris.explosion   = ChunkSize( BreakSize( debris.bounds ) );
+	const char *effect = ChunkMedia( debris.material, debris.explosion, false ).effect;
+	// Older campaign imports carry the chunk models and sounds only.
+	if ( debris.material == chunkMaterial_t::SnowyRock || !effect || !*media->dict.GetString( effect ) ) {
+		return false;
+	}
+	idRandom cosmetic( gameLocal.time ^ owner.entityNumber );
+	MiscModelExplosion( media->dict, debris, cosmetic );
+	return true;
+}
+
 static void EmitChunks( idEntity &brush, bool pain, bool suppressExplosion, bool model ) {
 	if ( !gameLocal.world ) {
 		return;
@@ -235,8 +260,7 @@ static void EmitChunks( idEntity &brush, bool pain, bool suppressExplosion, bool
 	const int count = pain ? random.RandomInt( 3 ) + 1 : CampaignChunkBase( model, int( random.RandomFloat( ) * 6 ) );
 	// Raven's empirical fourth root sizes the chunks before the designer's
 	// quantity multiplier. Chips from a hit use the diagonal instead.
-	const float size =
-		pain ? extent.Length( ) / 100.0f : idMath::Sqrt( idMath::Sqrt( debris.bounds.GetVolume( ) ) ) * 1.75f;
+	const float size = pain ? extent.Length( ) / 100.0f : BreakSize( debris.bounds );
 	if ( campaign ) {
 		// Brushes call CG_Chunks after splash damage and alerts, models
 		// call it before firing targets. Both own the separate explosion.

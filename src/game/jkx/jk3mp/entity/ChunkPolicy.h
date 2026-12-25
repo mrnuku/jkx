@@ -82,6 +82,10 @@ constexpr int ChunkSize( float size ) {
 	return size > 48.0f ? 2 : size > 24.0f ? 1 : 0;
 }
 
+constexpr int ChunkBursts( const chunkMedia_t &profile, int size ) {
+	return profile.effect ? profile.bursts + 7 * size : 0;
+}
+
 constexpr int ChunkCount( int count, float radius, bool pain ) {
 	// Scale the number after sizing the chunks. Only pain rounds up.
 	const float scaled = radius > 0.0f ? count * radius : float( count );

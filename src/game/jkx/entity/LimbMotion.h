@@ -1,8 +1,24 @@
 #pragma once
 
 #include "../jk3mp/ExPhysics.h"
+#include "../GameVariant.h"
 
 namespace jkx {
+
+enum class limbThink_t {
+	Flight,
+	Expire,
+	Captured
+};
+
+// Academy replaces the think callback before the sight alert or the
+// normal settled-piece lifetime draw. The pending think is still one frame away.
+constexpr limbThink_t LimbThinkSP( gameVariant_t variant, bool heldByRancor, bool settled, int elapsed ) {
+	if ( variant == gameVariant_t::JK3SP && heldByRancor ) {
+		return limbThink_t::Captured;
+	}
+	return settled && elapsed > 1000 ? limbThink_t::Expire : limbThink_t::Flight;
+}
 
 constexpr int LimbLifetimeSP( bool vehicle, int roll ) {
 	return ( vehicle ? 10000 : 5000 ) + roll;

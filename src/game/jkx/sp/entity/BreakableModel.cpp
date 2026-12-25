@@ -180,7 +180,7 @@ static void ModelExplosion( idEntity &model, idEntity *attacker, idVec3 origin )
 			return;
 		}
 	}
-	if ( *model.spawnArgs.GetString( "fx_break" ) ) {
+	if ( !CampaignBreakExplosion( model, true ) && *model.spawnArgs.GetString( "fx_break" ) ) {
 		gameLocal.PlayEffect( model.spawnArgs, "fx_break", model.GetPhysics( )->GetAbsBounds( ).GetCenter( ),
 							  idVec3( 0, 0, 1 ).ToMat3( ) );
 	}

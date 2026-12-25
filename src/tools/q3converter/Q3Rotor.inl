@@ -59,7 +59,7 @@ static bool ExportChunkBank( const char *base, const idStr &root, const idStr &n
 		}
 		def += va( "\"snd_%s\" \"sound/%s\"\n", sample[ 0 ], shader.c_str( ) );
 	}
-	if ( arena && !ExportRotorEffects( assets, root, def, work, output, owned ) ) {
+	if ( !ExportRotorEffects( assets, root, def, work, output, owned, arena ) ) {
 		return false;
 	}
 	def += "}\n";

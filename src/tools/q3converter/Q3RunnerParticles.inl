@@ -12,8 +12,8 @@ static void RunnerImpact( idStr &fx, const runnerStage_t &stage ) {
 	if ( stage.physics && stage.impactKills ) {
 		fx += "impact { remove 1 } ";
 	} else if ( stage.physics ) {
-		// Native BSE takes a single restitution coefficient per primitive.
-		fx += va( "impact { bounce %g } ", ( stage.bounce[ 0 ] + stage.bounce[ 1 ] ) * 0.5f );
+		// Retain the range so each birth owns its restitution across bounces.
+		fx += va( "impact { bounce %g,%g } ", stage.bounce[ 0 ], stage.bounce[ 1 ] );
 	}
 }
 
@@ -116,7 +116,8 @@ static void RunnerSpriteMotion( idStr &fx, const runnerStage_t &stage, bool mult
 	fx += text;
 }
 
-static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer ) {
+static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,
+							const char *const *alternatives = NULL ) {
 	if ( stage.sound ) {
 		fx += "sound \"rocks\" { soundShader \"sound/" + material + "\" }\n";
 		return;
@@ -157,11 +158,13 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	if ( stage.cull > 1 ) {
 		fx += va( "attenuateEmitter attenuation %g,%g ", stage.cull - 1, stage.cull );
 	}
-	// Raven adds world Z acceleration, BSE scales the MP gravity vector.
-	const float a = stage.gravity[ 0 ] / -800.0f;
-	const float b = stage.gravity[ 1 ] / -800.0f;
-	fx += va( "\nsprite { duration %g,%g %s material \"%s\" gravity %g,%g\n", stage.life[ 0 ] * 0.001f,
-			  stage.life[ 1 ] * 0.001f, stage.alpha ? "" : "blend add", material.c_str( ), Min( a, b ), Max( a, b ) );
+	// FxScheduler applies gravity in world Z after rotating the authored acceleration.
+	fx += va( "\nsprite { duration %g,%g %s material \"%s\" ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f,
+			  stage.life[ 1 ] * 0.001f, stage.alpha ? "" : "blend add", material.c_str( ), stage.gravity[ 0 ],
+			  stage.gravity[ 1 ] );
+	for ( int j = 1; alternatives && j < stage.refCount; ++j ) {
+		fx += va( "ravenMaterial \"%s\"\n", alternatives[ j - 1 ] );
+	}
 	RunnerSpriteMotion( fx, stage, multiplayer );
 	RunnerImpact( fx, stage );
 	fx += "start { ";
@@ -268,7 +271,9 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 		if ( stage.light ) {
 			continue;
 		}
-		choices *= stage.refCount;
+		if ( stage.sound ) {
+			choices *= stage.refCount;
+		}
 		if ( choices < 1 || choices > 18 ) {
 			return false;
 		}
@@ -289,8 +294,7 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 			}
 		}
 	}
-	// A BSE sprite has one fixed material. Enumerate the Cartesian product
-	// of independent choices so the pulse can sample each layer uniformly.
+	// Sound belongs to a pulse. Sprite shaders belong to individual births.
 	idStr &fx = media.effects;
 	for ( int k = 0; k < choices; ++k ) {
 		fx += "effect effects/" + root;
@@ -300,9 +304,18 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 		fx += "\n{\nsize 256\n";
 		int choice = k;
 		for ( int i = 0; i < count; ++i ) {
-			const int alternatives = Max( 1, stages[ i ].refCount );
-			RunnerParticle( fx, stages[ i ], i, root + va( "_s%d_%d", i, choice % alternatives ), multiplayer );
-			choice /= alternatives;
+			const runnerStage_t &stage = stages[ i ];
+			idStr				 paths[ 4 ];
+			const char			*alternatives[ 3 ] = { };
+			for ( int j = 0; j < Max( 1, stage.refCount ); ++j ) {
+				paths[ j ] = root + va( "_s%d_%d", i, j );
+				if ( j ) {
+					alternatives[ j - 1 ] = paths[ j ].c_str( );
+				}
+			}
+			const int sounds = stage.sound ? stage.refCount : 1;
+			RunnerParticle( fx, stage, i, paths[ choice % sounds ], multiplayer, alternatives );
+			choice /= sounds;
 		}
 		fx += "}\n";
 	}

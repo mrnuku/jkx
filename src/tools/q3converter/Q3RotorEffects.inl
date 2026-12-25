@@ -59,7 +59,7 @@ static bool RotorMaterial( flybyMedia_t &media, idDict &materials, const idStr &
 	return true;
 }
 
-static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const idStr &path ) {
+static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const idStr &path, bool arena ) {
 	const float *size = stage.size;
 	if ( stage.shake ) {
 		fx +=
@@ -67,9 +67,9 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 				stage.life[ 1 ] * 0.001f, stage.bounce[ 0 ], stage.bounce[ 1 ], stage.radius[ 0 ], stage.radius[ 1 ] );
 		return;
 	}
-	const float a = stage.gravity[ 0 ] / -800.0f;
-	const float b = stage.gravity[ 1 ] / -800.0f;
-	fx += va( "spawner \"stage%d\" { count %g,%g\n%s { duration %g,%g gravity %g,%g\n", i, stage.count[ 0 ],
+	const float a = stage.gravity[ 0 ];
+	const float b = stage.gravity[ 1 ];
+	fx += va( "spawner \"stage%d\" { count %g,%g\n%s { duration %g,%g ravenGravity %g,%g\n", i, stage.count[ 0 ],
 			  stage.count[ 1 ], stage.model ? "model" : "line", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
 			  Min( a, b ), Max( a, b ) );
 	RunnerImpact( fx, stage );
@@ -89,7 +89,7 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 		fx += text;
 		stage.alphaCurve.Write( text, true, stage.fade, stage.fadeEnd );
 		fx += text;
-		stage.rgbCurve.WriteRGB( text, stage.tint, stage.tintEnd, outputNamespace.academy );
+		stage.rgbCurve.WriteRGB( text, stage.tint, stage.tintEnd, outputNamespace.academy && arena );
 		fx += text;
 		if ( stage.pairedTint ) {
 			fx += "ravenPairedTint\n";
@@ -128,7 +128,7 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 	fx += "} } }\n";
 }
 
-static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials, idStr &def ) {
+static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials, idStr &def, bool arena ) {
 	runnerStage_t stages[ 6 ];
 	int			  count	 = 0;
 	const idStr	  source = idStr( "effects/chunks/" ) + leaf + ".efx";
@@ -141,7 +141,11 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 		if ( stage.light || stage.sound || ( stage.shake && stage.refCount ) ) {
 			return false;
 		}
-		choices *= Max( 1, stage.refCount );
+		// Sprite materials are sampled per birth. Only model and line
+		// primitives still need distinct native effect declarations.
+		if ( stage.model || stage.tail ) {
+			choices *= Max( 1, stage.refCount );
+		}
 		if ( choices > 8 ) {
 			return false;
 		}
@@ -169,16 +173,20 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 			def += va( "\"fx_%s_%d\" \"%s\"\n", leaf, k, effect.c_str( ) );
 		}
 		idStr fx	 = "effect " + effect + "\n{\nsize 512\n";
-		int choice = k;
+		int	  choice = k;
 		for ( int i = 0; i < count; ++i ) {
-			const runnerStage_t &stage		  = stages[ i ];
-			const int			 alternatives = Max( 1, stage.refCount );
-			const idStr			&ref		  = stage.refs[ choice % alternatives ];
-			choice /= alternatives;
+			const runnerStage_t &stage = stages[ i ];
 			if ( stage.model || stage.tail || stage.shake ) {
-				RotorPrimitive( fx, stage, i, stage.tail ? materials.GetString( ref ) : ref.c_str( ) );
+				const int	 alternatives = Max( 1, stage.refCount );
+				const idStr &ref		  = stage.refs[ choice % alternatives ];
+				choice /= alternatives;
+				RotorPrimitive( fx, stage, i, stage.tail ? materials.GetString( ref ) : ref.c_str( ), arena );
 			} else {
-				RunnerParticle( fx, stage, i, materials.GetString( ref ), true );
+				const char *shaders[ 3 ] = { };
+				for ( int j = 1; j < stage.refCount; ++j ) {
+					shaders[ j - 1 ] = materials.GetString( stage.refs[ j ] );
+				}
+				RunnerParticle( fx, stage, i, materials.GetString( stage.refs[ 0 ] ), arena, shaders );
 			}
 		}
 		fx += "}\n";
@@ -190,7 +198,7 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 }
 
 static bool ExportRotorEffects( assetSet_t &assets, const idStr &root, idStr &def, uint64_t &work, uint64_t &output,
-								idList<idStr> &owned ) {
+								idList<idStr> &owned, bool arena ) {
 	// The old bundle registers its first graph under the same name as
 	// the standalone file. Never publish both into a mounted game.
 	const idStr bundle = "effects/" + root + ".fx";
@@ -201,7 +209,7 @@ static bool ExportRotorEffects( assetSet_t &assets, const idStr &root, idStr &de
 	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
 	idDict		 materials;
 	for ( const char *leaf : rotorEffects ) {
-		if ( !RotorGraph( media, leaf, materials, def ) ) {
+		if ( !RotorGraph( media, leaf, materials, def, arena ) ) {
 			common->Warning( "jkxQ3Convert: missing or unsupported destruction effect 'chunks/%s'", leaf );
 			return false;
 		}
