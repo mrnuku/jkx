@@ -670,6 +670,24 @@ across builds. See `.tmp/jkx/setup-scenes/20261225T162658.210662Z/`.
 The native scene store and media transaction fixtures passed in
 `.tmp/jkx/converter-pack/20261225T162801.006101Z/`.
 
+`tools/build/benchmark_jkx_bsp.py --packed` checks the source receipt,
+archive CRCs, duplicate paths, unexpected loose outputs and repeated pack
+hashes. The following two-run medians include native package verification.
+The comparison uses the Q0 loose benchmark and excludes engine startup,
+installer orchestration, dmap and baking. Kejim still uses the staged
+`KEJIM_INPUTS` fixture. Each scene used a separate empty product directory.
+
+| Scene | Q0 loose | Packed | Members | Converter warnings |
+|---|---:|---:|---:|---:|
+| Kejim Post | 73.582 s | 6.519 s | 1,443 | 34 |
+| Yavin1 | 44.307 s | 6.166 s | 841 | 0 |
+| Yavin1b | 43.093 s | 6.438 s | 812 | 1 |
+
+Map, script and entity hashes and brush counts matched Q0. Complete
+archive hashes also matched the independent first run. See
+`.tmp/jkx/bsp-benchmark/20261225T162854.616696Z/results.json` and
+`.tmp/jkx/bsp-benchmark/20261225T162723.093254Z/results.json`.
+
 Q6 remains open for publishing the remaining base declarations and gameplay
 dependencies, linking campaign products and measuring the integrated
 installer. The command comparisons above do not establish a playable

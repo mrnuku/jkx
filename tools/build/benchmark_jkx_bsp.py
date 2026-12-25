@@ -1,5 +1,6 @@
 """Time native JKX scene export from extracted BSPs without publishing or baking maps."""
 import argparse
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
@@ -9,6 +10,7 @@ import shutil
 from statistics import median
 import tempfile
 from time import perf_counter
+from zipfile import ZipFile
 
 from jkx_sources import retail_archives
 from convert_kejim_campaign import (GROUPED_GRID_LIGHTING, ROOT, native_run, require_file,
@@ -78,8 +80,38 @@ def measure(log, stem):
     return elapsed, int(receipts[0])
 
 
-def sample(stem, bsp, base, q4, output, label, from_pk3=False):
-    args = scene(stem, f"@{TITLES[stem]}/{stem}" if from_pk3 else bsp, base)
+def archive_command(stem, base, packed):
+    title = TITLES[stem]
+    if packed:
+        return ["+jkxQ3Convert", "--title", title, "pack-scene", f"{title}/{stem}", str(base)]
+    return scene(stem, f"@{title}/{stem}", base)
+
+
+def packed_outputs(game, stem, extensions):
+    title = TITLES[stem]
+    pack = game / "products" / f"maps_{title}_{stem}.pk4"
+    for path in game.rglob("*"):
+        key = path.relative_to(game)
+        if key.parts[0] in {"_oq4", "cache", "configs", "generated", "logs", "products"}:
+            continue
+        if path.parent == game and (path.name == "config.spec" or path.suffix == ".cfg"):
+            continue
+        if path.is_file() and not (title == "jk2" and key.as_posix() in KEJIM_INPUTS):
+            raise ValueError(f"Unexpected loose output {key}")
+    files = {}
+    with ZipFile(pack) as archive:
+        names = archive.namelist()
+        if len(set(name.casefold() for name in names)) != len(names) or archive.testzip() is not None:
+            raise ValueError(f"Duplicate or corrupt member in {pack}")
+        for ext in extensions:
+            member = archive.getinfo(f"maps/{title}/{stem}.{ext}")
+            with archive.open(member) as stream:
+                files[ext] = dict(bytes=member.file_size, sha256=hashlib.file_digest(stream, "sha256").hexdigest())
+    return files, dict(bytes=pack.stat().st_size, sha256=sha256_file(pack), members=len(names))
+
+
+def sample(stem, bsp, base, q4, output, label, from_pk3=False, packed=False):
+    args = archive_command(stem, base, packed) if from_pk3 else scene(stem, bsp, base)
     with tempfile.TemporaryDirectory(prefix="bsp-", dir=SCRATCH) as tmp:
         profile = Path(tmp)
         cache = profile / "cache"
@@ -109,7 +141,7 @@ def sample(stem, bsp, base, q4, output, label, from_pk3=False):
             raise RuntimeError(f"Check conversion diagnostics in {output}")
         if from_pk3:
             receipt = f"jkxQ3Convert: scene input maps/{stem}.bsp {bsp.stat().st_size} {sha256_file(bsp)}"
-            if log.count(receipt) != 1:
+            if log.count(receipt) != (2 if packed and stem == "yavin1b" else 1):
                 raise ValueError(f"{stem} PK3 source differs from the reference BSP, see {output}")
         warnings = re.findall(r"WARNING: .*?jkxQ3Convert: (.*)", log, re.I)
         if warnings:
@@ -117,12 +149,16 @@ def sample(stem, bsp, base, q4, output, label, from_pk3=False):
         elapsed, brushes = measure(log, stem)
         files = {}
         extensions = ("map", "entities.json", "script") if base else ("map", "entities.json")
-        for ext in extensions:
-            path = profile / "jkx/maps" / TITLES[stem] / f"{stem}.{ext}"
-            require_file(path)
-            files[ext] = dict(bytes=path.stat().st_size, sha256=sha256_file(path))
+        extra = {}
+        if packed:
+            files, extra["pack"] = packed_outputs(profile / "jkx", stem, extensions)
+        else:
+            for ext in extensions:
+                path = profile / "jkx/maps" / TITLES[stem] / f"{stem}.{ext}"
+                require_file(path)
+                files[ext] = dict(bytes=path.stat().st_size, sha256=sha256_file(path))
         return dict(label=label, scene_ms=elapsed, wall_ms=round(wall * 1000), brushes=brushes,
-                    module=sha256_file(selected_game_module(text, RUNTIME)), outputs=files, warnings=warnings)
+                    module=sha256_file(selected_game_module(text, RUNTIME)), outputs=files, warnings=warnings, **extra)
 
 
 def comparison_bases(report, paths):
@@ -178,6 +214,7 @@ def main():
     parser.add_argument("--academy", type=Path, help="Academy GameData/base")
     parser.add_argument("--bsp-dir", type=Path, default=ROOT / ".tmp/jkx")
     parser.add_argument("--bsp-only", action="store_true", help="Export the BSP without retail scene dependencies")
+    parser.add_argument("--packed", action="store_true", help="Export from PK3 and verify native scene PK4s")
     parser.add_argument("--from-pk3", action="store_true",
                         help="Read scenes directly from indexed retail archives and check against reference BSPs")
     parser.add_argument("--map", choices=TITLES, action="append", dest="maps")
@@ -185,6 +222,7 @@ def main():
     parser.add_argument("--compare", type=Path, nargs="+", action="extend", metavar="RESULTS",
                         help="Check outputs and compare timings against one or more previous results.json files")
     args = parser.parse_args()
+    args.from_pk3 |= args.packed
     if args.from_pk3 and args.bsp_only:
         parser.error("--from-pk3 requires the retail scene dependencies")
     bases = {"jk2": args.outcast, "jk3": args.academy}
@@ -209,7 +247,7 @@ def main():
         report["maps"][stem] = dict(source=sha256_file(bsp), bytes=bsp.stat().st_size,
                                      command=scene(stem, bsp, base), samples=[])
         if args.from_pk3:
-            report["maps"][stem]["archive_command"] = scene(stem, f"@{title}/{stem}", base)
+            report["maps"][stem]["archive_command"] = archive_command(stem, base, args.packed)
     try:
         baselines = comparison_bases(report, args.compare) if args.compare else {}
     except (OSError, KeyError, TypeError, ValueError) as error:
@@ -222,12 +260,13 @@ def main():
             row = report["maps"][stem]
             base = None if args.bsp_only else bases[TITLES[stem]].resolve()
             result = sample(stem, (args.bsp_dir / f"{stem}.bsp").resolve(), base,
-                            q4, output, f"{stem}-{n+1}", args.from_pk3)
+                            q4, output, f"{stem}-{n+1}", args.from_pk3, args.packed)
             samples = row["samples"]
             samples.append(result)
             row["median_ms"] = median(s["scene_ms"] for s in samples)
             row["median_wall_ms"] = median(s["wall_ms"] for s in samples)
-            row["stable"] = (all(result[k] == samples[0][k] for k in ("module", "outputs", "brushes"))
+            keys = ("module", "outputs", "brushes", "pack") if args.packed else ("module", "outputs", "brushes")
+            row["stable"] = (all(result[k] == samples[0][k] for k in keys)
                              if len(samples) > 1 else None)
             if baselines:
                 row["comparison"] = compare(row, baselines[stem])
