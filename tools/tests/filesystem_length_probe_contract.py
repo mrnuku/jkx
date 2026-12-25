@@ -31,6 +31,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from filesystem_case_segments import function_body
@@ -49,6 +50,7 @@ SUPPORT_HEAD = r'''
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -141,14 +143,16 @@ static CommonStub commonStub;
 static CommonStub *common = &commonStub;
 
 struct JournalFileStub {
+	int writes = 0;
 	int Read( void *, int ) { return 0; }
-	int Write( const void *, int ) { return 0; }
+	int Write( const void *, int ) { ++writes; return 0; }
 	void Flush() {}
 };
 struct EventLoopStub {
 	JournalFileStub journal;
 	JournalFileStub *com_journalDataFile = &journal;
-	int JournalLevel() const { return 0; }
+	int level = 0;
+	int JournalLevel() const { return level; }
 };
 static EventLoopStub *eventLoop = nullptr;
 
@@ -265,7 +269,7 @@ public:
 	int ReadFile( const char *relativePath, void **buffer, ID_TIME_T *timestamp );
 	int ReadFileContentStamp( const char *relativePath, void **buffer, ID_TIME_T *contentStamp );
 	int ReadFileStamped( const char *relativePath, void **buffer, ID_TIME_T *timestamp, bool contentStamp );
-	idFile *OpenFileReadSearch( const char *relativePath, int searchFlags, pack_t **foundInPak, bool allowCopyFiles, const char *gamedir, packMemberProbe_t *probe );
+	idFile *OpenFileReadSearch( const char *relativePath, int searchFlags, pack_t **foundInPak, bool allowCopyFiles, const char *gamedir, packMemberProbe_t *probe, bool *overlayHit = nullptr );
 	void SetLooseDirectoryCacheActive( bool active );
 	bool LooseDirectoryMissing( const directory_t *dir, const char *relativePath );
 	bool LooseDirectoryMissingLocked( const std::string &key, const std::string &osPath );
@@ -339,6 +343,75 @@ struct Fixture {
 		createdOSPaths.clear();
 	}
 };
+
+struct ProbeOverlay : idFileOverlay {
+	int count = 0;
+	int length = 11;
+	bool Read( const char *path, idFile *&file ) override {
+		++count;
+		if ( strcmp( path, "textures/base/wall.tga" ) && strcmp( path, "virtual.cfg" ) ) {
+			return false;
+		}
+		if ( length >= 0 ) {
+			file = new idFile_Permanent;
+			file->fileSize = length;
+		}
+		return true;
+	}
+	bool Write( const char *, idFile *& ) override { return false; }
+	bool Promote( const char *, const char *, bool & ) override { return false; }
+	bool Remove( const char *, bool & ) override { return false; }
+};
+
+static void OverlayProbes() {
+	Fixture f;
+	const char *path = "textures/base/wall.tga";
+	ProbeOverlay overlay;
+	assert( !FS_OverlayRoot( "fs_savepath" ) );
+	{
+		idFileOverlayScope scope( overlay );
+		assert( FS_OverlayRoot( "fs_savepath" ) && FS_OverlayRoot( "fs_devpath" ) );
+		assert( !FS_OverlayRoot( "fs_cachepath" ) && !FS_OverlayRoot( "fs_basepath" ) );
+		std::thread outside( [] { assert( !FS_OverlayRoot( "fs_savepath" ) ); } );
+		outside.join();
+		ID_TIME_T stamp = 0;
+		assert( f.fs.ReadFile( path, nullptr, &stamp ) == 11 && stamp == 1234 );
+		assert( f.fs.ReadFileContentStamp( "/textures/base/wall.tga", nullptr, &stamp ) == 11 && stamp == 1234 );
+		assert( idFile::live == 0 && !f.pak.referenced && !f.fs.osOpenAttempts );
+		void *data = nullptr;
+		assert( f.fs.ReadFile( path, &data, nullptr ) == 11 && idFile::live == 0 );
+		assert( !memcmp( data, "xxxxxxxxxxx", 12 ) );
+		free( data );
+		assert( f.fs.ReadFile( "../escape.tga", nullptr, nullptr ) == -1 && overlay.count == 3 );
+		{
+			ProbeOverlay hide;
+			hide.length = -1;
+			idFileOverlayScope inner( hide );
+			assert( f.fs.ReadFile( path, nullptr, nullptr ) == -1 );
+			assert( f.fs.ReadFile( path, &data, nullptr ) == -1 && !data && !f.pak.referenced );
+		}
+		assert( f.fs.ReadFile( path, nullptr, nullptr ) == 11 );
+		EventLoopStub playback;
+		playback.level = 2;
+		eventLoop = &playback;
+		assert( f.fs.ReadFile( "virtual.cfg", nullptr, nullptr ) == 11 );
+		playback.level = 1;
+		assert( f.fs.ReadFile( "virtual.cfg", &data, nullptr ) == 11 );
+		assert( playback.journal.writes == 0 );
+		free( data );
+		f.fs.looseFiles.push_back( "local.cfg" );
+		assert( f.fs.ReadFile( "local.cfg", &data, nullptr ) == 99 );
+		assert( playback.journal.writes == 2 );
+		free( data );
+		eventLoop = nullptr;
+		packMemberProbe_t probe;
+		assert( !f.fs.OpenFileReadSearch( path, FSFLAG_SEARCH_PAKS, nullptr, false, nullptr, &probe ) );
+		assert( probe.found && probe.length == 70000 && overlay.count == 7 );
+		f.fs.looseFiles.push_back( "local.txt" );
+		assert( f.fs.ReadFile( "local.txt", nullptr, nullptr ) == 99 );
+	}
+	assert( f.fs.ReadFile( path, nullptr, nullptr ) == 70000 && idFile::live == 0 );
+}
 
 static void LengthProbes() {
 	{
@@ -552,9 +625,10 @@ static void LooseDirectoryMemo() {
 }
 
 int main() {
+	OverlayProbes();
 	LengthProbes();
 	LooseDirectoryMemo();
-	puts( "filesystem_length_probe_contract: PASS (pk4 lengths from the index, loose-directory memo)" );
+	puts( "filesystem_length_probe_contract: PASS (scoped overrides, pk4 lengths from the index, loose-directory memo)" );
 	return 0;
 }
 '''
@@ -581,6 +655,9 @@ def main() -> None:
     zip_stamp = function_body(file_source, "ID_TIME_T idFile_InZip::ContentStamp(")
     types = "\n".join(type_definition(source, name) for name in ("fileInPack", "packMemberProbe"))
     helpers = "\n".join(function_body(source, signature) for signature in (
+        "idFileOverlayScope::idFileOverlayScope(",
+        "idFileOverlayScope::~idFileOverlayScope(",
+        "static bool FS_OverlayRoot(",
         "static void FS_AppendLooseDirectoryKey(",
         "static bool FS_IsGeneratedImageCachePath(",
         "static bool FS_IsGeneratedLoadscreenPath(",
@@ -601,8 +678,10 @@ def main() -> None:
     compiler = next((path for name in ("clang++", "g++", "c++") if (path := shutil.which(name))), None)
     if compiler is None:
         raise RuntimeError("a C++ compiler is required")
-    flags = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
+    flags = ["-std=c++17", "-I", str(ROOT), "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
              "-Wno-unused-variable", "-Wno-unused-but-set-variable"]
+    if sys.platform != "win32":
+        flags.append("-pthread")
     if args.sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
     (ROOT / ".tmp").mkdir(exist_ok=True)
@@ -610,6 +689,8 @@ def main() -> None:
         program, binary = Path(directory) / "probe.cpp", Path(directory) / "probe.exe"
         head = SUPPORT_HEAD.replace("/*CONTENT_STAMP_HELPERS*/", stamp_helpers)
         head = head.replace("/*OS_LISTING_CACHE*/", listing_cache)
+        overlay = source[source.index("static thread_local idFileOverlay *fileOverlay"):source.index("idFileOverlayScope::idFileOverlayScope(")]
+        head += '#include "src/framework/FileOverlay.h"\n' + overlay
         program.write_text(head + types + SUPPORT_TAIL + zip_stamp + "\n" + helpers + "\n" + bodies + MAIN,
                            encoding="utf-8")
         subprocess.run([compiler, *flags, str(program), "-o", str(binary)], check=True)

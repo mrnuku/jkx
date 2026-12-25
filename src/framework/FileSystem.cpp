@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "Unzip.h"
+#include "FileOverlay.h"
 #include "GameDirPolicy.h"
 #include "LevelLoadCacheManager.h"
 #include "OSListingCache.h"
@@ -149,6 +150,21 @@ static bool FS_HasParentOSPathSegment( const char *OSPath ) {
 		}
 		segmentStart = scan + 1;
 	}
+}
+
+static thread_local idFileOverlay *fileOverlay = nullptr;
+
+idFileOverlayScope::idFileOverlayScope( idFileOverlay &overlay ) : previous( fileOverlay ) {
+	fileOverlay = &overlay;
+}
+
+idFileOverlayScope::~idFileOverlayScope( ) {
+	fileOverlay = previous;
+}
+
+static bool FS_OverlayRoot( const char *basePath ) {
+	return fileOverlay && basePath &&
+		   ( !idStr::Icmp( basePath, "fs_devpath" ) || !idStr::Icmp( basePath, "fs_savepath" ) );
 }
 
 /*
@@ -1722,7 +1738,8 @@ private:
 	bool					GeneratedCacheReadsRefused( void ) const;
 	void					RecordOpenedLevelLoadSource( const char *relativePath, idFile *file );
 	idFile *				UsePreloadedLevelLoadSource( const char *relativePath, idFile *file );
-	idFile *				OpenFileReadSearch( const char *relativePath, int searchFlags, pack_t **foundInPak, bool allowCopyFiles, const char* gamedir, packMemberProbe_t *probe );
+	idFile *OpenFileReadSearch( const char *relativePath, int searchFlags, pack_t **foundInPak, bool allowCopyFiles,
+								const char *gamedir, packMemberProbe_t *probe, bool *overlayHit = NULL );
 	void					SetLooseDirectoryCacheActive( bool active );
 	bool					LooseDirectoryMissing( const directory_t *dir, const char *relativePath );
 	bool					LooseDirectoryMissingLocked( const std::string &key, const std::string &osPath );
@@ -3050,6 +3067,10 @@ bool idFileSystemLocal::RemoveFileChecked( const char *relativePath,
 		common->Warning( "idFileSystemLocal::RemoveFileChecked: writable root is empty" );
 		return false;
 	}
+	bool removed = false;
+	if ( FS_OverlayRoot( basePath ) && fileOverlay->Remove( relativePath, removed ) ) {
+		return removed;
+	}
 
 	const char *root = cvarSystem->GetCVarString( basePath );
 	if ( root == NULL || root[ 0 ] == '\0' ) {
@@ -3088,6 +3109,10 @@ void idFileSystemLocal::RemoveFile( const char *relativePath, const char *basePa
 	const char *invalidReason;
 	if ( !FS_ValidateRelativeWritePath( relativePath, &invalidReason ) ) {
 		common->Warning( "idFileSystemLocal::RemoveFile: refusing unsafe relative path (%s)", invalidReason );
+		return;
+	}
+	bool removed = false;
+	if ( FS_OverlayRoot( basePath ) && fileOverlay->Remove( relativePath, removed ) ) {
 		return;
 	}
 
@@ -3250,11 +3275,24 @@ int idFileSystemLocal::ReadFileStamped( const char *relativePath, void **buffer,
 
 	buf = NULL;	// quiet compiler warning
 
-	// if this is a .cfg file and we are playing back a journal, read
-	// it from the journal file
-	if ( strstr( relativePath, ".cfg" ) == relativePath + strlen( relativePath ) - 4 ) {
+	// Journal playback normally precedes the filesystem search. Files
+	// supplied by a scoped override must not consume or emit journal data.
+	bool		 overlayConfig = false;
+	const size_t pathLength	   = strlen( relativePath );
+	if ( pathLength >= 4 && strstr( relativePath, ".cfg" ) == relativePath + pathLength - 4 ) {
 		isConfig = true;
-		if ( eventLoop && eventLoop->JournalLevel() == 2 ) {
+		if ( fileOverlay && eventLoop && eventLoop->JournalLevel( ) == 2 ) {
+			const char *path = relativePath;
+			if ( *path == '/' || *path == '\\' ) {
+				++path;
+			}
+			f			  = NULL;
+			overlayConfig = !strstr( path, ".." ) && !strstr( path, "::" ) &&
+							( ( !fs_restrict.GetBool( ) && !serverPaks.Num( ) ) || FileAllowedFromDir( path ) ) &&
+							fileOverlay->Read( path, f );
+			isConfig	  = !overlayConfig;
+		}
+		if ( isConfig && eventLoop && eventLoop->JournalLevel( ) == 2 ) {
 			int		r;
 
 			loadCount++;
@@ -3284,7 +3322,7 @@ int idFileSystemLocal::ReadFileStamped( const char *relativePath, void **buffer,
 	}
 
 	// look for it in the filesystem or pack files
-	if ( !buffer ) {
+	if ( !overlayConfig && !buffer ) {
 		// A null buffer asks only for the length and timestamp. Opening a pk4
 		// member for that reopens the pak, seeks its local header and sets up
 		// an inflate stream, all to learn a length and CRC the central
@@ -3299,7 +3337,11 @@ int idFileSystemLocal::ReadFileStamped( const char *relativePath, void **buffer,
 			}
 			return probe.length;
 		}
-	} else {
+	} else if ( isConfig && fileOverlay && eventLoop && eventLoop->JournalLevel( ) == 1 ) {
+		f		 = OpenFileReadSearch( relativePath, FSFLAG_SEARCH_DIRS | FSFLAG_SEARCH_PAKS, NULL, true, NULL, NULL,
+									   &overlayConfig );
+		isConfig = !overlayConfig;
+	} else if ( !overlayConfig ) {
 		f = OpenFileRead( relativePath, true );
 	}
 	if ( f == NULL ) {
@@ -3423,6 +3465,10 @@ bool idFileSystemLocal::PromoteFile( const char *stagedRelativePath,
 		common->Warning( "idFileSystemLocal::PromoteFile: staged and final qpaths are identical" );
 		return false;
 	}
+	bool promoted = false;
+	if ( FS_OverlayRoot( basePath ) && fileOverlay->Promote( stagedRelativePath, finalRelativePath, promoted ) ) {
+		return promoted;
+	}
 
 	const char *root = cvarSystem->GetCVarString( basePath );
 	if ( root == NULL || root[ 0 ] == '\0' ) {
@@ -3432,7 +3478,6 @@ bool idFileSystemLocal::PromoteFile( const char *stagedRelativePath,
 	idStr finalOS = BuildOSPath( root, gameFolder, finalRelativePath );
 	CreateOSPath( finalOS );
 
-	bool promoted = false;
 	// Windows OS paths are ANSI code page text, which MoveFileExA reads as
 	// such; SDL_RenamePath would decode them as UTF-8.
 #if defined( WIN32 )
@@ -8511,7 +8556,9 @@ Directory files are opened as usual, so callers handle a returned file the
 same way with or without a probe.
 ===========
 */
-idFile *idFileSystemLocal::OpenFileReadSearch( const char *relativePath, int searchFlags, pack_t **foundInPak, bool allowCopyFiles, const char* gamedir, packMemberProbe_t *probe ) {
+idFile *idFileSystemLocal::OpenFileReadSearch( const char *relativePath, int searchFlags, pack_t **foundInPak,
+											   bool allowCopyFiles, const char *gamedir, packMemberProbe_t *probe,
+											   bool *overlayHit ) {
 	searchpath_t *	search;
 	idStr			netpath;
 	pack_t *		pak;
@@ -8536,6 +8583,9 @@ idFile *idFileSystemLocal::OpenFileReadSearch( const char *relativePath, int sea
 		probe->length = -1;
 		probe->crc = 0;
 	}
+	if ( overlayHit ) {
+		*overlayHit = false;
+	}
 
 	// qpaths are not supposed to have a leading slash
 	if ( relativePath[0] == '/' || relativePath[0] == '\\' ) {
@@ -8553,7 +8603,20 @@ idFile *idFileSystemLocal::OpenFileReadSearch( const char *relativePath, int sea
 	if ( relativePath[0] == '\0' ) {
 		return NULL;
 	}
-	
+	// A handled miss hides lower-priority copies too. A probe receives
+	// the same owned handle as any directory hit, never a pak reference.
+	if ( fileOverlay && ( searchFlags & FSFLAG_SEARCH_DIRS ) &&
+		 ( !gamedir || !*gamedir || !idStr::Icmp( gamedir, gameFolder ) ) &&
+		 ( ( !fs_restrict.GetBool( ) && !serverPaks.Num( ) ) || FileAllowedFromDir( relativePath ) ) ) {
+		idFile *file = NULL;
+		if ( fileOverlay->Read( relativePath, file ) ) {
+			if ( overlayHit ) {
+				*overlayHit = true;
+			}
+			return file;
+		}
+	}
+
 	//
 	// search through the path, one element at a time
 	//
@@ -8846,6 +8909,10 @@ idFile *idFileSystemLocal::OpenFileWrite( const char *relativePath, const char *
 	if ( !FS_ValidateRelativeWritePath( relativePath, &invalidReason ) ) {
 		common->Warning( "idFileSystemLocal::OpenFileWrite: refusing unsafe relative path (%s)", invalidReason );
 		return NULL;
+	}
+	idFile *file = NULL;
+	if ( FS_OverlayRoot( basePath ) && fileOverlay->Write( relativePath, file ) ) {
+		return file;
 	}
 
 	path = cvarSystem->GetCVarString( basePath );

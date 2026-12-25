@@ -644,6 +644,14 @@ waypoint graph and Yavin1b Sight grid matched staged bytes. Direct BSP
 requests for a derived map, an experimental map and a mismatched title
 were rejected. See `.tmp/jkx/setup-scenes/20261225T161856.968447Z/`.
 
+The framework now supports a synchronous, thread-local file override for
+scene generation. Relative reads, length probes, writes, promotions and
+removals can share one view inside a scope. Explicit OS paths and ordinary
+unhandled requests keep the native filesystem path. No filesystem SDK
+interface changed. Release client and dedicated builds passed, along with
+`tools/tests/filesystem_length_probe_contract.py` for scoped overrides,
+PK4 length probes and directory caching.
+
 Q6 remains open for routing the scene writers and their intermediate
 reads through the package sink, linking the derived map into setup,
 publishing the remaining base declarations and gameplay dependencies,
