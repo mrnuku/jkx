@@ -20010,6 +20010,7 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3JobFingerprint.inl"
 #include "Q3OwnerCache.inl"
 #include "Q3Plan.inl"
+#include "Q3Cache.inl"
 
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
@@ -20078,6 +20079,14 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			}
 			context.mods.Append( args.Argv( first + 1 ) );
 			first += 2;
+		}
+		const bool reuse = !idStr::Cmp( args.Argv( first ), "reuse" );
+		if ( reuse || !idStr::Cmp( args.Argv( first ), "cache" ) ) {
+			if ( args.Argc( ) != first + ( reuse ? 1 : 2 ) || ( reuse && context.mods.Num( ) ) ||
+				 !ExportCache( title, reuse ? NULL : args.Argv( first + 1 ) ) ) {
+				common->Warning( "jkxQ3Convert: invalid cache for %s", title );
+			}
+			return;
 		}
 		if ( !idStr::Cmp( args.Argv( first ), "plan" ) ) {
 			if ( !ExportPlan( args, title, first ) ) {
