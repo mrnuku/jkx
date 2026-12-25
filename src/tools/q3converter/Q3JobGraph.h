@@ -6,6 +6,10 @@ struct conversionJob_t {
 	idStr	  output;
 	idStr	  source;
 	idStr	  handler;
+	idStr	  sourceDigest;
+	idStr	  settings;
+	idStr	  manifest;
+	idStr	  owner;
 	int		  tier = 0;
 	idStrList dependencies;
 };
@@ -53,6 +57,42 @@ public:
 		job.tier		= tier;
 		const int added = jobs.Append( job );
 		outputs.Add( Key( jobs[ added ].output ), added );
+		return true;
+	}
+
+	int Find( const char *path ) const {
+		if ( !path || !*path ) {
+			return -1;
+		}
+		for ( int i = outputs.First( Key( path ) ); i >= 0; i = outputs.Next( i ) ) {
+			if ( !idStr::IcmpPath( jobs[ i ].output, path ) ) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	bool SetInputs( const char *output, const char *digest, const char *settings, const char *manifest,
+					const char *owner ) {
+		error.Clear( );
+		const int index = Find( output );
+		if ( index < 0 ) {
+			return Fail( "unknown conversion job", output );
+		}
+		if ( !digest || !settings || !manifest || !owner || !*owner || idStr::Length( digest ) != 64 ) {
+			return Fail( "invalid conversion inputs", output );
+		}
+		for ( int i = 0; i < 64; ++i ) {
+			const char c = digest[ i ];
+			if ( !( c >= '0' && c <= '9' ) && !( c >= 'a' && c <= 'f' ) ) {
+				return Fail( "invalid source digest", output );
+			}
+		}
+		conversionJob_t &job = jobs[ index ];
+		job.sourceDigest	 = digest;
+		job.settings		 = settings;
+		job.manifest		 = manifest;
+		job.owner			 = owner;
 		return true;
 	}
 
@@ -177,15 +217,6 @@ private:
 			hash		 = ( hash ^ byte( c == '\\' ? '/' : idStr::ToLower( c ) ) ) * 16777619u;
 		}
 		return int( hash & 0x7fffffffu );
-	}
-
-	int Find( const char *path ) const {
-		for ( int i = outputs.First( Key( path ) ); i >= 0; i = outputs.Next( i ) ) {
-			if ( !idStr::IcmpPath( jobs[ i ].output, path ) ) {
-				return i;
-			}
-		}
-		return -1;
 	}
 
 	bool Fail( const char *reason, const char *output, const char *dependency = NULL ) {

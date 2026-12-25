@@ -12,6 +12,35 @@ static int ProductTier( const inventoryPlan_t &plan ) {
 			   : SETUP_TIER;
 }
 
+// Scope the shared manifest to the rule for this source. Adding an unrelated
+// image must not invalidate every texture or every map that uses a texture.
+static idStr SharingRule( const char *path ) {
+	const sharedAsset_t *entry = SharedEntry( path );
+	if ( !entry ) {
+		return "";
+	}
+	return idStr( entry->kind ) + va( "/%d/", entry->length ) + entry->hash;
+}
+
+static bool BindProduct( jobGraph_t &graph, const char *title, const char *output, const char *digest,
+						 const char *settings ) {
+	const int index = graph.Find( output );
+	if ( index < 0 ) {
+		return false;
+	}
+	const conversionJob_t &job	 = graph.Job( index );
+	const idStr			   owner = ProductOwner( title, job );
+	if ( !HandlerVersion( job.handler ) || owner.IsEmpty( ) ) {
+		common->Warning( "jkxQ3Convert: unknown handler or owner for %s (%s)", output, job.handler.c_str( ) );
+		return false;
+	}
+	return graph.SetInputs( output, digest, settings, SharingRule( job.source ), owner );
+}
+
+static idStr SceneSettings( const mapEntry_t &map ) {
+	return idStr( map.options ) + "/" + map.lighting;
+}
+
 class sourcePlan_t {
 	assetSet_t	   &assets;
 	const char	   *title;
@@ -98,12 +127,16 @@ class sourcePlan_t {
 					}
 				}
 				const idStr key = Key( entry->name );
-				if ( !graph.Add( key, entry->name, plan.reason, ProductTier( plan ) ) ) {
+				char		digest[ 65 ];
+				HashSourceBytes( bytes, digest );
+				if ( !graph.Add( key, entry->name, plan.reason, ProductTier( plan ) ) ||
+					 !BindProduct( graph, title, key, digest, plan.disposition ) ) {
 					return false;
 				}
 				if ( image && !idStr::Cmpn( entry->name, "textures/", 9 ) ) {
 					const idStr enhanced = "pbr/" + key;
-					if ( !graph.Add( enhanced, entry->name, "pbr", ENHANCE_TIER ) || !graph.Require( enhanced, key ) ) {
+					if ( !graph.Add( enhanced, entry->name, "pbr", ENHANCE_TIER ) || !graph.Require( enhanced, key ) ||
+						 !BindProduct( graph, title, enhanced, digest, "optional" ) ) {
 						return false;
 					}
 				}
@@ -125,8 +158,18 @@ class sourcePlan_t {
 		}
 		const libraryFile_t *file	 = library.File( definition->file );
 		const idStr			 binding = idStr( "material/" ) + scene + va( "/%d", index );
+		const idStr			 shaderKey = Key( file->source.name );
+		const int			 shaderJob = graph.Find( shaderKey );
+		// Vertex alpha and brush tint come from the BSP. Include that input
+		// without creating a circular dependency back to the scene export.
+		const int sceneJob = graph.Find( scene );
+		if ( shaderJob < 0 || sceneJob < 0 ) {
+			return false;
+		}
+		const idStr bindingSettings = graph.Job( sceneJob ).sourceDigest + "/" + name;
 		if ( !graph.Add( binding, file->source.name, "bind_shader", SETUP_TIER ) || !graph.Require( scene, binding ) ||
-			 !graph.Require( binding, Key( file->source.name ) ) ) {
+			 !graph.Require( binding, shaderKey ) ||
+			 !BindProduct( graph, title, binding, graph.Job( shaderJob ).sourceDigest, bindingSettings ) ) {
 			return false;
 		}
 		materialSettings_t settings;
@@ -171,7 +214,11 @@ class sourcePlan_t {
 		}
 		if ( map.derived ) {
 			const mapEntry_t *parent = FindMap( map.source, mode, developer );
+			char			  digest[ 65 ];
+			HashSourceBytes( reinterpret_cast<const byte *>( map.source ), idStr::Length( map.source ), digest );
 			return parent && Scene( *parent, mode, developer ) &&
+				   BindProduct( graph, title, scene, digest, SceneSettings( map ) ) &&
+				   BindProduct( graph, title, compiled, digest, SceneSettings( map ) ) &&
 				   graph.Require( scene, idStr( "maps/" ) + parent->id + ".map" );
 		}
 		assetReference_t ref;
@@ -180,6 +227,12 @@ class sourcePlan_t {
 		if ( !assets.Find( map.source, ref ) || !assets.Read( ref, bytes, 256u * 1024u * 1024u ) ||
 			 !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) ) {
 			common->Warning( "jkxQ3Convert: missing or invalid BSP %s", map.source );
+			return false;
+		}
+		char digest[ 65 ];
+		HashSourceBytes( bytes, digest );
+		if ( !BindProduct( graph, title, scene, digest, SceneSettings( map ) ) ||
+			 !BindProduct( graph, title, compiled, digest, SceneSettings( map ) ) ) {
 			return false;
 		}
 		if ( !library.IsValid( ) && !library.Open( assets ) ) {
@@ -241,6 +294,14 @@ public:
 
 	const char *Error( ) const {
 		return graph.Error( );
+	}
+
+	const jobGraph_t &Graph( ) const {
+		return graph;
+	}
+
+	const idList<int> &Order( ) const {
+		return ordered;
 	}
 
 	bool Write( idFile &file ) const {
