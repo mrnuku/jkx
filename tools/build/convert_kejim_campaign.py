@@ -15,6 +15,11 @@ import tempfile
 from zipfile import ZipFile
 
 
+# Some offline fixtures load this file through runpy without its script directory.
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jkx_sources import retail_archives
+
 ROOT = Path(__file__).resolve().parents[2]
 STEMS = {"base": "kejim_base", "post": "kejim_post"}
 MAP_HASHES = {
@@ -193,8 +198,11 @@ def json_bytes(value: object) -> bytes:
 
 
 def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False) -> list[dict]:
-    paths = sorted((path for path in directory.iterdir() if path.suffix.casefold() == suffix),
-                   key=lambda path: path.name.casefold())
+    if suffix == ".pk3":
+        paths = retail_archives(directory, "jk2")
+    else:
+        paths = sorted((path for path in directory.iterdir() if path.suffix.casefold() == suffix),
+                       key=lambda path: path.name.casefold())
     if len({path.name.casefold() for path in paths}) != len(paths):
         raise ValueError(f"Ambiguous archive names in {directory}")
     result = []
@@ -409,14 +417,11 @@ def verify_empty_slots(root: Path, stem: str) -> None:
 
 
 def extract_bsps(retail: Path, destination: Path) -> tuple[dict[str, Path], dict[str, dict]]:
-    archives = sorted((path for path in retail.iterdir() if path.suffix.casefold() == ".pk3"),
-                      key=lambda path: path.name.casefold(), reverse=True)
-    if not 1 <= len(archives) <= 32 or len({path.name.casefold() for path in archives}) != len(archives):
-        raise ValueError("Expected 1Ã¢â‚¬â€œ32 case-distinct retail PK3 archive names")
+    archives = retail_archives(retail, "jk2")
     for path in archives:
         require_file(path)
     found, identities = {}, {}
-    for path in archives:
+    for path in reversed(archives):
         with ZipFile(path) as archive:
             for kind, expected in MAP_HASHES.items():
                 if kind in found:
@@ -568,8 +573,8 @@ def export_portable_sentry(run, game: Path, retail: Path) -> None:
     require_file(game / "sound/jk2/use_sentry.wav")
 
 
-def retail_member(retail: Path, member: str, limit: int) -> bytes:
-    for path in sorted(retail.glob("*.pk3"), key=lambda p: p.name.casefold(), reverse=True):
+def retail_member(retail: Path, member: str, limit: int, *, title: str = "jk2") -> bytes:
+    for path in reversed(retail_archives(retail, title)):
         with ZipFile(path) as archive:
             matches = [entry for entry in archive.infolist() if entry.filename.casefold() == member]
             if matches:

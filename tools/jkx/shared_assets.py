@@ -1,5 +1,6 @@
 """Build the portable JKX source identity table from ordered retail archives."""
 import argparse
+import sys
 from collections import Counter
 from contextlib import ExitStack
 from hashlib import sha256
@@ -9,15 +10,14 @@ import re
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from jkx_sources import retail_archives
 TABLE = ROOT / "src/tools/q3converter/SharedAssets.inc"
 
 
-def archive_index(stack, base):
+def archive_index(stack, base, title="jk2"):
     result = {}
-    archives = sorted(base.glob("assets*.pk3"), key=lambda p: p.name.casefold())
-    if not archives:
-        raise FileNotFoundError(base)
-    for path in archives:
+    for path in retail_archives(base, title):
         archive = stack.enter_context(ZipFile(path))
         names = set()
         for info in archive.infolist():
@@ -33,7 +33,8 @@ def archive_index(stack, base):
 
 def compare(first, second):
     with ExitStack() as stack:
-        left, right = (archive_index(stack, base) for base in (first, second))
+        left = archive_index(stack, first, "jk2")
+        right = archive_index(stack, second, "jk3")
         matched = []
         for name in sorted(left.keys() & right.keys()):
             a, x = left[name]

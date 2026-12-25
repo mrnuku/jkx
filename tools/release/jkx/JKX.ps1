@@ -45,11 +45,26 @@ function Find-Game($given, $kind, $libraries) {
         throw 'Setup cancelled.'
     } finally { $dialog.Dispose() }
 }
+function Get-OutcastArchives($base) {
+    # This package only installs JK2 maps. Search patches first, in reverse
+    # native precedence, and never let a loose mod supply a shipped BSP.
+    $files = Get-ChildItem -LiteralPath $base -File
+    foreach ($name in 'assets5.pk3','assets2.pk3','assets1.pk3','assets0.pk3') {
+        $selected = @($files | Where-Object { $_.Name.Equals($name, [StringComparison]::OrdinalIgnoreCase) })
+        if ($selected.Count -gt 1) { throw "Case-colliding retail archives: $name" }
+        if ($selected.Count) { $selected[0] }
+    }
+}
 function Read-Member($member, $destination) {
     foreach ($archive in $archives) {
         $zip = [IO.Compression.ZipFile]::OpenRead($archive.FullName)
         try {
-            $entry = $zip.GetEntry($member)
+            $entry = $null
+            foreach ($candidate in $zip.Entries) {
+                if (!$candidate.FullName.Replace('\','/').Equals($member, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                if ($null -ne $entry) { throw "Duplicate retail asset in $($archive.Name): $member" }
+                $entry = $candidate
+            }
             if ($null -eq $entry) { continue }
             [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$destination,$true)
@@ -178,7 +193,7 @@ if ($Setup) {
     }
     $q4 = Find-Game $Quake4 'Quake 4' $libraries
     $retail = Find-Game $Outcast 'Jedi Outcast' $libraries
-    $archives = Get-ChildItem -LiteralPath $retail -Filter '*.pk3' -File | Sort-Object Name -Descending
+    $archives = @(Get-OutcastArchives $retail)
     $plan = Get-Content -LiteralPath "$PSScriptRoot/conversion.json" -Raw | ConvertFrom-Json
     $grids = "$PSScriptRoot/jkx/jkx_grids.pk4"
     $prebaked = Test-Path -LiteralPath $grids -PathType Leaf

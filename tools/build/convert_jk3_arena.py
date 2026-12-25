@@ -9,13 +9,14 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from convert_kejim_campaign import bake_scene_grid, native_run, require_file
+from jkx_sources import retail_archives
 from convert_yavin import CONVERT, PROFILE, ROOT, RUNTIME, model_dependencies, promote_scene, publish_movement, read_member, runner_media, scene_audio
 
 
 def source(base, stem):
     key = f"maps/mp/{stem}.bsp"
     member = None
-    for archive in sorted(base.glob("assets*.pk3")):
+    for archive in retail_archives(base, "jk3"):
         with ZipFile(archive) as assets:
             names = [name for name in assets.namelist() if name.casefold() == key]
             if len(names) > 1:

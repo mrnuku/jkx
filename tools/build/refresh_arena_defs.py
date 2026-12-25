@@ -104,7 +104,7 @@ def main():
             if not re.fullmatch(r"[a-z0-9_]+", stem):
                 raise ValueError(stem)
             bsp = Path(tmp) / (stem + ".bsp")
-            bsp.write_bytes(retail_member(retail, prefix + bsp.name, MAX_BSP))
+            bsp.write_bytes(retail_member(retail, prefix + bsp.name, MAX_BSP, title=title))
             commands.extend(("+jkxQ3Convert", "--title", title, "arena-def",
                              str(bsp), stem, str(retail)))
         log = native_run(client, runtime, args.q4.resolve(strict=True), profile,
