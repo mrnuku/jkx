@@ -1094,6 +1094,20 @@ Native campaign commands publish the dependencies of their own
 declarations. No secondary sound jobs are needed for these banks.
 The original cue ordering, shader names and loop decisions remain.
 
+The combined run `20261225T211254.443228Z` built 17 packs in 293.156
+seconds and reopened them offline in 3 seconds. Academy bound 1,788
+retail samples directly and reused 91 decoded waves with zero independent
+conversions. All 171 removed WAVs matched their replacements byte for
+byte (52,623,246 bytes). Only the selection definition and three sound
+declarations changed inside the packs. Standalone Pit and Yavin1b
+(`20261225T211801.702695Z`) exported 5,110 and 9,848 members with 127
+identical shared paths and zero conflicts. The loose publication fixture
+rejects edited and unmanaged recordings. Audible playback is unverified.
+
+The residual scan found 323 exact matches in 329 remaining non-media
+WAVs (46,453,862 bytes, 52 ambiguous candidates). Use authored references
+to distinguish identical recordings.
+
 Continue with title-wide weapon and actor banks and the shared bounce
 samples. Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.

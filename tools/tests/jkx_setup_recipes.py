@@ -105,6 +105,27 @@ def check_outcast_voices(archive, members):
             raise ValueError(f"Invalid Outcast voice bindings in {bank}")
 
 
+def check_academy_samples(archive, members, *, followup=True):
+    """Both the independent export and the installed media must resolve these consumers."""
+    prefixes = ("sound/jk3/duelist_", "sound/jk3/selection/", "sound/jk3/y1b_howler_")
+    if any(key.startswith(prefixes) and key.endswith(".wav") for key in members):
+        raise ValueError("Obsolete Academy actor or mission sample")
+    samples = {f"sound/jk3/weapons/scepter/{cue}.wav"
+               for cue in ("beam_warmup", "loop", "recharge", "slam", "slam_warmup")}
+    for path, count in (("def/jk3_selection.def", 69), ("sound/jk3_howler.sndshd", 39),
+                        ("sound/jk3_duelists.sndshd", 85), ("sound/jk3_small_droids.sndshd", 11)):
+        if not followup and path == "sound/jk3_howler.sndshd":
+            continue
+        waves = re.findall(r'sound/jk3/[^"\s]+\.wav', archive.read(path).decode("utf-8"))
+        if len(waves) != count:
+            raise ValueError(f"{path} has {len(waves)} sample references, expected {count}")
+        samples.update(waves)
+    missing = samples.difference(members)
+    if missing:
+        raise ValueError(f"Unresolved Academy samples: {sorted(missing)}")
+    return samples
+
+
 def check_motion_audio(archive, members, title):
     banks = {f"sound/{title}_movement.sndshd"}
     if title == "jk2":
@@ -145,6 +166,7 @@ def export(name, base, q4, logs):
             if title == "jk2":
                 check_outcast_voices(archive, members)
             if title == "jk3":
+                check_academy_samples(archive, members, followup=stem == "yavin1b")
                 script = archive.read(f"maps/{name}.script")
                 if stem == "yavin1":
                     for pose in ("leaning", "sitting1", "sitting2", "standing"):

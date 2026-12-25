@@ -237,8 +237,17 @@ def roster():
     assert actors["tavion_scepter"]["scepter"] == "1"
     for joint in ("flash", "weapon"):
         assert f'"{joint}_joint"' in profiles
-    for cue in ("beam", "slam", "loop", "recharge", "slam_warmup", "rage"):
-        assert (game / f"sound/jk3/duelist_{cue}.wav").stat().st_size > 44
+    for bank in (sounds, (game / "sound/jk3_small_droids.sndshd").read_text()):
+        samples = re.findall(r"^sound/\S+\.wav$", bank, re.M)
+        assert samples and "duelist_droid_" in bank
+        for sample in samples:
+            assert re.fullmatch(r"sound/jk3/(?:chars|effects|movers|weapons)/[\w/-]+\.wav", sample), sample
+            assert (game / sample).stat().st_size > 44, sample
+    for shader in ("cloak", "decloak", "takeoff", "jet", "land", "change", "flame", "rage", "beam_loop"):
+        block = re.search(rf"^duelist_{shader}\n\{{([^}}]*)\}}", sounds, re.M)
+        assert block and len(re.findall(r"^sound/jk3/\S+\.wav$", block[1], re.M)) == 1, shader
+    for cue in ("beam_warmup", "slam", "loop", "recharge", "slam_warmup"):
+        assert (game / f"sound/jk3/weapons/scepter/{cue}.wav").stat().st_size > 44, cue
     assert all(f"anim BOTH_{anim} " in (defs / "jk3_duelist_tavion_new.def").read_text()
                for anim in ("SCEPTER_START", "SCEPTER_HOLD", "SCEPTER_STOP", "TAVION_SCEPTERGROUND"))
     assert actors["alora"]["npc_class"] == "reborn" and actors["alora_dual"]["npc_class"] == "alora"
