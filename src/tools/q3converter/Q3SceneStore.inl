@@ -1,7 +1,7 @@
 // Scene exporters open several seekable outputs at once, then promote them
 // in dependency order. Keep the final spelling and a byte range per path.
 // Closed files share one append-only spool until sorted PK4 publication.
-class sceneStore_t : public idFileOverlay {
+class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 	static constexpr int maxMember	 = 512 * 1024 * 1024;
 	static constexpr int maxBuffered = 768 * 1024 * 1024;
 
@@ -208,6 +208,28 @@ public:
 
 	bool Good( ) const {
 		return spool && !failed;
+	}
+
+	bool HasOutput( const char *path ) override {
+		const int i = Find( path );
+		return i >= 0 && entries[ i ].length > 0;
+	}
+
+	bool PromoteCampaign( ) override {
+		// Copy the name before promotion. Adding the target can move entries.
+		const int count = entries.Num( );
+		for ( int i = 0; i < count; ++i ) {
+			if ( entries[ i ].length < 0 || entries[ i ].path.Cmpn( "q3campaign/", 11 ) ) {
+				continue;
+			}
+			const idStr from	 = entries[ i ].path;
+			bool		promoted = false;
+			if ( idStr::CheckExtension( from, ".pending" ) || !Promote( from, from.c_str( ) + 11, promoted ) ||
+				 !promoted ) {
+				return Fail( "incomplete campaign output", from );
+			}
+		}
+		return Good( );
 	}
 
 	bool Paths( idStrList &sorted ) const {

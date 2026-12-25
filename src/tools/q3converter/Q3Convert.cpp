@@ -1,5 +1,6 @@
 // Native engine tool command, independent of campaign state.
 #include "Q3Convert.h"
+#include "../setup/MapCache.h"
 #include "../../framework/ForceTemplate.h"
 #include "../../imagetools/PNG/PNGCodec.h"
 #include "Q3Lwo.h"
@@ -20124,10 +20125,11 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			}
 			return;
 		}
-		if ( !idStr::Cmp( args.Argv( first ), "pack-scene" ) ) {
-			if ( args.Argc( ) != first + 3 ||
-				 !ExportScenePack( title, args.Argv( first + 1 ), args.Argv( first + 2 ) ) ) {
-				common->Warning( "jkxQ3Convert: pack-scene failed for %s", args.Argv( first + 1 ) );
+		const bool recipe = !idStr::Cmp( args.Argv( first ), "pack-recipe" );
+		if ( recipe || !idStr::Cmp( args.Argv( first ), "pack-scene" ) ) {
+			if ( args.Argc( ) != first + 3 || ( recipe && context.mods.Num( ) ) ||
+				 !ExportScenePack( title, args.Argv( first + 1 ), args.Argv( first + 2 ), recipe ) ) {
+				common->Warning( "jkxQ3Convert: %s failed for %s", args.Argv( first ), args.Argv( first + 1 ) );
 			}
 			return;
 		}

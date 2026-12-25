@@ -256,7 +256,10 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 
 } // namespace
 
-bool Promote( ) {
+bool Promote( q3converter::campaignOutput_t *output ) {
+	if ( output ) {
+		return output->PromoteCampaign( );
+	}
 	idStr game = cvarSystem->GetCVarString( "fs_savepath" );
 	game += "/jkx/";
 	idStr		 source = game + "q3campaign/";
@@ -281,14 +284,8 @@ bool Promote( ) {
 }
 
 namespace {
-bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
-	size_t len;
-	char  *folder = static_cast<char *>( SDL_LoadFile( dir + "/source", &len ) );
-	if ( !folder ) {
-		return false;
-	}
-	idStr retail = folder;
-	SDL_free( folder );
+bool RunCommands( const Recipe &r, const idStr &dir, int phase, const idStr &retail,
+				  q3converter::campaignOutput_t *output ) {
 	// Keep the catalog token stable for installed recipes. The converter
 	// resolves it through the same winning archive index as other inputs.
 	const idStr bsp		= idStr( "@" ) + r.name;
@@ -302,9 +299,17 @@ bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
 		if ( current != phase ) {
 			continue;
 		}
-		SDL_SaveFile( dir + "/progress", &i, sizeof( i ) );
+		if ( output ) {
+			if ( row[ 0 ] == "command" && row[ 1 ] != "jkxQ3Convert" ) {
+				return false;
+			}
+			common->Printf( "JKX %s export %d/%d: %s\n", r.name.c_str( ), i + 1, r.commands.Num( ),
+							row[ row.Num( ) - 1 ].c_str( ) );
+		} else {
+			SDL_SaveFile( dir + "/progress", &i, sizeof( i ) );
+		}
 		if ( row[ 0 ] == "jobs" ) {
-			if ( !q3converter::RunJobs( row[ 1 ], retail ) ) {
+			if ( !q3converter::RunJobs( row[ 1 ], retail, output ) ) {
 				return false;
 			}
 			continue;
@@ -313,6 +318,9 @@ bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
 		bool	  sightGrid = false;
 		for ( int j = 1; j < row.Num( ); ++j ) {
 			idStr arg = row[ j ];
+			if ( output && arg.Find( "@pending@" ) >= 0 ) {
+				return false;
+			}
 			if ( arg == "@bsp@" && row[ j - 1 ] == "sight-grid" ) {
 				sightGrid = true;
 			}
@@ -332,9 +340,12 @@ bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
 			}
 		}
 		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, args );
-		if ( !Promote( ) ) {
+		if ( !Promote( output ) ) {
 			return false;
 		}
+	}
+	if ( output ) {
+		return current > phase;
 	}
 	if ( current == phase ) {
 		if ( !Complete( r, dir ) ) {
@@ -342,6 +353,17 @@ bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
 		}
 	}
 	return phase <= current;
+}
+
+bool RunStage( const Recipe &r, const idStr &dir, int phase ) {
+	size_t len;
+	char  *folder = static_cast<char *>( SDL_LoadFile( dir + "/source", &len ) );
+	if ( !folder ) {
+		return false;
+	}
+	idStr retail = folder;
+	SDL_free( folder );
+	return RunCommands( r, dir, phase, retail, NULL );
 }
 
 void Worker( const idCmdArgs &args ) {
@@ -640,6 +662,27 @@ void Maps( const idCmdArgs & ) {
 	}
 }
 } // namespace
+
+bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutput_t &output ) {
+	const Recipe *recipe = Lookup( name );
+	if ( !recipe || !RunCommands( *recipe, "", 0, base, &output ) ) {
+		common->Warning( "JKX failed to export catalog recipe %s", name );
+		return false;
+	}
+	for ( int i = 0; i < recipe->requirements.Num( ); ++i ) {
+		const idStr &path = recipe->requirements[ i ];
+		// Native map compilation runs in a later worker after the restart boundary.
+		if ( idStr::CheckExtension( path, ".proc" ) || idStr::CheckExtension( path, ".cm" ) ||
+			 idStr::CheckExtension( path, ".aas32" ) ) {
+			continue;
+		}
+		if ( !output.HasOutput( path ) ) {
+			common->Warning( "JKX missing recipe output %s", path.c_str( ) );
+			return false;
+		}
+	}
+	return true;
+}
 
 bool Prepare( const char *name ) {
 	if ( !Active( ) ) {

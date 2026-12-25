@@ -703,10 +703,44 @@ repeat exported the guard and dependent weapons without converter
 warnings. Compare `.tmp/jkx/setup-recipes/20261225T163453.814147Z/pit.log`
 and `.tmp/jkx/setup-recipes/20261225T163925.258301Z/pit.log`.
 
-Q6 remains open for publishing the remaining base declarations and gameplay
-dependencies, linking campaign products and measuring the integrated
-installer. The command comparisons above do not establish a playable
-installation without loose data.
+The worker's `pack-recipe` command runs the distribution catalog up to
+its restart boundary. It uses the setup command executor, including
+nested voice jobs and promotion of campaign outputs. Subcommands with
+the same title and root borrow the ordered index and retain separate
+output settings. The worker checks precompile requirements inside the
+store before publishing. Compilation and light baking remain separate.
+
+`tools/tests/jkx_setup_recipes.py` measures each recipe in an independent
+empty profile, checks the published checksum and hashes every member.
+It stages the generated release catalog only while needed and refuses to
+overwrite a different existing catalog. Evidence under
+`.tmp/jkx/setup-recipes/20261225T163925.258301Z/` includes the following
+Vulkan worker times with startup, conversion and native verification.
+
+| Recipe | Members | PK4 bytes | Worker time |
+|---|---:|---:|---:|
+| Pit | 5,142 | 350,391,361 | 30.073 s |
+| Yavin1 | 9,706 | 767,287,393 | 72.850 s |
+| Yavin1b | 9,848 | 796,660,848 | 79.111 s |
+
+Both Academy pack hashes repeated after index reuse against
+`.tmp/jkx/setup-recipes/20261225T163528.240118Z/`. The opening script
+includes all four student callbacks. Yavin1b's map, entity report and
+script match Q0. Both Academy scripts and all three maps differ from
+the staged development versions. The entity reports, foliage, Pit
+waypoints and Sight grid match staged files. No development map was replaced.
+
+The member comparison found 127 identical paths between Pit and each
+Yavin recipe with no conflicts. Yavin1 and Yavin1b share 9,061 identical
+members and eight differing paths. Produce a single movie set including
+ja03 and generate Jaden's female voice, captions and vegetation for both
+scenes together before publishing. See `overlap.json` in the fixture log.
+
+Q6 remains open for combining the independent recipes into shared, title
+and map products, fitting standalone Post and measuring the integrated
+installer. Do not mount the independent recipe packs together. The
+command comparisons above do not establish a playable installation
+without loose data.
 
 #### Automatic installer verification
 
