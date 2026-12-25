@@ -1,4 +1,6 @@
 #include "Radar.h"
+#include "../../entity/PeriodicMover.h"
+#include "../../gamesys/WorldSound.h"
 #include "../SiegeTarget.h"
 #include "../../hud/ClassicHud.h"
 #include "../../weapon/SaberBlade.h"
@@ -108,6 +110,48 @@ static idStr RadarMaterialJK3MP( const char *path ) {
 	return "jk3/hud/radar/" + icon;
 }
 
+struct asteroidSampleJK3MP_t {
+	const jkxPeriodicMover &rock;
+	idVec3					origin;
+	idVec3					velocity;
+	float					radius;
+
+	float operator( )( int elapsed ) const {
+		const idVec3 predicted = origin + velocity * MS2SEC( elapsed );
+		const int	 time	   = gameLocal.time + Min( elapsed, idMath::INT_MAX - Max( gameLocal.time, 0 ) );
+		return ( predicted - rock.RadarOriginJK3MP( time ) ).Length( ) - radius;
+	}
+};
+
+static bool AsteroidRadarJK3MP( const jkxPeriodicMover &rock, const jkxMount &ride, idPlayer &view, float radius,
+								float distance, const idVec3 &direction, idVec4 &color ) {
+	if ( !jkx::AsteroidInRangeJK3MP( distance, radius ) ) {
+		return false;
+	}
+	const float surface = Max( distance - radius, 0.0f );
+	// Raven projects the vehicle straight ahead at its commanded speed,
+	// independently of lateral drift and the player's camera heading.
+	const asteroidSampleJK3MP_t sample = { rock, ride.GetPhysics( )->GetOrigin( ), ride.GetAxis( )[ 0 ] * ride.Speed( ),
+										   radius };
+	if ( !jkx::AsteroidDangerJK3MP( surface, sample ) ) {
+		return false;
+	}
+	const int	interval = jkx::AsteroidAlarmJK3MP( surface );
+	const float shade	 = interval == 1000 ? 0.7f : interval == 400 ? 0.85f : 1.0f;
+	color.Set( shade, shade, shade, 1 );
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && local->IsType( jkxMultiplayerPlayer::Type ) && view.GetRenderView( ) ) {
+		int &deadline = static_cast<jkxMultiplayerPlayer *>( local )->impactSoundDebounceTime;
+		if ( deadline < gameLocal.time ) {
+			deadline = gameLocal.time + Min( interval, idMath::INT_MAX - Max( gameLocal.time, 0 ) );
+			const idVec3 point =
+				view.GetRenderView( )->vieworg + direction * ( 500.0f * ( surface / jkx::asteroidRangeJK3MP ) );
+			jkx::SoundAtSpot( point, declManager->FindSound( "jk3/vehicles/common/impactalarm", false ) );
+		}
+	}
+	return true;
+}
+
 static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
 	const bool teams = gameLocal.IsTeamGame( );
 	if ( !cg_drawRadar.GetBool( ) || view.spectating || view.health <= 0 ||
@@ -128,6 +172,8 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
 	const bool	 siege		= jkx::SiegeJK3MP( );
 	renderSystem->SetColor4( 1, 1, 1, .6f );
 	jkxClassicHud::ClassicPic( centerX - 60, centerY - 60, 120, 120, background, false, false, true );
+	const rvVehicle *ride	   = view.GetVehicleController( ).GetVehicle( );
+	const jkxMount	*mountView = ride && ride->IsType( jkxMount::Type ) ? static_cast<const jkxMount *>( ride ) : NULL;
 	// CG_DrawRadar draws the list backwards so players cover objective icons.
 	for ( idEntity *ent = gameLocal.spawnedEntities.Prev( ); ent; ent = ent->spawnNode.Prev( ) ) {
 		if ( ent->GetInstance( ) != view.GetInstance( ) || ent->fl.networkStale ) {
@@ -136,6 +182,24 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
 		idVec4	   color = colorWhite;
 		idStr	   icon;
 		const bool vehicle = ent->IsType( jkxMount::Type );
+		if ( mountView && ent->IsType( jkxPeriodicMover::Type ) ) {
+			const jkxPeriodicMover &rock   = *static_cast<const jkxPeriodicMover *>( ent );
+			const float				radius = rock.RadarRadiusJK3MP( );
+			if ( radius > 0 ) {
+				idVec3 delta	   = rock.RadarOriginJK3MP( gameLocal.time ) - origin;
+				delta.z			   = 0;
+				const float actual = delta.Normalize( );
+				if ( AsteroidRadarJK3MP( rock, *mountView, view, radius, actual, delta, color ) ) {
+					const float size	 = jkx::AsteroidIconJK3MP( radius );
+					const float distance = Min( actual / jkx::asteroidRangeJK3MP, 1.0f ) * 60.0f;
+					renderSystem->SetColor( color );
+					jkxClassicHud::ClassicPic( centerX - 4 - distance * ( delta * axes[ 1 ] ),
+											   centerY - 4 - distance * ( delta * axes[ 0 ] ), size, size,
+											   "jk3/hud/radar/asteroid", false, false, true );
+				}
+			}
+			continue;
+		}
 		if ( vehicle ) {
 			const jkxMount &mount = *static_cast<const jkxMount *>( ent );
 			if ( mount.IsHidden( ) || mount.Speed( ) <= 0 ) {

@@ -241,6 +241,7 @@ public:
 	float FallFade( ) const;
 	void FallView( renderView_t &view ) const;
 	void SpaceTouch( idEntity &volume );
+	int impactSoundDebounceTime = 0;
 	void DuelTeamCommand( const idCmdArgs &args );
 	void CheckForceTeamJK3MP( );
 	void TeamCommandMP( int request );
@@ -657,6 +658,7 @@ private:
 	bool				  spaceGravity	   = false;
 	idVec3				  previousGravity  = vec3_origin;
 	void UpdateSpace( idPhysics_Player &physics );
+	void ClearSpace( );
 	void SendHazard( int state );
 	friend class jkxEWeb;
 	int					   nextSiegeStats	   = 0;

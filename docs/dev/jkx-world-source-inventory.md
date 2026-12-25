@@ -4928,3 +4928,15 @@ Raven 85f5846 and d71d53e8 and OpenJK separate runner scheduling from rendering.
 - T3 Stamp's two breakable switches route the crane to the authored beast and location. The existing CampaignBeast export includes the mutant hull and turn and cinematic clips. Retain the 35 translated callbacks. Check the crane hit and miss branches and restoration when that map is staged.
 - Academy arena SP_target_speaker resolves actor banks through BindSpeakerVoice and the existing server-side sample event. No extra client-info field is required. Check an NPC activating *confuse1, a non-client activator and Duel instance isolation.
 - Both SP_misc_model_welder implementations need the moving flash joint and authored media. Academy retains the 1000 ms initial, 100 ms restart and 200 ms repeat schedule. No matching welder files were found in Academy assets0 through assets3. The machinery importer needs the actual rig, sound and EFX before a moving-joint and damage check can pass.
+
+## X12 trajectories and triggers
+
+Review of G_RunObject, G_CheckInSolid, G_ExpandPointToBBox, hurt_touch, SP_func_rotating, CG_DrawRadar and space_touch. This extends the arena vehicle and shield paths from 206c6d803 and 43dff63c1.
+
+- `world.object-trajectory` Discarded hilts use the existing private duel rejection before active guard handling. Academy additionally checks live Mark and Sentry shields before that guard and scatters about shield facing. Compare each stance and the same contact in an Outcast duel.
+- `world.hull-clearance` Event_BeginJK3MP checks solidity before scripts. Campaign and Academy arena investigations share waist-height expansion without BODY, with BOTCLIP and a 512-unit floor trace. Check blocked expansion against the combat fallback and an unsupported drop.
+- `world.hurt-trigger` Academy arena NPCs and hulls process brush contacts even without normal movement touches. Retain Siege ownership, immediate NPC and vehicle falling damage, human fade and activator credit. Check stationary, thrown, occupied and opposite-team contacts.
+- `world.rotating` Academy arena flag 2 rotors warn mounted observers by collision radius. Sample native trajectories against straight vehicle projection at 500 ms intervals through 4500 ms. Compare positional alarm cadence, near edge, projected miss and on-foot suppression.
+- `world.vacuum` Academy enclosed seats clear active suffocation on contact before origin containment. UpdateSpace repeats the cabin check. Compare an exposed pilot and a bound passenger, including boarding during suffocation and leaving the volume.
+
+Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.

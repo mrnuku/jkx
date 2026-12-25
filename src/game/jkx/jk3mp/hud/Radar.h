@@ -1,6 +1,35 @@
 #pragma once
 
 namespace jkx {
+constexpr float asteroidRangeJK3MP = 10000.0f;
+
+constexpr bool AsteroidInRangeJK3MP( float distance, float radius ) {
+	return radius > 0 && distance < radius + asteroidRangeJK3MP;
+}
+
+constexpr float AsteroidIconJK3MP( float radius ) {
+	const float scale = radius / 2000.0f;
+	return 9.0f * ( scale < 0.2f ? 0.2f : scale > 3.0f ? 3.0f : scale );
+}
+
+constexpr int AsteroidAlarmJK3MP( float surface ) {
+	return surface > asteroidRangeJK3MP * 0.66f ? 1000 : surface > asteroidRangeJK3MP / 3.0f ? 400 : 100;
+}
+
+template<class Sample> constexpr bool AsteroidDangerJK3MP( float surface, Sample &sample ) {
+	if ( surface < 1200.0f ) {
+		return true;
+	}
+	// The initial check uses horizontal range. Subsequent samples test
+	// the full separation, including height, through 4.5 seconds.
+	for ( int elapsed = 500; elapsed < 5000; elapsed += 500 ) {
+		if ( sample( elapsed ) <= 1200.0f ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 constexpr float TargetVehicleAlphaJK3MP( int elapsed ) {
 	return elapsed < 0 || elapsed >= 3000 ? 0.0f : elapsed <= 1000 ? 1.0f : ( 3000 - elapsed ) / 2000.0f;
 }

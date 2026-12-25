@@ -1050,6 +1050,12 @@ void idMover::Event_UpdateMove( void ) {
 
 	physicsObj.GetLocalOrigin( org );
 
+	// Raven's moveAndRotateCallback settles facing before completing the
+	// navigation task. RunPhysics normally checks the translation first.
+	if ( move.stage == FINISHED_STAGE && spawnArgs.GetBool( "script_travel" ) && spawnArgs.GetBool( "script_rotate" ) &&
+		 physicsObj.GetAngularEndTime( ) == physicsObj.GetLinearEndTime( ) ) {
+		Event_UpdateRotation( );
+	}
 	UpdateMoveSound( move.stage );
 
 	switch( move.stage ) {
@@ -1197,6 +1203,10 @@ idMover::DoneRotating
 */
 void idMover::DoneRotating( void ) {
 	lastCommand	= MOVER_NONE;
+	const bool scripted = spawnArgs.GetBool( "script_rotate" );
+	if ( scripted ) {
+		spawnArgs.SetBool( "script_rotate", false );
+	}
 
 // RAVEN BEGIN
 // kfuller: added reached signal
@@ -1206,7 +1216,9 @@ void idMover::DoneRotating( void ) {
 	idThread::ObjectMoveDone( rotate_thread, this );
 	rotate_thread = 0;
 
-	StopSound( SND_CHANNEL_BODY, false );
+	if ( !scripted ) {
+		StopSound( SND_CHANNEL_BODY, false );
+	}
 }
 
 /*
@@ -1251,7 +1263,9 @@ void idMover::Event_UpdateRotation( void ) {
 
 	physicsObj.GetLocalAngles( ang );
 
-	UpdateRotationSound( rot.stage );
+	if ( !spawnArgs.GetBool( "script_rotate" ) ) {
+		UpdateRotationSound( rot.stage );
+	}
 
 	switch( rot.stage ) {
 		case ACCELERATION_STAGE: {
@@ -1378,12 +1392,33 @@ void idMover::BeginRotation( idThread *thread, bool stopwhendone ) {
 	ProcessEvent( &EV_ReachedAng );
 }
 
-
 /***********************************************************************
 
 	Script callable routines  
 	
 ***********************************************************************/
+
+void jkx::BlockedMover( idEntity &mover, idEntity *obstacle, float damage ) {
+	if ( !damage || !obstacle || obstacle == gameLocal.world || gameLocal.isClient ) {
+		return;
+	}
+	const bool arena = gameLocal.isMultiplayer;
+	const bool item	 = obstacle->IsType( idItem::Type );
+	const bool key = !arena && item && ( GoodieKey( obstacle->spawnArgs ) || *SecurityKeyName( obstacle->spawnArgs ) );
+	const bool actor = obstacle->IsType( idActor::Type );
+	const bool corpse =
+		actor && obstacle->health <= 0 && ( obstacle->GetPhysics( )->GetContents( ) & CONTENTS_CORPSE ) &&
+		!*obstacle->spawnArgs.GetString( "message" ) && !*obstacle->spawnArgs.GetString( "def_security_key" );
+	const bool running = !arena && ( !actor || corpse ) && idThread::ActorRunning( gameLocal.GetSpawnId( obstacle ) );
+	if ( RemoveMoverBlocker( arena, obstacle->IsType( idPlayer::Type ), actor, corpse, item, key, running ) ) {
+		obstacle->PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	if ( damage > 0 ) {
+		const char *name = mover.spawnArgs.GetString( "def_crush", "damage_mover_crush" );
+		obstacle->Damage( &mover, &mover, vec3_origin, name, damage, INVALID_JOINT );
+	}
+}
 
 /*
 ===============
@@ -1391,6 +1426,14 @@ idMover::Event_TeamBlocked
 ===============
 */
 void idMover::Event_TeamBlocked( idEntity *blockedEntity, idEntity *blockingEntity ) {
+	if ( spawnArgs.GetBool( "scripted_mover" ) &&
+		 ( spawnArgs.GetBool( "script_travel" ) || spawnArgs.GetBool( "script_rotate" ) ) ) {
+		if ( spawnArgs.GetBool( "script_travel" ) ) {
+			const float amount = spawnArgs.FindKey( "dmg" ) ? spawnArgs.GetInt( "dmg" ) : damage;
+			jkx::BlockedMover( *this, blockingEntity, amount );
+		}
+		return;
+	}
 	if ( !blockingEntity->fl.takedamage ) {
 		if ( blockingEntity->IsType( idAI::GetClassType() ) ) {
 			//burning out already
@@ -1436,6 +1479,11 @@ idMover::Event_PartBlocked
 ===============
 */
 void idMover::Event_PartBlocked( idEntity *blockingEntity ) {
+	// RunPhysics sends both callbacks after restoring the blocked team.
+	if ( spawnArgs.GetBool( "scripted_mover" ) &&
+		 ( spawnArgs.GetBool( "script_travel" ) || spawnArgs.GetBool( "script_rotate" ) ) ) {
+		return;
+	}
 	if ( damage > 0.0f ) {
 		const char *damageDef = spawnArgs.GetString( "def_crush", "damage_moverCrush" );
 		blockingEntity->Damage( this, this, vec3_origin, damageDef, damage, INVALID_JOINT );
@@ -1839,8 +1887,8 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 		idThread::ObjectMoveDone( move_thread, this );
 		move_thread			= 0;
 		const bool toSecond = !spawnArgs.GetBool( "script_to_pos2" );
-		if ( !gameLocal.isMultiplayer && toSecond && !spawnArgs.GetBool( "script_travel" ) &&
-			 spawnArgs.GetBool( "adjust_area_portals" ) ) {
+		if ( jkx::OpenScriptPortal( gameLocal.isMultiplayer, toSecond, spawnArgs.GetBool( "script_travel" ),
+									spawnArgs.GetBool( "adjust_area_portals" ) ) ) {
 			Event_OpenPortal( );
 		}
 		spawnArgs.SetBool( "script_to_pos2", toSecond );
@@ -1868,9 +1916,9 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 		angle_delta *= scale;
 		stopRotation = true;
 		rot			 = { FINISHED_STAGE, 0, duration, 0, angle_delta };
-		if ( !origin ) {
-			UpdateRotationSound( LINEAR_STAGE );
-		}
+		// anglerCallback has no door sound. A combined MOVE owns the
+		// start, loop and end cues through its translation alone.
+		spawnArgs.SetBool( "script_rotate", true );
 		physicsObj.SetAngularExtrapolation( type, gameLocal.time, duration, start, angle_delta, ang_zero );
 	}
 	// Even a zero displacement owns its wait until the authored deadline.

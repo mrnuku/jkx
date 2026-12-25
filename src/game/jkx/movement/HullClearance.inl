@@ -137,4 +137,25 @@ inline bool ExpandPointToBBox( idEntity &self, idVec3 &point, const idBounds &bo
 	point = start;
 	return true;
 }
+
+// NPC_ST_InvestigateEvent expands from Raven's waist. A nearby actor does
+// not obstruct the search, but authored BOTCLIP (native AAS solid) does.
+inline investigationHull_t InvestigationHull( idEntity &self, idVec3 &center, idVec3 &feet ) {
+	const idPhysics &physics = *self.GetPhysics( );
+	const idVec3	 offset	 = -physics.GetGravityNormal( ) * 24.0f;
+	const idBounds	 bounds	 = physics.GetBounds( ).Rotate( physics.GetAxis( ) ).Translate( -offset );
+	const int		 mask	 = InvestigationMask( physics.GetClipMask( ), CONTENTS_BODY, CONTENTS_AAS_SOLID );
+	if ( !ExpandPointToBBox( self, center, bounds, mask ) ) {
+		return investigationHull_t::Blocked;
+	}
+	// A clear box over a drop deeper than 512 does not try a combat point.
+	trace_t floor;
+	gameLocal.TraceBounds( &self, floor, center, center + physics.GetGravityNormal( ) * 512.0f, bounds, mask, &self );
+	feet = floor.endpos - offset;
+	if ( floor.fraction >= 1.0f ) {
+		return investigationHull_t::TooHigh;
+	}
+	center = floor.endpos;
+	return investigationHull_t::Reachable;
+}
 } // namespace jkx

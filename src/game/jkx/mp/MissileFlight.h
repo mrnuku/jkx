@@ -3,10 +3,15 @@
 #include "ObjectTrajectory.h"
 
 namespace jkx {
-// Use the existing stopped-projectile snapshot only for a live grenade.
+// Both G_BounceMissile branches call G_SetOrigin at rest. The grenade
+// keeps its fuse, whereas shrapnel remains there for just 100 ms.
+constexpr bool FlechetteFlightMP( gameVariant_t variant, bool grenade, bool pellet ) {
+	return ( grenade || pellet ) && ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP );
+}
+
 // Synchronized particles already transmit their rest time and origin.
-constexpr bool RestingGrenadeMP( bool grenade, bool syncPhysics, bool launched, bool atRest ) {
-	return grenade && !syncPhysics && launched && atRest;
+constexpr bool RestingGrenadeMP( bool flechette, bool syncPhysics, bool launched, bool atRest ) {
+	return flechette && !syncPhysics && launched && atRest;
 }
 
 enum class grenadeCorrectionMP_t {
@@ -15,9 +20,9 @@ enum class grenadeCorrectionMP_t {
 	Resume
 };
 
-constexpr grenadeCorrectionMP_t GrenadeCorrectionMP( bool grenade, bool syncPhysics, bool stopped, bool moving,
+constexpr grenadeCorrectionMP_t GrenadeCorrectionMP( bool flechette, bool syncPhysics, bool stopped, bool moving,
 													 bool locallyStopped ) {
-	if ( !grenade || syncPhysics ) {
+	if ( !flechette || syncPhysics ) {
 		return grenadeCorrectionMP_t::None;
 	}
 	if ( stopped ) {

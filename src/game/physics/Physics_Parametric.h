@@ -49,6 +49,7 @@ public:
 	void					SetLinearExtrapolation( extrapolation_t type, int time, int duration, const idVec3 &base, const idVec3 &speed, const idVec3 &baseSpeed );
 	void					SetAngularExtrapolation( extrapolation_t type, int time, int duration, const idAngles &base, const idAngles &speed, const idAngles &baseSpeed );
 	extrapolation_t			GetLinearExtrapolationType( void ) const;
+	idVec3 SampleLinearExtrapolation( int time ) const;
 	extrapolation_t			GetAngularExtrapolationType( void ) const;
 
 	void					SetLinearInterpolation( int time, int accelTime, int decelTime, int duration, const idVec3 &startPos, const idVec3 &endPos );

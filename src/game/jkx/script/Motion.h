@@ -1,8 +1,25 @@
 #pragma once
 
+class idEntity;
+
 namespace jkx {
 constexpr int ScriptTravelTime( float seconds ) {
 	return seconds < 0.001f ? 1 : int( seconds * 1000.0f + 0.5f );
+}
+
+// Blocked_Mover is installed only for a damaging translation. Campaign
+// scripts keep ownership of a running prop. The arena protects all pickups.
+constexpr bool RemoveMoverBlocker( bool arena, bool player, bool actor, bool corpse, bool item, bool key,
+								   bool running ) {
+	return !player && ( !actor || corpse ) && !( item && ( arena || key ) ) && ( arena || !running );
+}
+
+void BlockedMover( idEntity &mover, idEntity *obstacle, float damage );
+
+// Reversing back towards pos2 while returning to pos1 keeps the portal
+// open. Only departure from a stationary pos1 opens it.
+constexpr bool OpenScriptPortal( bool arena, bool toSecond, bool moving, bool adjust ) {
+	return !arena && toSecond && !moving && adjust;
 }
 
 constexpr int RoffNoteCount( int count, bool outcast ) {

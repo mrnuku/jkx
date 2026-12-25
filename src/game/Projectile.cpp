@@ -779,6 +779,14 @@ void idProjectile::Think( void ) {
 
 		RunProjectilePhysics( );
 
+		// SlideMove can put shrapnel or a grenade to rest during contact.
+		// The particle then applies its final gravity impulse. A stationary
+		// missile must not be a moving target for Force or saber reflection.
+		if ( state == LAUNCHED && physicsObj.IsAtRest( ) && !physicsObj.GetLinearVelocity( ).IsZero( ) &&
+			 jkx::FlechetteFlightMP( *this ) ) {
+			physicsObj.PutToRest( );
+		}
+
 		// FinishProjectile applies lift after Launch. Publish the actual
 		// first step (including random speed) or the new post-bounce leg
 		// only after the native particle has consumed its gravity impulse.
@@ -2827,10 +2835,9 @@ void idProjectile::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		physicsObj.WriteToSnapshot( msg );
 	}
 
-	// G_BounceMissile leaves a stopped flechette grenade at the contact
-	// point until its original fuse expires. Report that stationary pose,
-	// without binding the server entity or changing its damage or timer.
-	const bool stopped = jkx::RestingGrenadeMP( jkx::FlechetteGrenadeMP( *this ), syncPhysics, state == LAUNCHED,
+	// Report stationary flechettes without binding the server entity or
+	// changing the grenade fuse or the short shrapnel removal deadline.
+	const bool stopped = jkx::RestingGrenadeMP( jkx::FlechetteFlightMP( *this ), syncPhysics, state == LAUNCHED,
 												physicsObj.IsAtRest( ) );
 	msg.WriteBits( stopped ? STUCK : state, 3 );
 	if ( state >= LAUNCHED ) {
@@ -2954,9 +2961,9 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	}
 
-	const jkx::grenadeCorrectionMP_t correction = jkx::GrenadeCorrectionMP(
-		jkx::FlechetteGrenadeMP( *this ), syncPhysics, newState == STUCK, newState == LAUNCHED,
-		state == STUCK || state == IMPACTED || state == EXPLODED || state == FIZZLED );
+	const jkx::grenadeCorrectionMP_t correction =
+		jkx::GrenadeCorrectionMP( jkx::FlechetteFlightMP( *this ), syncPhysics, newState == STUCK, newState == LAUNCHED,
+								  state == STUCK || state == IMPACTED || state == EXPLODED || state == FIZZLED );
 	if ( correction != jkx::grenadeCorrectionMP_t::None &&
 		 ( state == IMPACTED || state == EXPLODED || state == FIZZLED ) ) {
 		// Discard the cleanup and sound from a rejected local impact.

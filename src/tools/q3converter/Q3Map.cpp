@@ -4812,7 +4812,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( runner.scriptedMover ) {
 				if ( settings.entities &&
-					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ) {
+					 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
+					   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
 					return false;
 				}
 				out.Text( "\"scripted_mover\" \"1\"\n\"cinematic\" \"1\"\n\"source_targetname\" \"" );
@@ -5282,7 +5283,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n" );
 			}
 			if ( settings.entities &&
-				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ) {
+				 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
+				   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
 				return false;
 			}
 			WriteMoverRoffs( out, runner );
@@ -5561,7 +5563,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n" );
 				}
 				if ( settings.entities &&
-					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ) {
+					 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
+					   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
 					return false;
 				}
 				if ( runner.scriptedRoffs.Num( ) > 0 ) {

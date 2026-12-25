@@ -2462,7 +2462,8 @@ static void TestBaseCoolantHurt( ) {
 			"{ classname path_corner origin \"1 2 3\" targetname entrance target exit wait 3 speed 111 spawnflags 2 }\n"
 			"{ classname func_plat height 42 delay 500 light 23 }\n"
 			"{ classname func_train delay 123 target entrance spawnflags 32 color \"1 0 2\" }\n"
-			"{ classname func_breakable light 27 }\n";
+			"{ classname func_breakable light 27 }\n"
+			"{ classname func_static dmg 17 }\n";
 		idList<unsigned char> moverBytes = EntityFixture( movers, sizeof( movers ) );
 		bspView_t			  moverBsp;
 		entityView_t		  moverEntities;
@@ -2544,6 +2545,21 @@ static void TestBaseCoolantHurt( ) {
 			const bool	lit	  = strstr( brush, "\"bind\" \"q3_breakable_5\"\n\"q3_mover_light\" \"1\"" ) &&
 								strstr( brush, "\"light_radius\" \"24 24 24\"" );
 			Check( mode == 1 ? !strstr( brush, "q3_mover_light" ) : lit, "incorrect InitBBrush light variant" );
+		}
+		mapScriptRunner_t crusher = { };
+		crusher.sourceEntity	  = 6;
+		crusher.usableModel		  = 1;
+		crusher.scriptedMover	  = true;
+		converted.scriptRunners	  = &crusher;
+		for ( int mode = 0; mode < 3; ++mode ) {
+			converted.academyScene	   = mode != 0;
+			converted.multiplayerArena = mode == 2;
+			testFile_t crusherFile;
+			Check( WriteCollisionMap( bsp, 0, crusherFile, converted, report ), "scripted crusher output" );
+			crusherFile.bytes.Append( 0 );
+			const char *map = reinterpret_cast<const char *>( crusherFile.bytes.Ptr( ) );
+			Check( strstr( map, "\"dmg\" \"17\"" ) && strstr( map, "\"scripted_mover\" \"1\"" ),
+				   "scripted mover lost Blocked_Mover damage" );
 		}
 	}
 

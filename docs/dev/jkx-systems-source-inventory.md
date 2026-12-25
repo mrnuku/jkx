@@ -1303,3 +1303,11 @@ The shared command table registers uimenu for named campaign pages. OpenNamed ve
 Both arena variants poll server changes in release order. Outcast retains its 34 release notices. Academy now places Jedi versus Merc after objective friendly fire and Siege respawn after forced respawn, and tracks alternate fighter control. This covers 59 of 68 release names. Registration and actual consumers for g_saberTraceSaberFirst, d_siegeSeekerNPC, d_perPlayerGhoul2, d_saberInterpolate, d_projectileGhoul2Collision, g_slowmoDuelEnd, sv_fps, g_g2TraceLod and RMG remain outside the current JKX table. The debug-only server Ghoul2 switch is excluded.
 
 Retain the D6 notices for si_jkRules and g_maxHolocronCarry (93cd67ad2). Outcast and OpenJK do not track the carry value for announcements. The original Academy release disables that mode. JKX supports the restored mode, and both pickup and regeneration now read the published cap. Pending changes no longer affect pickup decisions before publication. No campaign or wire change.
+
+## X12 trajectories and triggers
+
+BG_EvaluateTrajectoryDelta, G_MissileImpact and G_BounceMissile agree on stationary shrapnel. This extends the earlier grenade correction from b611a6067 and 9f316acee. The snapshot layout stays unchanged.
+
+- `systems.trajectory-sampling` Both server paths clear residual velocity on stationary flechettes. The existing STUCK pose carries the endpoint without restarting the fuse. R3 projectile snapshots still omit the gravity discriminator for first visibility after an unseen moving bounce. Compare linear deflection, a missed ricochet and their first remote sample before closure.
+
+Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.

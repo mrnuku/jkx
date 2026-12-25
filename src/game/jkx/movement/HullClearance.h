@@ -25,6 +25,16 @@ constexpr bool CheckSpawnFloor( bool combat, bool checkFloor, int flags ) {
 	return ( combat || checkFloor ) && !( flags & 128 );
 }
 
+constexpr int InvestigationMask( int clip, int body, int botClip ) {
+	return ( clip & ~body ) | botClip;
+}
+
+enum class investigationHull_t {
+	Blocked,
+	TooHigh,
+	Reachable
+};
+
 constexpr float ExpandDistance( float minimum, float maximum, float fraction ) {
 	return maximum - minimum * fraction;
 }
