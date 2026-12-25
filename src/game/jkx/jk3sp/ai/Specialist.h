@@ -1,8 +1,20 @@
 #pragma once
 
-#include "../../weapon/WeaponIdentity.h"
+#include "../../ai/NPCLoadout.h"
 
 namespace jkx {
+
+// NPC_RunBehavior handles these classes before SCF_FORCED_MARCH. The
+// stormtrooper profile named rockettrooper is not CLASS_ROCKETTROOPER.
+constexpr bool FlightSpecialistJK3( const char *kind ) {
+	return NPCNameMatch( kind, "bobafett" ) || NPCNameMatch( kind, "rockettrooper" );
+}
+
+constexpr bool PreMarchClassJK3( const char *kind, weapon_t weapon ) {
+	return FlightSpecialistJK3( kind ) || NPCNameMatch( kind, "howler" ) || NPCNameMatch( kind, "saber_droid" ) ||
+		   NPCNameMatch( kind, "rancor" ) || NPCNameMatch( kind, "sand_creature" ) || NPCNameMatch( kind, "wampa" ) ||
+		   ( weapon == weapon_t::WP_MELEE && NPCNameMatch( kind, "reborn" ) );
+}
 
 // Academy dispatches these weapons before the team switch, but after forced march.
 constexpr bool PreTeamWeaponJK3( weapon_t weapon ) {

@@ -793,13 +793,15 @@ static void TestArenaInfantry( ) {
 { classname NPC_Tusken spawnflags 1 origin "320 0 24" }
 { classname NPC_Tusken spawnflags 1 NPC_type Tusken origin "384 0 24" }
 { classname NPC_Snowtrooper NPC_type tusken origin "448 0 24" }
-{ classname NPC_spawner NPC_type STCommander origin "512 0 24" }
+{ classname NPC_spawner NPC_type STCommander origin "512 0 24" angles "10 90 5" script_targetname guard_spawn parm13 late }
 { classname NPC_spawner NPC_type unsupported origin "576 0 24" }
 { classname NPC_Noghri origin "640 0 24" }
 { classname NPC_Noghri NPC_type STOfficerAlt origin "704 0 24" }
 { classname NPC_Monster_Howler NPC_type rancor origin "768 0 24" }
 { classname NPC_spawner NPC_type Howler origin "832 0 24" }
 { classname NPC_MineMonster origin "896 0 24" }
+{ classname NPC_Tie_Pilot NPC_type snowtrooper origin "960 0 24" }
+{ classname NPC_spawner NPC_type StormPilot origin "1024 0 24" }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
@@ -826,6 +828,9 @@ static void TestArenaInfantry( ) {
 			   strstr( out, "\"fleescript\" \"bs_wait\"" ) && strstr( out, "\"source_parm2\" \"fire\"" ) &&
 			   strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),
 		   "Arena NPC lost its linked spawn handler or behavior order" );
+	Check( strstr( out, "\"source_script_targetname\" \"guard_spawn\"" ) &&
+			   strstr( out, "\"npc_spawn_angles\" \"10 90 5\"" ) && strstr( out, "\"source_parm13\" \"late\"" ),
+		   "Arena NPC lost its explicit script alias, spawn angles or late-bound parameters" );
 	Check( strstr( out, "jk3_fixture_npc_stormtrooper_spawner" ) &&
 			   strstr( out, "\"def_npc_alt\" \"jk3_fixture_npc_stormtrooper2\"" ) &&
 			   strstr( out, "jk3_fixture_npc_stofficer_spawner" ) &&
@@ -839,6 +844,9 @@ static void TestArenaInfantry( ) {
 		   "arena infantry flag, authored override or generic profile filter" );
 	Check( strstr( out, "jk3_fixture_npc_noghri_spawner" ) && strstr( out, "jk3_fixture_npc_stofficeralt_spawner" ),
 		   "Noghri default or explicit NPC_type" );
+	const char *pilot = strstr( out, "jk3_fixture_npc_stormpilot_spawner" );
+	Check( pilot && strstr( pilot + 1, "jk3_fixture_npc_stormpilot_spawner" ),
+		   "Tie pilot alias must override NPC_type and the profile must also work on generic spawners" );
 	const char *howler = strstr( out, "jk3_fixture_npc_howler_spawner" );
 	Check( howler && strstr( howler + 1, "jk3_fixture_npc_howler_spawner" ) &&
 			   !strstr( out, "jk3_fixture_npc_rancor_spawner" ) &&
@@ -2701,7 +2709,7 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( hiding, "\"hide_radius\" \"96\"" ) && strstr( hiding, "\"hide_angles\" \"0 45 0\"" ),
 		   "campaign trigger lost directional concealment" );
 	const char arenaText[]			  = "{ classname worldspawn } { classname trigger_once parm16 \"gate open\" "
-										"teamuser 1 alliedTeam 2 team 1 siegetrig 1 idealclass defender } "
+										"teamuser 1 alliedTeam 2 team 1 siegetrig 1 idealclass defender teambalance 1 } "
 										"{ classname target_scriptrunner parm1 +3 } "
 										"{ classname misc_siege_item targetname crystal target4 accept target6 return "
 										"health 10 health 25 canpickup 1 canpickup 0 healingclass Medic healingrate 250 "
@@ -2734,6 +2742,25 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( brush, "\"source_parm16\" \"gate open\"" ) && !strstr( brush, "\"call\"" ) &&
 			   strstr( brush, "\"wait\" \"-1\"" ),
 		   "Arena trigger lost its receiver, sparse parameters or one-shot timing" );
+	Check( !strstr( brush, "\"teambalance\"" ), "trigger_once imported trigger_multiple team policy" );
+	{
+		const char			  teamText[] = "{ classname worldspawn } { classname trigger_multiple teamnodmg 2 "
+										   "teambalance 1 target3 winRed target4 winBlue }";
+		idList<unsigned char> teamBytes	 = EntityFixture( teamText, sizeof( teamText ) );
+		bspView_t			  teamBsp;
+		entityView_t		  teamEntities;
+		Check( teamBsp.Open( teamBytes.Ptr( ), teamBytes.Num( ) ) && teamEntities.Open( teamBsp ),
+			   "team trigger source" );
+		mapSettings_t balanced = arena;
+		balanced.entities	   = &teamEntities;
+		testFile_t teamMap;
+		Check( WriteCollisionMap( bsp, 0, teamMap, balanced, report ), "team trigger export" );
+		teamMap.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( teamMap.bytes.Ptr( ) );
+		Check( strstr( text, "\"teambalance\" \"1\"" ) && strstr( text, "\"source_target3\" \"winRed\"" ) &&
+				   strstr( text, "\"source_target4\" \"winBlue\"" ),
+			   "missing Siege control targets" );
+	}
 	mapScriptRunner_t relic = { };
 	relic.siegeItem			= true;
 	relic.sourceEntity		= 3;
@@ -8911,10 +8938,18 @@ static void TestIcarusCinematicActorDimensions( ) {
 	Check( walk != NULL && run != NULL && box != NULL && walk < run && run < box,
 		   "ICARUS lost authored actor values or ordering" );
 	PutFloat( bytes + offset - 4, 16.5f );
+	testFile_t fractional;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "cinematic_dimensions", &fractional, translation ),
+		   "ICARUS rejected fractional width before integer conversion" );
+	fractional.bytes.Append( 0 );
+	Check(
+		strstr( reinterpret_cast<const char *>( fractional.bytes.Ptr( ) ), "owner.jkxSetActor( \"SET_WIDTH\", 16 )" ),
+		"ICARUS did not truncate the actor half-width" );
+	PutFloat( bytes + offset - 4, 0.5f );
 	testFile_t badWidth;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "cinematic_dimensions", &badWidth, translation ) &&
 			   translation.offset == width && translation.opcode == 26,
-		   "ICARUS accepted a fractional actor half-width" );
+		   "ICARUS accepted a zero actor half-width" );
 	PutFloat( bytes + offset - 4, 16.0f );
 	bytes[ walkOperand + 9 ] = 'x';
 	testFile_t badSpeed;

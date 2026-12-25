@@ -153,7 +153,7 @@ void idEntity::Event_Objective( const char *id, int action ) {
 	idThread::ReturnInt( 0 );
 }
 
-#include "ActorPolicy.h"
+#include "Invincibility.h"
 #include "../Snapshot.h"
 #include "FramePolicy.h"
 
@@ -206,7 +206,7 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 		if ( !idStr::Icmp( field, "SET_INVINCIBLE" ) || !idStr::Icmp( field, "SET_FORCE_INVINCIBLE" ) ) {
 			const bool force = !idStr::Icmp( field, "SET_FORCE_INVINCIBLE" );
 			if ( force && client ) {
-				spawnArgs.SetBool( "force_invincible", enabled );
+				jkx::SetForceInvincibleSP( spawnArgs, enabled );
 			}
 			if ( IsType( jkxBreakableBrush::Type ) && !force ) {
 				// Raven changes only the brush spawn flag, not FL_GODMODE.
@@ -334,7 +334,7 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *other = gameLocal.entities[ i ];
 		if ( !other || other->GetInstance( ) != GetInstance( ) || !other->GetPhysics( ) ||
-			 idStr::Icmp( target, other->spawnArgs.GetString( "source_targetname" ) ) ) {
+			 idStr::Icmp( target, ScriptTargetName( *other ) ) ) {
 			continue;
 		}
 		idVec3 position = other->GetPhysics( )->GetOrigin( );
@@ -358,7 +358,14 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 				idVec3 eye;
 				static_cast<idActor *>( other )->GetViewPos( eye, axis );
 			}
-			const idAngles angles = axis.ToAngles( );
+			idAngles angles = axis.ToAngles( );
+			// Copy s.angles, not camera shake, damage kick or a mounted
+			// player's rendered seat. NPC hulls stay upright during pitch.
+			if ( !gameLocal.isMultiplayer && other->IsType( idPlayer::Type ) ) {
+				angles = static_cast<idPlayer *>( other )->viewAngles;
+			} else if ( !gameLocal.isMultiplayer && other->IsType( jkxNPC::Type ) ) {
+				angles.pitch = -other->spawnArgs.GetFloat( "view_pitch" );
+			}
 			Event_SetScriptAngles( idVec3( angles.pitch, angles.yaw, angles.roll ) );
 		}
 		RelocateScriptOwner( *this, position );

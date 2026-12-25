@@ -130,12 +130,23 @@ void jkxNPC::JediErosionJK3MP( int amount ) {
 	}
 }
 
+void jkxNPC::StopForRemovalJK3MP( ) {
+	// Q3_RemoveEnt replaces the think function with G_FreeEntity. Keep
+	// the NPC visible and collidable until the delayed free, but neither
+	// run combat nor let a blocked NPC_Begin retry start its spawn script.
+	CancelEvents( &EV_NPCBeginJK3MP );
+	firstThinkJK3MP = -1;
+}
+
 void jkxNPC::SpawnJK3MP( ) {
 	// idAI::SpawnNetworkReplica already owns the client's model and clip.
 	// Only the server creates the NPC's command state, never a player slot.
 	if ( gameLocal.isClient ) {
 		jkx::PrecacheNPCWeapons( spawnArgs, jkx::gameVariant_t::JK3MP );
 		return;
+	}
+	if ( spawnArgs.FindKey( "npc_spawn_angles" ) ) {
+		SetScriptAngles( spawnArgs.GetAngles( "npc_spawn_angles" ) );
 	}
 	// NPC_DefaultScriptFlags starts ordinary NPCs looking and chasing.
 	spawnArgs.SetBool( "chaseEnemies", true );
@@ -239,6 +250,9 @@ void jkxNPC::Event_BeginJK3MP( ) {
 		ActivateOrderJK3MP( "bs_cinematic" );
 	}
 	ActivateBehaviorSlot( "spawnscript" );
+	if ( EventIsPosted( &EV_Remove ) ) {
+		return;
+	}
 	firstThinkJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS + gameLocal.random.RandomInt( 101 );
 	BecomeActive( TH_THINK );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
@@ -1117,9 +1131,14 @@ void jkxNPC::ThinkJK3MP( ) {
 		}
 		nextSenseJK3MP =
 			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
-		const bool classFirst = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||
-								role == jkx::specialistMP_t::Fett;
-		const bool waiting	  = WaitingForOrder( ) && !( classFirst && ForcedMarch( ) && !CinematicOrder( ) );
+		const bool classFirst = jkx::PreMarchClassJK3MP( role );
+		const bool waiting	  = WaitingForOrder( );
+		// NPC_BSDefault tests armed observers even while holding a nav goal.
+		// The ordinary wait state bypasses PerceptionJK3MP entirely.
+		marchHeld = ForcedMarch( ) && move.goalEntity && !SomeoneLookingJK3MP( );
+		if ( marchHeld ) {
+			move.lastMoveTime = gameLocal.time;
+		}
 		const jkx::droidOrder_t droid =
 			waiting || role != jkx::specialistMP_t::Droid ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
 		if ( jkx::DroidEyeMoves( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ),

@@ -3560,7 +3560,6 @@ static void CheckScriptDeath( idActor &actor, int before, bool bypass ) {
 		return;
 	}
 	// The linked Rosh phase already prevented lethal damage in AdjustHealthByDamage.
-	actor.health		 = 1;
 	const idStr callback = actor.spawnArgs.GetString( "death_function" );
 	if ( !callback.IsEmpty( ) ) {
 		const function_t *function = FindTargetScript( callback, actor );
@@ -3568,6 +3567,7 @@ static void CheckScriptDeath( idActor &actor, int before, bool bypass ) {
 			RunTargetScript( function, &actor, callback, actor );
 		}
 	}
+	actor.health = 1;
 }
 
 bool idActor::UsesDamageImpulse( const idEntity &victim ) {
@@ -3598,7 +3598,9 @@ calls Damage()
 */
 void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, 
 					  const char *damageDefName, const float damageScale, const int location ) {
-	if ( !fl.takedamage || ( ( spawnArgs.GetBool( "actor_invincible" ) || spawnArgs.GetBool( "force_invincible" ) ) &&
+	if ( !fl.takedamage || ( jkx::ScriptDamageGuardSP( gameLocal.CampaignTitle( ) != jkx::GAME_JK2,
+													   spawnArgs.GetBool( "actor_invincible" ),
+													   spawnArgs.GetBool( "force_invincible" ) ) &&
 							 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
 								idStr::Icmp( damageDefName, "damage_walkway" ) == 0 ) ) ) {
 		return;
@@ -3961,8 +3963,9 @@ and picks its pain animation from whatever SetPainType last chose.
 ============
 */
 void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, int damage, int location ) {
-	if ( !fl.takedamage || damage <= 0 || spawnArgs.GetBool( "actor_invincible" ) ||
-		 spawnArgs.GetBool( "force_invincible" ) ) {
+	if ( !fl.takedamage || damage <= 0 ||
+		 jkx::ScriptDamageGuardSP( gameLocal.CampaignTitle( ) != jkx::GAME_JK2, spawnArgs.GetBool( "actor_invincible" ),
+								   spawnArgs.GetBool( "force_invincible" ) ) ) {
 		return;
 	}
 

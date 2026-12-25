@@ -27,6 +27,7 @@ inline constexpr const char *arenaRoles[] = { "rancor",
 											  "r5d2_imp",
 											  "stormtrooper",
 											  "stormtrooper2",
+											  "stormpilot",
 											  "stofficer",
 											  "stofficeralt",
 											  "stcommander",
@@ -357,6 +358,10 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	}
 	if ( entities.Equal( *type, "NPC_Snowtrooper" ) ) {
 		return { "snowtrooper" };
+	}
+	// Like the snowtrooper alias, SP_NPC_Tie_Pilot overwrites NPC_type.
+	if ( entities.Equal( *type, "NPC_Tie_Pilot" ) ) {
+		return { "stormpilot" };
 	}
 	const arenaNPC_t specialist = AcademySpecialist( entities, i, *type, true );
 	if ( specialist.role ) {

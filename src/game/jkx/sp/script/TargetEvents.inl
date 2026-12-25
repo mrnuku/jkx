@@ -1,3 +1,4 @@
+#include "../../ai/Jedi.h"
 #include "../../ai/PortableSentry.h"
 #include "../../weapon/DeployedCharge.h"
 #include "../../weapon/ThermalProjectile.h"
@@ -20,6 +21,16 @@ void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
 		}
 	}
 	ActivateNamedTargets( target, source, this );
+}
+
+// ClientSpawn gives the local campaign player both names. A scripted
+// rename can clear targetname without clearing the ICARUS association.
+static const char *ScriptTargetName( const idEntity &entity ) {
+	if ( !gameLocal.isMultiplayer && entity.entityNumber == gameLocal.localClientNum ) {
+		const char *initial = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
+		return entity.spawnArgs.GetString( "source_targetname", initial );
+	}
+	return entity.spawnArgs.GetString( "source_targetname" );
 }
 
 // G_Find scans targetname, not the ICARUS association table. KILL stops
@@ -46,12 +57,7 @@ static idEntity *NextScriptVictim( idEntity &owner, const char *target, int &ind
 		if ( !entity || entity->GetInstance( ) != owner.GetInstance( ) ) {
 			continue;
 		}
-		const char *name = entity->spawnArgs.GetString( "source_targetname" );
-		if ( !gameLocal.isMultiplayer && entity == gameLocal.GetLocalPlayer( ) &&
-			 !entity->spawnArgs.FindKey( "source_targetname" ) ) {
-			name = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
-		}
-		if ( !idStr::Icmp( name, target ) ) {
+		if ( !idStr::Icmp( ScriptTargetName( *entity ), target ) ) {
 			return entity;
 		}
 	}
@@ -93,12 +99,17 @@ void idEntity::Event_RemoveNamedTarget( const char *target, const char *source )
 		const bool disappear = !gameLocal.isMultiplayer &&
 							   ( vehicle || entity->IsType( idActor::Type ) || entity->IsType( jkxSeeker::Type ) );
 		if ( disappear ) {
+			if ( entity->IsType( jkxJedi::Type ) ) {
+				static_cast<jkxJedi *>( entity )->RemoveScriptSaber( );
+			}
 			entity->Hide( );
 			entity->GetPhysics( )->SetContents( 0 );
 			entity->health		  = 0;
 			entity->fl.takedamage = false;
 			entity->spawnArgs.Delete( "source_targetname" );
 			entity->BecomeInactive( TH_THINK | TH_PHYSICS );
+		} else if ( gameLocal.isMultiplayer && entity->IsType( jkxNPC::Type ) ) {
+			static_cast<jkxNPC *>( entity )->StopForRemovalJK3MP( );
 		}
 		entity->CancelEvents( &EV_Remove );
 		entity->PostEventMS( &EV_Remove, disappear ? 500 : 100 );

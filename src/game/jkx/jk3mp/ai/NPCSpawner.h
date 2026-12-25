@@ -9,5 +9,6 @@ private:
 	void Event_Create( );
 	void Event_Use( idEntity *activator );
 	bool SeenByPlayerZero( );
-	int remaining = 0;
+	bool triggered = false;
+	bool exhausted = false;
 };

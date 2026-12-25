@@ -30,7 +30,7 @@ bool jkxJedi::FinishTwinHealJK3( bool rise ) {
 		ScriptedStop( );
 	}
 	if ( rise && !aifl.scripted && StartSpecialJK3( "BOTH_FORCEHEAL_STOP", NULL, 0 ) ) {
-		spawnArgs.SetInt( "twinInvincibleUntil", phaseEnd );
+		jkx::SetForceInvincibleSP( spawnArgs, false, phaseEnd );
 		return true;
 	}
 	// On interruption the rise may not own either channel. Only remove
@@ -78,7 +78,7 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 	}
 	if ( rosh ) {
 		if ( !due || !jkx::RoshWaitJK3( health, spawnArgs.GetInt( "max_health" ), RoshPartner( *this, true ) != NULL,
-										spawnArgs.GetInt( "twinInvincibleUntil" ) > now ) ) {
+										jkx::ForceInvincibleSP( spawnArgs, now ) ) ) {
 			return false;
 		}
 		StopMove( MOVE_STATUS_DONE );
@@ -162,12 +162,12 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 		}
 		const int before = partner->health;
 		partner->health	 = jkx::KothosHealJK3( before, maximum, skill, JediRandomInt( 4 + skill ) );
-		partner->spawnArgs.SetInt( "twinInvincibleUntil", now + 500 );
+		jkx::SetForceInvincibleSP( partner->spawnArgs, false, now + 500 );
 		if ( partner->health == maximum ) {
 			partner->FinishTwinHealJK3( true );
 		}
 		if ( skill ) {
-			spawnArgs.SetInt( "twinInvincibleUntil", now + 500 );
+			jkx::SetForceInvincibleSP( spawnArgs, false, now + 500 );
 		}
 		const int count = spawnArgs.GetInt( "healRoshCount", "100" ) - 1;
 		spawnArgs.SetInt( "healRoshCount", count > 0 ? count : 100 );

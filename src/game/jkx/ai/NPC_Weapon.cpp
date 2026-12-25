@@ -3,6 +3,7 @@
 #include "../combat/LedgeDive.h"
 #include "../sp/KnockbackPolicy.h"
 #include "../sp/NPCFire.h"
+#include "../sp/script/Invincibility.h"
 #include "../sp/NPCCharge.h"
 #include "../gamesys/Idle.h"
 #include "../sp/weapon/Trigger.h"
@@ -468,7 +469,7 @@ void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool forc
 	}
 	if ( locked || ( academy && victim.spawnArgs.GetBool( "darkRosh" ) &&
 					 ( victim.spawnArgs.GetBool( "waitingForTwins" ) ||
-					   victim.spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) ) {
+					   jkx::ForceInvincibleSP( victim.spawnArgs, gameLocal.time ) ) ) ) {
 		return;
 	}
 	if ( !force ) {

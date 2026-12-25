@@ -22,6 +22,17 @@ constexpr bool MultiTriggerReady( bool outcastMP, int flags, int now, int nextTh
 	return outcastMP || !player || aimDebounceTime != now;
 }
 
+constexpr bool TriggerTeamJK2MP( int flags, int side, int protectedTeam, bool friendlyFire ) {
+	return ( !protectedTeam || protectedTeam != side || friendlyFire ) && ( !( flags & 2 ) || side == 1 ) &&
+		   ( !( flags & 4 ) || side == 2 );
+}
+
+constexpr int NewTriggerOwnerJK3MP( int owner, int team1, int team2 ) {
+	// A tie (including an empty volume) leaves the last owner in control.
+	const int majority = team1 == team2 ? 0 : ( team1 > team2 ? 1 : 2 );
+	return majority == owner ? 0 : majority;
+}
+
 constexpr bool TriggerTeamJK3MP( bool touch, bool siege, int allowed, int side ) {
 	// Touch_Multi always checks alliedTeam. Direct use only checks clients
 	// in Siege and may also arrive from another world entity.

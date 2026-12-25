@@ -62,9 +62,9 @@ static constexpr const char *arenaTimersJK3MP[] = { "aimDebounce",
 template<class Dict> inline void ShiftNPCTimersJK3MP( Dict &timers, int deltaMsec ) {
 	// Player-state deadlines freeze during pause but do not belong to
 	// the NPC behavior timers discarded by TIMER_Clear2.
-	static constexpr const char *deadlines[] = { "scriptVelocityUntil", "forceHandExtendTime", "dodgeUntil",
-												 "weaponUntil",			"force_grip_until",	   "charmUntil",
-												 "mind_trick_until" };
+	static constexpr const char *deadlines[] = {
+		"scriptVelocityUntil", "forceHandExtendTime", "dodgeUntil",		  "weaponUntil",
+		"force_grip_until",	   "charmUntil",		  "mind_trick_until", "shotTime" };
 	for ( const char *name : deadlines ) {
 		int until;
 		if ( timers.GetInt( name, "0", until ) && until > 0 ) {

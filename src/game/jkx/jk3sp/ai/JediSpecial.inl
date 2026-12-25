@@ -38,7 +38,7 @@ bool jkxJedi::RechargeSwordJK3( ) {
 	// protection extends ten seconds beyond the animation, even if interrupted.
 	spawnArgs.SetBool( "script_undying", false );
 	spawnArgs.SetInt( "swordCharges", charges - 1 );
-	spawnArgs.SetInt( "swordInvincibleUntil", phaseEnd + 10000 );
+	jkx::SetForceInvincibleSP( spawnArgs, false, 0, phaseEnd + 10000 );
 	spawnArgs.SetInt( "rechargeDebounce", phaseEnd + 20000 + JediRandomInt( 10001 ) );
 	return true;
 }

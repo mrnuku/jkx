@@ -10,7 +10,16 @@ namespace jkx {
 constexpr bool InfantryWeaponJK3MP( weapon_t weapon ) {
 	return weapon == weapon_t::WP_BLASTER || weapon == weapon_t::WP_BLASTER_PISTOL ||
 		   weapon == weapon_t::WP_BRYAR_PISTOL || weapon == weapon_t::WP_REPEATER || weapon == weapon_t::WP_FLECHETTE ||
-		   weapon == weapon_t::WP_MELEE;
+		   weapon == weapon_t::WP_ROCKET_LAUNCHER || weapon == weapon_t::WP_MELEE;
+}
+
+// NPC_BSST_Attack counts the firer as an ally inside the blast radius.
+constexpr bool InfantryRocketUnsafeJK3MP( weapon_t weapon, float distanceSq ) {
+	return weapon == weapon_t::WP_ROCKET_LAUNCHER && distanceSq < 128 * 128;
+}
+
+constexpr bool InfantryGuideJK3MP( weapon_t weapon, bool moving, int skill ) {
+	return weapon == weapon_t::WP_ROCKET_LAUNCHER && !moving && skill > 1;
 }
 
 // NPC_CheckEnemyStealth requires saberHolstered == 0. A player with one
@@ -70,6 +79,8 @@ constexpr infantryBurstMP_t InfantryBurstJK3MP( weapon_t weapon, bool alternate,
 							 : infantryBurstMP_t{ 0, 0, 1000 - skill * 250 };
 		case weapon_t::WP_FLECHETTE:
 			return { 0, 0, alternate ? 2000 : 1000 };
+		case weapon_t::WP_ROCKET_LAUNCHER:
+			return { 0, 0, skill == 0 ? 2500 : skill == 1 ? 2000 : 1500 };
 		default:
 			return { 0, 0, 1000 };
 	}

@@ -475,12 +475,19 @@ bool idTrigger_Multi::BrushTrigger( ) const {
 	return spawnArgs.GetBool( "brush_trigger" ) && GetGameTitle( ) != jkx::TITLE_UNSET;
 }
 
-static bool AllowTriggerJK3MP( const idDict &args, const idPlayer *player, bool touch, int flags ) {
+static int TriggerSideMP( const idPlayer *player ) {
+	if ( !player || player->spectating || !gameLocal.IsTeamGame( ) ) {
+		return 0;
+	}
+	return player->team == TEAM_MARINE ? 1 : ( player->team == TEAM_STROGG ? 2 : 0 );
+}
+
+static bool AllowTriggerJK3MP( const idDict &args, const idPlayer *player, bool touch ) {
 	const bool siege = jkx::SiegeJK3MP( );
 	if ( args.GetBool( "siege_only" ) && !siege ) {
 		return false;
 	}
-	const int side = player ? ( player->team == TEAM_MARINE ? 1 : 2 ) : 0;
+	const int side = TriggerSideMP( player );
 	if ( !jkx::TriggerTeamJK3MP( touch, siege, args.GetInt( "alliedTeam" ), side ) ) {
 		return false;
 	}
@@ -516,6 +523,54 @@ static bool AllowTriggerJK3MP( const idDict &args, const idPlayer *player, bool 
 	return false;
 }
 
+static bool TriggerObjectivesJK3MP( idEntity &trigger, idPlayer *player ) {
+	idDict &args		= trigger.spawnArgs;
+	bool	haltTrigger = false;
+	if ( args.GetInt( "siegetrig" ) ) {
+		if ( !jkx::SiegeJK3MP( ) ) {
+			return false;
+		}
+		haltTrigger = true;
+		if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxMultiplayerPlayer &carrier = *static_cast<jkxMultiplayerPlayer *>( player );
+			jkxSiegeItem		 *item	  = carrier.HoldingObjectiveJK3MP( );
+			idEntityPtr<idEntity> self( &trigger );
+			idEntityPtr<idPlayer> source( player );
+			// The item's target3 runs first and can disable or rename the goal.
+			if ( item && item->Deliver( carrier, args.GetString( "source_targetname" ) ) ) {
+				if ( !self.GetEntity( ) || !source.GetEntity( ) ) {
+					return false;
+				}
+				haltTrigger = !*args.GetString( "source_targetname" );
+			}
+		}
+	}
+	if ( args.GetInt( "teambalance" ) ) {
+		if ( !jkx::SiegeJK3MP( ) || !TriggerSideMP( player ) ) {
+			return false;
+		}
+		int				counts[ 3 ] = { };
+		const idBounds &bounds		= trigger.GetPhysics( )->GetAbsBounds( );
+		for ( int i = 0; i < gameLocal.numClients; ++i ) {
+			idPlayer *client = gameLocal.GetClientByNum( i );
+			const int side	 = TriggerSideMP( client );
+			if ( side && client->health > 0 && client->GetInstance( ) == trigger.GetInstance( ) &&
+				 bounds.IntersectsBounds( client->GetPhysics( )->GetAbsBounds( ) ) ) {
+				++counts[ side ];
+			}
+		}
+		const int owner = jkx::NewTriggerOwnerJK3MP( args.GetInt( "trigger_owner" ), counts[ 1 ], counts[ 2 ] );
+		if ( !owner ) {
+			return false;
+		}
+		// multi_trigger records the majority before testing the item and wait
+		// gates. A delayed run uses that team even if the occupants move on.
+		args.SetInt( "trigger_owner", owner );
+		args.SetInt( "trigger_pending_team", owner );
+	}
+	return !haltTrigger;
+}
+
 void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	if ( gameLocal.isClient || spawnArgs.GetBool( "inactive" ) || spawnArgs.GetBool( "trigger_retired" ) ||
 		 spawnArgs.GetBool( "trigger_firing" ) || EventIsPosted( &EV_TriggerAction ) ) {
@@ -524,11 +579,12 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	const bool outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
 	idPlayer  *player = activator && activator->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( activator ) : NULL;
 	const int  flags  = spawnArgs.GetInt( "source_spawnflags" );
-	if ( gameLocal.isMultiplayer && !outcastMP && !AllowTriggerJK3MP( spawnArgs, player, touch, flags ) ) {
+	if ( gameLocal.isMultiplayer && !outcastMP && !AllowTriggerJK3MP( spawnArgs, player, touch ) ) {
 		return;
 	}
 	if ( outcastMP && player &&
-		 ( ( ( flags & 2 ) && player->team != TEAM_MARINE ) || ( ( flags & 4 ) && player->team != TEAM_STROGG ) ) ) {
+		 !jkx::TriggerTeamJK2MP( flags, TriggerSideMP( player ), spawnArgs.GetInt( "teamnodmg" ),
+								 cvarSystem->GetCVarBool( "g_ff_objectives" ) ) ) {
 		return;
 	}
 	if ( touch && !CheckFacing( activator ) ) {
@@ -603,23 +659,16 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 								spawnArgs.GetInt( "max_pilots", "2" ) ) ) {
 		return;
 	}
+	if ( gameLocal.isMultiplayer && !outcastMP &&
+		 ( !TriggerObjectivesJK3MP( *this, player ) || spawnArgs.GetBool( "inactive" ) ) ) {
+		return;
+	}
 	if ( !jkx::MultiTriggerReady( outcastMP, flags, now, nextTriggerTime, spawnArgs.GetInt( "painDebounceTime" ),
 								  player != NULL, spawnArgs.GetInt( "aimDebounceTime", "-1" ) ) ) {
 		return;
 	}
 	if ( !gameLocal.RequirementMet( activator, requirement, removeItem ) ) {
 		return;
-	}
-	if ( gameLocal.isMultiplayer && !outcastMP && spawnArgs.GetBool( "siegetrig" ) ) {
-		if ( !jkx::SiegeJK3MP( ) || !player || !player->IsType( jkxMultiplayerPlayer::Type ) ) {
-			return;
-		}
-		jkxMultiplayerPlayer &carrier = *static_cast<jkxMultiplayerPlayer *>( player );
-		jkxSiegeItem		 *item	  = carrier.HoldingObjectiveJK3MP( );
-		// Raven's delivery fires target3 and still lets the goal trigger run.
-		if ( !item || !item->Deliver( carrier, spawnArgs.GetString( "source_targetname" ) ) ) {
-			return;
-		}
 	}
 	if ( !outcastMP && delay > 0 ) {
 		spawnArgs.SetInt( "painDebounceTime", now );
@@ -684,6 +733,17 @@ void idTrigger_Multi::MultiTriggerRun( idEntity *activator ) {
 	// before dispatching targets, including delayed and one-shot uses.
 	if ( !outcastMP && gameLocal.world ) {
 		gameLocal.world->SetAmbientSet( spawnArgs.GetString( "source_soundset" ) );
+	}
+	if ( gameLocal.isMultiplayer && !outcastMP && spawnArgs.GetInt( "trigger_pending_team" ) ) {
+		const int	side	   = spawnArgs.GetInt( "trigger_pending_team" );
+		const idStr teamTarget = spawnArgs.GetString( side == 1 ? "source_target3" : "source_target4" );
+		if ( !teamTarget.IsEmpty( ) ) {
+			ActivateNamedTargets( teamTarget, GetName( ), source.GetEntity( ) );
+			if ( !self.GetEntity( ) ) {
+				return;
+			}
+		}
+		spawnArgs.Delete( "trigger_pending_team" );
 	}
 	const char *target = spawnArgs.GetString( "source_target" );
 	if ( *target ) {

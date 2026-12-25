@@ -40,6 +40,16 @@ constexpr int SolidClipMask( int mask, int body, bool npc, int spawnFlags, bool 
 	return !retry || ScriptChangesBodyMask( npc, spawnFlags ) ? mask | body : mask;
 }
 
+// Only Academy G_Damage checks PW_INVINCIBLE independently of FL_GODMODE.
+// In Outcast, SET_INVINCIBLE false can leave the powerup visual running.
+constexpr bool ScriptDamageGuardSP( bool academy, bool god, bool power ) {
+	return god || ( academy && power );
+}
+
+constexpr bool InvincibilityActiveSP( bool scripted, int now, int twinUntil, int swordUntil ) {
+	return scripted || twinUntil > now || swordUntil > now;
+}
+
 // Raven G_Damage checks FL_UNDYING after damage and before Killed.
 constexpr bool ScriptSurvives( int before, int after, bool undying, bool bypass ) {
 	return before > 0 && after <= 0 && undying && !bypass;

@@ -1843,9 +1843,12 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		}
 		const uint32_t bits = ReadU32( operand.data );
 		memcpy( &value, &bits, sizeof( value ) );
-		if ( !( value >= 1.0f && value <= 128.0f ) || value != float( int( value ) ) ) {
+		// Q3_Set reads the width with atoi. Keep the positive native
+		// trace-model safety range after truncating the operand.
+		if ( !( value >= 1.0f && value < 129.0f ) ) {
 			return false;
 		}
+		value = float( int( value ) );
 	} else if ( moveSpeed && operand.Text( ) != NULL ) {
 		const char	*text	= operand.Text( );
 		const size_t length = strlen( text );

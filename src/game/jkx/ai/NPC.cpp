@@ -1102,8 +1102,15 @@ bool jkxNPC::UnderPlayerCrosshair( idPlayer &player ) const {
 }
 
 bool jkxNPC::ForcedMarch( ) const {
-	return !aifl.dead && health > 0 && spawnArgs.GetBool( "forced_march" ) && !CinematicOrder( ) &&
-		   jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER;
+	if ( aifl.dead || health <= 0 || !spawnArgs.GetBool( "forced_march" ) || CinematicOrder( ) ) {
+		return false;
+	}
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return weapon != jkx::weapon_t::WP_SABER && !jkx::PreMarchClassJK3MP( jkx::ArenaSpecialist( *this, false ) );
+	}
+	return weapon != jkx::weapon_t::WP_SABER &&
+		   !( AcademyBehavior( ) && jkx::PreMarchClassJK3( spawnArgs.GetString( "npc_class" ), weapon ) );
 }
 
 bool jkxNPC::CanMove( ) const {
@@ -4785,17 +4792,9 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 		return true;
 	}
 	const idTraceModel shape( bounds );
-	const bool		   expands = !box || bounds[ 0 ].x < oldBounds[ 0 ].x || bounds[ 0 ].y < oldBounds[ 0 ].y ||
-								 bounds[ 1 ].x > oldBounds[ 1 ].x || bounds[ 1 ].y > oldBounds[ 1 ].y;
-	const bool		   linked  = clip->IsLinked( );
-	if ( expands && linked && clip->IsEnabled( ) && clip->GetContents( ) != 0 ) {
-		const idClipModel proposed( shape );
-		if ( gameLocal.Contents( this, clip->GetOrigin( ), &proposed, clip->GetAxis( ), physicsObj.GetClipMask( ),
-								 this ) != 0 ) {
-			gameLocal.Warning( "JKX_ACTOR_WIDTH_BLOCKED on '%s' (half-width %g)", GetName( ), halfWidth );
-			return false;
-		}
-	}
+	// Q3_SetWidth changes the horizontal extents synchronously. Unlike
+	// SET_SOLID it neither tests occupancy nor schedules a retry.
+	const bool linked = clip->IsLinked( );
 	// Replace only the movement hull shape. Preserve origin, height, contents,
 	// owner, enabled/link state and the SDK's separate combat hit models.
 	clip->Unlink( );
