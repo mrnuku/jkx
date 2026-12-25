@@ -131,7 +131,7 @@ static bool WriteShooters( mapWriter_t &out, const mapSettings_t &settings, idLi
 				for ( int sound = 1; sound <= 4; ++sound ) {
 					out.Text( "\"snd_kick" );
 					out.Integer( sound );
-					out.Text( "\" \"jkx/jk2/melee/punch" );
+					out.Text( "\" \"jkx/jk3/melee/punch" );
 					out.Integer( sound );
 					out.Text( "\"\n" );
 				}

@@ -62,7 +62,9 @@ inline bool PresentActorShock( idActor &actor, int endTime, idRandom &random ) {
 		const char *material = random.RandomInt( 2 ) ? "jk2/electric" : "jk2/fullbodyelectric2";
 		overlay				 = declManager->FindMaterial( material );
 		if ( random.RandomFloat( ) > 0.9f ) {
-			const char *sound = actor.spawnArgs.GetString( "snd_shocked", "sound/jk2/energy_crackle.wav" );
+			const char *sound = actor.spawnArgs.GetString(
+				"snd_shocked", actor.GetGameTitle( ) == jkx::GAME_JK3 ? "sound/jk3/effects/energy_crackle.wav"
+																	  : "sound/jk2/effects/energy_crackle.wav" );
 			actor.StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, false, NULL );
 		}
 	}

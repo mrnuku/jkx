@@ -16993,20 +16993,31 @@ static void ExportSaberBounce( assetSet_t &assets ) {
 	common->Printf( "jkxQ3Convert: exported three shared saber bounce sounds\n" );
 }
 
-static void ExportOutcastSaberSounds( const char *base ) {
+#ifdef JKX_SETUP
+static bool InstalledSound( const char *path, bool &found );
+#endif
+
+static void ExportOutcastSounds( const char *base, const char *const *samples, int count ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	// Flight and MP impact playback address individual samples, independent of the contact shaders.
-	const char *const samples[] = { "saberspin.wav", "saberspin1.wav", "saberspin2.wav", "saberspin3.wav",
-									"saberhit.mp3" };
-	for ( const char *sample : samples ) {
-		const idStr	  member = idStr( "sound/weapons/saber/" ) + sample;
-		const idStr	  output = RetailWavePath( member );
+	for ( int i = 0; i < count; ++i ) {
+		const idStr member = idStr( "sound/" ) + samples[ i ];
+		const idStr output = RetailWavePath( member );
+#ifdef JKX_SETUP
+		bool found = false;
+		if ( !InstalledSound( output, found ) ) {
+			common->Warning( "jkxQ3Convert: could not verify installed sound '%s'", output.c_str( ) );
+			return;
+		}
+		if ( found ) {
+			continue;
+		}
+#endif
 		idFile_Memory audio;
 		if ( !BuildCampaignSound( assets, member, audio ) ) {
-			common->Warning( "jkxQ3Convert: missing Outcast saber sound '%s'", member.c_str( ) );
+			common->Warning( "jkxQ3Convert: missing Outcast sound '%s'", member.c_str( ) );
 			return;
 		}
 		const int length = fileSystem->ReadFile( output, NULL );
@@ -17018,15 +17029,68 @@ static void ExportOutcastSaberSounds( const char *base ) {
 				fileSystem->FreeFile( data );
 			}
 			if ( !same ) {
-				common->Warning( "jkxQ3Convert: conflicting Outcast saber sound '%s'", output.c_str( ) );
+				common->Warning( "jkxQ3Convert: conflicting Outcast sound '%s'", output.c_str( ) );
 				return;
 			}
 		} else if ( fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
 					!PublishGeneratedFile( output, audio.GetDataPtr( ), audio.Length( ) ) ) {
-			common->Warning( "jkxQ3Convert: could not export Outcast saber sound '%s'", member.c_str( ) );
+			common->Warning( "jkxQ3Convert: could not export Outcast sound '%s'", member.c_str( ) );
 			return;
 		}
 	}
+}
+
+static void ExportOutcastSaberSounds( const char *base ) {
+	// Flight and MP impact playback address individual samples, independent of the contact shaders.
+	static const char *const samples[] = { "weapons/saber/saberspin.wav", "weapons/saber/saberspin1.wav",
+										   "weapons/saber/saberspin2.wav", "weapons/saber/saberspin3.wav",
+										   "weapons/saber/saberhit.mp3" };
+	ExportOutcastSounds( base, samples, sizeof( samples ) / sizeof( samples[ 0 ] ) );
+}
+
+static void ExportOutcastGameplaySounds( const char *base ) {
+	// Loose conversions use the same sample names as the native media pack.
+	static const char *const samples[] = { "interface/zoomstart.mp3",
+										   "interface/zoomend.mp3",
+										   "items/use_bacta.wav",
+										   "weapons/melee/punch1.mp3",
+										   "weapons/melee/punch2.mp3",
+										   "weapons/melee/punch3.mp3",
+										   "weapons/melee/punch4.mp3",
+										   "weapons/force/lightning2.wav",
+										   "chars/kyle/misc/pain25.mp3",
+										   "chars/kyle/misc/pain50.mp3",
+										   "chars/kyle/misc/pain75.mp3",
+										   "chars/kyle/misc/pain100.mp3",
+										   "chars/kyle/misc/pushed1.mp3",
+										   "chars/kyle/misc/pushed2.mp3",
+										   "chars/kyle/misc/pushed3.mp3",
+										   "chars/kyle/misc/jump1.mp3",
+										   "weapons/saber/saberhum2.wav",
+										   "weapons/saber/saberhum3.wav",
+										   "weapons/saber/saberhum4.wav",
+										   "weapons/saber/saberhum5.wav",
+										   "weapons/saber/saberhup2.mp3",
+										   "weapons/saber/saberhup3.mp3",
+										   "weapons/saber/saberhup4.mp3",
+										   "weapons/saber/saberhup5.mp3",
+										   "weapons/saber/saberhup6.mp3",
+										   "weapons/saber/saberhup7.mp3",
+										   "weapons/saber/saberhup8.mp3",
+										   "weapons/saber/saberhup9.mp3",
+										   "weapons/saber/enemy_saber_on.mp3",
+										   "weapons/saber/enemy_saber_off.mp3",
+										   "weapons/saber/bounce1.mp3",
+										   "weapons/saber/bounce2.mp3",
+										   "weapons/saber/bounce3.mp3",
+										   "weapons/saber/saber_catch.mp3",
+										   "weapons/blaster/reflect1.mp3",
+										   "weapons/blaster/reflect2.mp3",
+										   "weapons/blaster/reflect3.mp3",
+										   "weapons/baton/idle.wav",
+										   "effects/energy_crackle.wav",
+										   "player/use_sentry.mp3" };
+	ExportOutcastSounds( base, samples, sizeof( samples ) / sizeof( samples[ 0 ] ) );
 }
 
 static void ExportJK2SaberContacts( const char *base ) {
@@ -17374,11 +17438,9 @@ static void ExportJK2PlayerSaber( const char *base ) {
 		common->Warning( "jkxQ3Convert: player saber requires the Kyle presentation, directional and style bundles" );
 		return;
 	}
-	const idStr presentationOutputs[] = {
-		"sound/jk2/saber_swing.wav",		"sound/jk2/saber_block.wav",		 "sound/jk2/saber_on.wav",
-		"sound/jk2/saber_off.wav",			"sound/jk2/saber_hum.wav",			 "textures/jk2/saber_blue_core.jpg",
-		"textures/jk2/saber_blue_glow.jpg", "textures/jk2/saber_green_core.jpg", "textures/jk2/saber_green_glow.jpg",
-		"textures/jk2/saber_red_core.jpg",	"textures/jk2/saber_red_glow.jpg" };
+	const idStr presentationOutputs[] = { "textures/jk2/saber_blue_core.jpg",  "textures/jk2/saber_blue_glow.jpg",
+										  "textures/jk2/saber_green_core.jpg", "textures/jk2/saber_green_glow.jpg",
+										  "textures/jk2/saber_red_core.jpg",   "textures/jk2/saber_red_glow.jpg" };
 	for ( const idStr &path : presentationOutputs ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "jkxQ3Convert: player saber presentation output already exists: %s", path.c_str( ) );
@@ -17408,12 +17470,20 @@ static void ExportJK2PlayerSaber( const char *base ) {
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; success && i < 5; ++i ) {
 		const idStr		 source = va( "sound/weapons/saber/%s.wav", cues[ i ] );
-		const idStr		 sample = va( "sound/jk2/saber_%s.wav", names[ i ] );
-		assetReference_t reference;
-		success = ResolveIcarusSound( assets, source.c_str( ), reference ) &&
-				  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
+		const idStr		 sample	   = RetailWavePath( source );
+		bool			 installed = false;
+#ifdef JKX_SETUP
+		success = InstalledSound( sample, installed );
+#endif
+		if ( success && !installed ) {
+			assetReference_t reference;
+			success = RefreshFileSlotAvailable( sample ) && ResolveIcarusSound( assets, source.c_str( ), reference ) &&
+					  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
+			if ( success ) {
+				owned.Append( sample );
+			}
+		}
 		if ( success ) {
-			owned.Append( sample );
 			sounds += va( "saber_%s\n{\n%s%s\n}\n", names[ i ], i == 4 ? "looping\n" : "", sample.c_str( ) );
 		}
 	}

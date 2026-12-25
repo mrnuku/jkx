@@ -1004,12 +1004,26 @@ installation records matched the first generation by SHA-256 after each
 title. The staged and linked game DLLs matched at `e26bf3a7c877`.
 This verifies export and reuse. Live pickup rendering remains pending.
 
-Remove the remaining flat sound exports in the Outcast campaign and
-packaging helpers by changing the owning consumers to retail paths.
-Start with the direct sample readers behind `JEDI_SOUND_CUES` and the
-baton, shock and sentry cues. Keep catalog commands for actual conversion
-work only. Audit remaining pose-dependent rack weapons and material
-derivatives independently of the ordinary MD3 item set.
+The [gameplay sound review](../jkx-presentation-source-inventory.md#q6-gameplay-sound-bindings)
+retired the Python `JEDI_SOUND_CUES` alias table and separate baton,
+shock and sentry renames. Native loose jobs resolve retail paths.
+During installation the same commands bind existing PK3 media, including
+the five player saber shader inputs and the five spin and hit samples.
+Check the consumer paths alongside package membership.
+
+The combined setup (`.tmp/jkx/retail-pack/20261225T201325.006096Z/`)
+and Outcast-only setup (`.tmp/jkx/retail-pack/20261225T202347.656493Z/`)
+completed in 318.3 s and 131.3 s. All ten Outcast-only archives matched
+their combined copies by SHA-256. Offline restarts retained package
+timestamps and checksums. The standalone gameplay and spin jobs emitted
+45 WAVs, then left them untouched on repeat. The staged Release game
+module matched the linked DLL at `dbb07986f77c`. Gameplay playback checks
+remain in the grouped live batch.
+
+Continue the PK3 ownership review with the remaining native effect and
+weapon banks, shared bounce samples and scripted scene cues. Audit
+pose-dependent rack weapons and material derivatives independently of
+the ordinary MD3 item set.
 
 #### Q7 mounted map compilation
 

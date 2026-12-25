@@ -53,8 +53,10 @@ void jkxWeaponBaton::Strike( ) {
 stateResult_t jkxWeaponBaton::State_Raise( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_RISING );
-		viewModel->StartSoundShader( declManager->FindSound( "sound/jk2/baton_idle.wav" ), SND_CHANNEL_BODY3,
-									 SSF_LOOPING, false, NULL );
+		viewModel->StartSoundShader( declManager->FindSound( owner->GetGameTitle( ) == jkx::GAME_JK3
+																 ? "sound/jk3/weapons/baton/idle.wav"
+																 : "sound/jk2/weapons/baton/idle.wav" ),
+									 SND_CHANNEL_BODY3, SSF_LOOPING, false, NULL );
 		PlayAnim( ANIMCHANNEL_ALL, "raise", parms.blendFrames );
 		// During a weapon change the command deadline owns readiness. Initial
 		// equip and other untimed raises still wait for the SDK animation.

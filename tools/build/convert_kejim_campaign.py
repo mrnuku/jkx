@@ -224,26 +224,26 @@ def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False
     return result
 
 
-JEDI_SOUND_CUES = {
-    "binoculars_start": "sound/interface/zoomstart.mp3",
-    "binoculars_end": "sound/interface/zoomend.mp3",
-    "use_bacta": "sound/items/use_bacta.wav",
-    **{f"punch{i}": f"sound/weapons/melee/punch{i}.mp3" for i in range(1, 5)},
-    "lightning_loop": "sound/weapons/force/lightning2.wav",
-    **{f"player_pain{level}": f"sound/chars/kyle/misc/pain{level}.mp3" for level in (25, 50, 75, 100)},
-    "player_pushed1": "sound/chars/kyle/misc/pushed1.mp3",
-    "player_pushed2": "sound/chars/kyle/misc/pushed2.mp3",
-    "player_pushed3": "sound/chars/kyle/misc/pushed3.mp3",
-    "player_saber_jump": "sound/chars/kyle/misc/jump1.mp3",
-    **{f"saberhum{i}": f"sound/weapons/saber/saberhum{i}.wav" for i in range(2, 6)},
-    **{f"saberhup{i}": f"sound/weapons/saber/saberhup{i}.mp3" for i in range(2, 10)},
-    **{cue: f"sound/weapons/saber/{cue}.mp3" for cue in
-       ("enemy_saber_on", "enemy_saber_off", "bounce1", "bounce2", "bounce3", "saber_catch")},
-    **{f"blaster_reflect{i}": f"sound/weapons/blaster/reflect{i}.mp3" for i in range(1, 4)},
-}
+OUTCAST_GAMEPLAY_SOUNDS = [f"sound/jk2/{cue}.wav" for cue in (
+    "interface/zoomstart", "interface/zoomend", "items/use_bacta",
+    *(f"weapons/melee/punch{i}" for i in range(1, 5)),
+    "weapons/force/lightning2",
+    *(f"chars/kyle/misc/pain{level}" for level in (25, 50, 75, 100)),
+    *(f"chars/kyle/misc/pushed{i}" for i in range(1, 4)),
+    "chars/kyle/misc/jump1",
+    *(f"weapons/saber/saberhum{i}" for i in range(2, 6)),
+    *(f"weapons/saber/saberhup{i}" for i in range(2, 10)),
+    *(f"weapons/saber/{name}" for name in
+      ("enemy_saber_on", "enemy_saber_off", "bounce1", "bounce2", "bounce3", "saber_catch")),
+    *(f"weapons/blaster/reflect{i}" for i in range(1, 4)),
+    "weapons/baton/idle", "effects/energy_crackle", "player/use_sentry",
+)]
 
 OUTCAST_SABER_SOUNDS = [f"sound/jk2/weapons/saber/{cue}.wav" for cue in
                          ("saberspin", "saberhit", "saberspin1", "saberspin2", "saberspin3")]
+
+PLAYER_SABER_SOUNDS = [f"sound/jk2/weapons/saber/{cue}.wav" for cue in
+                       ("saberhup1", "saberblock1", "saberon", "saberoff", "saberhum1")]
 
 
 def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str) -> dict:
@@ -261,8 +261,6 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "stagedEntityDefs": staged_defs,
         "phases": PHASES,
         "movementMedia": 2,
-        "batonIdle": "sound/weapons/baton/idle.wav",
-        "droidCrackle": "sound/effects/energy_crackle.wav",
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
         "additionalOutputs": ADDITIONAL_OUTPUTS,
         "hudText": arena_text_outputs("jk2"),
@@ -270,8 +268,9 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "portraits": ["materials/jk2/portraits.mtr", "def/jk2mp_portraits.def"],
         "targeting": ["materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd"],
         "portableSentryClips": PAS_CLIPS,
-        "jediBladeCues": JEDI_SOUND_CUES,
+        "outcastGameplaySounds": OUTCAST_GAMEPLAY_SOUNDS,
         "outcastSaberSounds": OUTCAST_SABER_SOUNDS,
+        "playerSaberSounds": PLAYER_SABER_SOUNDS,
         "forcePuff": "gfx/effects/force_push.jpg",
     }
 
@@ -568,12 +567,10 @@ def export_portable_sentry(run, game: Path, retail: Path) -> None:
     commands = ["+jkxQ3Convert", "skeletal-skin", *sources, "-", "psgun"]
     for name, clip in PAS_CLIPS.items():
         commands.extend(["+jkxQ3Convert", "skeletal-anim", *sources, "psgun_" + name, *map(str, clip)])
-    commands.extend(["+jkxQ3Convert", "sound", str(retail), "sound/player/use_sentry.mp3", "use_sentry"])
     run("portable-sentry", commands)
     require_file(game / "models/jk2/psgun.md5mesh")
     for name in PAS_CLIPS:
         require_file(game / f"models/jk2/psgun_{name}.md5anim")
-    require_file(game / "sound/jk2/use_sentry.wav")
 
 
 def retail_member(retail: Path, member: str, limit: int, *, title: str = "jk2") -> bytes:
@@ -599,18 +596,15 @@ def export_force_puff(run, game: Path, retail: Path | None) -> Path:
 
 
 def export_jedi_sounds(run, game: Path, retail: Path | None) -> list[Path]:
-    samples = [Path("sound/jk2") / f"{cue}.wav" for cue in JEDI_SOUND_CUES]
+    samples = []
     commands = []
-    for sample in samples:
-        if not (game / sample).is_file():
+    for operation, paths in (("outcast-gameplay-sounds", OUTCAST_GAMEPLAY_SOUNDS),
+                             ("outcast-saber-sounds", OUTCAST_SABER_SOUNDS)):
+        if any(not (game / path).is_file() for path in paths):
             if retail is None:
-                raise ValueError("The Outcast retail base is required to convert missing Jedi sounds")
-            commands.extend(("+jkxQ3Convert", "sound", str(retail), JEDI_SOUND_CUES[sample.stem], sample.stem))
-    if any(not (game / path).is_file() for path in OUTCAST_SABER_SOUNDS):
-        if retail is None:
-            raise ValueError("The Outcast retail base is required to convert missing saber sounds")
-        commands.extend(("+jkxQ3Convert", "--title", "jk2", "outcast-saber-sounds", str(retail)))
-    samples.extend(map(Path, OUTCAST_SABER_SOUNDS))
+                raise ValueError(f"The Outcast retail base is required for {operation}")
+            commands.extend(("+jkxQ3Convert", "--title", "jk2", operation, str(retail)))
+        samples.extend(map(Path, paths))
     if commands:
         run("jedi-blade-sounds", commands)
     for sample in samples:
@@ -717,10 +711,6 @@ def export_assets(run, game: Path, retail: Path) -> None:
                            "jkxQ3Convert: exported jk2 arena text")
     for path in arena_text_outputs("jk2"):
         require_file(game / path)
-    run("baton-idle", ["+jkxQ3Convert", "sound", str(retail), "sound/weapons/baton/idle.wav", "baton_idle"])
-    require_file(game / "sound/jk2/baton_idle.wav")
-    run("droid-crackle", ["+jkxQ3Convert", "sound", str(retail), "sound/effects/energy_crackle.wav", "energy_crackle"])
-    require_file(game / "sound/jk2/energy_crackle.wav")
     export_jedi_sounds(run, game, retail)
     export_force_puff(run, game, retail)
     export_jan_movement(run, game, retail)
@@ -736,6 +726,9 @@ def export_assets(run, game: Path, retail: Path) -> None:
             require_file(game / relative)
             if name in ADDITIONAL_OUTPUTS:
                 require_file(game / ADDITIONAL_OUTPUTS[name])
+            if name == "jk2-player-saber":
+                for sample in PLAYER_SABER_SOUNDS:
+                    require_file(game / sample)
             if name == "jk2-classic-hud":
                 require_file(game / "materials/jk2/view_border.mtr")
                 require_file(game / "def/jk2_credits.def")

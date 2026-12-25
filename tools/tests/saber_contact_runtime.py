@@ -346,7 +346,7 @@ def check_catch_attack(root, profile, q4, native_run):
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                 "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
     trace = (game / "logs" / (label + ".log")).read_text(errors="replace")
-    caught = re.search(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch.wav ", trace, re.M)
+    caught = re.search(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/weapons/saber/saber_catch.wav ", trace, re.M)
     assert caught and "JKX_PLAYER_SABER_THROW" in trace[:caught.start()], "No player throw and catch"
     attack = re.search(r"^SABER_BIND actor=player1 .*?clip=(BOTH_[SA]\d_\S+) .*?start=(\d+) ", trace[caught.end():], re.M)
     assert attack and "CATCH_ATTACK_DONE" in trace, "No player attack after catching the hilt"
@@ -430,7 +430,7 @@ def check_brush_throw(root, profile, q4, native_run):
     first_throw = trace.split("PLAYER_BRUSH_DONE", 1)[0]
     held, flight = first_throw.split("JKX_PLAYER_SABER_THROW rank=3", 1)
     flight, caught = flight.split("JKX_PLAYER_SABER_CATCH", 1)
-    cue = "sound/jk2/saberhum4.wav"
+    cue = "sound/jk2/weapons/saber/saberhum4.wav"
     with wave.open(str(runtime / "jkx" / cue)) as sound:
         duration = sound.getnframes() * 1000 // sound.getframerate()
     changes = re.compile(r"^SABER_HELD_HUM t=\d+ actor=player1 (.+)$", re.M)
@@ -459,7 +459,7 @@ def check_brush_throw(root, profile, q4, native_run):
         if state == "lit":
             assert re.search(rf"DUEL_THROW_WALL t={t} actor=player1 returning=0 .*solid=wall_panel", section)
         else:
-            assert re.search(rf"SABER_HILT_SOUND t={t} owner=player1 sample=sound/jk2/bounce", section)
+            assert re.search(rf"SABER_HILT_SOUND t={t} owner=player1 sample=sound/jk2/weapons/saber/bounce", section)
             assert "PLAYER_HILT_SETTLE" in section
 
         print(f"{state} impact at {pairs[0][0][0]} ms, origin {pairs[0][0][4]}, alert level {level}")
@@ -761,7 +761,7 @@ def check_holstered_recovery(text):
         for sample in retained:
             values = tuple(map(float, sample.split()))
             assert len(values) == 3 and all(abs(a - b) <= 0.011 for a, b in zip(values, expected)), (values, expected)
-        catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/saber_catch\.wav ", interval, re.M)
+        catches = re.findall(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/weapons/saber/saber_catch\.wav ", interval, re.M)
         assert catches == [str(settled + (15000 // 16 + 1) * 16)], (settled, catches)
         assert interval.count("weapon=weapon_bryar loose=0 active=0") == 1, interval[-1800:]
     print(f"Live and restored hilts recovered once, {int(catches[0]) - settled} ms after settling, with the Bryar equipped")
@@ -769,16 +769,16 @@ def check_holstered_recovery(text):
     fired = text.split("FIRE_WITH_LOOSE_HILT ", 1)[1].split("END_FIRE_WITH_LOOSE_HILT", 1)[0]
     ammo = [int(value) for value in re.findall(r"^testMissionAmmo: type=ammo_blaster amount=(\d+)", fired, re.M)]
     assert len(ammo) == 2 and ammo[0] - ammo[1] == 1, ammo
-    assert "weapon=weapon_bryar loose=1 active=0" in fired and "sample=sound/jk2/saber_catch.wav" not in fired
+    assert "weapon=weapon_bryar loose=1 active=0" in fired and "sample=sound/jk2/weapons/saber/saber_catch.wav" not in fired
     print(f"Bryar fired one shot ({ammo[0]} to {ammo[1]} cells) while the saber stayed loose")
     reselected = text.partition("RESELECT_LOOSE_SABER")[2].partition("RESELECT_LOOSE_END")[0]
     assert "weapon=weapon_saber loose=1 active=0" in reselected and "JKX_PLAYER_SABER_CATCH" in reselected and "weapon=weapon_saber loose=0 active=1" in reselected
     touched = text.partition("TOUCH_LOOSE_SABER")[2].partition("TOUCH_LOOSE_END")[0]
     sounds = re.findall(r"SABER_HILT_SOUND .*?sample=(\S+) origin=(.*?) duration=(\d+)", touched)
-    assert sounds and sounds[-1][0] == "sound/jk2/saber_catch.wav", sounds
+    assert sounds and sounds[-1][0] == "sound/jk2/weapons/saber/saber_catch.wav", sounds
     drops = [origin for sample, origin, duration in sounds if sample == "saber_off" and int(duration) > 0]
     assert drops and drops[-1] == sounds[-1][1], sounds
-    assert "sample=sound/jk2/saber_catch.wav" in touched and "weapon=weapon_saber loose=0 active=1" in touched
+    assert "sample=sound/jk2/weapons/saber/saber_catch.wav" in touched and "weapon=weapon_saber loose=0 active=1" in touched
 
 
 def check_throw_ranks(text):
@@ -787,7 +787,7 @@ def check_throw_ranks(text):
         assert low and "JKX_PLAYER_SABER_THROW" not in low, f"Rank {rank} launched below the 20-point reserve"
         trial = text.partition(f"THROW_CASE_{rank}")[2].partition(f"THROW_END_{rank}")[0]
         sounds = re.findall(r"^SABER_FLIGHT_SOUND .*?actor=player1 sample=(\S+) origin=(.*?) duration=(\d+)$", trial, re.M)
-        assert [sample for sample, _, _ in sounds] == [f"sound/jk2/weapons/saber/saberspin{4-rank}.wav", "sound/jk2/saberhum4.wav"], sounds
+        assert [sample for sample, _, _ in sounds] == [f"sound/jk2/weapons/saber/saberspin{4-rank}.wav", "sound/jk2/weapons/saber/saberhum4.wav"], sounds
         assert all(int(duration) > 0 for _, _, duration in sounds) and sounds[0][1] != sounds[1][1], sounds
         aim = re.findall(r"^SABER_THROW_AIM t=\d+ actor=player1 range=([\d.]+) posed=(\d) eyeOffset=([\d.]+) handOffset=([\d.]+)$", trial, re.M)
         assert aim and float(aim[0][0]) == (256 if rank == 1 else 400)
@@ -1668,13 +1668,13 @@ void prepareTravel() {
     if args.flight_audio_reload:
         original, restored = text.split("AUDIO_ORIGINAL ", 1)[1].split("AUDIO_RESTORED ", 1)
         restored, return_only = restored.split("RETURN_RESTORED ", 1)
-        for section, cues in ((original, ("weapons/saber/saberspin3", "saberhum4", "saberhum4")),
-                              (restored, ("weapons/saber/saberspin3", "saberhum4", "saberhum4")),
+        for section, cues in ((original, ("saberspin3", "saberhum4", "saberhum4")),
+                              (restored, ("saberspin3", "saberhum4", "saberhum4")),
                               (return_only, ("saberhum4", "saberhum4"))):
             snapshots = re.findall(r"SOUND_OUTPUT .*?SOUND_VOICES_END", section, re.S)
             assert len(snapshots) == len(cues)
             for snapshot, cue in zip(snapshots, cues, strict=True):
-                playing = re.findall(r"^SOUND_VOICE .*?state=playing .*?sample=sound/jk2/(weapons/saber/saberspin\d+|saberhum\d+)\.wav$", snapshot, re.M)
+                playing = re.findall(r"^SOUND_VOICE .*?state=playing .*?sample=sound/jk2/weapons/saber/(saberspin\d+|saberhum\d+)\.wav$", snapshot, re.M)
                 assert playing == [cue], (cue, playing)
             assert section.count("JKX_PLAYER_SABER_CATCH") == 1
         transition = r"^SABER_FLIGHT_SOUND .*actor=player1 .+$"
@@ -2085,7 +2085,7 @@ void prepareTravel() {
     expiry = re.search(r"LOOSE_SABER_EXPIRE t=(\d+) death=(\d+) settled=(\d+)", death)
     assert release and expiry and release[1] == expiry[2]
     assert int(expiry[3]) < int(expiry[1]) and 5000 < int(expiry[1]) - int(expiry[2]) <= 5016
-    assert "sample=sound/jk2/saber_catch.wav" not in death
+    assert "sample=sound/jk2/weapons/saber/saber_catch.wav" not in death
     toggled = text.partition("PLAYER_SWITCH_BLADE_OFF")[2].partition("PLAYER_SWITCH_END")[0]
     assert "JKX_PLAYER_SABER_THROW rank=1" in toggled and "PLAYER_HILT_SETTLE" in toggled
     assert "sample=saber_off" in toggled and "JKX_PLAYER_SABER_CATCH" not in toggled
@@ -2095,7 +2095,7 @@ void prepareTravel() {
     assert abs(float(bounce[3]) - 10) < 0.02 and "remaining=299 solid=throw_panel" in wall
     assert "JKX_PLAYER_SABER_CATCH" in wall[bounce.end():]
     after_off = wall[bounce.end():].partition("sample=saber_off")[2].partition("JKX_PLAYER_SABER_CATCH")
-    assert after_off[1] and "sample=sound/jk2/saber_catch.wav" in after_off[0]
+    assert after_off[1] and "sample=sound/jk2/weapons/saber/saber_catch.wav" in after_off[0]
     assert "SABER_PLAYER_FLIGHT" not in after_off[0] and "PLAYER_HILT_SETTLE" not in after_off[0]
     print(bounce[0])
     if "JKX_DUELIST_HIT player1 throw_target" not in text:

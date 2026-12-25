@@ -214,6 +214,11 @@ public:
 	}
 
 	bool HasOutput( const char *path ) override {
+		// During export, a catalog requirement can be satisfied by a verified
+		// title pack. Only actual spool entries participate in publication.
+		if ( activeConversion && activeConversion->audio && activeConversion->installedSounds.FindKey( path ) ) {
+			return true;
+		}
 		const int i = Find( path );
 		return i >= 0 && entries[ i ].length > 0;
 	}

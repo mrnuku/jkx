@@ -68,7 +68,7 @@ entityDef player_outcast_mp {
 	"snd_kick2" "jkx/jk2/melee/punch2"
 	"snd_kick3" "jkx/jk2/melee/punch3"
 	"snd_kick4" "jkx/jk2/melee/punch4"
-	"snd_shocked" "sound/jk2/energy_crackle.wav"
+	"snd_shocked" "sound/jk2/effects/energy_crackle.wav"
 	"def_force_assets" "force_assets"
 	"snd_speed" "jkx/jk2/force/speed"
 	"snd_speed_loop" "jkx/jk2/force/speed_loop"

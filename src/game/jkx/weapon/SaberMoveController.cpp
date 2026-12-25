@@ -282,7 +282,8 @@ void jkxSaberMoveController::PlaySwingSound( idActor &actor, saberMoveName_t mov
 	const int	cue	   = first + jk2::RandomInteger( gameLocal.random, 3 );
 	const char *sample = academy ? jkx::ProfileSwingJK3( actor, false ) : NULL;
 	if ( !sample ) {
-		sample = cue == 1 ? "sound/jk2/saber_swing.wav" : va( "sound/jk2/saberhup%d.wav", cue );
+		sample =
+			va( academy ? "sound/jk3/weapons/saber/saberhup%d.wav" : "sound/jk2/weapons/saber/saberhup%d.wav", cue );
 	}
 	int			duration = 0;
 	actor.StartSoundShader( declManager->FindSound( sample ), SND_CHANNEL_WEAPON, 0, false, &duration );
@@ -3186,14 +3187,16 @@ void PlayLockExertion( idActor &actor ) {
 	int			variant	 = 0;
 	int			duration = 0;
 	if ( choice == 0 ) {
-		cue = player ? "sound/jk2/player_saber_jump.wav" : actor.spawnArgs.GetString( "snd_jump" );
+		cue = player ? jkx::SaberJumpSample( actor ) : actor.spawnArgs.GetString( "snd_jump" );
 		if ( *cue ) {
 			actor.StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_ANY, 0, false, &duration );
 		}
 	} else {
 		variant = 1 + jk2::RandomInteger( gameLocal.random, 3 );
 		if ( player ) {
-			cue = va( "sound/jk2/player_pushed%d.wav", variant );
+			cue = va( actor.GetGameTitle( ) == jkx::GAME_JK3 ? "sound/jk3/chars/kyle/misc/pushed%d.wav"
+															 : "sound/jk2/chars/kyle/misc/pushed%d.wav",
+					  variant );
 			actor.StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_VOICE, 0, false, &duration );
 		} else {
 			static const char *const cues[] = { "snd_anger", "snd_taunt", "snd_gloat" };
@@ -3216,7 +3219,9 @@ int PlaySaberPainVoice( idActor &actor, int value ) {
 		const int				 tier	= Min( value / 25, 3 );
 		static const char *const cues[] = { "snd_pain_small", "snd_pain_medium", "snd_pain_large", "snd_pain_huge" };
 		if ( actor.IsType( idPlayer::Type ) ) {
-			const char *path = va( "sound/jk2/player_pain%d.wav", 100 - 25 * tier );
+			const char *path = va( actor.GetGameTitle( ) == jkx::GAME_JK3 ? "sound/jk3/chars/kyle/misc/pain%d.wav"
+																		  : "sound/jk2/chars/kyle/misc/pain%d.wav",
+								   100 - 25 * tier );
 			actor.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_VOICE, 0, false, &length );
 		} else {
 			actor.StartSound( cues[ tier ], SND_CHANNEL_VOICE, 0, false, &length );
@@ -4139,8 +4144,8 @@ void jkxSaberMoveController::BreakSaberLock( idActor &actor, saberLockResult_t r
 	}
 	// PM_SaberLockBreak issues EV_JUMP on the initiator and on both sides of a stalemate.
 	if ( winner || result == LOCK_STALEMATE ) {
-		const char *voice = actor.IsType( idPlayer::Type ) ? "sound/jk2/player_saber_jump.wav"
-														   : actor.spawnArgs.GetString( "snd_jump" );
+		const char *voice =
+			actor.IsType( idPlayer::Type ) ? jkx::SaberJumpSample( actor ) : actor.spawnArgs.GetString( "snd_jump" );
 		if ( *voice ) {
 			const idSoundShader *sound	  = declManager->FindSound( voice );
 			int					 duration = 0;
@@ -5018,7 +5023,10 @@ static void ResolveFlightMissiles( ) {
 										  EC_IMPACT );
 				}
 				jkx::PlayHiltSound( *owner, origin,
-									va( "sound/jk2/blaster_reflect%d.wav", 1 + gameLocal.random.RandomInt( 3 ) ) );
+									va( owner->GetGameTitle( ) == jkx::GAME_JK3
+											? "sound/jk3/weapons/blaster/reflect%d.wav"
+											: "sound/jk2/weapons/blaster/reflect%d.wav",
+										1 + gameLocal.random.RandomInt( 3 ) ) );
 				if ( d_saberBattleLog.GetBool( ) ) {
 					gameLocal.Printf( "SABER_FLIGHT_REFLECT t=%d owner=%s missile=%s gap=%.2f speed=%.2f after=%.2f\n",
 									  gameLocal.time, owner->GetName( ), missile->GetName( ), gap, velocity.Length( ),

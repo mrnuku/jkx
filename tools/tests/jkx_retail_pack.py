@@ -115,6 +115,27 @@ def check_audio_owners(files, owners, title):
             if not sample.startswith(f"sound/{title}/") or not owners.get(sample, "").startswith(f"assets_{title}2"):
                 raise ValueError(f"{key} does not use a retail media member for {sample}")
     obsolete = (f"sound/jkx/{title}/music/",)
+    from convert_kejim_campaign import OUTCAST_GAMEPLAY_SOUNDS, PLAYER_SABER_SOUNDS
+    samples = set(OUTCAST_GAMEPLAY_SOUNDS + PLAYER_SABER_SOUNDS)
+    if len(samples) != 45:
+        raise ValueError("Incomplete gameplay and player saber sample set")
+    for path in samples:
+        sample = path.replace("sound/jk2/", f"sound/{title}/", 1)
+        if not owners.get(sample, "").startswith(f"assets_{title}2"):
+            raise ValueError(f"Unbound gameplay sample {sample}")
+    if title == "jk2":
+        key = "sound/player_saber.sndshd"
+        with ZipFile(files[owners[key]]) as archive:
+            shader = archive.read(key).decode("ascii")
+            if set(re.findall(r"sound/[^\s]+\.wav", shader)) != set(PLAYER_SABER_SOUNDS):
+                raise ValueError("Outcast player saber bank does not reference its retail samples")
+        old = re.compile(r"sound/jk2/(?:binoculars_(?:start|end)|use_bacta|punch[1-4]|lightning_loop|"
+                         r"player_(?:pain\d+|pushed[1-3]|saber_jump)|saberhum[2-5]|saberhup[2-9]|"
+                         r"enemy_saber_(?:on|off)|bounce[1-3]|saber_(?:catch|swing|block|on|off|hum)|"
+                         r"blaster_reflect[1-3]|baton_idle|energy_crackle|use_sentry)\.wav")
+        aliases = sorted(filter(old.fullmatch, owners))
+        if aliases:
+            raise ValueError(f"Obsolete Outcast gameplay sample aliases {aliases}")
     for cue in ("saberspin", "saberspin1", "saberspin2", "saberspin3", "saberhit"):
         sample = f"sound/{title}/weapons/saber/{cue}.wav"
         if not owners.get(sample, "").startswith(f"assets_{title}2"):
@@ -225,6 +246,8 @@ def check_item_reuse(log, title):
 
 
 def check_audio_reuse(log, title):
+    if title == "jk2" and "jkxQ3Convert: jk2 bound 50 direct retail samples" not in log:
+        raise ValueError("Missing direct Outcast bindings to the installed sound volumes")
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) decoded samples, (\d+) independent conversions", log)
     if not match or not int(match[1]) or "could not reuse verified audio" in log:
         raise ValueError(f"{title} did not consume verified media during campaign export")

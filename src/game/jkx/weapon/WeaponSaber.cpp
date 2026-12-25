@@ -445,7 +445,7 @@ void jkxWeaponSaber::PlayerPainEvent( idPlayer &player, int health ) {
 		static const char *const cues[] = { "snd_pain_small", "snd_pain_medium", "snd_pain_large", "snd_pain_huge" };
 		player.StartSound( cues[ tier ], SND_CHANNEL_VOICE, 0, false, NULL );
 	} else {
-		const char *path = va( "sound/jk2/player_pain%d.wav", 100 - 25 * tier );
+		const char *path = va( "sound/jk2/chars/kyle/misc/pain%d.wav", 100 - 25 * tier );
 		player.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_VOICE, 0, false, NULL );
 	}
 	player.spawnArgs.SetInt( "painVoiceUntil", now + 500 );
@@ -1712,7 +1712,7 @@ void jkxWeaponSaber::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		return;
 	}
 	if ( jkx::RecoverDroppedSaberSP( gameLocal.time, settled, true ) ) {
-		jkx::PlayHiltSound( *owner, position, "sound/jk2/saber_catch.wav" );
+		jkx::PlayHiltSound( *owner, position, jkx::SaberCatchSample( *owner ) );
 		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 			gameLocal.Printf( "PLAYER_HILT_TIMEOUT t=%d settled=%d position=%s\n", gameLocal.time, settled,
 							  position.ToString( 2 ) );
@@ -1837,7 +1837,7 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 		bool	startSolid;
 		jkx::TraceSaberCatch( *owner, hand, catchTrace, startSolid );
 		if ( !startSolid && catchTrace.fraction >= 1.0f && !jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
-			jkx::PlayHiltSound( *owner, position, "sound/jk2/saber_catch.wav" );
+			jkx::PlayHiltSound( *owner, position, jkx::SaberCatchSample( *owner ) );
 			ClearThrow( );
 			ActivateFlyingSaberSP( *owner, true );
 			SetBladeTravel( true, false );
@@ -4194,7 +4194,7 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		}
 		int jumpMsec  = 0;
 		int forceMsec = 0;
-		owner->StartSoundShader( declManager->FindSound( "sound/jk2/player_saber_jump.wav" ), SND_CHANNEL_ANY, 0, false,
+		owner->StartSoundShader( declManager->FindSound( jkx::SaberJumpSample( *owner ) ), SND_CHANNEL_ANY, 0, false,
 								 &jumpMsec );
 		if ( move != jkx::LS_A_LUNGE ) {
 			if ( !network ) {

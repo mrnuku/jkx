@@ -81,7 +81,8 @@ static bool PlayRicochet( idProjectile &missile, const trace_t &trace, const idV
 	}
 	if ( distanceSquared <= 800.0f * 800.0f ) {
 		if ( cue == ricochet_t::BLASTER ) {
-			RicochetSound( missile, origin, "jkx/blaster/deflect" );
+			RicochetSound( missile, origin,
+						   missile.GetGameTitle( ) == GAME_JK3 ? "jkx/jk3/blaster/deflect" : "jkx/blaster/deflect" );
 		} else if ( cue == ricochet_t::BOWCASTER ) {
 			RicochetSound( missile, origin, "bowcaster_ricochet" );
 		} else if ( cue == ricochet_t::FLECHETTE ) {

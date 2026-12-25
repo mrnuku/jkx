@@ -86,6 +86,12 @@ class CampaignAssetClosure(unittest.TestCase):
         self.assertIn(game / "def/jk2_arsenal_data.def", checked)
         self.assertIn(game / "def/arsenal_pickups.def", checked)
         self.assertIn(game / "models/jk2/items/rockets.lwo", checked)
+        self.assertEqual(dict(calls)["jedi-blade-sounds"], [
+            "+jkxQ3Convert", "--title", "jk2", "outcast-gameplay-sounds", str(retail),
+            "+jkxQ3Convert", "--title", "jk2", "outcast-saber-sounds", str(retail),
+        ])
+        for sample in module.OUTCAST_GAMEPLAY_SOUNDS + module.OUTCAST_SABER_SOUNDS + module.PLAYER_SABER_SOUNDS:
+            self.assertIn(game / sample, checked)
         for media in ("models/jk2/demp2_shell.lwo", "textures/jk2/demp2_shell.jpg",
                       "materials/jk2/demp2_shell.mtr", "effects/jk2/demp2_shell_1300_2.fx",
                       "effects/jk2/demp2_shell_1300_4.fx",

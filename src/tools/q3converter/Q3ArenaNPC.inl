@@ -740,7 +740,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	if ( !campaign && !idStr::Icmp( profile.GetString( "weapon" ), "WP_MELEE" ) ) {
 		for ( int i = 1; i <= 4; ++i ) {
-			fields += va( "\"snd_kick%d\" \"jkx/jk2/melee/punch%d\"\n", i, i );
+			fields += va( "\"snd_kick%d\" \"jkx/jk3/melee/punch%d\"\n", i, i );
 		}
 	}
 	if ( saber ) {

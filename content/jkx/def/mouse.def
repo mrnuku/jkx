@@ -17,7 +17,7 @@ entityDef mouse_actor {
 	"snd_pain50" "mouse_pain50"
 	"snd_pain75" "mouse_pain75"
 	"snd_pain100" "mouse_pain100"
-	"snd_shocked" "sound/jk2/energy_crackle.wav"
+	"snd_shocked" "sound/jk2/effects/energy_crackle.wav"
 	"fx_death" "effects/jk2/small_explode"
 	"snd_motor" "mouse_motor"
 }
