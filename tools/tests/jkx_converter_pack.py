@@ -2,6 +2,7 @@
 
 import argparse
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from q3_wave_native import sample
+from pit2_map import generate
 
 IMAGES = "assets_jk20.pk4"
 AUDIO = "assets_jk22.pk4"
@@ -56,7 +58,12 @@ def worker(q4, base, profile, logs, label, mode="pack", *, title="jk2", reject=F
     command = ["+set", "jkx_worker", "1"]
     if label == "first":
         command.extend(("+jkxQ3Convert", "test-pack"))
-    command.extend(("+jkxQ3Convert", "--title", title, mode, str(base)))
+        pit = RUNTIME / "jkx/maps/jk2/pit.map"
+        if pit.is_file():
+            command.extend(("+jkxQ3Convert", "test-pit-variant", str(pit)))
+    command.extend(("+jkxQ3Convert", "--title", title, mode))
+    if mode != "remove":
+        command.append(str(base))
     engine = profile / f"jkx/logs/{label}.log"
     try:
         text = native_run(CLIENT, RUNTIME, q4, profile, cache, label, command, 180, render_api="vulkan")
@@ -69,6 +76,10 @@ def worker(q4, base, profile, logs, label, mode="pack", *, title="jk2", reject=F
     log = engine.read_text(encoding="utf-8", errors="replace")
     if label == "first" and "jkxQ3Convert: pack fixtures passed" not in log:
         raise RuntimeError("Missing native pack fixture receipt")
+    if label == "first" and pit.is_file():
+        expected = generate(pit.read_text(encoding="utf-8")).encode("utf-8")
+        if f"jkxQ3Convert: Pit2 variant {len(expected)} {sha256(expected).hexdigest()}" not in log:
+            raise RuntimeError("Native Pit2 derivation differs from the standalone recipe")
     if (f"jkxQ3Convert: {mode} failed for {title}" in log) != reject:
         raise RuntimeError(f"Unexpected {mode} result, see {logs / engine.name}")
     if list((profile / "jkx").rglob("*.pending")):
@@ -131,6 +142,21 @@ def check_damaged(q4, base, profile, logs, label, owner):
         raise ValueError(f"The exporter overwrote a modified installation after changing {owner}")
 
 
+def check_removal(q4, profile, logs, title, sibling, remaining):
+    root = profile / "jkx/products"
+    # Neither a locally installed package nor a user's own notes are owned.
+    with ZipFile(root / "custom.pk4", "w") as archive:
+        archive.writestr("custom/readme.txt", b"Keep this package")
+    (root / "notes.txt").write_bytes(b"Keep this file")
+    unrelated = {name: sha256_file(root / name) for name in ("custom.pk4", "notes.txt")}
+    worker(q4, None, profile, logs, f"remove_{title}", "remove", title=title)
+    if hashes(root) != remaining | unrelated:
+        raise ValueError(f"Removing {title} did not preserve the standalone {sibling} installation and user files")
+    worker(q4, None, profile, logs, f"remove_last_{sibling}", "remove", title=sibling)
+    if hashes(root) != unrelated:
+        raise ValueError(f"Removing the last title {sibling} left products or changed user files")
+
+
 def run(q4):
     logs = ROOT / ".tmp/jkx/converter-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
@@ -161,12 +187,20 @@ def run(q4):
         other = reverse / "jkx/products"
         worker(q4, base, reverse, logs, "academy", title="jk3")
         inspect_pack(other, academy)
+        academy_only = hashes(other)
         worker(q4, base, reverse, logs, "jk3_then_jk2")
         inspect_pack(other, combined)
         merged = hashes(both)
         if merged != hashes(other) or any((both / k).read_bytes() != (other / k).read_bytes() for k in merged):
             raise ValueError("Combined installations depend on title order")
         check_damaged(q4, base, reverse, logs, "damaged_academy", "assets_jk30.pk4")
+        damaged = hashes(other)
+        worker(q4, None, reverse, logs, "remove_damaged_sibling", "remove", title="jk2", reject=True)
+        if hashes(other) != damaged:
+            raise ValueError("Removing JK2 with a damaged Academy sibling changed the installation")
+        shutil.copyfile(both / "assets_jk30.pk4", other / "assets_jk30.pk4")
+        check_removal(q4, reverse, logs, "jk2", "jk3", academy_only)
+        check_removal(q4, repeat, logs, "jk3", "jk2", original)
 
         loose = Path(tmp) / "loose"
         worker(q4, base, loose, logs, "loose", "loose")
@@ -192,7 +226,8 @@ def run(q4):
             raise ValueError("One changed texture must replace only the image package")
 
         check_damaged(q4, base, first, logs, "damaged", IMAGES)
-        summary = {"original": original, "changed": changed, "combined": merged, "members": sorted(packed)}
+        summary = {"original": original, "academy": academy_only, "changed": changed,
+                   "combined": merged, "members": sorted(packed)}
         (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("Package checks passed", original, flush=True)
 

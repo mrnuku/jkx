@@ -20015,6 +20015,7 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3Cache.inl"
 #include "Q3PackWriter.inl"
 #include "Q3Publish.inl"
+#include "Q3PitVariant.inl"
 #include "Q3Products.inl"
 #include "Q3ProductIndex.inl"
 
@@ -20030,6 +20031,23 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 }
 
 static void DispatchConversion( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "test-pit-variant" ) ) {
+		idFileLocal	 input( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
+		idList<char> bytes;
+		idStr		 variant;
+		if ( static_cast<idFile *>( input ) && input->Length( ) > 0 && input->Length( ) <= 64 * 1024 * 1024 ) {
+			bytes.SetNum( input->Length( ) );
+			if ( input->Read( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) &&
+				 BuildPitVariant( bytes.Ptr( ), bytes.Num( ), variant ) && TestPitVariant( ) ) {
+				char hash[ 65 ];
+				HashSourceBytes( reinterpret_cast<const byte *>( variant.c_str( ) ), variant.Length( ), hash );
+				common->Printf( "jkxQ3Convert: Pit2 variant %d %s\n", variant.Length( ), hash );
+				return;
+			}
+		}
+		common->Warning( "jkxQ3Convert: Pit2 recipe validation failed" );
+		return;
+	}
 	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-pack" ) ) {
 		idStr dir = fileSystem->RelativePathToOSPath( "pack-fixtures/jkx-publish.lock", "fs_savepath" );
 		fileSystem->CreateOSPath( dir );

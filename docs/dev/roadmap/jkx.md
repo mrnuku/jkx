@@ -612,6 +612,18 @@ decoding, compression, verification and map costs before moving more
 expensive jobs into setup. These timings exclude the installer UI,
 scene packs and remaining gameplay assets.
 
+The [Pit2 entity delta](../../../src/tools/q3converter/Q3PitVariant.inc)
+is shared by the standalone build helper and the native converter.
+`jkxQ3Convert test-pit-variant <converted-pit.map>` derives the map in
+memory and reports its size and SHA-256 without replacing an editor file.
+On the staged Pit input the native and standalone recipes matched the
+existing Pit2 map (115,001 bytes, SHA-256
+`5f4bfbd2aa9028456356caf404b94dbc952d33e3c525e147477c895100b6b260`).
+The expanded 15-worker package fixture also passed removal of either
+title, removal of the last title, damaged sibling rejection and retention
+of an unrelated PK4 and text file. The journal fixture exercised rollback
+of interrupted removals. See `.tmp/jkx/converter-pack/20261225T161404.392105Z/`.
+
 #### Automatic installer verification
 
 Maintain two small local records outside the generated archives.
