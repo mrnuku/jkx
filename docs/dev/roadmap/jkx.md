@@ -624,6 +624,32 @@ title, removal of the last title, damaged sibling rejection and retention
 of an unrelated PK4 and text file. The journal fixture exercised rollback
 of interrupted removals. See `.tmp/jkx/converter-pack/20261225T161404.392105Z/`.
 
+The setup worker now passes `@jk2/pit` and equivalent catalog IDs to
+scene, waypoint and Sight grid export. Native commands use the winning
+PK3 member and check the title, release status, stem and source kind.
+The existing loose BSP input remains available for development.
+
+On client `6ca8895b481d`, `tools/build/benchmark_jkx_bsp.py --from-pk3`
+with both retail roots and the Q0 campaign references matched the source
+BSP hashes, brush counts, maps, entity reports and scripts. Single full
+exports took 74.021 s for Kejim Post, 44.358 s for Yavin1 and 43.807 s
+for Yavin1b. They still include the existing scene-dependent asset work.
+See `.tmp/jkx/bsp-benchmark/20261225T161510.983095Z/results.json`.
+
+`tools/tests/jkx_setup_scenes.py` compared Pit with a fresh loose export
+from the retail Outcast `assets0.pk3`. Both paths produced identical
+Pit and derived Pit2 maps. Both include waypoint marker entities missing
+from the older staged maps. Neither staged map was updated. The Pit
+waypoint graph and Yavin1b Sight grid matched staged bytes. Direct BSP
+requests for a derived map, an experimental map and a mismatched title
+were rejected. See `.tmp/jkx/setup-scenes/20261225T161856.968447Z/`.
+
+Q6 remains open for routing the scene writers and their intermediate
+reads through the package sink, linking the derived map into setup,
+publishing the remaining base declarations and gameplay dependencies,
+and measuring the integrated installer. The command comparisons above
+do not establish a playable installation without loose data.
+
 #### Automatic installer verification
 
 Maintain two small local records outside the generated archives.

@@ -78,8 +78,8 @@ def measure(log, stem):
     return elapsed, int(receipts[0])
 
 
-def sample(stem, bsp, base, q4, output, label):
-    args = scene(stem, bsp, base)
+def sample(stem, bsp, base, q4, output, label, from_pk3=False):
+    args = scene(stem, f"@{TITLES[stem]}/{stem}" if from_pk3 else bsp, base)
     with tempfile.TemporaryDirectory(prefix="bsp-", dir=SCRATCH) as tmp:
         profile = Path(tmp)
         cache = profile / "cache"
@@ -107,6 +107,10 @@ def sample(stem, bsp, base, q4, output, label):
         log = (output / f"{label}.log").read_text(encoding="utf8", errors="replace")
         if re.search(r"extra commands were ignored|(?:FATAL )?ERROR:", text, re.I):
             raise RuntimeError(f"Check conversion diagnostics in {output}")
+        if from_pk3:
+            receipt = f"jkxQ3Convert: scene input maps/{stem}.bsp {bsp.stat().st_size} {sha256_file(bsp)}"
+            if log.count(receipt) != 1:
+                raise ValueError(f"{stem} PK3 source differs from the reference BSP, see {output}")
         warnings = re.findall(r"WARNING: .*?jkxQ3Convert: (.*)", log, re.I)
         if warnings:
             print(f"{label} conversion warnings: {len(warnings)} (see {label}.log)", flush=True)
@@ -174,11 +178,15 @@ def main():
     parser.add_argument("--academy", type=Path, help="Academy GameData/base")
     parser.add_argument("--bsp-dir", type=Path, default=ROOT / ".tmp/jkx")
     parser.add_argument("--bsp-only", action="store_true", help="Export the BSP without retail scene dependencies")
+    parser.add_argument("--from-pk3", action="store_true",
+                        help="Read scenes directly from indexed retail archives and check against reference BSPs")
     parser.add_argument("--map", choices=TITLES, action="append", dest="maps")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--compare", type=Path, nargs="+", action="extend", metavar="RESULTS",
                         help="Check outputs and compare timings against one or more previous results.json files")
     args = parser.parse_args()
+    if args.from_pk3 and args.bsp_only:
+        parser.error("--from-pk3 requires the retail scene dependencies")
     bases = {"jk2": args.outcast, "jk3": args.academy}
     maps = args.maps or [stem for stem in TITLES if args.bsp_only or bases[TITLES[stem]]]
     if not maps or args.runs < 1 or len(set(maps)) != len(maps):
@@ -200,6 +208,8 @@ def main():
         require_file(bsp)
         report["maps"][stem] = dict(source=sha256_file(bsp), bytes=bsp.stat().st_size,
                                      command=scene(stem, bsp, base), samples=[])
+        if args.from_pk3:
+            report["maps"][stem]["archive_command"] = scene(stem, f"@{title}/{stem}", base)
     try:
         baselines = comparison_bases(report, args.compare) if args.compare else {}
     except (OSError, KeyError, TypeError, ValueError) as error:
@@ -212,7 +222,7 @@ def main():
             row = report["maps"][stem]
             base = None if args.bsp_only else bases[TITLES[stem]].resolve()
             result = sample(stem, (args.bsp_dir / f"{stem}.bsp").resolve(), base,
-                            q4, output, f"{stem}-{n+1}")
+                            q4, output, f"{stem}-{n+1}", args.from_pk3)
             samples = row["samples"]
             samples.append(result)
             row["median_ms"] = median(s["scene_ms"] for s in samples)

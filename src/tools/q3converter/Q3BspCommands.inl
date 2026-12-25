@@ -110,7 +110,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		( inspectionMesh || trimPoints || trimSpots ||
 		  ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
-		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) ||
+		  ( fogInfo && argc == 4 ) || ( sightGrid && ( argc == 4 || ( argc == 5 && args.Argv( 2 )[ 0 ] == '@' ) ) ) ||
 		  ( ( waypoints || arenaItems || arenaDef ) && argc == 5 ) || ( gridInfo && argc == 6 ) ||
 		  ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh || fixtureRefresh ) && argc == 6 ) ||
@@ -123,6 +123,9 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert --title jk2|jk3 [--mod <archive.pk3> ...] plan <retail base directory> "
 						"[<title/map> <mode> [developer]]\n" );
 		common->Printf( "jkxQ3Convert --title jk2|jk3 [--mod <archive.pk3> ...] inventory <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk2|jk3 pack|loose <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk2|jk3 remove\n" );
+		common->Printf( "Use @title/map as the scene BSP to read a playable map from the retail base.\n" );
 		common->Printf( "jkxQ3Convert [--title jk2|jk3] [--namespace jk2|jk3|jkx] model|collision|scene <OS BSP path> "
 						"<model index> "
 						"<output stem>\n" );
@@ -333,7 +336,27 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 	lwoSettings_t settings;
 	settings.geometry.limits = ConversionContext( ).limits;
 	idList<unsigned char> bytes;
-	{
+	const char			 *sourceBsp = args.Argv( 2 );
+	if ( ( scene || waypoints || sightGrid ) && sourceBsp[ 0 ] == '@' ) {
+		const mapEntry_t *map	= FindMap( sourceBsp + 1, "sp", false );
+		const char		 *title = outputNamespace.academy ? "jk3" : "jk2";
+		assetSet_t		  assets;
+		assetReference_t  ref;
+		const int		  stemIndex = scene ? 4 : 3;
+		const int		  baseIndex = stemIndex + 1;
+		if ( !map || map->derived || argc <= baseIndex || idStr::Cmpn( map->id, title, 3 ) ||
+			 idStr::Cmp( map->id + 4, args.Argv( stemIndex ) ) || ( scene && idStr::Cmp( args.Argv( 3 ), "0" ) ) ||
+			 !OpenSources( args.Argv( baseIndex ), assets, settings.geometry.limits ) ||
+			 !assets.Find( map->source, ref ) || !assets.Read( ref, bytes ) || bytes.Num( ) < 152 ||
+			 uint64_t( bytes.Num( ) ) + 65536 > settings.geometry.limits.memoryLimit ) {
+			common->Warning( "jkxQ3Convert: unavailable or invalid playable scene %s for %s", sourceBsp, title );
+			return;
+		}
+		sourceBsp = map->source;
+		char hash[ 65 ];
+		HashSourceBytes( bytes, hash );
+		common->Printf( "jkxQ3Convert: scene input %s %d %s\n", sourceBsp, bytes.Num( ), hash );
+	} else {
 		idFileLocal input( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
 		if ( static_cast<idFile *>( input ) == NULL ) {
 			common->Warning( "jkxQ3Convert: cannot open source BSP '%s'", args.Argv( 2 ) );
@@ -415,7 +438,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 	if ( arenaDef ) {
 		const char *stem = args.Argv( 3 );
 		idStr		mapName;
-		idStr( args.Argv( 2 ) ).ExtractFileBase( mapName );
+		idStr( sourceBsp ).ExtractFileBase( mapName );
 		assetSet_t				   assets;
 		arena_t					   arena;
 		idFile_Memory			   waypointsData;
@@ -434,7 +457,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 	if ( arenaItems ) {
 		const char *stem = args.Argv( 3 );
 		idStr		mapName;
-		idStr( args.Argv( 2 ) ).ExtractFileBase( mapName );
+		idStr( sourceBsp ).ExtractFileBase( mapName );
 		idStrList owned;
 		idStr	  items;
 		if ( !idGameDirPolicy::IsPortableSegment( stem ) || mapName.Icmp( stem ) ||
@@ -452,7 +475,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 	if ( waypoints ) {
 		const char *stem = args.Argv( 3 );
 		idStr		mapName;
-		idStr( args.Argv( 2 ) ).ExtractFileBase( mapName );
+		idStr( sourceBsp ).ExtractFileBase( mapName );
 		assetSet_t		 assets;
 		assetReference_t reference;
 		idList<byte>	 graph;
@@ -634,7 +657,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
 							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition,
-							skipProvisionalRamps, args.Argv( 2 ), captionsOnly, scriptOnly, brushWorld, castOnly );
+							skipProvisionalRamps, sourceBsp, captionsOnly, scriptOnly, brushWorld, castOnly );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
