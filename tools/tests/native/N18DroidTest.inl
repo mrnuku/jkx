@@ -20,4 +20,5 @@ static_assert( ArenaDroidMatches( q3converter::arenaDroids[ 0 ].painExtension, "
 static_assert( q3converter::arenaDroids[ 0 ].count == 3 && q3converter::arenaDroids[ 1 ].count == 4 );
 static_assert( q3converter::arenaDroids[ 2 ].count == 2 && !q3converter::arenaDroids[ 2 ].painExtension );
 static_assert( !q3converter::arenaDroids[ 3 ].count );
+static_assert( ArenaDroidMatches( q3converter::arenaDroids[ 4 ].Role( 1 ), "mouse" ) );
 } // namespace

@@ -810,11 +810,23 @@ static void TestArenaInfantry( ) {
 { classname NPC_Rodian spawnflags 1 NPC_type GranBoxer origin "1408 0 24" }
 { classname NPC_Gran spawnflags 3 NPC_type Rodian origin "1472 0 24" }
 { classname NPC_spawner NPC_type Gran2 origin "1536 0 24" }
+{ classname NPC_Droid_Mouse NPC_type gonk origin "1600 0 24" }
+{ classname NPC_Droid_R2D2 spawnflags 1 origin "1664 0 24" }
+{ classname NPC_Droid_R5D2 spawnflags 0 origin "1728 0 24" }
+{ classname NPC_Droid_Gonk origin "1792 0 24" }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "arena infantry fixture" );
+	const char *const droids[] = { "mouse", "r2d2_imp", "r5d2", "gonk" };
+	for ( int i = 26; i < 30; ++i ) {
+		const entityString_t &type = *entities.Find( i, "classname" );
+		const arenaNPC_t	  sp   = AcademySpecialist( entities, i, type, false );
+		const arenaNPC_t	  mp   = ArenaNPCRole( entities, i );
+		Check( sp.role && ArenaDroidMatches( sp.role, droids[ i - 26 ] ), "campaign droid alias" );
+		Check( mp.role && ArenaDroidMatches( mp.role, droids[ i - 26 ] ), "arena droid alias" );
+	}
 	const char *const roles[] = { "gran",	 "granshooter", "granboxer", "rodian",
 								  "rodian2", "granboxer",	"rodian",	 "gran2" };
 	for ( int i = 0; i < int( sizeof( roles ) / sizeof( roles[ 0 ] ) ); ++i ) {

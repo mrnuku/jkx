@@ -2,6 +2,14 @@
 
 namespace jkx {
 
+constexpr int DroidShockDeadline( int now ) {
+	return now + 3000;
+}
+
+constexpr float DroidWeave( bool patrol, float amplitude ) {
+	return patrol ? amplitude : 5.0f;
+}
+
 enum class droidPain_t {
 	None,
 	Spin,

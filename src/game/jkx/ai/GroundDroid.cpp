@@ -8,7 +8,6 @@
 #include "DroidPain.h"
 #include "DroidDeath.h"
 #include "DroidPose.h"
-#include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
 CLASS_DECLARATION( jkxNPC, jkxGroundDroid )
@@ -54,10 +53,10 @@ bool jkxGroundDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, 
 		const char	 *name		 = painDamageName ? painDamageName : "";
 		const idDict *definition = *name ? gameLocal.FindEntityDefDict( name, false ) : NULL;
 		const bool	  demp		 = definition && definition->GetBool( "demp" );
-		const float	  chance =
-			jk2::NPCPainChance( ClassifyPainSource( name ), attacker && jkx::HasEquippedSaber( *attacker ), false,
-								false, !GetEnemy( ), spawnArgs.GetInt( "rank" ), g_skill.GetInteger( ), health,
-								spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health" ) ), damage );
+		// The mechanical reaction rolls NPC_GetPainChance before the separate weapon-specific flinch.
+		const float chance = jk2::NPCPainChance(
+			jk2::painSource_t::ORDINARY, false, false, false, !GetEnemy( ), 0, g_skill.GetInteger( ), health,
+			spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health" ) ), damage );
 		const bool passed = !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance;
 		const bool r2	  = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" );
 		const int  flags  = spawnArgs.GetInt( "source_spawnflags", spawnArgs.GetString( "spawnflags" ) );
@@ -70,7 +69,7 @@ bool jkxGroundDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, 
 				gameLocal.PlayEffect( spawnArgs, "fx_head", jkx::OutcastActorOrigin( *this ),
 									  idVec3( 0, 0, 1 ).ToMat3( ) );
 				HideDroidHead( );
-				spawnArgs.SetInt( "shockedUntil", gameLocal.time + 3000 );
+				spawnArgs.SetInt( "shockedUntil", jkx::DroidShockDeadline( gameLocal.time ) );
 				spawnArgs.SetInt( "droidsmoketotal", gameLocal.time + 5000 );
 				spawnArgs.SetInt( "droidspark", gameLocal.time + 100 );
 				spawnArgs.SetBool( "spinning", true );
@@ -115,8 +114,8 @@ void jkxGroundDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVe
 
 // NPC_CheckAttacker remembers the first attacker even when the droid does not hunt.
 void jkxGroundDroid::ActivatePainBehavior( idEntity *attacker ) {
-	if ( attacker && attacker != this && attacker->IsType( idActor::Type ) && !attacker->fl.notarget &&
-		 !spawnArgs.GetBool( "ignore_pain" ) && !spawnArgs.GetBool( "locked_enemy" ) &&
+	if ( !gameLocal.isMultiplayer && attacker && attacker != this && attacker->IsType( idActor::Type ) &&
+		 !attacker->fl.notarget && !spawnArgs.GetBool( "ignore_pain" ) && !spawnArgs.GetBool( "locked_enemy" ) &&
 		 ( !enemy.ent || enemy.ent->health <= 0 ) ) {
 		SetEnemy( attacker );
 	}
@@ -126,7 +125,7 @@ void jkxGroundDroid::ActivatePainBehavior( idEntity *attacker ) {
 // Raven's Outcast NPC_BehaviorSet_Droid delegates every other order to the default NPC.
 bool jkxGroundDroid::UsesDroidBehavior( ) const {
 	const char *order = spawnArgs.GetString( "behavior", "bs_default" );
-	return !aifl.dead && !CinematicOwnsBehavior( ) && !ForcedMarch( ) &&
+	return !gameLocal.isMultiplayer && !aifl.dead && !CinematicOwnsBehavior( ) && !ForcedMarch( ) &&
 		   ( !idStr::Icmp( order, "bs_default" ) || !idStr::Icmp( order, "bs_stand_guard" ) ||
 			 !idStr::Icmp( order, "bs_patrol" ) );
 }
@@ -143,11 +142,8 @@ bool jkxGroundDroid::DirectionalTurnToward( const idVec3 &position ) {
 	spawnArgs.SetFloat( "lastPathYaw", yaw );
 	spawnArgs.SetFloat( "lastPathDistance",
 						( move.goalEntity->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( ) );
-	if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
-		yaw += idMath::Sin( gameLocal.time * 0.5f ) * 5.0f;
-	} else {
-		yaw += idMath::Sin( gameLocal.time * 0.5f ) * spawnArgs.GetFloat( "patrol_weave" );
-	}
+	const bool patrol = spawnArgs.GetBool( "look_for_enemies", "1" );
+	yaw += idMath::Sin( gameLocal.time * 0.5f ) * jkx::DroidWeave( patrol, spawnArgs.GetFloat( "patrol_weave" ) );
 	move.idealDirection = MOVEDIR_FORWARD;
 	return TurnToward( yaw );
 }

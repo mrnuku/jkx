@@ -198,6 +198,10 @@ void jkxNPC::Event_BeginJK3MP( ) {
 		spawnArgs.SetFloat( "turn_rate", move.turnRate );
 	}
 	const char *kind   = spawnArgs.GetString( "npc_class" );
+	// NPC_Begin leaves the passive droids untargetable after the hidden spawn phase.
+	if ( jkx::ArenaGroundDroid( kind ) || !idStr::Icmp( kind, "protocol" ) ) {
+		fl.notarget = true;
+	}
 	const bool	reborn = !idStr::Icmp( kind, "reborn" ) || !idStr::Icmp( kind, "shadowtrooper" );
 	const bool	jedi   = reborn || !idStr::Icmp( kind, "jedi" );
 	if ( reborn ) {
@@ -205,7 +209,12 @@ void jkxNPC::Event_BeginJK3MP( ) {
 		spawnArgs.SetFloat( "turn_rate", move.turnRate );
 	}
 	const bool rancor = !idStr::Icmp( kind, "rancor" );
-	fl.noknockback	  = rancor || !idStr::Icmp( kind, "wampa" );
+	const bool mark1  = !idStr::Icmp( kind, "mark1" );
+	fl.noknockback	  = rancor || mark1 || !idStr::Icmp( kind, "wampa" );
+	if ( jkx::IsMarkJK3MP( *this ) ) {
+		MarkSurfacesJK3MP( 0 );
+		spawnArgs.SetBool( "sentry_shielded", mark1 );
+	}
 	health = jkx::NPCInitialHealthJK3MP( spawnArgs.GetInt( "npc_map_health" ), spawnArgs.GetInt( "npc_profile_health" ),
 										 g_npcspskill.GetInteger( ), jedi, rancor );
 	spawnArgs.SetInt( "max_health", health );
@@ -311,7 +320,7 @@ static void PushVoiceJK3MP( jkxNPC &actor, int damage, bool jedi ) {
 
 } // namespace jkx
 
-bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &, int ) {
+bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	if ( gameLocal.isClient || aifl.dead || health <= 0 ) {
 		return false;
 	}
@@ -320,6 +329,10 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	const idAnimBlend *current	= animator.CurrentAnim( ANIMCHANNEL_ALL );
 	const char		  *pose		= current && current->GetEndTime( ) > now ? current->AnimFullName( ) : "";
 	idEntity		  *opponent = GetEnemy( );
+	if ( jkx::IsMarkJK3MP( *this ) ) {
+		MarkPainJK3MP( inflictor, damage, dir, location );
+		return true;
+	}
 	if ( arenaSaberMoves.get( ) ) {
 		JediPainJK3MP( attacker );
 	}
@@ -403,14 +416,21 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 						  : inflictor						? inflictor->spawnArgs.GetString( "def_damage" )
 															: "";
 	bool		flinch	= false;
-	// Both astromechs can lose the dome in codemp. Only SP protects R2.
-	if ( jkx::ArenaAstromech( kind ) ) {
-		const bool demp		= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
+	const bool	demp	= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
+	bool		shock	= false;
+	if ( !idStr::Icmp( kind, "mouse" ) ) {
+		spawnArgs.SetBool( "look_for_enemies", false );
+		spawnArgs.SetBool( "backingUp", !demp );
+		spawnArgs.SetBool( "spinning", demp );
+		shock = demp;
+	} else if ( jkx::ArenaAstromech( kind ) ) {
+		// Both astromechs can lose the dome in codemp. Only SP protects R2.
 		const bool spinning = spawnArgs.GetBool( "headOff" ) || spawnArgs.GetInt( "roam" ) >= now;
 		switch ( jkx::DroidPain( demp, !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance, health,
 								 spawnArgs.GetInt( "spawnflags" ), spinning,
 								 spawnArgs.GetInt( "vehicleDroidOwner" ) != 0 ) ) {
 			case jkx::droidPain_t::Head:
+				shock = true;
 				DroidHeadOffJK3MP( );
 				ServerSendInstanceEvent( EVENT_DROID_HEAD_OFF, NULL, false, -1 );
 				spawnArgs.SetInt( "droidsmoketotal", now + 5000 );
@@ -426,6 +446,11 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 			case jkx::droidPain_t::None:
 				break;
 		}
+	}
+
+	if ( shock ) {
+		spawnArgs.SetInt( "shockedUntil", jkx::DroidShockDeadline( now ) );
+		SendBodyPowerJK3MP( -1 );
 	}
 
 	// NPC_Droid_Pain runs the generic response even after a head loss.
@@ -742,6 +767,12 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 		spawnArgs.Delete( "saberHolstered" );
 		return true;
 	}
+	if ( event == EVENT_MARK_SURFACES && jkx::IsMarkJK3MP( *this ) ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) >= 8 ) {
+			MarkSurfacesJK3MP( msg.ReadByte( ) );
+		}
+		return true;
+	}
 	if ( event == EVENT_DROID_POSE && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		if ( gameLocal.isClient && jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) &&
 			 jkx::AcceptDroidPoseJK3MP( time, droidPoseTime, msg.GetRemainingReadBits( ),
@@ -948,10 +979,12 @@ static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
 		role = specialistMP_t::Creature;
 	} else if ( ArenaGroundDroid( kind ) ) {
 		role = specialistMP_t::Droid;
-	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "interrogator" ) || !idStr::Icmp( kind, "mark1" ) ||
-				!idStr::Icmp( kind, "mark2" ) || !idStr::Icmp( kind, "galakmech" ) ) {
-		// Released codemp asserts and returns for these enemy classes.
-		// OpenJK later enabled AT-ST behavior.
+	} else if ( !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "mark2" ) ) {
+		// OpenJK enables these enemy behavior sets. The original codemp
+		// dispatcher asserted and returned before calling either one.
+		role = specialistMP_t::Mark;
+	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "interrogator" ) ||
+				!idStr::Icmp( kind, "galakmech" ) ) {
 		role = specialistMP_t::Disabled;
 	}
 	const npcTeamMP_t side = ArenaNPCSide( actor );
@@ -1040,6 +1073,9 @@ void jkxNPC::UpdateFlightGuardJK3MP( ) {
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
+	}
+	if ( health <= 0 && jkx::IsMarkJK3MP( *this ) ) {
+		MarkDyingJK3MP( );
 	}
 	if ( health > 0 && spawnArgs.GetInt( "vehicleDroidOwner" ) ) {
 		idEntityPtr<jkxMount> ship;
@@ -1183,6 +1219,22 @@ void jkxNPC::ThinkJK3MP( ) {
 		if ( marchHeld ) {
 			move.lastMoveTime = gameLocal.time;
 		}
+		const bool mouse = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mouse" );
+		if ( mouse ) {
+			// Droid_Run consumes BACKINGUP immediately. Keep its command only until the next decision.
+			spawnArgs.Delete( "mouseBackCommand" );
+			spawnArgs.Delete( "mouseSpinCommand" );
+			if ( !waiting && role == jkx::specialistMP_t::Droid &&
+				 jkx::ArenaDroidOrder( *this ) == jkx::droidOrder_t::Run ) {
+				if ( spawnArgs.GetBool( "backingUp" ) ) {
+					spawnArgs.SetBool( "mouseBackCommand", true );
+				} else if ( spawnArgs.GetBool( "spinning" ) ) {
+					spawnArgs.SetBool( "mouseSpinCommand", true );
+				}
+				spawnArgs.Delete( "backingUp" );
+				spawnArgs.Delete( "spinning" );
+			}
+		}
 		const jkx::droidOrder_t droid =
 			waiting || role != jkx::specialistMP_t::Droid ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
 		if ( jkx::DroidEyeMoves( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ),
@@ -1191,8 +1243,9 @@ void jkxNPC::ThinkJK3MP( ) {
 			MoveDroidEye( );
 			SendDroidPoseJK3MP( -1 );
 		}
-		if ( droid == jkx::droidOrder_t::Headless || droid == jkx::droidOrder_t::Spin ||
-			 droid == jkx::droidOrder_t::Patrol ) {
+		if ( jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) &&
+			 ( droid == jkx::droidOrder_t::Headless || droid == jkx::droidOrder_t::Spin ||
+			   droid == jkx::droidOrder_t::Patrol ) ) {
 			jkx::DroidTurnJK3MP( animator, idMath::AngleDelta( move.current_yaw, move.ideal_yaw ) );
 		}
 		const bool follow = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" );
@@ -1229,9 +1282,21 @@ void jkxNPC::ThinkJK3MP( ) {
 				move.ideal_yaw = float( jk2::RandomInteger( gameLocal.random, 361 ) );
 			}
 		} else if ( droid == jkx::droidOrder_t::Spin ) {
-			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40.0f );
+			// Mouse shock sets no roam timer. Its spin ends without a turn on the first update.
+			if ( !mouse ) {
+				move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40.0f );
+			}
+		} else if ( droid == jkx::droidOrder_t::BackUp ) {
+			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 5.0f );
+		} else if ( droid == jkx::droidOrder_t::Patrol || droid == jkx::droidOrder_t::Run ) {
+			UpdateGoalJK3MP( );
+			if ( move.goalEntity && droid == jkx::droidOrder_t::Patrol ) {
+				jkx::DroidPatrolNoiseJK3MP( *this, false );
+			}
 		} else if ( !RunBehaviorJK3MP( waiting ) && role != jkx::specialistMP_t::Disabled ) {
-			if ( role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ) {
+			if ( role == jkx::specialistMP_t::Mark ) {
+				MarkBehaviorJK3MP( );
+			} else if ( role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ) {
 				BeastBehaviorJK3MP( role == jkx::specialistMP_t::Rancor );
 			} else if ( role == jkx::specialistMP_t::Fett ) {
 				BobaBehaviorJK3MP( );
@@ -1249,13 +1314,6 @@ void jkxNPC::ThinkJK3MP( ) {
 						!( role == jkx::specialistMP_t::Default && InfantryBehaviorJK3MP( ) ) ) {
 				PerceptionJK3MP( );
 				UpdateGoalJK3MP( );
-			}
-			if ( move.goalEntity && droid == jkx::droidOrder_t::Patrol ) {
-				jkx::DroidPatrolNoiseJK3MP( *this, false );
-			} else if ( move.goalEntity && droid == jkx::droidOrder_t::Run && move.fl.moving && !move.fl.blocked ) {
-				const idVec3 delta = move.seekPos - physicsObj.GetOrigin( );
-				move.ideal_yaw =
-					idMath::AngleNormalize360( delta.ToYaw( ) + idMath::Sin( gameLocal.time * 0.5f ) * 5.0f );
 			}
 		}
 		// NPC_RunBehavior calls NPC_CheckCharmed after the default team

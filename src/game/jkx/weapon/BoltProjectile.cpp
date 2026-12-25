@@ -251,7 +251,7 @@ void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, fl
 		direction.z += 12.0f;
 		direction.Normalize( );
 		jkx::DamageAtContactMP( *target, arena ? shooter : this, shooter, direction, damage, scale, INVALID_JOINT,
-								origin );
+								origin, false );
 		if ( target->fl.takedamage && target->IsType( idActor::Type ) ) {
 			if ( !arena ) {
 				target->spawnArgs.SetInt( "shockedUntil", gameLocal.time + 2000 );

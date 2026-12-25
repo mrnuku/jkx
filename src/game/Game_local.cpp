@@ -10010,7 +10010,8 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 				static_cast<jkxNPC *>( ent )->AlliedSplashDamage( inflictor, attacker, dir, damageDefName, damageScale,
 																  location );
 			} else {
-				jkx::DamageAtContactMP( *ent, inflictor, attacker, dir, damageDefName, damageScale, location, origin );
+				jkx::DamageAtContactMP( *ent, inflictor, attacker, dir, damageDefName, damageScale, location, origin,
+										false );
 			}
 			if ( victim ) {
 				victim->radiusDamage = priorRadius;

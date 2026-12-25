@@ -51,6 +51,7 @@ inline constexpr const char *arenaRoles[] = { "rancor",
 											  "gonk",
 											  "protocol",
 											  "protocol_imp",
+											  "mouse",
 											  "cultist",
 											  "cultist_grip",
 											  "cultist_lightning",
@@ -105,7 +106,8 @@ struct arenaDroid_t {
 inline constexpr arenaDroid_t arenaDroids[] = { { "NPC_Droid_R2D2", "r2d2", "r2d2_imp", "r2d2talk0", 3, ".wav" },
 												{ "NPC_Droid_R5D2", "r5d2", "r5d2_imp", "r5talk", 4, ".mp3" },
 												{ "NPC_Droid_Gonk", "gonk", NULL, "gonktalk", 2, NULL },
-												{ "NPC_Droid_Protocol", "protocol", "protocol_imp", NULL, 0, ".mp3" } };
+												{ "NPC_Droid_Protocol", "protocol", "protocol_imp", NULL, 0, ".mp3" },
+												{ "NPC_Droid_Mouse", "mouse", NULL, "mousego", 3, ".mp3" } };
 
 struct arenaNPC_t {
 	const char *role	  = NULL;
@@ -228,6 +230,32 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 
 inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const entityString_t &type,
 									 bool multiplayer ) {
+	// These campaign aliases overwrite NPC_type before SP_NPC_spawner.
+	if ( !multiplayer ) {
+		for ( const arenaDroid_t &profile : arenaDroids ) {
+			if ( entities.Equal( type, profile.spawner ) && idStr::Icmp( profile.model, "protocol" ) ) {
+				float flags = 0;
+				bool  found;
+				if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
+					 flags != float( int( flags ) ) ) {
+					return { };
+				}
+				return { profile.Role( int( flags ) ) };
+			}
+		}
+		if ( entities.Equal( type, "NPC_Droid_Probe" ) ) {
+			return { "probe" };
+		}
+		if ( entities.Equal( type, "NPC_Droid_Remote" ) ) {
+			return { "remote_sp" };
+		}
+		if ( entities.Equal( type, "NPC_Droid_Sentry" ) ) {
+			return { "sentry" };
+		}
+		if ( entities.Equal( type, "NPC_Droid_Interrogator" ) ) {
+			return { "interrogator" };
+		}
+	}
 	const arenaNPC_t duelist = DuelistSpawner( entities, i, type, true, multiplayer );
 	if ( duelist.role ) {
 		return duelist;

@@ -50,6 +50,8 @@
 #endif
 
 #include "jkx/ai/Jedi.h"
+#include "jkx/ai/MarkCombat.h"
+#include "jkx/ai/MarkPolicy.h"
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
 #include "awakening/ContentRepairs.h"
@@ -3753,6 +3755,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 													  *damageDef );
 			damage = split.healthDamage;
 		}
+	}
+	if ( arenaNPC && damage > 0 &&
+		 ( !idStr::Icmp( damageDefName, "demp2_damage" ) || !idStr::Icmp( damageDefName, "demp2_pulse_damage" ) ) &&
+		 jkx::IsMarkJK3MP( *static_cast<jkxNPC *>( this ) ) ) {
+		// Codemp amplifies ion damage after armor. Neither Mark uses
+		// the campaign-only saber ceiling here.
+		damage = jkx::MarkDamage( damage, !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" ), true, false );
 	}
 	if ( arenaJedi && damage > 0 ) {
 		damage = arenaJedi->JediDefendDamageJK3MP( damage, *attacker, *inflictor );

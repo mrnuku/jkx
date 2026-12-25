@@ -6,24 +6,29 @@ enum class droidOrder_t {
 	Other,
 	Headless,
 	Spin,
+	BackUp,
 	Patrol,
 	Run
 };
 
-constexpr droidOrder_t DroidOrderJK3MP( bool neutral, bool ordinary, bool headOff, int roam, int now, bool look ) {
+constexpr droidOrder_t DroidOrderJK3MP( bool neutral, bool ordinary, bool headOff, int roam, int now, bool look,
+										bool backing = false, bool spinning = false ) {
 	if ( !neutral || !ordinary ) {
 		return droidOrder_t::Other;
 	}
 	if ( headOff ) {
 		return droidOrder_t::Headless;
 	}
-	if ( roam >= now ) {
+	if ( roam >= now || ( !look && spinning ) ) {
 		return droidOrder_t::Spin;
 	}
-	return look ? droidOrder_t::Patrol : droidOrder_t::Run;
+	return look ? droidOrder_t::Patrol : backing ? droidOrder_t::BackUp : droidOrder_t::Run;
 }
 
 constexpr int DroidForwardJK3MP( droidOrder_t order, bool goal, int headlessCommand ) {
+	if ( order == droidOrder_t::BackUp ) {
+		return -127;
+	}
 	// Droid_Run starts at half input even if UpdateGoal finds nothing.
 	return order == droidOrder_t::Headless ? headlessCommand : order == droidOrder_t::Run && !goal ? 64 : 0;
 }

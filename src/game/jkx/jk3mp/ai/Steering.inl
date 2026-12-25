@@ -196,7 +196,7 @@ static bool ArenaAstromech( const char *kind ) {
 
 static bool ArenaGroundDroid( const char *kind ) {
 	// NPC_RunBehavior sends protocol units through the ordinary default set.
-	return ArenaAstromech( kind ) || !idStr::Icmp( kind, "gonk" );
+	return ArenaAstromech( kind ) || !idStr::Icmp( kind, "gonk" ) || !idStr::Icmp( kind, "mouse" );
 }
 
 static droidOrder_t ArenaDroidOrder( const jkxNPC &actor ) {
@@ -209,7 +209,8 @@ static droidOrder_t ArenaDroidOrder( const jkxNPC &actor ) {
 	const bool	ordinary = !*behavior || !idStr::Icmp( behavior, "bs_default" ) ||
 						   !idStr::Icmp( behavior, "bs_stand_guard" ) || !idStr::Icmp( behavior, "bs_patrol" );
 	return DroidOrderJK3MP( ArenaNPCSide( actor ) == npcTeamMP_t::Neutral, ordinary, args.GetBool( "headOff" ),
-							args.GetInt( "roam", "-1" ), gameLocal.time, args.GetBool( "look_for_enemies", "1" ) );
+							args.GetInt( "roam", "-1" ), gameLocal.time, args.GetBool( "look_for_enemies", "1" ),
+							args.GetBool( "mouseBackCommand" ), args.GetBool( "mouseSpinCommand" ) );
 }
 
 } // namespace jkx
