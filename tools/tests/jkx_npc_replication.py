@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import ExitStack
+from functools import cache
 import math
 from pathlib import Path
 import re
@@ -12,6 +13,12 @@ import jkx_mp_prediction as net
 
 ARENA = "jk3/pit_mp_replication"
 ACTORS = {"r5d2": 1100, "wampa": 128}
+# Minimum server recovery before the next bite, from CreatureStrikeJK3MP.
+# The two long attacks also add up to 200 ms, then wait for the next AI tick.
+BITES = {
+    "howler": {"BOTH_ATTACK1": 1700},
+    "minemonster": {"BOTH_ATTACK1": 850, "BOTH_ATTACK2": 1250, "BOTH_ATTACK3": 850, "BOTH_ATTACK4": 1750},
+}
 # The east platform spans x=1008..1248 and y=-1184..-992. Leave separate
 # sight lines to both existing deathmatch starts on the opposite platform.
 SCENARIOS = {
@@ -28,8 +35,35 @@ SCENARIOS = {
     # Both starts look toward this midpoint. Whichever client gets the
     # north start, its opponent and the waiting soldier are in front.
     "grapple": {"stormtrooper": (312, -1080)},
+    # Either player start is 48 units away. Slot zero is inside the
+    # 256-unit patrol shortcut and the 54-unit horizontal bite threshold.
+    **{kind: {kind: (312, -1080)} for kind in BITES},
     "infantry": {"stormtrooper": (1100, -1144), "stcommander": (1100, -1080), "stofficer": (1100, -1016)},
 }
+KNOCKDOWN = """
+scriptEvent float jkxSetScriptField(string field, string value);
+void beginHunt(entity hunter) {
+    entity victim;
+    float trial;
+    vector spot;
+    while (!sys.getEntity("*1")) { sys.waitFrame(); }
+    sys.wait(10);
+    victim = sys.getEntity("probe_stormtrooper");
+    sys.println("HUNT_STARTED " + hunter.jkxSetScriptField("SET_BEHAVIOR_STATE", "bs_default"));
+    // A non-staggering backhand can leave the waiting victim beyond
+    // melee range. Restage only after five stationary seconds apart.
+    for (trial = 1; trial < 8; trial++) {
+        sys.wait(8);
+        spot = victim.getOrigin();
+        sys.wait(5);
+        if (hunter.distanceTo(victim) > 144 && victim.distanceToPoint(spot) < 1) {
+            sys.println("HUNT_RESET");
+            hunter.setOrigin('792 -1092 -31');
+            victim.setOrigin('866 -1092 -31');
+        }
+    }
+}
+"""
 REUSE = """
 void delayedOrder(entity oldActor) {
     sys.println("REUSE_ORDER_STARTED");
@@ -148,7 +182,7 @@ def overlay(cleanup, scenario="default"):
     # Packaged maps take precedence over a same-name profile map.
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
-    scripted = scenario in ("reuse", "mission")
+    scripted = scenario in ("reuse", "mission", "knockdown")
     if scripted:
         data = data.replace(b'"classname" "worldspawn"', b'"classname" "worldspawn"\n"arena_script" "1"', 1)
     if scenario == "mission":
@@ -166,6 +200,7 @@ def overlay(cleanup, scenario="default"):
                 raise RuntimeError(f"Staged arena-actors missing {sorted(missing)} in {declarations}")
     facing = '"angle" "180"\n' if scenario == "infantry" else ""
     for kind, (x, y) in SCENARIOS[scenario].items():
+        actor_model(kind)
         z = 220
         if scripted:
             facing = '"spawnscript" "recycleActor"\n'
@@ -180,10 +215,18 @@ def overlay(cleanup, scenario="default"):
             # pit floor. A wait order gives the victim no directional get-up
             # input. Leave the attack choice, hit test and fall roll untouched.
             z = -31
-            facing = ('"angle" "0"\n' if kind == "wampa" else
+            # A first strike can precede even the first client snapshot.
+            # Release the hunter only once the late observer has joined.
+            facing = ('"angle" "0"\n"behavior" "bs_wait"\n"spawnscript" "beginHunt"\n' if kind == "wampa" else
                       '"angle" "180"\n"behavior" "bs_wait"\n"npc_map_health" "20000"\n')
         if scenario == "grapple":
             facing = '"angle" "90"\n"behavior" "bs_wait"\n"npc_map_health" "200"\n'
+        if scenario in BITES:
+            facing = '"angle" "90"\n'
+            if scenario == "howler":
+                # The free-team Howler profile otherwise takes the default
+                # branch. Exercise the enemy-only NPC_RunBehavior decision.
+                facing += '"npc_team" "team_enemy"\n"npc_enemy_team" "team_player"\n'
         data += (f'\n{{\n"classname" "jk3_arena_npc_{kind}"\n"name" "probe_{kind}"\n'
                  f'"origin" "{x} {y} {z}"\n{facing}}}\n').encode()
     # Keep the staged geometry, collision and declarations identical on all peers.
@@ -196,7 +239,7 @@ def overlay(cleanup, scenario="default"):
                 cleanup.callback(script.unlink, missing_ok=True)
                 if scenario == "mission":
                     stream.write(MISSION)
-                stream.write(REUSE)
+                stream.write(KNOCKDOWN if scenario == "knockdown" else REUSE)
         for suffix in (".cm", ".proc"):
             companion = path.with_suffix(suffix)
             with companion.open("xb") as stream:
@@ -207,6 +250,7 @@ def overlay(cleanup, scenario="default"):
             stream.write(data)
 
 
+@cache
 def actor_model(kind):
     # ExportArenaNPC reuses media for identical model/skin/rig/scale/voice keys.
     # The class still owns a separate profile, weapon and attack clock.
@@ -214,6 +258,14 @@ def actor_model(kind):
     profile = re.findall(rf"(?m)^entityDef\s+jk3_arena_npc_{re.escape(kind)}\s*\{{([^}}]*)\}}", declarations)
     if len(profile) != 1 or f'"npc_type" "{kind}"' not in profile[0]:
         raise RuntimeError(f"Expected a unique arena NPC profile for {kind}")
+    if kind == "minemonster":
+        # This Academy profile explicitly uses the Outcast rig.
+        if '"model" "minemonster_model"' not in profile[0]:
+            raise RuntimeError("Missing Academy Mine Monster model binding")
+        rig = (net.RUNTIME / "jkx/def/minemonster.def").read_text(errors="replace")
+        if not re.search(r"(?m)^model\s+minemonster_model\s*\{", rig):
+            raise RuntimeError("Missing staged jk2-mine-media model declaration")
+        return "minemonster_model"
     model = re.findall(r'(?m)^"model"\s+"(jk3_arena_npc_\w+_model)"', profile[0])
     if len(model) != 1 or not re.search(rf"(?m)^model\s+{model[0]}\s*\{{", declarations):
         raise RuntimeError(f"Missing arena model declaration for {kind}")
@@ -247,6 +299,38 @@ def verify_join(kind, identity, authority, peers):
     if len(first_ticks) < 2 or not snaps or min(snaps) <= first_ticks[1]:
         raise RuntimeError(f"Missing late snap for {kind} spawn={spawn}: first={first_ticks[:2]} snaps={snaps}")
     print(f"late join {kind} spawn={spawn} first={first_ticks[1]} snap={min(snaps)}")
+
+
+def wait_bites(jobs, logs, kind):
+    """Match two consecutive authoritative strikes after the late viewer arrives."""
+    deadline = time.monotonic() + 40
+    expected = BITES[kind]
+    while time.monotonic() < deadline:
+        if any(job.poll() is not None for job in jobs):
+            raise RuntimeError(f"A peer exited during {kind} combat")
+        traces = [samples(path.read_text(errors="replace"), "replica" if i else "server", kind)
+                  for i, path in enumerate(logs)]
+        attacks = []
+        for key in traces[0]:
+            _, _, channel, clip, start = key
+            if channel != "0" or not clip.startswith("BOTH_ATTACK"):
+                continue
+            if clip not in expected:
+                raise RuntimeError(f"Unexpected {kind} attack: {clip}")
+            attacks.append(key)
+        attacks.sort(key=lambda key: int(key[4]))
+        for first, second in zip(attacks, attacks[1:]):
+            if first[:2] != second[:2]:
+                raise RuntimeError(f"Unexpected {kind} replacement: {first} -> {second}")
+            gap = int(second[4]) - int(first[4])
+            if gap < expected[first[3]]:
+                raise RuntimeError(f"{kind} restarted {first[3]} after only {gap} ms")
+            if all(any(name == f"probe_{kind}" and tick >= int(key[4]) for tick, _, _, name in trace.get(key, ()))
+                   for trace in traces for key in (first, second)):
+                print(f"{kind} shared bites spawn={first[1]} attacks={first[3:]} -> {second[3:]} gap={gap} ms")
+                return
+        time.sleep(0.5)
+    raise RuntimeError(f"No consecutive {kind} bites on both clients. Last server attacks={attacks[-4:]}")
 
 
 def verify_fire(authority):
@@ -314,6 +398,9 @@ def knockdown_cycle(authority, peers):
         interrupted = min((t for actor, t, _, _ in falls if actor == victim and t > tick), default=math.inf)
         done = next((t for actor, t in recovered if actor == victim and tick < t < interrupted), None)
         if done is None:
+            continue
+        interval = authority.split(f"JKX_NPC_KNOCKDOWN entity={victim} time={tick} ", 1)[1]
+        if "HUNT_RESET" in interval.split(f"JKX_NPC_RECOVERED entity={victim} time={done}", 1)[0]:
             continue
         for key in common:
             entity, spawn, channel, clip, start = key
@@ -606,6 +693,10 @@ def run(args):
             # Keep both targets alive during the late join. This is a firing
             # and replication check, not an assertion about player damage.
             settings.update(g_spawnInvulnerability=60000, g_debugWeapon=1)
+        if args.scenario in BITES:
+            # Keep the original target alive through a cold second join.
+            # This tests attack admission and clocks, not damage.
+            settings.update(g_spawnInvulnerability=60000)
         if args.scenario == "grapple":
             settings.update(g_debugMelee=1, forcepowers="7-1-010000000000000000", win_noActivate=1)
         jobs = []
@@ -685,7 +776,10 @@ def run(args):
                     for client, path in zip(jobs[1:], logs, strict=True):
                         net.wait(client, path, target, timeout=20, server=server)
             if args.scenario == "knockdown":
+                net.wait(server, log, "HUNT_STARTED 1", timeout=30)
                 wait_knockdown(jobs, log, logs)
+            if args.scenario in BITES:
+                wait_bites(jobs, [log, *logs], args.scenario)
             if args.scenario == "grapple":
                 net.wait(server, log, re.compile(r"JKX_NPC_KNOCKDOWN entity=\d+ time=\d+ hold=1300 "), timeout=25)
                 for client, path in zip(jobs[1:], logs, strict=True):
