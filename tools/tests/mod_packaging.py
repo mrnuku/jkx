@@ -221,6 +221,10 @@ class ReleaseMapTests(unittest.TestCase):
             installed = root / ".install"
             key = "sound/jk3_movement.sndshd"
             target = installed / "jkx" / key
+            sample = "sound/jk3/player/footsteps/water_walk1.wav"
+            shared = installed / "jkx" / sample
+            shared.parent.mkdir(parents=True)
+            shared.write_bytes(b"fixture" * 10)
             calls = []
 
             def run(label, command):
@@ -228,12 +232,14 @@ class ReleaseMapTests(unittest.TestCase):
                 self.assertEqual(command[1:4], ["--title", "jk3", "movement-media"])
                 audio = profile / "jkx/q3campaign" / key
                 audio.parent.mkdir(parents=True, exist_ok=True)
-                audio.write_bytes(b"fixture")
+                audio.write_text(f"jk3/steps/water_walk\n{{\n{sample}\n}}\n")
                 return f"jkxQ3Convert: campaign output {key}\njkxQ3Convert: movement media complete"
 
             with patch.multiple(yavin, ROOT=root, RUNTIME=installed, PROFILE=profile):
                 yavin.publish_movement(root, run, "jk3")
                 yavin.publish_movement(root, run, "jk3")
+                self.assertEqual(shared.read_bytes(), b"fixture" * 10)
+                self.assertNotIn(sample, (root / ".tmp/jkx/jk3-movement.json").read_text())
                 self.assertEqual(calls, ["jk3-movement"])
                 target.write_bytes(b"editor")
                 with self.assertRaises(FileExistsError):

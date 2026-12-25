@@ -129,12 +129,15 @@ class ArenaPublication(unittest.TestCase):
             definition.parent.mkdir(parents=True)
             sample = game / f"sound/{root}.sndshd"
             sample.parent.mkdir(parents=True)
-            sample.write_text(f"sound/{root}\n{{\nsound/{root}.wav\n}}\n")
+            sample.write_text(f"sound/{root}\n{{\nsound/jk3/player/pickuphealth.wav\n}}\n")
             definition.write_text(f'entityDef jk3_ctf1_item_medpak_instant\n{{\n"model" "models/jk3/medpac.lwo"\n'
                                   f'"snd_acquire" "sound/{root}"\n}}\n')
             keys, meshes = arena_actor_media(game, "ctf1", '"def_medpak_instant" "jk3_ctf1_item_medpak_instant"')
-            self.assertEqual(keys, {f"def/{root}.def", f"sound/{root}.wav", f"sound/{root}.sndshd"})
+            self.assertEqual(keys, {f"def/{root}.def", "sound/jk3/player/pickuphealth.wav", f"sound/{root}.sndshd"})
             self.assertEqual(meshes, ["models/jk3/medpac.lwo"])
+            sample.write_text(f"sound/{root}\n{{\nsound/{root}.wav\n}}\n")
+            with self.assertRaises(ValueError):
+                arena_actor_media(game, "ctf1", '"def_medpak_instant" "jk3_ctf1_item_medpak_instant"')
 
 
 if __name__ == "__main__":

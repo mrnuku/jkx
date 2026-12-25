@@ -69,6 +69,14 @@ def check_scene_audio(archive, members, name):
         raise ValueError(f"Unexpected numbered scene sample in {name}")
     declared = set()
     for path in archive.namelist():
+        if path.endswith(".sndshd") and path.startswith((f"sound/{title}_{stem}_", f"sound/{title}/{stem}_")):
+            waves = re.findall(r'(?im)^\s*(?:leadin\s+)?"?(sound/[^"\s]+\.wav)"?\s*$',
+                               archive.read(path).decode("latin-1"))
+            for wave in waves:
+                if wave not in members or not wave.startswith(f"sound/{title}/"):
+                    raise ValueError(f"Unresolved sample {wave} in {path}")
+                if re.match(rf"sound/{title}/{stem}_(?:chunks|trigger|runner|turret)_", wave):
+                    raise ValueError(f"Unexpected scene-local sample {wave} in {path}")
         if not re.fullmatch(rf"sound/{title}_{stem}_cue_\d+\.sndshd", path):
             continue
         cue = f"sound/{title}/" + Path(path).stem.removeprefix(title + "_")
@@ -97,6 +105,23 @@ def check_outcast_voices(archive, members):
             raise ValueError(f"Invalid Outcast voice bindings in {bank}")
 
 
+def check_motion_audio(archive, members, title):
+    banks = {f"sound/{title}_movement.sndshd"}
+    if title == "jk2":
+        banks.update(("sound/jk2_animation.sndshd", "sound/jk2_victory.sndshd",
+                      "sound/footsteps.sndshd", "sound/jk2_mp_splash.sndshd"))
+        swing = "sound/jk2/weapons/saber/saberhup1.wav"
+        for bank in ("jk2_animation", "player_saber"):
+            key = f"sound/{bank}.sndshd"
+            if key in members and (swing not in members or swing not in archive.read(key).decode("ascii").split()):
+                raise ValueError(f"{bank} does not share the retail swing sample")
+    for path in banks.intersection(archive.namelist()):
+        waves = re.findall(r"^sound/\S+\.wav$", archive.read(path).decode("ascii"), re.M)
+        if not waves or any(wave not in members or not re.fullmatch(
+                rf"sound/{title}/(?!anim/|movement/)[\w-]+/[\w./-]+\.wav", wave) for wave in waves):
+            raise ValueError(f"Unresolved or non-retail sample in {path}")
+
+
 def export(name, base, q4, logs):
     title, stem = name.split("/")
     with products(title, stem, ["pack-recipe", name, str(base)], q4, logs) as (root, elapsed):
@@ -116,6 +141,7 @@ def export(name, base, q4, logs):
                 if not path.endswith((".proc", ".aas32", ".cm")) and path.lower() not in members:
                     raise ValueError(f"Missing {path}")
             check_scene_audio(archive, members, name)
+            check_motion_audio(archive, members, title)
             if title == "jk2":
                 check_outcast_voices(archive, members)
             if title == "jk3":
@@ -245,6 +271,8 @@ def combined(base, q4, logs, exports):
                                 raise ValueError(f"Unexpected campaign payload {key}")
         if expected.keys() != owners.keys():
             raise ValueError(f"Missing combined members: {sorted(expected.keys() - owners.keys())[:10]}")
+        with ZipFile(root / BASE) as archive:
+            check_motion_audio(archive, owners, "jk3")
         for pack, name in map_packs.items():
             with ZipFile(root / pack) as archive:
                 check_scene_audio(archive, owners, name)
@@ -388,6 +416,7 @@ def combined_outcast(base, q4, logs, pit, benchmark):
         check_pit_variant(root, logs, q4)
         with ZipFile(root / "assets_jk23.pk4") as archive:
             check_outcast_voices(archive, members)
+            check_motion_audio(archive, members, "jk2")
             cues = archive.read("sound/gonk.sndshd").splitlines()
             for name in (b"gonk_chatter", b"gonk_death", b"gonk_charge"):
                 if cues.count(name) != 1:

@@ -36,6 +36,7 @@ def verify_mech(game: Path) -> None:
     files = re.findall(r"^sound/\S+\.wav$", bank_text, re.M)
     assert len(shaders) == len(set(shaders)) == 12, shaders
     assert len(files) == len(set(files)) == 22 and all((game / path).is_file() for path in files), files
+    assert all(path.startswith("sound/jk2/") and not path.startswith("sound/jk2/anim/") for path in files)
     cues = {}
     for name, body in re.findall(r"^anim (\w+) \S+\s*\{([^}]*)\}", text, re.M):
         rows = re.findall(r"^frame (\d+) sound_(upper|lower) (\S+)$", body, re.M)
@@ -84,6 +85,13 @@ def verify_actor_faces(game: Path, stem: str, count: int) -> None:
 
 def verify(game: Path) -> None:
     verify_mech(game)
+    for bank_name, cues in (("footsteps", ("boot", "clank")), ("jk2_mp_splash", ("splash",))):
+        steps = (game / f"sound/{bank_name}.sndshd").read_text()
+        for cue in cues:
+            block = re.search(rf"^footstep_{cue}\n\{{([^}}]+)\}}", steps, re.M)
+            waves = [f"sound/jk2/player/footsteps/{cue}{n}.wav" for n in range(1, 5)]
+            assert block and re.findall(r"^sound/\S+\.wav$", block[1], re.M) == waves
+            assert all((game / wave).stat().st_size > 44 for wave in waves)
     directory = game / "def"
     bank = (game / "sound/jk2_animation.sndshd").read_text()
     shaders = re.findall(r"^(jk2/anim/\S+)\n\{\n([^}]+)\}", bank, re.M)
@@ -92,7 +100,7 @@ def verify(game: Path) -> None:
     for name, body in shaders:
         stem, first, last = name.split("/", 3)[3].rsplit("_", 2)
         paths = re.findall(r"^sound/\S+\.wav$", body, re.M)
-        assert paths == [f"sound/jk2/anim/{stem}{i or ''}.wav" for i in range(int(first), int(last) + 1)], name
+        assert paths == [f"sound/jk2/{stem}{i or ''}.wav" for i in range(int(first), int(last) + 1)], name
         assert all((game / path).is_file() for path in paths), paths
         samples.update(paths)
     assert len(samples) == 49, len(samples)

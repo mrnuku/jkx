@@ -1062,12 +1062,31 @@ This checks packaging, not audible playback.
 
 The residual scan found 751 byte-identical candidates in 757 remaining
 non-media WAVs (119,379,954 duplicate bytes, 81 ambiguous candidates).
+
 Q6 movement and scene effects now bind the authored members directly.
 This includes both movement banks, Outcast footsteps, splashes,
 animation and victory cues, rig events, glass, trigger and runner
 sounds, chunk banks and mounted weapons. Retain the individual
 declarations for distances, looping and randomized selection.
 Campaign outputs use the ordinary native promotion boundary.
+
+The combined run `20261225T205743.233562Z` built 17 packs in 311.39
+seconds and reopened them offline in 3.437 seconds. Outcast bound 803
+samples directly and Academy bound 1,624. Neither independently decoded
+a sample during the dependent exports. All five map packs are WAV-free.
+The before/after comparison removed 257 WAVs (20,302,846 bytes) and
+changed 16 sound declaration files. Each replacement matched the
+recording byte for byte and preserved its declaration settings. No
+other members changed. Of 500 remaining non-media WAVs, 494 match
+retail media (99,077,108 bytes, 62 ambiguous matches).
+
+Standalone Pit exposed a second writer for `saberhup1.wav`. The
+player saber now verifies and reuses the animation bank's sample
+through the same native binder, without changing either cue.
+The staged Release rerun `20261225T210715.139101Z` exported Pit
+(5,110 members) and Yavin1b (9,856) independently. All 127 common paths
+matched. These checks cover sample identity and packaging only.
+Audible playback remains a gameplay qualification check.
 
 Continue with title-wide weapon and actor banks and the shared bounce
 samples. Audit pose-dependent rack weapons and material derivatives

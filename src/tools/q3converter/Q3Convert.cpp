@@ -17547,19 +17547,11 @@ static void ExportJK2PlayerSaber( const char *base ) {
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; success && i < 5; ++i ) {
 		const idStr		 source = va( "sound/weapons/saber/%s.wav", cues[ i ] );
-		const idStr		 sample	   = RetailWavePath( source );
-		bool			 installed = false;
-#ifdef JKX_SETUP
-		success = InstalledSound( sample, installed );
-#endif
-		if ( success && !installed ) {
-			assetReference_t reference;
-			success = RefreshFileSlotAvailable( sample ) && ResolveIcarusSound( assets, source.c_str( ), reference ) &&
-					  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
-			if ( success ) {
-				owned.Append( sample );
-			}
-		}
+		// Animation events can already own the same swing sample in a loose export.
+		assetReference_t reference;
+		idStr			 sample;
+		success = ResolveIcarusSound( assets, source.c_str( ), reference ) &&
+				  BindRetailSound( assets, reference, sample, owned, 512u * 1024u, &outputBudget, &workBudget );
 		if ( success ) {
 			sounds += va( "saber_%s\n{\n%s%s\n}\n", names[ i ], i == 4 ? "looping\n" : "", sample.c_str( ) );
 		}
