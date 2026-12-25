@@ -174,7 +174,7 @@ def publish_arena_text(title, base, q4, runtime, profile, cache, *, refresh=Fals
         for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
             path.unlink(missing_ok=True)
         return native_run(runtime / "jkx.exe", runtime, q4, profile, cache, label,
-                          ["+set", "s_noSound", "1", *command], 180, visible=True, render_api="vulkan")
+                          ["+set", "s_noSound", "1", *command], 180, render_api="vulkan")
 
     keys = collect_campaign_batch(game, run, f"{title}-arena-text",
                                   ["+jkxQ3Convert", "--title", title, "arena-text", str(base), "+quit"],
@@ -201,6 +201,13 @@ def publish_arena_text(title, base, q4, runtime, profile, cache, *, refresh=Fals
     for key in reused:
         (game / "q3campaign" / key).unlink()
     keys = [key for key in keys if key not in reused]
+    # Retire only verified previews owned by this receipt, and only if
+    # the native export supplies the same named image with identical bytes.
+    previews = {(Path(key).name, sha256((game / "q3campaign" / key).read_bytes()).hexdigest())
+                for key in keys if key.startswith(f"textures/{title}/levelshots/")}
+    retired = {key for key, digest in previous.items()
+               if key.startswith(f"textures/{title}/hud/levelshots/") and key not in keys
+               and (Path(key).name, digest) in previews}
     # Earlier receipts may lack the score digits or the announcer bank.
     # Preserve the old publication if a native output cannot be installed.
     from tempfile import TemporaryDirectory
@@ -211,7 +218,10 @@ def publish_arena_text(title, base, q4, runtime, profile, cache, *, refresh=Fals
             shutil.copy2(installed / key, backup)
         try:
             # Roster conversion can already own profile copies of the Force templates.
-            promote_scene(game / "q3campaign", installed, keys, previous.copy(), receipt)
+            for key in retired:
+                (installed / key).unlink()
+            promote_scene(game / "q3campaign", installed, keys,
+                          {key: digest for key, digest in previous.items() if key not in retired}, receipt)
         except BaseException:
             for key in previous:
                 shutil.copy2(Path(temp) / key, installed / key)

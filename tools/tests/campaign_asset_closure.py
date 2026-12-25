@@ -260,6 +260,43 @@ class CampaignAssetClosure(unittest.TestCase):
                     refresh()
                 self.assertEqual((installed / sample).read_bytes(), b"edited")
 
+    def test_arena_previews_retire_only_verified_copies(self):
+        import json
+        from hashlib import sha256
+        module = driver("stage_jk2_bots")
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as directory, mock.patch.object(
+                sys, "path", [str(ROOT / "tools/build"), *sys.path]):
+            import convert_kejim_campaign as campaign
+            root = module.ROOT = Path(directory).resolve()
+            receipt = root / ".tmp/jkx/jk3-arena-text.json"
+            receipt.parent.mkdir(parents=True)
+            installed = root / "runtime/jkx"
+            old = "textures/jk3/hud/levelshots/ffa2.jpg"
+            new = "textures/jk3/levelshots/mp/ffa2.jpg"
+            (installed / old).parent.mkdir(parents=True)
+            (installed / old).write_bytes(b"edited")
+            receipt.write_text(json.dumps({old: sha256(b"preview").hexdigest()}))
+
+            def export(game, *args, **kwargs):
+                target = game / "q3campaign" / new
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"preview")
+                return [new]
+
+            def refresh():
+                module.publish_arena_text("jk3", root, root, installed.parent, root / "profile", root)
+
+            with (mock.patch.object(campaign, "arena_text_outputs", return_value=[new]),
+                  mock.patch.object(campaign, "collect_campaign_batch", side_effect=export)):
+                with self.assertRaisesRegex(ValueError, "Changed arena HUD"):
+                    refresh()
+                self.assertEqual((installed / old).read_bytes(), b"edited")
+                (installed / old).write_bytes(b"preview")
+                refresh()
+                self.assertFalse((installed / old).exists())
+                self.assertEqual((installed / new).read_bytes(), b"preview")
+                self.assertEqual(list(json.loads(receipt.read_text())), [new])
+
     def test_outcast_arsenal_refresh_uses_native_batch_and_preserves_edits(self):
         module = driver("convert_yavin")
         key = "def/jk2_arsenal_data.def"
