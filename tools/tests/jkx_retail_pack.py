@@ -1,7 +1,7 @@
 """Verify native retail media or full campaign packages in both installation and removal orders."""
 
 import argparse
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -210,6 +210,117 @@ def prepared_outputs(setup, name):
     return outputs
 
 
+def bad_digest(record):
+    return (b"0" if record[:1] != b"0" else b"1") + record[1:]
+
+
+@contextmanager
+def temporary_damage(profile, source, replacement):
+    # Keep the original outside automatic cleanup so even a failed restoration
+    # cannot delete the user's copy. Never edit or copy the installed PK4s.
+    original = profile / f"original-{source.name}-{time.time_ns()}"
+    if source.is_symlink() or source.resolve(strict=True) != source or original.exists():
+        raise ValueError(f"Unsafe test target: {source}")
+    source.rename(original)
+    try:
+        with source.open("xb") as stream:
+            stream.write(replacement)
+        yield
+    finally:
+        original.replace(source)
+
+
+@contextmanager
+def compiled_fixture(profile, directory):
+    # The native publisher swaps the old generation into pending-*-previous.
+    # Retire only the test copy we can identify, never an earlier backup.
+    setup = profile / "setup"
+    original = profile / f"original-{directory.name}-{time.time_ns()}"
+    if (directory.resolve(strict=True) != directory or original.exists()
+            or any(p.is_symlink() for p in directory.rglob("*"))):
+        raise ValueError(f"Unsafe compiled fixture target: {directory}")
+    with tempfile.TemporaryDirectory(prefix="repair-", dir=profile) as tmp:
+        scratch = Path(tmp)
+        trial = scratch / "copy"
+        shutil.copytree(directory, trial)
+        identity = trial.stat()
+        directory.rename(original)
+        try:
+            trial.rename(directory)
+            yield
+        finally:
+            if directory.exists():
+                directory.rename(scratch / "result")
+            original.rename(directory)
+            for backup in setup.glob("pending-*-previous"):
+                if not backup.is_symlink() and backup.stat().st_ino == identity.st_ino and backup.stat().st_dev == identity.st_dev:
+                    backup.rename(scratch / "retired")
+                    break
+
+
+def check_compiled_manifest(directory, name):
+    rows = (directory / "manifest").read_bytes().splitlines(keepends=True)
+    key = directory.name.encode("ascii")
+    if not rows or rows[0].strip() != key or rows[-1].strip() != b"complete " + key:
+        raise ValueError(f"Invalid manifest markers for {name}")
+    indices = {}
+    for suffix in ("proc", "cm", "aas32"):
+        leaf = f"maps/{name}.{suffix}"
+        digest = sha256_file(directory / "jkx" / leaf)
+        matches = [i for i, line in enumerate(rows) if line.rstrip().endswith(f'"{leaf}"'.encode("ascii"))]
+        if len(matches) != 1 or rows[matches[0]].strip() != f'{digest} "{leaf}"'.encode("ascii"):
+            raise ValueError(f"Expected exactly one current compiled manifest entry for {leaf}")
+        indices[suffix] = matches[0]
+    return rows, indices
+
+
+def negative_preparation(q4, profile, logs, summary, name):
+    setup = profile / "setup"
+    cache = setup / "content"
+    root = cache / "jkx"
+    command = ["+set", "jkx_configured", "1", "+jkxPrepareMap", name]
+    before = prepared_outputs(setup, name)
+    manifest, = (setup / key for key in before if key.endswith("/manifest"))
+    directory = manifest.parent
+    rows, indices = check_compiled_manifest(directory, name)
+    pack = "maps_" + name.replace("/", "_") + ".pk4"
+    sums = root / "installation.sha256"
+    checksum = sums.read_bytes()
+    record = f'{summary["workers"]["offline"]["sha256"][pack]}  {pack}'.encode("ascii")
+    if checksum.count(record) != 1:
+        raise ValueError(f"Expected one scene digest for {pack}")
+    for case in ("checksum", "stale", "duplicate"):
+        label = f"{case}_{name.replace('/', '_')}_{time.time_ns()}"
+        if case == "checksum":
+            with temporary_damage(profile, sums, checksum.replace(record, bad_digest(record))):
+                log, result = launch(q4, profile, cache, logs, label, command)
+            if (f"JKX missing, duplicate or stale scene input {pack}" not in log
+                    or f"JKX prepared {name}" in log or prepared_outputs(setup, name) != before):
+                raise ValueError(f"Expected rejection of invalid scene checksum for {pack}")
+        else:
+            damaged = rows.copy()
+            proc = rows[indices["proc"]]
+            if case == "stale":
+                damaged[indices["proc"]] = bad_digest(proc)
+            else:
+                # Preserve the record count while omitting one required file.
+                damaged[indices["cm"]] = proc
+            with compiled_fixture(profile, directory):
+                manifest.write_bytes(b"".join(damaged))
+                receipt = directory / "done-0"
+                old = receipt.stat().st_mtime_ns
+                log, result = launch(q4, profile, cache, logs, label, command)
+                if f"JKX prepared {name}" not in log or receipt.stat().st_mtime_ns == old:
+                    raise ValueError(f"Expected a fresh compile after {case} manifest entry for {name}")
+                check_compiled_manifest(directory, name)
+                result["outputs"] = prepared_outputs(setup, name)
+        if sums.read_bytes() != checksum or prepared_outputs(setup, name) != before:
+            raise ValueError(f"Fixture failed to restore {name} after {case}")
+        summary["workers"][label] = result
+        (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(name, case, "passed", result["seconds"], "seconds", flush=True)
+
+
 def prepare_offline(q4, profile, logs, summary, names):
     setup = profile / "setup"
     for name in names:
@@ -239,6 +350,8 @@ def prepare_offline(q4, profile, logs, summary, names):
                 raise ValueError(f"Second preparation rebuilt {name} or left another pending generation")
             previous = result
             print(name, "pass", attempt, result["seconds"], "seconds", flush=True)
+        if summary["negative"]:
+            negative_preparation(q4, profile, logs, summary, name)
 
 
 def parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare):
@@ -337,13 +450,14 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
 
 
 def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False, references=(None, None),
-        retained=None, prepare=None):
+        retained=None, prepare=None, negative=False):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
     print(logs, flush=True)
     results = {}
-    summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, interrupted=interrupted, workers=results)
+    summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, interrupted=interrupted,
+                   negative=negative, workers=results)
     if parent:
         return parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare)
     snapshots = {}
@@ -393,11 +507,14 @@ if __name__ == "__main__":
     parser.add_argument("--prepare", nargs="+", choices=[f"{t}/{m}" for t in MAPS for m in MAPS[t]],
                         help="Prepare each installed map twice offline and check compiled output reuse")
     parser.add_argument("--profile", type=Path, help=f"Retain or reuse an existing isolated directory below {SCRATCH}")
+    parser.add_argument("--negative", action="store_true", help="Check offline checksum rejection and compiled manifest repair")
     parser.add_argument("--baseline", type=Path, help="Compare parent output with a direct --install summary.json")
     parser.add_argument("--interrupted", action="store_true", help="Resume a pending selection without forcing setup")
     parser.add_argument("--outcast-reference", type=Path, help="Combined Outcast outcast-members.json")
     parser.add_argument("--academy-reference", type=Path, help="Independent yavin1.json and yavin1b.json directory")
     args = parser.parse_args()
+    if args.negative and not (args.parent and args.profile and args.prepare):
+        parser.error("--negative requires --parent, --profile and --prepare")
     if args.profile:
         args.profile = resolved_root(args.profile)
         if resolved_root(SCRATCH) not in args.profile.parents:
@@ -421,4 +538,4 @@ if __name__ == "__main__":
         parser.error("Supply the corresponding game for each scene reference")
     with staged_catalog() if args.install or args.parent else nullcontext():
         run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline,
-            args.interrupted, refs, args.profile, args.prepare)
+            args.interrupted, refs, args.profile, args.prepare, args.negative)
