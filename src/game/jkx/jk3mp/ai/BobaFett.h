@@ -37,6 +37,11 @@ constexpr bool BobaFacingJK3MP( float distanceSq, float dot ) {
 	return dot > 0.5f || distanceSq * ( 1 - dot ) < 10000;
 }
 
+// Starting the visual is gated by both timers. Damage has no such gate.
+constexpr bool BobaIgniteJK3MP( bool attackReady, bool flameDone ) {
+	return attackReady && flameDone;
+}
+
 constexpr bool BobaFlameJK3MP( float distanceSq, bool facing, bool active ) {
 	return active || ( distanceSq < 128 * 128 && facing );
 }

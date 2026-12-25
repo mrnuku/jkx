@@ -10,6 +10,15 @@ bool jkxNPC::CanJumpEdgeJK3( ) const {
 }
 
 void jkxNPC::ClearJumpEdgeJK3( ) {
+	// Hold a flight-only point through backup and launch. Script orders
+	// can already have replaced it before the jump is cancelled.
+	const int jumpPoint = spawnArgs.GetInt( "jetJumpPoint" );
+	if ( jumpPoint ) {
+		if ( jumpPoint == spawnArgs.GetInt( "cp_point" ) ) {
+			ReleaseCombatPoint( );
+		}
+		spawnArgs.Delete( "jetJumpPoint" );
+	}
 	if ( spawnArgs.FindKey( "waypointJumpBackup" ) ) {
 		if ( !aifl.scripted ) {
 			StopMove( MOVE_STATUS_DONE );

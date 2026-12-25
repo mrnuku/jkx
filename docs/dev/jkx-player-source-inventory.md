@@ -2520,3 +2520,9 @@ Academy MP checks both hilts through ForceUse and BeginMove. Native mounted cont
 Both MP titles apply the accepted private duel countdown before BG_AdjustClientSpeed. Invitations alone leave movement enabled. Academy converts the active Siege class multiplier into integer base speed before applying movement modifiers and clears class speed with ownership. Keep predicted command replay and authority on the same base. Outcast's cheat-only usingATST mode has no ordinary arena producer. Snapshot reception retains the observer ReceiveCharge dependency from d58d1d1bc. No wire fields changed.
 
 Check possession release, held ascent, saved control, countdown equality and a replay after Siege class replacement during grouped qualification.
+
+## X10 flight and recovery
+
+PM_SetSpecialMoveValues is a dispatch decision. JK2SP uses NPC fly/swim before the separate vehicleModel cheat branch. Its G_PilotXWing needs an Outcast mesh, custom gravity, AT-ST side weapon handoff and a second invocation to clear the state. The JK2SP player and converter own that dependency. JK2MP has no new dispatch. Academy SP and MP select native actor flight or the fighter and hover solvers. Real arena players return FLY_NONE before NPC handling. Check a pilot, an on-foot player and Boba in the same instance. Campaign remote possession still needs the flying Remote actor and command owner for a take-control and release check.
+
+The local view publishes axis coefficients only for the live pilot. MouseMove and pending late look use the same sign-preserving rate. Archived settings are untouched. AllowsPresentationLook already excludes a mounted player. Check seat loss, respawn and spectator takeover against the ordinary pitch limit.

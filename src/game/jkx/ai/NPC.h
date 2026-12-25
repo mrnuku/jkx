@@ -278,6 +278,7 @@ protected:
 							float dangerDistanceSquared );
 	void UpdateInfantryCombat( );
 	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
+	idEntity *FindSquadPoint( const idEntity &target, int &cost, bool requireRoute );
 	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
 	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
 	bool MoveToRetreatPoint( bool reselect = false, const idVec3 *danger = NULL, bool requireHidden = true );
@@ -488,6 +489,7 @@ protected:
 							 const idVec3 &muzzle, const idVec3 &aim );
 	bool InfantryPatrolJK3MP( );
 	bool JediJumpingJK3MP( idEntity *goal );
+	bool JediFacingJumpJK3MP( idEntity &goal, const idVec3 &spot );
 	bool JediTryJumpJK3MP( idEntity *target, const idVec3 &spot );
 	void BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible );
 	void BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper, const idVec3 &aimPoint );

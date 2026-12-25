@@ -171,7 +171,8 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 	jediLastMacroJK3MP = routed && goal && goal == GetEnemy( );
 	if ( !clear ) {
 		if ( goal && ( goal == GetEnemy( ) || goal == GetLeader( ) ) &&
-			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+			 ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ||
+			   !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) ) {
 			jediBlockedGoalJK3MP = goal;
 			jediBlockedDestJK3MP = seek + ( jkx::OutcastActorOrigin( *this ) - origin );
 		}

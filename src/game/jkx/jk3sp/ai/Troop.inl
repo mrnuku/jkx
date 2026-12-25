@@ -45,13 +45,15 @@ stateResult_t jkxStormtrooper::State_Reaction( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-bool jkxStormtrooper::StartReaction( const char *clip ) {
+bool jkxStormtrooper::StartReaction( const char *clip, bool stop ) {
 	const int anim = animator.GetAnim( clip );
 	if ( !anim || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || leader ||
 		 spawnArgs.GetInt( "navgoal_riding_goal" ) || spawnArgs.FindKey( "specialistClip" ) ) {
 		return false;
 	}
-	StopMove( MOVE_STATUS_DONE );
+	if ( stop ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
 	SetAnimState( ANIMCHANNEL_TORSO, "SpecialistReaction", 0 );
 	SetAnimState( ANIMCHANNEL_LEGS, "SpecialistReaction", 0 );
 	animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );

@@ -5,6 +5,14 @@ constexpr int	hyperSpaceDuration = 4000;
 constexpr int	hyperTransfer	   = 3000;
 constexpr float hyperSpeed		   = 10000.0f;
 
+constexpr bool BoundaryScanJK3MP( int now, int until ) {
+	return until > 0 && now <= until;
+}
+
+constexpr bool FlightTransferJK3MP( bool jump, bool ready, int elapsed ) {
+	return jump && ready && elapsed >= hyperTransfer && elapsed < hyperSpaceDuration;
+}
+
 constexpr bool InHyperspaceJK3MP( int now, int start ) {
 	return start > 0 && now - start < hyperSpaceDuration;
 }

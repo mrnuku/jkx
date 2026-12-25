@@ -121,10 +121,7 @@ void jkxNPC::BobaBehaviorJK3MP( ) {
 	if ( flying ) {
 		BobaFlyJK3MP( *target, spot, visible );
 	} else if ( !sniper ) {
-		if ( physicsObj.OnGround( ) ) {
-			spawnArgs.Delete( "forceJumpChasing" );
-			spawnArgs.Delete( "forceJumpZStart" );
-		} else if ( !jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) ) {
+		if ( JediJumpingJK3MP( target ) ) {
 			return;
 		}
 		const jkx::jediEnemyInfo_t info	 = jkx::JediEnemyInfo( *this, *target, 0.0f );
@@ -133,11 +130,19 @@ void jkxNPC::BobaBehaviorJK3MP( ) {
 		const bool blocked				 = enemyMove && move.fl.blocked;
 		const bool contact				 = blocked && move.obstacle.GetEntity( ) == target;
 		if ( !jkx::ClearPathToSpot( *this, target, info.destination ) ) {
-			if ( ( visible || ( now - spawnArgs.GetInt( "enemyLastSeenTime" ) < 500 && delta * viewAxis[ 0 ] > 0 ) ) &&
-				 JediTryJumpJK3MP( target, spot ) ) {
-				return;
+			// Grounded Fett follows Jedi_Combat. Face the actual opponent,
+			// not the projectile lead, before trying the chase jump.
+			const bool	 retry		 = blocked && jediBlockedGoalJK3MP.GetEntity( ) == target;
+			const idVec3 blockedDest = jediBlockedDestJK3MP;
+			if ( visible || now - spawnArgs.GetInt( "enemyLastSeenTime" ) < 500 ) {
+				if ( JediFacingJumpJK3MP( *target, spot ) && JediTryJumpJK3MP( target, spot ) ) {
+					return;
+				}
 			}
 			if ( chase && MoveToEnemy( ) && !blocked && !move.fl.blocked && !move.fl.done ) {
+				return;
+			}
+			if ( retry && JediTryJumpJK3MP( NULL, blockedDest ) ) {
 				return;
 			}
 		}
@@ -168,7 +173,8 @@ void jkxNPC::BobaFlameJK3MP( ) {
 				   animator.CurrentAnim( ANIMCHANNEL_TORSO )->IsDone( now ) ) ) {
 		animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
 	}
-	if ( jkx::TimerDone( spawnArgs, "nextAttackDelay", now ) && jkx::TimerDone( spawnArgs, "flameTime", now ) ) {
+	if ( jkx::BobaIgniteJK3MP( jkx::TimerDone( spawnArgs, "nextAttackDelay", now ),
+							   jkx::TimerDone( spawnArgs, "flameTime", now ) ) ) {
 		spawnArgs.SetInt( "nextAttackDelay", now + 4000 );
 		spawnArgs.SetInt( "flameTime", now + 4000 );
 		spawnArgs.Delete( "walking" );
@@ -243,6 +249,8 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		// jetPackTime itself never switches a live seeker back to Jedi AI.
 		SetMoveType( MOVETYPE_FLY );
 		physicsObj.UseFlyMove( true );
+		spawnArgs.SetInt( "target_gravity", 0 );
+		spawnArgs.SetBool( "custom_gravity", true );
 		spawnArgs.SetInt( "count", 16777216 ); // Q3_INFINITE, Seeker shot count
 		if ( *spawnArgs.GetString( "snd_jet" ) ) {
 			StartSound( "snd_jet", SND_CHANNEL_BODY, 0, true, NULL );

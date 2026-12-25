@@ -42,6 +42,16 @@ bool jkxNPC::JediJumpingJK3MP( idEntity *goal ) {
 	return true;
 }
 
+// NPC_FaceEnemy uses the opponent itself for the chase jump, without
+// a projectile lead, saber throw pitch offset or backward attack facing.
+bool jkxNPC::JediFacingJumpJK3MP( idEntity &goal, const idVec3 &spot ) {
+	const idVec3 point	 = goal.IsType( idActor::Type ) ? jk2::ActorHeadSpot( static_cast<idActor &>( goal ) ) : spot;
+	idAngles	 desired = ( point - jk2::ActorHeadSpot( *this ) ).ToAngles( );
+	desired.Normalize360( );
+	return jk2::JediFacingEnemy( desired.yaw, idMath::AngleNormalize360( move.current_yaw ), desired.pitch,
+								 idMath::AngleNormalize360( lookAng.pitch ) );
+}
+
 bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
 	const int now = gameLocal.time;
 	if ( spawnArgs.GetBool( "no_acrobatics" ) || !jkx::TimerDone( spawnArgs, "jumpChaseDebounce", now ) ) {
@@ -442,14 +452,7 @@ void jkxNPC::JediPursueJK3MP( idEntity &target, bool destroyer ) {
 			jk2::JediRecentOpponent( now, spawnArgs.GetInt( "enemyLastSeenTime" ),
 									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &target ) );
 		if ( recent || JediSightJK3MP( *this, target ) ) {
-			// NPC_FaceEnemy uses the target itself for the chase jump, without
-			// the saber throw pitch offset or backward attack facing.
-			const idVec3 point	 = actor ? jk2::ActorHeadSpot( static_cast<idActor &>( target ) ) : spot;
-			idAngles desired = ( point - jk2::ActorHeadSpot( *this ) ).ToAngles( );
-			desired.Normalize360( );
-			if ( jk2::JediFacingEnemy( desired.yaw, idMath::AngleNormalize360( move.current_yaw ), desired.pitch,
-									   idMath::AngleNormalize360( lookAng.pitch ) ) &&
-				 JediTryJumpJK3MP( &target, spot ) ) {
+			if ( JediFacingJumpJK3MP( target, spot ) && JediTryJumpJK3MP( &target, spot ) ) {
 				return;
 			}
 		}

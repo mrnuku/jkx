@@ -554,11 +554,45 @@ bool jkxMount::GetNominalShotRay( idVec3 &start, idVec3 &direction ) {
 	return true;
 }
 
+static idCVar pm_vehiclePitch( "pm_vehiclePitch", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ROM,
+							   "Mounted mouse pitch coefficient" );
+static idCVar pm_vehicleYaw( "pm_vehicleYaw", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ROM, "Mounted mouse yaw coefficient" );
+
+void jkxMount::SetPilotLook( const idPlayer &viewer, const rvVehicle *mounted ) {
+	float pitch = 0;
+	float yaw	= 0;
+	if ( mounted && mounted->IsType( jkxMount::Type ) && viewer.health > 0 && !viewer.spectating &&
+		 mounted->GetNumPositions( ) && mounted->GetPosition( 0 )->GetDriver( ) == &viewer ) {
+		const jkxMount *vehicle = static_cast<const jkxMount *>( mounted );
+		if ( vehicle->Fighter( ) ) {
+			vehicle->FighterLookRates( pitch, yaw );
+		}
+	}
+	if ( pm_vehiclePitch.GetFloat( ) != pitch ) {
+		pm_vehiclePitch.SetFloat( pitch );
+	}
+	if ( pm_vehicleYaw.GetFloat( ) != yaw ) {
+		pm_vehicleYaw.SetFloat( yaw );
+	}
+}
+
+bool jkxMount::UnrestrainedPitchRollJK3MP( ) const {
+	// BG_UnrestrainedPitchRoll is a server option for real fighter pilots.
+	return gameLocal.isMultiplayer && Fighter( ) && gameLocal.serverInfo.GetBool( "bg_fighterAltControl" ) &&
+		   GetNumPositions( ) && GetPosition( 0 )->GetDriver( ) &&
+		   GetPosition( 0 )->GetDriver( )->IsType( idPlayer::Type );
+}
+
 void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	const rvVehiclePosition *seat = GetPosition( position );
 	idAngles				 angles		= seat->fl.inputValid ? seat->mInputAngles : viewAxis.ToAngles( );
 	const bool				 arena		= gameLocal.isMultiplayer;
-	const bool				 freeFlight = arena && Fighter( ) && gameLocal.serverInfo.GetBool( "bg_fighterAltControl" );
+	const bool				 freeFlight = UnrestrainedPitchRollJK3MP( );
+	// CG_CalcViewValues uses the predicted hull here. Pilot input leads the
+	// bank and can differ from the actual orientation during a forced turn.
+	if ( freeFlight ) {
+		angles = viewAngles;
+	}
 	const bool				 legacy		= spawnArgs.GetBool( "legacy_walker" );
 	const bool				 configured = spawnArgs.GetBool( "veh_cameraOverride" );
 	const float				 strafe		= arena && configured ? spawnArgs.GetInt( "fighterStrafe" ) / 2000.0f : 0;
@@ -1124,6 +1158,14 @@ void jkxMount::RunPostPhysics( ) {
 
 void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
+	// Fighters test their oriented hull in FlyFighter. Other vehicles still
+	// receive direct brush contacts, but never the boundary's fighter scan.
+	if ( gameLocal.isServer && gameLocal.isMultiplayer && health > 0 && !Fighter( ) ) {
+		TouchFlightVolumesJK3MP( );
+		if ( health <= 0 ) {
+			return;
+		}
+	}
 	if ( !gameLocal.isClient && health > 0 && !spawnArgs.GetBool( "legacy_walker" ) &&
 		 !spawnArgs.GetBool( "inactive" ) ) {
 		RechargeShields( );

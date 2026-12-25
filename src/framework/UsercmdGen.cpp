@@ -1129,6 +1129,14 @@ void idUsercmdGenLocal::WriteMouseAccelDebugLog( float mx, float my, float rate,
 	mouseAccelDebugLog->WriteFloatString( "\n" );
 }
 
+// A vehicle can override either mouse axis independently. Apply the same
+// coefficient to pending late-look deltas and the command that consumes them.
+static float VehicleMouseRate( const idCVar &setting, const char *name ) {
+	const float rate   = cvarSystem->GetCVarFloat( name );
+	const float normal = setting.GetFloat( );
+	return rate > 0 ? ( normal < 0 ? -rate : rate ) : normal;
+}
+
 /*
 =================
 idUsercmdGenLocal::MouseMove
@@ -1239,13 +1247,13 @@ void idUsercmdGenLocal::MouseMove( void ) {
 	const float pitchInvertSign = ( invertLookMask & 1 ) != 0 ? -1.0f : 1.0f;
 
 	if ( !ButtonState( UB_STRAFE ) ) {
-		viewangles[YAW] -= m_yaw.GetFloat() * yawInvertSign * mouseAxisScale * mx;
+		viewangles[ YAW ] -= VehicleMouseRate( m_yaw, "pm_vehicleYaw" ) * yawInvertSign * mouseAxisScale * mx;
 	} else {
 		cmd.rightmove = idMath::ClampChar( (int)(cmd.rightmove + strafeMx) );
 	}
 
 	if ( !ButtonState( UB_STRAFE ) && ( cmd.buttons & BUTTON_MLOOK ) ) {
-		viewangles[PITCH] += m_pitch.GetFloat() * pitchInvertSign * mouseAxisScale * my;
+		viewangles[ PITCH ] += VehicleMouseRate( m_pitch, "pm_vehiclePitch" ) * pitchInvertSign * mouseAxisScale * my;
 	} else {
 		cmd.forwardmove = idMath::ClampChar( (int)(cmd.forwardmove - strafeMy) );
 	}
@@ -2483,9 +2491,10 @@ bool idUsercmdGenLocal::GetPresentationViewAngles( float &yaw, float &pitch ) {
 		const float yawInvertSign = ( invertLookMask & 2 ) != 0 ? -1.0f : 1.0f;
 		const float pitchInvertSign = ( invertLookMask & 1 ) != 0 ? -1.0f : 1.0f;
 		if ( !strafe ) {
-			yaw -= m_yaw.GetFloat() * yawInvertSign * mouseAxisScale * mx * mouseSensitivity;
+			yaw -= VehicleMouseRate( m_yaw, "pm_vehicleYaw" ) * yawInvertSign * mouseAxisScale * mx * mouseSensitivity;
 			if ( mouseLook ) {
-				pitch += m_pitch.GetFloat() * pitchInvertSign * mouseAxisScale * my * mouseSensitivity;
+				pitch += VehicleMouseRate( m_pitch, "pm_vehiclePitch" ) * pitchInvertSign * mouseAxisScale * my *
+						 mouseSensitivity;
 			}
 		}
 	}

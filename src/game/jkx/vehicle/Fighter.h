@@ -1,6 +1,30 @@
 #pragma once
 
 namespace jkx {
+constexpr bool FighterLookOverrideJK3( bool arena, bool scaleCampaign, bool alternate ) {
+	return arena ? !alternate : scaleCampaign;
+}
+
+// In SP a landed pilot can still pivot above one tenth of the ground
+// trace. Arena FighterYawAdjust needs nonzero speed even during landing.
+constexpr bool FighterYawInputJK3( bool arena, bool landing, float fraction, float speed ) {
+	return landing ? fraction > 0.1f && ( !arena || speed != 0 ) : speed > 0;
+}
+
+// PM_Friction runs both the profile and FLY_VEHICLE branches in the
+// campaign. The arena deliberately skips the former and uses pm_friction
+// without pm_stopspeed, except when standing on another client.
+constexpr float FighterFrictionJK3( bool arena, float length, float profile, float seconds, bool onPlayer ) {
+	if ( length < 1 ) {
+		return 0;
+	}
+	if ( arena && onPlayer ) {
+		return 1;
+	}
+	const float drop = arena ? length * 6.0f * seconds : ( length < 100 ? 100 : length ) * profile * seconds * 2;
+	return drop >= length ? 0 : ( length - drop ) / length;
+}
+
 constexpr bool FighterSuspendedJK3( int flags, bool occupied, float speed, int forward ) {
 	return ( flags & 2 ) && !occupied && speed == 0.0f && forward <= 0;
 }

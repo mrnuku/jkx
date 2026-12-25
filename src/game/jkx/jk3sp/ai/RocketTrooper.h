@@ -30,6 +30,15 @@ constexpr int RocketPointFlagsJK3( float horizontalSquared ) {
 															 : jk2::CP_ANY );
 }
 
+// RT_Flying_MaintainHeight releases control one tick before RT_Flying_Hunt.
+constexpr bool RocketHeightControlJK3( int now, int pushUntil ) {
+	return now >= pushUntil;
+}
+
+constexpr bool RocketHuntControlJK3( int now, int pushUntil ) {
+	return now > pushUntil;
+}
+
 constexpr float RocketFrictionJK3( float speed, float threshold = 1.0f ) {
 	const float reduced = speed * 0.7f;
 	return reduced > -threshold && reduced < threshold ? 0.0f : reduced;
