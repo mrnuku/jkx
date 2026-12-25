@@ -15,7 +15,7 @@ import convert_kejim_campaign as campaign
 
 class KejimAssetCacheTest(unittest.TestCase):
     def setUp(self):
-        temporary = TemporaryDirectory()
+        temporary = TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / ".tmp")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
         self.retail = self.root / "retail"
@@ -43,6 +43,24 @@ class KejimAssetCacheTest(unittest.TestCase):
         with redirect_stdout(StringIO()):
             return campaign.prepare_assets(None, self.root / name / "jkx", self.retail, self.q4,
                                            self.runtime, engine, self.cache)
+
+    def test_retail_audio_dependency(self):
+        def export(run, game, retail):
+            self.export(run, game, retail)
+            (game / "sound").mkdir()
+            (game / "sound/weapon.sndshd").write_text("shot\n{\nsound/jk2/weapons/bryar/fire.wav\n}\n")
+            if include_sample:
+                sample = game / "sound/jk2/weapons/bryar/fire.wav"
+                sample.parent.mkdir(parents=True)
+                sample.write_bytes(b"sample")
+
+        include_sample = False
+        with patch.object(campaign, "export_assets", side_effect=export):
+            with self.assertRaisesRegex(ValueError, "Missing Outcast sample"):
+                self.prepare("missing")
+            include_sample = True
+            result = self.prepare("complete", "new exporter")
+            self.assertEqual(result["fileCount"], 4)
 
     def test_reuse_and_invalidation(self):
         with patch.object(campaign, "export_assets", wraps=self.export) as export:

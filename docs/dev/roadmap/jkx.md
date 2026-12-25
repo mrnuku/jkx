@@ -1115,6 +1115,17 @@ equipment command owns the sex-specific sample selection previously
 listed in Python. Physical ownership is independent of shader names,
 scene selection and inventory behavior.
 
+Combined installation produced 17 packs (7,907,149,600 bytes in
+291.188 seconds) and reused all of them offline in 3.281 seconds.
+Comparing against the preceding actor pass verified 151 removed WAV
+copies against their replacement bytes, saving 13,550,426 bytes of
+sample data. The scan still finds 172 exact matches among 178 non-media
+WAVs (32,903,436 bytes, 39 ambiguous). Pit and Yavin1b exported
+independently with 127 identical overlapping files and no conflicts.
+See local retail-pack/20261225T213138.605977Z and
+setup-recipes/20261225T213644.487383Z under .tmp/jkx. These checks
+cover file resolution. Gameplay playback remains a qualification gate.
+
 Continue with Force, saber, menu, creature and remaining effect
 banks and shared bounce samples. Audit pose-dependent rack weapons and material derivatives
 independently of the ordinary MD3 item set.
