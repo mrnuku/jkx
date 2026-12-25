@@ -283,7 +283,12 @@ float rvParticleTemplate::GetFurthestDistance(void) {
 	// Gravity enters as in Quake 4: the lower acceleration bound takes the
 	// smallest gravity scale and the upper bound the largest, both with a sign
 	// that pulls the bounds together rather than apart.
-	if (mGravity.x != 0.0f || mGravity.y != 0.0f) {
+	if ( mWorldGravity ) {
+		// Bounds are local. World down can project onto any local axis.
+		const float extent = Max( idMath::Fabs( mGravity.x ), idMath::Fabs( mGravity.y ) );
+		minAccel -= idVec3( extent, extent, extent );
+		maxAccel += idVec3( extent, extent, extent );
+	} else if ( mGravity.x != 0.0f || mGravity.y != 0.0f ) {
 		const bool multiplayer = (game != NULL) ? game->IsMultiplayer() : false;
 		const float grav = (cvarSystem != NULL) ? cvarSystem->GetCVarFloat(multiplayer ? "g_mp_gravity" : "g_gravity") : 1066.0f;
 		const idVec3 gravity(0.0f, 0.0f, -grav);
@@ -1337,6 +1342,9 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 	}
 	while (src->ReadToken(&token)) {
 		if (token == "}") {
+			if ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) {
+				return false;
+			}
 			Finish();
 			return true;
 		}
@@ -1396,42 +1404,41 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if (debrisDef && game) {
 				game->CacheDictionaryMedia(&debrisDef->dict);
 			}
-		}
-		else if (!token.Icmp("material")) {
+		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenMaterial" ) ) {
+			if ( mMaterialChoices > 3 || !src->ReadToken( &token ) ) {
+				return false;
+			}
+			mAlternates[ mMaterialChoices - 1 ] = declManager->FindMaterial( token );
+			++mMaterialChoices;
+		} else if ( !token.Icmp( "material" ) ) {
 			if (!src->ReadToken(&token)) {
 				return false;
 			}
 			mMaterial = declManager->FindMaterial(token);
-		}
-		else if (!token.Icmp("trailScale")) {
+		} else if ( !token.Icmp( "trailScale" ) ) {
 			AllocTrail();
 			mTrailInfo->mTrailScale = src->ParseFloat();
-		}
-		else if (!token.Icmp("trailCount")) {
+		} else if ( !token.Icmp( "trailCount" ) ) {
 			AllocTrail();
 			mTrailInfo->mTrailCount.x = src->ParseFloat();
 			src->ExpectTokenString(",");
 			mTrailInfo->mTrailCount.y = src->ParseFloat();
-		}
-		else if (!token.Icmp("trailRepeat")) {
+		} else if ( !token.Icmp( "trailRepeat" ) ) {
 			AllocTrail();
 			mTrailRepeat = static_cast<byte>(idMath::ClampInt(0, 255, src->ParseInt()));
-		}
-		else if (!token.Icmp("trailTime")) {
+		} else if ( !token.Icmp( "trailTime" ) ) {
 			AllocTrail();
 			mTrailInfo->mTrailTime.x = src->ParseFloat();
 			src->ExpectTokenString(",");
 			mTrailInfo->mTrailTime.y = src->ParseFloat();
-		}
-		else if (!token.Icmp("trailMaterial")) {
+		} else if ( !token.Icmp( "trailMaterial" ) ) {
 			AllocTrail();
 			if (!src->ReadToken(&token)) {
 				return false;
 			}
 			mTrailInfo->mTrailMaterialName = token;
 			mTrailInfo->mTrailMaterial = declManager->FindMaterial(token);
-		}
-		else if (!token.Icmp("trailType")) {
+		} else if ( !token.Icmp( "trailType" ) ) {
 			AllocTrail();
 			if (!src->ReadToken(&token)) {
 				return false;
@@ -1551,7 +1558,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mElecInfo->mJitterTableName = "";
 				mElecInfo->mJitterTable = NULL;
 			}
-		} else if ( !token.Icmp( "gravity" ) ) {
+		} else if ( !token.Icmp( "gravity" ) || !token.Icmp( "ravenGravity" ) ) {
+			mWorldGravity = !token.Icmp( "ravenGravity" );
 			mGravity.x = src->ParseFloat();
 			src->ExpectTokenString(",");
 			mGravity.y = src->ParseFloat();
@@ -1973,6 +1981,11 @@ void rvParticleTemplate::Init(void)
 	v1->mLengthCurve = openq4::bse::SpriteCurve( );
 	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
+	v1->mWorldGravity	 = false;
+	v1->mMaterialChoices = 1;
+	for ( int i = 0; i < 3; ++i ) {
+		v1->mAlternates[ i ] = NULL;
+	}
 	v1->mRavenQuad			 = false;
 	v1->mRotationNearSquared = 0.0f;
 	v1->mRotationDecay		 = false;
@@ -2305,6 +2318,14 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		return true;
 	}
 
+	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices ) {
+		return false;
+	}
+	for ( int slot = 1; slot < mMaterialChoices; ++slot ) {
+		if ( MaterialChoice( slot ) != a.MaterialChoice( slot ) ) {
+			return false;
+		}
+	}
 	if ( mFlags != a.mFlags || mTraceModelIndex != a.mTraceModelIndex || mType != a.mType || mMaterial != a.mMaterial ||
 		 mModel != a.mModel || mEntityDefName != a.mEntityDefName || mGravity != a.mGravity ||
 		 mDuration != a.mDuration || mCentre != a.mCentre || mTiling != a.mTiling || mBounce != a.mBounce ||

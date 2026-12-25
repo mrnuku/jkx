@@ -592,7 +592,8 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	if (gravityScale != 0.0f) {
 		// Particle gravity is authored in effect-space and must be reprojected
 		// into the current local frame used by the particle simulation.
-		const idVec3 gravityWorld = effect->GetGravity() * gravityScale;
+		const idVec3 gravityWorld =
+			pt->WorldGravity( ) ? idVec3( 0, 0, gravityScale ) : effect->GetGravity( ) * gravityScale;
 		mAcceleration += effect->GetCurrentAxisTransposed() * gravityWorld;
 	}
 
@@ -1150,6 +1151,9 @@ void rvSpriteParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float bir
 	mSpriteRotation				 = openq4::bse::SpriteRotation( );
 	rvSegmentTemplate		 *st = segment ? segment->GetSegmentTemplate( ) : NULL;
 	const rvParticleTemplate *pt = st ? st->GetParticleTemplate( ) : NULL;
+	// Raven picks a shader for each birth. A second view or a later frame
+	// must see the same particle, even when the draw order changes.
+	materialIndex = pt && pt->MaterialChoices( ) > 1 ? rvRandom::irand( 0, pt->MaterialChoices( ) - 1 ) : 0;
 	if ( pt ) {
 		const idVec2 &range	 = pt->mRotationDelta;
 		mSpriteRotation.rate = range.x;

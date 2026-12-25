@@ -12000,37 +12000,42 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	// Append mover samples after the existing speech and script cue allocations.
 	doorSoundLibrary_t library;
 	bool			   loaded = false;
-	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
-		mapScriptRunner_t &door = campaign.entries[ i ];
-		if ( !door.slidingDoor ) {
-			continue;
-		}
-		char name[ 128 ];
-		if ( !RunnerText( entities, door.sourceEntity, "soundset", name, sizeof( name ) ) ) {
-			return false;
-		}
-		if ( !name[ 0 ] ) {
-			continue;
-		}
-		if ( !loaded ) {
-			assetReference_t	  source;
-			idList<unsigned char> bytes;
-			if ( !assets.Find( "sound/sound.txt", source ) ||
-				 !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) || uint64_t( bytes.Num( ) ) > work ||
-				 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ), true ) ) {
-				common->Warning( "jkxQ3Convert: invalid Academy door sound library" );
+	// Q3_Lerp2Pos and rotation callbacks also issue BMS events.
+	// ReadWorldMovers skips scene-owned brushes, including arena lifts.
+	// Collect these after the doors to preserve existing door cue indices.
+	for ( int pass = 0; pass < 2; ++pass ) {
+		for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+			mapScriptRunner_t &mover = campaign.entries[ i ];
+			if ( pass == 0 ? !mover.slidingDoor : !mover.platform && !IsInlineSurfaceEmitter( mover ) ) {
+				continue;
+			}
+			char name[ 128 ];
+			if ( !RunnerText( entities, mover.sourceEntity, "soundset", name, sizeof( name ) ) ) {
 				return false;
 			}
-			work -= uint64_t( bytes.Num( ) );
-			loaded = true;
+			if ( !name[ 0 ] ) {
+				continue;
+			}
+			if ( !loaded ) {
+				assetReference_t	  source;
+				idList<unsigned char> bytes;
+				if ( !assets.Find( "sound/sound.txt", source ) ||
+					 !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) || uint64_t( bytes.Num( ) ) > work ||
+					 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ), true ) ) {
+					common->Warning( "jkxQ3Convert: invalid Academy door sound library" );
+					return false;
+				}
+				work -= uint64_t( bytes.Num( ) );
+				loaded = true;
+			}
+			campaignSoundContext_t context = { assets, scene, campaign.sounds };
+			if ( !CollectDoorSounds( library, name, mover, context, !mover.slidingDoor && !mover.platform ) ) {
+				common->Warning( "jkxQ3Convert: unresolved Academy mover sound set %s on entity %d", name,
+								 mover.sourceEntity );
+				return false;
+			}
+			mover.doorSoundSet = true;
 		}
-		campaignSoundContext_t context = { assets, scene, campaign.sounds };
-		if ( !CollectDoorSounds( library, name, door, context, false ) ) {
-			common->Warning( "jkxQ3Convert: unresolved Academy door sound set %s on entity %d", name,
-							 door.sourceEntity );
-			return false;
-		}
-		door.doorSoundSet = true;
 	}
 	if ( !multiplayer ) {
 		campaignRunContext_t context = { assets, work };
@@ -12351,13 +12356,16 @@ static bool ExportGlassImpact( assetSet_t &assets, const idStr &stem, idStr &mat
 		work -= assets.Diagnostic( ).references;
 		materials +=
 			shader + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\nvertexColor\nmap " + image + "\n}\n}\n";
-		graph += va( "spawner \"shards%d\" { count 2,2\nsprite { duration 3,3 blend add material \"%s\"\n"
-					 "gravity 0.625,0.6875\nravenAlphaCurve 2 90 90\n"
-					 "start { velocity { box 100,-110,-110,200,110,110 } size { box 1,1,3,3 } fade { point 0.2 } }\n"
-					 "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n",
-					 i, shader.c_str( ) );
+		// Each shard draws a shader independently and uses one size for both axes.
+		if ( i == 1 ) {
+			graph += "spawner \"shards\" { count 4,4\nsprite { duration 3,3 blend add material \"" + shader + "\"\n";
+		} else {
+			graph += "ravenMaterial \"" + shader + "\"\n";
+		}
 	}
-	graph += "}\n";
+	graph += "ravenGravity -550,-500\nravenAlphaCurve 2 90 90\n"
+			 "start { velocity { box 100,-110,-110,200,110,110 } size { line 1,1,3,3 } fade { point 0.2 } }\n"
+			 "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n}\n";
 	const idStr bank = idStr( "sound/" ) + outputNamespace.assets + "_" + stem + ".sndshd";
 	return PublishSceneMedia( bank, sounds.c_str( ), sounds.Length( ), output, owned ) &&
 		   PublishSceneMedia( effect + ".fx", graph.c_str( ), graph.Length( ), output, owned );

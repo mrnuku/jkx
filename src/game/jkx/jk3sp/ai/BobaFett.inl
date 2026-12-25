@@ -1,5 +1,6 @@
 #include "../../ai/JediTactics.h"
 #include "BobaDust.inl"
+#include "../../gamesys/WorldSound.h"
 #include "../weapon/MissileSpeed.h"
 #include "../../weapon/SpecialContact.h"
 #include "../../weapon/SaberOffense.h"
@@ -134,23 +135,45 @@ void jkxStormtrooper::Event_BobaRespawn( ) {
 		// Losing sight can also start the hidden wait. Only spook the
 		// player when Fett actually reached the escape point.
 		const float distance = ( spawnArgs.GetVector( "bobaRefuge" ) - physicsObj.GetOrigin( ) ).LengthSqr( );
-		if ( jkx::BobaSpookJK3SP( remaining, distance ) &&
-			 jkx::TimerDone( spawnArgs, "SpookPlayerTimer", gameLocal.time ) ) {
+		const bool	spook	 = jkx::BobaSpookJK3SP( remaining, distance );
+		if ( spook && jkx::TimerDone( spawnArgs, "SpookPlayerTimer", gameLocal.time ) ) {
 			spawnArgs.SetInt( "SpookPlayerTimer", gameLocal.time + DecisionDelay( 2000, 10000 ) );
-			if ( !DecisionDelay( 0, 1 ) ) {
-				idEntity	*target = GetEnemy( );
-				const idVec3 origin = target->IsType( idActor::Type )
-										  ? jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) )
-										  : target->GetPhysics( )->GetOrigin( );
+			const bool footsteps = DecisionDelay( 0, 1 ) != 0;
+			idEntity  *target	 = GetEnemy( );
+			idVec3	   origin	 = target->IsType( idActor::Type )
+									   ? jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) )
+									   : target->GetPhysics( )->GetOrigin( );
+			if ( footsteps ) {
+				origin.x += jkx::BobaStepOffsetJK3SP( gameLocal.random.RandomFloat( ) );
+				origin.y += jkx::BobaStepOffsetJK3SP( gameLocal.random.RandomFloat( ) );
+				origin.z += 400.0f;
+				spawnArgs.SetVector( "BobaFootStepLoc", origin );
+				spawnArgs.SetInt( "BobaFootStepCount", DecisionDelay( 3, 8 ) );
+			} else {
 				jkx::BobaDustFallNear( origin, DecisionDelay( 1, 2 ) );
 			}
 		}
+		const int steps = spawnArgs.GetInt( "BobaFootStepCount" );
+		if ( spook && steps > 0 && jkx::TimerDone( spawnArgs, "BobaFootStepFakeTimer", gameLocal.time ) ) {
+			spawnArgs.SetInt( "BobaFootStepFakeTimer", gameLocal.time + DecisionDelay( 300, 800 ) );
+			spawnArgs.SetInt( "BobaFootStepCount", steps - 1 );
+			const char *cue = va( "sound/jk3/boba_boot%d", DecisionDelay( 1, 4 ) );
+			jkx::SoundAtSpot( spawnArgs.GetVector( "BobaFootStepLoc" ), declManager->FindSound( cue, false ) );
+		}
 		idVec3 direction  = GetEnemy( )->GetPhysics( )->GetLinearVelocity( );
 		int	   nextSample = USERCMD_MSEC;
-		if ( direction.Normalize( ) > 10 ) {
+		if ( gameLocal.time < spawnArgs.GetInt( "ResampleEnemyDirection" ) ) {
+			nextSample = spawnArgs.GetInt( "ResampleEnemyDirection" ) - gameLocal.time;
+		} else if ( direction.Normalize( ) > 10 ) {
 			spawnArgs.SetVector( "averageEnemyDirection", spawnArgs.GetVector( "averageEnemyDirection" ) + direction );
 			spawnArgs.SetInt( "averageEnemyDirectionSamples", spawnArgs.GetInt( "averageEnemyDirectionSamples" ) + 1 );
 			nextSample = DecisionDelay( 500, 1000 );
+			spawnArgs.SetInt( "ResampleEnemyDirection", gameLocal.time + nextSample );
+		}
+		// A fake footstep can fall before the next heading sample. Preserve
+		// the sampling deadline when scheduling the earlier callback.
+		if ( spook && spawnArgs.GetInt( "BobaFootStepCount" ) > 0 ) {
+			nextSample = Min( nextSample, Max( 1, spawnArgs.GetInt( "BobaFootStepFakeTimer" ) - gameLocal.time ) );
 		}
 		PostEventMS( &AI_BobaRespawn, nextSample );
 		return;

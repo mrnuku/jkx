@@ -8,7 +8,14 @@ inline bool UpdateMotorLoop( idEntity &actor, bool moving, const char *state = "
 		return false;
 	}
 	if ( moving ) {
-		if ( !actor.StartSound( sound, SND_CHANNEL_BODY2, 0, gameLocal.isMultiplayer, NULL ) ) {
+		// Native playback returns false on dedicated servers and on listen
+		// hosts in another instance, even after broadcasting the start.
+		const bool	broadcast = gameLocal.isMultiplayer && gameLocal.isServer;
+		const char *name	  = actor.spawnArgs.GetString( sound );
+		if ( broadcast && ( !*name || !declManager->FindSound( name, false ) || !gameLocal.isNewFrame ) ) {
+			return false;
+		}
+		if ( !MotorStarted( actor.StartSound( sound, SND_CHANNEL_BODY2, 0, broadcast, NULL ), broadcast ) ) {
 			return false;
 		}
 	} else {

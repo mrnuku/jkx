@@ -48,6 +48,9 @@ bool jkxNPC::ClientStale( ) {
 	shieldShell.Clear( );
 	if ( IsNetworkReplica( ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		ClearForceGlow( );
+		if ( spawnArgs.FindKey( "snd_motor" ) || spawnArgs.FindKey( "snd_probe_hover" ) ) {
+			StopSound( SND_CHANNEL_BODY2, false );
+		}
 		// idEntity unlinks the movement hull only. Don't leave posed hit
 		// surfaces behind when this actor leaves the viewer's arena.
 		UnlinkCombat( );
@@ -75,9 +78,40 @@ void jkxNPC::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 }
 
+static void ReplayNPCEventJK3MP( const jkxNPC &actor, int clientNum, int event, const idBitMsg *payload ) {
+	byte	 buffer[ 16 + MAX_EVENT_PARAM_SIZE ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( &actor ), 32 );
+	msg.WriteByte( event );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( payload ? payload->GetSize( ) : 0, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	if ( payload ) {
+		msg.WriteData( payload->GetData( ), payload->GetSize( ) );
+	}
+	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
 void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 	if ( GetGameTitle( ) != jkx::GAME_JK3 ) {
 		return;
+	}
+	// A client first seeing a moving droid may have missed the edge
+	// that started its loop. Use the existing ordered sound channel.
+	if ( health > 0 && !IsHidden( ) && ( spawnArgs.GetBool( "probe_motor" ) || spawnArgs.GetBool( "motorPlaying" ) ) ) {
+		const char			*key	= spawnArgs.GetBool( "probe_motor" ) ? "snd_probe_hover" : "snd_motor";
+		const idSoundShader *shader = declManager->FindSound( spawnArgs.GetString( key ), false );
+		if ( shader ) {
+			byte	 buffer[ 5 ];
+			idBitMsg msg;
+			msg.Init( buffer, sizeof( buffer ) );
+			msg.BeginWriting( );
+			idGameLocal::WriteDecl( msg, shader );
+			msg.WriteByte( SND_CHANNEL_BODY2 );
+			ReplayNPCEventJK3MP( *this, clientNum, EVENT_STARTSOUNDSHADER, &msg );
+		}
 	}
 	if ( jkx::IsMarkJK3MP( *this ) && spawnArgs.GetInt( "markLost" ) ) {
 		// Replay the cumulative loss mask on PVS entry without replaying impacts.
@@ -118,21 +152,6 @@ void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
 	}
 }
 
-static void ReplayNPCEventJK3MP( const jkxNPC &actor, int clientNum, int event, const idBitMsg *payload ) {
-	byte	 buffer[ 16 + MAX_EVENT_PARAM_SIZE ];
-	idBitMsg msg;
-	msg.Init( buffer, sizeof( buffer ) );
-	msg.BeginWriting( );
-	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
-	msg.WriteBits( gameLocal.GetSpawnId( &actor ), 32 );
-	msg.WriteByte( event );
-	msg.WriteLong( gameLocal.time );
-	msg.WriteBits( payload ? payload->GetSize( ) : 0, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
-	if ( payload ) {
-		msg.WriteData( payload->GetData( ), payload->GetSize( ) );
-	}
-	networkSystem->ServerSendReliableMessage( clientNum, msg );
-}
 
 void jkxNPC::SendActorLookJK3MP( int clientNum ) const {
 	byte	 buffer[ 4 ];

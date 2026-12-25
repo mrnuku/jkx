@@ -213,3 +213,6 @@
 
 - Force Speed and remote character views now follow campaign camera timing more closely. Multiplayer steps and knockdowns also use the original camera cues.
 - Refresh multiplayer deployable assets to hear Jedi Master pickup and death cues and see the reflection on the loose saber. Refresh converted weapon effects for distance-sensitive camera shake.
+
+- Breakable props and glass use a wider range of debris effects. Individual shards can now vary within one burst and fall consistently on maps with different gravity. Regenerate converted scene assets for these changes and Academy’s positional bounty hunter footsteps.
+- Academy multiplayer droid motors now stop when a droid dies or leaves view and resume when it returns.

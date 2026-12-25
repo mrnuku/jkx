@@ -632,6 +632,20 @@ void rvSegment::AllocateSurface(rvBSE* effect, idRenderModel* model) {
 	surf.shader = pt->GetMaterial() ? pt->GetMaterial() : declManager->FindMaterial("_default");
 	model->AddSurface(surf);
 	mSurfaceIndex = model->NumSurfaces() - 1;
+	// Each alternative may receive the entire burst. Give it the same
+	// bounded capacity and retain one shared particle list and clock.
+	for ( int slot = 1; slot < pt->MaterialChoices( ); ++slot ) {
+		surf.geometry = model->AllocSurfaceTriangles( maxVerts, maxIndexes );
+		if ( !surf.geometry ) {
+			mSurfaceIndex = -1;
+			return;
+		}
+		surf.geometry->numVerts	  = 0;
+		surf.geometry->numIndexes = 0;
+		surf.geometry->surfaceFlags |= STF_SOFT_PARTICLE_CANDIDATE;
+		surf.shader = pt->MaterialChoice( slot );
+		model->AddSurface( surf );
+	}
 
 	const bool motionTrail = (pt->GetTrailType() == TRAIL_MOTION) && (pt->GetMaxTrailCount() > 0 && pt->GetMaxTrailTime() >= BSE_TIME_EPSILON);
 	if (motionTrail) {
@@ -846,6 +860,17 @@ void rvSegment::ClearSurface(rvBSE* effect, idRenderModel* model) {
 		tri->numIndexes = 0;
 	}
 
+	rvSegmentTemplate		 *st = GetSegmentTemplate( );
+	const rvParticleTemplate *pt = st ? st->GetParticleTemplate( ) : NULL;
+	for ( int slot = 1; pt && slot < pt->MaterialChoices( ) && mSurfaceIndex + slot < model->NumSurfaces( ); ++slot ) {
+		srfTriangles_t *extra = model->Surface( mSurfaceIndex + slot )->geometry;
+		if ( extra->ambientCache || extra->shadowCache || extra->indexCache ) {
+			model->FreeVertexCache( );
+		}
+		extra->numVerts	  = 0;
+		extra->numIndexes = 0;
+	}
+
 	if (GetHasMotionTrail() && mSurfaceIndex + 1 < model->NumSurfaces()) {
 		srfTriangles_t* trailTri = model->Surface(mSurfaceIndex + 1)->geometry;
 		if (trailTri) {
@@ -899,6 +924,16 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 		return;
 	}
 
+	const int choices = pt->MaterialChoices( );
+	if ( choices > model->NumSurfaces( ) - mSurfaceIndex ) {
+		return;
+	}
+	for ( int slot = 1; slot < choices; ++slot ) {
+		srfTriangles_t *extra = model->Surface( mSurfaceIndex + slot )->geometry;
+		extra->numVerts		  = 0;
+		extra->numIndexes	  = 0;
+	}
+
 	// Electricity spends the per-particle budget once per bolt, so its surface grows to the
 	// live bolt total (retail sizes it from this every frame, up to a megabyte of vertices).
 	if (mParticleType == PTYPE_ELECTRICITY) {
@@ -949,6 +984,13 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 	auto renderParticle = [&](rvParticle* p, const idVec3* preEvaluatedPos = NULL) -> bool {
 		if (!p) {
 			return false;
+		}
+		if ( choices > 1 && particleType == PTYPE_SPRITE ) {
+			const int slot = static_cast<rvSpriteParticle *>( p )->MaterialIndex( );
+			if ( slot < 0 || slot >= choices ) {
+				return false;
+			}
+			tri = model->Surface( mSurfaceIndex + slot )->geometry;
 		}
 		if (infiniteDuration) {
 			// Vanilla behavior keeps looping segment particles renderable by

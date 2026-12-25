@@ -248,7 +248,7 @@ def arena_chunks(game, installed, stem, text):
             raise ValueError(f"Expected a single matching effect in {key}")
         if not set(re.findall(r'\bmodel "([^"]+)"', body)) <= meshes:
             raise ValueError(f"Unknown chunk model in {key}")
-        materials.update(re.findall(r'\bmaterial "([^"]+)"', body))
+        materials.update(re.findall(r'\b(?:material|ravenMaterial) "([^"]+)"', body))
         keys.add(key)
         if graph in effects:
             keys.add("materials/" + graph.removeprefix("effects/") + ".mtr")

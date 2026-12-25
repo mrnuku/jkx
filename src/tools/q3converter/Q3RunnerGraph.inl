@@ -242,7 +242,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		} else if ( ( stage.model && !key.Icmp( "models" ) ) || !key.Icmp( "shader" ) || !key.Icmp( "shaders" ) ||
 					!key.Icmp( "sounds" ) ) {
 			int		  count;
-			const int capacity = ( stage.model ? 4 : 3 ) - stage.refCount;
+			const int capacity = ( stage.model || sprite ? 4 : 3 ) - stage.refCount;
 			if ( stage.light || stage.sound != ( !key.Icmp( "sounds" ) ) ||
 				 !ReadRavenValues( lex, stage.refs + stage.refCount, capacity, count ) || !count ) {
 				return false;

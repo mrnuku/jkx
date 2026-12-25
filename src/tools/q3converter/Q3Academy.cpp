@@ -710,13 +710,23 @@ bool Environment( assetSet_t &assets ) {
 			return false;
 		}
 	}
+	idStr sounds = "sound/jk3/boba_dust\n{\nsound/jk3/boba_dust.wav\n}\n";
+	for ( int i = 1; i <= 4; ++i ) {
+		idFile_Memory step;
+		const idStr	  source = va( "sound/player/footsteps/boot%d.mp3", i );
+		const idStr	  path	 = va( "sound/jk3/boba_boot%d", i );
+		if ( !BuildCampaignSound( assets, source.c_str( ), step ) ||
+			 !WriteAsset( path + ".wav", step.GetDataPtr( ), step.Length( ) ) ) {
+			return false;
+		}
+		sounds += va( "%s\n{\n%s.wav\n}\n", path.c_str( ), path.c_str( ) );
+	}
 	idFile_Memory rocks;
 	idStr		  dust;
 	return BobaDustGraph( assets, dust ) && BuildCampaignSound( assets, "sound/effects/fallingrocks.mp3", rocks ) &&
 		   WriteAsset( "sound/jk3/boba_dust.wav", rocks.GetDataPtr( ), rocks.Length( ) ) &&
-		   WriteText( "sound/jk3_boba_dust.sndshd", "sound/jk3/boba_dust\n{\nsound/jk3/boba_dust.wav\n}\n" ) &&
-		   WriteText( "effects/jk3/chunks/dustfall.fx", dust ) && BladeClash( assets, materials ) &&
-		   WriteText( "materials/jk3/env.mtr", materials );
+		   WriteText( "sound/jk3_boba_dust.sndshd", sounds ) && WriteText( "effects/jk3/chunks/dustfall.fx", dust ) &&
+		   BladeClash( assets, materials ) && WriteText( "materials/jk3/env.mtr", materials );
 }
 
 struct caption_t {

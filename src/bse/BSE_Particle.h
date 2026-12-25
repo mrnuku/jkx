@@ -311,7 +311,12 @@ protected:
 
 class rvSpriteParticle : public rvParticle
 {
+	int materialIndex = 0;
+
 public:
+	int MaterialIndex( ) const {
+		return materialIndex;
+	}
 	friend		class			rvParticleTemplate;
 
 	void FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction, const idVec3 &initOffset,
@@ -775,7 +780,21 @@ public:
 				void				SetType( int type ) { mType = type; }
 				int					GetType( void ) const { return( mType ); }
 
-				const idMaterial	*GetMaterial( void ) const { return( mMaterial ); }
+				int MaterialChoices( ) const {
+					return mMaterialChoices;
+				}
+
+				const idMaterial *MaterialChoice( int slot ) const {
+					return slot ? mAlternates[ slot - 1 ] : mMaterial;
+				}
+
+				bool WorldGravity( ) const {
+					return mWorldGravity;
+				}
+
+				const idMaterial *GetMaterial( void ) const {
+					return ( mMaterial );
+				}
 				void				SetMaterial( idMaterial *material ) { mMaterial = material; }
 
 				idRenderModel		*GetModel( void ) const { return mModel; }
@@ -859,6 +878,9 @@ private:
 			int						mType;									// Type of particle
 
 			const idMaterial		*mMaterial;
+			const idMaterial		*mAlternates[ 3 ] = { };
+			int						 mMaterialChoices = 1;
+			bool					 mWorldGravity	  = false;
 			idRenderModel			*mModel;
 
 			//idStr					mModelName;

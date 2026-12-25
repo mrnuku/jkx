@@ -17,6 +17,7 @@
 #include "../mp/Dismemberment.h"
 #include "../weapon/SaberClash.h"
 #include "../ai/AlertEvents.h"
+#include "../ai/Capture.h"
 #include "../sp/LookEnemy.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxSeveredLimb )
@@ -911,14 +912,27 @@ void jkxSeveredLimb::Think( ) {
 	// Keep the sight pulse before the sweep, on the campaign think clock.
 	// Physics and presentation still run on every native frame.
 	if ( gameLocal.time >= spawnArgs.GetInt( "limbNextThink" ) ) {
-		spawnArgs.SetInt( "limbNextThink", gameLocal.time + jkx::LimbThinkDelaySP( false, false ) );
+		const int delay = jkx::LimbThinkDelaySP( false, false );
+		spawnArgs.SetInt( "limbNextThink", gameLocal.time + delay );
+		const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+		const idActor			*holder	 = variant == jkx::gameVariant_t::JK3SP && wielder.GetEntity( )
+											   ? jkx::CapturingMonsterJK3( *wielder.GetEntity( ) )
+											   : NULL;
+		const jkx::limbThink_t	 action	 = jkx::LimbThinkSP(
+			variant, holder && !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "rancor" ),
+			spawnArgs.GetBool( "limbSettled" ), gameLocal.time - spawnArgs.GetInt( "limbAngleTime" ) );
+		if ( action == jkx::limbThink_t::Captured ) {
+			PostEventMS( &EV_Remove, delay );
+			BecomeInactive( TH_THINK | TH_PHYSICS );
+			return;
+		}
 		idEntityPtr<idEntity> enemy;
 		if ( enemy.SetSpawnId( spawnArgs.GetInt( "limbEnemy" ) ) && enemy.GetEntity( ) ) {
 			// Alert nearby allies to the sight of a piece of their friend.
 			jkx::AddAlertEvent( *enemy.GetEntity( ), body.GetOrigin( ), 384, jkx::alertLevel_t::DISCOVERED,
 								jkx::alertType_t::SIGHT );
 		}
-		if ( spawnArgs.GetBool( "limbSettled" ) && gameLocal.time > spawnArgs.GetInt( "limbAngleTime" ) + 1000 ) {
+		if ( action == jkx::limbThink_t::Expire ) {
 			const bool vehicle = spawnArgs.GetBool( "limbSpeeder" ) && wielder.GetEntity( );
 			const int  roll	   = jk2::RandomInteger( gameLocal.random, vehicle ? 5001 : 10001 );
 			PostEventMS( &EV_Remove, jkx::LimbLifetimeSP( vehicle, roll ) );

@@ -174,7 +174,8 @@ void jkxBreakableBrush::Event_DieGo( idEntity *attacker ) {
 	}
 	// NO_EXPLOSION suppresses the visual only. The independently authored
 	// brush splash and alerts still fire, unlike misc_model_breakable.
-	if ( !( spawnArgs.GetInt( "q3_spawnflags" ) & 2048 ) && *spawnArgs.GetString( "fx_break" ) ) {
+	if ( !( spawnArgs.GetInt( "q3_spawnflags" ) & 2048 ) && !jkx::CampaignBreakExplosion( *this, false ) &&
+		 *spawnArgs.GetString( "fx_break" ) ) {
 		gameLocal.PlayEffect( spawnArgs, "fx_break", center, idVec3( 0, 0, 1 ).ToMat3( ) );
 	}
 	const bool splash = spawnArgs.GetFloat( "splashRadius" ) > 0 && spawnArgs.GetFloat( "splashDamage" ) > 0;

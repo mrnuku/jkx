@@ -32,7 +32,7 @@ static bool SiegeEffect( flybyMedia_t &media, const idStr &member, int variation
 			return false;
 		}
 		if ( stage.shake ) {
-			RotorPrimitive( fx, stage, i, "" );
+			RotorPrimitive( fx, stage, i, "", true );
 			continue;
 		}
 		if ( stage.light ) {
