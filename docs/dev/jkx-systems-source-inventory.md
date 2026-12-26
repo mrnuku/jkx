@@ -1311,3 +1311,18 @@ BG_EvaluateTrajectoryDelta, G_MissileImpact and G_BounceMissile agree on station
 - `systems.trajectory-sampling` Both server paths clear residual velocity on stationary flechettes. The existing STUCK pose carries the endpoint without restarting the fuse. R3 projectile snapshots still omit the gravity discriminator for first visibility after an unseen moving bounce. Compare linear deflection, a missed ricochet and their first remote sample before closure.
 
 Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.
+
+### Q9 title sound declarations
+
+The native engine registers `sound/` with recursion disabled. The JKX module
+registers `sound/jk2` and `sound/jk3` the same way during
+[`Init`](../../src/game/Game_local.cpp "idGameLocal::Init"). This makes
+the title-owned chunks, Mark parts and boss declarations available before
+spawn-argument precaching. Both folders are available in either session mode.
+The mod check uses `fs_game` and does not select a mission, alter cvar
+defaults or change client/server dispatch. No retail rule changed.
+
+On the packed release maps both games previously fell back to default
+samples for the 17 debris shaders per title. Vulkan SP runs on Kejim Post
+and both Yavin maps resolved the sounds after registration. Pit and Pit2
+also loaded successfully. MP reachability was checked in source only.

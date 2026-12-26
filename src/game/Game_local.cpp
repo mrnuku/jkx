@@ -1100,6 +1100,13 @@ void idGameLocal::Init( void ) {
 #endif  // RV_BINARYDECLS
 // RAVEN END
 
+	// The engine scans sound/ without recursion. Register both title banks
+	// before entity precaching, since mixed scenes can use either set.
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		declManager->RegisterDeclFolderWrapper( "sound/jk2", ".sndshd", DECL_SOUND, false, true );
+		declManager->RegisterDeclFolderWrapper( "sound/jk3", ".sndshd", DECL_SOUND, false, true );
+	}
+
 	cmdSystem->AddCommand( "listModelDefs", idListDecls_f<DECL_MODELDEF>, CMD_FL_SYSTEM|CMD_FL_GAME, "lists model defs" );
 	cmdSystem->AddCommand( "printModelDefs", idPrintDecls_f<DECL_MODELDEF>, CMD_FL_SYSTEM|CMD_FL_GAME, "prints a model def", idCmdSystem::ArgCompletion_Decl<DECL_MODELDEF> );
 

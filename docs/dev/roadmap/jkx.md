@@ -1888,6 +1888,12 @@ The subsequent offline start took 8.359 seconds without rewriting the
 products or installer receipt. Seeded checkpoint files and settings survived.
 This tests recovery using the current format. It adds no legacy migration.
 
+Packed gameplay exposed a nonrecursive engine sound scan. The module now
+registers both [title sound folders](../jkx-systems-source-inventory.md#q9-title-sound-declarations)
+without scanning the retail audio trees. Runs `20261226T055420.354296Z`
+and `20261226T055510.887972Z` reproduced the missing debris shaders.
+Run `20261226T055824.502547Z` passed on all five maps using the same banks.
+
 #### PK3 inventory baseline
 
 The native `jkxQ3Convert --title jk2 inventory "<retail base>"` command
