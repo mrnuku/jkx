@@ -1435,3 +1435,22 @@ retained those exact samples across reload. Rosh crossed both trees.
 Extinguishing the blade after the first cut kept its idle contact out of
 the pursuit check. The Howler count went from three to two to one to zero
 before the gate released. Both death handoffs passed.
+
+Both titles passed lightning holds (23/22 pulses in Outcast, 22/22 in
+Academy). Outcast replicated both lock releases. Its weapon run matched
+all twelve ammunition samples with 16 server launches and zero client
+launches. Both Academy fighter clients observed the seat release and
+1,500 to 1,498 health change.
+
+The two-client get-up reached BOTH_FORCE_GETUP_B1. In the held block
+run the defender presented four poses for five acknowledged contacts.
+The 25,520 and 25,536 ms receipts arrived together. Only the later guard
+occupied the replicated slot (cc223e284, 718d2b904). The fixture requires
+both receipts, the idle sweep and the matching later acknowledgment
+before accepting one pose. All four prediction unit checks passed.
+
+Fresh Pit fixtures for both titles passed the mover, brush, glass and
+held-use checks. Sample the empty server during post-load execution
+before it goes idle. Use normal FFA reserves for pickup checks because
+the full prediction arsenal starts at capacity. The first shader event
+occurred at 304 ms. The two brush chains replicated through the endcap.

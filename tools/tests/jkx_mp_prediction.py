@@ -173,6 +173,8 @@ def check_lock_regeneration(data, local, pushes, predicted):
 
 
 def check_breakables(authority, client, academy):
+    from jkx_world_log import sample_section
+
     starts = re.findall(r"JKX_SIEGE_BREAK entity=motion_(\w+) time=(\d+) delay=(\d+)", authority)
     opens = re.findall(r"JKX_SIEGE_OPEN entity=motion_(\w+) time=(\d+) hidden=1 contents=0", authority)
     if [name for name, *_ in starts] != ["brush", "endcap"] or [name for name, _ in opens] != ["brush", "endcap"]:
@@ -187,16 +189,26 @@ def check_breakables(authority, client, academy):
     if given != [starts[0][1]] or removed != [opens[0][1]] or "JKX_REMOVE_POWERUPS " in client:
         raise RuntimeError(f"Incorrect authority-only powerup grant or removal: {given}, {removed}")
     for label, expected in (("before", "0"), ("after", "1")):
-        section = client.partition(f"BEGIN_BREAKABLE_{label}\n")[2].partition(f"END_BREAKABLE_{label}\n")[0]
+        section = sample_section(client, f"BREAKABLE_{label}")
         hidden = re.findall(r"^([01])(?:\.0*)?$", section, re.M)
         if hidden != [expected] * 3:
             raise RuntimeError(f"Incorrect replicated brush, pane, endcap visibility {label}: {hidden}")
     print("MP breakable and glass chain", starts, opens)
 
 
+def check_mover_startup(data):
+    remap = re.search(r"JKX_REMAP server slot=0 arena=0 source=901 ms=(\d+) ", data)
+    state = re.search(r"MP_STATE time=(\d+) gametype=1 .*? pause=0 ", data)
+    platform = re.search(r"MP_WORLD entity=\d+ name=motion_plat type=\S+ engine=(\d+) ", data)
+    if (not remap or not state or not platform or not remap.start() < state.start() < platform.start()
+            or not 300 <= int(remap[1]) <= int(state[1]) == int(platform[1]) or "MP_PLAYER slot=" in data):
+        raise RuntimeError("Expected initial shader activation and an unpaused, empty DM platform before joining")
+    print("Pre-join platform and shader times", platform[1], remap[1])
+
+
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
           use_brush=False, fallers=False, world_movers=False, panel_shield=False, *, lightning_fanout=False,
-          lock_push=False):
+          lock_push=False, held_guard=False, panel_title="jk2"):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     # Native conversion preserves campaign waypoints as non-playing markers.
@@ -205,7 +217,10 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     entities = [e for e in entities if not (e.startswith('{\n"classname" "info_map_marker"\n')
                                            and marker_keys.issubset(e.splitlines()))]
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
-    world = world.replace('"title" "jk2"', '"title" "jk2"\n"predictionArsenal" "1"', 1)
+    # The use panel checks one-cell grants from the normal 100-cell FFA
+    # reserve. Outcast's prediction arsenal starts at the 300-cell cap.
+    if not world_movers:
+        world = world.replace('"title" "jk2"', '"title" "jk2"\n"predictionArsenal" "1"', 1)
     start, = [e for e in entities if e.startswith('{\n"classname" "info_player_start"')]
     lights = [e for e in entities if e.startswith('{\n"classname" "light"')]
     if (len(entities) != len(lights) + 3 or not any(e.startswith('{\n"classname" "tavion"\n') for e in entities)
@@ -236,6 +251,8 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         # The shorter late-join probe uses shields to observe replicated armor.
         item, model = (("item_shield_sm_instant", "map_objects/mp/psd_sm") if panel_shield
                        else ("ammo_blaster", "items/energy_cell"))
+        if world_movers and not panel_shield:
+            model = f"{panel_title}/{model}"
         result += ('{\n"classname" "world_target"\n"name" "panel_give"\n"source_classname" "target_give"\n'
                    '"source_targetname" "panel_use"\n"source_target" "panel_stock"\n}\n'
                    '{\n"classname" "world_target"\n"name" "panel_release"\n"source_classname" "target_relay"\n'
@@ -257,6 +274,11 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
                    f'"origin" "{x+320:g} {y+180:g} {z+280:g}"\n' + '}\n')
     # Face both other corners regardless of the native spawn draw.
     starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
+    if held_guard:
+        # The Outcast guard extends eight units around the raised blade.
+        # Align the running overhead cut on either spawn draw. A timed strafe
+        # can drift clear of the blade before the first active command.
+        starts = [(-9, -55, 90), (9, 55, 270)]
     if lightning_fanout or lock_push:
         # Keep the original spawn spacing on the lower landing (x=96..352, floor z=8).
         # Lightning pulses and saber cuts before lock entry can knock a living
@@ -1103,6 +1125,44 @@ def check_mutual_guard(authority, peers):
     print("Mutual recoil", start, end)
 
 
+def held_guard_presentations(authority, defender, binds):
+    # Player snapshots carry one guardTime/guardMove. An independent idle
+    # contact on the next command can replace the strike before the snapshot.
+    # Require both clash deliveries and acknowledgement of the exact later
+    # bind on that same presentation tick before expecting one guard pose.
+    receipts = re.findall(r"JKX_CLASH_RECEIPT contact=(\d+) present=(\d+)\s+"
+                          r"JKX_CLASH slot=1 life=\d+ contact=\1 ", defender)
+    acks = re.findall(r"JKX_HELD_ACK slot=0 command=\d+ present=(\d+) move=(\d+) start=(\d+) end=(\d+) ", defender)
+    expected = []
+    for move, clip, start, end in binds:
+        if expected and expected[-1] == (str(int(start) - 16), move, clip):
+            previous = expected[-1][0]
+            pair = [(t, frame) for t, frame in receipts if t in (previous, start)]
+            if ([t for t, _ in pair] == [previous, start] and pair[0][1] == pair[1][1]
+                    and (pair[0][1], move, start, end) in acks and not any(a[2] == previous for a in acks)
+                    and re.search(rf"SABER_PLAYER_SWEEP t={start} .*baseDamage=5\.00 .*guard=1", authority)):
+                expected.pop()
+        expected.append((start, move, clip))
+    return expected
+
+
+class HeldGuardTests(unittest.TestCase):
+    def test_only_coalesced_idle_rebind_uses_one_pose(self):
+        binds = [("109", "BOTH_P1_S1_TR", str(t), str(t + 150)) for t in (320, 336)]
+        authority = "SABER_PLAYER_SWEEP t=336 move=51 baseDamage=5.00 victims=0 guard=1"
+        ack = "JKX_HELD_ACK slot=0 command=368 present=512 move=109 start=336 end=486 local=1\n"
+        contacts = "".join(f"JKX_CLASH_RECEIPT contact={t} present=512\n"
+                           f"JKX_CLASH slot=1 life=2 contact={t} point=0 0 0\n" for t in (320, 336))
+        both = [(start, move, clip) for move, clip, start, _ in binds]
+        self.assertEqual(held_guard_presentations(authority, ack + contacts, binds), both[1:])
+        for owner in (contacts, ack, ack + contacts.replace("present=512", "present=496", 1),
+                      ack + ack.replace("start=336 end=486", "start=320 end=470") + contacts,
+                      ack.replace("move=109", "move=108") + contacts):
+            with self.subTest(owner=owner):
+                self.assertEqual(held_guard_presentations(authority, owner, binds), both)
+        self.assertEqual(held_guard_presentations(authority.replace("5.00", "60.00"), ack + contacts, binds), both)
+
+
 def check_guard(authority, attacker, defender, mode):
     binds = re.findall(r"SABER_BIND actor=player1 move=(\d+) clip=(\w+) .*?start=(\d+) end=(\d+) event=blade_contact", authority)
     shown = re.findall(r"JKX_GUARD slot=0 time=\d+ contact=(\d+) move=(\d+) clip=(\w+)", defender)
@@ -1113,7 +1173,9 @@ def check_guard(authority, attacker, defender, mode):
     if not binds or any(not clip.startswith("BOTH_P1_S1_") or int(end) - int(start) != 150
                         for move, clip, start, end in binds):
         raise RuntimeError("Missing or non-MP parry")
-    if shown != [(start, move, clip) for move, clip, start, end in binds]:
+    expected_guards = (held_guard_presentations(authority, defender, binds) if mode == "held" else
+                       [(start, move, clip) for move, clip, start, end in binds])
+    if shown != expected_guards:
         raise RuntimeError("Missing, repeated or wrong local guard")
     if mode == "approach":
         starts = re.findall(r"SABER_BIND actor=player2 move=24 .*?start=(\d+) end=(\d+) event=advance", authority)
@@ -4048,6 +4110,8 @@ def run(args):
             arena_name = MAP + "_lightning"
         elif args.lock == "push":
             arena_name = MAP + "_lock_push"
+        elif args.guard == "held":
+            arena_name = MAP + "_guard"
         elif args.outcast_teams:
             arena_name = "jk2/ffa_raven"
         elif args.academy_stores:
@@ -4095,7 +4159,8 @@ def run(args):
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
                             args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores,
                             args.use_brush, args.fallers, args.world_movers, lightning_fanout=args.fanout,
-                            lock_push=args.lock == "push")
+                            lock_push=args.lock == "push", held_guard=args.guard == "held",
+                            panel_title="jk3" if args.academy_contact else "jk2")
             if args.teleport:
                 fixture = teleporter_fixture((directory / "pit.map").read_text(), args.teleport)
                 directory = RUNTIME / f"jkx/maps/{args.teleport}"
@@ -4103,8 +4168,8 @@ def run(args):
             elif args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
-                if academy_arsenal:
-                    # Keep prediction-arsenal vitals identical across the two titles.
+                if academy_arsenal or args.world_movers:
+                    # Preserve the selected loadout for both titles.
                     fixture = fixture.replace('"title" "jk2"', '"title" "jk3"', 1)
                 else:
                     fixture = fixture.replace('"title" "jk2"\n"predictionArsenal" "1"', '"title" "jk3"', 1)
@@ -4124,6 +4189,14 @@ def run(args):
             return teleport_trial(args, jobs, arena_name)
         rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.drain or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server_commands = ["+spawnServer", arena_name]
+        startup = {}
+        if args.world_movers:
+            # Empty dedicated servers pause after pending map-load checks.
+            # Sample the platform after trigger_always and before the late join.
+            report = OUT / "server/jkx/mover_startup.cfg"
+            report.parent.mkdir(parents=True, exist_ok=True)
+            report.write_text("openq4_reportMPState\nopenq4_reportMPWorld motion_plat\n")
+            startup.update(g_autoExecAfterMapLoad=report.name, g_autoExecAfterMapLoadDelayMs=1000)
         if args.private_duel_exit in ("victory", "draw"):
             game = OUT / "server/jkx"
             game.mkdir(parents=True, exist_ok=True)
@@ -4138,12 +4211,13 @@ def run(args):
                              # Keep charge and Trick probes in warmup while their two clients load.
                              # An empty live round can reach GAMEREVIEW before the first release.
                              si_warmup=int(bool(args.lock) or args.hud == "duel" or args.charge or bool(args.trick)),
-                             bot_minPlayers=0), server_commands)
+                             bot_minPlayers=0, **startup), server_commands)
         jobs.append(server)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420 if args.hud or args.outcast_teams else 60)
         if args.world_movers:
-            wait(server, log, "JKX_REMAP server slot=0 arena=0 source=901 ", timeout=60)
+            wait(server, log, re.compile(r"MP_WORLD entity=\d+ name=motion_plat type=\S+ engine=\d+ "), timeout=60)
+            check_mover_startup(log.read_text(errors="replace"))
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -4191,11 +4265,8 @@ def run(args):
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
             if args.getup:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
-                if i == 1:
-                    (game / "approach.cfg").write_text("waitMsec 50\nexec approach.cfg\n")
-                    commands.append("exec approach.cfg")
-                else:
-                    commands.extend(["waitMsec 2300", "_impulse54", "waitMsec 5300"])
+                (game / "approach.cfg").write_text("waitMsec 50\nexec approach.cfg\n")
+                commands.append("exec approach.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.disarm:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1"]
@@ -4340,13 +4411,15 @@ def run(args):
                 elif i == 2:
                     # Contact during approach can put the cut on cooldown before its strike.
                     # Keep that input separately and start the bounce probes out of reach.
-                    approach = 270 if args.guard == "approach" else 60
-                    if args.guard != "approach":
+                    approach = {"approach": 270, "release": 60, "held": 0}[args.guard]
+                    if args.guard == "release":
                         # Offset the running overhead cut toward the defender's raised blade.
                         commands.extend(["set in_movementProbe _moveLeft", "waitMsec 90", 'set in_movementProbe ""'])
                     forward = 600 if args.guard == "held" else 450
-                    commands.extend(["waitMsec 1500", "set in_movementProbe _forward", f"waitMsec {approach}",
-                                     "set in_presentationViewProbeAttack 1", "waitMsec 180"])
+                    commands.extend(["waitMsec 1500", "set in_movementProbe _forward"])
+                    if approach:
+                        commands.append(f"waitMsec {approach}")
+                    commands.extend(["set in_presentationViewProbeAttack 1", "waitMsec 180"])
                     if args.guard == "release":
                         commands.extend(["waitMsec 10", "set in_presentationViewProbeAttack 0"])
                     commands.extend([f"waitMsec {max(0, forward - approach - (190 if args.guard == 'release' else 180))}",
@@ -4945,14 +5018,29 @@ def run(args):
             release.replace(release.with_name("crossing.cfg"))
         if args.getup:
             victim = OUT / "client1/jkx"
-            pending = victim / "pending.cfg"
+            # Keep forward held until the server accepts the shove. First-use
+            # effects can stall a caster between prediction and transmission.
+            def release_input(profile, name, commands):
+                pending = profile / "pending.cfg"
+                pending.write_text(commands)
+                pending.replace(profile / name)
+
+            for name in ("recover.cfg", "attack.cfg"):
+                (victim / name).write_text(f"waitMsec 16\nexec {name}\n")
+            release_input(victim, "approach.cfg", "set in_movementProbe _forward\nexec recover.cfg\n")
+            wait(server, log, re.compile(r"JKX_GAIT slot=0 time=\d+ forward=127 right=0 ground=1 "),
+                 timeout=15, poll_interval=0.016)
+            release_input(OUT / "client2/jkx", "approach.cfg", "_impulse54\nwaitMsec 5300\n")
+            wait(server, log, "JKX_SHOVE slot=1 target=0 pull=0", timeout=15, poll_interval=0.016)
             recover = "_moveUp" if args.getup == "force" else '""'
-            pending.write_text('waitMsec 1750\nset in_movementProbe _forward\nwaitMsec 1050\n'
-                               f'set in_movementProbe {recover}\nwaitMsec 850\nset in_movementProbe ""\n'
-                               'set in_presentationViewProbeAttack 1\nwaitMsec 120\nset in_presentationViewProbeAttack 0\n'
-                               'waitMsec 1800\nset in_presentationViewProbeAttack 1\nwaitMsec 300\n'
-                               'set in_presentationViewProbeAttack 0\nwaitMsec 1200\n')
-            pending.replace(victim / "approach.cfg")
+            release_input(victim, "recover.cfg", f"set in_movementProbe {recover}\nexec attack.cfg\n")
+            wait(server, log, "JKX_GETUP slot=0 time=", timeout=10, poll_interval=0.016)
+            release_input(victim, "attack.cfg",
+                          'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\nwaitMsec 120\n'
+                          'set in_presentationViewProbeAttack 0\nwaitMsec 1800\n'
+                          'set in_presentationViewProbeAttack 1\nwaitMsec 300\n'
+                          'set in_presentationViewProbeAttack 0\nwaitMsec 1200\n')
+            wait(jobs[1], victim / "logs/prediction.log", "PREDICT_END", server=server)
         if args.disarm:
             victim = OUT / "client1/jkx"
             pending = victim / "pending.cfg"
@@ -5794,6 +5882,8 @@ def run(args):
             if args.world_movers:
                 from jkx_world_movers import check as check_movers, check_remaps
                 client = path.read_text(errors="replace")
+                if not re.search(r"JKX_FFA_START slot=0 life=\d+ weapons=\d+ ammo=100 ", authority):
+                    raise RuntimeError("Panel requires the normal FFA reserve. Refresh the fixture with --compile.")
                 check_remaps(authority, client, times)
                 check_movers(client, "motion_", True)
                 check_breakables(authority, client, args.academy_contact)
