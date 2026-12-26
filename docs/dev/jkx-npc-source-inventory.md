@@ -4985,6 +4985,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review npc-animation-library
 
+The [script dependency check](jkx-mission-source-inventory.md#icarus-animation-dependencies) covers supplemental SP requests on armed Jan and gameplay Rosh. Existing model libraries and native channel execution retain their own ownership.
+
 - **JK2SP, JK3SP** · Bind an NPC animation library to its skeleton · partial · `src/game/anim/Anim_Blend.cpp:idDeclModelDef::LoadAnimationLibrary` · `npc.animation-library.sp.review1`. Model definition parsing loads a per-mesh .q3anims binding for both titles (665d81382). Missing bindings are accepted and the native index does not establish all retail NPC configuration fallbacks. [Prior evidence](#scope-npc-animation-library)
 - **JK3MP** · missing. G_ParseAnimFileSet is unused in d71d53e and OpenJK. Its precache calls are under #if 0 and the legsmodel call is commented. NPC_ParseParms instead calls SetupGameGhoul2Model, which derives localAnimIndex from the GLA via BG_ParseAnimationFile. JKX rejects MP NPC creation (6521766f1). [Prior evidence](#scope-npc-animation-library)
 

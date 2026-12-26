@@ -3476,6 +3476,8 @@ Academy MP space exposure follows the actor origin and releases gravity on exit.
 
 ### W7 native volume export
 
+The level-only score pass skips volume entities. In full scene exports the hurt, teleport and push cues still use the same flags and title/mode conditions. The register now tracks those cue branches independently of level music.
+
 [WriteVolumes](../../src/tools/q3converter/Q3VolumeMap.inl "WriteVolumes") reads the original BSP submodels for damage, launch, teleport, vacuum and lightning. Kejim no longer requires donor-specific trigger definitions. Named markers shared with shooters have one owner. Point friction follows the source order of the health and friction aliases. The converter keeps raw destination coordinates, ICARUS callbacks and flags. Equipment and sound export share a single BSP entity read. W9 must check live clip boundaries, use callbacks and CTF1 triggers 198–202 after native conversion.
 
 [ExportVolumeSounds](../../src/tools/q3converter/Q3VolumeSounds.inl "ExportVolumeSounds") resolves actual scene sounds including authored electrical noise, campaign fall voices and arena teleport cues. Neither title supplies the default sound/world/electro sample. The converter warns when absent. MP spawn beams need traced endpoints and a physical emitter. Custom lightningfx identifiers survive import but require native effect conversion. Neither archive supplies an authored strike for comparison. W9 needs controlled tests for these unplaced classes.
