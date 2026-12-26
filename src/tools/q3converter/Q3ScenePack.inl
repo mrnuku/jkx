@@ -442,23 +442,35 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 			return false;
 		}
 	}
-	static const char *const paths[] = { "effects/jk2/disruptor_death_smoke.fx", "materials/jk2/disintegration.mtr" };
+	static const char *const paths[] = { "effects/jk2/disruptor_death_smoke.fx", "materials/jk2/disintegration.mtr",
+										 "materials/jk2/medium_explosion.mtr",	 "materials/jk2/probe_explosion.mtr",
+										 "materials/jk2/ceiling_turret.mtr",	 "materials/jk2/goggles.mtr" };
 	const char				*leaf	 = "assets_jkx3.pk4";
 	const int				 prior	 = index.consumers.GetInt( leaf );
 	idStrList				 commonPaths;
 	for ( const char *path : paths ) {
 		commonPaths.Append( path );
 	}
+	commonPaths.Sort( );
 	bool publish = !( prior & ~consumer );
 	if ( !publish ) {
 		const idStr	  fileName = ProductOSPath( leaf );
 		idFileLocal	  file( fileSystem->OpenExplicitFileRead( fileName ) );
 		archiveView_t archive;
-		if ( !static_cast<idFile *>( file ) || !archive.Open( fileName, file->Length( ) ) ||
-			 archive.Count( ) < commonPaths.Num( ) ) {
+		if ( !static_cast<idFile *>( file ) || !archive.Open( fileName, file->Length( ) ) || archive.Count( ) < 2 ) {
 			return false;
 		}
-		for ( const char *path : paths ) {
+		// Earlier versions shipped the four effect stages in the game package.
+		const bool upgrade	  = archive.Find( paths[ 2 ] ) < 0;
+		const int  priorCount = upgrade ? 2 : commonPaths.Num( );
+		for ( int i = 0; i < commonPaths.Num( ); ++i ) {
+			const char *path = paths[ i ];
+			if ( i >= priorCount ) {
+				if ( archive.Find( path ) >= 0 ) {
+					return false;
+				}
+				continue;
+			}
 			idList<byte> bytes;
 			idList<byte> existing;
 			const int	 ordinal = archive.Find( path );
@@ -471,7 +483,8 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 			}
 		}
 		// Retire the previous images and shared audio only after both banks are local.
-		if ( archive.Count( ) > commonPaths.Num( ) ) {
+		publish = upgrade;
+		if ( archive.Count( ) > priorCount ) {
 			const char	 *other = consumer == 1 ? "jk3" : "jk2";
 			const idStr	  path	= ProductOSPath( va( "assets_%s3.pk4", other ) );
 			idFileLocal	  campaign( fileSystem->OpenExplicitFileRead( path ) );
@@ -480,9 +493,13 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 				return false;
 			}
 			publish = bank.Find( va( "sound/%s_saber_bounce.sndshd", other ) ) >= 0;
+			if ( upgrade && !publish ) {
+				common->Warning( "jkxQ3Convert: update both titles to migrate shared saber audio" );
+				return false;
+			}
 		}
 	}
-	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 3 ) ) {
+	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 4 ) ) {
 		return false;
 	}
 	index.consumers.SetInt( leaf, prior | consumer );
@@ -644,7 +661,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 17;
+	const int	campaignVersion = 18;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

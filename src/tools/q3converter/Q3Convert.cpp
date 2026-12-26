@@ -14838,51 +14838,129 @@ static void ExportJK2SecurityCameras( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 security camera bundle failed; incomplete owned outputs removed" );
 }
 
-// Unmodified retail images used by the native env/med_explode effect.
-template<int N>
-static void ExportEffectImages( const char *base, const char *directory, const char *const ( &members )[ N ] ) {
+#include "Q3EffectMaterials.inl"
+
+// The stage source names the retail member directly. Preserve the authored
+// blend expressions and clocks while binding each distinct image once.
+static bool PublishEffectMaterial( assetSet_t &assets, const char *path, const char *text, uint64_t limit,
+								   idDict &images, idStrList &owned, bool batch ) {
+	idLexer lexer( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	lexer.LoadMemory( text, idStr::Length( text ), path );
+	idStr	result;
+	idToken token;
+	int		offset = 0;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token != "map" ) {
+			continue;
+		}
+		if ( !lexer.ReadToken( &token ) ) {
+			return false;
+		}
+		if ( token == "_white" ) {
+			continue;
+		}
+		const int end	= lexer.GetFileOffset( );
+		const int start = end - token.Length( );
+		if ( token.Icmpn( "gfx/", 4 ) || start < offset || memcmp( text + start, token.c_str( ), token.Length( ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid image in %s", path );
+			return false;
+		}
+		idStr binding = images.GetString( token );
+		if ( binding.IsEmpty( ) ) {
+			assetReference_t ref;
+			idList<byte>	 bytes;
+			if ( !assets.Find( token, ref ) || !assets.Read( ref, bytes, limit ) ) {
+				common->Warning( "jkxQ3Convert: missing %s in %s", token.c_str( ), path );
+				return false;
+			}
+			if ( !ReuseRetailImage( ref, bytes, binding ) ) {
+				if ( !SharedSource( ref.name, bytes, "image", binding ) ) {
+					binding = outputNamespace.Assets( "textures" ) + ref.name;
+				}
+				const idStr file = batch ? idStr( "q3campaign/" ) + binding : binding;
+				idFileLocal prior( fileSystem->OpenFileRead( file, false ) );
+				if ( static_cast<idFile *>( prior ) != NULL ) {
+					idList<byte> existing;
+					existing.SetNum( bytes.Num( ) );
+					if ( prior->Length( ) != bytes.Num( ) ||
+						 prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
+						 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
+						common->Warning( "jkxQ3Convert: conflicting image %s", file.c_str( ) );
+						return false;
+					}
+				} else if ( batch ? !WriteAsset( binding, bytes.Ptr( ), bytes.Num( ) )
+								  : !PublishGeneratedFile( binding, bytes.Ptr( ), bytes.Num( ) ) ) {
+					return false;
+				} else {
+					owned.Append( file );
+				}
+			}
+#ifdef JKX_SETUP
+			if ( activeConversion && activeConversion->recipe && activeConversion->recipe->media &&
+				 text != gogglesMaskMaterial &&
+				 ( binding.Icmpn( "textures/jkx/", 13 ) ||
+				   !activeConversion->recipe->installedImages.FindKey( binding ) ) ) {
+				common->Warning( "jkxQ3Convert: unverified shared input %s for %s", token.c_str( ), path );
+				return false;
+			}
+#endif
+			images.Set( token, binding );
+		}
+		result.Append( text + offset, start - offset );
+		result += binding;
+		offset = end;
+	}
+	result += text + offset;
+	if ( lexer.HadError( ) || !offset ) {
+		return false;
+	}
+	if ( batch ) {
+		return WriteAsset( path, result.c_str( ), result.Length( ) );
+	}
+	if ( fileSystem->ReadFile( path, NULL ) >= 0 || !PublishGeneratedFile( path, result.c_str( ), result.Length( ) ) ) {
+		common->Warning( "jkxQ3Convert: cannot publish %s", path );
+		return false;
+	}
+	owned.Append( path );
+	return true;
+}
+
+static const uint64_t smallEffect = 1024u * 1024u;
+static const uint64_t largeEffect = 4u * smallEffect;
+
+bool ExportSharedEffectMaterials( assetSet_t &assets ) {
+	idDict	  images;
+	idStrList owned;
+	return PublishEffectMaterial( assets, "materials/jk2/medium_explosion.mtr", mediumExplosionMaterial, smallEffect,
+								  images, owned, true ) &&
+		   PublishEffectMaterial( assets, "materials/jk2/ceiling_turret.mtr", ceilingTurretMaterial, smallEffect,
+								  images, owned, true ) &&
+		   PublishEffectMaterial( assets, "materials/jk2/probe_explosion.mtr", probeExplosionMaterial, largeEffect,
+								  images, owned, true ) &&
+		   PublishEffectMaterial( assets, "materials/jk2/goggles.mtr", gogglesMaterial, largeEffect, images, owned,
+								  true );
+}
+
+static void ExportEffectMaterial( const char *base, const char *path, const char *text ) {
 	assetSet_t assets;
-	if ( !OpenSources( base, assets ) ) {
+	idStrList  owned;
+	idDict	   images;
+	if ( !OpenSources( base, assets ) ||
+		 !PublishEffectMaterial( assets, path, text, smallEffect, images, owned, false ) ) {
+		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
 		return;
 	}
-	idList<unsigned char> images[ N ];
-	idStr				  paths[ N ];
-	for ( int i = 0; i < N; ++i ) {
-		idStr name = members[ i ];
-		name.StripPath( );
-		paths[ i ] = idStr( directory ) + name;
-		assetReference_t source;
-		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 || !assets.Find( members[ i ], source ) ||
-			 !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
-			common->Warning( "jkxQ3Convert: cannot export %s to %s", members[ i ], paths[ i ].c_str( ) );
-			return;
-		}
-	}
-	for ( int i = 0; i < N; ++i ) {
-		if ( !PublishGeneratedFile( paths[ i ], images[ i ].Ptr( ), images[ i ].Num( ) ) ) {
-			for ( int written = 0; written < i; ++written ) {
-				fileSystem->RemoveFileChecked( paths[ written ] );
-			}
-			common->Warning( "jkxQ3Convert: cannot publish %s", directory );
-			return;
-		}
-	}
-	common->Printf( "jkxQ3Convert: exported %s images\n", directory );
+	common->Printf( "jkxQ3Convert: exported %s\n", path );
 }
 
 static void ExportJK2MediumExplosion( const char *base ) {
-	const char *const members[] = { "gfx/exp/exp1_1.jpg", "gfx/exp/exp1_2.jpg", "gfx/exp/exp1_3.jpg",
-									"gfx/exp/exp1_4.jpg", "gfx/exp/exp1_5.jpg", "gfx/exp/exp1_6.jpg",
-									"gfx/exp/exp1_7.jpg", "gfx/misc/steam.jpg", "gfx/misc/spark.jpg" };
-	ExportEffectImages( base, "textures/jk2/med_explode/", members );
+	ExportEffectMaterial( base, "materials/jk2/medium_explosion.mtr", mediumExplosionMaterial );
 }
 
 static void ExportJK2TurretImpactImages( const char *base ) {
-	static const char *const members[] = {
-		"gfx/damage/burnmark1.tga", "gfx/effects/alpha_smoke2.tga", "gfx/misc/exp02_2.jpg", "gfx/misc/exp02_3.jpg",
-		"gfx/misc/spark2.jpg",		"gfx/exp/rocket_1.jpg",			"gfx/exp/rocket_2.jpg", "gfx/exp/rocket_3.jpg",
-		"gfx/exp/rocket_4.jpg",		"gfx/exp/rocket_5.jpg",			"gfx/exp/rocket_6.jpg", "gfx/exp/rocket_7.jpg" };
-	ExportEffectImages( base, "textures/jk2/turret_impact/", members );
+	ExportEffectMaterial( base, "materials/jk2/ceiling_turret.mtr", ceilingTurretMaterial );
 }
 
 static void ExportJK2Gonk( const char *base ) {
@@ -15132,32 +15210,14 @@ static void ExportJK2ProbeMedia( const char *base ) {
 // images. Leave retail media in the local conversion, like the actor model.
 static void ExportJK2ProbeDebris( const char *base ) {
 	static const char *const legs[]	  = { "probe_droid_bigleg", "probe_droid_smleg" };
-	static const char *const images[] = { "exp/exp1a_3.tga",	   "exp/exp1a_4.tga",		"exp/exp1a_5.tga",
-										  "exp/exp1a_6.tga",	   "exp/rocketa_8.tga",		"effects/alpha_smoke.tga",
-										  "misc/dotfill_a.tga",	   "misc/spark.jpg",		"misc/spark3.jpg",
-										  "misc/probechunk01.tga", "misc/probechunk02.tga", "misc/probechunk03.tga",
-										  "effects/whiteflare.jpg" };
 	assetSet_t				 assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
 	idList<idStr> owned;
-	bool		  success = true;
-	for ( const char *image : images ) {
-		const idStr		 source		 = idStr( "gfx/" ) + image;
-		const idStr		 destination = idStr( "textures/jk2/probe_death/" ) + image;
-		assetReference_t reference;
-		idList<byte>	 bytes;
-		if ( fileSystem->ReadFile( destination, NULL ) >= 0 ||
-			 fileSystem->ReadFile( destination + ".pending", NULL ) >= 0 || !assets.Find( source, reference ) ||
-			 !assets.Read( reference, bytes, 4u * 1024u * 1024u ) ||
-			 !PublishGeneratedFile( destination, bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: failed probe sprite %s", source.c_str( ) );
-			success = false;
-			break;
-		}
-		owned.Append( destination );
-	}
+	idDict		  images;
+	bool		  success = PublishEffectMaterial( assets, "materials/jk2/probe_explosion.mtr", probeExplosionMaterial,
+												   largeEffect, images, owned, false );
 	for ( const char *leg : legs ) {
 		if ( !success ) {
 			break;
@@ -16869,30 +16929,21 @@ static void ExportJK2LightAmpGoggles( const char *base ) {
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	const char *const optics[] = { "lagoggleswindow.jpg", "amp_mask.tga",	"binmask.tga",
-								   "cropcircle2.tga",	  "cropcircle.tga", "scanline.jpg" };
-	for ( const char *image : optics ) {
-		const idStr output = idStr( "textures/jk2/goggles/" ) + image;
-		if ( fileSystem->ReadFile( output, NULL ) >= 0 ) {
-			continue;
-		}
-		assetReference_t reference;
-		idList<byte>	 bytes;
-		const char		*directory = idStr::Icmp( image, "scanline.jpg" ) == 0 ? "gfx/misc/" : "gfx/2d/";
-		if ( !assets.Find( idStr( directory ) + image, reference ) ||
-			 !assets.Read( reference, bytes, 4u * 1024u * 1024u ) ||
-			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: failed to export light amp optics %s", image );
-			return;
-		}
-	}
-
+	idStrList	owned;
+	idDict		images;
 	const idStr descriptor = "def/light_amp_goggles.def";
-	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 ) {
+	const bool	existing   = fileSystem->ReadFile( descriptor, NULL ) >= 0;
+	if ( !PublishEffectMaterial( assets, "materials/jk2/goggles.mtr", gogglesMaterial, largeEffect, images, owned,
+								 false ) ||
+		 !PublishEffectMaterial( assets, "materials/jk2/goggles_mask.mtr", gogglesMaskMaterial, largeEffect, images,
+								 owned, false ) ||
+		 ( !existing && !gogglesModel.Export( base, owned ) ) ) {
+		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
 		return;
 	}
-	idList<idStr> owned;
-	if ( !gogglesModel.Export( base, owned ) ) {
+	if ( existing ) {
 		return;
 	}
 	const idStr definition = "entityDef light_amp_goggles\n{\n\"spawnclass\" \"idItem\"\n"

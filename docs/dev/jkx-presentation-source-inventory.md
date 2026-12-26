@@ -7970,3 +7970,32 @@ the clean install, leaving the Academy campaign pack byte-identical.
 The combined install and offline restart also passed. All five map
 files matched the previous run by SHA-256. Mounted gameplay remains
 a Q9 check.
+
+## Q6 tracked materials
+
+The native converter now owns the stage text for probe debris
+(`6c158fa53`), Gonk explosions (`f568be28b`), turret impacts
+(`19b3a505c`) and light amplification (`e0e4ebbb3`). The material
+names remain stable for the effects and HUD. The `map` operands in
+[Q3EffectMaterials.inl](../../src/tools/q3converter/Q3EffectMaterials.inl)
+name retail members. `PublishEffectMaterial` resolves those operands
+through the effective archive and image owner. Setup checks the
+resulting declarations and never remaps image names.
+
+Academy droid and turret consumers also use these stages. Both titles
+produce four shared material files in `assets_jkx3.pk4` using verified
+images in `assets_jkx0.pk4`. The two explosion effects share a spark.
+Only Outcast supplies `gfx/2d/amp_mask.tga`. Its mask declaration stays
+in Outcast's campaign bank. Academy assets0 through assets3 have no
+such member. The shared goggles draw path still requests that name
+when active. An Academy-only install lacks the mask image and needs
+a retail presentation decision before a substitute can be considered.
+
+The isolated Outcast export reproduced all 59 stage image inputs
+byte for byte against the prior installation. Rejoining the mask
+block and comparing the remaining syntax preserved all stage clocks,
+blend expressions and built-in white maps. The staged developer
+runtime received the five declarations and their image dependencies
+by additive, conflict-checked copying. No map, rendering or gameplay
+behavior was tested here. The schema 5 target scan found no linked
+decision blocks among the changed definitions.

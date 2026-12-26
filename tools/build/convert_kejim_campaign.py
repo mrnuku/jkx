@@ -77,7 +77,7 @@ PHASES = {
         ("jk2-base-mouse", "def/base_mouse.def"),
         ("jk2-sentry-model", "def/sentry_model.def"),
         ("jk2-sentry-sounds", "sound/jk2_sentry.sndshd"),
-        ("jk2-medium-explosion", "textures/jk2/med_explode/exp1_1.jpg"),
+        ("jk2-medium-explosion", "materials/jk2/medium_explosion.mtr"),
         ("jk2-gonk", "def/gonk_model.def"),
         ("jk2-mark-media", "def/mark_droids.def"),
         ("jk2-mine-media", "def/minemonster.def"),
@@ -129,7 +129,7 @@ PHASES = {
         ("jk2-post-generator", "models/jk2/post_generator.lwo"),
         ("jk2-post-radar-dish", "models/jk2/post_radar_dish.lwo"),
         ("jk2-turret-effects", "def/turret_effects.def"),
-        ("jk2-turret-impact-images", "textures/jk2/turret_impact/rocket_7.jpg"),
+        ("jk2-turret-impact-images", "materials/jk2/ceiling_turret.mtr"),
         ("jk2-base-ceiling-turret", "def/base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/jk2/target_beam.mtr"),
         ("jk2-post-core-beam", "materials/jk2/core_beam.mtr"),
@@ -158,6 +158,8 @@ PHASES = {
 NO_RETAIL_ARGUMENT = {"jk2-post-booth"}
 ADDITIONAL_OUTPUTS = {
     "jk2-classic-hud": "def/jk2_hud_menu.def",
+    "jk2-light-amp-goggles": "materials/jk2/goggles.mtr",
+    "jk2-probe-debris": "materials/jk2/probe_explosion.mtr",
     "jk2-default-imperial": "models/jk2/imperial_pistol_world.md5mesh",
     "jk2-player-saber": "models/jk2/saber_hilt.md5mesh",
     "jk2-jedi-hilts": "def/jedi_hilts.def",
@@ -657,12 +659,17 @@ def export_movement_media(game, run, retail, title):
 
 def stage_weapon_effects(game: Path, destination: Path) -> None:
     """Stage an additive jk2-weapon-presentation export without changing maps."""
+    stage_new_media(game, destination, WEAPON_EFFECT_MEDIA)
+
+
+def stage_new_media(game: Path, destination: Path, members) -> None:
+    """Copy native outputs unchanged, rejecting conflicts before staging anything."""
     additions = []
-    for media in WEAPON_EFFECT_MEDIA:
+    for media in members:
         source, target = game / media, destination / media
         require_file(source)
         if source.resolve() != source or target.resolve() != target:
-            raise ValueError(f"Redirected weapon media: {media}")
+            raise ValueError(f"Redirected converter media: {media}")
         if target.exists():
             if sha256_file(target) != sha256_file(source):
                 raise FileExistsError(target)
@@ -762,8 +769,6 @@ def export_assets(run, game: Path, retail: Path) -> None:
                 require_file(game / "sound/jk2_targeting.sndshd")
     for media in WEAPON_EFFECT_MEDIA:
         require_file(game / media)
-    for optic in ("lagoggleswindow.jpg", "amp_mask.tga", "binmask.tga", "cropcircle2.tga", "cropcircle.tga", "scanline.jpg"):
-        require_file(game / "textures/jk2/goggles" / optic)
     opening_movies = ("jk0101", "jk0101_sw", "outcast")
     movie_arguments = []
     for stem in opening_movies:
