@@ -591,6 +591,27 @@ static bool StageItemModels( publication_t &transaction, productIndex_t &index, 
 	return true;
 }
 
+// Select the title's retail effects before any scene owns the output
+// stream. Reuse the installed model table just like a scene command.
+static bool ExportInstalledEffects( const char *base, assetSet_t &assets ) {
+	conversionContext_t &parent = ConversionContext( );
+	conversionContext_t	 job;
+	job.limits = parent.limits;
+	conversionScope_t scope( job );
+	job.output.academy = parent.recipeAcademy;
+	job.output.assets  = parent.recipeAcademy ? "jk3" : "jk2";
+	uint64_t  work	   = job.limits.maximumReferences;
+	uint64_t  output   = job.limits.memoryLimit;
+	idStrList owned;
+	if ( !ExportInstalledChunks( base, assets, work, output, owned ) ||
+		 ( parent.recipeAcademy && !ExportCampaignBreath( assets, work, output, owned ) ) ) {
+		common->Warning( "jkxQ3Convert: could not export %s campaign effects", job.output.assets );
+		return false;
+	}
+	parent.campaignEffects = true;
+	return true;
+}
+
 static bool PublishCampaign( publication_t &transaction, const char *title, const char *base, bool install ) {
 	productIndex_t		 index;
 	sceneStore_t		 store;
@@ -630,7 +651,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 			return false;
 		}
 		context.recipe		  = &context;
-		const bool exported	  = ( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
+		const bool exported	  = ( !install || ExportInstalledEffects( base, assets ) ) &&
+								( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
 								jkxSetup::ExportCampaign( title, base, store );
 		context.recipe		  = NULL;
 		context.media		  = NULL;
@@ -680,7 +702,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 20;
+	const int	campaignVersion = 21;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

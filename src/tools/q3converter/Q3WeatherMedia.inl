@@ -435,8 +435,18 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 		 entities.MemoryBytes( ) + 3u * 1024u * 1024u > limits.limits.memoryLimit ) {
 		return false;
 	}
-	if ( ( breath && !ExportBreath( assets, root, names, water, materials, work, output, owned ) ) ||
-		 ( clouds && !ExportCloudLayer( assets, root, names, materials, work, output, owned ) ) ||
+	if ( breath ) {
+		if ( InstalledCampaignEffects( assets ) ) {
+			const idStr prefix		= idStr( "effects/" ) + campaignBreathRoot;
+			names[ WEATHER_BREATH ] = prefix + BreathSuffix( false, true );
+			if ( water ) {
+				names[ WEATHER_WATERBREATH ] = prefix + BreathSuffix( true, true );
+			}
+		} else if ( !ExportBreath( assets, root, names, water, materials, work, output, owned, false ) ) {
+			return false;
+		}
+	}
+	if ( ( clouds && !ExportCloudLayer( assets, root, names, materials, work, output, owned ) ) ||
 		 ( lightning && !ExportStorm( assets, root, names, materials, work, output, owned ) ) ||
 		 ( ( acid || saber ) &&
 		   !ExportWeatherFizz( assets, root, names, saber, acid, materials, work, output, owned ) ) ) {

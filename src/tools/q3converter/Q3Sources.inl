@@ -23,6 +23,29 @@ static bool OpenSources( const char *base, assetSet_t &assets,
 	return context.index.View( assets, limits );
 }
 
+// A nested scene may consume an installed effect only if it borrowed
+// the same ordered PK3 tables. A mod or a different root needs its own
+// definitions even when the source paths happen to match.
+static bool InstalledCampaignEffects( const assetSet_t &assets ) {
+	conversionContext_t &context = ConversionContext( );
+	conversionContext_t *parent	 = context.recipe;
+	if ( !parent || !parent->campaignEffects || context.mods.Num( ) ||
+		 context.output.academy != parent->recipeAcademy ||
+		 idStr::Cmp( context.output.assets, parent->recipeAcademy ? "jk3" : "jk2" ) ) {
+		return false;
+	}
+	const assetSet_t &sources = parent->index.Assets( );
+	if ( !sources.Count( ) || assets.Count( ) != sources.Count( ) ) {
+		return false;
+	}
+	for ( int i = 0; i < sources.Count( ); ++i ) {
+		if ( assets.Archive( i ) != sources.Archive( i ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 #include "Q3Inventory.inl"
 
 static void HashSourceBytes( const unsigned char *bytes, size_t length, char hash[ 65 ] ) {

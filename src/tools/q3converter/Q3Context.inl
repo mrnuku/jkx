@@ -47,6 +47,7 @@ struct conversionContext_t {
 	int					 sceneryUses   = 0;
 	int					 itemUses	   = 0;
 	int					 chunkUses	   = 0;
+	bool				 campaignEffects = false;
 	bool				 recipeAcademy = false;
 	idStrList		   mods;
 	idStr			   sourceRoot;
