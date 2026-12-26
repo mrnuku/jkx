@@ -1,3 +1,9 @@
+static void GunKey( mapWriter_t &out, const mapSettings_t &settings, const char *key, const char *prefix,
+					const char *stem, const char *suffix ) {
+	EquipmentKey( out, settings, key, prefix, stem, suffix,
+				  settings.installedGuns ? NULL : settings.campaignModelStem );
+}
+
 static bool WriteEmplacedGuns( mapWriter_t &out, const mapSettings_t &settings ) {
 	const entityView_t &entities = *settings.entities;
 	const bool			mp		 = settings.multiplayerArena;
@@ -47,13 +53,13 @@ static bool WriteEmplacedGuns( mapWriter_t &out, const mapSettings_t &settings )
 				return false;
 			}
 		}
-		const char *stem = web ? "_eweb" : "_emplaced";
-		TurretKey( out, settings, "model", "", stem, "_model" );
-		TurretKey( out, settings, "fx_emplaced_flash", "effects/", stem, "_flash.fx" );
-		TurretKey( out, settings, "fx_emplaced_explode", "effects/", stem, "_explode.fx" );
-		TurretKey( out, settings, "fx_emplaced_smoke", "effects/", stem, "_smoke.fx" );
-		TurretKey( out, settings, "snd_fire", "sound/", stem, "_fire" );
-		TurretKey( out, settings, "def_emplaced", "", stem, "_binding" );
+		const char *stem = settings.installedGuns ? CampaignGun( web ) : web ? "_eweb" : "_emplaced";
+		GunKey( out, settings, "model", "", stem, "_model" );
+		GunKey( out, settings, "fx_emplaced_flash", "effects/", stem, "_flash.fx" );
+		GunKey( out, settings, "fx_emplaced_explode", "effects/", stem, "_explode.fx" );
+		GunKey( out, settings, "fx_emplaced_smoke", "effects/", stem, "_smoke.fx" );
+		GunKey( out, settings, "snd_fire", "sound/", stem, "_fire" );
+		GunKey( out, settings, "def_emplaced", "", stem, "_binding" );
 		if ( mp ) {
 			if ( !WriteSiegeHealing( out, settings, i ) ) {
 				return false;
@@ -64,8 +70,8 @@ static bool WriteEmplacedGuns( mapWriter_t &out, const mapSettings_t &settings )
 					return false;
 				}
 			}
-			TurretKey( out, settings, settings.academyScene ? "def_projectile_jk3" : "def_projectile", "", stem,
-					   "_projectile" );
+			GunKey( out, settings, settings.academyScene ? "def_projectile_jk3" : "def_projectile", "", stem,
+					"_projectile" );
 			// The chair in MP takes a damaged shader, not a second model.
 			out.Text( "\"mtr_damaged\" \"" );
 			out.Text( settings.assetNamespace );
@@ -81,10 +87,10 @@ static bool WriteEmplacedGuns( mapWriter_t &out, const mapSettings_t &settings )
 				out.Text( "\"emplaced_ammo\" \"999\"\n" );
 			}
 			out.Text( flags & 1 ? "\"inactive\" \"1\"\n" : "\"inactive\" \"0\"\n" );
-			TurretKey( out, settings, "def_emplaced_projectile", "", stem, "_projectile" );
-			TurretKey( out, settings, "snd_mount", "sound/", stem, "_mount" );
-			TurretKey( out, settings, "snd_dismount", "sound/", stem, "_dismount" );
-			TurretKey( out, settings, "snd_move", "sound/", stem, "_move" );
+			GunKey( out, settings, "def_emplaced_projectile", "", stem, "_projectile" );
+			GunKey( out, settings, "snd_mount", "sound/", stem, "_mount" );
+			GunKey( out, settings, "snd_dismount", "sound/", stem, "_dismount" );
+			GunKey( out, settings, "snd_move", "sound/", stem, "_move" );
 		}
 		if ( !out.Text( "}\n" ) ) {
 			return false;

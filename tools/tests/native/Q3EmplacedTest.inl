@@ -61,6 +61,17 @@ static void TestEmplacedGuns( ) {
 						 strstr( text, "\"source_angles\" \"30 240 0\"" ) &&
 						 strstr( text, "jk3_fixture_eweb_projectile" ) && strstr( text, "\"emplaced_ammo\" \"999\"" ) ),
 				   "missing E-Web mount or callback" );
+			settings.installedGuns = true;
+			testFile_t installed;
+			Check( WriteCollisionMap( bsp, 0, installed, settings, report ), "installed gun export failed" );
+			installed.bytes.Append( 0 );
+			const char *bank = reinterpret_cast<const char *>( installed.bytes.Ptr( ) );
+			Check( !strstr( bank, "fixture_emplaced" ) && !strstr( bank, "fixture_eweb" ) &&
+					   strstr( bank, academy ? "jk3_turret_chair_projectile" : "jk2_turret_chair_projectile" ) &&
+					   strstr( bank,
+							   academy ? "effects/jk3/turret_chair_flash.fx" : "effects/jk2/turret_chair_flash.fx" ) &&
+					   ( strstr( bank, "jk3_eweb_model_binding" ) != NULL ) == academy,
+				   "installed SP gun references lost their title owner" );
 		}
 	}
 }

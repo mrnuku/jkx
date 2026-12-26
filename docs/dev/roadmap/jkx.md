@@ -1432,6 +1432,23 @@ The common Outcast HUD requirements now include the goggles mask on
 both Post and Pit. Academy gets its two interface button samples from
 the arena text requirements once per recipe. Six catalog checks passed.
 
+Q6 [mounted guns](../jkx-world-source-inventory.md#q6-mounted-gun-assets)
+now export both SP chairs and the Academy E-Web from retail sources
+before scene selection. The first combined run rejected Academy's PNG
+because the mounted glow writer required a TGA header. The
+[panel alpha check](../jkx-world-source-inventory.md#q6-mounted-panel-alpha)
+now accepts the authored channel from either encoding. The default
+Outcast chair job reuses the installed mesh and firing clip. The
+standalone native job supplies all three default model files.
+
+Continue the Q6 ownership check with the separate ceiling turret
+rig, damaged mesh and its callers. Trace Yavin1b's
+`models/jk3/map_objects/desert/rock.md3` alongside the title-owned
+`rock.lwo`. Check the consuming format and transform before changing
+either path. Keep scaled placement derivatives separate from the
+original asset. Check cross-title ownership of the identical generated
+chair phases alongside the other repeated derived images.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

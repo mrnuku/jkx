@@ -172,6 +172,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		settings.objectImpactRoot	 = campaign->objectImpactRoot.c_str( );
+		settings.installedGuns		 = campaign->installedGuns;
 		settings.objectHurt			 = campaign->objectHurt;
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;

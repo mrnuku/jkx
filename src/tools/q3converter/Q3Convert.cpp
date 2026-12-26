@@ -179,6 +179,17 @@ static bool WriteTintLayers( const idList<byte> &source, const idStrList &output
 	return true;
 }
 
+// The decoded buffer always has four channels. Only an explicit skin
+// alpha can mask the glow behind the chair panel.
+static bool MountedSkinAlpha( const char *path, const idList<unsigned char> &bytes ) {
+	if ( idStr::CheckExtension( path, ".tga" ) ) {
+		return bytes.Num( ) >= 18 && bytes[ 16 ] == 32 && ( bytes[ 17 ] & 15 ) == 8;
+	}
+	pngInfo_t info;
+	return idStr::CheckExtension( path, ".png" ) && PNG_ReadInfo( bytes.Ptr( ), bytes.Num( ), info ) == PNG_OK &&
+		   info.bitDepth == 8 && ( info.colorType == PNG_COLOR_RGBA || info.colorType == PNG_COLOR_GRAY_ALPHA );
+}
+
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
@@ -396,12 +407,12 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		if ( mountedGlowPhases[ i ] >= 0 ) {
 			uint64_t peak = 0;
 			if ( mountedSkinPixels.Num( ) == 0 &&
-				 ( !idStr::CheckExtension( images[ i ].name, ".tga" ) ||
-				   !ReadSourcePixels( assets, images[ i ], imageLimit - glowMemory, bytes, mountedSkinPixels,
+				 ( !ReadSourcePixels( assets, images[ i ], imageLimit - glowMemory, bytes, mountedSkinPixels,
 									  mountedWidth, mountedHeight, remainingWork, peak, remainingImageWork,
 									  settings ) ||
-				   bytes.Num( ) < 18 || bytes[ 16 ] != 32 || ( bytes[ 17 ] & 15 ) != 8 ) ) {
-				common->Warning( "jkxQ3Convert: mounted glow requires an authored 8-bit skin alpha" );
+				   !MountedSkinAlpha( images[ i ].name, bytes ) ) ) {
+				common->Warning( "jkxQ3Convert: mounted glow requires an authored 8-bit skin alpha in %s",
+								 images[ i ].name );
 				success = false;
 				break;
 			}
@@ -747,6 +758,7 @@ struct campaignRunners_t {
 	idList<icarusSoundEntry_t> siegeSounds;
 	idStr					   ambienceEntities;
 	idStr					   objectImpactRoot;
+	bool					   installedGuns	= false;
 	bool					   objectHurt		= false;
 	const char				  *playerDefinition = NULL;
 };

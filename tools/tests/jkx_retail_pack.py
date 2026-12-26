@@ -82,6 +82,10 @@ def check_stage_images(files, owners, title):
                 raise ValueError(f"{name} must bind {path} from {expected}")
 
 
+def campaign_guns(title):
+    return ("turret_chair", "eweb_model") if title == "jk3" else ("turret_chair",)
+
+
 def check_effect_images(files, owners, title):
     """Generated stages must consume the winning media pack directly."""
     if title == "jk2":
@@ -165,8 +169,13 @@ def check_effect_images(files, owners, title):
             if owners[path] not in {SHARED, "assets_jk30.pk4"}:
                 raise ValueError(f"Wrong vegetation owner for {path}")
     materials = {f"materials/{title}/{stem}.mtr": count for stem, count in stages.items()}
-    if title == "jk2":
-        materials["materials/jk2_kejim_post_emplaced.mtr"] = 19
+    for stem in campaign_guns(title):
+        materials[f"materials/{title}_{stem}.mtr"] = 19
+        ordered[f"{title}_{stem}"] = [
+            "gfx/effects/bryarsideflash.jpg", "gfx/effects/bryarfrontflash.jpg",
+            *(f"gfx/exp/exp{series}_{frame}.jpg" for series in (1, 3) for frame in range(1, 8)),
+            "gfx/effects/black_smoke.tga", "gfx/effects/bryar_blob.tga", "gfx/effects/whiteglow.jpg",
+        ]
     for name, count in materials.items():
         with ZipFile(files[owners[name]]) as archive:
             images = binding_record(name, archive.read(name))["images"]
@@ -179,6 +188,95 @@ def check_effect_images(files, owners, title):
         stem = Path(name).stem
         if stem in ordered and [path.split("/", 2)[2] for path in images] != ordered[stem]:
             raise ValueError(f"Changed image order in {name}")
+
+
+def chair_outputs():
+    """The 27 Post outputs, including generated emission frames but excluding borrowed retail images."""
+    for path in ("def/jk2_turret_chair.def", "sound/jk2_turret_chair.sndshd", "materials/jk2_turret_chair.mtr",
+                 "materials/jk2/turret_chair_skin_0.mtr", "source/jk2/turret_chair_skin_0.shader",
+                 "models/jk2/turret_chair.md5mesh", "models/jk2/turret_chair_fire.md5anim",
+                 "models/jk2/turret_chair_idle_sp.md5anim"):
+        yield path
+    for effect in ("flash", "explode", "smoke"):
+        yield f"effects/jk2/turret_chair_{effect}.fx"
+    for frame in range(16):
+        yield f"textures/jk2/turret_chair_skin_0/emission_{frame:02d}.tga"
+
+
+def check_emplaced(files, owners, title):
+    pack = f"assets_{title}3.pk4"
+    with ZipFile(files[pack]) as archive:
+        # The retail TGA and PNG contain the same RGBA pixels. Each
+        # title must derive the same scroll phases from its own skin.
+        extension = "tga" if title == "jk2" else "png"
+        skin = f"textures/{title}/models/map_objects/imp_mine/turret_chair.{extension}"
+        if owners.get(skin) != f"assets_{title}0.pk4":
+            raise ValueError(f"Missing original chair skin {skin}")
+        phases = []
+        for frame in range(16):
+            image = f"textures/{title}/turret_chair_skin_0/emission_{frame:02d}.tga"
+            phases.append(archive.getinfo(image).CRC)
+        if len(set(phases)) < 2:
+            raise ValueError(f"Missing animated chair glow for {title}")
+        if title == "jk3" and "assets_jk23.pk4" in files:
+            with ZipFile(files["assets_jk23.pk4"]) as outcast:
+                for frame, crc in enumerate(phases):
+                    image = f"textures/jk2/turret_chair_skin_0/emission_{frame:02d}.tga"
+                    if outcast.getinfo(image).CRC != crc:
+                        raise ValueError(f"Chair glow differs across skin encodings at phase {frame}")
+        if title == "jk2":
+            if any("kejim_post_emplaced" in key for key in owners) or set(chair_outputs()) - set(archive.namelist()):
+                raise ValueError("Expected one title-owned Outcast chair")
+            legacy = archive.read("models/jk2/turret_chair_idle.md5anim")
+            if (legacy.count(b"\nframeRate 1\n") != 1 or legacy.replace(b"\nframeRate 1\n", b"\nframeRate 20\n")
+                    != archive.read("models/jk2/turret_chair_idle_sp.md5anim")):
+                raise ValueError("Outcast chair idles must differ only in playback rate")
+        for stem in campaign_guns(title):
+            name, root = f"{title}_{stem}", f"{title}/{stem}"
+            web = stem == "eweb_model"
+            definition = archive.read(f"def/{name}.def").decode()
+            idle = "idle_sp" if title == "jk2" else "idle"
+            models = dict(re.findall(r"^model (\S+)\n\{\n([^{}]+)^\}", definition, re.M))
+            clips = re.findall(r"^anim (\w+) (\S+)$", models[name + "_model"], re.M)
+            for anim, leaf, count, rate in (("idle", idle, 1, 20), ("fire", "fire", 2 if web else 3, 12)):
+                path = f"models/{root}_{leaf}.md5anim"
+                clip = archive.read(path).decode()
+                if (clips.count((anim, path)) != 1 or f"\nnumFrames {count}\n" not in clip
+                        or f"\nframeRate {rate}\n" not in clip):
+                    raise ValueError(f"Bad {anim} clip for {name}")
+            mesh = f"models/{root}.md5mesh"
+            bolt = name + ("_bolt_short" if web else "_bolt")
+            if (not archive.read(mesh) or f"model {name}_model\n{{\nmesh {mesh}\n" not in definition
+                    or f"entityDef {name}_binding\n" not in definition or '"seat_bone"' not in definition
+                    or '"muzzle1_bone"' not in definition or ('"muzzle2_bone"' in definition) == web
+                    or f'entityDef {name}_projectile\n' not in definition or f'"def_bolt" "{bolt}"' not in definition
+                    or f'"def_bolt_npc" "{name}_bolt_short"' not in definition):
+                raise ValueError(f"Broken SP weapon binding for {name}")
+            if web and (not archive.read(f"models/{root}_broken.md5mesh")
+                        or models.get(name + "_broken") !=
+                        f"mesh models/{root}_broken.md5mesh\nanim idle models/{root}_idle.md5anim\n"
+                        or f'"broken_model" "{name}_broken"' not in definition):
+                raise ValueError("Missing damaged SP E-Web")
+            sounds = archive.read(f"sound/{name}.sndshd").decode()
+            samples = re.findall(r"^sound/[^\s]+\.wav$", sounds, re.M)
+            source = "eweb" if web else "emplaced"
+            prefix = f"sound/{title}/weapons/"
+            expected = [prefix + ("eweb/eweb_fire.wav" if web else "emplaced/fire.wav"),
+                        prefix + "explosions/debrisexplode.wav",
+                        *(prefix + f"{source}/{source}_{action}.wav"
+                          for action in ("mount", "dismount", "aim" if web else "move_lp"))]
+            if samples != expected or any(not owners.get(s, "").startswith(f"assets_{title}2") for s in samples):
+                raise ValueError(f"Invalid SP weapon sounds for {name}")
+            for effect in ("flash", "explode", "smoke"):
+                key = f"effects/{root}_{effect}"
+                if archive.read(key + ".fx").decode().split()[:2] != ["effect", key]:
+                    raise ValueError(f"Broken SP weapon effect {key}")
+    if title == "jk2":
+        with ZipFile(files["maps_jk2_kejim_post.pk4"]) as archive:
+            data = archive.read("maps/jk2/kejim_post.map").decode()
+            if ("kejim_post_emplaced" in data or data.count('"def_emplaced" "jk2_turret_chair_binding"') != 1
+                    or data.count('"def_emplaced_projectile" "jk2_turret_chair_projectile"') != 1):
+                raise ValueError("Post must use the installed SP chair and projectile")
 
 
 def check_interface_images(files, owners, title):
@@ -680,6 +778,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             check_stage_images(files, owners, title)
             check_interface_images(files, owners, title)
             check_effect_images(files, owners, title)
+            check_emplaced(files, owners, title)
         if "jk3" in titles:
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"
@@ -841,6 +940,10 @@ def effect_comparisons(expected):
             for name in expected:
                 if name.startswith(prefix) and name.endswith(".fx"):
                     yield title, scene, name, f"effects/{title}/chunks/{name[len(prefix):]}"
+            if title == "jk2":
+                for path in chair_outputs():
+                    old = path.replace("turret_chair_idle_sp", "turret_chair_idle")
+                    yield title, scene, old.replace("turret_chair", "kejim_post_emplaced"), path
             if title == "jk3":
                 yield title, scene, f"materials/jk3/{scene}_weather.mtr", "materials/jk3/misc/breath.mtr"
                 for leaf in ("breath", "waterbreath"):
@@ -848,10 +951,14 @@ def effect_comparisons(expected):
 
 
 def loose_effect_signature(data, title, scene):
-    # Compare in memory only. Limit substitutions to the declaration names
-    # and leave all model paths, image inputs and numerical values intact.
+    # Compare in memory only. Reverse the installed declaration and chair
+    # product names while retaining retail inputs and numerical values.
     tag = title.encode()
     stem = scene.encode()
+    if title == "jk2" and scene == "kejim_post":
+        data = data.replace(b"models/jk2/turret_chair_idle_sp.md5anim", b"models/jk2/turret_chair_idle.md5anim")
+        data = data.replace(b"jk2_turret_chair", b"jk2_kejim_post_emplaced")
+        data = data.replace(b"jk2/turret_chair", b"jk2/kejim_post_emplaced")
     data = data.replace(tag + b"_chunks", tag + b"_" + stem + b"_chunks")
     data = data.replace(b"effects/" + tag + b"/chunks/", b"effects/" + tag + b"/" + stem + b"_chunks_")
     data = data.replace(tag + b"/chunks_", tag + b"/" + stem + b"_chunks_")
@@ -923,7 +1030,9 @@ def compare_exports(root, packs, outcast, academy):
                 raise ValueError(f"Unexpected effect ownership for {old}")
             if pack not in banks:
                 banks[pack] = stack.enter_context(ZipFile(root / pack))
-            data = loose_effect_signature(banks[pack].read(new), title, scene)
+            data = banks[pack].read(new)
+            if not old.endswith((".tga", ".md5anim", ".shader")):
+                data = loose_effect_signature(data, title, scene)
             if hashlib.sha256(data).hexdigest() != expected[old]:
                 if not old.endswith(".mtr"):
                     raise ValueError(f"Changed declaration in {old} -> {new}")

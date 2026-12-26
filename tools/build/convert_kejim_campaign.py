@@ -32,7 +32,6 @@ ASSET_NAMESPACE = "jk2"
 COMPILED_SUFFIXES = {"base": (".proc", ".cm", ".aas32"),
                      "post": (".proc", ".cm", ".aas32", ".aas_probe")}
 MAX_BSP = 32 * 1024 * 1024
-CHAIR = "models/map_objects/imp_mine/turret_chair"
 PAS = "models/items/psgun"
 # pas_think plays frames [0, 11) at 0.8 of Ghoul2's 20 Hz and holds the last.
 PAS_CLIPS = {"packed": (0, 1, 1), "deploy": (0, 11, 16), "idle": (10, 1, 1)}
@@ -776,14 +775,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
     run("opening-movies", movie_arguments)
     for stem in opening_movies:
         require_file(game / "video/jk2" / f"{stem}.roq")
-    run("turret-chair", [
-        "+jkxQ3Convert", "skeletal-skin", str(retail), CHAIR + ".glm", CHAIR + ".gla", "-", "turret_chair",
-        "+jkxQ3Convert", "skeletal-anim", str(retail), CHAIR + ".glm", CHAIR + ".gla", "turret_chair_idle",
-        "0", "1", "1",
-        # Retail plays the three chair frames at 0.6 of Ghoul2's 20 Hz base rate.
-        "+jkxQ3Convert", "skeletal-anim", str(retail), CHAIR + ".glm", CHAIR + ".gla", "turret_chair_fire",
-        "0", "3", "12",
-    ])
+    run("turret-chair", ["+jkxQ3Convert", "jk2-turret-chair", str(retail)])
     for name in ("turret_chair.md5mesh", "turret_chair_idle.md5anim", "turret_chair_fire.md5anim"):
         require_file(game / "models/jk2" / name)
 

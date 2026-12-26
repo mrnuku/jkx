@@ -122,8 +122,13 @@ static bool WriteShooters( mapWriter_t &out, const mapSettings_t &settings, idLi
 				out.Text( "\"def_emplaced_projectile\" \"" );
 				out.Text( settings.assetNamespace );
 				out.Text( "_" );
-				out.Text( settings.campaignModelStem );
-				out.Text( "_emplaced_projectile\"\n" );
+				if ( settings.installedGuns ) {
+					out.Text( CampaignGun( false ) );
+				} else {
+					out.Text( settings.campaignModelStem );
+					out.Text( "_emplaced" );
+				}
+				out.Text( "_projectile\"\n" );
 			}
 			const entityString_t *profile = entities.Find( i, "weapon" );
 			if ( mp && profile &&
