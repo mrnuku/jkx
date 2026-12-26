@@ -28,6 +28,7 @@ CAMPAIGN_GRID_SUFFIXES = ("lightgrid", "lightgridpack")
 LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperial_prefab_lab"}
 STANDALONE_JKX_MAPS = {
     "pit": "jk2/pit", "pit2": "jk2/pit2", "yavin1": "jk3/yavin1", "yavin1b": "jk3/yavin1b",
+    "hoth2": "jk3/hoth2",
 }
 WRAPPERS = {
     "Start_Editor.cmd": "editor --windowed --skip-roqs",
@@ -37,6 +38,7 @@ WRAPPERS = {
     "Start-Yavin1-4K.cmd": "yavin1 --4k --borderless",
     "Start-Yavin1-4K-Vulkan.cmd": "yavin1 --4k --borderless --vulkan-shadows",
     "Start-Yavin1b-4K-Vulkan.cmd": "yavin1b --4k --borderless --vulkan-shadows",
+    "Start-Hoth2-4K-Vulkan.cmd": "hoth2 --4k --borderless --vulkan-shadows",
     "Start-Pit2.cmd": "pit2",
     "Start-Pit-4K.cmd": "pit --4k --borderless",
     "Start-Kejim.cmd": "kejim",
@@ -268,7 +270,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
     q4 = require_directory(args.q4)
     require_file(q4 / "q4base/pak001.pk4", q4)
     profile_name = "kejim" if campaign_map or args.mode == "menu" else args.mode
-    if args.mode in ("yavin1", "yavin1b", "pit2"):
+    if args.mode in ("yavin1", "yavin1b", "hoth2", "pit2"):
         profile_name = "pit"
     if args.record_720p60:
         if args.mode != "kejim" or args.quicksave or args.profile or args.borderless:
