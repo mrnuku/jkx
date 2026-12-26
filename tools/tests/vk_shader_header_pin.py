@@ -157,6 +157,11 @@ DEBUG_SHADERS = [
 # Headers embedded by a single translation unit each, with their own guards.
 EXTRA_HEADERS = [
     (
+        REPO_ROOT / "src/renderer/Vulkan/shaders/sky_cloud_spv.h",
+        [REPO_ROOT / "src/renderer/Vulkan/shaders/sky_cloud.frag"],
+        "__VK_SKY_CLOUD_SPV_H__",
+    ),
+    (
         REPO_ROOT / "src/renderer/Vulkan/shaders/hdr_scene_spv.h",
         [REPO_ROOT / "src/renderer/Vulkan/shaders" / name for name in
          ("hdr_scene.vert", "hdr_scene_seed.frag", "hdr_scene_seed_ms.frag",

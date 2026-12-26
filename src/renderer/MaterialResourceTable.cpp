@@ -352,6 +352,7 @@ static bool R_MaterialResourceTable_TexgenIsCubeOrSky( texgen_t texgen ) {
 	return texgen == TG_DIFFUSE_CUBE
 		|| texgen == TG_REFLECT_CUBE
 		|| texgen == TG_SKYBOX_CUBE
+		|| texgen == TG_SKY_CLOUD
 		|| texgen == TG_WOBBLESKY_CUBE;
 }
 

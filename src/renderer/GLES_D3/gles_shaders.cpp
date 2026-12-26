@@ -26,6 +26,28 @@
 #include "gles_program.h"
 #include "glsl/glsl_shaders.h"
 
+static const char * const glesSkyCloudShaderFP = R"(#version 300 es
+precision highp float;
+uniform sampler2D uTexture0;
+uniform vec4 uColor;
+uniform vec4 uTexMatrixS;
+uniform vec4 uTexMatrixT;
+uniform float uCloudHeight;
+in vec3 vTexDir;
+in vec4 vColor;
+out vec4 fragColor;
+)"
+#define SKY_CLOUD_GLSL(body) #body
+#include "../SkyCloud.glsl"
+#undef SKY_CLOUD_GLSL
+R"(
+void main() {
+    vec4 st = vec4(skyCloudUV(vTexDir, uCloudHeight), 0.0, 1.0);
+    vec2 uv = vec2(dot(st, uTexMatrixS), dot(st, uTexMatrixT));
+    fragColor = texture(uTexture0, uv) * uColor * vColor;
+}
+)";
+
 /*
 ====================
 R_GLESD3_EmbeddedShaderSource
@@ -48,6 +70,8 @@ const char *R_GLESD3_EmbeddedShaderSource( glesD3ProgramId_t id, GLenum stage ) 
 			return vertex ? glesBlendLightShaderVP : glesBlendLightShaderFP;
 		case GLESD3_PROGRAM_CUBEMAP:
 			return vertex ? glesCubeMapShaderVP : glesCubeMapShaderFP;
+		case GLESD3_PROGRAM_SKY_CLOUD:
+			return vertex ? glesCubeMapShaderVP : glesSkyCloudShaderFP;
 		case GLESD3_PROGRAM_ENVIRONMENT:
 			return vertex ? glesEnvironmentShaderVP : glesEnvironmentShaderFP;
 		case GLESD3_PROGRAM_BUMPY_ENVIRONMENT:
@@ -87,6 +111,8 @@ const char *R_GLESD3_ProgramName( glesD3ProgramId_t id ) {
 			return "gles_d3_blendlight";
 		case GLESD3_PROGRAM_CUBEMAP:
 			return "gles_d3_cubemap";
+		case GLESD3_PROGRAM_SKY_CLOUD:
+			return "gles_d3_sky_cloud";
 		case GLESD3_PROGRAM_ENVIRONMENT:
 			return "gles_d3_environment";
 		case GLESD3_PROGRAM_BUMPY_ENVIRONMENT:

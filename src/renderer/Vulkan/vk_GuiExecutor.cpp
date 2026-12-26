@@ -83,6 +83,7 @@
 #include "vk_MaterialPrograms.h"
 #include "vk_RayTracing.h"
 #include "shaders/gui_shaders_spv.h"
+#include "shaders/sky_cloud_spv.h"
 #include "shaders/pbr_blend_spv.h"
 #include "shaders/pbr_blend_hdr_spv.h"
 #include "shaders/temporal_resolve_spv.h"
@@ -392,6 +393,7 @@ typedef struct vkProgramPipeline_s {
 typedef struct vkCubePipeline_s {
 	int				stateBits;		// GLS blend + per-channel write masks
 	bool			dirFromNormal;	// TG_DIFFUSE_CUBE: dir attribute reads the idDrawVert normal
+	bool			cloud;			// camera direction projected into a 2D cloud image
 	vkPipelineTarget_t target;
 	VkPipeline		pipeline;
 } vkCubePipeline_t;
@@ -610,6 +612,7 @@ typedef struct vkGuiExecutor_s {
 	VkShaderModule		screenFragModule;
 	VkShaderModule		skyVertModule;
 	VkShaderModule		skyFragModule;
+	VkShaderModule		cloudFragModule;
 	VkShaderModule		envVertModule;
 	VkShaderModule		envFragModule;
 	VkShaderModule		bumpyEnvVertModule;
@@ -2324,6 +2327,7 @@ static void VK_Exec_DescribePipeline( VkShaderModule vertModule, VkShaderModule 
 	if ( fragModule == vkExec.fragModule ) base = "gui";
 	else if ( fragModule == vkExec.screenFragModule ) base = "screen";
 	else if ( fragModule == vkExec.skyFragModule ) base = "sky";
+	else if ( fragModule == vkExec.cloudFragModule ) base = "sky-cloud";
 	else if ( fragModule == vkExec.envFragModule ) base = "environment";
 	else if ( fragModule == vkExec.bumpyEnvFragModule ) base = "bumpy_env";
 	else if ( fragModule == vkExec.heatHazeFragModule ) base = "heathaze";
@@ -2911,7 +2915,7 @@ static VkPipeline VK_TemporalPresentation_GetScalePipeline( void ) {
 // position from the idDrawVert stream plus a vec3 direction attribute — the
 // front-end texgen's tightly packed stream on binding 1 for the skies, or
 // the idDrawVert normal straight off binding 0 for diffuse cube maps
-static VkPipeline VK_GuiExecutor_GetCubePipeline( int stateBits, bool dirFromNormal ) {
+static VkPipeline VK_GuiExecutor_GetCubePipeline( int stateBits, bool dirFromNormal, bool cloud ) {
 	const int pipelineBits = stateBits & ( GLS_ALPHA_COVERAGE | GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS
 			| GLS_COLORMASK | GLS_ALPHAMASK );
 	const vkPipelineTarget_t target = VK_Exec_CurrentPipelineTarget();
@@ -2919,6 +2923,7 @@ static VkPipeline VK_GuiExecutor_GetCubePipeline( int stateBits, bool dirFromNor
 	for ( int i = 0; i < vkExec.numCubePipelines; i++ ) {
 		if ( vkExec.cubePipelines[ i ].stateBits == pipelineBits
 				&& vkExec.cubePipelines[ i ].dirFromNormal == dirFromNormal
+				&& vkExec.cubePipelines[ i ].cloud == cloud
 				&& VK_Exec_PipelineTargetsMatch( vkExec.cubePipelines[ i ].target, target ) ) {
 			return vkExec.cubePipelines[ i ].pipeline;
 		}
@@ -2962,13 +2967,14 @@ static VkPipeline VK_GuiExecutor_GetCubePipeline( int stateBits, bool dirFromNor
 	vertexInput.vertexAttributeDescriptionCount = 2;
 	vertexInput.pVertexAttributeDescriptions = attrs;
 
-	VkPipeline pipeline = VK_Exec_CreatePipeline( vkExec.skyVertModule, vkExec.skyFragModule,
+	VkPipeline pipeline = VK_Exec_CreatePipeline( vkExec.skyVertModule, cloud ? vkExec.cloudFragModule : vkExec.skyFragModule,
 			&vertexInput, pipelineBits, vkExec.pipelineLayout, false, false, target );
 	if ( pipeline == VK_NULL_HANDLE ) {
 		return VK_NULL_HANDLE;
 	}
 	vkExec.cubePipelines[ vkExec.numCubePipelines ].stateBits = pipelineBits;
 	vkExec.cubePipelines[ vkExec.numCubePipelines ].dirFromNormal = dirFromNormal;
+	vkExec.cubePipelines[ vkExec.numCubePipelines ].cloud = cloud;
 	vkExec.cubePipelines[ vkExec.numCubePipelines ].target = target;
 	vkExec.cubePipelines[ vkExec.numCubePipelines ].pipeline = pipeline;
 	vkExec.numCubePipelines++;
@@ -5675,6 +5681,12 @@ static bool VK_GuiExecutor_Init( void ) {
 		common->Warning( "Vulkan: sky fragment shader module creation failed" );
 		return false;
 	}
+	smci.codeSize = vk_sky_cloud_frag_spv_size;
+	smci.pCode = (const uint32_t *)vk_sky_cloud_frag_spv;
+	if ( vkCreateShaderModule( vkCtx.device, &smci, NULL, &vkExec.cloudFragModule ) != VK_SUCCESS ) {
+		common->Warning( "Vulkan: sky cloud fragment shader module creation failed" );
+		return false;
+	}
 	smci.codeSize = vk_environment_vert_spv_size;
 	smci.pCode = (const uint32_t *)vk_environment_vert_spv;
 	if ( vkCreateShaderModule( vkCtx.device, &smci, NULL, &vkExec.envVertModule ) != VK_SUCCESS ) {
@@ -7123,6 +7135,9 @@ void VK_GuiExecutor_Shutdown( void ) {
 	}
 	if ( vkExec.skyFragModule != VK_NULL_HANDLE ) {
 		vkDestroyShaderModule( vkCtx.device, vkExec.skyFragModule, NULL );
+	}
+	if ( vkExec.cloudFragModule != VK_NULL_HANDLE ) {
+		vkDestroyShaderModule( vkCtx.device, vkExec.cloudFragModule, NULL );
 	}
 	if ( vkExec.envVertModule != VK_NULL_HANDLE ) {
 		vkDestroyShaderModule( vkCtx.device, vkExec.envVertModule, NULL );
@@ -18439,6 +18454,8 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 		// use environment.vfp or bumpyEnvironment.vfp when a normal map exists.
 		const int texgen = pStage->texture.texgen;
 		const bool cubeStage = texgen == TG_SKYBOX_CUBE || texgen == TG_WOBBLESKY_CUBE || texgen == TG_DIFFUSE_CUBE;
+		const bool cloudStage = texgen == TG_SKY_CLOUD;
+		const bool skyDirection = texgen == TG_SKYBOX_CUBE || texgen == TG_WOBBLESKY_CUBE || cloudStage;
 		const bool screenStage = texgen == TG_SCREEN || texgen == TG_SCREEN2;
 		const bool glassStage = texgen == TG_GLASSWARP;
 		bool reflectStage = false;
@@ -18456,10 +18473,10 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 			}
 		}
 		if ( worldDepthState && texgen != TG_EXPLICIT && texgen != TG_POT_CORRECTION
-				&& !cubeStage && !reflectStage && !screenStage && !glassStage ) {
+				&& !cubeStage && !cloudStage && !reflectStage && !screenStage && !glassStage ) {
 			continue;
 		}
-		if ( ( texgen == TG_SKYBOX_CUBE || texgen == TG_WOBBLESKY_CUBE ) && drawSurf->dynamicTexCoords == NULL ) {
+		if ( skyDirection && drawSurf->dynamicTexCoords == NULL ) {
 			continue;	// the front-end texgen produced no direction stream
 		}
 
@@ -18785,9 +18802,9 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 		}
 		// cube/reflect stages sample through samplerCube; the descriptor's view must
 		// really be a cube view or validation trips
-		if ( cubeStage || reflectStage ) {
+		if ( cubeStage || reflectStage || cloudStage ) {
 			const vkImageEntry_t *cubeEntry = VK_Image_GetEntry( stageImage->GetDeviceHandle() );
-			if ( cubeEntry == NULL || !cubeEntry->isCube ) {
+			if ( cubeEntry == NULL || cubeEntry->isCube == cloudStage ) {
 				continue;
 			}
 		}
@@ -18834,7 +18851,7 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 		// into the frame ring and bind them as binding 1 next to the re-bound
 		// idDrawVert stream (diffuse cube reads the idDrawVert normal off
 		// binding 0 instead, so no extra buffer is needed)
-		if ( texgen == TG_SKYBOX_CUBE || texgen == TG_WOBBLESKY_CUBE ) {
+		if ( skyDirection ) {
 			if ( drawSurf->dynamicTexCoords == NULL ) {
 				continue;
 			}
@@ -18858,7 +18875,7 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 		// decal surfaces bake regs-color (x depth fade) into the uploaded
 		// vertex colors; modulating by the regs color again double-applies
 		// it (the skip culls above still use the regs color)
-		bool bakedDecalStageColor = !cubeStage && !reflectStage && !glassStage
+		bool bakedDecalStageColor = !cubeStage && !cloudStage && !reflectStage && !glassStage
 				&& drawSurf->decalColorCache != NULL
 				&& stageNum < drawSurf->decalColorStageCount
 				&& drawSurf->decalColorStride >= tri->numVerts * 4
@@ -18983,8 +19000,11 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 		}
 
 		VkPipeline pipeline;
-		if ( cubeStage ) {
-			pipeline = VK_GuiExecutor_GetCubePipeline( pStage->drawStateBits, texgen == TG_DIFFUSE_CUBE );
+		if ( cubeStage || cloudStage ) {
+			if ( cloudStage ) {
+				push.params[ 0 ] = pStage->texture.skyCloudHeight;
+			}
+			pipeline = VK_GuiExecutor_GetCubePipeline( pStage->drawStateBits, texgen == TG_DIFFUSE_CUBE, cloudStage );
 		} else if ( reflectStage ) {
 			pipeline = VK_GuiExecutor_GetEnvironmentPipeline( pStage->drawStateBits, bumpyReflectStage );
 		} else if ( glassStage ) {

@@ -297,6 +297,7 @@ static void GLESD3_ResolveUniforms( glesProgram_t *program ) {
 	program->uFogEnterT = glGetUniformLocation( program->program, "uFogEnterT" );
 
 	program->uCubeMap = glGetUniformLocation( program->program, "uCubeMap" );
+	program->uCloudHeight = glGetUniformLocation( program->program, "uCloudHeight" );
 	program->uModelRow0 = glGetUniformLocation( program->program, "uModelRow0" );
 	program->uModelRow1 = glGetUniformLocation( program->program, "uModelRow1" );
 	program->uModelRow2 = glGetUniformLocation( program->program, "uModelRow2" );
@@ -365,7 +366,7 @@ static bool GLESD3_BuildProgram( glesD3ProgramId_t id, glesD3ProgramVariant_t va
 	program->uDiffuseColor = program->uSpecularColor = -1;
 	program->uAmbientDir = program->uLightOrigin = -1;
 	program->uFogDistanceS = program->uFogEnterS = program->uFogEnterT = -1;
-	program->uCubeMap = -1;
+	program->uCubeMap = program->uCloudHeight = -1;
 	program->uModelRow0 = program->uModelRow1 = program->uModelRow2 = -1;
 
 	const GLuint vertexShader = GLESD3_CompileStage( id, GL_VERTEX_SHADER, programName, variantDefine );

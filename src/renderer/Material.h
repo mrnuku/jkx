@@ -278,13 +278,15 @@ typedef enum {
 	TG_POT_CORRECTION,
 	TG_SCREEN,			// screen aligned, for mirrorRenders and screen space temporaries
 	TG_SCREEN2,
-	TG_GLASSWARP
+	TG_GLASSWARP,
+	TG_SKY_CLOUD			// projected 2D cloud layer on the sky direction stream
 } texgen_t;
 
 typedef struct {
 	idCinematic* cinematic;
 	idImage* image;
 	texgen_t			texgen;
+	float				skyCloudHeight;
 	bool				hasMatrix;
 	int					matrix[2][3];	// we only allow a subset of the full projection matrix
 

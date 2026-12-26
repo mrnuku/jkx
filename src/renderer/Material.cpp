@@ -2471,6 +2471,13 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 				ts->texgen = TG_REFLECT_CUBE;
 			} else if ( !token.Icmp( "skybox" ) ) {
 				ts->texgen = TG_SKYBOX_CUBE;
+			} else if ( !token.Icmp( "skyCloud" ) ) {
+				ts->texgen = TG_SKY_CLOUD;
+				ts->skyCloudHeight = src.ParseFloat();
+				if ( !( ts->skyCloudHeight > 0.0f ) || FLOAT_IS_INF( ts->skyCloudHeight ) ) {
+					common->Warning( "invalid skyCloud height in material %s", GetName() );
+					SetMaterialFlag( MF_DEFAULTED );
+				}
 			} else if ( !token.Icmp( "wobbleSky" ) ) {
 				ts->texgen = TG_WOBBLESKY_CUBE;
 				texGenRegisters[0] = ParseExpression( src );
@@ -4579,10 +4586,14 @@ void idMaterial::ParseMaterial( idLexer &src ) {
 	// currently a surface can only have one unique texgen for all the stages on old hardware
 	texgen_t firstGen = TG_EXPLICIT;
 	for ( i = 0; i < numStages; i++ ) {
-		if ( pd->parseStages[i].texture.texgen != TG_EXPLICIT ) {
+		// The sky cube and its cloud layers use the same camera-relative
+		// direction stream. The stage selects the texture projection.
+		const texgen_t stageGen = pd->parseStages[i].texture.texgen;
+		const texgen_t stream = stageGen == TG_SKY_CLOUD ? TG_SKYBOX_CUBE : stageGen;
+		if ( stream != TG_EXPLICIT ) {
 			if ( firstGen == TG_EXPLICIT ) {
-				firstGen = pd->parseStages[i].texture.texgen;
-			} else if ( firstGen != pd->parseStages[i].texture.texgen ) {
+				firstGen = stream;
+			} else if ( firstGen != stream ) {
 				common->Warning( "material '%s' has multiple stages with a texgen", GetName() );
 				break;
 			}
@@ -4895,7 +4906,7 @@ bool idMaterial::Parse( const char *text, const int textLength ) {
 	cachedTexgen = TG_EXPLICIT;
 	for ( i = 0 ; i < numStages ; i++ ) {
 		if ( cachedTexgen == TG_EXPLICIT && stages[i].texture.texgen != TG_EXPLICIT ) {
-			cachedTexgen = stages[i].texture.texgen;
+			cachedTexgen = stages[i].texture.texgen == TG_SKY_CLOUD ? TG_SKYBOX_CUBE : stages[i].texture.texgen;
 		}
 		const newShaderStage_t *newStage = stages[i].newStage;
 		if ( newStage != NULL && newStage->customLighting && newStage->glslProgram ) {

@@ -8848,6 +8848,59 @@ void RB_BakeTextureMatrixIntoTexgen( idPlane lightProject[3], const float *textu
 
 /*
 ================
+RB_BindSkyCloud
+================
+*/
+static GLhandleARB rbSkyCloudProgram, rbSkyCloudVertex, rbSkyCloudFragment;
+static int rbSkyCloudGeneration = -1;
+static GLint rbSkyCloudHeight;
+
+static bool RB_BindSkyCloud( float height ) {
+	if ( !glConfig.GLSLProgramAvailable ) {
+		return false;
+	}
+	if ( rbSkyCloudGeneration != tr.glContextGeneration ) {
+		static const char *vertex = R"(#version 120
+varying vec3 direction;
+void main() {
+    gl_Position = ftransform();
+    direction = gl_MultiTexCoord0.xyz;
+    gl_FrontColor = gl_Color;
+    gl_BackColor = gl_Color;
+}
+)";
+		static const char *fragment = R"(#version 120
+uniform sampler2D cloudImage;
+uniform float cloudHeight;
+varying vec3 direction;
+)"
+#define SKY_CLOUD_GLSL(body) #body
+#include "SkyCloud.glsl"
+#undef SKY_CLOUD_GLSL
+R"(
+void main() {
+    vec2 st = skyCloudUV(direction, cloudHeight);
+    vec2 uv = (gl_TextureMatrix[0] * vec4(st, 0.0, 1.0)).xy;
+    gl_FragColor = texture2D(cloudImage, uv) * gl_Color;
+}
+)";
+		rbSkyCloudGeneration = tr.glContextGeneration;
+		if ( !RB_LinkGLSLProgram( "builtin/sky_cloud", vertex, fragment,
+				rbSkyCloudProgram, rbSkyCloudVertex, rbSkyCloudFragment ) ) {
+			return false;
+		}
+		rbSkyCloudHeight = glGetUniformLocationARB( rbSkyCloudProgram, "cloudHeight" );
+	}
+	if ( !rbSkyCloudProgram ) {
+		return false;
+	}
+	glUseProgramObjectARB( rbSkyCloudProgram );
+	glUniform1fARB( rbSkyCloudHeight, height );
+	return true;
+}
+
+/*
+================
 RB_PrepareStageTexturing
 ================
 */
@@ -8874,6 +8927,12 @@ static bool RB_PrepareStageTexturing( const shaderStage_t *pStage, const drawSur
 	}
 
 	// texgens
+	if ( pStage->texture.texgen == TG_SKY_CLOUD ) {
+		if ( !surf->dynamicTexCoords || !RB_BindSkyCloud( pStage->texture.skyCloudHeight ) ) {
+			return false;
+		}
+		glTexCoordPointer( 3, GL_FLOAT, 0, vertexCache.Position( surf->dynamicTexCoords ) );
+	}
 	if ( pStage->texture.texgen == TG_DIFFUSE_CUBE ) {
 		glTexCoordPointer( 3, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, normal ) ) );
 	}
@@ -9059,8 +9118,11 @@ void RB_FinishStageTexturing( const shaderStage_t *pStage, const drawSurf_t *sur
 		glDisable( GL_POLYGON_OFFSET_FILL );
 	}
 
-	if ( pStage->texture.texgen == TG_DIFFUSE_CUBE || pStage->texture.texgen == TG_SKYBOX_CUBE
-		|| pStage->texture.texgen == TG_WOBBLESKY_CUBE ) {
+	if ( pStage->texture.texgen == TG_SKY_CLOUD && glConfig.GLSLProgramAvailable ) {
+		glUseProgramObjectARB( 0 );
+	}
+	if ( pStage->texture.texgen == TG_SKY_CLOUD || pStage->texture.texgen == TG_DIFFUSE_CUBE
+		|| pStage->texture.texgen == TG_SKYBOX_CUBE || pStage->texture.texgen == TG_WOBBLESKY_CUBE ) {
 		glTexCoordPointer( 2, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, st ) ) );
 	}
 
@@ -9957,6 +10019,9 @@ void R_ReloadGLSLPrograms_f( const idCmdArgs &args ) {
 void RB_ShutdownScenePostProcess( void ) {
 	RB_FreeTemporalResolveProgram();
 	RB_FreeSceneDepthAwarePresentProgram();
+	RB_DeleteGLSLObjects( rbSkyCloudProgram, rbSkyCloudVertex, rbSkyCloudFragment, rbSkyCloudGeneration );
+	rbSkyCloudProgram = rbSkyCloudVertex = rbSkyCloudFragment = 0;
+	rbSkyCloudGeneration = -1;
 	// REN-26: release reactive decal surface mask FBO and builtin GLSL programs.
 	extern void RB_FreeDecalSurfaceResources( void );
 	RB_FreeDecalSurfaceResources();

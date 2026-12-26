@@ -856,6 +856,8 @@ static glesD3ProgramId_t GLESD3_CubeTexgenProgramId( const idMaterial *shader, t
 		const shaderStage_t **bumpStageOut ) {
 	*bumpStageOut = NULL;
 	switch ( texgen ) {
+		case TG_SKY_CLOUD:
+			return GLESD3_PROGRAM_SKY_CLOUD;
 		case TG_SKYBOX_CUBE:
 		case TG_WOBBLESKY_CUBE:
 		case TG_DIFFUSE_CUBE:
@@ -908,7 +910,7 @@ static bool GLESD3_DrawCubeTexgenStage( const drawSurf_t *surf, const shaderStag
 		return false;
 	}
 
-	if ( id == GLESD3_PROGRAM_CUBEMAP ) {
+	if ( id == GLESD3_PROGRAM_CUBEMAP || id == GLESD3_PROGRAM_SKY_CLOUD ) {
 		// skybox and wobblesky read the front end's stream; diffuse cube reads
 		// the idDrawVert normal
 		const bool fromNormal = ( pStage->texture.texgen == TG_DIFFUSE_CUBE );
@@ -919,6 +921,14 @@ static bool GLESD3_DrawCubeTexgenStage( const drawSurf_t *surf, const shaderStag
 
 	R_GLESD3_UseProgram( program );
 	glUniformMatrix4fv( program->uMVP, 1, GL_FALSE, mvp );
+
+	if ( id == GLESD3_PROGRAM_SKY_CLOUD ) {
+		idVec4 matrixS, matrixT;
+		GLESD3_StageTextureMatrix( &pStage->texture, surf->shaderRegisters, matrixS, matrixT );
+		glUniform4fv( program->uTexMatrixS, 1, matrixS.ToFloatPtr() );
+		glUniform4fv( program->uTexMatrixT, 1, matrixT.ToFloatPtr() );
+		glUniform1f( program->uCloudHeight, pStage->texture.skyCloudHeight );
+	}
 
 	if ( program->uLocalViewOrigin >= 0 ) {
 		idVec4 localViewOrigin;
@@ -970,7 +980,7 @@ static bool GLESD3_DrawCubeTexgenStage( const drawSurf_t *surf, const shaderStag
 		globalImages->BindNull();
 		GL_SelectTexture( 0 );
 	}
-	if ( id == GLESD3_PROGRAM_CUBEMAP ) {
+	if ( id == GLESD3_PROGRAM_CUBEMAP || id == GLESD3_PROGRAM_SKY_CLOUD ) {
 		R_GLESD3_DisableCubeTexDirAttribute();
 	}
 	return true;

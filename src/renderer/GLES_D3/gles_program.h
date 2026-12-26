@@ -105,6 +105,7 @@ typedef struct glesProgram_s {
 	// bound at link time; the model rows are only used by bumpyEnvironment,
 	// which reflects in global space.
 	GLint		uCubeMap;
+	GLint		uCloudHeight;
 	GLint		uModelRow0;
 	GLint		uModelRow1;
 	GLint		uModelRow2;
@@ -146,6 +147,7 @@ typedef enum {
 	GLESD3_PROGRAM_HEATHAZE,
 	GLESD3_PROGRAM_HEATHAZE_MASK,
 	GLESD3_PROGRAM_MONOCHROME,
+	GLESD3_PROGRAM_SKY_CLOUD,
 	GLESD3_PROGRAM_COUNT
 } glesD3ProgramId_t;
 
