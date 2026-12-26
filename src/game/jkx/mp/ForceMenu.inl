@@ -200,10 +200,8 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	forceMenu.pointer	 = move || click || secondary;
 	if ( forceMenu.pointer ) {
 		if ( move ) {
-			forceMenu.mouseX =
-				idMath::ClampInt( 0, 639, forceMenu.mouseX + idMath::ClampInt( -640, 640, atoi( args.Argv( 2 ) ) ) );
-			forceMenu.mouseY =
-				idMath::ClampInt( 0, 479, forceMenu.mouseY + idMath::ClampInt( -480, 480, atoi( args.Argv( 3 ) ) ) );
+			forceMenu.mouseX = jkx::MenuCursor( forceMenu.mouseX, atoi( args.Argv( 2 ) ), 640 );
+			forceMenu.mouseY = jkx::MenuCursor( forceMenu.mouseY, atoi( args.Argv( 3 ) ), 480 );
 		}
 	}
 	if ( playerSetup.page ) {

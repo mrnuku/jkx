@@ -122,8 +122,8 @@ void saberMenu_t::Scroll( int row, int delta ) {
 
 void saberMenu_t::Move( int dx, int dy ) {
 	pointer = true;
-	mouseX	= idMath::ClampInt( 0, 639, mouseX + idMath::ClampInt( -640, 640, dx ) );
-	mouseY	= idMath::ClampInt( 0, 479, mouseY + idMath::ClampInt( -480, 480, dy ) );
+	mouseX	= jkx::MenuCursor( mouseX, dx, 640 );
+	mouseY	= jkx::MenuCursor( mouseY, dy, 480 );
 	if ( dragging && dy ) {
 		first[ dragging - 1 ] = List( dragging ).Drag( mouseY );
 	}

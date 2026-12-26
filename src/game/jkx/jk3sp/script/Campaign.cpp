@@ -680,8 +680,8 @@ bool MovePointer( idDict &state, const usercmd_t &cmd, int move ) {
 	}
 	if ( dx || dy ) {
 		state.SetBool( "selection_pointer", true );
-		state.SetInt( "selection_x", idMath::ClampInt( 0, 639, state.GetInt( "selection_x", "320" ) + dx ) );
-		state.SetInt( "selection_y", idMath::ClampInt( 0, 479, state.GetInt( "selection_y", "240" ) + dy ) );
+		state.SetInt( "selection_x", jkx::MenuCursor( state.GetInt( "selection_x", "320" ), dx, 640 ) );
+		state.SetInt( "selection_y", jkx::MenuCursor( state.GetInt( "selection_y", "240" ), dy, 480 ) );
 	}
 	return state.GetBool( "selection_pointer" );
 }

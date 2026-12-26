@@ -450,8 +450,8 @@ void jkxDatapad::MenuKey( idPlayer &player, int horizontal, int vertical, bool e
 
 void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
 	idUserInterface &gui = *player.objectiveSystem;
-	const int x	   = idMath::ClampInt( 0, 639, gui.GetStateInt( "datapad_x", "320" ) + short( cmd.mx - previous.mx ) );
-	const int y	   = idMath::ClampInt( 0, 479, gui.GetStateInt( "datapad_y", "380" ) + short( cmd.my - previous.my ) );
+	const int		 x	 = jkx::MenuCursor( gui.GetStateInt( "datapad_x", "320" ), short( cmd.mx - previous.mx ), 640 );
+	const int		 y	 = jkx::MenuCursor( gui.GetStateInt( "datapad_y", "380" ), short( cmd.my - previous.my ), 480 );
 	const int oldX = gui.GetStateInt( "datapad_x", "320" );
 	const int oldY = gui.GetStateInt( "datapad_y", "380" );
 	gui.SetStateInt( "datapad_x", x );

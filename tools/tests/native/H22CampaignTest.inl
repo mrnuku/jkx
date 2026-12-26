@@ -27,3 +27,9 @@ static_assert( jkx::SaberFocusJK3( 455, 446, 2, 0, 0 ) == -1 );
 static_assert( !jkx::MenuRect( 30, 25, 20, 25, 20, 10 ) );
 static_assert( !jkx::MenuRect( 30, 35, 20, 25, 20, 10 ) );
 static_assert( !jkx::MenuRect( 40, 30, 20, 25, 20, 10 ) );
+
+static_assert( jkx::MenuCursor( 638, 2, 640 ) == 640 );
+static_assert( jkx::MenuCursor( 480, -1, 480 ) == 479 );
+static_assert( jkx::MenuCursor( 320, 2147483647, 640 ) == 640 );
+static_assert( jkx::MenuCursor( 240, -2147483647 - 1, 480 ) == 0 );
+static_assert( !jkx::MenuRect( jkx::MenuCursor( 639, 1, 640 ), 200, 620, 150, 20, 100 ) );

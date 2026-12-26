@@ -65,8 +65,8 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	}
 	if ( move ) {
 		voicePointer = true;
-		voiceMouseX	 = idMath::ClampInt( 0, 639, voiceMouseX + idMath::ClampInt( -640, 640, atoi( args.Argv( 2 ) ) ) );
-		voiceMouseY	 = idMath::ClampInt( 0, 479, voiceMouseY + idMath::ClampInt( -480, 480, atoi( args.Argv( 3 ) ) ) );
+		voiceMouseX	 = jkx::MenuCursor( voiceMouseX, atoi( args.Argv( 2 ) ), 640 );
+		voiceMouseY	 = jkx::MenuCursor( voiceMouseY, atoi( args.Argv( 3 ) ), 480 );
 	}
 	if ( botPicking ) {
 		BotInputMP( args, move );

@@ -73,8 +73,8 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	const bool click	 = wheel || reverse || !idStr::Icmp( action, "click" );
 	if ( motion || click ) {
 		if ( motion ) {
-			campaignDraft.pointerX = idMath::ClampInt( 0, 639, campaignDraft.pointerX + atoi( args.Argv( 2 ) ) );
-			campaignDraft.pointerY = idMath::ClampInt( 0, 479, campaignDraft.pointerY + atoi( args.Argv( 3 ) ) );
+			campaignDraft.pointerX = jkx::MenuCursor( campaignDraft.pointerX, atoi( args.Argv( 2 ) ), 640 );
+			campaignDraft.pointerY = jkx::MenuCursor( campaignDraft.pointerY, atoi( args.Argv( 3 ) ), 480 );
 			campaignDraft.pointer  = true;
 		}
 		const int row = styleOnly
