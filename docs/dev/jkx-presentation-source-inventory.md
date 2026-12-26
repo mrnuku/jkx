@@ -1,9 +1,29 @@
 # Outcast and JKX client presentation
 
+## L3 Outcast ownership
+
+The Classic dispatcher selects Outcast campaign and arena dial drawing independently
+of Academy. [DrawHUDJK2](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "jkxClassicHud::DrawHUDJK2")
+uses the viewed actor for meters and the local selector for timing and icons.
+The multiplayer extension (`8fb24a07e`, `247c9d031`) uses arena ordering and Force
+ranks. The campaign keeps seven powers, menu checks and the separate
+[pickup strip](../../src/game/jkx/jk2sp/hud/Strip.inl "jkxClassicHud::DrawStripJK2SP")
+at the campaign pickup phase (`367889f16`). Shared number, tick and selector
+utilities stay with their existing consumers. Preserve the individual SP-only
+reviews inside the mixed dispatcher.
+
+The small [MetalSteps](../../src/game/jkx/gamesys/Footstep.h "MetalSteps")
+predicate stays beside surface overrides (`398d1d755`). Outcast MP boot steps,
+Kyle landing cues and first-person run or ladder strides consume the result.
+Academy selects its own ground cues. Computing the flag in shared stride code
+does not extend its scope. Moving that predicate alone would split the surface
+policy across headers. Kyle rig export and the Classic menu exporter remain
+native converter operations (`2af942cd4`, `f7d937d11`, `ba2bb07a0`).
+
 ## Q6 reverse decision review
 
 For `presentation.selector-timing`, `8a845d31c` changed the four
-[`DrawClassicSelector`](../../src/game/jkx/hud/ClassicHudJK2.cpp "DrawClassicSelector")
+[`DrawClassicSelector`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "DrawClassicSelector")
 prong materials to `textures/jk2/gfx/hud/`. JK2SP and JK2MP share
 the 130 ms travel and the inventory, Force and weapon prong choices.
 `DrawHUDJK2` skips this selector on the datapad and restricts MP selector
@@ -239,7 +259,7 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 
 | ID | Outcast SP | JKX | State and execution |
 |---|---|---|---|
-| C01 | [`CG_DrawActiveFrame`](../../references/OpenJK/codeJK2/cgame/cg_view.cpp#L1819), [`CG_DrawStats`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1209) | [`idPlayer::DrawHUD`](../../src/game/Player.cpp "idPlayer::DrawHUD"), [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::DrawClassicHud"), [`ClassicTicks`](../../src/game/jkx/hud/ClassicHudJK2.cpp "ClassicTicks") | The view dispatches HUD drawing. Health, armor and Force values are sampled from gameplay state. The Classic layout supplies screen coordinates and scaled ticks. |
+| C01 | [`CG_DrawActiveFrame`](../../references/OpenJK/codeJK2/cgame/cg_view.cpp#L1819), [`CG_DrawStats`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1209) | [`idPlayer::DrawHUD`](../../src/game/Player.cpp "idPlayer::DrawHUD"), [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::DrawClassicHud"), [`ClassicTicks`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "ClassicTicks") | The view dispatches HUD drawing. Health, armor and Force values are sampled from gameplay state. The Classic layout supplies screen coordinates and scaled ticks. |
 | C02 | [`CG_ScanForCrosshairEntity`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1684), [`CG_DrawCrosshair`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1318) | [`idPlayer::DrawReticle`](../../src/game/jkx/gamesys/Crosshair.inl "idPlayer::DrawReticle"), [`WorldCoordToScreenCoordFloat`](../../src/game/jkx/gamesys/Crosshair.inl "WorldCoordToScreenCoordFloat") | The trace produces a world point. Projection converts it to screen coordinates. Target classification supplies color independently. |
 | C03 | [`CG_DrawDataPadHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L824), [`CG_DrawDataPadWeaponSelect`](../../references/OpenJK/codeJK2/cgame/cg_weapons.cpp#L1453), [`CG_DrawDataPadForceSelect`](../../references/OpenJK/codeJK2/cgame/cg_main.cpp#L3634) | [`HandleDatapadInput`](../../src/game/jkx/sp/hud/Datapad.cpp "jkxDatapad::HandleDatapadInput"), [`UpdateMissionPage`](../../src/game/jkx/sp/hud/Datapad.cpp "jkxDatapad::UpdateMissionPage"), [`UpdateDatapadSelection`](../../src/game/jkx/sp/hud/Datapad.cpp "jkxDatapad::UpdateDatapadSelection") | The current and previous commands detect edges. Page and selection indices select content. Mission status lives beyond page dismissal. |
 | C04 | [`CG_ToggleLAGoggles`](../../references/OpenJK/codeJK2/cgame/cg_consolecmds.cpp#L145), [`CG_DrawBatteryCharge`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L715) | [`Cmd_UseLightAmpGoggles_f`](../../src/game/gamesys/SysCmds.cpp "Cmd_UseLightAmpGoggles_f"), [`idPlayerView::UpdateGogglesBattery`](../../src/game/jkx/gamesys/LightAmpGoggles.inl "idPlayerView::UpdateGogglesBattery"), [`idPlayerView::PresentGoggles`](../../src/game/jkx/gamesys/LightAmpGoggles.inl "idPlayerView::PresentGoggles") | The command checks ownership. battery_charge is stored in units, goggles_drain_time in ms. A depleted battery stops the view light. HUD drawing is a separate operation. |
@@ -257,7 +277,7 @@ These are source comparisons. An entry naming a native service identifies where 
 
 | ID | Outcast | JKX or SDK | Decision and limits |
 |---|---|---|---|
-| CX01 | [`CG_DrawPic`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L64), [`CG_DrawStringExt`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L168) | [`ClassicPic`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::ClassicPic"), [`ClassicNumber`](../../src/game/jkx/hud/ClassicHudJK2.cpp "ClassicNumber") | Native drawing. Material and rectangle are per draw, while resource values are sampled from the player. Retail text metrics are not a Q4 font contract. |
+| CX01 | [`CG_DrawPic`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L64), [`CG_DrawStringExt`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L168) | [`ClassicPic`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::ClassicPic"), [`ClassicNumber`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "ClassicNumber") | Native drawing. Material and rectangle are per draw, while resource values are sampled from the player. Retail text metrics are not a Q4 font contract. |
 | CX02 | [`CG_DamageFeedback`](../../references/OpenJK/codeJK2/cgame/cg_playerstate.cpp#L117) | [`idPlayerView::AddShieldHit`](../../src/game/jkx/gamesys/ShieldImpact.inl "idPlayerView::AddShieldHit"), [`idPlayerView::PresentShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl "idPlayerView::PresentShieldShell") | Additional JKX feedback. Contact is in world space at hit time, then stored relative to a posed joint. It supplements view damage feedback and does not replace the retail directional decision. |
 | CX03 | [`CG_AddTempLight`](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp#L122), [`CG_RunLightStyles`](../../references/OpenJK/codeJK2/cgame/cg_lights.cpp#L57) | [`jkxWeaponPresentation::PresentChargeLight`](../../src/game/jkx/weapon/WeaponPresentation.cpp "jkxWeaponPresentation::PresentChargeLight"), [`G_UpdateClassicLights`](../../src/game/ClassicLights.cpp "G_UpdateClassicLights"), [`idLight::ReloadMapLight`](../../src/game/Light.cpp "idLight::ReloadMapLight") | Distinct ownership. A held charge updates an actor light. Classic flashes and map light reloads do not implement arbitrary light-style sequences. Lighting unchanged in this pass. |
 | CX04 | [`CG_AddFragment`](../../references/OpenJK/codeJK2/cgame/cg_localents.cpp#L195), [`CG_Chunks`](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp#L402) | [`idAF::StartFromCurrentPose`](../../src/game/AF.cpp "idAF::StartFromCurrentPose"), [`jkxSeveredLimb::Capture`](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::Capture") | Partial, for actor remains only. Ragdoll state and detachable surfaces use live native pose data. Debris lifetime is separate from death. |
@@ -5742,7 +5762,7 @@ Additional variants reviewed against `2909bd671`
 
 [Fade expiring overlay messages](#scope-presentation-overlay-fade)
 
-- **JK2SP** · partial · `presentation.overlay-fade.sp.owner1` · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2`. Classic campaign pickup opacity falls during the last 200 ms. Other centered or timed notices have separate laws.
+- **JK2SP** · partial · `presentation.overlay-fade.sp.owner1` · `src/game/jkx/jk2/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2`. Classic campaign pickup opacity falls during the last 200 ms. Other centered or timed notices have separate laws.
 - **JK2MP** · missing. Classic DrawMatch tests oq4_feed and oq4_chat live flags and draws with fixed gold, cyan or white. Those rows disappear at expiry without applying the retail end-of-life alpha curve.
 - **JK3SP** · partial · `presentation.overlay-fade.sp.owner2` · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3`. DrawClassicHud uses separate pickup and battery expiration ramps. MP pickup publication and generalized message fading remain unverified.
 - **JK3MP** · partial · `presentation.overlay-fade.mp.owner3` · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3`. DrawClassicHud uses separate pickup and battery expiration ramps. MP pickup publication and generalized message fading remain unverified.
@@ -5770,7 +5790,7 @@ Additional variants reviewed against `2909bd671`
 
 [Display newly acquired items](#scope-presentation-pickup-notice)
 
-- **JK2SP** · partial · `presentation.pickup-notice.sp.owner1` · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2`. Arsenal pickup populates itemicon and pickup_until. Classic draws and fades the item independently of grant eligibility.
+- **JK2SP** · partial · `presentation.pickup-notice.sp.owner1` · `src/game/jkx/jk2/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2`. Arsenal pickup populates itemicon and pickup_until. Classic draws and fades the item independently of grant eligibility.
 - **JK2MP** · partial · `presentation.pickup-notice.mp.jk2` · `src/game/Item.cpp:idItem::Event_Pickup`. Raven CG_ItemPickup records the item, pickup time and blend time. JKX adds a three-second pickup_until deadline to Q4 item feedback (f7d937d11). DrawHUDJK2 returns after DrawPlayer before the icon draw.
 - **JK3SP** · partial · `presentation.pickup-notice.sp.owner2` · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3`. SP ArsenalPickup supplies a timed icon. Classic reads the HUD state and fades the final 200 ms.
 - **JK3MP** · partial · `presentation.pickup-notice.mp.jk3` · `src/game/Item.cpp:idItem::Event_Pickup`. Raven CG_ItemPickup records the item, pickup time and blend time. JKX adds a three-second pickup_until deadline to Q4 item feedback (f7d937d11). DrawHUDJK3 reads the timer, but ExportArenaItems and arena_pickup supply no inv_icon for the fade. The server grant alone does not determine client timing.
@@ -6468,7 +6488,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review presentation-emplaced-health
 
-- **JK2SP** · Draw mounted gun health · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawClassicEmplaced` · `presentation.emplaced-health.sp.review1`. DrawHUD calls DrawClassicEmplaced for the stationary seat. It chooses the damageable gun health or the player health fallback. Authored maximum and damage updates require verification. [Prior evidence](#reverse-presentation-emplaced-health)
+- **JK2SP** · Draw mounted gun health · partial · `src/game/jkx/jk2/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawClassicEmplaced` · `presentation.emplaced-health.sp.review1`. DrawHUD calls DrawClassicEmplaced for the stationary seat. It chooses the damageable gun health or the player health fallback. Authored maximum and damage updates require verification. [Prior evidence](#reverse-presentation-emplaced-health)
 - **JK3MP** · missing. jkxEmplaced::Spawn (7c0f2a830) removes non-Outcast SP or network placements before health publication. Neither the Academy gun nor the E-Web supplies the mounted health data for Classic. [Prior evidence](#reverse-presentation-emplaced-health)
 - **JK3SP** · missing. jkxEmplaced::Spawn (7c0f2a830) removes non-Outcast SP or network placements before health publication. Neither the Academy gun nor the E-Web supplies the mounted health data for Classic. [Prior evidence](#reverse-presentation-emplaced-health)
 
@@ -6479,13 +6499,13 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review presentation-objective-notice
 
-- **JK2SP** · Flash the objective update indicator · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2` · `presentation.objective-notice.sp.review1`. Objective changes arm a pending message. UpdateObjectiveNotice suspends it during private views and schedules the Classic close event. DrawHUDJK2 pulses the icon on 600 ms intervals. Verify sound and display restart ordering (37369158b). [Prior evidence](#reverse-presentation-objective-notice)
+- **JK2SP** · Flash the objective update indicator · partial · `src/game/jkx/jk2/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2` · `presentation.objective-notice.sp.review1`. Objective changes arm a pending message. UpdateObjectiveNotice suspends it during private views and schedules the Classic close event. DrawHUDJK2 pulses the icon on 600 ms intervals. Verify sound and display restart ordering (37369158b). [Prior evidence](#reverse-presentation-objective-notice)
 - **JK3SP** · Flash the objective update indicator · partial · `src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::DrawClassicHud` · `presentation.objective-notice.sp.review2`. UpdateObjectiveNotice schedules a Classic close event outside camera takeover. DrawClassicHud publishes mission_notice_jk3 to the objective GUI. The authored flashing cadence needs separate GUI verification (37369158b). [Prior evidence](#reverse-presentation-objective-notice)
 
 ### Review presentation-selector-timing
 
-- **JK2SP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:DrawClassicSelector` · `presentation.selector-timing.sp.review1`. DrawHUDJK2 routes weapon and Force deadlines through DrawClassicSelector. Its opening and closing travel lasts 130 ms. Inventory arbitration is separate in MP and absent from the SP strip. [Prior evidence](#reverse-presentation-selector-timing)
-- **JK2MP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:DrawClassicSelector` · `presentation.selector-timing.mp.review2`. DrawHUDJK2 routes weapon and Force deadlines through DrawClassicSelector. Its opening and closing travel lasts 130 ms. Inventory arbitration is separate in MP and absent from the SP strip. [Prior evidence](#reverse-presentation-selector-timing)
+- **JK2SP** · Animate selection changes and expiration · partial · `src/game/jkx/jk2/hud/ClassicHudJK2.cpp:DrawClassicSelector` · `presentation.selector-timing.sp.review1`. DrawHUDJK2 routes weapon and Force deadlines through DrawClassicSelector. Its opening and closing travel lasts 130 ms. Inventory arbitration is separate in MP and absent from the SP strip. [Prior evidence](#reverse-presentation-selector-timing)
+- **JK2MP** · Animate selection changes and expiration · partial · `src/game/jkx/jk2/hud/ClassicHudJK2.cpp:DrawClassicSelector` · `presentation.selector-timing.mp.review2`. DrawHUDJK2 routes weapon and Force deadlines through DrawClassicSelector. Its opening and closing travel lasts 130 ms. Inventory arbitration is separate in MP and absent from the SP strip. [Prior evidence](#reverse-presentation-selector-timing)
 - **JK3SP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection` · `presentation.selector-timing.sp.review3`. DrawHUDJK3 calls DrawSelection to compare weapon, holdable and Force expiry times and suppress expired strips. Verify input overlap and priority when deadlines tie. [Prior evidence](#reverse-presentation-selector-timing)
 - **JK3MP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection` · `presentation.selector-timing.mp.review4`. DrawHUDJK3 calls DrawSelection to compare weapon, holdable and Force expiry times and suppress expired strips. Verify input overlap and priority when deadlines tie. [Prior evidence](#reverse-presentation-selector-timing)
 
@@ -7110,7 +7130,7 @@ Nine responsibilities cover 31 registered title and mode paths. Four retain impl
 
 The four pinned cgame paths agree on first-person impact scaling. Both multiplayer releases agree on health coloring. The meter artwork, timings and mounted resource rules require separate paths. This review supersedes the earlier missing arena mount and gauge findings. History includes 88490c9e1, 6c005f697, 62a302064, 94550ff67 and 04f3efec8.
 
-- **Dials.** [Outcast](../../src/game/jkx/hud/ClassicHudJK2.cpp "jkxClassicHud::DrawHUDJK2") and [Academy](../../src/game/jkx/hud/ClassicHudJK3.cpp "jkxClassicHud::DrawHUDJK3") draw the viewed character's resources using converted Classic artwork. The 200 ms campaign ammo highlight is separate from arena tints. Outcast MP toggles its low armor tick after 100 ms. Academy samples the old flag before advancing its 400 ms clock. The Academy campaign overcharge pulse is distinct from the multiplayer saber warning. The latter follows BG_EnoughForcePowerForMove and EV_NOAMMO on eligible kata and movement inputs without treating replay as a fresh event. Check throw denial, small odd maxima, remote follow, infinite ammo and authored bounds in H26.
+- **Dials.** [Outcast](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "jkxClassicHud::DrawHUDJK2") and [Academy](../../src/game/jkx/hud/ClassicHudJK3.cpp "jkxClassicHud::DrawHUDJK3") draw the viewed character's resources using converted Classic artwork. The 200 ms campaign ammo highlight is separate from arena tints. Outcast MP toggles its low armor tick after 100 ms. Academy samples the old flag before advancing its 400 ms clock. The Academy campaign overcharge pulse is distinct from the multiplayer saber warning. The latter follows BG_EnoughForcePowerForMove and EV_NOAMMO on eligible kata and movement inputs without treating replay as a fresh event. Check throw denial, small odd maxima, remote follow, infinite ammo and authored bounds in H26.
 - **Health and hit feedback.** CG_GetColorForHealth and CG_ColorForHealth agree on half absorption. The [arena gradient](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::ColorForHealth") applies to numerical team rows and the optional viewed reticle. For all four variants CG_DamageFeedback and CG_OffsetFirstPersonView scale the blow by remaining health, clamp to 5–10 and apply 100 ms deflection followed by 400 ms return. [DamageImpulse](../../src/game/PlayerView.cpp "idPlayerView::DamageImpulse") reverses the incoming vector for attacker direction and keeps zero hits centered. The transient view offset expires independently of weapon recoil and resets on restore. Q4 retains directional effects, screen blobs, firing feedback and vibration. Compare shield-only and mixed MP damage, including multiple hits in one snapshot, before closing hit feedback.
 - **Campaign mounts.** Outcast 85f5846 cg_draw.cpp CG_DrawCustomHealthHud and Academy d71d53e8 CG_DrawEmplacedGunHealth use different denominators. [Seat health](../../src/game/jkx/sp/hud/Vehicle.inl "jkxClassicHud::DrawClassicEmplaced") uses the rider for a protected gun. [Mounted gauges](../../src/game/jkx/sp/hud/Vehicle.inl "jkxClassicHud::DrawVehicleHud") retain distinct legacy walker normalization. Academy speeders use the inverse armor ratio, one ammo bank and a 400 ms turbo flash. Compare original AT-ST frame art separately.
 - **Actor bars.** Academy SP rebuilds the visible list from the active view, with a separate debug gate. Compare Sight and debug visibility against CG_ClearHealthBarEnts and CG_Player. In MP [projected bars](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::DrawHealthBar") distinguish the pilot's authorized Siege rows from the targeted hull. Check replication on entering visibility after damage.

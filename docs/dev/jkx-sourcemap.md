@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 41 mappings and 117 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 60 mappings and 163 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -388,17 +388,17 @@ Each active target counts once per participating variant. The same-mode column c
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 729 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 486 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
+Of 728 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 485 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
 
-Of 1,742 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,342, some decisions in 132 and no confirmed decision in 268. These figures include decisions also used in multiplayer.
+Of 1,743 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,343, some decisions in 132 and no confirmed decision in 268. These figures include decisions also used in multiplayer.
 
-Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,224, some decisions in 82 and no confirmed decision in 292. These figures include decisions also used in single-player.
+Of 1,599 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,225, some decisions in 82 and no confirmed decision in 292. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 737 | 8 |
-| SP | 1749 | 7 |
-| MP | 1606 | 8 |
+| Common | 736 | 8 |
+| SP | 1750 | 7 |
+| MP | 1607 | 8 |
 | JK2 | 1 | 0 |
 | JK3 | 193 | 2 |
 | JK2SP | 109 | 0 |
@@ -409,7 +409,7 @@ Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 ### Physical ownership
 
-12,087 mapped targets cover 6,469 resolved ranges (2,815 repeated) and 127 unresolved targets. 3,022 targets lie outside the JKX directory.
+12,087 mapped targets cover 6,470 resolved ranges (2,814 repeated) and 127 unresolved targets. 3,022 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -425,7 +425,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7122 unchanged | 4838 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7116 unchanged | 4844 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 5455 invalidated review axes across 1154 responsibilities. Prior evidence stays in the register.
 

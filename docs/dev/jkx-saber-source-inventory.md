@@ -1895,7 +1895,7 @@ Declaration, data table or other file-level reference.
 |---:|---|---|
 | — | [`UpdateDatapadSelection`](../../src/game/jkx/sp/hud/Datapad.cpp "jkxDatapad::UpdateDatapadSelection") | — |
 
-### [src/game/jkx/hud/ClassicHudJK2.cpp](../../src/game/jkx/hud/ClassicHudJK2.cpp)
+### [src/game/jkx/jk2/hud/ClassicHudJK2.cpp](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp)
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
