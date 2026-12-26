@@ -3338,3 +3338,9 @@ JK3SP source comparison against OpenJK `code/game/Q3_Interface.cpp`,
   survey. Flood classification requires a successful native scene export.
   A geometry pass does not establish that all optional effects or script
   callbacks are playable.
+
+For Academy `SET_SABER_ORIGIN`, `CTaskManager` resolves a position tag
+on the active owner before `Q3_Set` calls `WP_SetSaberOrigin`. The converted
+script uses the same lookup at execution time and moves the saber through the
+existing event. A missing tag ends the order. The tagged origin fixture checks
+that the request does not relocate the actor.

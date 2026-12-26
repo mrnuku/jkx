@@ -316,7 +316,9 @@ static void AcademyOverlayFixtures( ) {
 		"surfaceparm trans\nq3map_nolightmap\nq3map_onlyvertexlighting\nsort decal\ncull twosided\n"
 		"{ map base blendFunc filter rgbGen vertex tcMod turb 2 0.05 0 0.1 }\n"
 		"{ map film blendFunc GL_ONE GL_SRC_ALPHA rgbGen const ( 0.42 0.42 0.42 ) alphaGen const 0.7 "
-		"tcMod turb 0.5 0.03 0 0.3 tcMod scroll 0 -0.25 }\n{ map stars blendFunc add tcMod scroll 0 -1 }\n}\n";
+		"tcMod turb 0.5 0.03 0 0.3 tcMod scroll 0 -0.25 }\n{ map stars blendFunc add tcMod scroll 0 -1 }\n}\n"
+		"textures/test/cat_model {\nq3map_nolightmap\ncull twosided\n"
+		"{ map floor blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA depthWrite rgbGen lightingDiffuse }\n}\n";
 	const char			*images[] = { "textures/test/base.tga", "textures/test/light.tga", "textures/test/pulse.tga" };
 	shaderView_t		 source;
 	materialPlan_t		 plan;
@@ -391,6 +393,49 @@ static void AcademyOverlayFixtures( ) {
 	slime.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( slime.bytes.Ptr( ) ), "sort decal\n" ),
 		   "water lost its decal sort" );
+	materialFile_t catwalk;
+	Check( PlanMaterial( source, 17, settings, plan, diagnostic ) && plan.ForceOpaque( ) &&
+			   plan.stages[ 0 ].sourceLightingDiffuse && !plan.stages[ 0 ].vertexColor &&
+			   WriteMaterial( source, plan, "textures/test/cat_model", images, 1, catwalk, settings, diagnostic ),
+		   "depth-writing model catwalk rejected" );
+	catwalk.bytes.Append( 0 );
+	const char *panel = reinterpret_cast<const char *>( catwalk.bytes.Ptr( ) );
+	Check( strstr( panel, "blend gl_one, gl_one_minus_src_alpha\n" ) && strstr( panel, "forceOpaque\n" ) &&
+			   !strstr( panel, "alphaTest" ),
+		   "premultiplied model catwalk became a cutout" );
+}
+
+static void MaskedModelFixtures( ) {
+	const unsigned char authored[] =
+		"models/test/generator {\n{ map models/test/generator rgbGen lightingDiffuse }\n"
+		"{ map pulse blendFunc add rgbGen wave sin 0 0.3 0 3 tcMod scale 1 3 tcMod scroll 0.3 1 }\n"
+		"{ map arc blendFunc add rgbGen wave noise 0 0.5 0 6 }\n"
+		"{ map models/test/generator blendFunc GL_ONE GL_SRC_ALPHA rgbGen identity }\n"
+		"{ map spec blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}\n"
+		"models/test/pod {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{ map shield blendFunc GL_ONE GL_ZERO rgbGen identity tcMod stretch sin 1.65 -1 0 3 }\n"
+		"{ map models/test/pod blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse }\n}\n";
+	const char			*images[] = { "textures/test/body.tga", "textures/test/pulse.tga", "textures/test/arc.tga",
+									  "textures/test/body.tga", "textures/test/spec.tga" };
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 generator, pod;
+	Check( source.Open( authored, sizeof( authored ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 5 && !plan.nativeSpecular &&
+			   WriteMaterial( source, plan, "models/test/generator", images, 5, generator, settings, diagnostic ),
+		   "masked generator lighting detail rejected" );
+	generator.bytes.Append( 0 );
+	const char *mask = strstr( reinterpret_cast<const char *>( generator.bytes.Ptr( ) ), "blend gl_one, gl_src_alpha" );
+	Check( mask && strstr( mask, "blend specularmap\nmap \"textures/test/spec.tga\"" ),
+		   "generator detail no longer follows its alpha mask" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && !plan.translucent && !plan.stages[ 0 ].diffuse &&
+			   WriteMaterial( source, plan, "models/test/pod", images, 2, pod, settings, diagnostic ),
+		   "premultiplied pod overlay rejected" );
+	pod.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( pod.bytes.Ptr( ) ), "blend gl_one, gl_one_minus_src_alpha" ),
+		   "pod overlay lost its source blend" );
 }
 
 static void AuthoredGlowFixtures( ) {
@@ -668,6 +713,7 @@ int MaterialFixtures( ) {
 	MaskedOverlayFixture( );
 	ArenaReflectionFixture( );
 	AcademyOverlayFixtures( );
+	MaskedModelFixtures( );
 	AuthoredGlowFixtures( );
 	MountedGlowFixture( );
 	const char generatorText[] =

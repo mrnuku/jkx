@@ -2781,7 +2781,8 @@ static bool FormatTaggedOrigin( const icarusView_t &script, const icarusInstruct
 	icarusMember_t tag;
 	icarusMember_t name;
 	icarusMember_t position;
-	if ( field == NULL || !AsciiEqual( field, "set_origin" ) || instruction.memberCount != 4 ||
+	const bool	   saber = field && script.AcademySource( ) && AsciiEqual( field, "set_saber_origin" );
+	if ( field == NULL || ( !saber && !AsciiEqual( field, "set_origin" ) ) || instruction.memberCount != 4 ||
 		 !script.ReadMember( instruction, 1, tag ) || tag.type != ID_TAG || tag.length != 4 ||
 		 ReadU32( tag.data ) != EncodedIdentifier( ID_TAG ) || !script.ReadMember( instruction, 2, name ) ||
 		 !ScriptText( name.Text( ) ) || name.Text( )[ 0 ] == '\0' || !script.ReadMember( instruction, 3, position ) ||
@@ -2789,8 +2790,9 @@ static bool FormatTaggedOrigin( const icarusView_t &script, const icarusInstruct
 		 ReadU32( position.data ) != EncodedIdentifier( TYPE_ORIGIN ) ) {
 		return false;
 	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusSetTaggedOrigin( owner, \"%s\" ) ) { return%s; }\n",
-					 name.Text( ), taskBody ? " 0" : "" );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !%s( owner, \"%s\" ) ) { return%s; }\n",
+					 saber ? "jkxIcarusSetTaggedSaberOrigin" : "jkxIcarusSetTaggedOrigin", name.Text( ),
+					 taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -5137,6 +5139,10 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "\tentity marker = sys.jkxOwnerTag( owner, tag );\n"
 			 "\tif ( !owner || !marker ) { return 0; }\n"
 			 "\tjkxIcarusSetAngles( owner, marker.getAngles() );\n\treturn 1;\n}\n"
+			 "float jkxIcarusSetTaggedSaberOrigin( entity owner, string tag ) {\n"
+			 "\tentity marker = sys.jkxOwnerTag( owner, tag );\n"
+			 "\tif ( !owner || !marker ) { return 0; }\n"
+			 "\towner.jkxSetSaberOrigin( marker.getOrigin() );\n\treturn 1;\n}\n"
 			 "float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {\n"
 			 "\tentity marker = sys.jkxOwnerTag( owner, tag );\n"
 			 "\tif ( !owner || !marker ) {\n"

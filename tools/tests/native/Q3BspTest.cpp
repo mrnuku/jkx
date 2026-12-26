@@ -8572,6 +8572,19 @@ static void TestIcarusTaggedOrigin( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "tagged_origin", &rejected, result ) &&
 			   result.offset == 8 && result.opcode == 26,
 		   "tagged actor placement accepted a non-position selector" );
+	offset = AddCameraFixtureText( bytes, 17, "SET_SABER_ORIGIN" );
+	PutInt( bytes + offset, 49 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 49.0f );
+	offset = AddCameraFixtureText( bytes, offset + 12, "saber_pos" );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 54.0f );
+	testFile_t blade;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "blade", &blade, result ),
+		   "Academy saber tag translation" );
+	blade.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( blade.bytes.Ptr( ) ),
+				   "jkxIcarusSetTaggedSaberOrigin( owner, \"saber_pos\" )" ) != NULL,
+		   "tag placement should move the blade instead of the actor" );
 }
 
 static void TestIcarusMissionFailure( ) {

@@ -1192,22 +1192,37 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				++setbackSurfaceCount;
 				wallAimedSurfaceCount += padding > 0;
 			}
-			int						  fadeAxis		   = -1;
-			float					  maskUV[ 2 ][ 3 ] = { };
+			int	  fadeAxis		   = -1;
+			float maskUV[ 2 ][ 3 ] = { };
+			bool  rasterized	   = curved;
 			if ( !curved && mask != NULL ) {
 				if ( !SurfaceMaskUV( mesh, light, maskUV ) ) {
-					// A single projector cannot reproduce non-affine source UVs.
-					// Keep the authored visual glow on these supplemental fixtures.
-					if ( emission.supplementalGlow ) {
+					// Academy can batch coplanar strips with different texture
+					// axes into one draw surface. Sample each indexed triangle
+					// in its own UV basis on the final projector plane.
+					if ( outputNamespace.academy && mesh.source.type == MST_PLANAR ) {
+						if ( !skipProvisionalRamps && !RasterizeCurvedSurfaceMask( mesh, light, mask, geometry.limits,
+																				   remainingImageWork, curvedMask ) ) {
+							common->Warning( "jkxQ3Convert: cannot rasterize planar emitter %d", mesh.sourceSurface );
+							success = false;
+							break;
+						}
+						rasterized = true;
 						++mask->nonAffineFaces;
-						continue;
+					} else {
+						// A single projector cannot reproduce non-affine source UVs.
+						// Keep the authored visual glow on these supplemental fixtures.
+						if ( emission.supplementalGlow ) {
+							++mask->nonAffineFaces;
+							continue;
+						}
+						common->Warning( "jkxQ3Convert: no planar emission mask UVs for surface %d (%s)",
+										 mesh.sourceSurface, emitterShader.name );
+						success = false;
+						break;
 					}
-					common->Warning( "jkxQ3Convert: no planar emission mask UVs for surface %d (%s)",
-									 mesh.sourceSurface, emitterShader.name );
-					success = false;
-					break;
 				}
-				if ( padding > 0 ) {
+				if ( !rasterized && padding > 0 ) {
 					// A wall-wash reaches outside the housing across the row.
 					// Preserve its long-axis repeats and extend the central strip
 					// across the padded width, without repeating the short axis.
@@ -1237,8 +1252,8 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				++rectangleLightCount;
 			}
 			if ( !skipProvisionalRamps && !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput,
-															   remainingImageWork, curved ? NULL : mask, maskUV,
-															   fadeAxis, rectangle, curved ? &curvedMask : NULL ) ) {
+															   remainingImageWork, rasterized ? NULL : mask, maskUV,
+															   fadeAxis, rectangle, rasterized ? &curvedMask : NULL ) ) {
 				common->Warning( "jkxQ3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
 				success = false;
 				break;

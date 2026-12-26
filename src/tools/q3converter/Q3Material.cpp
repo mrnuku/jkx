@@ -1357,6 +1357,15 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( stage.sourceAlphaSpecular ) {
 			const bool afterGlow = kept == 2 && ( plan.stages[ 1 ].glow || plan.reflectionDoubleModulate ) &&
 								   plan.stages[ 1 ].blend == MATERIAL_ADD;
+			// A generator skin can mask its additive animation back to the original
+			// image before a final independent lightingSpecular detail pass.
+			const bool afterMaskedGlow = kept > 2 && kept + 1 == record->stageCount && stage.detail &&
+										 stage.blend == MATERIAL_ALPHA_ADD && plan.stages[ 0 ].sourceLightingDiffuse &&
+										 plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+										 plan.stages[ kept - 1 ].sourceFactor == FACTOR_ONE &&
+										 plan.stages[ kept - 1 ].destinationFactor == FACTOR_SRC_ALPHA &&
+										 !strcmp( plan.stages[ kept - 1 ].image, plan.stages[ 0 ].image ) &&
+										 AdditiveBackingLayers( plan, kept - 1 );
 			// A plain MD3 skin can carry a separate lightingSpecular detail
 			// pass without either compiler lighting directive. The base image
 			// must be the model shader itself, not a lightmapped world layer.
@@ -1368,7 +1377,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				!plan.stages[ 0 ].inverseVertexColor && !plan.stages[ 0 ].constantRgb &&
 				plan.stages[ 0 ].rgbWave.kind == materialWave_t::NONE;
 			const bool opaqueModelBase =
-				( kept == 1 || afterGlow ) && plan.stages[ 0 ].diffuse &&
+				( kept == 1 || afterGlow || afterMaskedGlow ) && plan.stages[ 0 ].diffuse &&
 				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
 				  ( ( modelDetail || plan.sourceNoLightmap || plan.nativeReflectionStage == 1 ) &&
 					plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
@@ -1721,24 +1730,33 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 								  stage.destinationFactor == FACTOR_SRC_ALPHA && plan.sourceNoLightmap;
 		// Single-pass actor shaders can request lightingDiffuse directly without
 		// the compiler-only vertex-lighting directive (for example Rodian fins).
-		const bool actorAlpha = record->stageCount == 1 && stage.sourceLightingDiffuse && !stage.environment &&
-								!stage.depthWrite && !stage.video && !stage.animated;
+		const bool singleLitSkin = record->stageCount == 1 && stage.sourceLightingDiffuse && !stage.environment &&
+								   !stage.video && !stage.animated;
+		const bool actorAlpha	 = singleLitSkin && !stage.depthWrite;
+		// Academy uses the same premultiplied catwalk on BSP faces and static
+		// models. On the model lightingDiffuse replaces vertex RGB, but depth
+		// writing and the original source alpha still apply.
+		const bool depthWritingSkin =
+			singleLitSkin && plan.twoSided && stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE;
 		const bool ambientVertexLitBase = kept == 0 && plan.sourceNoLightmap &&
-										  ( plan.sourceOnlyVertexLighting || actorAlpha ) && !plan.sourceSprite &&
-										  stage.sourceFactor == FACTOR_ONE &&
+										  ( plan.sourceOnlyVertexLighting || actorAlpha || depthWritingSkin ) &&
+										  !plan.sourceSprite && stage.sourceFactor == FACTOR_ONE &&
 										  stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA;
 		const bool bactaShell =
 			kept == 1 && record->stageCount == 2 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
 			plan.sourceSeeThroughSort && source.Equal( record->nameToken, "models/items/bacta" ) &&
 			plan.stages[ 0 ].blend == MATERIAL_ADD && strcmp( plan.stages[ 0 ].image, "textures/kejim/coolant" ) == 0 &&
 			stage.blend == MATERIAL_ALPHA && strcmp( stage.image, "models/items/bacta" ) == 0;
-		const bool scrollingBase = kept == 1 && plan.stages[ 0 ].modifierCount == 1 &&
-								   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_SCROLL &&
-								   source.Equal( record->nameToken, stage.image );
+		const bool scrollingBase	 = kept == 1 && plan.stages[ 0 ].modifierCount == 1 &&
+									   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_SCROLL &&
+									   source.Equal( record->nameToken, stage.image );
+		const bool premultipliedSkin = stage.sourceFactor == FACTOR_ONE &&
+									   stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+									   source.Equal( record->nameToken, stage.image );
 		const bool vertexLitAlphaOverlay =
 			kept > 0 && i == record->firstStage + record->stageCount - 1 && plan.sourceNoLightmap &&
 			( plan.sourceOnlyVertexLighting || scrollingBase ) && !plan.sourceSprite && stage.sourceLightingDiffuse &&
-			stage.blend == MATERIAL_ALPHA && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+			( stage.blend == MATERIAL_ALPHA || premultipliedSkin ) && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
 			!plan.stages[ 0 ].sourceLightingDiffuse && plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE &&
 			!plan.stages[ 0 ].depthWrite && AdditiveBackingLayers( plan, kept );
 		const bool vertexLitCutoutOverlay =
@@ -1799,7 +1817,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 								  stage.sourceLightingDiffuse && stage.blend == MATERIAL_FILTER && !stage.animated &&
 								  !stage.video && !stage.depthWrite;
 		if ( actorFilter || straightAlpha || inverseFrame || screenFrame || detailFilter ||
-			 ( actorAlpha && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) || vertexLitAlphaOverlay ||
+			 ( singleLitSkin && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) || vertexLitAlphaOverlay ||
 			 vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
 			// A native diffuse interaction would discard the authored alpha blend.
 			++plan.approximations;

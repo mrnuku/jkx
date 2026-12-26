@@ -5240,3 +5240,10 @@ including a different fog material on one boundary.
 See [script ownership](jkx-mission-source-inventory.md#academy-map-survey)
 and [flood evidence](jkx-map-survey.md). Physical sealing, campaign progression
 and visual fidelity are independent checks.
+
+Academy MP collision includes solid patches on brushless inline models
+(`codemp/qcommon/cm_load.cpp`). The converter keeps the solid patch on its
+breakable and requires matching visible material and texture coordinates on
+the same model for a hidden collision face. Siege Hoth's shield generator
+requires this path. A brushless model without a qualifying solid patch
+cannot satisfy a required solid breakable.

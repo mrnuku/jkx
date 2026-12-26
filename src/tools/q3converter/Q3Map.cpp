@@ -698,9 +698,67 @@ static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind,
 	}
 }
 
+// Raven BSPs can retain a NODRAW collision patch alongside the planar
+// triangles compiled from it. Recover its draw material only from the same
+// inline model, with the same shader, contents and all four UV corners.
+static const char *PatchDrawMaterial( const bspView_t &bsp, const bspModel_t &model, const bspSurface_t &patch,
+									  const bspShader_t &shader, const mapSettings_t &settings, mapReport_t &report ) {
+	const int	corners[] = { 0, patch.patchWidth - 1, patch.vertexCount - patch.patchWidth, patch.vertexCount - 1 };
+	bspVertex_t controls[ 4 ];
+	for ( int i = 0; i < 4; ++i ) {
+		if ( !bsp.ReadVertex( patch.firstVertex + corners[ i ], controls[ i ] ) ) {
+			return NULL;
+		}
+	}
+	int matched = 0;
+	for ( int i = 0; i < model.surfaceCount; ++i ) {
+		bspSurface_t face;
+		bspShader_t	 material;
+		if ( !Poll( settings, report ) || !bsp.ReadSurface( model.firstSurface + i, face ) ) {
+			return NULL;
+		}
+		const uint64_t work = 1u + uint64_t( face.vertexCount );
+		if ( work > settings.geometry.limits.maximumReferences - report.references ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_WORK_LIMIT;
+			return NULL;
+		}
+		report.references += work;
+		if ( face.type != MST_PLANAR || !face.indexCount || !settings.brushMaterials[ face.shader ] ||
+			 !bsp.ReadShader( face.shader, material ) || material.contents != shader.contents ||
+			 ( material.surfaceFlags ^ shader.surfaceFlags ) != raven::SURF_NODRAW ||
+			 idStr::Icmp( material.name, shader.name ) ) {
+			continue;
+		}
+		for ( int j = 0; j < face.vertexCount; ++j ) {
+			bspVertex_t vertex;
+			if ( !bsp.ReadVertex( face.firstVertex + j, vertex ) ) {
+				return NULL;
+			}
+			for ( int k = 0; k < 4; ++k ) {
+				const bspVertex_t &corner = controls[ k ];
+				if ( corner.xyz[ 0 ] == vertex.xyz[ 0 ] && corner.xyz[ 1 ] == vertex.xyz[ 1 ] &&
+					 corner.xyz[ 2 ] == vertex.xyz[ 2 ] ) {
+					const float s = corner.st[ 0 ] - vertex.st[ 0 ];
+					const float t = corner.st[ 1 ] - vertex.st[ 1 ];
+					if ( s == floorf( s ) && t == floorf( t ) ) {
+						matched |= 1 << k;
+					}
+				}
+			}
+		}
+		if ( matched == 15 ) {
+			return settings.brushMaterials[ face.shader ];
+		}
+	}
+	return NULL;
+}
+
 // Preserve the original Bezier control mesh and its texture coordinates.
 static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, const mapSettings_t &settings,
-								 mapReport_t &report, mapWriter_t &out, const float *origin = NULL ) {
+								 mapReport_t &report, mapWriter_t &out, const float *origin = NULL,
+								 bool requireSolidPatch = false ) {
+	bool solidPatch = false;
 	for ( int index = 0; index < model.surfaceCount; ++index ) {
 		bspSurface_t surface;
 		if ( report.references == settings.geometry.limits.maximumReferences ) {
@@ -731,6 +789,18 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 			return false;
 		}
 		report.references += controls;
+		if ( requireSolidPatch && ( shader.contents & raven::CONTENTS_SOLID ) ) {
+			if ( !draw && ( shader.surfaceFlags & raven::SURF_NODRAW ) ) {
+				draw = PatchDrawMaterial( bsp, model, surface, shader, settings, report );
+			}
+			if ( !draw ) {
+				if ( report.error == MAP_OK ) {
+					report.error = MAP_BAD_INPUT;
+				}
+				return false;
+			}
+			solidPatch = true;
+		}
 		out.Text( "{\npatchDef2\n{\n\"" );
 		const int profile = settings.surfaceSource != NULL
 								? NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ), settings.academyScene )
@@ -769,6 +839,10 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 		if ( !out.Text( ")\n}\n}\n" ) ) {
 			return false;
 		}
+	}
+	if ( requireSolidPatch && !solidPatch ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
 	}
 	return true;
 }
@@ -5503,13 +5577,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		if ( runner.usableModel > 0 ) {
 			bspModel_t model;
+			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
+				 !bsp.ReadModel( runner.usableModel, model ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
 			const bool activationOnlyBreakable =
 				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
-			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
-				 !bsp.ReadModel( runner.usableModel, model ) ||
-				 ( model.brushCount == 0 && !runner.railMover && !runner.worldBrush && !runner.shaderFrames &&
-				   !runner.hologram && !runner.breakableThin && !runner.projectileShield &&
-				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
+			// CM_ModelContents includes the inline model's patches independently
+			// of its brushes. A damageable Siege receiver needs actual collision.
+			const bool editable		  = settings.entityTextureMatrix != NULL && !placedBrushMover;
+			const bool patchBreakable = !model.brushCount && editable && settings.brushMaterials &&
+										settings.academyScene && settings.multiplayerArena && runner.siegeBrush &&
+										runner.breakable && !activationOnlyBreakable;
+			if ( model.brushCount == 0 && !runner.railMover && !runner.worldBrush && !runner.shaderFrames &&
+				 !runner.hologram && !runner.breakableThin && !runner.projectileShield &&
+				 !( ( activationOnlyBreakable || patchBreakable ) && model.surfaceCount > 0 ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -5545,8 +5628,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
-			const bool editable		= settings.entityTextureMatrix != NULL && !placedBrushMover;
-			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
+			const bool hasCollision = ( model.brushCount > 0 || patchBreakable ) && !runner.hologram;
 			const bool thinProxy	= runner.breakableThin && !hasCollision;
 			const bool shieldProxy	= runner.projectileShield && !hasCollision;
 			WriteMoverModel( out, settings, runner, placedBrushMover, editable, hasCollision );
@@ -5941,7 +6023,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
-			if ( runner.campaignBrush && runner.namedRoffs.Num( ) ) {
+			if ( patchBreakable || ( runner.campaignBrush && runner.namedRoffs.Num( ) ) ) {
 				out.VectorKey( "origin", runner.origin );
 			}
 			WriteNamedRoffs( out, runner );
@@ -5982,12 +6064,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( editable ) {
 				const char *hiddenMaterial = hasCollision ? "textures/common/caulk" : "textures/common/nodraw";
+				const bool	localPatches =
+					runner.scriptedMover || runner.worldBrush || runner.namedRoffs.Num( ) || patchBreakable;
 				if ( !WriteCampaignBrushes( bsp, model, hiddenMaterial, out, settings, report,
 											runner.canonicalCoreShield, &runner ) ||
-					 !WritePatchCollision( bsp, model, settings, report, out,
-										   runner.scriptedMover || runner.worldBrush || runner.namedRoffs.Num( )
-											   ? runner.origin
-											   : NULL ) ) {
+					 !WritePatchCollision( bsp, model, settings, report, out, localPatches ? runner.origin : NULL,
+										   patchBreakable ) ) {
 					return false;
 				}
 			}
