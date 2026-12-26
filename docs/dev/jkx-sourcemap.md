@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 27 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 3 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -366,12 +366,12 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Saber | 192 | 97 | 146 | 0 | 145 | 10 | 15 | 111 | 99 | 6 | 1 | 0 |
 | Weapon | 313 | 250 | 257 | 0 | 9 | 4 | 4 | 45 | 97 | 4 | 0 | 0 |
 | Force | 29 | 133 | 162 | 1 | 1 | 0 | 4 | 79 | 41 | 5 | 1 | 0 |
-| Mission | 16 | 413 | 10 | 0 | 1 | 4 | 3 | 97 | 110 | 393 | 0 | 0 |
+| Mission | 16 | 413 | 10 | 0 | 1 | 7 | 3 | 97 | 110 | 393 | 0 | 0 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
 | Modes | 0 | 7 | 234 | 0 | 0 | 0 | 24 | 0 | 160 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 137 | 0 | 0 | 0 |
-| Total | 1886 | 2466 | 2125 | 18 | 657 | 249 | 144 | 1341 | 1961 | 1227 | 15 | 0 |
+| Total | 1886 | 2466 | 2125 | 18 | 657 | 252 | 144 | 1341 | 1961 | 1227 | 15 | 0 |
 
 ### Sharing by variant
 
@@ -379,7 +379,7 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,803 | 5,495 | 59 | 249 |
+| JK2SP | 5,806 | 5,495 | 59 | 252 |
 | JK2MP | 4,230 | 4,054 | 32 | 144 |
 | JK3SP | 7,536 | 5,495 | 700 | 1,341 |
 | JK3MP | 7,842 | 4,054 | 1,827 | 1,961 |
@@ -390,14 +390,14 @@ The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lis
 
 Of 746 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 494 share every mapped decision, 141 mix common and narrower decisions, and 111 have no confirmed four-way decision.
 
-Of 1,774 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,364, some decisions in 133 and no confirmed decision in 277. These figures include decisions also used in multiplayer.
+Of 1,777 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,364, some decisions in 133 and no confirmed decision in 280. These figures include decisions also used in multiplayer.
 
 Of 1,615 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,233, some decisions in 83 and no confirmed decision in 299. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 746 | 0 |
-| SP | 1774 | 0 |
+| SP | 1777 | 0 |
 | MP | 1615 | 0 |
 | JK2 | 1 | 0 |
 | JK3 | 194 | 0 |
@@ -409,7 +409,7 @@ Of 1,615 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 ### Physical ownership
 
-12,089 mapped targets cover 6,534 resolved ranges (2,857 repeated) and 0 unresolved targets. 3,024 targets lie outside the JKX directory.
+12,092 mapped targets cover 6,537 resolved ranges (2,857 repeated) and 0 unresolved targets. 3,027 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -425,7 +425,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,664 indexed symbols · 120,617 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7140 unchanged | 4949 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7143 unchanged | 4949 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

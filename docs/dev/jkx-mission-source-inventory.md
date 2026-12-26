@@ -1,5 +1,33 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## Outcast runner extraction
+
+At 64dfe4182 and d10b3d96d the scene pass retains source order, the shared
+reference budget and the post-pass sequence of group checks, exit linking,
+actor behavior binding and world spawn registration. Only STEP_NEXT allows
+another reader to examine the same source. STEP_DONE includes deliberately
+deferred actors and callbacks. STEP_ERROR aborts the export.
+
+Three JK2SP inputs complement the existing runtime decisions.
+
+- `campaignReader_t::ReadTrigger` supplies the touch audience, facing and
+  use restrictions consumed by the Touch_Multi path.
+- `campaignReader_t::ReadRelay` admits a named autosave with no forwarding
+  target, delay, wait or flags. The gameplay relay requests the checkpoint.
+- `campaignReader_t::ReadCallbackSkip` links the literal skip handler or
+  defers the owner if the handler cannot be translated. Runtime registration,
+  clearing and invocation remain separate.
+
+These describe JKX admission limits, not additional retail requirements.
+Academy and both arena variants bypass the Outcast reader. Neither traversal
+nor export buffer management is a gameplay target.
+
+The Release client and native BSP fixtures passed. Hidden Vulkan scene-script
+exports matched the preceding staged scripts byte for byte on Kejim Post
+(1,725,591 bytes) and Kejim Base (1,899,571 bytes). The existing Post
+commander and shake1 gaps remain. No geometry, bake or live encounter was
+requalified.
+
 ## Converter decision boundaries
 
 The JKX gameplay register tracks conversion when an authored choice changes
