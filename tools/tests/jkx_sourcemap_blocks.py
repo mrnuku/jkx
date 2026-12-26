@@ -61,6 +61,12 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(report["focused"], ["first"])
             self.assertEqual(report["results"]["second"], previous["results"]["second"])
             self.assertEqual(json.loads((Path(work) / "blocks.json").read_bytes()), previous)
+            for count in (2, 1):
+                register["responsibilities"][0]["blockMap"][0]["jkx"] = [target] * count
+                query.return_value["first"] = [dict(status="unchanged", current=descriptor)] * count
+                report = blocks.focused_report(register, {}, ["first"])
+                self.assertEqual(len(report["results"]["first"]), count)
+                blocks.write_local("blocks.json", report)
             query.return_value["first"][0]["status"] = "modified"
             with self.assertRaisesRegex(ValueError, "Review required"):
                 blocks.focused_report(register, {}, ["first"])

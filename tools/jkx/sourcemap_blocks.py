@@ -303,6 +303,10 @@ def focused_report(register, index, identities):
     if live.keys() != positions.keys():
         raise ValueError("Incomplete focused block check")
     for key, entries in live.items():
+        # A reviewed split or merge can change the number of targets. Replace
+        # selected rows in full. Retain unchecked slots only on repeated rows.
+        if key in selected:
+            results[key] = list(entries)
         for i, entry in zip(positions[key], entries, strict=True):
             target = links[key]["jkx"][i]
             if entry["status"] not in OK:
