@@ -12,6 +12,12 @@ import sourcemap
 
 
 class DashboardTest(unittest.TestCase):
+    def test_write_check_requires_a_full_scan(self):
+        with patch.object(sys, "argv", ["sourcemap.py", "--write-check", "--refresh-blocks", "test.sp"]), \
+                patch.object(sys, "stderr"), self.assertRaises(SystemExit) as exc:
+            sourcemap.main()
+        self.assertEqual(exc.exception.code, 2)
+
     def test_dashboard_projection_keeps_current_evidence(self):
         source = {"id": "test.live", "blockMap": [{"id": "test.live.sp", "history": [{"prior": 1}],
                                                  "jkx": [{"descriptor": {"line": 5}}]}]}

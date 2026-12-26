@@ -753,6 +753,8 @@ dashboard_row = store.live_row
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--write-check", action="store_true",
+                      help="Publish and check the dashboard against one full live resolver pass")
     mode.add_argument("--checkpoint", action="store_true", help="Checkpoint the active schema 6 workspace")
     mode.add_argument("--check-links", action="store_true",
                       help="Validate registered function links and ranges without running live block reconciliation")
@@ -781,6 +783,8 @@ def main():
     args = parser.parse_args()
     if args.refresh_blocks and not args.write:
         parser.error("--refresh-blocks requires --write and cannot qualify a full scan")
+    if args.write_check:
+        args.write = args.check = True
     if args.checkpoint:
         print(json.dumps(store.checkpoint()))
         return
@@ -897,6 +901,11 @@ def main():
             folder.mkdir(parents=True, exist_ok=True)
             publish(folder / REPORT.name, local_links(full), True)
         publish(output, render(*inputs), args.write)
+        if args.write_check:
+            # Render again from this scan so neither check can pick up a
+            # different set of clangd results halfway through publication.
+            publish(output, render(*inputs), False)
+            publish(folder / REPORT.name, local_links(full), False)
     if report["affected"] and args.check:
         raise ValueError("Reconciliation required. See .tmp/sourcemap/blocks.json")
     print(output.name, sum(map(len, records.values())), "definitions,", len(register["responsibilities"]), "responsibilities")

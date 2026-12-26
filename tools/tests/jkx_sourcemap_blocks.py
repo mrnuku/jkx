@@ -14,6 +14,14 @@ import sourcemap_store as store
 
 
 class StorageTests(unittest.TestCase):
+    def test_whole_function_and_branch_query_budget(self):
+        reply = dict(clangd="clangd version 23.1.7", result=[])
+        with patch("clangd_rslvr.service.api_request", return_value=reply) as request:
+            blocks.query([dict(anchors=[dict(kind="If")])])
+            self.assertEqual(request.call_args.kwargs["timeout"], 720)
+            blocks.query([dict(anchors=[dict(kind="If"), dict(kind="Function")])])
+            self.assertEqual(request.call_args.kwargs["timeout"], 2400)
+
     def test_focused_refresh_rechecks_only_healthy_repeated_endpoints(self):
         symbol = "src/game/jkx/Test.cpp:Run"
         target = dict(symbol=symbol)
@@ -390,8 +398,9 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(result["status"], "unchanged")
             self.assertEqual(query.call_args.args[0][0]["operation"], "block-list")
             anchors = query.call_args.args[0][0]["anchors"]
-            self.assertEqual([a["kind"] for a in anchors], ["Function", "If"])
-            self.assertEqual(anchors[1]["fingerprint"], branch["fingerprint"])
+            self.assertEqual([(a["kind"], a["line"]) for a in anchors],
+                             [("Function", whole["line"]), ("Function", 99), ("If", branch["line"])])
+            self.assertEqual(anchors[2]["fingerprint"], branch["fingerprint"])
 
     def test_inline_impact_is_scoped_to_the_including_variant(self):
         for key, variant in (("presentation.cvar-reactions.mp.inline", "jk3mp"),
