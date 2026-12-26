@@ -1,5 +1,21 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## L4 arena Force ownership
+
+Both arena players predict RunLightning in mp/HeldForce.h. Activation drains
+before the reserve check and holding above rank one renews through the exact
+deadline (`e262cb790`, `d89c0585a`). The server routes hits. ElectrifyTime
+also serves Academy NPCs and only refreshes below 400 ms remaining.
+Keep recipient immunity and two-handed damage at their existing guards.
+
+Both w_force.c paths apply rank, resistance, distance and a 16 minimum
+in ThrowSpeed (mp/Throw.h). Player and Academy AI pass different defenses
+(`2ace422779`, `72ce1f7569`). Outcast requires rank three and a weaker
+defense within 128 units. Academy separately tests seating and rank difference.
+G_Throw mass scaling and hold time in force/ThrowImpulse.h also serve
+Academy arena NPCs (`60f881dea`). Preserve the historical SP suffixes,
+caller gravity, knockdown and recovery. No JK2MP mass rule is inferred.
+
 ## Q6 reverse decision review
 
 For `force.lifecycle`, `51804b07f` changed the Lightning loop in

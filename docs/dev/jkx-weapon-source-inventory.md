@@ -1,5 +1,13 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## L4 campaign ammunition
+
+Both campaigns use sp/weapon/ArsenalPickup.h for placed versus dropped
+quantities, reserve limits and acquisition at capacity. Loose rockets supply
+ammo only. The arsenal entity rejects multiplayer on spawn. NPC and player
+inventory consume the same signed deltas. Weapon identity, reserve accounting
+and base cost checks remain available to arena callers in ArsenalPickupPolicy.h.
+
 ## Q6 reverse decision review
 
 For `weapon.baton`, `51804b07f` changes the idle loop selected by

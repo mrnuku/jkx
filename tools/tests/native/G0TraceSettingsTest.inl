@@ -1,5 +1,5 @@
 #include "../../../src/game/jkx/weapon/SaberTraceSettings.h"
-#include "../../../src/game/jkx/jk2mp/SaberThrow.h"
+#include "../../../src/game/jkx/mp/SaberFacing.h"
 
 static_assert( jkx::SaberWidthJK3MP( 3, 5, true, true, 3, false ) == 2.0f );
 static_assert( jkx::SaberWidthJK3MP( 3, 0, true, false, 1, false ) == 4.5f );

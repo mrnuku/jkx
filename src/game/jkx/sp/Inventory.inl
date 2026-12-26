@@ -1,4 +1,7 @@
 // Included by Player.cpp. The same inv_* dictionaries drive inventory, saves and the datapad.
+#include "Commands.h"
+#include "Inventory.h"
+
 namespace jkx {
 
 bool PickupHolocronSP( idActor &actor, const idDict &item ) {
@@ -61,6 +64,43 @@ bool PickupActorSP( idActor &actor ) {
 	}
 	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
 	return PickupActorSP( actor.health, walker, !CanPickUpWeapons( actor.spawnArgs.GetString( "npc_class" ), academy ) );
+}
+
+bool CanGiveItemSP( idActor &actor, const idItem &item, int flags ) {
+	if ( !PickupActorSP( actor ) ) {
+		return false;
+	}
+	const int		  now	= gameLocal.time;
+	const gameTitle_t title = actor.GetGameTitle( );
+	const char		 *team	= item.spawnArgs.GetString( "source_team" );
+	if ( title == GAME_JK3 && *team ) {
+		if ( !idStr::Icmpn( team, "TEAM_", 5 ) ) {
+			team += 5;
+		}
+		const char *expected = actor.team == TEAM_MARINE ? "player" : actor.team == TEAM_STROGG ? "enemy" : "neutral";
+		if ( idStr::Icmp( expected, team ) ) {
+			return false;
+		}
+	}
+	const campaignControl_t control	  = CampaignControl( GameVariant( title, false ), actor.health, false, now,
+														 actor.spawnArgs.GetInt( "force_grip_until" ),
+														 actor.spawnArgs.GetInt( "force_drain_grabbed" ) );
+	const idAnimBlend	   &legs	  = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const char			   *clip	  = legs.AnimFullName( );
+	const int				remaining = legs.GetEndTime( ) - now;
+	// PM_InKnockDown also covers get-ups. Touch_Item deliberately allows those.
+	const bool down = !idStr::Icmpn( clip, "BOTH_KNOCKDOWN", 14 ) ||
+					  ( title == GAME_JK3 && ( !idStr::Icmp( clip, "BOTH_RELEASED" ) ||
+											   ( remaining < 550 && !idStr::Icmp( clip, "BOTH_LK_DL_ST_T_SB_1_L" ) ) ||
+											   ( remaining < 300 && !idStr::Icmp( clip, "BOTH_PLAYER_PA_3_FLY" ) ) ) );
+	if ( !actor.IsType( idPlayer::Type ) ) {
+		return !control.held && !down && now >= actor.spawnArgs.GetInt( "damageMoveUntil" ) &&
+			   now >= actor.spawnArgs.GetInt( "dodgeMoveUntil" );
+	}
+	idPlayer			   &client	= static_cast<idPlayer &>( actor );
+	const idPhysics_Player *physics = static_cast<idPhysics_Player *>( client.GetPlayerPhysics( ) );
+	return TargetGivePlayerSP( title, flags, ( client.usercmd.buttons & BUTTON_USE ) != 0, physics->GetMovementTime( ),
+							   control.held, down );
 }
 
 const char *HoldableCounterSP( const idDict &item, const char *source ) {

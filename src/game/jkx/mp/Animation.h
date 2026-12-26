@@ -1,6 +1,6 @@
 #pragma once
 #include <string.h>
-#include "../jk2mp/Movement.h"
+#include "JumpMove.h"
 #include "../movement/Stride.h"
 
 namespace jkx {

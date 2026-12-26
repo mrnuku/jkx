@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../GameVariant.h"
-#include "../sp/Inventory.h"
 
 class idEntity;
 
@@ -39,31 +38,6 @@ constexpr float TargetFrictionSP( gameTitle_t title, float friction, bool use ) 
 // pickedUp identifies a placeholder and EF_NODRAW also prevents the touch.
 constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool pickedUp ) {
 	return !pickedUp && ( !multiplayer || !hidden );
-}
-
-// BG_CanItemBeGrabbed caps each inventory item from electrobinoculars
-// through sentry separately. INV_GOODIE_KEY follows that range in both games.
-// A key still attached to its carrier belongs to NPC_Touch, not Touch_Item.
-constexpr bool CanTakeHoldableNPCSP( int count, bool goodie, bool carrier ) {
-	return !carrier && ( goodie || HoldableRoomSP( count ) );
-}
-
-constexpr bool TargetGiveNPCSP( gameTitle_t title, int flags, bool playerTeam, bool droppedEligible, bool goal ) {
-	if ( title == GAME_JK3 ) {
-		// Academy's ITMSF_NOPLAYER tests a nonzero client number despite
-		// its name. An eligible dropped weapon must be the NPC's goal.
-		return !( flags & 2 ) && ( droppedEligible ? goal : ( flags & 4 ) != 0 );
-	}
-	return title == GAME_JK2 && !( flags & ( playerTeam ? 4 : 2 ) ) && ( droppedEligible || ( flags & 6 ) );
-}
-
-constexpr bool TargetGivePlayerSP( gameTitle_t title, int flags, bool use, int movementTime, bool held,
-								   bool knockedDown ) {
-	// Outcast ITMSF_MONSTER and Academy ITMSF_ALLOWNPC both reject the player.
-	if ( movementTime > 0 || held || knockedDown || ( flags & 4 ) ) {
-		return false;
-	}
-	return title != GAME_JK3 || !( flags & 128 ) || use;
 }
 
 enum class targetKill_t {

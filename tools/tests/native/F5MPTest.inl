@@ -1,5 +1,4 @@
 #include "src/game/jkx/mp/HeldForce.h"
-#include "src/game/jkx/jk2mp/ForcePowers.h"
 
 static_assert( jkx::GripReserveMP( 1 ) == 30 && jkx::GripReserveMP( 2 ) == 30 && jkx::GripReserveMP( 3 ) == 60 );
 static_assert( !jkx::GripGaspMP( 1, 1500, true ) && !jkx::GripGaspMP( 2, 500, true ) );

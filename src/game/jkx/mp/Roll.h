@@ -1,5 +1,5 @@
 #pragma once
-#include "../jk2mp/Movement.h"
+#include "JumpMove.h"
 #include "../movement/Movement.h"
 
 namespace jkx {

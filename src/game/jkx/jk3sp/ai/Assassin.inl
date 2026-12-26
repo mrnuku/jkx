@@ -1,3 +1,4 @@
+#include "../../force/ThrowImpulse.h"
 #include "../../sp/force/ThrowActor.h"
 
 // G_Throw is independent of the preceding DAMAGE_NO_KNOCKBACK hit.

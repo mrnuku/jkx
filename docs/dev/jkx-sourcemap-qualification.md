@@ -116,6 +116,48 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+### L4 placement checks
+
+The [movement identity](jkx-player-source-inventory.md#l4-arena-jump-identity),
+[Force timing and impulses](jkx-force-source-inventory.md#l4-arena-force-ownership),
+[saber guard](jkx-saber-source-inventory.md#l4-arena-facing),
+[campaign ammunition](jkx-weapon-source-inventory.md#l4-campaign-ammunition) and
+[pickup gates](jkx-world-source-inventory.md#l4-campaign-pickup-eligibility)
+retain their caller-specific rules. The two narrower imports are the campaign
+pickup planner at the arsenal entity and NPC inventory dispatch. Five disjoint
+imports and seven narrower imports retired. The audit covers 1,436 files,
+2,925 imports and 596 reviewed pairs.
+
+Schema 6 revision 9 (`43f1a11`) updates 11 responsibilities, nine moved
+bindings and six reverse anchors. Repeat the L3 refresh plus the mappings
+for CanGiveItemSP, CanTakeHoldableNPCSP, TargetGiveNPCSP, InReboundMP,
+PlanArsenalPickup, AmmoAfterPickupSP and AmmoPickupDeltaSP and the
+inventory calls below. The native inventory lists 2,734 files without issues.
+The combined refresh covered 74 mappings and 275 repeated targets. The
+campaign planner adds one aligned file. JumpMove.h adds one candidate
+because InReboundMP is its only mapped decision and belongs to Academy.
+Both arenas consume the enum and height table, so keep the shared header
+and preserve the narrower predicate review. The 127 unresolved targets
+remain outside this focused check.
+
+Direct declarations in Inventory.inl expose existing calls at ten endpoints.
+FindSecurityKey and SecurityKeyGive use five named slots and the first free
+entry. AddBatteries caps the transfer. SelectHoldableSP follows inventory
+order. InventoryCountSP distinguishes supply keys and named keys.
+PickupHolocronSP checks loose items before learning and PickupActorSP
+delegates health, walker and class checks. All seven body fingerprints and
+guards match. Retain the narrow Outcast key mapping alongside the shared
+campaign review (`873b85e16`, `c0adaf10e`, `ec83a2c11`).
+
+All 19 extracted definitions match the previous source ignoring whitespace.
+Fresh LLVM 23.1.7 diagnostics returned zero errors for six translation units
+and eight headers. The Academy Jedi power fragment resolves ThrowSpeed
+and ElectrifyTime through block dependencies. The Release game module,
+combat policy and BSP fixtures built. Both fixtures and 35 ownership,
+sharing and storage checks passed. At L7 check campaign grant and denial,
+arena jump replay, lightning renewal, block facing and knockdown in both
+titles. No live verification credited here.
+
 ### L3 placement checks
 
 Schema 6 revision 7 (`2b609ca`) updates 23 HUD bindings across 19 mappings in ten

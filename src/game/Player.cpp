@@ -101,7 +101,7 @@
 #include "jkx/sp/Snapshot.inl"
 #include "jkx/sp/WeaponData.h"
 #include "jkx/sp/hud/AmmoWarning.h"
-#include "jkx/weapon/ArsenalPickupPolicy.h"
+#include "jkx/sp/weapon/ArsenalPickup.h"
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/weapon/ForcePresentation.h"

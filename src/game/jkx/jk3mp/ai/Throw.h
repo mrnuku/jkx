@@ -1,6 +1,6 @@
 #pragma once
 #include "ThrowPolicy.h"
-#include "../../sp/force/ThrowActor.h"
+#include "../../force/ThrowImpulse.h"
 #include "../../mp/Player.h"
 
 namespace jkx {

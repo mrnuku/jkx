@@ -120,6 +120,7 @@
 #include "../jk2mp/PortableShield.h"
 #include "../jk2mp/SaberAttack.h"
 #include "SaberGuard.h"
+#include "SaberFacing.h"
 #include "../jk3mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 

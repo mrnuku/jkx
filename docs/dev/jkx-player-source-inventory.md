@@ -1,5 +1,13 @@
 # Outcast and JKX player movement and pose
 
+## L4 arena jump identity
+
+Both arenas serialize the same five-bit move. Keep the ordinal assertions,
+height table and pose predicates together in [JumpMove.h](../../src/game/jkx/mp/JumpMove.h).
+Academy added wall and rebound choices in `c3337431b` and lateral launches
+in `a58ba9cff`. The classifier reads an identity. The Academy wall probe
+still decides eligibility and Outcast retains its kick contact guard.
+
 ## Shared SP acceleration and motion
 
 ### Terrain, gait and Academy footfalls

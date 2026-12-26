@@ -43,22 +43,14 @@ constexpr bool ThrowClassAllowedSP( bool academy, bool pull, int rank, bool mark
 	return !heavy && !( academy && largeCreature );
 }
 
-// G_Throw uses physicsBounce as an optional mass. Only Academy leaves
-// airborne actors on the uniform 0.8 scale instead of boosting their lift.
-constexpr float ThrowSpeedSP( float knockback, float force, float mass ) {
-	return knockback * force / ( mass > 0.0f ? mass : 200.0f );
-}
-
+// Only Academy leaves airborne actors on the uniform 0.8 scale
+// instead of boosting their lift.
 constexpr bool ThrowLiftSP( bool academy, bool grounded ) {
 	return !academy || grounded;
 }
 
 constexpr float ThrowVerticalScaleSP( bool academy, bool grounded, bool gravity ) {
 	return !gravity ? 1.0f : ThrowLiftSP( academy, grounded ) ? 1.5f : 0.8f;
-}
-
-constexpr int ThrowHoldSP( float strength ) {
-	return strength < 25.0f ? 50 : strength > 100.0f ? 200 : int( strength * 2.0f );
 }
 
 constexpr bool StrongThrowSP( bool player, bool pull, int rank, int defense, float strength ) {

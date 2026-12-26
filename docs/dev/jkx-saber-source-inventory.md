@@ -1,5 +1,12 @@
 # Lightsaber source inventory and function crosswalk
 
+## L4 arena facing
+
+Both arena players and Academy NPC defense consume SaberBlockFacing in
+mp/SaberFacing.h (`ee8a8fe35`). Rank three uses 0.3 for a posed Academy
+defender and 0.05 otherwise. Thrown blades or Academy attack strength
+relax the threshold once. Outcast flight state stays with its own owner.
+
 ## L2 Academy ownership
 
 The [Academy hilt helpers](../../src/game/jkx/jk3/weapon/SaberEquipment.h)

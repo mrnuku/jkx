@@ -4,7 +4,8 @@
 #include "../Dispenser.h"
 #include "../Siege.h"
 #include "../../mp/ForcePowers.h"
-#include "../../jk2mp/ForcePowers.h"
+#include "../../mp/Throw.h"
+#include "../../force/ThrowImpulse.h"
 #include "../../../Item.h"
 
 void jkxNPC::PullWeaponJK3MP( idPlayer &caster, int rank ) {

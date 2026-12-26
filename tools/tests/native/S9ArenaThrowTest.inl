@@ -1,5 +1,5 @@
 #include "src/game/jkx/jk3mp/ai/ThrowPolicy.h"
-#include "src/game/jkx/sp/force/ThrowActor.h"
+#include "src/game/jkx/force/ThrowImpulse.h"
 
 static_assert( jkx::KnockDownableJK3MP( false, false ) );
 static_assert( !jkx::KnockDownableJK3MP( true, false ) );

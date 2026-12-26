@@ -1,5 +1,6 @@
 #include "Allegiance.h"
 #include "ForceOrders.h"
+#include "../Inventory.h"
 #include "../Spawn.h"
 #include "../../entity/Placement.h"
 #include "../../entity/TargetActions.h"

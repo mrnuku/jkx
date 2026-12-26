@@ -105,7 +105,7 @@ ForceSeeing D enhance.ToggleEnhancementMP Activate and cancel with the shared lo
 ForceProtect D enhance.ToggleEnhancementMP Rank cost and mutual exclusion. Reserve drain and damage reduction have separate clocks.
 ForceAbsorb D enhance.ToggleEnhancementMP Start protection and consume reserve every 300 ms.
 ForceRage D enhance.ToggleEnhancementMP Require ten health. Drain health, then apply movement and weapon recovery.
-ForceLightning P f.RunLightning Held input, drain and release implemented. Missing counters affect eligibility.
+ForceLightning P held.RunLightning Held input, drain and release implemented. Missing counters affect eligibility.
 ForceLightningDamage P m.ForceLightningDamage Authoritative hit, Absorb and replicated shock. Missing unnumbered Outcast hit sample.
 ForceShootLightning P m.ForceShootLightning Directed trace and fan-out implemented. Team rules open.
 ForceDrain P drain.ForceDrain Command activation and hold, with live replay pending.

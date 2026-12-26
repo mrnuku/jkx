@@ -1747,6 +1747,7 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 #include "src/game/jkx/mp/Charge.h"
 #include "src/game/jkx/jk3mp/LegacyFixes.h"
 #include "src/game/jkx/weapon/ArsenalPickupPolicy.h"
+#include "src/game/jkx/sp/weapon/ArsenalPickup.h"
 #include "src/game/jkx/sp/hud/AmmoWarning.h"
 
 static bool CheckWeaponAttackClipsJK3MP( ) {
@@ -2094,6 +2095,8 @@ static_assert( jkx::ManualBladeOffJK3( 7, 7, true, false ) );
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/force/Lightning.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
+#include "src/game/jkx/mp/HeldForce.h"
+#include "src/game/jkx/mp/Throw.h"
 #include "src/game/jkx/sp/DeathDrops.h"
 static_assert( jkx::MarkAmmoDropSP( false, 1 )[ 10 ] == 'b' );
 static_assert( jkx::MarkAmmoDropSP( true, 1 )[ 10 ] == 'p' );
@@ -2599,6 +2602,7 @@ static_assert( jkx::SaberBounceReturn( jkx::SABER_BL ) == jkx::LS_R_TR2BL );
 static_assert( !jkx::CanDropHeldSaber( true ) );
 static_assert( jkx::CanDropHeldSaber( false ) );
 #include "src/game/jkx/jk2mp/SaberThrow.h"
+#include "src/game/jkx/mp/SaberFacing.h"
 
 #include <cstdio>
 #include <cstring>
@@ -4233,6 +4237,7 @@ static bool CheckAcademyTaunts( ) {
 }
 
 #include "src/game/jkx/entity/TargetActions.h"
+#include "src/game/jkx/sp/Inventory.h"
 #include "M3RunnerTest.inl"
 #include "src/game/jkx/script/Association.h"
 
@@ -4346,7 +4351,6 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "src/game/jkx/jk3sp/weapon/Noghri.h"
 
 #include "src/game/jkx/jk3mp/Jetpack.h"
-#include "src/game/jkx/sp/Inventory.h"
 #include "src/game/jkx/mp/Deployable.h"
 
 #include "../../../src/game/jkx/sp/NPCCharge.h"

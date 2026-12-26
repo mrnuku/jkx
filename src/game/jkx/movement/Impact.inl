@@ -1,4 +1,5 @@
 #include "ImpactBrush.inl"
+#include "../force/ThrowImpulse.h"
 #include "../sp/force/ThrowActor.h"
 
 namespace jkx {

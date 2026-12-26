@@ -3,32 +3,6 @@
 #include "../mp/DeathDrops.h"
 
 namespace jkx {
-// ForceLightningDamage only refreshes the victim when less than 400 ms remain.
-constexpr int ElectrifyTime( int now, int until ) {
-	return until < now + 400 ? now + 800 : until;
-}
-
-// WP_ForcePowerStart charges the activation tick before ForcePowerRun.
-constexpr bool RunLightning( int rank, bool held, bool busy, int now, int &energy, int &until, int &ready ) {
-	if ( !until ) {
-		if ( !held || busy || rank < 1 || rank > 3 || now < ready || energy < 25 ) {
-			return false;
-		}
-		until = now + 500;
-		--energy;
-	} else if ( held && rank > 1 && now <= until ) {
-		until = now + 500;
-	}
-	// WP_ForcePowersUpdate cancels a released button before WP_ForcePowerRun.
-	if ( !held || now > until || energy < 25 ) {
-		until = 0;
-		ready = now + ( rank < 2 ? 3000 : 1500 );
-		return false;
-	}
-	--energy;
-	return true;
-}
-
 // WP_ForcePowersUpdate keeps the recovery in HANDEXTEND_KNOCKDOWN through its deadline.
 inline int UpdateKnockdown( handExtend_t &hand, int &until, int now, int upmove, int rank ) {
 	if ( !KnockedDown( hand ) || now <= until ) {
@@ -52,13 +26,6 @@ inline int UpdateKnockdown( handExtend_t &hand, int &until, int now, int upmove,
 		until = 0;
 	}
 	return 0;
-}
-
-constexpr int ThrowSpeed( int rank, int counter, float distance ) {
-	const int power	   = 256 * rank;
-	const int resisted = !counter ? power : counter >= rank ? 0 : rank - counter == 1 ? power / 5 : power * 3 / 5;
-	const int speed	   = static_cast<int>( resisted - distance * 0.7 );
-	return speed < 16 ? 16 : speed;
 }
 
 constexpr bool ThrowKnockdown( int rank, int defense, float distance ) {

@@ -31,7 +31,7 @@ OWNERS = {
     "drain": "jkx/mp/Drain.inl", "dodge": "jkx/mp/ForceDodge.inl",
     "enhance": "jkx/mp/Enhancement.inl", "defense": "jkx/mp/ForceDefense.inl",
     "jump": "jkx/mp/ChargedJump.inl", "launch": "jkx/mp/ChargedJump.h",
-    "h": "jkx/jk2mp/Movement.h", "f": "jkx/jk2mp/ForcePowers.h",
+    "h": "jkx/jk2mp/Movement.h", "held": "jkx/mp/HeldForce.h",
     "b": "jkx/weapon/WeaponSaber.cpp", "c": "jkx/weapon/SaberMoveController.cpp",
     "d": "jkx/weapon/SaberMoveData.h", "s": "jkx/weapon/SaberSweep.h",
 }

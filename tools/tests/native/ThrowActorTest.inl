@@ -1,4 +1,5 @@
 #include "src/game/jkx/sp/force/ThrowActor.h"
+#include "src/game/jkx/force/ThrowImpulse.h"
 
 static_assert( jkx::ThrowAimConeSP( false, 1 ) == 1.0f && jkx::ThrowAimConeSP( true, 1 ) == 1.0f );
 static_assert( jkx::ThrowAimConeSP( false, 2 ) == 0.8f && jkx::ThrowAimConeSP( true, 2 ) == 1.0f );
