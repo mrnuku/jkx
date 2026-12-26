@@ -1,6 +1,6 @@
 #include "../../ai/JediTactics.h"
 #include "BobaDust.inl"
-#include "../../gamesys/WorldSound.h"
+#include "../../common/gamesys/WorldSound.h"
 #include "../weapon/MissileSpeed.h"
 #include "../../weapon/SpecialContact.h"
 #include "../../weapon/SaberOffense.h"

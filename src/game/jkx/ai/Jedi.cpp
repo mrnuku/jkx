@@ -1,7 +1,7 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
 #include "../movement/Gait.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 #include "../movement/Crouch.h"
 #include "../jk3sp/Character.h"
 #include "../jk3sp/ai/EffectLoop.inl"

@@ -2,7 +2,7 @@
 #ifndef __PHYSICS_PLAYER_H__
 #define __PHYSICS_PLAYER_H__
 
-#include "../jkx/movement/Contacts.h"
+#include "../jkx/common/movement/Contacts.h"
 
 /*
 ===================================================================================

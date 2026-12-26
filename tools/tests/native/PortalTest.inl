@@ -1,4 +1,4 @@
-#include "src/game/jkx/entity/PortalAim.h"
+#include "src/game/jkx/common/entity/PortalAim.h"
 #include "src/game/jkx/entity/PortalPolicy.h"
 
 static constexpr bool PortalDirectionRoundTrip( int first, int end ) {

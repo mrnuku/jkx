@@ -15,7 +15,7 @@
 #include "../../ai/JediAggression.h"
 #include "../../ai/JediRoam.h"
 #include "../../movement/HullClearance.inl"
-#include "../../gamesys/Animation.h"
+#include "../../common/gamesys/Animation.h"
 
 static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 									  "Academy multiplayer NPC difficulty", 0, 2 );

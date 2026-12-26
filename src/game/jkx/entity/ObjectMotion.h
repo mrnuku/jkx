@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../OutcastRandom.h"
-#include "ObjectTrajectory.h"
+#include "../common/entity/ObjectTrajectory.h"
 
 namespace jkx {
 inline idAngles ObjectSpin( idRandom &random ) {

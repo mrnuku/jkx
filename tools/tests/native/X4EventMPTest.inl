@@ -1,6 +1,6 @@
 #include "src/game/jkx/mp/Use.h"
 #include "src/game/jkx/mp/ClientSound.h"
-#include "src/game/jkx/entity/ObjectTrajectory.h"
+#include "src/game/jkx/common/entity/ObjectTrajectory.h"
 #include "src/game/jkx/movement/Impact.h"
 
 static constexpr bool X4HoldCorrectionMP( ) {

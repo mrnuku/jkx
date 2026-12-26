@@ -2,7 +2,7 @@
 #include "KnockbackPolicy.h"
 #include "../weapon/SaberImpact.h"
 #include "../force/Powers.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 
 namespace jkx {
 

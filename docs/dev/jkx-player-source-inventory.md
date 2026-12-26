@@ -2534,3 +2534,11 @@ Check possession release, held ascent, saved control, countdown equality and a r
 PM_SetSpecialMoveValues is a dispatch decision. JK2SP uses NPC fly/swim before the separate vehicleModel cheat branch. Its G_PilotXWing needs an Outcast mesh, custom gravity, AT-ST side weapon handoff and a second invocation to clear the state. The JK2SP player and converter own that dependency. JK2MP has no new dispatch. Academy SP and MP select native actor flight or the fighter and hover solvers. Real arena players return FLY_NONE before NPC handling. Check a pilot, an on-foot player and Boba in the same instance. Campaign remote possession still needs the flying Remote actor and command owner for a take-control and release check.
 
 The local view publishes axis coefficients only for the live pilot. MouseMove and pending late look use the same sign-preserving rate. Archived settings are untouched. AllowsPresentationLook already excludes a mounted player. Check seat loss, respawn and spectator takeover against the ordinary pitch limit.
+
+### L6 shared movement
+
+ReportTouch calls AddTouchEnt (613e8b6cf). CheckDuck, CheckJump and
+GetViewHeight use PlayerPosture (f9c73e619). The shared posture query
+retains separate campaign animation and multiplayer replay inputs.
+Only include paths change. The original prediction and saved posture
+owners remain in place.

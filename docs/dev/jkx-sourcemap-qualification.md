@@ -1333,3 +1333,15 @@ Implementation a18333f03 and register 72fd883. Release compilation passed for th
 - Release e07935edb, register 54f1855. Linked and staged JKX module SHA-256 `A93AF8791ADE44E15529A3053D34C7D6CE83798678634320940C2DF8DD1AE371`. Client, dedicated, both renderer builds, JKX, stage and manifest succeeded. The module check loaded interfaces without entering a map.
 - Fresh resolver diagnostics found no errors. Six native fixtures passed covering particle order and math, combat policy with X01Return, saber sweep, RBSP trigger conversion and Raven text. The incremental dashboard covers 104 changed mappings and 32 added bindings. It retains 127 pending target findings. Six of nine outcomes closed at source level.
 - Grouped Vulkan checks remain pending. Refresh Academy profiles and campaign-beasts before checking hilt colors and Mark loot. Reconvert campaign triggers for the team, vertical facing and E-Web checks. Exercise signed reserve travel, arena death, first snapshot and replay. Use authored NPC pickups for class exclusions, allowed contacts and the old-drop timer. The two campaign crystal balance cases and Academy arena NPC armor, holdable and timed-effect consumers remain partial.
+
+### L6 placement checks
+
+The first group moves eight shared headers. The [world helpers](jkx-world-source-inventory.md#l6-world-helpers)
+retain their callers in entity, weapon and multiplayer code. The
+[player helpers](jkx-player-source-inventory.md#l6-shared-movement) retain the
+existing SP pose and MP replay boundary. The actor and MP dependencies of
+Posture remain explicit in the import review. No class, guard, save field,
+snapshot field or gameplay decision changes. Compare the relocation against
+the L5 inventory using the same stable block IDs. Keep all previous sharing
+evidence and the prior descriptors in history. Live qualification remains
+with L7.

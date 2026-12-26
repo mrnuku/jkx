@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
 #include "../weapon/SaberBlade.h"
-#include "LightStyle.h"
+#include "../common/entity/LightStyle.h"
 #include "LightSwitch.h"
 #include "TargetPolicy.h"
 

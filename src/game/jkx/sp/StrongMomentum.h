@@ -3,7 +3,7 @@
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../ai/JediTactics.h"
 #include "../weapon/SaberOffense.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 
 namespace jkx {
 

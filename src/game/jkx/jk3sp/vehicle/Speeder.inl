@@ -1,4 +1,4 @@
-#include "../../gamesys/WorldSound.h"
+#include "../../common/gamesys/WorldSound.h"
 
 // Raven g_vehicles.cpp and SpeederNPC.cpp share one shift deadline for acceleration and rams.
 static void VehicleShiftSound( jkxMount &ride ) {

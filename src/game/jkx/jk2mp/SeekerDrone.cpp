@@ -2,7 +2,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "SeekerDrone.h"
-#include "../gamesys/WorldSound.h"
+#include "../common/gamesys/WorldSound.h"
 #include "../mp/Holdable.h"
 #include "../jk3mp/Siege.h"
 #include "../mp/Deployable.h"

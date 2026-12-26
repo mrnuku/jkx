@@ -1,7 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "../gamesys/Timer.h"
-#include "../gamesys/WorldSound.h"
+#include "../common/gamesys/WorldSound.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/WeaponFire.h"
 #include "Capture.h"

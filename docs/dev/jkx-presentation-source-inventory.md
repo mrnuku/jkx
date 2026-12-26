@@ -8109,3 +8109,10 @@ Yavin1b members. All 144 overlapping files agreed. The 16 affected Pit
 material files and Yavin1b saber bank matched the combined install by SHA-256.
 The pack fixture checks authored input order, repeated passes and Force
 image ownership. In-game presentation remains pending Q9.
+
+### L6 shared actor support
+
+NominalAnimLength (9e358da2a) serves bind poses, idle selection and arena
+use holds. SoundAtSpot (f2e050824) serves hilt playback, ROFF events,
+sentry detonations and pilot flybys. Both move to common/gamesys without
+changing duration, emitter or playback ownership.
