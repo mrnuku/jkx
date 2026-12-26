@@ -138,6 +138,58 @@ def digest(sm, row):
     return sha256("\n".join(body).encode()).hexdigest()
 
 
+def reviewed_anchors(sm, header, index, changes):
+    """Replace only explicitly reviewed anchors. Never infer scope from a body change."""
+    from copy import deepcopy
+
+    sm.require(isinstance(changes, dict) and changes, "Expected reviewed reverse targets")
+    updated = deepcopy(header["reverseDiscovery"])
+    anchors = defaultdict(list)
+    for group in updated:
+        for item in group.get("targets", [group]):
+            anchors[item["target"]].append(item)
+    queries = []
+    for target, change in changes.items():
+        sm.require(target in anchors and target.startswith(PREFIX)
+                   and set(change) == {"before", "after", "commit", "evidence"}
+                   and "#" in change["evidence"], f"Invalid reverse review {target}")
+        sm.reference(change["evidence"])
+        sm.require(all(row["digest"] == change["before"] for row in anchors[target])
+                   and change["before"] != change["after"], f"Stale reverse review {target}")
+        key = sm.resolve(index, target)
+        path, line, _ = key
+        end = index.ends[key]
+        current = digest(sm, dict(file=path, line=line, end=end))
+        sm.require(current == change["after"], f"Unreviewed source change {target}")
+        revision = subprocess.check_output(
+            ["git", "log", "-1", "--format=%H", "-L", f"{line},{end}:{path}"], text=True).splitlines()[0]
+        sm.require(revision == change["commit"], f"Wrong source revision {target}")
+        queries.append(dict(operation="block-list", file=path, line=line, endLine=end,
+                            anchors=[dict(kind=k, line=line) for k in ("Function", "CXXMethod", "FunctionTemplate")]))
+        for item in anchors[target]:
+            item.update(commit=revision, digest=current)
+    for target, query, result in zip(changes, queries, sm.blocks.query(queries), strict=True):
+        hits = [d for d in result if not d["provisional"] and d["line"] == query["line"]
+                and d["endLine"] == query["endLine"]] if isinstance(result, list) else []
+        sm.require(len(hits) == 1, f"Unconfirmed clangd range {target}")
+        sm.blocks.validate_target(target, {"symbol": target}, hits[0])
+    return updated
+
+
+def review(sm, index, changes, notes):
+    from uuid import uuid4
+
+    sm.require(notes and notes.strip(), "Supply --notes explaining this review")
+    sm.require(not subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all", "--", PREFIX]),
+               "Commit gameplay changes before reviewing reverse anchors")
+    client, revision, _ = sm.store._connect(sm.store.workspace(), edit=True)
+    header = sm.store._read(client, revision, "metadata")
+    updated = reviewed_anchors(sm, header, index, changes)
+    evidence = sorted({item["evidence"] for item in changes.values()})
+    return client.edit_metadata("reverseDiscovery", updated, expected=revision, request_id=uuid4().hex,
+                                reason=" ".join([notes, *evidence]))
+
+
 def inventory(sm, register, index):
     rows = {}
     symbols = {}

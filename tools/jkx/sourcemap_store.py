@@ -61,6 +61,8 @@ def _connect(directory, *, edit=False):
         raise ValueError(f"Sourcemap service {instance} is {info['stage']}: {detail}")
     if info["schema"] != 6 or Path(info["path"]).resolve() != directory:
         raise ValueError("Workspace service is serving a different register")
+    if not info.get("metadataHistory") and (status["revision"] or edit):
+        raise ValueError("Restart with clangd-resolverator 108dae3 or later to read metadata revisions")
     return client, status["revision"], instance
 
 

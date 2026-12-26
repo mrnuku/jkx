@@ -761,6 +761,7 @@ def main():
         mode.add_argument(f"--{action}-batches", dest="batches", action="store_const", const=action,
                           help=f"{action.capitalize()} the X0–X12 completion batches from registered outcomes")
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
+    mode.add_argument("--review-reverse", type=Path, help="Journal explicitly reviewed reverse anchors from JSON")
     mode.add_argument("--review-sharing", metavar="BLOCK_ID")
     parser.add_argument("--target", type=int, help="One-based JKX target within the mapping")
     reach = parser.add_mutually_exclusive_group()
@@ -792,6 +793,10 @@ def main():
         register = json.loads(text, object_pairs_hook=unique)
     blocks.validate_names(register)
     index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")), register)
+    if args.review_reverse:
+        changes = json.loads(args.review_reverse.read_text(encoding="utf8"), object_pairs_hook=unique)
+        print(reverse.review(sys.modules[__name__], index, changes, args.notes))
+        return
     if args.migrate:
         blocks.seed(sys.modules[__name__], register, index)
         evaluate(register, index, records)

@@ -11,6 +11,30 @@ import sourcemap_reverse as reverse
 
 
 class ReverseTest(unittest.TestCase):
+    def test_explicit_anchor_review_requires_git_clangd_and_old_digest(self):
+        symbol = self.symbol + "@2"
+        target = dict(target=symbol, digest="previous", commit="a" * 40)
+        header = dict(reverseDiscovery=[dict(targets=[target], variants=["jk3sp"])])
+        latest = reverse.digest(sm, dict(file=self.symbol.split(":")[0], line=2, end=2))
+        update = dict(before="previous", after=latest, commit="b" * 40, evidence="review.md#jump")
+        hit = dict(file=self.symbol.split(":")[0], function="Jump", line=2, endLine=2, provisional=False)
+
+        def apply(**changes):
+            return reverse.reviewed_anchors(sm, header, self.index, {symbol: dict(update, **changes)})
+
+        with patch.object(sm, "reference"), patch.object(reverse.subprocess, "check_output", return_value="b" * 40), \
+                patch.object(sm.blocks, "query", return_value=[[hit]]):
+            result = apply()
+            self.assertEqual(result[0]["targets"], [dict(target, digest=latest, commit="b"*40)])
+            self.assertEqual(result[0]["variants"], ["jk3sp"])
+            self.assertEqual(target["digest"], "previous")
+            for change in (dict(before="wrong"), dict(after="wrong"), dict(commit="bad")):
+                with self.assertRaises(ValueError):
+                    apply(**change)
+            hit["provisional"] = True
+            with self.assertRaisesRegex(ValueError, "Unconfirmed"):
+                apply()
+
     def setUp(self):
         self.index = sm.DefinitionIndex()
         path = "src/game/jkx/player/Jump.cpp"
