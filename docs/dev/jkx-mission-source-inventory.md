@@ -1,5 +1,21 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## L5 script playback
+
+JK2SP, JK3SP and JK3MP read the same upper and lower deadlines, including
+the legacy lower fallback and the infinite hold. JK2MP bypasses that path.
+[Player dispatch](../../src/game/jkx/script/PlayerDispatch.inl) keeps actor
+fields and animation requests with idPlayer. NPC and player requests check
+server authority, JK3MP world and Academy actor before assigning arena tasks.
+Campaign commands still own the item and weapon overrides. The paired pose
+and scepter protection checks remain JK3SP decisions.
+
+The [arena playback](../../src/game/jkx/jk3mp/script/ScriptPlayback.h) and
+[player events](../../src/game/jkx/jk3mp/script/PlayerAnimation.inl) retain
+the life identifier and two channel triples. Keep task replacement separate
+from timer expiry, and reject stale lives during replay. See `fe7618950`,
+`ab9ba47e2` and `4535694ba`.
+
 Source baseline is JKX `c85e45553` and Outcast single-player OpenJK `260c59c2`. Retail runs IBI instructions through a sequencer and task manager. JKX translates supported instructions to native Q4 script at conversion time. At runtime a runner calls the generated function, an SDK thread owns its execution, and entities perform the requested operations. A matching event name alone does not establish equivalent behavior.
 
 ## Shared SP objective state and death
@@ -30,7 +46,7 @@ Rechecked the fall, knockback and undying branches after adding [Academy direct 
 
 The 2026-12-16 review compares JK2 `85f5846` and JK3 `d71d53e` with both OpenJK imports and clean `260c59c2`. The four Q3 setters retain their decisions across those revisions. Diagnostic APIs differ between titles. This review concerns campaign actors, with no MP assignment or fresh playback.
 
-- **Actor stats.** The [NPC dispatch](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_SetActor") accepts integer aggression 1 through 5 without clamping rejected values. The Jedi controller consumes that value. Undying is independent of invincibility. The NPC and [player paths](../../src/game/jkx/sp/script/PlayerEvents.inl "idPlayer::Event_SetActor") retain the flag across hits. [ScriptSurvives](../../src/game/jkx/sp/script/ActorPolicy.h "ScriptSurvives") requires a previously living actor, a lethal result and no bypass. [CheckScriptDeath](../../src/game/Actor.cpp "CheckScriptDeath") restores one health before running an available death callback. Rosh’s linked intervention occurs earlier. The setter review does not certify that encounter’s callback timing.
+- **Actor stats.** The [NPC dispatch](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_SetActor") accepts integer aggression 1 through 5 without clamping rejected values. The Jedi controller consumes that value. Undying is independent of invincibility. The NPC and [player paths](../../src/game/jkx/script/PlayerDispatch.inl "idPlayer::Event_SetActor") retain the flag across hits. [ScriptSurvives](../../src/game/jkx/sp/script/ActorPolicy.h "ScriptSurvives") requires a previously living actor, a lethal result and no bypass. [CheckScriptDeath](../../src/game/Actor.cpp "CheckScriptDeath") restores one health before running an available death callback. Rosh’s linked intervention occurs earlier. The setter review does not certify that encounter’s callback timing.
 - **Movement flags.** The NPC-only fall flag is read before fatal tumble anticipation in AI.cpp. Already committed falls and damage are separate decisions. Knockback can also be set on the player. When the scripted jump owns the native flag, the NPC setter changes the saved restoration value. The jump cleanup consumes and deletes that value. This matches the authored flag intent and leaves actual impulse-path coverage open.
 
 ## Shared SP signal and cinematic skip review
@@ -422,7 +438,7 @@ The native audit retains each generic blocker and additionally reports actor-spa
 
 Both SP Q3_SetSaberActive implementations accept explicit held blade state. Outcast requires a saber in hand. Academy also switches to a saber in inventory. Neither MP variant uses these campaign calls.
 
-[Player](../../src/game/jkx/sp/script/PlayerEvents.inl) selects an owned Academy saber before applying the request through [SetSaberActive](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::SetSaberActive"). [Jedi](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetSaberActive") preserve the scripted selection during cinematic or scripted ownership. A redundant request does not replay blade travel. General NPC inventory switches, dropped or flying hilts and retail weapon-change feedback remain outside this held-state result.
+[Player](../../src/game/jkx/script/PlayerDispatch.inl) selects an owned Academy saber before applying the request through [SetSaberActive](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::SetSaberActive"). [Jedi](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetSaberActive") preserve the scripted selection during cinematic or scripted ownership. A redundant request does not replay blade travel. General NPC inventory switches, dropped or flying hilts and retail weapon-change feedback remain outside this held-state result.
 
 TestScriptedIgnition checks both source titles and ordered on/off output. Offline generic translation reaches 724/1011 Academy and 895/1356 Outcast programs. Another 26 Academy programs translate under actor lifetime only. No campaign execution or map rebinding was checked.
 
@@ -2541,13 +2557,13 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Gate player input and weapon access](#scope-mission-player-lock)
 
-- **JK2SP, JK3SP** · partial · `mission.player-lock.sp.owner1` · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor`. FormatActorSet and PlayerEvents write script_player_locked and lock_player_weapons separately. Player and saber controls consume them. Complete weapon coverage is unconfirmed.
+- **JK2SP, JK3SP** · partial · `mission.player-lock.sp.owner1` · `src/game/jkx/script/PlayerDispatch.inl:idPlayer::Event_SetActor`. FormatActorSet and PlayerEvents write script_player_locked and lock_player_weapons separately. Player and saber controls consume them. Complete weapon coverage is unconfirmed.
 
 ### Implementation mission-power-limits
 
 [Apply script Force ranks and prohibitions](#scope-mission-power-limits)
 
-- **JK2SP, JK3SP** · partial · `mission.power-limits.sp.owner1` · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor`. SET maps player Force ranks and Academy-only powers. NPC flags restrict Force, mind tricks and acrobatics. Arbitrary NPC rank changes remain unverified.
+- **JK2SP, JK3SP** · partial · `mission.power-limits.sp.owner1` · `src/game/jkx/script/PlayerDispatch.inl:idPlayer::Event_SetActor`. SET maps player Force ranks and Academy-only powers. NPC flags restrict Force, mind tricks and acrobatics. Arbitrary NPC rank changes remain unverified.
 - **JK3MP** · missing. Q3_SetForcePowerLevel — Event_SetActor rejects multiplayer. No server actor-script path can apply script Force ranks and prohibitions.
 
 ### Implementation mission-prisoner-count
@@ -2756,7 +2772,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review mission-academy-force-ranks
 
-- **JK3SP** · Apply Academy-only scripted Force ranks · partial · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor` · `mission.academy-force-ranks.sp.review1`. FormatActorSet accepts Academy ranks. idPlayer::Event_SetActor resolves ForceRankJK3, writes integral 0–3 levels and stops effects on zero. The analogous NPC setter only accepts the scripted pull rank. Player notification and full NPC Q3_SetForcePowerLevel behavior are not established. [Prior evidence](#reverse-mission-academy-force-ranks)
+- **JK3SP** · Apply Academy-only scripted Force ranks · partial · `src/game/jkx/script/PlayerDispatch.inl:idPlayer::Event_SetActor` · `mission.academy-force-ranks.sp.review1`. FormatActorSet accepts Academy ranks. idPlayer::Event_SetActor resolves ForceRankJK3, writes integral 0–3 levels and stops effects on zero. The analogous NPC setter only accepts the scripted pull rank. Player notification and full NPC Q3_SetForcePowerLevel behavior are not established. [Prior evidence](#reverse-mission-academy-force-ranks)
 
 ### Review mission-camera-destruction
 
@@ -2982,7 +2998,7 @@ Compared Raven Outcast `85f5846` and Academy `d71d53e8` with OpenJK `260c59c2` a
 
 - **Dispatch and identity.** [FormatActorSet](../../src/tools/q3converter/Q3Icarus.cpp "FormatActorSet") separates server stubs from live properties. Academy MP and Outcast SP preserve fullName case, profile precedence and NULL removal independently of targetname. Academy SP has no such command. No new HUD field, save slot or network field. Two scalar GETs can compare live actor values or registers. Either failed read makes even inequality false. [ReadActorFloat](../../src/game/jkx/sp/script/ActorFields.inl "ReadActorFloat") retains the signed X minimum for width and the surprising SP desired pitch read for DYAW.
 - **Campaign decisions.** NPC walk and run speeds, turn rate, hearing, sight distance, vigilance and FOV feed movement and perception. The horizontal SDK cone takes twice the authored half angle. Pitch respects head limits and enemies retain yaw ownership. Team writes update native team registration separately from the preferred opponent. Free actors keep their authored affiliation with neutral SDK bookkeeping. Aggression and undying checks retain the earlier limits and damage path.
-- **Health and movement.** [Player writes](../../src/game/jkx/sp/script/PlayerEvents.inl "idPlayer::SetScriptActorValue") cap vitals against maximum health. Campaign zero health simulates death without a normal damage callback. Academy MP keeps spectators alive and sends active clients through death. Campaign NPCs can exceed their initial health. Academy server NPCs use the client cap and spend scripted armor after friendly-fire checks. Campaign friction and gravity use existing physics keys. The arena preserves NPC gravity across global changes but reports global gravity on GET.
+- **Health and movement.** [Player writes](../../src/game/jkx/script/PlayerDispatch.inl "idPlayer::SetScriptActorValue") cap vitals against maximum health. Campaign zero health simulates death without a normal damage callback. Academy MP keeps spectators alive and sends active clients through death. Campaign NPCs can exceed their initial health. Academy server NPCs use the client cap and spend scripted armor after friendly-fire checks. Campaign friction and gravity use existing physics keys. The arena preserves NPC gravity across global changes but reports global gravity on GET.
 - **Release differences.** OpenJK `fbb6aafa` restored several Academy server setters. The original MP gait, senses, facing requests and team stubs continue without running campaign logic. The converter emits a diagnostic with the field and instruction offset. Only SET_ANGLES actually sets the arena view. MP friction remains inactive. Matched stub behavior gives no credit for later OpenJK enhancements.
 - **Placement.** SET_ORIGIN retains velocity. [Copy](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_CopyScriptOrigin") resolves a live target in the same instance and applies a one-unit lift, velocity clear and 160 ms hold on actors. Teleport waits for an unoccupied destination at 100 ms intervals. Relocation resets path, blade and lag history where applicable. Movement hull expansion retains Q4 clearance checks.
 - **Batch checks.** Release game, client and native tests compiled. BSP, Raven text, combat policy, materials and saber sweep passed. [Actor script fixtures](../../tools/tests/native/IcarusTaskTest.inl) exercise the three interpreters, including zero health, a dynamic inequality, name eligibility, copied origin and server stub ordering. Combat policy checks cover clamping and pitch. Runtime qualification remains pending.

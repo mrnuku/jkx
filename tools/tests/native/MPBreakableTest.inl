@@ -1,6 +1,6 @@
 #include "../../../src/game/jkx/mp/Breakable.h"
 #include "../../../src/game/jkx/jk3mp/BrushPolicy.h"
-#include "../../../src/game/jkx/jk3mp/entity/ChunkPolicy.h"
+#include "../../../src/game/jkx/common/entity/ChunkPolicy.h"
 
 static_assert( jkx::BrushTeamProtected( true, false, 1, 1 ) );
 static_assert( !jkx::BrushTeamProtected( false, false, 1, 1 ) );

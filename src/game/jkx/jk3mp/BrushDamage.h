@@ -6,7 +6,7 @@
 #include "../sp/entity/BreakableModel.h"
 #include "../mp/vehicle/ArenaEmplaced.h"
 #include "Siege.h"
-#include "entity/BrushChunk.h"
+#include "../common/entity/BrushChunk.h"
 #include "../mp/BrushExplosion.h"
 
 namespace jkx {

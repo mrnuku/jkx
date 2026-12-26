@@ -22718,6 +22718,7 @@ void idPlayer::Event_SetArmor( float newArmor ) {
 #include "jkx/weapon/PlayerSaber.inl"
 
 #include "jkx/sp/script/PlayerEvents.inl"
+#include "jkx/script/PlayerDispatch.inl"
 #include "jkx/jk2sp/Taunt.inl"
 #include "jkx/jk3sp/Taunt.inl"
 

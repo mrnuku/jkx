@@ -21,7 +21,7 @@
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
 #include "../movement/Gait.h"
-#include "../sp/script/ScriptAnimation.h"
+#include "../jk3mp/script/ScriptPlayback.h"
 #include "../movement/Slope.h"
 #include "../movement/Impact.h"
 #include "../entity/ObjectTrajectory.h"
@@ -1575,7 +1575,7 @@ void jkxMultiplayerPlayer::ClearInstanceLimbsJK2MP( idEventQueue &queue ) {
 }
 
 #include "Grapple.inl"
-#include "ScriptAnimation.inl"
+#include "../jk3mp/script/PlayerAnimation.inl"
 
 void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {
 	// Initial connections get their baseline after all peer spawn messages.

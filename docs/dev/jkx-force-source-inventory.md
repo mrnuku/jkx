@@ -238,7 +238,7 @@ Outcast [`WP_InitForcePowers`](../../references/OpenJK/codeJK2/game/wp_saber.cpp
 
 ### Academy initial ranks · 2026-12-12
 
-The two builds of [q_shared.h](../../references/OpenJK/code/qcommon/q_shared.h) share the base Force ordering, then diverge under JK2_MODE. Player setup maps the authored fields by name rather than by table index. The Academy-only setters in [PlayerEvents.inl](../../src/game/jkx/sp/script/PlayerEvents.inl) accept rank zero for initialization only. Yavin1's runner successfully cleared absorb and restored saber throw rank one after reloading. The ordinary controls remain single-saber controls.
+The two builds of [q_shared.h](../../references/OpenJK/code/qcommon/q_shared.h) share the base Force ordering, then diverge under JK2_MODE. Player setup maps the authored fields by name rather than by table index. The Academy-only setters in [PlayerEvents.inl](../../src/game/jkx/script/PlayerDispatch.inl) accept rank zero for initialization only. Yavin1's runner successfully cleared absorb and restored saber throw rank one after reloading. The ordinary controls remain single-saber controls.
 
 ## Four-way source candidates
 
@@ -328,7 +328,7 @@ Academy `ForceSpeed` and [ForceSpeed](../../src/game/jkx/gamesys/PlayerForce.inl
 
 The shared player binding still routes Grip and Lightning through the historically named JK2 updates. Rank three selects the wide Lightning pass. [Throw resolution](../../src/game/jkx/sp/force/Throw.inl "ApplyForceThrow") covers actors and loose objects separately. These are source findings. The earlier playbacks retain their original scope and revision.
 
-The [Academy initializer](../../references/OpenJK/code/game/wp_saber.cpp#L14386) also sets the resource maximum and regeneration rate, clears live target references and distinguishes ordinary level-one saber offense and defense from cheat grants. [Actor rank setters](../../src/game/jkx/sp/script/PlayerEvents.inl "idPlayer::Event_SetActor") account for the authored rank changes described under Academy initial ranks. They only cover part of initialization. The Yavin runner check does not qualify every fresh spawn or cheat grant.
+The [Academy initializer](../../references/OpenJK/code/game/wp_saber.cpp#L14386) also sets the resource maximum and regeneration rate, clears live target references and distinguishes ordinary level-one saber offense and defense from cheat grants. [Actor rank setters](../../src/game/jkx/script/PlayerDispatch.inl "idPlayer::Event_SetActor") account for the authored rank changes described under Academy initial ranks. They only cover part of initialization. The Yavin runner check does not qualify every fresh spawn or cheat grant.
 
 ## Academy multiplayer specialization
 

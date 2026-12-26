@@ -3,7 +3,7 @@
 #include "BreakableBrush.h"
 #include "BreakableModel.h"
 #include "BrushPolicy.h"
-#include "../../jk3mp/entity/BrushChunk.h"
+#include "../../common/entity/BrushChunk.h"
 
 static const idEventDef EV_BreakableBrushDie( "<breakableBrushDie>", "E" );
 

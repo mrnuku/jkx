@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 74 mappings and 275 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 155 mappings and 552 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -356,22 +356,22 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 101 | 120 | 109 | 1 | 45 | 4 | 17 | 66 | 97 | 8 | 0 | 2 |
+| Player | 101 | 122 | 109 | 1 | 45 | 4 | 17 | 66 | 97 | 8 | 0 | 0 |
 | Combat | 26 | 46 | 39 | 0 | 0 | 0 | 0 | 18 | 12 | 7 | 0 | 7 |
 | World | 467 | 477 | 244 | 0 | 73 | 50 | 27 | 159 | 307 | 213 | 4 | 5 |
-| Presentation | 614 | 252 | 504 | 16 | 117 | 48 | 33 | 193 | 190 | 139 | 3 | 79 |
+| Presentation | 616 | 252 | 504 | 16 | 117 | 48 | 33 | 193 | 190 | 138 | 3 | 78 |
 | Systems | 76 | 93 | 57 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 1 |
 | Npc | 12 | 388 | 7 | 0 | 71 | 120 | 0 | 392 | 432 | 375 | 1 | 0 |
 | Jedi | 0 | 132 | 5 | 0 | 11 | 6 | 0 | 103 | 162 | 69 | 0 | 0 |
 | Saber | 181 | 87 | 139 | 0 | 137 | 10 | 15 | 106 | 94 | 6 | 0 | 47 |
 | Weapon | 313 | 249 | 256 | 0 | 9 | 4 | 4 | 45 | 95 | 4 | 0 | 4 |
 | Force | 29 | 133 | 155 | 1 | 1 | 0 | 4 | 78 | 41 | 5 | 0 | 9 |
-| Mission | 16 | 412 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 382 | 0 | 15 |
+| Mission | 16 | 412 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 384 | 0 | 13 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
 | Modes | 0 | 7 | 233 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 1 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 136 | 0 | 0 | 1 |
-| Total | 1835 | 2449 | 2091 | 18 | 644 | 249 | 143 | 1316 | 1943 | 1215 | 13 | 171 |
+| Total | 1837 | 2451 | 2091 | 18 | 644 | 249 | 143 | 1316 | 1943 | 1216 | 13 | 166 |
 
 ### Sharing by variant
 
@@ -379,10 +379,10 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,723 | 5,417 | 57 | 249 |
-| JK2MP | 4,144 | 3,969 | 32 | 143 |
-| JK3SP | 7,420 | 5,417 | 687 | 1,316 |
-| JK3MP | 7,714 | 3,969 | 1,802 | 1,943 |
+| JK2SP | 5,728 | 5,422 | 57 | 249 |
+| JK2MP | 4,146 | 3,971 | 32 | 143 |
+| JK3SP | 7,425 | 5,422 | 687 | 1,316 |
+| JK3MP | 7,717 | 3,971 | 1,803 | 1,943 |
 
 ### Candidate overlap
 
@@ -390,14 +390,14 @@ The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lis
 
 Of 728 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 485 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
 
-Of 1,743 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,343, some decisions in 132 and no confirmed decision in 268. These figures include decisions also used in multiplayer.
+Of 1,746 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,345, some decisions in 132 and no confirmed decision in 269. These figures include decisions also used in multiplayer.
 
 Of 1,599 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,225, some decisions in 82 and no confirmed decision in 292. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 736 | 8 |
-| SP | 1750 | 7 |
+| SP | 1751 | 5 |
 | MP | 1607 | 8 |
 | JK2 | 1 | 0 |
 | JK3 | 193 | 2 |
@@ -405,15 +405,15 @@ Of 1,599 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | JK2MP | 26 | 0 |
 | JK3SP | 585 | 2 |
 | JK3MP | 975 | 2 |
-| Other | 488 | 4 |
+| Other | 489 | 4 |
 
 ### Physical ownership
 
-12,087 mapped targets cover 6,470 resolved ranges (2,814 repeated) and 127 unresolved targets. 3,022 targets lie outside the JKX directory.
+12,087 mapped targets cover 6,472 resolved ranges (2,815 repeated) and 124 unresolved targets. 3,022 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1271 | 538 | 117 | 337 | 34 | 37 | 0 | 208 |
+| 1274 | 541 | 118 | 339 | 34 | 34 | 0 | 208 |
 
 A candidate needs caller and include review before relocation. [Placement audit](jkx-sourcemap-qualification.md#compare-physical-and-observed-ownership).
 
@@ -425,9 +425,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7094 unchanged | 4866 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7092 unchanged | 4871 relocated | 123 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
-5455 invalidated review axes across 1154 responsibilities. Prior evidence stays in the register.
+5459 invalidated review axes across 1155 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
@@ -449,7 +449,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 4 | 18 | 28 | 0 |
 | jk3sp | 2 | 4 | 32 | 0 |
 
-154,913 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
+149,536 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
 
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.2 · runtime requalification required
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.m13 · runtime requalification required
@@ -543,13 +543,8 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk2sp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.sp.worldscript · runtime requalification required
 - jk3sp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.sp.worldscript · runtime requalification required
 - jk3sp world.tie-bomb · pending behavior, callTree via world.tie-bomb.sp.w8 · runtime requalification required
-- jk2sp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.sp.m4 · runtime requalification required
-- jk3sp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.sp.m4 · runtime requalification required
-- jk3mp mission.actor-relocation · pending behavior, callTree via mission.actor-relocation.mp.m4 · runtime requalification required
 - jk2sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
 - jk3sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
-- jk2sp player.animation-timescale · pending behavior, callTree via player.animation-timescale.sp.owner1 · runtime requalification required
-- jk3sp player.animation-timescale · pending behavior, callTree via player.animation-timescale.sp.owner1 · runtime requalification required
 - jk2mp modes.voice-command · pending behavior, callTree via modes.voice-command.mp.d3 · runtime requalification required
 - jk3mp modes.voice-command · pending behavior, callTree via modes.voice-command.mp.d3 · runtime requalification required
 - jk2mp force.mp-validation · pending behavior, callTree via force.mp-validation.mp.owner1 · runtime requalification required
@@ -654,9 +649,9 @@ The schema 6 register tracks three independent reviews per variant. Counts below
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 443 | 1071 | 1063 | 1076 | 395 |
+| JK2SP | 443 | 1072 | 1064 | 1077 | 395 |
 | JK2MP | 632 | 1002 | 998 | 1002 | 600 |
-| JK3SP | 270 | 1086 | 1079 | 1089 | 220 |
+| JK3SP | 270 | 1087 | 1080 | 1090 | 220 |
 | JK3MP | 256 | 1049 | 1047 | 1049 | 229 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
