@@ -43,54 +43,39 @@ bool jkx::playerSetupMP_t::Visible( const forceMenu_t &menu, const idStr &item )
 	if ( !player || item.IsEmpty( ) ) {
 		return false;
 	}
-	const idStr group = page->GetString( item + "_group" );
-	if ( !group.Icmp( "highlights" ) || !item.Icmp( "nameglow" ) ) {
+	if ( !SetupGateMP( *page->GetString( item + "_cvartest" ) != 0, SetupGameTypeMP( menu ),
+					   page->GetInt( item + "_showcvar" ), page->GetInt( item + "_hidecvar" ) ) ) {
+		return false;
+	}
+	const char *name  = page->GetString( item + "_name" );
+	const char *group = page->GetString( item + "_group" );
+	if ( MenuMatches( name, group, "highlights" ) || MenuMatches( name, group, "nameglow" ) ) {
 		// Menu_SetNext/PrevCursorItem also runs mouseEnter on the newly
 		// focused item. The real pointer retains its independent position.
-		const idStr over = Key( menu.pointer ? hover : focus );
-		if ( !item.Icmp( "nameglow" ) ) {
-			return !over.Icmp( "namefield" );
+		const idStr over = page->GetString( Key( menu.pointer ? hover : focus ) + "_name" );
+		if ( !over.Icmp( "namefield" ) ) {
+			return MenuMatches( name, group, "nameglow" );
 		}
 		if ( !over.Icmp( "applycurrent" ) ) {
-			return !item.Icmp( "applyjoinButton" );
+			return MenuMatches( name, group, "applyjoinButton" );
 		}
-		return !item.Icmp( over + "Button" ) ||
-			   ( !over.Icmp( "configforcebutton" ) && !item.Icmp( "configforcebuttonback" ) );
-	}
-	if ( !page->GetBool( item + "_visible", "1" ) ) {
-		return false;
-	}
-	const int type = 1 << SetupGameTypeMP( menu );
-	const int show = page->GetInt( item + "_showcvar" );
-	if ( ( show && !( show & type ) ) || ( page->GetInt( item + "_hidecvar" ) & type ) ) {
-		return false;
-	}
-	const bool force = menu.jedi && !menu.AllocationDisabled( );
-	if ( !group.Icmp( "yesforce" ) || !group.Icmp( "noforce" ) ) {
-		return force == !group.Icmp( "yesforce" );
-	}
-	if ( !group.Icmp( "yessaber" ) || !group.Icmp( "nosaber" ) ) {
-		const bool saber = menu.powers.level[ forceLoadout_t::SaberOffense ] > 0;
-		if ( saber != !group.Icmp( "yessaber" ) ) {
-			return false;
+		if ( !over.Icmp( "configforcebutton" ) ) {
+			return MenuMatches( name, group, "configforcebuttonback" );
 		}
-		// The two Outcast UI_EFFECTS items have no cvarTest of their own.
-		if ( !item.Icmp( "effectfield" ) || !item.Icmp( "effectfield2" ) ) {
-			return menu.teams == !item.Icmp( "effectfield2" );
-		}
+		return MenuMatches( name, group, over + "Button" );
 	}
-	const setupActionMP_t action = Action( item );
-	if ( action == setupActionMP_t::ROLE || SetupTeamMP( action ) != teamRequestMP_t::COUNT ||
-		 action == setupActionMP_t::APPLY ) {
-		return SetupActionMP( action, menu, player->spectating, false );
-	}
-	return true;
+	return SetupGroupMP( menu, player->spectating, name, group, page->GetBool( item + "_visible" ) );
+}
+
+bool jkx::playerSetupMP_t::Enabled( const forceMenu_t &menu, const idStr &item ) const {
+	return SetupGateMP( *page->GetString( item + "_cvartest" ) != 0, SetupGameTypeMP( menu ),
+						page->GetInt( item + "_enablecvar" ), page->GetInt( item + "_disablecvar" ) );
 }
 
 bool jkx::playerSetupMP_t::Active( const forceMenu_t &menu, const idStr &item ) const {
 	const setupActionMP_t action = Action( item );
 	if ( action == setupActionMP_t::NONE || ( action == setupActionMP_t::HEAD && !heads.Num( ) ) ||
-		 !Visible( menu, item ) ) {
+		 page->GetBool( item + "_decoration" ) || !Visible( menu, item ) || !Enabled( menu, item ) ) {
 		return false;
 	}
 	return SetupActionMP( action, menu, gameLocal.GetLocalPlayer( )->spectating,

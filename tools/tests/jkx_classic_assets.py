@@ -235,10 +235,16 @@ def check_player_setup(batch, title, defs):
         if not fields[f"{name}_name"] or len(fields[f"{name}_rect"].split()) != 4:
             raise ValueError(f"{title} player setup missing item {name}")
     rect = tuple(map(float, fields["headlist_rect"].split()))
-    if rect != ((40, 115, 404, 194) if academy else (125, 140, 388, 82)):
+    if rect != ((42, 117, 404, 194) if academy else (127, 142, 388, 82)):
         raise ValueError(f"{title} player setup headlist offset")
     if fields["forcetitle_group"] != "yesforce" or fields["forcetitle_2_group"] != "noforce":
         raise ValueError(f"{title} conditional Force groups collapsed")
+    if (fields["setside_decoration"] != "1" or fields["setcolor_2_decoration"] != "1"
+            or fields["setcolor_2_name"] != "setcolor" or fields["applyjoin_group"] != "playerforcejoin"):
+        raise ValueError(f"{title} player setup decoration or action identity lost")
+    if not academy and (fields["nosaber_2_name"] != "nosaber" or fields["nosaber_2_group"] != "sabernoneconfigme"
+                        or fields["nosaber_visible"] != "0" or fields["nosaber_2_visible"] != "0"):
+        raise ValueError("Outcast player setup saber captions collapsed")
     teams = str(960 if academy else 480)
     if (fields["setcolor_hidecvar"] != teams or fields["setcolor_2_showcvar"] != teams
             or fields["forcetitle_3_showcvar"] != "2" or fields["forcetitle_4_showcvar"] != "4"):
@@ -289,6 +295,17 @@ def check_menu(game, title=None):
         values = dict(entries)
         if len(values) != len(entries):
             raise ValueError(f"Duplicate {name} field")
+        for page, count in enumerate((4, 6, 6, 6)):
+            prefix = f"pad{page}_"
+            controls = {values[prefix + f"item{i}"] for i in range(count)}
+            if len(controls) != count or int(values[prefix + "count"]) != count:
+                raise ValueError(f"{name} duplicate or missing actions on page {page}")
+            for item in controls:
+                rect = tuple(map(float, values[prefix + "rect" + item].split()))
+                if len(rect) != 4 or min(rect[2:]) <= 0:
+                    raise ValueError(f"{name} invalid control rectangle on page {page}")
+        if variant == "jk3" and (values["pad2_rect8"] != "26 131 253 250" or values["pad2_glow7"] != "0 73 320 24"):
+            raise ValueError("Academy Moves list border or hover rectangle")
         if variant == "jk2":
             expected = {"lefthud": (0, 400, 80, 80), "righthud": (560, 400, 80, 80),
                         "iconbackground": (30, 410, 0, 0)}

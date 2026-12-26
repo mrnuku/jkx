@@ -68,7 +68,9 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		}
 		const idVec4 rect = setup.Rect( item );
 		const bool	 highlight = i == focus || ( colorFocus && !item.Icmp( "effectentry" ) );
-		const idVec4 fore	   = highlight ? colorWhite : page.GetVec4( item + "_forecolor", "1 1 1 1" );
+		const idVec4 fore	   = !setup.Enabled( menu, item ) ? page.GetVec4( "disablecolor", ".5 .5 .5 1" )
+								 : highlight				  ? colorWhite
+															  : page.GetVec4( item + "_forecolor", "1 1 1 1" );
 		const idVec4 back = page.GetVec4( item + "_backcolor", "0 0 0 0" );
 		const idStr	 name = page.GetString( item + "_name" );
 		if ( !name.Icmp( "headlist" ) ) {

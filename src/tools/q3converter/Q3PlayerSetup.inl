@@ -152,7 +152,7 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 static bool PlayerSetupFieldMP( idLexer &lexer, const idStr &title, idStr key, idDict &item, idStrList &labels ) {
 	key.ToLower( );
 	idToken value;
-	if ( key == "showcvar" || key == "hidecvar" ) {
+	if ( key == "showcvar" || key == "hidecvar" || key == "enablecvar" || key == "disablecvar" ) {
 		if ( !lexer.CheckTokenString( "{" ) ) {
 			return false;
 		}
@@ -276,7 +276,10 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 				return false;
 			}
 		}
-		if ( token != "}" || !item.FindKey( "name" ) || !item.FindKey( "rect" ) ) {
+		// All four predicates in this page's typed format use game type
+		// numbers. Never interpret another cvar as a game type.
+		if ( token != "}" || !item.FindKey( "name" ) || !item.FindKey( "rect" ) ||
+			 idStr::Icmp( item.GetString( "cvartest", "ui_about_gametype" ), "ui_about_gametype" ) ) {
 			return false;
 		}
 		const idStr name	   = item.GetString( "name" );
@@ -284,11 +287,10 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 		seen.SetInt( name, occurrence );
 		const idStr unique = occurrence == 1 ? name : name + va( "_%d", occurrence );
 		fields.Set( va( "item%d", count++ ), unique );
-		idVec4		 rect = item.GetVec4( "rect" );
-		const idVec4 menu = fields.GetVec4( "rect" );
-		rect.x += menu.x;
-		rect.y += menu.y;
-		item.SetVec4( "rect", rect );
+		const float parentBorder = fields.GetInt( "border" ) ? fields.GetFloat( "bordersize", "1" ) : 0;
+		const float itemBorder	 = item.GetInt( "border" ) ? item.GetFloat( "bordersize", "1" ) : 0;
+		item.SetVec4( "rect",
+					  MenuScreenRect( fields.GetVec4( "rect" ), item.GetVec4( "rect" ), parentBorder, itemBorder ) );
 		for ( int i = 0; i < item.GetNumKeyVals( ); ++i ) {
 			const idKeyValue *entry = item.GetKeyVal( i );
 			fields.Set( unique + "_" + entry->GetKey( ), entry->GetValue( ) );

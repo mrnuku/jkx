@@ -24,6 +24,39 @@ constexpr bool PlayerSetupActionsMP( bool academy ) {
 
 static_assert( PlayerSetupActionsMP( false ) );
 static_assert( PlayerSetupActionsMP( true ) );
+
+constexpr bool SetupGroupsX6( ) {
+	jkx::forceMenu_t menu;
+	if ( !jkx::SetupGroupMP( menu, false, "NoSaber", "sabernonegroup", false ) ||
+		 !jkx::SetupGroupMP( menu, false, "nosaber", "sabernoneconfigme", false ) ||
+		 !jkx::SetupGroupMP( menu, false, "stunbatonicon", "nosaber", false ) ||
+		 jkx::SetupGroupMP( menu, false, "applyred", "playerforcered", true ) ) {
+		return false;
+	}
+	menu.disabled = 1;
+	if ( jkx::SetupGroupMP( menu, false, "nosaber", "sabernoneconfigme", false ) ||
+		 !jkx::SetupGroupMP( menu, false, "nosaber", "sabernonegroup", false ) ||
+		 jkx::SetupGroupMP( menu, false, "forcetitle", "yesforce", true ) ||
+		 !jkx::SetupGroupMP( menu, false, "forcetitle", "noforce", false ) ) {
+		return false;
+	}
+	menu.teams											   = true;
+	menu.powers.level[ jkx::forceLoadout_t::SaberOffense ] = 1;
+	if ( !jkx::SetupActionMP( jkx::setupActionMP_t::COLOR, menu, true, false ) ||
+		 jkx::SetupGroupMP( menu, false, "nosaber", "sabernonegroup", true ) ) {
+		return false;
+	}
+	menu.powers.level[ jkx::forceLoadout_t::SaberOffense ] = 0;
+	menu.academy										   = true;
+	menu.freeSaber										   = true;
+	return jkx::SetupGroupMP( menu, false, "forcetitle", "yesforce", true ) &&
+		   jkx::SetupGroupMP( menu, false, "applyblue", "playerforceblue", false ) &&
+		   !jkx::SetupGroupMP( menu, false, "nosaber", "sabernonegroup", true );
+}
+
+static_assert( SetupGroupsX6( ) );
+static_assert( jkx::SetupGateMP( false, 5, 0, 480 ) && !jkx::SetupGateMP( true, 5, 0, 480 ) );
+static_assert( jkx::SetupGateMP( true, 5, 480, 0 ) && !jkx::SetupGateMP( true, 0, 480, 0 ) );
 static_assert( jkx::SetupHeadHitMP( false, 383, 63, 1, 7 ) == 6 );
 static_assert( jkx::SetupHeadHitMP( false, 0, 64, 0, 7 ) == -1 );
 static_assert( jkx::SetupHeadHitMP( true, 0, 130, 6, 19 ) == 18 );

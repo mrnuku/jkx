@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../hud/MenuCondition.h"
 #include "ArenaTeam.h"
 #include "ForceMenu.h"
 
@@ -48,12 +49,60 @@ constexpr bool SetupActionMP( setupActionMP_t action, const forceMenu_t &menu, b
 			return !special && menu.jedi && !menu.AllocationDisabled( ) &&
 				   ( action != control::SIDE || menu.CanChangeSide( ) );
 		case control::COLOR:
-			return !menu.academy && !menu.teams && menu.powers.level[ forceLoadout_t::SaberOffense ] > 0;
+			return !menu.academy && ( !menu.teams || watching ) &&
+				   menu.powers.level[ forceLoadout_t::SaberOffense ] > 0;
 		case control::SKIN:
 			return !menu.teams;
 		default:
 			return false;
 	}
+}
+
+// Menu_ShowItemByName applies to every matching name OR group, including
+// initially hidden decorations. The importer suffixes only storage keys.
+constexpr bool SetupGroupMP( const forceMenu_t &menu, bool watching, const char *name, const char *group,
+							 bool visible ) {
+	const bool force = menu.jedi && !menu.AllocationDisabled( );
+	const bool saber = menu.powers.level[ forceLoadout_t::SaberOffense ] > 0 || ( menu.academy && menu.freeSaber );
+	if ( MenuMatches( name, group, "nosaber" ) ) {
+		visible = !saber;
+	} else if ( MenuMatches( name, group, "yessaber" ) ) {
+		visible = saber;
+	}
+	// Outcast first reveals both nosaber captions, then suppresses the
+	// configuration hint when saber attack cannot be bought.
+	if ( !force && MenuMatches( name, group, "sabernoneconfigme" ) ) {
+		return false;
+	}
+	if ( MenuMatches( name, group, "yesforce" ) ) {
+		return force;
+	}
+	if ( MenuMatches( name, group, "noforce" ) ) {
+		return !force;
+	}
+	if ( MenuMatches( name, group, "jedinonjedi" ) ) {
+		return menu.chooseJedi;
+	}
+	if ( MenuMatches( name, group, "playerapply" ) ) {
+		return SetupActionMP( setupActionMP_t::APPLY, menu, watching, false );
+	}
+	if ( MenuMatches( name, group, "playerforcejoin" ) ) {
+		return SetupActionMP( setupActionMP_t::JOIN, menu, watching, false );
+	}
+	if ( MenuMatches( name, group, "playerforcered" ) || MenuMatches( name, group, "playerforceblue" ) ) {
+		return SetupActionMP( setupActionMP_t::RED, menu, watching, false );
+	}
+	return visible || MenuMatches( name, group, "playerforcespectate" );
+}
+
+// Item_EnableShowViaCvar ignores a list with no cvarTest. The authored
+// setup lists are numeric game types, stored as one bit per complete token.
+constexpr bool SetupGateMP( bool hasTest, int gameType, int positive, int negative ) {
+	if ( !hasTest ) {
+		return true;
+	}
+	const int bit = gameType >= 0 && gameType <= 9 ? 1 << gameType : 0;
+	return ( !positive || ( positive & bit ) ) && !( negative & bit );
 }
 
 constexpr teamRequestMP_t SetupTeamMP( setupActionMP_t action ) {

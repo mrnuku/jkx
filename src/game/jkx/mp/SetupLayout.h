@@ -35,12 +35,13 @@ struct playerSetupMP_t {
 				   : "";
 	}
 
-	static setupActionMP_t Action( const idStr &item ) {
+	setupActionMP_t Action( const idStr &item ) const {
 		static const char *names[] = {
 			"",		   "applycurrent", "applyjoin", "applyred",	   "applyblue", "applyspectate", "configforcebutton",
 			"setside", "jedinonjedi",  "saber",		"effectfield", "setcolor",	"headlist",		 "namefield" };
+		const char *name = page->GetString( item + "_name" );
 		for ( int i = 1; i < int( sizeof( names ) / sizeof( names[ 0 ] ) ); ++i ) {
-			if ( !item.Icmp( names[ i ] ) ) {
+			if ( !idStr::Icmp( name, names[ i ] ) ) {
 				return static_cast<setupActionMP_t>( i );
 			}
 		}
@@ -48,6 +49,7 @@ struct playerSetupMP_t {
 	}
 
 	bool Visible( const forceMenu_t &menu, const idStr &item ) const;
+	bool Enabled( const forceMenu_t &menu, const idStr &item ) const;
 	bool Active( const forceMenu_t &menu, const idStr &item ) const;
 };
 
