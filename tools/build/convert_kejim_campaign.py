@@ -36,7 +36,7 @@ CHAIR = "models/map_objects/imp_mine/turret_chair"
 PAS = "models/items/psgun"
 # pas_think plays frames [0, 11) at 0.8 of Ghoul2's 20 Hz and holds the last.
 PAS_CLIPS = {"packed": (0, 1, 1), "deploy": (0, 11, 16), "idle": (10, 1, 1)}
-WEAPON_EFFECT_MEDIA = ("models/jk2/demp2_shell.lwo", "textures/jk2/demp2_shell.jpg",
+WEAPON_EFFECT_MEDIA = ("models/jk2/demp2_shell.lwo", "textures/jkx/gfx/effects/plasma.jpg",
                   "materials/jk2/demp2_shell.mtr", "effects/jk2/demp2_shell_1300_2.fx",
                         "effects/jk2/demp2_shell_1300_4.fx",
                         "effects/jk2/demp2_shell_1300_6.fx",
@@ -600,7 +600,7 @@ def retail_member(retail: Path, member: str, limit: int, *, title: str = "jk2") 
 
 
 def export_force_puff(run, game: Path, retail: Path | None) -> Path:
-    sample = Path("textures/jk2/force_push.jpg")
+    sample = Path("textures/jk2/gfx/effects/force_push.jpg")
     target = game / sample
     if not target.is_file():
         if retail is None:

@@ -1,36 +1,6 @@
 static bool ExportHudImageBounded( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,
 								   const char *folder, uint64_t byteLimit ) {
-	idStr leaf;
-	source.ExtractFileName( leaf );
-	assetReference_t ref;
-	idList<byte>	 bytes;
-	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, byteLimit ) ) {
-		common->Warning( "jkxQ3Convert: missing arena HUD art %s", source.c_str( ) );
-		return false;
-	}
-#ifdef JKX_SETUP
-	if ( InstalledImage( ref.name, bytes, path ) ) {
-		return true;
-	}
-#endif
-	if ( !SharedSource( source, bytes, "image", path ) ) {
-		path = outputNamespace.Assets( "textures" ) + ( folder ? folder + leaf : ref.name );
-	}
-	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
-	if ( static_cast<idFile *>( prior ) != NULL ) {
-		idList<byte> existing;
-		existing.SetNum( bytes.Num( ) );
-		if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
-			 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: conflicting arena HUD art %s", path.c_str( ) );
-			return false;
-		}
-	} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
-		return false;
-	} else {
-		owned.Append( path );
-	}
-	return true;
+	return BindRetailArt( assets, owned, source, path, byteLimit, folder );
 }
 
 static bool ExportHudImage( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,

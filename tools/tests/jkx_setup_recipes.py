@@ -151,7 +151,7 @@ def check_contact_audio(archive, members, title, *, installed=False):
             raise ValueError("Incorrect Outcast contact bank")
         crystal = "sound/jk2/player/enlightenment.wav"
         receipt = archive.read("models/jk2/forcegem.files").decode().splitlines()
-        required = {crystal, "models/jk2/items/forcegem.lwo", "textures/jk2/forcegem_icon2.tga"}
+        required = {crystal, "models/jk2/items/forcegem.lwo", "textures/jk2/gfx/hud/forcegem_icon2.tga"}
         if not required <= set(receipt) or len(receipt) != len(set(receipt)) or set(receipt).difference(members):
             raise ValueError("Incomplete Force crystal dependencies")
         waves.append(crystal)

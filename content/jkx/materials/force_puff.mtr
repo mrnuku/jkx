@@ -6,7 +6,7 @@ jk2/force/puff
 	{
 		blend add
 		zeroClamp
-		map textures/jk2/force_push.jpg
+		map textures/jk2/gfx/effects/force_push.jpg
 		colored
 	}
 }

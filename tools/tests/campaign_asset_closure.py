@@ -124,7 +124,7 @@ class CampaignAssetClosure(unittest.TestCase):
         ])
         for sample in module.OUTCAST_GAMEPLAY_SOUNDS + module.OUTCAST_SABER_SOUNDS + module.PLAYER_SABER_SOUNDS:
             self.assertIn(game / sample, checked)
-        for media in ("models/jk2/demp2_shell.lwo", "textures/jk2/demp2_shell.jpg",
+        for media in ("models/jk2/demp2_shell.lwo", "textures/jkx/gfx/effects/plasma.jpg",
                       "materials/jk2/demp2_shell.mtr", "effects/jk2/demp2_shell_1300_2.fx",
                       "effects/jk2/demp2_shell_1300_4.fx",
                       "effects/jk2/demp2_shell_1300_6.fx",

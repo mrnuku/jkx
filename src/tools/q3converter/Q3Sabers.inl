@@ -35,9 +35,24 @@ static bool SaberPresentationMedia( assetSet_t &assets, idStr &shaders ) {
 			common->Printf( "Academy sword fall sample unavailable %s\n", source.c_str( ) );
 		}
 	}
-	return CopyImage( assets, "gfx/effects/sabers/swordtrail.jpg", "textures/jk3/swordtrail.jpg" ) &&
-		   CopyImage( assets, "gfx/damage/saberburnmark2.tga", "textures/jk3/saberburnmark2.tga" ) &&
-		   CopyImage( assets, "gfx/damage/saberglowmark.jpg", "textures/jk3/saberglowmark.jpg" );
+	idStr trail = "textures/jk3/gfx/effects/sabers/swordtrail.jpg";
+	idStr burn	= "textures/jk3/gfx/damage/saberburnmark2.tga";
+	idStr glow	= "textures/jk3/gfx/damage/saberglowmark.jpg";
+	if ( !CampaignImage( assets, "gfx/effects/sabers/swordtrail.jpg", trail ) ||
+		 !CampaignImage( assets, "gfx/damage/saberburnmark2.tga", burn ) ||
+		 !CampaignImage( assets, "gfx/damage/saberglowmark.jpg", glow ) ) {
+		return false;
+	}
+	// Academy's saber mark combines a burn and a noisy additive glow.
+	const idStr materials = va( "jk3/saber/sword_trail\n{\nsort close\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nblend add\nclamp\nmap %s\nvertexColor\n}\n}\n"
+								"table jkxSaberMarkNoise {\n"
+								"{ 1, 0.61, 1.23, 0.86, 1.48, 0.93, 1.08, 0.52, 1.33, 1.14, 0.78, 1.05 }\n}\n"
+								"gfx/damage/saberglowmark\n{\ntranslucent\npolygonOffset\nnoShadows\n"
+								"{\nblend blend\nclamp\nmap %s\n}\n"
+								"{\nblend add\nclamp\nmap %s\nrgb jkxSaberMarkNoise[ time * 2 ]\n}\n}\n",
+								trail.c_str( ), burn.c_str( ), glow.c_str( ) );
+	return WriteText( "materials/jk3/sabers.mtr", materials );
 }
 
 // Resolve source identity here, never from mounted game data.

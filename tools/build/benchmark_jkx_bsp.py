@@ -49,9 +49,8 @@ models/jk2/security_camera_head.lwo models/jk2/sentry.md5mesh models/jk2/stormtr
 models/jk2/stormtrooper_crouch_idle.md5anim models/jk2/stormtrooper_crouch_walk.md5anim
 models/jk2/stormtrooper_ranged_attack.md5anim sound/floor_stations.sndshd sound/gonk.sndshd
 sound/jk2/weapons/bryar/alt_fire.wav sound/jk2/weapons/bryar/altcharge.wav sound/jk2/weapons/bryar/fire.wav
-sound/player_bryar.sndshd sound/security_cameras.sndshd textures/jk2/bryar_blob.tga
-textures/jk2/bryar_front.jpg textures/jk2/bryar_glow.jpg textures/jk2/bryar_icon.tga
-textures/jk2/bryar_side.jpg textures/jk2/core_beam.jpg
+sound/player_bryar.sndshd sound/security_cameras.sndshd
+textures/jk2/core_beam.jpg
 """.split()
 
 

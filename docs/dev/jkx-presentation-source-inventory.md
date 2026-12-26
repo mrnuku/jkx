@@ -8016,3 +8016,24 @@ common images by SHA-256. Filtering either title's packages left all
 applicable stage inputs present. This checks dependencies without
 running a live uninstall. Native material fixtures and 14 archive
 tests passed. Fresh clangd diagnostics reported warnings only.
+
+## Q6 weapon image bindings
+
+The native image resolver now serves Outcast weapon stages and interface
+art. A pack lends the verified winning member, while loose exports check
+existing bytes before writing. Rollback owns only new files. Classic HUD
+and inventory names remain stable. For icons that formerly depended on
+implicit material creation the generator emits the blend, color and clamp
+operations of `idMaterial::SetDefaultText`. The two deployables and rocket
+ammunition retain their existing explicit GUI stages. The three Academy
+saber inputs are resolved by `SaberPresentationMedia` in the Academy
+campaign export. The noise table and both shader names move with them.
+
+Rechecked the eight mapped Bryar, repeater and disruptor targets against
+the warm resolver. The weapon dispatch split in `ba2bb07a0` still calls
+the same exporters. `BindWeaponImages` and `BindRetailArt` replace local
+file ownership. Repeater layer order and transient timing remain intact.
+Both smoke passes still use their original scroll and scale. The effect
+graphs from the disruptor and DEMP2 work in `2b5666448` retain their
+selection and timing. These are source and generated asset checks.
+No gameplay outcome or sharing scope changes.

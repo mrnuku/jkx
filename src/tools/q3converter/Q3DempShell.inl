@@ -2,11 +2,10 @@
 // shell independent of the DEMP2 projectile sprite and its shorter impact flash.
 static bool ExportDempShell( assetSet_t &assets ) {
 	const idStr model	 = "models/jk2/demp2_shell.lwo";
-	const idStr image	 = "textures/jk2/demp2_shell.jpg";
+	idStr		image;
 	const idStr material = "materials/jk2/demp2_shell.mtr";
 	// BSE registers one named graph per effect file.
 	const idStr paths[]	 = { model,
-							 image,
 							 material,
 							 "effects/jk2/demp2_shell_1300_2.fx",
 							 "effects/jk2/demp2_shell_1300_4.fx",
@@ -48,12 +47,13 @@ static bool ExportDempShell( assetSet_t &assets ) {
 	settings.outputLimit	   = output;
 	lwoReport_t	  report;
 	idFile_Memory file;
-	if ( !WriteLwoStaticMeshes( meshes, file, settings, report ) || report.references > limits.maximumReferences ||
-		 !assets.Find( "gfx/effects/plasma.jpg", source ) || !assets.Read( source, bytes, 1024u * 1024u ) ||
-		 assets.Diagnostic( ).references > limits.maximumReferences - report.references ) {
+	if ( !WriteLwoStaticMeshes( meshes, file, settings, report ) || report.references > limits.maximumReferences ) {
 		return false;
 	}
-
+	idStrList owned;
+	if ( !BindRetailArt( assets, owned, "gfx/effects/plasma.jpg", image, 1024u * 1024u, NULL, &output ) ) {
+		return false;
+	}
 	// gfx2.shader: gfx/effects/demp2shell uses two additive scrolling stages.
 	idStr materials = "jkx/demp2/shell\n{\nnoShadows\ntranslucent\ntwoSided\n";
 	materials += "{\nblend add\nmap " + image + "\nvertexColor\nscale 2,3\nscroll time,time * 0.5\n}\n";
@@ -84,12 +84,12 @@ static bool ExportDempShell( assetSet_t &assets ) {
 		}
 	}
 
-	idList<idStr> owned;
-	bool		  complete = PublishSceneMedia( model, file.GetDataPtr( ), file.Length( ), output, owned ) &&
-							 PublishSceneMedia( image, bytes.Ptr( ), bytes.Num( ), output, owned ) &&
-							 PublishSceneMedia( material, materials.c_str( ), materials.Length( ), output, owned );
+
+	bool complete = PublishSceneMedia( model, file.GetDataPtr( ), file.Length( ), output, owned ) &&
+					assets.Diagnostic( ).references <= limits.maximumReferences - report.references &&
+					PublishSceneMedia( material, materials.c_str( ), materials.Length( ), output, owned );
 	for ( int i = 0; complete && i < int( sizeof( graphs ) / sizeof( graphs[ 0 ] ) ); ++i ) {
-		complete = PublishSceneMedia( paths[ i + 3 ], graphs[ i ].c_str( ), graphs[ i ].Length( ), output, owned );
+		complete = PublishSceneMedia( paths[ i + 2 ], graphs[ i ].c_str( ), graphs[ i ].Length( ), output, owned );
 	}
 	if ( complete ) {
 		return true;

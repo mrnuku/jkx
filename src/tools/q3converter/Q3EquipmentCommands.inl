@@ -192,15 +192,10 @@ static bool DispatchEquipmentCommand( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "jk2-force-puff" ) ) {
 		assetSet_t		 assets;
-		assetReference_t ref;
-		idList<byte>	 bytes;
-		const idStr		 output = "textures/jk2/force_push.jpg";
-		idFileLocal		 existing(
-			fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( output, "fs_savepath" ) ) );
-		if ( !OpenSources( args.Argv( 2 ), assets ) || !assets.Find( "gfx/effects/force_push.jpg", ref ) ||
-			 !assets.Read( ref, bytes, 1024u * 1024u ) || !bytes.Num( ) || static_cast<idFile *>( existing ) != NULL ||
-			 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
-			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
+		idStr			 output;
+		idStrList		 owned;
+		if ( !OpenSources( args.Argv( 2 ), assets ) ||
+			 !BindRetailArt( assets, owned, "gfx/effects/force_push.jpg", output, 1024u * 1024u ) ) {
 			common->Warning( "jkxQ3Convert: failed to export Force puff" );
 		}
 		return true;
