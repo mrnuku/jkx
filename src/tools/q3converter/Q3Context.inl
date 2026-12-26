@@ -40,8 +40,10 @@ struct conversionContext_t {
 	sourceIndex_t	   index;
 	conversionContext_t *recipe		   = NULL;
 	sceneMedia_t		*media		   = NULL;
+	campaignOutput_t	*installedOutput = NULL;
 	idDict				 installedSounds;
 	idDict				 installedImages;
+	idDict				 skySources;
 	idList<boundItem_t>	 items;
 	idDict				 animatedScenery;
 	int					 sceneryUses   = 0;

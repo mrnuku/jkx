@@ -320,7 +320,18 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 	char			 hashes[ 6 ][ 65 ];
 	bool			 fallback[ 6 ] = { false };
 	idStr			 paths[ 9 ];
-	const idStr		 cube	   = outputNamespace.Assets( "textures" ) + stem + "/sky";
+	idStr			 cube = outputNamespace.Assets( "textures" ) + stem + "/sky";
+	// Each scene still resolves and verifies its own sky. SelectScene merges
+	// equal faces into the title bank only after comparing their output bytes.
+	bool installed = false;
+	if ( outputNamespace.academy && InstalledCampaignEffects( assets ) &&
+		 !idStr::Cmpn( plan.skyBox, "textures/skies/", 15 ) ) {
+		const idStr root = outputNamespace.Assets( "textures" ) + ( plan.skyBox + 9 ) + "/sky";
+		if ( root.Length( ) + sizeof( "_forward.tga" ) <= sizeof( plan.skyBox ) ) {
+			cube	  = root;
+			installed = true;
+		}
+	}
 	nativeName				   = outputNamespace.Assets( "textures" ) + stem + "/material";
 	int					  edge = 0;
 	uint64_t			  peak = 0;
@@ -351,19 +362,36 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 	paths[ 6 ] = outputNamespace.Assets( "source" ) + stem + ".shader";
 	paths[ 7 ] = outputNamespace.Assets( "source" ) + stem + ".sky.json";
 	paths[ 8 ] = outputNamespace.Assets( "materials" ) + stem + ".mtr";
-	for ( int i = 0; i < 9; ++i ) {
+	// Multiple shaders in one scene may also select the same skyParms.
+	// Never borrow a loose file or remove the first shader's faces on failure.
+	int	  first = 0;
+	idStr inputs;
+	if ( installed ) {
+		for ( int face = 0; face < 6; ++face ) {
+			inputs += hashes[ face ];
+		}
+		const char *prior = ConversionContext( ).skySources.GetString( cube );
+		if ( *prior ) {
+			if ( inputs.Cmp( prior ) ) {
+				common->Warning( "jkxQ3Convert: different inputs for installed sky %s", cube.c_str( ) );
+				return false;
+			}
+			first = 6;
+		}
+	}
+	for ( int i = first; i < 9; ++i ) {
 		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 ||
 			 fileSystem->ReadFile( paths[ i ] + ".pending", NULL ) >= 0 ) {
 			common->Warning( "jkxQ3Convert: sky output already exists: %s", paths[ i ].c_str( ) );
 			return false;
 		}
 	}
-	int	  created  = 0;
-	int	  promoted = 0;
+	int	  created  = first;
+	int	  promoted = first;
 	bool  success  = true;
 	idStr report   = "{\n\"version\":1,\"projection\":\"native-camera-cube\",\"edge\":";
 	report += va( "%d,\"faces\":[\n", edge );
-	for ( int face = 0; face < 6 && success; ++face ) {
+	for ( int face = first; face < 6 && success; ++face ) {
 		int currentEdge = 0;
 		if ( !ReadSkyImage( assets, references[ face ], budget - held, encoded, pixels, currentEdge, work, peak,
 							imageWork, settings ) ) {
@@ -409,6 +437,8 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 		if ( resized != NULL ) {
 			R_StaticFree( resized );
 		}
+	}
+	for ( int face = 0; face < 6 && success; ++face ) {
 		if ( face != 0 ) {
 			report += ",\n";
 		}
@@ -418,7 +448,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 		report += hashes[ face ];
 		report += "\",\"native\":\"";
 		report += paths[ face ];
-		report += va( "\",\"sourceEdge\":%d,\"fallback\":%s}", currentEdge, fallback[ face ] ? "true" : "false" );
+		report += va( "\",\"sourceEdge\":%d,\"fallback\":%s}", sizes[ face ], fallback[ face ] ? "true" : "false" );
 	}
 	encoded.Clear( );
 	pixels.Clear( );
@@ -455,7 +485,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 			}
 		}
 	}
-	for ( int i = 0; i < 9 && success; ++i ) {
+	for ( int i = first; i < 9 && success; ++i ) {
 		success = fileSystem->PromoteFile( paths[ i ] + ".pending", paths[ i ] );
 		if ( success ) {
 			++promoted;
@@ -470,16 +500,19 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 				  idStr::Icmp( native->GetFileName( ), paths[ 8 ] ) == 0;
 	}
 	if ( !success ) {
-		for ( int i = 0; i < created; ++i ) {
+		for ( int i = first; i < created; ++i ) {
 			fileSystem->RemoveFileChecked( paths[ i ] + ".pending" );
 		}
-		for ( int i = 0; i < promoted; ++i ) {
+		for ( int i = first; i < promoted; ++i ) {
 			fileSystem->RemoveFileChecked( paths[ i ] );
 		}
 		common->Warning( "jkxQ3Convert: sky export failed; owned incomplete outputs removed" );
 		return false;
 	}
-	for ( int i = 0; i < 9; ++i ) {
+	if ( installed && !first ) {
+		ConversionContext( ).skySources.Set( cube, inputs );
+	}
+	for ( int i = first; i < 9; ++i ) {
 		owned.Append( paths[ i ] );
 	}
 	common->Printf( "jkxQ3Convert: generated native sky material %s (6 faces, edge %d; source lighting retained, no "

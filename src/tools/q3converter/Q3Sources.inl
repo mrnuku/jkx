@@ -26,15 +26,13 @@ static bool OpenSources( const char *base, assetSet_t &assets,
 // A nested scene may consume an installed effect only if it borrowed
 // the same ordered PK3 tables. A mod or a different root needs its own
 // definitions even when the source paths happen to match.
-static bool InstalledCampaignEffects( const assetSet_t &assets ) {
+static bool SameCampaignSources( const assetSet_t &assets, conversionContext_t &owner ) {
 	conversionContext_t &context = ConversionContext( );
-	conversionContext_t *parent	 = context.recipe;
-	if ( !parent || !parent->campaignEffects || context.mods.Num( ) ||
-		 context.output.academy != parent->recipeAcademy ||
-		 idStr::Cmp( context.output.assets, parent->recipeAcademy ? "jk3" : "jk2" ) ) {
+	if ( context.mods.Num( ) || context.output.academy != owner.recipeAcademy ||
+		 idStr::Cmp( context.output.assets, owner.recipeAcademy ? "jk3" : "jk2" ) ) {
 		return false;
 	}
-	const assetSet_t &sources = parent->index.Assets( );
+	const assetSet_t &sources = owner.index.Assets( );
 	if ( !sources.Count( ) || assets.Count( ) != sources.Count( ) ) {
 		return false;
 	}
@@ -44,6 +42,17 @@ static bool InstalledCampaignEffects( const assetSet_t &assets ) {
 		}
 	}
 	return true;
+}
+
+static bool InstalledCampaignEffects( const assetSet_t &assets ) {
+	conversionContext_t *parent = ConversionContext( ).recipe;
+	return parent && parent->campaignEffects && SameCampaignSources( assets, *parent );
+}
+
+static campaignOutput_t *InstalledMaterialOutput( const assetSet_t &assets ) {
+	conversionContext_t &context = ConversionContext( );
+	conversionContext_t &owner	 = context.recipe ? *context.recipe : context;
+	return owner.installedOutput && SameCampaignSources( assets, owner ) ? owner.installedOutput : NULL;
 }
 
 #include "Q3Inventory.inl"

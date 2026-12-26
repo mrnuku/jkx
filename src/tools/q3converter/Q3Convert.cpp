@@ -190,6 +190,45 @@ static bool MountedSkinAlpha( const char *path, const idList<unsigned char> &byt
 		   info.bitDepth == 8 && ( info.colorType == PNG_COLOR_RGBA || info.colorType == PNG_COLOR_GRAY_ALPHA );
 }
 
+static idStr ChairPhase( int frame ) {
+	return va( "textures/jkx/turret_chair_skin_0/emission_%02d.tga", frame );
+}
+
+// The projection, gain and alpha gate affect every texel. Use the actual
+// winning source, including its encoding, independently of the material
+// that requested the cube. ImageManager strips ".tga" from image names.
+static bool InstalledReflection( assetSet_t &assets, const materialPlan_t &plan, campaignOutput_t &output, idStr &root,
+								 bool &reuse ) {
+	assetReference_t source;
+	char			 logical[ 512 ];
+	if ( !assets.Image( plan.nativeReflectionImage, source ) || source.builtin ||
+		 !archiveView_t::Normalize( source.name, logical ) ) {
+		return false;
+	}
+	idStr member = logical;
+	idStr extension;
+	member.ExtractFileExtension( extension );
+	member.StripFileExtension( );
+	const bool backing = plan.nativeReflectionStage == 0;
+	root			   = outputNamespace.Assets( "textures" ) + "reflections/" + member + "/" + extension +
+						 va( "_%d%d_%08x_%08x_%08x/reflection", backing, plan.nativeReflectionAlpha,
+							 idMath_FloatBits( plan.nativeReflectionGain ),
+							 idMath_FloatBits( backing ? plan.reflectionScale[ 0 ] : 1.0f ),
+							 idMath_FloatBits( backing ? plan.reflectionScale[ 1 ] : 1.0f ) );
+	if ( root.Length( ) + 7 >= MAX_IMAGE_NAME ) {
+		common->Warning( "jkxQ3Convert: reflection path too long for %s", source.name );
+		return false;
+	}
+	int found = 0;
+	for ( const char *face : reflectionFaceNames ) {
+		if ( output.HasOutput( root + "_" + face + ".tga" ) ) {
+			++found;
+		}
+	}
+	reuse = found == 6;
+	return !found || reuse;
+}
+
 static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
 							int shader, uint64_t otherHeld, const char *stem, idStr &nativeName, idList<idStr> &owned,
 							uint64_t &remainingWork, uint64_t &remainingOutput, uint64_t &remainingImageWork,
@@ -279,6 +318,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	}
 	remainingWork -= bookkeeping;
 	const idStr prefix = outputNamespace.Assets( "textures" ) + stem + "/";
+	campaignOutput_t *installed = InstalledMaterialOutput( assets );
 	nativeName		   = prefix + "material";
 	idList<assetReference_t> images;
 	idList<idStr>			 paths;
@@ -313,7 +353,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 				} else if ( materialVideo ) {
 					paths.Append( ( outputNamespace.Assets( "video" ) + "material/" ) + stem + ".roq" );
 				} else if ( inverseAlpha ) {
-					paths.Append( prefix + va( "emission_%02d.tga", frame ) );
+					paths.Append( installed && !idStr::Cmp( stem, "turret_chair_skin_0" )
+									  ? ChairPhase( frame )
+									  : prefix + va( "emission_%02d.tga", frame ) );
 				} else {
 					idStr output = prefix;
 					output += va( "image_%d", selected );
@@ -348,8 +390,12 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		outputs.Append( base + "_fixed.png" );
 	}
 	const bool	reflection	   = plan.nativeReflectionImage[ 0 ] != '\0';
-	const idStr reflectionRoot = prefix + "reflection";
-	if ( reflection ) {
+	idStr		reflectionRoot = prefix + "reflection";
+	bool		reuseCube	   = false;
+	if ( reflection && installed && !InstalledReflection( assets, plan, *installed, reflectionRoot, reuseCube ) ) {
+		return false;
+	}
+	if ( reflection && !reuseCube ) {
 		for ( int face = 0; face < 6; ++face ) {
 			outputs.Append( reflectionRoot + "_" + reflectionFaceNames[ face ] + ".tga" );
 		}
@@ -503,7 +549,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		success = WriteTintLayers( bytes, outputs, created, imageLimit, remainingImageWork, remainingOutput );
 	}
 	bytes.Clear( );
-	if ( success && reflection ) {
+	if ( success && reflection && !reuseCube ) {
 		success = ExportReflectionCube( assets, plan, reflectionRoot, imageLimit, created, remainingWork,
 										remainingOutput, remainingImageWork, settings );
 	}

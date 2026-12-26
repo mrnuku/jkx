@@ -15,6 +15,7 @@ from time import perf_counter
 from zipfile import ZipFile
 
 from jkx_setup_scenes import CLIENT, ROOT, RUNTIME, SCRATCH, native_run, resolved_root, scene_files, sha256_file
+from jkx_light_bindings import check_masks
 import jkx_catalog
 
 
@@ -478,16 +479,7 @@ def check_post(root):
         report = json.loads(archive.read(stem + "fixtures.json"))
         if (report["convertedSourceLights"], report["projectorHeads"]) != (12, 20):
             raise ValueError("Incomplete Kejim fixture fit")
-        bindings = set(re.findall(rb'"texture" "(lights/jk2/[^"]+)"', scene))
-        ramps = set()
-        for suffix, count in (("_fitted_surface_lights", 988), ("_fixtures", 20)):
-            material = archive.read(f"materials/jk2/kejim_post{suffix}.mtr")
-            lights = re.findall(rb"^lightFalloffImage (lights/jk2/\S+)_z\.tga$", material, re.M)
-            if len(lights) != count or len(set(lights)) != count or not bindings.issuperset(lights):
-                raise ValueError(f"Incorrect Kejim projected light bindings for {suffix}")
-            ramps.update(light.decode("ascii") + ext for light in lights for ext in ("_xy.tga", "_z.tga"))
-        if ramps != {key for key in names if key.startswith("lights/jk2/")}:
-            raise ValueError("Missing or orphaned Kejim light ramps")
+        check_masks(archive, scene, installed=False)
         if b'"player" "player_kyle"' not in scene or b'"nextMap" "jk2/kejim_base"' in scene:
             raise ValueError("Expected standalone Kejim Post with Kyle and no transition to Base")
         script = archive.read(stem + "script")

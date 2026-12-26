@@ -3247,6 +3247,23 @@ Blocked_Mover, Q3_Lerp2Pos and moveAndRotateCallback use the existing Q4 paramet
 
 Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.
 
+### Q6 generated stage ownership
+
+The installed material exporter selects the shared chair phases only
+for the campaign chair skin in the active retail source set. Both games
+use the scrolling red line and the inverse of the same decoded skin
+alpha. The original diffuse binding, frame count, phase order and
+entity-driven clock remain local to the material. The shared writer
+checks each existing phase against the new output before reusing it.
+
+Reflection cubes belong to their title. The source member, encoding,
+projection, gain, alpha gate and applicable texture scales identify the
+six faces. The exporter checks the current installation overlay for
+all six before reusing a cube. The view and portal owners still select
+their own rendering stages. Yavin's camera cube retains a separate face
+convention. The sky exporter keeps both scene declarations and their
+individual source records. No runtime animation or mission logic changed.
+
 ### Q6 objective and monitor media
 
 The Outcast objective definitions still name the red, green and blue

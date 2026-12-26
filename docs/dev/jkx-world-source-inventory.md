@@ -4743,6 +4743,16 @@ an RGBA buffer cannot satisfy this check. Existing inverse-alpha
 sampling, phase order and script-controlled material clocks remain
 unchanged.
 
+### Q6 generated projector masks
+
+The installed lighting fit runs after scene export. Each declaration
+keeps its own light name, placement, depth ramp and shader parameters.
+For repeated XY masks, the first matching output in declaration order
+owns the image. A digest finds candidates and the converter compares
+the image bytes before removing a duplicate. Surface lights and fixtures
+use independent sets. The loose exporter still writes one pair per
+projector for subsequent editing.
+
 ### Q6 ceiling turrets and static placements
 
 The SP title export reads `models/map_objects/imp_mine/turret_canon.glm`
