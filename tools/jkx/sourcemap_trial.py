@@ -60,6 +60,64 @@ def summary(register):
                 ownership=digest(placement))
 
 
+def pinned_reverse(sm, register, data):
+    """Revalidate the dashboard's reverse links against their original JKX source."""
+    import gameplay_inventory
+    import io
+    import tarfile
+    import types
+    from functools import partial
+
+    pin = "e07935edbe38bad75f87bac06b3e7535268bfa81"
+    archive = subprocess.check_output(["git", "archive", "--format=tar", pin, "src/game/jkx"])
+    blobs = {}
+    definitions = sm.DefinitionIndex()
+    with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+        for member in files:
+            path = member.name
+            if not member.isfile() or path not in data:
+                continue
+            raw = files.extractfile(member).read()
+            blobs[path] = raw.decode("utf8", errors="replace").splitlines()
+            for line, kind, name, end in gameplay_inventory.index(path, source=raw):
+                if kind == "function" and name != "if":
+                    key = (path, line, name)
+                    definitions.ends[key] = end
+                    definitions[path + ":" + name].append(key)
+    ctx = types.SimpleNamespace(require=sm.require, reference=sm.reference, ROOTS=sm.ROOTS,
+                                AREAS=sm.AREAS, source_lines=blobs.__getitem__,
+                                resolve=partial(sm.resolve, read_lines=blobs.__getitem__))
+    return sm.reverse.inventory(ctx, register, definitions)
+
+
+def reports(register):
+    """Compare storage backends using the same fixed semantic analysis inputs."""
+    import sourcemap as sm
+    import sourcemap_ownership as owners
+
+    def read(path):
+        return json.loads(path.read_text(encoding="utf8"))
+
+    sm.blocks.validate_names(register)
+    data = read(sm.mp.INDEX)
+    inputs = sm.source_index(data, register)
+    sm.blocks.require_bindings(register)
+    for row in register["responsibilities"]:
+        sm.function_links(row, inputs[0])
+    report = read(sm.blocks.OUT / "blocks.json")
+    if set(report["results"]) != {b["id"] for _, b in sm.blocks.mappings(register)}:
+        raise ValueError("Block analysis snapshot does not match the register")
+    view = sm.blocks.effective(register, report)
+    view["_candidates"] = read(sm.blocks.OUT / "candidates.json")
+    for variant, counts in view["_candidates"]["summary"].items():
+        view["_candidates"]["summary"][variant] = Counter(counts)
+    rendered = sm.render(view, *inputs, reverse_rows=pinned_reverse(sm, view, data))
+    rows = list(sm.sharing.inventory(view))
+    return dict(dashboard=hashlib.sha256(rendered.encode()).hexdigest(),
+                ownershipReport=digest(owners.markdown(owners.inventory(rows))),
+                placements=len(rows), blocks=len(report["results"]))
+
+
 def compare():
     trial = store.trial()
     if not trial:
@@ -67,9 +125,11 @@ def compare():
     if (trial / "legacy-commits.tsv").read_bytes() != (store.ROOT / "legacy-commits.tsv").read_bytes():
         raise ValueError("Commit aliases differ")
     before = pin()
-    original = summary(legacy(store.ROOT, project=store.live_row, split=store.SPLIT))
+    baseline = legacy(store.ROOT, project=store.live_row, split=store.SPLIT)
+    original = dict(**summary(baseline), **reports(baseline))
+    del baseline
     snapshot = store.load(project=store.live_row)
-    current = summary(snapshot)
+    current = dict(**summary(snapshot), **reports(snapshot))
     if original != current or before != pin():
         raise ValueError(f"Trial projection drift: {original} vs {current}")
     client, revision, _ = store._connect(trial)

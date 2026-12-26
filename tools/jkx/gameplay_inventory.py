@@ -203,8 +203,9 @@ def bot_dispatch(source):
     raise ValueError("Missing Raven bot dispatch")
 
 
-def index(path):
-    source = Path(path).read_bytes()
+def index(path, *, source=None):
+    if source is None:
+        source = Path(path).read_bytes()
     c_source = path.endswith(".c")
     tree = (C_PARSER if c_source else PARSER).parse(source)
     entries = []

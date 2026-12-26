@@ -182,7 +182,7 @@ def source_lines(path):
     return (ROOT / path).read_text(encoding="utf8", errors="replace").splitlines()
 
 
-def resolve(index, symbol):
+def resolve(index, symbol, *, read_lines=None):
     name, _, at = symbol.partition("@")
     matches = index.get(name, [])
     if at:
@@ -190,7 +190,7 @@ def resolve(index, symbol):
         matches = [matches[int(at) - 1]]
     require(len(matches) == 1, f"Missing or ambiguous definition {symbol}")
     path, line, name = matches[0]
-    lines = source_lines(path)
+    lines = (read_lines or source_lines)(path)
     require(1 <= line <= len(lines) and name.split("::")[-1] in lines[line - 1],
             f"Stale anchor {symbol} at line {line}. Run python tools/jkx/gameplay_inventory.py --write")
     return matches[0]
@@ -480,7 +480,7 @@ def pairing_coverage(records, pairs, mapped, reviewed):
     return result
 
 
-def render(register, index, records, artifacts, cited, pairs, *, detailed=False):
+def render(register, index, records, artifacts, cited, pairs, *, detailed=False, reverse_rows=None):
     found = {}
     mapped, reviewed, scores, approved, details = evaluate(register, index, records, discovery_rows=found)
     lines = ["# JKX gameplay sourcemap", "",
@@ -526,7 +526,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   ", ".join(str(artifacts[v]) for v in ROOTS) + ". Inactive definitions: " +
                   ", ".join(str(sum(state == 'X' for _, state in records[v].values())) for v in ROOTS) + ".", "",
                   *discovery.summary(sys.modules[__name__], register, found, getattr(index, "calls", None)), "",
-                  *reverse.summary(sys.modules[__name__], reverse.inventory(sys.modules[__name__], register, index),
+                  *reverse.summary(sys.modules[__name__], reverse_rows if reverse_rows is not None else
+                                   reverse.inventory(sys.modules[__name__], register, index),
                                    detailed=detailed, register=register),
                   "## Subsystems", "",
                   "Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / "
