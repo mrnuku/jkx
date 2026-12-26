@@ -130,12 +130,20 @@ class ReleaseMapTests(unittest.TestCase):
                 shared.writestr("textures/jkx/shared.jpg", b"shared")
             with ZipFile(root / "assets_jk30.pk4", "w") as academy:
                 academy.writestr("textures/jk3/title.jpg", b"title")
+            with ZipFile(root / "assets_jk22_01.pk4", "w") as movies:
+                movies.writestr("video/jk2/monitor.roq", b"video")
+            with ZipFile(root / "maps_jk2_post.pk4", "w") as scene:
+                scene.writestr("video/jk2/material/copy.roq", b"video")
             with ZipFile(root / "assets_jk23.pk4", "w") as outcast:
                 outcast.writestr("textures/jk2/copy.jpg", b"shared")
+                outcast.writestr("guis/assets/jkx/jk2/objectives/icon.jpg", b"shared")
                 outcast.writestr("textures/jk2/other.jpg", b"title")
                 outcast.writestr("textures/jk2/generated.png", b"derivative")
-            result = audit_media_copies(root, [p.name for p in root.glob("*.pk4")], root, images=True)
-            self.assertEqual(result, dict(reviewed=3, identical=1, bytes=6, ambiguous=0))
+            packs = [p.name for p in root.glob("*.pk4")]
+            self.assertEqual(audit_media_copies(root, packs, root, "image"),
+                             dict(reviewed=4, identical=2, bytes=12, ambiguous=0))
+            self.assertEqual(audit_media_copies(root, packs, root, "video"),
+                             dict(reviewed=1, identical=1, bytes=5, ambiguous=0))
 
     def test_fixed_beam_material_owns_its_image(self):
         import jkx_catalog

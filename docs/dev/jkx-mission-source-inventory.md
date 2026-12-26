@@ -3247,6 +3247,23 @@ Blocked_Mover, Q3_Lerp2Pos and moveAndRotateCallback use the existing Q4 paramet
 
 Source review only. See the [qualification record](jkx-sourcemap-qualification.md#x12-trajectories-and-triggers) for checks.
 
+### Q6 objective and monitor media
+
+The Outcast objective definitions still name the red, green and blue
+GUI materials for `KEJIM_POST_OBJ3` through `OBJ5`. Their image stages
+now use the winning `textures/system/securitycode_*.jpg` members from
+the installed title. The names, blend and mip settings stay unchanged.
+
+The three Post monitor shaders keep the loop and the retail
+`mon_mothma`, `mon_mothma_idle` and `mon_mothma_back` RoQs. A verified
+copy product can supply a video stage after the converter checks its
+structure, dimensions and absence of an audio track. The material
+parser can reopen that exact member in the active installation before
+publication. Its memory file owns the bytes through cinematic close.
+The native cinematic length check still runs. Standalone exports keep
+their own images and videos. Neither the mission script nor the
+multiplayer camera and animation clocks change.
+
 ### Q6 material stage bindings
 
 `mission.model-playback.sp.w8clock0` keeps the source stage and frame

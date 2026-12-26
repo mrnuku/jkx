@@ -268,7 +268,7 @@ static bool InstalledImage( const char *source, const idList<byte> &bytes, idStr
 // Keep validation reads inside the active installation. Borrowed images
 // never enter the spool's publication list or the current job's rollback.
 static bool ReadInstalledImage( const char *path, idFile *&file ) {
-	if ( !activeConversion || idStr::Icmpn( path, "textures/", 9 ) ) {
+	if ( !activeConversion || ( idStr::Icmpn( path, "textures/", 9 ) && idStr::Icmpn( path, "video/", 6 ) ) ) {
 		return false;
 	}
 	conversionContext_t &owner = activeConversion->recipe ? *activeConversion->recipe : *activeConversion;
@@ -342,8 +342,8 @@ static bool StageInstallMedia( publication_t &transaction, productIndex_t &index
 			media.mp3.SetInt( job.sourceDigest, i );
 		} else if ( job.handler == "wave_pcm" ) {
 			media.pcm.SetInt( job.sourceDigest, i );
-		} else if ( job.settings == "copy" &&
-					( job.handler == "jpeg" || job.handler == "png" || job.handler == "tga" ) ) {
+		} else if ( job.settings == "copy" && ( job.handler == "jpeg" || job.handler == "png" || job.handler == "tga" ||
+												job.handler == "roq" ) ) {
 			// A verified reused volume skips EmitMedia. Copy products retain
 			// their source digest in both the fresh and cached case.
 			if ( !member.digest.IsEmpty( ) && member.digest != job.sourceDigest ) {
@@ -705,7 +705,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 23;
+	const int	campaignVersion = 24;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

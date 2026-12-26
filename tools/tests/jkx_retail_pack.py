@@ -53,6 +53,55 @@ def check_install_paths(owners, titles):
                     raise ValueError(f"Expected {path} in {pack}, found {owners.get(path)}")
 
 
+def kejim_media():
+    """Loose member, installed member and the declaration that binds it."""
+    for color in ("red", "green", "blue"):
+        leaf = f"securitycode_{color}.jpg"
+        yield (f"guis/assets/jkx/jk2/objectives/{leaf}", f"textures/jk2/system/{leaf}",
+               "materials/jk2_presentation.mtr")
+    for index, suffix in enumerate(("", "_idle", "_back"), 199):
+        stem = f"kejim_post_m{index}"
+        yield (f"video/jk2/material/{stem}.roq", f"video/jk2/mon_mothma{suffix}.roq",
+               f"materials/jk2/{stem}.mtr")
+
+
+def check_kejim_media(files, owners):
+    with ExitStack() as stack:
+        banks = {}
+
+        def bank(pack):
+            if pack not in banks:
+                banks[pack] = stack.enter_context(ZipFile(files[pack]))
+            return banks[pack]
+
+        campaign = "assets_jk23.pk4"
+        if owners.get("def/presentation.def") != campaign:
+            raise ValueError("Missing Outcast objective definitions")
+        definition = bank(campaign).read("def/presentation.def").splitlines()
+        for index, (old, new, material) in enumerate(kejim_media(), 3):
+            video = new.endswith(".roq")
+            source = owners.get(new, "")
+            owner = "maps_jk2_kejim_post.pk4" if video else campaign
+            if (old in owners or owners.get(material) != owner
+                    or not re.fullmatch(r"assets_jk22(?:_\d+)?\.pk4" if video else r"assets_jk20\.pk4", source)
+                    or not bank(source).getinfo(new).file_size):
+                raise ValueError(f"Incorrect Kejim media ownership {old} -> {new}")
+            data = bank(owner).read(material)
+            if video:
+                shader = material.replace("materials/", "source/").removesuffix(".mtr") + ".shader"
+                member = new.replace("video/jk2/", "video/").removesuffix(".roq")
+                if (owners.get(shader) != owner
+                        or bank(owner).read(shader).splitlines()[:1] != [f"textures/{member}".encode()]
+                        or data.count(b"videoMap ") != 1 or f'videoMap loop "{new}"'.encode() not in data.splitlines()):
+                    raise ValueError(f"Changed Mon Mothma playback for {material}")
+            else:
+                name = old.removesuffix(".jpg")
+                stage = f"{name}\n{{\n{{\nblend blend\nnopicmip\nmap {new}\n}}\n}}\n"
+                if (definition.count(f'"image_KEJIM_POST_OBJ{index}" "{name}"'.encode()) != 1
+                        or data.count(stage.encode()) != 1):
+                    raise ValueError(f"Changed objective binding for {name}")
+
+
 def check_stage_images(files, owners, title):
     """Check actual resolved source extensions, consumer slots and generated derivatives."""
     prefix = f"textures/{title}/"
@@ -843,6 +892,8 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                 if owners.get(image) != "assets_jk20.pk4" or binding_record(mask, archive.read(mask))["images"] != [image]:
                     raise ValueError("Unexpected Outcast optics mask binding")
         check_install_paths(owners, titles)
+        if "jk2" in titles:
+            check_kejim_media(files, owners)
         for title in titles:
             check_audio_owners(files, owners, title)
             check_item_owners(files, owners, title)
@@ -867,20 +918,21 @@ def inspect_products(root, titles, install=False, *, mounted=False):
     return dict(sha256=digests, packs=details)
 
 
-def audit_media_copies(root, packs, logs, *, images=False):
+def audit_media_copies(root, packs, logs, kind):
     """Find redundant bytes for review. Only the native importer can decide which source to use."""
-    kind = "image" if images else "sample"
-    suffixes = (".jpg", ".jpeg", ".tga", ".png") if images else (".wav",)
+    suffixes = {"image": (".jpg", ".jpeg", ".tga", ".png"), "sample": (".wav",), "video": (".roq",)}[kind]
     candidates = defaultdict(list)
     remaining = []
     with ExitStack() as stack:
         for name in sorted(packs):
             archive = stack.enter_context(ZipFile(root / name))
             for entry in archive.infolist():
-                if not entry.filename.endswith(suffixes) or (images and not entry.filename.startswith("textures/")):
+                if not entry.filename.endswith(suffixes):
                     continue
-                title = entry.filename.split("/", 2)[1]
-                source_pack = (name in {"assets_jk20.pk4", "assets_jk30.pk4", SHARED} if images
+                # GUI materials can carry an image outside textures/. Identify
+                # the title from its pack, independent of the consumer's path.
+                title = name.split("_")[1][:3]
+                source_pack = (name in {"assets_jk20.pk4", "assets_jk30.pk4", SHARED} if kind == "image"
                                else name.startswith(("assets_jk22", "assets_jk32")))
                 if source_pack:
                     candidates[entry.CRC, entry.file_size].append((archive, entry, title))
@@ -1083,11 +1135,15 @@ def compare_exports(root, packs, outcast, academy):
         for stem in SCENES:
             wanted.update((f"maps/jk3/{stem}.script", f"maps/jk3/{stem}.foliage", f"lipsync/jk3_{stem}_captions.lipsync"))
     owners, text = {}, {}
+    media = list(kejim_media()) if outcast else []
+    videos = {new for _, new, _ in media if new.endswith(".roq")}
+    declarations = {key for _, _, key in media}
     for pack in packs:
         with ZipFile(root / pack) as archive:
             for entry in archive.infolist():
                 key = entry.filename
-                if pack in {"assets_jk20.pk4", "assets_jk30.pk4", SHARED} and key.startswith("textures/"):
+                if (pack in {"assets_jk20.pk4", "assets_jk30.pk4", SHARED} and key.startswith("textures/")
+                        or key in videos and re.fullmatch(r"assets_jk22(?:_\d+)?\.pk4", pack)):
                     with archive.open(entry) as stream:
                         installed[key] = hashlib.file_digest(stream, "sha256").hexdigest()
                 if key not in expected:
@@ -1098,6 +1154,16 @@ def compare_exports(root, packs, outcast, academy):
                 if key in wanted:
                     text[key] = archive.read(entry).decode("utf-8")
                 if key not in merged:
+                    if key in declarations:
+                        data = archive.read(entry)
+                        for old, new, material in media:
+                            if material == key:
+                                if data.count(new.encode()) != 1 or old.encode() in data:
+                                    raise ValueError(f"Missing retail binding {new} in {key}")
+                                data = data.replace(new.encode(), old.encode())
+                        if hashlib.sha256(data).hexdigest() != expected[key]:
+                            raise ValueError(f"Changed Kejim material beyond media paths: {key}")
+                        continue
                     if key.endswith(".map"):
                         title, scene = key[5:-4].split("/")
                         data = loose_effect_signature(archive.read(entry), title, scene)
@@ -1134,6 +1200,12 @@ def compare_exports(root, packs, outcast, academy):
             relocated.add(old)
     effects = len(relocated)
     compare_scene_bindings(root, expected, owners, changes, relocated)
+    scenery = len(relocated) - effects
+    for old, new, material in media:
+        if (old in owners or material not in owners or old not in expected
+                or installed.get(new) != expected[old]):
+            raise ValueError(f"Changed Kejim media {old} -> {new}")
+        relocated.add(old)
     moved = check_binding_changes(changes, records, expected, owners, installed, relocated)
     if academy:
         # The two scene materials merge into one declaration set. Validate
@@ -1143,13 +1215,14 @@ def compare_exports(root, packs, outcast, academy):
             if old not in expected or installed.get(new) != expected[old]:
                 raise ValueError(f"Changed sprite image {old} -> {new}")
         moved.update(sprites)
-    if owners.keys() | moved.keys() != expected.keys():
-        raise ValueError(f"Missing campaign members: {sorted(expected.keys() - owners.keys() - moved.keys())[:10]}")
+    accounted = owners.keys() | moved.keys() | relocated
+    if accounted != expected.keys():
+        raise ValueError(f"Missing campaign members: {sorted(expected.keys() - accounted)[:10]}")
     if academy:
         check_unions(text, owners | installed, installed=True)
     return dict(identical=sum(k not in merged and k not in changes and k not in relocated and not k.endswith(".map")
-                              for k in owners), merged=len(merged), relocated_effects=effects,
-                relocated_scenery=len(relocated) - effects,
+                              and k not in declarations for k in owners), merged=len(merged), relocated_effects=effects,
+                relocated_scenery=scenery, relocated_kejim_media=len(media),
                 relocated_images=len(moved), reviewed_bindings=len(changes),
                 maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
                 models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))
@@ -1418,8 +1491,8 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
         second = summary["workers"]["offline"]
         if first["sha256"] != second["sha256"] or first["mtime_ns"] != second["mtime_ns"]:
             raise ValueError("Offline startup relaunched the installer or changed installed files")
-        summary["sampleCopies"] = audit_media_copies(root, first["packs"], logs)
-        summary["imageCopies"] = audit_media_copies(root, first["packs"], logs, images=True)
+        for kind in ("sample", "image", "video"):
+            summary[kind + "Copies"] = audit_media_copies(root, first["packs"], logs, kind)
         (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         if baseline:
             key = "jk2_then_jk3" if len(titles) == 2 else f"only_{titles[0]}"
