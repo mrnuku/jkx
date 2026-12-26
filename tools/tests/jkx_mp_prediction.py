@@ -346,6 +346,33 @@ class PitLayoutTests(unittest.TestCase):
                 arena(changed)
 
 
+def style_attacks():
+    for cycle in (True, True, False):
+        # A windup commits its strike. Release before a short strike can
+        # repeat, keeping the busy style request at 240 ms and the same cadence.
+        yield from ("set in_presentationViewProbeAttack 1", "waitMsec 128",
+                    "set in_presentationViewProbeAttack 0", "waitMsec 112")
+        if cycle:
+            yield "_impulse59"
+        yield "waitMsec 3940"
+
+
+class StyleAttackTests(unittest.TestCase):
+    def test_single_cut_inputs_and_busy_queue(self):
+        elapsed = 0
+        events = []
+        for command in style_attacks():
+            if command.startswith("waitMsec "):
+                elapsed += int(command.split()[1])
+            else:
+                events.append((elapsed, command))
+        attack = "set in_presentationViewProbeAttack "
+        self.assertEqual(events, [(0, attack + "1"), (128, attack + "0"), (240, "_impulse59"),
+                                  (4180, attack + "1"), (4308, attack + "0"), (4420, "_impulse59"),
+                                  (8360, attack + "1"), (8488, attack + "0")])
+        self.assertEqual(elapsed, 12540)
+
+
 def academy_saber_damage(incoming, region):
     # G_LocationBasedDamageModifier truncates before CheckArmor. Region numbers
     # follow hitLoc_t (none, feet, legs, trunk, arms, hands, head, generic).
@@ -393,7 +420,78 @@ def academy_saber_splits(data, hits, style):
     return rows
 
 
+def between_saber_replays(server, victim, life, tick, next_tick, before, intermediate, after):
+    # ClientReadSnapshot resets framenum and ClientPrediction increments it
+    # before movement. A rewind starts with the accepted snapshot's health.
+    # Require two successive rewinds and a complete server history between them.
+    if tick % 16 or next_tick % 16 or next_tick <= tick + 16:
+        return False
+    pattern = rf"JKX_MOVE client=0 life={life} frame=(\d+) replay=(\d) .*?hp=(-?\d+)\b"
+    local = [tuple(map(int, row)) for row in re.findall(pattern, victim)]
+    rewinds = [i for i, (frame, replay, _) in enumerate(local)
+               if i and replay and frame <= local[i - 1][0]]
+    first, last = tick // 16, next_tick // 16
+    for left, right in zip(rewinds, rewinds[1:]):
+        start, _, old = local[left]
+        end, _, new = local[right]
+        if start <= first < last < end and (old, new) == (before, after):
+            if any(frame != start + offset or hp != before
+                   for offset, (frame, _, hp) in enumerate(local[left:right])):
+                return False
+            actual = [(int(f), int(h)) for f, r, h in re.findall(pattern, server)
+                      if r == "0" and start <= int(f) <= end]
+            return actual == [(f, before if f <= first else intermediate if f <= last else after)
+                              for f in range(start, end + 1)]
+    return False
+
+
+def check_coalesced_pain(server, victim, attacker, life, pending, tick, health):
+    for sent, remaining in pending:
+        if re.search(rf"JKX_PAIN slot=0 life={life} time=\d+ health={remaining}\b", victim):
+            continue
+        # PainEventMP suppresses playback once the victim is dead. Only a
+        # fatal endpoint of this same uninterrupted snapshot chain qualifies.
+        pose = rf"JKX_DEATH_POSE slot=0 life={life} pose=(\d+) time={tick}\b"
+        selected = re.findall(pose, server)
+        if (health > 0 or sent >= tick or len(selected) != 1
+                or any(re.findall(pose, peer) != selected for peer in (victim, attacker))):
+            raise RuntimeError(f"Missing reliable pain for coalesced hit at {sent}")
+
+
 class AcademySaberTests(unittest.TestCase):
+    def test_intermediate_health_between_replays(self):
+        def move(frame, replay, hp):
+            return f"JKX_MOVE client=0 life=2 frame={frame} replay={replay} up=0 hp={hp}\n"
+        server = "".join(move(f, 0, 60 if f == 1018 else 57 if f <= 1024 else 56)
+                         for f in range(1018, 1031))
+        client = (move(1041, 0, 112) + "".join(move(f, int(f <= 1041), 60) for f in range(1018, 1059))
+                  + move(1030, 1, 56))
+        args = (2, 16288, 16384, 60, 57, 56)
+        self.assertTrue(between_saber_replays(server, client, *args))
+        for authority, victim in ((server.replace(move(1021, 0, 57), ""), client),
+                                  (server.replace("hp=57", "hp=58"), client),
+                                  (server, client.replace("hp=56", "hp=55")),
+                                  (server, client.replace(move(1021, 1, 60), "")),
+                                  (server, client.replace("replay=1", "replay=0")),
+                                  (server, client.replace("frame=1030", "frame=1024")),
+                                  (server, client.replace(move(1058, 0, 60),
+                                                          move(1042, 0, 60) + move(1022, 1, 60)
+                                                          + move(1058, 0, 60)))):
+            self.assertFalse(between_saber_replays(authority, victim, *args))
+
+    def test_pain_suppressed_only_on_matching_fatal_snapshot(self):
+        death = "JKX_DEATH_POSE slot=0 life=2 pose=17 time=17024"
+        pain = "JKX_PAIN slot=0 life=2 time=17008 health=31 band=50"
+        pending = [(16976, 31)]
+        check_coalesced_pain("", pain, "", 2, pending, 17024, 7)
+        check_coalesced_pain(death, death, death, 2, pending, 17024, -6)
+        for victim, attacker, hp in ((death, death, 7), (pain.replace("31", "30"), "", 7),
+                                     (death.replace("17024", "17040"), death, -6),
+                                     (death.replace("life=2", "life=3"), death, -6),
+                                     (death, death.replace("17 ", "18 "), -6), (death, "", -6)):
+            with self.subTest(victim=victim, attacker=attacker, hp=hp), self.assertRaises(RuntimeError):
+                check_coalesced_pain(death, victim, attacker, 2, pending, 17024, hp)
+
     def test_region_scaling(self):
         expected = [19, 9, 9, 13, 13, 19, 19, 19, 19, 19, 19, 19, 16, 16, 11, 11, 24, 19, 19]
         for region, damage in enumerate(expected):
@@ -4609,12 +4707,7 @@ def run(args):
             if args.styles:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600"]
                 if i == args.clients:
-                    for cycle in (True, True, False):
-                        commands += ["set in_presentationViewProbeAttack 1", "waitMsec 240"]
-                        if cycle:
-                            commands.append("_impulse59")
-                        # Strong start, cut and return take 2.27 seconds of simulation time.
-                        commands += ["waitMsec 440", "set in_presentationViewProbeAttack 0", "waitMsec 3500"]
+                    commands.extend(style_attacks())
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.reject_saber:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600"]
@@ -6656,27 +6749,30 @@ def run(args):
                 damage_rows = academy_saber_splits(data, hits, style)
                 transitions = [hp for i, hp in enumerate(observed) if not i or hp != observed[i - 1]]
                 coalesced_from = None
+                pending_pain = []
                 for i, ((tick, _, _, _), (before, taken, _)) in enumerate(zip(hits, damage_rows)):
                     after = before - taken
                     if after not in health:
                         raise RuntimeError(f"Missing authoritative health {after}")
-                    # A moving blade can connect on consecutive 16 ms ticks. Q4
-                    # may deliver both hits in one health snapshot. Require the
-                    # exact uninterrupted damage chain and its observed endpoints.
+                    # Adjacent hits can land in one snapshot. For a longer
+                    # interval prove both hits fell between consecutive replays.
                     if (swept and after not in observed and i + 1 < len(hits)
-                            and hits[i + 1][0] == tick + 16 and damage_rows[i + 1][0] == after):
+                            and damage_rows[i + 1][0] == after
+                            and (hits[i + 1][0] == tick + 16 or between_saber_replays(
+                                data, remote, life, tick, hits[i + 1][0], before, after, after - damage_rows[i + 1][1]))):
                         if coalesced_from is None:
                             coalesced_from = before
                         if re.search(rf"JKX_PAIN_SENT slot=0 life={life} time={tick} health={after}\b", data):
-                            if not re.search(rf"JKX_PAIN slot=0 life={life} time=\d+ health={after}\b", remote):
-                                raise RuntimeError(f"Missing reliable pain for coalesced hit at {tick}")
+                            pending_pain.append((tick, after))
                         continue
                     if after not in observed:
                         raise RuntimeError(f"Missing replicated health {after}")
                     if coalesced_from is not None:
                         if (coalesced_from, after) not in zip(transitions, transitions[1:]):
                             raise RuntimeError(f"Missing coalesced health transition {coalesced_from} to {after}")
-                        print("Coalesced adjacent hits", coalesced_from, "to", after)
+                        check_coalesced_pain(data, remote, attacker, life, pending_pain, tick, after)
+                        pending_pain.clear()
+                        print("Coalesced hits", coalesced_from, "to", after)
                         coalesced_from = None
                 print(f"Academy health before hit, damage and shield spent {damage_rows}")
             expected = [health[0]]
