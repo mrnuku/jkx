@@ -492,7 +492,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
              *(["[DB10 storage comparison](jkx-sourcemap-qualification.md#schema-6-qualification) uses saved "
                 "analysis and reverse evidence at `e07935edb`.", ""]
                if reverse_rows is not None else []),
-             *([f"Focused refresh of {len(register['_blocks']['focused'])} mappings. Other block results use "
+             *([f"Focused refresh of {len(register['_blocks']['focused'])} mappings and "
+                f"{register['_blocks'].get('repeatedTargets', 0)} repeated targets. Other block results use "
                 "the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).", ""]
                if register.get("_blocks", {}).get("focused") else []),
              "## Milestone", "",

@@ -90,8 +90,13 @@ remain available through the metadata history.
 
 To repeat the refresh, use `python tools/jkx/sourcemap.py --write --refresh-blocks ID ...`
 with the IDs below and the saved full analysis in `.tmp/sourcemap/blocks.json`.
-The command refreshes these mappings through clangd and keeps other results
-from the saved analysis. It writes `.tmp/sourcemap/blocks-focused.json`
+The command refreshes these mappings through clangd. It also checks exact
+repeats with the same symbol, USR, kind and fingerprint when the previous
+resolution was healthy. Each target keeps its own descriptor and review.
+This prevents a moved line from being counted at both its old and new
+location. Unselected findings stay pending. Include all mappings affected
+by path changes since the last full scan. Other results come from the
+saved analysis. The command writes `.tmp/sourcemap/blocks-focused.json`
 and leaves the full scan cache intact. Run the normal
 `--write` and `--check` without a selection for full qualification.
 
