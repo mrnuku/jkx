@@ -263,8 +263,8 @@ one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
 release preparation. Q0 through Q5 cover inventory, planning, conversion
 compatibility and the native package writer. Q6 setup and its [asset ownership audit](#q6-asset-ownership) passed
-for the five playable SP maps. First use,
-startup verification and release qualification remain in Q7–Q9.
+for the five playable SP maps. Q7 passed offline preparation and lighting refresh.
+Startup verification and release qualification remain in Q8–Q9.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
@@ -275,7 +275,7 @@ startup verification and release qualification remain in Q7–Q9.
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
 | Q6 ✓ | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. [Asset ownership](#q6-asset-ownership) and combined offline reuse passed. |
-| Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
+| Q7 ✓ | Resolve uncached dependencies and compile maps on demand. | [Packed and loose compilation](#q7-packed-and-loose-compilation), [dependency checks](#q7-gameplay-dependencies) and [offline lighting refresh](#q7-lighting-and-map-reuse) passed. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
 
@@ -1750,8 +1750,31 @@ payload separately from the geometry key. A grid change reuses the
 verified PROC, CM and navigation outputs in a pending generation.
 Publish only after validation. A valid local bake wins over release
 lighting. Use `jkxPrepareMap <name> bake` in a fresh process for a
-two-bounce local bake without the interactive prompt. Release lighting
-qualification remains pending.
+two-bounce local bake without the interactive prompt. Package the prepared setup root using
+[`--baked-maps`](../jkx-on-demand.md#building-and-staging).
+
+Release client `e9509f8930a5` and game DLL `ace96b16eb69` matched the linked
+outputs. The Vulkan batch in `.tmp/jkx/retail-pack/20261226T040434.448452Z`
+used the Q6 combined setup with both Jedi sources unavailable. All 14
+installed packs remained unchanged. Times include process startup.
+
+| Map | First compile (s) | Reuse (s) |
+|---|---:|---:|
+| Pit | 8.094 | 3.703 |
+| Pit2 | 8.343 | 3.562 |
+| Kejim Post | 49.641 | 3.610 |
+| Yavin1 | 128.719 | 3.610 |
+| Yavin1b | 285.281 | 3.547 |
+
+Run `tools/tests/jkx_retail_pack.py --parent --q4 <root> --profile <retained> --prepare jk2/pit --lighting`
+to check release grid selection. Pit's two-bounce bake took 1,161.547 s.
+The fixture packaged the verified local grid `9dc4416a89e7`, installed it
+on cached geometry, reused it unchanged, rejected a different map digest,
+reinstalled the matching grid and removed it when the archive disappeared.
+The five cache cases took 3.48 to 3.85 s each with unchanged PROC, CM and
+AAS32 hashes and no dmap rerun. The fixture restored the local bake.
+This qualifies the grid selection path on Pit. Q9 still needs actual
+release media checks for the other four maps.
 
 #### Automatic installer verification
 

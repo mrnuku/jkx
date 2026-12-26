@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import struct
 import tempfile
@@ -100,26 +101,125 @@ def build_grids(target, plan, baked_maps, pit2):
     plan["gridPackHash"] = hashlib.sha256(target.read_bytes()).hexdigest()
 
 
+def _file_hash(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _grid_generations(setup, names):
+    """Reproduce InstalledRecipe's generation key from the verified title inputs."""
+    from jkx_catalog import catalog, lighting_maps
+
+    recipes = dict(re.findall(r'^(?:map|setup) "([^"]+)" "([a-f0-9]{64})" \{', catalog(), re.M))
+    if not set(names) <= set(lighting_maps()) or len(set(names)) != len(names):
+        raise ValueError(f"Unknown or duplicate installed maps: {names}")
+    root = setup / "content/jkx"
+    records = {}
+    for line in (root / "installation.sha256").read_text(encoding="ascii").splitlines():
+        match = re.fullmatch(r'([a-f0-9]{64})  ([a-z0-9_]+\.pk4)', line)
+        if not match or match[2] in records:
+            raise ValueError(f"Invalid installed package checksum: {line}")
+        records[match[2]] = match[1]
+    verified = set()
+    generations = {}
+    for name in names:
+        title = name.split("/")[0]
+        scene = f"maps_{title}.pk4"
+        required = {scene, "assets_jkx0.pk4", "assets_jkx3.pk4",
+                    *(f"assets_{title}{i}.pk4" for i in range(4))}
+        if not required <= records.keys():
+            raise ValueError(f"Incomplete installed package set for {name}")
+        recipe = recipes["jk2/pit" if name == "jk2/pit2" else name]
+        key = hashlib.sha256(f"jkx.compile.3\n{name}\n{recipe}\n".encode("ascii"))
+        for leaf, digest in records.items():
+            if leaf != scene and not leaf.startswith((f"assets_{title}", "assets_jkx")):
+                continue
+            if leaf not in verified:
+                if _file_hash(root / leaf) != digest:
+                    raise ValueError(f"Stale installed package: {leaf}")
+                verified.add(leaf)
+            key.update(f"{digest}  {leaf}\n".encode("ascii"))
+        member = f"maps/{name}.map"
+        with ZipFile(root / scene) as archive:
+            if archive.namelist().count(member) != 1 or not archive.getinfo(member).file_size:
+                raise ValueError(f"Expected one installed map: {member}")
+            with archive.open(member) as stream:
+                source = hashlib.file_digest(stream, "sha256")
+        key.update(source.digest())
+        generations[name] = (setup / "maps" / key.hexdigest(), source.hexdigest())
+    return generations
+
+
+def _prepared_grid(directory, name):
+    """Require the local bake phase as well as a complete native compile receipt."""
+    key = directory.name
+    for phase in ("done-0", "done--1"):
+        if not (directory / phase).is_file() or (directory / phase).read_bytes() != key.encode("ascii"):
+            raise ValueError(f"Stale {phase} receipt for {name}")
+    lines = (directory / "manifest").read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0] != key or lines[-1] != f"complete {key}":
+        raise ValueError(f"Incomplete prepared manifest for {name}")
+    base = directory / "jkx"
+    stem = f"maps/{name}"
+    required = {f"{stem}.{suffix}" for suffix in ("proc", "cm", "aas32", "lightgrid", "lightgridpack")}
+    if any((base / f"{stem}.{suffix}").exists() for suffix in ("map", "lin", "procc")):
+        raise ValueError(f"Unexpected loose map, leak or stale geometry for {name}")
+    members = {}
+    for line in lines[1:-1]:
+        match = re.fullmatch(r'([a-f0-9]{64}) "([^"\\:]+)"', line)
+        if not match or any(part in ("", ".", "..") for part in match[2].split("/")) or match[2] in members:
+            raise ValueError(f"Invalid prepared manifest row for {name}: {line}")
+        path = base / match[2]
+        if not path.resolve(strict=True).is_relative_to(base.resolve()) or _file_hash(path) != match[1]:
+            raise ValueError(f"Changed prepared input: {path}")
+        members[match[2]] = match[1]
+    if not required <= members.keys():
+        raise ValueError(f"Missing prepared outputs for {name}: {sorted(required - members.keys())}")
+    geometry = set()
+    for suffix, magic in (("proc", b"PROC"), ("cm", b"CM"), ("aas32", b"DewmAAS")):
+        with (base / f"{stem}.{suffix}").open("rb") as stream:
+            header = stream.read(128).split()
+        if (len(header) < 3 or header[0] != magic or not header[2].isdigit()
+                or len(header[2]) > 10 or int(header[2]) > 0xffffffff):
+            raise ValueError(f"Invalid compiled {suffix} header for {name}")
+        geometry.add(header[2])
+    if len(geometry) != 1:
+        raise ValueError(f"Mixed compiled geometry for {name}")
+    return base / stem, members
+
+
 def build_lighting(target, names, maps):
     """Keep prebaked lighting outside the VFS until setup matches a converted map."""
+    names = tuple(names)
+    prepared = _grid_generations(maps, names) if (maps / "content").exists() or (maps / "maps").exists() else {}
     rows = []
     with ZipFile(target, "x", ZIP_DEFLATED, compresslevel=6) as grids:
         for name in names:
-            source = (maps / name).with_suffix(".map")
+            if prepared:
+                directory, map_hash = prepared[name]
+                source, members = _prepared_grid(directory, name)
+            else:
+                source = (maps / name).with_suffix(".map")
+                if not source.with_suffix(".lightgridpack").exists():
+                    continue
+                map_hash = _file_hash(source)
             packed = source.with_suffix(".lightgridpack")
-            if not packed.exists():
-                continue
-            metadata = source.with_suffix(".lightgrid").read_text(encoding="utf-8")
+            metadata = source.with_suffix(".lightgrid").read_bytes()
+            if not 20 < packed.stat().st_size <= 256 * 1024**2:
+                raise ValueError(f"Invalid grid size for {name}")
             pack = packed.read_bytes()
-            if (not 20 < len(pack) <= 256 * 1024**2 or pack[:8] != b"LGPK\x02\0\0\0"
+            pack_hash = hashlib.sha256(pack).hexdigest()
+            member = f"maps/{name}.lightgridpack"
+            if prepared and (pack_hash != members[member] or
+                             hashlib.sha256(metadata).hexdigest() != members[f"maps/{name}.lightgrid"]):
+                raise ValueError(f"Changed bake during packaging for {name}")
+            metadata = metadata.decode("utf-8")
+            if (pack[:8] != b"LGPK\x02\0\0\0"
+                    or (prepared and not metadata.startswith("LGRID 8"))
                     or f'map "maps/{name}"' not in metadata or " bounces 2 " not in metadata
                     or f"settingshash 0x{struct.unpack_from('<I', pack, 16)[0]:08x}" not in metadata.lower()
-                    or source.stat().st_mtime_ns > packed.stat().st_mtime_ns):
+                    or (not prepared and source.stat().st_mtime_ns > packed.stat().st_mtime_ns)):
                 raise ValueError(f"Invalid or stale two-bounce grid for {name}")
-            with source.open("rb") as stream:
-                map_hash = hashlib.file_digest(stream, "sha256").hexdigest()
-            member = f"maps/{name}.lightgridpack"
-            pack_hash = hashlib.sha256(pack).hexdigest()
             rows.append(f'grid "{name}" "{map_hash}" "{pack_hash}" "{member}"\n')
             grids.writestr(member, pack)
         if not rows:
@@ -153,7 +253,7 @@ def main():
     parser.add_argument("--pit2", type=Path, default=ROOT / ".install/jkx/maps/jk2/pit2.map")
     parser.add_argument("--on-demand", action="store_true", help="Package native setup and map recipes")
     parser.add_argument("--upscale-pack", type=Path, help="Local on-demand package only, see LICENSES/jkx-upscale.txt")
-    parser.add_argument("--baked-maps", type=Path, help="Two-bounce grids under jkx/maps for --on-demand, otherwise jkx/maps/jk2")
+    parser.add_argument("--baked-maps", type=Path, help="For --on-demand, a prepared setup root or loose jkx/maps. Otherwise jkx/maps/jk2")
     parser.add_argument("--output", type=Path, help="defaults to builddir/jkx-<version>-windows-x64.zip")
     parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",
                         help="extract this ZIP, run retail setup and enter each packaged map on Windows")

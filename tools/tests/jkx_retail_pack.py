@@ -997,12 +997,12 @@ def audit_media_copies(root, packs, logs, kind):
                 ambiguous=sum(len(row["matches"]) > 1 for row in matched))
 
 
-def launch(q4, profile, cache, logs, label, command):
+def launch(q4, profile, cache, logs, label, command, *, timeout=1200):
     engine = profile / f"jkx/logs/{label}.log"
     print(label, flush=True)
     start = time.monotonic()
     try:
-        text = native_run(CLIENT, RUNTIME, q4, profile, cache, label, command, 1200, render_api="vulkan")
+        text = native_run(CLIENT, RUNTIME, q4, profile, cache, label, command, timeout, render_api="vulkan")
     finally:
         elapsed = time.monotonic() - start
         for path in (engine, profile / f"{label}-process.log"):
@@ -1358,19 +1358,21 @@ def compiled_fixture(profile, directory):
         scratch = Path(tmp)
         trial = scratch / "copy"
         shutil.copytree(directory, trial)
-        identity = trial.stat()
+        identities = [trial.stat()]
         directory.rename(original)
         try:
             trial.rename(directory)
-            yield
+            yield identities
         finally:
             if directory.exists():
                 directory.rename(scratch / "result")
             original.rename(directory)
             for backup in setup.glob("pending-*-previous"):
-                if not backup.is_symlink() and backup.stat().st_ino == identity.st_ino and backup.stat().st_dev == identity.st_dev:
-                    backup.rename(scratch / "retired")
-                    break
+                if backup.is_symlink():
+                    continue
+                current = backup.stat()
+                if any((current.st_dev, current.st_ino) == (s.st_dev, s.st_ino) for s in identities):
+                    backup.rename(scratch / backup.name)
 
 
 def check_compiled_manifest(directory, name):
@@ -1436,6 +1438,121 @@ def negative_preparation(q4, profile, logs, summary, name):
         print(name, case, "passed", result["seconds"], "seconds", flush=True)
 
 
+@contextmanager
+def staged_grids(source):
+    """Reserve only the absent release archive and remove only our own copy."""
+    target = RUNTIME / "lighting/grids.pk4"
+    created = not target.parent.exists()
+    digest = sha256_file(source)
+    identity = None
+    copied = False
+    if target.parent.is_symlink() or target.parent.resolve() != target.parent:
+        raise ValueError(f"Unsafe lighting directory: {target.parent}")
+    if created:
+        target.parent.mkdir()
+    try:
+        with source.open("rb") as src, target.open("xb") as dst:
+            identity = target.stat()
+            shutil.copyfileobj(src, dst)
+        copied = True
+        yield
+    finally:
+        if identity:
+            current = target.lstat()
+            if ((current.st_dev, current.st_ino) != (identity.st_dev, identity.st_ino)
+                    or not target.is_file() or (copied and sha256_file(target) != digest)):
+                raise ValueError(f"Lighting archive changed during the fixture: {target}")
+            target.unlink()
+        if created and not any(target.parent.iterdir()):
+            target.parent.rmdir()
+
+
+def check_cached_lighting(q4, profile, logs, summary):
+    from package_jkx_windows import build_lighting
+
+    setup = profile / "setup"
+    name = "jk2/pit"
+    member = f"maps/{name}.lightgridpack"
+    before = prepared_outputs(setup, name)
+    directory, = ((setup / key).parent for key in before if key.endswith("/manifest"))
+    grid = directory / "jkx" / member
+    baked = directory / "done--1"
+    geometry = {key: value["sha256"] for key, value in before.items() if not key.endswith("/manifest")}
+
+    def prepare(case, expected):
+        label = f"lighting_{case}_{time.time_ns()}"
+        command = ["+set", "jkx_configured", "1", "+jkxPrepareMap", name]
+        if case == "bake":
+            command.append("bake")
+        log, result = launch(q4, profile, setup / "content", logs, label, command,
+                             timeout=5400 if case == "bake" else 1200)
+        if f"JKX prepared {name}" not in log or "JKX preparation failed" in log:
+            raise RuntimeError(f"Lighting preparation failed: {logs / (label + '.log')}")
+        refreshing = f"JKX reusing compiled geometry for {name}" in log
+        if refreshing != (case != "reuse"):
+            raise ValueError(f"Unexpected geometry cache behavior during lighting {case}")
+        if case == "mismatch" and f"Skipping lighting for {name} because the converted map changed" not in log:
+            raise ValueError("Missing rejection of the mismatched lighting index")
+        outputs = prepared_outputs(setup, name)
+        if geometry != {key: value["sha256"] for key, value in outputs.items() if not key.endswith("/manifest")}:
+            raise ValueError(f"Lighting {case} altered compiled products")
+        rows, _ = check_compiled_manifest(directory, name)
+        actual = sha256_file(grid) if grid.is_file() else None
+        if case == "bake":
+            if not actual or baked.read_text(encoding="ascii") != directory.name:
+                raise ValueError("Missing local Pit bake receipt")
+        elif actual != expected or baked.exists() or grid.with_suffix(".lightgrid").exists():
+            raise ValueError(f"Unexpected lighting after {case}: {actual}")
+        entries = [row.strip() for row in rows if row.strip().endswith(f'"{member}"'.encode("ascii"))]
+        if entries != ([f'{actual} "{member}"'.encode("ascii")] if actual else []):
+            raise ValueError(f"Stale lighting manifest after {case}")
+        result.update(grid=actual, outputs=outputs)
+        summary["workers"][label] = result
+        (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print("Pit lighting", case, result["seconds"], "seconds", flush=True)
+        return outputs
+
+    if not baked.exists():
+        prepare("bake", None)
+    local = prepared_outputs(setup, name)
+    digest = sha256_file(grid)
+    with tempfile.TemporaryDirectory(prefix="lighting-", dir=profile) as tmp:
+        release = Path(tmp) / "grids.pk4"
+        mismatch = Path(tmp) / "mismatch.pk4"
+        build_lighting(release, [name], setup)
+        with ZipFile(setup / "content/jkx/maps_jk2.pk4") as maps:
+            scene = hashlib.sha256(maps.read(f"maps/{name}.map")).hexdigest()
+        with ZipFile(release) as archive, ZipFile(mismatch, "x") as damaged:
+            record = f'grid "{name}" "{scene}" "{digest}" "{member}"\n'.encode("ascii")
+            if archive.read("index.cfg") != record:
+                raise ValueError("Unexpected release lighting index")
+            damaged.writestr("index.cfg", record.replace(scene.encode(), bad_digest(scene.encode())))
+            damaged.writestr(member, archive.read(member))
+        # Preserve the local bake outside the mounted generation. The trial
+        # keeps every compiled hull when withdrawing the local grid.
+        with compiled_fixture(profile, directory) as identities:
+            rows, _ = check_compiled_manifest(directory, name)
+            grid.unlink()
+            grid.with_suffix(".lightgrid").unlink(missing_ok=True)
+            baked.unlink()
+            (directory / "manifest").write_bytes(b"".join(
+                row for row in rows if b".lightgrid" not in row))
+            with staged_grids(release):
+                added = prepare("add", digest)
+                identities.append(directory.stat())
+                if added != prepare("reuse", digest):
+                    raise ValueError("Unchanged lighting unexpectedly rebuilt the Pit cache")
+            with staged_grids(mismatch):
+                prepare("mismatch", None)
+                identities.append(directory.stat())
+            with staged_grids(release):
+                prepare("replace", digest)
+                identities.append(directory.stat())
+            prepare("remove", None)
+    if local != prepared_outputs(setup, name) or sha256_file(grid) != digest or baked.read_text() != directory.name:
+        raise ValueError("Pit local bake was not restored")
+
+
 def prepare_offline(q4, profile, logs, summary, names):
     setup = profile / "setup"
     for name in names:
@@ -1467,6 +1584,8 @@ def prepare_offline(q4, profile, logs, summary, names):
             print(name, "pass", attempt, result["seconds"], "seconds", flush=True)
         if summary["negative"]:
             negative_preparation(q4, profile, logs, summary, name)
+    if summary["lighting"]:
+        check_cached_lighting(q4, profile, logs, summary)
 
 
 def parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare):
@@ -1574,14 +1693,14 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
 
 
 def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False, references=(None, None),
-        retained=None, prepare=None, negative=False):
+        retained=None, prepare=None, negative=False, lighting=False):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
     print(logs, flush=True)
     results = {}
     summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, interrupted=interrupted,
-                   negative=negative, workers=results)
+                   negative=negative, lighting=lighting, workers=results)
     if parent:
         return parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare)
     snapshots = {}
@@ -1634,11 +1753,18 @@ if __name__ == "__main__":
                         help="Prepare each installed map twice offline and check compiled output reuse")
     parser.add_argument("--profile", type=Path, help=f"Retain or reuse an existing isolated directory below {SCRATCH}")
     parser.add_argument("--negative", action="store_true", help="Check offline checksum rejection and compiled manifest repair")
+    parser.add_argument("--lighting", action="store_true", help="Bake Pit and exercise cached release lighting changes")
     parser.add_argument("--baseline", type=Path, help="Compare parent output with a direct --install summary.json")
     parser.add_argument("--interrupted", action="store_true", help="Resume a pending selection without forcing setup")
     parser.add_argument("--outcast-reference", type=Path, help="Combined Outcast outcast-members.json")
     parser.add_argument("--academy-reference", type=Path, help="Independent yavin1.json and yavin1b.json directory")
     args = parser.parse_args()
+    if args.lighting:
+        if not (args.parent and args.prepare and "jk2/pit" in args.prepare):
+            parser.error("--lighting requires --parent --prepare jk2/pit")
+        target = RUNTIME / "lighting/grids.pk4"
+        if target.exists() or target.is_symlink():
+            parser.error(f"--lighting requires an absent release grid archive: {target}")
     if args.negative and not (args.parent and args.profile and args.prepare):
         parser.error("--negative requires --parent, --profile and --prepare")
     if args.profile:
@@ -1664,4 +1790,4 @@ if __name__ == "__main__":
         parser.error("Supply the corresponding game for each scene reference")
     with staged_catalog() if args.install or args.parent else nullcontext():
         run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline,
-            args.interrupted, refs, args.profile, args.prepare, args.negative)
+            args.interrupted, refs, args.profile, args.prepare, args.negative, args.lighting)
