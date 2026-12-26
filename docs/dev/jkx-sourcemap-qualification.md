@@ -1454,3 +1454,10 @@ held-use checks. Sample the empty server during post-load execution
 before it goes idle. Use normal FFA reserves for pickup checks because
 the full prediction arsenal starts at capacity. The first shader event
 occurred at 304 ms. The two brush chains replicated through the endcap.
+
+Kejim Post passed the baton regression. Primary and alternate attacks
+reduced health from 100 to 78 to 56. The out-of-range swing missed and
+the held input connected three times. With the nearby pistol shooter
+removed before the material probes, ordinary and glass samples ended at
+500 and -499. The grate reached -989 with collision cleared before its
+scheduled removal. The timed shock expired and both saber toggles passed.
