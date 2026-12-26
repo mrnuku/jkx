@@ -14580,17 +14580,69 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 
 #include "Q3ForceDrain.inl"
 
-// Original presentation assets resolved from the player's local Jedi Outcast installation.
+static bool BindRetailArt( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path, uint64_t byteLimit,
+						   const char *folder = NULL, uint64_t *budget = NULL ) {
+	idStr leaf;
+	source.ExtractFileName( leaf );
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, byteLimit ) ) {
+		common->Warning( "jkxQ3Convert: missing retail image %s", source.c_str( ) );
+		return false;
+	}
+#ifdef JKX_SETUP
+	if ( InstalledImage( ref.name, bytes, path ) ) {
+		return true;
+	}
+#endif
+	if ( !SharedSource( source, bytes, "image", path ) ) {
+		path = outputNamespace.Assets( "textures" ) + ( folder ? folder + leaf : ref.name );
+	}
+	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
+	if ( static_cast<idFile *>( prior ) != NULL ) {
+		idList<byte> existing;
+		existing.SetNum( bytes.Num( ) );
+		if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
+			 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: conflicting retail image %s", path.c_str( ) );
+			return false;
+		}
+	} else if ( ( budget && uint64_t( bytes.Num( ) ) > *budget ) ||
+				!PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+		return false;
+	} else {
+		owned.Append( path );
+		if ( budget ) {
+			*budget -= bytes.Num( );
+		}
+	}
+	return true;
+}
+
+// Q4's implicit GUI stage uses the material name as its image. Keep the
+// HUD material identity independent of the verified retail image owner.
+static idStr WeaponIconStage( const char *name, const idStr &image ) {
+	return va( "textures/jk2/%s_icon\n{\n{\nblend blend\ncolored\nmap \"%s\"\nclamp\n}\n}\n", name, image.c_str( ) );
+}
+
+template<int N>
+static bool BindWeaponImages( assetSet_t &assets, idStrList	 &owned, const char *const ( &sources )[ N ],
+							  idStr ( &paths )[ N ], uint64_t limit = 512u * 1024u ) {
+	for ( int i = 0; i < N; ++i ) {
+		if ( !BindRetailArt( assets, owned, sources[ i ], paths[ i ], limit ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // Both mp.shader files use two counter-rotating ysalshell stages.
 // cg_players supplies the recipient tint and remaining lifetime.
 static bool ExportTeamPowerShell( assetSet_t &assets, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
-	assetReference_t source;
-	idList<byte>	 bytes;
-	const idStr		 texture  = "textures/jk2/force_team.jpg";
-	const idStr		 material = "materials/jk2/force_team.mtr";
-	if ( !assets.Find( "gfx/mp/ysalshell.jpg", source ) || !assets.Read( source, bytes, 1024u * 1024u ) ||
-		 assets.Diagnostic( ).references > work ||
-		 !PublishSceneMedia( texture, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+	idStr		texture;
+	const idStr material = "materials/jk2/force_team.mtr";
+	if ( !BindRetailArt( assets, owned, "gfx/mp/ysalshell.jpg", texture, 1024u * 1024u, NULL, &output ) ||
+		 assets.Diagnostic( ).references > work ) {
 		return false;
 	}
 	work -= assets.Diagnostic( ).references;
@@ -15904,30 +15956,23 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		}
 		sound += va( "%s\n{\n%s\n}\n", shaders[ i ], sample.c_str( ) );
 	}
-	if ( bound ) {
-		for ( const char *source : sourceImages ) {
-			assetReference_t reference;
-			idList<byte>	 bytes;
-			if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-				 !PublishGeneratedFile( playerBryarOutputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
-				break;
-			}
-			++written;
-		}
-	}
-	static const char materials[] =
-		"jkx/bryar/front\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/bryar_front.jpg\nclamp\nvertexColor\n}\n}\n"
-		"jkx/bryar/side\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/bryar_side.jpg\nclamp\nvertexColor\n}\n}\n"
-		"jkx/bryar/blob\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/bryar_blob.tga\nclamp\nvertexColor\n}\n}\n"
-		"jkx/bryar/bolt_core\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nif parm6 == 0\nblend blend\nmap textures/jk2/bryar_blob.tga\nclamp\ncolored\n}\n"
-		"{\nif parm6 > 0\nblend blend\nmap textures/jk2/bryar_blob.tga\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
-		"jkx/bryar/bolt_glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nif parm6 == 0\nblend add\nmap textures/jk2/bryar_glow.jpg\nclamp\ncolored\n}\n"
-		"{\nif parm6 > 0\nblend add\nmap textures/jk2/bryar_glow.jpg\nclamp\nvertexColor\nrgb parm6\n}\n}\n";
+	idStr images[ 5 ];
+	bound				  = bound && BindWeaponImages( assets, owned, sourceImages, images, 128u * 1024u );
+	const idStr materials = va( "jkx/bryar/front\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n"
+								"jkx/bryar/side\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n"
+								"jkx/bryar/blob\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n"
+								"jkx/bryar/bolt_core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nif parm6 == 0\nblend blend\nmap %s\nclamp\ncolored\n}\n"
+								"{\nif parm6 > 0\nblend blend\nmap %s\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
+								"jkx/bryar/bolt_glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+								"{\nif parm6 == 0\nblend add\nmap %s\nclamp\ncolored\n}\n"
+								"{\nif parm6 > 0\nblend add\nmap %s\nclamp\nvertexColor\nrgb parm6\n}\n}\n",
+								images[ 0 ].c_str( ), images[ 1 ].c_str( ), images[ 2 ].c_str( ), images[ 2 ].c_str( ),
+								images[ 2 ].c_str( ), images[ 4 ].c_str( ), images[ 4 ].c_str( ) ) +
+							WeaponIconStage( "bryar", images[ 3 ] );
 	// Range midpoints from effects/bryar/shot.efx and crackleshot.efx.
 	static const char definition[] =
 		"entityDef player_bryar\n{\n\"inherit\" \"player_marine\"\n"
@@ -15977,8 +16022,8 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	const char *const effectImages[] = { "front", "side", "blob" };
 	const char *const effectSizes[]	 = { "6,6", "10,10", "8,8" };
 	const char *const effectTimes[]	 = { "0.08,0.08", "0.13,0.13", "0.16,0.16" };
-	const char *const texts[]		 = { sound.c_str( ), materials };
-	if ( written == 5 ) {
+	const char *const texts[]		 = { sound.c_str( ), materials.c_str( ) };
+	if ( bound ) {
 		for ( const char *text : texts ) {
 			if ( !PublishGeneratedFile( playerBryarOutputs[ written ], text, strlen( text ) ) ) {
 				break;
@@ -15986,7 +16031,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 7 ) {
+	if ( written == 2 ) {
 		// Use the original sprite images. Native BSE sprites approximate Raven's EFX envelopes.
 		for ( int i = 0; i < 3; ++i ) {
 			idStr effect = va( "effect effects/jk2/bryar_%s\n{\nsize 128\n"
@@ -16001,10 +16046,15 @@ static void ExportJK2PlayerBryar( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 10 &&
-		 PublishGeneratedFile( playerBryarOutputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+	if ( written == 5 && PublishGeneratedFile( playerBryarOutputs[ written ], definition, sizeof( definition ) - 1 ) ) {
 		common->Printf( "jkxQ3Convert: exported native player Bryar definitions, retail sounds and bolt profiles\n" );
 		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	while ( written > 0 ) {
 		--written;
@@ -16163,7 +16213,6 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 }
 
 static const char *const e11EffectOutputs[] = {
-	"textures/jk2/e11_blob.tga",	 "textures/jk2/e11_glow.jpg", "textures/jk2/e11_flash.jpg",
 	"materials/jk2/e11_effects.mtr", "effects/jk2/e11_flash.fx",  "def/e11_effects.def",
 };
 
@@ -16183,15 +16232,19 @@ static void ExportJK2E11Effects( const char *base ) {
 	// images. Native beam widths and colors use the authored range midpoints.
 	const char *const images[] = { "gfx/effects/blaster_blob.tga", "gfx/effects/whiteglow.jpg",
 								   "gfx/effects/blasterfrontflash.jpg" };
-	const char		  materials[] =
-		"jkx/e11/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nif parm6 == 0\nblend blend\nmap textures/jk2/e11_blob.tga\nclamp\ncolored\n}\n"
-		"{\nif parm6 > 0\nblend blend\nmap textures/jk2/e11_blob.tga\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
-		"jkx/e11/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nif parm6 == 0\nblend add\nmap textures/jk2/e11_glow.jpg\nclamp\ncolored\n}\n"
-		"{\nif parm6 > 0\nblend add\nmap textures/jk2/e11_glow.jpg\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
-		"jkx/e11/flash\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/e11_flash.jpg\nclamp\nvertexColor\n}\n}\n";
+	idStrList		  owned;
+	idStr			  bindings[ 3 ];
+	const bool		  bound		= BindWeaponImages( assets, owned, images, bindings, 128u * 1024u );
+	const idStr		  materials = va( "jkx/e11/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nif parm6 == 0\nblend blend\nmap %s\nclamp\ncolored\n}\n"
+									  "{\nif parm6 > 0\nblend blend\nmap %s\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
+									  "jkx/e11/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nif parm6 == 0\nblend add\nmap %s\nclamp\ncolored\n}\n"
+									  "{\nif parm6 > 0\nblend add\nmap %s\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
+									  "jkx/e11/flash\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n",
+									  bindings[ 0 ].c_str( ), bindings[ 0 ].c_str( ), bindings[ 1 ].c_str( ),
+									  bindings[ 1 ].c_str( ), bindings[ 2 ].c_str( ) );
 	const char flash[]		= "effect effects/jk2/e11_flash\n{\nsize 128\nspawner \"flash\"\n{\ncount 1,1\nsprite\n{\n"
 							  "duration 0.03,0.03\nblend add\nmaterial \"jkx/e11/flash\"\n"
 							  "start { size { point 18.5,18.5 } fade { point 0.9 } }\n"
@@ -16210,17 +16263,8 @@ static void ExportJK2E11Effects( const char *base ) {
 							  "\"light_color\" \"0.75 0.1 0.1\"\n"
 							  "\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"shield_reflectable\" \"1\"\n}\n";
 	int		   written		= 0;
-	for ( const char *image : images ) {
-		assetReference_t reference;
-		idList<byte>	 bytes;
-		if ( !assets.Find( image, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-			 !PublishGeneratedFile( e11EffectOutputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
-			break;
-		}
-		++written;
-	}
-	if ( written == 3 ) {
-		const char *const texts[] = { materials, flash, definition };
+	const char *const texts[]	   = { materials.c_str( ), flash, definition };
+	if ( bound ) {
 		for ( const char *data : texts ) {
 			if ( !PublishGeneratedFile( e11EffectOutputs[ written ], data, strlen( data ) ) ) {
 				break;
@@ -16228,7 +16272,7 @@ static void ExportJK2E11Effects( const char *base ) {
 			++written;
 		}
 	}
-	if ( written == 6 ) {
+	if ( written == 3 ) {
 		common->Printf( "jkxQ3Convert: exported native E-11 bolt layers and muzzle flash\n" );
 		return;
 	}
@@ -16961,8 +17005,7 @@ static void ExportJK2LightAmpGoggles( const char *base ) {
 }
 
 static void ExportJK2TurretEffects( const char *base ) {
-	const char *const outputs[] = { "textures/jk2/turret_bolt_core.tga", "textures/jk2/turret_bolt_glow.jpg",
-									"materials/jk2/turret_effects.mtr", "def/turret_effects.def" };
+	const char *const outputs[] = { "materials/jk2/turret_effects.mtr", "def/turret_effects.def" };
 	for ( const char *path : outputs ) {
 		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
 			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
@@ -16975,10 +17018,14 @@ static void ExportJK2TurretEffects( const char *base ) {
 		return;
 	}
 	const char *const images[] = { "gfx/effects/bryar_blob.tga", "gfx/effects/whiteglow.jpg" };
-	const char		  materials[] = "jkx/turret/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend blend\nmap textures/jk2/turret_bolt_core.tga\nclamp\ncolored\n}\n}\n"
-									"jkx/turret/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/turret_bolt_glow.jpg\nclamp\ncolored\n}\n}\n";
+	idStrList		  owned;
+	idStr			  bindings[ 2 ];
+	const bool		  bound		= BindWeaponImages( assets, owned, images, bindings, 128u * 1024u );
+	const idStr		  materials = va( "jkx/turret/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend blend\nmap %s\nclamp\ncolored\n}\n}\n"
+									  "jkx/turret/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+									  bindings[ 0 ].c_str( ), bindings[ 1 ].c_str( ) );
 	// Retail misc_turret fires WP_BLASTER. Only the mounted gun needs its own bolt art.
 	const char definition[] = "entityDef bolt_emplaced\n{\n\"layers\" \"3\"\n"
 							  "\"layer0_extent\" \"225 -225 4\"\n\"layer0_color\" \"1 1 1 1\"\n"
@@ -16993,19 +17040,16 @@ static void ExportJK2TurretEffects( const char *base ) {
 							  "\"light_color\" \"0.9 0.7 0.1\"\n}\n"
 							  "entityDef ceiling_retail_projectile\n{\n\"inherit\" \"e11_bolt_projectile\"\n}\n";
 	int written = 0;
-	for ( const char *image : images ) {
-		assetReference_t reference;
-		idList<byte>	 bytes;
-		if ( !assets.Find( image, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-			 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
-			break;
+	const char *const texts[] = { materials.c_str( ), definition };
+	if ( bound ) {
+		for ( const char *data : texts ) {
+			if ( !PublishGeneratedFile( outputs[ written ], data, strlen( data ) ) ) {
+				break;
+			}
+			++written;
 		}
-		++written;
 	}
-	if ( written == 2 && PublishGeneratedFile( outputs[ written ], materials, sizeof( materials ) - 1 ) ) {
-		++written;
-	}
-	if ( written == 3 && PublishGeneratedFile( outputs[ written ], definition, sizeof( definition ) - 1 ) ) {
+	if ( written == 2 ) {
 		common->Printf( "jkxQ3Convert: exported retail mounted and ceiling turret bolt profiles\n" );
 		return;
 	}
@@ -17184,48 +17228,35 @@ static void ExportJK2WeaponPresentation( const char *base ) {
 		return;
 	}
 
-	struct image_t {
-		const char *source;
-		const char *output;
-	};
-
-	const image_t images[] = { { "gfx/effects/bryarfrontflash.jpg", "charge_bryar.jpg" },
-							   { "gfx/effects/greenfrontflash.jpg", "charge_bowcaster.jpg" },
-							   { "gfx/misc/lightningflash.jpg", "charge_demp2.jpg" },
-							   { "gfx/hud/w_icon_blaster.tga", "e11_icon.tga" },
-							   { "gfx/hud/w_icon_lightsaber.tga", "saber_icon.tga" },
-							   { "gfx/hud/w_icon_stunbaton.tga", "baton_icon.tga" },
-							   { "gfx/damage/burnmark3.tga", "impact_burn.tga" },
-							   { "gfx/damage/rivetmark.tga", "impact_rivet.tga" } };
-	for ( const image_t &image : images ) {
-		const idStr output = idStr( "textures/jk2/" ) + image.output;
-		if ( fileSystem->ReadFile( output, NULL ) > 0 ) {
-			continue;
-		}
-		assetReference_t reference;
-		idList<byte>	 bytes;
-		if ( !assets.Find( image.source, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ||
-			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: weapon presentation image failed '%s'", image.source );
-			return;
-		}
-	}
-	const char *output = "materials/jk2/weapon_presentation.mtr";
+	const char *const sources[] = { "gfx/effects/bryarfrontflash.jpg", "gfx/effects/greenfrontflash.jpg",
+									"gfx/misc/lightningflash.jpg",	   "gfx/hud/w_icon_blaster.tga",
+									"gfx/hud/w_icon_lightsaber.tga",   "gfx/hud/w_icon_stunbaton.tga",
+									"gfx/damage/burnmark3.tga",		   "gfx/damage/rivetmark.tga" };
+	idStr			  images[ 8 ];
+	idStrList		  owned;
+	const char		 *output = "materials/jk2/weapon_presentation.mtr";
 	if ( fileSystem->ReadFile( output, NULL ) < 0 ) {
+		bool			  bound = BindWeaponImages( assets, owned, sources, images, 1024u * 1024u );
 		idStr			  materials;
 		const char *const charges[] = { "bryar", "bowcaster", "demp2" };
-		for ( const char *charge : charges ) {
+		for ( int i = 0; i < 3; ++i ) {
 			materials += va( "jkx/charge/%s\n{\ntranslucent\nnoShadows\nnoImpact\n{\nblend add\n"
-							 "map textures/jk2/charge_%s.jpg\ncolored\n}\n}\n",
-							 charge, charge );
+							 "map %s\ncolored\n}\n}\n",
+							 charges[ i ], images[ i ].c_str( ) );
 		}
 		const char *const marks[] = { "burn", "rivet" };
-		for ( const char *mark : marks ) {
+		for ( int i = 0; i < 2; ++i ) {
 			materials += va( "jkx/impact/%s\n{\nDECAL_MACRO\n{\nblend blend\n"
-							 "map textures/jk2/impact_%s.tga\n}\n}\n",
-							 mark, mark );
+							 "map %s\n}\n}\n",
+							 marks[ i ], images[ 6 + i ].c_str( ) );
 		}
-		if ( !PublishGeneratedFile( output, materials.c_str( ), materials.Length( ) ) ) {
+		materials += WeaponIconStage( "e11", images[ 3 ] );
+		materials += WeaponIconStage( "saber", images[ 4 ] );
+		materials += WeaponIconStage( "baton", images[ 5 ] );
+		if ( !bound || !PublishGeneratedFile( output, materials.c_str( ), materials.Length( ) ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
 			common->Warning( "jkxQ3Convert: weapon presentation materials could not be written" );
 			return;
 		}
@@ -17624,30 +17655,26 @@ entityDef shadow_pair_2
 static void ExportJK2ForceCrystal( const char *base ) {
 	const staticItem_t crystalModel = { "models/items/forcegem.md3" };
 	const char *manifest = "models/jk2/forcegem.files";
-	const char *icon	 = "textures/jk2/forcegem_icon2.tga";
-	if ( !RefreshFileSlotAvailable( manifest ) || !RefreshFileSlotAvailable( icon ) ) {
+	idStr			   icon;
+	if ( !RefreshFileSlotAvailable( manifest ) ) {
 		common->Warning( "jkxQ3Convert: Force crystal bundle already exists" );
 		return;
 	}
 	assetSet_t			  assets;
-	assetReference_t	  image;
 	assetReference_t	  sample;
-	idList<unsigned char> bytes;
-	idList<idStr>		  owned;
-	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/hud/forcegem_icon2.tga", image ) ||
-		 !assets.Read( image, bytes, 1024u * 1024u ) ||
-		 !ResolveIcarusSound( assets, "sound/player/enlightenment.wav", sample ) ||
+	idStrList			  owned;
+	if ( !OpenSources( base, assets ) || !ResolveIcarusSound( assets, "sound/player/enlightenment.wav", sample ) ||
 		 !crystalModel.Export( base, owned ) ) {
 		common->Warning( "jkxQ3Convert: missing Force crystal resources" );
 		return;
 	}
-	if ( PublishGeneratedFile( icon, bytes.Ptr( ), bytes.Num( ) ) ) {
-		owned.Append( icon );
+	if ( BindRetailArt( assets, owned, "gfx/hud/forcegem_icon2.tga", icon, 1024u * 1024u ) ) {
 		idStr sound;
 		if ( BindRetailSound( assets, sample, sound, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
 			// A reused model or sample belongs in the receipt but never in rollback.
 			idStrList dependencies = owned;
 			dependencies.AddUnique( crystalModel.Path( ) );
+			dependencies.AddUnique( icon );
 			dependencies.AddUnique( sound );
 			idStr files;
 			for ( int i = 0; i < dependencies.Num( ); ++i ) {
@@ -17734,15 +17761,6 @@ static void ExportJK2PlayerSaber( const char *base ) {
 		common->Warning( "jkxQ3Convert: player saber requires the Kyle presentation, directional and style bundles" );
 		return;
 	}
-	const idStr presentationOutputs[] = { "textures/jk2/saber_blue_core.jpg",  "textures/jk2/saber_blue_glow.jpg",
-										  "textures/jk2/saber_green_core.jpg", "textures/jk2/saber_green_glow.jpg",
-										  "textures/jk2/saber_red_core.jpg",   "textures/jk2/saber_red_glow.jpg" };
-	for ( const idStr &path : presentationOutputs ) {
-		if ( !RefreshFileSlotAvailable( path ) ) {
-			common->Warning( "jkxQ3Convert: player saber presentation output already exists: %s", path.c_str( ) );
-			return;
-		}
-	}
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
@@ -17788,13 +17806,9 @@ static void ExportJK2PlayerSaber( const char *base ) {
 		for ( int layer = 0; success && layer < 2; ++layer ) {
 			const idStr sourceName =
 				va( "gfx/effects/sabers/%s_%s.jpg", colors[ color ], layer == 0 ? "line" : "glow2" );
-			const idStr			  target = va( "textures/jk2/saber_%s_%s.jpg", colors[ color ], layers[ layer ] );
-			assetReference_t reference;
-			idList<unsigned char> bytes;
-			success = assets.Find( sourceName, reference ) && assets.Read( reference, bytes, 512u * 1024u ) &&
-					  PublishGeneratedFile( target, bytes.Ptr( ), bytes.Num( ) );
+			idStr target;
+			success = BindRetailArt( assets, owned, sourceName, target, 512u * 1024u );
 			if ( success ) {
-				owned.Append( target );
 				bladeMaterials += va( "jkx/saber/%s_%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
 									  "{\nblend add\nclamp\nmap %s\ncolored\n}\n}\n",
 									  colors[ color ], layers[ layer ], target.c_str( ) );
@@ -18295,14 +18309,7 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 	const idStr materialPath   = "materials/jk2/bowcaster.mtr";
 	const idStr effectPath	   = "effects/jk2/bowcaster_impact.fx";
 	const idStr worldPath	   = "models/jk2/bowcaster_world.md5mesh";
-	const idStr outputs[]	   = { definitionPath,
-								   soundPath,
-								   materialPath,
-								   effectPath,
-								   worldPath,
-								   "textures/jk2/bowcaster_line.jpg",
-								   "textures/jk2/bowcaster_flare.jpg",
-								   "textures/jk2/bowcaster_icon.tga" };
+	const idStr outputs[]	   = { definitionPath, soundPath, materialPath, effectPath, worldPath };
 	for ( const idStr &path : outputs ) {
 		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
 			common->Warning( "jkxQ3Convert: player Bowcaster bundle already exists: %s", path.c_str( ) );
@@ -18323,17 +18330,8 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 	}
 	const char *const imageSources[] = { "gfx/effects/sabers/green_line.jpg", "gfx/effects/whiteflare.jpg",
 										 "gfx/hud/w_icon_bowcaster.tga" };
-	const char *const imageOutputs[] = { "textures/jk2/bowcaster_line.jpg", "textures/jk2/bowcaster_flare.jpg",
-										 "textures/jk2/bowcaster_icon.tga" };
-	for ( int i = 0; success && i < 3; ++i ) {
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( imageOutputs[ i ] );
-		}
-	}
+	idStr			  bindings[ 3 ];
+	success						   = success && BindWeaponImages( assets, owned, imageSources, bindings );
 	const char *const cueNames[]   = { "fire", "alt_fire", "charge", "ricochet", "hit_wall", "select" };
 	const char *const cueSources[] = { "fire.mp3",	   "alt_fire.mp3", "altcharge.mp3",
 									   "bc_ricco.mp3", "hit_wall.mp3", "select.mp3" };
@@ -18350,30 +18348,32 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 			sounds += va( "bowcaster_%s\n{\n%s\n}\n", cueNames[ i ], sample.c_str( ) );
 		}
 	}
-	const char		  materials[] = "jkx/bowcaster/line\n"
-									"{\n"
-									"translucent\n"
-									"noShadows\n"
-									"twoSided\n"
-									"{\n"
-									"blend add\n"
-									"map textures/jk2/bowcaster_line.jpg\n"
-									"colored\n"
-									"}\n"
-									"}\n"
-									"jkx/bowcaster/flare\n"
-									"{\n"
-									"translucent\n"
-									"noShadows\n"
-									"twoSided\n"
-									"{\n"
-									"blend add\n"
-									"map textures/jk2/bowcaster_flare.jpg\n"
-									"clamp\n"
-									"colored\n"
-									"}\n"
-									"}\n"
-									"";
+	const idStr		  materials	  = va( "jkx/bowcaster/line\n"
+										"{\n"
+										"translucent\n"
+										"noShadows\n"
+										"twoSided\n"
+										"{\n"
+										"blend add\n"
+										"map %s\n"
+										"colored\n"
+										"}\n"
+										"}\n"
+										"jkx/bowcaster/flare\n"
+										"{\n"
+										"translucent\n"
+										"noShadows\n"
+										"twoSided\n"
+										"{\n"
+										"blend add\n"
+										"map %s\n"
+										"clamp\n"
+										"colored\n"
+										"}\n"
+										"}\n"
+										"",
+										bindings[ 0 ].c_str( ), bindings[ 1 ].c_str( ) ) +
+									WeaponIconStage( "bowcaster", bindings[ 2 ] );
 	const char		  effect[]	  = "effect effects/jk2/bowcaster_impact\n"
 									"{\n"
 									"size 64\n"
@@ -18393,7 +18393,7 @@ static void ExportJK2PlayerBowcaster( const char *base ) {
 									"}\n"
 									"";
 	const idStr		  textPaths[] = { soundPath, materialPath, effectPath };
-	const char *const texts[]	  = { sounds.c_str( ), materials, effect };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), effect };
 	for ( int i = 0; success && i < 3; ++i ) {
 		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
 		if ( success ) {
@@ -18557,18 +18557,8 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 
 	const char *const imageSources[] = { "gfx/misc/spark.jpg", "gfx/effects/flare1.jpg", "gfx/effects/whiteflare.jpg",
 										 "gfx/effects/shock_ball.jpg", "gfx/hud/w_icon_repeater.tga" };
-	const char *const imageOutputs[] = { "textures/jk2/repeater_spark.jpg", "textures/jk2/repeater_flare.jpg",
-										 "textures/jk2/repeater_whiteflare.jpg", "textures/jk2/repeater_shock.jpg",
-										 "textures/jk2/repeater_icon.tga" };
-	for ( int i = 0; success && i < 5; ++i ) {
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( imageOutputs[ i ] );
-		}
-	}
+	idStr			  bindings[ 5 ];
+	success						   = success && BindWeaponImages( assets, owned, imageSources, bindings );
 	const char *const cueNames[]   = { "fire", "alt_fire", "hit_wall", "alt_explode", "select" };
 	const char *const cueSources[] = { "fire.wav", "alt_fire.mp3", "hit_wall.mp3", "alt_explode.mp3", "select.mp3" };
 	idStr			  sounds;
@@ -18593,11 +18583,12 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 
 	const char *const layerNames[] = { "spark", "flare", "whiteflare", "shock" };
 	idStr			  materials;
-	for ( const char *layer : layerNames ) {
+	for ( int i = 0; i < 4; ++i ) {
 		materials += va( "jkx/repeater/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
-						 "{\nblend add\nmap textures/jk2/repeater_%s.jpg\nclamp\ncolored\n}\n}\n",
-						 layer, layer );
+						 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+						 layerNames[ i ], bindings[ i ].c_str( ) );
 	}
+	materials += WeaponIconStage( "repeater", bindings[ 4 ] );
 	if ( success ) {
 		success = PublishGeneratedFile( materialPath, materials.c_str( ), materials.Length( ) );
 		if ( success ) {
@@ -18716,25 +18707,9 @@ static void ExportJK2PlayerRocket( const char *base ) {
 				  ExportStaticMd3( base, "models/weapons2/merr_sonn/projectile.md3", "rocket_projectile", &owned );
 	}
 
-	struct image_t {
-		const char *source;
-		const char *output;
-	};
-
-	const image_t images[] = { { "gfx/effects/whiteglow.jpg", "textures/jk2/rocket_glow.jpg" },
-							   { "gfx/hud/w_icon_merrsonn.tga", "textures/jk2/rocket_icon.tga" } };
-	for ( const image_t &image : images ) {
-		if ( !success ) {
-			break;
-		}
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( image.output, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( image.output );
-		}
-	}
+	const char *const imageSources[] = { "gfx/effects/whiteglow.jpg", "gfx/hud/w_icon_merrsonn.tga" };
+	idStr			  bindings[ 2 ];
+	success = success && BindWeaponImages( assets, owned, imageSources, bindings );
 
 	struct cue_t {
 		const char *source;
@@ -18761,14 +18736,16 @@ static void ExportJK2PlayerRocket( const char *base ) {
 			sounds += va( "rocket_%s\n{\n%s%s\n}\n", cue.name, cue.loop ? "looping\n" : "", sample.c_str( ) );
 		}
 	}
-	const char		  materials[] = "jkx/rocket/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/rocket_glow.jpg\nclamp\ncolored\n}\n}\n";
+	const idStr		  materials	  = va( "jkx/rocket/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+										"{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+										bindings[ 0 ].c_str( ) ) +
+									WeaponIconStage( "rocket", bindings[ 1 ] );
 	const char		  effect[]	  = "effect effects/jk2/rocket_explosion\n{\nsize 160\n"
 									"spawner \"blast\"\n{\ncount 1,1\nsprite\n{\nduration 0.4,0.4\nblend add\n"
 									"material \"jkx/rocket/glow\"\nstart { size { point 36,36 } fade { point 1 } }\n"
 									"end { size { point 96,96 } fade { point 0 } }\n}\n}\n}\n";
 	const idStr		  textPaths[] = { soundPath, materialPath, effectPath };
-	const char *const texts[]	  = { sounds.c_str( ), materials, effect };
+	const char *const texts[]	  = { sounds.c_str( ), materials.c_str( ), effect };
 	for ( int i = 0; success && i < 3; ++i ) {
 		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
 		if ( success ) {
@@ -18828,6 +18805,30 @@ static void ExportJK2PlayerRocket( const char *base ) {
 	common->Warning( "jkxQ3Convert: player rocket launcher export failed" );
 }
 
+struct weaponStage_t {
+	const char *source;
+	const char *name;
+};
+
+template<int N>
+static bool BindWeaponStages( assetSet_t &assets, idStrList &owned, const char *weapon,
+							  const weaponStage_t ( &stages )[ N ], idStr &materials ) {
+	for ( const weaponStage_t &stage : stages ) {
+		idStr path;
+		if ( !BindRetailArt( assets, owned, stage.source, path, 512u * 1024u ) ) {
+			return false;
+		}
+		if ( !idStr::Cmp( stage.name, "icon" ) ) {
+			materials += WeaponIconStage( weapon, path );
+		} else {
+			materials += va( "jkx/%s/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+							 weapon, stage.name, path.c_str( ) );
+		}
+	}
+	return true;
+}
+
 static void ExportJK2PlayerDEMP2( const char *base ) {
 	if ( fileSystem->ReadFile( "def/player_rocket.def", NULL ) <= 0 ) {
 		common->Warning( "jkxQ3Convert: export jk2-player-rocket before the DEMP2 bundle" );
@@ -18859,35 +18860,13 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 		success = owned.Num( ) > before;
 	}
 
-	struct dempImage_t {
-		const char *source;
-		const char *target;
-		const char *layer;
-	};
-
-	const dempImage_t images[] = { { "gfx/misc/lightningflash.jpg", "textures/jk2/demp2_flash.jpg", "flash" },
-								   { "gfx/effects/whiteflare.jpg", "textures/jk2/demp2_flare.jpg", "flare" },
-								   { "gfx/misc/blueline.jpg", "textures/jk2/demp2_arc.jpg", "arc" },
-								   { "gfx/exp/xelecimpact1.jpg", "textures/jk2/demp2_impact.jpg", "impact" },
-								   { "gfx/hud/w_icon_demp2.tga", "textures/jk2/demp2_icon.tga", NULL } };
+	const weaponStage_t images[] = { { "gfx/misc/lightningflash.jpg", "flash" },
+									 { "gfx/effects/whiteflare.jpg", "flare" },
+									 { "gfx/misc/blueline.jpg", "arc" },
+									 { "gfx/exp/xelecimpact1.jpg", "impact" },
+									 { "gfx/hud/w_icon_demp2.tga", "icon" } };
 	idStr			  materials;
-	for ( const dempImage_t &image : images ) {
-		if ( !success ) {
-			break;
-		}
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( image.target, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( image.target );
-			if ( image.layer != NULL ) {
-				materials += va( "jkx/demp2/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
-								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
-								 image.layer, image.target );
-			}
-		}
-	}
+	success = success && BindWeaponStages( assets, owned, "demp2", images, materials );
 
 	struct dempCue_t {
 		const char *source;
@@ -19080,36 +19059,13 @@ static void ExportJK2PlayerThermal( const char *base ) {
 				  ExportStaticMd3( base, "models/weapons2/thermal/thermal_pu.md3", "thermal_ammo", &owned );
 	}
 
-	struct thermalImage_t {
-		const char *source;
-		const char *name;
-		const char *extension;
-	};
-
-	const thermalImage_t images[] = { { "gfx/misc/exp02_2.jpg", "fire", "jpg" },
-									  { "gfx/misc/exp02_3.jpg", "fire2", "jpg" },
-									  { "gfx/misc/steam.jpg", "smoke", "jpg" },
-									  { "gfx/misc/shockwave.jpg", "shockwave", "jpg" },
-									  { "gfx/hud/w_icon_thermal.tga", "icon", "tga" } };
+	const weaponStage_t	 images[] = { { "gfx/misc/exp02_2.jpg", "fire" },
+									  { "gfx/misc/exp02_3.jpg", "fire2" },
+									  { "gfx/misc/steam.jpg", "smoke" },
+									  { "gfx/misc/shockwave.jpg", "shockwave" },
+									  { "gfx/hud/w_icon_thermal.tga", "icon" } };
 	idStr				 materials;
-	for ( const thermalImage_t &image : images ) {
-		if ( !success ) {
-			break;
-		}
-		const idStr			  output = va( "textures/jk2/thermal_%s.%s", image.name, image.extension );
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( output );
-			if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
-				materials += va( "jkx/thermal/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
-								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
-								 image.name, output.c_str( ) );
-			}
-		}
-	}
+	success = success && BindWeaponStages( assets, owned, "thermal", images, materials );
 
 	struct thermalCue_t {
 		const char *source;
@@ -19228,17 +19184,7 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 	const idStr tracerPath	 = "effects/jk2/disruptor_tracer.fx";
 	const idStr impactPath	 = "effects/jk2/disruptor_impact.fx";
 	const idStr worldPath	 = "models/jk2/disruptor_world.md5mesh";
-	const idStr outputs[]	 = { definition,
-								 soundPath,
-								 materialPath,
-								 tracerPath,
-								 impactPath,
-								 worldPath,
-								 "textures/jk2/disruptor_beam.jpg",
-								 "textures/jk2/disruptor_impact.jpg",
-								 "textures/jk2/disruptor_flash.jpg",
-								 "textures/jk2/disruptor_smoke.jpg",
-								 "textures/jk2/disruptor_icon.tga" };
+	const idStr outputs[]	 = { definition, soundPath, materialPath, tracerPath, impactPath, worldPath };
 	for ( const idStr &path : outputs ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "jkxQ3Convert: disruptor bundle output already exists: %s", path.c_str( ) );
@@ -19258,40 +19204,33 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 		success = owned.Num( ) > before;
 	}
 
-	struct disruptorImage_t {
-		const char *source;
-		const char *name;
-		const char *extension;
-	};
-
-	const disruptorImage_t images[] = { { "gfx/effects/sabers/orange_line.jpg", "beam", "jpg" },
-										{ "gfx/effects/smoketrail.jpg", "smoke", "jpg" },
-										{ "gfx/effects/whiteflare.jpg", "impact", "jpg" },
-										{ "gfx/effects/bryarfrontflash.jpg", "flash", "jpg" },
-										{ "gfx/hud/w_icon_disruptor.tga", "icon", "tga" } };
+	const weaponStage_t	   images[] = { { "gfx/effects/sabers/orange_line.jpg", "beam" },
+										{ "gfx/effects/smoketrail.jpg", "smoke" },
+										{ "gfx/effects/whiteflare.jpg", "impact" },
+										{ "gfx/effects/bryarfrontflash.jpg", "flash" },
+										{ "gfx/hud/w_icon_disruptor.tga", "icon" } };
 	idStr				   materials;
-	for ( const disruptorImage_t &image : images ) {
+	for ( const weaponStage_t &image : images ) {
 		if ( !success ) {
 			break;
 		}
-		const idStr			  path = va( "textures/jk2/disruptor_%s.%s", image.name, image.extension );
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		success = assets.Find( image.source, source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( path );
-			if ( !idStr::Cmp( image.name, "smoke" ) ) {
-				// Both gfx2.shader definitions stretch and scroll two additive passes.
-				materials += va( "jkx/disruptor/smoke\n{\ntranslucent\nnoShadows\ntwoSided\n"
-								 "{\nblend add\nmap %s\nvertexColor\nscale 1, 0.7\nscroll 0, time * -0.2\n}\n"
-								 "{\nblend add\nmap %s\nvertexColor\nscale 1, 0.3\nscroll 0, time * -0.3\n}\n}\n",
-								 path.c_str( ), path.c_str( ) );
-			} else if ( idStr::Cmp( image.name, "icon" ) != 0 ) {
-				materials += va( "jkx/disruptor/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
-								 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
-								 image.name, path.c_str( ) );
-			}
+		idStr path;
+		success = BindRetailArt( assets, owned, image.source, path, 512u * 1024u );
+		if ( !success ) {
+			break;
+		}
+		if ( !idStr::Cmp( image.name, "icon" ) ) {
+			materials += WeaponIconStage( "disruptor", path );
+		} else if ( !idStr::Cmp( image.name, "smoke" ) ) {
+			// Both gfx2.shader definitions stretch and scroll two additive passes.
+			materials += va( "jkx/disruptor/smoke\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							 "{\nblend add\nmap %s\nvertexColor\nscale 1, 0.7\nscroll 0, time * -0.2\n}\n"
+							 "{\nblend add\nmap %s\nvertexColor\nscale 1, 0.3\nscroll 0, time * -0.3\n}\n}\n",
+							 path.c_str( ), path.c_str( ) );
+		} else {
+			materials += va( "jkx/disruptor/%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							 "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+							 image.name, path.c_str( ) );
 		}
 	}
 
@@ -19421,19 +19360,15 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	const idStr definition	 = va( "def/player_%s.def", name );
 	const idStr soundPath	 = va( "sound/player_%s.sndshd", name );
 	const idStr materialPath = va( "materials/jk2/%s.mtr", name );
-	const idStr iconPath	 = va( "textures/jk2/%s_icon.tga", name );
+	idStr		iconPath;
 	const idStr worldPath	 = va( "models/jk2/%s_world.md5mesh", name );
 	const idStr deployedPath = va( "models/jk2/%s_deployed.lwo", name );
-	const idStr outputs[]	 = { definition, soundPath, materialPath, iconPath, worldPath, deployedPath };
+	const idStr outputs[]	 = { definition, soundPath, materialPath, worldPath, deployedPath };
 	for ( const idStr &path : outputs ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "jkxQ3Convert: %s bundle output already exists: %s", name, path.c_str( ) );
 			return;
 		}
-	}
-	if ( !pack && !RefreshFileSlotAvailable( "textures/jk2/tripmine_beam.jpg" ) ) {
-		common->Warning( "jkxQ3Convert: tripmine beam output already exists" );
-		return;
 	}
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -19466,27 +19401,23 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 			base, pack ? "models/weapons2/detpack/det_pack_pu.md3" : "models/weapons2/laser_trap/laser_trap_pu.md3",
 			ammoStem, &owned );
 	}
-	assetReference_t	  source;
-	idList<unsigned char> bytes;
 	if ( success ) {
-		success = assets.Find( va( "gfx/hud/w_icon_%s.tga", name ), source ) &&
-				  assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( iconPath, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( iconPath );
-		}
+		const idStr member = va( "gfx/hud/w_icon_%s.tga", name );
+		success			   = BindRetailArt( assets, owned, member, iconPath, 512u * 1024u );
 	}
 	idStr materials;
 	if ( success && !pack ) {
-		const idStr beamPath = "textures/jk2/tripmine_beam.jpg";
-		success = assets.Find( "gfx/misc/whiteline2.jpg", source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( beamPath, bytes.Ptr( ), bytes.Num( ) );
+		idStr beamPath;
+		success = BindRetailArt( assets, owned, "gfx/misc/whiteline2.jpg", beamPath, 512u * 1024u );
 		if ( success ) {
-			owned.Append( beamPath );
 			materials = "jkx/tripmine/beam\n{\ntranslucent\nnoShadows\ntwoSided\n"
-						"{\nblend add\nmap textures/jk2/tripmine_beam.jpg\nzeroclamp\n"
+						"{\nblend add\nmap " +
+						beamPath +
+						"\nzeroclamp\n"
 						"rotate 0.25\ncenterScale 0, 1\nred 0\ngreen 0\nblue 0.12\n}\n"
-						"{\nblend add\nmap textures/jk2/tripmine_beam.jpg\nzeroclamp\n"
+						"{\nblend add\nmap " +
+						beamPath +
+						"\nzeroclamp\n"
 						"rotate 0.25\ncenterScale 0, 10\nred 0.05\ngreen 0.05\nblue 0.15\n}\n}\n";
 		}
 	}
@@ -19506,6 +19437,7 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	uint64_t		  outputBudget = 8u * 1024u * 1024u;
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; success && i < ( pack ? 5 : 6 ); ++i ) {
+		assetReference_t   source;
 		const deployCue_t &cue		  = cues[ i ];
 		const char		  *directory  = pack || i == 3 || i == 4 ? "detpack" : "laser_trap";
 		const idStr		   sourceName = va( "sound/weapons/%s/%s", directory, cue.source );
@@ -19549,9 +19481,9 @@ static void ExportJK2ArsenalPickups( const char *base ) {
 		}
 	}
 	const idStr output		 = "def/arsenal_pickups.def";
-	const idStr iconPath	 = "textures/jk2/arsenal_rockets_icon.tga";
+	idStr		iconPath;
 	const idStr materialPath = "materials/jk2/arsenal_pickups.mtr";
-	const idStr paths[]		 = { output, iconPath, materialPath };
+	const idStr paths[]		 = { output, materialPath };
 	for ( const idStr &path : paths ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "jkxQ3Convert: arsenal pickup output already exists: %s", path.c_str( ) );
@@ -19561,19 +19493,12 @@ static void ExportJK2ArsenalPickups( const char *base ) {
 	idList<idStr>		  owned;
 	bool				  success = rocketsModel.Export( base, owned );
 	assetSet_t			  assets;
-	assetReference_t	  source;
-	idList<unsigned char> bytes;
-	if ( success ) {
-		success = OpenSources( base, assets ) && assets.Find( "gfx/hud/rockets.tga", source ) &&
-				  assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( iconPath, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( iconPath );
-		}
-	}
-	const char material[] = "textures/jk2/arsenal_rockets_icon\n{\nnoShadows\n"
-							"{\nblend blend\nmap textures/jk2/arsenal_rockets_icon.tga\n}\n}\n";
-	if ( success && PublishGeneratedFile( materialPath, material, sizeof( material ) - 1 ) ) {
+	success				 = success && OpenSources( base, assets ) &&
+						   BindRetailArt( assets, owned, "gfx/hud/rockets.tga", iconPath, 512u * 1024u );
+	const idStr material = "textures/jk2/arsenal_rockets_icon\n{\nnoShadows\n"
+						   "{\nblend blend\nmap " +
+						   iconPath + "\n}\n}\n";
+	if ( success && PublishGeneratedFile( materialPath, material.c_str( ), material.Length( ) ) ) {
 		owned.Append( materialPath );
 	} else {
 		success = false;
@@ -19682,16 +19607,8 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 			ExportStaticMd3( base, "models/weapons2/golan_arms/projectile.md3", "flechette_grenade", &owned );
 	}
 	const char *const imageSources[] = { "gfx/effects/whiteglow.jpg", "gfx/hud/w_icon_flechette.tga" };
-	const char *const imageOutputs[] = { "textures/jk2/flechette_glow.jpg", "textures/jk2/flechette_icon.tga" };
-	for ( int i = 0; success && i < 2; ++i ) {
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		success = assets.Find( imageSources[ i ], source ) && assets.Read( source, bytes, 512u * 1024u ) &&
-				  PublishGeneratedFile( imageOutputs[ i ], bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( imageOutputs[ i ] );
-		}
-	}
+	idStr			  bindings[ 2 ];
+	success						= success && BindWeaponImages( assets, owned, imageSources, bindings );
 	const char *const sources[] = { "fire.mp3",		 "alt_fire.mp3",   "ricochet1.wav",
 									"ricochet2.wav", "shot_death.mp3", "select.mp3" };
 	const char *const cues[]	= { "fire", "alt_fire", "ricochet1", "ricochet2", "explode", "select" };
@@ -19714,14 +19631,16 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 		}
 	}
 	sounds += "flechette_ricochet\n{\n" + ricochets + "}\n";
-	const char		  materials[]	= "jkx/flechette/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									  "{\nblend add\nmap textures/jk2/flechette_glow.jpg\nclamp\ncolored\n}\n}\n";
+	const idStr		  materials		= va( "jkx/flechette/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+										  "{\nblend add\nmap %s\nclamp\ncolored\n}\n}\n",
+										  bindings[ 0 ].c_str( ) ) +
+									  WeaponIconStage( "flechette", bindings[ 1 ] );
 	const char		  effect[]		= "effect effects/jk2/flechette_blast\n{\nsize 128\n"
 									  "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.25,0.25\nblend add\n"
 									  "material \"jkx/flechette/glow\"\nstart { size { point 28,28 } fade { point 1 } }\n"
 									  "end { size { point 80,80 } fade { point 0 } }\n}\n}\n}\n";
 	const idStr textPaths[]	  = { soundPath, materialPath, effectPath };
-	const char *const texts[] = { sounds.c_str( ), materials, effect };
+	const char *const texts[]		= { sounds.c_str( ), materials.c_str( ), effect };
 	for ( int i = 0; success && i < 3; ++i ) {
 		success = PublishGeneratedFile( textPaths[ i ], texts[ i ], strlen( texts[ i ] ) );
 		if ( success ) {

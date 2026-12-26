@@ -2804,3 +2804,14 @@ Raven Add_Ammo2 and arena Add_Ammo cap above the maximum. Academy arena admissio
 The JK3MP Touch_Item path extends 72ce1f756. The installed arena item survey found no placed flag 4 pickups. Use a controlled pickup with stationary and moving NPCs and compare recovery at 2999 and 3000 ms. No new snapshot or save fields.
 
 [Batch qualification](jkx-sourcemap-qualification.md#x0-pickup-follow-up) records executable checks separately.
+
+## Q6 arsenal image ownership
+
+[Weapon image bindings](jkx-presentation-source-inventory.md#q6-weapon-image-bindings)
+covers the presentation change. The Bryar definition still requires two
+sound bindings, five image bindings, the two declaration files and three
+flash or impact graphs. Its publication cursor counts only local declaration
+and graph writes. A separate list tracks owned media. This preserves the
+primary and charged projectile layers while removing five flat image
+prerequisites from scene export. The same retail whiteglow and blob images
+also feed other weapons through their own material stages.

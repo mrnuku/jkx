@@ -1321,6 +1321,12 @@ exports. Repeated generated reflection faces and Kejim light ramps
 require separate ownership checks. Mounted rendering remains part
 of Q9.
 
+Q6 [weapon image bindings](../jkx-presentation-source-inventory.md#q6-weapon-image-bindings)
+move the remaining arsenal, Force, icon and saber inputs to their retail
+paths. Standalone recipes request native products and check outputs.
+Check both titles and the combined pack against the 62 remaining inputs
+before closing the direct retail image audit.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

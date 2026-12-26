@@ -183,7 +183,7 @@ def stage_force_crystal(root, retail, q4):
     runtime = root / ".install"
     installed = runtime / "jkx"
     manifest = "models/jk2/forcegem.files"
-    required = {"models/jk2/items/forcegem.lwo", "textures/jk2/forcegem_icon2.tga",
+    required = {"models/jk2/items/forcegem.lwo", "textures/jk2/gfx/hud/forcegem_icon2.tga",
                 "sound/jk2/player/enlightenment.wav"}
     material = re.compile(r"(?:materials/jk2/md3_[0-9a-f]{8}_md3_\d+\.mtr|"
                           r"source/jk2/md3_[0-9a-f]{8}_md3_\d+\.(?:shader|image)|"

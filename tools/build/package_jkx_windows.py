@@ -50,7 +50,7 @@ def recipe():
           campaign.OUTCAST_SABER_SOUNDS)
     phase("jan", [convert(cmd, retail) for cmd in
                   ("jk2-gameplay-facial-poses", "jk2-jan-gameplay")], ["def/jan_gameplay_media.def"])
-    phase("force-puff", [convert("jk2-force-puff", retail)], ["textures/jk2/force_push.jpg"])
+    phase("force-puff", [convert("jk2-force-puff", retail)], ["textures/jk2/gfx/effects/force_push.jpg"])
     for name, items in campaign.PHASES.items():
         phase(name, [convert(cmd, *([] if cmd in campaign.NO_RETAIL_ARGUMENT else [retail]))
                      for cmd, _ in items], [path for _, path in items] +

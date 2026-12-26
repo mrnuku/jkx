@@ -1335,11 +1335,6 @@ static const char *const playerBryarSamples[] = {
 };
 
 static const char *const playerBryarOutputs[] = {
-	"textures/jk2/bryar_front.jpg",
-	"textures/jk2/bryar_side.jpg",
-	"textures/jk2/bryar_blob.tga",
-	"textures/jk2/bryar_icon.tga",
-	"textures/jk2/bryar_glow.jpg",
 	"sound/player_bryar.sndshd",
 	"materials/jk2/player_bryar.mtr",
 	"effects/jk2/bryar_flash.fx",
