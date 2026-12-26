@@ -134,7 +134,11 @@ struct materialPlan_t {
 	float					fogDepth				  = 0;
 	bool					sourceSky				  = false;
 	bool					sourceNoCompression		  = false;
-	char					skyBox[ 512 ]			  = { 0 };
+	char					skyBox[ 512 ]				= { 0 };
+
+	bool HasSkyCube( ) const {
+		return sourceSky && !( skyBox[ 0 ] == '-' && skyBox[ 1 ] == '\0' );
+	}
 	float					sourceCloudHeight		  = 0;
 	bool					sourceForcefield		  = false;
 	bool					sourceWater				  = false;
@@ -161,6 +165,7 @@ struct materialPlan_t {
 	float					reflectionScroll[ 2 ]		   = { };
 	float					nativeReflectionGain		 = 0;
 	float					reflectionInverseAlpha		   = -1;
+	float					reflectionAlpha				   = -1;
 	int						nativeReflectionStage		 = -1;
 	bool					reflectionDoubleModulate	   = false;
 	bool					reflectionModulatesDestination = false;

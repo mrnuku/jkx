@@ -3231,9 +3231,17 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 		runner.placedScale[ axis ] = 1;
 	}
 	bool hasVector;
-	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, hasVector ) ||
-		 !entities.Scalar( index, "modelscale", uniform, found ) ) {
+	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, hasVector ) ) {
 		return false;
+	}
+	if ( !entities.Scalar( index, "modelscale", uniform, found ) ) {
+		// Academy SP misc_model_static uses G_SpawnFloat even when the editor
+		// wrote a triplet here. Only modelscale_vec supplies per-axis scale.
+		float components[ 3 ];
+		if ( !academyStatic || multiplayer || !entities.Vector( index, "modelscale", components, found ) || !found ) {
+			return false;
+		}
+		uniform = components[ 0 ];
 	}
 	runner.academyStatic = academyStatic;
 	for ( int axis = 0; axis < 3; ++axis ) {

@@ -1386,6 +1386,14 @@ int MaterialFixtures( ) {
 	const char *terrainText = reinterpret_cast<const char *>( layers.bytes.Ptr( ) );
 	Check( strstr( terrainText, "inverseVertexColor" ) && strstr( terrainText, "\nvertexColor\n" ),
 		   "terrain material lost blend weights" );
+	const unsigned char snowBlend[] =
+		"textures/test/snow {\nq3map_texturesize 512 512\nq3map_tcGen ivector ( 512 0 0 ) ( 0 512 0 )\n"
+		"{ map a rgbGen vertex alphaGen vertex }\n"
+		"{ map b rgbGen vertex alphaGen vertex blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA }\n}";
+	Check( source.Open( snowBlend, sizeof( snowBlend ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.terrainBlend && plan.stages.Num( ) == 2 && !plan.stages[ 0 ].vertexColor &&
+			   plan.stages[ 0 ].inverseVertexColor && plan.stages[ 1 ].vertexColor && plan.stages[ 1 ].diffuse,
+		   "Projected terrain without a lightmap lost complementary vertex weights" );
 	const unsigned char litBrush[] =
 		"textures/stone {\nq3map_nolightmap\n{\nmap a.tga\nrgbGen vertex\n}\n}\n"
 		"textures/paint {\nq3map_nolightmap\n{\nmap a.tga\nrgbGen exactVertex\n}\n}\n"
@@ -1645,6 +1653,59 @@ int MaterialFixtures( ) {
 			   !strstr( plainModelText, "map _white" ),
 		   "Plain model lost authored highlight image" );
 	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ), "World layer acquired model-only detail" );
+	const unsigned char worldHighlight[] =
+		"textures/test/copper {\n{ map $lightmap }\n{ map metal blendFunc GL_DST_COLOR GL_ZERO }\n"
+		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}";
+	materialFile_t copper;
+	Check( source.Open( worldHighlight, sizeof( worldHighlight ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 &&
+			   plan.stages[ 0 ].diffuse && !plan.nativeSpecular &&
+			   WriteMaterial( source, plan, "textures/test/copper", armorImages, 2, copper, settings, diagnostic ),
+		   "Lightmapped world rejected its authored specular detail" );
+	copper.bytes.Append( 0 );
+	const char *copperText = reinterpret_cast<const char *>( copper.bytes.Ptr( ) );
+	Check( strstr( copperText, "blend specularmap" ) && strstr( copperText, "textures/test/highlight" ) &&
+			   !strstr( copperText, "map _white" ),
+		   "Lightmapped world lost its highlight texture" );
+	const unsigned char glassShell[] =
+		"models/test/tube {\nq3map_nolightmap\ncull twosided\n"
+		"{ map tube blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA }\n"
+		"{ map chrome blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA alphaGen const 0.5 tcGen environment }\n}";
+	const char	  *tubeImages[] = { "textures/test/tube", "textures/test/chrome" };
+	materialFile_t tubeFile;
+	Check( source.Open( glassShell, sizeof( glassShell ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.translucent && plan.twoSided && plan.nativeReflectionStage == 1 &&
+			   plan.reflectionAlpha == 127.0f / 255.0f &&
+			   WriteMaterial( source, plan, "textures/test/tube", tubeImages, 2, tubeFile, settings, diagnostic ),
+		   "Glass must retain the authored translucent chrome layer" );
+	tubeFile.bytes.Append( 0 );
+	const char *tubeText = reinterpret_cast<const char *>( tubeFile.bytes.Ptr( ) );
+	Check( strstr( tubeText, "blend gl_src_alpha, gl_one_minus_src_alpha\nalpha " ) &&
+			   strstr( tubeText, "textures/test/chrome" ),
+		   "Glass lost reflection blend factors" );
+	const unsigned char crateGlass[] =
+		"models/test/pane {\nsurfaceparm trans\nq3map_nolightmap\ncull twosided\n"
+		"{ map models/test/pane blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse }\n}\n"
+		"models/test/liquid {\nsurfaceparm trans\nq3map_nolightmap\n"
+		"{ map models/test/liquid blendFunc blend rgbGen lightingDiffuse alphaGen const 0.5 }\n}";
+	Check( source.Open( crateGlass, sizeof( crateGlass ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.translucent && plan.twoSided && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].blend == MATERIAL_ALPHA && !plan.stages[ 0 ].diffuse,
+		   "Static model glass must preserve straight alpha" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.translucent && !plan.twoSided &&
+			   plan.stages.Num( ) == 1 && plan.stages[ 0 ].constantAlpha &&
+			   plan.stages[ 0 ].color[ 3 ] == 127.0f / 255.0f,
+		   "Static model liquid lost constant alpha" );
+	const unsigned char maskedTube[] =
+		"textures/test/feed {\nq3map_nolightmap\n{ map bolt rgbGen identity tcMod scroll 0 1 }\n"
+		"{ map pipe blendFunc GL_ONE_MINUS_SRC_ALPHA GL_SRC_ALPHA rgbGen vertex tcMod scale 1 0.6 }\n"
+		"{ map spec blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular tcMod scale 1 0.6 }\n}";
+	Check( source.Open( maskedTube, sizeof( maskedTube ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 3 && !plan.nativeSpecular && plan.stages[ 0 ].modifierCount == 1 &&
+			   plan.stages[ 1 ].sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+			   plan.stages[ 1 ].destinationFactor == FACTOR_SRC_ALPHA && plan.stages[ 2 ].sourceAlphaSpecular &&
+			   plan.stages[ 2 ].modifierCount == 1,
+		   "Scrolling tube lost mask or specular transform" );
 	const unsigned char reflectedArmor[] =
 		"models/armor {\n{ map metal }\n{ map environment blendFunc GL_SRC_ALPHA GL_ONE tcGen environment }\n"
 		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}";
@@ -1734,6 +1795,17 @@ int MaterialFixtures( ) {
 	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && !plan.sourceSky && plan.skyBox[ 0 ] == '\0' &&
 			   plan.sourceNoCompression,
 		   "sky state leaked to a regular uncompressed material" );
+	const unsigned char openSky[] =
+		"textures/test/sky {\nsurfaceparm sky\nsun 255 255 255 355 345 85\nskyParms - 512 -\n}\n";
+	materialFile_t skyMask;
+	Check( source.Open( openSky, sizeof( openSky ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceSky && !plan.HasSkyCube( ) && plan.retainedLightingLines == 1 &&
+			   WriteMaterial( source, plan, "textures/test/mask", NULL, 0, skyMask, settings, diagnostic ),
+		   "Sky without an outer box must retain the sun without requiring cube faces" );
+	skyMask.bytes.Append( 0 );
+	const char *maskText = reinterpret_cast<const char *>( skyMask.bytes.Ptr( ) );
+	Check( strstr( maskText, "\nsky\nforceOpaque\n" ) && !strstr( maskText, "cameraCubeMap" ),
+		   "Sky without a cube lost opaque coverage" );
 	if ( failures == 0 ) {
 		printf( "Native material fixtures passed\n" );
 	}

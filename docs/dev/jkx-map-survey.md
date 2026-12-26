@@ -1,11 +1,11 @@
-# Jedi Outcast BSP leak survey
+# JKX BSP leak surveys
 
 The [map list](../../src/tools/q3converter/Q3MapList.inc) admits new sealed
 worlds for developer experiments only. A successful flood test says nothing
 about mission scripts, match rules, spawn safety, navigation or lighting quality.
 Pit2 derives from Pit and has no separate retail BSP.
 
-## Results
+## Jedi Outcast results
 
 Of 45 distinct BSPs in assets0, assets1, assets2 and assets5, 33 sealed and
 12 leaked. The 30 new experimental entries use the lighting path that passed.
@@ -39,6 +39,23 @@ tested directly with that setting.
 | ffa_deathstar | q3_plat_38 |
 | ffa_ns_hideout | q3_mover_40 |
 
+## Academy campaign checks
+
+Use `--title jk3` with the Academy base directory. This selects only campaign
+BSPs. The Hoth checks exercise static scale triplets, specular detail on
+lightmapped and masked surfaces, translucent glass, projected snow blends
+and sky surfaces authored without an outer cube.
+
+Both SP maps exported with grouped lights. Hoth 2 sealed with 25,765 flooded
+leaves and fresh render and collision files. Its deferred E-Web script and
+missing callback references still need campaign review. Hoth 3 leaked on three
+runs with identical pointfiles. The flood seed was `q3_combat_point_1` at
+`7008 -2048 280`. Neither map was baked or tested for gameplay.
+
+```text
+python tools/tests/jkx_map_survey.py --title jk3 --q4 "<Quake 4>" --base "<Academy>/GameData/base" --profile .tmp/jkx/test-profiles/compiler-bespin --run snow1 hoth2 hoth3
+```
+
 ## Reproduction
 
 Use the staged JKX executable, an existing isolated profile and a fresh run ID.
@@ -57,5 +74,5 @@ use the retail light path. Use a new run ID for each retry. Both paths use
 Each receipt under `.tmp/jkx/<run>/` identifies the archive, member CRC, lighting
 path, output sizes and log. Require a positive flood count and fresh nonempty
 `.map`, `.proc` and `.cm` outputs. Inspect leak pointfiles under the profile's
-`jkx/maps/jk2/<run>_<map>.lin`. The named entity starts the path to the void
+`jkx/maps/<title>/<run>_<map>.lin`. The named entity starts the path to the void
 and may be far from the opening.
