@@ -14,10 +14,10 @@ struct productIndex_t {
 		if ( !PublicationLeaf( leaf ) ) {
 			return 0;
 		}
-		if ( !leaf.Cmpn( "assets_jk2", 10 ) || !leaf.Cmpn( "maps_jk2_", 9 ) ) {
+		if ( !leaf.Cmpn( "assets_jk2", 10 ) || leaf == "maps_jk2.pk4" || !leaf.Cmpn( "maps_jk2_", 9 ) ) {
 			return 1;
 		}
-		if ( !leaf.Cmpn( "assets_jk3", 10 ) || !leaf.Cmpn( "maps_jk3_", 9 ) ) {
+		if ( !leaf.Cmpn( "assets_jk3", 10 ) || leaf == "maps_jk3.pk4" || !leaf.Cmpn( "maps_jk3_", 9 ) ) {
 			return 2;
 		}
 		return 0;
@@ -87,6 +87,53 @@ struct productIndex_t {
 			   PublicationHash( checksum, sumsHash ) && sumsHash == expected;
 	}
 };
+
+// Only a complete installation can replace the existing campaign. A
+// standalone export may refresh its own scenes but cannot shadow an
+// installed title, including one still using the old per-map layout.
+static bool StageMapLayout( publication_t &transaction, productIndex_t &index, const char *title, bool install ) {
+	if ( !title || ( idStr::Cmp( title, "jk2" ) && idStr::Cmp( title, "jk3" ) ) ) {
+		return false;
+	}
+	const idStr combined = idStr( "maps_" ) + title + ".pk4";
+	const int	consumer = productIndex_t::Allowed( combined );
+	if ( !index.keys.FindKey( combined ) &&
+		 openq4::DurableStatusExact( ProductOSPath( combined ) ) != openq4::DurableReadResult::Missing ) {
+		common->Warning( "jkxQ3Convert: unowned map pack %s", combined.c_str( ) );
+		return false;
+	}
+	if ( !install ) {
+		if ( index.keys.FindKey( combined ) || ( index.consumers.GetInt( "assets_jkx3.pk4" ) & consumer ) ) {
+			common->Warning( "jkxQ3Convert: standalone export would conflict with installed %s maps", title );
+			return false;
+		}
+		return true;
+	}
+	// Retire exactly the SP scenes being replaced, including derived maps.
+	// Journal their verified prior bytes with the new pack and both records.
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		const mapEntry_t &map = MapEntry( i );
+		if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
+			continue;
+		}
+		const idStr leaf = idStr( "maps_" ) + title + "_" + ( map.id + 4 ) + ".pk4";
+		if ( !index.keys.FindKey( leaf ) ) {
+			if ( openq4::DurableStatusExact( ProductOSPath( leaf ) ) != openq4::DurableReadResult::Missing ) {
+				common->Warning( "jkxQ3Convert: unowned map pack %s", leaf.c_str( ) );
+				return false;
+			}
+			continue;
+		}
+		if ( index.consumers.GetInt( leaf ) != consumer ||
+			 !transaction.Remove( leaf, index.hashes.GetString( leaf ) ) ) {
+			return false;
+		}
+		index.keys.Delete( leaf );
+		index.hashes.Delete( leaf );
+		index.consumers.Delete( leaf );
+	}
+	return true;
+}
 
 static bool StageRecord( publication_t &transaction, const char *leaf, const idStr &text ) {
 	char digest[ 65 ];

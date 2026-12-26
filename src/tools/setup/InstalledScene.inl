@@ -15,22 +15,18 @@ static bool CompiledOutput( const idStr &name ) {
 		   idStr::CheckExtension( name, ".aas32" );
 }
 
-static idStr ScenePack( const char *name ) {
-	idStr stem = name;
-	stem.Replace( "/", "_" );
-	return "maps_" + stem + ".pk4";
-}
-
 static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	const Recipe *dependencies = SceneDependencies( map );
 	if ( !dependencies ) {
 		return false;
 	}
-	r.name			   = map.id;
-	const idStr stem   = "maps/" + r.name;
-	const idStr title  = r.name.Left( 3 );
-	const idStr scene  = ScenePack( map.id );
-	const idStr parent = map.derived ? ScenePack( map.source ) : scene;
+	r.name			  = map.id;
+	const idStr stem  = "maps/" + r.name;
+	const idStr title = r.name.Left( 3 );
+	// Parent and derived scenes consume the same title package. Keep the
+	// actual map name, mounted bytes and recipe in each compile identity.
+	const idStr scene  = "maps_" + title + ".pk4";
+	const idStr legacy = "maps_" + title + "_";
 	idStr		root   = cvarSystem->GetCVarString( "fs_cachepath" );
 	root.AppendPath( "jkx/" );
 	root.StripTrailing( '/' );
@@ -49,28 +45,31 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	idToken		hash;
 	idToken		key;
 	idDict		inputs;
-	idStr		identity = "jkx.compile.2\n" + r.name + "\n" + dependencies->key + "\n";
+	idStr		identity = "jkx.compile.3\n" + r.name + "\n" + dependencies->key + "\n";
 	const idStr assets	 = "assets_" + title;
 	while ( lexer.ReadToken( &hash ) ) {
 		if ( hash.Length( ) != 64 || strspn( hash, "0123456789abcdef" ) != 64 || !lexer.ReadTokenOnLine( &key ) ||
 			 !Safe( key ) || key.Find( '/' ) >= 0 || !key.CheckExtension( ".pk4" ) ) {
 			return false;
 		}
-		if ( key != scene && key != parent && key.Cmpn( assets, assets.Length( ) ) && key.Cmpn( "assets_jkx", 10 ) ) {
+		if ( !key.Cmpn( legacy, legacy.Length( ) ) ) {
+			common->Warning( "JKX obsolete scene input %s. Run setup again.", key.c_str( ) );
+			return false;
+		}
+		if ( key != scene && key.Cmpn( assets, assets.Length( ) ) && key.Cmpn( "assets_jkx", 10 ) ) {
 			continue;
 		}
-		if ( inputs.FindKey( key ) || !Regular( root + key ) ||
-			 ( ( key == scene || key == parent ) && Digest( root + key ) != hash ) ) {
+		if ( inputs.FindKey( key ) || !Regular( root + key ) || ( key == scene && Digest( root + key ) != hash ) ) {
 			common->Warning( "JKX missing, duplicate or stale scene input %s", key.c_str( ) );
 			return false;
 		}
 		inputs.Set( key, hash );
 		identity += hash + "  " + key + "\n";
 	}
-	if ( lexer.HadError( ) || !inputs.FindKey( scene ) || !inputs.FindKey( parent ) ||
-		 !inputs.FindKey( assets + "3.pk4" ) || !inputs.FindKey( "assets_jkx3.pk4" ) ||
-		 !inputs.FindKey( "assets_jkx0.pk4" ) || !inputs.FindKey( assets + "0.pk4" ) ||
-		 !inputs.FindKey( assets + "1.pk4" ) || !inputs.FindKey( assets + "2.pk4" ) ) {
+	if ( lexer.HadError( ) || !inputs.FindKey( scene ) || !inputs.FindKey( assets + "3.pk4" ) ||
+		 !inputs.FindKey( "assets_jkx3.pk4" ) || !inputs.FindKey( "assets_jkx0.pk4" ) ||
+		 !inputs.FindKey( assets + "0.pk4" ) || !inputs.FindKey( assets + "1.pk4" ) ||
+		 !inputs.FindKey( assets + "2.pk4" ) ) {
 		common->Warning( "JKX incomplete package set for %s", map.id );
 		return false;
 	}

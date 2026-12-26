@@ -287,9 +287,9 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 
 } // namespace
 
-bool Promote( q3converter::campaignOutput_t *output ) {
+bool Promote( q3converter::campaignOutput_t *output, bool sharedScene ) {
 	if ( output ) {
-		return output->PromoteCampaign( );
+		return output->PromoteCampaign( sharedScene );
 	}
 	idStr game = cvarSystem->GetCVarString( "fs_savepath" );
 	game += "/jkx/";
@@ -373,7 +373,11 @@ bool RunCommands( const Recipe &r, const idStr &dir, int phase, const idStr &ret
 			}
 		}
 		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, args );
-		if ( !Promote( output ) ) {
+		// The vegetation pass reads the joined scene set. Keep its generated
+		// meshes and wind profiles with the maps that define them.
+		const bool sharedScene = args.Argc( ) == 6 && !idStr::Cmp( args.Argv( 3 ), "campaign-assets" ) &&
+								 !idStr::Cmp( args.Argv( 5 ), "vegetation" );
+		if ( !Promote( output, sharedScene ) ) {
 			return false;
 		}
 	}

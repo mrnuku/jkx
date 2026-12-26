@@ -142,8 +142,23 @@ def _sidecars(bindings, names):
 def check_scene_bindings(files, owners, title):
     scene = "kejim_post" if title == "jk2" else "yavin1b"
     pack = f"assets_{title}1.pk4"
-    with ZipFile(files[f"maps_{title}_{scene}.pk4"]) as archive:
+    maps = f"maps_{title}.pk4"
+    with ZipFile(files[maps]) as archive:
         loose_scene_signature(archive.read(f"maps/{title}/{scene}.map"), title, scene)
+        if title == "jk3":
+            # Scale-like suffixes also occur in original models and cast
+            # derivatives. Check only the shapes placed by the two maps.
+            shapes = set()
+            for stem, count in (("yavin1", 42), ("yavin1b", 59)):
+                data = archive.read(f"maps/jk3/{stem}.map")
+                placed = set(re.findall(rb'"model" "(models/jk3/map_objects/[^"]+\.lwo)"', data))
+                derived = {path.decode("ascii") for path in placed
+                           if re.search(rb"_(?:x[.\d]+y[.\d]+z[.\d]+|[.\d]+x|yavin1b?_\d+)\.lwo$", path)}
+                if len(derived) != count or any(owners.get(key) != maps for key in derived):
+                    raise ValueError(f"Incorrect scene model ownership in {stem}")
+                shapes.update(derived)
+            if len(shapes) != 64:
+                raise ValueError("Expected 37 shared Yavin scene models")
     with ZipFile(files[pack]) as archive:
         for ids, old, new, key in _placements(title):
             if old in owners or owners.get(new) != pack:

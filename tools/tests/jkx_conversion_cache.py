@@ -39,10 +39,10 @@ def check_owner(title, key, owner, handler):
     scene = re.fullmatch(rf"maps/{title}/([a-z0-9_]+)\.(map|proc)", key)
     if scene:
         compiled = scene[2] == "proc"
-        stem = "compiled" if compiled else "maps"
-        return owner == f"{stem}_{title}_{scene[1]}" and (handler == "dmap") == compiled
+        expected = f"compiled_{title}_{scene[1]}" if compiled else f"maps_{title}"
+        return owner == expected and (handler == "dmap") == compiled
     binding = re.fullmatch(rf"material/maps/{title}/([a-z0-9_]+)\.map/[0-9]+", key)
-    return bool(binding and handler == "bind_shader" and owner == f"maps_{title}_{binding[1]}")
+    return bool(binding and handler == "bind_shader" and owner == f"maps_{title}")
 
 
 def read_plan(path):
