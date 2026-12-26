@@ -14,6 +14,28 @@ import sourcemap_store as store
 
 
 class StorageTests(unittest.TestCase):
+    def test_focused_refresh_rechecks_only_healthy_repeated_endpoints(self):
+        symbol = "src/game/jkx/Test.cpp:Run"
+        target = dict(symbol=symbol)
+        register = dict(responsibilities=[dict(blockMap=[
+            dict(id="first", jkx=[target]),
+            dict(id="second", jkx=[dict(symbol="src/game/jkx/Test.cpp:Stop"), target, target])])])
+        descriptor = dict(file=symbol.split(":")[0], function="Run")
+        previous = dict(results={"first": [dict(status="unchanged")],
+                                 "second": [dict(status="unchanged"), dict(status="relocated"),
+                                            dict(status="modified")]}, identities={})
+        with tempfile.TemporaryDirectory(dir=".tmp") as work, patch.object(blocks, "OUT", Path(work)), \
+                patch.object(blocks, "inspect_targets") as query, patch.object(blocks, "impacts", return_value=[]), \
+                patch.object(blocks, "effective"), patch.object(blocks, "reverse", return_value={}):
+            blocks.write_local("blocks.json", previous)
+            query.return_value = {"first": [dict(status="unchanged", current=descriptor)],
+                                  "second": [dict(status="relocated", current=descriptor)]}
+            report = blocks.focused_report(register, {}, ["first"])
+            self.assertEqual(report["repeatedTargets"], 1)
+            self.assertEqual(report["results"]["second"], [
+                dict(status="unchanged"), dict(status="relocated", current=descriptor), dict(status="modified")])
+            self.assertEqual(json.loads((Path(work) / "blocks.json").read_bytes()), previous)
+
     def test_focused_refresh_never_overwrites_or_certifies_saved_results(self):
         symbol = "src/game/jkx/Test.cpp:Run"
         target = dict(symbol=symbol)

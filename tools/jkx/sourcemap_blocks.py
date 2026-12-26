@@ -280,19 +280,37 @@ def focused_report(register, index, identities):
         for target, result in zip(targets, results[key], strict=True):
             if "current" in result:
                 validate_target(key, target, result["current"])
-    subset = {"responsibilities": [{"blockMap": [links[k] for k in sorted(selected)]}]}
+    # A caller can appear in many mappings. Refresh matching endpoints in the
+    # same resolver batch so a line shift cannot create a second physical range.
+    # Resolve each descriptor independently and leave prior findings pending.
+    def endpoint(target):
+        desc = target.get("descriptor", {})
+        return (target["symbol"], desc.get("usr"), desc.get("kind"), desc.get("fingerprint"))
+
+    touched = {endpoint(t) for key in selected for t in links[key]["jkx"]}
+    positions = {}
+    for key, link in links.items():
+        picks = [i for i, t in enumerate(link["jkx"])
+                 if key in selected or (endpoint(t) in touched and results[key][i]["status"] in OK)]
+        if picks:
+            positions[key] = picks
+    subset = {"responsibilities": [{"blockMap": [
+        dict(links[key], jkx=[links[key]["jkx"][i] for i in picks])
+        for key, picks in positions.items()]}]}
     live = inspect_targets(subset, index)
-    if live.keys() != selected:
+    if live.keys() != positions.keys():
         raise ValueError("Incomplete focused block check")
     for key, entries in live.items():
-        for target, entry in zip(links[key]["jkx"], entries, strict=True):
+        for i, entry in zip(positions[key], entries, strict=True):
+            target = links[key]["jkx"][i]
             if entry["status"] not in OK:
                 raise ValueError(f"Review required for {key}: {entry['status']}")
             validate_target(key, target, entry["current"])
+            results[key][i] = entry
     # Full scans follow register order. JSON object keys in the cache are sorted.
-    results = {key: live.get(key, results[key]) for key in links}
+    results = {key: results[key] for key in links}
     report = dict(results=results, identities=prior["identities"], affected=impacts(register, results),
-                  focused=sorted(selected))
+                  focused=sorted(selected), repeatedTargets=sum(len(p) for k, p in positions.items() if k not in selected))
     report["reverse"] = reverse(effective(register, report))
     write_local("blocks-focused.json", report)
     return report
