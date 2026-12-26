@@ -21,7 +21,7 @@ struct productHandler_t {
 static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t::IMAGE },
 													{ "png", 1, productFamily_t::IMAGE },
 													{ "tga", 1, productFamily_t::IMAGE },
-													{ "material_stages", 3, productFamily_t::MATERIAL },
+													{ "material_stages", 4, productFamily_t::MATERIAL },
 													{ "md3", 2, productFamily_t::MODEL },
 													{ "ghoul_mesh", 1, productFamily_t::MODEL },
 													{ "ghoul_animation", 1, productFamily_t::MODEL },
@@ -87,8 +87,8 @@ static int HandlerVersion( const char *handler ) {
 }
 
 static const int commonBankVersion = 5;
-static const int mapBankVersion	   = 1;
-static const int campaignVersion   = 26;
+static const int mapBankVersion	   = 2;
+static const int campaignVersion   = 27;
 
 // Compare the export contract without retail files. Individual product
 // fingerprints still decide which volumes the worker must actually replace.

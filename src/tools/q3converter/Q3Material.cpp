@@ -5,6 +5,55 @@
 
 namespace q3converter {
 namespace {
+// Raven's surface types describe impacts and footsteps, not optical measurements.
+// Keep mixed panels and painted finishes dielectric. A metal footstep alone doesn't
+// establish exposed metal. Never infer a finish from a generated output stem.
+static const char *GeneratedProfile( const shaderView_t &source, const materialPlan_t &plan ) {
+	if ( plan.translucent || plan.sourceSky || plan.sourceForcefield || plan.sourcePortal || plan.sourceSprite ||
+		 plan.stages.Num( ) != 1 || plan.stages[ 0 ].video || plan.stages[ 0 ].frameCount != 1 ||
+		 !plan.stages[ 0 ].diffuse || plan.sourceWaveDeform || plan.stages[ 0 ].tintMask ||
+		 plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].glow || plan.stages[ 0 ].modifierCount ||
+		 plan.stages[ 0 ].environment || plan.sourceFog ) {
+		return NULL;
+	}
+	if ( plan.sourceMaterial > 0 ) {
+		// Indexed in RavenMaterialId order. Glass and water retain their authored response.
+		static const char *const profiles[ 32 ] = {
+			NULL,	  "wood",	 "wood",	 "metal",	 "metal",	 "foliage", "foliage", "soil",
+			"soil",	  "stone",	 NULL,		 "concrete", "polished", NULL,		"soil",	   "polished",
+			"skin",	  "soil",	 NULL,		 "foliage",	 "foliage",	 "fabric",	"fabric",  "stone",
+			"rubber", "plastic", "polished", "fabric",	 "concrete", NULL,		"armor",   "machinery" };
+		return plan.sourceMaterial < 32 ? profiles[ plan.sourceMaterial ] : NULL;
+	}
+	char name[ 512 ];
+	if ( plan.implicitImage ) {
+		idStr::Copynz( name, plan.stages[ 0 ].image, sizeof( name ) );
+	} else if ( !source.CopyToken( source.Shader( plan.sourceShader )->nameToken, name, sizeof( name ) ) ) {
+		return NULL;
+	}
+	const char *leaf = strrchr( name, '/' );
+	leaf			 = leaf ? leaf + 1 : name;
+
+	struct hint_t {
+		const char *prefix;
+		const char *profile;
+	};
+
+	static const hint_t hints[] = { { "paint", "painted" },		{ "caution", "painted" },	  { "rust", "painted" },
+									{ "panel", "machinery" },	{ "wallpanel", "machinery" }, { "pipe", "machinery" },
+									{ "vent", "machinery" },	{ "metal", "metal" },		  { "steel", "metal" },
+									{ "concrete", "concrete" }, { "cement", "concrete" },	  { "rock", "stone" },
+									{ "stone", "stone" },		{ "brick", "concrete" },	  { "wood", "wood" },
+									{ "bark", "wood" },			{ "dirt", "soil" },			  { "grass", "foliage" },
+									{ "sand", "soil" },			{ "carpet", "fabric" },		  { "cloth", "fabric" } };
+	for ( const hint_t &hint : hints ) {
+		if ( !idStr::Icmpn( leaf, hint.prefix, int( strlen( hint.prefix ) ) ) ) {
+			return hint.profile;
+		}
+	}
+	return plan.sourceMetalSteps || plan.surface.metalSteps ? "painted" : NULL;
+}
+
 static bool Fail( const shaderView_t &source, materialDiagnostic_t &diagnostic, materialError_t error, int token ) {
 	diagnostic.error			= error;
 	diagnostic.token			= token;
@@ -2064,6 +2113,12 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 		out.Text( " * " );
 		out.Scalar( plan.sourceWave[ 3 ] );
 		out.Text( " ] )\n" );
+	}
+	const char *profile = GeneratedProfile( source, plan );
+	if ( profile ) {
+		out.Text( "pbrProfile " );
+		out.Text( profile );
+		out.Text( "\n" );
 	}
 	const char *metal = MetalStepDescription( plan.surface );
 	if ( plan.surface.step != STEP_NATIVE || *metal ) {

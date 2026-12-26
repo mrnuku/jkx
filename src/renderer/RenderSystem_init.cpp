@@ -381,6 +381,8 @@ static void R_MSAAResolvesLastFrame( int &color, int &depth ) {
 }
 idCVar r_postAA( "r_postAA", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "post AA mode: 0 = off, 1 = SMAA 1x medium, 2 = SMAA 1x high, 3 = SMAA 1x ultra, 4 = SMAA 1x colour-edge prototype", 0, 4, idCmdSystem::ArgCompletion_Integer<0,4> );
 idCVar r_postAAStatePoisonTest( "r_postAAStatePoisonTest", "0", CVAR_RENDERER | CVAR_BOOL, "intentionally dirty GL texture/client state before SMAA post-AA draws for validation" );
+static idCVar r_pbrProfiles( "r_pbrProfiles", "1", CVAR_RENDERER | CVAR_BOOL,
+							 "apply material profiles to generated PBR at material parse time (restart to change)" );
 idCVar r_pbrMaterials( "r_pbrMaterials", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "draw explicitly PBR-authored materials as PBR; 0 keeps their classic stages. Stock materials are never PBR" );
 // Parallax occlusion mapping (REN-11): authored PBR heightMap materials and,
 // on Vulkan, the retail Parallaxbump guide. Off draws both exactly as before.
