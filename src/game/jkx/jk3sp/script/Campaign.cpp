@@ -12,7 +12,7 @@
 #include "../../sp/hud/MenuSound.h"
 #include "Campaign.h"
 #include "Loadout.h"
-#include "MenuCondition.h"
+#include "../../hud/MenuCondition.h"
 #include "../weapon/SaberMenu.h"
 #include "../../mp/ForceMenu.h"
 #include "../weapon/SaberReward.h"
@@ -83,7 +83,7 @@ void ClearSelection( idDict &state ) {
 }
 
 bool Completed( const idDict &state, const char *map ) {
-	return jkx::MenuValueJK3SP( state.GetString( "tiers_complete" ), map );
+	return jkx::MenuValue( state.GetString( "tiers_complete" ), map );
 }
 
 int ForceStatus( const idDict &state ) {
@@ -188,7 +188,7 @@ const char *StorySpeaker( const idDict &layout, bool victory, const char *head )
 	for ( const char *actor : actors ) {
 		const char *name	= victory && !idStr::Cmp( actor, "protocol" ) ? "prot" : actor;
 		const char *choices = layout.GetString( va( "headtest_%s_%s", victory ? "summary" : "goto", name ) );
-		if ( jkx::MenuValueJK3SP( choices, head ) ) {
+		if ( jkx::MenuValue( choices, head ) ) {
 			return actor;
 		}
 	}
@@ -314,7 +314,7 @@ bool WeaponVisible( const idDict *layout, int story, int index ) {
 		return false;
 	}
 	const char *choices = layout ? layout->GetString( va( "storytest_weapon_%s_button", weaponItems[ index ] ) ) : "";
-	return !*choices || jkx::MenuValueJK3SP( choices, va( "%d", story ) );
+	return !*choices || jkx::MenuValue( choices, va( "%d", story ) );
 }
 
 jkx::loadoutJK3_t Loadout( const idDict &state ) {
@@ -347,7 +347,7 @@ unsigned int EnabledRows( const idDict &state, int page ) {
 			if ( layout ) {
 				key = layout->GetString( va( "complete_tier%d_miss%d", tier + 1, i + 1 ), key );
 			}
-			if ( jkx::MenuValueJK3SP( completed, key ) ) {
+			if ( jkx::MenuValue( completed, key ) ) {
 				enabled &= ~( 1u << i );
 			}
 		}
@@ -392,7 +392,7 @@ idVec4 SummaryButton( const idDict &layout, const idDict &state, int page, int r
 	const idKeyValue *entry	 = NULL;
 	while ( ( entry = layout.MatchPrefix( test, entry ) ) != NULL ) {
 		const idStr &name = entry->GetKey( );
-		if ( name.Find( "text" ) < 0 && jkx::MenuValueJK3SP( entry->GetValue( ), value ) ) {
+		if ( name.Find( "text" ) < 0 && jkx::MenuValue( entry->GetValue( ), value ) ) {
 			return layout.GetVec4( name.c_str( ) + idStr::Length( "storytest_" ) );
 		}
 	}

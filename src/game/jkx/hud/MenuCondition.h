@@ -3,7 +3,7 @@
 namespace jkx {
 // Item_EnableShowViaCvar compares complete tokens. Academy's cvarSubString
 // swaps the list and the test value, so t1_sour must not match t1_sour2.
-constexpr bool MenuValueJK3SP( const char *list, const char *value ) {
+constexpr bool MenuValue( const char *list, const char *value ) {
 	if ( !value || !*value ) {
 		return false;
 	}

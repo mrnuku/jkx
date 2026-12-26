@@ -1,10 +1,10 @@
-#include "src/game/jkx/jk3sp/script/MenuCondition.h"
+#include "src/game/jkx/hud/MenuCondition.h"
 
-static_assert( jkx::MenuValueJK3SP( "t1_rail; \"T1_SOUR\"\tt1_surprise", "t1_sour" ) );
-static_assert( !jkx::MenuValueJK3SP( "t1_sour2;t1_sou", "t1_sour" ) );
-static_assert( !jkx::MenuValueJK3SP( "17;18;19", "7" ) );
-static_assert( jkx::MenuValueJK3SP( "7;8;9;10;11;", "7" ) );
-static_assert( !jkx::MenuValueJK3SP( " ; ", "" ) );
+static_assert( jkx::MenuValue( "t1_rail; \"T1_SOUR\"\tt1_surprise", "t1_sour" ) );
+static_assert( !jkx::MenuValue( "t1_sour2;t1_sou", "t1_sour" ) );
+static_assert( !jkx::MenuValue( "17;18;19", "7" ) );
+static_assert( jkx::MenuValue( "7;8;9;10;11;", "7" ) );
+static_assert( !jkx::MenuValue( " ; ", "" ) );
 
 constexpr bool ForceRowVisibilityX6( bool academy ) {
 	jkx::forceMenu_t menu;
