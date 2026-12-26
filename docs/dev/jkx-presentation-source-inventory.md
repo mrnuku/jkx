@@ -8205,3 +8205,42 @@ See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a
   and selection assets before grouped gameplay qualification. Check disabled
   rows, team and spectator changes, page re-entry, hover and keyboard activation
   against visible paint. Keep untested menu pages and script callbacks open.
+
+## XL1 menu activation and focus
+
+- **Both campaigns.** Raven and OpenJK Menu_HandleKey distinguish the
+  datapad binding from Tab navigation. Session sends the key separately
+  from the scores bit produced by UsercmdGen. The shared campaign handler
+  now leaves bound Tab with HandleObjectiveInput and sends unbound Tab
+  through the active item order. The original Moves exception to the
+  binding check differs from JKX's existing all-page toggle. Retain the
+  unified objective control. See ed36e6168 and 705ad07f1.
+- **Datapad input and paint.** Menu_SetPrevCursorItem and
+  Menu_SetNextCursorItem follow enabled controls in declaration order.
+  Opening a page evaluates the current pointer. A click needs the same
+  focused control under the pointer. Preserve JKX movement shortcuts.
+  Academy's Moves list reserves the scrollbar and applies the feeder
+  inset before selecting or highlighting a row. Check retained text
+  tint separately from the filled highlight.
+- **Academy selection.** Both retail Force and weapon menus assign Help
+  to backbut. Hit tests and labels now agree. The supplemental Back button
+  stays available separately, and confirmation keeps its previous Back.
+  Keyboard traversal updates preview and Help focus, and disabled rows
+  cannot trigger acceptance. See 4c6324ab0, 43ed33413 and 477179220.
+- **Both arenas.** Compare Menus_ActivateByName, Menus_CloseByName and
+  Item_HandleKey with ingame_player.menu and the paths from fab705f9d,
+  e67ec6602 and d8820585d. User close runs the name action before transfer.
+  Teardown and explicit discard do not publish. Only Force Apply returning
+  to setup restores eligible focus. Recheck a transferred pointer without
+  replaying the opening click. Academy ends stale saber and Siege drag
+  capture on a new key. See 1dadfd95d.
+- **Evidence.** Release build and the native policy fixture passed,
+  including binding, focus, row bounds, campaign traversal and name
+  publication checks. Fresh LLVM 23.1.7 diagnostics had no errors.
+  Linked and staged DLL SHA-256 matched
+  `AE0D1C88FF9B323C9BB99EA4707CD396169F02D43A801F834EA6007E4CE79A08`.
+  Live qualification remains pending with refreshed declarations. Check
+  Tab and a remapped toggle, Moves hover and activation, keyboard Help
+  and Back, team changes during setup, name dismissal versus discard and
+  dragging followed by a key. General page callbacks, conditional owner
+  drawing and remaining script-driven controls are outside this check.

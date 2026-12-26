@@ -2515,12 +2515,12 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 - Exercise effect scheduling before sampling and primitive submission. Verify world placement before ambient effects. Preserve current renderer, sound, lighting, saber and projectile enhancements.
 - Verify rider ownership before mounted fire. Keep passenger handoff and turret tags, independent NPC weapon commands, legacy walker rigs and Wampa captive release as separate prerequisites for their held outcomes. Recheck the Galak media and original versus OpenJK dispatch before counting any Academy MP boss phase.
 
-**XL1 menu, first pass.** [Classic controls](../jkx-presentation-source-inventory.md#xl1-classic-menu-controls) resolved all six assigned placement conflicts. The 28 outcomes remain partial. [Layout and conditions](../jkx-presentation-source-inventory.md#xl1-menu-layout-and-conditions) now cover imported datapad controls, Academy mission and loadout predicates and both arena setup pages. Next trace lifecycle, focus and input through paint on the remaining pages. Keep strict pointer edges and both campaign datapads as regression controls.
+**XL1 menu.** [Classic controls](../jkx-presentation-source-inventory.md#xl1-classic-menu-controls) resolved all six assigned placement conflicts. [Layout and conditions](../jkx-presentation-source-inventory.md#xl1-menu-layout-and-conditions) cover imported datapad controls, Academy mission and loadout predicates and both arena setup pages. [Activation and focus](../jkx-presentation-source-inventory.md#xl1-menu-activation-and-focus) covers bound Tab, authored control traversal, campaign Help and preview, MP setup transfers, name dismissal and capture release. The 28 outcomes remain partial. Next compare remaining active page definitions for dynamic rectangles, conditional drawing and named group updates against the typed imports. Identify any dependencies on the action and widget batches by outcome. Keep the two datapads and both player setup menus as regression controls.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 573a603f49dde5637d4d164a2d05b7ded9439e2176f64360e525b867111dcb41 -->
+<!-- XL schedule c0dec9b302962b5ebab11f5610d6ce7ccb987a196a19c846d6bbd87214cd2f26 -->
 
-XL0 found 386 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,085 active JKX targets, including 402 scope conflicts. File reviews include 120 candidates, 364 mixed and 33 irregular files.
+XL0 found 386 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,096 active JKX targets, including 402 scope conflicts. File reviews include 120 candidates, 364 mixed and 33 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
