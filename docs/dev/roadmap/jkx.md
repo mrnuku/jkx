@@ -1417,6 +1417,17 @@ frame flag and MP cue selection. Next check the Kejim emplacement model,
 clips and effects through `Q3Emplaced` and `Q3EmplacedMap`. Keep actual
 compiled surface geometry and placement-dependent data with their BSPs.
 
+Combined run `20261226T020314.488526Z` produced 17 packs with 45,754
+members in 304.422 seconds and reopened offline in 3.078 seconds.
+The image audit found no exact retail copies among 474 generated images.
+Independent exports `20261226T020859.314682Z` and
+`20261226T021101.240076Z` passed the five-map comparison, including
+2,027 models. The fixture normalizes effect identifiers in memory only.
+All 45 former scene members matched the 29 title members, saving 38,080
+uncompressed bytes. All five map texts matched after reversing those
+references. The 14 archive cases and native material fixtures passed.
+Mounted playback remains a Q9 check.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

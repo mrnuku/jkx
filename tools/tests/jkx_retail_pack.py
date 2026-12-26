@@ -93,7 +93,7 @@ def check_effect_images(files, owners, title):
             if post.count(f'"name" "q3_core_beam_76{suffix}"'.encode()) != 1:
                 raise ValueError(f"Missing or duplicate chamber beam{suffix}")
         stages = {"beam": 5, "crosshairs": 9, "disruptor_lines": 2, "force_drain": 2, "jk2_crawl": 5,
-                  "kejim_post_chunks": 34, "mark_parts": 17, "remote": 1}
+                  "chunks": 34, "mark_parts": 17, "remote": 1}
         stages.update({"base_coolant_steam": 1, "base_crystal_break": 2, "base_tripmine": 3,
                        "base_tubes": 1, "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
                        "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "post_fuel_jet": 3,
@@ -152,9 +152,8 @@ def check_effect_images(files, owners, title):
     else:
         stages = {"beam": 9, "boss": 14, "concussion_beam": 5, "melee": 1, "small_droids": 2,
                   "duelist_droid_assassin_droid_default_skin_ion_shield": 2, "vehicle_hud": 10}
-        for scene in SCENES:
-            stages[scene + "_chunks"] = 34
-            stages[scene + "_weather"] = 2
+        stages["chunks"] = 34
+        stages["misc/breath"] = 2
         ordered = {"concussion_beam": ["gfx/effects/gcircle.tga", "gfx/misc/steam3.jpg", "flares/flare_ring2.png",
                                        "gfx/effects/blueline.jpg", "gfx/misc/whiteline2.jpg"]}
         stages["sabers"] = 3
@@ -324,17 +323,52 @@ def check_chunk_owners(files, owners, title):
     root = f"models/{title}/chunks/"
     bank = {f"model_{group}_{slot}": f"{root}{stem}_{slot}.lwo"
             for group, stem in groups.items() for slot in range(1, 5)}
-    for scene in (("kejim_post",) if title == "jk2" else ("yavin1", "yavin1b")):
-        key = f"def/{title}/{scene}_chunks.def"
-        with ZipFile(files[owners[key]]) as archive:
-            fields = re.findall(r'"(model_\w+)"\s+"([^"]+)"', archive.read(key).decode())
-            if len(fields) != len(bank) or dict(fields) != bank:
-                raise ValueError(f"Incorrect debris bindings in {key}")
+    pack = f"assets_{title}3.pk4"
+    key = f"def/{title}/chunks.def"
+    effects = {"glassbreak", "metalexplode", "sparkexplode", "grateexplode", "grateexplode_1",
+               "grateexplode_2", "grateexplode_3", "ropebreak", "rockbreaklg", "rockbreakmed"}
+    paths = {f"effects/{title}/chunks/{leaf}" for leaf in effects}
+    with ZipFile(files[pack]) as archive:
+        definition = archive.read(key).decode()
+        fields = re.findall(r'"(model_\w+)"\s+"([^"]+)"', definition)
+        if (len(fields) != len(bank) or dict(fields) != bank or
+                definition.split()[:2] != ["entityDef", title + "_chunks"]):
+            raise ValueError(f"Incorrect debris bindings in {key}")
+        cues = re.findall(r'"fx_(\w+)"\s+"(effects/[^"]+)"', definition)
+        if len(cues) != len(paths) or dict(cues) != {leaf: f"effects/{title}/chunks/{leaf}" for leaf in effects}:
+            raise ValueError(f"Incorrect graph selection in {key}")
+        sounds = archive.read(f"sound/{title}/chunks.sndshd").decode()
+        waves = re.findall(r"^\s*(sound/\S+\.wav)\s*$", sounds, re.M)
+        if not waves or any(not owners.get(w, "").startswith(f"assets_{title}2") for w in waves):
+            raise ValueError(f"Unresolved debris sound in {pack}")
+        materials = archive.read(f"materials/{title}/chunks.mtr").decode()
+        if title == "jk3":
+            paths.update(("effects/jk3/misc/breath", "effects/jk3/misc/waterbreath"))
+            materials += archive.read("materials/jk3/misc/breath.mtr").decode()
+        for path in paths:
+            graph = archive.read(path + ".fx").decode()
+            if graph.split()[:2] != ["effect", path]:
+                raise ValueError(f"Effect name does not match {path}")
+            for material in re.findall(r'material "([^"]+)"', graph):
+                if material.startswith(title + "/") and material not in materials:
+                    raise ValueError(f"Missing material {material} for {path}")
+    for scene, count in ({"kejim_post": 16} if title == "jk2" else {"yavin1": 1, "yavin1b": 2}).items():
+        with ZipFile(files[f"maps_{title}_{scene}.pk4"]) as archive:
+            if any(f"/{scene}_chunks" in n or n.endswith(("_weather_breath.fx", "_weather_waterbreath.fx"))
+                   for n in archive.namelist()):
+                raise ValueError(f"Duplicate campaign effects in {scene}")
+            data = archive.read(f"maps/{title}/{scene}.map").decode("latin1")
+            if re.findall(r'"def_chunks"\s+"([^"]+)"', data) != [title + "_chunks"] * count:
+                raise ValueError(f"Incorrect breakable bindings in {scene}")
+            if title == "jk3":
+                for leaf in ("breath", "waterbreath"):
+                    if re.findall(rf'"fx_{leaf}"\s+"([^"]+)"', data) != [f"effects/jk3/misc/{leaf}"]:
+                        raise ValueError(f"Incorrect {leaf} binding in {scene}")
     if title == "jk2":
         with ZipFile(files["assets_jk21.pk4"]) as models:
             for index in range(4):
                 suffix = f"_{index}" if index else ""
-                key = f"effects/jk2/kejim_post_chunks_grateexplode{suffix}.fx"
+                key = f"effects/jk2/chunks/grateexplode{suffix}.fx"
                 mesh = bank[f"model_metal1_{index + 1}"]
                 with ZipFile(files[owners[key]]) as archive:
                     effect = archive.read(key).decode()
@@ -714,7 +748,7 @@ def launch(q4, profile, cache, logs, label, command):
 
 def check_item_reuse(log, title):
     chunks = re.search(rf"jkxQ3Convert: {title} reused (\d+) retail chunk bindings", log)
-    if not chunks or int(chunks[1]) < (32 if title == "jk2" else 64):
+    if not chunks or int(chunks[1]) != 32:
         raise ValueError(f"{title} did not reuse its complete debris banks")
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) retail item bindings", log)
     if not match or not int(match[1]):
@@ -755,7 +789,7 @@ def worker(q4, base, profile, logs, label, title, titles, install=False):
     return result
 
 
-def check_binding_changes(changes, records, expected, owners, installed):
+def check_binding_changes(changes, records, expected, owners, installed, relocated):
     """Allow ownership moves only when every displaced stage still uses the same bytes."""
     moved = {}
     for key, actual in changes.items():
@@ -785,14 +819,47 @@ def check_binding_changes(changes, records, expected, owners, installed):
         prior = records[key]["binding"]["paths"]
         # Loose receipts include dependencies now owned by the image and
         # item packs. The model itself stays listed even when prebound.
-        borrowed = {path for path in prior if path in moved or path in installed
+        borrowed = {path for path in prior if path in moved or path in installed or path in relocated
                     or (path.startswith(("source/", "materials/")) and owners.get(path) in
                         {"assets_jk21.pk4", "assets_jk31.pk4"})}
         paths = actual["paths"]
         if (not set(prior) - set(paths) <= borrowed or not set(paths) <= set(prior)
-                or len(set(paths)) != len(paths) or not set(paths) <= owners.keys()):
+                or set(paths) & relocated or len(set(paths)) != len(paths) or not set(paths) <= owners.keys()):
             raise ValueError(f"Invalid ownership list {key}")
     return moved
+
+
+def effect_comparisons(expected):
+    """Match loose, per-scene declarations to the one installed title bank."""
+    for title, scenes in (("jk2", ("kejim_post",)), ("jk3", SCENES)):
+        for scene in scenes:
+            if f"maps/{title}/{scene}.map" not in expected:
+                continue
+            for folder, ext in (("def", "def"), ("sound", "sndshd"), ("materials", "mtr")):
+                yield title, scene, f"{folder}/{title}/{scene}_chunks.{ext}", f"{folder}/{title}/chunks.{ext}"
+            prefix = f"effects/{title}/{scene}_chunks_"
+            for name in expected:
+                if name.startswith(prefix) and name.endswith(".fx"):
+                    yield title, scene, name, f"effects/{title}/chunks/{name[len(prefix):]}"
+            if title == "jk3":
+                yield title, scene, f"materials/jk3/{scene}_weather.mtr", "materials/jk3/misc/breath.mtr"
+                for leaf in ("breath", "waterbreath"):
+                    yield title, scene, f"effects/jk3/{scene}_weather_{leaf}.fx", f"effects/jk3/misc/{leaf}.fx"
+
+
+def loose_effect_signature(data, title, scene):
+    # Compare in memory only. Limit substitutions to the declaration names
+    # and leave all model paths, image inputs and numerical values intact.
+    tag = title.encode()
+    stem = scene.encode()
+    data = data.replace(tag + b"_chunks", tag + b"_" + stem + b"_chunks")
+    data = data.replace(b"effects/" + tag + b"/chunks/", b"effects/" + tag + b"/" + stem + b"_chunks_")
+    data = data.replace(tag + b"/chunks_", tag + b"/" + stem + b"_chunks_")
+    if title == "jk3":
+        data = data.replace(b"jk3_misc_breath_", b"jk3_" + stem + b"_weather_breath_")
+        for leaf in (b"breath", b"waterbreath"):
+            data = data.replace(b"jk3/misc/" + leaf, b"jk3/" + stem + b"_weather_" + leaf)
+    return data
 
 
 def compare_exports(root, packs, outcast, academy):
@@ -836,12 +903,34 @@ def compare_exports(root, packs, outcast, academy):
                 if key in wanted:
                     text[key] = archive.read(entry).decode("utf-8")
                 if key not in merged:
+                    if key.endswith(".map"):
+                        title, scene = key[5:-4].split("/")
+                        data = loose_effect_signature(archive.read(entry), title, scene)
+                        if hashlib.sha256(data).hexdigest() != expected[key]:
+                            raise ValueError(f"Changed map beyond effect references in {key}")
+                        continue
                     with archive.open(entry) as stream:
                         if hashlib.file_digest(stream, "sha256").hexdigest() != expected[key]:
                             if not key.endswith((".mtr", ".sky.json", ".files")):
                                 raise ValueError(f"Installed output differs from campaign export: {pack}/{key}")
                             changes[key] = binding_record(key, archive.read(entry))
-    moved = check_binding_changes(changes, records, expected, owners, installed)
+    relocated = set()
+    with ExitStack() as stack:
+        banks = {}
+        for title, scene, old, new in effect_comparisons(expected):
+            pack = f"assets_{title}3.pk4"
+            if old in owners or old not in expected:
+                raise ValueError(f"Unexpected effect ownership for {old}")
+            if pack not in banks:
+                banks[pack] = stack.enter_context(ZipFile(root / pack))
+            data = loose_effect_signature(banks[pack].read(new), title, scene)
+            if hashlib.sha256(data).hexdigest() != expected[old]:
+                if not old.endswith(".mtr"):
+                    raise ValueError(f"Changed declaration in {old} -> {new}")
+                changes[old] = binding_record(old, data)
+            owners[old] = pack
+            relocated.add(old)
+    moved = check_binding_changes(changes, records, expected, owners, installed, relocated)
     if academy:
         # The two scene materials merge into one declaration set. Validate
         # each extensionless image against its independent loose digest.
@@ -854,7 +943,8 @@ def compare_exports(root, packs, outcast, academy):
         raise ValueError(f"Missing campaign members: {sorted(expected.keys() - owners.keys() - moved.keys())[:10]}")
     if academy:
         check_unions(text, owners | installed, installed=True)
-    return dict(identical=len(owners) - len(merged) - len(changes), merged=len(merged),
+    return dict(identical=sum(k not in merged and k not in changes and k not in relocated and not k.endswith(".map")
+                              for k in owners), merged=len(merged), relocated_effects=len(relocated),
                 relocated_images=len(moved), reviewed_bindings=len(changes),
                 maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
                 models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))
