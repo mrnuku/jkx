@@ -1387,3 +1387,27 @@ other marker classes and a missing Tavion. The original Pit stays intact.
 Run `python -B -m unittest tools.tests.jkx_mp_prediction.PitLayoutTests`.
 The staged source produced two deathmatch starts and no waypoint markers
 in memory. This check covers fixture construction only.
+
+### L7 staged asset checks
+
+The Release build at `dda1a24af` and the staged `.install/jkx/game_x64.dll`
+both hash to `D99502A04CFE0E84DC91E8C7564EEDD9BBCDE184F0D07D1391D4961BC111C414`
+with SHA-256. The combat policy, saber sweep, BSP and Raven text fixtures
+passed. The Python sourcemap suite passed 120 tests with two opt-in skips.
+All three include-policy tests passed.
+
+Q6 preserves logical saber cues (6927e9b7f) and binds the Force Push image
+through its material (f027cf9f8). Check the shader bank and actual samples,
+the material and its retail image, and the directly bound mounted MD5
+clips (8bc7597f4). The inventory passed for six families, 108 roles,
+69 meshes, 1,444 compatible animations and 101 specialist and view clips.
+
+Isolated Vulkan runs used a muted 1280×720 secondary window. The Academy
+saber fixture exercised dual and staff equipment and returned to Outcast.
+The movement fixture recorded water entry, immersion and exit in both
+lanes. Only the audible lane emitted running, walking and wading cues.
+Classic Pit and Yavin1b produced 33 captures in one session. The campaign
+task restore checks passed in both titles. Pit target grant, denial and
+retry passed for both campaign adapters. Academy held the paired lock for
+42 sampled ticks through Protect, Absorb, Sight and Rage. The fighter
+course passed seat, lift, wing mask, shield split and destruction reload.
