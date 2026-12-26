@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../hud/CenterText.h"
+#include "../../common/hud/CenterText.h"
 
 namespace jkx {
 

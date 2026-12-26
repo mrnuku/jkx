@@ -1,4 +1,4 @@
-#include "../../../src/game/jkx/combat/Environment.h"
+#include "../../../src/game/jkx/common/combat/Environment.h"
 
 constexpr bool CheckDrowning( jkx::gameVariant_t variant ) {
 	jkx::exposure_t water = { 3, true, false, true, false, false, false };

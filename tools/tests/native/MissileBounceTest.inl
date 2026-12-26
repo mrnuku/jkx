@@ -1,4 +1,4 @@
-#include "../../../src/game/jkx/weapon/MissileBounce.h"
+#include "../../../src/game/jkx/common/weapon/MissileBounce.h"
 
 static_assert( jkx::ShrapnelBounces( false, 0 ) == 2 && jkx::ShrapnelBounces( false, 1 ) == 3 );
 static_assert( jkx::ShrapnelBounces( true, 0 ) == 5 && jkx::ShrapnelBounces( true, 3 ) == 8 );

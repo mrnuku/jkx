@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../GameVariant.h"
+#include "../../GameVariant.h"
 
 namespace jkx {
 constexpr int airSupply = 12000;

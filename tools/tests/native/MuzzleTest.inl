@@ -1,4 +1,4 @@
-#include "src/game/jkx/weapon/Muzzle.h"
+#include "src/game/jkx/common/weapon/Muzzle.h"
 
 constexpr bool CheckMuzzleTrace( jkx::gameVariant_t variant, bool arena, bool academy ) {
 	using namespace jkx;

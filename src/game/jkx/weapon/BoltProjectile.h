@@ -2,7 +2,7 @@
 #pragma once
 #include "../combat/HitRegion.h"
 #include "WeaponIdentity.h"
-#include "Muzzle.h"
+#include "../common/weapon/Muzzle.h"
 
 class jkxBoltProjectile : public idProjectile {
 public:

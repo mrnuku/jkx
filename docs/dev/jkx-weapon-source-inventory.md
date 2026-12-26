@@ -2833,3 +2833,13 @@ and graph writes. A separate list tracks owned media. This preserves the
 primary and charged projectile layers while removing five flat image
 prerequisites from scene export. The same retail whiteglow and blob images
 also feed other weapons through their own material stages.
+
+### L6 shared projectile and pickup decisions
+
+Projectile bounce and stopping (f18f0412b) and pickup selection (873b85e16)
+retain the mode inputs supplied by WeaponFire, Projectile and Player.
+MuzzleTrace (fad8b5e11) retains both title and mode at the BoltProjectile
+caller. DisruptorRing (55edab4f5) remains on the HitScan path. Leave
+Blaster, Ricochet, SaberReturn and Terminal in place. Their remaining
+Outcast helpers, arena bounce sound, distinct return pulses and MP impact
+marks require review below the file boundary.

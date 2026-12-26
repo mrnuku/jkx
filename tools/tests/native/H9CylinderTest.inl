@@ -9,7 +9,7 @@ static_assert( jkx::ThermalSides( false, 1024, 90 ) == 20 );
 static_assert( jkx::ThermalSides( true, 1024, 90 ) == 8 );
 static_assert( jkx::ThermalSides( true, 1024, 45 ) == 16 );
 
-#include "../../../src/game/jkx/weapon/DisruptorRing.h"
+#include "../../../src/game/jkx/common/weapon/DisruptorRing.h"
 static_assert( jkx::ThermalRadius( 2, 12, 0, 0.5f ) == 7 );
 
 namespace {
