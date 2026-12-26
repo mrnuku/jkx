@@ -489,6 +489,9 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
              "[60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · "
              "[Refresh and local reports](#reproduction) · "
              "[Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)", "",
+             *(["[DB10 storage comparison](jkx-sourcemap-qualification.md#schema-6-qualification) uses saved "
+                "analysis and reverse evidence at `e07935edb`. Fourteen current-source changes await review.", ""]
+               if reverse_rows is not None else []),
              "## Milestone", "",
              "Pending means the responsibility register is incomplete. Only approved scope unlocks milestone "
              "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
@@ -594,7 +597,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
     if "_blocks" in register:
         lines.extend(["", *sharing.summary(sharing.inventory(register), AREAS)])
     lines.extend(["", *blocks.summary(register), "## Source reconciliation", "",
-                  "Schema 5 tracks three independent reviews per variant. Counts below are pending records, "
+                  "The schema 6 register tracks three independent reviews per variant. Counts below are pending records, "
                   "including exclusions. Existing implementation scores and historical gameplay observations "
                   "remain separate. A pending review neither grants nor removes credit.", "",
                   "| Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |",
@@ -706,7 +709,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
                   "The local file lists every eligible definition by variant, path, symbol and overload. "
                   "Its queue groups pending definitions by file stem and function name. Candidate callers use "
                   "unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.", "",
-                  "Edit the subsystem register in `tools/jkx/sourcemap/`. From the repository root with the local "
+                  "Start the jkx service with `--sourcemap tools/jkx/sourcemap-db`. Use the API for edits and "
+                  "`python tools/jkx/sourcemap.py --checkpoint` for explicit export. From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
                   "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py --write",
                   "python tools/jkx/sourcemap.py --discover", "python tools/jkx/sourcemap.py --check-blocks",
