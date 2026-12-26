@@ -7967,12 +7967,13 @@ static void TestIcarusTimedUseCycle( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *wait   = strstr( script, "sys.jkxWaitMS( 3000.000000000 );" );
-	const char *guard  = wait != NULL ? strstr( wait, "owner.getFloatKey( \"inactive\" )" ) : NULL;
+	const char *guard  = wait != NULL ? strstr( wait, "if ( !owner ) { return; }" ) : NULL;
 	const char *on	   = guard != NULL ? strstr( guard, "owner.useNamedTarget( \"c_on\"" ) : NULL;
 	const char *next   = on != NULL ? strstr( on, "sys.jkxWaitMS( 3000.000000000 );" ) : NULL;
-	Check( strstr( script, "scriptEvent void jkxWait( float seconds );" ) != NULL && next != NULL &&
+	Check( strstr( script, "while ( !!owner )" ) != NULL && strstr( script, "inactive" ) == NULL &&
+			   strstr( script, "scriptEvent void jkxWait( float seconds );" ) != NULL && next != NULL &&
 			   strstr( next, "owner.useNamedTarget( \"c_off\"" ) != NULL,
-		   "ICARUS timed USE cycle changed wait, cancellation or phase order" );
+		   "ICARUS timed USE cycle changed wait, owner lifetime or phase order" );
 	PutFloat( bytes + firstWait + 8, 0.0f );
 	Check( view.Open( bytes, offset ) && !WriteIcarusTimedUseCycle( view, 1563, NULL, result ),
 		   "ICARUS accepted a zero-duration cycle phase" );
@@ -10057,12 +10058,10 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	testFile_t			file;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway_join", &file, result ),
 		   "ICARUS rejected the authored hall2b named ROFF join" );
-	int effect = -1;
-	Check( view.FindAffect( "HALL2B", false, effect ) && effect == icarusView_t::FIRST_INSTRUCTION &&
-			   !view.FindAffect( "hall2b", true, effect ) && !view.FindAffect( "missing", false, effect ),
-		   "literal AFFECT lookup must distinguish names and queue modes" );
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxAffect( \"hall2b\", \"icarus_walkway_join_affect_8\"" ) != NULL,
+		   "FLUSH must dispatch through the receiver's ICARUS queue" );
 	char		expected[ 96 ];
 	snprintf( expected, sizeof( expected ), "icarus_walkway_join_task_%d( owner, 1 )", task );
 	const char *join   = strstr( script, expected );

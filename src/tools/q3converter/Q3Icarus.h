@@ -103,7 +103,6 @@ public:
 	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ),
 			   bool academySource = false );
 
-	bool FindAffect( const char *receiver, bool insert, int &offset ) const;
 	bool AcademySource( ) const {
 		return academy;
 	}

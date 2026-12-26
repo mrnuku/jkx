@@ -6,6 +6,4 @@ map "jk2/kejim_base" {
         set { supplemental "1" }
         optional
     }
-    // Interrupt the timed USE loop when the player shuts down the coolant.
-    rule "coolant_shutdown" bind { match scriptFix { classname "target_scriptrunner" script "kejim_base/coolant" } set { operation "stopCycle" receiver "coolant_enemies" } }
 }

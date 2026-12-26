@@ -1878,50 +1878,6 @@ static bool ReadTimedUseCycle( const icarusView_t &script, const entityView_t &e
 	return WriteIcarusTimedUseCycle( script, index, &translated, result, &absent );
 }
 
-static bool BindScriptFixes( const mapRules_t &rules, const entityView_t &entities, idList<const mapRule_t *> &fixes ) {
-	fixes.SetNum( entities.Count( ) );
-	for ( int i = 0; i < fixes.Num( ); ++i ) {
-		fixes[ i ] = NULL;
-	}
-	for ( int j = 0; j < rules.entries.Num( ); ++j ) {
-		const mapRule_t &rule = rules.entries[ j ];
-		if ( rule.kind != "scriptFix" ) {
-			continue;
-		}
-		const idStr operation = rule.set.GetString( "operation" );
-		const bool	check	  = operation == "holdAfterWait";
-		const bool	camera	  = operation == "cameraMover";
-		const bool	shutdown  = operation == "stopCycle";
-		if ( ( !check && !camera && !shutdown && operation != "releaseCombat" ) || rule.match.GetNumKeyVals( ) != 2 ||
-			 !rule.match.FindKey( "classname" ) || !rule.match.FindKey( "script" ) ||
-			 ( check || camera || shutdown ) != ( rule.set.FindKey( "receiver" ) != NULL ) ||
-			 camera != ( rule.set.FindKey( "camera" ) != NULL ) ) {
-			return rule.Error( "invalid script correction" );
-		}
-		int index = -1;
-		for ( int i = 1; i < entities.Count( ); ++i ) {
-			if ( MatchesSourceField( entities, i, "classname", rule.match.GetString( "classname" ) ) &&
-				 MatchesSourceField( entities, i, "usescript", rule.match.GetString( "script" ) ) ) {
-				if ( index != -1 ) {
-					return rule.Error( "ambiguous correction target" );
-				}
-				index = i;
-			}
-		}
-		if ( index < 0 ) {
-			if ( rule.optional ) {
-				continue;
-			}
-			return rule.Error( "missing correction target" );
-		}
-		if ( fixes[ index ] && !rule.replace ) {
-			return rule.Error( "duplicate script correction" );
-		}
-		fixes[ index ] = &rule;
-	}
-	return true;
-}
-
 static bool ReadSecurityAimPath( const entityView_t &entities, int source, uint64_t &work, mapScriptRunner_t &train ) {
 	float flags	 = 0;
 	float linear = 0;
@@ -2662,7 +2618,6 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 		  " scripts source prefix bank rolePrefix gait castAAS playerAAS students jediVariants studentPrefix "
 		  "studentRaces events companionClip companionAsset " },
 
-		{ "scriptFix", " classname script ", " operation receiver camera " },
 		{ "clip", " actor animation ", " stem " },
 		{ "lighting", " bsp ", " supplemental " },
 		{ "removeLight", " target bsp index ", " fixture reason " },
@@ -4446,7 +4401,6 @@ struct campaignImport_t {
 	idList<byte>			  &beamTargets;
 	mapRules_t				  &sceneRules;
 	destructionLinks_t		  &destructionLinks;
-	idList<const mapRule_t *> &scriptFixes;
 	bool					   firstWalkwayPost;
 	bool					   kejimTurretMap;
 	int						   expectedCrystalPods = 0;
@@ -4795,18 +4749,12 @@ struct campaignReader_t {
 	campaignStep_t ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex );
 	campaignStep_t ReadBrush( );
 	campaignStep_t OpenCallback( idStr &path, icarusView_t &script, bool difficultyRunner, int &deferredCallback );
-	campaignStep_t InspectCallback( const icarusView_t &script, const mapRule_t *policy, const idStr &operation,
-									int &affectOffset, bool &cinematic3, const char *&skipSource,
+	campaignStep_t InspectCallback( const icarusView_t &script, bool &cinematic3, const char *&skipSource,
 									int &deferredCallback );
 	campaignStep_t TranslateCallback( const icarusView_t &script, const idStr &path, bool difficultyRunner,
-									  bool coolantShutdown, int firstSound, campaignSoundContext_t &soundContext,
-									  int &deferredCallback );
-	campaignStep_t ReleaseCallbackCombat( );
-	campaignStep_t BindCallbackCamera( const mapRule_t *policy, int affectOffset );
-	campaignStep_t StopCallbackCycle( const mapRule_t *policy );
+									  int firstSound, campaignSoundContext_t &soundContext, int &deferredCallback );
 	campaignStep_t ReadCallbackSkip( const char *skipSource, mapScriptRunner_t &skip, idFile_Memory &skipTranslated,
 									 int firstSound, campaignSoundContext_t &soundContext, int &deferredCallback );
-	campaignStep_t HoldCallbackAfterWait( int affectOffset );
 	campaignStep_t AppendCallback( const idStr &path, const mapScriptRunner_t &skip, idFile_Memory &skipTranslated );
 	campaignStep_t AppendCallbackBoundary( );
 	campaignStep_t ReadCallback( );
@@ -6202,9 +6150,8 @@ campaignStep_t campaignReader_t::OpenCallback( idStr &path, icarusView_t &script
 	return STEP_NEXT;
 }
 
-campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, const mapRule_t *policy,
-												  const idStr &operation, int &affectOffset, bool &cinematic3,
-												  const char *&skipSource, int &deferredCallback ) {
+campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, bool &cinematic3, const char *&skipSource,
+												  int &deferredCallback ) {
 	bool				cinematic2 = false;
 	icarusInstruction_t op;
 	for ( int at = icarusView_t::FIRST_INSTRUCTION; script.ReadInstruction( at, op ); at = op.nextOffset ) {
@@ -6226,13 +6173,6 @@ campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, co
 			cinematic3 |= !idStr::Icmp( value.Text( ), "models/map_objects/cinematics/crystal.glm" );
 		}
 	}
-	const bool checkBigDoor = operation == "holdAfterWait";
-	if ( checkBigDoor || operation == "cameraMover" ) {
-		if ( !script.FindAffect( policy->set.GetString( "receiver" ), checkBigDoor, affectOffset ) ) {
-			policy->Error( "missing or ambiguous correction AFFECT" );
-			return STEP_ERROR;
-		}
-	}
 	if ( ( cinematic2 && !HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ) ||
 		 ( cinematic3 && ( !HaveCinematic3Actors( ) || !HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL ) ) ) ) {
 		common->Warning( "jkxQ3Convert: deferred runner %d (missing cinematic actor or hand prop)", index );
@@ -6243,10 +6183,10 @@ campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, co
 }
 
 campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, const idStr &path,
-													bool difficultyRunner, bool coolantShutdown, int firstSound,
+													bool difficultyRunner, int firstSound,
 													campaignSoundContext_t &soundContext, int &deferredCallback ) {
 	char stem[ 32 ];
-	idStr::snPrintf( stem, sizeof( stem ), coolantShutdown ? "runner_%d_source" : "runner_%d", index );
+	idStr::snPrintf( stem, sizeof( stem ), "runner_%d", index );
 	icarusTranslation_t	 result;
 	char				 failurePath[ 512 ] = { };
 	campaignRunContext_t runContext			= { scene.assets, scene.work };
@@ -6265,92 +6205,6 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 						 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
 		++deferredCallback;
 		return STEP_DONE;
-	}
-	return STEP_NEXT;
-}
-
-campaignStep_t campaignReader_t::ReleaseCallbackCombat( ) {
-	// The previous console scene suppresses combat until this rescue handoff.
-	idStr scriptText;
-	scriptText.Append( scene.translated.GetDataPtr( ), scene.translated.Length( ) );
-	const char releasePose[] = "\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n";
-	if ( scriptText.Find( releasePose ) < 0 ) {
-		return STEP_ERROR;
-	}
-	scriptText.Replace( releasePose, "\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n"
-									 "\tif ( !owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 ) ) { return; }\n" );
-	scene.translated.Clear( false );
-	scene.translated.Write( scriptText.c_str( ), scriptText.Length( ) );
-	return STEP_NEXT;
-}
-
-campaignStep_t campaignReader_t::BindCallbackCamera( const mapRule_t *policy, int affectOffset ) {
-	// Keep the camera in the activating thread until its mover returns.
-	const char *alias  = policy->set.GetString( "receiver" );
-	const char *view   = policy->set.GetString( "camera" );
-	const int	offset = affectOffset;
-	int			mover  = -1;
-	for ( int i = 1; i < scene.entities.Count( ); ++i ) {
-		if ( MatchesSourceField( scene.entities, i, "script_targetname", alias ) ||
-			 MatchesSourceField( scene.entities, i, "targetname", alias ) ) {
-			if ( mover >= 0 ) {
-				policy->Error( "ambiguous camera mover" );
-				return STEP_ERROR;
-			}
-			mover = i;
-		}
-	}
-	if ( mover < 0 ) {
-		policy->Error( "missing camera mover" );
-		return STEP_ERROR;
-	}
-	idStr scriptText;
-	scriptText.Append( scene.translated.GetDataPtr( ), scene.translated.Length( ) );
-	const idStr camera	 = va( "if ( !sys.jkxCameraBegin( \"%s\", 90.000 ) ) { return; }", view );
-	const idStr dispatch = va( "owner.jkxAffect( \"%s\", \"icarus_runner_%d_affect_%d\", \"runner_%d:%d\" );", alias,
-							   index, offset, index, offset );
-	if ( scriptText.Find( camera ) < 0 || scriptText.Find( dispatch ) < 0 ) {
-		policy->Error( "changed camera sequence" );
-		return STEP_ERROR;
-	}
-	scriptText.Replace( "\tsys.firstPerson();\n", "" );
-	scriptText.Replace( camera, va( "entity dish = sys.getEntity( \"q3_mover_%d\" );\n\tif ( !dish || "
-									"!sys.jkxCameraBegin( \"%s\", 90.000 ) ) { return; }",
-									mover, view ) );
-	scriptText.Replace( dispatch, va( "icarus_runner_%d_affect_%d( dish );\n\tsys.firstPerson();", index, offset ) );
-	scene.translated.Clear( false );
-	if ( scene.translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
-		return STEP_ERROR;
-	}
-	// Retail's target string has no receiver. The trigger's use script owns this action.
-	runner.relayTarget[ 0 ] = '\0';
-	return STEP_NEXT;
-}
-
-campaignStep_t campaignReader_t::StopCallbackCycle( const mapRule_t *policy ) {
-	// A one-shot shutdown must interrupt the associated timed USE loop.
-	const char *alias = policy->set.GetString( "receiver" );
-	int			cycle = -1;
-	for ( int i = 1; i < scene.entities.Count( ); ++i ) {
-		if ( MatchesSourceField( scene.entities, i, "classname", "target_scriptrunner" ) &&
-			 MatchesSourceField( scene.entities, i, "targetname", alias ) ) {
-			if ( cycle >= 0 ) {
-				policy->Error( "ambiguous cycle receiver" );
-				return STEP_ERROR;
-			}
-			cycle = i;
-		}
-	}
-	if ( cycle < 0 ) {
-		policy->Error( "missing cycle receiver" );
-		return STEP_ERROR;
-	}
-	const idStr wrapper = va( "void icarus_runner_%d( entity owner ) {\n"
-							  "\tif ( $q3_runner_%d ) { $q3_runner_%d.setKey( \"inactive\", \"1\" ); }\n"
-							  "\ticarus_runner_%d_source( owner );\n}\n",
-							  index, cycle, cycle, index );
-	if ( scene.translated.Write( wrapper.c_str( ), wrapper.Length( ) ) != wrapper.Length( ) ) {
-		return STEP_ERROR;
 	}
 	return STEP_NEXT;
 }
@@ -6385,26 +6239,6 @@ campaignStep_t campaignReader_t::ReadCallbackSkip( const char *skipSource, mapSc
 	skip.sourceEntity  = index;
 	skip.cinematicSkip = true;
 	idStr::Copynz( skip.sourceScript, skipPath.c_str( ), sizeof( skip.sourceScript ) );
-	return STEP_NEXT;
-}
-
-campaignStep_t campaignReader_t::HoldCallbackAfterWait( int affectOffset ) {
-	// The retail callback re-enables combat after Kyle's wait_here cue.
-	// Restore perception without the SDK's unseen proximity acquisition.
-	const idStr affectHeader = va( "void icarus_runner_%d_affect_%d( entity owner ) {\n", index, affectOffset );
-	const char	hold[]		 = "\tif ( !owner.jkxSetActor( \"SET_HOLD_DISABLE_ENEMY_PROXIMITY\", 1 ) ) { return; }\n";
-	idStr		scriptText;
-	scriptText.Append( scene.translated.GetDataPtr( ), scene.translated.Length( ) );
-	const int entry = scriptText.Find( affectHeader );
-	if ( entry < 0 || scriptText.Find( affectHeader, true, entry + affectHeader.Length( ) ) >= 0 ) {
-		common->Warning( "jkxQ3Convert: Post door wait callback changed" );
-		return STEP_ERROR;
-	}
-	scriptText.Insert( hold, entry + affectHeader.Length( ) );
-	scene.translated.Clear( false );
-	if ( scene.translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
-		return STEP_ERROR;
-	}
 	return STEP_NEXT;
 }
 
@@ -6468,31 +6302,16 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 	if ( step != STEP_NEXT ) {
 		return step;
 	}
-	const mapRule_t *policy	   = scene.scriptFixes[ index ];
-	const idStr		 operation = policy ? policy->set.GetString( "operation" ) : "";
 	scene.translated.Clear( false );
 	bool		cinematic3	 = false;
 	const char *skipSource	 = NULL;
-	int			affectOffset = -1;
-	step = InspectCallback( script, policy, operation, affectOffset, cinematic3, skipSource, deferredCallback );
+	step					 = InspectCallback( script, cinematic3, skipSource, deferredCallback );
 	if ( step != STEP_NEXT ) {
 		return step;
 	}
-	const bool			   coolantShutdown = operation == "stopCycle";
 	const int			   firstSound	   = scene.runners.sounds.Num( );
 	campaignSoundContext_t soundContext	   = { scene.assets, scene.sceneStem, scene.runners.sounds };
-	step = TranslateCallback( script, path, difficultyRunner, coolantShutdown, firstSound, soundContext,
-							  deferredCallback );
-	if ( step != STEP_NEXT ) {
-		return step;
-	}
-	if ( operation == "releaseCombat" ) {
-		step = ReleaseCallbackCombat( );
-	} else if ( operation == "cameraMover" ) {
-		step = BindCallbackCamera( policy, affectOffset );
-	} else if ( coolantShutdown ) {
-		step = StopCallbackCycle( policy );
-	}
+	step = TranslateCallback( script, path, difficultyRunner, firstSound, soundContext, deferredCallback );
 	if ( step != STEP_NEXT ) {
 		return step;
 	}
@@ -6505,12 +6324,6 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 		}
 	}
 	runner.crystalCallback = !idStr::Icmp( runner.targetName, "crystal_pains" );
-	if ( operation == "holdAfterWait" ) {
-		step = HoldCallbackAfterWait( affectOffset );
-		if ( step != STEP_NEXT ) {
-			return step;
-		}
-	}
 	step = AppendCallback( path, skip, skipTranslated );
 	if ( step != STEP_NEXT ) {
 		return step;
@@ -6761,10 +6574,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		return false;
 	}
 
-	idList<const mapRule_t *> scriptFixes;
-	if ( !BindScriptFixes( sceneRules, entities, scriptFixes ) ) {
-		return false;
-	}
 	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
 	const entityString_t *baseExitClass	   = entities.Find( 232, "classname" );
 	const entityString_t *baseExitAlias	   = entities.Find( 232, "targetname" );
@@ -6775,8 +6584,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							  baseExitMap != NULL && entities.Equal( *baseExitMap, "artus_mine" ) );
 
 	campaignImport_t scene = {
-		bsp,		   assets,		work,		sceneStem,		  baseExitStem, runners,		  entities,
-		sourceTargets, beamTargets, sceneRules, destructionLinks, scriptFixes,	firstWalkwayPost, kejimTurretMap };
+		bsp,		   assets,		work,		sceneStem,		  baseExitStem,		runners,	   entities,
+		sourceTargets, beamTargets, sceneRules, destructionLinks, firstWalkwayPost, kejimTurretMap };
 	if ( !scene.ReadEntities( ) || !scene.ValidateGroups( ) || !scene.LinkExit( settings ) ||
 		 !scene.LinkBehaviors( ) ) {
 		return false;

@@ -62,7 +62,7 @@ translator, asset conversion, lighting calculations and hull maths in C++.
 | --- | --- |
 | scene, score | Player, prerequisites, music banks, aliases and cinematic inputs |
 | cast, model, animation, skin | Academy actor flags, role, equipment, skeleton, clip groups and skins |
-| scriptFix, clip | Guarded script corrections and supplemental animation clips |
+| clip | Supplemental animation clips |
 | lighting, removeLight | Supplemental fixtures and guarded retained-light edits |
 
 See [Kejim Post](../../content/jkx/maprules/jk2/kejim_post.rules) and
@@ -78,11 +78,10 @@ adding cast overrides. Kejim discovers ordinary receiver links and
 triggered squads from BSP fields and literal IBI references. Use the
 original BSP basename when exporting to a different staging stem.
 
-Four Kejim script corrections still depend on explicit rules. Select by
-classname and script, then match the receiver and queue mode for a
-specific AFFECT. The supported operations cover Jan's hold and combat
-release, camera mover ownership and coolant loop termination. Special
-cinematic poses, particular movers, effects and equipment still have
+ICARUS callbacks retain their authored receiver, queue mode and task
+lifetime. Do not patch translated script text or inject actor orders
+through map rules. See [SP callback ownership](jkx-mission-source-inventory.md#sp-callback-ownership).
+Special cinematic poses, particular movers, effects and equipment still have
 native constraints. See [encounter evidence](jkx-mission-source-inventory.md#authored-encounter-activation).
 Do not infer that a validated receiver proves its script ran in game.
 

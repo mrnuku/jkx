@@ -328,28 +328,6 @@ bool icarusView_t::ReadMember( const icarusInstruction_t &instruction, int index
 	return true;
 }
 
-// Byte offsets change when an earlier instruction changes length. Bind a
-// correction only when its receiver and queue mode identify a unique AFFECT.
-bool icarusView_t::FindAffect( const char *receiver, bool insert, int &offset ) const {
-	int					found = -1;
-	icarusInstruction_t op;
-	for ( int at = FIRST_INSTRUCTION; ReadInstruction( at, op ); at = op.nextOffset ) {
-		icarusMember_t name;
-		icarusMember_t mode;
-		if ( op.opcode != ID_AFFECT || op.memberCount != 2 || !ReadMember( op, 0, name ) || !name.Text( ) ||
-			 idStr::Icmp( name.Text( ), receiver ) != 0 || !ReadMember( op, 1, mode ) || mode.type != TK_FLOAT ||
-			 ReadU32( mode.data ) != EncodedIdentifier( insert ? TYPE_INSERT : TYPE_FLUSH ) ) {
-			continue;
-		}
-		if ( found >= 0 ) {
-			return false;
-		}
-		found = op.offset;
-	}
-	offset = found;
-	return found >= 0;
-}
-
 const char *icarusView_t::LiteralDependency( const icarusInstruction_t &instruction ) const {
 	if ( error != ICARUS_OK || instruction.offset < FIRST_INSTRUCTION || instruction.offset > size - 9 ||
 		 instruction.memberCount == 0 || ( instruction.opcode != ID_SET && instruction.opcode != ID_RUN ) ) {
@@ -5534,17 +5512,20 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 		 instruction.flags != 0 || !ReadLiteralLoopCount( script, instruction, iterations ) || iterations != -1 ) {
 		return false;
 	}
+	// Both SP games check SVF_INACTIVE in GEntity_UseFunc, but G_RunThink
+	// continues the owner's existing ICARUS tasks. A wait can outlive
+	// the owner, so guard each resumed phase against entity removal.
 	char line[ 384 ];
 	idStr::snPrintf( line, sizeof( line ),
 					 "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
 					 "scriptEvent void useNamedTarget( string target, string source );\n#endif\n"
 					 "void icarus_runner_%d( entity owner ) {\n"
-					 "\twhile ( !!owner && !owner.getFloatKey( \"inactive\" ) ) {\n",
+					 "\twhile ( !!owner ) {\n",
 					 runner );
 	if ( !ScriptWrite( file, waitDeclaration, result ) || !ScriptWrite( file, line, result ) ) {
 		return false;
 	}
-	bool waited = false;
+	bool waited		   = false;
 	bool used		   = false;
 	bool usedSinceWait = false;
 	for ( int offset = instruction.nextOffset; script.ReadInstruction( offset, instruction );
@@ -5566,14 +5547,14 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 			 WaitMilliseconds( script, instruction, 0, milliseconds ) && milliseconds > 0 ) {
 			idStr::snPrintf( line, sizeof( line ),
 							 "\t\tsys.jkxWaitMS( %.9f );\n"
-							 "\t\tif ( !owner || owner.getFloatKey( \"inactive\" ) ) { return; }\n",
+							 "\t\tif ( !owner ) { return; }\n",
 							 milliseconds );
 			for ( char *at = line; *at != '\0'; ++at ) {
 				if ( *at == ',' ) {
 					*at = '.';
 				}
 			}
-			waited = true;
+			waited		  = true;
 			usedSinceWait = false;
 		} else if ( instruction.opcode == ID_USE && instruction.memberCount == 1 &&
 					script.ReadMember( instruction, 0, target ) && ScriptText( target.Text( ) ) &&

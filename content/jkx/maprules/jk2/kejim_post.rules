@@ -9,7 +9,6 @@ map "jk2/kejim_post" {
         optional
     }
 
-
     rule "door_942" bind {
         match removeLight { index "942" target "doorlight1" bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }
         set { fixture "261" reason "Authored doorway spot duplicates the masked wall-fixture heads" }
@@ -21,10 +20,4 @@ map "jk2/kejim_post" {
     rule "jan_booth_console" bind { match clip { actor "jan" animation "BOTH_CONSOLE1" } set { stem "jan_booth_console" } }
     rule "jan_booth_talk1" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE1" } set { stem "jan_booth_talk1" } }
     rule "jan_booth_talk4" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE4" } set { stem "jan_booth_talk4" } }
-    // After the wait_here cue, suppress the SDK's unseen proximity acquisition.
-    rule "hold_after_wait" bind { match scriptFix { classname "target_scriptrunner" script "kejim_post/check_bigdoor" } set { operation "holdAfterWait" receiver "jan" } }
-    // Restore combat eligibility when Jan leaves her console pose.
-    rule "release_combat" bind { match scriptFix { classname "target_scriptrunner" script "kejim_post/need_jan" } set { operation "releaseCombat" } }
-    // Keep the activating thread in charge of the camera until its mover returns.
-    rule "camera_mover" bind { match scriptFix { classname "trigger_multiple" script "kejim_post/rotate_dish" } set { operation "cameraMover" receiver "radar_dish" camera "radar_cam" } }
 }
