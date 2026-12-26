@@ -358,6 +358,10 @@ ownership, missing dependencies, invalid tier edges and cycles, including
 a 50,000-job chain without recursive traversal.
 
 Run `jkxQ3Convert --title jk3 plan "<base>"` in a fresh writable profile.
+Append `assets` to write `reports/<title>_asset_plan.tsv` without
+selecting any BSP. Compare the output, tier, handler, winning member,
+archive, ordinal and dependency list for each reusable job against
+the full plan. Only map, binding and compile jobs may be added.
 Append `jk3/yavin1b sp` for one scene or `jk3/ffa2 ffa developer` to
 request a development entry. The latter opts into selection only. Individual
 maps must still pass dependency checks. The converter refuses to overwrite

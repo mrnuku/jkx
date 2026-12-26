@@ -48,6 +48,19 @@ def check(report, title):
     if len(setup_models) != (202 if title == "jk2" else 487):
         raise ValueError(f"Unexpected {title} setup model inventory of {len(setup_models)}")
     setup_models -= deferred_scenery(title)
+    # Compare every source, tier and dependency, independently of traversal order.
+    # Only the scene, binding and compile jobs may be introduced by BSP selection.
+    assets = {}
+    with report.with_name(f"{title}_asset_plan.tsv").open(encoding="utf-8", newline="") as stream:
+        rows = csv.reader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
+        if next(rows) != "tier output handler source archive ordinal dependencies".split():
+            raise ValueError("Invalid asset plan header")
+        for row in rows:
+            key = row[1]
+            if key in assets or key.startswith(("material/", "maps/")):
+                raise ValueError(f"Unexpected asset-only job {key}")
+            assets[key] = row
+    print(title, len(assets), "jobs before BSP selection", flush=True)
     jobs = {}
     tiers = ("setup", "load", "background")
     last = 0
@@ -57,6 +70,9 @@ def check(report, title):
         if next(rows) != "tier output handler source archive ordinal dependencies".split():
             raise ValueError(report)
         for tier, key, handler, source, archive, ordinal, *deps in rows:
+            if not key.startswith(("material/", "maps/")) and assets.pop(key, None) != [
+                    tier, key, handler, source, archive, ordinal, *deps]:
+                raise ValueError(f"Scene selection changed the PK3 job for {key}")
             if key.casefold() in jobs or not source or not handler or tiers.index(tier) < last:
                 raise ValueError(f"Bad job {key}")
             if archive == "-":
@@ -84,6 +100,8 @@ def check(report, title):
         if handler == "md3" and source in setup_models:
             if not any(jobs[key][0] in ("tga", "jpeg", "png") for key in deps):
                 raise ValueError(f"No source images for {source}")
+    if assets:
+        raise ValueError(f"Missing PK3 jobs after scene selection: {list(assets)[:8]}")
     scenes = {k for k in jobs if k.startswith("maps/") and k.endswith(".map")}
     expected = ("pit", "pit2", "kejim_post") if title == "jk2" else ("yavin1", "yavin1b")
     if scenes != {f"maps/{title}/{stem}.map" for stem in expected} or len(totals) != 3:
@@ -139,6 +157,7 @@ def run(args):
         lines = ['jkxQ3Convert "test-plan"']
         for title, base in (("jk2", args.outcast), ("jk3", args.academy)):
             lines.append(f'jkxQ3Convert "--title" "{title}" inventory "{base.resolve().as_posix()}"')
+            lines.append(f'jkxQ3Convert "--title" "{title}" plan "{base.resolve().as_posix()}" assets')
         for title, base, request in (
             ("jk3", args.academy, "jk3/ffa2 ffa"), ("jk2", args.outcast, "jk2/pit duel"),
             ("jk2", args.outcast, "jk3/yavin1 sp"), ("jk2", missing, "jk2/pit sp"),

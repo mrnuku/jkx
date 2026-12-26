@@ -454,6 +454,12 @@ public:
 	sourcePlan_t( assetSet_t &input, const char *selected ) : assets( input ), title( selected ) {
 	}
 
+	// Resolve the complete PK3 graph without selecting or reading a BSP.
+	// This is the same discovery pass used before attaching scene jobs.
+	bool BuildAssets( ) {
+		return Discover( false ) && graph.Resolve( ordered );
+	}
+
 	bool Build( const mapEntry_t *selected, const char *mode, bool developer ) {
 		if ( !Discover( false ) ) {
 			return false;
@@ -524,13 +530,14 @@ public:
 static bool ExportPlan( const idCmdArgs &args, const char *title, int first ) {
 	const int  count	 = args.Argc( ) - first;
 	const bool developer = count == 5 && !idStr::Cmp( args.Argv( first + 4 ), "developer" );
-	if ( !ValidateMapList( ) || ( count != 2 && count != 4 && !developer ) ) {
-		common->Warning( "jkxQ3Convert --title <jk2|jk3> plan <base> [<title/map> <mode> [developer]]" );
+	const bool assetsOnly = count == 3 && !idStr::Cmp( args.Argv( first + 2 ), "assets" );
+	if ( !assetsOnly && ( !ValidateMapList( ) || ( count != 2 && count != 4 && !developer ) ) ) {
+		common->Warning( "jkxQ3Convert --title <jk2|jk3> plan <base> [assets | <title/map> <mode> [developer]]" );
 		return false;
 	}
 	const mapEntry_t *map  = NULL;
 	const char		 *mode = args.Argv( first + 3 );
-	if ( count > 2 ) {
+	if ( !assetsOnly && count > 2 ) {
 		map = FindMap( args.Argv( first + 2 ), mode, developer );
 		if ( !map || idStr::Cmpn( map->id, title, 3 ) ) {
 			common->Warning( "jkxQ3Convert: unavailable map or mode for %s", title );
@@ -542,11 +549,11 @@ static bool ExportPlan( const idCmdArgs &args, const char *title, int first ) {
 		return false;
 	}
 	sourcePlan_t plan( assets, title );
-	if ( !plan.Build( map, mode, developer ) ) {
+	if ( !( assetsOnly ? plan.BuildAssets( ) : plan.Build( map, mode, developer ) ) ) {
 		common->Warning( "jkxQ3Convert: failed to plan %s %s", title, plan.Error( ) );
 		return false;
 	}
-	const idStr output	= idStr( "reports/" ) + title + "_plan.tsv";
+	const idStr output	= idStr( "reports/" ) + title + ( assetsOnly ? "_asset_plan.tsv" : "_plan.tsv" );
 	const idStr pending = output + ".pending";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
 		return false;
