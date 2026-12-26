@@ -1390,6 +1390,24 @@ setup jobs and 767 load jobs. Outcast retained 13,832 setup jobs
 and 351 load jobs. The material handler revision changes the model
 pack key. Check installed declarations and offline reuse separately.
 
+Academy-only parent run `.tmp/jkx/retail-pack/20261226T015610.093961Z`
+installed nine packs in 147.891 seconds and reopened offline in 2.797
+seconds. The fixture verified 397 static and 15 animated scenery models,
+the turret specular input and both additive cube declarations. All
+2,081 previous Academy model pack members matched byte for byte. The
+97 new members include eleven meshes and 42 cube faces. The five
+Outcast and 19 Academy exceptions remain in the fixture pending native
+support for the corresponding alpha, lighting and depth operations.
+Check mounted rendering in Q9.
+
+The same packs expose twelve Yavin effect pairs whose text matches
+after replacing the scene stem. Check `ExportChunkBank` and its ten
+`ExportRotorEffects` graphs through `def_chunks`, keeping arena particle
+choices separate. Check `ExportBreath` and the two weather keys through
+the Academy SP breath consumer. Preserve water eligibility at the scene.
+Resolve names at native declaration and entity writers and compare the
+generated tables, images and sound dependencies before sharing.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held
