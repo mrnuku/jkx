@@ -111,8 +111,20 @@ class ServiceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "absolute directory"):
             store.load()
         del os.environ["JKX_SOURCEMAP_TRIAL"]
-        with self.assertRaisesRegex(ValueError, "requires a schema 6 trial"):
-            store.checkpoint()
+        with patch.object(store, "ROOT", self.directory):
+            with self.assertRaisesRegex(FileNotFoundError, "submodule update"):
+                store.workspace(self.directory)
+
+    def test_pinned_checkout_uses_jkx_and_explicit_checkpoint(self):
+        del os.environ["JKX_SOURCEMAP_TRIAL"]
+        del os.environ["JKX_SOURCEMAP_INSTANCE"]
+        with patch.object(store, "ROOT", self.directory), patch.object(store, "_client", return_value=self) as connect:
+            register = store.load(self.directory, review=True)
+            connect.assert_called_once_with("jkx")
+            register["responsibilities"][0]["blockMap"][0]["label"] = "New"
+            store.write(self.directory, register)
+            self.assertEqual(self.calls[-1]["operation"], "edit")
+            self.assertNotIn("checkpoint", [r["operation"] for r in self.calls])
 
     def test_revision_and_instance_fences(self):
         os.environ["JKX_SOURCEMAP_EDIT"] = "1"

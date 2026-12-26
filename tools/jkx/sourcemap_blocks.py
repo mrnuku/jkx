@@ -204,9 +204,9 @@ def render_links(text, register):
 
 def save_links(path, register, text=None, *, reason="JKX block review"):
     import sourcemap_store as store
-    if store.trial(path):
+    if store.workspace(path):
         if text is not None:
-            raise ValueError("File migration is unavailable for schema 6 trials")
+            raise ValueError("File migration is unavailable for schema 6 workspaces")
         store.write(path, register, reason=reason)
         return
     if path.is_dir():

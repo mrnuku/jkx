@@ -1,4 +1,4 @@
-"""JKX register adapter for partitioned files and the opt-in workspace service."""
+"""JKX register adapter for the schema 6 service and legacy file fixtures."""
 import hashlib
 import json
 import os
@@ -8,14 +8,14 @@ from uuid import uuid4
 
 from clangd_rslvr.sourcemap import store
 
-ROOT = Path(__file__).with_name("sourcemap")
+ROOT = Path(__file__).with_name("sourcemap-db")
 SPLIT = ("world", "weapon", "player", "force", "saber")
 
 
 def _require_checkout(path):
     if not path.is_file() and not (path / "index.json").is_file():
         raise FileNotFoundError(f"Missing sourcemap index in {path}. Run git submodule update --init --recursive "
-                                "-- tools/jkx/sourcemap from the repository root.")
+                                "-- tools/jkx/sourcemap-db for the live register.")
 
 
 def live_row(row):
@@ -25,10 +25,14 @@ def live_row(row):
     return row
 
 
-def trial(path=ROOT):
+def workspace(path=ROOT):
     value = os.getenv("JKX_SOURCEMAP_TRIAL")
     if value is None:
-        return None
+        if path.resolve() != ROOT.resolve():
+            return None
+        if not (path / "schema6.json").is_file():
+            raise FileNotFoundError("Run git submodule update --init -- tools/jkx/sourcemap-db")
+        return ROOT.resolve()
     directory = Path(value)
     if not directory.is_absolute() or not (directory / "schema6.json").is_file():
         raise ValueError("JKX_SOURCEMAP_TRIAL must be an absolute directory containing schema6.json")
@@ -43,10 +47,11 @@ def _client(instance):
 
 
 def _connect(directory, *, edit=False):
-    instance = os.environ.get("JKX_SOURCEMAP_INSTANCE")
+    trial = directory != ROOT.resolve()
+    instance = os.environ.get("JKX_SOURCEMAP_INSTANCE", None if trial else "jkx")
     if not instance:
         raise ValueError("Set JKX_SOURCEMAP_INSTANCE to the running trial instance")
-    if edit and os.getenv("JKX_SOURCEMAP_EDIT") != "1":
+    if trial and edit and os.getenv("JKX_SOURCEMAP_EDIT") != "1":
         raise ValueError("Trial edits require JKX_SOURCEMAP_EDIT=1")
     client = _client(instance)
     status = client.request(dict(operation="status"))
@@ -81,7 +86,7 @@ def _digest(value):
 
 
 class _Projection(dict):
-    """Keep projected trial reads out of both writers even if the environment changes."""
+    """Keep projected reads out of both writers even if the environment changes."""
 
 
 class _Snapshot(_Projection):
@@ -89,7 +94,7 @@ class _Snapshot(_Projection):
 
 
 def load(path=ROOT, *, project=None, review=False):
-    directory = trial(path)
+    directory = workspace(path)
     if directory:
         client, revision, instance = _connect(directory)
         header = _read(client, revision, "metadata")
@@ -126,7 +131,7 @@ def _protect_history(before, after, review):
 
 def _edit(directory, register, reason):
     if not isinstance(register, _Snapshot) or register.directory != directory:
-        raise ValueError("Trial writes require an unprojected service snapshot")
+        raise ValueError("Schema 6 writes require an unprojected service snapshot")
     client, revision, instance = _connect(directory, edit=True)
     if revision != register.revision or instance != register.instance:
         raise ValueError("Stale sourcemap revision or different service instance")
@@ -151,19 +156,19 @@ def _edit(directory, register, reason):
 
 
 def checkpoint():
-    directory = trial()
+    directory = workspace()
     if not directory:
-        raise ValueError("Checkpoint requires a schema 6 trial")
+        raise ValueError("Checkpoint requires a schema 6 workspace")
     client, revision, _ = _connect(directory, edit=True)
     return client.request(dict(operation="checkpoint", expected=revision))
 
 
 def write(path, register, *, reason="JKX responsibility update"):
-    directory = trial(path)
+    directory = workspace(path)
     if directory or isinstance(register, _Projection):
         return _edit(directory, register, reason)
     if (path / "schema6.json").exists():
-        raise ValueError("Configure the schema 6 trial before editing")
-    if path == ROOT:
-        _require_checkout(path)
+        raise ValueError("Configure the schema 6 workspace before editing")
+    if path.resolve() == ROOT.resolve():
+        raise ValueError("The live register requires the workspace API")
     store.write(path, register, split=SPLIT)
