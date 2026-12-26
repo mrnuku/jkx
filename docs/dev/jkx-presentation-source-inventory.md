@@ -1,5 +1,24 @@
 # Outcast and JKX client presentation
 
+## Q6 reverse decision review
+
+For `presentation.selector-timing`, `8a845d31c` changed the four
+[`DrawClassicSelector`](../../src/game/jkx/hud/ClassicHudJK2.cpp "DrawClassicSelector")
+prong materials to `textures/jk2/gfx/hud/`. JK2SP and JK2MP share
+the 130 ms travel and the inventory, Force and weapon prong choices.
+`DrawHUDJK2` skips this selector on the datapad and restricts MP selector
+drawing to the local player. SP draws Force and inventory icons separately.
+The artwork change leaves those gates and the Academy HUD untouched.
+
+For `presentation.actor-shock`, `51804b07f` keeps
+[`PresentActorShock`](../../src/game/jkx/ai/ActorShock.h "PresentActorShock@1")
+shared across all four variants. SP supplies `shockedUntil` through
+`idActor::Present`. MP supplies the visible victim's deadline through
+`PresentShock` once per frame. JKX still chooses the overlay and crackle,
+with `snd_shocked` taking precedence over the victim title's
+`effects/energy_crackle.wav`. Native actor rendering applies changed
+state. The mixed ownership and separate arc gates remain intact.
+
 ## Q6 title effect graphs
 
 Seven retail destruction sources yield ten graphs per installed title.

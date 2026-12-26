@@ -2,6 +2,21 @@
 
 Source baseline: JKX `7e4bfa8b4`, Outcast single-player OpenJK `260c59c2`. Start here for Luke, Tavion, Desann, Reborn and Shadowtrooper decisions. Use the [saber crosswalk](jkx-saber-source-inventory.md) for shared move execution and contact, the [Force crosswalk](jkx-force-source-inventory.md) for power execution, and the [NPC crosswalk](jkx-npc-source-inventory.md) for inherited orders and perception.
 
+## Q6 reverse decision review
+
+In `4c550b2bb`, `CombatDistance` keeps the shared JK2SP and JK3SP
+[`TryForcePower`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::TryForcePower")
+decision (`jedi.power-choice`). Only the Academy scepter branch requests
+`beam_warmup.wav`. The existing cast, flight and target checks still run first.
+
+JK3SP alone reaches [`TrySpecialJK3`](../../src/game/jkx/jk3sp/ai/JediSpecial.inl "jkxJedi::TrySpecialJK3")
+for `jedi.special-phase`. The slam warmup still requires a grounded, ready
+Jedi with an offhand scepter. For `jedi.scepter-contact`, `InSpecialMoveJK3`
+calls [`ScepterDamageJK3`](../../src/game/jkx/jk3sp/ai/JediSpecial.inl "jkxJedi::ScepterDamageJK3")
+once for a latched slam and separately during beam hold. Only the slam
+hit uses the new impact sample. The hilt and joint checks still precede
+contact. These cue changes leave both decisions with the Academy SP Jedi.
+
 ## Q6 Academy audio
 
 Academy SP keeps the scepter timing from `23ef37dcb`. The beam
