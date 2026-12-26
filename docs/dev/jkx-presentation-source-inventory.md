@@ -8174,3 +8174,34 @@ Retain existing Rml and Stock menu ownership outside Classic.
 LLVM 23.1.7 Release linked the game and the native combat policy fixture
 passed, including the campaign and arena boundary assertions. Live Vulkan
 input, visual and map transition checks remain queued for batch qualification.
+
+## XL1 menu layout and conditions
+
+Raven UI decisions compared with OpenJK include Menu_UpdatePosition,
+Item_SetScreenCoords, Menu_GetMatchingItemByNumber and Item_EnableShowViaCvar.
+The SP datapad pages in both titles and both MP ingame_player menus provide
+the authored inputs. The Academy campaign also consumes tier, Force and
+weapon menu state. JKX keeps native logical coordinates and retained drawing.
+See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a21.
+
+- Common conversion adds both active border offsets to the parent origin,
+  retaining signed extents. Only visible actions become datapad targets.
+  Duplicate captions and the current page decoration must not steal a click.
+  Both SP titles read those bounds. Academy also reads Moves rows and hover geometry.
+- Academy SP distinguishes disabled and hidden controls for the selected story,
+  mission completion and required weapon. Named and grouped tier updates feed
+  the controls. Both arena titles use the same name-or-group comparison for
+  setup, with team and Force eligibility and numeric gametype conditions.
+  The converter imports typed fields. It does not execute arbitrary UI scripts.
+- Release compilation, fresh LLVM diagnostics, Raven text and combat policy
+  fixtures passed. Isolated Vulkan exports from both retail installations passed
+  Classic asset and setup checks. Each datapad yielded 4/6/6/6 actions.
+  Academy Moves list bounds were 26 131 253 250, with hover bounds 0 73 320 24.
+  Setup yielded 44 Outcast items and 45 Academy items. Academy selection
+  emitted the tier acceptance toggle and four weapon launch tests.
+- The staged game DLL matched the linked module (SHA-256
+  `5379EF3F772D99448415CCF22F83535A3ECDA196776A0E869D82418E3619AE22`).
+  These were export and decision checks only. Regenerate Classic, arena text
+  and selection assets before grouped gameplay qualification. Check disabled
+  rows, team and spectator changes, page re-entry, hover and keyboard activation
+  against visible paint. Keep untested menu pages and script callbacks open.
