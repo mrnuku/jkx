@@ -2042,6 +2042,10 @@ in Q1 before deciding which jobs to move to setup.
 
 Use the existing schema 5 [sharing reviews](../jkx-sourcemap.md#implementation-sharing) to guide placement across JK2SP, JK2MP, JK3SP and JK3MP in one game DLL. Keep the X campaign paused during this structural pass. Preserve its open outcomes and evidence.
 
+Before moving code, use clangd-resolverator's `ROADMAP.md` DB0a–DB0d checks to establish reference build coverage. JKX tooling selects OpenJK CMake targets, reconstructs Raven JK2MP project commands and records original release contexts separately. Keep generated `compile_commands.json` files untracked. Use `builddir/compile_commands.json` for JKX and trace its four runtime variants independently of compiler profiles.
+
+L0 can capture the schema 5 baseline now. Before L1–L7 rely on the new store, compare the DB10 handoff against that baseline, including stable IDs, review history, ownership counts and scores. Attach the per-target diagnostic report to the comparison. Record missing contexts with an owner and next check before moving any affected decision.
+
 | Stage | Work | Exit check |
 |---|---|---|
 | L0 | Compare physical folders and reviewed participants with `python tools/jkx/sourcemap.py --ownership`. | Reconcile matrix totals with the dashboard. Separate repeated mappings, mixed ranges, irregular combinations, external paths and unresolved reviews. |
