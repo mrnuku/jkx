@@ -26,7 +26,7 @@ KEJIM_INPUTS = """
 def/arsenal_pickups.def def/bacta.def def/base_security.def def/bryar_view.def def/cargo.def
 def/cinematic2_actors.def def/cinematic_actors.def def/default_imperial.def def/e11_effects.def
 def/e11_player.def def/e11_view.def def/floor_stations.def def/gonk_model.def def/interrogator_model.def
-def/jan_armed.def def/jan_booth.def def/jan_crouch.def def/jan_lift.def def/kyle_presentation.def
+def/jan_armed.def def/jan_crouch.def def/jan_lift.def def/kyle_presentation.def
 def/light_amp_goggles.def def/player_bryar.def def/post_booth.def def/probe_model.def def/rack_items.def
 def/security_cameras.def def/sentry_model.def def/shield_pickups.def def/shuttle_guards.def
 effects/jk2/bryar_altflash.fx effects/jk2/bryar_flash.fx effects/jk2/bryar_impact.fx
@@ -40,7 +40,6 @@ models/jk2/bryar_view_putaway.md5anim models/jk2/bryar_view_raise.md5anim models
 models/jk2/items/battery.lwo models/jk2/cinematic2_imperial.md5mesh models/jk2/cinematic2_kyle.md5mesh
 models/jk2/cinematic_jan.md5mesh models/jk2/cinematic_kyle.md5mesh models/jk2/weapons2/blaster_r/blaster_w.lwo
 models/jk2/items/a_pwr_converter.lwo models/jk2/items/a_shield_converter.lwo models/jk2/jan.md5mesh
-models/jk2/jan_booth_console.md5anim models/jk2/jan_booth_talk1.md5anim models/jk2/jan_booth_talk4.md5anim
 models/jk2/jan_both_headnod.md5anim models/jk2/jan_crouch_idle.md5anim models/jk2/jan_crouch_walk.md5anim
 models/jk2/jan_crouch_walk_backwards.md5anim models/jk2/jan_idle.md5anim models/jk2/jan_run.md5anim
 models/jk2/jan_walk.md5anim models/jk2/post_generator.lwo models/jk2/post_generator_wreck.lwo

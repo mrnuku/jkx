@@ -1271,7 +1271,7 @@ def main() -> None:
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
-            "setviewpos 600 -1796 8 180", 'spawn jan name performer origin "476 -1796 -62" angle 180 model jan_booth_model '
+            "setviewpos 600 -1796 8 180", 'spawn jan name performer origin "476 -1796 -62" angle 180 model jan_armed_model '
             'action_rangedAttack 1 action_rangedAttack_anim ranged_attack action_rangedAttack_overrideLegs 0 '
             'def_attach_e11 jan_e11_held blaster_attachment jan_e11_held def_attack_e11 projectile_e11_guard',
             'spawn func_static name marker navgoal_name mark navgoal_radius 26 solid 0 origin "300 -1796 -64"',

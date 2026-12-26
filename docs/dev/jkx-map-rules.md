@@ -79,7 +79,6 @@ translator, asset conversion, lighting calculations and hull maths in C++.
 | --- | --- |
 | scene | Player, prerequisites and cinematic inputs |
 | cast, model, animation, skin | Academy actor flags, role, equipment, skeleton, clip groups and skins |
-| clip | Supplemental animation clips |
 | lighting, removeLight | Supplemental fixtures and guarded retained-light edits |
 
 See [Kejim Post](../../content/jkx/maprules/jk2/kejim_post.rules) and

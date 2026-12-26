@@ -280,7 +280,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf(
 			"jkxQ3Convert jk2-npc-animations <retail base directory> <GLM> <GLA> <native mesh stem> [anatomical]\n" );
 		common->Printf( "jkxQ3Convert jk2-jan-armed <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-jan-booth <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert script-clips <map|*> <retail base directory> [actor]\n" );
 		common->Printf(
 			"jkxQ3Convert skeletal-clip <retail base directory> <GLM member> <GLA member> <output stem> <clip "
 			"name> [root units/sec] [anatomical]\n" );

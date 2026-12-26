@@ -4918,6 +4918,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 }
 } // namespace
 
+const char *icarusView_t::LiteralAnimation( const icarusInstruction_t &instruction ) const {
+	const char *play = NULL;
+	return BodyClip( *this, instruction, play );
+}
+
 bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 	if ( value == NULL || value[ 0 ] == '\0' ) {
 		return false;

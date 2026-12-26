@@ -3538,3 +3538,9 @@ on the active owner before `Q3_Set` calls `WP_SetSaberOrigin`. The converted
 script uses the same lookup at execution time and moves the saber through the
 existing event. A missing tag ends the order. The tagged origin fixture checks
 that the request does not relocate the actor.
+
+#### ICARUS animation dependencies
+
+Both SP versions dispatch SET_ANIM_UPPER, SET_ANIM_LOWER and SET_ANIM_BOTH through Q3_Interface. The native converter now uses the translator's BodyClip predicate for dependency discovery. Literal RUN and behavior callbacks preserve receiver context. AFFECT selects another receiver, and DO selects the task body for that caller. Computed targets and variable clip names are outside literal discovery. No change to MP, hold timing or playback.
+
+Outcast's reusable armed Jan declaration collects requests addressed to Jan across the effective script archives. Kejim Post names four clips, including the inherited head nod. The wider scan adds BOTH_BUTTON_HOLD. Native export produced byte-identical console and two talk animations compared with the former booth bundle. The actor now keeps jan_armed_model. Earlier booth-specific instructions are historical.

@@ -111,6 +111,7 @@ public:
 	int Count( ) const;
 	bool ReadInstruction( int offset, icarusInstruction_t &out ) const;
 	bool ReadMember( const icarusInstruction_t &instruction, int index, icarusMember_t &out ) const;
+	const char *LiteralAnimation( const icarusInstruction_t &instruction ) const;
 	const char *LiteralDependency( const icarusInstruction_t &instruction ) const;
 
 private:

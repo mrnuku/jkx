@@ -3683,7 +3683,7 @@ static void TestMovingTargetBeam( ) {
 		   "moving beam lost path order, departure outputs or live endpoint alias" );
 }
 
-static void TestKejimJanBoothModel( ) {
+static void TestKejimArmedJanModel( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -3691,7 +3691,6 @@ static void TestKejimJanBoothModel( ) {
 	mapScriptRunner_t actor	 = { };
 	actor.sourceEntity		 = 347;
 	actor.actorKind			 = MAP_ACTOR_JAN_ARMED_READY;
-	actor.actorJanBoothReady = true;
 	memcpy( actor.scriptTargetName, "jan", sizeof( "jan" ) );
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
@@ -3702,9 +3701,9 @@ static void TestKejimJanBoothModel( ) {
 	Check( WriteMap( bsp, 0, output, settings, report ), "Post booth Jan export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"name\" \"q3_jan_347\"" ) != NULL && strstr( map, "\"model\" \"jan_booth_model\"" ) != NULL &&
+	Check( strstr( map, "\"name\" \"q3_jan_347\"" ) != NULL && strstr( map, "\"model\" \"jan_armed_model\"" ) != NULL &&
 			   strstr( map, "\"action_rangedAttack_anim\" \"ranged_attack\"" ) != NULL,
-		   "Post booth animations must extend Jan's armed actor model" );
+		   "Scripted Jan must retain her armed model" );
 }
 
 static void TestKejimPostExit( ) {
@@ -7907,6 +7906,11 @@ static void TestIcarusLiteralLoop( ) {
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "loop", &output, result ),
 		   "ICARUS loop could not join an animation task declared in its enclosing AFFECT" );
+	icarusInstruction_t request;
+	Check( view.ReadInstruction( set, request ) && view.LiteralAnimation( request ) &&
+			   !strcmp( view.LiteralAnimation( request ), clip ) && view.ReadInstruction( task, request ) &&
+			   !view.LiteralAnimation( request ),
+		   "Dependency discovery must select the literal animation, not its enclosing task name" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	char		call[ 96 ];
@@ -11791,7 +11795,7 @@ int main( int argc, char **argv ) {
 	TestShotSwitch( );
 	TestMovingTargetBeam( );
 	TestKejimPostExit( );
-	TestKejimJanBoothModel( );
+	TestKejimArmedJanModel( );
 	TestCockpitSpeaker( );
 	TestCinematic2Audio( );
 	TestCinematicLookPoint( );

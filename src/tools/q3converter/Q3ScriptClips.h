@@ -1,0 +1,177 @@
+#pragma once
+
+#include "Q3Assets.h"
+#include "Q3Entities.h"
+#include "Q3Icarus.h"
+#include "../../framework/GameDirPolicy.h"
+
+namespace q3converter {
+// The loader and animation planners must agree on what constitutes a
+// literal SET_ANIM request. Track actor ownership across AFFECT, DO and RUN.
+// A task is executed by its caller, not by the actor declaring the task.
+struct animationProgram_t {
+	idStr path;
+	bool  receiver;
+};
+
+class scriptClips_t {
+public:
+	scriptClips_t( assetSet_t &source, bool title, const char *target )
+		: assets( source ), academy( title ), actor( target ) {
+	}
+
+	bool Discover( const char *map, idStrList &clips ) {
+		if ( map ) {
+			if ( !Roots( map ) ) {
+				return false;
+			}
+		} else {
+			// A reusable actor declaration can be addressed from any level.
+			idList<assetReference_t> scripts;
+			if ( !actor || !assets.List( "scripts", ".ibi", scripts, bspSettings_t( ), true ) ) {
+				return false;
+			}
+			for ( int i = 0; i < scripts.Num( ); ++i ) {
+				if ( !Queue( scripts[ i ].name, false ) ) {
+					return false;
+				}
+			}
+		}
+		for ( int i = 0; i < queue.Num( ); ++i ) {
+			const animationProgram_t program = queue[ i ];
+			assetReference_t		 source;
+			if ( !assets.Find( program.path, source ) ) {
+				common->Warning( "jkxQ3Convert: missing animation script %s", program.path.c_str( ) );
+				continue;
+			}
+			idList<byte> bytes;
+			icarusView_t view;
+			if ( !assets.Read( source, bytes, icarusView_t::MAX_BYTES ) || bytes.Num( ) > budget ||
+				 !view.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), academy ) ||
+				 !Scan( view, program.receiver, clips ) ) {
+				common->Warning( "jkxQ3Convert: invalid animation script %s", source.name );
+				return false;
+			}
+			budget -= bytes.Num( );
+		}
+		clips.Sort( );
+		return true;
+	}
+
+private:
+	assetSet_t				  &assets;
+	bool					   academy;
+	const char				  *actor;
+	int						   budget = 128 * 1024 * 1024;
+	idList<animationProgram_t> queue;
+	idDict					   seen;
+
+	bool Queue( const char *name, bool receiver ) {
+		char path[ 512 ];
+		if ( !CanonicalIcarusPath( name, path ) ) {
+			return false;
+		}
+		const idStr key = idStr( receiver ? "+" : "-" ) + path;
+		if ( seen.FindKey( key ) ) {
+			return true;
+		}
+		if ( queue.Num( ) >= 8192 ) {
+			return false;
+		}
+		seen.SetBool( key, true );
+		queue.Append( animationProgram_t{ path, receiver } );
+		return true;
+	}
+
+	bool Roots( const char *map ) {
+		assetReference_t source;
+		idList<byte>	 bytes;
+		bspView_t		 bsp;
+		entityView_t	 entities;
+		if ( !idGameDirPolicy::IsPortableSegment( map ) || !assets.Find( va( "maps/%s.bsp", map ), source ) ||
+			 !assets.Read( source, bytes ) || !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) ) {
+			return false;
+		}
+		for ( int i = 0; i < entities.Count( ); ++i ) {
+			const entityString_t *target = entities.LastField( i, "script_targetname" );
+			if ( !target ) {
+				target = entities.LastField( i, "targetname" );
+			}
+			const bool receiver = !actor || ( target && entities.Equal( *target, actor ) );
+			for ( int j = 0; j < entities.Entity( i )->pairCount; ++j ) {
+				const entityPair_t &pair = *entities.Pair( i, j );
+				if ( pair.key.length < 6 ||
+					 idStr::Icmpn( entities.StringData( pair.key ) + pair.key.length - 6, "script", 6 ) ||
+					 !pair.value.length || entities.Equal( pair.value, "NULL" ) ||
+					 entities.Equal( pair.value, "none" ) ) {
+					continue;
+				}
+				char script[ 512 ];
+				if ( !entities.CopyString( pair.value, script, sizeof( script ) ) || !Queue( script, receiver ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	bool Scan( const icarusView_t &view, bool receiver, idStrList &clips ) {
+		using namespace ravenIcarus;
+		idDict tasks;
+		for ( int pass = 0; pass < 64; ++pass ) {
+			const int			before		   = tasks.GetNumKeyVals( );
+			bool				selected[ 65 ] = { receiver };
+			int					depth		   = 0;
+			int					offset		   = icarusView_t::FIRST_INSTRUCTION;
+			icarusInstruction_t op;
+			while ( view.ReadInstruction( offset, op ) ) {
+				offset			  = op.nextOffset;
+				const bool active = selected[ depth ];
+				if ( op.opcode == ID_BLOCK_END ) {
+					if ( !depth ) {
+						return false;
+					}
+					--depth;
+					continue;
+				}
+				icarusMember_t label;
+				if ( op.opcode == ID_AFFECT || op.opcode == ID_TASK || op.opcode == ID_LOOP || op.opcode == ID_IF ||
+					 op.opcode == ID_ELSE ) {
+					if ( depth == 64 ) {
+						return false;
+					}
+					selected[ ++depth ] = active;
+					if ( op.opcode == ID_TASK || op.opcode == ID_AFFECT ) {
+						const char *name = view.ReadMember( op, 0, label ) ? label.Text( ) : NULL;
+						selected[ depth ] =
+							!actor || ( name && ( op.opcode == ID_TASK ? tasks.FindKey( name ) != NULL
+																	   : !idStr::Icmp( name, actor ) ) );
+					}
+					continue;
+				}
+				if ( actor && active && op.opcode == ID_DO && view.ReadMember( op, 0, label ) && label.Text( ) ) {
+					tasks.SetBool( label.Text( ), true );
+				}
+				const char *dependency = view.LiteralDependency( op );
+				if ( dependency && !Queue( dependency, active ) ) {
+					return false;
+				}
+				const char *clip = active ? view.LiteralAnimation( op ) : NULL;
+				if ( clip ) {
+					idStr name = clip;
+					name.ToUpper( );
+					if ( !idGameDirPolicy::IsPortableSegment( name ) || clips.Num( ) >= 4096 ) {
+						return false;
+					}
+					clips.AddUnique( name );
+				}
+			}
+			if ( tasks.GetNumKeyVals( ) == before ) {
+				return depth == 0;
+			}
+		}
+		return false;
+	}
+};
+
+} // namespace q3converter

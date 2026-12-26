@@ -224,7 +224,6 @@ struct mapScriptRunner_t {
 	bool  triggerCallback;
 	mapActorKind_t	 actorKind;
 	bool			 actorCinematic;
-	bool				 actorJanBoothReady;
 	bool				 actorHandProps;
 	float			 actorYaw;
 	float				  actorRadius;

@@ -36,6 +36,7 @@
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
 #include "Q3ScriptRegistry.h"
+#include "Q3ScriptClips.h"
 #include "Q3SkipBinding.h"
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
@@ -1523,28 +1524,6 @@ static bool ReadShotSwitch( const bspView_t &bsp, int modelIndex, mapScriptRunne
 }
 
 // This fallback serves map-authored, target-activated humanoids with native archetypes.
-struct janBoothClip_t {
-	const char *clip;
-	const char *stem;
-};
-
-static bool CollectBoothClips( const mapRules_t &rules, idList<janBoothClip_t> &clips ) {
-	idDict seen;
-	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
-		const mapRule_t &rule = rules.entries[ i ];
-		if ( rule.kind == "clip" ) {
-			const char *clip = rule.match.GetString( "animation" );
-			const char *stem = rule.set.GetString( "stem" );
-			if ( idStr::Icmp( rule.match.GetString( "actor" ), "jan" ) || !*clip || !*stem || seen.FindKey( clip ) ) {
-				return rule.Error( "invalid or duplicate booth animation" );
-			}
-			seen.Set( clip, stem );
-			clips.Append( janBoothClip_t{ clip, stem } );
-		}
-	}
-	return clips.Num( ) > 0;
-}
-
 static bool MatchesSourceField( const entityView_t &entities, int index, const char *key, const char *expected ) {
 	const entityString_t *field = entities.Find( index, key );
 	if ( expected[ 0 ] == '\0' ) {
@@ -1554,23 +1533,6 @@ static bool MatchesSourceField( const entityView_t &entities, int index, const c
 		return false;
 	}
 	return entities.Equal( *field, expected );
-}
-
-static bool HaveJanBoothClips( const mapRules_t &rules ) {
-	idList<janBoothClip_t> clips;
-	if ( !CollectBoothClips( rules, clips ) ) {
-		return false;
-	}
-	if ( fileSystem->ReadFile( "def/jan_booth.def", NULL ) <= 0 ) {
-		return false;
-	}
-	for ( int i = 0; i < clips.Num( ); ++i ) {
-		const janBoothClip_t &clip = clips[ i ];
-		if ( fileSystem->ReadFile( va( "models/jk2/%s.md5anim", clip.stem ), NULL ) <= 0 ) {
-			return false;
-		}
-	}
-	return true;
 }
 
 static const char *const POST_HALL_EXPLOSIONS[] = {
@@ -2613,7 +2575,6 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 		  " scripts source prefix bank rolePrefix gait castAAS playerAAS students jediVariants studentPrefix "
 		  "studentRaces events companionClip companionAsset " },
 
-		{ "clip", " actor animation ", " stem " },
 		{ "lighting", "", " supplemental " },
 		{ "removeLight", " target index ", " fixture reason " },
 	};
@@ -3498,7 +3459,7 @@ static void ReadCampaignCrystalActor( const campaignEntity_t &input, mapScriptRu
 
 static void ReadCampaignCompanionActor( const campaignEntity_t &input, mapScriptRunner_t &runner, bool cockpitJan,
 										bool cockpitKyle, bool &checkedCinematicActors, bool &haveCinematicActors,
-										int &cinematicActorCount, const mapRules_t &sceneRules, int &janCount ) {
+										int &cinematicActorCount, int &janCount ) {
 	bool	   found;
 	const int  cinematic	= 32;
 	const int  notSolid		= 64;
@@ -3555,9 +3516,6 @@ static void ReadCampaignCompanionActor( const campaignEntity_t &input, mapScript
 								   ? MAP_ACTOR_JAN_ARMED_READY
 								   : MAP_ACTOR_JAN_LIFT_READY;
 		}
-		runner.actorJanBoothReady = runner.actorKind == MAP_ACTOR_JAN_ARMED_READY &&
-									idStr::Icmp( runner.scriptTargetName, "jan" ) == 0 &&
-									HaveJanBoothClips( sceneRules );
 		++janCount;
 	}
 	input.runners.entries.Append( runner );
@@ -4398,7 +4356,7 @@ struct campaignImport_t {
 	entityView_t			  &entities;
 	sourceTargetIndex_t		  &sourceTargets;
 	idList<byte>			  &beamTargets;
-	mapRules_t				  &sceneRules;
+
 	destructionLinks_t		  &destructionLinks;
 	bool					   firstWalkwayPost;
 	bool					   kejimTurretMap;
@@ -5314,8 +5272,7 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 	}
 	if ( jan || cockpitKyle ) {
 		ReadCampaignCompanionActor( input, runner, cockpitJan, cockpitKyle, scene.checkedCinematicActors,
-									scene.haveCinematicActors, scene.cinematicActorCount, scene.sceneRules,
-									scene.janCount );
+									scene.haveCinematicActors, scene.cinematicActorCount, scene.janCount );
 		return STEP_DONE;
 	}
 	if ( cinematicAudio ) {
@@ -6567,12 +6524,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	if ( !IndexCampaignBeamTargets( entities, sourceTargets, available, work, beamTargets ) ) {
 		return false;
 	}
-	mapRules_t		   sceneRules;
 	destructionLinks_t destructionLinks;
-	if ( !ReadMapRules( idStr( "jk2/" ) + outputNamespace.RuleStem( sceneStem ), sceneRules ) ) {
-		return false;
-	}
-
 	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
 	const entityString_t *baseExitClass	   = entities.Find( 232, "classname" );
 	const entityString_t *baseExitAlias	   = entities.Find( 232, "targetname" );
@@ -6583,8 +6535,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							  baseExitMap != NULL && entities.Equal( *baseExitMap, "artus_mine" ) );
 
 	campaignImport_t scene = {
-		bsp,		   assets,		work,		sceneStem,		  baseExitStem,		runners,	   entities,
-		sourceTargets, beamTargets, sceneRules, destructionLinks, firstWalkwayPost, kejimTurretMap };
+		bsp,	  assets,		 work,		  sceneStem,		baseExitStem,	  runners,
+		entities, sourceTargets, beamTargets, destructionLinks, firstWalkwayPost, kejimTurretMap };
 	if ( !scene.ReadEntities( ) || !scene.ValidateGroups( ) || !scene.LinkExit( settings ) ||
 		 !scene.LinkBehaviors( ) ) {
 		return false;
@@ -12202,6 +12154,47 @@ static void ExportJK2JanLift( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 Jan lift export failed; incomplete owned outputs removed" );
 }
 
+// Shared actor bundles must cover every script that explicitly addresses
+// this receiver. Existing gait and event aliases keep their animation indices.
+static bool AppendScriptClips( const char *base, const char *actor, const char *mesh, const char *rig,
+							   const char *parent, idStr &definition, idStrList &owned ) {
+	assetSet_t	  assets;
+	idStrList	  clips;
+	scriptClips_t scan( assets, false, actor );
+	if ( !OpenSources( base, assets ) || !scan.Discover( NULL, clips ) ) {
+		return false;
+	}
+	idLexer lex( LEXFL_NOFATALERRORS | LEXFL_ALLOWPATHNAMES );
+	if ( !lex.LoadFile( parent ) ) {
+		return false;
+	}
+	idDict	inherited;
+	idToken token;
+	while ( lex.ReadToken( &token ) ) {
+		if ( !token.Icmp( "anim" ) && lex.ReadToken( &token ) ) {
+			inherited.SetBool( token, true );
+		}
+	}
+	if ( lex.HadError( ) ) {
+		return false;
+	}
+	for ( int i = 0; i < clips.Num( ); ++i ) {
+		if ( inherited.FindKey( clips[ i ] ) ) {
+			continue;
+		}
+		idStr stem = idStr( actor ) + "_" + clips[ i ];
+		stem.ToLower( );
+		const int before = owned.Num( );
+		ExportSkeletal( base, mesh, rig, stem, NULL, clips[ i ], NULL, 0.0f, false, &owned, NULL, NULL, NULL, 1, false,
+						NULL, true );
+		if ( owned.Num( ) == before ) {
+			return false;
+		}
+		definition += va( "anim %s models/jk2/%s.md5anim\n", clips[ i ].c_str( ), stem.c_str( ) );
+	}
+	return true;
+}
+
 static void ExportJK2JanArmed( const char *base ) {
 	const idStr output = "def/jan_armed.def";
 	if ( fileSystem->ReadFile( "def/jan_lift.def", NULL ) <= 0 ||
@@ -12222,14 +12215,16 @@ static void ExportJK2JanArmed( const char *base ) {
 	idList<idStr> owned;
 	ExportSkeletal( base, jk2JanMesh, jk2HumanoidSkeleton, "jan_ranged_attack", NULL, "BOTH_ATTACK3", NULL, 0.0f, false,
 					&owned, NULL, NULL, NULL, 1, false, NULL, true );
-	idStr definition = "model jan_armed_model\n{\ninherit jan_lift_model\n"
-					   "anim ranged_attack models/jk2/jan_ranged_attack.md5anim\n"
-					   "{\nframe 2 ai_attack weapon rhand\n}\n}\n"
-					   "entityDef jan_e11_held\n{\n\"inherit\" \"e11_held\"\n";
+	idStr	   definition = "model jan_armed_model\n{\ninherit jan_lift_model\n"
+							"anim ranged_attack models/jk2/jan_ranged_attack.md5anim\n"
+							"{\nframe 2 ai_attack weapon rhand\n}\n";
+	const bool ready	  = owned.Num( ) == 1 && AppendScriptClips( base, "jan", jk2JanMesh, jk2HumanoidSkeleton,
+																	"def/jan_lift.def", definition, owned );
+	definition += "}\nentityDef jan_e11_held\n{\n\"inherit\" \"e11_held\"\n";
 	definition += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n}\n",
 					  hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
 					  double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
-	if ( owned.Num( ) == 1 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+	if ( ready && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
 			common->Printf( "jkxQ3Convert: exported the JK2 armed Jan model declaration\n" );
 			return;
@@ -12242,46 +12237,6 @@ static void ExportJK2JanArmed( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 armed Jan export failed; incomplete owned outputs removed" );
 }
 
-static void ExportJK2JanBooth( const char *base ) {
-	const idStr output = "def/jan_booth.def";
-	if ( fileSystem->ReadFile( "def/jan_armed.def", NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: export the armed Jan bundle before the booth animations" );
-		return;
-	}
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
-		common->Warning( "jkxQ3Convert: JK2 Jan booth declaration already exists" );
-		return;
-	}
-	mapRules_t			   rules;
-	idList<janBoothClip_t> clips;
-	if ( !ReadMapRules( "jk2/kejim_post", rules ) || !CollectBoothClips( rules, clips ) ) {
-		return;
-	}
-	idList<idStr> owned;
-	idStr		  definition = "model jan_booth_model\n{\ninherit jan_armed_model\n";
-	for ( int i = 0; i < clips.Num( ); ++i ) {
-		const janBoothClip_t &clip	 = clips[ i ];
-		const int before = owned.Num( );
-		ExportSkeletal( base, jk2JanMesh, jk2HumanoidSkeleton, clip.stem, NULL, clip.clip, NULL, 0.0f, false, &owned,
-						NULL, NULL, NULL, 1, false, NULL, true );
-		if ( owned.Num( ) == before ) {
-			break;
-		}
-		definition += va( "anim %s models/jk2/%s.md5anim\n", clip.clip, clip.stem );
-	}
-	definition += "}\n";
-	if ( owned.Num( ) == clips.Num( ) && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
-		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
-			common->Printf( "jkxQ3Convert: exported %d JK2 Jan booth animations\n", clips.Num( ) );
-			return;
-		}
-		fileSystem->RemoveFileChecked( output );
-	}
-	for ( int i = 0; i < owned.Num( ); ++i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
-	}
-	common->Warning( "jkxQ3Convert: JK2 Jan booth export failed; incomplete owned outputs removed" );
-}
 
 static bool ExportJK2ShuttleGuardVoices( const char *base, idList<idStr> &owned ) {
 	static const char *const clips[]	= { "pain25", "pain50", "pain75", "pain100", "death1", "death2", "death3" };

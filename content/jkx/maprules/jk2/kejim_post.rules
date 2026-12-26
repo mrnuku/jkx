@@ -16,7 +16,4 @@ map "jk2/kejim_post" {
         match removeLight { index "943" target "doorlight2" }
         set { fixture "261" reason "Authored doorway spot duplicates the masked wall-fixture heads" }
     }
-    rule "jan_booth_console" bind { match clip { actor "jan" animation "BOTH_CONSOLE1" } set { stem "jan_booth_console" } }
-    rule "jan_booth_talk1" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE1" } set { stem "jan_booth_talk1" } }
-    rule "jan_booth_talk4" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE4" } set { stem "jan_booth_talk4" } }
 }

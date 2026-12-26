@@ -1,4 +1,20 @@
 static bool DispatchActorCommand( const idCmdArgs &args ) {
+	if ( ( args.Argc( ) == 4 || args.Argc( ) == 5 ) && !idStr::Icmp( args.Argv( 1 ), "script-clips" ) ) {
+		assetSet_t assets;
+		idStrList clips;
+		const char *map = idStr::Cmp( args.Argv( 2 ), "*" ) ? args.Argv( 2 ) : NULL;
+		const char *actor = args.Argc( ) == 5 ? args.Argv( 4 ) : NULL;
+		scriptClips_t scan( assets, outputNamespace.academy, actor );
+		if ( !OpenSources( args.Argv( 3 ), assets ) || !scan.Discover( map, clips ) ) {
+			common->Warning( "jkxQ3Convert: animation discovery failed for %s", args.Argv( 2 ) );
+			return true;
+		}
+		for ( int i = 0; i < clips.Num( ); ++i ) {
+			common->Printf( "script-clips %s %s %s\n", args.Argv( 2 ), actor ? actor : "*", clips[ i ].c_str( ) );
+		}
+		common->Printf( "jkxQ3Convert: %d animation dependencies for %s\n", clips.Num( ), args.Argv( 2 ) );
+		return true;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-gameplay" ) == 0 ) {
 		ExportJK2JanGameplay( args.Argv( 2 ) );
 		return true;
@@ -13,10 +29,6 @@ static bool DispatchActorCommand( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-armed" ) == 0 ) {
 		ExportJK2JanArmed( args.Argv( 2 ) );
-		return true;
-	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-jan-booth" ) == 0 ) {
-		ExportJK2JanBooth( args.Argv( 2 ) );
 		return true;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-lab-miners" ) == 0 ) {

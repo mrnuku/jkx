@@ -4056,7 +4056,7 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 		out.Text( "\"\n\"model\" \"jan_lift_model" );
 	} else if ( runner.actorKind == MAP_ACTOR_JAN_ARMED_READY ) {
 		out.Text( "\"\n\"model\" \"" );
-		out.Text( runner.actorJanBoothReady ? "jan_booth_model" : "jan_armed_model" );
+		out.Text( "jan_armed_model" );
 		out.Text( "\"\n"
 				  "\"def_attach_e11\" \"jan_e11_held\"\n\"blaster_attachment\" \"jan_e11_held\"\n"
 				  "\"action_rangedAttack\" \"1\"\n"

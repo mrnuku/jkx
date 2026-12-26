@@ -69,7 +69,6 @@ PHASES = {
     "actors": (
         ("jk2-jan-lift", "def/jan_lift.def"),
         ("jk2-jan-armed", "def/jan_armed.def"),
-        ("jk2-jan-booth", "def/jan_booth.def"),
         ("jk2-base-security", "def/base_security.def"),
         ("jk2-default-imperial", "def/default_imperial.def"),
         ("jk2-post-booth", "def/post_booth.def"),
