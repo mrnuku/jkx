@@ -1,5 +1,26 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## Native behavior registration and recursive linking
+
+Both SP g_spawn tables map the same 15 keys to BSET slots. In OpenJK
+`code/game/Q3_Interface.cpp`, registration skips behavior orders and keeps
+precaching independent slots if a root is absent. See also the JK2
+`g_nav.cpp` blocked handler and both `g_combat.cpp` death dispatchers.
+The original RUN linker in JKX `5a0eaa0ce` and the guard adapter in
+`9ab79d270` preceded this consolidation.
+
+- The native linker follows literal RUN and SET behavior dependencies
+  recursively. RUN invokes its callee now. A SET replaces a later callback,
+  including a switch back to an existing handler. Its root can FLUSH a
+  previous sequence. An immediate child cannot unwind a caller this way.
+  Missing nested programs and synchronous cycles fail the translation.
+  Dynamic script names still need runtime resolution.
+- The JK3MP arena allowlist still gates each reachable program. JK2MP
+  has no SP consumer. This does not grant either MP variant campaign behavior.
+- Qualification used the native RBSP fixtures, including mixed SET and RUN
+  paths, callback clearing, a missing dependency and deferred FLUSH. No
+  live mission or gameplay credit is inferred from conversion.
+
 ## L5 script playback
 
 JK2SP, JK3SP and JK3MP read the same upper and lower deadlines, including
@@ -281,7 +302,7 @@ On the Yavin1b tier fixture, the Tatooine briefing initially rendered Hungarian 
 | Objective and subtitle tables | [`Presentation`](../../src/tools/q3converter/Q3Academy.cpp "Presentation") | Four retail languages, 62 stable caption slots and three mission strings per language |
 | Caption binding and callback assembly | [`Script`](../../src/tools/q3converter/Q3Academy.cpp "Script") | ICARUS sample markers to lipSync declarations. Link the fresh map unit and actor callbacks from the writable profile only. |
 | Model and channel bindings | [`Actor`](../../src/tools/q3converter/Q3Academy.cpp "Actor") | Converted mesh, facial hierarchy and clip table to actor declarations |
-| Cinematic dependencies | [`Animations`](../../src/tools/q3converter/Q3Academy.cpp "Animations") and [`Cast`](../../src/tools/q3converter/Q3Academy.cpp "Cast") | Academy IBI, NPC and saber definitions to native skin and clip jobs, then cinematic cast and prop bindings |
+| Cinematic dependencies | [`RuleAnimations`](../../src/tools/q3converter/Q3Academy.cpp "RuleAnimations") and [`Cast`](../../src/tools/q3converter/Q3Academy.cpp "Cast") | Academy IBI, NPC and saber definitions to native skin and clip jobs, then cinematic cast and prop bindings |
 | Rosh voice profile | [`Voice`](../../src/tools/q3converter/Q3Academy.cpp "Voice") | Group 53 samples by cue and schedule native audio conversion |
 | Opening presentation | [`Movies`](../../src/tools/q3converter/Q3Academy.cpp "Movies") | Derive clip durations from RoQ chunks and publish crawl images, music and declarations |
 

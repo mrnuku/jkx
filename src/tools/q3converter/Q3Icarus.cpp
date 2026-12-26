@@ -1207,59 +1207,6 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
-static bool FormatUseScriptSwitch( const icarusView_t &script, const icarusInstruction_t &instruction,
-								   const char *field, char ( &line )[ 384 ], bool taskBody ) {
-	icarusMember_t member;
-	if ( taskBody || field == NULL || !AsciiEqual( field, "set_usescript" ) || instruction.memberCount != 2 ||
-		 !script.ReadMember( instruction, 1, member ) || member.Text( ) == NULL ) {
-		return false;
-	}
-	int mode;
-	if ( AsciiEqual( member.Text( ), "null" ) ) {
-		mode = 0;
-	} else if ( AsciiEqual( member.Text( ), "kejim_base/crystals_up" ) ) {
-		mode = 1;
-	} else if ( AsciiEqual( member.Text( ), "kejim_post/jan_busy" ) ) {
-		mode = 2;
-	} else {
-		return false;
-	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetUseScript( %d ) ) { return; }\n", mode );
-	return true;
-}
-
-static bool FormatActorCallbackClear( const icarusView_t &script, const icarusInstruction_t &instruction,
-									  const char *field, char ( &line )[ 384 ] ) {
-	icarusMember_t member;
-	if ( field == NULL || instruction.memberCount != 2 || !script.ReadMember( instruction, 1, member ) ||
-		 member.Text( ) == NULL || !AsciiEqual( member.Text( ), "null" ) ) {
-		return false;
-	}
-	const char *key = NULL;
-	if ( AsciiEqual( field, "set_painscript" ) ) {
-		key = "actor_pain_function";
-	} else if ( script.AcademySource( ) && AsciiEqual( field, "set_deathscript" ) ) {
-		key = "death_function";
-	} else if ( AsciiEqual( field, "set_attackscript" ) ) {
-		key = "attack_function";
-	} else if ( AsciiEqual( field, "set_victoryscript" ) ) {
-		key = "victory_function";
-	} else if ( AsciiEqual( field, "set_angerscript" ) ) {
-		key = "anger_function";
-	} else if ( AsciiEqual( field, "set_mindtrickscript" ) ) {
-		key = "mindtrick_function";
-	} else if ( AsciiEqual( field, "set_awakescript" ) ) {
-		key = "awakescript";
-	} else if ( AsciiEqual( field, "set_lostenemyscript" ) ) {
-		key = "lostenemyscript";
-	}
-	if ( key == NULL ) {
-		return false;
-	}
-	idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"\" );\n", key );
-	return true;
-}
-
 static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							taskBody ) {
 	icarusMember_t name;
@@ -3925,6 +3872,8 @@ struct runBinding_t {
 	char path[ 512 ];
 	char stem[ 81 ];
 	bool complete;
+	bool						 deferredRoot;
+	bool						 flushes;
 	bool modelCallbacks;
 	bool arenaUse;
 	int	 depthBelow;
@@ -3982,36 +3931,55 @@ static bool ActivationOperand( const icarusView_t &script, const icarusInstructi
 	return false;
 }
 
-static const char *AttackBehaviorOrder( const icarusView_t &script, const icarusInstruction_t &instruction ) {
-	const char *order = script.LiteralDependency( instruction );
-	return order && !idStr::Icmpn( order, "bs_", 3 ) && ScriptText( order ) ? order : NULL;
+// Q3_SetBehaviorSet changes a future handler. Only list slots consumed
+// by JKX. USE and DELAYED need the receiver-aware jkxSetScriptField path.
+static const char *ActorBehaviorSlot( const char *field ) {
+	struct slot_t {
+		const char *field;
+		const char *key;
+	};
+
+	static const slot_t slots[] = {
+		{ "set_blockedscript", "blocked_function" },	{ "set_ffdeathscript", "ffdeath_function" },
+		{ "set_spawnscript", "spawn_function" },		{ "set_awakescript", "awakescript" },
+		{ "set_angerscript", "anger_function" },		{ "set_attackscript", "attack_function" },
+		{ "set_victoryscript", "victory_function" },	{ "set_lostenemyscript", "lostenemyscript" },
+		{ "set_painscript", "actor_pain_function" },	{ "set_fleescript", "fleescript" },
+		{ "set_deathscript", "death_function" },		{ "set_ffirescript", "ffire_function" },
+		{ "set_mindtrickscript", "mindtrick_function" } };
+	if ( field ) {
+		for ( const slot_t &slot : slots ) {
+			if ( AsciiEqual( field, slot.field ) ) {
+				return slot.key;
+			}
+		}
+	}
+	return NULL;
+}
+
+static bool ClearHandler( const char *value ) {
+	return value &&
+		   ( !*value || AsciiEqual( value, "null" ) || AsciiEqual( value, "none" ) || AsciiEqual( value, "default" ) );
+}
+
+static bool BehaviorOrder( const char *value ) {
+	return value && !idStr::Icmpn( value, "bs_", 3 ) && ScriptText( value );
 }
 
 static const char *ActorCallbackKey( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
 	if ( instruction.opcode != ID_SET || instruction.memberCount != 2 || instruction.flags ||
-		 !script.ReadMember( instruction, 0, field ) || !field.Text( ) || !script.LiteralDependency( instruction ) ) {
+		 !script.ReadMember( instruction, 0, field ) || !field.Text( ) ) {
+		return NULL;
+	}
+	const char *value = script.LiteralDependency( instruction );
+	if ( !value || ClearHandler( value ) || BehaviorOrder( value ) ) {
 		return NULL;
 	}
 	if ( DeferredField( field.Text( ) ) ) {
 		return AsciiEqual( field.Text( ), "set_usescript" ) ? "function" : "delayed_function";
 	}
-	if ( AsciiEqual( field.Text( ), "set_mindtrickscript" ) ) {
-		return "mindtrick_function";
-	}
-	if ( AsciiEqual( field.Text( ), "set_attackscript" ) ) {
-		return AttackBehaviorOrder( script, instruction ) ? NULL : "attack_function";
-	}
-	if ( AsciiEqual( field.Text( ), "set_victoryscript" ) ) {
-		return AttackBehaviorOrder( script, instruction ) ? NULL : "victory_function";
-	}
-	if ( script.AcademySource( ) && AsciiEqual( field.Text( ), "set_painscript" ) ) {
-		return "actor_pain_function";
-	}
-	if ( script.AcademySource( ) && AsciiEqual( field.Text( ), "set_deathscript" ) ) {
-		return "death_function";
-	}
-	return script.AcademySource( ) && AsciiEqual( field.Text( ), "set_angerscript" ) ? "anger_function" : NULL;
+	return ActorBehaviorSlot( field.Text( ) );
 }
 
 static bool CanonicalRunPath( const icarusView_t &script, const icarusInstruction_t &instruction,
@@ -4021,8 +3989,7 @@ static bool CanonicalRunPath( const icarusView_t &script, const icarusInstructio
 		return false;
 	}
 	if ( instruction.opcode != ID_RUN ) {
-		return ( ActorCallbackKey( script, instruction ) || IsModelUseCallback( script, instruction ) ) &&
-			   CanonicalIcarusPath( dependency, path );
+		return ActorCallbackKey( script, instruction ) != NULL && CanonicalIcarusPath( dependency, path );
 	}
 	if ( instruction.flags != 0 || instruction.memberCount != 1 || !CanonicalIcarusPath( dependency, path ) ) {
 		return false;
@@ -4723,28 +4690,27 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"function\", \"jk3::icarus_%s\" );\n",
 								 ( *runs )[ target ].stem );
-			} else if ( ActivationField( fieldName, arena ) && ( runs || !DeferredField( fieldName ) ) ) {
-				char value[ 128 ];
-				if ( !ActivationOperand( script, instruction, fieldName, value ) ) {
-					return false;
-				}
+			} else if ( ActivationField( fieldName, arena ) ) {
+				char value[ 128 ] = { };
 				if ( DeferredField( fieldName ) ) {
-					if ( AsciiEqual( value, "null" ) || AsciiEqual( value, "none" ) ) {
-						value[ 0 ] = '\0';
-					} else {
+					icarusMember_t operand;
+					if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, operand ) ) {
+						return false;
+					}
+					if ( !ClearHandler( operand.Text( ) ) ) {
 						char path[ 512 ];
-						if ( !CanonicalRunPath( script, instruction, path ) ) {
+						if ( !runs || !CanonicalRunPath( script, instruction, path ) ) {
 							return false;
 						}
 						const int target = FindRunBinding( *runs, path );
 						if ( target < 0 ) {
 							return false;
 						}
-						// BSET_USE and BSET_DELAYED replace future calls. Never execute
-						// the newly bound script while changing the handler.
 						idStr::snPrintf( value, sizeof( value ), "%sicarus_%s", script.AcademySource( ) ? "jk3::" : "",
 										 ( *runs )[ target ].stem );
 					}
+				} else if ( !ActivationOperand( script, instruction, fieldName, value ) ) {
+					return false;
 				}
 				// Only Q3_SetBState holds TID_BSTATE for BS_ADVANCE_FIGHT.
 				// Its temporary and default counterparts finish immediately.
@@ -4758,32 +4724,29 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
 								 "return%s; }\n%s",
 								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "", wait );
-			} else if ( fieldName &&
-						( AsciiEqual( fieldName, "set_attackscript" ) ||
-						  AsciiEqual( fieldName, "set_victoryscript" ) ) &&
-						AttackBehaviorOrder( script, instruction ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%s\" );\n",
-								 AsciiEqual( fieldName, "set_attackscript" ) ? "attack_function" : "victory_function",
-								 AttackBehaviorOrder( script, instruction ) );
-			} else if ( ActorCallbackKey( script, instruction ) && !DeferredField( fieldName ) ) {
-				char path[ 512 ];
-				if ( runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
+			} else if ( const char *slot = ActorBehaviorSlot( fieldName ) ) {
+				icarusMember_t operand;
+				if ( instruction.memberCount != 2 || instruction.flags ||
+					 !script.ReadMember( instruction, 1, operand ) ) {
 					return false;
 				}
-				const int target = FindRunBinding( *runs, path );
-				if ( target < 0 ||
-					 ( !( *runs )[ target ].complete && !AsciiEqual( fieldName, "set_mindtrickscript" ) &&
-					   !AsciiEqual( fieldName, "set_attackscript" ) && !AsciiEqual( fieldName, "set_painscript" ) &&
-					   !AsciiEqual( fieldName, "set_deathscript" ) &&
-					   !AsciiEqual( fieldName, "set_victoryscript" ) ) ) {
-					return false;
+				const char *value = operand.Text( );
+				if ( ClearHandler( value ) || BehaviorOrder( value ) ) {
+					idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%s\" );\n", slot,
+									 ClearHandler( value ) ? "" : value );
+				} else {
+					char path[ 512 ];
+					if ( !runs || !CanonicalRunPath( script, instruction, path ) ) {
+						return false;
+					}
+					const int target = FindRunBinding( *runs, path );
+					if ( target < 0 ) {
+						return false;
+					}
+					idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%sicarus_%s\" );\n", slot,
+									 script.AcademySource( ) ? "jk3::" : "", ( *runs )[ target ].stem );
 				}
-				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%sicarus_%s\" );\n",
-								 ActorCallbackKey( script, instruction ), script.AcademySource( ) ? "jk3::" : "",
-								 ( *runs )[ target ].stem );
-			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
-						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
-						!FormatActorSet( script, instruction, fieldName, line, taskBody, arena ) &&
+			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody, arena ) &&
 						!FormatSecurityKey( script, instruction, fieldName, line ) &&
 						!FormatRailCenter( script, instruction, fieldName, line ) &&
 						!FormatTriggerInactive( script, instruction, fieldName, line, taskBody ) &&
@@ -4875,7 +4838,17 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			// FLUSH makes the current sequence the root even when it follows
 			// a WAIT or SOUND. A child RUN, task or conditional would also
 			// have to discard a return address inside the native call stack.
-			const bool linkedChild = root && runs && runs->Num( ) && strcmp( stem, ( *runs )[ 0 ].stem );
+			// SET registers a new root. Its FLUSH can discard the prior actor
+			// thread without unwinding the program that installed the callback.
+			bool linkedChild = false;
+			if ( root && runs ) {
+				for ( int i = 1; i < runs->Num( ); ++i ) {
+					if ( !strcmp( stem, ( *runs )[ i ].stem ) ) {
+						linkedChild = !( *runs )[ i ].deferredRoot;
+						break;
+					}
+				}
+			}
 			if ( taskBody || branch || linkedChild || instruction.flags || instruction.memberCount ) {
 				return false;
 			}
@@ -5062,8 +5035,6 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxCrystalProperty( float property, float value );\n#endif\n"
 			 "#ifndef JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n#define JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n"
 			 "scriptEvent float jkxCinematicHandProp( float hand, string prop );\n#endif\n"
-			 "#ifndef JKX_NATIVE_USE_SCRIPT_EVENT\n#define JKX_NATIVE_USE_SCRIPT_EVENT\n"
-			 "scriptEvent float jkxSetUseScript( float selection );\n#endif\n"
 			 "#ifndef JKX_NATIVE_SCRIPT_FIELD_EVENT\n#define JKX_NATIVE_SCRIPT_FIELD_EVENT\n"
 			 "scriptEvent float jkxSetScriptField( string field, string value );\n#endif\n"
 			 "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
@@ -5383,9 +5354,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				supported = FormatLiteralMoverZOffset( script, op, field, line, false );
 			} else if ( field &&
 						( AsciiEqual( field, "set_attackscript" ) || AsciiEqual( field, "set_victoryscript" ) ) ) {
-				char line[ 384 ];
-				supported = AttackBehaviorOrder( script, op ) || ActorCallbackKey( script, op ) ||
-							FormatActorCallbackClear( script, op, field, line );
+				supported = script.ReadMember( op, 1, value ) &&
+							( BehaviorOrder( value.Text( ) ) || ActorCallbackKey( script, op ) != NULL ||
+							  ClearHandler( value.Text( ) ) );
 			} else if ( field && ( AsciiEqual( field, "set_solid" ) || AsciiEqual( field, "set_invisible" ) ) ) {
 				char line[ 384 ];
 				supported = FormatBrushSet( script, op, field, line, false );
@@ -5671,16 +5642,13 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		if ( instruction.opcode == ID_LOOP && instruction.memberCount == 3 ) {
 			++link.bindings[ index ].routeDraws;
 		}
-		const char *callback = ActorCallbackKey( script, instruction );
-		// The Ugnaught restores his own handler after operating the console.
-		// Updating BSET_MINDTRICK is deferred, unlike an immediate RUN.
-		const bool deferred =
-			( callback && ( AsciiEqual( callback, "mindtrick_function" ) || AsciiEqual( callback, "function" ) ||
-							AsciiEqual( callback, "attack_function" ) || AsciiEqual( callback, "victory_function" ) ||
-							AsciiEqual( callback, "actor_pain_function" ) || AsciiEqual( callback, "death_function" ) ||
-							AsciiEqual( callback, "delayed_function" ) ) ) ||
-			( link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction ) );
-		if ( instruction.opcode != ID_RUN && !callback && !deferred ) {
+		if ( instruction.opcode == ID_FLUSH ) {
+			link.bindings[ index ].flushes = true;
+		}
+		// SET changes a future callback, so rebinding a handler to itself is legal.
+		// Keep RUN synchronous and reject cycles on its active call chain.
+		const bool deferred = ActorCallbackKey( script, instruction ) != NULL;
+		if ( instruction.opcode != ID_RUN && !deferred ) {
 			continue;
 		}
 		char path[ 512 ];
@@ -5701,7 +5669,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			if ( deferred ) {
 				continue;
 			}
-			if ( !child.complete || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
+			if ( !child.complete || child.flushes || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
 				return false;
 			}
 			// Bind code once, but ParseRun routes every occurrence, even if a
@@ -5731,6 +5699,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			return false;
 		}
 		runBinding_t binding = { };
+		binding.deferredRoot = deferred;
 		idStr::snPrintf( binding.path, sizeof( binding.path ), "%s", path );
 		idStr::snPrintf( binding.stem, sizeof( binding.stem ), "%s_run_%d", link.rootStem, link.bindings.Num( ) );
 		const int childIndex = link.bindings.Append( binding );

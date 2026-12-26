@@ -160,7 +160,7 @@ bool WriteIcarusActorPatrolScript( const icarusView_t &script, const char *stem,
 bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *file, icarusTranslation_t &result,
 							   const idList<const char *> *absentTargets = NULL );
 // The loader receives a canonical archive member and must honor maximumBytes.
-// Output is committed only once the entire literal RUN closure translates.
+// Output is committed only once the entire literal RUN and behavior callback closure translates.
 typedef bool ( *icarusRunLoad_t )( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context );
 
 struct icarusRoffRequest_t {
