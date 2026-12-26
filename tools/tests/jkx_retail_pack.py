@@ -83,10 +83,28 @@ def check_stage_images(files, owners, title):
 def check_effect_images(files, owners, title):
     """Generated stages must consume the winning media pack directly."""
     if title == "jk2":
+        # A stale image-path preflight can silently drop both fixed beam runners.
+        scene = "maps/jk2/kejim_post.map"
+        with ZipFile(files[owners[scene]]) as archive:
+            post = archive.read(scene)
+        for suffix in ("", "_halo"):
+            if post.count(f'"name" "q3_core_beam_76{suffix}"'.encode()) != 1:
+                raise ValueError(f"Missing or duplicate chamber beam{suffix}")
         stages = {"beam": 5, "crosshairs": 9, "disruptor_lines": 2, "force_drain": 2, "jk2_crawl": 5,
                   "kejim_post_chunks": 34, "mark_parts": 17, "remote": 1}
+        stages.update({"base_coolant_steam": 1, "base_crystal_break": 2, "base_tripmine": 3,
+                       "base_tubes": 1, "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
+                       "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "post_fuel_jet": 3,
+                       "post_fuel_smoke": 3, "post_hall_explosions": 3, "post_hall_steam": 1,
+                       "post_hall_trail": 3, "target_beam": 1})
         stages.update({f"kejim_post_runner_{i}": n for i, n in [(1, 1), (17, 17), (25, 3), (26, 3), (35, 2)]})
         ordered = {
+            "core_beam": ["gfx/misc/whiteline2.jpg"],
+            "base_tripmine": ["gfx/misc/whiteline2.jpg"] * 2 + ["gfx/exp/rocket_2.jpg"],
+            "post_fuel_jet": [f"gfx/effects/fire{i}.jpg" for i in (2, 3, 4)],
+            "post_fuel_smoke": ["gfx/effects/alpha_smoke.tga", "gfx/effects/alpha_smoke2.tga",
+                                "gfx/effects/black_smoke2.tga"],
+            "post_hall_trail": ["gfx/misc/exp02_2.jpg", "gfx/misc/exp02_3.jpg", "gfx/misc/steam.jpg"],
             "crosshairs": [f"gfx/2d/crosshair{i}.tga" for i in "abcdefghi"],
             "disruptor_lines": ["gfx/effects/redline.jpg", "gfx/misc/whiteline2.jpg"],
             "jk2_crawl": [f"menu/video/tc_{lang}.tga" for lang in
@@ -438,6 +456,16 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                     owners[key] = name
         details[name] = dict(bytes=files[name].stat().st_size, members=count)
     if install:
+        # Both standalone titles must retain these stages if the other title is removed.
+        disintegration = "materials/jk2/disintegration.mtr"
+        with ZipFile(files[SHARED_CAMPAIGN]) as archive:
+            if set(archive.namelist()) != {disintegration, "effects/jk2/disruptor_death_smoke.fx"}:
+                raise ValueError("Unexpected shared campaign membership")
+            images = binding_record(disintegration, archive.read(disintegration))["images"]
+        expected = ["textures/jkx/gfx/effects/" + name for name in
+                    ("burn.tga", "alpha_smoke2.tga", "black_smoke2.tga", "whiteflare.jpg")]
+        if images != expected or any(owners.get(image) != SHARED for image in images):
+            raise ValueError("Disintegration must resolve entirely from shared retail images")
         check_install_paths(owners, titles)
         for title in titles:
             check_audio_owners(files, owners, title)
@@ -460,28 +488,35 @@ def inspect_products(root, titles, install=False, *, mounted=False):
     return dict(sha256=digests, packs=details)
 
 
-def audit_sample_copies(root, packs, logs):
+def audit_media_copies(root, packs, logs, *, images=False):
     """Find redundant bytes for review. Only the native importer can decide which source to use."""
+    kind = "image" if images else "sample"
+    suffixes = (".jpg", ".jpeg", ".tga", ".png") if images else (".wav",)
     candidates = defaultdict(list)
     remaining = []
     with ExitStack() as stack:
         for name in sorted(packs):
             archive = stack.enter_context(ZipFile(root / name))
             for entry in archive.infolist():
-                if not entry.filename.endswith(".wav"):
+                if not entry.filename.endswith(suffixes) or (images and not entry.filename.startswith("textures/")):
                     continue
                 title = entry.filename.split("/", 2)[1]
-                if name.startswith(("assets_jk22", "assets_jk32")):
+                source_pack = (name in {"assets_jk20.pk4", "assets_jk30.pk4", SHARED} if images
+                               else name.startswith(("assets_jk22", "assets_jk32")))
+                if source_pack:
                     candidates[entry.CRC, entry.file_size].append((archive, entry, title))
                 else:
                     remaining.append((name, archive, entry, title))
         rows = []
         for name, archive, entry, title in remaining:
-            data = archive.read(entry)
-            matches = sorted(other.filename for pack, other, owner in candidates[entry.CRC, entry.file_size]
-                             if title in (owner, "jkx") and pack.read(other) == data)
-            rows.append(dict(pack=name, path=entry.filename, bytes=len(data), matches=matches))
-    (logs / "sample-copies.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+            # CRC and length are just an index. Avoid reading unmatched large
+            # derivatives, then compare the actual bytes for every candidate.
+            group = candidates.get((entry.CRC, entry.file_size), ())
+            data = archive.read(entry) if group else None
+            matches = sorted(other.filename for pack, other, owner in group
+                             if owner in (title, "jkx") and pack.read(other) == data)
+            rows.append(dict(pack=name, path=entry.filename, bytes=entry.file_size, matches=matches))
+    (logs / f"{kind}-copies.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
     matched = [row for row in rows if row["matches"]]
     return dict(reviewed=len(rows), identical=len(matched), bytes=sum(row["bytes"] for row in matched),
                 ambiguous=sum(len(row["matches"]) > 1 for row in matched))
@@ -910,7 +945,8 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
         second = summary["workers"]["offline"]
         if first["sha256"] != second["sha256"] or first["mtime_ns"] != second["mtime_ns"]:
             raise ValueError("Offline startup relaunched the installer or changed installed files")
-        summary["sampleCopies"] = audit_sample_copies(root, first["packs"], logs)
+        summary["sampleCopies"] = audit_media_copies(root, first["packs"], logs)
+        summary["imageCopies"] = audit_media_copies(root, first["packs"], logs, images=True)
         (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         if baseline:
             key = "jk2_then_jk3" if len(titles) == 2 else f"only_{titles[0]}"

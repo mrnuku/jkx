@@ -119,6 +119,34 @@ class ReleaseMapTests(unittest.TestCase):
                 for path in phase["outputs"]:
                     self.assertIn(f'require "{path}"', recipe)
 
+    def test_retail_image_copy_audit(self):
+        from jkx_retail_pack import audit_media_copies
+
+        scratch = ROOT / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+            root = Path(tmp)
+            with ZipFile(root / "assets_jkx0.pk4", "w") as shared:
+                shared.writestr("textures/jkx/shared.jpg", b"shared")
+            with ZipFile(root / "assets_jk30.pk4", "w") as academy:
+                academy.writestr("textures/jk3/title.jpg", b"title")
+            with ZipFile(root / "assets_jk23.pk4", "w") as outcast:
+                outcast.writestr("textures/jk2/copy.jpg", b"shared")
+                outcast.writestr("textures/jk2/other.jpg", b"title")
+                outcast.writestr("textures/jk2/generated.png", b"derivative")
+            result = audit_media_copies(root, [p.name for p in root.glob("*.pk4")], root, images=True)
+            self.assertEqual(result, dict(reviewed=3, identical=1, bytes=6, ambiguous=0))
+
+    def test_fixed_beam_material_owns_its_image(self):
+        import jkx_catalog
+
+        outputs = {path for phase in package.recipe()["phases"] for path in phase["outputs"]}
+        self.assertIn("materials/jk2/core_beam.mtr", outputs)
+        self.assertNotIn("textures/jk2/core_beam.jpg", outputs)
+        recipe = jkx_catalog.standalone_post()
+        self.assertIn('require "materials/jk2/core_beam.mtr"', recipe)
+        self.assertNotIn("textures/jk2/core_beam.jpg", recipe)
+
     def test_disintegration_sources(self):
         import jkx_catalog
 
