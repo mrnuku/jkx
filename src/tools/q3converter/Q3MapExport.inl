@@ -434,6 +434,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			"jkxQ3Convert: native map export failed (materials %d, map %d, geometry %d, entities %d, model %d)",
 			int( materialReport.error ), int( mapReport.error ), int( mapReport.geometry.error ),
 			int( entityReport.error ), int( modelReport.error ) );
+		if ( mapReport.failedRunner >= 0 ) {
+			common->Warning( "jkxQ3Convert: could not write runner for source entity %d", mapReport.failedRunner );
+		}
 		if ( mapReport.failedLightEntity >= 0 ) {
 			common->Warning(
 				"jkxQ3Convert: light trim trace failed at source light %d (sample/work limit, cancellation "

@@ -1,5 +1,15 @@
 # Outcast and JKX world interactions
 
+## Campaign breakable collision
+
+Kejim Base source entity 252 is a one-health `func_breakable` on inline
+model 88. Its collision comes from patches. The native writer previously
+accepted this representation only for Academy Siege. Campaign breakables
+now use the same local patch writer, which rejects a damageable receiver
+without a solid patch. The loose Base export preserved the authored
+surface on `q3_breakable_252` and compiled its collision model in the
+diagnostic profile. This does not resolve the map leak or verify damage.
+
 ## L7 converter bindings
 
 Q1 moved helper declarations without moving their callers out of the

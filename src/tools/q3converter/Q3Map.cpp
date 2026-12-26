@@ -5430,12 +5430,13 @@ static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapS
 		return false;
 	}
 	const bool activationOnlyBreakable = runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
-	// CM_ModelContents includes the inline model's patches independently
-	// of its brushes. A damageable Siege receiver needs actual collision.
+	// CM_ModelContents includes patches independently of brushes. Require
+	// real solid patch geometry for damageable campaign and Siege receivers.
 	const bool editable		  = settings.entityTextureMatrix != NULL && !placedBrushMover;
-	const bool patchBreakable = !model.brushCount && editable && settings.brushMaterials && settings.academyScene &&
-								settings.multiplayerArena && runner.siegeBrush && runner.breakable &&
-								!activationOnlyBreakable;
+	const bool campaign		  = runner.campaignBrush && !settings.multiplayerArena;
+	const bool siege		  = runner.siegeBrush && settings.academyScene && settings.multiplayerArena;
+	const bool patchBreakable = !model.brushCount && editable && settings.brushMaterials && ( campaign || siege ) &&
+								runner.breakable && !activationOnlyBreakable;
 	if ( model.brushCount == 0 && !runner.railMover && !runner.worldBrush && !runner.shaderFrames && !runner.hologram &&
 		 !runner.breakableThin && !runner.projectileShield &&
 		 !( ( activationOnlyBreakable || patchBreakable ) && model.surfaceCount > 0 ) ) {
@@ -7007,6 +7008,7 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 	}
 	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
 		if ( !Poll( settings, report ) || !WriteMapRunner( bsp, out, settings, report, asteroidDeclarations, i ) ) {
+			report.failedRunner = settings.scriptRunners[ i ].sourceEntity;
 			return false;
 		}
 	}

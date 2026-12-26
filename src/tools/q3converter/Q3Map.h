@@ -584,6 +584,7 @@ struct mapReport_t {
 	int					 trimmedPointLights	 = 0;
 	uint64_t			 pointRays			 = 0;
 	int					 failedLightEntity	 = -1;
+	int					 failedRunner			= -1;
 	int					 bakeOnlyPointLights   = 0;
 	int					 areaTrimmedSpotlights = 0;
 	int					 trimmedSpotlights	 = 0;
