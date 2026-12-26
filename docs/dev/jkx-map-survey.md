@@ -90,3 +90,12 @@ Open new maps and matching leak pointfiles under `.install/jkx/maps/<title>/`.
 Existing editor maps stay intact and are surveyed under a separate stem.
 Receipts and logs live in `.install/map-survey/<run>/`. A failed conversion
 is neither a leak nor evidence of a sealed map.
+
+### Finding the opening
+
+Run `python tools/tests/jkx_leak_trace.py .install/jkx/maps/jk2/cairn_dock1.map --summary`
+on the unedited map and its adjacent pointfile. Segment zero starts outside.
+The source brush number is stable across conversion. The primitive index and
+line number locate it in this particular export. A brush crossing needs a
+material and solidity check. Opposing faces are candidates for an opening.
+The entity named by dmap is a flood seed and need not be near the opening.
