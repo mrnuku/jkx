@@ -26,7 +26,7 @@ def inventory(register):
     return sharing.inventory(groups, register["_blocks"]["results"], scope)
 
 
-def summary(rows, areas):
+def summary(rows, areas, *, placement=None):
     counts = defaultdict(Counter)
     participation = defaultdict(Counter)
     candidates = Counter()
@@ -100,6 +100,9 @@ def summary(rows, areas):
     lines.extend(["| Mapped variants per distinct range | Ranges | With pending reviews |", "|---|---:|---:|"])
     for label in columns[:-2]:
         lines.append(f"| {label.upper() if label not in ('common', 'other') else label.title()} | {candidates[label]} | {remaining[label]} |")
+    if placement is not None:
+        import sourcemap_ownership
+        lines.extend(["", *sourcemap_ownership.summary(placement, total)])
     return lines + [""]
 
 

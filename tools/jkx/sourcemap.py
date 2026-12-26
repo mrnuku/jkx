@@ -598,7 +598,9 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
     if "_blocks" in register:
-        lines.extend(["", *sharing.summary(sharing.inventory(register), AREAS)])
+        import sourcemap_ownership
+        reviews = list(sharing.inventory(register))
+        lines.extend(["", *sharing.summary(reviews, AREAS, placement=sourcemap_ownership.inventory(reviews))])
     lines.extend(["", *blocks.summary(register), "## Source reconciliation", "",
                   "The schema 6 register tracks three independent reviews per variant. Counts below are pending records, "
                   "including exclusions. Existing implementation scores and historical gameplay observations "

@@ -111,6 +111,29 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+### Placement baseline
+
+L0 used JKX `8bef00b4c`, schema 6 `fedca0a` revision 2 and the refreshed
+17,643-definition inventory. The [dashboard](jkx-sourcemap.md#physical-ownership)
+checks each matrix column by name against the sharing totals, including
+inactive and pending reviews. The placement and sharing tables order JK3
+differently. Neither table awards gameplay credit.
+
+Of 12,087 reviews, 11,960 resolve to 6,474 ranges. There are 2,815 ranges
+with multiple reviews, representing 5,486 extra references. Among resolved
+ranges, 428 have mixed participation and 266 have one irregular set.
+The 127 unresolved targets are separate from the 171 pending sharing reviews.
+The migration excludes 3,022 external targets. Of 1,061 mapped JKX files,
+118 are uniform placement candidates.
+
+The full resolver pass started against the pre-merge inventory and was stopped
+when the SDK anchor check detected drift. The refreshed dashboard uses the
+[17-mapping focused check](#focused-reconciliation) and prior evidence elsewhere.
+The tag changed no files under `src/game/jkx/`. SDK ranges outside the focused
+set need a fresh check before relying on them. Each extraction owner must
+resolve its endpoints, record diagnostics and trace the actual consumers
+before a move. L7 owns the final full comparison.
+
 ## Compare physical and observed ownership
 
 Install clangd-resolverator at `f100616` or later into the inventory Python

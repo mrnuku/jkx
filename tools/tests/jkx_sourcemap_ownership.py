@@ -24,6 +24,15 @@ def row(*groups, path="weapon/Test.h", resolved=True):
 
 
 class OwnershipTests(unittest.TestCase):
+    def test_dashboard_accounts_for_repeated_and_unresolved_reviews(self):
+        report = placement.inventory([row("jk3mp jk3sp", "jk3sp jk3mp"), row("pending", resolved=False)])
+        totals = dict(pending=1, jk3=2)
+        self.assertIn("1 repeated", " ".join(placement.summary(report, totals)))
+        with self.assertRaisesRegex(ValueError, "matrix"):
+            placement.summary(report, dict(pending=1, jk2=2))
+        with self.assertRaisesRegex(ValueError, "range"):
+            placement.summary(dict(report, unresolved=0), totals)
+
     def test_scopes(self):
         for name in placement.SCOPES:
             self.assertEqual(placement.physical(placement.ROOT + name + "/ai/NPC.h"), name)
