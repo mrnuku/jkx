@@ -53,7 +53,7 @@ translator, asset conversion, lighting calculations and hull maths in C++.
 | --- | --- |
 | scene, score | Player, prerequisites, music banks, aliases and cinematic inputs |
 | cast, model, animation, skin | Academy actor flags, role, equipment, skeleton, clip groups and skins |
-| source, bindScript, receiver, clip | Kejim source identities, scripts, encounter and animation parameters |
+| scriptFix, clip | Guarded script corrections and supplemental animation clips |
 | lighting, removeLight | Supplemental fixtures and guarded retained-light edits |
 
 See [Kejim Post](../../content/jkx/maprules/jk2/kejim_post.rules) and
@@ -64,10 +64,17 @@ The scene exporter still enforces the supported script and equipment contracts.
 
 Actor behavior names come from the BSP. The shared
 [slot binder](../../src/tools/q3converter/Q3ActorBehaviors.inl) handles both
-SP titles. Keep ordinary script assignments out of rule files. Actor
-selection, equipment and mission-specific safety checks are still separate
-from the callback graph. Kejim still validates the first walkway and has
-custom handling for the big door, rescue, radar and coolant sequences.
+SP titles. Keep ordinary script assignments out of rule files. Resolve supported Academy roles from NPC class and flags before
+adding cast overrides. Kejim discovers ordinary receiver links and
+triggered squads from BSP fields and literal IBI references. Use the
+original BSP basename when exporting to a different staging stem.
+
+Four Kejim script corrections still depend on explicit rules. Select by
+classname and script, then match the receiver and queue mode for a
+specific AFFECT. The supported operations cover Jan's hold and combat
+release, camera mover ownership and coolant loop termination. Special
+cinematic poses, particular movers, effects and equipment still have
+native constraints. See [encounter evidence](jkx-mission-source-inventory.md#authored-encounter-activation).
 Do not infer that a validated receiver proves its script ran in game.
 
 Regenerate the map and its script together after a binder change. Generated

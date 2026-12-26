@@ -11,24 +11,8 @@ map "jk3/academy1" {
             students "12" studentPrefix "cin_student_" jediVariants "2"
         }
     }
-    rule "jaden" bind { match cast { classname "NPC_Player" } expect 2 set { def "cin_academy1_jaden" } }
-    rule "kyle" bind { match cast { classname "NPC_Kyle" } expect 2 set { def "cin_academy1_kyle" } }
-    rule "rosh" bind { match cast { classname "NPC_Rosh_Penin" } expect 2 set { def "cin_academy1_rosh" } }
-    rule "luke" bind { match cast { classname "NPC_Luke" } set { def "cin_academy1_luke" } }
-    rule "master" bind { match cast { classname "NPC_Jedi" mask "38" flags "34" } expect 4 set { def "cin_academy1_master" } }
-    rule "student" bind { match cast { classname "NPC_Jedi" mask "36" flags "36" } expect 8 set { def "cin_academy1_student" } }
-    rule "trainer" bind { match cast { classname "NPC_Jedi" mask "39" flags "33" } set { def "cin_academy1_trainer" } }
-    rule "jedi" bind { match cast { classname "NPC_Jedi" mask "39" flags "32" } set { def "cin_academy1_jedi" } }
 
     rule "master_skin" bind { match skin { npc "jedimaster" } set { mesh "academy1_master" } }
     rule "trainer_skin" bind { match skin { npc "jeditrainer" } set { mesh "academy1_trainer" } }
     rule "jedi_skin" bind { match skin { npc "jedi2" } set { mesh "academy1_jedi2" } }
-    rule "jaden_model" bind { match model { role "jaden" } set { source "jaden" customCharacter "1" } }
-    rule "kyle_model" bind { match model { role "kyle" } set { source "duelist_kyle" } }
-    rule "luke_model" bind { match model { role "luke" } set { source "cin_luke" } }
-    rule "rosh_model" bind { match model { role "rosh" } set { source "rosh_penin" } }
-    rule "master_model" bind { match model { role "master" } set { source "academy1_master" } }
-    rule "trainer_model" bind { match model { role "trainer" } set { source "academy1_trainer" } }
-    rule "first_jedi" bind { match model { role "jedi_1" } set { source "duelist_jedi" } }
-    rule "second_jedi" bind { match model { role "jedi_2" } set { source "academy1_jedi2" } }
 }

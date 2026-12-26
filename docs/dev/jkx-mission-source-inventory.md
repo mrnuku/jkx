@@ -17,6 +17,25 @@ FLUSH mode. Multiple matches are ambiguous. A focused fixture resolves
 hall2b case-insensitively and rejects a different mode and an absent name.
 This check concerns binding only. ICARUS still owns execution order.
 
+The JK2 scene exporter indexes authored targets, follows literal USE, KILL,
+REMOVE, AFFECT and camera references, and checks static receivers for the
+walkway trail. Runtime aliases can remain unresolved. The skip dependency
+reader ignores a literal NULL reset. Triggered squads use NPC fields, flags
+and target links, including the former alarm, generator and death-counter
+branches. Mouse spawners distinguish a single use from a repeating death
+link. Academy actor export resolves supported roles from NPC class, flags
+and available scene libraries in both the runner and model paths.
+
+Release scene-script exports from the staged converter using the retail BSP
+filenames produced 109 squad actors on Kejim Post and 58 on Base. The
+15 actors newly counted as squads on Post were previously counted in the
+runner total. Post still defers shake1 (opcode 19) and lacks the commander
+profile at entity 291. Base has zero deferred script runners but still
+reports unsupported mover fields. Yavin1, Yavin1b and Academy1 exported
+scripts. Yavin1 still references missing spawn_silent for actors 194 and
+195. These are converter checks only. They do not establish encounter
+completion or change the MP coverage.
+
 ## Native behavior registration and recursive linking
 
 Both SP g_spawn tables map the same 15 keys to BSET slots. In OpenJK

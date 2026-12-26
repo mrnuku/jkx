@@ -31,7 +31,8 @@ static bool ExportCastBindings( const char *stem, const campaignRunners_t &campa
 	if ( !ReadMapRules( idStr( outputNamespace.assets ) + "/" + outputNamespace.RuleStem( stem ), rules ) ) {
 		return false;
 	}
-	int bindings = 0;
+	const academyCastBinding_t library( rules );
+	int						   bindings = 0;
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		const mapScriptRunner_t &actor = campaign.entries[ i ];
 		if ( actor.actorSpawnCombat || !actor.actorSpawnDef[ 0 ] ) {
@@ -58,7 +59,9 @@ static bool ExportCastBindings( const char *stem, const campaignRunners_t &campa
 		const idStr oldRole = text.Mid( value, after - value );
 		if ( oldRole != actor.actorSpawnDef ) {
 			// Only the audited equipment-only distinction is safe to refresh.
-			bool allowed = false;
+			bool allowed = library.scepter && ( actor.actorSpawnFlags & 1 ) &&
+						   oldRole == library.Definition( "tavion", 0 ) &&
+						   library.Definition( "tavion", actor.actorSpawnFlags ) == actor.actorSpawnDef;
 			for ( int j = 0; j < rules.entries.Num( ); ++j ) {
 				const mapRule_t &rule = rules.entries[ j ];
 				if ( rule.kind == "cast" && oldRole == rule.set.GetString( "refreshFrom" ) &&

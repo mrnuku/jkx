@@ -11,6 +11,7 @@
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
+#include "Q3Entities.h"
 #include "Q3Md3.h"
 #include "Q3Lwo.h"
 #include "Q3ShaderLibrary.h"
@@ -2821,27 +2822,130 @@ static bool RuleSkins( assetSet_t &assets, const mapRules_t &rules, idStr &jobs 
 static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart, const castLibrary_t &scene,
 							 const idStr &role );
 
-static bool RuleCastModels( assetSet_t &assets, const mapRules_t &rules, idStr &out, castLibrary_t &scene ) {
-	const idStr prefix = scene.settings.GetString( "rolePrefix" );
-	idDict		seen;
+#include "Q3AcademyCast.inl"
+
+struct cinematicModel_t {
+	idStr  role;
+	idDict settings;
+};
+
+// A bank's animation directory can belong to a different mission. Resolve
+// the cast from the scene's own entities, never from that directory.
+static bool CinematicModels( assetSet_t &assets, const mapRules_t &rules, bool exportSkins,
+							 idList<cinematicModel_t> &models ) {
+	idStr  stem;
+	idDict skins;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind == "scene" ) {
+			stem = rule.match.GetString( "name" );
+		} else if ( rule.kind == "skin" ) {
+			skins.Set( rule.match.GetString( "npc" ), rule.set.GetString( "mesh" ) );
+		}
+	}
+	idList<byte> bytes;
+	bspView_t	 bsp;
+	entityView_t entities;
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || !Source( assets, "maps/" + stem + ".bsp", bytes ) ||
+		 !bsp.Open( bytes.Ptr( ), bytes.Num( ) - 1 ) || !entities.Open( bsp ) ) {
+		common->Warning( "jkxQ3Convert: cannot read cinematic cast from %s", stem.c_str( ) );
+		return false;
+	}
+	idDict present;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type || !AcademyCastRole( entities, *type, 0, true ) ) {
+			continue;
+		}
+		float flags = 0;
+		bool  found = false;
+		if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
+			 flags != float( int( flags ) ) ) {
+			return false;
+		}
+		if ( found && ( int( flags ) & 32 ) ) {
+			present.SetBool( AcademyCastRole( entities, *type, int( flags ), true ), true );
+		}
+	}
+
+	// The shared bank produces cinematic skins. Subsequent libraries can
+	// reuse those meshes or a gameplay profile with the same appearance.
+	static const struct castProfile_t {
+		const char *role;
+		const char *npc;
+		const char *mesh;
+	} profiles[] = { { "luke", "luke", "cin_luke" },
+					 { "tavion", "tavion_scepter", "duelist_tavion_new" },
+					 { "alora", "alora", "cin_alora" },
+					 { "rebel", "rebel", "cin_rebel" },
+					 { "jaden", "jaden", "jaden" },
+					 { "rosh", "rosh_penin", "rosh_penin" },
+					 { "kyle", "kyle", "duelist_kyle" },
+					 { "kothos", "dkothos", "duelist_dkothos" },
+					 { "cultist", "cultist_saber", "duelist_cultist_saber" },
+					 { "master", "jedimaster", "" },
+					 { "trainer", "jeditrainer", "" },
+					 { "jedi_1", "jedi", "duelist_jedi" },
+					 { "jedi_2", "jedi2", "" } };
+
+	for ( const castProfile_t &profile : profiles ) {
+		if ( !present.GetBool( !idStr::Cmpn( profile.role, "jedi_", 5 ) ? "jedi" : profile.role ) ) {
+			continue;
+		}
+		cinematicModel_t &model = models.Alloc( );
+		model.role				= profile.role;
+		model.settings.Set( "source", exportSkins ? profile.npc : skins.GetString( profile.npc, profile.mesh ) );
+		if ( !idStr::Cmp( profile.npc, "jaden" ) ) {
+			model.settings.SetBool( "customCharacter", true );
+		}
+		if ( exportSkins && !idStr::Cmp( profile.npc, profile.mesh ) ) {
+			model.settings.SetBool( "shared", true );
+		}
+	}
+	idDict overrides;
 	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
 		const mapRule_t &rule = rules.entries[ i ];
 		if ( rule.kind != "model" ) {
 			continue;
 		}
-		scene.model			   = rule.set;
-		const char *role	   = rule.match.GetString( "role" );
-		const char *mesh	   = rule.set.GetString( "source" );
-		const int	modelStart = out.Length( );
-		if ( !idGameDirPolicy::IsPortableSegment( role ) || !idGameDirPolicy::IsPortableSegment( mesh ) ||
-			 seen.FindKey( role ) || !Actor( assets, prefix + role, mesh, out, &scene ) ||
-			 ( rule.set.GetBool( "scepter" ) && !BindScepterBeam( assets, out, modelStart, scene, prefix + role ) ) ) {
-			return rule.Error( va( "could not bind role %s to %s", role, mesh ) );
+		const char *role = rule.match.GetString( "role" );
+		if ( overrides.FindKey( role ) && !rule.replace ) {
+			return rule.Error( "duplicate cinematic model binding" );
+		}
+		int j = 0;
+		for ( ; j < models.Num( ); ++j ) {
+			if ( models[ j ].role == role ) {
+				models[ j ].settings.Copy( rule.set );
+				overrides.SetBool( role, true );
+				break;
+			}
+		}
+		if ( j == models.Num( ) && !rule.optional ) {
+			return rule.Error( va( "no cinematic actor for model %s", role ) );
+		}
+	}
+	return models.Num( ) > 0;
+}
+
+static bool RuleCastModels( assetSet_t &assets, const mapRules_t &rules, idStr &out, castLibrary_t &scene ) {
+	const idStr				 prefix = scene.settings.GetString( "rolePrefix" );
+	idDict					 seen;
+	idList<cinematicModel_t> models;
+	if ( !CinematicModels( assets, rules, false, models ) ) {
+		return false;
+	}
+	for ( int i = 0; i < models.Num( ); ++i ) {
+		scene.model				= models[ i ].settings;
+		const idStr &role		= models[ i ].role;
+		const char	*mesh		= scene.model.GetString( "source" );
+		const int	 modelStart = out.Length( );
+		if ( !idGameDirPolicy::IsPortableSegment( mesh ) || !Actor( assets, prefix + role, mesh, out, &scene ) ||
+			 ( scene.model.GetBool( "scepter" ) &&
+			   !BindScepterBeam( assets, out, modelStart, scene, prefix + role ) ) ) {
+			common->Warning( "jkxQ3Convert: could not bind role %s to %s", role.c_str( ), mesh );
+			return false;
 		}
 		seen.Set( role, mesh );
-	}
-	if ( !seen.GetNumKeyVals( ) ) {
-		return false;
 	}
 	scene.model.Clear( );
 	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
@@ -3189,23 +3293,21 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			  "}\n";
 	}
 
-	idDict models;
-	for ( int i = 0; i < ( students ? 2 * races.Num( ) : rules.entries.Num( ) ); ++i ) {
-		const mapRule_t *rule = students ? NULL : &rules.entries[ i ];
-		if ( rule && rule->kind != "model" ) {
-			continue;
+	idList<cinematicModel_t> models;
+	if ( !students && !CinematicModels( assets, rules, true, models ) ) {
+		return false;
+	}
+	for ( int i = 0; i < ( students ? 2 * races.Num( ) : models.Num( ) ); ++i ) {
+		if ( !students ) {
+			scene.model = models[ i ].settings;
 		}
 		const idStr role =
-			students ? va( "jedi_%s%d", races[ i / 2 ].c_str( ), 1 + i % 2 ) : rule->set.GetString( "source" );
-		const idStr name   = students ? va( "%s%d", studentPrefix.c_str( ), i + 1 ) : rule->match.GetString( "role" );
-		const bool	shared = rule && rule->set.GetBool( "shared" );
-		if ( rule && ( !idGameDirPolicy::IsPortableSegment( role ) || !idGameDirPolicy::IsPortableSegment( name ) ||
-					   models.FindKey( name ) ) ) {
-			return rule->Error( "invalid or repeated cinematic model" );
-		}
-		models.Set( name, role );
-		if ( rule ) {
-			scene.model = rule->set;
+			students ? va( "jedi_%s%d", races[ i / 2 ].c_str( ), 1 + i % 2 ) : scene.model.GetString( "source" );
+		const idStr name   = students ? idStr( va( "%s%d", studentPrefix.c_str( ), i + 1 ) )
+									  : scene.settings.GetString( "rolePrefix" ) + models[ i ].role;
+		const bool	shared = scene.model.GetBool( "shared" );
+		if ( !idGameDirPolicy::IsPortableSegment( role ) || !idGameDirPolicy::IsPortableSegment( name ) ) {
+			return false;
 		}
 		if ( plan ) {
 			if ( !shared && !SkinJob( assets, sources, role, name, out ) ) {
@@ -3215,9 +3317,6 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			common->Warning( "jkxQ3Convert: failed to bind %s", name.c_str( ) );
 			return false;
 		}
-	}
-	if ( !models.GetNumKeyVals( ) ) {
-		return false;
 	}
 	if ( !students ) {
 		if ( plan ) {
