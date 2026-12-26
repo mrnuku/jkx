@@ -30,8 +30,12 @@ class LeakReportTest(unittest.TestCase):
             put("jk3/test", box(8, -2, -0.5) + box(2, 0.25, 2))
             put("jk3/far", box(9, 20, 22))
             put("jk3/missing", None)
-            text, errors = report.generate(install)
+            document = install / "survey.md"
+            original = f"Before\n{report.START}\nold\n{report.END}\nAfter\n"
+            document.write_text(original)
+            text, errors = report.generate(install, document=document)
             self.assertEqual(errors, 1)
+            self.assertEqual(document.read_text(), original)
             self.assertIn("entry 0 source brush 42, primitive 1, side 2, line 22, `test`", text)
             self.assertIn("Unresolved. Opposing faces 0.75000", text)
             self.assertIn("Unresolved. Nearest face 20.00000", text)
@@ -41,7 +45,19 @@ class LeakReportTest(unittest.TestCase):
             self.assertEqual(len(list(results.rglob("*.json"))), 4)
             data = json.loads((results / "jk2/test.json").read_text())
             self.assertEqual([x["source"] for x in data["crossings"]], ["source brush 42", "source brush 7"])
+            self.assertEqual(len(data["brushSides"]["1"]), 6)
             self.assertEqual(report.generate(install), (text, errors))
+            put("jk3/missing", box(10, -1, 1))
+            self.assertEqual(report.generate(install, document=document)[1], 0)
+            updated = document.read_text()
+            self.assertTrue(updated.startswith(f"Before\n{report.START}\n"))
+            self.assertTrue(updated.endswith(f"{report.END}\nAfter\n"))
+            self.assertIn("| `jk2/test` | 2 interior crossings.", updated)
+            self.assertNotIn(".json", updated)
+            self.assertEqual(report.generate(install, document=document)[1], 0)
+            self.assertEqual(document.read_text(), updated)
+            with self.assertRaises(ValueError):
+                report.update_document(document, [])
 
 
 if __name__ == "__main__":

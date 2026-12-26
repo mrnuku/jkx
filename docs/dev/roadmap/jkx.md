@@ -367,9 +367,10 @@ The [whitelist](../../../src/tools/q3converter/Q3MapList.inc) records five
 playable maps across existing packages. On-demand setup accepts Pit and both
 Yavin maps. Standalone Outcast accepts Kejim Post, Pit and Pit2. The catalog
 builder checks recipe support and standalone membership. The native worker
-checks the map ID and SP eligibility and reads the declared BSP. The two
-experimental campaign entries, five development arenas and newly sealed
-[Outcast survey maps](../jkx-map-survey.md) stay outside release builds.
+checks the map ID and SP eligibility and reads the declared BSP. The
+[Outcast and Academy survey](../jkx-map-survey.md) classifies sealed
+diagnostic maps as experimental and leaking maps as development. Both
+categories stay outside release builds.
 Five catalog fixtures and ten release map checks passed.
 
 The [native graph](../../../src/tools/q3converter/Q3JobGraph.h) resolves
