@@ -1428,6 +1428,10 @@ uncompressed bytes. All five map texts matched after reversing those
 references. The 14 archive cases and native material fixtures passed.
 Mounted playback remains a Q9 check.
 
+The common Outcast HUD requirements now include the goggles mask on
+both Post and Pit. Academy gets its two interface button samples from
+the arena text requirements once per recipe. Six catalog checks passed.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

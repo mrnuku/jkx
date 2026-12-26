@@ -26,6 +26,11 @@ class MapListTest(unittest.TestCase):
                 self.assertIn(f'require "maps/{name}.map"', body)
                 self.assertIn(f'require "maps/{name}.proc"', body)
                 self.assertIn(f'require "maps/{name}.cm"', body)
+                required = re.findall(r'^    require "([^"]+)"$', body, re.M)
+                self.assertEqual(len(required), len(set(required)))
+                if name.startswith("jk3/"):
+                    for cue in ("button1", "esc"):
+                        self.assertIn(f"sound/jk3/interface/{cue}.wav", required)
 
     def test_installer_post_only_exports_precompile_outputs(self):
         maps = "".join(jkx_catalog.recipes().values())
@@ -48,6 +53,7 @@ class MapListTest(unittest.TestCase):
         self.assertEqual(len(outputs), len(set(outputs)))
         self.assertTrue(all(path in outputs for phase in plan["phases"] for path in phase["outputs"]))
         for recipe in (post, jkx_catalog.recipes()["jk2/pit"]):
+            self.assertEqual(recipe.count('require "materials/jk2/goggles_mask.mtr"'), 1)
             self.assertEqual(recipe.count('"outcast-gameplay-sounds" "@retail@"'), 1)
             for cue in ("weapons/force/lightning2", "weapons/baton/idle", "player/use_sentry",
                         "effects/energy_crackle", "weapons/saber/saberhum4", "chars/kyle/misc/pain25"):
