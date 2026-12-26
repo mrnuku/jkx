@@ -1321,7 +1321,7 @@ Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md
 
 ## JKX reverse discovery of companion and seeker targeting
 
-[FindEnemy](../../src/game/jkx/sp/ai/Seeker.cpp "jkxSeeker::FindEnemy") compares squared 3D distances with a strict less-than test. Academy Seeker_FindEnemy uses horizontal distance and replaces on ties. Test two visible enemies with different elevations and a second pair at equal horizontal range. This affects target choice independently of navigation. The campaign NPC path is distinct from the multiplayer device. The [reverse register](../../tools/jkx/sourcemap/) also separates the scout arrival decision from the delay before scouting.
+[FindEnemy](../../src/game/jkx/sp/ai/Seeker.cpp "jkxSeeker::FindEnemy") compares squared 3D distances with a strict less-than test. Academy Seeker_FindEnemy uses horizontal distance and replaces on ties. Test two visible enemies with different elevations and a second pair at equal horizontal range. This affects target choice independently of navigation. The campaign NPC path is distinct from the multiplayer device. The [reverse register](../../tools/jkx/sourcemap-db/) also separates the scout arrival decision from the delay before scouting.
 
 ## JKX reverse scope
 

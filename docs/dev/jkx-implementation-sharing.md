@@ -1,6 +1,6 @@
 # Implementation sharing
 
-Source review on 2026-12-18 at `d365e7c18`. The [dashboard](jkx-sourcemap.md#implementation-sharing) counts each decision target separately. The candidate queue groups ranges by current clangd identity and location. A mapping can point to just one branch of a larger function. Review notes in [the register](../../tools/jkx/sourcemap/) identify the caller or gate and the related Git revisions. The same receipt can support several decisions with different scopes.
+Source review on 2026-12-18 at `d365e7c18`. The [dashboard](jkx-sourcemap.md#implementation-sharing) counts each decision target separately. The candidate queue groups ranges by current clangd identity and location. A mapping can point to just one branch of a larger function. Review notes in [the register](../../tools/jkx/sourcemap-db/) identify the caller or gate and the related Git revisions. The same receipt can support several decisions with different scopes.
 
 This pass follows mapped decisions through the active dispatch. Common execution can take different parameter values. When a branch substitutes a different rule, the scope follows the decision named in the mapping. An inactive review identifies a mapped path with no executable decision for the indicated variants. It leaves the original outcome and its evidence intact. This is source evidence only.
 
@@ -144,6 +144,6 @@ At 1bbf96d8c the Force row counted two four-way targets, both pointing at the sa
 
 The [public register](https://github.com/mrnuku/jkx-sourcemap) is pinned as a Git submodule. Follow the [checkout and publication instructions](jkx-sourcemap-qualification.md#register-checkout-and-publication) to work on the version associated with your JKX checkout.
 
-Use `sourcemap_store.load()` for the ordered schema 5 register and `sourcemap_store.write(path, register)` for updates. The index records global source pins, discovery evidence, responsibility order and storage boundaries. Look up entries by ID. The writer keeps existing ranges stable, splits growing ranges at 20 MiB and stores oversized responsibilities in indexed fragments. It checks the serialized records before publication and skips unchanged files. The browser continues to export a single local JSON snapshot.
+Use the [schema 6 workspace](jkx-sourcemap-qualification.md#register-checkout-and-publication) for ordered projections and revision-checked reviews. Review changes by stable ID and checkpoint explicitly before committing the SQL delta and manifest.
 
 Use `python tools/jkx/sourcemap_commits.py REVISION` to translate a historical JKX revision to the rewritten game history. The data retains the original hashes. The local archive contains register snapshots from before the submodule was introduced.

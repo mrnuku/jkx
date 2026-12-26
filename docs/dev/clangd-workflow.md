@@ -98,7 +98,7 @@ Use clangd-resolverator `18dd5cc` or later for context-dependent block queries. 
 
 For large functions use clangd-resolverator `2f880ad` or later. The sourcemap groups all requested branch anchors for the same function and selection width into one `block-list` query. The resolver considers both the recorded line and matching fingerprints elsewhere in the function. This preserves moved and duplicate candidates for reconciliation while avoiding dependency analysis on thousands of unrelated branches. A full enumeration is still available by omitting the anchors.
 
-After refreshing the [sourcemap inventory](jkx-sourcemap.md#reproduction), check the inline bindings with the warm service.
+For register work, include `--sourcemap tools/jkx/sourcemap-db` on the start command above and [wait for the workspace](jkx-sourcemap-qualification.md#register-checkout-and-publication) to finish loading. After refreshing the [sourcemap inventory](jkx-sourcemap.md#reproduction), check the inline bindings with the warm service.
 
 ```powershell
 python -m clangd_rslvr --root "$PWD" --instance jkx block-at src/game/jkx/jk3sp/vehicle/Speeder.inl 137 1

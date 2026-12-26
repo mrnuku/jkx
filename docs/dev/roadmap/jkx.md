@@ -1,8 +1,8 @@
 # JKX-R05 gameplay parity and Academy integration
 
-The [schema 6 trial](../jkx-sourcemap-qualification.md#schema-6-qualification)
-reproduces the schema 5 live register. Keep the current submodule pinned
-until resolverator DB10 qualification and a final comparison at cutover.
+[DB10 qualification](../jkx-sourcemap-qualification.md#schema-6-qualification)
+matched the schema 5 dashboard and ownership outputs. JKX now pins
+schema 6 and edits through the warm resolverator workspace.
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
@@ -24,13 +24,13 @@ In parallel with this sequence, establish the dashboard baseline. Use the [four-
 
 ## Dashboard implementation plan
 
-The [generated dashboard](../jkx-sourcemap.md) now covers the fourteen source areas. The first [register](../../../tools/jkx/sourcemap/) pass spans all fourteen, including Academy objectives, dials and datapad pages. The audit preserves numbered Outcast SP row IDs and MP semantic links separately from scored outcomes. Review adjacent or partial mappings before assigning credit. Registration of the remaining responsibilities and approval of the four denominators are still open.
+The [generated dashboard](../jkx-sourcemap.md) now covers the fourteen source areas. The first [register](../../../tools/jkx/sourcemap-db/) pass spans all fourteen, including Academy objectives, dials and datapad pages. The audit preserves numbered Outcast SP row IDs and MP semantic links separately from scored outcomes. Review adjacent or partial mappings before assigning credit. Registration of the remaining responsibilities and approval of the four denominators are still open.
 
 Run the [reproduction commands](../jkx-sourcemap.md#reproduction) after updating a crosswalk. Run `python tools/tests/jkx_sourcemap_dashboard.py` for the scoring checks. The local `--audit` export lists assignments, including unmapped functions. Treat file-level subsystem labels as review suggestions. A Force decision in a saber file can have a different primary owner.
 
 The second register pass covers 81 responsibilities, including MP holdables, saber specials, infantry and Jedi decisions, cinematic scheduling and the Yavin tree sequence. Use `outcomeEvidence` to link a later result to just the affected outcome. For example, the later Speed test establishes walking speed after natural expiry while the earlier test still supplies activation and cancellation evidence. Neither establishes sustained running acceleration.
 
-The third pass brings the register to 210 responsibilities. It expands squad and droid behavior, mission tasks, movement, saber contact and flight, and distinguishes the [ordinary leap](../../../tools/jkx/sourcemap/) from Academy's hilt and style choices. The MP detpack entry now includes the later zero-ammo selection test. Historical runs remain dated evidence. Review the unresolved Academy candidates and remaining unassigned definitions before approving scope.
+The third pass brings the register to 210 responsibilities. It expands squad and droid behavior, mission tasks, movement, saber contact and flight, and distinguishes the [ordinary leap](../../../tools/jkx/sourcemap-db/) from Academy's hilt and style choices. The MP detpack entry now includes the later zero-ammo selection test. Historical runs remain dated evidence. Review the unresolved Academy candidates and remaining unassigned definitions before approving scope.
 
 The fourth pass reaches 330 responsibilities. The [Outcast crosswalk coverage table](../jkx-sourcemap.md#outcast-crosswalk-coverage) tracks assignments for each numbered SP report and the MP semantic crosswalk. All 497 distinct paired SP definitions and 175 mapped MP definitions have assignments. The network, match rules and bot reports also supply unnumbered findings on replay, respawn, scoring and route choices. Use the audit export to review unassigned definitions outside the structured pairings. Keep Academy name matches unresolved until their callers and decisions have been compared.
 
@@ -2044,11 +2044,11 @@ in Q1 before deciding which jobs to move to setup.
 
 ### Ownership migration
 
-Use the existing schema 5 [sharing reviews](../jkx-sourcemap.md#implementation-sharing) to guide placement across JK2SP, JK2MP, JK3SP and JK3MP in one game DLL. Keep the X campaign paused during this structural pass. Preserve its open outcomes and evidence.
+Use the projected [sharing reviews](../jkx-sourcemap.md#implementation-sharing) to guide placement across JK2SP, JK2MP, JK3SP and JK3MP in one game DLL. Keep the X campaign paused during this structural pass. Preserve its open outcomes and evidence.
 
 Before moving code, use clangd-resolverator's `ROADMAP.md` DB0a–DB0d checks to establish reference build coverage. JKX tooling selects OpenJK CMake targets, reconstructs Raven JK2MP project commands and records original release contexts separately. Keep generated `compile_commands.json` files untracked. Use `builddir/compile_commands.json` for JKX and trace its four runtime variants independently of compiler profiles.
 
-L0 can capture the schema 5 baseline now. Before L1–L7 rely on the new store, compare the DB10 handoff against that baseline, including stable IDs, review history, ownership counts and scores. Attach the per-target diagnostic report to the comparison. Record missing contexts with an owner and next check before moving any affected decision.
+L0 has the DB10 storage handoff for 6,597 placements across 3,305 mappings. Before L1–L7 use the new store for placement, reconcile the 14 changed reverse anchors against current JKX. Attach the per-target diagnostic report to the comparison. Record missing contexts with an owner and next check before moving any affected decision.
 
 | Stage | Work | Exit check |
 |---|---|---|
@@ -2108,7 +2108,7 @@ Bring forward only the prerequisite needed to exercise a blocked path. Record it
 
 Follow steps 7–9 in order across JK2SP, JK2MP, JK3SP and JK3MP. Build on the [player checks](../jkx-player-source-inventory.md#integrated-player-checks-at-35cb38c35) and [combat checks](../jkx-combat-source-inventory.md#combat-qualification-december-2026). Reuse command processing, animation channels, native collision, damage, scoring and death handling. Reopen their outstanding outcomes when the required producer becomes available.
 
-At `02cb93445` the [register](../../../tools/jkx/sourcemap/) contains **661 partial or missing outcomes** in these three subsystems. Each outcome counts once per applicable variant here. The README weights progress by responsibility. Inactive paths stay visible separately.
+At `02cb93445` the [register](../../../tools/jkx/sourcemap-db/) contains **661 partial or missing outcomes** in these three subsystems. Each outcome counts once per applicable variant here. The README weights progress by responsibility. Inactive paths stay visible separately.
 
 | Campaign and crosswalk | Responsibilities | Implemented | Partial | Missing | Inactive |
 |---|---:|---:|---:|---:|---:|
@@ -2179,7 +2179,7 @@ Carry unresolved hilt drops into S8 and missing Siege grants into class and load
 
 These three subsystems cover steps 10–14. Recheck advanced acrobatics and combat restrictions in S4 and S9, then let NPCs and Jedi request the same verified actions. Keep common behavior and specialists in one NPC campaign with separate qualification at N9 and N19.
 
-At `82615e790` the [register](../../../tools/jkx/sourcemap/) contains **422 responsibilities and 850 partial or missing outcomes** in these subsystems. Each outcome counts once per applicable variant. The [GitHub README](../../../.github/README.md) weights responsibilities separately. Neither measure establishes live verification.
+At `82615e790` the [register](../../../tools/jkx/sourcemap-db/) contains **422 responsibilities and 850 partial or missing outcomes** in these subsystems. Each outcome counts once per applicable variant. The [GitHub README](../../../.github/README.md) weights responsibilities separately. Neither measure establishes live verification.
 
 | Campaign and crosswalk | Responsibilities | Partial | Missing | JK2SP left | JK2MP left | JK3SP left | JK3MP left | Total left |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -2321,7 +2321,7 @@ Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Fo
 
 #### Campaign checks and next dependencies
 
-Work in batches of **one to three complete milestones per turn**. Reuse shared, SP and MP agents on disjoint files. Trace Git history and warm clangd-rslvr callers, preserve relevant source rationale and keep structural changes separate from behavior corrections. Update schema 5 evidence, the owning crosswalk and the dashboard with each stage. Follow [batched qualification](../jkx-sourcemap-qualification.md) for incremental Release builds, deterministic fixtures at batch boundaries and grouped live checks.
+Work in batches of **one to three complete milestones per turn**. Reuse shared, SP and MP agents on disjoint files. Trace Git history and warm clangd-rslvr callers, preserve relevant source rationale and keep structural changes separate from behavior corrections. Update schema 6 evidence, the owning crosswalk and the dashboard with each stage. Follow [batched qualification](../jkx-sourcemap-qualification.md) for incremental Release builds, deterministic fixtures at batch boundaries and grouped live checks.
 
 | Gate | Live checks |
 |---|---|
@@ -2332,7 +2332,7 @@ Work in batches of **one to three complete milestones per turn**. Reuse shared, 
 
 ### Four campaigns after Jedi AI
 
-The [register](../../../tools/jkx/sourcemap/) at `10572a9` has **1,258 partial or missing outcomes across 528 responsibilities** in these seven subsystems. Each outcome is counted once per applicable variant. These unweighted counts size the work. Use the [dashboard](../jkx-sourcemap.md) for weighted completion and verification.
+The [register](../../../tools/jkx/sourcemap-db/) at `10572a9` has **1,258 partial or missing outcomes across 528 responsibilities** in these seven subsystems. Each outcome is counted once per applicable variant. These unweighted counts size the work. Use the [dashboard](../jkx-sourcemap.md) for weighted completion and verification.
 
 | Subsystem | Partial | Missing | JK2SP | JK2MP | JK3SP | JK3MP | Open |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -2649,7 +2649,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 
 ### First campaign batches
 
-Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/). These are starting points for each batch. Check existing outcomes before changing code.
+Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap-db/). These are starting points for each batch. Check existing outcomes before changing code.
 
 | Batch | Scope and example IDs | Acceptance |
 |---|---|---|
@@ -2765,7 +2765,7 @@ JK2SP moved from 15 to 41 of 47, JK2MP from 7 to 20 of 25, JK3SP from 17 to 51 o
 <details>
 <summary>Reproduce the scope by stable responsibility ID</summary>
 
-Count each status key under each variant of the following IDs once. Use the partitioned register at `tools/jkx/sourcemap/` and the original `tools/jkx/sourcemap.json` at the baseline in the local `main-legacy` archive.
+Count each status key under each variant of the following IDs once. Use the service-backed register at `tools/jkx/sourcemap-db/` and the original `tools/jkx/sourcemap.json` at the baseline in the local `main-legacy` archive.
 
 - P0 · `systems.frame`, `systems.lifetime`, `systems.save`, `systems.timer-cleanup`, `systems.timer-expiry`, `systems.level-startup`, `systems.level-shutdown`, `systems.npc-client-storage`, `systems.save-eligibility`, `systems.travel`, `systems.campaign-start`, `systems.spawn-shield`, `npc.spawn-effects`, `npc.spawn-flags`, `npc.spawn-safety`, `mission.interpreter-lifetime`, `mission.task-save`, `mission.interrupt`, `presentation.client-reset`, `bots.reset`, `bots.library-lifetime`, `systems.entity-occupancy`, `mission.autosave`, `mission.spawn-loops`, `presentation.selector-restore`, `saber.style-persistence`, `modes.respawn`.
 - P1 · `player.humanoid-binding`, `player.pose-bounds`, `player.network-appearance`, `player.academy-appearance`, `presentation.remote-weapon-binding`, `presentation.network-model-reset`, `presentation.npc-client-lifetime`, `presentation.deferred-models`, `npc.model-overrides`, `npc.random-appearance`, `presentation.corpse-pose`, `player.jump-attack-hull`, `saber.blade-history`.
@@ -2822,7 +2822,7 @@ P2 MP landing and roll holds need movement commands from P3. Academy's grapple a
 
 #### P0–P2 evidence through 5e5791849
 
-Against 560819aa8, 61 additional outcomes have implementation evidence. JK2SP gained 20, JK2MP 9, JK3SP 24 and JK3MP 8. Two other MP outcomes advanced from missing to partial. The register now stores each subsystem in [its own file](../../../tools/jkx/sourcemap/) with the original review history and order.
+Against 560819aa8, 61 additional outcomes have implementation evidence. JK2SP gained 20, JK2MP 9, JK3SP 24 and JK3MP 8. Two other MP outcomes advanced from missing to partial. The register now stores each subsystem in [its own file](../../../tools/jkx/sourcemap-db/) with the original review history and order.
 
 - P0 verified both campaign checkpoint callbacks before saving and once only after reload. Academy also created its separate level-start checkpoint. The SP script adapter cannot supply Academy MP task or timer owners. The current MP seeker and sentry are inventory controllers, and bots occupy player slots. None creates a retail NPC client.
 - P1 verified Jan's target reacquisition and Kejim Post → Yavin1b → Pit → Pit2 with the refreshed actor definitions. Replicated limb loss and Academy NPC model indices still need network state. The existing Horde entity definition alone cannot describe per-instance Academy saber, skin and surface changes.
