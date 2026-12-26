@@ -18,6 +18,7 @@
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
 #include "src/tools/q3converter/Q3Score.h"
+#include "src/tools/q3converter/Q3HudMenu.h"
 #include "src/tools/q3converter/Q3DuelistScale.h"
 #include "src/tools/q3converter/Q3ItemIndex.h"
 #include "src/tools/q3converter/Q3WeaponFields.h"
@@ -57,6 +58,32 @@ void Check( bool condition, const char *message ) {
 		fprintf( stderr, "%s\n", message );
 		exit( 1 );
 	}
+}
+
+void TestMenuLayout( ) {
+	static const char source[] = "{ rect 20 30 180 120 border 1 borderSize 2 "
+								 "itemDef { name Weapons group Tabs visible 1 decoration rect 0 0 30 10 } "
+								 "itemDef { name weapons group tabs visible 1 rect -5 7 -90 40 border 1 "
+								 " elementHeight 16 mouseEnter { show button_glow setitemrect button_glow 8 9 10 11 } "
+								 " action { if test { hide other } } } }";
+	idLexer			  lexer( source, sizeof( source ) - 1, "Classic menu", hudLexerFlags );
+	hudWindow_t		  menu;
+	idList<hudWindow_t> items;
+	Check( ReadHudWindow( lexer, menu, &items ) && items.Num( ) == 2, "repeated item names in source order" );
+	const hudWindow_t &control = items[ 1 ];
+	Check( items[ 0 ].decoration && !items[ 0 ].action && control.action && control.visible &&
+			   control.name == "weapons" && control.group == "tabs" && control.elementHeight == 16 &&
+			   control.glowRect == idVec4( 8, 9, 10, 11 ),
+		   "button and label ownership" );
+	const idVec4 rect = MenuScreenRect( menu.rect, control.rect, menu.borderSize, control.borderSize );
+	Check( rect == idVec4( 18, 40, -90, 40 ) && control.rect.x == -5, "two borders and signed client extents" );
+	static const char full[] = "{ rect 10 15 50 80 fullScreen 1 }";
+	idLexer			  screen( full, sizeof( full ) - 1, "full menu", hudLexerFlags );
+	hudWindow_t		  parent;
+	Check( ReadHudWindow( screen, parent, &items ) && parent.rect == idVec4( 0, 0, 640, 480 ), "full menu canvas" );
+	static const char malformed[] = "{ itemDef { mouseEnter { setitemrect button_glow 1 2 } } }";
+	idLexer			  bad( malformed, sizeof( malformed ) - 1, "bad hover", hudLexerFlags );
+	Check( !ReadHudWindow( bad, parent, &items ), "reject incomplete hover rectangle" );
 }
 
 static_assert( jkx::InitialVisrangeJK3( -1, 0 ) == 1024 );
@@ -995,6 +1022,7 @@ int main( int argc, char **argv ) {
 	const bool siege = argc > 1 && !strcmp( argv[ 1 ], "--siege-profiles" );
 	Check( argc == 1 || siege || ( argc == 4 && !strcmp( argv[ 1 ], "--score" ) ),
 		   "--score <jk2 dms.dat> <jk3 dms.dat> or --siege-profiles path.scl ... path.team ... path.siege ..." );
+	TestMenuLayout( );
 	TestBotGroups( );
 	TestRavenLists( );
 	TestScoreProfiles( );

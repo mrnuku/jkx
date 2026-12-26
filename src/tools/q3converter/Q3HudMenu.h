@@ -1,4 +1,5 @@
 #pragma once
+#include "Q3MenuLayout.h"
 
 namespace q3converter {
 
@@ -28,6 +29,15 @@ inline bool HudMenuFiles( const char *text, int length, idStrList &files ) {
 }
 
 struct hudWindow_t {
+	idStr  group;
+	idVec4 glowRect		 = vec4_zero;
+	int	   elementHeight = 0;
+	int	   border		 = 0;
+	float  borderSize	 = 1.0f;
+	bool   visible		 = false;
+	bool   decoration	 = false;
+	bool   action		 = false;
+	bool   fullScreen	 = false;
 	idStr  name;
 	idStr  background;
 	idVec4 rect	   = vec4_zero;
@@ -36,7 +46,20 @@ struct hudWindow_t {
 	bool   colored = false;
 };
 
-inline bool ReadHudWindow( idLexer &lex, hudWindow_t &window, idList<hudWindow_t> *items ) {
+inline bool HudVector( idLexer &lex, idVec4 &values ) {
+	for ( int i = 0; i < 4; ++i ) {
+		const bool negative = lex.CheckTokenString( "-" );
+		idToken	   number;
+		if ( !lex.ReadToken( &number ) || number.type != TT_NUMBER ) {
+			return false;
+		}
+		values[ i ] = ( negative ? -1 : 1 ) * number.GetFloatValue( );
+	}
+	return true;
+}
+
+// Keep the authored hover bounds. Other script tokens never become native commands.
+inline bool HudMouseEnter( idLexer &lex, hudWindow_t &window ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -49,12 +72,75 @@ inline bool ReadHudWindow( idLexer &lex, hudWindow_t &window, idList<hudWindow_t
 			if ( !lex.SkipBracedSection( false ) ) {
 				return false;
 			}
+		} else if ( !token.Icmp( "setitemrect" ) ) {
+			if ( !lex.ReadToken( &token ) || token == "}" ) {
+				return false;
+			}
+			if ( !token.Icmp( "button_glow" ) && !HudVector( lex, window.glowRect ) ) {
+				return false;
+			}
+		}
+	}
+	return false;
+}
+
+inline bool ReadHudWindow( idLexer &lex, hudWindow_t &window, idList<hudWindow_t> *items ) {
+	if ( !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	idToken token;
+	while ( lex.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			if ( items && window.fullScreen ) {
+				window.rect	 = idVec4( 0, 0, 640, 480 );
+				window.sized = true;
+			}
+			return true;
+		}
+		if ( token == "{" ) {
+			if ( !lex.SkipBracedSection( false ) ) {
+				return false;
+			}
 		} else if ( !token.Icmp( "itemDef" ) && items ) {
 			hudWindow_t item;
 			if ( items->Num( ) >= 512 || !ReadHudWindow( lex, item, NULL ) ) {
 				return false;
 			}
 			items->Append( item );
+		} else if ( !token.Icmp( "decoration" ) ) {
+			window.decoration = true;
+		} else if ( !token.Icmp( "action" ) ) {
+			if ( !lex.SkipBracedSection( ) ) {
+				return false;
+			}
+			window.action = true;
+		} else if ( !token.Icmp( "mouseEnter" ) ) {
+			if ( !HudMouseEnter( lex, window ) ) {
+				return false;
+			}
+		} else if ( !token.Icmp( "group" ) ) {
+			if ( !lex.ReadToken( &token ) || token == "}" ) {
+				return false;
+			}
+			window.group = token;
+			window.group.ToLower( );
+		} else if ( !token.Icmp( "border" ) || !token.Icmp( "borderSize" ) || !token.Icmp( "visible" ) ||
+					!token.Icmp( "fullScreen" ) || !token.Icmp( "elementHeight" ) ) {
+			idToken number;
+			if ( !lex.ReadToken( &number ) || number.type != TT_NUMBER ) {
+				return false;
+			}
+			if ( !token.Icmp( "border" ) ) {
+				window.border = number.GetIntValue( );
+			} else if ( !token.Icmp( "borderSize" ) ) {
+				window.borderSize = number.GetFloatValue( );
+			} else if ( !token.Icmp( "visible" ) ) {
+				window.visible = number.GetIntValue( ) != 0;
+			} else if ( !token.Icmp( "fullScreen" ) ) {
+				window.fullScreen = number.GetIntValue( ) != 0;
+			} else {
+				window.elementHeight = number.GetIntValue( );
+			}
 		} else if ( !token.Icmp( "name" ) ) {
 			if ( !lex.ReadToken( &token ) ) {
 				return false;
@@ -70,12 +156,8 @@ inline bool ReadHudWindow( idLexer &lex, hudWindow_t &window, idList<hudWindow_t
 		} else if ( !token.Icmp( "rect" ) || !token.Icmp( "forecolor" ) ) {
 			const bool rect	  = !token.Icmp( "rect" );
 			idVec4	  &values = rect ? window.rect : window.color;
-			for ( int i = 0; i < 4; ++i ) {
-				const bool negative = lex.CheckTokenString( "-" );
-				if ( !lex.ReadToken( &token ) || token.type != TT_NUMBER ) {
-					return false;
-				}
-				values[ i ] = ( negative ? -1 : 1 ) * token.GetFloatValue( );
+			if ( !HudVector( lex, values ) ) {
+				return false;
 			}
 			( rect ? window.sized : window.colored ) = true;
 		}
@@ -173,7 +255,8 @@ inline bool ReadHudMenus( const char *text, int length, bool academy, idDict &la
 			}
 			// Menu rectangles can have a negative extent. Adding the menu
 			// origin does not flip the right panel's coordinate system.
-			const idVec4 rect( menu.rect.x + item.rect.x, menu.rect.y + item.rect.y, item.rect.z, item.rect.w );
+			const idVec4 rect = MenuScreenRect( menu.rect, item.rect, menu.border ? menu.borderSize : 0,
+												item.border ? item.borderSize : 0 );
 			if ( key == "score_line" ) {
 				layout.SetFloat( "score_x", rect.x );
 				layout.SetFloat( "score_y", rect.y );

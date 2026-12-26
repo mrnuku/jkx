@@ -22,3 +22,15 @@ constexpr bool ForceRowVisibilityX6( bool academy ) {
 }
 
 static_assert( ForceRowVisibilityX6( false ) && ForceRowVisibilityX6( true ) );
+
+static_assert( jkx::MenuMatches( "Group", "group", "GROUP" ) );
+static_assert( jkx::MenuMatches( "accept", "group", "GROUP" ) );
+static_assert( !jkx::MenuMatches( "accept2", nullptr, "accept" ) );
+static_assert( !jkx::MenuMatches( nullptr, nullptr, "group" ) );
+static_assert( jkx::MenuCondition( "", "1", false ) );
+static_assert( jkx::MenuCondition( "1; 2 ; \"a b\"", "A B", true ) );
+static_assert( !jkx::MenuCondition( "1; 2 ; \"a b\"", "2", false ) );
+static_assert( jkx::MenuCondition( "1;2", "10", false ) );
+static_assert( jkx::MenuCondition( "\"t1_sour\" ignored", "t1_rail;T1_SOUR", true, true ) );
+static_assert( !jkx::MenuCondition( "t1_sour ignored", "ignored t1_sour2", true, true ) );
+static_assert( jkx::MenuCondition( "t1_sour", "", false, true ) );

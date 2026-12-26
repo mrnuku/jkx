@@ -1,6 +1,7 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "Q3MenuLayout.h"
 #include "Q3MapList.h"
 #include "Q3DuelistScale.h"
 #include "Q3NPCProfile.h"
