@@ -10057,6 +10057,10 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	testFile_t			file;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway_join", &file, result ),
 		   "ICARUS rejected the authored hall2b named ROFF join" );
+	int effect = -1;
+	Check( view.FindAffect( "HALL2B", false, effect ) && effect == icarusView_t::FIRST_INSTRUCTION &&
+			   !view.FindAffect( "hall2b", true, effect ) && !view.FindAffect( "missing", false, effect ),
+		   "literal AFFECT lookup must distinguish names and queue modes" );
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	char		expected[ 96 ];

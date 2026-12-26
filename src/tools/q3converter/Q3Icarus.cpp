@@ -328,6 +328,28 @@ bool icarusView_t::ReadMember( const icarusInstruction_t &instruction, int index
 	return true;
 }
 
+// Byte offsets change when an earlier instruction changes length. Bind a
+// correction only when its receiver and queue mode identify a unique AFFECT.
+bool icarusView_t::FindAffect( const char *receiver, bool insert, int &offset ) const {
+	int					found = -1;
+	icarusInstruction_t op;
+	for ( int at = FIRST_INSTRUCTION; ReadInstruction( at, op ); at = op.nextOffset ) {
+		icarusMember_t name;
+		icarusMember_t mode;
+		if ( op.opcode != ID_AFFECT || op.memberCount != 2 || !ReadMember( op, 0, name ) || !name.Text( ) ||
+			 idStr::Icmp( name.Text( ), receiver ) != 0 || !ReadMember( op, 1, mode ) || mode.type != TK_FLOAT ||
+			 ReadU32( mode.data ) != EncodedIdentifier( insert ? TYPE_INSERT : TYPE_FLUSH ) ) {
+			continue;
+		}
+		if ( found >= 0 ) {
+			return false;
+		}
+		found = op.offset;
+	}
+	offset = found;
+	return found >= 0;
+}
+
 const char *icarusView_t::LiteralDependency( const icarusInstruction_t &instruction ) const {
 	if ( error != ICARUS_OK || instruction.offset < FIRST_INSTRUCTION || instruction.offset > size - 9 ||
 		 instruction.memberCount == 0 || ( instruction.opcode != ID_SET && instruction.opcode != ID_RUN ) ) {

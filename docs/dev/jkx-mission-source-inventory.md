@@ -12,6 +12,11 @@ as source strings. The native BSP fixture checks the final links, count and
 missing parameter slots. In-game timing and death dispatch remain unverified.
 Neither MP variant uses these campaign orders.
 
+The native IBI reader selects a literal AFFECT by receiver and INSERT or
+FLUSH mode. Multiple matches are ambiguous. A focused fixture resolves
+hall2b case-insensitively and rejects a different mode and an absent name.
+This check concerns binding only. ICARUS still owns execution order.
+
 ## Native behavior registration and recursive linking
 
 Both SP g_spawn tables map the same 15 keys to BSET slots. In OpenJK
