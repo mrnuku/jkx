@@ -900,3 +900,17 @@ Apply hunter protection at the existing team-damage gate unless the attack bypas
 TossClientItems and NPC_ParseParms distinguish saberColor2 on blade two from saber2Color on the second hilt. Test named and random blades through death and exchange with g_saberPickuppableDroppedSabers enabled, then repeat with it disabled. Refresh duelist profiles and campaign-beasts. Academy has the three pickup models and w_pkup audio, but lacks both Mark actor GLMs and their rigs. The character conversion owner needs a valid rig before an Academy-only Mark encounter can be qualified.
 
 [Batch qualification](jkx-sourcemap-qualification.md#x0-pickup-follow-up) records executable checks separately.
+
+### DB10 inline reconciliation
+
+Three mappings reference `BossEffect`. The two scepter paths
+(`jedi.scepter-contact.sp.inline` and `jedi.scepter-slam.sp.candidate`)
+consume the Academy list. `npc.galak-dying.sp.n17b` consumes the Outcast
+mech list. The native exporter shares the sound binding operation across
+both lists. Each combat decision retains its own title.
+
+`jedi.scepter-contact.sp.inline` target 5 supports [Tavion's JK3SP contact decision](jkx-jedi-source-inventory.md#review-jedi-scepter-contact). Commit `6927e9b7f` changed the body, structure and dependencies of [BossEffect](../../src/tools/q3converter/Q3BossEffects.inl "BossEffect"). Its sound stage previously decoded and wrote a private WAV for each cue and reference index. It now writes the sample path returned by [BindCampaignSound](../../src/tools/q3converter/Q3Convert.cpp "BindCampaignSound") into the sound shader. The resolver selects a retail member and publishes or reuses its title-relative wave. A failed binding still aborts the export. Commit `c679c2eab` also changed [BossMaterial](../../src/tools/q3converter/Q3BossEffects.inl "BossMaterial") to bind retail images and diagnose conflicting shaders.
+
+[ExportBossEffects](../../src/tools/q3converter/Q3BossEffects.inl "ExportBossEffects") reads the Academy scepter list for [duelist conversion](../../src/tools/q3converter/Q3Duelists.inl) and the Outcast mech list for [Galak conversion](../../src/tools/q3converter/Q3Academy.cpp). Both banks depend on the media change. Only Academy's duelist definitions bind `fx_scepterImpact` and `fx_scepterSlam` for [ScepterDamageJK3](../../src/game/jkx/jk3sp/ai/JediSpecial.inl "jkxJedi::ScepterDamageJK3"). [InSpecialMoveJK3](../../src/game/jkx/jk3sp/ai/JediSpecial.inl "jkxJedi::InSpecialMoveJK3") still schedules the held beam and latched slam separately. The shared converter adds no Outcast or multiplayer execution of this contact rule.
+
+Refresh target 5 with its previous descriptor retained and keep the JK3SP participant set. Check the generated sound shaders, material references and effect playback in loose and packed exports for both titles. Contact timing and hit-window parity remain partial. This source review establishes no new runtime coverage.
