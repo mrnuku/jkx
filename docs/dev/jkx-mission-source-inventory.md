@@ -30,8 +30,26 @@ radar mover callback with four branch-local camera releases. The wait
 callback has no synthetic hold and the rescue pose release goes straight
 to the authored yaw change. Kejim Base retained the alternating timed
 USE sequence with no shutdown wrapper. Yavin1b exported 391,416 bytes.
-This verifies translation only. Check Jan's sight and escort recovery,
-camera exit on each rotation and post-shutdown damage in live play.
+Those exports verified translation only.
+
+Follow-up with `tools/tests/jkx_kejim_callbacks.py` used the loose Post
+and Base maps under `.install`, hidden Vulkan and a muted isolated SP
+profile. The checks invoke the converted callbacks in a live map.
+They do not traverse the missions from start to finish.
+
+- Post runner 338 put Jan in `bs_default` with the leader release flag set.
+  Runner 301 released a controlled console pose and crouched Jan while
+  preserving ignore-enemies. Rescue cleared crouch. Only the subsequent
+  explicit combat order cleared ignore-enemies.
+- The first dish rotation advanced the angle variable from 0 to 1.
+  Two camera samples matched the radar marker. The third returned to
+  the player. The remaining three branches have translation evidence only.
+- Base remains a development map with a leak. An isolated `dmap savePath
+  noFlood noAAS` build allowed the callback check. Runner 557 removed
+  hurt trigger 133 and steam emitter 545. Runner 1563 continued to wait
+  and logged empty coolant lookups at both byte offsets 118 and 50.
+  The test did not measure player damage or qualify navigation and lighting.
+
 The existing deferred shake1 callback and unsupported commander remain.
 
 ## Outcast runner extraction
