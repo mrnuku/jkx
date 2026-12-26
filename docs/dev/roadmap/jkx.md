@@ -1861,6 +1861,17 @@ See [map preparation](#q7-lighting-and-map-reuse) for console and hidden
 worker checks and [enhancement controls](../jkx-on-demand.md#enhancement-controls)
 for the optional texture cache.
 
+#### Q9 release qualification
+
+The Windows packager now follows the engine's mandatory pack list, including
+`pak3.pk4` and `zpak_english_awakening.pk4`. JKX omits the bulk Quake 4
+loading screens and grids. See [release checks](../jkx-on-demand.md#building-and-staging)
+for the ZIP audit and runtime prerequisites. In the retained two-title
+installation, `sha256sum -c installation.sha256` accepted all 14 PK4s.
+The four loose NetRadiant preview/profile checks passed. The staged editor
+importer read four meshes each for the ceiling turret and chair, with
+836 and 758 triangles respectively.
+
 #### PK3 inventory baseline
 
 The native `jkxQ3Convert --title jk2 inventory "<retail base>"` command

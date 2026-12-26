@@ -13,15 +13,70 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import convert_kejim_campaign as campaign
 from jkx_runtime import WINDOWS_CLIENT, WINDOWS_ICON, module_filename
 from jkx_version import archive_name
+from openq4_pak import OPENQ4_CONTENT_PACKS
+from windows_runtime import _read_pe_import_names
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "tools/release/jkx"
 GAME_DLL = module_filename("win32")
 FILES = (
     WINDOWS_CLIENT, WINDOWS_ICON, "renderer-gl_x64.dll", "OpenAL32.dll",
-    f"baseoq4/{GAME_DLL}", "baseoq4/mod.json", "baseoq4/pak0.pk4",
+    f"baseoq4/{GAME_DLL}", "baseoq4/mod.json",
+    # Match ValidateOpenQ4Paks. JKX can omit the bulk Q4 grids and loadscreens
+    # but the engine verifies every other pack even when playing a mod.
+    *(f"baseoq4/{pack.name}" for pack in OPENQ4_CONTENT_PACKS if not (pack.client_only and pack.bulk)),
     f"jkx/{GAME_DLL}", "jkx/mod.json", "jkx/jkx.pk4",
 )
+VULKAN = "renderer-vk_x64.dll"
+INFERENCE = "jkx-inference.dll"
+SYSTEM_DLLS = frozenset("""
+    advapi32 bcrypt comdlg32 crypt32 dbghelp dwmapi gdi32 imm32 iphlpapi kernel32 msvcrt
+    ntdll ole32 oleaut32 opengl32 psapi rpcrt4 setupapi shell32 shlwapi ucrtbase user32
+    userenv version winhttp winmm ws2_32
+""".split())
+
+
+def runtime_members(runtime, on_demand):
+    """Verify direct and transitive PE imports without loading any of the binaries."""
+    names = [*FILES]
+    if on_demand:
+        names.append(VULKAN)
+    if INFERENCE in _read_pe_import_names(runtime / WINDOWS_CLIENT):
+        names.append(INFERENCE)
+    local = {name.lower() for name in names if "/" not in name}
+    prerequisites = set()
+    for name in names:
+        path = runtime / name
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+            raise ValueError(f"Missing or invalid staged file: {path}")
+        if path.suffix not in {".dll", ".exe"}:
+            continue
+        imports = _read_pe_import_names(path)
+        with path.open("rb") as stream:
+            stream.seek(0x3c)
+            stream.seek(int.from_bytes(stream.read(4), "little"))
+            if not imports or stream.read(6) != b"PE\0\0\x64\x86":
+                raise ValueError(f"Expected Windows x64 binary: {path}")
+        for dll in imports - local:
+            if dll.startswith(("api-ms-win-", "ext-ms-win-")) or dll.removesuffix(".dll") in SYSTEM_DLLS:
+                continue
+            if re.fullmatch(r"(?:msvcp|vcomp|vcruntime)140(?:_[12])?\.dll", dll):
+                prerequisites.add(dll)
+            else:
+                raise ValueError(f"Unresolved release dependency: {name} imports {dll}")
+    if prerequisites:
+        print("Requires Microsoft Visual C++ x64 Redistributable:", ", ".join(sorted(prerequisites)))
+    # ValidateOpenQ4Paks uses the MD5 strings compiled into this exact executable.
+    # Don't distribute an incrementally staged mixture which fails at first start.
+    client = (runtime / WINDOWS_CLIENT).read_bytes()
+    for spec in OPENQ4_CONTENT_PACKS:
+        member = f"baseoq4/{spec.name}"
+        if member in names:
+            with (runtime / member).open("rb") as stream:
+                digest = hashlib.file_digest(stream, "md5").hexdigest()
+            if digest.encode("ascii") not in client:
+                raise ValueError(f"{member} does not match the staged {WINDOWS_CLIENT} pack table")
+    return names
 
 
 def recipe():
@@ -231,7 +286,7 @@ def add_on_demand(archive, temp, args):
     from jkx_catalog import catalog, lighting_maps
 
     archive.writestr("jkx/catalog.cfg", catalog())
-    archive.write(args.runtime / "renderer-vk_x64.dll", "renderer-vk_x64.dll")
+    archive.write(args.runtime / VULKAN, VULKAN)
     if args.baked_maps:
         grids = temp / "grids.pk4"
         build_lighting(grids, lighting_maps(), args.baked_maps)
@@ -275,6 +330,9 @@ def main():
     args.output.parent.mkdir(exist_ok=True, parents=True)
     if args.output.exists():
         parser.error("Choose a new ZIP filename")
+    members = runtime_members(args.runtime, args.on_demand)
+    if args.upscale_pack and INFERENCE not in members:
+        parser.error("--upscale-pack requires an inference-enabled Windows client")
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         product = Path(temp) / args.output.name
         with ZipFile(product, "x", ZIP_DEFLATED, compresslevel=1) as archive:
@@ -287,16 +345,13 @@ def main():
                     grids = Path(temp) / "jkx_grids.pk4"
                     build_grids(grids, plan, args.baked_maps, args.pit2)
                     archive.write(grids, "jkx/jkx_grids.pk4", compress_type=0)
-            if b"jkx-inference.dll" in (args.runtime / WINDOWS_CLIENT).read_bytes().lower():
-                archive.write(args.runtime / "jkx-inference.dll", "jkx-inference.dll")
-            elif args.upscale_pack:
-                parser.error("--upscale-pack requires an inference-enabled Windows client")
-            for name in FILES:
-                archive.write(args.runtime / name, name)
+            for name in members:
+                if name != VULKAN:  # already emitted by add_on_demand
+                    archive.write(args.runtime / name, name)
             for name in ("LICENSE", "LICENSING.md", "CONTRIBUTORS.md"):
                 archive.write(ROOT / name, name)
             for path in sorted((ROOT / "LICENSES").rglob("*")):
-                if path.is_file():
+                if path.is_file() and not path.is_symlink() and path.suffix.lower() in {".txt", ".rtf"}:
                     archive.write(path, path.relative_to(ROOT))
             if not args.on_demand:
                 for path in sorted(TEMPLATES.iterdir()):

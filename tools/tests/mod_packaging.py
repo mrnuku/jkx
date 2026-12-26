@@ -188,7 +188,7 @@ class ReleaseMapTests(unittest.TestCase):
         def compare(path, digest, actual):
             return check_binding_changes(
                 {key: actual}, {key: dict(binding=stages(old), sha256="before")},
-                {key: "before", old: "image"}, {key: "scene"}, {path: digest})
+                {key: "before", old: "image"}, {key: "scene"}, {path: digest}, relocated=set())
 
         self.assertEqual(compare(new, "image", stages(new)), {old: new})
         other = "textures/jk2/gfx/menus/datapad2.jpg"
