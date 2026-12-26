@@ -14,6 +14,7 @@
 void MountConvertedContent( const char *path );
 
 namespace jkxSetup {
+static bool PrepareMap( const char *name, bool bake );
 #include "Lighting.inl"
 
 namespace {
@@ -204,6 +205,40 @@ idStr Digest( const idStr &path ) {
 
 #include "InstalledScene.inl"
 
+bool Receipt( const idStr &path, const idStr &key ) {
+	size_t	   length  = 0;
+	void	  *data	   = SDL_LoadFile( path, &length );
+	const bool matches = data && length == size_t( key.Length( ) ) && !memcmp( data, key.c_str( ), length );
+	SDL_free( data );
+	return matches;
+}
+
+bool GeometryMatches( const idStr &stem ) {
+	const char *extensions[] = { ".proc", ".cm", ".aas32" };
+	const char *formats[]	 = { "PROC", "CM", "DewmAAS" };
+	idStr		crc;
+	for ( int i = 0; i < 3; ++i ) {
+		SDL_IOStream *file = SDL_IOFromFile( stem + extensions[ i ], "rb" );
+		if ( !file ) {
+			return false;
+		}
+		char		 header[ 129 ];
+		const size_t count = SDL_ReadIO( file, header, sizeof( header ) - 1 );
+		SDL_CloseIO( file );
+		header[ count ] = 0;
+		idLexer lexer( header, int( count ), "geometry", LEXFL_ONLYSTRINGS | LEXFL_NOERRORS | LEXFL_NOWARNINGS );
+		idToken token;
+		if ( !lexer.ReadToken( &token ) || token != formats[ i ] || !lexer.ReadToken( &token ) ||
+			 !lexer.ReadToken( &token ) || !token.Length( ) || token.Length( ) > 10 ||
+			 strspn( token, "0123456789" ) != size_t( token.Length( ) ) ||
+			 ( token.Length( ) == 10 && token.Cmp( "4294967295" ) > 0 ) || ( i && token != crc ) ) {
+			return false;
+		}
+		crc = token;
+	}
+	return true;
+}
+
 bool Complete( const Recipe &r, const idStr &dir ) {
 	for ( int i = 0; i < r.requirements.Num( ); ++i ) {
 		if ( !Regular( dir + "/jkx/" + r.requirements[ i ] ) ) {
@@ -211,7 +246,8 @@ bool Complete( const Recipe &r, const idStr &dir ) {
 			return false;
 		}
 	}
-	return !Regular( dir + "/jkx/maps/" + r.name + ".lin" );
+	const idStr stem = dir + "/jkx/maps/" + r.name;
+	return !Regular( stem + ".lin" ) && !Regular( stem + ".procc" ) && GeometryMatches( stem );
 }
 
 bool Publish( const Recipe &r, const idStr &dir ) {
@@ -244,7 +280,16 @@ bool Publish( const Recipe &r, const idStr &dir ) {
 	return SDL_SaveFile( dir + "/manifest", manifest.c_str( ), manifest.Length( ) );
 }
 
-bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
+struct CachedScene {
+	idStrList geometry;
+	idStrList declarations;
+	idStr	  gridHash;
+	bool	  local = false;
+};
+
+bool Validate( const Recipe &r, const idStr &dir, CachedScene &cached ) {
+	const idStr grid	 = "maps/" + r.name + ".lightgrid";
+	bool		metadata = false;
 	size_t len;
 	char  *bytes = static_cast<char *>( SDL_LoadFile( dir + "/manifest", &len ) );
 	if ( !bytes ) {
@@ -252,7 +297,7 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 	}
 	idStr text = bytes;
 	SDL_free( bytes );
-	if ( !Complete( r, dir ) ) {
+	if ( len != size_t( text.Length( ) ) || !Receipt( dir + "/done-0", r.key ) || !Complete( r, dir ) ) {
 		return false;
 	}
 	idLexer lexer( LEXFL_ONLYSTRINGS | LEXFL_NOFATALERRORS | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOSTRINGCONCAT );
@@ -265,15 +310,27 @@ bool Validate( const Recipe &r, const idStr &dir, idStrList &declarations ) {
 	idStrList checked;
 	while ( lexer.ReadToken( &hash ) ) {
 		if ( hash == "complete" ) {
-			return lexer.ReadTokenOnLine( &key ) && key == r.key && !lexer.ReadToken( &hash ) && !lexer.HadError( ) &&
-				   checked.Num( ) == r.requirements.Num( );
+			cached.local = Receipt( dir + "/done--1", r.key );
+			return metadata == Regular( dir + "/jkx/" + grid ) &&
+				   ( !cached.gridHash.IsEmpty( ) ) == Regular( dir + "/jkx/" + grid + "pack" ) &&
+				   ( !cached.local || !cached.gridHash.IsEmpty( ) ) && lexer.ReadTokenOnLine( &key ) && key == r.key &&
+				   !lexer.ReadToken( &hash ) && !lexer.HadError( ) && checked.Num( ) == r.requirements.Num( );
 		}
 		if ( !lexer.ReadTokenOnLine( &key ) || !Safe( key ) || hash != Digest( dir + "/jkx/" + key ) ) {
 			return false;
 		}
 		if ( key.CheckExtension( ".def" ) || key.CheckExtension( ".mtr" ) || key.CheckExtension( ".sndshd" ) ||
 			 key.CheckExtension( ".skin" ) || key.CheckExtension( ".fx" ) || key.CheckExtension( ".lipsync" ) ) {
-			declarations.Append( key );
+			cached.declarations.Append( key );
+		}
+		const idStr aas = "maps/" + r.name + ".aas";
+		if ( r.requirements.FindIndex( key ) >= 0 || !key.Cmpn( aas, aas.Length( ) ) ) {
+			cached.geometry.Append( key );
+		}
+		if ( key == grid + "pack" ) {
+			cached.gridHash = hash;
+		} else if ( key == grid ) {
+			metadata = true;
 		}
 		if ( r.requirements.FindIndex( key ) >= 0 ) {
 			if ( checked.FindIndex( key ) >= 0 ) {
@@ -672,24 +729,48 @@ bool Launch( const Recipe &r, const idStr &dir, int phase, const Settings *insta
 	return ok;
 }
 
-bool Build( const Recipe &r, const idStr &dir ) {
-	if ( !SDL_CreateDirectory( dir + "/jkx" ) ) {
+bool Build( const Recipe &r, const idStr &dir, const idStr &reuse, const idStrList &geometry, const Lighting &grid,
+			bool bake ) {
+	const idStr stem   = dir + "/jkx/maps/" + r.name;
+	idStr		parent = stem;
+	parent.StripFilename( );
+	if ( !SDL_CreateDirectory( parent ) ) {
 		return false;
 	}
-	if ( !BeginProgress( r.name, false ) ) {
+	if ( !reuse.IsEmpty( ) ) {
+		// Keep the mounted generation intact until the replacement validates.
+		common->Printf( "JKX reusing compiled geometry for %s\n", r.name.c_str( ) );
+		for ( int i = 0; i < geometry.Num( ); ++i ) {
+			const idStr &path = geometry[ i ];
+			if ( !SDL_CopyFile( reuse + "/jkx/" + path, dir + "/jkx/" + path ) ) {
+				return false;
+			}
+		}
+		if ( !SDL_CopyFile( reuse + "/done-0", dir + "/done-0" ) ) {
+			return false;
+		}
+	} else {
+		if ( !BeginProgress( r.name, false ) ) {
+			return false;
+		}
+		const bool ok = Launch( r, dir, 0 );
+		EndProgress( );
+		if ( !ok ) {
+			return false;
+		}
+	}
+	if ( !Complete( r, dir ) ) {
 		return false;
 	}
-	bool ok = Launch( r, dir, 0 );
-	EndProgress( );
-	if ( !ok || !Complete( r, dir ) || !InstallGrid( r.name, dir ) ) {
-		return false;
-	}
-	if ( !Regular( dir + "/jkx/maps/" + r.name + ".lightgridpack" ) && !cvarSystem->GetCVarBool( "r_hiddenWindow" ) &&
-		 AskBake( r.name ) ) {
+	if ( !bake && !grid.hash.IsEmpty( ) ) {
+		if ( !InstallGrid( grid, stem + ".lightgridpack" ) ) {
+			return false;
+		}
+	} else if ( bake || ( !cvarSystem->GetCVarBool( "r_hiddenWindow" ) && AskBake( r.name ) ) ) {
 		if ( !BeginProgress( r.name, true ) ) {
 			return false;
 		}
-		ok = Launch( r, dir, -1 );
+		const bool ok = Launch( r, dir, -1 );
 		EndProgress( );
 		if ( !ok || !Regular( dir + "/jkx/maps/" + r.name + ".lightgridpack" ) ) {
 			return false;
@@ -699,11 +780,12 @@ bool Build( const Recipe &r, const idStr &dir ) {
 }
 
 void Precompute( const idCmdArgs &args ) {
-	if ( !Active( ) || args.Argc( ) != 2 || !q3converter::FindMap( args.Argv( 1 ), "sp", false ) ) {
-		common->Printf( "Use jkxPrepareMap <catalog name> from a configured installation\n" );
+	const bool bake = args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "bake" );
+	if ( !Active( ) || ( args.Argc( ) != 2 && !bake ) || !q3converter::FindMap( args.Argv( 1 ), "sp", false ) ) {
+		common->Printf( "Use jkxPrepareMap <catalog name> [bake] from a configured installation\n" );
 		return;
 	}
-	if ( Prepare( args.Argv( 1 ) ) ) {
+	if ( PrepareMap( args.Argv( 1 ), bake ) ) {
 		common->Printf( "JKX prepared %s\n", args.Argv( 1 ) );
 	}
 }
@@ -1041,6 +1123,10 @@ bool ExportCampaign( const char *title, const char *base, q3converter::campaignO
 }
 
 bool Prepare( const char *name ) {
+	return PrepareMap( name, false );
+}
+
+static bool PrepareMap( const char *name, bool bake ) {
 	if ( !Active( ) ) {
 		return true;
 	}
@@ -1059,19 +1145,31 @@ bool Prepare( const char *name ) {
 	const Recipe *r	   = &compiled;
 	const idStr root = Root( );
 	const idStr dir	 = root + "maps/" + r->key;
-	if ( mounted.FindIndex( dir ) >= 0 && fileSystem->ReadFile( "maps/" + r->name + ".map", nullptr ) > 0 ) {
+	if ( mounted.FindIndex( dir ) >= 0 && fileSystem->ReadFile( "maps/" + r->name + ".proc", nullptr ) > 0 ) {
+		if ( bake && !Receipt( dir + "/done--1", r->key ) ) {
+			common->Warning( "Restart before baking mounted scene %s", name );
+			return false;
+		}
 		return true;
 	}
-	idStrList declarations;
-	if ( !Validate( *r, dir, declarations ) ) {
+	CachedScene cached;
+	const bool	valid = Validate( *r, dir, cached );
+	Lighting	grid;
+	if ( !bake && !( valid && cached.local ) && !ReadGrid( r->name, grid ) ) {
+		common->Warning( "JKX invalid release lighting for %s", name );
+		return false;
+	}
+	if ( !valid || ( !cached.local && ( bake || cached.gridHash != grid.hash ) ) ) {
 		const idStr	 pending = root + va( "pending-%llu", static_cast<unsigned long long>( SDL_GetTicksNS( ) ) );
 		SDL_PathInfo info;
-		if ( SDL_GetPathInfo( pending, &info ) || !Build( *r, pending ) ) {
+		if ( SDL_GetPathInfo( pending, &info ) ||
+			 !Build( *r, pending, valid ? dir : idStr( ), cached.geometry, grid, bake ) ) {
 			common->Warning( "JKX preparation failed for %s. See %s/jkx/logs/prepare.log", name, pending.c_str( ) );
 			return false;
 		}
-		declarations.Clear( );
-		if ( !Validate( *r, pending, declarations ) || !SDL_CreateDirectory( root + "maps" ) ) {
+		cached = CachedScene( );
+		if ( !Validate( *r, pending, cached ) || ( bake && !cached.local ) ||
+			 ( !cached.local && cached.gridHash != grid.hash ) || !SDL_CreateDirectory( root + "maps" ) ) {
 			return false;
 		}
 		idStr backup   = pending + "-previous";
@@ -1087,6 +1185,7 @@ bool Prepare( const char *name ) {
 		}
 	}
 	MountConvertedContent( dir );
+	idStrList &declarations = cached.declarations;
 	for ( int i = 0; i < declarations.Num( ); ++i ) {
 		idStr	  &path = declarations[ i ];
 		declType_t type = DECL_ENTITYDEF;
@@ -1105,7 +1204,7 @@ bool Prepare( const char *name ) {
 			return false;
 		}
 	}
-	mounted.Append( dir );
+	mounted.AddUnique( dir );
 	return true;
 }
 

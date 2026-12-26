@@ -1736,7 +1736,22 @@ The rebuilt client `4e93f7cb311a` repeated the comparison in
 `.tmp/jkx/scene-compile/20261225T190610.085427Z/summary.json`.
 Pit, Pit2, Kejim Post, Yavin1 and Yavin1b matched on geometry CRC
 and all 15 PROC, CM and AAS32 file hashes between loose and packed inputs.
-Q7 still needs matching release lighting and rejection of mismatched grids.
+#### Q7 lighting and map reuse
+
+Before compilation, check the winning mounted files against the indexed
+title and shared packages. Require the scene pack for map sources and
+scene materials, including Pit's materials for Pit2. Check cast meshes,
+clips and voice dependencies before invoking the worker. Validate the
+geometry CRC across PROC, CM and AAS32 in the worker and check the
+completion receipt in the parent after worker exit.
+
+At first mount, validate the optional release index, map digest and grid
+payload separately from the geometry key. A grid change reuses the
+verified PROC, CM and navigation outputs in a pending generation.
+Publish only after validation. A valid local bake wins over release
+lighting. Use `jkxPrepareMap <name> bake` in a fresh process for a
+two-bounce local bake without the interactive prompt. Release lighting
+qualification remains pending.
 
 #### Automatic installer verification
 
