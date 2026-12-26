@@ -4732,6 +4732,15 @@ The SP Noghri primary reads NPC currentAim unconditionally in the release and Op
 
 The Vulkan Yavin1b probe in tools/tests/jkx_point_weapons.py activated 13 isolated emitters on medium difficulty. Native entities included main, side and rocket walker shots, emplaced rounds, a repeater grenade and Jawa and Tusken bolts. The Scepter dispatch trace and expected Noghri warning were present. This checks launches, not impact damage. No authored maps changed.
 
+### Q6 scenery material planning
+
+Outcast's Bespin scow engine draws an opaque lit base, an unmasked
+replacement pulse and an additive highlight. The replacement covers the
+first pass completely. The native planner keeps the two waveforms in
+order without relighting the pulse. The material fixture checks pass
+count, blend, frequency, phase and the absence of generated specular.
+This does not qualify masked or translucent overlays.
+
 ### Q6 debris model ownership
 
 The W8 arena binding in `c83d77ff3` records each original surface and
