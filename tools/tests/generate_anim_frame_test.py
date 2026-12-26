@@ -13,10 +13,17 @@ def method(source, signature):
     return source[start:end]
 
 
-anim, blend, output = map(Path, sys.argv[1:])
+anim, blend, library, header, output = map(Path, sys.argv[1:])
 sampling = anim.read_text(encoding="utf-8")
 mixing = blend.read_text(encoding="utf-8")
+clips = library.read_text(encoding="utf-8")
 methods = [
+    "namespace jkx {",
+    method(clips, "constexpr int LibraryFrameMsec("),
+    method(clips, "template<class Frame>\ninline void SampleLibraryAnim("),
+    "}",
+    method(header.read_text(encoding="utf-8"), "bool IsAuthoredOneShot(").replace(
+        "bool IsAuthoredOneShot(", "bool idAnim::IsAuthoredOneShot("),
     method(sampling, "void idMD5Anim::ConvertTimeToFrame("),
     method(sampling, "void idMD5Anim::ApplyFrameComponents("),
     method(sampling, "void idMD5Anim::GetSingleFrame("),

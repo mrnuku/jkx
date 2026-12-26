@@ -2440,7 +2440,7 @@ void R_ShadowMapReceiverScanChanged( const idRenderLightLocal *lightDef, const i
 	if ( !vLight->shadowMapReceiverScanValid ) {
 		return;
 	}
-	if ( inter == NULL || r_shadowMapReceiverScanIncremental.GetInteger( ) == 0 ) {
+	if ( inter == NULL || r_shadowMapReceiverScanIncremental.GetInteger() == 0 ) {
 		vLight->shadowMapReceiverScanValid = false;
 		vLight->shadowMapReceiverScanBlocker = NULL;
 		return;

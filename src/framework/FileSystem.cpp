@@ -1414,6 +1414,7 @@ typedef struct {
 	addonInfo_t			*addon_info;
 	pureStatus_t		pureStatus;
 	bool				isNew;						// for downloaded paks
+	bool				trustedCommands;		// verified game packs only
 	fileInPack_t		*hashTable[FILE_HASH_SIZE];
 	fileInPack_t		*buildBuffer;
 } pack_t;
@@ -1435,6 +1436,7 @@ typedef struct searchpath_s {
 #define FSFLAG_PURE_NOREF		( 1 << 2 )
 #define FSFLAG_BINARY_ONLY		( 1 << 3 )
 #define FSFLAG_SEARCH_ADDONS	( 1 << 4 )
+#define FSFLAG_COMMAND_SOURCE	( 1 << 5 )
 
 // 3 search path (fs_savepath fs_basepath fs_cdpath)
 // + .jpg and .tga
@@ -1843,6 +1845,23 @@ void MountConvertedContent( const char *path ) {
 }
 #endif
 
+
+#include "CommandSource.h"
+
+idFile *FS_OpenCommandFile( const char *path ) {
+	return fileSystemLocal.OpenFileReadFlags( path,
+		FSFLAG_SEARCH_DIRS | FSFLAG_SEARCH_PAKS | FSFLAG_COMMAND_SOURCE, NULL, false );
+}
+
+bool FS_AllowGuiCommands( const char *path ) {
+	if ( !path || !*path ) return false;
+	pack_t *pack = NULL;
+	idFile *file = fileSystemLocal.OpenFileReadFlags( path,
+		FSFLAG_SEARCH_DIRS | FSFLAG_SEARCH_PAKS | FSFLAG_PURE_NOREF, &pack, false );
+	if ( !file ) return false;
+	fileSystemLocal.CloseFile( file );
+	return !pack || pack->trustedCommands;
+}
 
 /*
 ================
@@ -3919,6 +3938,14 @@ pack_t *idFileSystemLocal::LoadZipFile( const char *zipfile ) {
 
 	pack->checksum = MD4_BlockChecksum( fs_headerLongs, 4 * fs_numHeaderLongs );
 	pack->checksum = LittleLong( pack->checksum );
+
+	// A pack name, search order or server-supplied checksum is not authority
+	// to execute commands. Runtime packs earn it separately at validation.
+	idStr baseName = pack->pakFilename;
+	baseName.StripPath();
+	const officialPk4Info_t *official = FindOfficialPk4Info( baseName.c_str() );
+	pack->trustedCommands = official && static_cast<unsigned int>( pack->checksum ) == official->checksum &&
+		IsBaseGamePack( pack );
 
 	Mem_Free( fs_headerLongs );
 
@@ -7053,6 +7080,7 @@ bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors, bool &onlyClientPacks
 		const verifiedOpenQ4Pak_t *recorded = stamped ? FS_FindVerifiedPak( records, pack->pakFilename.c_str() ) : NULL;
 		if ( recorded != NULL && FS_SameOpenQ4PakStamp( recorded->stamp, stamp ) &&
 			 !idStr::Icmp( recorded->md5, expected.md5 ) ) {
+			pack->trustedCommands = true;
 			common->Printf( "Verified pk4 %s: unchanged since its checksum was recorded\n", pack->pakFilename.c_str() );
 			continue;
 		}
@@ -7077,6 +7105,7 @@ bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors, bool &onlyClientPacks
 			onlyClientPacks = onlyClientPacks && expected.clientOnly;
 			continue;
 		}
+		pack->trustedCommands = true;
 		common->Printf( "Verified pk4 %s: hashed in %d ms\n", pack->pakFilename.c_str(), Sys_Milliseconds() - hashStart );
 
 		// record the pass only if the pack did not change while it was read
@@ -8903,6 +8932,8 @@ idFile *idFileSystemLocal::OpenFileReadSearch( const char *relativePath, int sea
 			RecordOpenedLevelLoadSource( relativePath, file );
 			return UsePreloadedLevelLoadSource( relativePath, file );
 		} else if ( search->pack && ( searchFlags & FSFLAG_SEARCH_PAKS ) ) {
+			// Skip untrusted overrides, so a mod cannot hide the shipped defaults.
+			if ( ( searchFlags & FSFLAG_COMMAND_SOURCE ) && !search->pack->trustedCommands ) continue;
 
 			if ( !search->pack->hashTable[hash] ) {
 				continue;

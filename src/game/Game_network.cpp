@@ -2521,6 +2521,20 @@ static void ResolveMountedUsersMP( const idList<int> &guns ) {
 	}
 }
 
+// Validate the class before recycling an occupant or running a spawn
+// callback. The player-state bit only describes additional snapshot data.
+static bool SnapshotClassMatchesSlot( int slot, int defNumber, const idEntity *occupant, int spawnId ) {
+	const bool playerSlot = slot < MAX_CLIENTS;
+	if ( occupant && occupant->entityDefNumber == defNumber && gameLocal.spawnIds[ slot ] == spawnId ) {
+		return occupant->IsType( idPlayer::GetClassType() ) == playerSlot;
+	}
+	const idDeclEntityDef *def = static_cast<const idDeclEntityDef *>(
+		declManager->DeclByIndex( DECL_ENTITYDEF, defNumber, false ) );
+	if ( !def || def->GetType() != DECL_ENTITYDEF ) return false;
+	const idTypeInfo *type = idClass::GetClass( def->dict.GetString( "spawnclass" ) );
+	return type && type->IsType( idPlayer::GetClassType() ) == playerSlot;
+}
+
 /*
 ================
 idGameLocal::ReadSnapshot
@@ -2635,6 +2649,11 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 			 entityDefNumber >= declManager->GetNumDecls( DECL_ENTITYDEF ) ||
 			 ( readEntityInstances && ( entityInstance < 0 || entityInstance >= MAX_INSTANCES ) ) ) {
 			common->Warning( "ClientReadSnapshot: invalid entity header %d/%d/%d", spawnId, entityDefNumber, entityInstance );
+			freePendingSnapshot();
+			return false;
+		}
+		if ( deltaMsg.IsReadOverflowed() || !SnapshotClassMatchesSlot( i, entityDefNumber, entities[i], spawnId ) ) {
+			common->Warning( "Invalid snapshot entity class for slot %d", i );
 			freePendingSnapshot();
 			return false;
 		}
@@ -3220,6 +3239,10 @@ bool idGameLocal::ClientReadServerDemoBaseline( int sequence, idFile *file ) {
 			common->Warning( "ClientReadServerDemoBaseline: invalid entity header %d/%d/%d", spawnId, entityDefNumber, entityInstance );
 			return false;
 		}
+		if ( deltaMsg.IsReadOverflowed() || !SnapshotClassMatchesSlot( i, entityDefNumber, entities[i], spawnId ) ) {
+			common->Warning( "Invalid snapshot entity class for slot %d", i );
+			return false;
+		}
 
 		idEntity *ent = entities[ i ];
 		if ( ent == NULL || ent->entityDefNumber != entityDefNumber || spawnId != spawnIds[ i ] ) {
@@ -3736,7 +3759,8 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 			}
 			int spawnId = msg.ReadBits( 32 );
 			idEntityPtr< idEntity > entPtr;
-			if( !entPtr.SetSpawnId( spawnId ) ) {
+			if ( msg.IsReadOverflowed() || !entPtr.SetSpawnId( spawnId ) ||
+				 entPtr.GetEntityNum() >= ENTITYNUM_WORLD || entPtr.GetEntity() == world ) {
 				break;
 			}
 			if( entPtr.GetEntity() && entPtr.GetEntity()->entityNumber < MAX_CLIENTS ) {
@@ -7380,7 +7404,8 @@ void idGameLocal::ReadNetworkInfo( int gameTime, idFile* file, int clientNum ) {
 
 			spawnId = deltaMsg.ReadBits( 32 - GENTITYNUM_BITS );
 			entityDefNumber = NetworkDeclIndex( DECL_ENTITYDEF, deltaMsg.ReadBits( entityDefBits ) );
-			if ( deltaMsg.IsReadOverflowed() || entityDefNumber < 0 || entityDefNumber >= declManager->GetNumDecls( DECL_ENTITYDEF ) ) {
+			if ( deltaMsg.IsReadOverflowed() || entityDefNumber < 0 || entityDefNumber >= declManager->GetNumDecls( DECL_ENTITYDEF ) ||
+				 !SnapshotClassMatchesSlot( i, entityDefNumber, ent, spawnId ) ) {
 				common->Warning( "ReadNetworkInfo: invalid entity definition for entity %d", i );
 				continue;
 			}

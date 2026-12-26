@@ -64,6 +64,7 @@ struct { void Printf( const char *, ... ) const {} } gameLocal;
 const char *channelNames[] = { "all" };
 
 struct idMD5Anim {
+	int sourceLoopFrames = -2;
 	int numFrames = 2, frameRate = 24, numAnimatedComponents = 1;
 	List<idJointQuat> baseFrame;
 	List<jointAnimInfo_t> jointInfo;
@@ -79,6 +80,8 @@ struct idMD5Anim {
 struct idAnim {
 	const idMD5Anim *anims[3] = {};
 	int numAnims = 0;
+	int sourceLoopFrames = -2;
+	bool IsAuthoredOneShot() const;
 	struct Flags { bool anim_turn; };
 	Flags GetAnimFlags() const { return { false }; }
 	const char *FullName() const { return "test"; }
@@ -98,6 +101,7 @@ struct idAnimBlend {
 	frameBlend_t frameBlend = {};
 	bool useFrameBlend = false, allowMove = true;
 	int cycle = 1, endtime = -1;
+	float blendEndValue = 1.0f;
 	int AnimTime( int t ) const { return t; }
 	float GetWeight( int ) const { return 1; }
 	const idAnim *Anim() const { return &animData; }
@@ -151,6 +155,11 @@ static idMD5Anim Track( int rate, int offset ) {
 
 int main() {
 	CheckKeyframes();
+	idMD5Anim library = Track( 24, 0 );
+	library.sourceLoopFrames = -1;
+	frameBlend_t terminal = {};
+	library.ConvertTimeToFrame( 1200, -1, terminal );
+	Check( terminal.frame1 == 24 && terminal.frame2 == 24, "authored one-shot holds the last sample" );
 	const idMD5Anim a = Track( 24, 0 ), b = Track( 12, 100 );
 	idAnimBlend blend;
 	blend.animData = { { &a, &b, &a }, 2 };

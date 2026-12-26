@@ -6,6 +6,22 @@ schema 6 and edits through the warm resolverator workspace.
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
+## Upstream integration — 2026-12-26
+
+Merged the exact openQ4 `v0.16.0` tag (`a7de59782`) into JKX from `07aa077c8`.
+Kept JKX archive change tracking, arena vote translation and light sweep
+diagnostics alongside upstream server overrides, map validation and submitted
+view tracking. The native animation fixture now samples the JKX library path
+and checks that an authored one-shot holds its last frame.
+
+Windows LLVM 23.1.7 Release and native test targets built. Animation, adaptive
+shadows, Vulkan shadow compatibility, input lifecycle, map database, MP userinfo
+mirror, dedicated idle and RCON checks passed. SHA-256 matched the staged
+client, dedicated server, both renderers, JKX game DLL and six packages to the
+build. The isolated muted 720p Vulkan Kejim Post run (`merge016-1798284989`)
+reached (1692, -1692, -3.8) with shadow maps enabled and 40 view lights,
+then shut down cleanly. Live multiplayer was outside this smoke check.
+
 ## Upstream integration — 2026-12-16
 
 Advanced `upstream/openq4` from `9453fe45b` to `846507f84` and merged into JKX from `0fc0987e4`. The combined renderer API is 43 and game API is 69. Keep the staged modules together. The Windows clang-cl Release build, BSP and archive material fixtures, desktop and Android console input fixtures and module contract checks passed. The staged client, dedicated server, OpenGL renderer, JKX game DLL and package matched the build by SHA-256.

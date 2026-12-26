@@ -8724,7 +8724,7 @@ def validate_vulkan_receiver_scan_contract() -> None:
     require_order(changed, ("R_ShadowMapReceiverCleanChanged( lightDef, inter, leavingList );",
                             "R_CurrentReceiverViewLight( lightDef )", "if ( vLight == NULL )", "return;",
                             "#ifdef OPENQ4_RENDERER_VK_MODULE", "vLight->shadowMapReceiverScanReferenceValid = false;",
-                            "if ( inter == NULL || r_shadowMapReceiverScanIncremental.GetInteger( ) == 0 ) {",
+                            "if ( inter == NULL || r_shadowMapReceiverScanIncremental.GetInteger() == 0 ) {",
                             "vLight->shadowMapReceiverScanValid = false;",
                             "const bool listed = !leavingList && ( inter->lightPrev != NULL || lightDef->firstInteraction == inter );",
                             "if ( vLight->shadowMapReceiverScanAllowsMaps ) {",

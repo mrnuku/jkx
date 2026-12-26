@@ -6634,7 +6634,7 @@ void	idConsoleLocal::Draw( bool forceFullScreen ) {
 	if ( com_showLightCount.GetBool( ) && sessLocal.IsMapSpawned( ) && !sessLocal.IsGUIActive( ) ) {
 		SCR_DrawTextRightAlign(
 			y, "%s",
-			va( common->GetLocalizedString( "#str_981175" ), cvarSystem->GetCVarInteger( "r_viewLightCount" ) ) );
+			va( common->GetLocalizedString( "#str_234369" ), cvarSystem->GetCVarInteger( "r_viewLightCount" ) ) );
 	}
 
 	if ( com_showFramePacing.GetInteger() > 0 ) {
