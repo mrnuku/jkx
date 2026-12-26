@@ -4639,6 +4639,1953 @@ campaignStep_t campaignImport_t::ReadDirect( int index, const entityString_t *cl
 	return STEP_NEXT;
 }
 
+// Classification and dispatch share only this entity's source fields.
+// A new reader per candidate keeps deferred or rejected state out of the next one.
+struct campaignReader_t {
+	static constexpr int doorStartOpen = 1;
+	static constexpr int doorCrusher   = 4;
+	static constexpr int doorToggle	   = 8;
+	static constexpr int doorLocked	   = 16;
+
+	campaignImport_t	 &scene;
+	int					  index;
+	const entityString_t *classname;
+
+	mapScriptRunner_t runner		  = { };
+	float			  count			  = 0;
+	float			  flags			  = 0;
+	bool			  hasRunnerOrigin = false;
+	char			  callback[ 512 ] = { };
+
+	bool				  activate			   = false;
+	bool				  deactivate		   = false;
+	bool				  counter			   = false;
+	bool				  checkpoint		   = false;
+	bool				  triggerOnce		   = false;
+	bool				  trigger			   = false;
+	bool				  frameStatic		   = false;
+	bool				  sourceExplodingCrate = false;
+	bool				  bridgeCrate		   = false;
+	bool				  fuelCrate			   = false;
+	const entityString_t *sourceModel		   = NULL;
+	bool				  generatorModel	   = false;
+	bool				  breakableGenerator   = false;
+	bool				  staticUse			   = false;
+	bool				  usable			   = false;
+	bool				  coreField			   = false;
+	bool				  wall				   = false;
+	bool				  forceField		   = false;
+	bool				  door				   = false;
+	bool				  breakable			   = false;
+	bool				  worldTarget		   = false;
+
+	bool relay			= false;
+	bool smallShield	= false;
+	bool largeShield	= false;
+	bool bacta			= false;
+	bool goggles		= false;
+	bool shieldStation	= false;
+	bool floorStation	= false;
+	bool gravityModel	= false;
+	bool placedScenery	= false;
+	bool placedModel	= false;
+	bool cargo			= false;
+	bool ammoRack		= false;
+	bool gunRack		= false;
+	bool securityCamera = false;
+
+	const entityString_t *pointName			= NULL;
+	bool				  sourceBeam		= false;
+	bool				  electricalBeam	= false;
+	bool				  mouseBolt			= false;
+	bool				  generatorTrail	= false;
+	bool				  walkwayTrail		= false;
+	bool				  coreBeam			= false;
+	bool				  refTag			= false;
+	int					  tubeStage			= 0;
+	const char			 *walkwayExplosion	= NULL;
+	bool				  tubeBurst			= false;
+	bool				  fuelSmoke			= false;
+	bool				  largeJet			= false;
+	bool				  fuelPulse			= false;
+	bool				  hallSteam			= false;
+	bool				  coolantSteam		= false;
+	bool				  cameraTrackCorner = false;
+	bool				  cockpitSpeaker	= false;
+	bool				  playMusic			= false;
+	bool				  cinematicAudio	= false;
+	bool				  lookPoint			= false;
+
+	const entityString_t *prop			 = NULL;
+	bool				  chamberCrystal = false;
+	bool				  crystalPod	 = false;
+	bool				  crystalCutter	 = false;
+	bool				  deskCrystal	 = false;
+	bool				  carriedCrystal = false;
+	bool				  crystalMover	 = false;
+	bool				  dangerBlock	 = false;
+	int					  crateOffset	 = 0;
+	bool				  cratePart		 = false;
+	bool				  examinerMover	 = false;
+	bool				  radarDish		 = false;
+	bool				  radarDishClip	 = false;
+	bool				  scriptedMover	 = false;
+	int					  navGoalSize	 = 0;
+
+	const char			 *creature			  = NULL;
+	bool				  probeDroid		  = false;
+	bool				  jan				  = false;
+	bool				  kyle				  = false;
+	bool				  imperial			  = false;
+	bool				  walkwayKyle		  = false;
+	bool				  cinematic2Actor	  = false;
+	bool				  cinematic3Actor	  = false;
+	bool				  cockpitJan		  = false;
+	bool				  stormtrooper		  = false;
+	bool				  interrogator		  = false;
+	bool				  sentry			  = false;
+	const entityString_t *npcDeathTarget	  = NULL;
+	bool				  deathDonor		  = false;
+	bool				  labMiner			  = false;
+	bool				  triggeredSquad	  = false;
+	bool				  shuttleGuard		  = false;
+	bool				  baseAmbushCrouched  = false;
+	bool				  baseAmbushGuard	  = false;
+	bool				  cockpitKyle		  = false;
+	const entityString_t *keyMessage		  = NULL;
+	bool				  baseSecurityPanel	  = false;
+	bool				  baseSecurityOfficer = false;
+	int					  additionalKey		  = 0;
+	bool				  sourceGlass		  = false;
+	bool				  location			  = false;
+	bool				  tripMine			  = false;
+	bool				  mouseSpawner		  = false;
+	bool				  gonk				  = false;
+	bool				  beamTrain			  = false;
+	bool				  stormOfficerAlias	  = false;
+	bool				  swampAlias		  = false;
+
+	const char *duelist		  = NULL;
+	bool		plainInfantry = false;
+
+	campaignStep_t ClassifyTargets( );
+	void ClassifyItems( );
+	void ClassifyEffects( );
+	void ClassifyMovers( );
+	void ClassifyActors( );
+	campaignStep_t Admit( );
+	campaignStep_t ReadFields( );
+	campaignStep_t ReadInfantry( );
+	campaignStep_t ReadObjects( const campaignEntity_t &input );
+	campaignStep_t ReadGuards( const campaignEntity_t &input );
+	campaignStep_t ReadCast( const campaignEntity_t &input );
+	campaignStep_t ReadEffects( const campaignEntity_t &input );
+	campaignStep_t ReadObstacles( const campaignEntity_t &input );
+	campaignStep_t ReadTrigger( );
+	campaignStep_t ReadRelay( );
+	campaignStep_t ReadBrushSurfaces( const bspModel_t &model, long modelIndex, bool activationOnlyBreakable,
+									  bool comboSwitch, const char *comboColor );
+	campaignStep_t ReadBrushMovers( const bspModel_t &model, long modelIndex, bool walkwayHall2b, bool towerMover,
+									bool towerPedestal, int sourceCrusherFlag );
+	campaignStep_t ReadBrushSwitches( const bspModel_t &model, long modelIndex, bool securityToggleSwitch,
+									  bool securityMonitor, const char *monitorTarget, bool mouseSwitch,
+									  bool generatorSwitch );
+	campaignStep_t ReadBrushHologram( const bspModel_t &model, bool hologramIdle, bool hologramBack );
+	campaignStep_t ReadBrushRoffs( const bspModel_t &model, long modelIndex );
+	campaignStep_t ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex );
+	campaignStep_t ReadBrush( );
+	campaignStep_t OpenCallback( idStr &path, icarusView_t &script, bool difficultyRunner, int &deferredCallback );
+	campaignStep_t InspectCallback( const icarusView_t &script, const mapRule_t *policy, const idStr &operation,
+									int &affectOffset, bool &cinematic3, const char *&skipSource,
+									int &deferredCallback );
+	campaignStep_t TranslateCallback( const icarusView_t &script, const idStr &path, bool difficultyRunner,
+									  bool coolantShutdown, int firstSound, campaignSoundContext_t &soundContext,
+									  int &deferredCallback );
+	campaignStep_t ReleaseCallbackCombat( );
+	campaignStep_t BindCallbackCamera( const mapRule_t *policy, int affectOffset );
+	campaignStep_t StopCallbackCycle( const mapRule_t *policy );
+	campaignStep_t ReadCallbackSkip( const char *skipSource, mapScriptRunner_t &skip, idFile_Memory &skipTranslated,
+									 int firstSound, campaignSoundContext_t &soundContext, int &deferredCallback );
+	campaignStep_t HoldCallbackAfterWait( int affectOffset );
+	campaignStep_t AppendCallback( const idStr &path, const mapScriptRunner_t &skip, idFile_Memory &skipTranslated );
+	campaignStep_t AppendCallbackBoundary( );
+	campaignStep_t ReadCallback( );
+	campaignStep_t Read( );
+};
+
+campaignStep_t campaignReader_t::ClassifyTargets( ) {
+	activate	= classname != NULL && scene.entities.Equal( *classname, "target_activate" );
+	deactivate	= classname != NULL && scene.entities.Equal( *classname, "target_deactivate" );
+	counter		= classname != NULL && scene.entities.Equal( *classname, "target_counter" );
+	checkpoint	= classname != NULL && scene.entities.Equal( *classname, "target_autosave" );
+	triggerOnce = classname != NULL && scene.entities.Equal( *classname, "trigger_once" );
+	trigger		= triggerOnce || ( classname != NULL && scene.entities.Equal( *classname, "trigger_multiple" ) );
+	frameStatic = classname != NULL && scene.entities.Equal( *classname, "func_static" ) &&
+				  scene.entities.Find( index, "script_targetname" ) != NULL &&
+				  scene.entities.Find( index, "endframe" ) != NULL && scene.entities.Find( index, "usescript" ) == NULL;
+	sourceExplodingCrate = classname != NULL && scene.entities.Equal( *classname, "misc_exploding_crate" );
+	bridgeCrate			 = index == 83 && sourceExplodingCrate;
+	fuelCrate		   = ( index == 171 || index == 1389 ) && sourceExplodingCrate && IsKejimPostExit( scene.entities );
+	sourceModel		   = scene.entities.Find( index, "model" );
+	generatorModel	   = classname != NULL && scene.entities.Equal( *classname, "misc_model_breakable" ) &&
+						 sourceModel != NULL &&
+						 scene.entities.Equal( *sourceModel, "models/map_objects/kejim/generator.md3" );
+	breakableGenerator = classname != NULL && scene.entities.Equal( *classname, "misc_model_breakable" ) &&
+						 sourceModel != NULL &&
+						 scene.entities.Equal( *sourceModel, "models/map_objects/kejim/generator_big.md3" );
+	staticUse		   = InteractiveStatic( scene.entities, index );
+	usable			   = ( classname != NULL && scene.entities.Equal( *classname, "func_usable" ) ) || frameStatic;
+	const entityString_t *wallTarget = scene.entities.Find( index, "targetname" );
+	coreField						 = wallTarget != NULL && scene.entities.Equal( *wallTarget, "core_control_shield" );
+	const bool generatorField = wallTarget != NULL && scene.entities.Equal( *wallTarget, "generator_force_field" );
+	const bool exitField	  = wallTarget != NULL && scene.entities.Equal( *wallTarget, "exit_force_field" );
+	wall					  = classname && scene.entities.Equal( *classname, "func_wall" );
+	forceField				  = wall && scene.firstWalkwayPost && ( exitField || coreField || generatorField );
+	door					  = classname != NULL && scene.entities.Equal( *classname, "func_door" );
+	breakable				  = classname != NULL && scene.entities.Equal( *classname, "func_breakable" );
+	worldTarget =
+		WorldTargetClass( scene.entities, index, false, false ) != NULL ||
+		( classname &&
+		  ( scene.entities.Equal( *classname, "shooter_plasma" ) ||
+			scene.entities.Equal( *classname, "emplaced_gun" ) || scene.entities.Equal( *classname, "target_push" ) ||
+			scene.entities.Equal( *classname, "trigger_hurt" ) ||
+			( ( scene.entities.Equal( *classname, "target_speaker" ) ||
+				scene.entities.Equal( *classname, "target_laser" ) || scene.entities.Equal( *classname, "light" ) ||
+				scene.entities.Equal( *classname, "misc_dlight" ) ||
+				scene.entities.Equal( *classname, "target_play_music" ) ) &&
+			  scene.entities.Find( index, "usescript" ) ) ) );
+	if ( worldTarget && !scene.entities.Find( index, "usescript" ) ) {
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+void campaignReader_t::ClassifyItems( ) {
+	relay				   = activate || deactivate || checkpoint || worldTarget;
+	smallShield			   = classname != NULL && scene.entities.Equal( *classname, "item_shield_sm_instant" );
+	largeShield			   = classname != NULL && scene.entities.Equal( *classname, "item_shield_lrg_instant" );
+	bacta				   = classname != NULL && scene.entities.Equal( *classname, "item_bacta" );
+	goggles				   = classname != NULL && scene.entities.Equal( *classname, "item_la_goggles" );
+	shieldStation		   = classname != NULL && scene.entities.Equal( *classname, "misc_shield_floor_unit" );
+	const bool ammoStation = classname != NULL && scene.entities.Equal( *classname, "misc_ammo_floor_unit" );
+	floorStation		   = shieldStation || ammoStation;
+	gravityModel		   = classname && scene.entities.Equal( *classname, "misc_model_breakable" ) &&
+							 scene.entities.Find( index, "gravity" );
+	placedScenery		   = classname != NULL && scene.entities.Equal( *classname, "misc_model_static" );
+	placedModel			   = classname != NULL &&
+							 ( placedScenery || scene.entities.Equal( *classname, "misc_model_breakable" ) ) &&
+							 SimplePlacedModel( scene.entities, index );
+	cargo				   = classname != NULL && scene.entities.Equal( *classname, "misc_model_cargo_small" );
+	ammoRack			   = classname != NULL && scene.entities.Equal( *classname, "misc_model_ammo_rack" );
+	gunRack				   = classname != NULL && scene.entities.Equal( *classname, "misc_model_gun_rack" );
+	char securityAlias[ 128 ];
+	securityCamera = classname != NULL && scene.entities.Equal( *classname, "misc_camera" ) &&
+					 RunnerText( scene.entities, index, "targetname", securityAlias, sizeof( securityAlias ) ) &&
+					 idStr::Icmpn( securityAlias, "sec_cam", 7 ) == 0;
+}
+
+void campaignReader_t::ClassifyEffects( ) {
+	pointName  = scene.entities.Find( index, "targetname" );
+	sourceBeam = classname != NULL && scene.entities.Equal( *classname, "fx_target_beam" );
+	electricalBeam =
+		classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "fx_runner" ) &&
+		( scene.entities.Equal( *pointName, "generator_electricity" ) || scene.entities.Equal( *pointName, "gen_fx" ) );
+	mouseBolt = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "fx_runner" ) &&
+				scene.entities.Equal( *pointName, "mousebolt" );
+	const entityString_t *trailEffectSource = scene.entities.Find( index, "fxFile" );
+	generatorTrail = trailEffectSource != NULL && scene.entities.Equal( *trailEffectSource, "env/exp_fire_trail_lg" );
+	walkwayTrail = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "fx_explosion_trail" ) &&
+				   scene.firstWalkwayPost &&
+				   ( ( generatorTrail && scene.entities.Equal( *pointName, "fireball" ) ) ||
+					 ( trailEffectSource == NULL && scene.entities.Equal( *pointName, "hall_trail" ) ) );
+	coreBeam  = index == 76 && classname != NULL && pointName != NULL &&
+				scene.entities.Equal( *classname, "fx_runner" ) && scene.entities.Equal( *pointName, "info_beam_one" );
+	refTag	  = classname != NULL && scene.entities.Equal( *classname, "ref_tag" );
+	tubeStage = 0;
+	if ( classname != NULL && scene.entities.Equal( *classname, "fx_runner" ) && pointName != NULL ) {
+		for ( int stage = 1; stage <= 3; ++stage ) {
+			if ( scene.entities.Equal( *pointName, va( "tube_level%d", stage ) ) ) {
+				tubeStage = stage;
+				break;
+			}
+		}
+	}
+	const entityString_t *fx =
+		scene.firstWalkwayPost && pointName && classname && scene.entities.Equal( *classname, "fx_runner" )
+			? scene.entities.Find( index, "fxFile" )
+			: NULL;
+	walkwayExplosion = NULL;
+	if ( fx ) {
+		if ( scene.entities.Equal( *fx, "env/huge_explosion" ) ) {
+			walkwayExplosion = POST_HALL_EXPLOSIONS[ 0 ];
+		} else if ( scene.entities.Equal( *fx, "explosion1" ) ) {
+			walkwayExplosion = POST_HALL_EXPLOSIONS[ 1 ];
+		} else if ( scene.entities.Equal( *fx, "env/ion_cannon_explosion" ) ) {
+			walkwayExplosion = POST_HALL_EXPLOSIONS[ 2 ];
+		} else if ( scene.entities.Equal( *fx, "tripmine/explosion" ) ) {
+			walkwayExplosion = "effects/jk2/thermal_explosion.fx";
+		}
+	}
+	tubeBurst		  = classname != NULL && scene.entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
+						scene.entities.Equal( *pointName, "tubes_explode" );
+	fuelSmoke		  = fx && scene.entities.Equal( *fx, "black_smoke2" );
+	largeJet		  = fx && scene.entities.Equal( *fx, "env/mini_flamejet" );
+	fuelPulse		  = largeJet || ( fx && scene.entities.Equal( *fx, "env/mini_flamejet2" ) );
+	hallSteam		  = fx && scene.entities.Equal( *fx, "large_steam" );
+	coolantSteam	  = classname != NULL && scene.entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
+						scene.entities.Equal( *pointName, "coolant" );
+	cameraTrackCorner = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "path_corner" ) &&
+						( ( index == 1655 && scene.entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
+						  ( index == 1657 && scene.entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
+	cockpitSpeaker =
+		classname != NULL && scene.entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
+		( scene.entities.Equal( *pointName, "cin1_sound1" ) || scene.entities.Equal( *pointName, "cin1_sound2" ) );
+	playMusic =
+		scene.kejimTurretMap && pointName && classname && scene.entities.Equal( *classname, "target_play_music" );
+	cinematicAudio =
+		playMusic || ( scene.kejimTurretMap && pointName && classname && !cockpitSpeaker &&
+					   scene.entities.Equal( *classname, "target_speaker" ) && scene.entities.Find( index, "noise" ) );
+	lookPoint =
+		classname != NULL && scene.entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
+		( scene.entities.Equal( *pointName, "jan_focus1" ) || scene.entities.Equal( *pointName, "jan_focus2" ) ||
+		  scene.entities.Equal( *pointName, "kyle_focus1" ) || scene.entities.Equal( *pointName, "kyle_focus2" ) );
+}
+
+void campaignReader_t::ClassifyMovers( ) {
+	prop		   = classname && scene.entities.Equal( *classname, "misc_model_breakable" )
+						 ? scene.entities.Find( index, "model" )
+						 : NULL;
+	chamberCrystal = prop && scene.entities.Equal( *prop, "models/map_objects/kejim/inc_mod.md3" );
+	crystalPod =
+		chamberCrystal && scene.entities.Find( index, "health" ) && scene.entities.Find( index, "script_targetname" );
+	if ( crystalPod ) {
+		++scene.expectedCrystalPods;
+	}
+	crystalCutter  = prop && scene.entities.Equal( *prop, "models/map_objects/kejim/cutter.md3" ) && pointName;
+	deskCrystal	   = prop && scene.entities.Equal( *prop, "models/map_objects/cinematics/crystal3.md3" );
+	carriedCrystal = prop && scene.entities.Equal( *prop, "models/map_objects/cinematics/crystal2.md3" );
+	crystalMover   = deskCrystal || carriedCrystal || ( chamberCrystal && !crystalPod );
+	const entityString_t *sourceUse = scene.entities.Find( index, "usescript" );
+	dangerBlock = classname != NULL && scene.entities.Equal( *classname, "func_static" ) && pointName != NULL &&
+				  scene.entities.Equal( *pointName, "dangerblocks" ) && sourceUse != NULL && sourceUse->length > 0;
+	crateOffset = index - 1604;
+	cratePart	= usable && crateOffset >= 0 && crateOffset < 24 && ( crateOffset % 6 == 2 || crateOffset % 6 == 4 );
+	const entityString_t *moverAlias = scene.entities.Find( index, "script_targetname" );
+	examinerMover =
+		scene.kejimTurretMap && !scene.firstWalkwayPost && classname != NULL &&
+		scene.entities.Equal( *classname, "func_static" ) && moverAlias != NULL &&
+		( scene.entities.Equal( *moverAlias, "bed1_model" ) || scene.entities.Equal( *moverAlias, "bed2_model" ) ||
+		  scene.entities.Equal( *moverAlias, "bed3_model" ) || scene.entities.Equal( *moverAlias, "bed4_model" ) );
+	radarDish	  = scene.firstWalkwayPost && classname != NULL &&
+					scene.entities.Equal( *classname, "misc_model_breakable" ) && moverAlias != NULL &&
+					scene.entities.Equal( *moverAlias, "radar_dish" );
+	radarDishClip = scene.firstWalkwayPost && classname != NULL && scene.entities.Equal( *classname, "func_static" ) &&
+					moverAlias != NULL && scene.entities.Equal( *moverAlias, "radar_dish1" );
+	scriptedMover =
+		examinerMover ||
+		( ( cratePart || ( classname != NULL && scene.entities.Equal( *classname, "func_static" ) ) ) &&
+		  moverAlias != NULL && scene.entities.Find( index, "origin" ) != NULL &&
+		  scene.entities.Find( index, "model2" ) == NULL && scene.entities.Find( index, "usescript" ) == NULL &&
+		  scene.entities.Find( index, "endframe" ) == NULL );
+	navGoalSize = classname != NULL ? NavGoalSize( scene.entities, *classname ) : 0;
+}
+
+void campaignReader_t::ClassifyActors( ) {
+	creature						= classname ? LegacyCreature( scene.entities, *classname ) : NULL;
+	probeDroid						= classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Probe" );
+	jan								= classname != NULL && scene.entities.Equal( *classname, "NPC_Jan" );
+	kyle							= classname != NULL && scene.entities.Equal( *classname, "NPC_Kyle" );
+	const entityString_t *npcTarget = scene.entities.Find( index, "NPC_targetname" );
+	imperial						= classname && scene.entities.Equal( *classname, "NPC_Imperial" );
+	walkwayKyle						= kyle && pointName && scene.entities.Equal( *pointName, "ww_fake_kyle" );
+	cinematic2Actor = npcTarget && pointName &&
+					  ( kyle || imperial || ( classname && scene.entities.Equal( *classname, "NPC_Galak" ) ) ) &&
+					  npcTarget->length >= 9 &&
+					  !idStr::Icmpn( scene.entities.StringData( *npcTarget ), "cinematic", 9 );
+	cinematic3Actor = npcTarget && !pointName &&
+					  ( kyle || jan || ( classname && scene.entities.Equal( *classname, "NPC_MonMothma" ) ) ) &&
+					  npcTarget->length >= 11 &&
+					  !idStr::Icmpn( scene.entities.StringData( *npcTarget ), "cinematic3_", 11 );
+	cockpitJan		= jan && npcTarget != NULL && scene.entities.Equal( *npcTarget, "cinematic1_jan" );
+	stormtrooper	= classname != NULL && scene.entities.Equal( *classname, "NPC_Stormtrooper" );
+	interrogator	= classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Interrogator" );
+	sentry			= classname && scene.entities.Equal( *classname, "NPC_Droid_Sentry" );
+	npcDeathTarget	= scene.entities.Find( index, "NPC_target" );
+	deathDonor		= npcDeathTarget && npcDeathTarget->length && ( stormtrooper || imperial );
+	const entityString_t *guardTarget = stormtrooper ? npcTarget : NULL;
+	labMiner						  = stormtrooper && pointName && scene.entities.Equal( *pointName, "lab_miners" );
+	triggeredSquad	   = !cinematic2Actor && !labMiner && ( stormtrooper || imperial ) &&
+						 ( imperial || pointName || deathDonor ) && !scene.entities.Find( index, "NPC_type" );
+	shuttleGuard	   = guardTarget != NULL && ( scene.entities.Equal( *guardTarget, "st_guard1" ) ||
+												  scene.entities.Equal( *guardTarget, "st_guard2" ) );
+	baseAmbushCrouched = guardTarget != NULL && scene.entities.Equal( *guardTarget, "ambush_st2" );
+	baseAmbushGuard =
+		guardTarget != NULL && ( baseAmbushCrouched || scene.entities.Equal( *guardTarget, "ambush_st1" ) ||
+								 scene.entities.Equal( *guardTarget, "shoot_glass" ) );
+	cockpitKyle			   = kyle && npcTarget != NULL && scene.entities.Equal( *npcTarget, "cinematic1_kyle" );
+	keyMessage			   = scene.entities.Find( index, "message" );
+	const bool carriesKey1 = keyMessage != NULL && scene.entities.Equal( *keyMessage, "key1" );
+	baseSecurityPanel = carriesKey1 && classname != NULL && scene.entities.Equal( *classname, "misc_security_panel" );
+	const entityString_t *officerAlias = carriesKey1 ? scene.entities.Find( index, "NPC_targetname" ) : NULL;
+	baseSecurityOfficer				   = officerAlias != NULL && classname != NULL &&
+										 scene.entities.Equal( *classname, "NPC_Imperial" ) &&
+										 scene.entities.Equal( *officerAlias, "ambush_io" );
+	additionalKey					   = 0;
+	if ( keyMessage && classname && ( imperial || scene.entities.Equal( *classname, "misc_security_panel" ) ) ) {
+		for ( int number = 2; number <= 4; ++number ) {
+			if ( scene.entities.Equal( *keyMessage, va( "key%d", number ) ) ) {
+				additionalKey = number;
+				break;
+			}
+		}
+	}
+	sourceGlass	 = classname != NULL && scene.entities.Equal( *classname, "func_glass" );
+	location	 = classname != NULL && scene.entities.Equal( *classname, "trigger_location" );
+	tripMine	 = classname != NULL && scene.entities.Equal( *classname, "misc_trip_mine" );
+	mouseSpawner = classname && scene.entities.Equal( *classname, "NPC_Droid_Mouse" ) && pointName;
+	gonk =
+		classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Gonk" ) && IsKejimPostExit( scene.entities );
+	beamTrain		  = scene.beamTargets[ index ] != 0;
+	stormOfficerAlias = classname && scene.entities.Equal( *classname, "NPC_StormtrooperOfficer" );
+	swampAlias		  = classname && scene.entities.Equal( *classname, "NPC_SwampTrooper" );
+}
+
+campaignStep_t campaignReader_t::Admit( ) {
+	duelist		  = NULL;
+	plainInfantry = false;
+	if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
+		 !generatorModel && !breakableGenerator && !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor &&
+		 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !sourceGlass && !location && !tripMine &&
+		 !baseAmbushGuard && !sentry && !interrogator && !triggeredSquad && !labMiner && !baseSecurityPanel &&
+		 !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio &&
+		 !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail && !wall && !smallShield &&
+		 !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo &&
+		 !ammoRack && !gunRack && !securityCamera && !coolantSteam && !hallSteam && !fuelPulse && !fuelSmoke &&
+		 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && !beamTrain && !mouseSpawner && !gonk &&
+		 !probeDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
+		 navGoalSize == 0 && ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
+		if ( !plainInfantry && classname ) {
+			duelist = DuelistSpawner( scene.entities, index, *classname, false, false ).role;
+		}
+		if ( !plainInfantry && !duelist ) {
+			return STEP_DONE;
+		}
+	}
+	if ( ++scene.candidates > RUNNER_LIMIT ) {
+		common->Warning( "jkxQ3Convert: JK2 runner candidate limit %d exceeded at source entity %d", RUNNER_LIMIT,
+						 index );
+		return STEP_ERROR;
+	}
+	if ( location ) {
+		ReadCampaignLocation( scene.bsp, scene.entities, index, scene.runners );
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadFields( ) {
+	runner.sourceEntity = index;
+	const bool npcSource =
+		classname && classname->length >= 4 && !idStr::Icmpn( scene.entities.StringData( *classname ), "NPC_", 4 );
+	if ( npcSource && !ReadCampaignSpawner( scene.entities, index, runner ) ) {
+		return STEP_ERROR;
+	}
+	count = floorStation ? 0 : ( counter ? 2 : 1 );
+	bool found;
+	if ( !RunnerText( scene.entities, index, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+		 !RunnerText( scene.entities, index, "script_targetname", runner.scriptTargetName,
+					  sizeof( runner.scriptTargetName ) ) ||
+		 !RunnerText( scene.entities, index, "usescript", callback, sizeof( callback ) ) ||
+		 !scene.entities.Vector( index, "origin", runner.origin, hasRunnerOrigin ) ||
+		 !scene.entities.Scalar( index, "count", count, found ) ||
+		 !scene.entities.Scalar( index, "spawnflags", flags, found ) ||
+		 !scene.entities.Scalar( index, "delay", runner.delay, found ) ||
+		 !scene.entities.Scalar( index, "wait", runner.wait, found ) || count < ( floorStation ? 0 : -1 ) ||
+		 count > ( floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 || count != float( int( count ) ) ||
+		 flags != float( int( flags ) ) || runner.delay < 0 ||
+		 runner.delay > ( electricalBeam || fuelPulse ? 60000 : 600 ) ||
+		 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) || runner.wait > 600 ) {
+		common->Warning( "jkxQ3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
+						 index );
+		if ( relay ) {
+			++scene.deferredRelays;
+		} else {
+			++scene.deferred;
+		}
+		return STEP_DONE;
+	}
+	if ( npcSource ) {
+		// The actor spawner owns these values. They are independent of
+		// the NPC archetype and of any script-runner timing.
+		runner.actorSpawnFlags = int( flags );
+		runner.actorDelay	   = runner.delay;
+		runner.actorWait	   = runner.wait;
+		runner.wait			   = 0;
+		runner.delay		   = 0;
+		flags				   = float( runner.actorSpawnFlags & ~2048 );
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadInfantry( ) {
+	if ( creature ) {
+		if ( !hasRunnerOrigin || !ReadCampaignCreature( scene.entities, index, creature, runner ) ) {
+			return STEP_ERROR;
+		}
+		scene.runners.entries.Append( runner );
+		return STEP_DONE;
+	}
+	// Scripted encounters above keep their own admission and callback contracts.
+	if ( plainInfantry || duelist ) {
+		if ( !ReadCampaignInfantry( scene.entities, index, hasRunnerOrigin, count, stormOfficerAlias, swampAlias,
+									duelist, runner ) ) {
+			return STEP_DONE;
+		}
+		scene.runners.entries.Append( runner );
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadObjects( const campaignEntity_t &input ) {
+	if ( securityCamera ) {
+		if ( !ReadCampaignSecurityCamera( input, runner, scene.haveSecurityBundle, scene.deferred, scene.beamTrainCount,
+										  scene.securityCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( cargo ) {
+		ReadCampaignCargo( input, runner, scene.haveCargoBundle, scene.deferred );
+		return STEP_DONE;
+	}
+	if ( ammoRack || gunRack ) {
+		if ( !PrepareRack( scene.entities, index, gunRack, int( flags ), runner ) ) {
+			common->Warning( "jkxQ3Convert: deferred JK2 rack %d with unsupported model, fields or flags", index );
+			++scene.deferred;
+			return STEP_DONE;
+		}
+		scene.runners.entries.Append( runner );
+		return STEP_DONE;
+	}
+	if ( gravityModel ) {
+		if ( !ReadThrownModel( scene.entities, index, false, runner ) ) {
+			return STEP_ERROR;
+		}
+		if ( runner.throwGravity ) {
+			scene.runners.entries.Append( runner );
+			return STEP_DONE;
+		}
+	}
+	if ( placedModel && flags <= ( placedScenery ? 0 : 1 ) ) {
+		if ( !ReadPlacedModel( scene.entities, index, placedScenery, int( flags ), runner ) ) {
+			common->Warning( "jkxQ3Convert: deferred unsupported placed model %d", index );
+			++scene.deferred;
+			return STEP_DONE;
+		}
+		scene.runners.entries.Append( runner );
+		return STEP_DONE;
+	}
+	if ( floorStation ) {
+		if ( !scene.haveFloorStations ) {
+			common->Warning( "jkxQ3Convert: deferred JK2 floor station %d (missing asset bundle)", index );
+			++scene.deferred;
+			return STEP_DONE;
+		}
+		if ( !ReadCampaignFloorStation( scene.entities, index, shieldStation, int( flags ), int( count ), runner ) ) {
+			return STEP_ERROR;
+		}
+		scene.runners.entries.Append( runner );
+		++scene.floorStationCount;
+		return STEP_DONE;
+	}
+	if ( goggles ) {
+		ReadCampaignGoggles( input, runner, scene.deferred );
+		return STEP_DONE;
+	}
+	if ( smallShield || largeShield || bacta ) {
+		ReadCampaignMedicalPickup( input, runner, bacta, scene.haveBactaBundle, scene.haveShieldBundle, smallShield,
+								   scene.bactaPickupCount, scene.shieldPickupCount );
+		return STEP_DONE;
+	}
+	if ( breakableGenerator ) {
+		if ( !ReadCampaignBreakableGenerator( input, runner, scene.deferred, scene.usableCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( generatorModel ) {
+		if ( !ReadCampaignGeneratorModel( input, runner, scene.deferred, scene.usableCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( sourceExplodingCrate ) {
+		if ( !ReadCampaignExplodingCrate( input, runner, bridgeCrate, fuelCrate, scene.usableCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( additionalKey != 0 ) {
+		if ( !ReadCampaignSecurityKey( input, runner, imperial, additionalKey, scene.baseSecurityCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( tripMine ) {
+		if ( !ReadMapMine( scene.entities, index, runner ) ) {
+			common->Warning( "jkxQ3Convert: cannot bind JK2 placed trip mine %d", index );
+			return STEP_ERROR;
+		}
+		scene.runners.entries.Append( runner );
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
+	bool found;
+	if ( baseSecurityPanel || baseSecurityOfficer ) {
+		ReadCampaignSecurityPanel( input, runner, baseSecurityPanel, scene.baseSecurityCount );
+		return STEP_DONE;
+	}
+	if ( mouseSpawner && count == 1 && !npcDeathTarget ) {
+		if ( !ReadCampaignOneShotMouse( input, runner, scene.mouseSpawnerCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( mouseSpawner ) {
+		ReadCampaignMouseSpawner( input, runner, scene.mouseSpawnerCount );
+		return STEP_DONE;
+	}
+	if ( probeDroid ) {
+		ReadCampaignProbeDroid( input, runner, scene.deferred );
+		return STEP_DONE;
+	}
+	if ( gonk ) {
+		if ( !ReadCampaignGonk( input, runner ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( interrogator ) {
+		ReadCampaignInterrogator( input, runner, scene.deferred );
+		return STEP_DONE;
+	}
+	if ( sentry ) {
+		ReadCampaignSentry( input, runner, scene.sentryCount );
+		return STEP_DONE;
+	}
+	if ( shuttleGuard || baseAmbushGuard || triggeredSquad || labMiner ) {
+		if ( !scene.checkedGuardAssets ) {
+			scene.haveGuardAssets	 = fileSystem->ReadFile( "def/shuttle_guards.def", NULL ) > 0 &&
+									   fileSystem->ReadFile( "models/jk2/stormtrooper.md5mesh", NULL ) > 0;
+			scene.checkedGuardAssets = true;
+		}
+		if ( labMiner ) {
+			if ( !scene.haveGuardAssets || fileSystem->ReadFile( "def/base_lab_miners.def", NULL ) <= 0 ||
+				 fileSystem->ReadFile( "models/jk2/base_miner_grip.md5anim", NULL ) <= 0 || flags != 32 ||
+				 runner.delay != 0 || runner.wait != 0 || !hasRunnerOrigin ||
+				 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
+				 !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ) {
+				common->Warning( "jkxQ3Convert: cannot export Base lab miner %d (missing assets or unsupported fields)",
+								 index );
+				return STEP_ERROR;
+			}
+			runner.actorSpawnCombat = true;
+			idStr::Copynz( runner.actorSpawnDef, "base_lab_miner", sizeof( runner.actorSpawnDef ) );
+			scene.runners.entries.Append( runner );
+			return STEP_DONE;
+		}
+		if ( baseAmbushGuard ) {
+			float parm1 = 0.0f;
+			if ( !scene.haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+				 runner.scriptTargetName[ 0 ] != '\0' || runner.wait != 0 || runner.delay != 0 ||
+				 scene.entities.Find( index, "origin" ) == NULL ||
+				 !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
+							  sizeof( runner.scriptTargetName ) ) ||
+				 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) ||
+				 !scene.entities.Scalar( index, "parm1", parm1, found ) || ( found && parm1 != 7000.0f ) ||
+				 ( baseAmbushCrouched &&
+				   ( fileSystem->ReadFile( "models/jk2/stormtrooper_crouch_idle.md5anim", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/jk2/stormtrooper_crouch_walk.md5anim", NULL ) <= 0 ) ) ) {
+				common->Warning( "jkxQ3Convert: deferred Base ambush guard %d (missing assets or unsupported fields)",
+								 index );
+				return STEP_DONE;
+			}
+			runner.actorKind		  = MAP_ACTOR_BASE_AMBUSH_GUARD;
+			runner.actorInitialCrouch = baseAmbushCrouched;
+			runner.actorSpawnParm1	  = int( parm1 );
+			scene.runners.entries.Append( runner );
+			++scene.baseAmbushGuardCount;
+			return STEP_DONE;
+		}
+		if ( triggeredSquad ) {
+			if ( !ReadCampaignSquad( scene.entities, index, imperial, keyMessage, scene.haveGuardAssets,
+									 hasRunnerOrigin, int( flags ), deathDonor, runner, scene.runners,
+									 scene.squadCount ) ) {
+				return STEP_ERROR;
+			}
+			return STEP_DONE;
+		}
+
+		if ( !scene.haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+			 runner.scriptTargetName[ 0 ] != '\0' || runner.wait != 0 || runner.delay != 0 ||
+			 scene.entities.Find( index, "origin" ) == NULL ||
+			 !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
+						  sizeof( runner.scriptTargetName ) ) ||
+			 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+			common->Warning( "jkxQ3Convert: deferred shuttle guard %d (missing skeletal assets or unsupported fields)",
+							 index );
+			return STEP_DONE;
+		}
+		runner.actorKind = MAP_ACTOR_STORMTROOPER;
+		scene.runners.entries.Append( runner );
+		++scene.shuttleGuardCount;
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
+	if ( walkwayKyle ) {
+		if ( !ReadCampaignWalkwayKyle( input, runner, scene.cinematicActorCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( cinematic2Actor ) {
+		ReadCampaignComlinkActor( input, runner, kyle, scene.cinematicActorCount );
+		return STEP_DONE;
+	}
+	if ( cinematic3Actor ) {
+		ReadCampaignCrystalActor( input, runner, kyle, jan, scene.cinematicActorCount );
+		return STEP_DONE;
+	}
+	if ( jan || cockpitKyle ) {
+		ReadCampaignCompanionActor( input, runner, cockpitJan, cockpitKyle, scene.checkedCinematicActors,
+									scene.haveCinematicActors, scene.cinematicActorCount, scene.sceneRules,
+									scene.janCount );
+		return STEP_DONE;
+	}
+	if ( cinematicAudio ) {
+		if ( !ReadCampaignCinematicAudio( input, runner, playMusic, scene.deferred, scene.cinematicAudioCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( cockpitSpeaker ) {
+		ReadCampaignCockpitSpeaker( input, runner, scene.cockpitSpeakerCount );
+		return STEP_DONE;
+	}
+	if ( lookPoint ) {
+		ReadCampaignLookPoint( input, runner );
+		return STEP_DONE;
+	}
+	if ( radarDish ) {
+		if ( !ReadCampaignRadarDish( input, runner ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( deskCrystal ) {
+		ReadCampaignDeskCrystal( input, runner );
+		return STEP_DONE;
+	}
+	if ( crystalCutter ) {
+		ReadCampaignCrystalCutter( input, runner, scene.usableCount );
+		return STEP_DONE;
+	}
+	if ( carriedCrystal && idStr::Icmp( runner.scriptTargetName, "cinematic3_crystal" ) == 0 ) {
+		ReadCampaignCarriedCrystal( input, runner, scene.bytes );
+		return STEP_DONE;
+	}
+	if ( crystalPod ) {
+		ReadCampaignCrystalPod( input, runner, scene.usableCount );
+		return STEP_DONE;
+	}
+	if ( chamberCrystal && !crystalPod ) {
+		ReadCampaignChamberCrystal( input, runner, scene.usableCount );
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadEffects( const campaignEntity_t &input ) {
+	if ( beamTrain ) {
+		if ( !ReadCampaignBeamTrain( input, runner, scene.beamTrainCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( tubeStage != 0 ) {
+		ReadCampaignTubeStage( input, runner, tubeStage, scene.tubeEffectCount );
+		return STEP_DONE;
+	}
+	if ( fuelSmoke || fuelPulse || hallSteam ) {
+		if ( !ReadCampaignEffectAim( input, runner ) ) {
+			return STEP_ERROR;
+		}
+	}
+	if ( fuelSmoke ) {
+		if ( !ReadCampaignFuelSmoke( input, runner, scene.tubeEffectCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( fuelPulse ) {
+		if ( !ReadCampaignFuelPulse( input, runner, largeJet, scene.tubeEffectCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( hallSteam ) {
+		if ( !ReadCampaignHallSteam( input, runner, scene.hallSteamCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( walkwayExplosion != NULL ) {
+		if ( !ReadCampaignWalkwayExplosion( input, runner, walkwayExplosion, scene.usableCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( coolantSteam || tubeBurst ) {
+		if ( !ReadCampaignCoolantSteam( input, runner, tubeBurst, scene.tubeEffectCount, scene.coolantSteamCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( walkwayTrail ) {
+		if ( !ReadCampaignWalkwayTrail( input, runner, generatorTrail, scene.usableCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( coreBeam ) {
+		if ( !ReadCampaignCoreBeam( input, runner, scene.fixedBeamCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( mouseBolt ) {
+		if ( !ReadCampaignMouseBolt( input, runner, scene.fixedBeamCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( electricalBeam ) {
+		if ( !ReadCampaignElectricalBeam( input, runner, scene.fixedBeamCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( sourceBeam ) {
+		ReadCampaignSourceBeam( input, runner, scene.beamTargets, scene.fixedBeamCount, scene.movingBeamCount );
+		return STEP_DONE;
+	}
+	if ( cameraTrackCorner ) {
+		ReadCampaignCameraTrackCorner( input, runner );
+		return STEP_DONE;
+	}
+	if ( refTag ) {
+		if ( !ReadCampaignRefTag( input, runner ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( navGoalSize != 0 ) {
+		ReadCampaignNavGoal( input, runner, navGoalSize, scene.navGoalCount );
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadObstacles( const campaignEntity_t &input ) {
+	runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
+	if ( sourceGlass ) {
+		campaignSoundContext_t sounds = { scene.assets, scene.sceneStem, scene.runners.sounds };
+		if ( !ReadGlass( scene.bsp, scene.entities, index, runner, sounds ) ) {
+			return STEP_ERROR;
+		}
+		if ( !callback[ 0 ] ) {
+			scene.runners.entries.Append( runner );
+			++scene.usableCount;
+			return STEP_DONE;
+		}
+		runner.usableCallback = true;
+	}
+	if ( dangerBlock ) {
+		if ( !ReadCampaignDangerBlock( input, runner, scene.usableCount, scene.dangerBlockCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( usable && index == 189 && sourceModel != NULL && scene.entities.Equal( *sourceModel, "*73" ) ) {
+		if ( !ReadCampaignShotSwitch( input, runner, scene.usableCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( usable && strcmp( runner.targetName, "block_jan" ) == 0 ) {
+		if ( !ReadCampaignNavigationObstacle( input, runner ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	if ( breakable && index == 138 && strcmp( runner.targetName, "aim_at_door" ) == 0 ) {
+		if ( !ReadCampaignDoorAimProp( input, runner, scene.usableCount ) ) {
+			return STEP_ERROR;
+		}
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadTrigger( ) {
+	if ( !trigger ) {
+		return STEP_NEXT;
+	}
+	bool	   found;
+	const int  playerOnly	 = 1;
+	const int  facing		 = 2;
+	const int  useButton	 = 4;
+	const int  npcOnly		 = 16;
+	const int  inactive		 = 128;
+	const int  triggerFlags	 = int( flags );
+	const bool playerTouch	 = ( triggerFlags & playerOnly ) != 0;
+	const bool npcTouch		 = !playerTouch && ( triggerFlags & npcOnly ) != 0;
+	const bool anyActorTouch = !playerTouch && !npcTouch;
+	char	   modelName[ 32 ];
+	char	   noise[ 512 ];
+	float	   hideRadius = 0;
+	if ( !scene.entities.Scalar( index, "radius", hideRadius, found ) ||
+		 !RunnerText( scene.entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+		 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive | 2048 ) ) != 0 ||
+		 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
+		 !RunnerText( scene.entities, index, "NPC_targetname", runner.triggerNPCName,
+					  sizeof( runner.triggerNPCName ) ) ||
+		 !RunnerText( scene.entities, index, "target2", runner.triggerExitTarget,
+					  sizeof( runner.triggerExitTarget ) ) ||
+		 ( runner.triggerExitTarget[ 0 ] != '\0' &&
+		   ( triggerOnce || runner.wait < 0 ||
+			 !scene.entities.Scalar( index, "speed", runner.triggerExitDelay, found ) || runner.triggerExitDelay < 0 ||
+			 runner.triggerExitDelay > 600 ) ) ||
+		 !RunnerText( scene.entities, index, "noise", noise, sizeof( noise ) ) || runner.origin[ 0 ] != 0 ||
+		 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+		 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+		 ( !hideRadius && runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' &&
+		   !HasAmbientSet( scene.entities, index ) ) ||
+		 !scene.entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
+		 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
+		 !scene.entities.Scalar( index, "angle", runner.triggerYaw, found ) ) {
+		common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (unsupported source fields)", index );
+		return STEP_DONE;
+	}
+	char	  *end;
+	const long modelIndex = strtol( modelName + 1, &end, 10 );
+	bspModel_t model;
+	if ( modelIndex <= 0 || modelIndex >= scene.bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+		 !scene.bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
+		common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (invalid brush model)", index );
+		return STEP_DONE;
+	}
+	campaignSoundContext_t sounds = { scene.assets, scene.sceneStem, scene.runners.sounds };
+	if ( noise[ 0 ] != '\0' &&
+		 !CollectCampaignSound( noise, 0, ICARUS_SOUND_ATTENUATED, runner.triggerSound, &sounds ) ) {
+		common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (unresolved sound)", index );
+		return STEP_DONE;
+	}
+	runner.triggerModel		   = int( modelIndex );
+	runner.triggerFlags		   = triggerFlags;
+	runner.triggerFacing	   = ( triggerFlags & facing ) != 0;
+	runner.triggerUse		   = ( triggerFlags & useButton ) != 0;
+	runner.aimUseReplacesTouch = scene.firstWalkwayPost && runner.triggerUse &&
+								 strcmp( runner.targetName, "code_panels" ) == 0 &&
+								 IsConsoleDigit( runner.relayTarget );
+	runner.triggerNPCOnly	   = npcTouch;
+	runner.triggerAnyActor	   = anyActorTouch;
+	runner.triggerCallback	   = callback[ 0 ] != '\0';
+	if ( triggerOnce || runner.wait < 0 ) {
+		runner.wait = -1;
+	}
+	if ( !runner.triggerCallback ) {
+		scene.runners.entries.Append( runner );
+		++scene.triggerCount;
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadRelay( ) {
+	if ( worldTarget ) {
+		runner.worldTarget	 = true;
+		runner.relayCallback = true;
+	} else if ( relay ) {
+		if ( ( int( flags ) & ~128 ) != 0 ||
+			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+			 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint ) ||
+			 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 || runner.wait != 0 ||
+							   runner.relayTarget[ 0 ] != '\0' ) ) ) {
+			common->Warning( "jkxQ3Convert: deferred relay entity %d (unsupported flags or missing target)", index );
+			++scene.deferredRelays;
+			return STEP_DONE;
+		}
+		runner.checkpoint		  = checkpoint;
+		runner.changesActiveState = activate || deactivate;
+		runner.activeState		  = activate;
+		if ( callback[ 0 ] == '\0' ) {
+			scene.runners.entries.Append( runner );
+			++scene.relayCount;
+			return STEP_DONE;
+		}
+		runner.relayCallback = true;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadBrushSurfaces( const bspModel_t &model, long modelIndex,
+													bool activationOnlyBreakable, bool comboSwitch,
+													const char *comboColor ) {
+	constexpr int startOffForceField = 1 | 16;
+	const bool	  brushlessShield = usable && flags == startOffForceField && IsBrushlessForceField( scene.bsp, model );
+	if ( usable && flags == startOffForceField && !brushlessShield && model.brushCount == 0 ) {
+		return STEP_DONE;
+	}
+	if ( brushlessShield ) {
+		runner.projectileShield = true;
+		runner.inactive			= true;
+		runner.usableModel		= int( modelIndex );
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( model.surfaceCount == 0 && model.brushCount > 0 && runner.targetName[ 0 ] &&
+		 ( activationOnlyBreakable || ( usable && ( int( flags ) & ~1 ) == 0 && !callback[ 0 ] ) ) ) {
+		bool clipOnly		 = true;
+		bool translucentOnly = true;
+		for ( int i = 0; i < model.brushCount; ++i ) {
+			bspBrush_t	brush;
+			bspShader_t shader;
+			if ( !scene.work || !scene.bsp.ReadBrush( model.firstBrush + i, brush ) ||
+				 !scene.bsp.ReadShader( brush.shader, shader ) ) {
+				return STEP_ERROR;
+			}
+			--scene.work;
+			clipOnly &= shader.contents ==
+						( raven::CONTENTS_TRANSLUCENT | raven::CONTENTS_PLAYERCLIP | raven::CONTENTS_MONSTERCLIP );
+			translucentOnly &= shader.contents == raven::CONTENTS_TRANSLUCENT;
+		}
+		if ( usable && clipOnly ) {
+			runner.toggleActorClipModel = int( modelIndex );
+			runner.inactive				= ( int( flags ) & 1 ) != 0;
+			scene.runners.entries.Append( runner );
+			++scene.usableCount;
+			return STEP_DONE;
+		}
+		if ( activationOnlyBreakable && translucentOnly && !scene.entities.Find( index, "target" ) ) {
+			// Keep the USE receiver without making a translucent-only hull solid.
+			runner.noDrawBreakable = true;
+			runner.breakable	   = true;
+			scene.runners.entries.Append( runner );
+			++scene.usableCount;
+			return STEP_DONE;
+		}
+	}
+	if ( comboSwitch ) {
+		if ( modelIndex != ( index == 266	? 109
+							 : index == 935 ? 226
+											: 227 ) ||
+			 model.brushCount != 1 || model.surfaceCount != 0 || runner.wait != 0.3f ||
+			 scene.entities.Entity( index )->pairCount != 6 ||
+			 strcmp( runner.targetName, va( "%s_code_panel", comboColor ) ) != 0 ||
+			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+			 strcmp( runner.relayTarget, va( "run_%s_combo", comboColor ) ) != 0 ) {
+			common->Warning( "jkxQ3Convert: invalid Post confirmation panel %d", index );
+			return STEP_ERROR;
+		}
+		runner.triggerModel		= int( modelIndex );
+		runner.alwaysOnUseBrush = true;
+		runner.aimUse			= true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadBrushMovers( const bspModel_t &model, long modelIndex, bool walkwayHall2b,
+												  bool towerMover, bool towerPedestal, int sourceCrusherFlag ) {
+	if ( examinerMover ) {
+		const entityString_t *model2 = scene.entities.Find( index, "model2" );
+		bspBrush_t			  brush;
+		bspShader_t			  shader;
+		if ( flags != 0 || !hasRunnerOrigin || scene.entities.Entity( index )->pairCount != 5 ||
+			 model.surfaceCount != 0 || model.brushCount != 1 || model2 == NULL ||
+			 !scene.entities.Equal( *model2, "models/map_objects/kejim/examiner.md3" ) ||
+			 !scene.entities.CopyString( *model2, runner.placedSource, sizeof( runner.placedSource ) ) ||
+			 !scene.bsp.ReadBrush( model.firstBrush, brush ) || !scene.bsp.ReadShader( brush.shader, shader ) ||
+			 strcmp( shader.name, "textures/system/physics_clip" ) != 0 ||
+			 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
+			common->Warning( "jkxQ3Convert: invalid Base examiner mover %d", index );
+			return STEP_ERROR;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			runner.placedScale[ axis ] = 1;
+		}
+		runner.scriptedMover = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( walkwayHall2b ) {
+		bspBrush_t			 brush;
+		bspShader_t			 shader;
+		campaignRunContext_t context = { scene.assets, scene.work };
+		roffClip_t			 clip;
+		if ( flags != 1 || scene.entities.Entity( index )->pairCount != 6 ||
+			 strcmp( runner.targetName, "hall2b" ) != 0 || strcmp( runner.scriptTargetName, "hall2b" ) != 0 ||
+			 !hasRunnerOrigin || modelIndex != 412 || model.firstSurface != 14964 || model.surfaceCount != 4 ||
+			 model.firstBrush != 6697 || model.brushCount != 1 || !scene.bsp.ReadBrush( model.firstBrush, brush ) ||
+			 brush.sideCount != 12 || !scene.bsp.ReadShader( brush.shader, shader ) ||
+			 strcmp( shader.name, "textures/impdetention/black_panel" ) != 0 ||
+			 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ||
+			 !LoadCampaignIcarusRun( "scripts/kejim_post/roff/tom_hall2b.rof", scene.bytes,
+									 20 + 60 * 32 + ROFF_NOTE_BYTES, &context ) ||
+			 !ReadRoffClip( scene.bytes.Ptr( ), scene.bytes.Num( ), clip ) || clip.frameCount != 60 ||
+			 clip.milliseconds != 50 ) {
+			common->Warning( "jkxQ3Convert: invalid Post hall2b mover, collision or ROFF" );
+			return STEP_ERROR;
+		}
+		runner.scriptedMover	= true;
+		runner.walkwayRoffBreak = true;
+		runner.scriptedRoffs.Append( clip );
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( towerMover ) {
+		char  soundSet[ 32 ];
+		float damage;
+		bool  haveDamage;
+		if ( classname == NULL || !scene.entities.Equal( *classname, "func_static" ) || flags != sourceCrusherFlag ||
+			 scene.entities.Entity( index )->pairCount != 7 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
+			 runner.delay != 0 || !hasRunnerOrigin || modelIndex != ( towerPedestal ? 35 : 149 ) ||
+			 model.brushCount != ( towerPedestal ? 1 : 4 ) || model.surfaceCount != ( towerPedestal ? 6 : 32 ) ||
+			 !RunnerText( scene.entities, index, "soundset", soundSet, sizeof( soundSet ) ) ||
+			 strcmp( soundSet, towerPedestal ? "pedestal" : "platform" ) != 0 ||
+			 !scene.entities.Scalar( index, "dmg", damage, haveDamage ) || !haveDamage ||
+			 damage != ( towerPedestal ? 8.0f : 25.0f ) ) {
+			common->Warning( "jkxQ3Convert: invalid Post tower mover %d (source contract)", index );
+			return STEP_ERROR;
+		}
+		const char *const	   cueSuffixes[] = { "start.mp3", "move_lp.wav", "stop.mp3" };
+		campaignSoundContext_t sounds		 = { scene.assets, scene.sceneStem, scene.runners.sounds };
+		for ( int cue = 0; cue < 3; ++cue ) {
+			char sample[ 96 ];
+			idStr::snPrintf( sample, sizeof( sample ), "sound/movers/platforms/%s_%s", soundSet, cueSuffixes[ cue ] );
+			if ( !CollectCampaignAudio( sounds, sample, ICARUS_SOUND_ATTENUATED, false, runner.doorSounds[ cue ],
+										cue == 1 ) ) {
+				common->Warning( "jkxQ3Convert: missing Post tower sound '%s' on entity %d", sample, index );
+				return STEP_ERROR;
+			}
+		}
+		runner.doorSoundSet	 = true;
+		runner.doorDamage	 = damage;
+		runner.scriptedMover = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( forceField && !ReadCampaignForceField( scene.bsp, model, index, flags, coreField, runner ) ) {
+		return STEP_ERROR;
+	}
+	if ( cratePart ) {
+		const int	crate = crateOffset / 6 + 1;
+		const bool	lid	  = crateOffset % 6 == 2;
+		const char *alias = va( "%s%d", lid ? "gdoor" : "gshelf", crate );
+		if ( !scriptedMover || flags != 0 || runner.targetName[ 0 ] != '\0' ||
+			 strcmp( runner.scriptTargetName, alias ) != 0 || scene.entities.Entity( index )->pairCount != 4 ||
+			 modelIndex != 335 + crate * 3 + ( lid ? 0 : 1 ) || model.brushCount != 1 ||
+			 model.surfaceCount != ( lid ? 6 : 2 ) ) {
+			common->Warning( "jkxQ3Convert: deferred Post supply crate part %d (source contract)", index );
+			return STEP_DONE;
+		}
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadBrushSwitches( const bspModel_t &model, long modelIndex, bool securityToggleSwitch,
+													bool securityMonitor, const char *monitorTarget, bool mouseSwitch,
+													bool generatorSwitch ) {
+	if ( usable && index == 279 && idStr::Icmp( runner.targetName, "t360" ) == 0 ) {
+		if ( modelIndex != 101 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 || runner.delay != 0 ||
+			 runner.wait != 0 || callback[ 0 ] != '\0' ||
+			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+			 idStr::Icmp( runner.relayTarget, "od" ) != 0 || scene.entities.Find( index, "target2" ) != NULL ||
+			 scene.entities.Find( index, "endframe" ) != NULL ) {
+			common->Warning( "jkxQ3Convert: invalid Base bridge relay 279" );
+			return STEP_ERROR;
+		}
+		runner.toggleBrushOutput = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( securityToggleSwitch ) {
+		if ( callback[ 0 ] != '\0' ||
+			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
+			return STEP_ERROR;
+		}
+		runner.playerUseBrush = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( securityMonitor ) {
+		if ( modelIndex != 22 || runner.wait != 3 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+			 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+			 scene.entities.Entity( index )->pairCount != 5 ) {
+			common->Warning( "jkxQ3Convert: invalid Base security monitor %d", index );
+			return STEP_ERROR;
+		}
+		idStr::Copynz( runner.relayTarget, monitorTarget, sizeof( runner.relayTarget ) );
+		runner.playerUseBrush = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( mouseSwitch ) {
+		if ( modelIndex != 26 || model.brushCount != 2 || model.surfaceCount != 7 ||
+			 scene.entities.Entity( index )->pairCount != 5 ||
+			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+			 strcmp( runner.relayTarget, "mousie1" ) != 0 ) {
+			common->Warning( "jkxQ3Convert: invalid Base mouse-station switch %d", index );
+			return STEP_ERROR;
+		}
+		runner.playerUseBrush = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	if ( generatorSwitch ) {
+		bspSurface_t surface;
+		bspShader_t	 shader;
+		if ( modelIndex != 78 || model.brushCount != 1 || model.surfaceCount != 1 ||
+			 !scene.bsp.ReadSurface( model.firstSurface, surface ) || !scene.bsp.ReadShader( surface.shader, shader ) ||
+			 idStr::Icmp( shader.name, "textures/kejim/keyport" ) != 0 || runner.wait != 0 || runner.delay != 0 ||
+			 callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
+			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+			 strcmp( runner.relayTarget, "hurtbrushes_off" ) != 0 || scene.entities.Find( index, "target2" ) != NULL ||
+			 scene.entities.Find( index, "endframe" ) != NULL ) {
+			common->Warning( "jkxQ3Convert: deferred generator switch %d (unsupported source fields)", index );
+			return STEP_DONE;
+		}
+		runner.playerUseBrush = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadBrushHologram( const bspModel_t &model, bool hologramIdle, bool hologramBack ) {
+	const char *expectedShader = "textures/video/mon_mothma";
+	if ( hologramIdle ) {
+		expectedShader = "textures/video/mon_mothma_idle";
+	} else if ( hologramBack ) {
+		expectedShader = "textures/video/mon_mothma_back";
+	}
+	bspSurface_t surface;
+	bspShader_t	 shader;
+	if ( flags != 0 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+		 runner.targetName[ 0 ] != '\0' || scene.entities.Find( index, "origin" ) == NULL ||
+		 scene.entities.Find( index, "target" ) != NULL || scene.entities.Find( index, "target2" ) != NULL ||
+		 scene.entities.Find( index, "model2" ) != NULL || scene.entities.Find( index, "endframe" ) != NULL ||
+		 scene.entities.Find( index, "spawnscript" ) != NULL || scene.entities.Find( index, "deathscript" ) != NULL ||
+		 model.surfaceCount != 1 || !scene.bsp.ReadSurface( model.firstSurface, surface ) ||
+		 !scene.bsp.ReadShader( surface.shader, shader ) || idStr::Icmp( shader.name, expectedShader ) != 0 ) {
+		common->Warning( "jkxQ3Convert: deferred hologram panel %d (unsupported fields or material)", index );
+		return STEP_DONE;
+	}
+	runner.scriptedMover = true;
+	runner.hologram		 = true;
+	scene.runners.entries.Append( runner );
+	++scene.usableCount;
+	return STEP_DONE;
+}
+
+campaignStep_t campaignReader_t::ReadBrushRoffs( const bspModel_t &model, long modelIndex ) {
+	for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
+		if ( index != binding.sourceEntity || strcmp( runner.scriptTargetName, binding.alias ) != 0 ) {
+			continue;
+		}
+		campaignRunContext_t context = { scene.assets, scene.work };
+		roffClip_t			 clip;
+		if ( classname == NULL || !scene.entities.Equal( *classname, "func_static" ) || flags != 0 ||
+			 scene.entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
+			 modelIndex != binding.model || model.brushCount != binding.brushCount ||
+			 ( binding.frameCount == 160 && !IsKejimPostExit( scene.entities ) ) ||
+			 model.surfaceCount != binding.surfaceCount || !hasRunnerOrigin ||
+			 !LoadCampaignIcarusRun( binding.archiveMember, scene.bytes, 20 + ROFF_FRAME_LIMIT * 32 + ROFF_NOTE_BYTES,
+									 &context ) ||
+			 !ReadRoffClip( scene.bytes.Ptr( ), scene.bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
+			 clip.milliseconds != 50 ) {
+			common->Warning( "jkxQ3Convert: invalid Post hallway mover %d or ROFF '%s'", index, binding.archiveMember );
+			return STEP_ERROR;
+		}
+		runner.scriptedRoffs.Append( clip );
+		break;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex ) {
+	bool found;
+	runner.doorSpeed		   = 400;
+	runner.doorLip			   = 8;
+	runner.doorDamage		   = 2;
+	const entityString_t *team = scene.entities.Find( index, "team" );
+	const bool coolantDoor	   = ( ( index == 286 && modelIndex == 108 ) || ( index == 287 && modelIndex == 109 ) ) &&
+								 team != NULL && scene.entities.Equal( *team, "smalldoor" ) && flags == 0 &&
+								 runner.wait == -1 && idStr::Cmp( runner.targetName, "smalldoor" ) == 0 &&
+								 scene.entities.Entity( index )->pairCount == 7;
+	const bool podDoor = ( ( index == 308 && modelIndex == 121 ) || ( index == 309 && modelIndex == 122 ) ) &&
+						 team != NULL && scene.entities.Equal( *team, "pod_door" ) && flags == 0 && runner.wait == 0 &&
+						 runner.targetName[ 0 ] == '\0' &&
+						 scene.entities.Entity( index )->pairCount == ( index == 308 ? 6 : 5 );
+	if ( runner.delay != 0 || ( team != NULL && !coolantDoor && !podDoor ) ||
+		 !RunnerText( scene.entities, index, "target", runner.doorTargets[ 0 ], sizeof( runner.doorTargets[ 0 ] ) ) ||
+		 !RunnerText( scene.entities, index, "opentarget", runner.doorTargets[ 1 ],
+					  sizeof( runner.doorTargets[ 1 ] ) ) ||
+		 !RunnerText( scene.entities, index, "closetarget", runner.doorTargets[ 2 ],
+					  sizeof( runner.doorTargets[ 2 ] ) ) ||
+		 scene.entities.Find( index, "target2" ) != NULL || scene.entities.Find( index, "model2" ) != NULL ||
+		 !scene.entities.Scalar( index, "angle", runner.doorDirection, found ) ||
+		 ( runner.doorDirection != -1 && runner.doorDirection != -2 &&
+		   ( runner.doorDirection < 0 || runner.doorDirection > 360 ) ) ||
+		 !scene.entities.Scalar( index, "speed", runner.doorSpeed, found ) || runner.doorSpeed < 0 ||
+		 !scene.entities.Scalar( index, "lip", runner.doorLip, found ) ||
+		 !scene.entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
+		common->Warning( "jkxQ3Convert: deferred door entity %d (unsupported mover fields)", index );
+		return STEP_DONE;
+	}
+	if ( supplyDoor ) {
+		const char *target = supplyIndex == 1 ? "goodie_use" : va( "goodie_use%d", supplyIndex );
+		if ( modelIndex != 334 + supplyIndex * 3 || runner.doorDirection != -2 || runner.doorLip != 42 ||
+			 runner.wait != -1 || runner.targetName[ 0 ] != '\0' || strcmp( runner.doorTargets[ 0 ], target ) != 0 ||
+			 scene.entities.Entity( index )->pairCount != 7 ) {
+			common->Warning( "jkxQ3Convert: deferred Post supply door %d (source contract)", index );
+			return STEP_DONE;
+		}
+		campaignSoundContext_t sounds = { scene.assets, scene.sceneStem, scene.runners.sounds };
+		if ( !CollectCampaignAudio( sounds, "sound/movers/goodie_fail.wav", ICARUS_SOUND_DEFAULT, false,
+									runner.doorSupplySounds[ 0 ] ) ||
+			 !CollectCampaignAudio( sounds, "sound/movers/goodie_pass.wav", ICARUS_SOUND_DEFAULT, false,
+									runner.doorSupplySounds[ 1 ] ) ) {
+			common->Warning( "jkxQ3Convert: missing Post supply door cues" );
+			return STEP_ERROR;
+		}
+		runner.doorSupplyKey = true;
+	}
+	if ( coolantDoor ) {
+		if ( runner.doorDirection != ( index == 286 ? 360 : 180 ) ) {
+			common->Warning( "jkxQ3Convert: deferred Base coolant door %d (unexpected direction)", index );
+			return STEP_DONE;
+		}
+		idStr::Copynz( runner.doorTeam, "base_coolant_smalldoor", sizeof( runner.doorTeam ) );
+		runner.doorTeamMember = index == 287;
+		++scene.coolantDoorCount;
+	}
+	if ( podDoor ) {
+		const bool master = index == 308;
+		if ( runner.doorDirection != ( master ? 270 : 90 ) ||
+			 idStr::Cmp( runner.doorTargets[ 0 ], master ? "podenemies" : "" ) != 0 ) {
+			common->Warning( "jkxQ3Convert: deferred Base pod door %d (unexpected direction or target)", index );
+			return STEP_DONE;
+		}
+		idStr::Copynz( runner.doorTeam, "base_pod_door", sizeof( runner.doorTeam ) );
+		runner.doorTeamMember = !master;
+		++scene.podDoorCount;
+	}
+	runner.slidingDoor		 = true;
+	runner.doorStartOpen	 = ( int( flags ) & doorStartOpen ) != 0;
+	runner.externalBrushClip = runner.doorStartOpen;
+	runner.doorLocked		 = ( int( flags ) & doorLocked ) != 0;
+	runner.doorCrusher		 = ( int( flags ) & doorCrusher ) != 0;
+	runner.doorToggle		 = ( int( flags ) & doorToggle ) != 0;
+	if ( runner.wait == 0 ) {
+		runner.wait = 2;
+	}
+	if ( runner.doorSpeed == 0 ) {
+		runner.doorSpeed = 400;
+	}
+	if ( runner.doorDamage < 0 ) {
+		runner.doorDamage = 0;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadBrush( ) {
+	const char *scriptTarget	  = runner.scriptTargetName;
+	const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
+	const bool	towerElevator	  = scriptedMover && index == 378 && strcmp( scriptTarget, "elevator" ) == 0;
+	const bool	towerMover		  = towerPedestal || towerElevator;
+	const int	sourceCrusherFlag = 8;
+	const bool	hologramIdle	  = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
+	const bool	hologramBack	  = idStr::Icmp( scriptTarget, "mon_mothma_back" ) == 0;
+	const bool	hologram = usable && !frameStatic &&
+						   ( hologramIdle || hologramBack || idStr::Icmp( scriptTarget, "mon_mothma_talking" ) == 0 ||
+							 idStr::Icmp( scriptTarget, "mon_mothma_talking2" ) == 0 ||
+							 idStr::Icmp( scriptTarget, "mon_mothma_fadein" ) == 0 ||
+							 idStr::Icmp( scriptTarget, "mon_mothma_fadeout" ) == 0 );
+	// SP_func_breakable leaves INVINCIBLE brushes usable but never enables damage.
+	const bool activationOnlyBreakable = breakable && ( int( flags ) & 1 );
+	const bool walkwayHall2b = activationOnlyBreakable && hasRunnerOrigin &&
+							   !idStr::Icmp( runner.scriptTargetName, "hall2b" ) && IsKejimPostExit( scene.entities );
+
+	const bool thinBreakable  = breakable && ( int( flags ) & thinBreakableFlag ) != 0;
+	const int  breakableFlags = 1 | 32 | thinBreakableFlag | saberOnlyBreakableFlag | noExplosionBreakableFlag;
+	const bool generatorSwitch =
+		usable && index == 234 && flags == 64 && scene.entities.Find( index, "target" ) != NULL;
+	const bool securityToggleReceiver = usable && flags == 1 &&
+										( strcmp( runner.targetName, "toggle_panel1_off" ) == 0 ||
+										  strcmp( runner.targetName, "toggle_panel2_off" ) == 0 );
+	const bool securityToggleSwitch	  = usable && flags == 64 &&
+										( strcmp( runner.targetName, "toggle_panel1_on" ) == 0 ||
+										  strcmp( runner.targetName, "toggle_panel2_on" ) == 0 );
+	char	   monitorTarget[ 128 ];
+	const bool securityMonitor =
+		usable && index == 52 && flags == ( 8 | 64 ) && scene.haveSecurityBundle &&
+		RunnerText( scene.entities, index, "target", monitorTarget, sizeof( monitorTarget ) ) &&
+		idStr::Icmp( monitorTarget, "sec_cam1" ) == 0;
+	const bool	mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
+	const char *comboColor	= !usable		 ? NULL
+							  : index == 266 ? "red"
+							  : index == 935 ? "blue"
+							  : index == 937 ? "green"
+											 : NULL;
+	const bool	comboSwitch = comboColor != NULL && flags == ( 8 | 64 ); // ALWAYS_ON | PLAYER_USE.
+	const int	supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
+	const int	supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
+	const bool	supplyDoor	= door && supplyIndex != 0 && flags == supplyFlags;
+	const int	usableFlags = ( staticUse || wall ) ? 65535 : ( usable ? 255 : 1 );
+	char		modelName[ 32 ];
+	if ( ( int( flags ) &
+		   ~( door ? doorStartOpen | doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
+				   : ( breakable	? breakableFlags
+					   : towerMover ? sourceCrusherFlag
+									: usableFlags ) ) ) != 0 ||
+		 ( !door && !usable && !staticUse && !wall && callback[ 0 ] != '\0' ) ||
+		 ( !scriptedMover && !hologram && !walkwayHall2b && !staticUse && !wall &&
+		   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
+		 ( !breakable && !usable && !staticUse && !wall && scene.entities.Find( index, "health" ) != NULL ) ||
+		 !RunnerText( scene.entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
+		common->Warning( "jkxQ3Convert: deferred usable entity %d (unsupported source fields)", index );
+		return STEP_DONE;
+	}
+	char	  *end;
+	const long modelIndex = strtol( modelName + 1, &end, 10 );
+	bspModel_t model;
+	if ( modelIndex <= 0 || modelIndex >= scene.bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
+		 !scene.bsp.ReadModel( int( modelIndex ), model ) ||
+		 ( !examinerMover && !radarDishClip && !comboSwitch && !usable && !staticUse && !wall &&
+		   model.surfaceCount <= 0 && !activationOnlyBreakable ) ||
+		 ( model.brushCount == 0 && !usable && !staticUse && !wall &&
+		   !( activationOnlyBreakable && model.surfaceCount > 0 ) && !thinBreakable ) ) {
+		common->Warning( "jkxQ3Convert: deferred usable entity %d (invalid brush model)", index );
+		return STEP_DONE;
+	}
+	{
+		const campaignStep_t result =
+			ReadBrushSurfaces( model, modelIndex, activationOnlyBreakable, comboSwitch, comboColor );
+		if ( result != STEP_NEXT ) {
+			return result;
+		}
+	}
+	runner.usableModel = int( modelIndex );
+	if ( usable && scene.firstWalkwayPost ) {
+		runner.aimUse				= IsConsoleDigit( runner.targetName ) && callback[ 0 ] != '\0';
+		runner.consoleSymbolOverlay = IsConsoleSymbolOverlay( runner.targetName );
+	}
+	{
+		const campaignStep_t result =
+			ReadBrushMovers( model, modelIndex, walkwayHall2b, towerMover, towerPedestal, sourceCrusherFlag );
+		if ( result != STEP_NEXT ) {
+			return result;
+		}
+	}
+	{
+		const campaignStep_t result = ReadBrushSwitches( model, modelIndex, securityToggleSwitch, securityMonitor,
+														 monitorTarget, mouseSwitch, generatorSwitch );
+		if ( result != STEP_NEXT ) {
+			return result;
+		}
+	}
+	if ( hologram ) {
+		return ReadBrushHologram( model, hologramIdle, hologramBack );
+	}
+	if ( scriptedMover ) {
+		const campaignStep_t result = ReadBrushRoffs( model, modelIndex );
+		if ( result != STEP_NEXT ) {
+			return result;
+		}
+	}
+	runner.scriptedMover	  = scriptedMover;
+	runner.collisionOnlyMover = radarDishClip;
+	// The authored chamber script reveals its digit controls after lowering the core.
+	runner.inactive = runner.aimUse || ( int( flags ) & 1 ) != 0;
+	if ( ( wall || usable || staticUse ) &&
+		 !ReadCampaignBrushUse( scene.entities, index, wall, staticUse, flags, scene.firstWalkwayPost,
+								securityToggleReceiver, frameStatic, runner ) ) {
+		return STEP_ERROR;
+	}
+	if ( breakable && !ReadCampaignBreakable( scene.bsp, scene.entities, index, scene.sourceTargets, scene.work,
+											  int( flags ), activationOnlyBreakable, thinBreakable, runner ) ) {
+		return STEP_DONE;
+	}
+	if ( door ) {
+		const campaignStep_t result = ReadBrushDoor( modelIndex, supplyDoor, supplyIndex );
+		if ( result != STEP_NEXT ) {
+			return result;
+		}
+	}
+	if ( ( door || scriptedMover ) &&
+		 !ReadCampaignMoverSounds( scene.entities, index, scene.assets, scene.sceneStem, scene.work, scriptedMover,
+								   scene.checkedDoorSounds, scene.doorSounds, runner, scene.runners ) ) {
+		return STEP_ERROR;
+	}
+	if ( ( !door && !usable && !staticUse && !wall ) || callback[ 0 ] == '\0' ) {
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
+		return STEP_DONE;
+	}
+	runner.usableCallback = true;
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::OpenCallback( idStr &path, icarusView_t &script, bool difficultyRunner,
+											   int &deferredCallback ) {
+	assetReference_t reference;
+	const int		 difficultyShift = 8;
+	const int		 difficultyMask	 = 7 << difficultyShift;
+	const int		 allowedFlags	 = 1 | 128 | ( difficultyRunner ? difficultyMask : 0 );
+	if ( ( !trigger && !worldTarget && !runner.usableCallback && ( int( flags ) & ~allowedFlags ) != 0 ) ||
+		 !CanonicalIcarusPath( callback, path ) || !scene.assets.Find( path, reference ) ||
+		 !scene.assets.Read( reference, scene.bytes, 1024u * 1024u ) ) {
+		common->Warning( "jkxQ3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
+						 index, callback );
+		++deferredCallback;
+		return STEP_DONE;
+	}
+	if ( difficultyRunner ) {
+		runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
+	}
+	const uint64_t scriptWork = uint64_t( scene.bytes.Num( ) ) * 3 + scene.assets.Diagnostic( ).references;
+	if ( scriptWork > scene.work ) {
+		return STEP_ERROR;
+	}
+	scene.work -= scriptWork;
+	if ( !script.Open( scene.bytes.Ptr( ), scene.bytes.Num( ) ) || script.Count( ) > 2048 ) {
+		common->Warning( "jkxQ3Convert: deferred runner entity %d (invalid or oversized callback '%s')", index,
+						 path.c_str( ) );
+		++deferredCallback;
+		return STEP_DONE;
+	}
+	if ( difficultyRunner && !scene.destructionLinks.Record( index, runner.targetName, script, scene.work ) ) {
+		return STEP_ERROR;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, const mapRule_t *policy,
+												  const idStr &operation, int &affectOffset, bool &cinematic3,
+												  const char *&skipSource, int &deferredCallback ) {
+	bool				cinematic2 = false;
+	icarusInstruction_t op;
+	for ( int at = icarusView_t::FIRST_INSTRUCTION; script.ReadInstruction( at, op ); at = op.nextOffset ) {
+		if ( op.opcode != ravenIcarus::ID_SET || op.memberCount != 2 ) {
+			continue;
+		}
+		icarusMember_t field;
+		icarusMember_t value;
+		if ( !script.ReadMember( op, 0, field ) || !script.ReadMember( op, 1, value ) || !field.Text( ) ||
+			 !value.Text( ) ) {
+			continue;
+		}
+		if ( !idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) && at == icarusView_t::FIRST_INSTRUCTION ) {
+			skipSource = script.LiteralDependency( op );
+		}
+		if ( !idStr::Icmp( field.Text( ), "SET_ADDLHANDBOLT_MODEL" ) ||
+			 !idStr::Icmp( field.Text( ), "SET_ADDRHANDBOLT_MODEL" ) ) {
+			cinematic2 |= !idStr::Icmp( value.Text( ), "models/map_objects/cinematics/comlink.glm" );
+			cinematic3 |= !idStr::Icmp( value.Text( ), "models/map_objects/cinematics/crystal.glm" );
+		}
+	}
+	const bool checkBigDoor = operation == "holdAfterWait";
+	if ( checkBigDoor || operation == "cameraMover" ) {
+		if ( !script.FindAffect( policy->set.GetString( "receiver" ), checkBigDoor, affectOffset ) ) {
+			policy->Error( "missing or ambiguous correction AFFECT" );
+			return STEP_ERROR;
+		}
+	}
+	if ( ( cinematic2 && !HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ) ||
+		 ( cinematic3 && ( !HaveCinematic3Actors( ) || !HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL ) ) ) ) {
+		common->Warning( "jkxQ3Convert: deferred runner %d (missing cinematic actor or hand prop)", index );
+		++deferredCallback;
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, const idStr &path,
+													bool difficultyRunner, bool coolantShutdown, int firstSound,
+													campaignSoundContext_t &soundContext, int &deferredCallback ) {
+	char stem[ 32 ];
+	idStr::snPrintf( stem, sizeof( stem ), coolantShutdown ? "runner_%d_source" : "runner_%d", index );
+	icarusTranslation_t	 result;
+	char				 failurePath[ 512 ] = { };
+	campaignRunContext_t runContext			= { scene.assets, scene.work };
+	runContext.programs						= &scene.runners.programs;
+	bool translatedCallback =
+		difficultyRunner && ReadTimedUseCycle( script, scene.entities, index, scene.work, scene.translated, result );
+	if ( !translatedCallback ) {
+		scene.translated.Clear( false );
+		translatedCallback =
+			WriteIcarusScriptWithRuns( script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work,
+									   LoadCampaignIcarusRun, &runContext, CollectCampaignSound, &soundContext );
+	}
+	if ( !translatedCallback ) {
+		scene.runners.sounds.SetNum( firstSound );
+		common->Warning( "jkxQ3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
+						 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
+		++deferredCallback;
+		return STEP_DONE;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReleaseCallbackCombat( ) {
+	// The previous console scene suppresses combat until this rescue handoff.
+	idStr scriptText;
+	scriptText.Append( scene.translated.GetDataPtr( ), scene.translated.Length( ) );
+	const char releasePose[] = "\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n";
+	if ( scriptText.Find( releasePose ) < 0 ) {
+		return STEP_ERROR;
+	}
+	scriptText.Replace( releasePose, "\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n"
+									 "\tif ( !owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 ) ) { return; }\n" );
+	scene.translated.Clear( false );
+	scene.translated.Write( scriptText.c_str( ), scriptText.Length( ) );
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::BindCallbackCamera( const mapRule_t *policy, int affectOffset ) {
+	// Keep the camera in the activating thread until its mover returns.
+	const char *alias  = policy->set.GetString( "receiver" );
+	const char *view   = policy->set.GetString( "camera" );
+	const int	offset = affectOffset;
+	int			mover  = -1;
+	for ( int i = 1; i < scene.entities.Count( ); ++i ) {
+		if ( MatchesSourceField( scene.entities, i, "script_targetname", alias ) ||
+			 MatchesSourceField( scene.entities, i, "targetname", alias ) ) {
+			if ( mover >= 0 ) {
+				policy->Error( "ambiguous camera mover" );
+				return STEP_ERROR;
+			}
+			mover = i;
+		}
+	}
+	if ( mover < 0 ) {
+		policy->Error( "missing camera mover" );
+		return STEP_ERROR;
+	}
+	idStr scriptText;
+	scriptText.Append( scene.translated.GetDataPtr( ), scene.translated.Length( ) );
+	const idStr camera	 = va( "if ( !sys.jkxCameraBegin( \"%s\", 90.000 ) ) { return; }", view );
+	const idStr dispatch = va( "owner.jkxAffect( \"%s\", \"icarus_runner_%d_affect_%d\", \"runner_%d:%d\" );", alias,
+							   index, offset, index, offset );
+	if ( scriptText.Find( camera ) < 0 || scriptText.Find( dispatch ) < 0 ) {
+		policy->Error( "changed camera sequence" );
+		return STEP_ERROR;
+	}
+	scriptText.Replace( "\tsys.firstPerson();\n", "" );
+	scriptText.Replace( camera, va( "entity dish = sys.getEntity( \"q3_mover_%d\" );\n\tif ( !dish || "
+									"!sys.jkxCameraBegin( \"%s\", 90.000 ) ) { return; }",
+									mover, view ) );
+	scriptText.Replace( dispatch, va( "icarus_runner_%d_affect_%d( dish );\n\tsys.firstPerson();", index, offset ) );
+	scene.translated.Clear( false );
+	if ( scene.translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
+		return STEP_ERROR;
+	}
+	// Retail's target string has no receiver. The trigger's use script owns this action.
+	runner.relayTarget[ 0 ] = '\0';
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::StopCallbackCycle( const mapRule_t *policy ) {
+	// A one-shot shutdown must interrupt the associated timed USE loop.
+	const char *alias = policy->set.GetString( "receiver" );
+	int			cycle = -1;
+	for ( int i = 1; i < scene.entities.Count( ); ++i ) {
+		if ( MatchesSourceField( scene.entities, i, "classname", "target_scriptrunner" ) &&
+			 MatchesSourceField( scene.entities, i, "targetname", alias ) ) {
+			if ( cycle >= 0 ) {
+				policy->Error( "ambiguous cycle receiver" );
+				return STEP_ERROR;
+			}
+			cycle = i;
+		}
+	}
+	if ( cycle < 0 ) {
+		policy->Error( "missing cycle receiver" );
+		return STEP_ERROR;
+	}
+	const idStr wrapper = va( "void icarus_runner_%d( entity owner ) {\n"
+							  "\tif ( $q3_runner_%d ) { $q3_runner_%d.setKey( \"inactive\", \"1\" ); }\n"
+							  "\ticarus_runner_%d_source( owner );\n}\n",
+							  index, cycle, cycle, index );
+	if ( scene.translated.Write( wrapper.c_str( ), wrapper.Length( ) ) != wrapper.Length( ) ) {
+		return STEP_ERROR;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadCallbackSkip( const char *skipSource, mapScriptRunner_t &skip,
+												   idFile_Memory &skipTranslated, int firstSound,
+												   campaignSoundContext_t &soundContext, int &deferredCallback ) {
+	const char			 *source = skipSource;
+	idStr				  skipPath;
+	assetReference_t	  skipReference;
+	idList<unsigned char> skipBytes;
+	icarusView_t		  skipScript;
+	icarusTranslation_t	  skipResult = { };
+	char				  skipStem[ 32 ];
+	idStr::snPrintf( skipStem, sizeof( skipStem ), "skip_runner_%d", index );
+	if ( !CanonicalIcarusPath( source, skipPath ) || !scene.assets.Find( skipPath, skipReference ) ||
+		 !scene.assets.Read( skipReference, skipBytes, 16384 ) ||
+		 !skipScript.Open( skipBytes.Ptr( ), skipBytes.Num( ) ) || skipScript.Count( ) > 64 ||
+		 !WriteIcarusScript( skipScript, skipStem, &skipTranslated, skipResult, CollectCampaignSound,
+							 &soundContext ) ) {
+		scene.runners.sounds.SetNum( firstSound );
+		common->Warning( "jkxQ3Convert: deferred runner %d: skip '%s' unavailable (opcode %u at byte %d)", index,
+						 source, skipResult.opcode, skipResult.offset );
+		++deferredCallback;
+		return STEP_DONE;
+	}
+	const uint64_t skipWork = uint64_t( skipBytes.Num( ) ) * 3 + scene.assets.Diagnostic( ).references;
+	if ( skipWork > scene.work || scene.runners.entries.Num( ) - scene.combatPointCount >= RUNNER_LIMIT - 2 ) {
+		return STEP_ERROR;
+	}
+	scene.work -= skipWork;
+	skip.sourceEntity  = index;
+	skip.cinematicSkip = true;
+	idStr::Copynz( skip.sourceScript, skipPath.c_str( ), sizeof( skip.sourceScript ) );
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::HoldCallbackAfterWait( int affectOffset ) {
+	// The retail callback re-enables combat after Kyle's wait_here cue.
+	// Restore perception without the SDK's unseen proximity acquisition.
+	const idStr affectHeader = va( "void icarus_runner_%d_affect_%d( entity owner ) {\n", index, affectOffset );
+	const char	hold[]		 = "\tif ( !owner.jkxSetActor( \"SET_HOLD_DISABLE_ENEMY_PROXIMITY\", 1 ) ) { return; }\n";
+	idStr		scriptText;
+	scriptText.Append( scene.translated.GetDataPtr( ), scene.translated.Length( ) );
+	const int entry = scriptText.Find( affectHeader );
+	if ( entry < 0 || scriptText.Find( affectHeader, true, entry + affectHeader.Length( ) ) >= 0 ) {
+		common->Warning( "jkxQ3Convert: Post door wait callback changed" );
+		return STEP_ERROR;
+	}
+	scriptText.Insert( hold, entry + affectHeader.Length( ) );
+	scene.translated.Clear( false );
+	if ( scene.translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
+		return STEP_ERROR;
+	}
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::AppendCallback( const idStr &path, const mapScriptRunner_t &skip,
+												 idFile_Memory &skipTranslated ) {
+	const int length	 = scene.translated.Length( );
+	const int skipLength = skipTranslated.Length( );
+	if ( length + skipLength > RUNNER_SCRIPT_LIMIT - scene.runners.script.Length( ) ||
+		 scene.runners.script.Write( scene.translated.GetDataPtr( ), length ) != length ||
+		 ( skipLength > 0 && scene.runners.script.Write( skipTranslated.GetDataPtr( ), skipLength ) != skipLength ) ) {
+		return STEP_ERROR;
+	}
+	if ( skip.cinematicSkip ) {
+		scene.runners.entries.Append( skip );
+	}
+	if ( worldTarget || checkpoint ) {
+		++scene.relayCount;
+	} else if ( trigger ) {
+		++scene.triggerCount;
+	} else if ( runner.usableCallback ) {
+		++scene.usableCount;
+	} else {
+		runner.count = int( count );
+	}
+	runner.runOnActivator = !worldTarget && ( int( flags ) & 1 ) != 0;
+	idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
+	scene.runners.entries.Append( runner );
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::AppendCallbackBoundary( ) {
+	bool				  found;
+	const int			  boundarySource = 232;
+	const entityString_t *className		 = scene.entities.Find( boundarySource, "classname" );
+	const entityString_t *target		 = scene.entities.Find( boundarySource, "targetname" );
+	const entityString_t *destination	 = scene.entities.Find( boundarySource, "mapname" );
+	mapScriptRunner_t	  boundary		 = { };
+	if ( className == NULL || !scene.entities.Equal( *className, "target_level_change" ) || target == NULL ||
+		 !scene.entities.Equal( *target, "endlevel" ) || destination == NULL ||
+		 !scene.entities.Equal( *destination, "artus_mine" ) ||
+		 !scene.entities.Vector( boundarySource, "origin", boundary.origin, found ) || !found ||
+		 scene.runners.entries.Num( ) - scene.combatPointCount >= RUNNER_LIMIT ) {
+		common->Warning( "jkxQ3Convert: rejected authored Kejim Base exit 232" );
+		return STEP_ERROR;
+	}
+	boundary.sourceEntity	  = boundarySource;
+	boundary.campaignBoundary = true;
+	idStr::Copynz( boundary.targetName, "endlevel", sizeof( boundary.targetName ) );
+	idStr::Copynz( boundary.nextMap, "artus_mine", sizeof( boundary.nextMap ) );
+	scene.runners.entries.Append( boundary );
+	++scene.relayCount;
+	return STEP_NEXT;
+}
+
+campaignStep_t campaignReader_t::ReadCallback( ) {
+	idStr		   path;
+	int			  &deferredCallback = relay ? scene.deferredRelays : scene.deferred;
+	const bool	   difficultyRunner = classname != NULL && scene.entities.Equal( *classname, "target_scriptrunner" );
+	icarusView_t   script;
+	campaignStep_t step = OpenCallback( path, script, difficultyRunner, deferredCallback );
+	if ( step != STEP_NEXT ) {
+		return step;
+	}
+	const mapRule_t *policy	   = scene.scriptFixes[ index ];
+	const idStr		 operation = policy ? policy->set.GetString( "operation" ) : "";
+	scene.translated.Clear( false );
+	bool		cinematic3	 = false;
+	const char *skipSource	 = NULL;
+	int			affectOffset = -1;
+	step = InspectCallback( script, policy, operation, affectOffset, cinematic3, skipSource, deferredCallback );
+	if ( step != STEP_NEXT ) {
+		return step;
+	}
+	const bool			   coolantShutdown = operation == "stopCycle";
+	const int			   firstSound	   = scene.runners.sounds.Num( );
+	campaignSoundContext_t soundContext	   = { scene.assets, scene.sceneStem, scene.runners.sounds };
+	step = TranslateCallback( script, path, difficultyRunner, coolantShutdown, firstSound, soundContext,
+							  deferredCallback );
+	if ( step != STEP_NEXT ) {
+		return step;
+	}
+	if ( operation == "releaseCombat" ) {
+		step = ReleaseCallbackCombat( );
+	} else if ( operation == "cameraMover" ) {
+		step = BindCallbackCamera( policy, affectOffset );
+	} else if ( coolantShutdown ) {
+		step = StopCallbackCycle( policy );
+	}
+	if ( step != STEP_NEXT ) {
+		return step;
+	}
+	mapScriptRunner_t skip = { };
+	idFile_Memory	  skipTranslated;
+	if ( skipSource ) {
+		step = ReadCallbackSkip( skipSource, skip, skipTranslated, firstSound, soundContext, deferredCallback );
+		if ( step != STEP_NEXT ) {
+			return step;
+		}
+	}
+	runner.crystalCallback = !idStr::Icmp( runner.targetName, "crystal_pains" );
+	if ( operation == "holdAfterWait" ) {
+		step = HoldCallbackAfterWait( affectOffset );
+		if ( step != STEP_NEXT ) {
+			return step;
+		}
+	}
+	step = AppendCallback( path, skip, skipTranslated );
+	if ( step != STEP_NEXT ) {
+		return step;
+	}
+	if ( cinematic3 ) {
+		step = AppendCallbackBoundary( );
+		if ( step != STEP_NEXT ) {
+			return step;
+		}
+	}
+	return STEP_DONE;
+}
+
+campaignStep_t campaignReader_t::Read( ) {
+	campaignStep_t result = ClassifyTargets( );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	ClassifyItems( );
+	ClassifyEffects( );
+	ClassifyMovers( );
+	ClassifyActors( );
+	result = Admit( );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	result = ReadFields( );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	result = ReadInfantry( );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	const campaignEntity_t input = {
+		scene.entities,		index,		   flags,	   count,		 hasRunnerOrigin, callback,			  classname,
+		pointName,			scene.runners, scene.work, scene.assets, scene.sceneStem, scene.baseExitStem, scene.bsp,
+		scene.sourceTargets };
+	result = ReadObjects( input );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	result = ReadGuards( input );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	result = ReadCast( input );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	result = ReadEffects( input );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	result = ReadObstacles( input );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	if ( staticUse || usable || door || breakable || scriptedMover || wall ) {
+		result = ReadBrush( );
+		if ( result != STEP_NEXT ) {
+			return result;
+		}
+	}
+	result = ReadTrigger( );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	result = ReadRelay( );
+	if ( result != STEP_NEXT ) {
+		return result;
+	}
+	return ReadCallback( );
+}
+
 bool campaignImport_t::ReadEntities( ) {
 	for ( int index = 0; index < entities.Count( ); ++index ) {
 		const uint64_t lookup = uint64_t( entities.Entity( index )->pairCount ) * 10 + 1;
@@ -4655,1531 +6602,10 @@ bool campaignImport_t::ReadEntities( ) {
 		if ( direct == STEP_DONE ) {
 			continue;
 		}
-		const bool activate	   = classname != NULL && entities.Equal( *classname, "target_activate" );
-		const bool deactivate  = classname != NULL && entities.Equal( *classname, "target_deactivate" );
-		const bool counter	   = classname != NULL && entities.Equal( *classname, "target_counter" );
-		const bool checkpoint  = classname != NULL && entities.Equal( *classname, "target_autosave" );
-		const bool triggerOnce = classname != NULL && entities.Equal( *classname, "trigger_once" );
-		const bool trigger = triggerOnce || ( classname != NULL && entities.Equal( *classname, "trigger_multiple" ) );
-		const bool frameStatic			= classname != NULL && entities.Equal( *classname, "func_static" ) &&
-										  entities.Find( index, "script_targetname" ) != NULL &&
-										  entities.Find( index, "endframe" ) != NULL &&
-										  entities.Find( index, "usescript" ) == NULL;
-		const bool sourceExplodingCrate = classname != NULL && entities.Equal( *classname, "misc_exploding_crate" );
-		const bool bridgeCrate			= index == 83 && sourceExplodingCrate;
-		const bool fuelCrate = ( index == 171 || index == 1389 ) && sourceExplodingCrate && IsKejimPostExit( entities );
-		const entityString_t *sourceModel = entities.Find( index, "model" );
-		const bool generatorModel		  = classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
-											sourceModel != NULL &&
-											entities.Equal( *sourceModel, "models/map_objects/kejim/generator.md3" );
-		const bool breakableGenerator = classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
-										sourceModel != NULL &&
-										entities.Equal( *sourceModel, "models/map_objects/kejim/generator_big.md3" );
-		const bool staticUse		  = InteractiveStatic( entities, index );
-		const bool usable = ( classname != NULL && entities.Equal( *classname, "func_usable" ) ) || frameStatic;
-		const entityString_t *wallTarget = entities.Find( index, "targetname" );
-		const bool			  coreField	 = wallTarget != NULL && entities.Equal( *wallTarget, "core_control_shield" );
-		const bool generatorField		 = wallTarget != NULL && entities.Equal( *wallTarget, "generator_force_field" );
-		const bool exitField			 = wallTarget != NULL && entities.Equal( *wallTarget, "exit_force_field" );
-		const bool wall					 = classname && entities.Equal( *classname, "func_wall" );
-		const bool forceField			 = wall && firstWalkwayPost && ( exitField || coreField || generatorField );
-		const bool door					 = classname != NULL && entities.Equal( *classname, "func_door" );
-		const bool breakable			 = classname != NULL && entities.Equal( *classname, "func_breakable" );
-		const int  doorCrusher			 = 4;
-		const int  doorToggle			 = 8;
-		const int  doorStartOpen		 = 1;
-		const int  doorLocked			 = 16;
-		const bool worldTarget =
-			WorldTargetClass( entities, index, false, false ) != NULL ||
-			( classname &&
-			  ( entities.Equal( *classname, "shooter_plasma" ) || entities.Equal( *classname, "emplaced_gun" ) ||
-				entities.Equal( *classname, "target_push" ) || entities.Equal( *classname, "trigger_hurt" ) ||
-				( ( entities.Equal( *classname, "target_speaker" ) || entities.Equal( *classname, "target_laser" ) ||
-					entities.Equal( *classname, "light" ) || entities.Equal( *classname, "misc_dlight" ) ||
-					entities.Equal( *classname, "target_play_music" ) ) &&
-				  entities.Find( index, "usescript" ) ) ) );
-		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
-			continue;
-		}
-		const bool relay		 = activate || deactivate || checkpoint || worldTarget;
-		const bool smallShield	 = classname != NULL && entities.Equal( *classname, "item_shield_sm_instant" );
-		const bool largeShield	 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
-		const bool bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
-		const bool goggles		 = classname != NULL && entities.Equal( *classname, "item_la_goggles" );
-		const bool shieldStation = classname != NULL && entities.Equal( *classname, "misc_shield_floor_unit" );
-		const bool ammoStation	 = classname != NULL && entities.Equal( *classname, "misc_ammo_floor_unit" );
-		const bool floorStation	 = shieldStation || ammoStation;
-		const bool gravityModel =
-			classname && entities.Equal( *classname, "misc_model_breakable" ) && entities.Find( index, "gravity" );
-		const bool placedScenery = classname != NULL && entities.Equal( *classname, "misc_model_static" );
-		const bool placedModel	 = classname != NULL &&
-								   ( placedScenery || entities.Equal( *classname, "misc_model_breakable" ) ) &&
-								   SimplePlacedModel( entities, index );
-		const bool cargo		 = classname != NULL && entities.Equal( *classname, "misc_model_cargo_small" );
-		const bool ammoRack		 = classname != NULL && entities.Equal( *classname, "misc_model_ammo_rack" );
-		const bool gunRack		 = classname != NULL && entities.Equal( *classname, "misc_model_gun_rack" );
-		char	   securityAlias[ 128 ];
-		const bool securityCamera =
-			classname != NULL && entities.Equal( *classname, "misc_camera" ) &&
-			RunnerText( entities, index, "targetname", securityAlias, sizeof( securityAlias ) ) &&
-			idStr::Icmpn( securityAlias, "sec_cam", 7 ) == 0;
-		const entityString_t *pointName	 = entities.Find( index, "targetname" );
-		const bool			  sourceBeam = classname != NULL && entities.Equal( *classname, "fx_target_beam" );
-		const bool			  electricalBeam =
-			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) &&
-			( entities.Equal( *pointName, "generator_electricity" ) || entities.Equal( *pointName, "gen_fx" ) );
-		const bool mouseBolt = classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) &&
-							   entities.Equal( *pointName, "mousebolt" );
-		const entityString_t *trailEffectSource = entities.Find( index, "fxFile" );
-		const bool			  generatorTrail =
-			trailEffectSource != NULL && entities.Equal( *trailEffectSource, "env/exp_fire_trail_lg" );
-		const bool walkwayTrail = classname != NULL && pointName != NULL &&
-								  entities.Equal( *classname, "fx_explosion_trail" ) && firstWalkwayPost &&
-								  ( ( generatorTrail && entities.Equal( *pointName, "fireball" ) ) ||
-									( trailEffectSource == NULL && entities.Equal( *pointName, "hall_trail" ) ) );
-		const bool coreBeam		= index == 76 && classname != NULL && pointName != NULL &&
-								  entities.Equal( *classname, "fx_runner" ) &&
-								  entities.Equal( *pointName, "info_beam_one" );
-		const bool refTag		= classname != NULL && entities.Equal( *classname, "ref_tag" );
-		int		   tubeStage	= 0;
-		if ( classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL ) {
-			for ( int stage = 1; stage <= 3; ++stage ) {
-				if ( entities.Equal( *pointName, va( "tube_level%d", stage ) ) ) {
-					tubeStage = stage;
-					break;
-				}
-			}
-		}
-		const entityString_t *fx =
-			firstWalkwayPost && pointName && classname && entities.Equal( *classname, "fx_runner" )
-				? entities.Find( index, "fxFile" )
-				: NULL;
-		const char *walkwayExplosion = NULL;
-		if ( fx ) {
-			if ( entities.Equal( *fx, "env/huge_explosion" ) ) {
-				walkwayExplosion = POST_HALL_EXPLOSIONS[ 0 ];
-			} else if ( entities.Equal( *fx, "explosion1" ) ) {
-				walkwayExplosion = POST_HALL_EXPLOSIONS[ 1 ];
-			} else if ( entities.Equal( *fx, "env/ion_cannon_explosion" ) ) {
-				walkwayExplosion = POST_HALL_EXPLOSIONS[ 2 ];
-			} else if ( entities.Equal( *fx, "tripmine/explosion" ) ) {
-				walkwayExplosion = "effects/jk2/thermal_explosion.fx";
-			}
-		}
-		const bool tubeBurst	= classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
-								  entities.Equal( *pointName, "tubes_explode" );
-		const bool fuelSmoke	= fx && entities.Equal( *fx, "black_smoke2" );
-		const bool largeJet		= fx && entities.Equal( *fx, "env/mini_flamejet" );
-		const bool fuelPulse	= largeJet || ( fx && entities.Equal( *fx, "env/mini_flamejet2" ) );
-		const bool hallSteam	= fx && entities.Equal( *fx, "large_steam" );
-		const bool coolantSteam = classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
-								  entities.Equal( *pointName, "coolant" );
-		const bool cameraTrackCorner = classname != NULL && pointName != NULL &&
-									   entities.Equal( *classname, "path_corner" ) &&
-									   ( ( index == 1655 && entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
-										 ( index == 1657 && entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
-		const bool cockpitSpeaker =
-			classname != NULL && entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
-			( entities.Equal( *pointName, "cin1_sound1" ) || entities.Equal( *pointName, "cin1_sound2" ) );
-		const bool playMusic =
-			kejimTurretMap && pointName && classname && entities.Equal( *classname, "target_play_music" );
-		const bool cinematicAudio =
-			playMusic || ( kejimTurretMap && pointName && classname && !cockpitSpeaker &&
-						   entities.Equal( *classname, "target_speaker" ) && entities.Find( index, "noise" ) );
-		const bool lookPoint =
-			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
-			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
-			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
-		const entityString_t *prop =
-			classname && entities.Equal( *classname, "misc_model_breakable" ) ? entities.Find( index, "model" ) : NULL;
-		const bool chamberCrystal = prop && entities.Equal( *prop, "models/map_objects/kejim/inc_mod.md3" );
-		const bool crystalPod =
-			chamberCrystal && entities.Find( index, "health" ) && entities.Find( index, "script_targetname" );
-		if ( crystalPod ) {
-			++expectedCrystalPods;
-		}
-		const bool crystalCutter  = prop && entities.Equal( *prop, "models/map_objects/kejim/cutter.md3" ) && pointName;
-		const bool deskCrystal	  = prop && entities.Equal( *prop, "models/map_objects/cinematics/crystal3.md3" );
-		const bool carriedCrystal = prop && entities.Equal( *prop, "models/map_objects/cinematics/crystal2.md3" );
-		const bool crystalMover	  = deskCrystal || carriedCrystal || ( chamberCrystal && !crystalPod );
-		const entityString_t *sourceUse	  = entities.Find( index, "usescript" );
-		const bool			  dangerBlock = classname != NULL && entities.Equal( *classname, "func_static" ) &&
-											pointName != NULL && entities.Equal( *pointName, "dangerblocks" ) &&
-											sourceUse != NULL && sourceUse->length > 0;
-		const int			  crateOffset = index - 1604;
-		const bool			  cratePart =
-			usable && crateOffset >= 0 && crateOffset < 24 && ( crateOffset % 6 == 2 || crateOffset % 6 == 4 );
-		const entityString_t *moverAlias = entities.Find( index, "script_targetname" );
-		const bool			  examinerMover =
-			kejimTurretMap && !firstWalkwayPost && classname != NULL && entities.Equal( *classname, "func_static" ) &&
-			moverAlias != NULL &&
-			( entities.Equal( *moverAlias, "bed1_model" ) || entities.Equal( *moverAlias, "bed2_model" ) ||
-			  entities.Equal( *moverAlias, "bed3_model" ) || entities.Equal( *moverAlias, "bed4_model" ) );
-		const bool radarDish	 = firstWalkwayPost && classname != NULL &&
-								   entities.Equal( *classname, "misc_model_breakable" ) && moverAlias != NULL &&
-								   entities.Equal( *moverAlias, "radar_dish" );
-		const bool radarDishClip = firstWalkwayPost && classname != NULL &&
-								   entities.Equal( *classname, "func_static" ) && moverAlias != NULL &&
-								   entities.Equal( *moverAlias, "radar_dish1" );
-		const bool scriptedMover =
-			examinerMover ||
-			( ( cratePart || ( classname != NULL && entities.Equal( *classname, "func_static" ) ) ) &&
-			  moverAlias != NULL && entities.Find( index, "origin" ) != NULL &&
-			  entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
-			  entities.Find( index, "endframe" ) == NULL );
-		const int			  navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
-		const char			 *creature	  = classname ? LegacyCreature( entities, *classname ) : NULL;
-		const bool			  probeDroid  = classname != NULL && entities.Equal( *classname, "NPC_Droid_Probe" );
-		const bool			  jan		  = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
-		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
-		const entityString_t *npcTarget	  = entities.Find( index, "NPC_targetname" );
-		const bool			  imperial	  = classname && entities.Equal( *classname, "NPC_Imperial" );
-		const bool			  walkwayKyle = kyle && pointName && entities.Equal( *pointName, "ww_fake_kyle" );
-		const bool			  cinematic2Actor =
-			npcTarget && pointName &&
-			( kyle || imperial || ( classname && entities.Equal( *classname, "NPC_Galak" ) ) ) &&
-			npcTarget->length >= 9 && !idStr::Icmpn( entities.StringData( *npcTarget ), "cinematic", 9 );
-		const bool cinematic3Actor =
-			npcTarget && !pointName &&
-			( kyle || jan || ( classname && entities.Equal( *classname, "NPC_MonMothma" ) ) ) &&
-			npcTarget->length >= 11 && !idStr::Icmpn( entities.StringData( *npcTarget ), "cinematic3_", 11 );
-		const bool cockpitJan	= jan && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_jan" );
-		const bool stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
-		const bool interrogator = classname != NULL && entities.Equal( *classname, "NPC_Droid_Interrogator" );
-		const bool sentry		= classname && entities.Equal( *classname, "NPC_Droid_Sentry" );
-		const entityString_t *npcDeathTarget = entities.Find( index, "NPC_target" );
-		const bool			  deathDonor	 = npcDeathTarget && npcDeathTarget->length && ( stormtrooper || imperial );
-		const entityString_t *guardTarget	 = stormtrooper ? npcTarget : NULL;
-		const bool			  labMiner		 = stormtrooper && pointName && entities.Equal( *pointName, "lab_miners" );
-		const bool triggeredSquad	  = !cinematic2Actor && !labMiner && ( stormtrooper || imperial ) &&
-										( imperial || pointName || deathDonor ) && !entities.Find( index, "NPC_type" );
-		const bool shuttleGuard		  = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
-																 entities.Equal( *guardTarget, "st_guard2" ) );
-		const bool baseAmbushCrouched = guardTarget != NULL && entities.Equal( *guardTarget, "ambush_st2" );
-		const bool baseAmbushGuard =
-			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
-									 entities.Equal( *guardTarget, "shoot_glass" ) );
-		const bool cockpitKyle			 = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
-		const entityString_t *keyMessage = entities.Find( index, "message" );
-		const bool			  carriesKey1 = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
-		const bool			  baseSecurityPanel =
-			carriesKey1 && classname != NULL && entities.Equal( *classname, "misc_security_panel" );
-		const entityString_t *officerAlias		  = carriesKey1 ? entities.Find( index, "NPC_targetname" ) : NULL;
-		const bool			  baseSecurityOfficer = officerAlias != NULL && classname != NULL &&
-													entities.Equal( *classname, "NPC_Imperial" ) &&
-													entities.Equal( *officerAlias, "ambush_io" );
-		int					  additionalKey		  = 0;
-		if ( keyMessage && classname && ( imperial || entities.Equal( *classname, "misc_security_panel" ) ) ) {
-			for ( int number = 2; number <= 4; ++number ) {
-				if ( entities.Equal( *keyMessage, va( "key%d", number ) ) ) {
-					additionalKey = number;
-					break;
-				}
-			}
-		}
-		const bool sourceGlass	= classname != NULL && entities.Equal( *classname, "func_glass" );
-		const bool location		= classname != NULL && entities.Equal( *classname, "trigger_location" );
-		const bool tripMine		= classname != NULL && entities.Equal( *classname, "misc_trip_mine" );
-		const bool mouseSpawner = classname && entities.Equal( *classname, "NPC_Droid_Mouse" ) && pointName;
-		const bool gonk =
-			classname != NULL && entities.Equal( *classname, "NPC_Droid_Gonk" ) && IsKejimPostExit( entities );
-		const bool	beamTrain		  = beamTargets[ index ] != 0;
-		const bool	stormOfficerAlias = classname && entities.Equal( *classname, "NPC_StormtrooperOfficer" );
-		const bool	swampAlias		  = classname && entities.Equal( *classname, "NPC_SwampTrooper" );
-		const char *duelist			  = NULL;
-		bool		plainInfantry	  = false;
-		if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
-			 !generatorModel && !breakableGenerator && !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor &&
-			 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !sourceGlass && !location && !tripMine &&
-			 !baseAmbushGuard && !sentry && !interrogator && !triggeredSquad && !labMiner && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 !cinematicAudio && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail && !wall &&
-			 !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel &&
-			 !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam && !hallSteam &&
-			 !fuelPulse && !fuelSmoke && !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && !beamTrain &&
-			 !mouseSpawner && !gonk && !probeDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover &&
-			 !crystalCutter && !crystalPod && navGoalSize == 0 &&
-			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
-			plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
-			if ( !plainInfantry && classname ) {
-				duelist = DuelistSpawner( entities, index, *classname, false, false ).role;
-			}
-			if ( !plainInfantry && !duelist ) {
-				continue;
-			}
-		}
-		if ( ++candidates > RUNNER_LIMIT ) {
-			common->Warning( "jkxQ3Convert: JK2 runner candidate limit %d exceeded at source entity %d", RUNNER_LIMIT,
-							 index );
-			return false;
-		}
-		if ( location ) {
-			ReadCampaignLocation( bsp, entities, index, runners );
-			continue;
-		}
-		mapScriptRunner_t runner = { };
-		runner.sourceEntity		 = index;
-		const bool npcSource =
-			classname && classname->length >= 4 && !idStr::Icmpn( entities.StringData( *classname ), "NPC_", 4 );
-		if ( npcSource && !ReadCampaignSpawner( entities, index, runner ) ) {
-			return false;
-		}
-		float count = floorStation ? 0 : ( counter ? 2 : 1 );
-		float flags = 0;
-		bool  found;
-		bool  hasRunnerOrigin;
-		char  callback[ 512 ];
-		if ( !RunnerText( entities, index, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
-			 !RunnerText( entities, index, "script_targetname", runner.scriptTargetName,
-						  sizeof( runner.scriptTargetName ) ) ||
-			 !RunnerText( entities, index, "usescript", callback, sizeof( callback ) ) ||
-			 !entities.Vector( index, "origin", runner.origin, hasRunnerOrigin ) ||
-			 !entities.Scalar( index, "count", count, found ) ||
-			 !entities.Scalar( index, "spawnflags", flags, found ) ||
-			 !entities.Scalar( index, "delay", runner.delay, found ) ||
-			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( floorStation ? 0 : -1 ) ||
-			 count > ( floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
-			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
-			 runner.delay > ( electricalBeam || fuelPulse ? 60000 : 600 ) ||
-			 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) || runner.wait > 600 ) {
-			common->Warning( "jkxQ3Convert: deferred %s entity %d with invalid source fields",
-							 relay ? "relay" : "runner", index );
-			if ( relay ) {
-				++deferredRelays;
-			} else {
-				++deferred;
-			}
-			continue;
-		}
-		if ( npcSource ) {
-			// The actor spawner owns these values. They are independent of
-			// the NPC archetype and of any script-runner timing.
-			runner.actorSpawnFlags = int( flags );
-			runner.actorDelay	   = runner.delay;
-			runner.actorWait	   = runner.wait;
-			runner.wait			   = 0;
-			runner.delay		   = 0;
-			flags				   = float( runner.actorSpawnFlags & ~2048 );
-		}
-		if ( creature ) {
-			if ( !hasRunnerOrigin || !ReadCampaignCreature( entities, index, creature, runner ) ) {
-				return false;
-			}
-			runners.entries.Append( runner );
-			continue;
-		}
-		// Scripted encounters above keep their own admission and callback contracts.
-		if ( plainInfantry || duelist ) {
-			if ( !ReadCampaignInfantry( entities, index, hasRunnerOrigin, count, stormOfficerAlias, swampAlias, duelist,
-										runner ) ) {
-				continue;
-			}
-			runners.entries.Append( runner );
-			continue;
-		}
-		const campaignEntity_t input = { entities, index,	  flags,		count,	 hasRunnerOrigin,
-										 callback, classname, pointName,	runners, work,
-										 assets,   sceneStem, baseExitStem, bsp,	 sourceTargets };
-		if ( securityCamera ) {
-			if ( !ReadCampaignSecurityCamera( input, runner, haveSecurityBundle, deferred, beamTrainCount,
-											  securityCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( cargo ) {
-			ReadCampaignCargo( input, runner, haveCargoBundle, deferred );
-			continue;
-		}
-		if ( ammoRack || gunRack ) {
-			if ( !PrepareRack( entities, index, gunRack, int( flags ), runner ) ) {
-				common->Warning( "jkxQ3Convert: deferred JK2 rack %d with unsupported model, fields or flags", index );
-				++deferred;
-				continue;
-			}
-			runners.entries.Append( runner );
-			continue;
-		}
-		if ( gravityModel ) {
-			if ( !ReadThrownModel( entities, index, false, runner ) ) {
-				return false;
-			}
-			if ( runner.throwGravity ) {
-				runners.entries.Append( runner );
-				continue;
-			}
-		}
-		if ( placedModel && flags <= ( placedScenery ? 0 : 1 ) ) {
-			if ( !ReadPlacedModel( entities, index, placedScenery, int( flags ), runner ) ) {
-				common->Warning( "jkxQ3Convert: deferred unsupported placed model %d", index );
-				++deferred;
-				continue;
-			}
-			runners.entries.Append( runner );
-			continue;
-		}
-		if ( floorStation ) {
-			if ( !haveFloorStations ) {
-				common->Warning( "jkxQ3Convert: deferred JK2 floor station %d (missing asset bundle)", index );
-				++deferred;
-				continue;
-			}
-			if ( !ReadCampaignFloorStation( entities, index, shieldStation, int( flags ), int( count ), runner ) ) {
-				return false;
-			}
-			runners.entries.Append( runner );
-			++floorStationCount;
-			continue;
-		}
-		if ( goggles ) {
-			ReadCampaignGoggles( input, runner, deferred );
-			continue;
-		}
-		if ( smallShield || largeShield || bacta ) {
-			ReadCampaignMedicalPickup( input, runner, bacta, haveBactaBundle, haveShieldBundle, smallShield,
-									   bactaPickupCount, shieldPickupCount );
-			continue;
-		}
-		if ( breakableGenerator ) {
-			if ( !ReadCampaignBreakableGenerator( input, runner, deferred, usableCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( generatorModel ) {
-			if ( !ReadCampaignGeneratorModel( input, runner, deferred, usableCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( sourceExplodingCrate ) {
-			if ( !ReadCampaignExplodingCrate( input, runner, bridgeCrate, fuelCrate, usableCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( additionalKey != 0 ) {
-			if ( !ReadCampaignSecurityKey( input, runner, imperial, additionalKey, baseSecurityCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( tripMine ) {
-			if ( !ReadMapMine( entities, index, runner ) ) {
-				common->Warning( "jkxQ3Convert: cannot bind JK2 placed trip mine %d", index );
-				return false;
-			}
-			runners.entries.Append( runner );
-			continue;
-		}
-		if ( baseSecurityPanel || baseSecurityOfficer ) {
-			ReadCampaignSecurityPanel( input, runner, baseSecurityPanel, baseSecurityCount );
-			continue;
-		}
-		if ( mouseSpawner && count == 1 && !npcDeathTarget ) {
-			if ( !ReadCampaignOneShotMouse( input, runner, mouseSpawnerCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( mouseSpawner ) {
-			ReadCampaignMouseSpawner( input, runner, mouseSpawnerCount );
-			continue;
-		}
-		if ( probeDroid ) {
-			ReadCampaignProbeDroid( input, runner, deferred );
-			continue;
-		}
-		if ( gonk ) {
-			if ( !ReadCampaignGonk( input, runner ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( interrogator ) {
-			ReadCampaignInterrogator( input, runner, deferred );
-			continue;
-		}
-		if ( sentry ) {
-			ReadCampaignSentry( input, runner, sentryCount );
-			continue;
-		}
-		if ( shuttleGuard || baseAmbushGuard || triggeredSquad || labMiner ) {
-			if ( !checkedGuardAssets ) {
-				haveGuardAssets	   = fileSystem->ReadFile( "def/shuttle_guards.def", NULL ) > 0 &&
-									 fileSystem->ReadFile( "models/jk2/stormtrooper.md5mesh", NULL ) > 0;
-				checkedGuardAssets = true;
-			}
-			if ( labMiner ) {
-				if ( !haveGuardAssets || fileSystem->ReadFile( "def/base_lab_miners.def", NULL ) <= 0 ||
-					 fileSystem->ReadFile( "models/jk2/base_miner_grip.md5anim", NULL ) <= 0 || flags != 32 ||
-					 runner.delay != 0 || runner.wait != 0 || !hasRunnerOrigin ||
-					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
-					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
-								  sizeof( runner.scriptTargetName ) ) ) {
-					common->Warning(
-						"jkxQ3Convert: cannot export Base lab miner %d (missing assets or unsupported fields)", index );
-					return false;
-				}
-				runner.actorSpawnCombat = true;
-				idStr::Copynz( runner.actorSpawnDef, "base_lab_miner", sizeof( runner.actorSpawnDef ) );
-				runners.entries.Append( runner );
-				continue;
-			}
-			if ( baseAmbushGuard ) {
-				float parm1 = 0.0f;
-				if ( !haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
-					 runner.scriptTargetName[ 0 ] != '\0' || runner.wait != 0 || runner.delay != 0 ||
-					 entities.Find( index, "origin" ) == NULL ||
-					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
-								  sizeof( runner.scriptTargetName ) ) ||
-					 !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
-					 !entities.Scalar( index, "parm1", parm1, found ) || ( found && parm1 != 7000.0f ) ||
-					 ( baseAmbushCrouched &&
-					   ( fileSystem->ReadFile( "models/jk2/stormtrooper_crouch_idle.md5anim", NULL ) <= 0 ||
-						 fileSystem->ReadFile( "models/jk2/stormtrooper_crouch_walk.md5anim", NULL ) <= 0 ) ) ) {
-					common->Warning(
-						"jkxQ3Convert: deferred Base ambush guard %d (missing assets or unsupported fields)", index );
-					continue;
-				}
-				runner.actorKind		  = MAP_ACTOR_BASE_AMBUSH_GUARD;
-				runner.actorInitialCrouch = baseAmbushCrouched;
-				runner.actorSpawnParm1	  = int( parm1 );
-				runners.entries.Append( runner );
-				++baseAmbushGuardCount;
-				continue;
-			}
-			if ( triggeredSquad ) {
-				if ( !ReadCampaignSquad( entities, index, imperial, keyMessage, haveGuardAssets, hasRunnerOrigin,
-										 int( flags ), deathDonor, runner, runners, squadCount ) ) {
-					return false;
-				}
-				continue;
-			}
 
-			if ( !haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
-				 runner.scriptTargetName[ 0 ] != '\0' || runner.wait != 0 || runner.delay != 0 ||
-				 entities.Find( index, "origin" ) == NULL ||
-				 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
-							  sizeof( runner.scriptTargetName ) ) ||
-				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
-				common->Warning(
-					"jkxQ3Convert: deferred shuttle guard %d (missing skeletal assets or unsupported fields)", index );
-				continue;
-			}
-			runner.actorKind = MAP_ACTOR_STORMTROOPER;
-			runners.entries.Append( runner );
-			++shuttleGuardCount;
-			continue;
-		}
-		if ( walkwayKyle ) {
-			if ( !ReadCampaignWalkwayKyle( input, runner, cinematicActorCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( cinematic2Actor ) {
-			ReadCampaignComlinkActor( input, runner, kyle, cinematicActorCount );
-			continue;
-		}
-		if ( cinematic3Actor ) {
-			ReadCampaignCrystalActor( input, runner, kyle, jan, cinematicActorCount );
-			continue;
-		}
-		if ( jan || cockpitKyle ) {
-			ReadCampaignCompanionActor( input, runner, cockpitJan, cockpitKyle, checkedCinematicActors,
-										haveCinematicActors, cinematicActorCount, sceneRules, janCount );
-			continue;
-		}
-		if ( cinematicAudio ) {
-			if ( !ReadCampaignCinematicAudio( input, runner, playMusic, deferred, cinematicAudioCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( cockpitSpeaker ) {
-			ReadCampaignCockpitSpeaker( input, runner, cockpitSpeakerCount );
-			continue;
-		}
-		if ( lookPoint ) {
-			ReadCampaignLookPoint( input, runner );
-			continue;
-		}
-		if ( radarDish ) {
-			if ( !ReadCampaignRadarDish( input, runner ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( deskCrystal ) {
-			ReadCampaignDeskCrystal( input, runner );
-			continue;
-		}
-		if ( crystalCutter ) {
-			ReadCampaignCrystalCutter( input, runner, usableCount );
-			continue;
-		}
-		if ( carriedCrystal && idStr::Icmp( runner.scriptTargetName, "cinematic3_crystal" ) == 0 ) {
-			ReadCampaignCarriedCrystal( input, runner, bytes );
-			continue;
-		}
-		if ( crystalPod ) {
-			ReadCampaignCrystalPod( input, runner, usableCount );
-			continue;
-		}
-		if ( chamberCrystal && !crystalPod ) {
-			ReadCampaignChamberCrystal( input, runner, usableCount );
-			continue;
-		}
-		if ( beamTrain ) {
-			if ( !ReadCampaignBeamTrain( input, runner, beamTrainCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( tubeStage != 0 ) {
-			ReadCampaignTubeStage( input, runner, tubeStage, tubeEffectCount );
-			continue;
-		}
-		if ( fuelSmoke || fuelPulse || hallSteam ) {
-			if ( !ReadCampaignEffectAim( input, runner ) ) {
-				return false;
-			}
-		}
-		if ( fuelSmoke ) {
-			if ( !ReadCampaignFuelSmoke( input, runner, tubeEffectCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( fuelPulse ) {
-			if ( !ReadCampaignFuelPulse( input, runner, largeJet, tubeEffectCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( hallSteam ) {
-			if ( !ReadCampaignHallSteam( input, runner, hallSteamCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( walkwayExplosion != NULL ) {
-			if ( !ReadCampaignWalkwayExplosion( input, runner, walkwayExplosion, usableCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( coolantSteam || tubeBurst ) {
-			if ( !ReadCampaignCoolantSteam( input, runner, tubeBurst, tubeEffectCount, coolantSteamCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( walkwayTrail ) {
-			if ( !ReadCampaignWalkwayTrail( input, runner, generatorTrail, usableCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( coreBeam ) {
-			if ( !ReadCampaignCoreBeam( input, runner, fixedBeamCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( mouseBolt ) {
-			if ( !ReadCampaignMouseBolt( input, runner, fixedBeamCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( electricalBeam ) {
-			if ( !ReadCampaignElectricalBeam( input, runner, fixedBeamCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( sourceBeam ) {
-			ReadCampaignSourceBeam( input, runner, beamTargets, fixedBeamCount, movingBeamCount );
-			continue;
-		}
-		if ( cameraTrackCorner ) {
-			ReadCampaignCameraTrackCorner( input, runner );
-			continue;
-		}
-		if ( refTag ) {
-			if ( !ReadCampaignRefTag( input, runner ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( navGoalSize != 0 ) {
-			ReadCampaignNavGoal( input, runner, navGoalSize, navGoalCount );
-			continue;
-		}
-		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
-		if ( sourceGlass ) {
-			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-			if ( !ReadGlass( bsp, entities, index, runner, sounds ) ) {
-				return false;
-			}
-			if ( !callback[ 0 ] ) {
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			runner.usableCallback = true;
-		}
-		if ( dangerBlock ) {
-			if ( !ReadCampaignDangerBlock( input, runner, usableCount, dangerBlockCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( usable && index == 189 && sourceModel != NULL && entities.Equal( *sourceModel, "*73" ) ) {
-			if ( !ReadCampaignShotSwitch( input, runner, usableCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( usable && strcmp( runner.targetName, "block_jan" ) == 0 ) {
-			if ( !ReadCampaignNavigationObstacle( input, runner ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( breakable && index == 138 && strcmp( runner.targetName, "aim_at_door" ) == 0 ) {
-			if ( !ReadCampaignDoorAimProp( input, runner, usableCount ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( staticUse || usable || door || breakable || scriptedMover || wall ) {
-			const char *scriptTarget	  = runner.scriptTargetName;
-			const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
-			const bool	towerElevator	  = scriptedMover && index == 378 && strcmp( scriptTarget, "elevator" ) == 0;
-			const bool	towerMover		  = towerPedestal || towerElevator;
-			const int	sourceCrusherFlag = 8;
-			const bool	hologramIdle	  = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
-			const bool	hologramBack	  = idStr::Icmp( scriptTarget, "mon_mothma_back" ) == 0;
-			const bool	hologram =
-				usable && !frameStatic &&
-				( hologramIdle || hologramBack || idStr::Icmp( scriptTarget, "mon_mothma_talking" ) == 0 ||
-				  idStr::Icmp( scriptTarget, "mon_mothma_talking2" ) == 0 ||
-				  idStr::Icmp( scriptTarget, "mon_mothma_fadein" ) == 0 ||
-				  idStr::Icmp( scriptTarget, "mon_mothma_fadeout" ) == 0 );
-			// SP_func_breakable leaves INVINCIBLE brushes usable but never enables damage.
-			const bool activationOnlyBreakable = breakable && ( int( flags ) & 1 );
-			const bool walkwayHall2b = activationOnlyBreakable && hasRunnerOrigin &&
-									   !idStr::Icmp( runner.scriptTargetName, "hall2b" ) && IsKejimPostExit( entities );
-
-			const bool thinBreakable  = breakable && ( int( flags ) & thinBreakableFlag ) != 0;
-			const int  breakableFlags = 1 | 32 | thinBreakableFlag | saberOnlyBreakableFlag | noExplosionBreakableFlag;
-			const bool generatorSwitch =
-				usable && index == 234 && flags == 64 && entities.Find( index, "target" ) != NULL;
-			const bool securityToggleReceiver = usable && flags == 1 &&
-												( strcmp( runner.targetName, "toggle_panel1_off" ) == 0 ||
-												  strcmp( runner.targetName, "toggle_panel2_off" ) == 0 );
-			const bool securityToggleSwitch	  = usable && flags == 64 &&
-												( strcmp( runner.targetName, "toggle_panel1_on" ) == 0 ||
-												  strcmp( runner.targetName, "toggle_panel2_on" ) == 0 );
-			char	   monitorTarget[ 128 ];
-			const bool securityMonitor =
-				usable && index == 52 && flags == ( 8 | 64 ) && haveSecurityBundle &&
-				RunnerText( entities, index, "target", monitorTarget, sizeof( monitorTarget ) ) &&
-				idStr::Icmp( monitorTarget, "sec_cam1" ) == 0;
-			const bool	mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
-			const char *comboColor	= !usable		 ? NULL
-									  : index == 266 ? "red"
-									  : index == 935 ? "blue"
-									  : index == 937 ? "green"
-													 : NULL;
-			const bool	comboSwitch = comboColor != NULL && flags == ( 8 | 64 ); // ALWAYS_ON | PLAYER_USE.
-			const int	supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
-			const int	supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
-			const bool	supplyDoor	= door && supplyIndex != 0 && flags == supplyFlags;
-			constexpr int startOffForceField = 1 | 16;
-			const int	  usableFlags		 = ( staticUse || wall ) ? 65535 : ( usable ? 255 : 1 );
-			char		  modelName[ 32 ];
-			if ( ( int( flags ) &
-				   ~( door ? doorStartOpen | doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
-						   : ( breakable	? breakableFlags
-							   : towerMover ? sourceCrusherFlag
-											: usableFlags ) ) ) != 0 ||
-				 ( !door && !usable && !staticUse && !wall && callback[ 0 ] != '\0' ) ||
-				 ( !scriptedMover && !hologram && !walkwayHall2b && !staticUse && !wall &&
-				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
-				 ( !breakable && !usable && !staticUse && !wall && entities.Find( index, "health" ) != NULL ) ||
-				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
-				common->Warning( "jkxQ3Convert: deferred usable entity %d (unsupported source fields)", index );
-				continue;
-			}
-			char	  *end;
-			const long modelIndex = strtol( modelName + 1, &end, 10 );
-			bspModel_t model;
-			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
-				 !bsp.ReadModel( int( modelIndex ), model ) ||
-				 ( !examinerMover && !radarDishClip && !comboSwitch && !usable && !staticUse && !wall &&
-				   model.surfaceCount <= 0 && !activationOnlyBreakable ) ||
-				 ( model.brushCount == 0 && !usable && !staticUse && !wall &&
-				   !( activationOnlyBreakable && model.surfaceCount > 0 ) && !thinBreakable ) ) {
-				common->Warning( "jkxQ3Convert: deferred usable entity %d (invalid brush model)", index );
-				continue;
-			}
-			const bool brushlessShield = usable && flags == startOffForceField && IsBrushlessForceField( bsp, model );
-			if ( usable && flags == startOffForceField && !brushlessShield && model.brushCount == 0 ) {
-				continue;
-			}
-			if ( brushlessShield ) {
-				runner.projectileShield = true;
-				runner.inactive			= true;
-				runner.usableModel		= int( modelIndex );
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( model.surfaceCount == 0 && model.brushCount > 0 && runner.targetName[ 0 ] &&
-				 ( activationOnlyBreakable || ( usable && ( int( flags ) & ~1 ) == 0 && !callback[ 0 ] ) ) ) {
-				bool clipOnly		 = true;
-				bool translucentOnly = true;
-				for ( int i = 0; i < model.brushCount; ++i ) {
-					bspBrush_t	brush;
-					bspShader_t shader;
-					if ( !work || !bsp.ReadBrush( model.firstBrush + i, brush ) ||
-						 !bsp.ReadShader( brush.shader, shader ) ) {
-						return false;
-					}
-					--work;
-					clipOnly &= shader.contents == ( raven::CONTENTS_TRANSLUCENT | raven::CONTENTS_PLAYERCLIP |
-													 raven::CONTENTS_MONSTERCLIP );
-					translucentOnly &= shader.contents == raven::CONTENTS_TRANSLUCENT;
-				}
-				if ( usable && clipOnly ) {
-					runner.toggleActorClipModel = int( modelIndex );
-					runner.inactive				= ( int( flags ) & 1 ) != 0;
-					runners.entries.Append( runner );
-					++usableCount;
-					continue;
-				}
-				if ( activationOnlyBreakable && translucentOnly && !entities.Find( index, "target" ) ) {
-					// Keep the USE receiver without making a translucent-only hull solid.
-					runner.noDrawBreakable = true;
-					runner.breakable	   = true;
-					runners.entries.Append( runner );
-					++usableCount;
-					continue;
-				}
-			}
-			if ( comboSwitch ) {
-				if ( modelIndex != ( index == 266	? 109
-									 : index == 935 ? 226
-													: 227 ) ||
-					 model.brushCount != 1 || model.surfaceCount != 0 || runner.wait != 0.3f ||
-					 entities.Entity( index )->pairCount != 6 ||
-					 strcmp( runner.targetName, va( "%s_code_panel", comboColor ) ) != 0 ||
-					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-					 strcmp( runner.relayTarget, va( "run_%s_combo", comboColor ) ) != 0 ) {
-					common->Warning( "jkxQ3Convert: invalid Post confirmation panel %d", index );
-					return false;
-				}
-				runner.triggerModel		= int( modelIndex );
-				runner.alwaysOnUseBrush = true;
-				runner.aimUse			= true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			runner.usableModel = int( modelIndex );
-			if ( usable && firstWalkwayPost ) {
-				runner.aimUse				= IsConsoleDigit( runner.targetName ) && callback[ 0 ] != '\0';
-				runner.consoleSymbolOverlay = IsConsoleSymbolOverlay( runner.targetName );
-			}
-			if ( examinerMover ) {
-				const entityString_t *model2 = entities.Find( index, "model2" );
-				bspBrush_t			  brush;
-				bspShader_t			  shader;
-				if ( flags != 0 || !hasRunnerOrigin || entities.Entity( index )->pairCount != 5 ||
-					 model.surfaceCount != 0 || model.brushCount != 1 || model2 == NULL ||
-					 !entities.Equal( *model2, "models/map_objects/kejim/examiner.md3" ) ||
-					 !entities.CopyString( *model2, runner.placedSource, sizeof( runner.placedSource ) ) ||
-					 !bsp.ReadBrush( model.firstBrush, brush ) || !bsp.ReadShader( brush.shader, shader ) ||
-					 strcmp( shader.name, "textures/system/physics_clip" ) != 0 ||
-					 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
-					common->Warning( "jkxQ3Convert: invalid Base examiner mover %d", index );
-					return false;
-				}
-				for ( int axis = 0; axis < 3; ++axis ) {
-					runner.placedScale[ axis ] = 1;
-				}
-				runner.scriptedMover = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( walkwayHall2b ) {
-				bspBrush_t			 brush;
-				bspShader_t			 shader;
-				campaignRunContext_t context = { assets, work };
-				roffClip_t			 clip;
-				if ( flags != 1 || entities.Entity( index )->pairCount != 6 ||
-					 strcmp( runner.targetName, "hall2b" ) != 0 || strcmp( runner.scriptTargetName, "hall2b" ) != 0 ||
-					 !hasRunnerOrigin || modelIndex != 412 || model.firstSurface != 14964 || model.surfaceCount != 4 ||
-					 model.firstBrush != 6697 || model.brushCount != 1 || !bsp.ReadBrush( model.firstBrush, brush ) ||
-					 brush.sideCount != 12 || !bsp.ReadShader( brush.shader, shader ) ||
-					 strcmp( shader.name, "textures/impdetention/black_panel" ) != 0 ||
-					 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ||
-					 !LoadCampaignIcarusRun( "scripts/kejim_post/roff/tom_hall2b.rof", bytes,
-											 20 + 60 * 32 + ROFF_NOTE_BYTES, &context ) ||
-					 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != 60 ||
-					 clip.milliseconds != 50 ) {
-					common->Warning( "jkxQ3Convert: invalid Post hall2b mover, collision or ROFF" );
-					return false;
-				}
-				runner.scriptedMover	= true;
-				runner.walkwayRoffBreak = true;
-				runner.scriptedRoffs.Append( clip );
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( towerMover ) {
-				char  soundSet[ 32 ];
-				float damage;
-				bool  haveDamage;
-				if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != sourceCrusherFlag ||
-					 entities.Entity( index )->pairCount != 7 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
-					 runner.delay != 0 || !hasRunnerOrigin || modelIndex != ( towerPedestal ? 35 : 149 ) ||
-					 model.brushCount != ( towerPedestal ? 1 : 4 ) ||
-					 model.surfaceCount != ( towerPedestal ? 6 : 32 ) ||
-					 !RunnerText( entities, index, "soundset", soundSet, sizeof( soundSet ) ) ||
-					 strcmp( soundSet, towerPedestal ? "pedestal" : "platform" ) != 0 ||
-					 !entities.Scalar( index, "dmg", damage, haveDamage ) || !haveDamage ||
-					 damage != ( towerPedestal ? 8.0f : 25.0f ) ) {
-					common->Warning( "jkxQ3Convert: invalid Post tower mover %d (source contract)", index );
-					return false;
-				}
-				const char *const	   cueSuffixes[] = { "start.mp3", "move_lp.wav", "stop.mp3" };
-				campaignSoundContext_t sounds		 = { assets, sceneStem, runners.sounds };
-				for ( int cue = 0; cue < 3; ++cue ) {
-					char sample[ 96 ];
-					idStr::snPrintf( sample, sizeof( sample ), "sound/movers/platforms/%s_%s", soundSet,
-									 cueSuffixes[ cue ] );
-					if ( !CollectCampaignAudio( sounds, sample, ICARUS_SOUND_ATTENUATED, false,
-												runner.doorSounds[ cue ], cue == 1 ) ) {
-						common->Warning( "jkxQ3Convert: missing Post tower sound '%s' on entity %d", sample, index );
-						return false;
-					}
-				}
-				runner.doorSoundSet	 = true;
-				runner.doorDamage	 = damage;
-				runner.scriptedMover = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( forceField && !ReadCampaignForceField( bsp, model, index, flags, coreField, runner ) ) {
-				return false;
-			}
-			if ( cratePart ) {
-				const int	crate = crateOffset / 6 + 1;
-				const bool	lid	  = crateOffset % 6 == 2;
-				const char *alias = va( "%s%d", lid ? "gdoor" : "gshelf", crate );
-				if ( !scriptedMover || flags != 0 || runner.targetName[ 0 ] != '\0' ||
-					 strcmp( runner.scriptTargetName, alias ) != 0 || entities.Entity( index )->pairCount != 4 ||
-					 modelIndex != 335 + crate * 3 + ( lid ? 0 : 1 ) || model.brushCount != 1 ||
-					 model.surfaceCount != ( lid ? 6 : 2 ) ) {
-					common->Warning( "jkxQ3Convert: deferred Post supply crate part %d (source contract)", index );
-					continue;
-				}
-			}
-			if ( usable && index == 279 && idStr::Icmp( runner.targetName, "t360" ) == 0 ) {
-				if ( modelIndex != 101 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 ||
-					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' ||
-					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-					 idStr::Icmp( runner.relayTarget, "od" ) != 0 || entities.Find( index, "target2" ) != NULL ||
-					 entities.Find( index, "endframe" ) != NULL ) {
-					common->Warning( "jkxQ3Convert: invalid Base bridge relay 279" );
-					return false;
-				}
-				runner.toggleBrushOutput = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( securityToggleSwitch ) {
-				if ( callback[ 0 ] != '\0' ||
-					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
-					return false;
-				}
-				runner.playerUseBrush = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( securityMonitor ) {
-				if ( modelIndex != 22 || runner.wait != 3 || runner.delay != 0 || callback[ 0 ] != '\0' ||
-					 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-					 entities.Entity( index )->pairCount != 5 ) {
-					common->Warning( "jkxQ3Convert: invalid Base security monitor %d", index );
-					return false;
-				}
-				idStr::Copynz( runner.relayTarget, monitorTarget, sizeof( runner.relayTarget ) );
-				runner.playerUseBrush = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( mouseSwitch ) {
-				if ( modelIndex != 26 || model.brushCount != 2 || model.surfaceCount != 7 ||
-					 entities.Entity( index )->pairCount != 5 ||
-					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-					 strcmp( runner.relayTarget, "mousie1" ) != 0 ) {
-					common->Warning( "jkxQ3Convert: invalid Base mouse-station switch %d", index );
-					return false;
-				}
-				runner.playerUseBrush = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( generatorSwitch ) {
-				bspSurface_t surface;
-				bspShader_t	 shader;
-				if ( modelIndex != 78 || model.brushCount != 1 || model.surfaceCount != 1 ||
-					 !bsp.ReadSurface( model.firstSurface, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
-					 idStr::Icmp( shader.name, "textures/kejim/keyport" ) != 0 || runner.wait != 0 ||
-					 runner.delay != 0 || callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' ||
-					 runner.scriptTargetName[ 0 ] != '\0' ||
-					 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-					 strcmp( runner.relayTarget, "hurtbrushes_off" ) != 0 ||
-					 entities.Find( index, "target2" ) != NULL || entities.Find( index, "endframe" ) != NULL ) {
-					common->Warning( "jkxQ3Convert: deferred generator switch %d (unsupported source fields)", index );
-					continue;
-				}
-				runner.playerUseBrush = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( hologram ) {
-				const char *expectedShader = "textures/video/mon_mothma";
-				if ( hologramIdle ) {
-					expectedShader = "textures/video/mon_mothma_idle";
-				} else if ( hologramBack ) {
-					expectedShader = "textures/video/mon_mothma_back";
-				}
-				bspSurface_t surface;
-				bspShader_t	 shader;
-				if ( flags != 0 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
-					 runner.targetName[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
-					 entities.Find( index, "target" ) != NULL || entities.Find( index, "target2" ) != NULL ||
-					 entities.Find( index, "model2" ) != NULL || entities.Find( index, "endframe" ) != NULL ||
-					 entities.Find( index, "spawnscript" ) != NULL || entities.Find( index, "deathscript" ) != NULL ||
-					 model.surfaceCount != 1 || !bsp.ReadSurface( model.firstSurface, surface ) ||
-					 !bsp.ReadShader( surface.shader, shader ) || idStr::Icmp( shader.name, expectedShader ) != 0 ) {
-					common->Warning( "jkxQ3Convert: deferred hologram panel %d (unsupported fields or material)",
-									 index );
-					continue;
-				}
-				runner.scriptedMover = true;
-				runner.hologram		 = true;
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			if ( scriptedMover ) {
-				for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
-					if ( index != binding.sourceEntity || strcmp( runner.scriptTargetName, binding.alias ) != 0 ) {
-						continue;
-					}
-					campaignRunContext_t context = { assets, work };
-					roffClip_t			 clip;
-					if ( classname == NULL || !entities.Equal( *classname, "func_static" ) || flags != 0 ||
-						 entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
-						 modelIndex != binding.model || model.brushCount != binding.brushCount ||
-						 ( binding.frameCount == 160 && !IsKejimPostExit( entities ) ) ||
-						 model.surfaceCount != binding.surfaceCount || !hasRunnerOrigin ||
-						 !LoadCampaignIcarusRun( binding.archiveMember, bytes,
-												 20 + ROFF_FRAME_LIMIT * 32 + ROFF_NOTE_BYTES, &context ) ||
-						 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
-						 clip.milliseconds != 50 ) {
-						common->Warning( "jkxQ3Convert: invalid Post hallway mover %d or ROFF '%s'", index,
-										 binding.archiveMember );
-						return false;
-					}
-					runner.scriptedRoffs.Append( clip );
-					break;
-				}
-			}
-			runner.scriptedMover	  = scriptedMover;
-			runner.collisionOnlyMover = radarDishClip;
-			// The authored chamber script reveals its digit controls after lowering the core.
-			runner.inactive = runner.aimUse || ( int( flags ) & 1 ) != 0;
-			if ( ( wall || usable || staticUse ) &&
-				 !ReadCampaignBrushUse( entities, index, wall, staticUse, flags, firstWalkwayPost,
-										securityToggleReceiver, frameStatic, runner ) ) {
-				return false;
-			}
-			if ( breakable && !ReadCampaignBreakable( bsp, entities, index, sourceTargets, work, int( flags ),
-													  activationOnlyBreakable, thinBreakable, runner ) ) {
-				continue;
-			}
-			if ( door ) {
-				runner.doorSpeed		   = 400;
-				runner.doorLip			   = 8;
-				runner.doorDamage		   = 2;
-				const entityString_t *team = entities.Find( index, "team" );
-				const bool			  coolantDoor =
-					( ( index == 286 && modelIndex == 108 ) || ( index == 287 && modelIndex == 109 ) ) &&
-					team != NULL && entities.Equal( *team, "smalldoor" ) && flags == 0 && runner.wait == -1 &&
-					idStr::Cmp( runner.targetName, "smalldoor" ) == 0 && entities.Entity( index )->pairCount == 7;
-				const bool podDoor =
-					( ( index == 308 && modelIndex == 121 ) || ( index == 309 && modelIndex == 122 ) ) &&
-					team != NULL && entities.Equal( *team, "pod_door" ) && flags == 0 && runner.wait == 0 &&
-					runner.targetName[ 0 ] == '\0' && entities.Entity( index )->pairCount == ( index == 308 ? 6 : 5 );
-				if ( runner.delay != 0 || ( team != NULL && !coolantDoor && !podDoor ) ||
-					 !RunnerText( entities, index, "target", runner.doorTargets[ 0 ],
-								  sizeof( runner.doorTargets[ 0 ] ) ) ||
-					 !RunnerText( entities, index, "opentarget", runner.doorTargets[ 1 ],
-								  sizeof( runner.doorTargets[ 1 ] ) ) ||
-					 !RunnerText( entities, index, "closetarget", runner.doorTargets[ 2 ],
-								  sizeof( runner.doorTargets[ 2 ] ) ) ||
-					 entities.Find( index, "target2" ) != NULL || entities.Find( index, "model2" ) != NULL ||
-					 !entities.Scalar( index, "angle", runner.doorDirection, found ) ||
-					 ( runner.doorDirection != -1 && runner.doorDirection != -2 &&
-					   ( runner.doorDirection < 0 || runner.doorDirection > 360 ) ) ||
-					 !entities.Scalar( index, "speed", runner.doorSpeed, found ) || runner.doorSpeed < 0 ||
-					 !entities.Scalar( index, "lip", runner.doorLip, found ) ||
-					 !entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
-					common->Warning( "jkxQ3Convert: deferred door entity %d (unsupported mover fields)", index );
-					continue;
-				}
-				if ( supplyDoor ) {
-					const char *target = supplyIndex == 1 ? "goodie_use" : va( "goodie_use%d", supplyIndex );
-					if ( modelIndex != 334 + supplyIndex * 3 || runner.doorDirection != -2 || runner.doorLip != 42 ||
-						 runner.wait != -1 || runner.targetName[ 0 ] != '\0' ||
-						 strcmp( runner.doorTargets[ 0 ], target ) != 0 || entities.Entity( index )->pairCount != 7 ) {
-						common->Warning( "jkxQ3Convert: deferred Post supply door %d (source contract)", index );
-						continue;
-					}
-					campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-					if ( !CollectCampaignAudio( sounds, "sound/movers/goodie_fail.wav", ICARUS_SOUND_DEFAULT, false,
-												runner.doorSupplySounds[ 0 ] ) ||
-						 !CollectCampaignAudio( sounds, "sound/movers/goodie_pass.wav", ICARUS_SOUND_DEFAULT, false,
-												runner.doorSupplySounds[ 1 ] ) ) {
-						common->Warning( "jkxQ3Convert: missing Post supply door cues" );
-						return false;
-					}
-					runner.doorSupplyKey = true;
-				}
-				if ( coolantDoor ) {
-					if ( runner.doorDirection != ( index == 286 ? 360 : 180 ) ) {
-						common->Warning( "jkxQ3Convert: deferred Base coolant door %d (unexpected direction)", index );
-						continue;
-					}
-					idStr::Copynz( runner.doorTeam, "base_coolant_smalldoor", sizeof( runner.doorTeam ) );
-					runner.doorTeamMember = index == 287;
-					++coolantDoorCount;
-				}
-				if ( podDoor ) {
-					const bool master = index == 308;
-					if ( runner.doorDirection != ( master ? 270 : 90 ) ||
-						 idStr::Cmp( runner.doorTargets[ 0 ], master ? "podenemies" : "" ) != 0 ) {
-						common->Warning( "jkxQ3Convert: deferred Base pod door %d (unexpected direction or target)",
-										 index );
-						continue;
-					}
-					idStr::Copynz( runner.doorTeam, "base_pod_door", sizeof( runner.doorTeam ) );
-					runner.doorTeamMember = !master;
-					++podDoorCount;
-				}
-				runner.slidingDoor		 = true;
-				runner.doorStartOpen	 = ( int( flags ) & doorStartOpen ) != 0;
-				runner.externalBrushClip = runner.doorStartOpen;
-				runner.doorLocked		 = ( int( flags ) & doorLocked ) != 0;
-				runner.doorCrusher		 = ( int( flags ) & doorCrusher ) != 0;
-				runner.doorToggle		 = ( int( flags ) & doorToggle ) != 0;
-				if ( runner.wait == 0 ) {
-					runner.wait = 2;
-				}
-				if ( runner.doorSpeed == 0 ) {
-					runner.doorSpeed = 400;
-				}
-				if ( runner.doorDamage < 0 ) {
-					runner.doorDamage = 0;
-				}
-			}
-			if ( ( door || scriptedMover ) &&
-				 !ReadCampaignMoverSounds( entities, index, assets, sceneStem, work, scriptedMover, checkedDoorSounds,
-										   doorSounds, runner, runners ) ) {
-				return false;
-			}
-			if ( ( !door && !usable && !staticUse && !wall ) || callback[ 0 ] == '\0' ) {
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
-			}
-			runner.usableCallback = true;
-		}
-		if ( trigger ) {
-			const int  playerOnly	 = 1;
-			const int  facing		 = 2;
-			const int  useButton	 = 4;
-			const int  npcOnly		 = 16;
-			const int  inactive		 = 128;
-			const int  triggerFlags	 = int( flags );
-			const bool playerTouch	 = ( triggerFlags & playerOnly ) != 0;
-			const bool npcTouch		 = !playerTouch && ( triggerFlags & npcOnly ) != 0;
-			const bool anyActorTouch = !playerTouch && !npcTouch;
-			char	   modelName[ 32 ];
-			char	   noise[ 512 ];
-			float	   hideRadius = 0;
-			if ( !entities.Scalar( index, "radius", hideRadius, found ) ||
-				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
-				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive | 2048 ) ) != 0 ||
-				 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
-				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
-							  sizeof( runner.triggerNPCName ) ) ||
-				 !RunnerText( entities, index, "target2", runner.triggerExitTarget,
-							  sizeof( runner.triggerExitTarget ) ) ||
-				 ( runner.triggerExitTarget[ 0 ] != '\0' &&
-				   ( triggerOnce || runner.wait < 0 ||
-					 !entities.Scalar( index, "speed", runner.triggerExitDelay, found ) ||
-					 runner.triggerExitDelay < 0 || runner.triggerExitDelay > 600 ) ) ||
-				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) || runner.origin[ 0 ] != 0 ||
-				 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
-				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 ( !hideRadius && runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' &&
-				   !HasAmbientSet( entities, index ) ) ||
-				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
-				 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
-				 !entities.Scalar( index, "angle", runner.triggerYaw, found ) ) {
-				common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (unsupported source fields)", index );
-				continue;
-			}
-			char	  *end;
-			const long modelIndex = strtol( modelName + 1, &end, 10 );
-			bspModel_t model;
-			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
-				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
-				common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (invalid brush model)", index );
-				continue;
-			}
-			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-			if ( noise[ 0 ] != '\0' &&
-				 !CollectCampaignSound( noise, 0, ICARUS_SOUND_ATTENUATED, runner.triggerSound, &sounds ) ) {
-				common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (unresolved sound)", index );
-				continue;
-			}
-			runner.triggerModel		   = int( modelIndex );
-			runner.triggerFlags		   = triggerFlags;
-			runner.triggerFacing	   = ( triggerFlags & facing ) != 0;
-			runner.triggerUse		   = ( triggerFlags & useButton ) != 0;
-			runner.aimUseReplacesTouch = firstWalkwayPost && runner.triggerUse &&
-										 strcmp( runner.targetName, "code_panels" ) == 0 &&
-										 IsConsoleDigit( runner.relayTarget );
-			runner.triggerNPCOnly	   = npcTouch;
-			runner.triggerAnyActor	   = anyActorTouch;
-			runner.triggerCallback	   = callback[ 0 ] != '\0';
-			if ( triggerOnce || runner.wait < 0 ) {
-				runner.wait = -1;
-			}
-			if ( !runner.triggerCallback ) {
-				runners.entries.Append( runner );
-				++triggerCount;
-				continue;
-			}
-		}
-		if ( worldTarget ) {
-			runner.worldTarget	 = true;
-			runner.relayCallback = true;
-		} else if ( relay ) {
-			if ( ( int( flags ) & ~128 ) != 0 ||
-				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint ) ||
-				 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 ||
-								   runner.wait != 0 || runner.relayTarget[ 0 ] != '\0' ) ) ) {
-				common->Warning( "jkxQ3Convert: deferred relay entity %d (unsupported flags or missing target)",
-								 index );
-				++deferredRelays;
-				continue;
-			}
-			runner.checkpoint		  = checkpoint;
-			runner.changesActiveState = activate || deactivate;
-			runner.activeState		  = activate;
-			if ( callback[ 0 ] == '\0' ) {
-				runners.entries.Append( runner );
-				++relayCount;
-				continue;
-			}
-			runner.relayCallback = true;
-		}
-		idStr			 path;
-		assetReference_t reference;
-		int				&deferredCallback = relay ? deferredRelays : deferred;
-		const bool		 difficultyRunner = classname != NULL && entities.Equal( *classname, "target_scriptrunner" );
-		const int		 difficultyShift  = 8;
-		const int		 difficultyMask	  = 7 << difficultyShift;
-		const int		 allowedFlags	  = 1 | 128 | ( difficultyRunner ? difficultyMask : 0 );
-		if ( ( !trigger && !worldTarget && !runner.usableCallback && ( int( flags ) & ~allowedFlags ) != 0 ) ||
-			 !CanonicalIcarusPath( callback, path ) || !assets.Find( path, reference ) ||
-			 !assets.Read( reference, bytes, 1024u * 1024u ) ) {
-			common->Warning( "jkxQ3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
-							 index, callback );
-			++deferredCallback;
-			continue;
-		}
-		if ( difficultyRunner ) {
-			runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
-		}
-		const mapRule_t *policy		  = scriptFixes[ index ];
-		const idStr		 operation	  = policy ? policy->set.GetString( "operation" ) : "";
-		const bool		 checkBigDoor = operation == "holdAfterWait";
-		const uint64_t	 scriptWork	  = uint64_t( bytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
-		if ( scriptWork > work ) {
+		campaignReader_t reader = { *this, index, classname };
+		if ( reader.Read( ) == STEP_ERROR ) {
 			return false;
-		}
-		work -= scriptWork;
-		icarusView_t script;
-		if ( !script.Open( bytes.Ptr( ), bytes.Num( ) ) || script.Count( ) > 2048 ) {
-			common->Warning( "jkxQ3Convert: deferred runner entity %d (invalid or oversized callback '%s')", index,
-							 path.c_str( ) );
-			++deferredCallback;
-			continue;
-		}
-		if ( difficultyRunner && !destructionLinks.Record( index, runner.targetName, script, work ) ) {
-			return false;
-		}
-		translated.Clear( false );
-		char				stem[ 32 ];
-		bool				cinematic2 = false;
-		bool				cinematic3 = false;
-		const char		   *skipSource = NULL;
-		icarusInstruction_t op;
-		for ( int at = icarusView_t::FIRST_INSTRUCTION; script.ReadInstruction( at, op ); at = op.nextOffset ) {
-			if ( op.opcode != ravenIcarus::ID_SET || op.memberCount != 2 ) {
-				continue;
-			}
-			icarusMember_t field;
-			icarusMember_t value;
-			if ( !script.ReadMember( op, 0, field ) || !script.ReadMember( op, 1, value ) || !field.Text( ) ||
-				 !value.Text( ) ) {
-				continue;
-			}
-			if ( !idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) && at == icarusView_t::FIRST_INSTRUCTION ) {
-				skipSource = script.LiteralDependency( op );
-			}
-			if ( !idStr::Icmp( field.Text( ), "SET_ADDLHANDBOLT_MODEL" ) ||
-				 !idStr::Icmp( field.Text( ), "SET_ADDRHANDBOLT_MODEL" ) ) {
-				cinematic2 |= !idStr::Icmp( value.Text( ), "models/map_objects/cinematics/comlink.glm" );
-				cinematic3 |= !idStr::Icmp( value.Text( ), "models/map_objects/cinematics/crystal.glm" );
-			}
-		}
-		int affectOffset = -1;
-		if ( checkBigDoor || operation == "cameraMover" ) {
-			if ( !script.FindAffect( policy->set.GetString( "receiver" ), checkBigDoor, affectOffset ) ) {
-				return policy->Error( "missing or ambiguous correction AFFECT" );
-			}
-		}
-		if ( ( cinematic2 && !HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ) ||
-			 ( cinematic3 && ( !HaveCinematic3Actors( ) || !HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL ) ) ) ) {
-			common->Warning( "jkxQ3Convert: deferred runner %d (missing cinematic actor or hand prop)", index );
-			++deferredCallback;
-			continue;
-		}
-		const bool coolantShutdown = operation == "stopCycle";
-		idStr::snPrintf( stem, sizeof( stem ), coolantShutdown ? "runner_%d_source" : "runner_%d", index );
-		icarusTranslation_t	   result;
-		const int			   firstSound		  = runners.sounds.Num( );
-		campaignSoundContext_t soundContext		  = { assets, sceneStem, runners.sounds };
-		char				   failurePath[ 512 ] = { };
-		campaignRunContext_t   runContext		  = { assets, work };
-		runContext.programs						  = &runners.programs;
-		bool translatedCallback =
-			difficultyRunner && ReadTimedUseCycle( script, entities, index, work, translated, result );
-		if ( !translatedCallback ) {
-			translated.Clear( false );
-			translatedCallback =
-				WriteIcarusScriptWithRuns( script, path.c_str( ), stem, &translated, result, failurePath, work,
-										   LoadCampaignIcarusRun, &runContext, CollectCampaignSound, &soundContext );
-		}
-		if ( !translatedCallback ) {
-			runners.sounds.SetNum( firstSound );
-			common->Warning( "jkxQ3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
-							 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
-			++deferredCallback;
-			continue;
-		}
-		if ( operation == "releaseCombat" ) {
-			// The previous console scene suppresses combat until this rescue handoff.
-			idStr scriptText;
-			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
-			const char releasePose[] = "\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n";
-			if ( scriptText.Find( releasePose ) < 0 ) {
-				return false;
-			}
-			scriptText.Replace( releasePose,
-								"\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n"
-								"\tif ( !owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 ) ) { return; }\n" );
-			translated.Clear( false );
-			translated.Write( scriptText.c_str( ), scriptText.Length( ) );
-		}
-		if ( operation == "cameraMover" ) {
-			// Keep the camera in the activating thread until its mover returns.
-			const char *alias  = policy->set.GetString( "receiver" );
-			const char *view   = policy->set.GetString( "camera" );
-			const int	offset = affectOffset;
-			int			mover  = -1;
-			for ( int i = 1; i < entities.Count( ); ++i ) {
-				if ( MatchesSourceField( entities, i, "script_targetname", alias ) ||
-					 MatchesSourceField( entities, i, "targetname", alias ) ) {
-					if ( mover >= 0 ) {
-						return policy->Error( "ambiguous camera mover" );
-					}
-					mover = i;
-				}
-			}
-			if ( mover < 0 ) {
-				return policy->Error( "missing camera mover" );
-			}
-			idStr scriptText;
-			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
-			const idStr camera	 = va( "if ( !sys.jkxCameraBegin( \"%s\", 90.000 ) ) { return; }", view );
-			const idStr dispatch = va( "owner.jkxAffect( \"%s\", \"icarus_runner_%d_affect_%d\", \"runner_%d:%d\" );",
-									   alias, index, offset, index, offset );
-			if ( scriptText.Find( camera ) < 0 || scriptText.Find( dispatch ) < 0 ) {
-				return policy->Error( "changed camera sequence" );
-			}
-			scriptText.Replace( "\tsys.firstPerson();\n", "" );
-			scriptText.Replace( camera, va( "entity dish = sys.getEntity( \"q3_mover_%d\" );\n\tif ( !dish || "
-											"!sys.jkxCameraBegin( \"%s\", 90.000 ) ) { return; }",
-											mover, view ) );
-			scriptText.Replace( dispatch,
-								va( "icarus_runner_%d_affect_%d( dish );\n\tsys.firstPerson();", index, offset ) );
-			translated.Clear( false );
-			if ( translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
-				return false;
-			}
-			// Retail's target string has no receiver. The trigger's use script owns this action.
-			runner.relayTarget[ 0 ] = '\0';
-		}
-		if ( coolantShutdown ) {
-			// A one-shot shutdown must interrupt the associated timed USE loop.
-			const char *alias = policy->set.GetString( "receiver" );
-			int			cycle = -1;
-			for ( int i = 1; i < entities.Count( ); ++i ) {
-				if ( MatchesSourceField( entities, i, "classname", "target_scriptrunner" ) &&
-					 MatchesSourceField( entities, i, "targetname", alias ) ) {
-					if ( cycle >= 0 ) {
-						return policy->Error( "ambiguous cycle receiver" );
-					}
-					cycle = i;
-				}
-			}
-			if ( cycle < 0 ) {
-				return policy->Error( "missing cycle receiver" );
-			}
-			const idStr wrapper = va( "void icarus_runner_%d( entity owner ) {\n"
-									  "\tif ( $q3_runner_%d ) { $q3_runner_%d.setKey( \"inactive\", \"1\" ); }\n"
-									  "\ticarus_runner_%d_source( owner );\n}\n",
-									  index, cycle, cycle, index );
-			if ( translated.Write( wrapper.c_str( ), wrapper.Length( ) ) != wrapper.Length( ) ) {
-				return false;
-			}
-		}
-		mapScriptRunner_t skip = { };
-		idFile_Memory	  skipTranslated;
-		if ( skipSource ) {
-			const char			 *source = skipSource;
-			idStr				  skipPath;
-			assetReference_t	  skipReference;
-			idList<unsigned char> skipBytes;
-			icarusView_t		  skipScript;
-			icarusTranslation_t	  skipResult = { };
-			char				  skipStem[ 32 ];
-			idStr::snPrintf( skipStem, sizeof( skipStem ), "skip_runner_%d", index );
-			if ( !CanonicalIcarusPath( source, skipPath ) || !assets.Find( skipPath, skipReference ) ||
-				 !assets.Read( skipReference, skipBytes, 16384 ) ||
-				 !skipScript.Open( skipBytes.Ptr( ), skipBytes.Num( ) ) || skipScript.Count( ) > 64 ||
-				 !WriteIcarusScript( skipScript, skipStem, &skipTranslated, skipResult, CollectCampaignSound,
-									 &soundContext ) ) {
-				runners.sounds.SetNum( firstSound );
-				common->Warning( "jkxQ3Convert: deferred runner %d: skip '%s' unavailable (opcode %u at byte %d)",
-								 index, source, skipResult.opcode, skipResult.offset );
-				++deferredCallback;
-				continue;
-			}
-			const uint64_t skipWork = uint64_t( skipBytes.Num( ) ) * 3 + assets.Diagnostic( ).references;
-			if ( skipWork > work || runners.entries.Num( ) - combatPointCount >= RUNNER_LIMIT - 2 ) {
-				return false;
-			}
-			work -= skipWork;
-			skip.sourceEntity  = index;
-			skip.cinematicSkip = true;
-			idStr::Copynz( skip.sourceScript, skipPath.c_str( ), sizeof( skip.sourceScript ) );
-		}
-		runner.crystalCallback = !idStr::Icmp( runner.targetName, "crystal_pains" );
-		if ( checkBigDoor ) {
-			// The retail callback re-enables combat after Kyle's wait_here cue.
-			// Restore perception without the SDK's unseen proximity acquisition.
-			const idStr callback = va( "void icarus_runner_%d_affect_%d( entity owner ) {\n", index, affectOffset );
-			const char	hold[] = "\tif ( !owner.jkxSetActor( \"SET_HOLD_DISABLE_ENEMY_PROXIMITY\", 1 ) ) { return; }\n";
-			idStr		scriptText;
-			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
-			const int entry = scriptText.Find( callback );
-			if ( entry < 0 || scriptText.Find( callback, true, entry + callback.Length( ) ) >= 0 ) {
-				common->Warning( "jkxQ3Convert: Post door wait callback changed" );
-				return false;
-			}
-			scriptText.Insert( hold, entry + callback.Length( ) );
-			translated.Clear( false );
-			if ( translated.Write( scriptText.c_str( ), scriptText.Length( ) ) != scriptText.Length( ) ) {
-				return false;
-			}
-		}
-		const int length	 = translated.Length( );
-		const int skipLength = skipTranslated.Length( );
-		if ( length + skipLength > RUNNER_SCRIPT_LIMIT - runners.script.Length( ) ||
-			 runners.script.Write( translated.GetDataPtr( ), length ) != length ||
-			 ( skipLength > 0 && runners.script.Write( skipTranslated.GetDataPtr( ), skipLength ) != skipLength ) ) {
-			return false;
-		}
-		if ( skip.cinematicSkip ) {
-			runners.entries.Append( skip );
-		}
-		if ( worldTarget || checkpoint ) {
-			++relayCount;
-		} else if ( trigger ) {
-			++triggerCount;
-		} else if ( runner.usableCallback ) {
-			++usableCount;
-		} else {
-			runner.count = int( count );
-		}
-		runner.runOnActivator = !worldTarget && ( int( flags ) & 1 ) != 0;
-		idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
-		runners.entries.Append( runner );
-		if ( cinematic3 ) {
-			const int			  boundarySource = 232;
-			const entityString_t *className		 = entities.Find( boundarySource, "classname" );
-			const entityString_t *target		 = entities.Find( boundarySource, "targetname" );
-			const entityString_t *destination	 = entities.Find( boundarySource, "mapname" );
-			mapScriptRunner_t	  boundary		 = { };
-			if ( className == NULL || !entities.Equal( *className, "target_level_change" ) || target == NULL ||
-				 !entities.Equal( *target, "endlevel" ) || destination == NULL ||
-				 !entities.Equal( *destination, "artus_mine" ) ||
-				 !entities.Vector( boundarySource, "origin", boundary.origin, found ) || !found ||
-				 runners.entries.Num( ) - combatPointCount >= RUNNER_LIMIT ) {
-				common->Warning( "jkxQ3Convert: rejected authored Kejim Base exit 232" );
-				return false;
-			}
-			boundary.sourceEntity	  = boundarySource;
-			boundary.campaignBoundary = true;
-			idStr::Copynz( boundary.targetName, "endlevel", sizeof( boundary.targetName ) );
-			idStr::Copynz( boundary.nextMap, "artus_mine", sizeof( boundary.nextMap ) );
-			runners.entries.Append( boundary );
-			++relayCount;
 		}
 	}
 	return true;
