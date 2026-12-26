@@ -280,11 +280,6 @@ narrower hud/ClassicHud.cpp -> sp/WeaponSelection.h
 narrower hud/ClassicHud.cpp -> sp/hud/Datapad.h
 narrower hud/ClassicHud.cpp -> sp/hud/Notice.inl
 narrower hud/ClassicHud.cpp -> sp/hud/Result.inl
-narrower hud/ClassicHudJK2.cpp -> mp/Player.h
-narrower hud/ClassicHudJK2.cpp -> mp/hud/ClassicHud.h
-narrower hud/ClassicHudJK2.cpp -> mp/hud/HudState.h
-narrower hud/ClassicHudJK2.cpp -> sp/camera/Interface.h
-narrower hud/ClassicHudJK2.cpp -> sp/hud/Notice.h
 narrower hud/ClassicHudJK3.cpp -> jk3mp/hud/Inventory.h
 narrower hud/ClassicHudJK3.cpp -> jk3mp/hud/Inventory.inl
 narrower hud/ClassicHudJK3.cpp -> jk3sp/weapon/SaberCombat.h
@@ -300,6 +295,7 @@ narrower hud/ClassicHudJK3.cpp -> sp/hud/Vehicle.inl
 narrower hud/Meter.inl -> jk3mp/Siege.h
 narrower hud/Meter.inl -> mp/Pickup.h
 narrower hud/PowerIcons.h -> mp/ForceLoadout.h
+narrower jk2/hud/ClassicHudJK2.cpp -> jk2sp/hud/Strip.inl
 narrower movement/Impact.inl -> sp/force/ThrowActor.h
 narrower movement/Posture.h -> mp/Player.h
 narrower mp/Animation.h -> jk2mp/Movement.h
@@ -598,6 +594,11 @@ narrower weapon/WeaponSaber.cpp -> sp/weapon/SaberTarget.inl
 narrower weapon/WeaponSaber.cpp -> sp/weapon/Trigger.h
 narrower weapon/WeaponThermal.cpp -> jk3sp/vehicle/RiderWeapon.h
 narrower weapon/WeaponThermal.cpp -> mp/Charge.h
+overlap jk2/hud/ClassicHudJK2.cpp -> mp/Player.h
+overlap jk2/hud/ClassicHudJK2.cpp -> mp/hud/ClassicHud.h
+overlap jk2/hud/ClassicHudJK2.cpp -> mp/hud/HudState.h
+overlap jk2/hud/ClassicHudJK2.cpp -> sp/camera/Interface.h
+overlap jk2/hud/ClassicHudJK2.cpp -> sp/hud/Notice.h
 overlap mp/DeadSaber.cpp -> jk3/weapon/SaberEquipment.h
 overlap mp/Player.cpp -> jk3/weapon/SaberEquipment.h
 overlap sp/DeathDrops.inl -> jk3/weapon/SaberEquipment.h

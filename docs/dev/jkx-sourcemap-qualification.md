@@ -116,6 +116,30 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+### L3 placement checks
+
+Schema 6 revision 7 (`2b609ca`) updates 23 HUD bindings across 19 mappings in ten
+responsibilities. Resolverator `522051a` supports editing existing dictionary
+values for the selector timing consolidation entry. Four reverse anchors
+retained their body digests. All 68 endpoints resolved (37 relocated and
+31 unchanged) with no sharing invalidations. Repeat the L2 selection plus
+all mappings referencing `jk2/hud/ClassicHudJK2.cpp`.
+
+The combined refresh covered 60 mappings and 163 repeated targets. The
+relocated file has 13 Outcast cross-mode reviews, nine campaign reviews
+and one inactive target. It remains mixed. The focused range count rose
+from 6,469 to 6,470 with 12,087 reviews and 127 unresolved targets.
+Recompute all ranges at L7 before drawing conclusions about sharing.
+
+The Release module linked and the combat policy fixture passed. Fresh
+diagnostics found no errors in either HUD translation unit or the footstep
+header. Parsing Strip.inl alone lacks the parent class declaration. The
+included fragment resolved as DrawStripJK2SP in the parent context. Five
+former narrower imports now overlap SP or MP and the campaign strip adds
+one narrower import. The 35 ownership, sharing and storage tests passed.
+At L7 compare Outcast SP pickup order and MP followed-player meters and
+selector timing, then verify Academy dispatch and both titles' step sounds.
+
 ### L2 placement checks
 
 Schema 6 revision 4 (`79023de`) moves 46 bindings in 24 mappings and four

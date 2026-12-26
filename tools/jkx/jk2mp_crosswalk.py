@@ -21,7 +21,7 @@ OWNERS = {
     "tactics": "jkx/jk2mp/ai/BotTactics.h", "input": "jkx/mp/ai/Bot.cpp",
     "drone": "jkx/jk2mp/SeekerDrone.cpp",
     "reticle": "jkx/gamesys/Crosshair.inl",
-    "hud": "jkx/mp/hud/ClassicHud.cpp", "playerhud": "jkx/jk2mp/hud/ClassicHud.cpp", "dial": "jkx/hud/ClassicHudJK2.cpp",
+    "hud": "jkx/mp/hud/ClassicHud.cpp", "playerhud": "jkx/jk2mp/hud/ClassicHud.cpp", "dial": "jkx/jk2/hud/ClassicHudJK2.cpp",
     "p": "physics/Physics_Player.cpp", "q": "Player.cpp",
     "m": "jkx/mp/Player.cpp", "v": "jkx/mp/Player.h",
     "special": "jkx/mp/SaberSpecial.inl",

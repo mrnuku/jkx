@@ -1,20 +1,21 @@
-#include "../../Game_local.h"
-#include "../gamesys/ViewOverlay.h"
-#include "../../Weapon.h"
-#include "ClassicHud.h"
-#include "../sp/camera/Interface.h"
-#include "../sp/hud/Notice.h"
-#include "../mp/hud/ClassicHud.h"
-#include "../mp/Player.h"
-#include "../mp/hud/HudState.h"
-#include "../../vehicle/Vehicle.h"
-#include "ForceSelector.h"
-#include "Meter.inl"
-#include "Selector.h"
-#include "Menu.h"
+#include "../../../Game_local.h"
+#include "../../gamesys/ViewOverlay.h"
+#include "../../../Weapon.h"
+#include "../../hud/ClassicHud.h"
+#include "../../sp/camera/Interface.h"
+#include "../../sp/hud/Notice.h"
+#include "../../mp/hud/ClassicHud.h"
+#include "../../mp/Player.h"
+#include "../../mp/hud/HudState.h"
+#include "../../../vehicle/Vehicle.h"
+#include "../../hud/ForceSelector.h"
+#include "../../hud/Meter.inl"
+#include "../../hud/Selector.h"
+#include "../../hud/Menu.h"
 
-// Classic single-player Outcast instrumentation. Layout and colors follow Raven's
-// codeJK2 CG_DrawHUD and the lefthud/righthud rectangles in ui/hud.menu.
+// Outcast SP and MP use the same dial geometry. CG_DrawHUD uses the
+// lefthud/righthud rectangles in ui/hud.menu. Campaign Force and inventory
+// strips draw later, with pickup notices, while arena selectors draw here.
 
 static void ClassicNumber( int x, int y, int value, bool leadingZeros, bool datapad ) {
 	const idStr text	= va( leadingZeros ? "%03d" : "%d", idMath::ClampInt( 0, 999, value ) );
@@ -147,8 +148,6 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 }
 
 // The selector spans the gap between the two independently anchored HUD dials.
-
-
 static void DrawClassicSelector( idPlayer &player, int selected, int switchTime ) {
 	const int travelTime = 130;
 	const int forceEnd	 = player.classicSelector.forceEndTime;
@@ -208,21 +207,7 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 	}
 }
 
-void jkxClassicHud::DrawStripJK2SP( idPlayer &player ) {
-	const jkx::selector_t strip( 0, player.classicSelector.itemEndTime, player.classicSelector.forceEndTime );
-	if ( !strip.Visible( gameLocal.time ) ) {
-		return;
-	}
-	const idDict *menu = gameLocal.FindEntityDefDict( "outcast_classic", false );
-	if ( !menu || !menu->FindKey( jkx::SelectorMenu( strip.force, strip.inventory ) ) ) {
-		return;
-	}
-	if ( strip.force ) {
-		ClassicSelection( player, 0, true );
-	} else {
-		DrawInventorySP( player );
-	}
-}
+#include "../../jk2sp/hud/Strip.inl"
 
 void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, bool datapad, const idEntity *boss ) {
 	idUserInterface *playerHud = player.IsInVehicle( ) ? player.hud : player.GetHud( );
