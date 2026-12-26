@@ -1306,6 +1306,13 @@ the three Classic weapon icons, Force puff and crystal, and the
 three Academy saber materials against their tracked callers. Change
 the native consumers to use the winning retail path. Do not add path
 aliases to recipes.
+
+Q6 [tracked materials](../jkx-presentation-source-inventory.md#q6-tracked-materials)
+now resolve the 40 explosion, turret, probe and optics image copies
+through the native converter. The loose comparison passed all 59
+bindings. Package qualification must verify the shared bank ordering,
+title ownership and offline restart. Keep the Academy-only mask gap
+separate from conversion of available retail members.
 Keep genuine derivatives, custom namespaces and standalone
 exports. Repeated generated reflection faces and Kejim light ramps
 require separate ownership checks. Mounted rendering remains part

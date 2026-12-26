@@ -7,7 +7,7 @@ import re
 from typing import NamedTuple
 
 import package_jkx_windows
-from convert_kejim_campaign import STEMS, arena_text_outputs
+from convert_kejim_campaign import ADDITIONAL_OUTPUTS, STEMS, arena_text_outputs
 from jkx_sources import retail_names
 
 # Pit and both Yavin recipes now emit team, rank and ordered NPC equipment
@@ -203,6 +203,9 @@ def pit():
                     recipe.require(output)
                     if cmd[1] == "jk2-classic-hud":
                         outcast_hud_outputs(recipe)
+                    elif cmd[1] == "jk2-light-amp-goggles":
+                        recipe.require(ADDITIONAL_OUTPUTS[cmd[1]])
+                        recipe.require("materials/jk2/goggles_mask.mtr")
     for cmd in plan["maps"]["pit"]["commands"]:
         recipe.command(*cmd)
     return recipe.compile("waypoints")
@@ -352,6 +355,8 @@ def academy(stem):
     recipe.require(
         "materials/jk3/env.mtr",
         "def/jk3_presentation.def",
+        "materials/jk2/medium_explosion.mtr", "materials/jk2/probe_explosion.mtr",
+        "materials/jk2/ceiling_turret.mtr", "materials/jk2/goggles.mtr",
         "materials/jk2/disintegration.mtr",
         "effects/jk2/disruptor_death_smoke.fx",
         "materials/jk3/concussion_beam.mtr",

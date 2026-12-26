@@ -902,6 +902,9 @@ static bool HoldableLabels( assetSet_t &assets ) {
 }
 
 bool Presentation( assetSet_t &assets ) {
+	if ( !ExportSharedEffectMaterials( assets ) ) {
+		return false;
+	}
 	const char *const optics[] = { "zoomstart", "zoomend" };
 	idStr			  cues;
 	for ( const char *name : optics ) {
