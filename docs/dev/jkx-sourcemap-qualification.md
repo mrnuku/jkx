@@ -1498,3 +1498,65 @@ Outcast Pit also played two first-person stone samples between
 `BEGIN_JUMP_first` and the next case. The Outcast visitor in Academy
 played boot steps on the wall run and jump. The gauges pass produced
 nine additional captures across Pit and Yavin1b.
+
+### L7 binding review
+
+The full LLVM 23.1.7 pass used the unchanged source at `dda1a24af`.
+Fresh diagnostics on Player, Actor, PlayerView, Game_local and Projectile
+returned zero errors. Their include contexts own the L6 fragments.
+The [reference context table](jkx-reference-contexts.md) records 482
+OpenJK and 118 Outcast MP commands across nine targets. Preserve the
+listed local edits and the old math declaration conflict. The reference
+maintainer must supply the historical SDKs and check explicit profile
+selection and diagnostics before claiming coverage for unbuilt targets.
+The movement of JKX code adds no new retail semantic or gameplay credit.
+
+The [upstream review](jkx-systems-source-inventory.md#l7-upstream-boundaries)
+separates Q4 slot, snapshot and vote checks from JKX callers. The
+[converter review](jkx-world-source-inventory.md#l7-converter-bindings)
+distinguishes declaration moves from changed asset checks. Catalog and
+HUD sounds bind the Q6 retail members (6927e9b7f, 66d6dbe20).
+The actor catalogs still determine the same equipment and animation sets.
+
+The flight review corrects both [FlyingRoute](jkx-npc-source-inventory.md#l7-flying-pursuit)
+citations. Resolved NPC types expose the actual camera, grapple, combat,
+steering and effect receivers. The shared jump tables moved in ac9294853.
+Player, NPC and vehicle callers keep their previous title and mode tests.
+Review changed dependency edges at both ends. Retain the distinct cases
+that reach a common target, including campaign and arena guard selection,
+entity submission, typography and native map export. The register keeps
+the previous descriptors, participating variants and impact chains.
+
+Schema 6 checkpoint 77 (`cdcde45`) preserves history for 299 updated
+responsibilities. Resolverator `e638523` recovered five whole-function
+references in `PrepareCampaignRunners` and retained ten nested ranges.
+The checkpoint check reused the full pass for unchanged source and the
+focused result for that function. It compared the live API rows with the
+intended edits and regenerated the dashboard from those results. No second
+full resolver pass ran. All 3,305 mappings across 1,383 responsibilities
+passed link validation. Of 528 sharing reviews only the two flying pursuit
+targets changed participants.
+
+| Placement measure | L0 | L7 |
+|---|---:|---:|
+| Resolved references out of 12,087 | 11,960 | 12,087 |
+| Distinct resolved ranges | 6,474 | 6,489 |
+| Pending sharing reviews | 171 | 0 |
+| Uniform file candidates | 118 | 121 |
+| Disjoint include pairs | 27 | 17 |
+
+The final references comprise 6,834 unchanged and 5,253 relocated
+bindings. Of 1,066 mapped JKX files, 551 align, 361 mix owners and 33
+have irregular participation. The remaining 121 candidates need a check
+of unmapped code and dispatch guards before any further moves. Another
+208 files belong to external owners. For residual imports, MP maintainers
+should check the guarded Siege deployable path (`a928187bd`), shared
+contact types (`fc7afcd18`) and squad combat points (`72ce1f756`) before
+moving their declarations.
+
+The grouped checks above cover all four variants. MP qualification still
+needs isolated guard and knockdown requests for Academy and followed
+meters on staged FFA Raven and FFA2. Presentation needs a pickup suppression
+assertion beyond the strip capture. NPC qualification needs independent
+Outcast delayed bite and default arena fallback checks. These remain
+limits on gameplay evidence.

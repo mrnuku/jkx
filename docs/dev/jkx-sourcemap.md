@@ -4,8 +4,6 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 212 mappings and 690 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
-
 ## Milestone
 
 Pending means the responsibility register is incomplete. Only approved scope unlocks milestone percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.
@@ -357,21 +355,21 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 101 | 122 | 109 | 1 | 45 | 4 | 17 | 66 | 97 | 8 | 0 | 0 |
-| Combat | 26 | 46 | 39 | 0 | 0 | 0 | 0 | 18 | 12 | 7 | 0 | 7 |
-| World | 467 | 477 | 244 | 0 | 73 | 50 | 27 | 159 | 307 | 213 | 4 | 5 |
-| Presentation | 616 | 252 | 504 | 16 | 117 | 48 | 33 | 193 | 190 | 138 | 3 | 78 |
-| Systems | 76 | 93 | 57 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 1 |
+| Combat | 28 | 47 | 41 | 0 | 0 | 0 | 0 | 18 | 14 | 7 | 0 | 0 |
+| World | 467 | 479 | 246 | 0 | 73 | 50 | 27 | 160 | 307 | 213 | 4 | 0 |
+| Presentation | 651 | 252 | 518 | 16 | 121 | 48 | 34 | 208 | 197 | 140 | 3 | 0 |
+| Systems | 77 | 93 | 57 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 0 |
 | Npc | 12 | 388 | 7 | 0 | 71 | 120 | 0 | 392 | 432 | 375 | 1 | 0 |
 | Jedi | 0 | 132 | 5 | 0 | 11 | 6 | 0 | 103 | 162 | 69 | 0 | 0 |
-| Saber | 181 | 87 | 139 | 0 | 137 | 10 | 15 | 106 | 94 | 6 | 0 | 47 |
-| Weapon | 313 | 249 | 256 | 0 | 9 | 4 | 4 | 45 | 95 | 4 | 0 | 4 |
-| Force | 27 | 133 | 156 | 1 | 1 | 0 | 4 | 78 | 41 | 5 | 1 | 9 |
-| Mission | 16 | 412 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 384 | 0 | 13 |
+| Saber | 192 | 97 | 146 | 0 | 145 | 10 | 15 | 111 | 99 | 6 | 1 | 0 |
+| Weapon | 313 | 250 | 257 | 0 | 9 | 4 | 4 | 45 | 97 | 4 | 0 | 0 |
+| Force | 29 | 133 | 162 | 1 | 1 | 0 | 4 | 79 | 41 | 5 | 1 | 0 |
+| Mission | 16 | 413 | 10 | 0 | 0 | 4 | 3 | 97 | 111 | 393 | 0 | 0 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
-| Modes | 0 | 7 | 233 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 1 |
+| Modes | 0 | 7 | 234 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
-| Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 136 | 0 | 0 | 1 |
-| Total | 1835 | 2451 | 2092 | 18 | 644 | 249 | 143 | 1316 | 1943 | 1216 | 14 | 166 |
+| Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 137 | 0 | 0 | 0 |
+| Total | 1886 | 2466 | 2125 | 18 | 656 | 249 | 144 | 1341 | 1960 | 1227 | 15 | 0 |
 
 ### Sharing by variant
 
@@ -379,41 +377,41 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,726 | 5,420 | 57 | 249 |
-| JK2MP | 4,145 | 3,970 | 32 | 143 |
-| JK3SP | 7,423 | 5,420 | 687 | 1,316 |
-| JK3MP | 7,716 | 3,970 | 1,803 | 1,943 |
+| JK2SP | 5,803 | 5,495 | 59 | 249 |
+| JK2MP | 4,230 | 4,054 | 32 | 144 |
+| JK3SP | 7,535 | 5,495 | 699 | 1,341 |
+| JK3MP | 7,840 | 4,054 | 1,826 | 1,960 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 729 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 485 share every mapped decision, 136 mix common and narrower decisions, and 108 have no confirmed four-way decision.
+Of 748 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 494 share every mapped decision, 141 mix common and narrower decisions, and 113 have no confirmed four-way decision.
 
-Of 1,746 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,345, some decisions in 132 and no confirmed decision in 269. These figures include decisions also used in multiplayer.
+Of 1,754 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,349, some decisions in 133 and no confirmed decision in 272. These figures include decisions also used in multiplayer.
 
-Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,224, some decisions in 82 and no confirmed decision in 292. These figures include decisions also used in single-player.
+Of 1,612 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,231, some decisions in 83 and no confirmed decision in 298. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 737 | 8 |
-| SP | 1751 | 5 |
-| MP | 1606 | 8 |
+| Common | 748 | 0 |
+| SP | 1754 | 0 |
+| MP | 1612 | 0 |
 | JK2 | 1 | 0 |
-| JK3 | 193 | 2 |
-| JK2SP | 109 | 0 |
+| JK3 | 193 | 0 |
+| JK2SP | 108 | 0 |
 | JK2MP | 26 | 0 |
-| JK3SP | 585 | 2 |
-| JK3MP | 975 | 2 |
-| Other | 489 | 4 |
+| JK3SP | 590 | 0 |
+| JK3MP | 968 | 0 |
+| Other | 489 | 0 |
 
 ### Physical ownership
 
-12,087 mapped targets cover 6,472 resolved ranges (2,816 repeated) and 120 unresolved targets. 3,022 targets lie outside the JKX directory.
+12,087 mapped targets cover 6,489 resolved ranges (2,853 repeated) and 0 unresolved targets. 3,022 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1274 | 540 | 118 | 340 | 34 | 34 | 0 | 208 |
+| 1274 | 551 | 121 | 361 | 33 | 0 | 0 | 208 |
 
 A candidate needs caller and include review before relocation. [Placement audit](jkx-sourcemap-qualification.md#compare-physical-and-observed-ownership).
 
@@ -425,9 +423,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7107 unchanged | 4860 relocated | 119 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+6834 unchanged | 5253 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
-5459 invalidated review axes across 1155 responsibilities. Prior evidence stays in the register.
+0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
@@ -449,191 +447,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 4 | 18 | 28 | 0 |
 | jk3sp | 2 | 4 | 32 | 0 |
 
-141,902 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
-
-- jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.2 · runtime requalification required
-- jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.m13 · runtime requalification required
-- jk3mp weapon.academy-mp-punch · pending behavior, callTree via weapon.academy-mp-punch.mp.1 · runtime requalification required
-- jk2sp saber.lunge · pending behavior, callTree via saber.lunge.sp.1 · runtime requalification required
-- jk3sp saber.lunge · pending behavior, callTree via saber.lunge.sp.2 · runtime requalification required
-- jk2mp saber.lunge · pending behavior, callTree via saber.lunge.mp.1 · runtime requalification required
-- jk3mp saber.lunge · pending behavior, callTree via saber.lunge.mp.1 · runtime requalification required
-- jk2sp saber.flip · pending behavior, callTree via saber.flip.sp.2 · runtime requalification required
-- jk3sp saber.flip · pending behavior, callTree via saber.flip.sp.2 · runtime requalification required
-- jk2mp saber.flip · pending behavior, callTree via saber.flip.mp.1 · runtime requalification required
-- jk3mp saber.flip · pending behavior, callTree via saber.flip.mp.1 · runtime requalification required
-- jk2sp saber.lock-entry · pending behavior, callTree via saber.lock-entry.sp.1 · runtime requalification required
-- jk3sp saber.lock-entry · pending behavior, callTree via saber.lock-entry.sp.1 · runtime requalification required
-- jk2mp saber.lock-entry · pending behavior, callTree via saber.lock-entry.mp.1 · runtime requalification required
-- jk3mp saber.lock-entry · pending behavior, callTree via saber.lock-entry.mp.1 · runtime requalification required
-- jk2mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.1 · runtime requalification required
-- jk3mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.1 · runtime requalification required
-- jk2mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.h19 · runtime requalification required
-- jk3mp presentation.match-board · pending behavior, callTree via presentation.match-board.mp.h19 · runtime requalification required
-- jk2mp force.team-heal · pending behavior, callTree via force.team-heal.mp.1 · runtime requalification required
-- jk3mp force.team-heal · pending behavior, callTree via force.team-heal.mp.1 · runtime requalification required
-- jk2mp force.team-energy · pending behavior, callTree via force.team-energy.mp.1 · runtime requalification required
-- jk3mp force.team-energy · pending behavior, callTree via force.team-energy.mp.1 · runtime requalification required
-- jk3sp force.seeing · pending behavior, callTree via force.seeing.sp.1 · runtime requalification required
-- jk2sp presentation.picture · pending behavior, callTree via presentation.picture.sp.2 · runtime requalification required
-- jk3sp presentation.picture · pending behavior, callTree via presentation.picture.sp.2 · runtime requalification required
-- jk2mp presentation.picture · pending behavior, callTree via presentation.picture.mp.2 · runtime requalification required
-- jk3mp presentation.picture · pending behavior, callTree via presentation.picture.mp.2 · runtime requalification required
-- jk2sp presentation.picture · pending behavior, callTree via presentation.picture.sp.h14 · runtime requalification required
-- jk3sp presentation.picture · pending behavior, callTree via presentation.picture.sp.h14 · runtime requalification required
-- jk2mp presentation.picture · pending behavior, callTree via presentation.picture.mp.h14 · runtime requalification required
-- jk3mp presentation.picture · pending behavior, callTree via presentation.picture.mp.h14 · runtime requalification required
-- jk3mp saber.deflect · pending behavior, callTree via saber.deflect.mp.1 · runtime requalification required
-- jk2mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
-- jk3mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
-- jk2sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.1 · runtime requalification required
-- jk3sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.1 · runtime requalification required
-- jk2mp saber.strong-leap · pending behavior, callTree via saber.strong-leap.mp.1 · runtime requalification required
-- jk3mp saber.strong-leap · pending behavior, callTree via saber.strong-leap.mp.1 · runtime requalification required
-- jk2sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.s42 · runtime requalification required
-- jk2sp force.cast-glow · pending behavior, callTree via force.cast-glow.sp.1 · runtime requalification required
-- jk3sp force.cast-glow · pending behavior, callTree via force.cast-glow.sp.1 · runtime requalification required
-- jk2mp force.cast-glow · pending behavior, callTree via force.cast-glow.mp.1 · runtime requalification required
-- jk3mp force.cast-glow · pending behavior, callTree via force.cast-glow.mp.1 · runtime requalification required
-- jk2mp combat.momentum · pending behavior, callTree via combat.momentum.mp.review1 · runtime requalification required
-- jk3mp combat.momentum · pending behavior, callTree via combat.momentum.mp.review1 · runtime requalification required
-- jk2mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
-- jk3mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
-- jk3sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.review2 · runtime requalification required
-- jk2sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.h14 · runtime requalification required
-- jk3sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.h14 · runtime requalification required
-- jk2mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.h14 · runtime requalification required
-- jk3mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.h14 · runtime requalification required
-- jk2mp systems.server-cvar-change · pending behavior, callTree via systems.server-cvar-change.mp.g0 · runtime requalification required
-- jk3mp systems.server-cvar-change · pending behavior, callTree via systems.server-cvar-change.mp.g0 · runtime requalification required
-- jk2sp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.sp.foundations · runtime requalification required
-- jk3sp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.sp.foundations · runtime requalification required
-- jk2sp combat.accuracy · pending behavior, callTree via combat.accuracy.sp.review1 · runtime requalification required
-- jk3sp combat.accuracy · pending behavior, callTree via combat.accuracy.sp.review1 · runtime requalification required
-- jk2mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
-- jk3mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
-- jk2mp combat.death-drops · pending behavior, callTree via combat.death-drops.mp.review2 · runtime requalification required
-- jk3mp combat.death-drops · pending behavior, callTree via combat.death-drops.mp.review2 · runtime requalification required
-- jk2sp combat.death-pose · pending behavior, callTree via combat.death-pose.sp.review1 · runtime requalification required
-- jk3sp combat.death-pose · pending behavior, callTree via combat.death-pose.sp.review1 · runtime requalification required
-- jk2mp combat.death-pose · pending behavior, callTree via combat.death-pose.mp.1 · runtime requalification required
-- jk3mp combat.death-pose · pending behavior, callTree via combat.death-pose.mp.1 · runtime requalification required
-- jk3mp combat.siege-heavy-melee · pending behavior, callTree via combat.siege-heavy-melee.mp.1 · runtime requalification required
-- jk2mp world.item-launch · pending behavior, callTree via world.item-launch.mp.review2 · runtime requalification required
-- jk3mp world.item-launch · pending behavior, callTree via world.item-launch.mp.review2 · runtime requalification required
-- jk2mp force.team-power-scaling · pending behavior, callTree via force.team-power-scaling.mp.review1 · runtime requalification required
-- jk3mp force.team-power-scaling · pending behavior, callTree via force.team-power-scaling.mp.review1 · runtime requalification required
-- jk2sp saber.hilt-swat · pending behavior, callTree via saber.hilt-swat.sp.review1 · runtime requalification required
-- jk3sp saber.hilt-swat · pending behavior, callTree via saber.hilt-swat.sp.review1 · runtime requalification required
-- jk2mp weapon.pull-disarm · pending behavior, callTree via weapon.pull-disarm.mp.review1 · runtime requalification required
-- jk3mp weapon.pull-disarm · pending behavior, callTree via weapon.pull-disarm.mp.review1 · runtime requalification required
-- jk2sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.review1 · runtime requalification required
-- jk3sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.review1 · runtime requalification required
-- jk2sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.m6 · runtime requalification required
-- jk3sp mission.named-kill · pending behavior, callTree via mission.named-kill.sp.m6 · runtime requalification required
-- jk3mp mission.named-kill · pending behavior, callTree via mission.named-kill.mp.m6 · runtime requalification required
-- jk2sp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.sp.worldscript · runtime requalification required
-- jk3sp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.sp.worldscript · runtime requalification required
-- jk3sp world.tie-bomb · pending behavior, callTree via world.tie-bomb.sp.w8 · runtime requalification required
-- jk2sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
-- jk3sp mission.cleanup-damage · pending behavior, callTree via mission.cleanup-damage.sp.m6 · runtime requalification required
-- jk2mp modes.voice-command · pending behavior, callTree via modes.voice-command.mp.d3 · runtime requalification required
-- jk3mp modes.voice-command · pending behavior, callTree via modes.voice-command.mp.d3 · runtime requalification required
-- jk2mp force.mp-validation · pending behavior, callTree via force.mp-validation.mp.owner1 · runtime requalification required
-- jk3mp force.mp-validation · pending behavior, callTree via force.mp-validation.mp.owner1 · runtime requalification required
-- jk2mp force.team-recipients · pending behavior, callTree via force.team-recipients.mp.1 · runtime requalification required
-- jk3mp force.team-recipients · pending behavior, callTree via force.team-recipients.mp.1 · runtime requalification required
-- jk3sp saber.grapple · pending behavior, callTree, structure via saber.grapple.sp.s43 · runtime requalification required
-- jk3sp saber.menu-preview · pending behavior, callTree via saber.menu-preview.sp.s9 · runtime requalification required
-- jk3mp saber.menu-preview · pending behavior, callTree via saber.menu-preview.mp.s9 · runtime requalification required
-- jk3sp saber.paired-jump · pending behavior, callTree via saber.paired-jump.sp.owner1 · runtime requalification required
-- jk3sp saber.special-cost · pending behavior, callTree via saber.special-cost.sp.owner1 · runtime requalification required
-- jk3sp saber.special-cost · pending behavior, callTree via saber.special-cost.sp.s43 · runtime requalification required
-- jk3sp saber.trail-state · pending behavior, callTree via saber.trail-state.sp.owner1 · runtime requalification required
-- jk3mp saber.trail-state · pending behavior, callTree via saber.trail-state.mp.owner2 · runtime requalification required
-- jk2sp saber.trail-state · pending behavior, callTree via saber.trail-state.sp.owner2 · runtime requalification required
-- jk2mp saber.trail-state · pending behavior, callTree via saber.trail-state.mp.owner1 · runtime requalification required
-- jk3mp weapon.mp-concussion · pending behavior, callTree via weapon.mp-concussion.mp.1 · runtime requalification required
-- jk2sp weapon.pickup-respawn · pending behavior, callTree via weapon.pickup-respawn.sp.owner1 · runtime requalification required
-- jk3sp weapon.pickup-respawn · pending behavior, callTree via weapon.pickup-respawn.sp.owner1 · runtime requalification required
-- jk2sp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.sp.h4 · runtime requalification required
-- jk3sp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.sp.h4 · runtime requalification required
-- jk2mp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.mp.h4 · runtime requalification required
-- jk3mp presentation.actor-shadow · pending behavior, callTree via presentation.actor-shadow.mp.h4 · runtime requalification required
-- jk2sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.owner1 · runtime requalification required
-- jk3sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.owner1 · runtime requalification required
-- jk2sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.h12 · runtime requalification required
-- jk3sp presentation.actor-shock · pending behavior, callTree via presentation.actor-shock.sp.h12 · runtime requalification required
-- jk2sp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.sp.h4 · runtime requalification required
-- jk3sp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.sp.h4 · runtime requalification required
-- jk2mp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.mp.h4 · runtime requalification required
-- jk3mp presentation.actor-splash · pending behavior, callTree via presentation.actor-splash.mp.h4 · runtime requalification required
-- jk2mp presentation.auto-switch · pending behavior, callTree via presentation.auto-switch.mp.native · runtime requalification required
-- jk3mp presentation.auto-switch · pending behavior, callTree via presentation.auto-switch.mp.native · runtime requalification required
-- jk2mp presentation.bot-list · pending behavior, callTree via presentation.bot-list.mp.h24 · runtime requalification required
-- jk3mp presentation.bot-list · pending behavior, callTree via presentation.bot-list.mp.h24 · runtime requalification required
-- jk2mp presentation.direct-chat · pending behavior, callTree via presentation.direct-chat.mp.h20 · runtime requalification required
-- jk3mp presentation.direct-chat · pending behavior, callTree via presentation.direct-chat.mp.h20 · runtime requalification required
-- jk2mp presentation.disintegration · pending behavior, callTree via presentation.disintegration.mp.h11 · runtime requalification required
-- jk3mp presentation.disintegration · pending behavior, callTree via presentation.disintegration.mp.h11 · runtime requalification required
-- jk2mp presentation.display-input · pending behavior, callTree via presentation.display-input.mp.h22 · runtime requalification required
-- jk3mp presentation.display-input · pending behavior, callTree via presentation.display-input.mp.h22 · runtime requalification required
-- jk2sp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.sp.owner1 · runtime requalification required
-- jk3sp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.sp.owner1 · runtime requalification required
-- jk2mp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.mp.owner1 · runtime requalification required
-- jk3mp presentation.effect-trail · pending behavior, callTree via presentation.effect-trail.mp.owner1 · runtime requalification required
-- jk2sp presentation.general-model · pending behavior, callTree via presentation.general-model.sp.owner1 · runtime requalification required
-- jk3sp presentation.general-model · pending behavior, callTree via presentation.general-model.sp.owner1 · runtime requalification required
-- jk2mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.owner2 · runtime requalification required
-- jk3mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.owner2 · runtime requalification required
-- jk2mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.h3 · runtime requalification required
-- jk3mp presentation.general-model · pending behavior, callTree via presentation.general-model.mp.h3 · runtime requalification required
-- jk3sp presentation.hilt-choice · pending behavior, callTree via presentation.hilt-choice.sp.h24 · runtime requalification required
-- jk3mp presentation.hilt-choice · pending behavior, callTree via presentation.hilt-choice.mp.h24 · runtime requalification required
-- jk3sp presentation.menu-actions · pending behavior, callTree via presentation.menu-actions.sp.owner2 · runtime requalification required
-- jk2mp presentation.menu-actions · pending behavior, callTree via presentation.menu-actions.mp.h22 · runtime requalification required
-- jk3mp presentation.menu-actions · pending behavior, callTree via presentation.menu-actions.mp.h22 · runtime requalification required
-- jk2mp presentation.menu-conditions · pending behavior, callTree via presentation.menu-conditions.mp.h22 · runtime requalification required
-- jk3mp presentation.menu-conditions · pending behavior, callTree via presentation.menu-conditions.mp.h22 · runtime requalification required
-- jk2sp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.sp.h22 · runtime requalification required
-- jk3sp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.sp.h22 · runtime requalification required
-- jk2mp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.mp.h22 · runtime requalification required
-- jk3mp presentation.menu-focus · pending behavior, callTree via presentation.menu-focus.mp.h22 · runtime requalification required
-- jk3sp presentation.menu-layout · pending behavior, callTree via presentation.menu-layout.sp.x6 · runtime requalification required
-- jk2sp presentation.menu-lifecycle · pending behavior, callTree via presentation.menu-lifecycle.sp.h22 · runtime requalification required
-- jk3sp presentation.menu-lifecycle · pending behavior, callTree via presentation.menu-lifecycle.sp.h22 · runtime requalification required
-- jk3sp presentation.menu-list · pending behavior, callTree via presentation.menu-list.sp.owner2 · runtime requalification required
-- jk3mp presentation.menu-list · pending behavior, callTree via presentation.menu-list.mp.h23 · runtime requalification required
-- jk3sp presentation.menu-option · pending behavior, callTree via presentation.menu-option.sp.h23 · runtime requalification required
-- jk2mp presentation.menu-override · pending behavior, callTree via presentation.menu-override.mp.x6 · runtime requalification required
-- jk3mp presentation.menu-override · pending behavior, callTree via presentation.menu-override.mp.x6 · runtime requalification required
-- jk3sp presentation.menu-override · pending behavior, callTree via presentation.menu-override.sp.x6 · runtime requalification required
-- jk3sp presentation.menu-paint · pending behavior, callTree via presentation.menu-paint.sp.x6 · runtime requalification required
-- jk3mp presentation.menu-preview · pending behavior, callTree via presentation.menu-preview.mp.h23 · runtime requalification required
-- jk2sp presentation.menu-script-state · pending behavior, callTree via presentation.menu-script-state.sp.native · runtime requalification required
-- jk3sp presentation.menu-script-state · pending behavior, callTree via presentation.menu-script-state.sp.native · runtime requalification required
-- jk3sp presentation.menu-sound · pending behavior, callTree via presentation.menu-sound.sp.owner1 · runtime requalification required
-- jk2mp presentation.menu-sound · pending behavior, callTree via presentation.menu-sound.mp.h22 · runtime requalification required
-- jk3mp presentation.menu-sound · pending behavior, callTree via presentation.menu-sound.mp.h22 · runtime requalification required
-- jk3mp presentation.menu-text · pending behavior, callTree via presentation.menu-text.mp.h23 · runtime requalification required
-- jk2sp presentation.mover-model · pending behavior, callTree via presentation.mover-model.sp.owner1 · runtime requalification required
-- jk3sp presentation.mover-model · pending behavior, callTree via presentation.mover-model.sp.owner1 · runtime requalification required
-- jk2mp presentation.mover-model · pending behavior, callTree via presentation.mover-model.mp.owner2 · runtime requalification required
-- jk3mp presentation.mover-model · pending behavior, callTree via presentation.mover-model.mp.owner2 · runtime requalification required
-- jk2sp presentation.powerup-body · pending behavior, callTree via presentation.powerup-body.sp.owner1 · runtime requalification required
-- jk3sp presentation.powerup-body · pending behavior, callTree via presentation.powerup-body.sp.owner1 · runtime requalification required
-- jk2sp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.sp.owner1 · runtime requalification required
-- jk3sp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.sp.owner1 · runtime requalification required
-- jk2mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.owner2 · runtime requalification required
-- jk3mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.owner2 · runtime requalification required
-- jk2mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.h2 · runtime requalification required
-- jk3mp presentation.scene-dispatch · pending behavior, callTree via presentation.scene-dispatch.mp.h2 · runtime requalification required
-- jk2sp presentation.screenshot-format · pending behavior, callTree via presentation.screenshot-format.sp.native · runtime requalification required
-- jk3sp presentation.screenshot-format · pending behavior, callTree via presentation.screenshot-format.sp.native · runtime requalification required
-- jk3mp presentation.screenshot-format · pending behavior, callTree via presentation.screenshot-format.mp.native · runtime requalification required
-- jk3mp presentation.siege-class · pending behavior, callTree via presentation.siege-class.mp.h21 · runtime requalification required
-- jk3sp presentation.vehicle-fx · pending behavior, callTree via presentation.vehicle-fx.sp.h13 · runtime requalification required
-- jk3mp presentation.vehicle-fx · pending behavior, callTree via presentation.vehicle-fx.mp.h13 · runtime requalification required
 
 ## Source reconciliation
 
@@ -641,10 +454,10 @@ The schema 6 register tracks three independent reviews per variant. Counts below
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 443 | 1072 | 1064 | 1077 | 395 |
-| JK2MP | 632 | 1002 | 998 | 1002 | 600 |
-| JK3SP | 270 | 1087 | 1080 | 1090 | 220 |
-| JK3MP | 256 | 1049 | 1047 | 1049 | 229 |
+| JK2SP | 443 | 426 | 410 | 443 | 395 |
+| JK2MP | 632 | 618 | 605 | 632 | 600 |
+| JK3SP | 269 | 252 | 232 | 269 | 220 |
+| JK3MP | 256 | 242 | 233 | 256 | 229 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
 

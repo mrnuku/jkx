@@ -1,5 +1,17 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## L7 flying pursuit
+
+Both [Sentry](../../src/game/jkx/ai/Sentry.cpp "jkxSentry::Hunt") and
+[Interrogator](../../src/game/jkx/ai/Interrogator.cpp) skip FlyingRoute
+when the enemy is visible. Against an unseen enemy, Academy SP requests
+MoveToEntity and returns. Both classes reject Outcast MP at spawn.
+The [route helper](../../src/game/jkx/ai/FlyingDroid.inl "FlyingRoute")
+therefore serves JK2SP and JK3MP (e30eaa4ca). Correct target 8 in
+`npc.sentry-pursuit.sp.n12a` and `npc.sentry-pursuit.mp.x8deploy`.
+The helper stays with the shared droid code. This irregular pair has
+no dedicated directory. No pursuit behavior or gameplay score changed.
+
 ## L5 Howler ownership
 
 Both campaigns enter [State_Howler](../../src/game/jkx/sp/ai/Howler.cpp "jkxHowler::State_Howler").
