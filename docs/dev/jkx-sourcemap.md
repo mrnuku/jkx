@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-[DB10 storage comparison](jkx-sourcemap-qualification.md#schema-6-qualification) uses saved analysis and reverse evidence at `e07935edb`. Fourteen current-source changes await review.
+Focused refresh of 17 mappings. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -110,7 +110,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 9,105 indexed functions under `src/game/jkx/`, 5,089 have an owner or block link. Reverse triage covers 1,631 functions, including 1,171 without those links. 2,845 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 9,107 indexed functions under `src/game/jkx/`, 5,089 have an owner or block link. Reverse triage covers 1,631 functions, including 1,171 without those links. 2,847 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -403,7 +403,7 @@ Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | JK3 | 193 | 2 |
 | JK2SP | 109 | 0 |
 | JK2MP | 26 | 0 |
-| JK3SP | 585 | 2 |
+| JK3SP | 589 | 2 |
 | JK3MP | 976 | 2 |
 | Other | 488 | 4 |
 
@@ -412,9 +412,9 @@ Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 3305 explicit mappings · 3184 whole function · 121 partial function · 604 common · 1228 specialized.
 
-10,662 indexed symbols · 122,227 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,662 indexed symbols · 122,240 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7127 unchanged | 4833 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7147 unchanged | 4813 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 5455 invalidated review axes across 1154 responsibilities. Prior evidence stays in the register.
 
@@ -438,7 +438,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 4 | 18 | 28 | 0 |
 | jk3sp | 2 | 4 | 32 | 0 |
 
-154,625 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
+154,724 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
 
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.2 · runtime requalification required
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.m13 · runtime requalification required

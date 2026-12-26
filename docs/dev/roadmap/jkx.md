@@ -2048,7 +2048,7 @@ Use the projected [sharing reviews](../jkx-sourcemap.md#implementation-sharing) 
 
 Before moving code, use clangd-resolverator's `ROADMAP.md` DB0a–DB0d checks to establish reference build coverage. JKX tooling selects OpenJK CMake targets, reconstructs Raven JK2MP project commands and records original release contexts separately. Keep generated `compile_commands.json` files untracked. Use `builddir/compile_commands.json` for JKX and trace its four runtime variants independently of compiler profiles.
 
-L0 has the DB10 storage handoff for 6,597 placements across 3,305 mappings. Before L1–L7 use the new store for placement, reconcile the 14 changed reverse anchors against current JKX. Attach the per-target diagnostic report to the comparison. Record missing contexts with an owner and next check before moving any affected decision.
+L0 has the DB10 storage handoff for 6,597 placements across 3,305 mappings. The [focused review](../jkx-sourcemap-qualification.md#focused-reconciliation) reconciled the 14 changed reverse anchors and the three inline targets. For L1–L7, attach the per-target diagnostic report to the comparison. Record missing contexts with an owner and next check before moving any affected decision.
 
 | Stage | Work | Exit check |
 |---|---|---|
@@ -2581,7 +2581,7 @@ At each campaign boundary run its accumulated fixtures and grouped live checks o
 | X5.1 | Dialogue, alerts and voice routing | 2 | **npc** flee-voice, probe-chatter |
 | X5.2 | Script registration and ordered dispatch | 22 | **mission** script-registry, sequence-dispatch, task-dispatch, named-task, runner-switch, loop, property-dispatch, interpreter-lifetime |
 | X5.3 | Interrupt, skip and resume scenes | 19 | **mission** wait, skip-flush, sequence-flush, model-frames, animation, lower-animation, hand-props, render-flags, roff |
-| X6.1 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, menu-actions, menu-focus, menu-sound, menu-layout, menu-conditions, menu-transitions, menu-groups |
+| X6.1 | Open, navigate and close menus | 32 | **presentation** menu-lifecycle, menu-actions, menu-focus, menu-sound, menu-conditions, menu-transitions, menu-layout, menu-groups |
 | X6.2 | Open, navigate and close menus | 24 | **presentation** menu-paint, menu-override, display-input, menu-script-state, menu-script-delay, menu-cinematic |
 | X6.3 | Configure character and controls | 22 | **presentation** menu-bind, menu-edit, menu-text, menu-text-scroll, menu-model-choice, menu-list |
 | X6.4 | Configure character and controls | 21 | **presentation** menu-option, menu-preview, character-choice, ui-settings · **systems** cvar-registration, server-cvar-change |
