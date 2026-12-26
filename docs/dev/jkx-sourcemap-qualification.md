@@ -1411,3 +1411,19 @@ task restore checks passed in both titles. Pit target grant, denial and
 retry passed for both campaign adapters. Academy held the paired lock for
 42 sampled ticks through Protect, Absorb, Sight and Rage. The fighter
 course passed seat, lift, wing mask, shield split and destruction reload.
+
+### L7 arena checks
+
+The two-client Outcast FFA HUD fixture matched 52 and 23 samples, including
+scoreboard, scale and Stock checks. Each title passed three takeoffs and
+landings through the prediction fixture. Academy dual contact used 3,171
+of 4,096 baseline bits. The retest verified 12 blade passes, two grouped
+health updates and a replicated minimum of 40 health.
+
+The old contact assertion compared raw sweep damage directly with armor
+and health after hit-location scaling. The current gameplay order
+(2525f4f4b) applies the regional multiplier first. Match each pass to
+one victim region and one damage row. Preserve raw sweep totals and
+independently check the resulting shield split and replicated health.
+The three Pit and Academy fixture tests pass with
+`python -B -m unittest tools.tests.jkx_mp_prediction`.

@@ -324,6 +324,83 @@ class PitLayoutTests(unittest.TestCase):
                 arena(changed)
 
 
+def academy_saber_damage(incoming, region):
+    # G_LocationBasedDamageModifier truncates before CheckArmor. Region numbers
+    # follow hitLoc_t (none, feet, legs, trunk, arms, hands, head, generic).
+    if not 0 <= region <= 18:
+        raise RuntimeError(f"Unknown Academy hit region {region}")
+    if incoming <= 1:
+        return incoming
+    scale = {1: .5, 2: .5, 3: .7, 4: .7, 12: .85, 13: .85, 14: .6, 15: .6, 16: 1.3}
+    return int(incoming * scale.get(region, 1))
+
+
+def saber_pass_pattern(style):
+    return (rf"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) "
+            rf"move=(\d+) style={style} trace=(\d+)")
+
+
+def academy_saber_splits(data, hits, style):
+    # A pass reports the unscaled sweep. Bind the final victim region and
+    # armor row within that pass so missing events cannot shift later hits.
+    events = [line for line in data.splitlines()
+              if line.startswith("SABER_PLAYER_PASS ") or
+              (line.startswith("JKX_HIT_REGION slot=0 ") and " def=damage_saber_" in line) or
+              (line.startswith("client:0 health:") and " attacker:player2 " in line)]
+    if len(events) != 3 * len(hits):
+        raise RuntimeError(f"Expected pass, region and damage for each Academy hit: {events}")
+    shield = 25
+    rows = []
+    for i, hit in enumerate(hits):
+        tick, incoming, _, _ = hit
+        contact, location, split = events[3 * i:3 * i + 3]
+        blade = re.fullmatch(saber_pass_pattern(style), contact)
+        region = re.fullmatch(r"JKX_HIT_REGION slot=0 region=(\d+) posed=\d+ joint=-?\d+ "
+                              r"def=(damage_saber_(?:[123]|contact))", location)
+        row = re.fullmatch(r"client:0 health:(-?\d+) damage:(\d+) armor:(\d+) "
+                           r"attacker:player2 inflictor:player2 def:(\S+)", split)
+        if (not blade or tuple(map(int, blade.groups())) != hit
+                or not region or not row or region[2] != row[4]):
+            raise RuntimeError(f"Unmatched Academy hit at {tick}: {contact}, {location}, {split}")
+        before, taken, absorbed = map(int, row.group(1, 2, 3))
+        scaled = academy_saber_damage(incoming, int(region[1]))
+        if absorbed != min(shield, scaled) or taken + absorbed != scaled:
+            raise RuntimeError(f"Incorrect Academy split at {tick} for {incoming} scaled to {scaled}: {split}")
+        shield -= absorbed
+        rows.append((before, taken, absorbed))
+    return rows
+
+
+class AcademySaberTests(unittest.TestCase):
+    def test_region_scaling(self):
+        expected = [19, 9, 9, 13, 13, 19, 19, 19, 19, 19, 19, 19, 16, 16, 11, 11, 24, 19, 19]
+        for region, damage in enumerate(expected):
+            with self.subTest(region=region):
+                self.assertEqual(academy_saber_damage(19, region), damage)
+                self.assertEqual(academy_saber_damage(1, region), 1)
+        for region in (-1, 19):
+            with self.assertRaises(RuntimeError):
+                academy_saber_damage(1, region)
+
+    def test_splits_follow_each_pass(self):
+        hits = [(16, 19, 10, 10), (32, 10, 10, 10)]
+        first = ("SABER_PLAYER_PASS t=16 attacker=player2 armed=0 incoming=19 move=10 style=6 trace=10\n"
+                 "JKX_HIT_REGION slot=0 region=16 posed=16 joint=-1 def=damage_saber_2\n"
+                 "client:0 health:100 damage:0 armor:24 attacker:player2 inflictor:player2 def:damage_saber_2\n")
+        second = ("SABER_PLAYER_PASS t=32 attacker=player2 armed=0 incoming=10 move=10 style=6 trace=10\n"
+                  "JKX_HIT_REGION slot=0 region=14 posed=14 joint=-1 def=damage_saber_2\n"
+                  "client:0 health:100 damage:5 armor:1 attacker:player2 inflictor:player2 def:damage_saber_2\n")
+        self.assertEqual(academy_saber_splits(first + second, hits, 6), [(100, 0, 24), (100, 5, 1)])
+        region = first.splitlines(keepends=True)[1]
+        for changed in (first.replace(region, ""), first + region, region + first.replace(region, ""),
+                        first.replace("style=6", "style=7"), first.replace("slot=0", "slot=1"),
+                        first.replace("def:damage_saber_2", "def:damage_saber_1"),
+                        first.replace("region=16", "region=14"), first.replace("t=16 ", "t=32 "),
+                        first.replace("damage:0 armor:24", "damage:1 armor:23")):
+            with self.subTest(changed=changed), self.assertRaises(RuntimeError):
+                academy_saber_splits(changed + second, hits, 6)
+
+
 def lightning_loadout(rank, melee):
     # BG_LegalizedForcePowers. Dark side, FP_LIGHTNING in slot 7, no
     # saber offense for a caster who needs WP_MELEE on spawn.
@@ -6433,8 +6510,7 @@ def run(args):
                 style = 3
                 if not re.search(r"JKX_STYLE slot=1 time=\d+ style=3 queue=0\b", data):
                     raise RuntimeError("The Outcast attacker did not commit strong style")
-            hits = [tuple(map(int, hit)) for hit in re.findall(
-                rf"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) move=(\d+) style={style} trace=(\d+)", data)]
+            hits = [tuple(map(int, hit)) for hit in re.findall(saber_pass_pattern(style), data)]
             attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
             if args.limb_contact:
                 event = r"JKX_LIMB slot=0 life=(\d+) region=(\d+) point=(\S+ \S+ \S+) velocity=(\S+ \S+ \S+) shown=(\d)"
@@ -6487,17 +6563,10 @@ def run(args):
             if args.academy_contact:
                 # The FFA spawn bonus decays independently of damage. Compare each actual split,
                 # then verify the resulting health on both machines rather than charging decay to the blade.
-                damage_rows = [tuple(map(int, row)) for row in re.findall(
-                    r"client:0 health:(-?\d+) damage:(\d+) armor:(\d+) attacker:player2 ", data)]
-                if len(damage_rows) != len(hits):
-                    raise RuntimeError(f"Missing Academy damage splits {damage_rows} vs {hits}")
-                shield = 25
+                damage_rows = academy_saber_splits(data, hits, style)
                 transitions = [hp for i, hp in enumerate(observed) if not i or hp != observed[i - 1]]
                 coalesced_from = None
-                for i, ((tick, incoming, _, _), (before, taken, absorbed)) in enumerate(zip(hits, damage_rows)):
-                    if absorbed != min(shield, incoming) or taken + absorbed != incoming:
-                        raise RuntimeError(f"Incorrect Academy split {damage_rows} vs {hits}")
-                    shield -= absorbed
+                for i, ((tick, _, _, _), (before, taken, _)) in enumerate(zip(hits, damage_rows)):
                     after = before - taken
                     if after not in health:
                         raise RuntimeError(f"Missing authoritative health {after}")
