@@ -1997,7 +1997,6 @@ def main():
         return
     if args.step in ("companion-clips", "publish-companion"):
         game = PROFILE / "jkx"
-        clip = "models/jk3/yavin1b_cin_46.md5anim"
         receipt = ROOT / ".tmp/jkx/rosh-published.json"
         previous = json.loads(receipt.read_text()) if receipt.exists() else {}
         definition = "def/jk3_rosh_penin.def"
@@ -2008,11 +2007,14 @@ def main():
             raise FileExistsError(receipt)
         # NPC_stats.cpp sets default humanoid movement to 90 and 300 units/s.
         # Keep script pose clips stationary and bake translation into Q4 gait aliases only.
-        bank = "models/players/_humanoid_yavin1b/_humanoid_yavin1b.gla"
-        standard = "models/players/_humanoid/_humanoid.gla"
-        clips = [(bank, "yavin1b_cin_46", "BOTH_CIN_46", 0), (standard, "rosh_penin_walk", "BOTH_WALK1", 90),
-                 (standard, "rosh_penin_run", "BOTH_RUN1", 300),
-                 (standard, "rosh_penin_pull", "BOTH_FORCEPULL", 0)]
+        plan, = campaign_assets(base, run, "companion-plan")
+        jobs = read_jobs(game / plan, {"skeletal-clip"})
+        script_clips = [f"models/jk3/{job[3]}.md5anim" for job in jobs]
+        for alias, pose, speed in (("walk", "BOTH_WALK1", 90), ("run", "BOTH_RUN1", 300),
+                                   ("pull", "BOTH_FORCEPULL", 0)):
+            jobs.append(["skeletal-clip", "models/players/rosh_penin/model.glm",
+                         "models/players/_humanoid/_humanoid.gla", f"rosh_penin_{alias}", pose,
+                         str(speed), "anatomical"])
         mesh = Path("models/jk3/rosh_penin.md5mesh")
         mesh_path = (game if (game / mesh).exists() else RUNTIME / "jkx") / mesh
 
@@ -2021,16 +2023,15 @@ def main():
 
         commands = []
         fresh = []
-        for skeleton, stem, name, speed in clips:
-            key = f"models/jk3/{stem}.md5anim"
+        for job in jobs:
+            key = f"models/jk3/{job[3]}.md5anim"
             installed = RUNTIME / "jkx" / key
             if installed.exists():
                 if sha256(installed.read_bytes()).hexdigest() != previous.get(key) or hierarchy(installed) != hierarchy(mesh_path):
                     raise FileExistsError(key)
                 continue
             fresh.append(key)
-            commands += CONVERT + ["skeletal-clip", str(base), "models/players/rosh_penin/model.glm",
-                                   skeleton, stem, name, str(speed), "anatomical"]
+            commands += CONVERT + [job[0], str(base), *job[1:]]
         if commands:
             run("rosh-cin", commands + ["+quit"])
         for key in fresh:
@@ -2041,7 +2042,7 @@ def main():
         if args.step == "companion-clips":
             promote_scene(game, RUNTIME / "jkx", [*fresh, definition], previous, receipt)
             return
-        keys = [definition, clip, "def/jk3_sight_rosh_penin.def"]
+        keys = [definition, *script_clips, "def/jk3_sight_rosh_penin.def"]
         for directory in ("models/jk3", "textures/jk3", "materials/jk3"):
             for stem in ("rosh_penin", "academy_pistol"):
                 for entry in (game / directory).glob(stem + "*"):

@@ -18,6 +18,7 @@
 #include "../../framework/FileOverlay.h"
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
+#include "Q3ScriptClips.h"
 #include "../../game/jkx/jk3sp/script/MissionFailure.h"
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
@@ -1337,6 +1338,9 @@ struct castLibrary_t {
 	idDict	  model;
 };
 
+static bool RuleAnimations( assetSet_t &assets, const mapRules_t &rules, const char *group, castLibrary_t &scene,
+							idStr *jobs = NULL, const char *companion = NULL, const idStrList *shared = NULL );
+
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
 						   int modelStart, const char *eventModel, const castLibrary_t *scene = NULL );
 
@@ -1752,21 +1756,24 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	}
 	if ( companion ) {
 		mapRules_t rules;
+		castLibrary_t requested;
 		if ( !ReadMapRules( "jk3/yavin1b", rules ) ||
+			 !RuleAnimations( assets, rules, "cast", requested, NULL, actor ) ||
 			 !BindClip( out, "BOTH_FORCEPULL", "models/jk3/rosh_penin_pull.md5anim" ) ) {
 			return false;
 		}
-		for ( int i = 0; i < rules.entries.Num( ); ++i ) {
-			const mapRule_t &rule = rules.entries[ i ];
-			if ( rule.kind != "animation" ||
-				 ( !rule.set.FindKey( "companionClip" ) && !rule.set.FindKey( "companionAsset" ) ) ) {
+		for ( int i = 0; i < requested.clips.Num( ); ++i ) {
+			const idStr &name = requested.clips[ i ];
+			if ( out.Find( va( "\nanim %s ", name.c_str( ) ), false, modelStart ) >= 0 ) {
 				continue;
 			}
-			const idStr clip  = rule.set.GetString( "companionClip" );
-			const idStr asset = rule.set.GetString( "companionAsset" );
-			if ( !idGameDirPolicy::IsPortableSegment( clip ) || !idGameDirPolicy::IsPortableSegment( asset ) ||
-				 !BindClip( out, clip, "models/jk3/" + asset + ".md5anim" ) ) {
-				return rule.Error( "invalid companion animation" );
+			idStr path = library.GetString( name );
+			if ( name.Find( "BOTH_CIN_" ) == 0 ) {
+				path = idStr( "models/jk3/" ) + requested.settings.GetString( "prefix" ) + name + ".md5anim";
+				path.ToLower( );
+			}
+			if ( !BindClip( out, name, path ) ) {
+				return false;
 			}
 		}
 	}
@@ -1876,45 +1883,25 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	return true;
 }
 
-bool ReadSceneAnimations( assetSet_t &assets, const char *directory, const char *const *scripts, int count,
-						  idStrList &clips ) {
-	idStrList cinematic;
-	for ( int i = 0; i < count; ++i ) {
-		idList<byte> bytes;
-		icarusView_t view;
-		if ( !Source( assets, va( "scripts/%s/%s.ibi", directory, scripts[ i ] ), bytes ) ||
-			 !view.Open( bytes.Ptr( ), bytes.Num( ) - 1, bspSettings_t( ), true ) ) {
-			return false;
-		}
-		int offset = icarusView_t::FIRST_INSTRUCTION;
-		for ( int j = 0; j < view.Count( ); ++j ) {
-			icarusInstruction_t op;
-			if ( !view.ReadInstruction( offset, op ) ) {
-				return false;
-			}
-			offset = op.nextOffset;
-			icarusMember_t member;
-			if ( op.opcode != ravenIcarus::ID_SET || !view.ReadMember( op, op.memberCount - 1, member ) ||
-				 !member.Text( ) ) {
-				continue;
-			}
-			idStr value = member.Text( );
-			value.ToUpper( );
-			if ( value.Find( "BOTH_CIN_" ) == 0 ) {
-				cinematic.AddUnique( value );
-			} else if ( value.Find( "BOTH_" ) == 0 ) {
-				clips.AddUnique( value );
-			}
-		}
+#include "Q3AcademyCast.inl"
+
+static bool StudentRoot( const entityView_t &entities, int index ) {
+	const entityString_t *type = entities.LastField( index, "classname" );
+	float				  flags;
+	bool				  found;
+	if ( !type || !entities.Scalar( index, "spawnflags", flags, found ) || !found || flags < 0 || flags > 65535 ) {
+		return false;
 	}
-	clips.Sort( );
-	cinematic.Sort( );
-	clips.Append( cinematic );
-	return clips.Num( ) > 0;
+	const char *role = AcademyCastRole( entities, *type, int( flags ), true );
+	return role && !idStr::Cmp( role, "student" );
+}
+
+static bool CastRoot( const entityView_t &entities, int index ) {
+	return !StudentRoot( entities, index );
 }
 
 static bool RuleAnimations( assetSet_t &assets, const mapRules_t &rules, const char *group, castLibrary_t &scene,
-							idStr *jobs = NULL ) {
+							idStr *jobs, const char *companion, const idStrList *shared ) {
 	const mapRule_t *binding = NULL;
 	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
 		const mapRule_t &rule = rules.entries[ i ];
@@ -1939,32 +1926,48 @@ static bool RuleAnimations( assetSet_t &assets, const mapRules_t &rules, const c
 		   !idGameDirPolicy::IsPortableSegment( binding->set.GetString( "gait" ) ) ) ) {
 		return binding->Error( "invalid animation bank, gait or prefix" );
 	}
-	const char *directory = binding->set.GetString( "source" );
-	const idStr names	  = binding->set.GetString( "scripts" );
-	idLexer		lex( lexerFlags );
-	if ( !idGameDirPolicy::IsPortableSegment( directory ) ||
-		 !lex.LoadMemory( names, names.Length( ), binding->file ) ) {
-		return binding->Error( "invalid animation source" );
-	}
-	idStrList scripts;
-	idToken	  token;
-	while ( lex.ReadToken( &token ) ) {
-		if ( token.type != TT_NAME || !idGameDirPolicy::IsPortableSegment( token ) || scripts.Num( ) >= 128 ) {
-			return binding->Error( "invalid animation script" );
+	const char *map			  = NULL;
+	bool		splitStudents = false;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind == "scene" ) {
+			map = rule.match.GetString( "name" );
+		} else if ( rule.kind == "animation" && !idStr::Cmp( rule.match.GetString( "group" ), "students" ) ) {
+			splitStudents = true;
 		}
-		scripts.Append( token );
 	}
-	idList<const char *> paths;
-	for ( int i = 0; i < scripts.Num( ); ++i ) {
-		paths.Append( scripts[ i ].c_str( ) );
+	const idStr					npc = companion ? idStr( "NPC_" ) + companion : "";
+	scriptClips_t				scan( assets, true, companion ? npc.c_str( ) : NULL );
+	idStrList					requested;
+	scriptClips_t::rootFilter_t filter = NULL;
+	if ( splitStudents ) {
+		filter = !idStr::Cmp( group, "students" ) ? StudentRoot : CastRoot;
 	}
-	if ( lex.HadError( ) || !paths.Num( ) ||
-		 !ReadSceneAnimations( assets, directory, paths.Ptr( ), paths.Num( ), clips ) ) {
+	if ( !map || !scan.Discover( map, requested, filter ) || !requested.Num( ) ) {
 		return binding->Error( "missing animation dependencies" );
 	}
+	idList<byte> configuration;
+	if ( !Source( assets, idStr( "models/players/" ) + bank + "/animation.cfg", configuration ) ) {
+		return binding->Error( "missing animation bank" );
+	}
+	// Keep ordinary aliases before cinematic clips, as in the original export.
+	idStrList cinema;
+	for ( int i = 0; i < requested.Num( ); ++i ) {
+		const idStr &name = requested[ i ];
+		if ( name.Find( "BOTH_CIN_" ) != 0 ) {
+			clips.Append( name );
+			continue;
+		}
+		ravenClip_t clip;
+		if ( !ReadRavenClip( configuration.Ptr( ), configuration.Num( ) - 1, name, idMath::INT_MAX, clip ) ) {
+			return binding->Error( va( "%s unavailable in %s", name.c_str( ), bank ) );
+		}
+		cinema.Append( name );
+	}
+	clips.Append( cinema );
 	if ( jobs ) {
 		for ( int i = 0; i < clips.Num( ); ++i ) {
-			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
+			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 && ( !shared || shared->FindIndex( clips[ i ] ) < 0 ) ) {
 				idStr stem = prefix + clips[ i ];
 				stem.ToLower( );
 				*jobs +=
@@ -2822,7 +2825,6 @@ static bool RuleSkins( assetSet_t &assets, const mapRules_t &rules, idStr &jobs 
 static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart, const castLibrary_t &scene,
 							 const idStr &role );
 
-#include "Q3AcademyCast.inl"
 
 struct cinematicModel_t {
 	idStr  role;
@@ -3165,8 +3167,10 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 	mapRules_t	  rules;
 	castLibrary_t scene;
 	idStr		  out;
+	castLibrary_t companion;
 	if ( !ReadMapRules( "jk3/yavin1b", rules ) ||
-		 !RuleAnimations( assets, rules, "cast", scene, plan ? &out : NULL ) ) {
+		 ( plan && !RuleAnimations( assets, rules, "cast", companion, NULL, "rosh_penin" ) ) ||
+		 !RuleAnimations( assets, rules, "cast", scene, plan ? &out : NULL, NULL, &companion.clips ) ) {
 		return false;
 	}
 	if ( plan ) {
@@ -4428,6 +4432,14 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "duelists" || task == "duelists-plan" || task == "academy_reborn" ) {
 		return Duelists( assets, task );
+	}
+	if ( task == "companion-plan" ) {
+		mapRules_t	  rules;
+		castLibrary_t companion;
+		idStr		  jobs;
+		return ReadMapRules( "jk3/yavin1b", rules ) &&
+			   RuleAnimations( assets, rules, "cast", companion, &jobs, "rosh_penin" ) &&
+			   WriteText( "jobs/companion.txt", jobs );
 	}
 	if ( task == "jaden" || task == "rosh_penin" ) {
 		idStr definition;

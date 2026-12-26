@@ -3,11 +3,11 @@ map "jk3/yavin1" {
     rule "opening" bind { match scene { name "yavin1" } set { shaftMaterial "textures/common/dark_dust" externalSpawn "1" link "1" movies "jk0101_sw ja01 ja02" voicePrefix "01jak" vegetation "1" } }
     rule "opening_clips" bind {
         match animation { group "cast" }
-        set { source "yavin1" bank "_humanoid_yavin1" prefix "cin_" rolePrefix "cin_" events "1" scripts "opening intro intro2 intro_skip intro_skip_b intro2_skip" }
+        set { bank "_humanoid_yavin1" prefix "cin_" rolePrefix "cin_" events "1" }
     }
     rule "student_clips" bind {
         match animation { group "students" }
-        set { source "yavin1" bank "_humanoid_yavin1" prefix "cin_" rolePrefix "cin_" events "1" studentRaces "hf hm kdm rm tf zf" studentPrefix "cin_student_" scripts "jedi_stud_leaning jedi_stud_sitting1 jedi_stud_sitting2 jedi_stud_standing" }
+        set { bank "_humanoid_yavin1" prefix "cin_" rolePrefix "cin_" events "1" studentRaces "hf hm kdm rm tf zf" studentPrefix "cin_student_" }
     }
 
     rule "tavion_skin" bind { match model { role "tavion" } set { attachment "cin_tavion_scepter" } }

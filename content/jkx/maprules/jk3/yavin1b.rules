@@ -3,7 +3,7 @@ map "jk3/yavin1b" {
     rule "followup" bind { match scene { name "yavin1b" } set { externalSpawn "0" link "1" movies "jk0101_sw ja01 ja02 ja03" voicePrefix "01jak" vegetation "1" sightGrid "1" } }
     rule "followup_clips" bind {
         match animation { group "cast" }
-        set { source "yavin1" scripts "getdown outro rosh_puzzle" bank "_humanoid_yavin1b" prefix "y1b_" rolePrefix "cin_yavin1b_" gait "rosh_penin" companionClip "BOTH_CIN_46" companionAsset "yavin1b_cin_46" playerAAS "1" students "12" studentPrefix "cin_student_" }
+        set { bank "_humanoid_yavin1b" prefix "y1b_" rolePrefix "cin_yavin1b_" gait "rosh_penin" playerAAS "1" students "12" studentPrefix "cin_student_" }
     }
 
     rule "trooper_skin" bind { match skin { npc "stormtrooper" } set { mesh "y1b_trooper" } }

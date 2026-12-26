@@ -2547,7 +2547,7 @@ static bool SceneFieldList( const mapRule_t &rule, const idDict &dict, const cha
 			 value != "0" && value != "1" ) {
 			return rule.Error( va( "expected 0 or 1 for %s", name.c_str( ) ) );
 		}
-		if ( idStr::FindText( " scripts reason asset script movies studentRaces shaftMaterial ", key, false ) < 0 &&
+		if ( idStr::FindText( " reason asset script movies studentRaces shaftMaterial ", key, false ) < 0 &&
 			 strspn( value, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_" ) !=
 				 size_t( value.Length( ) ) ) {
 			return rule.Error( va( "invalid identifier for %s", name.c_str( ) ) );
@@ -2572,8 +2572,8 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 		{ "model", " role ", " source scepter shared customCharacter attachment scepterEntity " },
 		{ "skin", " npc ", " mesh " },
 		{ "animation", " group ",
-		  " scripts source prefix bank rolePrefix gait castAAS playerAAS students jediVariants studentPrefix "
-		  "studentRaces events companionClip companionAsset " },
+		  " prefix bank rolePrefix gait castAAS playerAAS students jediVariants studentPrefix "
+		  "studentRaces events " },
 
 		{ "lighting", "", " supplemental " },
 		{ "removeLight", " target index ", " fixture reason " },

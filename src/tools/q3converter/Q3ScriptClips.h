@@ -20,9 +20,13 @@ public:
 		: assets( source ), academy( title ), actor( target ) {
 	}
 
-	bool Discover( const char *map, idStrList &clips ) {
+	// Group filters are evaluated before scanning, so a runner can address
+	// an NPC that follows it in the entity lump.
+	using rootFilter_t = bool ( * )( const entityView_t &, int );
+
+	bool Discover( const char *map, idStrList &clips, rootFilter_t filter = NULL ) {
 		if ( map ) {
-			if ( !Roots( map ) ) {
+			if ( !Roots( map, filter ) ) {
 				return false;
 			}
 		} else {
@@ -65,6 +69,7 @@ private:
 	int						   budget = 128 * 1024 * 1024;
 	idList<animationProgram_t> queue;
 	idDict					   seen;
+	idDict					   aliases;
 
 	bool Queue( const char *name, bool receiver ) {
 		char path[ 512 ];
@@ -83,7 +88,7 @@ private:
 		return true;
 	}
 
-	bool Roots( const char *map ) {
+	bool Roots( const char *map, rootFilter_t filter ) {
 		assetReference_t source;
 		idList<byte>	 bytes;
 		bspView_t		 bsp;
@@ -93,13 +98,45 @@ private:
 			return false;
 		}
 		for ( int i = 0; i < entities.Count( ); ++i ) {
-			const entityString_t *target = entities.LastField( i, "script_targetname" );
+			if ( filter && !filter( entities, i ) ) {
+				continue;
+			}
+			const entityString_t *type	 = entities.LastField( i, "classname" );
+			const entityString_t *target = entities.LastField( i, "NPC_targetname" );
+			if ( !target ) {
+				target = entities.LastField( i, "script_targetname" );
+			}
 			if ( !target ) {
 				target = entities.LastField( i, "targetname" );
 			}
-			const bool receiver = !actor || ( target && entities.Equal( *target, actor ) );
+			bool receiver = !actor || ( target && entities.Equal( *target, actor ) );
+			if ( actor && type && entities.Equal( *type, actor ) ) {
+				float flags;
+				bool  found;
+				if ( !entities.Scalar( i, "spawnflags", flags, found ) ||
+					 ( found && ( flags < 0 || flags > 65535 ) ) ) {
+					return false;
+				}
+				// Cinematic doubles share the NPC class but have independent sequencers.
+				if ( !found || !( int( flags ) & 32 ) ) {
+					receiver = true;
+					if ( target ) {
+						char alias[ 512 ];
+						if ( !entities.CopyString( *target, alias, sizeof( alias ) ) ) {
+							return false;
+						}
+						aliases.SetBool( alias, true );
+					}
+				}
+			}
 			for ( int j = 0; j < entities.Entity( i )->pairCount; ++j ) {
 				const entityPair_t &pair = *entities.Pair( i, j );
+				// SP_target_scriptrunner installs a use callback, not an
+				// automatic startup script. Unaddressed copies are inert.
+				if ( !target && type && entities.Equal( *type, "target_scriptrunner" ) &&
+					 entities.Equal( pair.key, "usescript" ) ) {
+					continue;
+				}
 				if ( pair.key.length < 6 ||
 					 idStr::Icmpn( entities.StringData( pair.key ) + pair.key.length - 6, "script", 6 ) ||
 					 !pair.value.length || entities.Equal( pair.value, "NULL" ) ||
@@ -145,7 +182,8 @@ private:
 						const char *name = view.ReadMember( op, 0, label ) ? label.Text( ) : NULL;
 						selected[ depth ] =
 							!actor || ( name && ( op.opcode == ID_TASK ? tasks.FindKey( name ) != NULL
-																	   : !idStr::Icmp( name, actor ) ) );
+																	   : !idStr::Icmp( name, actor ) ||
+																			 aliases.FindKey( name ) != NULL ) );
 					}
 					continue;
 				}

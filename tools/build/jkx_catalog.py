@@ -280,13 +280,9 @@ def academy_cast(recipe, stem):
         "-",
         "academy_pistol",
     )
+    recipe.campaign("companion-plan")
+    recipe.emit("jobs", "jobs/companion.txt")
     for rig, name, pose, speed in (
-        (
-            "models/players/_humanoid_yavin1b/_humanoid_yavin1b.gla",
-            "yavin1b_cin_46",
-            "BOTH_CIN_46",
-            "0",
-        ),
         (HUMANOID, "rosh_penin_walk", "BOTH_WALK1", "90"),
         (HUMANOID, "rosh_penin_run", "BOTH_RUN1", "300"),
         (HUMANOID, "rosh_penin_pull", "BOTH_FORCEPULL", "0"),
@@ -426,7 +422,7 @@ def academy(stem):
         recipe.require(f"models/jk3/cin_student_{index}.md5mesh")
     recipe.require("models/jk3/academy_pistol.md5mesh", "models/jk3/rosh_penin_walk.md5anim",
                    "models/jk3/rosh_penin_run.md5anim", "models/jk3/rosh_penin_pull.md5anim",
-                   "models/jk3/yavin1b_cin_46.md5anim", "sound/jk3_rosh.sndshd", "sound/jk3_jaden_male.sndshd")
+                   "sound/jk3_rosh.sndshd", "sound/jk3_jaden_male.sndshd")
     movies = ("jk0101_sw", "ja01", "ja02")
     if stem == "yavin1b":
         movies += ("ja03",)

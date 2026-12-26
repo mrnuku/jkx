@@ -4,8 +4,6 @@ map "jk3/academy1" {
     rule "ceremony_clips" bind {
         match animation { group "cast" }
         set {
-            source "academy1"
-            scripts "intro intro_skip students_stand studentspawn studentspawn2 studentspawn3 teacherspawn teacherspawn2 kylespawn invisiblenonsolid"
             bank "_humanoid_academy1"
             prefix "academy1_" rolePrefix "cin_academy1_" gait "rosh_penin" castAAS "1"
             students "12" studentPrefix "cin_student_" jediVariants "2"

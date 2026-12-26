@@ -87,6 +87,19 @@ A new kind needs a native validator and a consumer. Match counts and
 `require` on source actors check the retail entities before runner emission.
 The scene exporter still enforces the supported script and equipment contracts.
 
+Keep script names and individual animation names out of map rules. The
+Academy cast and student jobs discover BSP callbacks recursively and
+validate cinematic clips against the selected bank. The companion jobs
+identify the gameplay NPC separately from its cinematic doubles. The
+Outcast armed Jan bundle scans the effective script archives for Jan's
+requests and retains inherited clips. No separate booth export is needed.
+
+To inspect dependencies without writing models, use
+`jkxQ3Convert --title jk2 script-clips kejim_post "<retail base directory>" jan`
+or `jkxQ3Convert --title jk3 script-clips yavin1b "<retail base directory>" NPC_Rosh_Penin`.
+Omitting the actor lists the map's literal requests. A star in place of
+the map scans the title's scripts for a named actor.
+
 Actor behavior names come from the BSP. The shared
 [slot binder](../../src/tools/q3converter/Q3ActorBehaviors.inl) handles both
 SP titles. Keep ordinary script assignments out of rule files. Resolve supported Academy roles from NPC class and flags before
