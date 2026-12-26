@@ -414,7 +414,15 @@ static void MaskedModelFixtures( ) {
 		"{ map spec blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}\n"
 		"models/test/pod {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
 		"{ map shield blendFunc GL_ONE GL_ZERO rgbGen identity tcMod stretch sin 1.65 -1 0 3 }\n"
-		"{ map models/test/pod blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse }\n}\n";
+		"{ map models/test/pod blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse }\n}\n"
+		"models/test/beam {\n{ map pulse tcMod scroll 0.5 0.8 tcMod scale 1 0.2 }\n"
+		"{ map models/test/beam blendFunc GL_ONE GL_SRC_ALPHA rgbGen lightingDiffuse }\n"
+		"{ map spec blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}\n"
+		"models/test/fin {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{ map ring blendFunc GL_ONE GL_ZERO rgbGen identity tcMod scroll 0 -2 tcMod rotate -25 }\n"
+		"{ map ring blendFunc add rgbGen identity tcMod scroll 0 2 tcMod rotate 25 }\n"
+		"{ map models/test/fin blendFunc blend depthWrite rgbGen lightingDiffuse }\n"
+		"{ map glow blendFunc add glow rgbGen wave square 0 1 0 0.25 }\n}\n";
 	const char			*images[] = { "textures/test/body.tga", "textures/test/pulse.tga", "textures/test/arc.tga",
 									  "textures/test/body.tga", "textures/test/spec.tga" };
 	shaderView_t		 source;
@@ -436,6 +444,22 @@ static void MaskedModelFixtures( ) {
 	pod.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( pod.bytes.Ptr( ) ), "blend gl_one, gl_one_minus_src_alpha" ),
 		   "pod overlay lost its source blend" );
+	materialFile_t beam, fin;
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages.Num( ) == 3 &&
+			   !plan.stages[ 0 ].diffuse && !plan.nativeSpecular && !plan.translucent &&
+			   WriteMaterial( source, plan, "models/test/beam", images, 3, beam, settings, diagnostic ),
+		   "beam overlay rejected" );
+	beam.bytes.Append( 0 );
+	mask = strstr( reinterpret_cast<const char *>( beam.bytes.Ptr( ) ), "blend gl_one, gl_src_alpha" );
+	Check( mask && strstr( mask, "blend specularmap\nmap \"textures/test/arc.tga\"" ),
+		   "beam lost its additive alpha mask or independent specular" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && plan.stages.Num( ) == 4 && !plan.translucent &&
+			   !plan.stages[ 0 ].diffuse && plan.stages[ 2 ].depthWrite && plan.stages[ 3 ].glow &&
+			   WriteMaterial( source, plan, "models/test/fin", images, 4, fin, settings, diagnostic ),
+		   "depth-writing fin and glow rejected" );
+	fin.bytes.Append( 0 );
+	mask = strstr( reinterpret_cast<const char *>( fin.bytes.Ptr( ) ), "blend blend" );
+	Check( mask && strstr( mask, "blend add" ), "fin glow no longer follows the skin" );
 }
 
 static void AuthoredGlowFixtures( ) {

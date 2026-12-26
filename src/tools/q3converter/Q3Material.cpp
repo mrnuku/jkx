@@ -1397,16 +1397,24 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				!strcmp( plan.stages[ 0 ].image, stage.image ) && stage.detail && stage.blend == MATERIAL_ALPHA_ADD;
 			// A scrolling opaque backing can show through the second layer's
 			// inverted alpha. Keep the mask and its specular UVs independent.
-			const bool maskedDetail	 = kept == 2 && record->stageCount == 3 && plan.sourceNoLightmap &&
-									   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
-									   plan.stages[ 1 ].sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
-									   plan.stages[ 1 ].destinationFactor == FACTOR_SRC_ALPHA && stage.detail &&
-									   stage.blend == MATERIAL_ALPHA_ADD;
+			const bool maskedDetail = kept == 2 && record->stageCount == 3 && plan.sourceNoLightmap &&
+									  plan.stages[ 0 ].diffuse && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+									  plan.stages[ 1 ].sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+									  plan.stages[ 1 ].destinationFactor == FACTOR_SRC_ALPHA && stage.detail &&
+									  stage.blend == MATERIAL_ALPHA_ADD;
+			// A lit model skin may add its own RGB while its alpha gates the
+			// scrolling backing. The final highlight still uses the skin's UVs.
+			const bool additiveMaskedDetail =
+				kept == 2 && record->stageCount == 3 && !opaqueLightmap && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+				plan.stages[ 1 ].sourceLightingDiffuse && plan.stages[ 1 ].sourceFactor == FACTOR_ONE &&
+				plan.stages[ 1 ].destinationFactor == FACTOR_SRC_ALPHA && stage.detail &&
+				stage.blend == MATERIAL_ALPHA_ADD;
 			const bool specularBlend = stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA;
 			const bool nativeHighlight =
-				( opaqueModelBase || worldDetail || decalDetail || maskedDetail ) && specularBlend &&
-				!stage.environment && !stage.video && !stage.animated && !stage.surfaceSprites && !stage.glow &&
-				!stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !plan.sourceSprite && !plan.sourcePortal;
+				( opaqueModelBase || worldDetail || decalDetail || maskedDetail || additiveMaskedDetail ) &&
+				specularBlend && !stage.environment && !stage.video && !stage.animated && !stage.surfaceSprites &&
+				!stage.glow && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !plan.sourceSprite &&
+				!plan.sourcePortal;
 			if ( nativeHighlight ) {
 				// Q4 evaluates the authored highlight texture against its native lights.
 				plan.nativeSpecular = false;
@@ -1726,8 +1734,11 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		// Keep its base and alpha as an ambient stage because the SDK's
 		// native diffuse interaction would discard the authored blend.
 		const bool additiveGlow = stage.glow && stage.blend == MATERIAL_ADD && plan.sourceNoLightmap;
+		const bool modelMask = kept == 1 && record->stageCount == 3 && !opaqueLightmap &&
+							   plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].sourceLightingDiffuse &&
+							   source.Equal( record->nameToken, stage.image );
 		const bool invertedMask = kept == 1 && stage.sourceLightingDiffuse && stage.sourceFactor == FACTOR_ONE &&
-								  stage.destinationFactor == FACTOR_SRC_ALPHA && plan.sourceNoLightmap;
+								  stage.destinationFactor == FACTOR_SRC_ALPHA && ( plan.sourceNoLightmap || modelMask );
 		// Single-pass actor shaders can request lightingDiffuse directly without
 		// the compiler-only vertex-lighting directive (for example Rodian fins).
 		const bool singleLitSkin = record->stageCount == 1 && stage.sourceLightingDiffuse && !stage.environment &&
@@ -1753,12 +1764,17 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool premultipliedSkin = stage.sourceFactor == FACTOR_ONE &&
 									   stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
 									   source.Equal( record->nameToken, stage.image );
+		// The depth-writing skin may precede an additional glow pass. The
+		// opaque backing has already established the depth for both layers.
+		const bool depthWritingOverlay =
+			stage.depthWrite && stage.blend == MATERIAL_ALPHA && source.Equal( record->nameToken, stage.image );
 		const bool vertexLitAlphaOverlay =
-			kept > 0 && i == record->firstStage + record->stageCount - 1 && plan.sourceNoLightmap &&
-			( plan.sourceOnlyVertexLighting || scrollingBase ) && !plan.sourceSprite && stage.sourceLightingDiffuse &&
-			( stage.blend == MATERIAL_ALPHA || premultipliedSkin ) && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
-			!plan.stages[ 0 ].sourceLightingDiffuse && plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE &&
-			!plan.stages[ 0 ].depthWrite && AdditiveBackingLayers( plan, kept );
+			kept > 0 && ( i == record->firstStage + record->stageCount - 1 || depthWritingOverlay ) &&
+			plan.sourceNoLightmap && ( plan.sourceOnlyVertexLighting || scrollingBase ) && !plan.sourceSprite &&
+			stage.sourceLightingDiffuse && ( stage.blend == MATERIAL_ALPHA || premultipliedSkin ) &&
+			plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].sourceLightingDiffuse &&
+			plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].depthWrite &&
+			AdditiveBackingLayers( plan, kept );
 		const bool vertexLitCutoutOverlay =
 			kept > 0 && i == record->firstStage + record->stageCount - 1 && plan.sourceNoLightmap &&
 			plan.sourceOnlyVertexLighting && !plan.sourceSprite && stage.sourceLightingDiffuse &&
@@ -1773,7 +1789,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages[ 1 ].sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
 			plan.stages[ 1 ].destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
 			stage.sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA && stage.destinationFactor == FACTOR_SRC_ALPHA;
-		if ( vertexLitAlphaOverlay || vertexLitCutoutOverlay || inverseFrame ) {
+		if ( vertexLitAlphaOverlay || vertexLitCutoutOverlay || inverseFrame || ( invertedMask && modelMask ) ) {
 			// Keep the unlit backing image and the mask in separate ordered passes.
 			plan.stages[ 0 ].diffuse = false;
 			plan.nativeSpecular		 = false;
@@ -1817,6 +1833,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 								  stage.sourceLightingDiffuse && stage.blend == MATERIAL_FILTER && !stage.animated &&
 								  !stage.video && !stage.depthWrite;
 		if ( actorFilter || straightAlpha || inverseFrame || screenFrame || detailFilter ||
+			 ( invertedMask && modelMask ) ||
 			 ( singleLitSkin && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) || vertexLitAlphaOverlay ||
 			 vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
 			// A native diffuse interaction would discard the authored alpha blend.
@@ -1831,7 +1848,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				  ? ( stage.blend == MATERIAL_ALPHA || stage.blend == MATERIAL_FILTER ||
 					  ( stage.sourceFactor == FACTOR_ONE && ( stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA ||
 															  stage.destinationFactor == FACTOR_SRC_COLOR ) ) )
-				  : ( plan.stages[ 0 ].depthWrite && stage.blend == MATERIAL_ADD ) );
+				  : ( ( plan.stages[ 0 ].depthWrite && stage.blend == MATERIAL_ADD ) ||
+					  ( vertexLitAlphaOverlay && depthWritingOverlay ) ) );
 		if ( blendedDepth && kept == 0 ) {
 			plan.translucent = false;
 		}
