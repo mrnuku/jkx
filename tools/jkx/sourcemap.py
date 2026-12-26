@@ -743,7 +743,7 @@ dashboard_row = store.live_row
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--checkpoint", action="store_true", help="Checkpoint the configured schema 6 trial")
+    mode.add_argument("--checkpoint", action="store_true", help="Checkpoint the active schema 6 workspace")
     mode.add_argument("--check-links", action="store_true",
                       help="Validate registered function links and ranges without running live block reconciliation")
     for name in ("write", "check", "audit", "discover", "discover-jkx", "migrate", "check-blocks", "generate-candidates"):
@@ -777,8 +777,8 @@ def main():
         import sourcemap_batches
         sourcemap_batches.run(args.batches, REGISTER, DOC / "roadmap/jkx.md")
         return
-    if args.migrate and store.trial(REGISTER):
-        raise ValueError("File migration is unavailable for schema 6 trials")
+    if args.migrate and store.workspace(REGISTER):
+        raise ValueError("File migration is unavailable for schema 6 workspaces")
     review = bool(args.review_sharing or args.reconcile)
     # Schema 5 reviews retain all history. The service supplies prior reviews
     # for changed responsibilities when the review is saved.

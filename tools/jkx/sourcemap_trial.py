@@ -11,20 +11,25 @@ from clangd_rslvr.sourcemap.migration import convert
 from clangd_rslvr.sourcemap.store import load as legacy
 import sourcemap_store as store
 
+LEGACY = Path(__file__).with_name("sourcemap")
+
 
 def pin():
+    if not (LEGACY / ".git").exists() or not (LEGACY / "index.json").is_file():
+        raise ValueError("DB10 comparison requires a separate schema 5 checkout at tools/jkx/sourcemap")
+
     def git(*args):
-        return subprocess.check_output(["git", "-C", store.ROOT, *args], text=True).strip()
+        return subprocess.check_output(["git", "-C", LEGACY, *args], text=True).strip()
     if git("status", "--porcelain"):
         raise ValueError("Commit or isolate source register edits before conversion")
     return git("rev-parse", "HEAD")
 
 
 def prepare(target):
-    source = store.ROOT / "legacy-commits.tsv"
+    source = LEGACY / "legacy-commits.tsv"
     if not (target / "schema6.json").is_file():
         raise ValueError("Missing trial export")
-    if target.resolve().is_relative_to(store.ROOT.resolve()):
+    if any(target.resolve().is_relative_to(p.resolve()) for p in (LEGACY, store.ROOT)):
         raise ValueError("Never stage under the live register")
     for name in ("legacy-commits.tsv", ".gitattributes"):
         if (target / name).exists():
@@ -119,13 +124,11 @@ def reports(register):
 
 
 def compare():
-    trial = store.trial()
-    if not trial:
-        raise ValueError("Configure JKX_SOURCEMAP_TRIAL and JKX_SOURCEMAP_INSTANCE")
-    if (trial / "legacy-commits.tsv").read_bytes() != (store.ROOT / "legacy-commits.tsv").read_bytes():
-        raise ValueError("Commit aliases differ")
+    trial = store.workspace()
     before = pin()
-    baseline = legacy(store.ROOT, project=store.live_row, split=store.SPLIT)
+    if (trial / "legacy-commits.tsv").read_bytes() != (LEGACY / "legacy-commits.tsv").read_bytes():
+        raise ValueError("Commit aliases differ")
+    baseline = legacy(LEGACY, project=store.live_row, split=store.SPLIT)
     original = dict(**summary(baseline), **reports(baseline))
     del baseline
     snapshot = store.load(project=store.live_row)
@@ -153,8 +156,10 @@ def main():
     action.add_argument("--compare", action="store_true")
     args = parser.parse_args()
     if args.convert:
+        if any(args.convert.resolve().is_relative_to(p.resolve()) for p in (LEGACY, store.ROOT)):
+            raise ValueError("Choose a new directory outside both registers")
         before = pin()
-        report = convert(store.ROOT, args.convert, split=store.SPLIT,
+        report = convert(LEGACY, args.convert, split=store.SPLIT,
                          progress=lambda i,n: print(f"{i}/{n}",flush=True) if i%50 == 0 else None)
         if before != pin():
             raise ValueError("Source register moved")

@@ -168,12 +168,12 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("npc.follow", "\n".join(lines))
 
 
-@unittest.skipUnless((store.ROOT / "index.json").is_file(),
-                     "Live review tests require git submodule update --init --recursive -- tools/jkx/sourcemap")
+@unittest.skipUnless((store.ROOT / "schema6.json").is_file(),
+                     "Live review tests require git submodule update --init --recursive -- tools/jkx/sourcemap-db")
 class ReviewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.register = store.load()
+        cls.register = store.load(project=store.live_row)
 
     def setUp(self):
         # The dependency tests need the complete live graph. Isolate the

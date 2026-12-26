@@ -129,7 +129,7 @@ def compare(a, b):
 
 def dashboard():
     # Keep the existing file-backed JSON export intact during the trial.
-    project = sourcemap.dashboard_row if sourcemap.store.trial(sourcemap.REGISTER) else None
+    project = sourcemap.dashboard_row if sourcemap.store.workspace(sourcemap.REGISTER) else None
     register = sourcemap.store.load(sourcemap.REGISTER, project=project)
     index, records, _, _, pairs = sourcemap.source_index(json.loads(sourcemap.mp.INDEX.read_text(encoding="utf8")), register)
     register = sourcemap.blocks.prepare(sourcemap, register, index)
