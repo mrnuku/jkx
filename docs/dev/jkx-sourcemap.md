@@ -407,12 +407,23 @@ Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | JK3MP | 976 | 2 |
 | Other | 488 | 4 |
 
+### Physical ownership
+
+12,087 mapped targets cover 6,474 resolved ranges (2,815 repeated) and 127 unresolved targets. 3,022 targets lie outside the JKX directory.
+
+| Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1269 | 535 | 118 | 337 | 34 | 37 | 0 | 208 |
+
+A candidate needs caller and include review before relocation. [Placement audit](jkx-sourcemap-qualification.md#compare-physical-and-observed-ownership).
+
+
 
 ## Semantic blocks
 
 3305 explicit mappings · 3184 whole function · 121 partial function · 604 common · 1228 specialized.
 
-10,662 indexed symbols · 122,240 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
 7147 unchanged | 4813 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
