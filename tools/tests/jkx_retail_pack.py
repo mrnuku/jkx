@@ -296,12 +296,22 @@ def check_scenery(root, title, base):
                 tags = list(filter(None, mesh[20:20 + int.from_bytes(mesh[16:20], "big")].split(b"\0")))
             if not tags:
                 raise ValueError(f"No surface bindings in {key}")
+            declarations = []
             for tag in set(tags):
                 match = re.fullmatch(rf"textures/{title}/(md3_[0-9a-f]{{8}}_md3_\d+)/material", tag.decode())
-                if not match or tag not in models.read(f"materials/{title}/{match[1]}.mtr"):
+                declaration = models.read(f"materials/{title}/{match[1]}.mtr") if match else b""
+                if not match or tag not in declaration:
                     raise ValueError(f"Missing material {tag!r} in {key}")
+                declarations.append(declaration)
+            if title == "jk3" and name == prefix + "hoth/turret_top.md3":
+                if not any(b"blend specularmap" in d and b"turret_top_spec" in d for d in declarations):
+                    raise ValueError(f"Missing authored turret highlight in {key}")
+            if title == "jk3" and name in (prefix + "korriban/beam_statue.md3", prefix + "rift/crystal_lamp.md3"):
+                if not any(b"translucent" in d and b"blend add" in d and b"texgen reflect" in d and
+                           b"cubeMap" in d and b"blend diffusemap" not in d for d in declarations):
+                    raise ValueError(f"Missing additive crystal shell in {key}")
         actual = {name for name in models.namelist() if name.startswith(target) and name.endswith((".lwo", ".md3"))}
-        if actual != expected or (len(expected), animated) != ((144, 2) if title == "jk2" else (401, 15)):
+        if actual != expected or (len(expected), animated) != ((144, 2) if title == "jk2" else (412, 15)):
             raise ValueError(f"Unexpected {title} scenery coverage {len(actual)}, {animated} animated")
     return {"static": len(expected) - animated, "animated": animated}
 

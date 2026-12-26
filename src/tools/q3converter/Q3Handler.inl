@@ -21,7 +21,7 @@ struct productHandler_t {
 static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t::IMAGE },
 													{ "png", 1, productFamily_t::IMAGE },
 													{ "tga", 1, productFamily_t::IMAGE },
-													{ "material_stages", 1, productFamily_t::MATERIAL },
+													{ "material_stages", 2, productFamily_t::MATERIAL },
 													{ "md3", 2, productFamily_t::MODEL },
 													{ "ghoul_mesh", 1, productFamily_t::MODEL },
 													{ "ghoul_animation", 1, productFamily_t::MODEL },
