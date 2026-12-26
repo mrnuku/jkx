@@ -1427,3 +1427,11 @@ one victim region and one damage row. Preserve raw sweep totals and
 independently check the resulting shield split and replicated health.
 The three Pit and Academy fixture tests pass with
 `python -B -m unittest tools.tests.jkx_mp_prediction`.
+
+Yavin1b passed `jkx_yavin_companion.py --trees saber` and `--howlers`.
+Both solid brushes received a blade hit and were removed. The two
+movers reached (-76.98, 0, 0) and (-76.97, -44.98, 0) degrees and
+retained those exact samples across reload. Rosh crossed both trees.
+Extinguishing the blade after the first cut kept its idle contact out of
+the pursuit check. The Howler count went from three to two to one to zero
+before the gate released. Both death handoffs passed.

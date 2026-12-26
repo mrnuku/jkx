@@ -1,5 +1,6 @@
 """Exercise the actual Academy companion spawner, script state and restoration in the staged map."""
 import argparse
+from math import isclose
 import os
 from pathlib import Path
 import re
@@ -98,6 +99,9 @@ def main():
             "ai_debugActions " + actor, "waitMsec 32000", inspect + " configs/check_rosh.script", "testMission " + actor,
             "setviewpos 1182 -3648 315 47 180 0", "waitMsec 550", "openq4_testInput 1900 attack",
             "waitMsec 2000", "openq4_testInput 0", "testMission q3_breakable_329",
+            # Finish the tree swing and extinguish the blade before moving
+            # into melee range. Even idle saber contact can hurt a Howler.
+            "waitMsec 1200", "openq4_testInput 80 impulse 2", "waitMsec 900",
             "setviewpos -90.5 -3204.1 378.8 7.7 -28.1 0", "waitMsec 600", "testMission player1",
             "waitMsec 8300", "testMission " + actor, "testMission player1",
             # Script calls run next frame. Finish each sample before changing health or quitting.
@@ -169,6 +173,10 @@ def main():
                 raise RuntimeError("Cinematic torso ownership changed")
             return
         if args.howlers:
+            if not re.search(r"^JKX_SABER_TOGGLE active=0$", log, re.M):
+                raise RuntimeError("The saber was still active before the Howler approach")
+            if re.search(r"^JKX_DUELIST_HIT player1 q3_combat_actor_spawner_19[45]_actor ", log, re.M):
+                raise RuntimeError("The tree swing hit a Howler during the approach")
             gates = re.findall(r"^HOWLER_GATE (\d+) (\d+) attack=(\d*)", log, re.M)
             print(gates)
             if [(count, inactive) for count, inactive, _ in gates] != [
@@ -199,14 +207,24 @@ def main():
             if float(positions[2].split()[0]) <= float(positions[0].split()[0]) + 32:
                 raise RuntimeError("Rosh did not start moving toward wp_rosh1")
         if args.trees:
-            for tree, expected in ((327, "-77 0 0"), (115, "-77 -45 0")):
+            for tree, expected in ((327, (-77, 0, 0)), (115, (-77, -45, 0))):
                 angles = re.findall(rf"testMissionAxis: name=q3_mover_{tree} angles=\(([^)]+)\)", log)
                 print(tree, angles)
-                if len(angles) != 3 or angles[1:] != [expected, expected] or angles[0] == expected:
+                # The native mover's final sampled axis can differ from the
+                # requested rotation by hundredths of a degree. Reload must
+                # still reproduce the exact sampled pose.
+                poses = [tuple(map(float, sample.split())) for sample in angles]
+                if (len(poses) != 3 or poses[0] != (0, 0, 0) or poses[1] != poses[2]
+                        or not all(isclose(a, b, abs_tol=0.05) for a, b in zip(poses[1], expected, strict=True))):
                     raise RuntimeError("Tree rotation or persistence failed")
             if args.trees == "saber":
                 for brush in (329, 326):
-                    if not re.search(rf"testMission: name=q3_breakable_{brush} health=-?\d+ hidden=1 contents=0", log):
+                    # BreakableBrush schedules removal 50 ms after hiding.
+                    name = f"q3_breakable_{brush}"
+                    before, hit, after = (log.find(marker) for marker in (
+                        f"testMission: name={name} health=1 hidden=0 contents=1 ",
+                        f"JKX_DUELIST_HIT player1 {name} ", f"testMission: missing={name}\n"))
+                    if not 0 <= before < hit < after:
                         raise RuntimeError(f"Saber did not remove {brush}")
             if "JKX_NAVGOAL_UNREACHED" in log or "testMissionPath: blocked" not in log or len(positions) != 5:
                 raise RuntimeError("Check tree route and script completion")
