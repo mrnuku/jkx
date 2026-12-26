@@ -20506,6 +20506,7 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3ProductIndex.inl"
 #include "Q3SceneStore.inl"
 #include "Q3ScenePack.inl"
+#include "Q3Survey.inl"
 
 #ifdef JKX_SETUP
 bool InstallTitle( const char *title, const char *base, const char *destination ) {
@@ -20678,6 +20679,12 @@ static void DispatchConversion( const idCmdArgs &args ) {
 				return;
 			}
 			rest.AppendArg( args.Argv( i ) );
+		}
+		if ( !idStr::Cmp( rest.Argv( 1 ), "survey" ) ) {
+			if ( !SurveyScene( rest, title ) ) {
+				common->Warning( "jkxQ3Convert: survey export failed for %s", rest.Argv( 4 ) );
+			}
+			return;
 		}
 		DispatchConversion( rest );
 		return;

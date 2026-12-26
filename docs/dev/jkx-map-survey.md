@@ -76,3 +76,17 @@ path, output sizes and log. Require a positive flood count and fresh nonempty
 `.map`, `.proc` and `.cm` outputs. Inspect leak pointfiles under the profile's
 `jkx/maps/<title>/<run>_<map>.lin`. The named entity starts the path to the void
 and may be far from the opening.
+
+## Loose editor survey
+
+Use `tools/tests/jkx_map_survey.py --stage` with an isolated profile, a fresh
+run ID and the installed retail base. Select Academy multiplayer with
+`--title jk3 --mp`. The hidden Vulkan client runs the regular brush-world
+exporter, then dmap with flood filling and collision enabled. No AAS or
+lighting bake runs. The spool publishes the map last so conversion errors
+cannot be counted as successful floods.
+
+Open new maps and matching leak pointfiles under `.install/jkx/maps/<title>/`.
+Existing editor maps stay intact and are surveyed under a separate stem.
+Receipts and logs live in `.install/map-survey/<run>/`. A failed conversion
+is neither a leak nor evidence of a sealed map.
