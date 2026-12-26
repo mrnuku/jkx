@@ -31,6 +31,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "tr_local.h"
 #include "Enhancement.h"
+#include "GeneratedProfile.h"
 #include "MaterialLightingHelpers.h"
 #include "RasterSmokeCore.h"
 #include "RendererResourceSettings.h"
@@ -4157,7 +4158,26 @@ void idMaterial::ParseMaterial( idLexer &src ) {
 			materialTypeArrayName = token;
 			continue;
 		}
-// jmarshall end
+		// jmarshall end
+		else if ( !token.Icmp( "pbrProfile" ) ) {
+			if ( !src.ReadTokenOnLine( &token ) ) {
+				SetMaterialFlag( MF_DEFAULTED );
+				src.Warning( "Missing pbrProfile name" );
+				return;
+			}
+			const int count = sizeof( generatedProfiles ) / sizeof( generatedProfiles[ 0 ] );
+			int		  index = 0;
+			while ( index < count && token.Icmp( generatedProfiles[ index ].name ) ) {
+				++index;
+			}
+			if ( index == count ) {
+				SetMaterialFlag( MF_DEFAULTED );
+				src.Warning( "Unknown pbrProfile '%s'", token.c_str( ) );
+				return;
+			}
+			pbrInfo.generatedProfile = cvarSystem->GetCVarBool( "r_pbrProfiles" ) ? static_cast<byte>( index ) : 0;
+			continue;
+		}
 		// description
 		else if ( !token.Icmp( "description") ) {
 			src.ReadTokenOnLine( &token );
@@ -6842,10 +6862,15 @@ bool idMaterial::ApplyGeneratedPBR( const char *sourceImage, const char *cacheBa
 	// original diffuse needs an sRGB view for interpolation in linear light.
 	const idImage	 &source	= *stages[ 1 ].texture.image;
 	pbrMaterialInfo_t candidate = pbrInfo;
+	idStr			  roughness = base + "/roughness.tga";
+	if ( candidate.generatedProfile ) {
+		const generatedProfile_t &profile = generatedProfiles[ candidate.generatedProfile ];
+		roughness = va( "roughnessRange( %s, %d, %d )", roughness.c_str( ), profile.minimum, profile.maximum );
+	}
 	if ( !R_LoadGeneratedTexture( candidate.legacyDiffuse, sourceImage, source, TD_PBR_COLOR ) ||
 		 !R_LoadGeneratedTexture( candidate.albedo, base + "/color.tga", source, TD_PBR_COLOR ) ||
 		 !R_LoadGeneratedTexture( candidate.normal, base + "/normal.tga", source, TD_MATERIAL_DATA ) ||
-		 !R_LoadGeneratedTexture( candidate.roughness, base + "/roughness.tga", source, TD_MATERIAL_DATA ) ) {
+		 !R_LoadGeneratedTexture( candidate.roughness, roughness, source, TD_MATERIAL_DATA ) ) {
 		return false;
 	}
 	candidate.enabled					 = true;

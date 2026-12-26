@@ -2713,7 +2713,7 @@ static bool VK_PBRDirectMaterial( const drawSurf_t *surf,
 		VK_PBRRegisterValue( surf, info.aoRegister, 1.0f ) );
 	R_PBRNative_ResolveParallax( surf, out.dataFlags, out.dataImage,
 		out.parallax, out.parallaxScale, out.parallaxBias );
-	return R_PBRNative_ResolveGenerated( material, out.roughness, out.blend );
+	return R_PBRNative_ResolveGenerated( material, out.roughness, out.metallic, out.normalScale, out.blend );
 }
 
 /*

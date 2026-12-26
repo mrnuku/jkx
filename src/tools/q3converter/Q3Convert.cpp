@@ -296,6 +296,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	}
 	if ( compiledShader != NULL ) {
 		plan.surface = NativeRavenSurface( compiledShader->surfaceFlags );
+		// Explicit shader tags carry the artist's material choice even when the BSP omitted it.
+		if ( plan.sourceMaterial <= 0 ) {
+			plan.sourceMaterial = int( compiledShader->surfaceFlags & raven::MATERIAL_MASK );
+		}
 		plan.noMarks = ( plan.surface.flags & SURFACE_NO_MARKS ) != 0;
 	}
 	if ( plan.implicitImage ) {

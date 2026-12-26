@@ -43,6 +43,22 @@ The development launchers keep player settings, logs and saves under `.install/i
 - Only newly generated background textures crossfade over 1.5 seconds. Late cache hits bind immediately. The lighting equation changes immediately, so brightness can change at the first frame. A long pipeline stall contributes at most 100 ms of fade progress per frame. Pressure postpones new transitions. Map unload cancels work and retires generated bindings.
 
 
+### Shader-guided material profiles
+
+Generated PBR can now distinguish metal, painted panels, stone, wood and vegetation even when two surfaces share the same source image. Refresh older converted declarations to pick up the new hints. Existing SPAN, V3 and V4 image caches remain usable.
+
+The native converter writes an optional `pbrProfile` on simple diffuse materials. Explicit Raven `material` and `q3map_material` tags take precedence over compiled BSP material bits. For untyped surfaces it checks the original shader or implicit image basename, then the metal footstep flag. Footsteps alone select a painted finish. The material tag describes gameplay properties, so all optical values in `src/renderer/GeneratedProfile.h` are estimates. Unknown surfaces keep the model's original output.
+
+The renderer maps linear roughness into the profile range during image loading and supplies normal strength and metallic response to native PBR interactions. The image program includes the range in its cache identity. Inference still runs once per input and model. Authored PBR, layered effects and cutouts retain their existing handling. Launch with `+set r_pbrProfiles 0` for the neutral comparison. The switch is read when materials are parsed.
+
+To reproduce the visual check, run the following against the staged Vulkan client and the isolated charge-light profile with the original games installed. The fixture creates a separate editable room, compiles it and bakes one bounce. Omit `room` for subsequent captures. The `convert` step checks existing fixture declarations and exports missing ones. The standalone `bake` step is for a compiled room without a grid.
+
+```text
+python tools/tests/jkx_pbr_profiles.py --q4 "<Quake 4>" --jk2 "<Outcast>/GameData/base" --jk3 "<Academy>/GameData/base" convert room before after
+```
+
+The room contains twelve native bindings, including two panels using the same Kejim floor image. Outcast uses metal footsteps on the left. Academy declares solid metal on the right. On the Arc B580, both final SPAN runs applied 20 cached bindings including equipment, with zero failures. The 1280 × 720 metallic debug view measured 0 and 140/255 on those panels. PBR coverage was unchanged. The six scene pairs and three debug pairs are written as `response_before_*.png` and `response_after_*.png` in the fixture game directory.
+
 ## Qualification evidence
 
 - Windows x64 Release with LLVM 23.1.7 and the local ncnn SDK. The staged client, dedicated server, both renderer modules, inference DLL and five runtime packs matched their build outputs by SHA-256. Three stage tests and six release map tests passed.

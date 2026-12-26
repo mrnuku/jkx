@@ -605,6 +605,32 @@ static bool R_ParseImageProgram_r(idLexer& src, byte** pic, int* width, int* hei
 	// and addnormals do, when their second image is missing), and each went on
 	// to write through it. They skip the work then, as they always have when
 	// the size came back zero.
+	if ( !token.Icmp( "roughnessRange" ) ) {
+		MatchAndAppendToken( src, "(" );
+		const bool loaded = R_ParseImageProgram_r( src, pic, width, height, timestamps, usage );
+		int		   range[ 2 ];
+		for ( int i = 0; i < 2; ++i ) {
+			MatchAndAppendToken( src, "," );
+			if ( !src.ReadToken( &token ) || token.type != TT_NUMBER ) {
+				return false;
+			}
+			AppendToken( token );
+			range[ i ] = idMath::ClampInt( 0, 100, token.GetIntValue( ) );
+		}
+		MatchAndAppendToken( src, ")" );
+		if ( loaded && pic && *pic ) {
+			// Keep the model output neutral on disk. Each material can bind its own response.
+			byte	 *pixel = *pic;
+			const int span	= range[ 1 ] - range[ 0 ];
+			for ( int i = 0; i < *width * *height; ++i, pixel += 4 ) {
+				for ( int channel = 0; channel < 3; ++channel ) {
+					pixel[ channel ] = static_cast<byte>( ( 255 * range[ 0 ] + pixel[ channel ] * span + 50 ) / 100 );
+				}
+			}
+		}
+		return loaded;
+	}
+
 	if (!token.Icmp("scale")) {
 		float	scale[4];
 		int		i;

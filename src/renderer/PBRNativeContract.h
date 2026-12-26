@@ -59,7 +59,8 @@ typedef struct pbrNativeMaterial_s {
 
 float	R_PBRNative_RegisterValue( const drawSurf_t *surf, int registerIndex, float fallback );
 bool	R_PBRNative_ImageReady( const idImage *image, int expectedUsage );
-bool R_PBRNative_ResolveGenerated( const idMaterial *material, float &roughness, pbrNativeBlendLayer_t &blend );
+bool R_PBRNative_ResolveGenerated( const idMaterial *material, float &roughness, float &metallic, float &normalScale,
+								   pbrNativeBlendLayer_t &blend );
 
 // Exactly one active classic bump -> diffuse -> specular sequence, so the
 // classic decomposition submits once per light stage and the PBR draw can

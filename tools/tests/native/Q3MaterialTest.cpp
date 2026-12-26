@@ -390,7 +390,36 @@ static void TestCompositeShaderExclusions( ) {
 		   "composite exclusion silently accepted a source without the expected body image" );
 }
 
+static void GeneratedProfileFixture( ) {
+	const unsigned char shaders[] =
+		"textures/test/metal01 {\nq3map_material rock\nsurfaceparm metalsteps\n{ map textures/test/base }\n}\n"
+		"textures/test/floor {\nsurfaceparm metalsteps\n{ map textures/test/base }\n}\n"
+		"textures/test/wood {\nmaterial glass\n{ map textures/test/base }\n}\n"
+		"textures/test/panel01 {\n{ map textures/test/base }\n}\n"
+		"textures/test/metal02 {\n{ map textures/test/base\nalphaFunc GE128\n}\n}\n"
+		"textures/test/plain {\n{ map textures/test/base }\n}\n";
+	const char *expected[] = {
+		"pbrProfile stone\n", "pbrProfile painted\n", NULL, "pbrProfile machinery\n", NULL, NULL };
+	const char		  *images[] = { "textures/test/base.jpg" };
+	shaderView_t	   source;
+	materialSettings_t settings;
+	Check( source.Open( shaders, sizeof( shaders ) ), "profile fixture shader syntax" );
+	for ( int i = 0; i < 6; ++i ) {
+		materialPlan_t		 plan;
+		materialDiagnostic_t diagnostic;
+		materialFile_t		 output;
+		Check( PlanMaterial( source, i, settings, plan, diagnostic ) &&
+				   WriteMaterial( source, plan, "textures/test/metal_output", images, 1, output, settings, diagnostic ),
+			   "profile declaration failed" );
+		output.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( expected[ i ] ? strstr( text, expected[ i ] ) != NULL : strstr( text, "pbrProfile" ) == NULL,
+			   "profile precedence or special-surface exclusion" );
+	}
+}
+
 int MaterialFixtures( ) {
+	GeneratedProfileFixture( );
 	{
 		const char			 shader[] = "models/test/engine { q3map_nolightmap\nq3map_onlyvertexlighting\n"
 										"{ map shell blendFunc GL_ONE GL_ZERO rgbGen lightingDiffuse }\n"
