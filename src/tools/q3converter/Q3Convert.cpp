@@ -7071,17 +7071,6 @@ struct academyCastBinding_t {
 	idStr prefix;
 	bool  scepter = false;
 
-	explicit academyCastBinding_t( const mapRules_t &rules ) {
-		for ( int i = 0; i < rules.entries.Num( ); ++i ) {
-			const mapRule_t &rule = rules.entries[ i ];
-			if ( rule.kind == "animation" && !idStr::Cmp( rule.match.GetString( "group" ), "cast" ) ) {
-				prefix = rule.set.GetString( "rolePrefix" );
-			} else if ( rule.kind == "model" && !idStr::Cmp( rule.match.GetString( "role" ), "tavion" ) ) {
-				scepter = rule.set.GetBool( "scepter" );
-			}
-		}
-	}
-
 	idStr Definition( const char *role, int bits ) const {
 		idStr name = prefix.IsEmpty( ) ? "cin_" : prefix.c_str( );
 		name += role;
@@ -7872,7 +7861,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		 !BindSceneActors( sceneRules, entities, "cast", castBindings ) ) {
 		return false;
 	}
-	const academyCastBinding_t castLibrary( sceneRules );
+	academyCastBinding_t castLibrary;
+	if ( !multiplayer && !DiscoverCastBank( assets, outputNamespace.RuleStem( scene ), entities, castLibrary.prefix,
+											castLibrary.scepter ) ) {
+		return false;
+	}
 	bool					   externalSpawn = true;
 	for ( int r = 0; r < sceneRules.entries.Num( ); ++r ) {
 		const mapRule_t &rule = sceneRules.entries[ r ];

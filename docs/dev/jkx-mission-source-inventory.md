@@ -1,5 +1,21 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## Campaign dependency discovery
+
+Both SP games bind behavior slots to the receiving actor. Academy's
+`SP_NPC_Jedi` prioritizes random students, then master and trainer flags.
+`SP_NPC_Tavion_New` checks scepter equipment before the other variants.
+The [cast resolver](../../src/tools/q3converter/Q3AcademyCast.inl) reads
+the scene animation bank and actor flags for both BSP and model publication.
+Shared student meshes keep their retail family order. A cast containing
+both Tavion appearances gets a separate scepter definition. The job
+prefixes preserve existing asset paths. The ceremony skin and animation
+decisions supersede the fixed lists in `bd5972a3a` and the rule inputs
+in `be01319ce`. Rechecked the changed signatures of CeremonyCast,
+HumanoidSteps and BindAnimationSounds. The latter two still translate
+footstep sides, reverse frame numbers and validate event bounds for shared
+humanoid media. The Academy scene bank supplies its own optional events.
+
 ## SP callback ownership
 
 Both Raven SP sequencers dispatch AFFECT on the receiver. In

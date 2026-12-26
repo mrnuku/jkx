@@ -1,11 +1,4 @@
 version 1
 map "jk3/yavin1b" {
     rule "followup" bind { match scene { name "yavin1b" } set { externalSpawn "0" link "1" movies "jk0101_sw ja01 ja02 ja03" voicePrefix "01jak" vegetation "1" sightGrid "1" } }
-    rule "followup_clips" bind {
-        match animation { group "cast" }
-        set { bank "_humanoid_yavin1b" prefix "y1b_" rolePrefix "cin_yavin1b_" gait "rosh_penin" playerAAS "1" students "12" studentPrefix "cin_student_" }
-    }
-
-    rule "trooper_skin" bind { match skin { npc "stormtrooper" } set { mesh "y1b_trooper" } }
-    rule "tavion_model" bind { match model { role "tavion" } set { scepter "1" scepterEntity "cin_outro_scepter" } }
 }
