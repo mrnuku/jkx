@@ -99,6 +99,15 @@ by path changes since the last full scan. Other results come from the
 saved analysis. The command writes `.tmp/sourcemap/blocks-focused.json`
 and leaves the full scan cache intact. Run the normal
 `--write` and `--check` without a selection for full qualification.
+For a single full resolver pass use `--write-check`. This renders the
+compact report again, checks both published files and fails on unresolved
+impacts. It rejects focused selections. Standalone `--check` still obtains
+an independent live scan.
+
+Use resolverator `e638523` or later for a moved and edited definition with
+nested mappings. Its current indexed line joins the candidate search.
+The resolver still requires identity evidence. Whole-function and branch
+queries can include thousands of symbol requests in a single batch.
 
 ```text
 npc.hazard-throw.sp.inline npc.boba-knockdown.sp.n16sp

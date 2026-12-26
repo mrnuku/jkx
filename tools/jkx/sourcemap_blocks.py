@@ -117,10 +117,12 @@ def mappings(register):
 def query(items, *, instance=None):
     from clangd_rslvr.service import api_request
     instance = instance or os.environ.get("JKX_SOURCEMAP_INSTANCE", "jkx")
-    # One request serializes multiple AST loads. Cold SDK translation units
-    # can take several minutes together even on the warm clangd service.
+    # A mixed query can include a whole importer alongside branch anchors.
+    # PrepareCampaignRunners alone needs over 10,000 symbol lookups.
+    whole = {"Function", "CXXMethod", "CXXDestructor"}
+    mixed = any(a["kind"] in whole for item in items for a in item.get("anchors", ()))
     response = api_request(Path.cwd(), instance, "POST", "/v1/query",
-                           {"operation": "block-batch", "items": items}, timeout=720)
+                           {"operation": "block-batch", "items": items}, timeout=2400 if mixed else 720)
     if not response["clangd"].startswith("clangd version 23.1.7"):
         raise ValueError(f"Check {instance} service clangd version")
     return response["result"]
