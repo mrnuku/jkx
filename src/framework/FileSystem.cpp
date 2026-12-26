@@ -30,6 +30,9 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "Unzip.h"
+#include "DurableFile.h"
+#include "VerifiedContent.h"
+#include "../idlib/CryptoHash.h"
 #include "FileOverlay.h"
 #include "GameDirPolicy.h"
 #include "LevelLoadCacheManager.h"
@@ -6496,9 +6499,12 @@ FS_StampOpenQ4Pak
 Reads the pack's identity through the same narrow-path fopen that loaded it.
 ================
 */
-static bool FS_StampOpenQ4Pak( const pack_t *pack, openQ4PakStamp_t &stamp ) {
+static bool FS_StampOpenQ4Pak( const pack_t *pack, openQ4PakStamp_t &stamp, FILE *opened = NULL ) {
 	memset( &stamp, 0, sizeof( stamp ) );
-	FILE *file = fopen( pack->pakFilename.c_str(), "rb" );
+	if ( !opened && !pack ) {
+		return false;
+	}
+	FILE *file = opened ? opened : fopen( pack->pakFilename.c_str( ), "rb" );
 	if ( file == NULL ) {
 		return false;
 	}
@@ -6534,9 +6540,13 @@ static bool FS_StampOpenQ4Pak( const pack_t *pack, openQ4PakStamp_t &stamp ) {
 		stamped = true;
 	}
 #endif
-	fclose( file );
-	stamp.zipChecksum = static_cast<uint32_t>( pack->checksum );
-	stamp.zipFiles = static_cast<uint32_t>( pack->numfiles );
+	if ( !opened ) {
+		fclose( file );
+	}
+	if ( pack ) {
+		stamp.zipChecksum = static_cast<uint32_t>( pack->checksum );
+		stamp.zipFiles	  = static_cast<uint32_t>( pack->numfiles );
+	}
 	return stamped;
 }
 
@@ -6548,6 +6558,123 @@ static bool FS_SameOpenQ4PakStamp( const openQ4PakStamp_t &a, const openQ4PakSta
 
 static bool FS_IsVerifiedPakHexDigit( const char c ) {
 	return ( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'f' );
+}
+
+// Before mounting there is no pack_t. Reproduce LoadZipFile's checksum of
+// nonempty members without building a search index or loading any payload.
+static bool FS_ContentDirectory( const char *path, openQ4PakStamp_t &stamp ) {
+	unzFile zip = unzOpen( path );
+	if ( !zip ) {
+		return false;
+	}
+	unz_global_info info;
+	// Generated content uses ZIP32. Larger directories can still be hashed.
+	bool ok = unzGetGlobalInfo( zip, &info ) == UNZ_OK && info.number_entry > 0 && info.number_entry <= 65535 &&
+			  unzGoToFirstFile( zip ) == UNZ_OK;
+	if ( ok ) {
+		stamp.zipFiles = static_cast<uint32_t>( info.number_entry );
+		idList<int> crcs;
+		crcs.SetNum( static_cast<int>( stamp.zipFiles ) );
+		int count = 0;
+		for ( uint32_t i = 0; i < stamp.zipFiles; ++i ) {
+			unz_file_info entry;
+			if ( ( i && unzGoToNextFile( zip ) != UNZ_OK ) ||
+				 unzGetCurrentFileInfo( zip, &entry, NULL, 0, NULL, 0, NULL, 0 ) != UNZ_OK ) {
+				ok = false;
+				break;
+			}
+			if ( entry.uncompressed_size > 0 ) {
+				crcs[ count++ ] = LittleLong( entry.crc );
+			}
+		}
+		stamp.zipChecksum = MD4_BlockChecksum( crcs.Ptr( ), 4 * count );
+	}
+	return unzClose( zip ) == UNZ_OK && ok;
+}
+
+static void FS_ContentHex( const byte *digest, char hex[ 65 ] ) {
+	static const char digits[] = "0123456789abcdef";
+	for ( int i = 0; i < 32; ++i ) {
+		hex[ 2 * i ]	 = digits[ digest[ i ] >> 4 ];
+		hex[ 2 * i + 1 ] = digits[ digest[ i ] & 15 ];
+	}
+	hex[ 64 ] = '\0';
+}
+
+// Reopen by name to catch a replacement even if our original file handle
+// still identifies a perfectly valid, now unlinked archive.
+static bool FS_ContentUnchanged( const char *path, const openQ4PakStamp_t &before ) {
+	FILE *current = fopen( path, "rb" );
+	if ( !current ) {
+		return false;
+	}
+	openQ4PakStamp_t after;
+	const bool		 stamped = FS_StampOpenQ4Pak( NULL, after, current );
+	fclose( current );
+	return stamped && FS_SameOpenQ4PakStamp( before, after );
+}
+
+bool FS_VerifyContentPack( const char *path, const char *sha256, const char *cacheDir, bool &hit, bool force ) {
+	hit = false;
+	if ( !path || !*path || !sha256 || strlen( sha256 ) != 64 || strspn( sha256, "0123456789abcdef" ) != 64 ) {
+		return false;
+	}
+	FILE *file = fopen( path, "rb" );
+	if ( !file ) {
+		return false;
+	}
+	openQ4PakStamp_t identity;
+	const bool		 stamped   = FS_StampOpenQ4Pak( NULL, identity, file );
+	openQ4PakStamp_t stamp	   = identity;
+	const bool		 cacheable = stamped && stamp.fileId && stamp.changed && stamp.modified && cacheDir && *cacheDir &&
+								 FS_ContentDirectory( path, stamp );
+	byte			 digest[ idCrypto::SHA256_DIGEST_BYTES ];
+	char			 hex[ 65 ];
+	idStr			 sidecar;
+	char			 record[ 320 ];
+	if ( cacheable ) {
+		// Independent of the executable's fixed pack table. Compare the
+		// complete canonical record, including the caller's expected hash.
+		idCrypto::SHA256( path, strlen( path ), digest );
+		FS_ContentHex( digest, hex );
+		sidecar = cacheDir;
+		sidecar.AppendPath( idStr( "verified-" ) + hex + ".txt" );
+		idStr::snPrintf(
+			record, sizeof( record ), "openQ4 content 1\n%s %s\n%llu %llu %llu %llu %llu %u %u\n", hex, sha256,
+			static_cast<unsigned long long>( stamp.size ), static_cast<unsigned long long>( stamp.modified ),
+			static_cast<unsigned long long>( stamp.changed ), static_cast<unsigned long long>( stamp.volume ),
+			static_cast<unsigned long long>( stamp.fileId ), stamp.zipChecksum, stamp.zipFiles );
+		std::string cached;
+		std::string error;
+		if ( !force &&
+			 openq4::DurableReadExact( sidecar.c_str( ), sizeof( record ), cached, error ) ==
+				 openq4::DurableReadResult::Present &&
+			 cached == record && FS_ContentUnchanged( path, identity ) ) {
+			hit = true;
+			fclose( file );
+			return true;
+		}
+	}
+	idCrypto::SHA256Stream hash;
+	byte				   block[ 65536 ];
+	uint64_t			   total = 0;
+	while ( const size_t count = fread( block, 1, sizeof( block ), file ) ) {
+		hash.Update( block, count );
+		total += count;
+	}
+	const bool complete = !ferror( file ) && feof( file ) && total && ( !stamped || total == stamp.size );
+	if ( fclose( file ) || !complete || ( stamped && !FS_ContentUnchanged( path, identity ) ) ) {
+		return false;
+	}
+	hash.Final( digest );
+	FS_ContentHex( digest, hex );
+	if ( strcmp( sha256, hex ) ) {
+		return false;
+	}
+	if ( cacheable ) {
+		openq4::DurableReplaceExact( sidecar, record, idStr::Length( record ) );
+	}
+	return true;
 }
 
 /*
