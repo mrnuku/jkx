@@ -99,3 +99,9 @@ The source brush number is stable across conversion. The primitive index and
 line number locate it in this particular export. A brush crossing needs a
 material and solidity check. Opposing faces are candidates for an opening.
 The entity named by dmap is a flood seed and need not be near the opening.
+
+Generate a combined inspection table with `python tools/tests/jkx_leak_report.py`.
+It reads the staged map and pointfile pairs and writes the index and detailed
+face crossings to `.install/map-survey/leaks/`. Recreate it after each survey.
+The JSON preserves entry and exit sides, including crossings where the first
+face belongs to an unrelated interior partition.
