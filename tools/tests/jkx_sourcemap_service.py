@@ -53,6 +53,14 @@ class ServiceTests(unittest.TestCase):
             self.fail(operation)
         return dict(revision=self.revision, result=result)
 
+    def test_incomplete_startup_never_reads_or_falls_back(self):
+        for state, details, message in (("loading", dict(done=3, total=9), "3/9 partitions"),
+                                        ("failed", dict(error="Corrupt partition"), "Corrupt partition")):
+            with patch.object(self, "request", return_value=dict(result=dict(stage=state, **details))) as request:
+                with self.assertRaisesRegex(ValueError, message):
+                    store.load(project=store.live_row)
+                request.assert_called_once_with(dict(operation="status"))
+
     def test_dashboard_batches_are_read_only(self):
         self.rows.update({str(i): dict(id=str(i)) for i in range(63)})
         dashboard = store.load(project=store.live_row)

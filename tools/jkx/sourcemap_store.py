@@ -51,6 +51,9 @@ def _connect(directory, *, edit=False):
     client = _client(instance)
     status = client.request(dict(operation="status"))
     info = status["result"]
+    if info.get("stage", "ready") != "ready":
+        detail = info.get("error") or f"{info.get('done', 0)}/{info.get('total', '?')} partitions"
+        raise ValueError(f"Sourcemap service {instance} is {info['stage']}: {detail}")
     if info["schema"] != 6 or Path(info["path"]).resolve() != directory:
         raise ValueError("Workspace service is serving a different register")
     return client, status["revision"], instance
