@@ -1324,8 +1324,10 @@ of Q9.
 Q6 [weapon image bindings](../jkx-presentation-source-inventory.md#q6-weapon-image-bindings)
 move the remaining arsenal, Force, icon and saber inputs to their retail
 paths. Standalone recipes request native products and check outputs.
-Check both titles and the combined pack against the 62 remaining inputs
-before closing the direct retail image audit.
+The combined install removed all 62 copies with byte-identical replacements.
+The direct image audit now finds zero matches among 324 generated images.
+Pit and Yavin1b passed standalone conversion. Continue Q6 with independent
+model and material dependency ownership and the derivative checks above.
 
 #### Q7 mounted map compilation
 
