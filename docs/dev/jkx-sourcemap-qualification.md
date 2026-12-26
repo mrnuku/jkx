@@ -189,6 +189,46 @@ local `sharing.json` and writes separate `ownership-snapshot.md` and
 `ownership-snapshot.json` files with the input digest. It does not inspect
 the current checkout. Use the live report for migration decisions.
 
+### Direct include dependencies
+
+Run `python tools/jkx/ownership_includes.py --check` at each L-stage boundary.
+Without flags it prints JSON with repository-relative files, source lines,
+directives, resolved providers, scope relations and strongly connected
+components. It scans all conditional branches. It does not infer executed
+paths from includes or trace cycles through external SDK headers.
+
+The nine scopes follow these dependency rules.
+
+| Consumer | Compatible providers |
+|---|---|
+| common (including unprefixed subsystems) | common |
+| sp or mp | own mode and common |
+| jk2 or jk3 | own title and common |
+| jk2sp, jk2mp, jk3sp or jk3mp | own variant, own mode, own title and common |
+
+Use `--list-review` to compare exact source/provider pairs against
+`tools/jkx/ownership_imports.txt`. A dispatcher may need a narrower provider.
+Partial overlap (for example SP and JK3) and disjoint participants require
+explicit review too. Trace callers, guards and the definitions in Git and
+clangd before recording a new pair. Document why the runtime owner needs it.
+Remove retired pairs in the same commit. The check rejects changed pairs,
+unresolved local includes and file cycles.
+
+At L1, 1,430 files had 2,916 JKX include directives, of which 1,281 crossed
+scopes. Of all directives, 2,325 were compatible, 564 narrower and 27 disjoint.
+All resolved. No file cycle appeared. The seven populated scopes form one
+strongly connected component because different files import in opposite
+directions. The two cross-mode title folders were empty.
+
+| Boundary reviewed at `8bef00b4c` | Evidence and follow-up |
+|---|---|
+| MP player → both Force regeneration headers | `451de65e2` and `93cd67ad2` select the respective regeneration rules at the player. Preserve this dispatcher. |
+| Academy Howler → Outcast Howler | `c4116d703` keeps a fallback in the mixed state owner. Preserve the title guard when reviewing the sibling include in L5. |
+| Academy MP wall movement → Outcast MP movement | `c3337431b` uses `jumpMove_t`. The type is shared. Check the movement owner before moving a rule in L4. |
+| Academy MP throw → SP Force throw | `60f881dea` reuses `ThrowSpeedSP` and `ThrowHoldSP`. L4 must isolate shared calculations while keeping gravity and knockdown rules at their caller. |
+| MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
+| SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
+
 ## Discover completion batches
 
 Run these commands from the JKX root with the matching register checked out.
