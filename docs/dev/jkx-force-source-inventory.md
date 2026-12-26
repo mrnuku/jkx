@@ -1,5 +1,16 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## Q6 reverse decision review
+
+For `force.lifecycle`, `51804b07f` changed the Lightning loop in
+[`StartForcePower`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::StartForcePower").
+JK2SP and JK3SP still share the Jedi cast owner. Autonomous requests
+from `TryForcePower` and direct counters pass through the same rank,
+hold and channel checks. Only Lightning above rank one starts the
+powerup-channel loop. The caster's title selects the
+`weapons/force/lightning2.wav` bank. This leaves MP casting and
+the victim's [shock feedback](jkx-presentation-source-inventory.md#q6-reverse-decision-review) separate.
+
 ## Classic Outcast multiplayer HUD
 
 December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-sourcemap.md#loopback-evidence-december-13-2026).

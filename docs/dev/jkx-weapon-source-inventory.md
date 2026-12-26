@@ -1,5 +1,15 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Q6 reverse decision review
+
+For `weapon.baton`, `51804b07f` changes the idle loop selected by
+[`State_Raise`](../../src/game/jkx/weapon/WeaponBaton.cpp "jkxWeaponBaton::State_Raise").
+All four variants retain the same JKX raise decision. Spawn and a
+reversed drop enter `Raise`. Stage zero selects the owner's title bank
+for `weapons/baton/idle.wav` and starts the viewmodel body-channel loop.
+Timed switches still wait for the command deadline, untimed raises
+wait for the animation, and lowering stops the loop.
+
 ## Q6 arsenal and equipment audio
 
 The player and Imperial Bryar banks now bind their PK3 members.

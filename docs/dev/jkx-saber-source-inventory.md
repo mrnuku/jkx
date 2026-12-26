@@ -1,5 +1,39 @@
 # Lightsaber source inventory and function crosswalk
 
+## Q6 reverse decision review
+
+The following JK2SP and JK3SP paths retain their existing owners after
+`51804b07f`. The actor's title selects the fallback sample bank.
+
+- **Playback and pain.** After a successful animation bind, `Play` calls
+  [`PlaySwingSound`](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::PlaySwingSound")
+  for length above one. The `saber.playback` helper preserves the Academy
+  profile override and now uses numbered `saberhup` samples even for cue one.
+  Lock progression calls [`PlayLockExertion`](../../src/game/jkx/weapon/SaberMoveController.cpp "PlayLockExertion")
+  for nonnegative pressure without a win (`saber.lock-release`). Player jump and pushed
+  samples change banks while NPC voice gates remain. Lock reactions,
+  losses and player parry falls still use [`PlaySaberPainVoice`](../../src/game/jkx/weapon/SaberMoveController.cpp "PlaySaberPainVoice")
+  for `combat.pain`, retaining 25-point tiers and a 500 ms deadline.
+- **Hum and switching.** For `saber.hum`, held and returning hilts use
+  [`SaberHumSample`](../../src/game/jkx/weapon/SaberBlade.h "SaberHumSample")
+  as support. MP returns `saber_hum` before the SP class and team choices.
+  [`PlayBladeSwitchSound`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayBladeSwitchSound")
+  handles `IgniteBlade` and scripted shutdown. Academy profile overrides and marine
+  cues still precede enemy on and off samples.
+- **Disarm.** [`DropThrownHilt`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::DropThrownHilt")
+  plays shutdown on disarm or death before setting dropped motion.
+  The mixed `saber.disarm` path retains native physics and JKX spin and
+  release state. [`jkxLooseSaber::Think`](../../src/game/jkx/weapon/LooseSaber.cpp "jkxLooseSaber::Think")
+  uses `SaberCatchSample` after hand clearance or after more than 15 seconds
+  settled with a living owner. The first path calls `Finish(true)` and
+  the timeout calls `Finish(false)`.
+
+The SP voice findings do not establish exclusive reach. In `UpdateSaberLock`,
+predicting clients return before pressure resolution. Both JK2MP and JK3MP
+servers can supply pressure and reach exertion and the opponent's pain
+reaction. The parry fall remains SP only. Review server playback and client
+audibility separately before extending the recorded SP evidence.
+
 ## Q6 contact and crawl audio
 
 For `saber.wall-sound`, both titles resolve the selected wall impact
