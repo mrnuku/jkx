@@ -47,7 +47,7 @@ def _resolve(revision, path):
 
 def check():
     """Use a full parent checkout for this audit. Normal scoring also works offline."""
-    register = store.load()
+    register = store.load(project=store.live_row)
     revisions = {register["baseline"]}
     revisions.update(item["commit"] for review in register.get("reverseDiscovery", [])
                      for item in review.get("targets", [review]))

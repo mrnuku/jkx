@@ -742,6 +742,7 @@ dashboard_row = store.live_row
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--checkpoint", action="store_true", help="Checkpoint the configured schema 6 trial")
     mode.add_argument("--check-links", action="store_true",
                       help="Validate registered function links and ranges without running live block reconciliation")
     for name in ("write", "check", "audit", "discover", "discover-jkx", "migrate", "check-blocks", "generate-candidates"):
@@ -764,6 +765,9 @@ def main():
     parser.add_argument("--notes")
     parser.add_argument("--evidence")
     args = parser.parse_args()
+    if args.checkpoint:
+        print(json.dumps(store.checkpoint()))
+        return
     if args.ownership_snapshot:
         import sourcemap_ownership
         sourcemap_ownership.snapshot()
@@ -772,10 +776,12 @@ def main():
         import sourcemap_batches
         sourcemap_batches.run(args.batches, REGISTER, DOC / "roadmap/jkx.md")
         return
-    # Drop prior reviews as each partition is decoded. Only read-only
-    # dashboard commands may omit them. Migration and review need every entry.
-    read_only = args.write or args.check or args.ownership or args.check_blocks or args.affected or args.check_links
-    register = store.load(REGISTER, project=dashboard_row if read_only else None)
+    if args.migrate and store.trial(REGISTER):
+        raise ValueError("File migration is unavailable for schema 6 trials")
+    review = bool(args.review_sharing or args.reconcile)
+    # Schema 5 reviews retain all history. The service supplies prior reviews
+    # for changed responsibilities when the review is saved.
+    register = store.load(REGISTER, project=None if review or args.migrate else dashboard_row, review=review)
     if args.migrate:
         text = blocks.migrate(json.dumps(register, ensure_ascii=False, indent=2))
         register = json.loads(text, object_pairs_hook=unique)
@@ -822,13 +828,13 @@ def main():
         sharing.review(register, report, args.review_sharing, args.target, args.variants, args.notes, args.evidence,
                        inactive=args.inactive)
         evaluate(register, index, records)
-        blocks.save_links(REGISTER, register)
+        blocks.save_links(REGISTER, register, reason=f"Sharing {args.review_sharing}: {args.notes} {args.evidence}")
         return
     if args.reconcile:
         blocks.accept(register, report, args.reconcile, args.notes, args.evidence)
         reference(args.evidence)
         evaluate(register, index, records)
-        blocks.save_links(REGISTER, register)
+        blocks.save_links(REGISTER, register, reason=f"Reconcile {args.reconcile}: {args.notes} {args.evidence}")
         return
     register = blocks.effective(register, report)
     sharing_rows = list(sharing.inventory(register))

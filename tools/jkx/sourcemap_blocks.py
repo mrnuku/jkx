@@ -202,9 +202,14 @@ def render_links(text, register):
     return text
 
 
-def save_links(path, register, text=None):
+def save_links(path, register, text=None, *, reason="JKX block review"):
+    import sourcemap_store as store
+    if store.trial(path):
+        if text is not None:
+            raise ValueError("File migration is unavailable for schema 6 trials")
+        store.write(path, register, reason=reason)
+        return
     if path.is_dir():
-        import sourcemap_store as store
         if text is None:
             original = store.load(path)
             for before, after in zip(original["responsibilities"], register["responsibilities"], strict=True):
