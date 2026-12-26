@@ -247,6 +247,40 @@ def check_interface_images(files, owners, title):
                 raise ValueError(f"{key} uses non-retail image {slot}")
 
 
+def check_chunk_owners(files, owners, title):
+    """Keep the original bank slots and include meshes outside the playable scenes."""
+    groups = {"metal1": "metal/metal1", "metal2": "metal/metal2", "white": "metal/wmetal1",
+              "rock1": "rock/rock1", "rock2": "rock/rock2", "rock3": "rock/rock3",
+              "crate1": "crate/crate1", "crate2": "crate/crate2"}
+    root = f"models/{title}/chunks/"
+    bank = {f"model_{group}_{slot}": f"{root}{stem}_{slot}.lwo"
+            for group, stem in groups.items() for slot in range(1, 5)}
+    for scene in (("kejim_post",) if title == "jk2" else ("yavin1", "yavin1b")):
+        key = f"def/{title}/{scene}_chunks.def"
+        with ZipFile(files[owners[key]]) as archive:
+            fields = re.findall(r'"(model_\w+)"\s+"([^"]+)"', archive.read(key).decode())
+            if len(fields) != len(bank) or dict(fields) != bank:
+                raise ValueError(f"Incorrect debris bindings in {key}")
+    if title == "jk2":
+        with ZipFile(files["assets_jk21.pk4"]) as models:
+            for index in range(4):
+                suffix = f"_{index}" if index else ""
+                key = f"effects/jk2/kejim_post_chunks_grateexplode{suffix}.fx"
+                mesh = bank[f"model_metal1_{index + 1}"]
+                with ZipFile(files[owners[key]]) as archive:
+                    effect = archive.read(key).decode()
+                stage = re.search(r'material "([^"]+)" model "' + re.escape(mesh) + '"', effect)
+                if not stage or stage[1].encode() + b"\0" not in models.read(mesh):
+                    raise ValueError(f"Broken debris material or model binding in {key}")
+    expected = set(bank.values()) | {root + f"generic/chunks_{slot}.lwo" for slot in (1, 2)}
+    if title == "jk3":
+        expected.update(root + f"rock/rock{slot}.lwo" for slot in (4, 5))
+    actual = {name for name in owners if name.startswith(root) and name.endswith(".lwo")}
+    if actual != expected or any(name.startswith("models/chunks/") for name in owners):
+        raise ValueError(f"Unexpected debris inventory for {title}: {sorted(actual ^ expected)}")
+    return expected
+
+
 def check_item_owners(files, owners, title):
     """Every ordinary retail item belongs to the title, even without a placement."""
     expected = set("a_pwr_converter a_shield_converter battery binoculars datapad energy_cell forcegem key "
@@ -258,10 +292,11 @@ def check_item_owners(files, owners, title):
               if owner == pack and key.startswith(prefix) and key.endswith(".lwo")}
     if expected != actual:
         raise ValueError(f"{pack} item coverage differs by {sorted(expected ^ actual)}")
+    chunks = check_chunk_owners(files, owners, title)
     with ZipFile(files[pack]) as archive:
         pickups = {f"models/{title}/weapons2/{name}.lwo" for name in
                    ("blaster_r/blaster_w", "heavy_repeater/heavy_repeater_w", "merr_sonn/merr_sonn_w")}
-        for key in sorted({prefix + stem + ".lwo" for stem in expected} | pickups):
+        for key in sorted({prefix + stem + ".lwo" for stem in expected} | pickups | chunks):
             if owners.get(key) != pack:
                 raise ValueError(f"{key} must come from the PK3 item pass in {pack}")
             mesh = archive.read(key)
@@ -609,6 +644,9 @@ def launch(q4, profile, cache, logs, label, command):
 
 
 def check_item_reuse(log, title):
+    chunks = re.search(rf"jkxQ3Convert: {title} reused (\d+) retail chunk bindings", log)
+    if not chunks or int(chunks[1]) < (32 if title == "jk2" else 64):
+        raise ValueError(f"{title} did not reuse its complete debris banks")
     match = re.search(rf"jkxQ3Convert: {title} reused (\d+) retail item bindings", log)
     if not match or not int(match[1]):
         raise ValueError(f"{title} did not consume the PK3 item bindings during scene export")

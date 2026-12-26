@@ -1345,6 +1345,17 @@ now use one model selector. The native graph fixture in
 Academy setup models, the remaining model and animation load jobs,
 53 common Yavin images and 1,453 shared image jobs across titles.
 
+Combined run `.tmp/jkx/retail-pack/20261226T011908.796687Z` installed
+43,225 members in 17 packs (7,631,617,907 bytes) in 485.109 seconds
+and reopened offline in 2.906 seconds. The worker reused 32 Outcast and
+64 Academy chunk bindings. All 64 existing meshes and their materials
+matched the earlier packs byte for byte. Six additional meshes plus
+their materials and image receipts came from the archives without a
+scene request. Only the Kejim bank and four grate effects changed
+existing contents, all by title qualification of the model path.
+Keep map-object source eligibility, scene material sharing and generated
+derivatives open. Check packed rendering in Q9.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held
