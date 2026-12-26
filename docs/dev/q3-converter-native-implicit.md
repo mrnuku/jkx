@@ -80,3 +80,20 @@ and `fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6`,
 respectively. Full retail material coverage and rendered appearance remain open,
 as do authored lighting, grids, visibility and rebuilt campaign qualification.
 Native Linux/macOS execution remains unqualified.
+
+## Academy survey behavior
+
+For a BSP texture with no explicit shader and no matching image, the Academy
+renderer resolves the implicit lookup to its default shader. The converter
+reproduces the 16 × 16 bordered image from `R_CreateDefaultImage` and reports
+the missing source. This case is limited to extensionless non-sky BSP texture
+names under `textures/`. An image that exists but cannot be decoded still fails.
+
+Surface emission is a separate compiler input. For missing Academy light
+images the converter checks the authored editor image, then the shader image
+and finally q3map2's white default, warning on substitution. The resulting
+light is independent of the visible default image.
+
+Sky cloud layers use Raven's shell projection and texture modifiers. Sight
+surfaces use the active Academy viewer's power state. Neither condition changes
+the static flood used by the [map survey](jkx-map-survey.md).

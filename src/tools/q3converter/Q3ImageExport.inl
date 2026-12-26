@@ -262,6 +262,8 @@ static bool ExportReflectionCube( assetSet_t &assets, const materialPlan_t &plan
 								  idVec3( 0, 0, -1 ), idVec3( 0, -1, 0 ), idVec3( 0, -1, 0 ) };
 	idList<byte> facePixelsRgba;
 	facePixelsRgba.SetNum( edge * edge * 4 );
+	const bool scaledOverlay =
+		plan.nativeReflectionStage > 0 && ( plan.reflectionScale[ 0 ] != 1 || plan.reflectionScale[ 1 ] != 1 );
 	for ( int face = 0; face < 6; ++face ) {
 		imageWork -= facePixels;
 		for ( int y = 0; y < edge; ++y ) {
@@ -273,13 +275,17 @@ static bool ExportReflectionCube( assetSet_t &assets, const materialPlan_t &plan
 				const float s		  = ( 2.0f * x + 1.0f ) / edge - 1.0f;
 				idVec3		direction = centers[ face ] + sAxes[ face ] * s + tAxes[ face ] * t;
 				direction.Normalize( );
-				// Academy's backing stage uses RB_CalcEnvironmentTexCoords before tcMod scale.
-				const int	u = plan.nativeReflectionStage == 0
-									? int( ( 0.5f + 0.5f * direction.y ) * plan.reflectionScale[ 0 ] * width ) % width
-									: int( ( 1.0f + 0.5f * direction.x ) * width ) % width;
-				const int	v = plan.nativeReflectionStage == 0
-									? int( ( 0.5f - 0.5f * direction.z ) * plan.reflectionScale[ 1 ] * height ) % height
-									: int( ( 1.0f + 0.5f * direction.y ) * height ) % height;
+				// Apply tcMod scale to Raven's environment coordinates before wrapping the source image.
+				int u, v;
+				if ( plan.nativeReflectionStage == 0 || scaledOverlay ) {
+					const float sCoord = ( 0.5f + 0.5f * direction.y ) * plan.reflectionScale[ 0 ];
+					const float tCoord = ( 0.5f - 0.5f * direction.z ) * plan.reflectionScale[ 1 ];
+					u				   = int( ( sCoord - idMath::Floor( sCoord ) ) * width ) % width;
+					v				   = int( ( tCoord - idMath::Floor( tCoord ) ) * height ) % height;
+				} else {
+					u = int( ( 1.0f + 0.5f * direction.x ) * width ) % width;
+					v = int( ( 1.0f + 0.5f * direction.y ) * height ) % height;
+				}
 				const byte *source = pixels.Ptr( ) + ( v * width + u ) * 4;
 				byte	   *dest   = facePixelsRgba.Ptr( ) + ( y * edge + x ) * 4;
 				const float gain =
@@ -319,7 +325,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 	int				 sizes[ 6 ];
 	char			 hashes[ 6 ][ 65 ];
 	bool			 fallback[ 6 ] = { false };
-	idStr			 paths[ 9 ];
+	idStr			 paths[ 10 ];
 	idStr			 cube = outputNamespace.Assets( "textures" ) + stem + "/sky";
 	// Each scene still resolves and verifies its own sky. SelectScene merges
 	// equal faces into the title bank only after comparing their output bytes.
@@ -452,8 +458,35 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 	}
 	encoded.Clear( );
 	pixels.Clear( );
+	// Keep the cloud layer independent from the camera cube. The view and
+	// time both affect its coordinates, including when several skies reuse a cube.
+	int outputCount = 9;
+	if ( success && plan.stages.Num( ) ) {
+		assetReference_t cloud;
+		int				 width, height;
+		success = assets.Image( plan.stages[ 0 ].image, cloud ) && !cloud.builtin &&
+				  ReadSourcePixels( assets, cloud, budget - held, encoded, pixels, width, height, work, peak, imageWork,
+									settings );
+		if ( success ) {
+			bool borrowed = false;
+#ifdef JKX_SETUP
+			borrowed = InstalledImage( cloud.name, encoded, paths[ 9 ] );
+#endif
+			if ( !borrowed ) {
+				idStr extension;
+				idStr( cloud.name ).ExtractFileExtension( extension );
+				paths[ 9 ] = outputNamespace.Assets( "textures" ) + stem + "/cloud." + extension;
+				success	   = fileSystem->ReadFile( paths[ 9 ], NULL ) < 0 &&
+							 fileSystem->ReadFile( paths[ 9 ] + ".pending", NULL ) < 0;
+				++outputCount;
+			}
+		}
+		if ( !success ) {
+			common->Warning( "jkxQ3Convert: cannot export sky cloud layer %s", plan.stages[ 0 ].image );
+		}
+	}
 	report += va( "\n],\"peakWorkingBytes\":%llu}\n", static_cast<unsigned long long>( peak + held ) );
-	for ( int i = 6; i < 9 && success; ++i ) {
+	for ( int i = 6; i < outputCount && success; ++i ) {
 		idFileLocal file( fileSystem->OpenFileWrite( paths[ i ] + ".pending" ) );
 		if ( static_cast<idFile *>( file ) == NULL ) {
 			success = false;
@@ -461,19 +494,26 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 		}
 		++created;
 		if ( i == 8 ) {
-			const char *resolved[ 6 ];
+			const char *resolved[ 7 ];
 			for ( int face = 0; face < 6; ++face ) {
 				resolved[ face ] = paths[ face ].c_str( );
 			}
+			resolved[ 6 ]					 = paths[ 9 ].c_str( );
 			materialSettings_t writing		 = settings;
 			writing.limits.maximumReferences = work;
 			writing.outputLimit				 = output < writing.outputLimit ? output : writing.outputLimit;
 			materialDiagnostic_t diagnostic;
-			success = WriteMaterial( source, plan, nativeName, resolved, 6, *static_cast<idFile *>( file ), writing,
-									 diagnostic ) &&
+			success = WriteMaterial( source, plan, nativeName, resolved, 6 + plan.stages.Num( ),
+									 *static_cast<idFile *>( file ), writing, diagnostic ) &&
 					  file->Sync( );
 			work -= diagnostic.references;
 			output -= diagnostic.bytesWritten;
+		} else if ( i == 9 ) {
+			success = uint64_t( encoded.Num( ) ) <= output &&
+					  file->Write( encoded.Ptr( ), encoded.Num( ) ) == encoded.Num( ) && file->Sync( );
+			if ( success ) {
+				output -= encoded.Num( );
+			}
 		} else {
 			const shaderRecord_t *record = source.Shader( plan.sourceShader );
 			const void			 *data =
@@ -485,7 +525,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 			}
 		}
 	}
-	for ( int i = first; i < 9 && success; ++i ) {
+	for ( int i = first; i < outputCount && success; ++i ) {
 		success = fileSystem->PromoteFile( paths[ i ] + ".pending", paths[ i ] );
 		if ( success ) {
 			++promoted;
@@ -496,7 +536,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 									   ? declManager->FindMaterial( nativeName, false )
 									   : NULL;
 		success = native != NULL && !native->TestMaterialFlag( MF_DEFAULTED ) && native->TestMaterialFlag( MF_SKY ) &&
-				  native->Coverage( ) == MC_OPAQUE && native->GetNumStages( ) == 1 &&
+				  native->Coverage( ) == MC_OPAQUE && native->GetNumStages( ) == 1 + plan.stages.Num( ) &&
 				  idStr::Icmp( native->GetFileName( ), paths[ 8 ] ) == 0;
 	}
 	if ( !success ) {
@@ -512,7 +552,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 	if ( installed && !first ) {
 		ConversionContext( ).skySources.Set( cube, inputs );
 	}
-	for ( int i = first; i < 9; ++i ) {
+	for ( int i = first; i < outputCount; ++i ) {
 		owned.Append( paths[ i ] );
 	}
 	common->Printf( "jkxQ3Convert: generated native sky material %s (6 faces, edge %d; source lighting retained, no "
@@ -580,6 +620,10 @@ static bool InspectRoq( const idList<unsigned char> &bytes, roqInfo_t &info, uin
 }
 
 static materialCoverage_t PlannedCoverage( const materialPlan_t &plan ) {
+	// Native parsing sees forceOpaque after the individual alphaTest stages.
+	if ( plan.ForceOpaque( ) ) {
+		return MC_OPAQUE;
+	}
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		if ( plan.stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
 			return MC_PERFORATED;

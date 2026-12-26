@@ -44,6 +44,7 @@ enum materialBlendFactor_t {
 enum materialAlpha_t {
 	MATERIAL_ALPHA_NONE,
 	MATERIAL_ALPHA_GE128,
+	MATERIAL_ALPHA_GE192,
 	MATERIAL_ALPHA_GT0,
 	MATERIAL_ALPHA_LT128
 };
@@ -141,12 +142,14 @@ struct materialPlan_t {
 	}
 	float					sourceCloudHeight		  = 0;
 	bool					sourceForcefield		  = false;
+	bool					sourceForceSight			   = false;
 	bool					sourceWater				  = false;
 	bool					sourceLava					= false;
 	bool					sourceSlime					   = false;
 	char					sourceFlare[ 512 ]			= { 0 };
 	bool					sourceNoVertexShadows	  = false;
 	bool					sourceOpaqueSort			= false;
+	bool					sourceDecalSort				   = false;
 	bool					sourceSeeThroughSort	  = false;
 	bool					sourceCrystalReflectionUv = false;
 	bool					sourcePolygonOffset		  = false;
@@ -169,6 +172,7 @@ struct materialPlan_t {
 	int						nativeReflectionStage		 = -1;
 	bool					reflectionDoubleModulate	   = false;
 	bool					reflectionModulatesDestination = false;
+	bool					reflectionScreen			   = false;
 	bool					nativeReflectionAlpha		 = false;
 	int						replacedEnvironmentStages	 = 0;
 	int						enabledDetailStages		  = 0;
@@ -196,7 +200,27 @@ struct materialPlan_t {
 	int						excludedLightmapStages = 0;
 	int						retainedLightingLines  = 0;
 	int						editorOnlyLines		   = 0;
-	int						approximations		   = 0;
+	int						approximations			 = 0;
+
+	bool ForceOpaque( ) const {
+		if ( translucent || !stages.Num( ) || stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE ) {
+			return false;
+		}
+		const materialStage_t &base = stages[ 0 ];
+		if ( base.depthWrite && !base.diffuse ) {
+			return true;
+		}
+		// Raven can mask a panel over an opaque backing. Q4's alphaTest also changes
+		// material coverage, so restore it after the stages without removing the mask.
+		if ( base.blend == MATERIAL_OPAQUE && base.frameCount == 1 && !base.inverseAlphaEmission ) {
+			for ( int i = 1; i < stages.Num( ); ++i ) {
+				if ( stages[ i ].alphaTest != MATERIAL_ALPHA_NONE ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 	void Clear( );
 };
 

@@ -6950,6 +6950,7 @@ static void TestShaderRecords( ) {
 								  "q3map_sun 1 0.5 0.25 200 90 45\nq3map_sunExt 1 1 1 100 0 30 2 16\n"
 								  "q3map_lightimage Textures/Lamp_Glow.TGA\nq3map_lightRGB 1 0.5 0.25\n"
 								  "q3map_lightsubdivide 120\nq3map_lightmapSampleSize 16\n"
+								  "lightcolor ( 1 0.5 0.25 )\nq3map_bounce 2\n"
 								  "{\nanimMap 4 one.tga two.tga // frames\n/* split\ncomment */ rgbGen vertex\n"
 								  "tcGen vector (1 0 0)(0 1 0)\n}\n{ map \"textures\\lamp.tga\" }\n"
 								  "customEditorFlag retained\n}\ntextures/lamp{{map $whiteimage}}\n";
@@ -6965,10 +6966,12 @@ static void TestShaderRecords( ) {
 			   view.Equal( view.Directive( directive )->firstToken + 1, "100" ),
 		   "surface brightness metadata lost" );
 	const char				  *keys[]  = { "q3map_sun",		 "q3map_sunext",		 "q3map_lightimage",
-										   "q3map_lightrgb", "q3map_lightsubdivide", "q3map_lightmapsamplesize" };
+										   "q3map_lightrgb", "q3map_lightsubdivide", "q3map_lightmapsamplesize",
+										   "lightcolor",	 "q3map_bounce" };
 	const shaderLightingKind_t kinds[] = { SHADER_LIGHT_SUN, SHADER_LIGHT_SUN_EXT,	 SHADER_LIGHT_IMAGE,
-										   SHADER_LIGHT_RGB, SHADER_LIGHT_SUBDIVIDE, SHADER_LIGHT_OTHER };
-	for ( int i = 0; i < 6; ++i ) {
+										   SHADER_LIGHT_RGB, SHADER_LIGHT_SUBDIVIDE, SHADER_LIGHT_OTHER,
+										   SHADER_LIGHT_RGB, SHADER_LIGHT_OTHER };
+	for ( int i = 0; i < 8; ++i ) {
 		directive = view.FindDirective( 0, -1, keys[ i ] );
 		Check( directive >= 0 && view.LightingKind( directive ) == kinds[ i ],
 			   "authored lighting metadata unclassified" );

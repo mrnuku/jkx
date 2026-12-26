@@ -198,13 +198,25 @@ static bool ReadSurfaceEmission( assetSet_t &assets, const shaderView_t &shader,
 		const int				 editorImage = shader.FindDirective( index, -1, "qer_editorimage" );
 		const shaderDirective_t *editor		 = editorImage >= 0 ? shader.Directive( editorImage ) : NULL;
 		char					 fallback[ 512 ];
-		if ( lightImage < 0 || !editor || editor->tokenCount != 2 ||
-			 !shader.CopyToken( editor->firstToken + 1, fallback, sizeof( fallback ) ) ||
-			 !assets.Image( fallback, reference ) || reference.builtin ) {
-			common->Warning( "jkxQ3Convert: missing surface emission image '%s'", image );
+		if ( editor && ( editor->tokenCount != 2 ||
+						 !shader.CopyToken( editor->firstToken + 1, fallback, sizeof( fallback ) ) ) ) {
 			return false;
 		}
-		common->Warning( "jkxQ3Convert: missing emission image '%s' for '%s', using authored editor image '%s'", image,
+		// q3map2 uses shaderImage when lightImage cannot be loaded. Academy
+		// includes shaders where even the editor image is absent. Its compiler
+		// default is white, so retain the authored surface intensity.
+		if ( !editor || !assets.Image( fallback, reference ) ) {
+			if ( !outputNamespace.academy ) {
+				common->Warning( "jkxQ3Convert: missing surface emission image '%s'", image );
+				return false;
+			}
+			if ( !assets.Image( name, reference ) ) {
+				common->Warning( "jkxQ3Convert: missing emission image '%s' for '%s', using q3map2 white", image, name );
+				return true;
+			}
+			idStr::Copynz( fallback, name, sizeof( fallback ) );
+		}
+		common->Warning( "jkxQ3Convert: missing emission image '%s' for '%s', using shader image '%s'", image,
 						 name, reference.name );
 		idStr::Copynz( image, fallback, sizeof( image ) );
 	}

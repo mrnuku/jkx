@@ -529,8 +529,11 @@ shaderLightingKind_t shaderView_t::LightingKind( int index ) const {
 	if ( Equal( key, "q3map_lightimage" ) ) {
 		return SHADER_LIGHT_IMAGE;
 	}
-	if ( Equal( key, "q3map_lightrgb" ) ) {
+	if ( Equal( key, "q3map_lightrgb" ) || Equal( key, "lightcolor" ) ) {
 		return SHADER_LIGHT_RGB;
+	}
+	if ( Equal( key, "q3map_bounce" ) || Equal( key, "q3map_skylight" ) ) {
+		return SHADER_LIGHT_OTHER;
 	}
 	if ( Equal( key, "q3map_lightsubdivide" ) ) {
 		return SHADER_LIGHT_SUBDIVIDE;

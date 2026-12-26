@@ -45,6 +45,7 @@
 #include "Q3RavenGroup.h"
 #include "Q3RunnerCurve.h"
 #include "Q3RunnerRotation.h"
+#include "Q3DefaultImage.h"
 #include "Q3Material.h"
 #include "Q3Assets.h"
 #include "Q3SourceIndex.h"
@@ -209,7 +210,8 @@ static bool InstalledReflection( assetSet_t &assets, const materialPlan_t &plan,
 	idStr extension;
 	member.ExtractFileExtension( extension );
 	member.StripFileExtension( );
-	const bool backing = plan.nativeReflectionStage == 0;
+	const bool backing =
+		plan.nativeReflectionStage == 0 || plan.reflectionScale[ 0 ] != 1.0f || plan.reflectionScale[ 1 ] != 1.0f;
 	root			   = outputNamespace.Assets( "textures" ) + "reflections/" + member + "/" + extension +
 						 va( "_%d%d_%08x_%08x_%08x/reflection", backing, plan.nativeReflectionAlpha,
 							 idMath_FloatBits( plan.nativeReflectionGain ),
@@ -291,8 +293,13 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	}
 	remainingWork -= diagnostic.references;
 	if ( compiledShader != NULL && ( compiledShader->surfaceFlags & raven::SURF_SKY ) != 0 && !plan.sourceSky ) {
-		common->Warning( "jkxQ3Convert: compiled sky requires a supported authored skybox definition" );
-		return false;
+		// Academy's ShaderForShaderNum resolves the runtime stages by name.
+		// A compiled sky flag can survive a change to an ordinary painted ceiling.
+		if ( !outputNamespace.academy || plan.implicitImage || !plan.stages.Num( ) ) {
+			common->Warning( "jkxQ3Convert: compiled sky requires a supported authored skybox definition" );
+			return false;
+		}
+		common->Warning( "jkxQ3Convert: compiled sky '%s' uses authored flat shader stages", compiledShader->name );
 	}
 	if ( compiledShader != NULL ) {
 		plan.surface = NativeRavenSurface( compiledShader->surfaceFlags );
@@ -301,10 +308,6 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			plan.sourceMaterial = int( compiledShader->surfaceFlags & raven::MATERIAL_MASK );
 		}
 		plan.noMarks = ( plan.surface.flags & SURFACE_NO_MARKS ) != 0;
-	}
-	if ( plan.implicitImage ) {
-		common->Printf( "jkxQ3Convert: implicit image material %s (native relighting approximation)\n",
-						plan.stages[ 0 ].image );
 	}
 	if ( plan.nativeBodyOverride ) {
 		common->Printf( "jkxQ3Convert: composite shader excluded; native lit body uses %s\n", plan.stages[ 0 ].image );
@@ -329,6 +332,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	idList<int>				 mountedGlowPhases;
 	idList<int>				 imageForSlot;
 	const int				 imageCount = MaterialImageCount( plan );
+	bool					 rendererDefault = false;
 	imageForSlot.SetNum( imageCount );
 	int slot = 0;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
@@ -337,6 +341,16 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			const bool		 inverseAlpha = plan.stages[ i ].inverseAlphaEmission;
 			const char		*dependency = plan.stages[ i ].FrameImage( frame );
 			const bool found = materialVideo ? assets.Find( dependency, image ) : assets.Image( dependency, image );
+			if ( shader == -1 && assets.Count( ) > 0 &&
+				 PlanAcademyDefaultImage( outputNamespace.academy, compiledShader, implicitImage, found, plan ) ) {
+				common->Warning( "jkxQ3Convert: implicit BSP shader '%s' has no image, using Academy renderer default",
+								 dependency );
+				rendererDefault		   = true;
+				imageForSlot[ slot++ ] = images.Append( assetReference_t( ) );
+				mountedGlowPhases.Append( -1 );
+				paths.Append( prefix + "renderer_default.tga" );
+				continue;
+			}
 			if ( !found ) {
 				common->Warning( "jkxQ3Convert: missing %s dependency %s", materialVideo ? "RoQ" : "image",
 								 dependency );
@@ -369,6 +383,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			}
 			imageForSlot[ slot++ ] = selected;
 		}
+	}
+	if ( plan.implicitImage && !rendererDefault ) {
+		common->Printf( "jkxQ3Convert: implicit image material %s (native relighting approximation)\n",
+						plan.stages[ 0 ].image );
 	}
 	const idStr	  materialPath = outputNamespace.Assets( "materials" ) + stem + ".mtr";
 	idList<idStr> outputs;
@@ -452,6 +470,19 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	int					  mountedHeight = 0;
 	for ( int i = 0; i < images.Num( ) && success; ++i ) {
 		if ( images[ i ].builtin ) {
+			continue;
+		}
+		if ( rendererDefault ) {
+			academyDefaultPixels_t pixels;
+			AcademyDefaultPixels( pixels );
+			idFileLocal file( fileSystem->OpenFileWrite( paths[ i ] + ".pending" ) );
+			if ( static_cast<idFile *>( file ) == NULL ) {
+				success = false;
+				break;
+			}
+			++created;
+			success = WriteSquareTga( *static_cast<idFile *>( file ), pixels, ACADEMY_DEFAULT_EDGE, remainingImageWork,
+									  remainingOutput, settings );
 			continue;
 		}
 		if ( mountedGlowPhases[ i ] >= 0 ) {

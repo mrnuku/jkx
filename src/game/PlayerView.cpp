@@ -893,6 +893,23 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 			mainView.shaderParms[ jkx::SKY_PORTAL_PARM ] = -1.0f;
 			sceneView									 = &mainView;
 		}
+		if ( gameLocal.gameTitle == jkx::GAME_JK3 ) {
+			// Raven's RDF_ForceSightOn gates SURF_FORCESIGHT in the viewer's
+			// scene, independently of the HUD lens and optional actor glows.
+			if ( sceneView == view ) {
+				mainView = *view;
+			}
+			bool sight = false;
+			if ( !gameLocal.isMultiplayer ) {
+				sight = jkx::ActiveRank( *player, jkx::campaignPower_t::Sight ) > 0;
+			} else if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+				const jkxMultiplayerPlayer &viewer = static_cast<const jkxMultiplayerPlayer &>( *player );
+				const int					until  = viewer.ForceGlowStateMP( ).seeingUntil;
+				sight							   = until && until >= viewer.ForceGlowTimeMP( );
+			}
+			mainView.shaderParms[ 6 ] = sight ? 1.0f : 0.0f;
+			sceneView				  = &mainView;
+		}
 		if ( gameLocal.isMultiplayer ) {
 			if ( portalSky ) {
 				renderView_t portalSkyView = *view;

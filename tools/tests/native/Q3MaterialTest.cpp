@@ -189,6 +189,210 @@ static void KejimDomeFixture( ) {
 		   "Kejim dome emission must animate only the stationary lamp mask" );
 }
 
+static void MaskedOverlayFixture( ) {
+	const char			 authored[] = "textures/test/panel {\n"
+									  "{ map backing\nblendFunc GL_ONE GL_ZERO\n}\n"
+									  "{ map energy\nblendFunc add\ntcMod scroll 5 0.1\n}\n"
+									  "{ map face\nalphaFunc GE128\nblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\n}\n"
+									  "{ map glow\nblendFunc add\n}\n}\n"
+									  "textures/test/grate {\n{ map bars\nalphaFunc GE128\n}\n"
+									  "{ map glow\nalphaFunc GE128\nblendFunc add\n}\n}\n";
+	const char			*images[]	= { "textures/test/base.jpg", "textures/test/energy.jpg", "textures/test/face.tga",
+										"textures/test/glow.jpg" };
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 panel, grate;
+	Check( source.Open( reinterpret_cast<const byte *>( authored ), sizeof( authored ) - 1 ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/panel", images, 4, panel, settings, diagnostic ),
+		   "masked overlay panel failed to export" );
+	panel.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( panel.bytes.Ptr( ) );
+	const char *mask = strstr( text, "blend blend\nalphaTest 0.5\nmap \"textures/test/face.tga\"" );
+	Check( plan.ForceOpaque( ) && mask &&
+			   strstr( mask, "blend add\nmap \"textures/test/glow.jpg\"\n}\nforceOpaque\n}\n" ),
+		   "the panel overlay must keep its alpha test without perforating the backing" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/grate", images + 2, 2, grate, settings, diagnostic ),
+		   "masked grate failed to export" );
+	grate.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( grate.bytes.Ptr( ) );
+	Check( !plan.ForceOpaque( ) && strstr( text, "alphaTest 0.5" ) && !strstr( text, "forceOpaque" ),
+		   "a cutout backing must retain its openings" );
+}
+
+static void ArenaReflectionFixture( ) {
+	const unsigned char authored[] =
+		"textures/test/siding {\n{ map sky tcGen environment }\n{ map $lightmap blendFunc GL_DST_COLOR GL_SRC_COLOR }\n"
+		"{ map siding blendFunc filter }\n}\n"
+		"textures/test/floor {\nsurfaceparm forcefield\n{ map $lightmap }\n{ map plate blendFunc filter }\n"
+		"{ map chrome blendFunc GL_DST_COLOR GL_SRC_COLOR tcGen environment tcMod scale 3 3 }\n}\n"
+		"textures/test/glass {\nsurfaceparm nonopaque\nsurfaceparm forcefield\nsurfaceparm trans\nq3map_nolightmap\n"
+		"{ map chrome blendFunc add tcGen environment }\n{ map pane blendFunc blend }\n}\n"
+		"textures/test/solidglass {\nsurfaceparm forcefield\nq3map_nolightmap\n"
+		"{ map chrome rgbGen const ( 1 1 1 ) tcGen environment }\n}\n";
+	const char			*images[] = { "textures/test/base.tga", "textures/test/cube" };
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 siding, glass, opaque;
+	Check( source.Open( authored, sizeof( authored ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.nativeReflectionStage == 0 && plan.reflectionDoubleModulate && !plan.translucent &&
+			   WriteMaterial( source, plan, "textures/test/siding", images, 2, siding, settings, diagnostic ),
+		   "reflection-backed siding failed to export" );
+	siding.bytes.Append( 0 );
+	const char *light = strstr( reinterpret_cast<const char *>( siding.bytes.Ptr( ) ), "blend diffusemap\nmap _white" );
+	const char *cube  = light ? strstr( light, "blend gl_dst_color, gl_src_color\ntexgen reflect" ) : NULL;
+	Check( cube && strstr( cube, "blend filter\nmap \"textures/test/base.tga\"" ),
+		   "siding must filter the doubled product of light and reflection" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.nativeReflectionStage == 1 &&
+			   plan.reflectionDoubleModulate && plan.reflectionScale[ 0 ] == 3 && plan.reflectionScale[ 1 ] == 3 &&
+			   !plan.reflectionScroll[ 0 ] && !plan.reflectionScroll[ 1 ],
+		   "scaled reflection lost its repeated coordinates" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
+			   WriteMaterial( source, plan, "textures/test/glass", images, 2, glass, settings, diagnostic ),
+		   "reflective security glass failed to export" );
+	glass.bytes.Append( 0 );
+	cube = strstr( reinterpret_cast<const char *>( glass.bytes.Ptr( ) ), "blend add\ntexgen reflect" );
+	Check( cube && strstr( cube, "blend blend\nmap \"textures/test/base.tga\"" ),
+		   "security glass must add its reflection before blending the pane" );
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && !plan.translucent &&
+			   WriteMaterial( source, plan, "textures/test/solidglass", images + 1, 1, opaque, settings, diagnostic ),
+		   "opaque glass reflection failed to export" );
+	opaque.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( opaque.bytes.Ptr( ) ), "blend gl_one, gl_zero\ntexgen reflect" ),
+		   "opaque glass must replace the background" );
+}
+
+static void AcademyOverlayFixtures( ) {
+	const unsigned char authored[] =
+		"textures/test/display {\nq3map_nolightmap\n{ map panel blendFunc blend depthWrite }\n"
+		"{ map light blendFunc add depthWrite glow rgbGen identity }\n"
+		"{ map pulse blendFunc add depthWrite glow rgbGen wave sin 0 0.5 0 1 }\n}\n"
+		"textures/test/cat {\nq3map_nolightmap\ncull twosided\n"
+		"{ map floor blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA depthWrite rgbGen vertex tcMod scale 2 2 }\n}\n"
+		"textures/test/secret {\nsurfaceparm forcesight\npolygonOffset\n"
+		"{ clampmap spark blendFunc add glow rgbGen wave inversesawtooth 0 1.1 0 0.7 tcMod stretch sin 1.05 0 0 0.1 }\n"
+		"{ map light blendFunc add glow rgbGen identity }\n{ map symbol blendFunc blend }\n}\n"
+		"textures/test/chrome {\npolygonOffset\nq3map_nolightmap\n{ map env blendFunc add tcGen environment }\n}\n"
+		"models/test/glass {\nq3map_nolightmap\ncull twosided\n"
+		"{ map models/test/pane blendFunc blend rgbGen lightingDiffuse }\n"
+		"{ map models/test/chrome blendFunc blend detail alphaGen const 0.05 tcGen environment tcMod scale 1.5 1.5 "
+		"}\n}\n"
+		"textures/test/wall {\n{ map $lightmap }\n{ map wall blendFunc filter }\n"
+		"{ map chrome blendFunc GL_DST_COLOR GL_ONE tcGen environment }\n"
+		"{ map spec blendFunc GL_SRC_ALPHA GL_ONE alphaGen lightingSpecular }\n}\n"
+		"models/test/frame {\nq3map_nolightmap\n{ map back tcMod scroll 0.3 0 }\n"
+		"{ map layer blendFunc GL_ONE_MINUS_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA tcMod scroll 0.1 0 }\n"
+		"{ map frame blendFunc GL_ONE_MINUS_SRC_ALPHA GL_SRC_ALPHA rgbGen lightingDiffuse }\n}\n"
+		"models/test/crystal {\nq3map_nolightmap\n{ map env tcGen environment }\n"
+		"{ map models/test/crystal blendFunc blend rgbGen lightingDiffuse }\n}\n"
+		"models/test/mech {\nq3map_nolightmap\n{ map glow blendFunc GL_ONE GL_SRC_COLOR depthWrite tcMod scroll 0.1 "
+		"0.3 }\n"
+		"{ map frame blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse }\n}\n"
+		"models/test/control {\nq3map_nolightmap\n{ map glow blendFunc GL_ONE GL_SRC_COLOR rgbGen wave sin 1 -0.5 1 "
+		"0.24 tcMod stretch sin 2.5 0.5 0 0.32 tcMod rotate 20 }\n"
+		"{ map pulse blendFunc add rgbGen wave sin 1 0.5 1 0.24 tcMod rotate -10 }\n"
+		"{ map frame blendFunc blend rgbGen lightingDiffuse }\n}\n"
+		"textures/test/halfwall {\nq3map_nolightmap\n{ map glow blendFunc GL_ONE GL_SRC_COLOR depthWrite tcMod scroll "
+		"0 2 }\n"
+		"{ map pulse blendFunc GL_DST_COLOR GL_ONE tcMod scroll 0 0.5 }\n"
+		"{ map frame blendFunc blend rgbGen lightingDiffuse }\n}\n"
+		"textures/test/floor2 {\nq3map_nolightmap\n{ map floor rgbGen vertex }\n"
+		"{ map env blendFunc GL_ONE GL_ONE_MINUS_SRC_COLOR tcGen environment }\n"
+		"{ map detail blendFunc blend rgbGen vertex }\n{ map panel blendFunc add glow }\n}\n"
+		"textures/test/tank {\nq3map_nolightmap\n{ map flow tcMod scroll 0 8 }\n"
+		"{ map textures/test/tank blendFunc blend rgbGen lightingDiffuse }\n}\n"
+		"textures/test/holo {\nq3map_nolightmap\n{ map base blendFunc filter depthWrite }\n"
+		"{ map text blendFunc add depthWrite }\n{ clampmap glow blendFunc add depthWrite glow tcMod rotate -10 }\n}\n"
+		"textures/test/prairie {\nq3map_nolightmap\nq3map_onlyvertexlighting\n{ map terrain rgbGen vertex }\n"
+		"{ map grass\nsurfaceSprites flattened 48 24 45 400\nalphaFunc GE192 depthWrite rgbGen exactVertex }\n}\n"
+		"models/test/motor {\nq3map_nolightmap\n{ map tile rgbGen lightingDiffuse tcMod scale 10 10 }\n"
+		"{ map skin blendFunc filter detail rgbGen lightingDiffuse }\n}\n"
+		"textures/test/slime {\nsurfaceparm nonsolid\nsurfaceparm nonopaque\nsurfaceparm slime\nsurfaceparm water\n"
+		"surfaceparm trans\nq3map_nolightmap\nq3map_onlyvertexlighting\nsort decal\ncull twosided\n"
+		"{ map base blendFunc filter rgbGen vertex tcMod turb 2 0.05 0 0.1 }\n"
+		"{ map film blendFunc GL_ONE GL_SRC_ALPHA rgbGen const ( 0.42 0.42 0.42 ) alphaGen const 0.7 "
+		"tcMod turb 0.5 0.03 0 0.3 tcMod scroll 0 -0.25 }\n{ map stars blendFunc add tcMod scroll 0 -1 }\n}\n";
+	const char			*images[] = { "textures/test/base.tga", "textures/test/light.tga", "textures/test/pulse.tga" };
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 display, floor, secret;
+	Check( source.Open( authored, sizeof( authored ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   !plan.translucent &&
+			   WriteMaterial( source, plan, "textures/test/display", images, 3, display, settings, diagnostic ),
+		   "depth-writing animated display rejected" );
+	display.bytes.Append( 0 );
+	Check( plan.ForceOpaque( ) && strstr( reinterpret_cast<const char *>( display.bytes.Ptr( ) ), "forceOpaque\n" ),
+		   "depth-writing display lost coverage" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && !plan.translucent &&
+			   WriteMaterial( source, plan, "textures/test/cat", images, 1, floor, settings, diagnostic ),
+		   "depth-writing premultiplied floor rejected" );
+	floor.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( floor.bytes.Ptr( ) ), "blend gl_one, gl_one_minus_src_alpha" ),
+		   "premultiplied floor lost source blend factors" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.sourceForceSight &&
+			   WriteMaterial( source, plan, "textures/test/secret", images, 3, secret, settings, diagnostic ),
+		   "Sight-only decal rejected" );
+	secret.bytes.Append( 0 );
+	const char *gate = reinterpret_cast<const char *>( secret.bytes.Ptr( ) );
+	for ( int i = 0; i < 3; ++i ) {
+		gate = strstr( gate, "if ( global6 > 0 )" );
+		Check( gate != NULL, "Sight-only decal leaked an ungated stage" );
+		if ( !gate ) {
+			break;
+		}
+		++gate;
+	}
+	Check( PlanMaterial( source, 3, settings, plan, diagnostic ) && plan.nativeReflectionStage == 0 &&
+			   plan.translucent && plan.sourcePolygonOffset,
+		   "reflection decal rejected" );
+	Check( PlanMaterial( source, 4, settings, plan, diagnostic ) && plan.nativeReflectionStage == 1 &&
+			   plan.translucent && plan.reflectionScale[ 0 ] == 1.5f && plan.reflectionScale[ 1 ] == 1.5f,
+		   "model glass lost its scaled reflection" );
+	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && plan.reflectionModulatesDestination &&
+			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].diffuse && plan.stages[ 1 ].sourceAlphaSpecular,
+		   "reflective wall lost its lightingSpecular detail" );
+	Check( PlanMaterial( source, 6, settings, plan, diagnostic ) && plan.stages.Num( ) == 3 &&
+			   !plan.stages[ 0 ].diffuse && plan.stages[ 2 ].sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+			   plan.stages[ 2 ].destinationFactor == FACTOR_SRC_ALPHA,
+		   "scrolling frame lost its inverted alpha overlay" );
+	Check( PlanMaterial( source, 7, settings, plan, diagnostic ) && plan.nativeReflectionStage == 0 &&
+			   !plan.translucent && plan.stages[ 0 ].blend == MATERIAL_ALPHA,
+		   "crystal lost its reflection backing" );
+	for ( int i = 8; i <= 10; ++i ) {
+		Check( PlanMaterial( source, i, settings, plan, diagnostic ) && plan.ForceOpaque( ) == ( i != 9 ) &&
+				   plan.stages[ 0 ].destinationFactor == FACTOR_SRC_COLOR,
+			   "equipment screen lost its depth or blend" );
+	}
+	Check( PlanMaterial( source, 11, settings, plan, diagnostic ) && plan.reflectionScreen &&
+			   plan.nativeReflectionStage == 1 && plan.stages.Num( ) == 3,
+		   "floor lost its screen reflection" );
+	Check( PlanMaterial( source, 12, settings, plan, diagnostic ) && !plan.stages[ 0 ].diffuse && !plan.translucent,
+		   "tank overlay lost its scrolling opaque base" );
+	Check( PlanMaterial( source, 13, settings, plan, diagnostic ) && plan.ForceOpaque( ) && plan.stages.Num( ) == 3,
+		   "filtered screen lost its depth or text layer" );
+	Check( PlanMaterial( source, 14, settings, plan, diagnostic ) && plan.excludedSurfaceSpriteStages == 1 &&
+			   plan.stages[ 0 ].sourceVertexLighting,
+		   "sprite exact vertex color contaminated the receiver" );
+	Check( PlanMaterial( source, 15, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 &&
+			   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].modifiers[ 0 ].values[ 0 ] == 10 &&
+			   !plan.stages[ 1 ].diffuse && plan.stages[ 1 ].blend == MATERIAL_FILTER,
+		   "tiled equipment lost its multiplicative detail skin" );
+	materialFile_t slime;
+	Check( PlanMaterial( source, 16, settings, plan, diagnostic ) && plan.sourceDecalSort &&
+			   WriteMaterial( source, plan, "textures/test/slime", images, 3, slime, settings, diagnostic ),
+		   "decal-sorted water rejected" );
+	slime.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( slime.bytes.Ptr( ) ), "sort decal\n" ),
+		   "water lost its decal sort" );
+}
+
 static void AuthoredGlowFixtures( ) {
 	const char authored[] =
 		"textures/kejim/stars_scroll {\nq3map_nolightmap\n"
@@ -418,7 +622,10 @@ static void GeneratedProfileFixture( ) {
 	}
 }
 
+#include "Q3DefaultImageTest.inl"
+
 int MaterialFixtures( ) {
+	TestAcademyDefaultImage( );
 	GeneratedProfileFixture( );
 	{
 		const char			 shader[] = "models/test/engine { q3map_nolightmap\nq3map_onlyvertexlighting\n"
@@ -458,6 +665,9 @@ int MaterialFixtures( ) {
 	PortalMaterialFixture( );
 	AcademyWaterFixture( );
 	ViewWeaponShadowFixture( );
+	MaskedOverlayFixture( );
+	ArenaReflectionFixture( );
+	AcademyOverlayFixtures( );
 	AuthoredGlowFixtures( );
 	MountedGlowFixture( );
 	const char generatorText[] =
@@ -1426,6 +1636,30 @@ int MaterialFixtures( ) {
 			   plan.stages[ 0 ].constantRgb && !plan.stages[ 0 ].constantAlpha &&
 			   memcmp( plan.stages[ 0 ].color, light, sizeof( light ) ) == 0,
 		   "opaque vertex alpha must leave backdrop texture coverage intact" );
+	const unsigned char plantDecal[] =
+		"textures/test/plants {\nsurfaceparm noimpact\nsurfaceparm nomarks\nsurfaceparm trans\n"
+		"polygonOffset\nq3map_nolightmap\nq3map_alphashadow\nq3map_onlyvertexlighting\n"
+		"{ map plants\nblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\nrgbGen vertex\n}\n"
+		"{ map plants\nblendFunc GL_SRC_ALPHA GL_ONE\ndetail\nalphaGen lightingSpecular\n}\n}\n";
+	const char	  *plantImages[] = { "textures/test/plants.tga", "textures/test/plants.tga" };
+	materialFile_t plantOutput;
+	forestSettings.vertexAlphaIsOpaque = false;
+	Check( source.Open( plantDecal, sizeof( plantDecal ) ) &&
+			   PlanMaterial( source, 0, forestSettings, plan, diagnostic ) && plan.translucent &&
+			   plan.stages.Num( ) == 2 && !plan.nativeSpecular &&
+			   WriteMaterial( source, plan, "textures/test/plants", plantImages, 2, plantOutput, forestSettings,
+							  diagnostic ),
+		   "vertex-lit ground decal was rejected" );
+	plantOutput.bytes.Append( 0 );
+	const char *plantText = reinterpret_cast<const char *>( plantOutput.bytes.Ptr( ) );
+	Check( strstr( plantText, "polygonOffset 1\n" ) && strstr( plantText, "blend blend\nvertexColor\n" ) &&
+			   strstr( plantText, "blend specularmap\nmap \"textures/test/plants.tga\"" ) &&
+			   !strstr( plantText, "forceOpaque" ),
+		   "ground decal lost its vertex alpha, offset or highlight" );
+	forestSettings.vertexAlphaIsOpaque = true;
+	Check( PlanMaterial( source, 0, forestSettings, plan, diagnostic ) && !plan.stages[ 0 ].vertexColor &&
+			   plan.stages[ 0 ].constantRgb && plan.stages[ 0 ].color[ 1 ] == light[ 1 ],
+		   "ground decal lost brush lighting despite opaque vertex alpha" );
 	const unsigned char badProjection[] =
 		"textures/invalid {\nq3map_tcGen ivector ( 0 0 0 ) ( 0 256 0 )\n{map a.tga}\n}\n";
 	Check( source.Open( badProjection, sizeof( badProjection ) ) &&
@@ -1545,7 +1779,12 @@ int MaterialFixtures( ) {
 		"test/orphan {\n{ map terrain }\n{ map grass\nssWind .4\n}\n}\n"
 		"test/unknown {\n{ map terrain }\n{ map grass\nsurfaceSprites vertical 2 2 30 200\nssMissing 7\n}\n}\n"
 		"test/spriteonly {\n{ map grass\nsurfaceSprites oriented 2 2 30 200\n}\n}\n"
-		"test/nativecutoff {\n{ map terrain alphaFunc GE192 }\n}\n";
+		"test/nativecutoff {\nsurfaceparm nonopaque\nsurfaceparm trans\ncull twosided\n"
+		"{ map grate alphaFunc GE192 blendFunc GL_ONE GL_ZERO depthWrite rgbGen identity }\n"
+		"{ map $lightmap blendFunc GL_DST_COLOR GL_ZERO depthFunc equal }\n}\n"
+		"test/dunes {\nq3map_nolightmap\nq3map_onlyvertexlighting\n{ map sand rgbGen vertex }\n"
+		"{ clampmap shrub\nsurfaceSprites flattened 20 32 200 1200\nssVariance 0.4 1.5\nssWind 0.75\n"
+		"alphaFunc GE192\nblendFunc blend\ndepthWrite\nrgbGen vertex\n}\n}\n";
 	Check( source.Open( receiverStages, sizeof( receiverStages ) ) &&
 			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
 			   MaterialImageCount( plan ) == 1 && plan.excludedSurfaceSpriteStages == 2 &&
@@ -1562,9 +1801,16 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "malformed surface sprite stage or missing receiver was accepted" );
 	}
-	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED &&
-			   source.Equal( diagnostic.token, "ge192" ),
-		   "sprite-only alpha cutoff accepted on a native draw stage" );
+	materialFile_t grate192;
+	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/grate", images, 1, grate192, settings, diagnostic ),
+		   "native grate cutoff rejected" );
+	grate192.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( grate192.bytes.Ptr( ) ), "alphaTest 0.75\n" ),
+		   "native grate lost the GE192 threshold" );
+	Check( PlanMaterial( source, 6, settings, plan, diagnostic ) && plan.excludedSurfaceSpriteStages == 1 &&
+			   plan.stages.Num( ) == 1,
+		   "flattened sprites replaced the receiver" );
 	const unsigned char retailCompatibility[] =
 		"test/lava {\nsurfaceparm lava\nsort opaque\nq3map_flare gfx/fx/flare\n{ map a }\n}\n"
 		"test/replace {\n{ map a blendFunc add }\n{ map b blendFunc GL_ONE GL_ZERO }\n}\n"
@@ -1756,7 +2002,9 @@ int MaterialFixtures( ) {
 		"textures/missing {\nsurfaceparm sky\n}\n"
 		"textures/inner {\nskyParms textures/sky/day 512 textures/sky/inner\n}\n"
 		"textures/negative {\nskyParms textures/sky/day -1 -\n}\n"
-		"textures/normal {\nnotc\n{map panel.tga}\n}";
+		"textures/normal {\nnotc\n{map panel.tga}\n}\n"
+		"textures/cloudsky {\nsurfaceparm sky\nnotc\nskyParms textures/sky/day 128 -\n"
+		"{map cloudlayer2 blendFunc blend tcMod scroll 0 0.00225 tcMod scale 4 4}\n}\n";
 	Check( source.Open( skies, sizeof( skies ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   plan.sourceSky && plan.sourceNoCompression && plan.stages.Num( ) == 0 && plan.sourceCloudHeight == 512 &&
 			   plan.noShadows && plan.nonSolid && strcmp( plan.skyBox, "textures/sky/day" ) == 0 &&
@@ -1795,6 +2043,20 @@ int MaterialFixtures( ) {
 	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && !plan.sourceSky && plan.skyBox[ 0 ] == '\0' &&
 			   plan.sourceNoCompression,
 		   "sky state leaked to a regular uncompressed material" );
+	const char *cloudImages[] = {
+		cube[ 0 ], cube[ 1 ], cube[ 2 ], cube[ 3 ], cube[ 4 ], cube[ 5 ], "textures/test/cloud.png" };
+	materialFile_t	   cloudy;
+	materialSettings_t portalSky = settings;
+	portalSky.academySky		 = true;
+	Check( PlanMaterial( source, 6, portalSky, plan, diagnostic ) && plan.sourceCloudHeight == 128 &&
+			   !WriteMaterial( source, plan, "textures/test/sky", cloudImages, 6, cloudy, portalSky, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/sky", cloudImages, 7, cloudy, portalSky, diagnostic ),
+		   "cloud dependency missing or ignored" );
+	cloudy.bytes.Append( 0 );
+	const char *cloud = strstr( reinterpret_cast<const char *>( cloudy.bytes.Ptr( ) ),
+								"if ( global7 >= 0 )\ntexgen skyCloud 128\nblend blend" );
+	Check( cloud && strstr( cloud, "scale 4, 4\nscroll " ) && strstr( cloud, "map \"textures/test/cloud.png\"" ),
+		   "cloud layer lost its gate, projection, transform order or image" );
 	const unsigned char openSky[] =
 		"textures/test/sky {\nsurfaceparm sky\nsun 255 255 255 355 345 85\nskyParms - 512 -\n}\n";
 	materialFile_t skyMask;
