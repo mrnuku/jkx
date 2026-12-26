@@ -118,9 +118,9 @@ def reports(register):
         view["_candidates"]["summary"][variant] = Counter(counts)
     rendered = sm.render(view, *inputs, reverse_rows=pinned_reverse(sm, view, data))
     rows = list(sm.sharing.inventory(view))
-    return dict(dashboard=hashlib.sha256(rendered.encode()).hexdigest(),
-                ownershipReport=digest(owners.markdown(owners.inventory(rows))),
-                placements=len(rows), blocks=len(report["results"]))
+    return rendered, dict(dashboard=hashlib.sha256(rendered.encode()).hexdigest(),
+                          ownershipReport=digest(owners.markdown(owners.inventory(rows))),
+                          placements=len(rows), blocks=len(report["results"]))
 
 
 def compare():
@@ -129,11 +129,13 @@ def compare():
     if (trial / "legacy-commits.tsv").read_bytes() != (LEGACY / "legacy-commits.tsv").read_bytes():
         raise ValueError("Commit aliases differ")
     baseline = legacy(LEGACY, project=store.live_row, split=store.SPLIT)
-    original = dict(**summary(baseline), **reports(baseline))
+    legacy_text, legacy_reports = reports(baseline)
+    original = dict(**summary(baseline), **legacy_reports)
     del baseline
     snapshot = store.load(project=store.live_row)
-    current = dict(**summary(snapshot), **reports(snapshot))
-    if original != current or before != pin():
+    current_text, current_reports = reports(snapshot)
+    current = dict(**summary(snapshot), **current_reports)
+    if original != current or legacy_text != current_text or before != pin():
         raise ValueError(f"Trial projection drift: {original} vs {current}")
     client, revision, _ = store._connect(trial)
     symbols = {}
@@ -146,6 +148,8 @@ def compare():
     for name, expected in sorted(symbols.items(), key=lambda item: -len(item[1]))[:12]:
         if store._read(client, revision, "lookup", symbol=name) != sorted(expected):
             raise ValueError(f"Reverse lookup mismatch for {name}")
+    import sourcemap_blocks
+    (sourcemap_blocks.OUT / "db10.md").write_text(current_text, encoding="utf8", newline="\n")
     return dict(before=before, revision=revision, reverseLookups=min(12,len(symbols)), **current)
 
 

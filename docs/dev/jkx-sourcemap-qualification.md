@@ -2,36 +2,68 @@
 
 ## Schema 6 qualification
 
-The [public SQL snapshot](https://github.com/mrnuku/jkx-sourcemap-db/tree/cdc5e12b520e8837d4a6f43cab8f77b6964d6cd3)
-preserves schema 5 revision `ced1f7a2`. Keep the existing submodule as the
-production source until DB10 closes. Never merge edits from two independent
-registers implicitly. Repeat the comparison against the current pin at cutover.
+DB10 compared schema 5 [ced1f7a2](https://github.com/mrnuku/jkx-sourcemap/tree/ced1f7a2c0f39caa621674a9a8826173b23078f5)
+with schema 6 [cdc5e12b](https://github.com/mrnuku/jkx-sourcemap-db/tree/cdc5e12b520e8837d4a6f43cab8f77b6964d6cd3).
+The converter checked full records including review history. With identical
+analysis inputs, both stores produced the same live projection, dashboard
+and physical versus observed ownership report for 1,383 responsibilities,
+3,305 block mappings and 6,597 placements. Twelve high-fanout reverse lookups
+matched. All 647 Git evidence revisions resolved on the legacy path and the
+new service. The original pin remains available for rollback.
 
-1. Use resolverator with schema 6 support (tested locally at `8d17cd8`).
-   Clone the snapshot into a separate directory outside the submodule.
-   Set `JKX_SOURCEMAP_TRIAL` to its absolute path and
-   `JKX_SOURCEMAP_INSTANCE` to a separate instance name such as `jkx-db6`.
-2. From the JKX root run `clangd-rslvr --instance jkx-db6 start --sourcemap PATH --database builddir/compile_commands.json --clangd COMPILER`
-   with the checkout path and configured clangd executable. Wait for
-   `clangd-rslvr --instance jkx-db6 sourcemap '{"operation":"status"}'` to report ready.
-3. Run `python tools/jkx/sourcemap_trial.py --compare` and
-   `python tools/jkx/sourcemap_commits.py --check`. The comparison checks the
-   live projection, ownership, sharing, commit aliases and sampled reverse
-   lookups. The converter separately checks complete records including history.
-4. For isolated edit tests only, set `JKX_SOURCEMAP_EDIT=1`. Review via the
-   API and explicitly run `python tools/jkx/sourcemap.py --checkpoint` before
-   inspecting the SQL and manifest diff. Keep compaction separate.
-   Stop the trial instance and unset all three variables to resume the
-   pinned schema 5 workflow. No submodule mutation is required.
+| Comparison at cutover | SHA-256 |
+|---|---|
+| Ordered live register | `68f8b40e3e33ee80e079890b620fb4a7416a8198c27785ef0c9ac2506bac1f24` |
+| Compact dashboard before checkout instructions changed | `50a50ce9665da7551be2f90bf97ab4d0d9cce3665a162d7afe25d147e827b536` |
+| Published dashboard after the local switch | `faad86f584c1c2eb5238533e38dd2ee459a4e05de3b50c9b3ead5a9ce4016336` |
+| Ownership Markdown encoded as a JSON string | `ce6752a8350c886d463f313475fd58b89f6e607c942a2151a379d7eb0840d766` |
 
-The initial conversion retained 1,383 records in 139 SQL files. The largest
-was 8,403,048 bytes. One complete load took 136 seconds and reached about
-1.51 GiB peak working set at readiness. The live comparison matched, including
-12 reverse lookups. All 647 evidence revisions resolved. Two successive
-local label changes appended 899 and 853 bytes respectively, nine lines each,
-with only the manifest also changed. Neither test edit was published.
-These results cover storage and report inputs. Historical reference context
-verification and full incremental analysis qualification remain open.
+The previous checked-in dashboard predates later register reviews. Both
+backends showed 171 pending sharing targets instead of 182. Presentation
+accounted for seven and weapons for four. Implementation scores stayed
+unchanged. The comparison used the same saved block and candidate analysis
+and validated reverse discovery against the JKX sources at `e07935edb`,
+the previous dashboard revision. The normal live checks still enforce
+current source digests. Fourteen later changes require review by the
+presentation, weapons and Jedi owners before using those targets for L1.
+Recheck the changed media paths and consumers, then rerun the live dashboard.
+Historical Outcast compiler compatibility and full incremental analysis
+benchmarks remain resolverator work, independent of storage equivalence.
+
+The default workspace passed the link audit and the empty checkpoint
+returned zero with a clean submodule. The Python suite passed 115 checks,
+with two opt-in live tests skipped. A separate live inline run found 67
+unchanged or relocated targets out of 70. Its strict assertion failed.
+The same stored descriptors were present before migration. Keep the
+following source reviews open and rerun `JKX_LIVE_INLINE=1` after review.
+
+| Target | Owner and next check |
+|---|---|
+| `npc.hazard-throw.sp.inline`, `npc.troop-flank.sp.inline` | NPC team. Compare the additional boolean argument of `StartReaction` from `206c6d803` at both callers. Only the dependency signature changed. |
+| `jedi.scepter-contact.sp.inline` | Converter and Jedi teams. Verify the `BossEffect` sound binding through `BindCampaignSound` against the pre-Q6 effect export. The function body and dependencies changed. |
+
+The snapshot has 139 SQL files with a maximum size of 8,403,048 bytes.
+The public clone loaded in 138 seconds. Two trial label edits appended
+899 and 853 bytes in separate checkpoints, nine lines each, plus manifest
+updates. Neither edit was published.
+
+To repeat DB10, keep a separate clean legacy checkout at
+`tools/jkx/sourcemap` on the original pin. With the new service ready,
+the inventory refreshed and the matching local `blocks.json` and
+`candidates.json` under `.tmp/sourcemap/`, run
+`python tools/jkx/sourcemap_trial.py --compare`. This reads both stores.
+It writes the matched report to `.tmp/sourcemap/db10.md` only after all
+comparisons pass. This historical report is separate from live `--write`.
+For a separate SQL trial set `JKX_SOURCEMAP_TRIAL` to an absolute directory
+and `JKX_SOURCEMAP_INSTANCE` to its own service. Only enable
+`JKX_SOURCEMAP_EDIT=1` for intentional trial edits. Clear these variables
+to resume the pinned checkout.
+
+To roll back, checkpoint and preserve any pending work, stop the service
+and select the pre-switch JKX revision `901b4ee70`. Run
+`git submodule update --init -- tools/jkx/sourcemap` and verify the pin
+with `git submodule status` before using the schema 5 tools. Never replay a
+schema 6 journal into a different checkout.
 
 Group related changes into batches that share fixtures. A campaign can span
 several batches that use the same maps or multiplayer sessions. Agree on the
@@ -106,8 +138,8 @@ python tools/jkx/sourcemap.py --check-batches
 Discovery writes a local summary and queue to `.tmp/sourcemap/batches.md` and
 `.tmp/sourcemap/batches.json`. Write replaces only the marked X0–X12 section
 of the roadmap. Check regenerates the queue and rejects a stale section. All
-three use stored schema 5 evidence, so they require neither the game assets
-nor a live clangd session. Run the separate source checks below before
+three use the running register service without loading game assets or
+requesting fresh compiler analysis. Run the separate source checks below before
 accepting changes to the underlying decisions.
 
 Each batch has a `work` object keyed by stable responsibility ID. Each entry
@@ -148,16 +180,21 @@ check leaves live fingerprint reconciliation and qualification outstanding.
 
 ## Register checkout and publication
 
-The public [sourcemap repository](https://github.com/mrnuku/jkx-sourcemap.git)
-holds the schema 5 register. JKX pins one data commit at
-`tools/jkx/sourcemap/`. Ordinary builds work without this submodule.
-Initialize it before running register, inventory or dashboard checks.
-From a clean JKX checkout, run
+The public [schema 6 register](https://github.com/mrnuku/jkx-sourcemap-db)
+is pinned at `tools/jkx/sourcemap-db/`. Builds do not require this checkout.
+Use clangd-resolverator with the schema 6 service (qualified locally at
+`8d17cd8`). From the JKX root run
 
 ```sh
-git submodule update --init -- tools/jkx/sourcemap
-git submodule status -- tools/jkx/sourcemap
+git submodule update --init -- tools/jkx/sourcemap-db
+git submodule status -- tools/jkx/sourcemap-db
+clangd-rslvr --instance jkx start --database builddir/compile_commands.json --clangd "$CLANGD_PATH" --sourcemap tools/jkx/sourcemap-db
+clangd-rslvr --instance jkx sourcemap '{"operation":"status"}'
 ```
+
+Wait for `ready`. Stop an older instance before starting with a new path.
+Use one writer per checkout. Checkpoint before changing pins, stop the
+instance and restart after checkout so SQLite loads the new manifest.
 
 Repeat after switching JKX revisions. A leading space in the status output
 means the checkout matches the recorded commit. A leading `-` means the
@@ -184,13 +221,14 @@ history. Verify both checkouts before retiring the old one.
 
 ### Updating the register
 
-Use the [JKX store](../../tools/jkx/sourcemap_store.py) to load the
-register with `sourcemap_store.load()` and save it with
-`sourcemap_store.write(sourcemap_store.ROOT, register)`. The writer
-maintains the order in `index.json` and chooses partitions automatically,
-targeting 10–20 MiB. Review additions, removals and changed files together
-when a partition splits. Use stable responsibility and block IDs in
-evidence so it survives a change in file boundaries.
+Use the [JKX adapter](../../tools/jkx/sourcemap_store.py) for reads and
+review commands. Use `load(project=live_row)` for reports and
+`load(review=True)` with `write(ROOT, register, reason=...)` for block
+reviews. Fetch individual histories through the service. Changes are
+journaled locally. Run `python tools/jkx/sourcemap.py --checkpoint` to
+export them. Inspect the SQL tail and manifest together. Reserve
+`compact-preview` and `compact` for separate maintenance checkpoints.
+Never edit generated SQL directly.
 
 1. Create a work branch inside the submodule from the pinned commit.
    Review the data diff and run the [reproduction checks](jkx-sourcemap.md#reproduction)
@@ -199,8 +237,8 @@ evidence so it survives a change in file boundaries.
 2. Commit the reviewed data in the submodule and publish it to the public
    repository first. If contributors use a fork, wait for the data change
    to land upstream and check out the resulting public commit.
-3. In JKX, stage the pointer with `git add -- tools/jkx/sourcemap`.
-   Review `git diff --cached --submodule=log -- tools/jkx/sourcemap`.
+3. In JKX, stage the pointer with `git add -- tools/jkx/sourcemap-db`.
+   Review `git diff --cached --submodule=log -- tools/jkx/sourcemap-db`.
    Include the pointer in the JKX commit with its corresponding code,
    crosswalk and refreshed dashboard. Publish JKX only when a clean clone
    can fetch the exact data commit. Record both revisions for qualification.

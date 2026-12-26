@@ -4,6 +4,8 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
+[DB10 storage comparison](jkx-sourcemap-qualification.md#schema-6-qualification) uses saved analysis and reverse evidence at `e07935edb`. Fourteen current-source changes await review.
+
 ## Milestone
 
 Pending means the responsibility register is incomplete. Only approved scope unlocks milestone percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.
@@ -357,19 +359,19 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Player | 101 | 120 | 109 | 1 | 45 | 4 | 17 | 66 | 97 | 8 | 0 | 2 |
 | Combat | 26 | 46 | 39 | 0 | 0 | 0 | 0 | 18 | 12 | 7 | 0 | 7 |
 | World | 467 | 477 | 244 | 0 | 73 | 50 | 27 | 159 | 307 | 213 | 4 | 5 |
-| Presentation | 608 | 252 | 504 | 16 | 117 | 48 | 33 | 192 | 190 | 139 | 3 | 86 |
+| Presentation | 614 | 252 | 504 | 16 | 117 | 48 | 33 | 193 | 190 | 139 | 3 | 79 |
 | Systems | 76 | 93 | 57 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 1 |
 | Npc | 12 | 388 | 7 | 0 | 71 | 120 | 0 | 392 | 432 | 375 | 1 | 0 |
 | Jedi | 0 | 132 | 5 | 0 | 11 | 6 | 0 | 103 | 162 | 69 | 0 | 0 |
 | Saber | 181 | 87 | 139 | 0 | 137 | 10 | 15 | 106 | 94 | 6 | 0 | 47 |
-| Weapon | 309 | 249 | 256 | 0 | 9 | 4 | 4 | 45 | 95 | 4 | 0 | 8 |
+| Weapon | 313 | 249 | 256 | 0 | 9 | 4 | 4 | 45 | 95 | 4 | 0 | 4 |
 | Force | 29 | 133 | 155 | 1 | 1 | 0 | 4 | 78 | 41 | 5 | 0 | 9 |
 | Mission | 16 | 412 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 382 | 0 | 15 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
 | Modes | 0 | 7 | 233 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 1 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 136 | 0 | 0 | 1 |
-| Total | 1825 | 2449 | 2091 | 18 | 644 | 249 | 143 | 1315 | 1943 | 1215 | 13 | 182 |
+| Total | 1835 | 2449 | 2091 | 18 | 644 | 249 | 143 | 1316 | 1943 | 1215 | 13 | 171 |
 
 ### Sharing by variant
 
@@ -377,16 +379,16 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,713 | 5,407 | 57 | 249 |
-| JK2MP | 4,134 | 3,959 | 32 | 143 |
-| JK3SP | 7,409 | 5,407 | 687 | 1,315 |
-| JK3MP | 7,704 | 3,959 | 1,802 | 1,943 |
+| JK2SP | 5,723 | 5,417 | 57 | 249 |
+| JK2MP | 4,144 | 3,969 | 32 | 143 |
+| JK3SP | 7,420 | 5,417 | 687 | 1,316 |
+| JK3MP | 7,714 | 3,969 | 1,802 | 1,943 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 728 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 485 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
+Of 729 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 486 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
 
 Of 1,742 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,342, some decisions in 132 and no confirmed decision in 268. These figures include decisions also used in multiplayer.
 
@@ -394,7 +396,7 @@ Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 737 | 9 |
+| Common | 737 | 8 |
 | SP | 1749 | 7 |
 | MP | 1606 | 8 |
 | JK2 | 1 | 0 |
@@ -637,7 +639,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 
 ## Source reconciliation
 
-Schema 5 tracks three independent reviews per variant. Counts below are pending records, including exclusions. Existing implementation scores and historical gameplay observations remain separate. A pending review neither grants nor removes credit.
+The schema 6 register tracks three independent reviews per variant. Counts below are pending records, including exclusions. Existing implementation scores and historical gameplay observations remain separate. A pending review neither grants nor removes credit.
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
@@ -690,7 +692,7 @@ The detailed function indexes, source links, ownership tables and per-outcome ev
 
 Run `--discover` to refresh `.tmp/sourcemap/discovery.json` and the linked review queue in `.tmp/sourcemap/discovery.md` independently of the live block check. Start with `.tmp/sourcemap/native.md` for direct Q4 and mixed ownership leads, then caller leads. The local file lists every eligible definition by variant, path, symbol and overload. Its queue groups pending definitions by file stem and function name. Candidate callers use unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.
 
-Edit the subsystem register in `tools/jkx/sourcemap/`. From the repository root with the local reference trees and inventory parser dependencies installed, run
+Start the jkx service with `--sourcemap tools/jkx/sourcemap-db`. Use the API for edits and `python tools/jkx/sourcemap.py --checkpoint` for explicit export. From the repository root with the local reference trees and inventory parser dependencies installed, run
 
 ```text
 python tools/jkx/gameplay_inventory.py --write
