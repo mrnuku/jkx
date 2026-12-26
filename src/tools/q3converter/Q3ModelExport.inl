@@ -47,8 +47,8 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	// must still prove byte identity. A scene remap needs the source surfaces.
 	conversionContext_t &context = ConversionContext( );
 	conversionContext_t *parent	 = context.recipe;
-	if ( parent && parent != &context && sourcePath && !modelFrames && !entityModeShader &&
-		 scale == idVec3( 1, 1, 1 ) && StaticRetailModel( logical ) && !context.mods.Num( ) &&
+	if ( parent && parent != &context && sourcePath && !entityModeShader && scale == idVec3( 1, 1, 1 ) &&
+		 ( StaticRetailModel( logical ) || SceneryModel( logical ) ) && !context.mods.Num( ) &&
 		 context.output.academy == parent->recipeAcademy && !parent->sourceRoot.Cmp( base ) &&
 		 ( !outputNamespace.modelRemaps || !outputNamespace.modelRemaps->Num( ) ) &&
 		 ( !placed || ( !placed->runner.placedAngles[ 0 ] && !placed->runner.placedAngles[ 1 ] &&
@@ -58,6 +58,10 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 			if ( item.member.Cmp( logical ) ) {
 				continue;
 			}
+			const int frames = parent->animatedScenery.GetInt( logical );
+			if ( ( frames > 1 ) != ( modelFrames != NULL ) || ( modelFrames && frameScale != 1.0f ) ) {
+				break;
+			}
 			if ( !exists ) {
 				common->Warning( "jkxQ3Convert: missing installed model binding %s", output.c_str( ) );
 				return false;
@@ -65,7 +69,12 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 			if ( placed && placed->extents ) {
 				memcpy( placed->extents, item.extents, sizeof( item.extents ) );
 			}
-			if ( ChunkModel( logical ) ) {
+			if ( modelFrames ) {
+				*modelFrames = frames;
+			}
+			if ( SceneryModel( logical ) ) {
+				++parent->sceneryUses;
+			} else if ( ChunkModel( logical ) ) {
 				++parent->chunkUses;
 			} else {
 				++parent->itemUses;

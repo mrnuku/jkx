@@ -1356,6 +1356,12 @@ existing contents, all by title qualification of the model path.
 Keep map-object source eligibility, scene material sharing and generated
 derivatives open. Check packed rendering in Q9.
 
+Q6 [scenery model ownership](../jkx-world-source-inventory.md#q6-scenery-model-ownership)
+now follows winning PK3 members. Verify the setup model graph and packed
+animation frames for both titles. Keep unsupported shader combinations
+with the native material planner, and check scene-specific derivatives
+and mounted rendering separately.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held
