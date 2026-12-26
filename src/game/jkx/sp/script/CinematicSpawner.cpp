@@ -208,9 +208,30 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( variant == jkx::gameVariant_t::JK2SP ) {
 		jkx::CopySpawnerFullName( args, spawnArgs, definition );
 	}
-	const char *const behaviorKeys[] = { "message",		   "def_security_key", "key_model",	 "snd_key_pickup",
-										 "awakescript",	   "lostenemyscript",  "fleescript", "paintarget",
-										 "source_target3", "opentarget",	   "nodelay",	 "radius" };
+	const char *const behaviorKeys[] = { "behavior",
+										 "blocked_function",
+										 "ffdeath_function",
+										 "ffire_function",
+										 "delayed_function",
+										 "actor_use_function",
+										 "actor_pain_function",
+										 "attack_function",
+										 "victory_function",
+										 "anger_function",
+										 "mindtrick_function",
+										 "death_function",
+										 "message",
+										 "def_security_key",
+										 "key_model",
+										 "snd_key_pickup",
+										 "awakescript",
+										 "lostenemyscript",
+										 "fleescript",
+										 "paintarget",
+										 "source_target3",
+										 "opentarget",
+										 "nodelay",
+										 "radius" };
 	for ( int i = 0; i < sizeof( behaviorKeys ) / sizeof( behaviorKeys[ 0 ] ); ++i ) {
 		const idKeyValue *key = spawnArgs.FindKey( behaviorKeys[ i ] );
 		if ( key ) {
@@ -245,34 +266,6 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		if ( parameter != NULL ) {
 			args.Set( key, parameter->GetValue( ) );
 		}
-	}
-	const char *useFunction = spawnArgs.GetString( "actor_use_function" );
-	if ( useFunction[ 0 ] != '\0' ) {
-		args.Set( "actor_use_function", useFunction );
-	}
-	const char *painFunction = spawnArgs.GetString( "actor_pain_function" );
-	if ( painFunction[ 0 ] != '\0' ) {
-		args.Set( "actor_pain_function", painFunction );
-	}
-	const char *attackFunction = spawnArgs.GetString( "attack_function" );
-	if ( *attackFunction ) {
-		args.Set( "attack_function", attackFunction );
-	}
-	const char *victoryFunction = spawnArgs.GetString( "victory_function" );
-	if ( *victoryFunction ) {
-		args.Set( "victory_function", victoryFunction );
-	}
-	const char *angerFunction = spawnArgs.GetString( "anger_function" );
-	if ( angerFunction[ 0 ] != '\0' ) {
-		args.Set( "anger_function", angerFunction );
-	}
-	const char *mindTrickFunction = spawnArgs.GetString( "mindtrick_function" );
-	if ( *mindTrickFunction ) {
-		args.Set( "mindtrick_function", mindTrickFunction );
-	}
-	const char *deathFunction = spawnArgs.GetString( "death_function" );
-	if ( deathFunction[ 0 ] != '\0' ) {
-		args.Set( "death_function", deathFunction );
 	}
 	idVec3	 feet = GetPhysics( )->GetOrigin( );
 	// Earlier cinematic exports lacked the NOTSOLID bit. Their presentation

@@ -21,6 +21,16 @@ The original RUN linker in JKX `5a0eaa0ce` and the guard adapter in
   paths, callback clearing, a missing dependency and deferred FLUSH. No
   live mission or gameplay credit is inferred from conversion.
 
+### Spawner and actor dispatch
+
+The SP cinematic spawner forwards authored slots to each spawned actor.
+Outcast checks a blocking actor once per continuous contact after the
+speech debounce. Academy registers the slot but its navigation path
+does not dispatch it. Both SP death paths additionally dispatch friendly
+death for a lethal allied player hit below zero health. These decisions
+use existing movement and damage state. Live contact and death checks
+remain pending.
+
 ### Actor bindings and scene evidence
 
 `BindActorBehaviors` reads callback fields from accepted source actors,

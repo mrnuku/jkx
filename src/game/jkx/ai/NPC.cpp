@@ -616,6 +616,10 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 							 vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) ) {
 		ExitVehicle( true );
 	}
+	// Both player_die implementations run friendly-fire death in addition
+	// to the regular death script. G_Damage sets SCF_FFDEATH only below zero.
+	const bool friendlyDeath = !gameLocal.isMultiplayer && health < 0 && attacker == gameLocal.GetLocalPlayer( ) &&
+							   ReceivesAlliedHit( attacker );
 	RestoreCharm( );
 	const bool firstDeath = !aifl.dead;
 	if ( firstDeath ) {
@@ -665,6 +669,9 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		spawnArgs.SetInt( "deathTime", gameLocal.time );
 	}
 	idAI::Killed( inflictor, attacker, damage, dir, location );
+	if ( firstDeath && friendlyDeath ) {
+		ActivateBehaviorSlot( "ffdeath_function" );
+	}
 	if ( pilotVelocity != vec3_origin ) {
 		// Native death clips zero velocity. A thrown pilot keeps the ejection impulse.
 		physicsObj.SetLinearVelocity( pilotVelocity );
@@ -2464,6 +2471,18 @@ void jkxNPC::ThinkNPC( ) {
 	idAI::Think( );
 	if ( AcademyBehavior( ) ) {
 		UpdateBlockedNavigationJK3( );
+	} else if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 && !aifl.dead &&
+				*spawnArgs.GetString( "blocked_function" ) ) {
+		// JK2 NPC_Blocked offers an actor obstruction to BSET_BLOCKED before speech.
+		idEntity *blocker = move.fl.blocked ? move.obstacle.GetEntity( ) : NULL;
+		const int contact = blocker && blocker->IsType( idActor::Type ) ? gameLocal.GetSpawnId( blocker ) : 0;
+		if ( !contact ) {
+			spawnArgs.Delete( "scriptBlockedBy" );
+		} else if ( contact != spawnArgs.GetInt( "scriptBlockedBy" ) &&
+					gameLocal.time >= spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ) {
+			spawnArgs.SetInt( "scriptBlockedBy", contact );
+			ActivateBehaviorSlot( "blocked_function" );
+		}
 	}
 }
 
