@@ -1,4 +1,4 @@
-"""Lower the pinned PBRify networks into FP32 ncnn graphs for 160px tiles."""
+"""Lower the pinned PBRify checkpoints directly into FP32 ncnn graphs."""
 
 from collections import Counter
 
@@ -12,7 +12,7 @@ N = D * D
 
 
 @torch.no_grad()
-def export(source, output):
+def export(name, source, output):
     torch.set_num_threads(6)
     torch.manual_seed(42)
     if source.suffix == ".pth":
@@ -22,7 +22,8 @@ def export(source, output):
     model = spandrel.ModelLoader().load_from_state_dict(state).model.eval()
     with (output / "model.bin").open("wb") as stream:
         graph = Graph(stream, output / "model.param")
-        build = graph.v3 if source.suffix == ".pth" else graph.v4
+        build = {"v3": graph.v3, "v4": graph.v4, "span": graph.span,
+                 "normal": graph.span, "roughness": graph.span}[name]
         graph.save(build(model, graph.op("Input", [])))
 
 
@@ -115,6 +116,32 @@ class Graph:
 
     def shuffle(self, x, k):
         return self.op("PixelShuffle", x, f"0={k} 1=0")
+
+    def span(self, m, x):
+        if m.is_norm:
+            raise ValueError("Expected unnormalized PBRify SPAN inputs")
+        # Training checkpoints may contain stale eval_conv parameters.
+        # Fold the residual and training branches from the loaded weights.
+        def fused(source, layer):
+            layer.update_params()
+            return self.conv(source, layer.eval_conv)
+
+        feature = fused(x, m.conv_1)
+        y = feature
+        for i in range(1, 7):
+            block = getattr(m, f"block_{i}")
+            # SPAB applies SiLU in place. Its last block exposes the activated
+            # first convolution to the final four-way concatenation.
+            first = self.op("Swish", fused(y, block.c1_r))
+            second = self.op("Swish", fused(first, block.c2_r))
+            residual = fused(second, block.c3_r)
+            gate = self.scalar(self.op("Sigmoid", residual), 0.5, kind=1)
+            y = self.mul(self.add(residual, y), gate)
+            if i == 1:
+                skip = y
+        merged = self.cat([feature, fused(y, m.conv_2), skip, first])
+        output = self.conv(self.conv(merged, m.conv_cat), m.upsampler[0])
+        return self.shuffle(output, m.upsampler[1].upscale_factor)
 
     def v3(self, m, x):
         # DySample predicts four XY displacement fields on the 4x output grid.

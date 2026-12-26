@@ -199,7 +199,7 @@ class LauncherTest(unittest.TestCase):
                     self.assertEqual(Path(settings[key]), expected)
                 self.assertEqual(Path(settings["fs_cachepath"]), runtime / "runtime-cache")
                 self.assertEqual(Path(settings["jkx_upscalePath"]), runtime)
-                pack = runtime / "jkx/jkxUpscale.pk4"
+                pack = runtime / "jkx/jkx_upscale.pk4"
                 pack.write_bytes(b"fixture")
                 enhanced = json.loads(subprocess.check_output([
                     sys.executable, str(LAUNCHER), *args, "--runtime", str(runtime),

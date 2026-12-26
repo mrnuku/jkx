@@ -1,13 +1,18 @@
 JKX offline upscale model package
 
-Kim2091 publishes the PBRify V3 and V4 weights under CC0.
-https://github.com/Kim2091/Kim2091-Models/releases/tag/4x-PBRify_RPLKSRd_V3
-https://github.com/Kim2091/Kim2091-Models/releases/tag/4x-PBRify_UpscalerV4
+PBRify models by Kim2091, CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 
-The SPAN Neutral, Normal V3 and Roughness V2 ONNX exports come from
-Jedi Knight Luminous 0.1, Setup/models. Its JSON sidecars identify
-the corresponding PBRify .pth sources. Redistribution terms for these
-specific exports remain unverified. Keep this archive local pending review.
+SPAN Neutral, Normal V3 and Roughness V2 checkpoints
+https://github.com/Kim2091/PBRify_Remix/tree/190db5378909749bdbad0f951b5724ba066ea32d
+https://github.com/Kim2091/PBRify_Remix/blob/190db5378909749bdbad0f951b5724ba066ea32d/LICENSE
+
+V3 and V4 upscaler checkpoints
+https://github.com/Kim2091/Kim2091-Models/releases/tag/4x-PBRify_RPLKSRd_V3
+https://github.com/Kim2091/Kim2091-Models/releases/tag/4x-PBRify_UpscalerV4
+
+JKX exports all five networks directly from the original PyTorch and
+safetensors checkpoints to FP32 ncnn graphs. The optional jkx_upscale.pk4
+contains the exported graphs, weights, this notice and a manifest.
 
 The manifest records SHA-256 digests of the inputs and derived ncnn files.
