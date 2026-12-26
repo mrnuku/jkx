@@ -4732,6 +4732,22 @@ The SP Noghri primary reads NPC currentAim unconditionally in the release and Op
 
 The Vulkan Yavin1b probe in tools/tests/jkx_point_weapons.py activated 13 isolated emitters on medium difficulty. Native entities included main, side and rocket walker shots, emplaced rounds, a repeater grenade and Jawa and Tusken bolts. The Scepter dispatch trace and expected Noghri warning were present. This checks launches, not impact damage. No authored maps changed.
 
+### Q6 debris model ownership
+
+The W8 arena binding in `c83d77ff3` records each original surface and
+its converted material before applying remaps. Both MP titles keep the
+scene's remap scope and the per-surface `RecordModelRemaps` calls.
+`ExportStaticMd3` declines the installed shortcut whenever that scope
+contains remaps. Tagged view weapons still open their own shader library.
+
+The setup worker indexes shaders once for identity-pose MD3s from a
+single title and archive order. Reopening the same library for each mesh
+exhausted Academy's reference budget at `models/chunks/rock/rock1_2.md3`.
+The shared index stays charged to the mesh memory limit and closes before
+the GLM pickup pass. No work or memory limit changed. The title owns the
+mesh and material. The scene owns the breakable's choices, sounds and
+effects. The metal-bank swap still occurs at gameplay selection.
+
 ### W8 sprite rotation
 
 Raven 85f5846 and d71d53e8, CParticle update in the SP FxPrimitives headers and arena FxPrimitives implementations, advance the visible sprite by frame milliseconds times 0.01 times rotationDelta. Academy MP alone decays the rate by a factor of 1 − 0.0007 times the frame milliseconds **after** the step. The corresponding OpenJK Academy MP update retains this order. The near distances are 16 for campaign, 12 for Outcast MP and 4 for Academy MP.

@@ -6,7 +6,16 @@ enum conversionTier_t {
 	ENHANCE_TIER
 };
 
-static int ProductTier( const inventoryPlan_t &plan ) {
+static bool SetupModel( const char *member ) {
+	return StaticRetailModel( member ) || WeaponPickup( member );
+}
+
+static int ProductTier( const inventoryPlan_t &plan, const char *member ) {
+	// The rigid pickup is a setup product. Its equipped animation library
+	// remains a separate load-time dependency.
+	if ( SetupModel( member ) ) {
+		return SETUP_TIER;
+	}
 	return !strcmp( plan.type, "model" ) || !strcmp( plan.type, "animation" ) || !strcmp( plan.type, "skin" )
 			   ? LOAD_TIER
 			   : SETUP_TIER;
@@ -144,7 +153,7 @@ class sourcePlan_t {
 				if ( strcmp( plan.disposition, "copy" ) && strcmp( plan.disposition, "convert" ) ) {
 					continue;
 				}
-				if ( items && ( StaticRetailModel( entry->name ) || WeaponPickup( entry->name ) ) ) {
+				if ( items && SetupModel( entry->name ) ) {
 					items->Append( entry->name );
 				}
 				if ( mediaOnly && strcmp( plan.disposition, "copy" ) && strcmp( plan.reason, "wave_pcm" ) &&
@@ -172,7 +181,7 @@ class sourcePlan_t {
 				const idStr key = Key( entry->name );
 				char		digest[ 65 ];
 				HashSourceBytes( bytes, digest );
-				if ( !graph.Add( key, entry->name, plan.reason, ProductTier( plan ) ) ||
+				if ( !graph.Add( key, entry->name, plan.reason, ProductTier( plan, entry->name ) ) ||
 					 !BindProduct( graph, title, key, digest, plan.disposition ) ) {
 					return false;
 				}

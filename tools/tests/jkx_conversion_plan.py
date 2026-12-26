@@ -17,6 +17,9 @@ from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_roo
 def check(report, title):
     producers = set()
     members = set()
+    rigid = set()
+    pickups = {f"models/weapons2/{name}.glm" for name in
+               ("blaster_r/blaster_w", "heavy_repeater/heavy_repeater_w", "merr_sonn/merr_sonn_w")}
     inventory = report.with_name(f"{title}_inventory.tsv")
     with inventory.open(encoding="utf-8", newline="") as stream:
         for item in csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -24,6 +27,12 @@ def check(report, title):
                 members.add((item["archive"], item["ordinal"], item["path"]))
             if item["disposition"] in ("copy", "convert"):
                 producers.add((item["archive"], item["ordinal"], item["path"], item["reason"]))
+                path = item["path"]
+                if path in pickups or (path.startswith(("models/items/", "models/chunks/"))
+                                       and path.endswith(".md3") and path != "models/items/sphere.md3"):
+                    rigid.add(path)
+    if len(rigid) != (53 if title == "jk2" else 56):
+        raise ValueError(f"Unexpected {title} setup model inventory of {len(rigid)}")
     jobs = {}
     tiers = ("setup", "load", "background")
     last = 0
@@ -43,6 +52,10 @@ def check(report, title):
             if not key.startswith(("material/", "maps/", "pbr/")):
                 # Each eligible winner, even an unused asset, has one producer.
                 producers.remove((archive, ordinal, source, handler))
+                if handler in ("md3", "ghoul_mesh", "ghoul_animation"):
+                    expected_tier = "setup" if source in rigid else "load"
+                    if tier != expected_tier:
+                        raise ValueError(f"{source} belongs to {expected_tier}, got {tier}")
             if any(d.casefold() not in jobs for d in deps) or len(deps) != len(set(deps)):
                 raise ValueError(f"Invalid prerequisites for {key}")
             if tier == "background" and (len(deps) != 1 or handler != "pbr" or jobs[deps[0]][1] != source):

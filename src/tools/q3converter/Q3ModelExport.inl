@@ -79,10 +79,12 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	idList<unsigned char> bytes;
 	bspSettings_t		  limits;
 	const uint64_t		  held = placed != NULL ? placed->held : 0;
-	if ( held >= limits.memoryLimit ) {
+	const shaderLibrary_t *shaders	   = placed ? placed->shaders : NULL;
+	const uint64_t		   shaderBytes = shaders ? shaders->MemoryBytes( ) : 0;
+	if ( held >= limits.memoryLimit || shaderBytes >= limits.memoryLimit - held ) {
 		return false;
 	}
-	limits.memoryLimit -= size_t( held );
+	limits.memoryLimit -= size_t( held + shaderBytes );
 	if ( placed != NULL ) {
 		limits.maximumReferences = placed->work;
 	}
@@ -146,7 +148,7 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	const idStr			 sharedStem = va( "md3_%08x", MD4_BlockChecksum( logical, strlen( logical ) ) );
 	bool				 success =
 		BindStaticMd3Materials( assets, meshes, sourcePath ? sharedStem.c_str( ) : stem, meshBytes + held, names,
-								materials, owned, work, outputBudget, entityModeShader, false, sourcePath );
+								materials, owned, work, outputBudget, entityModeShader, false, sourcePath, shaders );
 	if ( success && modelFrames ) {
 		report				= lwoReport_t( );
 		report.bytesWritten = bytes.Num( );
