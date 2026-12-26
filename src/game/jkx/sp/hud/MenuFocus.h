@@ -1,11 +1,7 @@
 #pragma once
+#include "../../hud/MenuRect.h"
 
 namespace jkx {
-// Both SP Rect_ContainsPoint implementations exclude the outline.
-constexpr bool MenuRectSP( float x, float y, float left, float top, float width, float height ) {
-	return x > left && y > top && x < left + width && y < top + height;
-}
-
 // datapad*.menu declares the current page as decoration. The other
 // controls are Resume, previous/next, and Academy's Moves multi and list.
 enum padControl_t {
@@ -25,7 +21,7 @@ constexpr int DatapadControlSP( bool academy, int page, int x, int y ) {
 		}
 		const int left = academy ? 20 + i * 120 : i <= 1 ? 130 : i == 2 ? 274 : 417;
 		const int top  = !academy && ( i == 0 || i == PAD_RESUME ) ? 382 : 420;
-		if ( MenuRectSP( x, y, left, top, academy ? 120 : 95, 25 ) ) {
+		if ( MenuRect( x, y, left, top, academy ? 120 : 95, 25 ) ) {
 			return row;
 		}
 	}
@@ -33,16 +29,16 @@ constexpr int DatapadControlSP( bool academy, int page, int x, int y ) {
 		return PAD_NONE;
 	}
 	if ( academy && page == 2 ) {
-		if ( MenuRectSP( x, y, 25, 77, 340, 14 ) ) {
+		if ( MenuRect( x, y, 25, 77, 340, 14 ) ) {
 			return PAD_CATEGORY;
 		}
-		return MenuRectSP( x, y, 25, 130, 253, 250 ) ? PAD_LIST : PAD_NONE;
+		return MenuRect( x, y, 25, 130, 253, 250 ) ? PAD_LIST : PAD_NONE;
 	}
 	const int top = academy ? 382 : 384;
-	if ( MenuRectSP( x, y, academy ? 245 : 265, top, 32, 26 ) ) {
+	if ( MenuRect( x, y, academy ? 245 : 265, top, 32, 26 ) ) {
 		return PAD_PREV;
 	}
-	return MenuRectSP( x, y, academy ? 364 : 344, top, 32, 26 ) ? PAD_NEXT : PAD_NONE;
+	return MenuRect( x, y, academy ? 364 : 344, top, 32, 26 ) ? PAD_NEXT : PAD_NONE;
 }
 
 constexpr bool DatapadActionSP( int control, int &page, int &delta ) {

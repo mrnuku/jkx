@@ -36,8 +36,7 @@ static void DrawMoves( idPlayer &player, idUserInterface &gui, int x, int y ) {
 	const int				 index	  = gui.GetStateInt( "datapad_index" );
 	const bool				 type	  = jkx::DatapadControlSP( true, 2, x, y ) == jkx::PAD_CATEGORY;
 	const bool				 list	  = jkx::DatapadControlSP( true, 2, x, y ) == jkx::PAD_LIST;
-	const bool				 tab =
-		jkx::MenuRectSP( x, y, 20, 420, 600, 25 ) && jkx::DatapadControlSP( true, 2, x, y ) != jkx::PAD_NONE;
+	const bool tab = jkx::MenuRect( x, y, 20, 420, 600, 25 ) && jkx::DatapadControlSP( true, 2, x, y ) != jkx::PAD_NONE;
 	static const char *const hints[]  = { "AN_OVERVIEW_OF_MISSION", "VIEW_CURRENTLY_OWNED", "VIEW_CURRENT_FORCE_POWERS",
 										  "MOVES_DESC", "RETURN_TO_GAME" };
 	const char	 *hint	  = tab ? hints[ ( x - 20 ) / 120 ] : type ? "CHOOSE_MOVE_DESC" : list ? "MOVE_DESC2" : NULL;
@@ -93,7 +92,7 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 		}
 		for ( int i = 0; i < 2; ++i ) {
 			const int  left	 = i ? 364 : 245;
-			const bool hover = jkx::MenuRectSP( x, y, left, 382, 32, 26 );
+			const bool hover = jkx::MenuRect( x, y, left, 382, 32, 26 );
 			DrawPadPic( va( "jk3/classic/dp_arrow_%s%s", i ? "r" : "l", hover ? "on" : "" ), left, 382, 32, 26 );
 		}
 	}
