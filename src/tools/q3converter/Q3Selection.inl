@@ -84,30 +84,100 @@ struct selectionMedia_t {
 		return true;
 	}
 
+	struct bounds_t {
+		idVec4 rect	  = vec4_zero;
+		bool   border = false;
+		float  size	  = 1;
+
+		bool Read( idLexer &lex, const idToken &key ) {
+			const bool rectangle = !key.Icmp( "rect" );
+			for ( int i = 0; i < ( rectangle ? 4 : 1 ); ++i ) {
+				idToken part;
+				if ( !lex.ReadToken( &part ) || !part.IsNumeric( ) ) {
+					return false;
+				}
+				if ( rectangle ) {
+					rect[ i ] = atof( part );
+				} else if ( !key.Icmp( "border" ) ) {
+					border = atoi( part ) != 0;
+				} else {
+					size = atof( part );
+				}
+			}
+			return true;
+		}
+	};
+
 	bool Menu( assetSet_t &assets, const char *path, const char *prefix, const char *root = "background" ) {
 		idList<byte> bytes;
 		if ( !Source( assets, path, bytes ) ) {
 			return false;
 		}
-		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags | LEXFL_ONLYSTRINGS );
-		idToken token;
+		idLexer	   lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags | LEXFL_ONLYSTRINGS );
+		bounds_t   parent;
+		bool	   fullscreen = false;
+		const bool tier		  = !idStr::Icmpn( prefix, "tier", 4 );
+		bool	   header	  = true;
+		idToken	   token;
 		while ( lex.ReadToken( &token ) ) {
 			if ( token.Icmp( "itemDef" ) ) {
+				if ( header && ( !token.Icmp( "rect" ) || !token.Icmp( "border" ) || !token.Icmp( "bordersize" ) ) &&
+					 !parent.Read( lex, token ) ) {
+					return false;
+				}
+				if ( header && !token.Icmp( "fullscreen" ) ) {
+					if ( !lex.ReadToken( &token ) || !token.IsNumeric( ) ) {
+						return false;
+					}
+					fullscreen = atoi( token ) != 0;
+				}
+				if ( header && !token.Icmp( "onOpen" ) ) {
+					if ( !lex.ExpectTokenString( "{" ) ) {
+						return false;
+					}
+					int depth = 1;
+					while ( depth && lex.ReadToken( &token ) ) {
+						if ( token == "{" ) {
+							++depth;
+						} else if ( token == "}" ) {
+							--depth;
+						} else if ( tier && depth == 1 && !token.Icmp( "show" ) ) {
+							if ( !lex.ReadToken( &token ) || !idGameDirPolicy::IsPortableSegment( token ) ) {
+								return false;
+							}
+							fields.Set( idStr( "open_" ) + prefix, token );
+						}
+					}
+					if ( depth ) {
+						return false;
+					}
+				}
 				continue;
 			}
+			if ( header && fullscreen ) {
+				parent.rect = idVec4( 0, 0, 640, 480 );
+			}
+			if ( header && ( parent.rect.x || parent.rect.y || parent.border ) ) {
+				fields.SetBool( idStr( "screen_" ) + prefix + root, true );
+			}
+			header = false;
 			if ( !lex.ExpectTokenString( "{" ) ) {
 				return false;
 			}
-			idToken name;
-			idToken image;
-			idStr	block;
-			idToken test;
-			idStr	values;
-			bool	substring  = false;
-			bool	weaponTest = false;
-			int		choices	   = 0;
-			bool	hide	   = false;
-			idVec4	rect = vec4_zero;
+			idToken	 name;
+			idToken	 image;
+			idStr	 block;
+			idToken	 group;
+			idStr	 condition;
+			idDict	 targets;
+			int		 launch = -1;
+			idToken	 test;
+			idStr	 values;
+			bool	 substring	= false;
+			bool	 weaponTest = false;
+			int		 choices	= 0;
+			bool	 hide		= false;
+			bounds_t item;
 			while ( lex.ReadToken( &token ) && token != "}" ) {
 				if ( token == "{" ) {
 					int depth = 1;
@@ -116,23 +186,27 @@ struct selectionMedia_t {
 							++depth;
 						} else if ( token == "}" ) {
 							--depth;
-						} else if ( depth == 1 && ( block == "disablecvar" || block == "showcvar" ) &&
-									( !test.Icmp( "tiers_complete" ) || !test.Icmp( "tier_storyinfo" ) ||
-									  !test.Icmp( "storyhead" ) ) ) {
-							// Preserve the retail value list. Semicolons separate alternatives and never run commands.
+						} else if ( depth == 1 && !condition.IsEmpty( ) && block == condition ) {
+							// Only preserve tokens used by the typed campaign predicates.
 							if ( token != ";" ) {
 								if ( !values.IsEmpty( ) ) {
 									values += " ";
 								}
 								values += token;
-							}
-						} else if ( depth == 1 && weaponTest && ( block == "hidecvar" || block == "showcvar" ) ) {
-							if ( token != ";" ) {
-								if ( token.Length( ) != 1 || token[ 0 ] < '1' || token[ 0 ] > '3' ) {
-									return false;
+								if ( weaponTest ) {
+									if ( token.Length( ) != 1 || token[ 0 ] < '1' || token[ 0 ] > '3' ) {
+										return false;
+									}
+									choices |= 1 << ( token[ 0 ] - '0' );
 								}
-								choices |= 1 << ( token[ 0 ] - '0' );
 							}
+						} else if ( tier && depth == 1 && block == "action" &&
+									( !token.Icmp( "show" ) || !token.Icmp( "hide" ) ) ) {
+							const bool show = !token.Icmp( "show" );
+							if ( !lex.ReadToken( &token ) || !idGameDirPolicy::IsPortableSegment( token ) ) {
+								return false;
+							}
+							targets.SetBool( token, show );
 						} else if ( depth == 1 && block == "action" && !token.Icmp( "play" ) &&
 									( !idStr::Icmp( prefix, "forcehelp_" ) || !idStr::Icmp( prefix, "weaponhelp_" ) ) &&
 									lex.CheckTokenString( "sound/misc/nomenu.wav" ) &&
@@ -178,9 +252,11 @@ struct selectionMedia_t {
 								if ( choices != 14 || token.Icmp( "vstr tier_mapname" ) ) {
 									return false;
 								}
+								launch = 0;
 								fields.Set( "launch_0", "tier_mapname" );
 							} else {
 								const int slot = choices == 2 ? 1 : choices == 4 ? 2 : choices == 8 ? 3 : 0;
+								launch		   = slot;
 								if ( !slot || !Destination( va( "launch_%d", slot ), token ) ) {
 									return false;
 								}
@@ -226,11 +302,13 @@ struct selectionMedia_t {
 					}
 					block.Clear( );
 				} else if ( !token.Icmp( "action" ) || !token.Icmp( "hidecvar" ) || !token.Icmp( "showcvar" ) ||
-							!token.Icmp( "disablecvar" ) ) {
+							!token.Icmp( "disablecvar" ) || !token.Icmp( "enablecvar" ) ) {
 					block = token;
 					block.ToLower( );
-					if ( block == "hidecvar" ) {
-						hide = true;
+					if ( block != "action" ) {
+						condition = block;
+						values.Clear( );
+						hide = block == "hidecvar";
 					}
 				} else if ( !token.Icmp( "cvartest" ) ) {
 					if ( !lex.ReadToken( &test ) ) {
@@ -247,29 +325,53 @@ struct selectionMedia_t {
 					if ( !lex.ReadToken( &image ) ) {
 						return false;
 					}
-				} else if ( !token.Icmp( "rect" ) ) {
-					for ( int i = 0; i < 4; ++i ) {
-						if ( !lex.ReadToken( &token ) || !token.IsNumeric( ) ) {
-							return false;
-						}
-						rect[ i ] = atof( token );
+				} else if ( !token.Icmp( "group" ) ) {
+					if ( !lex.ReadToken( &group ) ) {
+						return false;
+					}
+				} else if ( !token.Icmp( "rect" ) || !token.Icmp( "border" ) || !token.Icmp( "bordersize" ) ) {
+					if ( !item.Read( lex, token ) ) {
+						return false;
 					}
 				}
 			}
 			if ( name.IsEmpty( ) || !name.Icmp( "precache" ) ) {
 				continue;
 			}
-			const idStr key = idStr( prefix ) + name;
+			idStr key = idStr( prefix ) + name;
+			if ( launch >= 0 ) {
+				// Four beginmission items share one name but have distinct actions and tests.
+				key += va( "_%d", launch );
+			}
 			if ( !values.IsEmpty( ) ) {
-				if ( !test.Icmp( "tiers_complete" ) && substring ) {
+				if ( !test.Icmp( "tiers_complete" ) ) {
 					fields.Set( "complete_" + key, values );
 				} else if ( !test.Icmp( "tier_storyinfo" ) ) {
 					fields.Set( "storytest_" + key, values );
 				} else if ( !test.Icmp( "storyhead" ) ) {
 					fields.Set( "headtest_" + key, values );
+				} else if ( weaponTest ) {
+					fields.Set( "weapontest_" + key, values );
+				}
+				if ( tier || !idStr::Icmp( prefix, "weapon_" ) ) {
+					fields.Set( "condition_" + key, condition );
+					if ( substring ) {
+						fields.SetBool( "substring_" + key, true );
+					}
 				}
 			}
-			if ( rect.z > 0 && rect.w > 0 && !fields.FindKey( key ) ) {
+			if ( tier ) {
+				if ( !group.IsEmpty( ) && group.Icmp( "none" ) ) {
+					fields.Set( "group_" + key, group );
+				}
+				for ( int i = 0; i < targets.GetNumKeyVals( ); ++i ) {
+					const idKeyValue *target = targets.GetKeyVal( i );
+					fields.Set( "visible_" + key + "_" + target->GetKey( ), target->GetValue( ) );
+				}
+			}
+			if ( item.rect.z > 0 && item.rect.w > 0 && !fields.FindKey( key ) ) {
+				const idVec4 rect = MenuScreenRect( parent.rect, item.rect, parent.border ? parent.size : 0,
+													item.border ? item.size : 0 );
 				fields.Set( key, rect.ToString( 0 ) );
 			}
 			image.ToLower( );

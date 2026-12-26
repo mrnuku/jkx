@@ -7,7 +7,7 @@
 
 // Academy ui/datapad*.menu uses the Outcast inventory slot for Moves.
 bool jkxDatapad::ClickJK3( int x, int y, int &selected, int &delta ) {
-	return jkx::DatapadActionSP( jkx::DatapadControlSP( true, selected, x, y ), selected, delta );
+	return jkx::DatapadActionSP( jkx::datapadLayout_t( true, selected ).Hit( x, y ), selected, delta );
 }
 
 const char *jkxDatapad::ForceIconJK3( const char *icon ) {
@@ -20,52 +20,62 @@ const char *jkxDatapad::ForceIconJK3( const char *icon ) {
 	return va( "jk3/classic/f_icon_%s", icon );
 }
 
-static void DrawPadPic( const char *material, int x, int y, int width, int height ) {
+static void DrawPadPic( const char *material, float x, float y, float width, float height ) {
 	renderSystem->DrawStretchPic( x, y, width, height, 0, 0, 1, 1, declManager->FindMaterial( material ) );
 }
 
-static void PadBorder( int x, int y, int w, int h, int thickness ) {
+static void DrawPadPic( const char *material, const idVec4 &rect ) {
+	DrawPadPic( material, rect.x, rect.y, rect.z, rect.w );
+}
+
+static void PadBorder( const idVec4 &rect, float thickness ) {
+	const float x = rect.x, y = rect.y, w = rect.z, h = rect.w;
+	if ( thickness <= 0 ) {
+		return;
+	}
 	DrawPadPic( "_white", x, y, w, thickness );
 	DrawPadPic( "_white", x, y + h - thickness, w, thickness );
 	DrawPadPic( "_white", x, y + thickness, thickness, h - 2 * thickness );
 	DrawPadPic( "_white", x + w - thickness, y + thickness, thickness, h - 2 * thickness );
 }
 
-static void DrawMoves( idPlayer &player, idUserInterface &gui, int x, int y ) {
+static void DrawMoves( idPlayer &player, idUserInterface &gui, const jkx::datapadLayout_t &pad, int control ) {
 	const int				 category = gui.GetStateInt( "moves_category" );
 	const int				 index	  = gui.GetStateInt( "datapad_index" );
-	const bool				 type	  = jkx::DatapadControlSP( true, 2, x, y ) == jkx::PAD_CATEGORY;
-	const bool				 list	  = jkx::DatapadControlSP( true, 2, x, y ) == jkx::PAD_LIST;
-	const bool tab = jkx::MenuRect( x, y, 20, 420, 600, 25 ) && jkx::DatapadControlSP( true, 2, x, y ) != jkx::PAD_NONE;
-	static const char *const hints[]  = { "AN_OVERVIEW_OF_MISSION", "VIEW_CURRENTLY_OWNED", "VIEW_CURRENT_FORCE_POWERS",
-										  "MOVES_DESC", "RETURN_TO_GAME" };
-	const char	 *hint	  = tab ? hints[ ( x - 20 ) / 120 ] : type ? "CHOOSE_MOVE_DESC" : list ? "MOVE_DESC2" : NULL;
+	const bool				 type	  = control == jkx::PAD_CATEGORY;
+	const bool				 list	  = control == jkx::PAD_LIST;
+	const bool				 tab	  = control >= 0 && control <= jkx::PAD_RESUME;
+	static const char *const hints[]  = { "AN_OVERVIEW_OF_MISSION", "VIEW_CURRENTLY_OWNED", "MOVES_DESC",
+										  "VIEW_CURRENT_FORCE_POWERS", "RETURN_TO_GAME" };
+	const char				*hint	  = tab ? hints[ control ] : type ? "CHOOSE_MOVE_DESC" : list ? "MOVE_DESC2" : NULL;
 	const idDict *strings = gameLocal.FindEntityDefDict( "classic_moves_text", false );
 	gui.SetStateString( "moves_hint", hint && strings ? common->GetLocalizedString( strings->GetString( hint ) ) : "" );
 	if ( jkx::MoveCategoryAvailable( player, category ) ) {
-		jkxSaberPreview::Draw( player, idVec4( 296, -29, 298, 338 ), category,
+		const idVec4 character = pad.Panel( "pad_moves_character", idVec4( 295, -30, 300, 340 ) );
+		jkxSaberPreview::Draw( player, character + idVec4( 1, 1, -2, -2 ), category,
 							   player.spawnArgs.GetString( "sab_primary", "single_1" ),
 							   player.spawnArgs.GetString( "sab_secondary" ), jkx::MoveAnimation( category, -1 ),
 							   180 + ( Sys_Milliseconds( ) / 50 ) % 360, index, gui.GetStateBool( "moves_play" ) );
 		gui.SetStateBool( "moves_play", false );
 	}
 	renderSystem->SetColor( idVec4( 0, 0, 0.6f, 1 ) );
-	DrawPadPic( "_white", 25, 47, 255, 23 );
-	PadBorder( 24, 68, 255, 30, 1 );
-	DrawPadPic( "_white", 26, 110, 253, 23 );
-	PadBorder( 285, 38, 330, 360, 2 );
+	DrawPadPic( "_white", pad.Panel( "pad_moves_move_titles_box", idVec4( 25, 47, 255, 23 ) ) );
+	PadBorder( pad.Panel( "pad_moves_move_titles_outline", idVec4( 24, 68, 255, 30 ) ),
+			   pad.Border( "pad_moves_move_titles_outline_border", 1 ) );
+	DrawPadPic( "_white", pad.Panel( "pad_moves_moveslist_title_box", idVec4( 26, 110, 253, 23 ) ) );
+	PadBorder( pad.Panel( "pad_moves_character_box", idVec4( 285, 38, 330, 360 ) ),
+			   pad.Border( "pad_moves_character_box_border", 2 ) );
+	const idVec4 rect = pad.Rect( jkx::PAD_LIST );
 	renderSystem->SetColor( idVec4( 0, 0, 0.5f, 0.25f ) );
-	DrawPadPic( "_white", 25, 130, 253, 250 );
+	DrawPadPic( "_white", rect );
 	renderSystem->SetColor( list ? colorWhite : idVec4( 0, 0, 0.8f, 1 ) );
-	PadBorder( 25, 130, 253, 250, 1 );
+	PadBorder( rect, pad.Border( "pad_moves_border", 1 ) );
 	if ( index >= 0 ) {
 		renderSystem->SetColor( idVec4( 0.5f, 0.5f, 0.5f, 0.5f ) );
-		PadBorder( 26, 131 + 16 * index, 251, 16, 1 );
+		const int height = pad.RowHeight( );
+		PadBorder( idVec4( rect.x + 1, rect.y + 1 + height * index, rect.z - 2, height ), 1 );
 	}
 	renderSystem->SetColor( colorWhite );
-	if ( type ) {
-		DrawPadPic( "jk3/classic/menu_buttonback", 0, 73, 320, 24 );
-	}
 }
 
 void jkxDatapad::DrawJK3( idPlayer &player ) {
@@ -77,9 +87,11 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 	const int		 x	  = gui.GetStateInt( "datapad_x", "320" );
 	const int		 y	  = gui.GetStateInt( "datapad_y", "380" );
 	const int		 page = gui.GetStateInt( "datapad_page" );
+	const jkx::datapadLayout_t pad( true, page );
+	const int				   control = pad.Hit( x, y );
 	DrawPadPic( page == 2 ? "jk3/classic/datapad2" : "jk3/classic/datapad", 0, 0, 640, 480 );
 	if ( page == 2 ) {
-		DrawMoves( player, gui, x, y );
+		DrawMoves( player, gui, pad, control );
 	} else if ( page != 0 ) {
 		for ( int i = -3; i <= 3; ++i ) {
 			const char *icon = gui.GetStateString( va( "datapad_icon%d", i + 3 ) );
@@ -88,16 +100,18 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 			}
 			const int size	 = i ? 40 : ( page == 3 ? 70 : 80 );
 			const int center = 320 + i * 72 + ( i == 0 ? 0 : ( i < 0 ? -48 : 48 ) );
-			DrawPadPic( icon, center - size / 2, 360 - size / 2, size, size );
+			const int halfSize = size / 2;
+			DrawPadPic( icon, center - halfSize, 360 - halfSize, size, size );
 		}
 		for ( int i = 0; i < 2; ++i ) {
-			const int  left	 = i ? 364 : 245;
-			const bool hover = jkx::MenuRect( x, y, left, 382, 32, 26 );
-			DrawPadPic( va( "jk3/classic/dp_arrow_%s%s", i ? "r" : "l", hover ? "on" : "" ), left, 382, 32, 26 );
+			const int	 arrow = i ? jkx::PAD_NEXT : jkx::PAD_PREV;
+			const idVec4 rect  = pad.Rect( arrow );
+			DrawPadPic( va( "jk3/classic/dp_arrow_%s%s", i ? "r" : "l", control == arrow ? "on" : "" ), rect );
 		}
 	}
-	if ( y > 420 && jkx::DatapadControlSP( true, page, x, y ) != jkx::PAD_NONE ) {
-		DrawPadPic( "jk3/classic/menu_buttonback", 10 + 120 * ( ( x - 20 ) / 120 ), 419, 150, 30 );
+	const idVec4 glow = pad.Glow( control );
+	if ( glow.z > 0 && glow.w > 0 ) {
+		DrawPadPic( "jk3/classic/menu_buttonback", glow );
 	}
 	DrawPadPic( "jk3/classic/scanlines", 0, 0, 640, 640 );
 	DrawPadPic( "jk3/classic/cursor1", x, y, 48, 48 );

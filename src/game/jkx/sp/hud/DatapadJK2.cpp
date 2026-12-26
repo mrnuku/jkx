@@ -3,5 +3,5 @@
 #include "MenuFocus.h"
 
 bool jkxDatapad::ClickJK2( int x, int y, int &selected, int &delta ) {
-	return jkx::DatapadActionSP( jkx::DatapadControlSP( false, selected, x, y ), selected, delta );
+	return jkx::DatapadActionSP( jkx::datapadLayout_t( false, selected ).Hit( x, y ), selected, delta );
 }

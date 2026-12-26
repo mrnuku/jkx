@@ -7,6 +7,88 @@ static bool ReadHudSource( assetSet_t &assets, const char *path, idList<byte> &b
 	return true;
 }
 
+// The SP datapad is loaded separately from CG_LoadMenus. Only publish
+// geometry and typed controls, never executable menu commands.
+static bool ReadDatapadMenus( assetSet_t &assets, bool academy, idDict &layout ) {
+	const char *const pages[] = { "mission", "weapons", academy ? "moves" : "inventory", "forcepowers" };
+	for ( int page = 0; page < 4; ++page ) {
+		const idStr	 path = va( "ui/datapad%s.menu", pages[ page ] );
+		idList<byte> bytes;
+		if ( !ReadHudSource( assets, path, bytes ) ) {
+			common->Warning( "Cannot read datapad menu %s", path.c_str( ) );
+			return false;
+		}
+		// Unquoted @MENUS_ labels use Raven's string-table prefix.
+		// Treat them as identifiers for the geometry pass. The original
+		// text is resolved by the separate localization importer.
+		for ( int i = 0; i < bytes.Num( ); ++i ) {
+			if ( bytes[ i ] == '@' ) {
+				bytes[ i ] = '_';
+			}
+		}
+		idLexer		lex( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, path, hudLexerFlags );
+		hudWindow_t menu;
+		idList<hudWindow_t> items;
+		if ( !lex.SkipUntilString( "menuDef" ) || !ReadHudWindow( lex, menu, &items ) || lex.HadError( ) ) {
+			common->Warning( "Cannot parse datapad menu %s:%d after %d items", path.c_str( ), lex.GetLineNum( ), items.Num( ) );
+			return false;
+		}
+		int count = 0;
+		for ( int i = 0; i < items.Num( ); ++i ) {
+			const hudWindow_t &item = items[ i ];
+			if ( !item.visible || !item.sized ) {
+				continue;
+			}
+			const float	 border = item.border ? item.borderSize : 0;
+			const idVec4 rect	= MenuScreenRect( menu.rect, item.rect, menu.border ? menu.borderSize : 0, border );
+			if ( academy && page == 2 &&
+				 ( item.name == "move_titles_box" || item.name == "move_titles_outline" ||
+				   item.name == "moveslist_title_box" || item.name == "character_box" || item.name == "character" ) ) {
+				layout.SetVec4( va( "pad_moves_%s", item.name.c_str( ) ), rect );
+				layout.SetFloat( va( "pad_moves_%s_border", item.name.c_str( ) ), border );
+			}
+			// Outcast leaves the current tab at zero size. Academy marks
+			// it as decoration. A heading can repeat the button's name.
+			if ( !item.action || item.decoration || rect.z <= 0 || rect.w <= 0 ) {
+				continue;
+			}
+			const char *const names[] = { "mission",
+										  "weapons",
+										  academy ? "moves" : "inventory",
+										  "force",
+										  "exit",
+										  page == 1	  ? "prevweapon"
+										  : page == 2 ? "previnv"
+													  : "prevpower",
+										  page == 1	  ? "nextweapon"
+										  : page == 2 ? "nextinv"
+													  : "nextpower",
+										  "move_titles",
+										  "moveslist" };
+			for ( int control = 0; control < 9; ++control ) {
+				if ( item.name != names[ control ] ) {
+					continue;
+				}
+				layout.SetInt( va( "pad%d_item%d", page, count++ ), control );
+				layout.SetVec4( va( "pad%d_rect%d", page, control ), rect );
+				if ( item.glowRect.z > 0 ) {
+					layout.SetVec4( va( "pad%d_glow%d", page, control ), item.glowRect );
+				}
+				if ( item.name == "moveslist" ) {
+					if ( item.elementHeight <= 0 ) {
+						return false;
+					}
+					layout.SetInt( "pad_moves_height", item.elementHeight );
+					layout.SetFloat( "pad_moves_border", border );
+				}
+				break;
+			}
+		}
+		layout.SetInt( va( "pad%d_count", page ), count );
+	}
+	return true;
+}
+
 static bool ExportHudMenu( assetSet_t &assets, bool academy, const char *list, const idStrList &media ) {
 	const char	*standard = academy ? "ui/jahud.txt" : "ui/jk2hud.txt";
 	idList<byte> bytes;
@@ -25,7 +107,8 @@ static bool ExportHudMenu( assetSet_t &assets, bool academy, const char *list, c
 			return false;
 		}
 	}
-	if ( !layout.FindKey( "lefthud" ) || !layout.FindKey( "righthud" ) ) {
+	if ( !layout.FindKey( "lefthud" ) || !layout.FindKey( "righthud" ) ||
+		 !ReadDatapadMenus( assets, academy, layout ) ) {
 		return false;
 	}
 	idStr definition = academy ? "entityDef academy_classic\n{\n" : "entityDef outcast_classic\n{\n";

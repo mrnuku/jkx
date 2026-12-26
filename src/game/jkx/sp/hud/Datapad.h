@@ -1,5 +1,22 @@
 #pragma once
 
+namespace jkx {
+struct datapadLayout_t {
+	datapadLayout_t( bool isAcademy, int selectedPage );
+	int Hit( int x, int y ) const;
+	idVec4 Rect( int control ) const;
+	idVec4 Glow( int control ) const;
+	idVec4 Panel( const char *name, const idVec4 &fallback ) const;
+	float Border( const char *name, float fallback ) const;
+	int RowHeight( ) const;
+
+private:
+	const idDict *layout;
+	bool		  academy;
+	int			  page;
+};
+}
+
 class jkxDatapad {
 public:
 	static void DrawJK3( idPlayer &player );

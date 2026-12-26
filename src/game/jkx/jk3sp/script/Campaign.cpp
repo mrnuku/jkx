@@ -309,12 +309,81 @@ const char *powerItems[]  = { "heal", "mindtrick", "protect", "absorb", "drain",
 const char *weaponItems[] = { "brifle", "disruptor", "bowcaster", "repeater", "demp",  "flechette", "concussion",
 							  "rocket", "thermal",	 "tripmine",  "detpack",  "saber", "bpistol" };
 
-bool WeaponVisible( const idDict *layout, int story, int index ) {
-	if ( !jkx::LoadoutWeaponJK3( story, index ) ) {
-		return false;
+enum controlState_t {
+	CONTROL_HIDDEN,
+	CONTROL_DISABLED,
+	CONTROL_ACTIVE
+};
+
+// Item_EnableShowViaCvar gates painting separately from input. These are
+// campaign state snapshots, not arbitrary cvars supplied by a menu script.
+controlState_t ControlState( const idDict &layout, const idDict &state, const idStr &item ) {
+	const char *condition  = layout.GetString( "condition_" + item );
+	const char *list	   = layout.GetString( "complete_" + item );
+	const bool	completion = *list != 0;
+	const char *value	   = state.GetString( "selection_complete" );
+	if ( !completion ) {
+		list  = layout.GetString( "storytest_" + item );
+		value = state.GetString( "selection_story", "0" );
+		if ( !*list ) {
+			list  = layout.GetString( "weapontest_" + item );
+			value = state.GetString( "selection_mandatory", "0" );
+		}
 	}
-	const char *choices = layout ? layout->GetString( va( "storytest_weapon_%s_button", weaponItems[ index ] ) ) : "";
-	return !*choices || jkx::MenuValue( choices, va( "%d", story ) );
+	// Prior converted menus only stored disabled mission or visible story lists.
+	const bool visible	= *condition
+							  ? ( jkx::MenuEqual( condition, "showcvar" ) || jkx::MenuEqual( condition, "hidecvar" ) )
+							  : !completion;
+	const bool positive = *condition
+							  ? ( jkx::MenuEqual( condition, "showcvar" ) || jkx::MenuEqual( condition, "enablecvar" ) )
+							  : !completion;
+	const bool substring = *condition ? layout.GetBool( "substring_" + item ) : completion;
+	if ( jkx::MenuCondition( list, value, positive, substring ) ) {
+		return CONTROL_ACTIVE;
+	}
+	return visible ? CONTROL_HIDDEN : CONTROL_DISABLED;
+}
+
+// Each button targets the same named action or every member of its group.
+// Tier two hides individual acceptance buttons where tiers one and three
+// use the accbuttons group.
+bool TierItemVisible( const idDict &layout, const idDict &state, int page, const idStr &name ) {
+	const idStr tier  = va( "tier%d_", state.GetInt( "selection_tier" ) + 1 );
+	const idStr item  = tier + name;
+	const char *group = layout.GetString( "group_" + item );
+	const char *open  = layout.GetString( "open_" + tier );
+	if ( !*open ) {
+		return true;
+	}
+	bool		visible	  = jkx::MenuMatches( name, group, open );
+	const int	row		  = state.GetInt( "selection_mission" ) + 1;
+	const idStr actions[] = { "backbut", va( "miss%d", row ), va( "accbut%d", row ) };
+	const int	count	  = page == MISSIONS ? 1 : page == BRIEFING ? 2 : 3;
+	for ( int i = 0; i < count; ++i ) {
+		const idStr key = "visible_" + tier + actions[ i ] + "_";
+		if ( *group ) {
+			visible = layout.GetBool( key + group, visible ? "1" : "0" );
+		}
+		visible = layout.GetBool( key + name, visible ? "1" : "0" );
+	}
+	return visible;
+}
+
+controlState_t WeaponControl( const idDict *layout, const idDict &state, int index ) {
+	if ( !jkx::LoadoutWeaponJK3( state.GetInt( "selection_story" ), index ) ) {
+		return CONTROL_HIDDEN;
+	}
+	return layout ? ControlState( *layout, state, va( "weapon_%s_button", weaponItems[ index ] ) ) : CONTROL_ACTIVE;
+}
+
+idVec4 LaunchButton( const idDict &layout, const idDict &state ) {
+	// All four retail beginmission items share one name. Only the matching
+	// weapon_menu action may consume a click or issue its map transition.
+	const idStr item = va( "weapon_beginmission_%d", state.GetInt( "selection_mandatory" ) );
+	if ( !layout.FindKey( "weapon_beginmission_0" ) ) {
+		return layout.GetVec4( "weapon_beginmission" );
+	}
+	return ControlState( layout, state, item ) == CONTROL_ACTIVE ? layout.GetVec4( item ) : idVec4( 0, 0, 0, 0 );
 }
 
 jkx::loadoutJK3_t Loadout( const idDict &state ) {
@@ -339,16 +408,31 @@ unsigned int EnabledRows( const idDict &state, int page ) {
 	const int	 count	 = Rows( state );
 	unsigned int enabled = ( 1u << count ) - 1;
 	if ( page == MISSIONS ) {
-		const int	tier	  = state.GetInt( "selection_tier" );
+		const int	  tier		= state.GetInt( "selection_tier" );
 		const char	 *completed = state.GetString( "selection_complete" );
 		const idDict *layout	= gameLocal.FindEntityDefDict( "academy_selection", false );
 		for ( int i = 0; i < 5; ++i ) {
-			const char *key = missions[ tier * 5 + i ].key;
-			if ( layout ) {
-				key = layout->GetString( va( "complete_tier%d_miss%d", tier + 1, i + 1 ), key );
-			}
-			if ( jkx::MenuValue( completed, key ) ) {
+			const idStr name = va( "miss%d", i + 1 );
+			const idStr key	 = va( "tier%d_%s", tier + 1, name.c_str( ) );
+			if ( layout && layout->FindKey( "complete_" + key ) ) {
+				if ( ControlState( *layout, state, key ) != CONTROL_ACTIVE ||
+					 !TierItemVisible( *layout, state, page, name ) ) {
+					enabled &= ~( 1u << i );
+				}
+			} else if ( jkx::MenuValue( completed, missions[ tier * 5 + i ].key ) ) {
 				enabled &= ~( 1u << i );
+			}
+		}
+	} else if ( page == BRIEFING || page == ACKNOWLEDGMENT ) {
+		const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+		if ( layout ) {
+			const char *primary =
+				page == BRIEFING ? va( "accbut%d", state.GetInt( "selection_mission" ) + 1 ) : "nextscreen_button";
+			if ( !TierItemVisible( *layout, state, page, primary ) ) {
+				enabled &= ~1u;
+			}
+			if ( page == BRIEFING && !TierItemVisible( *layout, state, page, "backbut" ) ) {
+				enabled &= ~2u;
 			}
 		}
 	} else if ( page == FORCE ) {
@@ -360,14 +444,20 @@ unsigned int EnabledRows( const idDict &state, int page ) {
 		}
 	} else if ( page == WEAPONS ) {
 		const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
-		const int story = state.GetInt( "selection_story" );
+		const int	  story	 = state.GetInt( "selection_story" );
 		for ( int i = 0; i < 11; ++i ) {
-			if ( !WeaponVisible( layout, story, i ) ) {
+			if ( WeaponControl( layout, state, i ) != CONTROL_ACTIVE ) {
 				enabled &= ~( 1u << i );
 			}
 		}
-		if ( !Loadout( state ).Complete( story, state.GetInt( "selection_weapons" ) ) ) {
+		if ( !Loadout( state ).Complete( story, state.GetInt( "selection_weapons" ) ) ||
+			 ( layout && LaunchButton( *layout, state ).z <= 0 ) ) {
 			enabled &= ~( 1u << 11 );
+		}
+	} else if ( page == CONFIRM && !state.GetBool( "selection_return" ) ) {
+		const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+		if ( layout && LaunchButton( *layout, state ).z <= 0 ) {
+			enabled &= ~1u;
 		}
 	}
 	return enabled;
@@ -526,7 +616,7 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, 
 		if ( Hit( layout.GetVec4( "weapon_backbut" ), x, y ) ) {
 			return page == WEAPONS ? 12 : 1;
 		}
-		if ( Hit( layout.GetVec4( "weapon_beginmission" ), x, y ) ) {
+		if ( Hit( LaunchButton( layout, state ), x, y ) ) {
 			return page == WEAPONS ? 11 : 0;
 		}
 		if ( page == WEAPONS ) {
@@ -539,7 +629,7 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, 
 			}
 			const jkx::loadoutJK3_t loadout = Loadout( state );
 			for ( int i = 0; i < 11; ++i ) {
-				if ( !WeaponVisible( &layout, state.GetInt( "selection_story" ), i ) ) {
+				if ( WeaponControl( &layout, state, i ) != CONTROL_ACTIVE ) {
 					continue;
 				}
 				if ( Hit( layout.GetVec4( va( "weapon_%s_button", weaponItems[ i ] ) ), x, y ) ) {
@@ -562,9 +652,12 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, 
 const idVec4 helpButton( 180, 447, 124, 24 );
 
 idVec4 HelpRect( const idDict &layout, int page, const char *item ) {
-	idVec4 r = layout.GetVec4( va( "%shelp_%s", page == FORCE ? "force" : "weapon", item ) );
-	r.x += 140;
-	r.y += 70;
+	const idStr prefix = page == FORCE ? "forcehelp_" : "weaponhelp_";
+	idVec4		r	   = layout.GetVec4( prefix + item );
+	if ( !layout.GetBool( "screen_" + prefix + "window" ) ) {
+		r.x += 140;
+		r.y += 70;
+	}
 	return r;
 }
 
@@ -1781,7 +1874,6 @@ struct selectionView_t {
 			Item( group + "stars_close", idVec4( 1, 1, 1, 1 - fraction ) );
 		}
 		if ( markerSize > 0 ) {
-			const unsigned int enabled = page == MISSIONS ? EnabledRows( state, page ) : 0;
 			for ( int i = 0; i < 5; ++i ) {
 				if ( page == MISSIONS && i == cursor ) {
 					continue;
@@ -1792,7 +1884,11 @@ struct selectionView_t {
 				r.y += ( 1 - markerSize ) * int( r.w * .5f );
 				r.z *= markerSize;
 				r.w *= markerSize;
-				const bool done = page == MISSIONS && !( enabled & ( 1u << i ) );
+				const controlState_t control = ControlState( layout, state, marker );
+				if ( control == CONTROL_HIDDEN ) {
+					continue;
+				}
+				const bool done = control == CONTROL_DISABLED;
 				Picture( r, layout.GetString( "pic_" + marker ), done ? menuDim : colorWhite );
 			}
 		}
@@ -1801,10 +1897,15 @@ struct selectionView_t {
 			Label( idVec4( 40, 302, 320, 22 ), Localized( strings, "menu_MISSIONS" ), menuBlue, 1 );
 			const unsigned int available = EnabledRows( state, page );
 			for ( int i = 0; i < Rows( state ); ++i ) {
+				const idStr name = va( "miss%d", i + 1 );
+				if ( i < 5 && ( ControlState( layout, state, group + name ) == CONTROL_HIDDEN ||
+								!TierItemVisible( layout, state, page, name ) ) ) {
+					continue;
+				}
 				const bool returning = i == 5;
 				const int  row		 = tier * 5 + Min( 4, i );
 				const bool done		 = !returning && !( available & ( 1u << i ) );
-				idVec4 r = returning ? idVec4( 52, 443, 290, 19 ) : layout.GetVec4( group + va( "miss%d", i + 1 ) );
+				idVec4	   r = returning ? idVec4( 52, 443, 290, 19 ) : layout.GetVec4( group + va( "miss%d", i + 1 ) );
 				if ( cursor == i ) {
 					const idStr glow = va( "glow_tier%d_miss%d", tier + 1, i + 1 );
 					Picture( layout.FindKey( glow ) ? layout.GetVec4( glow ) : idVec4( 20, r.y - 2, 380, 22 ),
@@ -1837,22 +1938,31 @@ struct selectionView_t {
 				Paragraph( layout.GetVec4( text ),
 						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite,
 						   tier == 1 || ( tier == 0 && index == 0 ) ? 18 : 0, 8 );
-				Button( idVec4( 520, 440, 94, 24 ), "menu_NEXT", cursor == 0 );
+				if ( TierItemVisible( layout, state, page, "nextscreen_button" ) ) {
+					Button( layout.GetVec4( group + "nextscreen_button" ), "menu_NEXT", cursor == 0 );
+				}
 				return;
 			}
 			Paragraph( layout.GetVec4( group + "briefing_text" ),
 					   Localized( strings, va( "briefing_%s", state.GetString( "selection_map" ) ) ), colorWhite, 18,
 					   tier == 2 ? 8 : 0 );
-			const idStr accept = group + va( "accbut%d", index + 1 );
-			const idStr back   = group + "backbut";
-			const idStr glow   = "glow_" + ( cursor ? back : accept );
-			Picture( layout.GetVec4( glow ), "jk3/classic/menu_buttonback" );
-			idVec4 button = layout.GetVec4( back );
-			button.x += 8;
-			Label( button, Localized( strings, "menu_BACK_CAPS" ), cursor ? colorWhite : menuGold, .8f, false );
-			button = layout.GetVec4( accept );
-			button.x += 8;
-			Label( button, Localized( layout, "ACCEPT" ), cursor ? menuGold : colorWhite, .7f, false );
+			const idStr		   accept	 = group + va( "accbut%d", index + 1 );
+			const idStr		   back		 = group + "backbut";
+			const idStr		   glow		 = "glow_" + ( cursor ? back : accept );
+			const unsigned int available = EnabledRows( state, page );
+			if ( available & ( cursor ? 2u : 1u ) ) {
+				Picture( layout.GetVec4( glow ), "jk3/classic/menu_buttonback" );
+			}
+			if ( available & 2u ) {
+				idVec4 button = layout.GetVec4( back );
+				button.x += 8;
+				Label( button, Localized( strings, "menu_BACK_CAPS" ), cursor ? colorWhite : menuGold, .8f, false );
+			}
+			if ( available & 1u ) {
+				idVec4 button = layout.GetVec4( accept );
+				button.x += 8;
+				Label( button, Localized( layout, "ACCEPT" ), cursor ? menuGold : colorWhite, .7f, false );
+			}
 		}
 	}
 
@@ -1905,14 +2015,19 @@ struct selectionView_t {
 		const jkx::loadoutJK3_t loadout = Loadout( state );
 		const int				story	= state.GetInt( "selection_story" );
 		for ( int i = 0; i < 13; ++i ) {
-			if ( i < 11 && !WeaponVisible( &layout, story, i ) ) {
+			const controlState_t control = i < 11 ? WeaponControl( &layout, state, i ) : CONTROL_ACTIVE;
+			if ( control == CONTROL_HIDDEN ) {
 				continue;
 			}
 			const idStr key		 = idStr( "weapon_" ) + weaponItems[ i ];
 			const bool	selected = i < 11 && ( bits & ( 1 << i ) );
-			const bool	focus	 = !confirm && ( preview >= 0 ? i == hover : i < 11 && cursor == i );
+			const bool	focus =
+				control == CONTROL_ACTIVE && !confirm && ( preview >= 0 ? i == hover : i < 11 && cursor == i );
 			Item( key + "_hex_background", focus ? menuGold : selected ? colorGreen : menuDim );
-			Item( key + ( focus || selected ? "_icon_lit" : "_icon" ) );
+			const idStr icon = key + ( focus || selected ? "_icon_lit" : "_icon" );
+			if ( ControlState( layout, state, icon ) != CONTROL_HIDDEN ) {
+				Item( icon, control == CONTROL_DISABLED ? menuDim : colorWhite );
+			}
 			if ( selected ) {
 				const int slot = loadout.Slot( i );
 				if ( slot >= 0 ) {
@@ -1946,9 +2061,9 @@ struct selectionView_t {
 			Paragraph( idVec4( 50, 220, 540, 116 ), Localized( strings, va( "briefing_%s", map ) ), colorWhite );
 		}
 		Button( layout.GetVec4( "weapon_backbut" ), "menu_BACK_CAPS", cursor == ( confirm ? 1 : 12 ) );
-		if ( ready ) {
-			Button( layout.GetVec4( "weapon_beginmission" ), confirm ? "menu_BEGIN_MISSION" : "menu_NEXT",
-					cursor == ( confirm ? 0 : 11 ) );
+		const idVec4 launch = LaunchButton( layout, state );
+		if ( ready && launch.z > 0 ) {
+			Button( launch, confirm ? "menu_BEGIN_MISSION" : "menu_NEXT", cursor == ( confirm ? 0 : 11 ) );
 		}
 	}
 };

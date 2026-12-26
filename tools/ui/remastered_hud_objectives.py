@@ -382,8 +382,7 @@ def close_prompt(doc: HudDocument) -> dict:
 
 def academy_pad(doc: HudDocument, page) -> list:
     """Academy SP ui/datapad*.menu. The Moves page follows datapadmoves.menu on the same canvas."""
-    x = S(doc.number("datapad_x"))
-    y = S(doc.number("datapad_y"))
+    hover_control = S(doc.number("datapad_hover"))
 
     def label(key, value, cx, baseline, width, size, colour):
         node = text_box(key, "#str_230007", face="lowpixel", size=size, colour=rgb(colour),
@@ -391,9 +390,6 @@ def academy_pad(doc: HudDocument, page) -> list:
         node["properties"]["display"] = ui.keyword("block")
         doc.bind(key + ".text", key, "text", S(doc.string(value)))
         return node
-
-    def inside(left, top, w, h):
-        return AND(op(">=", x, left), op("<", x, left+w), op(">=", y, top), op("<", y, top+h))
 
     controls = [label("ja-title", "datapad_title", 320, 25, 300, 30, "#8CDAFF")]
     details = []
@@ -429,7 +425,7 @@ def academy_pad(doc: HudDocument, page) -> list:
     doc.show("ja-moves", op("==", page, 2))
     for tab, left in ((0, 20), (1, 140), (3, 260), (2, 380), (4, 500)):
         key = f"ja-tab{tab}"
-        hover = inside(left, 420, 120, 25)
+        hover = op("==", hover_control, tab)
         for active, colour in ((False, "#FFAE00"), (True, "#FFFFFF")):
             name = key + ("-active" if active else "-normal")
             controls.append(label(name, f"datapad_tab{tab}", left+60, 439, 120, 21, colour))
@@ -525,13 +521,15 @@ def classic_mission(doc: HudDocument) -> dict:
         buttons.append(text_box(node, "#str_230007", face="lowpixel", size=21, colour=blue,
                                 baseline=u(y), center=u(cx), width=u(125)))
         doc.bind(node + ".text", node, "text", S(doc.string(f"datapad_tab{tab}")))
-    for side, x in (("l", 265), ("r", 344)):
-        mouse_x = S(doc.number("datapad_x"))
-        mouse_y = S(doc.number("datapad_y"))
-        hover = AND(op(">=", mouse_x, x), op("<=", mouse_x, x+32), op(">=", mouse_y, 384), op("<=", mouse_y, 410))
+    for index, (side, x) in enumerate((("l", 265), ("r", 344))):
+        # PAD_PREV and PAD_NEXT share JKX's imported hit and paint rectangles.
+        hover = op("==", S(doc.number("datapad_hover")), 5 + index)
         node = f"datapad-arrow-{side}"
         asset = "menus/dp_arrow_" + side
         arrow = artwork(node, asset, x, 384, 32, 26)
+        for axis, prop in enumerate(("left", "top", "width", "height")):
+            value = S(doc.number(f"datapad_arrow{index}_{axis}"))
+            doc.bind(node + "." + prop, node, prop, op("*", u(1), value))
         arrow["properties"]["display"] = ui.keyword("block")
         doc.show(node, op("!=", page, 0))
         stem = "textures/jk2/gfx/" + asset
