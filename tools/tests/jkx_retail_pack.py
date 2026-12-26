@@ -20,6 +20,9 @@ from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_roo
 from jkx_sources import retail_archives
 from jkx_conversion_plan import deferred_scenery
 from jkx_scene_bindings import check_scene_bindings, compare_scene_bindings, loose_lwo_signature, loose_scene_signature
+from jkx_light_bindings import MATERIALS as LIGHT_MATERIALS, check_masks, compare_masks
+from jkx_reflection_bindings import check_reflections, compare_reflections
+from jkx_sky_bindings import compare_sky
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
     check_contact_audio, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
@@ -28,6 +31,7 @@ from jkx_setup_scenes import scene_files
 
 SHARED = "assets_jkx0.pk4"
 SHARED_CAMPAIGN = "assets_jkx3.pk4"
+CHAIR_PHASES = tuple(f"textures/jkx/turret_chair_skin_0/emission_{i:02d}.tga" for i in range(16))
 UNRELATED = "user-notes.txt"
 NOTES = b"Preserve this unrelated file during retail installation and removal.\n"
 MAPS = {
@@ -241,7 +245,7 @@ def check_effect_images(files, owners, title):
 
 
 def chair_outputs():
-    """The 27 Post outputs, including generated emission frames but excluding borrowed retail images."""
+    """Post's title-owned outputs, excluding shared phases and borrowed retail images."""
     for path in ("def/jk2_turret_chair.def", "sound/jk2_turret_chair.sndshd", "materials/jk2_turret_chair.mtr",
                  "materials/jk2/turret_chair_skin_0.mtr", "source/jk2/turret_chair_skin_0.shader",
                  "models/jk2/turret_chair.md5mesh", "models/jk2/turret_chair_fire.md5anim",
@@ -249,31 +253,33 @@ def chair_outputs():
         yield path
     for effect in ("flash", "explode", "smoke"):
         yield f"effects/jk2/turret_chair_{effect}.fx"
-    for frame in range(16):
-        yield f"textures/jk2/turret_chair_skin_0/emission_{frame:02d}.tga"
+
+
+def loose_chair_material(data):
+    """Restore Outcast's independent phase names before comparing its two loose materials."""
+    for path in CHAIR_PHASES:
+        if data.count(path.encode()) != 1:
+            raise ValueError(f"Expected a single chair stage for {path}")
+        data = data.replace(path.encode(), path.replace("textures/jkx/", "textures/jk2/").encode())
+    return data
 
 
 def check_emplaced(files, owners, title):
     pack = f"assets_{title}3.pk4"
     with ZipFile(files[pack]) as archive:
-        # The retail TGA and PNG contain the same RGBA pixels. Each
-        # title must derive the same scroll phases from its own skin.
+        # The TGA and PNG encode the same pixels. Only the derived phases are shared.
         extension = "tga" if title == "jk2" else "png"
         skin = f"textures/{title}/models/map_objects/imp_mine/turret_chair.{extension}"
         if owners.get(skin) != f"assets_{title}0.pk4":
             raise ValueError(f"Missing original chair skin {skin}")
-        phases = []
-        for frame in range(16):
-            image = f"textures/{title}/turret_chair_skin_0/emission_{frame:02d}.tga"
-            phases.append(archive.getinfo(image).CRC)
-        if len(set(phases)) < 2:
-            raise ValueError(f"Missing animated chair glow for {title}")
-        if title == "jk3" and "assets_jk23.pk4" in files:
-            with ZipFile(files["assets_jk23.pk4"]) as outcast:
-                for frame, crc in enumerate(phases):
-                    image = f"textures/jk2/turret_chair_skin_0/emission_{frame:02d}.tga"
-                    if outcast.getinfo(image).CRC != crc:
-                        raise ValueError(f"Chair glow differs across skin encodings at phase {frame}")
+        material = f"materials/{title}/turret_chair_skin_0.mtr"
+        mesh = f"models/{title}/turret_chair.md5mesh"
+        shader = f"textures/{title}/turret_chair_skin_0/material"
+        data = archive.read(material)
+        if (f'shader "{shader}"'.encode() not in archive.read(mesh)
+                or f"\n{shader}\n{{".encode() not in data
+                or binding_record(material, data)["images"] != [skin, *CHAIR_PHASES]):
+            raise ValueError(f"Invalid chair skin or ordered glow bindings for {title}")
         if title == "jk2":
             if any("kejim_post_emplaced" in key for key in owners) or set(chair_outputs()) - set(archive.namelist()):
                 raise ValueError("Expected one title-owned Outcast chair")
@@ -861,8 +867,19 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                 "materials/jk2/ceiling_turret.mtr": (18, 12),
                 "materials/jk2/goggles.mtr": (5, 5),
             }
-            if set(archive.namelist()) != stages.keys() | {disintegration, "effects/jk2/disruptor_death_smoke.fx"}:
+            if set(archive.namelist()) != stages.keys() | {disintegration, "effects/jk2/disruptor_death_smoke.fx",
+                                                          *CHAIR_PHASES}:
                 raise ValueError("Unexpected shared campaign membership")
+            phases = set()
+            for path in CHAIR_PHASES:
+                data = archive.read(path)
+                if owners.get(path) != SHARED_CAMPAIGN or not data:
+                    raise ValueError(f"Missing shared chair phase {path}")
+                phases.add(hashlib.sha256(data).digest())
+            if len(phases) != len(CHAIR_PHASES) or any(
+                    key.startswith(("textures/jk2/turret_chair_skin_0/emission_",
+                                    "textures/jk3/turret_chair_skin_0/emission_")) for key in owners):
+                raise ValueError("Expected 16 distinct shared chair phases with no title copies")
             inputs = {}
             for stage, counts in stages.items():
                 bindings = binding_record(stage, archive.read(stage))["images"]
@@ -892,8 +909,11 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                 if owners.get(image) != "assets_jk20.pk4" or binding_record(mask, archive.read(mask))["images"] != [image]:
                     raise ValueError("Unexpected Outcast optics mask binding")
         check_install_paths(owners, titles)
+        check_reflections(files, owners, titles)
         if "jk2" in titles:
             check_kejim_media(files, owners)
+            with ZipFile(files["maps_jk2_kejim_post.pk4"]) as post:
+                check_masks(post, post.read("maps/jk2/kejim_post.map"))
         for title in titles:
             check_audio_owners(files, owners, title)
             check_item_owners(files, owners, title)
@@ -1175,8 +1195,22 @@ def compare_exports(root, packs, outcast, academy):
                         if hashlib.file_digest(stream, "sha256").hexdigest() != expected[key]:
                             if not key.endswith((".mtr", ".sky.json", ".files")):
                                 raise ValueError(f"Installed output differs from campaign export: {pack}/{key}")
-                            changes[key] = binding_record(key, archive.read(entry))
+                            data = archive.read(entry)
+                            if key == "materials/jk2/turret_chair_skin_0.mtr":
+                                data = loose_chair_material(data)
+                            changes[key] = binding_record(key, data)
     relocated = set()
+    if outcast:
+        # Loose base and Post independently generated the same phases. Require
+        # both references to match the one installed byte stream, frame by frame.
+        with ZipFile(root / SHARED_CAMPAIGN) as archive:
+            for path in CHAIR_PHASES:
+                digest = hashlib.sha256(archive.read(path)).hexdigest()
+                for stem in ("turret_chair", "kejim_post_emplaced"):
+                    old = path.replace("jkx/turret_chair", f"jk2/{stem}")
+                    if old in owners or expected.get(old) != digest:
+                        raise ValueError(f"Changed chair phase {old} -> {path}")
+                    relocated.add(old)
     with ExitStack() as stack:
         banks = {}
         for title, scene, old, new in effect_comparisons(expected):
@@ -1186,6 +1220,8 @@ def compare_exports(root, packs, outcast, academy):
             if pack not in banks:
                 banks[pack] = stack.enter_context(ZipFile(root / pack))
             data = banks[pack].read(new)
+            if new == "materials/jk2/turret_chair_skin_0.mtr":
+                data = loose_chair_material(data)
             if old == "models/jk2/kejim_post_turret_damage.lwo":
                 data = loose_lwo_signature(data, {
                     f"textures/jk2/base_ceiling_turret_damage_md3_{i}/material":
@@ -1201,6 +1237,14 @@ def compare_exports(root, packs, outcast, academy):
     effects = len(relocated)
     compare_scene_bindings(root, expected, owners, changes, relocated)
     scenery = len(relocated) - effects
+    before = len(relocated)
+    if outcast:
+        compare_masks(root, expected, owners, changes, relocated)
+        declarations.update(f"materials/jk2/kejim_post{suffix}.mtr" for suffix in LIGHT_MATERIALS)
+    if academy:
+        compare_sky(root, expected, owners, changes, relocated)
+    compare_reflections(root, expected, owners, changes, relocated)
+    derived = len(relocated) - before
     for old, new, material in media:
         if (old in owners or material not in owners or old not in expected
                 or installed.get(new) != expected[old]):
@@ -1222,7 +1266,7 @@ def compare_exports(root, packs, outcast, academy):
         check_unions(text, owners | installed, installed=True)
     return dict(identical=sum(k not in merged and k not in changes and k not in relocated and not k.endswith(".map")
                               and k not in declarations for k in owners), merged=len(merged), relocated_effects=effects,
-                relocated_scenery=scenery, relocated_kejim_media=len(media),
+                relocated_scenery=scenery, relocated_derived=derived, relocated_kejim_media=len(media),
                 relocated_images=len(moved), reviewed_bindings=len(changes),
                 maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
                 models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))

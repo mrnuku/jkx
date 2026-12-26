@@ -451,7 +451,10 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 	for ( const char *path : paths ) {
 		commonPaths.Append( path );
 	}
-	commonPaths.Sort( );
+	const int effects = commonPaths.Num( );
+	for ( int i = 0; i < MOUNTED_GLOW_FRAMES; ++i ) {
+		commonPaths.Append( ChairPhase( i ) );
+	}
 	bool publish = !( prior & ~consumer );
 	if ( !publish ) {
 		const idStr	  fileName = ProductOSPath( leaf );
@@ -461,10 +464,12 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 			return false;
 		}
 		// Earlier versions shipped the four effect stages in the game package.
-		const bool upgrade	  = archive.Find( paths[ 2 ] ) < 0;
-		const int  priorCount = upgrade ? 2 : commonPaths.Num( );
+		const bool legacy	  = archive.Find( paths[ 2 ] ) < 0;
+		const bool phases	  = archive.Find( commonPaths[ effects ] ) >= 0;
+		const int  priorCount = legacy ? 2 : phases ? commonPaths.Num( ) : effects;
+		const bool upgrade	  = priorCount < commonPaths.Num( );
 		for ( int i = 0; i < commonPaths.Num( ); ++i ) {
-			const char *path = paths[ i ];
+			const char *path = commonPaths[ i ];
 			if ( i >= priorCount ) {
 				if ( archive.Find( path ) >= 0 ) {
 					return false;
@@ -499,13 +504,14 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 			}
 		}
 	}
-	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 4 ) ) {
+	commonPaths.Sort( );
+	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 5 ) ) {
 		return false;
 	}
 	index.consumers.SetInt( leaf, prior | consumer );
-	for ( const char *path : paths ) {
+	for ( int i = 0; i < commonPaths.Num( ); ++i ) {
 		bool removed = false;
-		if ( !store.Remove( path, removed ) || !removed ) {
+		if ( !store.Remove( commonPaths[ i ], removed ) || !removed ) {
 			return false;
 		}
 	}
@@ -648,9 +654,11 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 	{
 		idFileOverlayScope capture( store );
 		context.media		  = install ? &media : NULL;
+		context.installedOutput = install ? &store : NULL;
 		context.recipeAcademy = context.output.academy;
 		if ( install && !ExportItemModels( base, assets, store, items, itemProducts ) ) {
 			context.media = NULL;
+			context.installedOutput = NULL;
 			return false;
 		}
 		context.recipe		  = &context;
@@ -659,6 +667,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 								jkxSetup::ExportCampaign( title, base, store );
 		context.recipe		  = NULL;
 		context.media		  = NULL;
+		context.installedOutput = NULL;
 		media.archive.Close( );
 		if ( install ) {
 			common->Printf( "jkxQ3Convert: %s bound %d direct retail images\n", title,
@@ -677,7 +686,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		for ( int i = 0; i < MapCount( ); ++i ) {
 			const mapEntry_t &map = MapEntry( i );
 			if ( !idStr::Cmpn( map.id, title, 3 ) && FindMap( map.id, "sp", false ) &&
-				 !idStr::Cmp( map.options, "standalone_post" ) && !FitSceneLighting( store, map, assets, base ) ) {
+				 !idStr::Cmp( map.options, "standalone_post" ) &&
+				 !FitSceneLighting( store, map, assets, base, install ) ) {
 				common->Warning( "jkxQ3Convert: portal lighting fit failed for %s", map.id );
 				return false;
 			}
@@ -705,7 +715,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 24;
+	const int	campaignVersion = 25;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

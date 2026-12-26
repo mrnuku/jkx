@@ -923,6 +923,10 @@ blocks from the complete diff, review the consumers together and save
 the sourcemap once after the batch. Keep the data commit ahead of the
 matching JKX commit. Standalone qualification evidence can follow
 without another register rewrite when mapped decisions are unchanged.
+Check the intended owner, source and resolved consumer for path-only
+changes. Compare affected bytes when consolidating outputs or changing
+conversion behavior. Reserve whole-install comparisons for qualification
+and changes to publication or ownership across packs.
 
 The Outcast disintegration importer now selects Outcast archive precedence
 even though both titles use the same effect parser.
@@ -1504,10 +1508,28 @@ member digests from `20261226T023716.511907Z`. The two known standalone
 Pit versus campaign definition differences remain.
 Check the monitor loops and objective images during Q9 gameplay.
 
-Check cross-title ownership of the sixteen generated chair phases.
-The installed Outcast and Academy sources use different image encodings.
-Verify their decoded inputs and output settings before sharing. Keep
-separate provenance records for distinct source materials.
+Q6 [generated stages](../jkx-mission-source-inventory.md#q6-generated-stage-ownership)
+share the sixteen installed chair phases in `assets_jkx3.pk4`. The two
+1024 × 512 skin inputs use different encodings but decode to the same
+RGBA pixels (`661b9588584f`). Each game retains its own diffuse binding.
+When the other title is installed, check the existing shared stages
+before publication. Older title-local phases remain until their own
+title is refreshed. The shared pack moves to revision 5, campaign packs
+to 25. Check upgrade, reverse order and removal in Q9.
+
+The [projector fit](../jkx-world-source-inventory.md#q6-generated-projector-masks)
+keeps 988 surface and 20 fixture declarations on Post. They use 497
+and 16 XY masks respectively. The 1,008 independent Z ramps remain.
+Installed reflection names include the retail image and projection
+settings. Keep generated images separate when sampling differs.
+
+Before grouping map packs, combined setup `20261226T031330.891154Z`
+passed all five independent map comparisons and offline reopening.
+Reflection cubes fell from 39 to 18. The Yavin pair shared one sky
+and both campaigns shared one chair sequence. The 17 packs contained
+45,077 members, down 643 entries and 22,083,509 bytes on disk.
+The Release client `0e57d2891dee` and game module `83b184c1aaaa`
+matched the staged files. Native material, BSP and archive cases passed.
 
 #### Q7 mounted map compilation
 
