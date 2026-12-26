@@ -2585,10 +2585,6 @@ static bool SceneFieldList( const mapRule_t &rule, const idDict &dict, const cha
 			 value != "0" && value != "1" ) {
 			return rule.Error( va( "expected 0 or 1 for %s", name.c_str( ) ) );
 		}
-		if ( idStr::FindText( " bsp sha256 playerBsp ", key, false ) >= 0 &&
-			 ( value.Length( ) != 64 || strspn( value, "0123456789abcdef" ) != 64 ) ) {
-			return rule.Error( va( "invalid SHA-256 for %s", name.c_str( ) ) );
-		}
 		if ( idStr::FindText( " scripts reason asset script movies studentRaces shaftMaterial ", key, false ) < 0 &&
 			 strspn( value, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_" ) !=
 				 size_t( value.Length( ) ) ) {
@@ -2607,7 +2603,7 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 
 	static const binding_t formats[] = {
 		{ "scene", " name ",
-		  " externalSpawn link captionBase allowPlayer playerBsp player duel weatherEquipment movies voicePrefix "
+		  " externalSpawn link captionBase allowPlayer player duel weatherEquipment movies voicePrefix "
 		  "vegetation waypoints sightGrid standaloneRunners fitLighting scriptOutput shaftMaterial " },
 		{ "cast", " classname flags mask index ", " def refreshFrom " },
 
@@ -2618,8 +2614,8 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 		  "studentRaces events companionClip companionAsset " },
 
 		{ "clip", " actor animation ", " stem " },
-		{ "lighting", " bsp ", " supplemental " },
-		{ "removeLight", " target bsp index ", " fixture reason " },
+		{ "lighting", "", " supplemental " },
+		{ "removeLight", " target index ", " fixture reason " },
 	};
 	for ( const binding_t &format : formats ) {
 		if ( rule.kind != format.kind ) {
@@ -2627,6 +2623,10 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 		}
 		if ( rule.kind != "cast" && ( rule.require.GetNumKeyVals( ) || rule.expect != 1 ) ) {
 			return rule.Error( "only actor bindings accept source property guards or multiple matches" );
+		}
+		if ( rule.kind == "removeLight" &&
+			 ( !rule.match.FindKey( "target" ) || !rule.match.FindKey( "index" ) || !rule.set.FindKey( "fixture" ) ) ) {
+			return rule.Error( "light removal requires an index, target and replacement fixture" );
 		}
 		if ( !SceneFieldList( rule, rule.match, format.selectors ) ||
 			 ( format.settings && !SceneFieldList( rule, rule.set, format.settings ) ) ) {

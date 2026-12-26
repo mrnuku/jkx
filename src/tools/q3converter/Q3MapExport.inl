@@ -14,7 +14,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
 					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL,
 					   const idList<mapPortal_t> *portals = NULL, const idList<mapRemap_t> *remaps = NULL,
-					   const idStr *weatherMedia = NULL, idList<idStr> *sceneFiles = NULL ) {
+					   const idStr *weatherMedia = NULL, idList<idStr> *sceneFiles = NULL,
+					   mapRules_t *sceneRules = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -46,8 +47,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		return false;
 	}
 	const idStr ruleKey = idStr( outputNamespace.academy ? "jk3/" : "jk2/" ) + outputNamespace.RuleStem( stem );
-	mapRules_t	rules;
-	if ( modelIndex == 0 && !ReadMapRules( ruleKey, rules ) ) {
+	mapRules_t	localRules;
+	mapRules_t &rules = sceneRules ? *sceneRules : localRules;
+	if ( modelIndex == 0 && !sceneRules && !ReadSourceRules( ruleKey, rules, sourceBytes, bsp.FileBytes( ) ) ) {
 		return false;
 	}
 	const char		  *shaftMaterial = rules.scene.GetString( "shaftMaterial" );
@@ -167,11 +169,6 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 	}
 	settings.portals		   = portals;
-	if ( !rules.checksum.IsEmpty( ) && rules.checksum != sourceHash ) {
-		common->Warning( "jkxQ3Convert: %s requires BSP %s, found %s", ruleKey.c_str( ), rules.checksum.c_str( ),
-						 sourceHash );
-		return false;
-	}
 	bool allowPlayer = false;
 	for ( int r = 0; r < rules.entries.Num( ); ++r ) {
 		const mapRule_t &rule = rules.entries[ r ];
@@ -185,7 +182,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			settings.jk2TavionDuel		 = rule.set.GetBool( "duel" );
 			settings.jk2PlayerDefinition = rule.set.GetString( "player" );
 		}
-		allowPlayer = rule.set.GetBool( "allowPlayer" ) && !idStr::Cmp( rule.set.GetString( "playerBsp" ), sourceHash );
+		allowPlayer = rule.set.GetBool( "allowPlayer" );
 	}
 	if ( campaign != NULL ) {
 		if ( campaign->playerDefinition != NULL && !allowPlayer ) {
@@ -313,9 +310,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			}
 			if ( success && rules.finalEdits ) {
 				idStr result;
-				success = ApplyMapRules( ruleKey, buffer.GetDataPtr( ), buffer.Length( ), result, sourceHash ) &&
-						  uint64_t( result.Length( ) ) <= remainingOutput &&
-						  file->Write( result.c_str( ), result.Length( ) ) == result.Length( );
+				success				   = ApplyMapRules( rules, buffer.GetDataPtr( ), buffer.Length( ), result ) &&
+										 uint64_t( result.Length( ) ) <= remainingOutput &&
+										 file->Write( result.c_str( ), result.Length( ) ) == result.Length( );
 				mapReport.bytesWritten = result.Length( );
 			}
 			settings.geometry.limits.maximumReferences -= mapReport.references;

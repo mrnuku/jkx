@@ -1,8 +1,9 @@
 version 1
 map "jk2/kejim_base" {
-    rule "campaign" bind { match scene { name "kejim_base" } set { allowPlayer "1" playerBsp "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" } }
+    crc32 "13883d41"
+    rule "campaign" bind { match scene { name "kejim_base" } set { allowPlayer "1" } }
     rule "fixture_glow" bind {
-        match lighting { bsp "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" }
+        match lighting {}
         set { supplemental "1" }
         optional
     }

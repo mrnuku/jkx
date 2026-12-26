@@ -26,10 +26,12 @@ struct mapRules_t {
 	idStr			  parent;
 	idStr			  digest;
 	idStr			  manifest;
-	idStr			  checksum;
+	idStr			  sourceCrc;
 	idList<mapRule_t> entries;
 	bool			  finalEdits = false;
 };
 
 bool ReadMapRules( const char *qualifiedMap, mapRules_t &rules );
-bool ApplyMapRules( const char *key, const char *source, int length, idStr &out, const char *sourceHash = NULL );
+bool ReadSourceRules( const char *key, mapRules_t &rules, const byte *bsp, int length );
+bool ApplyMapRules( mapRules_t &rules, const char *source, int length, idStr &out );
+bool ApplyMapRules( const char *key, const char *source, int length, idStr &out );

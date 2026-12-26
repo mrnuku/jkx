@@ -111,6 +111,11 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
 							bool skipProvisionalRamps = false, const char *sourceBsp = NULL, bool captionsOnly = false,
 							bool scriptOnly = false, bool brushWorld = false, bool castOnly = false ) {
+	mapRules_t	sceneRules;
+	const idStr ruleKey = idStr( outputNamespace.academy ? "jk3/" : "jk2/" ) + outputNamespace.RuleStem( stem );
+	if ( modelIndex == 0 && !ReadSourceRules( ruleKey, sceneRules, originalBytes, original.FileBytes( ) ) ) {
+		return;
+	}
 	idList<unsigned char> expanded;
 	bspView_t			  bsp = original;
 	if ( outputNamespace.academy && modelIndex == 0 &&
@@ -304,27 +309,14 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 	bool					   supplementalGlow = false;
 	bool					   weatherEquipment = false;
 	if ( !outputNamespace.academy && modelIndex == 0 ) {
-		mapRules_t lightRules;
-		if ( !ReadMapRules( idStr( "jk2/" ) + outputNamespace.RuleStem( stem ), lightRules ) ) {
-			return;
-		}
-		for ( int i = 0; i < lightRules.entries.Num( ); ++i ) {
-			const mapRule_t &rule = lightRules.entries[ i ];
+		for ( int i = 0; i < sceneRules.entries.Num( ); ++i ) {
+			const mapRule_t &rule = sceneRules.entries[ i ];
 			if ( rule.kind == "scene" && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) {
 				weatherEquipment = rule.set.GetBool( "weatherEquipment" );
 			}
 			if ( rule.kind != "lighting" || !emitSurfaces || !sourceBsp ||
 				 outputNamespace.Assets( "lights" ) != "lights/jk2/" ) {
 				continue;
-			}
-			char hash[ 65 ];
-			HashSourceBytes( bytes, bsp.FileBytes( ), hash );
-			if ( idStr::Cmp( hash, rule.match.GetString( "bsp" ) ) ) {
-				if ( rule.optional ) {
-					continue;
-				}
-				rule.Error( va( "source BSP mismatch, found %s", hash ) );
-				return;
 			}
 			supplementalGlow = rule.set.GetBool( "supplemental" );
 		}
@@ -1484,7 +1476,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
 						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps,
-						   weatherMedia, &owned );
+						   weatherMedia, &owned, &sceneRules );
 		}
 	}
 	if ( !success ) {

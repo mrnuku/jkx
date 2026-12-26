@@ -56,10 +56,18 @@ The reader rejects repeated dependencies, cycles, unsafe path segments,
 unknown operations and duplicate rule names. Limits are 12 nested levels,
 64 files, 4 MiB per file, 8 MiB total and 8,192 rules per scene.
 
-A map can pin a source revision with `sha256 "<64 lowercase hex digits>"`.
-Otherwise a new BSP revision is accepted when the applicable selectors and
-guards pass. Use quoted values, including numbers. The converter interprets
-fields with native types. Rules cannot run console commands or game scripts.
+An optional `crc32 "89af7370"` inside the source map block records the
+reviewed revision. Use the eight hexadecimal digits of the BSP entry in
+the winning PK3. The converter checks the uncompressed BSP bytes once per
+scene before submap expansion. Loose BSPs use the same check. A different
+CRC produces a warning. Selectors and guards must still pass on every
+revision. For example, removing a light requires its source index, class,
+target and a successfully converted replacement fixture. Derived maps
+and fragments cannot specify a CRC. SHA-256 remains in provenance,
+installation integrity checks and rule receipts.
+
+Use quoted values, including numbers. The converter interprets fields with
+native types. Rules cannot run console commands or game scripts.
 
 ### Binding
 

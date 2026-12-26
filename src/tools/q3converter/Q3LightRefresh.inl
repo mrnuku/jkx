@@ -983,8 +983,8 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 	idList<int>						 removedSources;
 	mapRules_t						 rules;
 	idList<mapLightRemoval_t>		 removals;
-	success =
-		success && ReadMapRules( idStr( outputNamespace.assets ) + "/" + outputNamespace.RuleStem( inputStem ), rules );
+	const idStr ruleKey = idStr( outputNamespace.assets ) + "/" + outputNamespace.RuleStem( inputStem );
+	success				= success && ReadSourceRules( ruleKey, rules, source.Ptr( ), source.Num( ) );
 	for ( int i = 0; i < rules.entries.Num( ) && success; ++i ) {
 		const mapRule_t &rule = rules.entries[ i ];
 		if ( rule.kind != "removeLight" ) {
@@ -992,10 +992,7 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 		}
 		mapLightRemoval_t removal = { rule.match.GetInt( "index" ), rule.set.GetInt( "fixture" ),
 									  rule.match.GetString( "target" ), rule.set.GetString( "reason" ) };
-		if ( idStr::Cmp( rule.match.GetString( "bsp" ), hash ) ) {
-			if ( !rule.optional ) {
-				success = rule.Error( va( "source BSP mismatch, found %s", hash ) );
-			}
+		if ( rule.optional && removal.sourceEntity >= entities.Count( ) ) {
 			continue;
 		}
 		bool replacedFixture = false;

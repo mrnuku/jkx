@@ -30,7 +30,7 @@ static bool SafeRulePath( const idStr &key ) {
 	return true;
 }
 
-static bool RuleFields( idLexer &lex, idDict &dict, idStrList *keys = NULL ) {
+static bool RuleFields( idLexer &lex, idDict &dict, idStrList *keys = NULL, bool allowEmpty = false ) {
 	if ( dict.GetNumKeyVals( ) || !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -47,7 +47,7 @@ static bool RuleFields( idLexer &lex, idDict &dict, idStrList *keys = NULL ) {
 			keys->Append( key );
 		}
 	}
-	return dict.GetNumKeyVals( ) > 0;
+	return allowEmpty || dict.GetNumKeyVals( ) > 0;
 }
 
 static bool FinalRule( const idStr &kind ) {
@@ -67,7 +67,7 @@ static bool ParseRuleBody( idLexer &lex, mapRule_t &rule ) {
 		}
 		if ( op == "match" && rule.kind.IsEmpty( ) ) {
 			idToken kind;
-			if ( !lex.ReadToken( &kind ) || !RuleFields( lex, rule.match ) ) {
+			if ( !lex.ReadToken( &kind ) || !RuleFields( lex, rule.match, NULL, kind == "lighting" ) ) {
 				return false;
 			}
 			rule.kind = kind;
@@ -115,6 +115,16 @@ static bool ParseRuleBody( idLexer &lex, mapRule_t &rule ) {
 		return false;
 	}
 	return ValidateSceneBinding( rule );
+}
+
+static bool ReadRuleCRC( idLexer &lex, mapRules_t &rules ) {
+	idToken token;
+	if ( !rules.parent.IsEmpty( ) || !rules.sourceCrc.IsEmpty( ) || !lex.ReadToken( &token ) ||
+		 token.type != TT_STRING || token.Length( ) != 8 || strspn( token, "0123456789abcdefABCDEF" ) != 8 ) {
+		return false;
+	}
+	rules.sourceCrc = token;
+	return true;
 }
 
 struct ruleReader_t {
@@ -194,12 +204,12 @@ struct ruleReader_t {
 				}
 				continue;
 			}
-			if ( !fragment && lex.CheckTokenString( "sha256" ) ) {
-				if ( !rules.checksum.IsEmpty( ) || !lex.ReadToken( &token ) || token.Length( ) != 64 ||
-					 strspn( token, "0123456789abcdef" ) != 64 ) {
+			if ( !fragment && lex.CheckTokenString( "crc32" ) ) {
+				if ( !ReadRuleCRC( lex, rules ) ) {
+					common->Warning( "%s:%d expected one quoted eight-digit BSP CRC32 on a source map", path.c_str( ),
+									 lex.GetLineNum( ) );
 					return false;
 				}
-				rules.checksum = token;
 				continue;
 			}
 			if ( !lex.ExpectTokenString( "rule" ) || !lex.ReadToken( &token ) || token.type != TT_STRING ||
@@ -251,17 +261,36 @@ bool ReadMapRules( const char *key, mapRules_t &rules ) {
 	return true;
 }
 
+static idStr SourceRuleCRC( const byte *bsp, int length ) {
+	return va( "%08x", unsigned( zng_crc32_z( 0, bsp, size_t( length ) ) ) );
+}
+
+// Match the PK3 member CRC before expanding submaps. Loose BSPs use the
+// same uncompressed bytes. Selectors and source guards still run on every revision.
+bool ReadSourceRules( const char *key, mapRules_t &rules, const byte *bsp, int length ) {
+	if ( !bsp || length <= 0 || !ReadMapRules( key, rules ) ) {
+		return false;
+	}
+	if ( !rules.sourceCrc.IsEmpty( ) ) {
+		const idStr actual = SourceRuleCRC( bsp, length );
+		if ( rules.sourceCrc.Icmp( actual ) ) {
+			common->Warning( "%s: BSP CRC32 %s differs from %s, checking rule selectors and guards", key,
+							 actual.c_str( ), rules.sourceCrc.c_str( ) );
+		}
+	}
+	return true;
+}
+
 static bool ApplyEntityRule( const mapRule_t &rule, idStr &map );
 static bool ApplyBrushRule( const mapRule_t &rule, idStr &map );
 
-bool ApplyMapRules( const char *key, const char *source, int length, idStr &out, const char *sourceHash ) {
+bool ApplyMapRules( const char *key, const char *source, int length, idStr &out ) {
 	mapRules_t rules;
-	if ( !source || length <= 0 || memchr( source, 0, length ) || !ReadMapRules( key, rules ) ) {
-		return false;
-	}
-	if ( !rules.checksum.IsEmpty( ) && ( !sourceHash || rules.checksum != sourceHash ) ) {
-		common->Warning( "%s: expected source BSP %s, got %s", key, rules.checksum.c_str( ),
-						 sourceHash ? sourceHash : "none" );
+	return ReadMapRules( key, rules ) && rules.sourceCrc.IsEmpty( ) && ApplyMapRules( rules, source, length, out );
+}
+
+bool ApplyMapRules( mapRules_t &rules, const char *source, int length, idStr &out ) {
+	if ( !source || length <= 0 || memchr( source, 0, length ) ) {
 		return false;
 	}
 	idStr result;
@@ -269,9 +298,13 @@ bool ApplyMapRules( const char *key, const char *source, int length, idStr &out,
 	idDict claims;
 	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
 		mapRule_t &rule = rules.entries[ i ];
-		rule.claims		= &claims;
-		if ( FinalRule( rule.kind ) &&
-			 !( rule.kind == "entity" ? ApplyEntityRule( rule, result ) : ApplyBrushRule( rule, result ) ) ) {
+		if ( !FinalRule( rule.kind ) ) {
+			continue;
+		}
+		rule.claims		   = &claims;
+		const bool applied = rule.kind == "entity" ? ApplyEntityRule( rule, result ) : ApplyBrushRule( rule, result );
+		rule.claims		   = NULL;
+		if ( !applied ) {
 			return false;
 		}
 	}
@@ -280,6 +313,14 @@ bool ApplyMapRules( const char *key, const char *source, int length, idStr &out,
 }
 
 static bool TestMapRules( ) {
+	const char crcTest[] = "\"CBF43926\" \"00000000\"";
+	mapRules_t source;
+	idLexer	   crcLexer( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
+	if ( !crcLexer.LoadMemory( crcTest, sizeof( crcTest ) - 1, "CRC fixture" ) || !ReadRuleCRC( crcLexer, source ) ||
+		 ReadRuleCRC( crcLexer, source ) ||
+		 source.sourceCrc.Icmp( SourceRuleCRC( reinterpret_cast<const byte *>( "123456789" ), 9 ) ) ) {
+		return false;
+	}
 	for ( int i = 0; i < MapCount( ); ++i ) {
 		mapRules_t rules;
 		if ( !ReadMapRules( MapEntry( i ).id, rules ) || rules.digest.Length( ) != 64 ) {
@@ -289,6 +330,8 @@ static bool TestMapRules( ) {
 	const char *tests[] = { "final { match entity { name \"x\" } optional }",
 							"final { match brush { owner \"x\" } expect 2 remove }",
 							"bind { match cast { index \"4\" classname \"NPC_Test\" } set { def \"actor\" } }",
+							"bind { match lighting {} set { supplemental \"1\" } }",
+							"final { match entity {} remove }",
 							"final { match actor { name \"x\" } }",
 							"final { match entity { name \"x\" } expect 0 }",
 							"final { match entity { name \"x\" } remove set { name \"y\" } }",
@@ -298,7 +341,7 @@ static bool TestMapRules( ) {
 		mapRule_t rule;
 		idLexer	  lex( LEXFL_NOFATALERRORS );
 		if ( !lex.LoadMemory( text, int( strlen( text ) ), "rule fixture" ) ||
-			 ParseRuleBody( lex, rule ) != ( index < 3 ) ) {
+			 ParseRuleBody( lex, rule ) != ( index < 4 ) ) {
 			return false;
 		}
 		++index;

@@ -1,18 +1,19 @@
 version 1
 map "jk2/kejim_post" {
-    rule "campaign" bind { match scene { name "kejim_post" } set { allowPlayer "1" standaloneRunners "1" fitLighting "1" playerBsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" } }
+    crc32 "89af7370"
+    rule "campaign" bind { match scene { name "kejim_post" } set { allowPlayer "1" standaloneRunners "1" fitLighting "1" } }
     rule "fixture_glow" bind {
-        match lighting { bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }
+        match lighting {}
         set { supplemental "1" }
         optional
     }
 
     rule "door_942" bind {
-        match removeLight { index "942" target "doorlight1" bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }
+        match removeLight { index "942" target "doorlight1" }
         set { fixture "261" reason "Authored doorway spot duplicates the masked wall-fixture heads" }
     }
     rule "door_943" bind {
-        match removeLight { index "943" target "doorlight2" bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }
+        match removeLight { index "943" target "doorlight2" }
         set { fixture "261" reason "Authored doorway spot duplicates the masked wall-fixture heads" }
     }
     rule "jan_booth_console" bind { match clip { actor "jan" animation "BOTH_CONSOLE1" } set { stem "jan_booth_console" } }
