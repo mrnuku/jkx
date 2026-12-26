@@ -3,9 +3,12 @@
 constexpr bool CheckBotPickerMP( ) {
 	using menu = jkx::botMenu_t;
 	menu draft;
-	if ( menu::Hit( 104, 60, true ) != -2 || menu::Hit( 106, 60, true ) != -1 || menu::Hit( 107, 44, false ) != 0 ||
-		 menu::Hit( 225, 74, false ) != -1 || menu::Hit( 225, 74, true ) != 1 || menu::Hit( 225, 104, false ) != 2 ||
-		 menu::Hit( 125, 134, false ) != 3 || menu::Hit( 325, 134, true ) != -1 ) {
+	if ( menu::Hit( 225, 74, true ) != -1 || menu::Hit( 125, 135, false ) != -1 ) {
+		return false;
+	}
+	if ( menu::Hit( 104, 60, true ) != -2 || menu::Hit( 106, 60, true ) != -1 || menu::Hit( 108, 45, false ) != 0 ||
+		 menu::Hit( 225, 75, false ) != -1 || menu::Hit( 225, 75, true ) != 1 || menu::Hit( 225, 105, false ) != 2 ||
+		 menu::Hit( 126, 135, false ) != 3 || menu::Hit( 325, 134, true ) != -1 ) {
 		return false;
 	}
 	if ( menu::Focus( 0, 1, false ) != 2 || menu::Focus( 0, 1, true ) != 1 || menu::Focus( 0, -1, false ) != 3 ||

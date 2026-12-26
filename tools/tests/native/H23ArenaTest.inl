@@ -11,8 +11,9 @@ static_assert( secondListH23.Rows( ) == 3 && secondListH23.MaxScroll( ) == 7 && 
 static_assert( secondListH23.Index( 162 ) == 7 && secondListH23.Index( 209 ) == 9 && secondListH23.Index( 210 ) == -1 );
 static_assert( secondListH23.Drag( 185 ) == 0 && secondListH23.Drag( 190 ) == 7 && secondListH23.Thumb( ) == 182 );
 static_assert( staffListH23.MaxScroll( ) == 0 && staffListH23.Drag( 480 ) == 0 && staffListH23.Index( 178 ) == -1 );
-static_assert( jkx::SaberColorHitMP( 0, 120, 237 ) == 0 && jkx::SaberColorHitMP( 0, 144, 240 ) == -1 );
+static_assert( jkx::SaberColorHitMP( 0, 121, 238 ) == 0 && jkx::SaberColorHitMP( 0, 144, 240 ) == -1 );
+static_assert( jkx::SaberColorHitMP( 0, 145, 238 ) == -1 && jkx::SaberOutsideMP( 105, 41 ) );
 static_assert( jkx::SaberColorHitMP( 1, 523, 260 ) == 5 && jkx::SaberColorHitMP( 1, 523, 261 ) == -1 );
 static_assert( jkx::SaberSwatchMP( 0 ) == 4 && jkx::SaberSwatchMP( 3 ) == 5 && jkx::SaberSwatchMP( 5 ) == 0 );
-static_assert( jkx::SaberOutsideMP( 104, 40 ) && !jkx::SaberOutsideMP( 105, 40 ) && jkx::SaberOutsideMP( 535, 100 ) );
+static_assert( jkx::SaberOutsideMP( 104, 40 ) && !jkx::SaberOutsideMP( 106, 41 ) && jkx::SaberOutsideMP( 535, 100 ) );
 }

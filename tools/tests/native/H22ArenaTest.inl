@@ -2,7 +2,11 @@
 #include "src/game/jkx/mp/ForceMenu.h"
 #include "src/game/jkx/jk3mp/hud/SiegeMenu.h"
 
-static_assert( jkx::VoiceOutsideJK3MP( 9, 110 ) && !jkx::VoiceOutsideJK3MP( 10, 100 ) );
+static_assert( jkx::VoiceOutsideJK3MP( 9, 110 ) && !jkx::VoiceOutsideJK3MP( 11, 101 ) );
+static_assert( jkx::VoiceOutsideJK3MP( 10, 110 ) && jkx::VoiceOutsideJK3MP( 110, 100 ) );
+static_assert( jkx::VoiceHitJK3MP( 1, 21, 145 ) == -1 && jkx::VoiceHitJK3MP( 1, 20, 146 ) == -1 );
+static_assert( jkx::SiegeFooterJK3MP( 325, 461 ) == 0 && jkx::SiegeSideHitJK3MP( 456, 67 ) == 0 );
+static_assert( jkx::SiegeClassHitJK3MP( 379, 166 ) == -1 && !jkx::SiegeScrollHitJK3MP( 328, 356 ) );
 static_assert( !jkx::VoiceOutsideJK3MP( 100, 171 ) && jkx::VoiceHitJK3MP( 1, 100, 171 ) == -1 );
 static_assert( jkx::VoiceOutsideJK3MP( 190, 350 ) && jkx::VoiceOutsideJK3MP( 10, 360 ) );
 static_assert( jkx::PromptSiegeClassJK3MP( false, false, true, false ) );
@@ -10,11 +14,11 @@ static_assert( !jkx::PromptSiegeClassJK3MP( true, false, true, false ) );
 static_assert( !jkx::PromptSiegeClassJK3MP( false, true, true, false ) );
 static_assert( !jkx::PromptSiegeClassJK3MP( false, false, false, false ) );
 static_assert( !jkx::PromptSiegeClassJK3MP( false, false, true, true ) );
-static_assert( jkx::SiegeFooterJK3MP( 325, 460 ) == 1 && jkx::SiegeFooterJK3MP( 480, 460 ) == 2 );
+static_assert( jkx::SiegeFooterJK3MP( 326, 461 ) == 1 && jkx::SiegeFooterJK3MP( 481, 461 ) == 2 );
 static_assert( jkx::SiegeFooterJK3MP( 479, 461 ) == 0 && jkx::SiegeFooterJK3MP( 630, 479 ) == 0 );
-static_assert( jkx::SiegeSideHitJK3MP( 355, 66 ) == 1 && jkx::SiegeSideHitJK3MP( 455, 66 ) == 0 );
-static_assert( jkx::SiegeSideHitJK3MP( 455, 67 ) == 2 && jkx::SiegeSideHitJK3MP( 500, 70 ) == 0 );
-static_assert( jkx::SiegeClassHitJK3MP( 328, 165 ) == 0 && jkx::SiegeClassHitJK3MP( 373, 170 ) == -1 );
+static_assert( jkx::SiegeSideHitJK3MP( 356, 67 ) == 1 && jkx::SiegeSideHitJK3MP( 455, 66 ) == 0 );
+static_assert( jkx::SiegeSideHitJK3MP( 456, 68 ) == 2 && jkx::SiegeSideHitJK3MP( 500, 70 ) == 0 );
+static_assert( jkx::SiegeClassHitJK3MP( 329, 166 ) == 0 && jkx::SiegeClassHitJK3MP( 373, 170 ) == -1 );
 static_assert( jkx::SiegeClassHitJK3MP( 627, 209 ) == 5 && jkx::SiegeClassHitJK3MP( 627, 210 ) == -1 );
 
 constexpr bool ForceFocusH22MP( bool academy ) {

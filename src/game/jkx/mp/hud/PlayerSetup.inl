@@ -58,6 +58,7 @@ static void SetupHeadsPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &
 static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu ) {
 	const idDict &page	= *setup.page;
 	const int	  focus = menu.pointer ? setup.hover : setup.focus;
+	const bool	  colorFocus = !menu.academy && !setup.Key( focus ).Icmp( "effectfield" );
 	const idVec4  panel = page.GetVec4( "rect" );
 	const int	  count = page.GetInt( "count" );
 	for ( int i = 0; i < count; ++i ) {
@@ -66,7 +67,8 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			continue;
 		}
 		const idVec4 rect = setup.Rect( item );
-		const idVec4 fore = i == focus ? colorWhite : page.GetVec4( item + "_forecolor", "1 1 1 1" );
+		const bool	 highlight = i == focus || ( colorFocus && !item.Icmp( "effectentry" ) );
+		const idVec4 fore	   = highlight ? colorWhite : page.GetVec4( item + "_forecolor", "1 1 1 1" );
 		const idVec4 back = page.GetVec4( item + "_backcolor", "0 0 0 0" );
 		const idStr	 name = page.GetString( item + "_name" );
 		if ( !name.Icmp( "headlist" ) ) {

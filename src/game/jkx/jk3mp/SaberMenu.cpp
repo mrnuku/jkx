@@ -131,7 +131,7 @@ void saberMenu_t::Move( int dx, int dy ) {
 
 int saberMenu_t::Hit( int &index ) const {
 	index = -1;
-	if ( mouseX >= 120 && mouseX < 280 && mouseY >= 112 && mouseY < 160 ) {
+	if ( MenuRect( mouseX, mouseY, 120, 112, 160, 48 ) ) {
 		index = ( mouseY - 112 ) / 16;
 		return 0;
 	}
@@ -141,12 +141,12 @@ int saberMenu_t::Hit( int &index ) const {
 			return 3 + hand;
 		}
 		const saberListMP_t list = List( hand + 1 );
-		if ( mouseX >= 305 && mouseX < 465 && mouseY >= list.top && mouseY < list.top + list.height ) {
+		if ( MenuRect( mouseX, mouseY, 305, list.top, 160, list.height ) ) {
 			index = mouseX < 448 ? list.Index( mouseY ) : -1;
 			return 1 + hand;
 		}
 	}
-	return mouseX >= 265 && mouseX < 375 && mouseY >= 400 && mouseY < 432 ? 5 : -1;
+	return MenuRect( mouseX, mouseY, 265, 400, 110, 32 ) ? 5 : -1;
 }
 
 bool saberMenu_t::Select( int row, int index ) {

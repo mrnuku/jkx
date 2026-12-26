@@ -10,6 +10,13 @@ static void SetSetupFirstMP( int first ) {
 }
 
 const jkx::playerSetupMP_t *jkx::CurrentPlayerSetupMP( ) {
+	// An authoritative team change can hide the focused join/apply item.
+	// Leave it without activating its replacement on a pending Enter.
+	if ( playerSetup.page && playerSetup.focus >= 0 &&
+		 !playerSetup.Active( forceMenu, playerSetup.Key( playerSetup.focus ) ) ) {
+		playerSetup.focus = -1;
+		playerSetup.hover = -1;
+	}
 	if ( playerSetup.page && playerSetup.dragging && playerSetup.repeat.step &&
 		 playerSetup.repeat.Repeat( gameLocal.realClientTime ) ) {
 		const setupScrollMP_t scroll = playerSetup.Scroll( false, playerSetup.Rect( "headlist" ) );
@@ -37,8 +44,13 @@ bool jkx::playerSetupMP_t::Visible( const forceMenu_t &menu, const idStr &item )
 		return false;
 	}
 	const idStr group = page->GetString( item + "_group" );
-	if ( !group.Icmp( "highlights" ) ) {
-		const idStr over = Key( hover );
+	if ( !group.Icmp( "highlights" ) || !item.Icmp( "nameglow" ) ) {
+		// Menu_SetNext/PrevCursorItem also runs mouseEnter on the newly
+		// focused item. The real pointer retains its independent position.
+		const idStr over = Key( menu.pointer ? hover : focus );
+		if ( !item.Icmp( "nameglow" ) ) {
+			return !over.Icmp( "namefield" );
+		}
 		if ( !over.Icmp( "applycurrent" ) ) {
 			return !item.Icmp( "applyjoinButton" );
 		}
@@ -116,6 +128,9 @@ static void SetupHeadsMP( bool initial ) {
 
 static void StepSetupMP( int step, bool sound ) {
 	const int count = playerSetup.page->GetInt( "count" );
+	if ( playerSetup.focus < 0 && step < 0 ) {
+		playerSetup.focus = 0;
+	}
 	for ( int i = 0; i < count; ++i ) {
 		playerSetup.focus = ( playerSetup.focus + step + count ) % count;
 		if ( playerSetup.Active( forceMenu, playerSetup.Key( playerSetup.focus ) ) ) {
@@ -161,8 +176,7 @@ static bool OpenPlayerSetupMP( ) {
 }
 
 static bool SetupContainsMP( const idVec4 &r ) {
-	return forceMenu.mouseX > r.x && forceMenu.mouseX < r.x + r.z && forceMenu.mouseY > r.y &&
-		   forceMenu.mouseY < r.y + r.w;
+	return jkx::MenuRect( forceMenu.mouseX, forceMenu.mouseY, r.x, r.y, r.z, r.w );
 }
 
 static void SelectSetupHeadMP( ) {

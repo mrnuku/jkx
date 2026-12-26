@@ -377,10 +377,32 @@ bool Hit( const idVec4 &r, int x, int y ) {
 	return jkx::MenuRect( x, y, r.x, r.y, r.z, r.w );
 }
 
+// ingameGotoTier numbers its buttons 1, 6 and 11 for story values
+// 1, 7 and 13. The victory page also shares one button between 1 and 2.
+// Resolve the imported showCvar lists before either hit testing or painting.
+idVec4 SummaryButton( const idDict &layout, const idDict &state, int page, int row ) {
+	const int	story = state.GetInt( "selection_story" );
+	const idStr value = va( "%d", story );
+	if ( page == STORY && ( story % 6 != 1 || state.FindKey( "selection_interlude" ) ) ) {
+		const int number = story == 1 ? 2 : story;
+		return layout.GetVec4( va( "summary_story%d%s", number, row || !( story % 6 ) ? "_continue" : "" ) );
+	}
+	const char		 *prefix = page == VICTORY ? "summary_victory" : page == ALIGNMENT ? "status_story" : "goto_story";
+	const idStr		  test	 = idStr( "storytest_" ) + prefix;
+	const idKeyValue *entry	 = NULL;
+	while ( ( entry = layout.MatchPrefix( test, entry ) ) != NULL ) {
+		const idStr &name = entry->GetKey( );
+		if ( name.Find( "text" ) < 0 && jkx::MenuValueJK3SP( entry->GetValue( ), value ) ) {
+			return layout.GetVec4( name.c_str( ) + idStr::Length( "storytest_" ) );
+		}
+	}
+	return idVec4( 0, 0, 0, 0 );
+}
+
 bool ScrollInput( const idDict &state, const char *key, bool press = false, bool held = false ) {
 	campaignScroll_t &scroll = campaignScroll;
 	const bool		  mouse	 = !key;
-	if ( mouse && !held ) {
+	if ( !mouse || !held ) {
 		scroll.nextPulse = 0;
 		scroll.dragging	 = false;
 	}
@@ -569,6 +591,11 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 	if ( !MovePointer( state, cmd, move ) ) {
 		return false;
 	}
+	// Menu_HandleMouseMove leaves focus alone while the scrollbar owns
+	// the pointer. Still update its position above for thumb dragging.
+	if ( campaignScroll.dragging || campaignScroll.nextPulse ) {
+		return true;
+	}
 	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
 	if ( !layout ) {
 		return false;
@@ -578,10 +605,15 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 					 state.GetInt( "selection_y" ) );
 	}
 	if ( page >= VICTORY ) {
-		if ( page == STORY && state.GetInt( "selection_story" ) % 6 == 5 ) {
-			state.SetInt( "selection_cursor", state.GetInt( "selection_x" ) < 494 ? 1 : 0 );
+		const int count = page == STORY && state.GetInt( "selection_story" ) % 6 == 5 ? 2 : 1;
+		for ( int i = 0; i < count; ++i ) {
+			if ( Hit( SummaryButton( *layout, state, page, i ), state.GetInt( "selection_x" ),
+					  state.GetInt( "selection_y" ) ) ) {
+				state.SetInt( "selection_cursor", i );
+				return false;
+			}
 		}
-		return !Hit( idVec4( 390, 433, 238, 42 ), state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
+		return true;
 	}
 	if ( ( page == FORCE || page == WEAPONS ) &&
 		 Hit( helpButton, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
@@ -1637,16 +1669,20 @@ struct selectionView_t {
 									 : va( "summary_%s", speaker == "protocol" ? "prot" : speaker.c_str( ) );
 		Portrait( layout.GetVec4( face ), speaker );
 		const int progress = state.GetInt( "selection_story" ) % 6;
+		idVec4	  primary  = SummaryButton( layout, state, page, 0 );
 		if ( page == STORY && progress == 5 ) {
 			const bool returning = state.GetInt( "selection_cursor" ) == 1;
-			Button( idVec4( 394, 440, 100, 24 ), "menu_RETURN_TO_ACADEMY", returning );
-			Label( idVec4( 494, 440, 100, 24 ), Localized( layout, "summary_label_NEXT_MISSION" ),
-				   returning ? menuGold : colorWhite );
+			Button( SummaryButton( layout, state, page, 1 ), "menu_RETURN_TO_ACADEMY", returning );
+			Label( primary, Localized( layout, "summary_label_NEXT_MISSION" ), returning ? menuGold : colorWhite, .7f );
 		} else if ( page == STORY && progress == 0 ) {
-			Button( idVec4( 394, 440, 200, 24 ), "menu_RETURN_TO_ACADEMY", true );
+			Button( primary, "menu_RETURN_TO_ACADEMY", true );
+		} else if ( page == STORY && progress == 1 && !state.FindKey( "selection_interlude" ) ) {
+			primary.x += 8;
+			primary.z -= 8;
+			Label( primary, Localized( layout, "OKAY" ), colorWhite, .7f, false );
 		} else {
-			Label( idVec4( 400, 440, 190, 24 ),
-				   Localized( layout, alignment || page == VICTORY ? "summary_label_CONTINUE" : "OKAY" ), menuGold );
+			Label( primary, Localized( layout, alignment || page == VICTORY ? "summary_label_CONTINUE" : "OKAY" ),
+				   colorWhite, .7f );
 		}
 	}
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../hud/MenuRect.h"
 #include "../../mp/ArenaTeam.h"
 
 namespace jkx {
@@ -26,7 +27,7 @@ constexpr int SiegeScrollPositionJK3MP( int first, int limit ) {
 }
 
 constexpr bool SiegeScrollHitJK3MP( int x, int y ) {
-	return x >= 327 && x < 627 && y >= 356 && y < 441;
+	return MenuRect( x, y, 327, 356, 300, 85 );
 }
 
 constexpr int SiegeThumbJK3MP( int first, int limit ) {
@@ -36,15 +37,10 @@ constexpr int SiegeThumbJK3MP( int first, int limit ) {
 // siege_class.menu places these two actions beside the team icons.
 // The captions are decorations. Rect_ContainsPoint excludes the border.
 constexpr teamRequestMP_t SiegeTeamHitJK3MP( int x, int y ) {
-	if ( x > 556 && x < 588 ) {
-		if ( y > 45 && y < 77 ) {
-			return teamRequestMP_t::SPECTATOR;
-		}
-		if ( y > 85 && y < 117 ) {
-			return teamRequestMP_t::AUTO;
-		}
+	if ( MenuRect( x, y, 556, 45, 32, 32 ) ) {
+		return teamRequestMP_t::SPECTATOR;
 	}
-	return teamRequestMP_t::COUNT;
+	return MenuRect( x, y, 556, 85, 32, 32 ) ? teamRequestMP_t::AUTO : teamRequestMP_t::COUNT;
 }
 
 constexpr teamRequestMP_t NextSiegeActionJK3MP( int side, teamRequestMP_t focus ) {
@@ -55,7 +51,7 @@ constexpr teamRequestMP_t NextSiegeActionJK3MP( int side, teamRequestMP_t focus 
 
 constexpr int SiegeObjectiveHitJK3MP( int side, int x, int y ) {
 	const int left = side == 1 ? 22 : 273;
-	if ( x <= left || x >= left + 24 || y <= 120 || y >= 360 ) {
+	if ( !MenuRect( x, y, left, 120, 24, 240 ) ) {
 		return 0;
 	}
 	const int offset = ( y - 120 ) % 30;
@@ -63,15 +59,20 @@ constexpr int SiegeObjectiveHitJK3MP( int side, int x, int y ) {
 }
 
 constexpr int SiegeFooterJK3MP( int x, int y ) {
-	return y >= 460 && y < 486 ? ( x >= 325 && x < 475 ? 1 : x >= 480 && x < 630 ? 2 : 0 ) : 0;
+	return MenuRect( x, y, 325, 460, 150, 26 ) ? 1 : MenuRect( x, y, 480, 460, 150, 26 ) ? 2 : 0;
 }
 
 constexpr int SiegeClassHitJK3MP( int x, int y ) {
-	return y >= 165 && y < 210 && x >= 328 && x < 628 && ( x - 328 ) % 51 < 45 ? ( x - 328 ) / 51 : -1;
+	for ( int i = 0; i < 6; ++i ) {
+		if ( MenuRect( x, y, 328 + i * 51, 165, 45, 45 ) ) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 constexpr int SiegeSideHitJK3MP( int x, int y ) {
-	return x >= 355 && x < 400 && y >= 66 && y < 111 ? 1 : x >= 455 && x < 500 && y >= 67 && y < 112 ? 2 : 0;
+	return MenuRect( x, y, 355, 66, 45, 45 ) ? 1 : MenuRect( x, y, 455, 67, 45, 45 ) ? 2 : 0;
 }
 
 constexpr int SiegeButtonClassJK3MP( int button ) {

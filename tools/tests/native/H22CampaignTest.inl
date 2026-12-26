@@ -18,3 +18,12 @@ static_assert( jkx::SaberFocusJK3( 450, 175, 2, 1, 0 ) == 4 );
 static_assert( jkx::SaberFocusJK3( 450, 175, 2, 2, 0 ) == -1 );
 static_assert( jkx::SaberFocusJK3( 470, 125, 2, 1, 0 ) == -1 );
 static_assert( jkx::SaberFocusJK3( 520, 450, 1, 0, 0 ) == 6 );
+
+// Each control excludes its own border, even inside a strip.
+static_assert( jkx::SaberFocusJK3( 40, 152, 2, 0, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 480, 125, 2, 0, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 481, 125, 2, 0, 0 ) == 3 );
+static_assert( jkx::SaberFocusJK3( 455, 446, 2, 0, 0 ) == -1 );
+static_assert( !jkx::MenuRect( 30, 25, 20, 25, 20, 10 ) );
+static_assert( !jkx::MenuRect( 30, 35, 20, 25, 20, 10 ) );
+static_assert( !jkx::MenuRect( 40, 30, 20, 25, 20, 10 ) );

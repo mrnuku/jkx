@@ -58,22 +58,25 @@ constexpr bool MovesDoubleClickJK3SP( int now, int previous ) {
 // Match the visible controls in DrawCampaignSabers. The gap between
 // swatches must never change a colour or activate the last focused row.
 constexpr int SaberFocusJK3( int x, int y, int upgrade, int type, int alternate ) {
-	if ( upgrade == 2 && x >= 32 && x < 192 && y >= 132 && y < 192 && ( y - 132 ) % 20 < 16 ) {
-		return 0;
+	for ( int i = 0; upgrade == 2 && i < 3; ++i ) {
+		if ( MenuRect( x, y, 32, 132 + i * 20, 160, 16 ) ) {
+			return 0;
+		}
 	}
 	for ( int i = 0; i < ( type == 1 ? 2 : 1 ); ++i ) {
-		if ( x >= 240 && x < 400 && y >= 132 + i * 20 && y < 148 + i * 20 ) {
+		if ( MenuRect( x, y, 240, 132 + i * 20, 160, 16 ) ) {
 			return 1 + i;
 		}
-		const int top = i ? 170 : 124;
-		if ( x >= 446 && x < 446 + 34 * 5 && ( x - 446 ) % 34 < 24 && y >= top && y < top + 24 ) {
-			return 3 + i;
+		for ( int color = 0; color < 5; ++color ) {
+			if ( MenuRect( x, y, 446 + color * 34, i ? 170 : 124, 24, 24 ) ) {
+				return 3 + i;
+			}
 		}
 	}
-	if ( !type && alternate && x >= 240 && x < 620 && y >= 190 && y < 214 ) {
+	if ( !type && alternate && MenuRect( x, y, 240, 190, 380, 24 ) ) {
 		return 5;
 	}
-	return x >= 455 && x < 585 && y >= 444 && y < 468 ? 6 : -1;
+	return MenuRect( x, y, 455, 444, 130, 24 ) ? 6 : -1;
 }
 
 constexpr int SaberButtonJK3( int row, int x, int y ) {

@@ -59,6 +59,9 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	const idDict *strings  = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
 	const idDict *moves	   = academy ? gameLocal.FindEntityDefDict( "classic_moves_text", false ) : NULL;
 	const bool	  entering = opening || gui.GetStateInt( "datapad_page" ) != page;
+	if ( entering ) {
+		gui.SetStateInt( "datapad_focus", jkx::PAD_NONE );
+	}
 	if ( strings == NULL ) {
 		return;
 	}
@@ -274,10 +277,45 @@ static void DatapadCue( idPlayer &player, bool academy, bool cancel ) {
 	}
 }
 
+static void StepMovesCategoryJK3( idPlayer &player, int direction ) {
+	idUserInterface &gui	  = *player.objectiveSystem;
+	const int		 category = gui.GetStateInt( "moves_category" );
+	gui.SetStateInt( "moves_category", ( category + direction + jkx::MOVE_CATEGORY_COUNT ) % jkx::MOVE_CATEGORY_COUNT );
+	gui.SetStateBool( "moves_reset", true );
+	jkxDatapad::UpdateDatapadSelection( player, 2, 0 );
+	DatapadCue( player, true, false );
+}
+
 void jkxDatapad::MenuKey( idPlayer &player, int horizontal, int vertical, bool enter, bool cancel ) {
 	idUserInterface &gui	 = *player.objectiveSystem;
 	const bool		 academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	const int		 page	 = gui.GetStateInt( "datapad_page" );
+	// Menu_HandleKey dispatches Enter to the focused item, whereas a
+	// mouse click also requires the cursor to be inside its rectangle.
+	const int focus = gui.GetStateInt( "datapad_focus", "-1" );
+	if ( enter && !cancel && focus >= 0 && focus <= jkx::PAD_NEXT ) {
+		int		   selected = page;
+		int		   delta	= 0;
+		const bool resume	= jkx::DatapadActionSP( focus, selected, delta );
+		DatapadCue( player, academy, false );
+		if ( resume ) {
+			player.ToggleObjectives( );
+		} else {
+			UpdateDatapadSelection( player, selected, delta ? gui.GetStateInt( "datapad_index" ) + delta : 0 );
+		}
+		return;
+	}
+	if ( enter && !cancel && academy && page == 2 && focus == jkx::PAD_CATEGORY ) {
+		// Item_Multi_HandleKey requires both the focus flag and containment.
+		if ( jkx::DatapadControlSP( true, page, gui.GetStateInt( "datapad_x" ), gui.GetStateInt( "datapad_y" ) ) ==
+			 jkx::PAD_CATEGORY ) {
+			StepMovesCategoryJK3( player, 1 );
+		}
+		return;
+	}
+	if ( horizontal || vertical ) {
+		gui.SetStateInt( "datapad_focus", jkx::PAD_NONE );
+	}
 	if ( cancel ) {
 		player.ToggleObjectives( );
 	} else if ( horizontal ) {
@@ -306,7 +344,9 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	const int  page	   = gui.GetStateInt( "datapad_page" );
 	const int  control = jkx::DatapadControlSP( academy, page, x, y );
-	if ( control != jkx::PAD_NONE && control != jkx::DatapadControlSP( academy, page, oldX, oldY ) ) {
+	if ( ( x != oldX || y != oldY ) && control != jkx::PAD_NONE &&
+		 control != gui.GetStateInt( "datapad_focus", "-1" ) ) {
+		gui.SetStateInt( "datapad_focus", control );
 		jkx::MenuFocusSoundSP( player, academy );
 	}
 	int selected = page;
@@ -317,17 +357,16 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	if ( selected == page && cmd.forwardmove && !gui.GetStateBool( "datapad_moving" ) ) {
 		delta = cmd.forwardmove > 0 ? -1 : 1;
 	}
+	if ( selected != page || delta ) {
+		gui.SetStateInt( "datapad_focus", jkx::PAD_NONE );
+	}
 	const bool click =
 		selected == page && !delta && ( cmd.buttons & BUTTON_ATTACK ) && !gui.GetStateBool( "datapad_press" );
 	if ( academy && page == 2 && selected == page && !delta ) {
 		const int category = gui.GetStateInt( "moves_category" );
 		const int row	   = ( y - 130 ) / 16;
 		if ( ( cmd.upmove && !gui.GetStateBool( "moves_switch" ) ) || ( click && control == jkx::PAD_CATEGORY ) ) {
-			const int step = cmd.upmove < 0 ? jkx::MOVE_CATEGORY_COUNT - 1 : 1;
-			gui.SetStateInt( "moves_category", ( category + step ) % jkx::MOVE_CATEGORY_COUNT );
-			gui.SetStateBool( "moves_reset", true );
-			UpdateDatapadSelection( player, page, 0 );
-			DatapadCue( player, true, false );
+			StepMovesCategoryJK3( player, cmd.upmove < 0 ? -1 : 1 );
 		} else if ( click && control == jkx::PAD_LIST && row < jkx::MoveCount( category ) ) {
 			const int now = gameLocal.realClientTime;
 			if ( jkx::MovesDoubleClickJK3SP( now, gui.GetStateInt( "moves_last_click", "-1" ) ) ) {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../hud/MenuRect.h"
 #include "ForceLoadout.h"
 
 namespace jkx {
@@ -185,33 +186,33 @@ struct forceMenu_t {
 	// ingame_playerforce.menu runs setForce "none" from onClose.
 	// Use the bounds of the rendered panel, including the widescreen scale.
 	constexpr bool Outside( float unit ) const {
-		return mouseX <= 320 - 276 * unit || mouseX >= 320 + 276 * unit || mouseY <= 24 || mouseY >= 456;
+		return !MenuRect( mouseX, mouseY, 320 - 276 * unit, 24, 552 * unit, 432 );
 	}
 
 	constexpr int Hit( float unit ) const {
 		const float x = ( mouseX - 320 ) / unit;
-		if ( mouseY >= 409 && mouseY < 439 ) {
-			return x >= -213 && x < -9 ? Commit : x >= 9 && x < 213 ? Cancel : -1;
+		if ( MenuRect( x, mouseY, -213, 409, 204, 30 ) ) {
+			return Commit;
 		}
-		if ( chooseJedi && mouseY >= 35 && mouseY < 63 && x >= 4 && x < 266 ) {
+		if ( MenuRect( x, mouseY, 9, 409, 204, 30 ) ) {
+			return Cancel;
+		}
+		if ( chooseJedi && MenuRect( x, mouseY, 4, 35, 262, 28 ) ) {
 			return Jedi;
 		}
 		if ( !jedi || AllocationDisabled( ) ) {
 			return -1;
 		}
-		if ( mouseY >= 375 && mouseY < 403 && presetCount ) {
-			if ( x >= 4 && x < 266 ) {
-				return Preset;
-			}
-			return x >= -266 && x < -4 && CanChangeSide( ) ? Side : -1;
+		if ( presetCount && MenuRect( x, mouseY, 4, 375, 262, 28 ) ) {
+			return Preset;
 		}
-		if ( !presetCount && mouseY >= 370 && mouseY < 398 && x >= -140 && x < 140 ) {
+		if ( MenuRect( x, mouseY, presetCount ? -266 : -131, presetCount ? 375 : 370, 262, 28 ) ) {
 			return CanChangeSide( ) ? Side : -1;
 		}
 		const int	column = x >= 4 ? 1 : 0;
 		const float offset = x + 266 - 270 * column;
 		const int	y	   = mouseY - 96;
-		if ( offset < 0 || offset >= 262 || y < 0 || y >= 279 || y % 31 >= 28 ) {
+		if ( !MenuRect( offset, y, 0, 0, 262, 279 ) || y % 31 == 0 || y % 31 >= 28 ) {
 			return -1;
 		}
 		const int row = column * 9 + y / 31;

@@ -7,5 +7,5 @@ static_assert( jkx::SiegeScrollPositionJK3MP( -1, 9 ) == 0 );
 static_assert( jkx::SiegeScrollPositionJK3MP( 11, 9 ) == 9 );
 static_assert( jkx::SiegeThumbJK3MP( 0, 0 ) == 373 );
 static_assert( jkx::SiegeThumbJK3MP( 9, 9 ) == 408 );
-static_assert( jkx::SiegeScrollHitJK3MP( 327, 356 ) && jkx::SiegeScrollHitJK3MP( 626, 440 ) );
+static_assert( jkx::SiegeScrollHitJK3MP( 328, 357 ) && jkx::SiegeScrollHitJK3MP( 626, 440 ) );
 static_assert( !jkx::SiegeScrollHitJK3MP( 627, 440 ) && !jkx::SiegeScrollHitJK3MP( 627, 441 ) );

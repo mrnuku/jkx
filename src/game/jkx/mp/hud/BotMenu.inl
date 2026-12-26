@@ -172,7 +172,11 @@ static void DrawBotMenuMP( ) {
 								  true );
 		jkxClassicMatchHud::Text( value, x + 8, y, 335 - x, color, 1.2f, false, true );
 	}
-	if ( voiceSelection == 3 ) {
+	// Both ingame_addbot pages hide okButton on mouseExit even when
+	// keyboard focus stays on OK after the pointer moves into a gap.
+	const bool overButton = voicePointer ? jkx::botMenu_t::Hit( voiceMouseX, voiceMouseY, gameLocal.IsTeamGame( ) ) == 3
+										 : voiceSelection == 3;
+	if ( overButton ) {
 		renderSystem->SetColor( colorWhite );
 		renderSystem->DrawStretchPic(
 			125, 134, 200, 30, 0, 0, 1, 1,

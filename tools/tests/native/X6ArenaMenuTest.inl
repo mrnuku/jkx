@@ -14,6 +14,15 @@ constexpr bool ArenaMenuBoundsX6( bool academy ) {
 	if ( !menu.Outside( 1.f ) ) {
 		return false;
 	}
+	menu.mouseY = 384;
+	menu.mouseX = 189;
+	if ( menu.Hit( 1.f ) != -1 ) {
+		return false;
+	}
+	menu.mouseX = 190;
+	if ( menu.Hit( 1.f ) != jkx::forceMenu_t::Side ) {
+		return false;
+	}
 	menu.mouseY = 455;
 	return !menu.Outside( 1.f ) && menu.Hit( 1.f ) == -1;
 }

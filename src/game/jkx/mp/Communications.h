@@ -1,12 +1,14 @@
 #pragma once
 
+#include "../hud/MenuRect.h"
+
 namespace jkx {
 void ResetCommunicationsMP( );
 void CancelCommunicationsMP( );
 void DrawCommunicationsMP( );
 
 constexpr bool VoiceOutsideJK3MP( int x, int y ) {
-	return x < 10 || x >= 190 || y < 100 || y >= 360;
+	return !MenuRect( x, y, 10, 100, 180, 260 );
 }
 
 constexpr bool PromptSiegeClassJK3MP( bool shown, bool automatic, bool joined, bool covered ) {
@@ -33,14 +35,15 @@ constexpr int VoiceShortcutJK3MP( int page, int key ) {
 }
 
 constexpr int VoiceHitJK3MP( int page, int x, int y ) {
-	if ( x < 20 || x >= 180 ) {
-		return -1;
-	}
-	if ( y >= 335 && y < 355 ) {
+	if ( MenuRect( x, y, 20, 335, 160, 20 ) ) {
 		return VoiceRowsJK3MP( page );
 	}
-	const int offset = y - 145;
-	return offset >= 0 && offset % 30 < 20 && offset / 30 < VoiceRowsJK3MP( page ) ? offset / 30 : -1;
+	for ( int i = 0; i < VoiceRowsJK3MP( page ); ++i ) {
+		if ( MenuRect( x, y, 20, 145 + 30 * i, 160, 20 ) ) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 constexpr int NextOrderJK2MP( int task, bool enemyHasFlag, bool teamHasFlag ) {

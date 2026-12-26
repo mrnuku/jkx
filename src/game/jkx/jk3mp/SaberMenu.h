@@ -1,4 +1,5 @@
 #pragma once
+#include "../hud/MenuRect.h"
 #include "../hud/MenuTransition.h"
 
 namespace jkx {
@@ -47,12 +48,16 @@ constexpr int SaberSwatchMP( int index ) {
 }
 
 constexpr int SaberColorHitMP( int hand, int x, int y ) {
-	const int left = x - ( hand ? 375 : 120 );
-	return y >= 237 && y < 261 && left >= 0 && left < 150 && left % 25 < 24 ? left / 25 : -1;
+	for ( int i = 0; i < 6; ++i ) {
+		if ( MenuRect( x, y, ( hand ? 375 : 120 ) + 25 * i, 237, 24, 24 ) ) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 constexpr bool SaberOutsideMP( int x, int y ) {
-	return x < 105 || x >= 535 || y < 40 || y >= 465;
+	return !MenuRect( x, y, 105, 40, 430, 425 );
 }
 
 struct saberMenu_t {

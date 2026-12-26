@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../hud/MenuRect.h"
+
 namespace jkx {
 struct botMenu_t {
 	int	 name  = 0;
@@ -20,17 +22,15 @@ struct botMenu_t {
 	}
 
 	static constexpr int Hit( int x, int y, bool teams ) {
-		if ( x < 105 || x >= 345 || y < 40 || y >= 168 ) {
+		if ( !MenuRect( x, y, 105, 40, 240, 128 ) ) {
 			return -2;
 		}
-		if ( y >= 134 ) {
-			return x >= 125 && x < 325 && y < 164 ? 3 : -1;
+		for ( int row = 0; row < 3; ++row ) {
+			if ( ( row != 1 || teams ) && MenuRect( x, y, 107, 44 + 30 * row, 236, 30 ) ) {
+				return row;
+			}
 		}
-		if ( x < 107 || x >= 343 || y < 44 ) {
-			return -1;
-		}
-		const int row = ( y - 44 ) / 30;
-		return row == 1 && !teams ? -1 : row;
+		return MenuRect( x, y, 125, 134, 200, 30 ) ? 3 : -1;
 	}
 
 	static constexpr int Focus( int row, int direction, bool teams ) {
