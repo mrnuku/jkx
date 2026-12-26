@@ -543,11 +543,11 @@ static bool ExportItemModels( const char *base, assetSet_t &assets, sceneStore_t
 		const placedMd3Export_t placed = { pose, assets, 0, work, output, bound[ i ].extents };
 		if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
 			 !ExportStaticMd3( base, items[ i ], NULL, NULL, NULL, &placed, true ) ) {
-			common->Warning( "jkxQ3Convert: could not bind item %s", items[ i ].c_str( ) );
+			common->Warning( "jkxQ3Convert: could not bind model %s", items[ i ].c_str( ) );
 			return false;
 		}
 	}
-	common->Printf( "jkxQ3Convert: bound %d retail item models before scene export\n", items.Num( ) );
+	common->Printf( "jkxQ3Convert: bound %d retail models before scene export\n", items.Num( ) );
 	return store.Paths( products, "" );
 }
 
@@ -560,7 +560,7 @@ static bool StageItemModels( publication_t &transaction, productIndex_t &index, 
 			paths.Append( products[ i ] );
 		}
 	}
-	if ( !StageOutputs( transaction, index, store, paths, idStr( "assets_" ) + title + "1.pk4", title, "items",
+	if ( !StageOutputs( transaction, index, store, paths, idStr( "assets_" ) + title + "1.pk4", title, "items+chunks",
 						HandlerVersion( "md3" ) + HandlerVersion( "ghoul_mesh" ) +
 							HandlerVersion( "material_stages" ) ) ) {
 		return false;
@@ -624,6 +624,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 			common->Printf( "jkxQ3Convert: %s bound %d direct retail samples\n", title,
 							context.installedSounds.GetNumKeyVals( ) );
 			common->Printf( "jkxQ3Convert: %s reused %d retail item bindings\n", title, context.itemUses );
+			common->Printf( "jkxQ3Convert: %s reused %d retail chunk bindings\n", title, context.chunkUses );
 			common->Printf( "jkxQ3Convert: %s reused %d decoded samples, %d independent conversions\n", title,
 							media.hits, media.misses );
 		}
@@ -661,7 +662,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 19;
+	const int	campaignVersion = 20;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

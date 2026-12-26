@@ -44,6 +44,7 @@ struct conversionContext_t {
 	idDict				 installedImages;
 	idList<boundItem_t>	 items;
 	int					 itemUses	   = 0;
+	int					 chunkUses	   = 0;
 	bool				 recipeAcademy = false;
 	idStrList		   mods;
 	idStr			   sourceRoot;

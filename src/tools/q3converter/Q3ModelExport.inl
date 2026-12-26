@@ -48,7 +48,7 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	conversionContext_t &context = ConversionContext( );
 	conversionContext_t *parent	 = context.recipe;
 	if ( parent && parent != &context && sourcePath && !modelFrames && !entityModeShader &&
-		 scale == idVec3( 1, 1, 1 ) && ItemModel( logical ) && !context.mods.Num( ) &&
+		 scale == idVec3( 1, 1, 1 ) && StaticRetailModel( logical ) && !context.mods.Num( ) &&
 		 context.output.academy == parent->recipeAcademy && !parent->sourceRoot.Cmp( base ) &&
 		 ( !outputNamespace.modelRemaps || !outputNamespace.modelRemaps->Num( ) ) &&
 		 ( !placed || ( !placed->runner.placedAngles[ 0 ] && !placed->runner.placedAngles[ 1 ] &&
@@ -59,13 +59,17 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 				continue;
 			}
 			if ( !exists ) {
-				common->Warning( "jkxQ3Convert: missing installed item binding %s", output.c_str( ) );
+				common->Warning( "jkxQ3Convert: missing installed model binding %s", output.c_str( ) );
 				return false;
 			}
 			if ( placed && placed->extents ) {
 				memcpy( placed->extents, item.extents, sizeof( item.extents ) );
 			}
-			++parent->itemUses;
+			if ( ChunkModel( logical ) ) {
+				++parent->chunkUses;
+			} else {
+				++parent->itemUses;
+			}
 			return true;
 		}
 	}

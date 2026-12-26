@@ -1329,6 +1329,13 @@ The direct image audit now finds zero matches among 324 generated images.
 Pit and Yavin1b passed standalone conversion. Continue Q6 with independent
 model and material dependency ownership and the derivative checks above.
 
+Q6 debris models now come from the winning `models/chunks/*.md3` tree
+before campaign export. The native model writer keeps the full relative
+path under the title. Scene definitions select the original metal, crate
+and rock slots. Scaled, rotated, animated or remapped requests still need
+their own binding checks. Verify all model tags and the Kejim and Yavin
+bank consumers in the combined pack fixture.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

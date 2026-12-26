@@ -311,9 +311,19 @@ static bool ItemModel( const char *member ) {
 		   idStr::Icmp( member, "models/items/sphere.md3" ) != 0;
 }
 
+// CG_Chunks and scripted debris select models at runtime. Export the whole
+// winning directory, including meshes absent from the current map list.
+static bool ChunkModel( const char *member ) {
+	return !idStr::Icmpn( member, "models/chunks/", 14 ) && idStr::CheckExtension( member, ".md3" );
+}
+
+static bool StaticRetailModel( const char *member ) {
+	return ItemModel( member ) || ChunkModel( member );
+}
+
 // Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
 static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
-	idStr path = outputNamespace.academy || ItemModel( member ) || WeaponPickup( member )
+	idStr path = outputNamespace.academy || StaticRetailModel( member ) || WeaponPickup( member )
 					 ? outputNamespace.Assets( "models" ) + ( member + 7 )
 					 : idStr( member );
 	path.StripFileExtension( );
