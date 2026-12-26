@@ -2,6 +2,7 @@
 from time import time_ns
 
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, Path, argparse, native_run, re
+from convert_yavin import sound_samples
 
 
 def check_outcast(q4):
@@ -167,8 +168,17 @@ def check_wrists(q4):
         assert worst < 0.1
 
 
-def run(q4):
-    text = (RUNTIME / "jkx/def/jk3_sabers.def").read_text()
+def check_saber_assets(game):
+    # Hilt fields keep the network cue with a .wav suffix. The shader owns
+    # the binding to the retail sample, including the silent null cue.
+    bank = game / "sound/jk3_sabers.sndshd"
+    bindings = re.findall(r"^(sound/jk3/sab_\w+)\n\{\n(sound/jk3/[\w./-]+\.wav)\n\}$", bank.read_text(), re.M)
+    shaders = dict(bindings)
+    assert len(shaders) == len(bindings) == 29, bank
+    assert list(shaders.values()) == list(sound_samples(bank)), bank
+    for sample in shaders.values():
+        assert not sample.startswith("sound/jk3/sab_") and (game / sample).is_file(), sample
+    text = (game / "def/jk3_sabers.def").read_text()
     entries = dict(re.findall(r"entityDef jk3_saber_(\w+) \{([^}]*)\}", text))
     assert len(entries) == 29 and "yoda" not in entries
     for name, body in entries.items():
@@ -180,11 +190,15 @@ def run(q4):
         assert 1 <= int(fields["numBlades"]) <= 8 and fields["saberColor"], name
         assert float(fields["saberRadius"]) >= 0.25 and float(fields["saberLength"]) >= 4, name
         for cue in ("soundOn", "soundLoop", "soundOff"):
-            assert (RUNTIME / "jkx" / fields[cue]).is_file(), (name, cue)
-        assert (RUNTIME / f"jkx/models/jk3/{model}.md5mesh").is_file(), model
+            assert fields[cue].endswith(".wav") and fields[cue][:-4] in shaders, (name, cue, fields[cue])
+        assert (game / f"models/jk3/{model}.md5mesh").is_file(), model
         for blade in range(1, int(fields.get("numBlades", "1")) + 1):
             assert len(fields[f"blade{blade}_axis"].split()) == 9
             assert len(fields[f"blade{blade}_origin"].split()) == 3
+
+
+def run(q4):
+    check_saber_assets(RUNTIME / "jkx")
     name = "academy-saber-config"
     cfg = PROFILE / "jkx/configs/academy_sabers.cfg"
     unit = cfg.with_suffix(".script")

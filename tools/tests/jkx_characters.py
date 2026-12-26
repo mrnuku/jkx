@@ -338,7 +338,11 @@ def inventory():
     assert re.findall(r'spawner "pushblur_0_\d" \{ start ([\d.]+),\1 count 1,1', burst) == [
         "0", "0.016", "0.033"]
     assert burst.count('duration 0.3,0.3 blend add material "jk3/env/forcePush"') == 3
-    assert (game / "textures/jk3/env/force_push.jpg").is_file()
+    materials = (game / "materials/jk3/env.mtr").read_text()
+    push = re.findall(r"^jk3/env/forcePush\n\{\n[^{}]*\{([^{}]*)\}\s*\}", materials, re.M)
+    texture = "textures/jk3/gfx/effects/force_push.jpg"
+    assert len(push) == 1 and re.findall(r"^map (\S+)$", push[0], re.M) == [texture]
+    assert (game / texture).is_file(), texture
     blade = (game / "def/jk3_blade_clash.def").read_text()
     params = dict(re.findall(r'^"(\w+)" "([^"]+)"$', blade, re.M))
     assert {key: tuple(map(float, value.split())) for key, value in params.items()} == {
@@ -450,10 +454,14 @@ def inventory():
             portrait = path.name == "jk3_portraits.def"
             if portrait:
                 assert role.startswith("portrait_") and re.findall(r"^anim (\w+) ", body, re.M) == ["talk"], role
-            if role.endswith("_view_model"):
-                view_clips = re.findall(r'^anim \S+ "?([^"\s]+)', body, re.M)
-                assert view_clips, role
-                for clip in view_clips:
+            # Mounted guns and their broken models bind MD5 clips directly,
+            # like view models. Their exporters do not write actor libraries.
+            mounted = (role in {f"{path.stem}_model", f"{path.stem}_broken"}
+                       and f"entityDef {path.stem}_binding\n" in text)
+            if role.endswith("_view_model") or mounted:
+                direct_clips = re.findall(r'^anim \S+ "?([^"\s]+)', body, re.M)
+                assert direct_clips, role
+                for clip in direct_clips:
                     assert other_rigs.setdefault(clip, rig) == rig, clip
                 continue
             if rig != joints:
