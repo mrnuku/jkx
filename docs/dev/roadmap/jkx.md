@@ -1441,6 +1441,21 @@ now accepts the authored channel from either encoding. The default
 Outcast chair job reuses the installed mesh and firing clip. The
 standalone native job supplies all three default model files.
 
+Combined install `20261226T023140.042744Z` produced 17 packs with
+45,779 members. The initial check counted the damaged E-Web's idle
+against the intact model. After separating the checks, retained run
+`20261226T023646.996248Z` passed the five-map comparison and reopened
+offline in 3.579 seconds. All 16 chair emission frames matched byte
+for byte across titles. Outcast lost 20 redundant members and
+33,659,189 uncompressed bytes. Including the two Academy guns, the
+combined packs grew by 36,965 bytes on disk. Only Post's map text
+changed among retained members, as expected for the new gun keys.
+The 9,747-member standalone Outcast manifest from
+`20261226T023716.511907Z` matched the pre-change export exactly.
+Native BSP and material fixtures, 14 archive cases and six catalog
+checks passed. Eleven mappings and fourteen sharing endpoints were
+reviewed. Check mounted gameplay in Q9.
+
 Continue the Q6 ownership check with the separate ceiling turret
 rig, damaged mesh and its callers. Trace Yavin1b's
 `models/jk3/map_objects/desert/rock.md3` alongside the title-owned
