@@ -459,13 +459,42 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         # Both standalone titles must retain these stages if the other title is removed.
         disintegration = "materials/jk2/disintegration.mtr"
         with ZipFile(files[SHARED_CAMPAIGN]) as archive:
-            if set(archive.namelist()) != {disintegration, "effects/jk2/disruptor_death_smoke.fx"}:
+            stages = {
+                "materials/jk2/medium_explosion.mtr": (15, 9),
+                "materials/jk2/probe_explosion.mtr": (20, 13),
+                "materials/jk2/ceiling_turret.mtr": (18, 12),
+                "materials/jk2/goggles.mtr": (5, 5),
+            }
+            if set(archive.namelist()) != stages.keys() | {disintegration, "effects/jk2/disruptor_death_smoke.fx"}:
                 raise ValueError("Unexpected shared campaign membership")
+            inputs = {}
+            for stage, counts in stages.items():
+                bindings = binding_record(stage, archive.read(stage))["images"]
+                if ((len(bindings), len(set(bindings))) != counts or
+                        any(owners.get(image) != SHARED or not image.startswith("textures/jkx/gfx/")
+                            for image in bindings)):
+                    raise ValueError(f"{stage} must use verified shared retail images")
+                inputs[stage] = set(bindings)
+            sparks = inputs["materials/jk2/medium_explosion.mtr"] & inputs["materials/jk2/probe_explosion.mtr"]
+            if len(set.union(*inputs.values())) != 38 or sparks != {"textures/jkx/gfx/misc/spark.jpg"}:
+                raise ValueError("Probe and medium explosion stages must share the retail spark")
             images = binding_record(disintegration, archive.read(disintegration))["images"]
         expected = ["textures/jkx/gfx/effects/" + name for name in
                     ("burn.tga", "alpha_smoke2.tga", "black_smoke2.tga", "whiteflare.jpg")]
         if images != expected or any(owners.get(image) != SHARED for image in images):
             raise ValueError("Disintegration must resolve entirely from shared retail images")
+        obsolete = ("textures/jk2/probe_death/", "textures/jk2/med_explode/",
+                    "textures/jk2/turret_impact/", "textures/jk2/goggles/")
+        if any(name.startswith(obsolete) for name in owners):
+            raise ValueError("Obsolete explosion or optics image copies")
+        mask = "materials/jk2/goggles_mask.mtr"
+        if ("jk2" in titles) != (mask in owners):
+            raise ValueError("Outcast owns the light amplification mask")
+        if mask in owners:
+            with ZipFile(files[owners[mask]]) as archive:
+                image = "textures/jk2/gfx/2d/amp_mask.tga"
+                if owners.get(image) != "assets_jk20.pk4" or binding_record(mask, archive.read(mask))["images"] != [image]:
+                    raise ValueError("Unexpected Outcast optics mask binding")
         check_install_paths(owners, titles)
         for title in titles:
             check_audio_owners(files, owners, title)

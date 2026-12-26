@@ -7999,3 +7999,20 @@ runtime received the five declarations and their image dependencies
 by additive, conflict-checked copying. No map, rendering or gameplay
 behavior was tested here. The schema 5 target scan found no linked
 decision blocks among the changed definitions.
+
+The first install rejected an unsorted common bank. Sorting the
+publication list independently of the legacy membership checks fixed
+that failure. In `20261226T004849.645125Z` the combined installer
+completed in 280.547 seconds and the offline restart took 3.063 seconds.
+The updated harness verified 17 package checksums, the shared image
+owners and stage counts, the title-local mask and the absence of the
+four old image directories. Comparing with the previous run found 40
+removed images, five added declarations and unchanged CRCs for all
+retained members.
+
+The independent Academy Yavin1b export in `20261226T004859.317602Z`
+matched the Outcast installation's four common declarations and 38
+common images by SHA-256. Filtering either title's packages left all
+applicable stage inputs present. This checks dependencies without
+running a live uninstall. Native material fixtures and 14 archive
+tests passed. Fresh clangd diagnostics reported warnings only.
