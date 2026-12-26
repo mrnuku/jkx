@@ -53,7 +53,7 @@ translator, asset conversion, lighting calculations and hull maths in C++.
 | --- | --- |
 | scene, score | Player, prerequisites, music banks, aliases and cinematic inputs |
 | cast, model, animation, skin | Academy actor flags, role, equipment, skeleton, clip groups and skins |
-| source, bindScript, receiver, callback, clip | Kejim source identities, scripts, encounter and animation parameters |
+| source, bindScript, receiver, clip | Kejim source identities, scripts, encounter and animation parameters |
 | lighting, removeLight | Supplemental fixtures and guarded retained-light edits |
 
 See [Kejim Post](../../content/jkx/maprules/jk2/kejim_post.rules) and
@@ -62,10 +62,16 @@ A new kind needs a native validator and a consumer. Match counts and
 `require` on source actors check the retail entities before runner emission.
 The scene exporter still enforces the supported script and equipment contracts.
 
-The migration is incomplete for Kejim. Some encounter adapters in
-`Q3Convert.cpp` still choose specific ICARUS paths and validate actor flags
-and targets in C++, including the mouse, probe and patrol encounters.
-Changing a selector alone cannot retarget those encounters yet.
+Actor behavior names come from the BSP. The shared
+[slot binder](../../src/tools/q3converter/Q3ActorBehaviors.inl) handles both
+SP titles. Keep ordinary script assignments out of rule files. Actor
+selection, equipment and mission-specific safety checks are still separate
+from the callback graph. Kejim still validates the first walkway and has
+custom handling for the big door, rescue, radar and coolant sequences.
+Do not infer that a validated receiver proves its script ran in game.
+
+Regenerate the map and its script together after a binder change. Generated
+function names may differ even when the source program is identical.
 
 ### Final map operations
 

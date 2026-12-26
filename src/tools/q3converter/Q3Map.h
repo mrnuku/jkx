@@ -106,7 +106,16 @@ enum mapRackKind_t {
 	MAP_RACK_GUN
 };
 
+struct mapActorBehavior_t {
+	char key[ 32 ];
+	char function[ 128 ];
+};
+
 struct mapScriptRunner_t {
+	idList<mapActorBehavior_t> actorBehaviors;
+	bool AddBehavior( const char *key, const char *function );
+	const char *Behavior( const char *key, const char *existing = "" ) const;
+
 	bool				  campaignBrush;
 	char				  sourceModelClass[ 40 ];
 	int					  modelFlags;
@@ -284,6 +293,7 @@ struct mapScriptRunner_t {
 	int					  railVolume;
 	bool				  platform;
 	bool			   mouseSpawner;
+	bool				  mouseOneShot;
 	int					 beamTrainCount;
 	bool				 beamTrainLoop;
 	bool				 beamTrainStartOn;

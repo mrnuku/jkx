@@ -17,7 +17,6 @@ map "jk2/kejim_post" {
         }
         set {
             def "post_booth_officer" pairs "9" asset "def/post_booth.def"
-            spawnscript "post_booth_officer" angerscript "post_booth_anger"
         }
     }
     rule "booth_patrol" bind {
@@ -27,8 +26,7 @@ map "jk2/kejim_post" {
             spawnscript "kejim_post/all_clear" angerscript "kejim_post/anger_booth"
         }
         set {
-            def "stormtrooper" pairs "7" sounds "1"
-            spawnscript "post_booth_patrol" angerscript "post_booth_anger"
+            def "stormtrooper" pairs "7"
         }
     }
 
@@ -129,34 +127,6 @@ map "jk2/kejim_post" {
     rule "audio_1845" bind {
         match source { index "1845" classname "target_speaker" profile "audio" }
         set { alias "exit_force_field" sourceKey "noise" sourceValue "sound/movers/doors/forcefield_lp.wav" sample "sound/movers/doors/forcefield_lp.wav" flags "1" music "0" }
-    }
-    rule "donor_348" bind {
-        match source { index "348" classname "NPC_Stormtrooper" profile "donor" }
-        set { yaw "360" target "" alias "st_alert1" spawn "2_point_patrol" anger "" firstGoal "emplaced_gun2" secondGoal "investigate_bigdoor" delayMilliseconds "2000" }
-    }
-    rule "donor_350" bind {
-        match source { index "350" classname "NPC_Imperial" profile "donor" }
-        set { yaw "270" target "outside_troops" alias "imp_alert" spawn "" anger "anger_inspect" firstGoal "" secondGoal "" delayMilliseconds "0" }
-    }
-    rule "donor_783" bind {
-        match source { index "783" classname "NPC_Stormtrooper" profile "donor" }
-        set { yaw "90" target "" alias "st_alert2" spawn "" anger "" firstGoal "" secondGoal "" delayMilliseconds "0" }
-    }
-    rule "donor_784" bind {
-        match source { index "784" classname "NPC_Stormtrooper" profile "donor" }
-        set { yaw "135" target "" alias "st_alert3" spawn "2_point_patrol" anger "attack_kyle" firstGoal "st_patrol5" secondGoal "shoot_bigdoor" delayMilliseconds "2000" }
-    }
-    rule "donor_790" bind {
-        match source { index "790" classname "NPC_Stormtrooper" profile "donor" }
-        set { yaw "45" target "outside_troops" alias "outside" spawn "2_point_patrol" anger "attack_jan" firstGoal "st_patrol6" secondGoal "investigate_bigdoor2" delayMilliseconds "0" }
-    }
-    rule "donor_801" bind {
-        match source { index "801" classname "NPC_Stormtrooper" profile "donor" }
-        set { yaw "180" target "outside_troops" alias "outside" spawn "nearest" anger "" firstGoal "" secondGoal "" delayMilliseconds "0" }
-    }
-    rule "donor_857" bind {
-        match source { index "857" classname "NPC_Stormtrooper" profile "donor" }
-        set { yaw "45" target "outside_troops" alias "outside" spawn "" anger "attack_jan" firstGoal "" secondGoal "" delayMilliseconds "0" }
     }
     rule "troop_181" bind {
         match source { index "181" classname "NPC_Imperial" profile "troop" }
@@ -326,23 +296,11 @@ map "jk2/kejim_post" {
         match source { index "1837" classname "fx_runner" profile "explosion" }
         set { alias "bridge_death_fx2" sourceEffect "env/huge_explosion" nativeEffect "0" }
     }
-    rule "post_squad_ambush_officer" bind { match callback { group "squad" script "kejim_post/ambush_officer" } set { stem "post_squad_ambush_officer" navWait "1" aim "0" } }
-    rule "post_squad_go" bind { match callback { group "squad" script "kejim_post/generic_go" } set { stem "post_squad_go" navWait "1" aim "0" } }
-    rule "post_squad_go_stand" bind { match callback { group "squad" script "kejim_post/generic_go_stand" } set { stem "post_squad_go_stand" navWait "1" aim "0" } }
-    rule "post_squad_go_silent" bind { match callback { group "squad" script "kejim_post/generic_go_silent" } set { stem "post_squad_go_silent" navWait "1" aim "0" } }
-    rule "post_squad_stand" bind { match callback { group "squad" script "kejim_post/stand_shoot" } set { stem "post_squad_stand" navWait "0" aim "0" } }
-    rule "post_squad_stand_silent" bind { match callback { group "squad" script "kejim_post/stand_shoot_silent" } set { stem "post_squad_stand_silent" navWait "0" aim "0" } }
-    rule "post_squad_burst" bind { match callback { group "squad" script "kejim_post/stand_shoot_burst_silent" } set { stem "post_squad_burst" navWait "0" aim "1" } }
-    rule "post_squad_crouch" bind { match callback { group "squad" script "kejim_post/spawn_crouch" } set { stem "post_squad_crouch" navWait "0" aim "0" } }
-    rule "post_squad_crouch_silent" bind { match callback { group "squad" script "kejim_post/crouch_silent" } set { stem "post_squad_crouch_silent" navWait "0" aim "0" } }
-    rule "post_squad_conversation" bind { match callback { group "squad" script "kejim_post/st_conv2" } set { stem "post_squad_conversation" navWait "0" aim "0" } }
     rule "jan_booth_console" bind { match clip { actor "jan" animation "BOTH_CONSOLE1" } set { stem "jan_booth_console" } }
     rule "jan_booth_talk1" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE1" } set { stem "jan_booth_talk1" } }
     rule "jan_booth_talk4" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE4" } set { stem "jan_booth_talk4" } }
     rule "callback_338" bind { match source { index "338" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/check_bigdoor" operation "checkDoor" alias "run_check_door" } }
     rule "callback_11" bind { match source { index "11" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/finish_checking_door" operation "finishDoor" alias "finish_check" } }
-    rule "callback_319" bind { match source { index "319" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/jan_control_booth1" operation "busy" alternate "scripts/kejim_post/jan_busy.ibi" stem "post_jan_busy" } }
-    rule "callback_54" bind { match source { index "54" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/jan_open_doors" operation "busy" alternate "scripts/kejim_post/jan_busy.ibi" stem "post_jan_busy" } }
     rule "callback_301" bind { match source { index "301" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/need_jan" operation "rescue" alias "run_need_jan" } }
     rule "callback_256" bind { match source { index "256" classname "trigger_multiple" profile "runner" } set { script "kejim_post/rotate_dish" operation "dish"  } }
     rule "guard_180" bind { match source { index "180" classname "NPC_Stormtrooper" profile "guard" } set { role "bridge" target "spawn_squad14" special "1" } }
@@ -354,9 +312,9 @@ map "jk2/kejim_post" {
     rule "guard_337" bind { match source { index "337" classname "NPC_Stormtrooper" profile "guard" } set { role "upper" target "spawn_upper_troops" goal "investigate_upper" wait "1500" flags "256" } }
     rule "guard_793" bind { match source { index "793" classname "NPC_Stormtrooper" profile "guard" } set { role "upper" target "spawn_upper_troops" goal "investigate_upper1" wait "750" flags "0" } }
     rule "guard_794" bind { match source { index "794" classname "NPC_Stormtrooper" profile "guard" } set { role "upper" target "spawn_upper_troops" goal "investigate_upper" wait "0" flags "0" } }
-    rule "guard_325" bind { match source { index "325" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" special "0" } }
-    rule "guard_814" bind { match source { index "814" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" special "1" } }
-    rule "guard_815" bind { match source { index "815" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" special "1" } }
+    rule "guard_325" bind { match source { index "325" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" } }
+    rule "guard_814" bind { match source { index "814" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" } }
+    rule "guard_815" bind { match source { index "815" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" } }
     rule "guard_299" bind { match source { index "299" classname "NPC_Stormtrooper" profile "guard" } set { role "rescue" target "spawn_jan_troops" special "0" } }
     rule "guard_864" bind { match source { index "864" classname "NPC_Stormtrooper" profile "guard" } set { role "rescue" target "spawn_jan_troops" special "0" } }
     rule "guard_949" bind { match source { index "949" classname "NPC_Stormtrooper" profile "guard" } set { role "rescue" target "spawn_jan_troops" special "1" } }

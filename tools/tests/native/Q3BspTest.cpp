@@ -2373,6 +2373,7 @@ static void TestBaseCoolantHurt( ) {
 	danger[ 0 ]					  = mover;
 	danger[ 0 ].sourceEntity	  = 1392;
 	danger[ 0 ].moverUseCallback  = true;
+	Check( danger[ 0 ].AddBehavior( "mover_use_function", "icarus_danger_block_move" ), "mover callback rejected" );
 	danger[ 0 ].numericParmCount  = 3;
 	danger[ 0 ].numericParms[ 0 ] = -16;
 	danger[ 0 ].numericParms[ 2 ] = 32;
@@ -2631,7 +2632,11 @@ static void TestBaseCoolantHurt( ) {
 	crystalGuard.origin[ 2 ]			  = -168;
 	memcpy( crystalGuard.targetName, "crystal_enemies", sizeof( "crystal_enemies" ) );
 	memcpy( crystalGuard.actorSpawnDef, "stormtrooper", sizeof( "stormtrooper" ) );
-	memcpy( crystalGuard.actorAngerFunction, "icarus_test_anger", sizeof( "icarus_test_anger" ) );
+	Check( crystalGuard.AddBehavior( "anger_function", "icarus_test_anger" ) &&
+			   !crystalGuard.AddBehavior( "anger_function", "duplicate" ) &&
+			   !crystalGuard.AddBehavior( "classname", "blocked" ) &&
+			   !crystalGuard.AddBehavior( "actor_use_function", "bad\nname" ),
+		   "actor callback validation changed" );
 	settings.scriptRunners = &crystalGuard;
 	testFile_t crystalGuardOutput;
 	Check( WriteCollisionMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
@@ -3230,6 +3235,7 @@ static void TestBaseCoolantHurt( ) {
 	mapScriptRunner_t mouse[ 2 ] = { };
 	mouse[ 0 ].sourceEntity		 = 644;
 	mouse[ 0 ].mouseSpawner		 = true;
+	Check( mouse[ 0 ].AddBehavior( "spawn_function", "icarus_base_mouse_spawn" ), "mouse callback rejected" );
 	mouse[ 0 ].actorYaw			 = 360;
 	memcpy( mouse[ 0 ].targetName, "nextmouse", sizeof( "nextmouse" ) );
 	memcpy( mouse[ 0 ].scriptTargetName, "mouse", sizeof( "mouse" ) );
@@ -3249,6 +3255,7 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( mouseMap, "\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_644\"" ) != NULL &&
 			   strstr( mouseMap, "\"source_targetname\" \"nextmouse\"\n\"mouse_alias\" \"mouse\"" ) != NULL &&
 			   strstr( mouseMap, "\"spawn_function\" \"icarus_base_mouse_spawn\"" ) != NULL &&
+			   strstr( mouseMap, "\"mouse_one_shot\"" ) == NULL &&
 			   strstr( mouseMap, "\"name\" \"q3_trigger_645\"" ) != NULL &&
 			   strstr( mouseMap, "\"source_target\" \"mouse_door2\"\n\"wait\" \"4\"" ) != NULL &&
 			   strstr( mouseMap, "\"noClient\" \"1\"\n\"npc_touch\" \"1\"" ) != NULL,
@@ -3381,10 +3388,10 @@ static void TestScriptedCrystalModel( ) {
 	Check( strstr( sequenceMap, "\"source_script_targetname\" \"cry01\"" ) != NULL &&
 			   strstr( sequenceMap, "\"source_mover_speed\" \"15\"\n\"health\" \"20\"" ) != NULL &&
 			   strstr( sequenceMap, "\"mover_death_damage\" \"damage_crystal_pod\"" ) != NULL &&
-			   strstr( sequenceMap, "\"allow_use_script_switch\" \"1\"\n"
-									"\"alternate_use_script\" \"icarus_base_crystals_up\"\n"
-									"\"spawn_excluded_skills\" \"6\"" ) != NULL,
-		   "crystal pod or alternate callback lost its native binding" );
+			   strstr( sequenceMap, "\"allow_use_script_switch\"" ) == NULL &&
+			   strstr( sequenceMap, "\"alternate_use_script\"" ) == NULL &&
+			   strstr( sequenceMap, "\"spawn_excluded_skills\" \"6\"" ) != NULL,
+		   "crystal pod export injected an unrelated callback or lost its native binding" );
 }
 
 static void TestShotSwitch( ) {
@@ -10252,28 +10259,38 @@ static void TestIcarusRandomUseScript( ) {
 	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.5f );
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
-	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/jan_busy" );
+	offset					   = AddCameraFixtureText( bytes, offset, "scenes/end" );
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
 	icarusView_t		view;
 	icarusTranslation_t result;
 	testFile_t			output;
-	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "random_use", &output, result ),
-		   "ICARUS random condition and Jan use assignment did not translate" );
+	unsigned char		child[ 64 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	icarusRunFixture_t	fixture		= { child, AddIcarusRunFixtureText( child, 8, 29, "busy" ), 0 };
+	uint64_t			work		= 4096;
+	char				failure[ 512 ];
+	Check( view.Open( bytes, offset ) && WriteIcarusScriptWithRuns( view, "scenes/start", "random_use", &output, result,
+																	failure, work, LoadIcarusRunFixture, &fixture ),
+		   "ICARUS random condition and use assignment did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "if ( sys.jkxIcarusFloat( 0 + sys.random( 1 ) ) > 0.5 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetUseScript( 2 )" ) != NULL,
+			   strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"icarus_random_use_run_1\" )" ) != NULL,
 		   "ICARUS random use did not preserve the comparison or callback selection" );
 	PutFloat( bytes + minimum + 8, 2.0f );
 	testFile_t reversed;
-	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "random_use", &reversed, result ),
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "random_use", &reversed, result, failure, work,
+										  LoadIcarusRunFixture, &fixture ),
 		   "ICARUS descending random range did not translate" );
 	reversed.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( reversed.bytes.Ptr( ) ),
 				   "sys.jkxIcarusFloat( 2 + sys.random( -1 ) ) > 0.5" ) != NULL,
 		   "ICARUS inverted the direction of a descending sample" );
 	PutInt( bytes + minimum + 8, 0x7fc00000 );
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "random_use", NULL, result ) && result.offset == 8,
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/start", "random_use", NULL, result, failure, work,
+										   LoadIcarusRunFixture, &fixture ) &&
+			   result.offset == 8,
 		   "ICARUS accepted a nonfinite random bound" );
 }
 
@@ -10837,29 +10854,37 @@ static void TestIcarusUseScriptSwitch( ) {
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
 	const int path			   = offset;
-	offset					   = AddCameraFixtureText( bytes, offset, "kejim_base/crystals_up" );
+	offset					   = AddCameraFixtureText( bytes, offset, "scenes/end" );
 	icarusView_t		view;
 	icarusTranslation_t result;
 	testFile_t			file;
-	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "usescript", &file, result ),
-		   "authored SET_USESCRIPT transitions translate" );
-	file.bytes.Append( 0 );
-	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxSetUseScript( 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetUseScript( 1 )" ) != NULL,
-		   "SET_USESCRIPT uses bounded native selectors" );
-	bytes[ path + 8 ] = 'x';
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "usescript", NULL, result ) &&
-			   result.offset == alternate && result.opcode == 26,
-		   "unbound SET_USESCRIPT path is rejected" );
-	offset					   = AddCameraFixtureText( bytes, path, "scenes/end" );
-	unsigned char child[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
-	int			  end		   = AddIcarusLoopFixtureBlock( child, 8, 26, 2 );
-	end						   = AddCameraFixtureText( child, end, "SET_USESCRIPT" );
-	end						   = AddCameraFixtureText( child, end, "scenes/start" );
-	icarusRunFixture_t fixture = { child, end, 0 };
+	unsigned char		child[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int					end			 = AddIcarusLoopFixtureBlock( child, 8, 26, 2 );
+	end								 = AddCameraFixtureText( child, end, "SET_USESCRIPT" );
+	end								 = AddCameraFixtureText( child, end, "scenes/start" );
+	icarusRunFixture_t fixture		 = { child, end, 0 };
 	char			   failure[ 512 ];
 	uint64_t		   work = 4096;
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "usescript", &file, result, failure, work,
+										  LoadIcarusRunFixture, &fixture ) &&
+			   fixture.loads == 1,
+		   "Outcast deferred use pair did not link" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"\" )" ) &&
+			   strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"icarus_usescript_run_1\" )" ) &&
+			   strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"icarus_usescript\" )" ),
+		   "SET_USESCRIPT did not clear or replace the receiver's future use" );
+	bytes[ path + 8 ] = 'x';
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/start", "usescript", NULL, result, failure, work,
+										   LoadIcarusRunFixture, &fixture ) &&
+			   result.offset == alternate && result.opcode == 26,
+		   "unbound SET_USESCRIPT path is rejected" );
+	bytes[ path + 8 ] = 's';
+	fixture.loads	  = 0;
+	work			  = 4096;
 	testFile_t		   pair;
 	testFile_t		   runner;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
@@ -10884,6 +10909,46 @@ static void TestIcarusUseScriptSwitch( ) {
 			   strstr( script, "owner.setKey( \"function\", \"jk3::icarus_toggle\" )" ) &&
 			   !strstr( script, "icarus_toggle( owner );" ),
 		   "model switch should rebind the next use without calling it" );
+
+	// SET and RUN share a canonical callee, but only RUN executes it inline.
+	offset		   = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );
+	offset		   = AddCameraFixtureText( bytes, offset, "SET_AWAKESCRIPT" );
+	offset		   = AddCameraFixtureText( bytes, offset, "scenes/end" );
+	offset		   = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_RUN, "scripts/scenes/end.ibi" );
+	end			   = AddIcarusLoopFixtureBlock( child, 8, ravenIcarus::ID_SET, 2 );
+	end			   = AddCameraFixtureText( child, end, "SET_ANGERSCRIPT" );
+	fixture.length = AddCameraFixtureText( child, end, "scenes/start" );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		fixture.loads = 0;
+		work		  = 4096;
+		testFile_t nested;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "nested", &nested, result, failure, work,
+											  LoadIcarusRunFixture, &fixture ) &&
+				   fixture.loads == 1,
+			   "Mixed SET/RUN dependency closure failed to deduplicate a callback" );
+		nested.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( nested.bytes.Ptr( ) );
+		Check( strstr( text, academy ? "owner.setKey( \"awakescript\", \"jk3::icarus_nested_run_1\" )"
+									 : "owner.setKey( \"awakescript\", \"icarus_nested_run_1\" )" ) &&
+				   strstr( text, academy ? "owner.setKey( \"anger_function\", \"jk3::icarus_nested\" )"
+										 : "owner.setKey( \"anger_function\", \"icarus_nested\" )" ) &&
+				   strstr( text, "icarus_nested_run_1( owner );" ) && !strstr( text, "icarus_nested( owner );" ),
+			   "Mixed SET/RUN changed title namespace or invoked the deferred parent" );
+	}
+	// A deferred handler runs on a fresh stack. Calling the same FLUSH via
+	// an immediate RUN would have to unwind its caller.
+	offset		   = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );
+	offset		   = AddCameraFixtureText( bytes, offset, "SET_ANGERSCRIPT" );
+	offset		   = AddCameraFixtureText( bytes, offset, "scenes/end" );
+	fixture.length = AddIcarusLoopFixtureBlock( child, 8, ravenIcarus::ID_FLUSH, 0 );
+	fixture.loads  = 0;
+	work		   = 4096;
+	testFile_t fresh;
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScriptWithRuns( view, "scripts/scenes/start.ibi", "fresh", &fresh, result, failure, work,
+										  LoadIcarusRunFixture, &fixture ),
+		   "A deferred FLUSH must start as a fresh callback" );
 }
 
 // Resolve a safe shader name for translation probes without requiring a staged sound bank.

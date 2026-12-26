@@ -16,6 +16,40 @@
 #include <math.h>
 
 namespace q3converter {
+const char *mapScriptRunner_t::Behavior( const char *key, const char *existing ) const {
+	for ( int i = 0; i < actorBehaviors.Num( ); ++i ) {
+		if ( !strcmp( actorBehaviors[ i ].key, key ) ) {
+			return actorBehaviors[ i ].function;
+		}
+	}
+	return existing;
+}
+
+bool mapScriptRunner_t::AddBehavior( const char *key, const char *function ) {
+	// Only script entry points belong here. Ordinary entity edits go through
+	// the final map rules after the script dependencies have been resolved.
+	static const char *const keys[] = {
+		"behavior",			  "blocked_function", "ffdeath_function",	"script_init",		  "spawn_function",
+		"mindtrick_function", "attack_function",  "victory_function",	"actor_use_function", "actor_pain_function",
+		"anger_function",	  "death_function",	  "mover_use_function", "ffire_function",	  "delayed_function",
+		"awakescript",		  "lostenemyscript",  "fleescript" };
+	mapActorBehavior_t binding = { };
+	if ( !key || !function || !*function || strlen( function ) >= sizeof( binding.function ) ||
+		 function[ strspn( function, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_:" ) ] ||
+		 *Behavior( key ) ) {
+		return false;
+	}
+	for ( const char *known : keys ) {
+		if ( !strcmp( known, key ) ) {
+			memcpy( binding.key, key, strlen( key ) + 1 );
+			memcpy( binding.function, function, strlen( function ) + 1 );
+			actorBehaviors.Append( binding );
+			return true;
+		}
+	}
+	return false;
+}
+
 namespace {
 static bool ValidFogs( const mapSettings_t &settings ) {
 	if ( settings.fogCount < 0 || settings.fogCount > 1024 || ( settings.fogCount > 0 && settings.fogs == NULL ) ) {
@@ -206,6 +240,37 @@ static bool Poll( const mapSettings_t &settings, mapReport_t &report ) {
 		return false;
 	}
 	return true;
+}
+
+// Preserve the established spawnarg order for both direct and spawned NPCs.
+static bool WriteActorBehavior( mapWriter_t &out, const mapScriptRunner_t &runner, const char *key,
+								const char *existing = "", bool required = false ) {
+	const char *function = runner.Behavior( key, existing );
+	if ( !*function ) {
+		return !required;
+	}
+	return out.Text( "\"\n\"" ) && out.Text( key ) && out.Text( "\" \"" ) && out.Text( function );
+}
+
+static bool WriteActorEvents( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	const char *pain = runner.actorUseOnPain ? runner.Behavior( "actor_use_function", runner.actorUseFunction )
+											 : runner.actorPainFunction;
+	return WriteActorBehavior( out, runner, "behavior" ) && WriteActorBehavior( out, runner, "blocked_function" ) &&
+		   WriteActorBehavior( out, runner, "ffdeath_function" ) &&
+		   WriteActorBehavior( out, runner, "attack_function", runner.actorAttackFunction ) &&
+		   WriteActorBehavior( out, runner, "victory_function", runner.actorVictoryFunction ) &&
+		   WriteActorBehavior( out, runner, "actor_use_function", runner.actorUseFunction ) &&
+		   WriteActorBehavior( out, runner, "actor_pain_function", pain ) &&
+		   WriteActorBehavior( out, runner, "anger_function", runner.actorAngerFunction ) &&
+		   WriteActorBehavior( out, runner, "death_function", runner.actorDeathFunction ) &&
+		   WriteActorBehavior( out, runner, "ffire_function" ) && WriteActorBehavior( out, runner, "delayed_function" );
+}
+
+static bool WriteActorReactions( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	return WriteActorBehavior( out, runner, "mindtrick_function", runner.actorMindTrickFunction ) &&
+		   WriteActorBehavior( out, runner, "awakescript", runner.actorAwakeScript ) &&
+		   WriteActorBehavior( out, runner, "lostenemyscript", runner.actorLostEnemyScript ) &&
+		   WriteActorBehavior( out, runner, "fleescript" );
 }
 
 static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t &runner, int firstSlot = 0 ) {
@@ -4288,9 +4353,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.scriptTargetName );
 			out.Text( "\"\n\"source_spawn_script\" \"" );
 			out.Text( runner.sourceScript );
-			out.Text( "\"\n\"spawn_function\" \"" );
-			out.Text( runner.actorSpawnFunction[ 0 ] != '\0' ? runner.actorSpawnFunction : "icarus_base_mouse_spawn" );
-			if ( runner.actorSpawnFunction[ 0 ] != '\0' ) {
+			if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction, true ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( runner.mouseOneShot ) {
 				out.Text( "\"\n\"mouse_one_shot\" \"1" );
 			}
 			out.Text( "\"\n\"angle\" \"" );
@@ -4337,17 +4404,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"source_target3\" \"" );
 				out.Text( runner.actorRemoveTarget );
 			}
-			if ( runner.actorMindTrickFunction[ 0 ] ) {
-				out.Text( "\"\n\"mindtrick_function\" \"" );
-				out.Text( runner.actorMindTrickFunction );
-			}
-			if ( runner.actorAwakeScript[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"awakescript\" \"" );
-				out.Text( runner.actorAwakeScript );
-			}
-			if ( runner.actorLostEnemyScript[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"lostenemyscript\" \"" );
-				out.Text( runner.actorLostEnemyScript );
+			if ( !WriteActorReactions( out, runner ) ) {
+				return false;
 			}
 			if ( !runner.actorSpawnCombat && runner.actorSpawnOnStart ) {
 				out.Text( "\"\n\"spawn_on_start\" \"1" );
@@ -4390,9 +4448,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.sourceScript[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"source_spawn_script\" \"" );
 				out.Text( runner.sourceScript );
-				out.Text( "\"\n\"spawn_function\" \"" );
-				out.Text( runner.actorSpawnFunction[ 0 ] != '\0' ? runner.actorSpawnFunction
-																 : "icarus_base_cinematic2_start" );
+			}
+			if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction,
+									  runner.sourceScript[ 0 ] != '\0' ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
 			}
 			const bool hasNavParameter = runner.actorNavParameter[ 0 ] != '\0';
 			if ( hasNavParameter ) {
@@ -4419,29 +4479,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"source_parm5\" \"" );
 				out.Text( runner.actorFifthNavParameter );
 			}
-			if ( runner.actorAttackFunction[ 0 ] ) {
-				out.Text( "\"\n\"attack_function\" \"" );
-				out.Text( runner.actorAttackFunction );
-			}
-			if ( runner.actorVictoryFunction[ 0 ] ) {
-				out.Text( "\"\n\"victory_function\" \"" );
-				out.Text( runner.actorVictoryFunction );
-			}
-			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"actor_use_function\" \"" );
-				out.Text( runner.actorUseFunction );
-				if ( runner.actorUseOnPain ) {
-					out.Text( "\"\n\"actor_pain_function\" \"" );
-					out.Text( runner.actorUseFunction );
-				}
-			}
-			if ( runner.actorAngerFunction[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"anger_function\" \"" );
-				out.Text( runner.actorAngerFunction );
-			}
-			if ( runner.actorDeathFunction[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"death_function\" \"" );
-				out.Text( runner.actorDeathFunction );
+			if ( !WriteActorEvents( out, runner ) ) {
+				return false;
 			}
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
@@ -4526,27 +4565,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"source_target3\" \"" );
 				out.Text( runner.actorRemoveTarget );
 			}
-			if ( runner.actorMindTrickFunction[ 0 ] ) {
-				out.Text( "\"\n\"mindtrick_function\" \"" );
-				out.Text( runner.actorMindTrickFunction );
-			}
-			if ( runner.actorAwakeScript[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"awakescript\" \"" );
-				out.Text( runner.actorAwakeScript );
-			}
-			if ( runner.actorLostEnemyScript[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"lostenemyscript\" \"" );
-				out.Text( runner.actorLostEnemyScript );
+			if ( !WriteActorReactions( out, runner ) ) {
+				return false;
 			}
 			out.Text( "\"\n\"source_death_target\" \"" );
 			out.Text( runner.relayTarget );
-			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER && runner.sourceScript[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_anger_script\" \"" );
-				out.Text( runner.sourceScript );
-				out.Text( "\"\n\"source_death_script\" \"" );
-				out.Text( runner.sourceScript );
-				out.Text( "\"\n\"anger_function\" \"icarus_shuttle_guard_callback" );
-				out.Text( "\"\n\"death_function\" \"icarus_shuttle_guard_callback" );
+			if ( !WriteActorEvents( out, runner ) ) {
+				return false;
 			}
 			if ( runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
 				out.Text( "\"\n\"source_spawn_script\" \"" );
@@ -4573,16 +4598,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( runner.sourceScript );
 				}
 			}
-			if ( runner.actorSpawnCallback ) {
-				out.Text( "\"\n\"script_init\" \"" );
-				const char *callback =
-					runner.actorInitialCrouch ? "icarus_base_ambush_crouch2" : "icarus_base_ambush_stand";
-				if ( runner.securityKey == 2 ) {
-					callback = "icarus_base_key2_spawn";
-				} else if ( runner.securityKey == 3 ) {
-					callback = "icarus_base_key3_spawn";
-				}
-				out.Text( callback );
+			if ( !WriteActorBehavior( out, runner, "script_init", runner.actorSpawnFunction,
+									  runner.actorSpawnCallback ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
 			}
 			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
 				out.Text( "\"\n\"model\" \"jan_crouch_model" );
@@ -5699,10 +5718,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( runner.inactive ) {
 					out.Text( "\"hide\" \"1\"\n\"toggle_mover\" \"1\"\n" );
 				}
-				if ( runner.moverUseCallback ) {
+				const char *callback = runner.Behavior( "mover_use_function" );
+				if ( runner.moverUseCallback && !*callback ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				if ( *callback ) {
 					out.VectorKey( "source_origin", runner.origin );
-					out.Text( "\"mover_use_function\" \"icarus_danger_block_move\"\n"
-							  "\"source_use_script\" \"" );
+					out.Text( "\"mover_use_function\" \"" );
+					out.Text( callback );
+					out.Text( "\"\n\"source_use_script\" \"" );
 					out.Text( runner.sourceScript );
 					out.Text( "\"\n" );
 				}
@@ -6486,10 +6511,6 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags", "source_spawnflags" ) ||
 			   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "bounceCount", "bounceCount" ) ) ) {
 			return false;
-		}
-		if ( runner.crystalCallback ) {
-			out.Text( "\"allow_use_script_switch\" \"1\"\n"
-					  "\"alternate_use_script\" \"icarus_base_crystals_up\"\n" );
 		}
 		out.Text( runner.runOnActivator ? "\"run_on_activator\" \"1\"\n" : "" );
 		if ( runner.excludedSkills != 0 ) {

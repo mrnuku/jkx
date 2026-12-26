@@ -21,6 +21,23 @@ The original RUN linker in JKX `5a0eaa0ce` and the guard adapter in
   paths, callback clearing, a missing dependency and deferred FLUSH. No
   live mission or gameplay credit is inferred from conversion.
 
+### Actor bindings and scene evidence
+
+`BindActorBehaviors` reads callback fields from accepted source actors,
+shares translations by slot and canonical source path within a campaign
+export and preserves the receiver on invocation. The shared emitter
+distinguishes direct actor initialization from a spawner's callback.
+Only the supplied external cinematic library bypasses local spawn linking.
+
+The staged Vulkan worker wrote scripts for Kejim Post, Kejim Base, Yavin1,
+Yavin1b and Academy1 in the isolated converter profile. Post entity 141
+now links the deferred `attack_kyle` FLUSH. Entity 1695 still reports the
+existing `shake1` AFFECT limitation. Yavin1b actors 194 and 195 reference
+`scripts/yavin1/spawn_silent.ibi`, absent from the installed Academy PK3s.
+The loader warns and leaves those slots empty. The unrelated Kor1 member
+does not satisfy that reference. This was script export only, without
+replacing the interactive maps or verifying the linked Post exit.
+
 ## L5 script playback
 
 JK2SP, JK3SP and JK3MP read the same upper and lower deadlines, including
