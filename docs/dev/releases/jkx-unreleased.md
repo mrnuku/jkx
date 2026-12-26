@@ -1,5 +1,11 @@
 # JKX unreleased changes
 
+## Windows on-demand installation
+
+- Install Outcast, Academy or both. Once setup has converted a title, you can play its supported maps without the original Jedi game directory. Keep the original files available for repairs and conversion updates.
+- The Windows package includes the engine files needed to start setup. The inference-enabled build requires the Microsoft Visual C++ x64 Redistributable.
+- Breaking glass, crates and other debris now use their converted sound effects on packed maps in both games.
+
 ## Campaign movement and multiplayer
 
 - Reconverted campaign triggers now respect team restrictions and facing. Academy's use icon also checks whether you can actually mount an E-Web.
