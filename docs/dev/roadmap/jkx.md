@@ -1362,6 +1362,27 @@ animation frames for both titles. Keep unsupported shader combinations
 with the native material planner, and check scene-specific derivatives
 and mounted rendering separately.
 
+Q6 scenery evidence under `.tmp/jkx/`:
+
+- Combined export `q6-objects2` installed 45,673 members in 17 PK4s
+  (7,640,221,900 bytes). All 43,225 prior member paths and CRCs survived.
+  All 155 members transferred to model packs matched byte for byte.
+  Kejim reused one scenery binding and the Yavin pair reused 45.
+- The initial fixture missed ten Academy props using shaders outside
+  the model directory. The corrected archive check verified 142 static
+  and two animated Outcast models, 386 static and 15 animated Academy
+  models, same-pack material tags and unchanged animation data. Five
+  Outcast and 30 Academy props remain blocked by unsupported shader
+  combinations. The known set lives only in the verification fixture.
+- Final planner run `plans/20261226T014857.487156Z` verified MD3 image
+  dependencies, GLM separation, 54 common Yavin images and 1,453 shared
+  jobs. Release client and dedicated builds, native material fixtures
+  and 14 archive tests passed. After the planner corrections the staged
+  client reopened the existing packs offline in 3.015 seconds
+  (`retail-pack/20261226T014840.998503Z`). No exact retail copies
+  among 432 generated images. Repeat fresh installation and gameplay
+  in Q9.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held
