@@ -707,9 +707,9 @@ def check_audio_owners(files, owners, title):
     """Keep shader names independent of physical, title-qualified sample paths."""
     with ZipFile(files[f"assets_{title}3.pk4"]) as archive:
         check_contact_audio(archive, owners, title, installed=True)
-    banks = {"kejim_score": 17, "jedi_voices": 156, "npc_voices": 350} if title == "jk2" else {
+    banks = {"jedi_voices": 156, "npc_voices": 350} if title == "jk2" else {
         "jk3_jaden_fmle": 34, "jk3_jaden_male": 25, "jk3_rosh": 53, "jk3_rosh_boss": 52,
-        "yavin_score": 9, "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
+        "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
         "jk3_moves": 10, "jk3_anim": 71, "jk3_steps": 44,
     }
     if title == "jk2":
@@ -724,9 +724,9 @@ def check_audio_owners(files, owners, title):
                 if len(samples) != count or any(not owners.get(w.decode("ascii"), "").startswith("assets_jk22")
                                                 for w in samples):
                     raise ValueError(f"Unresolved Outcast item or effect in {path}")
-        banks.update(ceiling_turret=4, default_imperial=1, e11_player=4, floor_stations=6, gonk=6,
+        banks.update(ceiling_turret=4, e11_player=4, floor_stations=6, gonk=6,
                      interrogator=7, jk2_remote=1, jk2_sentry=9, mark_droids=10, mouse_actor=8, mouse_motor=1,
-                     player_baton=2, player_bowcaster=6, player_bryar=2, player_demp2=6, player_detpack=5,
+                     player_baton=2, player_bowcaster=6, player_bryar=3, player_demp2=6, player_detpack=5,
                      player_disruptor=8, player_flechette=6, player_repeater=5, player_rocket=6, player_thermal=8,
                      player_tripmine=6, post_hall_explosions=2, probe=7, security_cameras=1, shuttle_guard=7)
         banks.update(force=29, jk2_arena=29, jk2_beam=6, jk2_feedback=5, jk2_targeting=2,

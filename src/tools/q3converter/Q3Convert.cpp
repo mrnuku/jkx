@@ -2610,7 +2610,6 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 		  " externalSpawn link captionBase allowPlayer playerBsp player duel weatherEquipment movies voicePrefix "
 		  "vegetation waypoints sightGrid standaloneRunners fitLighting scriptOutput shaftMaterial " },
 		{ "cast", " classname flags mask index ", " def refreshFrom " },
-		{ "score", " name ", " bank inherit " },
 
 		{ "model", " role ", " source scepter shared customCharacter attachment scepterEntity " },
 		{ "skin", " npc ", " mesh " },
@@ -8350,6 +8349,10 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 
 #include "Q3PanelTurret.inl"
 #include "Q3TurretShots.inl"
+
+static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets, const char *stem, bool mp,
+								idList<mapVolumeCue_t> &cues, const idList<mapScriptRunner_t> &runners, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned, bool levelOnly );
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
 								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
@@ -14531,71 +14534,21 @@ static void ExportJK2HumanoidAF( const char *base ) {
 					output.c_str( ), hash );
 }
 
-static void ExportCampaignScore( const char *base, bool academy ) {
-	idDict scores;
-	idStr  bank;
-	if ( !CampaignScores( academy, scores, bank ) ) {
-		common->Warning( "jkxQ3Convert: missing or invalid campaign score rules" );
-		return;
-	}
-	const idStr definition = idStr( "def/" ) + bank + ".def";
-	const idStr sounds	   = idStr( "sound/" ) + bank + ".sndshd";
-	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
-		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
-		common->Warning( "jkxQ3Convert: score bundle already exists: %s", definition.c_str( ) );
-		return;
-	}
-	assetSet_t			  assets;
-	assetReference_t	  reference;
-	idList<unsigned char> metadata;
-	if ( !OpenSources( base, assets ) || !assets.Find( "ext_data/dms.dat", reference ) ||
-		 !assets.Read( reference, metadata, 64u * 1024u ) || metadata.Num( ) == 0 ||
-		 memchr( metadata.Ptr( ), 0, metadata.Num( ) ) != NULL ) {
-		common->Warning( "jkxQ3Convert: cannot read retail ext_data/dms.dat" );
-		return;
-	}
-	char digest[ 65 ];
-	HashSourceBytes( metadata, digest );
-	metadata.Append( 0 );
-	idDict			  durations;
-	idStr			  declarations;
-	idStr			  defs = va( "// Retail ext_data/dms.dat SHA-256 %s\n", digest );
-	idList<idStr>	  owned;
-	uint64_t		  outputBudget = 192u * 1024u * 1024u;
-	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
-	const char *const death		   = academy ? "jkx/jk3/music/shared/death" : "jkx/jk2/music/shared/death";
-	bool success = ExportScoreCue( assets, "music/death_music", death, false, durations, declarations, owned,
-								   outputBudget, workBudget );
-	const char		 *title		   = academy ? "jk3" : "jk2";
-	for ( int i = 0; success && i < scores.GetNumKeyVals( ); ++i ) {
-		const idKeyValue *entry	 = scores.GetKeyVal( i );
-		const char		 *map	 = entry->GetKey( );
-		const idStr		 &parent = entry->GetValue( );
-		scoreProfile_t profile;
-		if ( !ReadScoreMap( metadata, map, profile ) ) {
-			success = false;
-		} else if ( !parent.IsEmpty( ) ) {
-			success = profile.folder == parent;
-			defs +=
-				va( "entityDef music_%s_%s\n{\n\"inherit\" \"music_%s_%s\"\n}\n", title, map, title, parent.c_str( ) );
-		} else {
-			const idStr prefix = idStr( "jkx/" ) + title + "/music/" + map + "/";
-			success = ExportScoreMap( assets, metadata, map, profile, prefix, academy, death, durations, declarations,
-									  defs, owned, outputBudget, workBudget );
+static void ExportLevelScoreCommand( const char *map, const char *base ) {
+	assetSet_t assets;
+	idStr	   name;
+	idStrList  owned;
+	uint64_t   output = 192u * 1024u * 1024u;
+	uint64_t   work	  = bspSettings_t( ).maximumReferences;
+	if ( !ScoreIdentifier( map, name ) || !OpenSources( base, assets ) ||
+		 !ExportLevelScore( assets, name, owned, output, work ) ) {
+		for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
 		}
+		common->Warning( "jkxQ3Convert: score export failed for %s", map );
+		return;
 	}
-	if ( success && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
-		owned.Append( sounds );
-		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
-			common->Printf( "jkxQ3Convert: exported %d %s score cues, authored markers and transition times\n",
-							durations.GetNumKeyVals( ), academy ? "JK3" : "JK2" );
-			return;
-		}
-	}
-	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
-	}
-	common->Warning( "jkxQ3Convert: score export failed; incomplete owned outputs removed" );
+	common->Printf( "jkxQ3Convert: %s level score for %s\n", owned.Num( ) ? "exported" : "no dynamic", map );
 }
 
 static void ExportJK2SecurityCameras( const char *base ) {

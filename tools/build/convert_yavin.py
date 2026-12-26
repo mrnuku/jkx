@@ -220,6 +220,10 @@ def scene_audio(game, stem):
 
 
 def campaign_audio(game, stem):
+    for suffix in ("level_music", "score"):
+        definition = f"def/jk3_{stem}_{suffix}.def"
+        if (game / definition).is_file():
+            yield definition
     yield from scene_audio(game, stem)
     yield from runner_media(game, stem)
     yield f"lipsync/jk3_{stem}_captions.lipsync"
@@ -346,6 +350,8 @@ def publish(game):
 
 
 def scene_file(key):
+    if key in ("def/jk3_yavin1_level_music.def", "def/jk3_yavin1_score.def"):
+        return True
     if key.endswith(".sndshd") and key.startswith(("sound/jk3_yavin1_", "sound/jk3/yavin1_")):
         return True
     if re.match(r"^(effects|sound|materials|textures|models)/jk3/yavin1_runner_", key):
@@ -1539,36 +1545,6 @@ def publish_movement(base, run, title, *, refresh=False):
             (game / key).unlink(missing_ok=True)
 
 
-def publish_score(base, run):
-    """Stage the native score bundle once for both Yavin maps."""
-    installed = RUNTIME / "jkx"
-    receipt = ROOT / ".tmp/jkx/yavin-score.json"
-    if receipt.exists():
-        previous = json.loads(receipt.read_text(encoding="utf-8"))
-        for key, digest in previous.items():
-            path = installed / key
-            if not path.resolve().is_relative_to(installed) or sha256(path.read_bytes()).hexdigest() != digest:
-                raise ValueError(f"Changed Yavin score file {path}")
-        return
-    game = PROFILE / "jkx"
-    keys = ["def/yavin_score.def", "sound/yavin_score.sndshd"]
-    directory = "sound/jk3/music"
-    for root in (game, installed):
-        if any((root / key).exists() for key in keys):
-            raise FileExistsError(f"Unowned Yavin score files under {root}")
-    existing = set((game / directory).rglob("*.wav"))
-    run("yavin-score", ["+jkxQ3Convert", "--title", "jk3", "jk3-score", str(base)])
-    keys.extend(sorted(path.relative_to(game).as_posix() for path in (game / directory).rglob("*.wav")
-                       if path not in existing))
-    if len(keys) != 11:
-        raise ValueError("Expected two loops, six transitions and the death cue")
-    for key in keys:
-        require_file(game / key)
-        if (installed / key).exists():
-            raise FileExistsError(key)
-    promote_scene(game, installed, keys, {}, receipt)
-
-
 def publish_thermal(base, run):
     """Refresh the shared thermal definition without exporting weapon media."""
     key = "def/player_thermal.def"
@@ -1686,7 +1662,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Retail source title for shared asset steps")
-    parser.add_argument("step", choices=("footsteps", "hud-layout", "body-effects", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "capture-bindings", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("footsteps", "hud-layout", "body-effects", "hit-feedback", "thermal", "disintegration", "concussion-beam", "saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "capture-bindings", "sight-grid", "vegetation", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1746,10 +1722,6 @@ def main():
     if args.step == "vegetation":
         publish_campaign(base, run, "vegetation", "yavin-vegetation.json")
         return
-    if args.step in ("score", "refresh", "publish") and args.map in ("yavin1", "yavin1b"):
-        publish_score(base, run)
-        if args.step == "score":
-            return
     if args.step in ("sabers", "actors", "characters", "refresh-characters"):
         publish_sabers(base, run)
         publish_campaign(base, run, "saber-menu", "jk3-saber-menu.json")

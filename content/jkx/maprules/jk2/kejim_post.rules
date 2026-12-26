@@ -1,7 +1,5 @@
 version 1
 map "jk2/kejim_post" {
-    rule "post_music" bind { match score { name "kejim_post" } set { bank "kejim_score" } }
-    rule "base_music" bind { match score { name "kejim_base" } set { bank "kejim_score" } }
     rule "campaign" bind { match scene { name "kejim_post" } set { allowPlayer "1" standaloneRunners "1" fitLighting "1" playerBsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" } }
     rule "fixture_glow" bind {
         match lighting { bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }

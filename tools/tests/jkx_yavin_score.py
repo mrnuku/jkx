@@ -21,18 +21,27 @@ void inspectMusic() {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--profile", type=Path, default=PROFILE)
+    parser.add_argument("--include-base", action="store_true", help="Requires a compiled Kejim Base in the profile")
     args = parser.parse_args()
-    unit = PROFILE / "jkx/configs/check_campaign_music.script"
+    folder = args.profile.resolve(strict=True)
+    if not folder.is_relative_to((ROOT / ".tmp").resolve()):
+        parser.error("Use an isolated test profile in .tmp")
+    (folder / "jkx/configs").mkdir(parents=True, exist_ok=True)
+    unit = folder / "jkx/configs/check_campaign_music.script"
     cfg = unit.with_suffix(".cfg")
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
         unit.write_text(UNIT, encoding="ascii")
-        for scene, profile, cue in (
+        cases = [
             ("jk3/yavin1", "music_jk3_yavin1", "jkx/jk3/music/yavin1/swamp_"),
-            ("jk3/yavin1b", "music_jk3_yavin1b", "jkx/jk3/music/yavin1/swamp_"),
+            ("jk3/yavin1b", "music_jk3_yavin1b", "jkx/jk3/music/yavin1b/swamp_"),
             ("jk2/kejim_post", "music_kejim_post", "jkx/jk2/music/kejim_post/impbaseb_"),
-        ):
+        ]
+        if args.include_base:
+            cases.append(("jk2/kejim_base", "music_kejim_base", "jkx/jk2/music/kejim_base/kejimbase_"))
+        for scene, profile, cue in cases:
             label = "score-" + scene.split("/")[1]
             cfg.write_text(f"""developer 1
 com_skipLoadingContinue 1
@@ -44,10 +53,14 @@ testMission call inspectMusic configs/check_campaign_music.script
 wait 20
 quit
 """, encoding="ascii")
-            (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+            (folder / f"{label}-process.log").unlink(missing_ok=True)
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                             PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                             180, visible=True, render_api="vulkan", cinematics=scene == "jk3/yavin1")
+                             folder, ROOT / ".tmp/jkx/runtime-cache", label,
+                             ["+set", "r_vkHiddenWindowPresent", "0", "+set", "in_nograb", "1",
+                              "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
+                              "+set", "r_windowHeight", "720", "+set", "logFile", "1",
+                              "+exec", "configs/" + cfg.name],
+                             180, visible=False, render_api="vulkan", cinematics=scene == "jk3/yavin1")
             result = re.findall(r"^SCORE_CHECK .*", log, re.M)
             print(scene, result, flush=True)
             if not any(re.fullmatch(f"SCORE_CHECK {profile} {cue}(explore|action) 1", line.strip()) for line in result):

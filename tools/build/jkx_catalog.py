@@ -216,7 +216,6 @@ def pit():
         "force-puff",
         "bryar",
         "arsenal",
-        "score",
         "force-audio",
         "tavion",
         "duel-media",
@@ -409,8 +408,6 @@ def academy(stem):
         "def/jk3_arsenal_data.def",
         "models/vegetation.wind",
     )
-    recipe.convert("--title", "jk3", "jk3-score", RETAIL)
-    recipe.require("def/yavin_score.def", "sound/yavin_score.sndshd")
     recipe.campaign("sabers")
     recipe.emit("jobs", "jobs/sabers.txt")
     recipe.require("def/jk3_sabers.def", "sound/jk3_sabers.sndshd", "materials/jk3/sabers.mtr")

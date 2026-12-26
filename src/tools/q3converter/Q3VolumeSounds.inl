@@ -84,36 +84,6 @@ struct sceneScore_t {
 	idStr				  definitions;
 };
 
-static bool CampaignScores( bool academy, idDict &scores, idStr &bank ) {
-	for ( int i = 0; i < MapCount( ); ++i ) {
-		const mapEntry_t &map = MapEntry( i );
-		if ( map.derived || idStr::Cmpn( map.id, academy ? "jk3/" : "jk2/", 4 ) || !FindMap( map.id, "sp", false ) ) {
-			continue;
-		}
-		mapRules_t rules;
-		if ( !ReadMapRules( map.id, rules ) ) {
-			return false;
-		}
-		for ( int j = 0; j < rules.entries.Num( ); ++j ) {
-			const mapRule_t &rule = rules.entries[ j ];
-			if ( rule.kind != "score" ) {
-				continue;
-			}
-			const char *name   = rule.match.GetString( "name" );
-			const char *source = rule.set.GetString( "bank" );
-			const char *parent = rule.set.GetString( "inherit" );
-			if ( !idGameDirPolicy::IsPortableSegment( name ) || !idGameDirPolicy::IsPortableSegment( source ) ||
-				 ( !bank.IsEmpty( ) && bank != source ) || scores.FindKey( name ) ||
-				 ( *parent && ( !scores.FindKey( parent ) || *scores.GetString( parent ) ) ) ) {
-				return rule.Error( "invalid score bank, duplicate profile or unresolved parent" );
-			}
-			bank = source;
-			scores.Set( name, parent );
-		}
-	}
-	return !bank.IsEmpty( );
-}
-
 static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr &cue, bool loop, idDict &durations,
 							idStr &declarations, idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget );
 static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map,
@@ -136,6 +106,36 @@ static bool ResolveSceneScore( assetSet_t &assets, sceneScore_t &score, const id
 	}
 	work -= score.metadata.Num( );
 	return ReadScoreMap( score.metadata, name, profile );
+}
+
+// CG_StartMusic passes empty tokens through to the sound system. Both
+// SP clients then look up the server level name in levelmusic. The map
+// owns its declarations, while uses and useboss select the original PCM.
+static bool ExportLevelScore( assetSet_t &assets, const idStr &name, idStrList &owned, uint64_t &output, uint64_t &work ) {
+	sceneScore_t score;
+	scoreProfile_t profile;
+	if ( !ResolveSceneScore( assets, score, name, profile, work ) ) {
+		if ( score.metadata.Num( ) && !HasScoreMap( score.metadata, name ) ) {
+			return true;
+		}
+		scoreGroup_t group;
+		if ( ReadScoreLevel( score.metadata, name, group ) && group.uses.IsEmpty( ) &&
+			 ( group.explore.IsEmpty( ) || group.action.IsEmpty( ) ) ) {
+			// Placeholder sets have no playable dynamic pair.
+			return true;
+		}
+		common->Warning( "jkxQ3Convert: invalid dynamic music for %s", name.c_str( ) );
+		return false;
+	}
+	const idStr bank = idStr( outputNamespace.assets ) + "_" + name + "_level_music";
+	const idStr prefix = idStr( "jkx/" ) + outputNamespace.assets + "/music/" + name + "/";
+	const idStr death = prefix + "death";
+	idStr sounds;
+	return ExportScoreCue( assets, "music/death_music", death, false, score.durations, sounds, owned, output, work ) &&
+		   ExportScoreMap( assets, score.metadata, name, profile, prefix, outputNamespace.academy, death,
+						   score.durations, sounds, score.definitions, owned, output, work ) &&
+		   PublishSceneMedia( "sound/" + bank + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned ) &&
+		   PublishSceneMedia( "def/" + bank + ".def", score.definitions.c_str( ), score.definitions.Length( ), output, owned );
 }
 
 static bool FindTargetMusic( assetSet_t &assets, const char *member, assetReference_t &source ) {
@@ -186,7 +186,10 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 	idStr track = implicit ? stem : tracks.intro;
 	track.BackSlashesToSlashes( );
 	track.ToLower( );
-	const bool dynamic = track.Icmpn( "music/", 6 ) != 0;
+	// S_StartBackgroundTrack tries the literal file first. A slash in a
+	// missing file name does not prevent lookup of its final component.
+	assetReference_t literal = { };
+	const bool dynamic = implicit || !FindTargetMusic( assets, track, literal );
 	idStr	   name	   = track;
 	name.StripPath( );
 	const bool academy = outputNamespace.academy;
@@ -196,25 +199,19 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 		common->Warning( "jkxQ3Convert: unsupported Outcast MP music profile '%s' at %d", music, i );
 		return true;
 	}
-	idDict scores;
-	idStr  bank;
-	if ( !mp && !CampaignScores( academy, scores, bank ) ) {
-		return false;
+	if ( implicit ) {
+		return ExportLevelScore( assets, name, owned, output, work );
 	}
-	const bool bundled = !mp && scores.FindKey( name );
-	if ( implicit && bundled ) {
-		// The separate campaign bundle already supplies the default map profile.
-		return true;
-	}
-	idStr	   profileName	= tracks.intro;
-	const bool localProfile = dynamic && !mp && !bundled;
+	idStr profileName = tracks.intro;
+	const bool localProfile = dynamic && !mp;
 	if ( localProfile ) {
 		profileName = root + "dms_" + name;
 		profileName.Replace( "/", "_" );
 		if ( !score.bindings.FindKey( name ) ) {
 			scoreProfile_t profile;
 			if ( !ResolveSceneScore( assets, score, name, profile, work ) ) {
-				if ( implicit && !HasScoreMap( score.metadata, name ) ) {
+				if ( !HasScoreMap( score.metadata, name ) ) {
+					common->Warning( "jkxQ3Convert: no track or dynamic profile for '%s' at %d", music, i );
 					return true;
 				}
 				common->Warning( "jkxQ3Convert: unresolved score profile '%s' at %d", name.c_str( ), i );
@@ -235,19 +232,18 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 	if ( localProfile ) {
 		published.Set( key, score.bindings.GetString( name ) );
 	} else if ( !published.FindKey( key ) ) {
-		idStr member = track;
 		scoreProfile_t profile;
 		if ( dynamic && !ResolveSceneScore( assets, score, name, profile, work ) ) {
 			common->Warning( "jkxQ3Convert: unresolved music profile '%s' at %d", music, i );
 			return true;
 		}
-		assetReference_t source;
+		assetReference_t source = literal;
 		if ( dynamic ) {
-			member = idStr( "music/" ) + profile.folder + "/" + profile.tracks[ 0 ];
-		}
-		if ( !FindTargetMusic( assets, member, source ) ) {
-			common->Warning( "jkxQ3Convert: missing target music '%s' at %d", music, i );
-			return true;
+			const idStr member = idStr( "music/" ) + profile.folder + "/" + profile.tracks[ 0 ];
+			if ( !FindTargetMusic( assets, member, source ) ) {
+				common->Warning( "jkxQ3Convert: missing target music '%s' at %d", music, i );
+				return true;
+			}
 		}
 		if ( dynamic && mp ) {
 			// Academy's default dynamic mode requires both tracks to start.
@@ -462,7 +458,7 @@ static bool ExportLightningTrigger( const entityView_t &entities, int i, assetSe
 // defaults name sound/world/electro, which neither game's archives ship.
 static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets, const char *stem, bool mp,
 								idList<mapVolumeCue_t> &cues, const idList<mapScriptRunner_t> &runners, uint64_t &work,
-								uint64_t &output, idList<idStr> &owned ) {
+								uint64_t &output, idList<idStr> &owned, bool levelOnly = false ) {
 	const bool	academy = outputNamespace.academy;
 	const idStr root	= idStr( outputNamespace.assets ) + "/" + stem + "_trigger_";
 	idDict		published;
@@ -471,7 +467,7 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 	doorSoundLibrary_t runnerSounds;
 	bool			   runnerSoundsLoaded = false;
 	idStr			   lightning[ WEATHER_BINDINGS ];
-	for ( int i = 1; i < entities.Count( ); ++i ) {
+	for ( int i = 1; !levelOnly && i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
 			continue;
@@ -617,7 +613,7 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 												  work, output, owned ) ) {
 		return false;
 	}
-	if ( ( !mp || academy ) && !ExportAmbientSounds( entities, assets, root, sounds, cues, work, output, owned ) ) {
+	if ( !levelOnly && ( !mp || academy ) && !ExportAmbientSounds( entities, assets, root, sounds, cues, work, output, owned ) ) {
 		return false;
 	}
 	if ( !score.definitions.IsEmpty( ) &&

@@ -6,6 +6,15 @@ the executable before mounting generated packs. Release archives carry
 the same files. Keep them outside generated PK4s. The source BSP basename
 selects the rules even when a survey writes a prefixed filename.
 
+Music needs no map rule. Single-player scene conversion reads worldspawn
+`music` and resolves an explicit track or dynamic label. With no track,
+it looks up the level in the title's `ext_data/dms.dat`, including
+`uses` and `useboss`. Levels without a playable set stay silent.
+To regenerate only an implicit level score in a clean writable profile,
+run `jkxQ3Convert --title jk3 level-score yavin1b "<retail base directory>"`.
+Use the matching title and BSP basename. This exports the declarations
+and any missing samples without recompiling geometry or lighting.
+
 For automated exports, pass `+set r_hiddenWindow 1` to the staged client
 and use an isolated writable profile. A hidden shell or a window position
 alone still allows SDL to show and focus the renderer window.
@@ -60,7 +69,7 @@ translator, asset conversion, lighting calculations and hull maths in C++.
 
 | Operation | Examples in the shipped rules |
 | --- | --- |
-| scene, score | Player, prerequisites, music banks, aliases and cinematic inputs |
+| scene | Player, prerequisites and cinematic inputs |
 | cast, model, animation, skin | Academy actor flags, role, equipment, skeleton, clip groups and skins |
 | clip | Supplemental animation clips |
 | lighting, removeLight | Supplemental fixtures and guarded retained-light edits |

@@ -115,9 +115,6 @@ PHASES = {
         ("jk2-weapon-presentation", "materials/jk2/weapon_presentation.mtr"),
         ("jk2-arsenal-pickups", "def/arsenal_pickups.def"),
     ),
-    "score": (
-        ("jk2-score", "def/kejim_score.def"),
-    ),
     "force-audio": (
         ("jk2-force-audio", "def/force_assets.def"),
     ),

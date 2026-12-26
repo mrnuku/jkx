@@ -3,9 +3,8 @@ static bool DispatchWorldCommand( const idCmdArgs &args ) {
 		ExportJK2HumanoidAF( args.Argv( 2 ) );
 		return true;
 	}
-	if ( args.Argc( ) == 3 &&
-		 ( !idStr::Icmp( args.Argv( 1 ), "jk2-score" ) || !idStr::Icmp( args.Argv( 1 ), "jk3-score" ) ) ) {
-		ExportCampaignScore( args.Argv( 2 ), !idStr::Icmp( args.Argv( 1 ), "jk3-score" ) );
+	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "level-score" ) ) {
+		ExportLevelScoreCommand( args.Argv( 2 ), args.Argv( 3 ) );
 		return true;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-security-cameras" ) == 0 ) {

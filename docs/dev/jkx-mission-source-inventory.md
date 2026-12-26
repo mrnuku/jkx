@@ -340,9 +340,15 @@ DynamicMusicUpdate evaluates score state. Its dmBeatTime schedules the one-secon
 
 #### Yavin map score · 2026-12-17
 
-The shared SP controller selects a profile using the campaign title and map. The native `jk3-score` import reads Academy's `ext_data/dms.dat`, including the Yavin1b alias for Yavin1. Both maps share two loops, six transition cues and the death cue. Use the `score` step of `tools/build/convert_yavin.py` to stage the bundle independently of geometry. Scene publication also stages it.
+The shared SP controller selects a profile using the campaign title and map. The former `jk3-score` import read Academy's `ext_data/dms.dat`, including the Yavin1b alias for Yavin1. Both maps share two loops, six transition cues and the death cue.
 
 The muted Vulkan fixture `tools/tests/jkx_yavin_score.py` observed active playback of `swamp_explore` during Yavin1's in-engine opening and on direct Yavin1b entry. Kejim Post retained `impbaseb_explore`. These checks cover controller startup and native channel activity. They do not qualify the audible mix or every transition.
+
+#### Automatic level music in both campaigns
+
+Both SP servers call `Music_SetLevelName`. In Raven and OpenJK, `CG_StartMusic` passes the worldspawn intro and loop to `S_StartBackgroundTrack`. A playable file takes precedence. For dynamic music, `Music_DynamicDataAvailable` uses the requested label or the server level basename when empty. `Music_ParseLeveldata` follows aliases and boss overrides. JKX resolves those dependencies in the native scene converter and leaves playback to `StartMapScore`. The two curated banks and their map rules are retired. MP retains explicit selection with no implicit SP fallback.
+
+The native reader resolved 26 Outcast and 24 Academy profiles, including 11 and 9 aliases respectively. The [level-only refresh](jkx-map-rules.md) reused the installed audio. Muted Vulkan runs of `tools/tests/jkx_yavin_score.py --include-base` confirmed active exploration channels on Kejim Post, Kejim Base, Yavin1 and Yavin1b. Base used the existing diagnostic build. Other levels have metadata coverage only. Audible balance and combat transitions remain unverified.
 
 Follow and Track initialize camera state; FollowUpdate and TrackUpdate apply it to a sampled view. Move, Pan and Zoom take native Q4 destinations or FOV. Private camera input, world cinematics and SDK virtual callbacks retain their distinct owners.
 

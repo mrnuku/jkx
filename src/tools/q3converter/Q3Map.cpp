@@ -3497,7 +3497,8 @@ static void WriteTeleportMedia( mapWriter_t &out, const mapSettings_t &settings,
 
 static bool WriteLevelMusic( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
 	if ( modelIndex != 0 || !settings.entities ||
-		 !( settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
+		 !( settings.volumeCues || settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel ||
+			settings.academyScene ) ) {
 		return true;
 	}
 	if ( !WriteTargetString( out, *settings.entities, 0, "music", "music" ) ) {

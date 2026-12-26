@@ -246,7 +246,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-probe-debris <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-gonk <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-security-cameras <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-score <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert level-score <level name> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-humanoid-af <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-force-audio <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-sentry-sounds <retail base directory>\n" );

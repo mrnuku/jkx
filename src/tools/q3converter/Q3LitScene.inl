@@ -781,6 +781,17 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
+		} else if ( success && modelIndex == 0 && !refreshMap ) {
+			// A worldspawn score does not depend on NPCs, equipment or runners.
+			entityView_t entities;
+			entitySettings_t musicLimits;
+			musicLimits.limits.maximumReferences = remainingWork;
+			success = entities.Open( bsp, musicLimits );
+			if ( success ) {
+				remainingWork -= entities.Diagnostic( ).references;
+				success = ExportVolumeSounds( entities, assets, stem, false, volumeCues, campaign.entries,
+											  remainingWork, remainingOutput, owned, true );
+			}
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
