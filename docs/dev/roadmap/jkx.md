@@ -1872,6 +1872,22 @@ The four loose NetRadiant preview/profile checks passed. The staged editor
 importer read four meshes each for the ceiling turret and chair, with
 836 and 758 triangles respectively.
 
+On 2026-12-26 the staged client `4a6cf4dc5937` and module `312ea2083c03`
+matched the linked Release files. The ten `jkx_retail_pack.py --install`
+steps in `20261226T045725.982132Z` passed both title orders, single-title
+repeat installs, first removal and last removal. The two combined results
+had identical checksums. Unchanged banks kept their timestamps. Each title
+alone used eight PK4s including both shared banks and one map bank.
+
+`--parent --upgrade-from` in `20261226T045735.945214Z` copied only the
+current installation products to an isolated profile. A stale Academy
+compatibility record and sealed interrupted publication triggered rollback
+and regeneration of all 713 members of `maps_jk3.pk4`. The other 13 banks
+kept their timestamps. All product hashes matched both clean installations.
+The subsequent offline start took 8.359 seconds without rewriting the
+products or installer receipt. Seeded checkpoint files and settings survived.
+This tests recovery using the current format. It adds no legacy migration.
+
 #### PK3 inventory baseline
 
 The native `jkxQ3Convert --title jk2 inventory "<retail base>"` command
