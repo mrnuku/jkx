@@ -5145,3 +5145,30 @@ accepting their fingerprints. Preserve the existing evidence.
 The indirect check also reported the prior `LinkCampaignRunner`
 extraction in `world.level-defaults.sp.worldscript`. This image change
 does not qualify that extraction or the other unrelated findings.
+
+### Q6 scripted effect ownership
+
+For `world.effects.sp.1`, `world.effects.sp.2`, `world.effects.mp.w8`
+and `world.effects.mp.w8media`, follow the scene's prepared runner list
+from `Q3LitScene.inl` through `ExportMapEquipment` and the map writer.
+Both receive the same source entity IDs. `ScriptOwnsRunner` now applies
+the existing map writer decision to graph collection before looking up
+the effect. A scripted SP receiver exports its own effects. An ordinary
+runner still requests the generic media, even if another instance of
+the same graph has a scripted receiver. Arena runners bypass the check.
+
+In `world.map-turret.sp.w6` and `world.map-turret.mp.w6` the equipment
+pass supplies that list without altering turret model selection, weapon
+requests or damage. The new parameter changes the resolver identity
+of `ExportRunnerMedia`. Its graph table, activation, replication,
+target resolution and SP/MP eligibility flags are unchanged.
+The generic spark, tripmine explosion and huge explosion visual bindings
+on Post remain separate effect translation gaps. Removing unused graphs
+does not supply those missing effects.
+
+The final Q6 install removed five unused generic effect graphs, five
+materials and one sound declaration for Post. The remaining 2,215
+Outcast map members retained their paths, sizes and ZIP CRCs, including
+the map and script. The Kejim Post handler advances from 15 to 16.
+Six direct block mappings and six sharing decisions were reviewed
+without changing gameplay coverage.

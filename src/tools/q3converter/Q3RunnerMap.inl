@@ -4,13 +4,8 @@
 static bool WriteEffectRunner( mapWriter_t &out, const mapSettings_t &settings, int i, uint64_t &work ) {
 	const entityView_t	 &entities = *settings.entities;
 	const bool			  mp	   = settings.multiplayerArena;
-	if ( !mp ) {
-		// Kejim already has dedicated fuel, beam and scripted burst receivers.
-		for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
-			if ( settings.scriptRunners[ j ].sourceEntity == i ) {
-				return true;
-			}
-		}
+	if ( ScriptOwnsRunner( mp, settings.scriptRunners, settings.scriptRunnerCount, i ) ) {
+		return true;
 	}
 	const entityString_t *file = entities.Find( i, "fxFile" );
 	if ( !file || !file->length ) {

@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_sources import retail_archives
 from jkx_conversion_plan import deferred_scenery
+from jkx_scenery_coverage import check as check_scenery_coverage
 from jkx_scene_bindings import check_scene_bindings, compare_scene_bindings, loose_lwo_signature, loose_scene_signature
 from jkx_light_bindings import MATERIALS as LIGHT_MATERIALS, check_masks, compare_masks
 from jkx_reflection_bindings import check_reflections, compare_reflections
@@ -176,7 +177,8 @@ def check_effect_images(files, owners, title):
                        "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "post_fuel_jet": 3,
                        "post_fuel_smoke": 3, "post_hall_explosions": 3, "post_hall_steam": 1,
                        "post_hall_trail": 3, "target_beam": 1})
-        stages.update({f"kejim_post_runner_{i}": n for i, n in [(1, 1), (17, 17), (25, 3), (26, 3), (35, 2)]})
+        if any(re.search(r"/kejim_post_runner_(?:1|17|25|26|35)[_.]", key) for key in owners):
+            raise ValueError("Script-owned Kejim effects acquired duplicate generic runner media")
         ordered = {
             "core_beam": ["gfx/misc/whiteline2.jpg"],
             "base_tripmine": ["gfx/misc/whiteline2.jpg"] * 2 + ["gfx/exp/rocket_2.jpg"],
@@ -928,6 +930,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                 if owners.get(image) != "assets_jk20.pk4" or binding_record(mask, archive.read(mask))["images"] != [image]:
                     raise ValueError("Unexpected Outcast optics mask binding")
         check_install_paths(owners, titles)
+        coverage = check_scenery_coverage(files, owners, titles)
         check_reflections(files, owners, titles)
         if "jk3" in titles:
             check_sky(files, owners)
@@ -956,7 +959,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                     with ZipFile(files[owners[key]]) as archive:
                         if path.encode("ascii") not in archive.read(key):
                             raise ValueError(f"{key} does not use {path}")
-    return dict(sha256=digests, packs=details)
+    return dict(sha256=digests, packs=details, sceneryCoverage=coverage if install else None)
 
 
 def audit_media_copies(root, packs, logs, kind):

@@ -417,6 +417,19 @@ struct mapScriptRunner_t {
 	bool  doorSoundSet;
 };
 
+// A scripted receiver replaces the generic SP runner. Its dedicated
+// media are exported by that receiver, even when the source has fxFile.
+inline bool ScriptOwnsRunner( bool multiplayer, const mapScriptRunner_t *runners, int count, int source ) {
+	if ( !multiplayer ) {
+		for ( int i = 0; i < count; ++i ) {
+			if ( runners[ i ].sourceEntity == source ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 inline constexpr char PROVISIONAL_SURFACE_RAMP_DESCRIPTION[] = "JKX provisional surface projector";
 
 struct mapReport_t;

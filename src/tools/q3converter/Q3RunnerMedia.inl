@@ -1,7 +1,8 @@
 // Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
 static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets, const char *stem, bool multiplayer,
-							   idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+							   const idList<mapScriptRunner_t> &runners, idList<mapVolumeCue_t> &cues, uint64_t &work,
+							   uint64_t &output, idList<idStr> &owned ) {
 	enum graph_t {
 		PARTICLES,
 		SMOKE,
@@ -67,7 +68,8 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
-		if ( !type || !entities.Equal( *type, "fx_runner" ) ) {
+		if ( !type || !entities.Equal( *type, "fx_runner" ) ||
+			 ScriptOwnsRunner( multiplayer, runners.Ptr( ), runners.Num( ), i ) ) {
 			continue;
 		}
 		char file[ 512 ];
