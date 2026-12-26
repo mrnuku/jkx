@@ -3632,62 +3632,2568 @@ static bool WriteDistanceCull( mapWriter_t &out, const mapSettings_t &settings, 
 		   WriteTargetString( out, *settings.entities, 0, "distanceCull", "distanceCull" );
 }
 
-bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
-						mapReport_t &report ) {
-	report = mapReport_t( );
-	mapReport_t asteroidDeclarations;
-	bspModel_t model;
-	if ( ( settings.brushMaterials == NULL ) != ( settings.brushTextureMatrix == NULL ) ||
-		 ( settings.brushMaterials == NULL ) != ( settings.nativeSurfaces == NULL ) ||
-		 ( settings.nativeSurfaces != NULL && settings.nativeSurfaces->Num( ) != bsp.RecordCount( LUMP_SURFACES ) ) ||
-		 ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
-		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
-		 settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
-		 ( settings.scriptRunnerCount > 0 &&
-		   ( settings.scriptRunners == NULL ||
-			 ( !settings.jk2Campaign && !settings.academyScene && !settings.multiplayerArena ) || modelIndex != 0 ) ) ||
-		 ( settings.surfaceLightCount > 0 &&
-		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
-		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
-		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
-		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) ||
-		 ( settings.inlineWorld && ( modelIndex != 0 || settings.renderModel == NULL ) ) || settings.startCount < 0 ||
-		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
-		 ( settings.entities != NULL &&
-		   ( !settings.entities->IsValid( ) || settings.startCount > settings.entities->Count( ) ) ) ) {
+static bool WriteSiegeItem( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+							const mapScriptRunner_t &runner ) {
+	if ( !settings.academyScene || !settings.multiplayerArena || !settings.entities || !runner.placedModel[ 0 ] ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
-	for ( int i = 0; i < settings.startCount; ++i ) {
-		const mapStart_t &start = settings.starts[ i ];
-		if ( settings.entities->Entity( start.sourceEntity ) == NULL ||
-			 ( i != 0 && start.sourceEntity <= settings.starts[ i - 1 ].sourceEntity ) ) {
+	const entityView_t &entities = *settings.entities;
+	const int			index	 = runner.sourceEntity;
+	out.Text( "{\n\"classname\" \"siege_item\"\n\"name\" \"q3_siege_item_" );
+	out.Integer( index );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( index );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.placedModel );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.MatrixKey( "rotation", runner.placedAxis );
+	// G_ParseField writes the last duplicate. SP_misc_siege_item's
+	// subsequent G_Spawn* reads use the first matching pair instead.
+	const char *const fields[][ 2 ] = {
+		{ "spawnflags", "q3_spawnflags" },
+		{ "targetname", "source_targetname" },
+		{ "target", "source_target" },
+		{ "target2", "source_target2" },
+		{ "target3", "source_target3" },
+		{ "target4", "source_target4" },
+		{ "target5", "source_target5" },
+		{ "target6", "source_target6" },
+		{ "paintarget", "paintarget" },
+		{ "goaltarget", "goaltarget" },
+		{ "health", "health" },
+		{ "teamnodmg", "teamnodmg" },
+		{ "teamowner", "teamowner" },
+		{ "wait", "wait" },
+	};
+	for ( const char *const *entry : fields ) {
+		if ( !WriteTargetValue( out, entities, entities.LastField( index, entry[ 0 ] ), entry[ 1 ], false ) ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
 		}
+	}
+	const char *const keys[] = { "mins",
+								 "maxs",
+								 "canpickup",
+								 "usephysics",
+								 "noradar",
+								 "pickuponlyonce",
+								 "teamnotouch",
+								 "teamnocomplete",
+								 "mass",
+								 "gravity",
+								 "bounce",
+								 "forcelimit",
+								 "showhealth",
+								 "health_chargeamt",
+								 "health_chargerate",
+								 "deathfx",
+								 "respawnfx" };
+	for ( const char *key : keys ) {
+		if ( !WriteTargetString( out, entities, index, key, key, false ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+	}
+	if ( runner.keyPickupSound[ 0 ] ) {
+		out.Text( "\"snd_pickup\" \"" );
+		out.Text( runner.keyPickupSound );
+		out.Text( "\"\n" );
+	}
+	if ( !WriteSiegeHealing( out, settings, index ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( settings.campaignModelStem ) {
+		const char *const shaders[] = { "radar", "goalitem", "arrow_w" };
+		for ( const char *shader : shaders ) {
+			out.Text( "\"mtr_" );
+			out.Text( shader );
+			out.Text( "\" \"textures/" );
+			out.Text( settings.assetNamespace );
+			out.Text( "/" );
+			out.Text( settings.campaignModelStem );
+			out.Text( "_siege_radar/" );
+			out.Text( shader );
+			out.Text( "\"\n" );
+		}
+	}
+	if ( runner.siegeIcon[ 0 ] ) {
+		out.Text( "\"icon\" \"" );
+		out.Text( runner.siegeIcon );
+		out.Text( "\"\n" );
+	}
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteSiegeTarget( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+							  const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"siege_target\"\n\"name\" \"q3_siege_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n" );
+	if ( runner.scriptTargetName[ 0 ] ) {
+		out.Text( "\"source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n" );
+	}
+	if ( !WriteArenaScriptFields( out, settings, runner ) ) {
+		return false;
+	}
+	if ( runner.inactive ) {
+		out.Text( "\"inactive\" \"1\"\n" );
+	}
+	if ( runner.changesActiveState ) {
+		out.Text( runner.activeState ? "\"set_active\" \"1\"\n" : "\"set_active\" \"0\"\n" );
+		if ( runner.relayCallback ) {
+			out.Text( "\"function\" \"jk3::icarus_runner_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n" );
+		}
+	} else if ( runner.siegeEnd ) {
+		out.Text( "\"end_round\" \"1\"\n" );
+	} else if ( runner.siegeObjective ) {
+		if ( settings.multiplayerArena && settings.academyScene && settings.entities &&
+			 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "icon", "radar_icon" ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( runner.siegeDecomplete ) {
+			out.Text( "\"decomplete\" \"1\"\n" );
+		}
+		out.Text( "\"side\" \"" );
+		out.Integer( runner.siegeSide );
+		out.Text( "\"\n\"objective\" \"" );
+		out.Integer( runner.siegeObjective );
+		out.Text( "\"\n" );
+		if ( runner.radarHidden ) {
+			out.Text( "\"startOffRadar\" \"1\"\n" );
+		}
+	} else if ( runner.counter ) {
+		out.Text( "\"count\" \"" );
+		out.Integer( runner.count );
+		out.Text( "\"\n\"counter_target2\" \"" );
+		out.Text( runner.counterTarget2 );
+		out.Text( "\"\n" );
+	} else if ( runner.wait == -1 ) {
+		out.Text( "\"wait\" \"-1\"\n" );
+	}
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteAimProp( const bspView_t &bsp, mapWriter_t &out, mapReport_t &report,
+						  const mapScriptRunner_t &runner ) {
+	bspModel_t model;
+	if ( !bsp.ReadModel( runner.aimPropModel, model ) || model.surfaceCount != 0 || model.brushCount != 1 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_aim_prop_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.VectorKey( "mins", model.minimum );
+	out.VectorKey( "maxs", model.maximum );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteMouseSpawner( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"mouse_alias\" \"" );
+	out.Text( runner.scriptTargetName );
+	out.Text( "\"\n\"source_spawn_script\" \"" );
+	out.Text( runner.sourceScript );
+	if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction, true ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( runner.mouseOneShot ) {
+		out.Text( "\"\n\"mouse_one_shot\" \"1" );
+	}
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteFaller( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"misc_faller\"\n\"name\" \"q3_faller_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"interval\" \"" );
+	out.Integer( runner.fallerInterval );
+	out.Text( "\"\n\"fudgefactor\" \"" );
+	out.Integer( runner.fallerFudge );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+							   const mapScriptRunner_t &runner ) {
+	out.Text( runner.actorSpawnCombat
+				  ? "{\n\"classname\" \"combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_"
+				  : "{\n\"classname\" \"cinematic_actor_spawner\"\n\"name\" \"q3_cinematic_actor_spawner_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	if ( runner.actorOpenTarget[ 0 ] ) {
+		out.Text( "\"\n\"opentarget\" \"" );
+		out.Text( runner.actorOpenTarget );
+	}
+	if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"source_target3\" \"" );
+		out.Text( runner.actorRemoveTarget );
+	}
+	if ( !WriteActorReactions( out, runner ) ) {
+		return false;
+	}
+	if ( !runner.actorSpawnCombat && runner.actorSpawnOnStart ) {
+		out.Text( "\"\n\"spawn_on_start\" \"1" );
+	}
+	if ( runner.actorSpawnCombat ) {
+		out.Text( "\"\n\"spawn_excluded_skills\" \"" );
+		out.Integer( runner.excludedSkills );
+		if ( runner.actorSpawnOnStart ) {
+			out.Text( "\"\n\"spawn_on_start\" \"1" );
+		}
+		if ( runner.actorSpawnRemovalAlias ) {
+			out.Text( "\"\n\"spawn_actor_removal_alias\" \"1" );
+		}
+		if ( runner.actorSpawnPatrol ) {
+			out.Text( "\"\n\"spawn_patrol\" \"1" );
+		}
+	}
+	if ( runner.relayTarget[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"source_death_target\" \"" );
+		out.Text( runner.relayTarget );
+	}
+	if ( runner.scriptTargetName[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"spawn_actor_alias\" \"" );
+		out.Text( runner.scriptTargetName );
+	}
+	out.Text( "\"\n\"def_spawn_actor\" \"" );
+	out.Text( runner.actorSpawnDef );
+	if ( runner.actorRadius > 0 ) {
+		out.Text( "\"\n\"radius\" \"" );
+		out.Scalar( runner.actorRadius );
+	}
+	if ( runner.actorCount > 1 || runner.actorCount == -1 ) {
+		out.Text( "\"\n\"spawn_count\" \"" );
+		out.Integer( runner.actorCount );
+	}
+	if ( runner.actorHealth > 0 ) {
+		out.Text( "\"\n\"health\" \"" );
+		out.Integer( runner.actorHealth );
+	}
+	if ( runner.sourceScript[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"source_spawn_script\" \"" );
+		out.Text( runner.sourceScript );
+	}
+	if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction,
+							  runner.sourceScript[ 0 ] != '\0' ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( !WriteActorEvents( out, runner ) ) {
+		return false;
+	}
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	out.Text( "\"source_spawnflags\" \"" );
+	out.Integer( runner.actorSpawnFlags );
+	if ( runner.noJediDelay ) {
+		out.Text( "\"\n\"nodelay\" \"1" );
+	}
+	if ( runner.randomCultist ) {
+		out.Text( "\"\n\"cultist_prefix\" \"academy_" );
+	}
+	out.Text( "\"\n" );
+	if ( runner.actorDelay != 0 ) {
+		out.Text( "\"delay\" \"" );
+		out.Scalar( runner.actorDelay );
+		out.Text( "\"\n" );
+	}
+	if ( runner.actorWait != 0 ) {
+		out.Text( "\"wait\" \"" );
+		out.Scalar( runner.actorWait );
+		out.Text( "\"\n" );
+	}
+	if ( runner.checkSpawnFloor ) {
+		out.Text( "\"check_spawn_floor\" \"1\"\n" );
+	}
+	if ( settings.jk2Campaign && settings.entities &&
+		 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "fullName", "fullName" ) ) {
+		return false;
+	}
+	out.VectorKey( "source_origin", runner.origin );
+	const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
+	out.VectorKey( "origin", origin );
+	if ( !WriteCampaignCarrier( out, runner ) ) {
+		return false;
+	}
+	if ( !WriteSpawnerFields( out, settings, runner ) || !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+								const mapScriptRunner_t &runner ) {
+	const bool cockpitActor =
+		runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
+	const bool	cinematic3Actor = runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ||
+								  runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ||
+								  runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA;
+	const char *stem			= "jan";
+	if ( runner.actorKind == MAP_ACTOR_STORMTROOPER || runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
+		stem = "stormtrooper";
+	} else if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+		stem = "base_security_officer";
+	} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
+		stem = "cinematic_jan";
+	} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
+		stem = "cinematic_kyle";
+	} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ) {
+		stem = "cinematic3_kyle";
+	} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ) {
+		stem = "cinematic3_jan";
+	} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA ) {
+		stem = "cinematic3_mon_mothma";
+	}
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( stem );
+	if ( runner.actorHandProps ) {
+		out.Text( "_with_props" );
+	}
+	out.Text( "\"\n\"name\" \"q3_" );
+	out.Text( stem );
+	out.Text( "_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( cinematic3Actor || runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
+	out.Text( "\"\n\"source_script_targetname\" \"" );
+	out.Text( runner.scriptTargetName );
+	if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"source_target3\" \"" );
+		out.Text( runner.actorRemoveTarget );
+	}
+	if ( !WriteActorReactions( out, runner ) ) {
+		return false;
+	}
+	out.Text( "\"\n\"source_death_target\" \"" );
+	out.Text( runner.relayTarget );
+	if ( !WriteActorEvents( out, runner ) ) {
+		return false;
+	}
+	if ( runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
+		out.Text( "\"\n\"source_spawn_script\" \"" );
+		out.Text( runner.sourceScript );
+		if ( runner.actorSpawnParm1 != 0 ) {
+			out.Text( "\"\n\"source_parm1\" \"" );
+			out.Integer( runner.actorSpawnParm1 );
+		}
+		if ( runner.actorInitialCrouch ) {
+			out.Text( "\"\n\"initial_crouch\" \"1" );
+		}
+	}
+	if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
+		out.Text( "\"\n\"def_security_key\" \"base_security_key" );
+		if ( runner.securityKey >= 2 ) {
+			out.Integer( runner.securityKey );
+			out.Text( "\"\n\"hide\" \"1\"\n\"source_spawn_script\" \"" );
+			out.Text( runner.sourceScript );
+			if ( runner.actorInitialCrouch ) {
+				out.Text( "\"\n\"initial_crouch\" \"1" );
+			}
+		} else if ( runner.sourceScript[ 0 ] != '\0' ) {
+			out.Text( "\"\n\"source_spawn_script\" \"" );
+			out.Text( runner.sourceScript );
+		}
+	}
+	if ( !WriteActorBehavior( out, runner, "script_init", runner.actorSpawnFunction, runner.actorSpawnCallback ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
+		out.Text( "\"\n\"model\" \"jan_crouch_model" );
+	} else if ( runner.actorKind == MAP_ACTOR_JAN_LIFT_READY ) {
+		out.Text( "\"\n\"model\" \"jan_lift_model" );
+	} else if ( runner.actorKind == MAP_ACTOR_JAN_ARMED_READY ) {
+		out.Text( "\"\n\"model\" \"" );
+		out.Text( runner.actorJanBoothReady ? "jan_booth_model" : "jan_armed_model" );
+		out.Text( "\"\n"
+				  "\"def_attach_e11\" \"jan_e11_held\"\n\"blaster_attachment\" \"jan_e11_held\"\n"
+				  "\"action_rangedAttack\" \"1\"\n"
+				  "\"action_rangedAttack_anim\" \"ranged_attack\"\n\"action_rangedAttack_rate\" \"0.8\"\n"
+				  "\"action_rangedAttack_overrideLegs\" \"0\"\n\"def_attack_e11\" \"projectile_e11_guard" );
+	}
+	out.Text( "\"\n\"cinematic\" \"" );
+	out.Text( runner.actorCinematic ? "1\"\n\"passive\" \"1" : "0" );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	if ( settings.jk2Campaign && settings.entities &&
+		 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "fullName", "npc_map_fullname" ) ) {
+		return false;
+	}
+	out.VectorKey( "source_origin", runner.origin );
+	if ( !WriteCampaignCarrier( out, runner ) ) {
+		return false;
+	}
+	if ( cinematic3Actor ) {
+		out.Text( "\"source_spawnflags\" \"224\"\n" );
+	}
+	const float footOffset	= ( cockpitActor || cinematic3Actor ) ? 0.0f : 24.0f;
+	const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - footOffset };
+	out.VectorKey( "origin", origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteCockpitSound( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	if ( runner.cinematicMusic ) {
+		out.Text( "{\n\"classname\" \"cinematic_music\"\n\"name\" \"q3_cinematic_music_" );
+	} else if ( runner.stageLoopSpeaker ) {
+		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_" );
+	} else if ( runner.sourceOneShotSpeaker ) {
+		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_" );
+	} else if ( runner.cinematicAudio ) {
+		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cinematic_speaker_" );
+	} else {
+		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_" );
+	}
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"s_shader\" \"" );
+	out.Text( runner.cockpitSound );
+	out.Text( "\"\n" );
+	if ( runner.cinematicMusic ) {
+		out.Text( "\"s_waitfortrigger\" \"1\"\n" );
+	} else if ( runner.sourceOneShotSpeaker ) {
+		out.Text( "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n" );
+		out.Text( runner.sourceSpeakerGlobal ? "\"s_global\" \"1\"\n" : "\"s_global\" \"0\"\n" );
+	} else {
+		out.Text( runner.cinematicAudio ? "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
+										: "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
+	}
+	if ( runner.cinematicAudio && !runner.stageLoopSpeaker ) {
+		out.Text( "\"cinematic\" \"1\"\n" );
+	}
+	if ( runner.cinematicAudio && !runner.cinematicMusic ) {
+		out.Text( "\"cinematic_speaker_loop\" \"1\"\n" );
+	}
+	if ( runner.speakerOnActivator ) {
+		out.Text( "\"speaker_on_activator\" \"1\"\n" );
+	}
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteSecurityKeyRelease( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"base_security_key4\"\n\"name\" \"q3_base_security_release_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
+			  "\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"source_spawn_script\" \"" );
+	out.Text( runner.sourceScript );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	out.VectorKey( "source_origin", runner.origin );
+	const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 16.0f };
+	out.VectorKey( "origin", origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteSecurityCamera( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"security_camera_retail\"\n\"name\" \"q3_security_camera_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"source_script_targetname\" \"" );
+	out.Text( runner.scriptTargetName );
+	out.Text( "\"\n\"spawnflags\" \"" );
+	out.Integer( runner.securityFlags );
+	out.Text( "\"\n\"security_wait_ms\" \"" );
+	out.Integer( runner.securityWaitMs );
+	out.Text( "\"\n\"rotation\" \"" );
+	for ( int i = 0; i < 9; ++i ) {
+		if ( i > 0 ) {
+			out.Text( " " );
+		}
+		out.Scalar( runner.securityAxis[ i ] );
+	}
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( runner.securityAim[ 0 ] != '\0' ) {
+		out.Text( "\"security_aim_entity\" \"q3_beam_target_" );
+		out.Text( runner.securityAim );
+		out.Text( "\"\n" );
+	}
+	if ( runner.securityNextEntity >= 0 ) {
+		out.Text( "\"security_next_entity\" \"q3_security_camera_" );
+		out.Integer( runner.securityNextEntity );
+		out.Text( "\"\n" );
+	}
+	const char *const keys[] = { "source_target3", "source_target4", "security_close_target" };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( runner.securityOutput[ i ][ 0 ] != '\0' ) {
+			out.Text( "\"" );
+			out.Text( keys[ i ] );
+			out.Text( "\" \"" );
+			out.Text( runner.securityOutput[ i ] );
+			out.Text( "\"\n" );
+		}
+	}
+	out.Text( "}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_security_camera_base_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"model\" \"models/jk2/security_camera_base.lwo\"\n"
+			  "\"noclipmodel\" \"1\"\n\"solid\" \"0\"\n\"angle\" \"" );
+	out.Scalar( runner.securityBaseYaw );
+	out.Text( "\"\n" );
+	const float baseOrigin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 16.0f };
+	out.VectorKey( "origin", baseOrigin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteRailMarker( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
+							 const mapScriptRunner_t &runner ) {
+	bspModel_t volume;
+	if ( !settings.entities || !bsp.ReadModel( runner.railVolume, volume ) ) {
+		return false;
+	}
+	const int i = runner.sourceEntity;
+	out.Text( runner.railTrack ? "{\n\"classname\" \"rail_track\"\n" : "{\n\"classname\" \"rail_lane\"\n" );
+	out.Text( "\"name\" \"q3_rail_" );
+	out.Integer( i );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( i );
+	out.Text( "\"\n" );
+	out.VectorKey( "rail_mins", volume.minimum );
+	out.VectorKey( "rail_maxs", volume.maximum );
+	const char *const fields[][ 2 ] = { { "classname", "source_classname" },
+										{ "targetname", "source_targetname" },
+										{ "target", "source_target" },
+										{ "spawnflags", "source_spawnflags" },
+										{ "speed", "speed" },
+										{ "count", "count" },
+										{ "radius", "radius" },
+										{ "angle", "rail_angle" },
+										{ "delay", "delay" } };
+	for ( const char *const( &field )[ 2 ] : fields ) {
+		if ( !WriteTargetString( out, *settings.entities, i, field[ 0 ], field[ 1 ] ) ) {
+			return false;
+		}
+	}
+	if ( runner.railTrack && settings.railSounds ) {
+		for ( int j = 0; j < 30; ++j ) {
+			const char *name = settings.railSounds[ j ];
+			if ( name[ 0 ] ) {
+				char key[ 48 ];
+				idStr::snPrintf( key, sizeof( key ), "\"snd_woosh%d\" \"", j + 1 );
+				out.Text( j == 29 ? "\"snd_whoosh_tunnel\" \"" : key );
+				out.Text( name );
+				out.Text( "\"\n" );
+			}
+		}
+	}
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteMaglock( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+						  const mapScriptRunner_t &runner ) {
+	if ( runner.placedModel[ 0 ] == '\0' ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"misc_maglock\"\n\"name\" \"q3_maglock_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.placedModel );
+	out.Text( "\"\n" );
+	if ( settings.entities && settings.entities->Find( runner.sourceEntity, "angles" ) ) {
+		if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "angles", "angles" ) ) {
+			return false;
+		}
+	} else {
+		out.Text( "\"angle\" \"" );
+		out.Scalar( runner.actorYaw );
+		out.Text( "\"\n" );
+	}
+	out.Text( "\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n" );
+	if ( runner.targetName[ 0 ] ) {
+		out.Text( "\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n" );
+	}
+	if ( !settings.multiplayerArena ) {
+		if ( runner.breakableSplashDamage ) {
+			out.Text( "\"splashDamage\" \"" );
+			out.Integer( runner.breakableSplashDamage );
+			out.Text( "\"\n" );
+		}
+		if ( runner.breakableSplashRadius ) {
+			out.Text( "\"splashRadius\" \"" );
+			out.Integer( runner.breakableSplashRadius );
+			out.Text( "\"\n" );
+		}
+		if ( runner.breakableSound[ 0 ] ) {
+			out.Text( "\"snd_break\" \"" );
+			out.Text( runner.breakableSound );
+			out.Text( "\"\n" );
+		}
+		WriteVolumeCues( out, settings, runner.sourceEntity );
+	}
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WritePlacedModel( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+							  const mapScriptRunner_t &runner ) {
+	if ( runner.placedModel[ 0 ] == '\0' ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	const bool displaySaber = settings.academyScene && idStr::Icmp( runner.placedModel, "cin_hilt_model" ) == 0;
+	const bool loose		= runner.throwGravity || runner.throwTarget[ 0 ];
+	if ( loose ) {
+		out.Text( "{\n\"classname\" \"thrown_model\"\n\"name\" \"q3_placed_model_" );
+	} else if ( runner.rackKind != MAP_RACK_NONE ) {
+		out.Text( "{\n\"classname\" \"campaign_rack\"\n\"name\" \"q3_placed_model_" );
+	} else if ( displaySaber ) {
+		out.Text( "{\n\"classname\" \"cinematic_hand_prop\"\n\"cinematic\" \"1\"\n\"name\" \"q3_placed_model_" );
+	} else {
+		out.Text( runner.scriptedMover ? "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_placed_model_"
+									   : "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
+	}
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_class\" \"" );
+	const bool gun	= runner.rackKind == MAP_RACK_GUN;
+	const bool ammo = runner.rackKind == MAP_RACK_AMMO;
+	out.Text( displaySaber ? "weapon_saber"
+			  : gun		   ? "misc_model_gun_rack"
+						   : ( ammo ? "misc_model_ammo_rack"
+									: ( !loose && runner.placedScenery && !runner.modelFrames &&
+												( !settings.academyScene || runner.academyStatic )
+											? "misc_model_static"
+											: "misc_model_breakable" ) ) );
+	out.Text( "\"\n\"source_model\" \"" );
+	out.Text( runner.placedSource );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.placedModel );
+	if ( loose ) {
+		out.Text( "\"\n\"source_target\" \"" );
+		out.Text( runner.relayTarget );
+		out.Text( "\"\n\"source_target3\" \"" );
+		out.Text( runner.actorRemoveTarget );
+		out.Text( "\"\n\"source_usescript\" \"" );
+		out.Text( runner.sourceScript );
+		out.Text( "\"\n\"source_target4\" \"" );
+		out.Text( runner.throwTarget );
+		out.Text( "\"\n\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n\"source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n\"source_spawnflags\" \"" );
+		out.Integer( runner.throwFlags );
+		out.Text( "\"\n\"health\" \"" );
+		out.Integer( int( runner.throwHealth ) );
+		out.Text( "\"\n\"mass\" \"" );
+		out.Scalar( runner.throwMass );
+		out.Text( runner.throwGravity ? "\"\n\"source_gravity\" \"1\"\n\"nodrop\" \"1\"\n"
+									  : "\"\n\"source_gravity\" \"0\"\n\"nodrop\" \"1\"\n" );
+		if ( !settings.multiplayerArena && !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
+			return false;
+		}
+		if ( settings.entities && settings.entities->Entity( runner.sourceEntity ) ) {
+			const char *keys[] = { "paintarget", "NPC_targetname", "splashDamage", "splashRadius",
+								   "count",		 "radius",		   "material" };
+			for ( const char *key : keys ) {
+				if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, key, key ) ) {
+					return false;
+				}
+			}
+		}
+		out.Text( ( runner.throwFlags & 1 ) ? "\"solid\" \"1\"\n" : "\"solid\" \"0\"\n" );
+	} else {
+		out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
+	}
+	out.VectorKey( "origin", runner.origin );
+	if ( runner.forceVisible ) {
+		out.Text( "\"forcevisible\" \"1\"\n" );
+	}
+	if ( runner.modelFrames ) {
+		out.Text( "\"model_frames\" \"" );
+		out.Integer( runner.modelFrames );
+		out.Text( "\"\n\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n\"source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n" );
+	}
+	if ( runner.scriptedMover ) {
+		WriteNamedRoffs( out, runner );
+		if ( settings.entities &&
+			 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
+			   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
+			return false;
+		}
+		out.Text( "\"scripted_mover\" \"1\"\n\"cinematic\" \"1\"\n\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n\"source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n" );
+		out.VectorKey( "source_origin", runner.origin );
+	}
+	if ( settings.academyScene && runner.placedScenery ) {
+		out.MatrixKey( "rotation", runner.placedAxis );
+		if ( runner.academyStatic ) {
+			float diagonal[ 3 ];
+			for ( int axis = 0; axis < 3; ++axis ) {
+				diagonal[ axis ] = runner.placedExtents[ axis ] * runner.placedCullScale[ axis ];
+				if ( !bspView_t::FloatIsFinite( diagonal[ axis ] ) ) {
+					return false;
+				}
+			}
+			out.VectorKey( "source_cull_size", diagonal );
+		}
+		if ( runner.placedCullOffset != 0 ) {
+			out.Text( "\"source_zoffset\" \"" );
+			out.Scalar( runner.placedCullOffset );
+			out.Text( "\"\n" );
+		}
+	}
+	if ( runner.placedSolid ) {
+		out.VectorKey( "mins", runner.placedBounds[ 0 ] );
+		out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
+	}
+	if ( ( ( gun || ammo ) && !WriteRackGoods( out, settings, runner ) ) ||
+		 !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteFloorStation( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	const bool shield = runner.floorStation == MAP_FLOOR_STATION_SHIELD;
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( shield ? "floor_station_shield" : "floor_station_ammo" );
+	out.Text( "\"\n\"name\" \"q3_floor_station_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_class\" \"" );
+	out.Text( shield ? "misc_shield_floor_unit" : "misc_ammo_floor_unit" );
+	out.Text( "\"\n\"station_count\" \"" );
+	out.Integer( runner.floorStationCharge );
+	out.Text( "\"\n\"spawnflags\" \"" );
+	out.Integer( runner.floorStationFlags );
+	if ( runner.targetName[ 0 ] ) {
+		out.Text( "\"\n\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+	}
+	if ( runner.scriptTargetName[ 0 ] ) {
+		out.Text( "\"\n\"source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+	}
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteArsenalPickup( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+								const mapScriptRunner_t &runner ) {
+	const jk2ArsenalPickup_t *pickup = JK2ArsenalPickup( runner.arsenalPickupSlot, runner.arsenalAmmoOnly );
+	if ( pickup == NULL || runner.arsenalPickupCount < -1000000 || runner.arsenalPickupCount > 1000000 ||
+		 runner.arsenalPickupFlags < 0 || runner.arsenalPickupFlags > 65535 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( pickup->nativeClass );
+	out.Text( "\"\n\"name\" \"q3_arsenal_pickup_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_class\" \"" );
+	out.Text( pickup->sourceClass );
+	out.Text( "\"\n\"arsenal_slot\" \"" );
+	out.Integer( pickup->slot );
+	out.Text( "\"\n\"arsenal_ammo_only\" \"" );
+	out.Integer( int( pickup->ammoOnly ) );
+	out.Text( "\"\n\"spawnflags\" \"" );
+	out.Integer( runner.arsenalPickupFlags );
+	out.Text( "\"\n\"count\" \"" );
+	out.Integer( runner.arsenalPickupCount );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	WritePickupActivation( out, runner, runner.arsenalPickupFlags );
+	WritePickupOrigin( out, runner );
+	if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ) {
+		return false;
+	}
+	if ( runner.targetName[ 0 ] != '\0' ) {
+		if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
+			out.Text( "\"no_respawn\" \"1\"\n" );
+		}
+		out.Text( "\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n" );
+	}
+	if ( runner.scriptTargetName[ 0 ] != '\0' ) {
+		out.Text( "\"source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n" );
+	}
+	if ( runner.relayTarget[ 0 ] != '\0' ) {
+		out.Text( "\"pickup_target\" \"" );
+		out.Text( runner.relayTarget );
+		out.Text( "\"\n" );
+	}
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteItemPickup( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	const char *pickupClass;
+	const char *namePrefix;
+	const char *quantityKey = NULL;
+	switch ( runner.pickupKind ) {
+		case MAP_PICKUP_BACTA:
+			pickupClass = "bacta";
+			namePrefix	= "q3_bacta_pickup_";
+			break;
+		case MAP_PICKUP_GOGGLES:
+			pickupClass = "light_amp_goggles";
+			namePrefix	= "q3_goggles_pickup_";
+			break;
+		case MAP_PICKUP_SHIELD_SMALL:
+		case MAP_PICKUP_SHIELD_LARGE:
+			pickupClass = runner.pickupKind == MAP_PICKUP_SHIELD_SMALL ? "shield_small" : "shield_large";
+			namePrefix	= "q3_shield_pickup_";
+			break;
+		case MAP_PICKUP_BATTERY:
+			pickupClass = "cargo_battery";
+			namePrefix	= "q3_battery_pickup_";
+			quantityKey = "battery_pickup";
+			break;
+		case MAP_PICKUP_BLASTER_AMMO:
+			pickupClass = "rack_energy";
+			namePrefix	= "q3_blaster_ammo_pickup_";
+			quantityKey = "inv_ammo_blaster";
+			break;
+		default:
+			return false;
+	}
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( pickupClass );
+	out.Text( "\"\n\"name\" \"" );
+	out.Text( namePrefix );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ||
+		 ( settings.entities && !settings.multiplayerArena &&
+		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags", "source_spawnflags" ) ) ) {
+		return false;
+	}
+	if ( runner.targetName[ 0 ] != '\0' ) {
+		if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
+			out.Text( "\"no_respawn\" \"1\"\n" );
+		}
+		out.Text( "\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n" );
+	}
+	int pickupFlags = runner.pickupSuspended ? 1 : 0;
+	if ( settings.entities ) {
+		bool  found;
+		float flags = 0;
+		if ( !settings.entities->Scalar( runner.sourceEntity, "spawnflags", flags, found ) || flags < 0 ||
+			 flags > 65535 || flags != int( flags ) ||
+			 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "target", "source_target" ) ||
+			 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "classname", "source_classname" ) ) {
+			return false;
+		}
+		pickupFlags |= int( flags );
+	}
+	WritePickupActivation( out, runner, pickupFlags );
+	if ( quantityKey != NULL && runner.pickupCount > 0 ) {
+		out.Text( "\"" );
+		out.Text( quantityKey );
+		out.Text( "\" \"" );
+		out.Integer( runner.pickupCount );
+		out.Text( "\"\n" );
+	}
+	if ( !out.SkillExclusions( runner.excludedSkills ) ) {
+		return false;
+	}
+	WritePickupOrigin( out, runner );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WritePlantedBomb( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner ) {
+	if ( !runner.placedModel[ 0 ] || runner.modelFrames < 1 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"planted_bomb\"\n\"name\" \"q3_planted_bomb_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.placedModel );
+	out.Text( "\"\n\"model_frames\" \"" );
+	out.Integer( runner.modelFrames );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n\"snd_run\" \"" );
+	out.Text( runner.bombRunSound );
+	out.Text( "\"\n\"snd_disarm\" \"" );
+	out.Text( runner.breakableSound );
+	out.Text( "\"\n\"forcevisible\" \"" );
+	out.Integer( runner.forceVisible ? 1 : 0 );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteTripMine( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	out.Text( settings.academyScene ? "{\n\"classname\" \"academy_tripmine\"\n\"name\" \"q3_tripmine_"
+									: "{\n\"classname\" \"base_tripmine\"\n\"name\" \"q3_tripmine_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n\"tripmine_start_on\" \"" );
+	out.Integer( runner.tripMineStartOn ? 1 : 0 );
+	out.Text( "\"\n\"source_spawnflags\" \"" );
+	out.Integer( runner.tripMineFlags );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n\"source_delay\" \"" );
+	out.Scalar( runner.delay );
+	out.Text( "\"\n" );
+	out.VectorKey( "tripmine_angles", runner.placedAngles );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteSecurityPanel( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"base_security_panel\"\n\"name\" \"q3_base_security_panel_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"security_key\" \"key" );
+	out.Integer( runner.securityKey >= 2 ? runner.securityKey : 1 );
+	if ( runner.securityKey >= 2 ) {
+		out.Text( "\"\n\"security_inventory_name\" \"#str_" );
+		out.Integer( 981107 + runner.securityKey );
+	}
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteLookPoint( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_look_point_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteCameraTrackCorner( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_camera_path_" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"camera_track_corner\" \"1\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"camera_track_next\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteReferenceTag( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
+							   int runnerIndex ) {
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( runner.cameraTag ? "func_cameraview" : "info_map_marker" );
+	out.Text( "\"\n\"ref_tag_name\" \"" );
+	out.Text( runner.targetName );
+	// Keep the first public alias. Duplicate markers still need distinct native names.
+	bool duplicate = false;
+	for ( int prior = 0; prior < runnerIndex; ++prior ) {
+		const mapScriptRunner_t &other = settings.scriptRunners[ prior ];
+		if ( other.referenceTag && !other.tagOwner[ 0 ] && !idStr::Icmp( runner.targetName, other.targetName ) ) {
+			duplicate = true;
+			break;
+		}
+	}
+	if ( duplicate && !runner.tagOwner[ 0 ] ) {
+		out.Text( "\"\n\"name\" \"q3_ref_duplicate_" );
+		out.Integer( runner.sourceEntity );
+	} else if ( runner.tagOwner[ 0 ] ) {
+		out.Text( "\"\n\"ownername\" \"" );
+		out.Text( runner.tagOwner );
+		out.Text( "\"\n\"name\" \"q3_ref_owned_" );
+		out.Integer( runner.sourceEntity );
+	} else {
+		out.Text( "\"\n\"name\" \"q3_ref_tag_" );
+		out.Text( runner.targetName );
+	}
+	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"ref_tag\" \"1\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( runner.cameraTag ) {
+		out.Text( "\"ignore_enemies\" \"1\"\n\"rotation\" \"" );
+		for ( int i = 0; i < 9; ++i ) {
+			if ( i > 0 ) {
+				out.Text( " " );
+			}
+			out.Scalar( runner.cameraAxis[ i ] );
+		}
+		out.Text( "\"\n" );
+	}
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteCombatPoint( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_combat_point_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"combat_point\" \"1\"\n\"spawnflags\" \"" );
+	out.Integer( runner.combatPointFlags );
+	out.Text( "\"\n" );
+	if ( !WriteAcademyNodeTargets( out, settings, runner.sourceEntity ) ) {
+		return false;
+	}
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteNavigationGoal( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_navgoal_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"navgoal_name\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"navgoal_half_width\" \"" );
+	out.Integer( runner.navGoalSize );
+	out.Text( "\"\n\"navgoal_radius\" \"" );
+	out.Scalar( runner.navGoalRadius );
+	out.Text( "\"\n\"navgoal_solid_ok\" \"" );
+	out.Text( runner.navGoalSolidOK ? "1\"\n" : "0\"\n" );
+	if ( !out.SkillExclusions( runner.excludedSkills ) ) {
+		return false;
+	}
+	if ( settings.entities && runner.sourceEntity > 0 && runner.sourceEntity < settings.entities->Count( ) &&
+		 !WriteNavigationKeys( out, *settings.entities, runner.sourceEntity ) ) {
+		return false;
+	}
+	if ( !WriteAcademyNodeTargets( out, settings, runner.sourceEntity ) ) {
+		return false;
+	}
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteStaticFrameModel( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_frame_model_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_script_targetname\" \"" );
+	out.Text( runner.scriptTargetName );
+	out.Text( "\"\n\"solid\" \"1\"\n\"shader_frames\" \"1\"\n\"anim_end\" \"" );
+	out.Integer( runner.shaderEndFrame );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.scriptedModel );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.staticFrameYaw );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+	out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteAlternateModel( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"solid\" \"0\"\n\"model\" \"" );
+	out.Text( runner.scriptedModel );
+	out.Text( "\"\n\"model_alternate\" \"" );
+	out.Text( runner.alternateModel );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteScriptedModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"scripted_mover\" \"1\"\n" );
+	out.Text( runner.cinematicCrystal || runner.visualMover ? "\"solid\" \"0\"\n" : "\"solid\" \"1\"\n" );
+	if ( runner.visualMover ) {
+		out.Text( "\"nopush\" \"1\"\n\"cinematic\" \"1\"\n" );
+	}
+	out.Text( "\"model\" \"" );
+	out.Text( runner.scriptedModel );
+	out.Text( "\"\n\"source_script_targetname\" \"" );
+	out.Text( runner.scriptTargetName );
+	out.Text( "\"\n" );
+	for ( int slot = 0; slot < 2; ++slot ) {
+		if ( runner.scriptedModelParms[ slot ][ 0 ] != '\0' ) {
+			out.Text( "\"source_parm" );
+			out.Integer( slot + 1 );
+			out.Text( "\" \"" );
+			out.Text( runner.scriptedModelParms[ slot ] );
+			out.Text( "\"\n" );
+		}
+	}
+	if ( runner.cinematicCrystal ) {
+		out.Text( "\"nopush\" \"1\"\n\"cinematic_crystal\" \"1\"\n\"angle\" \"" );
+		out.Scalar( runner.cinematicCrystalYaw );
+		out.Text( "\"\n" );
+	}
+	if ( settings.entities &&
+		 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
+		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
+		return false;
+	}
+	WriteMoverRoffs( out, runner );
+	out.VectorKey( "origin", runner.origin );
+	if ( runner.crystalPod ) {
+		out.VectorKey( "source_origin", runner.origin );
+		out.Text( "\"source_mover_speed\" \"15\"\n\"health\" \"20\"\n"
+				  "\"mover_death_damage\" \"damage_crystal_pod\"\n" );
+	}
+	out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+	out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteShotSwitch( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"breakable\"\n\"name\" \"q3_shot_switch_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"breakable\" \"1\"\n\"bmodel\" \"1\"\n\"shot_switch\" \"1\"\n\"health\" \"1\"\n"
+			  "\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.VectorKey( "mins", runner.shotSwitchBounds[ 0 ] );
+	out.VectorKey( "maxs", runner.shotSwitchBounds[ 1 ] );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteHiddenBreakable( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner ) {
+	if ( !runner.breakable || runner.breakableHealth != 0 || runner.breakableHeavy || runner.targetName[ 0 ] == '\0' ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	if ( !out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
+					"\"breakable\" \"1\"\n\"health\" \"0\"\n}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteDestructibleModel( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner ) {
+	if ( runner.gasTank && runner.placedModel[ 0 ] == '\0' ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( runner.gasTank ? "{\n\"classname\" \"gas_tank\"\n\"name\" \"q3_breakable_"
+							 : "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.gasTank ? runner.placedModel : runner.breakableModel );
+	if ( runner.breakableWreck != NULL ) {
+		out.Text( "\"\n\"broken_model\" \"" );
+		out.Text( runner.breakableWreck );
+	}
+	if ( runner.gasTank ) {
+		out.Text( "\"\n\"source_class\" \"misc_gas_tank\"\n\"splashRadius\" \"" );
+		out.Integer( runner.gasRadius );
+		out.Text( "\"\n\"splashDamage\" \"" );
+		out.Integer( runner.gasDamage );
+		out.Text( "\"\n\"fx_gas\" \"" );
+		out.Text( runner.gasEffect );
+		out.Text( "\"\n\"fx_flame\" \"" );
+		out.Text( runner.gasFlame );
+	}
+	if ( runner.targetName[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+	}
+	if ( runner.forceVisible ) {
+		out.Text( "\"\n\"forcevisible\" \"1" );
+	}
+	out.Text( "\"\n\"solid\" \"1\"\n\"breakable\" \"1\"\n\"health\" \"" );
+	out.Integer( runner.breakableHealth );
+	out.Text( "\"\n\"breakable_splash\" \"" );
+	out.Text( runner.breakableUsesAuthoredBounds || runner.gasTank ? "" : "damage_bridge_crate" );
+	out.Text( "\"\n\"fx_break\" \"effects/explosions/surface/medium.fx" );
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n\"snd_break\" \"" );
+	out.Text( runner.breakableSound );
+	out.Text( "\"\n\"angle\" \"" );
+	out.Scalar( runner.actorYaw );
+	if ( runner.breakableUsesAuthoredBounds ) {
+		out.Text( "\"\n\"shot_only\" \"1\"\n\"unlock_damage_on_use\" \"1\"\n" );
+		out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
+		out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
+	} else {
+		out.Text( runner.gasTank ? "\"\n\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 40\"\n"
+								 : "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
+	}
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteNavigationObstacle( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
+									 mapReport_t &report, const mapScriptRunner_t &runner ) {
+	bspModel_t model;
+	if ( !bsp.ReadModel( runner.navigationObstacleModel, model ) || model.brushCount == 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"model\" \"q3_navigation_obstacle_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"start_on\" \"0\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n" );
+	if ( !WriteCampaignBrushes( bsp, model, "textures/editor/aasobstacle", out, settings, report ) ||
+		 !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteToggleActorClip( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
+								  mapReport_t &report, const mapScriptRunner_t &runner ) {
+	bspModel_t model;
+	if ( runner.targetName[ 0 ] == '\0' || !bsp.ReadModel( runner.toggleActorClipModel, model ) ||
+		 model.surfaceCount != 0 || model.brushCount <= 0 ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"model\" \"q3_usable_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"solid\" \"0\"\n\"toggle_actor_clip\" \"1\"\n\"hide\" \"" );
+	out.Text( runner.inactive ? "1\"\n" : "0\"\n" );
+	char material[ 512 ];
+	idStr::snPrintf( material, sizeof( material ), "%s/filtered_3", settings.materialPrefix );
+	if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report ) || !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WritePlatformAndRailFields( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+										mapReport_t &asteroidDeclarations, const mapScriptRunner_t &runner,
+										const bspModel_t &model, bool editable, bool hasCollision ) {
+	bool manual = false;
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
+		return false;
+	}
+	if ( runner.periodicMover && settings.multiplayerArena && settings.academyScene && settings.entities ) {
+		const int			  index = runner.sourceEntity;
+		const entityString_t *type	= settings.entities->Find( index, "classname" );
+		if ( type && settings.entities->Equal( *type, "func_rotating" ) ) {
+			if ( !WriteChunkKeys( out, *settings.entities, index ) ||
+				 !WriteTargetString( out, *settings.entities, index, "delay", "delay" ) ||
+				 !WriteTargetString( out, *settings.entities, index, "teamnodmg", "teamnodmg" ) ||
+				 !WriteTargetString( out, *settings.entities, index, "showhealth", "showhealth" ) ) {
+				return false;
+			}
+			WriteVolumeCues( out, settings, index );
+		}
+	}
+	if ( runner.doorSoundSet ) {
+		const char *const keys[] = { "snd_open", "snd_move", "snd_opened", "snd_close", "snd_closed" };
+		const int		  cues[] = { 0, 1, 2, 0, 2 };
+		for ( int j = 0; j < 5; ++j ) {
+			out.Text( "\"" );
+			out.Text( keys[ j ] );
+			out.Text( "\" \"" );
+			out.Text( runner.doorSounds[ cues[ j ] ] );
+			out.Text( "\"\n" );
+		}
+	}
+	if ( runner.periodicMover && settings.multiplayerArena && settings.academyScene && settings.entities &&
+		 AsteroidTemplate( *settings.entities, runner ) &&
+		 !WriteAsteroidDef( out, settings, runner, editable, hasCollision, report, asteroidDeclarations ) ) {
+		return false;
+	}
+	if ( runner.railMover ) {
+		out.VectorKey( "rail_mins", model.minimum );
+		out.VectorKey( "rail_maxs", model.maximum );
+	}
+	out.Text( "\"q3_mover\" \"1" );
+	return true;
+}
+
+static bool WriteScriptedMoverFields( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+									  const mapScriptRunner_t &runner ) {
+	out.Text( runner.collisionOnlyMover ? "\"\n\"cinematic\" \"1\"\n" : "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( runner.inactive ) {
+		out.Text( "\"hide\" \"1\"\n\"toggle_mover\" \"1\"\n" );
+	}
+	const char *callback = runner.Behavior( "mover_use_function" );
+	if ( runner.moverUseCallback && !*callback ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( *callback ) {
+		out.VectorKey( "source_origin", runner.origin );
+		out.Text( "\"mover_use_function\" \"" );
+		out.Text( callback );
+		out.Text( "\"\n\"source_use_script\" \"" );
+		out.Text( runner.sourceScript );
+		out.Text( "\"\n" );
+	}
+	if ( settings.entities &&
+		 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
+		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
+		return false;
+	}
+	if ( runner.scriptedRoffs.Num( ) > 0 ) {
+		WriteMoverRoffs( out, runner );
+	}
+	out.Text( "\"scripted_mover\" \"1" );
+	if ( runner.walkwayRoffBreak ) {
+		out.Text( "\"\n\"roff_hall_break\" \"1" );
+	}
+	if ( runner.doorDamage > 0.0f ) {
+		out.Text( "\"\n\"damage\" \"" );
+		out.Scalar( runner.doorDamage );
+		out.Text( "\"\n\"def_crush\" \"damage_tower_crush" );
+	}
+	if ( runner.doorSoundSet ) {
+		const char *const keys[] = { "snd_move_start", "snd_move", "snd_stopped" };
+		for ( int cue = 0; cue < 3; ++cue ) {
+			out.Text( "\"\n\"" );
+			out.Text( keys[ cue ] );
+			out.Text( "\" \"" );
+			out.Text( runner.doorSounds[ cue ] );
+		}
+	}
+	if ( runner.hologram ) {
+		out.Text( "\"\n\"nopush\" \"1\"\n\"cinematic\" \"1" );
+	}
+	return true;
+}
+
+static bool WriteSlidingDoorFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	bool manual = false;
+	out.Text( "\"\n" );
+	if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
+		return false;
+	}
+	out.Text( "\"unpadded_travel\" \"1" );
+	// Academy touch doors keep moving while a scripted camera owns the view.
+	if ( settings.academyScene ) {
+		out.Text( "\"\n\"cinematic\" \"1" );
+	}
+	if ( runner.doorStartOpen ) {
+		out.Text( "\"\n\"start_open\" \"1" );
+	}
+	out.Text( "\"\n\"movedir\" \"" );
+	out.Scalar( runner.doorDirection );
+	out.Text( "\"\n\"speed\" \"" );
+	out.Scalar( runner.doorSpeed );
+	out.Text( "\"\n\"lip\" \"" );
+	out.Scalar( runner.doorLip );
+	out.Text( "\"\n\"damage\" \"" );
+	out.Scalar( runner.doorDamage );
+	out.Text( "\"\n\"wait\" \"" );
+	// Negative waits retire the use function even on toggle doors.
+	out.Scalar( runner.wait );
+	if ( runner.doorToggle ) {
+		out.Text( "\"\n\"toggle\" \"1" );
+	}
+	out.Text( "\"\n\"locked\" \"" );
+	out.Text( runner.doorLocked ? "2" : "0" );
+	if ( runner.doorCrusher ) {
+		out.Text( "\"\n\"crusher\" \"1" );
+	}
+	out.Text( "\"\n\"no_touch\" \"" );
+	out.Text( ( !runner.doorLocked && ( manual || runner.targetName[ 0 ] != '\0' ) ) ? "1" : "0" );
+	if ( runner.doorTeam[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"team\" \"" );
+		out.Text( runner.doorTeam );
+	}
+	const char *const targetKeys[] = { "door_on_opening", "door_on_opened", "door_on_closed" };
+	for ( int target = 0; target < 3; ++target ) {
+		if ( runner.doorTargets[ target ][ 0 ] != '\0' ) {
+			out.Text( "\"\n\"" );
+			out.Text( targetKeys[ target ] );
+			out.Text( "\" \"" );
+			out.Text( runner.doorTargets[ target ] );
+		}
+	}
+	if ( runner.doorSoundSet ) {
+		const char *const keys[] = { "snd_open", "snd_close", "snd_move", "snd_opened", "snd_closed" };
+		const int		  cues[] = { 0, 0, 1, 2, 2 };
+		for ( int cue = 0; cue < 5; ++cue ) {
+			out.Text( "\"\n\"" );
+			out.Text( keys[ cue ] );
+			out.Text( "\" \"" );
+			out.Text( runner.doorSounds[ cues[ cue ] ] );
+		}
+	}
+	return true;
+}
+
+static bool WriteBreakableBrushFields( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
+									   mapReport_t &report, const mapScriptRunner_t &runner, const bspModel_t &model,
+									   bool hasCollision, bool thinProxy ) {
+	if ( !hasCollision && !thinProxy ) {
+		out.Text( "\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1" );
+	}
+	out.Text( "\"\n\"breakable\" \"1\"\n\"health\" \"" );
+	out.Integer( runner.breakableHealth );
+	// DoImpact checks the source brush flags independently of collision proxies.
+	if ( settings.entities && runner.sourceEntity >= 0 && runner.sourceEntity < settings.entities->Count( ) ) {
+		float value = 0;
+		bool  found = false;
+		if ( settings.entities->Scalar( runner.sourceEntity, "spawnflags", value, found ) && found ) {
+			out.Text( "\"\n\"q3_spawnflags\" \"" );
+			out.Scalar( value );
+		}
+		if ( settings.entities->Scalar( runner.sourceEntity, "material", value, found ) && found ) {
+			out.Text( "\"\n\"q3_material\" \"" );
+			out.Scalar( value );
+		}
+		if ( runner.campaignBrush ) {
+			out.Text( "\"\n" );
+			WriteDebrisCues( out, settings, runner.sourceEntity );
+			if ( !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
+				return false;
+			}
+			const char *keys[] = { "NPC_targetname", "delay", "wait", "splashDamage", "splashRadius", "radius" };
+			for ( const char *key : keys ) {
+				if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, key, key ) ) {
+					return false;
+				}
+			}
+			out.Text( "\"source_classname\" \"func_breakable" );
+			if ( runner.triggerSound[ 0 ] ) {
+				out.Text( "\"\n\"snd_explode\" \"" );
+				out.Text( runner.triggerSound );
+			}
+			if ( runner.usableCallback ) {
+				out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+												: "\"\n\"function\" \"icarus_runner_" );
+				out.Integer( runner.sourceEntity );
+			}
+		}
+		if ( runner.siegeBrush && !settings.academyScene ) {
+			out.Text( "\"\n" );
+			WriteDebrisCues( out, settings, runner.sourceEntity );
+			out.Text( "\"source_classname\" \"func_breakable" );
+		} else if ( runner.siegeBrush ) {
+			out.Text( "\"\n" );
+			// WriteSiegeHealing already writes all the receiver's media.
+			if ( !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
+				 !WriteChunkKeys( out, *settings.entities, runner.sourceEntity ) ||
+				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",
+									 "npc_targetname" ) ) {
+				return false;
+			}
+			out.Text( "\"source_classname\" \"func_breakable" );
+			const char *key = settings.entities->Find( runner.sourceEntity, "teamuser" ) ? "teamuser" : "alliedteam";
+			if ( !settings.entities->Scalar( runner.sourceEntity, key, value, found ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( found ) {
+				out.Text( "\"\n\"alliedTeam\" \"" );
+				out.Scalar( value );
+			}
+		}
+	}
+	if ( runner.siegeBrush ) {
+		if ( runner.breakableSplashDamage > 0 ) {
+			out.Text( "\"\n\"splashDamage\" \"" );
+			out.Integer( runner.breakableSplashDamage );
+			out.Text( "\"\n\"splashRadius\" \"" );
+			out.Integer( runner.breakableSplashRadius );
+			if ( runner.triggerSound[ 0 ] ) {
+				out.Text( "\"\n\"snd_explode\" \"" );
+				out.Text( runner.triggerSound );
+			}
+		}
+		out.Text( "\"\n\"teamnodmg\" \"" );
+		out.Integer( runner.teamNoDamage );
+		out.Text( "\"\n\"teamowner\" \"" );
+		out.Integer( runner.teamOwner );
+		out.Text( "\"\n\"delay\" \"" );
+		out.Scalar( runner.delay );
+		out.Text( "\"\n\"wait\" \"" );
+		out.Scalar( runner.wait );
+		if ( runner.useNotBreak ) {
+			out.Text( "\"\n\"use_not_break\" \"1" );
+		}
+		if ( runner.showHealth ) {
+			out.Text( "\"\n\"showhealth\" \"1" );
+		}
+	}
+	if ( runner.breakableSound[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"snd_break\" \"" );
+		out.Text( runner.breakableSound );
+	}
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	if ( runner.painTarget[ 0 ] != '\0' ) {
+		out.Text( "\"\n\"paintarget\" \"" );
+		out.Text( runner.painTarget );
+	}
+	if ( runner.breakableGrate ) {
+		out.Text( "\"\n\"breakable_grate\" \"1" );
+	}
+	if ( runner.breakableSaberOnly ) {
+		out.Text( "\"\n\"damage_filter\" \"saber" );
+	}
+	if ( runner.breakableHeavy ) {
+		out.Text( "\"\n\"damage_filter\" \"heavy" );
+		if ( !runner.breakableNoExplosion && !( runner.siegeBrush && settings.academyScene ) ) {
+			out.Text( "\"\n\"fx_break\" \"effects/explosions/surface/medium.fx" );
+		}
+	} else if ( runner.breakableGlass ) {
+		if ( runner.usableCallback ) {
+			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+											: "\"\n\"function\" \"icarus_runner_" );
+			out.Integer( runner.sourceEntity );
+		}
+		if ( runner.inactive ) {
+			out.Text( "\"\n\"inactive\" \"1" );
+		}
+		if ( runner.playerUseBrush ) {
+			out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1" );
+		}
+		if ( settings.multiplayerArena && settings.entities ) {
+			out.Text( "\"\n" );
+			if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "maxshards", "maxshards" ) ) {
+				return false;
+			}
+			out.Text( "\"source_classname\" \"func_glass" );
+		}
+		out.Text( "\"\n" );
+		if ( !WriteGlassFaces( out, bsp, model, runner, settings.multiplayerArena ) ) {
+			return false;
+		}
+		out.Text( "\"breakable_glass\" \"1\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );
+	} else if ( runner.breakableThin ) {
+		out.Text( "\"\n\"fx_break\" \"effects/jk2/bryar_impact.fx" );
+	}
+	return true;
+}
+
+static void WriteUsableBrushFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	out.Text( "\"\n\"hide\" \"" );
+	out.Text( runner.inactive ? "1" : "0" );
+	if ( !runner.worldBrush && runner.playerUseBrush ) {
+		out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1\"\n\"source_target\" \"" );
+		out.Text( runner.relayTarget );
+		if ( runner.wait > 0 ) {
+			out.Text( "\"\n\"use_cooldown_ms\" \"" );
+			out.Integer( int( runner.wait * 1000.0f + 0.5f ) );
+		}
+	}
+	if ( runner.toggleBrushOutput ) {
+		out.Text( "\"\n\"toggle_brush_output\" \"1\"\n\"source_target\" \"" );
+		out.Text( runner.relayTarget );
+	}
+	if ( runner.securityDisplay ) {
+		out.Text( "\"\n\"visibility_group\" \"kejim_security_display" );
+	}
+	if ( !runner.worldBrush && runner.shaderFrames ) {
+		out.Text( "\"\n\"shader_frames\" \"1\"\n\"anim_end\" \"" );
+		out.Integer( runner.shaderEndFrame );
+		if ( runner.shaderEndFrame > 0 ) {
+			out.Text( "\"\n\"shaderParm8\" \"1" );
+		}
+		if ( runner.usableCallback ) {
+			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+											: "\"\n\"function\" \"icarus_runner_" );
+			out.Integer( runner.sourceEntity );
+		}
+		if ( runner.relayTarget[ 0 ] != '\0' ) {
+			out.Text( "\"\n\"source_target\" \"" );
+			out.Text( runner.relayTarget );
+		}
+	}
+}
+
+static void WriteWorldBrushFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	// Keep use semantics on scripted movers too. Their animator and origin
+	// still belong to the native mover, independent of activation state.
+	if ( !runner.scriptedMover && ( runner.origin[ 0 ] || runner.origin[ 1 ] || runner.origin[ 2 ] ) ) {
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", runner.origin );
+		out.Text( "\"source_classname\" \"" );
+	} else {
+		out.Text( "\"\n\"source_classname\" \"" );
+	}
+	out.Text( runner.wallBrush ? "func_wall" : runner.staticBrush ? "func_static" : "func_usable" );
+	out.Text( "\"\n\"source_spawnflags\" \"" );
+	out.Integer( runner.brushFlags );
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n\"source_target2\" \"" );
+	out.Text( runner.brushTarget2 );
+	out.Text( "\"\n\"wait\" \"" );
+	out.Scalar( runner.wait );
+	out.Text( "\"\n\"delay\" \"" );
+	out.Scalar( runner.delay );
+	if ( runner.brushHealth ) {
+		out.Text( "\"\n\"health\" \"" );
+		out.Integer( runner.brushHealth );
+	}
+	if ( runner.painTarget[ 0 ] ) {
+		out.Text( "\"\n\"paintarget\" \"" );
+		out.Text( runner.painTarget );
+	}
+	// Usable owns the initial shader parameters. ICARUS also
+	// needs the frame capability when it changes them later.
+	if ( runner.shaderFrames ) {
+		out.Text( "\"\n\"shader_frames\" \"1" );
+	}
+	if ( runner.shaderEndFrame ) {
+		out.Text( "\"\n\"anim_end\" \"" );
+		out.Integer( runner.shaderEndFrame );
+	}
+	if ( runner.usableCallback ) {
+		out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+										: "\"\n\"function\" \"icarus_runner_" );
+		out.Integer( runner.sourceEntity );
+	}
+}
+
+static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
+							  mapReport_t &report, mapReport_t &asteroidDeclarations, const mapScriptRunner_t &runner,
+							  bool placedBrushMover ) {
+	bspModel_t model;
+	if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
+		 !bsp.ReadModel( runner.usableModel, model ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	const bool activationOnlyBreakable = runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
+	// CM_ModelContents includes the inline model's patches independently
+	// of its brushes. A damageable Siege receiver needs actual collision.
+	const bool editable		  = settings.entityTextureMatrix != NULL && !placedBrushMover;
+	const bool patchBreakable = !model.brushCount && editable && settings.brushMaterials && settings.academyScene &&
+								settings.multiplayerArena && runner.siegeBrush && runner.breakable &&
+								!activationOnlyBreakable;
+	if ( model.brushCount == 0 && !runner.railMover && !runner.worldBrush && !runner.shaderFrames && !runner.hologram &&
+		 !runner.breakableThin && !runner.projectileShield &&
+		 !( ( activationOnlyBreakable || patchBreakable ) && model.surfaceCount > 0 ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	const char *spawn = "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_";
+	if ( runner.worldBrush ) {
+		spawn = "{\n\"classname\" \"world_usable\"\n\"name\" \"q3_usable_";
+	} else if ( runner.toggleFloor ) {
+		spawn = "{\n\"classname\" \"toggle_floor\"\n\"aas_walkable\" \"1\"\n\"toggle_actor_clip\" "
+				"\"1\"\n\"name\" \"q3_usable_";
+	}
+	if ( runner.platform ) {
+		spawn = "{\n\"classname\" \"world_binary\"\n\"name\" \"q3_plat_";
+	} else if ( runner.binaryButton ) {
+		spawn = "{\n\"classname\" \"world_binary\"\n\"name\" \"q3_mover_";
+	} else if ( runner.periodicMover ) {
+		spawn = "{\n\"classname\" \"world_periodic\"\n\"name\" \"q3_mover_";
+	} else if ( runner.railMover ) {
+		spawn = "{\n\"classname\" \"rail_mover\"\n\"name\" \"q3_mover_";
+	} else if ( runner.brushTrain ) {
+		spawn = "{\n\"classname\" \"train\"\n\"name\" \"q3_mover_";
+	} else if ( runner.slidingDoor ) {
+		spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
+	} else if ( runner.scriptedMover ) {
+		spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
+	} else if ( runner.breakableGlass ) {
+		spawn = "{\n\"classname\" \"glass_pane\"\n\"name\" \"q3_breakable_";
+	} else if ( runner.campaignBrush ) {
+		spawn = "{\n\"classname\" \"campaign_brush\"\n\"name\" \"q3_breakable_";
+	} else if ( runner.siegeBrush ) {
+		spawn = "{\n\"classname\" \"siege_brush\"\n\"name\" \"q3_breakable_";
+	} else if ( runner.breakable ) {
+		spawn = "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_";
+	}
+	out.Text( spawn );
+	out.Integer( runner.sourceEntity );
+	const bool hasCollision = ( model.brushCount > 0 || patchBreakable ) && !runner.hologram;
+	const bool thinProxy	= runner.breakableThin && !hasCollision;
+	const bool shieldProxy	= runner.projectileShield && !hasCollision;
+	WriteMoverModel( out, settings, runner, placedBrushMover, editable, hasCollision );
+	out.Text( "\"\n\"solid\" \"" );
+	out.Text( !runner.railMover && ( hasCollision || thinProxy || shieldProxy ) ? "1" : "0" );
+	if ( runner.projectileShield && !shieldProxy ) {
+		out.Text( "\"\n\"forcefield\" \"1" );
+	}
+	if ( thinProxy || shieldProxy ) {
+		float minimum[ 3 ];
+		float maximum[ 3 ];
 		for ( int axis = 0; axis < 3; ++axis ) {
-			if ( !bspView_t::FloatIsFinite( start.origin[ axis ] ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
+			const float center = ( model.minimum[ axis ] + model.maximum[ axis ] ) * 0.5f;
+			minimum[ axis ]	   = fminf( model.minimum[ axis ], center - 0.5f );
+			maximum[ axis ]	   = fmaxf( model.maximum[ axis ], center + 0.5f );
 		}
-		for ( int axis = 0; axis < 9; ++axis ) {
-			if ( !bspView_t::FloatIsFinite( start.rotation[ axis ] ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-		}
+		out.Text( "\"\n" );
+		out.VectorKey( "mins", minimum );
+		out.VectorKey( "maxs", maximum );
+		out.Text( thinProxy ? "\"breakable_thin\" \"1" : "\"forcefield\" \"1" );
 	}
-	if ( !Poll( settings, report ) ) {
+	if ( runner.platform || runner.binaryButton || runner.periodicMover || runner.brushTrain || runner.railMover ) {
+		if ( !WritePlatformAndRailFields( out, settings, report, asteroidDeclarations, runner, model, editable,
+										  hasCollision ) ) {
+			return false;
+		}
+	} else if ( runner.scriptedMover ) {
+		if ( !WriteScriptedMoverFields( out, settings, report, runner ) ) {
+			return false;
+		}
+	} else if ( runner.slidingDoor ) {
+		if ( !WriteSlidingDoorFields( out, settings, runner ) ) {
+			return false;
+		}
+	} else if ( runner.breakable ) {
+		if ( !WriteBreakableBrushFields( bsp, out, settings, report, runner, model, hasCollision, thinProxy ) ) {
+			return false;
+		}
+	} else {
+		WriteUsableBrushFields( out, settings, runner );
+	}
+	if ( runner.worldBrush ) {
+		WriteWorldBrushFields( out, settings, runner );
+	}
+	out.Text( "\"\n\"source_targetname\" \"" );
+	// Native mover teams receive the authored USE once through their master.
+	out.Text( runner.doorTeamMember ? "" : runner.targetName );
+	out.Text( "\"\n\"source_script_targetname\" \"" );
+	out.Text( runner.scriptTargetName );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n" );
+	if ( patchBreakable || ( runner.campaignBrush && runner.namedRoffs.Num( ) ) ) {
+		out.VectorKey( "origin", runner.origin );
+	}
+	WriteNamedRoffs( out, runner );
+	if ( !WriteMoverAttachment( out, settings, runner ) ||
+		 ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) ) {
 		return false;
 	}
-	const size_t overhead = 4096;
-	if ( settings.geometry.limits.memoryLimit < overhead + uint64_t( bsp.FileBytes( ) ) ) {
-		report.error		  = MAP_GEOMETRY_ERROR;
-		report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+	if ( runner.forceVisible ) {
+		out.Text( "\"forcevisible\" \"1\"\n" );
+	}
+	if ( runner.wallBrush ) {
+		if ( settings.academyScene && !settings.multiplayerArena ) {
+			out.Text( "\"KeepContents\" \"1\"\n" );
+		}
+		if ( runner.playerUseBrush ) {
+			out.Text( "\"player_use_brush\" \"1\"\n" );
+		}
+		if ( !settings.multiplayerArena && !out.SkillExclusions( runner.brushFlags >> 8 ) ) {
+			return false;
+		}
+	}
+	out.Text( "\"bmodel\" \"1\"\n" );
+	// CG_SetEntitySoundPosition uses the unrotated inline render bounds.
+	// The native clip may be an external brush, a thin proxy or absent.
+	float midpoint[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		midpoint[ axis ] = model.minimum[ axis ] + 0.5f * ( model.maximum[ axis ] - model.minimum[ axis ] );
+	}
+	out.VectorKey( "q3_sound_midpoint", midpoint );
+	if ( runner.aimUse ) {
+		out.Text( "\"aim_use\" \"1\"\n" );
+	}
+	if ( !WriteCampaignNumericParms( out, runner ) ||
+		 ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena && settings.entities &&
+		   runner.worldBrush && runner.usableCallback &&
+		   !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) ) {
 		return false;
 	}
-	mapWriter_t out( file, settings, report );
+	if ( editable ) {
+		const char *hiddenMaterial = hasCollision ? "textures/common/caulk" : "textures/common/nodraw";
+		const bool	localPatches =
+			runner.scriptedMover || runner.worldBrush || runner.namedRoffs.Num( ) || patchBreakable;
+		if ( !WriteCampaignBrushes( bsp, model, hiddenMaterial, out, settings, report, runner.canonicalCoreShield,
+									&runner ) ||
+			 !WritePatchCollision( bsp, model, settings, report, out, localPatches ? runner.origin : NULL,
+								   patchBreakable ) ) {
+			return false;
+		}
+	}
+	if ( !out.Text( "}\n" ) || !WriteMoverLight( out, settings, runner ) ) {
+		return false;
+	}
+	if ( editable || !hasCollision || runner.collisionOnlyMover || runner.externalBrushClip ) {
+		return true;
+	}
+	out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"model\" \"q3_usable_clip_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0" );
+	out.Text( "\"\n" );
+	char material[ 512 ];
+	idStr::snPrintf( material, sizeof( material ), "%s/opaque", settings.materialPrefix );
+	if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report, runner.canonicalCoreShield ) ||
+		 !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteCinematicSkip( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"script_runner\"\n\"name\" \"q3_skip_runner_" );
+	out.Integer( settings.academyScene ? runner.skipIndex : runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_parent_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_skip_runner_"
+									: "\"\n\"function\" \"icarus_skip_runner_" );
+	out.Integer( settings.academyScene ? runner.skipIndex : runner.sourceEntity );
+	out.Text( "\"\n\"source_script\" \"" );
+	out.Text( runner.sourceScript );
+	if ( !out.Text( "\"\n}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteMapTransition( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"post_exit\"\n\"name\" \"q3_exit_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( runner.scriptTargetName[ 0 ] ) {
+		out.Text( "\"source_script_targetname\" \"" );
+		out.Text( runner.scriptTargetName );
+		out.Text( "\"\n" );
+	}
+	if ( runner.actorUseFunction[ 0 ] ) {
+		out.Text( "\"function\" \"" );
+		out.Text( runner.actorUseFunction );
+		out.Text( "\"\n" );
+	}
+	out.Text( "\"nextMap\" \"" );
+	out.Text( runner.nextMap );
+	if ( runner.nextMap[ 0 ] != '+' && !runner.campaignBoundary && runner.exitSpawnTarget[ 0 ] ) {
+		out.Text( "\"\n\"spawntarget\" \"" );
+		out.Text( runner.exitSpawnTarget );
+	}
+	const char *keys[]	 = { "tier_storyinfo", "storyhead", "saber_menu", "weapon_menu", "spawnflags" };
+	const char *values[] = { runner.tierStory, runner.storyHead, runner.saberMenu, runner.weaponMenu,
+							 runner.exitFlags };
+	for ( int field = 0; field < 5; ++field ) {
+		if ( values[ field ][ 0 ] ) {
+			out.Text( "\"\n\"" );
+			out.Text( keys[ field ] );
+			out.Text( "\" \"" );
+			out.Text( values[ field ] );
+		}
+	}
+	if ( runner.campaignBoundary ) {
+		out.Text( "\"\n\"campaign_boundary\" \"1" );
+	}
+	if ( !out.Text( "\"\n}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteBeamTrain( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	if ( runner.beamTrainCount < 2 || runner.beamTrainCount > MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"moving_beam_target\"\n\"name\" \"q3_beam_target_" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"train_count\" \"" );
+	out.Integer( runner.beamTrainCount );
+	out.Text( runner.beamTrainLoop ? "\"\n\"train_loop\" \"1\"\n" : "\"\n\"train_loop\" \"0\"\n" );
+	out.Text( runner.beamTrainStartOn ? "\"train_start_on\" \"1\"\n" : "\"train_start_on\" \"0\"\n" );
+	if ( runner.linearAimTrain ) {
+		out.Text( "\"train_linear\" \"1\"\n" );
+	}
+	out.VectorKey( "origin", runner.origin );
+	for ( int j = 0; j < runner.beamTrainCount; ++j ) {
+		const mapBeamTrainCorner_t &corner = runner.beamTrainCorners[ j ];
+		char						key[ 48 ];
+		idStr::snPrintf( key, sizeof( key ), "train_corner_%d", j );
+		out.VectorKey( key, corner.origin );
+		idStr::snPrintf( key, sizeof( key ), "\"train_speed_%d\" \"", j );
+		out.Text( key );
+		out.Scalar( corner.speed );
+		out.Text( "\"\n" );
+		if ( corner.fire[ 0 ] != '\0' ) {
+			idStr::snPrintf( key, sizeof( key ), "\"train_fire_%d\" \"", j );
+			out.Text( key );
+			out.Text( corner.fire );
+			out.Text( "\"\n" );
+		}
+		if ( corner.wait != 0 ) {
+			idStr::snPrintf( key, sizeof( key ), "\"train_wait_%d\" \"", j );
+			out.Text( key );
+			out.Scalar( corner.wait );
+			out.Text( "\"\n" );
+		}
+		if ( corner.flags != 0 ) {
+			idStr::snPrintf( key, sizeof( key ), "\"train_flags_%d\" \"", j );
+			out.Text( key );
+			out.Scalar( corner.flags );
+			out.Text( "\"\n" );
+		}
+	}
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteTubeStage( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_tube_effect_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"loop\" \"1\"\n\"start_on\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" "
+			  "\"effects/jk2/base_tube" );
+	out.Integer( runner.tubeEffectStage );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteFuelPulse( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner, bool fuelLoop ) {
+	const bool defaultCadence = runner.fuelPulseDelay == 200 && runner.fuelPulseJitter == 0;
+	const bool authoredJitter = ( runner.fuelPulseDelay == 2500 && runner.fuelPulseJitter == 750 ) ||
+								( runner.fuelPulseDelay == 3100 && runner.fuelPulseJitter == 500 );
+	if ( runner.targetName[ 0 ] == '\0' || ( !defaultCadence && !authoredJitter ) ||
+		 fuelLoop != ( defaultCadence && !runner.fuelSmoke ) ||
+		 ( runner.fuelPulseLarge && ( !defaultCadence || runner.fuelSmoke ) ) ||
+		 ( runner.fuelSmoke && ( !defaultCadence || strcmp( runner.targetName, "fuel_smoke" ) != 0 ||
+								 ( runner.sourceEntity != 948 && runner.sourceEntity != 1556 ) ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+	if ( runner.fuelSmoke ) {
+		out.Text( "effects/jk2/post_fuel_smoke" );
+		out.Text( "\"\n\"fuel_visual_only\" \"1" );
+	} else {
+		out.Text( runner.fuelPulseLarge ? "effects/jk2/post_fuel_jet_large" : "effects/jk2/post_fuel_jet" );
+	}
+	if ( fuelLoop ) {
+		out.Text( "\"\n\"snd_fuel_loop\" \"" );
+		out.Text( runner.fuelPulseLoop );
+	}
+	out.Text( "\"\n\"fuel_pulse\" \"1\"\n\"fuel_delay\" \"" );
+	out.Integer( runner.fuelPulseDelay );
+	out.Text( "\"\n\"fuel_jitter\" \"" );
+	out.Integer( runner.fuelPulseJitter );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "\"rotation\" \"" );
+	for ( int i = 0; i < 9; ++i ) {
+		if ( i != 0 ) {
+			out.Text( " " );
+		}
+		out.Scalar( runner.aimedEffectAxis[ i ] );
+	}
+	if ( !out.Text( "\"\n}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteWalkwayExplosion( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_hall_explosion_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+	out.Text( runner.walkwayExplosion );
+	out.Text( "\"\n\"start_on\" \"0\"\n\"rotation\" \"0 0 1 0 1 0 -1 0 0\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteSteamJet( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
+	out.Text( runner.tubeBurst ? "q3_tube_burst_" : ( runner.hallSteam ? "q3_hall_steam_" : "q3_coolant_steam_" ) );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( runner.tubeBurst ? "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1" : "\"\n\"loop\" \"1" );
+	out.Text( "\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
+	if ( runner.tubeBurst ) {
+		out.Text( "effects/jk2/base_tube_burst" );
+	} else if ( runner.hallSteam ) {
+		out.Text( "effects/jk2/post_hall_steam" );
+	} else {
+		out.Text( runner.coolantSteam == 1 ? "effects/jk2/base_coolant" : "effects/jk2/base_pressurized_steam" );
+	}
+	out.Text( runner.coolantSteamStartOn ? "\"\n\"start_on\" \"1\"\n" : "\"\n\"start_on\" \"0\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "\"rotation\" \"" );
+	for ( int i = 0; i < 9; ++i ) {
+		if ( i != 0 ) {
+			out.Text( " " );
+		}
+		out.Scalar( runner.aimedEffectAxis[ i ] );
+	}
+	if ( !out.Text( "\"\n}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteWalkwayTrail( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"post_hall_trail\"\n\"name\" \"q3_hall_trail_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	out.VectorKey( "trail_aim", runner.walkwayTrailAim );
+	if ( runner.walkwayTrailEffect != NULL ) {
+		out.Text( "\"fx_trail_pulse\" \"" );
+		out.Text( runner.walkwayTrailEffect );
+		out.Text( "\"\n" );
+	}
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteCoreBeam( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	const float haloOrigin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 20 };
+	const float haloEnd[ 3 ]	= { runner.fixedBeamEndpoint[ 0 ], runner.fixedBeamEndpoint[ 1 ],
+									runner.fixedBeamEndpoint[ 2 ] - 20 };
+	for ( int layer = 0; layer < 2; ++layer ) {
+		out.Text( "{\n\"classname\" \"fixed_beam\"\n\"name\" \"q3_core_beam_" );
+		out.Integer( runner.sourceEntity );
+		out.Text( layer == 0 ? "\"\n\"q3_source_entity\" \"" : "_halo\"\n\"q3_source_parent_entity\" \"" );
+		out.Integer( runner.sourceEntity );
+		out.Text( "\"\n\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n\"beam_visual_trace\" \"1\"\n\"beam_damage\" \"0\"\n"
+				  "\"beam_wait_ms\" \"200\"\n\"shader\" \"jkx/target_beam/core\"\n" );
+		out.Text( layer == 0 ? "\"width\" \"8\"\n\"beam_min_width\" \"6\"\n\"_color\" \"0.65 1 0.95\"\n"
+							 : "\"width\" \"40\"\n\"beam_min_width\" \"36\"\n\"_color\" \"0 0.5 0.3\"\n" );
+		out.VectorKey( "origin", layer == 0 ? runner.origin : haloOrigin );
+		out.VectorKey( "beam_endpoint", layer == 0 ? runner.fixedBeamEndpoint : haloEnd );
+		if ( !out.Text( "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WriteFixedBeam( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"beam_damage\" \"" );
+	out.Integer( runner.fixedBeamDamage );
+	out.Text( "\"\n\"beam_wait_ms\" \"" );
+	out.Integer( runner.fixedBeamWait );
+	out.Text( "\"\n\"beam_random_ms\" \"" );
+	out.Integer( runner.fixedBeamRandom );
+	out.Text( "\"\n" );
+	if ( runner.electricalBeam ) {
+		out.Text( "\"beam_electrical\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
+				  "\"_color\" \"0.32 0.55 1\"\n" );
+		out.Text( runner.electricalBeamWide ? "\"width\" \"25\"\n\"beam_duration_ms\" \"500\"\n"
+											: "\"width\" \"5\"\n\"beam_duration_ms\" \"175\"\n" );
+		if ( !runner.electricalBeamWide ) {
+			out.Text( "\"fx_electrical\" \"effects/jk2/generator_sparks\"\n" );
+		}
+		if ( !runner.inactive ) {
+			out.Text( "\"beam_start_on\" \"1\"\n" );
+		}
+	}
+	if ( runner.mouseBolt ) {
+		out.Text( "\"mouse_bolt\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
+				  "\"width\" \"4\"\n\"_color\" \"0 0.502 0\"\n" );
+		for ( int i = 0; i < 3; ++i ) {
+			out.Text( "\"snd_mouse_bolt_" );
+			out.Integer( i );
+			out.Text( "\" \"" );
+			out.Text( runner.mouseBoltSounds[ i ] );
+			out.Text( "\"\n" );
+		}
+	}
+	out.VectorKey( "origin", runner.origin );
+	if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
+		out.VectorKey( "beam_endpoint", runner.fixedBeamEndpoint );
+	} else {
+		out.Text( "\"beam_target_alias\" \"" );
+		out.Text( runner.movingBeamTarget );
+		out.Text( "\"\n" );
+	}
+	if ( !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteSecret( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	if ( settings.multiplayerArena ) {
+		return true;
+	}
+	out.Text( "{\n\"classname\" \"secret\"\n\"name\" \"q3_secret_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"total_secrets\" \"" );
+	out.Integer( runner.count );
+	out.Text( "\"\n\"snd_secret\" \"" );
+	out.Text( runner.triggerSound );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", runner.origin );
+	if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteRelayOrScriptRunner( mapWriter_t &out, const mapSettings_t &settings,
+									  const mapScriptRunner_t &runner ) {
+	const bool relay = runner.counter || runner.checkpoint || runner.relayTarget[ 0 ] != '\0';
+	out.Text( relay ? "{\n\"classname\" \"relay\"\n\"name\" \"q3_relay_"
+					: "{\n\"classname\" \"script_runner\"\n\"name\" \"q3_runner_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	if ( relay ) {
+		out.Text( "\"\n\"source_target\" \"" );
+		out.Text( runner.relayTarget );
+		if ( runner.counter ) {
+			out.Text( "\"\n\"counter_remaining\" \"" );
+			out.Integer( runner.count );
+			out.Text( "\"\n\"counter_target2\" \"" );
+			out.Text( runner.counterTarget2 );
+		}
+		if ( runner.checkpoint ) {
+			out.Text( "\"\n\"checkpoint\" \"1" );
+		}
+		if ( runner.changesActiveState ) {
+			out.Text( runner.activeState ? "\"\n\"set_active\" \"1" : "\"\n\"set_active\" \"0" );
+		}
+	}
+	const bool spawnOnly = runner.arenaRunner && runner.arenaSpawn && !runner.sourceScript[ 0 ];
+	if ( ( !relay && !spawnOnly ) || runner.relayCallback ) {
+		out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+										: "\"\n\"function\" \"icarus_runner_" );
+		out.Integer( runner.sourceEntity );
+		if ( !relay && runner.sourceScript[ 0 ] != '\0' ) {
+			out.Text( "\"\n\"source_script\" \"" );
+			out.Text( runner.sourceScript );
+		}
+	}
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"source_script_targetname\" \"" );
+	out.Text( runner.scriptTargetName );
+	out.Text( "\"\n\"count\" \"" );
+	out.Integer( runner.count );
+	out.Text( "\"\n\"delay\" \"" );
+	out.Scalar( runner.delay );
+	out.Text( "\"\n\"wait\" \"" );
+	out.Scalar( runner.wait );
+	out.Text( "\"\n" );
+	out.Text( runner.inactive ? "\"inactive\" \"1\"\n" : "" );
+	if ( runner.counter && settings.entities &&
+		 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags", "source_spawnflags" ) ||
+		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "bounceCount", "bounceCount" ) ) ) {
+		return false;
+	}
+	out.Text( runner.runOnActivator ? "\"run_on_activator\" \"1\"\n" : "" );
+	if ( runner.excludedSkills != 0 ) {
+		out.Text( "\"spawn_excluded_skills\" \"" );
+		out.Integer( runner.excludedSkills );
+		out.Text( "\"\n" );
+	}
+	if ( !WriteArenaScriptFields( out, settings, runner ) || !WriteCampaignNumericParms( out, runner ) ) {
+		return false;
+	}
+	if ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena && settings.entities &&
+		 !runner.worldSpawn && !runner.cinematicSkip && runner.sourceScript[ 0 ] &&
+		 !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) {
+		return false;
+	}
+	if ( runner.worldSpawn ) {
+		// This runner has no spatial origin and must not seed a BSP flood.
+		out.Text( "\"world_spawn\" \"1\"\n" );
+	} else {
+		out.VectorKey( "origin", runner.origin );
+	}
+	out.Text( "}\n" );
+	return true;
+}
+
+static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+							mapReport_t &asteroidDeclarations, int runnerIndex ) {
+	const mapScriptRunner_t &runner = settings.scriptRunners[ runnerIndex ];
+	if ( runner.worldTarget ) {
+		return true;
+	}
+	if ( runner.siegeItem ) {
+		return WriteSiegeItem( out, settings, report, runner );
+	}
+	if ( runner.siegeTarget ) {
+		return WriteSiegeTarget( out, settings, report, runner );
+	}
+	if ( runner.aimPropModel > 0 ) {
+		return WriteAimProp( bsp, out, report, runner );
+	}
+	if ( runner.mouseSpawner ) {
+		return WriteMouseSpawner( out, report, runner );
+	}
+	if ( runner.faller ) {
+		return WriteFaller( out, runner );
+	}
+	if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
+		return WriteActorSpawner( out, settings, report, runner );
+	}
+	if ( runner.actorKind != MAP_ACTOR_NONE ) {
+		return WriteCampaignActor( out, settings, report, runner );
+	}
+	if ( runner.cockpitSound[ 0 ] != '\0' ) {
+		return WriteCockpitSound( out, runner );
+	}
+	if ( runner.securityKeyRelease ) {
+		return WriteSecurityKeyRelease( out, runner );
+	}
+	if ( runner.securityCamera ) {
+		return WriteSecurityCamera( out, runner );
+	}
+	if ( runner.campaignPickup ) {
+		return WriteCampaignPickup( out, settings, runner );
+	}
+	if ( runner.floorStation != MAP_FLOOR_STATION_NONE && runner.sourceModelClass[ 0 ] ) {
+		if ( !WriteStation( out, settings, runner ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		return true;
+	}
+	if ( runner.cargo || runner.sourceModelClass[ 0 ] ) {
+		if ( !WriteBreakableModel( out, settings, runner ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		return true;
+	}
+	if ( runner.railTrack || runner.railLane ) {
+		return WriteRailMarker( bsp, out, settings, runner );
+	}
+	if ( runner.maglock ) {
+		return WriteMaglock( out, settings, report, runner );
+	}
+	const bool placedBrushMover = runner.placedSource[ 0 ] != '\0' && runner.scriptedMover && runner.usableModel > 0;
+	if ( runner.placedSource[ 0 ] != '\0' && !runner.gasTank && !runner.plantedBomb && !placedBrushMover ) {
+		return WritePlacedModel( out, settings, report, runner );
+	}
+	if ( runner.floorStation != MAP_FLOOR_STATION_NONE ) {
+		return WriteFloorStation( out, runner );
+	}
+	if ( runner.arsenalPickupSlot != 0 ) {
+		return WriteArsenalPickup( out, settings, report, runner );
+	}
+	if ( runner.pickupKind != MAP_PICKUP_NONE ) {
+		return WriteItemPickup( out, settings, runner );
+	}
+	if ( runner.omitHazard ) {
+		return true;
+	}
+	if ( runner.plantedBomb ) {
+		return WritePlantedBomb( out, report, runner );
+	}
+	if ( runner.tripMine ) {
+		return WriteTripMine( out, settings, runner );
+	}
+	if ( runner.baseSecurityPanel ) {
+		return WriteSecurityPanel( out, runner );
+	}
+	if ( runner.lookPoint ) {
+		return WriteLookPoint( out, runner );
+	}
+	if ( runner.cameraTrackCorner ) {
+		return WriteCameraTrackCorner( out, runner );
+	}
+	if ( runner.referenceTag ) {
+		return WriteReferenceTag( out, settings, runner, runnerIndex );
+	}
+	if ( runner.combatPoint ) {
+		return WriteCombatPoint( out, settings, runner );
+	}
+	if ( runner.navGoalSize > 0 ) {
+		return WriteNavigationGoal( out, settings, runner );
+	}
+	if ( runner.locationName[ 0 ] != '\0' ) {
+		if ( !WriteCampaignLocation( bsp, out, settings, report, runner ) ) {
+			return false;
+		}
+		return true;
+	}
+	if ( runner.staticFrameModel ) {
+		return WriteStaticFrameModel( out, runner );
+	}
+	if ( runner.alternateModel[ 0 ] != '\0' ) {
+		return WriteAlternateModel( out, runner );
+	}
+	if ( runner.scriptedMover && runner.scriptedModel[ 0 ] != '\0' ) {
+		return WriteScriptedModel( out, settings, runner );
+	}
+	if ( runner.shotSwitch ) {
+		return WriteShotSwitch( out, runner );
+	}
+	if ( runner.noDrawBreakable ) {
+		return WriteHiddenBreakable( out, report, runner );
+	}
+	if ( runner.breakableModel[ 0 ] != '\0' || runner.gasTank ) {
+		return WriteDestructibleModel( out, report, runner );
+	}
+	if ( runner.navigationObstacleModel > 0 ) {
+		return WriteNavigationObstacle( bsp, out, settings, report, runner );
+	}
+	if ( runner.toggleActorClipModel > 0 ) {
+		return WriteToggleActorClip( bsp, out, settings, report, runner );
+	}
+	if ( runner.usableModel > 0 ) {
+		return WriteUsableModel( bsp, out, settings, report, asteroidDeclarations, runner, placedBrushMover );
+	}
+	if ( runner.cinematicSkip ) {
+		return WriteCinematicSkip( out, settings, runner );
+	}
+	if ( runner.nextMap[ 0 ] != '\0' ) {
+		return WriteMapTransition( out, runner );
+	}
+	if ( runner.beamTrainCount != 0 ) {
+		return WriteBeamTrain( out, runner );
+	}
+	if ( runner.tubeEffectStage != 0 ) {
+		return WriteTubeStage( out, runner );
+	}
+	const bool fuelLoop = runner.fuelPulseLoop[ 0 ] != '\0';
+	if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ||
+		 runner.fuelSmoke ) {
+		return WriteFuelPulse( out, report, runner, fuelLoop );
+	}
+	if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
+		return WriteWalkwayExplosion( out, runner );
+	}
+	if ( runner.coolantSteam != 0 || runner.tubeBurst || runner.hallSteam ) {
+		return WriteSteamJet( out, runner );
+	}
+	if ( runner.walkwayTrail ) {
+		return WriteWalkwayTrail( out, runner );
+	}
+	if ( runner.coreBeam ) {
+		return WriteCoreBeam( out, runner );
+	}
+	if ( runner.fixedBeam ) {
+		return WriteFixedBeam( out, runner );
+	}
+	if ( runner.secret ) {
+		return WriteSecret( out, settings, runner );
+	}
+	if ( runner.triggerModel > 0 ) {
+		return WriteCampaignTrigger( bsp, runner, out, settings, report );
+	}
+	return WriteRelayOrScriptRunner( out, settings, runner );
+}
+
+static bool WriteMapWorldspawn( const bspView_t &bsp, const bspModel_t &model, int modelIndex, mapWriter_t &out,
+								const mapSettings_t &settings, mapReport_t &report ) {
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
 	if ( settings.arenaRoffs ) {
 		for ( int i = 0; i < settings.arenaRoffs->Num( ); ++i ) {
@@ -3761,6 +6267,10 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 			return false;
 		}
 	}
+	return true;
+}
+
+static void WriteArenaWorldKeys( int modelIndex, mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( settings.multiplayerArena ) {
 		if ( modelIndex == 0 && settings.remaps ) {
 			for ( int i = 0; i < settings.remaps->Num( ); ++i ) {
@@ -3784,6 +6294,9 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 		}
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n" : "\"title\" \"jk2\"\n" );
 	}
+}
+
+static bool WriteMapLevelKeys( int modelIndex, mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
 	out.Text( "\"q3_source_model\" \"" );
 	out.Integer( modelIndex );
 	out.Text( "\"\n" );
@@ -3840,6 +6353,11 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 			out.Text( "\"\n" );
 		}
 	}
+	return true;
+}
+
+static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int modelIndex, mapWriter_t &out,
+							  const mapSettings_t &settings, mapReport_t &report, size_t overhead ) {
 	idList<int>		nonBlockingBrushes;
 	idList<int>		noDropBrushes;
 	collisionHull_t hull;
@@ -3941,11 +6459,11 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 			if ( settings.brushMaterials != NULL && hull.sides[ sideIndex ].compilerBevel ) {
 				continue;
 			}
-			const bspPlane_t &plane = hull.sides[ sideIndex ].plane;
-			const collisionSide_t &side = hull.sides[ sideIndex ];
+			const bspPlane_t	  &plane = hull.sides[ sideIndex ].plane;
+			const collisionSide_t &side	 = hull.sides[ sideIndex ];
 			bspSurface_t		   surface;
 			float				   rows[ 2 ][ 3 ];
-			bool				   textured = false;
+			bool				   textured		  = false;
 			int					   matchedSurface = -1;
 			float				   blend[ 4 ];
 			float				  *weight = NULL;
@@ -3977,7 +6495,7 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 					}
 					weight = settings.terrainBlends && settings.terrainBlends[ surface.shader ] ? blend : NULL;
 					if ( settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report, weight ) ) {
-						textured = true;
+						textured	   = true;
 						matchedSurface = id;
 						break;
 					}
@@ -4085,6 +6603,11 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 	if ( settings.nativeSurfaces != NULL && !OmitEmptyPlanarSurfaces( bsp, model, settings, report ) ) {
 		return false;
 	}
+	return true;
+}
+
+static bool WriteMapScenery( const bspView_t &bsp, const bspModel_t &model, int modelIndex, mapWriter_t &out,
+							 const mapSettings_t &settings, mapReport_t &report ) {
 	report.requiresRenderModel = settings.renderModel != NULL;
 	if ( settings.nativeSurfaces != NULL ) {
 		report.requiresRenderModel = false;
@@ -4154,6 +6677,10 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 	if ( !WriteSurfaceLights( out, settings, report ) || !WriteSurfaceFlares( out, settings, report ) ) {
 		return false;
 	}
+	return true;
+}
+
+static bool WriteSiegeRadarMarkers( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
 	// Siege's independently toggled markers have no completion callback.
 	// Keep the authored targetname and use a stable bit in source order.
 	if ( settings.multiplayerArena && settings.academyScene && settings.entities ) {
@@ -4188,2353 +6715,10 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 			out.Text( "}\n" );
 		}
 	}
-	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
-		if ( !Poll( settings, report ) ) {
-			return false;
-		}
-		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
-		if ( runner.worldTarget ) {
-			continue;
-		}
-		if ( runner.siegeItem ) {
-			if ( !settings.academyScene || !settings.multiplayerArena || !settings.entities ||
-				 !runner.placedModel[ 0 ] ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			const entityView_t &entities = *settings.entities;
-			const int			index	 = runner.sourceEntity;
-			out.Text( "{\n\"classname\" \"siege_item\"\n\"name\" \"q3_siege_item_" );
-			out.Integer( index );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( index );
-			out.Text( "\"\n\"model\" \"" );
-			out.Text( runner.placedModel );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.MatrixKey( "rotation", runner.placedAxis );
-			// G_ParseField writes the last duplicate. SP_misc_siege_item's
-			// subsequent G_Spawn* reads use the first matching pair instead.
-			const char *const fields[][ 2 ] = {
-				{ "spawnflags", "q3_spawnflags" },
-				{ "targetname", "source_targetname" },
-				{ "target", "source_target" },
-				{ "target2", "source_target2" },
-				{ "target3", "source_target3" },
-				{ "target4", "source_target4" },
-				{ "target5", "source_target5" },
-				{ "target6", "source_target6" },
-				{ "paintarget", "paintarget" },
-				{ "goaltarget", "goaltarget" },
-				{ "health", "health" },
-				{ "teamnodmg", "teamnodmg" },
-				{ "teamowner", "teamowner" },
-				{ "wait", "wait" },
-			};
-			for ( const char *const *entry : fields ) {
-				if ( !WriteTargetValue( out, entities, entities.LastField( index, entry[ 0 ] ), entry[ 1 ], false ) ) {
-					report.error = MAP_BAD_INPUT;
-					return false;
-				}
-			}
-			const char *const keys[] = { "mins",
-										 "maxs",
-										 "canpickup",
-										 "usephysics",
-										 "noradar",
-										 "pickuponlyonce",
-										 "teamnotouch",
-										 "teamnocomplete",
-										 "mass",
-										 "gravity",
-										 "bounce",
-										 "forcelimit",
-										 "showhealth",
-										 "health_chargeamt",
-										 "health_chargerate",
-										 "deathfx",
-										 "respawnfx" };
-			for ( const char *key : keys ) {
-				if ( !WriteTargetString( out, entities, index, key, key, false ) ) {
-					report.error = MAP_BAD_INPUT;
-					return false;
-				}
-			}
-			if ( runner.keyPickupSound[ 0 ] ) {
-				out.Text( "\"snd_pickup\" \"" );
-				out.Text( runner.keyPickupSound );
-				out.Text( "\"\n" );
-			}
-			if ( !WriteSiegeHealing( out, settings, index ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			if ( settings.campaignModelStem ) {
-				const char *const shaders[] = { "radar", "goalitem", "arrow_w" };
-				for ( const char *shader : shaders ) {
-					out.Text( "\"mtr_" );
-					out.Text( shader );
-					out.Text( "\" \"textures/" );
-					out.Text( settings.assetNamespace );
-					out.Text( "/" );
-					out.Text( settings.campaignModelStem );
-					out.Text( "_siege_radar/" );
-					out.Text( shader );
-					out.Text( "\"\n" );
-				}
-			}
-			if ( runner.siegeIcon[ 0 ] ) {
-				out.Text( "\"icon\" \"" );
-				out.Text( runner.siegeIcon );
-				out.Text( "\"\n" );
-			}
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.siegeTarget ) {
-			out.Text( "{\n\"classname\" \"siege_target\"\n\"name\" \"q3_siege_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n" );
-			if ( runner.scriptTargetName[ 0 ] ) {
-				out.Text( "\"source_script_targetname\" \"" );
-				out.Text( runner.scriptTargetName );
-				out.Text( "\"\n" );
-			}
-			if ( !WriteArenaScriptFields( out, settings, runner ) ) {
-				return false;
-			}
-			if ( runner.inactive ) {
-				out.Text( "\"inactive\" \"1\"\n" );
-			}
-			if ( runner.changesActiveState ) {
-				out.Text( runner.activeState ? "\"set_active\" \"1\"\n" : "\"set_active\" \"0\"\n" );
-				if ( runner.relayCallback ) {
-					out.Text( "\"function\" \"jk3::icarus_runner_" );
-					out.Integer( runner.sourceEntity );
-					out.Text( "\"\n" );
-				}
-			} else if ( runner.siegeEnd ) {
-				out.Text( "\"end_round\" \"1\"\n" );
-			} else if ( runner.siegeObjective ) {
-				if ( settings.multiplayerArena && settings.academyScene && settings.entities &&
-					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "icon", "radar_icon" ) ) {
-					report.error = MAP_BAD_INPUT;
-					return false;
-				}
-				if ( runner.siegeDecomplete ) {
-					out.Text( "\"decomplete\" \"1\"\n" );
-				}
-				out.Text( "\"side\" \"" );
-				out.Integer( runner.siegeSide );
-				out.Text( "\"\n\"objective\" \"" );
-				out.Integer( runner.siegeObjective );
-				out.Text( "\"\n" );
-				if ( runner.radarHidden ) {
-					out.Text( "\"startOffRadar\" \"1\"\n" );
-				}
-			} else if ( runner.counter ) {
-				out.Text( "\"count\" \"" );
-				out.Integer( runner.count );
-				out.Text( "\"\n\"counter_target2\" \"" );
-				out.Text( runner.counterTarget2 );
-				out.Text( "\"\n" );
-			} else if ( runner.wait == -1 ) {
-				out.Text( "\"wait\" \"-1\"\n" );
-			}
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.aimPropModel > 0 ) {
-			bspModel_t model;
-			if ( !bsp.ReadModel( runner.aimPropModel, model ) || model.surfaceCount != 0 || model.brushCount != 1 ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_aim_prop_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "mins", model.minimum );
-			out.VectorKey( "maxs", model.maximum );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.mouseSpawner ) {
-			out.Text( "{\n\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"mouse_alias\" \"" );
-			out.Text( runner.scriptTargetName );
-			out.Text( "\"\n\"source_spawn_script\" \"" );
-			out.Text( runner.sourceScript );
-			if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction, true ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			if ( runner.mouseOneShot ) {
-				out.Text( "\"\n\"mouse_one_shot\" \"1" );
-			}
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.faller ) {
-			out.Text( "{\n\"classname\" \"misc_faller\"\n\"name\" \"q3_faller_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"interval\" \"" );
-			out.Integer( runner.fallerInterval );
-			out.Text( "\"\n\"fudgefactor\" \"" );
-			out.Integer( runner.fallerFudge );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
-			out.Text( runner.actorSpawnCombat
-						  ? "{\n\"classname\" \"combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_"
-						  : "{\n\"classname\" \"cinematic_actor_spawner\"\n\"name\" \"q3_cinematic_actor_spawner_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			if ( runner.actorOpenTarget[ 0 ] ) {
-				out.Text( "\"\n\"opentarget\" \"" );
-				out.Text( runner.actorOpenTarget );
-			}
-			if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_target3\" \"" );
-				out.Text( runner.actorRemoveTarget );
-			}
-			if ( !WriteActorReactions( out, runner ) ) {
-				return false;
-			}
-			if ( !runner.actorSpawnCombat && runner.actorSpawnOnStart ) {
-				out.Text( "\"\n\"spawn_on_start\" \"1" );
-			}
-			if ( runner.actorSpawnCombat ) {
-				out.Text( "\"\n\"spawn_excluded_skills\" \"" );
-				out.Integer( runner.excludedSkills );
-				if ( runner.actorSpawnOnStart ) {
-					out.Text( "\"\n\"spawn_on_start\" \"1" );
-				}
-				if ( runner.actorSpawnRemovalAlias ) {
-					out.Text( "\"\n\"spawn_actor_removal_alias\" \"1" );
-				}
-				if ( runner.actorSpawnPatrol ) {
-					out.Text( "\"\n\"spawn_patrol\" \"1" );
-				}
-			}
-			if ( runner.relayTarget[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_death_target\" \"" );
-				out.Text( runner.relayTarget );
-			}
-			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"spawn_actor_alias\" \"" );
-				out.Text( runner.scriptTargetName );
-			}
-			out.Text( "\"\n\"def_spawn_actor\" \"" );
-			out.Text( runner.actorSpawnDef );
-			if ( runner.actorRadius > 0 ) {
-				out.Text( "\"\n\"radius\" \"" );
-				out.Scalar( runner.actorRadius );
-			}
-			if ( runner.actorCount > 1 || runner.actorCount == -1 ) {
-				out.Text( "\"\n\"spawn_count\" \"" );
-				out.Integer( runner.actorCount );
-			}
-			if ( runner.actorHealth > 0 ) {
-				out.Text( "\"\n\"health\" \"" );
-				out.Integer( runner.actorHealth );
-			}
-			if ( runner.sourceScript[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_spawn_script\" \"" );
-				out.Text( runner.sourceScript );
-			}
-			if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction,
-									  runner.sourceScript[ 0 ] != '\0' ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			if ( !WriteActorEvents( out, runner ) ) {
-				return false;
-			}
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			out.Text( "\"source_spawnflags\" \"" );
-			out.Integer( runner.actorSpawnFlags );
-			if ( runner.noJediDelay ) {
-				out.Text( "\"\n\"nodelay\" \"1" );
-			}
-			if ( runner.randomCultist ) {
-				out.Text( "\"\n\"cultist_prefix\" \"academy_" );
-			}
-			out.Text( "\"\n" );
-			if ( runner.actorDelay != 0 ) {
-				out.Text( "\"delay\" \"" );
-				out.Scalar( runner.actorDelay );
-				out.Text( "\"\n" );
-			}
-			if ( runner.actorWait != 0 ) {
-				out.Text( "\"wait\" \"" );
-				out.Scalar( runner.actorWait );
-				out.Text( "\"\n" );
-			}
-			if ( runner.checkSpawnFloor ) {
-				out.Text( "\"check_spawn_floor\" \"1\"\n" );
-			}
-			if ( settings.jk2Campaign && settings.entities &&
-				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "fullName", "fullName" ) ) {
-				return false;
-			}
-			out.VectorKey( "source_origin", runner.origin );
-			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
-			out.VectorKey( "origin", origin );
-			if ( !WriteCampaignCarrier( out, runner ) ) {
-				return false;
-			}
-			if ( !WriteSpawnerFields( out, settings, runner ) || !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.actorKind != MAP_ACTOR_NONE ) {
-			const bool cockpitActor =
-				runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
-			const bool	cinematic3Actor = runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ||
-										  runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ||
-										  runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA;
-			const char *stem			= "jan";
-			if ( runner.actorKind == MAP_ACTOR_STORMTROOPER || runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
-				stem = "stormtrooper";
-			} else if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
-				stem = "base_security_officer";
-			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
-				stem = "cinematic_jan";
-			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
-				stem = "cinematic_kyle";
-			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ) {
-				stem = "cinematic3_kyle";
-			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_JAN ) {
-				stem = "cinematic3_jan";
-			} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC3_MOTHMA ) {
-				stem = "cinematic3_mon_mothma";
-			}
-			out.Text( "{\n\"classname\" \"" );
-			out.Text( stem );
-			if ( runner.actorHandProps ) {
-				out.Text( "_with_props" );
-			}
-			out.Text( "\"\n\"name\" \"q3_" );
-			out.Text( stem );
-			out.Text( "_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( cinematic3Actor || runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
-			out.Text( "\"\n\"source_script_targetname\" \"" );
-			out.Text( runner.scriptTargetName );
-			if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_target3\" \"" );
-				out.Text( runner.actorRemoveTarget );
-			}
-			if ( !WriteActorReactions( out, runner ) ) {
-				return false;
-			}
-			out.Text( "\"\n\"source_death_target\" \"" );
-			out.Text( runner.relayTarget );
-			if ( !WriteActorEvents( out, runner ) ) {
-				return false;
-			}
-			if ( runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
-				out.Text( "\"\n\"source_spawn_script\" \"" );
-				out.Text( runner.sourceScript );
-				if ( runner.actorSpawnParm1 != 0 ) {
-					out.Text( "\"\n\"source_parm1\" \"" );
-					out.Integer( runner.actorSpawnParm1 );
-				}
-				if ( runner.actorInitialCrouch ) {
-					out.Text( "\"\n\"initial_crouch\" \"1" );
-				}
-			}
-			if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
-				out.Text( "\"\n\"def_security_key\" \"base_security_key" );
-				if ( runner.securityKey >= 2 ) {
-					out.Integer( runner.securityKey );
-					out.Text( "\"\n\"hide\" \"1\"\n\"source_spawn_script\" \"" );
-					out.Text( runner.sourceScript );
-					if ( runner.actorInitialCrouch ) {
-						out.Text( "\"\n\"initial_crouch\" \"1" );
-					}
-				} else if ( runner.sourceScript[ 0 ] != '\0' ) {
-					out.Text( "\"\n\"source_spawn_script\" \"" );
-					out.Text( runner.sourceScript );
-				}
-			}
-			if ( !WriteActorBehavior( out, runner, "script_init", runner.actorSpawnFunction,
-									  runner.actorSpawnCallback ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			if ( runner.actorKind == MAP_ACTOR_JAN_CROUCH_READY ) {
-				out.Text( "\"\n\"model\" \"jan_crouch_model" );
-			} else if ( runner.actorKind == MAP_ACTOR_JAN_LIFT_READY ) {
-				out.Text( "\"\n\"model\" \"jan_lift_model" );
-			} else if ( runner.actorKind == MAP_ACTOR_JAN_ARMED_READY ) {
-				out.Text( "\"\n\"model\" \"" );
-				out.Text( runner.actorJanBoothReady ? "jan_booth_model" : "jan_armed_model" );
-				out.Text( "\"\n"
-						  "\"def_attach_e11\" \"jan_e11_held\"\n\"blaster_attachment\" \"jan_e11_held\"\n"
-						  "\"action_rangedAttack\" \"1\"\n"
-						  "\"action_rangedAttack_anim\" \"ranged_attack\"\n\"action_rangedAttack_rate\" \"0.8\"\n"
-						  "\"action_rangedAttack_overrideLegs\" \"0\"\n\"def_attack_e11\" \"projectile_e11_guard" );
-			}
-			out.Text( "\"\n\"cinematic\" \"" );
-			out.Text( runner.actorCinematic ? "1\"\n\"passive\" \"1" : "0" );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			if ( settings.jk2Campaign && settings.entities &&
-				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "fullName", "npc_map_fullname" ) ) {
-				return false;
-			}
-			out.VectorKey( "source_origin", runner.origin );
-			if ( !WriteCampaignCarrier( out, runner ) ) {
-				return false;
-			}
-			if ( cinematic3Actor ) {
-				out.Text( "\"source_spawnflags\" \"224\"\n" );
-			}
-			const float footOffset	= ( cockpitActor || cinematic3Actor ) ? 0.0f : 24.0f;
-			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - footOffset };
-			out.VectorKey( "origin", origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.cockpitSound[ 0 ] != '\0' ) {
-			if ( runner.cinematicMusic ) {
-				out.Text( "{\n\"classname\" \"cinematic_music\"\n\"name\" \"q3_cinematic_music_" );
-			} else if ( runner.stageLoopSpeaker ) {
-				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_" );
-			} else if ( runner.sourceOneShotSpeaker ) {
-				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_" );
-			} else if ( runner.cinematicAudio ) {
-				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cinematic_speaker_" );
-			} else {
-				out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_" );
-			}
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"s_shader\" \"" );
-			out.Text( runner.cockpitSound );
-			out.Text( "\"\n" );
-			if ( runner.cinematicMusic ) {
-				out.Text( "\"s_waitfortrigger\" \"1\"\n" );
-			} else if ( runner.sourceOneShotSpeaker ) {
-				out.Text( "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n" );
-				out.Text( runner.sourceSpeakerGlobal ? "\"s_global\" \"1\"\n" : "\"s_global\" \"0\"\n" );
-			} else {
-				out.Text( runner.cinematicAudio
-							  ? "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
-							  : "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
-			}
-			if ( runner.cinematicAudio && !runner.stageLoopSpeaker ) {
-				out.Text( "\"cinematic\" \"1\"\n" );
-			}
-			if ( runner.cinematicAudio && !runner.cinematicMusic ) {
-				out.Text( "\"cinematic_speaker_loop\" \"1\"\n" );
-			}
-			if ( runner.speakerOnActivator ) {
-				out.Text( "\"speaker_on_activator\" \"1\"\n" );
-			}
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.securityKeyRelease ) {
-			out.Text( "{\n\"classname\" \"base_security_key4\"\n\"name\" \"q3_base_security_release_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
-					  "\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"source_spawn_script\" \"" );
-			out.Text( runner.sourceScript );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			out.VectorKey( "source_origin", runner.origin );
-			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 16.0f };
-			out.VectorKey( "origin", origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.securityCamera ) {
-			out.Text( "{\n\"classname\" \"security_camera_retail\"\n\"name\" \"q3_security_camera_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"source_script_targetname\" \"" );
-			out.Text( runner.scriptTargetName );
-			out.Text( "\"\n\"spawnflags\" \"" );
-			out.Integer( runner.securityFlags );
-			out.Text( "\"\n\"security_wait_ms\" \"" );
-			out.Integer( runner.securityWaitMs );
-			out.Text( "\"\n\"rotation\" \"" );
-			for ( int i = 0; i < 9; ++i ) {
-				if ( i > 0 ) {
-					out.Text( " " );
-				}
-				out.Scalar( runner.securityAxis[ i ] );
-			}
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( runner.securityAim[ 0 ] != '\0' ) {
-				out.Text( "\"security_aim_entity\" \"q3_beam_target_" );
-				out.Text( runner.securityAim );
-				out.Text( "\"\n" );
-			}
-			if ( runner.securityNextEntity >= 0 ) {
-				out.Text( "\"security_next_entity\" \"q3_security_camera_" );
-				out.Integer( runner.securityNextEntity );
-				out.Text( "\"\n" );
-			}
-			const char *const keys[] = { "source_target3", "source_target4", "security_close_target" };
-			for ( int i = 0; i < 3; ++i ) {
-				if ( runner.securityOutput[ i ][ 0 ] != '\0' ) {
-					out.Text( "\"" );
-					out.Text( keys[ i ] );
-					out.Text( "\" \"" );
-					out.Text( runner.securityOutput[ i ] );
-					out.Text( "\"\n" );
-				}
-			}
-			out.Text( "}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_security_camera_base_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"models/jk2/security_camera_base.lwo\"\n"
-					  "\"noclipmodel\" \"1\"\n\"solid\" \"0\"\n\"angle\" \"" );
-			out.Scalar( runner.securityBaseYaw );
-			out.Text( "\"\n" );
-			const float baseOrigin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 16.0f };
-			out.VectorKey( "origin", baseOrigin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.campaignPickup ) {
-			if ( !WriteCampaignPickup( out, settings, runner ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.floorStation != MAP_FLOOR_STATION_NONE && runner.sourceModelClass[ 0 ] ) {
-			if ( !WriteStation( out, settings, runner ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			continue;
-		}
-		if ( runner.cargo || runner.sourceModelClass[ 0 ] ) {
-			if ( !WriteBreakableModel( out, settings, runner ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			continue;
-		}
-		if ( runner.railTrack || runner.railLane ) {
-			bspModel_t volume;
-			if ( !settings.entities || !bsp.ReadModel( runner.railVolume, volume ) ) {
-				return false;
-			}
-			const int i = runner.sourceEntity;
-			out.Text( runner.railTrack ? "{\n\"classname\" \"rail_track\"\n" : "{\n\"classname\" \"rail_lane\"\n" );
-			out.Text( "\"name\" \"q3_rail_" );
-			out.Integer( i );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-			out.VectorKey( "rail_mins", volume.minimum );
-			out.VectorKey( "rail_maxs", volume.maximum );
-			const char *const fields[][ 2 ] = { { "classname", "source_classname" },
-												{ "targetname", "source_targetname" },
-												{ "target", "source_target" },
-												{ "spawnflags", "source_spawnflags" },
-												{ "speed", "speed" },
-												{ "count", "count" },
-												{ "radius", "radius" },
-												{ "angle", "rail_angle" },
-												{ "delay", "delay" } };
-			for ( const char *const( &field )[ 2 ] : fields ) {
-				if ( !WriteTargetString( out, *settings.entities, i, field[ 0 ], field[ 1 ] ) ) {
-					return false;
-				}
-			}
-			if ( runner.railTrack && settings.railSounds ) {
-				for ( int j = 0; j < 30; ++j ) {
-					const char *name = settings.railSounds[ j ];
-					if ( name[ 0 ] ) {
-						char key[ 48 ];
-						idStr::snPrintf( key, sizeof( key ), "\"snd_woosh%d\" \"", j + 1 );
-						out.Text( j == 29 ? "\"snd_whoosh_tunnel\" \"" : key );
-						out.Text( name );
-						out.Text( "\"\n" );
-					}
-				}
-			}
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.maglock ) {
-			if ( runner.placedModel[ 0 ] == '\0' ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"misc_maglock\"\n\"name\" \"q3_maglock_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"" );
-			out.Text( runner.placedModel );
-			out.Text( "\"\n" );
-			if ( settings.entities && settings.entities->Find( runner.sourceEntity, "angles" ) ) {
-				if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "angles", "angles" ) ) {
-					return false;
-				}
-			} else {
-				out.Text( "\"angle\" \"" );
-				out.Scalar( runner.actorYaw );
-				out.Text( "\"\n" );
-			}
-			out.Text( "\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n" );
-			if ( runner.targetName[ 0 ] ) {
-				out.Text( "\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-				out.Text( "\"\n" );
-			}
-			if ( !settings.multiplayerArena ) {
-				if ( runner.breakableSplashDamage ) {
-					out.Text( "\"splashDamage\" \"" );
-					out.Integer( runner.breakableSplashDamage );
-					out.Text( "\"\n" );
-				}
-				if ( runner.breakableSplashRadius ) {
-					out.Text( "\"splashRadius\" \"" );
-					out.Integer( runner.breakableSplashRadius );
-					out.Text( "\"\n" );
-				}
-				if ( runner.breakableSound[ 0 ] ) {
-					out.Text( "\"snd_break\" \"" );
-					out.Text( runner.breakableSound );
-					out.Text( "\"\n" );
-				}
-				WriteVolumeCues( out, settings, runner.sourceEntity );
-			}
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		const bool placedBrushMover =
-			runner.placedSource[ 0 ] != '\0' && runner.scriptedMover && runner.usableModel > 0;
-		if ( runner.placedSource[ 0 ] != '\0' && !runner.gasTank && !runner.plantedBomb && !placedBrushMover ) {
-			if ( runner.placedModel[ 0 ] == '\0' ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			const bool displaySaber = settings.academyScene && idStr::Icmp( runner.placedModel, "cin_hilt_model" ) == 0;
-			const bool loose		= runner.throwGravity || runner.throwTarget[ 0 ];
-			if ( loose ) {
-				out.Text( "{\n\"classname\" \"thrown_model\"\n\"name\" \"q3_placed_model_" );
-			} else if ( runner.rackKind != MAP_RACK_NONE ) {
-				out.Text( "{\n\"classname\" \"campaign_rack\"\n\"name\" \"q3_placed_model_" );
-			} else if ( displaySaber ) {
-				out.Text(
-					"{\n\"classname\" \"cinematic_hand_prop\"\n\"cinematic\" \"1\"\n\"name\" \"q3_placed_model_" );
-			} else {
-				out.Text( runner.scriptedMover ? "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_placed_model_"
-											   : "{\n\"classname\" \"func_static\"\n\"name\" \"q3_placed_model_" );
-			}
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_class\" \"" );
-			const bool gun	= runner.rackKind == MAP_RACK_GUN;
-			const bool ammo = runner.rackKind == MAP_RACK_AMMO;
-			out.Text( displaySaber ? "weapon_saber"
-					  : gun		   ? "misc_model_gun_rack"
-								   : ( ammo ? "misc_model_ammo_rack"
-											: ( !loose && runner.placedScenery && !runner.modelFrames &&
-														( !settings.academyScene || runner.academyStatic )
-													? "misc_model_static"
-													: "misc_model_breakable" ) ) );
-			out.Text( "\"\n\"source_model\" \"" );
-			out.Text( runner.placedSource );
-			out.Text( "\"\n\"model\" \"" );
-			out.Text( runner.placedModel );
-			if ( loose ) {
-				out.Text( "\"\n\"source_target\" \"" );
-				out.Text( runner.relayTarget );
-				out.Text( "\"\n\"source_target3\" \"" );
-				out.Text( runner.actorRemoveTarget );
-				out.Text( "\"\n\"source_usescript\" \"" );
-				out.Text( runner.sourceScript );
-				out.Text( "\"\n\"source_target4\" \"" );
-				out.Text( runner.throwTarget );
-				out.Text( "\"\n\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-				out.Text( "\"\n\"source_script_targetname\" \"" );
-				out.Text( runner.scriptTargetName );
-				out.Text( "\"\n\"source_spawnflags\" \"" );
-				out.Integer( runner.throwFlags );
-				out.Text( "\"\n\"health\" \"" );
-				out.Integer( int( runner.throwHealth ) );
-				out.Text( "\"\n\"mass\" \"" );
-				out.Scalar( runner.throwMass );
-				out.Text( runner.throwGravity ? "\"\n\"source_gravity\" \"1\"\n\"nodrop\" \"1\"\n"
-											  : "\"\n\"source_gravity\" \"0\"\n\"nodrop\" \"1\"\n" );
-				if ( !settings.multiplayerArena && !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
-					return false;
-				}
-				if ( settings.entities && settings.entities->Entity( runner.sourceEntity ) ) {
-					const char *keys[] = { "paintarget", "NPC_targetname", "splashDamage", "splashRadius",
-										   "count",		 "radius",		   "material" };
-					for ( const char *key : keys ) {
-						if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, key, key ) ) {
-							return false;
-						}
-					}
-				}
-				out.Text( ( runner.throwFlags & 1 ) ? "\"solid\" \"1\"\n" : "\"solid\" \"0\"\n" );
-			} else {
-				out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n"
-											 : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
-			}
-			out.VectorKey( "origin", runner.origin );
-			if ( runner.forceVisible ) {
-				out.Text( "\"forcevisible\" \"1\"\n" );
-			}
-			if ( runner.modelFrames ) {
-				out.Text( "\"model_frames\" \"" );
-				out.Integer( runner.modelFrames );
-				out.Text( "\"\n\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-				out.Text( "\"\n\"source_script_targetname\" \"" );
-				out.Text( runner.scriptTargetName );
-				out.Text( "\"\n" );
-			}
-			if ( runner.scriptedMover ) {
-				WriteNamedRoffs( out, runner );
-				if ( settings.entities &&
-					 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
-					   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
-					return false;
-				}
-				out.Text( "\"scripted_mover\" \"1\"\n\"cinematic\" \"1\"\n\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-				out.Text( "\"\n\"source_script_targetname\" \"" );
-				out.Text( runner.scriptTargetName );
-				out.Text( "\"\n" );
-				out.VectorKey( "source_origin", runner.origin );
-			}
-			if ( settings.academyScene && runner.placedScenery ) {
-				out.MatrixKey( "rotation", runner.placedAxis );
-				if ( runner.academyStatic ) {
-					float diagonal[ 3 ];
-					for ( int axis = 0; axis < 3; ++axis ) {
-						diagonal[ axis ] = runner.placedExtents[ axis ] * runner.placedCullScale[ axis ];
-						if ( !bspView_t::FloatIsFinite( diagonal[ axis ] ) ) {
-							return false;
-						}
-					}
-					out.VectorKey( "source_cull_size", diagonal );
-				}
-				if ( runner.placedCullOffset != 0 ) {
-					out.Text( "\"source_zoffset\" \"" );
-					out.Scalar( runner.placedCullOffset );
-					out.Text( "\"\n" );
-				}
-			}
-			if ( runner.placedSolid ) {
-				out.VectorKey( "mins", runner.placedBounds[ 0 ] );
-				out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
-			}
-			if ( ( ( gun || ammo ) && !WriteRackGoods( out, settings, runner ) ) ||
-				 !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.floorStation != MAP_FLOOR_STATION_NONE ) {
-			const bool shield = runner.floorStation == MAP_FLOOR_STATION_SHIELD;
-			out.Text( "{\n\"classname\" \"" );
-			out.Text( shield ? "floor_station_shield" : "floor_station_ammo" );
-			out.Text( "\"\n\"name\" \"q3_floor_station_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_class\" \"" );
-			out.Text( shield ? "misc_shield_floor_unit" : "misc_ammo_floor_unit" );
-			out.Text( "\"\n\"station_count\" \"" );
-			out.Integer( runner.floorStationCharge );
-			out.Text( "\"\n\"spawnflags\" \"" );
-			out.Integer( runner.floorStationFlags );
-			if ( runner.targetName[ 0 ] ) {
-				out.Text( "\"\n\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-			}
-			if ( runner.scriptTargetName[ 0 ] ) {
-				out.Text( "\"\n\"source_script_targetname\" \"" );
-				out.Text( runner.scriptTargetName );
-			}
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.arsenalPickupSlot != 0 ) {
-			const jk2ArsenalPickup_t *pickup = JK2ArsenalPickup( runner.arsenalPickupSlot, runner.arsenalAmmoOnly );
-			if ( pickup == NULL || runner.arsenalPickupCount < -1000000 || runner.arsenalPickupCount > 1000000 ||
-				 runner.arsenalPickupFlags < 0 || runner.arsenalPickupFlags > 65535 ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"" );
-			out.Text( pickup->nativeClass );
-			out.Text( "\"\n\"name\" \"q3_arsenal_pickup_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_class\" \"" );
-			out.Text( pickup->sourceClass );
-			out.Text( "\"\n\"arsenal_slot\" \"" );
-			out.Integer( pickup->slot );
-			out.Text( "\"\n\"arsenal_ammo_only\" \"" );
-			out.Integer( int( pickup->ammoOnly ) );
-			out.Text( "\"\n\"spawnflags\" \"" );
-			out.Integer( runner.arsenalPickupFlags );
-			out.Text( "\"\n\"count\" \"" );
-			out.Integer( runner.arsenalPickupCount );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			WritePickupActivation( out, runner, runner.arsenalPickupFlags );
-			WritePickupOrigin( out, runner );
-			if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ) {
-				return false;
-			}
-			if ( runner.targetName[ 0 ] != '\0' ) {
-				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
-					out.Text( "\"no_respawn\" \"1\"\n" );
-				}
-				out.Text( "\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-				out.Text( "\"\n" );
-			}
-			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
-				out.Text( "\"source_script_targetname\" \"" );
-				out.Text( runner.scriptTargetName );
-				out.Text( "\"\n" );
-			}
-			if ( runner.relayTarget[ 0 ] != '\0' ) {
-				out.Text( "\"pickup_target\" \"" );
-				out.Text( runner.relayTarget );
-				out.Text( "\"\n" );
-			}
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.pickupKind != MAP_PICKUP_NONE ) {
-			const char *pickupClass;
-			const char *namePrefix;
-			const char *quantityKey = NULL;
-			switch ( runner.pickupKind ) {
-				case MAP_PICKUP_BACTA:
-					pickupClass = "bacta";
-					namePrefix	= "q3_bacta_pickup_";
-					break;
-				case MAP_PICKUP_GOGGLES:
-					pickupClass = "light_amp_goggles";
-					namePrefix	= "q3_goggles_pickup_";
-					break;
-				case MAP_PICKUP_SHIELD_SMALL:
-				case MAP_PICKUP_SHIELD_LARGE:
-					pickupClass = runner.pickupKind == MAP_PICKUP_SHIELD_SMALL ? "shield_small" : "shield_large";
-					namePrefix = "q3_shield_pickup_";
-					break;
-				case MAP_PICKUP_BATTERY:
-					pickupClass = "cargo_battery";
-					namePrefix	= "q3_battery_pickup_";
-					quantityKey = "battery_pickup";
-					break;
-				case MAP_PICKUP_BLASTER_AMMO:
-					pickupClass = "rack_energy";
-					namePrefix	= "q3_blaster_ammo_pickup_";
-					quantityKey = "inv_ammo_blaster";
-					break;
-				default:
-					return false;
-			}
-			out.Text( "{\n\"classname\" \"" );
-			out.Text( pickupClass );
-			out.Text( "\"\n\"name\" \"" );
-			out.Text( namePrefix );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ||
-				 ( settings.entities && !settings.multiplayerArena &&
-				   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags",
-									   "source_spawnflags" ) ) ) {
-				return false;
-			}
-			if ( runner.targetName[ 0 ] != '\0' ) {
-				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
-					out.Text( "\"no_respawn\" \"1\"\n" );
-				}
-				out.Text( "\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-				out.Text( "\"\n" );
-			}
-			int pickupFlags = runner.pickupSuspended ? 1 : 0;
-			if ( settings.entities ) {
-				bool  found;
-				float flags = 0;
-				if ( !settings.entities->Scalar( runner.sourceEntity, "spawnflags", flags, found ) || flags < 0 ||
-					 flags > 65535 || flags != int( flags ) ||
-					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "target", "source_target" ) ||
-					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "classname",
-										 "source_classname" ) ) {
-					return false;
-				}
-				pickupFlags |= int( flags );
-			}
-			WritePickupActivation( out, runner, pickupFlags );
-			if ( quantityKey != NULL && runner.pickupCount > 0 ) {
-				out.Text( "\"" );
-				out.Text( quantityKey );
-				out.Text( "\" \"" );
-				out.Integer( runner.pickupCount );
-				out.Text( "\"\n" );
-			}
-			if ( !out.SkillExclusions( runner.excludedSkills ) ) {
-				return false;
-			}
-			WritePickupOrigin( out, runner );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.omitHazard ) {
-			continue;
-		}
-		if ( runner.plantedBomb ) {
-			if ( !runner.placedModel[ 0 ] || runner.modelFrames < 1 ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"planted_bomb\"\n\"name\" \"q3_planted_bomb_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"" );
-			out.Text( runner.placedModel );
-			out.Text( "\"\n\"model_frames\" \"" );
-			out.Integer( runner.modelFrames );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n\"snd_run\" \"" );
-			out.Text( runner.bombRunSound );
-			out.Text( "\"\n\"snd_disarm\" \"" );
-			out.Text( runner.breakableSound );
-			out.Text( "\"\n\"forcevisible\" \"" );
-			out.Integer( runner.forceVisible ? 1 : 0 );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.tripMine ) {
-			out.Text( settings.academyScene ? "{\n\"classname\" \"academy_tripmine\"\n\"name\" \"q3_tripmine_"
-											: "{\n\"classname\" \"base_tripmine\"\n\"name\" \"q3_tripmine_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n\"tripmine_start_on\" \"" );
-			out.Integer( runner.tripMineStartOn ? 1 : 0 );
-			out.Text( "\"\n\"source_spawnflags\" \"" );
-			out.Integer( runner.tripMineFlags );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n\"source_delay\" \"" );
-			out.Scalar( runner.delay );
-			out.Text( "\"\n" );
-			out.VectorKey( "tripmine_angles", runner.placedAngles );
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.baseSecurityPanel ) {
-			out.Text( "{\n\"classname\" \"base_security_panel\"\n\"name\" \"q3_base_security_panel_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"security_key\" \"key" );
-			out.Integer( runner.securityKey >= 2 ? runner.securityKey : 1 );
-			if ( runner.securityKey >= 2 ) {
-				out.Text( "\"\n\"security_inventory_name\" \"#str_" );
-				out.Integer( 981107 + runner.securityKey );
-			}
-			out.Text( "\"\n\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.lookPoint ) {
-			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_look_point_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.cameraTrackCorner ) {
-			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_camera_path_" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"camera_track_corner\" \"1\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"camera_track_next\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.referenceTag ) {
-			out.Text( "{\n\"classname\" \"" );
-			out.Text( runner.cameraTag ? "func_cameraview" : "info_map_marker" );
-			out.Text( "\"\n\"ref_tag_name\" \"" );
-			out.Text( runner.targetName );
-			// Keep the first public alias. Duplicate markers still need distinct native names.
-			bool duplicate = false;
-			for ( int prior = 0; prior < i; ++prior ) {
-				const mapScriptRunner_t &other = settings.scriptRunners[ prior ];
-				if ( other.referenceTag && !other.tagOwner[ 0 ] &&
-					 !idStr::Icmp( runner.targetName, other.targetName ) ) {
-					duplicate = true;
-					break;
-				}
-			}
-			if ( duplicate && !runner.tagOwner[ 0 ] ) {
-				out.Text( "\"\n\"name\" \"q3_ref_duplicate_" );
-				out.Integer( runner.sourceEntity );
-			} else if ( runner.tagOwner[ 0 ] ) {
-				out.Text( "\"\n\"ownername\" \"" );
-				out.Text( runner.tagOwner );
-				out.Text( "\"\n\"name\" \"q3_ref_owned_" );
-				out.Integer( runner.sourceEntity );
-			} else {
-				out.Text( "\"\n\"name\" \"q3_ref_tag_" );
-				out.Text( runner.targetName );
-			}
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"ref_tag\" \"1\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( runner.cameraTag ) {
-				out.Text( "\"ignore_enemies\" \"1\"\n\"rotation\" \"" );
-				for ( int i = 0; i < 9; ++i ) {
-					if ( i > 0 ) {
-						out.Text( " " );
-					}
-					out.Scalar( runner.cameraAxis[ i ] );
-				}
-				out.Text( "\"\n" );
-			}
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.combatPoint ) {
-			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_combat_point_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"combat_point\" \"1\"\n\"spawnflags\" \"" );
-			out.Integer( runner.combatPointFlags );
-			out.Text( "\"\n" );
-			if ( !WriteAcademyNodeTargets( out, settings, runner.sourceEntity ) ) {
-				return false;
-			}
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.navGoalSize > 0 ) {
-			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_navgoal_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"navgoal_name\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"navgoal_half_width\" \"" );
-			out.Integer( runner.navGoalSize );
-			out.Text( "\"\n\"navgoal_radius\" \"" );
-			out.Scalar( runner.navGoalRadius );
-			out.Text( "\"\n\"navgoal_solid_ok\" \"" );
-			out.Text( runner.navGoalSolidOK ? "1\"\n" : "0\"\n" );
-			if ( !out.SkillExclusions( runner.excludedSkills ) ) {
-				return false;
-			}
-			if ( settings.entities && runner.sourceEntity > 0 && runner.sourceEntity < settings.entities->Count( ) &&
-				 !WriteNavigationKeys( out, *settings.entities, runner.sourceEntity ) ) {
-				return false;
-			}
-			if ( !WriteAcademyNodeTargets( out, settings, runner.sourceEntity ) ) {
-				return false;
-			}
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.locationName[ 0 ] != '\0' ) {
-			if ( !WriteCampaignLocation( bsp, out, settings, report, runner ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.staticFrameModel ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_frame_model_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_script_targetname\" \"" );
-			out.Text( runner.scriptTargetName );
-			out.Text( "\"\n\"solid\" \"1\"\n\"shader_frames\" \"1\"\n\"anim_end\" \"" );
-			out.Integer( runner.shaderEndFrame );
-			out.Text( "\"\n\"model\" \"" );
-			out.Text( runner.scriptedModel );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.staticFrameYaw );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
-			out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.alternateModel[ 0 ] != '\0' ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"solid\" \"0\"\n\"model\" \"" );
-			out.Text( runner.scriptedModel );
-			out.Text( "\"\n\"model_alternate\" \"" );
-			out.Text( runner.alternateModel );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.scriptedMover && runner.scriptedModel[ 0 ] != '\0' ) {
-			out.Text( "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"scripted_mover\" \"1\"\n" );
-			out.Text( runner.cinematicCrystal || runner.visualMover ? "\"solid\" \"0\"\n" : "\"solid\" \"1\"\n" );
-			if ( runner.visualMover ) {
-				out.Text( "\"nopush\" \"1\"\n\"cinematic\" \"1\"\n" );
-			}
-			out.Text( "\"model\" \"" );
-			out.Text( runner.scriptedModel );
-			out.Text( "\"\n\"source_script_targetname\" \"" );
-			out.Text( runner.scriptTargetName );
-			out.Text( "\"\n" );
-			for ( int slot = 0; slot < 2; ++slot ) {
-				if ( runner.scriptedModelParms[ slot ][ 0 ] != '\0' ) {
-					out.Text( "\"source_parm" );
-					out.Integer( slot + 1 );
-					out.Text( "\" \"" );
-					out.Text( runner.scriptedModelParms[ slot ] );
-					out.Text( "\"\n" );
-				}
-			}
-			if ( runner.cinematicCrystal ) {
-				out.Text( "\"nopush\" \"1\"\n\"cinematic_crystal\" \"1\"\n\"angle\" \"" );
-				out.Scalar( runner.cinematicCrystalYaw );
-				out.Text( "\"\n" );
-			}
-			if ( settings.entities &&
-				 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
-				   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
-				return false;
-			}
-			WriteMoverRoffs( out, runner );
-			out.VectorKey( "origin", runner.origin );
-			if ( runner.crystalPod ) {
-				out.VectorKey( "source_origin", runner.origin );
-				out.Text( "\"source_mover_speed\" \"15\"\n\"health\" \"20\"\n"
-						  "\"mover_death_damage\" \"damage_crystal_pod\"\n" );
-			}
-			out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
-			out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.shotSwitch ) {
-			out.Text( "{\n\"classname\" \"breakable\"\n\"name\" \"q3_shot_switch_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"breakable\" \"1\"\n\"bmodel\" \"1\"\n\"shot_switch\" \"1\"\n\"health\" \"1\"\n"
-					  "\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "mins", runner.shotSwitchBounds[ 0 ] );
-			out.VectorKey( "maxs", runner.shotSwitchBounds[ 1 ] );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.noDrawBreakable ) {
-			if ( !runner.breakable || runner.breakableHealth != 0 || runner.breakableHeavy ||
-				 runner.targetName[ 0 ] == '\0' ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			if ( !out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
-							"\"breakable\" \"1\"\n\"health\" \"0\"\n}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.breakableModel[ 0 ] != '\0' || runner.gasTank ) {
-			if ( runner.gasTank && runner.placedModel[ 0 ] == '\0' ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( runner.gasTank ? "{\n\"classname\" \"gas_tank\"\n\"name\" \"q3_breakable_"
-									 : "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"" );
-			out.Text( runner.gasTank ? runner.placedModel : runner.breakableModel );
-			if ( runner.breakableWreck != NULL ) {
-				out.Text( "\"\n\"broken_model\" \"" );
-				out.Text( runner.breakableWreck );
-			}
-			if ( runner.gasTank ) {
-				out.Text( "\"\n\"source_class\" \"misc_gas_tank\"\n\"splashRadius\" \"" );
-				out.Integer( runner.gasRadius );
-				out.Text( "\"\n\"splashDamage\" \"" );
-				out.Integer( runner.gasDamage );
-				out.Text( "\"\n\"fx_gas\" \"" );
-				out.Text( runner.gasEffect );
-				out.Text( "\"\n\"fx_flame\" \"" );
-				out.Text( runner.gasFlame );
-			}
-			if ( runner.targetName[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-			}
-			if ( runner.forceVisible ) {
-				out.Text( "\"\n\"forcevisible\" \"1" );
-			}
-			out.Text( "\"\n\"solid\" \"1\"\n\"breakable\" \"1\"\n\"health\" \"" );
-			out.Integer( runner.breakableHealth );
-			out.Text( "\"\n\"breakable_splash\" \"" );
-			out.Text( runner.breakableUsesAuthoredBounds || runner.gasTank ? "" : "damage_bridge_crate" );
-			out.Text( "\"\n\"fx_break\" \"effects/explosions/surface/medium.fx" );
-			out.Text( "\"\n\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			out.Text( "\"\n\"snd_break\" \"" );
-			out.Text( runner.breakableSound );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			if ( runner.breakableUsesAuthoredBounds ) {
-				out.Text( "\"\n\"shot_only\" \"1\"\n\"unlock_damage_on_use\" \"1\"\n" );
-				out.VectorKey( "mins", runner.scriptedModelBounds[ 0 ] );
-				out.VectorKey( "maxs", runner.scriptedModelBounds[ 1 ] );
-			} else {
-				out.Text( runner.gasTank ? "\"\n\"mins\" \"-4 -4 0\"\n\"maxs\" \"4 4 40\"\n"
-										 : "\"\n\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"\n" );
-			}
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.navigationObstacleModel > 0 ) {
-			bspModel_t model;
-			if ( !bsp.ReadModel( runner.navigationObstacleModel, model ) || model.brushCount == 0 ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"q3_navigation_obstacle_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"start_on\" \"0\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n" );
-			if ( !WriteCampaignBrushes( bsp, model, "textures/editor/aasobstacle", out, settings, report ) ||
-				 !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.toggleActorClipModel > 0 ) {
-			bspModel_t model;
-			if ( runner.targetName[ 0 ] == '\0' || !bsp.ReadModel( runner.toggleActorClipModel, model ) ||
-				 model.surfaceCount != 0 || model.brushCount <= 0 ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"q3_usable_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"solid\" \"0\"\n\"toggle_actor_clip\" \"1\"\n\"hide\" \"" );
-			out.Text( runner.inactive ? "1\"\n" : "0\"\n" );
-			char material[ 512 ];
-			idStr::snPrintf( material, sizeof( material ), "%s/filtered_3", settings.materialPrefix );
-			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report ) || !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.usableModel > 0 ) {
-			bspModel_t model;
-			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
-				 !bsp.ReadModel( runner.usableModel, model ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			const bool activationOnlyBreakable =
-				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
-			// CM_ModelContents includes the inline model's patches independently
-			// of its brushes. A damageable Siege receiver needs actual collision.
-			const bool editable		  = settings.entityTextureMatrix != NULL && !placedBrushMover;
-			const bool patchBreakable = !model.brushCount && editable && settings.brushMaterials &&
-										settings.academyScene && settings.multiplayerArena && runner.siegeBrush &&
-										runner.breakable && !activationOnlyBreakable;
-			if ( model.brushCount == 0 && !runner.railMover && !runner.worldBrush && !runner.shaderFrames &&
-				 !runner.hologram && !runner.breakableThin && !runner.projectileShield &&
-				 !( ( activationOnlyBreakable || patchBreakable ) && model.surfaceCount > 0 ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			const char *spawn = "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_";
-			if ( runner.worldBrush ) {
-				spawn = "{\n\"classname\" \"world_usable\"\n\"name\" \"q3_usable_";
-			} else if ( runner.toggleFloor ) {
-				spawn = "{\n\"classname\" \"toggle_floor\"\n\"aas_walkable\" \"1\"\n\"toggle_actor_clip\" "
-						"\"1\"\n\"name\" \"q3_usable_";
-			}
-			if ( runner.platform ) {
-				spawn = "{\n\"classname\" \"world_binary\"\n\"name\" \"q3_plat_";
-			} else if ( runner.binaryButton ) {
-				spawn = "{\n\"classname\" \"world_binary\"\n\"name\" \"q3_mover_";
-			} else if ( runner.periodicMover ) {
-				spawn = "{\n\"classname\" \"world_periodic\"\n\"name\" \"q3_mover_";
-			} else if ( runner.railMover ) {
-				spawn = "{\n\"classname\" \"rail_mover\"\n\"name\" \"q3_mover_";
-			} else if ( runner.brushTrain ) {
-				spawn = "{\n\"classname\" \"train\"\n\"name\" \"q3_mover_";
-			} else if ( runner.slidingDoor ) {
-				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
-			} else if ( runner.scriptedMover ) {
-				spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
-			} else if ( runner.breakableGlass ) {
-				spawn = "{\n\"classname\" \"glass_pane\"\n\"name\" \"q3_breakable_";
-			} else if ( runner.campaignBrush ) {
-				spawn = "{\n\"classname\" \"campaign_brush\"\n\"name\" \"q3_breakable_";
-			} else if ( runner.siegeBrush ) {
-				spawn = "{\n\"classname\" \"siege_brush\"\n\"name\" \"q3_breakable_";
-			} else if ( runner.breakable ) {
-				spawn = "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_";
-			}
-			out.Text( spawn );
-			out.Integer( runner.sourceEntity );
-			const bool hasCollision = ( model.brushCount > 0 || patchBreakable ) && !runner.hologram;
-			const bool thinProxy	= runner.breakableThin && !hasCollision;
-			const bool shieldProxy	= runner.projectileShield && !hasCollision;
-			WriteMoverModel( out, settings, runner, placedBrushMover, editable, hasCollision );
-			out.Text( "\"\n\"solid\" \"" );
-			out.Text( !runner.railMover && ( hasCollision || thinProxy || shieldProxy ) ? "1" : "0" );
-			if ( runner.projectileShield && !shieldProxy ) {
-				out.Text( "\"\n\"forcefield\" \"1" );
-			}
-			if ( thinProxy || shieldProxy ) {
-				float minimum[ 3 ];
-				float maximum[ 3 ];
-				for ( int axis = 0; axis < 3; ++axis ) {
-					const float center = ( model.minimum[ axis ] + model.maximum[ axis ] ) * 0.5f;
-					minimum[ axis ]	   = fminf( model.minimum[ axis ], center - 0.5f );
-					maximum[ axis ]	   = fmaxf( model.maximum[ axis ], center + 0.5f );
-				}
-				out.Text( "\"\n" );
-				out.VectorKey( "mins", minimum );
-				out.VectorKey( "maxs", maximum );
-				out.Text( thinProxy ? "\"breakable_thin\" \"1" : "\"forcefield\" \"1" );
-			}
-			bool manual = false;
-			if ( runner.platform || runner.binaryButton || runner.periodicMover || runner.brushTrain ||
-				 runner.railMover ) {
-				out.Text( "\"\n" );
-				out.VectorKey( "origin", runner.origin );
-				if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
-					return false;
-				}
-				if ( runner.periodicMover && settings.multiplayerArena && settings.academyScene && settings.entities ) {
-					const int			  index = runner.sourceEntity;
-					const entityString_t *type	= settings.entities->Find( index, "classname" );
-					if ( type && settings.entities->Equal( *type, "func_rotating" ) ) {
-						if ( !WriteChunkKeys( out, *settings.entities, index ) ||
-							 !WriteTargetString( out, *settings.entities, index, "delay", "delay" ) ||
-							 !WriteTargetString( out, *settings.entities, index, "teamnodmg", "teamnodmg" ) ||
-							 !WriteTargetString( out, *settings.entities, index, "showhealth", "showhealth" ) ) {
-							return false;
-						}
-						WriteVolumeCues( out, settings, index );
-					}
-				}
-				if ( runner.doorSoundSet ) {
-					const char *const keys[] = { "snd_open", "snd_move", "snd_opened", "snd_close", "snd_closed" };
-					const int		  cues[] = { 0, 1, 2, 0, 2 };
-					for ( int j = 0; j < 5; ++j ) {
-						out.Text( "\"" );
-						out.Text( keys[ j ] );
-						out.Text( "\" \"" );
-						out.Text( runner.doorSounds[ cues[ j ] ] );
-						out.Text( "\"\n" );
-					}
-				}
-				if ( runner.periodicMover && settings.multiplayerArena && settings.academyScene && settings.entities &&
-					 AsteroidTemplate( *settings.entities, runner ) &&
-					 !WriteAsteroidDef( out, settings, runner, editable, hasCollision, report,
-										asteroidDeclarations ) ) {
-					return false;
-				}
-				if ( runner.railMover ) {
-					out.VectorKey( "rail_mins", model.minimum );
-					out.VectorKey( "rail_maxs", model.maximum );
-				}
-				out.Text( "\"q3_mover\" \"1" );
-			} else if ( runner.scriptedMover ) {
-				out.Text( runner.collisionOnlyMover ? "\"\n\"cinematic\" \"1\"\n" : "\"\n" );
-				out.VectorKey( "origin", runner.origin );
-				if ( runner.inactive ) {
-					out.Text( "\"hide\" \"1\"\n\"toggle_mover\" \"1\"\n" );
-				}
-				const char *callback = runner.Behavior( "mover_use_function" );
-				if ( runner.moverUseCallback && !*callback ) {
-					report.error = MAP_BAD_INPUT;
-					return false;
-				}
-				if ( *callback ) {
-					out.VectorKey( "source_origin", runner.origin );
-					out.Text( "\"mover_use_function\" \"" );
-					out.Text( callback );
-					out.Text( "\"\n\"source_use_script\" \"" );
-					out.Text( runner.sourceScript );
-					out.Text( "\"\n" );
-				}
-				if ( settings.entities &&
-					 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
-					   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
-					return false;
-				}
-				if ( runner.scriptedRoffs.Num( ) > 0 ) {
-					WriteMoverRoffs( out, runner );
-				}
-				out.Text( "\"scripted_mover\" \"1" );
-				if ( runner.walkwayRoffBreak ) {
-					out.Text( "\"\n\"roff_hall_break\" \"1" );
-				}
-				if ( runner.doorDamage > 0.0f ) {
-					out.Text( "\"\n\"damage\" \"" );
-					out.Scalar( runner.doorDamage );
-					out.Text( "\"\n\"def_crush\" \"damage_tower_crush" );
-				}
-				if ( runner.doorSoundSet ) {
-					const char *const keys[] = { "snd_move_start", "snd_move", "snd_stopped" };
-					for ( int cue = 0; cue < 3; ++cue ) {
-						out.Text( "\"\n\"" );
-						out.Text( keys[ cue ] );
-						out.Text( "\" \"" );
-						out.Text( runner.doorSounds[ cue ] );
-					}
-				}
-				if ( runner.hologram ) {
-					out.Text( "\"\n\"nopush\" \"1\"\n\"cinematic\" \"1" );
-				}
-			} else if ( runner.slidingDoor ) {
-				out.Text( "\"\n" );
-				if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
-					return false;
-				}
-				out.Text( "\"unpadded_travel\" \"1" );
-				// Academy touch doors keep moving while a scripted camera owns the view.
-				if ( settings.academyScene ) {
-					out.Text( "\"\n\"cinematic\" \"1" );
-				}
-				if ( runner.doorStartOpen ) {
-					out.Text( "\"\n\"start_open\" \"1" );
-				}
-				out.Text( "\"\n\"movedir\" \"" );
-				out.Scalar( runner.doorDirection );
-				out.Text( "\"\n\"speed\" \"" );
-				out.Scalar( runner.doorSpeed );
-				out.Text( "\"\n\"lip\" \"" );
-				out.Scalar( runner.doorLip );
-				out.Text( "\"\n\"damage\" \"" );
-				out.Scalar( runner.doorDamage );
-				out.Text( "\"\n\"wait\" \"" );
-				// Negative waits retire the use function even on toggle doors.
-				out.Scalar( runner.wait );
-				if ( runner.doorToggle ) {
-					out.Text( "\"\n\"toggle\" \"1" );
-				}
-				out.Text( "\"\n\"locked\" \"" );
-				out.Text( runner.doorLocked ? "2" : "0" );
-				if ( runner.doorCrusher ) {
-					out.Text( "\"\n\"crusher\" \"1" );
-				}
-				out.Text( "\"\n\"no_touch\" \"" );
-				out.Text( ( !runner.doorLocked && ( manual || runner.targetName[ 0 ] != '\0' ) ) ? "1" : "0" );
-				if ( runner.doorTeam[ 0 ] != '\0' ) {
-					out.Text( "\"\n\"team\" \"" );
-					out.Text( runner.doorTeam );
-				}
-				const char *const targetKeys[] = { "door_on_opening", "door_on_opened", "door_on_closed" };
-				for ( int target = 0; target < 3; ++target ) {
-					if ( runner.doorTargets[ target ][ 0 ] != '\0' ) {
-						out.Text( "\"\n\"" );
-						out.Text( targetKeys[ target ] );
-						out.Text( "\" \"" );
-						out.Text( runner.doorTargets[ target ] );
-					}
-				}
-				if ( runner.doorSoundSet ) {
-					const char *const keys[] = { "snd_open", "snd_close", "snd_move", "snd_opened", "snd_closed" };
-					const int		  cues[] = { 0, 0, 1, 2, 2 };
-					for ( int cue = 0; cue < 5; ++cue ) {
-						out.Text( "\"\n\"" );
-						out.Text( keys[ cue ] );
-						out.Text( "\" \"" );
-						out.Text( runner.doorSounds[ cues[ cue ] ] );
-					}
-				}
-			} else if ( runner.breakable ) {
-				if ( !hasCollision && !thinProxy ) {
-					out.Text( "\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1" );
-				}
-				out.Text( "\"\n\"breakable\" \"1\"\n\"health\" \"" );
-				out.Integer( runner.breakableHealth );
-				// DoImpact checks the source brush flags independently of collision proxies.
-				if ( settings.entities && runner.sourceEntity >= 0 &&
-					 runner.sourceEntity < settings.entities->Count( ) ) {
-					float value = 0;
-					bool  found = false;
-					if ( settings.entities->Scalar( runner.sourceEntity, "spawnflags", value, found ) && found ) {
-						out.Text( "\"\n\"q3_spawnflags\" \"" );
-						out.Scalar( value );
-					}
-					if ( settings.entities->Scalar( runner.sourceEntity, "material", value, found ) && found ) {
-						out.Text( "\"\n\"q3_material\" \"" );
-						out.Scalar( value );
-					}
-					if ( runner.campaignBrush ) {
-						out.Text( "\"\n" );
-						WriteDebrisCues( out, settings, runner.sourceEntity );
-						if ( !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
-							return false;
-						}
-						const char *keys[] = { "NPC_targetname", "delay",		 "wait",
-											   "splashDamage",	 "splashRadius", "radius" };
-						for ( const char *key : keys ) {
-							if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, key, key ) ) {
-								return false;
-							}
-						}
-						out.Text( "\"source_classname\" \"func_breakable" );
-						if ( runner.triggerSound[ 0 ] ) {
-							out.Text( "\"\n\"snd_explode\" \"" );
-							out.Text( runner.triggerSound );
-						}
-						if ( runner.usableCallback ) {
-							out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
-															: "\"\n\"function\" \"icarus_runner_" );
-							out.Integer( runner.sourceEntity );
-						}
-					}
-					if ( runner.siegeBrush && !settings.academyScene ) {
-						out.Text( "\"\n" );
-						WriteDebrisCues( out, settings, runner.sourceEntity );
-						out.Text( "\"source_classname\" \"func_breakable" );
-					} else if ( runner.siegeBrush ) {
-						out.Text( "\"\n" );
-						// WriteSiegeHealing already writes all the receiver's media.
-						if ( !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
-							 !WriteChunkKeys( out, *settings.entities, runner.sourceEntity ) ||
-							 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",
-												 "npc_targetname" ) ) {
-							return false;
-						}
-						out.Text( "\"source_classname\" \"func_breakable" );
-						const char *key =
-							settings.entities->Find( runner.sourceEntity, "teamuser" ) ? "teamuser" : "alliedteam";
-						if ( !settings.entities->Scalar( runner.sourceEntity, key, value, found ) ) {
-							report.error = MAP_BAD_INPUT;
-							return false;
-						}
-						if ( found ) {
-							out.Text( "\"\n\"alliedTeam\" \"" );
-							out.Scalar( value );
-						}
-					}
-				}
-				if ( runner.siegeBrush ) {
-					if ( runner.breakableSplashDamage > 0 ) {
-						out.Text( "\"\n\"splashDamage\" \"" );
-						out.Integer( runner.breakableSplashDamage );
-						out.Text( "\"\n\"splashRadius\" \"" );
-						out.Integer( runner.breakableSplashRadius );
-						if ( runner.triggerSound[ 0 ] ) {
-							out.Text( "\"\n\"snd_explode\" \"" );
-							out.Text( runner.triggerSound );
-						}
-					}
-					out.Text( "\"\n\"teamnodmg\" \"" );
-					out.Integer( runner.teamNoDamage );
-					out.Text( "\"\n\"teamowner\" \"" );
-					out.Integer( runner.teamOwner );
-					out.Text( "\"\n\"delay\" \"" );
-					out.Scalar( runner.delay );
-					out.Text( "\"\n\"wait\" \"" );
-					out.Scalar( runner.wait );
-					if ( runner.useNotBreak ) {
-						out.Text( "\"\n\"use_not_break\" \"1" );
-					}
-					if ( runner.showHealth ) {
-						out.Text( "\"\n\"showhealth\" \"1" );
-					}
-				}
-				if ( runner.breakableSound[ 0 ] != '\0' ) {
-					out.Text( "\"\n\"snd_break\" \"" );
-					out.Text( runner.breakableSound );
-				}
-				out.Text( "\"\n\"source_target\" \"" );
-				out.Text( runner.relayTarget );
-				if ( runner.painTarget[ 0 ] != '\0' ) {
-					out.Text( "\"\n\"paintarget\" \"" );
-					out.Text( runner.painTarget );
-				}
-				if ( runner.breakableGrate ) {
-					out.Text( "\"\n\"breakable_grate\" \"1" );
-				}
-				if ( runner.breakableSaberOnly ) {
-					out.Text( "\"\n\"damage_filter\" \"saber" );
-				}
-				if ( runner.breakableHeavy ) {
-					out.Text( "\"\n\"damage_filter\" \"heavy" );
-					if ( !runner.breakableNoExplosion && !( runner.siegeBrush && settings.academyScene ) ) {
-						out.Text( "\"\n\"fx_break\" \"effects/explosions/surface/medium.fx" );
-					}
-				} else if ( runner.breakableGlass ) {
-					if ( runner.usableCallback ) {
-						out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
-														: "\"\n\"function\" \"icarus_runner_" );
-						out.Integer( runner.sourceEntity );
-					}
-					if ( runner.inactive ) {
-						out.Text( "\"\n\"inactive\" \"1" );
-					}
-					if ( runner.playerUseBrush ) {
-						out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1" );
-					}
-					if ( settings.multiplayerArena && settings.entities ) {
-						out.Text( "\"\n" );
-						if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "maxshards",
-												 "maxshards" ) ) {
-							return false;
-						}
-						out.Text( "\"source_classname\" \"func_glass" );
-					}
-					out.Text( "\"\n" );
-					if ( !WriteGlassFaces( out, bsp, model, runner, settings.multiplayerArena ) ) {
-						return false;
-					}
-					out.Text( "\"breakable_glass\" \"1\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );
-				} else if ( runner.breakableThin ) {
-					out.Text( "\"\n\"fx_break\" \"effects/jk2/bryar_impact.fx" );
-				}
-			} else {
-				out.Text( "\"\n\"hide\" \"" );
-				out.Text( runner.inactive ? "1" : "0" );
-				if ( !runner.worldBrush && runner.playerUseBrush ) {
-					out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1\"\n\"source_target\" \"" );
-					out.Text( runner.relayTarget );
-					if ( runner.wait > 0 ) {
-						out.Text( "\"\n\"use_cooldown_ms\" \"" );
-						out.Integer( int( runner.wait * 1000.0f + 0.5f ) );
-					}
-				}
-				if ( runner.toggleBrushOutput ) {
-					out.Text( "\"\n\"toggle_brush_output\" \"1\"\n\"source_target\" \"" );
-					out.Text( runner.relayTarget );
-				}
-				if ( runner.securityDisplay ) {
-					out.Text( "\"\n\"visibility_group\" \"kejim_security_display" );
-				}
-				if ( !runner.worldBrush && runner.shaderFrames ) {
-					out.Text( "\"\n\"shader_frames\" \"1\"\n\"anim_end\" \"" );
-					out.Integer( runner.shaderEndFrame );
-					if ( runner.shaderEndFrame > 0 ) {
-						out.Text( "\"\n\"shaderParm8\" \"1" );
-					}
-					if ( runner.usableCallback ) {
-						out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
-														: "\"\n\"function\" \"icarus_runner_" );
-						out.Integer( runner.sourceEntity );
-					}
-					if ( runner.relayTarget[ 0 ] != '\0' ) {
-						out.Text( "\"\n\"source_target\" \"" );
-						out.Text( runner.relayTarget );
-					}
-				}
-			}
-			if ( runner.worldBrush ) {
-				// Keep use semantics on scripted movers too. Their animator and origin
-				// still belong to the native mover, independent of activation state.
-				if ( !runner.scriptedMover && ( runner.origin[ 0 ] || runner.origin[ 1 ] || runner.origin[ 2 ] ) ) {
-					out.Text( "\"\n" );
-					out.VectorKey( "origin", runner.origin );
-					out.Text( "\"source_classname\" \"" );
-				} else {
-					out.Text( "\"\n\"source_classname\" \"" );
-				}
-				out.Text( runner.wallBrush ? "func_wall" : runner.staticBrush ? "func_static" : "func_usable" );
-				out.Text( "\"\n\"source_spawnflags\" \"" );
-				out.Integer( runner.brushFlags );
-				out.Text( "\"\n\"source_target\" \"" );
-				out.Text( runner.relayTarget );
-				out.Text( "\"\n\"source_target2\" \"" );
-				out.Text( runner.brushTarget2 );
-				out.Text( "\"\n\"wait\" \"" );
-				out.Scalar( runner.wait );
-				out.Text( "\"\n\"delay\" \"" );
-				out.Scalar( runner.delay );
-				if ( runner.brushHealth ) {
-					out.Text( "\"\n\"health\" \"" );
-					out.Integer( runner.brushHealth );
-				}
-				if ( runner.painTarget[ 0 ] ) {
-					out.Text( "\"\n\"paintarget\" \"" );
-					out.Text( runner.painTarget );
-				}
-				// Usable owns the initial shader parameters. ICARUS also
-				// needs the frame capability when it changes them later.
-				if ( runner.shaderFrames ) {
-					out.Text( "\"\n\"shader_frames\" \"1" );
-				}
-				if ( runner.shaderEndFrame ) {
-					out.Text( "\"\n\"anim_end\" \"" );
-					out.Integer( runner.shaderEndFrame );
-				}
-				if ( runner.usableCallback ) {
-					out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
-													: "\"\n\"function\" \"icarus_runner_" );
-					out.Integer( runner.sourceEntity );
-				}
-			}
-			out.Text( "\"\n\"source_targetname\" \"" );
-			// Native mover teams receive the authored USE once through their master.
-			out.Text( runner.doorTeamMember ? "" : runner.targetName );
-			out.Text( "\"\n\"source_script_targetname\" \"" );
-			out.Text( runner.scriptTargetName );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n" );
-			if ( patchBreakable || ( runner.campaignBrush && runner.namedRoffs.Num( ) ) ) {
-				out.VectorKey( "origin", runner.origin );
-			}
-			WriteNamedRoffs( out, runner );
-			if ( !WriteMoverAttachment( out, settings, runner ) ||
-				 ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) ) {
-				return false;
-			}
-			if ( runner.forceVisible ) {
-				out.Text( "\"forcevisible\" \"1\"\n" );
-			}
-			if ( runner.wallBrush ) {
-				if ( settings.academyScene && !settings.multiplayerArena ) {
-					out.Text( "\"KeepContents\" \"1\"\n" );
-				}
-				if ( runner.playerUseBrush ) {
-					out.Text( "\"player_use_brush\" \"1\"\n" );
-				}
-				if ( !settings.multiplayerArena && !out.SkillExclusions( runner.brushFlags >> 8 ) ) {
-					return false;
-				}
-			}
-			out.Text( "\"bmodel\" \"1\"\n" );
-			// CG_SetEntitySoundPosition uses the unrotated inline render bounds.
-			// The native clip may be an external brush, a thin proxy or absent.
-			float midpoint[ 3 ];
-			for ( int axis = 0; axis < 3; ++axis ) {
-				midpoint[ axis ] = model.minimum[ axis ] + 0.5f * ( model.maximum[ axis ] - model.minimum[ axis ] );
-			}
-			out.VectorKey( "q3_sound_midpoint", midpoint );
-			if ( runner.aimUse ) {
-				out.Text( "\"aim_use\" \"1\"\n" );
-			}
-			if ( !WriteCampaignNumericParms( out, runner ) ||
-				 ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena &&
-				   settings.entities && runner.worldBrush && runner.usableCallback &&
-				   !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) ) {
-				return false;
-			}
-			if ( editable ) {
-				const char *hiddenMaterial = hasCollision ? "textures/common/caulk" : "textures/common/nodraw";
-				const bool	localPatches =
-					runner.scriptedMover || runner.worldBrush || runner.namedRoffs.Num( ) || patchBreakable;
-				if ( !WriteCampaignBrushes( bsp, model, hiddenMaterial, out, settings, report,
-											runner.canonicalCoreShield, &runner ) ||
-					 !WritePatchCollision( bsp, model, settings, report, out, localPatches ? runner.origin : NULL,
-										   patchBreakable ) ) {
-					return false;
-				}
-			}
-			if ( !out.Text( "}\n" ) || !WriteMoverLight( out, settings, runner ) ) {
-				return false;
-			}
-			if ( editable || !hasCollision || runner.collisionOnlyMover || runner.externalBrushClip ) {
-				continue;
-			}
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_clip_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"q3_usable_clip_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0" );
-			out.Text( "\"\n" );
-			char material[ 512 ];
-			idStr::snPrintf( material, sizeof( material ), "%s/opaque", settings.materialPrefix );
-			if ( !WriteCampaignBrushes( bsp, model, material, out, settings, report, runner.canonicalCoreShield ) ||
-				 !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.cinematicSkip ) {
-			out.Text( "{\n\"classname\" \"script_runner\"\n\"name\" \"q3_skip_runner_" );
-			out.Integer( settings.academyScene ? runner.skipIndex : runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_parent_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_skip_runner_"
-											: "\"\n\"function\" \"icarus_skip_runner_" );
-			out.Integer( settings.academyScene ? runner.skipIndex : runner.sourceEntity );
-			out.Text( "\"\n\"source_script\" \"" );
-			out.Text( runner.sourceScript );
-			if ( !out.Text( "\"\n}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.nextMap[ 0 ] != '\0' ) {
-			out.Text( "{\n\"classname\" \"post_exit\"\n\"name\" \"q3_exit_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( runner.scriptTargetName[ 0 ] ) {
-				out.Text( "\"source_script_targetname\" \"" );
-				out.Text( runner.scriptTargetName );
-				out.Text( "\"\n" );
-			}
-			if ( runner.actorUseFunction[ 0 ] ) {
-				out.Text( "\"function\" \"" );
-				out.Text( runner.actorUseFunction );
-				out.Text( "\"\n" );
-			}
-			out.Text( "\"nextMap\" \"" );
-			out.Text( runner.nextMap );
-			if ( runner.nextMap[ 0 ] != '+' && !runner.campaignBoundary && runner.exitSpawnTarget[ 0 ] ) {
-				out.Text( "\"\n\"spawntarget\" \"" );
-				out.Text( runner.exitSpawnTarget );
-			}
-			const char *keys[]	 = { "tier_storyinfo", "storyhead", "saber_menu", "weapon_menu", "spawnflags" };
-			const char *values[] = { runner.tierStory, runner.storyHead, runner.saberMenu, runner.weaponMenu,
-									 runner.exitFlags };
-			for ( int field = 0; field < 5; ++field ) {
-				if ( values[ field ][ 0 ] ) {
-					out.Text( "\"\n\"" );
-					out.Text( keys[ field ] );
-					out.Text( "\" \"" );
-					out.Text( values[ field ] );
-				}
-			}
-			if ( runner.campaignBoundary ) {
-				out.Text( "\"\n\"campaign_boundary\" \"1" );
-			}
-			if ( !out.Text( "\"\n}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.beamTrainCount != 0 ) {
-			if ( runner.beamTrainCount < 2 || runner.beamTrainCount > MAX_KEJIM_BEAM_TRAIN_CORNERS ) {
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"moving_beam_target\"\n\"name\" \"q3_beam_target_" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"train_count\" \"" );
-			out.Integer( runner.beamTrainCount );
-			out.Text( runner.beamTrainLoop ? "\"\n\"train_loop\" \"1\"\n" : "\"\n\"train_loop\" \"0\"\n" );
-			out.Text( runner.beamTrainStartOn ? "\"train_start_on\" \"1\"\n" : "\"train_start_on\" \"0\"\n" );
-			if ( runner.linearAimTrain ) {
-				out.Text( "\"train_linear\" \"1\"\n" );
-			}
-			out.VectorKey( "origin", runner.origin );
-			for ( int j = 0; j < runner.beamTrainCount; ++j ) {
-				const mapBeamTrainCorner_t &corner = runner.beamTrainCorners[ j ];
-				char						key[ 48 ];
-				idStr::snPrintf( key, sizeof( key ), "train_corner_%d", j );
-				out.VectorKey( key, corner.origin );
-				idStr::snPrintf( key, sizeof( key ), "\"train_speed_%d\" \"", j );
-				out.Text( key );
-				out.Scalar( corner.speed );
-				out.Text( "\"\n" );
-				if ( corner.fire[ 0 ] != '\0' ) {
-					idStr::snPrintf( key, sizeof( key ), "\"train_fire_%d\" \"", j );
-					out.Text( key );
-					out.Text( corner.fire );
-					out.Text( "\"\n" );
-				}
-				if ( corner.wait != 0 ) {
-					idStr::snPrintf( key, sizeof( key ), "\"train_wait_%d\" \"", j );
-					out.Text( key );
-					out.Scalar( corner.wait );
-					out.Text( "\"\n" );
-				}
-				if ( corner.flags != 0 ) {
-					idStr::snPrintf( key, sizeof( key ), "\"train_flags_%d\" \"", j );
-					out.Text( key );
-					out.Scalar( corner.flags );
-					out.Text( "\"\n" );
-				}
-			}
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.tubeEffectStage != 0 ) {
-			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_tube_effect_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"loop\" \"1\"\n\"start_on\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" "
-					  "\"effects/jk2/base_tube" );
-			out.Integer( runner.tubeEffectStage );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		const bool fuelLoop = runner.fuelPulseLoop[ 0 ] != '\0';
-		if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ||
-			 runner.fuelSmoke ) {
-			const bool defaultCadence = runner.fuelPulseDelay == 200 && runner.fuelPulseJitter == 0;
-			const bool authoredJitter = ( runner.fuelPulseDelay == 2500 && runner.fuelPulseJitter == 750 ) ||
-										( runner.fuelPulseDelay == 3100 && runner.fuelPulseJitter == 500 );
-			if ( runner.targetName[ 0 ] == '\0' || ( !defaultCadence && !authoredJitter ) ||
-				 fuelLoop != ( defaultCadence && !runner.fuelSmoke ) ||
-				 ( runner.fuelPulseLarge && ( !defaultCadence || runner.fuelSmoke ) ) ||
-				 ( runner.fuelSmoke && ( !defaultCadence || strcmp( runner.targetName, "fuel_smoke" ) != 0 ||
-										 ( runner.sourceEntity != 948 && runner.sourceEntity != 1556 ) ) ) ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-			if ( runner.fuelSmoke ) {
-				out.Text( "effects/jk2/post_fuel_smoke" );
-				out.Text( "\"\n\"fuel_visual_only\" \"1" );
-			} else {
-				out.Text( runner.fuelPulseLarge ? "effects/jk2/post_fuel_jet_large" : "effects/jk2/post_fuel_jet" );
-			}
-			if ( fuelLoop ) {
-				out.Text( "\"\n\"snd_fuel_loop\" \"" );
-				out.Text( runner.fuelPulseLoop );
-			}
-			out.Text( "\"\n\"fuel_pulse\" \"1\"\n\"fuel_delay\" \"" );
-			out.Integer( runner.fuelPulseDelay );
-			out.Text( "\"\n\"fuel_jitter\" \"" );
-			out.Integer( runner.fuelPulseJitter );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "\"rotation\" \"" );
-			for ( int i = 0; i < 9; ++i ) {
-				if ( i != 0 ) {
-					out.Text( " " );
-				}
-				out.Scalar( runner.aimedEffectAxis[ i ] );
-			}
-			if ( !out.Text( "\"\n}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
-			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_hall_explosion_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-			out.Text( runner.walkwayExplosion );
-			out.Text( "\"\n\"start_on\" \"0\"\n\"rotation\" \"0 0 1 0 1 0 -1 0 0\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.coolantSteam != 0 || runner.tubeBurst || runner.hallSteam ) {
-			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
-			out.Text( runner.tubeBurst ? "q3_tube_burst_"
-									   : ( runner.hallSteam ? "q3_hall_steam_" : "q3_coolant_steam_" ) );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( runner.tubeBurst ? "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1" : "\"\n\"loop\" \"1" );
-			out.Text( "\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-			if ( runner.tubeBurst ) {
-				out.Text( "effects/jk2/base_tube_burst" );
-			} else if ( runner.hallSteam ) {
-				out.Text( "effects/jk2/post_hall_steam" );
-			} else {
-				out.Text( runner.coolantSteam == 1 ? "effects/jk2/base_coolant"
-												   : "effects/jk2/base_pressurized_steam" );
-			}
-			out.Text( runner.coolantSteamStartOn ? "\"\n\"start_on\" \"1\"\n" : "\"\n\"start_on\" \"0\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "\"rotation\" \"" );
-			for ( int i = 0; i < 9; ++i ) {
-				if ( i != 0 ) {
-					out.Text( " " );
-				}
-				out.Scalar( runner.aimedEffectAxis[ i ] );
-			}
-			if ( !out.Text( "\"\n}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.walkwayTrail ) {
-			out.Text( "{\n\"classname\" \"post_hall_trail\"\n\"name\" \"q3_hall_trail_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "trail_aim", runner.walkwayTrailAim );
-			if ( runner.walkwayTrailEffect != NULL ) {
-				out.Text( "\"fx_trail_pulse\" \"" );
-				out.Text( runner.walkwayTrailEffect );
-				out.Text( "\"\n" );
-			}
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.coreBeam ) {
-			const float haloOrigin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 20 };
-			const float haloEnd[ 3 ]	= { runner.fixedBeamEndpoint[ 0 ], runner.fixedBeamEndpoint[ 1 ],
-											runner.fixedBeamEndpoint[ 2 ] - 20 };
-			for ( int layer = 0; layer < 2; ++layer ) {
-				out.Text( "{\n\"classname\" \"fixed_beam\"\n\"name\" \"q3_core_beam_" );
-				out.Integer( runner.sourceEntity );
-				out.Text( layer == 0 ? "\"\n\"q3_source_entity\" \"" : "_halo\"\n\"q3_source_parent_entity\" \"" );
-				out.Integer( runner.sourceEntity );
-				out.Text( "\"\n\"source_targetname\" \"" );
-				out.Text( runner.targetName );
-				out.Text( "\"\n\"beam_visual_trace\" \"1\"\n\"beam_damage\" \"0\"\n"
-						  "\"beam_wait_ms\" \"200\"\n\"shader\" \"jkx/target_beam/core\"\n" );
-				out.Text( layer == 0 ? "\"width\" \"8\"\n\"beam_min_width\" \"6\"\n\"_color\" \"0.65 1 0.95\"\n"
-									 : "\"width\" \"40\"\n\"beam_min_width\" \"36\"\n\"_color\" \"0 0.5 0.3\"\n" );
-				out.VectorKey( "origin", layer == 0 ? runner.origin : haloOrigin );
-				out.VectorKey( "beam_endpoint", layer == 0 ? runner.fixedBeamEndpoint : haloEnd );
-				if ( !out.Text( "}\n" ) ) {
-					return false;
-				}
-			}
-			continue;
-		}
-		if ( runner.fixedBeam ) {
-			out.Text( "{\n\"classname\" \"fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"beam_damage\" \"" );
-			out.Integer( runner.fixedBeamDamage );
-			out.Text( "\"\n\"beam_wait_ms\" \"" );
-			out.Integer( runner.fixedBeamWait );
-			out.Text( "\"\n\"beam_random_ms\" \"" );
-			out.Integer( runner.fixedBeamRandom );
-			out.Text( "\"\n" );
-			if ( runner.electricalBeam ) {
-				out.Text( "\"beam_electrical\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
-						  "\"_color\" \"0.32 0.55 1\"\n" );
-				out.Text( runner.electricalBeamWide ? "\"width\" \"25\"\n\"beam_duration_ms\" \"500\"\n"
-													: "\"width\" \"5\"\n\"beam_duration_ms\" \"175\"\n" );
-				if ( !runner.electricalBeamWide ) {
-					out.Text( "\"fx_electrical\" \"effects/jk2/generator_sparks\"\n" );
-				}
-				if ( !runner.inactive ) {
-					out.Text( "\"beam_start_on\" \"1\"\n" );
-				}
-			}
-			if ( runner.mouseBolt ) {
-				out.Text( "\"mouse_bolt\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
-						  "\"width\" \"4\"\n\"_color\" \"0 0.502 0\"\n" );
-				for ( int i = 0; i < 3; ++i ) {
-					out.Text( "\"snd_mouse_bolt_" );
-					out.Integer( i );
-					out.Text( "\" \"" );
-					out.Text( runner.mouseBoltSounds[ i ] );
-					out.Text( "\"\n" );
-				}
-			}
-			out.VectorKey( "origin", runner.origin );
-			if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
-				out.VectorKey( "beam_endpoint", runner.fixedBeamEndpoint );
-			} else {
-				out.Text( "\"beam_target_alias\" \"" );
-				out.Text( runner.movingBeamTarget );
-				out.Text( "\"\n" );
-			}
-			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.secret ) {
-			if ( settings.multiplayerArena ) {
-				continue;
-			}
-			out.Text( "{\n\"classname\" \"secret\"\n\"name\" \"q3_secret_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"total_secrets\" \"" );
-			out.Integer( runner.count );
-			out.Text( "\"\n\"snd_secret\" \"" );
-			out.Text( runner.triggerSound );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.triggerModel > 0 ) {
-			if ( !WriteCampaignTrigger( bsp, runner, out, settings, report ) ) {
-				return false;
-			}
-			continue;
-		}
-		const bool relay = runner.counter || runner.checkpoint || runner.relayTarget[ 0 ] != '\0';
-		out.Text( relay ? "{\n\"classname\" \"relay\"\n\"name\" \"q3_relay_"
-						: "{\n\"classname\" \"script_runner\"\n\"name\" \"q3_runner_" );
-		out.Integer( runner.sourceEntity );
-		out.Text( "\"\n\"q3_source_entity\" \"" );
-		out.Integer( runner.sourceEntity );
-		if ( relay ) {
-			out.Text( "\"\n\"source_target\" \"" );
-			out.Text( runner.relayTarget );
-			if ( runner.counter ) {
-				out.Text( "\"\n\"counter_remaining\" \"" );
-				out.Integer( runner.count );
-				out.Text( "\"\n\"counter_target2\" \"" );
-				out.Text( runner.counterTarget2 );
-			}
-			if ( runner.checkpoint ) {
-				out.Text( "\"\n\"checkpoint\" \"1" );
-			}
-			if ( runner.changesActiveState ) {
-				out.Text( runner.activeState ? "\"\n\"set_active\" \"1" : "\"\n\"set_active\" \"0" );
-			}
-		}
-		const bool spawnOnly = runner.arenaRunner && runner.arenaSpawn && !runner.sourceScript[ 0 ];
-		if ( ( !relay && !spawnOnly ) || runner.relayCallback ) {
-			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
-											: "\"\n\"function\" \"icarus_runner_" );
-			out.Integer( runner.sourceEntity );
-			if ( !relay && runner.sourceScript[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_script\" \"" );
-				out.Text( runner.sourceScript );
-			}
-		}
-		out.Text( "\"\n\"source_targetname\" \"" );
-		out.Text( runner.targetName );
-		out.Text( "\"\n\"source_script_targetname\" \"" );
-		out.Text( runner.scriptTargetName );
-		out.Text( "\"\n\"count\" \"" );
-		out.Integer( runner.count );
-		out.Text( "\"\n\"delay\" \"" );
-		out.Scalar( runner.delay );
-		out.Text( "\"\n\"wait\" \"" );
-		out.Scalar( runner.wait );
-		out.Text( "\"\n" );
-		out.Text( runner.inactive ? "\"inactive\" \"1\"\n" : "" );
-		if ( runner.counter && settings.entities &&
-			 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags", "source_spawnflags" ) ||
-			   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "bounceCount", "bounceCount" ) ) ) {
-			return false;
-		}
-		out.Text( runner.runOnActivator ? "\"run_on_activator\" \"1\"\n" : "" );
-		if ( runner.excludedSkills != 0 ) {
-			out.Text( "\"spawn_excluded_skills\" \"" );
-			out.Integer( runner.excludedSkills );
-			out.Text( "\"\n" );
-		}
-		if ( !WriteArenaScriptFields( out, settings, runner ) || !WriteCampaignNumericParms( out, runner ) ) {
-			return false;
-		}
-		if ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena && settings.entities &&
-			 !runner.worldSpawn && !runner.cinematicSkip && runner.sourceScript[ 0 ] &&
-			 !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) {
-			return false;
-		}
-		if ( runner.worldSpawn ) {
-			// This runner has no spatial origin and must not seed a BSP flood.
-			out.Text( "\"world_spawn\" \"1\"\n" );
-		} else {
-			out.VectorKey( "origin", runner.origin );
-		}
-		out.Text( "}\n" );
-	}
+	return true;
+}
+
+static bool WriteMapEnvironment( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
 	for ( int i = 0; i < settings.sunCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;
@@ -6573,18 +6757,10 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 		out.VectorKey( "_color", settings.ambient->color );
 		out.Text( "}\n" );
 	}
-	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
-	if ( modelIndex == 0 && !WriteWorldTargets( bsp, out, settings, report ) ) {
-		report.error = MAP_BAD_INPUT;
-		return false;
-	}
-	if ( modelIndex == 0 && !WriteArenaNPCs( out, settings, report ) ) {
-		report.error = MAP_BAD_INPUT;
-		return false;
-	}
-	if ( modelIndex == 0 && !WriteCampaignVehicles( out, settings, report ) ) {
-		return false;
-	}
+	return true;
+}
+
+static bool WriteDuelPlacements( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
 	if ( settings.jk2TavionDuel ) {
 		int tavion = -1;
 		for ( int i = 0; i < report.sourceEntities; ++i ) {
@@ -6634,6 +6810,10 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 		}
 		out.Text( "}\n" );
 	}
+	return true;
+}
+
+static bool WritePlayerStarts( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
 	for ( int i = 0; i < settings.startCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;
@@ -6749,6 +6929,107 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 		}
 		out.Text( "}\n" );
 		++report.playerStarts;
+	}
+	return true;
+}
+
+bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+			   mapReport_t &report ) {
+	report = mapReport_t( );
+	mapReport_t asteroidDeclarations;
+	bspModel_t	model;
+	if ( ( settings.brushMaterials == NULL ) != ( settings.brushTextureMatrix == NULL ) ||
+		 ( settings.brushMaterials == NULL ) != ( settings.nativeSurfaces == NULL ) ||
+		 ( settings.nativeSurfaces != NULL && settings.nativeSurfaces->Num( ) != bsp.RecordCount( LUMP_SURFACES ) ) ||
+		 ( settings.surfaceSource != NULL && settings.surfaceSource != &bsp ) || !bsp.ReadModel( modelIndex, model ) ||
+		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
+		 settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
+		 ( settings.scriptRunnerCount > 0 &&
+		   ( settings.scriptRunners == NULL ||
+			 ( !settings.jk2Campaign && !settings.academyScene && !settings.multiplayerArena ) || modelIndex != 0 ) ) ||
+		 ( settings.surfaceLightCount > 0 &&
+		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
+		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||
+		 ( settings.retainedLights != NULL && ( modelIndex != 0 || !settings.retainedLights->IsValid( ) ) ) ||
+		 ( settings.renderModel != NULL && !SafePath( settings.renderModel ) ) ||
+		 ( settings.inlineWorld && ( modelIndex != 0 || settings.renderModel == NULL ) ) || settings.startCount < 0 ||
+		 ( settings.startCount != 0 && ( settings.starts == NULL || settings.entities == NULL ) ) ||
+		 ( settings.entities != NULL &&
+		   ( !settings.entities->IsValid( ) || settings.startCount > settings.entities->Count( ) ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	for ( int i = 0; i < settings.startCount; ++i ) {
+		const mapStart_t &start = settings.starts[ i ];
+		if ( settings.entities->Entity( start.sourceEntity ) == NULL ||
+			 ( i != 0 && start.sourceEntity <= settings.starts[ i - 1 ].sourceEntity ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( start.origin[ axis ] ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
+		for ( int axis = 0; axis < 9; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( start.rotation[ axis ] ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
+	}
+	if ( !Poll( settings, report ) ) {
+		return false;
+	}
+	const size_t overhead = 4096;
+	if ( settings.geometry.limits.memoryLimit < overhead + uint64_t( bsp.FileBytes( ) ) ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+		return false;
+	}
+	mapWriter_t out( file, settings, report );
+	if ( !WriteMapWorldspawn( bsp, model, modelIndex, out, settings, report ) ) {
+		return false;
+	}
+	WriteArenaWorldKeys( modelIndex, out, settings );
+	if ( !WriteMapLevelKeys( modelIndex, out, settings, report ) ) {
+		return false;
+	}
+	if ( !WriteMapGeometry( bsp, model, modelIndex, out, settings, report, overhead ) ) {
+		return false;
+	}
+	if ( !WriteMapScenery( bsp, model, modelIndex, out, settings, report ) ) {
+		return false;
+	}
+	if ( !WriteSiegeRadarMarkers( out, settings, report ) ) {
+		return false;
+	}
+	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
+		if ( !Poll( settings, report ) || !WriteMapRunner( bsp, out, settings, report, asteroidDeclarations, i ) ) {
+			return false;
+		}
+	}
+	if ( !WriteMapEnvironment( out, settings, report ) ) {
+		return false;
+	}
+	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
+	if ( modelIndex == 0 && !WriteWorldTargets( bsp, out, settings, report ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( modelIndex == 0 && !WriteArenaNPCs( out, settings, report ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( modelIndex == 0 && !WriteCampaignVehicles( out, settings, report ) ) {
+		return false;
+	}
+	if ( !WriteDuelPlacements( out, settings, report ) ) {
+		return false;
+	}
+	if ( !WritePlayerStarts( out, settings, report ) ) {
+		return false;
 	}
 	return report.error == MAP_OK;
 }
