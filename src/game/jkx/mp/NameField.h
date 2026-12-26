@@ -11,6 +11,10 @@ struct nameFieldMP_t {
 	bool editing	 = false;
 	bool changed	 = false;
 
+	constexpr bool PublishOnClose( bool userClose ) const {
+		return userClose && changed && value[ 0 ] != 0;
+	}
+
 	constexpr int Length( ) const {
 		int n = 0;
 		while ( value[ n ] ) {

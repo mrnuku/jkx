@@ -128,6 +128,25 @@ static void StepSetupMP( int step, bool sound ) {
 	playerSetup.focus = -1;
 }
 
+static bool SetupContainsMP( const idVec4 &r ) {
+	return jkx::MenuRect( forceMenu.mouseX, forceMenu.mouseY, r.x, r.y, r.z, r.w );
+}
+
+static void FocusSetupPointerMP( ) {
+	playerSetup.hover = -1;
+	for ( int i = 0; i < playerSetup.page->GetInt( "count" ); ++i ) {
+		const idStr key = playerSetup.Key( i );
+		if ( SetupContainsMP( playerSetup.Rect( key ) ) && playerSetup.Active( forceMenu, key ) ) {
+			playerSetup.hover = i;
+			if ( playerSetup.focus != i ) {
+				playerSetup.focus = i;
+				ArenaMenuSoundMP( "menuroam" );
+			}
+			return;
+		}
+	}
+}
+
 static bool OpenPlayerSetupMP( ) {
 	const idDict *page =
 		gameLocal.FindEntityDefDict( forceMenu.academy ? "jk3/hud/player_setup" : "jk2/hud/player_setup", false );
@@ -143,12 +162,19 @@ static bool OpenPlayerSetupMP( ) {
 		const char *model = cvarSystem->GetCVarString( SetupModelCvarMP( ) );
 		playerSetup.skin  = strstr( model, "/red" ) ? 1 : strstr( model, "/blue" ) ? 2 : 0;
 	}
-	playerSetup.name = pendingNameMP;
-	if ( !playerSetup.name.changed ) {
-		playerSetup.name.Begin( cvarSystem->GetCVarString( "ui_name" ), page->GetInt( "namefield_maxchars" ) );
-	}
+	playerSetup.name.Begin( cvarSystem->GetCVarString( "ui_name" ), page->GetInt( "namefield_maxchars" ) );
 	SetupHeadsMP( true );
-	StepSetupMP( 1, false );
+	// Menus_CloseByName drops window focus, not the item's focus.
+	// Menus_ActivateByName then tests the cursor without a second click.
+	if ( setupReturnFocusMP >= 0 && setupReturnFocusMP < page->GetInt( "count" ) &&
+		 playerSetup.Active( forceMenu, playerSetup.Key( setupReturnFocusMP ) ) ) {
+		playerSetup.focus = setupReturnFocusMP;
+	} else {
+		StepSetupMP( 1, false );
+	}
+	if ( forceMenu.pointer ) {
+		FocusSetupPointerMP( );
+	}
 	int controls = 0;
 	for ( int row = 0; row < page->GetInt( "count" ); ++row ) {
 		if ( playerSetup.Active( forceMenu, playerSetup.Key( row ) ) ) {
@@ -158,10 +184,6 @@ static bool OpenPlayerSetupMP( ) {
 	gameLocal.DPrintf( "Player setup %s open controls=%d focus=%s\n", forceMenu.academy ? "jk3" : "jk2", controls,
 					   playerSetup.Key( playerSetup.focus ).c_str( ) );
 	return true;
-}
-
-static bool SetupContainsMP( const idVec4 &r ) {
-	return jkx::MenuRect( forceMenu.mouseX, forceMenu.mouseY, r.x, r.y, r.z, r.w );
 }
 
 static void SelectSetupHeadMP( ) {
@@ -270,8 +292,13 @@ static bool EditSetupNameMP( const char *action, int key, bool move ) {
 static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) {
 	using control	   = jkx::setupActionMP_t;
 	const idDict &page = *playerSetup.page;
-	if ( !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "cancel" ) || !*action ||
+	if ( !idStr::Icmp( action, "cancel" ) || !*action ) {
+		jkx::CloseForceMenuMP( );
+		return;
+	}
+	if ( !idStr::Icmp( action, "escape" ) ||
 		 ( forceMenu.pointer && !move && !SetupContainsMP( page.GetVec4( "rect" ) ) ) ) {
+		ClosePlayerSetupMP( true );
 		jkx::CloseForceMenuMP( );
 		return;
 	}
@@ -292,17 +319,7 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	playerSetup.dragging = false;
 	playerSetup.hover	 = -1;
 	if ( forceMenu.pointer ) {
-		for ( int i = 0; i < page.GetInt( "count" ); ++i ) {
-			const idStr key = playerSetup.Key( i );
-			if ( SetupContainsMP( playerSetup.Rect( key ) ) && playerSetup.Active( forceMenu, key ) ) {
-				playerSetup.hover = i;
-				if ( playerSetup.focus != i ) {
-					playerSetup.focus = i;
-					ArenaMenuSoundMP( "menuroam" );
-				}
-				break;
-			}
-		}
+		FocusSetupPointerMP( );
 		if ( move || playerSetup.hover < 0 ) {
 			return;
 		}
@@ -347,12 +364,17 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	if ( key == control::FORCE || key == control::SABER ) {
 		if ( accept ) {
 			ArenaMenuSoundMP( "button1" );
-			ClosePlayerSetupMP( );
+			setupReturnFocusMP = playerSetup.focus;
+			ClosePlayerSetupMP( true );
 			if ( key == control::SABER ) {
-				OpenSaberEditorMP( );
+				OpenSaberEditorMP( &forceMenu );
 			} else {
 				PublishForceMenuMP( );
-				forceMenu.selected = jkx::forceLoadout_t::Levitation;
+				const int hit = forceMenu.pointer ? forceMenu.Hit( ForceMenuUnitMP( ) ) : -1;
+				if ( hit >= 0 && hit != forceMenu.selected ) {
+					forceMenu.selected = hit;
+					ArenaMenuSoundMP( "menuroam" );
+				}
 				if ( !forceMenu.Focusable( forceMenu.selected ) ) {
 					forceMenu.Move( 1 );
 				}

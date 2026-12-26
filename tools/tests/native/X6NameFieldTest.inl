@@ -5,12 +5,13 @@ constexpr bool TestSetupNameMP( ) {
 	jkx::nameFieldMP_t field;
 	field.Begin( "Jan", 4 );
 	field.Type( 8 );
-	if ( field.changed ) {
+	if ( field.changed || field.PublishOnClose( true ) ) {
 		return false;
 	}
 	field.Type( 'X' );
 	field.Type( 'Z' );
-	if ( field.cursor != 1 || field.Length( ) != 4 || field.value[ 1 ] != 'J' ) {
+	if ( field.cursor != 1 || field.Length( ) != 4 || field.value[ 1 ] != 'J' || !field.PublishOnClose( true ) ||
+		 field.PublishOnClose( false ) ) {
 		return false;
 	}
 	field.Type( 8 );
@@ -21,6 +22,11 @@ constexpr bool TestSetupNameMP( ) {
 	field.Type( 256 );
 	field.Type( '\\' );
 	if ( field.Length( ) != 2 || field.value[ 0 ] != 'i' || field.value[ 1 ] != 'n' || field.cursor != 1 ) {
+		return false;
+	}
+	field.Begin( "J", 4 );
+	field.Remove( false );
+	if ( field.PublishOnClose( true ) ) {
 		return false;
 	}
 	field.Begin( "Kyle", 2 );

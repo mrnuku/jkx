@@ -9,7 +9,6 @@ static int siegeGoalSide;
 static int siegePageSlot;
 static int	siegeFirstLine;
 static int	siegeScrollLimit;
-static bool siegeDragging;
 static jkx::teamRequestMP_t siegeAction = jkx::teamRequestMP_t::COUNT;
 
 static void FocusSiegeActionJK3MP( jkx::teamRequestMP_t next ) {

@@ -14,9 +14,20 @@ const jkx::saberMenu_t *jkx::CurrentSaberMenuMP( int &row, bool &rejected ) {
 	return editingSabers ? &saberDraft : NULL;
 }
 
-static void OpenSaberEditorMP( ) {
+static void OpenSaberEditorMP( const jkx::forceMenu_t *fromSetup = NULL ) {
 	saberDraft.Open( );
 	saberRow	  = 0;
+	if ( fromSetup && fromSetup->pointer ) {
+		saberDraft.pointer = true;
+		saberDraft.mouseX  = fromSetup->mouseX;
+		saberDraft.mouseY  = fromSetup->mouseY;
+		int		  index;
+		const int hit = saberDraft.Hit( index );
+		if ( hit >= 0 ) {
+			saberRow = hit;
+			ArenaMenuSoundMP( "menuroam" );
+		}
+	}
 	saberRejected = false;
 	editingSabers = true;
 	ui_forceMenu.SetBool( true );
@@ -42,8 +53,11 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
-	if ( !idStr::Icmp( action, "release" ) ) {
+	// Item_HandleKey stops the previous capture before dispatching a key.
+	if ( idStr::Icmp( action, "move" ) ) {
 		saberDraft.dragging = 0;
+	}
+	if ( !idStr::Icmp( action, "release" ) ) {
 		return;
 	}
 	const bool click	 = !idStr::Icmp( action, "click" );
@@ -103,7 +117,6 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 		}
 	} else {
 		saberDraft.pointer	= false;
-		saberDraft.dragging = 0;
 	}
 	const bool enter = !idStr::Icmp( action, "enter" );
 	const bool apply =

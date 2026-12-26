@@ -13,7 +13,7 @@ static jkx::forceMenu_t forceMenu;
 static jkx::playerSetupMP_t playerSetup;
 static idCVar				ui_playerNameEdit( "ui_playerNameEdit", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
 											   "Classic player name field owns text input" );
-static jkx::nameFieldMP_t	pendingNameMP;
+static int					setupReturnFocusMP = -1;
 
 static bool ArenaMenuAvailableMP( ) {
 	return usercmdGen && gameLocal.GetLocalPlayer( ) && gameLocal.GetDemoState( ) != DEMO_PLAYING &&
@@ -49,19 +49,22 @@ static jkx::forceMenu_t *EditingForceMP( ) {
 	return jkx::CurrentForceMenuMP( ) && !editingSabers && !editingCampaignSabers ? &forceMenu : NULL;
 }
 
-static void ClosePlayerSetupMP( ) {
+static void ClosePlayerSetupMP( bool userClose ) {
 	if ( playerSetup.page ) {
+		// Both ingame_player pages run ui_SetName on close, before opening
+		// any other editor. Teardown and an explicit discard have no script.
+		if ( playerSetup.name.PublishOnClose( userClose ) ) {
+			cvarSystem->SetCVarString( "ui_name", playerSetup.name.value );
+		}
 		gameLocal.DPrintf( "Player setup %s close\n", forceMenu.academy ? "jk3" : "jk2" );
 		ui_playerNameEdit.SetBool( false );
-		pendingNameMP		  = playerSetup.name;
-		pendingNameMP.editing = false;
-		playerSetup			  = { };
+		playerSetup = { };
 	}
 }
 
 void jkx::CloseForceMenuMP( ) {
-	ClosePlayerSetupMP( );
-	pendingNameMP = { };
+	ClosePlayerSetupMP( false );
+	setupReturnFocusMP = -1;
 	if ( editingSabers || editingCampaignSabers ) {
 		// Multiplayer returns through mpGame.Draw before the SP cleanup pass.
 		jkxSaberPreview::Clear( );
@@ -97,7 +100,8 @@ static void PublishForceMenuMP( ) {
 }
 
 static void OpenForceMenuMP( int team, int rank ) {
-	ClosePlayerSetupMP( );
+	ClosePlayerSetupMP( false );
+	setupReturnFocusMP	 = -1;
 	const idDict &server = gameLocal.serverInfo;
 	const bool	  duel	 = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
 	const int	  mask	 = duel ? server.GetInt( "g_duelWeaponDisable", "1" ) : server.GetInt( "g_weaponDisable" );
@@ -143,15 +147,18 @@ static void ApplyForceMenuMP( bool button, bool openSetup = false ) {
 	if ( button ) {
 		ArenaMenuSoundMP( "button1" );
 	}
-	const jkx::nameFieldMP_t &name = playerSetup.page ? playerSetup.name : pendingNameMP;
-	if ( !openSetup && name.changed && name.value[ 0 ] ) {
-		cvarSystem->SetCVarString( "ui_name", name.value );
-	}
+	ClosePlayerSetupMP( true );
 	PublishForceMenuMP( );
 	if ( openSetup && OpenPlayerSetupMP( ) ) {
 		return;
 	}
 	jkx::CloseForceMenuMP( );
+}
+
+static float ForceMenuUnitMP( ) {
+	const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
+						 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+	return Min( 1.1f, aspect );
 }
 
 #include "PlayerSetup.inl"
@@ -206,9 +213,7 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( forceMenu.pointer ) {
-		const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-							 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-		const float unit = Min( 1.1f, aspect );
+		const float unit = ForceMenuUnitMP( );
 		if ( !move && forceMenu.Outside( unit ) ) {
 			ApplyForceMenuMP( false );
 			return;

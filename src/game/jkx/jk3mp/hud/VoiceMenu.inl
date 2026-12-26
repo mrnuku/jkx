@@ -2,6 +2,7 @@
 static idCVar ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
 							"Academy team voice menu captures local input" );
 static bool	  siegePicking;
+static bool	  siegeDragging;
 static bool	  botPicking;
 static bool	  siegeClassShown;
 static int	  voicePage;
@@ -14,6 +15,7 @@ static void CloseVoiceJK3MP( ) {
 	if ( ui_voiceMenu.GetBool( ) ) {
 		ui_voiceMenu.SetBool( false );
 		siegePicking   = false;
+		siegeDragging  = false;
 		botPicking	   = false;
 		voicePointer   = false;
 		voiceSelection = -1;
@@ -71,6 +73,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		return;
 	}
 	if ( siegePicking && !move ) {
+		siegeDragging = false;
 		SiegeInputJK3MP( atoi( args.Argv( 2 ) ), atoi( args.Argv( 3 ) ) != 0 );
 		return;
 	}
