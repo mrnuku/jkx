@@ -184,6 +184,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 	bool shot					= false;
 	bool chair					= false;
 	bool web					= multiplayer && outputNamespace.academy;
+	campaign.installedGuns		= !multiplayer && InstalledCampaignEffects( assets );
 	{
 		entityView_t	 entities;
 		entitySettings_t limits;
@@ -224,9 +225,10 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 	if ( ( multiplayer && outputNamespace.academy &&
 		   ( !ExportAmmoSupply( base, stem, assets, held, volumeCues, work, output, owned ) ||
 			 !ExportHealthSupply( base, stem, assets, held, volumeCues, work, output, owned ) ) ) ||
-		 ( shot && !chair && !ExportShooterBolt( stem, assets, work, output, owned ) ) ||
-		 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
-		 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) {
+		 ( !campaign.installedGuns &&
+		   ( ( shot && !chair && !ExportShooterBolt( stem, assets, work, output, owned ) ) ||
+			 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
+			 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) ) ) {
 		return false;
 	}
 	const bool normal = needed[ TURRET_CEILING ] || needed[ TURRET_NS ];

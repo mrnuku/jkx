@@ -8,6 +8,12 @@
 class idFile;
 
 namespace q3converter {
+// The SP rigs keep their retail GLM leaves. MP and independent scene
+// exports have distinct animation and attachment contracts.
+inline const char *CampaignGun( bool web ) {
+	return web ? "eweb_model" : "turret_chair";
+}
+
 class retainedLightSet_t;
 class procAreaView_t;
 class worldTriangleTrace_t;
@@ -485,6 +491,7 @@ struct mapSettings_t {
 	const char		   *materialPrefix	  = "textures/jk2/collision";
 	const char		  *renderModel	  = NULL;
 	const char		   *campaignModelStem = NULL;
+	bool				installedGuns	  = false;
 	idFile			   *asteroidDefs	  = NULL;
 	const entityView_t *entities	   = NULL;
 	// Borrowed native poses, in strictly increasing source-entity order.

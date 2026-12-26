@@ -1,17 +1,24 @@
 #include "Q3TurretKind.inl"
 
-static void TurretKey( mapWriter_t &out, const mapSettings_t &settings, const char *key, const char *prefix,
-					   const char *stem, const char *suffix ) {
+static void EquipmentKey( mapWriter_t &out, const mapSettings_t &settings, const char *key, const char *prefix,
+						  const char *stem, const char *suffix, const char *scene ) {
 	out.Text( "\"" );
 	out.Text( key );
 	out.Text( "\" \"" );
 	out.Text( prefix );
 	out.Text( settings.assetNamespace );
 	out.Text( *prefix ? "/" : "_" );
-	out.Text( settings.campaignModelStem );
+	if ( scene ) {
+		out.Text( scene );
+	}
 	out.Text( stem );
 	out.Text( suffix );
 	out.Text( "\"\n" );
+}
+
+static void TurretKey( mapWriter_t &out, const mapSettings_t &settings, const char *key, const char *prefix,
+					   const char *stem, const char *suffix ) {
+	EquipmentKey( out, settings, key, prefix, stem, suffix, settings.campaignModelStem );
 }
 
 static bool WriteMapTurrets( mapWriter_t &out, const mapSettings_t &settings ) {

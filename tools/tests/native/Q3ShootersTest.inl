@@ -48,6 +48,16 @@ static void TestShooters( ) {
 				   ( !shot || ( strstr( shot, "\"jk3_shooter_emplaced_projectile\"" ) &&
 								!strstr( shot + 1, "\"def_emplaced_projectile\"" ) ) ),
 			   "point shooters lost the SP gun bolt or assigned it to a Repeater grenade" );
+		if ( academy && !mp ) {
+			settings.installedGuns = true;
+			testFile_t installed;
+			Check( WriteCollisionMap( bsp, 0, installed, settings, report ), "installed shooter export failed" );
+			installed.bytes.Append( 0 );
+			const char *bank = reinterpret_cast<const char *>( installed.bytes.Ptr( ) );
+			Check( strstr( bank, "\"def_emplaced_projectile\" \"jk3_turret_chair_projectile\"" ) &&
+					   !strstr( bank, "jk3_shooter_emplaced_projectile" ),
+				   "installed shooter must reuse the campaign chair projectile" );
+		}
 		Check( ( strstr( text, "\"snd_kick4\" \"jkx/jk3/melee/punch4\"" ) != NULL ) == ( academy && mp ),
 			   "point baton lost the MP contact cues" );
 		if ( mp ) {

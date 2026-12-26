@@ -1,3 +1,8 @@
+static idStr GunStem( const char *scene, bool web ) {
+	return scene ? idStr( scene ) + ( web ? "_eweb" : "_emplaced" ) : idStr( CampaignGun( web ) );
+}
+
+
 // The MP player stays on their feet beside the chair. Its mesh has no
 // *seat. In SP use the original rigid tag axes, not a child-model rotation.
 static void EmplacedAttachment( idStr &def, const idStr &key, const skeletalAttachment_t &tag, bool web ) {
@@ -48,12 +53,15 @@ static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name,
 	for ( int i = 0; i < clips; ++i ) {
 		const int	before	 = owned.Num( );
 		const int	clip[]	 = { frames[ i ], counts[ i ], !mp && i == 1 ? 12 : 20 };
-		const idStr clipName = stem + "_" + poses[ i ];
+		// The tracked Outcast model also has a one-frame 1 Hz idle.
+		// Keep the interactive gun's 20 Hz pose under its own name.
+		const bool	distinctIdle = i == 0 && !mp && !web && !outputNamespace.academy && stem == CampaignGun( false );
+		const idStr clipName	 = stem + "_" + poses[ i ] + ( distinctIdle ? "_sp" : "" );
 		ExportSkeletal( base, mesh, skeleton, clipName, clip, NULL, NULL, 0.0f, false, &owned );
 		if ( owned.Num( ) == before ) {
 			return false;
 		}
-		def += idStr( "anim " ) + poses[ i ] + " " + path + "_" + poses[ i ] + ".md5anim\n";
+		def += idStr( "anim " ) + poses[ i ] + " " + outputNamespace.Assets( "models" ) + clipName + ".md5anim\n";
 	}
 	def += "}\n";
 	if ( web && !mp ) {
@@ -95,6 +103,25 @@ static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name,
 		}
 	}
 	return true;
+}
+
+// The default emplaced_model declaration can also be requested by the
+// editor without an installed campaign. Only its idle is unique.
+static void ExportDefaultChair( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *mesh	= "models/map_objects/imp_mine/turret_chair.glm";
+	const char *library = "models/map_objects/imp_mine/turret_chair.gla";
+	const idStr stem	= CampaignGun( false );
+	if ( !InstalledCampaignEffects( assets ) ) {
+		const int fire[] = { 0, 3, 12 };
+		ExportSkeletal( base, mesh, library, stem, NULL, NULL, "-" );
+		ExportSkeletal( base, mesh, library, stem + "_fire", fire );
+	}
+	const int idle[] = { 0, 1, 1 };
+	ExportSkeletal( base, mesh, library, stem + "_idle", idle );
 }
 
 static bool EmplacedBolt( assetSet_t &assets, const idStr &root, const idStr &name, bool web, bool mp, idStr &def,
@@ -216,7 +243,7 @@ static bool EmplacedExplosion( assetSet_t &assets, const idStr &root, bool mp, i
 // Reuse the chair binding when a scene includes both producers.
 static bool ExportShooterBolt( const char *scene, assetSet_t &assets, uint64_t &work, uint64_t &output,
 							   idList<idStr> &owned ) {
-	const idStr stem = idStr( scene ) + "_emplaced";
+	const idStr stem = GunStem( scene, false );
 	const idStr root = idStr( outputNamespace.assets ) + "/" + stem;
 	const idStr name = idStr( outputNamespace.assets ) + "_" + stem;
 	idStr		def;
@@ -228,7 +255,7 @@ static bool ExportShooterBolt( const char *scene, assetSet_t &assets, uint64_t &
 
 static bool ExportEmplaced( const char *base, const char *scene, bool web, bool mp, assetSet_t &assets, uint64_t &work,
 							uint64_t &output, idList<idStr> &owned ) {
-	const idStr stem	 = idStr( scene ) + ( web ? "_eweb" : "_emplaced" );
+	const idStr stem	 = GunStem( scene, web );
 	const idStr root	 = idStr( outputNamespace.assets ) + "/" + stem;
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + stem;
 	const bool	portable = web && mp;

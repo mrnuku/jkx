@@ -4732,6 +4732,39 @@ The SP Noghri primary reads NPC currentAim unconditionally in the release and Op
 
 The Vulkan Yavin1b probe in tools/tests/jkx_point_weapons.py activated 13 isolated emitters on medium difficulty. Native entities included main, side and rocket walker shots, emplaced rounds, a repeater grenade and Jawa and Tusken bolts. The Scepter dispatch trace and expected Noghri warning were present. This checks launches, not impact damage. No authored maps changed.
 
+### Q6 mounted panel alpha
+
+The original chair skins in Outcast and Academy decode to the same
+1024 × 512 RGBA pixels. The two titles store them as TGA and PNG
+respectively. Both use the same redline scroll input. The mounted
+glow path checks the source header for an explicit eight-bit alpha
+channel before sampling. Decoding a JPEG, palette or RGB image into
+an RGBA buffer cannot satisfy this check. Existing inverse-alpha
+sampling, phase order and script-controlled material clocks remain
+unchanged.
+
+### Q6 mounted gun assets
+
+The SP campaign exporter resolves the chair from
+`models/map_objects/imp_mine/turret_chair.glm` in each title. Academy
+also resolves `models/map_objects/hoth/eweb_model.glm` with its own GLA,
+damaged skin and cannon pivot. The installed entity keys and point
+shooter projectile refer to these title products. The BSP still selects
+the entity, ammo, position, restrictions and callbacks. Loose exports
+keep their independent names. The MP chair and portable E-Web retain
+their separate clips, damaged surface, muzzle tags and bolt settings.
+
+The tracked Outcast model and mounted gun share their mesh, animated
+skin and three firing frames at 12 Hz. The static idle remains at 1 Hz
+and the mounted idle at 20 Hz. `jk2-turret-chair` supplies the default
+rig for standalone use and only the distinct idle when the title already
+owns the rig. The catalog checks all three default model files.
+
+The MP turret mapping also covers `idGameLocal::ExplosionDamage`.
+The refreshed dependency list omitted the template reference to
+`Max`. The source and clangd definition still resolve the one-unit
+query lower bound to `src/idlib/math/Math.h`. No damage logic changed.
+
 ### Q6 title effect banks
 
 Before any SP scene is selected, the installed title exports the

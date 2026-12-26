@@ -60,14 +60,13 @@ def recipe():
         phase(actor, [convert("jk2-" + actor, retail)], ["def/" + actor + ".def"])
     phase("duel-media", [convert(cmd, retail) for cmd in ("jk2-jedi-voices", "jk2-force-crystal")],
           ["def/jedi_voices.def", "models/jk2/forcegem.files"])
-    for source, model, clips in (
-        (campaign.PAS, "psgun", campaign.PAS_CLIPS),
-        (campaign.CHAIR, "turret_chair", {"idle": (0, 1, 1), "fire": (0, 3, 12)}),
-    ):
-        args = [retail, source + ".glm", source + ".gla"]
-        phase(model, [convert("skeletal-skin", *args, "-", model)] + [
-            convert("skeletal-anim", *args, model + "_" + name, *map(str, values))
-            for name, values in clips.items()], ["models/jk2/" + model + ".md5mesh"])
+    args = [retail, campaign.PAS + ".glm", campaign.PAS + ".gla"]
+    phase("psgun", [convert("skeletal-skin", *args, "-", "psgun")] + [
+        convert("skeletal-anim", *args, "psgun_" + name, *map(str, values))
+        for name, values in campaign.PAS_CLIPS.items()], ["models/jk2/psgun.md5mesh"])
+    phase("turret_chair", [convert("jk2-turret-chair", retail)],
+          ["models/jk2/turret_chair.md5mesh", "models/jk2/turret_chair_idle.md5anim",
+           "models/jk2/turret_chair_fire.md5anim"])
     phase("movies", [convert("roq", retail, "video/" + name + ".roq", name)
                      for name in ("jk0101", "jk0101_sw", "outcast")], ["video/jk2/jk0101.roq","video/jk2/jk0101_sw.roq","video/jk2/outcast.roq"])
     maps = {}

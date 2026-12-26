@@ -190,6 +190,10 @@ static bool DispatchEquipmentCommand( const idCmdArgs &args ) {
 		ExportJK2JediHilts( args.Argv( 2 ) );
 		return true;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "jk2-turret-chair" ) ) {
+		ExportDefaultChair( args.Argv( 2 ) );
+		return true;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "jk2-force-puff" ) ) {
 		assetSet_t		 assets;
 		idStr			 output;
