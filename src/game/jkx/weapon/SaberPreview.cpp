@@ -2,7 +2,7 @@
 #include "SaberPreview.h"
 #include "../sp/hud/Moves.h"
 #include "SaberMoveController.h"
-#include "SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 #include "SaberBlade.h"
 #include "SaberMenuBlade.h"
 #include "SaberPickup.h"

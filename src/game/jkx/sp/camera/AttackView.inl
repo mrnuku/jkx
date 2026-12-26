@@ -1,7 +1,7 @@
 #pragma once
 #include "AttackView.h"
 #include "../weapon/SaberInput.h"
-#include "../../weapon/SaberEquipment.h"
+#include "../../jk3/weapon/SaberEquipment.h"
 
 namespace jkx {
 static idCVar d_slowmodeath( "d_slowmodeath", "3", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,

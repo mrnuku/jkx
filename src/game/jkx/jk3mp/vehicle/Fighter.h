@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../vehicle/Fighter.h"
+#include "../../jk3/vehicle/Fighter.h"
 #include "../../vehicle/FighterDeath.h"
 
 namespace jkx {

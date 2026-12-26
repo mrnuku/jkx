@@ -6,7 +6,7 @@
 #include "../../gamesys/ForceBindings.h"
 #include "../script/ScriptAnimation.h"
 #include "../../jk3sp/force/SaberPose.h"
-#include "../../weapon/SaberEquipment.h"
+#include "../../jk3/weapon/SaberEquipment.h"
 
 namespace jkx {
 

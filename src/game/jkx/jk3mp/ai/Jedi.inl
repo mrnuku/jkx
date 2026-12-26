@@ -1,6 +1,6 @@
 #include "Jedi.h"
 #include "JediForce.h"
-#include "../../weapon/SaberEquipment.h"
+#include "../../jk3/weapon/SaberEquipment.h"
 #include "../../ai/JediPrediction.h"
 #include "../../ai/JediDirection.h"
 #include "../../ai/JediJump.h"

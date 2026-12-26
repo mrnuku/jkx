@@ -1,4 +1,4 @@
-#include "../../vehicle/Fighter.h"
+#include "../../jk3/vehicle/Fighter.h"
 
 // FighterNPC.c runs after orientation. Unlike arena fighters the campaign
 // has neither a hyperspace command override nor a takeoff sound here.

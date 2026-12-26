@@ -4,7 +4,7 @@
 #include "../weapon/BoltProjectile.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberPickup.h"
-#include "../weapon/SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 
 namespace jkx {
 

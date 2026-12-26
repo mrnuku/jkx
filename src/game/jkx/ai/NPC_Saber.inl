@@ -1,5 +1,5 @@
 #include "../sp/NPCInventory.h"
-#include "../weapon/SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 #include "../weapon/SaberPickup.h"
 
 // Ordinary infantry have no Jedi combat controller. Keep their attachment

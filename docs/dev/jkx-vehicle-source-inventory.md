@@ -1,5 +1,19 @@
 # Vehicles and mounted control
 
+## L2 Academy ownership
+
+The [fighter control predicates](../../src/game/jkx/jk3/vehicle/Fighter.h)
+serve both Academy modes. Warm references at `8cc44ce43` connect
+`FighterThrottleJK3` and `FighterGroundJK3` to both pilot command paths.
+`33f21852c`, `446aba2cb` and `206c6d803` trace the flight and landing rules.
+The mount still checks the Academy title and fighter type. Turn and flight
+dispatch pass the mode to the yaw and friction decisions.
+
+Campaign input retains integer truncation and its fixed tick scaling. Arena
+movement retains fractional throttle and server-only descent. Impact and
+hyperspace decisions stay with MP. The direct header move preserves all
+16 helper bodies. Recheck control and prediction together at L7.
+
 ## Retail boundaries
 
 Source review against OpenJK 260c59c2 and Outcast MP 85f5846. The table separates decision owners from engine services. Live results below cover individual decisions only.

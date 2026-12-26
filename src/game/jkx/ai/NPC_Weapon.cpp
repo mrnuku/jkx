@@ -29,7 +29,7 @@
 #include "Jedi.h"
 #include "Stormtrooper.h"
 #include "../weapon/WeaponSaber.h"
-#include "../weapon/SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 #include "../jk3sp/weapon/Combat.h"
 #include "../jk3sp/ai/Infantry.h"
 #include "../jk3sp/ai/RocketTrooper.h"

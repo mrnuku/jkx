@@ -35,6 +35,7 @@ narrower ai/Facing.inl -> mp/Animation.h
 narrower ai/GalakShield.h -> sp/ClassDamage.h
 narrower ai/Gonk.cpp -> sp/Inventory.h
 narrower ai/ImperialProbe.cpp -> sp/ai/Remote.inl
+narrower ai/Jedi.cpp -> jk3/weapon/SaberEquipment.h
 narrower ai/Jedi.cpp -> jk3sp/Character.h
 narrower ai/Jedi.cpp -> jk3sp/Movement.h
 narrower ai/Jedi.cpp -> jk3sp/ai/Alora.h
@@ -171,7 +172,9 @@ narrower ai/NPC.h -> jk3mp/ai/FollowRoute.h
 narrower ai/NPC.h -> mp/Enhancement.h
 narrower ai/NPC.h -> mp/FlightState.h
 narrower ai/NPCLoadout.h -> sp/NPCInventory.h
+narrower ai/NPC_Saber.inl -> jk3/weapon/SaberEquipment.h
 narrower ai/NPC_Saber.inl -> sp/NPCInventory.h
+narrower ai/NPC_Weapon.cpp -> jk3/weapon/SaberEquipment.h
 narrower ai/NPC_Weapon.cpp -> jk3mp/ai/Perception.h
 narrower ai/NPC_Weapon.cpp -> jk3sp/ai/Infantry.h
 narrower ai/NPC_Weapon.cpp -> jk3sp/ai/RocketTrooper.h
@@ -420,6 +423,7 @@ narrower vehicle/Damage.inl -> mp/Damage.h
 narrower vehicle/Emplaced.cpp -> sp/camera/Interface.h
 narrower vehicle/Emplaced.cpp -> sp/entity/BreakableModel.h
 narrower vehicle/Emplaced.cpp -> sp/vehicle/EmplacedPolicy.h
+narrower vehicle/Mount.cpp -> jk3/vehicle/Fighter.h
 narrower vehicle/Mount.cpp -> jk3mp/Disintegration.h
 narrower vehicle/Mount.cpp -> jk3mp/vehicle/Droid.inl
 narrower vehicle/Mount.cpp -> jk3mp/vehicle/Fighter.inl
@@ -483,6 +487,7 @@ narrower weapon/ForceLightning.h -> jk3sp/force/SaberPose.h
 narrower weapon/ForceLightning.h -> sp/force/ActorTarget.h
 narrower weapon/ForceLightning.h -> sp/force/ForceTarget.h
 narrower weapon/ForcePresentation.h -> jk3mp/Refraction.h
+narrower weapon/HiltAnimation.h -> jk3/weapon/SaberEquipment.h
 narrower weapon/SaberBlade.h -> mp/ArenaSound.h
 narrower weapon/SaberBlade.h -> sp/weapon/SaberFlight.h
 narrower weapon/SaberImpact.inl -> jk3mp/ai/Throw.h
@@ -492,6 +497,7 @@ narrower weapon/SaberImpact.inl -> sp/entity/BreakableModel.h
 narrower weapon/SaberMissile.inl -> jk3sp/force/SaberPose.h
 narrower weapon/SaberMoveController.cpp -> jk2mp/SaberAttack.h
 narrower weapon/SaberMoveController.cpp -> jk2mp/SaberContact.h
+narrower weapon/SaberMoveController.cpp -> jk3/weapon/SaberEquipment.h
 narrower weapon/SaberMoveController.cpp -> jk3mp/SaberClash.h
 narrower weapon/SaberMoveController.cpp -> jk3mp/SaberGuard.inl
 narrower weapon/SaberMoveController.cpp -> jk3mp/SaberLock.h
@@ -517,6 +523,7 @@ narrower weapon/SaberMoveController.cpp -> sp/weapon/SaberResponse.inl
 narrower weapon/SaberMoveController.cpp -> sp/weapon/SaberTrace.inl
 narrower weapon/SaberNPC.inl -> jk3mp/SaberAttack.h
 narrower weapon/SaberPresentation.cpp -> mp/Player.h
+narrower weapon/SaberPreview.cpp -> jk3/weapon/SaberEquipment.h
 narrower weapon/SaberPreview.cpp -> sp/hud/Moves.h
 narrower weapon/ThermalProjectile.cpp -> mp/Charge.h
 narrower weapon/ThermalProjectile.cpp -> mp/ObjectContact.h
@@ -556,6 +563,7 @@ narrower weapon/WeaponRocket.cpp -> mp/Player.h
 narrower weapon/WeaponRocket.cpp -> mp/RocketLock.h
 narrower weapon/WeaponRocket.cpp -> sp/weapon/RocketLock.h
 narrower weapon/WeaponSaber.cpp -> jk2mp/SaberAttack.h
+narrower weapon/WeaponSaber.cpp -> jk3/weapon/SaberEquipment.h
 narrower weapon/WeaponSaber.cpp -> jk3mp/SaberAttack.h
 narrower weapon/WeaponSaber.cpp -> jk3sp/Grab.h
 narrower weapon/WeaponSaber.cpp -> jk3sp/Movement.h
@@ -571,6 +579,7 @@ narrower weapon/WeaponSaber.cpp -> mp/Animation.h
 narrower weapon/WeaponSaber.cpp -> mp/Player.h
 narrower weapon/WeaponSaber.cpp -> mp/SaberGuard.h
 narrower weapon/WeaponSaber.cpp -> mp/SaberLoadout.h
+narrower weapon/WeaponSaber.cpp -> mp/SaberSnapshot.h
 narrower weapon/WeaponSaber.cpp -> mp/SaberVisibility.h
 narrower weapon/WeaponSaber.cpp -> sp/Look.h
 narrower weapon/WeaponSaber.cpp -> sp/Look.inl
@@ -589,3 +598,8 @@ narrower weapon/WeaponSaber.cpp -> sp/weapon/SaberTarget.inl
 narrower weapon/WeaponSaber.cpp -> sp/weapon/Trigger.h
 narrower weapon/WeaponThermal.cpp -> jk3sp/vehicle/RiderWeapon.h
 narrower weapon/WeaponThermal.cpp -> mp/Charge.h
+overlap mp/DeadSaber.cpp -> jk3/weapon/SaberEquipment.h
+overlap mp/Player.cpp -> jk3/weapon/SaberEquipment.h
+overlap sp/DeathDrops.inl -> jk3/weapon/SaberEquipment.h
+overlap sp/camera/AttackView.inl -> jk3/weapon/SaberEquipment.h
+overlap sp/force/Eligibility.h -> jk3/weapon/SaberEquipment.h

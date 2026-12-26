@@ -1,4 +1,4 @@
-#include "src/game/jkx/vehicle/Fighter.h"
+#include "src/game/jkx/jk3/vehicle/Fighter.h"
 
 static_assert( jkx::FighterGroundJK3( 0.99f, 0.8f ) );
 static_assert( !jkx::FighterGroundJK3( 1.0f, 1.0f ) );
