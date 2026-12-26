@@ -1585,3 +1585,13 @@ measure native export and dmap flooding only. Live checks for Korriban actor
 orders and bridge timing, Vjun receiver changes, Taspir offhand removal and
 Sight rendering remain separate. No campaign or multiplayer gameplay credit
 is inferred from the survey.
+
+The schema 6 checkpoint at `256c61d` updates 268 target slots across
+205 direct mappings. The review retained history on 438 mappings, including
+635 sharing endpoints, and refreshed three reverse anchors. Named mover
+dispatch now serves both Academy modes. Restart policy remains MP-specific.
+The focused clangd review used 46 distinct ranges with the previous reconciled
+baseline for unaffected mappings. All 12,087 stored targets resolved in that
+combined check. A separate token check covered 673 distinct ranges in changed
+files, accounting for raw string line endings. This was not a new whole-tree
+clangd scan. Fourteen translation units returned no diagnostic errors.

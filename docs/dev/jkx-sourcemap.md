@@ -108,7 +108,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 9,107 indexed functions under `src/game/jkx/`, 5,089 have an owner or block link. Reverse triage covers 1,631 functions, including 1,171 without those links. 2,847 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 9,114 indexed functions under `src/game/jkx/`, 5,089 have an owner or block link. Reverse triage covers 1,631 functions, including 1,171 without those links. 2,854 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -364,12 +364,12 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Saber | 192 | 97 | 146 | 0 | 145 | 10 | 15 | 111 | 99 | 6 | 1 | 0 |
 | Weapon | 313 | 250 | 257 | 0 | 9 | 4 | 4 | 45 | 97 | 4 | 0 | 0 |
 | Force | 29 | 133 | 162 | 1 | 1 | 0 | 4 | 79 | 41 | 5 | 1 | 0 |
-| Mission | 16 | 413 | 10 | 0 | 0 | 4 | 3 | 97 | 111 | 393 | 0 | 0 |
+| Mission | 16 | 413 | 10 | 0 | 1 | 4 | 3 | 97 | 110 | 393 | 0 | 0 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
 | Modes | 0 | 7 | 234 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 137 | 0 | 0 | 0 |
-| Total | 1886 | 2466 | 2125 | 18 | 656 | 249 | 144 | 1341 | 1960 | 1227 | 15 | 0 |
+| Total | 1886 | 2466 | 2125 | 18 | 657 | 249 | 144 | 1341 | 1959 | 1227 | 15 | 0 |
 
 ### Sharing by variant
 
@@ -379,8 +379,8 @@ Each active target counts once per participating variant. The same-mode column c
 |---|---:|---:|---:|---:|
 | JK2SP | 5,803 | 5,495 | 59 | 249 |
 | JK2MP | 4,230 | 4,054 | 32 | 144 |
-| JK3SP | 7,535 | 5,495 | 699 | 1,341 |
-| JK3MP | 7,840 | 4,054 | 1,826 | 1,960 |
+| JK3SP | 7,536 | 5,495 | 700 | 1,341 |
+| JK3MP | 7,840 | 4,054 | 1,827 | 1,959 |
 
 ### Candidate overlap
 
@@ -421,9 +421,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 3305 explicit mappings · 3184 whole function · 121 partial function · 604 common · 1228 specialized.
 
-10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,662 indexed symbols · 122,284 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-6834 unchanged | 5253 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+6998 unchanged | 5089 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
