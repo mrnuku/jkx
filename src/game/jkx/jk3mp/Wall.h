@@ -1,5 +1,5 @@
 #pragma once
-#include "../jk2mp/Movement.h"
+#include "../mp/JumpMove.h"
 
 namespace jkx {
 // PM_CheckJump has no time-since-ground field in multiplayer. Raven

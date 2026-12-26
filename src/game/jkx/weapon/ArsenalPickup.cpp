@@ -1,5 +1,5 @@
 #include "../../Game_local.h"
-#include "ArsenalPickupPolicy.h"
+#include "../sp/weapon/ArsenalPickup.h"
 #include "ArsenalPickup.h"
 #include "WeaponFire.h"
 #include "../sp/ItemData.h"

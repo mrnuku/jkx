@@ -1,4 +1,5 @@
 #include "src/game/jkx/mp/SaberGuard.h"
+#include "src/game/jkx/mp/SaberFacing.h"
 
 namespace {
 using namespace jkx;

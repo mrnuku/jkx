@@ -22,6 +22,13 @@ constexpr bool ThrowReachMP( float distance, float dot, bool waistClear, bool ac
 	return distance < 1024.0f && dot >= 0.6 && ( waistClear || ( academy && eyeClear ) );
 }
 
+constexpr int ThrowSpeed( int rank, int counter, float distance ) {
+	const int power	   = 256 * rank;
+	const int resisted = !counter ? power : counter >= rank ? 0 : rank - counter == 1 ? power / 5 : power * 3 / 5;
+	const int speed	   = static_cast<int>( resisted - distance * 0.7 );
+	return speed < 16 ? 16 : speed;
+}
+
 constexpr float ReflectedSpeedMP( float speed, bool own ) {
 	return own ? speed * 1.5f : speed;
 }

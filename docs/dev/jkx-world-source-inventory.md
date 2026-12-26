@@ -1,5 +1,14 @@
 # Outcast and JKX world interactions
 
+## L4 campaign pickup eligibility
+
+Touch, look and target-give query CanGiveItemSP in sp/Inventory.inl before
+granting an item (`650061799`, `1cb9b7a6c`, `c708daae5`). Keep living actor,
+walker, grip, knockdown and delay tests together. Preserve Academy class,
+drain, use and dropped-goal restrictions and the distinct Outcast NPC team
+mask. Target activation still owns delivery and NPC recovery retains its
+weapon eligibility query.
+
 [Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
 ## Push and teleport volumes

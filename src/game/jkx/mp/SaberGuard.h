@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../jk2mp/SaberContact.h"
-#include "../jk2mp/SaberThrow.h"
 #include "../jk2mp/SaberAttack.h"
 
 namespace jkx {

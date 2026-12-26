@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../weapon/WeaponIdentity.h"
-#include "../weapon/ArsenalPickupPolicy.h"
+#include "weapon/ArsenalPickup.h"
 
 class idDict;
 

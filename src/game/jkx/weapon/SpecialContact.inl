@@ -1,3 +1,5 @@
+#include "../force/ThrowImpulse.h"
+
 // Raven G_KickTrace and G_GrabSomeMofos use the current pose, independently
 // of weapon fire and the saber blade's own contact and wound clocks.
 namespace jkx {

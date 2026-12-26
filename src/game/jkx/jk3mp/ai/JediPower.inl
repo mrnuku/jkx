@@ -1,7 +1,6 @@
 #include "JediPower.h"
 #include "../../combat/HitLocation.h"
 #include "../ForceRegen.h"
-#include "../../jk2mp/ForcePowers.h"
 #include "../../mp/Throw.h"
 #include "../../mp/Drain.h"
 #include "../../mp/ForceDefense.h"

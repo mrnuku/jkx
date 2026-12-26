@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 60 mappings and 163 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 74 mappings and 275 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -413,7 +413,7 @@ Of 1,599 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1269 | 537 | 116 | 337 | 34 | 37 | 0 | 208 |
+| 1271 | 538 | 117 | 337 | 34 | 37 | 0 | 208 |
 
 A candidate needs caller and include review before relocation. [Placement audit](jkx-sourcemap-qualification.md#compare-physical-and-observed-ownership).
 
@@ -425,7 +425,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7116 unchanged | 4844 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7094 unchanged | 4866 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 5455 invalidated review axes across 1154 responsibilities. Prior evidence stays in the register.
 
@@ -449,7 +449,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 4 | 18 | 28 | 0 |
 | jk3sp | 2 | 4 | 32 | 0 |
 
-154,724 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
+154,913 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
 
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.2 · runtime requalification required
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.m13 · runtime requalification required

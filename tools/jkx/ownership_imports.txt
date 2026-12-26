@@ -2,14 +2,9 @@ disjoint jk2mp/PortableShield.cpp -> jk3mp/Siege.h
 disjoint jk2mp/SeekerDrone.cpp -> jk3mp/Siege.h
 disjoint jk3mp/BrushDamage.h -> sp/entity/BreakableModel.h
 disjoint jk3mp/SaberContact.h -> jk2mp/SaberContact.h
-disjoint jk3mp/Wall.h -> jk2mp/Movement.h
 disjoint jk3mp/ai/Gait.h -> sp/MovementSpeed.h
-disjoint jk3mp/ai/JediDefense.inl -> jk2mp/SaberThrow.h
-disjoint jk3mp/ai/JediPower.inl -> jk2mp/ForcePowers.h
-disjoint jk3mp/ai/Recovery.inl -> jk2mp/ForcePowers.h
 disjoint jk3mp/ai/Squad.h -> sp/ai/Scout.h
 disjoint jk3mp/ai/Squad.inl -> sp/ai/CombatPoint.inl
-disjoint jk3mp/ai/Throw.h -> sp/force/ThrowActor.h
 disjoint jk3sp/ai/Howler.cpp -> jk2sp/ai/Howler.inl
 disjoint jk3sp/script/Campaign.cpp -> mp/ForceMenu.h
 disjoint jk3sp/weapon/WeaponConcussion.cpp -> mp/Player.h
@@ -168,6 +163,7 @@ narrower ai/NPC.cpp -> sp/script/ForceOrders.h
 narrower ai/NPC.cpp -> sp/script/Orders.h
 narrower ai/NPC.cpp -> sp/script/ScriptAnimation.h
 narrower ai/NPC.cpp -> sp/script/TargetName.h
+narrower ai/NPC.cpp -> sp/weapon/ArsenalPickup.h
 narrower ai/NPC.h -> jk3mp/ai/FollowRoute.h
 narrower ai/NPC.h -> mp/Enhancement.h
 narrower ai/NPC.h -> mp/FlightState.h
@@ -237,8 +233,6 @@ narrower entity/SeveredLimb.cpp -> mp/Player.h
 narrower entity/SeveredLimb.cpp -> sp/ItemFlight.h
 narrower entity/SeveredLimb.cpp -> sp/LookEnemy.h
 narrower entity/SeveredLimb.h -> mp/LimbFlight.h
-narrower entity/TargetActions.h -> sp/Inventory.h
-narrower entity/TargetActions.inl -> sp/Commands.h
 narrower entity/TargetActions.inl -> sp/Inventory.h
 narrower entity/TargetActions.inl -> sp/Score.h
 narrower entity/TargetActions.inl -> sp/camera/Interface.h
@@ -298,7 +292,6 @@ narrower hud/PowerIcons.h -> mp/ForceLoadout.h
 narrower jk2/hud/ClassicHudJK2.cpp -> jk2sp/hud/Strip.inl
 narrower movement/Impact.inl -> sp/force/ThrowActor.h
 narrower movement/Posture.h -> mp/Player.h
-narrower mp/Animation.h -> jk2mp/Movement.h
 narrower mp/ArenaGear.inl -> jk3mp/Refraction.h
 narrower mp/ArenaRespawn.inl -> jk3mp/Siege.h
 narrower mp/Character.inl -> jk3mp/Siege.h
@@ -312,7 +305,6 @@ narrower mp/DuelSession.h -> jk3mp/PowerDuel.h
 narrower mp/FlightState.h -> jk2mp/SaberThrow.h
 narrower mp/ForceMenu.inl -> jk3mp/SaberMenu.inl
 narrower mp/ForceMenu.inl -> jk3mp/Siege.h
-narrower mp/Jump.h -> jk2mp/Movement.h
 narrower mp/Objective.inl -> jk3mp/SiegeRound.inl
 narrower mp/Player.cpp -> jk2mp/ForcePowers.h
 narrower mp/Player.cpp -> jk2mp/ForceRegen.h
@@ -360,14 +352,11 @@ narrower mp/Player.h -> jk3mp/PowerDuel.h
 narrower mp/Player.h -> jk3mp/SaberContact.h
 narrower mp/Player.h -> jk3mp/ScriptAnimation.h
 narrower mp/Player.h -> jk3mp/SiegeStats.h
-narrower mp/Roll.h -> jk2mp/Movement.h
 narrower mp/SaberGuard.h -> jk2mp/SaberAttack.h
 narrower mp/SaberGuard.h -> jk2mp/SaberContact.h
-narrower mp/SaberGuard.h -> jk2mp/SaberThrow.h
 narrower mp/SiegeBrush.cpp -> jk3mp/BrushDamage.h
 narrower mp/SiegeBrush.h -> jk3mp/NetHealth.h
 narrower mp/UserInfo.inl -> jk3mp/ClientInfoLog.h
-narrower mp/ZeroGravity.h -> jk2mp/Movement.h
 narrower mp/ai/Bot.cpp -> jk2mp/BotRoute.h
 narrower mp/ai/Bot.cpp -> jk2mp/ai/BotCombat.h
 narrower mp/ai/Bot.cpp -> jk2mp/ai/BotFirePolicy.h
@@ -456,6 +445,7 @@ narrower vehicle/WeaponEmplaced.cpp -> sp/vehicle/EmplacedPolicy.h
 narrower weapon/ArsenalPickup.cpp -> sp/Inventory.h
 narrower weapon/ArsenalPickup.cpp -> sp/ItemData.h
 narrower weapon/ArsenalPickup.cpp -> sp/ItemFeedback.h
+narrower weapon/ArsenalPickup.cpp -> sp/weapon/ArsenalPickup.h
 narrower weapon/BoltFlight.h -> sp/vehicle/EmplacedPolicy.h
 narrower weapon/BoltProjectile.cpp -> jk3mp/RepeaterOrb.inl
 narrower weapon/BoltProjectile.cpp -> mp/Charge.h

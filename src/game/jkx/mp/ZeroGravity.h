@@ -1,5 +1,5 @@
 #pragma once
-#include "../jk2mp/Movement.h"
+#include "JumpMove.h"
 
 namespace jkx {
 enum class pushOffMP_t {

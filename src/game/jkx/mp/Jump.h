@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../jk2mp/Movement.h"
+#include "JumpMove.h"
 
 namespace jkx {
 // Raven's PM_ForceJumpingUp excludes a pending ground charge. Once

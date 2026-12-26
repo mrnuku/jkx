@@ -1,6 +1,7 @@
 #pragma once
 #include "../GameVariant.h"
 #include "../gamesys/Jump.h"
+#include "../mp/JumpMove.h"
 
 namespace jkx {
 // A server veto lasts for this press. Replaying a release must clear
@@ -35,64 +36,6 @@ inline bool ConsumeImpulseEdge( bool fresh, bool current, bool &previous ) {
 	}
 	previous = current;
 	return true;
-}
-
-// Raven JK2MP bg_pmove.c, PM_CheckJump. The caller integrates velocity with Q4 physics.
-constexpr float normalJumpVelocity = 225.0f;
-
-enum class jumpMove_t {
-	None,
-	FlipForward,
-	FlipBack,
-	FlipRight,
-	FlipLeft,
-	ForceForward,
-	ForceBack,
-	ForceRight,
-	ForceLeft,
-	Backflip,
-	WallFlipBack,
-	WallFlipLeft,
-	WallFlipRight,
-	WallRunLeft,
-	WallRunRight,
-	DismountLeft,
-	DismountRight,
-	StopLeft,
-	StopRight,
-	// Append only. predictionState_t keeps the existing five-bit
-	// movement identity and original start time for rolls too.
-	RollForward,
-	RollBack,
-	RollLeft,
-	RollRight,
-	WallRunUp,
-	WallRunEnd,
-	WallRunAlt,
-	ReboundForward,
-	ReboundBack,
-	ReboundLeft,
-	ReboundRight,
-	AerialLeft,
-	AerialRight
-};
-static_assert( int( jumpMove_t::AerialRight ) == 31 );
-
-constexpr bool AerialMP( jumpMove_t move ) {
-	return move == jumpMove_t::AerialLeft || move == jumpMove_t::AerialRight;
-}
-
-constexpr bool InReboundMP( jumpMove_t move ) {
-	return move >= jumpMove_t::ReboundForward && move <= jumpMove_t::ReboundRight;
-}
-
-constexpr bool InVerticalWallMoveMP( jumpMove_t move ) {
-	return move >= jumpMove_t::WallRunUp && move <= jumpMove_t::ReboundRight;
-}
-static_assert( int( jumpMove_t::StopRight ) == 18 && int( jumpMove_t::RollRight ) < 32 );
-
-constexpr bool InRollMP( jumpMove_t move ) {
-	return move >= jumpMove_t::RollForward && move <= jumpMove_t::RollRight;
 }
 
 inline jumpMove_t GroundJump( int rank, int forward, int right, bool attack ) {
@@ -222,8 +165,6 @@ inline void DrainJump( int rank, float speed, int now, int &power, int &drainTim
 constexpr float ForceJumpZStartMP( bool academy, float feet ) {
 	return academy && feet == -24.0f ? feet - 0.1f : feet;
 }
-
-static constexpr float jumpHeightsMP[] = { 32, 96, 192, 384 };
 
 inline float ForceJumpVelocity( int rank, float height, float speed, bool held, int power, bool &levitating ) {
 	static const float strengths[] = { 0, 420, 590, 840 };
