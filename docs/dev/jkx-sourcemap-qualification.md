@@ -1472,3 +1472,20 @@ the two opponents at callback time. Both took damage in each run.
 Force selection was visible at 31,312 ms and item selection replaced it
 at 31,440 ms. The return through Pit and Pit2 preserved weapon bits 5
 and the respective 0 and 100 shield starts.
+
+The follow-up Outcast runs passed the 2→3→1 style sequence and rank-three
+throw guard. A 128 ms attack pulse avoids requesting a second cut while
+retaining the busy style request at 240 ms. Academy passed the dual
+offhand throw (both clients 1→2→0), binocular and bacta selection and
+both dual and staff contact on two clients. The staff victim reached -6.
+
+For contacts between snapshots, require the exact server health on every
+frame between the two replay starts. For a death replacing pain, require
+the same life, fatal tick and pose on both clients and the server. Seven
+prediction unit tests passed, including negative cases. These checks cover
+the sampled replay paths only.
+
+Outcast Pit also played two first-person stone samples between
+`BEGIN_JUMP_first` and the next case. The Outcast visitor in Academy
+played boot steps on the wall run and jump. The gauges pass produced
+nine additional captures across Pit and Yavin1b.
