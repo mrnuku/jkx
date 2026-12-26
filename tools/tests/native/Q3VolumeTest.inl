@@ -211,7 +211,8 @@ static void TestStaticModelPose( fixture_t fixture ) {
 		"{ classname misc_model_static angles \"0 0 180\" angle -2 modelscale_vec \"2 3 4\" modelscale 5 zoffset 48 }\n"
 		"{ classname misc_model_static angle -2 angles \"7 8 9\" modelscale_vec \"2 3 4\" }\n"
 		"{ classname misc_model_static angles \"7 8 9\" angle 0 }\n"
-		"{ classname misc_model_static modelscale_vec \"0 2 0\" modelscale 0 }\n";
+		"{ classname misc_model_static modelscale_vec \"0 2 0\" modelscale 0 }\n"
+		"{ classname misc_model_static modelscale \"1.75 2 3\" }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -248,6 +249,12 @@ static void TestStaticModelPose( fixture_t fixture ) {
 		Check( ReadPlacedTransform( entities, 4, fourth, academy, arena ) && fourth.placedScale[ 0 ] == 1 &&
 				   fourth.placedScale[ 1 ] == 2 && fourth.placedScale[ 2 ] == 1,
 			   "zero scale components leave the corresponding model axes unchanged" );
+		mapScriptRunner_t cliff = { };
+		Check( ReadPlacedTransform( entities, 5, cliff, academy, arena ) == ( academy && !arena ) &&
+				   ( !academy || arena ||
+					 ( cliff.placedScale[ 0 ] == 1.75f && cliff.placedScale[ 1 ] == 1.75f &&
+					   cliff.placedScale[ 2 ] == 1.75f && cliff.placedCullScale[ 2 ] == 1.75f ) ),
+			   "Academy campaign reads only the first scalar from a modelscale triplet" );
 	}
 }
 

@@ -309,7 +309,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	if ( plan.nativeBodyOverride ) {
 		common->Printf( "jkxQ3Convert: composite shader excluded; native lit body uses %s\n", plan.stages[ 0 ].image );
 	}
-	if ( plan.sourceSky ) {
+	if ( plan.HasSkyCube( ) ) {
 		settings.academySky = outputNamespace.academy && compiledShader != NULL;
 		return ExportSkyMaterial( assets, source, shaderBytes, plan, otherHeld, stem, nativeName, owned, remainingWork,
 								  remainingOutput, remainingImageWork, settings );

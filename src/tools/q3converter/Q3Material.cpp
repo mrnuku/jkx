@@ -848,6 +848,7 @@ void materialPlan_t::Clear( ) {
 	nativeReflectionImage[ 0 ] = '\0';
 	nativeReflectionGain		   = 0;
 	reflectionInverseAlpha		   = -1;
+	reflectionAlpha				   = -1;
 	reflectionScale[ 0 ]		   = 1;
 	reflectionScale[ 1 ]		   = 1;
 	nativeReflectionStage	   = -1;
@@ -1063,8 +1064,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			char name[ 512 ];
 			if ( directive->tokenCount != 4 || !source.CopyToken( key + 1, name, sizeof( name ) ) ||
 				 !archiveView_t::Normalize( name, plan.skyBox ) || strlen( plan.skyBox ) > 500 ||
-				 strcmp( plan.skyBox, "-" ) == 0 || !source.Number( key + 2, plan.sourceCloudHeight ) ||
-				 plan.sourceCloudHeight < 0 || plan.sourceCloudHeight > 1000000 || !source.Equal( key + 3, "-" ) ) {
+				 !source.Number( key + 2, plan.sourceCloudHeight ) || plan.sourceCloudHeight < 0 ||
+				 plan.sourceCloudHeight > 1000000 || !source.Equal( key + 3, "-" ) ) {
 				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
 			}
 			plan.sourceSky = true;
@@ -1128,6 +1129,14 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				if ( !nonzero ) {
 					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, first );
 				}
+			}
+		} else if ( source.Equal( key, "q3map_texturesize" ) ) {
+			// Q3Map used these dimensions when generating the BSP texture coordinates.
+			float width;
+			float height;
+			if ( directive->tokenCount != 3 || !source.Number( key + 1, width ) || !source.Number( key + 2, height ) ||
+				 width <= 0 || height <= 0 ) {
+				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
 			}
 		} else if ( source.Equal( key, "q3map_shadeangle" ) ) {
 			// The input BSP already contains normals from the offline smoothing pass.
@@ -1296,6 +1305,16 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages.Clear( );
 			return false;
 		}
+		// Projected vertex-lit terrain stores the layer weight in alpha. The native
+		// terrain mesh copies that weight to RGB so both layers can use Q4 lighting.
+		if ( projected && settings.brushBlendWeights && kept == 1 && record->stageCount == 2 &&
+			 plan.stages[ 0 ].diffuse && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+			 plan.stages[ 0 ].sourceVertexLighting && stage.sourceVertexLighting && stage.vertexColor &&
+			 stage.blend == MATERIAL_ALPHA && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.depthWrite &&
+			 !stage.animated && !stage.environment ) {
+			plan.terrainBlend = true;
+			stage.diffuse	  = true;
+		}
 		// A masked depth prepass and same-image lighting pass form one perforated interaction.
 		if ( kept == 1 && record->stageCount == 2 && stage.depthEqual && stage.sourceLightingDiffuse &&
 			 stage.blend == MATERIAL_OPAQUE && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.modifierCount &&
@@ -1334,12 +1353,24 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
 				  ( ( modelDetail || plan.sourceNoLightmap || plan.nativeReflectionStage == 1 ) &&
 					plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
-			const bool specularBlend  = stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA;
-			const bool modelHighlight = opaqueModelBase && specularBlend && !stage.environment && !stage.video &&
-										!stage.animated && !stage.surfaceSprites && !stage.glow && !stage.depthWrite &&
-										stage.alphaTest == MATERIAL_ALPHA_NONE && !plan.sourceSprite &&
-										!plan.sourcePortal;
-			if ( modelHighlight ) {
+			// A filtered base over an opaque lightmap is also a native diffuse interaction.
+			// Its additive detail map supplies the highlight independently of the lightmap.
+			const bool worldDetail = kept == 1 && record->stageCount == 3 && opaqueLightmap &&
+									 plan.stages[ 0 ].diffuse && plan.stages[ 0 ].blend == MATERIAL_FILTER &&
+									 stage.detail && stage.blend == MATERIAL_ALPHA_ADD;
+			// A scrolling opaque backing can show through the second layer's
+			// inverted alpha. Keep the mask and its specular UVs independent.
+			const bool maskedDetail	 = kept == 2 && record->stageCount == 3 && plan.sourceNoLightmap &&
+									   plan.stages[ 0 ].diffuse && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+									   plan.stages[ 1 ].sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+									   plan.stages[ 1 ].destinationFactor == FACTOR_SRC_ALPHA && stage.detail &&
+									   stage.blend == MATERIAL_ALPHA_ADD;
+			const bool specularBlend = stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA;
+			const bool nativeHighlight =
+				( opaqueModelBase || worldDetail || maskedDetail ) && specularBlend && !stage.environment &&
+				!stage.video && !stage.animated && !stage.surfaceSprites && !stage.glow && !stage.depthWrite &&
+				stage.alphaTest == MATERIAL_ALPHA_NONE && !plan.sourceSprite && !plan.sourcePortal;
+			if ( nativeHighlight ) {
 				// Q4 evaluates the authored highlight texture against its native lights.
 				plan.nativeSpecular = false;
 			} else if ( kept != 0 || !opaqueLightmap || stage.blend != MATERIAL_FILTER ||
@@ -1458,6 +1489,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool reflectedModel = kept == 1 && record->stageCount == 3 && plan.stages[ 0 ].diffuse &&
 									plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !opaqueLightmap;
 		const bool alphaWeighted  = stage.blend == MATERIAL_ALPHA_ADD && ( stage.constantAlpha || reflectedModel );
+		// Glass can mix chrome over a translucent skin without writing depth.
+		const bool glass = kept == 1 && record->stageCount == 2 && plan.translucent &&
+						   plan.stages[ 0 ].blend == MATERIAL_ALPHA && stage.blend == MATERIAL_ALPHA &&
+						   stage.constantAlpha && !opaqueLightmap;
 		// Academy cockpit glass mixes chrome into the lit base. Preserve both
 		// blend factors: pre-darkening the cube alone would leave the base intact.
 		const bool inverseAlpha = settings.actorFill && kept == 1 && plan.stages[ 0 ].diffuse &&
@@ -1486,8 +1521,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 								   stage.blend == MATERIAL_ADD && !stage.constantAlpha && stage.modifierCount == 0;
 		if ( stage.environment && ( kept > 0 || reflectionBase || additiveShell ) && !plan.sourceSprite &&
 			 !plan.nativeReflectionImage[ 0 ] && !plan.replacedEnvironmentStages &&
-			 ( reflectionBase || stage.blend == MATERIAL_ADD || alphaWeighted || inverseAlpha || modulateDestination ||
-			   doubleModulate ) &&
+			 ( reflectionBase || stage.blend == MATERIAL_ADD || alphaWeighted || inverseAlpha || glass ||
+			   modulateDestination || doubleModulate ) &&
 			 stage.image[ 0 ] != '$' && strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
 			 !stage.sourceLightingDiffuse && !stage.sourceAlphaSpecular && !stage.animated && stage.frameCount == 1 &&
 			 ( reflectionBase || stage.modifierCount == 0 ||
@@ -1504,6 +1539,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.nativeReflectionGain  = alphaWeighted && stage.constantAlpha ? stage.color[ 3 ] : 1.0f;
 			plan.nativeReflectionAlpha = alphaWeighted;
 			plan.reflectionInverseAlpha = inverseAlpha ? stage.color[ 3 ] : -1.0f;
+			plan.reflectionAlpha		= glass ? stage.color[ 3 ] : -1.0f;
 			if ( reflectionBase && stage.modifierCount == 1 ) {
 				plan.reflectionScale[ 0 ] = stage.modifiers[ 0 ].values[ 0 ];
 				plan.reflectionScale[ 1 ] = stage.modifiers[ 0 ].values[ 1 ];
@@ -1667,8 +1703,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool canopy = kept == 2 && record->stageCount == 4 && plan.reflectionInverseAlpha >= 0.0f &&
 							plan.stages[ 1 ].sourceAlphaSpecular && stage.sourceLightingDiffuse && !stage.environment &&
 							!stage.depthWrite && !stage.video && !stage.animated;
-		const bool straightAlpha =
-			settings.actorFill && ( actorAlpha || canopy ) && stage.blend == MATERIAL_ALPHA && !plan.sourceSprite;
+		// Static glass and the liquid inside share the visor's straight-alpha
+		// blend. Preserve texture or constant alpha without an actor cutout.
+		const bool modelGlass	 = actorAlpha && ( plan.twoSided || stage.constantAlpha ) && plan.sourceNoLightmap &&
+								   !idStr::Icmpn( stage.image, "models/", 7 ) &&
+								   source.Equal( record->nameToken, stage.image );
+		const bool straightAlpha = ( ( settings.actorFill && ( actorAlpha || canopy ) ) || modelGlass ) &&
+								   stage.blend == MATERIAL_ALPHA && !plan.sourceSprite;
 		// Single-pass pilot visors modulate the framebuffer with both authored color factors.
 		const bool actorFilter = settings.actorFill && actorAlpha && stage.sourceFactor == FACTOR_DST_COLOR &&
 								 stage.destinationFactor == FACTOR_SRC_COLOR;
@@ -1698,9 +1739,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	if ( plan.terrainBlend ) {
-		if ( kept != 2 || plan.excludedLightmapStages != 1 ) {
+		if ( kept != 2 || plan.excludedLightmapStages != record->stageCount - 2 ) {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
+		plan.stages[ 0 ].vertexColor		= false;
 		plan.stages[ 0 ].inverseVertexColor = true;
 	}
 	plan.stages.SetNum( kept, false );
@@ -1829,7 +1871,7 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 									  const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
-	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
+	const int  imageCount = plan.HasSkyCube( ) ? 6 : MaterialImageCount( plan );
 	const bool reflection = plan.nativeReflectionImage[ 0 ] != '\0';
 	if ( ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) || imageCount < 0 ||
 		 resolvedCount < imageCount + int( reflection ) || !plan.valid ||
@@ -1849,7 +1891,7 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
 	char cubeRoot[ 512 ] = { 0 };
-	if ( plan.sourceSky ) {
+	if ( plan.HasSkyCube( ) ) {
 		if ( plan.implicitImage || plan.nativeSpecular || plan.translucent ||
 			 !archiveView_t::Normalize( plan.skyBox, checked ) || resolvedImages[ 0 ] == NULL ) {
 			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
@@ -1873,7 +1915,7 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 	}
 	int imageOffset = 0;
 	int entityModeStageCount = 0;
-	const char *editorImage			 = plan.sourceSky ? resolvedImages[ 0 ] : NULL;
+	const char *editorImage			 = plan.HasSkyCube( ) ? resolvedImages[ 0 ] : NULL;
 	bool		plainDiffuse		 = false;
 	for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 		const materialStage_t &stage = plan.stages[ i ];
@@ -2168,6 +2210,13 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 		out.Text( "nonsolid\n" );
 	}
 	if ( plan.sourceSky ) {
+		// Raven skips the outer box for skyParms - <height> -. Preserve the
+		// sky surface and its sun without requesting nonexistent cube faces.
+		if ( !plan.HasSkyCube( ) ) {
+			// A stage-free Q4 material otherwise defaults to translucent coverage.
+			out.Text( "sky\nforceOpaque\nnoOverlays\n}\n" );
+			return diagnostic.error == MATERIAL_OK;
+		}
 		out.Text( "sky\nnoOverlays\n{\n" );
 		if ( settings.academySky ) {
 			// rvCameraPortalSky draws this cube in the secondary view. Only
@@ -2218,7 +2267,11 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 	imageOffset = 0;
 	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
 		if ( reflection && i == plan.nativeReflectionStage ) {
-			if ( plan.reflectionInverseAlpha >= 0.0f ) {
+			if ( plan.reflectionAlpha >= 0.0f ) {
+				out.Text( "{\nblend gl_src_alpha, gl_one_minus_src_alpha\nalpha " );
+				out.Scalar( plan.reflectionAlpha );
+				out.Text( "\n" );
+			} else if ( plan.reflectionInverseAlpha >= 0.0f ) {
 				out.Text( "{\nblend gl_one_minus_src_alpha, gl_src_alpha\nalpha " );
 				out.Scalar( plan.reflectionInverseAlpha );
 				out.Text( "\n" );
