@@ -37,13 +37,24 @@ def check_briefings():
         print(language, len(keys), "briefings")
 
 
-def check_selection():
-    game = RUNTIME / "jkx"
+def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
     data = (game / "def/jk3_selection.def").read_text(encoding="ascii")
     entries = re.findall(r'^"([^"]+)" "([^"]+)"$', data, re.M)
     fields = {key.casefold(): value for key, value in entries}
     if len(fields) != len(entries):
         raise ValueError("Duplicate menu field")
+    for tier in range(1, 4):
+        for mission in range(1, 6):
+            row = f"tier{tier}_miss{mission}"
+            planet = fields[f"zoom_item_{row}"].casefold()
+            if fields[planet] != "320 148 0 0" or fields[f"zoom_to_{row}"] != "192 20 256 256":
+                raise ValueError(f"Incorrect planet transition on {row}")
+            for marker in range(1, 6):
+                end = fields[f"collapse_{row}_loc_but{marker:02}_off"].split()
+                if len(end) != 4 or end[2:] != ["0", "0"]:
+                    raise ValueError(f"Incorrect marker {marker} collapse on {row}")
+    if fields["collapse_tier3_miss1_loc_but03_off"] != "181 163 0 0":
+        raise ValueError("Tier three marker lost its authored destination")
     for menu in ("forcehelp", "weaponhelp"):
         if fields[f"glow_{menu}_inst_done_button"] != "230 384 170 30":
             raise ValueError(f"{menu} glow is not in screen coordinates")
@@ -115,12 +126,14 @@ def check_selection():
     speakers = [value for key, value in entries if key.startswith("speaker_")]
     if len(speakers) != 15 or set(speakers) != {"kyle", "luke", "protocol", "wedge"}:
         raise ValueError(f"Incomplete portrait bindings {speakers}")
-    portraits = (game / "def/jk3_portraits.def").read_text()
+    # Portraits are a separate converter task when checking an isolated selection export.
+    portrait_root = portrait_root or game
+    portraits = (portrait_root / "def/jk3_portraits.def").read_text()
     for speaker in set(speakers):
-        if not (game / f"models/jk3/portrait_{speaker}.md5mesh").is_file() or f"model portrait_{speaker}\n" not in portraits:
+        if not (portrait_root / f"models/jk3/portrait_{speaker}.md5mesh").is_file() or f"model portrait_{speaker}\n" not in portraits:
             raise ValueError(f"Missing portrait {speaker}")
     animations = re.findall(r'anim talk "([^"]+)"', portraits)
-    if len(animations) != 4 or any(not (game / path).is_file() for path in animations):
+    if len(animations) != 4 or any(not (portrait_root / path).is_file() for path in animations):
         raise ValueError("Missing portrait animation")
     for tier in range(1, 4):
         for row in range(1, 6):

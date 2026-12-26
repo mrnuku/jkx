@@ -13,6 +13,7 @@
 #include "Campaign.h"
 #include "Loadout.h"
 #include "../../hud/MenuCondition.h"
+#include "../../hud/MenuPaint.h"
 #include "../weapon/SaberMenu.h"
 #include "../../mp/ForceMenu.h"
 #include "../weapon/SaberReward.h"
@@ -735,7 +736,16 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 			state.SetInt( "selection_preview", preview );
 		}
 	}
-	if ( hit >= 0 && ( EnabledRows( state, page ) & ( 1u << hit ) ) ) {
+	// The tier mouseExit scripts restore the inactive marker and hide
+	// the glow and planet name without clearing Enter's action focus.
+	const bool active = hit >= 0 && ( EnabledRows( state, page ) & ( 1u << hit ) );
+	if ( page == MISSIONS || page == BRIEFING ) {
+		const int hover = active ? hit : -1;
+		if ( hover != state.GetInt( "selection_hover", "-1" ) ) {
+			state.SetInt( "selection_hover", hover );
+		}
+	}
+	if ( active ) {
 		state.SetInt( "selection_cursor", hit );
 		return false;
 	}
@@ -1531,6 +1541,8 @@ struct selectionView_t {
 	const idDict	 &hud;
 	const idDict	 &state;
 	const idMaterial *font;
+	// All tier, loadout and instruction menus use white focusColor.
+	const idVec4	  focusColor	= colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	bool			  loaded[ 256 ] = { };
 	menuGlyph_t		  glyphs[ 256 ];
 
@@ -1717,7 +1729,7 @@ struct selectionView_t {
 		if ( active ) {
 			Picture( rect, "jk3/classic/menu_buttonback" );
 		}
-		Label( rect, Localized( strings, key ), active ? colorWhite : menuGold );
+		Label( rect, Localized( strings, key ), active ? focusColor : menuGold );
 	}
 
 	void Statistic( const char *label, const char *key, int x, int y, int width ) {
@@ -1804,7 +1816,7 @@ struct selectionView_t {
 
 	void Help( int page ) {
 		const bool focused = state.GetInt( "selection_cursor" ) == Rows( state );
-		Label( HelpButton( layout, page ), Localized( layout, "HELP" ), focused ? colorWhite : menuGold );
+		Label( HelpButton( layout, page ), Localized( layout, "HELP" ), focused ? focusColor : menuGold );
 		if ( !state.GetBool( "selection_help" ) ) {
 			return;
 		}
@@ -1831,7 +1843,7 @@ struct selectionView_t {
 												   : "glow_weaponhelp_inst_done_button" ),
 					 "jk3/classic/menu_buttonback" );
 		}
-		Label( done, Localized( layout, "OKAY" ), doneFocus ? colorWhite : menuGold );
+		Label( done, Localized( layout, "OKAY" ), doneFocus ? focusColor : menuGold );
 	}
 
 	void PlanetLabel( const idStr &group, int index, const char *name, float progress ) {
@@ -1864,7 +1876,9 @@ struct selectionView_t {
 		Picture( grid, "jk3/selection/gfx/menus/mission_bottomleft_galax1" );
 		Item( group + "eyecandy1" );
 		Item( group + "botlf" );
-		const int	index	  = page == MISSIONS ? cursor : state.GetInt( "selection_mission" );
+		const int	hover	  = state.GetBool( "selection_pointer" ) ? state.GetInt( "selection_hover", "-1" ) : cursor;
+		const int	index	  = page == MISSIONS ? hover : state.GetInt( "selection_mission" );
+		const idStr rowKey	  = group + va( "miss%d", state.GetInt( "selection_mission" ) + 1 );
 		const char *planets[] = { "tatooine",  "tatooine", "bakura",  "blenjeel",  "core",
 								  "narkreeta", "zonju",	   "krildor", "coruscant", "dosuun",
 								  "chandrila", "tanaab",   "yalara",  "byss",	   "ordman" };
@@ -1899,15 +1913,17 @@ struct selectionView_t {
 		}
 		if ( markerSize > 0 ) {
 			for ( int i = 0; i < 5; ++i ) {
-				if ( page == MISSIONS && i == cursor ) {
+				if ( page == MISSIONS && i == hover ) {
 					continue;
 				}
-				const idStr marker = group + va( "loc_but%02d_off", i + 1 );
-				idVec4		r	   = layout.GetVec4( marker );
-				r.x += ( 1 - markerSize ) * int( r.z * .5f );
-				r.y += ( 1 - markerSize ) * int( r.w * .5f );
-				r.z *= markerSize;
-				r.w *= markerSize;
+				const idStr	 item	= va( "loc_but%02d_off", i + 1 );
+				const idStr	 marker = group + item;
+				const idVec4 start	= layout.GetVec4( marker );
+				const idStr	 target = "collapse_" + rowKey + "_" + item;
+				const idVec4 end = layout.FindKey( target )
+									   ? layout.GetVec4( target )
+									   : idVec4( start.x + int( start.z * .5f ), start.y + int( start.w * .5f ), 0, 0 );
+				const idVec4 r	 = end + ( start - end ) * markerSize;
 				const controlState_t control = ControlState( layout, state, marker );
 				if ( control == CONTROL_HIDDEN ) {
 					continue;
@@ -1930,7 +1946,7 @@ struct selectionView_t {
 				const int  row		 = tier * 5 + Min( 4, i );
 				const bool done		 = !returning && !( available & ( 1u << i ) );
 				idVec4	   r = returning ? idVec4( 52, 443, 290, 19 ) : layout.GetVec4( group + va( "miss%d", i + 1 ) );
-				if ( cursor == i ) {
+				if ( hover == i && !done ) {
 					const idStr glow = va( "glow_tier%d_miss%d", tier + 1, i + 1 );
 					Picture( layout.FindKey( glow ) ? layout.GetVec4( glow ) : idVec4( 20, r.y - 2, 380, 22 ),
 							 "jk3/classic/menu_buttonback" );
@@ -1939,19 +1955,24 @@ struct selectionView_t {
 				const char *label = returning ? "menu_RETURN_TO_ACADEMY" : va( "menu_%s", missions[ row ].label );
 				Label( r, Localized( strings, label ),
 					   done			 ? menuDim
-					   : cursor == i ? colorWhite
+					   : cursor == i ? focusColor
 									 : menuGold,
 					   0.7f, false );
 			}
 			if ( index >= 0 && index < 5 ) {
 				const idStr marker = group + va( "loc_but%02d_on", index + 1 );
-				Item( marker );
+				if ( ControlState( layout, state, marker ) == CONTROL_ACTIVE ) {
+					Item( marker );
+				}
 				PlanetLabel( group, index, names[ location ], 0 );
 			}
 		} else {
 			if ( !state.GetBool( "selection_return" ) ) {
-				const float radius = 128 * missionMotion.planet.Paint( now, 1, 10, 15 );
-				Picture( idVec4( 320 - radius, 148 - radius, 2 * radius, 2 * radius ),
+				const float	 zoomProgress = missionMotion.planet.Paint( now, 1, 10, 15 );
+				const char	*planet		  = layout.GetString( "zoom_item_" + rowKey );
+				const idVec4 from		  = *planet ? layout.GetVec4( planet ) : idVec4( 320, 148, 0, 0 );
+				const idVec4 to = *planet ? layout.GetVec4( "zoom_to_" + rowKey ) : idVec4( 192, 20, 256, 256 );
+				Picture( from + ( to - from ) * zoomProgress,
 						 layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
 				PlanetLabel( group, index, names[ location ], missionMotion.caption.Paint( now, 1, 20, 15 ) );
 			}
@@ -1974,18 +1995,18 @@ struct selectionView_t {
 			const idStr		   back		 = group + "backbut";
 			const idStr		   glow		 = "glow_" + ( cursor ? back : accept );
 			const unsigned int available = EnabledRows( state, page );
-			if ( available & ( cursor ? 2u : 1u ) ) {
+			if ( hover == cursor && ( available & ( cursor ? 2u : 1u ) ) ) {
 				Picture( layout.GetVec4( glow ), "jk3/classic/menu_buttonback" );
 			}
 			if ( available & 2u ) {
 				idVec4 button = layout.GetVec4( back );
 				button.x += 8;
-				Label( button, Localized( strings, "menu_BACK_CAPS" ), cursor ? colorWhite : menuGold, .8f, false );
+				Label( button, Localized( strings, "menu_BACK_CAPS" ), cursor ? focusColor : menuGold, .8f, false );
 			}
 			if ( available & 1u ) {
 				idVec4 button = layout.GetVec4( accept );
 				button.x += 8;
-				Label( button, Localized( layout, "ACCEPT" ), cursor ? menuGold : colorWhite, .7f, false );
+				Label( button, Localized( layout, "ACCEPT" ), cursor ? menuGold : focusColor, .7f, false );
 			}
 		}
 	}
@@ -2047,7 +2068,10 @@ struct selectionView_t {
 			const bool	selected = i < 11 && ( bits & ( 1 << i ) );
 			const bool	focus =
 				control == CONTROL_ACTIVE && !confirm && ( preview >= 0 ? i == hover : i < 11 && cursor == i );
-			Item( key + "_hex_background", focus ? menuGold : selected ? colorGreen : menuDim );
+			const idStr hex = key + "_hex_background";
+			if ( ControlState( layout, state, hex ) != CONTROL_HIDDEN ) {
+				Item( hex, focus ? menuGold : selected ? colorGreen : menuDim );
+			}
 			const idStr icon = key + ( focus || selected ? "_icon_lit" : "_icon" );
 			if ( ControlState( layout, state, icon ) != CONTROL_HIDDEN ) {
 				Item( icon, control == CONTROL_DISABLED ? menuDim : colorWhite );

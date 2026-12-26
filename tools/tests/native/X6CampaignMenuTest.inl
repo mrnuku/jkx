@@ -1,3 +1,4 @@
+#include "../../../src/game/jkx/hud/MenuCondition.h"
 #include "../../../src/game/jkx/sp/hud/MenuFocus.h"
 
 static_assert( jkx::DatapadControlSP( false, 0, 266, 386 ) == jkx::PAD_NONE );
@@ -25,3 +26,12 @@ static_assert( jkx::CampaignMenuFocus( 10, -1, 10, 0x201, true ) == 9 );
 static_assert( jkx::CampaignMenuFocus( 13, 1, 13, 0x1004, true ) == 2 );
 static_assert( jkx::CampaignMenuFocus( 12, -1, 13, 0x1004, true ) == 2 );
 static_assert( jkx::CampaignMenuFocus( 12, -1, 13, 0x1804, true ) == 11 );
+
+// Both loc_but01 states and miss1 use the same disableCvar clause.
+// A completed row must not win focus again when its marker returns.
+static_assert( !jkx::MenuCondition( "t1_sour", "t1_surprise;T1_SOUR", false, true ) );
+static_assert( jkx::MenuCondition( "t1_sour", "t1_sour2;t1_surprise", false, true ) );
+static_assert( jkx::CampaignFocus( -1, 1, 5, 0x1e ) == 1 );
+// The heavy weapon hex, icon and button use the same story threshold.
+static_assert( !jkx::MenuCondition( "13;14;15;16;17;18;19", "12", true ) );
+static_assert( jkx::MenuCondition( "13;14;15;16;17;18;19", "13", true ) );

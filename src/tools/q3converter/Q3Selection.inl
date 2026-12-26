@@ -284,8 +284,12 @@ struct selectionMedia_t {
 										!idStr::Icmp( prefix, "power_" ) ) {
 								field = "undo_";
 							}
-							if ( !field ) {
+							const bool zoom = tier && transition && !field && !name.Icmpn( "miss", 4 );
+							if ( !field && !zoom ) {
 								continue;
+							}
+							if ( zoom && !idGameDirPolicy::IsPortableSegment( target ) ) {
+								return false;
 							}
 							idVec4 label;
 							for ( int i = 0; i < 4; ++i ) {
@@ -294,7 +298,19 @@ struct selectionMedia_t {
 								}
 								label[ i ] = atof( token );
 							}
-							fields.Set( idStr( field ) + prefix + name, label.ToString( 0 ) );
+							if ( zoom ) {
+								// Every mission has its own transition2 targets. Tier three
+								// reuses big_planet while earlier tiers move individual planets.
+								const idStr row = idStr( prefix ) + name;
+								if ( !target.Icmpn( "loc_but", 7 ) ) {
+									fields.Set( "collapse_" + row + "_" + target, label.ToString( 0 ) );
+								} else {
+									fields.Set( "zoom_item_" + row, idStr( prefix ) + target );
+									fields.Set( "zoom_to_" + row, label.ToString( 0 ) );
+								}
+							} else {
+								fields.Set( idStr( field ) + prefix + name, label.ToString( 0 ) );
+							}
 						}
 					}
 					if ( depth ) {
@@ -369,7 +385,9 @@ struct selectionMedia_t {
 					fields.Set( "visible_" + key + "_" + target->GetKey( ), target->GetValue( ) );
 				}
 			}
-			if ( item.rect.z > 0 && item.rect.w > 0 && !fields.FindKey( key ) ) {
+			// A zero-area planet is the initial zoom anchor, not a missing item.
+			if ( ( ( item.rect.z > 0 && item.rect.w > 0 ) || ( tier && ( item.rect.x || item.rect.y ) ) ) &&
+				 !fields.FindKey( key ) ) {
 				const idVec4 rect = MenuScreenRect( parent.rect, item.rect, parent.border ? parent.size : 0,
 													item.border ? item.size : 0 );
 				fields.Set( key, rect.ToString( 0 ) );
