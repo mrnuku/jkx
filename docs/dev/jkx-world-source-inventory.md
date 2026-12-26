@@ -4743,6 +4743,28 @@ an RGBA buffer cannot satisfy this check. Existing inverse-alpha
 sampling, phase order and script-controlled material clocks remain
 unchanged.
 
+### Q6 ceiling turrets and static placements
+
+The SP title export reads `models/map_objects/imp_mine/turret_canon.glm`
+and `turret_cannon.gla` before selecting a BSP. The map writer points
+the normal ceiling gun at that binding. Outcast uses its existing
+`base_ceiling_turret` mesh with separate 24 Hz default and 20 Hz mounted
+idle clips. The wreck needs a switchable glow material on the retail
+`turret_damage.md3` geometry. Startup, ping, movement, shutdown and the
+fire sample from the blaster muzzle effect resolve through the title
+sound bank. The NS gun keeps its own pose and muzzle. The turbo gun
+keeps its own attack and movement. Loose conversion and MP retain scene
+ownership. No combat timing, damage or targeting decisions changed.
+
+For static scenery, the native placed-model exporter checks the winning
+retail member, animation inventory, remaps, scale and baked rotation.
+An eligible placement references the title LWO directly. A breakable
+requesting automatic animation still receives its one-frame count when
+the source is static. A distinct transform or animated mesh retains its
+own conversion. The independent export comparison reverses known path
+changes in memory for verification only. It checks mesh tags, normals,
+material declarations, source records and the full map digest.
+
 ### Q6 mounted gun assets
 
 The SP campaign exporter resolves the chair from

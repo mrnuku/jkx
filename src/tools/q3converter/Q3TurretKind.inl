@@ -9,6 +9,10 @@ enum mapTurret_t {
 	TURRET_COUNT
 };
 
+static const char *CampaignWreck( bool academy ) {
+	return academy ? "turret_damage" : "base_ceiling_turret_damage";
+}
+
 static bool MapTurret( const entityView_t &entities, int i, bool academy, bool mp, mapTurret_t &kind, int &flags ) {
 	kind					   = TURRET_NONE;
 	flags					   = 0;

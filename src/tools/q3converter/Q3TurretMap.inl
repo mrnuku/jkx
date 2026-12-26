@@ -21,6 +21,11 @@ static void TurretKey( mapWriter_t &out, const mapSettings_t &settings, const ch
 	EquipmentKey( out, settings, key, prefix, stem, suffix, settings.campaignModelStem );
 }
 
+static void CeilingCue( mapWriter_t &out, const mapSettings_t &settings, const char *key, const char *suffix ) {
+	EquipmentKey( out, settings, key, "sound/", settings.installedGuns ? "turret" : "_turret", suffix,
+				  settings.installedGuns ? NULL : settings.campaignModelStem );
+}
+
 static bool WriteMapTurrets( mapWriter_t &out, const mapSettings_t &settings ) {
 	const entityView_t &entities = *settings.entities;
 	const bool			mp		 = settings.multiplayerArena;
@@ -96,10 +101,18 @@ static bool WriteMapTurrets( mapWriter_t &out, const mapSettings_t &settings ) {
 			TurretKey( out, settings, "model", "models/", suffix, "_base.lwo" );
 			TurretKey( out, settings, "model2", "models/", suffix, "_bottom.lwo" );
 		} else {
-			TurretKey( out, settings, "model", "", suffix, "_model" );
-			TurretKey( out, settings, "def_turret", "", suffix, "_binding" );
+			const bool	bank  = settings.installedGuns && kind == TURRET_CEILING;
+			const char *model = bank ? "turret_canon" : suffix;
+			const char *scene = bank ? NULL : settings.campaignModelStem;
+			EquipmentKey( out, settings, "model", "", model, "_model", scene );
+			EquipmentKey( out, settings, "def_turret", "", model, "_binding", scene );
 			if ( kind != TURRET_TURBO ) {
-				TurretKey( out, settings, "model2", "models/", "_turret", "_damage.lwo" );
+				if ( settings.installedGuns ) {
+					EquipmentKey( out, settings, "model2", "models/", CampaignWreck( settings.academyScene ), ".lwo",
+								  NULL );
+				} else {
+					TurretKey( out, settings, "model2", "models/", "_turret", "_damage.lwo" );
+				}
 			}
 		}
 		if ( kind == TURRET_HOTH || kind == TURRET_TURBO ) {
@@ -109,14 +122,14 @@ static bool WriteMapTurrets( mapWriter_t &out, const mapSettings_t &settings ) {
 			TurretKey( out, settings, "snd_move", "sound/", suffix, "_move" );
 			if ( kind == TURRET_TURBO && !mp ) {
 				TurretKey( out, settings, "snd_fire", "sound/", "_turbo", "_fire" );
-				TurretKey( out, settings, "snd_shutdown", "sound/", "_turret", "_shutdown" );
+				CeilingCue( out, settings, "snd_shutdown", "_shutdown" );
 			}
 		} else {
-			TurretKey( out, settings, "snd_fire", "sound/", "_turret", "_fire" );
-			TurretKey( out, settings, "snd_move", "sound/", "_turret", "_move" );
-			TurretKey( out, settings, "snd_ping", "sound/", "_turret", "_ping" );
-			TurretKey( out, settings, "snd_startup", "sound/", "_turret", "_startup" );
-			TurretKey( out, settings, "snd_shutdown", "sound/", "_turret", "_shutdown" );
+			CeilingCue( out, settings, "snd_fire", "_fire" );
+			CeilingCue( out, settings, "snd_move", "_move" );
+			CeilingCue( out, settings, "snd_ping", "_ping" );
+			CeilingCue( out, settings, "snd_startup", "_startup" );
+			CeilingCue( out, settings, "snd_shutdown", "_shutdown" );
 		}
 		if ( !out.Text( "}\n" ) ) {
 			return false;

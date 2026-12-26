@@ -53,8 +53,8 @@ static void TurretAttachment( idStr &def, const skeletalAttachment_t &attachment
 	def += "\"" + key + "_direction\" \"" + forward.ToString( 9 ) + "\"\n";
 }
 
-static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t kind, uint64_t &work, uint64_t &output,
-							 idList<idStr> &owned ) {
+static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t kind, bool installed, uint64_t &work,
+							 uint64_t &output, idList<idStr> &owned ) {
 	const bool			 turbo		 = kind == TURRET_TURBO;
 	const bool			 ns			 = kind == TURRET_NS;
 	const char			*mesh		 = turbo ? "models/map_objects/wedge/laser_cannon_model.glm"
@@ -64,14 +64,15 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 									   : ns	 ? "models/map_objects/nar_shaddar/turret/turret.gla"
 											 : "models/map_objects/imp_mine/turret_cannon.gla";
 	const char			*glow		 = turbo ? NULL : "models/map_objects/imp_mine/turret_cannon_base";
-	const idStr			 stem		 = idStr( scene ) + TurretSuffix( kind );
+	const idStr			 stem		 = scene ? idStr( scene ) + TurretSuffix( kind ) : idStr( "turret_canon" );
 	const idStr			 name		 = idStr( outputNamespace.assets ) + "_" + stem;
-	const idStr			 path		 = outputNamespace.Assets( "models" ) + stem;
+	const idStr			 meshStem	 = !scene && !outputNamespace.academy ? idStr( "base_ceiling_turret" ) : stem;
+	const idStr			 path		 = outputNamespace.Assets( "models" ) + meshStem;
 	const int			 first		 = owned.Num( );
 	skeletalAttachment_t muzzle[ 2 ] = { };
 	muzzle[ 0 ].tagName				 = turbo ? "*muzzle1" : ns ? "*flash02" : "*flash03";
 	muzzle[ 1 ].tagName				 = "*muzzle2";
-	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, muzzle, NULL, glow,
+	ExportSkeletal( base, mesh, skeleton, meshStem, NULL, NULL, "-", 0.0f, false, &owned, muzzle, NULL, glow,
 					turbo ? 2 : 1 );
 	if ( owned.Num( ) == first ) {
 		// Academy retains SP_misc_ns_turret but ships neither NS model.
@@ -93,7 +94,7 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 		if ( owned.Num( ) == before ) {
 			return false;
 		}
-		def += idStr( "anim " ) + poses[ i ] + " " + path + "_" + poses[ i ] + ".md5anim\n";
+		def += idStr( "anim " ) + poses[ i ] + " " + outputNamespace.Assets( "models" ) + clipName + ".md5anim\n";
 	}
 	for ( int i = first; i < owned.Num( ); ++i ) {
 		const int length = fileSystem->ReadFile( owned[ i ], NULL );
@@ -110,7 +111,9 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 		TurretAttachment( def, muzzle[ 1 ], 1, true );
 	} else {
 		// Both SP turret variants deliberately reference the mine's wreck.
-		def += "\"turret_damaged_model\" \"" + outputNamespace.Assets( "models" ) + scene + "_turret_damage.lwo\"\n";
+		const idStr wreck =
+			!scene || installed ? idStr( CampaignWreck( outputNamespace.academy ) ) : idStr( scene ) + "_turret_damage";
+		def += "\"turret_damaged_model\" \"" + outputNamespace.Assets( "models" ) + wreck + ".lwo\"\n";
 	}
 	def += "}\n";
 	return PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned );
@@ -175,6 +178,54 @@ static bool ExportHealthSupply( const char *base, const char *stem, assetSet_t &
 								idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	return ExportDispenserMedia( base, stem, assets, held, "item_medpak_instant", "arena_pickup", "def_medpak_instant",
 								 "models/map_objects/mp/medpac.md3", "sound/player/pickuphealth.wav", cues, work, output, owned );
+}
+
+// The wreck has a switchable glow stage. Its geometry alone cannot
+// identify it with the animated scenery material for the same MD3.
+static bool ExportCeilingMedia( const char *base, assetSet_t &assets, const idStr &damage, const idStr &gun,
+								const mapScriptRunner_t &pose, uint64_t held, idStr &sounds, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned ) {
+	const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+	if ( !ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damage, &owned,
+						   "models/map_objects/imp_mine/turret_cannon_base", &placed ) ) {
+		return false;
+	}
+	const char *const cues[] = { "startup", "ping", "move" };
+	for ( const char *cue : cues ) {
+		const bool	loop   = !idStr::Cmp( cue, "move" );
+		const idStr source = idStr( "sound/chars/turret/" ) + cue + ( loop ? ".wav" : ".mp3" );
+		if ( !TurretSound( assets, gun + "_" + cue, source, loop, sounds, work, output, owned ) ) {
+			return false;
+		}
+	}
+	// The ordinary gun gets its fire sound from the blaster muzzle
+	// effect. Resolve the authored WAV name through retail MP3 lookup.
+	idList<idStr> shaders;
+	idList<idStr> samples;
+	if ( !PanelEffectMedia( assets, "effects/blaster/muzzle_flash.efx", shaders, samples, work ) ||
+		 samples.Num( ) != 1 ||
+		 !TurretSound( assets, gun + "_fire", samples[ 0 ], false, sounds, work, output, owned ) ) {
+		return false;
+	}
+
+	return true;
+}
+
+static bool ExportInstalledTurret( const char *base, assetSet_t &assets, uint64_t &work, uint64_t &output,
+								   idList<idStr> &owned ) {
+	mapScriptRunner_t pose = { };
+	for ( float &factor : pose.placedScale ) {
+		factor = 1.0f;
+	}
+	idStr		sounds;
+	const idStr gun	 = idStr( outputNamespace.assets ) + "/turret";
+	const idStr path = idStr( "sound/" ) + outputNamespace.assets + "_turrets.sndshd";
+	return ExportCeilingMedia( base, assets, CampaignWreck( outputNamespace.academy ), gun, pose, 0, sounds, work,
+							   output, owned ) &&
+		   TurretSound( assets, gun + "_shutdown", "sound/chars/turret/shutdown.mp3", false, sounds, work, output,
+						owned ) &&
+		   ExportTurretRig( base, NULL, TURRET_CEILING, true, work, output, owned ) &&
+		   PublishSceneMedia( path, sounds.c_str( ), sounds.Length( ), output, owned );
 }
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
@@ -243,33 +294,14 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 	for ( int axis = 0; axis < 3; ++axis ) {
 		pose.placedScale[ axis ] = 1.0f;
 	}
-	if ( normal ) {
-		const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
-		if ( !ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", idStr( stem ) + "_turret_damage",
-							   &owned, "models/map_objects/imp_mine/turret_cannon_base", &placed ) ) {
-			return false;
-		}
-		const char *const cues[] = { "startup", "ping", "move" };
-		for ( const char *cue : cues ) {
-			const bool	loop   = !idStr::Cmp( cue, "move" );
-			const idStr source = idStr( "sound/chars/turret/" ) + cue + ( loop ? ".wav" : ".mp3" );
-			if ( !TurretSound( assets, root + "_turret_" + cue, source, loop, sounds, work, output, owned ) ) {
-				return false;
-			}
-		}
-		// The ordinary gun gets its fire sound from the blaster muzzle
-		// effect. Resolve the authored WAV name through retail MP3 lookup.
-		idList<idStr> shaders;
-		idList<idStr> samples;
-		if ( !PanelEffectMedia( assets, "effects/blaster/muzzle_flash.efx", shaders, samples, work ) ||
-			 samples.Num( ) != 1 ||
-			 !TurretSound( assets, root + "_turret_fire", samples[ 0 ], false, sounds, work, output, owned ) ) {
-			return false;
-		}
+	if ( normal && !campaign.installedGuns &&
+		 !ExportCeilingMedia( base, assets, idStr( stem ) + "_turret_damage", root + "_turret", pose, held, sounds,
+							  work, output, owned ) ) {
+		return false;
 	}
 	// SP turret_turnoff still plays shutdown for a scripted turbo laser,
 	// even though finish_spawning_turret precaches only its turning sound.
-	if ( ( normal || ( turbo && !multiplayer ) ) &&
+	if ( !campaign.installedGuns && ( normal || ( turbo && !multiplayer ) ) &&
 		 !TurretSound( assets, root + "_turret_shutdown", "sound/chars/turret/shutdown.mp3", false, sounds, work,
 					   output, owned ) ) {
 		return false;
@@ -294,9 +326,15 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 	}
 	const mapTurret_t rigs[] = { TURRET_CEILING, TURRET_NS, TURRET_TURBO };
 	for ( mapTurret_t rig : rigs ) {
-		if ( needed[ rig ] && !ExportTurretRig( base, stem, rig, work, output, owned ) ) {
+		if ( rig == TURRET_CEILING && campaign.installedGuns ) {
+			continue;
+		}
+		if ( needed[ rig ] && !ExportTurretRig( base, stem, rig, campaign.installedGuns, work, output, owned ) ) {
 			return false;
 		}
+	}
+	if ( sounds.IsEmpty( ) ) {
+		return true;
 	}
 	const idStr soundPath = idStr( "sound/" ) + outputNamespace.assets + "_" + stem + "_turrets.sndshd";
 	return PublishSceneMedia( soundPath, sounds.c_str( ), sounds.Length( ), output, owned ) &&

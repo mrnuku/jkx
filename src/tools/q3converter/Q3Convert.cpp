@@ -8896,6 +8896,31 @@ static bool ExportGlassMaterial( assetSet_t &assets, const char *scene, bool are
 							  output, owned );
 }
 
+// AUTOANIMATE requests a frame count, even for static retail meshes.
+// One frame still matters to breakable scripts, but needs no MD3 playback.
+static bool InstalledStaticScenery( const char *base, const assetSet_t &assets, const mapScriptRunner_t &runner ) {
+	if ( !SceneryModel( runner.placedSource ) || !InstalledCampaignEffects( assets ) ||
+		 ( runner.modelFrames && ( runner.modelFrames != -1 || !runner.sourceModelClass[ 0 ] ) ) ||
+		 ( outputNamespace.modelRemaps && outputNamespace.modelRemaps->Num( ) ) ||
+		 ( !outputNamespace.academy &&
+		   ( runner.placedAngles[ 0 ] || runner.placedAngles[ 1 ] || runner.placedAngles[ 2 ] ) ) ||
+		 runner.placedScale[ 0 ] != 1 || runner.placedScale[ 1 ] != 1 || runner.placedScale[ 2 ] != 1 ) {
+		return false;
+	}
+	const conversionContext_t &owner = *ConversionContext( ).recipe;
+	char					   logical[ 512 ];
+	if ( owner.sourceRoot.Cmp( base ) || !archiveView_t::Normalize( runner.placedSource, logical ) ||
+		 owner.animatedScenery.GetInt( logical ) ) {
+		return false;
+	}
+	for ( int i = 0; i < owner.items.Num( ); ++i ) {
+		if ( !owner.items[ i ].member.Cmp( logical ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 								bool arena, uint64_t externalMemory, uint64_t &work, uint64_t &output,
 								idList<idStr> &owned ) {
@@ -8985,24 +9010,27 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 								runner.placedAngles[ 0 ] == 0 && runner.placedAngles[ 1 ] == 0 &&
 								runner.placedAngles[ 2 ] == 0 && runner.placedScale[ 0 ] == 1 &&
 								runner.placedScale[ 1 ] == 1 && runner.placedScale[ 2 ] == 1;
-		if ( staticItem || ( outputNamespace.academy && runner.placedScenery ) ||
+		const bool boundStatic = !arena && InstalledStaticScenery( base, assets, runner );
+		if ( staticItem || boundStatic || ( outputNamespace.academy && runner.placedScenery ) ||
 			 ( !arena && runner.modelFrames && runner.sourceModelClass[ 0 ] ) ) {
+			const bool		  frames = runner.modelFrames && !boundStatic;
 			mapScriptRunner_t pose = { };
 			idVec3			  scale;
 			for ( int axis = 0; axis < 3; ++axis ) {
 				scale[ axis ]			 = runner.placedScale[ axis ];
-				pose.placedScale[ axis ] = runner.modelFrames ? 1.0f : scale[ axis ];
+				pose.placedScale[ axis ] = frames ? 1.0f : scale[ axis ];
 			}
 			const placedMd3Export_t placed = { pose, assets, externalMemory + PathMemory( owned ),
 											   work, output, runner.placedExtents };
 			idStr					path   = StaticModelPath( runner.placedSource, scale );
-			if ( runner.modelFrames ) {
+			if ( frames ) {
 				path.SetFileExtension( "md3" );
+			} else if ( runner.modelFrames ) {
+				runner.modelFrames = 1;
 			}
 			if ( size_t( path.Length( ) ) >= sizeof( runner.placedModel ) ||
 				 !ExportStaticMd3( base, runner.placedSource, NULL, &owned, NULL, &placed, true,
-								   runner.modelFrames ? &runner.modelFrames : NULL,
-								   runner.modelFrames ? scale.x : 1.0f ) ) {
+								   frames ? &runner.modelFrames : NULL, frames ? scale.x : 1.0f ) ) {
 				common->Warning( "jkxQ3Convert: cannot export placed model %s at entity %d", runner.placedSource,
 								 runner.sourceEntity );
 				return false;
@@ -13074,24 +13102,29 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 	const char *const damaged	 = "base_ceiling_turret_damage";
 	const char *const glowShader = "models/map_objects/imp_mine/turret_cannon_base";
 	const idStr		  descriptor = "def/base_ceiling_turret.def";
-	if ( definitionOnly ) {
-		assetSet_t			 assets;
+	assetSet_t		  assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const bool			 installed = InstalledCampaignEffects( assets );
+	skeletalAttachment_t muzzle	   = { };
+	muzzle.tagName				   = "*flash03";
+	if ( definitionOnly || installed ) {
 		assetReference_t	 reference;
 		idList<byte>		 meshBytes;
 		idList<byte>		 skeletonBytes;
 		glmView_t			 meshView;
 		glaView_t			 skeletonView;
-		skeletalAttachment_t muzzle = { };
-		muzzle.tagName				= "*flash03";
-		if ( !OpenSources( base, assets ) || !assets.Find( mesh, reference ) ||
-			 !assets.Read( reference, meshBytes, 32u * 1024u * 1024u ) || !assets.Find( skeleton, reference ) ||
-			 !assets.Read( reference, skeletonBytes, 32u * 1024u * 1024u ) ||
+		if ( !assets.Find( mesh, reference ) || !assets.Read( reference, meshBytes, 32u * 1024u * 1024u ) ||
+			 !assets.Find( skeleton, reference ) || !assets.Read( reference, skeletonBytes, 32u * 1024u * 1024u ) ||
 			 !skeletonView.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) ) ||
 			 !meshView.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeletonView ) ||
 			 !ReadSkeletalAttachment( meshView, skeletonView, muzzle ) ) {
 			common->Warning( "jkxQ3Convert: could not resolve ceiling turret muzzle" );
 			return;
 		}
+	}
+	if ( definitionOnly ) {
 		const idStr definition = CeilingTurretDefinition( muzzle );
 		if ( PublishGeneratedFile( descriptor, definition.c_str( ), definition.Length( ) ) ) {
 			common->Printf( "jkxQ3Convert: refreshed ceiling turret definition\n" );
@@ -13102,22 +13135,19 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 		common->Warning( "jkxQ3Convert: JK2 ceiling turret bundle already exists" );
 		return;
 	}
-	assetSet_t assets;
-	if ( !OpenSources( base, assets ) ) {
-		return;
-	}
 	idList<idStr>		 owned;
-	skeletalAttachment_t muzzle = { };
-	muzzle.tagName				= "*flash03";
-	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, &muzzle, NULL, glowShader );
-	bool	  success	= owned.Num( ) > 0;
+	if ( !installed ) {
+		ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, &muzzle, NULL, glowShader );
+	}
+	bool success = installed || owned.Num( ) > 0;
+	// The legacy entity requests 24 Hz, while the map turret uses Ghoul2's 20 Hz pose.
 	const int idle[ 3 ] = { 0, 1, 24 };
 	if ( success ) {
 		const int before = owned.Num( );
 		ExportSkeletal( base, mesh, skeleton, "base_ceiling_turret_idle", idle, NULL, NULL, 0.0f, false, &owned );
 		success = owned.Num( ) > before;
 	}
-	if ( success ) {
+	if ( success && !installed ) {
 		success = ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damaged, &owned, glowShader );
 	}
 	const char *const sourceSounds[] = { "sound/chars/turret/startup.mp3", "sound/chars/turret/shutdown.mp3",

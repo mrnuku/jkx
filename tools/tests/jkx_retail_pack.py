@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_sources import retail_archives
 from jkx_conversion_plan import deferred_scenery
+from jkx_scene_bindings import check_scene_bindings, compare_scene_bindings, loose_lwo_signature, loose_scene_signature
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
     check_contact_audio, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
@@ -277,6 +278,76 @@ def check_emplaced(files, owners, title):
             if ("kejim_post_emplaced" in data or data.count('"def_emplaced" "jk2_turret_chair_binding"') != 1
                     or data.count('"def_emplaced_projectile" "jk2_turret_chair_projectile"') != 1):
                 raise ValueError("Post must use the installed SP chair and projectile")
+
+
+def turret_outputs():
+    """Compare the map's 13 loose products with both reused and new installed members."""
+    yield "def/jk2_kejim_post_turret_g2.def", "def/jk2_turret_canon.def"
+    yield "sound/jk2_kejim_post_turrets.sndshd", "sound/jk2_turrets.sndshd"
+    yield "models/jk2/kejim_post_turret_g2_idle.md5anim", "models/jk2/turret_canon_idle.md5anim"
+    for loose, installed, ext, part in (
+            ("kejim_post_turret_g2", "base_ceiling_turret", "md5mesh", "skin"),
+            ("kejim_post_turret_damage", "base_ceiling_turret_damage", "lwo", "md3")):
+        yield f"models/jk2/{loose}.{ext}", f"models/jk2/{installed}.{ext}"
+        for index, source in ((0, "shader"), (2, "image")):
+            for folder, suffix in (("materials", "mtr"), ("source", source)):
+                yield (f"{folder}/jk2/{loose}_{part}_{index}.{suffix}",
+                       f"{folder}/jk2/{installed}_{part}_{index}.{suffix}")
+
+
+def check_ceiling_turret(files, owners, title):
+    rig = "base_ceiling_turret" if title == "jk2" else "turret_canon"
+    wreck = "base_ceiling_turret_damage" if title == "jk2" else "turret_damage"
+    name = f"{title}_turret_canon"
+    folder = f"models/{title}"
+    cues = ("startup", "ping", "move", "fire", "shutdown")
+    with ZipFile(files[f"assets_{title}3.pk4"]) as archive:
+        definition = archive.read(f"def/{name}.def").decode()
+        idle = archive.read(f"{folder}/turret_canon_idle.md5anim")
+        if (b"\nframeRate 20\n" not in idle or b"\nnumFrames 1\n" not in idle
+                or f"model {name}_model\n{{\nmesh {folder}/{rig}.md5mesh\n" not in definition
+                or f"anim idle {folder}/turret_canon_idle.md5anim\n" not in definition
+                or f'entityDef {name}_binding\n{{\n"model" "{name}_model"' not in definition
+                or f'"turret_damaged_model" "{folder}/{wreck}.lwo"' not in definition
+                or '"turret_pitch_joint" "Bone_body"' not in definition
+                or '"turret_muzzle_joint" "Bone_barrel"' not in definition):
+            raise ValueError(f"Bad ceiling turret rig in {title}")
+        if title == "jk2":
+            if (idle.replace(b"\nframeRate 20\n", b"\nframeRate 24\n")
+                    != archive.read(f"{folder}/{rig}_idle.md5anim")
+                    or any(old in owners or new not in archive.namelist() for old, new in turret_outputs())):
+                raise ValueError("Post must share the base turret and retain both idle rates")
+        mesh = archive.read(f"{folder}/{rig}.md5mesh").decode()
+        tags = {}
+        for index in (0, 2):
+            skin = f"{rig}_skin_{index}"
+            damage = f"{wreck}_md3_{index}"
+            tag = f"textures/{title}/{damage}/material"
+            tags[tag] = tag
+            intact = archive.read(f"materials/{title}/{skin}.mtr")
+            broken = archive.read(f"materials/{title}/{damage}.mtr")
+            images = binding_record("skin.mtr", intact)["images"]
+            if (f'shader "textures/{title}/{skin}/material"' not in mesh
+                    or tag.encode() not in broken or not images or images != binding_record("damage.mtr", broken)["images"]
+                    or any(owners.get(image) != SHARED for image in images)
+                    or (index == 0 and (b"parm11" not in broken or b"parm11" in intact))):
+                raise ValueError(f"Incorrect turret skin or damage glow in {title}/{skin}")
+        loose_lwo_signature(archive.read(f"{folder}/{wreck}.lwo"), tags)
+        sounds = archive.read(f"sound/{title}_turrets.sndshd").decode()
+        for cue in cues:
+            leaf = "weapons/blaster/fire" if cue == "fire" else f"chars/turret/{cue}"
+            sample = f"sound/{title}/{leaf}.wav"
+            loop = "looping\nnoRandomStart\n" if cue == "move" else ""
+            if (sounds.count(f"sound/{title}/turret_{cue}\n{{\n{loop}{sample}\n}}") != 1
+                    or not owners.get(sample, "").startswith(f"assets_{title}2")):
+                raise ValueError(f"Missing ceiling turret cue in {title}: {cue}")
+    if title == "jk2":
+        with ZipFile(files["maps_jk2_kejim_post.pk4"]) as archive:
+            text = archive.read("maps/jk2/kejim_post.map").decode()
+            keys = {"model": name + "_model", "def_turret": name + "_binding", "model2": f"{folder}/{wreck}.lwo",
+                    **{f"snd_{cue}": f"sound/{title}/turret_{cue}" for cue in cues}}
+            if "kejim_post_turret" in text or any(text.count(f'"{k}" "{v}"') != 6 for k, v in keys.items()):
+                raise ValueError("All six Post ceiling turrets must use title bindings")
 
 
 def check_interface_images(files, owners, title):
@@ -779,6 +850,8 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             check_interface_images(files, owners, title)
             check_effect_images(files, owners, title)
             check_emplaced(files, owners, title)
+            check_scene_bindings(files, owners, title)
+            check_ceiling_turret(files, owners, title)
         if "jk3" in titles:
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"
@@ -941,6 +1014,8 @@ def effect_comparisons(expected):
                 if name.startswith(prefix) and name.endswith(".fx"):
                     yield title, scene, name, f"effects/{title}/chunks/{name[len(prefix):]}"
             if title == "jk2":
+                for old, new in turret_outputs():
+                    yield title, scene, old, new
                 for path in chair_outputs():
                     old = path.replace("turret_chair_idle_sp", "turret_chair_idle")
                     yield title, scene, old.replace("turret_chair", "kejim_post_emplaced"), path
@@ -956,6 +1031,12 @@ def loose_effect_signature(data, title, scene):
     tag = title.encode()
     stem = scene.encode()
     if title == "jk2" and scene == "kejim_post":
+        data = data.replace(b"jk2_turret_canon", b"jk2_kejim_post_turret_g2")
+        data = data.replace(b"models/jk2/turret_canon_idle.md5anim", b"models/jk2/kejim_post_turret_g2_idle.md5anim")
+        data = data.replace(b"jk2/base_ceiling_turret_damage", b"jk2/kejim_post_turret_damage")
+        data = data.replace(b"jk2/base_ceiling_turret", b"jk2/kejim_post_turret_g2")
+        for cue in (b"startup", b"ping", b"move", b"fire", b"shutdown"):
+            data = data.replace(b"sound/jk2/turret_" + cue, b"sound/jk2/kejim_post_turret_" + cue)
         data = data.replace(b"models/jk2/turret_chair_idle_sp.md5anim", b"models/jk2/turret_chair_idle.md5anim")
         data = data.replace(b"jk2_turret_chair", b"jk2_kejim_post_emplaced")
         data = data.replace(b"jk2/turret_chair", b"jk2/kejim_post_emplaced")
@@ -980,6 +1061,13 @@ def compare_exports(root, packs, outcast, academy):
             records.update(json.loads(sidecar.read_text(encoding="utf-8")))
     if outcast:
         expected = json.loads(outcast.read_text(encoding="utf-8"))
+        # The loose base rig writes raw MD3 normals. Installed bindings use
+        # Post's normalized normals. Check both versions exactly, then also
+        # compare the installed wreck to Post after reversing material tags.
+        wreck = "models/jk2/base_ceiling_turret_damage.lwo"
+        if expected[wreck] != "429f784b30e28ae3bf26a3e1ff23b77e729f019b3333730b1cc3a457fd9c735e":
+            raise ValueError("Unexpected standalone ceiling turret wreck")
+        expected[wreck] = "8723793cb6caf14e0a5ea587d824f970d5f0a1f02d21c0b876f77d5336dc84c8"
         for stem in MAPS["jk2"]:
             if f"maps/jk2/{stem}.map" not in expected:
                 raise ValueError(f"Incomplete Outcast reference for {stem}")
@@ -1013,8 +1101,9 @@ def compare_exports(root, packs, outcast, academy):
                     if key.endswith(".map"):
                         title, scene = key[5:-4].split("/")
                         data = loose_effect_signature(archive.read(entry), title, scene)
+                        data = loose_scene_signature(data, title, scene)
                         if hashlib.sha256(data).hexdigest() != expected[key]:
-                            raise ValueError(f"Changed map beyond effect references in {key}")
+                            raise ValueError(f"Changed map beyond verified media references in {key}")
                         continue
                     with archive.open(entry) as stream:
                         if hashlib.file_digest(stream, "sha256").hexdigest() != expected[key]:
@@ -1031,7 +1120,11 @@ def compare_exports(root, packs, outcast, academy):
             if pack not in banks:
                 banks[pack] = stack.enter_context(ZipFile(root / pack))
             data = banks[pack].read(new)
-            if not old.endswith((".tga", ".md5anim", ".shader")):
+            if old == "models/jk2/kejim_post_turret_damage.lwo":
+                data = loose_lwo_signature(data, {
+                    f"textures/jk2/base_ceiling_turret_damage_md3_{i}/material":
+                    f"textures/jk2/kejim_post_turret_damage_md3_{i}/material" for i in (0, 2)})
+            elif not old.endswith((".tga", ".md5anim", ".shader", ".image")):
                 data = loose_effect_signature(data, title, scene)
             if hashlib.sha256(data).hexdigest() != expected[old]:
                 if not old.endswith(".mtr"):
@@ -1039,6 +1132,8 @@ def compare_exports(root, packs, outcast, academy):
                 changes[old] = binding_record(old, data)
             owners[old] = pack
             relocated.add(old)
+    effects = len(relocated)
+    compare_scene_bindings(root, expected, owners, changes, relocated)
     moved = check_binding_changes(changes, records, expected, owners, installed, relocated)
     if academy:
         # The two scene materials merge into one declaration set. Validate
@@ -1053,7 +1148,8 @@ def compare_exports(root, packs, outcast, academy):
     if academy:
         check_unions(text, owners | installed, installed=True)
     return dict(identical=sum(k not in merged and k not in changes and k not in relocated and not k.endswith(".map")
-                              for k in owners), merged=len(merged), relocated_effects=len(relocated),
+                              for k in owners), merged=len(merged), relocated_effects=effects,
+                relocated_scenery=len(relocated) - effects,
                 relocated_images=len(moved), reviewed_bindings=len(changes),
                 maps=sum(k.endswith(".map") for k in owners), scripts=sum(k.endswith(".script") for k in owners),
                 models=sum(k.endswith((".lwo", ".md5mesh")) for k in owners))
