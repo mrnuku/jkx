@@ -10924,8 +10924,8 @@ static void ExportJK2Crawl( const char *base, bool batch ) {
 static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh_t> &meshes, const char *stem,
 									uint64_t meshBytes, idList<idStr> &names, idList<const char *> &materials,
 									idList<idStr> &owned, uint64_t &work, uint64_t &outputBudget,
-									const char *entityModeShader, bool viewWeapon = false,
-									bool shareMaterials = false ) {
+									const char *entityModeShader, bool viewWeapon = false, bool shareMaterials = false,
+									const shaderLibrary_t *batch = NULL ) {
 	librarySettings_t options;
 	const uint64_t bindingBytes = uint64_t( meshes.Num( ) ) * ( 2 * sizeof( idStr ) + sizeof( const char * ) + 1024 );
 	if ( meshBytes + bindingBytes >= options.shaders.limits.memoryLimit ) {
@@ -10933,12 +10933,16 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 	}
 	options.shaders.limits.memoryLimit -= size_t( meshBytes + bindingBytes );
 	options.shaders.limits.maximumReferences = work;
-	shaderLibrary_t library;
-	if ( !library.Open( assets, options ) || library.Diagnostic( ).references > work ) {
-		common->Warning( "jkxQ3Convert: cannot index native MD3 material sources" );
-		return false;
+	shaderLibrary_t local;
+	if ( !batch ) {
+		if ( !local.Open( assets, options ) || local.Diagnostic( ).references > work ) {
+			common->Warning( "jkxQ3Convert: cannot index native MD3 material sources" );
+			return false;
+		}
+		work -= local.Diagnostic( ).references;
+		batch = &local;
 	}
-	work -= library.Diagnostic( ).references;
+	const shaderLibrary_t	   &library = *batch;
 	const shaderView_t			implicitSource;
 	const idList<unsigned char> implicitBytes;
 	uint64_t					imageWork = outputBudget;

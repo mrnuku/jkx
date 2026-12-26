@@ -1336,6 +1336,15 @@ and rock slots. Scaled, rotated, animated or remapped requests still need
 their own binding checks. Verify all model tags and the Kejim and Yavin
 bank consumers in the combined pack fixture.
 
+The first debris run bound all 53 Outcast models and reused all 32
+Kejim bank slots. Academy stopped while indexing the same shader files
+again at `rock1_2.md3`. The [batch shader index](../jkx-world-source-inventory.md#q6-debris-model-ownership)
+keeps the existing work and memory limits. The setup worker and planner
+now use one model selector. The native graph fixture in
+`.tmp/jkx/plans/20261226T011945.436376Z` verified 53 Outcast and 56
+Academy setup models, the remaining model and animation load jobs,
+53 common Yavin images and 1,453 shared image jobs across titles.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

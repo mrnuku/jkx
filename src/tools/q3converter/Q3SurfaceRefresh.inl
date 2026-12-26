@@ -291,6 +291,7 @@ struct placedMd3Export_t {
 	uint64_t				&work;
 	uint64_t				&output;
 	float					*extents = NULL;
+	const shaderLibrary_t	*shaders = NULL;
 };
 
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,

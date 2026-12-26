@@ -528,10 +528,14 @@ static bool ExportItemModels( const char *base, assetSet_t &assets, sceneStore_t
 	uint64_t				work   = limits.maximumReferences;
 	uint64_t				output = 512u * 1024u * 1024u;
 	idList<boundItem_t>	   &bound  = ConversionContext( ).items;
+	// All these MD3s use one winning archive set. Charge shader parsing
+	// once, while keeping the resident index in each mesh's memory budget.
+	shaderLibrary_t shaders;
 	bound.SetNum( items.Num( ) );
 	for ( int i = 0; i < items.Num( ); ++i ) {
 		bound[ i ].member			   = items[ i ];
 		if ( WeaponPickup( items[ i ] ) ) {
+			shaders.Close( );
 			idStrList owned;
 			if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
 				 !BindWeaponPickup( base, assets, items[ i ], work, output, owned ) ) {
@@ -540,7 +544,17 @@ static bool ExportItemModels( const char *base, assetSet_t &assets, sceneStore_t
 			}
 			continue;
 		}
-		const placedMd3Export_t placed = { pose, assets, 0, work, output, bound[ i ].extents };
+		if ( !shaders.IsValid( ) ) {
+			librarySettings_t options;
+			options.shaders.limits					 = limits;
+			options.shaders.limits.maximumReferences = work;
+			if ( !shaders.Open( assets, options ) || shaders.Diagnostic( ).references > work ) {
+				common->Warning( "jkxQ3Convert: cannot index retail model shaders" );
+				return false;
+			}
+			work -= shaders.Diagnostic( ).references;
+		}
+		const placedMd3Export_t placed = { pose, assets, 0, work, output, bound[ i ].extents, &shaders };
 		if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
 			 !ExportStaticMd3( base, items[ i ], NULL, NULL, NULL, &placed, true ) ) {
 			common->Warning( "jkxQ3Convert: could not bind model %s", items[ i ].c_str( ) );
