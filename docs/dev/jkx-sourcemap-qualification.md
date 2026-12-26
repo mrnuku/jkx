@@ -1377,3 +1377,13 @@ in 06af6b02c changed the file-local identity of scriptAnimationBytes
 from ScriptAnimation.inl to PlayerAnimation.inl. The Academy client
 guard and seven 32-bit fields remain identical. Only that dependency
 identity changed. The previous descriptors and reviews remain in history.
+
+### L7 prediction fixture
+
+The Pit conversion now retains 24 campaign waypoint markers (f82e24ce9).
+The arena fixture accepts only hidden, nonsolid waypoint markers alongside
+the known campaign layout. It still rejects unknown gameplay entities,
+other marker classes and a missing Tavion. The original Pit stays intact.
+Run `python -B -m unittest tools.tests.jkx_mp_prediction.PitLayoutTests`.
+The staged source produced two deathmatch starts and no waypoint markers
+in memory. This check covers fixture construction only.
