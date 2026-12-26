@@ -490,8 +490,11 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
              "[Refresh and local reports](#reproduction) · "
              "[Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)", "",
              *(["[DB10 storage comparison](jkx-sourcemap-qualification.md#schema-6-qualification) uses saved "
-                "analysis and reverse evidence at `e07935edb`. Fourteen current-source changes await review.", ""]
+                "analysis and reverse evidence at `e07935edb`.", ""]
                if reverse_rows is not None else []),
+             *([f"Focused refresh of {len(register['_blocks']['focused'])} mappings. Other block results use "
+                "the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).", ""]
+               if register.get("_blocks", {}).get("focused") else []),
              "## Milestone", "",
              "Pending means the responsibility register is incomplete. Only approved scope unlocks milestone "
              "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
@@ -769,8 +772,12 @@ def main():
     reach.add_argument("--variants", nargs="+", choices=blocks.VARIANTS)
     parser.add_argument("--location", help="Reverse lookup path:line with --affected")
     parser.add_argument("--notes")
+    parser.add_argument("--refresh-blocks", nargs="+", metavar="ID",
+                        help="With --write, check selected mappings live and retain prior analysis elsewhere")
     parser.add_argument("--evidence")
     args = parser.parse_args()
+    if args.refresh_blocks and not args.write:
+        parser.error("--refresh-blocks requires --write and cannot qualify a full scan")
     if args.checkpoint:
         print(json.dumps(store.checkpoint()))
         return
@@ -833,7 +840,8 @@ def main():
             print(len(register["responsibilities"]), "responsibilities,",
                   sum(1 for _ in blocks.mappings(register)), "block mappings checked")
             return
-    report = blocks.check(register, index)
+    report = (blocks.focused_report(register, index, args.refresh_blocks) if args.refresh_blocks
+              else blocks.check(register, index))
     if args.review_sharing:
         sharing.review(register, report, args.review_sharing, args.target, args.variants, args.notes, args.evidence,
                        inactive=args.inactive)

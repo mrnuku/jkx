@@ -14,6 +14,29 @@ import sourcemap_store as store
 
 
 class StorageTests(unittest.TestCase):
+    def test_focused_refresh_never_overwrites_or_certifies_saved_results(self):
+        symbol = "src/game/jkx/Test.cpp:Run"
+        target = dict(symbol=symbol)
+        register = dict(responsibilities=[dict(blockMap=[
+            dict(id=key, jkx=[target]) for key in ("first", "second")])])
+        descriptor = dict(file=symbol.split(":")[0], function="Run")
+        previous = dict(results={k: [dict(status="modified", current=descriptor)]
+                                 for k in ("first", "second")}, identities={})
+        with tempfile.TemporaryDirectory(dir=".tmp") as work, patch.object(blocks, "OUT", Path(work)), \
+                patch.object(blocks, "inspect_targets") as query, patch.object(blocks, "impacts", return_value=[]), \
+                patch.object(blocks, "effective"), patch.object(blocks, "reverse", return_value={}):
+            blocks.write_local("blocks.json", previous)
+            query.return_value = {"first": [dict(status="unchanged", current=descriptor)]}
+            report = blocks.focused_report(register, {}, ["first"])
+            self.assertEqual(report["focused"], ["first"])
+            self.assertEqual(report["results"]["second"], previous["results"]["second"])
+            self.assertEqual(json.loads((Path(work) / "blocks.json").read_bytes()), previous)
+            query.return_value["first"][0]["status"] = "modified"
+            with self.assertRaisesRegex(ValueError, "Review required"):
+                blocks.focused_report(register, {}, ["first"])
+            with self.assertRaisesRegex(ValueError, "Unknown"):
+                blocks.focused_report(register, {}, ["other"])
+
     @classmethod
     def setUpClass(cls):
         Path(".tmp").mkdir(exist_ok=True)

@@ -265,6 +265,39 @@ def impacts(register, results):
     return reconcile.impacts(groups, results)
 
 
+def focused_report(register, index, identities):
+    """Refresh named mappings against a saved analysis without publishing a full-scan cache."""
+    links = {b["id"]: b for _, b in mappings(register)}
+    selected = set(identities)
+    if not selected or not selected <= links.keys():
+        raise ValueError(f"Unknown or empty mapping selection: {sorted(selected - links.keys())}")
+    prior = json.loads((OUT / "blocks.json").read_bytes())
+    results = prior["results"]
+    if results.keys() != links.keys():
+        raise ValueError("Mapping inventory changed. Run a full block check.")
+    for key in links.keys() - selected:
+        targets = links[key]["jkx"]
+        for target, result in zip(targets, results[key], strict=True):
+            if "current" in result:
+                validate_target(key, target, result["current"])
+    subset = {"responsibilities": [{"blockMap": [links[k] for k in sorted(selected)]}]}
+    live = inspect_targets(subset, index)
+    if live.keys() != selected:
+        raise ValueError("Incomplete focused block check")
+    for key, entries in live.items():
+        for target, entry in zip(links[key]["jkx"], entries, strict=True):
+            if entry["status"] not in OK:
+                raise ValueError(f"Review required for {key}: {entry['status']}")
+            validate_target(key, target, entry["current"])
+    # Full scans follow register order. JSON object keys in the cache are sorted.
+    results = {key: live.get(key, results[key]) for key in links}
+    report = dict(results=results, identities=prior["identities"], affected=impacts(register, results),
+                  focused=sorted(selected))
+    report["reverse"] = reverse(effective(register, report))
+    write_local("blocks-focused.json", report)
+    return report
+
+
 def check(register, index):
     try:
         results = inspect_targets(register, index)
@@ -436,16 +469,17 @@ def summary(register):
                          if row["variant"] == variant and row["state"] == "unmapped")
         lines.append(f'| {variant} | {counts["missing"]} | {counts["blocked"]} | {counts["inactive"]} | {counts["pending"]} |')
     lines.append("")
-    lines.extend(pending_lines(report['affected']))
+    lines.extend(pending_lines(report['affected'], focused=bool(report.get("focused"))))
     return lines + [""]
 
 
-def pending_lines(affected):
+def pending_lines(affected, *, focused=False):
     """Keep transitive paths in the local report while identifying each root here."""
     lines = []
     indirect = sum(len(item["chain"]) > 1 for item in affected)
     if indirect:
-        lines.extend([f"{indirect:,} dependent paths are listed in `.tmp/sourcemap/blocks.json`. "
+        path = "blocks-focused.json" if focused else "blocks.json"
+        lines.extend([f"{indirect:,} dependent paths are listed in `.tmp/sourcemap/{path}`. "
                       "The direct findings follow.", ""])
     for item in affected:
         if len(item["chain"]) > 1:

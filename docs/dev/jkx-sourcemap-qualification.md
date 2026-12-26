@@ -24,9 +24,8 @@ accounted for seven and weapons for four. Implementation scores stayed
 unchanged. The comparison used the same saved block and candidate analysis
 and validated reverse discovery against the JKX sources at `e07935edb`,
 the previous dashboard revision. The normal live checks still enforce
-current source digests. Fourteen later changes require review by the
-presentation, weapons and Jedi owners before using those targets for L1.
-Recheck the changed media paths and consumers, then rerun the live dashboard.
+current source digests. Fourteen later changes required the
+[focused reconciliation](#focused-reconciliation) below.
 Historical Outcast compiler compatibility and full incremental analysis
 benchmarks remain resolverator work, independent of storage equivalence.
 
@@ -34,8 +33,8 @@ The default workspace passed the link audit and the empty checkpoint
 returned zero with a clean submodule. The Python suite passed 115 checks,
 with two opt-in live tests skipped. A separate live inline run found 67
 unchanged or relocated targets out of 70. Its strict assertion failed.
-The same stored descriptors were present before migration. Keep the
-following source reviews open and rerun `JKX_LIVE_INLINE=1` after review.
+The same stored descriptors were present before migration. These were the
+original findings before the focused review.
 
 | Target | Owner and next check |
 |---|---|
@@ -48,7 +47,8 @@ The public clone loaded in 138 seconds. Two trial label edits appended
 updates. Neither edit was published.
 
 To repeat DB10, keep a separate clean legacy checkout at
-`tools/jkx/sourcemap` on the original pin. With the new service ready,
+`tools/jkx/sourcemap` on the original pin. Use a schema 6 trial checkout
+at `cdc5e12b` because subsequent reviews intentionally differ. With the service ready,
 the inventory refreshed and the matching local `blocks.json` and
 `candidates.json` under `.tmp/sourcemap/`, run
 `python tools/jkx/sourcemap_trial.py --compare`. This reads both stores.
@@ -64,6 +64,47 @@ and select the pre-switch JKX revision `901b4ee70`. Run
 `git submodule update --init -- tools/jkx/sourcemap` and verify the pin
 with `git submodule status` before using the schema 5 tools. Never replay a
 schema 6 journal into a different checkout.
+
+### Focused reconciliation
+
+Register `61a1232` updates 14 reverse anchors. The previous metadata is
+available at revision 0. Review evidence covers [saber cues](jkx-saber-source-inventory.md#q6-reverse-decision-review),
+[Force loops](jkx-force-source-inventory.md#q6-reverse-decision-review),
+[Jedi attacks](jkx-jedi-source-inventory.md#q6-reverse-decision-review),
+[baton audio](jkx-weapon-source-inventory.md#q6-reverse-decision-review) and
+[selector and shock presentation](jkx-presentation-source-inventory.md#q6-reverse-decision-review).
+All 14 ranges matched clangd and the Git revisions of their last edits.
+Neither actor eligibility nor gameplay scores were changed by this review.
+
+Register `fedca0a` records 16 changed bindings of the three
+[troop](jkx-npc-source-inventory.md#db10-inline-reconciliation) and
+[boss](jkx-combat-source-inventory.md#db10-inline-reconciliation) functions.
+Reviewing the two additional `StartReaction` edges retained all 18
+participant sets. The focused run resolved 67 targets in 17 mappings.
+The default workspace reloaded revision 2 and a no-op checkpoint wrote zero files.
+The live inline fixture passed all 70 targets. Of 120 JKX tests, 119 passed.
+The opt-in full-scan rejection test was skipped. The link audit checked
+3,305 mappings and the commit audit resolved 646 distinct current revisions.
+Multiple reviewed targets now point to the same Q6 changes. Original anchors
+remain available through the metadata history.
+
+To repeat the refresh, use `python tools/jkx/sourcemap.py --write --refresh-blocks ID ...`
+with the IDs below and the saved full analysis in `.tmp/sourcemap/blocks.json`.
+The command refreshes these mappings through clangd and keeps other results
+from the saved analysis. It writes `.tmp/sourcemap/blocks-focused.json`
+and leaves the full scan cache intact. Run the normal
+`--write` and `--check` without a selection for full qualification.
+
+```text
+npc.hazard-throw.sp.inline npc.boba-knockdown.sp.n16sp
+npc.troop-flank.sp.inline npc.troop-flank.sp.n11b
+npc.troop-engage.sp.candidate npc.troop-engage.sp.n11b
+npc.troop-kneel.sp.candidate npc.troop-kneel.sp.n11b
+npc.troop-smack.sp.candidate npc.troop-smack.sp.n11b
+npc.troop-spacing.sp.candidate npc.troop-spacing.sp.n11b
+npc.troop-target.sp.candidate npc.troop-target.sp.n11b
+jedi.scepter-contact.sp.inline jedi.scepter-slam.sp.candidate npc.galak-dying.sp.n17b
+```
 
 Group related changes into batches that share fixtures. A campaign can span
 several batches that use the same maps or multiplayer sessions. Agree on the
