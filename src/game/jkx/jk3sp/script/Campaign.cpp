@@ -569,6 +569,14 @@ bool ScrollInput( const idDict &state, const char *key, bool press = false, bool
 	return true;
 }
 
+// ingameForceSelect and ingameWpnSelect both name the Help action
+// "backbut". Keep the extra JKX Back action separate on these pages.
+const idVec4 selectionBack( 180, 447, 124, 24 );
+
+idVec4 HelpButton( const idDict &layout, int page ) {
+	return layout.GetVec4( page == FORCE ? "power_backbut" : "weapon_backbut" );
+}
+
 int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, int &preview ) {
 	const int tier = state.GetInt( "selection_tier" ) + 1;
 	if ( page == MISSIONS ) {
@@ -606,14 +614,14 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, 
 				return i < 8 ? i : -1;
 			}
 		}
-		if ( Hit( layout.GetVec4( "power_backbut" ), x, y ) ) {
+		if ( Hit( selectionBack, x, y ) ) {
 			return 9;
 		}
 		if ( Hit( layout.GetVec4( "power_weaponbutton" ), x, y ) ) {
 			return 8;
 		}
 	} else {
-		if ( Hit( layout.GetVec4( "weapon_backbut" ), x, y ) ) {
+		if ( Hit( page == WEAPONS ? selectionBack : layout.GetVec4( "weapon_backbut" ), x, y ) ) {
 			return page == WEAPONS ? 12 : 1;
 		}
 		if ( Hit( LaunchButton( layout, state ), x, y ) ) {
@@ -648,8 +656,6 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y, 
 	}
 	return -1;
 }
-
-const idVec4 helpButton( 180, 447, 124, 24 );
 
 idVec4 HelpRect( const idDict &layout, int page, const char *item ) {
 	const idStr prefix = page == FORCE ? "forcehelp_" : "weaponhelp_";
@@ -709,7 +715,7 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 		return true;
 	}
 	if ( ( page == FORCE || page == WEAPONS ) &&
-		 Hit( helpButton, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
+		 Hit( HelpButton( *layout, page ), state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
 		state.SetInt( "selection_cursor", Rows( state ) );
 		state.Delete( "selection_hover" );
 		return false;
@@ -1004,6 +1010,11 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 	if ( !page || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
 		return false;
 	}
+	// Menu_HandleKey reserves Left and Right for controls with their
+	// own horizontal stepping. Tier and loadout actions are buttons.
+	if ( keyboard && cmd.rightmove && !cmd.forwardmove ) {
+		return true;
+	}
 	const int  move	  = cmd.forwardmove < -32 || cmd.rightmove > 32	  ? 1
 						: cmd.forwardmove > 32 || cmd.rightmove < -32 ? -1
 																	  : 0;
@@ -1018,8 +1029,6 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 				return true;
 			}
 		}
-		state.Delete( "selection_preview" );
-		state.Delete( "selection_hover" );
 		state.SetBool( "selection_pointer", false );
 	}
 	const int  prior   = state.GetInt( "selection_cursor" );
@@ -1098,11 +1107,25 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 						   move, accept, back, state.GetInt( "selection_weapons" ) );
 	}
 	if ( move ) {
-		const int next = jkx::CampaignMenuFocus( cursor, move, count, EnabledRows( state, page ), tab && hasHelp );
+		const int next = jkx::CampaignMenuFocus( cursor, move, count, EnabledRows( state, page ),
+												 hasHelp && ( tab || ( keyboard && cmd.forwardmove ) ) );
 		state.SetInt( "selection_cursor", next );
+		// Menu_SetNextCursorItem and Menu_SetPrevCursorItem also run
+		// Menu_HandleMouseMove. Leaving the icon dims it, but the last
+		// description stays visible until another icon receives focus.
+		if ( hasHelp ) {
+			const bool icon = next >= 0 && next < ( page == FORCE ? 8 : 11 );
+			state.SetInt( "selection_hover", icon ? next : -1 );
+			if ( icon ) {
+				state.SetInt( "selection_preview", next );
+			}
+		}
 		if ( next >= 0 && next != cursor ) {
 			jkx::MenuFocusSoundSP( player, true );
 		}
+		return true;
+	}
+	if ( accept && !back && ( cursor < 0 || cursor >= count || !( EnabledRows( state, page ) & ( 1u << cursor ) ) ) ) {
 		return true;
 	}
 	// All fifteen accbut actions hide Back and focus nextscreen_button.
@@ -1130,7 +1153,7 @@ static bool SelectionInput( idPlayer &player, const usercmd_t &cmd, bool keyboar
 		}
 		return true;
 	}
-	if ( !accept || cursor < 0 || cursor >= count || !( EnabledRows( state, page ) & ( 1u << cursor ) ) ) {
+	if ( !accept ) {
 		return true;
 	}
 	if ( page == MISSIONS ) {
@@ -1781,7 +1804,7 @@ struct selectionView_t {
 
 	void Help( int page ) {
 		const bool focused = state.GetInt( "selection_cursor" ) == Rows( state );
-		Label( helpButton, Localized( layout, "HELP" ), focused ? colorWhite : menuGold );
+		Label( HelpButton( layout, page ), Localized( layout, "HELP" ), focused ? colorWhite : menuGold );
 		if ( !state.GetBool( "selection_help" ) ) {
 			return;
 		}
@@ -1800,14 +1823,15 @@ struct selectionView_t {
 		body.w			  = Min( body.w, done.y - body.y - 5 );
 		Paragraph( body, Localized( layout, page == FORCE ? "FORCE_UPGRADE_HELP" : "WEAPON_SELECTION_HELP" ),
 				   colorWhite );
-		if ( state.GetBool( "selection_pointer" ) &&
-			 Hit( done, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
+		const bool doneFocus = !state.GetBool( "selection_pointer" ) ||
+							   Hit( done, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
+		if ( doneFocus ) {
 			// Script_SetItemRect writes window.rect in screen space, even for the popup.
 			Picture( layout.GetVec4( page == FORCE ? "glow_forcehelp_inst_done_button"
 												   : "glow_weaponhelp_inst_done_button" ),
 					 "jk3/classic/menu_buttonback" );
 		}
-		Label( done, Localized( layout, "OKAY" ), menuGold );
+		Label( done, Localized( layout, "OKAY" ), doneFocus ? colorWhite : menuGold );
 	}
 
 	void PlanetLabel( const idStr &group, int index, const char *name, float progress ) {
@@ -1999,7 +2023,7 @@ struct selectionView_t {
 				}
 			}
 		}
-		Button( layout.GetVec4( "power_backbut" ), "menu_BACK_CAPS", cursor == 9 );
+		Button( selectionBack, "menu_BACK_CAPS", cursor == 9 );
 		if ( state.GetInt( "selection_power", "-1" ) >= 0 ) {
 			Button( layout.GetVec4( "power_weaponbutton" ), "menu_WEAPONS", cursor == 8 );
 		}
@@ -2060,7 +2084,8 @@ struct selectionView_t {
 			}
 			Paragraph( idVec4( 50, 220, 540, 116 ), Localized( strings, va( "briefing_%s", map ) ), colorWhite );
 		}
-		Button( layout.GetVec4( "weapon_backbut" ), "menu_BACK_CAPS", cursor == ( confirm ? 1 : 12 ) );
+		Button( confirm ? layout.GetVec4( "weapon_backbut" ) : selectionBack, "menu_BACK_CAPS",
+				cursor == ( confirm ? 1 : 12 ) );
 		const idVec4 launch = LaunchButton( layout, state );
 		if ( ready && launch.z > 0 ) {
 			Button( launch, confirm ? "menu_BEGIN_MISSION" : "menu_NEXT", cursor == ( confirm ? 0 : 11 ) );
