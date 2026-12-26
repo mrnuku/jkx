@@ -2447,6 +2447,12 @@ void jkxNPC::ThinkNPC( ) {
 				!spawnArgs.GetBool( "temporaryStandGuard" ) && !spawnArgs.GetBool( "temporarySearch" ) ) {
 		StandGuardWithoutLeader( );
 	}
+	// Both SP versions of NPC_BSDefault validate the current enemy even
+	// when acquisition is disabled. SVF_IGNORE_ENEMIES clears that enemy
+	// in NPC_CheckEnemy, independently of the animation timers.
+	if ( canDecide && !gameLocal.isMultiplayer && combat.fl.ignoreEnemies && enemy.ent && UsesDefaultBehavior( ) ) {
+		ClearEnemy( );
+	}
 	if ( canDecide && UsesDefaultBehavior( ) && !leader && !ForcedMarch( ) && enemy.ent &&
 		 ( enemy.ent->health <= 0 || enemy.ent->fl.notarget ) &&
 		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) {
@@ -3431,7 +3437,16 @@ void jkxNPC::UpdateFace( ) {
 }
 
 bool jkxNPC::IsHoldingPosition( ) const {
-	return !aifl.scripted && leader.GetEntity( ) == NULL && spawnArgs.GetBool( "hold_disable_enemy_proximity" );
+	if ( aifl.scripted || leader || !spawnArgs.GetBool( "hold_disable_enemy_proximity" ) ) {
+		return false;
+	}
+	if ( team != AITEAM_MARINE || gameLocal.isMultiplayer ) {
+		return true;
+	}
+	// NPC_BSDefault has no movement request without a goal, leader or
+	// opponent. Leave discovery to its visual scan and alert checks. Once
+	// it has an enemy, the ordinary combat and chase flags apply.
+	return !enemy.ent && !move.fl.moving && !move.goalEntity && UsesDefaultBehavior( );
 }
 
 bool jkxNPC::CinematicOwnsBehavior( ) const {
@@ -5654,6 +5669,14 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		SetBehaviorOrder( int( value ) );
 	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
+		// Release only the old escort movement. A pending ICARUS navgoal
+		// still belongs to the script, even when it targets the leader.
+		if ( leader && move.goalEntity == leader && !aifl.scripted ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		if ( team == AITEAM_MARINE ) {
+			spawnArgs.SetBool( "hold_disable_enemy_proximity", true );
+		}
 		SetLeader( NULL );
 	} else if ( !idStr::Icmp( field, "SET_WEAPON" ) ) {
 		idThread::ReturnInt( value >= -1 && value <= 100 + int( jkx::weapon_t::WP_BOT_LASER ) &&
@@ -5779,12 +5802,6 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.Delete( "saberDuckUntil" );
 			spawnArgs.Delete( "cp_crouched" );
 			SetCombatPointCrouch( enabled && !spawnArgs.GetBool( "scriptStanceSuspended" ) );
-		} else if ( idStr::Icmp( field, "SET_HOLD_DISABLE_ENEMY_PROXIMITY" ) == 0 ) {
-			spawnArgs.SetBool( "hold_disable_enemy_proximity", enabled );
-			if ( IsHoldingPosition( ) ) {
-				StopMove( MOVE_STATUS_DONE );
-			}
-			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_CHASE_ENEMIES" ) == 0 ) {
 			spawnArgs.SetBool( "no_enemy_chase", !enabled );
 			if ( !enabled && move.moveCommand == MOVE_TO_ENEMY ) {

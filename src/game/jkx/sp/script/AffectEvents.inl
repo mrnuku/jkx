@@ -464,6 +464,13 @@ void idEntity::ActivateNamedTargets( const char *target, const char *source, idE
 		}
 	}
 	if ( matched == 0 ) {
-		gameLocal.Warning( "JKX_SOURCE_USE_EMPTY %s: '%s' on '%s'", location.c_str( ), name.c_str( ), GetName( ) );
+		// In both SP games G_UseTargets2 silently exhausts a named group.
+		// A looping USE may outlive all its receivers after a scripted REMOVE.
+		if ( !gameLocal.isMultiplayer ) {
+			gameLocal.DPrintf( "JKX_SOURCE_USE_EMPTY %s: '%s' on '%s'\n", location.c_str( ), name.c_str( ),
+							   GetName( ) );
+		} else {
+			gameLocal.Warning( "JKX_SOURCE_USE_EMPTY %s: '%s' on '%s'", location.c_str( ), name.c_str( ), GetName( ) );
+		}
 	}
 }

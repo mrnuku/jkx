@@ -1,5 +1,29 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## SP callback ownership
+
+Both Raven SP sequencers dispatch AFFECT on the receiver. In
+`rotate_dish`, the parent enables the camera and dispatches a FLUSH at
+byte 798. Each of the four mover branches issues its own CAMERA DISABLE.
+Keep the trigger's target for normal use dispatch, including receivers
+that appear later. Both SP versions of `G_UseTargets2` tolerate an empty
+target group. Multiplayer retains its existing diagnostic.
+
+The coolant switch removes the hurt and effect entities. It never stops
+the other runner. Both versions of `GEntity_UseFunc` guard activation
+with SVF_INACTIVE while `G_RunThink` continues tasks already in flight.
+Keep the owner check after waits and resolve each USE against live targets.
+
+In both SP versions of `Q3_Interface.cpp`, leader assignment, animation
+hold times, enemy scanning and ignoring enemies are independent. In
+`check_bigdoor`, Jan drops her leader before a scripted navgoal. Idle
+default behavior has no escort destination and still permits visual
+acquisition. In `need_jan`, releasing the pose leaves the prior ignore
+order intact until an explicit change. The SP default enemy check drops
+an ignored opponent. See `NPC_BSDefault` and `NPC_CheckEnemy`.
+These rules leave the Academy and Outcast scripts in control of their
+own changes. No change to MP script orders is intended.
+
 ## Outcast runner extraction
 
 At 64dfe4182 and d10b3d96d the scene pass retains source order, the shared
