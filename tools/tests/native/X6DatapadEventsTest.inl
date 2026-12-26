@@ -1,5 +1,21 @@
 #include "../../../src/game/jkx/sp/hud/DatapadEvents.h"
 #include "../../../src/game/jkx/sp/hud/MenuStack.h"
+#include "../../../src/game/jkx/sp/hud/MenuFocus.h"
+
+constexpr int movesItemsJK3[] = { jkx::PAD_CATEGORY, jkx::PAD_LIST, 0, 1, 3, jkx::PAD_RESUME };
+static_assert( jkx::DatapadFocusSP( movesItemsJK3, 6, jkx::PAD_NONE, 1 ) == jkx::PAD_CATEGORY );
+static_assert( jkx::DatapadFocusSP( movesItemsJK3, 6, jkx::PAD_CATEGORY, -1 ) == jkx::PAD_RESUME );
+static_assert( jkx::DatapadFocusSP( movesItemsJK3, 6, jkx::PAD_RESUME, 1 ) == jkx::PAD_CATEGORY );
+static_assert( jkx::DatapadFocusSP( movesItemsJK3, 6, 1, 1 ) == 3 );
+static_assert( jkx::DatapadFocusSP( movesItemsJK3, 0, 1, 1 ) == jkx::PAD_NONE );
+static_assert( !jkx::DatapadClickSP( jkx::PAD_NONE, jkx::PAD_NONE ) );
+static_assert( !jkx::DatapadClickSP( jkx::PAD_NEXT, jkx::PAD_PREV ) );
+static_assert( jkx::DatapadClickSP( jkx::PAD_PREV, jkx::PAD_PREV ) );
+static_assert( jkx::MovesRowJK3SP( 1, 1, 253, 250, 16, 5 ) == 0 );
+static_assert( jkx::MovesRowJK3SP( 2, 17, 253, 250, 16, 5 ) == 0 );
+static_assert( jkx::MovesRowJK3SP( 2, 18, 253, 250, 16, 5 ) == 1 );
+static_assert( jkx::MovesRowJK3SP( 237, 18, 253, 250, 16, 5 ) == -1 );
+static_assert( jkx::MovesRowJK3SP( 2, 82, 253, 250, 16, 5 ) == -1 );
 
 static_assert( jkx::DatapadPowerCountSP( false ) == 11 );
 static_assert( jkx::DatapadPowerCountSP( true ) == 16 );

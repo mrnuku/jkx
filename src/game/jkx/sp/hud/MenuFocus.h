@@ -13,6 +13,36 @@ enum padControl_t {
 	PAD_LIST
 };
 
+// Menu_SetNextCursorItem follows itemDef order, including controls
+// whose order differs from the horizontal row of tab labels.
+constexpr int DatapadFocusSP( const int *items, int count, int current, int direction ) {
+	if ( count <= 0 ) {
+		return PAD_NONE;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( items[ i ] == current ) {
+			return items[ ( i + direction + count ) % count ];
+		}
+	}
+	return items[ direction > 0 ? 0 : count - 1 ];
+}
+
+constexpr bool DatapadClickSP( int focus, int hover ) {
+	return focus != PAD_NONE && focus == hover;
+}
+
+// Item_ListBox_MouseEnter reserves the scrollbar even on short lists.
+// The two-pixel inset is applied before truncating to the feeder row.
+constexpr int movesScrollWidth = 16;
+
+constexpr int MovesRowJK3SP( float x, float y, float width, float height, int rowHeight, int count ) {
+	if ( rowHeight <= 0 || !MenuRect( x, y, 0, 0, width - movesScrollWidth, height ) ) {
+		return -1;
+	}
+	const int row = int( ( y - 2 ) / rowHeight );
+	return row >= 0 && row < count ? row : -1;
+}
+
 constexpr int DatapadControlSP( bool academy, int page, int x, int y ) {
 	for ( int i = 0; i < 5; ++i ) {
 		const int row = academy && i >= 2 && i <= 3 ? 5 - i : i;

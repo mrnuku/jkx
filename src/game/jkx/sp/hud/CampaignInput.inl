@@ -125,11 +125,10 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 		input.buttons	  = enter ? BUTTON_USE : 0;
 		SelectionInput( *player, input, true, tab );
 	} else if ( CampaignDatapad( *player ) ) {
-		if ( tab && !cancel ) {
-			player->ToggleObjectives( );
-		} else {
-			jkxDatapad::MenuKey( *player, horizontal, vertical, enter, cancel );
+		if ( tab && jkx::DatapadToggleSP( common->BindingFromKey( "TAB" ) ) ) {
+			return;
 		}
+		jkxDatapad::MenuKey( *player, horizontal, tab ? -1 : vertical, enter, cancel, tab );
 	}
 }
 

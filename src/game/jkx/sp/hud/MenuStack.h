@@ -1,6 +1,14 @@
 #pragma once
+#include "../../hud/MenuCondition.h"
 
 namespace jkx {
+// Raven's Menu_HandleKey checks the binding before treating Tab as
+// navigation. HandleObjectiveInput already consumes the scores press
+// from usercmd, so the session must not toggle the datapad a second time.
+constexpr bool DatapadToggleSP( const char *binding ) {
+	return MenuEqual( binding, "_impulse19" ) || MenuEqual( binding, "_showScores" );
+}
+
 // UI_DataPadMenu gives a new power precedence even when a new
 // objective is waiting. The normal entry always opens Mission.
 constexpr int DatapadStartSP( bool newPower ) {

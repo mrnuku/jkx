@@ -1,5 +1,10 @@
 #include "../../../src/game/jkx/sp/hud/MenuStack.h"
 
+static_assert( jkx::DatapadToggleSP( "_impulse19" ) );
+static_assert( jkx::DatapadToggleSP( "_SHOWSCORES" ) );
+static_assert( !jkx::DatapadToggleSP( "_impulse1" ) );
+static_assert( !jkx::DatapadToggleSP( "" ) && !jkx::DatapadToggleSP( nullptr ) );
+
 static_assert( jkx::DatapadStartSP( true ) == 3 && jkx::DatapadStartSP( false ) == 0 );
 static_assert( jkx::CampaignInstructionsJK3SP( 1, true, false, false ) );
 static_assert( jkx::CampaignInstructionsJK3SP( 1, false, true, false ) );

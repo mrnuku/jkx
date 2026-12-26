@@ -73,7 +73,9 @@ static void DrawMoves( idPlayer &player, idUserInterface &gui, const jkx::datapa
 	if ( index >= 0 ) {
 		renderSystem->SetColor( idVec4( 0.5f, 0.5f, 0.5f, 0.5f ) );
 		const int height = pad.RowHeight( );
-		PadBorder( idVec4( rect.x + 1, rect.y + 1 + height * index, rect.z - 2, height ), 1 );
+		// Item_ListBox_Paint fills the selected row inside the text
+		// column, leaving the scrollbar and outside border untouched.
+		DrawPadPic( "_white", rect.x + 3, rect.y + 3 + height * index, rect.z - jkx::movesScrollWidth - 4, height + 2 );
 	}
 	renderSystem->SetColor( colorWhite );
 }
@@ -88,7 +90,7 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 	const int		 y	  = gui.GetStateInt( "datapad_y", "380" );
 	const int		 page = gui.GetStateInt( "datapad_page" );
 	const jkx::datapadLayout_t pad( true, page );
-	const int				   control = pad.Hit( x, y );
+	const int				   control = gui.GetStateInt( "datapad_hover", "-1" );
 	DrawPadPic( page == 2 ? "jk3/classic/datapad2" : "jk3/classic/datapad", 0, 0, 640, 480 );
 	if ( page == 2 ) {
 		DrawMoves( player, gui, pad, control );
