@@ -1567,3 +1567,21 @@ meters on staged FFA Raven and FFA2. Presentation needs a pickup suppression
 assertion beyond the strip capture. NPC qualification needs independent
 Outcast delayed bite and default arena fallback checks. These remain
 limits on gameplay evidence.
+
+## Academy map survey
+
+Reviewed the [mission](jkx-mission-source-inventory.md#academy-map-survey)
+and [world](jkx-world-source-inventory.md#academy-map-survey) paths against
+the pre-survey implementation and Academy SP and MP source. The compiler
+serves both games. Academy-specific script operands, equipment removal and
+prop motion remain gated by source or session and actor identity. Shared
+mover completion, Force execution and view submission retain their existing
+consumers. Academy Sight gates the main view's material input in SP and MP.
+Changed enclosing function fingerprints include unaffected sibling
+decisions. Preserve their earlier evidence and participation sets.
+
+Release BSP, material and Raven text fixtures passed. [Map receipts](jkx-map-survey.md)
+measure native export and dmap flooding only. Live checks for Korriban actor
+orders and bridge timing, Vjun receiver changes, Taspir offhand removal and
+Sight rendering remain separate. No campaign or multiplayer gameplay credit
+is inferred from the survey.

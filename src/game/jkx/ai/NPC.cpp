@@ -59,6 +59,7 @@
 #include "../sp/force/Jump.h"
 #include "../jk3sp/Movement.h"
 #include "../sp/force/ThrowActor.h"
+#include "../jk3sp/force/HeldPowerRequest.h"
 #include "../jk3sp/force/ScriptThrow.h"
 #include "../sp/ai/ForceCounter.h"
 #include "../force/Powers.h"
@@ -4923,7 +4924,10 @@ void jkxNPC::Event_ViewTarget( const char *target ) {
 	idEntity *destination = FindGazeTargetSP( target, false );
 	if ( destination == NULL || destination == this ) {
 		gameLocal.Warning( "JKX_VIEW_TARGET_INVALID on '%s' (target '%s')", GetName( ), target );
-		idThread::ReturnInt( 0 );
+		// Academy's Q3_SetViewTarget warns on a missing name (including
+		// "NULL"). Q3_Set still schedules TID_ANGLE_FACE on the unchanged
+		// angles, so let the generated script run its normal facing wait.
+		idThread::ReturnInt( !destination && AcademyBehavior( ) );
 		return;
 	}
 	const bool skipping = gameLocal.skipCinematic || gameLocal.IsCinematicSkipRunning( );
@@ -5517,7 +5521,12 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		jkx::WriteForceRankSP( spawnArgs, field, rankKey, int( value ) );
 	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) ) {
 		ScriptThrowJK3( false, true );
-	} else if ( AcademyBehavior( ) && jkx::SetThrowRequestJK3( spawnArgs, field, value ) ) {
+	} else if ( AcademyBehavior( ) && ( jkx::SetThrowRequestJK3( spawnArgs, field, value ) ||
+										jkx::SetHeldPowerRequestJK3( spawnArgs, field, value ) ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_SABER2" ) && value == 0 ) {
+		RemoveScriptOffhandJK3( );
 		idThread::ReturnInt( 1 );
 		return;
 	} else if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {

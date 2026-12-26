@@ -5224,3 +5224,19 @@ execution (3a624d926, 163f1a4f8, f2aed4ce8). ItemMotion retains the
 campaign-only zero-gravity wake and mode-specific bounds and rebound
 rules (1d47567e7, 812c9bc98, 71e28842e). Review those narrower methods
 before moving either class as a unit.
+
+## Academy map survey
+
+The campaign path binds named ROFF tracks to the affected entity after
+collecting receivers. `idEntity::UpdateRoff` now serves movers and the two
+breakable prop types. Only a configured Academy SP prop may accept the new
+script event. Outcast retains its existing mover entry point. Raven's
+activation targets can still run their use behavior when no destination
+matches. Academy MP relay receivers without downstream targets remain
+addressable. Static models with scalar scale use the scalar override and the
+first pose of a multi-frame MD3. Fog binding follows the BSP volume's brush,
+including a different fog material on one boundary.
+
+See [script ownership](jkx-mission-source-inventory.md#academy-map-survey)
+and [flood evidence](jkx-map-survey.md). Physical sealing, campaign progression
+and visual fidelity are independent checks.

@@ -5530,7 +5530,13 @@ static bool LightningHandsFree( const idDict &args ) {
 											args.GetBool( "saber_active" ) );
 }
 
-bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
+bool jkxJedi::StartForcePower( forcePower_t power, idActor *victim, int rank ) {
+	// Forced Lightning shoots along the scripted view even with no AI enemy.
+	const bool scriptedLightning =
+		power == FORCE_LIGHTNING && AcademyBehavior( ) && spawnArgs.GetBool( "script_force_lightning" );
+	if ( !victim && !scriptedLightning ) {
+		return false;
+	}
 	// Direct counters and autonomous requests share WP_ForcePowerUsable's
 	// hold check before facing or asking the opponent for a reaction.
 	if ( rank <= 0 || ForceBlockedSP( power ) ) {
@@ -5550,13 +5556,13 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	idVec3 saberStart;
 	if ( power == FORCE_GRIP &&
-		 ( !jkx::CanStartGripSP( *this, target ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
-		   jkx::GripJumpingSP( target.IsType( idPlayer::Type ), target.spawnArgs.GetFloat( "jump_start_height" ),
-							   target.spawnArgs.GetBool( "duelJumping" ),
-							   target.spawnArgs.GetFloat( "jumpStartHeight" ) ) ||
-		   ( target.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( target ).RepelGrip( *this, rank ) ) ||
-		   jkx::GrabConversionJK3( *this, target, rank ) >= 0 ||
-		   ( rank == 1 && !target.GetPhysics( )->HasGroundContacts( ) ) ) ) {
+		 ( !jkx::CanStartGripSP( *this, *victim ) || victim->spawnArgs.GetInt( "force_grip_until" ) > now ||
+		   jkx::GripJumpingSP( victim->IsType( idPlayer::Type ), victim->spawnArgs.GetFloat( "jump_start_height" ),
+							   victim->spawnArgs.GetBool( "duelJumping" ),
+							   victim->spawnArgs.GetFloat( "jumpStartHeight" ) ) ||
+		   ( victim->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( victim )->RepelGrip( *this, rank ) ) ||
+		   jkx::GrabConversionJK3( *this, *victim, rank ) >= 0 ||
+		   ( rank == 1 && !victim->GetPhysics( )->HasGroundContacts( ) ) ) ) {
 		return false;
 	}
 	if ( power == FORCE_SABER_THROW ) {
@@ -5575,18 +5581,18 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			return false;
 		}
 	}
-	if ( power != FORCE_SPEED ) {
-		const idVec3 aimPoint = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	if ( power != FORCE_SPEED && !scriptedLightning ) {
+		const idVec3 aimPoint = victim->GetPhysics( )->GetAbsBounds( ).GetCenter( );
 		FaceChaseGoal( aimPoint );
 		const idVec3 forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
 		if ( forward * ( aimPoint - GetEyePosition( ) ).ToNormal( ) < 0.95f ) {
 			return false;
 		}
 	}
-	const bool spinThrow =
-		power == FORCE_SABER_THROW && AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) &&
-		jkx::AloraSpinThrowJK3( saberAnimLevel, SaberInFlight( ),
-								( jkx::OutcastActorOrigin( target ) - jkx::OutcastActorOrigin( *this ) ).LengthSqr( ) );
+	const bool spinThrow = power == FORCE_SABER_THROW && AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) &&
+						   jkx::AloraSpinThrowJK3(
+							   saberAnimLevel, SaberInFlight( ),
+							   ( jkx::OutcastActorOrigin( *victim ) - jkx::OutcastActorOrigin( *this ) ).LengthSqr( ) );
 	const char *clip		  = spinThrow ? "BOTH_ALORA_SPIN_THROW" : powerDef.clip;
 	bool		lightningLoop = false;
 	if ( power == FORCE_LIGHTNING ) {
@@ -5613,7 +5619,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		// The hold pose already owns FORCE_CAST. If an exposed pilot
 		// cannot leave the seat, unwind Grip before returning to combat.
 		spawnArgs.SetInt( "npc_force_channel", power );
-		if ( power == FORCE_GRIP && jkx::AcademyForce( *this ) && !jkx::EjectGripPilotSP( target ) ) {
+		if ( power == FORCE_GRIP && jkx::AcademyForce( *this ) && !jkx::EjectGripPilotSP( *victim ) ) {
 			EndForceChannel( true );
 			return false;
 		}
@@ -5623,23 +5629,26 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			move.fl.allowPrevAnimMove = false;
 			phaseEnd				  = now + ( rank == 1 ? 5000 : 1000 );
 		} else if ( rank > 1 ) {
-			const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-			const int holdUntil = now + 1000 + JediRandomInt( 2001 + skill * 500 );
-			spawnArgs.SetInt( "holdLightning", holdUntil );
-			spawnArgs.SetInt( "attackDelay", holdUntil );
+			if ( !scriptedLightning ) {
+				const int skill		= idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+				const int holdUntil = now + 1000 + JediRandomInt( 2001 + skill * 500 );
+				spawnArgs.SetInt( "holdLightning", holdUntil );
+				spawnArgs.SetInt( "attackDelay", holdUntil );
+			}
 			if ( lightningLoop ) {
 				animator.CurrentAnim( ANIMCHANNEL_TORSO )->SetCycleCount( -1 );
 			}
 		}
-		spawnArgs.SetInt( "npc_force_target", gameLocal.GetSpawnId( &target ) );
+		spawnArgs.SetInt( "npc_force_target", victim ? gameLocal.GetSpawnId( victim ) : 0 );
 		spawnArgs.SetInt( "npc_force_tick", power == FORCE_GRIP ? now + jk2::GripFirstDelay( rank ) : now );
 		spawnArgs.SetInt( "npc_force_health", health );
 		if ( power == FORCE_GRIP ) {
 			spawnArgs.SetInt( "gripEscapeCheck", now );
-			jkx::StartGripHold( *this, target );
-			target.spawnArgs.SetInt( "force_grip_until", now + 100 );
+			jkx::StartGripHold( *this, *victim );
+			victim->spawnArgs.SetInt( "force_grip_until", now + 100 );
 		}
 	} else if ( power == FORCE_PUSH || power == FORCE_PULL ) {
+		idActor &target = *victim;
 		spawnArgs.SetInt( "pushDebounce", now + 200 );
 		const bool	 pull	   = power == FORCE_PULL;
 		if ( !gameLocal.isMultiplayer && gameRenderWorld ) {
@@ -5716,7 +5725,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_DUELIST_FORCE %s %s rank=%d target=%s\n", GetName( ), powerDef.rankKey, rank,
-						  target.GetName( ) );
+						  victim ? victim->GetName( ) : "<view>" );
 	}
 	return true;
 }
@@ -5810,27 +5819,35 @@ void jkxJedi::UpdateForcePower( ) {
 	reference.SetSpawnId( spawnArgs.GetInt( "npc_force_target" ) );
 	idActor	  *target = reference.GetEntity( );
 	const bool grip	  = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
-	if ( aifl.scripted || CinematicOwnsBehavior( ) ) {
+	const bool forcedGrip	   = grip && AcademyBehavior( ) && spawnArgs.GetBool( "script_force_grip" );
+	const bool forcedLightning = !grip && AcademyBehavior( ) && spawnArgs.GetBool( "script_force_lightning" );
+	if ( !forcedGrip && !forcedLightning && ( aifl.scripted || CinematicOwnsBehavior( ) ) ) {
 		EndForceChannel( false );
 		return;
 	}
-	if ( !grip && jk2::JediTimerActive( spawnArgs.GetInt( "holdLightning" ), now ) ) {
+	const bool heldLightning = !grip && ( ( forcedLightning && spawnArgs.GetInt( "force_lightning_level" ) > 1 ) ||
+										  jk2::JediTimerActive( spawnArgs.GetInt( "holdLightning" ), now ) );
+	if ( heldLightning ) {
 		phaseEnd = now + 500;
 	}
 	const int gripInput = spawnArgs.GetInt( "gripEscapeCheck" );
 	if ( grip && spawnArgs.GetInt( "force_grip_level" ) > 1 && now >= gripInput &&
-		 jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
+		 ( forcedGrip || jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) ) {
 		// ForceGrip refreshes the existing power for 100 ms on each held input.
 		phaseEnd = now + 100;
 	}
 	const bool expired = now > phaseEnd;
-	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || expired || energy < 1 ||
-		 ( grip && !jkx::GripVictimSP( *this, *target ) ) || health < spawnArgs.GetInt( "npc_force_health" ) ||
-		 now < spawnArgs.GetInt( "force_grip_until" ) || ( !grip && !ForceTrace( *target, 512.0f ) ) ) {
+	if ( ( !forcedLightning && ( target == NULL || target->health <= 0 || target->IsHidden( ) ) ) || expired ||
+		 energy < 1 || ( grip && !jkx::GripVictimSP( *this, *target ) ) ||
+		 health < spawnArgs.GetInt( "npc_force_health" ) || now < spawnArgs.GetInt( "force_grip_until" ) ||
+		 ( !grip && !forcedLightning && !ForceTrace( *target, 512.0f ) ) ) {
 		EndForceChannel( true );
 		return;
 	}
-	FaceChaseGoal( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
+	if ( !forcedLightning ) {
+		FaceChaseGoal( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
+	}
+	idVec3 lightningDirection;
 	int residual = -1;
 	if ( grip ) {
 		if ( target->spawnArgs.GetInt( "force_grip_owner" ) != gameLocal.GetSpawnId( this ) ||
@@ -5866,7 +5883,7 @@ void jkxJedi::UpdateForcePower( ) {
 		}
 		target->spawnArgs.SetInt( "force_grip_until", now + 100 );
 	} else {
-		if ( jk2::JediTimerActive( spawnArgs.GetInt( "holdLightning" ), now ) ) {
+		if ( heldLightning ) {
 			const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 			bool			   loop	 = false;
 			const char		  *clip =
@@ -5881,26 +5898,35 @@ void jkxJedi::UpdateForcePower( ) {
 			}
 		}
 		const idVec3 wrist	 = jkx::LightningHand( *this );
-		const idVec3 forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
+		lightningDirection	 = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
+		if ( forcedLightning ) {
+			idVec3 point;
+			if ( spawnArgs.GetVector( "view_aim_point", NULL, point ) && ( point - wrist ).LengthSqr( ) > 0.0f ) {
+				lightningDirection = ( point - wrist ).ToNormal( );
+			} else if ( spawnArgs.FindKey( "view_pitch" ) ) {
+				lightningDirection =
+					idAngles( -spawnArgs.GetFloat( "view_pitch" ), move.current_yaw, 0.0f ).ToForward( ) *
+					physicsObj.GetGravityAxis( );
+			}
+		}
 		const float	 range	 = spawnArgs.GetInt( "force_lightning_level" ) >= 3 ? 512.0f : 2048.0f;
 		trace_t arc;
-		gameLocal.TracePoint( this, arc, wrist, wrist + range * forward, MASK_SHOT_BOUNDINGBOX, this );
+		gameLocal.TracePoint( this, arc, wrist, wrist + range * lightningDirection, MASK_SHOT_BOUNDINGBOX, this );
 		jkx::PresentForceArc( forceArcHandle, *this, wrist, arc.endpos );
 	}
 	const int due = spawnArgs.GetInt( "npc_force_tick" );
 	if ( grip ? now > due : now >= due ) {
-		const idVec3 direction = ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToNormal( );
 		const int	 rank		  = spawnArgs.GetInt( "force_grip_level" );
 		const int	 damage		  = jkx::GripDamageSP( jk2::GripDamage( rank ), residual );
-		const bool	 playerTarget = target->IsType( idPlayer::Type );
+		const bool	 playerTarget = grip && target->IsType( idPlayer::Type );
 		if ( !grip ) {
-			const idAngles view( lookAng.pitch, move.current_yaw, 0.0f );
 			if ( spawnArgs.GetInt( "force_lightning_level" ) < 3 ) {
-				jkx::ShootNarrowLightning( *this, view.ToForward( ) );
+				jkx::ShootNarrowLightning( *this, lightningDirection );
 			} else {
-				jkx::ShootWideLightning( *this, view.ToForward( ), jkx::LightningPoseTwoHandedSP( *this ) );
+				jkx::ShootWideLightning( *this, lightningDirection, jkx::LightningPoseTwoHandedSP( *this ) );
 			}
 		} else if ( damage > 0 ) {
+			const idVec3 direction = ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToNormal( );
 			target->SetPainDebounceTime( 0 );
 			target->Damage( this, this, direction, "damage_force_grip", damage, INVALID_JOINT );
 			if ( reference.GetEntity( ) && target->health > 0 ) {
@@ -7901,6 +7927,28 @@ void jkxJedi::ThinkNPC( ) {
 						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), int( recoveringChoke ) );
 	}
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
+		return;
+	}
+	// Academy samples forced powers even for BS_CINEMATIC. Lightning takes
+	// precedence and fires along the scripted view. Grip needs a victim.
+	const bool forcedLightning = AcademyBehavior( ) && spawnArgs.GetBool( "script_force_lightning" );
+	if ( ( forcedLightning || ( AcademyBehavior( ) && spawnArgs.GetBool( "script_force_grip" ) ) ) && !IsHidden( ) ) {
+		const forcePower_t power = forcedLightning ? FORCE_LIGHTNING : FORCE_GRIP;
+		if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel" ) != power ) {
+			EndForceChannel( false );
+		}
+		idEntity *target = GetEnemy( );
+		const int rank	 = spawnArgs.GetInt( forceMoves[ power ].rankKey );
+		if ( CombatPhase( ) != FORCE_CAST && rank > 0 && rank <= 3 ) {
+			if ( forcedLightning ) {
+				StartForcePower( power, NULL, rank );
+			} else if ( target && target->IsType( idActor::Type ) &&
+						ForceTrace( *static_cast<idActor *>( target ), forceMoves[ power ].maxRange ) ) {
+				StartForcePower( power, *static_cast<idActor *>( target ), rank );
+			}
+		}
+		UpdateForcePower( );
+		UpdateBlade( );
 		return;
 	}
 	// Both Raven dispatchers give BS_CINEMATIC precedence over Jedi

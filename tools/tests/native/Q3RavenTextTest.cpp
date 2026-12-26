@@ -2,6 +2,7 @@
 #include "src/game/jkx/sp/force/ThrowPose.h"
 #include "src/game/jkx/sp/script/ForceOrders.h"
 #include "src/game/jkx/jk3sp/force/ThrowRequest.h"
+#include "src/game/jkx/jk3sp/force/HeldPowerRequest.h"
 #include "src/tools/q3converter/Q3SkipBinding.h"
 #include "src/game/jkx/sp/MissionStats.h"
 #include "src/game/anim/Anim_Library.h"
@@ -359,6 +360,10 @@ void TestScoreProfiles( ) {
 	Check( ReadScoreTrack( bytes, "quiet", track ) && track.entries.GetInt( "marker0" ) == 1000 &&
 			   track.exits.Num( ) == 1 && track.exits[ 0 ].cue == "cue",
 		   "music subgroup lookup" );
+	Check( ScoreExitAllowed( true, 111250, 108356, 7 ) && !ScoreExitAllowed( false, 111250, 108356, 7 ) &&
+			   ScoreExitAllowed( false, 100, 101, 511 ) && !ScoreExitAllowed( true, 100, 101, 512 ) &&
+			   !ScoreExitAllowed( true, -1, 101, 0 ) && !ScoreExitAllowed( true, 600001, 101, 0 ),
+		   "Academy keeps late exit markers within the score format limits" );
 	const char *invalid[] = { "empty", "cycle", "missing", "unsafe", "badboss", "malformed" };
 	for ( const char *map : invalid ) {
 		Check( HasScoreMap( bytes, map ) && !ReadScoreMap( bytes, map, profile ) && profile.folder == "base",

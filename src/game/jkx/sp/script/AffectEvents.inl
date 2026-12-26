@@ -389,8 +389,8 @@ static void Affect( idEntity &owner, const char *target, const char *callback, c
 		// TYPE_FLUSH replaces the receiver's full return chain, including
 		// world runners interrupted by another script or cinematic scope.
 		idThread::FlushActorCallbacks( gameLocal.GetSpawnId( receiver ) );
-		if ( receiver->IsType( idMover::GetClassType( ) ) ) {
-			static_cast<idMover *>( receiver )->CancelRoff( scope );
+		if ( receiver->IsType( idMover::GetClassType( ) ) || receiver->spawnArgs.GetBool( "roff_named_sp" ) ) {
+			receiver->CancelRoff( scope );
 		}
 	}
 	idThread *thread = new idThread;

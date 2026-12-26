@@ -117,6 +117,8 @@ public:
 	idList<signal_t> signal[ NUM_SIGNALS ];
 };
 
+extern const idEventDef EV_StartNamedRoff;
+
 class idEntity : public idClass {
 public:
 	static const int		MAX_PVS_AREAS = 4;
@@ -586,8 +588,14 @@ public:
 // twhitaker: guided projectiles
 	virtual void			GuidedProjectileIncoming( idGuidedProjectile * projectile ) { }
 // RAVEN END
+	void CancelRoff( int scope );
 
 protected:
+	int NamedRoffClip( const char *path ) const;
+	void Event_StartPropRoff( const char *path );
+	int BeginRoff( int clip, int scope, const idAngles &angles );
+	void UpdateRoff( );
+	void ThinkRoffProp( );
 	renderEntity_t			renderEntity;						// used to present a model to the renderer
 	// transient presentation-interpolation samples.  Deliberately not saved: they
 	// are a render-only cache and restoring them could blend across a load.

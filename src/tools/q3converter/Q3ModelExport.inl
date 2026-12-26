@@ -106,7 +106,14 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
 	limits.maximumReferences -= assets.Diagnostic( ).references;
 	idList<surfaceMesh_t> meshes;
-	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes, modelFrames ) ) {
+	// CG_CreateModelFromSpawnEnt doesn't advance a static model's frame.
+	// Validate the full frame table but export only frame zero for this pose.
+	int staticFrames = 0;
+	int *frameCount = modelFrames;
+	if ( !modelFrames && outputNamespace.academy && placed && placed->runner.placedScenery ) {
+		frameCount = &staticFrames;
+	}
+	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes, frameCount ) ) {
 		common->Warning( "jkxQ3Convert: malformed or unsupported static MD3 %s", logical );
 		return false;
 	}

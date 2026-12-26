@@ -64,11 +64,13 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
-		const bool throwFlag =
-			academy && ( !idStr::Icmp( field, "SET_FORCE_PUSH" ) || !idStr::Icmp( field, "SET_FORCE_PULL" ) );
+		const bool powerRequest = academy && ( !idStr::Icmp( field, "SET_FORCE_PUSH" ) ||
+											   !idStr::Icmp( field, "SET_FORCE_PULL" ) ||
+											   !idStr::Icmp( field, "SET_FORCE_GRIP" ) ||
+											   !idStr::Icmp( field, "SET_FORCE_LIGHTNING" ) );
 		if ( jkx::ForceRankSP( field, value, academy, false ) ||
 			 ( ( value == 0 || value == 1 ) &&
-			   ( !idStr::Icmp( field, "SET_MORELIGHT" ) || jkx::ScriptPowerFlagSP( field ) || throwFlag ) ) ) {
+			   ( !idStr::Icmp( field, "SET_MORELIGHT" ) || jkx::ScriptPowerFlagSP( field ) || powerRequest ) ) ) {
 			gameLocal.Warning( "JKX_ACTOR_SET_REQUIRES_AI %s: '%s'", GetName( ), field );
 			idThread::ReturnInt( 1 );
 			return;

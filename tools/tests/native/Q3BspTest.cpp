@@ -8075,6 +8075,7 @@ static void TestIcarusElevatorMoves( ) {
 	offset						 = AddCameraFixtureText( bytes, offset, "move" );
 	const int		  firstMove	 = offset;
 	int				  firstAngle = 0;
+	int				  afterMove	 = 0;
 	const char *const tags[]	 = { "coolant_el_dn", "coolant_el_up" };
 	for ( int i = 0; i < 2; ++i ) {
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, 21, 8 );
@@ -8096,6 +8097,7 @@ static void TestIcarusElevatorMoves( ) {
 		}
 		offset = AddIcarusLoopFixtureNumber( bytes, offset, 2000.0f );
 		if ( i == 0 ) {
+			afterMove = offset;
 			offset = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
 			offset = AddIcarusLoopFixtureNumber( bytes, offset, 4000.0f );
 		}
@@ -8124,6 +8126,28 @@ static void TestIcarusElevatorMoves( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "elevator", &rejected, result ) &&
 			   result.offset == firstMove && result.opcode == 21,
 		   "unsupported elevator rotation did not report its source instruction" );
+
+	// Academy can issue a single MOVE and immediately REMOVE a named target.
+	// Dispatch in this tick and only wait when the source explicitly joins.
+	using namespace ravenIcarus;
+	PutFloat( bytes + firstAngle, 0.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, afterMove, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "move" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_REMOVE, "coolant_elevator" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	testFile_t detached;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "crate", &detached, result ),
+		   "Academy detached MOVE rejected" );
+	detached.bytes.Append( 0 );
+	const char *body   = reinterpret_cast<const char *>( detached.bytes.Ptr( ) );
+	const char *call   = strstr( body, "if ( !icarus_crate_task_" );
+	const char *remove = strstr( body, "owner.removeNamedTarget( \"coolant_elevator\"" );
+	Check( call && remove && call < remove && strstr( call, "( owner, 0 )" ) &&
+			   strstr( body, "if ( jkxWaitVoice ) { sys.waitFor( owner ); }" ) &&
+			   !strstr( call, "sys.waitFor( owner )" ),
+		   "unjoined MOVE delayed REMOVE" );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "crate", NULL, result ),
+		   "Academy detached MOVE leaked into Outcast" );
 }
 
 static void TestIcarusBedDispatch( ) {
@@ -8961,6 +8985,18 @@ static void TestIcarusSourceParmWait( ) {
 					   "owner.useNamedTarget( owner.getKey( \"source_parm16\" ), \"use_parm:8\" )" ) != NULL,
 			   "USE lost its live receiver or source" );
 	}
+	PutInt( bytes + 8, ravenIcarus::ID_REMOVE );
+	testFile_t remove;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   WriteIcarusScript( view, "remove_parm", &remove, result ),
+		   "Academy GET STRING parameter REMOVE rejected" );
+	remove.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( remove.bytes.Ptr( ) ),
+				   "owner.removeNamedTarget( owner.getKey( \"source_parm16\" ), \"remove_parm:8\" )" ) != NULL,
+		   "REMOVE lost the live parameter lookup" );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "remove_parm", NULL, result ),
+		   "Academy parameter REMOVE leaked into Outcast" );
+	PutInt( bytes + 8, ravenIcarus::ID_USE );
 	bytes[ name + 9 ] = '7';
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "use_parm", NULL, result ),
 		   "out-of-range USE parameter accepted" );
@@ -9794,6 +9830,13 @@ static void TestRoffClip( ) {
 	Check( ReadRoffClip( data, sizeof( data ), clip ) && clip.frameCount == 2 && clip.milliseconds == 50 &&
 			   clip.samples[ 0 ][ 2 ] == 0.0f && clip.samples[ 1 ][ 2 ] == -4.0f && clip.samples[ 1 ][ 5 ] == 30.0f,
 		   "ROFF lost authored timing, axes, or Raven's terminal hold" );
+	PutFloat( data + 20, 9157.32421875f );
+	Check( !ReadRoffClip( data, sizeof( data ), clip ) && ReadRoffClip( data, sizeof( data ), clip, false, true ) &&
+			   clip.samples[ 1 ][ 0 ] == 9157.32421875f,
+		   "Academy flight displacement lost or enabled for all tracks" );
+	PutFloat( data + 20, 65536.0f );
+	Check( !ReadRoffClip( data, sizeof( data ), clip, false, true ), "unbounded flight displacement" );
+	PutFloat( data + 20, 0.0f );
 	unsigned char noted[ 96 ] = { };
 	memcpy( noted, data, sizeof( data ) );
 	PutInt( noted + 16, 1 );
@@ -9984,6 +10027,64 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway_join", NULL, result ) &&
 			   result.offset == play && result.opcode == 48,
 		   "ICARUS accepted hall2b breakage without joining its own motion" );
+}
+
+static void TestCampaignNamedRoff( ) {
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "bridge" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	const int path			   = offset + 8;
+	offset					   = AddCameraFixtureText( bytes, offset, "test/roffs/slide" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t				view;
+	icarusTranslation_t			result;
+	testFile_t					output;
+	icarusRunFixture_t			fixture = { };
+	char						failure[ 512 ];
+	uint64_t					work = 4096;
+	idList<icarusRoffRequest_t> motions;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "prop", NULL, result ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "prop", &output, result, failure, work,
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false, &motions ) &&
+			   motions.Num( ) == 1 && !strcmp( motions[ 0 ].receiver, "bridge" ) &&
+			   !strcmp( motions[ 0 ].path, "test/roffs/slide" ),
+		   "Academy SP must retain the literal ROFF receiver and dependency" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "owner.jkxStartNamedRoff( \"test/roffs/slide\" )" ) != NULL,
+		   "named ROFF did not run on the affected entity" );
+	bytes[ path ] = bytes[ path + 1 ] = '.';
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/start", "prop", NULL, result, failure, work,
+										   LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false,
+										   &motions ) &&
+			   motions.Num( ) == 1,
+		   "invalid named ROFF entered the scene" );
+
+	offset = AddIcarusLoopFixtureBlock( bytes, 8, 19, 4 );
+	PutInt( bytes + offset, 36 );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, 36.0f );
+	offset += 12;
+	const int type = offset + 8;
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 4.0f );
+	offset		   = AddCameraFixtureText( bytes, offset, "SET_PARM1" );
+	offset		   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 29, "button" );
+	offset		   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	testFile_t parameter;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "lift", &parameter, result ),
+		   "Academy parameter AFFECT rejected" );
+	parameter.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( parameter.bytes.Ptr( ) ),
+				   "owner.jkxAffect( owner.getKey( \"source_parm1\" )" ) != NULL,
+		   "AFFECT lost its live receiver" );
+	PutFloat( bytes + type, 6.0f );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "lift", NULL, result ),
+		   "non-string AFFECT target accepted" );
 }
 
 static void TestFlightRoffs( ) {
@@ -11427,6 +11528,7 @@ int main( int argc, char **argv ) {
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
 	TestFlightRoffs( );
+	TestCampaignNamedRoff( );
 	TestFirstWalkwayJoinedRoff( );
 	TestIcarusHallRoff( );
 	TestFirstWalkwayIcarusRoff( );

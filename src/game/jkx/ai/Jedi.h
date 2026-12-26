@@ -38,6 +38,7 @@ public:
 	bool RearAttackWatchPoint( idVec3 &point );
 	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
 	void RefreshPickupHilts( bool equip );
+	void ClearOffhandBladeJK3( );
 	void SetMatchedSaberStyleSP( int style );
 	bool SetSaberActive( bool active );
 	void SaberEnemyChanged( idEntity &opponent, bool first );
@@ -211,7 +212,11 @@ private:
 	bool PlayerResistsThrow( idPlayer &player, bool pull, int rank );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );
 	void HoldForceThrow( bool pull, bool torsoOnly );
-	bool StartForcePower( forcePower_t power, idActor &target, int rank );
+	bool StartForcePower( forcePower_t power, idActor *target, int rank );
+
+	bool StartForcePower( forcePower_t power, idActor &target, int rank ) {
+		return StartForcePower( power, &target, rank );
+	}
 	void UpdateForcePower( );
 	void ReleaseGripTarget( );
 	void EndForceChannel( bool playRelease );

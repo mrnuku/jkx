@@ -7,10 +7,15 @@
 static const idEventDef EV_BarrelExplode( "<barrelExplode>", NULL );
 
 CLASS_DECLARATION( idEntity, jkxBreakableModel )
+EVENT( EV_StartNamedRoff, jkxBreakableModel::Event_StartPropRoff )
 EVENT( EV_Activate, jkxBreakableModel::Event_Activate )
 EVENT( EV_SetUseScript, jkxBreakableModel::Event_SetUseScript )
 EVENT( EV_BarrelExplode, jkxBreakableModel::Event_ExplodeDeath )
 END_CLASS
+
+void jkxBreakableModel::Think( ) {
+	ThinkRoffProp( );
+}
 
 namespace jkx {
 

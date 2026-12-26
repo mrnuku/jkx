@@ -452,6 +452,23 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 }
 }
 
+void jkxWeaponSaber::RemoveScriptOffhandJK3( idPlayer &actor ) {
+	// The order changes this actor's equipment, not the profile selection.
+	jkx::InitSabers( actor );
+	idDict &args = actor.spawnArgs;
+	jkx::RemoveHiltStyle( args );
+	args.Set( "sab_secondary", "" );
+	args.SetInt( "sab_mask2", 0 );
+	for ( int i = 1; i <= 8; ++i ) {
+		args.Delete( va( "sab_color2_%d", i ) );
+		args.Delete( va( "sab_finish2_%d", i ) );
+	}
+	args.SetInt( "sab_style", jkx::SaberStyleJK3( actor ) );
+	if ( actor.weapon && actor.weapon->IsType( jkxWeaponSaber::Type ) ) {
+		static_cast<jkxWeaponSaber *>( actor.weapon )->ClearAdditionalBlades( true );
+	}
+}
+
 bool jkxWeaponSaber::CanRollFromSoulCal( idPlayer &player ) {
 	if ( !player.weapon || !player.weapon->IsType( jkxWeaponSaber::Type ) ) {
 		return false;

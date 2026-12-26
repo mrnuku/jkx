@@ -865,9 +865,8 @@ void idThread::CancelCinematicScope( int scope ) {
 	}
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL && entity->spawnArgs.GetBool( "roff_mover" ) &&
-			 entity->IsType( idMover::GetClassType( ) ) ) {
-			static_cast<idMover *>( entity )->CancelRoff( scope );
+		if ( entity != NULL && entity->spawnArgs.GetBool( "roff_mover" ) ) {
+			entity->CancelRoff( scope );
 		}
 	}
 	for ( int i = 0; i < threadList.Num( ); ++i ) {

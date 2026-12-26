@@ -109,7 +109,8 @@ static const int ROFF_FLIGHT_LIMIT = 512;
 using flightClip_t				   = roffTrack_t<ROFF_FLIGHT_LIMIT>;
 
 template<int FrameLimit>
-inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<FrameLimit> &out, bool arena = false ) {
+inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<FrameLimit> &out, bool arena = false,
+						  bool campaignMotion = false ) {
 	if ( data == NULL || size < 20 || memcmp( data, "ROFF", 4 ) != 0 || ReadLittleUInt32( data + 4 ) != 2 ) {
 		return false;
 	}
@@ -173,7 +174,10 @@ inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<Frame
 		}
 		for ( int axis = 0; axis < 6; ++axis ) {
 			const float delta = ReadLittleFloat32( record + 4 * axis );
-			if ( !( delta >= -4096.0f && delta <= 4096.0f ) ) {
+			// Academy flight paths can reposition a ship across the level
+			// in one sample. Only translation uses Raven's MAX_MAP_BOUNDS.
+			const float limit = campaignMotion && axis < 3 ? 65535.0f : 4096.0f;
+			if ( !( delta >= -limit && delta <= limit ) ) {
 				return false;
 			}
 			if ( arena || frame + 1 < clip.frameCount ) {

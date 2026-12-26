@@ -246,6 +246,13 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 	} else if ( selected >= 0 && down && jkx::CampaignForceTap( academy, ( oldButtons & BUTTON_FORCE ) != 0 ) ) {
 		TriggerJK2ForceBinding( selected );
 	}
+	// WP_CheckForcedPowers applies Lightning after Grip without cancelling its pending request.
+	const bool forcedLightning = academy && spawnArgs.GetBool( "script_force_lightning" );
+	if ( forcedLightning || ( academy && spawnArgs.GetBool( "script_force_grip" ) ) ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_DRAIN |
+							  BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_GRIP );
+		usercmd.buttons |= forcedLightning ? BUTTON_FORCE_LIGHTNING : BUTTON_FORCE_GRIP;
+	}
 	if ( gameLocal.time < spawnArgs.GetInt( "force_weapon_until" ) || spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	}

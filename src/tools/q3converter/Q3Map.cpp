@@ -225,7 +225,7 @@ static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t
 template<int FrameLimit>
 static void WriteRoffTrack( mapWriter_t &out, const roffTrack_t<FrameLimit> &clip, int clipIndex, bool arena ) {
 	AppendRoffNotes( out, clip, clipIndex );
-	if ( arena ) {
+	if ( arena || clip.name[ 0 ] ) {
 		out.Text( "\"roff_" );
 		out.Integer( clipIndex );
 		out.Text( "_name\" \"" );
@@ -242,6 +242,15 @@ static void WriteRoffTrack( mapWriter_t &out, const roffTrack_t<FrameLimit> &cli
 		out.VectorKey( key, clip.samples[ frame ] );
 		idStr::snPrintf( key, sizeof( key ), "roff_%d_%d_ang", clipIndex, frame );
 		out.VectorKey( key, clip.samples[ frame ] + 3 );
+	}
+}
+
+static void WriteNamedRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	if ( runner.namedRoffs.Num( ) ) {
+		out.Text( "\"roff_mover\" \"1\"\n\"roff_named_sp\" \"1\"\n" );
+		for ( int i = 0; i < runner.namedRoffs.Num( ); ++i ) {
+			WriteRoffTrack( out, runner.namedRoffs[ i ], i, false );
+		}
 	}
 }
 
@@ -315,7 +324,8 @@ static bool FindEntitySideProjection( const bspView_t &bsp, const bspModel_t &mo
 			return false;
 		}
 		if ( surface.type == MST_PLANAR && surface.shader == shader &&
-			 settings.entityTextureMatrix( bsp, face, surface, owner.scriptedMover ? owner.origin : NULL, rows,
+			 settings.entityTextureMatrix( bsp, face, surface,
+										   owner.scriptedMover || owner.namedRoffs.Num( ) ? owner.origin : NULL, rows,
 										   settings, report ) ) {
 			return true;
 		}
@@ -411,6 +421,17 @@ static bool WriteTargetValue( mapWriter_t &out, const entityView_t &entities, co
 
 namespace {
 
+static bool WriteScriptParms( mapWriter_t &out, const entityView_t &entities, int sourceEntity, int firstSlot ) {
+	for ( int slot = firstSlot; slot <= 16; ++slot ) {
+		char key[ 24 ];
+		idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+		if ( !WriteTargetString( out, entities, sourceEntity, key + 7, key, false ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool WriteArenaScriptFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &owner ) {
 	if ( !settings.multiplayerArena || !settings.academyScene || owner.worldSpawn ) {
 		return true;
@@ -426,13 +447,7 @@ static bool WriteArenaScriptFields( mapWriter_t &out, const mapSettings_t &setti
 	// BSET_SPAWN and BSET_USE share the receiver's sparse string parameters.
 	if ( settings.entities && ( owner.arenaSpawn || owner.arenaRunner || owner.relayCallback || owner.triggerCallback ||
 								owner.usableCallback ) ) {
-		for ( int slot = 1; slot <= 16; ++slot ) {
-			char key[ 24 ];
-			idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
-			if ( !WriteTargetString( out, *settings.entities, owner.sourceEntity, key + 7, key, false ) ) {
-				return false;
-			}
-		}
+		return WriteScriptParms( out, *settings.entities, owner.sourceEntity, 1 );
 	}
 	return true;
 }
@@ -2033,6 +2048,7 @@ static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings
 	out.Integer( runner.modelFlags | runner.cargoDrops );
 	out.Text( "\"\n" );
 	if ( !mp && !idStr::Icmp( runner.sourceModelClass, "misc_model_breakable" ) ) {
+		WriteNamedRoffs( out, runner );
 		WriteDebrisCues( out, settings, i );
 		if ( !WriteBreakableCallbacks( out, source, runner ) ) {
 			return false;
@@ -3230,10 +3246,6 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 	for ( int axis = 0; axis < 3; ++axis ) {
 		runner.placedScale[ axis ] = 1;
 	}
-	bool hasVector;
-	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, hasVector ) ) {
-		return false;
-	}
 	if ( !entities.Scalar( index, "modelscale", uniform, found ) ) {
 		// Academy SP misc_model_static uses G_SpawnFloat even when the editor
 		// wrote a triplet here. Only modelscale_vec supplies per-axis scale.
@@ -3242,6 +3254,14 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 			return false;
 		}
 		uniform = components[ 0 ];
+	}
+	bool hasVector = false;
+	// SP_misc_model_static replaces all three components before creating
+	// the render entity. Some models supply only one value in the overridden
+	// vector. Arena culling still needs the original three components.
+	if ( ( !academyStatic || multiplayer || uniform == 0 ) &&
+		 !entities.Vector( index, "modelscale_vec", runner.placedScale, hasVector ) ) {
+		return false;
 	}
 	runner.academyStatic = academyStatic;
 	for ( int axis = 0; axis < 3; ++axis ) {
@@ -4849,6 +4869,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n" );
 			}
 			if ( runner.scriptedMover ) {
+				WriteNamedRoffs( out, runner );
 				if ( settings.entities &&
 					 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
 					   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
@@ -5234,6 +5255,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.navGoalRadius );
 			out.Text( "\"\n\"navgoal_solid_ok\" \"" );
 			out.Text( runner.navGoalSolidOK ? "1\"\n" : "0\"\n" );
+			if ( !out.SkillExclusions( runner.excludedSkills ) ) {
+				return false;
+			}
 			if ( settings.entities && runner.sourceEntity > 0 && runner.sourceEntity < settings.entities->Count( ) &&
 				 !WriteNavigationKeys( out, *settings.entities, runner.sourceEntity ) ) {
 				return false;
@@ -5917,6 +5941,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
+			if ( runner.campaignBrush && runner.namedRoffs.Num( ) ) {
+				out.VectorKey( "origin", runner.origin );
+			}
+			WriteNamedRoffs( out, runner );
 			if ( !WriteMoverAttachment( out, settings, runner ) ||
 				 ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) ) {
 				return false;
@@ -5946,7 +5974,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.aimUse ) {
 				out.Text( "\"aim_use\" \"1\"\n" );
 			}
-			if ( !WriteCampaignNumericParms( out, runner ) ) {
+			if ( !WriteCampaignNumericParms( out, runner ) ||
+				 ( settings.academyScene && !settings.multiplayerArena && settings.entities && runner.worldBrush &&
+				   runner.usableCallback &&
+				   !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) ) {
 				return false;
 			}
 			if ( editable ) {
@@ -5954,7 +5985,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( !WriteCampaignBrushes( bsp, model, hiddenMaterial, out, settings, report,
 											runner.canonicalCoreShield, &runner ) ||
 					 !WritePatchCollision( bsp, model, settings, report, out,
-										   runner.scriptedMover || runner.worldBrush ? runner.origin : NULL ) ) {
+										   runner.scriptedMover || runner.worldBrush || runner.namedRoffs.Num( )
+											   ? runner.origin
+											   : NULL ) ) {
 					return false;
 				}
 			}
@@ -6383,6 +6416,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 		}
 		if ( !WriteArenaScriptFields( out, settings, runner ) || !WriteCampaignNumericParms( out, runner ) ) {
+			return false;
+		}
+		if ( settings.academyScene && !settings.multiplayerArena && settings.entities && !runner.worldSpawn &&
+			 !runner.cinematicSkip && runner.sourceScript[ 0 ] &&
+			 !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) {
 			return false;
 		}
 		if ( runner.worldSpawn ) {

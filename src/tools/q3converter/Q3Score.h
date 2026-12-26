@@ -226,6 +226,13 @@ struct scoreTrack_t {
 	idList<scoreExit_t> exits;
 };
 
+// Academy's Music_AllowedToTransition compares authored exit times with
+// playback time. Unlike entry points, exits never seek into the sample.
+// Keep late markers in the profile. jkxScore::PassedExit checks the loop.
+inline bool ScoreExitAllowed( bool academy, int time, int duration, int count ) {
+	return time >= 0 && time <= 600000 && duration > 0 && ( academy || time < duration ) && count < 512;
+}
+
 inline bool ScoreMilliseconds( idToken &value, int &time ) {
 	if ( value.type == TT_STRING ) {
 		// List entries are whole lines. Require one complete numeric token.

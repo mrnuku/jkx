@@ -35,6 +35,15 @@ static void TestForceOrders( ) {
 		   "NPC-only restrictions must not swallow a scripted cast" );
 
 	idDict args;
+	Check( jkx::SetHeldPowerRequestJK3( args, "SET_FORCE_GRIP", 1 ) &&
+			   !jkx::SetHeldPowerRequestJK3( args, "SET_FORCE_GRIP", 2 ) && args.GetBool( "script_force_grip" ),
+		   "scripted grip requires a valid held request" );
+	Check( jkx::SetHeldPowerRequestJK3( args, "set_force_lightning", 1 ) &&
+			   !jkx::SetHeldPowerRequestJK3( args, "SET_FORCE_LIGHTNING", -1 ) &&
+			   args.GetBool( "script_force_lightning" ) && args.GetBool( "script_force_grip" ) &&
+			   jkx::SetHeldPowerRequestJK3( args, "SET_FORCE_LIGHTNING", 0 ) &&
+			   !args.FindKey( "script_force_lightning" ) && args.GetBool( "script_force_grip" ),
+		   "Lightning and Grip requests have independent lifetimes" );
 	int	   calls = 0;
 	Check( jkx::SetThrowRequestJK3( args, "set_force_pull", 1 ) && jkx::SetThrowRequestJK3( args, "SET_FORCE_PULL", 0 ),
 		   "cancel scripted Pull" );
@@ -54,4 +63,6 @@ static void TestForceOrders( ) {
 	} );
 	Check( calls == 2 && !args.FindKey( "script_force_pull" ) && !args.FindKey( "script_force_push" ),
 		   "forced cast repeated after first attempt" );
+	Check( args.GetBool( "script_force_grip" ) && jkx::SetHeldPowerRequestJK3( args, "SET_FORCE_GRIP", 0 ) &&
+			   !args.FindKey( "script_force_grip" ), "Grip must persist through throw sampling until explicit release" );
 }

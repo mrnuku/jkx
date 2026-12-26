@@ -86,7 +86,7 @@ const idEventDef		EV_RotateMover( "jkxRotateMover", "vf", 'd' );
 const idEventDef		EV_SetMoverZOffset( "jkxSetMoverZOffset", "f", 'd' );
 const idEventDef		EV_MoveToTagZeroAngles( "jkxMoveToTagZeroAngles", "sf", 'd' );
 static const idEventDef EV_LerpMover( "jkxLerpMover", "vvff", 'd' );
-static const idEventDef EV_StartNamedRoff( "jkxStartNamedRoff", "s", 'd' );
+const idEventDef		EV_StartNamedRoff( "jkxStartNamedRoff", "s", 'd' );
 static const idEventDef EV_StartRoff( "jkxStartRoff", "d", 'd' );
 static const idEventDef EV_RoffStatus( "jkxRoffStatus", "d", 'd' );
 const idEventDef		EV_MoveToTagParameter( "jkxMoveToTagParameter", "df", 'd' );
@@ -1598,7 +1598,7 @@ void idMover::Event_MoveToTagParameter( int parameter, float seconds ) {
 	Event_MoveToTag( tag, seconds );
 }
 
-void idMover::CancelRoff( int scope ) {
+void idEntity::CancelRoff( int scope ) {
 	if ( spawnArgs.GetBool( "roff_active" ) && spawnArgs.GetInt( "roff_scope" ) == scope ) {
 		UpdateRoff( );
 		spawnArgs.SetInt( "roff_active", 0 );
@@ -1606,7 +1606,7 @@ void idMover::CancelRoff( int scope ) {
 	}
 }
 
-static void PlayRoffNote( idMover &mover, const char *note, const idVec3 &origin, const idAngles &angles ) {
+static void PlayRoffNote( idEntity &mover, const char *note, const idVec3 &origin, const idAngles &angles ) {
 	char name[ 256 ];
 	if ( idStr::Cmpn( note, "sound ", 6 ) == 0 && sscanf( note + 6, "%255s", name ) == 1 ) {
 		const idSoundShader *sound = declManager->FindSound( name, false );
@@ -1640,7 +1640,7 @@ static void PlayRoffNote( idMover &mover, const char *note, const idVec3 &origin
 	gameLocal.Warning( "Unavailable ROFF note '%s' on '%s'", note, mover.GetName( ) );
 }
 
-void idMover::UpdateRoff( ) {
+void idEntity::UpdateRoff( ) {
 	const int	  clip	   = spawnArgs.GetInt( "roff_clip" );
 	const bool	  arena	   = gameLocal.isMultiplayer;
 	const idDict &data	   = arena ? gameLocal.world->spawnArgs : spawnArgs;
@@ -1714,7 +1714,7 @@ void idMover::UpdateRoff( ) {
 	}
 }
 
-int idMover::NamedRoffClip( const char *path ) const {
+int idEntity::NamedRoffClip( const char *path ) const {
 	if ( gameLocal.world && path && path[ 0 ] ) {
 		const idDict &data = gameLocal.isMultiplayer ? gameLocal.world->spawnArgs : spawnArgs;
 		for ( const idKeyValue *entry = data.MatchPrefix( "roff_" ); entry;
@@ -1734,6 +1734,32 @@ bool idMover::StartNamedRoff( const char *path ) {
 	// or the initial local-axis translation used by Academy Q3_Play.
 	return gameLocal.world && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && !gameLocal.isClient &&
 		   GetGameTitle( ) == jkx::GAME_JK2 && StartRoff( NamedRoffClip( path ), true ) > 0;
+}
+
+void idEntity::Event_StartPropRoff( const char *path ) {
+	const idThread *caller = idThread::CurrentThread( );
+	const int		clip   = NamedRoffClip( path );
+	if ( !caller || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3SP || GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !spawnArgs.GetBool( "roff_named_sp" ) || !spawnArgs.GetBool( "roff_mover" ) || clip < 0 ||
+		 !jkx::RoffTrackValid( spawnArgs.GetInt( va( "roff_%d_frames", clip ) ),
+							   spawnArgs.GetInt( va( "roff_%d_interval", clip ) ) ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( spawnArgs.GetBool( "roff_active" ) ) {
+		UpdateRoff( );
+	}
+	idThread::ReturnInt( BeginRoff( clip, caller->GetCinematicScope( ), GetPhysics( )->GetAxis( ).ToAngles( ) ) );
+}
+
+void idEntity::ThinkRoffProp( ) {
+	if ( spawnArgs.GetBool( "roff_active" ) ) {
+		UpdateRoff( );
+	}
+	if ( spawnArgs.GetBool( "roff_named_sp" ) && !spawnArgs.GetBool( "roff_active" ) ) {
+		BecomeInactive( TH_THINK );
+	}
+	idEntity::Think( );
 }
 
 void idMover::Event_StartNamedRoff( const char *path ) {
@@ -1767,15 +1793,17 @@ int idMover::StartRoff( int clip, bool triggered ) {
 									 : clip >= 0 && clip <= ( hall ? 0 : 1 ) &&
 										   ( !spawnArgs.GetBool( "roff_hall_break" ) || ( hall && !IsHidden( ) ) ) &&
 										   frames == ( spawnArgs.GetBool( "roff_hall_break" ) ? 60 : expectedFrames );
+	const bool	  campaignTrack = !arena && !flight && !hall && GetGameTitle( ) == jkx::GAME_JK3 &&
+								  gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP &&
+								  spawnArgs.GetBool( "scripted_mover" ) && spawnArgs.GetBool( "roff_named_sp" );
 	if ( clip < 0 || !jkx::RoffTrackValid( frames, interval ) ||
-		 ( arena ? !named : ( !validClip || interval != 50 ) ) ) {
+		 ( arena || campaignTrack ? !named : ( !validClip || interval != 50 ) ) ) {
 		gameLocal.Warning( "JKX_ROFF_INVALID on '%s' (clip %d)", GetName( ), clip );
 		return 0;
 	}
 	if ( spawnArgs.GetBool( "roff_active" ) ) {
 		UpdateRoff( );
 	}
-	const int	   token  = ( spawnArgs.GetInt( "roff_token" ) % 1000000 ) + 1;
 	const idAngles angles = GetPhysics( )->GetAxis( ).ToAngles( );
 	if ( spawnArgs.GetBool( "script_travel" ) ) {
 		Event_StopMoving( );
@@ -1783,16 +1811,21 @@ int idMover::StartRoff( int clip, bool triggered ) {
 	if ( stopRotation ) {
 		Event_StopRotating( );
 	}
+	return BeginRoff( clip, triggered ? 0 : caller->GetCinematicScope( ), angles );
+}
+
+int idEntity::BeginRoff( int clip, int scope, const idAngles &angles ) {
+	const int token = ( spawnArgs.GetInt( "roff_token" ) % 1000000 ) + 1;
 	spawnArgs.SetBool( "roff_looped", false );
 	spawnArgs.SetInt( "roff_next_note", 0 );
-	if ( arena ) {
+	if ( gameLocal.isMultiplayer ) {
 		spawnArgs.SetVector( "roff_initial_origin", GetPhysics( )->GetOrigin( ) );
 		spawnArgs.SetAngles( "roff_initial_angles", angles );
-	} else {
+	} else if ( !spawnArgs.GetBool( "roff_named_sp" ) ) {
 		spawnArgs.SetBool( "alt_fire", true );
 	}
 	spawnArgs.SetInt( "roff_token", token );
-	spawnArgs.SetInt( "roff_scope", triggered ? 0 : caller->GetCinematicScope( ) );
+	spawnArgs.SetInt( "roff_scope", scope );
 	spawnArgs.SetInt( "roff_start", gameLocal.time );
 	spawnArgs.SetInt( "roff_clip", clip );
 	spawnArgs.SetInt( "roff_active", 1 );

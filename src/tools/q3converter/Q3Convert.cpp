@@ -834,6 +834,7 @@ struct campaignRunners_t {
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
 	idList<flightClip_t>	   arenaRoffs;
+	idList<icarusRoffRequest_t> motions;
 	idList<int>				   vehicleCallbacks;
 	idList<mapScriptRunner_t>  entries;
 	idFile_Memory			  script;
@@ -2258,12 +2259,18 @@ static bool ReadSecurityCamera( const entityView_t &entities, const sourceTarget
 
 // Raven JK2 misc_model_breakable_init: only inert SOLID-bit placements
 // use this path. Animated, targeted and damageable props remain separate.
-static bool SimplePlacedModel( const entityView_t &entities, int index ) {
+static bool SimplePlacedModel( const entityView_t &entities, int index, bool academyRack = false ) {
 	const char *const keys[] = { "classname",  "model",			 "origin",	   "angle", "angles",
 								 "modelscale", "modelscale_vec", "spawnflags", "mins",	"maxs" };
 	int				  fields = 0;
 	for ( const char *key : keys ) {
 		fields += entities.Find( index, key ) != NULL;
+	}
+	// Academy's editor writes autobound alongside the actual mins/maxs.
+	// SP_misc_model_gun_rack selects the Kejim mesh regardless of editor model.
+	if ( academyRack && entities.Find( index, "autobound" ) && entities.Find( index, "mins" ) &&
+		 entities.Find( index, "maxs" ) ) {
+		++fields;
 	}
 	return fields == entities.Entity( index )->pairCount;
 }
@@ -2347,8 +2354,8 @@ static bool PrepareRack( const entityView_t &entities, int index, bool gun, int 
 	const int	skillMask = 256 | 512 | 1024;
 	const int	supported = skillMask | ( gun ? 7 : 127 );
 	const char *model = gun ? "models/map_objects/kejim/weaponsrack.md3" : "models/map_objects/kejim/weaponsrung.md3";
-	if ( ( flags & ~supported ) != 0 || !SimplePlacedModel( entities, index ) ||
-		 !ReadPlacedModel( entities, index, false, 1, runner, model ) ) {
+	if ( ( flags & ~supported ) != 0 || !SimplePlacedModel( entities, index, outputNamespace.academy ) ||
+		 !ReadPlacedModel( entities, index, false, 1, runner, model, outputNamespace.academy ) ) {
 		return false;
 	}
 	runner.rackKind		  = gun ? MAP_RACK_GUN : MAP_RACK_AMMO;
@@ -7598,12 +7605,15 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	char				   failurePath[ 512 ] = { };
 	idFile_Memory		   translated;
 	const int			   firstSound = campaign.sounds.Num( );
+	const int			   firstMotion = campaign.motions.Num( );
 	campaignSoundContext_t sound	  = { context.assets, scene, campaign.sounds };
 	if ( !WriteIcarusScriptWithRuns(
 			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
 			 &context, CollectCampaignSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
-			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse ) ) {
+			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse,
+			 outputNamespace.academy && !context.arenaUse ? &campaign.motions : NULL ) ) {
 		campaign.sounds.SetNum( firstSound );
+		campaign.motions.SetNum( firstMotion );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
 						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset );
 		return false;
@@ -7660,6 +7670,71 @@ static bool LinkMindTrickScript( const entityView_t &entities, campaignRunContex
 	}
 	idStr::snPrintf( actor.actorMindTrickFunction, sizeof( actor.actorMindTrickFunction ), "%sicarus_mindtrick_%d",
 					 outputNamespace.academy ? "jk3::" : "", actor.sourceEntity );
+	return true;
+}
+
+// Resolve after brush and prop collection. AFFECT addresses the script alias,
+// not the entity which owns the IBI. Do not copy clips to unrelated actors.
+static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campaignRunners_t &campaign,
+								 uint64_t &work ) {
+	if ( !campaign.motions.Num( ) ) {
+		return true;
+	}
+	entityView_t	 entities;
+	entitySettings_t limits;
+	limits.limits.maximumReferences = work;
+	if ( !entities.Open( bsp, limits ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	for ( int i = 0; i < campaign.motions.Num( ); ++i ) {
+		const icarusRoffRequest_t &request	= campaign.motions[ i ];
+		mapScriptRunner_t		  *receiver = NULL;
+		for ( int j = 0; j < campaign.entries.Num( ); ++j ) {
+			mapScriptRunner_t &candidate = campaign.entries[ j ];
+			if ( !work ) {
+				return false;
+			}
+			--work;
+			if ( !candidate.scriptedMover && !candidate.campaignBrush &&
+				 idStr::Icmp( candidate.sourceModelClass, "misc_model_breakable" ) ) {
+				continue;
+			}
+			const entityString_t *alias = entities.Find( candidate.sourceEntity, "script_targetname" );
+			if ( alias && entities.Equal( *alias, request.receiver ) ) {
+				if ( receiver ) {
+					common->Warning( "jkxQ3Convert: ambiguous ROFF receiver '%s'", request.receiver );
+					return false;
+				}
+				receiver = &candidate;
+			}
+		}
+		if ( !receiver || receiver->scriptedRoffs.Num( ) ) {
+			common->Warning( "jkxQ3Convert: no named motion receiver '%s' for '%s'", request.receiver, request.path );
+			return false;
+		}
+		bool bound = false;
+		for ( int j = 0; j < receiver->namedRoffs.Num( ); ++j ) {
+			bound |= !receiver->namedRoffs[ j ].name.Icmp( request.path );
+		}
+		if ( bound ) {
+			continue;
+		}
+		const idStr		 member = idStr( "scripts/" ) + request.path + ".rof";
+		assetReference_t source;
+		idList<byte>	 bytes;
+		flightClip_t	 clip;
+		if ( !assets.Find( member, source ) ||
+			 !assets.Read( source, bytes, 20 + ROFF_FLIGHT_LIMIT * 32 + ROFF_NOTE_BYTES ) ||
+			 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ||
+			 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip, false, true ) ) {
+			common->Warning( "jkxQ3Convert: invalid motion '%s' on '%s'", member.c_str( ), request.receiver );
+			return false;
+		}
+		work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+		clip.name = request.path;
+		receiver->namedRoffs.Append( clip );
+	}
 	return true;
 }
 
@@ -7794,6 +7869,43 @@ static bool LinkVehicleCallbacks( const entityView_t &entities, int i, campaignR
 	return true;
 }
 
+static bool BindCinematicActorName( const entityView_t &entities, mapScriptRunner_t &runner, uint64_t &work ) {
+	if ( !runner.scriptTargetName[ 0 ] ) {
+		idStr::Copynz( runner.scriptTargetName, runner.targetName, sizeof( runner.scriptTargetName ) );
+	}
+	if ( runner.scriptTargetName[ 0 ] ) {
+		return true;
+	}
+	// Raven permits anonymous members of a cinematic cast. The native spawner
+	// needs an actor alias even for a self-directed spawnscript. Keep the
+	// spawner unnamed and reserve a distinct identity for the spawned actor.
+	// Check references as well as definitions, including later and duplicate keys.
+	const uint64_t charge = uint64_t( entities.PairCount( ) ) + entities.Count( );
+	for ( int suffix = 0; suffix <= entities.PairCount( ); ++suffix ) {
+		if ( charge > work ) {
+			common->Warning( "jkxQ3Convert: Academy entity %d NPC_targetname allocation exceeded work budget",
+							 runner.sourceEntity );
+			return false;
+		}
+		work -= charge;
+		idStr::snPrintf( runner.scriptTargetName, sizeof( runner.scriptTargetName ), "q3_cinematic_actor_%d_%d",
+						 runner.sourceEntity, suffix );
+		bool used = false;
+		for ( int i = 0; i < entities.Count( ) && !used; ++i ) {
+			for ( int j = 0; j < entities.Entity( i )->pairCount; ++j ) {
+				if ( entities.Equal( entities.Pair( i, j )->value, runner.scriptTargetName ) ) {
+					used = true;
+					break;
+				}
+			}
+		}
+		if ( !used ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, const arena_t &arena,
 								campaignRunners_t &campaign, uint64_t &work, idList<skipBinding_t> *bindings = NULL ) {
 	const bool		 multiplayer = !arena.longName.IsEmpty( );
@@ -7802,6 +7914,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	entitySettings_t limits;
 	limits.limits.maximumReferences = work;
 	if ( !entities.Open( bsp, limits ) ) {
+		common->Warning( "jkxQ3Convert: Academy %s entity %d parse error %d at offset %d", scene,
+						 entities.Diagnostic( ).entity, int( entities.Diagnostic( ).error ),
+						 entities.Diagnostic( ).offset );
 		return false;
 	}
 	work -= entities.Diagnostic( ).references;
@@ -7896,7 +8011,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			rack.sourceEntity	   = i;
 			bool found;
 			int	 flags = 0;
-			if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", rack.origin, found ) || !found ||
+			// G_Spawn leaves an unauthored origin at zero. Still reject malformed vectors.
+			if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", rack.origin, found ) ||
 				 !ArenaBrushInt( entities, i, "spawnflags", flags ) ||
 				 !PrepareRack( entities, i, entities.Equal( *type, "misc_model_gun_rack" ), flags, rack ) ) {
 				common->Warning( "jkxQ3Convert: unsupported Academy rack %d", i );
@@ -8079,8 +8195,10 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				runner.radarHidden	  = flags == 8;
 			} else {
 				runner.inactive = flags == 128;
+				// codemp target_relay_use accepts a named endpoint even when
+				// G_UseTargets has no downstream target to activate.
 				if ( ( flags != 0 && flags != 128 ) ||
-					 ( !runner.relayTarget[ 0 ] && !( multiplayer && HasShaderRemap( entities, i ) ) ) ||
+					 ( !runner.relayTarget[ 0 ] && !runner.targetName[ 0 ] && !HasShaderRemap( entities, i ) ) ||
 					 entities.Find( i, "usescript" ) || !entities.Scalar( i, "wait", runner.wait, found ) ) {
 					common->Warning( "jkxQ3Convert: unsupported Siege relay %d", i );
 					return false;
@@ -8095,8 +8213,10 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		// An authored BSET_USE needs the ordinary Academy script linker and
 		// its skip dependencies. The relay remains the callback receiver.
 		if ( changeActive ) {
+			// target_activate_use still executes BSET_USE when G_SetActiveState
+			// has no matching destination. Keep the receiver addressable.
 			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 !runner.relayTarget[ 0 ] ) {
+				 ( !runner.relayTarget[ 0 ] && ( multiplayer || !runner.targetName[ 0 ] ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid Academy activation target %d", i );
 				return false;
 			}
@@ -8270,6 +8390,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			float flags = 0;
 			if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
 				 flags != float( int( flags ) ) ) {
+				common->Warning( "jkxQ3Convert: Academy actor %d invalid spawnflags", i );
 				return false;
 			}
 			const int  bits		 = found ? int( flags ) : 0;
@@ -8298,10 +8419,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.checkSpawnFloor	 = cinematic && !( bits & 128 );
 			runner.actorSpawnCombat	 = !cinematic;
 			if ( cinematic ) {
-				if ( !runner.scriptTargetName[ 0 ] ) {
-					idStr::Copynz( runner.scriptTargetName, runner.targetName, sizeof( runner.scriptTargetName ) );
-				}
-				if ( !runner.scriptTargetName[ 0 ] ) {
+				if ( !BindCinematicActorName( entities, runner, work ) ) {
 					return false;
 				}
 				if ( ceremony && !idStr::Cmp( cast, "cin_student" ) && !( bits & 4 ) ) {
@@ -8352,6 +8470,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			for ( int j = 0; j < 4; ++j ) {
 				char callback[ 512 ];
 				if ( !RunnerText( entities, i, fields[ j ], callback, sizeof( callback ) ) ) {
+					common->Warning( "jkxQ3Convert: Academy actor %d invalid %s", i, fields[ j ] );
 					return false;
 				}
 				if ( !callback[ 0 ] ) {
@@ -8369,6 +8488,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 				if ( cinematic && !followup && !ceremony && j == 0 ) {
 					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
+						common->Warning( "jkxQ3Convert: Academy actor %d invalid spawnscript path '%s'", i, callback );
 						return false;
 					}
 					idStr function = callback;
@@ -8376,6 +8496,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					function.Replace( "/", "_" );
 					if ( !idGameDirPolicy::IsPortableSegment( function ) ||
 						 function.Length( ) + 13 >= int( sizeof( runner.actorSpawnFunction ) ) ) {
+						common->Warning( "jkxQ3Convert: Academy actor %d invalid spawnscript function '%s'", i,
+										 callback );
 						return false;
 					}
 					idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jk3::icarus_%s",
@@ -8403,6 +8525,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		if ( tag ) {
 			if ( !runner.targetName[ 0 ] || !ReadReferenceTag( entities, i, runner, work ) ) {
+				common->Warning( "jkxQ3Convert: Academy ref_tag %d invalid targetname or transform '%s'", i,
+								 runner.targetName );
 				return false;
 			}
 			campaign.entries.Append( runner );
@@ -8454,10 +8578,20 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				flags = 0;
 			}
 			if ( goal ) {
-				if ( !entities.Scalar( i, "radius", runner.navGoalRadius, found ) || runner.navGoalRadius < 0 ||
-					 runner.navGoalRadius > 4096 || flags < 0 || flags > 7 ) {
+				// Academy SP filters difficulty before SP_waypoint_navgoal tests
+				// SOLID_OK. The high difficulty bits are independent of node flags.
+				const int skillMask = multiplayer ? 0 : ( 7 << 8 );
+				if ( flags < 0 || flags > ( skillMask | 7 ) || flags != int( flags ) ||
+					 ( int( flags ) & ~( skillMask | 7 ) ) ) {
+					common->Warning( "jkxQ3Convert: Academy navgoal %d invalid spawnflags %g", i, flags );
 					return false;
 				}
+				if ( !entities.Scalar( i, "radius", runner.navGoalRadius, found ) || runner.navGoalRadius < 0 ||
+					 runner.navGoalRadius > 4096 ) {
+					common->Warning( "jkxQ3Convert: Academy navgoal %d invalid radius", i );
+					return false;
+				}
+				runner.excludedSkills = ( int( flags ) & skillMask ) >> 8;
 				runner.navGoalSize	  = goal;
 				runner.navGoalSolidOK = ( int( flags ) & 1 ) != 0;
 				campaign.entries.Append( runner );
@@ -8465,12 +8599,16 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			}
 			char  callback[ 512 ];
 			float count;
+			// SP_target_scriptrunner reads INACTIVE and scriptrunner_run
+			// reads RUN_ON_ACTIVATOR. The editor's unused bit 4 can coexist
+			// with those flags on Academy campaign runners.
+			const int runnerMask = 1 | 128 | ( !multiplayer && entities.Equal( *type, "target_scriptrunner" ) ? 4 : 0 );
 			if ( !RunnerText( entities, i, "usescript", callback, sizeof( callback ) ) ||
 				 ( !( arenaRunner && !arenaUse ) && !CanonicalIcarusPath( callback, runner.sourceScript ) ) ||
 				 !entities.Scalar( i, "delay", runner.delay, found ) ||
 				 !entities.Scalar( i, "wait", runner.wait, found ) || !entities.Scalar( i, "count", count, found ) ||
 				 flags < 0 || flags > 65535 || flags != int( flags ) ||
-				 ( !worldTarget && !runner.usableCallback && !runner.siegeTarget && ( int( flags ) & ~129 ) ) ||
+				 ( !worldTarget && !runner.usableCallback && !runner.siegeTarget && ( int( flags ) & ~runnerMask ) ) ||
 				 ( found && ( count < -1 || count > 100000 || count != int( count ) ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid Academy script runner %d", i );
 				return false;
@@ -8536,6 +8674,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			idStr::Copynz( runner.placedModel, "cin_hilt_model", sizeof( runner.placedModel ) );
 		} else if ( !runner.placedSource[ 0 ] &&
 					!ReadPlacedModel( entities, i, true, 0, runner, NULL, staticModel, multiplayer ) ) {
+			common->Warning( "jkxQ3Convert: Academy entity %d invalid model or transform", i );
 			return false;
 		}
 		const idMat3 axis =
@@ -9098,6 +9237,7 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 			 ( !arena && runner.modelFrames && runner.sourceModelClass[ 0 ] ) ) {
 			const bool		  frames = runner.modelFrames && !boundStatic;
 			mapScriptRunner_t pose = { };
+			pose.placedScenery		 = runner.placedScenery;
 			idVec3			  scale;
 			for ( int axis = 0; axis < 3; ++axis ) {
 				scale[ axis ]			 = runner.placedScale[ axis ];
@@ -14623,10 +14763,18 @@ static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr
 	}
 	const idStr wave = RetailWavePath( reference.name );
 	if ( owned.FindIndex( wave ) < 0 ) {
-		if ( !ExportResolvedSound( assets, reference, wave, 16u * 1024u * 1024u, &outputBudget, &workBudget ) ) {
+		// Different score profiles can share the same music member. Compare
+		// the entire decoded WAV before reusing it and leave rollback to its owner.
+		const bool exists = fileSystem->ReadFile( wave, NULL ) >= 0;
+		if ( ( exists && fileSystem->ReadFile( wave + ".pending", NULL ) >= 0 ) ||
+			 !ExportResolvedSound( assets, reference, wave, 16u * 1024u * 1024u, &outputBudget, &workBudget, false,
+								   exists ) ) {
+			common->Warning( "jkxQ3Convert: cannot bind score sample '%s' to %s", reference.name, wave.c_str( ) );
 			return false;
 		}
-		owned.Append( wave );
+		if ( !exists ) {
+			owned.Append( wave );
+		}
 	}
 	unsigned char header[ 44 ];
 	idFileLocal	  file( fileSystem->OpenFileRead( wave, false ) );
@@ -14690,8 +14838,14 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 			const int	offset		= exit.marker.IsEmpty( ) ? 0 : score[ 0 ].entries.GetInt( exit.marker );
 			for ( int j = 0; j < exit.times.Num( ); ++j ) {
 				const int time = exit.times[ j ];
-				if ( time >= duration || count >= 512 ) {
+				if ( !ScoreExitAllowed( academy, time, duration, count ) ) {
+					common->Warning( "jkxQ3Convert: invalid score exit %d at %d ms for '%s' (%d ms)", count, time,
+									 tracks[ state ].c_str( ), duration );
 					return false;
+				}
+				if ( time >= duration ) {
+					common->Warning( "jkxQ3Convert: retained score exit %d at %d ms beyond '%s' loop (%d ms)", count,
+									 time, tracks[ state ].c_str( ), duration );
 				}
 				defs += va( "\"%s_exit%d\" \"%d\"\n\"%s_cue%d\" \"%s\"\n\"%s_cue_ms%d\" \"%d\"\n"
 							"\"%s_entry%d\" \"%s\"\n\"%s_offset%d\" \"%d\"\n",

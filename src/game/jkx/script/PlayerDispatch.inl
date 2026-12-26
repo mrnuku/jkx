@@ -1,4 +1,5 @@
 #include "../sp/script/ForceOrders.h"
+#include "../jk3sp/force/HeldPowerRequest.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../jk3mp/script/ScriptPlayback.h"
@@ -187,13 +188,18 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 		}
 	}
 	if ( jkx::AcademyForce( *this ) ) {
+		if ( !idStr::Icmp( field, "SET_SABER2" ) && value == 0 ) {
+			jkxWeaponSaber::RemoveScriptOffhandJK3( *this );
+			idThread::ReturnInt( 1 );
+			return;
+		}
 		if ( !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) ) {
 			// Q3_Interface ignores the supplied boolean for a fake cast.
 			ForceThrow( this, false, true );
 			idThread::ReturnInt( 1 );
 			return;
 		}
-		if ( jkx::SetThrowRequestJK3( spawnArgs, field, value ) ) {
+		if ( jkx::SetThrowRequestJK3( spawnArgs, field, value ) || jkx::SetHeldPowerRequestJK3( spawnArgs, field, value ) ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}

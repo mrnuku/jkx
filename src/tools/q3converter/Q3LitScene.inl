@@ -182,7 +182,8 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		// callback names and sound slots as the existing map and sound bank.
 		if ( prepared && scriptOnly && !castOnly ) {
 			prepared = ReadStations( bsp, assets, stem, false, campaign, work ) &&
-					   ReadBreakableModels( bsp, assets, stem, false, campaign, work );
+					   ReadBreakableModels( bsp, assets, stem, false, campaign, work ) &&
+					   BindCampaignMotions( bsp, assets, campaign, work );
 		}
 		if ( !prepared ||
 			 ( captionsOnly && !ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned ) ) ) {
@@ -418,7 +419,8 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
 			   ( arena.longName.IsEmpty( ) &&
 				 ( !ReadCampaignKeys( bsp, assets, stem, campaign, remainingWork ) ||
-				   !LinkCampaignEntityScripts( bsp, assets, stem, campaign, remainingWork ) ) ) ) ) {
+				   !LinkCampaignEntityScripts( bsp, assets, stem, campaign, remainingWork ) ||
+				   !BindCampaignMotions( bsp, assets, campaign, remainingWork ) ) ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
 		}
@@ -503,13 +505,39 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 					for ( int fog = 0; fog < fogs.Num( ) && remainingWork != 0; ++fog ) {
 						--remainingWork;
 						bspFog_t source;
-						if ( bsp.ReadFog( fogs[ fog ].sourceFog, source ) &&
-							 idStr::Icmp( shader.name, source.shader ) == 0 ) {
+						if ( !bsp.ReadFog( fogs[ fog ].sourceFog, source ) ) {
+							return;
+						}
+						if ( idStr::Icmp( shader.name, source.shader ) == 0 ) {
 							bound = true;
 							break;
 						}
+						// R_LoadFogs binds a volume by brush. A different fog
+						// shader on one side doesn't create a second volume.
+						if ( outputNamespace.academy && source.brush >= 0 ) {
+							bspBrush_t brush;
+							if ( !bsp.ReadBrush( source.brush, brush ) ) {
+								success = false;
+								break;
+							}
+							for ( int side = 0; side < brush.sideCount && remainingWork; ++side ) {
+								--remainingWork;
+								bspBrushSide_t face;
+								if ( !bsp.ReadBrushSide( brush.firstSide + side, face ) ) {
+									success = false;
+									break;
+								}
+								if ( face.shader == i ) {
+									bound = true;
+									break;
+								}
+							}
+							if ( bound ) {
+								break;
+							}
+						}
 					}
-					if ( !bound ) {
+					if ( !success || !bound ) {
 						common->Warning( "jkxQ3Convert: fog boundary '%s' has no bound native volume", shader.name );
 						success = false;
 						break;

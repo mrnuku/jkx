@@ -105,13 +105,18 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 		runner.campaignPickup	 = true;
 		runner.baseSecurityPanel = panel;
 		bool found;
+		// Academy's G_SpawnGEntityFromSpawnVars leaves an omitted item
+		// origin zeroed. FinishSpawningItem still raises and traces it.
+		if ( !entities.Vector( i, "origin", runner.origin, found ) || ( !found && ( !outputNamespace.academy || panel ) ) ) {
+			common->Warning( "jkxQ3Convert: campaign entity %d (%s) invalid origin", i, name );
+			return false;
+		}
 		if ( campaign.entries.Num( ) >= 4096 ||
 			 !entities.CopyString( *type, runner.sourceModelClass, sizeof( runner.sourceModelClass ) ) ||
 			 !RunnerText( entities, i, "message", runner.keyMessage, sizeof( runner.keyMessage ) ) ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 			 !ArenaBrushInt( entities, i, "spawnflags", runner.modelFlags ) ||
-			 !entities.Vector( i, "origin", runner.origin, found ) || !found ||
 			 !entities.Vector( i, "angles", runner.placedAngles, found ) ||
 			 ( !found && !entities.Scalar( i, "angle", runner.placedAngles[ 1 ], found ) ) ) {
 			return false;

@@ -631,6 +631,7 @@ protected:
 	void PickupSaberSP( const idDict &item );
 	bool GiveForceAmmoSP( int quantity, int count );
 	void ClearPickupHilts( );
+	void RemoveScriptOffhandJK3( );
 	void ReleasePickupSaber( );
 	void RemoveGunAttachments( );
 	bool EnsureWeaponAttachment( const char *attackName );

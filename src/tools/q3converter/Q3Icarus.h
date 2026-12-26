@@ -162,10 +162,16 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 // The loader receives a canonical archive member and must honor maximumBytes.
 // Output is committed only once the entire literal RUN closure translates.
 typedef bool ( *icarusRunLoad_t )( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context );
+
+struct icarusRoffRequest_t {
+	char receiver[ 128 ];
+	char path[ 128 ];
+};
+
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,
 								void *soundContext = NULL, bool actorSpawn = false, bool modelCallbacks = false,
-								bool arenaUse = false );
+								bool arenaUse = false, idList<icarusRoffRequest_t> *motions = NULL );
 } // namespace q3converter
 #endif

@@ -8,10 +8,15 @@
 static const idEventDef EV_BreakableBrushDie( "<breakableBrushDie>", "E" );
 
 CLASS_DECLARATION( idEntity, jkxBreakableBrush )
+EVENT( EV_StartNamedRoff, jkxBreakableBrush::Event_StartPropRoff )
 EVENT( EV_Activate, jkxBreakableBrush::Event_Use )
 EVENT( EV_SetUseScript, jkxBreakableBrush::Event_SetUseScript )
 EVENT( EV_BreakableBrushDie, jkxBreakableBrush::Event_DieGo )
 END_CLASS
+
+void jkxBreakableBrush::Think( ) {
+	ThinkRoffProp( );
+}
 
 bool jkx::CrushStickyMissiles( idEntity &host ) {
 	// funcBBrushDieGo crushes sticky missiles before unlinking their

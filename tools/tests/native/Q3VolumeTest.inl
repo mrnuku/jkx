@@ -212,7 +212,9 @@ static void TestStaticModelPose( fixture_t fixture ) {
 		"{ classname misc_model_static angle -2 angles \"7 8 9\" modelscale_vec \"2 3 4\" }\n"
 		"{ classname misc_model_static angles \"7 8 9\" angle 0 }\n"
 		"{ classname misc_model_static modelscale_vec \"0 2 0\" modelscale 0 }\n"
-		"{ classname misc_model_static modelscale \"1.75 2 3\" }\n";
+		"{ classname misc_model_static modelscale \"1.75 2 3\" }\n"
+		"{ classname misc_model_static modelscale_vec 1.25 modelscale 1.5 }\n"
+		"{ classname misc_model_static modelscale_vec 1.25 modelscale 0 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -255,6 +257,14 @@ static void TestStaticModelPose( fixture_t fixture ) {
 					 ( cliff.placedScale[ 0 ] == 1.75f && cliff.placedScale[ 1 ] == 1.75f &&
 					   cliff.placedScale[ 2 ] == 1.75f && cliff.placedCullScale[ 2 ] == 1.75f ) ),
 			   "Academy campaign reads only the first scalar from a modelscale triplet" );
+		mapScriptRunner_t coupling = { };
+		Check( ReadPlacedTransform( entities, 6, coupling, academy, arena ) == ( academy && !arena ) &&
+				   ( !academy || arena ||
+					 ( coupling.placedScale[ 0 ] == 1.5f && coupling.placedScale[ 1 ] == 1.5f &&
+					   coupling.placedScale[ 2 ] == 1.5f && coupling.placedCullScale[ 0 ] == 1.5f ) ),
+			   "Academy campaign uniform scale overrides a partial vector for display and culling" );
+		Check( !ReadPlacedTransform( entities, 7, coupling, academy, arena ),
+			   "a partial scale vector without a uniform override must fail" );
 	}
 }
 

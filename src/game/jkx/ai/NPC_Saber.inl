@@ -97,6 +97,41 @@ static void InitNPCBladeColorsJK3( idDict &args ) {
 	SetNPCBladeTint( args );
 }
 
+void jkxJedi::ClearOffhandBladeJK3( ) {
+	if ( spawnArgs.GetInt( "secondBladeIndex" ) == 8 ) {
+		secondBlade.Clear( );
+		spawnArgs.Delete( "secondBladeIndex" );
+	}
+	jkxSaberMoveController::InvalidateHeldPose( *this, false, true );
+	SetMatchedSaberStyleSP( jkx::RemoveHiltStyleSP( saberAnimLevel, spawnArgs.GetInt( "saberStylesKnown" ) ) );
+	spawnArgs.SetInt( "saber_style", saberAnimLevel );
+}
+
+void jkxNPC::RemoveScriptOffhandJK3( ) {
+	// WP_RemoveSaber leaves the first hilt (including a staff's second
+	// blade) alone. The left-hand scepter uses the same attachment slot.
+	if ( !spawnArgs.GetBool( "scepter" ) ) {
+		idEntityPtr<idAnimatedEntity> left;
+		left.SetSpawnId( spawnArgs.GetInt( "offhandHilt" ) );
+		if ( left.GetEntity( ) && left.GetEntity( )->GetBindMaster( ) == this ) {
+			left.GetEntity( )->Hide( );
+			left.GetEntity( )->PostEventMS( &EV_Remove, 0 );
+		}
+		spawnArgs.Delete( "offhandHilt" );
+		spawnArgs.SetInt( "wristHilts", spawnArgs.GetInt( "wristHilts" ) & ~2 );
+	}
+	spawnArgs.Delete( "saber2" );
+	for ( int i = 1; i <= 8; ++i ) {
+		spawnArgs.Delete( va( "sab_color2_%d", i ) );
+	}
+	SetNPCBladeTint( spawnArgs );
+	if ( IsType( jkxJedi::Type ) ) {
+		static_cast<jkxJedi *>( this )->ClearOffhandBladeJK3( );
+	} else if ( spawnArgs.GetInt( "secondBladeIndex" ) == 8 ) {
+		spawnArgs.Delete( "secondBladeIndex" );
+	}
+}
+
 static bool SelectNPCHiltJK3( idDict &args, const idDict &item, bool had ) {
 	const char	 *type		 = item.GetString( "saberType" );
 	const bool	  player	 = !idStr::Icmp( type, "player" );

@@ -92,6 +92,7 @@ public:
 	void InterruptDualJumpAttack( );
 	bool PrepareDualJumpJK3MP( const idPhysics_Player &physics );
 	bool SetSaberActive( bool active );
+	static void RemoveScriptOffhandJK3( idPlayer &actor );
 	bool ToggleSaber( ) override;
 	void ExtinguishForMeditation( );
 	static void StorePlayerStyle( idDict &state );

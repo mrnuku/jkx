@@ -324,6 +324,7 @@ struct mapScriptRunner_t {
 	int					 numericParmCount;
 	int					  numericParms[ 4 ];
 	idList<roffClip_t> scriptedRoffs;
+	idList<flightClip_t>  namedRoffs;
 	bool				  visualMover;
 	bool				  collisionOnlyMover;
 	bool			   cinematicCrystal;
