@@ -135,7 +135,8 @@ class Recipe:
 def outcast_hud_outputs(recipe):
     recipe.require("materials/jk2/view_border.mtr", "def/jk2_credits.def", "materials/jk2/items.mtr",
                    "strings/english_jk2_results.lang", "def/jk2_hud_menu.def", "materials/jk2/portraits.mtr",
-                   "def/jk2mp_portraits.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd")
+                   "def/jk2mp_portraits.def", "materials/jk2/targeting.mtr", "sound/jk2_targeting.sndshd",
+                   "materials/jk2/goggles_mask.mtr")
 
 
 def standalone_post():
@@ -205,7 +206,6 @@ def pit():
                         outcast_hud_outputs(recipe)
                     elif cmd[1] == "jk2-light-amp-goggles":
                         recipe.require(ADDITIONAL_OUTPUTS[cmd[1]])
-                        recipe.require("materials/jk2/goggles_mask.mtr")
     for cmd in plan["maps"]["pit"]["commands"]:
         recipe.command(*cmd)
     return recipe.compile("waypoints")
@@ -305,9 +305,7 @@ def academy_cast(recipe, stem):
 def academy_interface(recipe):
     """Run after the saber and footstep jobs that supply the preview library."""
     recipe.campaign("moves")
-    recipe.require("def/jk3_moves.def", "materials/jk3/moves.mtr",
-                   "sound/jk3_moves.sndshd",
-                   "sound/jk3/interface/button1.wav", "sound/jk3/interface/esc.wav")
+    recipe.require("def/jk3_moves.def", "materials/jk3/moves.mtr", "sound/jk3_moves.sndshd")
     for cue in ("player/roll1", "weapons/force/jump", *(f"weapons/saber/saberhup{i}" for i in range(1, 7))):
         recipe.require(f"sound/jk3/{cue}.wav")
     recipe.campaign("saber-menu")
