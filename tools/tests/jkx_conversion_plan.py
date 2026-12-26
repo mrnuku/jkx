@@ -21,10 +21,8 @@ def deferred_scenery(title):
         "jk2": """doom/antenna imp_mine/con1 nar_shaddar/jabacam nar_shaddar/podbod yavin/glowlight""",
         "jk3": """factory/bomb_new factory/bomb_new_deact factory/catw2_b factory/f_gen factory/s_crane02
                   factory/s_crate_03 factory/s_crate_03_2x factory/s_tank_large h_evil/alcove_mech h_evil/wall_mech
-                  hoth/bacta_tank hoth/bacta_tank_1 hoth/infirmary_table2 hoth/turret_all
-                  hoth/turret_bottom hoth/turret_top hoth/turret_top_new korriban/beam_statue korriban/beam_statue_top
-                  rift/crystal_lamp rift/crystal_pilar rift/crystal_pilar_b rift/crystal_wall
-                  rift/crystal_wall_lamp rift/statue rocky_ruins/mech
+                  hoth/bacta_tank hoth/bacta_tank_1 hoth/infirmary_table2
+                  rift/crystal_pilar rocky_ruins/mech
                   rocky_ruins/bone_pile roof_top/podbod taspir/control_station vjun/window""",
     }
     return {f"models/map_objects/{name}.md3" for name in names[title].split()}

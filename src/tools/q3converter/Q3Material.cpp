@@ -1270,10 +1270,20 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( stage.sourceAlphaSpecular ) {
 			const bool afterGlow = kept == 2 && ( plan.stages[ 1 ].glow || plan.reflectionDoubleModulate ) &&
 								   plan.stages[ 1 ].blend == MATERIAL_ADD;
+			// A plain MD3 skin can carry a separate lightingSpecular detail
+			// pass without either compiler lighting directive. The base image
+			// must be the model shader itself, not a lightmapped world layer.
+			const bool modelDetail =
+				kept == 1 && record->stageCount == 2 && !opaqueLightmap && stage.detail &&
+				stage.blend == MATERIAL_ALPHA_ADD && !idStr::Icmpn( plan.stages[ 0 ].image, "models/", 7 ) &&
+				source.Equal( record->nameToken, plan.stages[ 0 ].image ) && !plan.stages[ 0 ].animated &&
+				!plan.stages[ 0 ].video && !plan.stages[ 0 ].modifierCount && !plan.stages[ 0 ].vertexColor &&
+				!plan.stages[ 0 ].inverseVertexColor && !plan.stages[ 0 ].constantRgb &&
+				plan.stages[ 0 ].rgbWave.kind == materialWave_t::NONE;
 			const bool opaqueModelBase =
 				( kept == 1 || afterGlow ) && plan.stages[ 0 ].diffuse &&
 				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
-				  ( ( plan.sourceNoLightmap || plan.nativeReflectionStage == 1 ) &&
+				  ( ( modelDetail || plan.sourceNoLightmap || plan.nativeReflectionStage == 1 ) &&
 					plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
 			const bool specularBlend  = stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA;
 			const bool modelHighlight = opaqueModelBase && specularBlend && !stage.environment && !stage.video &&
@@ -1420,9 +1430,12 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 							   plan.stages[ 0 ].blend == MATERIAL_OPAQUE && stage.modifierCount == 0;
 		// A crystal shell can consist entirely of this pass. It adds light
 		// over the scene without sealing the surface or writing depth.
-		const bool glowShell = record->stageCount == 1 && stage.glow && stage.blend == MATERIAL_ADD &&
-							   !stage.constantAlpha && stage.modifierCount == 0;
-		if ( stage.environment && ( kept > 0 || reflectionBase || glowShell ) && !plan.sourceSprite &&
+		// Raven's glow flag selects the bloom pass. The untagged
+		// nonopaque crystals use the same additive reflection in the main pass.
+		const bool additiveShell = record->stageCount == 1 &&
+								   ( stage.glow || ( plan.sourceNonOpaque && plan.sourceNoLightmap ) ) &&
+								   stage.blend == MATERIAL_ADD && !stage.constantAlpha && stage.modifierCount == 0;
+		if ( stage.environment && ( kept > 0 || reflectionBase || additiveShell ) && !plan.sourceSprite &&
 			 !plan.nativeReflectionImage[ 0 ] && !plan.replacedEnvironmentStages &&
 			 ( reflectionBase || stage.blend == MATERIAL_ADD || alphaWeighted || inverseAlpha || modulateDestination ||
 			   doubleModulate ) &&
@@ -1431,10 +1444,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 ( reflectionBase || stage.modifierCount == 0 ||
 			   ( stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCROLL ) ) &&
 			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor &&
-			 !stage.inverseVertexColor && ( !stage.glow || modelGlow || glowShell ) &&
+			 !stage.inverseVertexColor && ( !stage.glow || modelGlow || additiveShell ) &&
 			 stage.alphaWave.kind == materialWave_t::NONE && stage.rgbWave.kind == materialWave_t::NONE ) {
 			// Preserve the environment pass at its authored position among the retained stages.
-			if ( glowShell ) {
+			if ( additiveShell ) {
 				plan.translucent = true;
 				plan.noShadows	 = true;
 			}

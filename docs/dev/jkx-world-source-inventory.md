@@ -4741,6 +4741,23 @@ order without relighting the pulse. The material fixture checks pass
 count, blend, frequency, phase and the absence of generated specular.
 This does not qualify masked or translucent overlays.
 
+### Q6 scenery reflections and highlights
+
+The Rift and Korriban crystal shells use a single additive environment
+stage. Their nonopaque, unlightmapped shaders do not request the extra
+glow pass used by the colored shells. Preserve the reflected image
+(including Rift's distinct `env_crystal_2`), additive blend and absence
+of depth writes through the existing native cube writer. A depth-writing
+shell is outside this rule.
+
+Hoth's `turret_top` skin omits the lighting directives on its opaque
+base. Its second stage explicitly supplies a lightingSpecular detail
+image. Use the existing native textured highlight for a plain self-named
+model base and that blend. Keep lightmapped world materials separate.
+The material fixture checks the positive and negative forms and the
+emitted stages. Native light interactions retain the existing difference
+from Raven's vertex highlight calculation.
+
 ### Q6 scenery model ownership
 
 The native planner visits winning `models/map_objects/*.md3` members

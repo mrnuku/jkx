@@ -1383,6 +1383,13 @@ Q6 scenery evidence under `.tmp/jkx/`:
   among 432 generated images. Repeat fresh installation and gameplay
   in Q9.
 
+Q6 [reflection and highlight planning](../jkx-world-source-inventory.md#q6-scenery-reflections-and-highlights)
+moved eleven Academy models into setup. The staged graph run in
+`.tmp/jkx/plans/20261226T015537.604099Z` verified 21,842 Academy
+setup jobs and 767 load jobs. Outcast retained 13,832 setup jobs
+and 351 load jobs. The material handler revision changes the model
+pack key. Check installed declarations and offline reuse separately.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

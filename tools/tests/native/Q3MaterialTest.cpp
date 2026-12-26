@@ -918,11 +918,20 @@ int MaterialFixtures( ) {
 		"textures/rift/env_crystal_green {\nsurfaceparm nonopaque\nsurfaceparm forcefield\nq3map_nolightmap\n"
 		"{map textures/rift/env_crystal_green blendFunc GL_ONE GL_ONE glow tcGen environment}\n}\n"
 		"textures/rift/env_crystal_blue {\nsurfaceparm nonopaque\nsurfaceparm forcefield\nq3map_nolightmap\n"
-		"{map textures/rift/env_crystal blendFunc GL_ONE GL_ONE glow tcGen environment}\n}\n";
+		"{map textures/rift/env_crystal blendFunc GL_ONE GL_ONE glow tcGen environment}\n}\n"
+		"textures/rift/env_crystal {\nsurfaceparm nonopaque\nsurfaceparm forcefield\nq3map_nolightmap\n"
+		"{map textures/rift/env_crystal_2 blendFunc GL_ONE GL_ONE tcGen environment}\n}\n"
+		"textures/korriban/env_crystal {\nsurfaceparm nonopaque\nq3map_nolightmap\n"
+		"{map textures/korriban/env_crystal blendFunc GL_ONE GL_ONE tcGen environment}\n}\n"
+		"textures/test/depth {\nsurfaceparm nonopaque\nq3map_nolightmap\n"
+		"{map sample blendFunc add tcGen environment depthWrite}\n}\n";
 	const char *const shellImages[] = { "textures/rift/env_crystal_red", "textures/rift/env_crystal_green",
-										"textures/rift/env_crystal" };
+										"textures/rift/env_crystal", "textures/rift/env_crystal_2",
+										"textures/korriban/env_crystal" };
 	Check( source.Open( crystalShells, sizeof( crystalShells ) ), "crystal shells invalid" );
-	for ( int i = 0; i < 3; ++i ) {
+	Check( !PlanMaterial( source, 5, settings, plan, diagnostic ),
+		   "Depth-writing reflection became an additive shell" );
+	for ( int i = 0; i < 5; ++i ) {
 		Check( PlanMaterial( source, i, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
 				   plan.stages.Num( ) == 0 && plan.nativeReflectionStage == 0 &&
 				   !strcmp( plan.nativeReflectionImage, shellImages[ i ] ),
@@ -1591,6 +1600,22 @@ int MaterialFixtures( ) {
 	Check( strstr( armorText, "blend specularmap" ) && strstr( armorText, "textures/test/highlight" ) &&
 			   !strstr( armorText, "map _white" ),
 		   "model highlight texture replaced by constant specular" );
+	const unsigned char plainModel[] =
+		"models/test/metal {\n{ map models/test/metal }\n"
+		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}\n"
+		"textures/test/metal {\n{ map textures/test/metal }\n"
+		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}\n";
+	materialFile_t turret;
+	Check( source.Open( plainModel, sizeof( plainModel ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].diffuse && !plan.nativeSpecular &&
+			   WriteMaterial( source, plan, "textures/test/turret", armorImages, 2, turret, settings, diagnostic ),
+		   "Plain model skin rejected its authored lightingSpecular detail" );
+	turret.bytes.Append( 0 );
+	const char *plainModelText = reinterpret_cast<const char *>( turret.bytes.Ptr( ) );
+	Check( strstr( plainModelText, "blend specularmap" ) && strstr( plainModelText, "textures/test/highlight" ) &&
+			   !strstr( plainModelText, "map _white" ),
+		   "Plain model lost authored highlight image" );
+	Check( !PlanMaterial( source, 1, settings, plan, diagnostic ), "World layer acquired model-only detail" );
 	const unsigned char reflectedArmor[] =
 		"models/armor {\n{ map metal }\n{ map environment blendFunc GL_SRC_ALPHA GL_ONE tcGen environment }\n"
 		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}";
