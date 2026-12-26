@@ -252,7 +252,7 @@ def pit():
     outcast_cast_outputs(recipe)
     for cmd in plan["maps"]["pit"]["commands"]:
         recipe.command(*cmd)
-    return recipe.compile("waypoints")
+    return recipe.compile("waypoints", "sightgrid")
 
 
 def academy_cast(recipe, stem):
@@ -423,22 +423,8 @@ def academy(stem):
     recipe.require("models/jk3/academy_pistol.md5mesh", "models/jk3/rosh_penin_walk.md5anim",
                    "models/jk3/rosh_penin_run.md5anim", "models/jk3/rosh_penin_pull.md5anim",
                    "sound/jk3_rosh.sndshd", "sound/jk3_jaden_male.sndshd")
-    movies = ("jk0101_sw", "ja01", "ja02")
     if stem == "yavin1b":
-        movies += ("ja03",)
         recipe.require("models/jk3/y1b_howler.md5mesh")
-    for movie in movies:
-        recipe.academy("roq", RETAIL, f"video/{movie}.roq", movie)
-        recipe.require(f"video/jk3/{movie}.roq")
-    recipe.campaign("movies", stem)
-    recipe.require(
-        "def/jk3_opening_movies.def",
-        "materials/jk3/opening.mtr",
-        "sound/jk3_opening.sndshd",
-    )
-    if stem == "yavin1b":
-        recipe.academy("sight-grid", BSP, stem)
-        recipe.require(f"maps/jk3/{stem}.sightgrid")
     recipe.academy(
         "scene",
         BSP,
@@ -452,23 +438,9 @@ def academy(stem):
         "group-points",
         "brush-world",
     )
-    if stem == "yavin1":
-        # Nine student spawnscript bindings share four retail programs.
-        callbacks = []
-        for pose in ("leaning", "sitting1", "sitting2", "standing"):
-            script = f"jedi_stud_{pose}"
-            callback = f"{stem}_{script}"
-            recipe.academy(
-                "icarus-translate",
-                RETAIL,
-                f"scripts/{stem}/{script}.ibi",
-                callback,
-                "actor-spawn",
-            )
-            callbacks.append(callback)
-        recipe.campaign("link-scene", stem, *callbacks)
-    else:
-        recipe.campaign("captions", stem)
+    recipe.campaign("captions", stem)
+    recipe.campaign("movies", stem)
+    recipe.require("def/jk3_opening_movies.def", "materials/jk3/opening.mtr", "sound/jk3_opening.sndshd")
     recipe.require(f"lipsync/jk3_{stem}_captions.lipsync")
     # Dialogue cue numbers and foliage model names are assigned by scene export.
     recipe.campaign("voice", "jaden_fmle", stem)
@@ -479,7 +451,7 @@ def academy(stem):
         "lipsync/jk3_jaden_fmle.lipsync",
     )
     recipe.campaign("vegetation", stem)
-    return recipe.compile("script", "foliage")
+    return recipe.compile("script", "foliage", "sightgrid")
 
 
 def lighting_maps():

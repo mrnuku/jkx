@@ -35,7 +35,6 @@ def loose_reference(q4, base, logs):
         command = ["+set", "jkx_worker", "1",
                    "+jkxQ3Convert", "extract", str(base / "assets0.pk3"), "maps/pit.bsp", "pit",
                    "+jkxQ3Convert", "--namespace", "jk2", "scene", str(bsp), "0", "pit", str(base), "brush-world",
-                   "+jkxQ3Convert", "--namespace", "jk2", "waypoints", str(bsp), "pit", str(base),
                    "+jkxQ3Convert", "test-pit-variant", str(pit)]
         native_run(CLIENT, RUNTIME, q4, profile, cache, "reference", command, 300, render_api="vulkan")
         log = profile / "jkx/logs/reference.log"
@@ -88,7 +87,7 @@ def packed_scenes(q4, base, logs, variant, members):
             if f'"{name}"' not in cfg:
                 raise ValueError(f"Missing package record for {name}")
             scene = "jk2/pit2" if name.endswith("_pit2.pk4") else "jk2/pit"
-            deps = [scene, "jk2/pit"] if scene.endswith("pit2") else [scene]
+            deps = [scene] if scene.endswith("pit2") else []
             receipt = "jkx.maprules.1\n" + "".join(
                 f"{key} {sha256_file(RUNTIME / 'jkx/maprules' / (key + '.rules'))}\n" for key in deps)
             contents = {**contents, f"maps/{scene}.rules.sha256": hashlib.sha256(receipt.encode()).hexdigest()}
@@ -123,7 +122,6 @@ def run(q4, outcast, academy):
         command = ["+set", "jkx_worker", "1",
                    "+jkxQ3Convert", "--namespace", "jk2", "scene", "@jk2/pit", "0", "pit", str(outcast), "brush-world",
                    "+jkxQ3Convert", "test-pit-variant", str(pit),
-                   "+jkxQ3Convert", "--namespace", "jk2", "waypoints", "@jk2/pit", "pit", str(outcast),
                    "+jkxQ3Convert", "--title", "jk3", "--namespace", "jk3", "sight-grid", "@jk3/yavin1b",
                    "yavin1b", str(academy)]
         for name in ("jk2/pit2", "jk2/kejim_base", "jk3/yavin1"):

@@ -49,31 +49,14 @@ def exercise(base, run):
     print(checked, "campaign files match")
 
 
-def link(base, run):
-    # Reconstitute the actual translator inputs beside the already-linked
-    # installed unit. VFS precedence must never append the callbacks twice.
-    key = "maps/jk3/yavin1.script"
-    reference = (STAGED / key).read_text(encoding="ascii")
-    names = re.findall(r"^void icarus_(yavin1_jedi_stud_\w+)\( entity owner \)", reference, re.M)
-    boundary = "\n#ifndef JKX_NATIVE_SIGNAL_EVENT"
-    sections = reference.rsplit(boundary, len(names))
-    assert len(names) == 4 and len(sections) == 5
-    inputs = {key: sections[0]}
-    for name, body in zip(names, sections[1:], strict=True):
-        inputs[f"script/jk3/{name}.script"] = boundary[1:] + body.removesuffix("\nvoid main() {}\n")
-    with ExitStack() as cleanup:
-        for relative, text in inputs.items():
-            path = GAME / relative
-            if path.resolve() != path:
-                raise ValueError(path)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("x", encoding="ascii", newline="\n") as stream:
-                cleanup.callback(path.unlink)
-                stream.write(text)
-        result, = campaign_assets(base, run, "link", "yavin1", *names)
-        cleanup.callback((GAME / result).unlink)
-        assert (GAME / result).read_text(encoding="ascii") == reference
-    print("Yavin script and four actor callbacks match")
+def check_spawn_callbacks():
+    scene = (STAGED / "maps/jk3/yavin1.map").read_text(encoding="utf-8")
+    script = (STAGED / "maps/jk3/yavin1.script").read_text(encoding="ascii")
+    names = re.findall(r'"(?:spawn_function|script_init)" "jk3::(icarus_spawn_\d+)"', scene)
+    assert len(names) == 9 and len(set(names)) == 4, names
+    for name in set(names):
+        assert script.count(f"void {name}( entity owner )") == 1, name
+    print("Nine student spawns share four native actor callbacks")
 
 
 def main():
@@ -90,7 +73,7 @@ def main():
                           PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                           ["+set", "s_noSound", "1", *command], 300, visible=True)
 
-    link(base, run)
+    check_spawn_callbacks()
     exercise(base, run)
 
 

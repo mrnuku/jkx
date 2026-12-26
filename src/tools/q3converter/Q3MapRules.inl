@@ -146,9 +146,9 @@ struct ruleReader_t {
 		SDL_PathInfo info;
 		if ( !SDL_GetPathInfo( path, &info ) ) {
 			const mapEntry_t *entry = MapById( mapList, MapCount( ), key );
-			if ( !fragment && depth == 0 &&
-				 ( !entry || !idStr::Cmp( entry->options, "brush_world" ) ||
-				   !idStr::Cmp( entry->options, "arena" ) ) ) {
+			// Vanilla source maps do not require a ruleset. An explicit include
+			// or derived variant must still provide its authored edits.
+			if ( !fragment && ( !entry || !entry->derived ) && ( !depth || entry ) ) {
 				return true;
 			}
 			common->Warning( "Missing required map rules %s", path.c_str( ) );

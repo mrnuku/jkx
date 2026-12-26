@@ -133,11 +133,7 @@ def recipe():
     args = campaign.scene_arguments(Path(retail), "post", Path("@bsp@"), campaign.GROUPED_GRID_LIGHTING,
                                     link_base=False)
     maps[stem] = {"commands": [[args[0][1:], *args[1:]]], "sha256": campaign.MAP_HASHES["post"]}
-    for cmd, tail in (("sight-grid", []), ("waypoints", [retail])):
-        maps[stem]["commands"].append(convert("--namespace", "jk2", cmd, "@bsp@", stem, *tail))
-    # Pit uses the retail point lights and its standalone Tavion player setup.
-    maps["pit"] = {"commands": [convert("--namespace", "jk2", "scene", "@bsp@", "0", "pit", retail, "brush-world"),
-                                convert("--namespace", "jk2", "waypoints", "@bsp@", "pit", retail)]}
+    maps["pit"] = {"commands": [convert("--namespace", "jk2", "scene", "@bsp@", "0", "pit", retail, "brush-world")]}
     maps["pit2"] = {"source": "pit2.map"}
     return {"phases": phases, "maps": maps}
 

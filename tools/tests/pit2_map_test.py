@@ -77,7 +77,7 @@ class Pit2(unittest.TestCase):
     def test_variant(self):
         with derive(MAPS / "pit.map") as generated:
             result = generated.read_text(encoding="utf-8")
-        self.assertEqual(self.text.split('"player" "player_pit"')[1].split('\n}\n{\n"classname"')[0],
+        self.assertEqual(self.text.split('"player" "player_kyle"')[1].split('\n}\n{\n"classname"')[0],
                          result.split('"player" "player_pit2"')[1].split('\n}\n{\n"classname"')[0])
         data = entities(result)
         self.assertEqual(data["worldspawn"]["player"], "player_pit2")

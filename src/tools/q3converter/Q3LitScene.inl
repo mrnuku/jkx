@@ -100,6 +100,33 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 								idStr names[ WEATHER_BINDINGS ], uint64_t held, uint64_t &work, uint64_t &output,
 								idList<idStr> &owned );
 
+static bool BuildSightGrid( const bspView_t &bsp, const bspSettings_t &limits, const char *stem, idFile_Memory &file );
+
+// A standalone fight can have actors and tactical waypoints but no ICARUS
+// program. Only request the JK2 runner imports when the BSP declares one.
+static bool DiscoverCampaignRunners( const bspView_t &bsp, bool &runners ) {
+	entityView_t entities;
+	if ( !entities.Open( bsp ) ) {
+		return false;
+	}
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( type && entities.Equal( *type, "target_scriptrunner" ) ) {
+			runners = true;
+			return true;
+		}
+		for ( int j = 0; j < entities.Entity( i )->pairCount; ++j ) {
+			const entityPair_t &pair = *entities.Pair( i, j );
+			if ( pair.value.length && pair.key.length > 6 &&
+				 !idStr::Icmpn( entities.StringData( pair.key ) + pair.key.length - 6, "script", 6 ) ) {
+				runners = true;
+				return true;
+			}
+		}
+	}
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &original, const unsigned char *originalBytes, int modelIndex,
 							const char *stem, const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -115,6 +142,19 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 	if ( modelIndex == 0 && !ReadSourceRules( ruleKey, sceneRules, originalBytes, original.FileBytes( ) ) ) {
 		return;
 	}
+	const mapEntry_t *level = modelIndex == 0 && !refreshMap && !captionsOnly && !scriptOnly && sourceBsp
+								  ? FindMap( ruleKey, "sp", true )
+								  : NULL;
+	// Geometry-only survey exports do not assume installed actors or scripts.
+	const bool campaignScene = level && !level->derived && idStr::Cmp( level->options, "brush_world" );
+	if ( campaignScene && !outputNamespace.academy && !emitRunners &&
+		 !DiscoverCampaignRunners( original, emitRunners ) ) {
+		common->Warning( "jkxQ3Convert: could not read campaign dependencies for %s", sourceBsp );
+		return;
+	}
+	if ( campaignScene && !outputNamespace.academy && !playerDefinition ) {
+		playerDefinition = "player_kyle";
+	}
 	idList<unsigned char> expanded;
 	bspView_t			  bsp = original;
 	if ( outputNamespace.academy && modelIndex == 0 &&
@@ -123,7 +163,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		return;
 	}
 	const unsigned char *bytes = expanded.Num( ) ? expanded.Ptr( ) : originalBytes;
-	if ( playerDefinition != NULL ) {
+	if ( emitRunners && playerDefinition != NULL ) {
 		const bool bryarOnly = idStr::Cmp( playerDefinition, "player_bryar" ) == 0;
 		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
 			return;
@@ -306,13 +346,9 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 	idList<surfaceMaskImage_t> surfaceMasks;
 	uint64_t				   surfaceMaskBytes = 0;
 	bool					   supplementalGlow = false;
-	bool					   weatherEquipment = false;
 	if ( !outputNamespace.academy && modelIndex == 0 ) {
 		for ( int i = 0; i < sceneRules.entries.Num( ); ++i ) {
 			const mapRule_t &rule = sceneRules.entries[ i ];
-			if ( rule.kind == "scene" && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) {
-				weatherEquipment = rule.set.GetBool( "weatherEquipment" );
-			}
 			if ( rule.kind != "lighting" || !emitSurfaces || !sourceBsp ||
 				 outputNamespace.Assets( "lights" ) != "lights/jk2/" ) {
 				continue;
@@ -413,8 +449,13 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			common->Warning( "jkxQ3Convert: invalid campaign loading message for %s", stem );
 			return;
 		}
+		if ( campaignScene && !isArena && !outputNamespace.academy &&
+			 !ReadArenaWaypoints( assets, original, originalBytes, outputNamespace.RuleStem( stem ), waypoints ) ) {
+			common->Warning( "jkxQ3Convert: failed to load campaign waypoints for %s", stem );
+			return;
+		}
+		campaign.playerDefinition = playerDefinition;
 		if ( emitRunners ) {
-			campaign.playerDefinition = playerDefinition;
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
 				 !PrepareCampaignRunners( bsp, assets,
 										  limits.memoryLimit - assets.MemoryBytes( ) + uint64_t( bsp.FileBytes( ) ),
@@ -764,7 +805,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		if ( success && modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) || campaign.entries.Num( ) > 0 ||
-			   weatherEquipment ) ) {
+			   campaignScene ) ) {
 			success =
 				ExportWeatherMedia( bsp, stem, !arena.longName.IsEmpty( ), assets, weatherMedia,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
@@ -1448,9 +1489,20 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			exportedUsables.Append( usableModel );
 		}
 	}
+	if ( success && waypoints.Length( ) ) {
+		success = PublishSceneGraph( outputNamespace.Map( stem ) + ".waypoints", waypoints, remainingOutput, owned );
+	}
+	if ( success && campaignScene && !isArena && original.RecordCount( LUMP_LIGHT_GRID ) > 0 &&
+		 original.RecordCount( LUMP_LIGHT_ARRAY ) > 0 ) {
+		idFile_Memory sight;
+		success = BuildSightGrid( original, limits, stem, sight ) &&
+				  PublishSceneGraph( outputNamespace.Map( stem ) + ".sightgrid", sight, remainingOutput, owned );
+		if ( !success ) {
+			common->Warning( "jkxQ3Convert: failed to export campaign sight grid for %s", stem );
+		}
+	}
 	if ( success && isArena ) {
-		success = ( !outputNamespace.academy || PublishArenaWaypoints( stem, waypoints, remainingOutput, owned ) ) &&
-				  PublishMultiplayerArena( arena, stem, owned ) &&
+		success = PublishMultiplayerArena( arena, stem, owned ) &&
 				  ExportArenaItems( bsp, retailBase, stem, bakedEntities, owned );
 		bakedEntities += arena.entities;
 	} else if ( success && !loadingKeys.IsEmpty( ) ) {
@@ -1467,15 +1519,16 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success =
-				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
-						   ( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
-						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
-						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps,
-						   weatherMedia, &owned, &sceneRules );
+			success = ExportMap(
+				bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+				remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+				surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+				( campaignScene || emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign
+																										   : NULL,
+				projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+				triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
+				terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps, weatherMedia, &owned,
+				&sceneRules );
 		}
 	}
 	if ( !success ) {

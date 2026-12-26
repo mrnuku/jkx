@@ -908,13 +908,10 @@ struct exportRecipe_t {
 		const char *stem	   = source.name.c_str( ) + 4;
 		bool		movies	   = false;
 		bool		scene	   = false;
-		bool		grid	   = false;
-		bool		waypoints  = false;
 		bool		captions   = false;
 		bool		voice	   = false;
 		bool		jobs	   = false;
 		bool		vegetation = false;
-		idStrList	callbacks;
 		for ( int i = 0; i < source.commands.Num( ); ++i ) {
 			const idStrList &row = source.commands[ i ];
 			if ( row[ 0 ] == "restart" ) {
@@ -922,7 +919,7 @@ struct exportRecipe_t {
 				break;
 			}
 			if ( row[ 0 ] == "jobs" ) {
-				if ( first < 0 && !movies ) {
+				if ( first < 0 ) {
 					continue;
 				}
 				if ( !voice || jobs || row[ 1 ] != "jobs/voice.txt" ) {
@@ -934,33 +931,25 @@ struct exportRecipe_t {
 			if ( row[ 0 ] != "command" || row[ 1 ] != "jkxQ3Convert" ) {
 				return false;
 			}
-			if ( CampaignTask( row, "movies" ) ) {
-				if ( !academy || movies || first >= 0 || row.Num( ) != 8 || row[ 7 ] != stem ) {
-					return false;
-				}
-				movies = true;
-				continue;
-			}
 			if ( first < 0 ) {
 				if ( row.FindIndex( "@bsp@" ) < 0 ) {
-					if ( movies ) {
-						return false;
-					}
 					continue;
-				}
-				if ( academy && !movies ) {
-					return false;
 				}
 				first = i;
 			}
-			if ( CampaignTask( row, "voice" ) || CampaignTask( row, "vegetation" ) ) {
+			if ( CampaignTask( row, "movies" ) || CampaignTask( row, "voice" ) || CampaignTask( row, "vegetation" ) ) {
 				if ( !captions || row[ row.Num( ) - 1 ] != stem ) {
 					return false;
 				}
 				if ( pending < 0 ) {
 					pending = i;
 				}
-				if ( CampaignTask( row, "voice" ) ) {
+				if ( CampaignTask( row, "movies" ) ) {
+					if ( !academy || movies || row.Num( ) != 8 ) {
+						return false;
+					}
+					movies = true;
+				} else if ( CampaignTask( row, "voice" ) ) {
 					if ( voice || row.Num( ) != 9 || row[ 7 ].IsEmpty( ) ) {
 						return false;
 					}
@@ -976,15 +965,9 @@ struct exportRecipe_t {
 			if ( captions ) {
 				return false;
 			}
-			if ( CampaignTask( row, "captions" ) || CampaignTask( row, "link-scene" ) ) {
-				if ( !scene || row.Num( ) != 8 + callbacks.Num( ) || row[ 7 ] != stem ||
-					 CampaignTask( row, "link-scene" ) != ( callbacks.Num( ) > 0 ) ) {
+			if ( CampaignTask( row, "captions" ) ) {
+				if ( !academy || !scene || row.Num( ) != 8 || row[ 7 ] != stem ) {
 					return false;
-				}
-				for ( int j = 0; j < callbacks.Num( ); ++j ) {
-					if ( row[ j + 8 ] != callbacks[ j ] ) {
-						return false;
-					}
 				}
 				captions = true;
 				continue;
@@ -994,13 +977,7 @@ struct exportRecipe_t {
 				 ( academy && ( row[ 2 ] != "--title" || row[ 3 ] != "jk3" ) ) ) {
 				return false;
 			}
-			if ( academy && row[ cmd ] == "icarus-translate" ) {
-				if ( !scene || row.Num( ) != 11 || row[ 7 ] != "@retail@" || row[ 10 ] != "actor-spawn" ||
-					 callbacks.FindIndex( row[ 9 ] ) >= 0 ) {
-					return false;
-				}
-				callbacks.Append( row[ 9 ] );
-			} else if ( row[ cmd + 1 ] != "@bsp@" ) {
+			if ( row[ cmd + 1 ] != "@bsp@" ) {
 				return false;
 			} else if ( row[ cmd ] == "scene" ) {
 				if ( scene || row.Num( ) < cmd + 6 || row[ cmd + 2 ] != "0" || row[ cmd + 3 ] != stem ||
@@ -1013,31 +990,19 @@ struct exportRecipe_t {
 					return false;
 				}
 				scene = true;
-			} else if ( row[ cmd ] == "sight-grid" ) {
-				if ( grid || row.Num( ) != cmd + 3 || row[ cmd + 2 ] != stem ) {
-					return false;
-				}
-				grid = true;
-			} else if ( row[ cmd ] == "waypoints" ) {
-				if ( !scene || waypoints || row.Num( ) != cmd + 4 || row[ cmd + 2 ] != stem ||
-					 row[ cmd + 3 ] != "@retail@" ) {
-					return false;
-				}
-				waypoints = true;
 			} else {
 				return false;
 			}
 		}
 		if ( restart < 0 || first <= 0 || !scene || !Requires( ".map" ) || !Requires( ".entities.json" ) ||
-			 grid != Requires( ".sightgrid" ) || waypoints != Requires( ".waypoints" ) ) {
+			 !Requires( ".sightgrid" ) || academy == Requires( ".waypoints" ) ) {
 			return false;
 		}
 		if ( academy ) {
-			return captions && voice && jobs && vegetation && Requires( ".script" ) && Requires( ".foliage" );
+			return movies && captions && voice && jobs && vegetation && Requires( ".script" ) && Requires( ".foliage" );
 		}
 		pending = restart;
-		return waypoints && ( &source != &outcastSetup ||
-							  ( grid && Requires( ".script" ) && restart + 1 == source.commands.Num( ) ) );
+		return ( &source != &outcastSetup || ( Requires( ".script" ) && restart + 1 == source.commands.Num( ) ) );
 	}
 
 	bool Covers( const idList<exportRecipe_t> &scenes ) const {
@@ -1072,7 +1037,8 @@ struct exportRecipe_t {
 		for ( int i = begin; i < end; ++i ) {
 			const int  index = part.commands.Append( recipe->commands[ i ] );
 			idStrList &row	 = part.commands[ index ];
-			if ( i >= pending && ( CampaignTask( row, "voice" ) || CampaignTask( row, "vegetation" ) ) ) {
+			if ( i >= pending && ( CampaignTask( row, "movies" ) || CampaignTask( row, "voice" ) ||
+								   CampaignTask( row, "vegetation" ) ) ) {
 				// Omit the scene qualifier to consume every script and foliage set.
 				row.SetNum( row.Num( ) - 1 );
 			}

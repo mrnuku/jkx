@@ -39,7 +39,7 @@ bool BindCampaignImage( const assetReference_t &source, const idList<byte> &byte
 bool BindCampaignSound( assetSet_t &assets, const char *member, idStr &wave );
 bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &audio );
 bool BindCrawlAudio( assetSet_t &assets, bool batch, idStr &wave, idStrList &owned );
-bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration );
+bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration, bool publish = false );
 bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int count, idStr &output );
 bool AcademyScepterTags( assetSet_t &assets, idStr &output );
 bool AcademySwordTag( assetSet_t &assets, idStr &output );

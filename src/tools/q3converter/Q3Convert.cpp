@@ -2533,21 +2533,14 @@ static bool SceneFieldList( const mapRule_t &rule, const idDict &dict, const cha
 			 value.Find( ".." ) >= 0 || value[ 0 ] == '/' || strpbrk( value, "\\\"\r\n\t:" ) ) {
 			return rule.Error( va( "invalid %s field '%s'", rule.kind.c_str( ), name.c_str( ) ) );
 		}
-		if ( idStr::FindText(
-				 " offset index flags mask length pairs captionBase fixture students jediVariants instructions ", key,
-				 false ) >= 0 &&
+		if ( idStr::FindText( " index flags mask fixture ", key, false ) >= 0 &&
 			 ( value.Length( ) > 8 || strspn( value, "0123456789" ) != size_t( value.Length( ) ) ) ) {
 			return rule.Error( va( "invalid number for %s", name.c_str( ) ) );
 		}
-		if ( idStr::FindText(
-				 " externalSpawn link allowPlayer duel weatherEquipment sounds shared scepter supplemental required "
-				 "absent vegetation waypoints sightGrid standaloneRunners fitLighting scriptOutput customCharacter "
-				 "castAAS playerAAS events navWait aim tripMine ",
-				 key, false ) >= 0 &&
-			 value != "0" && value != "1" ) {
+		if ( idStr::FindText( " fitLighting supplemental ", key, false ) >= 0 && value != "0" && value != "1" ) {
 			return rule.Error( va( "expected 0 or 1 for %s", name.c_str( ) ) );
 		}
-		if ( idStr::FindText( " reason asset script movies studentRaces shaftMaterial ", key, false ) < 0 &&
+		if ( idStr::FindText( " reason shaftMaterial ", key, false ) < 0 &&
 			 strspn( value, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_" ) !=
 				 size_t( value.Length( ) ) ) {
 			return rule.Error( va( "invalid identifier for %s", name.c_str( ) ) );
@@ -2564,16 +2557,8 @@ static bool ValidateSceneBinding( const mapRule_t &rule ) {
 	};
 
 	static const binding_t formats[] = {
-		{ "scene", " name ",
-		  " externalSpawn link captionBase allowPlayer player duel weatherEquipment movies voicePrefix "
-		  "vegetation waypoints sightGrid standaloneRunners fitLighting scriptOutput shaftMaterial " },
+		{ "scene", " name ", " fitLighting shaftMaterial " },
 		{ "cast", " classname flags mask index ", " def refreshFrom " },
-
-		{ "model", " role ", " source scepter shared customCharacter attachment scepterEntity " },
-		{ "skin", " npc ", " mesh " },
-		{ "animation", " group ",
-		  " prefix bank rolePrefix gait castAAS playerAAS students jediVariants studentPrefix "
-		  "studentRaces events " },
 
 		{ "lighting", "", " supplemental " },
 		{ "removeLight", " target index ", " fixture reason " },
@@ -7406,7 +7391,6 @@ struct academyActorSource_t {
 	bool						howler;
 	bool						rosh;
 	bool						cultist;
-	bool						externalSpawn;
 };
 
 static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunner_t &runner,
@@ -7477,7 +7461,7 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 												 : "rosh_penin_noforce";
 		idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
 	}
-	if ( !BindActorBehaviors( assets, entities, i, runner, scene, work, campaign, cinematic && actor.externalSpawn ) ) {
+	if ( !BindActorBehaviors( assets, entities, i, runner, scene, work, campaign ) ) {
 		return false;
 	}
 	campaign.entries.Append( runner );
@@ -7866,13 +7850,6 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 											castLibrary.scepter ) ) {
 		return false;
 	}
-	bool					   externalSpawn = true;
-	for ( int r = 0; r < sceneRules.entries.Num( ); ++r ) {
-		const mapRule_t &rule = sceneRules.entries[ r ];
-		if ( rule.kind == "scene" ) {
-			externalSpawn = rule.set.GetBool( "externalSpawn", "1" );
-		}
-	}
 	const academySceneContext_t context = { entities, assets, scene, campaign, work, multiplayer };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
@@ -8181,7 +8158,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		if ( cast || howler || trooper || rosh || specialist.role ) {
 			const academyActorSource_t actor = {
-				castBindings[ i ], castLibrary, trooper, specialist, cast, howler, rosh, cultist, externalSpawn };
+				castBindings[ i ], castLibrary, trooper, specialist, cast, howler, rosh, cultist };
 			if ( !ReadAcademyActor( context, runner, type, actor ) ) {
 				return false;
 			}
@@ -9429,30 +9406,28 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 	return true;
 }
 
-static bool PublishArenaWaypoints( const char *stem, idFile_Memory &waypoints, uint64_t &output, idStrList &owned ) {
-	const idStr path = outputNamespace.Map( stem ) + ".waypoints";
+static bool PublishSceneGraph( const idStr &path, idFile_Memory &graph, uint64_t &output, idStrList &owned ) {
 	idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
 	if ( static_cast<idFile *>( existing ) != NULL ) {
 		// Reused files must not be added to this scene's rollback list.
-		if ( existing->Length( ) == waypoints.Length( ) ) {
+		if ( existing->Length( ) == graph.Length( ) ) {
 			char buffer[ 4096 ];
 			int	 offset = 0;
-			while ( offset < waypoints.Length( ) ) {
-				const int size = Min( int( sizeof( buffer ) ), waypoints.Length( ) - offset );
-				if ( existing->Read( buffer, size ) != size ||
-					 memcmp( buffer, waypoints.GetDataPtr( ) + offset, size ) ) {
+			while ( offset < graph.Length( ) ) {
+				const int size = Min( int( sizeof( buffer ) ), graph.Length( ) - offset );
+				if ( existing->Read( buffer, size ) != size || memcmp( buffer, graph.GetDataPtr( ) + offset, size ) ) {
 					break;
 				}
 				offset += size;
 			}
-			if ( offset == waypoints.Length( ) ) {
+			if ( offset == graph.Length( ) ) {
 				return true;
 			}
 		}
-		common->Warning( "jkxQ3Convert: conflicting arena waypoints %s", path.c_str( ) );
+		common->Warning( "jkxQ3Convert: conflicting scene graph %s", path.c_str( ) );
 		return false;
 	}
-	return PublishSceneMedia( path, waypoints.GetDataPtr( ), waypoints.Length( ), output, owned );
+	return PublishSceneMedia( path, graph.GetDataPtr( ), graph.Length( ), output, owned );
 }
 
 static bool ReadCampaignLoading( assetSet_t &assets, const bspView_t &bsp, idStr &decl );
@@ -9782,7 +9757,7 @@ static bool WriteDecodedMp3( const idList<unsigned char> &bytes, idFile &file, u
 	return file.Seek( 0, FS_SEEK_SET ) == 0 && WritePcm16Header( file, pcmBytes, channels, rate );
 }
 
-bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration ) {
+bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration, bool publish ) {
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	roqInfo_t		 info;
@@ -9796,7 +9771,7 @@ bool CampaignMovieDuration( assetSet_t &assets, const char *name, bool crawl, in
 		return false;
 	}
 	duration = int( ms );
-	return true;
+	return !publish || WriteAsset( va( "video/jk3/%s.roq", name ), bytes.Ptr( ), bytes.Num( ) );
 }
 
 static unsigned int ReadWaveU32( const unsigned char *bytes ) {

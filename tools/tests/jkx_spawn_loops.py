@@ -8,7 +8,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
-CALLBACK = "jk3::icarus_yavin1_jedi_stud_standing"
+def standing_callback():
+    scene = (RUNTIME / "jkx/maps/jk3/yavin1.map").read_text(encoding="utf-8")
+    names = set(re.findall(r'"source_spawn_script" "scripts/yavin1/jedi_stud_standing\.ibi"\s+'
+                           r'"spawn_function" "(jk3::\w+)"', scene))
+    name, = names
+    return name
+
+
 ROLES = ("dead", "gone", "live")
 # Use the shipped map program, including its event declarations and actual linked
 # callback. The observer has no actor owner and survives removal of the subject.
@@ -37,14 +44,14 @@ void interruptStudents() {
 """
 
 
-def commands(script):
+def commands(script, callback):
     result = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
               "com_skipModVideos 1", "devmap jk3/yavin1", "wait 30"]
     # Combat spawners give these otherwise cinematic actors addressable names.
     # No campaign actors or map aliases are reused.
     for role, x in zip(ROLES, (224, 296, 368), strict=True):
         result += [f'spawn combat_actor_spawner name student_{role} def_spawn_actor cin_student_1 '
-                   f'spawn_function "{CALLBACK}" origin "{x} -4656 470"', f"trigger student_{role}"]
+                   f'spawn_function "{callback}" origin "{x} -4656 470"', f"trigger student_{role}"]
     result += ["wait 15", "echo STUDENTS_BEFORE", "listThreads",
                f"testMission call interruptStudents configs/{script.name}", "wait 10",
                "echo STUDENTS_DURING", "listThreads", "testMission student_dead_actor",
@@ -55,11 +62,11 @@ def commands(script):
     return result
 
 
-def verify(log):
+def verify(log, callback):
     if "ERROR:" in log or "STUDENTS_END" not in log:
         raise RuntimeError("Student loop fixture failed to finish")
     before, during, after = re.split(r"STUDENTS_(?:DURING|AFTER)", log.split("STUDENTS_BEFORE")[-1])
-    pattern = (rf"(\d+): jkx-actor:(-?\d+):student_(dead|gone|live):{re.escape(CALLBACK)}"
+    pattern = (rf"(\d+): jkx-actor:(-?\d+):student_(dead|gone|live):{re.escape(callback)}"
                r"\s+: [^\n]*?yavin1\.script\((\d+)\) state=(\w+)")
 
     def snapshot(section, expected):
@@ -89,6 +96,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     args = parser.parse_args()
+    callback = standing_callback()
     label = "jk3_spawn_loops"
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     script = cfg.with_suffix(".script")
@@ -97,7 +105,7 @@ def main():
         output.write(OBSERVER)
     try:
         with cfg.open("x", encoding="ascii") as output:
-            output.write("\n".join(commands(script)) + "\n")
+            output.write("\n".join(commands(script, callback)) + "\n")
         try:
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
@@ -108,7 +116,7 @@ def main():
     finally:
         script.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    verify(log)
+    verify(log, callback)
 
 
 if __name__ == "__main__":

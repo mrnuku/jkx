@@ -1,7 +1,6 @@
 version 1
 map "jk2/kejim_base" {
     crc32 "13883d41"
-    rule "campaign" bind { match scene { name "kejim_base" } set { allowPlayer "1" } }
     rule "fixture_glow" bind {
         match lighting {}
         set { supplemental "1" }

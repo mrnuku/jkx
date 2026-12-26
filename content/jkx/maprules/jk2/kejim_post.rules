@@ -1,7 +1,7 @@
 version 1
 map "jk2/kejim_post" {
     crc32 "89af7370"
-    rule "campaign" bind { match scene { name "kejim_post" } set { allowPlayer "1" standaloneRunners "1" fitLighting "1" } }
+    rule "campaign" bind { match scene { name "kejim_post" } set { fitLighting "1" } }
     rule "fixture_glow" bind {
         match lighting {}
         set { supplemental "1" }

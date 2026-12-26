@@ -269,7 +269,9 @@ def check_rule_receipt(archive, name, *, installed=False):
         keys.append(match[1])
     entry = next(row for row in jkx_catalog.map_rows(jkx_catalog.MAP_LIST.read_text(encoding="ascii"))
                  if row.name == name)
-    if keys[:1] != [name] or (entry.derived and keys[1:2] != [entry.source]):
+    expected = [key for key in ([name, entry.source] if entry.derived else [name])
+                if (RUNTIME / "jkx/maprules" / (key + ".rules")).is_file()]
+    if keys[:len(expected)] != expected or (not expected and keys):
         raise ValueError(f"Missing map or parent rule dependency for {name}: {keys}")
     return data
 
@@ -307,9 +309,11 @@ def export(name, base, q4, logs):
                 check_academy_samples(archive, members, followup=stem == "yavin1b")
                 script = archive.read(f"maps/{name}.script")
                 if stem == "yavin1":
-                    for pose in ("leaning", "sitting1", "sitting2", "standing"):
-                        if f"yavin1_jedi_stud_{pose}".encode() not in script:
-                            raise ValueError(f"Unlinked student script for {pose}")
+                    scene = archive.read(f"maps/{name}.map")
+                    callbacks = re.findall(rb'"spawn_function" "jk3::(icarus_spawn_\d+)"', scene)
+                    if len(callbacks) != 9 or len(set(callbacks)) != 4 or any(
+                            script.count(b"void " + callback + b"( entity owner )") != 1 for callback in callbacks):
+                        raise ValueError("Missing or repeated Academy student callback")
                 if not archive.read(f"maps/{name}.foliage"):
                     raise ValueError(f"No procedural foliage for {name}")
             elif "models/jk2/outcast_swamptrooper.md5mesh" not in members:

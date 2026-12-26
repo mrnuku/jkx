@@ -83,9 +83,9 @@ static bool SourceAmbientBounds( const idStr &map, uint32_t crc, const procAreaV
 	return success;
 }
 
-// Preserve Outcast's directed RGB separately from the renderer bake. The actor's
+// Preserve retail directed RGB separately from the renderer bake. The actor's
 // visibility is the strongest channel after interpolation, not the brightest corner.
-static bool WriteSightGrid( const bspView_t &bsp, const bspSettings_t &limits, const char *stem ) {
+static bool BuildSightGrid( const bspView_t &bsp, const bspSettings_t &limits, const char *stem, idFile_Memory &file ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		return false;
 	}
@@ -98,7 +98,6 @@ static bool WriteSightGrid( const bspView_t &bsp, const bspSettings_t &limits, c
 	const sourceGridLayout_t &layout	   = grid.Layout( );
 	const int				  paletteCount = bsp.RecordCount( LUMP_LIGHT_GRID );
 	const unsigned char		 *indices	   = bsp.LumpData( LUMP_LIGHT_ARRAY );
-	idFile_Memory			  file;
 	file.Write( "STG1", 4 );
 	for ( int axis = 0; axis < 3; ++axis ) {
 		file.WriteInt( layout.dimensions[ axis ] );
@@ -140,7 +139,14 @@ static bool WriteSightGrid( const bspView_t &bsp, const bspSettings_t &limits, c
 			file.WriteFloat( sample.validWeight > 0.0 ? static_cast<float>( sample.direct[ channel ] ) : -1.0f );
 		}
 	}
-	file.Write( indices, layout.cellCount * 2 );
+	return file.Write( indices, layout.cellCount * 2 ) == layout.cellCount * 2;
+}
+
+static bool WriteSightGrid( const bspView_t &bsp, const bspSettings_t &limits, const char *stem ) {
+	idFile_Memory file;
+	if ( !BuildSightGrid( bsp, limits, stem, file ) ) {
+		return false;
+	}
 	const idStr output = outputNamespace.Map( stem ) + ".sightgrid";
 	return PublishGeneratedFile( output, file.GetDataPtr( ), file.Length( ) );
 }

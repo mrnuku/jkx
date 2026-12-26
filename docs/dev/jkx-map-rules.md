@@ -6,6 +6,18 @@ the executable before mounting generated packs. Release archives carry
 the same files. Keep them outside generated PK4s. The source BSP basename
 selects the rules even when a survey writes a prefixed filename.
 
+A normal campaign map needs no rule file. Pit and Yavin1b use that path.
+Kejim Post, Kejim Base, Yavin1 and Academy1 retain lighting edits. Pit2
+derives from Pit and owns the custom player loadout, duel triggers and
+five-light layout. Rebuilding Pit alone keeps the ordinary Kyle loadout.
+
+Refresh a loose Academy map and its scene script together. The native
+linker assigns spawn functions to the BSP actors and shares translated
+programs across repeated callbacks. Generate the scene before exporting
+its movies, dialogue and captions. Aggregate media jobs select playable
+SP scenes with linked scripts. An explicit scene can also select a
+registered development map.
+
 Music needs no map rule. Single-player scene conversion reads worldspawn
 `music` and resolves an explicit track or dynamic label. With no track,
 it looks up the level in the title's `ext_data/dms.dat`, including
@@ -75,10 +87,10 @@ Use `bind` for source decisions needed before the map exists. The native
 consumer resolves each operation when it has its inputs. Keep the ICARUS
 translator, asset conversion, lighting calculations and hull maths in C++.
 
-| Operation | Examples in the shipped rules |
+| Operation | Purpose |
 | --- | --- |
-| scene | Player, prerequisites and cinematic inputs |
-| cast, model, animation, skin | Academy actor flags, role, equipment, skeleton, clip groups and skins |
+| scene | Lighting fit and sun shaft material |
+| cast | Optional explicit actor overrides after automatic discovery |
 | lighting, removeLight | Supplemental fixtures and guarded retained-light edits |
 
 See [Kejim Post](../../content/jkx/maprules/jk2/kejim_post.rules) and

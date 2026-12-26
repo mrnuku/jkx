@@ -1,4 +1,4 @@
 version 1
 map "jk3/academy1" {
-    rule "ceremony" bind { match scene { name "academy1" } set { shaftMaterial "textures/common/dark_dust" externalSpawn "0" link "0" captionBase "91101000" } }
+    rule "sun" bind { match scene { name "academy1" } set { shaftMaterial "textures/common/dark_dust" } }
 }

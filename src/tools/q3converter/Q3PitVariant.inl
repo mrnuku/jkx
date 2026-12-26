@@ -241,7 +241,7 @@ static bool DispatchDerivedScene( const idCmdArgs &args ) {
 }
 
 static bool TestPitVariant( ) {
-	idStr	  pit	   = "Version 3\n{\n\"classname\" \"worldspawn\"\n\"player\" \"player_pit\"\n\"title\" \"jk2\"\n"
+	idStr	  pit	   = "Version 3\n{\n\"classname\" \"worldspawn\"\n\"player\" \"player_kyle\"\n\"title\" \"jk2\"\n"
 						 "// retained\n{\nbrushDef3\n{\n}\n}\n}\n"
 						 "{\n\"classname\" \"tavion\"\n\"name\" \"tavion\"\n}\n"
 						 "{\n\"classname\" \"info_player_start\"\n\"name\" \"q3_start_6\"\n}\n";

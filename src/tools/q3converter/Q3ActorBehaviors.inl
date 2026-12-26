@@ -1,8 +1,7 @@
 // Both g_spawn tables bind BSET slots independently. Preserve the authored
 // owner even when several slots (or actors) point at the same program.
 static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities, int index, mapScriptRunner_t &actor,
-								const char *scene, uint64_t &work, campaignRunners_t &campaign,
-								bool externalSpawn = false ) {
+								const char *scene, uint64_t &work, campaignRunners_t &campaign ) {
 	static const struct {
 		const char *field;
 		const char *role;
@@ -63,33 +62,22 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 			common->Warning( "ICARUS actor %d invalid %s '%s'", index, slots[ i ].field, callback );
 			return false;
 		}
-		idStr function;
-		if ( !i && externalSpawn ) {
-			idStr stem = callback;
-			stem.ToLower( );
-			stem.Replace( "/", "_" );
-			if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		// The retail game precaches each behavior independently. A missing
+		// retail program leaves that slot empty. A present but untranslatable
+		// program, or an unresolved dependency inside it, still fails the link.
+		assetReference_t program;
+		if ( outputNamespace.academy && !assets.Find( link.sourceScript, program ) ) {
+			common->Warning( "ICARUS actor %d missing source %s '%s'", index, slots[ i ].field, link.sourceScript );
+			continue;
+		}
+		const idStr identity = idStr( slots[ i ].role ) + "/" + link.sourceScript;
+		idStr		function = campaign.actorPrograms.GetString( identity );
+		if ( function.IsEmpty( ) ) {
+			if ( !LinkCampaignRunner( context, campaign, scene, link, slots[ i ].role ) ) {
 				return false;
 			}
-			function = idStr( "jk3::icarus_" ) + stem;
-		} else {
-			// The retail game precaches each behavior independently. A missing
-			// retail program leaves that slot empty. A present but untranslatable
-			// program, or an unresolved dependency inside it, still fails the link.
-			assetReference_t program;
-			if ( outputNamespace.academy && !assets.Find( link.sourceScript, program ) ) {
-				common->Warning( "ICARUS actor %d missing source %s '%s'", index, slots[ i ].field, link.sourceScript );
-				continue;
-			}
-			const idStr identity = idStr( slots[ i ].role ) + "/" + link.sourceScript;
-			function			 = campaign.actorPrograms.GetString( identity );
-			if ( function.IsEmpty( ) ) {
-				if ( !LinkCampaignRunner( context, campaign, scene, link, slots[ i ].role ) ) {
-					return false;
-				}
-				function = va( "%sicarus_%s_%d", outputNamespace.academy ? "jk3::" : "", slots[ i ].role, index );
-				campaign.actorPrograms.Set( identity, function );
-			}
+			function = va( "%sicarus_%s_%d", outputNamespace.academy ? "jk3::" : "", slots[ i ].role, index );
+			campaign.actorPrograms.Set( identity, function );
 		}
 		if ( !i ) {
 			idStr::Copynz( actor.sourceScript, link.sourceScript, sizeof( actor.sourceScript ) );

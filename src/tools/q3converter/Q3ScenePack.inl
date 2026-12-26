@@ -1,57 +1,37 @@
 // Keep scene-dependent declarations, attachments and geometry together.
 // A derived map inherits its parent's outputs and owns only its map text.
-static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char *base, const char *operation,
-						  const idDict &policy ) {
-	const char *stem = map.id + 4;
-	idCmdArgs	args;
+static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char *base ) {
+	idCmdArgs args;
 	args.AppendArg( "jkxQ3Convert" );
-	args.AppendArg( operation );
+	args.AppendArg( "scene" );
 	args.AppendArg( idStr( "@" ) + map.id );
-	const bool scene = !idStr::Cmp( operation, "scene" );
-	if ( scene ) {
-		args.AppendArg( "0" );
-	}
-	args.AppendArg( stem );
+	args.AppendArg( "0" );
+	args.AppendArg( map.id + 4 );
 	args.AppendArg( base );
 	if ( idStr::Cmp( args.Argv( args.Argc( ) - 1 ), base ) ) {
 		return false;
 	}
-	if ( scene ) {
-		if ( !idStr::Cmp( map.lighting, "grouped" ) ) {
-			args.AppendArg( "trim-lights" );
-			args.AppendArg( "8" );
-			args.AppendArg( "64" );
-			args.AppendArg( "surface-lights" );
-			args.AppendArg( "group-points" );
-		}
-		const bool runners = policy.GetBool( "standaloneRunners" );
-		if ( runners ) {
-			args.AppendArg( "jk2-runners" );
-		}
-		args.AppendArg( "brush-world" );
-		if ( runners ) {
-			args.AppendArg( "jk2-player-kyle" );
-			args.AppendArg( "skip-provisional-ramps" );
-		}
+	if ( !idStr::Cmp( map.lighting, "grouped" ) ) {
+		args.AppendArg( "trim-lights" );
+		args.AppendArg( "8" );
+		args.AppendArg( "64" );
+		args.AppendArg( "surface-lights" );
+		args.AppendArg( "group-points" );
 	}
+	args.AppendArg( "brush-world" );
 	ConvertBspCommand( args );
 	return store.Good( );
 }
 
 static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const char *base, idStrList &paths,
 						   bool recipe ) {
-	mapRules_t rules;
-	if ( !ReadMapRules( map.id, rules ) ) {
-		return false;
-	}
-	const bool routes = rules.scene.GetBool( "waypoints" );
-	const bool script = rules.scene.GetBool( "scriptOutput", "1" );
-	const bool sight  = rules.scene.GetBool( "sightGrid" );
+	const bool outcast	  = !idStr::Cmpn( map.id, "jk2/", 4 );
+	const bool standalone = !idStr::Cmpn( map.options, "standalone_", 11 );
 	{
 		idFileOverlayScope capture( store );
 		// A standalone runner scene needs the player, weapons and actor
 		// declarations even in a worker with no loose development files.
-		if ( recipe || rules.scene.GetBool( "standaloneRunners" ) ) {
+		if ( recipe || standalone ) {
 #ifdef JKX_SETUP
 			assetSet_t			 assets;
 			conversionContext_t &context = ConversionContext( );
@@ -69,9 +49,7 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 #else
 			return false;
 #endif
-		} else if ( ( sight && !SceneCommand( store, map, base, "sight-grid", rules.scene ) ) ||
-					!SceneCommand( store, map, base, "scene", rules.scene ) ||
-					( routes && !SceneCommand( store, map, base, "waypoints", rules.scene ) ) ) {
+		} else if ( !SceneCommand( store, map, base ) ) {
 			return false;
 		}
 	}
@@ -80,9 +58,8 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 	}
 	const idStr stem = idStr( "maps/" ) + map.id;
 	if ( paths.FindIndex( stem + ".map" ) < 0 || paths.FindIndex( stem + ".entities.json" ) < 0 ||
-		 ( routes && paths.FindIndex( stem + ".waypoints" ) < 0 ) ||
-		 ( script && paths.FindIndex( stem + ".script" ) < 0 ) ||
-		 ( sight && paths.FindIndex( stem + ".sightgrid" ) < 0 ) ) {
+		 paths.FindIndex( stem + ".sightgrid" ) < 0 || ( outcast && paths.FindIndex( stem + ".waypoints" ) < 0 ) ||
+		 ( ( !outcast || standalone ) && paths.FindIndex( stem + ".script" ) < 0 ) ) {
 		common->Warning( "jkxQ3Convert: missing required outputs for %s", map.id );
 		return false;
 	}

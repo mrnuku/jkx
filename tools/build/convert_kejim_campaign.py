@@ -850,13 +850,11 @@ def refresh_staged_script(args, kind: str) -> None:
 def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, lighting: str, *, brush_world: bool = True) -> None:
     stem = STEMS[kind]
     command = scene_arguments(retail, kind, source, lighting, brush_world=brush_world)
-    command.extend(("+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "sight-grid", str(source), stem))
-    command.extend(("+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "waypoints", str(source), stem, str(retail)))
     log = run(f"{kind}-scene", command)
     base = profile / campaign_map_dir(kind) / stem
     for suffix in (".map", ".script", ".entities.json", ".sightgrid", ".waypoints"):
         require_file(base.with_suffix(suffix))
-    if SCENE_RECEIPT not in log or "wrote directed sight grid" not in log or "wrote retail waypoint graph" not in log:
+    if SCENE_RECEIPT not in log:
         raise ValueError(f"Converter did not confirm native scene export: {kind}")
     identity = json.loads(base.with_suffix(".entities.json").read_text(encoding="utf-8"))
     if identity.get("sourceBspSha256") != MAP_HASHES[kind]:

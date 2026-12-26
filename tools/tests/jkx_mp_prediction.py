@@ -224,7 +224,7 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     start, = [e for e in entities if e.startswith('{\n"classname" "info_player_start"')]
     lights = [e for e in entities if e.startswith('{\n"classname" "light"')]
     if (len(entities) != len(lights) + 3 or not any(e.startswith('{\n"classname" "tavion"\n') for e in entities)
-            or '"title" "jk2"' not in world or '"player" "player_pit"' not in world):
+            or '"title" "jk2"' not in world or '"player" "player_kyle"' not in world):
         raise ValueError("Pit entity layout changed")
     x, y, z = map(float, re.search(r'"origin" "([^"]+)"', start)[1].split())
     if sentry == "expiry":
@@ -237,7 +237,7 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     if world_movers:
         from jkx_world_movers import remap_world
         world = remap_world(world)
-    result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
+    result = header + world.replace('"player" "player_kyle"\n', '') + ''.join(lights)
     if use_brush:
         # Both native spawns face a repeatable, solid func_usable. The
         # 50 ms rearm completes before the next 112 ms server attempt.
@@ -330,7 +330,7 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
 
 class PitLayoutTests(unittest.TestCase):
     def test_only_map_markers_are_optional(self):
-        source = ('Version 3\n{\n"classname" "worldspawn"\n"title" "jk2"\n"player" "player_pit"\n}\n'
+        source = ('Version 3\n{\n"classname" "worldspawn"\n"title" "jk2"\n"player" "player_kyle"\n}\n'
                   '{\n"classname" "light"\n}\n{\n"classname" "tavion"\n}\n'
                   '{\n"classname" "info_player_start"\n"origin" "0 0 0"\n}\n')
         marker = '{\n"classname" "info_map_marker"\n"hide" "1"\n"solid" "0"\n"source_class" "waypoint"\n}\n'

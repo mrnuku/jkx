@@ -11,7 +11,7 @@ map "jk2/pit2" extends "jk2/pit" {
     }
     rule "player" final {
         match entity { classname "worldspawn" }
-        require { player "player_pit" title "jk2" }
+        require { player "player_kyle" title "jk2" }
         set { player "player_pit2" }
     }
     rule "spawn" final {

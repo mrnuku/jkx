@@ -749,6 +749,13 @@ const caption_t captions[] = {
 #include "Q3AcademyCaptions.inc"
 };
 #undef YAVIN_CAPTION
+
+// Published localization IDs are stable even if the installation order changes.
+static const struct captionRange_t {
+	const char *table;
+	int			first;
+} captionRanges[] = { { "academy1", 91101000 } };
+
 const char *languages[] = { "english", "french", "german", "spanish" };
 
 bool NextLine( const char *&cursor, idStr &line ) {
@@ -1099,63 +1106,25 @@ bool ReadGenerated( const idStr &path, idStr &text, bool scratchOnly = false ) {
 	return true;
 }
 
-bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
+static bool Script( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr stem = args.Argv( 4 );
 	idStr		script;
-	mapRules_t	rules;
-	if ( !ReadMapRules( "jk3/" + stem, rules ) ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) || args.Argc( ) != 5 ||
+		 !ReadGenerated( "maps/jk3/" + stem + ".script", script ) ) {
 		return false;
-	}
-	const mapRule_t *scene = NULL;
-	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
-		const mapRule_t &rule = rules.entries[ i ];
-		if ( rule.kind == "scene" && stem == rule.match.GetString( "name" ) ) {
-			if ( scene && !rule.replace ) {
-				return rule.Error( "duplicate scene binding" );
-			}
-			scene = &rule;
-		}
-	}
-	if ( !scene || ( link && !scene->set.GetBool( "link" ) ) ||
-		 !ReadGenerated( "maps/jk3/" + stem + ".script", script, link ) ) {
-		return false;
-	}
-	if ( link ) {
-		idDict seen;
-		for ( int i = 5; i < args.Argc( ); ++i ) {
-			idStr		part;
-			const idStr name = args.Argv( i );
-			if ( name.Find( stem + "_" ) != 0 || name.Find( ".." ) >= 0 || name.Find( '/' ) >= 0 ||
-				 name.Find( '\\' ) >= 0 || seen.FindKey( name ) ||
-				 !ReadGenerated( "script/jk3/" + name + ".script", part, true ) ||
-				 part.Find( "void icarus_" + name + "( entity owner )" ) < 0 ) {
-				return false;
-			}
-			if ( script.Find( "void icarus_" + name + "( entity owner )" ) >= 0 ) {
-				return false;
-			}
-			seen.Set( name, "1" );
-			script += "\n" + part;
-		}
-		if ( !seen.GetNumKeyVals( ) || script.Find( "void main()" ) >= 0 ) {
-			return false;
-		}
-		script += "\nvoid main() {}\n";
-		if ( idStr::Cmp( args.Argv( 3 ), "link-scene" ) ) {
-			return WriteText( "maps/jk3/" + stem + ".linked", script );
-		}
-		// Native setup promotes the completed script and its captions together.
-		// Preserve the separate .linked output for the developer's two-step import.
-		if ( !WriteText( "maps/jk3/" + stem + ".script", script ) ) {
-			return false;
-		}
 	}
 	const char *cursor = script.c_str( );
 	idStr		line;
 	idStr		output;
 	idDict		seen;
 	idDict		ceremony;
-	const int	captionBase = scene->set.GetInt( "captionBase" );
+	int			captionBase = 0;
+	for ( const captionRange_t &range : captionRanges ) {
+		if ( !stem.Icmp( range.table ) ) {
+			captionBase = range.first;
+			break;
+		}
+	}
 	if ( captionBase > 0 ) {
 		if ( !StringTable( assets, "english", stem, ceremony ) ) {
 			return false;
@@ -1300,34 +1269,37 @@ bool Portraits( bool plan ) {
 
 // The scene catalog is ordered for installation. Shared exports must visit
 // participating maps in stable name order regardless of installation order.
-static bool SceneInputs( const idStr &selected, const char *key, idDict &inputs ) {
-	idStrList stems;
+static bool SceneInputs( const idStr &selected, idStrList &stems ) {
 	for ( int i = 0; i < MapCount( ); ++i ) {
 		const mapEntry_t &map = MapEntry( i );
 		if ( !idStr::Cmpn( map.id, "jk3/", 4 ) && !idStr::Cmp( map.modes, "sp" ) &&
-			 ( selected.IsEmpty( ) || selected == map.id + 4 ) ) {
+			 ( selected.IsEmpty( ) ? !idStr::Cmp( map.status, "playable" ) : selected == map.id + 4 ) ) {
 			stems.Append( map.id + 4 );
 		}
 	}
 	stems.Sort( );
-	for ( int i = 0; i < stems.Num( ); ++i ) {
-		const idStr &stem = stems[ i ];
-		mapRules_t	 rules;
-		if ( !ReadMapRules( "jk3/" + stem, rules ) ) {
-			return false;
-		}
-		for ( int j = 0; j < rules.entries.Num( ); ++j ) {
-			const mapRule_t &rule = rules.entries[ j ];
-			if ( rule.kind != "scene" || stem != rule.match.GetString( "name" ) || !rule.set.FindKey( key ) ) {
-				continue;
+	return stems.Num( ) > 0;
+}
+
+// A campaign export runs after its scenes have been translated. A loose
+// installation may contain only a subset of the catalog.
+static bool SceneScripts( const idStr &selected, idStrList &stems ) {
+	if ( !SceneInputs( selected, stems ) ) {
+		return false;
+	}
+	for ( int i = stems.Num( ) - 1; i >= 0; --i ) {
+		const idStr path	  = "maps/jk3/" + stems[ i ] + ".script";
+		idFile	   *generated = NULL;
+		if ( idFileOverlayScope::ReadGenerated( path, generated ) ) {
+			if ( !generated ) {
+				stems.RemoveIndex( i );
 			}
-			if ( inputs.FindKey( stem ) && !rule.replace ) {
-				return rule.Error( "duplicate scene input" );
-			}
-			inputs.Set( stem, rule.set.GetString( key ) );
+			idFileLocal file( generated );
+		} else if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
+			stems.RemoveIndex( i );
 		}
 	}
-	return inputs.GetNumKeyVals( ) > 0;
+	return stems.Num( ) > 0;
 }
 
 // BOTH_CIN identifiers are reused across independent animation banks. Carry
@@ -3388,16 +3360,14 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 	if ( speaker == "jaden_fmle" ) {
 		idStr		captionsOut;
 		idStrList	dialogue;
-		idDict		maps;
-		if ( !SceneInputs( scene, "voicePrefix", maps ) ) {
+		idStrList	maps;
+		if ( !SceneScripts( scene, maps ) ) {
 			return false;
 		}
-		for ( int i = 0; i < maps.GetNumKeyVals( ); ++i ) {
-			idStr stem = maps.GetKeyVal( i )->GetKey( );
-			stem.ToLower( );
-			const idStr &voicePrefix = maps.GetKeyVal( i )->GetValue( );
+		for ( int i = 0; i < maps.Num( ); ++i ) {
+			const idStr &stem = maps[ i ];
 			idStr		 script;
-			if ( !ReadGenerated( idStr( "maps/jk3/" ) + stem + ".script", script, !scene.IsEmpty( ) ) ) {
+			if ( !ReadGenerated( idStr( "maps/jk3/" ) + stem + ".script", script ) ) {
 				return false;
 			}
 			const char *cursor = script.c_str( );
@@ -3411,28 +3381,33 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 					return false;
 				}
 				const idStr cue = line.Mid( 17, split - 17 );
+				if ( cue.Find( "sound/jk3/" + stem + "_cue_" ) != 0 ) {
+					return false;
+				}
 				idStr		ref = line.Mid( split + 1, line.Length( ) - split - 1 );
 				ref.ToLower( );
-				if ( ref.Find( voicePrefix ) != 0 ) {
+				// Use the original voice channel, not the filename prefix. Other
+				// speakers can share a scene and a localized caption table.
+				idStr original;
+				idStr leaf = cue;
+				leaf.StripPath( );
+				if ( !ReadGenerated( "sound/jk3_" + leaf + ".sndshd", original ) ) {
+					return false;
+				}
+				const idStr male = "sound/jk3/chars/jaden_male/" + ref + ".wav";
+				if ( original.Find( male ) < 0 ) {
 					continue;
 				}
 				const idStr		 source = "sound/chars/" + speaker + "/" + ref + ".mp3";
 				assetReference_t entry;
 				if ( !assets.Find( source, entry ) ) {
+					common->Warning( "Missing character dialogue %s", source.c_str( ) );
 					return false;
 				}
 				const idStr sample = VoiceSampleStem( source );
 				if ( dialogue.FindIndex( ref ) < 0 ) {
 					jobs += "sound " + source + " " + sample + "\n";
 					dialogue.Append( ref );
-				}
-				idStr original;
-				const idStr male = "sound/jk3/chars/jaden_male/" + ref + ".wav";
-				idStr leaf = cue;
-				leaf.StripPath( );
-				if ( !ReadGenerated( "sound/jk3_" + leaf + ".sndshd", original, !scene.IsEmpty( ) ) ||
-					 original.Find( male ) < 0 ) {
-					return false;
 				}
 				const idStr alternate = cue + "_fmle";
 				original.Replace( male, "sound/jk3/" + sample + ".wav" );
@@ -3466,28 +3441,37 @@ bool Movies( assetSet_t &assets, const idStr &scene ) {
 	idStr		materials;
 	idStr		definitions;
 	idStr		sounds	= "jk3/crawl_music\n{\nglobal\n" + binding + "\n}\n";
-	idDict		maps;
-	if ( !SceneInputs( scene, "movies", maps ) ) {
+	idStrList	maps;
+	if ( !SceneScripts( scene, maps ) ) {
 		return false;
 	}
 	idStrList names;
-	for ( int i = 0; i < maps.GetNumKeyVals( ); ++i ) {
-		const idStr &movies = maps.GetKeyVal( i )->GetValue( );
-		idLexer		 lex( lexerFlags );
-		if ( !lex.LoadMemory( movies, movies.Length( ), "movies" ) ) {
+	// Follow the linked PLAY commands, including nested RUN programs.
+	const idStr marker = "sys.jkxVideoPlay( \"jk3_";
+	for ( int i = 0; i < maps.Num( ); ++i ) {
+		idStr script;
+		if ( !ReadGenerated( "maps/jk3/" + maps[ i ] + ".script", script ) ) {
 			return false;
 		}
-		idToken token;
-		while ( lex.ReadToken( &token ) ) {
-			if ( token.type != TT_NAME || !idGameDirPolicy::IsPortableSegment( token ) || names.Num( ) >= 128 ) {
+		const char *cursor = script.c_str( );
+		idStr		line;
+		while ( NextLine( cursor, line ) ) {
+			const int call = line.Find( marker );
+			if ( call < 0 ) {
+				continue;
+			}
+			const int first = call + marker.Length( );
+			const int end	= line.Find( '"', first );
+			if ( end <= first ) {
 				return false;
 			}
-			names.AddUnique( token );
-		}
-		if ( lex.HadError( ) ) {
-			return false;
+			const idStr name = line.Mid( first, end - first );
+			if ( !idGameDirPolicy::IsPortableSegment( name ) || names.AddUnique( name ) >= 128 ) {
+				return false;
+			}
 		}
 	}
+	names.Sort( );
 	if ( !names.Num( ) ) {
 		return false;
 	}
@@ -3495,7 +3479,7 @@ bool Movies( assetSet_t &assets, const idStr &scene ) {
 		const char *name  = names[ i ];
 		const bool	crawl = !idStr::Cmp( name, "jk0101_sw" );
 		int		   duration;
-		if ( !CampaignMovieDuration( assets, name, crawl, duration ) ) {
+		if ( !CampaignMovieDuration( assets, name, crawl, duration, true ) ) {
 			return false;
 		}
 		const idStr video	 = va( "video/jk3/%s.roq", name );
@@ -4202,8 +4186,8 @@ bool ExportLegacyWalker( assetSet_t &assets ) {
 #include "Q3Vegetation.inl"
 
 static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
-	idDict scenes;
-	if ( !SceneInputs( scene, "vegetation", scenes ) ) {
+	idStrList scenes;
+	if ( !SceneInputs( scene, scenes ) ) {
 		return false;
 	}
 	const char *trees[]	 = { "tree02_b", "tree06_b", "tree08_b", "tree09_b", "tree10_b", "tree_sidehill_b" };
@@ -4215,12 +4199,8 @@ static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
 	if ( !library.Open( assets ) ) {
 		return false;
 	}
-	for ( int sceneIndex = 0; sceneIndex < scenes.GetNumKeyVals( ); ++sceneIndex ) {
-		const idKeyValue *entry = scenes.GetKeyVal( sceneIndex );
-		if ( entry->GetValue( ) != "1" ) {
-			continue;
-		}
-		idStr filename = entry->GetKey( );
+	for ( int sceneIndex = 0; sceneIndex < scenes.Num( ); ++sceneIndex ) {
+		idStr filename = scenes[ sceneIndex ];
 		filename.ToLower( );
 		const idStr path = "maps/jk3/" + filename + ".map";
 		if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
@@ -4317,9 +4297,8 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "vegetation" || task == "movies" || task == "voice" ) {
 		const int	sceneArg = task == "voice" ? 5 : 4;
 		const idStr scene	 = args.Argv( sceneArg );
-		idDict		inputs;
-		if ( args.Argc( ) > sceneArg + 1 ||
-			 ( !scene.IsEmpty( ) && !SceneInputs( scene, task == "voice" ? "voicePrefix" : task.c_str( ), inputs ) ) ) {
+		idStrList	inputs;
+		if ( args.Argc( ) > sceneArg + 1 || ( !scene.IsEmpty( ) && !SceneInputs( scene, inputs ) ) ) {
 			return false;
 		}
 		if ( task == "voice" ) {
@@ -4410,8 +4389,8 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "presentation" ) {
 		return Presentation( assets );
 	}
-	if ( task == "link" || task == "link-scene" || task == "captions" ) {
-		return Script( assets, args, task != "captions" );
+	if ( task == "captions" ) {
+		return Script( assets, args );
 	}
 	return task == "environment" && Environment( assets );
 }

@@ -1,4 +1,0 @@
-version 1
-map "jk3/yavin1b" {
-    rule "followup" bind { match scene { name "yavin1b" } set { externalSpawn "0" link "1" movies "jk0101_sw ja01 ja02 ja03" voicePrefix "01jak" vegetation "1" sightGrid "1" } }
-}

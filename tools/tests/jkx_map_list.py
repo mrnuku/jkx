@@ -29,7 +29,14 @@ class MapListTest(unittest.TestCase):
                 self.assertIn(f'require "maps/{name}.cm"', body)
                 required = re.findall(r'^    require "([^"]+)"$', body, re.M)
                 self.assertEqual(len(required), len(set(required)))
+                self.assertIn(f"maps/{name}.sightgrid", required)
+                self.assertNotIn('"sight-grid"', body)
+                self.assertNotIn('"waypoints"', body)
                 if name.startswith("jk3/"):
+                    self.assertNotIn('"icarus-translate"', body)
+                    self.assertNotIn('"link-scene"', body)
+                    self.assertLess(body.index('"scene"'), body.index('"movies"'))
+                    self.assertNotIn('"roq"', body)
                     for cue in ("button1", "esc"):
                         self.assertIn(f"sound/jk3/interface/{cue}.wav", required)
 
@@ -46,10 +53,10 @@ class MapListTest(unittest.TestCase):
         rows = [re.findall(r'"([^"]+)"', line) for line in commands.splitlines()[1:]]
         plan = package_jkx_windows.recipe()
         phases = [cmd for phase in plan["phases"] for cmd in phase["commands"]]
-        self.assertEqual(rows[:-3], phases)
+        self.assertEqual(rows[:-1], phases)
         self.assertEqual(rows.count(["jkxQ3Convert", "--title", "jk2", "outcast-saber-sounds", "@retail@"]), 1)
-        self.assertEqual(rows[-3:], plan["maps"]["kejim_post"]["commands"])
-        self.assertEqual([cmd[3] for cmd in rows[-3:]], ["scene", "sight-grid", "waypoints"])
+        self.assertEqual(rows[-1:], plan["maps"]["kejim_post"]["commands"])
+        self.assertEqual([cmd[3] for cmd in rows[-1:]], ["scene"])
         outputs = re.findall(r'^    require "([^"]+)"$', required, re.M)
         self.assertEqual(len(outputs), len(set(outputs)))
         self.assertTrue(all(path in outputs for phase in plan["phases"] for path in phase["outputs"]))

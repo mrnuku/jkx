@@ -169,26 +169,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 	}
 	settings.portals		   = portals;
-	bool allowPlayer = false;
-	for ( int r = 0; r < rules.entries.Num( ); ++r ) {
-		const mapRule_t &rule = rules.entries[ r ];
-		if ( rule.kind != "scene" ) {
-			continue;
-		}
-		if ( idStr::Icmp( rule.match.GetString( "name" ), outputNamespace.RuleStem( stem ) ) ) {
-			return rule.Error( va( "scene name did not match %s", stem ) );
-		}
-		if ( campaign == NULL && !idStr::Icmp( outputNamespace.maps, "jk2" ) && rule.set.FindKey( "player" ) ) {
-			settings.jk2TavionDuel		 = rule.set.GetBool( "duel" );
-			settings.jk2PlayerDefinition = rule.set.GetString( "player" );
-		}
-		allowPlayer = rule.set.GetBool( "allowPlayer" );
-	}
 	if ( campaign != NULL ) {
-		if ( campaign->playerDefinition != NULL && !allowPlayer ) {
-			common->Warning( "jkxQ3Convert: JK2 player selection unavailable for %s", ruleKey.c_str( ) );
-			return false;
-		}
 		settings.objectImpactRoot	 = campaign->objectImpactRoot.c_str( );
 		settings.installedGuns		 = campaign->installedGuns;
 		settings.objectHurt			 = campaign->objectHurt;
@@ -199,6 +180,22 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.scriptRunners		 = campaign->entries.Ptr( );
 		settings.railSounds			 = campaign->railSounds;
 		settings.scriptRunnerCount = campaign->entries.Num( );
+	}
+	if ( campaign && settings.jk2Campaign && campaign->script.Length( ) == 0 ) {
+		// An untriggered Tavion spawns directly in a standalone duel. Named
+		// or scripted opponents must remain under the campaign's control.
+		int	 opponents = 0;
+		bool tavion	   = false;
+		for ( int i = 1; i < entities.Count( ); ++i ) {
+			const entityString_t *type = entities.Find( i, "classname" );
+			if ( !type || type->length < 4 || idStr::Icmpn( entities.StringData( *type ), "NPC_", 4 ) ) {
+				continue;
+			}
+			++opponents;
+			tavion = entities.Equal( *type, "NPC_Tavion" ) && !entities.Find( i, "targetname" ) &&
+					 !entities.Find( i, "spawnscript" ) && !entities.Find( i, "script_targetname" );
+		}
+		settings.jk2TavionDuel = opponents == 1 && tavion;
 	}
 	outputs[ 5 ] = idStr( "reports/" ) + base + ".surfaces.tsv";
 	idStr	   pending[ 6 ];

@@ -16,6 +16,15 @@ HumanoidSteps and BindAnimationSounds. The latter two still translate
 footstep sides, reverse frame numbers and validate event bounds for shared
 humanoid media. The Academy scene bank supplies its own optional events.
 
+The shared SP linker binds cinematic spawn scripts on the original
+receiver. Academy students now use the same path as other actor slots.
+ReadAcademyActor still checks for the presence of nodelay and uses flag
+32 for Howler profiles. PublishSceneGraph exports waypoints for Outcast
+campaigns and Academy arenas. Academy SP still uses markers for NPC
+navigation. Its sight grid is independent of the waypoint decision.
+CampaignMovieDuration retains both titles' timing checks and lets the
+Academy caller publish each selected movie during the same read.
+
 ## SP callback ownership
 
 Both Raven SP sequencers dispatch AFFECT on the receiver. In
@@ -491,7 +500,7 @@ On the Yavin1b tier fixture, the Tatooine briefing initially rendered Hungarian 
 | Objective and subtitle tables | [`Presentation`](../../src/tools/q3converter/Q3Academy.cpp "Presentation") | Four retail languages, 62 stable caption slots and three mission strings per language |
 | Caption binding and callback assembly | [`Script`](../../src/tools/q3converter/Q3Academy.cpp "Script") | ICARUS sample markers to lipSync declarations. Link the fresh map unit and actor callbacks from the writable profile only. |
 | Model and channel bindings | [`Actor`](../../src/tools/q3converter/Q3Academy.cpp "Actor") | Converted mesh, facial hierarchy and clip table to actor declarations |
-| Cinematic dependencies | [`RuleAnimations`](../../src/tools/q3converter/Q3Academy.cpp "RuleAnimations") and [`Cast`](../../src/tools/q3converter/Q3Academy.cpp "Cast") | Academy IBI, NPC and saber definitions to native skin and clip jobs, then cinematic cast and prop bindings |
+| Cinematic dependencies | [`CastAnimations`](../../src/tools/q3converter/Q3Academy.cpp "CastAnimations") and [`Cast`](../../src/tools/q3converter/Q3Academy.cpp "Cast") | Academy IBI, NPC and saber definitions to native skin and clip jobs, then cinematic cast and prop bindings |
 | Rosh voice profile | [`Voice`](../../src/tools/q3converter/Q3Academy.cpp "Voice") | Group 53 samples by cue and schedule native audio conversion |
 | Opening presentation | [`Movies`](../../src/tools/q3converter/Q3Academy.cpp "Movies") | Derive clip durations from RoQ chunks and publish crawl images, music and declarations |
 

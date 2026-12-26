@@ -129,8 +129,6 @@ def native_programs(stem, maps, report, *, script=None):
     scene = (maps / f"{stem}.map").read_text(encoding="utf-8")
     callbacks = re.findall(r'^"(?:function|spawn_function|death_function)" "jk3::(\w+)"', scene, re.M)
     for callback in callbacks:
-        if callback.startswith("icarus_" + stem + "_") and stem == "yavin1":
-            continue  # Actor loops are linked by the scripts stage below.
         if text.count(f"void {callback}( entity owner )") != 1:
             raise ValueError(f"{stem} missing or duplicate callback {callback}")
     missing = []
@@ -272,16 +270,6 @@ def inventory(stem, members, maps):
 PUBLICATION = ROOT / ".tmp/jkx/yavin1-published.json"
 PENDING = ROOT / ".tmp/jkx/yavin1-pending.json"
 SCRIPT_KEY = "maps/jk3/yavin1.script"
-
-
-def write_map_script(output, unit):
-    hashes = json.loads(PENDING.read_text(encoding="utf-8"))
-    if output != PROFILE / "jkx" / SCRIPT_KEY or output.resolve() != output or (
-            sha256(output.read_bytes()).hexdigest() != hashes[SCRIPT_KEY]):
-        raise FileExistsError(output)
-    output.write_bytes(unit)
-    hashes[SCRIPT_KEY] = sha256(unit).hexdigest()
-    PENDING.write_text(json.dumps(hashes, indent=2, sort_keys=True), encoding="utf-8")
 
 
 def publish(game):
@@ -588,61 +576,6 @@ def refresh_water(stem, base, run):
         pending.rmdir()
 
 
-def link_opening_script(base, run, maps, report):
-    """Use the native Yavin linker on the staged scene script and its actor callbacks."""
-    command = []
-    outputs = {}
-    for script, sources in sorted(report["entityScriptReferences"].items()):
-        if all(field.casefold() == "usescript" for _, field in sources):
-            continue
-        stem = "yavin1_" + Path(script).stem
-        if not re.fullmatch(r"[a-z0-9_]+", stem) or stem in outputs:
-            raise ValueError(f"Ambiguous or invalid script identifier {stem}")
-        path = PROFILE / "jkx/script/jk3" / (stem + ".script")
-        if path.exists() or path.resolve() != path:
-            raise FileExistsError(path)
-        outputs[stem] = path
-        command += CONVERT + ["icarus-translate", str(base), script, stem]
-        if all(field.casefold() == "spawnscript" for _, field in sources):
-            command.append("actor-spawn")
-    if not outputs:
-        raise ValueError("No opening actor callbacks")
-    linked = PROFILE / "jkx/maps/jk3/yavin1.linked"
-    if linked.exists() or linked.resolve() != linked:
-        raise FileExistsError(linked)
-    try:
-        log = run("yavin1-scripts", command)
-        results = [line for line in log.splitlines() if "jkxQ3Convert:" in line and "ICARUS" in line]
-        print("\n".join(results))
-        translated = []
-        for stem, path in outputs.items():
-            if path.exists():
-                require_file(path)
-                text = path.read_text(encoding="ascii")
-                if f"void icarus_{stem}( entity owner )" not in text or "namespace jk3 {" not in text:
-                    raise ValueError(stem)
-                translated.append(stem)
-        audit = {"translated": sorted(translated), "diagnostics": results}
-        (ROOT / ".tmp/jkx/yavin1-scripts.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
-        if set(outputs) != set(translated):
-            raise RuntimeError("Review Academy script capabilities against the source inventory")
-        key, = campaign_assets(base, run, "link", "yavin1", *translated)
-        if (PROFILE / "jkx" / key) != linked:
-            raise ValueError(f"Unexpected native opening output {key}")
-        unit = linked.read_bytes()
-        if unit.count(b"void main()") != 1:
-            raise ValueError("Missing or duplicate opening script entry point")
-        scene = (maps / "yavin1.map").read_text(encoding="utf-8")
-        for name in re.findall(r'^"spawn_function" "jk3::(\w+)"', scene, re.M):
-            if unit.count(f"void {name}( entity owner )".encode("ascii")) != 1:
-                raise ValueError(f"Unresolved actor callback {name}")
-        return unit
-    finally:
-        for path in outputs.values():
-            path.unlink(missing_ok=True)
-        linked.unlink(missing_ok=True)
-
-
 def refresh_script(stem, members, base, run, *, cast=False):
     """Refresh the script or native cinematic spawner bindings without touching compiled geometry."""
     installed = RUNTIME / "jkx"
@@ -675,8 +608,6 @@ def refresh_script(stem, members, base, run, *, cast=False):
             run(f"{stem}-script-refresh", CONVERT + ["scene-script", str(src), "0", stem, str(base)])
             report = inventory(stem, members, dest.parent)
             native_programs(stem, dest.parent, report, script=pending)
-            if stem == "yavin1":
-                pending.write_bytes(link_opening_script(base, run, dest.parent, report))
         if dest.read_bytes() != original:
             raise FileExistsError(f"Edited during conversion: {dest}")
         try:
@@ -808,8 +739,7 @@ def refresh_scene(args):
             target.parent.mkdir(parents=True, exist_ok=True)
             path.replace(target)
             parked.append((target, path))
-        # Academy1's scene export already links the complete ceremony script.
-        steps = ("scene", "compile", "grid") if args.map == "academy1" else ("scene", "scripts", "compile", "grid")
+        steps = ("scene", "compile", "grid")
         for step in steps:
             command = [sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), "--map", args.map, step]
             if step == "grid":
@@ -1384,38 +1314,42 @@ def publish_movies(base, run):
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
     music = crawl_sample("jk3")
     shader = "sound/jk3_opening.sndshd"
-    names = ("jk0101_sw", "ja01", "ja02", "ja03")
     game = RUNTIME / "jkx"
     scratch = PROFILE / "jkx"
     for key, digest in previous.items():
         path = game / key
-        if not path.is_relative_to(game) or path.resolve() != path or sha256(path.read_bytes()).hexdigest() != digest:
+        if not path.is_relative_to(game) or path.resolve() != path or loose_digest(path) != digest:
             raise FileExistsError(path)
-    names = [name for name in names if f"video/jk3/{name}.roq" not in previous]
-    if not names and music in previous and shader in previous:
+    # The converter selects movies from linked scripts. Reuse an unchanged
+    # export without copying every RoQ into the scratch profile again.
+    marker = receipt.with_suffix(".inputs.json")
+    if marker.resolve() != marker:
+        raise ValueError(marker)
+    inputs = {path.name: loose_digest(path) for path in (game / "maps/jk3").glob("*.script")}
+    for path in [*base.glob("*.pk3"), RUNTIME / "jkx.exe", RUNTIME / "jkx"]:
+        if path.is_file():
+            stat = path.stat()
+            inputs[str(path)] = [stat.st_size, stat.st_mtime_ns]
+    if music in previous and shader in previous and marker.is_file() and json.loads(marker.read_text()) == inputs:
         validate_crawl(game, "jk3")
         return
-    # Older receipts covered the opening declarations and RoQs alone.
-    # Rebuild the native binding without touching other titles' music.
     if music not in previous and (game / music).exists():
         raise FileExistsError(game / music)
-    keys = [f"video/jk3/{name}.roq" for name in names]
-    command = []
-    for name in names:
-        command += CONVERT + ["roq", str(base), f"video/{name}.roq", name]
-    if command:
-        run("academy-videos", command + ["+quit"])
-    keys.extend(campaign_assets(base, run, "movies"))
+    keys = campaign_assets(base, run, "movies")
     if shader not in keys or (music not in keys and music not in previous):
         raise ValueError("Missing native Academy crawl outputs")
     validate_crawl(scratch, "jk3", sample_root=game if music not in keys else None)
     backups = {}
-    for key in keys:
+    for key in keys.copy():
         require_file(scratch / key)
         dest = game / key
         if dest.resolve() != dest:
             raise FileExistsError(dest)
         if dest.exists():
+            if loose_digest(dest) == previous.get(key) == loose_digest(scratch / key):
+                (scratch / key).unlink()
+                keys.remove(key)
+                continue
             data = dest.read_bytes()
             if sha256(data).hexdigest() != previous.get(key):
                 raise FileExistsError(dest)
@@ -1427,6 +1361,7 @@ def publish_movies(base, run):
             if not path.exists():
                 path.write_bytes(data)
         raise
+    marker.write_text(json.dumps(inputs, sort_keys=True), encoding="utf-8")
 
 
 def read_jobs(path, allowed):
@@ -1959,8 +1894,6 @@ def main():
     if args.step == "scripts":
         report = inventory(args.map, members, maps)
         native_programs(args.map, maps, report)
-        if args.map == "yavin1":
-            write_map_script(maps / "yavin1.script", link_opening_script(base, run, maps, report))
         return
     if args.step == "publish":
         publish_movement(base, run, "jk3")
@@ -2128,25 +2061,21 @@ def main():
     if args.step in ("scene", "sight-grid"):
         src = ROOT / ".tmp/jkx" / f"{stem}.bsp"
         src.write_bytes(read_member(members[f"maps/{stem}.bsp"]))
-        if args.step == "sight-grid" and stem != "yavin1b":
-            parser.error("Standalone sight grid staging requires --map yavin1b")
-        if stem == "yavin1b":
+        if args.step == "sight-grid":
             key = f"maps/jk3/{stem}.sightgrid"
             target = RUNTIME / "jkx" / key
-            if args.step == "sight-grid":
-                receipt = ROOT / f".tmp/jkx/{stem}-published.json"
-                previous = json.loads(receipt.read_text(encoding="utf-8"))
-                if target.resolve() != target:
-                    raise ValueError(target)
-                if target.exists():
-                    if sha256(target.read_bytes()).hexdigest() != previous.get(key):
-                        raise FileExistsError(target)
-                    return
+            receipt = ROOT / f".tmp/jkx/{stem}-published.json"
+            previous = json.loads(receipt.read_text(encoding="utf-8"))
+            if target.resolve() != target:
+                raise ValueError(target)
+            if target.exists():
+                if sha256(target.read_bytes()).hexdigest() != previous.get(key):
+                    raise FileExistsError(target)
+                return
             run(f"{stem}-sight-grid", CONVERT + ["sight-grid", str(src), stem, "+quit"])
             require_file(PROFILE / "jkx" / key)
-            if args.step == "sight-grid":
-                promote_scene(PROFILE / "jkx", RUNTIME / "jkx", [key], previous, receipt)
-                return
+            promote_scene(PROFILE / "jkx", RUNTIME / "jkx", [key], previous, receipt)
+            return
         run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), *SCENE_OPTIONS])
         require_file(maps / f"{stem}.map")
         require_file(maps / f"{stem}.script")
