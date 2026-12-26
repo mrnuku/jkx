@@ -1,5 +1,9 @@
 # JKX-R05 gameplay parity and Academy integration
 
+The [schema 6 trial](../jkx-sourcemap-qualification.md#schema-6-qualification)
+reproduces the schema 5 live register. Keep the current submodule pinned
+until resolverator DB10 qualification and a final comparison at cutover.
+
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
 ## Upstream integration — 2026-12-16
