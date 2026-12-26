@@ -27,7 +27,7 @@
 #include "jkx/jk3mp/entity/ShakePolicy.h"
 #include "jkx/gamesys/ViewFeedback.h"
 #include "jkx/gamesys/DamageView.h"
-#include "jkx/gamesys/EffectFlash.inl"
+#include "jkx/common/gamesys/EffectFlash.inl"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
 #include "VRWristDisplay.h"

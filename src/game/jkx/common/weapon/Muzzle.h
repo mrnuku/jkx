@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../GameVariant.h"
-#include "WeaponIdentity.h"
+#include "../../GameVariant.h"
+#include "../../weapon/WeaponIdentity.h"
 
 namespace jkx {
 enum class muzzleTrace_t {

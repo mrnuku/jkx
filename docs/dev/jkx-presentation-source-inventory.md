@@ -8116,3 +8116,11 @@ NominalAnimLength (9e358da2a) serves bind poses, idle selection and arena
 use holds. SoundAtSpot (f2e050824) serves hilt playback, ROFF events,
 sentry detonations and pilot flybys. Both move to common/gamesys without
 changing duration, emitter or playback ownership.
+
+### L6 shared feedback
+
+Campaign camera text and multiplayer center prints use CenterTextBytes
+(25fdea1dc). QueueEffectFlash and its weights (163f1a4f8, 55edab4f5)
+remain together. The shared player view still selects individual flashes
+by authored effect identity. Moving the includes leaves the media filters,
+view distance, colors and timing intact.

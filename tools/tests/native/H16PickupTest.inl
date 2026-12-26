@@ -1,4 +1,4 @@
-#include "src/game/jkx/weapon/PickupSelection.h"
+#include "src/game/jkx/common/weapon/PickupSelection.h"
 #include "src/game/jkx/mp/Enlightenment.h"
 
 static_assert( jkx::AutoSelectPickup( 0, 7, 1, false, false ) );

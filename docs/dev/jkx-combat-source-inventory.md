@@ -914,3 +914,10 @@ both lists. Each combat decision retains its own title.
 [ExportBossEffects](../../src/tools/q3converter/Q3BossEffects.inl "ExportBossEffects") reads the Academy scepter list for [duelist conversion](../../src/tools/q3converter/Q3Duelists.inl) and the Outcast mech list for [Galak conversion](../../src/tools/q3converter/Q3Academy.cpp). Both banks depend on the media change. Only Academy's duelist definitions bind `fx_scepterImpact` and `fx_scepterSlam` for [ScepterDamageJK3](../../src/game/jkx/jk3sp/ai/JediSpecial.inl "jkxJedi::ScepterDamageJK3"). [InSpecialMoveJK3](../../src/game/jkx/jk3sp/ai/JediSpecial.inl "jkxJedi::InSpecialMoveJK3") still schedules the held beam and latched slam separately. The shared converter adds no Outcast or multiplayer execution of this contact rule.
 
 Refresh target 5 with its previous descriptor retained and keep the JK3SP participant set. Check the generated sound shaders, material references and effect playback in loose and packed exports for both titles. Contact timing and hit-window parity remain partial. This source review establishes no new runtime coverage.
+
+### L6 environment dispatch
+
+UpdateAir supplies the title and mode to WorldEffects (90e6d6a91).
+The shared calculation keeps the existing mouth and water-level inputs.
+Leave the posed hit-location exclusion and Academy vehicle blast adjustment
+in their existing files until their narrower paths are separately traced.

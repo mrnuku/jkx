@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 171 mappings and 598 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 185 mappings and 638 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -388,17 +388,17 @@ Each active target counts once per participating variant. The same-mode column c
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 728 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 485 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
+Of 729 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 486 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
 
 Of 1,746 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,345, some decisions in 132 and no confirmed decision in 269. These figures include decisions also used in multiplayer.
 
-Of 1,599 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,225, some decisions in 82 and no confirmed decision in 292. These figures include decisions also used in single-player.
+Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,224, some decisions in 82 and no confirmed decision in 292. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 736 | 8 |
+| Common | 737 | 8 |
 | SP | 1751 | 5 |
-| MP | 1607 | 8 |
+| MP | 1606 | 8 |
 | JK2 | 1 | 0 |
 | JK3 | 193 | 2 |
 | JK2SP | 109 | 0 |
@@ -409,7 +409,7 @@ Of 1,599 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 ### Physical ownership
 
-12,087 mapped targets cover 6,472 resolved ranges (2,815 repeated) and 124 unresolved targets. 3,022 targets lie outside the JKX directory.
+12,087 mapped targets cover 6,472 resolved ranges (2,816 repeated) and 122 unresolved targets. 3,022 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -425,7 +425,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7083 unchanged | 4880 relocated | 123 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7089 unchanged | 4876 relocated | 121 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 5459 invalidated review axes across 1155 responsibilities. Prior evidence stays in the register.
 
@@ -449,7 +449,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 4 | 18 | 28 | 0 |
 | jk3sp | 2 | 4 | 32 | 0 |
 
-149,536 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
+145,719 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
 
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.2 · runtime requalification required
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.m13 · runtime requalification required
@@ -497,10 +497,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp force.cast-glow · pending behavior, callTree via force.cast-glow.mp.1 · runtime requalification required
 - jk2mp combat.momentum · pending behavior, callTree via combat.momentum.mp.review1 · runtime requalification required
 - jk3mp combat.momentum · pending behavior, callTree via combat.momentum.mp.review1 · runtime requalification required
-- jk2sp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.sp.1 · runtime requalification required
-- jk3sp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.sp.1 · runtime requalification required
-- jk2mp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.mp.1 · runtime requalification required
-- jk3mp weapon.missile-impact · pending behavior, callTree via weapon.missile-impact.mp.1 · runtime requalification required
 - jk2mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
 - jk3mp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.mp.review1 · runtime requalification required
 - jk3sp presentation.proportional-text · pending behavior, callTree via presentation.proportional-text.sp.review2 · runtime requalification required

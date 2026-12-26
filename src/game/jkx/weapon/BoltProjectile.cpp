@@ -2,7 +2,7 @@
 #include "Blaster.h"
 #include "WeaponPresentation.h"
 #include "BoltFlight.h"
-#include "Muzzle.h"
+#include "../common/weapon/Muzzle.h"
 #include "Terminal.h"
 #include "Demp.h"
 #include "MissileTrail.h"

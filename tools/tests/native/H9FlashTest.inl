@@ -1,4 +1,4 @@
-#include "../../../src/game/jkx/gamesys/EffectFlash.h"
+#include "../../../src/game/jkx/common/gamesys/EffectFlash.h"
 static_assert( jkx::FlashScale( 600.0f, 1.0f ) == 0.0f );
 static_assert( jkx::FlashScale( 300.0f, 1.0f ) == 0.75f );
 static_assert( jkx::FlashScale( 300.0f, 0.5f ) == 0.375f );

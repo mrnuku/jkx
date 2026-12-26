@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../GameVariant.h"
-#include "MissileBounce.h"
+#include "../common/weapon/MissileBounce.h"
 #include "WeaponIdentity.h"
 
 namespace jkx {

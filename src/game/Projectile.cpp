@@ -24,7 +24,7 @@
 #include "jkx/jk3sp/ai/BobaDust.inl"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/Explosive.h"
-#include "jkx/weapon/MissileBounce.h"
+#include "jkx/common/weapon/MissileBounce.h"
 #include "jkx/mp/ObjectTrajectory.h"
 #include "jkx/weapon/TurretBolt.h"
 #include "jkx/mp/MissileLaunch.inl"

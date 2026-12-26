@@ -1,5 +1,5 @@
 #include "Interface.h"
-#include "../../hud/CenterText.h"
+#include "../../common/hud/CenterText.h"
 #include "../../mp/hud/ClassicHud.h"
 #include "../CampaignCvars.h"
 
