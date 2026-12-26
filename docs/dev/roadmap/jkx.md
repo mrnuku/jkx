@@ -262,8 +262,8 @@ The Q0–Q9 campaign prepares independent Outcast, Academy and combined installa
 one native `jkxQ3Convert` pipeline. Preserve the existing engine prerequisite,
 one runtime and editable developer output. Keep L and X work paused during
 release preparation. Q0 through Q5 cover inventory, planning, conversion
-compatibility and the native package writer. Q6 setup works but still
-needs the [asset ownership audit](#q6-asset-ownership). First use,
+compatibility and the native package writer. Q6 setup and its [asset ownership audit](#q6-asset-ownership) passed
+for the five playable SP maps. First use,
 startup verification and release qualification remain in Q7–Q9.
 
 | Stage | Deliverable | Acceptance check |
@@ -274,7 +274,7 @@ startup verification and release qualification remain in Q7–Q9.
 | Q3 ✓ | Plan typed jobs in three tiers and validate the playable map whitelist. | [Planner evidence](#q3-map-selection-and-planning) covers source and handler tracing, reuse across maps, dependencies, cycles, payload checks and release eligibility. |
 | Q4 ✓ | Cache converted dependencies by owner and version each converter independently. | [Conversion compatibility](#q4-conversion-compatibility) covers effective bytes, dependencies, manifest, settings, selective handler upgrades and source-free replay. Recheck gameplay-only upgrades against real generated packs in Q9. |
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
-| Q6 | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. Finish [asset ownership](#q6-asset-ownership). |
+| Q6 ✓ | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. [Asset ownership](#q6-asset-ownership) and combined offline reuse passed. |
 | Q7 | Resolve uncached dependencies and compile maps on demand. | Verify first load reuses setup geometry without another BSP export. Compare packed and loose declarations, collision, navigation, scripts and baked light identity. Reject missing or stale required members before entry. |
 | Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
@@ -907,6 +907,29 @@ two-scene binding checks. These are export comparisons. Q7 still
 needs to prove engine resolution, compilation and lighting at first use.
 
 #### Q6 asset ownership
+
+**Closeout for the current whitelist.** Native plan comparison
+`20261226T034905.446962Z` matched all 15,667 Outcast and 24,831 Academy
+non-scene jobs before and after selecting the maps. This checks planning
+independence. Setup still cooks the campaign actors needed for offline use.
+Reconcile those prerequisites with remaining load-tier jobs in Q7.
+
+The final isolated Vulkan setup `20261226T035008.587480Z` took 342.704 s
+and reopened without retail sources in 3.625 s. The staged Release client
+`83bd006e6d94` and game module `162f73e0cd70` matched the linked files.
+Fourteen PK4s contain 45,066 unique paths. Outcast's map pack has 2,215
+members and Academy's has 713. The only removals since the first grouped
+build were [eleven unused effect files](../jkx-world-source-inventory.md#q6-scripted-effect-ownership).
+All retained member paths, sizes and ZIP CRCs matched. The new installer
+has no migration path for earlier development layouts. Earlier order and
+removal evidence below predates grouping. Repeat that matrix in Q9.
+
+The planner keeps 24 unsupported scenery variants explicit. No playable
+map requires those title-specific bindings. The installed check covered
+five maps, four source entity files and 300 generated definitions. All
+13 Yavin1 glow lights use the supported Academy model. Revisit the
+deferred shaders before admitting scenes that use them. This is setup
+coverage only. Q7 owns first entry and Q9 owns live qualification.
 
 Setup combines Kejim Post, Pit and Pit2 in `maps_jk2.pk4` and both Yavin
 maps in `maps_jk3.pk4`. Track producers through scene isolation and rejoin.
