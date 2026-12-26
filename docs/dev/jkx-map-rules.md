@@ -6,6 +6,15 @@ the executable before mounting generated packs. Release archives carry
 the same files. Keep them outside generated PK4s. The source BSP basename
 selects the rules even when a survey writes a prefixed filename.
 
+For automated exports, pass `+set r_hiddenWindow 1` to the staged client
+and use an isolated writable profile. A hidden shell or a window position
+alone still allows SDL to show and focus the renderer window.
+
+Keep the map traversal functions responsible for source order and shared
+limits. Extract the decision that reads a source actor or emits a gameplay
+field before binding it to the [gameplay register](jkx-mission-source-inventory.md#converter-decision-boundaries).
+Do not bind whole map readers or writers to individual gameplay outcomes.
+
 Use the console to check syntax and print the dependency digest without
 converting or replacing any maps.
 

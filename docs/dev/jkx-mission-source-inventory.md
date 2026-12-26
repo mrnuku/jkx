@@ -1,5 +1,29 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## Converter decision boundaries
+
+The JKX gameplay register tracks conversion when an authored choice changes
+what a player, NPC or script can do. Keep the specific binder or branch
+beside its consumer. Exclude traversal, file output, geometry, material and
+lighting machinery from gameplay fingerprints. Use the native BSP fixtures
+for export mechanics. A field in an exported map alone cannot prove runtime
+behavior.
+
+The Outcast pass reads squad roles, droid variants, station capacity and
+triggered brushes in individual readers. Academy splits SP actor selection
+from arena pain callbacks, hurt toggles and Siege receivers. Both retain
+source entity order, shared work limits and the original early exits.
+WriteMap dispatches the world, runners and starts in their original order.
+The register selects the checkpoint, radar, remap, team and breakable
+branches individually. The droid structure binding now distinguishes four
+readers. The former death-target subrange is part of the squad reader and
+does not independently decide equipment.
+
+The Release client and native BSP fixture built successfully. Staged
+scene-script output matched the pre-extraction bytes for Kejim Post,
+Kejim Base, Yavin1, Yavin1b and Academy1. This verifies script export only.
+No map, lighting, multiplayer match or live encounter was requalified.
+
 ## Authored encounter activation
 
 Both SP versions of `NPC_Spawn` in OpenJK's `codeJK2/game/NPC_spawn.cpp`
