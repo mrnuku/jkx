@@ -1,0 +1,85 @@
+version 1
+map "jk2/pit2" extends "jk2/pit" {
+    // Check the unmodified cast and light inventory before deriving this arena.
+    rule "opponent" final {
+        match entity { name "tavion" }
+        require { classname "tavion" }
+    }
+    rule "pit_lights" final {
+        match entity { classname "light" }
+        expect 6
+    }
+    rule "player" final {
+        match entity { classname "worldspawn" }
+        require { player "player_pit" title "jk2" }
+        set { player "player_pit2" }
+    }
+    rule "spawn" final {
+        match entity { name "q3_start_6" }
+        require { classname "info_player_start" hasGeometry "0" target "<absent>" target2 "<absent>" }
+        set { target "pit2_spawn_shield" target2 "pit2_boss_meter" }
+    }
+    rule "remove_light_4" final {
+        match entity { name "q3_light_4" }
+        require { classname "light" hasGeometry "0" q3_source_entity "4" }
+        remove
+    }
+    rule "remove_light_9" final {
+        match entity { name "q3_light_9" }
+        require { classname "light" hasGeometry "0" q3_source_entity "9" }
+        remove
+    }
+    rule "light_7" final {
+        match entity { name "q3_light_7" }
+        require { classname "light" hasGeometry "0" q3_source_entity "7" }
+        set { origin "376 -1384 416" _color "1 1 1" light_radius "307.542 315.542 531.542" }
+    }
+    rule "light_8" final {
+        match entity { name "q3_light_8" }
+        require { classname "light" hasGeometry "0" q3_source_entity "8" }
+        set { origin "968 -1384 416" _color "1 1 1" light_radius "307.542 315.542 531.542" }
+    }
+    rule "light_10" final {
+        match entity { name "q3_light_10" }
+        require { classname "light" hasGeometry "0" q3_source_entity "10" }
+        set { origin "376 -792 416" _color "1 1 1" light_radius "307.542 315.542 531.542" }
+    }
+    rule "light_11" final {
+        match entity { name "q3_light_11" }
+        require { classname "light" hasGeometry "0" q3_source_entity "11" }
+        set { origin "968 -792 416" _color "1 1 1" light_radius "307.542 315.542 531.542" }
+    }
+    rule "shield" final {
+        create {
+            classname "target_give"
+            name "pit2_spawn_shield"
+            origin "312 -1080 216"
+            onSpawn "0"
+            item1 "shield_large"
+            item2 "shield_large"
+        }
+    }
+    rule "boss_meter" final {
+        create {
+            classname "target_bossBattle"
+            name "pit2_boss_meter"
+            target "tavion"
+            origin "328 -1080 216"
+        }
+    }
+    rule "central_light" final {
+        create {
+            classname "light"
+            name "pit2_light_1"
+            q3_source_entity "11"
+            q3_light_style "0"
+            origin "672 -1088 624"
+            _color "1 1 1"
+            light_radius "603.542 611.542 739.542"
+        }
+    }
+    rule "pit2_lights" final {
+        match entity { classname "light" }
+        expect 5
+    }
+}

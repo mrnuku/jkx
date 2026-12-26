@@ -9,6 +9,8 @@ public:
 	virtual bool PromoteCampaign( bool sharedScene ) = 0;
 	virtual bool HasOutput( const char *path ) = 0;
 	virtual bool SelectScene( const char *id ) = 0;
+	virtual bool RestoreScene( const char *recipe, bool &restored ) = 0;
+	virtual bool RecordScene( )										= 0;
 };
 
 bool RunJobs( const char *path, const char *retail, campaignOutput_t *output );

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from q3_wave_native import sample
-from pit2_map import generate
+from pit2_map import derive
 
 IMAGES = "assets_jk20.pk4"
 AUDIO = "assets_jk22.pk4"
@@ -77,7 +77,8 @@ def worker(q4, base, profile, logs, label, mode="pack", *, title="jk2", reject=F
     if label == "first" and "jkxQ3Convert: pack fixtures passed" not in log:
         raise RuntimeError("Missing native pack fixture receipt")
     if label == "first" and pit.is_file():
-        expected = generate(pit.read_text(encoding="utf-8")).encode("utf-8")
+        with derive(pit, q4) as generated:
+            expected = generated.read_bytes()
         if f"jkxQ3Convert: Pit2 variant {len(expected)} {sha256(expected).hexdigest()}" not in log:
             raise RuntimeError("Native Pit2 derivation differs from the standalone recipe")
     if (f"jkxQ3Convert: {mode} failed for {title}" in log) != reject:

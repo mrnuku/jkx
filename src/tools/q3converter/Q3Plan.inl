@@ -47,7 +47,11 @@ static bool BindProduct( jobGraph_t &graph, const char *title, const char *outpu
 }
 
 static idStr SceneSettings( const mapEntry_t &map ) {
-	return idStr( map.options ) + "/" + map.lighting;
+	mapRules_t rules;
+	if ( !ReadMapRules( map.id, rules ) ) {
+		return "";
+	}
+	return idStr( map.options ) + "/" + map.lighting + "/" + rules.digest;
 }
 
 // A compressed song can expand to several times its PK3 size. Scan the
@@ -388,6 +392,10 @@ class sourcePlan_t {
 	}
 
 	bool Scene( const mapEntry_t &map, const char *mode, bool developer ) {
+		const idStr settings = SceneSettings( map );
+		if ( settings.IsEmpty( ) ) {
+			return false;
+		}
 		const idStr scene	 = idStr( "maps/" ) + map.id + ".map";
 		const idStr compiled = idStr( "maps/" ) + map.id + ".proc";
 		if ( !graph.Add( scene, map.source, map.options, SETUP_TIER ) ||
@@ -399,8 +407,8 @@ class sourcePlan_t {
 			char			  digest[ 65 ];
 			HashSourceBytes( reinterpret_cast<const byte *>( map.source ), idStr::Length( map.source ), digest );
 			return parent && Scene( *parent, mode, developer ) &&
-				   BindProduct( graph, title, scene, digest, SceneSettings( map ) ) &&
-				   BindProduct( graph, title, compiled, digest, SceneSettings( map ) ) &&
+				   BindProduct( graph, title, scene, digest, settings ) &&
+				   BindProduct( graph, title, compiled, digest, settings ) &&
 				   graph.Require( scene, idStr( "maps/" ) + parent->id + ".map" );
 		}
 		assetReference_t ref;
@@ -413,8 +421,8 @@ class sourcePlan_t {
 		}
 		char digest[ 65 ];
 		HashSourceBytes( bytes, digest );
-		if ( !BindProduct( graph, title, scene, digest, SceneSettings( map ) ) ||
-			 !BindProduct( graph, title, compiled, digest, SceneSettings( map ) ) ) {
+		if ( !BindProduct( graph, title, scene, digest, settings ) ||
+			 !BindProduct( graph, title, compiled, digest, settings ) ) {
 			return false;
 		}
 		if ( !library.IsValid( ) && !library.Open( assets ) ) {

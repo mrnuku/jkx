@@ -7,6 +7,14 @@ struct outputNamespace_t {
 	// A refresh can write into a staging stem while referencing the final light directory.
 	const char *lightStem = NULL;
 
+	// Survey output prefixes and developer refresh names do not identify
+	// the retail scene. Resolve conversion decisions against its BSP.
+	char ruleStem[ 128 ] = { };
+
+	const char *RuleStem( const char *output ) const {
+		return ruleStem[ 0 ] ? ruleStem : output;
+	}
+
 	// Only the scene's own model exports participate in its arena material table.
 	idList<mapRemap_t> *modelRemaps = NULL;
 
@@ -41,6 +49,7 @@ struct conversionContext_t {
 	conversionContext_t *recipe		   = NULL;
 	sceneMedia_t		*media		   = NULL;
 	campaignOutput_t	*installedOutput = NULL;
+	idDict				 sceneBindings;
 	idDict				 installedSounds;
 	idDict				 installedImages;
 	idDict				 skySources;

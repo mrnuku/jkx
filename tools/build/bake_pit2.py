@@ -17,7 +17,7 @@ def bake(q4: Path, client_name: str) -> None:
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     maps = runtime / MAP_DIR
     source = maps / "pit2.map"
-    ensure(source)
+    ensure(source, q4=q4)
     original_hash = sha256_file(source)
     scratch = profile / MAP_DIR
     scratch.mkdir(parents=True, exist_ok=True)

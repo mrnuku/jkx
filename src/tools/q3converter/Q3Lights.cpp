@@ -430,22 +430,14 @@ const modelLightSettings_t *FindSurfaceFixtureSettings( const char *sourceMateri
 	return sourceMaterial != NULL && idStr::Icmp( sourceMaterial, panel.glowMaterial ) == 0 ? &panel : NULL;
 }
 
-const mapLightRemovalSettings_t *FindMapLightRemovals( const char *title, const char *map ) {
-	static const mapLightRemoval_t kejimPost[] = {
-		{ 942, 261, "doorlight1", "Authored doorway spot duplicates the masked wall-fixture heads" },
-		{ 943, 261, "doorlight2", "Authored doorway spot duplicates the masked wall-fixture heads" } };
-	static const mapLightRemovalSettings_t maps[] = {
-		{ "jk2", "kejim_post", "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48", kejimPost,
-		  sizeof( kejimPost ) / sizeof( kejimPost[ 0 ] ) } };
-	if ( title == NULL || map == NULL ) {
-		return NULL;
+bool mapLightRemoval_t::Matches( const entityView_t &entities, bool replacedFixture ) const {
+	if ( !replacedFixture || sourceEntity <= 0 || sourceEntity >= entities.Count( ) || !expectedTarget ||
+		 !*expectedTarget ) {
+		return false;
 	}
-	for ( const mapLightRemovalSettings_t &settings : maps ) {
-		if ( idStr::Icmp( title, settings.title ) == 0 && idStr::Icmp( map, settings.map ) == 0 ) {
-			return &settings;
-		}
-	}
-	return NULL;
+	const entityString_t *classname = entities.Find( sourceEntity, "classname" );
+	const entityString_t *target	= entities.Find( sourceEntity, "target" );
+	return classname && target && entities.Equal( *classname, "light" ) && entities.Equal( *target, expectedTarget );
 }
 
 float ModelLightPulse( const modelLightSettings_t &settings, float seconds ) {

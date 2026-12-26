@@ -191,7 +191,24 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 		}
 	};
 
+	// Only immutable members surviving the campaign merge can be restored.
+	idStr		  inputKey;
+	idStr		  sceneKey;
+	idDict		  records;
+	archiveView_t previous;
+
 public:
+	bool BeginReuse( const char *base, const idStrList &sources, const char *title, const productIndex_t &index );
+	bool RestoreScene( const char *recipe, bool &restored ) override;
+	bool RecordScene( ) override;
+
+	const char *Record( const char *key ) const {
+		return records.GetString( key );
+	}
+
+	void CloseReuse( ) {
+		previous.Close( );
+	}
 	sceneStore_t( )									= default;
 	sceneStore_t( const sceneStore_t & )			= delete;
 	sceneStore_t &operator=( const sceneStore_t & ) = delete;
@@ -313,6 +330,63 @@ public:
 		}
 		sorted.Sort( );
 		return true;
+	}
+
+	// SelectScene isolates sibling outputs during conversion. Reproduce that
+	// view here, including common map assets and any parent materials/models.
+	// The package still has its own independent integrity check. Scripts and
+	// rule receipts can change without altering dmap's inputs.
+	bool CompileDigest( const mapEntry_t &map, idStr &digest ) {
+		idStrList paths;
+		if ( !Paths( paths, NULL, group_t::MAPS ) ) {
+			return false;
+		}
+		spool->Flush( );
+		idFileLocal reader( fileSystem->OpenExplicitFileRead( scratch ) );
+		if ( !static_cast<idFile *>( reader ) ) {
+			return false;
+		}
+		const idStr			   source = idStr( "maps/" ) + map.id + ".map";
+		idCrypto::SHA256Stream stream;
+		FingerprintText( stream, "jkx.compile.inputs.1" );
+		bool found = false;
+		for ( int i = 0; i < paths.Num( ); ++i ) {
+			const idStr &path  = paths[ i ];
+			const int	 index = Find( path );
+			if ( index < 0 ) {
+				return false;
+			}
+			const entry_t &entry = entries[ index ];
+			if ( !entry.sharedScene && entry.scene != map.id && !( map.derived && entry.scene == map.source ) ) {
+				continue;
+			}
+			if ( idStr::CheckExtension( path, ".map" ) && path != source ) {
+				continue;
+			}
+			if ( idStr::CheckExtension( path, ".rules.sha256" ) || idStr::CheckExtension( path, ".entities.json" ) ||
+				 idStr::CheckExtension( path, ".script" ) || idStr::CheckExtension( path, ".sightgrid" ) ||
+				 idStr::CheckExtension( path, ".waypoints" ) || idStr::CheckExtension( path, ".lipsync" ) ||
+				 !path.Cmpn( "reports/", 8 ) ) {
+				continue;
+			}
+			found |= path == source;
+			FingerprintText( stream, path );
+			FingerprintNumber( stream, static_cast<uint32_t>( entry.length ) );
+			if ( reader->Seek( entry.offset, FS_SEEK_SET ) ) {
+				return false;
+			}
+			byte block[ 32768 ];
+			for ( int left = entry.length; left > 0; ) {
+				const int size = Min( left, static_cast<int>( sizeof( block ) ) );
+				if ( reader->Read( block, size ) != size ) {
+					return false;
+				}
+				stream.Update( block, size );
+				left -= size;
+			}
+		}
+		digest = FinishFingerprint( stream );
+		return found;
 	}
 
 	bool Fetch( const char *path, idList<byte> &bytes ) {
@@ -479,6 +553,19 @@ static bool TestSceneStore( const char *scratchOSPath ) {
 			   !store.HasOutput( shared ) || !store.Paths( paths, "jk3/yavin1" ) || paths.Num( ) != 1 ||
 			   paths[ 0 ] != "maps/jk3/yavin1.map" || !store.HasOutput( "maps/jk3/yavin1b.map" ) ) ) {
 			return false;
+		}
+		if ( !conflict ) {
+			const mapEntry_t *map = FindMap( "jk3/yavin1", "sp", false );
+			idStr			  baseline;
+			idStr			  current;
+			if ( !map || !store.CompileDigest( *map, baseline ) || baseline.Length( ) != 64 ||
+				 !store.Store( "maps/jk3/yavin1.rules.sha256", data, 1, map->id ) ||
+				 !store.Store( "materials/jk3/other.mtr", data, 2, "jk3/yavin1b" ) ||
+				 !store.CompileDigest( *map, current ) || current != baseline ||
+				 !store.Store( "materials/jk3/local.mtr", data, 2, map->id ) || !store.CompileDigest( *map, current ) ||
+				 current == baseline ) {
+				return false;
+			}
 		}
 	}
 	return openq4::DurableStatusExact( scratchOSPath ) == openq4::DurableReadResult::Missing;

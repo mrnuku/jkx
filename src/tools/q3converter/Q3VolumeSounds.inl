@@ -84,11 +84,34 @@ struct sceneScore_t {
 	idStr				  definitions;
 };
 
-static const char *const campaignScores[] = { "kejim_post", "kejim_base", "yavin1", "yavin1b" };
-
-static bool BundledScore( const idStr &name, bool academy ) {
-	const int first = academy ? 2 : 0;
-	return name == campaignScores[ first ] || name == campaignScores[ first + 1 ];
+static bool CampaignScores( bool academy, idDict &scores, idStr &bank ) {
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		const mapEntry_t &map = MapEntry( i );
+		if ( map.derived || idStr::Cmpn( map.id, academy ? "jk3/" : "jk2/", 4 ) || !FindMap( map.id, "sp", false ) ) {
+			continue;
+		}
+		mapRules_t rules;
+		if ( !ReadMapRules( map.id, rules ) ) {
+			return false;
+		}
+		for ( int j = 0; j < rules.entries.Num( ); ++j ) {
+			const mapRule_t &rule = rules.entries[ j ];
+			if ( rule.kind != "score" ) {
+				continue;
+			}
+			const char *name   = rule.match.GetString( "name" );
+			const char *source = rule.set.GetString( "bank" );
+			const char *parent = rule.set.GetString( "inherit" );
+			if ( !idGameDirPolicy::IsPortableSegment( name ) || !idGameDirPolicy::IsPortableSegment( source ) ||
+				 ( !bank.IsEmpty( ) && bank != source ) || scores.FindKey( name ) ||
+				 ( *parent && ( !scores.FindKey( parent ) || *scores.GetString( parent ) ) ) ) {
+				return rule.Error( "invalid score bank, duplicate profile or unresolved parent" );
+			}
+			bank = source;
+			scores.Set( name, parent );
+		}
+	}
+	return !bank.IsEmpty( );
 }
 
 static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr &cue, bool loop, idDict &durations,
@@ -173,7 +196,12 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 		common->Warning( "jkxQ3Convert: unsupported Outcast MP music profile '%s' at %d", music, i );
 		return true;
 	}
-	const bool bundled = !mp && BundledScore( name, academy );
+	idDict scores;
+	idStr  bank;
+	if ( !mp && !CampaignScores( academy, scores, bank ) ) {
+		return false;
+	}
+	const bool bundled = !mp && scores.FindKey( name );
 	if ( implicit && bundled ) {
 		// The separate campaign bundle already supplies the default map profile.
 		return true;

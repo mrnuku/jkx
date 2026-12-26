@@ -165,9 +165,10 @@ def _file_hash(path):
 
 def _grid_generations(setup, names):
     """Reproduce InstalledRecipe's generation key from the verified title inputs."""
-    from jkx_catalog import catalog, lighting_maps
+    from jkx_catalog import MAP_LIST, catalog, lighting_maps, map_rows
 
     recipes = dict(re.findall(r'^(?:map|setup) "([^"]+)" "([a-f0-9]{64})" \{', catalog(), re.M))
+    parents = {row.name: row.source for row in map_rows(MAP_LIST.read_text(encoding="ascii")) if row.derived}
     if not set(names) <= set(lighting_maps()) or len(set(names)) != len(names):
         raise ValueError(f"Unknown or duplicate installed maps: {names}")
     root = setup / "content/jkx"
@@ -186,7 +187,7 @@ def _grid_generations(setup, names):
                     *(f"assets_{title}{i}.pk4" for i in range(4))}
         if not required <= records.keys():
             raise ValueError(f"Incomplete installed package set for {name}")
-        recipe = recipes["jk2/pit" if name == "jk2/pit2" else name]
+        recipe = recipes[parents.get(name, name)]
         key = hashlib.sha256(f"jkx.compile.3\n{name}\n{recipe}\n".encode("ascii"))
         for leaf, digest in records.items():
             if leaf != scene and not leaf.startswith((f"assets_{title}", "assets_jkx")):
@@ -195,6 +196,16 @@ def _grid_generations(setup, names):
                 if _file_hash(root / leaf) != digest:
                     raise ValueError(f"Stale installed package: {leaf}")
                 verified.add(leaf)
+            if leaf == scene:
+                # The verified bank carries the converter's per-scene input
+                # digest. Match InstalledScene.inl for older banks without it.
+                with ZipFile(root / scene) as archive:
+                    receipt = f"maps/{name}.rules.sha256"
+                    if receipt in archive.namelist():
+                        with archive.open(receipt) as stream:
+                            header = re.fullmatch(rb"compile ([a-f0-9]{64})\n", stream.read(73))
+                        if header:
+                            digest = "scene " + header[1].decode("ascii")
             key.update(f"{digest}  {leaf}\n".encode("ascii"))
         member = f"maps/{name}.map"
         with ZipFile(root / scene) as archive:
@@ -342,6 +353,8 @@ def main():
                     grids = Path(temp) / "jkx_grids.pk4"
                     build_grids(grids, plan, args.baked_maps, args.pit2)
                     archive.write(grids, "jkx/jkx_grids.pk4", compress_type=0)
+            for rule in sorted((ROOT / "content/jkx/maprules").rglob("*.rules")):
+                archive.write(rule, rule.relative_to(ROOT / "content").as_posix())
             for name in members:
                 if name != VULKAN:  # already emitted by add_on_demand
                     archive.write(args.runtime / name, name)

@@ -4,10 +4,11 @@ static const Recipe *SceneDependencies( const q3converter::mapEntry_t &map ) {
 	if ( !LoadCatalog( ) ) {
 		return NULL;
 	}
-	if ( outcastSetup.name == map.id ) {
+	const char *source = map.derived ? map.source : map.id;
+	if ( outcastSetup.name == source ) {
 		return &outcastSetup;
 	}
-	return Lookup( map.derived ? map.source : map.id );
+	return Lookup( source );
 }
 
 static bool CompiledOutput( const idStr &name ) {
@@ -41,37 +42,29 @@ static bool InstalledInput( const idStr &root, const idDict &inputs, const idStr
 	return sceneOnly ? leaf == scene : inputs.FindKey( leaf ) != NULL;
 }
 
-// The export catalog names the cast declarations. Their models and authored
-// clips must also be available when the game instantiates the actors offline.
-static void InstalledCast( const Recipe &recipe, idStrList &paths ) {
-	if ( !recipe.name.Cmpn( "jk2/", 4 ) ) {
-		paths.Append( "models/jk2/kyle_gameplay.md5mesh" );
-		paths.Append( "models/jk2/tavion.md5mesh" );
-		paths.Append( "models/jk2/tavion_idle.md5anim" );
-		if ( &recipe == &outcastSetup ) {
-			paths.Append( "models/jk2/jan.md5mesh" );
-			paths.Append( "models/jk2/jan_ranged_attack.md5anim" );
-			paths.Append( "models/jk2/gonk.md5mesh" );
-		}
-		return;
+// Only consume the receipt from the verified map bank. Missing receipts or
+// loose overrides retain the conservative whole-bank cache key.
+static idStr CompileIdentity( const idStr &root, const idDict &inputs, const idStr &scene, const idStr &stem ) {
+	const idStr receipt	 = stem + ".rules.sha256";
+	const idStr fallback = inputs.GetString( scene );
+	if ( !InstalledInput( root, inputs, scene, receipt, true ) ) {
+		return fallback;
 	}
-	static const char *const families[] = { "jedi_tf", "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_zf" };
-	for ( const char *family : families ) {
-		paths.Append( va( "models/jk3/%s.md5mesh", family ) );
+	idFileLocal file( fileSystem->OpenFileRead( receipt, false ) );
+	char		header[ 74 ];
+	const int	length = static_cast<int>( sizeof( header ) ) - 1;
+	if ( !static_cast<idFile *>( file ) || file->Read( header, length ) != length || header[ length - 1 ] != '\n' ) {
+		return fallback;
 	}
-	for ( int i = 1; i <= 12; ++i ) {
-		paths.Append( va( "models/jk3/cin_student_%d.md5mesh", i ) );
+	header[ length ] = '\0';
+	idLexer parser( header, length, receipt,
+					LEXFL_ONLYSTRINGS | LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT );
+	idToken hash;
+	if ( !parser.CheckTokenString( "compile" ) || !parser.ReadTokenOnLine( &hash ) || hash.Length( ) != 64 ||
+		 strspn( hash, "0123456789abcdef" ) != 64 ) {
+		return fallback;
 	}
-	paths.Append( "models/jk3/academy_pistol.md5mesh" );
-	paths.Append( "models/jk3/rosh_penin_walk.md5anim" );
-	paths.Append( "models/jk3/rosh_penin_run.md5anim" );
-	paths.Append( "models/jk3/rosh_penin_pull.md5anim" );
-	paths.Append( "models/jk3/yavin1b_cin_46.md5anim" );
-	paths.Append( "sound/jk3_rosh.sndshd" );
-	paths.Append( "sound/jk3_jaden_male.sndshd" );
-	if ( recipe.name == "jk3/yavin1b" ) {
-		paths.Append( "models/jk3/y1b_howler.md5mesh" );
-	}
+	return idStr( "scene " ) + hash;
 }
 
 static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
@@ -119,7 +112,8 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 			return false;
 		}
 		inputs.Set( key, hash );
-		identity += hash + "  " + key + "\n";
+		const idStr input = key == scene ? CompileIdentity( root, inputs, scene, stem ) : idStr( hash );
+		identity += input + "  " + key + "\n";
 	}
 	if ( lexer.HadError( ) || !inputs.FindKey( scene ) || !inputs.FindKey( assets + "3.pk4" ) ||
 		 !inputs.FindKey( "assets_jkx3.pk4" ) || !inputs.FindKey( "assets_jkx0.pk4" ) ||
@@ -128,8 +122,7 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 		common->Warning( "JKX incomplete package set for %s", map.id );
 		return false;
 	}
-	idStrList required = dependencies->requirements;
-	InstalledCast( *dependencies, required );
+	const idStrList &required = dependencies->requirements;
 	for ( int i = 0; i < required.Num( ); ++i ) {
 		const idStr &path = required[ i ];
 		if ( !CompiledOutput( path ) && !InstalledInput( root, inputs, scene, path, !path.Cmpn( "maps/", 5 ) ) ) {
@@ -137,11 +130,12 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 			return false;
 		}
 	}
-	// Pit2 uses its own geometry but shares Pit's generated materials.
+	// A derived scene uses its own geometry and its parent's generated materials.
 	const idStr materials = "materials/" + dependencies->name;
 	if ( ( map.derived && !InstalledInput( root, inputs, scene, stem + ".map", true ) ) ||
 		 !InstalledInput( root, inputs, scene, materials + ".mtr", true ) ||
-		 ( title == "jk3" && !InstalledInput( root, inputs, scene, "materials/jk3/surface_sprites.mtr", true ) ) ) {
+		 ( required.FindIndex( "maps/" + dependencies->name + ".foliage" ) >= 0 &&
+		   !InstalledInput( root, inputs, scene, "materials/" + title + "/surface_sprites.mtr", true ) ) ) {
 		common->Warning( "JKX missing or shadowed scene assets for %s", map.id );
 		return false;
 	}

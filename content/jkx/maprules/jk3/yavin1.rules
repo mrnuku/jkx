@@ -1,0 +1,29 @@
+version 1
+map "jk3/yavin1" {
+    rule "opening_music" bind { match score { name "yavin1" } set { bank "yavin_score" } }
+    rule "followup_music" bind { match score { name "yavin1b" } set { bank "yavin_score" inherit "yavin1" } }
+    rule "opening" bind { match scene { name "yavin1" } set { externalSpawn "1" link "1" movies "jk0101_sw ja01 ja02" voicePrefix "01jak" vegetation "1" } }
+    rule "opening_clips" bind {
+        match animation { group "cast" }
+        set { source "yavin1" bank "_humanoid_yavin1" prefix "cin_" rolePrefix "cin_" events "1" scripts "opening intro intro2 intro_skip intro_skip_b intro2_skip" }
+    }
+    rule "student_clips" bind {
+        match animation { group "students" }
+        set { source "yavin1" bank "_humanoid_yavin1" prefix "cin_" rolePrefix "cin_" events "1" studentRaces "hf hm kdm rm tf zf" studentPrefix "cin_student_" scripts "jedi_stud_leaning jedi_stud_sitting1 jedi_stud_sitting2 jedi_stud_standing" }
+    }
+
+    rule "alora" bind { match cast { classname "NPC_Alora" } expect 2 set { def "cin_alora" } }
+    rule "pilot" bind { match cast { classname "NPC_Rebel" } set { def "cin_rebel" } }
+    rule "students" bind { match cast { classname "NPC_Jedi" } expect 9 set { def "cin_student" } }
+    rule "luke" bind { match cast { classname "NPC_Luke" } set { def "cin_luke" } }
+    rule "rosh" bind { match cast { classname "NPC_Rosh_Penin" } expect 2 set { def "cin_rosh" } }
+    rule "tavion" bind { match cast { classname "NPC_Tavion_New" } set { def "cin_tavion" } }
+    rule "jaden" bind { match cast { classname "NPC_Player" } set { def "cin_jaden" } }
+
+    rule "luke_skin" bind { match model { role "cin_luke" } set { source "luke" } }
+    rule "tavion_skin" bind { match model { role "cin_tavion" } set { source "tavion_scepter" attachment "cin_tavion_scepter" } }
+    rule "alora_skin" bind { match model { role "cin_alora" } set { source "alora" } }
+    rule "pilot_skin" bind { match model { role "cin_rebel" } set { source "rebel" } }
+    rule "jaden_skin" bind { match model { role "cin_jaden" } set { source "jaden" customCharacter "1" shared "1" } }
+    rule "rosh_skin" bind { match model { role "cin_rosh" } set { source "rosh_penin" shared "1" } }
+}

@@ -239,6 +239,41 @@ def save_bindings(logs, stem, records):
     (logs / f"{stem}.bindings.json").write_text(json.dumps(records, sort_keys=True), encoding="utf-8")
 
 
+def check_rule_receipt(archive, name, *, installed=False):
+    """Validate published dependency hashes without interpreting rule syntax."""
+    data = archive.read(f"maps/{name}.rules.sha256")
+    if installed:
+        header, separator, data = data.partition(b"\n")
+        if not separator or not re.fullmatch(rb"compile [a-f0-9]{64}", header):
+            raise ValueError(f"Missing compilation fingerprint for {name}")
+        if data.startswith(b"reuse "):
+            records, separator, body = data.partition(b"jkx.maprules.1\n")
+            rows = records.splitlines()
+            if not separator or not re.fullmatch(rb"reuse [a-f0-9]{64}", rows[0]):
+                raise ValueError(f"Invalid scene cache identity for {name}")
+            for row in rows[1:]:
+                if not re.fullmatch(rb'(?:member [a-f0-9]{64}|media -?[1-9][0-9]*) "[^"]+"', row):
+                    raise ValueError(f"Invalid scene member for {name}")
+            data = separator + body
+    lines = data.decode("ascii").splitlines()
+    if not lines or lines[0] != "jkx.maprules.1":
+        raise ValueError(f"Invalid rule receipt for {name}")
+    keys = []
+    for line in lines[1:]:
+        match = re.fullmatch(r"([a-z0-9_-]+(?:/[a-z0-9_-]+)*) ([a-f0-9]{64})", line)
+        if not match or match[1] in keys:
+            raise ValueError(f"Invalid rule dependency for {name}: {line}")
+        source = RUNTIME / "jkx/maprules" / (match[1] + ".rules")
+        if sha256_file(source) != match[2]:
+            raise ValueError(f"Wrong rule hash for {source}")
+        keys.append(match[1])
+    entry = next(row for row in jkx_catalog.map_rows(jkx_catalog.MAP_LIST.read_text(encoding="ascii"))
+                 if row.name == name)
+    if keys[:1] != [name] or (entry.derived and keys[1:2] != [entry.source]):
+        raise ValueError(f"Missing map or parent rule dependency for {name}: {keys}")
+    return data
+
+
 def export(name, base, q4, logs):
     title, stem = name.split("/")
     bindings = {}
@@ -248,6 +283,7 @@ def export(name, base, q4, logs):
         if f"{digest}  {pack.name}" not in (root / "installation.sha256").read_text().splitlines():
             raise RuntimeError(f"Invalid digest for {pack}")
         with ZipFile(pack) as archive:
+            check_rule_receipt(archive, name)
             members = {}
             for entry in archive.infolist():
                 key = entry.filename
@@ -456,14 +492,17 @@ def check_pit_variant(root, logs, q4):
                 shutil.copyfile(path, logs / path.name)
     log = engine.read_text(encoding="utf-8", errors="replace")
     with ZipFile(root / "maps_jk2_pit2.pk4") as archive:
+        check_rule_receipt(archive, "jk2/pit2")
         data = archive.read("maps/jk2/pit2.map")
         receipt = f"jkxQ3Convert: Pit2 variant {len(data)} {hashlib.sha256(data).hexdigest()}"
-        if archive.namelist() != ["maps/jk2/pit2.map"] or log.splitlines().count(receipt) != 1:
+        if (archive.namelist() != ["maps/jk2/pit2.map", "maps/jk2/pit2.rules.sha256"]
+                or log.splitlines().count(receipt) != 1):
             raise ValueError("Pit2 is not the native variant of the packaged Pit map")
 
 
 def check_post(root):
     with ZipFile(root / "maps_jk2_kejim_post.pk4") as archive:
+        check_rule_receipt(archive, "jk2/kejim_post")
         stem = "maps/jk2/kejim_post."
         scene = archive.read(stem + "map")
         for entity in scene.split(b'"classname" "world_usable"')[1:]:

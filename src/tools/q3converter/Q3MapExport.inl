@@ -160,15 +160,34 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 	}
 	settings.portals		   = portals;
-	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
-		settings.jk2TavionDuel		 = true;
-		settings.jk2PlayerDefinition = "player_pit";
+	const idStr ruleKey		   = idStr( outputNamespace.academy ? "jk3/" : "jk2/" ) + outputNamespace.RuleStem( stem );
+	mapRules_t	rules;
+	if ( modelIndex == 0 && !ReadMapRules( ruleKey, rules ) ) {
+		return false;
+	}
+	if ( !rules.checksum.IsEmpty( ) && rules.checksum != sourceHash ) {
+		common->Warning( "jkxQ3Convert: %s requires BSP %s, found %s", ruleKey.c_str( ), rules.checksum.c_str( ),
+						 sourceHash );
+		return false;
+	}
+	bool allowPlayer = false;
+	for ( int r = 0; r < rules.entries.Num( ); ++r ) {
+		const mapRule_t &rule = rules.entries[ r ];
+		if ( rule.kind != "scene" ) {
+			continue;
+		}
+		if ( idStr::Icmp( rule.match.GetString( "name" ), outputNamespace.RuleStem( stem ) ) ) {
+			return rule.Error( va( "scene name did not match %s", stem ) );
+		}
+		if ( campaign == NULL && !idStr::Icmp( outputNamespace.maps, "jk2" ) && rule.set.FindKey( "player" ) ) {
+			settings.jk2TavionDuel		 = rule.set.GetBool( "duel" );
+			settings.jk2PlayerDefinition = rule.set.GetString( "player" );
+		}
+		allowPlayer = rule.set.GetBool( "allowPlayer" ) && !idStr::Cmp( rule.set.GetString( "playerBsp" ), sourceHash );
 	}
 	if ( campaign != NULL ) {
-		if ( campaign->playerDefinition != NULL &&
-			 strcmp( sourceHash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) != 0 &&
-			 strcmp( sourceHash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) != 0 ) {
-			common->Warning( "jkxQ3Convert: JK2 player selection requires a pinned retail Kejim BSP" );
+		if ( campaign->playerDefinition != NULL && !allowPlayer ) {
+			common->Warning( "jkxQ3Convert: JK2 player selection unavailable for %s", ruleKey.c_str( ) );
 			return false;
 		}
 		settings.objectImpactRoot	 = campaign->objectImpactRoot.c_str( );
@@ -271,7 +290,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			success = WriteCollisionMaterials( *static_cast<idFile *>( file ), settings, materialReport );
 			settings.geometry.limits.maximumReferences -= materialReport.references;
 		} else if ( i == 1 ) {
-			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
+			idFile_Memory buffer;
+			idFile &destination = rules.finalEdits ? static_cast<idFile &>( buffer ) : *static_cast<idFile *>( file );
+			success				= WriteCollisionMap( bsp, modelIndex, destination, settings, mapReport );
 			if ( success && ( mapReport.vehicleCount || mapReport.deferredVehicles ) ) {
 				common->Printf( "jkxQ3Convert: mobile actors %d deferred %d\n", mapReport.vehicleCount,
 								mapReport.deferredVehicles );
@@ -279,14 +300,21 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			if ( success && bakedEntities != NULL ) {
 				const int length = bakedEntities->Length( );
 				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
-								   file->Write( bakedEntities->c_str( ), length ) == length;
+								   destination.Write( bakedEntities->c_str( ), length ) == length;
 				mapReport.bytesWritten += length;
 			}
 			if ( success && campaign != NULL && !campaign->ambienceEntities.IsEmpty( ) ) {
 				const int length = campaign->ambienceEntities.Length( );
 				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
-								   file->Write( campaign->ambienceEntities.c_str( ), length ) == length;
+								   destination.Write( campaign->ambienceEntities.c_str( ), length ) == length;
 				mapReport.bytesWritten += length;
+			}
+			if ( success && rules.finalEdits ) {
+				idStr result;
+				success = ApplyMapRules( ruleKey, buffer.GetDataPtr( ), buffer.Length( ), result, sourceHash ) &&
+						  uint64_t( result.Length( ) ) <= remainingOutput &&
+						  file->Write( result.c_str( ), result.Length( ) ) == result.Length( );
+				mapReport.bytesWritten = result.Length( );
 			}
 			settings.geometry.limits.maximumReferences -= mapReport.references;
 		} else if ( i == 2 ) {

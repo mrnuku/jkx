@@ -79,8 +79,8 @@ bool LoadCatalog( ) {
 		}
 		const q3converter::mapEntry_t *map = q3converter::FindMap( t, "sp", false );
 		if ( !map || map->derived ||
-			 ( installer ? !setup.name.IsEmpty( ) || idStr::Cmp( map->id, "jk2/kejim_post" ) ||
-							   idStr::Cmp( map->options, "standalone_post" )
+			 ( installer ? !setup.name.IsEmpty( ) || idStr::Cmpn( map->id, "jk2/", 4 ) ||
+							   idStr::Cmpn( map->options, "standalone_", 11 )
 						 : !idStr::Cmpn( map->options, "standalone_", 11 ) ) ) {
 			common->Warning( "JKX: invalid or duplicate %s recipe for %s", installer ? "setup" : "on-demand",
 							 t.c_str( ) );
@@ -884,189 +884,201 @@ bool CheckRecipeOutputs( const Recipe &recipe, q3converter::campaignOutput_t &ou
 	return true;
 }
 
-bool RunExportRows( const Recipe &recipe, int begin, int end, int restart, const char *base,
-					q3converter::campaignOutput_t &output, bool unionAssets = false ) {
-	Recipe part;
-	part.name = recipe.name;
-	for ( int i = begin; i < end; ++i ) {
-		const int index = part.commands.Append( recipe.commands[ i ] );
-		if ( unionAssets && ( i == begin || i == end - 1 ) ) {
-			// Omit the scene argument to consume BOTH Academy scripts and foliage sets.
-			idStrList &row = part.commands[ index ];
-			row.SetNum( row.Num( ) - 1 );
-		}
-	}
-	part.commands.Append( recipe.commands[ restart ] );
-	return RunCommands( part, "", 0, base, &output );
+// The catalog authors the order. Setup shares a prefix only if it supplies
+// every other scene's reusable requirements, then runs the per-BSP rows.
+// Voice cue indices and foliage names depend on the complete scene set.
+bool CampaignTask( const idStrList &row, const char *task ) {
+	return row.Num( ) >= 7 && row[ 0 ] == "command" && row[ 1 ] == "jkxQ3Convert" && row[ 2 ] == "--title" &&
+		   row[ 3 ] == "jk3" && row[ 4 ] == "campaign-assets" && row[ 5 ] == "@retail@" && row[ 6 ] == task;
 }
 
-struct outcastRecipe_t {
+struct exportRecipe_t {
 	const Recipe *recipe  = NULL;
 	int			  first	  = -1;
+	int			  pending = -1;
 	int			  restart = -1;
 
-	bool Read( const Recipe &source, bool post ) {
-		recipe						  = &source;
-		const idList<idStrList> &rows = source.commands;
-		for ( int i = 0; i < rows.Num( ); ++i ) {
-			const idStrList &row = rows[ i ];
+	bool Requires( const char *suffix ) const {
+		return recipe->requirements.FindIndex( "maps/" + recipe->name + suffix ) >= 0;
+	}
+
+	bool Read( const Recipe &source ) {
+		recipe				   = &source;
+		const bool	academy	   = !source.name.Cmpn( "jk3/", 4 );
+		const char *stem	   = source.name.c_str( ) + 4;
+		bool		movies	   = false;
+		bool		scene	   = false;
+		bool		grid	   = false;
+		bool		waypoints  = false;
+		bool		captions   = false;
+		bool		voice	   = false;
+		bool		jobs	   = false;
+		bool		vegetation = false;
+		idStrList	callbacks;
+		for ( int i = 0; i < source.commands.Num( ); ++i ) {
+			const idStrList &row = source.commands[ i ];
 			if ( row[ 0 ] == "restart" ) {
 				restart = i;
 				break;
+			}
+			if ( row[ 0 ] == "jobs" ) {
+				if ( first < 0 && !movies ) {
+					continue;
+				}
+				if ( !voice || jobs || row[ 1 ] != "jobs/voice.txt" ) {
+					return false;
+				}
+				jobs = true;
+				continue;
 			}
 			if ( row[ 0 ] != "command" || row[ 1 ] != "jkxQ3Convert" ) {
 				return false;
 			}
-			if ( first < 0 && row.FindIndex( "@bsp@" ) >= 0 ) {
-				first = i;
-			}
-		}
-		if ( first <= 0 || restart - first != ( post ? 3 : 2 ) || ( post && restart + 1 != rows.Num( ) ) ) {
-			return false;
-		}
-		const char *stem = source.name.c_str( ) + 4;
-		for ( int i = first; i < restart; ++i ) {
-			const idStrList &row = rows[ i ];
-			if ( row.Num( ) < 7 || row[ 2 ] != "--namespace" || row[ 3 ] != "jk2" || row[ 5 ] != "@bsp@" ) {
-				return false;
-			}
-			if ( i == first ) {
-				if ( row.Num( ) < 10 || row[ 4 ] != "scene" || row[ 6 ] != "0" || row[ 7 ] != stem ||
-					 row[ 8 ] != "@retail@" || row.FindIndex( "brush-world" ) < 0 ) {
+			if ( CampaignTask( row, "movies" ) ) {
+				if ( !academy || movies || first >= 0 || row.Num( ) != 8 || row[ 7 ] != stem ) {
 					return false;
 				}
-				// Standalone Post has no compiled Base destination.
-				if ( post &&
+				movies = true;
+				continue;
+			}
+			if ( first < 0 ) {
+				if ( row.FindIndex( "@bsp@" ) < 0 ) {
+					if ( movies ) {
+						return false;
+					}
+					continue;
+				}
+				if ( academy && !movies ) {
+					return false;
+				}
+				first = i;
+			}
+			if ( CampaignTask( row, "voice" ) || CampaignTask( row, "vegetation" ) ) {
+				if ( !captions || row[ row.Num( ) - 1 ] != stem ) {
+					return false;
+				}
+				if ( pending < 0 ) {
+					pending = i;
+				}
+				if ( CampaignTask( row, "voice" ) ) {
+					if ( voice || row.Num( ) != 9 || row[ 7 ].IsEmpty( ) ) {
+						return false;
+					}
+					voice = true;
+				} else {
+					if ( vegetation || row.Num( ) != 8 ) {
+						return false;
+					}
+					vegetation = true;
+				}
+				continue;
+			}
+			if ( captions ) {
+				return false;
+			}
+			if ( CampaignTask( row, "captions" ) || CampaignTask( row, "link-scene" ) ) {
+				if ( !scene || row.Num( ) != 8 + callbacks.Num( ) || row[ 7 ] != stem ||
+					 CampaignTask( row, "link-scene" ) != ( callbacks.Num( ) > 0 ) ) {
+					return false;
+				}
+				for ( int j = 0; j < callbacks.Num( ); ++j ) {
+					if ( row[ j + 8 ] != callbacks[ j ] ) {
+						return false;
+					}
+				}
+				captions = true;
+				continue;
+			}
+			const int cmd = academy ? 6 : 4;
+			if ( row.Num( ) < cmd + 3 || row[ cmd - 2 ] != "--namespace" || row[ cmd - 1 ] != source.name.Left( 3 ) ||
+				 ( academy && ( row[ 2 ] != "--title" || row[ 3 ] != "jk3" ) ) ) {
+				return false;
+			}
+			if ( academy && row[ cmd ] == "icarus-translate" ) {
+				if ( !scene || row.Num( ) != 11 || row[ 7 ] != "@retail@" || row[ 10 ] != "actor-spawn" ||
+					 callbacks.FindIndex( row[ 9 ] ) >= 0 ) {
+					return false;
+				}
+				callbacks.Append( row[ 9 ] );
+			} else if ( row[ cmd + 1 ] != "@bsp@" ) {
+				return false;
+			} else if ( row[ cmd ] == "scene" ) {
+				if ( scene || row.Num( ) < cmd + 6 || row[ cmd + 2 ] != "0" || row[ cmd + 3 ] != stem ||
+					 row[ cmd + 4 ] != "@retail@" || row.FindIndex( "brush-world" ) < 0 ) {
+					return false;
+				}
+				if ( &source == &outcastSetup &&
 					 ( row.FindIndex( "jk2-runners" ) < 0 || row.FindIndex( "jk2-next-base" ) >= 0 ||
 					   row.FindIndex( "jk2-player-kyle" ) < 0 || row.FindIndex( "skip-provisional-ramps" ) < 0 ) ) {
 					return false;
 				}
-			} else if ( i == restart - 1 ) {
-				if ( row.Num( ) != 8 || row[ 4 ] != "waypoints" || row[ 6 ] != stem || row[ 7 ] != "@retail@" ) {
+				scene = true;
+			} else if ( row[ cmd ] == "sight-grid" ) {
+				if ( grid || row.Num( ) != cmd + 3 || row[ cmd + 2 ] != stem ) {
 					return false;
 				}
-			} else if ( row.Num( ) != 7 || row[ 4 ] != "sight-grid" || row[ 6 ] != stem ) {
+				grid = true;
+			} else if ( row[ cmd ] == "waypoints" ) {
+				if ( !scene || waypoints || row.Num( ) != cmd + 4 || row[ cmd + 2 ] != stem ||
+					 row[ cmd + 3 ] != "@retail@" ) {
+					return false;
+				}
+				waypoints = true;
+			} else {
 				return false;
 			}
 		}
-		const char *suffixes[] = { ".map", ".entities.json", ".waypoints", ".script", ".sightgrid" };
-		for ( int i = 0; i < ( post ? 5 : 3 ); ++i ) {
-			if ( source.requirements.FindIndex( "maps/" + source.name + suffixes[ i ] ) < 0 ) {
-				return false;
+		if ( restart < 0 || first <= 0 || !scene || !Requires( ".map" ) || !Requires( ".entities.json" ) ||
+			 grid != Requires( ".sightgrid" ) || waypoints != Requires( ".waypoints" ) ) {
+			return false;
+		}
+		if ( academy ) {
+			return captions && voice && jobs && vegetation && Requires( ".script" ) && Requires( ".foliage" );
+		}
+		pending = restart;
+		return waypoints && ( &source != &outcastSetup ||
+							  ( grid && Requires( ".script" ) && restart + 1 == source.commands.Num( ) ) );
+	}
+
+	bool Covers( const idList<exportRecipe_t> &scenes ) const {
+		idDict supplied;
+		for ( int i = 0; i < recipe->requirements.Num( ); ++i ) {
+			supplied.Set( recipe->requirements[ i ], "1" );
+		}
+		for ( int i = 0; i < scenes.Num( ); ++i ) {
+			const Recipe &other = *scenes[ i ].recipe;
+			if ( recipe == &other ) {
+				continue;
+			}
+			const idStr prefix	 = "maps/" + other.name + ".";
+			idStr		captions = "lipsync/" + other.name + "_captions.lipsync";
+			captions.Replace( "jk3/", "jk3_" );
+			for ( int j = 0; j < other.requirements.Num( ); ++j ) {
+				const idStr &path = other.requirements[ j ];
+				if ( path.Cmpn( prefix, prefix.Length( ) ) && path != captions && !supplied.FindKey( path ) ) {
+					return false;
+				}
 			}
 		}
 		return true;
 	}
-};
-
-bool ExportOutcast( const char *base, q3converter::campaignOutput_t &output ) {
-	const Recipe				  *pit	 = Lookup( "jk2/pit" );
-	const q3converter::mapEntry_t *child = q3converter::FindMap( "jk2/pit2", "sp", false );
-	if ( !pit || outcastSetup.name.IsEmpty( ) || !child || !child->derived || pit->name != child->source ) {
-		common->Warning( "JKX Outcast setup requires Kejim Post, Pit and its Pit2 variant" );
-		return false;
-	}
-	for ( int i = 0; i < q3converter::MapCount( ); ++i ) {
-		const q3converter::mapEntry_t &map = q3converter::MapEntry( i );
-		if ( !idStr::Cmpn( map.id, "jk2/", 4 ) && q3converter::FindMap( map.id, "sp", false ) && pit->name != map.id &&
-			 outcastSetup.name != map.id && child != &map ) {
-			common->Warning( "JKX unsupported Outcast campaign recipe %s", map.id );
-			return false;
-		}
-	}
-	outcastRecipe_t scenes[ 2 ];
-	if ( !scenes[ 0 ].Read( outcastSetup, true ) || !scenes[ 1 ].Read( *pit, false ) ) {
-		common->Warning( "JKX incomplete Outcast campaign recipes" );
-		return false;
-	}
-	// The installer prefix includes Pit's actors, HUD and saber samples.
-	if ( !RunExportRows( outcastSetup, 0, scenes[ 0 ].first, scenes[ 0 ].restart, base, output ) ) {
-		return false;
-	}
-	for ( const outcastRecipe_t &scene : scenes ) {
-		if ( !output.SelectScene( scene.recipe->name ) ||
-			 !RunExportRows( *scene.recipe, scene.first, scene.restart, scene.restart, base, output ) ) {
-			common->Warning( "JKX failed to export campaign scene %s", scene.recipe->name.c_str( ) );
-			return false;
-		}
-	}
-	return output.SelectScene( NULL ) && CheckRecipeOutputs( outcastSetup, output ) &&
-		   CheckRecipeOutputs( *pit, output );
-}
-
-// The on-demand recipes are complete standalone exports. For installation,
-// keep their actual command rows and split at the authored dependency edges.
-bool AcademyCommand( const idStrList &row, const char *task, bool campaign ) {
-	return row.Num( ) >= 7 && row[ 0 ] == "command" && row[ 1 ] == "jkxQ3Convert" && row[ 2 ] == "--title" &&
-		   row[ 3 ] == "jk3" && row[ 4 ] == ( campaign ? "campaign-assets" : "--namespace" ) &&
-		   row[ 5 ] == ( campaign ? "@retail@" : "jk3" ) && row[ 6 ] == task;
-}
-
-struct academyRecipe_t {
-	const Recipe *recipe  = NULL;
-	int			  first	  = -1;
-	int			  tail	  = -1;
-	int			  restart = -1;
-
-	bool Read( const q3converter::mapEntry_t &map, bool followup ) {
-		recipe = Lookup( map.id );
-		if ( !recipe ) {
-			return false;
-		}
-		const idList<idStrList> &rows = recipe->commands;
-		const char				*stem = map.id + 4;
-		for ( int i = 0; i < rows.Num( ); ++i ) {
-			const idStrList &row = rows[ i ];
-			if ( row[ 0 ] == "restart" ) {
-				restart = i;
-				break;
-			}
-			if ( AcademyCommand( row, "movies", true ) ) {
-				if ( first >= 0 || row.Num( ) != 8 || row[ 7 ] != stem ) {
-					return false;
-				}
-				first = i + 1;
-			}
-		}
-		tail = restart - 3;
-		if ( first < 0 || tail <= first + 1 ) {
-			return false;
-		}
-		int i = first;
-		if ( followup ) {
-			const idStrList &grid = rows[ i++ ];
-			if ( !AcademyCommand( grid, "sight-grid", false ) || grid.Num( ) != 9 || grid[ 7 ] != "@bsp@" ||
-				 grid[ 8 ] != stem ) {
-				return false;
-			}
-		}
-		const idStrList &scene = rows[ i++ ];
-		if ( !AcademyCommand( scene, "scene", false ) || scene.Num( ) < 11 || scene[ 7 ] != "@bsp@" ||
-			 scene[ 8 ] != "0" || scene[ 9 ] != stem || scene[ 10 ] != "@retail@" ) {
-			return false;
-		}
-		const idStrList &link = rows[ tail - 1 ];
-		if ( !AcademyCommand( link, followup ? "captions" : "link-scene", true ) || link.Num( ) < 8 ||
-			 link[ 7 ] != stem || ( followup ? i != tail - 1 : i >= tail - 1 ) || link.Num( ) != 8 + tail - 1 - i ) {
-			return false;
-		}
-		for ( int j = 8; j < link.Num( ); ++j ) {
-			const idStrList &callback = rows[ i++ ];
-			if ( !AcademyCommand( callback, "icarus-translate", false ) || callback.Num( ) != 11 ||
-				 callback[ 9 ] != link[ j ] || callback[ 10 ] != "actor-spawn" ) {
-				return false;
-			}
-		}
-		const idStrList &voice		= rows[ tail ];
-		const idStrList &jobs		= rows[ tail + 1 ];
-		const idStrList &vegetation = rows[ tail + 2 ];
-		return AcademyCommand( voice, "voice", true ) && voice.Num( ) == 9 && voice[ 7 ] == "jaden_fmle" &&
-			   voice[ 8 ] == stem && jobs[ 0 ] == "jobs" && jobs[ 1 ] == "jobs/voice.txt" &&
-			   AcademyCommand( vegetation, "vegetation", true ) && vegetation.Num( ) == 8 && vegetation[ 7 ] == stem;
-	}
 
 	bool Run( int begin, int end, const char *base, q3converter::campaignOutput_t &output ) const {
-		return RunExportRows( *recipe, begin, end, restart, base, output, begin == tail );
+		if ( begin == end ) {
+			return true;
+		}
+		Recipe part;
+		part.name = recipe->name;
+		for ( int i = begin; i < end; ++i ) {
+			const int  index = part.commands.Append( recipe->commands[ i ] );
+			idStrList &row	 = part.commands[ index ];
+			if ( i >= pending && ( CampaignTask( row, "voice" ) || CampaignTask( row, "vegetation" ) ) ) {
+				// Omit the scene qualifier to consume every script and foliage set.
+				row.SetNum( row.Num( ) - 1 );
+			}
+		}
+		part.commands.Append( recipe->commands[ restart ] );
+		return RunCommands( part, "", 0, base, &output );
 	}
 };
 } // namespace
@@ -1081,45 +1093,58 @@ bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutp
 }
 
 bool ExportCampaign( const char *title, const char *base, q3converter::campaignOutput_t &output ) {
-	if ( !title || !base || !*base ) {
+	if ( !title || !base || !*base || ( idStr::Cmp( title, "jk2" ) && idStr::Cmp( title, "jk3" ) ) ||
+		 !LoadCatalog( ) ) {
 		return false;
 	}
-	if ( !idStr::Cmp( title, "jk2" ) ) {
-		return ExportOutcast( base, output );
-	}
-	if ( idStr::Cmp( title, "jk3" ) ) {
-		return false;
-	}
-	academyRecipe_t followup;
-	academyRecipe_t opening;
+	idList<exportRecipe_t> scenes;
 	for ( int i = 0; i < q3converter::MapCount( ); ++i ) {
 		const q3converter::mapEntry_t &map = q3converter::MapEntry( i );
-		if ( idStr::Cmpn( map.id, "jk3/", 4 ) || !q3converter::FindMap( map.id, "sp", false ) ) {
+		if ( idStr::Cmpn( map.id, title, 3 ) || !q3converter::FindMap( map.id, "sp", false ) ) {
 			continue;
 		}
-		const bool extra = !idStr::Cmp( map.id, "jk3/yavin1b" );
-		if ( ( !extra && idStr::Cmp( map.id, "jk3/yavin1" ) ) || !( extra ? followup : opening ).Read( map, extra ) ) {
-			common->Warning( "JKX unsupported or incomplete Academy recipe %s", map.id );
+		const Recipe *recipe = SceneDependencies( map );
+		if ( !recipe || ( !map.derived && !scenes.Alloc( ).Read( *recipe ) ) ) {
+			common->Warning( "JKX missing or invalid campaign prerequisites for %s", map.id );
 			return false;
 		}
 	}
-	if ( !followup.recipe || !opening.recipe ) {
-		common->Warning( "JKX Academy campaign requires both Yavin recipes" );
+	const exportRecipe_t *provider = NULL;
+	for ( int i = 0; i < scenes.Num( ); ++i ) {
+		if ( scenes[ i ].Covers( scenes ) ) {
+			provider = &scenes[ i ];
+			break;
+		}
+	}
+	if ( !provider ) {
+		common->Warning( "JKX no campaign recipe supplies all shared %s requirements", title );
 		return false;
 	}
-	// The follow-up's base jobs include the opening cast plus its own actors and ja03.
-	if ( !followup.Run( 0, followup.first, base, output ) ) {
+	if ( !provider->Run( 0, provider->first, base, output ) ) {
 		return false;
 	}
-	const academyRecipe_t *scenes[] = { &followup, &opening };
-	for ( const academyRecipe_t *scene : scenes ) {
-		if ( !output.SelectScene( scene->recipe->name ) || !scene->Run( scene->first, scene->tail, base, output ) ) {
-			common->Warning( "JKX failed to export campaign scene %s", scene->recipe->name.c_str( ) );
+	// The provider establishes shared declarations before the dependent scenes.
+	for ( int i = -1; i < scenes.Num( ); ++i ) {
+		if ( i >= 0 && provider == &scenes[ i ] ) {
+			continue;
+		}
+		const exportRecipe_t &scene	   = i < 0 ? *provider : scenes[ i ];
+		bool				  restored = false;
+		if ( !output.SelectScene( scene.recipe->name ) || !output.RestoreScene( scene.recipe->key, restored ) ||
+			 ( !restored && ( !scene.Run( scene.first, scene.pending, base, output ) || !output.RecordScene( ) ) ) ) {
+			common->Warning( "JKX failed to export campaign scene %s", scene.recipe->name.c_str( ) );
 			return false;
 		}
 	}
-	return output.SelectScene( NULL ) && followup.Run( followup.tail, followup.restart, base, output ) &&
-		   CheckRecipeOutputs( *followup.recipe, output ) && CheckRecipeOutputs( *opening.recipe, output );
+	if ( !output.SelectScene( NULL ) || !provider->Run( provider->pending, provider->restart, base, output ) ) {
+		return false;
+	}
+	for ( int i = 0; i < scenes.Num( ); ++i ) {
+		if ( !CheckRecipeOutputs( *scenes[ i ].recipe, output ) ) {
+			return false;
+		}
+	}
+	return true;
 }
 
 bool Prepare( const char *name ) {

@@ -217,6 +217,40 @@ class ReleaseMapTests(unittest.TestCase):
                              "effects/jk3/concussion_ring.fx"):
                     self.assertEqual(f'require "{path}"' in recipe, title == "jk3")
 
+    def test_grid_generation_tracks_compiler_inputs_per_scene(self):
+        names = ("jk2/pit", "jk2/pit2")
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
+            setup = Path(tmp)
+            root = setup / "content/jkx"
+            root.mkdir(parents=True)
+            for suffix in ("jkx0", "jkx3", "jk20", "jk21", "jk22", "jk23"):
+                (root / f"assets_{suffix}.pk4").write_bytes(suffix.encode())
+
+            def generations(second=b"pit2", second_key="b", revision="old"):
+                with ZipFile(root / "maps_jk2.pk4", "w") as archive:
+                    for name, data, key in zip(names, (b"pit", second), ("a", second_key), strict=True):
+                        archive.writestr(f"maps/{name}.map", data)
+                        archive.writestr(f"maps/{name}.rules.sha256", f"compile {key * 64}\n{revision}\n")
+                manifest = "".join(f"{package._file_hash(path)}  {path.name}\n"
+                                   for path in sorted(root.glob("*.pk4")))
+                (root / "installation.sha256").write_text(manifest, encoding="ascii")
+                return package._grid_generations(setup, names)
+
+            original = generations()
+            self.assertEqual(original, generations(revision="new"))
+            for changed in (generations(second=b"modified"), generations(second_key="c")):
+                self.assertEqual(original[names[0]], changed[names[0]])
+                self.assertNotEqual(original[names[1]], changed[names[1]])
+            (root / "assets_jkx0.pk4").write_bytes(b"shared")
+            shared = generations()
+            for name in names:
+                self.assertNotEqual(original[name], shared[name])
+            with (root / "maps_jk2.pk4").open("ab") as stream:
+                stream.write(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "Stale installed package"):
+                package._grid_generations(setup, names)
+
     def test_standalone_lighting_uses_each_playable_scene(self):
         import jkx_catalog
         names = jkx_catalog.lighting_maps()

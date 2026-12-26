@@ -175,6 +175,11 @@ def outcast_hud_outputs(recipe):
                    "materials/jk2/goggles_mask.mtr")
 
 
+def outcast_cast_outputs(recipe):
+    recipe.require("models/jk2/kyle_gameplay.md5mesh", "models/jk2/tavion.md5mesh",
+                   "models/jk2/tavion_idle.md5anim")
+
+
 def standalone_post():
     """Setup exports the standalone scene. Only the lazy worker runs dmap."""
     plan = package_jkx_windows.recipe()
@@ -185,6 +190,8 @@ def standalone_post():
             recipe.command(*cmd)
         recipe.require(*phase["outputs"])
     outcast_hud_outputs(recipe)
+    outcast_cast_outputs(recipe)
+    recipe.require("models/jk2/jan.md5mesh", "models/jk2/jan_ranged_attack.md5anim", "models/jk2/gonk.md5mesh")
     for cmd in plan["maps"][stem]["commands"]:
         recipe.command(*cmd)
     recipe.emit("restart")
@@ -242,6 +249,7 @@ def pit():
                         outcast_hud_outputs(recipe)
                     elif cmd[1] == "jk2-light-amp-goggles":
                         recipe.require(ADDITIONAL_OUTPUTS[cmd[1]])
+    outcast_cast_outputs(recipe)
     for cmd in plan["maps"]["pit"]["commands"]:
         recipe.command(*cmd)
     return recipe.compile("waypoints")
@@ -413,9 +421,18 @@ def academy(stem):
         recipe.campaign("voice", speaker)
         recipe.emit("jobs", "jobs/voice.txt")
     academy_cast(recipe, stem)
+    # Validate the same cast samples during export and offline map entry.
+    for family in ("jedi_tf", "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_zf"):
+        recipe.require(f"models/jk3/{family}.md5mesh")
+    for index in range(1, 13):
+        recipe.require(f"models/jk3/cin_student_{index}.md5mesh")
+    recipe.require("models/jk3/academy_pistol.md5mesh", "models/jk3/rosh_penin_walk.md5anim",
+                   "models/jk3/rosh_penin_run.md5anim", "models/jk3/rosh_penin_pull.md5anim",
+                   "models/jk3/yavin1b_cin_46.md5anim", "sound/jk3_rosh.sndshd", "sound/jk3_jaden_male.sndshd")
     movies = ("jk0101_sw", "ja01", "ja02")
     if stem == "yavin1b":
         movies += ("ja03",)
+        recipe.require("models/jk3/y1b_howler.md5mesh")
     for movie in movies:
         recipe.academy("roq", RETAIL, f"video/{movie}.roq", movie)
         recipe.require(f"video/jk3/{movie}.roq")

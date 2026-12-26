@@ -1,0 +1,109 @@
+# JKX map conversion rules
+
+Edit [the source rules](../../content/jkx/maprules) and stage them with
+`jkx-stage`. The client reads `jkx/maprules/<title>/<stem>.rules` next to
+the executable before mounting generated packs. Release archives carry
+the same files. Keep them outside generated PK4s. The source BSP basename
+selects the rules even when a survey writes a prefixed filename.
+
+Use the console to check syntax and print the dependency digest without
+converting or replacing any maps.
+
+```text
+jkxQ3Convert check-map-rules jk2/pit jk2/pit2 jk2/kejim_post jk2/kejim_base
+jkxQ3Convert check-map-rules jk3/yavin1 jk3/yavin1b jk3/academy1
+```
+
+This checks declarations. Selector counts, source attachments and final
+geometry require an actual conversion.
+
+## Syntax
+
+```text
+version 1
+map "jk2/pit2" extends "jk2/pit" {
+    rule "remove_light_4" final {
+        match entity { name "q3_light_4" }
+        require { classname "light" q3_source_entity "4" }
+        remove
+    }
+}
+```
+
+The example shows one operation from the complete Pit2 file. A derived
+scene consumes the parent's converted map once. Its parent must agree with
+the catalog. Use `include "shared/example"` to read
+`maprules/shared/example.rules` containing `version 1 fragment { … }`.
+The reader rejects repeated dependencies, cycles, unsafe path segments,
+unknown operations and duplicate rule names. Limits are 12 nested levels,
+64 files, 4 MiB per file, 8 MiB total and 8,192 rules per scene.
+
+A map can pin a source revision with `sha256 "<64 lowercase hex digits>"`.
+Otherwise a new BSP revision is accepted when the applicable selectors and
+guards pass. Use quoted values, including numbers. The converter interprets
+fields with native types. Rules cannot run console commands or game scripts.
+
+### Binding
+
+Use `bind` for source decisions needed before the map exists. The native
+consumer resolves each operation when it has its inputs. Keep the ICARUS
+translator, asset conversion, lighting calculations and hull maths in C++.
+
+| Operation | Examples in the shipped rules |
+| --- | --- |
+| scene, score | Player, prerequisites, music banks, aliases and cinematic inputs |
+| cast, model, animation, skin | Academy actor flags, role, equipment, skeleton, clip groups and skins |
+| source, bindScript, receiver, callback, clip | Kejim source identities, scripts, encounter and animation parameters |
+| lighting, removeLight | Supplemental fixtures and guarded retained-light edits |
+
+See [Kejim Post](../../content/jkx/maprules/jk2/kejim_post.rules) and
+[Academy1](../../content/jkx/maprules/jk3/academy1.rules) for complete examples.
+A new kind needs a native validator and a consumer. Match counts and
+`require` on source actors check the retail entities before runner emission.
+The scene exporter still enforces the supported script and equipment contracts.
+
+The migration is incomplete for Kejim. Some encounter adapters in
+`Q3Convert.cpp` still choose specific ICARUS paths and validate actor flags
+and targets in C++, including the mouse, probe and patrol encounters.
+Changing a selector alone cannot retarget those encounters yet.
+
+### Final map operations
+
+Final rules run in declaration order against Version 3 map text. A rule
+applies to a stable selection. Later rules see the result. The default is
+`expect 1`. Set an explicit positive count for multiple matches. `optional`
+also permits zero matches. A guard mismatch still fails. Use `override`
+only for a deliberate second write to the same property.
+
+- `match entity` compares spawnargs. Use `require { target "<absent>" }`
+  to reject an existing target. Use `set`, `remove`, a match-only assertion
+  or a standalone `create { classname "…" name "…" }`. Worldspawn is protected.
+- `match brush` and `match face` accept owner, classname, sourceBrush,
+  faces, local bounds, material and plane. A face can also specify a zero-based
+  index. Bounds use six coordinates. Plane equations use four coefficients
+  and a unit normal. Set an explicit absolute tolerance in each numeric
+  selector or guard that needs one. The default is exact.
+- Set a material on one face or a whole brush, replace a face plane, or
+  remove a face or brush. Changed hulls must retain a finite enclosed volume.
+  Preserve authored source guards before changing an indexed face.
+
+## Updating generated data
+
+The rule receipt in `maps/<title>/<stem>.rules.sha256` records file hashes
+in traversal order, including parent and fragment dependencies. Installation
+compatibility includes the applicable scene digests. The installer verifies
+the existing packs and publishes a replacement title map bank transactionally.
+
+A scene may reuse its pre-merge outputs from the previous verified bank when
+the source archives, handler versions, recipe and rules agree. Every member
+must still exist with the expected digest. A missing or transformed member
+requires regeneration. Shared prerequisites and campaign linking still run.
+Compilation uses a separate digest over the scene and shared map inputs.
+A rule-only change can leave compiled geometry valid.
+
+Loose publication uses a generated SHA-256 receipt or the existing campaign
+manifest. A changed or unverified working map is preserved. Compare the
+sibling `.regenerated.map` with the working copy before adopting changes.
+Normal Pit2 baking continues to use the current editor file. Rule files do
+not repair leaks automatically. Keep pointfiles until the underlying defect
+is understood and a fresh flood check verifies the correction.

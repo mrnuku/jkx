@@ -1,6 +1,7 @@
 // Keep scene-dependent declarations, attachments and geometry together.
 // A derived map inherits its parent's outputs and owns only its map text.
-static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char *base, const char *operation ) {
+static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char *base, const char *operation,
+						  const idDict &policy ) {
 	const char *stem = map.id + 4;
 	idCmdArgs	args;
 	args.AppendArg( "jkxQ3Convert" );
@@ -23,12 +24,12 @@ static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char
 			args.AppendArg( "surface-lights" );
 			args.AppendArg( "group-points" );
 		}
-		const bool post = !idStr::Cmp( map.options, "standalone_post" );
-		if ( post ) {
+		const bool runners = policy.GetBool( "standaloneRunners" );
+		if ( runners ) {
 			args.AppendArg( "jk2-runners" );
 		}
 		args.AppendArg( "brush-world" );
-		if ( post ) {
+		if ( runners ) {
 			args.AppendArg( "jk2-player-kyle" );
 			args.AppendArg( "skip-provisional-ramps" );
 		}
@@ -39,8 +40,13 @@ static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char
 
 static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const char *base, idStrList &paths,
 						   bool recipe ) {
-	const bool pit	 = !idStr::Cmp( map.options, "pit" );
-	const bool sight = !idStr::Cmp( map.options, "yavin1b" );
+	mapRules_t rules;
+	if ( !ReadMapRules( map.id, rules ) ) {
+		return false;
+	}
+	const bool routes = rules.scene.GetBool( "waypoints" );
+	const bool script = rules.scene.GetBool( "scriptOutput", "1" );
+	const bool sight  = rules.scene.GetBool( "sightGrid" );
 	{
 		idFileOverlayScope capture( store );
 		if ( recipe ) {
@@ -61,9 +67,9 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 #else
 			return false;
 #endif
-		} else if ( ( sight && !SceneCommand( store, map, base, "sight-grid" ) ) ||
-					!SceneCommand( store, map, base, "scene" ) ||
-					( pit && !SceneCommand( store, map, base, "waypoints" ) ) ) {
+		} else if ( ( sight && !SceneCommand( store, map, base, "sight-grid", rules.scene ) ) ||
+					!SceneCommand( store, map, base, "scene", rules.scene ) ||
+					( routes && !SceneCommand( store, map, base, "waypoints", rules.scene ) ) ) {
 			return false;
 		}
 	}
@@ -72,7 +78,8 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 	}
 	const idStr stem = idStr( "maps/" ) + map.id;
 	if ( paths.FindIndex( stem + ".map" ) < 0 || paths.FindIndex( stem + ".entities.json" ) < 0 ||
-		 ( pit && paths.FindIndex( stem + ".waypoints" ) < 0 ) || ( !pit && paths.FindIndex( stem + ".script" ) < 0 ) ||
+		 ( routes && paths.FindIndex( stem + ".waypoints" ) < 0 ) ||
+		 ( script && paths.FindIndex( stem + ".script" ) < 0 ) ||
 		 ( sight && paths.FindIndex( stem + ".sightgrid" ) < 0 ) ) {
 		common->Warning( "jkxQ3Convert: missing required outputs for %s", map.id );
 		return false;
@@ -172,11 +179,33 @@ static bool StageOutputs( publication_t &transaction, productIndex_t &index, sce
 	return true;
 }
 
+static bool StoreRuleReceipt( sceneStore_t &store, const mapEntry_t &map, bool installed = false ) {
+	mapRules_t rules;
+	if ( !ReadMapRules( map.id, rules ) ) {
+		return false;
+	}
+	if ( installed ) {
+		idStr digest;
+		if ( !store.CompileDigest( map, digest ) ) {
+			return false;
+		}
+		rules.manifest = idStr( "compile " ) + digest + "\n" + store.Record( map.id ) + rules.manifest;
+	}
+	return store.Store( idStr( "maps/" ) + map.id + ".rules.sha256",
+						reinterpret_cast<const byte *>( rules.manifest.c_str( ) ), rules.manifest.Length( ), map.id );
+}
+
 static bool StageScene( publication_t &transaction, productIndex_t &index, sceneStore_t &store, const mapEntry_t &map,
 						const idStrList &paths ) {
 	idStr name = map.id;
 	name.Replace( "/", "_" );
-	return StageOutputs( transaction, index, store, paths, "maps_" + name + ".pk4", map.id, SceneSettings( map ),
+	idStrList members = paths;
+	if ( !StoreRuleReceipt( store, map ) ) {
+		return false;
+	}
+	members.Append( idStr( "maps/" ) + map.id + ".rules.sha256" );
+	members.Sort( );
+	return StageOutputs( transaction, index, store, members, "maps_" + name + ".pk4", map.id, SceneSettings( map ),
 						 HandlerVersion( map.options ) );
 }
 
@@ -185,9 +214,8 @@ static bool StageScene( publication_t &transaction, productIndex_t &index, scene
 static bool BuildDerivedScene( sceneStore_t &store, const mapEntry_t &derived ) {
 	idList<byte> source;
 	idStr		 variant;
-	if ( idStr::Cmp( derived.options, "standalone_pit2" ) ||
-		 !store.Fetch( idStr( "maps/" ) + derived.source + ".map", source ) ||
-		 !BuildPitVariant( reinterpret_cast<const char *>( source.Ptr( ) ), source.Num( ), variant ) ) {
+	if ( !derived.derived || !store.Fetch( idStr( "maps/" ) + derived.source + ".map", source ) ||
+		 !ApplyMapRules( derived.id, reinterpret_cast<const char *>( source.Ptr( ) ), source.Num( ), variant ) ) {
 		common->Warning( "jkxQ3Convert: failed to derive %s from %s", derived.id, derived.source );
 		return false;
 	}
@@ -262,6 +290,8 @@ static bool ReuseSceneAudio( const idList<byte> &input, idFile &file, uint64_t l
 	return true;
 }
 
+#include "Q3SceneReuse.inl"
+
 #ifdef JKX_SETUP
 // Image equality does not imply the same asset. Use the actual winning
 // member (including extension fallback), then check its content.
@@ -286,6 +316,7 @@ static bool InstalledImage( const char *source, const idList<byte> &bytes, idStr
 	}
 	path = member.path;
 	owner.installedImages.SetInt( path, index );
+	owner.sceneBindings.SetInt( path, index + 1 );
 	return true;
 }
 
@@ -331,6 +362,7 @@ static bool InstalledSound( const char *path, bool &found ) {
 			const productMember_t &member = media.members[ i ];
 			if ( !member.path.Cmp( path ) && media.volumes.FindKey( member.owner ) ) {
 				parent->installedSounds.SetInt( path, i );
+				parent->sceneBindings.SetInt( path, -i - 1 );
 				found = true;
 				return true;
 			}
@@ -677,7 +709,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 	sceneMedia_t media;
 	idStrList	 items;
 	idStrList	 itemProducts;
-	if ( install && !StageInstallMedia( transaction, index, media, title, assets, items ) ) {
+	if ( install && ( !store.BeginReuse( base, archives, title, index ) ||
+					  !StageInstallMedia( transaction, index, media, title, assets, items ) ) ) {
 		return false;
 	}
 	{
@@ -694,6 +727,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		const bool exported	  = ( !install || ExportInstalledEffects( base, assets ) ) &&
 								( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
 								jkxSetup::ExportCampaign( title, base, store );
+		store.CloseReuse( );
 		context.recipe		  = NULL;
 		context.media		  = NULL;
 		context.installedOutput = NULL;
@@ -714,9 +748,14 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		}
 		for ( int i = 0; i < MapCount( ); ++i ) {
 			const mapEntry_t &map = MapEntry( i );
-			if ( !idStr::Cmpn( map.id, title, 3 ) && FindMap( map.id, "sp", false ) &&
-				 !idStr::Cmp( map.options, "standalone_post" ) &&
-				 !FitSceneLighting( store, map, assets, base, install ) ) {
+			if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
+				continue;
+			}
+			mapRules_t rules;
+			if ( !ReadMapRules( map.id, rules ) ) {
+				return false;
+			}
+			if ( rules.scene.GetBool( "fitLighting" ) && !FitSceneLighting( store, map, assets, base, install ) ) {
 				common->Warning( "jkxQ3Convert: portal lighting fit failed for %s", map.id );
 				return false;
 			}
@@ -738,10 +777,17 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 			 !store.HasOutput( idStr( "maps/" ) + map.id + ".map" ) ) {
 			return false;
 		}
+		if ( install && !StoreRuleReceipt( store, map, true ) ) {
+			return false;
+		}
 		if ( !install && ( !store.Paths( paths, map.id ) || !StageScene( transaction, index, store, map, paths ) ) ) {
 			return false;
 		}
-		settings += SceneSettings( map ) + "\n";
+		const idStr recipe = SceneSettings( map );
+		if ( recipe.IsEmpty( ) ) {
+			return false;
+		}
+		settings += recipe + "\n";
 		if ( install ) {
 			settings += va( "%s %d\n", map.id, HandlerVersion( map.options ) );
 		}
@@ -760,7 +806,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		index.compatibility.Set( title, compatibility );
 	}
 	return store.Paths( paths, "", install ? sceneStore_t::group_t::ASSETS : sceneStore_t::group_t::ORIGINAL ) &&
-		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
+		   StageOutputs( transaction, index, store, paths, leaf, title, install ? idStr( title ) : settings,
+						 campaignVersion ) &&
 		   CommitProducts( transaction, index );
 }
 #endif

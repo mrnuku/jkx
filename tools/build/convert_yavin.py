@@ -7,12 +7,14 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
 from convert_kejim_campaign import (bake_scene_grid, collect_campaign_batch, export_movement_media,
                                     native_run, require_file)
 from jkx_sources import retail_archives
+from loose_map import digest as loose_digest, guard as guard_loose_map, review
 from shared_images import dependencies as shared_images
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -495,6 +497,9 @@ def publish_arena_sound_file(installed, receipt, title, group):
 
 def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
     keys = list(keys)
+    for key in keys:
+        if key.endswith(".map"):
+            guard_loose_map(game / key, installed / key, previous.get(key))
     keys.extend(key for key in shared_images(game, installed, keys) if key not in keys)
     promoted = []
     try:
@@ -728,6 +733,43 @@ def refresh_model_bindings(stem, game, installed, pending, command):
             asset = game / key
             if asset.is_file() and sha256(asset.read_bytes()).hexdigest() == first[key]:
                 asset.unlink()
+
+
+SCENE_OPTIONS = ["trim-lights", "8", "64", "surface-lights", "group-points", "brush-world"]
+
+
+def guard_academy_map(args, members, base):
+    """Export a review copy without parking edited maps, touching the cast or running dmap."""
+    key = f"maps/jk3/{args.map}.map"
+    dest = RUNTIME / "jkx" / key
+    if dest.is_symlink() or dest.resolve() != dest:
+        raise FileExistsError(dest)
+    if not dest.exists():
+        return
+    receipt = ROOT / f".tmp/jkx/{args.map}-published.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
+    if args.step == "publish":
+        guard_loose_map(PROFILE / "jkx" / key, dest, previous.get(key))
+        return
+    if loose_digest(dest) == previous.get(key):
+        return
+
+    # A survey isolates writes from the mounted loose scene. Keep the same
+    # source stem and conversion settings as the normal scene export.
+    from inventory_jkx_pk3 import CLIENT
+    with tempfile.TemporaryDirectory(prefix="map-review-", dir=PROFILE) as directory:
+        profile = Path(directory)
+        cache = profile / "cache"
+        cache.mkdir()
+        source = profile / f"{args.map}.bsp"
+        source.write_bytes(read_member(members[f"maps/{args.map}.bsp"]))
+        command = ["+jkxQ3Convert", "--title", "jk3", "survey", str(source), "0", args.map, str(base), *SCENE_OPTIONS]
+        log = native_run(CLIENT, RUNTIME, args.q4.resolve(strict=True), profile, cache, "map-review",
+                         command, 1800, render_api="vulkan")
+        if "jkxQ3Convert: staged " not in log:
+            raise RuntimeError(f"Native review export failed. Preserved {dest}")
+        candidate = review(profile / "jkx" / key, dest)
+    raise FileExistsError(f"Unverified or edited map {dest}. Review {candidate}")
 
 
 def refresh_scene(args):
@@ -1680,6 +1722,8 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step in ("refresh", "publish"):
+        guard_academy_map(args, members, base)
     if args.step == "footsteps":
         publish_character_voice(base, run, "footsteps")
         return
@@ -2130,8 +2174,7 @@ def main():
             if args.step == "sight-grid":
                 promote_scene(PROFILE / "jkx", RUNTIME / "jkx", [key], previous, receipt)
                 return
-        run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), "trim-lights", "8",
-                                        "64", "surface-lights", "group-points", "brush-world"])
+        run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), *SCENE_OPTIONS])
         require_file(maps / f"{stem}.map")
         require_file(maps / f"{stem}.script")
         native_programs(stem, maps, inventory(stem, members, maps))

@@ -87,6 +87,11 @@ def packed_scenes(q4, base, logs, variant, members):
         for name, contents in packs.items():
             if f'"{name}"' not in cfg:
                 raise ValueError(f"Missing package record for {name}")
+            scene = "jk2/pit2" if name.endswith("_pit2.pk4") else "jk2/pit"
+            deps = [scene, "jk2/pit"] if scene.endswith("pit2") else [scene]
+            receipt = "jkx.maprules.1\n" + "".join(
+                f"{key} {sha256_file(RUNTIME / 'jkx/maprules' / (key + '.rules'))}\n" for key in deps)
+            contents = {**contents, f"maps/{scene}.rules.sha256": hashlib.sha256(receipt.encode()).hexdigest()}
             with ZipFile(root / name) as archive:
                 if sorted(archive.namelist()) != sorted(contents):
                     delta = sorted(set(archive.namelist()) ^ contents.keys())

@@ -390,6 +390,18 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 			read += received;
 		}
 	}
+	outputNamespace.ruleStem[ 0 ] = 0;
+	if ( scene ) {
+		idStr path = sourceBsp;
+		path.BackSlashesToSlashes( );
+		idStr sourceName;
+		path.ExtractFileBase( sourceName );
+		sourceName.ToLower( );
+		if ( sourceName.Length( ) >= int( sizeof( outputNamespace.ruleStem ) ) ) {
+			return;
+		}
+		idStr::Copynz( outputNamespace.ruleStem, sourceName, sizeof( outputNamespace.ruleStem ) );
+	}
 	bspView_t bsp;
 	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {
 		common->Warning( "jkxQ3Convert: %s (lump %d, record %d)", bspView_t::ErrorText( bsp.Diagnostic( ).error ),

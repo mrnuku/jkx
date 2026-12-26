@@ -1,0 +1,378 @@
+version 1
+map "jk2/kejim_post" {
+    rule "post_music" bind { match score { name "kejim_post" } set { bank "kejim_score" } }
+    rule "base_music" bind { match score { name "kejim_base" } set { bank "kejim_score" } }
+    rule "campaign" bind { match scene { name "kejim_post" } set { allowPlayer "1" standaloneRunners "1" fitLighting "1" playerBsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" } }
+    rule "fixture_glow" bind {
+        match lighting { bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }
+        set { supplemental "1" }
+        optional
+    }
+
+    rule "booth_officer" bind {
+        match bindScript { index "335" classname "NPC_Imperial" mask "65535" flags "1" }
+        require {
+            targetname "patroling1" NPC_targetname "imp_booth1" message "goodie"
+            spawnscript "kejim_post/imp_spawn1" angerscript "kejim_post/anger_booth"
+        }
+        set {
+            def "post_booth_officer" pairs "9" asset "def/post_booth.def"
+            spawnscript "post_booth_officer" angerscript "post_booth_anger"
+        }
+    }
+    rule "booth_patrol" bind {
+        match bindScript { index "97" classname "NPC_Stormtrooper" mask "65535" flags "0" }
+        require {
+            targetname "patroling1" NPC_targetname "hall_patrol1"
+            spawnscript "kejim_post/all_clear" angerscript "kejim_post/anger_booth"
+        }
+        set {
+            def "stormtrooper" pairs "7" sounds "1"
+            spawnscript "post_booth_patrol" angerscript "post_booth_anger"
+        }
+    }
+
+    // Retail #315 uses the singular alias at byte 524. The plural alias
+    // activated the real jets at byte 91. Do not synthesize a receiver.
+    rule "unused_alias" bind { match receiver { alias "broken_pipe_fx" } set { absent "1" } }
+    rule "runner_12" bind {
+        match receiver { index "12" alias "run_kyle_safe" }
+        set { script "scripts/kejim_post/kyle_safe.ibi" length "510" sha256 "408778219071c07dca4f582262d4608af7bb9b820f3e434e3707c0aa5b85d2cc" }
+    }
+    rule "runner_315" bind {
+        match receiver { index "315" alias "run_explosion_timer" }
+        set { script "scripts/kejim_post/walkway_explosion.ibi" length "1006" sha256 "3525cd6ecd1a33ab2f121aeda59b62697662cf18b57f26351e016796ef931680" }
+    }
+    rule "runner_1789" bind {
+        match receiver { index "1789" alias "run_hall_fall" }
+        set { script "scripts/kejim_post/hall_fall.ibi" length "3606" sha256 "85cfdd45e0ce8479b0388ad34aa78819d346c485e71b8118229eb24df8757cb8" }
+    }
+    rule "receiver_13" bind { match receiver { index "13" alias "broken_pipes" } set { required "1" } }
+    rule "receiver_14" bind { match receiver { index "14" alias "broken_pipes" } set { required "1" } }
+    rule "receiver_15" bind { match receiver { index "15" alias "broken_pipes" } set { required "1" } }
+    rule "receiver_18" bind { match receiver { index "18" alias "run_hall_fall" } set { required "1" } }
+    rule "receiver_19" bind { match receiver { index "19" alias "ww_death" } set { required "1" } }
+    rule "receiver_33" bind { match receiver { index "33" alias "ww_death" } set { required "1" } }
+    rule "receiver_306" bind { match receiver { index "306" alias "spawn_squad14" } set { required "1" } }
+    rule "receiver_316" bind { match receiver { index "316" alias "run_explosion_timer" } set { required "1" } }
+    rule "receiver_855" bind { match receiver { index "855" alias "ww1_troop1" } set { required "1" } }
+    rule "receiver_1552" bind { match receiver { index "1552" alias "fuel_smoke2" } set { required "1" } }
+    rule "receiver_1696" bind { match receiver { index "1696" alias "fuel_pipe_fx" } set { required "1" } }
+    rule "receiver_1698" bind { match receiver { index "1698" alias "fuel_pipe_fx" } set { required "1" } }
+    rule "receiver_1770" bind { match receiver { index "1770" alias "hall_trail" } set { required "1" } }
+    rule "receiver_1779" bind { match receiver { index "1779" alias "sound1" } set { required "1" } }
+    rule "receiver_1780" bind { match receiver { index "1780" alias "hall2_chunk1" } set { required "1" } }
+    rule "receiver_1781" bind { match receiver { index "1781" alias "hall2b" } set { required "1" } }
+    rule "receiver_1782" bind { match receiver { index "1782" alias "broken_hall1" } set { required "1" } }
+    rule "receiver_1783" bind { match receiver { index "1783" alias "broken_hall1" } set { required "1" } }
+    rule "receiver_1784" bind { match receiver { index "1784" alias "broken_hall1" } set { required "1" } }
+    rule "receiver_1785" bind { match receiver { index "1785" alias "hall_floor1" } set { required "1" } }
+    rule "receiver_1786" bind { match receiver { index "1786" alias "hall_floor1" } set { required "1" } }
+    rule "receiver_1788" bind { match receiver { index "1788" alias "hall_fall_cam1" } set { required "1" } }
+    rule "receiver_1805" bind { match receiver { index "1805" alias "hall_floor2" } set { required "1" } }
+    rule "receiver_1806" bind { match receiver { index "1806" alias "hall_floor3" } set { required "1" } }
+    rule "receiver_1807" bind { match receiver { index "1807" alias "hall_floor4" } set { required "1" } }
+    rule "receiver_1809" bind { match receiver { index "1809" alias "broken_hall1" } set { required "1" } }
+    rule "receiver_1810" bind { match receiver { index "1810" alias "hall_floor2" } set { required "1" } }
+    rule "receiver_1811" bind { match receiver { index "1811" alias "hall2_exp1" } set { required "1" } }
+    rule "receiver_1812" bind { match receiver { index "1812" alias "hall2_exp1" } set { required "1" } }
+    rule "receiver_1813" bind { match receiver { index "1813" alias "hall2_exp1" } set { required "1" } }
+    rule "receiver_1815" bind { match receiver { index "1815" alias "bhall_boom" } set { required "1" } }
+    rule "receiver_1816" bind { match receiver { index "1816" alias "hall_smoke" } set { required "1" } }
+    rule "receiver_1818" bind { match receiver { index "1818" alias "hall_smoke" } set { required "1" } }
+    rule "receiver_1827" bind { match receiver { index "1827" alias "pipes_explode1" } set { required "1" } }
+    rule "receiver_1829" bind { match receiver { index "1829" alias "broken_pipes_fx" } set { required "1" } }
+    rule "receiver_1831" bind { match receiver { index "1831" alias "broken_pipes_fx" } set { required "1" } }
+    rule "receiver_1832" bind { match receiver { index "1832" alias "ww_fake_kyle" } set { required "1" } }
+    rule "receiver_1836" bind { match receiver { index "1836" alias "bridge_death_fx1" } set { required "1" } }
+    rule "receiver_1837" bind { match receiver { index "1837" alias "bridge_death_fx2" } set { required "1" } }
+    rule "door_942" bind {
+        match removeLight { index "942" target "doorlight1" bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }
+        set { fixture "261" reason "Authored doorway spot duplicates the masked wall-fixture heads" }
+    }
+    rule "door_943" bind {
+        match removeLight { index "943" target "doorlight2" bsp "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" }
+        set { fixture "261" reason "Authored doorway spot duplicates the masked wall-fixture heads" }
+    }
+    rule "audio_146" bind {
+        match source { index "146" classname "target_speaker" profile "audio" }
+        set { alias "conr_run" sourceKey "noise" sourceValue "sound/movers/switches/switch1.mp3" sample "sound/movers/switches/switch1.mp3" flags "0" music "0" }
+    }
+    rule "audio_326" bind {
+        match source { index "326" classname "target_speaker" profile "audio" }
+        set { alias "defense_alarm_sound" sourceKey "noise" sourceValue "sound/ambience/prototype/alarm1.mp3" sample "sound/ambience/prototype/alarm1.mp3" flags "2" music "0" }
+    }
+    rule "audio_644" bind {
+        match source { index "644" classname "target_speaker" profile "audio" }
+        set { alias "alarm_speaker" sourceKey "noise" sourceValue "sound/ambience/prototype/alarm1.wav" sample "sound/ambience/prototype/alarm1.mp3" flags "2" music "0" }
+    }
+    rule "audio_866" bind {
+        match source { index "866" classname "target_speaker" profile "audio" }
+        set { alias "core_energy_sound" sourceKey "noise" sourceValue "sound/effects/electric_beam_lp.wav" sample "sound/effects/electric_beam_lp.wav" flags "2" music "0" }
+    }
+    rule "audio_1779" bind {
+        match source { index "1779" classname "target_speaker" profile "audio" }
+        set { alias "sound1" sourceKey "noise" sourceValue "sound/effects/explode10.wav" sample "sound/effects/explode10.wav" flags "4" music "0" }
+    }
+    rule "audio_96" bind {
+        match source { index "96" classname "target_speaker" profile "audio" }
+        set { alias "gen_fx" sourceKey "noise" sourceValue "sound/ambience/cairn/cairn_zap.wav" sample "sound/ambience/cairn/cairn_zap.wav" flags "2" music "0" }
+    }
+    rule "audio_6" bind {
+        match source { index "6" classname "target_speaker" profile "audio" }
+        set { alias "generator_force_field" sourceKey "noise" sourceValue "sound/movers/doors/forcefield_lp.wav" sample "sound/movers/doors/forcefield_lp.wav" flags "1" music "0" }
+    }
+    rule "audio_1843" bind {
+        match source { index "1843" classname "target_speaker" profile "audio" }
+        set { alias "generator_force_field" sourceKey "noise" sourceValue "sound/movers/doors/forcefield_off.mp3" sample "sound/movers/doors/forcefield_off.mp3" flags "8" music "0" }
+    }
+    rule "audio_1845" bind {
+        match source { index "1845" classname "target_speaker" profile "audio" }
+        set { alias "exit_force_field" sourceKey "noise" sourceValue "sound/movers/doors/forcefield_lp.wav" sample "sound/movers/doors/forcefield_lp.wav" flags "1" music "0" }
+    }
+    rule "donor_348" bind {
+        match source { index "348" classname "NPC_Stormtrooper" profile "donor" }
+        set { yaw "360" target "" alias "st_alert1" spawn "2_point_patrol" anger "" firstGoal "emplaced_gun2" secondGoal "investigate_bigdoor" delayMilliseconds "2000" }
+    }
+    rule "donor_350" bind {
+        match source { index "350" classname "NPC_Imperial" profile "donor" }
+        set { yaw "270" target "outside_troops" alias "imp_alert" spawn "" anger "anger_inspect" firstGoal "" secondGoal "" delayMilliseconds "0" }
+    }
+    rule "donor_783" bind {
+        match source { index "783" classname "NPC_Stormtrooper" profile "donor" }
+        set { yaw "90" target "" alias "st_alert2" spawn "" anger "" firstGoal "" secondGoal "" delayMilliseconds "0" }
+    }
+    rule "donor_784" bind {
+        match source { index "784" classname "NPC_Stormtrooper" profile "donor" }
+        set { yaw "135" target "" alias "st_alert3" spawn "2_point_patrol" anger "attack_kyle" firstGoal "st_patrol5" secondGoal "shoot_bigdoor" delayMilliseconds "2000" }
+    }
+    rule "donor_790" bind {
+        match source { index "790" classname "NPC_Stormtrooper" profile "donor" }
+        set { yaw "45" target "outside_troops" alias "outside" spawn "2_point_patrol" anger "attack_jan" firstGoal "st_patrol6" secondGoal "investigate_bigdoor2" delayMilliseconds "0" }
+    }
+    rule "donor_801" bind {
+        match source { index "801" classname "NPC_Stormtrooper" profile "donor" }
+        set { yaw "180" target "outside_troops" alias "outside" spawn "nearest" anger "" firstGoal "" secondGoal "" delayMilliseconds "0" }
+    }
+    rule "donor_857" bind {
+        match source { index "857" classname "NPC_Stormtrooper" profile "donor" }
+        set { yaw "45" target "outside_troops" alias "outside" spawn "" anger "attack_jan" firstGoal "" secondGoal "" delayMilliseconds "0" }
+    }
+    rule "troop_181" bind {
+        match source { index "181" classname "NPC_Imperial" profile "troop" }
+        set { flags "1" firstGoal "st_go3" secondGoal "st_go2" delayMilliseconds "2000" }
+    }
+    rule "troop_308" bind {
+        match source { index "308" classname "NPC_Stormtrooper" profile "troop" }
+        set { flags "0" firstGoal "catwalk1" delayMilliseconds "2500" }
+    }
+    rule "troop_846" bind {
+        match source { index "846" classname "NPC_Stormtrooper" profile "troop" }
+        set { flags "768" firstGoal "st_go2" delayMilliseconds "3250" }
+    }
+    rule "troop_847" bind {
+        match source { index "847" classname "NPC_Stormtrooper" profile "troop" }
+        set { flags "256" firstGoal "st_go1" delayMilliseconds "3250" }
+    }
+    rule "troop_848" bind {
+        match source { index "848" classname "NPC_Stormtrooper" profile "troop" }
+        set { flags "0" firstGoal "catwalk2" delayMilliseconds "2500" }
+    }
+    rule "troop_816" bind {
+        match source { index "816" classname "NPC_Stormtrooper" profile "troop" }
+        set { flags "256" firstGoal "door1" delayMilliseconds "0" }
+    }
+    rule "troop_817" bind {
+        match source { index "817" classname "NPC_Stormtrooper" profile "troop" }
+        set { flags "768" firstGoal "door2" delayMilliseconds "750" }
+    }
+    rule "troop_1686" bind {
+        match source { index "1686" classname "NPC_Stormtrooper" profile "troop" }
+        set { flags "0" firstGoal "door1" delayMilliseconds "1500" }
+    }
+    rule "walkway_1782" bind {
+        match source { index "1782" classname "func_usable" profile "walkway" }
+        set { model "413" flags "0" firstSurface "14968" surfaceCount "35" firstBrush "6698" brushCount "6" alias "broken_hall1" replacement "1" }
+    }
+    rule "walkway_1783" bind {
+        match source { index "1783" classname "func_usable" profile "walkway" }
+        set { model "414" flags "1" firstSurface "15003" surfaceCount "14" firstBrush "6704" brushCount "3" alias "broken_hall1" replacement "1" }
+    }
+    rule "walkway_1784" bind {
+        match source { index "1784" classname "func_usable" profile "walkway" }
+        set { model "415" flags "1" firstSurface "15017" surfaceCount "30" firstBrush "6707" brushCount "4" alias "broken_hall1" replacement "1" }
+    }
+    rule "walkway_1785" bind {
+        match source { index "1785" classname "func_breakable" profile "walkway" }
+        set { model "416" flags "1" firstSurface "15047" surfaceCount "0" firstBrush "6711" brushCount "1" alias "hall_floor1" replacement "0" }
+    }
+    rule "walkway_1786" bind {
+        match source { index "1786" classname "func_breakable" profile "walkway" }
+        set { model "417" flags "1" firstSurface "15047" surfaceCount "18" firstBrush "6712" brushCount "3" alias "hall_floor1" replacement "0" }
+    }
+    rule "walkway_1805" bind {
+        match source { index "1805" classname "func_breakable" profile "walkway" }
+        set { model "433" flags "2049" firstSurface "15191" surfaceCount "18" firstBrush "6750" brushCount "3" alias "hall_floor2" replacement "0" }
+    }
+    rule "walkway_1806" bind {
+        match source { index "1806" classname "func_breakable" profile "walkway" }
+        set { model "434" flags "2049" firstSurface "15209" surfaceCount "18" firstBrush "6753" brushCount "3" alias "hall_floor3" replacement "0" }
+    }
+    rule "walkway_1807" bind {
+        match source { index "1807" classname "func_breakable" profile "walkway" }
+        set { model "435" flags "1" firstSurface "15227" surfaceCount "18" firstBrush "6756" brushCount "3" alias "hall_floor4" replacement "0" }
+    }
+    rule "walkway_1809" bind {
+        match source { index "1809" classname "func_usable" profile "walkway" }
+        set { model "436" flags "1" firstSurface "15245" surfaceCount "35" firstBrush "6759" brushCount "6" alias "broken_hall1" replacement "1" }
+    }
+    rule "pulse_1552" bind {
+        match source { index "1552" classname "fx_runner" profile "pulse" }
+        set { aimEntity "1553" alias "fuel_smoke2" aimAlias "t336" delay "200" jitter "0" large "0" }
+    }
+    rule "pulse_1554" bind {
+        match source { index "1554" classname "fx_runner" profile "pulse" }
+        set { aimEntity "1555" alias "fuel_smoke" aimAlias "t337" delay "200" jitter "0" large "0" }
+    }
+    rule "pulse_1696" bind {
+        match source { index "1696" classname "fx_runner" profile "pulse" }
+        set { aimEntity "1697" alias "fuel_pipe_fx" aimAlias "t360" delay "2500" jitter "750" large "0" }
+    }
+    rule "pulse_1698" bind {
+        match source { index "1698" classname "fx_runner" profile "pulse" }
+        set { aimEntity "1699" alias "fuel_pipe_fx" aimAlias "t361" delay "3100" jitter "500" large "0" }
+    }
+    rule "pulse_1829" bind {
+        match source { index "1829" classname "fx_runner" profile "pulse" }
+        set { aimEntity "1828" alias "broken_pipes_fx" aimAlias "steam_aim2" delay "200" jitter "0" large "1" }
+    }
+    rule "pulse_1831" bind {
+        match source { index "1831" classname "fx_runner" profile "pulse" }
+        set { aimEntity "1830" alias "broken_pipes_fx" aimAlias "steam_aim3" delay "200" jitter "0" large "1" }
+    }
+    rule "smoke_948" bind {
+        match source { index "948" classname "fx_runner" profile "smoke" }
+        set { aimEntity "249" aimAlias "steam_aim" }
+    }
+    rule "smoke_1556" bind {
+        match source { index "1556" classname "fx_runner" profile "smoke" }
+        set { aimEntity "1557" aimAlias "t338" }
+    }
+    rule "steam_1816" bind {
+        match source { index "1816" classname "fx_runner" profile "steam" }
+        set { alias "hall_smoke" target "t4" targetEntity "1771" }
+    }
+    rule "steam_1818" bind {
+        match source { index "1818" classname "fx_runner" profile "steam" }
+        set { alias "hall_smoke" target "t5" targetEntity "1817" }
+    }
+    rule "steam_1820" bind {
+        match source { index "1820" classname "fx_runner" profile "steam" }
+        set { alias "bhall_smoke" target "t371" targetEntity "1819" }
+    }
+    rule "steam_1822" bind {
+        match source { index "1822" classname "fx_runner" profile "steam" }
+        set { alias "bhall_smoke" target "t372" targetEntity "1821" }
+    }
+    rule "steam_1824" bind {
+        match source { index "1824" classname "fx_runner" profile "steam" }
+        set { alias "bhall_smoke" target "t373" targetEntity "1823" }
+    }
+    rule "steam_1826" bind {
+        match source { index "1826" classname "fx_runner" profile "steam" }
+        set { alias "bhall_smoke" target "t9" targetEntity "604" }
+    }
+    rule "explosion_1810" bind {
+        match source { index "1810" classname "fx_runner" profile "explosion" }
+        set { alias "hall_floor2" sourceEffect "env/huge_explosion" nativeEffect "0" }
+    }
+    rule "explosion_1811" bind {
+        match source { index "1811" classname "fx_runner" profile "explosion" }
+        set { alias "hall2_exp1" sourceEffect "explosion1" nativeEffect "1" }
+    }
+    rule "explosion_1812" bind {
+        match source { index "1812" classname "fx_runner" profile "explosion" }
+        set { alias "hall2_exp1" sourceEffect "explosion1" nativeEffect "1" }
+    }
+    rule "explosion_1813" bind {
+        match source { index "1813" classname "fx_runner" profile "explosion" }
+        set { alias "hall2_exp1" sourceEffect "explosion1" nativeEffect "1" }
+    }
+    rule "explosion_1815" bind {
+        match source { index "1815" classname "fx_runner" profile "explosion" }
+        set { alias "bhall_boom" sourceEffect "env/huge_explosion" nativeEffect "0" }
+    }
+    rule "explosion_811" bind {
+        match source { index "811" classname "fx_runner" profile "explosion" }
+        set { alias "generator_explosion1" sourceEffect "env/ion_cannon_explosion" nativeEffect "2" }
+    }
+    rule "explosion_812" bind {
+        match source { index "812" classname "fx_runner" profile "explosion" }
+        set { alias "generator_explosion2" sourceEffect "tripmine/explosion" nativeEffect "3" }
+    }
+    rule "explosion_813" bind {
+        match source { index "813" classname "fx_runner" profile "explosion" }
+        set { alias "generator_explosion3" sourceEffect "tripmine/explosion" nativeEffect "3" }
+    }
+    rule "explosion_1827" bind {
+        match source { index "1827" classname "fx_runner" profile "explosion" }
+        set { alias "pipes_explode1" sourceEffect "env/ion_cannon_explosion" nativeEffect "2" }
+    }
+    rule "explosion_1836" bind {
+        match source { index "1836" classname "fx_runner" profile "explosion" }
+        set { alias "bridge_death_fx1" sourceEffect "env/huge_explosion" nativeEffect "0" }
+    }
+    rule "explosion_1837" bind {
+        match source { index "1837" classname "fx_runner" profile "explosion" }
+        set { alias "bridge_death_fx2" sourceEffect "env/huge_explosion" nativeEffect "0" }
+    }
+    rule "post_squad_ambush_officer" bind { match callback { group "squad" script "kejim_post/ambush_officer" } set { stem "post_squad_ambush_officer" navWait "1" aim "0" } }
+    rule "post_squad_go" bind { match callback { group "squad" script "kejim_post/generic_go" } set { stem "post_squad_go" navWait "1" aim "0" } }
+    rule "post_squad_go_stand" bind { match callback { group "squad" script "kejim_post/generic_go_stand" } set { stem "post_squad_go_stand" navWait "1" aim "0" } }
+    rule "post_squad_go_silent" bind { match callback { group "squad" script "kejim_post/generic_go_silent" } set { stem "post_squad_go_silent" navWait "1" aim "0" } }
+    rule "post_squad_stand" bind { match callback { group "squad" script "kejim_post/stand_shoot" } set { stem "post_squad_stand" navWait "0" aim "0" } }
+    rule "post_squad_stand_silent" bind { match callback { group "squad" script "kejim_post/stand_shoot_silent" } set { stem "post_squad_stand_silent" navWait "0" aim "0" } }
+    rule "post_squad_burst" bind { match callback { group "squad" script "kejim_post/stand_shoot_burst_silent" } set { stem "post_squad_burst" navWait "0" aim "1" } }
+    rule "post_squad_crouch" bind { match callback { group "squad" script "kejim_post/spawn_crouch" } set { stem "post_squad_crouch" navWait "0" aim "0" } }
+    rule "post_squad_crouch_silent" bind { match callback { group "squad" script "kejim_post/crouch_silent" } set { stem "post_squad_crouch_silent" navWait "0" aim "0" } }
+    rule "post_squad_conversation" bind { match callback { group "squad" script "kejim_post/st_conv2" } set { stem "post_squad_conversation" navWait "0" aim "0" } }
+    rule "jan_booth_console" bind { match clip { actor "jan" animation "BOTH_CONSOLE1" } set { stem "jan_booth_console" } }
+    rule "jan_booth_talk1" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE1" } set { stem "jan_booth_talk1" } }
+    rule "jan_booth_talk4" bind { match clip { actor "jan" animation "BOTH_TALKGESTURE4" } set { stem "jan_booth_talk4" } }
+    rule "callback_338" bind { match source { index "338" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/check_bigdoor" operation "checkDoor" alias "run_check_door" } }
+    rule "callback_11" bind { match source { index "11" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/finish_checking_door" operation "finishDoor" alias "finish_check" } }
+    rule "callback_319" bind { match source { index "319" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/jan_control_booth1" operation "busy" alternate "scripts/kejim_post/jan_busy.ibi" stem "post_jan_busy" } }
+    rule "callback_54" bind { match source { index "54" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/jan_open_doors" operation "busy" alternate "scripts/kejim_post/jan_busy.ibi" stem "post_jan_busy" } }
+    rule "callback_301" bind { match source { index "301" classname "target_scriptrunner" profile "runner" } set { script "kejim_post/need_jan" operation "rescue" alias "run_need_jan" } }
+    rule "callback_256" bind { match source { index "256" classname "trigger_multiple" profile "runner" } set { script "kejim_post/rotate_dish" operation "dish"  } }
+    rule "guard_180" bind { match source { index "180" classname "NPC_Stormtrooper" profile "guard" } set { role "bridge" target "spawn_squad14" special "1" } }
+    rule "guard_855" bind { match source { index "855" classname "NPC_Stormtrooper" profile "guard" } set { role "bridge" target "spawn_squad14" special "0" } }
+    rule "guard_137" bind { match source { index "137" classname "NPC_Imperial" profile "guard" } set { role "tower" target "spawn_tower_troops1" goal "investigate_bigdoor" wait "0" } }
+    rule "guard_341" bind { match source { index "341" classname "NPC_Stormtrooper" profile "guard" } set { role "tower" target "spawn_tower_troops1" goal "investigate_bigdoor" wait "0" } }
+    rule "guard_787" bind { match source { index "787" classname "NPC_Stormtrooper" profile "guard" } set { role "tower" target "spawn_tower_troops1" goal "investigate_bigdoor" wait "2000" } }
+    rule "guard_788" bind { match source { index "788" classname "NPC_Stormtrooper" profile "guard" } set { role "tower" target "spawn_tower_troops1" goal "investigate_bigdoor2" wait "1000" } }
+    rule "guard_337" bind { match source { index "337" classname "NPC_Stormtrooper" profile "guard" } set { role "upper" target "spawn_upper_troops" goal "investigate_upper" wait "1500" flags "256" } }
+    rule "guard_793" bind { match source { index "793" classname "NPC_Stormtrooper" profile "guard" } set { role "upper" target "spawn_upper_troops" goal "investigate_upper1" wait "750" flags "0" } }
+    rule "guard_794" bind { match source { index "794" classname "NPC_Stormtrooper" profile "guard" } set { role "upper" target "spawn_upper_troops" goal "investigate_upper" wait "0" flags "0" } }
+    rule "guard_325" bind { match source { index "325" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" special "0" } }
+    rule "guard_814" bind { match source { index "814" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" special "1" } }
+    rule "guard_815" bind { match source { index "815" classname "NPC_Stormtrooper" profile "guard" } set { role "warehouse" target "spawn_warehouse_troop" special "1" } }
+    rule "guard_299" bind { match source { index "299" classname "NPC_Stormtrooper" profile "guard" } set { role "rescue" target "spawn_jan_troops" special "0" } }
+    rule "guard_864" bind { match source { index "864" classname "NPC_Stormtrooper" profile "guard" } set { role "rescue" target "spawn_jan_troops" special "0" } }
+    rule "guard_949" bind { match source { index "949" classname "NPC_Stormtrooper" profile "guard" } set { role "rescue" target "spawn_jan_troops" special "1" } }
+    rule "guard_1739" bind { match source { index "1739" classname "NPC_Imperial" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "257" } }
+    rule "guard_289" bind { match source { index "289" classname "NPC_Stormtrooper" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "768" } }
+    rule "guard_881" bind { match source { index "881" classname "NPC_Stormtrooper" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "0" } }
+    rule "guard_882" bind { match source { index "882" classname "NPC_Stormtrooper" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "0" } }
+    rule "guard_883" bind { match source { index "883" classname "NPC_Stormtrooper" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "0" } }
+    rule "guard_1738" bind { match source { index "1738" classname "NPC_Stormtrooper" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "256" } }
+    rule "guard_1740" bind { match source { index "1740" classname "NPC_Stormtrooper" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "768" } }
+    rule "guard_1741" bind { match source { index "1741" classname "NPC_Stormtrooper" profile "guard" } set { role "monitor" target "spawn_monitor_troops" flags "768" } }
+    rule "guard_1534" bind { match source { index "1534" classname "NPC_Droid_Probe" profile "guard" } set { role "patrol" target "alert_security1" } }
+    rule "guard_213" bind { match source { index "213" classname "NPC_Droid_Probe" profile "guard" } set { role "probeSquad" target "spawn_squad12" } }
+    rule "guard_998" bind { match source { index "998" classname "NPC_Droid_Probe" profile "guard" } set { role "probeSquad" target "spawn_squad12" } }
+    rule "guard_399" bind { match source { index "399" classname "NPC_Droid_Probe" profile "guard" } set { role "radar" target "spawn_radar_probes" } }
+    rule "guard_600" bind { match source { index "600" classname "NPC_Droid_Probe" profile "guard" } set { role "radar" target "spawn_radar_probes" } }
+    rule "guard_601" bind { match source { index "601" classname "NPC_Droid_Probe" profile "guard" } set { role "radar" target "spawn_radar_probes" } }
+    rule "guard_1832" bind { match source { index "1832" classname "NPC_Kyle" profile "guard" } set { role "walkwayKyle" target "ww_fake_kyle" } }
+}

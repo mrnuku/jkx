@@ -1,0 +1,29 @@
+version 1
+map "jk3/yavin1b" {
+    rule "followup" bind { match scene { name "yavin1b" } set { externalSpawn "0" link "1" movies "jk0101_sw ja01 ja02 ja03" voicePrefix "01jak" vegetation "1" sightGrid "1" } }
+    rule "followup_clips" bind {
+        match animation { group "cast" }
+        set { source "yavin1" scripts "getdown outro rosh_puzzle" bank "_humanoid_yavin1b" prefix "y1b_" rolePrefix "cin_yavin1b_" gait "rosh_penin" companionClip "BOTH_CIN_46" companionAsset "yavin1b_cin_46" playerAAS "1" students "12" studentPrefix "cin_student_" }
+    }
+    rule "jaden" bind { match cast { classname "NPC_Player" } expect 5 set { def "cin_yavin1b_jaden" } }
+    rule "cultists" bind { match cast { classname "NPC_Cultist_Saber" } expect 5 set { def "cin_yavin1b_cultist" } }
+    rule "alora" bind { match cast { classname "NPC_Alora" } set { def "cin_yavin1b_alora" } }
+    rule "kothos" bind { match cast { classname "NPC_Kothos" } expect 4 set { def "cin_yavin1b_kothos" } }
+    // SP_NPC_Tavion_New equips the scepter only for the flagged appearance.
+    rule "tavion" bind { match cast { classname "NPC_Tavion_New" mask "33" flags "32" } set { def "cin_yavin1b_tavion" } }
+    rule "scepter" bind { match cast { classname "NPC_Tavion_New" mask "33" flags "33" } set { def "cin_yavin1b_tavion_scepter" refreshFrom "cin_yavin1b_tavion" } }
+    rule "students" bind { match cast { classname "NPC_Jedi" } expect 3 set { def "cin_yavin1b_student" } }
+    rule "luke" bind { match cast { classname "NPC_Luke" } set { def "cin_yavin1b_luke" } }
+    rule "rosh" bind { match cast { classname "NPC_Rosh_Penin" } expect 2 set { def "cin_yavin1b_rosh" } }
+    rule "kyle" bind { match cast { classname "NPC_Kyle" } set { def "cin_yavin1b_kyle" } }
+
+    rule "trooper_skin" bind { match skin { npc "stormtrooper" } set { mesh "y1b_trooper" } }
+    rule "jaden_model" bind { match model { role "jaden" } set { source "jaden" customCharacter "1" } }
+    rule "rosh_model" bind { match model { role "rosh" } set { source "rosh_penin" } }
+    rule "luke_model" bind { match model { role "luke" } set { source "cin_luke" } }
+    rule "kyle_model" bind { match model { role "kyle" } set { source "duelist_kyle" } }
+    rule "kothos_model" bind { match model { role "kothos" } set { source "duelist_dkothos" } }
+    rule "cultist_model" bind { match model { role "cultist" } set { source "duelist_cultist_saber" } }
+    rule "tavion_model" bind { match model { role "tavion" } set { source "duelist_tavion_new" scepter "1" scepterEntity "cin_outro_scepter" } }
+    rule "alora_model" bind { match model { role "alora" } set { source "cin_alora" } }
+}

@@ -639,11 +639,21 @@ decoding, compression, verification and map costs before moving more
 expensive jobs into setup. These timings exclude the installer UI,
 scene packs and remaining gameplay assets.
 
-The [Pit2 entity delta](../../../src/tools/q3converter/Q3PitVariant.inc)
-is shared by the standalone build helper and the native converter.
+[Native map rules](../jkx-map-rules.md) now cover Pit, Pit2, Kejim Post and
+Base, Yavin1, Yavin1b and Academy1. The targeted survey retained the five
+sealed results and Kejim Base's existing leak. The Pit2 derivation matched
+the staged 120,766-byte map exactly. Installer replay and campaign gameplay
+remain separate qualification checks.
+
+The [Pit2 rules](../../../content/jkx/maprules/jk2/pit2.rules) derive the
+arena from the converted Pit. The standalone build helper calls the native
+`jkxQ3Convert derive-scene jk2/pit2 <converted-pit.map>` command in an
+isolated profile and verifies its receipt before publication. A normal bake
+keeps an existing map. Explicit regeneration preserves edited or unverified
+maps and writes a separate review copy.
 `jkxQ3Convert test-pit-variant <converted-pit.map>` derives the map in
 memory and reports its size and SHA-256 without replacing an editor file.
-On the staged Pit input the native and standalone recipes matched the
+Before the rule migration the native and standalone recipes matched the
 existing Pit2 map (115,001 bytes, SHA-256
 `5f4bfbd2aa9028456356caf404b94dbc952d33e3c525e147477c895100b6b260`).
 The expanded 15-worker package fixture also passed removal of either

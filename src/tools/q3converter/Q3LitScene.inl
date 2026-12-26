@@ -27,6 +27,10 @@ static bool ExportCastBindings( const char *stem, const campaignRunners_t &campa
 	if ( text.Length( ) != size ) {
 		return false;
 	}
+	mapRules_t rules;
+	if ( !ReadMapRules( idStr( outputNamespace.assets ) + "/" + outputNamespace.RuleStem( stem ), rules ) ) {
+		return false;
+	}
 	int bindings = 0;
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		const mapScriptRunner_t &actor = campaign.entries[ i ];
@@ -54,7 +58,16 @@ static bool ExportCastBindings( const char *stem, const campaignRunners_t &campa
 		const idStr oldRole = text.Mid( value, after - value );
 		if ( oldRole != actor.actorSpawnDef ) {
 			// Only the audited equipment-only distinction is safe to refresh.
-			if ( oldRole != "cin_yavin1b_tavion" || idStr::Cmp( actor.actorSpawnDef, "cin_yavin1b_tavion_scepter" ) ) {
+			bool allowed = false;
+			for ( int j = 0; j < rules.entries.Num( ); ++j ) {
+				const mapRule_t &rule = rules.entries[ j ];
+				if ( rule.kind == "cast" && oldRole == rule.set.GetString( "refreshFrom" ) &&
+					 !idStr::Cmp( actor.actorSpawnDef, rule.set.GetString( "def" ) ) ) {
+					allowed = true;
+					break;
+				}
+			}
+			if ( !allowed || idStr::Cmpn( actor.actorSpawnDef, oldRole, oldRole.Length( ) ) ) {
 				return false;
 			}
 			text.Insert( actor.actorSpawnDef + oldRole.Length( ), after );
@@ -285,15 +298,32 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 	int						  maskedSurfaceCount = 0;
 	idList<surfaceMaskImage_t> surfaceMasks;
 	uint64_t				   surfaceMaskBytes = 0;
-	bool					   kejimGlow		= false;
-	if ( emitSurfaces && sourceBsp != NULL && outputNamespace.Assets( "lights" ) == "lights/jk2/" ) {
-		idStr level;
-		idStr( sourceBsp ).ExtractFileBase( level );
-		if ( level.Icmp( "kejim_post" ) == 0 || level.Icmp( "kejim_base" ) == 0 ) {
+	bool					   supplementalGlow = false;
+	bool					   weatherEquipment = false;
+	if ( !outputNamespace.academy && modelIndex == 0 ) {
+		mapRules_t lightRules;
+		if ( !ReadMapRules( idStr( "jk2/" ) + outputNamespace.RuleStem( stem ), lightRules ) ) {
+			return;
+		}
+		for ( int i = 0; i < lightRules.entries.Num( ); ++i ) {
+			const mapRule_t &rule = lightRules.entries[ i ];
+			if ( rule.kind == "scene" && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) {
+				weatherEquipment = rule.set.GetBool( "weatherEquipment" );
+			}
+			if ( rule.kind != "lighting" || !emitSurfaces || !sourceBsp ||
+				 outputNamespace.Assets( "lights" ) != "lights/jk2/" ) {
+				continue;
+			}
 			char hash[ 65 ];
 			HashSourceBytes( bytes, bsp.FileBytes( ), hash );
-			kejimGlow = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0 ||
-						strcmp( hash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) == 0;
+			if ( idStr::Cmp( hash, rule.match.GetString( "bsp" ) ) ) {
+				if ( rule.optional ) {
+					continue;
+				}
+				rule.Error( va( "source BSP mismatch, found %s", hash ) );
+				return;
+			}
+			supplementalGlow = rule.set.GetBool( "supplemental" );
 		}
 	}
 	idList<surfaceRectangleMask_t> rectangleMasks;
@@ -740,7 +770,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		if ( success && modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) || campaign.entries.Num( ) > 0 ||
-			   ( !idStr::Icmp( stem, "pit" ) && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) ) ) {
+			   weatherEquipment ) ) {
 			success =
 				ExportWeatherMedia( bsp, stem, !arena.longName.IsEmpty( ), assets, weatherMedia,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
@@ -778,7 +808,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				const emissionMaskSettings_t *profile = FindEmissionMaskSettings( shader.name );
 				surfaceEmission_t			 &emission = emissions[ i ];
 				if ( profile == NULL ||
-					 ( emission.intensity <= 0 && ( !kejimGlow || profile->supplementalIntensity <= 0 ) ) ) {
+					 ( emission.intensity <= 0 && ( !supplementalGlow || profile->supplementalIntensity <= 0 ) ) ) {
 					continue;
 				}
 				if ( emission.intensity <= 0 ) {

@@ -88,7 +88,9 @@ def audit(path, runtime, require_grids, require_upscale=False):
                    if item.is_file() and item.suffix.lower() in {".txt", ".rtf"})
     with ZipFile(path) as archive:
         actual = members(archive)
-        expected = staged | notices | {"jkx/catalog.cfg"}
+        rules = {path.relative_to(ROOT / "content").as_posix()
+                 for path in (ROOT / "content/jkx/maprules").rglob("*.rules")}
+        expected = staged | notices | rules | {"jkx/catalog.cfg"}
         if require_grids or "lighting/grids.pk4" in actual:
             expected.add("lighting/grids.pk4")
         if require_upscale:
@@ -103,6 +105,8 @@ def audit(path, runtime, require_grids, require_upscale=False):
                     raise ValueError("Incorrect PBRify model pack")
         for name in sorted(staged | notices):
             match(archive, name, (runtime if name in staged else ROOT) / name)
+        for name in sorted(rules):
+            match(archive, name, ROOT / "content" / name)
         if archive.read("jkx/catalog.cfg") != catalog().encode("utf-8"):
             raise ValueError("Outdated native setup catalog")
         if "lighting/grids.pk4" in actual:

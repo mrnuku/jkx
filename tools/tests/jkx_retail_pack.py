@@ -27,7 +27,7 @@ from jkx_reflection_bindings import check_reflections, compare_reflections
 from jkx_sky_bindings import check_sky, compare_sky
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
-    check_contact_audio, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
+    check_contact_audio, check_rule_receipt, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
 )
 from jkx_setup_scenes import scene_files
 
@@ -898,6 +898,10 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             if not count:
                 raise ValueError(f"Empty package {name}")
             if install:
+                for title in titles:
+                    if name == f"maps_{title}.pk4":
+                        for stem in MAPS[title]:
+                            check_rule_receipt(archive, f"{title}/{stem}", installed=True)
                 for entry in archive.infolist():
                     key = entry.filename
                     if (key != key.lower() or "\\" in key or key.startswith(("jobs/", "q3campaign/"))
@@ -1235,6 +1239,11 @@ def compare_exports(root, packs, outcast, academy):
                 if key in wanted:
                     text[key] = archive.read(entry).decode("utf-8")
                 if key not in merged:
+                    if key.endswith(".rules.sha256"):
+                        receipt = check_rule_receipt(archive, key[5:-len(".rules.sha256")], installed=True)
+                        if hashlib.sha256(receipt).hexdigest() != expected[key]:
+                            raise ValueError(f"Installed map rules differ from campaign export: {key}")
+                        continue
                     if key in declarations:
                         data = archive.read(entry)
                         for old, new, material in media:

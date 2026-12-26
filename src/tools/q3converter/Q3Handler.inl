@@ -104,6 +104,11 @@ idStr InstallationVersion( const char *title ) {
 	for ( int i = 0; i < MapCount( ); ++i ) {
 		const mapEntry_t &map = MapEntry( i );
 		if ( !idStr::Cmpn( map.id, title, 3 ) && FindMap( map.id, "sp", false ) ) {
+			mapRules_t rules;
+			if ( !ReadMapRules( map.id, rules ) ) {
+				return "";
+			}
+			contract += rules.digest + "\n";
 			contract += va( "%s %s %s %s %s %d %d\n", map.id, map.source, map.modes, map.options, map.lighting,
 							int( map.derived ), HandlerVersion( map.options ) );
 		}

@@ -14,6 +14,9 @@ def stage(destination: Path, client: Path, server: Path, icon: Path, runtime: tu
     files = [(client, WINDOWS_CLIENT), (server, WINDOWS_SERVER), (icon, WINDOWS_ICON)]
     # The engine validates pack digests at startup and version-checks the
     # renderer interface. Publish these dependencies before the executables.
+    rules = Path(__file__).resolve().parents[2] / "content/jkx/maprules"
+    for source in sorted(rules.rglob("*.rules")):
+        files.append((source, f"jkx/maprules/{source.relative_to(rules).as_posix()}"))
     for source in runtime:
         if source.name in ("jkx.pk4", "mod.json", module_filename("win32"), module_filename("win32", "arm64")):
             name = f"jkx/{source.name}"

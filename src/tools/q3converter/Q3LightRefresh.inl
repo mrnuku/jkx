@@ -981,29 +981,34 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 		success = false;
 	}
 	idList<int>						 removedSources;
-	const mapLightRemovalSettings_t *removalSettings = FindMapLightRemovals( outputNamespace.assets, inputStem );
-	if ( success && removalSettings != NULL ) {
-		if ( strcmp( removalSettings->sourceBspSha256, hash ) != 0 ) {
-			common->Warning( "jkxQ3Convert: map light removal table does not match source BSP identity" );
-			success = false;
+	mapRules_t						 rules;
+	idList<mapLightRemoval_t>		 removals;
+	success =
+		success && ReadMapRules( idStr( outputNamespace.assets ) + "/" + outputNamespace.RuleStem( inputStem ), rules );
+	for ( int i = 0; i < rules.entries.Num( ) && success; ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind != "removeLight" ) {
+			continue;
 		}
-		for ( int i = 0; i < removalSettings->count && success; ++i ) {
-			const mapLightRemoval_t &removal		 = removalSettings->lights[ i ];
-			bool					 replacedFixture = false;
-			for ( int j = 0; j < replacements.Num( ); ++j ) {
-				replacedFixture |= replacements[ j ].fixtureEntity == removal.replacementFixture;
+		mapLightRemoval_t removal = { rule.match.GetInt( "index" ), rule.set.GetInt( "fixture" ),
+									  rule.match.GetString( "target" ), rule.set.GetString( "reason" ) };
+		if ( idStr::Cmp( rule.match.GetString( "bsp" ), hash ) ) {
+			if ( !rule.optional ) {
+				success = rule.Error( va( "source BSP mismatch, found %s", hash ) );
 			}
-			const entityString_t *classname = entities.Find( removal.sourceEntity, "classname" );
-			const entityString_t *target	= entities.Find( removal.sourceEntity, "target" );
-			if ( !replacedFixture || classname == NULL || target == NULL || !entities.Equal( *classname, "light" ) ||
-				 !entities.Equal( *target, removal.expectedTarget ) ) {
-				common->Warning( "jkxQ3Convert: map light removal %d failed source/replacement validation",
-								 removal.sourceEntity );
-				success = false;
-				break;
-			}
-			removedSources.Append( removal.sourceEntity );
+			continue;
 		}
+		bool replacedFixture = false;
+		for ( int j = 0; j < replacements.Num( ); ++j ) {
+			replacedFixture |= replacements[ j ].fixtureEntity == removal.replacementFixture;
+		}
+		if ( removedSources.FindIndex( removal.sourceEntity ) >= 0 || strpbrk( removal.reason, "\"\\\r\n\t" ) ||
+			 !removal.Matches( entities, replacedFixture ) ) {
+			success = rule.Error( va( "light %d failed source/replacement validation", removal.sourceEntity ) );
+			break;
+		}
+		removedSources.Append( removal.sourceEntity );
+		removals.Append( removal );
 	}
 	int			  removedCount = 0;
 	idFile_Memory map;
@@ -1025,7 +1030,7 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 		va( "\n],\"convertedSourceLights\":%d,\"projectorHeads\":%d,\"removedFromScene\":%d,\"mapLightRemovals\":[",
 			replacements.Num( ), heads, removedCount ) );
 	for ( int i = 0; i < removedSources.Num( ); ++i ) {
-		const mapLightRemoval_t &removal = removalSettings->lights[ i ];
+		const mapLightRemoval_t &removal = removals[ i ];
 		report.Append( va( "%s{\"sourceEntity\":%d,\"replacementFixture\":%d,\"reason\":\"%s\"}", i == 0 ? "" : ",",
 						   removal.sourceEntity, removal.replacementFixture, removal.reason ) );
 	}

@@ -19,6 +19,7 @@ from zipfile import ZipFile
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jkx_sources import retail_archives
+from loose_map import guard as guard_loose_map
 
 ROOT = Path(__file__).resolve().parents[2]
 STEMS = {"base": "kejim_base", "post": "kejim_post"}
@@ -1204,6 +1205,7 @@ def refresh_staged_surfaces(args: argparse.Namespace, kind: str) -> None:
         original_data = original.read_bytes()
         replacement = transaction / original.name
         shutil.copyfile(temporary[0], replacement)
+        guard_loose_map(replacement, original, manifest.get("outputSha256", {}).get(original.relative_to(runtime).as_posix()))
         replacement_material = transaction / (fitted + "_surface_lights.mtr")
         shutil.copyfile(material, replacement_material)
         targets = [
@@ -1475,6 +1477,10 @@ def refresh_staged(args: argparse.Namespace) -> None:
             if path.relative_to(game).parts[0] in CAMPAIGN_ASSET_DIRS and old != (path.stat().st_size, path.stat().st_mtime_ns):
                 entries.append((str(path), relative))
         entries.append((str(scratch / "campaign.json"), "campaign.json"))
+        # Gate the whole transaction before copying even the first compiled file.
+        for source, relative in entries:
+            if relative.endswith(".map"):
+                guard_loose_map(Path(source), installed / relative, prior_manifest.get("outputSha256", {}).get(relative))
         changed = stage(installed, scratch / "kejim_refresh_stage.json", entries)
         print(f"Published {len(changed)} changed runtime files", flush=True)
         # Retire only the old campaign manifest's superseded map paths.

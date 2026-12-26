@@ -65,6 +65,7 @@
 #include "Q3DoorSoundSets.h"
 #include "Q3AmbientBank.h"
 #include "RavenFlags.h"
+#include <SDL3/SDL.h>
 #include <minimp3.h>
 #include <zlib-ng.h>
 #include "../../framework/DurableFile.h"
@@ -77,6 +78,8 @@
 #include "../../imagetools/ImageTools.h"
 
 namespace q3converter {
+
+#include "Q3MapRules.h"
 
 #include "Q3Context.inl"
 
@@ -711,51 +714,6 @@ struct cinematicAudioSource_t {
 	int			flags;
 	bool		music;
 };
-
-static const cinematicAudioSource_t *KejimAudioSource( int index ) {
-	static const cinematicAudioSource_t sources[] = {
-		{ 1, "target_play_music", "restart_music02", "music", "kejim_base", "music/kejim_base/kejimbase_explore.mp3", 0,
-		  true },
-		{ 37, "target_play_music", "music02", "music", "music/in_game_cutscenes/cin_02",
-		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
-		{ 146, "target_speaker", "conr_run", "noise", "sound/movers/switches/switch1.mp3",
-		  "sound/movers/switches/switch1.mp3", 0, false },
-		{ 49, "target_speaker", "rotate_sound", "noise", "sound/movers/doors/door_large_05.mp3",
-		  "sound/movers/doors/door_large_05.mp3", 0, false },
-		{ 56, "target_speaker", "sound_level1", "noise", "sound/movers/objects/crystalpods_level1.wav",
-		  "sound/movers/objects/crystalpods_level1.wav", 2, false },
-		{ 326, "target_speaker", "defense_alarm_sound", "noise", "sound/ambience/prototype/alarm1.mp3",
-		  "sound/ambience/prototype/alarm1.mp3", 2, false },
-		{ 644, "target_speaker", "alarm_speaker", "noise", "sound/ambience/prototype/alarm1.wav",
-		  "sound/ambience/prototype/alarm1.mp3", 2, false },
-		{ 866, "target_speaker", "core_energy_sound", "noise", "sound/effects/electric_beam_lp.wav",
-		  "sound/effects/electric_beam_lp.wav", 2, false },
-		{ 1618, "target_speaker", "sound_level2", "noise", "sound/movers/objects/crystalpods_level2.wav",
-		  "sound/movers/objects/crystalpods_level2.wav", 2, false },
-		{ 1651, "target_speaker", "extend_sound", "noise", "sound/movers/doors/door_medium_01.mp3",
-		  "sound/movers/doors/door_medium_01.mp3", 0, false },
-		{ 1716, "target_speaker", "cin2_bridgenoise2", "noise", "sound/ambience/doomgiver/doom_interior.wav",
-		  "sound/ambience/doomgiver/doom_interior.wav", 10, false },
-		{ 1717, "target_speaker", "cin2_bridgenoise", "noise", "sound/ambience/doomgiver/doom_bridge.wav",
-		  "sound/ambience/doomgiver/doom_bridge.wav", 6, false },
-		{ 1779, "target_speaker", "sound1", "noise", "sound/effects/explode10.wav", "sound/effects/explode10.wav", 4,
-		  false },
-		{ 96, "target_speaker", "gen_fx", "noise", "sound/ambience/cairn/cairn_zap.wav",
-		  "sound/ambience/cairn/cairn_zap.wav", 2, false },
-		{ 6, "target_speaker", "generator_force_field", "noise", "sound/movers/doors/forcefield_lp.wav",
-		  "sound/movers/doors/forcefield_lp.wav", 1, false },
-		{ 1843, "target_speaker", "generator_force_field", "noise", "sound/movers/doors/forcefield_off.mp3",
-		  "sound/movers/doors/forcefield_off.mp3", 8, false },
-		{ 1845, "target_speaker", "exit_force_field", "noise", "sound/movers/doors/forcefield_lp.wav",
-		  "sound/movers/doors/forcefield_lp.wav", 1, false },
-	};
-	for ( int i = 0; i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
-		if ( sources[ i ].entity == index ) {
-			return &sources[ i ];
-		}
-	}
-	return NULL;
-}
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity );
 
@@ -1429,23 +1387,6 @@ struct kejimBeamTrain_t {
 	bool		startOn;
 };
 
-static const kejimBeamTrain_t *KejimBeamTrain( int entity ) {
-	static const kejimBeamTrain_t trains[] = { { 159, 62, "moving_laser_end1", "pc_laser1", 30, false },
-											   { 1221, 185, "moving_laser_end2", "pc_laser4", 30, false },
-											   { 1228, 186, "moving_laser_end3", "mle1", 30, false },
-											   { 1236, 187, "moving_laser_end4", "zig1", 30, false },
-											   { 1242, 188, "moving_laser_end5", "zag1", 30, false },
-											   { 1632, 353, "laser_middle_move", "middle_move1", 30, true },
-											   { 1633, 354, "laser_middle_move2", "middle_move1", 10, true },
-											   { 1635, 355, "laser_middle_move3", "middle_move1", 17, true } };
-	for ( int i = 0; i < int( sizeof( trains ) / sizeof( trains[ 0 ] ) ); ++i ) {
-		if ( trains[ i ].entity == entity ) {
-			return &trains[ i ];
-		}
-	}
-	return NULL;
-}
-
 static bool FindBeamTrainCorner( const entityView_t &entities, const char *alias, uint64_t &work, int &corner,
 								 bool &hasOutput ) {
 	corner	  = -1;
@@ -1639,24 +1580,18 @@ static bool IsPostTriggeredHumanoid( const entityView_t &entities, int index, co
 		   entities.Find( index, "painScript" ) == NULL && entities.Find( index, "NPC_type" ) == NULL;
 }
 
-struct postSquadScript_t {
-	const char *source;
+struct actorScriptBinding_t {
+	const char *path;
 	const char *stem;
 	bool		navWait;
 	bool		aim;
-};
+	int			instructions;
+	bool		tripMine;
+	bool		bound = false;
 
-static const postSquadScript_t postSquadScripts[] = {
-	{ "ambush_officer", "post_squad_ambush_officer", true, false },
-	{ "generic_go", "post_squad_go", true, false },
-	{ "generic_go_stand", "post_squad_go_stand", true, false },
-	{ "generic_go_silent", "post_squad_go_silent", true, false },
-	{ "stand_shoot", "post_squad_stand", false, false },
-	{ "stand_shoot_silent", "post_squad_stand_silent", false, false },
-	{ "stand_shoot_burst_silent", "post_squad_burst", false, true },
-	{ "spawn_crouch", "post_squad_crouch", false, false },
-	{ "crouch_silent", "post_squad_crouch_silent", false, false },
-	{ "st_conv2", "post_squad_conversation", false, false },
+	idStr RetailScript( ) const {
+		return idStr( path ).Mid( 8, idStr::Length( path ) - 12 );
+	}
 };
 
 struct janBoothClip_t {
@@ -1664,11 +1599,22 @@ struct janBoothClip_t {
 	const char *stem;
 };
 
-static const janBoothClip_t janBoothClips[] = {
-	{ "BOTH_CONSOLE1", "jan_booth_console" },
-	{ "BOTH_TALKGESTURE1", "jan_booth_talk1" },
-	{ "BOTH_TALKGESTURE4", "jan_booth_talk4" },
-};
+static bool CollectBoothClips( const mapRules_t &rules, idList<janBoothClip_t> &clips ) {
+	idDict seen;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind == "clip" ) {
+			const char *clip = rule.match.GetString( "animation" );
+			const char *stem = rule.set.GetString( "stem" );
+			if ( idStr::Icmp( rule.match.GetString( "actor" ), "jan" ) || !*clip || !*stem || seen.FindKey( clip ) ) {
+				return rule.Error( "invalid or duplicate booth animation" );
+			}
+			seen.Set( clip, stem );
+			clips.Append( janBoothClip_t{ clip, stem } );
+		}
+	}
+	return clips.Num( ) > 0;
+}
 
 struct postDeathDonor_t {
 	int			entity;
@@ -1681,24 +1627,6 @@ struct postDeathDonor_t {
 	const char *secondGoal;
 	int			delayMilliseconds;
 };
-
-static const postDeathDonor_t *PostDeathDonor( int index ) {
-	static const postDeathDonor_t donors[] = {
-		{ 348, 360, "", "st_alert1", "2_point_patrol", "", "emplaced_gun2", "investigate_bigdoor", 2000 },
-		{ 350, 270, "outside_troops", "imp_alert", "", "anger_inspect", "", "", 0 },
-		{ 783, 90, "", "st_alert2", "", "", "", "", 0 },
-		{ 784, 135, "", "st_alert3", "2_point_patrol", "attack_kyle", "st_patrol5", "shoot_bigdoor", 2000 },
-		{ 790, 45, "outside_troops", "outside", "2_point_patrol", "attack_jan", "st_patrol6", "investigate_bigdoor2",
-		  0 },
-		{ 801, 180, "outside_troops", "outside", "nearest", "", "", "", 0 },
-		{ 857, 45, "outside_troops", "outside", "", "attack_jan", "", "", 0 } };
-	for ( int i = 0; i < int( sizeof( donors ) / sizeof( donors[ 0 ] ) ); ++i ) {
-		if ( donors[ i ].entity == index ) {
-			return &donors[ i ];
-		}
-	}
-	return NULL;
-}
 
 static bool MatchPostDeathDonorField( const entityView_t &entities, int index, const char *key, const char *expected,
 									  bool script = false ) {
@@ -1713,11 +1641,16 @@ static bool MatchPostDeathDonorField( const entityView_t &entities, int index, c
 	return entities.Equal( *field, value.c_str( ) );
 }
 
-static bool HaveJanBoothClips( ) {
+static bool HaveJanBoothClips( const mapRules_t &rules ) {
+	idList<janBoothClip_t> clips;
+	if ( !CollectBoothClips( rules, clips ) ) {
+		return false;
+	}
 	if ( fileSystem->ReadFile( "def/jan_booth.def", NULL ) <= 0 ) {
 		return false;
 	}
-	for ( const janBoothClip_t &clip : janBoothClips ) {
+	for ( int i = 0; i < clips.Num( ); ++i ) {
+		const janBoothClip_t &clip = clips[ i ];
 		if ( fileSystem->ReadFile( va( "models/jk2/%s.md5anim", clip.stem ), NULL ) <= 0 ) {
 			return false;
 		}
@@ -1733,20 +1666,6 @@ struct postCoreTroop_t {
 	int			delayMilliseconds;
 };
 
-static const postCoreTroop_t *FindPostCoreTroop( int sourceEntity ) {
-	static const postCoreTroop_t troops[] = {
-		{ 181, 1, "st_go3", "st_go2", 2000 }, { 308, 0, "catwalk1", NULL, 2500 }, { 846, 768, "st_go2", NULL, 3250 },
-		{ 847, 256, "st_go1", NULL, 3250 },	  { 848, 0, "catwalk2", NULL, 2500 }, { 816, 256, "door1", NULL, 0 },
-		{ 817, 768, "door2", NULL, 750 },	  { 1686, 0, "door1", NULL, 1500 },
-	};
-	for ( int i = 0; i < static_cast<int>( sizeof( troops ) / sizeof( troops[ 0 ] ) ); ++i ) {
-		if ( troops[ i ].sourceEntity == sourceEntity ) {
-			return &troops[ i ];
-		}
-	}
-	return NULL;
-}
-
 struct postWalkwayBrush_t {
 	int			sourceEntity;
 	int			model;
@@ -1759,27 +1678,6 @@ struct postWalkwayBrush_t {
 	bool		replacement;
 };
 
-static const postWalkwayBrush_t *PostWalkwayBrush( int sourceEntity, const char *alias, bool usable ) {
-	static const postWalkwayBrush_t brushes[] = {
-		{ 1782, 413, 0, 14968, 35, 6698, 6, "broken_hall1", true },
-		{ 1783, 414, 1, 15003, 14, 6704, 3, "broken_hall1", true },
-		{ 1784, 415, 1, 15017, 30, 6707, 4, "broken_hall1", true },
-		{ 1785, 416, 1, 15047, 0, 6711, 1, "hall_floor1", false },
-		{ 1786, 417, 1, 15047, 18, 6712, 3, "hall_floor1", false },
-		{ 1805, 433, 2049, 15191, 18, 6750, 3, "hall_floor2", false },
-		{ 1806, 434, 2049, 15209, 18, 6753, 3, "hall_floor3", false },
-		{ 1807, 435, 1, 15227, 18, 6756, 3, "hall_floor4", false },
-		{ 1809, 436, 1, 15245, 35, 6759, 6, "broken_hall1", true },
-	};
-	for ( int i = 0; i < static_cast<int>( sizeof( brushes ) / sizeof( brushes[ 0 ] ) ); ++i ) {
-		const postWalkwayBrush_t &brush = brushes[ i ];
-		if ( brush.sourceEntity == sourceEntity && brush.replacement == usable && strcmp( brush.alias, alias ) == 0 ) {
-			return &brush;
-		}
-	}
-	return NULL;
-}
-
 struct postFuelPulse_t {
 	int			entity;
 	int			aimEntity;
@@ -1790,41 +1688,11 @@ struct postFuelPulse_t {
 	bool		large;
 };
 
-static const postFuelPulse_t *PostFuelPulse( int entity ) {
-	static const postFuelPulse_t sources[] = {
-		{ 1552, 1553, "fuel_smoke2", "t336", 200, 0, false },
-		{ 1554, 1555, "fuel_smoke", "t337", 200, 0, false },
-		{ 1696, 1697, "fuel_pipe_fx", "t360", 2500, 750, false },
-		{ 1698, 1699, "fuel_pipe_fx", "t361", 3100, 500, false },
-		{ 1829, 1828, "broken_pipes_fx", "steam_aim2", 200, 0, true },
-		{ 1831, 1830, "broken_pipes_fx", "steam_aim3", 200, 0, true },
-	};
-	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
-		if ( sources[ i ].entity == entity ) {
-			return &sources[ i ];
-		}
-	}
-	return NULL;
-}
-
 struct postFuelSmoke_t {
 	int			entity;
 	int			aimEntity;
 	const char *aimAlias;
 };
-
-static const postFuelSmoke_t *PostFuelSmoke( int entity ) {
-	static const postFuelSmoke_t sources[] = {
-		{ 948, 249, "steam_aim" },
-		{ 1556, 1557, "t338" },
-	};
-	for ( const postFuelSmoke_t &source : sources ) {
-		if ( entity == source.entity ) {
-			return &source;
-		}
-	}
-	return NULL;
-}
 
 struct postHallSteam_t {
 	int			sourceEntity;
@@ -1832,20 +1700,6 @@ struct postHallSteam_t {
 	const char *target;
 	int			targetEntity;
 };
-
-static const postHallSteam_t *PostHallSteam( int index ) {
-	static const postHallSteam_t sources[] = {
-		{ 1816, "hall_smoke", "t4", 1771 },	   { 1818, "hall_smoke", "t5", 1817 },
-		{ 1820, "bhall_smoke", "t371", 1819 }, { 1822, "bhall_smoke", "t372", 1821 },
-		{ 1824, "bhall_smoke", "t373", 1823 }, { 1826, "bhall_smoke", "t9", 604 },
-	};
-	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
-		if ( index == sources[ i ].sourceEntity ) {
-			return &sources[ i ];
-		}
-	}
-	return NULL;
-}
 
 static const char *const POST_HALL_EXPLOSIONS[] = {
 	"effects/jk2/post_hall_huge.fx",
@@ -1860,27 +1714,311 @@ struct walkwayExplosionSource_t {
 	int			nativeEffect;
 };
 
-static const walkwayExplosionSource_t *PostWalkwayExplosion( int index ) {
-	static const walkwayExplosionSource_t sources[] = {
-		{ 1810, "hall_floor2", "env/huge_explosion", 0 },
-		{ 1811, "hall2_exp1", "explosion1", 1 },
-		{ 1812, "hall2_exp1", "explosion1", 1 },
-		{ 1813, "hall2_exp1", "explosion1", 1 },
-		{ 1815, "bhall_boom", "env/huge_explosion", 0 },
-		{ 811, "generator_explosion1", "env/ion_cannon_explosion", 2 },
-		{ 812, "generator_explosion2", "tripmine/explosion", 3 },
-		{ 813, "generator_explosion3", "tripmine/explosion", 3 },
-		{ 1827, "pipes_explode1", "env/ion_cannon_explosion", 2 },
-		{ 1836, "bridge_death_fx1", "env/huge_explosion", 0 },
-		{ 1837, "bridge_death_fx2", "env/huge_explosion", 0 },
-	};
-	for ( const walkwayExplosionSource_t &source : sources ) {
-		if ( source.entity == index ) {
-			return &source;
-		}
+// Keep the verified source profile in native types. Pointers into the rule file
+// remain valid for the duration of a single campaign conversion.
+template<class T> struct sourceTable_t {
+	idList<T> entries;
+	idDict	  slots;
+
+	const T *Find( int index ) const {
+		const int slot = slots.GetInt( va( "%d", index ), "-1" );
+		return slot < 0 ? NULL : &entries[ slot ];
 	}
-	return NULL;
-}
+
+	bool Insert( int index, const T &value ) {
+		if ( Find( index ) ) {
+			return false;
+		}
+		slots.SetInt( va( "%d", index ), entries.Append( value ) );
+		return true;
+	}
+};
+
+struct sourceFields_t {
+	const idDict &data;
+	int			  count = 0;
+	bool		  valid = true;
+
+	const char *Optional( const char *key ) {
+		const idKeyValue *entry = data.FindKey( key );
+		if ( !entry ) {
+			return NULL;
+		}
+		++count;
+		return entry->GetValue( );
+	}
+
+	const char *Text( const char *key ) {
+		const char *value = Optional( key );
+		if ( !value || strlen( value ) > 127 || strstr( value, ".." ) || strpbrk( value, "\\\"\r\n\t" ) ) {
+			valid = false;
+			return "";
+		}
+		return value;
+	}
+
+	int Number( const char *key ) {
+		const char *value = Text( key );
+		if ( !*value || strlen( value ) > 8 || strspn( value, "0123456789" ) != strlen( value ) ) {
+			valid = false;
+			return 0;
+		}
+		return data.GetInt( key );
+	}
+
+	bool Switch( const char *key ) {
+		const int value = Number( key );
+		valid &= value <= 1;
+		return value == 1;
+	}
+};
+
+struct campaignProfiles_t {
+	sourceTable_t<const mapRule_t *> guards;
+	idList<actorScriptBinding_t>	 encounters;
+
+	actorScriptBinding_t *Encounter( const char *stem ) {
+		for ( int i = 0; i < encounters.Num( ); ++i ) {
+			if ( !idStr::Icmp( encounters[ i ].stem, stem ) ) {
+				return &encounters[ i ];
+			}
+		}
+		return NULL;
+	}
+
+	idList<actorScriptBinding_t>			squad;
+	idList<actorScriptBinding_t>			spawn;
+	sourceTable_t<int>						crystals;
+	sourceTable_t<const mapRule_t *>		callbacks;
+	sourceTable_t<cinematicAudioSource_t>	audio;
+	sourceTable_t<kejimBeamTrain_t>			beam;
+	sourceTable_t<postDeathDonor_t>			donor;
+	sourceTable_t<postCoreTroop_t>			troop;
+	sourceTable_t<postWalkwayBrush_t>		walkway;
+	sourceTable_t<postFuelPulse_t>			pulse;
+	sourceTable_t<postFuelSmoke_t>			smoke;
+	sourceTable_t<postHallSteam_t>			steam;
+	sourceTable_t<walkwayExplosionSource_t> explosion;
+
+	bool Read( const mapRules_t &rules, const entityView_t &entities ) {
+		for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+			const mapRule_t &rule = rules.entries[ i ];
+			if ( rule.kind == "callback" ) {
+				const idStr			 group	 = rule.match.GetString( "group" );
+				actorScriptBinding_t binding = { rule.match.GetString( "script" ),	rule.set.GetString( "stem" ),
+												 rule.set.GetBool( "navWait" ),		rule.set.GetBool( "aim" ),
+												 rule.set.GetInt( "instructions" ), rule.set.GetBool( "tripMine" ) };
+				if ( ( group != "squad" && group != "spawn" && group != "encounter" ) || !*binding.path ||
+					 !*binding.stem || strlen( binding.path ) > 100 || strlen( binding.stem ) > 48 ||
+					 ( group == "spawn" && binding.instructions <= 0 ) ||
+					 ( group == "encounter" &&
+					   ( strlen( binding.path ) <= 12 || idStr::Cmpn( binding.path, "scripts/", 8 ) ||
+						 !idStr::CheckExtension( binding.path, ".ibi" ) ) ) ) {
+					return rule.Error( "invalid actor callback binding" );
+				}
+				idList<actorScriptBinding_t> &items = group == "squad" ? squad : group == "spawn" ? spawn : encounters;
+				for ( int j = 0; j < items.Num( ); ++j ) {
+					if ( !idStr::Icmp( items[ j ].path, binding.path ) ||
+						 !idStr::Icmp( items[ j ].stem, binding.stem ) ) {
+						return rule.Error( "duplicate actor callback" );
+					}
+				}
+				items.Append( binding );
+				continue;
+			}
+			if ( rule.kind != "source" ) {
+				continue;
+			}
+			const idStr profile	  = rule.match.GetString( "profile" );
+			const int	index	  = rule.match.GetInt( "index" );
+			const char *classname = rule.match.GetString( "classname" );
+			if ( rule.expect != 1 || rule.require.GetNumKeyVals( ) || rule.match.GetNumKeyVals( ) != 3 || index <= 0 ||
+				 !*classname ) {
+				return rule.Error( "invalid indexed source profile" );
+			}
+			const entityString_t *type = index < entities.Count( ) ? entities.Find( index, "classname" ) : NULL;
+			if ( !type || !entities.Equal( *type, classname ) ) {
+				if ( rule.optional ) {
+					continue;
+				}
+				return rule.Error( va( "expected entity %d of class %s", index, classname ) );
+			}
+			sourceFields_t fields = { rule.set };
+			if ( profile == "guard" ) {
+				const char			 *role	 = fields.Text( "role" );
+				const char			 *target = fields.Optional( "target" );
+				const entityString_t *name	 = entities.Find( index, "targetname" );
+				const char			 *alias	 = fields.Optional( "alias" );
+				const entityString_t *npc	 = entities.Find( index, "NPC_targetname" );
+				if ( ( target && ( !name || !entities.Equal( *name, target ) ) ) ||
+					 ( alias && ( !npc || !entities.Equal( *npc, alias ) ) ) || !guards.Insert( index, &rule ) ) {
+					return rule.Error( va( "invalid or repeated actor identity for %d", index ) );
+				}
+				const char *const roles[] = {
+					"field",  "turret",		  "pod",	"sentry",	   "elevator",	 "coolant",	  "catwalk", "miner",
+					"cutter", "interrogator", "bridge", "tower",	   "upper",		 "warehouse", "rescue",	 "monitor",
+					"patrol", "probeSquad",	  "radar",	"walkwayKyle", "cinematic2", "cinematic3" };
+				bool supported = false;
+				for ( const char *candidate : roles ) {
+					supported |= !idStr::Cmp( role, candidate );
+				}
+				fields.valid &= supported;
+				const char *const numbers[] = { "flags", "wait", "yaw" };
+				for ( const char *key : numbers ) {
+					if ( rule.set.FindKey( key ) ) {
+						fields.Number( key );
+					}
+				}
+				const char *const identifiers[] = { "goal", "spawn", "use" };
+				for ( const char *key : identifiers ) {
+					if ( rule.set.FindKey( key ) ) {
+						fields.Text( key );
+					}
+				}
+				if ( rule.set.FindKey( "special" ) ) {
+					fields.Switch( "special" );
+				}
+			} else if ( profile == "crystal" ) {
+				const entityString_t *alias = entities.Find( index, "script_targetname" );
+				if ( !alias || !entities.Equal( *alias, fields.Text( "alias" ) ) || !crystals.Insert( index, index ) ) {
+					return rule.Error( va( "invalid crystal pod %d", index ) );
+				}
+			} else if ( profile == "runner" ) {
+				const entityString_t *use		= entities.Find( index, "usescript" );
+				const char			 *script	= fields.Text( "script" );
+				const idStr			  operation = fields.Text( "operation" );
+				const char			 *alias		= fields.Optional( "alias" );
+				const entityString_t *target	= entities.Find( index, "targetname" );
+				if ( !use || !entities.Equal( *use, script ) ||
+					 ( alias && ( !target || !entities.Equal( *target, alias ) ) ) ||
+					 !callbacks.Insert( index, &rule ) ) {
+					return rule.Error( va( "invalid script receiver %d", index ) );
+				}
+				if ( operation == "danger" ) {
+					const int preset = fields.Number( "preset" );
+					fields.valid &= preset > 0 && preset <= 3;
+				} else if ( operation == "crystals" || operation == "busy" ) {
+					fields.valid &= *fields.Text( "alternate" ) != 0 && *fields.Text( "stem" ) != 0;
+				} else if ( operation == "comlink" || operation == "crystalProp" ) {
+					fields.valid &= *fields.Text( "skip" ) != 0;
+				} else if ( operation != "checkDoor" && operation != "finishDoor" && operation != "coolant" &&
+							operation != "shutdown" && operation != "zaps" && operation != "rescue" &&
+							operation != "dish" ) {
+					return rule.Error( "unknown runner operation" );
+				}
+			} else if ( profile == "audio" ) {
+				cinematicAudioSource_t row = { };
+				row.entity				   = index;
+				row.classname			   = classname;
+				row.alias				   = fields.Text( "alias" );
+				row.sourceKey			   = fields.Text( "sourceKey" );
+				row.sourceValue			   = fields.Text( "sourceValue" );
+				row.sample				   = fields.Text( "sample" );
+				row.flags				   = fields.Number( "flags" );
+				row.music				   = fields.Switch( "music" );
+				if ( !audio.Insert( index, row ) ) {
+					return rule.Error( "duplicate audio binding" );
+				}
+			} else if ( profile == "beam" ) {
+				kejimBeamTrain_t row = { };
+				row.entity			 = index;
+				row.model			 = fields.Number( "model" );
+				row.alias			 = fields.Text( "alias" );
+				row.firstCorner		 = fields.Text( "firstCorner" );
+				row.speed			 = fields.Number( "speed" );
+				row.startOn			 = fields.Switch( "startOn" );
+				if ( !beam.Insert( index, row ) ) {
+					return rule.Error( "duplicate beam binding" );
+				}
+			} else if ( profile == "donor" ) {
+				postDeathDonor_t row  = { };
+				row.entity			  = index;
+				row.yaw				  = fields.Number( "yaw" );
+				row.target			  = fields.Text( "target" );
+				row.alias			  = fields.Text( "alias" );
+				row.spawn			  = fields.Text( "spawn" );
+				row.anger			  = fields.Text( "anger" );
+				row.firstGoal		  = fields.Text( "firstGoal" );
+				row.secondGoal		  = fields.Text( "secondGoal" );
+				row.delayMilliseconds = fields.Number( "delayMilliseconds" );
+				if ( !donor.Insert( index, row ) ) {
+					return rule.Error( "duplicate donor binding" );
+				}
+			} else if ( profile == "troop" ) {
+				postCoreTroop_t row	  = { };
+				row.sourceEntity	  = index;
+				row.flags			  = fields.Number( "flags" );
+				row.firstGoal		  = fields.Text( "firstGoal" );
+				row.secondGoal		  = rule.set.FindKey( "secondGoal" ) ? fields.Text( "secondGoal" ) : NULL;
+				row.delayMilliseconds = fields.Number( "delayMilliseconds" );
+				if ( !troop.Insert( index, row ) ) {
+					return rule.Error( "duplicate troop binding" );
+				}
+			} else if ( profile == "walkway" ) {
+				postWalkwayBrush_t row = { };
+				row.sourceEntity	   = index;
+				row.model			   = fields.Number( "model" );
+				row.flags			   = fields.Number( "flags" );
+				row.firstSurface	   = fields.Number( "firstSurface" );
+				row.surfaceCount	   = fields.Number( "surfaceCount" );
+				row.firstBrush		   = fields.Number( "firstBrush" );
+				row.brushCount		   = fields.Number( "brushCount" );
+				row.alias			   = fields.Text( "alias" );
+				row.replacement		   = fields.Switch( "replacement" );
+				if ( !walkway.Insert( index, row ) ) {
+					return rule.Error( "duplicate walkway binding" );
+				}
+			} else if ( profile == "pulse" ) {
+				postFuelPulse_t row = { };
+				row.entity			= index;
+				row.aimEntity		= fields.Number( "aimEntity" );
+				row.alias			= fields.Text( "alias" );
+				row.aimAlias		= fields.Text( "aimAlias" );
+				row.delay			= fields.Number( "delay" );
+				row.jitter			= fields.Number( "jitter" );
+				row.large			= fields.Switch( "large" );
+				if ( !pulse.Insert( index, row ) ) {
+					return rule.Error( "duplicate pulse binding" );
+				}
+			} else if ( profile == "smoke" ) {
+				postFuelSmoke_t row = { };
+				row.entity			= index;
+				row.aimEntity		= fields.Number( "aimEntity" );
+				row.aimAlias		= fields.Text( "aimAlias" );
+				if ( !smoke.Insert( index, row ) ) {
+					return rule.Error( "duplicate smoke binding" );
+				}
+			} else if ( profile == "steam" ) {
+				postHallSteam_t row = { };
+				row.sourceEntity	= index;
+				row.alias			= fields.Text( "alias" );
+				row.target			= fields.Text( "target" );
+				row.targetEntity	= fields.Number( "targetEntity" );
+				if ( !steam.Insert( index, row ) ) {
+					return rule.Error( "duplicate steam binding" );
+				}
+			} else if ( profile == "explosion" ) {
+				walkwayExplosionSource_t row = { };
+				row.entity					 = index;
+				row.alias					 = fields.Text( "alias" );
+				row.sourceEffect			 = fields.Text( "sourceEffect" );
+				row.nativeEffect			 = fields.Number( "nativeEffect" );
+				if ( row.nativeEffect > 3 ) {
+					return rule.Error( "invalid explosion effect" );
+				}
+				if ( !explosion.Insert( index, row ) ) {
+					return rule.Error( "duplicate explosion binding" );
+				}
+			} else {
+				return rule.Error( "unknown source profile" );
+			}
+			if ( !fields.valid || fields.count != rule.set.GetNumKeyVals( ) ) {
+				return rule.Error( va( "invalid fields in %s profile", profile.c_str( ) ) );
+			}
+		}
+		return true;
+	}
+};
 
 struct firstWalkwayCallback_t {
 	int			sourceEntity;
@@ -1890,19 +2028,11 @@ struct firstWalkwayCallback_t {
 	const char *sha256;
 };
 
-static const firstWalkwayCallback_t FIRST_WALKWAY_CALLBACKS[] = {
-	{ 12, "run_kyle_safe", "scripts/kejim_post/kyle_safe.ibi", 510,
-	  "408778219071c07dca4f582262d4608af7bb9b820f3e434e3707c0aa5b85d2cc" },
-	{ 315, "run_explosion_timer", "scripts/kejim_post/walkway_explosion.ibi", 1006,
-	  "3525cd6ecd1a33ab2f121aeda59b62697662cf18b57f26351e016796ef931680" },
-	{ 1789, "run_hall_fall", "scripts/kejim_post/hall_fall.ibi", 3606,
-	  "85cfdd45e0ce8479b0388ad34aa78819d346c485e71b8118229eb24df8757cb8" },
-};
-
-static const firstWalkwayCallback_t *FirstWalkwayCallback( int index ) {
-	for ( const firstWalkwayCallback_t &callback : FIRST_WALKWAY_CALLBACKS ) {
-		if ( index == callback.sourceEntity ) {
-			return &callback;
+static const firstWalkwayCallback_t *FirstWalkwayCallback( const idList<firstWalkwayCallback_t> &callbacks,
+														   int									 index ) {
+	for ( int i = 0; i < callbacks.Num( ); ++i ) {
+		if ( index == callbacks[ i ].sourceEntity ) {
+			return &callbacks[ i ];
 		}
 	}
 	return NULL;
@@ -1937,69 +2067,38 @@ static const mapScriptRunner_t *FirstWalkwayReceiver( const campaignRunners_t &r
 	return NULL;
 }
 
-static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campaignRunners_t &runners ) {
+static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campaignRunners_t &runners,
+									  const mapRules_t &rules ) {
 	bool complete = true;
-	// Retail #315's byte 524 uses the singular alias. The real jets were activated by the plural alias at byte 91.
-	// Keep that unmatched source USE explicit and never synthesize a receiver for it.
-	for ( int i = 0; i < entities.Count( ); ++i ) {
-		const char *const aliasKeys[] = { "targetname", "script_targetname", "NPC_targetname" };
-		for ( const char *key : aliasKeys ) {
-			const entityString_t *alias = entities.Find( i, key );
-			if ( alias != NULL && entities.Equal( *alias, "broken_pipe_fx" ) ) {
-				common->Warning( "jkxQ3Convert: expected #315 USE at byte 524 to have no retail receiver (found %d)",
-								 i );
-				return false;
-			}
-		}
-	}
-	for ( const firstWalkwayCallback_t &callback : FIRST_WALKWAY_CALLBACKS ) {
-		const mapScriptRunner_t *entry = FirstWalkwayReceiver( runners, callback.sourceEntity, callback.alias );
-		if ( entry == NULL || strcmp( entry->sourceScript, callback.path ) != 0 ) {
-			common->Warning( "jkxQ3Convert: first walkway missing runner %d '%s'", callback.sourceEntity,
-							 callback.alias );
-			complete = false;
-		}
-	}
-
-	struct requiredWalkwayReceiver_t {
-		int			sourceEntity;
-		const char *alias;
-	};
-
-	static const requiredWalkwayReceiver_t required[] = {
-		{ 13, "broken_pipes" },		  { 14, "broken_pipes" },
-		{ 15, "broken_pipes" },		  { 18, "run_hall_fall" },
-		{ 19, "ww_death" },			  { 33, "ww_death" },
-		{ 306, "spawn_squad14" },	  { 316, "run_explosion_timer" },
-		{ 855, "ww1_troop1" },		  { 1552, "fuel_smoke2" },
-		{ 1696, "fuel_pipe_fx" },	  { 1698, "fuel_pipe_fx" },
-		{ 1770, "hall_trail" },		  { 1779, "sound1" },
-		{ 1780, "hall2_chunk1" },	  { 1781, "hall2b" },
-		{ 1782, "broken_hall1" },	  { 1783, "broken_hall1" },
-		{ 1784, "broken_hall1" },	  { 1785, "hall_floor1" },
-		{ 1786, "hall_floor1" },	  { 1788, "hall_fall_cam1" },
-		{ 1805, "hall_floor2" },	  { 1806, "hall_floor3" },
-		{ 1807, "hall_floor4" },	  { 1809, "broken_hall1" },
-		{ 1810, "hall_floor2" },	  { 1811, "hall2_exp1" },
-		{ 1812, "hall2_exp1" },		  { 1813, "hall2_exp1" },
-		{ 1815, "bhall_boom" },		  { 1816, "hall_smoke" },
-		{ 1818, "hall_smoke" },		  { 1827, "pipes_explode1" },
-		{ 1829, "broken_pipes_fx" },  { 1831, "broken_pipes_fx" },
-		{ 1832, "ww_fake_kyle" },	  { 1836, "bridge_death_fx1" },
-		{ 1837, "bridge_death_fx2" },
-	};
-	for ( const requiredWalkwayReceiver_t &expected : required ) {
-		// Hazard brushes now come directly from the BSP entity table.
-		// Retain the walkway closure check without a second scripted receiver.
-		const entityString_t *type = entities.Find( expected.sourceEntity, "classname" );
-		const entityString_t *name = entities.Find( expected.sourceEntity, "targetname" );
-		if ( type && name && entities.Equal( *type, "trigger_hurt" ) && entities.Equal( *name, expected.alias ) ) {
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind != "receiver" ) {
 			continue;
 		}
-		if ( FirstWalkwayReceiver( runners, expected.sourceEntity, expected.alias ) == NULL ) {
-			common->Warning( "jkxQ3Convert: first walkway missing receiver %d '%s'", expected.sourceEntity,
-							 expected.alias );
-			complete = false;
+		const int	index = rule.match.GetInt( "index", "-1" );
+		const char *alias = rule.match.GetString( "alias" );
+		if ( rule.set.GetBool( "absent" ) ) {
+			const char *const aliasKeys[] = { "targetname", "script_targetname", "NPC_targetname" };
+			for ( int j = 0; j < entities.Count( ); ++j ) {
+				for ( const char *key : aliasKeys ) {
+					const entityString_t *field = entities.Find( j, key );
+					if ( field && entities.Equal( *field, alias ) ) {
+						return rule.Error( va( "expected no receiver for %s, found %d", alias, j ) );
+					}
+				}
+			}
+			continue;
+		}
+		// Hazard brushes come directly from the BSP entity table.
+		const entityString_t *type	 = entities.Find( index, "classname" );
+		const entityString_t *name	 = entities.Find( index, "targetname" );
+		const char			 *script = rule.set.GetString( "script" );
+		if ( !*script && type && name && entities.Equal( *type, "trigger_hurt" ) && entities.Equal( *name, alias ) ) {
+			continue;
+		}
+		const mapScriptRunner_t *entry = FirstWalkwayReceiver( runners, index, alias );
+		if ( ( !entry && !rule.optional ) || ( entry && *script && strcmp( entry->sourceScript, script ) ) ) {
+			return rule.Error( va( "missing receiver %d '%s' or wrong script", index, alias ) );
 		}
 	}
 	for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
@@ -2828,6 +2927,152 @@ static bool FixedBeamReady( const char *path ) {
 	return static_cast<idFile *>( input ) && input->Length( ) > 0;
 }
 
+// A misspelled selector must never broaden the set of affected entities.
+static bool SceneFieldList( const mapRule_t &rule, const idDict &dict, const char *allowed ) {
+	for ( int i = 0; i < dict.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = dict.GetKeyVal( i );
+		const idStr		 &name	= entry->GetKey( );
+		const idStr		 &value = entry->GetValue( );
+		const idStr		  key	= " " + name + " ";
+		if ( name.Find( ' ' ) >= 0 || idStr::FindText( allowed, key, false ) < 0 || value.IsEmpty( ) ||
+			 value.Find( ".." ) >= 0 || value[ 0 ] == '/' || strpbrk( value, "\\\"\r\n\t:" ) ) {
+			return rule.Error( va( "invalid %s field '%s'", rule.kind.c_str( ), name.c_str( ) ) );
+		}
+		if ( idStr::FindText( " index flags mask length pairs captionBase fixture students jediVariants instructions ",
+							  key, false ) >= 0 &&
+			 ( value.Length( ) > 8 || strspn( value, "0123456789" ) != size_t( value.Length( ) ) ) ) {
+			return rule.Error( va( "invalid number for %s", name.c_str( ) ) );
+		}
+		if ( idStr::FindText(
+				 " externalSpawn link allowPlayer duel weatherEquipment sounds shared scepter supplemental required "
+				 "absent vegetation waypoints sightGrid standaloneRunners fitLighting scriptOutput customCharacter "
+				 "castAAS playerAAS events navWait aim tripMine ",
+				 key, false ) >= 0 &&
+			 value != "0" && value != "1" ) {
+			return rule.Error( va( "expected 0 or 1 for %s", name.c_str( ) ) );
+		}
+		if ( idStr::FindText( " bsp sha256 playerBsp ", key, false ) >= 0 &&
+			 ( value.Length( ) != 64 || strspn( value, "0123456789abcdef" ) != 64 ) ) {
+			return rule.Error( va( "invalid SHA-256 for %s", name.c_str( ) ) );
+		}
+		if ( idStr::FindText( " scripts reason asset script movies studentRaces ", key, false ) < 0 &&
+			 strspn( value, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_" ) !=
+				 size_t( value.Length( ) ) ) {
+			return rule.Error( va( "invalid identifier for %s", name.c_str( ) ) );
+		}
+	}
+	return true;
+}
+
+static bool ValidateSceneBinding( const mapRule_t &rule ) {
+	struct binding_t {
+		const char *kind;
+		const char *selectors;
+		const char *settings;
+	};
+
+	static const binding_t formats[] = {
+		{ "scene", " name ",
+		  " externalSpawn link captionBase allowPlayer playerBsp player duel weatherEquipment movies voicePrefix "
+		  "vegetation waypoints sightGrid standaloneRunners fitLighting scriptOutput " },
+		{ "cast", " classname flags mask index ", " def refreshFrom " },
+		{ "score", " name ", " bank inherit " },
+		{ "bindScript", " classname flags mask index ", " def pairs asset sounds spawnscript angerscript " },
+		{ "source", " classname index profile ", NULL },
+		{ "receiver", " alias index ", " script sha256 length required absent " },
+		{ "model", " role ", " source scepter shared customCharacter attachment scepterEntity " },
+		{ "skin", " npc ", " mesh " },
+		{ "animation", " group ",
+		  " scripts source prefix bank rolePrefix gait castAAS playerAAS students jediVariants studentPrefix "
+		  "studentRaces events companionClip companionAsset " },
+		{ "callback", " group script ", " stem navWait aim instructions tripMine " },
+		{ "clip", " actor animation ", " stem " },
+		{ "lighting", " bsp ", " supplemental " },
+		{ "removeLight", " target bsp index ", " fixture reason " },
+	};
+	for ( const binding_t &format : formats ) {
+		if ( rule.kind != format.kind ) {
+			continue;
+		}
+		if ( rule.kind != "cast" && rule.kind != "bindScript" &&
+			 ( rule.require.GetNumKeyVals( ) || rule.expect != 1 ) ) {
+			return rule.Error( "only actor bindings accept source property guards or multiple matches" );
+		}
+		if ( !SceneFieldList( rule, rule.match, format.selectors ) ||
+			 ( format.settings && !SceneFieldList( rule, rule.set, format.settings ) ) ) {
+			return false;
+		}
+		if ( rule.kind == "receiver" ) {
+			if ( !rule.match.FindKey( "alias" ) ||
+				 ( !rule.set.GetBool( "absent" ) && !rule.match.FindKey( "index" ) ) ||
+				 ( !rule.set.GetBool( "absent" ) && !rule.set.GetBool( "required" ) &&
+				   !rule.set.FindKey( "script" ) ) ) {
+				return rule.Error( "receiver requires an alias and a source identity or an explicit absence check" );
+			}
+		}
+		return true;
+	}
+	return rule.Error( "unknown binding" );
+}
+
+// Resolve actors against the source before emitting runners. A changed class or
+// flag must not silently transfer cinematic ownership to another actor.
+static bool BindSceneActors( const mapRules_t &rules, const entityView_t &entities, const char *kind,
+							 idList<const mapRule_t *> &bindings ) {
+	bindings.SetNum( entities.Count( ) );
+	for ( int i = 0; i < bindings.Num( ); ++i ) {
+		bindings[ i ] = NULL;
+	}
+	for ( int r = 0; r < rules.entries.Num( ); ++r ) {
+		const mapRule_t &rule = rules.entries[ r ];
+		if ( rule.kind != kind ) {
+			continue;
+		}
+		const char *type  = rule.match.GetString( "classname" );
+		const char *def	  = rule.set.GetString( "def" );
+		const int	mask  = rule.match.GetInt( "mask", rule.kind == "cast" ? "32" : "0" );
+		const int	flags = rule.match.GetInt( "flags", rule.kind == "cast" ? "32" : "0" );
+		const int	index = rule.match.GetInt( "index", "-1" );
+		if ( !*type || !*def || !idGameDirPolicy::IsPortableSegment( def ) || mask < 0 || mask > 65535 ||
+			 ( flags & mask ) != flags || ( rule.kind == "cast" && !( flags & 32 ) ) ) {
+			return rule.Error( "invalid actor class, spawnflags or definition" );
+		}
+		int count = 0;
+		for ( int i = 1; i < entities.Count( ); ++i ) {
+			const entityString_t *source = entities.Find( i, "classname" );
+			if ( ( index >= 0 && index != i ) || source == NULL || !entities.Equal( *source, type ) ) {
+				continue;
+			}
+			float bits	= 0;
+			bool  found = false;
+			if ( !entities.Scalar( i, "spawnflags", bits, found ) || bits < 0 || bits > 65535 ||
+				 bits != float( int( bits ) ) ) {
+				return rule.Error( va( "invalid spawnflags on entity %d", i ) );
+			}
+			if ( ( int( bits ) & mask ) != flags ) {
+				continue;
+			}
+			for ( int k = 0; k < rule.require.GetNumKeyVals( ); ++k ) {
+				const idKeyValue	 *test	= rule.require.GetKeyVal( k );
+				const entityString_t *field = entities.Find( i, test->GetKey( ) );
+				if ( !field || !entities.Equal( *field, test->GetValue( ) ) ) {
+					return rule.Error(
+						va( "entity %d expected %s=%s", i, test->GetKey( ).c_str( ), test->GetValue( ).c_str( ) ) );
+				}
+			}
+			if ( bindings[ i ] && !rule.replace ) {
+				return rule.Error( va( "conflicting actor binding on entity %d", i ) );
+			}
+			bindings[ i ] = &rule;
+			++count;
+		}
+		if ( count != rule.expect && !( !count && rule.optional ) ) {
+			return rule.Error( va( "expected %d actors of class %s, found %d", rule.expect, type, count ) );
+		}
+	}
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -2841,6 +3086,35 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	sourceTargetIndex_t sourceTargets( entities );
 	if ( !sourceTargets.Build( available, work ) ) {
 		return false;
+	}
+	mapRules_t					   sceneRules;
+	idList<const mapRule_t *>	   actorBindings;
+	idList<firstWalkwayCallback_t> callbacks;
+	idDict						   boundScripts;
+	if ( !ReadMapRules( idStr( "jk2/" ) + outputNamespace.RuleStem( sceneStem ), sceneRules ) ||
+		 !BindSceneActors( sceneRules, entities, "bindScript", actorBindings ) ) {
+		return false;
+	}
+	campaignProfiles_t profiles;
+	if ( !profiles.Read( sceneRules, entities ) ) {
+		return false;
+	}
+	for ( int i = 0; i < sceneRules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = sceneRules.entries[ i ];
+		if ( rule.kind != "receiver" || !rule.set.FindKey( "script" ) ) {
+			continue;
+		}
+		firstWalkwayCallback_t &callback = callbacks.Alloc( );
+		callback.sourceEntity			 = rule.match.GetInt( "index" );
+		callback.alias					 = rule.match.GetString( "alias" );
+		callback.path					 = rule.set.GetString( "script" );
+		callback.length					 = rule.set.GetInt( "length" );
+		callback.sha256					 = rule.set.GetString( "sha256" );
+		if ( callback.sourceEntity <= 0 || !*callback.alias || callback.length <= 0 ||
+			 strlen( callback.sha256 ) != 64 ||
+			 FirstWalkwayCallback( callbacks, callback.sourceEntity ) != &callback ) {
+			return rule.Error( "invalid or repeated script receiver" );
+		}
 	}
 	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
 	const entityString_t *baseExitClass	   = entities.Find( 232, "classname" );
@@ -2877,7 +3151,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	int					  shuttleGuardCount		 = 0;
 	int					  baseAmbushGuardCount	 = 0;
 	int					  crystalGuardCount		 = 0;
-	bool				  encounterActorScriptsBound[ 7 ] = { };
+
 	int					  turretRunnerCount			= 0;
 	int					  sentryCount				= 0;
 	int					  fieldRunnerCount		  = 0;
@@ -2917,21 +3191,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool				  haveCinematicActors	 = false;
 	int					  navGoalCount	 = 0;
 	int					  combatPointCount				  = 0;
-	const char *const	  encounterActorPaths[] = {
-		"scripts/kejim_base/stand_shoot.ibi",  "scripts/common/standnoshoot.ibi",
-		"scripts/common/runnoshoot_guard.ibi", "scripts/kejim_base/nav_turret_death.ibi",
-		"scripts/common/crouchshoot.ibi",	   "scripts/common/standshootnoflee.ibi",
-		"scripts/common/madatkyle.ibi" };
-	const char *const encounterActorStems[] = {
-		"base_field_stand_shoot", "base_field_stand_no_shoot", "base_field_run",	 "base_pod_turret_run",
-		"base_catwalk_crouch",	  "base_catwalk_stand",		   "base_catwalk_attack" };
-	const int standNoFleeScript = 5;
-	const int attackKyleScript = 6;
 	bool	  probePatrolBound	   = false;
 	bool	  warehouseAngerBound = false;
 	bool	  generatorAngerBound  = false;
 	bool	  upperGuardBound	  = false;
-	bool	  postSquadBound[ sizeof( postSquadScripts ) / sizeof( postSquadScripts[ 0 ] ) ] = { };
+
 	bool	  postCoreOfficerBound = false;
 	bool	  postCoreTrooperBound = false;
 	bool	  postAlarmPatrolBound	   = false;
@@ -2939,11 +3203,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool	  postAlarmGuardAngerBound = false;
 	bool	  towerOfficerBound	   = false;
 	bool	  towerTrooperBound	   = false;
-	bool	  boothPatrolBound	  = false;
+
 	bool	  rescueAttackBound	  = false;
 	bool	  rescueIgnoreBound	  = false;
-	bool	  boothOfficerBound	  = false;
-	bool	  boothAngerBound	  = false;
+
+
 	bool	  donorPatrolBound	   = false;
 	bool	  donorNearestBound	   = false;
 	bool	  donorInspectBound	   = false;
@@ -3172,22 +3436,24 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 			}
 		}
-		const walkwayExplosionSource_t *walkwayExplosion = PostWalkwayExplosion( index );
+		const walkwayExplosionSource_t *walkwayExplosion = profiles.explosion.Find( index );
 		if ( walkwayExplosion != NULL && !IsKejimPostExit( entities ) ) {
 			walkwayExplosion = NULL;
 		}
 		const bool tubeBurst	= classname != NULL && entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
 								  entities.Equal( *pointName, "tubes_explode" );
-		const postFuelSmoke_t *fuelSmoke = IsKejimPostExit( entities ) ? PostFuelSmoke( index ) : NULL;
+		const postFuelSmoke_t *fuelSmoke = IsKejimPostExit( entities ) ? profiles.smoke.Find( index ) : NULL;
 		const postFuelPulse_t *fuelPulse =
-			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) ? PostFuelPulse( index )
-																								: NULL;
+			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" )
+				? profiles.pulse.Find( index )
+				: NULL;
 		if ( fuelPulse != NULL && !entities.Equal( *pointName, fuelPulse->alias ) ) {
 			fuelPulse = NULL;
 		}
 		const postHallSteam_t *hallSteam =
-			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" ) ? PostHallSteam( index )
-																								: NULL;
+			classname != NULL && pointName != NULL && entities.Equal( *classname, "fx_runner" )
+				? profiles.steam.Find( index )
+				: NULL;
 		if ( hallSteam != NULL && !entities.Equal( *pointName, hallSteam->alias ) ) {
 			hallSteam = NULL;
 		}
@@ -3200,7 +3466,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  cockpitSpeaker =
 			classname != NULL && entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "cin1_sound1" ) || entities.Equal( *pointName, "cin1_sound2" ) );
-		const cinematicAudioSource_t *cinematicAudio = KejimAudioSource( index );
+		const cinematicAudioSource_t *cinematicAudio = profiles.audio.Find( index );
 		if ( cinematicAudio != NULL &&
 			 ( classname == NULL || pointName == NULL || !entities.Equal( *classname, cinematicAudio->classname ) ||
 			   !entities.Equal( *pointName, cinematicAudio->alias ) ) ) {
@@ -3210,14 +3476,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			classname != NULL && entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
 			( entities.Equal( *pointName, "jan_focus1" ) || entities.Equal( *pointName, "jan_focus2" ) ||
 			  entities.Equal( *pointName, "kyle_focus1" ) || entities.Equal( *pointName, "kyle_focus2" ) );
-		const char *const crystalAliases[] = { "cry01", "cry12", "cry11", "cry10", "cry09", "cry13", "cry14",
-											   "cry04", "cry07", "cry03", "cry06", "cry02", "cry05", "cry08" };
-		const int		  crystalSlot =
-			index >= 489 && index <= 495 ? index - 489 : ( index >= 669 && index <= 675 ? index - 669 + 7 : -1 );
-		const bool crystalPod =
-			crystalSlot >= 0 && classname != NULL && entities.Equal( *classname, "misc_model_breakable" ) &&
-			entities.Find( index, "script_targetname" ) != NULL &&
-			entities.Equal( *entities.Find( index, "script_targetname" ), crystalAliases[ crystalSlot ] );
+		const bool crystalPod	 = profiles.crystals.Find( index ) != NULL;
 		const bool crystalCutter = index == 146 && classname != NULL && pointName != NULL &&
 								   entities.Equal( *classname, "misc_model_breakable" ) &&
 								   entities.Equal( *pointName, "crystal_cutter" );
@@ -3249,20 +3508,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			  entities.Find( index, "model2" ) == NULL && entities.Find( index, "usescript" ) == NULL &&
 			  entities.Find( index, "endframe" ) == NULL );
 		const int navGoalSize = classname != NULL ? NavGoalSize( entities, *classname ) : 0;
-		const bool walkwayKyle = index == 1832 && classname != NULL && pointName != NULL &&
-								 entities.Equal( *classname, "NPC_Kyle" ) &&
-								 entities.Equal( *pointName, "ww_fake_kyle" );
-		const bool cinematic2Actor =
-			classname != NULL &&
-			( ( index == 1283 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
-			  ( index == 1298 && entities.Equal( *classname, "NPC_Galak" ) ) ||
-			  ( ( index == 1291 || index == 1296 || index == 1347 || index == 1348 || index == 1683 ) &&
-				entities.Equal( *classname, "NPC_Imperial" ) ) );
-		const bool cinematic3Actor =
-			classname != NULL && ( ( index == 1472 && entities.Equal( *classname, "NPC_Kyle" ) ) ||
-								   ( index == 1473 && entities.Equal( *classname, "NPC_Jan" ) ) ||
-								   ( index == 1702 && entities.Equal( *classname, "NPC_MonMothma" ) ) );
-		const char			 *creature	   = classname ? LegacyCreature( entities, *classname ) : NULL;
+		const mapRule_t *const *guardBinding	= profiles.guards.Find( index );
+		const idDict		   *guard			= guardBinding ? &( *guardBinding )->set : NULL;
+		const idStr				roleName		= guard ? guard->GetString( "role" ) : "";
+		const bool				walkwayKyle		= roleName == "walkwayKyle";
+		const bool				cinematic2Actor = roleName == "cinematic2";
+		const bool				cinematic3Actor = roleName == "cinematic3";
+		const char			   *creature		= classname ? LegacyCreature( entities, *classname ) : NULL;
 		const bool			  probeDroid   = classname != NULL && entities.Equal( *classname, "NPC_Droid_Probe" );
 		const bool jan		   = classname != NULL && entities.Equal( *classname, "NPC_Jan" );
 		const bool			  kyle		  = classname != NULL && entities.Equal( *classname, "NPC_Kyle" );
@@ -3271,38 +3523,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  stormtrooper = classname != NULL && entities.Equal( *classname, "NPC_Stormtrooper" );
 		const bool crystalGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "crystal_enemies" );
 		const bool interrogator = classname != NULL && entities.Equal( *classname, "NPC_Droid_Interrogator" );
-		const bool cutterGuard = stormtrooper && pointName != NULL && entities.Equal( *pointName, "cutter_enemies" );
-		const bool fieldRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
-								 ( index == 218 || index == 1016 );
-		const bool turretRunner = stormtrooper && pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
-								  ( index == 1012 || index == 1013 );
-		const bool podOfficer = index == 220 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
-		const bool podSentry	 = index == 222 || index == 1564 || index == 1565;
-		const bool coolantSentry = index == 224 || index == 1011;
-		const bool sentry		 = ( podSentry || coolantSentry ) && classname != NULL && pointName != NULL &&
-								   entities.Equal( *classname, "NPC_Droid_Sentry" ) &&
-								   entities.Equal( *pointName, podSentry ? "podenemies" : "coolant_enemies" );
-		const bool podGuard	  = pointName != NULL && entities.Equal( *pointName, "podenemies" ) &&
-								( podOfficer || ( stormtrooper && ( index == 219 || index == 223 || index == 1015 ) ) );
-		const bool elevatorGuard = stormtrooper && pointName != NULL && ( index == 1037 || index == 1038 ) &&
-								   entities.Equal( *pointName, "evelator_enemies" );
-		const bool boothPatrol =
-			stormtrooper && index == 97 && pointName != NULL && entities.Equal( *pointName, "patroling1" );
-		const bool boothOfficer	  = index == 335 && classname != NULL && pointName != NULL &&
-									entities.Equal( *classname, "NPC_Imperial" ) &&
-									entities.Equal( *pointName, "patroling1" );
-		const bool walkwayTrooper = stormtrooper && ( index == 180 || index == 855 ) && pointName != NULL &&
-									entities.Equal( *pointName, "spawn_squad14" ) && IsKejimPostExit( entities );
-		const bool towerWave  = pointName != NULL && entities.Equal( *pointName, "spawn_tower_troops1" ) &&
-								( index == 137 || index == 341 || index == 787 || index == 788 );
-		const bool upperGuard = stormtrooper && pointName != NULL && ( index == 337 || index == 793 || index == 794 ) &&
-								entities.Equal( *pointName, "spawn_upper_troops" );
-		const entityString_t   *npcDeathTarget = entities.Find( index, "NPC_target" );
-		const postDeathDonor_t *deathDonor =
-			npcDeathTarget != NULL && entities.Equal( *npcDeathTarget, "st_death" ) ? PostDeathDonor( index ) : NULL;
-		const bool warehouseGuard = stormtrooper && pointName != NULL &&
-									( index == 325 || index == 814 || index == 815 ) &&
-									entities.Equal( *pointName, "spawn_warehouse_troop" );
+		const bool			  cutterGuard  = roleName == "cutter";
+		const bool			  fieldRunner  = roleName == "field";
+		const bool			  turretRunner = roleName == "turret";
+		const bool			  sentry	   = roleName == "sentry";
+		const bool			  podGuard	   = roleName == "pod";
+		const bool			  podOfficer   = podGuard && entities.Equal( *classname, "NPC_Imperial" );
+		const bool			  elevatorGuard	   = roleName == "elevator";
+		const mapRule_t		 *actorBinding	   = actorBindings[ index ];
+		const bool			  walkwayTrooper   = roleName == "bridge";
+		const bool			  towerWave		   = roleName == "tower";
+		const bool			  upperGuard	   = roleName == "upper";
+		const entityString_t *npcDeathTarget   = entities.Find( index, "NPC_target" );
+		const postDeathDonor_t *deathDonor	   = npcDeathTarget != NULL && entities.Equal( *npcDeathTarget, "st_death" )
+													 ? profiles.donor.Find( index )
+													 : NULL;
+		const bool				warehouseGuard = roleName == "warehouse";
 		const bool imperial	  = classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
 		const bool alarmExtra = firstWalkwayPost && pointName != NULL && entities.Equal( *pointName, "extra_guys1" ) &&
 								( stormtrooper || imperial );
@@ -3311,28 +3547,19 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool postSquad	  = firstWalkwayPost && pointName != NULL && ( stormtrooper || imperial ) &&
 									!generatorGuard && !walkwayTrooper &&
 									IsPostTriggeredHumanoid( entities, index, *pointName );
-		const bool rescueGuard	  = stormtrooper && pointName != NULL &&
-									( index == 299 || index == 864 || index == 949 ) &&
-									entities.Equal( *pointName, "spawn_jan_troops" );
-		const postCoreTroop_t *coreTroop = pointName != NULL && ( entities.Equal( *pointName, "spawn_core_troops" ) ||
-																  entities.Equal( *pointName, "squad9" ) )
-											   ? FindPostCoreTroop( index )
-											   : NULL;
-		const bool monitorOfficer = index == 1739 && classname != NULL && entities.Equal( *classname, "NPC_Imperial" );
-		const bool monitorGuard =
-			pointName != NULL && entities.Equal( *pointName, "spawn_monitor_troops" ) &&
-			( monitorOfficer || ( stormtrooper && ( index == 289 || ( index >= 881 && index <= 883 ) || index == 1738 ||
-													index == 1740 || index == 1741 ) ) );
-		const bool coolantTrooper =
-			stormtrooper && pointName != NULL && entities.Equal( *pointName, "coolant_enemies" );
-		const bool			  coolantGuard = coolantTrooper && ( index == 1008 || index == 1009 );
-		const bool			  catwalkGuard = coolantTrooper && ( index == 1010 || index == 1046 );
-		const entityString_t *guardTarget  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
+		const bool			   rescueGuard = roleName == "rescue";
+		const postCoreTroop_t *coreTroop   = pointName != NULL && ( entities.Equal( *pointName, "spawn_core_troops" ) ||
+																	entities.Equal( *pointName, "squad9" ) )
+												 ? profiles.troop.Find( index )
+												 : NULL;
+		const bool			   monitorGuard		  = roleName == "monitor";
+		const bool			   monitorOfficer	  = monitorGuard && imperial;
+		const bool			   coolantGuard		  = roleName == "coolant";
+		const bool			   catwalkGuard		  = roleName == "catwalk";
+		const entityString_t  *guardTarget		  = stormtrooper ? entities.Find( index, "NPC_targetname" ) : NULL;
 		const bool			  shuttleGuard = guardTarget != NULL && ( entities.Equal( *guardTarget, "st_guard1" ) ||
 																	  entities.Equal( *guardTarget, "st_guard2" ) );
-		const bool labMiner = guardTarget != NULL && pointName != NULL && entities.Equal( *pointName, "lab_miners" ) &&
-							  ( ( index == 210 && entities.Equal( *guardTarget, "miner2" ) ) ||
-								( index == 1031 && entities.Equal( *guardTarget, "miner1" ) ) );
+		const bool			   labMiner			  = roleName == "miner";
 		const bool			  baseAmbushCrouched = guardTarget != NULL && entities.Equal( *guardTarget, "ambush_st2" );
 		const bool			  baseAmbushGuard =
 			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
@@ -3369,7 +3596,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			postMouse || ( index == 644 && classname != NULL && entities.Equal( *classname, "NPC_Droid_Mouse" ) );
 		const bool gonk =
 			classname != NULL && entities.Equal( *classname, "NPC_Droid_Gonk" ) && IsKejimPostExit( entities );
-		const kejimBeamTrain_t *trainIdentity = KejimBeamTrain( index );
+		const kejimBeamTrain_t *trainIdentity = profiles.beam.Find( index );
 		const kejimBeamTrain_t *beamTrain	  = trainIdentity != NULL && classname != NULL && pointName != NULL &&
 														entities.Equal( *classname, "func_train" ) &&
 														entities.Equal( *pointName, trainIdentity->alias )
@@ -3385,8 +3612,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !baseAmbushGuard && !crystalGuard && !cutterGuard && !sentry && !interrogator && !fieldRunner &&
 			 !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !elevatorGuard && deathDonor == NULL &&
 			 !walkwayTrooper && !towerWave && !upperGuard && !warehouseGuard && !generatorGuard && !postSquad &&
-			 !monitorGuard && coreTroop == NULL && !alarmExtra && !rescueGuard && !boothPatrol && !boothOfficer &&
-			 !labMiner && !baseSecurityPanel && !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !monitorGuard && coreTroop == NULL && !alarmExtra && !rescueGuard && !actorBinding && !labMiner &&
+			 !baseSecurityPanel && !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint &&
 			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam &&
 			 !walkwayTrail && !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
 			 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
@@ -3932,10 +4159,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( probeDroid ) {
-			const bool	patrol = index == 1534;
-			const bool	squad  = index == 213 || index == 998;
-			const bool	radar  = index == 399 || index == 600 || index == 601;
-			const char *alias  = patrol ? "alert_security1" : ( squad ? "spawn_squad12" : "spawn_radar_probes" );
+			const bool	patrol = roleName == "patrol";
+			const bool	squad  = roleName == "probeSquad";
+			const bool	radar  = roleName == "radar";
+			const char *alias  = guard ? guard->GetString( "target" ) : "";
 			if ( !( patrol || squad || radar ) || !IsKejimPostExit( entities ) || flags != 0 ||
 				 idStr::Icmp( runner.targetName, alias ) != 0 || entities.Find( index, "origin" ) == NULL ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || found != ( patrol || squad ) ||
@@ -4017,10 +4244,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( interrogator ) {
+			actorScriptBinding_t *spawnBinding = guard ? profiles.Encounter( guard->GetString( "spawn" ) ) : NULL;
+
 			const entityString_t *spawn = entities.Find( index, "spawnscript" );
-			if ( ( index != 217 && index != 1017 ) || pointName == NULL ||
+			if ( !spawnBinding || roleName != "interrogator" || pointName == NULL ||
 				 !entities.Equal( *pointName, "interrogators" ) || spawn == NULL ||
-				 !entities.Equal( *spawn, "common/madatkyle" ) || entities.Entity( index )->pairCount != 5 ||
+				 !entities.Equal( *spawn, spawnBinding->RetailScript( ) ) || entities.Entity( index )->pairCount != 5 ||
 				 flags != 0 || entities.Find( index, "origin" ) == NULL ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
 				common->Warning( "jkxQ3Convert: deferred unsupported JK2 interrogator %d", index );
@@ -4033,16 +4262,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++deferred;
 				continue;
 			}
-			if ( !BindEncounterActorScript(
-					 assets, encounterActorPaths[ attackKyleScript ], encounterActorStems[ attackKyleScript ],
-					 encounterActorScriptsBound[ attackKyleScript ], bytes, translated, work, runners ) ) {
+			if ( !BindEncounterActorScript( assets, spawnBinding->path, spawnBinding->stem, spawnBinding->bound, bytes,
+											translated, work, runners ) ) {
 				return false;
 			}
 			idStr::Copynz( runner.actorSpawnDef, "interrogator", sizeof( runner.actorSpawnDef ) );
-			idStr::Copynz( runner.sourceScript, encounterActorPaths[ attackKyleScript ],
-						   sizeof( runner.sourceScript ) );
+			idStr::Copynz( runner.sourceScript, spawnBinding->path, sizeof( runner.sourceScript ) );
 			idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "icarus_%s",
-							 encounterActorStems[ attackKyleScript ] );
+							 spawnBinding->stem );
 			runner.actorSpawnCombat = true;
 			runners.entries.Append( runner );
 			continue;
@@ -4054,7 +4281,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "jkxQ3Convert: deferred Base sentry %d (missing model or sound bundle)", index );
 				continue;
 			}
-			const int expectedFlags = index == 1564 ? 256 : ( index == 1565 ? 768 : 0 );
+			const int expectedFlags = guard->GetInt( "flags" );
 			if ( count != 1 || flags != expectedFlags || runner.wait != 0 || runner.delay != 0 ||
 				 callback[ 0 ] != '\0' || entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 5 : 4 ) ||
 				 entities.Find( index, "origin" ) == NULL ||
@@ -4072,74 +4299,54 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( shuttleGuard || baseAmbushGuard || crystalGuard || cutterGuard || fieldRunner || turretRunner ||
 			 podGuard || coolantGuard || catwalkGuard || elevatorGuard || deathDonor != NULL || walkwayTrooper ||
 			 towerWave || upperGuard || warehouseGuard || generatorGuard || postSquad || monitorGuard || rescueGuard ||
-			 boothPatrol || boothOfficer || labMiner || coreTroop != NULL || alarmExtra ) {
+			 actorBinding || labMiner || coreTroop != NULL || alarmExtra ) {
 			if ( !checkedGuardAssets ) {
 				haveGuardAssets	   = fileSystem->ReadFile( "def/shuttle_guards.def", NULL ) > 0 &&
 									 fileSystem->ReadFile( "models/jk2/stormtrooper.md5mesh", NULL ) > 0;
 				checkedGuardAssets = true;
 			}
-			if ( boothOfficer ) {
-				const entityString_t *spawn	  = entities.Find( index, "spawnscript" );
-				const entityString_t *anger	  = entities.Find( index, "angerscript" );
-				const entityString_t *message = entities.Find( index, "message" );
-				if ( !haveGuardAssets || fileSystem->ReadFile( "def/post_booth.def", NULL ) <= 0 || flags != 1 ||
-					 count != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
-					 entities.Find( index, "origin" ) == NULL || entities.Entity( index )->pairCount != 9 ||
-					 spawn == NULL || anger == NULL || message == NULL || !entities.Equal( *message, "goodie" ) ||
-					 !entities.Equal( *spawn, "kejim_post/imp_spawn1" ) ||
-					 !entities.Equal( *anger, "kejim_post/anger_booth" ) ||
+			if ( actorBinding ) {
+				const idDict &data		  = actorBinding->set;
+				const char	 *requiredDef = data.GetString( "asset" );
+				if ( !haveGuardAssets || ( *requiredDef && fileSystem->ReadFile( requiredDef, NULL ) <= 0 ) ) {
+					return actorBinding->Error( va( "missing actor assets on entity %d", index ) );
+				}
+				if ( count != 1 || runner.wait != 0 || runner.delay != 0 || callback[ 0 ] != '\0' ||
+					 !entities.Find( index, "origin" ) ||
+					 entities.Entity( index )->pairCount != data.GetInt( "pairs" ) ||
 					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
 								  sizeof( runner.scriptTargetName ) ) ||
-					 strcmp( runner.scriptTargetName, "imp_booth1" ) != 0 ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
-					common->Warning( "jkxQ3Convert: deferred Post booth officer %d (source contract or assets)",
-									 index );
-					continue;
+					return actorBinding->Error( va( "invalid source actor %d", index ) );
 				}
-				if ( !BindEncounterActorScript( assets, "scripts/kejim_post/imp_spawn1.ibi", "post_booth_officer",
-												boothOfficerBound, bytes, translated, work, runners ) ||
-					 !BindEncounterActorScript( assets, "scripts/kejim_post/anger_booth.ibi", "post_booth_anger",
-												boothAngerBound, bytes, translated, work, runners ) ) {
-					return false;
+				campaignSoundContext_t sounds	  = { assets, sceneStem, runners.sounds };
+				const char *const	   handlers[] = { "spawnscript", "angerscript" };
+				for ( int h = 0; h < 2; ++h ) {
+					const char *stem = data.GetString( handlers[ h ] );
+					char		source[ MAX_OSPATH ];
+					if ( !RunnerText( entities, index, handlers[ h ], source, sizeof( source ) ) || !*source ||
+						 !*stem || !idGameDirPolicy::IsPortableSegment( stem ) ||
+						 strlen( stem ) + 7 >= sizeof( runner.actorSpawnFunction ) ) {
+						return actorBinding->Error( "invalid actor callback" );
+					}
+					const idStr path  = idStr( "scripts/" ) + source + ".ibi";
+					bool		bound = boundScripts.FindKey( stem ) != NULL;
+					if ( ( bound && path != boundScripts.GetString( stem ) ) ||
+						 !BindEncounterActorScript( assets, path, stem, bound, bytes, translated, work, runners,
+													!h && data.GetBool( "sounds" ) ? &sounds : NULL ) ) {
+						return actorBinding->Error( va( "failed binding %s", stem ) );
+					}
+					boundScripts.Set( stem, path );
+					if ( h == 0 ) {
+						idStr::Copynz( runner.sourceScript, path, sizeof( runner.sourceScript ) );
+						idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "icarus_%s",
+										 stem );
+					} else {
+						idStr::snPrintf( runner.actorAngerFunction, sizeof( runner.actorAngerFunction ), "icarus_%s",
+										 stem );
+					}
 				}
-				idStr::Copynz( runner.sourceScript, "scripts/kejim_post/imp_spawn1.ibi",
-							   sizeof( runner.sourceScript ) );
-				idStr::Copynz( runner.actorSpawnFunction, "icarus_post_booth_officer",
-							   sizeof( runner.actorSpawnFunction ) );
-				idStr::Copynz( runner.actorAngerFunction, "icarus_post_booth_anger",
-							   sizeof( runner.actorAngerFunction ) );
-				idStr::Copynz( runner.actorSpawnDef, "post_booth_officer", sizeof( runner.actorSpawnDef ) );
-				runner.actorSpawnCombat = true;
-				runners.entries.Append( runner );
-				continue;
-			}
-			if ( boothPatrol ) {
-				const entityString_t *spawn = entities.Find( index, "spawnscript" );
-				const entityString_t *anger = entities.Find( index, "angerscript" );
-				if ( !haveGuardAssets || flags != 0 || count != 1 || runner.wait != 0 || runner.delay != 0 ||
-					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
-					 entities.Entity( index )->pairCount != 7 || spawn == NULL || anger == NULL ||
-					 !entities.Equal( *spawn, "kejim_post/all_clear" ) ||
-					 !entities.Equal( *anger, "kejim_post/anger_booth" ) || guardTarget == NULL ||
-					 !entities.Equal( *guardTarget, "hall_patrol1" ) ||
-					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
-					common->Warning( "jkxQ3Convert: deferred Post booth patrol %d (source contract or assets)", index );
-					continue;
-				}
-				campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-				if ( !BindEncounterActorScript( assets, "scripts/kejim_post/all_clear.ibi", "post_booth_patrol",
-												boothPatrolBound, bytes, translated, work, runners, &sounds ) ||
-					 !BindEncounterActorScript( assets, "scripts/kejim_post/anger_booth.ibi", "post_booth_anger",
-												boothAngerBound, bytes, translated, work, runners ) ) {
-					return false;
-				}
-				idStr::Copynz( runner.scriptTargetName, "hall_patrol1", sizeof( runner.scriptTargetName ) );
-				idStr::Copynz( runner.sourceScript, "scripts/kejim_post/all_clear.ibi", sizeof( runner.sourceScript ) );
-				idStr::Copynz( runner.actorSpawnFunction, "icarus_post_booth_patrol",
-							   sizeof( runner.actorSpawnFunction ) );
-				idStr::Copynz( runner.actorAngerFunction, "icarus_post_booth_anger",
-							   sizeof( runner.actorAngerFunction ) );
-				idStr::Copynz( runner.actorSpawnDef, "stormtrooper", sizeof( runner.actorSpawnDef ) );
+				idStr::Copynz( runner.actorSpawnDef, data.GetString( "def" ), sizeof( runner.actorSpawnDef ) );
 				runner.actorSpawnCombat = true;
 				runners.entries.Append( runner );
 				continue;
@@ -4149,7 +4356,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					common->Warning( "jkxQ3Convert: deferred Post rescue guard %d (missing guard assets)", index );
 					continue;
 				}
-				const bool			  ignored	  = index == 949;
+				const bool			  ignored	  = guard->GetBool( "special" );
 				const char			 *script	  = ignored ? "kejim_post/spawn_ignore_me" : "kejim_post/spawn_st_jan";
 				const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
 				const entityString_t *deathTarget = entities.Find( index, "NPC_target" );
@@ -4190,8 +4397,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					continue;
 				}
 				const int difficultyShift = 8;
-				const int expectedExclusions =
-					index >= 881 && index <= 883 ? 0 : ( index == 1738 || monitorOfficer ? 1 : 3 );
+				const int expectedExclusions = guard->GetInt( "flags" ) >> difficultyShift;
 				// The officer's low bit selects the E-11 Imperial officer. The high bits exclude skills.
 				const int expectedFlags = ( expectedExclusions << difficultyShift ) | ( monitorOfficer ? 1 : 0 );
 				if ( flags != expectedFlags || runner.wait != 0 || runner.delay != 0 || count != 1 ||
@@ -4389,7 +4595,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( walkwayTrooper ) {
-				const bool	fuelTrooper = index == 180;
+				const bool	fuelTrooper = guard->GetBool( "special" );
 				const char *alias		= fuelTrooper ? "fuel_dead" : "ww1_troop1";
 				const char *scriptName	= fuelTrooper ? "stand_shoot_silent" : "stand_shoot_burst_silent";
 				const char *stem		= fuelTrooper ? "post_walkway_fuel_trooper" : "post_walkway_trooper";
@@ -4426,11 +4632,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( towerWave ) {
-				const bool	officer			 = index == 137;
+				const bool	officer			 = imperial;
 				const float expectedYaw		 = officer ? 200.0f : 90.0f;
 				const char *spawnScript		 = officer ? "stand_shoot_silent" : "generic_go2_silent";
-				const char *secondGoal		 = index == 788 ? "investigate_bigdoor2" : "investigate_bigdoor";
-				const int	waitMilliseconds = index == 787 ? 2000 : ( index == 788 ? 1000 : 0 );
+				const char *secondGoal		 = guard->GetString( "goal" );
+				const int	waitMilliseconds = guard->GetInt( "wait" );
 				float		wait			 = 0.0f;
 				if ( !haveGuardAssets || classname == NULL ||
 					 !entities.Equal( *classname, officer ? "NPC_Imperial" : "NPC_Stormtrooper" ) ||
@@ -4485,9 +4691,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					common->Warning( "jkxQ3Convert: deferred Post upper guard %d (missing guard assets)", index );
 					continue;
 				}
-				const int			  expectedFlags	   = index == 337 ? 256 : 0;
-				const char			 *goal			   = index == 793 ? "investigate_upper1" : "investigate_upper";
-				const int			  waitMilliseconds = index == 337 ? 1500 : ( index == 793 ? 750 : 0 );
+				const int			  expectedFlags	   = guard->GetInt( "flags" );
+				const char			 *goal			   = guard->GetString( "goal" );
+				const int			  waitMilliseconds = guard->GetInt( "wait" );
 				const entityString_t *spawn			   = entities.Find( index, "spawnscript" );
 				const entityString_t *parm1			   = entities.Find( index, "parm1" );
 				float				  wait			   = 0.0f;
@@ -4562,7 +4768,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			if ( warehouseGuard ) {
 				const entityString_t *anger	   = entities.Find( index, "angerscript" );
-				const bool			  scripted = index != 325;
+				const bool			  scripted = guard->GetBool( "special" );
 				if ( !haveGuardAssets || flags != 0 || runner.wait != 0 || runner.delay != 0 || count != 1 ||
 					 callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
 					 entities.Entity( index )->pairCount != 5 ||
@@ -4588,25 +4794,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( fieldRunner || turretRunner || catwalkGuard ) {
-				int				  spawnIndex = index == 218 ? 0 : 1;
-				int				  useIndex	 = turretRunner ? 3 : 2;
-				const char		 *spawnPath	 = spawnIndex == 0 ? "kejim_base/stand_shoot" : "common/standnoshoot";
-				const char		 *usePath	 = turretRunner ? "kejim_base/nav_turret_death" : "common/runnoshoot_guard";
-				const char		 *goal		 = index == 218 ? "nav_cells2" : "nav_cells1";
-				const char		 *alias		 = index == 218 ? "ffield_runner1" : "ffield_runner2";
-				if ( turretRunner ) {
-					goal  = index == 1012 ? "nav_turret_death1" : "nav_turret_death2";
-					alias = index == 1012 ? "deadman1" : "deadman2";
+				actorScriptBinding_t *spawnBinding = profiles.Encounter( guard->GetString( "spawn" ) );
+				actorScriptBinding_t *useBinding   = profiles.Encounter( guard->GetString( "use" ) );
+				if ( !spawnBinding || !useBinding ) {
+					return ( *guardBinding )->Error( "missing encounter callback" );
 				}
-				if ( catwalkGuard ) {
-					const bool crouched = index == 1010;
-					spawnIndex			= crouched ? 4 : standNoFleeScript;
-					useIndex			= attackKyleScript;
-					spawnPath			= crouched ? "common/crouchshoot" : "common/standshootnoflee";
-					usePath				= "common/madatkyle";
-					goal				= "";
-					alias				= crouched ? "catwalk_killa1" : "catwalk_killa2";
-				}
+				const idStr			  spawnPath		= spawnBinding->RetailScript( );
+				const idStr			  usePath		= useBinding->RetailScript( );
+				const char			 *goal			= guard->GetString( "goal" );
+				const char			 *alias			= guard->GetString( "alias" );
 				const entityString_t *pain			= entities.Find( index, "painscript" );
 				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
 				const entityString_t *authoredGoal	= entities.Find( index, "parm1" );
@@ -4626,20 +4822,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						index );
 					return false;
 				}
-				if ( !BindEncounterActorScript(
-						 assets, encounterActorPaths[ spawnIndex ], encounterActorStems[ spawnIndex ],
-						 encounterActorScriptsBound[ spawnIndex ], bytes, translated, work, runners ) ||
-					 !BindEncounterActorScript( assets, encounterActorPaths[ useIndex ],
-												encounterActorStems[ useIndex ], encounterActorScriptsBound[ useIndex ],
-												bytes, translated, work, runners ) ) {
+				if ( !BindEncounterActorScript( assets, spawnBinding->path, spawnBinding->stem, spawnBinding->bound,
+												bytes, translated, work, runners ) ||
+					 !BindEncounterActorScript( assets, useBinding->path, useBinding->stem, useBinding->bound, bytes,
+												translated, work, runners ) ) {
 					return false;
 				}
 				idStr::Copynz( runner.actorSpawnDef, "stormtrooper", sizeof( runner.actorSpawnDef ) );
-				idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi", spawnPath );
+				idStr::Copynz( runner.sourceScript, spawnBinding->path, sizeof( runner.sourceScript ) );
 				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "icarus_%s",
-								 encounterActorStems[ spawnIndex ] );
+								 spawnBinding->stem );
 				idStr::snPrintf( runner.actorUseFunction, sizeof( runner.actorUseFunction ), "icarus_%s",
-								 encounterActorStems[ useIndex ] );
+								 useBinding->stem );
 				runner.actorUseOnPain = turretRunner;
 				idStr::Copynz( runner.actorNavParameter, goal, sizeof( runner.actorNavParameter ) );
 				runner.actorSpawnCombat = true;
@@ -4654,21 +4848,22 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( elevatorGuard ) {
-				const int			  expectedFlags = index == 1037 ? 768 : 0;
+				actorScriptBinding_t *spawnBinding = profiles.Encounter( guard->GetString( "spawn" ) );
+
+				const int			  expectedFlags = guard->GetInt( "flags" );
 				const entityString_t *sourceSpawn	= entities.Find( index, "spawnscript" );
-				if ( !haveGuardAssets || flags != expectedFlags || count != 1 || runner.wait != 0 ||
+				if ( !spawnBinding || !haveGuardAssets || flags != expectedFlags || count != 1 || runner.wait != 0 ||
 					 runner.delay != 0 || callback[ 0 ] != '\0' || entities.Find( index, "origin" ) == NULL ||
 					 entities.Entity( index )->pairCount != ( expectedFlags != 0 ? 6 : 5 ) || sourceSpawn == NULL ||
-					 !entities.Equal( *sourceSpawn, "common/standshootnoflee" ) ||
+					 !entities.Equal( *sourceSpawn, spawnBinding->RetailScript( ) ) ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
 					common->Warning( "jkxQ3Convert: cannot export Base elevator guard %d (source contract or assets)",
 									 index );
 					return false;
 				}
-				const char *spawnPath = encounterActorPaths[ standNoFleeScript ];
-				const char *spawnStem = encounterActorStems[ standNoFleeScript ];
-				if ( !BindEncounterActorScript( assets, spawnPath, spawnStem,
-												encounterActorScriptsBound[ standNoFleeScript ], bytes, translated,
+				const char *spawnPath = spawnBinding->path;
+				const char *spawnStem = spawnBinding->stem;
+				if ( !BindEncounterActorScript( assets, spawnPath, spawnStem, spawnBinding->bound, bytes, translated,
 												work, runners ) ) {
 					return false;
 				}
@@ -4683,25 +4878,25 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( cutterGuard ) {
-				const int			  sourceFlags = index == 197 || index == 1052 ? 768 : ( index == 1047 ? 256 : 0 );
+				actorScriptBinding_t *spawnBinding = profiles.Encounter( guard->GetString( "spawn" ) );
+
+				const int			  sourceFlags = guard->GetInt( "flags" );
 				const entityString_t *spawn		  = entities.Find( index, "spawnscript" );
-				if ( !haveGuardAssets || ( index != 197 && ( index < 1047 || index > 1052 ) ) || flags != sourceFlags ||
-					 count != 1 || runner.wait != 0 || runner.delay != 0 ||
-					 entities.Entity( index )->pairCount != ( sourceFlags == 0 ? 4 : 5 ) || spawn == NULL ||
-					 !entities.Equal( *spawn, "common/madatkyle" ) || entities.Find( index, "origin" ) == NULL ) {
+				if ( !spawnBinding || !haveGuardAssets || flags != sourceFlags || count != 1 || runner.wait != 0 ||
+					 runner.delay != 0 || entities.Entity( index )->pairCount != ( sourceFlags == 0 ? 4 : 5 ) ||
+					 spawn == NULL || !entities.Equal( *spawn, spawnBinding->RetailScript( ) ) ||
+					 entities.Find( index, "origin" ) == NULL ) {
 					common->Warning( "jkxQ3Convert: cannot export Base cutter guard %d", index );
 					return false;
 				}
-				if ( !BindEncounterActorScript(
-						 assets, encounterActorPaths[ attackKyleScript ], encounterActorStems[ attackKyleScript ],
-						 encounterActorScriptsBound[ attackKyleScript ], bytes, translated, work, runners ) ) {
+				if ( !BindEncounterActorScript( assets, spawnBinding->path, spawnBinding->stem, spawnBinding->bound,
+												bytes, translated, work, runners ) ) {
 					return false;
 				}
 				idStr::Copynz( runner.actorSpawnDef, "stormtrooper", sizeof( runner.actorSpawnDef ) );
-				idStr::Copynz( runner.sourceScript, encounterActorPaths[ attackKyleScript ],
-							   sizeof( runner.sourceScript ) );
+				idStr::Copynz( runner.sourceScript, spawnBinding->path, sizeof( runner.sourceScript ) );
 				idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "icarus_%s",
-								 encounterActorStems[ attackKyleScript ] );
+								 spawnBinding->stem );
 				runner.actorSpawnCombat = true;
 				runner.excludedSkills	= sourceFlags >> 8;
 				runners.entries.Append( runner );
@@ -4737,14 +4932,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			if ( labMiner ) {
-				const char			 *spawnPath = index == 210 ? "kejim_base/ambush_crouch" : "kejim_base/ambush_stand";
+				const char *spawnPath =
+					guard->GetBool( "special" ) ? "kejim_base/ambush_crouch" : "kejim_base/ambush_stand";
 				const entityString_t *authoredSpawn = entities.Find( index, "spawnscript" );
 				if ( !haveGuardAssets || fileSystem->ReadFile( "def/base_lab_miners.def", NULL ) <= 0 ||
 					 fileSystem->ReadFile( "models/jk2/base_miner_grip.md5anim", NULL ) <= 0 || flags != 32 ||
 					 runner.delay != 0 || runner.wait != 0 || callback[ 0 ] != '\0' || authoredSpawn == NULL ||
 					 !entities.Equal( *authoredSpawn, spawnPath ) || !hasRunnerOrigin ||
 					 !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
-					 runner.actorYaw != ( index == 210 ? 360.0f : 45.0f ) ||
+					 runner.actorYaw != guard->GetInt( "yaw" ) ||
 					 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
 								  sizeof( runner.scriptTargetName ) ) ) {
 					common->Warning(
@@ -4800,22 +4996,21 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				if ( spawnScript[ 0 ] != '\0' ) {
 					int binding = 0;
-					while ( binding < int( sizeof( postSquadScripts ) / sizeof( postSquadScripts[ 0 ] ) ) &&
-							!MatchPostDeathDonorField( entities, index, "spawnscript",
-													   postSquadScripts[ binding ].source, true ) ) {
+					while ( binding < profiles.squad.Num( ) &&
+							idStr::Icmp( spawnScript, profiles.squad[ binding ].path ) ) {
 						++binding;
 					}
-					if ( binding == int( sizeof( postSquadScripts ) / sizeof( postSquadScripts[ 0 ] ) ) ) {
+					if ( binding == profiles.squad.Num( ) ) {
 						common->Warning( "jkxQ3Convert: unsupported Post squad script '%s' on entity %d for target %s",
 										 spawnScript, index, runner.targetName );
 						continue;
 					}
-					const postSquadScript_t &script = postSquadScripts[ binding ];
-					idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/kejim_post/%s.ibi",
-									 script.source );
+					actorScriptBinding_t &script = profiles.squad[ binding ];
+					idStr::snPrintf( runner.sourceScript, sizeof( runner.sourceScript ), "scripts/%s.ibi",
+									 script.path );
 					campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-					if ( !BindEncounterActorScript( assets, runner.sourceScript, script.stem, postSquadBound[ binding ],
-													bytes, translated, work, runners, &sounds ) ) {
+					if ( !BindEncounterActorScript( assets, runner.sourceScript, script.stem, script.bound, bytes,
+													translated, work, runners, &sounds ) ) {
 						return false;
 					}
 					idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "icarus_%s",
@@ -4917,18 +5112,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( cinematic2Actor ) {
-			const bool	kyleActor	  = index == 1283;
-			const bool			  galakActor	= index == 1298;
-			const char			 *alias		 = kyleActor	   ? "cinematic2_kyle"
-											   : galakActor	   ? "cinematic_galak"
-											   : index == 1347 ? "cinematic_officer1"
-											   : index == 1291 ? "cinematic_officer2"
-											   : index == 1296 ? "cinematic_officer3"
-											   : index == 1683 ? "cinematic_officer4"
-															   : "cinematic_officer5";
-			const char			 *definition	= kyleActor	   ? "cinematic2_kyle"
-												  : galakActor ? "cinematic2_galak"
-															   : "cinematic2_imperial";
+			const bool			  kyleActor	 = kyle;
+			const bool			  galakActor = entities.Equal( *classname, "NPC_Galak" );
+			const char			 *alias		 = guard->GetString( "alias" );
+			const char			 *definition = kyleActor	? "cinematic2_kyle"
+											   : galakActor ? "cinematic2_galak"
+															: "cinematic2_imperial";
 			const entityString_t *spawn		 = entities.Find( index, "spawnscript" );
 			if ( flags != ( galakActor ? 224 : 96 ) || count != 1 || runner.delay != 0 || runner.wait != 0 ||
 				 strcmp( runner.targetName, alias ) != 0 || callback[ 0 ] != '\0' ||
@@ -5000,11 +5189,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 		}
 		if ( cinematic3Actor ) {
-			const bool	kyleActor	= index == 1472;
-			const bool	janActor	= index == 1473;
-			const char *alias =
-				kyleActor ? "cinematic3_kyle" : ( janActor ? "cinematic3_jan" : "cinematic3_mon_mothma" );
-			const int sourceFlags = 32 | 64 | 128; // CINEMATIC, NOTSOLID, STARTINSOLID.
+			const bool	kyleActor	= kyle;
+			const bool	janActor	= jan;
+			const char *alias		= guard->GetString( "alias" );
+			const int	sourceFlags = 32 | 64 | 128; // CINEMATIC, NOTSOLID, STARTINSOLID.
 			if ( flags != sourceFlags || count != 1 || runner.delay != 0 || runner.wait != 0 ||
 				 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' || callback[ 0 ] != '\0' ||
 				 entities.Find( index, "origin" ) == NULL || entities.Find( index, "spawnscript" ) != NULL ||
@@ -5085,7 +5273,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							: MAP_ACTOR_JAN_LIFT_READY;
 				}
 				runner.actorJanBoothReady = runner.actorKind == MAP_ACTOR_JAN_ARMED_READY &&
-											idStr::Icmp( runner.scriptTargetName, "jan" ) == 0 && HaveJanBoothClips( );
+											idStr::Icmp( runner.scriptTargetName, "jan" ) == 0 &&
+											HaveJanBoothClips( sceneRules );
 				++janCount;
 			}
 			runners.entries.Append( runner );
@@ -5701,7 +5890,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 			}
 			const entityString_t *targetClass = entities.Find( targetIndex, "classname" );
-			const kejimBeamTrain_t *movingTarget = KejimBeamTrain( targetIndex );
+			const kejimBeamTrain_t *movingTarget = profiles.beam.Find( targetIndex );
 			if ( movingTarget != NULL && targetClass != NULL && entities.Equal( *targetClass, "func_train" ) &&
 				 strcmp( endpoint, movingTarget->alias ) == 0 ) {
 				idStr::Copynz( runner.movingBeamTarget, endpoint, sizeof( runner.movingBeamTarget ) );
@@ -5946,8 +6135,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				breakable && flags == 1 && index == 1 && strcmp( runner.targetName, "walkway2" ) == 0;
 			const bool hallwaySkin =
 				breakable && flags == 1 && index == 1772 && strcmp( runner.targetName, "bhall_brake" ) == 0;
-			const postWalkwayBrush_t *walkway =
-				breakable || usable ? PostWalkwayBrush( index, runner.targetName, usable ) : NULL;
+			const postWalkwayBrush_t *walkway = breakable || usable ? profiles.walkway.Find( index ) : NULL;
+			if ( walkway && ( walkway->replacement != usable || strcmp( walkway->alias, runner.targetName ) ) ) {
+				return false;
+			}
 			const bool brokenPipes =
 				usable && index >= 13 && index <= 15 && strcmp( runner.targetName, "broken_pipes" ) == 0;
 			const bool walkwayFloor			   = walkway != NULL && !walkway->replacement;
@@ -6689,7 +6880,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( difficultyRunner ) {
 			runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
 		}
-		const firstWalkwayCallback_t *walkway = firstWalkwayPost ? FirstWalkwayCallback( index ) : NULL;
+		const firstWalkwayCallback_t *walkway = firstWalkwayPost ? FirstWalkwayCallback( callbacks, index ) : NULL;
 		if ( walkway != NULL &&
 			 ( !difficultyRunner || entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 ||
 			   runner.wait != 0 || runner.delay != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
@@ -6699,20 +6890,25 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							 path.c_str( ) );
 			return false;
 		}
-		const bool checkBigDoor	 = path.Icmp( "scripts/kejim_post/check_bigdoor.ibi" ) == 0;
-		const bool finishBigDoor = path.Icmp( "scripts/kejim_post/finish_checking_door.ibi" ) == 0;
+		const mapRule_t *const *binding	  = profiles.callbacks.Find( index );
+		const mapRule_t		   *policy	  = binding ? *binding : NULL;
+		const idStr				operation = policy ? policy->set.GetString( "operation" ) : "";
+		if ( policy && path.Icmp( va( "scripts/%s.ibi", policy->set.GetString( "script" ) ) ) ) {
+			return policy->Error( "selected use script does not match the translated callback" );
+		}
+		const bool checkBigDoor	 = operation == "checkDoor";
+		const bool finishBigDoor = operation == "finishDoor";
 		if ( checkBigDoor || finishBigDoor ) {
-			const char *alias = checkBigDoor ? "run_check_door" : "finish_check";
-			if ( !difficultyRunner || index != ( checkBigDoor ? 338 : 11 ) ||
-				 entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 || runner.wait != 0 ||
-				 runner.delay != 0 || strcmp( runner.targetName, alias ) != 0 || runner.scriptTargetName[ 0 ] != '\0' ||
-				 !hasRunnerOrigin ) {
+			const char *alias = policy->set.GetString( "alias" );
+			if ( !difficultyRunner || entities.Entity( index )->pairCount != 4 || flags != 0 || count != 1 ||
+				 runner.wait != 0 || runner.delay != 0 || strcmp( runner.targetName, alias ) != 0 ||
+				 runner.scriptTargetName[ 0 ] != '\0' || !hasRunnerOrigin ) {
 				common->Warning( "jkxQ3Convert: invalid Post door check runner %d (source contract)", index );
 				return false;
 			}
 		}
-		if ( path.Icmp( "scripts/kejim_base/dangerset.ibi" ) == 0 ) {
-			const int preset = index == 1361 ? 1 : ( index == 1452 ? 2 : ( index == 1454 ? 3 : 0 ) );
+		if ( operation == "danger" ) {
+			const int preset = policy->set.GetInt( "preset" );
 			float	  value	 = 0.0f;
 			if ( preset == 0 || classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ||
 				 idStr::Icmp( runner.targetName, va( "scenario%d", preset ) ) != 0 ||
@@ -6723,8 +6919,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.numericParmCount	 = 1;
 			runner.numericParms[ 0 ] = preset;
 		}
-		const bool cinematic2 = index == 115 && path.Icmp( "scripts/cinematics/cinematic2.ibi" ) == 0;
-		const bool cinematic3 = index == 1470 && path.Icmp( "scripts/cinematics/cinematic3.ibi" ) == 0;
+		const bool cinematic2 = operation == "comlink";
+		const bool cinematic3 = operation == "crystalProp";
 		if ( cinematic3 && !HaveCinematic3Actors( ) ) {
 			common->Warning( "jkxQ3Convert: deferred runner %d (missing native cinematic3 actor bundle)", index );
 			++deferredCallback;
@@ -6750,10 +6946,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		translated.Clear( false );
 		char stem[ 32 ];
-		const bool coolantCycle	   = index == 1563 && path.Icmp( "scripts/kejim_base/coolant_cycle.ibi" ) == 0;
-		const bool coolantShutdown = index == 557 && path.Icmp( "scripts/kejim_base/coolant.ibi" ) == 0;
-		const bool mouseZaps =
-			path.Icmp( "scripts/kejim_base/mousezaps.ibi" ) == 0 && idStr::Icmp( runner.targetName, "startzaps" ) == 0;
+		const bool			 coolantCycle	 = operation == "coolant";
+		const bool			 coolantShutdown = operation == "shutdown";
+		const bool			 mouseZaps		 = operation == "zaps";
 		idList<const char *> absentZapTargets;
 		if ( mouseZaps && ( flags != 0 || count != 1 || runner.delay != 0 || runner.wait != 0 ||
 							!ReadBaseMouseZapTargets( entities, work, absentZapTargets ) ) ) {
@@ -6761,7 +6956,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			return false;
 		}
 		if ( coolantCycle && ( !difficultyRunner || flags != 0 || count != 1 || runner.delay != 0 || runner.wait != 0 ||
-							   idStr::Icmp( runner.targetName, "coolant_enemies" ) != 0 ) ) {
+							   idStr::Icmp( runner.targetName, policy->set.GetString( "alias" ) ) != 0 ) ) {
 			common->Warning( "jkxQ3Convert: invalid Base coolant cycle runner" );
 			return false;
 		}
@@ -6794,16 +6989,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++deferredCallback;
 			continue;
 		}
-		if ( path.Icmp( "scripts/kejim_post/jan_control_booth1.ibi" ) == 0 ||
-			 path.Icmp( "scripts/kejim_post/jan_open_doors.ibi" ) == 0 ) {
+		if ( operation == "busy" ) {
 			idList<unsigned char> busyBytes;
 			idFile_Memory		  busyScript;
-			if ( !BindEncounterActorScript( assets, "scripts/kejim_post/jan_busy.ibi", "post_jan_busy", boundJanBusy,
-											busyBytes, busyScript, work, runners, &soundContext ) ) {
+			if ( !BindEncounterActorScript( assets, policy->set.GetString( "alternate" ),
+											policy->set.GetString( "stem" ), boundJanBusy, busyBytes, busyScript, work,
+											runners, &soundContext ) ) {
 				return false;
 			}
 		}
-		if ( path.Icmp( "scripts/kejim_post/need_jan.ibi" ) == 0 ) {
+		if ( operation == "rescue" ) {
 			// The previous console scene suppresses combat until this rescue handoff.
 			idStr scriptText;
 			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
@@ -6817,7 +7012,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			translated.Clear( false );
 			translated.Write( scriptText.c_str( ), scriptText.Length( ) );
 		}
-		if ( path.Icmp( "scripts/kejim_post/rotate_dish.ibi" ) == 0 ) {
+		if ( operation == "dish" ) {
 			// Keep camera ownership in the switch thread, including when a mover command fails.
 			idStr scriptText;
 			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
@@ -6851,7 +7046,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		mapScriptRunner_t skip = { };
 		idFile_Memory	  skipTranslated;
 		if ( cinematic2 || cinematic3 ) {
-			const char			 *source = cinematic2 ? "cinematics/cinematic2_skip" : "cinematics/cinematic3_skip";
+			const char			 *source = policy->set.GetString( "skip" );
 			idStr				  skipPath;
 			icarusInstruction_t	  registration;
 			icarusMember_t		  field;
@@ -6888,18 +7083,18 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idStr::Copynz( skip.sourceScript, skipPath.c_str( ), sizeof( skip.sourceScript ) );
 		}
 		idFile_Memory crystalUp;
-		if ( path.Icmp( "scripts/kejim_base/crystals_down.ibi" ) == 0 ) {
-			const char			 *alternate = "scripts/kejim_base/crystals_up.ibi";
+		if ( operation == "crystals" ) {
+			const char			 *alternate = policy->set.GetString( "alternate" );
 			assetReference_t	  upReference;
 			idList<unsigned char> upBytes;
 			icarusView_t		  upScript;
 			icarusTranslation_t	  upResult = { };
-			if ( index != 80 || count != -1 || flags != 0 || runner.delay != 0 || runner.wait != 0 ||
-				 idStr::Icmp( runner.targetName, "crystal_pains" ) != 0 || !assets.Find( alternate, upReference ) ||
-				 !assets.Read( upReference, upBytes, 16384 ) || !upScript.Open( upBytes.Ptr( ), upBytes.Num( ) ) ||
-				 upScript.Count( ) > 64 ||
-				 !WriteIcarusScript( upScript, "base_crystals_up", &crystalUp, upResult, CollectCampaignSound,
-									 &soundContext ) ) {
+			if ( count != -1 || flags != 0 || runner.delay != 0 || runner.wait != 0 ||
+				 idStr::Icmp( runner.targetName, policy->set.GetString( "alias" ) ) != 0 ||
+				 !assets.Find( alternate, upReference ) || !assets.Read( upReference, upBytes, 16384 ) ||
+				 !upScript.Open( upBytes.Ptr( ), upBytes.Num( ) ) || upScript.Count( ) > 64 ||
+				 !WriteIcarusScript( upScript, policy->set.GetString( "stem" ), &crystalUp, upResult,
+									 CollectCampaignSound, &soundContext ) ) {
 				common->Warning( "jkxQ3Convert: deferred runner %d: alternate '%s' unavailable (opcode %u at byte %d)",
 								 index, alternate, upResult.opcode, upResult.offset );
 				runners.sounds.SetNum( firstSound );
@@ -6978,7 +7173,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 	}
 	if ( firstWalkwayPost ) {
-		if ( CheckFirstWalkwayClosure( entities, runners ) ) {
+		if ( CheckFirstWalkwayClosure( entities, runners, sceneRules ) ) {
 			common->Printf( "jkxQ3Convert: verified first walkway callbacks and native receivers\n" );
 			common->Printf( "jkxQ3Convert: preserved #315 byte 524 broken_pipe_fx as the authored unmatched USE\n" );
 		} else if ( baseExitStem != NULL ) {
@@ -6991,7 +7186,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				if ( sourceEntity == 18 || sourceEntity == 316 ) {
 					runners.entries.RemoveIndex( i );
 					--triggerCount;
-				} else if ( FirstWalkwayCallback( sourceEntity ) != NULL ) {
+				} else if ( FirstWalkwayCallback( callbacks, sourceEntity ) != NULL ) {
 					runners.entries.RemoveIndex( i );
 					++deferred;
 				}
@@ -7005,7 +7200,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		crystalPods += runners.entries[ entry ].crystalPod ? 1 : 0;
 		crystalSequence |= runners.entries[ entry ].crystalCallback;
 	}
-	if ( ( crystalSequence || crystalPods != 0 ) && ( !crystalSequence || crystalPods != 14 ) ) {
+	if ( ( crystalSequence || crystalPods != 0 ) &&
+		 ( !crystalSequence || crystalPods != profiles.crystals.entries.Num( ) ) ) {
 		common->Warning( "jkxQ3Convert: incomplete Base crystal sequence: %d of 14 pods, callback %d", crystalPods,
 						 crystalSequence );
 		return false;
@@ -7093,15 +7289,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		++relayCount;
 		common->Printf( "jkxQ3Convert: bound authored Post exit 278/279 to %s\n", nextMap.c_str( ) );
 	}
-	const char *const baseSpawnPaths[] = { "scripts/kejim_base/ambush_crouch2.ibi",
-										   "scripts/kejim_base/ambush_stand.ibi", "scripts/common/crouchshoot.ibi",
-										   "scripts/kejim_base/ignore_attack.ibi",
-										   "scripts/kejim_base/ambush_crouch.ibi" };
-	const char *const baseSpawnStems[] = { "base_ambush_crouch2", "base_ambush_stand", "base_key2_spawn",
-										   "base_key3_spawn", "base_lab_miner_crouch" };
-	const int		  baseSpawnInstructionCounts[] = { 5, 5, 6, 6, 5 };
-	const int		  baseSpawnCount			   = int( sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) );
-	bool			  boundBaseSpawn[ sizeof( baseSpawnPaths ) / sizeof( baseSpawnPaths[ 0 ] ) ] = { };
+	const int baseSpawnCount = profiles.spawn.Num( );
 	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
 		mapScriptRunner_t &entry = runners.entries[ i ];
 		const bool		   labMiner = idStr::Icmp( entry.actorSpawnDef, "base_lab_miner" ) == 0;
@@ -7111,7 +7299,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		int callbackIndex = 0;
 		while ( callbackIndex < baseSpawnCount &&
-				idStr::Icmp( entry.sourceScript, baseSpawnPaths[ callbackIndex ] ) != 0 ) {
+				idStr::Icmp( entry.sourceScript, profiles.spawn[ callbackIndex ].path ) != 0 ) {
 			++callbackIndex;
 		}
 		if ( callbackIndex == baseSpawnCount ) {
@@ -7120,7 +7308,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			continue;
 		}
-		if ( ( callbackIndex == 1 || labMiner ) && !haveBaseTripMine ) {
+		if ( ( profiles.spawn[ callbackIndex ].tripMine || labMiner ) && !haveBaseTripMine ) {
 			common->Warning( "jkxQ3Convert: deferred Base actor %d spawn callback '%s' (trip1 mine not exported)",
 							 entry.sourceEntity, entry.sourceScript );
 			if ( labMiner ) {
@@ -7131,15 +7319,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const char *role =
 			labMiner ? "lab miner"
 					 : ( entry.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ? "security officer" : "ambush guard" );
-		if ( !boundBaseSpawn[ callbackIndex ] ) {
+		if ( !profiles.spawn[ callbackIndex ].bound ) {
 			assetReference_t	reference;
 			icarusView_t		view;
 			icarusTranslation_t result = { };
 			translated.Clear( false );
 			if ( !assets.Find( entry.sourceScript, reference ) || !assets.Read( reference, bytes, 1024u ) ||
 				 !view.Open( bytes.Ptr( ), bytes.Num( ) ) ||
-				 view.Count( ) != baseSpawnInstructionCounts[ callbackIndex ] ||
-				 !WriteIcarusScript( view, baseSpawnStems[ callbackIndex ], &translated, result ) ) {
+				 view.Count( ) != profiles.spawn[ callbackIndex ].instructions ||
+				 !WriteIcarusScript( view, profiles.spawn[ callbackIndex ].stem, &translated, result ) ) {
 				common->Warning( "jkxQ3Convert: deferred Base actor %d spawn callback '%s' (opcode %u at byte %d)",
 								 entry.sourceEntity, entry.sourceScript, result.opcode, result.offset );
 				if ( labMiner ) {
@@ -7154,12 +7342,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				return false;
 			}
 			work -= scriptWork;
-			boundBaseSpawn[ callbackIndex ] = true;
+			profiles.spawn[ callbackIndex ].bound = true;
 		}
 		entry.actorSpawnCallback = true;
 		if ( labMiner ) {
 			idStr::snPrintf( entry.actorSpawnFunction, sizeof( entry.actorSpawnFunction ), "icarus_%s",
-							 baseSpawnStems[ callbackIndex ] );
+							 profiles.spawn[ callbackIndex ].stem );
 		}
 		if ( entry.securityKey == 2 ) {
 			// The authored callback now owns the initial crouch at activation.
@@ -7920,6 +8108,21 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		return false;
 	}
 	work -= entities.Diagnostic( ).references;
+	mapRules_t				  sceneRules;
+	idList<const mapRule_t *> castBindings;
+	if ( !ReadMapRules( idStr( "jk3/" ) + outputNamespace.RuleStem( scene ), sceneRules ) ||
+		 !BindSceneActors( sceneRules, entities, "cast", castBindings ) ) {
+		return false;
+	}
+	bool scopedCast	   = false;
+	bool externalSpawn = true;
+	for ( int r = 0; r < sceneRules.entries.Num( ); ++r ) {
+		const mapRule_t &rule = sceneRules.entries[ r ];
+		scopedCast |= rule.kind == "cast";
+		if ( rule.kind == "scene" ) {
+			externalSpawn = rule.set.GetBool( "externalSpawn", "1" );
+		}
+	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( type == NULL ) {
@@ -8036,22 +8239,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( hazard );
 			continue;
 		}
-		const bool	followup = !idStr::Icmp( scene, "yavin1b" );
-		const char *cast = AcademyCinematicCast( entities, *type );
-		const bool	howler	 = entities.Equal( *type, "NPC_Monster_Howler" );
+		const char *cast   = scopedCast ? ( castBindings[ i ] ? castBindings[ i ]->set.GetString( "def" ) : NULL )
+										: AcademyCinematicCast( entities, *type );
+		const bool	howler = entities.Equal( *type, "NPC_Monster_Howler" );
 		const academyInfantry_t *trooper  = multiplayer ? NULL : AcademyInfantrySpawner( entities, *type );
 		const arenaNPC_t specialist = multiplayer ? arenaNPC_t{ } : AcademySpecialist( entities, i, *type, false );
-		const bool		 cultist	= specialist.role && entities.Equal( *type, "NPC_Cultist_Saber" );
-		const bool	ceremony = !idStr::Icmp( scene, "academy1" );
-		if ( followup || ceremony ) {
-			if ( cultist ) {
-				cast = "cin_cultist";
-			} else if ( entities.Equal( *type, "NPC_Kyle" ) ) {
-				cast = "cin_kyle";
-			} else if ( entities.Equal( *type, "NPC_Kothos" ) ) {
-				cast = "cin_kothos";
-			}
-		}
+		const bool				 cultist	= specialist.role && entities.Equal( *type, "NPC_Cultist_Saber" );
 		// SP_trigger_hurt installs hurt_use only for TOGGLE. A dormant
 		// usescript on an ordinary damage volume is never scheduled.
 		int		   hurtFlags = 0;
@@ -8422,18 +8615,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				if ( !BindCinematicActorName( entities, runner, work ) ) {
 					return false;
 				}
-				if ( ceremony && !idStr::Cmp( cast, "cin_student" ) && !( bits & 4 ) ) {
-					const char *role = bits & 2 ? "master" : bits & 1 ? "trainer" : "jedi";
-					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_academy1_%s", role );
-				} else if ( followup && !idStr::Cmp( cast, "cin_tavion" ) && ( bits & 1 ) ) {
-					// SP_NPC_Tavion_New equips the scepter only for the flagged appearance.
-					idStr::Copynz( runner.actorSpawnDef, "cin_yavin1b_tavion_scepter", sizeof( runner.actorSpawnDef ) );
-				} else if ( followup || ceremony ) {
-					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_%s_%s", scene,
-									 cast + 4 );
-				} else {
-					idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
-				}
+				idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
 			} else if ( specialist.role ) {
 				const bool beast = CampaignBeast( specialist.role );
 				if ( beast && ( !OutcastCreatureMedia( specialist.role, true ) ||
@@ -8486,7 +8668,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					idStr::Copynz( handlers[ j ], callback, sizeof( runner.actorAttackFunction ) );
 					continue;
 				}
-				if ( cinematic && !followup && !ceremony && j == 0 ) {
+				if ( cinematic && externalSpawn && j == 0 ) {
 					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
 						common->Warning( "jkxQ3Convert: Academy actor %d invalid spawnscript path '%s'", i, callback );
 						return false;
@@ -12766,9 +12948,15 @@ static void ExportJK2JanBooth( const char *base ) {
 		common->Warning( "jkxQ3Convert: JK2 Jan booth declaration already exists" );
 		return;
 	}
+	mapRules_t			   rules;
+	idList<janBoothClip_t> clips;
+	if ( !ReadMapRules( "jk2/kejim_post", rules ) || !CollectBoothClips( rules, clips ) ) {
+		return;
+	}
 	idList<idStr> owned;
 	idStr		  definition = "model jan_booth_model\n{\ninherit jan_armed_model\n";
-	for ( const janBoothClip_t &clip : janBoothClips ) {
+	for ( int i = 0; i < clips.Num( ); ++i ) {
+		const janBoothClip_t &clip	 = clips[ i ];
 		const int before = owned.Num( );
 		ExportSkeletal( base, jk2JanMesh, jk2HumanoidSkeleton, clip.stem, NULL, clip.clip, NULL, 0.0f, false, &owned,
 						NULL, NULL, NULL, 1, false, NULL, true );
@@ -12778,10 +12966,9 @@ static void ExportJK2JanBooth( const char *base ) {
 		definition += va( "anim %s models/jk2/%s.md5anim\n", clip.clip, clip.stem );
 	}
 	definition += "}\n";
-	if ( owned.Num( ) == int( sizeof( janBoothClips ) / sizeof( janBoothClips[ 0 ] ) ) &&
-		 PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+	if ( owned.Num( ) == clips.Num( ) && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
-			common->Printf( "jkxQ3Convert: exported three JK2 Jan booth animations\n" );
+			common->Printf( "jkxQ3Convert: exported %d JK2 Jan booth animations\n", clips.Num( ) );
 			return;
 		}
 		fileSystem->RemoveFileChecked( output );
@@ -15071,8 +15258,14 @@ static void ExportJK2HumanoidAF( const char *base ) {
 }
 
 static void ExportCampaignScore( const char *base, bool academy ) {
-	const idStr definition = academy ? "def/yavin_score.def" : "def/kejim_score.def";
-	const idStr sounds	   = academy ? "sound/yavin_score.sndshd" : "sound/kejim_score.sndshd";
+	idDict scores;
+	idStr  bank;
+	if ( !CampaignScores( academy, scores, bank ) ) {
+		common->Warning( "jkxQ3Convert: missing or invalid campaign score rules" );
+		return;
+	}
+	const idStr definition = idStr( "def/" ) + bank + ".def";
+	const idStr sounds	   = idStr( "sound/" ) + bank + ".sndshd";
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
 		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: score bundle already exists: %s", definition.c_str( ) );
@@ -15099,19 +15292,22 @@ static void ExportCampaignScore( const char *base, bool academy ) {
 	const char *const death		   = academy ? "jkx/jk3/music/shared/death" : "jkx/jk2/music/shared/death";
 	bool success = ExportScoreCue( assets, "music/death_music", death, false, durations, declarations, owned,
 								   outputBudget, workBudget );
-	const char *const *maps			= campaignScores;
-	for ( int map = academy ? 2 : 0; success && map < ( academy ? 3 : 2 ); ++map ) {
+	const char		 *title		   = academy ? "jk3" : "jk2";
+	for ( int i = 0; success && i < scores.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry	 = scores.GetKeyVal( i );
+		const char		 *map	 = entry->GetKey( );
+		const idStr		 &parent = entry->GetValue( );
 		scoreProfile_t profile;
-		const idStr	   prefix = idStr( academy ? "jkx/jk3/music/" : "jkx/jk2/music/" ) + maps[ map ] + "/";
-		success = ReadScoreMap( metadata, maps[ map ], profile ) &&
-				  ExportScoreMap( assets, metadata, maps[ map ], profile, prefix, academy, death, durations,
-								  declarations, defs, owned, outputBudget, workBudget );
-	}
-	if ( success && academy ) {
-		scoreProfile_t alias;
-		success = ReadScoreMap( metadata, "yavin1b", alias ) && alias.folder == "yavin1";
-		if ( success ) {
-			defs += "entityDef music_jk3_yavin1b\n{\n\"inherit\" \"music_jk3_yavin1\"\n}\n";
+		if ( !ReadScoreMap( metadata, map, profile ) ) {
+			success = false;
+		} else if ( !parent.IsEmpty( ) ) {
+			success = profile.folder == parent;
+			defs +=
+				va( "entityDef music_%s_%s\n{\n\"inherit\" \"music_%s_%s\"\n}\n", title, map, title, parent.c_str( ) );
+		} else {
+			const idStr prefix = idStr( "jkx/" ) + title + "/music/" + map + "/";
+			success = ExportScoreMap( assets, metadata, map, profile, prefix, academy, death, durations, declarations,
+									  defs, owned, outputBudget, workBudget );
 		}
 	}
 	if ( success && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
@@ -20679,6 +20875,7 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3BspCommands.inl"
 #include "Q3MapList.inl"
 #include "Q3JobGraphTest.inl"
+#include "Q3MapRules.inl"
 #include "Q3Handler.inl"
 #include "Q3JobFingerprint.inl"
 #include "Q3OwnerCache.inl"
@@ -20686,6 +20883,7 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 #include "Q3Cache.inl"
 #include "Q3PackWriter.inl"
 #include "Q3Publish.inl"
+#include "Q3BrushRules.inl"
 #include "Q3PitVariant.inl"
 #include "Q3Products.inl"
 #include "Q3ProductIndex.inl"
@@ -20720,6 +20918,26 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 }
 
 static void DispatchConversion( const idCmdArgs &args ) {
+	if ( DispatchDerivedScene( args ) ) {
+		return;
+	}
+	if ( args.Argc( ) >= 3 && !idStr::Cmp( args.Argv( 1 ), "check-map-rules" ) ) {
+		for ( int i = 2; i < args.Argc( ); ++i ) {
+			mapRules_t rules;
+			if ( !ReadMapRules( args.Argv( i ), rules ) || !rules.entries.Num( ) ) {
+				common->Warning( "jkxQ3Convert: invalid or empty rules for %s", args.Argv( i ) );
+				return;
+			}
+			common->Printf( "jkxQ3Convert: checked %s %d rules %s\n", args.Argv( i ), rules.entries.Num( ),
+							rules.digest.c_str( ) );
+		}
+		return;
+	}
+	if ( args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "test-map-rules" ) ) {
+		common->Printf( "jkxQ3Convert: map rules %s\n",
+						TestMapRules( ) && TestBrushRules( ) && TestPitVariant( ) ? "passed" : "failed" );
+		return;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "test-pit-variant" ) ) {
 		idFileLocal	 input( fileSystem->OpenExplicitFileRead( args.Argv( 2 ) ) );
 		idList<char> bytes;

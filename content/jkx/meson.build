@@ -196,6 +196,7 @@ foreach language : languages
     runtime_data += [['strings', language + '_jk2_results.lang'], ['strings', language + '_jk3_results.lang']]
   endif
 endforeach
+install_subdir('maprules', install_dir: install_dir)
 pack_inputs = []
 pack_members = []
 foreach entry : runtime_data

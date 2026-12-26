@@ -1,6 +1,7 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "Q3MapList.h"
 #include "Q3DuelistScale.h"
 #include "Q3NPCProfile.h"
 #include "Q3Loading.h"
@@ -28,6 +29,8 @@
 #include "../../game/jkx/weapon/ThermalCylinder.h"
 
 namespace q3converter {
+
+#include "Q3MapRules.h"
 namespace {
 const int lexerFlags =
 	LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS | LEXFL_ALLOWPATHNAMES;
@@ -1097,7 +1100,21 @@ bool ReadGenerated( const idStr &path, idStr &text, bool scratchOnly = false ) {
 bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
 	const idStr stem = args.Argv( 4 );
 	idStr		script;
-	if ( ( stem != "yavin1" && stem != "yavin1b" && ( link || stem != "academy1" ) ) ||
+	mapRules_t	rules;
+	if ( !ReadMapRules( "jk3/" + stem, rules ) ) {
+		return false;
+	}
+	const mapRule_t *scene = NULL;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind == "scene" && stem == rule.match.GetString( "name" ) ) {
+			if ( scene && !rule.replace ) {
+				return rule.Error( "duplicate scene binding" );
+			}
+			scene = &rule;
+		}
+	}
+	if ( !scene || ( link && !scene->set.GetBool( "link" ) ) ||
 		 !ReadGenerated( "maps/jk3/" + stem + ".script", script, link ) ) {
 		return false;
 	}
@@ -1136,23 +1153,24 @@ bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
 	idStr		output;
 	idDict		seen;
 	idDict		ceremony;
-	if ( stem == "academy1" ) {
-		if ( !StringTable( assets, "english", "academy1", ceremony ) ) {
+	const int	captionBase = scene->set.GetInt( "captionBase" );
+	if ( captionBase > 0 ) {
+		if ( !StringTable( assets, "english", stem, ceremony ) ) {
 			return false;
 		}
 		for ( const char *language : languages ) {
 			idDict translations;
-			if ( !StringTable( assets, language, "academy1", translations ) ) {
+			if ( !StringTable( assets, language, stem, translations ) ) {
 				return false;
 			}
 			idStr text = "{\n";
 			for ( int i = 0; i < ceremony.GetNumKeyVals( ); ++i ) {
 				const char *key = ceremony.GetKeyVal( i )->GetKey( );
-				if ( !AddString( text, 91101000 + i, translations.GetString( key ) ) ) {
+				if ( !AddString( text, captionBase + i, translations.GetString( key ) ) ) {
 					return false;
 				}
 			}
-			if ( !WriteText( va( "strings/%s_jk3_academy1.lang", language ), text + "}\n" ) ) {
+			if ( !WriteText( va( "strings/%s_jk3_%s.lang", language, stem.c_str( ) ), text + "}\n" ) ) {
 				return false;
 			}
 		}
@@ -1169,13 +1187,13 @@ bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
 		}
 		const idStr shader = line.Left( split );
 		const idStr ref	   = line.Mid( split + 1, line.Length( ) - split - 1 );
-		if ( stem == "academy1" ) {
+		if ( captionBase > 0 ) {
 			const int index = ceremony.FindKeyIndex( ref );
 			if ( index < 0 || seen.FindKey( shader ) ) {
 				return false;
 			}
 			seen.Set( shader, "1" );
-			output += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", shader.c_str( ), 91101000 + index );
+			output += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", shader.c_str( ), captionBase + index );
 			continue;
 		}
 		int slot = 91100000;
@@ -1278,8 +1296,48 @@ bool Portraits( bool plan ) {
 	return WriteText( plan ? "jobs/portraits.txt" : "def/jk3_portraits.def", output );
 }
 
+// The scene catalog is ordered for installation. Shared exports must visit
+// participating maps in stable name order regardless of installation order.
+static bool SceneInputs( const idStr &selected, const char *key, idDict &inputs ) {
+	idStrList stems;
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		const mapEntry_t &map = MapEntry( i );
+		if ( !idStr::Cmpn( map.id, "jk3/", 4 ) && !idStr::Cmp( map.modes, "sp" ) &&
+			 ( selected.IsEmpty( ) || selected == map.id + 4 ) ) {
+			stems.Append( map.id + 4 );
+		}
+	}
+	stems.Sort( );
+	for ( int i = 0; i < stems.Num( ); ++i ) {
+		const idStr &stem = stems[ i ];
+		mapRules_t	 rules;
+		if ( !ReadMapRules( "jk3/" + stem, rules ) ) {
+			return false;
+		}
+		for ( int j = 0; j < rules.entries.Num( ); ++j ) {
+			const mapRule_t &rule = rules.entries[ j ];
+			if ( rule.kind != "scene" || stem != rule.match.GetString( "name" ) || !rule.set.FindKey( key ) ) {
+				continue;
+			}
+			if ( inputs.FindKey( stem ) && !rule.replace ) {
+				return rule.Error( "duplicate scene input" );
+			}
+			inputs.Set( stem, rule.set.GetString( key ) );
+		}
+	}
+	return inputs.GetNumKeyVals( ) > 0;
+}
+
+// BOTH_CIN identifiers are reused across independent animation banks. Carry
+// the selected group through skin conversion, pose binding and event lookup.
+struct castLibrary_t {
+	idStrList clips;
+	idDict	  settings;
+	idDict	  model;
+};
+
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
-						   int modelStart, const char *eventModel );
+						   int modelStart, const char *eventModel, const castLibrary_t *scene = NULL );
 
 static bool BindSpeechPoses( idStr &out, const idDict &library ) {
 	const char *faces[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
@@ -1318,11 +1376,11 @@ static bool BindWampaVictim( idStr &out, const idDict &library ) {
 	return true;
 }
 
-bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
+bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const castLibrary_t *scene = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "" ) {
-	const bool	cinematic = extras != NULL;
-	const bool	ceremony  = role.Find( "cin_academy1_" ) == 0;
+	const bool	cinematic = scene != NULL;
+	const idStr gait	  = scene ? scene->settings.GetString( "gait" ) : "";
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
 	const idStr mesh	  = "models/jk3/" + actor + ".md5mesh";
@@ -1377,11 +1435,10 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		idStr path = library.GetString( entry[ 1 ] );
 		if ( gaits && gaits->FindKey( alias ) ) {
 			path = gaits->GetString( alias );
-		} else if ( ( companion || ceremony || role.Find( "cin_yavin1b_" ) == 0 ) &&
-					( alias == "run" || alias == "walk" ) ) {
+		} else if ( ( companion || !gait.IsEmpty( ) ) && ( alias == "run" || alias == "walk" ) ) {
 			// The second scene uses scripted navigation. These standard humanoid
 			// gaits carry the default NPC root travel (walk 90, run 300 units/s).
-			path = "models/jk3/rosh_penin_" + alias + ".md5anim";
+			path = idStr( "models/jk3/" ) + ( companion ? actor : gait ) + "_" + alias + ".md5anim";
 		}
 		if ( !BindClip( out, alias, path ) ) {
 			return false;
@@ -1440,7 +1497,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			return false;
 		}
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
-		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel, scene ) ||
 			 ( hasFace && !BindExpressions( out, library, speechBound ) ) ||
 			 !BindCombatPoses( out, modelStart, library ) ) {
 			return false;
@@ -1456,21 +1513,18 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		return true;
 	}
 	if ( cinematic ) {
-		for ( int i = 0; i < extras->Num( ); ++i ) {
-			const idStr &name = ( *extras )[ i ];
+		for ( int i = 0; i < scene->clips.Num( ); ++i ) {
+			const idStr &name = scene->clips[ i ];
 			idStr		 path = library.GetString( name );
 			if ( name.Find( "BOTH_CIN_" ) == 0 ) {
-				path = ( ceremony							? "models/jk3/academy1_"
-						 : role.Find( "cin_yavin1b_" ) == 0 ? "models/jk3/y1b_"
-															: "models/jk3/cin_" ) +
-					   name + ".md5anim";
+				path = idStr( "models/jk3/" ) + scene->settings.GetString( "prefix" ) + name + ".md5anim";
 				path.ToLower( );
 			}
 			if ( !BindClip( out, name, path ) ) {
 				return false;
 			}
 		}
-		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel, scene ) ||
 			 ( hasFace && !BindExpressions( out, library, speechBound ) ) ) {
 			return false;
 		}
@@ -1497,22 +1551,20 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			   "\"cinematic_hand_left_joint\" \"lhang_tag_bone\"\n"
 			   "\"cinematic_hand_left_offset\" \"0 0 0\"\n"
 			   "\"cinematic_hand_left_angles\" \"0 -90 0\"\n";
-		if ( ceremony ) {
+		const bool custom = scene->model.GetBool( "customCharacter" );
+		if ( scene->settings.GetBool( "castAAS" ) || ( custom && scene->settings.GetBool( "playerAAS" ) ) ) {
 			out += "\"use_aas\" \"aas32\"\n";
 		}
-		if ( role == "cin_academy1_jaden" ) {
-			out += "\"cinematic_model_prefix\" \"cin_academy1_\"\n";
-		}
-		if ( role == "cin_yavin1b_jaden" ) {
-			out += "\"use_aas\" \"aas32\"\n";
-			out += "\"cinematic_model_prefix\" \"cin_yavin1b_\"\n";
-		}
-		if ( role == "cin_jaden" || role == "cin_yavin1b_jaden" || role == "cin_academy1_jaden" ) {
+		if ( custom ) {
+			const idStr rolePrefix = scene->settings.GetString( "rolePrefix" );
+			if ( rolePrefix != "cin_" ) {
+				out += "\"cinematic_model_prefix\" \"" + rolePrefix + "\"\n";
+			}
 			out +=
 				"\"custom_character\" \"1\"\n\"npc_type\" \"player\"\n\"blaster_attachment\" \"academy_pistol_held\"\n";
 		}
-		if ( role == "cin_tavion" ) {
-			out += "\"def_attach_scepter\" \"cin_tavion_scepter\"\n";
+		if ( scene->model.FindKey( "attachment" ) ) {
+			out += va( "\"def_attach_scepter\" \"%s\"\n", scene->model.GetString( "attachment" ) );
 		}
 		out += "}\n";
 		return true;
@@ -1698,12 +1750,26 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
 	}
 	if ( companion ) {
-		if ( !BindClip( out, "BOTH_FORCEPULL", "models/jk3/rosh_penin_pull.md5anim" ) ||
-			 !BindClip( out, "BOTH_CIN_46", "models/jk3/yavin1b_cin_46.md5anim" ) ) {
+		mapRules_t rules;
+		if ( !ReadMapRules( "jk3/yavin1b", rules ) ||
+			 !BindClip( out, "BOTH_FORCEPULL", "models/jk3/rosh_penin_pull.md5anim" ) ) {
 			return false;
 		}
+		for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+			const mapRule_t &rule = rules.entries[ i ];
+			if ( rule.kind != "animation" ||
+				 ( !rule.set.FindKey( "companionClip" ) && !rule.set.FindKey( "companionAsset" ) ) ) {
+				continue;
+			}
+			const idStr clip  = rule.set.GetString( "companionClip" );
+			const idStr asset = rule.set.GetString( "companionAsset" );
+			if ( !idGameDirPolicy::IsPortableSegment( clip ) || !idGameDirPolicy::IsPortableSegment( asset ) ||
+				 !BindClip( out, clip, "models/jk3/" + asset + ".md5anim" ) ) {
+				return rule.Error( "invalid companion animation" );
+			}
+		}
 	}
-	if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
+	if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel, scene ) ||
 		 ( hasFace && !BindExpressions( out, library, speechBound ) ) ||
 		 !BindCombatPoses( out, modelStart, library ) ) {
 		return false;
@@ -1846,23 +1912,67 @@ bool ReadSceneAnimations( assetSet_t &assets, const char *directory, const char 
 	return clips.Num( ) > 0;
 }
 
-bool Animations( assetSet_t &assets, bool students, idStrList &clips, bool followup = false ) {
-	const char *scripts[] = { "opening",
-							  "intro",
-							  "intro2",
-							  "intro_skip",
-							  "intro_skip_b",
-							  "intro2_skip",
-							  "jedi_stud_leaning",
-							  "jedi_stud_sitting1",
-							  "jedi_stud_sitting2",
-							  "jedi_stud_standing",
-							  "getdown",
-							  "outro",
-							  "rosh_puzzle" };
-	const int	first	  = followup ? 10 : students ? 6 : 0;
-	const int	end		  = followup ? 13 : students ? 10 : 6;
-	return ReadSceneAnimations( assets, "yavin1", scripts + first, end - first, clips );
+static bool RuleAnimations( assetSet_t &assets, const mapRules_t &rules, const char *group, castLibrary_t &scene,
+							idStr *jobs = NULL ) {
+	const mapRule_t *binding = NULL;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind == "animation" && !idStr::Cmp( rule.match.GetString( "group" ), group ) ) {
+			if ( binding && !rule.replace ) {
+				return rule.Error( "duplicate animation group" );
+			}
+			binding = &rule;
+		}
+	}
+	if ( !binding ) {
+		common->Warning( "jkxQ3Convert: missing animation group '%s'", group );
+		return false;
+	}
+	scene.settings	   = binding->set;
+	idStrList  &clips  = scene.clips;
+	const char *bank   = binding->set.GetString( "bank" );
+	const char *prefix = binding->set.GetString( "prefix" );
+	if ( !idGameDirPolicy::IsPortableSegment( bank ) || !idGameDirPolicy::IsPortableSegment( prefix ) ||
+		 !idGameDirPolicy::IsPortableSegment( binding->set.GetString( "rolePrefix" ) ) ||
+		 ( binding->set.FindKey( "gait" ) &&
+		   !idGameDirPolicy::IsPortableSegment( binding->set.GetString( "gait" ) ) ) ) {
+		return binding->Error( "invalid animation bank, gait or prefix" );
+	}
+	const char *directory = binding->set.GetString( "source" );
+	const idStr names	  = binding->set.GetString( "scripts" );
+	idLexer		lex( lexerFlags );
+	if ( !idGameDirPolicy::IsPortableSegment( directory ) ||
+		 !lex.LoadMemory( names, names.Length( ), binding->file ) ) {
+		return binding->Error( "invalid animation source" );
+	}
+	idStrList scripts;
+	idToken	  token;
+	while ( lex.ReadToken( &token ) ) {
+		if ( token.type != TT_NAME || !idGameDirPolicy::IsPortableSegment( token ) || scripts.Num( ) >= 128 ) {
+			return binding->Error( "invalid animation script" );
+		}
+		scripts.Append( token );
+	}
+	idList<const char *> paths;
+	for ( int i = 0; i < scripts.Num( ); ++i ) {
+		paths.Append( scripts[ i ].c_str( ) );
+	}
+	if ( lex.HadError( ) || !paths.Num( ) ||
+		 !ReadSceneAnimations( assets, directory, paths.Ptr( ), paths.Num( ), clips ) ) {
+		return binding->Error( "missing animation dependencies" );
+	}
+	if ( jobs ) {
+		for ( int i = 0; i < clips.Num( ); ++i ) {
+			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
+				idStr stem = prefix + clips[ i ];
+				stem.ToLower( );
+				*jobs +=
+					va( "skeletal-clip models/players/rosh_penin/model.glm models/players/%s/%s.gla %s %s anatomical\n",
+						bank, bank, stem.c_str( ), clips[ i ].c_str( ) );
+			}
+		}
+	}
+	return true;
 }
 
 // G_ParseAnimationEvtFile registers extra events against the model, while
@@ -2256,7 +2366,7 @@ static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animat
 }
 
 static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const idStr &output, int modelStart,
-								 idDict &commands, const char *eventModel ) {
+								 idDict &commands, const char *eventModel, const castLibrary_t *scene ) {
 	idList<animationSound_t> sounds;
 	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ) {
 		return false;
@@ -2266,19 +2376,22 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 	}
 	const int	 generic = sounds.Num( );
 	idList<byte> configuration;
-	// BOTH_CIN_* names repeat across different GLA libraries. Bind opening cues
-	// only when the model actually uses the matching Yavin animation.
-	if ( output.Find( "\"models/jk3/cin_both_cin_", false, modelStart ) >= 0 &&
-		 ( !ReadAnimationSounds( assets, "models/players/_humanoid_yavin1/animevents.cfg", sounds ) ||
-		   !Source( assets, "models/players/_humanoid_yavin1/animation.cfg", configuration ) ) ) {
-		return false;
+	const idStr	 prefix = scene ? scene->settings.GetString( "prefix" ) : "";
+	if ( scene && scene->settings.GetBool( "events" ) &&
+		 output.Find( "\"models/jk3/" + prefix + "both_cin_", false, modelStart ) >= 0 ) {
+		const idStr directory = idStr( "models/players/" ) + scene->settings.GetString( "bank" ) + "/";
+		if ( !ReadAnimationSounds( assets, directory + "animevents.cfg", sounds ) ||
+			 !Source( assets, directory + "animation.cfg", configuration ) ) {
+			return false;
+		}
 	}
 	idDict cinema;
 	for ( int i = 0; i < sounds.Num( ); ++i ) {
 		const animationSound_t &cue		= sounds[ i ];
 		int						samples = frames.GetInt( cue.clip );
 		if ( i >= generic ) {
-			if ( output.Find( va( "\nanim %s \"models/jk3/cin_%s.md5anim\"", cue.clip.c_str( ), cue.clip.c_str( ) ),
+			if ( output.Find( va( "\nanim %s \"models/jk3/%s%s.md5anim\"", cue.clip.c_str( ), prefix.c_str( ),
+								  cue.clip.c_str( ) ),
 							  false, modelStart ) < 0 ) {
 				continue;
 			}
@@ -2286,7 +2399,7 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 				ravenClip_t clip;
 				if ( !ReadRavenClip( configuration.Ptr( ), configuration.Num( ) - 1, cue.clip, idMath::INT_MAX,
 									 clip ) ) {
-					common->Warning( "jkxQ3Convert: missing Yavin animation %s", cue.clip.c_str( ) );
+					common->Warning( "jkxQ3Convert: missing scene animation %s", cue.clip.c_str( ) );
 					return false;
 				}
 				cinema.SetInt( cue.clip, clip.frameRate < 0 ? -clip.count : clip.count );
@@ -2312,7 +2425,7 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 // Academy's CG_PlayerFootsteps uses the authored side and impact strength, including
 // on acrobatics. The same model can expose BOTH_WALK1 and a root-motion walk alias.
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
-						   int modelStart, const char *eventModel ) {
+						   int modelStart, const char *eventModel, const castLibrary_t *scene ) {
 	if ( !frames.GetNumKeyVals( ) ) {
 		return true;
 	}
@@ -2390,7 +2503,7 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 	}
 	steps.Set( "walk", steps.GetString( "BOTH_WALK1" ) );
 	steps.Set( "run", steps.GetString( "BOTH_RUN1" ) );
-	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps, eventModel ) ) {
+	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps, eventModel, scene ) ) {
 		return false;
 	}
 	// Some of the Academy gestures carry no frame commands. Bind these
@@ -2438,9 +2551,26 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 
 static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 	idList<animationSound_t> sounds;
+	mapRules_t				 rules;
 	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ||
-		 !ReadAnimationSounds( assets, "models/players/_humanoid_yavin1/animevents.cfg", sounds ) ) {
+		 !ReadMapRules( "jk3/yavin1", rules ) ) {
 		return false;
+	}
+	idDict seen;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind != "animation" || !rule.set.GetBool( "events" ) ) {
+			continue;
+		}
+		const idStr bank = rule.set.GetString( "bank" );
+		if ( seen.FindKey( bank ) ) {
+			continue;
+		}
+		if ( !idGameDirPolicy::IsPortableSegment( bank ) ||
+			 !ReadAnimationSounds( assets, "models/players/" + bank + "/animevents.cfg", sounds ) ) {
+			return rule.Error( "invalid event bank" );
+		}
+		seen.Set( bank, "1" );
 	}
 	if ( !ReadAnimationSounds( assets, "models/players/assassin_droid/animevents.cfg", sounds ) ||
 		 !ReadAnimationSounds( assets, "models/players/saber_droid/animevents.cfg", sounds ) ) {
@@ -2571,10 +2701,12 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 	if ( !sound.ReadToken( &voice ) || !sound.ReadToken( &sex ) || ( sex != "f" && sex != "m" ) ) {
 		return false;
 	}
-	idStrList clips;
-	idStr	  output;
-	if ( !Animations( assets, false, clips ) || !Actor( assets, model, model, output ) ||
-		 !Actor( assets, "cin_" + model, model, output, &clips ) ) {
+	mapRules_t	  rules;
+	castLibrary_t opening;
+	idStr		  output;
+	if ( !ReadMapRules( "jk3/yavin1", rules ) || !RuleAnimations( assets, rules, "cast", opening ) ||
+		 !Actor( assets, model, model, output ) ||
+		 !Actor( assets, opening.settings.GetString( "rolePrefix" ) + model, model, output, &opening ) ) {
 		return false;
 	}
 	output += "entityDef appearance_" + model + "\n{\n\"voice\" \"" + voice + "\"\n\"sex\" \"" + sex + "\"\n";
@@ -2664,57 +2796,100 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 
 #include "Q3Sabers.inl"
 
-// The second map reuses BOTH_CIN numbers with an independent animation bank.
-bool CeremonyCast( assetSet_t &assets, bool plan ) {
-	const char *scripts[] = { "intro",		   "intro_skip",   "students_stand", "studentspawn", "studentspawn2",
-							  "studentspawn3", "teacherspawn", "teacherspawn2",	 "kylespawn",	 "invisiblenonsolid" };
-	idStrList	clips;
-	if ( !ReadSceneAnimations( assets, "academy1", scripts, sizeof( scripts ) / sizeof( scripts[ 0 ] ), clips ) ) {
+static bool RuleSkins( assetSet_t &assets, const mapRules_t &rules, idStr &jobs ) {
+	idList<assetReference_t> sources;
+	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 		return false;
 	}
-	idStr out;
-	if ( plan ) {
-		for ( int i = 0; i < clips.Num( ); ++i ) {
-			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
-				idStr stem = "academy1_" + clips[ i ];
-				stem.ToLower( );
-				out += "skeletal-clip models/players/rosh_penin/model.glm "
-					   "models/players/_humanoid_academy1/_humanoid_academy1.gla " +
-					   stem + " " + clips[ i ] + " anatomical\n";
-			}
+	idDict seen;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind != "skin" ) {
+			continue;
 		}
-		idList<assetReference_t> sources;
-		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ||
-			 !SkinJob( assets, sources, "jedimaster", "academy1_master", out ) ||
-			 !SkinJob( assets, sources, "jeditrainer", "academy1_trainer", out ) ||
-			 !SkinJob( assets, sources, "jedi2", "academy1_jedi2", out ) ) {
-			return false;
+		const char *npc	 = rule.match.GetString( "npc" );
+		const char *mesh = rule.set.GetString( "mesh" );
+		if ( !idGameDirPolicy::IsPortableSegment( npc ) || !idGameDirPolicy::IsPortableSegment( mesh ) ||
+			 seen.FindKey( mesh ) || !SkinJob( assets, sources, npc, mesh, jobs ) ) {
+			return rule.Error( va( "could not bind skin %s to %s", npc, mesh ) );
 		}
-		return WriteText( "jobs/academy1.txt", out );
+		seen.Set( mesh, npc );
 	}
-	const char *roles[][ 2 ] = {
-		{ "jaden", "jaden" },		  { "kyle", "duelist_kyle" },	   { "luke", "cin_luke" },
-		{ "rosh", "rosh_penin" },	  { "master", "academy1_master" }, { "trainer", "academy1_trainer" },
-		{ "jedi_1", "duelist_jedi" }, { "jedi_2", "academy1_jedi2" } };
-	const idStr prefix = "cin_academy1_";
-	for ( const char *const( &role )[ 2 ] : roles ) {
-		if ( !Actor( assets, prefix + role[ 0 ], role[ 1 ], out, &clips ) ) {
-			return false;
+	return seen.GetNumKeyVals( ) > 0;
+}
+
+static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart, const castLibrary_t &scene,
+							 const idStr &role );
+
+static bool RuleCastModels( assetSet_t &assets, const mapRules_t &rules, idStr &out, castLibrary_t &scene ) {
+	const idStr prefix = scene.settings.GetString( "rolePrefix" );
+	idDict		seen;
+	for ( int i = 0; i < rules.entries.Num( ); ++i ) {
+		const mapRule_t &rule = rules.entries[ i ];
+		if ( rule.kind != "model" ) {
+			continue;
 		}
+		scene.model			   = rule.set;
+		const char *role	   = rule.match.GetString( "role" );
+		const char *mesh	   = rule.set.GetString( "source" );
+		const int	modelStart = out.Length( );
+		if ( !idGameDirPolicy::IsPortableSegment( role ) || !idGameDirPolicy::IsPortableSegment( mesh ) ||
+			 seen.FindKey( role ) || !Actor( assets, prefix + role, mesh, out, &scene ) ||
+			 ( rule.set.GetBool( "scepter" ) && !BindScepterBeam( assets, out, modelStart, scene, prefix + role ) ) ) {
+			return rule.Error( va( "could not bind role %s to %s", role, mesh ) );
+		}
+		seen.Set( role, mesh );
 	}
+	if ( !seen.GetNumKeyVals( ) ) {
+		return false;
+	}
+	scene.model.Clear( );
 	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
 	for ( const char *family : families ) {
-		if ( !Actor( assets, prefix + family, family, out, &clips ) ) {
+		if ( !Actor( assets, prefix + family, family, out, &scene ) ) {
 			return false;
 		}
 	}
-	out += "entityDef cin_academy1_jedi\n{\n\"spawn_variants\" \"2\"\n}\n"
-		   "entityDef cin_academy1_student\n{\n\"spawn_variants\" \"12\"\n}\n";
-	for ( int i = 1; i <= 12; ++i ) {
-		const idStr suffix = va( "student_%d", i );
-		if ( !Actor( assets, prefix + suffix, "cin_" + suffix, out, &clips ) ) {
+	const int	variants	  = scene.settings.GetInt( "jediVariants" );
+	const int	students	  = scene.settings.GetInt( "students" );
+	const idStr studentPrefix = scene.settings.GetString( "studentPrefix" );
+	if ( variants < 0 || variants > 128 || students < 0 || students > 128 ||
+		 ( students && !idGameDirPolicy::IsPortableSegment( studentPrefix ) ) ) {
+		return false;
+	}
+	if ( variants ) {
+		for ( int i = 1; i <= variants; ++i ) {
+			if ( !seen.FindKey( va( "jedi_%d", i ) ) ) {
+				return false;
+			}
+		}
+		out += va( "entityDef %sjedi\n{\n\"spawn_variants\" \"%d\"\n}\n", prefix.c_str( ), variants );
+	}
+	if ( students ) {
+		out += va( "entityDef %sstudent\n{\n\"spawn_variants\" \"%d\"\n}\n", prefix.c_str( ), students );
+	}
+	for ( int i = 1; i <= students; ++i ) {
+		const idStr suffix = va( "%d", i );
+		if ( !Actor( assets, prefix + "student_" + suffix, studentPrefix + suffix, out, &scene ) ) {
 			return false;
 		}
+	}
+	return true;
+}
+
+bool CeremonyCast( assetSet_t &assets, bool plan ) {
+	mapRules_t	  rules;
+	castLibrary_t scene;
+	idStr		  out;
+	if ( !ReadMapRules( "jk3/academy1", rules ) ||
+		 !RuleAnimations( assets, rules, "cast", scene, plan ? &out : NULL ) ) {
+		return false;
+	}
+	if ( plan ) {
+		return RuleSkins( assets, rules, out ) && WriteText( "jobs/academy1.txt", out );
+	}
+	if ( !RuleCastModels( assets, rules, out, scene ) ) {
+		return false;
 	}
 	return WriteText( "def/jk3_academy1_cast.def", out );
 }
@@ -2814,12 +2989,15 @@ static bool HowlerAnimations( assetSet_t &assets, idStr &out ) {
 	return true;
 }
 
-static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart ) {
-	const char	*path = "models/players/_humanoid_yavin1b/animevents.cfg";
+static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart, const castLibrary_t &scene,
+							 const idStr &role ) {
+	const idStr	 directory = idStr( "models/players/" ) + scene.settings.GetString( "bank" ) + "/";
+	const idStr	 path	   = directory + "animevents.cfg";
+	const char	*equipment = scene.model.GetString( "scepterEntity" );
 	idList<byte> events;
 	idList<byte> configuration;
-	if ( !Source( assets, path, events ) ||
-		 !Source( assets, "models/players/_humanoid_yavin1b/animation.cfg", configuration ) ) {
+	if ( !idGameDirPolicy::IsPortableSegment( equipment ) || !Source( assets, path, events ) ||
+		 !Source( assets, directory + "animation.cfg", configuration ) ) {
 		return false;
 	}
 	const char *cursor = reinterpret_cast<const char *>( events.Ptr( ) );
@@ -2850,7 +3028,8 @@ static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart )
 			 offset < 0 || offset >= clip.count ) {
 			return false;
 		}
-		const idStr binding = va( "\nanim %s \"models/jk3/y1b_%s.md5anim\"\n", name.c_str( ), name.c_str( ) );
+		const idStr binding = va( "\nanim %s \"models/jk3/%s%s.md5anim\"\n", name.c_str( ),
+								  scene.settings.GetString( "prefix" ), name.c_str( ) );
 		const int	start	= output.Find( binding, false, modelStart );
 		if ( start < 0 ) {
 			return false;
@@ -2863,11 +3042,11 @@ static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart )
 		} else {
 			output.Insert( "{\n" + command + "}\n", insert );
 		}
-		output += "entityDef cin_yavin1b_tavion_scepter\n{\n\"inherit\" \"cin_yavin1b_tavion\"\n"
-				  "\"def_attach_scepter\" \"cin_outro_scepter\"\n";
+		output += "entityDef " + role + "_scepter\n{\n\"inherit\" \"" + role + "\"\n";
+		output += va( "\"def_attach_scepter\" \"%s\"\n", equipment );
 		output += va( "\"scepter_clip\" \"%s\"\n}\n", name.c_str( ) );
-		output += "entityDef cin_outro_scepter\n{\n\"inherit\" \"cin_tavion_scepter\"\n"
-				  "\"fx_scepterBeam\" \"effects/jk3/scepter/beam\"\n";
+		output += va( "entityDef %s\n{\n\"inherit\" \"cin_tavion_scepter\"\n", equipment );
+		output += "\"fx_scepterBeam\" \"effects/jk3/scepter/beam\"\n";
 		output += va( "\"scepter_duration\" \"%d\"\n", duration );
 		if ( !AcademyScepterTags( assets, output ) ) {
 			return false;
@@ -2879,24 +3058,15 @@ static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart )
 }
 
 bool FollowupCast( assetSet_t &assets, bool plan ) {
-	idStrList clips;
-	if ( !Animations( assets, false, clips, true ) ) {
+	mapRules_t	  rules;
+	castLibrary_t scene;
+	idStr		  out;
+	if ( !ReadMapRules( "jk3/yavin1b", rules ) ||
+		 !RuleAnimations( assets, rules, "cast", scene, plan ? &out : NULL ) ) {
 		return false;
 	}
-	idStr out;
 	if ( plan ) {
-		for ( int i = 0; i < clips.Num( ); ++i ) {
-			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
-				idStr stem = "y1b_" + clips[ i ];
-				stem.ToLower( );
-				out += "skeletal-clip models/players/rosh_penin/model.glm "
-					   "models/players/_humanoid_yavin1b/_humanoid_yavin1b.gla " +
-					   stem + " " + clips[ i ] + " anatomical\n";
-			}
-		}
-		idList<assetReference_t> sources;
-		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ||
-			 !SkinJob( assets, sources, "stormtrooper", "y1b_trooper", out ) ) {
+		if ( !RuleSkins( assets, rules, out ) ) {
 			return false;
 		}
 		// StormTrooper's final walkSpeed and runSpeed in stormtrooper.npc.
@@ -2919,38 +3089,8 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 		return WriteText( "jobs/yavin1b.txt", out );
 	}
 
-	static const struct role_t {
-		const char *name;
-		const char *mesh;
-	} roles[] = { { "jaden", "jaden" },
-				  { "rosh", "rosh_penin" },
-				  { "luke", "cin_luke" },
-				  { "kyle", "duelist_kyle" },
-				  { "kothos", "duelist_dkothos" },
-				  { "cultist", "duelist_cultist_saber" },
-				  { "tavion", "duelist_tavion_new" },
-				  { "alora", "cin_alora" } };
-
-	for ( const role_t &role : roles ) {
-		const int modelStart = out.Length( );
-		if ( !Actor( assets, idStr( "cin_yavin1b_" ) + role.name, role.mesh, out, &clips ) ||
-			 ( !idStr::Cmp( role.name, "tavion" ) && !BindScepterBeam( assets, out, modelStart ) ) ) {
-			common->Warning( "Academy followup binding failed for %s", role.mesh );
-			return false;
-		}
-	}
-	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
-	for ( const char *family : families ) {
-		if ( !Actor( assets, idStr( "cin_yavin1b_" ) + family, family, out, &clips ) ) {
-			return false;
-		}
-	}
-	out += "entityDef cin_yavin1b_student\n{\n\"spawn_variants\" \"12\"\n}\n";
-	for ( int i = 1; i <= 12; ++i ) {
-		const idStr mesh = va( "cin_student_%d", i );
-		if ( !Actor( assets, "cin_yavin1b_student_" + idStr( va( "%d", i ) ), mesh, out, &clips ) ) {
-			return false;
-		}
+	if ( !RuleCastModels( assets, rules, out, scene ) ) {
+		return false;
 	}
 	idDict trooperGaits;
 	trooperGaits.Set( "walk", "models/jk3/y1b_trooper_walk.md5anim" );
@@ -2991,28 +3131,42 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 }
 
 bool Cast( assetSet_t &assets, bool students, bool plan ) {
-	idStrList clips;
-	if ( !Animations( assets, students, clips ) ) {
-		common->Warning( "jkxQ3Convert: no cinematic animation dependencies" );
+	mapRules_t	  rules;
+	castLibrary_t scene;
+	idStr		  out;
+	if ( !ReadMapRules( "jk3/yavin1", rules ) ||
+		 !RuleAnimations( assets, rules, students ? "students" : "cast", scene, plan ? &out : NULL ) ) {
 		return false;
 	}
-	idStr					 out;
+	idStrList	races;
+	const idStr studentPrefix = scene.settings.GetString( "studentPrefix" );
+	if ( students ) {
+		idLexer		lex( lexerFlags );
+		const idStr names = scene.settings.GetString( "studentRaces" );
+		if ( !idGameDirPolicy::IsPortableSegment( studentPrefix ) ||
+			 !lex.LoadMemory( names, names.Length( ), "studentRaces" ) ) {
+			return false;
+		}
+		idToken token;
+		while ( lex.ReadToken( &token ) ) {
+			if ( token.type != TT_NAME || !idGameDirPolicy::IsPortableSegment( token ) ||
+				 races.FindIndex( token ) >= 0 || races.Num( ) >= 64 ) {
+				return false;
+			}
+			races.Append( token );
+		}
+		if ( lex.HadError( ) || !races.Num( ) ) {
+			return false;
+		}
+	}
 	idList<assetReference_t> sources;
 	if ( plan ) {
 		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 			return false;
 		}
-		for ( int i = 0; i < clips.Num( ); ++i ) {
-			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
-				idStr stem = "cin_" + clips[ i ];
-				stem.ToLower( );
-				out += "skeletal-clip models/players/rosh_penin/model.glm "
-					   "models/players/_humanoid_yavin1/_humanoid_yavin1.gla " +
-					   stem + " " + clips[ i ] + " anatomical\n";
-			}
-		}
 	} else if ( students ) {
-		out = "entityDef cin_student\n{\n\"spawn_variants\" \"12\"\n}\n";
+		out = va( "entityDef %sstudent\n{\n\"spawn_variants\" \"%d\"\n}\n", scene.settings.GetString( "rolePrefix" ),
+				  2 * races.Num( ) );
 	} else {
 		out = "model cin_datapad_model\n"
 			  "{\n"
@@ -3034,21 +3188,36 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			  "\"angles\" \"0 -90 0\"\n"
 			  "}\n";
 	}
-	const char *roles[] = { "luke", "tavion_scepter", "alora", "rebel", "jaden", "rosh_penin" };
-	const char *names[] = { "cin_luke", "cin_tavion", "cin_alora", "cin_rebel", "cin_jaden", "cin_rosh" };
-	const char *races[] = { "hf", "hm", "kdm", "rm", "tf", "zf" };
-	for ( int i = 0; i < ( students ? 12 : 6 ); ++i ) {
-		const idStr role   = students ? va( "jedi_%s%d", races[ i / 2 ], 1 + i % 2 ) : roles[ i ];
-		const idStr name   = students ? va( "cin_student_%d", i + 1 ) : names[ i ];
-		const bool	shared = !students && i >= 4;
+
+	idDict models;
+	for ( int i = 0; i < ( students ? 2 * races.Num( ) : rules.entries.Num( ) ); ++i ) {
+		const mapRule_t *rule = students ? NULL : &rules.entries[ i ];
+		if ( rule && rule->kind != "model" ) {
+			continue;
+		}
+		const idStr role =
+			students ? va( "jedi_%s%d", races[ i / 2 ].c_str( ), 1 + i % 2 ) : rule->set.GetString( "source" );
+		const idStr name   = students ? va( "%s%d", studentPrefix.c_str( ), i + 1 ) : rule->match.GetString( "role" );
+		const bool	shared = rule && rule->set.GetBool( "shared" );
+		if ( rule && ( !idGameDirPolicy::IsPortableSegment( role ) || !idGameDirPolicy::IsPortableSegment( name ) ||
+					   models.FindKey( name ) ) ) {
+			return rule->Error( "invalid or repeated cinematic model" );
+		}
+		models.Set( name, role );
+		if ( rule ) {
+			scene.model = rule->set;
+		}
 		if ( plan ) {
 			if ( !shared && !SkinJob( assets, sources, role, name, out ) ) {
 				return false;
 			}
-		} else if ( !Actor( assets, name, shared ? role : name, out, &clips ) ) {
+		} else if ( !Actor( assets, name, shared ? role : name, out, &scene ) ) {
 			common->Warning( "jkxQ3Convert: failed to bind %s", name.c_str( ) );
 			return false;
 		}
+	}
+	if ( !models.GetNumKeyVals( ) ) {
+		return false;
 	}
 	if ( !students ) {
 		if ( plan ) {
@@ -3182,12 +3351,15 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 	if ( speaker == "jaden_fmle" ) {
 		idStr		captionsOut;
 		idStrList	dialogue;
-		const char *maps[] = { "yavin1", "yavin1b" };
-		for ( const char *stem : maps ) {
-			if ( !scene.IsEmpty( ) && scene != stem ) {
-				continue;
-			}
-			idStr script;
+		idDict		maps;
+		if ( !SceneInputs( scene, "voicePrefix", maps ) ) {
+			return false;
+		}
+		for ( int i = 0; i < maps.GetNumKeyVals( ); ++i ) {
+			idStr stem = maps.GetKeyVal( i )->GetKey( );
+			stem.ToLower( );
+			const idStr &voicePrefix = maps.GetKeyVal( i )->GetValue( );
+			idStr		 script;
 			if ( !ReadGenerated( idStr( "maps/jk3/" ) + stem + ".script", script, !scene.IsEmpty( ) ) ) {
 				return false;
 			}
@@ -3204,7 +3376,7 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 				const idStr cue = line.Mid( 17, split - 17 );
 				idStr		ref = line.Mid( split + 1, line.Length( ) - split - 1 );
 				ref.ToLower( );
-				if ( ref.Find( "01jak" ) != 0 ) {
+				if ( ref.Find( voicePrefix ) != 0 ) {
 					continue;
 				}
 				const idStr		 source = "sound/chars/" + speaker + "/" + ref + ".mp3";
@@ -3257,13 +3429,34 @@ bool Movies( assetSet_t &assets, const idStr &scene ) {
 	idStr		materials;
 	idStr		definitions;
 	idStr		sounds	= "jk3/crawl_music\n{\nglobal\n" + binding + "\n}\n";
-	const char *names[] = { "jk0101_sw", "ja01", "ja02", "ja03" };
-	for ( const char *name : names ) {
-		// The followup script retains the opening callbacks as well as JA03.
-		if ( scene == "yavin1" && !idStr::Cmp( name, "ja03" ) ) {
-			continue;
+	idDict		maps;
+	if ( !SceneInputs( scene, "movies", maps ) ) {
+		return false;
+	}
+	idStrList names;
+	for ( int i = 0; i < maps.GetNumKeyVals( ); ++i ) {
+		const idStr &movies = maps.GetKeyVal( i )->GetValue( );
+		idLexer		 lex( lexerFlags );
+		if ( !lex.LoadMemory( movies, movies.Length( ), "movies" ) ) {
+			return false;
 		}
-		const bool crawl = !idStr::Cmp( name, "jk0101_sw" );
+		idToken token;
+		while ( lex.ReadToken( &token ) ) {
+			if ( token.type != TT_NAME || !idGameDirPolicy::IsPortableSegment( token ) || names.Num( ) >= 128 ) {
+				return false;
+			}
+			names.AddUnique( token );
+		}
+		if ( lex.HadError( ) ) {
+			return false;
+		}
+	}
+	if ( !names.Num( ) ) {
+		return false;
+	}
+	for ( int i = 0; i < names.Num( ); ++i ) {
+		const char *name  = names[ i ];
+		const bool	crawl = !idStr::Cmp( name, "jk0101_sw" );
 		int		   duration;
 		if ( !CampaignMovieDuration( assets, name, crawl, duration ) ) {
 			return false;
@@ -3972,7 +4165,10 @@ bool ExportLegacyWalker( assetSet_t &assets ) {
 #include "Q3Vegetation.inl"
 
 static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
-	const char *scenes[] = { "maps/jk3/yavin1.map", "maps/jk3/yavin1b.map" };
+	idDict scenes;
+	if ( !SceneInputs( scene, "vegetation", scenes ) ) {
+		return false;
+	}
 	const char *trees[]	 = { "tree02_b", "tree06_b", "tree08_b", "tree09_b", "tree10_b", "tree_sidehill_b" };
 	idDict		profiles;
 	idDict		excluded;
@@ -3982,10 +4178,14 @@ static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
 	if ( !library.Open( assets ) ) {
 		return false;
 	}
-	for ( const char *path : scenes ) {
-		if ( !scene.IsEmpty( ) && "maps/jk3/" + scene + ".map" != path ) {
+	for ( int sceneIndex = 0; sceneIndex < scenes.GetNumKeyVals( ); ++sceneIndex ) {
+		const idKeyValue *entry = scenes.GetKeyVal( sceneIndex );
+		if ( entry->GetValue( ) != "1" ) {
 			continue;
 		}
+		idStr filename = entry->GetKey( );
+		filename.ToLower( );
+		const idStr path = "maps/jk3/" + filename + ".map";
 		if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
 			continue;
 		}
@@ -4040,7 +4240,7 @@ static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
 			profiles.Set( model, profile );
 			++count;
 		}
-		common->Printf( "Vegetation: %s %d candidates\n", path, count );
+		common->Printf( "Vegetation: %s %d candidates\n", path.c_str( ), count );
 	}
 	idStr out;
 	for ( int i = 0; i < profiles.GetNumKeyVals( ); ++i ) {
@@ -4080,7 +4280,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "vegetation" || task == "movies" || task == "voice" ) {
 		const int	sceneArg = task == "voice" ? 5 : 4;
 		const idStr scene	 = args.Argv( sceneArg );
-		if ( args.Argc( ) > sceneArg + 1 || ( !scene.IsEmpty( ) && scene != "yavin1" && scene != "yavin1b" ) ) {
+		idDict		inputs;
+		if ( args.Argc( ) > sceneArg + 1 ||
+			 ( !scene.IsEmpty( ) && !SceneInputs( scene, task == "voice" ? "voicePrefix" : task.c_str( ), inputs ) ) ) {
 			return false;
 		}
 		if ( task == "voice" ) {

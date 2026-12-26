@@ -4630,19 +4630,20 @@ static void TestSurfaceRectangleMask( ) {
 		   "translation changed the rectangle mask cache key" );
 }
 
-static void TestMapLightRemovalTable( ) {
-	const mapLightRemovalSettings_t *settings = FindMapLightRemovals( "JK2", "KEJIM_POST" );
-	Check( settings != NULL && settings->count == 2 && strlen( settings->sourceBspSha256 ) == 64,
-		   "map light exceptions lost their map or source identity" );
-	if ( settings != NULL ) {
-		Check( settings->lights[ 0 ].sourceEntity == 942 && settings->lights[ 1 ].sourceEntity == 943 &&
-				   settings->lights[ 0 ].replacementFixture == 261 &&
-				   strcmp( settings->lights[ 1 ].expectedTarget, "doorlight2" ) == 0,
-			   "Kejim explicit duplicate spotlight entries changed" );
-	}
-	Check( FindMapLightRemovals( "jk2", "kejim_base" ) == NULL && FindMapLightRemovals( "jk3", "kejim_post" ) == NULL &&
-			   FindMapLightRemovals( NULL, "kejim_post" ) == NULL && FindMapLightRemovals( "jk2", NULL ) == NULL,
-		   "map light removal leaked to another map/title" );
+static void TestMapLightRemovalGuard( ) {
+	const char text[] =
+		"{\n\"classname\" \"worldspawn\"\n}\n{\n\"classname\" \"light\"\n\"target\" \"doorlight1\"\n}\n";
+	idList<unsigned char> bytes = EntityFixture( text, sizeof( text ) );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "map light removal fixture" );
+	mapLightRemoval_t removal = { 1, 261, "doorlight1", "fixture" };
+	Check( removal.Matches( entities, true ) && !removal.Matches( entities, false ),
+		   "light removal must have an active replacement" );
+	removal.expectedTarget = "doorlight2";
+	Check( !removal.Matches( entities, true ), "light removal changed target guard" );
+	removal.sourceEntity = 3;
+	Check( !removal.Matches( entities, true ), "invalid removal index" );
 }
 
 static void TestModelLightProfile( ) {
@@ -11673,7 +11674,7 @@ int main( int argc, char **argv ) {
 	TestSurfaceLightHousing( );
 	TestFixtureBeam( );
 	TestModelLightProfile( );
-	TestMapLightRemovalTable( );
+	TestMapLightRemovalGuard( );
 	TestModelFixtureLens( );
 	TestSurfaceFixtureProjector( );
 	TestProjectorAreaSides( );

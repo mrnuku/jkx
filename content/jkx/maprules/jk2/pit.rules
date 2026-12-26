@@ -1,0 +1,4 @@
+version 1
+map "jk2/pit" {
+    rule "duel" bind { match scene { name "pit" } set { player "player_pit" duel "1" weatherEquipment "1" waypoints "1" scriptOutput "0" } }
+}

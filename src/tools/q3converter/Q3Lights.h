@@ -148,17 +148,9 @@ struct mapLightRemoval_t {
 	int			replacementFixture;
 	const char *expectedTarget;
 	const char *reason;
-};
 
-struct mapLightRemovalSettings_t {
-	const char				*title;
-	const char				*map;
-	const char				*sourceBspSha256;
-	const mapLightRemoval_t *lights;
-	int						 count;
+	bool Matches( const entityView_t &entities, bool replacedFixture ) const;
 };
-
-const mapLightRemovalSettings_t *FindMapLightRemovals( const char *title, const char *map );
 
 struct fixtureLens_t {
 	int	  mesh			 = -1;

@@ -12,6 +12,7 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_kejim_campaign import native_run
 from jkx_sources import retail_archives, retail_names
+from loose_map import digest
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / ".install"
@@ -103,12 +104,16 @@ def publish(profile):
             if target.exists():
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
+            generated = digest(source) if source.suffix == ".map" else None
             try:
                 # The editor and the survey can both import a shared asset. Never replace one.
                 target.hardlink_to(source)
             except FileExistsError:
                 continue
             source.unlink()
+            if generated:
+                with target.with_suffix(".map.sha256").open("x", encoding="ascii", newline="\n") as receipt:
+                    receipt.write(generated + "\n")
 
 
 def survey(args, work, name, path, info):
