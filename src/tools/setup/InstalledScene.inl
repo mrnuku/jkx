@@ -15,6 +15,65 @@ static bool CompiledOutput( const idStr &name ) {
 		   idStr::CheckExtension( name, ".aas32" );
 }
 
+// Inspect the same winning file the game will open. Searching just the PK4s
+// would hide a loose override, and a size check alone accepts another install.
+static bool InstalledInput( const idStr &root, const idDict &inputs, const idStr &scene, const idStr &path,
+							bool sceneOnly ) {
+	idFile	   *source = fileSystem->OpenFileRead( path, false );
+	idFileLocal file( source );
+	if ( !source || source->Length( ) <= 0 ) {
+		return false;
+	}
+	idStr origin = source->GetFullPath( );
+	origin.BackSlashesToSlashes( );
+	const int separator = origin.Find( '/', root.Length( ) );
+	if ( separator <= root.Length( ) || origin.Mid( separator + 1, origin.Length( ) ) != path ) {
+		return false;
+	}
+#ifdef _WIN32
+	if ( origin.Icmpn( root, root.Length( ) ) ) {
+#else
+	if ( origin.Cmpn( root, root.Length( ) ) ) {
+#endif
+		return false;
+	}
+	const idStr leaf = origin.Mid( root.Length( ), separator - root.Length( ) );
+	return sceneOnly ? leaf == scene : inputs.FindKey( leaf ) != NULL;
+}
+
+// The export catalog names the cast declarations. Their models and authored
+// clips must also be available when the game instantiates the actors offline.
+static void InstalledCast( const Recipe &recipe, idStrList &paths ) {
+	if ( !recipe.name.Cmpn( "jk2/", 4 ) ) {
+		paths.Append( "models/jk2/kyle_gameplay.md5mesh" );
+		paths.Append( "models/jk2/tavion.md5mesh" );
+		paths.Append( "models/jk2/tavion_idle.md5anim" );
+		if ( &recipe == &outcastSetup ) {
+			paths.Append( "models/jk2/jan.md5mesh" );
+			paths.Append( "models/jk2/jan_ranged_attack.md5anim" );
+			paths.Append( "models/jk2/gonk.md5mesh" );
+		}
+		return;
+	}
+	static const char *const families[] = { "jedi_tf", "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_zf" };
+	for ( const char *family : families ) {
+		paths.Append( va( "models/jk3/%s.md5mesh", family ) );
+	}
+	for ( int i = 1; i <= 12; ++i ) {
+		paths.Append( va( "models/jk3/cin_student_%d.md5mesh", i ) );
+	}
+	paths.Append( "models/jk3/academy_pistol.md5mesh" );
+	paths.Append( "models/jk3/rosh_penin_walk.md5anim" );
+	paths.Append( "models/jk3/rosh_penin_run.md5anim" );
+	paths.Append( "models/jk3/rosh_penin_pull.md5anim" );
+	paths.Append( "models/jk3/yavin1b_cin_46.md5anim" );
+	paths.Append( "sound/jk3_rosh.sndshd" );
+	paths.Append( "sound/jk3_jaden_male.sndshd" );
+	if ( recipe.name == "jk3/yavin1b" ) {
+		paths.Append( "models/jk3/y1b_howler.md5mesh" );
+	}
+}
+
 static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	const Recipe *dependencies = SceneDependencies( map );
 	if ( !dependencies ) {
@@ -25,9 +84,10 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	const idStr title = r.name.Left( 3 );
 	// Parent and derived scenes consume the same title package. Keep the
 	// actual map name, mounted bytes and recipe in each compile identity.
-	const idStr scene  = "maps_" + title + ".pk4";
-	idStr		root   = cvarSystem->GetCVarString( "fs_cachepath" );
+	const idStr scene = "maps_" + title + ".pk4";
+	idStr		root  = cvarSystem->GetCVarString( "fs_cachepath" );
 	root.AppendPath( "jkx/" );
+	root.BackSlashesToSlashes( );
 	root.StripTrailing( '/' );
 	root += "/";
 	size_t length = 0;
@@ -68,20 +128,29 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 		common->Warning( "JKX incomplete package set for %s", map.id );
 		return false;
 	}
-	for ( int i = 0; i < dependencies->requirements.Num( ); ++i ) {
-		const idStr &path = dependencies->requirements[ i ];
-		if ( !CompiledOutput( path ) && fileSystem->ReadFile( path, NULL ) <= 0 ) {
-			common->Warning( "JKX missing installed requirement %s for %s", path.c_str( ), map.id );
+	idStrList required = dependencies->requirements;
+	InstalledCast( *dependencies, required );
+	for ( int i = 0; i < required.Num( ); ++i ) {
+		const idStr &path = required[ i ];
+		if ( !CompiledOutput( path ) && !InstalledInput( root, inputs, scene, path, !path.Cmpn( "maps/", 5 ) ) ) {
+			common->Warning( "JKX missing or shadowed installed requirement %s for %s", path.c_str( ), map.id );
 			return false;
 		}
+	}
+	// Pit2 uses its own geometry but shares Pit's generated materials.
+	const idStr materials = "materials/" + dependencies->name;
+	if ( ( map.derived && !InstalledInput( root, inputs, scene, stem + ".map", true ) ) ||
+		 !InstalledInput( root, inputs, scene, materials + ".mtr", true ) ||
+		 ( title == "jk3" && !InstalledInput( root, inputs, scene, "materials/jk3/surface_sprites.mtr", true ) ) ) {
+		common->Warning( "JKX missing or shadowed scene assets for %s", map.id );
+		return false;
 	}
 	// The catalog requirements describe the initial topology pass. Earlier
 	// installs had that map but no real projection images or fixture pass.
 	if ( dependencies == &outcastSetup ) {
-		const idStr materials = "materials/" + r.name;
-		if ( fileSystem->ReadFile( stem + ".fixtures.json", NULL ) <= 0 ||
-			 fileSystem->ReadFile( materials + "_fixtures.mtr", NULL ) <= 0 ||
-			 fileSystem->ReadFile( materials + "_fitted_surface_lights.mtr", NULL ) <= 0 ) {
+		if ( !InstalledInput( root, inputs, scene, stem + ".fixtures.json", true ) ||
+			 !InstalledInput( root, inputs, scene, materials + "_fixtures.mtr", true ) ||
+			 !InstalledInput( root, inputs, scene, materials + "_fitted_surface_lights.mtr", true ) ) {
 			common->Warning( "JKX missing fitted lighting for %s. Run setup again.", map.id );
 			return false;
 		}

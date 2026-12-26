@@ -32,9 +32,13 @@ bool GridMapDigest( const char *path, byte *digest ) {
 	hash.Final( digest );
 	return true;
 }
-} // namespace
 
-bool InstallGrid( const char *map, const char *pending ) {
+struct Lighting {
+	idStr		 hash;
+	idList<byte> bytes;
+};
+
+bool ReadGrid( const char *map, Lighting &grid ) {
 	idStr path = Sys_EXEPath( );
 	path.StripFilename( );
 	path.AppendPath( "lighting/grids.pk4" );
@@ -43,7 +47,8 @@ bool InstallGrid( const char *map, const char *pending ) {
 		idFile	   *source = fileSystem->OpenExplicitFileRead( path );
 		idFileLocal file( source );
 		if ( !source ) {
-			return true;
+			SDL_PathInfo info;
+			return !SDL_GetPathInfo( path, &info );
 		}
 		if ( !archive.Open( path, source->Length( ) ) || archive.DuplicateCount( ) ) {
 			return false;
@@ -61,7 +66,7 @@ bool InstallGrid( const char *map, const char *pending ) {
 	idStr	mapHash;
 	idStr	packHash;
 	idStr	member;
-	int		rows = 0;
+	idStrList rows;
 	while ( lexer.ReadToken( &token ) ) {
 		idToken name;
 		idToken scene;
@@ -73,24 +78,23 @@ bool InstallGrid( const char *map, const char *pending ) {
 			 name.Find( ':' ) >= 0 || name.Find( '\\' ) >= 0 || archive.Find( key ) < 0 ) {
 			return false;
 		}
-		++rows;
+		if ( rows.FindIndex( name ) >= 0 || strspn( scene, "0123456789abcdef" ) != 64 ||
+			 strspn( pack, "0123456789abcdef" ) != 64 ) {
+			return false;
+		}
+		rows.Append( name );
 		if ( name == map ) {
-			if ( !member.IsEmpty( ) ) {
-				return false;
-			}
 			mapHash	 = scene;
 			packHash = pack;
 			member	 = key;
 		}
 	}
-	if ( lexer.HadError( ) || rows + 1 != archive.Count( ) ) {
+	if ( lexer.HadError( ) || rows.Num( ) + 1 != archive.Count( ) ) {
 		return false;
 	}
 	if ( member.IsEmpty( ) ) {
 		return true;
 	}
-	idStr base = pending;
-	base.AppendPath( "jkx" );
 	const idStr scene = va( "maps/%s.map", map );
 	byte digest[ idCrypto::SHA256_DIGEST_BYTES ];
 	if ( !GridMapDigest( scene, digest ) ) {
@@ -100,7 +104,7 @@ bool InstallGrid( const char *map, const char *pending ) {
 		common->Printf( "Skipping lighting for %s because the converted map changed\n", map );
 		return true;
 	}
-	idList<byte> bytes;
+	idList<byte> &bytes = grid.bytes;
 	if ( !archive.Read( archive.Find( member ), bytes, 256u * 1024u * 1024u ) || bytes.Num( ) <= 20 ||
 		 memcmp( bytes.Ptr( ), "LGPK\x02\0\0\0", 8 ) ) {
 		return false;
@@ -109,9 +113,14 @@ bool InstallGrid( const char *map, const char *pending ) {
 	if ( !GridDigestMatches( digest, packHash ) ) {
 		return false;
 	}
-	idStr destination = base;
-	destination.AppendPath( member );
+	grid.hash = packHash;
+	return true;
+}
+
+bool InstallGrid( const Lighting &grid, const idStr &destination ) {
+	const idList<byte> &bytes  = grid.bytes;
 	idFile	   *output = fileSystem->OpenExplicitFileWrite( destination );
 	idFileLocal file( output );
 	return output && output->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && output->Sync( );
 }
+} // namespace
