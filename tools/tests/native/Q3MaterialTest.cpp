@@ -392,6 +392,21 @@ static void TestCompositeShaderExclusions( ) {
 
 int MaterialFixtures( ) {
 	{
+		const char			 shader[] = "models/test/engine { q3map_nolightmap\nq3map_onlyvertexlighting\n"
+										"{ map shell blendFunc GL_ONE GL_ZERO rgbGen lightingDiffuse }\n"
+										"{ map pulse blendFunc GL_ONE GL_ZERO rgbGen wave sin 0.25 0.225 1 10 }\n"
+										"{ map highlight blendFunc GL_ONE GL_ONE rgbGen wave sin 1 0.225 -0.5 10 } }";
+		shaderView_t		 source;
+		materialDiagnostic_t diagnostic;
+		materialPlan_t		 plan;
+		Check( source.Open( reinterpret_cast<const byte *>( shader ), sizeof( shader ) - 1 ) &&
+				   PlanMaterial( source, 0, materialSettings_t( ), plan, diagnostic ) && plan.stages.Num( ) == 2 &&
+				   !plan.stages[ 0 ].diffuse && !plan.nativeSpecular && !plan.translucent &&
+				   !strcmp( plan.stages[ 0 ].image, "pulse" ) && plan.stages[ 0 ].rgbWave.values[ 3 ] == 10 &&
+				   plan.stages[ 1 ].blend == MATERIAL_ADD && plan.stages[ 1 ].rgbWave.values[ 2 ] == -0.5f,
+			   "Unmasked replacement pulse lost waveform or retained a covered lighting pass" );
+	}
+	{
 		const char shader[] =
 			"models/test/sentry { q3map_nolightmap\nq3map_onlyvertexlighting\n"
 			"{ map backing tcMod scroll 0 1 }\n"

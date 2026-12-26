@@ -1474,6 +1474,18 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			++plan.approximations;
 			continue;
 		}
+		// A GL_ONE, GL_ZERO pulse fully replaces the model's lit pass at
+		// every fragment. Keep its waveform ahead of the additive highlights.
+		const bool replaceLitBase = kept == 1 && plan.sourceOnlyVertexLighting && plan.sourceNoLightmap &&
+									!plan.sourceSprite && stage.blend == MATERIAL_OPAQUE &&
+									stage.rgbWave.kind != materialWave_t::NONE && !stage.depthWrite &&
+									stage.alphaTest == MATERIAL_ALPHA_NONE && plan.stages[ 0 ].sourceLightingDiffuse &&
+									plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].glow &&
+									plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE;
+		if ( replaceLitBase ) {
+			kept				= 0;
+			plan.nativeSpecular = false;
+		}
 		// An unmasked replace animation overwrites the preceding lightmap-filtered base.
 		if ( kept == 1 && opaqueLightmap && !plan.sourceSprite && stage.animated && stage.blend == MATERIAL_OPAQUE &&
 			 stage.alphaTest == MATERIAL_ALPHA_NONE && plan.stages[ 0 ].blend == MATERIAL_FILTER &&
@@ -1547,7 +1559,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			const bool opaqueBase = stage.blend == MATERIAL_OPAQUE ||
 									( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
 									stage.alphaTest != MATERIAL_ALPHA_NONE;
-			stage.diffuse		 = opaqueBase;
+			stage.diffuse		 = opaqueBase && !replaceLitBase;
 			plan.nativeSpecular	 = plan.nativeSpecular || stage.diffuse;
 			plan.translucent	 = !opaqueBase;
 			plan.noShadows	 = plan.translucent;
