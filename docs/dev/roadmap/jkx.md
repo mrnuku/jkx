@@ -2081,7 +2081,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Common-first campaigns
 
-After [L0–L7](#ownership-migration), resume [X0–X12 completion batches](#cross-subsystem-completion-campaigns). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+After [L0–L7](#ownership-migration), follow the [XL implementation and ownership campaign](#xl-implementation-and-ownership). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
@@ -2493,7 +2493,82 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 
 For each gate use the matching staged build in `.install`, existing isolated profiles, Vulkan and muted 720p secondary-monitor sessions. Preserve campaign geometry and lighting. Exclude stock maps. Record build identity, scenarios, results and unresolved checks in the owning crosswalk.
 
+### XL implementation and ownership
+
+**XL0 complete.** The [schema 6 intake](https://github.com/mrnuku/jkx-sourcemap-db/tree/cdcde455d6ed5de3db43539662542c8164e46817) covers 1,383 responsibilities. Of the 386 actionable variant outcomes, 371 were partial and 15 missing. The split was 79 JK2SP, 68 JK2MP, 106 JK3SP and 133 JK3MP. Planning does not change implementation credit. The [X record](#cross-subsystem-completion-campaigns) preserves earlier checks and outstanding dependencies.
+
+Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches) for stable IDs. Order numbers change as work closes. Start with the first ready batch. The table shows outstanding outcomes by variant, preceding batches with overlapping variants, separately held outcomes and first file reviews. A later batch touching the same file must check its own callers. An empty prerequisite column means no registered earlier work for that group. Verify external prerequisites at intake.
+
+- Exercise menu lifecycle and focus before controls and delayed actions. Controls and replicated settings feed join and preview. Verify retained match state before objective widgets. Check the [MP interface dependencies](../jkx-presentation-source-inventory.md) for Siege equipment, vehicle threat data and late joining.
+- Establish script registration, task lifetime and dispatch before actor orders or interrupted scenes. Check the pose owner before replaying animations, corpse handoff and character previews. Check the inventory and actor state before NPC weapon and Jedi decisions.
+- Exercise effect scheduling before sampling and primitive submission. Verify world placement before ambient effects. Preserve current renderer, sound, lighting, saber and projectile enhancements.
+- Verify rider ownership before mounted fire. Keep passenger handoff and turret tags, independent NPC weapon commands, legacy walker rigs and Wampa captive release as separate prerequisites for their held outcomes. Recheck the Galak media and original versus OpenJK dispatch before counting any Academy MP boss phase.
+
+<!-- JKX XL begin -->
+<!-- XL schedule 154314e12a089af6329d4e7f77db5b893f87adf30b600db79e03a9019170e0f0 -->
+
+XL0 found 386 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,060 active JKX targets, including 408 scope conflicts. File reviews include 121 candidates, 361 mixed and 33 irregular files.
+
+| Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| XL1 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 8 | 6 |
+| XL2 | script | Interpreter, runner and task dispatch | — | 7 | 0 | 7 | 8 | 0 | 6 | 95 |
+| XL3 | widgets | Binding, edit, list and text controls | menu | 6 | 6 | 6 | 6 | 0 | 2 | 4 |
+| XL4 | fx-clock | Effect clocks, scheduling and teardown | — | 4 | 4 | 6 | 4 | 0 | 1 | 0 |
+| XL5 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
+| XL6 | equip | Inventory, hilt, aim and selection feedback | — | 4 | 3 | 6 | 6 | 0 | 17 | 17 |
+| XL7 | fx-sample | Emission, curves, collision and sound | fx-clock | 4 | 4 | 4 | 4 | 0 | 1 | 0 |
+| XL8 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 3 | 0 |
+| XL9 | fx-draw | Primitive and beam submission | fx-sample | 7 | 6 | 7 | 6 | 0 | 7 | 0 |
+| XL10 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 3 | 9 | 0 | 6 | 13 |
+| XL11 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 5 | 1 | 11 | 0 |
+| XL12 | actor | Scripted actor placement and damage guards | script | 4 | 0 | 4 | 2 | 1 | 4 | 49 |
+| XL13 | match | Match commands, chat, follow and scoring | — | 1 | 6 | 1 | 6 | 1 | 4 | 0 |
+| XL14 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 4 | 0 | 6 | 13 |
+| XL15 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 4 | 4 | 1 | 11 | 2 |
+| XL16 | preview | Character choice, model list and preview | config, pose, widgets | 2 | 3 | 2 | 3 | 0 | 0 | 0 |
+| XL17 | scene | Script waits, skipping and pose restoration | pose, script | 6 | 0 | 7 | 6 | 0 | 2 | 0 |
+| XL18 | orders | Movement orders, danger and pursuit | actor | 2 | 0 | 2 | 7 | 0 | 13 | 1 |
+| XL19 | join | Server discovery and match setup | config, widgets | 0 | 7 | 0 | 7 | 1 | 2 | 0 |
+| XL20 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 5 | 3 | 1 | 4 | 0 |
+| XL21 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
+| XL22 | siege | Objective state, damage and class feedback | match, widgets | 1 | 1 | 1 | 4 | 2 | 2 | 1 |
+| XL23 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 2 | 0 | 7 | 43 |
+| XL24 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 6 | 1 |
+| XL25 | view | Camera, screen blends and impact overlays | — | 2 | 3 | 2 | 4 | 4 | 1 | 0 |
+| XL26 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 5 | 2 | 4 | 3 | 0 |
+| XL27 | mech | Galak phase and weapon events | — | 2 | 0 | 0 | 0 | 6 | 2 | 0 |
+| XL28 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 6 | 3 | 12 | 0 |
+
+Held-only groups volumes (3).
+
+Residual file reviews have no active implementation batch. Start with the most conflicts and check shared consumers before any move. Review includes candidates and files with conflicts. Controls are other mixed or irregular files.
+
+| Primary area | Review | Controls | Conflicts |
+|---|---:|---:|---:|
+| bots | 4 | 4 | 99 |
+| mission | 6 | 7 | 19 |
+| modes | 5 | 10 | 19 |
+| player | 12 | 19 | 9 |
+| weapon | 6 | 25 | 8 |
+| saber | 15 | 24 | 4 |
+| world | 15 | 47 | 4 |
+| npc | 8 | 28 | 1 |
+| presentation | 9 | 33 | 0 |
+| vehicle | 9 | 4 | 0 |
+| combat | 6 | 7 | 0 |
+| jedi | 5 | 19 | 0 |
+| force | 4 | 25 | 0 |
+| network | 2 | 1 | 0 |
+| systems | 0 | 1 | 0 |
+
+<!-- JKX XL end -->
+
+**Closeout.** Revisit blocked outcomes with an owner and reproducible check, and review inactive decisions for applicability. Clear or justify remaining conflicts by block, target and actual variants. Retain mixed dispatchers with evidence. Compare grouped regression results across all four variants with the [L7 baseline](../jkx-sourcemap-qualification.md#l7-binding-review). Reconcile outstanding bindings and report gameplay credit, placement and verified behavior independently. Keep the 60% per-variant gates.
+
 ### Cross-subsystem completion campaigns
+
+Historical X0–X12 evidence and frozen intake follow. The [XL schedule](#xl-implementation-and-ownership) supersedes this execution order.
 
 **X0.1** reviewed 37 outcomes across 14 responsibilities. [Item feedback](../jkx-sourcemap-qualification.md#x0-item-feedback) records 28 source closures and the live checks. The generated row keeps nine partial outcomes visible. Revisit these with their owners before closing X0.
 

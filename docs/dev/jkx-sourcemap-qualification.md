@@ -413,47 +413,54 @@ directions. The two cross-mode title folders were empty.
 
 ## Discover completion batches
 
-Run these commands from the JKX root with the matching register checked out.
+Use the [XL schedule](roadmap/jkx.md#xl-implementation-and-ownership) and
+the matching schema 6 workspace. From the JKX root run
 
 ```text
-python tools/jkx/sourcemap.py --discover-batches
-python tools/jkx/sourcemap.py --write-batches
-python tools/jkx/sourcemap.py --check-batches
+python tools/jkx/sourcemap.py --discover-xl
+python tools/jkx/sourcemap.py --write-xl
+python tools/jkx/sourcemap.py --check-xl
 ```
 
-Discovery writes a local summary and queue to `.tmp/sourcemap/batches.md` and
-`.tmp/sourcemap/batches.json`. Write replaces only the marked X0–X12 section
-of the roadmap. Check regenerates the queue and rejects a stale section. All
-three use the running register service without loading game assets or
-requesting fresh compiler analysis. Run the separate source checks below before
-accepting changes to the underlying decisions.
+All three commands read the current register through the service. They use
+the stored paths, descriptors and reviews without a new compiler pass.
+They regenerate `.tmp/sourcemap/xl.json` and `xl.md`. Write replaces only
+the XL section. Check compares the generated section and its scheduling
+digest, including equal-count substitutions. X0–X12 stays frozen.
 
-Each batch has a `work` object keyed by stable responsibility ID. Each entry
-lists the outstanding variant, outcome, status, owner, notes and crosswalk
-reference. Use the triple of responsibility, variant and outcome in commits
-and test records. Batch numbers can change after a refresh. Completed,
-inactive and excluded paths earn no new work. A blocked variant appears
-only in `blocked`, even when another variant remains actionable. Check its
-dependency, responsible owner and next test before accepting the blocker.
+[Rules](../../tools/jkx/sourcemap_xl.txt) list a stable group key, an
+observable check, earlier keys (or `-`) and responsibility suffixes by area.
+Add an edge when the consumer needs the earlier group's state or test
+fixture. Record the reason in the roadmap. Reject cycles even in dormant
+groups. The planner joins prerequisites only where the two groups have
+actionable work in the same variant. See `requires` for direct overlaps,
+`downstream` for transitive consumers and `related` for possible calls.
+Verify the actual decision at intake. A descriptor dependency alone does
+not establish order.
 
-[Scenario rules](../../tools/jkx/sourcemap_batches.txt) specify the campaign,
-test scenario and pool of related responsibilities. Each field starts with
-an area followed by exact ID suffixes. The first unfinished ID seeds a
-batch. The generator adds the closest neighbor, breaking ties in file order.
-It prefers overlapping implementation ranges, functions, direct references
-and retail definitions over broad file or variant overlap. Shared dependencies
-used by two to twelve unfinished responsibilities help identify related state,
-timers, assets or animation. The planner ignores pending sharing and inactive
-targets when using implementation evidence. The 6–15 responsibility and
-15–40 outcome ranges are targets. Small remaining groups stay together.
+Among groups whose prerequisites have been scheduled, choose the fewest
+held outcomes in the group and its distinct ancestors, then the most
+downstream groups, broadest variant participation, largest actionable
+count and stable key. These are scheduling preferences. A predecessor
+must pass its relevant check before dependent work proceeds. Continue
+independent variants if another cannot proceed.
 
-Inspect `links` within each batch, `calls` across batches and `related` for up
-to three nearby responsibilities in other batches. Descriptor references
-can include indirect uses. Verify actual calls, guards and ownership with
-clangd and Git history. These links suggest work and never award credit.
-Unclassified work appears under X12 for triage. Assign it explicitly in the
-scenario rules before writing or checking the roadmap. A new scenario needs
-a concrete shared fixture or observable gameplay sequence.
+The local queue retains `work` and `held` with stable IDs, notes, owners
+and evidence references. Review `blockedOnly` even if a group has no
+actionable work. Review `inactive` separately. Resolve new assignments or
+pending sharing before publishing. Retain prior evidence and never award
+implementation credit on the basis of readiness.
+
+Each active JKX file outside exact alignment has one initial review.
+Compare actual participants with the physical directory at every target,
+including decisions inside mixed files. Exclude external SDK owners and
+inactive targets. Use `alsoTouches` to check previously assigned files.
+Residual files are grouped by their primary conflict area, with the most
+conflicts first. Count conflicts by block and target. A file can contain
+several areas, so the primary area is a scheduling label. Check residual
+`review` files for conflicts and uniform candidates. Keep `controls` as
+mixed or irregular regression references. Validate changed bindings with
+the focused source workflow before checkpointing.
 
 ## Validate source anchors
 
