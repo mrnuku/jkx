@@ -1,5 +1,16 @@
 # Outcast and JKX world interactions
 
+## L5 brush dispatch
+
+Keep the [fragment owner](../../src/game/jkx/common/entity/BrushChunk.cpp)
+and material table together. Campaign models dispatch before losing their
+intact hull. Both SP titles and JK3MP use the brush count and material
+path. CampaignChunks retains campaign rounding. JK3MP uses ChunkCount.
+JK2MP bypasses EmitChunks and derives the piece count from the diagonal
+on the client. Both arenas use the same event transport and instance checks.
+The Academy rotor and breakable pain decisions retain their own damage
+guards. See `7d5fca981`, `11b949d44`, `43dff63c1` and `c52f4026d`.
+
 ## L4 campaign pickup eligibility
 
 Touch, look and target-give query CanGiveItemSP in sp/Inventory.inl before

@@ -2,7 +2,7 @@
 #include "../../ai/AlertEvents.h"
 #include "BreakableModel.h"
 #include "BreakablePolicy.h"
-#include "../../jk3mp/entity/BrushChunk.h"
+#include "../../common/entity/BrushChunk.h"
 
 static const idEventDef EV_BarrelExplode( "<barrelExplode>", NULL );
 

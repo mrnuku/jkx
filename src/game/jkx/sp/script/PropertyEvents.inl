@@ -1,4 +1,5 @@
 #include "Allegiance.h"
+#include "../../ai/NPC.h"
 #include "ForceOrders.h"
 #include "../Inventory.h"
 #include "../Spawn.h"

@@ -1,4 +1,5 @@
 #include "Invincibility.h"
+#include "../../ai/NPC.h"
 #include "Orders.h"
 #include "ScriptAnimation.h"
 

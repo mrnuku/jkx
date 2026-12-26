@@ -1452,7 +1452,7 @@ Declaration, data table or other file-level reference.
 | — | [`idPlayer::TrySaberMeleeParry`](../../src/game/jkx/weapon/PlayerSaber.inl "idPlayer::TrySaberMeleeParry") | Calls [`BladeClashEffect`](../../src/game/jkx/weapon/SaberPresentation.cpp "BladeClashEffect"), [`idPlayer::TrySaberGuard`](../../src/game/jkx/weapon/PlayerSaber.inl "idPlayer::TrySaberGuard") |
 | — | [`idPlayer::StartSaberAttackPose`](../../src/game/jkx/weapon/PlayerSaber.inl "idPlayer::StartSaberAttackPose") | [M002](#m002), [M016](#m016) · Retained · SDK integration |
 | — | [`idPlayer::StopSaberAttackPose`](../../src/game/jkx/weapon/PlayerSaber.inl "idPlayer::StopSaberAttackPose") | [M016](#m016) · Retained · SDK integration |
-| — | [`idPlayer::Event_SetActor`](../../src/game/jkx/sp/script/PlayerEvents.inl "idPlayer::Event_SetActor") | — |
+| — | [`idPlayer::Event_SetActor`](../../src/game/jkx/script/PlayerDispatch.inl "idPlayer::Event_SetActor") | — |
 | — | [`idPlayer::Event_GuiltDeath`](../../src/game/Player.cpp "idPlayer::Event_GuiltDeath") | — |
 | — | [`idPlayer::CanShowWeaponViewmodel`](../../src/game/Player.cpp "idPlayer::CanShowWeaponViewmodel") | — |
 | — | [`idPlayer::GetSpawnClassname`](../../src/game/Player.cpp "idPlayer::GetSpawnClassname") | — |

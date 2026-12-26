@@ -1,4 +1,4 @@
-#include "src/game/jkx/jk3mp/entity/ChunkPolicy.h"
+#include "src/game/jkx/common/entity/ChunkPolicy.h"
 #include "src/game/jkx/entity/GlassPolygon.h"
 
 // The volume classification precedes the designer's count and mass multipliers.

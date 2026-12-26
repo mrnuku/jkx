@@ -1,3 +1,5 @@
+#include "ScriptPlayback.h"
+
 // One life and two (animation, start, end) tuples. Like native AI snapshots,
 // animation numbers refer to the current model, not to global clip indices.
 static constexpr int scriptAnimationBytes = 7 * 4;

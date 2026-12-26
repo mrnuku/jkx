@@ -1,5 +1,15 @@
 # Outcast and JKX client presentation
 
+## L5 fragment lifetime
+
+Both Launch and ThrowJK2MP reach StartFlight and Think. All four variants
+therefore evaluate FragmentAlpha. Arena fragments wait for rest before
+fading, while campaign fragments fade in flight. JK2MP exits PresentDebris
+before the material lookup. The other three variants select the material
+profile. The two campaign model paths request the separate model count.
+The brush branch of CampaignChunkBase also runs on the JK3MP server.
+See [brush dispatch](jkx-world-source-inventory.md#l5-brush-dispatch).
+
 ## L3 Outcast ownership
 
 The Classic dispatcher selects Outcast campaign and arena dial drawing independently
@@ -5927,7 +5937,7 @@ Additional variants reviewed against `2909bd671`
 
 [Release scripted input lock](#scope-presentation-script-input-lock)
 
-- **JK2SP, JK3SP** · partial · `presentation.script-input-lock.sp.owner1` · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor`. SET_PLAYER_LOCKED with zero clears script_player_locked. SP movement, Force and animation gates read the same state (cb9f684d8). The standalone lock_disable console route is separate.
+- **JK2SP, JK3SP** · partial · `presentation.script-input-lock.sp.owner1` · `src/game/jkx/script/PlayerDispatch.inl:idPlayer::Event_SetActor`. SET_PLAYER_LOCKED with zero clears script_player_locked. SP movement, Force and animation gates read the same state (cb9f684d8). The standalone lock_disable console route is separate.
 
 ### Implementation presentation-scroll-text
 

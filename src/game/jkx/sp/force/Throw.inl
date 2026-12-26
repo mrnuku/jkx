@@ -1,4 +1,5 @@
 #include "../../force/Door.h"
+#include "../../ai/NPC.h"
 #include "Gesture.h"
 #include "ThrowActor.h"
 #include "ThrowPose.h"

@@ -7,7 +7,7 @@
 #include "../weapon/HiltAnimation.h"
 #include "../movement/Gait.h"
 #include "../movement/Slope.h"
-#include "../sp/script/ScriptAnimation.h"
+#include "../script/AnimationState.h"
 #include "../sp/SplitAnimation.h"
 #include "../weapon/Weapon.h"
 

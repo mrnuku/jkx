@@ -1,5 +1,20 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## L5 Howler ownership
+
+Both campaigns enter [State_Howler](../../src/game/jkx/sp/ai/Howler.cpp "jkxHowler::State_Howler").
+Keep registration, contact, gait, patrol and pain with that owner. The
+title guard selects JK2SP's delayed bite or JK3SP's pursuit, leap and
+sonic attacks. Scripted actors and multiplayer take the default path.
+The [Academy methods](../../src/game/jkx/jk3sp/ai/Howler.inl) keep the
+animated tongue probe and sonic timing separate from Outcast's single hit.
+
+The policy header remains mixed. HowlerBite and HowlerRecovery serve JK2SP
+and JK3MP. HowlerNoticesPlayer and HowlerInterrupt serve both campaigns
+and JK3MP through the arena creature controller. JK2MP has no such caller.
+See `c4116d703` and `4e773cc90`. The two campaign methods share native
+movement and damage execution without acquiring the arena state machine.
+
 ## Q6 arsenal and equipment audio
 
 Outcast droids, the shuttle guard and Academy arena droids keep
@@ -373,13 +388,13 @@ Staged Yavin1b, medium, tools/tests/jkx_academy_infantry.py. The stationary targ
 
 Discovery separates attack selection, pursuit and the chase leap. [Outcast SP](../../references/OpenJK/codeJK2/game/AI_Howler.cpp#L156) and [Academy MP](../../references/OpenJK/codemp/game/NPC_AI_Howler.c#L156) pursue through NPC_MoveToGoal without Academy SP's random leap. JKX gates the Howler controller to Academy SP. Outcast MP has no corresponding controller. Chase speed selection still relies on the current clip and steering in place of the previous retail movement command.
 
-**2026-12-18 · Pursuit.** [Howler_Move](../../references/OpenJK/code/game/AI_Howler.cpp#L197) passes 30 to NPC_Howler_Move for a visible opponent. [State_Howler](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::State_Howler") now rolls that 1-in-31 leap during ordinary pursuit and retains 1-in-11 or 1-in-4 behind cover. Expiring walk and run orders switch gait or pause. [TryJump](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::TryJump") follows [NPC_TryJump](../../references/OpenJK/code/game/NPC_move.cpp#L388) by searching around the target. Q4 tests walkable support and the arc with the actor hull. The 500 unit/s limit applies before gravity compensation. Wall backup and Raven's full retry order remain open.
+**2026-12-18 · Pursuit.** [Howler_Move](../../references/OpenJK/code/game/AI_Howler.cpp#L197) passes 30 to NPC_Howler_Move for a visible opponent. [State_Howler](../../src/game/jkx/sp/ai/Howler.cpp "jkxHowler::State_Howler") now rolls that 1-in-31 leap during ordinary pursuit and retains 1-in-11 or 1-in-4 behind cover. Expiring walk and run orders switch gait or pause. [TryJump](../../src/game/jkx/jk3sp/ai/Howler.inl "jkxHowler::TryJump") follows [NPC_TryJump](../../references/OpenJK/code/game/NPC_move.cpp#L388) by searching around the target. Q4 tests walkable support and the arc with the actor hull. The 500 unit/s limit applies before gravity compensation. Wall backup and Raven's full retry order remain open.
 
 On staged Vulkan Yavin1b, a controlled Howler at (152, -3336, 342) pursued the player at the first puzzle. One preset run confirmed the run clip and displacement. Of 13 subsequent fresh spawns without gait overrides, three ran and three jumped. An autonomous run covered 38.4 horizontal units in 128 ms (300 units/s). The first jump rose from Z 318.98 to a sampled 415.12 before a melee request at 67.9 units. Both other jumps led into tongue attacks. The sample is too small to estimate frequency. The separate authored encounter passed the first tree, both deaths and puzzle release (3 → 2 → 1 → 0).
 
 **2026-12-17 · Death handoff.** The waterfall pair reached frame 27 of the death clip. The native AF inverse transform previously subtracted a model-space offset in world space, shifting joints by up to 31.55 units. With the correction limited to authored reference poses, actors 194 and 195 handed off all 62 joints once each with maximum position errors of 0.000288 and 0.000261 units. The first tree and both deaths advanced the counter from 3 to 0 and released the puzzle.
 
-**2026-12-17 · Sonic attack, sound and death.** Academy's [Howler_Howl](../../references/OpenJK/code/game/AI_Howler.cpp#L262) maps to [Howl](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::Howl"). During the gesture the actor starts a tongue-bound sonic effect and voice once. Jaw distance gates the reaction at 128 units (256 for spawn flag 1), with a skill-dependent damage roll inside half that radius. Other Howlers are immune. Compatible victims play the sonic start and hold clips. The native followup cast imports 36 samples and 14 animation sound events. The environment pass supplies the two sonic particle layers and character bindings supply the victim clips.
+**2026-12-17 · Sonic attack, sound and death.** Academy's [Howler_Howl](../../references/OpenJK/code/game/AI_Howler.cpp#L262) maps to [Howl](../../src/game/jkx/jk3sp/ai/Howler.inl "jkxHowler::Howl"). During the gesture the actor starts a tongue-bound sonic effect and voice once. Jaw distance gates the reaction at 128 units (256 for spawn flag 1), with a skill-dependent damage roll inside half that radius. Other Howlers are immune. Compatible victims play the sonic start and hold clips. The native followup cast imports 36 samples and 14 animation sound events. The environment pass supplies the two sonic particle layers and character bindings supply the victim clips.
 
 On staged Vulkan Yavin1b, actor 194 started the effect and a 6243 ms sound. Jaden played BOTH_SONICPAIN_START on both channels and entered BOTH_SONICPAIN_HOLD. The run was muted. Loudness, exact particle motion and all victim interruption cases remain unqualified. The eight-body articulated figure is a JKX addition after Academy's BOTH_DEATH1.
 
@@ -387,7 +402,7 @@ On staged Vulkan Yavin1b, actor 194 started the effect and a 6243 ms sound. Jade
 
 Academy's [Howler controller](../../references/OpenJK/code/game/AI_Howler.cpp#L591) checks an ongoing attack before considering another movement decision. Outcast's [controller](../../references/OpenJK/codeJK2/game/AI_Howler.cpp#L222) does not own the Academy tongue and sonic sequence. The MP bot and Academy MP NPC paths remain separate.
 
-[`State_Howler`](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::State_Howler") owns autonomous pursuit after the script releases the actor. Horizontal distance is in world units. The ordinary attack threshold is 128, reduced to 54 for a downed enemy. [`Attack`](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::Attack") records the start, clip end and recovery deadline in game milliseconds. The Q4 animator supplies clip lengths and tongue joints. Native steering and hull queries remain responsible for traversal. Pending comparisons include patrol, sonic victim reactions and blocked approaches.
+[`State_Howler`](../../src/game/jkx/sp/ai/Howler.cpp "jkxHowler::State_Howler") owns autonomous pursuit after the script releases the actor. Horizontal distance is in world units. The ordinary attack threshold is 128, reduced to 54 for a downed enemy. [`Attack`](../../src/game/jkx/jk3sp/ai/Howler.inl "jkxHowler::Attack") records the start, clip end and recovery deadline in game milliseconds. The Q4 animator supplies clip lengths and tongue joints. Native steering and hull queries remain responsible for traversal. Pending comparisons include patrol, sonic victim reactions and blocked approaches.
 
 Run `tools/tests/jkx_yavin_companion.py --howlers --q4 <directory>` to exercise the first tree, Howlers and puzzle counter. The test applies lethal damage after observing autonomous combat to isolate the existing death targets. It does not fire the counter or activate the puzzle directly.
 
@@ -4184,7 +4199,7 @@ Additional variants reviewed against `2909bd671`
 [Check for enemies during Howler patrol](#scope-npc-howler-patrol)
 
 - **JK2SP** · missing. Outcast campaign dispatch has no dedicated Howler idle patrol equivalent. The Yavin Howler is Academy content.
-- **JK3SP** · partial · `npc.howler-patrol.sp.owner1` · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::State_Howler`. State_Howler handles idle movement and enemy checks outside an attack. All retail investigation and patrol branch conditions remain unverified.
+- **JK3SP** · partial · `npc.howler-patrol.sp.owner1` · `src/game/jkx/sp/ai/Howler.cpp:jkxHowler::State_Howler`. State_Howler handles idle movement and enemy checks outside an attack. All retail investigation and patrol branch conditions remain unverified.
 - **JK3MP** · missing. NPC_RunBehavior routes CLASS_HOWLER through NPC_BehaviorSet_Howler and NPC_PainFunc registers the Howler reaction. The timed five-damage attack and ten-damage pain gate are absent from this variant. JKX only emits academy_howler for campaign play (c08ed9b3c). JKX rejects MP in jkxCinematicSpawner::Event_Activate before combat_spawn (6521766f1), with no separate server NPC dispatch.
 
 ### Implementation npc-hunt-and-kill
@@ -5038,22 +5053,22 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review npc-howler-contact
 
 - **JK2SP** · missing. NPC_RunBehavior routes CLASS_HOWLER through NPC_BehaviorSet_Howler and NPC_PainFunc registers the Howler reaction. The timed five-damage attack and ten-damage pain gate are absent from this variant. JKX only emits academy_howler for campaign play (c08ed9b3c). [Prior evidence](#reverse-npc-howler-contact)
-- **JK3SP** · Resolve Howler attack contacts · implemented · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::TryDamage` · `npc.howler-contact.sp.review1`. Attack and State_Howler select a forward segment or Tongue01 to Tongue08 extended by 16, tracing the first damageable non-Howler hit in the corresponding window. [Prior evidence](#reverse-npc-howler-contact)
+- **JK3SP** · Resolve Howler attack contacts · implemented · `src/game/jkx/sp/ai/Howler.cpp:jkxHowler::TryDamage` · `npc.howler-contact.sp.review1`. Attack and State_Howler select a forward segment or Tongue01 to Tongue08 extended by 16, tracing the first damageable non-Howler hit in the corresponding window. [Prior evidence](#reverse-npc-howler-contact)
 - **JK3MP** · missing. NPC_RunBehavior routes CLASS_HOWLER through NPC_BehaviorSet_Howler and NPC_PainFunc registers the Howler reaction. The timed five-damage attack and ten-damage pain gate are absent from this variant. JKX only emits academy_howler for campaign play (c08ed9b3c). JKX rejects MP in jkxCinematicSpawner::Event_Activate before combat_spawn (6521766f1), with no separate server NPC dispatch. [Prior evidence](#reverse-npc-howler-contact)
 
 ### Review npc-howler-pain
 
 - **JK2SP** · missing. NPC_RunBehavior routes CLASS_HOWLER through NPC_BehaviorSet_Howler and NPC_PainFunc registers the Howler reaction. The timed five-damage attack and ten-damage pain gate are absent from this variant. JKX only emits academy_howler for campaign play (c08ed9b3c). [Prior evidence](#reverse-npc-howler-pain)
-- **JK3SP** · Interrupt Howler attacks and choose a pain response · implemented · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Pain` · `npc.howler-pain.sp.review1`. Pain ignores berserk, clears attacking, stops the howl and plays the pain clip. Low health selects berserk or flight, otherwise a health draw selects retreat or renewed pursuit. [Prior evidence](#reverse-npc-howler-pain)
+- **JK3SP** · Interrupt Howler attacks and choose a pain response · implemented · `src/game/jkx/sp/ai/Howler.cpp:jkxHowler::Pain` · `npc.howler-pain.sp.review1`. Pain ignores berserk, clears attacking, stops the howl and plays the pain clip. Low health selects berserk or flight, otherwise a health draw selects retreat or renewed pursuit. [Prior evidence](#reverse-npc-howler-pain)
 - **JK3MP** · missing. NPC_RunBehavior routes CLASS_HOWLER through NPC_BehaviorSet_Howler and NPC_PainFunc registers the Howler reaction. The timed five-damage attack and ten-damage pain gate are absent from this variant. JKX only emits academy_howler for campaign play (c08ed9b3c). JKX rejects MP in jkxCinematicSpawner::Event_Activate before combat_spawn (6521766f1), with no separate server NPC dispatch. [Prior evidence](#reverse-npc-howler-pain)
 
 ### Review npc-howler-sonic
 
-- **JK3SP** · Apply radial howl damage and sonic holds · partial · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Howl` · `npc.howler-sonic.sp.review1`. Attack invokes Howl in the sonic window. It excludes Howlers, damages the inner half-radius by difficulty and holds eligible victims. Pain stops the loop. Full victim exception coverage is unconfirmed. [Prior evidence](#reverse-npc-howler-sonic)
+- **JK3SP** · Apply radial howl damage and sonic holds · partial · `src/game/jkx/jk3sp/ai/Howler.inl:jkxHowler::Howl` · `npc.howler-sonic.sp.review1`. Attack invokes Howl in the sonic window. It excludes Howlers, damages the inner half-radius by difficulty and holds eligible victims. Pain stops the loop. Full victim exception coverage is unconfirmed. [Prior evidence](#reverse-npc-howler-sonic)
 
 ### Review npc-howler-voice
 
-- **JK3SP** · Schedule idle and combat Howler calls · implemented · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::SpeakHowler` · `npc.howler-voice.sp.review1`. State_Howler calls SpeakHowler outside an active howl. Idle hiss or talk resets 4–12 seconds and combat state selects calls with 1–4 or 3–8 second delays. [Prior evidence](#reverse-npc-howler-voice)
+- **JK3SP** · Schedule idle and combat Howler calls · implemented · `src/game/jkx/jk3sp/ai/Howler.inl:jkxHowler::SpeakHowler` · `npc.howler-voice.sp.review1`. State_Howler calls SpeakHowler outside an active howl. Idle hiss or talk resets 4–12 seconds and combat state selects calls with 1–4 or 3–8 second delays. [Prior evidence](#reverse-npc-howler-voice)
 
 ### Review npc-jet-cycle
 
@@ -5690,7 +5705,7 @@ The original Academy SP AI_Animal.cpp and OpenJK 260c59c2 both call G_PlayerSpaw
 
 Raven JK2SP 85f5846 and JK3SP d71d53e share the Mine Monster elevation draw, four bite timers, 54-unit trace and pain threshold. Outcast consumes a stationary patrol draw. The interruption clears the attack but leaves its differently named impact timer in both campaign sources and OpenJK. [Mine Monster](../../src/game/jkx/sp/ai/MineMonster.cpp) retains those timers in actor spawn state. The [Outcast importer](../../src/tools/q3converter/Q3MineMonster.inl) reads the original NPC, local GLM/GLA, twelve clips and twenty sound cues through jk2-mine-media.
 
-[Campaign Howlers](../../src/game/jkx/jk3sp/ai/Howler.cpp) share player acquisition and contact execution. [Outcast](../../src/game/jkx/jk2sp/ai/Howler.inl) uses a five-point delayed strike. Academy can open with a howl, change gait, leap or withdraw. Only Academy ships the Howler rig and only Outcast ships the Mine Monster rig in the inspected archives. A source decision can therefore be exercised with a title override on the other game's imported rig, but a missing native profile must not be inferred from that test.
+[Campaign Howlers](../../src/game/jkx/sp/ai/Howler.cpp) share player acquisition and contact execution. [Outcast](../../src/game/jkx/jk2sp/ai/Howler.inl) uses a five-point delayed strike. Academy can open with a howl, change gait, leap or withdraw. Only Academy ships the Howler rig and only Outcast ships the Mine Monster rig in the inspected archives. A source decision can therefore be exercised with a title override on the other game's imported rig, but a missing native profile must not be inferred from that test.
 
 JK2MP has no specialist path. Academy codemp NPC_RunBehavior limits [specialist combat](../../src/game/jkx/jk3mp/ai/Creature.inl) to enemy dispatch. Preserve the stock free-team Howler, the slot-zero patrol shortcut and independent pain callback. N18 owns replica gait, interruption facing and team override checks. N19 owns clean imports, missing map spawners, animation event alignment, sonic radius, jump landing, target loss, interrupted bites and one death per actor. Check opening and closing foot sounds on the loop boundary. The Force owner must check rank-three charm separately.
 

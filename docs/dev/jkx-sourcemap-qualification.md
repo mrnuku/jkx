@@ -116,6 +116,87 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+### L5 placement checks
+
+The [Howler controller](jkx-npc-source-inventory.md#l5-howler-ownership)
+selects one campaign policy. The [player dispatcher](jkx-mission-source-inventory.md#l5-script-playback)
+retains the actor and mode guards around campaign orders and Academy arena
+playback. Explicit saber and multiplayer player declarations expose the
+existing weapon type, paired pose, spectator, playback and event calls to
+the inline resolver. Neither the function bodies nor the runtime guards changed.
+
+The [brush owner](jkx-world-source-inventory.md#l5-brush-dispatch) keeps
+native client fragments and event transport in one compilation unit.
+The [lifetime review](jkx-presentation-source-inventory.md#l5-fragment-lifetime)
+separates construction and presentation. BrushChunk imports arena gravity
+for MP flight. The remaining narrower imports belong to the Howler, NPC
+and player dispatchers. Five disjoint and two narrower edges retired.
+Thirteen narrower imports entered review, leaving 602 pairs across 1,441
+files and 2,940 imports.
+
+Schema 6 revision 12 (`7b853b9`) rebinds 109 targets across 49 mappings
+in 32 responsibilities. Repeat the L4 selection plus the moved Howler,
+brush, player dispatch and script playback mappings. Ten reverse anchors
+retained their body digests. The 18 player dependency reviews and three
+fragment participation corrections retain the previous sharing evidence.
+All 1,383 current responsibilities were checked for old symbol addresses.
+
+Meson compiled the relocated translation units and linked the Release
+module. All 17 fresh header and translation unit diagnostics returned zero
+errors. The native combat policy fixture and 35 ownership, sharing and
+storage tests passed. L7 still needs live Howler fallback, paired locks,
+arena playback and breakable effects checks. Placement earns no gameplay
+credit.
+
+#### L5 dependency review
+
+Schema 6 revision 13 (`2d7cabf`) adds the review of 28 responsibilities.
+Repeat the focused check with the 49 relocation mappings plus all affected
+actor field, property event, throw and playback rate mappings. All 3,305
+mapping links and 1,383 responsibility links validated. A fresh check of
+Entity.cpp brought the diagnostics sample to 18 files with zero errors.
+
+The combined check exposed missing NPC declarations in three fragments.
+The parent files already included NPC.h. Explicit includes restored the
+inline resolver's view of the same calls. All 58 affected endpoints in
+40 mappings retain their body fingerprints, guards and participant sets.
+
+- Campaign push and pull (`4faa6e11b`) check saber permission and the
+  NPC receiver. ForceThrowable now parses the CanThrowActorSP call with
+  its rank argument. This changed the AST structure digest. Velocity
+  application and fake-push resistance still follow target acceptance.
+- Actor properties (`1dfd70673`, `7310df4b6`) read NPC gait, aim and
+  avoidance and dispatch through the receiver. Academy arena saber
+  orders retain their MP guard. Relocation resets the player pose or NPC
+  route and the angle setter uses the actor path. The model frame event
+  schedules its own successor (`d93458822`).
+- GetTimeScaleMod resolves CampaignAnimationRate (`4446b0530`). MP
+  and cinematics exit before compensation. Outcast retains its boss
+  exception and Academy excludes long leaps.
+
+#### L5 repeated targets
+
+Revision 14 (`349cc7b`) passed the focused refresh of 155 mappings and
+552 repeated targets. The dashboard reports 124 unresolved targets,
+down from 127. The full L7 scan must recheck the remainder.
+
+The 155-mapping refresh also reached five older bindings outside the
+relocated code. The placement changes did not edit these functions.
+
+- Player Think routes ReviewCameraMP to IntermissionInputMP (`62124372b`).
+  Campaign seat commands still reach vehicleController.SetInput. Preserve
+  the two SP participants for the emplacement decision.
+- Academy MP Siege radar computes asteroid size and clamps range after
+  the visibility check (`d7e02fbd5`). Both the view and radar reviews
+  keep the JK3MP gate.
+- Native ExportMaterial takes the compiled surface material when the
+  plan has no value and WriteMaterialDeclaration emits the generated
+  profile (`bb52635ca`). Hoth sky cube handling and reflection alpha
+  (`c76c6a070`) also changed both function fingerprints. Neither change
+  couples entityModeFrames to entityShaderClock. Explicit frame selection
+  still uses parm7 and the timed sequence independently checks parm8.
+  Keep the existing campaign model playback assessment.
+
 ### L4 placement checks
 
 The [movement identity](jkx-player-source-inventory.md#l4-arena-jump-identity),
