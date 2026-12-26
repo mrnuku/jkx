@@ -5192,3 +5192,13 @@ Outcast map members retained their paths, sizes and ZIP CRCs, including
 the map and script. The Kejim Post handler advances from 15 to 16.
 Six direct block mappings and six sharing decisions were reviewed
 without changing gameplay coverage.
+
+### L6 world helpers
+
+Laser pulse contact and damage (bf8275e1a), thrown object lift, drift and
+friction (c891fab05), portal aiming (7b36c6069) and light style sampling
+(2c42f6cba) move to common/entity. PortalCamera and the MP shield hit
+consume the same aim conversion. Keep the arena trajectory policy distinct
+from the shared calculation used by thrown models, sentries and projectiles.
+Actor wake timing, portal wait and speed trail spacing have narrower guards
+and remain with the dispatchers.

@@ -1,5 +1,5 @@
 #include "Lean.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 #include "../gamesys/PlayerAnimation.h"
 
 static bool LeanThirdPerson( const idDict &args ) {

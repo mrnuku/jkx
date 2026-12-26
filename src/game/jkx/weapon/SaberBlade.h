@@ -6,7 +6,7 @@
 #include "WeaponPresentation.h"
 #include "SaberMedia.h"
 #include "SaberAudio.h"
-#include "../gamesys/WorldSound.h"
+#include "../common/gamesys/WorldSound.h"
 
 namespace jkx {
 

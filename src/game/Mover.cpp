@@ -9,7 +9,7 @@
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/script/Motion.h"
-#include "jkx/gamesys/WorldSound.h"
+#include "jkx/common/gamesys/WorldSound.h"
 #include "jkx/entity/BinaryPolicy.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/ai/AlertEvents.h"

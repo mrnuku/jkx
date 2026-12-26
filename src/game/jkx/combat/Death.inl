@@ -1,6 +1,6 @@
 #include "Death.h"
 #include "../movement/Crouch.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 #include "../weapon/SaberOffense.h"
 
 namespace jkx {

@@ -1,7 +1,7 @@
 #include "Disruptor.h"
 #include "DisruptorSmoke.h"
 #include "ThermalShockwave.h"
-#include "../entity/PortalAim.h"
+#include "../common/entity/PortalAim.h"
 
 CLASS_DECLARATION( rvClientEntity, jkxDisruptorSmoke )
 END_CLASS

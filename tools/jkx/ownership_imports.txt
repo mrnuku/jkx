@@ -210,6 +210,7 @@ narrower ai/Stormtrooper.cpp -> sp/ai/Marksman.h
 narrower ai/Stormtrooper.cpp -> sp/ai/Scout.h
 narrower ai/Waypoints.cpp -> jk3mp/ai/FollowRoute.h
 narrower common/entity/BrushChunk.cpp -> mp/ObjectTrajectory.h
+narrower common/movement/Posture.h -> mp/Player.h
 narrower entity/CinematicMusic.cpp -> sp/script/Score.h
 narrower entity/FloorStation.cpp -> jk3mp/Siege.h
 narrower entity/FloorStation.cpp -> mp/Pickup.h
@@ -287,7 +288,6 @@ narrower hud/Meter.inl -> mp/Pickup.h
 narrower hud/PowerIcons.h -> mp/ForceLoadout.h
 narrower jk2/hud/ClassicHudJK2.cpp -> jk2sp/hud/Strip.inl
 narrower movement/Impact.inl -> sp/force/ThrowActor.h
-narrower movement/Posture.h -> mp/Player.h
 narrower mp/ArenaGear.inl -> jk3mp/Refraction.h
 narrower mp/ArenaRespawn.inl -> jk3mp/Siege.h
 narrower mp/Character.inl -> jk3mp/Siege.h

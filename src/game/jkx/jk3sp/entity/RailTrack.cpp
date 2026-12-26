@@ -1,6 +1,6 @@
 #include "../../../Game_local.h"
 #include "RailTrack.h"
-#include "../../gamesys/WorldSound.h"
+#include "../../common/gamesys/WorldSound.h"
 #include "RailMover.h"
 #include "RailPolicy.h"
 

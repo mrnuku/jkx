@@ -3,7 +3,7 @@
 
 #include "Game_local.h"
 #include "jkx/gamesys/Footstep.h"
-#include "jkx/gamesys/WorldSound.h"
+#include "jkx/common/gamesys/WorldSound.h"
 #include "jkx/combat/ScriptDamage.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/PresentationPose.h"

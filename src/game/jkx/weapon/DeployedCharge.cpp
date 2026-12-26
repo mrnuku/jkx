@@ -9,7 +9,7 @@
 #include "ProjectileLaunch.h"
 #include "../mp/ObjectContact.h"
 #include "../../mp/match/MatchDeadline.h"
-#include "../entity/ObjectTrajectory.h"
+#include "../common/entity/ObjectTrajectory.h"
 #include "../entity/ItemMotion.h"
 #include "../entity/Push.h"
 #include "../mp/ObjectTrajectory.h"

@@ -3,7 +3,7 @@
 #include "PainPose.h"
 #include "HitLocation.h"
 #include "../weapon/Blaster.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 
 namespace jkx {
 static int DrawPainPose( int bound ) {

@@ -5,7 +5,7 @@
 #include "../../../src/game/jkx/mp/DeathPose.h"
 #include "../../../src/game/jkx/mp/DeadSaberPolicy.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
-#include "../../../src/game/jkx/entity/ObjectTrajectory.h"
+#include "../../../src/game/jkx/common/entity/ObjectTrajectory.h"
 #include "../../../src/game/jkx/jk3sp/vehicle/Front.h"
 #include "../../../src/game/jkx/weapon/ProjectileLaunch.h"
 

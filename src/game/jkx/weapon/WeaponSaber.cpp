@@ -2,7 +2,7 @@
 #include "../jk3sp/weapon/Combat.h"
 #include "../jk3sp/force/SaberPose.h"
 #include "../mp/SaberLoadout.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 #include "../gamesys/Jump.h"
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"

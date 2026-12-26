@@ -2,7 +2,7 @@
 #include "../../entity/Lightning.h"
 #include "../../entity/WeatherPolicy.h"
 #include "Storm.h"
-#include "../../gamesys/WorldSound.h"
+#include "../../common/gamesys/WorldSound.h"
 
 static int StormRandom( int minimum, int maximum ) {
 	return jkx::StormRange( minimum, Max( maximum, minimum ), gameLocal.random.RandomInt( ) );

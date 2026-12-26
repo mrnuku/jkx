@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
 #include "PortalCamera.h"
-#include "PortalAim.h"
+#include "../common/entity/PortalAim.h"
 #include "TargetPolicy.inl"
 
 CLASS_DECLARATION( idEntity, jkxPortalCamera )

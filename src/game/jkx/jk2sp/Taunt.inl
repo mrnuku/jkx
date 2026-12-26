@@ -1,4 +1,4 @@
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 
 void idPlayer::SetTauntAnimJK2( bool victory ) {
 	if ( health <= 0 || spectating || gameLocal.inCinematic || IsInVehicle( ) ) {

@@ -49,7 +49,7 @@
 #include "../OutcastRandom.h"
 #include "../jk2mp/SaberContact.h"
 #include "../jk3mp/Siege.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 #include "../jk2mp/SaberAttack.h"
 #include "../mp/Player.h"
 #include "../mp/DuelContact.h"

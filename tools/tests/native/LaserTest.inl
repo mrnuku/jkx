@@ -1,4 +1,4 @@
-#include "src/game/jkx/entity/LaserPolicy.h"
+#include "src/game/jkx/common/entity/LaserPolicy.h"
 #include "src/renderer/BeamGeometry.h"
 
 static_assert( beamGeometry::SIDES == 6 );

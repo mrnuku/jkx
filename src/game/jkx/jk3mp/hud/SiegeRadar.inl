@@ -1,6 +1,6 @@
 #include "Radar.h"
 #include "../../entity/PeriodicMover.h"
-#include "../../gamesys/WorldSound.h"
+#include "../../common/gamesys/WorldSound.h"
 #include "../SiegeTarget.h"
 #include "../../hud/ClassicHud.h"
 #include "../../weapon/SaberBlade.h"

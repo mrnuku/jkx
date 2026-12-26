@@ -9,7 +9,7 @@
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
-#include "../gamesys/Animation.h"
+#include "../common/gamesys/Animation.h"
 #include "../weapon/ForceSpeed.h"
 #include "../weapon/ForcePresentation.h"
 #include "FighterPose.h"

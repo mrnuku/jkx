@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Movement.h"
-#include "../ai/NPC.h"
-#include "../mp/Player.h"
+#include "../../movement/Movement.h"
+#include "../../ai/NPC.h"
+#include "../../mp/Player.h"
 
 namespace jkx {
 inline playerPosture_t PlayerPosture( idPlayer &actor ) {

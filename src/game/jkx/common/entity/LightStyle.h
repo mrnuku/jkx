@@ -1,6 +1,6 @@
 #pragma once
 
-#include "LightStylePolicy.h"
+#include "../../entity/LightStylePolicy.h"
 
 namespace jkx {
 

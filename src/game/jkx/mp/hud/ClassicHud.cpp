@@ -35,7 +35,7 @@
 static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 								  "Show teammates on the classic arena HUD" );
 
-#include "../../gamesys/WorldSound.h"
+#include "../../common/gamesys/WorldSound.h"
 #include "RocketLock.inl"
 
 #include "CenterPrint.inl"

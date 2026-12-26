@@ -1,5 +1,5 @@
 #include "ShieldHit.h"
-#include "../entity/PortalAim.h"
+#include "../common/entity/PortalAim.h"
 
 void jkxMultiplayerPlayer::ShieldHitMP( const idVec3 &direction, int absorbed ) {
 	static_assert( EVENT_SHIELD_HIT < 256 );

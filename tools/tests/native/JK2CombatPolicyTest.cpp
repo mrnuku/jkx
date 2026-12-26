@@ -1056,7 +1056,7 @@ static_assert( !jkx::WallRunSurfaceJK3( -0.01f ) && !jkx::WallRunSurfaceJK3( 0.4
 static_assert( !jkx::WallRunBlockedJK3( 1, -1 ) && !jkx::WallRunBlockedJK3( 0, -0.998f ) );
 static_assert( jkx::WallRunBlockedJK3( 0.99f, -0.999f ) );
 
-#include "src/game/jkx/movement/Contacts.h"
+#include "src/game/jkx/common/movement/Contacts.h"
 #include "src/game/jkx/movement/Impact.h"
 
 static_assert( !jkx::ClientImpactAllowed( jkx::gameVariant_t::NONE, 500, 101 ) );

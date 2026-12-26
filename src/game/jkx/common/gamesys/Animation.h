@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../anim/Anim_Library.h"
+#include "../../../anim/Anim_Library.h"
 
 namespace jkx {
 inline int NominalAnimLength( const idAnimator &animator, int animNumber ) {

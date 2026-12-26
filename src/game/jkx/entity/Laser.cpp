@@ -2,7 +2,7 @@
 #include "../mp/DamageContact.h"
 #include "../vehicle/Emplaced.h"
 #include "Laser.h"
-#include "LaserPolicy.h"
+#include "../common/entity/LaserPolicy.h"
 #include "MapShooterPolicy.h"
 #include "TargetPolicy.h"
 
