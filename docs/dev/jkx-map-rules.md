@@ -113,3 +113,10 @@ sibling `.regenerated.map` with the working copy before adopting changes.
 Normal Pit2 baking continues to use the current editor file. Rule files do
 not repair leaks automatically. Keep pointfiles until the underlying defect
 is understood and a fresh flood check verifies the correction.
+
+### Sun shaft recovery
+
+A scene binding can name a candidate material with `shaftMaterial`.
+The [sun recovery checks](q3-converter-retained-lights.md) still require
+matching shaft slopes and grid samples before replacing any surfaces.
+Without a candidate, ordinary grid sun recovery remains available.

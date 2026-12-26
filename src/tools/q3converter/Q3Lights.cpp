@@ -65,7 +65,8 @@ static bool WorldLightBounds( const bspModel_t &world, float origin[ 3 ], float 
 // Window shafts have vertical sides and sloped caps. Project up onto each cap
 // to find the direction back to the opening, independent of face winding.
 bool RecoverShaftSun( const bspView_t &bsp, const sourceGridView_t &grid, const bspModel_t &world,
-					  const float anchor[ 3 ], uint64_t &work, sunLight_t &out, idList<int> &shafts ) {
+					  const char *shaftMaterial, const float anchor[ 3 ], uint64_t &work, sunLight_t &out,
+					  idList<int> &shafts ) {
 	const int	   cells = grid.Layout( ).cellCount;
 	const uint64_t cost	 = uint64_t( world.surfaceCount ) * 3 + cells;
 	if ( cost > work ) {
@@ -83,7 +84,7 @@ bool RecoverShaftSun( const bspView_t &bsp, const sourceGridView_t &grid, const 
 		if ( !bsp.ReadSurface( index, surface ) || !bsp.ReadShader( surface.shader, shader ) ) {
 			return false;
 		}
-		if ( idStr::Icmp( shader.name, "textures/common/dark_dust" ) != 0 ) {
+		if ( idStr::Icmp( shader.name, shaftMaterial ) != 0 ) {
 			continue;
 		}
 		bspVertex_t vertex;

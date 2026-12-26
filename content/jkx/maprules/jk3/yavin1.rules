@@ -2,7 +2,7 @@ version 1
 map "jk3/yavin1" {
     rule "opening_music" bind { match score { name "yavin1" } set { bank "yavin_score" } }
     rule "followup_music" bind { match score { name "yavin1b" } set { bank "yavin_score" inherit "yavin1" } }
-    rule "opening" bind { match scene { name "yavin1" } set { externalSpawn "1" link "1" movies "jk0101_sw ja01 ja02" voicePrefix "01jak" vegetation "1" } }
+    rule "opening" bind { match scene { name "yavin1" } set { shaftMaterial "textures/common/dark_dust" externalSpawn "1" link "1" movies "jk0101_sw ja01 ja02" voicePrefix "01jak" vegetation "1" } }
     rule "opening_clips" bind {
         match animation { group "cast" }
         set { source "yavin1" bank "_humanoid_yavin1" prefix "cin_" rolePrefix "cin_" events "1" scripts "opening intro intro2 intro_skip intro_skip_b intro2_skip" }

@@ -130,8 +130,8 @@ the sky-fill gain of 1/510. The first exported start anchors the parallel
 light, with radii expanded to retain world coverage. A geometric center
 can occupy a disconnected sky compartment and seed a spurious flood.
 
-If that vote fails, Academy brush-world exports can also recover sunlight
-from planar `textures/common/dark_dust` shafts. The converter projects up
+If that vote fails, the Yavin1 and Academy1 scene rules nominate
+`textures/common/dark_dust` through `shaftMaterial` for brush-world recovery. The converter projects up
 onto the sloping faces and requires at least three consistent slopes,
 six vertical sides and 64 lit style-zero grid samples within five degrees
 of the mean direction. Matching samples supply the mean direct color at

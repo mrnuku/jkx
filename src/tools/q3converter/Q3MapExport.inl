@@ -45,6 +45,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 						 outputNamespace.academy, arena != NULL ) ) {
 		return false;
 	}
+	const idStr ruleKey = idStr( outputNamespace.academy ? "jk3/" : "jk2/" ) + outputNamespace.RuleStem( stem );
+	mapRules_t	rules;
+	if ( modelIndex == 0 && !ReadMapRules( ruleKey, rules ) ) {
+		return false;
+	}
+	const char		  *shaftMaterial = rules.scene.GetString( "shaftMaterial" );
 	retainedLightSet_t lights;
 	ambientLight_t	   ambient;
 	sunLight_t		   gridSun;
@@ -61,8 +67,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			uint64_t		&work = settings.geometry.limits.maximumReferences;
 			if ( grid.Open( bsp, entities, settings.geometry.limits, work ) &&
 				 ( RecoverGridSun( grid, world, starts[ 0 ].origin, work, gridSun ) ||
-				   ( brushWorld && outputNamespace.academy &&
-					 RecoverShaftSun( bsp, grid, world, starts[ 0 ].origin, work, gridSun, sunShafts ) ) ) ) {
+				   ( brushWorld && *shaftMaterial &&
+					 RecoverShaftSun( bsp, grid, world, shaftMaterial, starts[ 0 ].origin, work, gridSun,
+									  sunShafts ) ) ) ) {
 				suns	 = &gridSun;
 				sunCount = 1;
 				common->Printf( "jkxQ3Convert: recovered grid sun direction %g %g %g color %g %g %g\n",
@@ -160,11 +167,6 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 	}
 	settings.portals		   = portals;
-	const idStr ruleKey		   = idStr( outputNamespace.academy ? "jk3/" : "jk2/" ) + outputNamespace.RuleStem( stem );
-	mapRules_t	rules;
-	if ( modelIndex == 0 && !ReadMapRules( ruleKey, rules ) ) {
-		return false;
-	}
 	if ( !rules.checksum.IsEmpty( ) && rules.checksum != sourceHash ) {
 		common->Warning( "jkxQ3Convert: %s requires BSP %s, found %s", ruleKey.c_str( ), rules.checksum.c_str( ),
 						 sourceHash );
