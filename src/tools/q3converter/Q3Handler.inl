@@ -65,6 +65,7 @@ static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t
 													{ "standalone_pit2", 4, productFamily_t::SCENE },
 													{ "base", 6, productFamily_t::SCENE },
 													{ "academy1", 7, productFamily_t::SCENE },
+													{ "brush_world", 1, productFamily_t::SCENE },
 													{ "arena", 7, productFamily_t::SCENE },
 													{ "bind_shader", 1, productFamily_t::BINDING },
 													{ "dmap", 2, productFamily_t::COMPILED },

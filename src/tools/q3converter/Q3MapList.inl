@@ -122,6 +122,12 @@ bool ValidateMapList( ) {
 }
 
 static bool TestMapList( ) {
+	// A sealed experimental world can be planned by developers only.
+	if ( FindMap( "jk2/artus_mine", "sp", false ) || !FindMap( "jk2/artus_mine", "sp", true ) ||
+		 FindMap( "jk2/duel_jedi", "duel", false ) || !FindMap( "jk2/duel_jedi", "duel", true ) ||
+		 FindMap( "jk2/duel_jedi", "sp", true ) ) {
+		return false;
+	}
 	if ( !ValidateMapList( ) || !FindMap( "JK2/Pit2", "SP", false ) || FindMap( "jk2/pit", "ffa", true ) ||
 		 FindMap( "jk3/ffa2", "ffa", false ) || !FindMap( "jk3/ffa2", "TDM", true ) ||
 		 FindMap( "jk3/ffa2", "dm", true ) || FindMap( "jk3/ffa2", "ffa,tdm", true ) ) {

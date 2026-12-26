@@ -1,0 +1,61 @@
+# Jedi Outcast BSP leak survey
+
+The [map list](../../src/tools/q3converter/Q3MapList.inc) admits new sealed
+worlds for developer experiments only. A successful flood test says nothing
+about mission scripts, match rules, spawn safety, navigation or lighting quality.
+Pit2 derives from Pit and has no separate retail BSP.
+
+## Results
+
+Of 45 distinct BSPs in assets0, assets1, assets2 and assets5, 33 sealed and
+12 leaked. The 30 new experimental entries use the lighting path that passed.
+Kejim Post and Pit remain playable, FFA Raven remains a development arena, and
+Kejim Base retains its separate experimental campaign entry despite the leak.
+
+| Scope | Export | Sealed |
+|---|---|---|
+| SP | Grouped | artus_mine, cairn_assembly, cairn_bay, cairn_reactor, kejim_post, ns_hideout, yavin_canyon, yavin_final, yavin_swamp |
+| SP | Retained | artus_topside, bespin_platform, bespin_streets, bespin_undercity, ns_starpad, ns_streets, pit, valley |
+| MP | Grouped | duel_bay, duel_bespin, duel_hangar, duel_pit, duel_temple, duel_training, ffa_bespin, ffa_imperial, ffa_ns_streets, ffa_raven, ffa_yavin |
+| MP | Retained | ctf_bespin, ctf_imperial, ctf_ns_streets, ctf_yavin, duel_jedi |
+
+Grouped export stopped during surface-light conversion on both Artus Detention
+and Topside, all three Bespin SP maps and Duel Jedi. Retained-light retries
+sealed five of these. Artus Detention leaked. The other retained entries were
+tested directly with that setting.
+
+| Leak | Flood seed |
+|---|---|
+| artus_detention | q3_sun_0 |
+| cairn_dock1 | q3_light_5 |
+| doom_comm | q3_light_128 |
+| doom_detention | q3_light_33 |
+| doom_shields | q3_light_24 |
+| kejim_base | q3_light_19 |
+| yavin_courtyard | q3_light_134 |
+| yavin_temple | q3_light_15 |
+| yavin_trial | q3_light_685 |
+| duel_carbon | q3_plat_10 |
+| ffa_deathstar | q3_plat_38 |
+| ffa_ns_hideout | q3_mover_40 |
+
+## Reproduction
+
+Use the staged JKX executable, an existing isolated profile and a fresh run ID.
+Omit map names to test every retail BSP. Append individual stems to test a subset.
+
+```text
+python tools/tests/jkx_map_survey.py --q4 "<Quake 4>" --base "<Outcast>/GameData/base" --profile .tmp/jkx/test-profiles/compiler-bespin --run outcast1
+```
+
+The runner enumerates the effective BSPs in retail PK3 order and passes unchanged
+members to native `jkxQ3Convert scene` with `brush-world`. Grouped export uses
+`trim-lights 8 64 surface-lights group-points`. Pit and runs with `--retained`
+use the retail light path. Use a new run ID for each retry. Both paths use
+`dmap savePath shadowOpt 1 noAAS` with normal flood checks. Neither bakes lighting.
+
+Each receipt under `.tmp/jkx/<run>/` identifies the archive, member CRC, lighting
+path, output sizes and log. Require a positive flood count and fresh nonempty
+`.map`, `.proc` and `.cm` outputs. Inspect leak pointfiles under the profile's
+`jkx/maps/jk2/<run>_<map>.lin`. The named entity starts the path to the void
+and may be far from the opening.
