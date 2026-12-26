@@ -921,7 +921,7 @@ static void TestArenaInfantry( ) {
 	settings.assetNamespace	   = "jk3";
 	testFile_t	map;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, map, settings, report ), "arena infantry map export" );
+	Check( WriteMap( bsp, 0, map, settings, report ), "arena infantry map export" );
 	map.bytes.Append( 0 );
 	const char *out = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
 	Check( strstr( out, "\"spawnscript\" \"jk3::icarus_npc_spawn_2\"" ) &&
@@ -983,7 +983,7 @@ static void TestSpectatorStart( ) {
 			settings.jk2Campaign	  = variant == 0;
 			testFile_t	file;
 			mapReport_t report;
-			Check( WriteCollisionMap( bsp, 0, file, settings, report ), "spectator start conversion" );
+			Check( WriteMap( bsp, 0, file, settings, report ), "spectator start conversion" );
 			file.bytes.Append( 0 );
 			const char *map = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 			if ( !settings.multiplayerArena || !i ) {
@@ -1034,7 +1034,7 @@ static void TestOutcastArenaStarts( ) {
 	settings.startCount		  = 6;
 	testFile_t	file;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, file, settings, report ) && report.playerStarts == 6, "Outcast arena export" );
+	Check( WriteMap( bsp, 0, file, settings, report ) && report.playerStarts == 6, "Outcast arena export" );
 	file.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	Check( strstr( map, "\"info_player_deathmatch\"\n\"arena_start\" \"info_player_imperial\"" ) &&
@@ -1098,7 +1098,7 @@ static void TestEntities( ) {
 	mapSettings.startCount = 1;
 	testFile_t	map;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, map, mapSettings, report ) && report.playerStarts == 1 &&
+	Check( WriteMap( bsp, 0, map, mapSettings, report ) && report.playerStarts == 1 &&
 			   report.sourceEntities == 2,
 		   "native start export failed" );
 	map.bytes.Append( 0 );
@@ -1161,7 +1161,7 @@ static void TestEntities( ) {
 	campaign.scriptRunners	   = runners;
 	campaign.scriptRunnerCount = 2;
 	testFile_t campaignMap;
-	Check( WriteCollisionMap( mixedBsp, 0, campaignMap, campaign, report ), "Academy campaign start export failed" );
+	Check( WriteMap( mixedBsp, 0, campaignMap, campaign, report ), "Academy campaign start export failed" );
 	campaignMap.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( campaignMap.bytes.Ptr( ) ), "\"keep_prev\" \"1\"" ) != NULL,
 		   "Academy KEEP_PREV lost when combined with other start flags" );
@@ -1182,7 +1182,7 @@ static void TestEntities( ) {
 	grant.scriptRunnerCount = 1;
 	grant.scriptRunners		= &reward;
 	testFile_t grantMap;
-	Check( WriteCollisionMap( mixedBsp, 0, grantMap, grant, report ), "target_give pickup conversion failed" );
+	Check( WriteMap( mixedBsp, 0, grantMap, grant, report ), "target_give pickup conversion failed" );
 	grantMap.bytes.Append( 0 );
 	const char *grantText = reinterpret_cast<const char *>( grantMap.bytes.Ptr( ) );
 	Check( strstr( grantText, "\"source_team\" \"TEAM_ENEMY\"\n\"source_spawnflags\" \"4\"\n\"no_respawn\" \"1\"" ) &&
@@ -1198,7 +1198,7 @@ static void TestEntities( ) {
 		grant.jk2Campaign  = !grant.academyScene;
 		reward.modelFlags  = i == 0 ? 0 : 33;
 		testFile_t pickupMap;
-		Check( WriteCollisionMap( mixedBsp, 0, pickupMap, grant, report ), "campaign medpac export failed" );
+		Check( WriteMap( mixedBsp, 0, pickupMap, grant, report ), "campaign medpac export failed" );
 		pickupMap.bytes.Append( 0 );
 		const char *pickup =
 			strstr( reinterpret_cast<const char *>( pickupMap.bytes.Ptr( ) ), "\"classname\" \"campaign_medpac\"" );
@@ -1224,7 +1224,7 @@ static void TestEntities( ) {
 		idStr::Copynz( reward.placedModel, i == 0 ? "models/jk3/saber.lwo" : "models/jk2/saber.lwo",
 					   sizeof( reward.placedModel ) );
 		testFile_t saberMap;
-		Check( WriteCollisionMap( mixedBsp, 0, saberMap, grant, report ), "campaign saber export failed" );
+		Check( WriteMap( mixedBsp, 0, saberMap, grant, report ), "campaign saber export failed" );
 		saberMap.bytes.Append( 0 );
 		const char *pickup =
 			strstr( reinterpret_cast<const char *>( saberMap.bytes.Ptr( ) ), "\"classname\" \"campaign_saber\"" );
@@ -1271,7 +1271,7 @@ static void TestEntities( ) {
 				reward.placedModel[ 0 ] = 0;
 			}
 			testFile_t emitted;
-			Check( WriteCollisionMap( mixedBsp, 0, emitted, grant, report ), "campaign supply export failed" );
+			Check( WriteMap( mixedBsp, 0, emitted, grant, report ), "campaign supply export failed" );
 			emitted.bytes.Append( 0 );
 			const char *record =
 				strstr( reinterpret_cast<const char *>( emitted.bytes.Ptr( ) ),
@@ -1293,7 +1293,7 @@ static void TestEntities( ) {
 	campaign.academyScene = false;
 	campaign.jk2Campaign  = true;
 	testFile_t outcastMap;
-	Check( WriteCollisionMap( mixedBsp, 0, outcastMap, campaign, report ), "Outcast campaign start export failed" );
+	Check( WriteMap( mixedBsp, 0, outcastMap, campaign, report ), "Outcast campaign start export failed" );
 	outcastMap.bytes.Append( 0 );
 	const char *outcastEntry = reinterpret_cast<const char *>( outcastMap.bytes.Ptr( ) );
 	Check( strstr( outcastEntry, "\"source_targetname\" \"entry\"" ) &&
@@ -1308,7 +1308,7 @@ static void TestEntities( ) {
 	arena.multiplayerArena	  = true;
 	arena.botLevelFlags		  = 3;
 	testFile_t arenaMap;
-	Check( WriteCollisionMap( mixedBsp, 0, arenaMap, arena, report ) && report.playerStarts == 2,
+	Check( WriteMap( mixedBsp, 0, arenaMap, arena, report ) && report.playerStarts == 2,
 		   "mixed start export failed" );
 	arenaMap.bytes.Append( 0 );
 	const char *arenaText = reinterpret_cast<const char *>( arenaMap.bytes.Ptr( ) );
@@ -1346,7 +1346,7 @@ static void TestEntities( ) {
 		}
 		idStr::Copynz( tags[ 0 ].tagOwner, "lift", sizeof( tags[ 0 ].tagOwner ) );
 		testFile_t trackMap;
-		Check( WriteCollisionMap( mixedBsp, 0, trackMap, motion, report ), "arena motion export" );
+		Check( WriteMap( mixedBsp, 0, trackMap, motion, report ), "arena motion export" );
 		trackMap.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( trackMap.bytes.Ptr( ) );
 		Check( strstr( text, "\"roff_0_name\" \"tracks/elevator\"" ) && strstr( text, "\"roff_0_2_pos\" \"12.5" ) &&
@@ -1370,7 +1370,7 @@ static void TestEntities( ) {
 	}
 	changes[ 1 ].relayCallback = true;
 	testFile_t stateMap;
-	Check( WriteCollisionMap( mixedBsp, 0, stateMap, activation, report ), "Academy state setter export failed" );
+	Check( WriteMap( mixedBsp, 0, stateMap, activation, report ), "Academy state setter export failed" );
 	stateMap.bytes.Append( 0 );
 	const char *stateText = reinterpret_cast<const char *>( stateMap.bytes.Ptr( ) );
 	Check( strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"0\"" ) &&
@@ -1389,7 +1389,7 @@ static void TestEntities( ) {
 	changes[ 1 ].siegeEnd			= true;
 	idStr::Copynz( changes[ 1 ].targetName, "siegeend", sizeof( changes[ 1 ].targetName ) );
 	testFile_t roundMap;
-	Check( WriteCollisionMap( mixedBsp, 0, roundMap, activation, report ), "Siege round receiver export" );
+	Check( WriteMap( mixedBsp, 0, roundMap, activation, report ), "Siege round receiver export" );
 	roundMap.bytes.Append( 0 );
 	const char *roundText = reinterpret_cast<const char *>( roundMap.bytes.Ptr( ) );
 	Check( strstr( roundText, "\"decomplete\" \"1\"\n\"side\" \"2\"\n\"objective\" \"6\"" ) &&
@@ -1402,7 +1402,7 @@ static void TestEntities( ) {
 	activation.scriptRunners	 = &station;
 	activation.scriptRunnerCount = 1;
 	testFile_t stationMap;
-	Check( WriteCollisionMap( mixedBsp, 0, stationMap, activation, report ), "MP station export failed" );
+	Check( WriteMap( mixedBsp, 0, stationMap, activation, report ), "MP station export failed" );
 	stationMap.bytes.Append( 0 );
 	const char *stationText = reinterpret_cast<const char *>( stationMap.bytes.Ptr( ) );
 	Check( strstr( stationText, "\"classname\" \"floor_station\"" ) &&
@@ -1417,7 +1417,7 @@ static void TestEntities( ) {
 	outcastStation.scriptRunnerCount = 1;
 	outcastStation.scriptRunners	 = &station;
 	testFile_t legacyStation;
-	Check( WriteCollisionMap( mixedBsp, 0, legacyStation, outcastStation, report ), "Outcast station export failed" );
+	Check( WriteMap( mixedBsp, 0, legacyStation, outcastStation, report ), "Outcast station export failed" );
 	legacyStation.bytes.Append( 0 );
 	const char *legacyText = reinterpret_cast<const char *>( legacyStation.bytes.Ptr( ) );
 	Check( strstr( legacyText, "\"source_targetname\" \"charger\"\n\"source_script_targetname\" \"shield_unit1\"" ) &&
@@ -1432,7 +1432,7 @@ static void TestEntities( ) {
 	activation.scriptRunners	 = &faller;
 	activation.scriptRunnerCount = 1;
 	testFile_t fallerMap;
-	Check( WriteCollisionMap( mixedBsp, 0, fallerMap, activation, report ), "faller export failed" );
+	Check( WriteMap( mixedBsp, 0, fallerMap, activation, report ), "faller export failed" );
 	fallerMap.bytes.Append( 0 );
 	const char *fallerText = reinterpret_cast<const char *>( fallerMap.bytes.Ptr( ) );
 	Check(
@@ -1440,7 +1440,7 @@ static void TestEntities( ) {
 			strstr( fallerText, "\"source_targetname\" \"start_fall\"\n\"interval\" \"525\"\n\"fudgefactor\" \"125\"" ),
 		"faller lost trigger identity or millisecond schedule" );
 	testFile_t academyMap;
-	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 11,
+	Check( WriteMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 11,
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
@@ -1459,7 +1459,7 @@ static void TestEntities( ) {
 	scripted.scriptRunnerCount = 1;
 	scripted.scriptRunners	   = &receiver;
 	testFile_t scriptedMap;
-	Check( WriteCollisionMap( mixedBsp, 0, scriptedMap, scripted, report ), "arena script binding failed" );
+	Check( WriteMap( mixedBsp, 0, scriptedMap, scripted, report ), "arena script binding failed" );
 	scriptedMap.bytes.Append( 0 );
 	const char *bound = reinterpret_cast<const char *>( scriptedMap.bytes.Ptr( ) );
 	char		callback[ 80 ];
@@ -1470,7 +1470,7 @@ static void TestEntities( ) {
 	receiver.siegeOnly	  = true;
 	receiver.arenaSpawn	  = true;
 	testFile_t siegeCounter;
-	Check( WriteCollisionMap( mixedBsp, 0, siegeCounter, scripted, report ), "scripted Siege counter export" );
+	Check( WriteMap( mixedBsp, 0, siegeCounter, scripted, report ), "scripted Siege counter export" );
 	siegeCounter.bytes.Append( 0 );
 	const char *counter = reinterpret_cast<const char *>( siegeCounter.bytes.Ptr( ) );
 	Check( strstr( counter, "\"source_classname\" \"target_counter\"" ) &&
@@ -1482,7 +1482,7 @@ static void TestEntities( ) {
 		   "Siege counter lost its gate, repeat state or receiver callbacks" );
 	receiver.relayCallback = false;
 	testFile_t spawnOnly;
-	Check( WriteCollisionMap( mixedBsp, 0, spawnOnly, scripted, report ), "spawn-only receiver export" );
+	Check( WriteMap( mixedBsp, 0, spawnOnly, scripted, report ), "spawn-only receiver export" );
 	spawnOnly.bytes.Append( 0 );
 	const char *spawnText = reinterpret_cast<const char *>( spawnOnly.bytes.Ptr( ) );
 	Check( strstr( spawnText, "\"arena_script\" \"1\"" ) && strstr( spawnText, "jk3::icarus_spawn_13" ) &&
@@ -1612,7 +1612,7 @@ static void TestEntities( ) {
 	course.entities		= &vehicleEntities;
 	course.academyScene = true;
 	testFile_t fixture;
-	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 8 &&
+	Check( WriteMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 8 &&
 			   report.deferredVehicles == 4,
 		   "Academy mount dispatch" );
 	fixture.bytes.Append( 0 );
@@ -1642,7 +1642,7 @@ static void TestEntities( ) {
 	linkedVehicles.Append( 8 );
 	course.vehicleCallbacks = &linkedVehicles;
 	testFile_t callbacks;
-	Check( WriteCollisionMap( vehicleBsp, 0, callbacks, course, report ) && report.vehicleCount == 10 &&
+	Check( WriteMap( vehicleBsp, 0, callbacks, course, report ) && report.vehicleCount == 10 &&
 			   report.deferredVehicles == 2,
 		   "Academy vehicle callback dispatch" );
 	callbacks.bytes.Append( 0 );
@@ -1668,14 +1668,14 @@ static void TestEntities( ) {
 	course.academyScene = false;
 	course.jk2Campaign	= true;
 	testFile_t legacy;
-	Check( WriteCollisionMap( vehicleBsp, 0, legacy, course, report ) && report.vehicleCount == 2,
+	Check( WriteMap( vehicleBsp, 0, legacy, course, report ) && report.vehicleCount == 2,
 		   "Outcast walker dispatch" );
 	legacy.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( legacy.bytes.Ptr( ) ), "\"source_targetname\" \"walker\"" ),
 		   "Outcast walker inherited the Academy field alias" );
 	course.multiplayerArena = true;
 	testFile_t multiplayer;
-	Check( WriteCollisionMap( vehicleBsp, 0, multiplayer, course, report ) && report.vehicleCount == 0,
+	Check( WriteMap( vehicleBsp, 0, multiplayer, course, report ) && report.vehicleCount == 0,
 		   "SP walker leaked into MP" );
 	const char arenaVehicles[] =
 		"{ classname worldspawn }\n"
@@ -1703,7 +1703,7 @@ static void TestEntities( ) {
 	vehicleCues.Append( repair );
 	course.volumeCues = &vehicleCues;
 	testFile_t arenaVehicleMap;
-	Check( WriteCollisionMap( arenaVehicleBsp, 0, arenaVehicleMap, course, report ) && report.vehicleCount == 4 &&
+	Check( WriteMap( arenaVehicleBsp, 0, arenaVehicleMap, course, report ) && report.vehicleCount == 4 &&
 			   report.deferredVehicles == 0,
 		   "Academy server vehicle dispatch" );
 	arenaVehicleMap.bytes.Append( 0 );
@@ -1840,7 +1840,7 @@ static void TestCampaignLocation( ) {
 		settings.scriptRunnerCount = 1;
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "location export" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "location export" );
 		output.bytes.Append( 0 );
 		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		Check( strstr( map, "\"location\" \"here\"" ) &&
@@ -1880,7 +1880,7 @@ static void TestNavigationObstacle( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "navigation obstacle export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "navigation obstacle export failed" );
 	output.bytes.Append( 0 );
 	const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *obstacle = strstr( map, "\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_48\"" );
@@ -1901,7 +1901,7 @@ static void TestNavigationObstacle( ) {
 	settings.scriptRunners	   = hallSupports;
 	settings.scriptRunnerCount = 2;
 	testFile_t hallOutput;
-	Check( WriteCollisionMap( bsp, 0, hallOutput, settings, report ), "hall collapse support export failed" );
+	Check( WriteMap( bsp, 0, hallOutput, settings, report ), "hall collapse support export failed" );
 	hallOutput.bytes.Append( 0 );
 	const char *hallMap = reinterpret_cast<const char *>( hallOutput.bytes.Ptr( ) );
 	const char *walkway = strstr( hallMap, "\"name\" \"q3_breakable_1\"\n" );
@@ -1918,7 +1918,7 @@ static void TestNavigationObstacle( ) {
 		   "hall collapse support aliases, activation-only health or independent collision changed" );
 	hallSupports[ 1 ].breakableHealth = 1;
 	testFile_t invalidHallOutput;
-	Check( !WriteCollisionMap( bsp, 0, invalidHallOutput, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidHallOutput, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "generic damageable brush without collision was accepted" );
 	settings.scriptRunnerCount = 1;
 	mapScriptRunner_t glass	   = hallSupports[ 0 ];
@@ -1926,7 +1926,7 @@ static void TestNavigationObstacle( ) {
 	glass.breakableHealth	   = 1;
 	settings.scriptRunners	   = &glass;
 	testFile_t glassOutput;
-	Check( WriteCollisionMap( bsp, 0, glassOutput, settings, report ), "breakable glass export failed" );
+	Check( WriteMap( bsp, 0, glassOutput, settings, report ), "breakable glass export failed" );
 	glassOutput.bytes.Append( 0 );
 	const char *glassMap = reinterpret_cast<const char *>( glassOutput.bytes.Ptr( ) );
 	Check( strstr( glassMap, "\"breakable_glass\" \"1\"" ) != NULL,
@@ -1947,7 +1947,7 @@ static void TestNavigationObstacle( ) {
 		arena.entities		   = &entities;
 		glass.playerUseBrush   = true;
 		testFile_t panel;
-		Check( WriteCollisionMap( bsp, 0, panel, arena, report ), "arena glass export" );
+		Check( WriteMap( bsp, 0, panel, arena, report ), "arena glass export" );
 		panel.bytes.Append( 0 );
 		const char *result = reinterpret_cast<const char *>( panel.bytes.Ptr( ) );
 		Check( strstr( result, "\"maxshards\" \"8\"" ) && strstr( result, "\"player_use_brush\" \"1\"" ) &&
@@ -1961,7 +1961,7 @@ static void TestNavigationObstacle( ) {
 		arena.multiplayerArena = false;
 		arena.scriptRunners	   = &mine;
 		testFile_t trap;
-		Check( WriteCollisionMap( bsp, 0, trap, arena, report ), "Academy mine export" );
+		Check( WriteMap( bsp, 0, trap, arena, report ), "Academy mine export" );
 		trap.bytes.Append( 0 );
 		const char *placed = reinterpret_cast<const char *>( trap.bytes.Ptr( ) );
 		Check( strstr( placed, "\"classname\" \"academy_tripmine\"" ) &&
@@ -1977,7 +1977,7 @@ static void TestNavigationObstacle( ) {
 	memcpy( nondrawFloor.targetName, "hall_floor1", sizeof( "hall_floor1" ) );
 	settings.scriptRunners = &nondrawFloor;
 	testFile_t nondrawOutput;
-	Check( WriteCollisionMap( bsp, 0, nondrawOutput, settings, report ), "nondraw floor receiver export failed" );
+	Check( WriteMap( bsp, 0, nondrawOutput, settings, report ), "nondraw floor receiver export failed" );
 	nondrawOutput.bytes.Append( 0 );
 	const char *nondraw	 = reinterpret_cast<const char *>( nondrawOutput.bytes.Ptr( ) );
 	const char *receiver = strstr( nondraw, "\"classname\" \"breakable\"\n\"name\" \"q3_breakable_1785\"" );
@@ -1988,7 +1988,7 @@ static void TestNavigationObstacle( ) {
 		   "nondraw floor acquired native solid or visible geometry" );
 	nondrawFloor.breakableHealth = 1;
 	testFile_t invalidNondraw;
-	Check( !WriteCollisionMap( bsp, 0, invalidNondraw, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidNondraw, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "nondraw activation receiver accepted nonzero health" );
 
 	mapScriptRunner_t pipeClip	  = { };
@@ -1999,7 +1999,7 @@ static void TestNavigationObstacle( ) {
 	settings.scriptRunners	   = &pipeClip;
 	settings.scriptRunnerCount = 1;
 	testFile_t pipeOutput;
-	Check( WriteCollisionMap( bsp, 0, pipeOutput, settings, report ), "pipe actor-clip export failed" );
+	Check( WriteMap( bsp, 0, pipeOutput, settings, report ), "pipe actor-clip export failed" );
 	pipeOutput.bytes.Append( 0 );
 	const char *pipeMap = reinterpret_cast<const char *>( pipeOutput.bytes.Ptr( ) );
 	const char *pipe	= strstr( pipeMap, "\"classname\" \"func_static\"\n\"name\" \"q3_usable_13\"\n"
@@ -2011,7 +2011,7 @@ static void TestNavigationObstacle( ) {
 		   "broken pipes support lost source alias, start-off state or actor-only contents" );
 	pipeClip.toggleActorClipModel = 2;
 	testFile_t invalidPipe;
-	Check( !WriteCollisionMap( bsp, 0, invalidPipe, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidPipe, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "actor clip writer accepted a draw surface without a clip brush" );
 
 	mapScriptRunner_t aimProp = { };
@@ -2023,7 +2023,7 @@ static void TestNavigationObstacle( ) {
 	memcpy( aimProp.targetName, "aim_at_door", sizeof( "aim_at_door" ) );
 	settings.scriptRunners = &aimProp;
 	testFile_t aimOutput;
-	Check( WriteCollisionMap( bsp, 0, aimOutput, settings, report ), "door aim marker export failed" );
+	Check( WriteMap( bsp, 0, aimOutput, settings, report ), "door aim marker export failed" );
 	aimOutput.bytes.Append( 0 );
 	const char *aimMap = reinterpret_cast<const char *>( aimOutput.bytes.Ptr( ) );
 	Check( strstr( aimMap, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_aim_prop_138\"" ) != NULL &&
@@ -2080,13 +2080,13 @@ static void TestCoreShieldBevels( ) {
 	settings.scriptRunnerCount = 1;
 	mapReport_t report;
 	testFile_t	ordinary;
-	Check( WriteCollisionMap( bsp, 0, ordinary, settings, report ), "ordinary brush export failed" );
+	Check( WriteMap( bsp, 0, ordinary, settings, report ), "ordinary brush export failed" );
 	ordinary.bytes.Append( 0 );
 	const char *ordinaryMap = reinterpret_cast<const char *>( ordinary.bytes.Ptr( ) );
 	Check( strstr( ordinaryMap, "-12.001" ) != NULL, "ordinary brush lost its authored compiler bevels" );
 	shield.canonicalCoreShield = true;
 	testFile_t corrected;
-	Check( WriteCollisionMap( bsp, 0, corrected, settings, report ), "core shield dedup export failed" );
+	Check( WriteMap( bsp, 0, corrected, settings, report ), "core shield dedup export failed" );
 	corrected.bytes.Append( 0 );
 	const char *correctedMap = reinterpret_cast<const char *>( corrected.bytes.Ptr( ) );
 	Check( strstr( correctedMap, "-12.001" ) == NULL &&
@@ -2099,7 +2099,7 @@ static void TestCoreShieldBevels( ) {
 	bytes = fixture.Build( );
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "reversed bevel fixture rejected before writing" );
 	testFile_t reversed;
-	Check( !WriteCollisionMap( bsp, 0, reversed, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, reversed, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "canonical shield accepted an oppositely oriented constraint" );
 }
 
@@ -2181,7 +2181,7 @@ static void TestBaseCoolantHurt( ) {
 	skySettings.sunCount	   = 2;
 	testFile_t skyMap;
 	testFile_t skyMaterial;
-	Check( WriteCollisionMap( bsp, 0, skyMap, skySettings, report ) &&
+	Check( WriteMap( bsp, 0, skyMap, skySettings, report ) &&
 			   WriteCollisionMaterials( skyMaterial, skySettings, report ),
 		   "write separate sky fill and sun entities and materials" );
 	skyMap.bytes.Append( 0 );
@@ -2232,7 +2232,7 @@ static void TestBaseCoolantHurt( ) {
 	settings.surfaceLights		= &light;
 	settings.surfaceLightCount	= 1;
 	testFile_t boundOutput;
-	Check( WriteCollisionMap( bsp, 0, boundOutput, settings, report ), "bound surface projector export failed" );
+	Check( WriteMap( bsp, 0, boundOutput, settings, report ), "bound surface projector export failed" );
 	boundOutput.bytes.Append( 0 );
 	const char *boundMap = reinterpret_cast<const char *>( boundOutput.bytes.Ptr( ) );
 	Check( strstr( boundMap, "\"damage\" \"25\"\n\"def_crush\" \"damage_tower_crush\"" ) != NULL,
@@ -2336,7 +2336,7 @@ static void TestBaseCoolantHurt( ) {
 									  "lightFalloffImage _white\n{\nmap _white\nzeroclamp\ncolored\n}\n}\n";
 	const int	provisionalSize		= int( strlen( expectedProvisional ) );
 	const int	sharedMaterialBytes = fullMaterials.bytes.Num( ) - int( expectedSize );
-	Check( WriteCollisionMap( bsp, 0, provisionalMap, provisionalSettings, report ) &&
+	Check( WriteMap( bsp, 0, provisionalMap, provisionalSettings, report ) &&
 			   WriteSurfaceLightMaterials( provisionalMaterial, provisionalSettings, report ) &&
 			   WriteCollisionMaterials( provisionalFullMaterials, provisionalSettings, report ) &&
 			   provisionalMap.bytes.Num( ) + 1 == boundOutput.bytes.Num( ) &&
@@ -2360,7 +2360,7 @@ static void TestBaseCoolantHurt( ) {
 		   "standalone surface-light material exceeded its output cap" );
 	settings.scriptRunnerCount = 0;
 	testFile_t orphanOutput;
-	Check( !WriteCollisionMap( bsp, 0, orphanOutput, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, orphanOutput, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "orphaned bound projector was exported" );
 	testFile_t orphanSurfaceOnly;
 	Check( !WriteSurfaceMapLights( orphanSurfaceOnly, settings, report ) && report.error == MAP_BAD_INPUT,
@@ -2388,7 +2388,7 @@ static void TestBaseCoolantHurt( ) {
 	settings.scriptRunners	   = danger;
 	settings.scriptRunnerCount = 2;
 	testFile_t dangerOutput;
-	Check( WriteCollisionMap( bsp, 0, dangerOutput, settings, report ), "Base danger-room map export failed" );
+	Check( WriteMap( bsp, 0, dangerOutput, settings, report ), "Base danger-room map export failed" );
 	dangerOutput.bytes.Append( 0 );
 	const char *dangerMap = reinterpret_cast<const char *>( dangerOutput.bytes.Ptr( ) );
 	Check( strstr( dangerMap, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_1392\"" ) != NULL &&
@@ -2419,7 +2419,7 @@ static void TestBaseCoolantHurt( ) {
 	settings.scriptRunners	   = coolantDoors;
 	settings.scriptRunnerCount = 2;
 	testFile_t coolantDoorOutput;
-	Check( WriteCollisionMap( bsp, 0, coolantDoorOutput, settings, report ), "Base coolant door team export failed" );
+	Check( WriteMap( bsp, 0, coolantDoorOutput, settings, report ), "Base coolant door team export failed" );
 	coolantDoorOutput.bytes.Append( 0 );
 	const char *coolantMap = reinterpret_cast<const char *>( coolantDoorOutput.bytes.Ptr( ) );
 	const char *master	   = strstr( coolantMap, "\"name\" \"q3_door_286\"" );
@@ -2446,7 +2446,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( shutter.targetName, "danger_turret_2", sizeof( "danger_turret_2" ) );
 	settings.scriptRunners = &shutter;
 	testFile_t shutterOutput;
-	Check( WriteCollisionMap( bsp, 0, shutterOutput, settings, report ), "Base danger shutter map export failed" );
+	Check( WriteMap( bsp, 0, shutterOutput, settings, report ), "Base danger shutter map export failed" );
 	shutterOutput.bytes.Append( 0 );
 	const char *shutterMap = reinterpret_cast<const char *>( shutterOutput.bytes.Ptr( ) );
 	Check( strstr( shutterMap, "\"classname\" \"func_door\"\n\"name\" \"q3_door_1515\"" ) != NULL &&
@@ -2476,7 +2476,7 @@ static void TestBaseCoolantHurt( ) {
 		converted.academyScene	   = true;
 		shutter.sourceEntity	   = 1;
 		testFile_t doorFile;
-		Check( WriteCollisionMap( bsp, 0, doorFile, converted, report ), "Academy door output" );
+		Check( WriteMap( bsp, 0, doorFile, converted, report ), "Academy door output" );
 		doorFile.bytes.Append( 0 );
 		const char *doorText = reinterpret_cast<const char *>( doorFile.bytes.Ptr( ) );
 		Check( strstr( doorText, "\"source_angles\" \"0 90 0\"" ) && strstr( doorText, "\"openWait\" \"2\"" ) &&
@@ -2503,7 +2503,7 @@ static void TestBaseCoolantHurt( ) {
 		bspView_t			  soundBsp;
 		Check( soundBsp.Open( soundBytes.Ptr( ), soundBytes.Num( ) ), "platform sound model rejected" );
 		testFile_t liftFile;
-		Check( WriteCollisionMap( soundBsp, 0, liftFile, converted, report ), "Outcast platform output" );
+		Check( WriteMap( soundBsp, 0, liftFile, converted, report ), "Outcast platform output" );
 		liftFile.bytes.Append( 0 );
 		const char *lift = reinterpret_cast<const char *>( liftFile.bytes.Ptr( ) );
 		Check( strstr( lift, "\"q3_sound_midpoint\" \"5 -4 3.5\"" ) != NULL, "lost inline brush sound midpoint" );
@@ -2519,7 +2519,7 @@ static void TestBaseCoolantHurt( ) {
 		shutter.brushTrain	   = true;
 		converted.academyScene = true;
 		testFile_t trainFile;
-		Check( WriteCollisionMap( bsp, 0, trainFile, converted, report ), "Academy train output" );
+		Check( WriteMap( bsp, 0, trainFile, converted, report ), "Academy train output" );
 		trainFile.bytes.Append( 0 );
 		const char *train = reinterpret_cast<const char *>( trainFile.bytes.Ptr( ) );
 		Check( strstr( train, "\"bind\" \"q3_mover_4\"\n\"q3_mover_light\" \"1\"" ) &&
@@ -2540,7 +2540,7 @@ static void TestBaseCoolantHurt( ) {
 			breakable.siegeBrush	   = converted.multiplayerArena;
 			breakable.campaignBrush	   = !converted.multiplayerArena;
 			testFile_t brushFile;
-			Check( WriteCollisionMap( bsp, 0, brushFile, converted, report ), "breakable light output" );
+			Check( WriteMap( bsp, 0, brushFile, converted, report ), "breakable light output" );
 			brushFile.bytes.Append( 0 );
 			const char *brush = reinterpret_cast<const char *>( brushFile.bytes.Ptr( ) );
 			const bool	lit	  = strstr( brush, "\"bind\" \"q3_breakable_5\"\n\"q3_mover_light\" \"1\"" ) &&
@@ -2556,7 +2556,7 @@ static void TestBaseCoolantHurt( ) {
 			converted.academyScene	   = mode != 0;
 			converted.multiplayerArena = mode == 2;
 			testFile_t crusherFile;
-			Check( WriteCollisionMap( bsp, 0, crusherFile, converted, report ), "scripted crusher output" );
+			Check( WriteMap( bsp, 0, crusherFile, converted, report ), "scripted crusher output" );
 			crusherFile.bytes.Append( 0 );
 			const char *map = reinterpret_cast<const char *>( crusherFile.bytes.Ptr( ) );
 			Check( strstr( map, "\"dmg\" \"17\"" ) && strstr( map, "\"scripted_mover\" \"1\"" ),
@@ -2593,7 +2593,7 @@ static void TestBaseCoolantHurt( ) {
 		converted.scriptRunners		= &postLens;
 		converted.scriptRunnerCount = 1;
 		testFile_t turretOutput;
-		Check( WriteCollisionMap( bsp, 0, turretOutput, converted, report ), "Base ceiling turret map export failed" );
+		Check( WriteMap( bsp, 0, turretOutput, converted, report ), "Base ceiling turret map export failed" );
 		turretOutput.bytes.Append( 0 );
 		const char *text  = reinterpret_cast<const char *>( turretOutput.bytes.Ptr( ) );
 		const char *first = strstr( text, "\"name\" \"q3_ceiling_turret_1\"" );
@@ -2639,7 +2639,7 @@ static void TestBaseCoolantHurt( ) {
 		   "actor callback validation changed" );
 	settings.scriptRunners = &crystalGuard;
 	testFile_t crystalGuardOutput;
-	Check( WriteCollisionMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
+	Check( WriteMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
 	crystalGuardOutput.bytes.Append( 0 );
 	const char *crystalGuardMap = reinterpret_cast<const char *>( crystalGuardOutput.bytes.Ptr( ) );
 	Check( strstr( crystalGuardMap, "\"source_spawnflags\" \"2048\"\n\"delay\" \"0.25\"\n\"wait\" \"-1\"" ) != NULL,
@@ -2671,7 +2671,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( parameterGuard.relayTarget, "test_death_counter", sizeof( "test_death_counter" ) );
 	settings.scriptRunners = &parameterGuard;
 	testFile_t parameterOutput;
-	Check( WriteCollisionMap( bsp, 0, parameterOutput, settings, report ), "parameter guard export failed" );
+	Check( WriteMap( bsp, 0, parameterOutput, settings, report ), "parameter guard export failed" );
 	parameterOutput.bytes.Append( 0 );
 	const char *parameterMap = reinterpret_cast<const char *>( parameterOutput.bytes.Ptr( ) );
 	Check( strstr( parameterMap, "\"source_parm1\" \"investigate_upper\"" ) != NULL &&
@@ -2702,7 +2702,7 @@ static void TestBaseCoolantHurt( ) {
 		authored.scriptRunners = &actor;
 		authored.jk2Campaign   = true;
 		testFile_t emitted;
-		Check( WriteCollisionMap( bsp, 0, emitted, authored, report ), "authored actor export" );
+		Check( WriteMap( bsp, 0, emitted, authored, report ), "authored actor export" );
 		emitted.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( emitted.bytes.Ptr( ) );
 		Check( strstr( text, "\"spawn_count\" \"2\"" ) && strstr( text, "\"source_spawn_target\" \"wave_done\"" ) &&
@@ -2713,7 +2713,7 @@ static void TestBaseCoolantHurt( ) {
 	}
 	parameterGuard.numericParms[ 2 ] = 2000;
 	testFile_t twoGoalOutput;
-	Check( WriteCollisionMap( bsp, 0, twoGoalOutput, settings, report ), "two-goal reinforcement export failed" );
+	Check( WriteMap( bsp, 0, twoGoalOutput, settings, report ), "two-goal reinforcement export failed" );
 	twoGoalOutput.bytes.Append( 0 );
 	const char *twoGoalMap = reinterpret_cast<const char *>( twoGoalOutput.bytes.Ptr( ) );
 	Check( strstr( twoGoalMap, "\"source_parm2\" \"investigate_upper1\"" ) != NULL &&
@@ -2724,7 +2724,7 @@ static void TestBaseCoolantHurt( ) {
 	parameterGuard.numericParmCount	 = 4;
 	parameterGuard.numericParms[ 3 ] = 4000;
 	testFile_t threeGoalOutput;
-	Check( WriteCollisionMap( bsp, 0, threeGoalOutput, settings, report ), "three-goal patrol export failed" );
+	Check( WriteMap( bsp, 0, threeGoalOutput, settings, report ), "three-goal patrol export failed" );
 	threeGoalOutput.bytes.Append( 0 );
 	const char *threeGoalMap = reinterpret_cast<const char *>( threeGoalOutput.bytes.Ptr( ) );
 	Check( strstr( threeGoalMap, "\"source_parm3\" \"investigate_upper2\"" ) != NULL &&
@@ -2736,7 +2736,7 @@ static void TestBaseCoolantHurt( ) {
 	parameterGuard.numericParmCount				= 2;
 	parameterGuard.numericParms[ 1 ]			= 3250;
 	testFile_t oneGoalOutput;
-	Check( WriteCollisionMap( bsp, 0, oneGoalOutput, settings, report ), "one-goal reinforcement export failed" );
+	Check( WriteMap( bsp, 0, oneGoalOutput, settings, report ), "one-goal reinforcement export failed" );
 	oneGoalOutput.bytes.Append( 0 );
 	const char *oneGoalMap = reinterpret_cast<const char *>( oneGoalOutput.bytes.Ptr( ) );
 	Check( strstr( oneGoalMap, "\"spawn_excluded_skills\" \"3\"" ) != NULL &&
@@ -2755,7 +2755,7 @@ static void TestBaseCoolantHurt( ) {
 			sizeof( "scripts/kejim_base/ambush_crouch.ibi" ) );
 	settings.scriptRunners = &labMiner;
 	testFile_t labMinerOutput;
-	Check( WriteCollisionMap( bsp, 0, labMinerOutput, settings, report ), "Base lab miner export failed" );
+	Check( WriteMap( bsp, 0, labMinerOutput, settings, report ), "Base lab miner export failed" );
 	labMinerOutput.bytes.Append( 0 );
 	const char *labMinerMap = reinterpret_cast<const char *>( labMinerOutput.bytes.Ptr( ) );
 	Check( strstr( labMinerMap, "\"source_targetname\" \"lab_miners\"" ) != NULL &&
@@ -2776,7 +2776,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( bridgeCrate.breakableSound, "sound/jk2/crate_cue", sizeof( "sound/jk2/crate_cue" ) );
 	settings.scriptRunners = &bridgeCrate;
 	testFile_t crateOutput;
-	Check( WriteCollisionMap( bsp, 0, crateOutput, settings, report ), "Base bridge crate export failed" );
+	Check( WriteMap( bsp, 0, crateOutput, settings, report ), "Base bridge crate export failed" );
 	crateOutput.bytes.Append( 0 );
 	const char *crateMap = reinterpret_cast<const char *>( crateOutput.bytes.Ptr( ) );
 	Check( strstr( crateMap, "\"name\" \"q3_breakable_83\"" ) != NULL &&
@@ -2792,7 +2792,7 @@ static void TestBaseCoolantHurt( ) {
 	bridgeCrate.relayTarget[ 0 ] = '\0';
 	memcpy( bridgeCrate.targetName, "fuel_tank1", sizeof( "fuel_tank1" ) );
 	testFile_t fuelOutput;
-	Check( WriteCollisionMap( bsp, 0, fuelOutput, settings, report ), "Post fuel crate export failed" );
+	Check( WriteMap( bsp, 0, fuelOutput, settings, report ), "Post fuel crate export failed" );
 	fuelOutput.bytes.Append( 0 );
 	const char *fuelMap = reinterpret_cast<const char *>( fuelOutput.bytes.Ptr( ) );
 	Check( strstr( fuelMap, "\"name\" \"q3_breakable_171\"" ) != NULL &&
@@ -2808,7 +2808,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( bridgeRelay.relayTarget, "od", sizeof( "od" ) );
 	settings.scriptRunners = &bridgeRelay;
 	testFile_t relayOutput;
-	Check( WriteCollisionMap( bsp, 0, relayOutput, settings, report ), "Base bridge relay export failed" );
+	Check( WriteMap( bsp, 0, relayOutput, settings, report ), "Base bridge relay export failed" );
 	relayOutput.bytes.Append( 0 );
 	const char *relayMap = reinterpret_cast<const char *>( relayOutput.bytes.Ptr( ) );
 	Check( strstr( relayMap, "\"name\" \"q3_usable_279\"" ) != NULL &&
@@ -2825,7 +2825,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( generator.scriptTargetName, "gen1", sizeof( "gen1" ) );
 	settings.scriptRunners = &generator;
 	testFile_t frameModelOutput;
-	Check( WriteCollisionMap( bsp, 0, frameModelOutput, settings, report ), "generator model export failed" );
+	Check( WriteMap( bsp, 0, frameModelOutput, settings, report ), "generator model export failed" );
 	frameModelOutput.bytes.Append( 0 );
 	const char *frameModelMap = reinterpret_cast<const char *>( frameModelOutput.bytes.Ptr( ) );
 	Check( strstr( frameModelMap, "\"name\" \"q3_frame_model_667\"" ) != NULL &&
@@ -2845,7 +2845,7 @@ static void TestBaseCoolantHurt( ) {
 	settings.scriptRunners	   = &cutter;
 	settings.scriptRunnerCount = 1;
 	testFile_t cutterOutput;
-	Check( WriteCollisionMap( bsp, 0, cutterOutput, settings, report ), "Base cutter export failed" );
+	Check( WriteMap( bsp, 0, cutterOutput, settings, report ), "Base cutter export failed" );
 	cutterOutput.bytes.Append( 0 );
 	const char *cutterMap = reinterpret_cast<const char *>( cutterOutput.bytes.Ptr( ) );
 	Check( strstr( cutterMap, "\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_146\"" ) != NULL &&
@@ -2864,7 +2864,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( actorTrigger.relayTarget, "cinematic2_spawner", sizeof( "cinematic2_spawner" ) );
 	settings.scriptRunners = &actorTrigger;
 	testFile_t actorOutput;
-	Check( WriteCollisionMap( bsp, 0, actorOutput, settings, report ), "Base actor trigger map export failed" );
+	Check( WriteMap( bsp, 0, actorOutput, settings, report ), "Base actor trigger map export failed" );
 	actorOutput.bytes.Append( 0 );
 	const char *actorMap = reinterpret_cast<const char *>( actorOutput.bytes.Ptr( ) );
 	Check( strstr( actorMap, "\"source_target\" \"cinematic2_spawner\"\n\"wait\" \"-1\"" ) != NULL &&
@@ -2884,7 +2884,7 @@ static void TestBaseCoolantHurt( ) {
 	actorTrigger.sourceEntity		  = 1;
 	actorTrigger.relayTarget[ 0 ]	  = '\0';
 	testFile_t ambientOutput;
-	Check( WriteCollisionMap( bsp, 0, ambientOutput, settings, report ), "ambient trigger map export" );
+	Check( WriteMap( bsp, 0, ambientOutput, settings, report ), "ambient trigger map export" );
 	ambientOutput.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) ), "\"source_soundset\" \"forest\"" ) !=
 			   NULL,
@@ -2898,7 +2898,7 @@ static void TestBaseCoolantHurt( ) {
 	academyTrigger.academyScene	 = true;
 	actorTrigger.triggerFacing	 = true;
 	testFile_t teamOutput;
-	Check( WriteCollisionMap( bsp, 0, teamOutput, academyTrigger, report ), "Academy campaign trigger export" );
+	Check( WriteMap( bsp, 0, teamOutput, academyTrigger, report ), "Academy campaign trigger export" );
 	teamOutput.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( teamOutput.bytes.Ptr( ) ), "\"trigger_team\" \"2\"" ),
 		   "Academy campaign trigger lost the enemy team restriction" );
@@ -2926,7 +2926,7 @@ static void TestBaseCoolantHurt( ) {
 	actorTrigger.triggerCallback = true;
 	actorTrigger.triggerFlags	 = 8;
 	testFile_t triggerMap;
-	Check( WriteCollisionMap( bsp, 0, triggerMap, arena, report ), "arena script trigger export" );
+	Check( WriteMap( bsp, 0, triggerMap, arena, report ), "arena script trigger export" );
 	triggerMap.bytes.Append( 0 );
 	const char *brush = reinterpret_cast<const char *>( triggerMap.bytes.Ptr( ) );
 	Check( strstr( brush, "\"radar_marker\" \"1\"" ) && strstr( brush, "\"startOffRadar\" \"1\"" ) &&
@@ -2952,7 +2952,7 @@ static void TestBaseCoolantHurt( ) {
 		mapSettings_t balanced = arena;
 		balanced.entities	   = &teamEntities;
 		testFile_t teamMap;
-		Check( WriteCollisionMap( bsp, 0, teamMap, balanced, report ), "team trigger export" );
+		Check( WriteMap( bsp, 0, teamMap, balanced, report ), "team trigger export" );
 		teamMap.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( teamMap.bytes.Ptr( ) );
 		Check( strstr( text, "\"teambalance\" \"1\"" ) && strstr( text, "\"source_target3\" \"winRed\"" ) &&
@@ -2970,7 +2970,7 @@ static void TestBaseCoolantHurt( ) {
 	carried.scriptRunners	  = &relic;
 	carried.scriptRunnerCount = 1;
 	testFile_t itemMap;
-	Check( WriteCollisionMap( bsp, 0, itemMap, carried, report ), "Siege item export" );
+	Check( WriteMap( bsp, 0, itemMap, carried, report ), "Siege item export" );
 	itemMap.bytes.Append( 0 );
 	const char *itemText = reinterpret_cast<const char *>( itemMap.bytes.Ptr( ) );
 	Check( strstr( itemText, "\"classname\" \"siege_item\"" ) &&
@@ -2993,7 +2993,7 @@ static void TestBaseCoolantHurt( ) {
 	use.wait					 = 0.75f;
 	arena.scriptRunners			 = &use;
 	testFile_t activatorMap;
-	Check( WriteCollisionMap( bsp, 0, activatorMap, arena, report ), "arena activator runner export" );
+	Check( WriteMap( bsp, 0, activatorMap, arena, report ), "arena activator runner export" );
 	activatorMap.bytes.Append( 0 );
 	const char *activator = reinterpret_cast<const char *>( activatorMap.bytes.Ptr( ) );
 	Check( strstr( activator, "\"arena_script\" \"1\"" ) && strstr( activator, "\"classname\" \"script_runner\"" ) &&
@@ -3006,7 +3006,7 @@ static void TestBaseCoolantHurt( ) {
 	use.worldSpawn = true;
 	use.count	   = 1;
 	testFile_t worldMap;
-	Check( WriteCollisionMap( bsp, 0, worldMap, arena, report ), "arena world runner export" );
+	Check( WriteMap( bsp, 0, worldMap, arena, report ), "arena world runner export" );
 	worldMap.bytes.Append( 0 );
 	const char *worldRunner = reinterpret_cast<const char *>( worldMap.bytes.Ptr( ) );
 	Check( strstr( worldRunner, "\"arena_script\" \"1\"" ) && strstr( worldRunner, "\"world_spawn\" \"1\"" ) &&
@@ -3023,7 +3023,7 @@ static void TestBaseCoolantHurt( ) {
 	actorTrigger.triggerExitDelay = 0.5f;
 	memcpy( actorTrigger.triggerExitTarget, "clear", sizeof( "clear" ) );
 	testFile_t clearOutput;
-	Check( WriteCollisionMap( bsp, 0, clearOutput, settings, report ), "Multiple trigger export failed" );
+	Check( WriteMap( bsp, 0, clearOutput, settings, report ), "Multiple trigger export failed" );
 	clearOutput.bytes.Append( 0 );
 	const char *clearMap = reinterpret_cast<const char *>( clearOutput.bytes.Ptr( ) );
 	Check( strstr( clearMap, "\"delay\" \"0.25\"\n\"source_spawnflags\" \"2048\"" ) &&
@@ -3044,7 +3044,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( receiver.brushTarget2, "close", sizeof( "close" ) );
 	settings.scriptRunners = &receiver;
 	testFile_t receiverOutput;
-	Check( WriteCollisionMap( bsp, 0, receiverOutput, settings, report ), "Usable receiver export failed" );
+	Check( WriteMap( bsp, 0, receiverOutput, settings, report ), "Usable receiver export failed" );
 	receiverOutput.bytes.Append( 0 );
 	const char *receiverText = reinterpret_cast<const char *>( receiverOutput.bytes.Ptr( ) );
 	Check( strstr( receiverText, "\"classname\" \"world_usable\"" ) &&
@@ -3069,7 +3069,7 @@ static void TestBaseCoolantHurt( ) {
 		wallSettings.multiplayerArena = variant == 2;
 		wallSettings.scriptRunners	  = &wall;
 		testFile_t wallOutput;
-		Check( WriteCollisionMap( bsp, 0, wallOutput, wallSettings, report ), "Wall conversion failed" );
+		Check( WriteMap( bsp, 0, wallOutput, wallSettings, report ), "Wall conversion failed" );
 		wallOutput.bytes.Append( 0 );
 		const char *wallText = reinterpret_cast<const char *>( wallOutput.bytes.Ptr( ) );
 		Check( strstr( wallText, "\"source_classname\" \"func_wall\"\n\"source_spawnflags\" \"65\"" ) &&
@@ -3082,7 +3082,7 @@ static void TestBaseCoolantHurt( ) {
 	receiver.brushFlags	   = 16;
 	receiver.scriptedMover = true;
 	testFile_t staticOutput;
-	Check( WriteCollisionMap( bsp, 0, staticOutput, settings, report ), "Scripted static brush export failed" );
+	Check( WriteMap( bsp, 0, staticOutput, settings, report ), "Scripted static brush export failed" );
 	staticOutput.bytes.Append( 0 );
 	const char *staticText = reinterpret_cast<const char *>( staticOutput.bytes.Ptr( ) );
 	Check( strstr( staticText, "\"classname\" \"func_mover\"" ) &&
@@ -3098,7 +3098,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( confirm.relayTarget, "run_red_combo", sizeof( "run_red_combo" ) );
 	settings.scriptRunners = &confirm;
 	testFile_t confirmOutput;
-	Check( WriteCollisionMap( bsp, 0, confirmOutput, settings, report ), "Post confirmation brush export failed" );
+	Check( WriteMap( bsp, 0, confirmOutput, settings, report ), "Post confirmation brush export failed" );
 	confirmOutput.bytes.Append( 0 );
 	const char *confirmMap = reinterpret_cast<const char *>( confirmOutput.bytes.Ptr( ) );
 	Check( strstr( confirmMap, "\"classname\" \"func_static\"\n\"name\" \"q3_confirm_panel_266\"" ) != NULL &&
@@ -3121,7 +3121,7 @@ static void TestBaseCoolantHurt( ) {
 	settings.scriptRunners	   = exitField;
 	settings.scriptRunnerCount = 2;
 	testFile_t exitFieldOutput;
-	Check( WriteCollisionMap( bsp, 0, exitFieldOutput, settings, report ), "Post exit force field export failed" );
+	Check( WriteMap( bsp, 0, exitFieldOutput, settings, report ), "Post exit force field export failed" );
 	exitFieldOutput.bytes.Append( 0 );
 	const char *fieldMap = reinterpret_cast<const char *>( exitFieldOutput.bytes.Ptr( ) );
 	Check( strstr( fieldMap, "\"name\" \"q3_usable_281\"\n\"clipmodel\" \"q3_usable_clip_281\"" ) != NULL &&
@@ -3134,7 +3134,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( exitField[ 0 ].targetName, "core_control_shield", sizeof( "core_control_shield" ) );
 	settings.scriptRunnerCount = 1;
 	testFile_t coreFieldOutput;
-	Check( WriteCollisionMap( bsp, 0, coreFieldOutput, settings, report ), "Post core shield export failed" );
+	Check( WriteMap( bsp, 0, coreFieldOutput, settings, report ), "Post core shield export failed" );
 	coreFieldOutput.bytes.Append( 0 );
 	const char *coreFieldMap = reinterpret_cast<const char *>( coreFieldOutput.bytes.Ptr( ) );
 	Check( strstr( coreFieldMap, "\"name\" \"q3_usable_310\"\n\"clipmodel\" \"q3_usable_clip_310\"" ) != NULL &&
@@ -3152,7 +3152,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( alarm.cockpitSound, "sound/jk2/perimeter_alarm", sizeof( "sound/jk2/perimeter_alarm" ) );
 	settings.scriptRunners = &alarm;
 	testFile_t alarmOutput;
-	Check( WriteCollisionMap( bsp, 0, alarmOutput, settings, report ), "Post perimeter alarm export failed" );
+	Check( WriteMap( bsp, 0, alarmOutput, settings, report ), "Post perimeter alarm export failed" );
 	alarmOutput.bytes.Append( 0 );
 	const char *alarmMap = reinterpret_cast<const char *>( alarmOutput.bytes.Ptr( ) );
 	Check( strstr( alarmMap,
@@ -3167,7 +3167,7 @@ static void TestBaseCoolantHurt( ) {
 	alarm.sourceOneShotSpeaker = true;
 	memcpy( alarm.targetName, "rotate_sound", sizeof( "rotate_sound" ) );
 	testFile_t armSoundOutput;
-	Check( WriteCollisionMap( bsp, 0, armSoundOutput, settings, report ), "Base arm sound export failed" );
+	Check( WriteMap( bsp, 0, armSoundOutput, settings, report ), "Base arm sound export failed" );
 	armSoundOutput.bytes.Append( 0 );
 	const char *armSoundMap = reinterpret_cast<const char *>( armSoundOutput.bytes.Ptr( ) );
 	Check( strstr( armSoundMap, "\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_49\"" ) != NULL &&
@@ -3180,7 +3180,7 @@ static void TestBaseCoolantHurt( ) {
 	alarm.sourceSpeakerGlobal = true;
 	memcpy( alarm.targetName, "sound1", sizeof( "sound1" ) );
 	testFile_t walkwayCue;
-	Check( WriteCollisionMap( bsp, 0, walkwayCue, settings, report ), "Post walkway cue export failed" );
+	Check( WriteMap( bsp, 0, walkwayCue, settings, report ), "Post walkway cue export failed" );
 	walkwayCue.bytes.Append( 0 );
 	const char *walkwayCueMap = reinterpret_cast<const char *>( walkwayCue.bytes.Ptr( ) );
 	Check( strstr( walkwayCueMap, "\"name\" \"q3_source_speaker_1779\"" ) != NULL &&
@@ -3193,7 +3193,7 @@ static void TestBaseCoolantHurt( ) {
 	alarm.speakerOnActivator  = true;
 	memcpy( alarm.targetName, "generator_force_field", sizeof( "generator_force_field" ) );
 	testFile_t fieldCue;
-	Check( WriteCollisionMap( bsp, 0, fieldCue, settings, report ), "Post force field cue export failed" );
+	Check( WriteMap( bsp, 0, fieldCue, settings, report ), "Post force field cue export failed" );
 	fieldCue.bytes.Append( 0 );
 	const char *fieldCueMap = reinterpret_cast<const char *>( fieldCue.bytes.Ptr( ) );
 	Check( strstr( fieldCueMap, "\"name\" \"q3_source_speaker_1843\"" ) != NULL &&
@@ -3215,7 +3215,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( hallTrail.targetName, "hall_trail", sizeof( "hall_trail" ) );
 	settings.scriptRunners = &hallTrail;
 	testFile_t hallTrailOutput;
-	Check( WriteCollisionMap( bsp, 0, hallTrailOutput, settings, report ), "Post hall trail export failed" );
+	Check( WriteMap( bsp, 0, hallTrailOutput, settings, report ), "Post hall trail export failed" );
 	hallTrailOutput.bytes.Append( 0 );
 	const char *hallTrailMap = reinterpret_cast<const char *>( hallTrailOutput.bytes.Ptr( ) );
 	Check( strstr( hallTrailMap, "\"classname\" \"post_hall_trail\"\n\"name\" \"q3_hall_trail_1770\"" ) != NULL &&
@@ -3230,7 +3230,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( hallExplosion.walkwayExplosion, "effects/jk2/post_hall_huge", sizeof( "effects/jk2/post_hall_huge" ) );
 	settings.scriptRunners = &hallExplosion;
 	testFile_t explosionOutput;
-	Check( WriteCollisionMap( bsp, 0, explosionOutput, settings, report ), "Post hall explosion export failed" );
+	Check( WriteMap( bsp, 0, explosionOutput, settings, report ), "Post hall explosion export failed" );
 	explosionOutput.bytes.Append( 0 );
 	const char *explosionMap = reinterpret_cast<const char *>( explosionOutput.bytes.Ptr( ) );
 	Check( strstr( explosionMap, "\"name\" \"q3_hall_explosion_1810\"" ) != NULL &&
@@ -3250,7 +3250,7 @@ static void TestBaseCoolantHurt( ) {
 	memcpy( hint.triggerSound, "sound/jk2/locked_cue", sizeof( "sound/jk2/locked_cue" ) );
 	settings.scriptRunners = &hint;
 	testFile_t hintOutput;
-	Check( WriteCollisionMap( bsp, 0, hintOutput, settings, report ), "sound-only trigger export failed" );
+	Check( WriteMap( bsp, 0, hintOutput, settings, report ), "sound-only trigger export failed" );
 	hintOutput.bytes.Append( 0 );
 	const char *hintMap = reinterpret_cast<const char *>( hintOutput.bytes.Ptr( ) );
 	Check( strstr( hintMap, "\"source_targetname\" \"locked_trigger\"" ) != NULL &&
@@ -3276,7 +3276,7 @@ static void TestBaseCoolantHurt( ) {
 	settings.scriptRunners	   = mouse;
 	settings.scriptRunnerCount = 2;
 	testFile_t mouseOutput;
-	Check( WriteCollisionMap( bsp, 0, mouseOutput, settings, report ), "Base mouse circuit export failed" );
+	Check( WriteMap( bsp, 0, mouseOutput, settings, report ), "Base mouse circuit export failed" );
 	mouseOutput.bytes.Append( 0 );
 	const char *mouseMap = reinterpret_cast<const char *>( mouseOutput.bytes.Ptr( ) );
 	Check( strstr( mouseMap, "\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_644\"" ) != NULL &&
@@ -3313,7 +3313,7 @@ static void TestBaseSecurityBinding( ) {
 	settings.scriptRunnerCount = 2;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base security map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "Base security map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"base_security_panel\"\n\"name\" \"q3_base_security_panel_228\"" ) != NULL &&
@@ -3351,7 +3351,7 @@ static void TestAdditionalBaseKeys( ) {
 	settings.scriptRunnerCount = 3;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base additional-key map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "Base additional-key map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"security_key\" \"key2\"\n\"security_inventory_name\" \"#str_981109\""
@@ -3387,7 +3387,7 @@ static void TestScriptedCrystalModel( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cutter crystal mover map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "cutter crystal mover map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_149\"" ) != NULL &&
@@ -3409,7 +3409,7 @@ static void TestScriptedCrystalModel( ) {
 	settings.scriptRunners	   = sequence;
 	settings.scriptRunnerCount = 2;
 	testFile_t sequenceOutput;
-	Check( WriteCollisionMap( bsp, 0, sequenceOutput, settings, report ), "crystal sequence map export failed" );
+	Check( WriteMap( bsp, 0, sequenceOutput, settings, report ), "crystal sequence map export failed" );
 	sequenceOutput.bytes.Append( 0 );
 	const char *sequenceMap = reinterpret_cast<const char *>( sequenceOutput.bytes.Ptr( ) );
 	Check( strstr( sequenceMap, "\"source_script_targetname\" \"cry01\"" ) != NULL &&
@@ -3440,7 +3440,7 @@ static void TestShotSwitch( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "shot switch map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "shot switch map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"breakable\"\n\"name\" \"q3_shot_switch_189\"" ) != NULL &&
@@ -3469,7 +3469,7 @@ static void TestCoolantSteam( ) {
 	settings.scriptRunnerCount = 2;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "coolant steam map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "coolant steam map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_545\"" ) != NULL &&
@@ -3520,7 +3520,7 @@ static void TestPostFuelPulseWriter( ) {
 		fuel.aimedEffectAxis[ 4 ] = 1;
 		fuel.aimedEffectAxis[ 8 ] = 1;
 		testFile_t output;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Post fuel pulse output failed" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "Post fuel pulse output failed" );
 		output.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		char		identity[ 192 ];
@@ -3544,17 +3544,17 @@ static void TestPostFuelPulseWriter( ) {
 
 	fuel.fuelPulseDelay = 201;
 	testFile_t invalidCadence;
-	Check( !WriteCollisionMap( bsp, 0, invalidCadence, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidCadence, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "fuel writer accepted an unsupported cadence" );
 	fuel.fuelPulseDelay		= 200;
 	fuel.fuelPulseLoop[ 0 ] = '\0';
 	testFile_t missingLoop;
-	Check( !WriteCollisionMap( bsp, 0, missingLoop, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, missingLoop, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "default cadence fuel writer accepted a missing retail loop" );
 	fuel.fuelPulseDelay	 = 2500;
 	fuel.fuelPulseJitter = 750;
 	testFile_t invalidProfile;
-	Check( !WriteCollisionMap( bsp, 0, invalidProfile, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidProfile, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "fuel writer accepted a large effect on the jittered cadence" );
 
 	fuel.fuelPulseDelay	 = 200;
@@ -3566,7 +3566,7 @@ static void TestPostFuelPulseWriter( ) {
 	for ( int source : smokeSources ) {
 		fuel.sourceEntity = source;
 		testFile_t smoke;
-		Check( WriteCollisionMap( bsp, 0, smoke, settings, report ), "Post fuel smoke output failed" );
+		Check( WriteMap( bsp, 0, smoke, settings, report ), "Post fuel smoke output failed" );
 		smoke.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( smoke.bytes.Ptr( ) );
 		char		identity[ 96 ];
@@ -3581,7 +3581,7 @@ static void TestPostFuelPulseWriter( ) {
 	}
 	fuel.sourceEntity = 1554;
 	testFile_t invalidSmoke;
-	Check( !WriteCollisionMap( bsp, 0, invalidSmoke, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidSmoke, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "fuel writer accepted a damaging jet identity as visual-only smoke" );
 }
 
@@ -3605,7 +3605,7 @@ static void TestFixedTargetBeam( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "fixed beam map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "fixed beam map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"fixed_beam\"\n\"name\" \"q3_fixed_beam_1207\"" ) != NULL &&
@@ -3626,7 +3626,7 @@ static void TestFixedTargetBeam( ) {
 	beam.fixedBeamEndpoint[ 2 ] = 130464;
 	memcpy( beam.targetName, "info_beam_one", sizeof( "info_beam_one" ) );
 	testFile_t core;
-	Check( WriteCollisionMap( bsp, 0, core, settings, report ), "core beam map export failed" );
+	Check( WriteMap( bsp, 0, core, settings, report ), "core beam map export failed" );
 	core.bytes.Append( 0 );
 	const char *coreMap = reinterpret_cast<const char *>( core.bytes.Ptr( ) );
 	const char *inner	= strstr( coreMap, "\"name\" \"q3_core_beam_76\"\n\"q3_source_entity\" \"76\"" );
@@ -3668,7 +3668,7 @@ static void TestMovingTargetBeam( ) {
 	settings.scriptRunnerCount = 2;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "moving beam map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "moving beam map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"moving_beam_target\"\n\"name\" \"q3_beam_target_moving_laser_end2\"" ) !=
@@ -3699,7 +3699,7 @@ static void TestKejimJanBoothModel( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Post booth Jan export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "Post booth Jan export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"name\" \"q3_jan_347\"" ) != NULL && strstr( map, "\"model\" \"jan_booth_model\"" ) != NULL &&
@@ -3741,7 +3741,7 @@ static void TestKejimPostExit( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "authored Post exit native map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "authored Post exit native map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"post_exit\"\n\"name\" \"q3_exit_278\"" ) != NULL &&
@@ -3751,7 +3751,7 @@ static void TestKejimPostExit( ) {
 		   "Post exit lost its explicit native destination or source identity" );
 	idStr::Copynz( runner.exitSpawnTarget, "landing", sizeof( runner.exitSpawnTarget ) );
 	testFile_t named;
-	Check( WriteCollisionMap( bsp, 0, named, settings, report ), "named exit export failed" );
+	Check( WriteMap( bsp, 0, named, settings, report ), "named exit export failed" );
 	named.bytes.Append( 0 );
 	const char *namedMap = reinterpret_cast<const char *>( named.bytes.Ptr( ) );
 	Check( strstr( namedMap, "\"source_targetname\" \"to_kejim_base\"" ) &&
@@ -3763,7 +3763,7 @@ static void TestKejimPostExit( ) {
 	memcpy( runner.weaponMenu, "1", sizeof( "1" ) );
 	memcpy( runner.exitFlags, "2", sizeof( "2" ) );
 	testFile_t menu;
-	Check( WriteCollisionMap( bsp, 0, menu, settings, report ), "menu exit export failed" );
+	Check( WriteMap( bsp, 0, menu, settings, report ), "menu exit export failed" );
 	menu.bytes.Append( 0 );
 	const char *textMenu = reinterpret_cast<const char *>( menu.bytes.Ptr( ) );
 	Check( !strstr( textMenu, "\"spawntarget\"" ) && strstr( textMenu, "\"nextMap\" \"+ingameMissionSelect\"" ) &&
@@ -3790,7 +3790,7 @@ static void TestMaglockWriter( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "maglock export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "maglock export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"misc_maglock\"\n\"name\" \"q3_maglock_217\"" ) != NULL &&
@@ -3813,7 +3813,7 @@ static void TestMaglockWriter( ) {
 		settings.academyScene	  = variant != 0;
 		settings.multiplayerArena = variant == 2;
 		testFile_t converted;
-		Check( WriteCollisionMap( bsp, 0, converted, settings, report ), "maglock variant export failed" );
+		Check( WriteMap( bsp, 0, converted, settings, report ), "maglock variant export failed" );
 		converted.bytes.Append( 0 );
 		const char *text	 = reinterpret_cast<const char *>( converted.bytes.Ptr( ) );
 		const bool	campaign = !settings.multiplayerArena;
@@ -3830,14 +3830,14 @@ static void TestMaglockWriter( ) {
 	settings.volumeCues		  = NULL;
 	lock.breakableSound[ 0 ]  = '\0';
 	testFile_t silent;
-	Check( WriteCollisionMap( bsp, 0, silent, settings, report ), "custom lock without explosion rejected" );
+	Check( WriteMap( bsp, 0, silent, settings, report ), "custom lock without explosion rejected" );
 	silent.bytes.Append( 0 );
 	const char *bare = reinterpret_cast<const char *>( silent.bytes.Ptr( ) );
 	Check( !strstr( bare, "\"snd_break\"" ) && !strstr( bare, "\"fx_break\"" ),
 		   "missing lock media produced empty keys" );
 	lock.placedModel[ 0 ] = '\0';
 	testFile_t incomplete;
-	Check( !WriteCollisionMap( bsp, 0, incomplete, settings, report ), "maglock export accepted missing model" );
+	Check( !WriteMap( bsp, 0, incomplete, settings, report ), "maglock export accepted missing model" );
 }
 
 static void TestCockpitSpeaker( ) {
@@ -3858,7 +3858,7 @@ static void TestCockpitSpeaker( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cockpit speaker map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "cockpit speaker map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_1742\"" ) != NULL &&
@@ -3891,7 +3891,7 @@ static void TestCinematic2Audio( ) {
 	settings.scriptRunnerCount = 4;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cinematic2 audio map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "cinematic2 audio map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	for ( int i = 0; i < 4; ++i ) {
@@ -3946,7 +3946,7 @@ static void TestCinematicLookPoint( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "look-point map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "look-point map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_look_point_1399\"" ) != NULL &&
@@ -3974,7 +3974,7 @@ static void TestCombatPointMap( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "combat-point map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "combat-point map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_combat_point_42\"" ) != NULL &&
@@ -4024,7 +4024,7 @@ static void TestPlacedModelMap( ) {
 	settings.scriptRunnerCount = 2;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "placed model export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "placed model export failed" );
 	output.bytes.Append( 0 );
 	const char *text	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *solid	= strstr( text, "\"name\" \"q3_placed_model_42\"" );
@@ -4041,7 +4041,7 @@ static void TestPlacedModelMap( ) {
 		   "placed model changed authored bounds or turned its render pose into a structural/rotated clip" );
 	props[ 0 ].placedModel[ 0 ] = '\0';
 	testFile_t missing;
-	Check( !WriteCollisionMap( bsp, 0, missing, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, missing, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "placed model emitted a dangling native asset reference" );
 
 	mapScriptRunner_t examiner = { };
@@ -4055,7 +4055,7 @@ static void TestPlacedModelMap( ) {
 	settings.scriptRunners	   = &examiner;
 	settings.scriptRunnerCount = 1;
 	testFile_t moverOutput;
-	Check( WriteCollisionMap( bsp, 0, moverOutput, settings, report ), "placed brush mover export failed" );
+	Check( WriteMap( bsp, 0, moverOutput, settings, report ), "placed brush mover export failed" );
 	moverOutput.bytes.Append( 0 );
 	const char *mover = reinterpret_cast<const char *>( moverOutput.bytes.Ptr( ) );
 	Check( strstr( mover, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_44\"\n"
@@ -4066,7 +4066,7 @@ static void TestPlacedModelMap( ) {
 		   "placed brush mover lost its native movement, visual model, or source brush collision" );
 	examiner.placedModel[ 0 ] = '\0';
 	testFile_t missingMover;
-	Check( !WriteCollisionMap( bsp, 0, missingMover, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, missingMover, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "placed brush mover emitted a missing visual model" );
 
 	mapScriptRunner_t panel = { };
@@ -4076,7 +4076,7 @@ static void TestPlacedModelMap( ) {
 	panel.usableModel		= 1;
 	settings.scriptRunners	= &panel;
 	testFile_t panelOutput;
-	Check( WriteCollisionMap( bsp, 0, panelOutput, settings, report ), "hologram panel export failed" );
+	Check( WriteMap( bsp, 0, panelOutput, settings, report ), "hologram panel export failed" );
 	panelOutput.bytes.Append( 0 );
 	const char *panelMap = reinterpret_cast<const char *>( panelOutput.bytes.Ptr( ) );
 	Check( strstr( panelMap, "\"name\" \"q3_mover_45\"\n\"model\" \"models/jk2/fixture_b1.lwo\"\n"
@@ -4106,7 +4106,7 @@ static void TestRackMap( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "ammo rack export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "ammo rack export failed" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( text, "\"classname\" \"campaign_rack\"" ) && strstr( text, "\"not_easy\" \"1\"" ) &&
@@ -4119,7 +4119,7 @@ static void TestRackMap( ) {
 	settings.assetNamespace = "jk3";
 	rack.rackFlags			= 63;
 	testFile_t academy;
-	Check( WriteCollisionMap( bsp, 0, academy, settings, report ), "Academy rack export failed" );
+	Check( WriteMap( bsp, 0, academy, settings, report ), "Academy rack export failed" );
 	academy.bytes.Append( 0 );
 	text = reinterpret_cast<const char *>( academy.bytes.Ptr( ) );
 	Check( strstr( text, "\"def_goods3\" \"jk3_fixture_rack_7\"" ) &&
@@ -4150,7 +4150,7 @@ static void TestCargoMap( ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cargo export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "cargo export failed" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( text, "\"classname\" \"breakable_model\"\n\"name\" \"q3_cargo_1640\"" ) != NULL &&
@@ -4177,7 +4177,7 @@ static void TestCargoMap( ) {
 	settings.jk2Campaign  = false;
 	settings.academyScene = true;
 	testFile_t campaign;
-	Check( WriteCollisionMap( bsp, 0, campaign, settings, report ), "campaign model export failed" );
+	Check( WriteMap( bsp, 0, campaign, settings, report ), "campaign model export failed" );
 	campaign.bytes.Append( 0 );
 	text = reinterpret_cast<const char *>( campaign.bytes.Ptr( ) );
 	Check( strstr( text, "\"model_use\" \"models/jk3/switch_1.lwo\"" ) &&
@@ -4193,7 +4193,7 @@ static void TestCargoMap( ) {
 		   "missing campaign model callbacks or parameters" );
 	settings.multiplayerArena = true;
 	testFile_t arena;
-	Check( WriteCollisionMap( bsp, 0, arena, settings, report ), "arena model export failed" );
+	Check( WriteMap( bsp, 0, arena, settings, report ), "arena model export failed" );
 	arena.bytes.Append( 0 );
 	text = reinterpret_cast<const char *>( arena.bytes.Ptr( ) );
 	Check( strstr( text, "\"classname\" \"arena_model\"" ) && strstr( text, "\"q3_spawnflags\" \"225\"" ) &&
@@ -4209,7 +4209,7 @@ static void TestCargoMap( ) {
 	memcpy( cargo.sourceModelClass, "misc_crystal_crate", sizeof( "misc_crystal_crate" ) );
 	cargo.replacementMask = 0;
 	testFile_t crystals;
-	Check( WriteCollisionMap( bsp, 0, crystals, settings, report ), "crystal crate export failed" );
+	Check( WriteMap( bsp, 0, crystals, settings, report ), "crystal crate export failed" );
 	crystals.bytes.Append( 0 );
 	text = reinterpret_cast<const char *>( crystals.bytes.Ptr( ) );
 	Check( strstr( text, "\"health\" \"80\"" ) && strstr( text, "\"splashDamage\" \"40\"" ) &&
@@ -4219,7 +4219,7 @@ static void TestCargoMap( ) {
 	cargo.replacementMask  = 6;
 	cargo.placedModel[ 0 ] = 0;
 	testFile_t replicator;
-	Check( WriteCollisionMap( bsp, 0, replicator, settings, report ), "replicator export failed" );
+	Check( WriteMap( bsp, 0, replicator, settings, report ), "replicator export failed" );
 	replicator.bytes.Append( 0 );
 	text = reinterpret_cast<const char *>( replicator.bytes.Ptr( ) );
 	Check( strstr( text, "\"model_choice6\" \"models/jk3/switch_6.lwo\"" ) && !strstr( text, "model_choice7" ),
@@ -4244,7 +4244,7 @@ static void TestStructuralMap( ) {
 	settings.structuralCells = true;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ) && report.structuralBrushes == 1 &&
+	Check( WriteMap( bsp, 0, output, settings, report ) && report.structuralBrushes == 1 &&
 			   report.brushes == 0,
 		   "solid leaf was not reconstructed independently of authored brushes" );
 	output.bytes.Append( 0 );
@@ -4253,7 +4253,7 @@ static void TestStructuralMap( ) {
 		   "structural split plane has the wrong half-space" );
 	settings.geometry.limits.maximumReferences = 2;
 	testFile_t limited;
-	Check( !WriteCollisionMap( bsp, 0, limited, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+	Check( !WriteMap( bsp, 0, limited, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
 		   "structural work budget ignored" );
 }
 
@@ -5513,7 +5513,7 @@ static void TestPatchCollisionMap( ) {
 		bspView_t					bsp;
 		mapReport_t					report;
 		testFile_t					output;
-		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings_t( ), report ),
+		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteMap( bsp, 0, output, mapSettings_t( ), report ),
 			   "collision patch fixture failed to export" );
 		output.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -5564,7 +5564,7 @@ static void TestCollisionMap( ) {
 	settings.renderModel = "models/jk2/test.lwo";
 	mapReport_t report;
 	testFile_t	output;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "native collision map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "native collision map export failed" );
 	Check( report.brushes == 3 && report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 &&
 			   report.filteredBrushes == 1 && report.nonCollisionBrushes == 1 && report.sourceAreaPortals == 1,
 		   "map collision classes or source portal provenance lost" );
@@ -5572,7 +5572,7 @@ static void TestCollisionMap( ) {
 			   report.bytesWritten == uint64_t( output.bytes.Num( ) ),
 		   "map work or output accounting wrong" );
 	testFile_t repeat;
-	Check( WriteCollisionMap( bsp, 0, repeat, settings, report ) && repeat.bytes.Num( ) == output.bytes.Num( ) &&
+	Check( WriteMap( bsp, 0, repeat, settings, report ) && repeat.bytes.Num( ) == output.bytes.Num( ) &&
 			   memcmp( repeat.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
 		   "map output not deterministic" );
 	PutInt( shaders + 3 * 72 + 68, raven::CONTENTS_NODROP );
@@ -5581,7 +5581,7 @@ static void TestCollisionMap( ) {
 	testFile_t			  volumeMap;
 	mapReport_t			  volumeReport;
 	Check( volumeBsp.Open( volumeBytes.Ptr( ), volumeBytes.Num( ) ) &&
-			   WriteCollisionMap( volumeBsp, 0, volumeMap, settings, volumeReport ) &&
+			   WriteMap( volumeBsp, 0, volumeMap, settings, volumeReport ) &&
 			   volumeReport.brushes == report.brushes && volumeReport.nonCollisionBrushes == report.nonCollisionBrushes,
 		   "no-drop volume changed collision" );
 	volumeMap.bytes.Append( 0 );
@@ -5604,7 +5604,7 @@ static void TestCollisionMap( ) {
 		   "source areaportal did not emit exactly one native portal face" );
 	settings.inlineWorld = true;
 	testFile_t inlined;
-	Check( WriteCollisionMap( bsp, 0, inlined, settings, report ), "native world inlining export failed" );
+	Check( WriteMap( bsp, 0, inlined, settings, report ), "native world inlining export failed" );
 	inlined.bytes.Append( 0 );
 	const char *inlinedText = reinterpret_cast<const char *>( inlined.bytes.Ptr( ) );
 	Check( strstr( text, "\"inline\" \"1\"" ) == NULL &&
@@ -5640,32 +5640,32 @@ static void TestCollisionMap( ) {
 		   "collision editor images do not distinguish clip contents" );
 	testFile_t failure;
 	failure.quota = 40;
-	Check( !WriteCollisionMap( bsp, 0, failure, settings, report ) && report.error == MAP_WRITE_ERROR,
+	Check( !WriteMap( bsp, 0, failure, settings, report ) && report.error == MAP_WRITE_ERROR,
 		   "short map write accepted" );
 	settings.outputLimit = 32;
 	testFile_t limited;
-	Check( !WriteCollisionMap( bsp, 0, limited, settings, report ) && report.error == MAP_OUTPUT_LIMIT &&
+	Check( !WriteMap( bsp, 0, limited, settings, report ) && report.error == MAP_OUTPUT_LIMIT &&
 			   limited.bytes.Num( ) <= 32,
 		   "map output limit ignored" );
 	settings				= mapSettings_t( );
 	settings.materialPrefix = "textures/../invalid";
 	testFile_t invalid;
-	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT &&
+	Check( !WriteMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT &&
 			   invalid.bytes.Num( ) == 0,
 		   "unsafe material namespace accepted" );
 	settings							 = mapSettings_t( );
 	settings.geometry.limits.memoryLimit = size_t( bytes.Num( ) );
-	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_MEMORY_LIMIT,
+	Check( !WriteMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_MEMORY_LIMIT,
 		   "map memory limit ignored" );
 	settings								   = mapSettings_t( );
 	settings.geometry.limits.maximumReferences = 5;
-	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
+	Check( !WriteMap( bsp, 0, invalid, settings, report ) && report.geometry.error == GEOMETRY_WORK_LIMIT,
 		   "map shared work limit ignored" );
 	settings = mapSettings_t( );
 	testFile_t cancelled;
 	settings.geometry.limits.cancelled = CancelAfterWrite;
 	settings.geometry.limits.context   = &cancelled;
-	Check( !WriteCollisionMap( bsp, 0, cancelled, settings, report ) && report.geometry.error == GEOMETRY_CANCELLED,
+	Check( !WriteMap( bsp, 0, cancelled, settings, report ) && report.geometry.error == GEOMETRY_CANCELLED,
 		   "map mid-output cancellation ignored" );
 	Check( bytes.Num( ) == original.Num( ) && memcmp( bytes.Ptr( ), original.Ptr( ), bytes.Num( ) ) == 0,
 		   "map export changed source payload" );
@@ -5679,7 +5679,7 @@ static void TestCollisionMap( ) {
 	settings			   = mapSettings_t( );
 	settings.surfaceSource = &bsp;
 	testFile_t typedMap;
-	Check( WriteCollisionMap( bsp, 0, typedMap, settings, report ) && report.brushes == 3 &&
+	Check( WriteMap( bsp, 0, typedMap, settings, report ) && report.brushes == 3 &&
 			   report.opaqueBrushes == 1 && report.nonOpaqueBrushes == 1 && report.filteredBrushes == 1,
 		   "surface metadata changed collision/opacity classes" );
 	typedMap.bytes.Append( 0 );
@@ -5703,7 +5703,7 @@ static void TestCollisionMap( ) {
 	Check( differentSource.Open( bytes.Ptr( ), bytes.Num( ) ), "secondary typed source invalid" );
 	settings.surfaceSource = &differentSource;
 	testFile_t mismatched;
-	Check( !WriteCollisionMap( bsp, 0, mismatched, settings, report ) && report.error == MAP_BAD_INPUT &&
+	Check( !WriteMap( bsp, 0, mismatched, settings, report ) && report.error == MAP_BAD_INPUT &&
 			   mismatched.bytes.Num( ) == 0,
 		   "collision geometry accepted another declaration source" );
 	for ( unsigned int material = 0; material < 32; ++material ) {
@@ -6226,7 +6226,7 @@ static void TestAmbientLight( ) {
 		testFile_t	map;
 		testFile_t	materials;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, map, settings, report ) &&
+		Check( WriteMap( bsp, 0, map, settings, report ) &&
 				   WriteCollisionMaterials( materials, settings, report ),
 			   "ambient export failed" );
 		map.bytes.Append( 0 );
@@ -6662,7 +6662,7 @@ static void TestRetainedLights( ) {
 	mapSettings.surfaceLightPrefix = "lights/jk2/fixture";
 	mapReport_t report;
 	testFile_t	output;
-	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteMap( bsp, 0, output, mapSettings, report ) &&
 			   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 2,
 		   "native map lost retained light entities" );
 	output.bytes.Append( 0 );
@@ -6678,7 +6678,7 @@ static void TestRetainedLights( ) {
 	Check( strstr( map, "bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
 	mapSettings.bakeOnlyPoints = true;
 	testFile_t bakeOnly;
-	Check( WriteCollisionMap( bsp, 0, bakeOnly, mapSettings, report ) && report.bakeOnlyPointLights == 3 &&
+	Check( WriteMap( bsp, 0, bakeOnly, mapSettings, report ) && report.bakeOnlyPointLights == 3 &&
 			   report.retainedLights == lights.Count( ),
 		   "bake-only classification changed retained or protected lights" );
 	bakeOnly.bytes.Append( 0 );
@@ -11481,7 +11481,7 @@ static void TestJK2ArsenalPickupMap( ) {
 	settings.scriptRunnerCount = runners.Num( );
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "historical arsenal source pickup export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "historical arsenal source pickup export failed" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	for ( int index = 0; index < runners.Num( ); ++index ) {
@@ -11511,24 +11511,24 @@ static void TestJK2ArsenalPickupMap( ) {
 		   "source count, difficulty, activation or acquisition target lost" );
 	runners[ 0 ].arsenalPickupSlot = 2;
 	testFile_t invalid;
-	Check( !WriteCollisionMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalid, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "invalid native arsenal slot was silently emitted" );
 	runners[ 0 ].arsenalPickupSlot = 12;
 	runners[ 0 ].arsenalAmmoOnly   = true;
 	testFile_t invalidAmmo;
-	Check( !WriteCollisionMap( bsp, 0, invalidAmmo, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidAmmo, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "unsupported source ammo-only slot was silently emitted" );
 	runners[ 0 ].arsenalPickupSlot	= 3;
 	runners[ 0 ].arsenalAmmoOnly	= false;
 	runners[ 0 ].arsenalPickupCount = -1;
 	testFile_t signedCount;
-	Check( WriteCollisionMap( bsp, 0, signedCount, settings, report ), "signed source ammo count rejected" );
+	Check( WriteMap( bsp, 0, signedCount, settings, report ), "signed source ammo count rejected" );
 	signedCount.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( signedCount.bytes.Ptr( ) ), "\"count\" \"-1\"" ) != NULL,
 		   "signed source ammo count lost" );
 	runners[ 0 ].arsenalPickupCount = -1000001;
 	testFile_t invalidCount;
-	Check( !WriteCollisionMap( bsp, 0, invalidCount, settings, report ) && report.error == MAP_BAD_INPUT,
+	Check( !WriteMap( bsp, 0, invalidCount, settings, report ) && report.error == MAP_BAD_INPUT,
 		   "out-of-range source ammo count was silently emitted" );
 }
 

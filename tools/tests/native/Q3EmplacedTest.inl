@@ -28,7 +28,7 @@ static void TestEmplacedGuns( ) {
 		}
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "emplaced gun conversion failed" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "emplaced gun conversion failed" );
 		output.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		Check( strstr( text, "\"name\" \"q3_emplaced_1\"" ) && strstr( text, "\"origin\" \"10 200 30\"" ) &&
@@ -63,7 +63,7 @@ static void TestEmplacedGuns( ) {
 				   "missing E-Web mount or callback" );
 			settings.installedGuns = true;
 			testFile_t installed;
-			Check( WriteCollisionMap( bsp, 0, installed, settings, report ), "installed gun export failed" );
+			Check( WriteMap( bsp, 0, installed, settings, report ), "installed gun export failed" );
 			installed.bytes.Append( 0 );
 			const char *bank = reinterpret_cast<const char *>( installed.bytes.Ptr( ) );
 			Check( !strstr( bank, "fixture_emplaced" ) && !strstr( bank, "fixture_eweb" ) &&

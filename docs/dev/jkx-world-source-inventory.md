@@ -89,7 +89,7 @@ Yavin1b pairs 328/329 and 325/326 retain distinct script runners and damage brus
 
 `STARTOFF | BLOCKCHECK` collision-only usable brushes opt into native AAS generation. `jkxToggleFloor` reserves the hidden volume with an AAS obstacle and releases it on show. Its restore rebuilds the transient obstacle from saved visibility. Check with `tools/tests/jkx_yavin_companion.py --trees runner` using the staged Academy cast.
 
-Yavin1 entity 13 is a suspended no-glow player saber. ReadAcademyScenery keeps its authored origin and angles and WriteCollisionMap emits a noninteractive cinematic prop for the current fixed Jaden loadout. Interactive pickup variants remain separate.
+Yavin1 entity 13 is a suspended no-glow player saber. ReadAcademyScenery keeps its authored origin and angles and WriteMap emits a noninteractive cinematic prop for the current fixed Jaden loadout. Interactive pickup variants remain separate.
 
 Academy planar batches may contain different UVs at coincident vertices. TexturedBrushSide retains the whole-batch fit where valid, otherwise uses positive overlap of the facing triangles clipped to the original hull. Yavin1 brushes 5055 and 5070 now give distinct UVs at the shared edge of face 238. jkx_yavin_scenery.py checks both and the compiled material families.
 
@@ -2241,7 +2241,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Handle barrel and small cargo destruction](#scope-world-cargo-death)
 
-- **JK2SP** · partial · `world.cargo-death.sp.owner1` · `src/game/Misc.cpp:idDamagable::BecomeBroken`. WriteCollisionMap emits cargo and named drop targets for health, shield, bacta and batteries. BecomeBroken triggers the release once. Other barrel variants need a separate model and drop check.
+- **JK2SP** · partial · `world.cargo-death.sp.owner1` · `src/game/Misc.cpp:idDamagable::BecomeBroken`. WriteMap emits cargo and named drop targets for health, shield, bacta and batteries. BecomeBroken triggers the release once. Other barrel variants need a separate model and drop check.
 - **JK3SP** · missing. ReadAcademyScenery does not create cargo drops for misc_model_cargo_small. The Outcast cargo bundle is reached through PrepareCampaignRunners.
 
 ### Implementation world-counter
@@ -3157,7 +3157,7 @@ Both multiplayer TossClientWeapon paths use the same weapon quantity, reserve an
 
 ### W2 dropped item contact
 
-Raven 85f5846 and d71d53e G_RunItem both test the impact origin against no-drop contents before settling. [WriteCollisionMap](../../src/tools/q3converter/Q3Map.cpp "WriteCollisionMap") retains the world brush planes as passive idTrigger volumes, separately from any blocking policy. Existing maps require reconversion for these volumes. [RunItem](../../src/game/jkx/entity/ItemMotion.inl "idItem::RunItem") receives the first native collision after evaluation. It checks the precise volume, returns flags or retires other items, checks lost support and applies the SP embedded and zero-gravity branches or MP resting snap. No new save or packet fields. JK3MP def_toss bindings exist since 82770c61f. OpenJK's later saber item rotation is outside the pinned contact rule.
+Raven 85f5846 and d71d53e G_RunItem both test the impact origin against no-drop contents before settling. [WriteMap](../../src/tools/q3converter/Q3Map.cpp "WriteMap") retains the world brush planes as passive idTrigger volumes, separately from any blocking policy. Existing maps require reconversion for these volumes. [RunItem](../../src/game/jkx/entity/ItemMotion.inl "idItem::RunItem") receives the first native collision after evaluation. It checks the precise volume, returns flags or retires other items, checks lost support and applies the SP embedded and zero-gravity branches or MP resting snap. No new save or packet fields. JK3MP def_toss bindings exist since 82770c61f. OpenJK's later saber item rotation is outside the pinned contact rule.
 
 The bounds and contact decision fixture is ItemMotionTest.inl. Q3BspTest repeats the same source hull with the no-drop bit and checks unchanged collision classes. W9 must check live support removal, flag return and embedded drops with converted volumes. Native Q4 step integration remains responsible for trace timing.
 
@@ -4848,7 +4848,7 @@ lightning and slime. Neither Outcast nor multiplayer requests this SP
 bank. See [effect graph contracts](jkx-presentation-source-inventory.md#q6-title-effect-graphs).
 
 The same mappings include two earlier converter edits. In
-`WriteCollisionMap` (`db55ec200`), the runner frame flag controls
+`WriteMap` (`db55ec200`), the runner frame flag controls
 `shader_frames`. In `ArenaAnnouncements` (`6927e9b7f`), the title selects
 the protocol or Mothma cues through `InterfaceCue`. Neither changes
 which actors can trigger a breakable or which title owns the debris.

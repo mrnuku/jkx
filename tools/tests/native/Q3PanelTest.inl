@@ -21,7 +21,7 @@ static void TestPanelTurrets( ) {
 		settings.assetNamespace	   = academy ? "jk3" : "jk2";
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "panel turret map conversion failed" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "panel turret map conversion failed" );
 		output.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		if ( mp ) {

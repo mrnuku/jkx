@@ -3632,7 +3632,7 @@ static bool WriteDistanceCull( mapWriter_t &out, const mapSettings_t &settings, 
 		   WriteTargetString( out, *settings.entities, 0, "distanceCull", "distanceCull" );
 }
 
-bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
 	mapReport_t asteroidDeclarations;

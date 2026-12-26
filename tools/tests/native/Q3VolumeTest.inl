@@ -305,7 +305,7 @@ static void TestFighterTrain( fixture_t fixture ) {
 		settings.scriptRunnerCount	   = 2;
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "train fighter conversion" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "train fighter conversion" );
 		output.bytes.Append( 0 );
 		const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		const char *ship	 = strstr( map, "\"name\" \"q3_mover_1\"" );
@@ -360,7 +360,7 @@ static void TestBreakableChunks( fixture_t fixture ) {
 		settings.scriptRunnerCount = 1;
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "prop chunk conversion" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "prop chunk conversion" );
 		output.bytes.Append( 0 );
 		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		if ( settings.multiplayerArena ) {
@@ -423,7 +423,7 @@ static void TestSiegeHealing( fixture_t fixture ) {
 		}
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Siege repair receiver conversion" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "Siege repair receiver conversion" );
 		output.bytes.Append( 0 );
 		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		if ( settings.multiplayerArena ) {
@@ -507,7 +507,7 @@ static void TestAsteroidField( fixture_t fixture ) {
 		settings.asteroidDefs = &defs;
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "asteroid field conversion" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "asteroid field conversion" );
 		output.bytes.Append( 0 );
 		defs.bytes.Append( 0 );
 		const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -609,7 +609,7 @@ static void TestLightningVolumes( fixture_t fixture ) {
 		settings.volumeCues		  = &cues;
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "lightning volume conversion" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "lightning volume conversion" );
 		output.bytes.Append( 0 );
 		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		if ( variant != 3 ) {
@@ -675,7 +675,7 @@ static void TestSilentSpeaker( fixture_t fixture ) {
 	settings.scriptRunnerCount = 1;
 	testFile_t output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "silent Academy MP speaker conversion" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "silent Academy MP speaker conversion" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *speaker = strstr( map, "\"name\" \"q3_noise_1\"" );
@@ -1094,7 +1094,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		settings.retainedLights = &lights;
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		Check( ( strstr( map, "\"snd_object_hit\" \"sound/fixture/objects/hit\"" ) != NULL ) == !mp &&
@@ -1113,7 +1113,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		testFile_t			  markerFile;
 		mapReport_t			  markerReport;
 		Check( markerBsp.Open( markerBytes.Ptr( ), markerBytes.Num( ) ) &&
-				   WriteCollisionMap( markerBsp, 0, markerFile, settings, markerReport ),
+				   WriteMap( markerBsp, 0, markerFile, settings, markerReport ),
 			   "weather marker export" );
 		markerFile.bytes.Append( 0 );
 		const char *markerMap = reinterpret_cast<const char *>( markerFile.bytes.Ptr( ) );
@@ -1356,7 +1356,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		settings.academyScene	  = true;
 		testFile_t	output;
 		mapReport_t report;
-		Check( !WriteCollisionMap( bad, 0, output, settings, report ) && report.error == MAP_BAD_INPUT,
+		Check( !WriteMap( bad, 0, output, settings, report ) && report.error == MAP_BAD_INPUT,
 			   "invalid volume accepted" );
 	}
 	fixture.lumps[ LUMP_ENTITIES ].Clear( );

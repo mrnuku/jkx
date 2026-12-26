@@ -515,7 +515,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m139"></a>M139 | [`CG_DrawHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L748), [`CG_DrawAmmo`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L344) | [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::DrawClassicHud") |
 | <a id="m140"></a>M140 | [`G_MissileImpact`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L550), [`G_RunMissile`](../../references/OpenJK/codeJK2/game/g_missile.cpp#L1166) | [`idProjectile::Collide`](../../src/game/Projectile.cpp "idProjectile::Collide@2"), [`idProjectile::RedirectSaberBolt`](../../src/game/Projectile.cpp "idProjectile::RedirectSaberBolt") |
 | <a id="m141"></a>M141 | [`G_Damage`](../../references/OpenJK/codeJK2/game/g_combat.cpp#L4794) | [`idPlayer::DamageAtContact`](../../src/game/Player.cpp "idPlayer::DamageAtContact"), [`ApplySaberDamage`](../../src/game/jkx/weapon/SaberMoveController.cpp "ApplySaberDamage"), [`SaberDamage`](../../src/game/jkx/ai/GalakShield.h "SaberDamage") |
-| <a id="m142"></a>M142 | [`SP_func_breakable`](../../references/OpenJK/codeJK2/game/g_breakable.cpp#L382) | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp "PrepareCampaignRunners"), [`WriteCollisionMap`](../../src/tools/q3converter/Q3Map.cpp "WriteCollisionMap") |
+| <a id="m142"></a>M142 | [`SP_func_breakable`](../../references/OpenJK/codeJK2/game/g_breakable.cpp#L382) | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp "PrepareCampaignRunners"), [`WriteMap`](../../src/tools/q3converter/Q3Map.cpp "WriteMap") |
 
 ## Inventory coverage
 
@@ -2412,7 +2412,7 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| — | [`WriteCollisionMap`](../../src/tools/q3converter/Q3Map.cpp "WriteCollisionMap") | [M142](#m142) · Retained · asset conversion |
+| — | [`WriteMap`](../../src/tools/q3converter/Q3Map.cpp "WriteMap") | [M142](#m142) · Retained · asset conversion |
 
 ### [src/tools/q3converter/Q3Map.h](../../src/tools/q3converter/Q3Map.h)
 

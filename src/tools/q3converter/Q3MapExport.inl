@@ -294,7 +294,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		} else if ( i == 1 ) {
 			idFile_Memory buffer;
 			idFile &destination = rules.finalEdits ? static_cast<idFile &>( buffer ) : *static_cast<idFile *>( file );
-			success				= WriteCollisionMap( bsp, modelIndex, destination, settings, mapReport );
+			success				= WriteMap( bsp, modelIndex, destination, settings, mapReport );
 			if ( success && ( mapReport.vehicleCount || mapReport.deferredVehicles ) ) {
 				common->Printf( "jkxQ3Convert: mobile actors %d deferred %d\n", mapReport.vehicleCount,
 								mapReport.deferredVehicles );

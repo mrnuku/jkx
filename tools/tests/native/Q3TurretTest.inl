@@ -8,7 +8,7 @@ static void TestInstalledTurrets( const bspView_t &bsp, mapSettings_t settings )
 	settings.installedGuns = true;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "installed campaign turret conversion failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "installed campaign turret conversion failed" );
 	output.bytes.Append( 0 );
 	const char *text  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *title = settings.assetNamespace;
@@ -70,7 +70,7 @@ static void TestMapTurrets( ) {
 		settings.assetNamespace	   = academy ? "jk3" : "jk2";
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "autonomous turret conversion failed" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "autonomous turret conversion failed" );
 		output.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		if ( mp && !academy ) {

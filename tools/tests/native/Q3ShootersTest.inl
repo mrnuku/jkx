@@ -35,7 +35,7 @@ static void TestShooters( ) {
 		settings.scriptRunnerCount = mp ? 0 : 1;
 		testFile_t	output;
 		mapReport_t report;
-		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "shooter map conversion failed" );
+		Check( WriteMap( bsp, 0, output, settings, report ), "shooter map conversion failed" );
 		output.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		Check( !strstr( text, "stub_rocket" ) && !strstr( text, "stub_grenade" ) &&
@@ -51,7 +51,7 @@ static void TestShooters( ) {
 		if ( academy && !mp ) {
 			settings.installedGuns = true;
 			testFile_t installed;
-			Check( WriteCollisionMap( bsp, 0, installed, settings, report ), "installed shooter export failed" );
+			Check( WriteMap( bsp, 0, installed, settings, report ), "installed shooter export failed" );
 			installed.bytes.Append( 0 );
 			const char *bank = reinterpret_cast<const char *>( installed.bytes.Ptr( ) );
 			Check( strstr( bank, "\"def_emplaced_projectile\" \"jk3_turret_chair_projectile\"" ) &&

@@ -506,7 +506,7 @@ struct mapSettings_t {
 	const char *jk2PlayerDefinition = NULL;
 	bool		  academyScene																					= false;
 	// Optional source metadata for typed collision-helper declarations. When set,
-	// WriteCollisionMap requires the same BSP instance used by this declaration set.
+	// WriteMap requires the same BSP instance used by this declaration set.
 	const bspView_t	   *surfaceSource	= NULL;
 	const char		   *sourceBspSha256 = NULL;
 	geometrySettings_t geometry;
@@ -598,7 +598,7 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 // Writes a world collision map and optional zero-origin static render model.
 // Activates supplied player-start markers, not source campaign logic or portals.
 // The caller owns transactions and must discard partial output on failure.
-bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
+bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report );
 // Writes the brush-only entity used to compile an external native collision model.
 bool WriteBrushCollisionEntity( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
