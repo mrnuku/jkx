@@ -1456,13 +1456,31 @@ Native BSP and material fixtures, 14 archive cases and six catalog
 checks passed. Eleven mappings and fourteen sharing endpoints were
 reviewed. Check mounted gameplay in Q9.
 
-Continue the Q6 ownership check with the separate ceiling turret
-rig, damaged mesh and its callers. Trace Yavin1b's
-`models/jk3/map_objects/desert/rock.md3` alongside the title-owned
-`rock.lwo`. Check the consuming format and transform before changing
-either path. Keep scaled placement derivatives separate from the
-original asset. Check cross-title ownership of the identical generated
-chair phases alongside the other repeated derived images.
+Q6 [ceiling turrets and static placements](../jkx-world-source-inventory.md#q6-ceiling-turrets-and-static-placements)
+now bind both campaign turret families before BSP selection. Kejim
+Post uses eleven existing retail models across 24 placements, including
+three breakable gas tanks. Yavin1b entity 562 uses the title-owned
+`models/jk3/map_objects/desert/rock.lwo` and retains its single frame.
+Scaled derivatives remain separate. The native converter writes the
+consumers directly. Do not use setup recipes to rename or copy assets
+for obsolete paths.
+
+Combined install `20261226T024813.217262Z` produced 45,726 members in
+17 packs, down 53 entries and 92,553 bytes on disk. The first comparison
+identified the default Outcast wreck's different normals. The installed
+wreck matches the playable Post mesh exactly after reversing its two
+material tags. The standalone wreck retains its own checked digest.
+Both native fixtures and 14 archive cases passed. The staged client
+`bcfec46b590a` and game module `27a9c20bd2e8` matched the linked build.
+Retained run `20261226T025404.339349Z` passed the five-map comparison
+with 56 relocated scenery members and reopened offline in 3.437 seconds.
+Four mappings and six sharing reviews were refreshed. Q9 still needs
+live turret and breakable checks.
+
+Continue Q6 with the three security-code JPEGs and three Mon Mothma
+RoQs. Bind the actual retail members in the objective and video
+material writers and retain RoQ validation. Check cross-title ownership
+of identical generated chair phases alongside other derived images.
 
 #### Q7 mounted map compilation
 
