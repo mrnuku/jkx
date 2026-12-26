@@ -1310,9 +1310,12 @@ aliases to recipes.
 Q6 [tracked materials](../jkx-presentation-source-inventory.md#q6-tracked-materials)
 now resolve the 40 explosion, turret, probe and optics image copies
 through the native converter. The loose comparison passed all 59
-bindings. Package qualification must verify the shared bank ordering,
-title ownership and offline restart. Keep the Academy-only mask gap
-separate from conversion of available retail members.
+bindings. Combined install and offline restart passed in
+`20261226T004849.645125Z`. The 17 packs shrank by 1,584,236 bytes.
+The new audit found 62 exact copies among 386 generated images
+(1,228,727 uncompressed bytes). Continue with the generated declaration
+consumers and the tracked weapon, Force and saber stages listed above.
+Keep the Academy-only mask gap separate from available retail inputs.
 Keep genuine derivatives, custom namespaces and standalone
 exports. Repeated generated reflection faces and Kejim light ramps
 require separate ownership checks. Mounted rendering remains part
