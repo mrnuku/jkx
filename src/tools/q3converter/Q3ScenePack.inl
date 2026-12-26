@@ -555,8 +555,11 @@ static bool ExportItemModels( const char *base, assetSet_t &assets, sceneStore_t
 			work -= shaders.Diagnostic( ).references;
 		}
 		const placedMd3Export_t placed = { pose, assets, 0, work, output, bound[ i ].extents, &shaders };
+		const int				expected = ConversionContext( ).animatedScenery.GetInt( items[ i ] );
+		int						frames	 = 0;
 		if ( ( limits.cancelled && limits.cancelled( limits.context ) ) ||
-			 !ExportStaticMd3( base, items[ i ], NULL, NULL, NULL, &placed, true ) ) {
+			 !ExportStaticMd3( base, items[ i ], NULL, NULL, NULL, &placed, true, expected ? &frames : NULL ) ||
+			 frames != expected ) {
 			common->Warning( "jkxQ3Convert: could not bind model %s", items[ i ].c_str( ) );
 			return false;
 		}
@@ -574,9 +577,9 @@ static bool StageItemModels( publication_t &transaction, productIndex_t &index, 
 			paths.Append( products[ i ] );
 		}
 	}
-	if ( !StageOutputs( transaction, index, store, paths, idStr( "assets_" ) + title + "1.pk4", title, "items+chunks",
-						HandlerVersion( "md3" ) + HandlerVersion( "ghoul_mesh" ) +
-							HandlerVersion( "material_stages" ) ) ) {
+	if ( !StageOutputs(
+			 transaction, index, store, paths, idStr( "assets_" ) + title + "1.pk4", title, "items+chunks+scenery",
+			 HandlerVersion( "md3" ) + HandlerVersion( "ghoul_mesh" ) + HandlerVersion( "material_stages" ) ) ) {
 		return false;
 	}
 	for ( int i = 0; i < paths.Num( ); ++i ) {
@@ -639,6 +642,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 							context.installedSounds.GetNumKeyVals( ) );
 			common->Printf( "jkxQ3Convert: %s reused %d retail item bindings\n", title, context.itemUses );
 			common->Printf( "jkxQ3Convert: %s reused %d retail chunk bindings\n", title, context.chunkUses );
+			common->Printf( "jkxQ3Convert: %s reused %d retail scenery bindings\n", title, context.sceneryUses );
 			common->Printf( "jkxQ3Convert: %s reused %d decoded samples, %d independent conversions\n", title,
 							media.hits, media.misses );
 		}

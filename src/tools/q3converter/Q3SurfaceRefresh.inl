@@ -322,6 +322,10 @@ static bool StaticRetailModel( const char *member ) {
 	return ItemModel( member ) || ChunkModel( member );
 }
 
+static bool SceneryModel( const char *member ) {
+	return !idStr::Icmpn( member, "models/map_objects/", 19 ) && idStr::CheckExtension( member, ".md3" );
+}
+
 // Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
 static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
 	idStr path = outputNamespace.academy || StaticRetailModel( member ) || WeaponPickup( member )

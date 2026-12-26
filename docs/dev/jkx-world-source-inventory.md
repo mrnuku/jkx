@@ -4741,6 +4741,24 @@ order without relighting the pulse. The material fixture checks pass
 count, blend, frequency, phase and the absence of generated specular.
 This does not qualify masked or translucent overlays.
 
+### Q6 scenery model ownership
+
+The native planner visits winning `models/map_objects/*.md3` members
+without consulting BSP placements. It reads the original mesh, resolves
+shader definitions and implicit images, and attaches frame, reflection
+and mounted glow inputs after shared image keys are final. One-frame
+props use LWO. Animated models retain the retail MD3 frame and tag data.
+The existing reader and writer validate the geometry. A setup product
+keeps the existing retail hierarchy, including Academy's title prefix.
+
+A scene may reuse a binding only with compatible source root, title,
+transform, remaps, format and playback scale. Static poses, animation
+variants and scene-derived geometry retain their own execution paths.
+The planner records unsupported material operations against the model,
+shader and source line. Those models remain load jobs pending native
+material support. A required binding still has to pass strict export.
+No installation recipe rewrites a model path.
+
 ### Q6 debris model ownership
 
 The W8 arena binding in `c83d77ff3` records each original surface and

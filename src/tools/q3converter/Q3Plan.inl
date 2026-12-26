@@ -7,7 +7,7 @@ enum conversionTier_t {
 };
 
 static bool SetupModel( const char *member ) {
-	return StaticRetailModel( member ) || WeaponPickup( member );
+	return StaticRetailModel( member ) || WeaponPickup( member ) || SceneryModel( member );
 }
 
 static int ProductTier( const inventoryPlan_t &plan, const char *member ) {
@@ -128,9 +128,15 @@ class sourcePlan_t {
 		return true;
 	}
 
+	struct modelBinding_t {
+		idStr	  output;
+		idStrList sources;
+	};
+
 	bool Discover( bool mediaOnly, idStrList *items = NULL ) {
+		idList<modelBinding_t> bindings;
 		const bspSettings_t &limits = ConversionContext( ).limits;
-		int					 rejected = 0;
+		int					   rejected = 0;
 		for ( int i = 0; i < assets.Count( ); ++i ) {
 			const archiveView_t *archive = assets.Archive( i );
 			for ( int j = 0; j < archive->Count( ); ++j ) {
@@ -153,11 +159,12 @@ class sourcePlan_t {
 				if ( strcmp( plan.disposition, "copy" ) && strcmp( plan.disposition, "convert" ) ) {
 					continue;
 				}
-				if ( items && SetupModel( entry->name ) ) {
+				const bool scenery = SceneryModel( entry->name );
+				if ( items && SetupModel( entry->name ) && !scenery ) {
 					items->Append( entry->name );
 				}
-				if ( mediaOnly && strcmp( plan.disposition, "copy" ) && strcmp( plan.reason, "wave_pcm" ) &&
-					 strcmp( plan.reason, "decode_mp3" ) ) {
+				if ( mediaOnly && !( items && scenery ) && strcmp( plan.disposition, "copy" ) &&
+					 strcmp( plan.reason, "wave_pcm" ) && strcmp( plan.reason, "decode_mp3" ) ) {
 					continue;
 				}
 				idList<byte> bytes;
@@ -167,6 +174,26 @@ class sourcePlan_t {
 						return false;
 					}
 					continue;
+				}
+				bool supported = true;
+				if ( scenery || ( !mediaOnly && !strcmp( plan.reason, "md3" ) && SetupModel( entry->name ) ) ) {
+					int			   frames = 0;
+					modelBinding_t binding;
+					if ( !ModelDependencies( entry->name, bytes, frames, supported, binding.sources ) ) {
+						common->Warning( "jkxQ3Convert: incomplete model dependencies for %s", entry->name );
+						return false;
+					}
+					if ( items ) {
+						if ( supported ) {
+							if ( frames > 1 ) {
+								ConversionContext( ).animatedScenery.SetInt( entry->name, frames );
+							}
+							items->Append( entry->name );
+						}
+						continue;
+					}
+					binding.output = Key( entry->name );
+					bindings.Append( binding );
 				}
 				const bool image = !strcmp( plan.type, "image" );
 				// Only unmodified base images can share by source identity.
@@ -181,8 +208,9 @@ class sourcePlan_t {
 				const idStr key = Key( entry->name );
 				char		digest[ 65 ];
 				HashSourceBytes( bytes, digest );
-				if ( !graph.Add( key, entry->name, plan.reason, ProductTier( plan, entry->name ) ) ||
-					 !BindProduct( graph, title, key, digest, plan.disposition ) ) {
+				if ( !graph.Add( key, entry->name, plan.reason,
+								 supported ? ProductTier( plan, entry->name ) : LOAD_TIER ) ||
+					 !BindProduct( graph, title, key, digest, supported ? plan.disposition : "unsupported_shader" ) ) {
 					return false;
 				}
 				if ( mediaOnly ) {
@@ -201,6 +229,15 @@ class sourcePlan_t {
 						 !BindProduct( graph, title, enhanced, digest, "optional" ) ) {
 						return false;
 					}
+				}
+			}
+		}
+		// Only now are the canonical keys for shared image winners final.
+		for ( int i = 0; i < bindings.Num( ); ++i ) {
+			const modelBinding_t &binding = bindings[ i ];
+			for ( int j = 0; j < binding.sources.Num( ); ++j ) {
+				if ( !graph.Require( binding.output, Key( binding.sources[ j ] ) ) ) {
+					return false;
 				}
 			}
 		}
@@ -250,18 +287,101 @@ class sourcePlan_t {
 							 int( diagnostic.error ) );
 			return false;
 		}
+		idStrList images;
+		if ( !CollectImages( name, plan, images ) ) {
+			return false;
+		}
+		for ( int i = 0; i < images.Num( ); ++i ) {
+			if ( !graph.Require( binding, Key( images[ i ] ) ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	bool CollectImage( const char *path, bool video, const char *name, idStrList &images ) {
+		assetReference_t image;
+		if ( !( video ? assets.Find( path, image ) : assets.Image( path, image ) ) ) {
+			common->Warning( "jkxQ3Convert: missing %s required by %s", path, name );
+			return false;
+		}
+		if ( !image.builtin ) {
+			images.AddUnique( image.name );
+		}
+		return true;
+	}
+
+	bool CollectImages( const char *name, const materialPlan_t &plan, idStrList &images ) {
 		for ( int i = 0; i < plan.stages.Num( ); ++i ) {
 			const materialStage_t &stage = plan.stages[ i ];
 			for ( int frame = 0; frame < stage.frameCount; ++frame ) {
-				const char		*path = stage.FrameImage( frame );
-				assetReference_t image;
-				if ( !( stage.video ? assets.Find( path, image ) : assets.Image( path, image ) ) ) {
-					common->Warning( "jkxQ3Convert: missing %s required by %s", path, name );
+				if ( !CollectImage( stage.FrameImage( frame ), stage.video, name, images ) ) {
 					return false;
 				}
-				if ( !image.builtin && !graph.Require( binding, Key( image.name ) ) ) {
+			}
+		}
+		if ( plan.mountedGlowImage[ 0 ] && !CollectImage( plan.mountedGlowImage, false, name, images ) ) {
+			return false;
+		}
+		return !plan.nativeReflectionImage[ 0 ] || CollectImage( plan.nativeReflectionImage, false, name, images );
+	}
+
+	bool ModelDependencies( const char *source, const idList<byte> &bytes, int &frames, bool &supported,
+							idStrList &sources ) {
+		const bspSettings_t &limits = ConversionContext( ).limits;
+		if ( !library.IsValid( ) && !library.Open( assets ) ) {
+			return false;
+		}
+		bspSettings_t  decode = limits;
+		const uint64_t held	  = library.MemoryBytes( ) + assets.MemoryBytes( ) + bytes.NumAllocated( );
+		if ( held >= decode.memoryLimit ) {
+			return false;
+		}
+		decode.memoryLimit -= size_t( held );
+		idList<surfaceMesh_t> meshes;
+		if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), decode, meshes, SceneryModel( source ) ? &frames : NULL ) ) {
+			return false;
+		}
+		materialSettings_t settings;
+		settings.limits						   = decode;
+		settings.academyWater				   = outputNamespace.academy;
+		settings.entityShaderClock			   = true;
+		settings.assumeZeroEntityTextureOffset = true;
+		idStrList inspected;
+		for ( int i = 0; i < meshes.Num( ); ++i ) {
+			char normalized[ 512 ];
+			if ( !archiveView_t::Normalize( meshes[ i ].shader.name, normalized ) ) {
+				return false;
+			}
+			if ( inspected.FindIndex( normalized ) >= 0 ) {
+				continue;
+			}
+			inspected.Append( normalized );
+			const libraryDefinition_t *definition = library.Definition( library.FindModelShader( normalized ) );
+			materialDiagnostic_t	   diagnostic;
+			materialPlan_t			   plan;
+			if ( definition ) {
+				const libraryFile_t *file = library.File( definition->file );
+				if ( !file ) {
 					return false;
 				}
+				sources.AddUnique( file->source.name );
+				if ( !PlanMaterial( file->view, definition->shader, settings, plan, diagnostic ) ) {
+					// Keep unsupported scenery visible to the load planner. A scene
+					// requiring this binding must still pass the normal strict exporter.
+					if ( diagnostic.error != MATERIAL_UNSUPPORTED || !SceneryModel( source ) ) {
+						return false;
+					}
+					common->Warning( "jkxQ3Convert: deferred %s, unsupported shader %s (%s line %d)", source,
+									 normalized, file->source.name, diagnostic.line );
+					supported = false;
+					continue;
+				}
+			} else if ( !PlanImplicitMaterial( normalized, settings, plan, diagnostic ) ) {
+				return false;
+			}
+			if ( !CollectImages( normalized, plan, sources ) ) {
+				return false;
 			}
 		}
 		return true;

@@ -17,6 +17,8 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
+from jkx_sources import retail_archives
+from jkx_conversion_plan import deferred_scenery
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
     check_contact_audio, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
@@ -245,6 +247,63 @@ def check_interface_images(files, owners, title):
         for slot in slots:
             if owners.get(slot) not in {f"assets_{title}0.pk4", SHARED}:
                 raise ValueError(f"{key} uses non-retail image {slot}")
+
+
+def check_scenery(root, title, base):
+    """Compare every setup mesh with the effective retail inventory without selecting maps."""
+    prefix = "models/map_objects/"
+    target = "models/jk3/map_objects/" if title == "jk3" else prefix
+    expected = set()
+    animated = 0
+    with ExitStack() as stack:
+        sources = {}
+        for path in retail_archives(base, title):
+            source = stack.enter_context(ZipFile(path))
+            for entry in source.infolist():
+                name = entry.filename.casefold().replace("\\", "/")
+                if name.startswith(prefix) and name.endswith(".md3"):
+                    sources[name] = source, entry
+        models = stack.enter_context(ZipFile(root / f"assets_{title}1.pk4"))
+        deferred = deferred_scenery(title)
+        for name, (source, entry) in sources.items():
+            if name in deferred:
+                continue
+            original = source.read(entry)
+            frames = int.from_bytes(original[76:80], "little")
+            stem = target + name[len(prefix):-4]
+            key = stem + (".md3" if frames > 1 else ".lwo")
+            expected.add(key)
+            mesh = models.read(key)
+            if frames > 1:
+                # Only the shader names may change. Frame poses, tags, indices
+                # and the rest of each original surface must remain identical.
+                animated += 1
+                offset = int.from_bytes(original[100:104], "little")
+                cursor = 0
+                tags = []
+                for _ in range(int.from_bytes(original[84:88], "little")):
+                    shader = offset + int.from_bytes(original[offset + 92:offset + 96], "little")
+                    if mesh[cursor:shader] != original[cursor:shader]:
+                        raise ValueError(f"Changed animation data in {key}")
+                    tags.append(mesh[shader:shader + 64].split(b"\0")[0])
+                    cursor = shader + 64
+                    offset += int.from_bytes(original[offset + 104:offset + 108], "little")
+                if mesh[cursor:] != original[cursor:]:
+                    raise ValueError(f"Changed final surface in {key}")
+            else:
+                if mesh[:4] != b"FORM" or mesh[8:16] != b"LWO2TAGS":
+                    raise ValueError(f"Invalid scenery LWO in {key}")
+                tags = list(filter(None, mesh[20:20 + int.from_bytes(mesh[16:20], "big")].split(b"\0")))
+            if not tags:
+                raise ValueError(f"No surface bindings in {key}")
+            for tag in set(tags):
+                match = re.fullmatch(rf"textures/{title}/(md3_[0-9a-f]{{8}}_md3_\d+)/material", tag.decode())
+                if not match or tag not in models.read(f"materials/{title}/{match[1]}.mtr"):
+                    raise ValueError(f"Missing material {tag!r} in {key}")
+        actual = {name for name in models.namelist() if name.startswith(target) and name.endswith((".lwo", ".md3"))}
+        if actual != expected or (len(expected), animated) != ((144, 2) if title == "jk2" else (401, 15)):
+            raise ValueError(f"Unexpected {title} scenery coverage {len(actual)}, {animated} animated")
+    return {"static": len(expected) - animated, "animated": animated}
 
 
 def check_chunk_owners(files, owners, title):
@@ -677,6 +736,7 @@ def worker(q4, base, profile, logs, label, title, titles, install=False):
         if base is not None:
             result["audio"] = check_audio_reuse(log, title)
             result["items"] = check_item_reuse(log, title)
+            result["scenery"] = check_scenery(profile / "jkx/products", title, base)
         loose = [key for key, _ in scene_files(profile / "jkx")]
         if loose:
             raise RuntimeError(f"{label} left loose files: {loose[:5]}")
@@ -1033,6 +1093,7 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
                 prepared = child_log.read_text(encoding="utf-8", errors="replace")
                 result["audio"] = check_audio_reuse(prepared, titles[-1])
                 result["items"] = check_item_reuse(prepared, titles[-1])
+                result["scenery"] = {title: check_scenery(root, title, bases[title]) for title in titles}
             result.update(inspect_products(root, titles, install=True, mounted=True))
             if label == "parent" and any(references):
                 result["comparison"] = compare_exports(root, result["packs"], *references)

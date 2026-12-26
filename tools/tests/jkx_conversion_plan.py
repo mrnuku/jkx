@@ -14,10 +14,26 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root
 
 
+# Known unsupported retail shader combinations, checked against both the
+# native job graph and the actual pack. Never consumed by the converter.
+def deferred_scenery(title):
+    names = {
+        "jk2": """doom/antenna imp_mine/con1 nar_shaddar/jabacam nar_shaddar/podbod yavin/glowlight""",
+        "jk3": """factory/bomb_new factory/bomb_new_deact factory/catw2_b factory/f_gen factory/s_crane02
+                  factory/s_crate_03 factory/s_crate_03_2x factory/s_tank_large h_evil/alcove_mech h_evil/wall_mech
+                  hoth/bacta_tank hoth/bacta_tank_1 hoth/infirmary_table2 hoth/turret_all
+                  hoth/turret_bottom hoth/turret_top hoth/turret_top_new korriban/beam_statue korriban/beam_statue_top
+                  rift/crystal_lamp rift/crystal_pilar rift/crystal_pilar_b rift/crystal_wall
+                  rift/crystal_wall_lamp rift/statue rocky_ruins/mech
+                  rocky_ruins/bone_pile roof_top/podbod taspir/control_station vjun/window""",
+    }
+    return {f"models/map_objects/{name}.md3" for name in names[title].split()}
+
+
 def check(report, title):
     producers = set()
     members = set()
-    rigid = set()
+    setup_models = set()
     pickups = {f"models/weapons2/{name}.glm" for name in
                ("blaster_r/blaster_w", "heavy_repeater/heavy_repeater_w", "merr_sonn/merr_sonn_w")}
     inventory = report.with_name(f"{title}_inventory.tsv")
@@ -28,11 +44,12 @@ def check(report, title):
             if item["disposition"] in ("copy", "convert"):
                 producers.add((item["archive"], item["ordinal"], item["path"], item["reason"]))
                 path = item["path"]
-                if path in pickups or (path.startswith(("models/items/", "models/chunks/"))
+                if path in pickups or (path.startswith(("models/items/", "models/chunks/", "models/map_objects/"))
                                        and path.endswith(".md3") and path != "models/items/sphere.md3"):
-                    rigid.add(path)
-    if len(rigid) != (53 if title == "jk2" else 56):
-        raise ValueError(f"Unexpected {title} setup model inventory of {len(rigid)}")
+                    setup_models.add(path)
+    if len(setup_models) != (202 if title == "jk2" else 487):
+        raise ValueError(f"Unexpected {title} setup model inventory of {len(setup_models)}")
+    setup_models -= deferred_scenery(title)
     jobs = {}
     tiers = ("setup", "load", "background")
     last = 0
@@ -53,7 +70,7 @@ def check(report, title):
                 # Each eligible winner, even an unused asset, has one producer.
                 producers.remove((archive, ordinal, source, handler))
                 if handler in ("md3", "ghoul_mesh", "ghoul_animation"):
-                    expected_tier = "setup" if source in rigid else "load"
+                    expected_tier = "setup" if source in setup_models else "load"
                     if tier != expected_tier:
                         raise ValueError(f"{source} belongs to {expected_tier}, got {tier}")
             if any(d.casefold() not in jobs for d in deps) or len(deps) != len(set(deps)):
@@ -65,6 +82,10 @@ def check(report, title):
             last = tiers.index(tier)
     if producers:
         raise ValueError(f"Unplanned inventory member {min(producers)}")
+    for handler, source, deps in jobs.values():
+        if handler == "md3" and source in setup_models:
+            if not any(jobs[key][0] in ("tga", "jpeg", "png") for key in deps):
+                raise ValueError(f"No source images for {source}")
     scenes = {k for k in jobs if k.startswith("maps/") and k.endswith(".map")}
     expected = ("pit", "pit2", "kejim_post") if title == "jk2" else ("yavin1", "yavin1b")
     if scenes != {f"maps/{title}/{stem}.map" for stem in expected} or len(totals) != 3:
