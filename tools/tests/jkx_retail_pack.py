@@ -825,6 +825,29 @@ def check_audio_owners(files, owners, title):
             raise ValueError(f"Unnecessary sample alias {name}")
 
 
+def file_stamp(path):
+    stat = path.stat()
+    return stat.st_size, stat.st_mtime_ns, stat.st_ino
+
+
+def player_records(profile, *, seed=False):
+    """Track player data separately from the hidden worker's writable directory."""
+    player = profile / "setup/player"
+    if seed:
+        for key, data in (
+                ("baseoq4/openQ4Config.cfg", b'seta sensitivity "3.25"\n'),
+                ("jkx/savegames/Checkpoint0.save", b"Q9 preservation sentinel\0\xff"),
+                ("jkx/savegames/Checkpoint0.txt", b"Q9 checkpoint\n"),
+                ("jkx/savegames/Checkpoint0.jpg", b"Q9 thumbnail"),
+                ("jkx/savegames/Checkpoint0.save.prev", b"Q9 earlier checkpoint")):
+            path = player / key
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as stream:
+                stream.write(data)
+    return {path.relative_to(player).as_posix(): (file_stamp(path), sha256_file(path))
+            for path in player.rglob("*") if path.is_file() and not path.is_symlink()}
+
+
 def inspect_products(root, titles, install=False, *, mounted=False):
     if (root / UNRELATED).read_bytes() != NOTES:
         raise ValueError(f"Unrelated file modified in {root}")
@@ -832,6 +855,12 @@ def inspect_products(root, titles, install=False, *, mounted=False):
              if path.is_file() and path != root / "jkx-publish.lock"
              and not (mounted and path.relative_to(root).parts[0] in {"_oq4", "generated", "cache"})}
     packs = sorted(name for name in files if name.endswith(".pk4"))
+    if mounted:
+        for name in list(files):
+            leaf, marker, digest = name.partition(".damaged-")
+            if (marker and leaf in packs and re.fullmatch("[0-9a-f]{64}", digest)
+                    and not files[name].is_symlink() and sha256_file(files[name]) == digest):
+                del files[name]
     if not titles:
         if files.keys() != {UNRELATED}:
             raise ValueError(f"Unremoved installation files: {sorted(files.keys() - {UNRELATED})}")
@@ -845,9 +874,14 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         raise ValueError(f"Missing retail media packages for {titles}: {packs}")
     digests = {name: sha256_file(path) for name, path in files.items()}
     expected = [f"{digests[name]}  {name}" for name in packs]
-    if files["installation.sha256"].read_text(encoding="ascii").splitlines() != expected:
+    if files["installation.sha256"].read_bytes() != ("\n".join(expected) + "\n").encode("ascii"):
         raise ValueError(f"Incorrect installation checksums at {root}")
-    cfg = files["installation.cfg"].read_text(encoding="utf-8")
+    cfg = files["installation.cfg"].read_bytes().decode("ascii")
+    versions = re.findall(r'^compat "(jk[23])" "[a-f0-9]{64}"$', cfg, re.MULTILINE)
+    if (versions != (sorted(titles) if install else []) or not cfg.startswith("jkxMedia 2\n")
+            or not cfg.endswith("\n") or cfg.count("\n") != 1 + len(versions) + len(packs)
+            or any(not row.startswith("compat ") for row in cfg.splitlines()[1:1 + len(versions)])):
+        raise ValueError(f"Invalid installation compatibility records at {root}")
     records = re.findall(r'^pack "([^"]+)" "[a-f0-9]{64}" "([123])"$', cfg, re.MULTILINE)
     if [name for name, _ in records] != packs:
         raise ValueError(f"Package records disagree with installed files at {root}")
@@ -999,6 +1033,8 @@ def audit_media_copies(root, packs, logs, kind):
 
 
 def launch(q4, profile, cache, logs, label, command, *, timeout=1200):
+    # Independent qualification workers each own a separate writable profile.
+    command = ["+set", "win_allowMultipleInstances" if os.name == "nt" else "sys_allowMultipleInstances", "1", *command]
     engine = profile / f"jkx/logs/{label}.log"
     print(label, flush=True)
     start = time.monotonic()
@@ -1590,16 +1626,53 @@ def prepare_offline(q4, profile, logs, summary, names):
         check_cached_lighting(q4, profile, logs, summary)
 
 
-def parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare):
+def interrupted_upgrade(source, root, titles):
+    """Model a terminated worker after restoring a missing map bank but before publishing its new records."""
+    origin = (source / "setup/content/jkx").resolve(strict=True)
+    if (source not in origin.parents or (source / "setup/installer/selection.pending").exists()
+            or (origin / "jkx-publish.journal").exists()):
+        raise ValueError(f"Expected a completed isolated installation at {source}")
+    # Do not copy caches, retained .damaged-* backups, saved games, or setup settings.
+    # These are independent files, never links back to the original profile.
+    for path in [*origin.glob("*.pk4"), origin / "installation.cfg", origin / "installation.sha256"]:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Invalid source installation member: {path}")
+        shutil.copyfile(path, root / path.name)
+    installed = inspect_products(root, titles, install=True)
+    title = titles[-1]
+    target = f"maps_{title}.pk4"
+    cfg = root / "installation.cfg"
+    original = cfg.read_bytes()
+    version = re.search(rb'^compat "' + title.encode("ascii") + rb'" "([0-9a-f]{64})"$', original, re.M)
+    if not version:
+        raise ValueError(f"Missing compatibility for {title} in {source}")
+    previous = original[:version.start(1)] + bad_digest(version[1]) + original[version.end(1):]
+    cfg.write_bytes(previous)
+    (root / "installation.cfg.pending").write_bytes(original)
+    shutil.copyfile(root / "installation.sha256", root / "installation.sha256.pending")
+    hashes = installed["sha256"]
+    # Q3Publish.inl seals both metadata files, even when the expected PK4
+    # checksums are unchanged. Recovery rolls back the incomplete promotion.
+    record = (f'jkxPublish 1 ready\n"{target}" "-" "{hashes[target]}"\n'
+              f'"installation.cfg" "{sha256_file(cfg)}" "{hashes["installation.cfg"]}"\n'
+              f'"installation.sha256" "{hashes["installation.sha256"]}" "{hashes["installation.sha256"]}"\n'
+              ).encode("ascii")
+    (root / "jkx-publish.journal").write_bytes(record + f'complete "{hashlib.sha256(record).hexdigest()}"\n'.encode("ascii"))
+    return hashes, {name: file_stamp(root / name) for name in installed["packs"] if name != target}
+
+
+def parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare, upgrade=None):
     titles = tuple(sorted(bases))
     summary["titles"] = titles
     directory = nullcontext(retained) if retained else tempfile.TemporaryDirectory(prefix="retail-parent-", dir=scratch)
-    with directory as tmp:
+    with directory as tmp, ExitStack() as settings_guard:
         profile = Path(tmp)
         setup = profile / "setup"
         cache = setup / "content"
         root = cache / "jkx"
         reuse = (root / "installation.cfg").is_file()
+        if upgrade and reuse:
+            raise ValueError("An interrupted upgrade requires an empty destination profile")
         if retained:
             summary["profile"] = str(profile)
             print("Reusing" if reuse else "Retaining", profile, flush=True)
@@ -1608,6 +1681,7 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
                 raise ValueError(f"Use an empty or already installed test profile: {profile}")
             root.mkdir(parents=True)
             (root / UNRELATED).write_bytes(NOTES)
+        preserved = player_records(profile, seed=not reuse)
         installer = setup / "installer"
         receipt = installer / "done-0"
         child_log = installer / "jkx/logs/prepare.log"
@@ -1627,7 +1701,11 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
             spool.parent.mkdir(parents=True)
             spool.write_bytes(b"interrupted export")
             receipt.write_bytes(b"stale")
-        if summary["interrupted"]:
+        if upgrade:
+            intent.write_bytes(b"setup1\n")
+            expected, untouched = interrupted_upgrade(upgrade, root, titles)
+            summary["upgradeFrom"] = str(upgrade)
+        elif summary["interrupted"]:
             intent.write_bytes(b"setup1\n")
             partial = f"assets_{titles[0]}0.pk4"
             (root / f"{partial}.pending").write_bytes(b"interrupted volume")
@@ -1642,26 +1720,43 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
             if any(re.search(r'["\r\n]', value) for value in fields):
                 raise ValueError("Invalid path in setup profile")
             config = "setup1\n" + "".join(f'"{value}"\n' for value in fields)
-            (setup / "setup.cfg").write_text(config, encoding="utf-8", newline="\n")
             command = ["+set", "jkx_configured", "1"]
-            if label == "parent" and not summary["interrupted"]:
+            if label == "parent" and not summary["interrupted"] and not upgrade:
                 command.extend(("+set", "jkx_setup", "1"))
             launch_label = f"{label}_{time.time_ns()}" if reuse else label
+            settings = setup / "setup.cfg"
+            if reuse:
+                settings_guard.enter_context(temporary_damage(profile, settings, config.encode("utf-8")))
+            else:
+                settings.write_text(config, encoding="utf-8", newline="\n")
             try:
                 log, result = launch(q4, profile, cache, logs, launch_label, command)
             finally:
                 if child_log.is_file() and not child_log.is_symlink():
                     shutil.copyfile(child_log, logs / f"{label}-prepare.log")
+            if settings.read_bytes() != config.encode("utf-8"):
+                raise ValueError(f"{label} changed setup settings")
             if ("JKX missing or invalid setup profile" in log or "JKX setup failed" in log
                     or receipt.read_text(encoding="ascii").strip() != titles[-1]):
                 raise RuntimeError(f"Invalid unattended setup or missing installer receipt in {logs}")
             if label == "parent" and not reuse:
                 # The setup child rewrites its log once per selected title.
                 prepared = child_log.read_text(encoding="utf-8", errors="replace")
+                if upgrade:
+                    target = f"maps_{titles[-1]}.pk4"
+                    if not re.search(r"jkxQ3Convert: " + re.escape(target) + r" (\d+)/\1,", prepared):
+                        raise ValueError(f"Upgrade did not regenerate {target} after rollback")
+                    result["recovered"] = target
                 result["audio"] = check_audio_reuse(prepared, titles[-1])
                 result["items"] = check_item_reuse(prepared, titles[-1])
                 result["scenery"] = {title: check_scenery(root, title, bases[title]) for title in titles}
             result.update(inspect_products(root, titles, install=True, mounted=True))
+            if player_records(profile) != preserved:
+                raise ValueError(f"{label} changed saved games or player preferences")
+            result["preserved"] = sorted(preserved)
+            if upgrade and (result["sha256"] != expected or any(file_stamp(root / name) != stamp
+                                                                for name, stamp in untouched.items())):
+                raise ValueError("Upgrade changed verified products or rewrote an unaffected pack")
             if label == "parent" and any(references):
                 result["comparison"] = compare_exports(root, result["packs"], *references)
             if (spool.exists() or (installer / "source").exists() or intent.exists() or journal.exists()
@@ -1764,10 +1859,10 @@ def verify_startup(q4, profile, logs, summary, repair):
         raise ValueError("Expected an existing two-title setup profile")
     packs = sorted(root.glob("*.pk4"))
     originals = [*packs, config, sums, installer / "done-0", setup / "setup.cfg"]
+    preserved = player_records(profile)
 
     def stamps():
-        return {str(p.relative_to(setup)): (p.stat().st_size, p.stat().st_mtime_ns, p.stat().st_ino)
-                for p in originals}
+        return {str(p.relative_to(setup)): file_stamp(p) for p in originals}
 
     before = stamps()
     summary["profile"] = str(profile)
@@ -1867,10 +1962,12 @@ def verify_startup(q4, profile, logs, summary, repair):
                     if other != target and after[key] != before[key]:
                         raise ValueError(f"Repair rewrote an unaffected pack: {other}")
         probe("repair_restored")
+    if player_records(profile) != preserved or file_stamp(setup / "setup.cfg") != before["setup.cfg"]:
+        raise ValueError("Verification or repair changed saved games or settings")
 
 
 def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False, references=(None, None),
-        retained=None, prepare=None, negative=False, lighting=False, verify=False, repair=None):
+        retained=None, prepare=None, negative=False, lighting=False, verify=False, repair=None, upgrade=None):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
@@ -1883,7 +1980,7 @@ def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False
             parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare)
         return verify_startup(q4, retained, logs, summary, repair)
     if parent:
-        return parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare)
+        return parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare, upgrade)
     snapshots = {}
     for first, second in (("jk2", "jk3"), ("jk3", "jk2")):
         # Retain hashes across runs so only one retail installation occupies disk.
@@ -1893,6 +1990,8 @@ def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False
             products = profile / "jkx/products"
             products.mkdir(parents=True)
             (products / UNRELATED).write_bytes(NOTES)
+            preserved = player_records(profile, seed=True)
+            prior = {}
             steps = [
                 (f"only_{first}", first, bases[first], (first,)),
                 (f"{first}_then_{second}", second, bases[second], ("jk2", "jk3")),
@@ -1904,6 +2003,15 @@ def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False
                 steps.append((f"remove_last_{second}", second, None, ()))
             for label, title, base, titles in steps:
                 result = worker(q4, base, profile, logs, label, title, titles, install)
+                if player_records(profile) != preserved:
+                    raise ValueError(f"{label} changed saved games or player preferences")
+                result["preserved"] = sorted(preserved)
+                current_stamps = {name: file_stamp(products / name) for name in result["packs"]}
+                rewritten = [name for name in current_stamps.keys() & prior.keys()
+                             if current_stamps[name] != prior[name]]
+                if rewritten:
+                    raise ValueError(f"{label} rewrote unchanged archives: {sorted(rewritten)}")
+                prior = current_stamps
                 results[label] = result
                 (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                 current = result["sha256"]
@@ -1941,9 +2049,16 @@ if __name__ == "__main__":
                         help="Also test targeted Outcast repair with --verify-startup and --outcast")
     parser.add_argument("--baseline", type=Path, help="Compare parent output with a direct --install summary.json")
     parser.add_argument("--interrupted", action="store_true", help="Resume a pending selection without forcing setup")
+    parser.add_argument("--upgrade-from", type=Path,
+                        help="Copy an isolated current installation and recover an interrupted compatibility upgrade")
     parser.add_argument("--outcast-reference", type=Path, help="Combined Outcast outcast-members.json")
     parser.add_argument("--academy-reference", type=Path, help="Independent yavin1.json and yavin1b.json directory")
     args = parser.parse_args()
+    if args.upgrade_from:
+        args.upgrade_from = resolved_root(args.upgrade_from)
+        if (not args.parent or args.interrupted or args.verify_startup or not args.outcast or not args.academy
+                or resolved_root(SCRATCH) not in args.upgrade_from.parents):
+            parser.error("--upgrade-from requires --parent, both retail roots and a completed isolated source profile")
     if args.repair_startup and not (args.verify_startup and args.outcast):
         parser.error("--repair-startup requires --verify-startup and --outcast")
     repair = args.outcast.resolve(strict=True) if args.repair_startup else None
@@ -1959,6 +2074,9 @@ if __name__ == "__main__":
         args.profile = resolved_root(args.profile)
         if resolved_root(SCRATCH) not in args.profile.parents:
             parser.error("--profile must be an existing directory strictly below the converter scratch root")
+        if args.upgrade_from and (args.profile == args.upgrade_from or args.upgrade_from in args.profile.parents
+                                  or any(args.profile.iterdir())):
+            parser.error("--upgrade-from requires a separate empty destination profile")
     bases = {title: path for title, path in (("jk2", args.outcast), ("jk3", args.academy)) if path}
     if args.profile and (args.profile / "setup/content/jkx/installation.cfg").is_file():
         installed = {title for title in MAPS if (args.profile / f"setup/content/jkx/assets_{title}3.pk4").is_file()}
@@ -1981,4 +2099,5 @@ if __name__ == "__main__":
         parser.error("Supply the corresponding game for each scene reference")
     with staged_catalog() if args.install or args.parent else nullcontext():
         run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline,
-            args.interrupted, refs, args.profile, args.prepare, args.negative, args.lighting, args.verify_startup, repair)
+            args.interrupted, refs, args.profile, args.prepare, args.negative, args.lighting, args.verify_startup, repair,
+            args.upgrade_from)
