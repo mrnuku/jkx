@@ -6,7 +6,7 @@ import re
 from zipfile import ZipFile
 
 
-POST = "maps_jk2_kejim_post.pk4"
+POST = "maps_jk2.pk4"
 SCENE = "maps/jk2/kejim_post.map"
 MATERIALS = {"_fitted_surface_lights": (988, 497), "_fixtures": (20, 16)}
 RAMP = re.compile(rb"^lightFalloffImage (lights/jk2/\S+)_z\.tga\n\{\nmap (lights/jk2/\S+_xy\.tga)$", re.M)

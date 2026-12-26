@@ -9,7 +9,8 @@ static bool PublicationLeaf( const char *leaf ) {
 	}
 	const char *fixed[] = { "installation.cfg", "installation.sha256", "assets_jkx0.pk4", "assets_jk20.pk4",
 							"assets_jk21.pk4",	"assets_jk22.pk4",	   "assets_jk23.pk4", "assets_jk30.pk4",
-							"assets_jk31.pk4",	"assets_jk32.pk4",	   "assets_jk33.pk4", "assets_jkx3.pk4" };
+							"assets_jk31.pk4",	"assets_jk32.pk4",	   "assets_jk33.pk4", "assets_jkx3.pk4",
+							"maps_jk2.pk4",		"maps_jk3.pk4" };
 	for ( const char *name : fixed ) {
 		if ( !idStr::Cmp( leaf, name ) ) {
 			return true;
@@ -394,7 +395,11 @@ static bool TestPublication( const char *osDirectory ) {
 		}
 	}
 	if ( PublicationLeaf( "../assets_jk20.pk4" ) || PublicationLeaf( "jkx.pk4" ) ||
-		 PublicationLeaf( "assets_jk24.pk4" ) || !PublicationLeaf( "compiled_jk2_pit.pk4" ) ) {
+		 PublicationLeaf( "assets_jk24.pk4" ) || !PublicationLeaf( "compiled_jk2_pit.pk4" ) ||
+		 !PublicationLeaf( "maps_jk2.pk4" ) || !PublicationLeaf( "maps_jk3.pk4" ) ||
+		 !PublicationLeaf( "maps_jk2_pit.pk4" ) || !PublicationLeaf( "maps_jk3_yavin1b.pk4" ) ||
+		 PublicationLeaf( "maps_jkx.pk4" ) || PublicationLeaf( "maps_jk2_.pk4" ) ||
+		 PublicationLeaf( "maps_jk3.pk4.tmp" ) || PublicationLeaf( "compiled_jk2.pk4" ) ) {
 		return false;
 	}
 	const char *pack	= "assets_jk20.pk4";

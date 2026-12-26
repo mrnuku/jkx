@@ -38,7 +38,7 @@ def check(log, name, suffixes, setup, generation):
     origins = {}
     for ext in suffixes:
         key = f"maps/{name}.{ext}"
-        pack = "maps_" + name.replace("/", "_") + ".pk4"
+        pack = "maps_" + name.split("/", 1)[0] + ".pk4"
         expected = (setup / "content/jkx" / pack if ext in ("map", "script")
                     else setup / "maps" / generation / "jkx")
         found = re.findall(r"idFileSystem::OpenFileRead: " + re.escape(key) + r" \(found in '([^']+)'\)", log)

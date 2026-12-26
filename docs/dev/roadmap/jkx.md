@@ -509,7 +509,7 @@ configs out of generated packs. Interpret required settings through typed handle
 | `jkx.pk4` | Repository-authored runtime content |
 | `assets_jkx0.pk4` | Shared outputs with verified source and conversion dependency identity |
 | `assets_jk20.pk4` … `assets_jk23.pk4`, `assets_jk30.pk4` … `assets_jk33.pk4` | Per-title families for materials and textures, models and animations, audio, and gameplay and scripts. Reserve additional volumes if size requires them. |
-| `maps_jk2_kejim_post.pk4`, `maps_jk3_yavin1b.pk4` and peers | Setup exports and map-specific metadata. Track first-load compiled outputs separately so compilation leaves verified setup packs intact. |
+| `maps_jk2.pk4`, `maps_jk3.pk4` | One installed map pack per selected title with all playable map sources, map-specific metadata and generated scene assets. Track first-load compiled outputs separately so compilation leaves verified setup packs intact. |
 | `jkx_grids.pk4`, `jkxUpscale.pk4` | Separate lighting and optional inference inputs, subject to packaging approval. Keep generated PBR cache independent. |
 
 Generate retail-derived packs on the player's machine. Never mirror the PK3
@@ -903,6 +903,27 @@ two-scene binding checks. These are export comparisons. Q7 still
 needs to prove engine resolution, compilation and lighting at first use.
 
 #### Q6 asset ownership
+
+Setup combines Kejim Post, Pit and Pit2 in `maps_jk2.pk4` and both Yavin
+maps in `maps_jk3.pk4`. Track producers through scene isolation and rejoin.
+Identical scene-only outputs stay in the map pack once, including sky faces
+and scaled scenery. The final vegetation pass consumes both Academy maps
+and publishes its generated meshes, materials and wind profiles with them.
+Reusable PK3 media, cast and equipment retain independent asset owners.
+
+Setup replaces verified old scene packs in the same journal as the new
+title pack and its receipts. Reopen setup for the old layout. Preserve
+unowned files and reject conflicting destinations. Keep per-scene exports
+for isolated developer comparisons only. Compile cache keys still include
+the individual map and recipe alongside the title pack digest. Earlier
+per-scene counts below describe the preceding layout.
+
+Combined setup took 305.687 seconds. Offline reuse passed. The 14 generated PK4s replace 17 with all 45,077 member paths,
+sizes and ZIP CRCs unchanged and no case-insensitive duplicates. Outcast
+has 2,226 map members. Academy has 713, including 167 previously in the
+campaign bank. Native publication, BSP, material and archive fixtures
+passed. Offline cache replay reused 15,779 Outcast and 24,919 Academy jobs.
+Legacy upgrade and first-load gameplay checks remain pending.
 
 `BuildMedia` selects copies, PCM and decoded MP3s from winning archive
 members independently of the map list. During installation,

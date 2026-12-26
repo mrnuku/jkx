@@ -22,7 +22,7 @@ from jkx_conversion_plan import deferred_scenery
 from jkx_scene_bindings import check_scene_bindings, compare_scene_bindings, loose_lwo_signature, loose_scene_signature
 from jkx_light_bindings import MATERIALS as LIGHT_MATERIALS, check_masks, compare_masks
 from jkx_reflection_bindings import check_reflections, compare_reflections
-from jkx_sky_bindings import compare_sky
+from jkx_sky_bindings import check_sky, compare_sky
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
     check_contact_audio, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
@@ -38,7 +38,7 @@ MAPS = {
     "jk2": {
         "pit": ("map", "entities.json", "waypoints"),
         "pit2": ("map",),
-        "kejim_post": ("map", "entities.json", "script", "sightgrid", "waypoints"),
+        "kejim_post": ("map", "entities.json", "fixtures.json", "script", "sightgrid", "waypoints"),
     },
     "jk3": {
         "yavin1": ("map", "entities.json", "script", "foliage"),
@@ -48,13 +48,32 @@ MAPS = {
 
 
 def check_install_paths(owners, titles):
+    maps = {pack for pack in owners.values() if pack.startswith("maps_")}
+    if maps != {f"maps_{title}.pk4" for title in titles}:
+        raise ValueError(f"Expected one installed map pack per title, found {sorted(maps)}")
     for title in titles:
+        pack = f"maps_{title}.pk4"
         for stem, suffixes in MAPS[title].items():
-            pack = f"maps_{title}_{stem}.pk4"
+            if title == "jk3":
+                foliage = [key for key in owners if key.startswith(f"models/jk3/vegetation/{stem}/")
+                           and key.endswith(".foliage")]
+                if not foliage or any(owners.get(key) != pack for key in [WIND, SPRITES, *foliage]):
+                    raise ValueError(f"Expected {stem} vegetation and shared wind and sprites in {pack}")
             for suffix in suffixes:
                 path = f"maps/{title}/{stem}.{suffix}"
                 if owners.get(path) != pack:
                     raise ValueError(f"Expected {path} in {pack}, found {owners.get(path)}")
+        # Scene names also occur in campaign animation and cast declarations.
+        # Check the generated scene namespaces, not every matching basename.
+        stems = "|".join(MAPS[title])
+        generated = re.compile(
+            rf"(?:(?:maps|lights|materials|reports|source|effects|script|sound|textures)/{title}/(?:{stems})[._/]"
+            rf"|(?:sound|lipsync)/{title}_(?:{stems})_|(?:strings/[^/]+_|lipsync/)(?:{stems})_captions\."
+            rf"|models/{title}/(?:(?:{stems})_prop_|compiled/surface_))"
+        )
+        for key, owner in owners.items():
+            if owner != pack and generated.match(key):
+                raise ValueError(f"Scene member outside {pack}: {owner}/{key}")
 
 
 def kejim_media():
@@ -85,7 +104,7 @@ def check_kejim_media(files, owners):
         for index, (old, new, material) in enumerate(kejim_media(), 3):
             video = new.endswith(".roq")
             source = owners.get(new, "")
-            owner = "maps_jk2_kejim_post.pk4" if video else campaign
+            owner = "maps_jk2.pk4" if video else campaign
             if (old in owners or owners.get(material) != owner
                     or not re.fullmatch(r"assets_jk22(?:_\d+)?\.pk4" if video else r"assets_jk20\.pk4", source)
                     or not bank(source).getinfo(new).file_size):
@@ -328,7 +347,7 @@ def check_emplaced(files, owners, title):
                 if archive.read(key + ".fx").decode().split()[:2] != ["effect", key]:
                     raise ValueError(f"Broken SP weapon effect {key}")
     if title == "jk2":
-        with ZipFile(files["maps_jk2_kejim_post.pk4"]) as archive:
+        with ZipFile(files["maps_jk2.pk4"]) as archive:
             data = archive.read("maps/jk2/kejim_post.map").decode()
             if ("kejim_post_emplaced" in data or data.count('"def_emplaced" "jk2_turret_chair_binding"') != 1
                     or data.count('"def_emplaced_projectile" "jk2_turret_chair_projectile"') != 1):
@@ -397,7 +416,7 @@ def check_ceiling_turret(files, owners, title):
                     or not owners.get(sample, "").startswith(f"assets_{title}2")):
                 raise ValueError(f"Missing ceiling turret cue in {title}: {cue}")
     if title == "jk2":
-        with ZipFile(files["maps_jk2_kejim_post.pk4"]) as archive:
+        with ZipFile(files["maps_jk2.pk4"]) as archive:
             text = archive.read("maps/jk2/kejim_post.map").decode()
             keys = {"model": name + "_model", "def_turret": name + "_binding", "model2": f"{folder}/{wreck}.lwo",
                     **{f"snd_{cue}": f"sound/{title}/turret_{cue}" for cue in cues}}
@@ -577,7 +596,7 @@ def check_chunk_owners(files, owners, title):
                 if material.startswith(title + "/") and material not in materials:
                     raise ValueError(f"Missing material {material} for {path}")
     for scene, count in ({"kejim_post": 16} if title == "jk2" else {"yavin1": 1, "yavin1b": 2}).items():
-        with ZipFile(files[f"maps_{title}_{scene}.pk4"]) as archive:
+        with ZipFile(files[f"maps_{title}.pk4"]) as archive:
             if any(f"/{scene}_chunks" in n or n.endswith(("_weather_breath.fx", "_weather_waterbreath.fx"))
                    for n in archive.namelist()):
                 raise ValueError(f"Duplicate campaign effects in {scene}")
@@ -657,7 +676,7 @@ def check_item_owners(files, owners, title):
                     if tag not in tags or tag not in archive.read(f"materials/jk2/{stem}.mtr"):
                         raise ValueError(f"Unstable deployable material name {stem}")
         for pack_name, definition in (("assets_jk23.pk4", "def/e11_player.def"),
-                                      ("maps_jk2_kejim_post.pk4", "def/jk2_kejim_post_rack.def")):
+                                      ("maps_jk2.pk4", "def/jk2_kejim_post_rack.def")):
             with ZipFile(files[pack_name]) as archive:
                 if b'"models/jk2/weapons2/blaster_r/blaster_w.lwo"' not in archive.read(definition):
                     raise ValueError(f"{definition} bypasses the retail weapon pickup")
@@ -666,10 +685,10 @@ def check_item_owners(files, owners, title):
         consumers = {
             "assets_jk23.pk4": "a_pwr_converter a_shield_converter bacta battery binoculars "
                                "energy_cell key medpac psd psd_sm rockets",
-            "maps_jk2_kejim_post.pk4": "energy_cell key medpac",
+            "maps_jk2.pk4": "energy_cell key medpac",
         }
     else:
-        consumers = {"maps_jk3_yavin1b.pk4": "medpac psd psd_sm"}
+        consumers = {"maps_jk3.pk4": "medpac psd psd_sm"}
     for leaf, names in consumers.items():
         required = {prefix + name + ".lwo" for name in names.split()}
         with ZipFile(files[leaf]) as archive:
@@ -742,18 +761,18 @@ def check_audio_owners(files, owners, title):
         for sample in samples:
             if not sample.startswith(f"sound/{title}/") or not owners.get(sample, "").startswith(f"assets_{title}2"):
                 raise ValueError(f"{key} does not use a retail media member for {sample}")
-    for stem in MAPS[title]:
-        with ZipFile(files[f"maps_{title}_{stem}.pk4"]) as archive:
+    with ZipFile(files[f"maps_{title}.pk4"]) as archive:
+        for stem in MAPS[title]:
             check_scene_audio(archive, owners, f"{title}/{stem}")
-            for key in archive.namelist():
-                if key.endswith(".wav"):
-                    raise ValueError(f"{stem} still owns a decoded sample: {key}")
-                if not key.endswith(".sndshd"):
-                    continue
-                for ref in re.findall(rb"sound/[^\s]+\.wav", archive.read(key)):
-                    path = ref.decode("ascii")
-                    if not owners.get(path, "").startswith(f"assets_{title}2"):
-                        raise ValueError(f"{key} does not bind installed media for {ref!r}")
+        for key in archive.namelist():
+            if key.endswith(".wav"):
+                raise ValueError(f"{title} maps still own a decoded sample: {key}")
+            if not key.endswith(".sndshd"):
+                continue
+            for ref in re.findall(rb"sound/[^\s]+\.wav", archive.read(key)):
+                path = ref.decode("ascii")
+                if not owners.get(path, "").startswith(f"assets_{title}2"):
+                    raise ValueError(f"{key} does not bind installed media for {ref!r}")
     if title == "jk3":
         with ZipFile(files["assets_jk33.pk4"]) as archive:
             for sample in check_academy_samples(archive, owners):
@@ -834,7 +853,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
     for name, consumers in records:
         mask = sum(bit for title, bit in (("jk2", 1), ("jk3", 2))
                    if title in titles and (name in shared or name.startswith(f"assets_{title}")
-                                           or (install and name.startswith(f"maps_{title}_"))))
+                                           or (install and name == f"maps_{title}.pk4")))
         if mask != int(consumers):
             raise ValueError(f"Incorrect title ownership for {name} in {titles}")
         with ZipFile(files[name]) as archive:
@@ -910,9 +929,11 @@ def inspect_products(root, titles, install=False, *, mounted=False):
                     raise ValueError("Unexpected Outcast optics mask binding")
         check_install_paths(owners, titles)
         check_reflections(files, owners, titles)
+        if "jk3" in titles:
+            check_sky(files, owners)
         if "jk2" in titles:
             check_kejim_media(files, owners)
-            with ZipFile(files["maps_jk2_kejim_post.pk4"]) as post:
+            with ZipFile(files["maps_jk2.pk4"]) as post:
                 check_masks(post, post.read("maps/jk2/kejim_post.map"))
         for title in titles:
             check_audio_owners(files, owners, title)
@@ -1374,7 +1395,7 @@ def negative_preparation(q4, profile, logs, summary, name):
     manifest, = (setup / key for key in before if key.endswith("/manifest"))
     directory = manifest.parent
     rows, indices = check_compiled_manifest(directory, name)
-    pack = "maps_" + name.replace("/", "_") + ".pk4"
+    pack = "maps_" + name.split("/", 1)[0] + ".pk4"
     sums = root / "installation.sha256"
     checksum = sums.read_bytes()
     record = f'{summary["workers"]["offline"]["sha256"][pack]}  {pack}'.encode("ascii")

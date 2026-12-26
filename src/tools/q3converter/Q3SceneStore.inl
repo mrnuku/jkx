@@ -11,6 +11,11 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 		int	  offset  = 0;
 		int	  length  = -1;
 		bool  writing = false;
+		bool  sharedScene = false;
+
+		bool MapOutput( ) const {
+			return sharedScene || !scene.IsEmpty( );
+		}
 	};
 
 	idList<entry_t> entries;
@@ -85,7 +90,8 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 			return Fail( "duplicate or invalid member or spool size limit exceeded", entry.path );
 		}
 		entry.offset = spool->Length( );
-		entry.scene	 = scene;
+		entry.scene		  = scene;
+		entry.sharedScene = false;
 		if ( length && spool->Write( data, length ) != length ) {
 			return Fail( "spool write failed", entry.path );
 		}
@@ -255,20 +261,24 @@ public:
 				 ( entry.length && memcmp( left.Ptr( ), right.Ptr( ), entry.length ) ) ) {
 				return Fail( "conflicting scene outputs", entry.path );
 			}
+			// Shared scene outputs become visible to every scene, but still
+			// belong to the installed map pack unless a common input owns them.
+			other.sharedScene = other.MapOutput( ) && entry.MapOutput( );
 			other.scene.Clear( );
 			entry.length = -1;
 		}
 		return true;
 	}
 
-	bool PromoteCampaign( ) override {
+	bool PromoteCampaign( bool sharedScene ) override {
 		// Copy the name before promotion. Adding the target can move entries.
 		const int count = entries.Num( );
 		for ( int i = 0; i < count; ++i ) {
 			if ( entries[ i ].length < 0 || entries[ i ].path.Cmpn( "q3campaign/", 11 ) ) {
 				continue;
 			}
-			const idStr from	 = entries[ i ].path;
+			entries[ i ].sharedScene = sharedScene;
+			const idStr from		 = entries[ i ].path;
 			bool		promoted = false;
 			if ( idStr::CheckExtension( from, ".pending" ) || !Promote( from, from.c_str( ) + 11, promoted ) ||
 				 !promoted ) {
@@ -278,13 +288,22 @@ public:
 		return Good( );
 	}
 
-	bool Paths( idStrList &sorted, const char *owner = NULL ) const {
+	enum class group_t {
+		ORIGINAL,
+		MAPS,
+		ASSETS
+	};
+
+	bool Paths( idStrList &sorted, const char *owner = NULL, group_t group = group_t::ORIGINAL ) const {
 		sorted.Clear( );
 		if ( !Good( ) || writers ) {
 			return false;
 		}
 		for ( int i = 0; i < entries.Num( ); ++i ) {
-			if ( entries[ i ].length >= 0 && ( !owner || entries[ i ].scene == owner ) ) {
+			const entry_t &entry	= entries[ i ];
+			const bool	   selected = group == group_t::ORIGINAL ? ( !owner || entry.scene == owner )
+																 : entry.MapOutput( ) == ( group == group_t::MAPS );
+			if ( entry.length >= 0 && selected ) {
 				char key[ 512 ];
 				if ( !archiveView_t::Normalize( entries[ i ].path, key ) ) {
 					return false;
@@ -360,6 +379,7 @@ public:
 			 entries[ target ].writing || entries[ source ].path != from ) {
 			Fail( "invalid promotion", from );
 		} else {
+			entries[ target ].sharedScene = entries[ source ].sharedScene;
 			entries[ target ].offset = entries[ source ].offset;
 			entries[ target ].scene	 = entries[ source ].scene;
 			// A campaign-wide pass can still emit map-local sidecars.
@@ -452,9 +472,12 @@ static bool TestSceneStore( const char *scratchOSPath ) {
 			 store.SelectScene( NULL ) != ( conflict == 0 ) ) {
 			return false;
 		}
-		if ( !conflict && ( !store.Paths( paths, "" ) || paths.Num( ) != 2 || !store.HasOutput( shared ) ||
-							!store.Paths( paths, "jk3/yavin1" ) || paths.Num( ) != 1 ||
-							paths[ 0 ] != "maps/jk3/yavin1.map" || !store.HasOutput( "maps/jk3/yavin1b.map" ) ) ) {
+		if ( !conflict &&
+			 ( !store.Paths( paths, NULL, sceneStore_t::group_t::MAPS ) || paths.Num( ) != 3 || paths[ 2 ] != shared ||
+			   !store.Paths( paths, NULL, sceneStore_t::group_t::ASSETS ) || paths.Num( ) != 1 ||
+			   paths[ 0 ] != "def/base.def" || !store.Paths( paths, "" ) || paths.Num( ) != 2 ||
+			   !store.HasOutput( shared ) || !store.Paths( paths, "jk3/yavin1" ) || paths.Num( ) != 1 ||
+			   paths[ 0 ] != "maps/jk3/yavin1.map" || !store.HasOutput( "maps/jk3/yavin1b.map" ) ) ) {
 			return false;
 		}
 	}

@@ -27,12 +27,12 @@ def _cube(material, data):
 
 
 def _title_pack(pack, title):
-    return pack.startswith((f"assets_{title}", f"maps_{title}_"))
+    return pack.startswith(f"assets_{title}") or pack == f"maps_{title}.pk4"
 
 
 def check_reflections(files, owners, titles):
     """Require one complete, title-owned cube for every installed reflection binding."""
-    roots = set()
+    roots = {}
     actual = set()
     for pack, file in files.items():
         if not pack.endswith(".pk4"):
@@ -46,7 +46,7 @@ def check_reflections(files, owners, titles):
                         path = _cube(key, data)
                         if not _title_pack(pack, path.split("/")[1]):
                             raise ValueError(f"Wrong material owner {pack}/{key}")
-                        roots.add(path)
+                        roots.setdefault(path, set()).add(pack)
                 elif FACE.fullmatch(key) or key.startswith(("textures/jk2/reflections/", "textures/jk3/reflections/")):
                     actual.add(key)
                     # ExportReflectionCube emits six 256-square, top-down RGBA faces.
@@ -56,11 +56,16 @@ def check_reflections(files, owners, titles):
     if {path.split("/")[1] for path in roots} != set(titles):
         raise ValueError(f"Missing or unexpected installed reflection titles for {titles}")
     required = set()
-    for path in roots:
+    for path, consumers in roots.items():
         faces = {f"{path}_{face}.tga" for face in FACES}
         packs = {owners.get(key, "") for key in faces}
-        if len(packs) != 1 or not _title_pack(packs.pop(), path.split("/")[1]):
+        if len(packs) != 1 or not _title_pack(next(iter(packs)), path.split("/")[1]):
             raise ValueError(f"Missing, split or cross-title reflection faces for {path}")
+        # A cube used only by scene materials belongs to the title map pack,
+        # including a cube shared between Yavin1b and Yavin1.
+        maps = {f"maps_{path.split('/')[1]}.pk4"}
+        if (consumers == maps) != (packs == maps):
+            raise ValueError(f"Incorrect scene reflection ownership for {path}")
         required.update(faces)
     if required != actual:
         raise ValueError(f"Unexpected or missing reflection faces: {sorted(required ^ actual)[:8]}")

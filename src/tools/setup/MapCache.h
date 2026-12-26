@@ -11,7 +11,7 @@ void RegisterCommands( );
 struct Settings;
 bool InstallSelection( const Settings &settings, bool &cancelled );
 void InstallProgress( int step, int total, const char *item, uint64_t bytes );
-bool Promote( q3converter::campaignOutput_t *output );
+bool Promote( q3converter::campaignOutput_t *output, bool sharedScene = false );
 bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutput_t &output );
 bool ExportCampaign( const char *title, const char *base, q3converter::campaignOutput_t &output );
 #else

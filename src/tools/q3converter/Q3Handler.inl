@@ -110,7 +110,10 @@ static idStr MapProductOwner( const char *title, const conversionJob_t &job, pro
 		} else if ( idStr::Cmp( tail, compiled ? ".proc" : ".map" ) || ( !compiled && job.handler != map.options ) ) {
 			continue;
 		}
-		return idStr( compiled ? "compiled_" : "maps_" ) + title + "_" + ( map.id + 4 );
+		if ( compiled ) {
+			return idStr( "compiled_" ) + title + "_" + ( map.id + 4 );
+		}
+		return idStr( "maps_" ) + title;
 	}
 	return "";
 }
@@ -186,8 +189,10 @@ static bool TestHandlers( ) {
 									{ "jk2", "md3", "jk2/models/droid.md3", "assets_jk21" },
 									{ "jk2", "wave_pcm", "jk2/sound/pain.wav", "assets_jk22" },
 									{ "jk3", "icarus", "jk3/scripts/test.ibi", "assets_jk33" },
-									{ "jk2", "pit", "maps/jk2/pit.map", "maps_jk2_pit" },
-									{ "jk2", "bind_shader", "material/maps/jk2/pit.map/4", "maps_jk2_pit" },
+									{ "jk2", "pit", "maps/jk2/pit.map", "maps_jk2" },
+									{ "jk2", "bind_shader", "material/maps/jk2/pit.map/4", "maps_jk2" },
+									{ "jk3", "yavin1", "maps/jk3/yavin1.map", "maps_jk3" },
+									{ "jk3", "bind_shader", "material/maps/jk3/yavin1b.map/38", "maps_jk3" },
 									{ "jk2", "dmap", "maps/jk2/pit2.proc", "compiled_jk2_pit2" },
 									{ "jk3", "dmap", "maps/jk2/pit.proc", "" },
 									{ "jk2", "jpeg", "jk3/textures/sky.jpg", "" },

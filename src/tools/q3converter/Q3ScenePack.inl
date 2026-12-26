@@ -153,9 +153,8 @@ static bool StageScene( publication_t &transaction, productIndex_t &index, scene
 }
 
 // A variant consumes the exact parent map that will be published, including
-// its converted material names. Only the derived map belongs in its pack.
-static bool StageDerivedScene( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
-							   const mapEntry_t &derived ) {
+// its converted material names.
+static bool BuildDerivedScene( sceneStore_t &store, const mapEntry_t &derived ) {
 	idList<byte> source;
 	idStr		 variant;
 	if ( idStr::Cmp( derived.options, "standalone_pit2" ) ||
@@ -164,11 +163,8 @@ static bool StageDerivedScene( publication_t &transaction, productIndex_t &index
 		common->Warning( "jkxQ3Convert: failed to derive %s from %s", derived.id, derived.source );
 		return false;
 	}
-	idStrList outputs;
-	outputs.Append( idStr( "maps/" ) + derived.id + ".map" );
-	return store.Store( outputs[ 0 ], reinterpret_cast<const byte *>( variant.c_str( ) ), variant.Length( ),
-						derived.id ) &&
-		   StageScene( transaction, index, store, derived, outputs );
+	return store.Store( idStr( "maps/" ) + derived.id + ".map", reinterpret_cast<const byte *>( variant.c_str( ) ),
+						variant.Length( ), derived.id );
 }
 
 // Jobs can request the same sample through different declarations. Bind by
@@ -640,8 +636,9 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		}
 	}
 	idStrList archives;
-	if ( context.recipe || !index.Load( ) || !RetailArchives( base, context.output.academy, archives, true ) ||
-		 !OpenSources( base, assets ) || !store.Begin( scratch ) ) {
+	if ( context.recipe || !index.Load( ) || !StageMapLayout( transaction, index, title, install ) ||
+		 !RetailArchives( base, context.output.academy, archives, true ) || !OpenSources( base, assets ) ||
+		 !store.Begin( scratch ) ) {
 		common->Warning( "jkxQ3Convert: check retail archives, product checksums and scratch access" );
 		return false;
 	}
@@ -705,26 +702,35 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
 			continue;
 		}
-		if ( map.derived ) {
-			if ( !StageDerivedScene( transaction, index, store, map ) ) {
-				return false;
-			}
-		} else if ( !store.Paths( paths, map.id ) || !StageScene( transaction, index, store, map, paths ) ) {
+		if ( ( map.derived && !BuildDerivedScene( store, map ) ) ||
+			 !store.HasOutput( idStr( "maps/" ) + map.id + ".map" ) ) {
+			return false;
+		}
+		if ( !install && ( !store.Paths( paths, map.id ) || !StageScene( transaction, index, store, map, paths ) ) ) {
 			return false;
 		}
 		settings += SceneSettings( map ) + "\n";
+		if ( install ) {
+			settings += va( "%s %d\n", map.id, HandlerVersion( map.options ) );
+		}
+	}
+	if ( install && ( !store.Paths( paths, NULL, sceneStore_t::group_t::MAPS ) ||
+					  !StageOutputs( transaction, index, store, paths, idStr( "maps_" ) + title + ".pk4", title,
+									 settings, 1 ) ) ) {
+		return false;
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 25;
-	return store.Paths( paths, "" ) &&
+	const int	campaignVersion = 26;
+	return store.Paths( paths, "", install ? sceneStore_t::group_t::ASSETS : sceneStore_t::group_t::ORIGINAL ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );
 }
 #endif
 
-static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map, const char *base, bool recipe ) {
+static bool PublishSceneGroup( publication_t &transaction, const char *title, const mapEntry_t &map, const char *base,
+							   bool recipe ) {
 	productIndex_t index;
-	if ( !index.Load( ) ) {
+	if ( !index.Load( ) || !StageMapLayout( transaction, index, title, false ) ) {
 		common->Warning( "jkxQ3Convert: invalid installation records or modified package" );
 		return false;
 	}
@@ -741,7 +747,8 @@ static bool PublishSceneGroup( publication_t &transaction, const mapEntry_t &map
 		if ( !derived.derived || idStr::Cmp( derived.source, map.id ) || !FindMap( derived.id, "sp", false ) ) {
 			continue;
 		}
-		if ( !StageDerivedScene( transaction, index, store, derived ) ) {
+		if ( !BuildDerivedScene( store, derived ) || !store.Paths( paths, derived.id ) ||
+			 !StageScene( transaction, index, store, derived, paths ) ) {
 			return false;
 		}
 	}
@@ -769,7 +776,7 @@ static bool ExportScenePack( const char *title, const char *id, const char *base
 			return true;
 		}
 #endif
-		if ( map && PublishSceneGroup( transaction, *map, base, recipe ) ) {
+		if ( map && PublishSceneGroup( transaction, title, *map, base, recipe ) ) {
 			return true;
 		}
 		if ( *transaction.Error( ) ) {
