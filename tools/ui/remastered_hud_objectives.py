@@ -380,10 +380,20 @@ def close_prompt(doc: HudDocument) -> dict:
     return group
 
 
+def datapad_text_color(doc: HudDocument, node: str, control: int, row: int | None = None):
+    """Item_TextColor pulses focus. Item_ListBox_Paint uses steady white for the selected feeder row."""
+    if row is None:
+        selected = op("==", S(doc.number("datapad_focus", -1)), control)
+        light = S(doc.number("datapad_pulse", 1))
+    else:
+        selected = op("==", S(doc.number("datapad_index", -1)), row)
+        light = 1
+    color = [sel(selected, light, S(doc.number(f"datapad_color{control}_{axis}", 1))) for axis in range(4)]
+    doc.bind(node + ".color", node, "color", color)
+
+
 def academy_pad(doc: HudDocument, page) -> list:
     """Academy SP ui/datapad*.menu. The Moves page follows datapadmoves.menu on the same canvas."""
-    hover_control = S(doc.number("datapad_hover"))
-
     def label(key, value, cx, baseline, width, size, colour):
         node = text_box(key, "#str_230007", face="lowpixel", size=size, colour=rgb(colour),
                         baseline=u(baseline), center=u(cx), width=u(width))
@@ -418,19 +428,17 @@ def academy_pad(doc: HudDocument, page) -> list:
         moves.append(node)
 
     move_text("ja-category", "moves_name", 27, 91, 250, 19)
+    datapad_text_color(doc, "ja-category", 7)
     for row in range(12):
         move_text(f"ja-move-{row}", f"moves_row{row}", 28, 144 + row * 16, 248, 16)
+        datapad_text_color(doc, f"ja-move-{row}", 8, row)
     move_text("ja-move-desc", "datapad_desc", 295, 313, 315, 15, 6)
     controls.append(full("ja-moves", moves))
     doc.show("ja-moves", op("==", page, 2))
     for tab, left in ((0, 20), (1, 140), (3, 260), (2, 380), (4, 500)):
         key = f"ja-tab{tab}"
-        hover = op("==", hover_control, tab)
-        for active, colour in ((False, "#FFAE00"), (True, "#FFFFFF")):
-            name = key + ("-active" if active else "-normal")
-            controls.append(label(name, f"datapad_tab{tab}", left+60, 439, 120, 21, colour))
-            lit = OR(hover, op("==", page, tab))
-            doc.show(name, lit if active else NOT(lit))
+        controls.append(label(key, f"datapad_tab{tab}", left+60, 439, 120, 21, "#FFAE00"))
+        datapad_text_color(doc, key, tab)
     return controls
 
 
@@ -521,6 +529,7 @@ def classic_mission(doc: HudDocument) -> dict:
         buttons.append(text_box(node, "#str_230007", face="lowpixel", size=21, colour=blue,
                                 baseline=u(y), center=u(cx), width=u(125)))
         doc.bind(node + ".text", node, "text", S(doc.string(f"datapad_tab{tab}")))
+        datapad_text_color(doc, node, tab)
     for index, (side, x) in enumerate((("l", 265), ("r", 344))):
         # PAD_PREV and PAD_NEXT share JKX's imported hit and paint rectangles.
         hover = op("==", S(doc.number("datapad_hover")), 5 + index)

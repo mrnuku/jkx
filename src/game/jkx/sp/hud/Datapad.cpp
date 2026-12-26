@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "../../hud/ClassicHud.h"
+#include "../../hud/MenuPaint.h"
 #include "Datapad.h"
 #include "DatapadEvents.h"
 #include "Moves.h"
@@ -95,6 +96,26 @@ int jkx::datapadLayout_t::RowHeight( ) const {
 	return layout ? Max( 1, layout->GetInt( "pad_moves_height", "16" ) ) : 16;
 }
 
+void jkx::datapadLayout_t::PublishColors( idUserInterface &gui ) const {
+	for ( int control = 0; control <= PAD_LIST; ++control ) {
+		if ( control > PAD_RESUME && !( academy && page == 2 && control >= PAD_CATEGORY ) ) {
+			continue;
+		}
+		// The current tab is decoration, independent of keyboard focus.
+		idVec4		tint = !academy					 ? idVec4( 0.509f, 0.609f, 0.847f, 1 )
+						   : control == page		 ? colorWhite
+						   : control >= PAD_CATEGORY ? idVec4( 0.615f, 0.615f, 0.956f, 1 )
+													 : idVec4( 1, 0.682f, 0, 1 );
+		const char *key	 = va( "pad%d_color%d", page, control );
+		if ( layout && layout->FindKey( key ) ) {
+			tint = layout->GetVec4( key );
+		}
+		for ( int axis = 0; axis < 4; ++axis ) {
+			gui.SetStateFloat( va( "datapad_color%d_%d", control, axis ), tint[ axis ] );
+		}
+	}
+}
+
 // Feed the visible part of the Outcast datapad from the same inventory used by saves.
 void jkxDatapad::UpdateMissionPage( idPlayer &player, int first ) {
 	idUserInterface &gui	= *player.objectiveSystem;
@@ -162,6 +183,8 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	gui.SetStateInt( "datapad_page", page );
 	const jkx::datapadLayout_t pad( academy, page );
 	if ( entering ) {
+		pad.PublishColors( gui );
+		gui.SetStateFloat( "datapad_pulse", jkx::MenuFocusPulse( gameLocal.realClientTime ) );
 		// Menus_ActivateByName checks for a control already under the
 		// cursor. A stationary mouse must work immediately after opening.
 		const int hover = pad.Hit( gui.GetStateInt( "datapad_x", "320" ), gui.GetStateInt( "datapad_y", "380" ) );
@@ -450,6 +473,7 @@ void jkxDatapad::MenuKey( idPlayer &player, int horizontal, int vertical, bool e
 
 void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
 	idUserInterface &gui = *player.objectiveSystem;
+	gui.SetStateFloat( "datapad_pulse", jkx::MenuFocusPulse( gameLocal.realClientTime ) );
 	const int		 x	 = jkx::MenuCursor( gui.GetStateInt( "datapad_x", "320" ), short( cmd.mx - previous.mx ), 640 );
 	const int		 y	 = jkx::MenuCursor( gui.GetStateInt( "datapad_y", "380" ), short( cmd.my - previous.my ), 480 );
 	const int oldX = gui.GetStateInt( "datapad_x", "320" );

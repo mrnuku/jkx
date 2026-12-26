@@ -306,6 +306,10 @@ def check_menu(game, title=None):
                     raise ValueError(f"{name} invalid control rectangle on page {page}")
         if variant == "jk3" and (values["pad2_rect8"] != "26 131 253 250" or values["pad2_glow7"] != "0 73 320 24"):
             raise ValueError("Academy Moves list border or hover rectangle")
+        if variant == "jk3" and any(values[f"pad2_color{i}"] != "0.615 0.615 0.956 1" for i in (7, 8)):
+            raise ValueError("Academy Moves feeder or category tint")
+        if variant == "jk2" and values["pad0_color1"] != "0.509 0.609 0.847 1":
+            raise ValueError("Outcast Weapons tab tint")
         if variant == "jk2":
             expected = {"lefthud": (0, 400, 80, 80), "righthud": (560, 400, 80, 80),
                         "iconbackground": (30, 410, 0, 0)}

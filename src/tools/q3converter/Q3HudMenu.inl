@@ -71,6 +71,9 @@ static bool ReadDatapadMenus( assetSet_t &assets, bool academy, idDict &layout )
 				}
 				layout.SetInt( va( "pad%d_item%d", page, count++ ), control );
 				layout.SetVec4( va( "pad%d_rect%d", page, control ), rect );
+				if ( item.colored && ( control <= 4 || item.name == "move_titles" || item.name == "moveslist" ) ) {
+					layout.Set( va( "pad%d_color%d", page, control ), item.color.ToString( 6 ) );
+				}
 				if ( item.glowRect.z > 0 ) {
 					layout.SetVec4( va( "pad%d_glow%d", page, control ), item.glowRect );
 				}

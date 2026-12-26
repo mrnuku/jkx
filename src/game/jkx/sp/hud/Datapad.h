@@ -10,6 +10,7 @@ struct datapadLayout_t {
 	idVec4 Panel( const char *name, const idVec4 &fallback ) const;
 	float Border( const char *name, float fallback ) const;
 	int RowHeight( ) const;
+	void PublishColors( idUserInterface &gui ) const;
 
 private:
 	const idDict *layout;

@@ -1,3 +1,4 @@
+#include "../../../src/game/jkx/hud/MenuPaint.h"
 #include "../../../src/game/jkx/sp/hud/MenuFocus.h"
 
 static_assert( jkx::CampaignFocus( 0, 1, 5, 0x11 ) == 4 );
@@ -33,3 +34,5 @@ static_assert( jkx::MenuCursor( 480, -1, 480 ) == 479 );
 static_assert( jkx::MenuCursor( 320, 2147483647, 640 ) == 640 );
 static_assert( jkx::MenuCursor( 240, -2147483647 - 1, 480 ) == 0 );
 static_assert( !jkx::MenuRect( jkx::MenuCursor( 639, 1, 640 ), 200, 620, 150, 20, 100 ) );
+static_assert( jkx::MenuFocusPhase( 74 ) == 0 && jkx::MenuFocusPhase( 75 ) == 1 );
+static_assert( jkx::MenuFocusPhase( 149 ) == 1 && jkx::MenuFocusPhase( 150 ) == 2 );
