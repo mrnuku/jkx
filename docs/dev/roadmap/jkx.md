@@ -2069,7 +2069,7 @@ L0 has the DB10 storage handoff for 6,597 placements across 3,305 mappings. The 
 | Stage | Work | Exit check |
 |---|---|---|
 | L0 ✓ | Compare physical folders and reviewed participants with `python tools/jkx/sourcemap.py --ownership`. | [Placement baseline](../jkx-sourcemap-qualification.md#placement-baseline) reconciles every dashboard column and separates repeated, mixed, irregular, external and unresolved targets. |
-| L1 | Establish dependency rules for all nine scopes and audit direct includes. | Identify sibling imports and cycles. Distinguish legitimate dispatcher dependencies from policy leaks and add regression checks. |
+| L1 ✓ | Establish dependency rules for all nine scopes and audit direct includes. | [Dependency checks](../jkx-sourcemap-qualification.md#direct-include-dependencies) cover sibling imports, cycles, dispatcher boundaries and policy leaks. |
 | L2 | Extract Academy decisions used in both modes into `jk3/`. Start with saber bindings and fighter controls. | Confirm SP and MP callers independently. Preserve mode-specific rounding, loadout and replication. |
 | L3 | Isolate verified Outcast cross-mode decisions in `jk2/`. Review Classic HUD and footstep consumers first. | Retain campaign selectors separately. Document any group too small to justify extraction. |
 | L4 | Correct shared `sp/` and `mp/` placement. Trace MP lightning and throw helpers and campaign pickup eligibility. | Remove unnecessary sibling imports while preserving title-specific targeting and knockdown rules. |
