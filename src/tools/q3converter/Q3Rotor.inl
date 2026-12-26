@@ -11,7 +11,8 @@ static bool RotorCue( idList<mapVolumeCue_t> &cues, int i, const char *key, cons
 }
 
 static bool ExportChunkBank( const char *base, const idStr &root, const idStr &name, assetSet_t &assets, uint64_t held,
-							 uint64_t &work, uint64_t &output, idList<idStr> &owned, bool arena ) {
+							 uint64_t &work, uint64_t &output, idList<idStr> &owned, bool arena,
+							 bool campaignBank = false ) {
 	idStr			  def  = "entityDef " + name + "\n{\n";
 	mapScriptRunner_t pose = { };
 	for ( float &factor : pose.placedScale ) {
@@ -59,7 +60,7 @@ static bool ExportChunkBank( const char *base, const idStr &root, const idStr &n
 		}
 		def += va( "\"snd_%s\" \"sound/%s\"\n", sample[ 0 ], shader.c_str( ) );
 	}
-	if ( !ExportRotorEffects( assets, root, def, work, output, owned, arena ) ) {
+	if ( !ExportRotorEffects( assets, root, def, work, output, owned, arena, campaignBank ) ) {
 		return false;
 	}
 	def += "}\n";
@@ -211,12 +212,22 @@ static bool ExportChunkMesh( const char *base, const char *path, assetSet_t &ass
 	return ExportStaticMd3( base, source, NULL, &owned, NULL, &placed, true );
 }
 
+#ifdef JKX_SETUP
+static bool ExportInstalledChunks( const char *base, assetSet_t &assets, uint64_t &work, uint64_t &output,
+								   idList<idStr> &owned ) {
+	const idStr title = outputNamespace.assets;
+	return ExportChunkBank( base, title + "/chunks", title + "_chunks", assets, 0, work, output, owned, false, true );
+}
+#endif
+
 static bool ExportCampaignChunks( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
 								  const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues, uint64_t held,
 								  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
-	const idStr name   = idStr( outputNamespace.assets ) + "_" + scene + "_chunks";
-	const idStr root   = idStr( outputNamespace.assets ) + "/" + scene + "_chunks";
-	bool		needed = false;
+	const bool	installed = InstalledCampaignEffects( assets );
+	const idStr title	  = outputNamespace.assets;
+	const idStr name	  = installed ? title + "_chunks" : title + "_" + scene + "_chunks";
+	const idStr root	  = idStr( outputNamespace.assets ) + "/" + scene + "_chunks";
+	bool		needed	  = false;
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		const mapScriptRunner_t &runner = campaign.entries[ i ];
 		if ( !idStr::Icmp( runner.sourceModelClass, "misc_model_breakable" ) ) {
@@ -252,7 +263,7 @@ static bool ExportCampaignChunks( const entityView_t &entities, const char *base
 		}
 		needed = true;
 	}
-	return !needed || ExportChunkBank( base, root, name, assets, held, work, output, owned, false );
+	return !needed || installed || ExportChunkBank( base, root, name, assets, held, work, output, owned, false );
 }
 
 static bool ExportDebrisJK2MP( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,

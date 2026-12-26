@@ -1,8 +1,17 @@
+static const char campaignBreathRoot[] = "jk3/misc";
+
+static const char *BreathSuffix( bool bubbles, bool campaign ) {
+	if ( campaign ) {
+		return bubbles ? "/waterbreath" : "/breath";
+	}
+	return bubbles ? "_waterbreath" : "_breath";
+}
+
 // The two Academy CG_BreathPuffs templates use world-space velocity and
 // acceleration. BSE accelerates along the sampled velocity, so use a timed
 // offset with an envelope of t*t/2 to keep the authored acceleration axes.
 static bool ExportBreath( assetSet_t &assets, const idStr &root, idStr *names, bool water, idStr &materials,
-						  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+						  uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign ) {
 	idStr table = root + "_breath";
 	table.Replace( "/", "_" );
 	for ( int i = 0; i < 2; ++i ) {
@@ -18,7 +27,7 @@ static bool ExportBreath( assetSet_t &assets, const idStr &root, idStr *names, b
 	for ( int i = WEATHER_BREATH; i <= ( water ? WEATHER_WATERBREATH : WEATHER_BREATH ); ++i ) {
 		const bool	  bubbles = i == WEATHER_WATERBREATH;
 		const char	 *member  = bubbles ? "effects/misc/waterbreath.efx" : "effects/misc/breath.efx";
-		const char	 *suffix  = bubbles ? "_waterbreath" : "_breath";
+		const char	 *suffix  = BreathSuffix( bubbles, campaign );
 		idList<idStr> shaders;
 		idList<idStr> samples;
 		// The two bubble references are the same TGA with and without its suffix.
@@ -71,3 +80,14 @@ static bool ExportBreath( assetSet_t &assets, const idStr &root, idStr *names, b
 	}
 	return true;
 }
+
+#ifdef JKX_SETUP
+static bool ExportCampaignBreath( assetSet_t &assets, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	idStr		names[ WEATHER_BINDINGS ];
+	idStr		materials;
+	const idStr root = campaignBreathRoot;
+	return ExportBreath( assets, root, names, true, materials, work, output, owned, true ) &&
+		   PublishSceneMedia( "materials/" + root + "/breath.mtr", materials.c_str( ), materials.Length( ), output,
+							  owned );
+}
+#endif

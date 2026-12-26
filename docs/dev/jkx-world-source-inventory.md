@@ -4732,6 +4732,28 @@ The SP Noghri primary reads NPC currentAim unconditionally in the release and Op
 
 The Vulkan Yavin1b probe in tools/tests/jkx_point_weapons.py activated 13 isolated emitters on medium difficulty. Native entities included main, side and rocket walker shots, emplaced rounds, a repeater grenade and Jawa and Tusken bolts. The Scepter dispatch trace and expected Noghri warning were present. This checks launches, not impact damage. No authored maps changed.
 
+### Q6 title effect banks
+
+Before any SP scene is selected, the installed title exports the
+destruction bank against its already bound 32 debris slots. The child
+uses the parent PK3 tables, model extents and published image and sound
+records. A scene may reuse the bank only with the same archive views,
+title and namespace and no mods. It still checks breakable eligibility,
+optional damaged model siblings and the source entity for each
+`def_chunks` cue. Arena and loose conversion retain separate owners.
+
+Academy SP exports both breath graphs from the original miscellaneous
+effects. The scene checks brush contents before selecting the underwater
+graph. The two worldspawn keys remain independent of rain, snow,
+lightning and slime. Neither Outcast nor multiplayer requests this SP
+bank. See [effect graph contracts](jkx-presentation-source-inventory.md#q6-title-effect-graphs).
+
+The same mappings include two earlier converter edits. In
+`WriteCollisionMap` (`db55ec200`), the runner frame flag controls
+`shader_frames`. In `ArenaAnnouncements` (`6927e9b7f`), the title selects
+the protocol or Mothma cues through `InterfaceCue`. Neither changes
+which actors can trigger a breakable or which title owns the debris.
+
 ### Q6 scenery material planning
 
 Outcast's Bespin scow engine draws an opaque lit base, an unmasked

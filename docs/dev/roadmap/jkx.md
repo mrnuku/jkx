@@ -1408,6 +1408,15 @@ the Academy SP breath consumer. Preserve water eligibility at the scene.
 Resolve names at native declaration and entity writers and compare the
 generated tables, images and sound dependencies before sharing.
 
+Q6 [title effect banks](../jkx-world-source-inventory.md#q6-title-effect-banks)
+now bind the retail debris and Academy breath inputs before SP scene
+selection. Native declaration writers and entity consumers agree on
+the title paths. Loose editor and arena exports remain self-contained.
+Rechecked eight mappings and 70 sharing endpoints, including the runner
+frame flag and MP cue selection. Next check the Kejim emplacement model,
+clips and effects through `Q3Emplaced` and `Q3EmplacedMap`. Keep actual
+compiled surface geometry and placement-dependent data with their BSPs.
+
 #### Q7 mounted map compilation
 
 The first offline Pit compile leaked from entity 1. Its PK4 held

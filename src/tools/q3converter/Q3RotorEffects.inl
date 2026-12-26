@@ -128,7 +128,8 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 	fx += "} } }\n";
 }
 
-static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials, idStr &def, bool arena ) {
+static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials, idStr &def, bool arena,
+						bool campaignBank ) {
 	runnerStage_t stages[ 6 ];
 	int			  count	 = 0;
 	const idStr	  source = idStr( "effects/chunks/" ) + leaf + ".efx";
@@ -159,7 +160,7 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 			}
 		}
 	}
-	const idStr name = "effects/" + media.root + "_" + leaf;
+	const idStr name = "effects/" + media.root + ( campaignBank ? "/" : "_" ) + leaf;
 	def += va( "\"fx_%s\" \"%s\"\n", leaf, name.c_str( ) );
 	if ( choices > 1 ) {
 		def += va( "\"fx_%s_choices\" \"%d\"\n", leaf, choices );
@@ -198,7 +199,7 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 }
 
 static bool ExportRotorEffects( assetSet_t &assets, const idStr &root, idStr &def, uint64_t &work, uint64_t &output,
-								idList<idStr> &owned, bool arena ) {
+								idList<idStr> &owned, bool arena, bool campaignBank ) {
 	// The old bundle registers its first graph under the same name as
 	// the standalone file. Never publish both into a mounted game.
 	const idStr bundle = "effects/" + root + ".fx";
@@ -209,7 +210,7 @@ static bool ExportRotorEffects( assetSet_t &assets, const idStr &root, idStr &de
 	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
 	idDict		 materials;
 	for ( const char *leaf : rotorEffects ) {
-		if ( !RotorGraph( media, leaf, materials, def, arena ) ) {
+		if ( !RotorGraph( media, leaf, materials, def, arena, campaignBank ) ) {
 			common->Warning( "jkxQ3Convert: missing or unsupported destruction effect 'chunks/%s'", leaf );
 			return false;
 		}

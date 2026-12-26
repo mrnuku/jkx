@@ -1,5 +1,15 @@
 # Outcast and JKX client presentation
 
+## Q6 title effect graphs
+
+Seven retail destruction sources yield ten graphs per installed title.
+The four grate choices keep their model slots and order. The effect
+name follows `effects/<title>/chunks/<leaf>` and resolves the matching
+title bank. Academy's two breath graphs use `effects/jk3/misc/`.
+The time envelopes, acceleration axes, wave tables and sample order
+remain under the existing native writers. Loose scenes and MP retain
+their own effect roots and arena particle rules. See the [SP consumers](jkx-world-source-inventory.md#q6-title-effect-banks).
+
 ## Q6 contact and crawl audio
 
 [Contact and dropped-hilt playback](jkx-saber-source-inventory.md#q6-contact-and-crawl-audio)
