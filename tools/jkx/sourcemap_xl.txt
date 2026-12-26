@@ -1,0 +1,31 @@
+# Stable key | shared fixture | earlier work (same variant) | owners and responsibility suffixes
+# Order expresses integration prerequisites. Blocked outcomes are tracked separately.
+fx-clock | Effect clocks, scheduling and teardown | - | presentation:effect-lifetime effect-delay effect-loop effect-death continuous-effects looped-fx-restore
+fx-sample | Emission, curves, collision and sound | fx-clock | presentation:effect-emission effect-curves effect-collision effect-sound
+fx-draw | Primitive and beam submission | fx-sample | presentation:effect-cylinder effect-electricity effect-flash effect-light effect-oriented-particle effect-polygon effect-tail target-beam
+equip | Inventory, hilt, aim and selection feedback | - | weapon:pickup-touch ammo-grant | presentation:hilt-choice weapon-pose reticle crosshair-choice zoom-mask rocket-lock
+pose | Model binding, actor events and voices | - | presentation:deferred-models model-axis player-events animation-cues | npc:random-appearance animation-events flee-voice probe-chatter
+death | Damage feedback and corpse poses | pose | presentation:npc-death-effects client-ragdoll corpse-pose actor-health-bars shield-surface
+script | Interpreter, runner and task dispatch | - | mission:script-registry interpreter-lifetime sequence-dispatch task-dispatch named-task runner-switch loop property-dispatch
+scene | Script waits, skipping and pose restoration | script pose | mission:wait skip-flush sequence-flush animation lower-animation model-frames roff render-flags hand-props
+menu | Menu lifecycle, layout and focus | - | presentation:menu-lifecycle menu-layout menu-focus menu-paint menu-conditions menu-groups display-input
+action | Menu action routing and delayed scripts | menu | presentation:menu-override menu-transitions menu-actions menu-script-state menu-script-delay menu-sound menu-cinematic
+widgets | Binding, edit, list and text controls | menu | presentation:menu-bind menu-edit menu-list menu-option menu-text menu-text-scroll
+config | Replicated settings and client configuration | - | systems:cvar-registration server-cvar-change | presentation:ui-settings client-config
+preview | Character choice, model list and preview | widgets config pose | presentation:menu-model-choice menu-preview character-choice
+join | Server discovery and match setup | widgets config | presentation:server-refresh server-status match-setup arena-list bot-list team-selection | modes:vote-map | bots:rmg-trail
+match | Match commands, chat, follow and scoring | - | presentation:server-command-dispatch direct-chat team-orders match-board duel-opponent lagometer obituary postgame-record team-overlay
+siege | Objective state, damage and class feedback | match widgets | presentation:flags radar automap siege-class hack-progress | modes:siege-brush-damage siege-pain-trigger
+actor | Scripted actor placement and damage guards | script | mission:actor-stats solidity actor-relocation retarget damage-guards
+orders | Movement orders, danger and pursuit | actor | mission:motion-input | npc:orders forward-gait follow-route stand-guard danger-response hunt-and-kill | player:push-command
+duel | Loadout, NPC fire and Jedi specials | actor equip | npc:attack-delay duel-fire | weapon:npc-fire | mission:equip-weapon | jedi:spawn scepter-contact scepter-slam sith-recharge
+droid | Droid profiles, patrol and component damage | - | npc:droid-profile mouse specialist-mark1 mark1-patrol mark1-fire mark1-corpse-fire specialist-mark2 mark2-patrol mark2-fire mark2-components
+capture | Creature pursuit, grabs and release | - | npc:creature-profile wampa-contact specialist-mutant rancor-contact rancor-pursuit rancor-breakable | weapon:wampa-timing
+mech | Galak phase and weapon events | - | npc:galak galak-dying galak-gloat galak-laser galak-movement
+mount | Boarding, walker pursuit and rider view | - | vehicle:autonomous rider-pose ejection oriented-hull mp-walker-boxes | npc:walker-pursuit | presentation:mounted-camera walker-yaw
+mounted-fire | Seat aiming, firing and impact feedback | mount | vehicle:mounted-aim rider-weapon turret-aim turret-passenger mp-impact damage-volume | presentation:vehicle-fire vehicle-shield vehicle-impact | world:emplacement map-turret
+flight | Trajectory, flight commands and recovery | - | systems:trajectory-sampling | vehicle:flight-control | world:fighter-flyby | player:flight-dispatch | npc:rocket-flight-control jet-cycle boba-flame
+world | Scene submission, submaps and weather | - | presentation:client-world range-fog cloud-layer shader-cvar general-model animated-prop mover-model | world:weather submap spotlight
+ambient | World effects and moving sound sources | world fx-clock | presentation:moving-loops | world:effects welder
+view | Camera, screen blends and impact overlays | - | presentation:third-person-alpha camera-shake explosion-view screen-tint transient-fade transport-shell
+volumes | Collision and trigger prerequisites | - | world:damage-box door-passability escape-trigger

@@ -228,6 +228,8 @@ def run(action, path, roadmap):
     if plan["unclassified"]:
         raise ValueError(f"Classify new outcomes in {POLICY.name}: {plan['unclassified']}")
     text = roadmap.read_text(encoding="utf8")
+    if "<!-- JKX XL begin -->" in text:
+        raise ValueError("The X intake is historical. Use --write-xl or --check-xl.")
     if text.count(START) != 1 or text.count(END) != 1 or text.index(START) >= text.index(END):
         raise ValueError("Expected one marked completion plan")
     updated = text[:text.index(START)] + report + text[text.index(END) + len(END):]

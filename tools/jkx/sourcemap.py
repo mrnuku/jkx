@@ -766,6 +766,8 @@ def main():
     mode.add_argument("--ownership-snapshot", action="store_true",
                       help="Inspect the last local sharing.json without rechecking the source tree")
     for action in ("discover", "write", "check"):
+        mode.add_argument(f"--{action}-xl", dest="xl", action="store_const", const=action,
+                          help=f"{action.capitalize()} the XL implementation and ownership queue")
         mode.add_argument(f"--{action}-batches", dest="batches", action="store_const", const=action,
                           help=f"{action.capitalize()} the X0–X12 completion batches from registered outcomes")
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
@@ -791,6 +793,10 @@ def main():
     if args.ownership_snapshot:
         import sourcemap_ownership
         sourcemap_ownership.snapshot()
+        return
+    if args.xl:
+        import sourcemap_xl
+        sourcemap_xl.run(args.xl, REGISTER, DOC / "roadmap/jkx.md")
         return
     if args.batches:
         import sourcemap_batches
