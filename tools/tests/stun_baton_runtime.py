@@ -32,7 +32,9 @@ def main():
                 "setviewpos 230 -1796 8 0", "waitMsec 350", "openq4_testInput 80 aimShot subject joint thoracic attack",
                 "waitMsec 250", "echo OUTSIDE_REACH", "testMission subject", "noclip",
                 "setviewpos 1008 -188 -411 89 0 0", "waitMsec 400", "echo GRATE_BEFORE",
-                "testMission q3_breakable_373", "openq4_testInput 80 attack", "waitMsec 500",
+                "testMission q3_breakable_373", "openq4_testInput 80 attack",
+                # Sample the hidden brush before the SP removal event runs.
+                *(["wait 1", "testMission q3_breakable_373"] * 8), "waitMsec 500",
                 "echo GRATE_AFTER", "testMission q3_breakable_373", "noclip", "give all", "waitMsec 400",
                 "openq4_testInput 80 impulse 2", "waitMsec 1100", "echo SABER_SELECTED", "testMission player1",
                 """script 'sys.println("SABER_FIRST " + $player1.getFloatKey("saber_active"))'""",
@@ -44,7 +46,9 @@ def main():
     checks = ['spawn stormtrooper name repeatTarget origin "377 -1796 -63" angle 180 behavior bs_wait ignoreEnemies 1 health 200',
               "setviewpos 335 -1796 8 0", "waitMsec 500", "echo HELD_BEGIN",
               "openq4_testInput 970 aimShot repeatTarget joint thoracic attack", "waitMsec 1100",
-              "echo HELD_END", "testMission repeatTarget", "remove repeatTarget"]
+              "echo HELD_END", "testMission repeatTarget", "remove repeatTarget",
+              # Stray blaster rounds otherwise reach the ordinary damage probe.
+              "remove q3_combat_actor_spawner_350_actor", "waitMsec 600"]
     for kind in ("ordinary", "glass"):
         checks.extend(["setviewpos 335 -1796 8 0", "waitMsec 250",
                        f'spawn breakable name {kind} origin "378 -1796 -50" mins "-8 -12 0" maxs "8 12 72" solid 1 health 500 breakable 1 breakable_glass {int(kind == "glass")}',
@@ -72,7 +76,8 @@ def main():
     if toggles != ["0", "1"]:
         raise RuntimeError(f"Equipped saber toggle sequence {toggles}")
     if read("GRATE_BEFORE", r"name=q3_breakable_373 health=(-?\d+)") != 10 or not re.search(
-            r"^testMission: name=q3_breakable_373 health=-989 hidden=1 contents=0", log, re.M):
+            r"^testMission: name=q3_breakable_373 health=-989 hidden=1 contents=0", log, re.M) or not re.search(
+            r"^GRATE_AFTER *\ntestMission: missing=q3_breakable_373$", log, re.M):
         raise RuntimeError("Grate did not break and release its collision")
     for kind, expected in (("ordinary", 500), ("glass", -499)):
         if f"testMission: name={kind} health={expected} " not in log:
