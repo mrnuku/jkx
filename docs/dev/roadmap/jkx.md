@@ -2515,14 +2515,16 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 - Exercise effect scheduling before sampling and primitive submission. Verify world placement before ambient effects. Preserve current renderer, sound, lighting, saber and projectile enhancements.
 - Verify rider ownership before mounted fire. Keep passenger handoff and turret tags, independent NPC weapon commands, legacy walker rigs and Wampa captive release as separate prerequisites for their held outcomes. Recheck the Galak media and original versus OpenJK dispatch before counting any Academy MP boss phase.
 
-<!-- JKX XL begin -->
-<!-- XL schedule 154314e12a089af6329d4e7f77db5b893f87adf30b600db79e03a9019170e0f0 -->
+**XL1 menu, first pass.** [Classic controls](../jkx-presentation-source-inventory.md#xl1-classic-menu-controls) resolved all six assigned placement conflicts. The 28 outcomes remain partial. Continue with the shared typed menu importer and its active consumers for parent coordinates, group matching and cvar conditions before closing lifecycle, input and paint. Keep strict pointer edges and the two campaign datapads as regression controls.
 
-XL0 found 386 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,060 active JKX targets, including 408 scope conflicts. File reviews include 121 candidates, 361 mixed and 33 irregular files.
+<!-- JKX XL begin -->
+<!-- XL schedule 79b18d630dc04a89791f16790031976ed7c53136e3147f6e61f59c7f389e7588 -->
+
+XL0 found 386 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,076 active JKX targets, including 402 scope conflicts. File reviews include 120 candidates, 363 mixed and 33 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 8 | 6 |
+| XL1 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 9 | 0 |
 | XL2 | script | Interpreter, runner and task dispatch | — | 7 | 0 | 7 | 8 | 0 | 6 | 95 |
 | XL3 | widgets | Binding, edit, list and text controls | menu | 6 | 6 | 6 | 6 | 0 | 2 | 4 |
 | XL4 | fx-clock | Effect clocks, scheduling and teardown | — | 4 | 4 | 6 | 4 | 0 | 1 | 0 |

@@ -8132,3 +8132,45 @@ feedback and view paths. Actor presentation owns trail images and release
 (219847be2, ff0ab7e51). Keep SP freeze timing, Academy leap and the distinct
 MP pose sources at the existing dispatch. The mixed timing header stays
 in place.
+
+## XL1 Classic menu controls
+
+The retail ui_shared Rect_ContainsPoint functions in Outcast SP and MP,
+Academy SP and MP, and OpenJK exclude all four edges. The common
+[rectangle check](../../src/game/jkx/hud/MenuRect.h "MenuRect") accepts
+logical coordinates. Each layout still owns its scale and row spacing.
+The engine delivers keys and mouse commands. Classic controls own focus,
+eligibility and the action on release or confirmation.
+
+- a6dd988ad moves session key routing, named entry, closure and shutdown
+  to [shared campaign input](../../src/game/jkx/sp/hud/CampaignInput.inl).
+  The six shared bindings in the Academy file followed both datapads
+  through SysCmds and the player. The tier selection, failure and saber
+  reward policies remain Academy responsibilities.
+- 43ed33413 follows Menu_HandleKey, Item_Multi_HandleKey and
+  Menu_HandleMouseMove. Both datapads retain focus after pointer exit
+  for Enter, clear it on page changes and require containment for clicks.
+  Academy's Moves category checks both conditions. Scrollbar capture
+  suppresses hover changes. Summary hit testing and paint select the
+  same authored story buttons, including the two-way return choice.
+- MP Menu_SetNextCursorItem and Menu_SetPrevCursorItem run mouseEnter
+  during keyboard traversal. The player setup and bot pages now use
+  keyboard focus for feedback without moving the real pointer. Check
+  inactive team choices before accepting a new selection. Outcast uses
+  effectentry and Academy uses nameglow. Force, voice, bot, saber and
+  Siege targets exclude borders and gaps. No change to network authority.
+- Earlier evidence at d8820585d, e6fa7b2e2, af2fe4930, fab705f9d,
+  6a4475a21 and 209adb8d1 still applies outside these controls.
+
+The seven menu outcomes remain partial per variant. Next, the native
+menu importer needs typed parent and client rectangles, border offsets,
+case-insensitive item and group lookup in source order, and positive and
+negative cvar predicates. Check duplicate group members, hidden controls
+and negative dimensions. The Classic page owners still need named stack
+callbacks, owner-draw capture and window painting for the remaining pages.
+Check outside dismissals, callback order and cancellation on teardown.
+Retain existing Rml and Stock menu ownership outside Classic.
+
+LLVM 23.1.7 Release linked the game and the native combat policy fixture
+passed, including the campaign and arena boundary assertions. Live Vulkan
+input, visual and map transition checks remain queued for batch qualification.
