@@ -114,8 +114,9 @@ def mappings(register):
             yield parent, link
 
 
-def query(items, *, instance="jkx"):
+def query(items, *, instance=None):
     from clangd_rslvr.service import api_request
+    instance = instance or os.environ.get("JKX_SOURCEMAP_INSTANCE", "jkx")
     # One request serializes multiple AST loads. Cold SDK translation units
     # can take several minutes together even on the warm clangd service.
     response = api_request(Path.cwd(), instance, "POST", "/v1/query",
@@ -233,12 +234,13 @@ def _groups(register):
 
 def inspect_targets(register, index):
     names = os.environ.get("JKX_SOURCEMAP_WORKERS", "").split()
-    if len({"jkx", *names}) != len(names) + 1:
-        raise ValueError("Use distinct extra resolver instances and omit the primary jkx instance")
+    primary = os.environ.get("JKX_SOURCEMAP_INSTANCE", "jkx")
+    if len({primary, *names}) != len(names) + 1:
+        raise ValueError("Use distinct extra resolver instances and omit the primary instance")
     if names:
         from clangd_rslvr.service import api_request
         database = Path("builddir/compile_commands.json").resolve()
-        for name in ["jkx", *names]:
+        for name in [primary, *names]:
             status = api_request(Path.cwd(), name, "GET", "/v1/status", timeout=10)
             actual = status["result"].get("database")
             if not actual or Path(actual).resolve() != database or not status["clangd"].startswith("clangd version 23.1.7"):

@@ -32,7 +32,7 @@ class ServiceTests(unittest.TestCase):
         if operation != "status":
             self.assertEqual(body["expected"], self.revision)
         if operation == "status":
-            result = dict(path=str(self.directory), schema=6, checkpoint=12)
+            result = dict(path=str(self.directory), schema=6, checkpoint=12, metadataHistory=True)
         elif operation == "metadata":
             result = {"schema": 5}
         elif operation == "list":
@@ -71,6 +71,12 @@ class ServiceTests(unittest.TestCase):
         os.environ["JKX_SOURCEMAP_EDIT"] = "1"
         with self.assertRaisesRegex(ValueError, "unprojected"):
             store.write(self.directory, dashboard)
+
+    def test_old_service_cannot_hide_metadata_edits(self):
+        old = dict(revision=1, result=dict(path=str(self.directory), schema=6))
+        with patch.object(self, "request", return_value=old):
+            with self.assertRaisesRegex(ValueError, "metadata revisions"):
+                store.load(project=store.live_row)
 
     def test_review_hydrates_only_changed_row_and_preserves_history(self):
         register = store.load(review=True)

@@ -182,8 +182,8 @@ check leaves live fingerprint reconciliation and qualification outstanding.
 
 The public [schema 6 register](https://github.com/mrnuku/jkx-sourcemap-db)
 is pinned at `tools/jkx/sourcemap-db/`. Builds do not require this checkout.
-Use clangd-resolverator with the schema 6 service (qualified locally at
-`8d17cd8`). From the JKX root run
+Use clangd-resolverator `108dae3` or later. This includes the metadata
+history API required after the first reverse review. From the JKX root run
 
 ```sh
 git submodule update --init -- tools/jkx/sourcemap-db
@@ -220,6 +220,16 @@ the old branch or pulling across the rewrite can bring back the removed
 history. Verify both checkouts before retiring the old one.
 
 ### Updating the register
+
+For changed reverse anchors, inspect the caller, variants, range and Git
+history first. Use `python tools/jkx/sourcemap.py --review-reverse FILE
+--notes "review rationale"` with a local JSON object keyed by exact
+target symbol. Each value carries the reviewed `before` and `after`
+SHA-256 digests, full `commit` from the last edit to that range, and
+`evidence` pointing to a crosswalk heading. The command checks the old
+digest, current source, Git provenance and live clangd range. It journals
+only those anchors. Read earlier metadata with the service's `metadata`
+operation and `atRevision`. Review scope changes separately.
 
 Use the [JKX adapter](../../tools/jkx/sourcemap_store.py) for reads and
 review commands. Use `load(project=live_row)` for reports and
