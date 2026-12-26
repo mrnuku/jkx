@@ -177,6 +177,11 @@ void prepare() {
     if ( visitor.getFloatKey( "anim_hold_until" ) || resident.getFloatKey( "anim_hold_legs_until" ) ) { return; }
     sys.println( "TITLE_CHANNELS_OK" );
 }
+void reportMovingHolds( entity actor ) {
+    sys.println( "TITLE_HOLD_STATE " + actor.getName() + " origin=" + actor.getOrigin() +
+                 " upper=" + actor.getFloatKey( "anim_hold_until" ) +
+                 " lower=" + actor.getFloatKey( "anim_hold_legs_until" ) );
+}
 void startMovingHolds() {
     entity visitor = sys.getEntity( "visitor" );
     entity resident = sys.getEntity( "resident" );
@@ -189,6 +194,8 @@ void startMovingHolds() {
     if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", -1 ) ) { return; }
     if ( !visitor.getFloatKey( "anim_hold_upper" ) || !resident.getFloatKey( "anim_hold_upper" ) ) { return; }
     if ( visitor.jkxNavGoalStatus( "resident" ) != 0 || resident.jkxNavGoalStatus( "visitor" ) != 0 ) { return; }
+    reportMovingHolds( visitor );
+    reportMovingHolds( resident );
     sys.println( "TITLE_HOLDS_MOVING" );
 }
 void finishMovingHolds() {
@@ -196,11 +203,15 @@ void finishMovingHolds() {
     entity resident = sys.getEntity( "resident" );
     float visitorStatus = visitor.jkxNavGoalStatus( "resident" );
     float residentStatus = resident.jkxNavGoalStatus( "visitor" );
+    sys.println( "TITLE_HOLD_RESUME visitor=" + visitorStatus + " resident=" + residentStatus );
     while ( visitorStatus == 0 || residentStatus == 0 ) {
         sys.waitFrame();
         visitorStatus = visitor.jkxNavGoalStatus( "resident" );
         residentStatus = resident.jkxNavGoalStatus( "visitor" );
     }
+    sys.println( "TITLE_HOLD_RESULT visitor=" + visitorStatus + " resident=" + residentStatus );
+    reportMovingHolds( visitor );
+    reportMovingHolds( resident );
     if ( visitorStatus != 1 || residentStatus != 1 ) { return; }
     if ( visitor.getFloatKey( "anim_hold_until" ) != -1 || resident.getFloatKey( "anim_hold_until" ) != -1 ) { return; }
     if ( visitor.getFloatKey( "anim_hold_legs_until" ) || resident.getFloatKey( "anim_hold_legs_until" ) ) { return; }
@@ -298,7 +309,11 @@ void acknowledge( entity actor ) {
         sys.println( "TITLE_NAV " + actor.getName() );
     }
     sys.println( "TITLE_CALLBACK " + actor.getName() );
+    actor.setKey( "script_walk_speed", actor.getKey( "walk_speed" ) );
+    actor.setKey( "script_run_speed", actor.getKey( "run_speed" ) );
     actor.jkxSetActor( "SET_IGNOREENEMIES", 0 );
+    // The test pair must fight each other, even with other allies in view.
+    actor.setEnemy( sys.getEntity( goal ) );
 }
 void exercise() {
     entity owner = sys.getEntity( "player1" );
@@ -433,8 +448,10 @@ def main():
         "openq4_testInput 1150 forward 127", "waitMsec 1350", "openq4_testInput 0", "getviewpos",
         "testMission player1", "notarget", "god",
         "spawn script_runner name title_invalid",
-        'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "224 -4656 470" angle 0',
-        'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
+        # Cross the Yavin slope along its contour. Luke must keep closing
+        # until the Academy pursuer (+24 Z) can reach its 64-unit goal.
+        'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "272 -4544 284" angle 0 script_walk_speed 125 script_run_speed 125',
+        'spawn academy_reborn name resident navgoal_radius 56 navgoal_name resident source_script_targetname resident origin "384 -4544 284" angle 180 script_walk_speed 40 script_run_speed 40',
         "testMission call jk3::prepare configs/academy_check.script",
         "waitMsec 450", "testMission visitor", "testMission resident",
         "testMission call playerChannels::beginSplit", "wait 4", "testMission player1",
@@ -445,7 +462,7 @@ def main():
                      "testMission player1", "testMission visitor", "testMission resident"]
     commands += [
         "testMission call playerChannels::checkRelease", "waitMsec 400",
-        "testMission call jk3::finishMovingHolds configs/academy_check.script", "waitMsec 2500",
+        "testMission call jk3::finishMovingHolds configs/academy_check.script", "waitMsec 2500", "echo TITLE_HOLDS_END",
         *TAG_FIXTURE,
         "testMission call jk3::cinematicRequests configs/academy_check.script", "waitMsec 450",
         "testMission call jk3::exercise configs/academy_check.script", "wait 30",
@@ -454,10 +471,11 @@ def main():
     if args.switch:
         commands += ["echo ACADEMY_WEAPONS", "give weaponnum 2", "give weaponnum 13", "testMission player1",
                      "give weaponnum 17", "give weaponnum 18", "wait 15", "testMission player1",
-                     # Leave with both selector clocks running and independent channels locked.
+                     # Inventory replaces the Force strip. Sample each before the title reset.
                      "echo TITLE_RESET_START", "selectedForcePower invalid", "testMission player1",
                      "testMission call playerChannels::prepareDeparture", "wait 5", "selectedForcePower push",
-                     "forceNext", "invprev", "wait 2", "invprev", "wait 5", "testMission call playerChannels::beginSplit",
+                     "forceNext", "testMission player1", "invprev", "wait 2", "invprev", "wait 5",
+                     "testMission call playerChannels::beginSplit",
                      "wait 4", "testMission player1", "selectedForcePower sight", "testMission player1",
                      "devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
                      "testMission call playerChannels::beginSplit configs/player_channels.script", "wait 4", "testMission player1",
@@ -525,8 +543,12 @@ def main():
         raise RuntimeError("Academy script failed to lock the upper channel or play independent player clips")
     if not re.search(split_pose, exchange) or "TITLE_PLAYER_RELEASE_OK" not in exchange:
         raise RuntimeError("Academy player channel pose or release lost across the hold")
-    if "TITLE_HOLDS_MOVING" not in scene[1] or "TITLE_HOLDS_ARRIVED" not in exchange:
-        raise RuntimeError("Independent torso or navigation task lost across movement and restore")
+    # Later AFFECT callbacks issue new goals to the same actors.
+    holds, boundary, _ = exchange.partition("TITLE_HOLDS_END")
+    evidence = re.findall(r"^TITLE_HOLD.*$", log, re.M)
+    print("Moving holds", evidence)
+    if "TITLE_HOLDS_MOVING" not in scene[1] or not boundary or "TITLE_HOLDS_ARRIVED" not in holds:
+        raise RuntimeError(f"Independent torso or navigation task lost across movement and restore: {evidence}")
     damaged = False
     for fighter in ("visitor", "resident"):
         health = re.findall(rf"testMission: name={fighter} health=(-?\d+)", exchange)
@@ -546,12 +568,15 @@ def main():
         grants, departure = restored.split("ACADEMY_WEAPONS")[-1].split("TITLE_RESET_START")
         client = (r"testMissionClient: force=(\w+) binding=(\w+) item=(\d+) forceEnd=(\d+) "
                   r"itemEnd=(\d+) torsoHold=(-?\d+) legsHold=(-?\d+)")
-        fallback, primed, leaving = re.findall(client, departure)
-        now = int(re.findall(r"testMissionPlayer: name=player1 armor=\d+ time=(\d+)", departure)[-1])
-        if (fallback[:2] != ("absorb", "invalid") or primed[:3] != ("pull", "push", "3")
-                or leaving[:3] != ("sight", "sight", "3") or min(map(int, leaving[3:5])) <= now
+        fallback, force, primed, leaving = re.findall(client, departure)
+        _, force_time, item_time, now = map(int, re.findall(r"testMissionPlayer: name=player1 armor=\d+ time=(\d+)", departure))
+        print("Academy selector clocks", (force_time, force[3:5]), (item_time, primed[3:5]), (now, leaving[3:5]))
+        if (fallback[:2] != ("absorb", "invalid") or force[:2] != ("pull", "push")
+                or int(force[3]) <= force_time or force[4] != "0"
+                or primed[:4] != ("pull", "push", "3", "0") or int(primed[4]) <= item_time
+                or leaving[:4] != ("sight", "sight", "3", "0") or int(leaving[4]) <= now
                 or leaving[5:] != ("-1", "-1") or not re.search(split_pose, departure)):
-            raise RuntimeError(f"Academy client reset precondition failed: {fallback} {primed} {leaving}")
+            raise RuntimeError(f"Academy client reset precondition failed: {fallback} {force} {primed} {leaving}")
         inventory = r"testMissionPlayer: name=player1 armor=(\d+) time=\d+ weapon=-?\d+ weapons=(\d+)"
         initial = re.findall(inventory, scene[1])[0]
         before, after = re.findall(inventory, grants)

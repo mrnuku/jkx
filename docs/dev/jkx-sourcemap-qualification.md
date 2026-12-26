@@ -1461,3 +1461,14 @@ the held input connected three times. With the nearby pistol shooter
 removed before the material probes, ordinary and glass samples ended at
 500 and -499. The grate reached -989 with collision cleared before its
 scheduled removal. The timed shock expired and both saber toggles passed.
+
+The mixed scene and `jkx_title_runtime.py --switch` passed. Both navigation
+tasks stayed pending through reload with torso holds intact and completed
+on a traversable Yavin lane. Outcast uses the target origin while Academy
+measures from 24 units up, so the faster visitor must keep approaching
+until the other actor is in range. Restore the authored speeds and assign
+the two opponents at callback time. Both took damage in each run.
+
+Force selection was visible at 31,312 ms and item selection replaced it
+at 31,440 ms. The return through Pit and Pit2 preserved weapon bits 5
+and the respective 0 and 100 shield starts.
