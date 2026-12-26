@@ -1,5 +1,17 @@
 # Outcast and JKX game lifecycle and timers
 
+## L7 upstream boundaries
+
+The 0.16 merge (8bef00b4c) checks the free entity index before reading
+the slot and rejects invalid map votes before storing the map token.
+Both arenas still pass accepted frames to the same consumers. The base
+snapshot reader flags a wrong live weapon class and the network layer
+rejects overflow and slot mismatches. Keep those checks under native
+Q4 ownership. A base-reader error does not establish that derived
+player decoding stops immediately. The MP snapshot owner should test
+that case separately with a wrong-class reference and a truncated tail.
+These are source findings. The arena fixtures exercised valid packets.
+
 ## Local frame and collision discovery
 
 In both SP trees at OpenJK `260c59c2`, `CG_DrawActiveFrame` calls `CG_BuildSolidList` and `CG_PredictPlayerState`. The latter always takes the `CG_InterpolatePlayerState(qtrue)` return before command replay. Q4's [RunFrame](../../src/game/Game_local.cpp "idGameLocal::RunFrame") supplies local simulation directly. Interpolation also samples local angles and guards teleport boundaries. Those details remain under `systems.client-frame` for separate comparison. MP prediction still owns replay. Both SP `Pmove` bodies also adjust attack input and respawn flags. Academy clears the bumped flag and handles vehicle commands. Keep that broader dispatch unresolved.

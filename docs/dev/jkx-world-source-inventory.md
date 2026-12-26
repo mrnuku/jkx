@@ -1,5 +1,19 @@
 # Outcast and JKX world interactions
 
+## L7 converter bindings
+
+Q1 moved helper declarations without moving their callers out of the
+native converter (58f87fa95, ba2bb07a0). The campaign runner pass still
+owns the Outcast station aliases and actor selection. Model readiness
+now uses the item catalog (50fb3ed55). The walkway and beam checks follow
+292ea1117 and 6392d634b. Keep those asset dependencies separate from
+runtime entity dispatch.
+
+The usable brush export adds shader frame metadata (db55ec200).
+Academy SP accepts the first component of a triplet supplied as scalar
+modelscale (c76c6a070). Per-axis scale and MP validation stay separate.
+These differences predate L0. No map data was changed for placement.
+
 ## L5 brush dispatch
 
 Keep the [fragment owner](../../src/game/jkx/common/entity/BrushChunk.cpp)
