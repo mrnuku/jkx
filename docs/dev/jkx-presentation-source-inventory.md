@@ -8037,3 +8037,16 @@ Both smoke passes still use their original scroll and scale. The effect
 graphs from the disruptor and DEMP2 work in `2b5666448` retain their
 selection and timing. These are source and generated asset checks.
 No gameplay outcome or sharing scope changes.
+
+The combined Q6 run `20261226T010104.853473Z` produced 43,207 members
+in 17 packs (7,631,608,743 bytes, down 548,418). Each of the 59 Outcast
+and three Academy removed image copies matched its replacement byte for
+byte. The 17 Outcast material banks preserved their prior stages in order
+after path substitution. The new Academy saber bank binds the three retail
+images. The offline restart took 2.968 seconds after a 341.344 second build.
+
+Standalone run `20261226T010302.431850Z` produced 5,054 Pit and 9,887
+Yavin1b members. All 144 overlapping files agreed. The 16 affected Pit
+material files and Yavin1b saber bank matched the combined install by SHA-256.
+The pack fixture checks authored input order, repeated passes and Force
+image ownership. In-game presentation remains pending Q9.

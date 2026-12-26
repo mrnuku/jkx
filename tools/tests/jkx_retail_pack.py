@@ -110,6 +110,43 @@ def check_effect_images(files, owners, title):
             "jk2_crawl": [f"menu/video/tc_{lang}.tga" for lang in
                           ("engl", "francais", "deutsch", "espanol", "taiwanese")],
         }
+        # Authored pass order matters even when several stages share a texture.
+        weapon_images = {
+            "arsenal_pickups": ["hud/rockets.tga"],
+            "bowcaster": ["effects/sabers/green_line.jpg", "effects/whiteflare.jpg"],
+            "demp2": ["misc/lightningflash.jpg", "effects/whiteflare.jpg", "misc/blueline.jpg", "exp/xelecimpact1.jpg"],
+            "demp2_shell": ["effects/plasma.jpg"] * 2,
+            "detpack": [],
+            "disruptor": ["effects/sabers/orange_line.jpg", "effects/smoketrail.jpg", "effects/smoketrail.jpg",
+                          "effects/whiteflare.jpg", "effects/bryarfrontflash.jpg"],
+            "e11_effects": ["effects/blaster_blob.tga"] * 2 + ["effects/whiteglow.jpg"] * 2
+                           + ["effects/blasterfrontflash.jpg"],
+            "flechette": ["effects/whiteglow.jpg"],
+            "force_team": ["mp/ysalshell.jpg"] * 2,
+            "player_bryar": ["effects/bryarfrontflash.jpg", "effects/bryarsideflash.jpg"]
+                            + ["effects/bryar_blob.tga"] * 3 + ["effects/whiteglow.jpg"] * 2,
+            "repeater": ["misc/spark.jpg", "effects/flare1.jpg", "effects/whiteflare.jpg", "effects/shock_ball.jpg"],
+            "rocket": ["effects/whiteglow.jpg"],
+            "saber_blade": [f"effects/sabers/{color}_{layer}.jpg" for color in ("blue", "green", "red")
+                            for layer in ("line", "glow2")],
+            "thermal": ["misc/exp02_2.jpg", "misc/exp02_3.jpg", "misc/steam.jpg", "misc/shockwave.jpg"],
+            "tripmine": ["misc/whiteline2.jpg"] * 2,
+            "turret_effects": ["effects/bryar_blob.tga", "effects/whiteglow.jpg"],
+            "weapon_presentation": ["effects/bryarfrontflash.jpg", "effects/greenfrontflash.jpg",
+                                    "misc/lightningflash.jpg", "damage/burnmark3.tga", "damage/rivetmark.tga"],
+        }
+        for stem in ("bowcaster", "demp2", "detpack", "disruptor", "flechette", "player_bryar",
+                     "repeater", "rocket", "thermal", "tripmine"):
+            icon = {"player_bryar": "briar", "rocket": "merrsonn"}.get(stem, stem)
+            weapon_images[stem].append(f"hud/w_icon_{icon}.tga")
+        weapon_images["weapon_presentation"].extend(
+            f"hud/w_icon_{name}.tga" for name in ("blaster", "lightsaber", "stunbaton"))
+        for stem, sources in weapon_images.items():
+            ordered[stem] = ["gfx/" + source for source in sources]
+            stages[stem] = len(sources)
+        for key in ("gfx/effects/force_push.jpg", "gfx/hud/forcegem_icon2.tga"):
+            if owners.get("textures/jk2/" + key) != "assets_jk20.pk4":
+                raise ValueError(f"Missing Outcast Force image {key}")
     else:
         stages = {"beam": 9, "boss": 14, "concussion_beam": 5, "melee": 1, "small_droids": 2,
                   "duelist_droid_assassin_droid_default_skin_ion_shield": 2, "vehicle_hud": 10}
@@ -118,6 +155,9 @@ def check_effect_images(files, owners, title):
             stages[scene + "_weather"] = 2
         ordered = {"concussion_beam": ["gfx/effects/gcircle.tga", "gfx/misc/steam3.jpg", "flares/flare_ring2.png",
                                        "gfx/effects/blueline.jpg", "gfx/misc/whiteline2.jpg"]}
+        stages["sabers"] = 3
+        ordered["sabers"] = ["gfx/effects/sabers/swordtrail.jpg", "gfx/damage/saberburnmark2.tga",
+                             "gfx/damage/saberglowmark.jpg"]
         with ZipFile(files[owners[SPRITES]]) as archive:
             sprites = check_sprite_images(archive.read(SPRITES).decode(), owners, installed=True)
         for path in sprites.values():
