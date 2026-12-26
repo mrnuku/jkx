@@ -7946,3 +7946,27 @@ Combined install `20261225T235054.540541Z` changed 238 image references
 in 26 materials. Comparing against the datapad run confirmed matching
 bytes from 88 retail images and identical remaining material syntax.
 All other retained members matched by CRC. Mounted visuals await Q9.
+
+## Q6 campaign effect bundles
+
+Kejim's native exporters now bind the resolved image at material
+construction. Fuel smoke, hall trails and tube, steam and coolant
+effects keep the original frame and effect order. Only locally written
+images enter cleanup. Crystal and mine stages still check JPEG bounds.
+Lightning, sparks, fixed beams, gas and glass use the verified image
+paths with the existing shader identifiers. The publisher also used by
+the crawl and reticles now has the general name `PublishOwnedImage`.
+Rechecked the campaign command split in `ba2bb07a0` and the extracted
+hall effects in `58f87fa95`. The timing, shake and light choices remain
+with the same consumers.
+
+The shared campaign bank contains the disintegration declaration and
+death smoke effect. Each title verifies all four shared images before
+publishing. Older material spelling is accepted only with the matching
+source digests and otherwise identical declaration. Standalone conversion
+retains its own images. A worker upgrade of the previous combined installation regenerated
+the Outcast and shared campaign packs with the same SHA-256 values as
+the clean install, leaving the Academy campaign pack byte-identical.
+The combined install and offline restart also passed. All five map
+files matched the previous run by SHA-256. Mounted gameplay remains
+a Q9 check.

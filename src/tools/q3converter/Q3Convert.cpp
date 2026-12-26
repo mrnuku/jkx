@@ -2703,6 +2703,29 @@ static const staticItem_t batteryModel	  = { "models/items/battery.md3" };
 static const staticItem_t energyModel	  = { "models/items/energy_cell.md3" };
 static const staticItem_t keyModel		  = { "models/items/key.md3" };
 
+// The fixed beam can refer to an installed PK3 image or its standalone
+// export. Check the stage the renderer will read before emitting the runner.
+static bool FixedBeamReady( const char *path ) {
+	idFileLocal file( fileSystem->OpenFileRead( path ) );
+	if ( !static_cast<idFile *>( file ) || file->Length( ) <= 0 || file->Length( ) > 4096 ) {
+		return false;
+	}
+	char	  text[ 4097 ];
+	const int length = file->Length( );
+	if ( file->Read( text, length ) != length ) {
+		return false;
+	}
+	text[ length ] = 0;
+	idLexer lexer( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	idToken image;
+	if ( !lexer.LoadMemory( text, length, path ) || !lexer.SkipUntilString( "map" ) || !lexer.ReadToken( &image ) ||
+		 idStr::Icmpn( image, "textures/", 9 ) ) {
+		return false;
+	}
+	idFileLocal input( fileSystem->OpenFileRead( image ) );
+	return static_cast<idFile *>( input ) && input->Length( ) > 0;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -5475,8 +5498,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "jkxQ3Convert: invalid Post chamber core effect %d", index );
 				return false;
 			}
-			if ( fileSystem->ReadFile( "materials/jk2/core_beam.mtr", NULL ) <= 0 ||
-				 fileSystem->ReadFile( "textures/jk2/core_beam.jpg", NULL ) <= 0 ) {
+			if ( !FixedBeamReady( "materials/jk2/core_beam.mtr" ) ) {
 				common->Warning( "jkxQ3Convert: deferred Post chamber core effect (run jk2-post-core-beam)" );
 				continue;
 			}
@@ -8561,15 +8583,21 @@ static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, u
 	return true;
 }
 
+static bool ReuseRetailImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path ) {
+#ifdef JKX_SETUP
+	return InstalledImage( source.name, bytes, path );
+#else
+	return false;
+#endif
+}
+
 // A verified retail image is already published by the media pack. Only
 // a local write consumes the scene output budget or belongs to rollback.
 static bool PublishSceneImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path, uint64_t &output,
 							   idList<idStr> &owned ) {
-#ifdef JKX_SETUP
-	if ( InstalledImage( source.name, bytes, path ) ) {
+	if ( ReuseRetailImage( source, bytes, path ) ) {
 		return true;
 	}
-#endif
 	return PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned );
 }
 
@@ -8577,18 +8605,23 @@ static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &ou
 	idDict images;
 	idStr  materials;
 	idStr  effects;
-	if ( !BuildGasTankEffects( assets, root, images, materials, effects ) ) {
+	idStr  stageMaterials;
+	if ( !BuildGasTankEffects( assets, root, images, stageMaterials, effects ) ) {
 		return false;
 	}
 	for ( int i = 0; i < images.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = images.GetKeyVal( i );
 		assetReference_t  ref;
 		idList<byte>	  bytes;
+		idStr			  image = "textures/" + entry->GetKey( ) + ".jpg";
 		if ( !assets.Find( entry->GetValue( ), ref ) || !assets.Read( ref, bytes ) ||
-			 !PublishSceneMedia( entry->GetKey( ), bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			 !PublishSceneImage( ref, bytes, image, output, owned ) ) {
 			return false;
 		}
+		materials += entry->GetKey( ) + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\nmap " + image +
+					 "\nclamp\nvertexColor\n}\n}\n";
 	}
+	materials += stageMaterials;
 	return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
 		   PublishSceneMedia( "effects/" + root + ".fx", effects.c_str( ), effects.Length( ), output, owned );
 }
@@ -8787,10 +8820,10 @@ static bool ExportGlassImpact( assetSet_t &assets, const idStr &stem, idStr &mat
 	for ( int i = 1; i <= 2; ++i ) {
 		idList<byte> bytes;
 		const idStr	 shader = outputNamespace.Assets( "textures" ) + stem + va( "_chunk%d", i );
-		const idStr	 image	= shader + ".jpg";
+		idStr		 image	= shader + ".jpg";
 		if ( !assets.Find( va( "gfx/misc/small_glass%d.jpg", i ), source ) ||
 			 !assets.Read( source, bytes, 1024u * 1024u ) || assets.Diagnostic( ).references > work ||
-			 !PublishSceneMedia( image, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			 !PublishSceneImage( source, bytes, image, output, owned ) ) {
 			return false;
 		}
 		work -= assets.Diagnostic( ).references;
@@ -10254,11 +10287,9 @@ static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source,
 // UI material names are stable. Only the image slot follows the winning PK3
 // member. A standalone campaign still owns and writes its local image.
 bool BindCampaignImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path ) {
-#ifdef JKX_SETUP
-	if ( InstalledImage( source.name, bytes, path ) ) {
+	if ( ReuseRetailImage( source, bytes, path ) ) {
 		return true;
 	}
-#endif
 	return WriteAsset( path, bytes.Ptr( ), bytes.Num( ) );
 }
 
@@ -10776,13 +10807,11 @@ static bool ExportIcarusSoundShader( const idStr &key, const idStr &sample, idSt
 	return true;
 }
 
-static bool PublishInterfaceImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path,
-								   const idStr &prefix, idStrList &owned ) {
-#ifdef JKX_SETUP
-	if ( InstalledImage( source.name, bytes, path ) ) {
+static bool PublishOwnedImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path,
+							   const idStr &prefix, idStrList &owned ) {
+	if ( ReuseRetailImage( source, bytes, path ) ) {
 		return true;
 	}
-#endif
 	const idStr output = prefix + path;
 	if ( !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
 		return false;
@@ -10844,7 +10873,7 @@ static void ExportJK2Crawl( const char *base, bool batch ) {
 				  assets.Read( image, bytes, 16u * 1024u * 1024u ) &&
 				  R_DecodeTgaMemory( bytes.Ptr( ), bytes.Num( ), decoded, width, height, imageDecodeSettings_t( ),
 									 diagnostic ) &&
-				  PublishInterfaceImage( image, bytes, path, prefix, owned );
+				  PublishOwnedImage( image, bytes, path, prefix, owned );
 		if ( success ) {
 			char declaration[ 256 ];
 			idStr::snPrintf(
@@ -13168,9 +13197,9 @@ static void ExportJK2CrystalBreak( const char *base ) {
 			BindRetailSound( assets, reference, soundOutputs[ i ], owned, 128u * 1024u, &outputBudget, &workBudget );
 	}
 	const char *const imageInputs[]	 = { "gfx/misc/small_glass1.jpg", "gfx/misc/small_glass2.jpg" };
-	const char *const imageOutputs[] = { "textures/jk2/crystal_glass1.jpg", "textures/jk2/crystal_glass2.jpg" };
+	idStr			  imageOutputs[] = { "textures/jk2/crystal_glass1.jpg", "textures/jk2/crystal_glass2.jpg" };
 	for ( int i = 0; i < 2 && success; ++i ) {
-		const idStr			  output = imageOutputs[ i ];
+		idStr				 &output = imageOutputs[ i ];
 		assetReference_t	  reference;
 		idList<byte>		  bytes;
 		idList<byte>		  pixels;
@@ -13184,16 +13213,16 @@ static void ExportJK2CrystalBreak( const char *base ) {
 		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
 				  assets.Find( imageInputs[ i ], reference ) && assets.Read( reference, bytes, 16u * 1024u ) &&
 				  R_DecodeJpegMemory( bytes.Ptr( ), bytes.Num( ), pixels, width, height, limits, diagnostic ) &&
-				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( output );
-		}
+				  PublishOwnedImage( reference, bytes, output, "", owned );
 	}
 	const idStr materialPath = "materials/jk2/base_crystal_break.mtr";
-	const char	materials[]	 = "jkx/crystal/glass1\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
-							   "map textures/jk2/crystal_glass1.jpg\nclamp\nvertexColor\n}\n}\n"
+	const idStr materials	 = "jkx/crystal/glass1\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+							   "map " +
+							   imageOutputs[ 0 ] +
+							   "\nclamp\nvertexColor\n}\n}\n"
 							   "jkx/crystal/glass2\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
-							   "map textures/jk2/crystal_glass2.jpg\nclamp\nvertexColor\n}\n}\n";
+							   "map " +
+							   imageOutputs[ 1 ] + "\nclamp\nvertexColor\n}\n}\n";
 	const idStr effect = "effect effects/jk2/base_crystal_break\n{\n"
 						 "sound \"glass\"\n{\nsoundShader \"" +
 						 soundOutputs[ 0 ] +
@@ -13212,7 +13241,7 @@ static void ExportJK2CrystalBreak( const char *base ) {
 	if ( success && fileSystem->ReadFile( materialPath, NULL ) < 0 &&
 		 fileSystem->ReadFile( materialPath + ".pending", NULL ) < 0 &&
 		 fileSystem->ReadFile( effectPath + ".pending", NULL ) < 0 &&
-		 PublishGeneratedFile( materialPath, materials, sizeof( materials ) - 1 ) ) {
+		 PublishGeneratedFile( materialPath, materials.c_str( ), materials.Length( ) ) ) {
 		owned.Append( materialPath );
 		if ( PublishGeneratedFile( effectPath, effect.c_str( ), effect.Length( ) ) ) {
 			common->Printf( "jkxQ3Convert: exported authored JK2 crystal break audio and native glass sprites\n" );
@@ -13250,8 +13279,11 @@ static void ExportJK2BaseTubeEffects( const char *base ) {
 		common->Warning( "jkxQ3Convert: missing retail tube flare image" );
 		return;
 	}
-	static const char materialText[] = "jkx/tubes/flare\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									   "{\nblend add\nmap textures/jk2/base_tube_flare.jpg\nclamp\nvertexColor\n}\n}\n";
+	idStr		binding		 = image;
+	const int	firstOutput	 = ReuseRetailImage( source, bytes, binding ) ? 1 : 0;
+	const idStr materialText = "jkx/tubes/flare\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							   "{\nblend add\nmap " +
+							   binding + "\nclamp\nvertexColor\n}\n}\n";
 	// Retain the authored line extents and four offsets. Native linear envelopes
 	// approximate Raven's wave animation.
 	const int starts[]			= { 0, -8, -18 };
@@ -13294,16 +13326,19 @@ static void ExportJK2BaseTubeEffects( const char *base ) {
 		"start { velocity { box 40,-35,-35,100,35,35 } size { box 4,4,8,8 }"
 		" tint { point 0.35,0.8,1 } fade { point 0.8 } }\n"
 		"motion { fade { envelope linear } } end { fade { point 0 } }\n}\n}\n}\n";
-	const void *data[] = {
-		bytes.Ptr( ), materialText, effectTexts[ 0 ].c_str( ), effectTexts[ 1 ].c_str( ), effectTexts[ 2 ].c_str( ),
-		burstText };
-	const int sizes[] = { bytes.Num( ),
-						  sizeof( materialText ) - 1,
-						  effectTexts[ 0 ].Length( ),
-						  effectTexts[ 1 ].Length( ),
-						  effectTexts[ 2 ].Length( ),
-						  sizeof( burstText ) - 1 };
-	int		  written = 0;
+	const void *data[]	= { bytes.Ptr( ),
+							materialText.c_str( ),
+							effectTexts[ 0 ].c_str( ),
+							effectTexts[ 1 ].c_str( ),
+							effectTexts[ 2 ].c_str( ),
+							burstText };
+	const int	sizes[] = { bytes.Num( ),
+							materialText.Length( ),
+							effectTexts[ 0 ].Length( ),
+							effectTexts[ 1 ].Length( ),
+							effectTexts[ 2 ].Length( ),
+							sizeof( burstText ) - 1 };
+	int			written = firstOutput;
 	while ( written < outputCount && PublishGeneratedFile( outputs[ written ], data[ written ], sizes[ written ] ) ) {
 		++written;
 	}
@@ -13317,7 +13352,7 @@ static void ExportJK2BaseTubeEffects( const char *base ) {
 		valid = decl != NULL && decl->GetState( ) != DS_DEFAULTED;
 	}
 	if ( !valid ) {
-		for ( int i = 0; i < written; ++i ) {
+		for ( int i = firstOutput; i < written; ++i ) {
 			fileSystem->RemoveFileChecked( outputs[ i ] );
 		}
 		common->Warning( "jkxQ3Convert: cannot publish native tube effect bundle" );
@@ -13352,19 +13387,20 @@ static void ExportJK2PostFuelJets( const char *base ) {
 		"effect effects/jk2/post_fuel_jet\n{\nsize 96\n",
 		"effect effects/jk2/post_fuel_jet_large\n{\nsize 128\n",
 	};
+	idStrList owned;
 	int written = 0;
 	for ( ; written < 3; ++written ) {
 		const int			  frame = written + 2;
 		assetReference_t	  source;
 		idList<unsigned char> bytes;
+		idStr				  image = outputs[ written ];
 		if ( !assets.Find( va( "gfx/effects/fire%d.jpg", frame ), source ) ||
-			 !assets.Read( source, bytes, 1024u * 1024u ) ||
-			 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+			 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishOwnedImage( source, bytes, image, "", owned ) ) {
 			break;
 		}
 		materialText += va( "jkx/fuel/fire%d\n{\ntranslucent\nnoShadows\ntwoSided\n"
 							"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n",
-							frame, outputs[ written ].c_str( ) );
+							frame, image.c_str( ) );
 		for ( int profile = 0; profile < 2; ++profile ) {
 			const bool	large	= profile == 1;
 			const int	count	= large ? ( written == 0 ? 34 : 33 ) : ( written == 0 ? 29 : 28 );
@@ -13399,7 +13435,10 @@ static void ExportJK2PostFuelJets( const char *base ) {
 		common->Printf( "jkxQ3Convert: exported native small and large Post fuel jet effects\n" );
 		return;
 	}
-	for ( int i = 0; i < written; ++i ) {
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	for ( int i = 3; i < written; ++i ) {
 		fileSystem->RemoveFileChecked( outputs[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: cannot publish Post fuel jet bundle" );
@@ -13422,7 +13461,9 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 		}
 	}
 	assetSet_t			  assets;
-	idList<unsigned char> images[ imageCount ];
+	idList<byte>		  images[ imageCount ];
+	idStr				  bindings[ imageCount ];
+	bool				  borrowed[ imageCount ];
 	if ( !OpenSources( base, assets ) ) {
 		common->Warning( "jkxQ3Convert: cannot open retail Post fuel smoke sources" );
 		return;
@@ -13433,6 +13474,8 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 			common->Warning( "jkxQ3Convert: missing retail Post fuel smoke image '%s'", sourceImages[ i ] );
 			return;
 		}
+		bindings[ i ] = outputs[ i ];
+		borrowed[ i ] = ReuseRetailImage( source, images[ i ], bindings[ i ] );
 	}
 	idStr materialText;
 	idStr effectText = "effect effects/jk2/post_fuel_smoke\n{\nsize 512\n";
@@ -13440,7 +13483,7 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 		const idStr name = va( "jkx/post/fuel_smoke_%d", i + 1 );
 		materialText += va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
 							"{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
-							name.c_str( ), outputs[ i ].c_str( ) );
+							name.c_str( ), bindings[ i ].c_str( ) );
 		// Both source aim vectors are (4,-28,-4). Approximate world-up drift in that local basis.
 		// Separate emitters use each source texture. Lower alpha offsets three fixed sprites per pulse.
 		effectText += va( "emitter \"smoke_%d\" { duration 0.2,0.2 count 1,1\n"
@@ -13461,6 +13504,9 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 							  effectText.Length( ) };
 	int			written	  = 0;
 	for ( ; written < outputCount; ++written ) {
+		if ( written < imageCount && borrowed[ written ] ) {
+			continue;
+		}
 		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
 			break;
 		}
@@ -13472,7 +13518,9 @@ static void ExportJK2PostFuelSmoke( const char *base ) {
 		return;
 	}
 	for ( int i = 0; i < written; ++i ) {
-		fileSystem->RemoveFileChecked( outputs[ i ] );
+		if ( i >= imageCount || !borrowed[ i ] ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
 	}
 	common->Warning( "jkxQ3Convert: cannot publish Post fuel smoke bundle" );
 }
@@ -13517,7 +13565,9 @@ static void ExportJK2PostHallTrail( const char *base ) {
 		}
 	}
 	assetSet_t			  assets;
-	idList<unsigned char> images[ imageCount ];
+	idList<byte>		  images[ imageCount ];
+	idStr				  bindings[ imageCount ];
+	bool				  borrowed[ imageCount ];
 	if ( !OpenSources( base, assets ) ) {
 		common->Warning( "jkxQ3Convert: cannot open retail Post hall trail sources" );
 		return;
@@ -13530,6 +13580,8 @@ static void ExportJK2PostHallTrail( const char *base ) {
 			common->Warning( "jkxQ3Convert: missing retail Post hall trail image '%s'", sourceImages[ i ] );
 			return;
 		}
+		bindings[ i ] = outputs[ i ];
+		borrowed[ i ] = ReuseRetailImage( source, images[ i ], bindings[ i ] );
 	}
 	idStr materialText;
 	idStr effectText = "effect effects/jk2/post_hall_trail\n{\nsize 512\n";
@@ -13537,7 +13589,7 @@ static void ExportJK2PostHallTrail( const char *base ) {
 		const idStr name = va( "jkx/post/hall_trail_%d", i + 1 );
 		materialText += va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
 							"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n",
-							name.c_str( ), outputs[ i ].c_str( ) );
+							name.c_str( ), bindings[ i ].c_str( ) );
 		if ( i == 2 ) {
 			effectText += va( "spawner \"lingering_smoke\" { start 0.5,0.5 count 1,2\n"
 							  "sprite { duration 0.5,1.5 blend add material \"%s\" gravity -0.014,-0.001\n"
@@ -13567,6 +13619,9 @@ static void ExportJK2PostHallTrail( const char *base ) {
 							  effectText.Length( ) };
 	int			written	  = 0;
 	for ( ; written < outputCount; ++written ) {
+		if ( written < imageCount && borrowed[ written ] ) {
+			continue;
+		}
 		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
 			break;
 		}
@@ -13580,7 +13635,9 @@ static void ExportJK2PostHallTrail( const char *base ) {
 		}
 	}
 	for ( int i = 0; i < written; ++i ) {
-		fileSystem->RemoveFileChecked( outputs[ i ] );
+		if ( i >= imageCount || !borrowed[ i ] ) {
+			fileSystem->RemoveFileChecked( outputs[ i ] );
+		}
 	}
 	common->Warning( "jkxQ3Convert: cannot publish Post hall trail bundle" );
 }
@@ -13605,8 +13662,11 @@ static void ExportJK2PostHallSteam( const char *base ) {
 		common->Warning( "jkxQ3Convert: missing retail hall steam image" );
 		return;
 	}
-	static const char materialText[] = "jkx/hall/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									   "{\nblend add\nmap textures/jk2/post_hall_steam.jpg\nclamp\nvertexColor\n}\n}\n";
+	idStr		binding		 = image;
+	const int	firstOutput	 = ReuseRetailImage( source, bytes, binding ) ? 1 : 0;
+	const idStr materialText = "jkx/hall/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							   "{\nblend add\nmap " +
+							   binding + "\nclamp\nvertexColor\n}\n}\n";
 	// The native emitter distributes five sprites over 200 ms. Raven jitters their starts within 100 ms.
 	static const char effectText[] =
 		"effect effects/jk2/post_hall_steam\n{\nsize 128\n"
@@ -13615,9 +13675,9 @@ static void ExportJK2PostHallSteam( const char *base ) {
 		"start { velocity { box 75,-12,-12,100,12,12 } size { box 8,8,12,12 } fade { box 0.3,0.4 } }\n"
 		"motion { size { envelope linear } fade { envelope linear } }\n"
 		"end { size { box 12,12,24,24 } fade { point 0 } }\n}\n}\n}\n";
-	const void *data[]	  = { bytes.Ptr( ), materialText, effectText };
-	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( effectText ) - 1 };
-	int			written	  = 0;
+	const void *data[]	  = { bytes.Ptr( ), materialText.c_str( ), effectText };
+	const int	lengths[] = { bytes.Num( ), materialText.Length( ), sizeof( effectText ) - 1 };
+	int			written	  = firstOutput;
 	for ( ; written < 3; ++written ) {
 		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
 			break;
@@ -13629,7 +13689,7 @@ static void ExportJK2PostHallSteam( const char *base ) {
 		common->Printf( "jkxQ3Convert: exported native Post hall steam effect\n" );
 		return;
 	}
-	for ( int i = 0; i < written; ++i ) {
+	for ( int i = firstOutput; i < written; ++i ) {
 		fileSystem->RemoveFileChecked( outputs[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: cannot publish Post hall steam bundle" );
@@ -13657,9 +13717,11 @@ static void ExportJK2BaseCoolantSteam( const char *base ) {
 		common->Warning( "jkxQ3Convert: missing retail coolant steam image" );
 		return;
 	}
-	static const char materialText[] =
-		"jkx/coolant/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/base_coolant_steam.jpg\nclamp\nvertexColor\n}\n}\n";
+	idStr		binding		 = image;
+	const int	firstOutput	 = ReuseRetailImage( source, bytes, binding ) ? 1 : 0;
+	const idStr materialText = "jkx/coolant/steam\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							   "{\nblend add\nmap " +
+							   binding + "\nclamp\nvertexColor\n}\n}\n";
 	// Raven's particle settings map to native BSE sprite envelopes. BSE
 	// distributes particles over the emitter period instead of using Raven jitter.
 	static const char fogText[] =
@@ -13676,11 +13738,11 @@ static void ExportJK2BaseCoolantSteam( const char *base ) {
 		"start { velocity { box 100,-24,-24,200,24,24 } size { box 10,10,16,16 } fade { box 0.4,0.6 } }\n"
 		"motion { size { envelope linear } fade { envelope linear } }\n"
 		"end { size { box 24,24,32,32 } fade { point 0 } }\n}\n}\n}\n";
-	const void *data[]	  = { bytes.Ptr( ), materialText, fogText, jetText };
-	const int	lengths[] = { bytes.Num( ), sizeof( materialText ) - 1, sizeof( fogText ) - 1, sizeof( jetText ) - 1 };
-	for ( int i = 0; i < outputCount; ++i ) {
+	const void *data[]	  = { bytes.Ptr( ), materialText.c_str( ), fogText, jetText };
+	const int	lengths[] = { bytes.Num( ), materialText.Length( ), sizeof( fogText ) - 1, sizeof( jetText ) - 1 };
+	for ( int i = firstOutput; i < outputCount; ++i ) {
 		if ( !PublishGeneratedFile( outputs[ i ], data[ i ], lengths[ i ] ) ) {
-			for ( int written = 0; written < i; ++written ) {
+			for ( int written = firstOutput; written < i; ++written ) {
 				fileSystem->RemoveFileChecked( outputs[ written ] );
 			}
 			common->Warning( "jkxQ3Convert: cannot publish coolant steam bundle" );
@@ -13694,7 +13756,7 @@ static void ExportJK2BaseCoolantSteam( const char *base ) {
 	const idDecl *jet =
 		registered ? declManager->FindType( DECL_EFFECT, "effects/jk2/base_pressurized_steam", false ) : NULL;
 	if ( fog == NULL || jet == NULL || fog->GetState( ) == DS_DEFAULTED || jet->GetState( ) == DS_DEFAULTED ) {
-		for ( int i = 0; i < outputCount; ++i ) {
+		for ( int i = firstOutput; i < outputCount; ++i ) {
 			fileSystem->RemoveFileChecked( outputs[ i ] );
 		}
 		common->Warning( "jkxQ3Convert: native coolant steam effects did not parse" );
@@ -13733,9 +13795,9 @@ static bool ExportMapMine( const char *base, idList<idStr> *published ) {
 	}
 	const char *const sourceImages[] = { "gfx/misc/whiteline2.jpg", "gfx/exp/rocket_2.jpg" };
 	const idStr		  texture		 = outputNamespace.Assets( "textures" ) + "base_tripmine_";
-	const idStr		  imagePaths[]	 = { texture + "beam.jpg", texture + "flash.jpg" };
+	idStr			  imagePaths[]	 = { texture + "beam.jpg", texture + "flash.jpg" };
 	for ( int i = 0; i < 2 && success; ++i ) {
-		const idStr			  output = imagePaths[ i ];
+		idStr				 &output = imagePaths[ i ];
 		assetReference_t	  reference;
 		idList<byte>		  bytes;
 		idList<byte>		  pixels;
@@ -13749,20 +13811,21 @@ static bool ExportMapMine( const char *base, idList<idStr> *published ) {
 		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
 				  assets.Find( sourceImages[ i ], reference ) && assets.Read( reference, bytes, 64u * 1024u ) &&
 				  R_DecodeJpegMemory( bytes.Ptr( ), bytes.Num( ), pixels, width, height, limits, diagnostic ) &&
-				  PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) );
-		if ( success ) {
-			owned.Append( output );
-		}
+				  PublishOwnedImage( reference, bytes, output, "", owned );
 	}
 	// The retail tripMine/laser effect uses a broad blue line and a much thinner, lighter core.
 	// Its image varies across S, while the native beam uses T for width.
-	const char materials[] =
-		"jkx/tripmine/base_beam\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
-		"map textures/jk2/base_tripmine_beam.jpg\nclamp\nrotate 0.25\nred 0\ngreen 0\nblue 0.12\n}\n"
-		"{\nblend add\nmap textures/jk2/base_tripmine_beam.jpg\nzeroclamp\n"
-		"rotate 0.25\ncenterScale 1, 10\nred 0.05\ngreen 0.05\nblue 0.15\n}\n}\n"
-		"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
-		"map textures/jk2/base_tripmine_flash.jpg\nclamp\nvertexColor\n}\n}\n";
+	const idStr materials = "jkx/tripmine/base_beam\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+							"map " +
+							imagePaths[ 0 ] +
+							"\nclamp\nrotate 0.25\nred 0\ngreen 0\nblue 0.12\n}\n"
+							"{\nblend add\nmap " +
+							imagePaths[ 0 ] +
+							"\nzeroclamp\n"
+							"rotate 0.25\ncenterScale 1, 10\nred 0.05\ngreen 0.05\nblue 0.15\n}\n}\n"
+							"jkx/tripmine/flash\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+							"map " +
+							imagePaths[ 1 ] + "\nclamp\nvertexColor\n}\n}\n";
 	const idStr effect = "effect effects/jk2/base_tripmine\n{\n"
 						 "shake \"shock\" { duration 0.5,0.8 ravenShake ( 2 3 300 300 ) }\n"
 						 "spawner \"flash\"\n{\ncount 1,1\nsprite\n{\nduration 0.3,0.3\nblend add\n"
@@ -14155,7 +14218,7 @@ static void ExportJK2Reticles( const char *base ) {
 		int						height = 0;
 		if ( !assets.Read( reference, encoded, 4u * 1024u * 1024u ) ||
 			 !R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, decode, diagnostic ) ||
-			 !PublishInterfaceImage( reference, encoded, paths[ i ], "", written ) ) {
+			 !PublishOwnedImage( reference, encoded, paths[ i ], "", written ) ) {
 			common->Warning( "jkxQ3Convert: failed retail JK2 reticle '%s'", member.c_str( ) );
 			complete = false;
 			break;
@@ -15550,7 +15613,8 @@ static void ExportJK2BaseMouse( const char *base, bool actorOnly ) {
 #include "Q3GridExport.inl"
 
 static void ExportForceLightningAsset( const char *base ) {
-	const char *image	 = "textures/jk2/force_lightning.jpg";
+	idStr		image = "textures/jk2/force_lightning.jpg";
+	idStrList	owned;
 	const char *material = "materials/jk2/force_lightning.mtr";
 	const char *shader	 = "jkx/force/lightning";
 	if ( !RefreshFileSlotAvailable( image ) || !RefreshFileSlotAvailable( material ) ||
@@ -15562,15 +15626,17 @@ static void ExportForceLightningAsset( const char *base ) {
 	assetReference_t	  source;
 	idList<unsigned char> bytes;
 	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/lightning3.jpg", source ) ||
-		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishOwnedImage( source, bytes, image, "", owned ) ) {
 		common->Warning( "jkxQ3Convert: cannot export retail Force lightning texture" );
 		return;
 	}
 	const idStr declaration = va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
 								  "{\nblend add\nmap %s\nscroll time * 3, 0\ncolored\n}\n}\n",
-								  shader, image );
+								  shader, image.c_str( ) );
 	if ( !PublishGeneratedFile( material, declaration.c_str( ), declaration.Length( ) ) ) {
-		fileSystem->RemoveFileChecked( image );
+		if ( owned.Num( ) ) {
+			fileSystem->RemoveFileChecked( owned[ 0 ] );
+		}
 		common->Warning( "jkxQ3Convert: cannot export native Force lightning material" );
 		return;
 	}
@@ -15579,7 +15645,9 @@ static void ExportForceLightningAsset( const char *base ) {
 	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
 		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
 		fileSystem->RemoveFileChecked( material );
-		fileSystem->RemoveFileChecked( image );
+		if ( owned.Num( ) ) {
+			fileSystem->RemoveFileChecked( owned[ 0 ] );
+		}
 		common->Warning( "jkxQ3Convert: native Force lightning material did not parse" );
 		return;
 	}
@@ -15587,21 +15655,20 @@ static void ExportForceLightningAsset( const char *base ) {
 }
 
 static void ExportGeneratorSparks( const char *base ) {
-	const idStr image		   = "textures/jk2/generator_sparks.jpg";
-	const idStr material	   = "materials/jk2/generator_sparks.mtr";
-	const idStr effect		   = "effects/jk2/generator_sparks.fx";
-	const char	materialText[] = "jkx/generator/sparks\n{\ntranslucent\nnoShadows\ntwoSided\n"
-								 "{ blend add map textures/jk2/generator_sparks.jpg colored }\n}\n";
-	const char	effectText[]   = "effect effects/jk2/generator_sparks\n{\nsize 128\n"
-								 "spawner \"arc\" { count 1,1 locked electricity { duration 0.15,0.225 blend add "
-								 "fork 1 jitterRate 0.04 jitterSize 3,5,5 material \"jkx/generator/sparks\"\n"
-								 "start { size { point 5 } tint { point 1,1,1 } fade { point 1 } "
-								 "length { line 0,0,0,0,0,0 useEndOrigin } }\n"
-								 "motion { size { envelope linear } fade { envelope linear } }\n"
-								 "end { size { point 1 } fade { point 0 } } } } }\n";
-	const idStr paths[]		   = { image, material, effect };
+	idStr		image = "textures/jk2/generator_sparks.jpg";
+	idStrList	owned;
+	const idStr material	 = "materials/jk2/generator_sparks.mtr";
+	const idStr effect		 = "effects/jk2/generator_sparks.fx";
+	const char	effectText[] = "effect effects/jk2/generator_sparks\n{\nsize 128\n"
+							   "spawner \"arc\" { count 1,1 locked electricity { duration 0.15,0.225 blend add "
+							   "fork 1 jitterRate 0.04 jitterSize 3,5,5 material \"jkx/generator/sparks\"\n"
+							   "start { size { point 5 } tint { point 1,1,1 } fade { point 1 } "
+							   "length { line 0,0,0,0,0,0 useEndOrigin } }\n"
+							   "motion { size { envelope linear } fade { envelope linear } }\n"
+							   "end { size { point 1 } fade { point 0 } } } } }\n";
+	const idStr paths[]		 = { image, material, effect };
 	for ( const idStr &path : paths ) {
-		if ( fileSystem->ReadFile( path, NULL ) >= 0 ) {
+		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "jkxQ3Convert: generator sparks output already exists: %s", path.c_str( ) );
 			return;
 		}
@@ -15614,9 +15681,16 @@ static void ExportGeneratorSparks( const char *base ) {
 		common->Warning( "jkxQ3Convert: missing retail generator spark image" );
 		return;
 	}
-	if ( PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) &&
-		 PublishGeneratedFile( material, materialText, sizeof( materialText ) - 1 ) &&
-		 PublishGeneratedFile( effect, effectText, sizeof( effectText ) - 1 ) &&
+	if ( !PublishOwnedImage( source, bytes, image, "", owned ) ) {
+		common->Warning( "jkxQ3Convert: cannot export retail generator spark image" );
+		return;
+	}
+	const idStr materialText = "jkx/generator/sparks\n{\ntranslucent\nnoShadows\ntwoSided\n"
+							   "{ blend add map " +
+							   image + " colored }\n}\n";
+	uint64_t	output		 = materialText.Length( ) + sizeof( effectText ) - 1;
+	if ( PublishSceneMedia( material, materialText.c_str( ), materialText.Length( ), output, owned ) &&
+		 PublishSceneMedia( effect, effectText, sizeof( effectText ) - 1, output, owned ) &&
 		 DeclManager_RegisterFile( material, DECL_MATERIAL ) && DeclManager_RegisterFile( effect, DECL_EFFECT ) ) {
 		const idDecl *decl = declManager->FindType( DECL_EFFECT, "effects/jk2/generator_sparks", false );
 		if ( decl != NULL && decl->GetState( ) != DS_DEFAULTED ) {
@@ -15624,8 +15698,8 @@ static void ExportGeneratorSparks( const char *base ) {
 			return;
 		}
 	}
-	for ( const idStr &path : paths ) {
-		fileSystem->RemoveFileChecked( path );
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: could not export generator sparks" );
 }
@@ -15634,7 +15708,8 @@ static void ExportGeneratorSparks( const char *base ) {
 #include "Q3BossEffects.inl"
 
 static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
-	const idStr image		= coreBeam ? "textures/jk2/core_beam.jpg" : "textures/jk2/target_beam.jpg";
+	idStr		image = coreBeam ? "textures/jk2/core_beam.jpg" : "textures/jk2/target_beam.jpg";
+	idStrList	owned;
 	const idStr material	= coreBeam ? "materials/jk2/core_beam.mtr" : "materials/jk2/target_beam.mtr";
 	const char *shader		= coreBeam ? "jkx/target_beam/core" : "jkx/target_beam/red";
 	const char *retailImage = coreBeam ? "gfx/misc/whiteline2.jpg" : "gfx/effects/redline.jpg";
@@ -15647,7 +15722,7 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	assetReference_t	  source;
 	idList<unsigned char> bytes;
 	if ( !OpenSources( base, assets ) || !assets.Find( retailImage, source ) ||
-		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+		 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishOwnedImage( source, bytes, image, "", owned ) ) {
 		common->Warning( "jkxQ3Convert: cannot export retail fixed beam texture" );
 		return;
 	}
@@ -15655,7 +15730,9 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 								  "{\nblend add\nmap %s\nclamp\n%s}\n}\n",
 								  shader, image.c_str( ), coreBeam ? "colored\n" : "" );
 	if ( !PublishGeneratedFile( material, declaration.c_str( ), declaration.Length( ) ) ) {
-		fileSystem->RemoveFileChecked( image );
+		if ( owned.Num( ) ) {
+			fileSystem->RemoveFileChecked( owned[ 0 ] );
+		}
 		common->Warning( "jkxQ3Convert: cannot export native fixed beam material" );
 		return;
 	}
@@ -15664,7 +15741,9 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	if ( verified == NULL || verified->TestMaterialFlag( MF_DEFAULTED ) ||
 		 idStr::Icmp( verified->GetFileName( ), material ) != 0 ) {
 		fileSystem->RemoveFileChecked( material );
-		fileSystem->RemoveFileChecked( image );
+		if ( owned.Num( ) ) {
+			fileSystem->RemoveFileChecked( owned[ 0 ] );
+		}
 		common->Warning( "jkxQ3Convert: native fixed beam material did not parse" );
 		return;
 	}
@@ -15672,7 +15751,9 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 		common->Printf( "jkxQ3Convert: exported core beam using retail whiteLine2 texture\n" );
 	} else if ( !ExportTargetBeamMedia( assets, false ) ) {
 		fileSystem->RemoveFileChecked( material );
-		fileSystem->RemoveFileChecked( image );
+		if ( owned.Num( ) ) {
+			fileSystem->RemoveFileChecked( owned[ 0 ] );
+		}
 		common->Warning( "jkxQ3Convert: could not export target beam effects" );
 	} else {
 		common->Printf( "jkxQ3Convert: exported native fixed beam using retail redline texture\n" );
@@ -15912,13 +15993,15 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 		success = ResolveIcarusSound( assets, sounds[ i ], reference ) &&
 				  BindRetailSound( assets, reference, samples[ i ], owned, 256u * 1024u, &outputBudget, &workBudget );
 	}
+	idStr bindings[ 3 ];
 	int written = 0;
 	if ( success ) {
 		for ( const char *source : images ) {
 			assetReference_t reference;
 			idList<byte>	 bytes;
+			bindings[ written ] = outputs[ written ];
 			if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-				 !PublishGeneratedFile( outputs[ written ], bytes.Ptr( ), bytes.Num( ) ) ) {
+				 !PublishOwnedImage( reference, bytes, bindings[ written ], "", owned ) ) {
 				break;
 			}
 			++written;
@@ -15932,14 +16015,18 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 								   "\n}\n"
 								   "post_hall_huge3\n{\nminDistance 345.6\nmaxDistance 595.6\n" +
 								   samples[ 1 ] + "\n}\n";
-	static const char materialDecls[] =
-		"jkx/hall_explosion/rocket\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/post_hall_rocket.jpg\nclamp\nvertexColor\n}\n}\n"
-		"jkx/hall_explosion/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/post_hall_glow.jpg\nclamp\nvertexColor\n}\n}\n"
-		"jkx/hall_explosion/dust\n{\ntranslucent\nnoShadows\ntwoSided\n"
-		"{\nblend add\nmap textures/jk2/post_hall_dust.jpg\nclamp\nvertexColor\n}\n}\n";
-	const char *const decls[] = { soundDecls.c_str( ), materialDecls };
+	const idStr		  materialDecls = "jkx/hall_explosion/rocket\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend add\nmap " +
+									  bindings[ 0 ] +
+									  "\nclamp\nvertexColor\n}\n}\n"
+									  "jkx/hall_explosion/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend add\nmap " +
+									  bindings[ 1 ] +
+									  "\nclamp\nvertexColor\n}\n}\n"
+									  "jkx/hall_explosion/dust\n{\ntranslucent\nnoShadows\ntwoSided\n"
+									  "{\nblend add\nmap " +
+									  bindings[ 2 ] + "\nclamp\nvertexColor\n}\n}\n";
+	const char *const decls[]		= { soundDecls.c_str( ), materialDecls.c_str( ) };
 	if ( written == 3 ) {
 		for ( const char *decl : decls ) {
 			if ( !PublishGeneratedFile( outputs[ written ], decl, int( strlen( decl ) ) ) ) {
@@ -16006,7 +16093,7 @@ static void ExportJK2PostHallExplosions( const char *base ) {
 	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
-	while ( written > 0 ) {
+	while ( written > 3 ) {
 		--written;
 		if ( !fileSystem->RemoveFileChecked( outputs[ written ] ) ) {
 			common->Warning( "jkxQ3Convert: cannot remove failed Post hall explosion output '%s'", outputs[ written ] );

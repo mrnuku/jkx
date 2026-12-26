@@ -1285,10 +1285,27 @@ now consume installed media directly. Campaign revision 16 removed
 102 Outcast and 93 Academy copies. Run `20261225T235054.540541Z`
 built 17 packs totaling 7,633,891,870 bytes and reused them offline.
 
-Audit the remaining 135 image matches (132 Outcast, three Academy).
-Start with probe death, turret impacts, medium explosions, goggles
-and weapon icons. Change the consuming code or material to use
-the winning retail path. Do not add path aliases to recipes.
+[Campaign effect bundles](../jkx-presentation-source-inventory.md#q6-campaign-effect-bundles)
+now consume 21 media images in 34 stage slots. Campaign revision 17
+removed 33 copies. The shared campaign bank now contains two declarations.
+Combined run `20261226T000550.807823Z` installed 17 packs totaling
+7,633,741,397 bytes and reused them offline. The five map source hashes
+matched the previous pass. The Kejim core beam checks its material input
+and no longer requires a separate texture in the installation recipe.
+Six effect mappings passed fresh review. The [runner bindings](../jkx-world-source-inventory.md#q6-fixed-beam-input)
+still need narrower resolution for five legacy whole-function targets.
+
+The pack harness now records `image-copies.json` beside the sample
+audit. It compared 426 generated image members and found 102 exact
+matches (99 Outcast, three Academy) totaling 7,119,568 uncompressed
+bytes. Verify the source path and conversion semantics before sharing.
+Forty are used by tracked probe, turret, medium explosion and goggles
+materials. Another 54 have generated material or definition consumers.
+Check `blaster.def` with the generated Bryar icon consumer. Check
+the three Classic weapon icons, Force puff and crystal, and the
+three Academy saber materials against their tracked callers. Change
+the native consumers to use the winning retail path. Do not add path
+aliases to recipes.
 Keep genuine derivatives, custom namespaces and standalone
 exports. Repeated generated reflection faces and Kejim light ramps
 require separate ownership checks. Mounted rendering remains part

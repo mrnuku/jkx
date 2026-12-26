@@ -164,7 +164,6 @@ ADDITIONAL_OUTPUTS = {
     "jk2-player-tripmine": "models/jk2/tripmine_deployed.lwo",
     "jk2-player-detpack": "models/jk2/detpack_deployed.lwo",
     "jk2-arsenal-pickups": "models/jk2/items/rockets.lwo",
-    "jk2-post-core-beam": "textures/jk2/core_beam.jpg",
     "jk2-post-generator": "effects/jk2/generator_sparks.fx",
     "jk2-post-fuel-jets": "effects/jk2/post_fuel_jet_large.fx",
     "jk2-base-cutter-machine": "models/jk2/base_cutter_machine.lwo",

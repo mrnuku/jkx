@@ -403,16 +403,46 @@ static bool MatchInstallMedia( sceneStore_t &store, const char *title, const idL
 	return store.Good( );
 }
 
+static const char *const disintegrationImages[] = { "alpha_smoke2.tga", "black_smoke2.tga", "burn.tga",
+													"whiteflare.jpg" };
+
+// Older installations bundled four image copies with the shared declaration.
+// Accept only the previous spelling of these bindings and the same retail bytes.
+static bool PreviousDisintegration( archiveView_t &archive, const idList<byte> &current,
+									const idList<byte> &existing ) {
+	idStr previous;
+	previous.Append( reinterpret_cast<const char *>( current.Ptr( ) ), current.Num( ) );
+	for ( const char *file : disintegrationImages ) {
+		const idStr			 source	 = idStr( "gfx/effects/" ) + file;
+		const idStr			 oldPath = idStr( "textures/jk2/disruptor/" ) + file;
+		const sharedAsset_t *asset	 = SharedEntry( source );
+		const int			 ordinal = archive.Find( oldPath );
+		idList<byte>		 image;
+		if ( !asset || ordinal < 0 || !archive.Read( ordinal, image, asset->length ) || image.Num( ) != asset->length ||
+			 previous.Replace( idStr( "textures/jkx/" ) + source, oldPath ) != 1 ) {
+			return false;
+		}
+		char hash[ 65 ];
+		HashSourceBytes( image, hash );
+		if ( idStr::Cmp( hash, asset->hash ) ) {
+			return false;
+		}
+	}
+	return existing.Num( ) == previous.Length( ) && !memcmp( previous.c_str( ), existing.Ptr( ), existing.Num( ) );
+}
+
 // Both retail campaigns generate these same declarations and dependencies.
 // Fixed membership keeps installation order and removal independent.
 static bool StageCommonCampaign( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
 								 int consumer ) {
-	static const char *const paths[] = { "effects/jk2/disruptor_death_smoke.fx",
-										 "materials/jk2/disintegration.mtr",
-										 "textures/jk2/disruptor/alpha_smoke2.tga",
-										 "textures/jk2/disruptor/black_smoke2.tga",
-										 "textures/jk2/disruptor/burn.tga",
-										 "textures/jk2/disruptor/whiteflare.jpg" };
+	// Either title must still be able to use this material after removing the other.
+	for ( const char *file : disintegrationImages ) {
+		if ( !ConversionContext( ).installedImages.FindKey( idStr( "textures/jkx/gfx/effects/" ) + file ) ) {
+			common->Warning( "jkxQ3Convert: missing verified shared disintegration image %s", file );
+			return false;
+		}
+	}
+	static const char *const paths[] = { "effects/jk2/disruptor_death_smoke.fx", "materials/jk2/disintegration.mtr" };
 	const char				*leaf	 = "assets_jkx3.pk4";
 	const int				 prior	 = index.consumers.GetInt( leaf );
 	idStrList				 commonPaths;
@@ -433,13 +463,14 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 			idList<byte> existing;
 			const int	 ordinal = archive.Find( path );
 			if ( ordinal < 0 || !store.Fetch( path, bytes ) || !archive.Read( ordinal, existing, bytes.Num( ) ) ||
-				 existing.Num( ) != bytes.Num( ) || memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
+				 ( ( existing.Num( ) != bytes.Num( ) || memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) &&
+				   ( idStr::Cmp( path, "materials/jk2/disintegration.mtr" ) ||
+					 !PreviousDisintegration( archive, bytes, existing ) ) ) ) {
 				common->Warning( "jkxQ3Convert: different shared campaign input for %s", path );
 				return false;
 			}
 		}
-		// During a two-title upgrade the older campaign still references
-		// shared audio. Retire the surplus only after both banks are local.
+		// Retire the previous images and shared audio only after both banks are local.
 		if ( archive.Count( ) > commonPaths.Num( ) ) {
 			const char	 *other = consumer == 1 ? "jk3" : "jk2";
 			const idStr	  path	= ProductOSPath( va( "assets_%s3.pk4", other ) );
@@ -451,7 +482,7 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 			publish = bank.Find( va( "sound/%s_saber_bounce.sndshd", other ) ) >= 0;
 		}
 	}
-	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 2 ) ) {
+	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 3 ) ) {
 		return false;
 	}
 	index.consumers.SetInt( leaf, prior | consumer );
@@ -613,7 +644,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		settings += SceneSettings( map ) + "\n";
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 16;
+	const int	campaignVersion = 17;
 	return store.Paths( paths, "" ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

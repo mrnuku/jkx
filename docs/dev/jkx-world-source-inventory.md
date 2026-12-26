@@ -4975,3 +4975,26 @@ clouds. The converter keeps generated rain masks and vegetation material
 identities. The three Yavin sprite stages now use the extensionless
 paths of their verified retail TGAs. Neither map placement nor weather
 timing changes.
+
+### Q6 fixed beam input
+
+Both lit scene preparation paths call `PrepareCampaignRunners`. The
+Kejim chamber branch verifies the actual image named in the material
+before emitting the beam and halo. Missing inputs still defer the
+effect. Authored aim, trace range and 200 ms delay remain unchanged.
+The [campaign effect review](jkx-presentation-source-inventory.md#q6-campaign-effect-bundles)
+covers the corresponding image publishers. The packed Kejim Post map
+matched the previous SHA-256 and retained both named entities.
+
+Resolver follow-up remains pending for the legacy whole-function
+`PrepareCampaignRunners` targets in `world.shield-station.sp.1`,
+`world.ammo-station.sp.1`, `world.toggle-wall.sp.w8`,
+`npc.creature-profile.sp.n14b` and `npc.trooper-profile.sp.n10d`.
+The mixed branch lookup relocated the smaller targets but did not
+return the enclosing function. A dedicated whole-function request
+timed out after 720 seconds. Rebind the individual station, wall,
+creature and infantry decisions with the warm resolver before
+accepting their fingerprints. Preserve the existing evidence.
+The indirect check also reported the prior `LinkCampaignRunner`
+extraction in `world.level-defaults.sp.worldscript`. This image change
+does not qualify that extraction or the other unrelated findings.
