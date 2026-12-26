@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import time
+import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
@@ -198,11 +199,17 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
           lock_push=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
+    # Native conversion preserves campaign waypoints as non-playing markers.
+    # Keep only the known Pit layout eligible for replacement with duel starts.
+    marker_keys = {'"source_class" "waypoint"', '"hide" "1"', '"solid" "0"'}
+    entities = [e for e in entities if not (e.startswith('{\n"classname" "info_map_marker"\n')
+                                           and marker_keys.issubset(e.splitlines()))]
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
     world = world.replace('"title" "jk2"', '"title" "jk2"\n"predictionArsenal" "1"', 1)
     start, = [e for e in entities if e.startswith('{\n"classname" "info_player_start"')]
     lights = [e for e in entities if e.startswith('{\n"classname" "light"')]
-    if len(entities) != len(lights) + 3 or '"title" "jk2"' not in world or '"player" "player_pit"' not in world:
+    if (len(entities) != len(lights) + 3 or not any(e.startswith('{\n"classname" "tavion"\n') for e in entities)
+            or '"title" "jk2"' not in world or '"player" "player_pit"' not in world):
         raise ValueError("Pit entity layout changed")
     x, y, z = map(float, re.search(r'"origin" "([^"]+)"', start)[1].split())
     if sentry == "expiry":
@@ -297,6 +304,24 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
             result += ('{\n"classname" "bacta"\n'
                        f'"name" "medpac_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
     return result
+
+
+class PitLayoutTests(unittest.TestCase):
+    def test_only_map_markers_are_optional(self):
+        source = ('Version 3\n{\n"classname" "worldspawn"\n"title" "jk2"\n"player" "player_pit"\n}\n'
+                  '{\n"classname" "light"\n}\n{\n"classname" "tavion"\n}\n'
+                  '{\n"classname" "info_player_start"\n"origin" "0 0 0"\n}\n')
+        marker = '{\n"classname" "info_map_marker"\n"hide" "1"\n"solid" "0"\n"source_class" "waypoint"\n}\n'
+        expected = arena(source)
+        self.assertEqual(expected.count('"classname" "info_player_deathmatch"'), 2)
+        self.assertEqual(arena(source + marker * 2), expected)
+        for changed in (source + marker.replace('info_map_marker', 'trigger_once'),
+                        source + marker.replace('waypoint', 'target_relay'),
+                        source + marker.replace('"solid" "0"', '"solid" "1"'),
+                        source + marker.replace('"hide" "1"', '"hide" "0"'),
+                        source.replace('"tavion"', '"trigger_once"'), source.replace('"tavion"', '"info_map_marker"')):
+            with self.subTest(source=changed), self.assertRaisesRegex(ValueError, "Pit entity layout changed"):
+                arena(changed)
 
 
 def lightning_loadout(rank, melee):
