@@ -6,6 +6,7 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -1338,8 +1339,9 @@ def temporary_damage(profile, source, replacement):
         raise ValueError(f"Unsafe test target: {source}")
     source.rename(original)
     try:
-        with source.open("xb") as stream:
-            stream.write(replacement)
+        if replacement is not None:
+            with source.open("xb") as stream:
+                stream.write(replacement)
         yield
     finally:
         original.replace(source)
@@ -1692,8 +1694,183 @@ def parent_startup(q4, bases, scratch, logs, summary, baseline, references, reta
             prepare_offline(q4, profile, logs, summary, prepare)
 
 
+def damaged_payload(pack):
+    # Keep the ZIP directory and length unchanged, altering just one payload byte.
+    payload = bytearray(pack.read_bytes())
+    with ZipFile(pack) as archive:
+        entry = next(item for item in archive.infolist() if item.compress_size > 1)
+        start = entry.header_offset
+        sizes = payload[start + 26:start + 30]
+        data = start + 30 + int.from_bytes(sizes[:2], "little") + int.from_bytes(sizes[2:], "little")
+        payload[data + entry.compress_size // 2] ^= 1
+    return payload
+
+
+def verify_options(q4, profile, logs, summary):
+    """Exercise offline record recovery and unavailable optional enhancement."""
+    setup = profile / "setup"
+    cache = setup / "content"
+    sums = cache / "jkx/installation.sha256"
+    expected = sums.read_bytes()
+    receipt = setup / "installer/done-0"
+    before = receipt.stat().st_mtime_ns
+    # Keep the original in place after the probe even if repair fails.
+    with temporary_damage(profile, sums, None):
+        label = f"recover_records_{time.time_ns()}"
+        _, result = launch(q4, profile, cache, logs, label, [
+            "+set", "jkx_configured", "1", "+set", "jkx_setup", "1"])
+        if sums.read_bytes() != expected or receipt.stat().st_mtime_ns != before:
+            raise ValueError("Offline metadata recovery ran a converter or changed recorded hashes")
+        summary["workers"][label] = result
+
+    # Synthetic invalid model data exercises the real fallback without
+    # disabling the Vulkan renderer or touching the staged inference pack.
+    # The executable PK4 directory wins over the save profile. Add an
+    # exclusively owned, temporary sibling of the optional model pack.
+    overlay = RUNTIME / "jkx" / f"zzz_probe_{time.time_ns()}.pk4"
+    with ZipFile(overlay, "x") as archive:
+        archive.writestr("upscale/span/model.param", b"invalid")
+    identity = overlay.stat()
+    try:
+        label = f"verify_optional_{time.time_ns()}"
+        log, result = launch(q4, profile, cache, logs, label, [
+            "+set", "jkx_configured", "1", "+set", "jkx_verify", "1", "+jkxUpscale", "auto"])
+        if "jkxUpscale recommends original textures" not in log:
+            raise ValueError(f"No original texture fallback: {logs / (label + '.log')}")
+        result["inference"] = "original"
+        summary["workers"][label] = result
+    finally:
+        if not overlay.is_symlink() and overlay.stat().st_ino == identity.st_ino:
+            overlay.unlink()
+    (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def verify_startup(q4, profile, logs, summary, repair):
+    """Run the startup gate independently of inventory, conversion and optional repair."""
+    setup = profile / "setup"
+    cache = setup / "content"
+    root = cache / "jkx"
+    installer = setup / "installer"
+    config = root / "installation.cfg"
+    sums = root / "installation.sha256"
+    if any(path.exists() or path.is_symlink() for path in (installer / "selection.pending", root / "jkx-publish.journal")):
+        raise ValueError("Startup verification requires a completed installation with no pending recovery")
+    manifest = config.read_bytes()
+    compat = re.search(rb'^compat "jk2" "([a-f0-9]{64})"$', manifest, re.M)
+    if not compat or not manifest.startswith(b"jkxMedia 2\n"):
+        raise ValueError(f"Run setup with the current installer first: missing compatibility record in {config}")
+    selected = (setup / "setup.cfg").read_text(encoding="utf-8").splitlines()
+    if len(selected) < 4 or selected[0] != "setup1" or not all(selected[i].strip('"') for i in (2, 3)):
+        raise ValueError("Expected an existing two-title setup profile")
+    packs = sorted(root.glob("*.pk4"))
+    originals = [*packs, config, sums, installer / "done-0", setup / "setup.cfg"]
+
+    def stamps():
+        return {str(p.relative_to(setup)): (p.stat().st_size, p.stat().st_mtime_ns, p.stat().st_ino)
+                for p in originals}
+
+    before = stamps()
+    summary["profile"] = str(profile)
+    summary["packs"] = [pack.name for pack in packs]
+
+    def probe(case, *, reject=False, force=False):
+        launched = time.time_ns()
+        label = f"verify_{case}_{launched}"
+        command = ["+set", "jkx_configured", "1", "+set", "fs_cacheVerifiedPaks", "0" if force else "1"]
+        if case == "repair":
+            command.extend(("+set", "jkx_setup", "1"))
+        started = time.monotonic()
+        try:
+            text = native_run(CLIENT, RUNTIME, q4, profile, cache, label, command,
+                              1200 if case == "repair" else 300, render_api="vulkan")
+        except RuntimeError:
+            # Expected early Sys_Quit precedes the normal filesystem and DLL receipts.
+            if not reject:
+                raise
+            text = (profile / f"{label}-process.log").read_text(encoding="utf-8", errors="replace")
+        finally:
+            for path in (profile / f"{label}-process.log", profile / f"jkx/logs/{label}.log"):
+                if path.is_file() and not path.is_symlink():
+                    shutil.copyfile(path, logs / path.name)
+        # Before the VFS exists Windows GUI builds may have no stdout.
+        report = installer / "verification.log"
+        if not report.is_file() or report.stat().st_mtime_ns < launched:
+            raise ValueError(f"No fresh startup report for {case}")
+        text += report.read_text(encoding="utf-8")
+        shutil.copyfile(report, logs / f"{label}-verification.log")
+        passed = set(re.findall(r"JKX verification passed: (\d+) cached, (\d+) hashed", text))
+        failed = "JKX verification failed" in text
+        result = dict(seconds=round(time.monotonic() - started, 3), command=command, label=label)
+        if reject:
+            if not failed or passed or re.search(r"Loaded pk4 .*[/\\]maps_jk[23]\.pk4", text, re.I):
+                raise ValueError(f"Expected early rejection of {case} in {logs / (label + '-process.log')}")
+            result["rejected"] = True
+        else:
+            if failed or len(passed) != 1:
+                raise ValueError(f"Missing successful startup verification for {case}: {logs}")
+            cached, hashed = map(int, next(iter(passed)))
+            if (cached + hashed != len(packs) or (force and cached) or (case == "reuse" and hashed)):
+                raise ValueError(f"Unexpected verification counts for {case}: {cached} cached, {hashed} hashed")
+            result.update(cached=cached, hashed=hashed)
+        summary["workers"][case] = result
+        (logs / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(case, result["seconds"], "seconds", flush=True)
+
+    probe("initial")
+    probe("reuse")
+    probe("forced", force=True)
+    # Keep the ZIP directory, size and mtime identical. Only a payload byte
+    # changes, so relying solely on the recorded central directory would miss it.
+    pack = root / SHARED_CAMPAIGN
+    stamp = pack.stat()
+    for case, path, replacement in (
+            ("payload", pack, damaged_payload(pack)),
+            ("missing", pack, None),
+            ("malformed", sums, sums.read_bytes() + b"bad record\n"),
+            ("compatibility", config, manifest.replace(compat[1], bad_digest(compat[1]), 1)),
+            ("old_version", config, manifest.replace(b"jkxMedia 2\n", b"jkxMedia 1\n", 1)),
+            ("future_version", config, manifest.replace(b"jkxMedia 2\n", b"jkxMedia 3\n", 1))):
+        with temporary_damage(profile, path, replacement):
+            if case == "payload":
+                os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            probe(case, reject=True)
+        if stamps() != before:
+            raise ValueError(f"Unexpected installation changes after {case}")
+    unexpected = root / "assets_jk22_15.pk4"
+    with unexpected.open("xb") as stream:
+        stream.write(b"unexpected volume")
+    try:
+        probe("unlisted", reject=True)
+    finally:
+        if unexpected.read_bytes() == b"unexpected volume":
+            unexpected.unlink()
+    probe("restored")
+    if stamps() != before or sorted(root.glob("*.pk4")) != packs:
+        raise ValueError("Startup verification changed the installed products")
+    verify_options(q4, profile, logs, summary)
+    if repair:
+        target = root / "maps_jk2.pk4"
+        digest = sha256_file(target)
+        selected[2:4] = [f'"{repair.as_posix()}"', f'"{(profile / "missing-jk3").as_posix()}"']
+        replacement = ("\n".join(selected) + "\n").encode("utf-8")
+        with temporary_damage(profile, setup / "setup.cfg", replacement):
+            with temporary_damage(profile, target, damaged_payload(target)):
+                damaged = sha256_file(target)
+                probe("repair")
+                if sha256_file(root / f"{target.name}.damaged-{damaged}") != damaged:
+                    raise ValueError("The original modified pack was not preserved")
+                if sha256_file(target) != digest or sorted(root.glob("*.pk4")) != packs:
+                    raise ValueError("Repair did not restore the expected Outcast map pack")
+                after = stamps()
+                for other in packs:
+                    key = str(other.relative_to(setup))
+                    if other != target and after[key] != before[key]:
+                        raise ValueError(f"Repair rewrote an unaffected pack: {other}")
+        probe("repair_restored")
+
+
 def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False, references=(None, None),
-        retained=None, prepare=None, negative=False, lighting=False):
+        retained=None, prepare=None, negative=False, lighting=False, verify=False, repair=None):
     scratch = resolved_root(SCRATCH)
     logs = ROOT / ".tmp/jkx/retail-pack" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     logs.mkdir(parents=True)
@@ -1701,6 +1878,10 @@ def run(q4, bases, install=False, parent=False, baseline=None, interrupted=False
     results = {}
     summary = dict(client=sha256_file(CLIENT), install=install, parent=parent, interrupted=interrupted,
                    negative=negative, lighting=lighting, workers=results)
+    if verify:
+        if not (retained / "setup/content/jkx/installation.cfg").is_file():
+            parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare)
+        return verify_startup(q4, retained, logs, summary, repair)
     if parent:
         return parent_startup(q4, bases, scratch, logs, summary, baseline, references, retained, prepare)
     snapshots = {}
@@ -1754,11 +1935,18 @@ if __name__ == "__main__":
     parser.add_argument("--profile", type=Path, help=f"Retain or reuse an existing isolated directory below {SCRATCH}")
     parser.add_argument("--negative", action="store_true", help="Check offline checksum rejection and compiled manifest repair")
     parser.add_argument("--lighting", action="store_true", help="Bake Pit and exercise cached release lighting changes")
+    parser.add_argument("--verify-startup", action="store_true",
+                        help="Check startup verification only, using a retained two-title installation")
+    parser.add_argument("--repair-startup", action="store_true",
+                        help="Also test targeted Outcast repair with --verify-startup and --outcast")
     parser.add_argument("--baseline", type=Path, help="Compare parent output with a direct --install summary.json")
     parser.add_argument("--interrupted", action="store_true", help="Resume a pending selection without forcing setup")
     parser.add_argument("--outcast-reference", type=Path, help="Combined Outcast outcast-members.json")
     parser.add_argument("--academy-reference", type=Path, help="Independent yavin1.json and yavin1b.json directory")
     args = parser.parse_args()
+    if args.repair_startup and not (args.verify_startup and args.outcast):
+        parser.error("--repair-startup requires --verify-startup and --outcast")
+    repair = args.outcast.resolve(strict=True) if args.repair_startup else None
     if args.lighting:
         if not (args.parent and args.prepare and "jk2/pit" in args.prepare):
             parser.error("--lighting requires --parent --prepare jk2/pit")
@@ -1774,7 +1962,7 @@ if __name__ == "__main__":
     bases = {title: path for title, path in (("jk2", args.outcast), ("jk3", args.academy)) if path}
     if args.profile and (args.profile / "setup/content/jkx/installation.cfg").is_file():
         installed = {title for title in MAPS if (args.profile / f"setup/content/jkx/assets_{title}3.pk4").is_file()}
-        if bases and bases.keys() != installed:
+        if bases and bases.keys() != installed and not args.repair_startup:
             parser.error("Requested titles differ from the installed profile")
         bases = {title: None for title in installed}
     else:
@@ -1782,6 +1970,9 @@ if __name__ == "__main__":
     if not bases or (not args.parent and len(bases) != 2):
         parser.error("Supply both titles, or at least one with --parent")
     refs = (args.outcast_reference, args.academy_reference)
+    if args.verify_startup and not (args.parent and args.profile and set(bases) == set(MAPS)
+                                    and not (args.prepare or args.interrupted or args.baseline or any(refs))):
+        parser.error("--verify-startup requires --parent --profile with both titles selected and no other checks")
     if (args.profile or args.prepare or args.baseline or args.interrupted or any(refs)) and not args.parent:
         parser.error("Startup checks require --parent")
     if args.prepare and any(name.split("/")[0] not in bases for name in args.prepare):
@@ -1790,4 +1981,4 @@ if __name__ == "__main__":
         parser.error("Supply the corresponding game for each scene reference")
     with staged_catalog() if args.install or args.parent else nullcontext():
         run(args.q4.resolve(strict=True), bases, args.install or args.parent, args.parent, args.baseline,
-            args.interrupted, refs, args.profile, args.prepare, args.negative, args.lighting)
+            args.interrupted, refs, args.profile, args.prepare, args.negative, args.lighting, args.verify_startup, repair)

@@ -264,7 +264,7 @@ one runtime and editable developer output. Keep L and X work paused during
 release preparation. Q0 through Q5 cover inventory, planning, conversion
 compatibility and the native package writer. Q6 setup and its [asset ownership audit](#q6-asset-ownership) passed
 for the five playable SP maps. Q7 passed offline preparation and lighting refresh.
-Startup verification and release qualification remain in Q8–Q9.
+Q8 passed managed startup verification and selective repair. Release qualification remains in Q9.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
@@ -276,7 +276,7 @@ Startup verification and release qualification remain in Q8–Q9.
 | Q5 ✓ | Stream directly into native PK4s or write loose developer files from the same plan. | [Writer and publication fixtures](#direct-pk4-writing) cover member limits, readback, duplicate paths, compression, CRCs, repeatability and interrupted publication. |
 | Q6 ✓ | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. [Asset ownership](#q6-asset-ownership) and combined offline reuse passed. |
 | Q7 ✓ | Resolve uncached dependencies and compile maps on demand. | [Packed and loose compilation](#q7-packed-and-loose-compilation), [dependency checks](#q7-gameplay-dependencies) and [offline lighting refresh](#q7-lighting-and-map-reuse) passed. |
-| Q8 | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | Exercise cache hits, full rehash, missing packs, malformed manifests, changed compatibility versions, cancellation and restart. Measure first and repeat loads and hardware fallback. |
+| Q8 ✓ | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | [Startup checks](#q8-verification-and-selective-repair) passed cache, forced and deep verification, rejection, selective repair, SDL cancellation, restart and optional model fallback. |
 | Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
 
 #### Q1 extraction evidence
@@ -1812,6 +1812,54 @@ when reconstruction needs them. Never bless unknown files by regenerating
 checksums from an unverified installation. Keep saves, settings, shared
 assets and manual edits intact. Dedicated and hidden workers must report
 failures without recursively launching setup.
+
+#### Q8 verification and selective repair
+
+Managed startup checks the two canonical records before mounting the
+installed packs. The `compat` row for each title fingerprints conversion
+handlers, bank formats and the playable whitelist. It excludes PBR and
+dmap, which have separate caches. The normal client and map command-line
+options use the same gate. Explicit developer filesystem roots remain
+independent. Hidden configured runs record failures in
+`installer/verification.log` and exit before mounting suspect packages.
+
+Run `tools/tests/jkx_retail_pack.py --parent --profile <retained> --q4 <root> --verify-startup`.
+Add `--repair-startup --outcast <base>` to repair a damaged map bank
+with Academy offline. On a fresh empty fixture also pass `--academy <base>`.
+The native worker re-evaluates the affected title's dependencies, skips
+unchanged bank compression and retains modified originals by digest.
+A full repair still incurs the cost of regenerating the title's scene
+inputs. The published file count and work performed are different metrics.
+
+The combined Vulkan batch in
+`.tmp/jkx/retail-pack/20261226T044104.615040Z/summary.json` used Release
+client `f037552d380c` and game DLL `adf745a55f61`. Setup took 317.375 s.
+The offline restart took 3.547 s, warm verification 3.421 s and forced
+rehashing 10.032 s including startup. All 14 packages hit the warm cache.
+A changed shared payload with unchanged ZIP directory, size and mtime,
+a missing shared bank, malformed sums, converter drift and both older and
+newer record formats stopped before mounting. Restoring the inputs allowed
+startup. Outcast map repair took 101.5 s, retained the modified original
+`9097d1879352`, reproduced the original hash and preserved all 13 other
+package identities and timestamps. The next restart took 3.563 s.
+
+The final Release client `4a6cf4dc5937` and game DLL `312ea2083c03`
+matched their linked artifacts. The retained profile in
+`.tmp/jkx/retail-pack/20261226T045032.796334Z/` repeated verification
+(3.562 s cached, 10.157 s forced), rejected an unlisted volume and
+restored a missing checksum record without running the converter.
+The deep check read all 14 archives. The B580 recommended SPAN at
+66 ms per tile. An initial synthetic model in the save profile lost
+precedence to the staged package. Repeating the optional probe with an
+exclusive higher-priority test PK4 rejected the bad model and selected
+original textures. This exercises failed inference setup on available
+hardware. It does not measure a second GPU or a CPU-only machine.
+
+The rebuilt `openq4-jkx-setup-progress-test` exercised SDL cancellation
+and teardown for both games. Q9 owns interrupted publication and restart.
+See [map preparation](#q7-lighting-and-map-reuse) for console and hidden
+worker checks and [enhancement controls](../jkx-on-demand.md#enhancement-controls)
+for the optional texture cache.
 
 #### PK3 inventory baseline
 

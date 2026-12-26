@@ -20,6 +20,13 @@ enum Error {
 	INSTALL_FAILED
 };
 
+enum class RepairReason {
+	RECORDS,
+	MISSING,
+	DAMAGED,
+	UPDATE
+};
+const char *RepairMessage( RepairReason reason );
 const char *SetupError( Error error );
 bool ValidChoices( const Settings &settings );
 bool LocateSource( idStr &folder, bool academy );

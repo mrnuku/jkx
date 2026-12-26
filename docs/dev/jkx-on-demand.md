@@ -18,6 +18,12 @@ Use `jkxMaps` to open the picker and `jkxPrepareMap jk2/pit` to prepare a map wi
 
 The lighting archive sits outside the normal search path. A grid must match its map and pack hashes. Without a matching grid, interactive setup offers to bake locally or play without one. Hidden runs skip the prompt. Use `jkxPrepareMap jk2/pit bake` before mounting Pit to explicitly request a local two-bounce grid. Restart first if the scene is already mounted. A verified local bake takes priority. Each process checks release lighting at first mount and reuses the compiled geometry and navigation when only the release grid changes or disappears. Changing texture quality does not rebuild geometry or lighting.
 
+## Startup verification and repair
+
+Setup writes converter fingerprints and ownership into `content/jkx/installation.cfg` and archive SHA-256 values into `installation.sha256`. The latter works with `sha256sum -c installation.sha256` in that directory. A managed launch checks both before mounting the generated packs. A matching file identity, expected digest, size, timestamps and ZIP directory signature allow a cache hit. Use `+set fs_cacheVerifiedPaks 0` to rehash every pack or `+set jkx_verify 1` for member CRC checks as well. See `installer/verification.log` for the latest result.
+
+The interactive splash reports damaged packages or a converter update. Supply retail files only for the affected titles. Repair preserves changed originals beside the pack with a `.damaged-<sha256>` suffix. Setup can recover missing checksum records from `installer/verified.cfg`, the last verified pair. These records detect accidental changes and provide no proof of authenticity. A hidden configured run exits on failed verification unless explicitly running setup or recovering an interrupted selection.
+
 ## Enhancement controls
 
 The development launchers keep player settings, logs and saves under `.install/interactive/<profile>`, renderer caches in `.install/runtime-cache` and screenshots in `.install/screenshots`. Back up those directories before replacing a development installation. All interactive JKX profiles set `jkx_upscalePath` to the runtime root and share verified textures under `.install/jkx/upscale`. Single-player shortcuts enable automatic enhancement when the model pack is installed. Multiplayer keeps its existing rendering defaults. Automated runs should omit the override so their generated textures stay in the isolated save profile.
