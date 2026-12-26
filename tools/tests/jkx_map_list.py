@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -73,6 +74,61 @@ class MapListTest(unittest.TestCase):
         rows = [line for line in lines if line.startswith("{")]
         self.assertEqual([row.name for row in jkx_catalog.release_rows("\n".join(reversed(rows)))],
                          ["jk3/yavin1", "jk3/yavin1b", "jk2/pit"])
+
+    def test_diagnostic_maps_do_not_enter_release_or_lighting(self):
+        rows = {r.name: r for r in jkx_catalog.map_rows(self.text)}
+        self.assertEqual(len([r for r in rows.values() if r.name.startswith("jk2/") and not r.derived]), 45)
+        academy = [r for r in rows.values() if r.name.startswith("jk3/") and not r.derived]
+        self.assertEqual(sum(r.modes == "sp" for r in academy), 34)
+        self.assertEqual(sum(r.modes != "sp" for r in academy), 23)
+        for name in ("jk2/kejim_base", "jk2/ffa_deathstar", "jk2/duel_carbon", "jk3/t3_rift", "jk3/ctf2"):
+            self.assertEqual(rows[name].status, "development")
+        for name in ("jk2/cairn_dock1", "jk2/doom_comm", "jk2/doom_detention", "jk2/doom_shields",
+                     "jk3/kor2", "jk3/duel8", "jk3/ffa2", "jk3/siege_desert"):
+            self.assertEqual(rows[name].status, "experimental")
+        self.assertEqual(rows["jk2/kejim_base"].profile, "base")
+        self.assertEqual(rows["jk3/academy1"].profile, "academy1")
+        self.assertEqual(rows["jk3/siege_korriban"].modes, "siege")
+        self.assertEqual(rows["jk3/ctf2"].modes, "ctf,tdm")
+        for r in rows.values():
+            if not r.derived:
+                prefix = "maps/mp/" if r.name.startswith("jk3/") and r.modes != "sp" else "maps/"
+                self.assertEqual(r.source, prefix + r.name.split("/")[1] + ".bsp")
+        self.assertEqual(set(jkx_catalog.lighting_maps()),
+                         {"jk2/kejim_post", "jk2/pit", "jk2/pit2", "jk3/yavin1b", "jk3/yavin1"})
+
+    def test_staged_pointfiles_are_read_only_and_development_only(self):
+        temp = Path(__file__).resolve().parents[2] / ".tmp"
+        temp.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=temp) as work:
+            evidence, staged = Path(work) / "evidence", Path(work) / "staged"
+            for root in (evidence, staged):
+                (root / "jk2").mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "No leak pointfiles"):
+                jkx_catalog.check_leaks(self.text, evidence, staged)
+            name = "jk2/kejim_base.lin"
+            (evidence / name).write_bytes(b"0 1 2\n")
+            for content in (None, b"", b"0 1 3\n"):
+                if content is not None:
+                    (staged / name).write_bytes(content)
+                with self.assertRaisesRegex(ValueError, "pointfile"):
+                    jkx_catalog.check_leaks(self.text, evidence, staged)
+            (staged / name).write_bytes(b"0 1 2\n")
+            with self.assertRaisesRegex(ValueError, "Missing development pointfiles"):
+                jkx_catalog.check_leaks(self.text, evidence, staged)
+            sample = "\n".join(line for line in self.text.splitlines()
+                               if '"development"' not in line or '"jk2/kejim_base"' in line)
+            self.assertEqual(jkx_catalog.check_leaks(sample, evidence, staged), [staged / name])
+            stale = staged / "jk2/artus_mine.lin"
+            stale.write_bytes(b"0 1 2\n")
+            with self.assertRaisesRegex(ValueError, "Stale pointfile"):
+                jkx_catalog.check_leaks(sample, evidence, staged)
+            stale.unlink()
+            for stem in ("pit", "pit2", "artus_mine", "unlisted"):
+                for root in (evidence, staged):
+                    (root / "jk2" / (stem + ".lin")).write_bytes(b"0 1 2\n")
+                with self.assertRaisesRegex(ValueError, f"jk2/{stem} is "):
+                    jkx_catalog.check_leaks(self.text, evidence, staged)
 
     def test_reject_unsupported_release_entries(self):
         for old, new in (

@@ -141,7 +141,7 @@ def survey(args, work, name, path, info):
     failure = None
     try:
         native_run(args.client, RUNTIME, args.q4.resolve(strict=True), profile, work / "cache" / profile.name,
-                   stem, command, 1200, render_api="vulkan")
+                   stem, command, args.timeout, render_api="vulkan")
     except (RuntimeError, subprocess.SubprocessError) as exc:
         failure = str(exc)
     text = log.read_text(errors="replace") if log.exists() else ""
@@ -178,10 +178,13 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--run", required=True)
+    parser.add_argument("--timeout", type=int, default=3600, help="Maximum seconds per BSP including dmap")
     parser.add_argument("--retained", action="store_true", help="Run a separate retained-light survey")
     parser.add_argument("--stage", action="store_true", help="Publish new loose maps and pointfiles under .install")
     parser.add_argument("maps", nargs="*")
     args = parser.parse_args()
+    if args.timeout <= 0:
+        parser.error("Choose a positive map timeout")
     if not re.fullmatch("[a-z][a-z0-9]{1,9}", args.run):
         parser.error("Use a short run identifier")
     work = ROOT / ".tmp/jkx" / args.run

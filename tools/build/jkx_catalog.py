@@ -33,11 +33,9 @@ class MapRow(NamedTuple):
     derived: bool
 
 
-def release_rows(text, *, include_standalone=False):
+def map_rows(text):
     """Read the repository's native whitelist, preserving its declared job order."""
     seen = set()
-    standalone = set()
-    jobs = []
     for number, line in enumerate(text.splitlines(), 1):
         line = line.strip()
         if not line or line.startswith("//"):
@@ -49,6 +47,44 @@ def release_rows(text, *, include_standalone=False):
         if row.name.casefold() in seen:
             raise ValueError(f"Duplicate map {row.name}")
         seen.add(row.name.casefold())
+        yield row
+
+
+def check_leaks(text, evidence, staged):
+    """Compare preserved dmap pointfiles to the development maps in the stage, read-only."""
+    rows = {row.name: row for row in map_rows(text)}
+    checked = []
+    errors = []
+    for pointfile in sorted(evidence.glob("*/*.lin")):
+        name = pointfile.relative_to(evidence).with_suffix("").as_posix()
+        row = rows.get(name)
+        if not row or row.derived or row.status != "development":
+            errors.append(f"{name} is {row.status if row else 'unlisted'}, expected a development BSP")
+            continue
+        target = staged / (name + ".lin")
+        if not pointfile.stat().st_size or not target.is_file() or target.read_bytes() != pointfile.read_bytes():
+            errors.append(f"Missing, empty or changed pointfile: {target}")
+            continue
+        checked.append(target)
+    if errors:
+        raise ValueError("\n".join(errors))
+    if not checked:
+        raise ValueError(f"No leak pointfiles under {evidence}")
+    expected = {staged / (row.name + ".lin") for row in rows.values()
+                if row.status == "development" and not row.derived}
+    missing = expected.difference(checked)
+    if missing:
+        raise ValueError("Missing development pointfiles: " + ", ".join(map(str, sorted(missing))))
+    for row in rows.values():
+        if row.status == "experimental" and (staged / (row.name + ".lin")).exists():
+            raise ValueError(f"Stale pointfile for sealed map {row.name}")
+    return checked
+
+
+def release_rows(text, *, include_standalone=False):
+    standalone = set()
+    jobs = []
+    for row in map_rows(text):
         if row.status in ("development", "experimental"):
             continue
         if row.status != "playable" or row.modes != "sp":
@@ -452,7 +488,19 @@ def catalog():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path)
-    output = parser.parse_args().output
-    output.parent.mkdir(exist_ok=True, parents=True)
-    output.write_text(catalog(), encoding="ascii", newline="\n")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--output", type=Path)
+    action.add_argument("--check-leaks", action="store_true", help="Verify staged development pointfiles")
+    args = parser.parse_args()
+    if args.check_leaks:
+        root = Path(__file__).resolve().parents[2]
+        try:
+            paths = check_leaks(MAP_LIST.read_text(encoding="ascii"), root / ".tmp/jkx/map-leaks",
+                                root / ".install/jkx/maps")
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        for path in paths:
+            print(path.relative_to(root))
+    else:
+        args.output.parent.mkdir(exist_ok=True, parents=True)
+        args.output.write_text(catalog(), encoding="ascii", newline="\n")

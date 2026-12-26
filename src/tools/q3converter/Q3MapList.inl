@@ -122,10 +122,20 @@ bool ValidateMapList( ) {
 }
 
 static bool TestMapList( ) {
+	// A diagnostic BSP must stay behind explicit developer selection,
+	// including campaign continuations and arenas with multiple modes.
+	if ( FindMap( "jk2/kejim_base", "sp", false ) || !FindMap( "jk2/kejim_base", "sp", true ) ||
+		 FindMap( "jk2/ffa_deathstar", "tdm", false ) || !FindMap( "jk2/ffa_deathstar", "tdm", true ) ||
+		 FindMap( "jk3/t3_rift", "sp", false ) || !FindMap( "jk3/t3_rift", "sp", true ) ||
+		 FindMap( "jk3/ctf2", "ctf", false ) || !FindMap( "jk3/ctf2", "ctf", true ) ) {
+		return false;
+	}
 	// A sealed experimental world can be planned by developers only.
 	if ( FindMap( "jk2/artus_mine", "sp", false ) || !FindMap( "jk2/artus_mine", "sp", true ) ||
 		 FindMap( "jk2/duel_jedi", "duel", false ) || !FindMap( "jk2/duel_jedi", "duel", true ) ||
-		 FindMap( "jk2/duel_jedi", "sp", true ) ) {
+		 FindMap( "jk2/duel_jedi", "sp", true ) ||
+		 FindMap( "jk3/kor2", "sp", false ) || !FindMap( "jk3/kor2", "sp", true ) ||
+		 FindMap( "jk3/siege_desert", "siege", false ) || !FindMap( "jk3/siege_desert", "siege", true ) ) {
 		return false;
 	}
 	if ( !ValidateMapList( ) || !FindMap( "JK2/Pit2", "SP", false ) || FindMap( "jk2/pit", "ffa", true ) ||
