@@ -830,7 +830,7 @@ void InstallProgress( int step, int total, const char *item, uint64_t bytes ) {
 	SDL_SaveFile( installProgressPath, &current, sizeof( current ) );
 }
 
-bool InstallSelection( const Settings &settings, bool &cancelled ) {
+bool InstallSelection( const Settings &settings, bool &cancelled, int installMask ) {
 	cancelled = false;
 	idStr dir = Root( );
 	dir.AppendPath( "installer" );
@@ -841,7 +841,7 @@ bool InstallSelection( const Settings &settings, bool &cancelled ) {
 			// A cancelled selection can have committed a title that is
 			// absent from the last saved setup.cfg. Consult its actual pack.
 			const idStr pack = idStr( Root( ) ) + ( i ? "content/jkx/assets_jk33.pk4" : "content/jkx/assets_jk23.pk4" );
-			if ( phase ? !source.IsEmpty( ) || !Regular( pack ) : source.IsEmpty( ) ) {
+			if ( phase ? !source.IsEmpty( ) || !Regular( pack ) : source.IsEmpty( ) || !( installMask & ( 1 << i ) ) ) {
 				continue;
 			}
 			Recipe request;

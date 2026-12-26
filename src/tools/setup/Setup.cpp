@@ -4,12 +4,14 @@
 
 #if defined( USE_SDL3 ) && !defined( ID_DEDICATED )
 #include "../../framework/Unzip.h"
+#include "../../framework/VerifiedContent.h"
+#include "../q3converter/Q3MapList.h"
 #include "../../framework/DurableFile.h"
 #include "../q3converter/Q3SourceIndex.h"
 #include "../../sys/FolderPolicy.h"
 #include <SDL3/SDL.h>
 
-int Com_GetNumStartupCommandLines( );
+bool Common_HasStartupVariable( const char *match );
 
 namespace jkxSetup {
 namespace {
@@ -23,8 +25,27 @@ idStr Join( const idStr &parent, const char *leaf ) {
 	return path;
 }
 
+#include "Verification.inl"
+
+void VerificationLog( const idStr &installer, const Verification &check, bool passed ) {
+	idStr result;
+	if ( passed ) {
+		result = va( "JKX verification passed: %d cached, %d hashed\n", check.cached,
+					 check.packages.GetNumKeyVals( ) - check.cached );
+	} else {
+		result = "JKX verification failed: " + check.problem;
+	}
+	common->Printf( "%s", result.c_str( ) );
+	// The normal log file cannot be opened through the VFS this early.
+	openq4::DurableReplaceExact( Join( installer, "verification.log" ), result, result.Length( ) );
+}
+
 bool Automatic( ) {
-	if ( Com_GetNumStartupCommandLines( ) != 0 ) {
+	// Render settings, verification switches and +map are ordinary packaged
+	// launches. Explicit developer filesystem roots remain independent.
+	if ( cvarSystem->GetCVarBool( "r_hiddenWindow" ) || Common_HasStartupVariable( "fs_basepath" ) ||
+		 Common_HasStartupVariable( "fs_savepath" ) || Common_HasStartupVariable( "fs_cachepath" ) ||
+		 Common_HasStartupVariable( "fs_homepath" ) || Common_HasStartupVariable( "fs_devpath" ) ) {
 		return false;
 	}
 	idStr executable = Sys_EXEPath( );
@@ -116,7 +137,7 @@ void DiscoverSteam( ) {
 #endif
 }
 
-const char *Validate( Settings &candidate, bool sources = true ) {
+const char *Validate( Settings &candidate, int sources ) {
 	if ( !openq4::folder_policy::IsSafeAbsoluteOSPath( candidate.quake4.c_str( ) ) ) {
 		return SetupError( BAD_QUAKE );
 	}
@@ -135,10 +156,10 @@ const char *Validate( Settings &candidate, bool sources = true ) {
 	if ( candidate.outcast.IsEmpty( ) && candidate.academy.IsEmpty( ) ) {
 		return SetupError( NO_JEDI );
 	}
-	if ( sources && !candidate.outcast.IsEmpty( ) && !FindBase( candidate.outcast, false ) ) {
+	if ( ( sources & 1 ) && !candidate.outcast.IsEmpty( ) && !FindBase( candidate.outcast, false ) ) {
 		return SetupError( BAD_OUTCAST );
 	}
-	if ( sources && !candidate.academy.IsEmpty( ) && !FindBase( candidate.academy, true ) ) {
+	if ( ( sources & 2 ) && !candidate.academy.IsEmpty( ) && !FindBase( candidate.academy, true ) ) {
 		return SetupError( BAD_ACADEMY );
 	}
 	return nullptr;
@@ -273,7 +294,6 @@ void Startup( ) {
 	const bool interrupted =
 		openq4::DurableStatusExact( intent ) != openq4::DurableReadResult::Missing ||
 		openq4::DurableStatusExact( Join( products, "jkx-publish.journal" ) ) != openq4::DurableReadResult::Missing;
-	publication.Release( );
 	const idStr path  = Join( root, "setup.cfg" );
 	settings.model	  = "auto";
 	settings.schedule = "background";
@@ -282,46 +302,85 @@ void Startup( ) {
 	if ( !unattended && !loaded && !SDL_GetPathInfo( path.c_str( ), nullptr ) ) {
 		DiscoverSteam( );
 	}
-	const char *error = loaded ? Validate( settings, false ) : nullptr;
+	const char *error = loaded ? Validate( settings, 0 ) : nullptr;
 	if ( unattended && ( !loaded || error ) ) {
 		common->Warning( "JKX missing or invalid setup profile %s", path.c_str( ) );
 		Sys_Quit( );
 		return;
 	}
-	const bool firstInstall = !unattended && !SDL_GetPathInfo( Join( root, "content/jkx/installation.cfg" ), NULL );
-	if ( requested || !loaded || error || firstInstall || interrupted ) {
+	const Settings previous = settings;
+	Verification   before;
+	const bool	   valid = loaded && !interrupted && before.Check( products, installer, SelectedTitles( settings ) );
+	if ( !valid && unattended && !requested && !interrupted ) {
+		VerificationLog( installer, before, false );
+		Sys_Quit( );
+		return;
+	}
+	if ( !valid && !error && loaded && !interrupted && !requested ) {
+		error = before.problem.c_str( );
+	}
+	if ( requested || error || !valid ) {
 		do {
 			if ( !unattended && !ShowSetup( settings, error ) ) {
 				Sys_Quit( );
 				return;
 			}
-			error = Validate( settings );
-			bool cancelled = false;
-			// A worker can be killed between title commits. Keep this marker
-			// until both the selected packages and the settings are durable.
-			if ( !error && !openq4::DurableReplaceExact( intent, "setup1\n", 7 ) ) {
-				error = SetupError( SAVE_FAILED );
+			const int selected = SelectedTitles( settings );
+			// With a damaged index, recover both records from the last fully
+			// verified installation. An interrupted publisher owns its journal.
+			if ( !interrupted && !before.records && RestoreRecords( products, installer ) ) {
+				before = Verification( );
+				before.Check( products, installer, selected );
 			}
-			if ( !error && !InstallSelection( settings, cancelled ) ) {
-				if ( cancelled ) {
-					Sys_Quit( );
-					return;
+			int installMask =
+				( interrupted || !before.records ) ? selected : selected & ( before.affected | ~before.titles );
+			if ( previous.outcast != settings.outcast && ( selected & 1 ) ) {
+				installMask |= 1;
+			}
+			if ( previous.academy != settings.academy && ( selected & 2 ) ) {
+				installMask |= 2;
+			}
+			if ( before.shared && !installMask ) {
+				// Both titles can supply a shared package. Request only one.
+				idStr source = settings.outcast;
+				installMask	 = ( selected & 1 ) && ( selected == 1 || FindBase( source, false ) ) ? 1 : 2;
+			}
+			error				 = Validate( settings, installMask );
+			bool	   cancelled = false;
+			const bool convert	 = installMask || selected != before.titles || interrupted;
+			if ( !error && convert ) {
+				if ( !openq4::DurableReplaceExact( intent, "setup1\n", 7 ) ) {
+					error = SetupError( SAVE_FAILED );
+				} else {
+					publication.Release( );
+					const bool installed = InstallSelection( settings, cancelled, installMask );
+					if ( cancelled || !publication.TryAcquire( Join( products, "jkx-publish.lock" ) ) ) {
+						Sys_Quit( );
+						return;
+					}
+					if ( !installed ) {
+						error = SetupError( INSTALL_FAILED );
+					}
 				}
-				error = SetupError( INSTALL_FAILED );
 			}
-			if ( !error && !unattended && !Save( path, settings ) ) {
-				error = SetupError( SAVE_FAILED );
-			}
-			if ( !error && !openq4::DurableRemoveExact( intent ) ) {
-				error = SetupError( SAVE_FAILED );
+			if ( !error ) {
+				before = Verification( );
+				if ( !before.Check( products, installer, selected ) ) {
+					error = before.problem.c_str( );
+				} else if ( !before.Backup( installer ) || ( !unattended && !Save( path, settings ) ) ||
+							( convert && !openq4::DurableRemoveExact( intent ) ) ) {
+					error = SetupError( SAVE_FAILED );
+				}
 			}
 			if ( error && unattended ) {
+				VerificationLog( installer, before, false );
 				common->Warning( "JKX setup failed: %s", error );
 				Sys_Quit( );
 				return;
 			}
 		} while ( error );
 	}
+	VerificationLog( installer, before, true );
 	if ( unattended ) {
 		managed = true;
 		return;

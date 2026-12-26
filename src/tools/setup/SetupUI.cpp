@@ -376,6 +376,17 @@ bool Run( SDL_Window *window, SDL_Renderer *renderer, Settings &settings, const 
 
 } // namespace
 
+const char *RepairMessage( RepairReason reason ) {
+	static const char *const messages[][ 4 ] = {
+		{ "Invalid installation records", "Missing package", "Damaged package", "Conversion update required" },
+		{ "Installationsdaten ungueltig", "Paket fehlt", "Paket beschaedigt", "Konvertierung aktualisieren" },
+		{ "Installation invalide", "Paquet manquant", "Paquet endommage", "Conversion a mettre a jour" },
+		{ "Datos de instalacion no validos", "Falta el paquete", "Paquete defectuoso", "Actualizar la conversion" } };
+	const Catalog &text		= Language( );
+	const int	   language = &text == &german ? 1 : &text == &french ? 2 : &text == &spanish ? 3 : 0;
+	return messages[ language ][ static_cast<int>( reason ) ];
+}
+
 const char *SetupError( Error error ) {
 	return Language( ).errors[ error ];
 }

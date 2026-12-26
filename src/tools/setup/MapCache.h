@@ -9,7 +9,7 @@ namespace jkxSetup {
 bool Prepare( const char *name );
 void RegisterCommands( );
 struct Settings;
-bool InstallSelection( const Settings &settings, bool &cancelled );
+bool InstallSelection( const Settings &settings, bool &cancelled, int installMask );
 void InstallProgress( int step, int total, const char *item, uint64_t bytes );
 bool Promote( q3converter::campaignOutput_t *output, bool sharedScene = false );
 bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutput_t &output );
