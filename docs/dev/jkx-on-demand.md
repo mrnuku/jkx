@@ -4,6 +4,10 @@ This is an experimental Windows packaging path under [JKX-R06](roadmap.md#jkx-re
 
 ## Building and staging
 
+The Windows ZIP includes both renderer modules, OpenAL, the game modules and the engine packs required at startup. The inference-enabled build also requires the Microsoft Visual C++ x64 Redistributable. Packaging reports the runtime imports and rejects missing non-system DLLs and engine packs from another build.
+
+Run `python tools/tests/jkx_release_zip.py <zip> --require-grids` against the same stage before publishing. The audit reads the archive in place, checks the five grids and compares the binaries, project content, notices and setup catalog with their sources. It rejects extra files, including locally generated retail banks, player data and the local-only enhancement pack.
+
 Use the normal JKX Windows Release configuration with SDL3. Add `-Djkx_ncnn=<absolute path to the ncnn SDK x64 directory>` for local inference. The alternative `-Djkx_ncnn=source` uses the pinned CMake subproject and still needs independent build qualification. An empty option omits inference.
 
 Run `python tools/build/meson_setup.py compile -C builddir jkx-stage` to publish the linked Windows entry points, matching renderer modules, runtime packs, JKX game DLL and mod manifest together. Use the normal install for the remaining dependencies. A renderer built against the previous export table is incompatible. The engine verifies pack digests before setup can load a map.
