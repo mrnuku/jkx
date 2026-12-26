@@ -105,7 +105,7 @@ static idCVar jkx_enhancementAvailable( "jkx_enhancementAvailable", "0", CVAR_SY
 #include <SDL3/SDL_locale.h>
 #include <SDL3/SDL_timer.h>
 #include <SDL3/SDL_cpuinfo.h>
-#if defined( __ANDROID__ )
+#if defined( __ANDROID__ ) || ( defined( __APPLE__ ) && TARGET_OS_IPHONE )
 #include <SDL3/SDL_system.h>	// SDL_IsTablet
 #endif
 // The refresh of the display the game window is on, 0 when unknown (sdl3_backend.cpp).
@@ -2720,6 +2720,11 @@ doom set test blah + map test
 #define		MAX_CONSOLE_LINES	64
 int			com_numConsoleLines;
 idCmdArgs	com_consoleLines[MAX_CONSOLE_LINES];
+
+// Keep native program selection separate from the mutable CVar registry.
+// Only the original process arguments can supply an override.
+static idStr com_launchFFmpeg;
+const char *Com_LaunchFFmpeg() { return com_launchFFmpeg.c_str(); }
 static bool	com_droppedStartupCommands = false;
 
 int Com_GetNumStartupCommandLines( void ) {
@@ -9204,6 +9209,14 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 			argv = args.GetArgs( &argc );
 		}
 		ParseCommandLine( argc, argv );
+		com_launchFFmpeg.Clear();
+		for ( int i = 0; i < com_numConsoleLines; ++i ) {
+			const idCmdArgs &line = com_consoleLines[i];
+			if ( line.Argc() == 3 && !idStr::Icmp( line.Argv(0), "set" ) &&
+				 !idStr::Icmp( line.Argv(1), "com_videoFFmpeg" ) ) {
+				com_launchFFmpeg = line.Argv(2);
+			}
+		}
 
 		// init console command system
 		cmdSystem->Init();

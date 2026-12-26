@@ -1667,7 +1667,7 @@ void R_RenderView( viewDef_t *parms ) {
 	// so they all fit, before anything reads a tile size
 	R_ShadowMapAssignAtlasTiles( tr.viewDef );
 	if ( parms == tr.primaryView && !parms->isSubview && parms->renderWorld != NULL &&
-		 !R_IsLightGridProbeCapture( parms->renderWorld ) ) {
+		 tr.tiledViewport[ 0 ] == 0 && !R_IsLightGridProbeCapture( parms->renderWorld ) ) {
 		// Count the retained camera list, not the accumulated frame counter:
 		// mirrors and remote cameras must not inflate the on-screen value.
 		int lightCount = 0;
