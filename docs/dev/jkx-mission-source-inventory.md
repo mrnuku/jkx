@@ -25,6 +25,23 @@ navigation. Its sight grid is independent of the waypoint decision.
 CampaignMovieDuration retains both titles' timing checks and lets the
 Academy caller publish each selected movie during the same read.
 
+Revision 165 records the source review for 4e3385ad7 and 41e361e67.
+The staged Release converter linked nine Yavin1 student spawns to four
+programs and found the three intro films plus ja03 across the two Yavin
+scripts. Cast, students, ceremony and followup export completed in an
+isolated profile. The missing optional scripts/yavin1/spawn_silent.ibi
+still emits a warning. Pit changed only its player binding to player_kyle.
+Pit2 reproduced the staged map byte for byte, including its custom duel
+and lighting. The map-list and shared music suites passed 12 checks.
+These are conversion checks. Live campaign playback remains unverified.
+
+Revision 166 follows the new CampaignMovieDuration signature through
+ExportJK2Crawl. The Outcast timing path still uses default publication.
+ExportRunnerSoundSet gains an idList dependency in the resolver with
+unchanged stage selection. As of 50c625a9d, the Imperial equipment job
+retains NPC rank and loadout decisions while the player Bryar job owns
+its world model and primary fire sound independently.
+
 ## SP callback ownership
 
 Both Raven SP sequencers dispatch AFFECT on the receiver. In
