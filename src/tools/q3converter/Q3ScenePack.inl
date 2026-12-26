@@ -636,7 +636,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		}
 	}
 	idStrList archives;
-	if ( context.recipe || !index.Load( ) || !StageMapLayout( transaction, index, title, install ) ||
+	if ( context.recipe || !index.Load( ) || !CheckMapDestination( index, title, install ) ||
 		 !RetailArchives( base, context.output.academy, archives, true ) || !OpenSources( base, assets ) ||
 		 !store.Begin( scratch ) ) {
 		common->Warning( "jkxQ3Convert: check retail archives, product checksums and scratch access" );
@@ -730,7 +730,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 static bool PublishSceneGroup( publication_t &transaction, const char *title, const mapEntry_t &map, const char *base,
 							   bool recipe ) {
 	productIndex_t index;
-	if ( !index.Load( ) || !StageMapLayout( transaction, index, title, false ) ) {
+	if ( !index.Load( ) || !CheckMapDestination( index, title, false ) ) {
 		common->Warning( "jkxQ3Convert: invalid installation records or modified package" );
 		return false;
 	}

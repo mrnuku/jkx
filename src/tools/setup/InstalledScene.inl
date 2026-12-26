@@ -26,7 +26,6 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	// Parent and derived scenes consume the same title package. Keep the
 	// actual map name, mounted bytes and recipe in each compile identity.
 	const idStr scene  = "maps_" + title + ".pk4";
-	const idStr legacy = "maps_" + title + "_";
 	idStr		root   = cvarSystem->GetCVarString( "fs_cachepath" );
 	root.AppendPath( "jkx/" );
 	root.StripTrailing( '/' );
@@ -50,10 +49,6 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	while ( lexer.ReadToken( &hash ) ) {
 		if ( hash.Length( ) != 64 || strspn( hash, "0123456789abcdef" ) != 64 || !lexer.ReadTokenOnLine( &key ) ||
 			 !Safe( key ) || key.Find( '/' ) >= 0 || !key.CheckExtension( ".pk4" ) ) {
-			return false;
-		}
-		if ( !key.Cmpn( legacy, legacy.Length( ) ) ) {
-			common->Warning( "JKX obsolete scene input %s. Run setup again.", key.c_str( ) );
 			return false;
 		}
 		if ( key != scene && key.Cmpn( assets, assets.Length( ) ) && key.Cmpn( "assets_jkx", 10 ) ) {

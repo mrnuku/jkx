@@ -175,36 +175,6 @@ bool Load( const idStr &path ) {
 	return parsed;
 }
 
-// Only the installer index identifies managed scene packs. A loose export
-// or an unavailable retail source must not trigger repair on an offline launch.
-bool LegacyScenePacks( const idStr &path ) {
-	SDL_PathInfo info;
-	if ( !SDL_GetPathInfo( path, &info ) || info.type != SDL_PATHTYPE_FILE || info.size <= 0 || info.size >= 8192 ) {
-		return false;
-	}
-	size_t length = 0;
-	char  *bytes  = static_cast<char *>( SDL_LoadFile( path, &length ) );
-	if ( !bytes || length != size_t( info.size ) ) {
-		SDL_free( bytes );
-		return false;
-	}
-	idStr text = bytes;
-	SDL_free( bytes );
-	idLexer lexer( LEXFL_NOFATALERRORS | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOSTRINGCONCAT );
-	if ( !lexer.LoadMemory( text, text.Length( ), "installation.cfg" ) || !lexer.CheckTokenString( "jkxMedia" ) ||
-		 !lexer.CheckTokenString( "2" ) ) {
-		return false;
-	}
-	idToken token;
-	while ( lexer.ReadToken( &token ) && token == "pack" && lexer.ReadTokenOnLine( &token ) ) {
-		if ( token.CheckExtension( ".pk4" ) && ( !token.Cmpn( "maps_jk2_", 9 ) || !token.Cmpn( "maps_jk3_", 9 ) ) ) {
-			return true;
-		}
-		lexer.SkipRestOfLine( );
-	}
-	return false;
-}
-
 bool Save( const idStr &path, const Settings &candidate ) {
 	idStr		 data	  = "setup1\n";
 	const idStr *fields[] = { &candidate.quake4, &candidate.outcast,  &candidate.academy,
@@ -303,9 +273,6 @@ void Startup( ) {
 	const bool interrupted =
 		openq4::DurableStatusExact( intent ) != openq4::DurableReadResult::Missing ||
 		openq4::DurableStatusExact( Join( products, "jkx-publish.journal" ) ) != openq4::DurableReadResult::Missing;
-	const idStr index		 = Join( products, "installation.cfg" );
-	const bool	firstInstall = !unattended && !SDL_GetPathInfo( index, NULL );
-	const bool	repair		 = !firstInstall && LegacyScenePacks( index );
 	publication.Release( );
 	const idStr path  = Join( root, "setup.cfg" );
 	settings.model	  = "auto";
@@ -321,10 +288,8 @@ void Startup( ) {
 		Sys_Quit( );
 		return;
 	}
-	if ( repair ) {
-		common->Warning( "JKX installed scene packages require repair. Run setup again." );
-	}
-	if ( requested || !loaded || error || firstInstall || interrupted || ( repair && !unattended ) ) {
+	const bool firstInstall = !unattended && !SDL_GetPathInfo( Join( root, "content/jkx/installation.cfg" ), NULL );
+	if ( requested || !loaded || error || firstInstall || interrupted ) {
 		do {
 			if ( !unattended && !ShowSetup( settings, error ) ) {
 				Sys_Quit( );
