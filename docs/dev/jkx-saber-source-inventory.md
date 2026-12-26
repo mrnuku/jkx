@@ -1,5 +1,21 @@
 # Lightsaber source inventory and function crosswalk
 
+## L2 Academy ownership
+
+The [Academy hilt helpers](../../src/game/jkx/jk3/weapon/SaberEquipment.h)
+validate definition names, resolve styles, attacks and movement restrictions,
+and bind both hilts. Warm references at `8cc44ce43` trace `BindSabersJK3`
+from campaign `SetSaber` and arena `BindPlayerSabers` (`82d631320`,
+`cc7259804`). SP retains primary blade state and cvar restoration. MP keeps
+admission, packed equipment and replay. Shared AI, weapon and presentation
+callers still select equipment at runtime. The include alone enables no rule.
+
+`880d85d73` added a separate [snapshot width](../../src/game/jkx/mp/SaberSnapshot.h).
+Both player prediction and held saber snapshots read and write three bits for
+JK3MP and two otherwise. Keep this helper available to both MP titles.
+The 14-bit Academy loadout and second-blade flag are independent fields.
+No save or wire change. Recheck both arena round trips at L7.
+
 ## Q6 reverse decision review
 
 The following JK2SP and JK3SP paths retain their existing owners after
@@ -2759,7 +2775,7 @@ Academy single-hilt initialization follows codemp/game/w_force.c `WP_InitForcePo
 
 ### Academy hilt ownership
 
-Academy SP `WP_SetSaber` and MP `G_SetSaber` / `WP_SetSaber` resolve two slots and exclude a second hilt with a two-handed primary. Outcast uses its own single-hilt equipment. The shared [equipment binding](../../src/game/jkx/weapon/SaberEquipment.h) resolves converted models and writes the two names, maximum chain, active blade masks and per-blade colors. The campaign still owns saved choices, console rejection, learned styles and starting colors. MP requires separate userinfo validation, fallback to Kyle, team colors and snapshot authority. The structural extraction alone grants no MP coverage.
+Academy SP `WP_SetSaber` and MP `G_SetSaber` / `WP_SetSaber` resolve two slots and exclude a second hilt with a two-handed primary. Outcast uses its own single-hilt equipment. The shared [equipment binding](../../src/game/jkx/jk3/weapon/SaberEquipment.h) resolves converted models and writes the two names, maximum chain, active blade masks and per-blade colors. The campaign still owns saved choices, console rejection, learned styles and starting colors. MP requires separate userinfo validation, fallback to Kyle, team colors and snapshot authority. The structural extraction alone grants no MP coverage.
 
 2026-12-15 staged extraction check. The Academy saber fixture passed dual, staff, color, toggle, saved equipment and invalid combination checks in Yavin1b. Pit kept Outcast presentation without Academy extras.
 
@@ -4534,8 +4550,8 @@ Additional variants reviewed against `2909bd671`
 
 [Read the authored chain limit](#scope-saber-profile-chain)
 
-- **JK3SP** · partial · `saber.profile-chain.sp.owner1` · `src/game/jkx/weapon/SaberEquipment.h:BindSabersJK3`. BindSabersJK3 transfers maxChain from the primary profile. CanChain uses ChainRuleJK3 with rage and recovery. Verify dual hilt precedence.
-- **JK3MP** · partial · `saber.profile-chain.mp.owner2` · `src/game/jkx/weapon/SaberEquipment.h:BindSabersJK3`. SpawnSabersJK3MP reaches BindSabersJK3 and stores sab_maxChain. CanChain reads the authored limit only in its JK3SP branch, leaving MP enforcement outstanding.
+- **JK3SP** · partial · `saber.profile-chain.sp.owner1` · `src/game/jkx/jk3/weapon/SaberEquipment.h:BindSabersJK3`. BindSabersJK3 transfers maxChain from the primary profile. CanChain uses ChainRuleJK3 with rage and recovery. Verify dual hilt precedence.
+- **JK3MP** · partial · `saber.profile-chain.mp.owner2` · `src/game/jkx/jk3/weapon/SaberEquipment.h:BindSabersJK3`. SpawnSabersJK3MP reaches BindSabersJK3 and stores sab_maxChain. CanChain reads the authored limit only in its JK3SP branch, leaving MP enforcement outstanding.
 
 ### Implementation saber-profile-damage
 
@@ -5019,7 +5035,7 @@ The S4 intake covers 52 previously open outcomes. Selection, commitment, reactio
 | Source decision | Current owner and differences | Pending check |
 |---|---|---|
 | Raven Outcast and Academy SP `bg_panimate.cpp` rear attacks, `bg_pmove.cpp` weapon selection and `g_active.cpp` angle constraints | [PlayerRearAttack](../../src/game/jkx/weapon/WeaponSaber.cpp "PlayerRearAttack") considers the current actor before the second trace. Fast stab, crouched sweep and the Academy dual branch depend on style. Backstab yaw tracks the target within the command turn limit. [SelectSpecialJK3SP](../../src/game/jkx/jk3sp/weapon/Special.inl "SelectSpecialJK3SP") owns Academy free-lane flips, staff backflip, paired launches and hilt substitutions. Outcast requires a target for its flip. | Change the rear target between windup and attack. Compare grounded and airborne victims, spin angles and clips on both titles. |
-| Academy `wp_saberLoad.cpp`, `bg_saberLoad.c`, kata, roll, pull and inverted attacks | [HiltAttackJK3](../../src/game/jkx/weapon/SaberEquipment.h "HiltAttackJK3") resolves seven author fields and 59 names. Explicit LS_NONE differs from omission. Both hilts can veto the roll stab under OpenJK rules. Campaign original controls charge for katas. The alternate scheme uses `_forceFocus` with `g_saberNewControlScheme`. The pull owner retains the victim spawn ID and checks pose, range and eligibility. Q4 owns collision and animation channels. | Exercise both control schemes, depleted power, interrupted roll, target removal, hilt override and upside-down window. Refresh Academy humanoid bindings and melee sounds through the converter before play. |
+| Academy `wp_saberLoad.cpp`, `bg_saberLoad.c`, kata, roll, pull and inverted attacks | [HiltAttackJK3](../../src/game/jkx/jk3/weapon/SaberEquipment.h "HiltAttackJK3") resolves seven author fields and 59 names. Explicit LS_NONE differs from omission. Both hilts can veto the roll stab under OpenJK rules. Campaign original controls charge for katas. The alternate scheme uses `_forceFocus` with `g_saberNewControlScheme`. The pull owner retains the victim spawn ID and checks pose, range and eligibility. Q4 owns collision and animation channels. | Exercise both control schemes, depleted power, interrupted roll, target removal, hilt override and upside-down window. Refresh Academy humanoid bindings and melee sounds through the converter before play. |
 | Outcast `85f5846` and Academy `d71d53e` MP `bg_saber.c` and `bg_pmove.c` | [SaberTargetMP](../../src/game/jkx/mp/Player.cpp "SaberTargetMP") owns the 128-unit rear trace previously attributed to TraceSaberOpponent. Academy accepts NPCs. [SelectSaberSpecialMP](../../src/game/jkx/mp/SaberSpecial.inl "jkxMultiplayerPlayer::SelectSaberSpecialMP") uses the 200-unit forward trace only for Outcast. Academy comments out both forward target tests and the mid-cut jump conversion. Its flip launches at 150 forward and 400 vertical. Paired preparation uses the 40-unit hull window. Arena command replay restores the committed launch cost and motion. | Compare 32/40-unit boundaries, empty lane, paired takeoff, rejection and correction. Count one debit for each accepted special and none on a failed transition. |
 | SP `PM_CheckJump`, `G_CheckClampUcmd`, Academy `G_KickTrace`, MP `w_saber.c` and `TryGrapple` | [UpdateSpecialContactJK3](../../src/game/jkx/weapon/SpecialContact.inl "UpdateSpecialContactJK3") keeps SP and server authority separate. Outcast wall kicks preserve the solid trace. Academy SP can choose a surrounding kick. MP uses directional kicks and gates unarmed specials on `g_debugMelee`. SP retains OpenJK `9671dd72`'s reachable 1150–1050 ms second hit in place of the impossible Raven 10500 lower bound. Arena poses use a 13-byte reliable event with life and deadlines, including late join. No new snapshot fields. Death animation stays with the SDK. | Trace each hit beat, miss, interruption and victim release. Reload a campaign pair mid-animation. Check connection during an MP pair and respawn before expiry. |
 | Flip damage and moving strong leaps in all four variants | S5 owner [TraceSaberDamage](../../src/game/jkx/weapon/SaberMoveController.cpp "TraceSaberDamage") must resolve moving contact ordering. The Academy campaign now retains its special torso arc after move replacement. Campaign sweep continuity, Outcast arena shortened-ray retries and Academy arena hilt-first interpolation remain separate questions. | Cross two victims between consecutive samples and compare first victim, time and damage against the title-specific contact order. Keep all eight outcomes partial. |

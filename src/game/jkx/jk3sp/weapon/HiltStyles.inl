@@ -1,6 +1,6 @@
 #pragma once
 #include "SaberStyle.h"
-#include "../../weapon/SaberEquipment.h"
+#include "../../jk3/weapon/SaberEquipment.h"
 
 namespace jkx {
 inline saberStylesSP_t HiltStylesSP( const idDict *primary, const idDict *secondary, int blades, bool offhand ) {

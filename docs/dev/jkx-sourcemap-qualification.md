@@ -116,6 +116,27 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+### L2 placement checks
+
+Schema 6 revision 4 (`79023de`) moves 46 bindings in 24 mappings and four
+reverse anchors. Include the 17 earlier mappings and every block referencing
+`jk3/weapon/SaberEquipment.h` or `jk3/vehicle/Fighter.h` when repeating the
+focused check against the pre-migration cache. All 107 endpoints of the 24
+L2 mappings resolved. The combined refresh checked 117 additional repeated
+targets. Matching repeated ranges removes five duplicate locations from
+the L0 count. The 12,087 reviews and 127 unresolved targets are unchanged.
+Aligned files rose from 535 to 537. The remaining 116 candidates still
+require independent review.
+
+The nine changed C++ translation units returned zero errors in fresh
+LLVM 23.1.7 diagnostics. The Release game module and native combat policy
+fixture built and the fixture passed. The include audit adds nine narrower
+and five overlapping imports, covering the existing AI, camera, movement,
+weapon, mount and snapshot consumers. There are no new disjoint edges.
+The [saber](jkx-saber-source-inventory.md#l2-academy-ownership) and
+[vehicle](jkx-vehicle-source-inventory.md#l2-academy-ownership) reviews
+record the runtime boundaries and L7 checks. No new gameplay verification.
+
 ### Placement baseline
 
 L0 used JKX `8bef00b4c`, schema 6 `fedca0a` revision 2 and the refreshed

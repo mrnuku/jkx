@@ -10,7 +10,7 @@
 #include "JediSpecial.h"
 #include "../../mp/Damage.h"
 #include "../../mp/Pose.h"
-#include "../../weapon/SaberEquipment.h"
+#include "../../jk3/weapon/SaberEquipment.h"
 #include "../../weapon/SaberOffense.h"
 #include "../../ai/JediAggression.h"
 #include "../../ai/JediRoam.h"

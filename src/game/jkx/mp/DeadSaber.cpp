@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
 #include "../weapon/WeaponSaber.h"
-#include "../weapon/SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 #include "DeadSaber.h"
 #include "ArenaSpecial.h"
 #include "Player.h"

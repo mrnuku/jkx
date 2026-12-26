@@ -1557,7 +1557,7 @@ static void TraceGroundCommandJK3MP( const jkxMount &ride, const rvVehiclePositi
 
 #include "../jk3mp/vehicle/Walker.inl"
 #include "../jk3mp/vehicle/Ground.inl"
-#include "Fighter.h"
+#include "../jk3/vehicle/Fighter.h"
 #include "../jk3sp/vehicle/Fighter.inl"
 #include "../jk3mp/vehicle/Fighter.inl"
 #include "FighterPose.inl"

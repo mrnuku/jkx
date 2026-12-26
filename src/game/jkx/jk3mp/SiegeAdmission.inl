@@ -1,5 +1,5 @@
 #include "SiegeClass.h"
-#include "../weapon/SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 
 namespace jkx {
 // BG_PrecacheSabersForSiegeTeam only caches matching named profiles. Do

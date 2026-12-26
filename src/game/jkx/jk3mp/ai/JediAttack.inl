@@ -1,5 +1,5 @@
 #include "../../mp/SaberInput.h"
-#include "../../weapon/SaberEquipment.h"
+#include "../../jk3/weapon/SaberEquipment.h"
 
 static float JediLockRollJK3MP( ) {
 	return gameLocal.random.RandomFloat( );

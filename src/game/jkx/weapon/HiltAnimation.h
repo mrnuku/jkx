@@ -1,6 +1,6 @@
 #pragma once
 #include "SaberStance.h"
-#include "SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 
 namespace jkx {
 // The maintained Academy parsers resolve animation names at load time.

@@ -29,7 +29,7 @@
 #include "../sp/script/ScriptAnimation.h"
 #include "SaberBlade.h"
 #include "../sp/entity/BreakableModel.h"
-#include "SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 #include "BoltProjectile.h"
 #include "../entity/SeveredLimb.h"
 #include "../vehicle/Mount.h"

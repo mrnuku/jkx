@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 17 mappings. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 41 mappings and 117 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -403,17 +403,17 @@ Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | JK3 | 193 | 2 |
 | JK2SP | 109 | 0 |
 | JK2MP | 26 | 0 |
-| JK3SP | 589 | 2 |
-| JK3MP | 976 | 2 |
+| JK3SP | 585 | 2 |
+| JK3MP | 975 | 2 |
 | Other | 488 | 4 |
 
 ### Physical ownership
 
-12,087 mapped targets cover 6,474 resolved ranges (2,815 repeated) and 127 unresolved targets. 3,022 targets lie outside the JKX directory.
+12,087 mapped targets cover 6,469 resolved ranges (2,815 repeated) and 127 unresolved targets. 3,022 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1269 | 535 | 118 | 337 | 34 | 37 | 0 | 208 |
+| 1269 | 537 | 116 | 337 | 34 | 37 | 0 | 208 |
 
 A candidate needs caller and include review before relocation. [Placement audit](jkx-sourcemap-qualification.md#compare-physical-and-observed-ownership).
 
@@ -425,7 +425,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7147 unchanged | 4813 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7122 unchanged | 4838 relocated | 126 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 5455 invalidated review axes across 1154 responsibilities. Prior evidence stays in the register.
 

@@ -55,7 +55,7 @@
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/ai/JediAttack.h"
 #include "../jk3sp/weapon/Kick.h"
-#include "../weapon/SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 #include "JediJump.h"
 #include "JediPrediction.h"
 #include "JediRage.h"

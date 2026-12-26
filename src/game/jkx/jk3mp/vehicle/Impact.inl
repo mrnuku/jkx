@@ -1,6 +1,6 @@
 #include "Impact.h"
 #include "Fighter.h"
-#include "../../vehicle/Fighter.h"
+#include "../../jk3/vehicle/Fighter.h"
 #include "../ai/NPCSpawn.h"
 #include "../ai/ThrowPolicy.h"
 #include "../../entity/PeriodicMover.h"

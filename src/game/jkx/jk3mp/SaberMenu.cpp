@@ -3,7 +3,7 @@
 #include "SaberHilts.h"
 #include "../mp/SaberLoadout.h"
 #include "../weapon/SaberMoveController.h"
-#include "../weapon/SaberEquipment.h"
+#include "../jk3/weapon/SaberEquipment.h"
 
 namespace jkx {
 namespace {
