@@ -49,7 +49,9 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 	const bool sight  = rules.scene.GetBool( "sightGrid" );
 	{
 		idFileOverlayScope capture( store );
-		if ( recipe ) {
+		// A standalone runner scene needs the player, weapons and actor
+		// declarations even in a worker with no loose development files.
+		if ( recipe || rules.scene.GetBool( "standaloneRunners" ) ) {
 #ifdef JKX_SETUP
 			assetSet_t			 assets;
 			conversionContext_t &context = ConversionContext( );

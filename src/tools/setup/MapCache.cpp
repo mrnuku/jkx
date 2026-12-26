@@ -1084,7 +1084,8 @@ struct exportRecipe_t {
 } // namespace
 
 bool ExportRecipe( const char *name, const char *base, q3converter::campaignOutput_t &output ) {
-	const Recipe *recipe = Lookup( name );
+	const q3converter::mapEntry_t *map	  = q3converter::FindMap( name, "sp", false );
+	const Recipe				  *recipe = map && !map->derived ? SceneDependencies( *map ) : NULL;
 	if ( !recipe || !RunCommands( *recipe, "", 0, base, &output ) ) {
 		common->Warning( "JKX failed to export catalog recipe %s", name );
 		return false;
