@@ -264,7 +264,7 @@ one runtime and editable developer output. Keep L and X work paused during
 release preparation. Q0 through Q5 cover inventory, planning, conversion
 compatibility and the native package writer. Q6 setup and its [asset ownership audit](#q6-asset-ownership) passed
 for the five playable SP maps. Q7 passed offline preparation and lighting refresh.
-Q8 passed managed startup verification and selective repair. Release qualification remains in Q9.
+Q8 passed managed startup verification and selective repair. Q9 passed the Windows Vulkan gate for the five supported SP maps.
 
 | Stage | Deliverable | Acceptance check |
 |---|---|---|
@@ -277,7 +277,7 @@ Q8 passed managed startup verification and selective repair. Release qualificati
 | Q6 ✓ | Generate base packs and export all playable maps for installed titles at setup. | [Combined worker](#q6-retail-setup) passed both orders and removals. [Splash integration](#q6-setup-parent) passed both titles, combined recovery, installed scene comparisons, offline restarts and SDL progress checks. [Asset ownership](#q6-asset-ownership) and combined offline reuse passed. |
 | Q7 ✓ | Resolve uncached dependencies and compile maps on demand. | [Packed and loose compilation](#q7-packed-and-loose-compilation), [dependency checks](#q7-gameplay-dependencies) and [offline lighting refresh](#q7-lighting-and-map-reuse) passed. |
 | Q8 ✓ | Verify installer checksums automatically at startup and reopen setup for repair or updates. Integrate the hidden worker, console precomputation and optional PBR cache. | [Startup checks](#q8-verification-and-selective-repair) passed cache, forced and deep verification, rejection, selective repair, SDL cancellation, restart and optional model fallback. |
-| Q9 | Qualify clean installation, upgrades and release packaging. | Verify supported maps without loose content. Check corruption with unchanged ZIP directory, interrupted upgrades, offline reuse, saves, settings, NetRadiant loose mode, standard checksum tools and release exclusions. |
+| Q9 ✓ | Qualify clean installation, upgrades and release packaging. | [Release qualification](#q9-release-qualification) covers both installation orders, interruption recovery, offline saves, loose editor checks, checksums, packed gameplay and ZIP exclusions alongside [startup repair](#automatic-installer-verification). |
 
 #### Q1 extraction evidence
 
@@ -1893,6 +1893,44 @@ registers both [title sound folders](../jkx-systems-source-inventory.md#q9-title
 without scanning the retail audio trees. Runs `20261226T055420.354296Z`
 and `20261226T055510.887972Z` reproduced the missing debris shaders.
 Run `20261226T055824.502547Z` passed on all five maps using the same banks.
+
+Run `tools/tests/jkx_release_grids.py` against a retained isolated setup
+profile. Wait for packaging to finish before `jkx_installed_gameplay.py
+--capture --save-load --grids <grids.pk4>` temporarily replaces the
+local lighting on disposable copies of each generation. The original
+geometry, navigation and local bakes are restored after each map.
+
+Grid batch `20261226T045329.513190Z` reused all five compiled scenes and
+the verified Pit bake. The other four maps received two-bounce bakes.
+The final staged Release client `cdf3d7649fae` and DLL `7b7499f30cdb`
+matched the linked binaries. The offline 1280×720 Vulkan run checked file
+origins, parsed materials, scene captures and navigation. All 69 lighting
+chunks loaded, with all five grid hashes matching the release ZIP.
+
+| Scene | Chunks | Live evidence |
+|---|---:|---|
+| Pit | 3 | Saved at Z 192.25, moved to 371.58 and restored 192.25 with Tavion present |
+| Pit2 | 3 | Tavion and inherited Pit surface |
+| Kejim Post | 42 | Opening skip, Jan and both initial objectives |
+| Yavin1 | 12 | Script, player, tree and surface binding |
+| Yavin1b | 9 | Rosh, grass model and ground material |
+
+`jkx_kejim_packed.py` run `20261226T055944.126230Z` checked turret
+health 100 → 95 → 0, broken glass losing collision, all three security
+images and three looping monitor bindings. Each RoQ decoded a 256×512
+frame. This does not verify a full loop on screen. Avoid live console
+script injection in the save fixture. It registers a transient compilation
+unit named `console` that cannot be reopened on restore.
+
+The final 121,928,711-byte ZIP had 36 files, including 3 mandatory engine
+packs and a project pack with 180 verified members. SHA-256
+`01dc678e267f4a0c9f19f46785278887753b3cbbe36e5230e770023c63b879e2`.
+The archive audit compared staged binaries and content in place. Live
+checks used the single development runtime with isolated managed paths,
+without extracting a second playable tree. No retail PK4s, local AI models
+or player files were packaged. The 25 packaging and six map-list checks
+passed. MP, other platforms and a clean-machine distribution test remain
+outside this five-map gate.
 
 #### PK3 inventory baseline
 
