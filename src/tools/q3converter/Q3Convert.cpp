@@ -456,7 +456,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			}
 		}
 #ifdef JKX_SETUP
-		if ( !materialVideo && InstalledImage( images[ i ].name, bytes, paths[ i ] ) ) {
+		// A videoMap may use the retail member only after its material-specific
+		// checks above. The native parser opens it again to decode frame zero.
+		if ( InstalledImage( images[ i ].name, bytes, paths[ i ] ) ) {
 			outputs.RemoveIndex( created );
 			continue;
 		}
@@ -10755,12 +10757,19 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned,
 		const idStr			  image	 = va( "guis/assets/jkx/jk2/objectives/securitycode_%s", colors[ i ] );
 		assetReference_t	  reference;
 		idList<unsigned char> bytes;
-		if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ||
-			 !PublishJK2ObjectiveFile( prefix + image + ".jpg", bytes.Ptr( ), bytes.Num( ), owned ) ) {
+		if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
+			return false;
+		}
+		idStr path		= image + ".jpg";
+		bool  installed = false;
+#ifdef JKX_SETUP
+		installed = InstalledImage( reference.name, bytes, path );
+#endif
+		if ( !installed && !PublishJK2ObjectiveFile( prefix + path, bytes.Ptr( ), bytes.Num( ), owned ) ) {
 			return false;
 		}
 		definition += va( "\"image_KEJIM_POST_OBJ%d\" \"%s\"\n", i + 3, image.c_str( ) );
-		materials += image + "\n{\n{\nblend blend\nnopicmip\nmap " + image + ".jpg\n}\n}\n";
+		materials += image + "\n{\n{\nblend blend\nnopicmip\nmap " + path + "\n}\n}\n";
 	}
 	for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
 		idStr table;

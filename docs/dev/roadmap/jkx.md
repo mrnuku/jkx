@@ -918,6 +918,12 @@ Fix incorrect references at the native consumer. Preserve the retail
 relative path under the title namespace and change only the extension
 required by the decoder. Never add a catalog command to manufacture
 an alias. Keep actual shader, animation and effect policy in native code.
+Combine related path fixes in one converter batch. Collect affected
+blocks from the complete diff, review the consumers together and save
+the sourcemap once after the batch. Keep the data commit ahead of the
+matching JKX commit. Standalone qualification evidence can follow
+without another register rewrite when mapped decisions are unchanged.
+
 The Outcast disintegration importer now selects Outcast archive precedence
 even though both titles use the same effect parser.
 
@@ -1477,10 +1483,31 @@ with 56 relocated scenery members and reopened offline in 3.437 seconds.
 Four mappings and six sharing reviews were refreshed. Q9 still needs
 live turret and breakable checks.
 
-Continue Q6 with the three security-code JPEGs and three Mon Mothma
-RoQs. Bind the actual retail members in the objective and video
-material writers and retain RoQ validation. Check cross-title ownership
-of identical generated chair phases alongside other derived images.
+Q6 [objective and monitor media](../jkx-mission-source-inventory.md#q6-objective-and-monitor-media)
+bind the three security-code JPEGs and three Mon Mothma RoQs in the
+native material writers. The media-copy audit now includes GUI images
+and video stages. On the preceding Outcast packs it found 10,538 bytes
+of images and 1,305,078 bytes of videos. The new Outcast packs remove
+all six copies and change only four material declarations. No recipe
+creates replacement paths. The net saving is 1,316,597 bytes on disk.
+
+Combined parent run `20261226T025836.285723Z` installed 45,720 members
+in 17 packs (7,639,892,119 bytes). The comparison covered five maps,
+seven scripts, 2,027 models and the six relocated media. Offline startup
+took 3.625 seconds. The expanded audit found zero duplicate retail
+images, samples or videos in the campaign or map outputs. The client
+`6c279e4b4073` and game module `6fc9665e1d6b` matched their linked builds.
+Native BSP and material fixtures, 14 archive cases and the duplicate
+audit fixture passed. The converter verified native cinematic decoding.
+Standalone run `20261226T030438.800047Z` matched all 9,747 Outcast
+member digests from `20261226T023716.511907Z`. The two known standalone
+Pit versus campaign definition differences remain.
+Check the monitor loops and objective images during Q9 gameplay.
+
+Check cross-title ownership of the sixteen generated chair phases.
+The installed Outcast and Academy sources use different image encodings.
+Verify their decoded inputs and output settings before sharing. Keep
+separate provenance records for distinct source materials.
 
 #### Q7 mounted map compilation
 
