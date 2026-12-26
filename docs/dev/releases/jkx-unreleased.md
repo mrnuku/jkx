@@ -2,6 +2,8 @@
 
 ## Windows on-demand installation
 
+- The optional PBR pack is now `jkx_upscale.pk4`. Replace the previous model pack when updating. JKX generates fresh textures on demand using models exported directly from Kim2091's checkpoints.
+
 - Install Outcast, Academy or both. Once setup has converted a title, you can play its supported maps without the original Jedi game directory. Keep the original files available for repairs and conversion updates.
 - The Windows package includes the engine files needed to start setup. The inference-enabled build requires the Microsoft Visual C++ x64 Redistributable.
 - Breaking glass, crates and other debris now use their converted sound effects on packed maps in both games.

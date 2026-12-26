@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import zipfile
@@ -12,37 +11,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-TARGET = ROOT / ".tmp" / "jkxUpscale.pk4"
+TARGET = ROOT / ".tmp" / "jkx_upscale.pk4"
 
 
 def verify(stream, expected, name):
     actual = hashlib.file_digest(stream, "sha256").hexdigest()
     if actual != expected:
         raise ValueError(f"{name} SHA-256 mismatch, got {actual}, expected {expected}")
-
-
-def convert(source, dest, pnnx):
-    if source.suffix == ".onnx":
-        shutil.copyfile(source, dest / "model.onnx")
-        subprocess.run(
-            [
-                pnnx,
-                "model.onnx",
-                "inputshape=[1,3,96,96]",
-                "inputshape2=[1,3,152,152]",
-                "fp16=0",
-            ],
-            cwd=dest,
-            check=True,
-        )
-        for suffix in ("param", "bin"):
-            (dest / f"model.ncnn.{suffix}").rename(dest / f"model.{suffix}")
-        param = dest / "model.param"
-        param.write_text(param.read_text(), newline="\n")
-    else:
-        from graph import export
-
-        export(source, dest)
 
 
 def entry(name):
@@ -53,6 +28,8 @@ def entry(name):
 
 
 def build(args, work):
+    from graph import export
+
     manifest = (HERE / "models.json").read_bytes().replace(b"\r\n", b"\n")
     notice = (ROOT / "LICENSES/jkx-upscale.txt").read_bytes().replace(b"\r\n", b"\n")
     models = json.loads(manifest)
@@ -61,15 +38,12 @@ def build(args, work):
         package.writestr(entry("manifest.json"), manifest)
         package.writestr(entry("LICENSE.txt"), notice)
         for name, model in models.items():
-            filename = model["source"]
-            source = (
-                args.onnx if filename.endswith(".onnx") else args.weights
-            ) / filename
+            source = args.weights / model["source"]
             with source.open("rb") as stream:
                 verify(stream, model["sha256"], source)
             dest = work / name
             dest.mkdir()
-            convert(source, dest, args.pnnx.resolve())
+            export(name, source, dest)
             for file in ("model.param", "model.bin"):
                 with (
                     (dest / file).open("rb") as stream,
@@ -90,13 +64,7 @@ def build(args, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--onnx", type=Path, required=True, help="Luminous Setup/models directory"
-    )
-    parser.add_argument(
-        "--weights", type=Path, required=True, help="V3 and V4 weights directory"
-    )
-    parser.add_argument(
-        "--pnnx", type=Path, required=True, help="pnnx executable (20261020)"
+        "--weights", type=Path, required=True, help="Directory containing all five pinned PBRify checkpoints"
     )
     args = parser.parse_args()
     if sys.platform == "win32":

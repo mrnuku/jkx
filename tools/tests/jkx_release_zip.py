@@ -75,7 +75,7 @@ def check_grids(archive, require_all):
         print("Verified lighting:", ", ".join(sorted(found)))
 
 
-def audit(path, runtime, require_grids):
+def audit(path, runtime, require_grids, require_upscale=False):
     archive_name(runtime / "jkx/mod.json")
     staged = set(package.runtime_members(runtime, True))
     engine = {f"baseoq4/{spec.name}" for spec in OPENQ4_CONTENT_PACKS if not (spec.client_only and spec.bulk)}
@@ -91,9 +91,16 @@ def audit(path, runtime, require_grids):
         expected = staged | notices | {"jkx/catalog.cfg"}
         if require_grids or "lighting/grids.pk4" in actual:
             expected.add("lighting/grids.pk4")
-        # Exact membership excludes development/runtime trees, retail media,
-        # generated install products, loose maps, configs and local-only ONNX.
+        if require_upscale:
+            if package.INFERENCE not in staged:
+                raise ValueError("Models require the inference-enabled runtime")
+            expected.add(package.UPSCALE_PACK)
+        # Reject unrequested models, retail media, generated banks and profile files.
         exact(actual, expected)
+        if require_upscale:
+            with archive.open(package.UPSCALE_PACK) as models:
+                if hashlib.file_digest(models, "sha256").hexdigest() != package.UPSCALE_SHA256:
+                    raise ValueError("Incorrect PBRify model pack")
         for name in sorted(staged | notices):
             match(archive, name, (runtime if name in staged else ROOT) / name)
         if archive.read("jkx/catalog.cfg") != catalog().encode("utf-8"):
@@ -115,5 +122,6 @@ if __name__ == "__main__":
     parser.add_argument("zip", type=Path)
     parser.add_argument("--runtime", type=Path, default=ROOT / ".install")
     parser.add_argument("--require-grids", action="store_true", help="Require a grid for every playable map")
+    parser.add_argument("--require-upscale", action="store_true", help="Expect the optional PBRify models")
     args = parser.parse_args()
-    audit(args.zip, args.runtime, args.require_grids)
+    audit(args.zip, args.runtime, args.require_grids, args.require_upscale)

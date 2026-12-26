@@ -12,7 +12,9 @@ Use the normal JKX Windows Release configuration with SDL3. Add `-Djkx_ncnn=<abs
 
 Run `python tools/build/meson_setup.py compile -C builddir jkx-stage` to publish the linked Windows entry points, matching renderer modules, runtime packs, JKX game DLL and mod manifest together. Use the normal install for the remaining dependencies. A renderer built against the previous export table is incompatible. The engine verifies pack digests before setup can load a map.
 
-Use `python tools/build/package_jkx_windows.py --on-demand --baked-maps <setup-root>` for release grids. Point it at the setup directory containing `content/jkx/installation.sha256` and `maps/`. Prepare all five maps with local bakes first. Packaging checks the installed archives, map bytes, current compile key, both worker receipts, output hashes, geometry CRCs and two-bounce settings. Loose developer input under `.install/jkx/maps` remains available for comparisons. For a **local test only**, add `--upscale-pack <path to jkxUpscale.pk4>`. See [model provenance](../../LICENSES/jkx-upscale.txt). Redistribution of three model exports remains unverified. Do not distribute that pack.
+Use `python tools/build/package_jkx_windows.py --on-demand --baked-maps <setup-root>` for release grids. Point it at the setup directory containing `content/jkx/installation.sha256` and `maps/`. Prepare all five maps with local bakes first. Packaging checks the installed archives, map bytes, current compile key, both worker receipts, output hashes, geometry CRCs and two-bounce settings. Loose developer input under `.install/jkx/maps` remains available for comparisons.
+
+To include the optional [PBRify models](../../tools/build/upscale/README.md), pass `--upscale-pack .tmp/jkx_upscale.pk4` to the packager and `--require-upscale` to the ZIP audit. Both check the exact archive digest. The pack goes in `jkx/jkx_upscale.pk4`. Remove any older model pack before installing the new one so only one archive owns the `upscale/` members. Previously generated textures remain on disk. A changed graph or weight hash selects a fresh cache entry. See [model provenance](../../LICENSES/jkx-upscale.txt).
 
 ## Player flow
 

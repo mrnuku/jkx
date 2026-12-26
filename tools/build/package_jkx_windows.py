@@ -29,6 +29,8 @@ FILES = (
 )
 VULKAN = "renderer-vk_x64.dll"
 INFERENCE = "jkx-inference.dll"
+UPSCALE_PACK = "jkx/jkx_upscale.pk4"
+UPSCALE_SHA256 = "8fdf0e8f0f53452e227abc037b336d037c66817425702bebe3d0c037cf6cce4e"
 SYSTEM_DLLS = frozenset("""
     advapi32 bcrypt comdlg32 crypt32 dbghelp dwmapi gdi32 imm32 iphlpapi kernel32 msvcrt
     ntdll ole32 oleaut32 opengl32 psapi rpcrt4 setupapi shell32 shlwapi ucrtbase user32
@@ -292,14 +294,9 @@ def add_on_demand(archive, temp, args):
         build_lighting(grids, lighting_maps(), args.baked_maps)
         archive.write(grids, "lighting/grids.pk4", compress_type=0)
     if args.upscale_pack:
-        # Explicit local packaging only. The Luminous ONNX exports still need review.
-        with args.upscale_pack.open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != (
-                "fd17d5722ff02eb901154456576ead8c48521cdd9b6418a1a84f4a1554d6a666"
-            ):
-                raise ValueError("Expected the verified tools/build/upscale/package.py output")
-        print("Local package only. See LICENSES/jkx-upscale.txt before redistribution.")
-        archive.write(args.upscale_pack, "jkx/jkxUpscale.pk4", compress_type=0)
+        if _file_hash(args.upscale_pack) != UPSCALE_SHA256:
+            raise ValueError("Expected the verified tools/build/upscale/package.py output")
+        archive.write(args.upscale_pack, UPSCALE_PACK, compress_type=0)
 
 
 def main():
@@ -307,7 +304,7 @@ def main():
     parser.add_argument("--runtime", type=Path, default=ROOT / ".install")
     parser.add_argument("--pit2", type=Path, default=ROOT / ".install/jkx/maps/jk2/pit2.map")
     parser.add_argument("--on-demand", action="store_true", help="Package native setup and map recipes")
-    parser.add_argument("--upscale-pack", type=Path, help="Local on-demand package only, see LICENSES/jkx-upscale.txt")
+    parser.add_argument("--upscale-pack", type=Path, help="Include the verified optional jkx_upscale.pk4")
     parser.add_argument("--baked-maps", type=Path, help="For --on-demand, a prepared setup root or loose jkx/maps. Otherwise jkx/maps/jk2")
     parser.add_argument("--output", type=Path, help="defaults to builddir/jkx-<version>-windows-x64.zip")
     parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",

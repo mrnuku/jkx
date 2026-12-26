@@ -347,7 +347,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
     # Development launches bypass first-run setup. Opt in only with a local
     # model pack and leave multiplayer, recordings and reference tools alone.
     if (interactive and game == "jkx" and args.mode not in ("editor", "join-ffa", "lighting-lab")
-            and not args.record_720p60 and (runtime / game / "jkxUpscale.pk4").is_file()):
+            and not args.record_720p60 and (runtime / game / "jkx_upscale.pk4").is_file()):
         settings["jkx_enhanceModel"] = "auto"
     if args.mode == "join-ffa":
         settings.update(com_gameMode="MP", si_gameType="DM", ui_autoJoin=1, ui_spectate="Play",

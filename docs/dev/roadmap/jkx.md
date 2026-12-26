@@ -514,7 +514,7 @@ configs out of generated packs. Interpret required settings through typed handle
 | `assets_jkx0.pk4` | Shared outputs with verified source and conversion dependency identity |
 | `assets_jk20.pk4` … `assets_jk23.pk4`, `assets_jk30.pk4` … `assets_jk33.pk4` | Per-title families for materials and textures, models and animations, audio, and gameplay and scripts. Reserve additional volumes if size requires them. |
 | `maps_jk2.pk4`, `maps_jk3.pk4` | One installed map pack per selected title with all playable map sources, map-specific metadata and generated scene assets. Track first-load compiled outputs separately so compilation leaves verified setup packs intact. |
-| `jkx_grids.pk4`, `jkxUpscale.pk4` | Separate lighting and optional inference inputs, subject to packaging approval. Keep generated PBR cache independent. |
+| `jkx_grids.pk4`, `jkx_upscale.pk4` | Separate lighting and optional inference inputs, subject to packaging approval. Keep generated PBR cache independent. |
 
 Generate retail-derived packs on the player's machine. Never mirror the PK3
 boundaries blindly. Keep title-specific shaders independent of shared image
