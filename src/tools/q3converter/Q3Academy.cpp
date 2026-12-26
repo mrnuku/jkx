@@ -3898,10 +3898,7 @@ bool BuildGasTankEffects( assetSet_t &assets, const idStr &root, idDict &images,
 	for ( const image_t &image : media ) {
 		idStr leaf = image.shader;
 		leaf.StripPath( );
-		const idStr texture = "textures/" + root + "/" + leaf + ".jpg";
-		images.Set( texture, image.source );
-		materials += root + "/" + leaf + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\nmap " + texture +
-					 "\nclamp\nvertexColor\n}\n}\n";
+		images.Set( root + "/" + leaf, image.source );
 	}
 	const char *jets[] = { "mini_gasjet", "mini_flamejet" };
 	for ( const char *jet : jets ) {
