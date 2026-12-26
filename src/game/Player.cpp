@@ -13142,7 +13142,7 @@ void idPlayer::UpdateLiquid( void ) {
 }
 // openQ4 END
 
-#include "jkx/combat/Environment.inl"
+#include "jkx/common/combat/Environment.inl"
 #include "jkx/jk3sp/entity/AcidRain.inl"
 
 // Raven finishes the player after every entity has had a chance to deal

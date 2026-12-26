@@ -5202,3 +5202,11 @@ consume the same aim conversion. Keep the arena trajectory policy distinct
 from the shared calculation used by thrown models, sentries and projectiles.
 Actor wake timing, portal wait and speed trail spacing have narrower guards
 and remain with the dispatchers.
+
+### L6 retained mixed owners
+
+Glass retains MP contact and snapshot methods next to shared fracture
+execution (3a624d926, 163f1a4f8, f2aed4ce8). ItemMotion retains the
+campaign-only zero-gravity wake and mode-specific bounds and rebound
+rules (1d47567e7, 812c9bc98, 71e28842e). Review those narrower methods
+before moving either class as a unit.

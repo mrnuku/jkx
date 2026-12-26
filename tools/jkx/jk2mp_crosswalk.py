@@ -34,6 +34,9 @@ OWNERS = {
     "h": "jkx/jk2mp/Movement.h", "held": "jkx/mp/HeldForce.h",
     "b": "jkx/weapon/WeaponSaber.cpp", "c": "jkx/weapon/SaberMoveController.cpp",
     "d": "jkx/weapon/SaberMoveData.h", "s": "jkx/weapon/SaberSweep.h",
+    "WeaponE11": "jkx/common/weapon/WeaponE11.cpp",
+    "WeaponFlechette": "jkx/common/weapon/WeaponFlechette.cpp",
+    "WeaponRepeater": "jkx/common/weapon/WeaponRepeater.cpp",
 }
 
 

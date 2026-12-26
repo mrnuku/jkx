@@ -39,7 +39,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ActorContact.inl"
 #include "jkx/entity/Disintegration.inl"
-#include "jkx/entity/SpeedTrail.inl"
+#include "jkx/common/entity/SpeedTrail.inl"
 
 
 #if !defined(__GAME_PROJECTILE_H__)

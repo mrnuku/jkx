@@ -1,4 +1,4 @@
-#include "Terminal.h"
+#include "../../weapon/Terminal.h"
 
 namespace jkx {
 static const idDecl *PelletWallEffect( idProjectile &missile, const trace_t &trace, const idDecl *fallback ) {

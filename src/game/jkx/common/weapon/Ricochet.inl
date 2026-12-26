@@ -1,6 +1,6 @@
-#include "Ricochet.h"
-#include "Blaster.h"
-#include "ThermalProjectile.h"
+#include "../../weapon/Ricochet.h"
+#include "../../weapon/Blaster.h"
+#include "../../weapon/ThermalProjectile.h"
 
 namespace jkx {
 static void RicochetSound( idProjectile &missile, const idVec3 &position, const char *name ) {

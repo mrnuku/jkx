@@ -1345,3 +1345,35 @@ snapshot field or gameplay decision changes. Compare the relocation against
 the L5 inventory using the same stable block IDs. Keep all previous sharing
 evidence and the prior descriptors in history. Live qualification remains
 with L7.
+
+| Group | Files | Mappings | Targets | Register revision |
+|---|---:|---:|---:|---:|
+| World, posture and actor support | 8 | 16 | 22 | 17 |
+| Combat, pickup and presentation helpers | 8 | 14 | 24 | 20 |
+| View, hazards and weapon execution | 14 | 30 | 42 | 24 |
+
+All 88 targets resolved as relocations. Three reverse anchors retained
+their body digests. Revision 21 separately corrects [door visibility](jkx-force-source-inventory.md#l6-door-visibility).
+The SP mapping retains an inactive target. Only the MP mapping executes it.
+See [weapon dispatch](jkx-weapon-source-inventory.md#l6-shared-weapon-execution)
+and [retained mixed owners](jkx-world-source-inventory.md#l6-retained-mixed-owners)
+for the file boundaries. No new gameplay credit.
+
+Each group passed Release compilation, the combat policy fixture, staged
+formatting and include checks. Git detected all renames. Only includes
+changed in the C++ diffs. The dependency audit retained 602 reviewed pairs
+across 2,940 imports. Meson rediscovered all three moved weapon units.
+Fresh clangd diagnostics passed on the actual translation units. Opening
+Environment, SpeedTrail, DamageView, DisruptorImpact and TerminalWall as
+standalone inline files misses declarations supplied by Player, Actor,
+PlayerView, Game_local and Projectile respectively. Recheck those owning
+units in L7 before reviewing any dependency-only findings. The first
+post-move scans temporarily lost references in ThinkNPC, Profile, Think,
+Collide and AutoSelectSP. Repeat scans resolved them without edits to
+their fingerprints.
+
+Revision 25 updates eight ClientReceiveEvent citations. The L5 rename
+in 06af6b02c changed the file-local identity of scriptAnimationBytes
+from ScriptAnimation.inl to PlayerAnimation.inl. The Academy client
+guard and seven 32-bit fields remain identical. Only that dependency
+identity changed. The previous descriptors and reviews remain in history.
