@@ -4,6 +4,8 @@ struct productIndex_t {
 	idDict keys;
 	idDict hashes;
 	idDict consumers;
+	idDict compatibility;
+	idDict observed;
 	idStr  cfgHash;
 	idStr  sumsHash;
 
@@ -29,7 +31,13 @@ struct productIndex_t {
 			leaves.Append( keys.GetKeyVal( i )->GetKey( ) );
 		}
 		leaves.Sort( );
-		cfg = "jkxMedia 2\n";
+		cfg					 = "jkxMedia 2\n";
+		const char *titles[] = { "jk2", "jk3" };
+		for ( const char *title : titles ) {
+			if ( keys.FindKey( idStr( "maps_" ) + title + ".pk4" ) ) {
+				cfg += va( "compat \"%s\" \"%s\"\n", title, compatibility.GetString( title ) );
+			}
+		}
 		sums.Clear( );
 		for ( int i = 0; i < leaves.Num( ); ++i ) {
 			const idStr &leaf = leaves[ i ];
@@ -38,11 +46,59 @@ struct productIndex_t {
 		}
 	}
 
-	bool Load( ) {
+	bool Damaged( const idStr &leaf ) const {
+		return observed.FindKey( leaf ) && idStr::Cmp( observed.GetString( leaf ), hashes.GetString( leaf ) );
+	}
+
+	bool AddProduct( publication_t &transaction, const idStr &leaf, const idStr &key, const idStr &hash ) {
+		const bool repair = Damaged( leaf );
+		if ( repair && key == keys.GetString( leaf ) && hash != hashes.GetString( leaf ) ) {
+			common->Warning( "jkxQ3Convert: regenerated %s differs from the recorded package", leaf.c_str( ) );
+			return false;
+		}
+		if ( !transaction.Add( leaf, hash, observed.GetString( leaf, "-" ), repair ) ) {
+			return false;
+		}
+		keys.Set( leaf, key );
+		hashes.Set( leaf, hash );
+		return true;
+	}
+
+	// A damaged package is never a source of truth for the new checksum
+	// list. Carry the expected digest through a sibling title's repair.
+	bool ReadChecksums( const idStr &path ) {
+		idFileLocal file( fileSystem->OpenExplicitFileRead( path ) );
+		char		text[ 8192 ];
+		if ( !static_cast<idFile *>( file ) || file->Length( ) <= 0 || file->Length( ) >= int( sizeof( text ) ) ||
+			 file->Read( text, file->Length( ) ) != file->Length( ) ) {
+			return false;
+		}
+		text[ file->Length( ) ] = 0;
+		idLexer lexer( LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS | LEXFL_NOSTRINGESCAPECHARS );
+		if ( !lexer.LoadMemory( text, file->Length( ), "installation.sha256" ) ) {
+			return false;
+		}
+		idToken hash;
+		idToken leaf;
+		while ( lexer.ReadToken( &hash ) ) {
+			if ( !CacheHex( hash ) || !lexer.ReadTokenOnLine( &leaf ) || !keys.FindKey( leaf ) ||
+				 hashes.FindKey( leaf ) ) {
+				return false;
+			}
+			hashes.Set( leaf, hash );
+		}
+		return !lexer.HadError( ) && hashes.GetNumKeyVals( ) == keys.GetNumKeyVals( );
+	}
+
+	bool Load( bool installer = false ) {
 		const idStr path	 = ProductOSPath( "installation.cfg" );
 		const idStr checksum = ProductOSPath( "installation.sha256" );
 		if ( openq4::DurableStatusExact( path ) == openq4::DurableReadResult::Missing ) {
 			return openq4::DurableStatusExact( checksum ) == openq4::DurableReadResult::Missing;
+		}
+		if ( openq4::DurableStatusExact( path ) != openq4::DurableReadResult::Present ||
+			 openq4::DurableStatusExact( checksum ) != openq4::DurableReadResult::Present ) {
+			return false;
 		}
 		idFileLocal file( fileSystem->OpenExplicitFileRead( path ) );
 		char		text[ 8192 ];
@@ -61,30 +117,49 @@ struct productIndex_t {
 			idToken leaf;
 			idToken key;
 			idToken mask;
-			idStr	hash;
+			if ( token == "compat" ) {
+				if ( !CachedField( lexer, leaf ) || ( leaf != "jk2" && leaf != "jk3" ) ||
+					 compatibility.FindKey( leaf ) || !CachedField( lexer, key ) || !CacheHex( key ) ) {
+					return false;
+				}
+				compatibility.Set( leaf, key );
+				continue;
+			}
 			if ( token != "pack" || !CachedField( lexer, leaf ) || !PublicationLeaf( leaf ) ||
 				 !leaf.CheckExtension( "pk4" ) || keys.FindKey( leaf ) || !CachedField( lexer, key ) ||
 				 !CacheHex( key ) || !CachedField( lexer, mask ) || mask.Length( ) != 1 || mask[ 0 ] < '1' ||
-				 mask[ 0 ] > '3' || ( ( mask[ 0 ] - '0' ) & ~Allowed( leaf ) ) ||
-				 !PublicationHash( ProductOSPath( leaf ), hash ) || !CacheHex( hash ) ) {
+				 mask[ 0 ] > '3' || ( ( mask[ 0 ] - '0' ) & ~Allowed( leaf ) ) ) {
 				return false;
 			}
 			keys.Set( leaf, key );
 			consumers.Set( leaf, mask );
-			hashes.Set( leaf, hash );
 		}
-		// Recreate both records from the validated names and the files on
-		// disk. Reject stale entries, duplicate names and edits in either title.
+		if ( !ReadChecksums( checksum ) ) {
+			return false;
+		}
+		// Require canonical, matching records before inspecting any product.
 		idStr cfg;
 		idStr sums;
 		Encode( cfg, sums );
 		char cfgDigest[ 65 ];
 		HashSourceBytes( reinterpret_cast<const byte *>( text ), file->Length( ), cfgDigest );
 		cfgHash = cfgDigest;
-		char  expected[ 65 ];
+		char expected[ 65 ];
 		HashSourceBytes( reinterpret_cast<const byte *>( sums.c_str( ) ), sums.Length( ), expected );
-		return keys.GetNumKeyVals( ) && !lexer.HadError( ) && cfg.Length( ) == file->Length( ) && cfg == text &&
-			   PublicationHash( checksum, sumsHash ) && sumsHash == expected;
+		if ( !keys.GetNumKeyVals( ) || lexer.HadError( ) || cfg.Length( ) != file->Length( ) || cfg != text ||
+			 !PublicationHash( checksum, sumsHash ) || sumsHash != expected ) {
+			return false;
+		}
+		for ( int i = 0; i < keys.GetNumKeyVals( ); ++i ) {
+			const idStr &leaf = keys.GetKeyVal( i )->GetKey( );
+			idStr		 actual;
+			if ( !PublicationHash( ProductOSPath( leaf ), actual ) ||
+				 ( !installer && actual != hashes.GetString( leaf ) ) ) {
+				return false;
+			}
+			observed.Set( leaf, actual );
+		}
+		return true;
 	}
 };
 
@@ -110,12 +185,12 @@ static bool CheckMapDestination( const productIndex_t &index, const char *title,
 	return true;
 }
 
-static bool StageRecord( publication_t &transaction, const char *leaf, const idStr &text ) {
+static bool StageRecord( publication_t &transaction, const char *leaf, const idStr &text, const idStr &previous ) {
 	char digest[ 65 ];
 	HashSourceBytes( reinterpret_cast<const byte *>( text.c_str( ) ), text.Length( ), digest );
 	return transaction.Reserve( leaf ) &&
 		   openq4::DurableCreateExact( ProductOSPath( idStr( leaf ) + ".pending" ), text.c_str( ), text.Length( ) ) &&
-		   transaction.Add( leaf, digest );
+		   transaction.Add( leaf, digest, previous.IsEmpty( ) ? "-" : previous.c_str( ) );
 }
 
 static bool CommitProducts( publication_t &transaction, const productIndex_t &index ) {
@@ -126,8 +201,8 @@ static bool CommitProducts( publication_t &transaction, const productIndex_t &in
 	idStr cfg;
 	idStr sums;
 	index.Encode( cfg, sums );
-	return StageRecord( transaction, "installation.cfg", cfg ) &&
-		   StageRecord( transaction, "installation.sha256", sums ) && transaction.Commit( );
+	return StageRecord( transaction, "installation.cfg", cfg, index.cfgHash ) &&
+		   StageRecord( transaction, "installation.sha256", sums, index.sumsHash ) && transaction.Commit( );
 }
 
 static bool StageMedia( publication_t &transaction, productIndex_t &index, const char *title, assetSet_t &assets,
@@ -156,8 +231,9 @@ static bool StageMedia( publication_t &transaction, productIndex_t &index, const
 			index.consumers.SetInt( leaf, prior | consumer );
 			++changed;
 		}
-		if ( key != index.keys.GetString( leaf ) ) {
-			if ( prior & ~consumer ) {
+		const bool changedKey = key != index.keys.GetString( leaf );
+		if ( changedKey || index.Damaged( leaf ) ) {
+			if ( changedKey && ( prior & ~consumer ) ) {
 				common->Warning( "jkxQ3Convert: different shared inputs for %s, preserving the other installation",
 								 leaf.c_str( ) );
 				return false;
@@ -166,12 +242,11 @@ static bool StageMedia( publication_t &transaction, productIndex_t &index, const
 			if ( ( !index.keys.FindKey( leaf ) &&
 				   openq4::DurableStatusExact( ProductOSPath( leaf ) ) != openq4::DurableReadResult::Missing ) ||
 				 !transaction.Reserve( leaf ) || !EmitMedia( progress, assets, graph, members, first, end, leaf ) ||
-				 !VerifyProducts( leaf, members, first, end, hash ) || !transaction.Add( leaf, hash ) ) {
+				 !VerifyProducts( leaf, members, first, end, hash ) ||
+				 !index.AddProduct( transaction, leaf, key, hash ) ) {
 				common->Warning( "jkxQ3Convert: cannot publish %s", leaf.c_str( ) );
 				return false;
 			}
-			index.keys.Set( leaf, key );
-			index.hashes.Set( leaf, hash );
 			++changed;
 		} else {
 			progress.Advance( end, members.Num( ), 0, leaf );
@@ -181,8 +256,8 @@ static bool StageMedia( publication_t &transaction, productIndex_t &index, const
 	// Retire obsolete volumes when input shrinks. Removing a title is
 	// the same operation with an empty set of requested packages.
 	for ( int i = index.keys.GetNumKeyVals( ) - 1; i >= 0; --i ) {
-		const idStr leaf  = index.keys.GetKeyVal( i )->GetKey( );
-		const int	prior = index.consumers.GetInt( leaf );
+		const idStr leaf	 = index.keys.GetKeyVal( i )->GetKey( );
+		const int	prior	 = index.consumers.GetInt( leaf );
 		const bool	campaign = !leaf.Cmpn( "maps_", 5 ) || leaf == "assets_jk21.pk4" || leaf == "assets_jk31.pk4" ||
 							   leaf == "assets_jk33.pk4" || leaf == "assets_jk23.pk4" || leaf == "assets_jkx3.pk4";
 		if ( wanted.FindKey( leaf ) || !( prior & consumer ) || ( members.Num( ) && campaign ) ) {

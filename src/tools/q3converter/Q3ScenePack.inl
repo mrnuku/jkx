@@ -80,9 +80,42 @@ static bool GenerateScene( sceneStore_t &store, const mapEntry_t &map, const cha
 	return true;
 }
 
+static void BeginSceneFingerprint( idCrypto::SHA256Stream &stream, const char *owner, const idStr &settings,
+								   int version ) {
+	FingerprintText( stream, "jkx.scene.zip.v1" );
+	FingerprintText( stream, owner );
+	FingerprintText( stream, settings );
+	FingerprintText( stream, va( "%d", version ) );
+}
+
+// Scene commands share an output store. Their dependency changes are known
+// here, before spending time and scratch space on another compressed volume.
+static bool MatchesScene( sceneStore_t &store, const idStrList &paths, const char *owner, const idStr &settings,
+						  int version, const idStr &key ) {
+	idCrypto::SHA256Stream stream;
+	BeginSceneFingerprint( stream, owner, settings, version );
+	idList<byte> bytes;
+	for ( int i = 0; i < paths.Num( ); ++i ) {
+		if ( !store.Fetch( paths[ i ], bytes ) ) {
+			return false;
+		}
+		char digest[ 65 ];
+		HashSourceBytes( bytes, digest );
+		FingerprintText( stream, paths[ i ] );
+		FingerprintText( stream, digest );
+	}
+	return FinishFingerprint( stream ) == key;
+}
+
 static bool StageOutputs( publication_t &transaction, productIndex_t &index, sceneStore_t &store,
 						  const idStrList &paths, const idStr &leaf, const char *owner, const idStr &settings,
 						  int version ) {
+	if ( version && paths.Num( ) && !ConversionContext( ).productDirectory.IsEmpty( ) && index.keys.FindKey( leaf ) &&
+		 !index.Damaged( leaf ) &&
+		 MatchesScene( store, paths, owner, settings, version, index.keys.GetString( leaf ) ) ) {
+		common->Printf( "jkxQ3Convert: reused verified %s\n", leaf.c_str( ) );
+		return true;
+	}
 	if ( !version || !paths.Num( ) ||
 		 ( !index.keys.FindKey( leaf ) &&
 		   openq4::DurableStatusExact( ProductOSPath( leaf ) ) != openq4::DurableReadResult::Missing ) ||
@@ -95,10 +128,7 @@ static bool StageOutputs( publication_t &transaction, productIndex_t &index, sce
 		return false;
 	}
 	idCrypto::SHA256Stream stream;
-	FingerprintText( stream, "jkx.scene.zip.v1" );
-	FingerprintText( stream, owner );
-	FingerprintText( stream, settings );
-	FingerprintText( stream, va( "%d", version ) );
+	BeginSceneFingerprint( stream, owner, settings, version );
 	idList<productMember_t> members;
 	members.SetNum( paths.Num( ) );
 	const unsigned started = Sys_Milliseconds( );
@@ -134,12 +164,10 @@ static bool StageOutputs( publication_t &transaction, productIndex_t &index, sce
 	}
 	idStr hash;
 	if ( !sink.Finish( ) || !VerifyProducts( leaf, members, 0, members.Num( ), hash ) ||
-		 !transaction.Add( leaf, hash ) ) {
+		 !index.AddProduct( transaction, leaf, FinishFingerprint( stream ), hash ) ) {
 		common->Warning( "jkxQ3Convert: scene verification failed for %s", leaf.c_str( ) );
 		return false;
 	}
-	index.keys.Set( leaf, FinishFingerprint( stream ) );
-	index.hashes.Set( leaf, hash );
 	index.consumers.SetInt( leaf, productIndex_t::Allowed( leaf ) );
 	return true;
 }
@@ -451,7 +479,9 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 	for ( int i = 0; i < MOUNTED_GLOW_FRAMES; ++i ) {
 		commonPaths.Append( ChairPhase( i ) );
 	}
-	bool publish = !( prior & ~consumer );
+	// A damaged shared bank cannot supply comparison bytes. Regenerate it
+	// from the selected retail source and check the recorded identity.
+	bool publish = !( prior & ~consumer ) || index.Damaged( leaf );
 	if ( !publish ) {
 		const idStr	  fileName = ProductOSPath( leaf );
 		idFileLocal	  file( fileSystem->OpenExplicitFileRead( fileName ) );
@@ -501,7 +531,8 @@ static bool StageCommonCampaign( publication_t &transaction, productIndex_t &ind
 		}
 	}
 	commonPaths.Sort( );
-	if ( publish && !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", 5 ) ) {
+	if ( publish &&
+		 !StageOutputs( transaction, index, store, commonPaths, leaf, "jkx", "common", commonBankVersion ) ) {
 		return false;
 	}
 	index.consumers.SetInt( leaf, prior | consumer );
@@ -635,8 +666,9 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 			return false;
 		}
 	}
-	idStrList archives;
-	if ( context.recipe || !index.Load( ) || !CheckMapDestination( index, title, install ) ||
+	idStrList  archives;
+	const bool installer = install && !context.productDirectory.IsEmpty( );
+	if ( context.recipe || !index.Load( installer ) || !CheckMapDestination( index, title, install ) ||
 		 !RetailArchives( base, context.output.academy, archives, true ) || !OpenSources( base, assets ) ||
 		 !store.Begin( scratch ) ) {
 		common->Warning( "jkxQ3Convert: check retail archives, product checksums and scratch access" );
@@ -716,11 +748,17 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 	}
 	if ( install && ( !store.Paths( paths, NULL, sceneStore_t::group_t::MAPS ) ||
 					  !StageOutputs( transaction, index, store, paths, idStr( "maps_" ) + title + ".pk4", title,
-									 settings, 1 ) ) ) {
+									 settings, mapBankVersion ) ) ) {
 		return false;
 	}
 	const idStr leaf = idStr( "assets_" ) + title + "3.pk4";
-	const int	campaignVersion = 26;
+	if ( install ) {
+		const idStr compatibility = InstallationVersion( title );
+		if ( !CacheHex( compatibility ) ) {
+			return false;
+		}
+		index.compatibility.Set( title, compatibility );
+	}
 	return store.Paths( paths, "", install ? sceneStore_t::group_t::ASSETS : sceneStore_t::group_t::ORIGINAL ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, settings, campaignVersion ) &&
 		   CommitProducts( transaction, index );

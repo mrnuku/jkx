@@ -86,6 +86,32 @@ static int HandlerVersion( const char *handler ) {
 	return entry ? entry->version : 0;
 }
 
+static const int commonBankVersion = 5;
+static const int mapBankVersion	   = 1;
+static const int campaignVersion   = 26;
+
+// Compare the export contract without retail files. Individual product
+// fingerprints still decide which volumes the worker must actually replace.
+idStr InstallationVersion( const char *title ) {
+	idStr contract = va( "%s %d %d %d\n", title, commonBankVersion, mapBankVersion, campaignVersion );
+	for ( const productHandler_t &handler : handlerVersions ) {
+		if ( handler.family != productFamily_t::PBR && handler.family != productFamily_t::COMPILED &&
+			 handler.family != productFamily_t::SCENE ) {
+			contract += va( "%s %d\n", handler.name, handler.version );
+		}
+	}
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		const mapEntry_t &map = MapEntry( i );
+		if ( !idStr::Cmpn( map.id, title, 3 ) && FindMap( map.id, "sp", false ) ) {
+			contract += va( "%s %s %s %s %s %d %d\n", map.id, map.source, map.modes, map.options, map.lighting,
+							int( map.derived ), HandlerVersion( map.options ) );
+		}
+	}
+	char digest[ 65 ];
+	HashSourceBytes( reinterpret_cast<const byte *>( contract.c_str( ) ), contract.Length( ), digest );
+	return digest;
+}
+
 static idStr MapProductOwner( const char *title, const conversionJob_t &job, productFamily_t family ) {
 	const bool	compiled = family == productFamily_t::COMPILED;
 	const bool	binding	 = family == productFamily_t::BINDING;

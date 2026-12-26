@@ -11,6 +11,7 @@ struct mapEntry_t {
 	bool		derived;
 };
 
+idStr InstallationVersion( const char *title );
 int MapCount( );
 const mapEntry_t &MapEntry( int index );
 const mapEntry_t *FindMap( const char *id, const char *mode, bool developer );

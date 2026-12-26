@@ -72,6 +72,7 @@ class publication_t {
 		idStr backup;
 		idStr pending;
 		bool  reserved = false;
+		bool  retain   = false;
 	};
 
 	openq4::DurableFileLease lease;
@@ -107,8 +108,8 @@ class publication_t {
 		for ( int i = 0; i < members.Num( ); ++i ) {
 			const member_t &item = members[ i ];
 			if ( ready || item.reserved ) {
-				data += va( "\"%s\" \"%s\" \"%s\"\n", item.leaf.c_str( ), ready ? item.oldHash.c_str( ) : "-",
-							ready ? item.newHash.c_str( ) : "-" );
+				data += va( "\"%s\" \"%s\" \"%s\"%s\n", item.leaf.c_str( ), ready ? item.oldHash.c_str( ) : "-",
+							ready ? item.newHash.c_str( ) : "-", ready && item.retain ? " retain" : "" );
 			}
 		}
 		char digest[ 65 ];
@@ -164,6 +165,10 @@ class publication_t {
 			item.oldHash   = oldHash;
 			item.newHash   = newHash;
 			item.reserved  = !ready || newHash != "-";
+			item.retain	   = ready && lexer.CheckTokenString( "retain" );
+			if ( item.retain && ( oldHash == "-" || newHash == "-" || !leaf.CheckExtension( ".pk4" ) ) ) {
+				return false;
+			}
 		}
 		// Exact reserialization also checks the digest, trailer and end of file.
 		return !lexer.HadError( ) && members.Num( ) && ( !ready || CompleteGroup( ) ) && Record( ready ) == data.Ptr( );
@@ -173,6 +178,26 @@ class publication_t {
 		const idStr path = root + item.leaf;
 		return PublicationHash( path, item.live ) && PublicationHash( path + ".previous", item.backup ) &&
 			   PublicationHash( path + ".pending", item.pending );
+	}
+
+	// A mismatched installed pack might be a manual edit. Keep its exact bytes
+	// after a successful repair, even if cleanup resumes on the next launch.
+	bool KeepOriginal( const member_t &item, bool commit ) {
+		const idStr source = root + item.leaf + ".previous";
+		const idStr saved  = root + item.leaf + ".damaged-" + item.oldHash;
+		idStr		hash;
+		if ( !PublicationHash( saved, hash ) || ( hash != "-" && hash != item.oldHash ) ) {
+			return Fail( "repair backup path occupied" );
+		}
+		if ( !commit ) {
+			return true;
+		}
+		bool moved = false;
+		if ( hash == "-" ? !openq4::DurableMoveExact( source, saved, moved ) : !openq4::DurableRemoveExact( source ) ) {
+			return Fail( "cannot retain modified installation file" );
+		}
+		common->Printf( "jkxQ3Convert: retained modified package %s\n", saved.c_str( ) );
+		return true;
 	}
 
 	// If every live digest is new, the generation is complete, including
@@ -205,6 +230,10 @@ class publication_t {
 				if ( ( item.live != "-" && !openq4::DurableRemoveExact( path ) ) ||
 					 ( item.backup != "-" && !openq4::DurableMoveExact( path + ".previous", path, moved ) ) ) {
 					return Fail( "cannot restore publication backup" );
+				}
+			} else if ( installed && item.retain && item.backup != "-" ) {
+				if ( !KeepOriginal( item, true ) ) {
+					return false;
 				}
 			} else if ( item.backup != "-" && !openq4::DurableRemoveExact( path + ".previous" ) ) {
 				return Fail( "cannot retire publication backup" );
@@ -246,8 +275,11 @@ class publication_t {
 			if ( !Inspect( item ) || item.backup != "-" || item.pending != item.newHash ) {
 				return Fail( "publication pending digest mismatch or occupied backup" );
 			}
-			if ( item.newHash == "-" && item.live != item.oldHash ) {
-				return Fail( "publication removal source changed" );
+			if ( !item.oldHash.IsEmpty( ) && item.live != item.oldHash ) {
+				return Fail( "publication source changed" );
+			}
+			if ( item.retain && !KeepOriginal( item, false ) ) {
+				return false;
 			}
 			item.oldHash = item.live;
 		}
@@ -307,7 +339,7 @@ public:
 
 	// A caller can also adopt a finished pending file. Only Reserve grants
 	// recovery permission to remove unfinished bytes before Prepare.
-	bool Add( const char *leaf, const char *expectedSha256 ) {
+	bool Add( const char *leaf, const char *expectedSha256, const char *observed = NULL, bool retain = false ) {
 		if ( !lease.IsHeld( ) || !error.IsEmpty( ) || !PublicationLeaf( leaf ) || !expectedSha256 ||
 			 !CacheHex( expectedSha256 ) ) {
 			return Fail( "invalid publication member or digest" );
@@ -320,6 +352,10 @@ public:
 		if ( !item->newHash.IsEmpty( ) ||
 			 openq4::DurableStatusExact( root + leaf + ".pending" ) != openq4::DurableReadResult::Present ) {
 			return Fail( "duplicate or missing pending file" );
+		}
+		if ( observed ) {
+			item->oldHash = observed;
+			item->retain  = retain && item->oldHash != "-" && item->oldHash != expectedSha256;
 		}
 		item->newHash = expectedSha256;
 		return true;
