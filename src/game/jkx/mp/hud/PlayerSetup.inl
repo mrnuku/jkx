@@ -1,3 +1,4 @@
+#include "../../hud/MenuPaint.h"
 #include "../SetupLayout.h"
 #include "SetupText.h"
 
@@ -55,22 +56,38 @@ static void SetupHeadsPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &
 	}
 }
 
+static void SetupBorderMP( const idVec4 &rect, float width, const idVec4 &color ) {
+	// WINDOW_STYLE_EMPTY still paints WINDOW_BORDER_FULL. The Academy
+	// model, Force and saber frames have no fill behind the outline.
+	if ( width <= 0 || color.w <= 0 || rect.z < 2 * width || rect.w < 2 * width ) {
+		return;
+	}
+	ForcePanelMP( rect.x, rect.y, rect.z, width, color );
+	ForcePanelMP( rect.x, rect.y + rect.w - width, rect.z, width, color );
+	ForcePanelMP( rect.x, rect.y + width, width, rect.w - 2 * width, color );
+	ForcePanelMP( rect.x + rect.z - width, rect.y + width, width, rect.w - 2 * width, color );
+}
+
 static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu ) {
 	const idDict &page	= *setup.page;
 	const int	  focus = menu.pointer ? setup.hover : setup.focus;
 	const bool	  colorFocus = !menu.academy && !setup.Key( focus ).Icmp( "effectfield" );
 	const idVec4  panel = page.GetVec4( "rect" );
 	const int	  count = page.GetInt( "count" );
+	const int	  interval	 = page.GetInt( "appearanceincrement" );
+	const idVec4  pulse = page.GetVec4( "focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	for ( int i = 0; i < count; ++i ) {
 		const idStr item = setup.Key( i );
-		if ( !setup.Visible( menu, item ) ) {
+		if ( !setup.appearance.Paint( page.GetInt( item + "_appearance_slot" ), gameLocal.realClientTime, interval ) ||
+			 !setup.Visible( menu, item ) ) {
 			continue;
 		}
 		const idVec4 rect = setup.Rect( item );
 		const bool	 highlight = i == focus || ( colorFocus && !item.Icmp( "effectentry" ) );
-		const idVec4 fore	   = !setup.Enabled( menu, item ) ? page.GetVec4( "disablecolor", ".5 .5 .5 1" )
-								 : highlight				  ? colorWhite
-															  : page.GetVec4( item + "_forecolor", "1 1 1 1" );
+		const bool	 enabled   = setup.Enabled( menu, item );
+		idVec4		 fore	   = !enabled	 ? page.GetVec4( "disablecolor", ".5 .5 .5 1" )
+								 : highlight ? colorWhite
+											 : page.GetVec4( item + "_forecolor", "1 1 1 1" );
 		const idVec4 back = page.GetVec4( item + "_backcolor", "0 0 0 0" );
 		const idStr	 name = page.GetString( item + "_name" );
 		if ( !name.Icmp( "headlist" ) ) {
@@ -90,9 +107,16 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		}
 		const bool icon = !name.Icmp( "saber" ) || !name.Icmp( "configforcebutton" ) || !name.Icmp( "custom" );
 		SetupPictureMP( page.GetString( item + "_background" ), rect, icon ? fore : colorWhite );
+		if ( page.GetInt( item + "_border" ) == 1 ) {
+			SetupBorderMP( rect, page.GetFloat( item + "_bordersize", "1" ), page.GetVec4( item + "_bordercolor" ) );
+		}
 		const char *label = page.GetString( item + "_text" );
 		if ( !*label ) {
 			continue;
+		}
+		// Moving into a gap clears hover but leaves keyboard focus on its item.
+		if ( enabled && i == setup.focus ) {
+			fore = pulse;
 		}
 		idStr		text  = common->GetLocalizedString( label );
 		const idStr owner = page.GetString( item + "_ownerdraw" );

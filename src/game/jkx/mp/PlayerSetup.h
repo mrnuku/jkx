@@ -6,6 +6,21 @@
 
 namespace jkx {
 
+// Menu_Paint advances the timed slot even while its item is hidden.
+// Both player pages give the Apply backing slot 3 and omit the interval.
+struct setupAppearanceMP_t {
+	int count = 0;
+	int next  = 0;
+
+	constexpr bool Paint( int slot, int now, int interval ) {
+		if ( slot > count && next < now ) {
+			++count;
+			next = now + interval;
+		}
+		return slot <= count;
+	}
+};
+
 enum class setupActionMP_t {
 	NONE,
 	APPLY,

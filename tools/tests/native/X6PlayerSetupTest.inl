@@ -1,6 +1,14 @@
 #include "../../../src/game/jkx/mp/PlayerSetup.h"
 
 namespace {
+constexpr bool SetupAppearanceMP( ) {
+	jkx::setupAppearanceMP_t page;
+	return page.Paint( 0, 10, 0 ) && !page.Paint( 3, 10, 0 ) && !page.Paint( 3, 10, 0 ) && !page.Paint( 3, 11, 0 ) &&
+		   page.Paint( 3, 12, 0 ) && page.Paint( 3, 12, 0 );
+}
+
+static_assert( SetupAppearanceMP( ) );
+
 constexpr bool PlayerSetupActionsMP( bool academy ) {
 	using action = jkx::setupActionMP_t;
 	jkx::forceMenu_t menu;

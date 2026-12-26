@@ -5,6 +5,7 @@
 
 namespace jkx {
 struct playerSetupMP_t {
+	mutable setupAppearanceMP_t appearance;
 	nameFieldMP_t  name;
 	const idDict  *page		= NULL;
 	int			   focus	= -1;
