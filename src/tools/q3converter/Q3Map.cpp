@@ -497,6 +497,34 @@ static bool WriteScriptParms( mapWriter_t &out, const entityView_t &entities, in
 	return true;
 }
 
+static bool WriteSpawnerFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	if ( settings.entities && !settings.multiplayerArena && ( settings.jk2Campaign || settings.academyScene ) ) {
+		// NPC_Spawn passes the original sparse strings to ICARUS. Their meaning
+		// depends on the active script, even when a value looks like a number.
+		const entityView_t &source = *settings.entities;
+		const int			index  = runner.sourceEntity;
+		return WriteScriptParms( out, source, index, 1 ) &&
+			   WriteTargetString( out, source, index, "target", "source_spawn_target", false ) &&
+			   WriteTargetString( out, source, index, "closetarget", "source_close_target", false );
+	}
+	const char *const parameters[] = { runner.actorNavParameter, runner.actorSecondNavParameter,
+									   runner.actorThirdNavParameter, NULL, runner.actorFifthNavParameter };
+	for ( int i = 0; i < 5; ++i ) {
+		if ( !parameters[ i ] || !*parameters[ i ] ) {
+			continue;
+		}
+		if ( !out.Text( "\"source_parm" ) || !out.Integer( i + 1 ) || !out.Text( "\" \"" ) ||
+			 !out.Text( parameters[ i ] ) || !out.Text( "\"\n" ) ) {
+			return false;
+		}
+	}
+	int firstNumeric = 0;
+	while ( firstNumeric < 3 && *parameters[ firstNumeric ] ) {
+		++firstNumeric;
+	}
+	return WriteCampaignNumericParms( out, runner, firstNumeric );
+}
+
 static bool WriteArenaScriptFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &owner ) {
 	if ( !settings.multiplayerArena || !settings.academyScene || owner.worldSpawn ) {
 		return true;
@@ -4422,10 +4450,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( runner.actorSpawnPatrol ) {
 					out.Text( "\"\n\"spawn_patrol\" \"1" );
 				}
-				if ( runner.relayTarget[ 0 ] != '\0' ) {
-					out.Text( "\"\n\"source_death_target\" \"" );
-					out.Text( runner.relayTarget );
-				}
+			}
+			if ( runner.relayTarget[ 0 ] != '\0' ) {
+				out.Text( "\"\n\"source_death_target\" \"" );
+				out.Text( runner.relayTarget );
 			}
 			if ( runner.scriptTargetName[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"spawn_actor_alias\" \"" );
@@ -4453,31 +4481,6 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 									  runner.sourceScript[ 0 ] != '\0' ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
-			}
-			const bool hasNavParameter = runner.actorNavParameter[ 0 ] != '\0';
-			if ( hasNavParameter ) {
-				out.Text( "\"\n\"source_parm1\" \"" );
-				out.Text( runner.actorNavParameter );
-			}
-			const bool hasSecondNavParameter = runner.actorSecondNavParameter[ 0 ] != '\0';
-			if ( hasSecondNavParameter ) {
-				if ( !hasNavParameter ) {
-					return false;
-				}
-				out.Text( "\"\n\"source_parm2\" \"" );
-				out.Text( runner.actorSecondNavParameter );
-			}
-			const bool hasThirdNavParameter = runner.actorThirdNavParameter[ 0 ] != '\0';
-			if ( hasThirdNavParameter ) {
-				if ( !hasSecondNavParameter ) {
-					return false;
-				}
-				out.Text( "\"\n\"source_parm3\" \"" );
-				out.Text( runner.actorThirdNavParameter );
-			}
-			if ( runner.actorFifthNavParameter[ 0 ] != '\0' ) {
-				out.Text( "\"\n\"source_parm5\" \"" );
-				out.Text( runner.actorFifthNavParameter );
 			}
 			if ( !WriteActorEvents( out, runner ) ) {
 				return false;
@@ -4517,9 +4520,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( !WriteCampaignCarrier( out, runner ) ) {
 				return false;
 			}
-			const int navParameters =
-				int( hasNavParameter ) + int( hasSecondNavParameter ) + int( hasThirdNavParameter );
-			if ( !WriteCampaignNumericParms( out, runner, navParameters ) || !out.Text( "}\n" ) ) {
+			if ( !WriteSpawnerFields( out, settings, runner ) || !out.Text( "}\n" ) ) {
 				return false;
 			}
 			continue;
@@ -6082,8 +6083,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"aim_use\" \"1\"\n" );
 			}
 			if ( !WriteCampaignNumericParms( out, runner ) ||
-				 ( settings.academyScene && !settings.multiplayerArena && settings.entities && runner.worldBrush &&
-				   runner.usableCallback &&
+				 ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena &&
+				   settings.entities && runner.worldBrush && runner.usableCallback &&
 				   !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) ) {
 				return false;
 			}
@@ -6521,8 +6522,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( !WriteArenaScriptFields( out, settings, runner ) || !WriteCampaignNumericParms( out, runner ) ) {
 			return false;
 		}
-		if ( settings.academyScene && !settings.multiplayerArena && settings.entities && !runner.worldSpawn &&
-			 !runner.cinematicSkip && runner.sourceScript[ 0 ] &&
+		if ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena && settings.entities &&
+			 !runner.worldSpawn && !runner.cinematicSkip && runner.sourceScript[ 0 ] &&
 			 !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) {
 			return false;
 		}

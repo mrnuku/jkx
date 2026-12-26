@@ -2684,6 +2684,33 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( parameterMap, "\"source_death_target\" \"test_death_counter\"" ) != NULL &&
 			   strstr( parameterMap, "\"actor_use_function\"" ) == NULL,
 		   "actor spawn without use callback lost its nav, explicit zero wait, or death target" );
+	{
+		const char			  source[] = "{ classname worldspawn }\n"
+										 "{ classname NPC_Stormtrooper target wave_done closetarget wave_dead "
+										 "parm2 +002 parm16 \"last goal\" }\n";
+		idList<unsigned char> data	   = EntityFixture( source, sizeof( source ) );
+		bspView_t			  sourceBsp;
+		entityView_t		  actors;
+		Check( sourceBsp.Open( data.Ptr( ), data.Num( ) ) && actors.Open( sourceBsp ), "actor source data" );
+		mapScriptRunner_t actor = { };
+		actor.sourceEntity		= 1;
+		actor.actorSpawnCombat	= true;
+		actor.actorCount		= 2;
+		memcpy( actor.actorSpawnDef, "stormtrooper", sizeof( "stormtrooper" ) );
+		mapSettings_t authored = settings;
+		authored.entities	   = &actors;
+		authored.scriptRunners = &actor;
+		authored.jk2Campaign   = true;
+		testFile_t emitted;
+		Check( WriteCollisionMap( bsp, 0, emitted, authored, report ), "authored actor export" );
+		emitted.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( emitted.bytes.Ptr( ) );
+		Check( strstr( text, "\"spawn_count\" \"2\"" ) && strstr( text, "\"source_spawn_target\" \"wave_done\"" ) &&
+				   strstr( text, "\"source_close_target\" \"wave_dead\"" ) &&
+				   strstr( text, "\"source_parm2\" \"+002\"" ) && strstr( text, "\"source_parm16\" \"last goal\"" ) &&
+				   !strstr( text, "\"source_parm1\"" ),
+			   "sparse actor parameters and final spawn links" );
+	}
 	parameterGuard.numericParms[ 2 ] = 2000;
 	testFile_t twoGoalOutput;
 	Check( WriteCollisionMap( bsp, 0, twoGoalOutput, settings, report ), "two-goal reinforcement export failed" );

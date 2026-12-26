@@ -1,5 +1,17 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## Authored encounter activation
+
+Both SP versions of `NPC_Spawn` in OpenJK's `codeJK2/game/NPC_spawn.cpp`
+and `code/game/NPC_spawn.cpp` distinguish the spawner's targetname from
+the spawned actor's NPC_targetname. The final successful spawn fires target
+and gives that actor closetarget in preference to NPC_target on death.
+An unlimited count (-1) never reaches either final-use branch. JKX keeps
+this distinction in the SP spawner and passes sparse parm1 through parm16
+as source strings. The native BSP fixture checks the final links, count and
+missing parameter slots. In-game timing and death dispatch remain unverified.
+Neither MP variant uses these campaign orders.
+
 ## Native behavior registration and recursive linking
 
 Both SP g_spawn tables map the same 15 keys to BSET slots. In OpenJK

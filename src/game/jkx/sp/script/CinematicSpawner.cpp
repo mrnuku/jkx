@@ -238,6 +238,15 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 			args.Set( behaviorKeys[ i ], key->GetValue( ) );
 		}
 	}
+	// Both NPC_Spawn paths reserve closetarget for the last actor. An
+	// unlimited spawner never exhausts its uses or replaces NPC_target.
+	const int	remaining	= spawnArgs.GetInt( "spawn_count", "1" );
+	const bool	last		= remaining != -1 && remaining <= 1;
+	const char *closeTarget = spawnArgs.GetString( "source_close_target" );
+	const char *deathTarget = last && *closeTarget ? closeTarget : spawnArgs.GetString( "source_death_target" );
+	if ( *deathTarget ) {
+		args.Set( "source_death_target", deathTarget );
+	}
 	if ( combatSpawn ) {
 		// Reusable spawners let the engine assign a unique name to each live sibling.
 		if ( !spawnArgs.FindKey( "spawn_count" ) ) {
@@ -247,10 +256,6 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 			args.SetInt( "health", spawnArgs.GetInt( "health" ) );
 		}
 		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );
-		const idKeyValue *deathTarget = spawnArgs.FindKey( "source_death_target" );
-		if ( deathTarget != NULL ) {
-			args.Set( "source_death_target", deathTarget->GetValue( ) );
-		}
 	}
 	if ( alias[ 0 ] != '\0' ) {
 		args.Set( "source_script_targetname", alias );
@@ -317,11 +322,13 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		physics->SetContents( 0 );
 		physics->SetClipMask( physics->GetClipMask( ) & ~CONTENTS_BODY );
 	}
-	// NPC_Spawn consumes one use per actor, with -1 reserved for unlimited activations.
-	const int remaining = spawnArgs.GetInt( "spawn_count", "1" );
-	spawned				= remaining != -1 && remaining <= 1;
+	spawned = last;
 	if ( spawned ) {
 		spawnArgs.Delete( "source_targetname" );
+		const char *target = spawnArgs.GetString( "source_spawn_target" );
+		if ( *target ) {
+			ActivateNamedTargets( target, GetName( ), this );
+		}
 	} else if ( remaining > 1 ) {
 		spawnArgs.SetInt( "spawn_count", remaining - 1 );
 	}
