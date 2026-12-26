@@ -1,5 +1,12 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## Scripted escort release
+
+See [SP callback ownership](jkx-mission-source-inventory.md#sp-callback-ownership)
+for the leader, enemy and animation decisions. The Academy weapon matching
+input is the custom character branch in Q3Academy.cpp that writes
+`npc_type player`. The companion helper still owns the match decision.
+
 ## L7 flying pursuit
 
 Both [Sentry](../../src/game/jkx/ai/Sentry.cpp "jkxSentry::Hunt") and

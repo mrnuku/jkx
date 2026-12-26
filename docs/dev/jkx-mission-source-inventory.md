@@ -24,6 +24,16 @@ an ignored opponent. See `NPC_BSDefault` and `NPC_CheckEnemy`.
 These rules leave the Academy and Outcast scripts in control of their
 own changes. No change to MP script orders is intended.
 
+Verification for 32b138b68 and 18e30bbaa used the Release BSP fixtures
+and hidden Vulkan scene-script exports. Kejim Post emitted one queued
+radar mover callback with four branch-local camera releases. The wait
+callback has no synthetic hold and the rescue pose release goes straight
+to the authored yaw change. Kejim Base retained the alternating timed
+USE sequence with no shutdown wrapper. Yavin1b exported 391,416 bytes.
+This verifies translation only. Check Jan's sight and escort recovery,
+camera exit on each rotation and post-shutdown damage in live play.
+The existing deferred shake1 callback and unsupported commander remain.
+
 ## Outcast runner extraction
 
 At 64dfe4182 and d10b3d96d the scene pass retains source order, the shared
