@@ -13783,15 +13783,12 @@ static void ExportJK2DefaultImperial( const char *base ) {
 	}
 
 	const idStr		  descriptor  = "def/default_imperial.def";
-	const idStr		  soundDecl	  = "sound/default_imperial.sndshd";
-	idStr			  soundOutput;
 	const char *const officerDef  = "def/base_security.def";
 	if ( fileSystem->ReadFile( officerDef, NULL ) <= 0 || !DeclManager_RegisterFile( officerDef, DECL_ENTITYDEF ) ) {
 		common->Warning( "jkxQ3Convert: export Base security before the default Imperial officer" );
 		return;
 	}
-	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ||
-		 fileSystem->ReadFile( soundDecl, NULL ) >= 0 || fileSystem->ReadFile( soundDecl + ".pending", NULL ) >= 0 ) {
+	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: default Imperial bundle outputs already exist" );
 		return;
 	}
@@ -13818,33 +13815,11 @@ static void ExportJK2DefaultImperial( const char *base ) {
 		success = owned.Num( ) > count;
 	}
 	if ( success ) {
-		const int count = owned.Num( );
-		ExportSkeletal( base, "models/weapons2/briar_pistol/briar_pistol_w.glm", "*default", "bryar_world", NULL, NULL,
-						"-", 0.0f, false, &owned );
-		success = owned.Num( ) > count;
-	}
-	if ( success ) {
 		// Raven equips NPC_Imperial with WP_BLASTER_PISTOL, which uses a separate world model.
 		const int count = owned.Num( );
 		ExportSkeletal( base, "models/weapons2/imp_pistol/pistol_w.glm", "*default", "imperial_pistol_world", NULL,
 						NULL, "-", 0.0f, false, &owned, NULL, NULL, NULL, 1, false, &pistolMuzzle );
 		success = owned.Num( ) > count;
-	}
-	if ( success ) {
-		assetSet_t		 assets;
-		assetReference_t reference;
-		uint64_t		 outputBudget = 1024u * 1024u;
-		uint64_t		 workBudget	  = bspSettings_t( ).maximumReferences;
-		success = OpenSources( base, assets ) &&
-				  ResolveIcarusSound( assets, "sound/weapons/bryar/fire.mp3", reference ) &&
-				  BindRetailSound( assets, reference, soundOutput, owned, 1024u * 1024u, &outputBudget, &workBudget );
-	}
-	if ( success ) {
-		const idStr sound = "bryar_primary\n{\n" + soundOutput + "\n}\n";
-		success			  = PublishGeneratedFile( soundDecl, sound.c_str( ), sound.Length( ) );
-		if ( success ) {
-			owned.Append( soundDecl );
-		}
 	}
 	if ( success ) {
 		idStr definition = "model default_imperial_model\n{\ninherit base_security_officer_model\n"
@@ -13864,7 +13839,6 @@ static void ExportJK2DefaultImperial( const char *base ) {
 					  "\"def_attack_bryar\" \"bryar_imperial_projectile\"\n\"attack_bryar_accuracy\" \"0.75\"\n"
 					  "\"painThreshold\" \"1\"\n\"def_attach_bryar\" \"imperial_pistol_held\"\n"
 					  "}\n"
-					  "model bryar_world_model\n{\nmesh models/jk2/bryar_world.md5mesh\n}\n"
 					  "model imperial_pistol_world_model\n{\nmesh models/jk2/imperial_pistol_world.md5mesh\n}\n"
 					  "entityDef imperial_pistol_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
 					  "\"model\" \"imperial_pistol_world_model\"\n"
@@ -13887,12 +13861,11 @@ static void ExportJK2DefaultImperial( const char *base ) {
 		success = success && BindJK2ActorFaces( definition ) && PublishWalkIKDefinition( descriptor, definition );
 		if ( success ) {
 			owned.Append( descriptor );
-			success = DeclManager_RegisterFile( soundDecl, DECL_SOUND ) &&
-					  DeclManager_RegisterFile( descriptor, DECL_ENTITYDEF );
+			success = DeclManager_RegisterFile( descriptor, DECL_ENTITYDEF );
 		}
 	}
 	if ( success ) {
-		common->Printf( "jkxQ3Convert: exported default JK2 Imperial and Bryar pistol assets\n" );
+		common->Printf( "jkxQ3Convert: exported default JK2 Imperial and officer pistol assets\n" );
 		return;
 	}
 	for ( int i = 0; i < owned.Num( ); ++i ) {
@@ -15692,6 +15665,10 @@ static bool HasPlayerBryarSceneBundle( ) {
 	if ( !HasPlayerBryarBundle( ) ) {
 		return false;
 	}
+	if ( fileSystem->ReadFile( "models/jk2/bryar_world.md5mesh", NULL ) <= 0 ) {
+		common->Warning( "jkxQ3Convert: missing player Bryar world mesh" );
+		return false;
+	}
 	for ( const char *path : playerBryarSamples ) {
 		if ( !HasArsenalAsset( path ) ) {
 			common->Warning( "jkxQ3Convert: run jk2-player-bryar before scene export; missing '%s'", path );
@@ -15722,7 +15699,8 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	const char *const sourceSounds[] = { "sound/weapons/bryar/alt_fire.mp3", "sound/weapons/bryar/altcharge.mp3" };
+	const char *const sourceSounds[] = { "sound/weapons/bryar/fire.mp3", "sound/weapons/bryar/alt_fire.mp3",
+										 "sound/weapons/bryar/altcharge.mp3" };
 	const char *const sourceImages[] = { "gfx/effects/bryarfrontflash.jpg", "gfx/effects/bryarsideflash.jpg",
 										 "gfx/effects/bryar_blob.tga", "gfx/hud/w_icon_briar.tga",
 										 "gfx/effects/whiteglow.jpg" };
@@ -15731,13 +15709,18 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	int				  written		 = 0;
 	idStrList		  owned;
 	idStr			  sound;
-	const char *const shaders[] = { "bryar_player_alt_fire", "bryar_player_charge" };
-	bool			  bound		= true;
-	for ( int i = 0; i < 2; ++i ) {
+	const char *const shaders[] = { "bryar_primary", "bryar_player_alt_fire", "bryar_player_charge" };
+	// Kyle's player weapon owns its own mesh and primary shot. The Imperial
+	// uses a different pistol and only references the common shot shader.
+	ExportSkeletal( base, "models/weapons2/briar_pistol/briar_pistol_w.glm", "*default", "bryar_world", NULL, NULL, "-",
+					0.0f, false, &owned );
+	bool bound = owned.Num( ) != 0;
+	for ( int i = 0; bound && i < int( sizeof( shaders ) / sizeof( shaders[ 0 ] ) ); ++i ) {
 		assetReference_t reference;
 		idStr			 sample;
 		if ( !ResolveIcarusSound( assets, sourceSounds[ i ], reference ) ||
-			 !BindRetailSound( assets, reference, sample, owned, 256u * 1024u, &outputBudget, &workBudget ) ) {
+			 !BindRetailSound( assets, reference, sample, owned, i == 0 ? 1024u * 1024u : 256u * 1024u, &outputBudget,
+							   &workBudget ) ) {
 			bound = false;
 			break;
 		}
@@ -15762,6 +15745,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 							WeaponIconStage( "bryar", images[ 3 ] );
 	// Range midpoints from effects/bryar/shot.efx and crackleshot.efx.
 	static const char definition[] =
+		"model bryar_world_model\n{\nmesh models/jk2/bryar_world.md5mesh\n}\n"
 		"entityDef player_bryar\n{\n\"inherit\" \"player_marine\"\n"
 		"\"def_weapon0\" \"weapon_bryar\"\n\"weapon\" \"weapon_bryar\"\n"
 		"\"ammo_blaster\" \"300\"\n\"max_ammo_blaster\" \"300\"\n}\n"
@@ -15836,12 +15820,6 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	if ( written == 5 && PublishGeneratedFile( playerBryarOutputs[ written ], definition, sizeof( definition ) - 1 ) ) {
 		common->Printf( "jkxQ3Convert: exported native player Bryar definitions, retail sounds and bolt profiles\n" );
 		return;
-	}
-	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
-	}
-	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	while ( written > 0 ) {
 		--written;

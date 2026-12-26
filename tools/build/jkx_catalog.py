@@ -176,6 +176,7 @@ def outcast_hud_outputs(recipe):
 
 
 def outcast_cast_outputs(recipe):
+    recipe.require("models/jk2/bryar_world.md5mesh", "sound/player_bryar.sndshd")
     recipe.require("models/jk2/kyle_gameplay.md5mesh", "models/jk2/tavion.md5mesh",
                    "models/jk2/tavion_idle.md5anim")
 

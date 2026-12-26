@@ -602,6 +602,12 @@ def combined_outcast(base, q4, logs, pit, benchmark):
             for bank in ("sound/player_rocket.sndshd", "sound/post_hall_explosions.sndshd"):
                 if impact.encode() not in archive.read(bank):
                     raise ValueError(f"{bank} does not share the rocket wall impact")
+            model = b"model bryar_world_model"
+            if (model not in archive.read("def/player_bryar.def").splitlines()
+                    or model in archive.read("def/default_imperial.def").splitlines()
+                    or b"bryar_primary" not in archive.read("sound/player_bryar.sndshd").splitlines()
+                    or "sound/default_imperial.sndshd" in members):
+                raise ValueError("The player weapon bundle must own the Bryar world mesh and primary shot")
             check_outcast_voices(archive, members)
             check_motion_audio(archive, members, "jk2")
             cues = archive.read("sound/gonk.sndshd").splitlines()

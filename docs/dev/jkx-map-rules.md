@@ -135,3 +135,13 @@ A scene binding can name a candidate material with `shaftMaterial`.
 The [sun recovery checks](q3-converter-retained-lights.md) still require
 matching shaft slopes and grid samples before replacing any surfaces.
 Without a candidate, ordinary grid sun recovery remains available.
+
+## Outcast weapon dependencies
+
+The player Bryar export requires the first-person view assets and produces
+the world model and primary fire shader alongside the alternate fire sounds.
+The Imperial officer exports its own blaster pistol. Exporting an officer
+is no longer a prerequisite for converting the player weapon. When refreshing
+older loose exports, replace the two definitions and player sound bank together
+and retire the generated `sound/default_imperial.sndshd` to avoid duplicate
+primary shot declarations.
