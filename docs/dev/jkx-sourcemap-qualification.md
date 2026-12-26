@@ -1,5 +1,38 @@
 # JKX sourcemap campaign qualification
 
+## Schema 6 qualification
+
+The [public SQL snapshot](https://github.com/mrnuku/jkx-sourcemap-db/tree/cdc5e12b520e8837d4a6f43cab8f77b6964d6cd3)
+preserves schema 5 revision `ced1f7a2`. Keep the existing submodule as the
+production source until DB10 closes. Never merge edits from two independent
+registers implicitly. Repeat the comparison against the current pin at cutover.
+
+1. Use resolverator with schema 6 support (tested locally at `8d17cd8`).
+   Clone the snapshot into a separate directory outside the submodule.
+   Set `JKX_SOURCEMAP_TRIAL` to its absolute path and
+   `JKX_SOURCEMAP_INSTANCE` to a separate instance name such as `jkx-db6`.
+2. From the JKX root run `clangd-rslvr --instance jkx-db6 start --sourcemap PATH --database builddir/compile_commands.json --clangd COMPILER`
+   with the checkout path and configured clangd executable. Wait for
+   `clangd-rslvr --instance jkx-db6 sourcemap '{"operation":"status"}'` to report ready.
+3. Run `python tools/jkx/sourcemap_trial.py --compare` and
+   `python tools/jkx/sourcemap_commits.py --check`. The comparison checks the
+   live projection, ownership, sharing, commit aliases and sampled reverse
+   lookups. The converter separately checks complete records including history.
+4. For isolated edit tests only, set `JKX_SOURCEMAP_EDIT=1`. Review via the
+   API and explicitly run `python tools/jkx/sourcemap.py --checkpoint` before
+   inspecting the SQL and manifest diff. Keep compaction separate.
+   Stop the trial instance and unset all three variables to resume the
+   pinned schema 5 workflow. No submodule mutation is required.
+
+The initial conversion retained 1,383 records in 139 SQL files. The largest
+was 8,403,048 bytes. One complete load took 136 seconds and reached about
+1.51 GiB peak working set at readiness. The live comparison matched, including
+12 reverse lookups. All 647 evidence revisions resolved. Two successive
+local label changes appended 899 and 853 bytes respectively, nine lines each,
+with only the manifest also changed. Neither test edit was published.
+These results cover storage and report inputs. Historical reference context
+verification and full incremental analysis qualification remain open.
+
 Group related changes into batches that share fixtures. A campaign can span
 several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
