@@ -8124,3 +8124,11 @@ Campaign camera text and multiplayer center prints use CenterTextBytes
 remain together. The shared player view still selects individual flashes
 by authored effect identity. Moving the includes leaves the media filters,
 view distance, colors and timing intact.
+
+### L6 shared view execution
+
+DamageFeedback and DrawDamageBlob (a0d02150e) share end-frame, arena
+feedback and view paths. Actor presentation owns trail images and release
+(219847be2, ff0ab7e51). Keep SP freeze timing, Academy leap and the distinct
+MP pose sources at the existing dispatch. The mixed timing header stays
+in place.

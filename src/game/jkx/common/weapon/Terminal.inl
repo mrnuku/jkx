@@ -1,4 +1,4 @@
-#include "Terminal.h"
+#include "../../weapon/Terminal.h"
 
 namespace jkx {
 // HitScan owns predicted versus confirmed presentation. Always use its traced

@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 185 mappings and 638 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 212 mappings and 690 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -365,13 +365,13 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Jedi | 0 | 132 | 5 | 0 | 11 | 6 | 0 | 103 | 162 | 69 | 0 | 0 |
 | Saber | 181 | 87 | 139 | 0 | 137 | 10 | 15 | 106 | 94 | 6 | 0 | 47 |
 | Weapon | 313 | 249 | 256 | 0 | 9 | 4 | 4 | 45 | 95 | 4 | 0 | 4 |
-| Force | 29 | 133 | 155 | 1 | 1 | 0 | 4 | 78 | 41 | 5 | 0 | 9 |
+| Force | 27 | 133 | 156 | 1 | 1 | 0 | 4 | 78 | 41 | 5 | 1 | 9 |
 | Mission | 16 | 412 | 10 | 0 | 0 | 4 | 3 | 94 | 111 | 384 | 0 | 13 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
 | Modes | 0 | 7 | 233 | 0 | 0 | 0 | 24 | 0 | 158 | 0 | 0 | 1 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 136 | 0 | 0 | 1 |
-| Total | 1837 | 2451 | 2091 | 18 | 644 | 249 | 143 | 1316 | 1943 | 1216 | 13 | 166 |
+| Total | 1835 | 2451 | 2092 | 18 | 644 | 249 | 143 | 1316 | 1943 | 1216 | 14 | 166 |
 
 ### Sharing by variant
 
@@ -379,16 +379,16 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,728 | 5,422 | 57 | 249 |
-| JK2MP | 4,146 | 3,971 | 32 | 143 |
-| JK3SP | 7,425 | 5,422 | 687 | 1,316 |
-| JK3MP | 7,717 | 3,971 | 1,803 | 1,943 |
+| JK2SP | 5,726 | 5,420 | 57 | 249 |
+| JK2MP | 4,145 | 3,970 | 32 | 143 |
+| JK3SP | 7,423 | 5,420 | 687 | 1,316 |
+| JK3MP | 7,716 | 3,970 | 1,803 | 1,943 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 729 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 486 share every mapped decision, 136 mix common and narrower decisions, and 107 have no confirmed four-way decision.
+Of 729 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 485 share every mapped decision, 136 mix common and narrower decisions, and 108 have no confirmed four-way decision.
 
 Of 1,746 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,345, some decisions in 132 and no confirmed decision in 269. These figures include decisions also used in multiplayer.
 
@@ -409,11 +409,11 @@ Of 1,598 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 ### Physical ownership
 
-12,087 mapped targets cover 6,472 resolved ranges (2,816 repeated) and 122 unresolved targets. 3,022 targets lie outside the JKX directory.
+12,087 mapped targets cover 6,472 resolved ranges (2,816 repeated) and 120 unresolved targets. 3,022 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1274 | 541 | 118 | 339 | 34 | 34 | 0 | 208 |
+| 1274 | 540 | 118 | 340 | 34 | 34 | 0 | 208 |
 
 A candidate needs caller and include review before relocation. [Placement audit](jkx-sourcemap-qualification.md#compare-physical-and-observed-ownership).
 
@@ -425,7 +425,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,662 indexed symbols · 122,241 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7089 unchanged | 4876 relocated | 121 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7107 unchanged | 4860 relocated | 119 modified | 1 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 5459 invalidated review axes across 1155 responsibilities. Prior evidence stays in the register.
 
@@ -449,7 +449,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 4 | 18 | 28 | 0 |
 | jk3sp | 2 | 4 | 32 | 0 |
 
-145,719 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
+141,902 dependent paths are listed in `.tmp/sourcemap/blocks-focused.json`. The direct findings follow.
 
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.2 · runtime requalification required
 - jk3sp mission.selection · pending behavior, callTree via mission.selection.sp.m13 · runtime requalification required
@@ -508,10 +508,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp systems.server-cvar-change · pending behavior, callTree via systems.server-cvar-change.mp.g0 · runtime requalification required
 - jk2sp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.sp.foundations · runtime requalification required
 - jk3sp systems.trajectory-sampling · pending behavior, callTree via systems.trajectory-sampling.sp.foundations · runtime requalification required
-- jk2sp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.sp.review1 · runtime requalification required
-- jk3sp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.sp.review1 · runtime requalification required
-- jk2mp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.mp.review2 · runtime requalification required
-- jk3mp weapon.ricochet-fx · pending behavior, callTree via weapon.ricochet-fx.mp.review2 · runtime requalification required
 - jk2sp combat.accuracy · pending behavior, callTree via combat.accuracy.sp.review1 · runtime requalification required
 - jk3sp combat.accuracy · pending behavior, callTree via combat.accuracy.sp.review1 · runtime requalification required
 - jk2mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required

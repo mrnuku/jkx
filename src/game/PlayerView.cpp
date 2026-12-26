@@ -389,7 +389,7 @@ screenBlob_t *idPlayerView::GetScreenBlob() {
 	return oldest;
 }
 
-#include "jkx/gamesys/DamageView.inl"
+#include "jkx/common/gamesys/DamageView.inl"
 
 /*
 ==============

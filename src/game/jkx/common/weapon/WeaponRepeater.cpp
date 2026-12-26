@@ -1,8 +1,8 @@
-#include "../../Game_local.h"
-#include "../../Weapon.h"
-#include "../../Projectile.h"
+#include "../../../Game_local.h"
+#include "../../../Weapon.h"
+#include "../../../Projectile.h"
 #include "WeaponRepeater.h"
-#include "Weapon.h"
+#include "../../weapon/Weapon.h"
 
 
 CLASS_DECLARATION( jkxWeapon, jkxWeaponRepeater )

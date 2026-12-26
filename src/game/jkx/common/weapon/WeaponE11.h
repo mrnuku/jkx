@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Weapon.h"
+#include "../../weapon/Weapon.h"
 
 class jkxWeaponE11 final : public jkxWeapon {
 public:

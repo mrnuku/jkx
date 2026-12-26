@@ -1,4 +1,4 @@
-#include "SpeedTrail.h"
+#include "../../entity/SpeedTrail.h"
 
 class jkxSpeedTrail {
 	struct image_t {

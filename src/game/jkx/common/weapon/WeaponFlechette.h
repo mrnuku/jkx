@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Weapon.h"
+#include "../../weapon/Weapon.h"
 
-class jkxWeaponRepeater : public jkxWeapon {
+class jkxWeaponFlechette : public jkxWeapon {
 public:
-	CLASS_PROTOTYPE( jkxWeaponRepeater );
+	CLASS_PROTOTYPE( jkxWeaponFlechette );
 
 protected:
 	fireProfile_t FireProfile( bool altFire ) const override;

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ThermalShockwave.h"
-#include "../common/weapon/DisruptorRing.h"
+#include "../../weapon/ThermalShockwave.h"
+#include "DisruptorRing.h"
 
 class jkxDisruptorImpact : public jkxThermalShockwave {
 public:

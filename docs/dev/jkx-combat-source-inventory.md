@@ -921,3 +921,9 @@ UpdateAir supplies the title and mode to WorldEffects (90e6d6a91).
 The shared calculation keeps the existing mouth and water-level inputs.
 Leave the posed hit-location exclusion and Academy vehicle blast adjustment
 in their existing files until their narrower paths are separately traced.
+
+### L6 shared air and hazard execution
+
+UpdateAir calls ApplyWorldEffects. DrowningSound retains the campaign and
+arena sound channels. Server authority, air deadlines and the player
+damage path remain unchanged (90e6d6a91).

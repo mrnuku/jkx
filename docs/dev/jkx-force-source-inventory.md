@@ -1297,3 +1297,12 @@ The `force.holocron-grant.sp.1` consumer still filters by learned rank
 before displaying a power. Only its Outcast image source moved to
 `gfx/hud`. Academy keeps ForceIconJK3. Both Outcast selector paths keep
 their existing timing and eligibility. See [Q6 Outcast datapad art](jkx-presentation-source-inventory.md#q6-outcast-datapad-art).
+
+### L6 door visibility
+
+ForceDoorVisible is target 4 in both force.throw.sp.1 and force.throw.mp.1.
+The only calls are in ForceDoor under gameLocal.isMultiplayer (8dbcb22de,
+7310df4b6). Both arena titles trace from the origin. Academy retries
+from eye height when that fails. The campaign branch has its own aim
+and visibility tests. The helper is MP-only even though its caller serves
+both campaigns too. Keep this mixed header with its dispatcher.
