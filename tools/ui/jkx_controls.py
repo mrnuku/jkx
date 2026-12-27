@@ -481,3 +481,33 @@ def controls_document() -> dict:
     }, (425, 117, 237))
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
+
+
+def siege_document() -> dict:
+    """Academy siege_class.menu backdrop, map and text-scroll viewport."""
+    doc = HudDocument("jkx.classic_siege")
+    layers = []
+
+    def layer(key, x, y, w, h, color=None):
+        props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
+                            ui.length(w * 100 / 640, "%"), ui.length(h * 100 / 480, "%"))
+        if color:
+            props["image-color"] = ui.colour(list(color))
+        else:
+            doc.bind(key + ".image", key, "image", S(doc.string(key, "_white")))
+        layers.append(ui.picture(key, "_white", props, fit="fill"))
+
+    layer("base", 0, 0, 640, 480, (.05, .07, .09, 1))
+    layer("backdrop", 0, 0, 640, 480)
+    layer("mappic", 70, 46, 180, 320)
+    title = (.05, .13, .25, 1)
+    layer("objectivetitle", 7, 7, 308, 20, title)
+    layer("obj_minidesc", 7, 378, 308, 20, title)
+    layer("joinateam", 318, 27, 316, 20, title)
+    layer("siegeclassconfigtitle", 318, 130, 316, 20, title)
+    layer("scrollbar_arrow_up_a", 610, 357, 16, 16)
+    layer("scrollbar", 610, 372, 16, 54)
+    layer("scrollbar_arrow_dwn_a", 610, 424, 16, 16)
+    layer("scrollbar_thumb", 610, 373, 16, 16)
+    doc.bind("thumb.top", "scrollbar_thumb", "top", op("*", S(doc.number("thumb", 373)), 100 / 480))
+    return doc.build(ui.group("siege-root", ui.FULL, layers))

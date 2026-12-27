@@ -34,6 +34,70 @@ constexpr int SiegeThumbJK3MP( int first, int limit ) {
 	return 373 + ( limit > 0 ? 35 * first / limit : 0 );
 }
 
+// Item_TextScroll_OverLB tests the window edge, one unit beyond the painted track.
+struct siegeScrollClick_t {
+	int	 delta;
+	bool drag;
+};
+
+constexpr siegeScrollClick_t SiegeScrollClickJK3MP( int x, int y, int thumb ) {
+	if ( !SiegeScrollHitJK3MP( x, y ) || x <= 611 ) {
+		return { 0, false };
+	}
+	if ( y < 372 || y > 425 ) {
+		return { y < 372 ? -1 : 1, false };
+	}
+	if ( y > thumb && y < thumb + 16 ) {
+		return { 0, true };
+	}
+	if ( y > 372 && y < thumb ) {
+		return { -siegeDescriptionRows, false };
+	}
+	return { y > thumb + 16 ? siegeDescriptionRows : 0, false };
+}
+
+constexpr int siegeDescriptionWidth = 300 - 16 - 10;
+
+struct siegeLine_t {
+	int start;
+	int end;
+};
+
+// Item_TextScroll_BuildLines measures through the current character before
+// accepting a break. Keep punctuation with its word, including hanging
+// punctuation in languages that allow breaks between individual characters.
+template<class Measure>
+constexpr siegeLine_t SiegeLineJK3MP( const char *text, int &cursor, bool unspaced, Measure measure ) {
+	while ( text[ cursor ] == ' ' ) {
+		++cursor;
+	}
+	const int start = cursor;
+	int		  best	= start;
+	while ( text[ cursor ] ) {
+		const int before = cursor;
+		if ( text[ cursor ] == '\n' || text[ cursor ] == '\r' ) {
+			if ( text[ cursor++ ] == '\r' && text[ cursor ] == '\n' ) {
+				++cursor;
+			}
+			return { start, before };
+		}
+		unsigned int ch		 = 0;
+		const float	 width	 = measure( start, cursor, ch );
+		const bool	 hanging = unspaced && ( ch == 0x3001 || ch == 0x3002 || ch == 0xff0c || ch == 0xff0e ||
+											 ch == 0xff01 || ch == 0xff1f || ch == 0xff1a || ch == 0xff1b );
+		if ( width >= siegeDescriptionWidth && !hanging ) {
+			// A single oversized glyph must still advance, without cutting its UTF-8 bytes.
+			cursor = best > start ? best : before > start ? before : cursor;
+			break;
+		}
+		if ( ch == ' ' || ch == '!' || ch == '?' || ch == ',' || ch == '.' || ch == ';' || ch == ':' ||
+			 ( unspaced && ch > 255 ) ) {
+			best = cursor;
+		}
+	}
+	return { start, cursor };
+}
+
 // siege_class.menu places these two actions beside the team icons.
 // The captions are decorations. Rect_ContainsPoint excludes the border.
 constexpr teamRequestMP_t SiegeTeamHitJK3MP( int x, int y ) {

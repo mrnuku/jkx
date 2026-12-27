@@ -258,6 +258,17 @@ static void SetupTextMP( const char *text, float x, float y, float width, const 
 	}
 }
 
+float jkxClassicMatchHud::MenuLabelWidth( const char *text, int face ) {
+	return renderSystem && uiManager && text && *text ? SetupLabelWidth( text, face ) : 0.f;
+}
+
+void jkxClassicMatchHud::MenuLabel( const char *text, float x, float y, float width, const idVec4 &color, int face,
+									float scale, float height ) {
+	if ( renderSystem && uiManager ) {
+		SetupTextMP( text, x, y, width, color, face, scale, 0, y, y + height, false );
+	}
+}
+
 static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,
 						 const idVec4 &color, int face, float scale, bool focused, bool academy ) {
 	const idMaterial  *material = NULL;

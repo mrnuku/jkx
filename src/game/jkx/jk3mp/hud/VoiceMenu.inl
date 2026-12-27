@@ -11,7 +11,13 @@ static int	  voiceMouseX;
 static int	  voiceMouseY;
 static bool	  voicePointer;
 
+static idUserInterface *siegeDocument;
+
 static void CloseVoiceJK3MP( ) {
+	if ( siegeDocument ) {
+		uiManager->DeAlloc( siegeDocument );
+		siegeDocument = nullptr;
+	}
 	if ( ui_voiceMenu.GetBool( ) ) {
 		ui_voiceMenu.SetBool( false );
 		siegePicking   = false;

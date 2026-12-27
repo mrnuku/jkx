@@ -1,3 +1,4 @@
+#include "../../../../idlib/LangDict.h"
 #include "../Siege.h"
 #include "../SiegeClass.h"
 #include "SiegeMenu.h"
@@ -64,22 +65,12 @@ static bool SiegeScrollKeyJK3MP( int key, bool control ) {
 		case K_KP_PGDN:
 			first += jkx::siegeDescriptionRows;
 			break;
-		case K_MOUSE1: {
-			if ( voiceMouseX < 610 || voiceMouseX >= 626 ) {
-				return true;
-			}
+		case K_MOUSE1:
+		case K_MOUSE2: {
 			const int thumb = jkx::SiegeThumbJK3MP( first, siegeScrollLimit );
-			if ( voiceMouseY < 373 ) {
-				--first;
-			} else if ( voiceMouseY >= 424 ) {
-				++first;
-			} else if ( voiceMouseY < thumb ) {
-				first -= jkx::siegeDescriptionRows;
-			} else if ( voiceMouseY >= thumb + 16 ) {
-				first += jkx::siegeDescriptionRows;
-			} else {
-				siegeDragging = true;
-			}
+			const jkx::siegeScrollClick_t hit	= jkx::SiegeScrollClickJK3MP( voiceMouseX, voiceMouseY, thumb );
+			first += hit.delta;
+			siegeDragging = hit.drag;
 			break;
 		}
 		default:
@@ -180,6 +171,28 @@ static void SelectSiegeSideJK3MP( const idDict &map, int side ) {
 }
 
 static void OpenSiegePageJK3MP( ) {
+	const idDict *page = SiegePageJK3MP( );
+	if ( !page || !uiManager || !renderSystem || siegeDocument ) {
+		return;
+	}
+	siegeDocument = uiManager->FindGui( "guis/hud/classic_siege.rui", true, true );
+	if ( !siegeDocument ) {
+		return;
+	}
+	static const char *const keys[] = {
+		"backdrop", "mappic", "scrollbar_arrow_up_a", "scrollbar", "scrollbar_arrow_dwn_a", "scrollbar_thumb" };
+	for ( int i = 0; i < 6; ++i ) {
+		const char		 *material = i == 0	  ? "jk3/hud/menu_box_ingame"
+									 : i == 1 ? page->GetString( "map" )
+											  : va( "jk3/saber_menu/%s", keys[ i ] );
+		const idMaterial *image	   = declManager->FindMaterial( material, false );
+		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
+			common->Warning( "Missing Siege menu image %s", keys[ i ] );
+			CloseVoiceJK3MP( );
+			return;
+		}
+		siegeDocument->SetStateString( keys[ i ], image->ImageName( ) );
+	}
 	const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	SelectSiegeSideJK3MP( *map, gameLocal.GetLocalPlayer( )->team == TEAM_STROGG ? 2 : 1 );
 	// siege_class.menu always starts with the first team's first objective.
@@ -232,15 +245,15 @@ static void SiegeInputJK3MP( int key, bool control ) {
 		}
 		return;
 	}
+	if ( SiegeScrollKeyJK3MP( key, control ) ) {
+		return;
+	}
 	if ( key == K_MOUSE2 ) {
 		CloseVoiceJK3MP( );
 		return;
 	}
 	siegeAction		  = jkx::teamRequestMP_t::COUNT;
 	const idDict &map = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
-	if ( SiegeScrollKeyJK3MP( key, control ) ) {
-		return;
-	}
 	int button = -1;
 	if ( key == K_MOUSE1 ) {
 		const int x			 = voiceMouseX;
@@ -357,58 +370,50 @@ static void SiegeDescriptionJK3MP( const char *token, float x, float y, float wi
 	}
 }
 
-// siege_class.menu reserves a 16-unit scrollbar plus ten units of padding.
-// Prefer a word boundary. When a single localized word fills the entire
-// box, retain the last whole character instead of slicing a UTF-8 sequence.
+// siege_class.menu uses the fourth menu face (arialnb), scale 1, line height 13.
+// Cache byte ranges only, never pointers into a translated string or a font declaration.
 static void SiegeClassDescriptionJK3MP( const char *token ) {
-	const idStr text  = *token ? common->GetLocalizedString( token ) : "";
-	const int	width = 300 - 16 - 10;
-	int			count = 0;
-	int			shown = 0;
-	for ( int start = 0; start < text.Length( ) && count < 256; ) {
-		if ( text[ start ] == ' ' || text[ start ] == '\r' ) {
-			++start;
-			continue;
+	if ( !uiManager || !renderSystem ) {
+		return;
+	}
+	const char			   *text	 = *token ? common->GetLocalizedString( token ) : "";
+	const char			   *language = cvarSystem->GetCVarString( "sys_lang" );
+	const bool				unspaced = !idStr::Icmp( language, "japanese" ) || !idStr::Icmp( language, "chinese" ) ||
+									   !idStr::Icmp( language, "taiwanese" ) || !idStr::Icmp( language, "thai" );
+	static jkx::siegeLine_t lines[ 256 ];
+	static idStr			previous;
+	static int				count;
+	static float			previousScale;
+	static bool				previousUnspaced;
+	const float				scale = jkxClassicMatchHud::MenuLabelWidth( "M", 4 );
+	if ( previous != text || previousScale != scale || previousUnspaced != unspaced ) {
+		previous		 = text;
+		previousScale	 = scale;
+		previousUnspaced = unspaced;
+		count			 = 0;
+		const int length = previous.Length( );
+		for ( int cursor = 0; cursor < length && count < 256; ) {
+			lines[ count++ ] =
+				jkx::SiegeLineJK3MP( text, cursor, unspaced, [ text, length ]( int start, int &at, unsigned int &ch ) {
+					const int escape = idStr::ColorEscapeLength( text + at );
+					at += escape ? escape : Max( 1, LangDict_DecodeUtf8( text + at, length - at, ch ) );
+					return jkxClassicMatchHud::MenuLabelWidth( idStr( text, start, at ), 4 );
+				} );
 		}
-		int end = start;
-		while ( end < text.Length( ) && text[ end ] != '\n' ) {
-			int next = end + 1;
-			while ( next < text.Length( ) && text[ next ] != ' ' && text[ next ] != '\n' ) {
-				++next;
-			}
-			if ( jkxClassicMatchHud::TextWidth( text.Mid( start, next - start ), 1 ) > width ) {
-				if ( end == start ) {
-					while ( end < next ) {
-						int letter = end + 1;
-						while ( letter < next && ( text[ letter ] & 0xc0 ) == 0x80 ) {
-							++letter;
-						}
-						if ( end > start &&
-							 jkxClassicMatchHud::TextWidth( text.Mid( start, letter - start ), 1 ) > width ) {
-							break;
-						}
-						end = letter;
-					}
-				}
-				break;
-			}
-			end = next;
-		}
-		if ( count >= siegeFirstLine && shown < jkx::siegeDescriptionRows ) {
-			jkxClassicMatchHud::Text( text.Mid( start, end - start ), 332, 363 + 13 * shown, width, colorWhite, 1,
-									  false, true );
-			++shown;
-		}
-		++count;
-		start = end + ( end < text.Length( ) && text[ end ] == '\n' ? 1 : 0 );
 	}
 	siegeScrollLimit = jkx::SiegeScrollLimitJK3MP( count );
 	siegeFirstLine	 = jkx::SiegeScrollPositionJK3MP( siegeFirstLine, siegeScrollLimit );
-	SiegePictureJK3MP( "jk3/saber_menu/scrollbar_arrow_up_a", 610, 357, 16, 16, colorWhite );
-	SiegePictureJK3MP( "jk3/saber_menu/scrollbar", 610, 372, 16, 54, colorWhite );
-	SiegePictureJK3MP( "jk3/saber_menu/scrollbar_arrow_dwn_a", 610, 424, 16, 16, colorWhite );
-	SiegePictureJK3MP( "jk3/saber_menu/scrollbar_thumb", 610, jkx::SiegeThumbJK3MP( siegeFirstLine, siegeScrollLimit ),
-					   16, 16, colorWhite );
+	// Position the retained thumb after wrapping so a class change and its
+	// first paint agree even if the previous description occupied several pages.
+	siegeDocument->SetStateFloat( "thumb", jkx::SiegeThumbJK3MP( siegeFirstLine, siegeScrollLimit ) );
+	siegeDocument->StateChanged( gameLocal.realClientTime );
+	siegeDocument->Redraw( gameLocal.realClientTime );
+	renderSystem->SetUseUIViewportFor2D( false );
+	for ( int row = 0; row < jkx::siegeDescriptionRows && siegeFirstLine + row < count; ++row ) {
+		const jkx::siegeLine_t &line = lines[ siegeFirstLine + row ];
+		jkxClassicMatchHud::MenuLabel( idStr( text, line.start, line.end ), 332, 357 + row * 13,
+									   jkx::siegeDescriptionWidth, colorWhite, 4, 1, 13 );
+	}
 }
 
 static void DrawSiegePageJK3MP( const idDict &menu ) {
@@ -418,12 +423,15 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 	const idVec4 blue( .549f, .854f, 1, 1 );
 	const idVec4 gold( 1, .682f, 0, 1 );
 	const idVec4 dim( .5f, .5f, .5f, 1 );
-	SiegePictureJK3MP( "jk3/hud/menu_box_ingame", 0, 0, 640, 480, colorWhite );
-	SiegePictureJK3MP( menu.GetString( "map" ), 70, 46, 180, 320, colorWhite );
+	const idStr	 selected = va( "team%d_class%d_", siegePageSide, siegePageSlot );
+	const char	*approved = map.GetString( va( "siege%d_class%d_name", siegePageSide, siegePageSlot ) );
+	SiegeClassDescriptionJK3MP( siegePageSlot && *approved &&
+										!idStr::Icmp( approved, menu.GetString( selected + "name" ) )
+									? menu.GetString( selected + "desc" )
+									: "" );
 	const char *titles[] = { "#str_91206800", "#str_91206801", "#str_91206802" };
 	for ( int i = 0; i < 3; i++ ) {
 		const float y[] = { 17, 37, 140 };
-		SiegePictureJK3MP( "jk3/hud/menu_blendbox", i ? 318 : 7, y[ i ] - 10, i ? 316 : 308, 20, colorWhite );
 		jkxClassicMatchHud::Text( common->GetLocalizedString( titles[ i ] ), i ? 476 : 161, y[ i ], 300, gold, 1.14f );
 	}
 	for ( int i = 0; i < 2; ++i ) {
@@ -527,7 +535,6 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 					va( "%s %s", common->GetLocalizedString( va( "#str_%d", 91206900 + stat ) ), value ),
 					377 + 104 * stat, 240, 100, blue, 1 );
 			}
-			SiegeClassDescriptionJK3MP( menu.GetString( key + "desc" ) );
 		}
 	}
 	const int footer = voicePointer ? jkx::SiegeFooterJK3MP( voiceMouseX, voiceMouseY ) : 0;
