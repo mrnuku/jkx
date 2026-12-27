@@ -10,4 +10,10 @@ constexpr bool MotorStarted( bool localPlayback, bool serverBroadcast ) {
 constexpr bool MovingLoop( bool active, bool commanded, bool flying, bool drifting ) {
 	return active && ( commanded || ( flying && drifting ) );
 }
+
+// CG_EntityEffects in Academy SP alone suppresses loopSound on EF_NODRAW.
+// Outcast can still play a motor on a moving invisible actor.
+constexpr bool MotorAudibleSP( bool academy, bool hidden ) {
+	return !academy || !hidden;
+}
 }

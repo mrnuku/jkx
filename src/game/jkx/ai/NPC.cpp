@@ -1589,6 +1589,11 @@ void jkxNPC::Hide( ) {
 	shieldShell.Free( );
 	bubbleShell.Free( );
 	idAI::Hide( );
+	// A hidden actor can stop thinking before the next motor update.
+	if ( !gameLocal.isMultiplayer && !jkx::MotorAudibleSP( GetGameTitle( ) == jkx::GAME_JK3, IsHidden( ) ) ) {
+		jkx::UpdateMotorLoop( *this, false );
+		jkx::UpdateMotorLoop( *this, false, "probe_motor", "snd_probe_hover" );
+	}
 }
 
 #include "../jk3sp/ai/AssassinShield.inl"
@@ -5708,7 +5713,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		spawnArgs.SetFloat( "follow_distance", jkx::LeaderDistance( AcademyBehavior( ), value ) );
+		// Q3_GetFloat must see an authored zero. The follower chooses its
+		// title's default distance only when it consumes the order.
+		spawnArgs.SetFloat( "follow_distance", value );
 		ForceTacticalUpdate( );
 	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 ) {
 		if ( !( value >= 1 && value < NumBehaviorOrders && value == int( value ) ) ) {

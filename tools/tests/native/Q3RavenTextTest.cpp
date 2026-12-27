@@ -907,6 +907,9 @@ void TestRavenClip( ) {
 			   jkx::FrameCommandOwner( true, false, false, true ).Accepts( false, false, true ),
 		   "Multiplayer foot contacts need the active lower pose without changing native step commands" );
 	const jkx::frameCommandOwner_t fullBody = jkx::FrameCommandOwner( true, true, true, true );
+	Check( !fullBody.Accepts( true, false, false, true ) && !fullBody.Accepts( false, true, false, true ) &&
+			   fullBody.Accepts( false, false, false, true ) && fullBody.Accepts( false, false, true, true ),
+		   "Hidden campaign poses must mute body cues but still dispatch gameplay and AI step callbacks" );
 	const jkx::frameCommandOwner_t replay	= jkx::FrameCommandOwner( true, false, true, true );
 	Check( fullBody.Accepts( true, false ) && fullBody.Accepts( false, true ) && !replay.Accepts( true, false ) &&
 			   !replay.Accepts( false, true ) && replay.Accepts( false, false ),

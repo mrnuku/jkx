@@ -394,7 +394,7 @@ def controls_document() -> dict:
                                   show=AND(show, op("==", quit_phase, 1)) if row == 0 else show))
         section(name, AND(condition, multiplayer, pause, op(">=", quit_phase, 1)), layers)
 
-    def setup_page(variant, condition, title, tab, row, volume, apply, defaults, restart):
+    def setup_page(variant, condition, title, tab, volume, apply, defaults, restart):
         # PC ingamesetup.menu and ingame_setup.menu share the row names,
         # but their mouseEnter scripts select different numbered highlights.
         ja = variant.startswith("jk3")
@@ -422,28 +422,19 @@ def controls_document() -> dict:
                                   show=AND(NOT(warning), op("==", setup_focus, 34))))
         section(name, visible, layers)
 
-        x, y, width, step = row
         video = op("==", setup, 1)
         sound = op("==", setup, 3)
         ja_sp = variant == "jk3sp"
         layers = []
-        video_hot = AND(video, op(">=", setup_focus, 17), op("<", setup_focus, 28 if variant == "jk3mp" else 27))
-        if ja:
-            video_hot = AND(video_hot, NOT(op("==", setup_focus, 18)))
-        sound_hot = AND(sound, op(">=", setup_focus, 6), op("<", setup_focus, 11))
-        if variant == "jk2mp":
-            sound_hot = AND(sound_hot, NOT(op("==", setup_focus, 8)))
-        sound_row = op("+", setup_focus, -6)
-        if ja_sp:
-            sound_row = op("*", sound_row, 2)
-        else:
-            sound_row = op("+", sound_row, sel(op("<", setup_focus, 9), 1, op("+", setup_focus, -7)))
-        for mode, hot, index in (("video", video_hot, op("+", setup_focus, -17)), ("sound", sound_hot, sound_row)):
-            # Move one strip per group. Preserve the gaps for hidden rows.
-            highlight = name + "-" + mode + "-highlight"
-            layers.append(picture(highlight, "menu_blendbox", x, y, width, step, additive=True, show=hot))
-            position = op("+", y, op("*", index, step))
-            doc.bind(highlight + ".top", highlight, "top", op("*", position, 100 / 480))
+        # MouseEnter selects a named strip. The authored rectangle includes
+        # gaps, duplicate cvar rows and the smaller language Apply button.
+        highlight = name + "-strip"
+        layers.append(picture(highlight, "menu_blendbox", 0, 0, 0, 0, additive=True,
+                              show=S(doc.boolean("setupStrip"))))
+        for axis, key, extent in (("left", "X", 640), ("top", "Y", 480),
+                                  ("width", "Width", 640), ("height", "Height", 480)):
+            doc.bind(highlight + "." + axis, highlight, axis,
+                     op("*", S(doc.number("strip" + key)), 100 / extent))
         if ja_sp:
             layers.append(picture(name + "-vsync", "menu_buttonback", 260, 328, 340, 20, additive=True,
                                   show=AND(video, op("==", setup_focus, 27))))
@@ -457,24 +448,9 @@ def controls_document() -> dict:
             slider(variant, layers, state, volume[0], pos, op("==", setup_focus, 6 + i), sound)
         section(name + "-settings", visible, layers)
 
-        # Raven's mouseEnter scripts select numbered highlights independently
-        # of the label rectangles. Blank slots preserve the intervening rows.
-        video2_rows, option_rows = {
-            "jk2sp": ((None, None, None, None, 36, 27, 37, 38, 39, 40),
-                      (44, 45, 46, 47, 48, None, 49, 50, None, 51, 52, 53)),
-            "jk3sp": ((), (44, 45, 46, None, 48, 55, 49, 50, None, 51, 52, 53, 54)),
-            "jk2mp": ((None, None, None, None, None, 36, None, 27, 37, 39, 40),
-                      (None, 44, 45, 56, 57, 58, 59, 60, 50, 52, 51)),
-            "jk3mp": ((None, None, None, None, None, 36, None, 37, 39, 40),
-                      (44, 45, 56, 57, 58, 59, 60, 50, 55, 51, 52, 54)),
-        }[variant]
-        for page_id, suffix, slots in ((2, "-video2", video2_rows), (4, "-options", option_rows)):
+        for page_id, suffix in ((2, "-video2"), (4, "-options")):
             node = name + suffix
             layers = []
-            for slot, key in enumerate(slots):
-                if key is not None:
-                    layers.append(picture(f"{node}-{key}", "menu_blendbox", x, y + slot * step, width, step,
-                                          additive=True, show=op("==", setup_focus, key)))
             if page_id == 2:
                 if ja_sp:
                     # Academy moves the same button glow to each of these
@@ -498,10 +474,8 @@ def controls_document() -> dict:
                 if ja:
                     slider(variant, layers, "setupAnisotropy", 439 if mp else 442, 259 if mp else 359,
                            op("==", setup_focus, 40), None if mp else setup_anisotropy)
-            elif variant == "jk2mp":
-                layers.append(picture(node + "-54", "menu_blendbox", 411, 302, 120, 32,
-                                      additive=True, show=op("==", setup_focus, 54)))
-            section(node, AND(visible, op("==", setup, page_id)), layers)
+            if layers:
+                section(node, AND(visible, op("==", setup, page_id)), layers)
 
         # Defaults and restart overlay the normal panel. Academy SP uses
         # another blue bordered fill instead of the red warning artwork.
@@ -517,14 +491,14 @@ def controls_document() -> dict:
             section(node, AND(visible, op("==", setup, group_id)), layers)
 
     jo_warning = ((300, 171, 300, 250), 467, 305, 386)
-    setup_page("jk2sp", outcast_sp, (150, 145, 450, 16), (120, 173, 170, 30), (305, 171, 300, 20),
+    setup_page("jk2sp", outcast_sp, (150, 145, 450, 16), (120, 173, 170, 30),
                (433, 191, 211, 231), (120, 383, 170, 30), jo_warning, jo_warning)
-    setup_page("jk3sp", academy_sp, (100, 164, 440, 16), (80, 185, 180, 24), (260, 190, 340, 14),
+    setup_page("jk3sp", academy_sp, (100, 164, 440, 16), (80, 185, 180, 24),
                (442, 188, 216, 244), (260, 384, 340, 14), (None, 466, 276, 356), (None, 467, 305, 386))
-    setup_page("jk2mp", AND(multiplayer, NOT(academy)), (66, 46, 510, 28), (66, 84, 170, 30), (266, 82, 300, 20),
+    setup_page("jk2mp", AND(multiplayer, NOT(academy)), (66, 46, 510, 28), (66, 84, 170, 30),
                (394, 102, 122), (66, 264, 170, 30), ((246, 82, 300, 250), 393, 266, 282),
                ((266, 82, 300, 250), 413, 286, 282))
-    setup_page("jk3mp", AND(multiplayer, academy), (66, 41, 510, 28), (66, 79, 185, 30), (266, 79, 300, 20),
+    setup_page("jk3mp", AND(multiplayer, academy), (66, 41, 510, 28), (66, 79, 185, 30),
                (394, 97, 117, 137), (306, 301, 200, 18), ((256, 77, 352, 252), 476, 266, 277),
                ((256, 77, 302, 252), 413, 286, 277))
 

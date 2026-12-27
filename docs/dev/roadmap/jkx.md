@@ -2525,20 +2525,22 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL Classic UI and feedback.** [Original cursor stages, creation flow and match feedback](../jkx-presentation-source-inventory.md#xl50-classic-cursors) and [linked shader clocks](../jkx-mission-source-inventory.md#xl50-shader-clocks) share a build. Visual, remote and authored switch checks remain pending.
 
-<!-- JKX XL begin -->
-<!-- XL schedule 3b8d179988b2c0b394b2a9e69c8fdf6db4fb0d8d55d679babe78bef76df2b955 -->
+**XL grouped Classic presentation.** [Setup, network art, radar, preview and effect clocks](../jkx-presentation-source-inventory.md#xl60-classic-setup), [visibility](../jkx-npc-source-inventory.md#xl60-actor-cues) and [campaign input](../jkx-mission-source-inventory.md#xl60-script-state) passed focused checks. Live qualification remains grouped.
 
-XL0 found 314 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,548 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
+<!-- JKX XL begin -->
+<!-- XL schedule 80d5fde37755f658217d3415a373ef6677a983af144ed5ef8023ee2e9fd340e2 -->
+
+XL0 found 314 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,556 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | script | Interpreter, runner and task dispatch | — | 5 | 0 | 5 | 5 | 0 | 9 | 136 |
 | XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 3 | 3 | 5 | 3 | 0 | 1 | 0 |
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
-| XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 18 | 2 |
+| XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 19 | 2 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 4 | 4 | 4 | 4 | 0 | 1 | 0 |
 | XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 2 | 0 | 21 | 17 |
-| XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 7 | 0 |
+| XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 6 | 0 |
 | XL8 | fx-draw | Primitive and beam submission | fx-sample | 5 | 5 | 5 | 4 | 0 | 9 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 4 | 1 | 11 | 0 |

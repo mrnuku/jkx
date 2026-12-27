@@ -7,6 +7,17 @@ static void BindSetup( const jkx::controls_t &state ) {
 	doc.SetStateFloat( "setup", state.setup.page );
 	const int focus = state.setup.focus;
 	doc.SetStateFloat( "setupFocus", focus == 61 ? 50 : focus == 62 ? 51 : focus );
+	// The PC menus use show highlightN on mouseEnter. These are separate
+	// decorations, not the hit boxes or the indices of visible controls.
+	const char	*strip	= state.pointer && focus >= 0 ? state.page->GetString( va( "setup%d_strip", focus ) ) : "";
+	const idVec4 bounds = *strip ? state.page->GetVec4( va( "setup_%s", strip ) ) : vec4_zero;
+	doc.SetStateBool( "setupStrip", bounds.z > 0 && bounds.w > 0 );
+	if ( bounds.z > 0 && bounds.w > 0 ) {
+		doc.SetStateFloat( "stripX", bounds.x );
+		doc.SetStateFloat( "stripY", bounds.y );
+		doc.SetStateFloat( "stripWidth", bounds.z );
+		doc.SetStateFloat( "stripHeight", bounds.w );
+	}
 	doc.SetStateBool( "setupDirty", state.setup.modified );
 	doc.SetStateBool( "setupAnisotropyVisible", !state.academy || state.multiplayer || jkx::SetupVisible( 40 ) );
 	if ( state.setup.page == 2 ) {

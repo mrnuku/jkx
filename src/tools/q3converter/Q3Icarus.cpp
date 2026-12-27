@@ -1190,20 +1190,21 @@ static bool ActorCombatRead( const char *field, bool arena ) {
 			 AsciiEqual( field, "set_wait" ) ||
 			 ( !arena && ( AsciiEqual( field, "set_ignoreenemies" ) || AsciiEqual( field, "set_ignorealerts" ) ||
 						   AsciiEqual( field, "set_delayscripttime" ) || AsciiEqual( field, "set_dontshoot" ) ||
-						   AsciiEqual( field, "set_dontfire" ) || AsciiEqual( field, "set_alt_fire" ) ||
-						   AsciiEqual( field, "set_use_cp_nearest" ) || AsciiEqual( field, "set_locked_enemy" ) ||
-						   AsciiEqual( field, "set_look_for_enemies" ) || AsciiEqual( field, "set_forced_march" ) ||
-						   SpeechField( field ) || AsciiEqual( field, "set_player_locked" ) ||
-						   AsciiEqual( field, "set_lock_player_weapons" ) || AsciiEqual( field, "set_timescale" ) ||
-						   AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_startframe" ) ||
-						   AsciiEqual( field, "set_endframe" ) || AsciiEqual( field, "set_animframe" ) ||
-						   AsciiEqual( field, "set_shader_anim" ) || AsciiEqual( field, "set_disable_shader_anim" ) ||
-						   AsciiEqual( field, "set_loop_anim" ) || AsciiEqual( field, "set_invisible" ) ||
-						   AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
-						   AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
-						   AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
-						   AsciiEqual( field, "set_force_invincible" ) || AsciiEqual( field, "set_ignorepain" ) ||
-						   AsciiEqual( field, "set_undying" ) ) ) );
+						   AsciiEqual( field, "set_followdist" ) || AsciiEqual( field, "set_player_usable" ) ||
+						   AsciiEqual( field, "set_missionstatustime" ) || AsciiEqual( field, "set_dontfire" ) ||
+						   AsciiEqual( field, "set_alt_fire" ) || AsciiEqual( field, "set_use_cp_nearest" ) ||
+						   AsciiEqual( field, "set_locked_enemy" ) || AsciiEqual( field, "set_look_for_enemies" ) ||
+						   AsciiEqual( field, "set_forced_march" ) || SpeechField( field ) ||
+						   AsciiEqual( field, "set_player_locked" ) || AsciiEqual( field, "set_lock_player_weapons" ) ||
+						   AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_morelight" ) ||
+						   AsciiEqual( field, "set_startframe" ) || AsciiEqual( field, "set_endframe" ) ||
+						   AsciiEqual( field, "set_animframe" ) || AsciiEqual( field, "set_shader_anim" ) ||
+						   AsciiEqual( field, "set_disable_shader_anim" ) || AsciiEqual( field, "set_loop_anim" ) ||
+						   AsciiEqual( field, "set_invisible" ) || AsciiEqual( field, "set_no_force" ) ||
+						   AsciiEqual( field, "set_no_acrobatics" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
+						   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
+						   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
+						   AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
 }
 
 static bool ServerEquipmentOrder( const char *field ) {
@@ -3776,7 +3777,8 @@ static bool ActivationField( const char *field, bool arena ) {
 			 AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) || AsciiEqual( field, "set_target" ) ||
 			 AsciiEqual( field, "set_targetname" ) || AsciiEqual( field, "set_usescript" ) ||
 			 AsciiEqual( field, "set_delayedscript" ) || AsciiEqual( field, "set_delayscripttime" ) ||
-			 ( !arena && ( AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ) ) );
+			 ( !arena && ( AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ||
+						   AsciiEqual( field, "set_missionstatustime" ) ) ) );
 }
 
 // CTaskManager::Set evaluates GET on the executing receiver, after any
@@ -3810,7 +3812,7 @@ static bool ActivationOperand( const icarusView_t &script, const icarusInstructi
 	}
 	if ( operand.type == TK_FLOAT && operand.length == 4 &&
 		 ( AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) ||
-		   AsciiEqual( field, "set_delayscripttime" ) ) ) {
+		   AsciiEqual( field, "set_delayscripttime" ) || AsciiEqual( field, "set_missionstatustime" ) ) ) {
 		const uint32_t bits = ReadU32( operand.data );
 		float		   number;
 		memcpy( &number, &bits, sizeof( number ) );

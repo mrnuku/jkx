@@ -5901,6 +5901,13 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "SaberCreationXL.inl"
 #include "ObituaryXL.inl"
 #include "CursorXL.inl"
+#include "XL60FX.inl"
+#include "XL60Script.inl"
+#include "../../../src/game/jkx/hud/MenuRect.h"
+static_assert( jkx::MenuDismiss( true, false, 45, 50, 45, 35, 550, 335 ) );
+static_assert( !jkx::MenuDismiss( true, false, 46, 50, 45, 35, 550, 335 ) );
+static_assert( !jkx::MenuDismiss( true, true, 600, 50, 45, 35, 550, 335 ) );
+static_assert( !jkx::MenuDismiss( false, false, 600, 50, 45, 35, 550, 335 ) );
 #include "EffectChoiceXL.inl"
 #include "MatchNextXL.inl"
 #include "../../../src/game/jkx/jk3sp/vehicle/Animal.h"

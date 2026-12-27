@@ -17,4 +17,9 @@ constexpr int MenuCursor( int position, int delta, int extent ) {
 constexpr bool MenuRect( float x, float y, float left, float top, float width, float height ) {
 	return x > left && y > top && x < left + width && y < top + height;
 }
+
+constexpr bool MenuDismiss( bool outsideClick, bool popup, float x, float y, float left, float top, float width,
+							float height ) {
+	return outsideClick && !popup && !MenuRect( x, y, left, top, width, height );
+}
 }

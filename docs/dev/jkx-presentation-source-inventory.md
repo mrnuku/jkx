@@ -8845,3 +8845,39 @@ checks passed. The staged and linked DLL SHA-256 was
 4AE615B8CC6563BC6A21513DC8D3E796B5B107B4303095D22D4B28E8EB398AD9.
 These are source and fixture results. Visual and network qualification
 remain pending.
+
+### XL60 Classic Setup
+
+The PC Setup pages use mouseEnter to show a named strip. The native
+converter resolves its rectangle through the parent border. RmlUi paints
+it independently of click bounds and keyboard focus. The four exports
+resolve 35/34/27/34 script references in JK2SP/JK2MP/JK3SP/JK3MP order.
+Only the arena Controls and Setup windows request outOfBoundsClick.
+Menu_HandleKey routes three mouse buttons outside the open rectangle.
+The close script bypasses Escape and the primary click can reach the
+underlying pause bar. Modal driver and video warnings keep their input.
+
+Both arena clients use arena_network.rui for the original lag and net
+artwork. The graph and disconnect indicator run independently. Outcast
+keeps fixed cells for ASCII, Academy uses proportional lettering. The
+Academy graph and blinking jack follow OpenJK. Q4 lacks a rate-delayed
+snapshot flag. Network qualification needs loss and server throttling.
+Academy upper-right radar follows the clock. Brackets, radar and asteroid
+prediction use one vehicle altitude. Missile alarms need replicated lock
+identity. Academy's custom preview preserves a multipart draft when the
+roster changes to a one-piece model. UI_GetCharacterCvars reloads the
+player tint independently. Confirm Back and Apply in a connected session.
+
+FX_Add in all four trees includes the deadline. Tagged Raven particles
+retain the endpoint through cached head retirement, contact evaluation
+and final light submission. Native BSE effects keep the existing epsilon.
+The independent burst scheduler and pool exhaustion rules remain partial.
+See [actor visibility](jkx-npc-source-inventory.md#xl60-actor-cues) and
+[script state](jkx-mission-source-inventory.md#xl60-script-state).
+Related target fingerprints retain their original scope, including the
+unchanged branches in DrawMatch and Event_SetActor.
+
+Release module SHA-256 C4A00189A659B048E0D40F1EADEBB33788B972C8621ECC9138BA816E40D7C378
+matched the staged JKX module. Native RBSP, combat policy, Raven text,
+39 retained model checks, both regenerated RmlUi documents and staged
+Classic fixtures passed. Visual, sound and remote checks remain pending.

@@ -722,6 +722,11 @@ void rvLineParticle::Refresh(rvBSE* effect, rvSegmentTemplate* st, rvParticleTem
 // ---------------------------------------------------------------------------
 bool rvParticle::GetEvaluationTime(float time, float& evalTime, bool infinite) {
 	evalTime = time - mStartTime;
+	if ( !infinite && GetFlag( PTFLAG_RAVEN_CLOCK ) ) {
+		// A look-ahead emitter may already have allocated the next particle.
+		// Never draw it before its birth, or bias a curve's final sample.
+		return openq4::bse::RavenVisible( time, mStartTime, mEndTime );
+	}
 	if (time >= mEndTime - BSE_TIME_EPSILON) {
 		evalTime = (mEndTime - mStartTime) - BSE_TIME_EPSILON;
 	}

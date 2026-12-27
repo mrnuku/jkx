@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic Setup now follows the original menu highlights. Multiplayer restores the connection indicator and lets you dismiss Controls and Setup by clicking outside them.
+- Academy multiplayer remembers your custom character parts when you switch to a roster model. Hidden campaign actors no longer play visible animation cues.
+
 - Classic menus now show the original animated pointer, including the Academy multiplayer size. In Academy saber creation, Back returns to character selection and Escape saves your preferences first.
 - Multiplayer death notices distinguish homing rockets. Opening setup no longer delays an Outcast CTF order.
 

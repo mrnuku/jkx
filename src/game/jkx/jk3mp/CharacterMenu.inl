@@ -3,6 +3,33 @@
 #include "../mp/SetupLayout.h"
 static const char *const tintCvarsJK3MP[] = { "char_color_red", "char_color_green", "char_color_blue" };
 
+// ingame_player2 uses the UI skin independently of the model in userinfo.
+// Back leaves this draft available when the roster has a single-piece model.
+static idCVar ui_char_model( "ui_char_model", "jedi_tf", CVAR_GAME | CVAR_ROM, "Academy character preview family" );
+static idCVar ui_char_skin_head( "ui_char_skin_head", "head_a1", CVAR_GAME | CVAR_ROM, "Academy preview head" );
+static idCVar ui_char_skin_torso( "ui_char_skin_torso", "torso_a1", CVAR_GAME | CVAR_ROM, "Academy preview torso" );
+static idCVar ui_char_skin_legs( "ui_char_skin_legs", "lower_a1", CVAR_GAME | CVAR_ROM, "Academy preview legs" );
+static idCVar ui_char_color_red( "ui_char_color_red", "255", CVAR_GAME | CVAR_ROM | CVAR_INTEGER, "Academy preview red",
+								 0, 255 );
+static idCVar ui_char_color_green( "ui_char_color_green", "255", CVAR_GAME | CVAR_ROM | CVAR_INTEGER,
+								   "Academy preview green", 0, 255 );
+static idCVar ui_char_color_blue( "ui_char_color_blue", "255", CVAR_GAME | CVAR_ROM | CVAR_INTEGER,
+								  "Academy preview blue", 0, 255 );
+
+static void RememberPreviewJK3MP( ) {
+	const jkx::characterMenuJK3MP_t &draft = playerSetup.character;
+	if ( playerSetup.page->GetBool( "campaign" ) ) {
+		return;
+	}
+	ui_char_model.SetString( draft.family );
+	ui_char_skin_head.SetString( draft.Choice( 0, draft.selected[ 0 ] ) );
+	ui_char_skin_torso.SetString( draft.Choice( 1, draft.selected[ 1 ] ) );
+	ui_char_skin_legs.SetString( draft.Choice( 2, draft.selected[ 2 ] ) );
+	ui_char_color_red.SetInteger( int( draft.color.x ) );
+	ui_char_color_green.SetInteger( int( draft.color.y ) );
+	ui_char_color_blue.SetInteger( int( draft.color.z ) );
+}
+
 // UI_UpdateCharacter resets all four feeders on a species change.
 // Skin lists differ between models, so carrying an index across is unsafe.
 bool jkx::characterMenuJK3MP_t::SelectSpecies( const idDict &page, int index, const idStr &request ) {
@@ -24,6 +51,9 @@ bool jkx::characterMenuJK3MP_t::SelectSpecies( const idDict &page, int index, co
 	} else {
 		draft.color = choices->GetVector( "tint_0" );
 	}
+	// Match the complete third field too. A lower skin name can be a
+	// prefix of another choice, and feeder ordering is model-dependent.
+	const idStr parts = request + "|";
 	for ( int list = 0; list < 4; ++list ) {
 		int &size = draft.count[ list ];
 		while ( *draft.Choice( list, size ) ) {
@@ -32,8 +62,7 @@ bool jkx::characterMenuJK3MP_t::SelectSpecies( const idDict &page, int index, co
 				if ( draft.color == choices->GetVector( va( "tint_%d", size ) ) ) {
 					draft.selected[ list ] = size;
 				}
-			} else if ( request.Find( ( list == 0 ? idStr( "/" ) : idStr( "|" ) ) + choice + ( list == 2 ? "" : "|" ),
-									  false ) >= 0 ) {
+			} else if ( parts.Find( ( list == 0 ? idStr( "/" ) : idStr( "|" ) ) + choice + "|", false ) >= 0 ) {
 				draft.selected[ list ] = size;
 			}
 			++size;
@@ -66,6 +95,13 @@ static void OpenCharacterJK3( const idPlayer *campaign ) {
 		draft.tab	= 1;
 	} else {
 		request = cvarSystem->GetCVarString( "model" );
+		// UI_GetCharacterCvars always refreshes tint from the player, but
+		// only a multipart model replaces the previous custom skin choices.
+		const int slash = request.Find( '/' );
+		if ( slash <= 0 || request.Find( '|' ) <= slash ) {
+			request = va( "%s/%s|%s|%s", ui_char_model.GetString( ), ui_char_skin_head.GetString( ),
+						  ui_char_skin_torso.GetString( ), ui_char_skin_legs.GetString( ) );
+		}
 	}
 	const int	slash	= request.Find( '/' );
 	const idStr family	= slash > 0 && request.Find( '|' ) > slash ? request.Left( slash ) : idStr( "jedi_tf" );
@@ -84,6 +120,7 @@ static void OpenCharacterJK3( const idPlayer *campaign ) {
 	ClosePlayerSetupMP( true );
 	playerSetup.page	  = page;
 	playerSetup.character = draft;
+	RememberPreviewJK3MP( );
 	for ( int i = 0; i < 4; ++i ) {
 		playerSetup.character.first[ i ] = playerSetup.CharacterScroll( i ).Reveal( draft.selected[ i ] );
 	}
@@ -123,8 +160,9 @@ static void ReturnCharacterJK3MP( bool apply ) {
 			return;
 		}
 		cvarSystem->SetCVarString( "model", model );
+		const idCVar *const channels[] = { &ui_char_color_red, &ui_char_color_green, &ui_char_color_blue };
 		for ( int channel = 0; channel < 3; ++channel ) {
-			cvarSystem->SetCVarInteger( tintCvarsJK3MP[ channel ], int( draft.color[ channel ] ) );
+			cvarSystem->SetCVarInteger( tintCvarsJK3MP[ channel ], channels[ channel ]->GetInteger( ) );
 		}
 	}
 	ClosePlayerSetupMP( false );
@@ -174,6 +212,7 @@ static void CharacterListJK3MP( int list, const idStr &item, int step, bool whee
 		return;
 	}
 	draft.first[ list ] = page ? scroll.PageFirst( index ) : scroll.Reveal( index );
+	RememberPreviewJK3MP( );
 	ArenaMenuSoundMP( list == 3 ? "choose_color" : list == 1 ? "choose_torso" : "choose_head" );
 }
 
@@ -229,6 +268,7 @@ static void CharacterInputJK3MP( const char *action, bool move, bool secondary )
 	} else if ( !item.Icmp( "speciesbut" ) ) {
 		const int count = playerSetup.page->GetInt( "speciescount" );
 		if ( count > 0 && draft.SelectSpecies( *playerSetup.page, ( draft.species + step + count ) % count, "" ) ) {
+			RememberPreviewJK3MP( );
 			ArenaMenuSoundMP( "button1" );
 		}
 	} else if ( accept && draft.Tab( item ) >= 0 ) {

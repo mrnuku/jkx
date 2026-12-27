@@ -130,7 +130,8 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			spawnArgs.SetFloat( "lastPathYaw", velocity.ToYaw( ) );
 		}
 		idVec3 heading = velocity;
-		if ( heading.Normalize( ) > 0 && jkx::MoveCommandByte( heading * yaw[ 0 ] ) < 0 ) {
+		if ( heading.Normalize( ) > 0 && jkx::RouteBackpedalSP( jkx::MoveCommandByte( heading * yaw[ 0 ] ),
+																spawnArgs.GetInt( "forced_forwardmove" ) ) ) {
 			velocity *= 0.75f;
 		}
 	} else {
@@ -162,7 +163,8 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			if ( arena && !running ) {
 				speed = run;
 			} else if ( !arena && running && physicsObj.OnGround( ) &&
-						jkx::MoveCommandByte( direction * yaw[ 0 ] ) < 0 ) {
+						jkx::RouteBackpedalSP( jkx::MoveCommandByte( direction * yaw[ 0 ] ),
+											   spawnArgs.GetInt( "forced_forwardmove" ) ) ) {
 				speed = int( speed * 0.75f );
 			}
 			velocity = direction * speed;

@@ -15,6 +15,14 @@ static float SiegeRadarAlphaJK3MP( int time ) {
 	return ( time / 200 ) & 1 ? 0.1f + ramp : 1.0f - ramp;
 }
 
+static idVec3 RadarVehicleOriginJK3MP( const jkxMount &mount ) {
+	// CG_DrawRadar uses the same vehicle origin as brackets. The converted
+	// mount instead stands on the foot plane, below that trajectory.
+	idVec3 origin = mount.GetPhysics( )->GetOrigin( );
+	origin.z	  = jkx::VehicleOriginHeightJK3( origin.z );
+	return origin;
+}
+
 static const idPlayer *RadarPilotJK3MP( const jkxMount &mount ) {
 	const idActor *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
 	return pilot && pilot->IsType( idPlayer::Type ) && mount.OwnsSeatMP( *pilot )
@@ -47,10 +55,9 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 			continue;
 		}
 		const jkxMount &mount  = *static_cast<const jkxMount *>( ent );
-		idVec3			origin = mount.GetPhysics( )->GetOrigin( );
-		origin.z			   = jkx::VehicleOriginHeightJK3( origin.z );
-		const idVec3 delta	   = origin - camera->vieworg;
-		idVec2		 screen;
+		const idVec3	origin = RadarVehicleOriginJK3MP( mount );
+		const idVec3	delta  = origin - camera->vieworg;
+		idVec2			screen;
 		if ( !jkx::WorldCoordToScreenCoordFloat( *camera, origin, screen, true ) ) {
 			continue;
 		}
@@ -134,7 +141,7 @@ static bool AsteroidRadarJK3MP( const jkxPeriodicMover &rock, const jkxMount &ri
 	const float surface = Max( distance - radius, 0.0f );
 	// Raven projects the vehicle straight ahead at its commanded speed,
 	// independently of lateral drift and the player's camera heading.
-	const asteroidSampleJK3MP_t sample = { rock, ride.GetPhysics( )->GetOrigin( ), ride.GetAxis( )[ 0 ] * ride.Speed( ),
+	const asteroidSampleJK3MP_t sample = { rock, RadarVehicleOriginJK3MP( ride ), ride.GetAxis( )[ 0 ] * ride.Speed( ),
 										   radius };
 	if ( !jkx::AsteroidDangerJK3MP( surface, sample ) ) {
 		return false;
@@ -155,7 +162,7 @@ static bool AsteroidRadarJK3MP( const jkxPeriodicMover &rock, const jkxMount &ri
 	return true;
 }
 
-static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
+static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 	const bool teams = gameLocal.IsTeamGame( );
 	if ( !cg_drawRadar.GetBool( ) || view.spectating || view.health <= 0 ||
 		 ( !teams && !view.GetVehicleController( ).GetVehicle( ) ) ) {
@@ -169,7 +176,7 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
 	const float	 configured = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "radarrange" ) : 0;
 	const float	 range		= configured != 0 ? configured : 2500;
 	const float	 centerX	= SCREEN_WIDTH - 60;
-	const float	 centerY	= 15.0f / scale + 72;
+	const float	 centerY	= top / scale + 60;
 	const idMat3 axes		= idAngles( 0, view.viewAngles.yaw, 0 ).ToMat3( );
 	const idVec3 origin		= jkx::OutcastActorOrigin( view );
 	const bool	 siege		= jkx::SiegeJK3MP( );
@@ -241,7 +248,9 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
 		if ( icon.IsEmpty( ) || !declManager->FindMaterial( icon, false ) ) {
 			continue;
 		}
-		idVec3		delta	 = ent->GetPhysics( )->GetOrigin( ) - origin;
+		idVec3		delta	 = ( vehicle ? RadarVehicleOriginJK3MP( *static_cast<const jkxMount *>( ent ) )
+										 : ent->GetPhysics( )->GetOrigin( ) ) -
+							   origin;
 		const float size	 = 9 * jkx::RadarScaleJK3MP( delta.z, false, vehicle );
 		delta.z				 = 0;
 		const float distance = jkx::RadarDistanceJK3MP( delta.Normalize( ), range, true );
@@ -276,5 +285,5 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	RadarArrowJK3MP( centerX, centerY, 7.5f, 0, scale, arrow );
-	return 120 * scale;
+	return top + 120 * scale;
 }

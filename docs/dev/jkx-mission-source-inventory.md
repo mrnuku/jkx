@@ -4039,3 +4039,18 @@ Verify endpoint activation, a seek during suspension and resumption
 through a portal in both campaigns. MP does not run this campaign clock.
 See [Classic presentation](jkx-presentation-source-inventory.md#xl50-classic-cursors)
 for the independent briefing pointer.
+
+### XL60 Script state
+
+Both campaign Q3_GetFloat paths read the original follow distance,
+SVF_PLAYER_USABLE mask and signed time to the player's mission status
+deadline. A zero distance selects the title default at movement time.
+Q3_Set takes milliseconds, including negative values. The shared converter
+fixture exercises both SP branches. Academy distance from authored origin
+needs a source distinct from live physics position. No task completion,
+pain threshold or MP setter behavior changes.
+
+ClientAlterSpeed applies backward reduction after forced input. A forced
+forward axis replaces the route direction, so a scripted retreat pays
+the penalty once. Native fixtures cover both directions and the neutral
+case. Check flight and direct playback separately. See [grouped checks](jkx-presentation-source-inventory.md#xl60-classic-setup).

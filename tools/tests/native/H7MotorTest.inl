@@ -3,3 +3,5 @@ static_assert( jkx::MovingLoop( true, true, false, false ) );
 static_assert( !jkx::MovingLoop( true, false, false, true ) );
 static_assert( jkx::MovingLoop( true, false, true, true ) );
 static_assert( !jkx::MovingLoop( false, true, true, true ) );
+static_assert( jkx::MotorAudibleSP( false, true ) && !jkx::MotorAudibleSP( true, true ) );
+static_assert( jkx::MotorAudibleSP( false, false ) && jkx::MotorAudibleSP( true, false ) );

@@ -457,9 +457,10 @@ void rvSegment::UpdateSimpleParticles(float time) {
 	// particles never change theirs), so a list with nothing to retire is not
 	// touched at all.
 	if (bse_particleListEarlyOut.GetBool()) {
-		if (mUsedHead && !(mUsedHeadEnd - BSE_TIME_EPSILON > time)) {
+		const bool raven = st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK );
+		if ( mUsedHead && openq4::bse::ParticleExpired( time, mUsedHeadEnd, BSE_TIME_EPSILON, raven ) ) {
 			rvParticle* p = mUsedHead;
-			while (p && !(p->GetEndTime() - BSE_TIME_EPSILON > time)) {
+			while ( p && p->Expired( time ) ) {
 				rvParticle* next = p->GetNext();
 				p->SetNext(mFreeHead);
 				p->Destroy();
@@ -487,11 +488,10 @@ void rvSegment::UpdateSimpleParticles(float time) {
 
 	while (p) {
 		rvParticle* next = p->GetNext();
-		if (p->GetEndTime() - BSE_TIME_EPSILON > time) {
+		if ( !p->Expired( time ) ) {
 			mActiveCount += p->Update(&st->mParticleTemplate, time);
 			prev = p;
-		}
-		else {
+		} else {
 			if (prev) {
 				prev->SetNext(next);
 			}
@@ -545,8 +545,7 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 		}
 		else {
 			const bool emitter = st->mParticleTemplate.mRavenEmitter != NULL;
-			if ( emitter ? openq4::bse::RavenExpired( time, p->GetEndTime( ) )
-						 : p->GetEndTime( ) - BSE_TIME_EPSILON <= time ) {
+			if ( p->Expired( time ) ) {
 				if ( !emitter || !effect->GetStopped( ) ) {
 					p->CheckTimeoutEffect( effect, st, time );
 				}

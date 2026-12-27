@@ -6271,3 +6271,14 @@ using the completed move, posture, hazard and Rancor exceptions and the
 equipped style. Use the corrected OpenJK playback cap. Keep forward travel
 independent and leave MP prediction unchanged. GaitXL covers speed and
 cap decisions. Check 64 ms ankle windows and remote poses separately.
+
+### XL60 Actor cues
+
+Both campaign CG_Player paths gate model cues on EF_NODRAW. Hidden
+actors continue to process gameplay frame commands and AI step callbacks.
+CG_EntityEffects differs. Only Academy SP stops hidden motor loops.
+Probe and Mark II use the shared gate, including immediate stop on Hide.
+Replay cannot consume an unissued sound edge. The native ownership and
+visibility fixtures passed. Check dormant droids in both campaigns,
+arena PVS transitions and additional Academy animation event keys.
+See [grouped checks](jkx-presentation-source-inventory.md#xl60-classic-setup).

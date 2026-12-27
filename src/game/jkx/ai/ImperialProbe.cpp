@@ -318,8 +318,7 @@ void jkxImperialProbe::AdjustFlySpeed( idVec3 &velocity ) {
 }
 
 void jkxImperialProbe::ThinkNPC( ) {
-	UpdateMotor( jkx::MovingLoop( health > 0 && !IsHidden( ) && !IsFrozenSolid( ), move.fl.moving,
-								  move.moveType == MOVETYPE_FLY,
+	UpdateMotor( jkx::MovingLoop( health > 0 && !IsFrozenSolid( ), move.fl.moving, move.moveType == MOVETYPE_FLY,
 								  physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f ) );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || !UsesProbeBehavior( ) || IsFrozenSolid( ) ) {
 		jkxNPC::ThinkNPC( );

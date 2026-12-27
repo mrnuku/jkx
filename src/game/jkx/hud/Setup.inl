@@ -426,8 +426,14 @@ static bool SetupInput( const char *op ) {
 		DriverInput( op );
 		return true;
 	}
-	setupPage_t &s	   = controls.setup;
-	const bool	 move  = MenuEqual( op, "move" );
+	if ( OutsideControls( op, true ) ) {
+		SetupCue( "setup_onclose" );
+		BackSetup( );
+		// Only the primary button can activate the underlying pause bar.
+		return !MenuEqual( op, "click" );
+	}
+	setupPage_t &s		   = controls.setup;
+	const bool	 move	   = MenuEqual( op, "move" );
 	const bool	 click = MenuEqual( op, "click" );
 	const bool	 right	   = MenuEqual( op, "rightclick" );
 	const bool	 middle	   = MenuEqual( op, "middleclick" );

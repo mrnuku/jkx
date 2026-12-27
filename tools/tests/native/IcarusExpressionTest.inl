@@ -239,12 +239,27 @@ static void TestIcarusBehaviorNames( ) {
 
 static void TestIcarusSceneComparison( ) {
 	using namespace ravenIcarus;
-	const char *const fields[] = { "SET_STARTFRAME",		 "SET_ENDFRAME", "SET_ANIMFRAME",		"SET_LOOP_ANIM",
-								   "SET_INVISIBLE",			 "SET_WAIT",	 "SET_DELAYSCRIPTTIME", "SET_DONTSHOOT",
-								   "SET_DONTFIRE",			 "SET_ALT_FIRE", "SET_USE_CP_NEAREST",	"SET_SHADER_ANIM",
-								   "SET_DISABLE_SHADER_ANIM" };
+	const char *const fields[]		= { "SET_STARTFRAME",
+										"SET_ENDFRAME",
+										"SET_ANIMFRAME",
+										"SET_LOOP_ANIM",
+										"SET_INVISIBLE",
+										"SET_WAIT",
+										"SET_DELAYSCRIPTTIME",
+										"SET_DONTSHOOT",
+										"SET_DONTFIRE",
+										"SET_ALT_FIRE",
+										"SET_USE_CP_NEAREST",
+										"SET_SHADER_ANIM",
+										"SET_DISABLE_SHADER_ANIM",
+										"SET_FOLLOWDIST",
+										"SET_PLAYER_USABLE",
+										"SET_MISSIONSTATUSTIME" };
 	unsigned char	  bytes[ 4096 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int				  offset		= 8;
+	offset							= AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset							= AddCameraFixtureText( bytes, offset, "SET_MISSIONSTATUSTIME" );
+	offset							= AddIcarusLoopFixtureNumber( bytes, offset, -250.0f );
 	for ( const char *field : fields ) {
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 7 );
 		for ( const char *operand : { field, "SET_COUNT" } ) {
@@ -267,6 +282,8 @@ static void TestIcarusSceneComparison( ) {
 			   "campaign scene GET pair" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxSetScriptField( \"SET_MISSIONSTATUSTIME\", \"-250.000000\" )" ) != NULL,
+			   "campaign mission status timer preserves signed milliseconds" );
 		for ( const char *field : fields ) {
 			char expected[ 96 ];
 			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxCompareActorValues( \"%s\", 17, \"SET_COUNT\" )",

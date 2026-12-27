@@ -88,6 +88,14 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value		   = god || args.GetBool( player ? "script_invincible" : "actor_invincible" ) ? 16.0f : 0.0f;
 	} else if ( gameLocal.isMultiplayer ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_PLAYER_USABLE" ) ) {
+		value = owner.fl.usable ? float( 0x10 ) : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_MISSIONSTATUSTIME" ) ) {
+		const idPlayer *local = gameLocal.GetLocalPlayer( );
+		if ( !local ) {
+			return false;
+		}
+		value = float( int64_t( local->spawnArgs.GetInt( "missionStatusDeadTime" ) ) - gameLocal.time );
 	} else if ( !idStr::Icmp( name, "SET_DELAYSCRIPTTIME" ) ) {
 		// Expired and cleared deadlines deliberately yield a signed interval.
 		value = float( int64_t( args.GetInt( "delayScriptTime" ) ) - gameLocal.time );
@@ -157,6 +165,8 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = args.GetBool( "lock_player_weapons" ) ? 65536.0f : 0.0f;
 	} else if ( !npc ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_FOLLOWDIST" ) ) {
+		value = args.GetFloat( "follow_distance" );
 	} else if ( !idStr::Icmp( name, "SET_DONTFIRE" ) ) {
 		value = args.GetBool( "no_ranged_fire" ) ? 16384.0f : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_ALT_FIRE" ) ) {

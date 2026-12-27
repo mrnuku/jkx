@@ -175,6 +175,11 @@ static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idS
 	const idStr name  = item.GetString( "name" );
 	const idStr group = item.GetString( "group" );
 	const int	row	  = SetupRow( item );
+	if ( !name.Icmpn( "highlight", 9 ) && !group.Icmp( "highlights" ) && item.FindKey( "rect" ) ) {
+		const float border = page.GetInt( "border" ) ? page.GetFloat( "bordersize", "1" ) : 0;
+		page.SetVec4( "setup_" + name, MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "rect" ), border, 0 ) );
+		return true;
+	}
 	if ( row < 0 && name.Icmp( "backbutton" ) ) {
 		if ( !name.Icmp( "advancedvideobutton_glow" ) ) {
 			slot   = "setup41";
@@ -227,6 +232,9 @@ static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idS
 		return true;
 	}
 	slot = row < 0 ? "setup_back" : va( "setup%d", row );
+	if ( item.FindKey( "strip" ) ) {
+		page.Set( slot + "_strip", item.GetString( "strip" ) );
+	}
 	if ( item.FindKey( "glow" ) ) {
 		page.SetVec4( slot + "_button", MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "glow" ), 0, 0 ) );
 	}

@@ -40,6 +40,16 @@ constexpr bool RavenExpired( float now, float deadline ) {
 	return now > deadline;
 }
 
+// Keep the cached head, individual retirement and final light submission
+// on the same clock. Native BSE still retires a little before the endpoint.
+constexpr bool ParticleExpired( float now, float deadline, float epsilon, bool raven ) {
+	return raven ? RavenExpired( now, deadline ) : now >= deadline - epsilon;
+}
+
+constexpr bool RavenVisible( float now, float birth, float deadline ) {
+	return now >= birth && !RavenExpired( now, deadline );
+}
+
 // CEmitter accumulates angular velocity in degrees per 100 ms. Resting
 // debris slows once per presentation step, independent of the number of views.
 constexpr float EmitterSpinStep( float &rate, int elapsed, bool stopped, float damping ) {

@@ -656,6 +656,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 	int		   depth  = 1;
 	bool	   inItem = false;
 	idStr	   soundEvent;
+	bool	   mouseEnter = false;
 	const bool readSound = section == CONTROL_MOVEMENT || section == CONTROL_SETUP || section == CONTROL_DRIVER ||
 						   section == CONTROL_VIDWARN;
 	idDict	   item;
@@ -668,6 +669,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		if ( token == "}" ) {
 			if ( depth == ( inItem ? 3 : 2 ) ) {
 				soundEvent.Clear( );
+				mouseEnter = false;
 			}
 			if ( depth == 2 && inItem ) {
 				if ( !ControlsItem( title, item, page, labels, section, multiplayer ) ) {
@@ -678,6 +680,11 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				inItem = false;
 			}
 			--depth;
+			continue;
+		}
+		if ( depth == 1 && ( section == CONTROL_SETUP || section == CONTROL_MOVEMENT ) &&
+			 ( token == "outofboundsclick" || token == "popup" ) ) {
+			page.SetBool( token, true );
 			continue;
 		}
 		if ( section == CONTROL_VIDWARN && depth == 1 && token == "fullscreen" ) {
@@ -732,6 +739,20 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				( inItem ? item : page ).Set( soundEvent, shader );
 			} else if ( section == CONTROL_MOVEMENT && cue == "sound/weapons/saber/saberoff" ) {
 				( inItem ? item : page ).Set( soundEvent, "sound/" + title + "/weapons/saber/saberoff" );
+			}
+			continue;
+		}
+		if ( section == CONTROL_SETUP && inItem && depth == 2 && token == "mouseenter" ) {
+			mouseEnter = true;
+		}
+		if ( mouseEnter && depth == 3 && token == "show" ) {
+			idToken target;
+			if ( !lexer.ReadToken( &target ) ) {
+				return false;
+			}
+			target.ToLower( );
+			if ( !target.Cmpn( "highlight", 9 ) && idStr::IsNumeric( target.c_str( ) + 9 ) ) {
+				item.Set( "strip", target );
 			}
 			continue;
 		}

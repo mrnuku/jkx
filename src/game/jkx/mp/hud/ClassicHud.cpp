@@ -32,6 +32,7 @@
 #include "../ForceMenu.h"
 #include "ForceMenu.inl"
 #include "../../jk3mp/hud/SiegeRadar.inl"
+static idUserInterface *networkDocumentMP;
 #include "Model.inl"
 
 // Both releases always send status in team games. Keep the existing JKX
@@ -145,18 +146,46 @@ void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, 
 static idCVar cg_lagometer( "cg_lagometer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							"Show network latency and packet loss" );
 
-static void DrawLagometerMP( const jkx::lagometer_t &samples ) {
-	if ( samples.lastSequence < 0 ) {
+static void DrawNetworkArtMP( bool graph, bool disconnected ) {
+	if ( !graph && !disconnected ) {
 		return;
 	}
-	const bool		  academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	const idMaterial *back	  = declManager->FindMaterial( academy ? "jk3/classic/lag" : "jk2/classic/lag" );
-	const idMaterial *white	  = declManager->FindMaterial( "_white" );
+	const bool retained = cvarSystem->GetCVarBool( "ui_retained" );
+	if ( retained && !networkDocumentMP ) {
+		networkDocumentMP = uiManager->FindGui( "guis/hud/arena_network.rui", true, true );
+	}
+	const bool academy	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool document = retained && networkDocumentMP;
 	renderSystem->SetColor( colorWhite );
-	renderSystem->DrawStretchPic( 592, 336, 48, 48, 0, 0, 1, 1, back );
+	for ( int i = 0; i < 2; ++i ) {
+		const char		 *key = i ? "net" : "lag";
+		const idMaterial *image =
+			( i ? disconnected : graph )
+				? declManager->FindMaterial( va( "%s/classic/%s", academy ? "jk3" : "jk2", key ), false )
+				: NULL;
+		if ( document ) {
+			networkDocumentMP->SetStateBool( key, image != NULL );
+			if ( image ) {
+				networkDocumentMP->SetStateString( i ? "netImage" : "lagImage", image->ImageName( ) );
+			}
+		} else if ( image ) {
+			renderSystem->DrawStretchPic( 592, i ? 432 : 336, 48, 48, 0, 0, 1, 1, image );
+		}
+	}
+	if ( document ) {
+		networkDocumentMP->StateChanged( gameLocal.realClientTime );
+		networkDocumentMP->Redraw( gameLocal.realClientTime );
+		renderSystem->SetUseUIViewportFor2D( false );
+		renderSystem->SetColor( colorWhite );
+	}
+}
+
+static void DrawLagometerMP( const jkx::lagometer_t &samples ) {
+	const idMaterial *white = declManager->FindMaterial( "_white" );
+	// CG_DrawLagometer starts at ax + aw, even when the newest column clips.
 	// Raven uses separate time bases. A slow render frame must not erase intervening snapshots.
 	for ( unsigned i = 0; i < 48; ++i ) {
-		const float x	   = 639.0f - i;
+		const float x	   = 640.0f - i;
 		const int	offset = samples.frames[ ( samples.frameHead - 1 - i ) % samples.count ];
 		if ( offset ) {
 			const float height = idMath::ClampFloat( 0, 16, idMath::Fabs( float( offset ) ) * ( 16.0f / 300 ) );
@@ -169,7 +198,7 @@ static void DrawLagometerMP( const jkx::lagometer_t &samples ) {
 		if ( ping ) {
 			const float height = ping < 0 ? 24 : idMath::ClampFloat( 0, 24, ping * ( 24.0f / 900 ) );
 			renderSystem->SetColor( ping < 0 ? colorRed : colorGreen );
-			renderSystem->DrawStretchPic( 639.0f - i, 384 - height, 1, height, 0, 0, 0, 0, white );
+			renderSystem->DrawStretchPic( 640.0f - i, 384 - height, 1, height, 0, 0, 0, 0, white );
 		}
 	}
 	renderSystem->SetColor( colorWhite );
@@ -486,48 +515,59 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const float	 scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	float stackBottom = 24.f;
 	DrawVotesMP( hud, stackBottom, false );
-	// Raven CG_DrawLagometer keeps the disconnect warning active even when
-	// the graph is off. In the Academy release this was its only job.
-	if ( hud.GetStateBool( "IsLagged" ) ) {
-		Text( common->GetLocalizedString( "#str_981196" ), 320, 116, 430, colorRed, 1.3f );
-		if ( jkx::DisconnectIconMP( gameLocal.time ) ) {
-			const bool		  academyMap = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-			const idMaterial *icon =
-				declManager->FindMaterial( academyMap ? "jk3/classic/net" : "jk2/classic/net", false );
-			if ( icon ) {
-				renderSystem->SetColor( colorWhite );
-				renderSystem->DrawStretchPic( SCREEN_WIDTH - 48, SCREEN_HEIGHT - 48, 48, 48, 0, 0, 1, 1, icon );
-			}
+	// CG_DrawDisconnect remains independent of the graph. OpenJK restored
+	// the graph and blinking jack in Academy alongside the text warning.
+	const bool				lagged	= hud.GetStateBool( "IsLagged" );
+	const bool				graph	= cg_lagometer.GetBool( ) && !gameLocal.isServer;
+	const jkx::lagometer_t &samples = jkx::LagometerMP( );
+	DrawNetworkArtMP( graph && samples.lastSequence >= 0, lagged && jkx::DisconnectIconMP( gameLocal.time ) );
+	if ( graph ) {
+		if ( samples.lastSequence >= 0 ) {
+			DrawLagometerMP( samples );
 		}
-	}
-	if ( cg_lagometer.GetBool( ) && !gameLocal.isServer ) {
-		DrawLagometerMP( jkx::LagometerMP( ) );
 		// Keep connection figures beside the graph, clear of the leader portrait.
 		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 586, 360, 130, cyan,
 			  1.f, true );
 	}
-	float		 radarHeight = 0;
-	const bool	 frozen		 = gameLocal.mpGame.IsGameplayFrozen( );
+	if ( lagged ) {
+		const char *message = common->GetLocalizedString( "#str_981196" );
+		const int	columns = idStr::LengthWithoutEscapes( message );
+		const char *cursor	= message;
+		while ( *cursor && static_cast<byte>( *cursor ) < 127 ) {
+			++cursor;
+		}
+		if ( MatchAcademyMP( ) || *cursor ) {
+			Proportional( message, 320, 100, 640, colorWhite, 1, true );
+		} else if ( columns > 0 ) {
+			const float size = Min( TextScaleMP( 16 ), 636.f / columns );
+			const float left = 320 - columns * size * .5f;
+			TeamTextMP( message, left + 2, 102, columns, size, size, colorBlack );
+			TeamTextMP( message, left, 100, columns, size, size, colorWhite );
+		}
+	}
+	const bool frozen = gameLocal.mpGame.IsGameplayFrozen( );
+	const bool elapsed =
+		!frozen && gameLocal.mpGame.ArenaIntermissionMP( ) && cvarSystem->GetCVarInteger( "cg_drawTimer" );
+	// CG_DrawUpperRight passes the timer's actual lower edge to the radar.
+	// Reserve the alternate match clock's slot if elapsed time is disabled.
+	const float clockBottom = elapsed ? DrawElapsedMP( hud ) : 15.f + TextScaleMP( 12 );
+	stackBottom				= Max( stackBottom, clockBottom );
+	float radarBottom		= 0;
 	if ( !frozen && academy && !local->spectating && !local->wantSpectate && !local->scoreBoardOpen ) {
 		DrawVehicleBracketsJK3MP( view );
-		radarHeight = DrawSiegeRadarJK3MP( view, scale );
+		radarBottom = DrawSiegeRadarJK3MP( view, scale, clockBottom );
+		stackBottom = Max( stackBottom, radarBottom );
 	}
-	// Keep the original timer slot unless scaled radar extends over it.
-	const float timerTop = Max( 175.f, 20.f + 1.1f * radarHeight );
-	const bool	elapsed =
-		!frozen && gameLocal.mpGame.ArenaIntermissionMP( ) && cvarSystem->GetCVarInteger( "cg_drawTimer" );
-	if ( elapsed ) {
-		stackBottom = Max( stackBottom, DrawElapsedMP( hud ) );
-	}
+	const float timerTop = Max( 175.f, radarBottom + 2 );
 	if ( DrawSiegeClockJK3MP( *local, timerTop ) ) {
-		radarHeight = timerTop + 18;
+		stackBottom = Max( stackBottom, timerTop + 47 );
 	} else if ( !frozen && !elapsed ) {
 		Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
 	}
 	// Pausing skips the upper-right stack, but not team votes, notices or the Siege clock.
 	if ( !frozen ) {
 		if ( gameLocal.IsTeamGame( ) ) {
-			stackBottom = DrawTeamSummaryMP( Max( stackBottom, 29.f + radarHeight ) );
+			stackBottom = DrawTeamSummaryMP( Max( stackBottom, 29.f ) );
 			if ( gameLocal.IsFlagGameType( ) ) {
 				for ( int i = 0; i < 2; i++ ) {
 					const idVec4 teamColor = RedTeam( i ) ? idVec4( 1, .36f, .25f, 1 ) : cyan;

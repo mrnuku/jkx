@@ -9,6 +9,10 @@ static idRenderWorld *iconWorld;
 static int			  iconHandle = -1;
 
 void jkxClassicMatchHud::ClearModels( ) {
+	if ( networkDocumentMP ) {
+		uiManager->DeAlloc( networkDocumentMP );
+		networkDocumentMP = NULL;
+	}
 	if ( iconWorld ) {
 		renderSystem->FreeRenderWorld( iconWorld );
 		iconWorld  = NULL;

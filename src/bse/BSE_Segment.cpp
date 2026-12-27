@@ -825,7 +825,7 @@ bool rvSegment::HandleLight(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	const bool infinite = st->GetInfiniteDuration() || st->GetSoundLooping();
 	const bool presented = mUsedHead->PresentLight(effect, st->GetParticleTemplate(), time, infinite);
 
-	if (!infinite && mUsedHead && mUsedHead->GetEndTime() - BSE_TIME_EPSILON <= time) {
+	if ( !infinite && mUsedHead && mUsedHead->Expired( time ) ) {
 		rvParticle* expired = mUsedHead;
 		expired->Destroy();
 		if (mFreeHead == expired) {

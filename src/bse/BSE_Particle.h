@@ -118,6 +118,7 @@ class rvSegmentTemplate;
 #define PTFLAG_HAS_LINEHIT			BIT( 26 )
 #define PTFLAG_INITED				BIT( 27 )
 #define PTFLAG_TRAILING_LINE		BIT( 28 )
+#define PTFLAG_RAVEN_CLOCK			BIT( 29 )
 
 // ==============================================
 // Particle types (from multiple elements)
@@ -162,10 +163,17 @@ public:
 				void			SetPrev( rvParticle *prev ) { mPrev = prev; }
 				rvParticle		*GetPrev( void ) const { return( mPrev ); }
 
-	ID_INLINE   float			GetDuration( void ) const { return( mEndTime - mStartTime ); }
-				void			ExtendLife( float time ) { mEndTime = time; }	
-				bool			Expired( float time ) const { return( time >= mEndTime - BSE_TIME_EPSILON ); }
-	
+	ID_INLINE   float			GetDuration( void ) const { return( mEndTime - mStartTime );
+	}
+
+	void ExtendLife( float time ) {
+		mEndTime = time;
+	}
+
+	bool Expired( float time ) const {
+		return openq4::bse::ParticleExpired( time, mEndTime, BSE_TIME_EPSILON, GetFlag( PTFLAG_RAVEN_CLOCK ) );
+	}
+
 				void			CalcImpactPoint( idVec3 &endPos, const idVec3 &origin, const idVec3 &motion, const idBounds &bounds, const idVec3 &normal );
 				void			SetOriginUsingEndOrigin( rvBSE *effect, rvParticleTemplate *pt, idVec3 *normal, idVec3 *centre );
 				void			HandleEndOrigin( rvBSE *effect, rvParticleTemplate *pt, idVec3 *normal = NULL, idVec3 *centre = NULL );

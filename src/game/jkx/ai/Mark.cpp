@@ -206,8 +206,7 @@ void jkxMark::Dying( ) {
 void jkxMark::Think( ) {
 	jkxNPC::Think( );
 	if ( !gameLocal.isMultiplayer && Second( ) && spawnArgs.FindKey( "snd_motor" ) ) {
-		jkx::UpdateMotorLoop(
-			*this, jkx::MovingLoop( health > 0 && !IsHidden( ) && !IsFrozenSolid( ), move.fl.moving, false, false ) );
+		jkx::UpdateMotorLoop( *this, jkx::MovingLoop( health > 0 && !IsFrozenSolid( ), move.fl.moving, false, false ) );
 	}
 	if ( !gameLocal.isMultiplayer && aifl.dead && !IsHidden( ) && !Second( ) ) {
 		Dying( );

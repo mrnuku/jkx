@@ -19,6 +19,7 @@ from pathlib import Path
 import build_retained_screens as ui
 from jkx_controls import controls_document, cursor_document, failure_document, siege_document
 from jkx_mission_select import mission_loadout_document, mission_select_document
+from jkx_network import network_document
 from jkx_player_setup import arena_popup_document, force_allocation_document, player_setup_document
 from jkx_saber_campaign import saber_campaign_document
 from jkx_saber_setup import saber_setup_document
@@ -176,6 +177,7 @@ JKX_DOCUMENTS = {
     "classic_objectives.rui": lambda: siege_document(objectives=True),
     "mission_loadout.rui": mission_loadout_document,
     "mission_select.rui": mission_select_document,
+    "arena_network.rui": network_document,
     "arena_popup.rui": arena_popup_document,
     "force_allocation.rui": force_allocation_document,
     "player_setup.rui": player_setup_document,

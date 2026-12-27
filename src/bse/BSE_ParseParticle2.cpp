@@ -1349,6 +1349,11 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			return true;
 		}
 
+		// An explicit Raven particle directive selects FX_Add's lifetime
+		// contract. Do not infer this from effect names or asset paths.
+		if ( !token.Icmpn( "raven", 5 ) ) {
+			SetFlag( true, PTFLAG_RAVEN_CLOCK );
+		}
 		if (!token.Icmp("windDeviationAngle")) {
 			mWindDeviationAngle = src->ParseFloat();
 		}

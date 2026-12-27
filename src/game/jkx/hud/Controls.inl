@@ -157,6 +157,20 @@ static bool ControlSlider( const idStr &slot, float &fraction, bool press ) {
 
 #include "../mp/hud/Proposal.inl"
 #include "PauseArena.inl"
+
+// Menus_HandleOOBClick runs onClose, never onESC or its deferred video
+// action. A popup retains input even when its painted bounds are smaller.
+static bool OutsideControls( const char *op, bool setup ) {
+	if ( !MenuEqual( op, "click" ) && !MenuEqual( op, "rightclick" ) && !MenuEqual( op, "middleclick" ) ) {
+		return false;
+	}
+	const idDict &page = *controls.page;
+	const idVec4  rect = page.GetVec4( setup ? "setup_rect" : "rect" );
+	return MenuDismiss( page.GetBool( setup ? "setup_outofboundsclick" : "outofboundsclick" ),
+						page.GetBool( setup ? "setup_popup" : "popup" ), controls.x, controls.y, rect.x, rect.y, rect.z,
+						rect.w );
+}
+
 #include "Pause.inl"
 #include "../mp/hud/Rules.inl"
 
@@ -310,6 +324,14 @@ void ControlsCommand( const idCmdArgs &args ) {
 			controls.y = MenuCursor( controls.y, atoi( args.Argv( 3 ) ), 480 );
 		}
 		PauseInput( op, args.Argc( ) == 3 && MenuEqual( args.Argv( 2 ), "ctrl" ) );
+		return;
+	}
+	if ( OutsideControls( op, false ) ) {
+		SetupCue( "controls_onclose" );
+		BackControls( );
+		if ( controls.pause && controls.page && MenuEqual( op, "click" ) ) {
+			PauseInput( op, false );
+		}
 		return;
 	}
 	if ( !idStr::Icmp( op, "move" ) ) {

@@ -186,6 +186,20 @@ def check_controls(game):
                 asset = f"textures/{title}/gfx/menus/cursor{index + 1}." + ("jpg" if index else "tga")
                 if asset.encode() not in data:
                     raise ValueError(f"Missing retail cursor layer {asset}")
+        name = "guis/hud/arena_network.rui"
+        data = package.read(name)
+        if data != (ROOT / "content/jkx" / name).read_bytes():
+            raise ValueError("Stale Classic network overlay")
+        network = json.loads(data[data.index(b"{"):])
+        states = {b["id"]: b["value"] for b in network["bindings"]}
+        for node, (key, top) in zip(network["root"]["children"], (("lag", 336), ("net", 432)), strict=True):
+            props = node["properties"]
+            rect = tuple(round(props[k]["value"] * dim / 100) for k, dim in
+                         zip(("left", "top", "width", "height"), (640, 480, 640, 480)))
+            if (node["id"] != key or rect != (592, top, 48, 48)
+                    or states[key + ".show"]["args"][0] != {"state": key}
+                    or states[key + ".image"] != {"state": key + "Image"}):
+                raise ValueError(f"Incorrect Classic network overlay or shared visibility on {key}")
         name = "guis/hud/arena_popup.rui"
         data = package.read(name)
         if data != (ROOT / "content/jkx" / name).read_bytes():
@@ -301,6 +315,15 @@ def check_controls(game):
             for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):
                 if not fields[key + "_text"]:
                     raise ValueError(f"Missing {title}{mode} {key} label")
+            strips = {key: value for key, value in fields.items() if key.endswith("_strip")}
+            expected_strips = {"jk2sp": 35, "jk2mp": 34, "jk3sp": 27, "jk3mp": 34}
+            if (len(strips) != expected_strips[title + mode]
+                    or any("setup_" + target not in fields for target in strips.values())
+                    or strips["setup44_strip"] != ("highlight2" if title + mode == "jk2mp" else "highlight1")):
+                raise ValueError(f"{title}{mode} Setup mouseEnter strip target")
+            for key in ("outofboundsclick", "setup_outofboundsclick"):
+                if (fields.get(key) == "1") != (mode == "mp"):
+                    raise ValueError(f"{title}{mode} {key}")
             if int(fields["setup_count"]) != 63 or "setup30_text2" not in fields:
                 raise ValueError(f"Incomplete {title}{mode} Setup confirmation")
             for row, command in ((6, "s_volume"), (7, "s_musicvolume"), (19, "ui_r_mode"),

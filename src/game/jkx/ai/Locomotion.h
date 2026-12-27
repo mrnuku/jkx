@@ -31,6 +31,12 @@ constexpr float ScriptCommandSpeed( float speed, bool backward, bool walking, bo
 	return backward && !walking && grounded ? speed * 0.75f : speed;
 }
 
+// ClientAlterSpeed replaces the forward command before evaluating the
+// backpedal penalty. A forced axis gets its own test in ApplyScriptInputSP.
+constexpr bool RouteBackpedalSP( int forward, int forcedForward ) {
+	return !forcedForward && forward < 0;
+}
+
 // NPC_CheckCombatMove separates the direction of travel from the view.
 // A watch order on the goal itself doesn't require a strafe.
 constexpr bool CombatMove( bool slide, bool enemyGoal, int goal, int watch ) {

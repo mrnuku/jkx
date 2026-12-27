@@ -1024,7 +1024,12 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 												 !command.string->Icmp( EV_HeavyRightFoot.GetName( ) ) );
 			const bool			  step =
 				heavy || command.type == FC_FOOTSTEP || command.type == FC_LEFTFOOT || command.type == FC_RIGHTFOOT;
-			if ( !owner.Accepts( upperSound || upperEffect, command.type == FC_SOUND_LOWER, step ) ) {
+			// Both SP CG_Player paths return on EF_NODRAW before sampling
+			// model cues. Q4 still services hidden movement and triggered
+			// animations, including gameplay events and AI footstep callbacks.
+			const bool hiddenCampaign = !gameLocal.isMultiplayer && ent && ent->IsHidden( ) &&
+										ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( idActor::Type );
+			if ( !owner.Accepts( upperSound || upperEffect, command.type == FC_SOUND_LOWER, step, hiddenCampaign ) ) {
 				continue;
 			}
 

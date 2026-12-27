@@ -246,7 +246,8 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			return;
 		}
 		spawnArgs.SetFloat( "wait", ScriptWaitMilliseconds( *this ) ? wait * 0.001f : wait );
-	} else if ( !idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) ) {
+	} else if ( !idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) ||
+				( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_MISSIONSTATUSTIME" ) ) ) {
 		if ( !gameLocal.isMultiplayer ) {
 			// Despite the editor's seconds label, Q3_SetDelayScriptTime adds
 			// the integer directly to level.time. Only NPCs consume this field.
@@ -255,7 +256,18 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 				idThread::ReturnInt( 0 );
 				return;
 			}
-			spawnArgs.SetInt( "delayScriptTime", int( deadline ) );
+			if ( !idStr::Icmp( field, "SET_MISSIONSTATUSTIME" ) ) {
+				// cg.missionStatusDeadTime belongs to the local campaign, even
+				// when an NPC or a target runner issues the command.
+				idPlayer *local = gameLocal.GetLocalPlayer( );
+				if ( !local ) {
+					idThread::ReturnInt( 0 );
+					return;
+				}
+				local->spawnArgs.SetInt( "missionStatusDeadTime", int( deadline ) );
+			} else {
+				spawnArgs.SetInt( "delayScriptTime", int( deadline ) );
+			}
 		} else {
 			gameLocal.Warning( "SET_DELAYSCRIPTTIME is unsupported in Academy MP" );
 		}
