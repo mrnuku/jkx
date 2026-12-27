@@ -102,6 +102,7 @@ bool OpenPause( ) {
 	controls.parent = true;
 	controls.siege	= PauseSiege( );
 	controls.row	= controls.multiplayer ? -1 : 5;
+	ControlFocusCue( -1, controls.row );
 	return true;
 }
 
@@ -207,6 +208,7 @@ static bool PausePopupInputMP( const char *op ) {
 		controls.row	 = BallotRowMP( controls.row, previous ? -1 : 1 );
 	} else if ( ( click || MenuEqual( op, "enter" ) ) && BallotRowMP( controls.row, 0 ) >= 0 ) {
 		const int row = controls.row;
+		SetupCue( va( "vote%d_sound", row ) );
 		CloseControls( );
 		BallotAction( row );
 	}
@@ -242,10 +244,13 @@ static void PauseInput( const char *op, bool control ) {
 				BackControls( );
 			}
 		}
-		controls.row = PauseHit( );
+		const int hit = PauseHit( );
 		if ( move ) {
+			ControlFocusCue( controls.row, hit );
+			controls.row = hit;
 			return;
 		}
+		controls.row = hit;
 	}
 	const bool previous = MenuEqual( op, "up" ) || MenuEqual( op, "previous" ) || MenuEqual( op, "wheelup" );
 	if ( previous || MenuEqual( op, "next" ) || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
@@ -253,6 +258,7 @@ static void PauseInput( const char *op, bool control ) {
 		if ( controls.quit && controls.multiplayer ) {
 			const int next =
 				StepLeave( controls.row - QuitFirst, previous ? -1 : 1, controls.quit, CanRestartMatch( ) );
+			ControlFocusCue( controls.row, next < 0 ? -1 : QuitFirst + next );
 			controls.row = next < 0 ? -1 : QuitFirst + next;
 			return;
 		}
@@ -266,6 +272,7 @@ static void PauseInput( const char *op, bool control ) {
 		for ( int i = 0; i < count; ++i ) {
 			column = StepControl( column, previous ? -1 : 1, count );
 			if ( PauseAvailable( PauseItem( column ) ) ) {
+				ControlFocusCue( controls.row, PauseItem( column ) );
 				controls.row = PauseItem( column );
 				break;
 			}
@@ -276,6 +283,7 @@ static void PauseInput( const char *op, bool control ) {
 	if ( ( !click && !MenuEqual( op, "enter" ) ) || !PauseAvailable( row ) ) {
 		return;
 	}
+	SetupCue( row >= QuitFirst ? va( "quit%d_sound", row - QuitFirst ) : va( "pause%d_sound", row ) );
 	ActivatePause( row );
 }
 

@@ -2545,6 +2545,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL150.** [Outcast RmlUi artwork, arena feedback and FX](../jkx-presentation-source-inventory.md#xl150-outcast-emblem), [script task ownership](../jkx-mission-source-inventory.md#xl150-receiver-ownership) and [Tavion’s ground ripples](../jkx-jedi-source-inventory.md#xl150-ground-ripples) passed focused checks. Refresh the duelists before grouped Vulkan checks. Child RUN and CAMERA joins remain open.
 
+**XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
+
 <!-- JKX XL begin -->
 <!-- XL schedule 8f7da8775cddc5b7245306721b717d5d3049590843e11105e2aca7371861151c -->
 

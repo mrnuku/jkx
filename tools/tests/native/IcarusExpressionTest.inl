@@ -490,6 +490,173 @@ static void TestIcarusActorBehaviorNames( ) {
 	}
 }
 
+static void TestIcarusTaskCamera( ) {
+	using namespace ravenIcarus;
+	// A repeated RUN may load the same leaf once, but both occurrences must
+	// execute inside the issuing group. CAMERA returns before the mover joins.
+	unsigned char root[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	unsigned char middle[ 128 ];
+	unsigned char leaf[ 512 ];
+	memcpy( middle, root, 8 );
+	memcpy( leaf, root, 8 );
+	const int middleEnd = AddIcarusRunFixtureText( middle, 8, ID_RUN, "scenes/end" );
+	int		  leafEnd	= AddIcarusLoopFixtureBlock( leaf, 8, ID_MOVE, 5 );
+	leafEnd				= AddCameraFixtureTypedFloat( leaf, leafEnd, TK_VECTOR, float( TK_VECTOR ) );
+	for ( int value : { 64, 0, 0, 500 } ) {
+		leafEnd = AddIcarusLoopFixtureNumber( leaf, leafEnd, float( value ) );
+	}
+	const int camera = leafEnd;
+	leafEnd			 = AddIcarusLoopFixtureBlock( leaf, leafEnd, ID_SET, 2 );
+	leafEnd			 = AddCameraFixtureText( leaf, leafEnd, "SET_CAMERA_GROUP" );
+	leafEnd			 = AddCameraFixtureText( leaf, leafEnd, "squad" );
+	leafEnd			 = AddIcarusLoopFixtureBlock( leaf, leafEnd, ID_CAMERA, 3 );
+	leafEnd			 = AddIcarusLoopFixtureNumber( leaf, leafEnd, float( TYPE_ZOOM ) );
+	leafEnd			 = AddIcarusLoopFixtureNumber( leaf, leafEnd, 80 );
+	leafEnd			 = AddIcarusLoopFixtureNumber( leaf, leafEnd, 750 );
+	auto load		 = []( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
+		auto *files = static_cast<icarusRunFixture_t *>( context );
+		if ( strcmp( path, "scripts/scenes/middle.ibi" ) ) {
+			return LoadIcarusRunFixture( path, bytes, maximumBytes, &files[ 1 ] );
+		}
+		if ( files[ 0 ].length > maximumBytes ) {
+			return false;
+		}
+		++files[ 0 ].loads;
+		bytes.SetNum( files[ 0 ].length );
+		memcpy( bytes.Ptr( ), files[ 0 ].bytes, files[ 0 ].length );
+		return true;
+	};
+	for ( int mode = 0; mode < 3; ++mode ) {
+		for ( bool mixed : { false, true } ) {
+			int end = AddIcarusRunFixtureText( root, 8, ID_TASK, "take" );
+			if ( mixed ) {
+				end = AddIcarusRunFixtureText( root, end, ID_RUN, "scenes/middle" );
+				end = AddIcarusRunFixtureText( root, end, ID_RUN, "scenes/middle" );
+			} else {
+				memcpy( root + end, leaf + camera, leafEnd - camera );
+				end += leafEnd - camera;
+			}
+			end = AddIcarusLoopFixtureBlock( root, end, ID_BLOCK_END, 0 );
+			end = AddIcarusRunFixtureText( root, end, ID_DO, "take" );
+			end = AddIcarusRunFixtureText( root, end, ID_USE, "bell" );
+			end = AddIcarusRunFixtureText( root, end, ID_WAIT, "take" );
+			end = AddIcarusRunFixtureText( root, end, ID_USE, "done" );
+			icarusView_t		view;
+			icarusTranslation_t result;
+			testFile_t			file;
+			char				failure[ 512 ];
+			uint64_t			work	= 100000;
+			icarusRunFixture_t	files[] = { { middle, middleEnd, 0 }, { leaf, leafEnd, 0 } };
+			Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "camera", &file, result, failure, work, load,
+												  files, NULL, NULL, false, false, mode == 2 ) &&
+					   files[ 0 ].loads == int( mixed ) && files[ 1 ].loads == int( mixed ),
+				   "CAMERA or nested RUN rejected inside a task" );
+			file.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *move   = "owner.setKey( \"script_move_task\", \"camera_8\" )";
+			const char *group =
+				mode == 2 ? "SERVER_UNSUPPORTED SET_CAMERA_GROUP" : "sys.jkxCameraGroup( owner, \"squad\" )";
+			const char *zoom = mode == 2 ? "SERVER_UNSUPPORTED CAMERA" : "sys.jkxCameraZoom( 80.000, 0.750 )";
+			const char *at	 = script;
+			for ( int i = 0; i < ( mixed ? 2 : 1 ); ++i ) {
+				if ( mixed && at ) {
+					at = strstr( at, move );
+				}
+				at = at ? strstr( at, group ) : NULL;
+				at = at ? strstr( at, zoom ) : NULL;
+			}
+			const char *bell = at ? strstr( at, "owner.useNamedTarget( \"bell\"" ) : NULL;
+			const char *join = bell ? strstr( bell, "owner.getKey( \"script_move_task\" ) == \"camera_8\"" ) : NULL;
+			const char *done = bell ? strstr( bell, "owner.useNamedTarget( \"done\"" ) : NULL;
+			Check( done && ( mixed ? join && join < done : !join ) &&
+					   ( mode != 2 ||
+						 ( !strstr( script, "sys.jkxCameraGroup(" ) && !strstr( script, "sys.jkxCameraZoom(" ) ) ),
+				   "CAMERA lost a child assignment, delayed the task, or started a server camera" );
+		}
+	}
+}
+
+static void TestIcarusArenaCamera( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = AddIcarusLoopFixtureBlock( bytes, 8, ID_CAMERA, 7 );
+	end						   = AddIcarusLoopFixtureNumber( bytes, end, float( TYPE_SHAKE ) );
+	for ( int i = 0; i < 2; ++i ) {
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 16777216.0f );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 1 );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 2 );
+	}
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_CAMERA, 2 );
+	end = AddIcarusLoopFixtureNumber( bytes, end, float( TYPE_PATH ) );
+	end = AddCameraFixtureText( bytes, end, "scenes/camera" );
+	end = AddIcarusRunFixtureText( bytes, end, ID_USE, "continue_arena" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	icarusRunFixture_t	child = { };
+	testFile_t			file;
+	char				failure[ 512 ];
+	uint64_t			work = 100000;
+	Check( view.Open( bytes, end, bspSettings_t( ), true ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "shake", &file, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
+			   !child.loads,
+		   "Server camera required a campaign path" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *draws  = strstr( script, "sys.random( 1 );\n\tsys.random( 1 );" );
+	const char *shake  = draws ? strstr( draws, "SERVER_UNSUPPORTED CAMERA" ) : NULL;
+	const char *path   = shake ? strstr( shake + 1, "SERVER_UNSUPPORTED CAMERA" ) : NULL;
+	Check( path && strstr( path, "owner.useNamedTarget( \"continue_arena\"" ) &&
+			   !strstr( script, "sys.jkxCameraShake(" ) && !strstr( script, "sys.jkxCameraSample(" ),
+		   "Server camera lost RANDOM draws, played a campaign camera, or blocked continuation" );
+}
+
+static void TestIcarusVoiceLoopJoin( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "cue" );
+	end						   = AddIcarusLoopFixtureBlock( bytes, end, ID_SOUND, 2 );
+	end						   = AddCameraFixtureText( bytes, end, "CHAN_VOICE" );
+	end						   = AddCameraFixtureText( bytes, end, "sound/jan.wav" );
+	end						   = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+	end						   = AddCameraFixtureText( bytes, end, "SET_LOOPSOUND" );
+	end						   = AddCameraFixtureText( bytes, end, "sound/hum.wav" );
+	end						   = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+	end						   = AddIcarusRunFixtureText( bytes, end, ID_DO, "cue" );
+	end						   = AddIcarusRunFixtureText( bytes, end, ID_USE, "bell" );
+	end						   = AddIcarusRunFixtureText( bytes, end, ID_WAIT, "cue" );
+	auto sample = []( const char *name, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ], void *context ) {
+		if ( mode != ICARUS_SOUND_LOOP ) {
+			return TestIcarusVoiceSample( name, offset, mode, path, context );
+		}
+		idStr::Copynz( path, "sound/hum", sizeof( path ) );
+		return !strcmp( name, "sound/hum.wav" );
+	};
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusVoiceFixture_t cue = { mode == 2 ? ICARUS_SOUND_ARENA : ICARUS_SOUND_DEFAULT, 0, false };
+		icarusView_t		 view;
+		icarusTranslation_t	 result;
+		testFile_t			 file;
+		char				 failure[ 512 ];
+		uint64_t			 work = 100000;
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "talk", &file, result, failure, work,
+											  LoadIcarusRunFixture, NULL, sample, &cue, false, false, mode == 2 ) &&
+				   cue.calls == 1,
+			   "Detached voice and ambient loop task failed" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *voice =
+			strstr( script, "owner.setKey( \"script_voice_talk_8\", owner.getKey( \"voiceTaskToken\" )" );
+		const char *loop = voice ? strstr( voice, "owner.jkxLoopSound( \"sound/hum\" )" ) : NULL;
+		const char *bell = loop ? strstr( loop, "owner.useNamedTarget( \"bell\"" ) : NULL;
+		Check( bell && !strstr( script, "thread icarus_talk_task_8" ) &&
+				   strstr( bell, "owner.jkxVoicePlaying( owner.getFloatKey( \"script_voice_talk_8\" )" ),
+			   "SET_LOOPSOUND blocked voice dispatch or lost its delayed join" );
+	}
+}
+
 static void TestIcarusRunTaskChannels( ) {
 	using namespace ravenIcarus;
 	unsigned char root[ 768 ]  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -684,6 +851,9 @@ static void TestIcarusTaskPlacement( ) {
 }
 
 static void TestIcarusExpressions( ) {
+	TestIcarusTaskCamera( );
+	TestIcarusArenaCamera( );
+	TestIcarusVoiceLoopJoin( );
 	TestIcarusTaskPlacement( );
 	TestIcarusLiveActorOperands( );
 	TestIcarusRunTaskChannels( );

@@ -3078,6 +3078,12 @@ void idGameLocal::MapRestart( int instance ) {
 				( !keyval->GetKey().Icmp( "si_pure" ) || !keyval->GetKey().Icmp( "si_map" ) ) ) {
 				break;
 			}
+			// A same-map arena rules change can select a different snapshot
+			// revision. Recheck client capability before publishing relics.
+			if ( gameTitle != jkx::TITLE_UNSET && !keyval->GetKey( ).Icmp( "si_jkRules" ) &&
+				 keyval->GetValue( ).Icmp( keyval2->GetValue( ) ) ) {
+				break;
+			}
 //RAVEN BEGIN
 			//asalmon: need to restart if the game type has changed but the map has not cause someone could be connecting
 			// openQ4: si_ruleset swaps the entity definition overlay, which only a full load applies

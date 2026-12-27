@@ -478,7 +478,9 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		}
 	}
-	if ( scoped ) {
+	// CG_DrawCrosshair suppresses modes 1 and 2 even without battery
+	// power. Mode 3 amplifies light without obstructing the weapon sight.
+	if ( scoped || ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "binoculars_active" ) ) ) {
 		return;
 	}
 	if ( viewed && !observing && cg_crosshairHealth.GetBool( ) ) {

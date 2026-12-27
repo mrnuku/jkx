@@ -3,6 +3,7 @@
 
 namespace jkx {
 bool ProposalMapMP( int index );
+bool ProposalFreeModeMP( int mode );
 
 enum class voteModeMP_t {
 	INVALID,

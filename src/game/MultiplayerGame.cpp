@@ -14789,6 +14789,21 @@ void idMultiplayerGame::ExecuteVote( void ) {
 	}
 	bool needRestart;
 	ClearVote();
+	const int freeRules = vote == VOTE_GAMETYPE ? VoteFreeRulesMP( voteValue.c_str( ) ) : -1;
+	if ( freeRules >= 0 ) {
+		const char *arena = VoteFreeMapMP( freeRules );
+		if ( !arena ) {
+			return;
+		}
+		// Commit the rules and supporting map together. The selector also
+		// controls which objective fields the new map's snapshots carry.
+		si_map.SetString( arena );
+		si_gameType.SetString( MPGameTypeName( GAME_DM ) );
+		jkx::si_jkRules.SetInteger( freeRules );
+		CorrectDuelVoteLimit( MPGameTypeName( GAME_DM ) );
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
+		return;
+	}
 	const bool powerDuel	= voteValue == "PowerDuel";
 	const bool duelSelector = vote == VOTE_GAMETYPE && ( powerDuel || voteValue == "Duel" ) &&
 							  gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
@@ -29398,6 +29413,22 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 				  ( !idStr::Icmp( szArg1, "g_gametype" ) ||
 					( academyVote && ( !idStr::Icmp( szArg1, "gt" ) || !idStr::Icmp( szArg1, "mode" ) ) ) ) ) ) {
 		if ( arenaTarget && ( academyVote || !idStr::Icmp( szArg1, "g_gametype" ) ) ) {
+			// A packed DM index cannot distinguish the two relic modes or
+			// request a return to ordinary FFA from either of them.
+			if ( !idStr::Cmp( szArg2, "1" ) || ( academyVote && !idStr::Icmp( szArg2, "holocron" ) ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "Holocron" );
+				return;
+			}
+			if ( !idStr::Cmp( szArg2, "2" ) || ( academyVote && !idStr::Icmp( szArg2, "jm" ) ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "JediMaster" );
+				return;
+			}
+			if ( gameLocal.serverInfo.GetInt( "si_jkRules" ) &&
+				 ( !idStr::Cmp( szArg2, "0" ) ||
+				   ( academyVote && ( !idStr::Icmp( szArg2, "ffa" ) || !idStr::Icmp( szArg2, "dm" ) ) ) ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "FFA" );
+				return;
+			}
 			if ( academyVote && ( !idStr::Cmp( szArg2, "4" ) || !idStr::Icmp( szArg2, "powerduel" ) ) ) {
 				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "PowerDuel" );
 				return;
@@ -30244,6 +30275,18 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 			break;
 		}
 		case VOTE_GAMETYPE: {
+			const int freeRules = VoteFreeRulesMP( value );
+			if ( freeRules >= 0 ) {
+				if ( !VoteFreeMapMP( freeRules ) ) {
+					gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41801" );
+					return;
+				}
+				ServerStartVote( clientNum, voteIndex, value );
+				const int	first = gameLocal.gameTitle == jkx::GAME_JK2 ? 90069603 : 91209603;
+				const char *mode  = common->GetLocalizedString( va( "#str_%d", first + freeRules ) );
+				ClientStartVote( clientNum, va( common->GetLocalizedString( "#str_104258" ), mode ) );
+				break;
+			}
 			const bool power = !idStr::Cmp( value, "PowerDuel" );
 			const bool siege = !idStr::Cmp( value, "Siege" );
 			if ( siege || power || !idStr::Cmp( value, "Duel" ) ) {

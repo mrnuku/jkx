@@ -449,6 +449,8 @@ static bool SetupInput( const char *op ) {
 	}
 	controls.dragging = false;
 	if ( move || click || right || middle ) {
+		const int oldFocus = s.focus;
+		const int oldBar   = controls.row;
 		controls.pointer = true;
 		controls.row	 = -1;
 		s.focus			 = -1;
@@ -473,6 +475,8 @@ static bool SetupInput( const char *op ) {
 			}
 		}
 		if ( move ) {
+			ControlFocusCue( oldFocus, s.focus );
+			ControlFocusCue( oldBar, controls.row );
 			return true;
 		}
 	}
@@ -504,7 +508,9 @@ static bool SetupInput( const char *op ) {
 							 ? controls.page->FindKeyIndex( i == 34 ? "setup_back_group" : va( "setup%d_group", i ) )
 							 : -1;
 		}
-		s.focus = SetupFocusStep( order, SetupRows, s.focus, up ? -1 : 1 );
+		const int next = SetupFocusStep( order, SetupRows, s.focus, up ? -1 : 1 );
+		ControlFocusCue( s.focus, next );
+		s.focus = next;
 		return true;
 	}
 	const int row = s.focus;

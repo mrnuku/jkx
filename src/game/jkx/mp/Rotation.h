@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// Outcast checks the explicit .arena tokens. OpenJK Academy also admits
+// Jedi Master on FFA maps, supplying its missing saber at a player start.
+constexpr bool FreeArenaMP( int rules, bool academy, bool ffa, bool holocron, bool master ) {
+	return ffa && ( rules == 0 || ( rules == 1 && holocron ) || ( rules == 2 && ( master || academy ) ) );
+}
+
 // G_RefreshNextMap walks forward, wraps once and restarts if this is
 // the only map for the game type. Installed ordinals may have gaps.
 constexpr bool EarlierArenaMP( int current, int candidate, int best ) {

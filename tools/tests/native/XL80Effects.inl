@@ -1,5 +1,20 @@
 #include "src/bse/ParticleMath.h"
 #include "src/game/jkx/weapon/ThermalCylinder.h"
+#include "src/game/jkx/gamesys/Optics.h"
+#include "src/game/jkx/common/gamesys/EffectFlash.h"
+#include "src/game/jkx/sp/vehicle/WalkerDriver.h"
+
+// The legacy side alternate has no per-primitive 400-unit echo cull.
+static_assert( jkx::WalkerBarrelSP( true, true ) == 4 && jkx::WalkerBarrelSP( true, false ) == 3 );
+static_assert( jkx::FlashEcho( true, 500 * 500, .5f ) && !jkx::FlashEcho( false, 500 * 500, .5f ) );
+static_assert( jkx::FlashScale( 500.f, 1.f ) > 0 && jkx::FlashScale( 500.f, .4f ) == 0 );
+
+static_assert( jkx::ToggleOpticsSP( true, false, true, false ) );
+static_assert( !jkx::ToggleOpticsSP( false, false, true, false ) );
+static_assert( jkx::ToggleOpticsSP( false, true, true, false ) );
+static_assert( !jkx::ToggleOpticsSP( true, false, true, true ) );
+static_assert( !jkx::ToggleOpticsSP( false, true, true, true ) );
+static_assert( jkx::ToggleOpticsSP( true, false, false, true ) );
 
 // Scepter slam schedules two unconditional ripples and two close-up rings.
 static_assert( jkx::ImpactDelayJK3( 1, 2, 0, 700 ) == 350 );

@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Refresh both titles’ Controls assets for the original highlight positions, focus order and menu sounds. Keyboard navigation now reaches the tabs and menu buttons.
 - Classic menus open reliably again. Refresh Outcast controls to see the rotating emblem in the campaign and multiplayer Rules pages.
 - Matching multiplayer builds show rate-limited snapshots in yellow and preserve Academy vehicle lock timing on remote clients.
 - Create Server restores the original animated roster highlights and difficulty frames. Refresh converted menus for the Outcast skill graphic.

@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// The SP client console can toggle the view directly. Only the server
+// inventory commands require an item. A lit thrown saber blocks entry.
+constexpr bool ToggleOpticsSP( bool direct, bool held, bool entering, bool thrown ) {
+	return ( direct || held ) && !( entering && thrown );
+}
+
 constexpr float OpticFraction( float value ) {
 	return value < 0.f ? 0.f : value > 1.f ? 1.f : value;
 }

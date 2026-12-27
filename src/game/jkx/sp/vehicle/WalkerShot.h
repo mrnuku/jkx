@@ -33,7 +33,10 @@ inline void BindWalkerShotSP( idProjectile &shot, gameTitle_t title, int index )
 	if ( index < 3 ) {
 		shot.spawnArgs.Set( "title", jkx::GameTitleName( title ) );
 		shot.spawnArgs.Set( "def_bolt", title == jkx::GAME_JK3 ? "academy_atst_bolt" : "atst_bolt" );
-	} else if ( index == 4 && !gameLocal.isMultiplayer ) {
+	} else if ( index == WalkerBarrelSP( true, true ) && !gameLocal.isMultiplayer ) {
+		// CG_MissileHitWall and CG_MissileHitPlayer both run the same
+		// uncapped flash pair. Configurable weapons carry their own graph.
+		shot.spawnArgs.Set( "impact_flash", "effects/atst/side_alt_explosion.efx" );
 		// CG_Missile draws the launcher model only on WP_ATST_SIDE's alternate
 		// shot. The walker owns this presentation even with a mixed-title pilot.
 		const jkx::gameVariant_t variant = jkx::GameVariant( title, false );

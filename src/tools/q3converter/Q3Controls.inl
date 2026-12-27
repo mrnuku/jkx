@@ -474,14 +474,25 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	controlsBank_t bank	 = CONTROL_MOVEMENT;
 	idStr		   slot;
 	bool		   button = false;
-	if ( section == CONTROL_MOVEMENT && !multiplayer && item.FindKey( "actionSound" ) ) {
+	if ( section == CONTROL_MOVEMENT && ( !group.Icmp( "highlights" ) || name.Find( "controlbutton", false ) >= 0 ) &&
+		 ( !name.Icmpn( "highlight", 9 ) || !name.Right( 5 ).Icmp( "_glow" ) ) ) {
+		// MouseEnter names a separate strip. It can start to the left of the
+		// input rectangle and does not have to follow the binding row order.
+		const float border = page.GetInt( "border" ) ? page.GetFloat( "bordersize", "1" ) : 0;
+		page.SetVec4( "rollover_" + name, MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "rect" ), border, 0 ) );
+		return true;
+	}
+	if ( section == CONTROL_MOVEMENT && !multiplayer ) {
 		// The sidebar retains its pause geometry, but each destination page
 		// supplies its own actions, including Academy's saber shutdown on Exit.
 		idStr pause;
 		bool  backing;
 		PauseSlot( name, false, pause, backing );
 		if ( !pause.IsEmpty( ) && !backing ) {
-			page.Set( "controls_" + pause + "_sound", item.GetString( "actionSound" ) );
+			page.SetInt( "controls_" + pause + "_order", item.GetInt( "order" ) );
+			if ( item.FindKey( "actionSound" ) ) {
+				page.Set( "controls_" + pause + "_sound", item.GetString( "actionSound" ) );
+			}
 		}
 	}
 	if ( section != CONTROL_MOVEMENT ) {
@@ -577,6 +588,14 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			return true;
 		}
 	}
+	if ( section == CONTROL_MOVEMENT ) {
+		page.SetInt( slot + "_order", item.GetInt( "order" ) );
+		if ( item.FindKey( "glow" ) ) {
+			page.SetVec4( slot + "_glow", item.GetVec4( "glow" ) );
+		} else if ( item.FindKey( "strip" ) ) {
+			page.Set( slot + "_strip", item.GetString( "strip" ) );
+		}
+	}
 	if ( !button && ( section == CONTROL_SETUP || section == CONTROL_VIDWARN ) ) {
 		SetupActionFields( item, page, slot );
 	}
@@ -657,8 +676,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 	bool	   inItem = false;
 	idStr	   soundEvent;
 	bool	   mouseEnter = false;
-	const bool readSound = section == CONTROL_MOVEMENT || section == CONTROL_SETUP || section == CONTROL_DRIVER ||
-						   section == CONTROL_VIDWARN;
+	int		   order	  = 0;
 	idDict	   item;
 	while ( depth && lexer.ReadToken( &token ) ) {
 		token.ToLower( );
@@ -703,6 +721,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 			item.Clear( );
+			item.SetInt( "order", order++ );
 			inItem = true;
 			++depth;
 			continue;
@@ -715,11 +734,11 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		}
 		// Retain the cue on its owning event. A play inside a hidden
 		// focus or rollover script is not a button activation.
-		if ( readSound && inItem && depth == 2 && token == "action" ) {
+		if ( inItem && depth == 2 && token == "action" ) {
 			soundEvent = "actionSound";
 		} else if ( section == CONTROL_SETUP && depth == 1 && token == "onopen" ) {
 			soundEvent = token;
-		} else if ( readSound && depth == 1 && ( token == "onesc" || token == "onclose" ) ) {
+		} else if ( depth == 1 && ( token == "onesc" || token == "onclose" ) ) {
 			soundEvent = token;
 			if ( section == CONTROL_MOVEMENT ) {
 				soundEvent = "controls_" + soundEvent;
@@ -737,12 +756,13 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				const idStr shader =
 					cue == "sub_select" ? title + "/hud_select" : "sound/" + title + "/interface/" + cue;
 				( inItem ? item : page ).Set( soundEvent, shader );
-			} else if ( section == CONTROL_MOVEMENT && cue == "sound/weapons/saber/saberoff" ) {
+			} else if ( cue == "sound/weapons/saber/saberoff" ) {
 				( inItem ? item : page ).Set( soundEvent, "sound/" + title + "/weapons/saber/saberoff" );
 			}
 			continue;
 		}
-		if ( section == CONTROL_SETUP && inItem && depth == 2 && token == "mouseenter" ) {
+		if ( ( section == CONTROL_SETUP || section == CONTROL_MOVEMENT ) && inItem && depth == 2 &&
+			 token == "mouseenter" ) {
 			mouseEnter = true;
 		}
 		if ( mouseEnter && depth == 3 && token == "show" ) {
@@ -751,12 +771,15 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 			target.ToLower( );
-			if ( !target.Cmpn( "highlight", 9 ) && idStr::IsNumeric( target.c_str( ) + 9 ) ) {
+			if ( ( !target.Cmpn( "highlight", 9 ) && idStr::IsNumeric( target.c_str( ) + 9 ) ) ||
+				 ( section == CONTROL_MOVEMENT && target.Find( "controlbutton", false ) >= 0 &&
+				   target.Right( 5 ) == "_glow" ) ) {
 				item.Set( "strip", target );
 			}
 			continue;
 		}
-		if ( section == CONTROL_SETUP && depth == 3 && inItem && token == "setitemrect" && !SetupGlow( lexer, item ) ) {
+		if ( ( section == CONTROL_SETUP || ( section == CONTROL_MOVEMENT && mouseEnter ) ) && depth == 3 && inItem &&
+			 token == "setitemrect" && !SetupGlow( lexer, item ) ) {
 			return false;
 		}
 		if ( depth > 2 || ( depth == 2 && !inItem ) ) {

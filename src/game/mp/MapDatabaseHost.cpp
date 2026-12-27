@@ -1161,6 +1161,10 @@ int mpMapDatabaseHost::NextArena( const idDict &loaded, int gameType, bool objec
 	// Ignore player-count recommendations, as in G_RefreshNextMap. Keep
 	// operator exclusions and the native server's playable mode checks.
 	const char *objective = title == jkx::GAME_JK2 ? "Saga" : "Siege";
+	const int	freeRules =
+		gameType == GAME_DM && !gameLocal.mpGame.IsManagedMatch( ) && !gameLocal.mpGame.IsArenaCampaignMatch( )
+			? gameLocal.serverInfo.GetInt( "si_jkRules" )
+			: 0;
 
 	int best = -1;
 	for ( int i = 0; i < database.Num( ); ++i ) {
@@ -1169,6 +1173,11 @@ int mpMapDatabaseHost::NextArena( const idDict &loaded, int gameType, bool objec
 			continue;
 		}
 		const idDict *candidate = MPMapDecl( database.Entry( i )->hostIndex );
+		if ( candidate && freeRules &&
+			 !jkx::FreeArenaMP( freeRules, title == jkx::GAME_JK3, candidate->GetBool( "DM" ),
+								candidate->GetBool( "Holocron" ), candidate->GetBool( "JediMaster" ) ) ) {
+			continue;
+		}
 		if ( candidate && jkx::ParseGameTitle( candidate->GetString( "title" ) ) == title &&
 			 jkx::SameArenaRuleMP( gameType == GAME_TDM, objectiveRound, candidate->GetBool( objective ) ) ) {
 			best = i;

@@ -224,6 +224,26 @@ static bool ExportTargeting( assetSet_t &assets ) {
 			images.Set( leaf, path );
 		}
 	}
+	if ( academy ) {
+		// Academy's zoom.shader names four optional pictures that its base
+		// PK3s omit. Resolve each independently, including Raven's JPG lookup.
+		const char *const optics[] = { "side_bit", "bracket", "bracket2", "amp_mask" };
+		for ( const char *leaf : optics ) {
+			assetReference_t ref;
+			idStr			 source = va( "gfx/2d/%s.tga", leaf );
+			if ( !assets.Find( source, ref ) ) {
+				source.SetFileExtension( "jpg" );
+				if ( !assets.Find( source, ref ) ) {
+					continue;
+				}
+			}
+			idStr path;
+			if ( !ExportHudImage( assets, owned, source, path ) ) {
+				return false;
+			}
+			images.Set( leaf, path );
+		}
+	}
 	for ( int i = 0; i < images.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = images.GetKeyVal( i );
 		const idStr		  name	= entry->GetKey( );

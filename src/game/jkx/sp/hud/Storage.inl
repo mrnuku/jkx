@@ -367,6 +367,7 @@ static bool StorageInput( const char *op ) {
 		state.page = 0;
 		return false;
 	}
+	SetupCue( va( "%s%d_sound", state.Prefix( ), controls.row - StorageFirst ) );
 	switch ( controls.row - StorageFirst ) {
 		case 1:
 			StorageEditing( true );

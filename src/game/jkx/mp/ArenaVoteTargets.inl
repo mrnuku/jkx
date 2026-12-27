@@ -57,8 +57,10 @@ static const char *VoteModeNameMP( const char *number ) {
 	}
 }
 
-static const char *VoteSiegeMapJK3MP( ) {
-	if ( !ArenaTeamsMP( ) || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+static const char *VoteRuleMapMP( int rules ) {
+	const bool objective = rules < 0;
+	if ( !ArenaTeamsMP( ) || ( objective && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) ||
+		 ( !objective && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" ) ) ) {
 		return NULL;
 	}
 	const bool			 siege	 = jkx::SiegeJK3MP( );
@@ -79,15 +81,22 @@ static const char *VoteSiegeMapJK3MP( ) {
 	const char *token	 = NULL;
 	for ( int i = 0; i < maps.Num( ); ++i ) {
 		const mpMapEntry *entry = maps.Entry( i );
-		if ( !mpMapHost.InstalledArena( i ) || !maps.Supports( i, GAME_TDM ) ||
+		if ( !mpMapHost.InstalledArena( i ) || !maps.Supports( i, objective ? GAME_TDM : GAME_DM ) ||
 			 ( entry->flags & required ) != required ) {
 			continue;
 		}
 		const idDict *map = MPMapDecl( entry->hostIndex );
-		if ( !map ||
-			 !jkx::SiegeVoteMP( gameLocal.GameVariant( ), siege, jkx::ParseGameTitle( map->GetString( "title" ) ),
-								map->GetBool( "Siege" ), map->GetBool( MPGameTypeName( GAME_TDM ) ) ) ) {
+		if ( !map || jkx::ParseGameTitle( map->GetString( "title" ) ) != gameLocal.gameTitle ) {
 			continue;
+		}
+		if ( objective ? !jkx::SiegeVoteMP( gameLocal.GameVariant( ), siege, gameLocal.gameTitle,
+											map->GetBool( "Siege" ), map->GetBool( MPGameTypeName( GAME_TDM ) ) )
+					   : !jkx::FreeArenaMP( rules, gameLocal.gameTitle == jkx::GAME_JK3, map->GetBool( "DM" ),
+											map->GetBool( "Holocron" ), map->GetBool( "JediMaster" ) ) ) {
+			continue;
+		}
+		if ( !objective && current == i && !token ) {
+			token = entry->token;
 		}
 		const int candidate = map->GetInt( "arenaOrder", "-1" );
 		if ( jkx::EarlierArenaMP( order, candidate, best ) ) {
@@ -98,11 +107,38 @@ static const char *VoteSiegeMapJK3MP( ) {
 	return token;
 }
 
+static const char *VoteSiegeMapJK3MP( ) {
+	return VoteRuleMapMP( -1 );
+}
+
+bool jkx::ProposalFreeModeMP( int mode ) {
+	return mode >= NORMAL_DM && mode <= MASTER_DM && VoteRuleMapMP( mode ) != NULL;
+}
+
+static int VoteFreeRulesMP( const char *value ) {
+	return !idStr::Cmp( value, "Holocron" )		? jkx::HOLOCRON_DM
+		   : !idStr::Cmp( value, "JediMaster" ) ? jkx::MASTER_DM
+		   : !idStr::Cmp( value, "FFA" )		? jkx::NORMAL_DM
+												: -1;
+}
+
+static const char *VoteFreeMapMP( int rules ) {
+	if ( gameLocal.gameType == GAME_DM && gameLocal.serverInfo.GetInt( "si_jkRules" ) == rules ) {
+		return NULL;
+	}
+	return VoteRuleMapMP( rules );
+}
+
 static bool VoteArenaIndexMP( const mpMapDatabase &maps, int index, int mode ) {
 	if ( !mpMapHost.InstalledArena( index ) || !maps.Supports( index, mode ) ) {
 		return false;
 	}
 	const idDict *map = MPMapDecl( maps.Entry( index )->hostIndex );
+	if ( map && mode == GAME_DM && gameLocal.gameType == GAME_DM &&
+		 !jkx::FreeArenaMP( jkx::ActiveSpecialRulesMP( ), gameLocal.gameTitle == jkx::GAME_JK3, map->GetBool( "DM" ),
+							map->GetBool( "Holocron" ), map->GetBool( "JediMaster" ) ) ) {
+		return false;
+	}
 	// Native Duel inherits DM maps. An arena ballot requires the actual
 	// mode listed by the source .arena, not just a playable layout.
 	return map && map->GetBool( MPGameTypeName( mode ) ) &&

@@ -1248,9 +1248,11 @@ static bool ServerEquipmentOrder( const char *field ) {
 }
 
 static bool ServerCinematicStub( const char *field ) {
-	// Both the shipped server and OpenJK warn and advance the task. The
-	// named skip script is not installed and CS_MUSIC is left untouched.
-	return AsciiEqual( field, "set_music_state" ) || AsciiEqual( field, "set_cinematic_skipscript" );
+	// Both the shipped server and OpenJK warn and advance the task without
+	// installing a camera group or skip script, or changing CS_MUSIC.
+	return AsciiEqual( field, "set_music_state" ) || AsciiEqual( field, "set_cinematic_skipscript" ) ||
+		   AsciiEqual( field, "set_camera_group" ) || AsciiEqual( field, "set_camera_group_tag" ) ||
+		   AsciiEqual( field, "set_camera_group_z_ofs" );
 }
 
 static bool ServerActorField( const char *field ) {
@@ -2104,6 +2106,42 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 			*at = '.';
 		}
 	}
+	return true;
+}
+
+// CTaskManager::Camera evaluates its operands before calling the Academy
+// server's warning-only CGCam, Fade and Path callbacks. No SP camera or
+// path asset is required, but a shake still consumes its RANDOM draws.
+static bool FormatArenaCamera( const icarusView_t &script, const icarusInstruction_t &instruction,
+							   char ( &line )[ 384 ] ) {
+	const uint32_t kind	 = CameraCommand( script, instruction );
+	int			   draws = 0;
+	if ( kind == EncodedIdentifier( TYPE_ENABLE ) ) {
+		if ( instruction.memberCount != 1 ) {
+			return false;
+		}
+	} else if ( kind == EncodedIdentifier( TYPE_PATH ) ) {
+		icarusMember_t path;
+		if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, path ) ||
+			 !ScriptText( path.Text( ) ) || !*path.Text( ) ) {
+			return false;
+		}
+	} else if ( !FormatCamera( script, instruction, line, false ) ) {
+		return false;
+	} else if ( kind == EncodedIdentifier( TYPE_SHAKE ) ) {
+		for ( int i = 1; i < instruction.memberCount; ++i ) {
+			icarusMember_t operand;
+			if ( !script.ReadMember( instruction, i, operand ) ) {
+				return false;
+			}
+			if ( operand.type == ID_RANDOM ) {
+				++draws;
+			}
+		}
+	}
+	idStr::snPrintf( line, sizeof( line ), "%s%s\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED CAMERA at %d\" );\n",
+					 draws > 0 ? "\tsys.random( 1 );\n" : "", draws > 1 ? "\tsys.random( 1 );\n" : "",
+					 instruction.offset );
 	return true;
 }
 
@@ -3448,19 +3486,6 @@ static bool FormatParameterNavGoal( const icarusView_t &script, const icarusInst
 	return written > 0 && written < int( sizeof( line ) );
 }
 
-static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t &task ) {
-	icarusInstruction_t voice;
-	icarusInstruction_t loop;
-	icarusMember_t		channel;
-	icarusMember_t		field;
-	return script.ReadInstruction( task.begin, voice ) && voice.opcode == ID_SOUND && voice.flags == 0 &&
-		   voice.memberCount == 2 && script.ReadMember( voice, 0, channel ) && channel.Text( ) != NULL &&
-		   IsVoiceChannel( channel.Text( ) ) && voice.nextOffset < task.end &&
-		   script.ReadInstruction( voice.nextOffset, loop ) && loop.nextOffset == task.end && loop.opcode == ID_SET &&
-		   loop.flags == 0 && loop.memberCount == 2 && script.ReadMember( loop, 0, field ) && field.Text( ) != NULL &&
-		   AsciiEqual( field.Text( ), "set_loopsound" );
-}
-
 static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
 										   const char *name ) {
 	scope = TaskScope( blocks, count, scope );
@@ -3548,7 +3573,8 @@ static bool ImmediateTaskWrite( const icarusView_t &script, const icarusInstruct
 		return false;
 	}
 	// Q3_Set completes ordinary brush, actor and flag changes on the issuing
-	// tick. Validating their operands remains the body writer's responsibility.
+	// tick. SET_LOOPSOUND updates the ambient loop while the preceding
+	// CHAN_VOICE still owns its task ID. Only WAIT joins that voice.
 	return ActivationField( field, false ) || jkx::CampaignBehaviorField( field ) || ActorNumberField( field ) ||
 		   AsciiEqual( field, "set_origin" ) || AsciiEqual( field, "set_angles" ) ||
 		   AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_walking" ) ||
@@ -3556,7 +3582,8 @@ static bool ImmediateTaskWrite( const icarusView_t &script, const icarusInstruct
 		   AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_no_knockback" ) ||
 		   AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" ) ||
 		   AsciiEqual( field, "set_lean" ) || AsciiEqual( field, "set_crouched" ) || CampaignDamageGuard( field ) ||
-		   FormatBrushSet( script, op, field, line, true ) ||
+		   ServerCinematicStub( field ) || AsciiEqual( field, "set_loopsound" ) ||
+		   AsciiEqual( field, "set_z_offset" ) || FormatBrushSet( script, op, field, line, true ) ||
 		   ( AsciiEqual( field, "set_startframe" ) && FormatSourceParmSet( script, op, field, line, true ) );
 }
 
@@ -3640,6 +3667,9 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 				}
 				break;
 			}
+			// CTaskManager::Camera completes on issue, even for a timed
+			// move. It must not swallow the other assignments in this TASK.
+			case ID_CAMERA:
 			case ID_WAIT:
 			case ID_RUN:
 			case ID_WAITSIGNAL:
@@ -3683,6 +3713,7 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 			continue;
 		}
 		switch ( op.opcode ) {
+			case ID_CAMERA:
 			case ID_WAIT:
 			case ID_WAITSIGNAL:
 			case ID_RUN:
@@ -4835,9 +4866,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( SynchronousTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
-			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\tthread icarus_%s_task_%d( owner, 1 );\n", stem,
-								 taskBlock.offset );
 			} else {
 				return false;
 			}
@@ -4914,6 +4942,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					"\t}\n",
 					instruction.offset, clipIndex, instruction.offset, instruction.offset, instruction.offset );
 			} else {
+				return false;
+			}
+		} else if ( arena && instruction.opcode == ID_CAMERA ) {
+			if ( !FormatArenaCamera( script, instruction, line ) ) {
 				return false;
 			}
 		} else if ( instruction.opcode == ID_CAMERA ) {
@@ -6102,6 +6134,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				char literal[ 128 ];
 				supported = ActivationOperand( script, op, field, literal );
 			}
+		} else if ( op.opcode == ID_CAMERA ) {
+			char line[ 384 ];
+			supported = FormatArenaCamera( script, op, line );
 		} else if ( op.opcode == ID_PLAY ) {
 			supported = ArenaRoffName( script, op ) != NULL;
 		} else if ( op.opcode == ID_MOVE || op.opcode == ID_ROTATE ) {

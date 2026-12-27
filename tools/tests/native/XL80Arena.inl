@@ -8,6 +8,16 @@
 #include "../../../src/game/jkx/mp/ArenaChat.h"
 #include "../../../src/game/jkx/mp/hud/Lagometer.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/GaugeState.h"
+#include "../../../src/game/jkx/mp/Rotation.h"
+
+static_assert( jkx::FreeArenaMP( 0, false, true, false, false ) );
+static_assert( jkx::FreeArenaMP( 1, false, true, true, false ) );
+static_assert( !jkx::FreeArenaMP( 1, true, true, false, true ) );
+static_assert( !jkx::FreeArenaMP( 2, false, true, false, false ) );
+static_assert( jkx::FreeArenaMP( 2, false, true, false, true ) );
+static_assert( jkx::FreeArenaMP( 2, true, true, false, false ) );
+static_assert( !jkx::FreeArenaMP( 2, true, false, false, true ) );
+static_assert( !jkx::FreeArenaMP( 3, true, true, true, true ) );
 
 static constexpr bool PilotLockXL( ) {
 	jkx::vehicleGaugeMP_t	   gauges{ 4096, 3, 10, 5, 8194 };

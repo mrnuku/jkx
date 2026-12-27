@@ -188,27 +188,84 @@ static bool OutsideControls( const char *op, bool setup ) {
 						rect.w );
 }
 
+// Item_SetFocus emits a local menu sound only on acquiring a new,
+// selectable item. No simulation frame is required while SP is paused.
+static void ControlFocusCue( int previous, int current, int none = -1 ) {
+	if ( current == previous || current == none ) {
+		return;
+	}
+	const idSoundShader *sound = declManager->FindSound(
+		controls.academy ? "sound/jk3/interface/menuroam" : "sound/jk2/interface/menuroam", false );
+	if ( sound ) {
+		soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, sound->GetName( ) );
+	}
+}
+
 #include "Pause.inl"
 #include "../mp/hud/Rules.inl"
 
 static void ControlsEscape( ) {
-	if ( !controls.pause && !controls.rules.page ) {
+	if ( controls.pause && !controls.setup.page && controls.popup == pausePopup_t::CLOSED &&
+		 !controls.storage.confirm ) {
+		SetupCue( controls.storage.page ? va( "%s_onesc", controls.storage.Prefix( ) )
+				  : controls.quit		? "quit_onesc"
+										: "pause_onesc" );
+	} else if ( !controls.pause && !controls.rules.page ) {
 		SetupCue( "controls_onesc" );
 		SetupCue( "controls_onclose" );
 	}
 	BackControls( );
 }
 
+static bool ControlEnabled( int row ) {
+	const int button = ControlToolbarButtonSP( row );
+	if ( button >= 0 ) {
+		return !controls.multiplayer && ( button != 2 || controls.academy ) && PauseAvailable( button );
+	}
+	if ( row == -2 || row == -5 ) {
+		return false;
+	}
+	const int tab = ControlTab( row );
+	if ( tab >= 0 ) {
+		return ControlCount( tab, controls.academy, controls.multiplayer ) > 0;
+	}
+	if ( row < 0 ) {
+		return controls.page->FindKey( va( "%s_rect", controls.Slot( row ) ) ) != NULL;
+	}
+	if ( row >= controls.Count( ) ) {
+		return false;
+	}
+	if ( ControlPreference( controls.group, row ) ) {
+		const idStr slot = controls.Slot( row );
+		return ControlOptionAvailable( controls.page->GetString( slot + "_command" ) );
+	}
+	return ControlCommand( controls.actions[ controls.group ][ row ] ) != NULL;
+}
+
+// Menu_SetNextCursorItem follows itemDef order, including the toolbar
+// and enabled tabs. The action index is independent of that order.
+static int NextControlFocus( int step ) {
+	constexpr int first = ControlToolbarFocusSP( 4 );
+	int			  order[ ControlLimit - first ];
+	const int	  count = controls.Count( ) - first;
+	for ( int i = first; i < controls.Count( ); ++i ) {
+		const int	button = ControlToolbarButtonSP( i );
+		const idStr slot   = button < 0 ? controls.Slot( i ) : va( "controls_pause%d", button );
+		order[ i - first ] = ControlEnabled( i ) ? controls.page->GetInt( slot + "_order", "-1" ) : -1;
+	}
+	const int next = SetupFocusStep( order, count, controls.row - first, step );
+	return next < 0 ? -2 : next + first;
+}
+
 static int ControlHit( ) {
 	if ( !controls.multiplayer ) {
 		const int button = PauseHit( );
-		if ( button >= 0 && button < 5 && ( button != 2 || controls.academy ) ) {
+		if ( button >= 0 && button < 5 && ControlEnabled( ControlToolbarFocusSP( button ) ) ) {
 			return ControlToolbarFocusSP( button );
 		}
 	}
 	for ( int i = FirstControlTab; i < controls.Count( ); ++i ) {
-		const int group = ControlTab( i );
-		if ( i == -2 || i == -5 || ( group >= 0 && !ControlCount( group, controls.academy, controls.multiplayer ) ) ) {
+		if ( !ControlEnabled( i ) ) {
 			continue;
 		}
 		const idStr	 slot = controls.Slot( i );
@@ -359,7 +416,9 @@ void ControlsCommand( const idCmdArgs &args ) {
 			ChangeControlOption( false, true );
 			return;
 		}
-		controls.row = ControlHit( );
+		const int hit = ControlHit( );
+		ControlFocusCue( controls.row, hit, -2 );
+		controls.row = hit;
 		return;
 	}
 	controls.dragging = false;
@@ -386,6 +445,10 @@ void ControlsCommand( const idCmdArgs &args ) {
 	}
 	const bool previous = !idStr::Icmp( op, "previous" );
 	if ( previous || !idStr::Icmp( op, "next" ) ) {
+		if ( ControlPreference( controls.group, controls.row ) && ControlEnabled( controls.row ) ) {
+			ChangeControlOption( previous, false );
+			return;
+		}
 		controls.group	 = StepControlTab( controls.group, previous ? -1 : 1, controls.academy, controls.multiplayer );
 		SetupCue( va( "%s_sound", controls.Slot( controls.group ? -controls.group - 5 : -1 ) ) );
 		controls.row	 = 0;
@@ -395,30 +458,35 @@ void ControlsCommand( const idCmdArgs &args ) {
 	const bool up = wheelUp || !idStr::Icmp( op, "up" );
 	if ( up || wheelDown || !idStr::Icmp( op, "down" ) ) {
 		controls.pointer = false;
-		controls.row	 = StepControl( controls.row, up ? -1 : 1, controls.Count( ) );
+		const int next	 = NextControlFocus( up ? -1 : 1 );
+		ControlFocusCue( controls.row, next, -2 );
+		controls.row = next;
 		return;
 	}
 	const bool click = !idStr::Icmp( op, "click" );
 	if ( click ) {
 		controls.row	  = ControlHit( );
 		const idVec4 rect = controls.page->GetVec4( "rect" );
-		if ( controls.row == -3 ) {
-			SetupCue( "resume_sound" );
-			SetupCue( "controls_onclose" );
-			CloseControls( );
-			return;
-		}
-		if ( controls.row == -4 ) {
-			SetupCue( "back_sound" );
-			SetupCue( "controls_onclose" );
-			BackControls( );
-			return;
-		}
 		if ( ( controls.multiplayer && !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) ) {
 			BackControls( );
 			return;
 		}
 	} else if ( idStr::Icmp( op, "enter" ) ) {
+		return;
+	}
+	if ( !ControlEnabled( controls.row ) ) {
+		return;
+	}
+	if ( controls.row == -3 ) {
+		SetupCue( "resume_sound" );
+		SetupCue( "controls_onclose" );
+		CloseControls( );
+		return;
+	}
+	if ( controls.row == -4 ) {
+		SetupCue( "back_sound" );
+		SetupCue( "controls_onclose" );
+		BackControls( );
 		return;
 	}
 	const int button = ControlToolbarButtonSP( controls.row );

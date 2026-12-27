@@ -392,6 +392,16 @@ def check_controls(game):
             for event, shader in expected.items():
                 if fields.get(event) != shader:
                     raise ValueError(f"Unexpected {title}{mode} {event} cue")
+            controls = {key[:-6]: value for key, value in fields.items()
+                        if key.endswith("_strip") and not key.startswith("setup")}
+            if len(controls) != {"jk2sp": 73, "jk2mp": 77, "jk3sp": 62, "jk3mp": 80}[title + mode]:
+                raise ValueError(f"{title}{mode} Controls rollover count")
+            for name, target in controls.items():
+                rect = fields["rollover_" + target].split()
+                if len(rect) != 4 or min(map(float, rect[2:])) <= 0 or int(fields[name + "_order"]) < 0:
+                    raise ValueError(f"{title}{mode} invalid rollover for {name}")
+            if title + mode == "jk3sp" and fields["movement_glow"] != "80 185 170 24":
+                raise ValueError("Academy Controls side tab placement")
             check_classic_widgets(layout, title, mode, fields)
             check_driver_popup(layout, title, mode, fields)
             if int(fields["count"]) != len(actions) or not fields["status_text"] or not fields["join_text"]:
@@ -399,7 +409,7 @@ def check_controls(game):
             for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):
                 if not fields[key + "_text"]:
                     raise ValueError(f"Missing {title}{mode} {key} label")
-            strips = {key: value for key, value in fields.items() if key.endswith("_strip")}
+            strips = {key: value for key, value in fields.items() if key.startswith("setup") and key.endswith("_strip")}
             expected_strips = {"jk2sp": 35, "jk2mp": 34, "jk3sp": 27, "jk3mp": 34}
             if (len(strips) != expected_strips[title + mode]
                     or any("setup_" + target not in fields for target in strips.values())

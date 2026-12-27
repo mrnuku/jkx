@@ -52,10 +52,11 @@ static void LoadProposal( ) {
 	}
 
 	// ui_netGametype indexes a list, but voteGame transmits the retail
-	// enum. Power Duel and Siege use the single-value vote path in JKX.
+	// enum. Show special FFA rules only with an eligible installed arena.
 	const gameVariant_t variant = gameLocal.GameVariant( );
 	for ( int mode = 0; mode < 10; ++mode ) {
 		if ( VoteModeMP( variant, mode ) != voteModeMP_t::INVALID ||
+			 ( ( mode == 1 || mode == 2 ) && ProposalFreeModeMP( mode ) ) ||
 			 ( variant == gameVariant_t::JK3MP && ( mode == 4 || mode == 7 ) ) ) {
 			controls.proposalModes.Append( mode );
 		}

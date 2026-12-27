@@ -168,12 +168,15 @@ static void DrawDisruptorScope( idPlayer &actor, const char *title, float level,
 }
 
 static void DrawGoggleMeterSP( idPlayer &actor, const char *title ) {
-	// Academy registers the same shaders, but its retail archives omit the three source images.
 	const idMaterial *side = declManager->FindMaterial( va( "%s/classic/side_bit", title ), false );
-	if ( !side ) {
+	const idMaterial *bracket = declManager->FindMaterial( va( "%s/classic/bracket", title ), false );
+	const idMaterial *arrow	  = declManager->FindMaterial( va( "%s/classic/bracket2", title ), false );
+	if ( side ) {
+		renderSystem->DrawStretchPic( 570, 140, 12, 160, 0, 0, 1, 1, side );
+	}
+	if ( !bracket && !arrow ) {
 		return;
 	}
-	renderSystem->DrawStretchPic( 570, 140, 12, 160, 0, 0, 1, 1, side );
 	const idPhysics *physics = actor.GetPhysics( );
 	const idVec3	 origin	 = physics->GetOrigin( ) - physics->GetGravityNormal( ) * 24.f;
 	const float		 saber	 = actor.weapon && actor.weapon->IsType( jkxWeaponSaber::Type )
@@ -183,8 +186,12 @@ static void DrawGoggleMeterSP( idPlayer &actor, const char *title ) {
 	const float pos2 = 220 + idMath::Cos( gameLocal.time * .0004f + light * .05f ) * 40 +
 					   idMath::Sin( gameLocal.time * .0013f + 1 ) * 20 + idMath::Sin( gameLocal.time * .0021f ) * 5;
 	// Both zoom.shader brackets use rgbGen identity, ignoring the HUD's random color.
-	OpticPic( title, "bracket", 565, 220 + light, 22, 8 );
-	OpticPic( title, "bracket2", 558, pos2, 14, 5 );
+	if ( bracket ) {
+		renderSystem->DrawStretchPic( 565, 220 + light, 22, 8, 0, 0, 1, 1, bracket );
+	}
+	if ( arrow ) {
+		renderSystem->DrawStretchPic( 558, pos2, 14, 5, 0, 0, 1, 1, arrow );
+	}
 }
 
 void idPlayerView::DrawGoggles( ) {
@@ -267,7 +274,10 @@ void idPlayerView::DrawGoggles( ) {
 			OpticPic( title, "bincircle", 65, 94, 16, 16 );
 		}
 		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "jk2/goggles/mask" ) );
+		const char *mask = player->GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/classic/amp_mask" : "jk2/goggles/mask";
+		if ( const idMaterial *material = declManager->FindMaterial( mask, false ) ) {
+			renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, material );
+		}
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

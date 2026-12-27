@@ -10,7 +10,8 @@ static float EffectFlashScale( const idVec3 &point, const renderView_t &view ) {
 void idPlayerView::QueueEffectFlash( const char *name, const idVec3 &origin ) {
 	const bool pulse	  = !idStr::Icmp( name, "effects/jk2/demp2_pulse" );
 	const bool concussion = !idStr::Icmp( name, "effects/jk3/concussion_explosion" );
-	const bool walker	  = !idStr::Icmp( name, "effects/jk3/atst/side_alt_explosion" );
+	const bool walker	  = !idStr::Icmp( name, "effects/jk3/atst/side_alt_explosion" ) ||
+							!idStr::Icmp( name, "effects/atst/side_alt_explosion.efx" );
 	if ( !pulse && !concussion && !walker && idStr::Icmp( name, "effects/rocket_wall" ) &&
 		 idStr::Icmp( name, "effects/jk3/ships/mine_impact" ) &&
 		 idStr::Icmp( name, "effects/jk3/ships/conc_impact" ) ) {

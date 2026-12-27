@@ -164,9 +164,13 @@ def controls_document() -> dict:
         doc.bind(name + "-cursor.top", name + "-cursor", "top", op("*", cursor, 100 / 480))
         return layers
 
-    # Group numbers and negative tab focus values are shared by all layouts.
-    tabs = (("movement", -1), ("attack", -6), ("weapons", -7), ("force", -8),
-            ("force2", -9), ("inventory", -10), ("quick", -11), ("other", -12), ("joy", -13))
+    def state_rect(key):
+        return tuple(S(doc.number(key + suffix)) for suffix in "XYWH")
+
+    def positioned(name, image, bounds, visible, additive=False):
+        for prop, value, scale in zip(("left", "top", "width", "height"), bounds, (640, 480, 640, 480)):
+            doc.bind(name + "." + prop, name, prop, op("*", value, 100 / scale))
+        return picture(name, image, 0, 0, 16, 16, show=visible, additive=additive)
 
     def slider(name, layers, state, x, y, active, visible):
         # Item_Slider_Paint uses the label's right edge + 8. The PC campaign
@@ -191,36 +195,18 @@ def controls_document() -> dict:
         doc.show(name, condition)
         groups.append(ui.group(name, {**ui.FULL, "display": ui.keyword("none")}, layers))
 
-    def page(name, condition, layers, title, button, row, bindings, slider_layout):
+    def page(name, condition, layers, title, slider_layout):
         heading = (.549, .854, 1, 1) if name in ("jk3sp", "jk3mp") else (1, 1, 1, 1)
         layers.append(picture(name + "-title", "menu_blendbox", *title, additive=True, tint=heading))
-        left, w, h = button
-        x, y, width, height = row
-        for number, (tab, key) in enumerate(tabs):
-            if tab not in bindings:
-                continue
-            button_y, rows = bindings[tab]
-            layers.append(picture(name + "-" + tab, "menu_blendbox2", left, button_y, w, h,
-                                  additive=True, show=AND(op("==", focus, key), NOT(waiting))))
-
-            # The mouseEnter scripts select numbered highlights. Preserve gaps
-            # for blank rows and controls outside the active retail group.
-            position = focus
-            previous = 0
-            for i, index in enumerate(rows):
-                gap = index - previous - 1
-                if gap:
-                    position = op("+", position, sel(op(">=", focus, i), gap, 0) if i else gap)
-                previous = index
-            highlight = name + "-" + tab + "-highlight"
-            layers.append(picture(highlight, "menu_blendbox", x, y, width, height, additive=True,
-                                  show=AND(op("==", group, number), op(">=", focus, 0), op("<", focus, len(rows)))))
-            top = op("+", y, op("*", position, height))
-            doc.bind(highlight + ".top", highlight, "top", op("*", top, 100 / 480))
+        # MouseEnter selects a separate named glow, sometimes offset from the hit area.
+        bounds = state_rect("controlGlow")
+        active = op(">", bounds[2], 0)
+        side = S(doc.boolean("controlSide"))
+        layers.append(positioned(name + "-tab", "menu_blendbox2", bounds, AND(active, side), True))
+        layers.append(positioned(name + "-strip", "menu_blendbox", bounds, AND(active, NOT(side)), True))
         x, sensitivity_y, threshold_y = slider_layout
-        for state, pos, slot in (("sensitivity", sensitivity_y, 4 if name == "jk3sp" else 3),
-                                 ("threshold", threshold_y, 9)):
-            slider(name, layers, state, x, pos, op("==", focus, bindings["joy"][1].index(slot)), op("==", group, 8))
+        for state, pos in (("sensitivity", sensitivity_y), ("threshold", threshold_y)):
+            slider(name, layers, state, x, pos, S(doc.boolean(state + "Focus")), op("==", group, 8))
         section(name, AND(condition, NOT(pause), NOT(rules)), layers)
 
     # Item_Model_Paint insets the square by one unit on each side.
@@ -548,59 +534,25 @@ def controls_document() -> dict:
         picture("jk2sp-resume", "menu_buttonback", 495, 444, 130, 24, additive=True,
                 show=AND(op("==", focus, -3), NOT(waiting))),
         picture("jk2sp-box", "menu_box1", 300, 171, 300, 250),
-    ], (150, 145, 450, 16), (120, 170, 30), (305, 171, 300, 20), {
-        "movement": (263, range(1, 11)),
-        "attack": (233, (1, 2, 3, 5, 7, 8, 9, 10, 12)),
-        "weapons": (173, range(1, 13)),
-        "force": (203, (1, 2, 3, 4, 5, 6, 7, 9, 10, 11)),
-        "inventory": (293, (2, 3, 4, 5, 6, 8, 9, 10)),
-        "quick": (323, (2, 4, 5, 6, 7)),
-        "other": (383, (2, 3)),
-        "joy": (353, (2, 3, 4, 5, 6, 8, 9, 10, 11)),
-    }, (464, 211, 331))
+    ], (150, 145, 450, 16), (464, 211, 331))
     page("jk3sp", academy_sp, [
         picture("jk3sp-resume", "menu_buttonback", 455, 444, 130, 24, additive=True,
                 show=AND(op("==", focus, -3), NOT(waiting))),
         picture("jk3sp-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
                 show=AND(op("==", focus, -4), NOT(waiting))),
         *panel("jk3sp-box", 261, 186, 340, 225),
-    ], (100, 164, 440, 16), (80, 170, 24), (260, 190, 340, 14), {
-        "movement": (185, (1, 2, 3, 4, 5, 6, 7, 8, 12, 13)),
-        "attack": (209, (1, 2, 3, 5, 9, 10, 11, 12)),
-        "weapons": (233, range(1, 14)),
-        "force": (257, range(1, 16)),
-        "quick": (281, (1, 3, 4, 5, 6)),
-        "other": (329, (1, 2, 4)),
-        "joy": (305, (2, 3, 4, 6, 7, 8, 9, 11)),
-    }, (442, 230, 300))
+    ], (100, 164, 440, 16), (442, 230, 300))
 
     # ui/jk2mp and ui/jamp ingame_controls.menu include the window border.
     # The movement rows activate highlight2 through highlight11.
     page("jk2mp", AND(NOT(academy), multiplayer), [
         picture("jk2mp-popup", "menu_box_ingame", 46, 41, 550, 335),
         picture("jk2mp-box", "menu_box1", 246, 82, 300, 250),
-    ], (66, 46, 510, 28), (66, 170, 30), (226, 82, 300, 20), {
-        "movement": (204, range(2, 12)),
-        "attack": (174, (2, 3, 4, 6, 7, 8, 9, 11)),
-        "weapons": (84, range(1, 13)),
-        "force": (114, (2, 3, 4, 5, 7, 8, 9)),
-        "force2": (144, range(2, 12)),
-        "inventory": (234, (2, 3, 4, 5, 7, 8, 9)),
-        "other": (294, (2, 3, 5, 6, 8, 9, 11)),
-        "joy": (264, (2, 3, 4, 5, 8, 9, 10, 11)),
-    }, (425, 122, 242))
+    ], (66, 46, 510, 28), (425, 122, 242))
     page("jk3mp", AND(academy, multiplayer), [
         picture("jk3mp-popup", "menu_box_ingame", 46, 36, 550, 345),
         *panel("jk3mp-box", 257, 78, 320, 280),
-    ], (66, 41, 510, 28), (66, 185, 30), (266, 76, 300, 20), {
-        "movement": (79, range(2, 12)),
-        "attack": (109, (2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13)),
-        "weapons": (139, range(1, 14)),
-        "force": (169, (2, 3, 4, 5, 7, 8, 9)),
-        "force2": (199, range(2, 12)),
-        "other": (259, range(1, 15)),
-        "joy": (229, (2, 3, 4, 5, 8, 9, 10, 11)),
-    }, (425, 117, 237))
+    ], (66, 41, 510, 28), (425, 117, 237))
     # rules.menu keeps the title frame behind every description page.
     section("rules-outcast", AND(rules, NOT(academy)), [
         picture("rules-frame", "menu1", 0, 0, 640, 480),
@@ -634,23 +586,15 @@ def controls_document() -> dict:
         *panel("moves-character", 286, 39, 330, 370, fill=(0, 0, 0, 0)),
     ])
 
-    def rect(key):
-        return tuple(S(doc.number(key + suffix)) for suffix in "XYWH")
-
-    def positioned(name, image, bounds, visible, additive=False):
-        for prop, value, scale in zip(("left", "top", "width", "height"), bounds, (640, 480, 640, 480)):
-            doc.bind(name + "." + prop, name, prop, op("*", value, 100 / scale))
-        return picture(name, image, 0, 0, 16, 16, show=visible, additive=additive)
-
-    highlight = rect("ruleFocus")
+    highlight = state_rect("ruleFocus")
     button = S(doc.boolean("ruleBack"))
     active = op(">", highlight[2], 0)
     elements = [positioned("rules-focus", "menu_blendbox2", highlight, AND(active, NOT(button)), True),
                 positioned("rules-button", "menu_buttonback", highlight, AND(active, button), True)]
     for key in ("ruleIcon", "ruleIcon2"):
-        bounds = rect(key)
+        bounds = state_rect(key)
         elements.append(positioned(key + "-image", key, bounds, op(">", bounds[2], 0)))
-    x, y, w, h = rect("ruleView")
+    x, y, w, h = state_rect("ruleView")
     right = op("+", x, op("-", w, 17))
     for image, top, height in (("scrollbar_arrow_up_a", op("+", y, 1), 16),
                                ("scrollbar", op("+", y, 16), sel(op(">", h, 31), op("-", h, 31), 0)),

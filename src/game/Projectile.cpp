@@ -2464,7 +2464,18 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 		normal = collision ? collision->c.normal : idVec3( 0, 0, 1 );
 	}
 	endpos = ( collision ) ? collision->endpos : GetPhysics()->GetOrigin();
-	
+	// Dispatch once at terminal contact, never for a fuse or each splash
+	// victim. Configured vehicle impacts already queue their own flash.
+	if ( collision && state == LAUNCHED && !gameLocal.isMultiplayer ) {
+		const char *flash = spawnArgs.GetString( "impact_flash" );
+		if ( *flash && !*spawnArgs.GetString( "fx_vehicle_impact" ) ) {
+			idPlayer *viewer = gameLocal.GetLocalPlayer( );
+			if ( viewer && viewer->GetInstance( ) == GetInstance( ) ) {
+				viewer->playerView.QueueEffectFlash( flash, endpos );
+			}
+		}
+	}
+
 	removeTime = spawnArgs.GetInt( "remove_time", "1500" );
 
 	// play sound

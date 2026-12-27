@@ -55,6 +55,15 @@ void jkx::DrawControls( ) {
 	state->document->SetStateFloat( "quit", state->quit );
 	state->document->SetStateFloat( "quitFocus", childFocus ? state->row - QuitFirst : -1 );
 	state->document->SetStateBool( "waiting", state->waiting );
+	const bool side = ControlTab( state->row ) >= 0;
+	idVec4	   glow( 0, 0, 0, 0 );
+	if ( !state->pause && !state->waiting && ( side || state->row >= 0 ) ) {
+		const idStr slot  = state->Slot( state->row );
+		const char *strip = page.GetString( slot + "_strip" );
+		glow			  = page.GetVec4( *strip ? idStr( "rollover_" ) + strip : slot + "_glow" );
+	}
+	RulePanelMP( *state, "controlGlow", glow );
+	state->document->SetStateBool( "controlSide", side );
 	if ( state->group == 8 ) {
 		for ( int i = 0; i < state->Count( ); ++i ) {
 			const idStr slot = state->Slot( i );
@@ -66,7 +75,9 @@ void jkx::DrawControls( ) {
 			if ( ReadControlOption( command, value ) ) {
 				const float t =
 					ControlFraction( value, page.GetFloat( slot + "_min" ), page.GetFloat( slot + "_max" ) );
-				state->document->SetStateFloat( MenuEqual( command, "sensitivity" ) ? "sensitivity" : "threshold", t );
+				const char *key = MenuEqual( command, "sensitivity" ) ? "sensitivity" : "threshold";
+				state->document->SetStateFloat( key, t );
+				state->document->SetStateBool( va( "%sFocus", key ), state->row == i );
 			}
 		}
 	}

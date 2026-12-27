@@ -4106,3 +4106,9 @@ Native command and expression fixtures passed. Live checks remain for an Outcast
 JK2SP 85f5846 code/game/Q3_Interface.cpp, JK3SP d71d53e8 code/game/Q3_Interface.cpp and JK3MP codemp/game/g_ICARUScb.c distinguish immediate writes from blocked placement. JK2MP has no corresponding campaign task path. Immediate model and brush writes, nonvoice commands, KILL and REMOVE advance DO. A blocked teleport claims the receiver move slot. A solidification retry uses its separate resize join. AssignMoveTask replaces the old token on MOVE, ROFF and NPC or walker navigation. Both adjacent and delayed WAIT observe the receiver. Existing VM and spawn arguments carry the state.
 
 Native script fixtures cover placement and replacement. Check interruption, save and restore and mover pivots in game. TaskChannels still needs explicit child RUN aggregation and CAMERA completion before general task closure.
+
+## XL160 Camera tasks
+
+- Raven TaskManager camera dispatch completes on issue. The SP ports retain camera execution. Academy MP consumes random operands and reports the server stub without loading a camera path or writing a camera group, matching CGCam and Q3_CameraGroup. Outcast MP has no corresponding campaign task owner.
+- ResolveTaskScopes and RouteTaskCommands already inline moving RUN descendants transitively before TaskChannels. Their movement joins the caller's TASK. The voice followed by a loop now joins the receiver instead of inserting a synthetic delay. See 8023ffe04 for the HOLOSTART path. Check other grouped SET commands against the campaign archive before closing general task coverage.
+- TestIcarusTaskCamera, TestIcarusArenaCamera and TestIcarusVoiceLoopJoin passed in native RBSP. Verify campaign playback and arena warnings at grouped qualification.

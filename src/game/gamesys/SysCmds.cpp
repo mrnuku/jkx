@@ -11,6 +11,7 @@
 #include "../jkx/gamesys/CommandSubject.h"
 #include "../jkx/gamesys/ForceBindings.h"
 #include "../jkx/gamesys/ForceInput.h"
+#include "../jkx/gamesys/Optics.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../../framework/ForceTemplate.h"
 #include "../jkx/mp/Holdable.h"
@@ -1275,14 +1276,12 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 	const bool binoculars = state.GetBool( "binoculars_active" );
 	const bool scoped	  = state.GetBool( "disruptor_zoom" );
 	if ( toggle || ( increase && !binoculars && !scoped ) ) {
-		if ( ( toggle || !player->weapon || !player->weapon->spawnArgs.GetBool( "disruptor" ) ) &&
-			 !jkx::HasHoldableSP( *player, 0 ) ) {
+		const bool rifle = !toggle && player->weapon && player->weapon->spawnArgs.GetBool( "disruptor" );
+		if ( !jkx::ToggleOpticsSP( zoom || rifle, jkx::HasHoldableSP( *player, 0 ), !binoculars,
+								   LitSaberInFlight( *player ) ) ) {
 			return;
 		}
-		if ( !binoculars && LitSaberInFlight( *player ) ) {
-			return;
-		}
-		if ( !toggle && player->weapon != NULL && player->weapon->spawnArgs.GetBool( "disruptor" ) ) {
+		if ( rifle ) {
 			state.SetBool( "disruptor_zoom", true );
 		} else {
 			state.SetBool( "binoculars_active", !binoculars );
@@ -1291,7 +1290,8 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 			state.SetInt( "goggles_drain_time", gameLocal.time );
 		}
 		state.SetBool( "goggles_active", false );
-		state.SetFloat( "optics_fov", Min( 40.0f, player->DefaultFov( ) ) );
+		const float fov = player->DefaultFov( );
+		state.SetFloat( "optics_fov", rifle || state.GetInt( "battery_charge", "2500" ) > 0 ? Min( 40.0f, fov ) : fov );
 		return;
 	}
 	if ( ( binoculars && state.GetInt( "battery_charge", "2500" ) > 0 ) || scoped ) {
@@ -1302,17 +1302,17 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 }
 
 static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
-	if ( !idStr::Icmp( args.Argv( 0 ), "la_zoom" ) && gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+	const bool direct = !idStr::Icmp( args.Argv( 0 ), "la_zoom" );
+	if ( direct && ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) ) {
 		return;
 	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
-		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ||
-		 !jkx::HasHoldableSP( *player, 2 ) ) {
+		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ) {
 		return;
 	}
 	const bool enable = !player->spawnArgs.GetBool( "goggles_active" );
-	if ( enable && LitSaberInFlight( *player ) ) {
+	if ( !jkx::ToggleOpticsSP( direct, jkx::HasHoldableSP( *player, 2 ), enable, LitSaberInFlight( *player ) ) ) {
 		return;
 	}
 	player->spawnArgs.SetBool( "binoculars_active", false );
