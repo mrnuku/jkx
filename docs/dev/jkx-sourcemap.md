@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 19 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 12 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -110,14 +110,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 9,236 indexed functions under `src/game/jkx/`, 5,217 have an owner or block link. Reverse triage covers 1,631 functions, including 1,162 without those links. 2,857 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 9,240 indexed functions under `src/game/jkx/`, 5,220 have an owner or block link. Reverse triage covers 1,631 functions, including 1,162 without those links. 2,858 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 2303 | 570 | 341 | 93 | 0 | 195 | 0 |
-| JK2MP | 1810 | 254 | 118 | 15 | 0 | 80 | 0 |
-| JK3SP | 2932 | 754 | 357 | 91 | 0 | 229 | 0 |
-| JK3MP | 3152 | 300 | 127 | 19 | 0 | 96 | 0 |
+| JK2SP | 2306 | 570 | 341 | 93 | 0 | 195 | 0 |
+| JK2MP | 1813 | 254 | 118 | 15 | 0 | 80 | 0 |
+| JK3SP | 2935 | 754 | 357 | 91 | 0 | 229 | 0 |
+| JK3MP | 3155 | 300 | 127 | 19 | 0 | 96 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -359,7 +359,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Player | 101 | 122 | 109 | 1 | 45 | 4 | 17 | 66 | 97 | 8 | 0 | 0 |
 | Combat | 28 | 47 | 41 | 0 | 0 | 0 | 0 | 18 | 14 | 7 | 0 | 0 |
 | World | 467 | 479 | 246 | 0 | 73 | 50 | 27 | 160 | 307 | 214 | 4 | 0 |
-| Presentation | 673 | 258 | 542 | 16 | 122 | 50 | 34 | 236 | 226 | 141 | 3 | 0 |
+| Presentation | 681 | 258 | 542 | 16 | 122 | 50 | 34 | 236 | 226 | 141 | 3 | 0 |
 | Systems | 77 | 93 | 57 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 0 |
 | Npc | 12 | 388 | 7 | 0 | 71 | 118 | 0 | 392 | 430 | 377 | 1 | 0 |
 | Jedi | 0 | 132 | 5 | 0 | 11 | 6 | 0 | 103 | 162 | 69 | 0 | 0 |
@@ -371,7 +371,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 7 | 234 | 0 | 0 | 0 | 24 | 0 | 160 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 137 | 0 | 0 | 0 |
-| Total | 1908 | 2489 | 2149 | 18 | 658 | 252 | 144 | 1369 | 1996 | 1380 | 15 | 0 |
+| Total | 1916 | 2489 | 2149 | 18 | 658 | 252 | 144 | 1369 | 1996 | 1380 | 15 | 0 |
 
 ### Sharing by variant
 
@@ -379,16 +379,16 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 6,003 | 5,690 | 61 | 252 |
-| JK2MP | 4,277 | 4,101 | 32 | 144 |
-| JK3SP | 7,761 | 5,690 | 702 | 1,369 |
-| JK3MP | 8,077 | 4,101 | 1,980 | 1,996 |
+| JK2SP | 6,011 | 5,698 | 61 | 252 |
+| JK2MP | 4,285 | 4,109 | 32 | 144 |
+| JK3SP | 7,769 | 5,698 | 702 | 1,369 |
+| JK3MP | 8,085 | 4,109 | 1,980 | 1,996 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 755 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 504 share every mapped decision, 140 mix common and narrower decisions, and 111 have no confirmed four-way decision.
+Of 759 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 508 share every mapped decision, 140 mix common and narrower decisions, and 111 have no confirmed four-way decision.
 
 Of 1,815 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,396, some decisions in 130 and no confirmed decision in 289. These figures include decisions also used in multiplayer.
 
@@ -396,7 +396,7 @@ Of 1,655 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 755 | 0 |
+| Common | 759 | 0 |
 | SP | 1815 | 0 |
 | MP | 1655 | 0 |
 | JK2 | 1 | 0 |
@@ -409,7 +409,7 @@ Of 1,655 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 ### Physical ownership
 
-12,378 mapped targets cover 6,726 resolved ranges (2,907 repeated) and 0 unresolved targets. 3,150 targets lie outside the JKX directory.
+12,386 mapped targets cover 6,730 resolved ranges (2,911 repeated) and 0 unresolved targets. 3,152 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -425,7 +425,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,664 indexed symbols · 120,651 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7555 unchanged | 4823 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7563 unchanged | 4823 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
