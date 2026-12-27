@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Keyboard navigation follows the visible Force ranks. Use Page Up and Page Down to select templates, or Home and End to browse without changing your build.
+- The Classic team HUD keeps the timer below teammate rows. Academy Siege displays the original first-side clock on maps with two time limits.
+
 - The Classic multiplayer Force menu now fits every rank on its row and explains when Saber Attack is required. Duel results use the original winner and opponent headings.
 
 - Choose bot difficulty under the Classic Create Server roster using the original skill names. Academy hides this choice for Siege.

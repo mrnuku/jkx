@@ -1,5 +1,19 @@
 #include "src/bse/ParticleMath.h"
 
+constexpr bool RavenBoltStreamXL( ) {
+	unsigned int seed = 1;
+	return openq4::bse::BoltDraw( seed ) == 3534.0f / 65536.0f &&
+		   openq4::bse::BoltOffset( seed ) == 1015.0f / 32768.0f &&
+		   openq4::bse::BoltDraw( seed ) == 14284.0f / 65536.0f && seed == 3277404108u;
+}
+
+static_assert( RavenBoltStreamXL( ) );
+static_assert( openq4::bse::BoltShapeOffset( true, 0 ) == 0.07f );
+static_assert( openq4::bse::BoltShapeOffset( false, 0 ) == 0.08f );
+static_assert( openq4::bse::BoltQuads( 16 ) == 9 && openq4::bse::BoltQuads( 20 ) == 3 );
+static_assert( openq4::bse::BoltFraction( 40, 59, 20 ) == 1.0f );
+static_assert( openq4::bse::BoltFraction( 40, 60, 20 ) < 1.0f );
+
 static_assert( openq4::bse::RavenAlphaByte( 0.5f ) == 127 );
 static_assert( openq4::bse::SpriteChannelJK3MP( 1.5f, 255, true ) == 254 );
 static_assert( openq4::bse::SpriteChannelJK3MP( 0.5f, 127, true ) == 63 );

@@ -1,6 +1,16 @@
 #include "../../../src/game/jkx/jk3mp/hud/Radar.h"
 #include "../../../src/game/jkx/jk3mp/hud/Gauges.h"
+#include "../../../src/game/jkx/jk3mp/hud/SiegeClock.h"
 #include "../../../src/game/jkx/mp/hud/Match.h"
+#include "../../../src/game/jkx/mp/hud/Summary.h"
+
+static_assert( jkx::SiegeTimedSideJK3MP( 1800, 1200 ) == 2 );
+static_assert( jkx::SiegeDisplayLimitJK3MP( 1800, 1200, 0, 1200000 ) == 1800000 );
+static_assert( jkx::SiegeDisplayLimitJK3MP( 1800, 1200, 82900, 82900 ) == 82900 );
+static_assert( jkx::SiegeDisplayLimitJK3MP( 0, 1200, 0, 1200000 ) == 1200000 );
+static_assert( jkx::TimerBottomMP( 0, 16 ) == 20 );
+static_assert( jkx::TimerBottomMP( 8 * 8, 16 ) == 84 );
+static_assert( jkx::TimerBottomMP( 3 * 10, 25 ) == 59 );
 
 static_assert( jkx::BoardTitleMP( false, false, true, true, false ) == jkx::boardTitleMP_t::DEFAULT );
 static_assert( jkx::BoardTitleMP( false, false, false, true, true ) == jkx::boardTitleMP_t::KILLER );

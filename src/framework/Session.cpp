@@ -11369,7 +11369,7 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				command = "enter";
 				break;
 			case K_BACKSPACE:
-				command = draft ? "left" : NULL;
+				command = draft ? "backspace" : NULL;
 				break;
 			case K_MOUSE1:
 				if ( draft ) {

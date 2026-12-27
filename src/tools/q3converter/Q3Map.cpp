@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "../../game/jkx/sp/script/BehaviorFields.h"
 #include "Q3ArenaNPC.h"
 #include "Q3Flyby.h"
 #include "Q3Ghoul.h"
@@ -497,6 +498,13 @@ static bool WriteBehaviorNames( mapWriter_t &out, const mapSettings_t &settings,
 	const entityView_t &source = *settings.entities;
 	if ( worldSpawn ) {
 		return WriteTargetString( out, source, 0, "spawnscript", "scriptName_SET_USESCRIPT", false );
+	}
+	if ( !settings.multiplayerArena ) {
+		for ( const jkx::campaignBehaviorField_t &slot : jkx::campaignBehaviorFields ) {
+			if ( slot.readable && !WriteTargetString( out, source, index, slot.SpawnKey( ), slot.original, false ) ) {
+				return false;
+			}
+		}
 	}
 	return WriteTargetString( out, source, index, "usescript", "scriptName_SET_USESCRIPT", false ) &&
 		   WriteTargetString( out, source, index, "delayscript", "scriptName_SET_DELAYEDSCRIPT", false ) &&

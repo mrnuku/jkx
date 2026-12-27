@@ -32,13 +32,13 @@ constexpr bool ForceFocusH22MP( bool academy ) {
 	draft.selected	  = menu::Commit;
 	draft.Move( -1 );
 	// Outcast hides allocation on any mask. Academy keeps the template controls.
-	if ( ( academy ? draft.selected != menu::SaveTemplate : draft.selected != menu::Cancel ) ||
+	if ( ( academy ? draft.selected != power::SaberOffense : draft.selected != menu::Cancel ) ||
 		 !draft.Focusable( draft.selected ) || draft.Focusable( power::Push ) || draft.Focusable( power::Lightning ) ||
 		 draft.Focusable( power::TeamHeal ) || draft.Focusable( menu::Side ) ) {
 		return false;
 	}
 	draft.disabled = 0;
-	draft.selected = menu::Commit;
+	draft.selected = power::Levitation;
 	draft.Move( -1 );
 	if ( draft.selected != menu::SaveTemplate ) {
 		return false;
@@ -48,7 +48,7 @@ constexpr bool ForceFocusH22MP( bool academy ) {
 		return false;
 	}
 	draft.Move( -1 );
-	if ( draft.selected >= menu::Rank || !draft.Focusable( draft.selected ) || !draft.Focusable( power::Push ) ) {
+	if ( draft.selected != menu::Cancel || !draft.Focusable( draft.selected ) || !draft.Focusable( power::Push ) ) {
 		return false;
 	}
 	draft.mouseX = 320;

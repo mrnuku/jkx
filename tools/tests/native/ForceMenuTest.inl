@@ -21,7 +21,7 @@ constexpr bool CheckForceMenuMP( bool academy ) {
 		return false;
 	}
 	menu.Move( 1 );
-	if ( menu.selected != jkx::forceMenu_t::Side ) {
+	if ( menu.selected != jkx::forceMenu_t::Commit ) {
 		return false;
 	}
 	menu.Move( -1 );

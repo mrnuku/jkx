@@ -546,11 +546,14 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		}
 	}
 	const bool frozen = gameLocal.mpGame.IsGameplayFrozen( );
+	// CG_DrawUpperRight stacks the timer below all teammate rows. OpenJK
+	// restores this Outcast ordering for Academy's optional overlay too.
+	const float teamBottom = !frozen && gameLocal.IsTeamGame( ) ? DrawTeamOverlayMP( view, hud, 0 ) : 0;
 	const bool elapsed =
 		!frozen && gameLocal.mpGame.ArenaIntermissionMP( ) && cvarSystem->GetCVarInteger( "cg_drawTimer" );
 	// CG_DrawUpperRight passes the timer's actual lower edge to the radar.
 	// Reserve the alternate match clock's slot if elapsed time is disabled.
-	const float clockBottom = elapsed ? DrawElapsedMP( hud ) : 15.f + TextScaleMP( 12 );
+	const float clockBottom = elapsed ? DrawElapsedMP( hud, teamBottom ) : teamBottom + 15.f + TextScaleMP( 12 );
 	stackBottom				= Max( stackBottom, clockBottom );
 	float radarBottom		= 0;
 	if ( !frozen && academy && !local->spectating && !local->wantSpectate && !local->scoreBoardOpen ) {
@@ -562,7 +565,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	if ( DrawSiegeClockJK3MP( *local, timerTop ) ) {
 		stackBottom = Max( stackBottom, timerTop + 47 );
 	} else if ( !frozen && !elapsed ) {
-		Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
+		Text( hud.GetStateString( "oq4_clock" ), 595, teamBottom + 15, 79, gold, 1.22f );
 	}
 	// Pausing skips the upper-right stack, but not team votes, notices or the Siege clock.
 	if ( !frozen ) {
@@ -583,7 +586,6 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 					stackBottom += TextScaleMP( 17 );
 				}
 			}
-			stackBottom = DrawTeamOverlayMP( view, hud, stackBottom );
 		} else if ( !DrawDuelOpponentMP( view, stackBottom ) ) {
 			const bool leader = DrawLeaderSummaryMP( view, stackBottom );
 			if ( !MatchAcademyMP( ) ) {
@@ -760,7 +762,8 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 				while ( i + length < capacity && index + length < count && rows[ index + length ].team == group ) {
 					++length;
 				}
-				renderSystem->SetColor4( RedTeam( group ) ? 1 : 0, 0, RedTeam( group ) ? 0 : 1, .33f );
+				// CG_DrawTeamBackground keeps the other two channels at 20%.
+				renderSystem->SetColor4( RedTeam( group ) ? 1 : .2f, .2f, RedTeam( group ) ? .2f : 1, .33f );
 				renderSystem->DrawStretchPic( 95, y - 8, 450, length * line + ( line == 25 ? 8 : 16 ), 0, 0, 1, 1,
 											  white );
 			}

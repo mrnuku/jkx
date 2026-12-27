@@ -4,20 +4,20 @@
 static idCVar cg_drawScores( "cg_drawScores", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							 "Show Classic team scores in the upper right" );
 
-static float DrawElapsedMP( const idUserInterface &hud ) {
+static float DrawElapsedMP( const idUserInterface &hud, float top ) {
 	const jkx::campaignClock_t clock( hud.GetStateInt( "oq4_elapsed" ) );
 	const idStr				   text = va( "%d:%02d", clock.minutes, clock.seconds );
 	if ( MatchAcademyMP( ) ) {
 		const idVec2 size = jkxClassicMatchHud::FontMetrics( text );
-		jkxClassicMatchHud::FontLine( text, 635 - size.x, 2, colorWhite );
-		return size.y + 4;
+		jkxClassicMatchHud::FontLine( text, 635 - size.x, top + 2, colorWhite );
+		return jkx::TimerBottomMP( top, size.y );
 	}
 	// Outcast CG_DrawBigString uses a fixed 16 by 16 glyph with a black shadow.
 	const float size = TextScaleMP( 16 );
 	const float left = 635 - text.Length( ) * size;
-	TeamTextMP( text, left + 2, 4, text.Length( ), size, size, colorBlack );
-	TeamTextMP( text, left, 2, text.Length( ), size, size, colorWhite );
-	return size + 4;
+	TeamTextMP( text, left + 2, top + 4, text.Length( ), size, size, colorBlack );
+	TeamTextMP( text, left, top + 2, text.Length( ), size, size, colorWhite );
+	return jkx::TimerBottomMP( top, size );
 }
 
 static float DrawTeamSummaryMP( float top ) {

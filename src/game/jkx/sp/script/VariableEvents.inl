@@ -1,6 +1,7 @@
 #include "../../entity/TargetActions.h"
 #include "../LookEnemy.h"
 #include "TargetName.h"
+#include "BehaviorFields.h"
 #include "../../jk3sp/script/Prisoner.h"
 #include "../../script/Expression.h"
 #include "../../script/Parameter.h"
@@ -211,7 +212,11 @@ static const char *ScriptBehaviorNameKey( const char *field ) {
 	if ( !idStr::Icmp( field, "SET_USESCRIPT" ) ) {
 		return "scriptName_SET_USESCRIPT";
 	}
-	return !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ? "scriptName_SET_DELAYEDSCRIPT" : NULL;
+	if ( !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ) {
+		return "scriptName_SET_DELAYEDSCRIPT";
+	}
+	const jkx::campaignBehaviorField_t *slot = gameLocal.isMultiplayer ? NULL : jkx::CampaignBehaviorField( field );
+	return slot && slot->readable ? slot->original : NULL;
 }
 
 static const char *ScriptTargetKey( idEntity &owner, const char *field );
@@ -268,7 +273,8 @@ void idEntity::Event_TestTextVar( const char *name, int type, const char *litera
 		}
 		if ( const char *key = ScriptBehaviorNameKey( name ) ) {
 			const idKeyValue *entry = ScriptReceiver( *this ) ? spawnArgs.FindKey( key ) : NULL;
-			idThread::ReturnInt( entry ? int( !idStr::Icmp( entry->GetValue( ), literal ) ) : -1 );
+			idThread::ReturnInt(
+				entry && !entry->GetValue( ).IsEmpty( ) ? int( !idStr::Icmp( entry->GetValue( ), literal ) ) : -1 );
 			return;
 		}
 	}

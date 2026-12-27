@@ -1326,3 +1326,7 @@ Outcast and Academy UI_SaveForceTemplate and UI_ForceConfigHandle persist the cu
 ## XL100 Training ranks
 
 Both PC multiplayer clients place the no-saber hint over Defense and Throw when the player lacks Saber Attack and free sabers are off. ShowPower now omits their stars and labels together. Focusable retains the purchasing restriction. No change to point costs, server admission or SP progression. The X6ArenaMenu fixture covers both list rectangles and prerequisite visibility. See [Force training](jkx-presentation-source-inventory.md#xl100-force-training) for the UI and live checks.
+
+## XL110 Rank keys
+
+Both PC multiplayer menus list Jump, Push, Pull, Speed and Sight before the two alignment groups and saber rows. Menu_SetNextCursorItem follows item declaration order. Skip locked, unavailable and opposing ranks without changing the saved Force indices. UI_ForcePowerRank_HandleKey accepts Backspace in Academy only. Character setup and editing retain their own input paths. Item_ListBox_HandleKey scrolls without applying on Home and End. Page Up and Page Down select by six complete rows, clamping the feeder at either end. H22, H24, ForceMenu and X6 fixtures cover keyboard order, both alignments, paging, masks and prerequisites. SP progression remains independent. See [training input](jkx-presentation-source-inventory.md#xl110-training-input).

@@ -120,7 +120,7 @@ static bool ReadScriptTextOperand( const idEntity &owner, const char *name, idSt
 // The script may supply a retail path, never a native function name. Only
 // public callbacks emitted with this map can enter the receiver's namespace.
 static const char *FindBehaviorProgram( const idStr &program ) {
-	if ( program.IsEmpty( ) || !program.Icmp( "NULL" ) ) {
+	if ( program.IsEmpty( ) || !program.Icmp( "NULL" ) || !program.Icmp( "NONE" ) || !program.Icmp( "DEFAULT" ) ) {
 		return "";
 	}
 	idStr path = program;
@@ -141,8 +141,11 @@ static const char *FindBehaviorProgram( const idStr &program ) {
 	return function;
 }
 
-static const char *ScriptBehaviorKey( const idEntity &owner, bool delayed ) {
-	if ( delayed ) {
+static const char *ScriptBehaviorKey( const idEntity &owner, const char *field ) {
+	if ( const jkx::campaignBehaviorField_t *slot = jkx::CampaignBehaviorField( field ) ) {
+		return slot->binding;
+	}
+	if ( !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ) {
 		return "delayed_function";
 	}
 	if ( owner.IsType( jkxNPC::Type ) || owner.IsType( jkxCinematicSpawner::Type ) ||
@@ -162,7 +165,7 @@ static bool TargetOperandSP( idEntity &owner, const char *source, idStr &result 
 		}
 	} else if ( const char *key = ScriptBehaviorNameKey( source ) ) {
 		const idKeyValue *entry = owner.spawnArgs.FindKey( key );
-		if ( !entry ) {
+		if ( !entry || entry->GetValue( ).IsEmpty( ) ) {
 			return false;
 		}
 		result = entry->GetValue( );
@@ -207,22 +210,22 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		}
 		value = resolved.c_str( );
 	}
-	const bool	renameTarget = !idStr::Icmp( field, "SET_TARGETNAME" );
-	const bool	useScript	 = !idStr::Icmp( field, "SET_USESCRIPT" );
-	const bool	delayed		 = !idStr::Icmp( field, "SET_DELAYEDSCRIPT" );
-	const char *targetKey	 = ScriptTargetKey( *this, field );
+	const bool							renameTarget = !idStr::Icmp( field, "SET_TARGETNAME" );
+	const jkx::campaignBehaviorField_t *slot = gameLocal.isMultiplayer ? NULL : jkx::CampaignBehaviorField( field );
+	const bool	behavior = slot || !idStr::Icmp( field, "SET_USESCRIPT" ) || !idStr::Icmp( field, "SET_DELAYEDSCRIPT" );
+	const char *targetKey = ScriptTargetKey( *this, field );
 	idStr		program;
 	idStr		binding;
-	const bool	computed = ( useScript || delayed ) && !idStr::Icmpn( value, "GET:", 4 );
+	const bool	computed = behavior && !idStr::Icmpn( value, "GET:", 4 );
 	if ( computed ) {
 		if ( const char *source = ScriptBehaviorNameKey( value + 4 ) ) {
 			const idKeyValue *entry = spawnArgs.FindKey( source );
-			if ( !entry ) {
+			if ( !entry || entry->GetValue( ).IsEmpty( ) ) {
 				idThread::ReturnInt( 1 );
 				return;
 			}
 			program = entry->GetValue( );
-			binding = spawnArgs.GetString( ScriptBehaviorKey( *this, !idStr::Icmp( value + 4, "SET_DELAYEDSCRIPT" ) ) );
+			binding = spawnArgs.GetString( ScriptBehaviorKey( *this, value + 4 ) );
 		} else if ( !ReadScriptTextOperand( *this, value + 4, program ) ) {
 			gameLocal.Warning( "ICARUS behavior GET failed for '%s'", value + 4 );
 			idThread::ReturnInt( 1 );
@@ -232,9 +235,9 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		}
 		value = binding.c_str( );
 	}
-	if ( ( useScript || delayed ) && *value ) {
+	if ( behavior && *value ) {
 		if ( !idStr::Icmpn( value, "bs_", 3 ) ) {
-			if ( idStr::Icmp( ScriptBehaviorKey( *this, false ), "actor_use_function" ) ||
+			if ( idStr::Icmp( ScriptBehaviorKey( *this, "SET_USESCRIPT" ), "actor_use_function" ) ||
 				 !jkx::BehaviorOrderIndex( value, GetGameTitle( ) == jkx::GAME_JK3, gameLocal.isMultiplayer ) ) {
 				value = "";
 			}
@@ -243,20 +246,20 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			return;
 		}
 	}
-	if ( ( renameTarget || useScript || delayed ) && !spawnArgs.FindKey( "scriptOriginalAlias" ) ) {
+	if ( ( renameTarget || behavior ) && !spawnArgs.FindKey( "scriptOriginalAlias" ) ) {
 		// ICARUS associates the initial script_targetname once. Renaming a
 		// USE target or replacing its behavior never re-registers the actor.
 		const idStr alias = ActorScriptAlias( *this );
 		spawnArgs.Set( "scriptOriginalAlias", alias );
 	}
-	if ( useScript || delayed ) {
-		const char *key = ScriptBehaviorKey( *this, delayed );
+	if ( behavior ) {
+		const char *key = ScriptBehaviorKey( *this, field );
 		spawnArgs.Set( key, value );
 		if ( !idStr::Icmp( key, "function" ) ) {
 			spawnArgs.SetBool( "script_use_override", true );
 		}
 		// Literal SET writes the authored spelling after this binding succeeds.
-		const char *rawKey = ScriptBehaviorNameKey( field );
+		const char *rawKey = slot ? slot->original : ScriptBehaviorNameKey( field );
 		if ( computed && program.Icmp( "NULL" ) ) {
 			spawnArgs.Set( rawKey, program );
 		} else {

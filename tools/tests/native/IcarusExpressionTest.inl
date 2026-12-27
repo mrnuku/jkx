@@ -426,7 +426,72 @@ static void TestIcarusReceiverWait( ) {
 	}
 }
 
+static void TestIcarusActorBehaviorNames( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 4096 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end			= 8;
+	for ( const char *name : { "BS_DEFAULT", "NONE", "default", "NULL", "Scenes/End" } ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+		end = AddCameraFixtureText( bytes, end, "SET_PARM2" );
+		end = AddCameraFixtureText( bytes, end, name );
+	}
+	for ( const char *name : { "Scenes/End", "NULL" } ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+		end = AddCameraFixtureText( bytes, end, "SET_PAINSCRIPT" );
+		end = AddCameraFixtureText( bytes, end, name );
+	}
+	const char *const pairs[][ 2 ] = { { "SET_PAINSCRIPT", "SET_PARM2" },
+									   { "SET_USESCRIPT", "SET_PAINSCRIPT" },
+									   { "SET_DEATHSCRIPT", "SET_USESCRIPT" },
+									   { "SET_MINDTRICKSCRIPT", "SET_DEATHSCRIPT" } };
+	for ( const auto &pair : pairs ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+		end = AddCameraFixtureText( bytes, end, pair[ 0 ] );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_STRING ) );
+		end = AddCameraFixtureText( bytes, end, pair[ 1 ] );
+	}
+	end							  = AddIcarusLoopFixtureBlock( bytes, end, ID_IF, 5 );
+	end							  = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+	end							  = AddIcarusLoopFixtureNumber( bytes, end, float( TK_STRING ) );
+	end							  = AddCameraFixtureText( bytes, end, "SET_DEATHSCRIPT" );
+	end							  = AddCameraFixtureTypedFloat( bytes, end, TK_EQUALS, 0.0f );
+	end							  = AddCameraFixtureText( bytes, end, "Scenes/End" );
+	end							  = AddIcarusRunFixtureText( bytes, end, ID_USE, "matched" );
+	end							  = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+	unsigned char callback[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const int	  length		  = AddIcarusRunFixtureText( callback, 8, ID_USE, "finished" );
+	for ( bool academy : { false, true } ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work   = 100000;
+		icarusRunFixture_t	source = { callback, length, 0 };
+		idDict				programs;
+		Check( view.Open( bytes, end, bspSettings_t( ), academy ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "callbacks", &file, result, failure, work,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, false, NULL,
+											  &programs ) &&
+				   source.loads == 1 && programs.FindKey( "__dynamic" ) && programs.FindKey( "scripts/scenes/end.ibi" ),
+			   "Actor BSET treated an order as an IBI or lost the dynamic handler" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.setKey( \"scriptName_SET_PAINSCRIPT\", \"Scenes/End\" )" ) &&
+				   strstr( script, "owner.setKey( \"scriptName_SET_PAINSCRIPT\", \"\" )" ) &&
+				   strstr( script, "owner.jkxTestTextVar( \"SET_DEATHSCRIPT\", 1, \"Scenes/End\" )" ),
+			   "Actor BSET did not retain authored names independently of compiled callbacks" );
+		for ( const auto &pair : pairs ) {
+			char expected[ 112 ];
+			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxSetScriptField( \"%s\", \"GET:%s\" )", pair[ 0 ],
+							 pair[ 1 ] );
+			Check( strstr( script, expected ) != NULL, "Actor behavior copy lost its live source" );
+		}
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusActorBehaviorNames( );
 	TestIcarusReceiverWait( );
 	TestIcarusInsertedRunReturn( );
 	TestIcarusRetarget( );

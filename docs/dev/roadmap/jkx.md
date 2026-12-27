@@ -2535,10 +2535,12 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL100.** [Force training and match results](../jkx-presentation-source-inventory.md#xl100-force-training), [rank visibility](../jkx-force-source-inventory.md#xl100-training-ranks), [receiver waits and task flushing](../jkx-mission-source-inventory.md#xl100-receiver-waits) and particle evaluation passed focused checks. Qualify both menus, duel review, live script interruption and reconverted line effects together.
 
-<!-- JKX XL begin -->
-<!-- XL schedule 25db2568ce2a8b2cf42d2505823b68d5d8d17b7506eb3b1ecdfbee901c7b6dfb -->
+**XL110.** [Training input, team HUD and electricity](../jkx-presentation-source-inventory.md#xl110-training-input), [rank keys](../jkx-force-source-inventory.md#xl110-rank-keys) and [actor callbacks](../jkx-mission-source-inventory.md#xl110-actor-callbacks) passed focused checks. Include title switching, Siege timing, callback reassignment and forked electrical effects in live qualification.
 
-XL0 found 294 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,566 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
+<!-- JKX XL begin -->
+<!-- XL schedule 5d713cc2d8e8cdeb2e12283df11b17ff66980c2f27956ae0711ca5fd857f4cee -->
+
+XL0 found 291 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,573 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2549,7 +2551,7 @@ XL0 found 294 actionable outcomes in 27 batches, 35 blocked and 117 inactive. Th
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
 | XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 2 | 0 | 21 | 17 |
 | XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 6 | 0 |
-| XL8 | fx-draw | Primitive and beam submission | fx-sample | 4 | 4 | 4 | 3 | 0 | 9 | 0 |
+| XL8 | fx-draw | Primitive and beam submission | fx-sample | 3 | 3 | 3 | 3 | 0 | 9 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 4 | 1 | 11 | 0 |
 | XL11 | actor | Scripted actor placement and damage guards | script | 3 | 0 | 3 | 2 | 1 | 4 | 49 |

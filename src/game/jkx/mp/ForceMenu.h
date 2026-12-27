@@ -192,8 +192,27 @@ struct forceMenu_t {
 		if ( !direction ) {
 			return;
 		}
+		// Menu_SetNextCursorItem follows itemDef order, not the network
+		// forcepowers indices. The two alignment groups occupy the same rows.
+		using fp			  = forceLoadout_t;
+		constexpr int items[] = {
+			Jedi,		 Side,			Preset,			  Filename,			SaveTemplate,	fp::Levitation,
+			fp::Push,	 fp::Pull,		fp::Speed,		  fp::See,			fp::Absorb,		fp::Heal,
+			fp::Protect, fp::Telepathy, fp::TeamHeal,	  fp::Grip,			fp::Drain,		fp::Lightning,
+			fp::Rage,	 fp::TeamForce, fp::SaberOffense, fp::SaberDefense, fp::SaberThrow, Commit,
+			Cancel };
+		constexpr int count = Rows - 1; // Rank is a read-only owner draw.
+		static_assert( sizeof( items ) / sizeof( items[ 0 ] ) == count );
+		int index = 0;
+		while ( index < count && items[ index ] != selected ) {
+			++index;
+		}
+		if ( index == count && direction > 0 ) {
+			index = -1;
+		}
 		do {
-			selected = ( selected + Rows + ( direction < 0 ? -1 : 1 ) ) % Rows;
+			index	 = ( index + count + ( direction < 0 ? -1 : 1 ) ) % count;
+			selected = items[ index ];
 		} while ( !Focusable( selected ) );
 	}
 
@@ -222,6 +241,17 @@ struct forceMenu_t {
 		const int first = presetOffset >= 0 ? presetOffset : preset > 5 ? preset - 5 : 0;
 		const int last	= presetCount > 5 ? presetCount - 5 : 0;
 		return first < last ? first : last;
+	}
+
+	// Item_ListBox_HandleKey pages by the six complete 17-unit cells.
+	constexpr int PagePreset( int direction ) const {
+		const int row = preset + direction * 6;
+		return row < 0 ? 0 : row > presetCount ? presetCount : row;
+	}
+
+	constexpr void RevealPreset( int first ) {
+		presetOffset = preset < first ? preset : preset >= first + 6 ? preset - 5 : first;
+		presetOffset = PresetStart( );
 	}
 
 	constexpr void ScrollPresets( int direction ) {
@@ -300,6 +330,10 @@ struct forceMenu_t {
 	// its colors even when no other item can take focus.
 	constexpr int Highlight( float unit ) const {
 		return pointer ? Hit( unit ) : selected;
+	}
+
+	constexpr bool BackspaceRank( ) const {
+		return academy && selected >= 0 && selected < Rank && Focusable( selected );
 	}
 
 	constexpr bool ActionSound( ) const {

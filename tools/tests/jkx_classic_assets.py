@@ -161,16 +161,18 @@ def check_controls(game):
         force = json.loads(data[data.index(b"{"):])
         nodes = {node["id"]: node["properties"] for node in force["root"]["children"]}
         states = {b["id"]: b["value"] for b in force["bindings"]}
-        for title, size in (("jk2", 16), ("jk3", 16)):
-            for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
-                for step in range(3):
-                    key = f"{title}_{row}_{step}"
-                    props = nodes[key]
-                    if (round(props["top"]["value"] * 4.8) != y or round(props["height"]["value"] * 4.8) != size
-                            or props["image-blend"]["value"] != "additive"
-                            or states[key + ".image"] != {"state": key + "_image"}
-                            or states[key + ".show"]["args"][0] != {"state": key}):
-                        raise ValueError(f"Incorrect Force rank cell {key}")
+        if sum(key.startswith("rank_") for key in nodes) != 39:
+            raise ValueError("Both multiplayer clients must share one Force rank grid")
+        size = 16
+        for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
+            for step in range(3):
+                key = f"rank_{row}_{step}"
+                props = nodes[key]
+                if (round(props["top"]["value"] * 4.8) != y or round(props["height"]["value"] * 4.8) != size
+                        or props["image-blend"]["value"] != "additive"
+                        or states[key + ".image"] != {"state": key + "_image"}
+                        or states[key + ".show"]["args"][0] != {"state": key}):
+                    raise ValueError(f"Incorrect Force rank cell {key}")
         for key in ("fcflist", "fcf-top", "fcf-thumb", "fcf-selected", "templatesavebutton"):
             if key not in nodes or key + ".show" not in states:
                 raise ValueError(f"Missing Force template control {key}")

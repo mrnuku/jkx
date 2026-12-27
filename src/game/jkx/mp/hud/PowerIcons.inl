@@ -81,8 +81,10 @@ static int DrawPowerupIconsMP( const jkxMultiplayerPlayer &view, bool academy, f
 		y += 64;
 		const int seconds = items.seconds[ i ];
 		if ( i >= 2 && seconds >= 0 ) {
-			jkxClassicMatchHud::Text( va( "%d", seconds ), 640.f + ( x + 32.f - 640.f ) * scale * aspect,
-									  ( y - 8 ) * scale, 64 * scale, colorWhite, 1.5f );
+			// Both UI_DrawProportionalString implementations select the medium
+			// face for UI_BIGFONT and take y as the top of the shadowed label.
+			jkxClassicMatchHud::Proportional( va( "%d", seconds ), 640.f + ( x + 32.f - 640.f ) * scale * aspect,
+											  ( y - 8 ) * scale, 64 * scale, colorWhite, 1, true, false, true );
 		}
 		y += 64 / 3;
 	}

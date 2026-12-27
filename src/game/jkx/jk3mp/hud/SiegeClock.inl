@@ -7,11 +7,19 @@ static bool DrawSiegeClockJK3MP( const idPlayer &viewer, float top ) {
 	}
 	// CG_DrawSiegeDeathTimer paints the same frame and covers the round
 	// clock. Resolve that precedence before submitting the HUD primitives.
-	const int wave = gameLocal.mpGame.SiegeReinforcementJK3MP( viewer );
+	const int	  wave = gameLocal.mpGame.SiegeReinforcementJK3MP( viewer );
+	const idDict *map  = wave < 0 ? MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) ) : NULL;
+	if ( wave < 0 && !map ) {
+		return false;
+	}
+	const int first		   = map ? map->GetInt( "siege1_timed" ) : 0;
+	const int second	   = map ? map->GetInt( "siege2_timed" ) : 0;
+	const int overrideTime = cvarSystem->GetCVarInteger( "g_siegeTimeOverride" );
+	const int limit =
+		jkx::SiegeDisplayLimitJK3MP( first, second, overrideTime, gameLocal.mpGame.GetMatchLengthMsec( ) );
 	const int seconds =
-		jkx::SiegeClockSecondsJK3MP( gameLocal.mpGame.SiegeElapsedJK3MP( ), gameLocal.mpGame.GetMatchLengthMsec( ),
-									 gameLocal.serverInfo.GetBool( "g_siegeTeamSwitch", "1" ),
-									 cvarSystem->GetCVarInteger( "g_siegeTimeOverride" ), wave );
+		jkx::SiegeClockSecondsJK3MP( gameLocal.mpGame.SiegeElapsedJK3MP( ), limit,
+									 gameLocal.serverInfo.GetBool( "g_siegeTeamSwitch", "1" ), overrideTime, wave );
 	if ( seconds < 0 ) {
 		return false;
 	}
@@ -21,9 +29,7 @@ static bool DrawSiegeClockJK3MP( const idPlayer &viewer, float top ) {
 	}
 	idVec4 color = layout->GetVec4( "color_mp_timer_deathtimer", "0 .6 0 1" );
 	if ( wave < 0 ) {
-		const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
-		// The presentation checks team one first, unlike InitSiegeMode.
-		const int		timed		= map->GetInt( "siege1_timed" ) ? TEAM_MARINE : TEAM_STROGG;
+		const int		timed		= first ? TEAM_MARINE : TEAM_STROGG;
 		const idPlayer *member		= viewer.spectating ? MatchPlayerMP( viewer.spectator ) : &viewer;
 		const bool		timedViewer = member && !member->spectating && member->team == timed;
 		color						= timedViewer ? idVec4( .835f, .015f, .015f, 1 ) : idVec4( 0, .613f, .097f, 1 );

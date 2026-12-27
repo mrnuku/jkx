@@ -27,6 +27,34 @@ constexpr bool ArenaMenuBoundsX6( bool academy ) {
 	return !menu.Outside( 1.f ) && menu.Hit( 1.f ) == -1;
 }
 
+constexpr bool ForceTabOrderXL( bool academy, int side ) {
+	using fp = jkx::forceLoadout_t;
+	jkx::forceMenu_t menu;
+	menu.academy	 = academy;
+	menu.powers.side = side;
+	menu.teams		 = true;
+	menu.selected	 = jkx::forceMenu_t::SaveTemplate;
+	if ( menu.BackspaceRank( ) ) {
+		return false;
+	}
+	for ( int i = 0; i <= 10; ++i ) {
+		menu.Move( 1 );
+		if ( menu.selected >= menu.Rank || menu.PowerRow( menu.selected ) != i || menu.BackspaceRank( ) != academy ) {
+			return false;
+		}
+	}
+	menu.Move( 1 );
+	if ( menu.selected != menu.Commit ) {
+		return false;
+	}
+	menu.powers.level[ fp::SaberOffense ] = 1;
+	menu.Move( -1 );
+	return menu.selected == fp::SaberThrow;
+}
+
+static_assert( ForceTabOrderXL( false, 1 ) && ForceTabOrderXL( false, 2 ) );
+static_assert( ForceTabOrderXL( true, 1 ) && ForceTabOrderXL( true, 2 ) );
+
 constexpr bool ForceLayoutXL( bool academy ) {
 	jkx::forceMenu_t menu;
 	menu.academy										   = academy;

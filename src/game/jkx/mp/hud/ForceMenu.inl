@@ -32,7 +32,7 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, idUserInterface &doc
 	for ( int i = 1; i <= 3; ++i ) {
 		const int		  cost	= ForceStarCostMP( power, i, menu.freeSaber );
 		const char *shape = !cost || i <= level ? "forcestar" : "forcecircle";
-		const idStr		  key	= va( "%s_%d_%d", title, menu.PowerRow( power ), i - 1 );
+		const idStr		  key	= va( "rank_%d_%d", menu.PowerRow( power ), i - 1 );
 		const idMaterial *image = declManager->FindMaterial( va( "%s/classic/%s%d", title, shape, cost ), false );
 		if ( image && image->ImageName( ) && *image->ImageName( ) ) {
 			doc.SetStateString( key + "_image", image->ImageName( ) );
@@ -57,7 +57,7 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, float unit, int highlight
 	doc->SetStateBool( "applyjoinbutton", highlight == jkx::forceMenu_t::Commit );
 	for ( int row = 0; row < 13; ++row ) {
 		for ( int step = 0; step < 3; ++step ) {
-			doc->SetStateBool( va( "%s_%d_%d", title, row, step ), false );
+			doc->SetStateBool( va( "rank_%d_%d", row, step ), false );
 		}
 	}
 	const bool active = menu.jedi && !menu.AllocationDisabled( );
@@ -148,11 +148,14 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	const bool	 academy   = menu->academy;
 	const idVec4 gold	   = academy ? idVec4( 1, .682f, 0, 1 ) : idVec4( .64f, .65f, 1, 1 );
 	const idVec4 blue( .549f, .854f, 1, 1 );
+	const idVec4 rankColor	  = academy ? gold : idVec4( .7f, .7f, .7f, 1 );
+	const idVec4 heading	  = academy ? blue : colorWhite;
+	const float	 rowScale	  = academy ? 1.f : .9f;
+	const float	 headingScale = academy ? 1.f : .57f;
 	const idVec4 muted( .5f, .5f, .5f, 1 );
 	ForcePageMP( *menu, unit, highlight );
 	Text( menu->chooseJedi ? ForceLabelMP( academy, 25 ) : common->GetLocalizedString( "#str_989934" ),
-		  menu->chooseJedi ? 320 - 90 * unit : 320, 59, ( menu->chooseJedi ? 187 : 378 ) * unit,
-		  academy ? blue : colorWhite, 1.25f );
+		  menu->chooseJedi ? 320 - 90 * unit : 320, 59, ( menu->chooseJedi ? 187 : 378 ) * unit, heading, .9f );
 	if ( menu->chooseJedi ) {
 		const idStr label = ForceLabelMP( academy, 26 );
 		const idStr value = ForceLabelMP( academy, menu->jedi ? 27 : 28 );
@@ -163,20 +166,23 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		Text( MatchLabelMP( "NOFPSET", academy ? "#str_91205149" : "#str_90000576" ), 320, 220, 390 * unit, muted );
 	} else {
 		const float hintScale = academy ? 1.f : .7f;
-		Text( common->GetLocalizedString( "#str_989935" ), 320 + 5 * unit, 110, 385 * unit, gold, hintScale );
+		Text( common->GetLocalizedString( "#str_989935" ), 320 + 5 * unit, 110, 385 * unit, rankColor, hintScale );
 		if ( menu->NeedsSaberAttack( ) ) {
 			Text( common->GetLocalizedString( "#str_989936" ), 320 + 103 * unit, 380, 175 * unit, muted, hintScale );
 			Text( common->GetLocalizedString( "#str_989937" ), 320 + 103 * unit, 397, 175 * unit, muted, hintScale );
 		}
 		const idStr mastery = MatchLabelMP( va( "MASTERY%d", menu->rank ), va( "%d", menu->rank ) );
-		Text( va( "%s %s", ForceLabelMP( academy, 18 ), mastery.c_str( ) ), 320, 90, 390 * unit, blue );
-		Text( va( "%s %d", ForceLabelMP( academy, 20 ), menu->Remaining( ) ), 320 + 116 * unit, 135, 174 * unit, blue );
+		Text( va( "%s %s", ForceLabelMP( academy, 18 ), mastery.c_str( ) ), 320 + 5 * unit, 90, 390 * unit, rankColor,
+			  rowScale );
+		Text( va( "%s %d", ForceLabelMP( academy, 20 ), menu->Remaining( ) ), 320 + 116 * unit, 135, 174 * unit,
+			  heading, rowScale );
 		const idStr label	  = ForceLabelMP( academy, 19 );
 		const idStr alignment = ForceLabelMP( academy, menu->powers.side == 1 ? 23 : 24 );
 		Text( va( "%s %s", label.c_str( ), alignment.c_str( ) ), 320 - ( academy ? 102 : 98 ) * unit, 135, 175 * unit,
 			  highlight == jkx::forceMenu_t::Side ? colorWhite
-			  : menu->CanChangeSide( )			  ? gold
-												  : muted );
+			  : menu->CanChangeSide( )			  ? ( academy ? idVec4( .615f, .615f, .956f, 1 ) : colorWhite )
+												  : muted,
+			  rowScale );
 		for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
 			if ( !menu->ShowPower( i ) ) {
 				continue;
@@ -190,18 +196,21 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 			} else if ( jkx::forcePowerSide[ i ] == 2 ) {
 				tint = selected ? idVec4( 1, .7f, .7f, 1 ) : idVec4( 1, .2f, .2f, 1 );
 			}
-			Text( ForceLabelMP( academy, i ), 320 + 120 * unit, menu->PowerTop( i ) + 8, 109 * unit, tint, 1, true );
+			Text( ForceLabelMP( academy, i ), 320 + 120 * unit, menu->PowerTop( i ) + 8, 109 * unit, tint, rowScale,
+				  true );
 		}
 		{
 			const float	 x		   = 320 + ( menu->PresetLeft( ) - 320 ) * unit;
 			const float	 field	   = 320 - ( academy ? 210 : 195 ) * unit;
 			const float	 top	   = menu->FilenameTop( );
 			const idVec4 listColor = academy ? idVec4( .615f, .615f, .956f, 1 ) : idVec4( .509f, .609f, .847f, 1 );
-			Text( common->GetLocalizedString( "#str_989928" ), x + ( academy ? 4 : 20 ) * unit, 159, 160 * unit, blue,
-				  1, false, true );
-			Text( common->GetLocalizedString( "#str_989929" ), 320 + 119 * unit, 159, 103 * unit, blue, 1, true );
+			Text( common->GetLocalizedString( "#str_989928" ), x + ( academy ? 4 : 20 ) * unit, 159, 160 * unit,
+				  academy ? blue : rankColor, academy ? 1.f : .8f, false, true );
+			Text( common->GetLocalizedString( "#str_989929" ), 320 + 119 * unit, 159, 103 * unit, heading, headingScale,
+				  true );
 			for ( int step = 0; step < 3; ++step ) {
-				Text( va( "%d", step + 1 ), 320 + ( 130 + 8 + step * 20 ) * unit, 159, 18 * unit, blue );
+				Text( va( "%d", step + 1 ), 320 + ( 130 + 8 + step * 20 ) * unit, 159, 18 * unit, heading,
+					  headingScale );
 			}
 			SetupNameMP( menu->filename, common->GetLocalizedString( "#str_989930" ), field, top, 185 * unit, top + 30,
 						 highlight == jkx::forceMenu_t::Filename ? colorWhite
@@ -224,7 +233,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		}
 	}
 	Text( ForceLabelMP( academy, 21 ), 320, 426, 150 * unit, highlight == jkx::forceMenu_t::Commit ? colorWhite : gold,
-		  1.1f );
+		  rowScale );
 	Text( ForceLabelMP( academy, 22 ), 320 - 140 * unit, 426, 118 * unit,
 		  highlight == jkx::forceMenu_t::Cancel ? colorWhite : gold );
 	if ( menu->pointer ) {

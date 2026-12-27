@@ -1846,6 +1846,13 @@ void  rvParticleTemplate::Finish()
 	case 7:
 		v12 = this->mElecInfo;
 		{
+			if ( v12 && v12->mBoltStep ) {
+				const int forks	   = v12->mBranch && v12->mBoltStep == 16 ? openq4::bse::MAX_BOLT_BRANCHES : 0;
+				const int quads	   = openq4::bse::BoltQuads( v12->mBoltStep ) * ( 1 + forks );
+				this->mVertexCount = quads * 4;
+				this->mIndexCount  = quads * 6;
+				break;
+			}
 			const int numForks = v12 == NULL	? 0
 								 : v12->mBranch ? openq4::bse::MAX_BOLT_BRANCHES
 												: idMath::ClampInt( 0, BSE_MAX_FORKS, v12->mNumForks );

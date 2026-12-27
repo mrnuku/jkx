@@ -1,5 +1,26 @@
 #include "src/game/jkx/mp/ForceMenu.h"
 
+constexpr bool ForcePagingXL( ) {
+	jkx::forceMenu_t draft;
+	draft.presetCount = 14;
+	draft.preset	  = draft.PagePreset( 1 );
+	draft.RevealPreset( 0 );
+	if ( draft.preset != 6 || draft.PresetStart( ) != 1 ) {
+		return false;
+	}
+	draft.preset = 13;
+	draft.preset = draft.PagePreset( 1 );
+	draft.RevealPreset( 2 );
+	if ( draft.preset != 14 || draft.PresetStart( ) != 9 ) {
+		return false;
+	}
+	draft.preset = draft.PagePreset( -1 );
+	draft.RevealPreset( 9 );
+	return draft.preset == 8 && draft.PresetStart( ) == 8;
+}
+
+static_assert( ForcePagingXL( ) );
+
 constexpr bool CheckArenaPresets( bool academy ) {
 	using menu = jkx::forceMenu_t;
 	using fp   = jkx::forceLoadout_t;

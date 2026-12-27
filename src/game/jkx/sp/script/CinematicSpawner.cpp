@@ -6,6 +6,7 @@
 #include "../../../Projectile.h"
 #include "../../../vehicle/VehicleStatic.h"
 #include "CinematicSpawner.h"
+#include "BehaviorFields.h"
 #include "../../GameTitle.h"
 #include "../../ai/NPC.h"
 #include "../../movement/HullClearance.inl"
@@ -208,27 +209,22 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( variant == jkx::gameVariant_t::JK2SP ) {
 		jkx::CopySpawnerFullName( args, spawnArgs, definition );
 	}
+	for ( const jkx::campaignBehaviorField_t &slot : jkx::campaignBehaviorFields ) {
+		for ( const char *key : { slot.original, slot.binding } ) {
+			if ( const idKeyValue *entry = spawnArgs.FindKey( key ) ) {
+				args.Set( key, entry->GetValue( ) );
+			}
+		}
+	}
 	const char *const behaviorKeys[] = { "behavior",
-										 "blocked_function",
-										 "ffdeath_function",
-										 "ffire_function",
 										 "scriptName_SET_USESCRIPT",
 										 "scriptName_SET_DELAYEDSCRIPT",
 										 "delayed_function",
 										 "actor_use_function",
-										 "actor_pain_function",
-										 "attack_function",
-										 "victory_function",
-										 "anger_function",
-										 "mindtrick_function",
-										 "death_function",
 										 "message",
 										 "def_security_key",
 										 "key_model",
 										 "snd_key_pickup",
-										 "awakescript",
-										 "lostenemyscript",
-										 "fleescript",
 										 "paintarget",
 										 "source_target3",
 										 "opentarget",

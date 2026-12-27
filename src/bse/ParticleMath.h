@@ -253,6 +253,25 @@ constexpr float BoltFraction( int distance, float length, int step = 16 ) {
 
 constexpr int MAX_BOLT_BRANCHES = 3;
 
+// Q_random advances only the electricity entity's coarse frame stream.
+// Fine subdivision must not move fork decisions or the following segment.
+constexpr float BoltDraw( unsigned int &seed ) {
+	seed = 69069u * seed + 1u;
+	return float( seed & 0xffffu ) / 65536.0f;
+}
+
+constexpr float BoltOffset( unsigned int &seed ) {
+	return 2.0f * BoltDraw( seed ) - 1.0f;
+}
+
+constexpr float BoltShapeOffset( bool arena, float draw ) {
+	return arena ? 0.07f + draw * 0.025f : 0.08f + draw * 0.02f;
+}
+
+constexpr int BoltQuads( int step ) {
+	return step == 20 ? 3 : 9;
+}
+
 constexpr bool BoltBranches( int remaining, float fraction, float draw ) {
 	return remaining > 0 && draw > 0.93f && 1.0f - fraction > 0.8f;
 }

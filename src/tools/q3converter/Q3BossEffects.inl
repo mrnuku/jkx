@@ -81,6 +81,12 @@ static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr 
 		if ( stage.taper ) {
 			fx += "taper ";
 		}
+		if ( stage.grow ) {
+			fx += "grow ";
+		}
+		if ( stage.branch ) {
+			fx += "branch ";
+		}
 	} else {
 		fx += "line { ";
 	}

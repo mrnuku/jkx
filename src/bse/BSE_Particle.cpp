@@ -2027,6 +2027,8 @@ static void RenderBoltBranches( rvElectricityParticle &particle, const rvBSE *ef
 	}
 }
 
+#include "BSE_RavenBolt.inl"
+
 int rvElectricityParticle::Update(rvParticleTemplate* pt, float time) {
 	if (!pt || !pt->mpLengthEnvelope) {
 		mNumBolts = 0;
@@ -2036,7 +2038,15 @@ int rvElectricityParticle::Update(rvParticleTemplate* pt, float time) {
 	const float evalTime = Max(0.0f, time - mStartTime);
 	idVec3 length;
 	EvaluateLength(pt->mpLengthEnvelope, evalTime, mOneOverDuration, length);
-	mNumBolts = GetBoltCount(length.LengthFast());
+	if ( pt->mElecInfo && pt->mElecInfo->mBoltStep ) {
+		// Only the campaign caps the main path at 2000 units. A long MP
+		// trace can use the full native segment surface up to its vertex cap.
+		const int step	= pt->mElecInfo->mBoltStep;
+		const int limit = step == 16 ? 2000 / step : 16384 / ( 4 * openq4::bse::BoltQuads( step ) );
+		mNumBolts		= idMath::ClampInt( 1, limit, int( ceilf( length.Length( ) / step ) ) );
+	} else {
+		mNumBolts = GetBoltCount( length.LengthFast( ) );
+	}
 	// A short growing bolt may split toward a point up to 80 units off
 	// each axis. Reserve enough geometry for its children as well.
 	if ( pt->mElecInfo && pt->mElecInfo->mBranch ) {
@@ -2099,6 +2109,32 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 		return false;
 	}
 
+	if ( info && info->mBoltStep ) {
+		// The bolt's side axis uses both sight lines. A width based on the
+		// emitter origin alone collapses a bolt with an off-axis start.
+		idVec3 side = ( position - view[ 0 ] ).Cross( position + length - view[ 0 ] );
+		if ( side.Normalize( ) == 0.0f ) {
+			return false;
+		}
+		const idVec3	   end		 = position + length;
+		const unsigned int shapeSeed = openq4::bse::SpriteCurveSeed( mSeed, effect->GetPresentationMsec( ) );
+		ravenBolt_t		   bolt		 = { tri,
+										 effect->GetCurrentAxis( ),
+										 effect->GetCurrentAxisTransposed( ),
+										 side,
+										 end,
+										 mJitterSize,
+										 HandleTint( effect, tint, override ),
+										 info->mBoltStep,
+										 info->mTaper,
+										 info->mBranch && info->mBoltStep == 16 ? openq4::bse::MAX_BOLT_BRANCHES : 0,
+										 mSeed,
+										 idRandom2( shapeSeed ) };
+		const int		   before	 = tri->numIndexes;
+		bolt.Draw( position, end, width );
+		return tri->numIndexes != before;
+	}
+
 	if (mLastJitter + mJitterRate <= time) {
 		mLastJitter = time;
 		mSeed = rvRandom::Init();
@@ -2136,9 +2172,9 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 	}
 
 	const idVec3 endPos = position + length;
-	if ( info && ( info->mBranch || info->mBoltStep ) ) {
-		work.boltStep = info->mBoltStep ? info->mBoltStep : 16;
-		int remaining = info->mBranch && work.boltStep == 16 ? openq4::bse::MAX_BOLT_BRANCHES : 0;
+	if ( info && info->mBranch ) {
+		work.boltStep = 16;
+		int remaining = openq4::bse::MAX_BOLT_BRANCHES;
 		RenderBoltBranches( *this, effect, work, position, endPos, endPos, remaining );
 		rvRandom::Init( previousSeed );
 		return true;
@@ -2209,7 +2245,7 @@ void rvElectricityParticle::SetupElectricity(rvParticleTemplate* pt) {
 	const rvElectricityInfo* info = pt->mElecInfo;
 	mNumBolts = 0;
 	mNumForks = info->mNumForks;
-	mSeed = rvRandom::Init();
+	mSeed = info->mBoltStep ? static_cast<unsigned int>( rvRandom::flrand( 0.0f, 1265536.0f ) ) : rvRandom::Init( );
 	mForkSizeMins = info->mForkSizeMins;
 	mForkSizeMaxs = info->mForkSizeMaxs;
 	mJitterSize = info->mJitterSize;

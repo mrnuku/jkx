@@ -107,11 +107,11 @@ def force_allocation_document() -> dict:
          visible=op("&&", active, op("&&", op(">=", selected, 0), op("<", selected, 6))))
     cell("templatesavebutton", 0, op("select", academy, 320, 340), 185, 32, "button",
          additive=True, visible=op("&&", active, S(doc.boolean("saveFocus"))))
-    for title, size in (("jk2", 16), ("jk3", 16)):
-        for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
-            for step in range(3):
-                key = f"{title}_{row}_{step}"
-                layer(key, 450 + step * (size + 4), y, size, size, key + "_image")
-                value = S(doc.number(key + "_tint", 1))
-                doc.bind(key + ".tint", key, "image-color", [value, value, value, 1])
+    size = 16
+    for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
+        for step in range(3):
+            key = f"rank_{row}_{step}"
+            layer(key, 450 + step * (size + 4), y, size, size, key + "_image")
+            value = S(doc.number(key + "_tint", 1))
+            doc.bind(key + ".tint", key, "image-color", [value, value, value, 1])
     return doc.build(ui.group("force-root", ui.FULL, layers))

@@ -261,6 +261,14 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( !idStr::Icmp( action, "backspace" ) ) {
+		// Only Academy accepts Backspace in UI_ForcePowerRank_HandleKey.
+		// The separate character setup page keeps its previous-key binding.
+		if ( !playerSetup.page && !forceMenu.BackspaceRank( ) ) {
+			return;
+		}
+		action = "left";
+	}
 	if ( !idStr::Icmp( action, "release" ) ) {
 		playerSetup.dragging = false;
 		forceMenu.draggingPreset = false;
@@ -328,6 +336,21 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 			ArenaMenuSoundMP( "menuroam" );
 		}
 		if ( move ) {
+			return;
+		}
+	}
+	if ( !forceMenu.pointer && forceMenu.selected == jkx::forceMenu_t::Preset &&
+		 forceMenu.Focusable( forceMenu.selected ) ) {
+		// Home and End only scroll. Paging also runs the template feeder.
+		if ( !idStr::Icmp( action, "home" ) || !idStr::Icmp( action, "end" ) ) {
+			forceMenu.presetOffset = !idStr::Icmp( action, "home" ) ? 0 : forceMenu.presetCount;
+			forceMenu.presetOffset = forceMenu.PresetStart( );
+			return;
+		}
+		if ( !idStr::Icmp( action, "pgup" ) || !idStr::Icmp( action, "pgdn" ) ) {
+			const int first = forceMenu.PresetStart( );
+			SelectTemplateMP( forceMenu, forceMenu.PagePreset( !idStr::Icmp( action, "pgup" ) ? -1 : 1 ) );
+			forceMenu.RevealPreset( first );
 			return;
 		}
 	}
