@@ -8311,3 +8311,34 @@ See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a
   Kyle's portrait appears dark. Recheck lighting against retail, later tiers,
   alignment, victory, localized text fit and scroll capture at qualification.
   Force allocation, weapons and arena setup still need retained pages.
+
+## XL1 retained loadout
+
+- **Scope and ownership.** Academy SP campaign selection alone enters
+  the Force, weapon and confirmation pages. JK2SP's datapad and both MP
+  setup owners remain separate. None of the four variants changes save,
+  network, equipment or input rules. Compare Raven's ingameforceselect,
+  ingamewpnselect and their help menus with UI_AddWeaponSelection,
+  UI_HighLightWeaponSelection, Item_TextScroll_Paint and Item_TextColor
+  in OpenJK code/ui. No distinct upstream correction is claimed.
+- **Presentation.** e6d5d8a74 switches between retained tier and loadout
+  documents. Returning to the academy keeps the galaxy controls. Layer
+  (4b2473957) now covers Item's rectangle and pic_ lookup (2a39232e5304)
+  for both render paths. Separate fields keep power, rank and tutorial
+  text from overwriting one another. 2d953671c restores the disabled
+  destination colour, left-aligned actions, text insets, line pitch and
+  independent slot and inventory hover. Keep JKX Back and confirmation.
+  Retail's Begin Mission goes directly to travel.
+- **Checks.** LLVM 23.1.7 Release, fresh diagnostics, combat policy and
+  Raven text fixtures, both document generation checks, both Classic
+  imports and the fresh Academy selection fixture with installed portraits.
+  Checked 16 powers, 13 weapon icon pairs and five equipped slots. Staged
+  and linked DLL SHA-256
+  `9904f25ce0d14b2f8911636129cc536947c7915e2277cea609afa2a7e0e0ae66`.
+  Muted hidden Vulkan 720p, isolated charge-light, installed loose Yavin1b
+  and a triggered tier exit. Both retained documents loaded. Recorded
+  pages 8, 1, 5, 6, 2, 3, 2, 3, 4, 3, 4. The confirmation Back action
+  retained weapon mask 259 through reselection. Stopped before travel.
+  Pending pointer hover, simultaneous translated text overflow, later
+  tiers and map launch in grouped qualification. Broader XL1 controls
+  remain partial.
