@@ -2858,3 +2858,7 @@ Collide reaches PlayRicochet (f18f0412b, 51804b07f). DefaultDamageEffect
 and PlayDetonateEffect keep the existing impact and blast branches
 (2b5666448). Leave the MP bounce and mark predicates in their mixed
 headers. Class registrations, impact seeds and save layout are unchanged.
+
+## XL3 Campaign camera
+
+Raven PM_FinishWeaponChange in codeJK2 and code samples the accepted slot. [UpdateWeaponSwitch](../../src/game/jkx/weapon/Switch.inl "idPlayer::UpdateWeaponSwitch") retains common drop and raise timing. Its local campaign branch respects the Outcast saber and gun toggles, including the previous saber condition. Academy enters third person on saber selection and permits automatic first person on gun-to-gun changes. Vehicles and scripted views keep ownership. Neither MP path applies this branch. Check interrupted drops and both view preferences in the [Setup live pass](jkx-presentation-source-inventory.md#xl3-video-options-and-language).

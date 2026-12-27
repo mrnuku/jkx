@@ -2542,3 +2542,7 @@ GetViewHeight use PlayerPosture (f9c73e619). The shared posture query
 retains separate campaign animation and multiplayer replay inputs.
 Only include paths change. The original prediction and saved posture
 owners remain in place.
+
+## XL3 Local motion
+
+Both games ship noMotion.cfg and restoreMotion.cfg. [BobCycle](../../src/game/Player.cpp "idPlayer::BobCycle") gates the five run and bob pitch, roll and vertical contributions on the local JKX preference across all four variants. Native synced movement values, step smoothing and landing offsets stay intact. Check motion on and off during the [Setup live pass](jkx-presentation-source-inventory.md#xl3-video-options-and-language).
