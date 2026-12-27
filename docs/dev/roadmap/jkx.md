@@ -2616,9 +2616,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 62795fd449ef49a22a26a778fd0112e58e8c066a7a2290c9fcc71d87b6da6f53 -->
+<!-- XL schedule a845125c1d56e6fbbad9bd0e13218a996523fbfd8ae199ecfaec6fe9bfef94ae -->
 
-XL0 found 141 actionable outcomes in 18 batches, 59 blocked and 117 inactive. The placement review covers 9,865 active JKX targets, including 494 scope conflicts. File reviews include 124 candidates, 395 mixed and 34 irregular files.
+XL0 found 141 actionable outcomes in 18 batches, 59 blocked and 117 inactive. The placement review covers 9,871 active JKX targets, including 494 scope conflicts. File reviews include 124 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2633,7 +2633,7 @@ XL0 found 141 actionable outcomes in 18 batches, 59 blocked and 117 inactive. Th
 | XL9 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
 | XL10 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 1 | 2 | 12 | 2 |
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
-| XL12 | death | Damage feedback and corpse poses | pose | 1 | 1 | 2 | 2 | 0 | 13 | 29 |
+| XL12 | death | Damage feedback and corpse poses | pose | 1 | 1 | 2 | 2 | 0 | 15 | 42 |
 | XL13 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
 | XL14 | scene | Script waits, skipping and pose restoration | pose, script | 0 | 0 | 0 | 2 | 0 | 3 | 0 |
 | XL15 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
@@ -2651,11 +2651,11 @@ Residual file reviews have no active implementation batch. Start with the most c
 | modes | 6 | 12 | 20 |
 | mission | 7 | 7 | 19 |
 | presentation | 17 | 43 | 16 |
-| npc | 12 | 34 | 14 |
 | player | 11 | 21 | 9 |
 | weapon | 6 | 29 | 9 |
 | saber | 15 | 25 | 4 |
 | world | 15 | 43 | 4 |
+| npc | 11 | 34 | 1 |
 | vehicle | 9 | 3 | 0 |
 | combat | 6 | 7 | 0 |
 | jedi | 5 | 19 | 0 |
