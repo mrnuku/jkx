@@ -1977,22 +1977,33 @@ struct selectionView_t {
 		Speaker( layout.GetVec4( face ), speaker );
 		const int progress = state.GetInt( "selection_story" ) % 6;
 		idVec4	  primary  = SummaryButton( layout, state, page, 0 );
-		if ( page == STORY && progress == 5 ) {
-			const bool returning = state.GetInt( "selection_cursor" ) == 1;
-			Button( SummaryButton( layout, state, page, 1 ), "menu_RETURN_TO_ACADEMY", returning );
-			Caption( "primary", primary, Localized( layout, "summary_label_NEXT_MISSION" ),
-					 returning ? menuGold : colorWhite, .7f );
-		} else if ( page == STORY && progress == 0 ) {
-			Button( primary, "menu_RETURN_TO_ACADEMY", true );
-		} else if ( page == STORY && progress == 1 && !state.FindKey( "selection_interlude" ) ) {
+		// ingameGotoTier uses a left inset. The victory and Force status
+		// pages anchor their actions to the right edge, without a glow.
+		if ( page == STORY && progress == 1 && !state.FindKey( "selection_interlude" ) ) {
 			primary.x += 8;
 			primary.z -= 8;
-			Caption( "primaryLeft", primary, Localized( layout, "OKAY" ), colorWhite, .7f, false );
-		} else {
-			Caption( "primary", primary,
-					 Localized( layout, alignment || page == VICTORY ? "summary_label_CONTINUE" : "OKAY" ), colorWhite,
-					 .7f );
+			Caption( "primaryLeft", primary, Localized( layout, "OKAY" ), focusColor, .7f, false );
+			return;
 		}
+		const bool choice = page == STORY && progress == 5;
+		const int  cursor = state.GetInt( "selection_cursor" );
+		if ( choice ) {
+			idVec4 other = SummaryButton( layout, state, page, 1 );
+			other.x += 5;
+			other.z -= 5;
+			Caption( "primaryLeft", other, Localized( strings, "menu_RETURN_TO_ACADEMY" ),
+					 cursor == 1 ? focusColor : colorWhite, .7f, false );
+		}
+		const char *label = alignment || page == VICTORY ? Localized( layout, "summary_label_CONTINUE" )
+							: choice					 ? Localized( layout, "summary_label_NEXT_MISSION" )
+							: !progress					 ? Localized( strings, "menu_RETURN_TO_ACADEMY" )
+														 : Localized( layout, "OKAY" );
+		if ( !missionMenu ) {
+			const float width = Min( primary.z, Width( label ) * .7f );
+			primary.x += primary.z - width;
+			primary.z = width;
+		}
+		Caption( "primary", primary, label, choice && cursor == 1 ? colorWhite : focusColor, .7f, false );
 	}
 
 	void Help( int page ) {
@@ -2118,7 +2129,7 @@ struct selectionView_t {
 			const idVec4 from = !planet.IsEmpty( ) ? layout.GetVec4( planet ) : idVec4( 320, 148, 0, 0 );
 			const idVec4 to = !planet.IsEmpty( ) ? layout.GetVec4( "zoom_to_" + rowKey ) : idVec4( 192, 20, 256, 256 );
 			Image( "planetFrame", from + ( to - from ) * zoomProgress,
-				   layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
+				   layout.GetString( va( "planet_%s_%d", planets[ location ], jkx::MissionPlanetFrameJK3SP( now ) ) ) );
 		}
 		if ( fraction > 0 ) {
 			Layer( "galaxy", group + "galaxy", tint );

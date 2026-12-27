@@ -3,6 +3,12 @@
 #include "../../hud/MenuTransition.h"
 
 namespace jkx {
+// RB_SetGL2D advances ui.shader's 32-frame animMap at eight frames per
+// second on the renderer clock, even when the campaign simulation stops.
+constexpr int MissionPlanetFrameJK3SP( unsigned int milliseconds ) {
+	return ( milliseconds / 125 ) % 32;
+}
+
 // Script_Transition2 uses the current item rectangle. Back hides a planet
 // without rewinding it, and Item_Paint still advances hidden transitions.
 struct planetMotionJK3SP_t {

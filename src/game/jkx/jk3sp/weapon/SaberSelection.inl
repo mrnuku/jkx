@@ -85,6 +85,8 @@ void campaignSaberMenu_t::Open( idPlayer &actor, int allow, bool create ) {
 			alternate		= prior;
 		}
 	}
+	// Restoring the pending selection is not another type-button action.
+	motion.RestoreCampaign( type );
 }
 
 void campaignSaberMenu_t::SaveChoices( idPlayer &actor ) const {
@@ -101,6 +103,7 @@ void campaignSaberMenu_t::Cycle( int direction ) {
 	rejected = false;
 	if ( !row ) {
 		type	  = ( type + direction + 3 ) % 3;
+		motion.Select( false, type );
 		hilt[ 0 ] = hilt[ 1 ] = 0;
 	} else if ( row <= 2 ) {
 		const int count = type == 2 ? 5 : 9;

@@ -85,6 +85,18 @@ void TestSetupScripts( ) {
 	Check( q3converter::ReadSetupScript( lexer, true, "onfocus", item ) &&
 			   !idStr::Cmp( item.GetString( "onfocus_model" ), "kyle" ),
 		   "last unconditional model" );
+	static const char head[] =
+		"show heads transition2 character 52 84 900 1000 20 25 setitemcolor headbut forecolor 1 1 1 1 }";
+	idLexer action( head, sizeof( head ) - 1, "head", flags );
+	idDict	tab;
+	tab.Set( "name", "headbut" );
+	Check( q3converter::ReadSetupScript( action, true, "action", tab ) &&
+			   !idStr::Cmp( tab.GetString( "transition" ), "52 84 900 1000" ) && tab.GetInt( "interval" ) == 20 &&
+			   tab.GetInt( "steps" ) == 25 && !idStr::Cmp( tab.GetString( "ink_headbut" ), "1 1 1 1" ),
+		   "character zoom and active tab" );
+	static const char zero[] = "transition2 character 0 0 0 0 20 0 }";
+	idLexer			  invalidStep( zero, sizeof( zero ) - 1, "empty transition", flags );
+	Check( !q3converter::ReadSetupScript( invalidStep, true, "action", tab ), "reject zero transition divisor" );
 	static const char unsafe[] = "setPlayerModel \"../path\" }";
 	idLexer			  invalid( unsafe, sizeof( unsafe ) - 1, "model", flags );
 	Check( !q3converter::ReadSetupScript( invalid, true, "action", item ), "invalid setup path" );

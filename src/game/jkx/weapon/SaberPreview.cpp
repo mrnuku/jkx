@@ -276,7 +276,7 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 
 bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int category, const char *primary,
 								   const char *secondary, const char *rightColor, const char *leftColor, float yaw,
-								   float primaryY ) {
+								   float primaryY, float primaryX ) {
 	const bool mp	= gameLocal.isMultiplayer;
 	const bool dual = category == 4;
 	if ( player.GetGameTitle( ) != jkx::GAME_JK3 || ( category != 2 && !dual && category != 5 ) || rect.z <= 0 ||
@@ -299,11 +299,15 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 	renderView_t view	= { };
 	view.x				= rect.x;
 	view.y				= rect.y;
-	view.width			= rect.z;
+	view.width			= Min( 640.0f - rect.x, rect.z + idMath::Ceil( primaryX ) );
 	view.height			= rect.w;
-	view.fov_x			= 75;
+	// Item_Model_Paint insets each square by one unit on each side.
+	// Extend the shared view during the popup's horizontal transition
+	// without moving the second hilt or changing either model's scale.
+	const float side	= rect.z - 2;
 	const float tangent = idMath::Tan( DEG2RAD( 37.5f ) );
-	view.fov_y			= RAD2DEG( 2 * idMath::ATan( tangent * rect.w / rect.z ) );
+	view.fov_x			= RAD2DEG( 2 * idMath::ATan( tangent * view.width / side ) );
+	view.fov_y			= RAD2DEG( 2 * idMath::ATan( tangent * rect.w / side ) );
 	view.viewaxis.Identity( );
 	view.time = Sys_Milliseconds( ) - started;
 	for ( int i = 0; i < 4; ++i ) {
@@ -312,7 +316,7 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 	// OpenJK restores the sideways spin for standalone Ghoul2 hilts.
 	const idMat3 orientation = idAngles( yaw, 0, 90 ).ToMat3( );
 	const float	 depth		 = 10.0f / 0.268f;
-	const float	 units		 = 2.0f * depth * tangent / rect.z;
+	const float	 units		 = 2.0f * depth * tangent / side;
 	// idVec3 has a non-initializing default constructor. Place the camera
 	// explicitly, as in the animated character preview.
 	view.vieworg.Set( -depth, 0, 0 );
@@ -330,8 +334,9 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 		// Campaign saber.menu moves the first 615-square item up 50 units
 		// for dual sabers and leaves the second at its authored y of -50.
 		const float center =
-			rect.z * 0.5f - rect.y + ( mp ? 40.0f : 0.0f ) + ( hand ? ( mp ? 40.0f : -50.0f ) : primaryY );
-		const idVec3 position( 0, 10.0f, -10.0f + ( rect.w * 0.5f - center ) * units );
+			rect.z * 0.5f - rect.y + ( mp ? 41.0f : 0.0f ) + ( hand ? ( mp ? 40.0f : -50.0f ) : primaryY );
+		const float	 horizontal = ( view.width - rect.z ) * 0.5f - ( hand ? 0.0f : primaryX );
+		const idVec3 position( 0, 10.0f + horizontal * units, -10.0f + ( rect.w * 0.5f - center ) * units );
 		const idVec3 tint = jkx::SaberNameTint( hand ? leftColor : rightColor );
 		if ( !DrawHiltPose( view, slot, *profile, position, orientation, tint, count ) ) {
 			Clear( );

@@ -9,7 +9,10 @@ def saber_campaign_document() -> dict:
     doc = HudDocument("jkx.saber_campaign")
     style_only = S(doc.boolean("styleOnly"))
     dual = S(doc.boolean("dual"))
-    expansion = S(doc.number("expansion"))
+    height = S(doc.number("boxHeight"))
+    bottom = S(doc.number("boxBottom", 126))
+    width = S(doc.number("styleWidth", 198))
+    left = S(doc.number("styleLeft", 227))
 
     def picture(name, x, y, width, height, image=None, color=(1, 1, 1, 1)):
         # Animated lengths and fixed artwork share the native 640x480 preview's two axes.
@@ -47,15 +50,13 @@ def saber_campaign_document() -> dict:
 
     layers = [picture("background", 0, 0, 640, 480, "sabermenu_back")]
     creation = [picture("category", 4, 66, 219, 165, "sabermenu_box")]
-    height = op("*", 44, expansion)
     for column, x in (("hilts", 212), ("colors", 418)):
         creation.extend((picture(column + "-top", x, 66, 219, 60, "sabermenu_box_top"),
                          picture(column + "-middle", x, 126, 219, height, "sabermenu_box_middle"),
-                         picture(column + "-bottom", x, op("+", 126, height), 219, 60, "sabermenu_box_bottom")))
-    width = op("*", 198, op("-", 1, expansion))
+                         picture(column + "-bottom", x, bottom, 219, 60, "sabermenu_box_bottom")))
     creation.extend((picture("boxes-left", 0, -60, 320, 160, "menu_boxes_left"),
                      picture("boxes-right", 320, -60, 320, 160, "menu_boxes_right"),
-                     picture("stance-left", op("-", 425, width), 183, width, 40, "sabermenu_stylebox_left"),
+                     picture("stance-left", left, 183, width, 40, "sabermenu_stylebox_left"),
                      picture("stance-right", 425, 183, width, 40, "sabermenu_stylebox_right")))
     creation.append(picture("creation-title", 100, 48, 440, 20, "menu_blendbox"))
     creation.append(highlight("back-focus", AND(S(doc.boolean("creating")), op("==", row, 7)), 59, 444, 130, 24))

@@ -1063,6 +1063,11 @@ def check_player_setup(batch, title, defs):
             raise ValueError("Missing Academy custom player labels")
         creation = defs.split("entityDef jk3/hud/character", 1)[1].split("}", 1)[0]
         fields_sp = dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', creation))
+        for name in ("headbut", "torsobut", "legsbut"):
+            target = "52 84 900 1000" if name == "headbut" else "355 84 300 340"
+            if (fields_sp[name + "_transition"] != target or fields_sp[name + "_interval"] != "20"
+                    or fields_sp[name + "_steps"] != "25" or fields_sp[name + "_ink_" + name] != "1 1 1 1"):
+                raise ValueError(f"Academy character tab action mismatch for {name}")
         if fields_sp.get("count") != "38" or fields_sp.get("campaign") != "1":
             raise ValueError("Academy campaign character menu missing")
         for key, rect in {"character_rect": (355, 84, 300, 340), "next_rect": (455, 444, 130, 24),

@@ -1,5 +1,22 @@
 #include "../../../src/game/jkx/mp/hud/CallVote.h"
 
+constexpr bool CheckProposalFocus( ) {
+	int	 focus	= -1;
+	int	 hover	= -1;
+	bool exited = false;
+	if ( !jkx::ProposalEnterMP( 13, focus, hover, exited ) || focus != 13 || hover != 13 || exited ) {
+		return false;
+	}
+	if ( jkx::ProposalEnterMP( -1, focus, hover, exited ) || focus != 13 || hover != -1 || !exited ) {
+		return false;
+	}
+	// Re-entry restores the border without replaying the focus sound.
+	return !jkx::ProposalEnterMP( 13, focus, hover, exited ) && hover == 13 &&
+		   jkx::ProposalEnterMP( 14, focus, hover, exited ) && focus == 14 && hover == 14;
+}
+
+static_assert( CheckProposalFocus( ) );
+
 namespace {
 constexpr bool CheckProposalNavigation( int height, int page ) {
 	using namespace jkx;

@@ -175,6 +175,7 @@ bool saberMenu_t::Select( int row, int index ) {
 	}
 	if ( row == 0 && index < 3 ) {
 		// Even reselecting the same type runs the menu's hilt reset script.
+		motion.Select( true, index );
 		primary	   = index == 2 ? 11 : 2;
 		secondary  = index == 1 ? 2 : 0;
 		first[ 0 ] = 0;

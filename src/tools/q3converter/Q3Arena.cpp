@@ -32,6 +32,51 @@ bool ReadDecimal( idLexer &lexer, idStr &number ) {
 
 // Item_RunScript permits a semicolon between commands. Academy's shipped
 // ingame_player often omits it. Keep only typed operands, never console text.
+// Only retain action data consumed by the character page. In particular,
+// ingame_player2 has a fixed view even though player2 uses the same tab names.
+static bool ReadCharacterAction( idLexer &lexer, idDict &item, bool transition ) {
+	idToken target;
+	if ( !lexer.ReadToken( &target ) ) {
+		return false;
+	}
+	target.ToLower( );
+	idToken field;
+	if ( transition ) {
+		if ( target != "character" ) {
+			return false;
+		}
+	} else if ( !lexer.ReadToken( &field ) || field.Icmp( "forecolor" ) ||
+				( target != "headbut" && target != "torsobut" && target != "legsbut" ) ) {
+		return false;
+	}
+	idStr values;
+	for ( int i = 0; i < 4; ++i ) {
+		idToken value;
+		if ( !lexer.ReadToken( &value ) || !idStr::IsNumeric( value ) || value.Length( ) > 12 ) {
+			return false;
+		}
+		if ( i ) {
+			values += " ";
+		}
+		values += value;
+	}
+	if ( !transition ) {
+		item.Set( "ink_" + target, values );
+		return true;
+	}
+	idToken interval;
+	idToken steps;
+	if ( !lexer.ReadToken( &interval ) || !lexer.ReadToken( &steps ) || interval.Length( ) > 6 || steps.Length( ) > 6 ||
+		 strspn( interval, "0123456789" ) != size_t( interval.Length( ) ) ||
+		 strspn( steps, "0123456789" ) != size_t( steps.Length( ) ) || atoi( steps ) < 1 ) {
+		return false;
+	}
+	item.Set( "transition", values );
+	item.Set( "interval", interval );
+	item.Set( "steps", steps );
+	return true;
+}
+
 bool ReadSetupScript( idLexer &lexer, bool academy, const idStr &event, idDict &item ) {
 	idToken token;
 	int		depth = 1;
@@ -43,6 +88,15 @@ bool ReadSetupScript( idLexer &lexer, bool academy, const idStr &event, idDict &
 				return true;
 			}
 		} else if ( depth == 1 && token.type != TT_STRING ) {
+			if ( academy && event == "action" && ( !token.Icmp( "transition2" ) || !token.Icmp( "setitemcolor" ) ) ) {
+				const idStr button = item.GetString( "name" );
+				if ( !button.Icmp( "headbut" ) || !button.Icmp( "torsobut" ) || !button.Icmp( "legsbut" ) ) {
+					if ( !ReadCharacterAction( lexer, item, !token.Icmp( "transition2" ) ) ) {
+						return false;
+					}
+					continue;
+				}
+			}
 			const bool head = !academy && !token.Icmp( "setplayerhead" );
 			if ( head || !token.Icmp( "setplayermodel" ) ) {
 				idToken value;

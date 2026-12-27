@@ -125,9 +125,10 @@ bool DrawSaberMenuMP( ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	const int  now	 = Sys_Milliseconds( );
-	const bool ready = jkxSaberPreview::DrawLoadout(
+	const float primaryY = menu->motion.PrimaryY( now );
+	const bool	ready	 = jkxSaberPreview::DrawLoadout(
 		*player, idVec4( 106, 260, 430, 128 ), menu->Category( ), menu->Value( 1 ), menu->Value( 2 ), menu->Value( 3 ),
-		menu->Value( 4 ), 180 + ( now / 20 ) % 360, menu->motion.PrimaryY( now, true, dual ) );
+		menu->Value( 4 ), jkx::PreviewYawJK3( 180, now, 20 ), primaryY, menu->motion.hilt.other );
 	if ( focus == 5 && !menu->document ) {
 		SaberArt( "menu_buttonback", 266, 401, 110, 32 );
 	}

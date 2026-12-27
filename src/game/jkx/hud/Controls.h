@@ -59,6 +59,7 @@ struct controls_t {
 	idList<int>	  proposalPlayers;
 	idList<int>	  proposalModes;
 	int			  callTab;
+	int			  proposalHover;
 	bool		  proposalExited;
 	int			  proposalRefresh;
 	int			  choice[ 4 ];

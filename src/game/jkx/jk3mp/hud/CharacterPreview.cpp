@@ -89,9 +89,8 @@ void jkx::ClearCharacterPreviewJK3MP( ) {
 	preview = characterPreview_t( );
 }
 
-void jkx::DrawCharacterPreviewJK3MP( const idDict &page, const idStr &family, const idStr &skinName,
+void jkx::DrawCharacterPreviewJK3MP( const idDict &page, const idVec4 &rect, const idStr &family, const idStr &skinName,
 									 const idVec3 &tint ) {
-	const idVec4 rect = page.GetVec4( "character_rect" );
 	if ( family.IsEmpty( ) || skinName.IsEmpty( ) || rect.z <= 2 || rect.w <= 2 ) {
 		return;
 	}

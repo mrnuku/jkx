@@ -13,6 +13,22 @@ constexpr bool ProposalControlMP( int tab, int row ) {
 	return ProposalRowMP( tab, row ) && row != 9 && row != 12;
 }
 
+// Menu_HandleMouseMove clears WINDOW_MOUSEOVER on leave. Only another
+// focusable item takes WINDOW_HASFOCUS. Tab simulates entering that item.
+constexpr bool ProposalEnterMP( int next, int &focus, int &hover, bool &kickExited ) {
+	// Both fade scripts target message_arena, absent from both menus.
+	// Kick's separate mouseExit changes the border to opaque grey.
+	if ( hover == 13 && hover != next ) {
+		kickExited = true;
+	}
+	hover = next;
+	if ( next < 0 || next == focus ) {
+		return false;
+	}
+	focus = next;
+	return true;
+}
+
 constexpr int ProposalLimitMP( int count ) {
 	return count > ProposalRows ? count - ProposalRows : 0;
 }

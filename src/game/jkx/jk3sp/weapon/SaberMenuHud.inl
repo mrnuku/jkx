@@ -22,7 +22,14 @@ void SaberChoice( const char *label, int x, int y, int width, bool selected, boo
 				 y + 16 );
 }
 
-void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float expansion ) {
+void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, int now ) {
+	menu.motion.middle.PaintRect( now );
+	menu.motion.bottom.PaintRect( now );
+	menu.motion.style.PaintRect( now );
+	const float				 height	  = menu.motion.middle.value;
+	const float				 bottom	  = menu.motion.bottom.value;
+	const float				 width	  = menu.motion.style.value;
+	const float				 left	  = menu.motion.style.other;
 	static const char *const images[] = {
 		"sabermenu_back",			"sabermenu_box",	 "sabermenu_box_top", "sabermenu_box_middle",
 		"sabermenu_box_bottom",		"menu_boxes_left",	 "menu_boxes_right",  "sabermenu_stylebox_left",
@@ -35,7 +42,10 @@ void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float ex
 		menu.document->SetStateBool( "styleOnly", menu.story == 7 );
 		menu.document->SetStateBool( "creating", menu.creation );
 		menu.document->SetStateBool( "dual", dual );
-		menu.document->SetStateFloat( "expansion", expansion );
+		menu.document->SetStateFloat( "boxHeight", height );
+		menu.document->SetStateFloat( "boxBottom", bottom );
+		menu.document->SetStateFloat( "styleWidth", width );
+		menu.document->SetStateFloat( "styleLeft", left );
 		menu.document->SetStateInt( "focusRow", row );
 		menu.document->SetStateInt( "focusChoice", menu.option );
 		for ( int i = 0; i < 10; ++i ) {
@@ -43,8 +53,8 @@ void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float ex
 			menu.document->SetStateFloat( va( "swatch%dTint", i ), focused ? 1.f : .75f );
 			menu.document->SetStateFloat( va( "swatch%d", i ), focused ? 2.f : 1.f );
 		}
-		menu.document->StateChanged( gameLocal.realClientTime );
-		menu.document->Redraw( gameLocal.realClientTime );
+		menu.document->StateChanged( now );
+		menu.document->Redraw( now );
 		renderSystem->SetUseUIViewportFor2D( false );
 		return;
 	}
@@ -60,20 +70,18 @@ void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float ex
 		return;
 	}
 	SaberArt( "sabermenu_box", 4, 66, 219, 165 );
-	const float height = 44 * expansion;
 	for ( int i = 0; i < 2; ++i ) {
 		const int x = i ? 418 : 212;
 		SaberArt( "sabermenu_box_top", x, 66, 219, 60 );
 		if ( height > 0 ) {
 			SaberArt( "sabermenu_box_middle", x, 126, 219, height );
 		}
-		SaberArt( "sabermenu_box_bottom", x, 126 + height, 219, 60 );
+		SaberArt( "sabermenu_box_bottom", x, bottom, 219, 60 );
 	}
 	SaberArt( "menu_boxes_left", 0, -60, 320, 160 );
 	SaberArt( "menu_boxes_right", 320, -60, 320, 160 );
-	if ( expansion < 1 ) {
-		const float width = 198 * ( 1 - expansion );
-		SaberArt( "sabermenu_stylebox_left", 425 - width, 183, width, 40 );
+	if ( width > 0 ) {
+		SaberArt( "sabermenu_stylebox_left", left, 183, width, 40 );
 		SaberArt( "sabermenu_stylebox_right", 425, 183, width, 40 );
 	}
 
@@ -100,8 +108,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	const int	 row  = menu.option < 0 ? -1 : menu.row;
 	const bool	 dual = menu.type == 1;
 	const int	 now  = Sys_Milliseconds( );
-	const float	 expansion = menu.motion.box.Paint( now, menu.type ? 1.0f : 0.0f, 20, 5 );
-	CampaignSaberFrame( menu, row, expansion );
+	CampaignSaberFrame( menu, row, now );
 	if ( menu.story == 7 ) {
 		if ( !menu.document ) {
 			SaberArt( "menu_blendbox", 100, 26, 440, 24 );
@@ -168,7 +175,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 									  : menu.type ? 5
 												  : 2,
 									  first, second, menu.Color( 0 ), menu.Color( 1 ), PreviewYawJK3( 180, now, 20 ),
-									  menu.story == 7 ? -110.0f : menu.motion.PrimaryY( now, false, dual ) );
+									  menu.story == 7 ? -110.0f : menu.motion.PrimaryY( now ) );
 	if ( menu.creation ) {
 		if ( !menu.document && row == 7 ) {
 			SaberArt( "menu_buttonback", 59, 444, 130, 24 );

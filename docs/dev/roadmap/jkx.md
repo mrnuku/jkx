@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL210.** [Retained menu motion](../jkx-presentation-source-inventory.md#xl210-retained-menu-motion) covers character zoom, saber panels, vote hover and tier rendering. Focused fixtures passed. Live comparison remains grouped.
+
 **XL200.** [RmlUi rosters, arena order, server status and character previews](../jkx-presentation-source-inventory.md#xl200-host-and-previews) and [computed fields and linked callbacks](../jkx-mission-source-inventory.md#xl200-callbacks) passed focused checks. Live qualification remains grouped.
 
 **XL190.** [RmlUi host controls and radar](../jkx-presentation-source-inventory.md#xl190-host-and-radar), [spatial operands](../jkx-mission-source-inventory.md#xl190-spatial-operands), [flight](../jkx-npc-source-inventory.md#xl190-flight) and [scepter effects](../jkx-jedi-source-inventory.md#xl190-scepter-effects) passed focused checks. Live qualification remains grouped.

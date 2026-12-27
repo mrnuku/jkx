@@ -120,6 +120,8 @@ static void OpenCharacterJK3( const idPlayer *campaign ) {
 	ClosePlayerSetupMP( true );
 	playerSetup.page	  = page;
 	playerSetup.character = draft;
+	const idVec4 rect		  = page->GetVec4( "character_rect" );
+	playerSetup.characterRect = jkx::menuItemTransition_t( rect.x, rect.y, rect.z, rect.w );
 	RememberPreviewJK3MP( );
 	for ( int i = 0; i < 4; ++i ) {
 		playerSetup.character.first[ i ] = playerSetup.CharacterScroll( i ).Reveal( draft.selected[ i ] );
@@ -273,6 +275,15 @@ static void CharacterInputJK3MP( const char *action, bool move, bool secondary )
 		}
 	} else if ( accept && draft.Tab( item ) >= 0 ) {
 		draft.tab = draft.Tab( item );
+		playerSetup.characterButton = item;
+		const int steps				= playerSetup.page->GetInt( item + "_steps" );
+		if ( steps > 0 ) {
+			// Script_Transition2 starts at the last displayed position, even
+			// on a second click of the active tab. Preserve the paint deadline.
+			const idVec4 goal = playerSetup.page->GetVec4( item + "_transition" );
+			playerSetup.characterRect.Start( goal.x, steps, goal.y, goal.z, goal.w,
+											 playerSetup.page->GetInt( item + "_interval" ) );
+		}
 		ArenaMenuSoundMP( "button1" );
 	} else if ( accept ) {
 		ReturnCharacterJK3MP( !item.Icmp( "applycurrent" ) || !item.Icmp( "next" ) );

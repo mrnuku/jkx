@@ -46,6 +46,9 @@ def check_summary_columns(fields):
     for key in ("saberRule", "forceRule"):
         if "background-color" not in nodes[key]:
             raise ValueError(f"Missing summary rule {key}")
+    for slot, alignment in (("primary", "right"), ("primaryLeft", "left")):
+        if nodes[slot]["text-align"]["value"] != alignment:
+            raise ValueError(f"Incorrect tier action alignment for {slot}")
     for index in range(1, 22):
         for slot, alignment in (("stat", "right"), ("count", "left")):
             if nodes[f"{slot}{index}"]["text-align"]["value"] != alignment:

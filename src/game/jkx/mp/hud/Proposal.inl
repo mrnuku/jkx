@@ -40,6 +40,7 @@ static void ProposalPlayersMP( bool refresh ) {
 }
 
 static void LoadProposal( ) {
+	controls.proposalHover	= -1;
 	controls.proposalExited = false;
 	controls.row			= -1;
 	controls.proposalModes.Clear( );

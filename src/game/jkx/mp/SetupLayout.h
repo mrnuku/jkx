@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PlayerSetup.h"
+#include "../hud/MenuTransition.h"
 #include "NameField.h"
 #include "../jk3mp/CharacterMenu.h"
 
@@ -12,6 +13,8 @@ struct playerSetupMP_t {
 	mutable int					layers	 = 0;
 	mutable setupAppearanceMP_t appearance;
 	characterMenuJK3MP_t		character;
+	idStr						 characterButton;
+	mutable menuItemTransition_t characterRect;
 	nameFieldMP_t				name;
 	const idDict			   *page	   = NULL;
 	int							focus	   = -1;

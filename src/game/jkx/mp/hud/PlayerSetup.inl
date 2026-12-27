@@ -214,6 +214,12 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		idVec4		 fore	   = !enabled	 ? page.GetVec4( "disablecolor", ".5 .5 .5 1" )
 								 : highlight ? colorWhite
 											 : page.GetVec4( item + "_forecolor", "1 1 1 1" );
+		if ( !highlight && enabled && !setup.characterButton.IsEmpty( ) && setup.character.Tab( item ) >= 0 ) {
+			const idStr key = setup.characterButton + "_ink_" + item;
+			if ( page.FindKey( key ) ) {
+				fore = page.GetVec4( key );
+			}
+		}
 		const idVec4 back	   = page.GetVec4( item + "_backcolor", "0 0 0 0" );
 		const idStr	 name	   = page.GetString( item + "_name" );
 		if ( !name.Icmp( "headlist" ) ) {
@@ -259,7 +265,10 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		renderSystem->SetUseUIViewportFor2D( true );
 	}
 	if ( setup.character.profile ) {
-		jkx::DrawCharacterPreviewJK3MP( page, setup.character.family, setup.character.Skin( ),
+		jkx::menuItemTransition_t &motion = setup.characterRect;
+		motion.PaintRect( page.GetBool( "campaign" ) ? Sys_Milliseconds( ) : gameLocal.realClientTime );
+		const idVec4 rect( motion.value, motion.other, motion.width, motion.height );
+		jkx::DrawCharacterPreviewJK3MP( page, rect, setup.character.family, setup.character.Skin( ),
 										setup.character.color / 255.f );
 	}
 	if ( setup.document ) {

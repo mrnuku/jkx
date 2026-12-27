@@ -15,17 +15,7 @@ static void ProposalFrameMP( ) {
 }
 
 static void ProposalFocusMP( int next ) {
-	if ( controls.row == next ) {
-		return;
-	}
-	// Both ingame_callvote menus reference a missing message_arena item.
-	// The separate setitemcolor on Kick does resolve, changing its border
-	// to opaque gray on mouseExit even after switching away and back.
-	if ( controls.row == 13 ) {
-		controls.proposalExited = true;
-	}
-	controls.row = next;
-	if ( next >= 0 ) {
+	if ( ProposalEnterMP( next, controls.row, controls.proposalHover, controls.proposalExited ) ) {
 		ArenaMenuSoundMP( "menuroam" );
 	}
 }
@@ -99,6 +89,13 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 			break;
 		}
 		ProposalFocusMP( hit );
+		// A mouse click in a gap must not dispatch the retained keyboard action.
+		if ( hit < 0 ) {
+			if ( reverse ) {
+				BackControls( );
+			}
+			return true;
+		}
 		if ( tab >= 2 && row == list && ( click || reverse || middle ) ) {
 			const idVec4 rect = controls.page->GetVec4( va( "callvote%d_rect", list ) );
 			if ( middle ) {
@@ -140,7 +137,7 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 	const bool down = MenuEqual( op, "down" );
 	const bool edge = MenuEqual( op, "home" ) || MenuEqual( op, "end" );
 	const bool page = MenuEqual( op, "pageup" ) || MenuEqual( op, "pagedown" );
-	if ( tab >= 2 && row == list && !horizontal && ( wheel || previous || down || edge || page ) ) {
+	if ( tab >= 2 && controls.proposalHover == list && !horizontal && ( wheel || previous || down || edge || page ) ) {
 		const idVec4		rect		  = controls.page->GetVec4( va( "callvote%d_rect", list ) );
 		const int			height		  = int( rect.w );
 		const int			direction	  = previous || MenuEqual( op, "home" ) || MenuEqual( op, "pageup" ) ? -1 : 1;

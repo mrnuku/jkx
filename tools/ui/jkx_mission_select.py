@@ -31,7 +31,7 @@ def _mission_document(ident: str, build_layers) -> dict:
         if size:
             line = name.startswith(("line", "helpLine"))
             action = ident == "jkx.mission_loadout" and name in ("helpButton", "nextButton")
-            right = name.startswith("stat") and name != "stat0"
+            right = name == "primary" or (name.startswith("stat") and name != "stat0")
             left = name.startswith("count") or action or line or name.startswith("row") or name in ("planet", "primaryLeft", "backLeft")
             props.update(ui.typeface("lowpixel", u(size), u(size), white))
             props.update({"text-align": ui.keyword("right" if right else "left" if left else "center"), "white-space": ui.keyword("nowrap")})

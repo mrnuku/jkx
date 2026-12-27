@@ -6,7 +6,9 @@ static void BindCallVoteMP( const jkx::controls_t &state ) {
 	}
 	const int tab = state.callTab;
 	state.document->SetStateFloat( "callTab", tab );
-	state.document->SetStateFloat( "callFocus", state.row );
+	// The retained glow and list border follow mouseEnter/mouseExit.
+	// Item_TextColor pulses the keyboard focus independently below.
+	state.document->SetStateFloat( "callFocus", state.proposalHover );
 	state.document->SetStateBool( "callBorderExited", state.proposalExited );
 	if ( tab >= 2 ) {
 		const idVec4 rect  = state.page->GetVec4( tab == 2 ? "callvote10_rect" : "callvote13_rect" );
@@ -68,11 +70,20 @@ static void DrawCallVoteMP( const jkx::controls_t &state, int time ) {
 			SetupTextMP( label, x, y, rect.z, color, face, scale, align, y, bottom, false );
 		}
 	}
-	const char *desc = page.GetString( va( "callvote%d_desc", state.row ) );
-	if ( *desc ) {
+	const int hover = state.proposalHover;
+	if ( hover < 0 ) {
+		return;
+	}
+	// Outcast Item_Paint rechecks the physical pointer. Academy removed
+	// this test so Tab also presents the hovered item's description.
+	const idVec4 rect = page.GetVec4( va( "callvote%d_rect", hover ) );
+	const char	*desc = page.GetString( va( "callvote%d_desc", hover ) );
+	if ( *desc && ( state.academy || jkx::MenuRect( state.x, state.y, rect.x, rect.y, rect.z, rect.w ) ) ) {
+		const float x	  = page.GetFloat( "callvote_descx" );
 		const float y = page.GetFloat( "callvote_descy" );
-		SetupTextMP( common->GetLocalizedString( desc ), page.GetFloat( "callvote_descx" ), y, 360,
-					 page.GetVec4( "callvote_desccolor" ), 2, page.GetFloat( "callvote_descscale" ),
-					 page.GetInt( "callvote_descalignment" ), y, y + 24, false );
+		const float width = state.academy ? 2 * ( 636 - x ) : 640 - x;
+		SetupTextMP( common->GetLocalizedString( desc ), x, y, width, page.GetVec4( "callvote_desccolor" ),
+					 state.academy ? 4 : 2, page.GetFloat( "callvote_descscale" ),
+					 page.GetInt( "callvote_descalignment" ), y, y + 24, true );
 	}
 }

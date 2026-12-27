@@ -21,3 +21,5 @@ constexpr bool CheckCampaignFadeXL( ) {
 }
 
 static_assert( CheckCampaignFadeXL( ) );
+static_assert( jkx::MissionPlanetFrameJK3SP( 124 ) == 0 && jkx::MissionPlanetFrameJK3SP( 125 ) == 1 );
+static_assert( jkx::MissionPlanetFrameJK3SP( 3999 ) == 31 && jkx::MissionPlanetFrameJK3SP( 4000 ) == 0 );
