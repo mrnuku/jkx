@@ -1,6 +1,6 @@
 // ui/ingamecontrols.menu and the arena popup share the frames but
 // select different art in each title. Bind the actual shader image.
-static bool ControlArt( assetSet_t &assets, const idStr &title ) {
+static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials ) {
 	static const char *const sliders[]		= { "slider.tga", "sliderthumb.tga", NULL };
 	static const char *const commonImages[] = { "menu_box_dark.tga",
 												"menu_blendbox.jpg",
@@ -15,8 +15,9 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 												"scrollbar_arrow_up_a.tga",
 												"scrollbar_arrow_dwn_a.tga",
 												NULL };
-	static const char *const outcast[]		= { "menu1.jpg",	 "menu2b.jpg",	  "menu3.jpg",			 "menu4.tga",
-												"menu_box1.jpg", "menu_line.tga", "scrollbar_thumb.tga", NULL };
+	static const char *const outcast[]		= { "menu1.jpg",		   "menu2b.jpg", "menu2r.tga",	  "menu3r.jpg",
+												"menu3.jpg",		   "menu4.tga",	 "menu_box1.jpg", "menu_line.tga",
+												"scrollbar_thumb.tga", NULL };
 	static const char *const academy[]		= { "jediacademy.tga",			"main_background.tga",
 												"main_centerblue.jpg",		"menu_boxes_left.tga",
 												"menu_boxes_right.tga",		"menu_side_text.tga",
@@ -24,7 +25,6 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 												"scrollbar_thumb.jpg",		NULL };
 	const char *const		*sets[]			= { commonImages, title == "jk3" ? academy : outcast, sliders };
 	idStrList				 owned;
-	idStr					 materials;
 	for ( const char *const *set : sets ) {
 		for ( int i = 0; set[ i ]; ++i ) {
 			idStr		path;
@@ -51,17 +51,18 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 				}
 				materials += "}\n";
 			}
-			if ( key == "menu2b" ) {
+			if ( key == "menu2b" || key == "menu2r" ) {
+				const char *suffix = key == "menu2r" ? "r" : "";
 				// Two counter-rotating layers behind the smaller mirrored flare.
-				materials += title + "/controls/menu2\n{\nnoShadows\n{\nblend add\ncolored\nmap " + path +
+				materials += title + "/controls/menu2" + suffix + "\n{\nnoShadows\n{\nblend add\ncolored\nmap " + path +
 							 "\nrotate time * 0.027777778\n}\n{\nblend add\ncolored\nmap " + path +
 							 "\nrotate time * -0.013888889\nscale -1, 1\n}\n}\n";
-				materials += title + "/controls/menu2b\n{\nnoShadows\n{\nblend add\ncolored\nmap " + path +
-							 "\nrotate time * -0.016666667\nscale -1, 1\n}\n}\n";
+				materials += title + "/controls/menu2b" + suffix + "\n{\nnoShadows\n{\nblend add\ncolored\nmap " +
+							 path + "\nrotate time * -0.016666667\nscale -1, 1\n}\n}\n";
 				continue;
 			}
 			const char *blend = "blend";
-			if ( key == "scrollbar" || key == "scrollbar_thumb" ) {
+			if ( key == "scrollbar" || key == "scrollbar_thumb" || key == "menu3r" ) {
 				blend = "add";
 			} else if ( !key.Cmpn( "scrollbar_arrow_", 16 ) ) {
 				blend = "GL_ONE, GL_ONE_MINUS_SRC_ALPHA";
@@ -83,7 +84,8 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 }
 
 static bool ExportControlPage( assetSet_t &assets, const idStr &title ) {
-	if ( !ExportControls( assets, title ) || !ControlArt( assets, title ) ) {
+	idStr materials;
+	if ( !ExportControls( assets, title, materials ) || !ControlArt( assets, title, materials ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s Classic controls", title.c_str( ) );
 		return false;
 	}

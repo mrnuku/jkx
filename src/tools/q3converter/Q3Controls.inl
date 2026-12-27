@@ -21,6 +21,9 @@ enum controlsBank_t {
 	CONTROL_SETUP,
 	CONTROL_OPTIONS,
 	CONTROL_LITERAL,
+	CONTROL_RULES,
+	CONTROL_RULES_EQUIPMENT,
+	CONTROL_RULES_MOVES,
 	CONTROL_BANKS
 };
 
@@ -862,7 +865,9 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 	return true;
 }
 
-static bool ExportControls( assetSet_t &assets, const idStr &title ) {
+#include "Q3RulesMenu.inl"
+
+static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &materials ) {
 	const bool	academy = title == "jk3";
 	idStrList	labels[ CONTROL_BANKS ];
 	idDict		pages[ 2 ];
@@ -895,9 +900,21 @@ static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 						   CONTROL_CALLVOTE ) ) {
 		return false;
 	}
+	idDict		rules, images;
+	const char *menus[] = { "rules", "rules_games", "rules_force", "rules_weapons", "rules_items", "rules_moves" };
+	for ( int i = 0; i < ( academy ? 6 : 5 ); ++i ) {
+		const idStr source = arena + menus[ i ] + ".menu";
+		if ( !RulesPageMP( assets, title, source, i, rules, labels, images, materials ) ) {
+			common->Warning( "jkxQ3Convert: incomplete rules menu %s", source.c_str( ) );
+			return false;
+		}
+	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {
+		if ( bank == CONTROL_RULES_MOVES && !academy ) {
+			continue;
+		}
 		if ( !ControlsLabels( assets, title, labels[ bank ], bank, tables ) ) {
 			return false;
 		}
@@ -920,5 +937,6 @@ static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 						va( "#str_%d", ControlsLabelBase( title ) + labels[ CONTROL_MOVEMENT ].Num( ) ) );
 		WriteSetupPageMP( defs, title + ( i ? "/hud/controls_mp" : "/hud/controls_sp" ), pages[ i ] );
 	}
+	WriteSetupPageMP( defs, title + "/hud/rules", rules );
 	return WriteAsset( "def/" + title + "/controls.def", defs.c_str( ), defs.Length( ) );
 }
