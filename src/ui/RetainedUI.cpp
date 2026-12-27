@@ -526,16 +526,36 @@ public:
 		const int time=int(std::fmod((std::max)(0.0,seconds),86400.0)*1000.0);
 		if (model.window && time<model.time) model.window.reset();
 		if (!model.gui) model.gui=std::make_unique<idUserInterfaceLocal>(false);
-		if (!model.window) model.window=std::make_unique<idRenderWindow>(model.gui.get());
-		model.window->ConfigureModelScene(scene);
-		if (!model.window->PrepareModelScene(time,error)) return false;
+		const bool saber = scene.campaignBlade >= 0;
+		if ( saber ) {
+			if ( !game ) {
+				error = "Campaign preview unavailable";
+				return false;
+			}
+			model.gui->SetStateString( "hilt", scene.parts[ 0 ].model.c_str( ) );
+			model.gui->SetStateInt( "blade", int( scene.campaignBlade ) );
+			model.gui->SetStateInt( "time", time );
+			model.gui->SetStateBool( "rendered", false );
+		} else {
+			if ( !model.window ) {
+				model.window = std::make_unique<idRenderWindow>( model.gui.get( ) );
+			}
+			model.window->ConfigureModelScene( scene );
+			if ( !model.window->PrepareModelScene( time, error ) ) {
+				return false;
+			}
+		}
 		const bool oldViewport=renderSystem->GetUseUIViewportFor2D();
 		idRenderTexture* oldTarget=boundTarget;
 		renderSystem->SetUseUIViewportFor2D(false);
 		BindTarget(model.target,true);
 		renderSystem->CropRenderSize(width,height,false,true);
 		renderSystem->ClearRenderTarget(true,true,1,0,0,0,0);
-		model.window->DrawModelScene(time,float(scene.fov),width,height);
+		if ( saber ) {
+			game->HandleMainMenuCommands( "jkCreationPreview", model.gui.get( ) );
+		} else {
+			model.window->DrawModelScene( time, float( scene.fov ), width, height );
+		}
 		BindTarget(model.resolved);
 		renderSystem->SetColor4(1,1,1,1);
 		renderSystem->DrawStretchPic(0,0,640,480,0,1,1,0,model.resolveMaterial);
@@ -544,7 +564,15 @@ public:
 		BindTarget(oldTarget);
 		renderSystem->UnCrop();
 		renderSystem->SetUseUIViewportFor2D(oldViewport);
-		model.scene=scene; model.seconds=seconds; model.time=time; model.frame=frame; model.ready=true;
+		if ( saber && !model.gui->GetStateBool( "rendered" ) ) {
+			error = "Could not render campaign hilt";
+			return false;
+		}
+		model.scene	  = scene;
+		model.seconds = seconds;
+		model.time	  = time;
+		model.frame	  = frame;
+		model.ready	  = true;
 		image="q4-model/"+std::to_string(slot+1);
 		if (ui_retainedTrace.GetBool()) common->Printf("RETAINED_MODEL slot=%u size=%dx%d parts=%u time=%d\n",slot+1,width,height,unsigned(scene.parts.size()),time);
 		return true;
@@ -560,7 +588,8 @@ public:
 		if (!gameEdit || !renderSystem) return;
 		for (unsigned i=0;i<ModelCapacity;++i) {
 			auto& model=modelScenes[i];
-			if (!model.owner || model.scene.parts.empty()) continue;
+			if ( !model.owner || model.scene.parts.empty( ) || model.scene.campaignBlade >= 0 )
+				continue;
 			model.material=declManager->FindMaterial(va("_retainedModel/%u",i+1));
 			model.resolveMaterial=declManager->FindMaterial(va("_retainedModelResolve/%u",i+1));
 			model.window.reset(); // Its idWindow destructor still consults the GUI.

@@ -927,3 +927,7 @@ in their existing files until their narrower paths are separately traced.
 UpdateAir calls ApplyWorldEffects. DrowningSound retains the campaign and
 arena sound channels. Server authority, air deadlines and the player
 damage path remain unchanged (90e6d6a91).
+
+### XL260 Classic previews and actor dispatch
+
+Academy MP BrushDamageAllowed classifies kicks, creature melee and the vehicle slide together with punches for G_HeavyMelee restrictions. Vehicle projectiles use a different damage method. SiegeXL covers the classification. Check direct versus splash damage on protected objectives. The two campaign means-of-death tables remain separate work.

@@ -550,6 +550,7 @@ public:
 	void FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction, const idVec3 &initOffset,
 					  const idMat3 &initAxis ) override;
 	void EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time );
+	void TraceCylinder( rvBSE *effect, rvParticleTemplate *pt, float time );
 	friend		class			rvParticleTemplate;
 
 	virtual		rvParticle		*GetArrayEntry( int i ) const;
@@ -588,6 +589,7 @@ private:
 				idVec3				 emitterPosition;
 				int					 modelStamp = -1;
 				float				 nearScale	= 1.0f;
+				float				 tracedLength = -1.0f;
 };
 
 class rvLightParticle : public rvParticle
@@ -946,6 +948,7 @@ private:
 			bool					 mRavenTail	 = false;
 			openq4::bse::ImpactRule	 mRavenImpact	   = openq4::bse::IMPACT_NATIVE;
 			idVec3					 mRavenCylinder	   = idVec3( 0, 0, 0 ); // size2 scale range, MP near cull squared
+			bool					 mRavenTraceCylinder = false;
 			const rvDeclEffect		*mRavenEmitter = NULL;
 			float					 mRavenDensity = 0.0f;
 			float					 mRavenSpinDamping = 0.7f;

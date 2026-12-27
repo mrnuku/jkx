@@ -406,6 +406,13 @@ void idRenderWindow::Render( int time ) {
 	worldEntity[0].origin = modelOrigin.ToVec3();
 	worldEntity[0].axis = RenderWindowRotationToAxis( modelRotate );
 	if ( sceneConfigured ) {
+		// Item_Model_Paint derives yaw from the menu clock, including fractions of a degree.
+		if ( configuredScene.rotationSpeed > 0 ) {
+			worldEntity[ 0 ].axis =
+				idAngles( modelRotate.x( ), modelRotate.y( ) + float( time / configuredScene.rotationSpeed ),
+						  modelRotate.z( ) )
+					.ToMat3( );
+		}
 		for ( int i = 0; i < 3; ++i ) {
 			worldEntity[ 0 ].shaderParms[ i ] = float( configuredScene.tint[ i ] );
 		}

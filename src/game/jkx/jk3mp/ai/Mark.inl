@@ -181,10 +181,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 			}
 			return;
 		}
-		UpdateGoalJK3MP( );
-		if ( move.goalEntity ) {
-			move.fl.running = false;
-		}
+		IdleJK3MP( );
 		if ( !look && !second ) {
 			jkx::MarkPose( *this, "BOTH_SLEEP1", ANIMCHANNEL_ALL );
 		} else if ( look && second && jkx::TimerDone( spawnArgs, "patrolNoise", now ) ) {

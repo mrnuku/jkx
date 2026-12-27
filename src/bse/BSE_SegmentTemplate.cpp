@@ -163,6 +163,7 @@ rvParticleTemplate& rvParticleTemplate::operator=(const rvParticleTemplate& __th
 	mRavenDensity		 = __that.mRavenDensity;
 	mRavenImpact		 = __that.mRavenImpact;
 	mRavenCylinder		 = __that.mRavenCylinder;
+	mRavenTraceCylinder	 = __that.mRavenTraceCylinder;
 	mRavenTail			 = __that.mRavenTail;
 	mRavenQuad			 = __that.mRavenQuad;
 	mRavenMuzzleQuad	 = __that.mRavenMuzzleQuad;
@@ -402,11 +403,10 @@ bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 		v5 = mParticleTemplate.mType;
 		if (v5 == 10)
 			mFlags = mFlags & 0xFFFFFFFB | 0x100;
-		if ((mFlags & 0x20) != 0
-			|| (mParticleTemplate.mTrailInfo != NULL && mParticleTemplate.mTrailInfo->mTrailType == 3)
-			|| (mParticleTemplate.mFlags & 0x200) != 0
-			|| mParticleTemplate.mNumTimeoutEffects)
-		{
+		if ( ( mFlags & 0x20 ) != 0 ||
+			 ( mParticleTemplate.mTrailInfo != NULL && mParticleTemplate.mTrailInfo->mTrailType == 3 ) ||
+			 ( mParticleTemplate.mFlags & 0x200 ) != 0 || mParticleTemplate.mNumTimeoutEffects ||
+			 mParticleTemplate.IsRavenEmitter( ) || mParticleTemplate.mRavenTraceCylinder ) {
 			mFlags |= 0x2000u;
 		}
 		if (v5 == 7 || v5 == 6)

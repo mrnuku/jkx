@@ -25,6 +25,12 @@ constexpr bool CanChangeDuelTeam( duelTeam_t current, duelTeam_t requested, int 
 		   now >= switchDuelTeamTime;
 }
 
+// AddPowerDuelPlayers skips dedicated scoreboard and follow spectators.
+// The initial free spectator may enter the queue by choosing either role.
+constexpr bool PowerDuelEntryJK3MP( duelTeam_t role, bool scoreboard, int followRank ) {
+	return ( role == duelTeam_t::LONE || role == duelTeam_t::DOUBLE ) && !scoreboard && !followRank;
+}
+
 struct powerDuelCount_t {
 	int loners	= 0;
 	int doubles = 0;

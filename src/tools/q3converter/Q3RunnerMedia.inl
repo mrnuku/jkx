@@ -11,6 +11,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		TRACE_BEAM,
 		ELECTRICITY,
 		DOME,
+		TRACTOR,
 		SHIELD,
 		EXPLOSION,
 		ION,
@@ -68,7 +69,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "volumetric/droid_smoke", SMOKE, false, true, true },
 												{ "black_smoke", SMOKE, true, false, true },
 												{ "probehead", PROBE_HEAD, true, false },
-												{ "chunks/probehead", PROBE_HEAD, false, true } };
+												{ "chunks/probehead", PROBE_HEAD, false, true },
+												{ "cinematics/tiny_tractor_beam", TRACTOR, false, true },
+												{ "ships/tractor_beam", TRACTOR, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -140,6 +143,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					break;
 				case TRACE_BEAM:
 					ok = ExportRunnerBeam( assets, root, work, output, owned );
+					break;
+				case TRACTOR:
+					ok = ExportRunnerTractor( assets, root, entry.path, multiplayer, work, output, owned );
 					break;
 				case DOME:
 				case SHIELD:

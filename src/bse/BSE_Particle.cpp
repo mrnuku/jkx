@@ -1081,6 +1081,7 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 	}
 	modelStamp = -1;
 	nearScale  = 1.0f;
+	tracedLength = -1.0f;
 	if ( pt->IsRavenEmitter( ) ) {
 		// FxScheduler adds the heading of the effect's forward vector to
 		// the sampled Euler angles. A basis multiplication would add roll.
@@ -1091,6 +1092,23 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 		}
 		emitterPosition = mInitPos;
 	}
+}
+
+void rvModelParticle::TraceCylinder( rvBSE *effect, rvParticleTemplate *pt, float time ) {
+	// Trace during simulation, not per render view. A locked particle
+	// follows the moving attachment, a free one keeps its birth axis.
+	tracedLength = openq4::bse::CylinderTraceLength(
+		game && game->IsMultiplayer( ) && !session->readDemo, effect->GetPresentationMsec( ), modelStamp, tracedLength,
+		[ & ]( float distance ) {
+			idVec3 local;
+			EvaluatePosition( effect, pt, local, time );
+			idVec3	start = WorldFromLocal( effect, local );
+			idVec3	end	  = start + ( GetLocked( ) ? effect->GetCurrentAxis( ) : mInitAxis )[ 0 ] * distance;
+			trace_t trace;
+			rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
+			game->Translation( trace, start, end, NULL, CONTENTS_SOLID );
+			return ( trace.endpos - start ).Length( );
+		} );
 }
 
 void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time ) {
@@ -1835,6 +1853,9 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 
 	float size[3] = { 1.0f, 1.0f, 1.0f };
 	EvaluateSize(pt->mpSizeEnvelope, evalTime, mOneOverDuration, size);
+	if ( pt->mRavenTraceCylinder && tracedLength >= 0.0f ) {
+		size[ 0 ] = tracedLength;
+	}
 
 	float rotation[3] = { 0.0f, 0.0f, 0.0f };
 	EvaluateRotation(pt->mpRotateEnvelope, evalTime, mOneOverDuration, rotation);

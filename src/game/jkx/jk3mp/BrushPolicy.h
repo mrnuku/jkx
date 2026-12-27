@@ -22,6 +22,13 @@ constexpr int ObjectiveTeamJK3MP( bool hasSession, int session, int authored ) {
 	return hasSession ? session : authored;
 }
 
+// Raven's vehicle slide impact uses MOD_MELEE, as do the creature
+// contact traces and player kicks. A vehicle projectile uses MOD_VEHICLE.
+template<class Matches> constexpr bool BrushMeleeJK3MP( Matches matches ) {
+	return matches( "damage_arena_punch" ) || matches( "damage_kick" ) || matches( "damage_kick_flip_mp" ) ||
+		   matches( "academy_melee_damage" );
+}
+
 // G_Damage accepts MOD_ROCKET, MOD_ROCKET_HOMING and MOD_REPEATER_ALT,
 // but none of their splash means. Other explosives have separate rules.
 constexpr bool HeavyBrushHitMP( bool heavy, bool directOnly, bool detonated ) {

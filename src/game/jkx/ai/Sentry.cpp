@@ -213,6 +213,9 @@ void jkxSentry::Decide( ) {
 		if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) || combat.fl.ignoreEnemies ) {
 			PlayClip( "sleep", true );
 			spawnArgs.SetBool( "sentry_shielded", true );
+			if ( arena ) {
+				IdleJK3MP( );
+			}
 			return;
 		}
 		if ( arena ? InfantryPatrolJK3MP( ) : CheckPlayerTeamStealth( ) ) {

@@ -2417,9 +2417,12 @@ void jkxNPC::FollowLeaderUpdateLeaderJK3( ) {
 void jkxNPC::StandGuardWithoutLeader( ) {
 	spawnArgs.SetBool( "temporaryStandGuard", true );
 	if ( !enemy.ent && !combat.fl.ignoreEnemies && jkx::GuardScan( gameLocal.random.RandomFloat( ) ) ) {
-		idEntity *opponent = NearestVisibleEnemy( );
-		if ( opponent ) {
-			SetEnemy( opponent );
+		const int				 side	= EnemySideSP( *this );
+		const jkx::guardSearch_t search = jkx::GuardSearch( side == -1, side == AITEAM_NEUTRAL, side == AITEAM_MARINE );
+		if ( search != jkx::guardSearch_t::None ) {
+			if ( idEntity *opponent = NearestVisibleEnemy( false, search == jkx::guardSearch_t::PlayerFirst ) ) {
+				SetEnemy( opponent );
+			}
 		}
 	}
 	// Damage can supply an opponent before the guard gets a scan.
@@ -3578,7 +3581,7 @@ idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool 
 
 static bool StealthEnemySP( jkxNPC &observer, idActor &actor, bool academy );
 
-idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
+idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly, bool findPlayersFirst ) {
 	idEntity		 *nearest  = NULL;
 	float			  distance = idMath::INFINITY;
 	const bool		  useFov   = idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_and_shoot" ) != 0 &&
@@ -3621,8 +3624,11 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 					continue;
 				}
 			}
-			if ( range > distance ||
-				 ( range == distance && nearest && target->entityNumber >= nearest->entityNumber ) ||
+			// The SDK spawn list need not begin with the player. A first-pass
+			// client must still pass all the ordinary range and visibility checks.
+			const bool priority = findPlayersFirst && target->entityNumber == 0;
+			if ( ( !priority && ( range > distance || ( range == distance && nearest &&
+														target->entityNumber >= nearest->entityNumber ) ) ) ||
 				 range > Square( maxDistance ) ||
 				 !gameLocal.pvs.InCurrentPVS( pvs, target->GetPVSAreas( ), target->GetNumPVSAreas( ) ) ||
 				 !( !gameLocal.isMultiplayer && target->IsType( idActor::Type )
@@ -3632,6 +3638,9 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 			}
 			nearest	 = target;
 			distance = range;
+			if ( priority ) {
+				break;
+			}
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );

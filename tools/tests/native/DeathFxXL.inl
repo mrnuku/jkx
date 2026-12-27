@@ -75,6 +75,21 @@ constexpr bool CylinderViewXL( ) {
 
 static_assert( CylinderViewXL( ) );
 
+constexpr bool CylinderTraceXL( ) {
+	using namespace openq4::bse;
+	int		   stamp  = -1;
+	int		   calls  = 0;
+	const auto sample = [ &calls ]( float distance ) {
+		return calls++ ? distance : 0.0f;
+	};
+	return CylinderTraceLength( false, 40, stamp, -1, sample ) == -1 && calls == 0 &&
+		   CylinderTraceLength( true, 40, stamp, -1, sample ) == 0 &&
+		   CylinderTraceLength( true, 40, stamp, 0, sample ) == 0 &&
+		   CylinderTraceLength( true, 41, stamp, 0, sample ) == 16384 && calls == 2;
+}
+
+static_assert( CylinderTraceXL( ) );
+
 constexpr bool RepeatedBounceXL( ) {
 	using namespace openq4::bse;
 	float elasticity = .5f;

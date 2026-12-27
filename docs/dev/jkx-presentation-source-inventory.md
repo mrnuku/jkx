@@ -9086,3 +9086,17 @@ Outcast MP laser varies only its near ring per presentation sample. Academy MP d
 **Qualification.** Release staged and linked game DLL SHA-256 matched at 91A2A2D85F9BFFC71B9F7DFE5F4BF37F012F021380BB121A838C6AD4DD41B045. RBSP, combat, Raven text, browser contract, 1,122 session checks and 76 retained scene checks passed. The fixture uses a simulated renderer. Live Vulkan, real skin rendering and title transitions remain unverified.
 
 **Loose portraits.** Both titles keep the scoreboard material names and resolve images by retail path. The native Academy export retained all 167 existing materials and added 61 upper and lower icons. All 84 choices in the six staged families resolve. The installed skin library covers 564 combinations. Live preview, hilt spin, blade rendering and Escape preference behavior still need review.
+
+### XL260 Classic previews and actor dispatch
+
+The Academy RmlUi character page turns Jaden at the authored 50 ms per degree while the walk cycle plays. The initial saber.menu uses a 615-square item at (12,-80), a 75-degree view and a 20 ms per degree spin. As in Item_Model_Paint, the hilt rotates sideways. The menu host renders the existing loadout scene into the retained crop with the live five-color draft. It accepts only the nine converted single hilt models and requires no spawned player. The setup page resets the hilt pair on entry. Escape copies the draft preferences, while clicking Back bypasses updatesabercvars. The in-game and arena pages retain their direct viewport and the same enhanced blade renderer.
+
+OpenJK and the release SP schedules leave cylinder length to the envelope. Academy MP alone forwards org2fromTrace for cylinders. See the [runner import](jkx-world-source-inventory.md#xl260-classic-previews-and-actor-dispatch). Recheck attached rocket and item cones when their gameplay emitters exist.
+
+The Academy PK3s omit amp_mask, side_bit, bracket and bracket2 images referenced by zoom.shader. Outcast provides them, but the unrelated radar bracket cannot stand in for the Academy art. Recheck CG_DrawZoomMask with the missing inputs and an inventory grant. Outcast MP cg_players compares remaining hunk storage with 4,000,000 bytes. Native model residency cannot supply that budget. The renderer owner must test cold replacements at the threshold and one byte either side, followed by deferred drain. No such Academy MP gate applies.
+
+JK2MP CTY still needs the rules selector and dedicated rendering. Marine and Strogg flag powerups already replicate possession. Verify carrier tint, drop, return and a separate timed Ysalamiri pickup. Academy's original G_RegisterCvars rejects CTY. Keep OpenJK mode extensions separate.
+
+Release and staged DLL hashes matched at 14C0323D8DF14D35C662300547FBA14FA349DC1FE17A655DD8A217E93E87A4FA. The retained scene fixture passed 79 checks including a color change without replacing the lease and rejection of an invalid color. Combat policy, RBSP and Raven text fixtures passed. Pending live Vulkan checks include preview framing, alpha coverage, hilt spin, switching titles and Escape versus Back.
+
+Academy arena droid profiles now include the Seeker, Remote, Probe, Sentry and Interrogator. Q3ArenaNPC still lacks the original Mark chassis and mark2_move_lp sample in the retail archives. Reopen with model, muzzle and ground-motion checks on both clients, including PVS return.

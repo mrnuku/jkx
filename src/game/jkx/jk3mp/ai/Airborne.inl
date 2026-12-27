@@ -145,10 +145,7 @@ void jkxNPC::AirborneBehaviorJK3MP( bool remote ) {
 			jkx::ProbePoseJK3MP( *this, false );
 			jkx::ProbeTalkJK3MP( *this, false );
 		}
-		UpdateGoalJK3MP( );
-		if ( move.goalEntity ) {
-			move.fl.running = false;
-		}
+		IdleJK3MP( );
 		return;
 	}
 

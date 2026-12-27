@@ -24,8 +24,9 @@ struct ModelScene {
     std::vector<ModelLight> lights;
 	std::array<double, 3>	origin{ }, rotation{ }, camera{ -128, 0, 0 }, tint{ 1, 1, 1 };
 	std::array<double,4> outline{}, rimlight{}, brightSkin{};
-    double fov = 90, outlineWidth = 2;
-    bool operator==(const ModelScene&) const = default;
+	double					rotationSpeed = 0, campaignBlade = -1;
+	double					fov = 90, outlineWidth = 2;
+	bool operator==( const ModelScene & ) const = default;
 };
 
 bool ValidModelScene(const ModelScene&, std::string& error);

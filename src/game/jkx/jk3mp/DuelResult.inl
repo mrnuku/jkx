@@ -1,5 +1,6 @@
 // Duel results settle at review, except for Academy's immediate Power Duel death awards.
 #include "DuelResult.h"
+#include "../mp/ArenaTeam.h"
 #include "../mp/Player.h"
 
 namespace jkx {
@@ -67,6 +68,16 @@ void rvDuelGameState::ChangeDuelTeam( idPlayer *player, jkx::duelTeam_t requeste
 		 !gameLocal.mpGame.IsInGame( slot ) ||
 		 !jkx::CanChangeDuelTeam( duelTeam[ slot ], requested, gameLocal.time, switchDuelTeamTime[ slot ] ) ) {
 		return;
+	}
+	if ( player->wantSpectate && !IsContender( slot ) &&
+		 jkx::PowerDuelEntryJK3MP( requested, player->forceScoreBoard && !player->forceScoreBoardTime,
+								   player->spawnArgs.GetInt( "followRank" ) ) ) {
+		// Power Duel has no normal team command. The explicit role request
+		// sets play intent, still subject to the native spectator lock.
+		gameLocal.mpGame.RequestTeamMP( player, int( jkx::teamRequestMP_t::AUTO ), true );
+		if ( player->wantSpectate ) {
+			return;
+		}
 	}
 	if ( IsContender( slot ) ) {
 		if ( currentState == GAMEON ) {

@@ -67,9 +67,13 @@ void jkxNPC::JediFollowJK3MP( ) {
 
 void jkxNPC::GuardLeaderJK3MP( ) {
 	if ( !GetEnemy( ) && jkx::GuardScan( gameLocal.random.RandomFloat( ) ) ) {
-		idEntity *opponent = PickEnemyJK3MP( );
-		if ( opponent ) {
-			SetEnemy( opponent );
+		const jkx::npcTeamMP_t	 side	= jkx::ArenaNPCSide( *this, true );
+		const jkx::guardSearch_t search = jkx::GuardSearch(
+			side == jkx::npcTeamMP_t::Free, side == jkx::npcTeamMP_t::Neutral, side == jkx::npcTeamMP_t::Player );
+		if ( search != jkx::guardSearch_t::None ) {
+			if ( idEntity *opponent = PickEnemyJK3MP( search == jkx::guardSearch_t::PlayerFirst ) ) {
+				SetEnemy( opponent );
+			}
 		}
 	}
 	// NPC_BSStandGuard clears the temporary order on contact, including

@@ -1385,7 +1385,9 @@ void jkxNPC::ThinkJK3MP( ) {
 									  jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_MELEE,
 									  !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "cultist_destroyer" ) ) ) {
 			JediDestroyerJK3MP( );
-		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Seeker ) {
+		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Seeker &&
+					jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) ) {
+			// NPC_BehaviorSet_Seeker delegates follow and other explicit orders to Default.
 			SeekerThink( );
 		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Sentry ) {
 			static_cast<jkxSentry *>( this )->BehaviorJK3MP( );

@@ -12,6 +12,12 @@ const char *campaignSaberMenu_t::Color( int slot ) const {
 	return campaignColors[ color[ slot ] ];
 }
 
+// UI_ResetSaberCvars resets only the hilt pair. Color survives re-entry.
+void campaignSaberMenu_t::ResetHiltPreferences( ) const {
+	g_saber.SetString( Hilt( 0 ) );
+	g_saber2.SetString( Hilt( 1 ) );
+}
+
 void campaignSaberMenu_t::Open( idPlayer &actor, int allow, bool create ) {
 	*this	= { };
 	upgrade = allow;
@@ -21,10 +27,7 @@ void campaignSaberMenu_t::Open( idPlayer &actor, int allow, bool create ) {
 	// starts from the campaign's own hilts, not another save's preferences.
 	creation = create && !allow && !story;
 	if ( creation ) {
-		// UI_ResetSaberCvars resets the hilt pair before UI_GetSaberCvars.
-		// The color cvars survive and the live actor changes only on confirmation.
-		g_saber.SetString( Hilt( 0 ) );
-		g_saber2.SetString( Hilt( 1 ) );
+		ResetHiltPreferences( );
 	} else if ( !allow || story ) {
 		const idDict *primary = EquippedSaber( &actor );
 		type				  = EquippedSaber( &actor, 2 ) ? 1 : primary && primary->GetBool( "twoHanded" ) ? 2 : 0;

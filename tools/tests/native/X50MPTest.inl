@@ -1,5 +1,6 @@
 #include "../../../src/game/jkx/jk3mp/ai/Airborne.h"
 
+static_assert( !jkx::IsProbeOrder( "bs_follow_leader" ) );
 static_assert( jkx::IsProbeOrder( "" ) && jkx::IsProbeOrder( "BS_STAND_GUARD" ) );
 static_assert( jkx::IsProbeOrder( "bs_patrol" ) && jkx::IsProbeOrder( "bs_stand_and_shoot" ) );
 static_assert( jkx::IsProbeOrder( "bs_hunt_and_kill" ) && !jkx::IsProbeOrder( "bs_cinematic" ) );

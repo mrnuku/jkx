@@ -1261,6 +1261,7 @@ void idGameLocal::Shutdown( void ) {
 	}
 	moduleShutdownStarted = true;
 	if ( renderSystem != NULL ) {
+		jkxSaberPreview::Clear( );
 		renderSystem->SetLightGridBakeFilter( NULL );
 	}
 
@@ -7493,6 +7494,7 @@ void MPResolveMatchLimitFor( const idDict &serverInfo, int gameType, const char 
 
 void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterface *gui ) {
 	if ( menuCommand != NULL && !idStr::Icmp( menuCommand, "releaseLevelMemory" ) ) {
+		jkxSaberPreview::Clear( );
 		if ( mapFile != NULL ) {
 			delete mapFile;
 			mapFile = NULL;
@@ -7722,6 +7724,10 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		gui->SetStateInt( "level_image_count", images );
 	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreation" ) ) {
 		jkx::CampaignCreationJK3( *gui );
+	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreationPreview" ) ) {
+		gui->SetStateBool( "rendered",
+						   jkxSaberPreview::DrawCreation( gui->GetStateString( "hilt" ), gui->GetStateInt( "blade" ),
+														  gui->GetStateInt( "time" ) ) );
 	} else if ( !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "retainedPauseFamily" ) ) {
 		// openQ4: after Kane's stroggification (the player_strogg definition)
 		// the retained pause screen takes the Strogg family.

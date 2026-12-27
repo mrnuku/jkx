@@ -54,6 +54,40 @@ static bool RunnerRing( const idStr &name, const idStr &material, float nearRadi
 	return PublishSceneMedia( name, file.GetDataPtr( ), file.Length( ), output, owned );
 }
 
+static bool ExportRunnerTractor( assetSet_t &assets, const idStr &root, const char *path, bool multiplayer,
+								 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	static const char *const stages[] = { "textures/common/nightbeam" };
+	flybyMedia_t			 media	  = { assets, work, output, owned, root, "", "", "" };
+	const bool				 tiny	  = !idStr::Icmp( path, "cinematics/tiny_tractor_beam" );
+	const idStr				 model	  = "models/" + root + ".lwo";
+	idStr					 image	  = "textures/" + root + ".jpg";
+	if ( !media.Effect( idStr( "effects/" ) + path + ".efx", stages, 1 ) ||
+		 !BindSceneImage( assets, "textures/common/gradient.jpg", image, work, output, owned ) ||
+		 !RunnerRing( model, root, tiny ? 1 : 100, tiny ? 50 : 1000, work, output, owned ) ) {
+		return false;
+	}
+	// common.shader's nightbeam uses additive constant RGB, not vertex
+	// color. Keep the one-sided shell and the clamped gradient.
+	media.materials = root + "\n{\nnoShadows\ntranslucent\n{\nblend add\nmap " + image +
+					  "\nclamp\ncolor 0.145098, 0.180392, 0.321569, 1\n}\n}\n";
+	// FxTemplate defaults the missing size2 and length end to one.
+	// Academy SP runs the linear length even with org2fromTrace set.
+	media.effects = va( "effect effects/%s\n{\nsize %d\n"
+						"spawner \"tractor\" { ravenBurst count 1,1\n"
+						"model { duration 2,2 ravenTraceCylinder material \"%s\" model \"%s\"\n"
+						"start { size { point %d,1,1 } tint { line 0.502,0,0.502,1,0,0.502 } fade { point 0.1 } }\n"
+						"motion { size { envelope linear } }\nend { size { point 1,1,1 } }\n}\n}\n}\n",
+						root.c_str( ),
+						multiplayer ? 17408
+						: tiny		? 536
+									: 10732,
+						root.c_str( ), model.c_str( ), tiny ? 486 : 9732 );
+	return PublishSceneMedia( "materials/" + root + ".mtr", media.materials.c_str( ), media.materials.Length( ), output,
+							  owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", media.effects.c_str( ), media.effects.Length( ), output,
+							  owned );
+}
+
 static bool RunnerScroll( assetSet_t &assets, const idStr &root, bool reverse, idStr &materials, uint64_t &work,
 						  uint64_t &output, idList<idStr> &owned ) {
 	// shaders/gfx.shader's ftailside_c and ftailside_r are aliases. Scroll

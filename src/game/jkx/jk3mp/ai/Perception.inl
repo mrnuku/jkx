@@ -176,7 +176,7 @@ idEntity *jkxNPC::FindNearestEnemyJK3MP( bool checkAlerts ) {
 	return best && ValidEnemyJK3MP( *best, false ) ? best : NULL;
 }
 
-idEntity *jkxNPC::PickEnemyJK3MP( ) {
+idEntity *jkxNPC::PickEnemyJK3MP( bool findPlayersFirst ) {
 	if ( jkx::ArenaNPCSide( *this, true ) == jkx::npcTeamMP_t::Neutral ) {
 		return NULL;
 	}
@@ -194,6 +194,10 @@ idEntity *jkxNPC::PickEnemyJK3MP( ) {
 		}
 		const float distance = ( jkx::ArenaSenseOrigin( *candidate ) - origin ).LengthSqr( );
 		if ( distance < closest && SharesPVS( *candidate ) && TargetVisibleJK3MP( *candidate, true ) ) {
+			// Raven's findPlayersFirst probes only client zero, even in MP.
+			if ( findPlayersFirst && i == 0 ) {
+				return candidate;
+			}
 			best	= candidate;
 			closest = distance;
 		}

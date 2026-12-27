@@ -32,6 +32,20 @@ constexpr bool ValidCylinder( float start, float end, float nearSquared ) {
 	return start > 0 && start <= 1 && end > 0 && end <= 1 && nearSquared >= 0 && nearSquared <= 65536;
 }
 
+// Only Academy MP forwards org2fromTrace to FX_AddCylinder. Both SP
+// schedulers leave the authored length envelope in charge.
+template<typename Trace>
+constexpr float CylinderTraceLength( bool multiplayer, int time, int &stamp, float previous, Trace trace ) {
+	if ( !multiplayer ) {
+		return -1.0f;
+	}
+	if ( stamp == time && previous >= 0.0f ) {
+		return previous;
+	}
+	stamp = time;
+	return trace( 16384.0f );
+}
+
 // CCylinder::UpdateSize2 modulates the start weight, leaving the far ring
 // alone. A second render view must reuse the sample from this update.
 template<typename Draw>

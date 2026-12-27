@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "SaberPreview.h"
+#include "../jk3sp/weapon/SaberMenu.h"
 #include "../sp/hud/Moves.h"
 #include "SaberMoveController.h"
 #include "../jk3/weapon/SaberEquipment.h"
@@ -277,10 +278,39 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int category, const char *primary,
 								   const char *secondary, const char *rightColor, const char *leftColor, float yaw,
 								   float primaryY, float primaryX ) {
+	if ( player.GetGameTitle( ) != jkx::GAME_JK3 ) {
+		Clear( );
+		return false;
+	}
+	return RenderLoadout( rect, category, primary, secondary, rightColor, leftColor, yaw, primaryY, primaryX, false );
+}
+
+bool jkxSaberPreview::DrawCreation( const char *model, int color, int time ) {
+	if ( gameLocal.IsMultiplayerMode( ) || !model || !*model || color < 0 || color >= 5 ) {
+		return false;
+	}
+	jkx::campaignSaberMenu_t menu = { };
+	menu.color[ 0 ]				  = color;
+	// The creation menu precedes the player. Resolve only the authored single hilts.
+	for ( int i = 0; i < 9; ++i ) {
+		menu.hilt[ 0 ]		  = i;
+		const idStr	  name	  = menu.Hilt( 0 );
+		const idDict *profile = jkx::SaberDefinition( name );
+		if ( profile && !idStr::Icmp( profile->GetString( "hilt" ), model ) ) {
+			return RenderLoadout( idVec4( 12, 240, 615, 170 ), 2, name, "", menu.Color( 0 ), "",
+								  jkx::PreviewYawJK3( 180, time, 20 ), menu.motion.PrimaryY( time ), 0, true );
+		}
+	}
+	return false;
+}
+
+bool jkxSaberPreview::RenderLoadout( const idVec4 &rect, int category, const char *primary, const char *secondary,
+									 const char *rightColor, const char *leftColor, float yaw, float primaryY,
+									 float primaryX, bool retained ) {
 	const bool mp	= gameLocal.isMultiplayer;
 	const bool dual = category == 4;
-	if ( player.GetGameTitle( ) != jkx::GAME_JK3 || ( category != 2 && !dual && category != 5 ) || rect.z <= 0 ||
-		 rect.w <= 0 || !primary || !rightColor || ( dual && ( !secondary || !leftColor ) ) ) {
+	if ( ( category != 2 && !dual && category != 5 ) || rect.z <= 0 || rect.w <= 0 || !primary || !rightColor ||
+		 ( dual && ( !secondary || !leftColor ) ) ) {
 		Clear( );
 		return false;
 	}
@@ -307,7 +337,15 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 	const float side	= rect.z - 2;
 	const float tangent = idMath::Tan( DEG2RAD( 37.5f ) );
 	view.fov_x			= RAD2DEG( 2 * idMath::ATan( tangent * view.width / side ) );
-	view.fov_y			= RAD2DEG( 2 * idMath::ATan( tangent * rect.w / side ) );
+	view.fov_y				  = RAD2DEG( 2 * idMath::ATan( tangent * rect.w / side ) );
+	const float viewportWidth = view.width;
+	if ( retained ) {
+		// The RmlUi node already crops the square retail item to its visible strip.
+		view.x		= 0;
+		view.y		= 0;
+		view.width	= 640;
+		view.height = 480;
+	}
 	view.viewaxis.Identity( );
 	view.time = Sys_Milliseconds( ) - started;
 	for ( int i = 0; i < 4; ++i ) {
@@ -335,7 +373,7 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 		// for dual sabers and leaves the second at its authored y of -50.
 		const float center =
 			rect.z * 0.5f - rect.y + ( mp ? 41.0f : 0.0f ) + ( hand ? ( mp ? 40.0f : -50.0f ) : primaryY );
-		const float	 horizontal = ( view.width - rect.z ) * 0.5f - ( hand ? 0.0f : primaryX );
+		const float	 horizontal = ( viewportWidth - rect.z ) * 0.5f - ( hand ? 0.0f : primaryX );
 		const idVec3 position( 0, 10.0f + horizontal * units, -10.0f + ( rect.w * 0.5f - center ) * units );
 		const idVec3 tint = jkx::SaberNameTint( hand ? leftColor : rightColor );
 		if ( !DrawHiltPose( view, slot, *profile, position, orientation, tint, count ) ) {

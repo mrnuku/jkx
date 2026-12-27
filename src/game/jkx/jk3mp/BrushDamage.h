@@ -50,7 +50,9 @@ inline bool ProtectedBrush( const idEntity &brush, const idEntity *attacker ) {
 inline bool BrushDamageAllowed( const char *name, bool heavy, const idEntity *attacker = NULL ) {
 	// G_Damage allows heavy melee through both the heavy-weapon filter
 	// and the normal breakable brush exclusion. Team and saber gates stand.
-	if ( !idStr::Icmp( name, "damage_arena_punch" ) ) {
+	if ( BrushMeleeJK3MP( [ name ]( const char *damage ) {
+			 return !idStr::Icmp( name, damage );
+		 } ) ) {
 		return HeavyMeleeJK3MP( attacker );
 	}
 	const char *const excluded[] = { "damage_bryar_player", "damage_bryar_imperial", "demp2_damage",

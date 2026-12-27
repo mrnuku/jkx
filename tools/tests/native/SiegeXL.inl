@@ -1,5 +1,19 @@
 #include "../../../src/game/jkx/jk3mp/BrushPolicy.h"
 #include "../../../src/game/jkx/entity/BrushPain.h"
+#include <string_view>
+
+constexpr bool SiegeMeleeXL( std::string_view name ) {
+	return jkx::BrushMeleeJK3MP( [ name ]( const char *def ) {
+		return name == def;
+	} );
+}
+
+static_assert( SiegeMeleeXL( "damage_arena_punch" ) );
+static_assert( SiegeMeleeXL( "damage_kick" ) );
+static_assert( SiegeMeleeXL( "damage_kick_flip_mp" ) );
+static_assert( SiegeMeleeXL( "academy_melee_damage" ) );
+static_assert( !SiegeMeleeXL( "damage_fighter_surface" ) );
+static_assert( !SiegeMeleeXL( "damage_saber_brush" ) );
 
 static_assert( jkx::HullBurstJK3MP( true, true, false ) == jkx::hullBurstJK3MP_t::SURFACE );
 static_assert( jkx::HullBurstJK3MP( true, false, true ) == jkx::hullBurstJK3MP_t::DEATH );

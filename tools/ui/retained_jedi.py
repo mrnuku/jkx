@@ -103,6 +103,8 @@ def _creation(doc, rect, image):
         doc.state[f"jk.tint{i}"] = {"type": "number", "initial": 1}
     doc.state["jk.ready"] = {"type": "boolean", "initial": False}
     doc.events["jkReturnRank"] = [{"op": "setState", "values": {"jk.stage": 0}}]
+    doc.events["jkSaberEscape"] = [{"op": "setState", "values": {"jk.action": "escape"}},
+                                   {"op": "action", "action": "campaignNew"}]
     tint = [_s(f"jk.tint{i}") for i in range(3)]
     gold = [1, .682, 0, 1]
     blue = [.549, .854, 1, 1]
@@ -164,7 +166,7 @@ def _creation(doc, rect, image):
     body = {"id": "jaden-body", "type": "model", "properties": {**rect(355, 84, 300, 340),
                                                                "pointer-events": keyword("none")},
             "scene": {"parts": [{"model": _s("jk.body"), "skin": _s("jk.skin"), "anim": "BOTH_WALK1",
-                                 "animClass": _s("jk.body")}], "tint": tint, "fov": 50, "rotation": [0, 180, 0],
+                                 "animClass": _s("jk.body")}], "tint": tint, "rotationSpeed": 50, "fov": 50, "rotation": [0, 180, 0],
                       "origin": [0, 0, -10], "camera": [-20 / .268, 0, 0], "lights": lights}}
     character = [body, text("jaden-title", "#str_91208059", (100, 54, 440, 16)),
                  text("jaden-family", "#str_91208041", (30, 88, 140, 24)),
@@ -193,7 +195,7 @@ def _creation(doc, rect, image):
                     character, "jaden-species", "jkReturnRank")
     hilt = {"id": "weapon-hilt", "type": "model", "properties": {**rect(12, 240, 615, 170),
                                                               "pointer-events": keyword("none")},
-            "scene": {"parts": [{"model": _s("jk.hiltModel")}], "rotation": [0, 90, 0],
+            "scene": {"parts": [{"model": _s("jk.hiltModel")}], "campaignBlade": _s("jk.blade"),
                       "camera": [-32, 0, 0], "lights": lights, "fov": 50}}
     saber = [hilt, text("weapon-title", "#str_91200500", (100, 48, 440, 20), white),
              text("weapon-type", "#str_91200501", (32, 96, 160, 24)),
@@ -212,4 +214,4 @@ def _creation(doc, rect, image):
     for x in (212, 418):
         art.extend([("sabermenu_box_top", x, 66, 219, 60), ("sabermenu_box_bottom", x, 126, 219, 60)])
     return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 48, 440, 20)], saber,
-                           "weapon-cycle", "weapon-back")]
+                           "weapon-cycle", "jkSaberEscape")]

@@ -263,18 +263,31 @@ static void ClassicRuntime( const char *path ) {
 								   { "jk.skin", std::string( "jk3/jedi_tf/head_a1_torso_a1_lower_a1" ) } },
 								 error, .6 ) &&
 				   runtime.Frame( view, .6 ) && host.calls.size( ) == 1 && host.calls.back( ).scene.tint[ 1 ] == .4 &&
+				   host.calls.back( ).scene.rotationSpeed == 50 &&
 				   host.calls.back( ).scene.parts[ 0 ].animation == "BOTH_WALK1",
 			   "Jaden preview uses the selected tint and walk animation" );
 		Check( runtime.RunEvent( "jaden-next", .7, effects, error ) && effects.actions.size( ) == 1,
 			   "Character confirmation asks the session to advance" );
-		Check( runtime.SetState( { { "jk.stage", 2.0 }, { "jk.hiltModel", std::string( "sab_single_1_model" ) } },
-								 error, .8 ) &&
-				   runtime.Frame( view, .8 ) && host.calls.back( ).scene.parts[ 0 ].model == "sab_single_1_model" &&
-				   host.calls.size( ) == 2 && host.calls.front( ).lease != host.calls.back( ).lease,
-			   "The hilt stage replaces the character with its own preview" );
+		Check(
+			runtime.SetState(
+				{ { "jk.stage", 2.0 }, { "jk.blade", 3.0 }, { "jk.hiltModel", std::string( "sab_single_1_model" ) } },
+				error, .8 ) &&
+				runtime.Frame( view, .8 ) && host.calls.back( ).scene.parts[ 0 ].model == "sab_single_1_model" &&
+				host.calls.back( ).scene.campaignBlade == 3 && host.calls.size( ) == 2 &&
+				host.calls.front( ).lease != host.calls.back( ).lease,
+			"The hilt stage replaces the character with its own preview" );
+		Check( runtime.SetState( { { "jk.blade", 4.0 } }, error, .85 ) && runtime.Frame( view, .85 ) &&
+				   host.calls.size( ) == 3 && host.calls.back( ).scene.campaignBlade == 4 &&
+				   host.calls.back( ).lease == host.calls[ 1 ].lease,
+			   "Blade color changes retain the same hilt scene" );
+		Check( !runtime.SetState( { { "jk.blade", 5.0 } }, error, .86 ),
+			   "Reject colors outside the five campaign options" );
+		error.clear( );
+		Check( runtime.RunEvent( "jkSaberEscape", .88, effects, error ) && effects.actions.size( ) == 1,
+			   "Saber Escape requests a preference write before returning" );
 		Check( runtime.RunEvent( "weapon-back", .9, effects, error ) && effects.actions.size( ) == 1,
 			   "Back from saber selection routes through the session" );
-		Check( runtime.RunEvent( "jkHide", 1, effects, error ) && runtime.Frame( view, 1 ) && host.calls.size( ) == 2,
+		Check( runtime.RunEvent( "jkHide", 1, effects, error ) && runtime.Frame( view, 1 ) && host.calls.size( ) == 3,
 			   "Closing creation stops both previews" );
 		runtime.CloseDocument( );
 		Check( host.released.size( ) == 2, "Closing the document releases both preview leases" );

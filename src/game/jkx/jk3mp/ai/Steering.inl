@@ -404,6 +404,13 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 	}
 }
 
+// NPC_BSIdle keeps the current goal and requests walking even after a
+// patrol. Native steering updates facing without choosing another enemy.
+void jkxNPC::IdleJK3MP( ) {
+	UpdateGoalJK3MP( );
+	move.fl.running = false;
+}
+
 void jkxNPC::UpdateGoalJK3MP( ) {
 	idEntity *goal = move.goalEntity.GetEntity( );
 	if ( activeGoalJK3MP.GetSpawnId( ) && !activeGoalJK3MP.GetEntity( ) ) {

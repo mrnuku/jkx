@@ -454,6 +454,7 @@ void CampaignCreationJK3( idUserInterface &gui ) {
 	// colors. The later reward menus own staff, dual and style selection.
 	campaignSaberMenu_t saber = { };
 	if ( stage == 1 ) {
+		saber.ResetHiltPreferences( );
 		for ( int i = 0; i < 5; ++i ) {
 			saber.color[ 0 ] = i;
 			if ( !idStr::Icmp( saber.Color( 0 ), cvarSystem->GetCVarString( "g_saber_color" ) ) ) {
@@ -478,6 +479,13 @@ void CampaignCreationJK3( idUserInterface &gui ) {
 	const idDict *def  = gameLocal.FindEntityDefDict( "jk3_saber_" + hilt, false );
 	if ( !def || !*def->GetString( "hilt" ) ) {
 		gameLocal.Warning( "Missing Academy hilt %s", hilt.c_str( ) );
+		return;
+	}
+	// saber.menu saves the draft on Escape. Its clickable Back button skips updatesabercvars.
+	if ( stage == 2 && action == "escape" ) {
+		saber.SavePreferences( );
+		PublishCreation( gui, *page, draft, first );
+		gui.SetStateInt( "jk.stage", 1 );
 		return;
 	}
 	if ( stage == 2 && action == "begin" ) {

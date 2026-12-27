@@ -5267,3 +5267,7 @@ Checked effective paths in both installed retail archive sets. Academy has neith
 ### XL240 runner pulses
 
 The retail emitter picks a model per piece, including delayed births. The converted graph now carries its alternatives to BSE. Spray sounds sample their count before choosing a sample on each pulse. A silent pulse does not start a voice. Check probe, rock and spray loops and their attenuation in both titles. Unsupported runner graphs remain open.
+
+### XL260 Classic previews and actor dispatch
+
+The native converter now imports cinematics/tiny_tractor_beam and ships/tractor_beam with the authored nightbeam gradient. Three SP runners on t1_sour and t3_byss use the smaller graph. The SP lengths contract from 486 or 9732 to one over two seconds. Only the Academy server variant requests a 16384-unit solid trace on the client. Locked effects use the attachment axis and free particles retain their birth basis. Non-impact model emitters also need simulation updates. CylinderTraceXL checks caching and mode separation. Check moving attachments, portal boundaries and repeated views live.

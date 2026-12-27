@@ -174,7 +174,7 @@ void jkxInterrogator::Decide( ) {
 	jkx::HoverDroid( *this, move.goalEntity.GetEntity( ), target, false );
 	if ( !target || !target->IsType( idActor::Type ) || combat.fl.ignoreEnemies ) {
 		if ( arena ) {
-			UpdateGoalJK3MP( );
+			IdleJK3MP( );
 		}
 		return;
 	}

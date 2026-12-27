@@ -598,6 +598,9 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 			}
 		}
 
+		if ( !remove && st->mParticleTemplate.mRavenTraceCylinder && !effect->GetStopped( ) ) {
+			static_cast<rvModelParticle *>( p )->TraceCylinder( effect, st->GetParticleTemplate( ), time );
+		}
 		if (effect->GetStopped() && (p->GetFlags() & PTFLAG_PERSIST) == 0) {
 			remove = true;
 		}

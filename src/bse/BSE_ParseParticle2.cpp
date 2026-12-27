@@ -1468,6 +1468,13 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
+		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenTraceCylinder" ) ) {
+			if ( mRavenCylinder.x ) {
+				return false;
+			}
+			// CCylinder::Cull never discards variable-length beams.
+			mRavenCylinder.Set( 1, 1, 0 );
+			mRavenTraceCylinder = true;
 		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenCylinder" ) ) {
 			if ( mRavenCylinder.x || !src->Parse1DMatrix( 3, mRavenCylinder.ToFloatPtr( ) ) ||
 				 !openq4::bse::ValidCylinder( mRavenCylinder.x, mRavenCylinder.y, mRavenCylinder.z ) ) {
@@ -2054,6 +2061,7 @@ void rvParticleTemplate::Init(void)
 	v1->mRavenTail	 = false;
 	v1->mRavenImpact = openq4::bse::IMPACT_NATIVE;
 	v1->mRavenCylinder.Zero( );
+	v1->mRavenTraceCylinder = false;
 	v1->mRavenEmitter = NULL;
 	v1->mRavenDensity = 0.0f;
 	v1->mRavenSpinDamping = 0.7f;
@@ -2400,7 +2408,8 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 	}
 
 	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices || mRavenImpact != a.mRavenImpact ||
-		 mRavenCylinder != a.mRavenCylinder || mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ||
+		 mRavenCylinder != a.mRavenCylinder || mRavenTraceCylinder != a.mRavenTraceCylinder ||
+		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ||
 		 mRavenSpinDamping != a.mRavenSpinDamping ) {
 		return false;
 	}

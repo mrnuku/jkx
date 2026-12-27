@@ -29,6 +29,7 @@ struct campaignSaberMenu_t {
 	void Open( idPlayer &actor, int allow, bool create = false );
 	void Cycle( int direction );
 	void SaveChoices( idPlayer &actor ) const;
+	void ResetHiltPreferences( ) const;
 	void SavePreferences( ) const;
 	bool Apply( idPlayer &actor ) const;
 };

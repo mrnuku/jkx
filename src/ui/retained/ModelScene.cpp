@@ -29,6 +29,14 @@ bool ValidModelScene(const ModelScene& scene, std::string& error) {
             error = "Model assets must be bounded relative VFS names; the root has no attachment joint"; return false;
         }
     }
+	if ( !std::isfinite( scene.rotationSpeed ) ||
+		 ( scene.rotationSpeed != 0 && ( scene.rotationSpeed < 1 || scene.rotationSpeed > 60000 ) ) ||
+		 !std::isfinite( scene.campaignBlade ) || scene.campaignBlade < -1 || scene.campaignBlade > 4 ||
+		 std::floor( scene.campaignBlade ) != scene.campaignBlade ||
+		 ( scene.campaignBlade >= 0 && scene.parts.size( ) != 1 ) ) {
+		error = "Invalid model rotation interval or campaign blade selection";
+		return false;
+	}
 	if ( !Bounded( scene.origin, -32768, 32768 ) || !Bounded( scene.rotation, -360000, 360000 ) ||
 		 !Bounded( scene.camera, -32768, 32768 ) || !Bounded( scene.outline, 0, 16 ) || !Bounded( scene.tint, 0, 1 ) ||
 		 !Bounded( scene.rimlight, 0, 16 ) || !Bounded( scene.brightSkin, 0, 16 ) || !std::isfinite( scene.fov ) ||
@@ -87,6 +95,8 @@ bool ResolveModelScene(const ModelSceneSpec& spec, const StateValues& state, Mod
 		 !vector( spec.rotation, candidate.rotation ) || !vector( spec.camera, candidate.camera ) ||
 		 !vector( spec.outline, candidate.outline ) || !vector( spec.rimlight, candidate.rimlight ) ||
 		 !vector( spec.brightSkin, candidate.brightSkin ) || !number( spec.fov, candidate.fov ) ||
+		 !number( spec.rotationSpeed, candidate.rotationSpeed ) ||
+		 !number( spec.campaignBlade, candidate.campaignBlade ) ||
 		 !number( spec.outlineWidth, candidate.outlineWidth ) || !ValidModelScene( candidate, error ) )
 		return false;
 	out = std::move( candidate );

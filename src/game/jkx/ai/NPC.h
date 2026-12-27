@@ -363,6 +363,7 @@ protected:
 	idEntityPtr<idEntity> touchedGoalJK3MP;
 	idEntityPtr<idEntity> touchedByJK3MP;
 	void UpdateGoalJK3MP( );
+	void IdleJK3MP( );
 	int					  blockedMovesJK3MP = 0;
 	jkx::arenaRoute_t	  routeJK3MP;
 	idVec3				  routeGoalJK3MP = vec3_origin;
@@ -529,7 +530,7 @@ protected:
 	bool ValidEnemyJK3MP( idEntity &candidate, bool retaining ) const;
 	bool SomeoneLookingJK3MP( );
 	idEntity *FindNearestEnemyJK3MP( bool checkAlerts = true );
-	idEntity *PickEnemyJK3MP( );
+	idEntity *PickEnemyJK3MP( bool findPlayersFirst = false );
 	void PerceptionJK3MP( );
 	void InitAllyBehavior( );
 	virtual void ThinkNPC( );
@@ -608,7 +609,7 @@ protected:
 	bool CheckEnemyStealth( idActor &target );
 	bool NoticeEnemy( idActor &target, int delay );
 	static int DecisionDelay( int minimum, int maximum );
-	idEntity *NearestVisibleEnemy( bool actorsOnly = false );
+	idEntity *NearestVisibleEnemy( bool actorsOnly = false, bool findPlayersFirst = false );
 	idEntity *LeaderOpponent( bool actorsOnly = false ) const;
 	idEntity *AlertOpponent( bool following );
 	bool FollowingLeader( ) const;

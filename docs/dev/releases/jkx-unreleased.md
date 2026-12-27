@@ -2,7 +2,8 @@
 
 ## Siege and campaign combat
 
-- Choose Jaden’s appearance, outfit tint, saber hilt and blade color before starting Academy. Existing loose installations need a fresh Classic HUD export for torso and leg thumbnails.
+- Choose Jaden’s appearance, outfit tint, saber hilt and blade color before starting Academy. Jaden and the selected saber rotate in the preview. Escape keeps the chosen hilt and color, while Back discards the draft. Existing loose installations need a fresh Classic HUD export for torso and leg thumbnails.
+- Academy multiplayer Seekers now follow explicit orders and stand guard when they lose their leader. Eligible spectators can enter Power Duel directly by choosing a role.
 - Changing multiplayer modes by vote clears settings that could restart the previous mode.
 
 - Select a JKX server in the Classic desktop browser and open Server Info for the original Outcast or Academy layout. Shield and sentry targeting now follows the owner and deployment team.

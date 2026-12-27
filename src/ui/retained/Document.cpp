@@ -1309,8 +1309,8 @@ private:
 	ModelSceneSpec ReadModelScene(const Json::Value& value, const std::string& path) {
 		Require(++modelCount<=32,value,path,"A document supports at most 32 model scenes");
 		Fields( value, path,
-				{ "parts", "lights", "origin", "rotation", "camera", "tint", "fov", "outline", "outlineWidth",
-				  "rimlight", "brightSkin", "extensions" } );
+				{ "parts", "lights", "origin", "rotation", "rotationSpeed", "campaignBlade", "camera", "tint", "fov",
+				  "outline", "outlineWidth", "rimlight", "brightSkin", "extensions" } );
 		ModelSceneSpec result;
 		const auto& parts=value["parts"];
 		Require(parts.isArray() && !parts.empty() && parts.size()<=3,parts,path+"/parts","A model scene needs one root and at most two attachments");
@@ -1351,8 +1351,11 @@ private:
 		for (const auto& [key,target] : std::array<std::pair<const char*,std::array<Expression,4>*>,3>{{
 			{"outline",&result.outline},{"rimlight",&result.rimlight},{"brightSkin",&result.brightSkin}}})
 			if (value.isMember(key)) ReadModelVector(value[key],path+"/"+key,*target);
-		for (const auto& [key,target] : std::array<std::pair<const char*,Expression*>,2>{{
-			{"fov",&result.fov},{"outlineWidth",&result.outlineWidth}}}) {
+		for ( const auto &[ key, target ] :
+			  std::array<std::pair<const char *, Expression *>, 4>{ { { "rotationSpeed", &result.rotationSpeed },
+																	  { "campaignBlade", &result.campaignBlade },
+																	  { "fov", &result.fov },
+																	  { "outlineWidth", &result.outlineWidth } } } ) {
 			if (value.isMember(key)) *target=ReadExpression(value[key],path+"/"+key);
 			Require(target->type==0,value,path,"Model camera and effect widths require numeric expressions");
 		}

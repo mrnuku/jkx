@@ -1621,3 +1621,7 @@ Following ee1b56b1f, both games distinguish ordinary Team FFA from the objective
 ### XL250 arena mode votes
 
 Cmd_CallVote_f and G_VoteGametype replace g_gametype as one value. A successful JKX packed vote now also clears incompatible relic and Power Duel settings. Ordinary FFA validates against the normal destination. Named selections retain only their applicable selector. Keep the existing server vote delay and wire format. Check Master to Team FFA to DM and Power Duel to Siege to Duel. CTY still needs its rules owner. D4TargetTest passed.
+
+### XL260 Classic previews and actor dispatch
+
+An explicit Power Duel single or double request from an eligible spectator now requests native play intent before updating role and deadlines. Respect admission lock, scoreboard and ranked follow. Check both roles against locked admission, subsequent elimination and disconnect. D5PowerTest covers the intent gate. For objective filtering see [melee damage](jkx-combat-source-inventory.md#xl260-classic-previews-and-actor-dispatch).

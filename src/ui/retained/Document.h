@@ -82,7 +82,8 @@ struct ModelSceneSpec {
 	std::array<Expression, 3>	origin{ }, rotation{ }, camera = ModelNumbers<3>( { -128, 0, 0 } ),
 														tint = ModelNumbers<3>( { 1, 1, 1 } );
 	std::array<Expression,4> outline{}, rimlight{}, brightSkin{};
-    Expression fov=ModelNumber(90), outlineWidth=ModelNumber(2);
+	Expression				 rotationSpeed = ModelNumber( 0 ), campaignBlade = ModelNumber( -1 );
+	Expression				 fov = ModelNumber( 90 ), outlineWidth = ModelNumber( 2 );
 };
 bool ResolveModelScene(const ModelSceneSpec&, const StateValues&, ModelScene&, std::string& error);
 // Typed public presentation values are independent of CSS and application
