@@ -12,6 +12,7 @@ enum controlsBank_t {
 	CONTROL_ADDITIONAL,
 	CONTROL_PREFERENCES,
 	CONTROL_PAUSE,
+	CONTROL_QUIT,
 	CONTROL_BANKS
 };
 
@@ -243,19 +244,62 @@ static void PauseSlot( const idStr &name, bool multiplayer, idStr &slot, bool &b
 	}
 }
 
-static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels, bool pause,
-						  bool multiplayer ) {
+static void QuitSlot( const idStr &name, const idDict &page, bool multiplayer, idStr &slot, bool &button ) {
+	if ( multiplayer ) {
+		// Each action group reuses the same item name for all three rows.
+		// The popup shares the three backing shaders across the four groups.
+		static const char *const groups[] = { "leave", "leaveConfirm", "restartConfirm", "quitConfirm" };
+		for ( int i = 0; i < 3; ++i ) {
+			if ( !name.Icmp( va( "button%d", i + 1 ) ) ) {
+				slot   = va( "quit%d", i );
+				button = true;
+				return;
+			}
+		}
+		for ( int i = 0; i < 4; ++i ) {
+			if ( name.Icmp( groups[ i ] ) ) {
+				continue;
+			}
+			for ( int row = 0; row < 3; ++row ) {
+				slot = va( "quit%d", 3 * i + row );
+				if ( !page.FindKey( slot + "_rect" ) ) {
+					return;
+				}
+			}
+			return;
+		}
+		return;
+	}
+	static const char *const names[] = {
+		"quitgame_current", "quitgame_program",		"abandongame_cancel",	"abandongame_yes", "quitprogram_cancel",
+		"quitprogram_yes",	"fakequitgame_current", "fakequitgame_program", "quit_title",	   NULL };
+	for ( int i = 0; names[ i ]; ++i ) {
+		const idStr action = names[ i ];
+		button			   = !name.Icmp( action + "_glow" ) || !name.Icmp( action + "_button" );
+		if ( button || !name.Icmp( action ) ) {
+			slot = va( "quit%d", i );
+			return;
+		}
+	}
+}
+
+static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels,
+						  controlsBank_t section, bool multiplayer ) {
 	const idStr	   name	 = item.GetString( "name" );
 	const idStr	   group = item.GetString( "group" );
 	controlsBank_t bank	 = CONTROL_MOVEMENT;
 	idStr		   slot;
 	bool		   button = false;
-	if ( pause ) {
-		PauseSlot( name, multiplayer, slot, button );
+	if ( section != CONTROL_MOVEMENT ) {
+		if ( section == CONTROL_QUIT ) {
+			QuitSlot( name, page, multiplayer, slot, button );
+		} else {
+			PauseSlot( name, multiplayer, slot, button );
+		}
 		if ( slot.IsEmpty( ) ) {
 			return true;
 		}
-		bank = CONTROL_PAUSE;
+		bank = section;
 	} else if ( !name.Icmp( "playerconfigtitle" ) || !name.Icmp( "control_title" ) ) {
 		slot = "heading";
 	} else if ( !name.Icmp( "backbutton" ) ) {
@@ -306,7 +350,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	if ( button ) {
 		return true;
 	}
-	if ( pause ) {
+	if ( section != CONTROL_MOVEMENT ) {
 		page.SetInt( slot + "_textstyle", item.GetInt( "textstyle" ) );
 	}
 	const char *layout[] = { "font", "textscale", "textalign", "textalignx", "textaligny", "forecolor" };
@@ -331,7 +375,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 }
 
 static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *source, idDict &page, idStrList *labels,
-						  bool multiplayer, bool pause ) {
+						  bool multiplayer, controlsBank_t section ) {
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 128 * 1024 ) ) {
@@ -359,7 +403,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		}
 		if ( token == "}" ) {
 			if ( depth == 2 && inItem ) {
-				if ( !ControlsItem( title, item, page, labels, pause, multiplayer ) ) {
+				if ( !ControlsItem( title, item, page, labels, section, multiplayer ) ) {
 					common->Warning( "jkxQ3Convert: invalid controls item in %s at line %d", source,
 									 lexer.GetLineNum( ) );
 					return false;
@@ -415,8 +459,8 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 					( depth == 1 && ( token == "descx" || token == "descy" || token == "descscale" ||
 									  token == "desccolor" || token == "descalignment" || token == "focuscolor" ) ) ||
 					( depth == 2 && ( token == "font" || token == "textscale" || token == "textalign" ||
-									  ( pause && token == "textstyle" ) || token == "textalignx" ||
-									  token == "textaligny" || token == "forecolor" ) ) ) {
+									  ( section != CONTROL_MOVEMENT && token == "textstyle" ) ||
+									  token == "textalignx" || token == "textaligny" || token == "forecolor" ) ) ) {
 			if ( !PlayerSetupFieldMP( lexer, title, token, depth == 1 ? page : item, labels[ CONTROL_MOVEMENT ] ) ) {
 				common->Warning( "jkxQ3Convert: invalid controls layout in %s at line %d", source,
 								 lexer.GetLineNum( ) );
@@ -424,7 +468,24 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			}
 		}
 	}
-	if ( pause ) {
+	if ( section == CONTROL_QUIT ) {
+		const int count = multiplayer ? 12 : 9;
+		for ( int i = 0; i < count; ++i ) {
+			const idStr slot = va( "quit%d", i );
+			if ( multiplayer && i >= 3 ) {
+				page.Set( slot + "_button", page.GetString( va( "quit%d_button", i % 3 ) ) );
+			}
+			// SP's two static confirmation captions and title have no hover area.
+			if ( !page.FindKey( slot + "_text" ) ||
+				 ( ( multiplayer || i < 6 ) && !*page.GetString( slot + "_button" ) ) ) {
+				common->Warning( "jkxQ3Convert: missing exit item %d in %s", i, source );
+				return false;
+			}
+		}
+		page.SetInt( "quit_count", count );
+		return !depth && !lexer.HadError( );
+	}
+	if ( section == CONTROL_PAUSE ) {
 		const int count = multiplayer ? ( title == "jk3" ? 12 : 9 ) : 6;
 		if ( count == 12 ) {
 			// Class shares the join button's mouse-over highlight.
@@ -464,27 +525,39 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 	return !depth && !lexer.HadError( ) && page.FindKey( "heading_text" ) && page.FindKey( "status_rect" );
 }
 
+static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char *source, idDict &page,
+							 idStrList *labels, bool multiplayer, controlsBank_t section ) {
+	idDict overlay;
+	if ( !ControlsPage( assets, title, source, overlay, labels, multiplayer, section ) ) {
+		common->Warning( "jkxQ3Convert: incomplete %s overlay in %s", title.c_str( ), source );
+		return false;
+	}
+	const idStr prefix = section == CONTROL_PAUSE ? "pause" : "quit";
+	for ( int i = 0; i < overlay.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = overlay.GetKeyVal( i );
+		const idStr		 &key	= entry->GetKey( );
+		page.Set( !key.Cmpn( prefix, prefix.Length( ) ) ? key : prefix + "_" + key, entry->GetValue( ) );
+	}
+	return true;
+}
+
 static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 	const bool	academy = title == "jk3";
 	idStrList	labels[ CONTROL_BANKS ];
 	idDict		pages[ 2 ];
 	const char *sources[]	   = { "ui/ingamecontrols.menu",
 								   academy ? "ui/jamp/ingame_controls.menu" : "ui/jk2mp/ingame_controls.menu" };
+	const char *quitSources[]  = { "ui/ingamequit.menu",
+								   academy ? "ui/jamp/ingame_leave.menu" : "ui/jk2mp/ingame_leave.menu" };
 	const char *pauseSources[] = { "ui/ingame.menu", academy ? "ui/jamp/ingame.menu" : "ui/jk2mp/ingame.menu" };
 	for ( int i = 0; i < 2; ++i ) {
-		if ( !ControlsPage( assets, title, sources[ i ], pages[ i ], labels, i != 0, false ) ) {
+		if ( !ControlsPage( assets, title, sources[ i ], pages[ i ], labels, i != 0, CONTROL_MOVEMENT ) ) {
 			common->Warning( "jkxQ3Convert: incomplete %s controls in %s", title.c_str( ), sources[ i ] );
 			return false;
 		}
-		idDict pause;
-		if ( !ControlsPage( assets, title, pauseSources[ i ], pause, labels, i != 0, true ) ) {
-			common->Warning( "jkxQ3Convert: incomplete %s pause menu in %s", title.c_str( ), pauseSources[ i ] );
+		if ( !ControlsOverlay( assets, title, pauseSources[ i ], pages[ i ], labels, i != 0, CONTROL_PAUSE ) ||
+			 !ControlsOverlay( assets, title, quitSources[ i ], pages[ i ], labels, i != 0, CONTROL_QUIT ) ) {
 			return false;
-		}
-		for ( int j = 0; j < pause.GetNumKeyVals( ); ++j ) {
-			const idKeyValue *entry = pause.GetKeyVal( j );
-			const idStr		 &key	= entry->GetKey( );
-			pages[ i ].Set( !key.Cmpn( "pause", 5 ) ? key : idStr( "pause_" ) + key, entry->GetValue( ) );
 		}
 	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
