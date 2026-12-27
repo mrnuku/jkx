@@ -9284,3 +9284,21 @@ Classic campaign Game Options uses the PC setup.menu positions and choices in th
 Host setup follows Outcast inline team damage, saber and vote controls and Academy advancedcreateserver.menu. The latter uses converted blendbox and back-button art, native password and rate settings, team, lock and vote decisions. Preserve custom masks when disabling votes. Dedicated uses the native toggle. Download, ping bounds and reconnect controls need equivalent server policy. Re-export classic-controls for 6 JO and 34 JA labels and check both host paths after starting a match.
 
 Academy SP rocket trooper flag 2 enables the patrol scan before ordinary enemy selection and the converted light_cone effect. Reuse native actor light ownership for the hit light at distance minus five with radius clamped to 128–1024. Check scripted interruption, obstruction, death and reload after exporting campaign effects. This does not resolve the independent world spotlight model or other effect graphs. Named campaign AFFECT PLAY_ROFF attaches literal tracks to props and movers in either title, rolls back failed callback dependencies and checks the active campaign before dispatch. Check pipes1 through pipes3 in artus_mine. Both MP readers distinguish operand spelling, accept a single v2 sample and split control bytes per CROFFSystem. Only Academy tries the scripts fallback. Nonmover replication and remote late joins remain open. Silent voice cues retain timed cleanup in both campaigns. Academy FLUSH still requires a live receiver.
+
+#### XL403 grouped qualification
+
+Release staging matched the linked game module (SHA-256 `4B23CA5936820D9B4BCD9E901FCB5B7903BF60CAC667B89C0AD0FA913DDC073E`). The retained session gate passed 1,364 checks, scrollbar interaction passed 163 and the scene loader passed 119 across the supplied documents. The loader caught rejected detail bindings on the password and numeric rate fields. Both now accept the existing focus description. The two native control exports added 6 and 34 keys respectively in each of four retail language files with no previous line lost. RBSP, Raven text, BSE particle math, combat policy and saber sweep fixtures passed.
+
+Config, action, join, script, scene, fx-draw, ambient and duel had implementation or binding changes. The following seven queues had regression checks only.
+
+| Queue | Fixture evidence | Outstanding check |
+|---|---|---|
+| orders | GaitXL speed cases and SaberSweepTest weapon gait | Measure planted ankle drift in both campaigns and remote Academy playback. |
+| droid | X20DroidTest head yaw | Verify Academy rig and effect dependencies before checking death cues. |
+| death | SaberSweepTest rejects a pilot with noRagTime -1 and tests held release and the strict 400 speed threshold | Observe actual pilot ejection and floor contact. |
+| mount | RiderXL chase range and seat damping | Compare passenger and driver focus on late join near a wall. |
+| mounted-fire | MountedMPTest alternate flash and offset, MountedSPTest damage scaling | Trace projectile and effect ownership on occupied stations. |
+| fx-clock | XL80Effects birth scheduling and delay samples | Verify a queued effect after the source moves or disappears. |
+| fx-sample | EffectChoiceXL material choice and XL80Effects portal sound gates | Verify portal order and audible output in play. |
+
+These checks grant no new full-outcome credit. Live mouse and keyboard interaction, layout fidelity and campaign or network playback remain pending.
