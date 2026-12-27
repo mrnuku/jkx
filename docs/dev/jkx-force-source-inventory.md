@@ -1306,3 +1306,7 @@ The only calls are in ForceDoor under gameLocal.isMultiplayer (8dbcb22de,
 from eye height when that fails. The campaign branch has its own aim
 and visibility tests. The helper is MP-only even though its caller serves
 both campaigns too. Keep this mixed header with its dispatcher.
+
+## XL3 arena pause drafts
+
+In both MP titles the [Classic pause strip](jkx-presentation-source-inventory.md#xl3-classic-pause) opens Player and Join using the existing legal Force draft, with publication disabled on entry. The existing Force entry points retain their previous publication behavior. No SP, cost or snapshot change. Release compilation passed. Verify unchanged team and Force userinfo before explicit application in grouped arena checks.
