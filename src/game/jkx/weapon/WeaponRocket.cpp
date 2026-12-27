@@ -57,6 +57,17 @@ void jkxWeaponRocket::Restore( idRestoreGame *savefile ) {
 	lockMsec = idMath::ClampInt( 0, 2000, lockMsec );
 }
 
+bool jkxWeaponRocket::BreakLockJK3MP( const idEntity *target ) {
+	// Vehicle and handheld locks share Raven's packed powerup check.
+	if ( !target || !target->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return false;
+	}
+	const jkxMultiplayerPlayer	 &player = *static_cast<const jkxMultiplayerPlayer *>( target );
+	const jkx::predictionState_t &state	 = player.ForceGlowStateMP( );
+	return jkx::rocketLock_t::BreakLockJK3MP( state.enhancement.pullEffect, state.throwReady,
+											  player.ForceGlowTimeMP( ) );
+}
+
 bool jkxWeaponRocket::FriendlyLockMP( const idPlayer &viewer, const idEntity &target, bool display ) {
 	if ( target.IsType( idPlayer::Type ) ) {
 		return jkxMultiplayerPlayer::OnSameTeam( viewer, static_cast<const idPlayer &>( target ) );
@@ -216,14 +227,9 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 														: !academy || !jkx::RocketNPCJK3MP( *target ) ) ) ) {
 		target = NULL;
 	}
-	if ( academy && target && target->IsType( jkxMultiplayerPlayer::Type ) ) {
-		const jkxMultiplayerPlayer	 &player = *static_cast<const jkxMultiplayerPlayer *>( target );
-		const jkx::predictionState_t &state	 = player.ForceGlowStateMP( );
-		if ( jkx::rocketLock_t::BreakLockJK3MP( state.enhancement.pullEffect, state.throwReady,
-												player.ForceGlowTimeMP( ) ) ) {
-			ClearLock( );
-			return;
-		}
+	if ( academy && BreakLockJK3MP( target ) ) {
+		ClearLock( );
+		return;
 	}
 	idEntity *locked = lockTarget.GetEntity( );
 	if ( jkx::rocketLock_t::Replace( locked != NULL, locked == target, now, lockSeenTime ) ) {

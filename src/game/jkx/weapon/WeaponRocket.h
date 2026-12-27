@@ -8,6 +8,7 @@ public:
 
 	void Think( ) override;
 
+	static bool BreakLockJK3MP( const idEntity *target );
 	static bool FriendlyLockMP( const idPlayer &viewer, const idEntity &target, bool display );
 
 	const idEntity *LockTarget( ) const {

@@ -1,4 +1,6 @@
 #include "Radar.h"
+#include "../../gamesys/Projection.h"
+#include "../../vehicle/Volley.h"
 #include "../../entity/PeriodicMover.h"
 #include "../../common/gamesys/WorldSound.h"
 #include "../SiegeTarget.h"
@@ -45,10 +47,11 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 			continue;
 		}
 		const jkxMount &mount  = *static_cast<const jkxMount *>( ent );
-		const idVec3	origin = mount.GetPhysics( )->GetOrigin( );
-		const idVec3	delta  = origin - camera->vieworg;
-		const float		depth  = delta * camera->viewaxis[ 0 ];
-		if ( depth < 0.01f ) {
+		idVec3			origin = mount.GetPhysics( )->GetOrigin( );
+		origin.z			   = jkx::VehicleOriginHeightJK3( origin.z );
+		const idVec3 delta	   = origin - camera->vieworg;
+		idVec2		 screen;
+		if ( !jkx::WorldCoordToScreenCoordFloat( *camera, origin, screen, true ) ) {
 			continue;
 		}
 		const float		distance = delta.Length( );
@@ -65,8 +68,8 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 		const float radius = mount.spawnArgs.GetFloat( "veh_g2radius" );
 		const float size   = jkx::BracketSizeJK3MP( distance, radius > 0 ? radius : 64 );
 		const float length = Max( .5f, size * .1f );
-		const float x = 320 - 320 * ( delta * camera->viewaxis[ 1 ] ) * 96 / ( depth * camera->fov_x ) - .5f * size;
-		const float y = 240 - 240 * ( delta * camera->viewaxis[ 2 ] ) * 102 / ( depth * camera->fov_y ) - .5f * size;
+		const float x	   = screen.x - .5f * size;
+		const float y	   = screen.y - .5f * size;
 		renderSystem->SetColor( RadarVehicleColorJK3MP( view, mount ) );
 		for ( int i = 0; i < 4; ++i ) {
 			renderSystem->DrawStretchPic( x + ( i & 1 ? size - length : 0 ), y + ( i & 2 ? size - 1 : 0 ), length, 1, 0,

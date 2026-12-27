@@ -149,6 +149,12 @@ constexpr bool ControlInactive( bool multiplayer, bool capturing, bool selected 
 	return !multiplayer && capturing && !selected;
 }
 
+// Both campaign controls pages center a blank caption together with
+// UI_KEYBINDSTATUS. Item_OwnerDraw_Paint adds eight pixels after the caption.
+constexpr int BindStatusOffsetSP( int captionWidth, int statusWidth ) {
+	return captionWidth + 8 - ( captionWidth + statusWidth ) / 2;
+}
+
 // Outcast BindingFromName capitalizes key labels, never the translated
 // separator. Leave UTF-8 bytes intact as in Academy's localized menus.
 constexpr char ControlKeyLetter( char c, bool academy ) {

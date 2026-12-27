@@ -12,14 +12,20 @@ const char *campaignSaberMenu_t::Color( int slot ) const {
 	return campaignColors[ color[ slot ] ];
 }
 
-void campaignSaberMenu_t::Open( idPlayer &actor, int allow ) {
+void campaignSaberMenu_t::Open( idPlayer &actor, int allow, bool create ) {
 	*this	= { };
 	upgrade = allow;
 	row		= allow == 2 ? 0 : 1;
 	story	= actor.spawnArgs.GetInt( "selection_reward" );
 	// resetsabercvardefaults only runs for character creation. A reward
 	// starts from the campaign's own hilts, not another save's preferences.
-	if ( !allow || story ) {
+	creation = create && !allow && !story;
+	if ( creation ) {
+		// UI_ResetSaberCvars resets the hilt pair before UI_GetSaberCvars.
+		// The color cvars survive and the live actor changes only on confirmation.
+		g_saber.SetString( Hilt( 0 ) );
+		g_saber2.SetString( Hilt( 1 ) );
+	} else if ( !allow || story ) {
 		const idDict *primary = EquippedSaber( &actor );
 		type				  = EquippedSaber( &actor, 2 ) ? 1 : primary && primary->GetBool( "twoHanded" ) ? 2 : 0;
 		for ( int i = 0; i < ( type == 1 ? 2 : 1 ); ++i ) {
@@ -35,7 +41,7 @@ void campaignSaberMenu_t::Open( idPlayer &actor, int allow ) {
 	}
 	for ( int i = 0; i < 2; ++i ) {
 		const char *current = i ? g_saber2_color.GetString( ) : g_saber_color.GetString( );
-		if ( !allow || story ) {
+		if ( !creation && ( !allow || story ) ) {
 			current = actor.spawnArgs.GetString( i ? "sab_color2_1" : "sab_color1_1", current );
 		}
 		for ( int j = 0; j < 5; ++j ) {

@@ -1,4 +1,5 @@
 #include "NPCSpawn.h"
+#include "Recovery.h"
 #include "../Siege.h"
 #include "../../ai/Motor.inl"
 #include "../entity/ScreenShake.h"
@@ -221,6 +222,7 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	health = jkx::NPCInitialHealthJK3MP( spawnArgs.GetInt( "npc_map_health" ), spawnArgs.GetInt( "npc_profile_health" ),
 										 g_npcspskill.GetInteger( ), jedi, rancor );
 	spawnArgs.SetInt( "max_health", health );
+	spawnArgs.SetInt( "npcItemTick", gameLocal.time + 1000 );
 	const bool seeker = !idStr::Icmp( kind, "seeker" );
 	if ( jkx::SiegeJK3MP( ) && idStr::Icmp( kind, "vehicle" ) && !( seeker && spawnArgs.GetInt( "seekerOwnerId" ) ) ) {
 		const jkx::npcTeamMP_t foe = jkx::ArenaNPCSide( *this, true );
@@ -1150,6 +1152,27 @@ void jkxNPC::UpdateFlightGuardJK3MP( ) {
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
+	}
+	for ( const char *key : { "boonUntil", "ysalamiriUntil" } ) {
+		const int until = spawnArgs.GetInt( key );
+		if ( until && !jkx::ItemActiveJK3MP( until, gameLocal.time ) ) {
+			spawnArgs.Delete( key );
+		}
+	}
+	// ClientTimerActions runs on the client's second boundary, independent
+	// of the pickup time. Only excess health and armor decay.
+	const int tick = spawnArgs.GetInt( "npcItemTick" );
+	if ( health > 0 && tick > 0 && tick <= gameLocal.time ) {
+		const int elapsed = 1 + ( gameLocal.time - tick ) / 1000;
+		spawnArgs.SetInt( "npcItemTick", tick + elapsed * 1000 );
+		const int maximum = spawnArgs.GetInt( "max_health" );
+		const int armor	  = spawnArgs.GetInt( "npc_shield" );
+		if ( health > maximum ) {
+			health = Max( maximum, health - elapsed );
+		}
+		if ( armor > maximum ) {
+			spawnArgs.SetInt( "npc_shield", Max( maximum, armor - elapsed ) );
+		}
 	}
 	// A switch can happen between two AI decisions. Only the spawn ID
 	// and copied blade endpoints survive the observed command.

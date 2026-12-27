@@ -19,19 +19,21 @@ constexpr int MAX_BATTERIES		 = 2500;
 // cap still consumes this pickup. BG_CanItemBeGrabbed rejects the next one.
 constexpr int ForceCrystalGain( int energy, int quantity, int count = 0, int maximum = 100 ) {
 	const int amount = count ? count : quantity;
-	if ( maximum <= 0 || maximum > 1000 || energy < 0 || energy >= 2 * maximum ) {
+	if ( maximum <= 0 || maximum > 1000 || energy >= 2 * maximum ) {
 		return 0;
 	}
-	const int room = 2 * maximum - energy;
 	if ( energy >= maximum ) {
+		const int room = 2 * maximum - energy;
 		return room < 25 ? room : 25;
 	}
+	// Unlike native clip ammo, a negative Force reserve is a real balance.
+	// Add_Ammo2 applies the signed count without a lower gameplay cap.
 	if ( amount < 0 ) {
-		return amount < -energy ? -energy : amount;
+		constexpr int minimum = -2147483647 - 1;
+		return energy < minimum - amount ? minimum - energy : amount;
 	}
-	const int overcharge = maximum + 25 - energy;
-	const int limit		 = room < overcharge ? room : overcharge;
-	return amount < limit ? amount : limit;
+	const int limit = maximum < 25 ? 2 * maximum : maximum + 25;
+	return energy > limit - amount ? limit - energy : amount;
 }
 
 // FinishSpawningItem sets count to the definition quantity. A later

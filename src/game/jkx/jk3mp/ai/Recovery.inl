@@ -12,6 +12,7 @@ void jkxNPC::PullWeaponJK3MP( idPlayer &caster, int rank ) {
 	// OnSameTeam exempts player/NPC pairs. Siege excludes NPCs in
 	// ForcePowerUsableOn, before TossClientWeapon's own Siege guard.
 	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 ||
+		 jkx::ItemActiveJK3MP( spawnArgs.GetInt( "ysalamiriUntil" ), gameLocal.time ) ||
 		 jkx::ArenaSpecialist( *this, false ) != jkx::specialistMP_t::Default || spawnArgs.GetBool( "emplaced" ) ||
 		 spawnArgs.GetInt( "forceHandExtend" ) == handKnockdownJK3MP ||
 		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
@@ -113,6 +114,36 @@ bool jkxNPC::PickupWeaponJK3MP( idItem &drop ) {
 			return false;
 		}
 		health += jkx::HealthPickupAmount( health, maximum, item->quantity, drop.spawnArgs.GetInt( "count" ) );
+		return true;
+	}
+	if ( item->type == jkx::arenaItemType_t::ARMOR ) {
+		const int armor = spawnArgs.GetInt( "npc_shield" );
+		const int gain	= jkx::ArenaArmorGain( true, armor, spawnArgs.GetInt( "max_health" ), *item );
+		if ( gain <= 0 ) {
+			return false;
+		}
+		spawnArgs.SetInt( "npc_shield", armor + gain );
+		return true;
+	}
+	if ( item->type == jkx::arenaItemType_t::HOLDABLE ) {
+		const int owned = spawnArgs.GetInt( "npc_holdables" );
+		if ( !jkx::TakeHoldableJK3MP( item->tag[ 1 ], owned ) ) {
+			return false;
+		}
+		// Selection uses the item index, inventory bits use the holdable tag.
+		spawnArgs.SetInt( "npc_holdable", item->index[ 1 ] );
+		spawnArgs.SetInt( "npc_holdables", owned | ( 1 << item->tag[ 1 ] ) );
+		return true;
+	}
+	if ( item->type == jkx::arenaItemType_t::POWERUP ) {
+		int		  boon		= spawnArgs.GetInt( "boonUntil" );
+		int		  ysalamiri = spawnArgs.GetInt( "ysalamiriUntil" );
+		const int count		= drop.spawnArgs.GetInt( "count" );
+		if ( !jkx::TakePowerupJK3MP( item->tag[ 1 ], count ? count : item->quantity, now, boon, ysalamiri ) ) {
+			return false;
+		}
+		spawnArgs.SetInt( "boonUntil", boon );
+		spawnArgs.SetInt( "ysalamiriUntil", ysalamiri );
 		return true;
 	}
 	const bool gun = item->type == jkx::arenaItemType_t::WEAPON;

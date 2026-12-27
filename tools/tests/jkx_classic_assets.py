@@ -1008,8 +1008,14 @@ def check_saber_setup(game):
             or states["creation.show"]["args"][0] != {"op": "!", "args": [{"state": "styleOnly"}]}):
         raise ValueError("Campaign creation and style reward visibility disagree")
     art = {v["state"] for key, v in states.items() if key.endswith(".image")}
-    if len(art) != 9:
+    expected = {"menu_blendbox", "menu_buttonback"} | {
+        "saber_icon_" + color for color in ("blue", "green", "orange", "purple", "yellow")}
+    if len(art) != 16 or not expected <= art:
         raise ValueError("Missing Academy saber menu artwork")
+    for slot in range(10):
+        if states[f"swatch{slot}.tint"][:3] != [{"state": f"swatch{slot}Tint"}] * 3:
+            raise ValueError("Unbound Academy saber color icon")
+    art -= expected
     images.extend(key + (".jpg" if key == "sabermenu_back" else ".tga") for key in sorted(art))
     for image in images:
         material = f"jk3/saber_menu/{Path(image).stem}\n"

@@ -4951,7 +4951,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		if ( spawnArgs.GetBool( "saber_active", "0", active ) ) {
 			playerInfo.SetBool( "saber_active", active );
 		}
-		playerInfo.SetInt( "forcePower", CampaignForcePower( *this ) );
+		playerInfo.SetInt( "forcePower", CampaignForceBalanceSP( *this ) );
 		playerInfo.SetInt( "ammo_powercell", spawnArgs.GetInt( "ammo_powercell" ) );
 		playerInfo.SetInt( "ammo_metal_bolts", spawnArgs.GetInt( "ammo_metal_bolts" ) );
 		playerInfo.SetInt( "ammo_thermal", spawnArgs.GetInt( "ammo_thermal" ) );
@@ -5070,8 +5070,9 @@ void idPlayer::RestorePersistantInfo( void ) {
 		const int rank	 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const bool refill =
 			jkx::CampaignSpawnRefill( jkx::AcademyForce( *this ), spawnArgs.GetBool( "spawn_keep_prev" ) );
-		const int energy = jkx::CampaignEntryPowerSP(
-			ForceMaximumSP( *this ), refill, spawnArgs.FindKey( "forcePower" ) != NULL, CampaignForcePower( *this ) );
+		const int energy =
+			jkx::CampaignEntryPowerSP( ForceMaximumSP( *this ), refill, spawnArgs.FindKey( "forcePower" ) != NULL,
+									   CampaignForceBalanceSP( *this ) );
 		spawnArgs.SetInt( "force_jump_level", rank );
 		spawnArgs.SetInt( "forcePower", energy );
 		// WP_InitForcePowers clears the debounce before importing the balance.
@@ -7249,7 +7250,7 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 	}
 
 	if ( UsesJediMovementBounds( ) && idStr::Icmp( statname, "ammo_force" ) == 0 ) {
-		const int energy = CampaignForcePower( *this );
+		const int energy = CampaignForceBalanceSP( *this );
 		const int gain =
 			jkx::ForceCrystalGain( energy, atoi( value ), 0, jkxWeaponFire::AmmoMaximumSP( *this, statname, 100 ) );
 		if ( !gain ) {

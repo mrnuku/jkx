@@ -21,6 +21,12 @@ static int CampaignForcePower( const idEntity &actor ) {
 	return GetForcePower( actor.spawnArgs, ForceMaximumSP( actor ) );
 }
 
+// Pickups, level transfers and regeneration use the signed reserve. The
+// spendable amount returned to powers and the HUD cannot go below zero.
+static int CampaignForceBalanceSP( const idEntity &actor ) {
+	return actor.spawnArgs.GetInt( "forcePower", "100" );
+}
+
 // Console and held selection retain the seven Outcast slots and the non-cycling jump binding.
 static constexpr int firstAcademyBinding = JK2_SELECTABLE_FORCE_COUNT + 1;
 
@@ -48,10 +54,9 @@ static int ForceHealAmount( const idPlayer &player ) {
 }
 
 static int RegenerateForce( idPlayer &player ) {
-	idDict &args   = player.spawnArgs;
-	int		energy = CampaignForcePower( player );
+	idDict &args = player.spawnArgs;
 	if ( !gameLocal.isNewFrame || player.health <= 0 || gameLocal.time <= GetForcePowerRegenDebounceTime( args ) ) {
-		return energy;
+		return CampaignForcePower( player );
 	}
 	const bool academy = jkx::AcademyForce( player );
 	const bool active  = jkx::SpeedActive( gameLocal.time, args.GetInt( "force_speed_until" ) ) ||
@@ -63,16 +68,18 @@ static int RegenerateForce( idPlayer &player ) {
 										player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 	if ( !jkx::ForceRegenDueSP( gameLocal.time, GetForcePowerRegenDebounceTime( args ), active,
 								jkxWeaponSaber::UsingForceInFlight( player ), academy, pose ) ) {
-		return energy;
+		return CampaignForcePower( player );
 	}
+	const int energy  = CampaignForceBalanceSP( player );
 	const int maximum = ForceMaximumSP( player );
 	if ( energy < maximum ) {
-		energy = academy ? jkx::ForceRegenBalanceJK3( energy, maximum, args.GetInt( "forceRegenAmount" ) ) : energy + 1;
-		args.SetInt( "forcePower", energy );
+		const int balance =
+			academy ? jkx::ForceRegenBalanceJK3( energy, maximum, args.GetInt( "forceRegenAmount" ) ) : energy + 1;
+		args.SetInt( "forcePower", balance );
 	}
 	const bool tired = academy && args.GetInt( "force_rage_recovery" ) >= gameLocal.time;
 	const int  interval =
 		academy ? jkx::ForceRegenIntervalJK3( args.GetInt( "forceRegenRate" ), tired ) : JK2_FORCE_RECOVERY_STEP;
 	args.SetInt( "force_regen_at", gameLocal.time + interval );
-	return energy;
+	return CampaignForcePower( player );
 }

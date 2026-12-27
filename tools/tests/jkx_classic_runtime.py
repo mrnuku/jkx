@@ -133,7 +133,8 @@ def main():
                 commands += ["saberMenu " + action for action in actions]
                 commands += ["waitMsec 600", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"]
             commands += ["saberMenu commit", "waitMsec 400", "saberMenu open", "waitMsec 300",
-                         "forceMenu commit", "waitMsec 200"]
+                         "forceMenu commit", "waitMsec 200", "uimenu saberMenu", "waitMsec 300",
+                         "saberMenu commit", "waitMsec 200"]
             if args.getdown:
                 commands += ["g_autoSkipCinematics 0", "trigger q3_runner_320", "waitMsec 6400"]
                 for _ in range(4):
@@ -228,6 +229,8 @@ def main():
         if args.saber_menu:
             if "Saber loadout [single_2] [] blades=1" not in log:
                 raise RuntimeError("Single saber preview missing")
+            if log.count("Campaign saber apply [single_1] []") != len(maps):
+                raise RuntimeError("Character creation retained an equipped hilt")
             if log.count("Campaign saber apply [dual_2] []") != 2 * len(maps):
                 raise RuntimeError("Staff selection lost on reopen")
             for marker in ("Campaign saber cancel", "Campaign saber apply [single_2] [single_2]",

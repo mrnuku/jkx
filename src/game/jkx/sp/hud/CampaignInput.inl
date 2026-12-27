@@ -88,7 +88,7 @@ void jkxCampaign::OpenNamed( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !idStr::Icmp( name, "saberMenu" ) ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "saberMenu open" );
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "saberMenu create" );
 		return;
 	}
 	const int story = state.GetInt( "tier_storyinfo" );

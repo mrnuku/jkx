@@ -19,7 +19,7 @@ static_assert( jkx::ForceCrystalGain( 50, 100 ) == 75 );
 static_assert( jkx::ForceCrystalGain( 99, 100, 1 ) == 1 );
 static_assert( jkx::ForceCrystalGain( 100, 100, 1 ) == 25 );
 static_assert( jkx::ForceCrystalGain( 60, 100, -5 ) == -5 );
-static_assert( jkx::ForceCrystalGain( 60, 100, -500 ) == -60 );
+static_assert( jkx::ForceCrystalGain( 60, 100, -500 ) == -500 );
 static_assert( jkx::ForceCrystalGain( 100, 100, -5 ) == 25 );
 static_assert( jkx::ForceCrystalGain( 175, 1 ) == 25 );
 static_assert( jkx::ForceCrystalGain( 190, 100 ) == 10 );

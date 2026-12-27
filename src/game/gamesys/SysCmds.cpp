@@ -7744,7 +7744,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "forcePreset", Cmd_ForcePreset_f, CMD_FL_GAME,
 						   "list, save or load a multiplayer Force template" );
 	cmdSystem->AddCommand( "saberMenu", Cmd_SaberMenu_f, CMD_FL_GAME,
-						   "edit Academy sabers [open|up|down|left|right|enter|commit|cancel]" );
+						   "edit Academy sabers [open|create|up|down|left|right|enter|commit|cancel]" );
 	cmdSystem->AddCommand( "uimenu", jkxCampaign::OpenNamed, CMD_FL_GAME, "open a campaign menu by name" );
 	cmdSystem->AddCommand( "campaignMenuKey", jkxCampaign::MenuKey, CMD_FL_GAME, "route campaign menu input" );
 	cmdSystem->AddCommand( "classicControls", jkx::ControlsCommand, CMD_FL_GAME, "edit Classic action bindings" );

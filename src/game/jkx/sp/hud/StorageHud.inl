@@ -71,8 +71,10 @@ static void DrawStorage( const jkx::controls_t &controls, int time ) {
 		}
 		if ( i == 3 ) {
 			if ( state.Selected( ) ) {
-				SetupTextMP( state.slots[ state.selection ].location, rect.x, bottom, rect.z, color, face, scale, 0,
-							 bottom, bottom + 20, false );
+				// UI_ALLMAPS_SELECTION labels the thumbnail with the saved map,
+				// independent of the player's editable save description.
+				SetupTextMP( state.slots[ state.selection ].map, rect.x, bottom, rect.z, color, face, scale, 0, bottom,
+							 bottom + 20, false );
 			}
 			continue;
 		}

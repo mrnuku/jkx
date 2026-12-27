@@ -7,9 +7,16 @@ constexpr float MuzzleAdvanceJK3SP( float velocity ) {
 }
 
 // PM_RocketLock retains a vehicle lock across hits on non-client entities.
-// Only an empty trace uses the 500 ms grace period. A cloaked hit clears immediately.
-constexpr bool DropVehicleLockJK3MP( bool cloaked, bool missed, int now, int deadline ) {
-	return cloaked || ( missed && now > deadline );
+// Only an empty trace uses the 500 ms grace period. The packed powerup check clears immediately.
+constexpr bool DropVehicleLockJK3MP( bool breakLock, bool missed, int now, int deadline ) {
+	return breakLock || ( missed && now > deadline );
+}
+
+// PM_RocketLock freezes the HUD only on an empty ray. A wall or another
+// prospective target leaves the current clock alone. G_VehWeaponFire still
+// uses the original acquisition time when the trigger is released.
+constexpr bool FreezeVehicleLockJK3MP( bool missed, bool frozen, bool refreshed ) {
+	return !refreshed && ( missed || frozen );
 }
 
 constexpr float VehicleOriginHeightJK3( float feet ) {

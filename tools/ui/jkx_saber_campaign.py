@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import build_retained_screens as ui
-from remastered_hud_base import HudDocument, NOT, S, op
+from remastered_hud_base import HudDocument, AND, NOT, S, op
 
 
 def saber_campaign_document() -> dict:
@@ -39,6 +39,12 @@ def saber_campaign_document() -> dict:
         doc.show(name, visible)
         return ui.group(name, {**ui.FULL, "display": ui.keyword("none")}, children)
 
+    row = S(doc.number("focusRow", -1))
+    choice = S(doc.number("focusChoice", -1))
+
+    def highlight(name, visible, x, y, width, height):
+        return group(name, visible, [picture(name + "-art", x, y, width, height, "menu_buttonback")])
+
     layers = [picture("background", 0, 0, 640, 480, "sabermenu_back")]
     creation = [picture("category", 4, 66, 219, 165, "sabermenu_box")]
     height = op("*", 44, expansion)
@@ -51,10 +57,18 @@ def saber_campaign_document() -> dict:
                      picture("boxes-right", 320, -60, 320, 160, "menu_boxes_right"),
                      picture("stance-left", op("-", 425, width), 183, width, 40, "sabermenu_stylebox_left"),
                      picture("stance-right", 425, 183, width, 40, "sabermenu_stylebox_right")))
+    creation.append(picture("creation-title", 100, 48, 440, 20, "menu_blendbox"))
+    for i in range(3):
+        creation.append(highlight(f"type-{i}", AND(op("==", row, 0), op("==", choice, i)),
+                                  32, 132 + i * 20, 160, 16))
     for hand, y in enumerate((124, 170)):
-        swatches = []
+        swatches = [highlight(f"hilt-{hand}", op("==", row, 1 + hand), 210, 130 + hand * 20, 210, 20)]
         for i in range(5):
             name = f"swatch{hand * 5 + i}"
+            icon = "saber_icon_" + ("blue", "green", "orange", "purple", "yellow")[i]
+            tint = S(doc.number(name + "Tint", .75))
+            swatches.append(picture(name, 447 + 34 * i, y + 1, 22, 22, icon))
+            doc.bind(name + ".tint", name, "image-color", [tint, tint, tint, 1])
             swatches.extend(frame(name, 446 + 34 * i, y, 24, 24, (.33, .33, .5, 1), S(doc.number(name, 1))))
         if hand:
             creation.append(group("second-colors", dual, swatches))
@@ -66,7 +80,10 @@ def saber_campaign_document() -> dict:
     for row, y in (("first", 53), ("second", 118)):
         styles.extend((picture(row + "-left", 127, y, 198, 40, "sabermenu_stylebox_left"),
                        picture(row + "-right", 325, y, 198, 40, "sabermenu_stylebox_right")))
+    styles.append(picture("reward-title", 100, 26, 440, 24, "menu_blendbox"))
+    styles.append(highlight("style-focus", op("==", row, 5), 140, 125, 380, 24))
     styles.append(picture("description-panel", 127, 160, 395, 64, color=(0, 0, .35, .7)))
     styles.extend(frame("description", 127, 160, 395, 64, (0, 0, .8, 1)))
     layers.append(group("styles", style_only, styles))
+    layers.append(highlight("continue-focus", op("==", row, 6), 455, 444, 130, 24))
     return doc.build(ui.group("saber-root", ui.FULL, layers))

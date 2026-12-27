@@ -48,6 +48,30 @@ constexpr bool ItemPermissionJK3MP( int flags, bool recovery ) {
 	return ( flags & 4 ) || recovery;
 }
 
+constexpr bool TakeHoldableJK3MP( int tag, int owned ) {
+	return tag > 0 && tag <= 11 && !( owned & ( 1 << tag ) );
+}
+
+constexpr bool ItemActiveJK3MP( int until, int now ) {
+	// G_RunFrame expires NPC powerups strictly after the deadline.
+	return until > 0 && until >= now;
+}
+
+constexpr bool TakePowerupJK3MP( int tag, int seconds, int now, int &boon, int &ysalamiri ) {
+	// WP_InitForcePowers returns before assigning ET_NPC a Force side.
+	// Neither Enlightenment passes Touch_Item, even for a Jedi.
+	if ( tag == 15 ) {
+		boon	  = 0;
+		ysalamiri = PowerupDeadlineMP( now, ysalamiri, seconds );
+		return true;
+	}
+	if ( tag != 14 || ItemActiveJK3MP( ysalamiri, now ) ) {
+		return false;
+	}
+	boon = PowerupDeadlineMP( now, boon, seconds );
+	return true;
+}
+
 constexpr bool SurrenderJK3MP( bool armed, bool moved, bool reverse, bool busy, bool prone ) {
 	// All affirmative NPC_CheckSurrender branches were commented out.
 	// Only BSFlee can call NPC_Surrender on this server.

@@ -1,4 +1,5 @@
 #include "Volley.h"
+#include "../weapon/WeaponRocket.h"
 #include "../weapon/BoltProjectile.h"
 #include "../weapon/SaberBlade.h"
 
@@ -169,21 +170,32 @@ void jkxMount::TrackMissileJK3MP( idActor &pilot ) {
 			trace = camera;
 		}
 	}
-	idEntity  *hit	   = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
-	const int  now	   = gameLocal.time;
-	const bool expired = spawnArgs.GetInt( "rocketTargetTime" ) < now;
-	if ( jkx::DropVehicleLockJK3MP( hit && hit->spawnArgs.GetBool( "cloak_owns_notarget" ),
-									trace.fraction >= 1 || trace.c.entityNum >= ENTITYNUM_NONE, now,
-									spawnArgs.GetInt( "rocketTargetTime" ) ) ) {
+	const bool missed = trace.fraction >= 1 || trace.c.entityNum >= ENTITYNUM_NONE || trace.c.entityNum == entityNumber;
+	idEntity  *hit	  = missed ? NULL : gameLocal.GetTraceEntity( trace );
+	const int  now	  = gameLocal.time;
+	const int  deadline = spawnArgs.GetInt( "rocketTargetTime" );
+	if ( jkx::DropVehicleLockJK3MP( jkxWeaponRocket::BreakLockJK3MP( hit ), missed, now, deadline ) ) {
 		spawnArgs.Delete( "rocketTarget" );
-	} else if ( hit && hit != &pilot && ( hit->IsType( idActor::Type ) || hit->IsType( jkxMount::Type ) ) ) {
+		return;
+	}
+	bool refreshed = false;
+	if ( hit && hit != &pilot && ( hit->IsType( idActor::Type ) || hit->IsType( jkxMount::Type ) ) ) {
 		const int number = gameLocal.GetSpawnId( hit );
-		if ( !spawnArgs.FindKey( "rocketTarget" ) || ( number != spawnArgs.GetInt( "rocketTarget" ) && expired ) ) {
+		if ( !spawnArgs.FindKey( "rocketTarget" ) ||
+			 ( number != spawnArgs.GetInt( "rocketTarget" ) && deadline < now ) ) {
 			spawnArgs.SetInt( "rocketTarget", number );
 			spawnArgs.SetInt( "rocketLockTime", now );
 		}
-		if ( number == spawnArgs.GetInt( "rocketTarget" ) ) {
+		refreshed = number == spawnArgs.GetInt( "rocketTarget" );
+		if ( refreshed ) {
 			spawnArgs.SetInt( "rocketTargetTime", now + 500 );
+		}
+	}
+	if ( spawnArgs.FindKey( "rocketTarget" ) ) {
+		const bool frozen = spawnArgs.GetBool( "rocketLockFrozen" );
+		const bool freeze = jkx::FreezeVehicleLockJK3MP( missed, frozen, refreshed );
+		if ( freeze != frozen ) {
+			spawnArgs.SetBool( "rocketLockFrozen", freeze );
 		}
 	}
 }

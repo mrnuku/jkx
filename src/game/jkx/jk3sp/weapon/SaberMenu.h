@@ -18,6 +18,7 @@ struct campaignSaberMenu_t {
 	int	 story;
 	int	 currentStyle;
 	bool					  fixedStyle;
+	bool					  creation;
 	bool rejected;
 	bool pointer;
 	int	 pointerX = 320;
@@ -25,7 +26,7 @@ struct campaignSaberMenu_t {
 
 	const char *Hilt( int slot ) const;
 	const char *Color( int slot ) const;
-	void Open( idPlayer &actor, int allow );
+	void Open( idPlayer &actor, int allow, bool create = false );
 	void Cycle( int direction );
 	void SaveChoices( idPlayer &actor ) const;
 	void SavePreferences( ) const;

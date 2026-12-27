@@ -18,7 +18,7 @@ constexpr int ForceRegenBalanceJK3( int energy, int maximum, int amount ) {
 		return energy;
 	}
 	const int increment = amount > 0 ? amount : 1;
-	return increment >= maximum - energy ? maximum : energy + increment;
+	return energy >= maximum - increment ? maximum : energy + increment;
 }
 
 } // namespace jkx

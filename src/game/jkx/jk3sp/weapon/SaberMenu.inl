@@ -51,13 +51,14 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			 player.GetGameTitle( ) != jkx::GAME_JK3 || jkx::CurrentForceMenuMP( ) ) {
 			return;
 		}
+		const bool create = !idStr::Icmp( action, "create" );
 		int allow = player.spawnArgs.GetInt( "saber_menu" );
 		if ( !idStr::Icmp( action, "testUpgrade" ) && gameLocal.CheatsOk( false ) ) {
 			allow = 2;
-		} else if ( args.Argc( ) > 1 && idStr::Icmp( action, "open" ) ) {
+		} else if ( !create && args.Argc( ) > 1 && idStr::Icmp( action, "open" ) ) {
 			return;
 		}
-		campaignDraft.Open( player, allow );
+		campaignDraft.Open( player, allow, create );
 		editingCampaignSabers = true;
 		ui_forceMenu.SetBool( true );
 		usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
@@ -142,7 +143,9 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	}
 	const bool apply = escape || !idStr::Icmp( action, "commit" ) || ( enter && campaignDraft.row == 6 );
 	if ( apply || args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ) {
-		if ( apply && !campaignDraft.Apply( player ) ) {
+		if ( escape && campaignDraft.creation ) {
+			campaignDraft.SavePreferences( );
+		} else if ( apply && !campaignDraft.Apply( player ) ) {
 			campaignDraft.rejected = true;
 			return;
 		}

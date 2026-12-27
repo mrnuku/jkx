@@ -43,6 +43,7 @@ static bool JediPowerTraceJK3MP( jkxNPC &self, idEntity &victim, const idVec3 &s
 
 bool jkxNPC::JediPowerAvailableJK3MP( const char *power, int overrideCost ) const {
 	return gameLocal.isServer && health > 0 &&
+		   !jkx::ItemActiveJK3MP( spawnArgs.GetInt( "ysalamiriUntil" ), gameLocal.time ) &&
 		   jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP &&
 		   jkx::JediPowerReserveJK3MP( jkx::JediPowerIndexJK3MP( power ), jkx::JediPowerRankJK3MP( spawnArgs, power ),
 									   spawnArgs.GetInt( "forcePower", "100" ), overrideCost,
@@ -167,6 +168,7 @@ bool jkxNPC::JediPowerStartJK3MP( const char *power ) {
 	} else {
 		idEntity *target = GetEnemy( );
 		if ( !target || !ValidEnemyJK3MP( *target, true ) || !target->IsType( idActor::Type ) ||
+			 jkx::ItemActiveJK3MP( target->spawnArgs.GetInt( "ysalamiriUntil" ), now ) ||
 			 spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( va( "force_%s_ready", power ) ) > now ) {
 			return false;
 		}
@@ -244,6 +246,7 @@ bool jkxNPC::JediPowerStartJK3MP( const char *power ) {
 void jkxNPC::ReceiveLightningFromJK3MP( idActor &caster, int rank, bool melee, const idVec3 &direction,
 										const idVec3 &impactPoint ) {
 	if ( gameLocal.isClient || health <= 0 || !fl.takedamage || GetGameTitle( ) != jkx::GAME_JK3 ||
+		 jkx::ItemActiveJK3MP( spawnArgs.GetInt( "ysalamiriUntil" ), gameLocal.time ) ||
 		 !jkx::JediLightningTargetJK3MP( jkx::SiegeJK3MP( ), jkx::ForceClass( *this, "vehicle" ) ) ) {
 		return;
 	}
@@ -305,6 +308,7 @@ bool jkxNPC::JediArcJK3MP( const idVec3 &eye, const idVec3 &forward, bool drain,
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = targets[ i ];
 		if ( !victim || !victim->IsType( idActor::Type ) || !victim->fl.takedamage ||
+			 jkx::ItemActiveJK3MP( victim->spawnArgs.GetInt( "ysalamiriUntil" ), gameLocal.time ) ||
 			 !self.ValidEnemyJK3MP( *victim, true ) ) {
 			continue;
 		}
@@ -356,19 +360,24 @@ bool jkxNPC::JediArcJK3MP( const idVec3 &eye, const idVec3 &forward, bool drain,
 
 void jkxNPC::JediPowerUpdateJK3MP( ) {
 	const int now	 = gameLocal.time;
+	const bool suppressed = jkx::ItemActiveJK3MP( spawnArgs.GetInt( "ysalamiriUntil" ), now );
 	int		  energy = spawnArgs.GetInt( "forcePower", "100" );
+	const bool boon		  = jkx::ItemActiveJK3MP( spawnArgs.GetInt( "boonUntil" ), now );
+	const int  before	  = boon ? energy : 0;
 	const int active = jediEnhancementJK3MP.Active( );
 	if ( active ) {
 		const char *name = jediEnhancementJK3MP.rageUntil	  ? "rage"
 						   : jediEnhancementJK3MP.absorbUntil ? "absorb"
 															  : "protect";
-		jediEnhancementJK3MP.Update( true, jkx::JediPowerRankJK3MP( spawnArgs, name ), now, true, energy, health );
+		jediEnhancementJK3MP.Update( true, jkx::JediPowerRankJK3MP( spawnArgs, name ), now, !suppressed, energy,
+									 health );
 		jkx::JediEnhancementJK3MP( spawnArgs, jediEnhancementJK3MP );
 		if ( active != jediEnhancementJK3MP.Active( ) ) {
 			SendBodyPowerJK3MP( -1 );
 		}
 	}
-	if ( spawnArgs.GetBool( "force_speed" ) && !jkx::SpeedActive( now, spawnArgs.GetInt( "force_speed_until" ) ) ) {
+	if ( spawnArgs.GetBool( "force_speed" ) &&
+		 ( suppressed || !jkx::SpeedActive( now, spawnArgs.GetInt( "force_speed_until" ) ) ) ) {
 		spawnArgs.SetBool( "force_speed", false );
 	}
 	const int hand = spawnArgs.GetInt( "forceHandExtend" );
@@ -387,8 +396,9 @@ void jkxNPC::JediPowerUpdateJK3MP( ) {
 		const int	end	   = spawnArgs.GetInt( "jediPowerEnd" );
 		idEntity   *target = GetEnemy( );
 		const bool	down   = spawnArgs.GetInt( button ) > now || ( lightning && rank == 1 && end >= now );
-		if ( !down || !rank || hand != 3 || IsHidden( ) || aifl.scripted || CinematicOrder( ) || health <= 0 ||
-			 !target || !ValidEnemyJK3MP( *target, true ) || now > end ||
+		if ( suppressed || !down || !rank || hand != 3 || IsHidden( ) || aifl.scripted || CinematicOrder( ) ||
+			 health <= 0 || !target || !ValidEnemyJK3MP( *target, true ) || now > end ||
+			 ( grip && jkx::ItemActiveJK3MP( target->spawnArgs.GetInt( "ysalamiriUntil" ), now ) ) ||
 			 now > spawnArgs.GetInt( "forceHandExtendTime" ) || ( !grip && energy < 25 ) ) {
 			JediPowerStopJK3MP( power );
 		} else {
@@ -445,8 +455,8 @@ void jkxNPC::JediPowerUpdateJK3MP( ) {
 	}
 	int		  regen	   = spawnArgs.GetInt( "forceRegenTime" );
 	const int interval = Max( 1, gameLocal.serverInfo.GetInt( "g_forceRegenTime", "200" ) );
-	jkx::RegenerateForceJK3MP( now, interval, held || active || spawnArgs.GetBool( "force_speed" ), false, regen,
+	jkx::RegenerateForceJK3MP( now, interval, held || active || spawnArgs.GetBool( "force_speed" ), boon, regen,
 							   energy );
 	spawnArgs.SetInt( "forceRegenTime", regen );
-	spawnArgs.SetInt( "forcePower", energy );
+	spawnArgs.SetInt( "forcePower", jkx::ForceBoonReserveMP( before, energy ) );
 }

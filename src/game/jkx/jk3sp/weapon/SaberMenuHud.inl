@@ -12,8 +12,8 @@ void SaberMulti( const char *label, const char *value, int x, int y, int width, 
 	SetupTextMP( value, x + offset, y, width - offset, color, face, 1, 0, y, bottom );
 }
 
-void SaberChoice( const char *label, int x, int y, int width, bool selected, bool focused ) {
-	if ( focused ) {
+void SaberChoice( const char *label, int x, int y, int width, bool selected, bool focused, bool retained ) {
+	if ( focused && !retained ) {
 		SaberArt( "menu_buttonback", x, y, width, 16 );
 	}
 	SetupTextMP( label, x, y, width, focused || selected ? colorWhite : idVec4( .65f, .65f, 1, 1 ), 4, 1, 0, y,
@@ -22,9 +22,10 @@ void SaberChoice( const char *label, int x, int y, int width, bool selected, boo
 
 void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float expansion ) {
 	static const char *const images[] = {
-		"sabermenu_back",		"sabermenu_box",		   "sabermenu_box_top",
-		"sabermenu_box_middle", "sabermenu_box_bottom",	   "menu_boxes_left",
-		"menu_boxes_right",		"sabermenu_stylebox_left", "sabermenu_stylebox_right" };
+		"sabermenu_back",			"sabermenu_box",	 "sabermenu_box_top", "sabermenu_box_middle",
+		"sabermenu_box_bottom",		"menu_boxes_left",	 "menu_boxes_right",  "sabermenu_stylebox_left",
+		"sabermenu_stylebox_right", "menu_blendbox",	 "menu_buttonback",	  "saber_icon_blue",
+		"saber_icon_green",			"saber_icon_orange", "saber_icon_purple", "saber_icon_yellow" };
 	BindSaberDocument( menu.document, "guis/hud/saber_campaign.rui", images, NULL,
 					   sizeof( images ) / sizeof( images[ 0 ] ) );
 	const bool dual = menu.type == 1;
@@ -32,8 +33,12 @@ void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float ex
 		menu.document->SetStateBool( "styleOnly", menu.story == 7 );
 		menu.document->SetStateBool( "dual", dual );
 		menu.document->SetStateFloat( "expansion", expansion );
+		menu.document->SetStateInt( "focusRow", row );
+		menu.document->SetStateInt( "focusChoice", menu.option );
 		for ( int i = 0; i < 10; ++i ) {
-			menu.document->SetStateFloat( va( "swatch%d", i ), row == 3 + i / 5 && menu.option == i % 5 ? 2.f : 1.f );
+			const bool focused = row == 3 + i / 5 && menu.option == i % 5;
+			menu.document->SetStateFloat( va( "swatch%dTint", i ), focused ? 1.f : .75f );
+			menu.document->SetStateFloat( va( "swatch%d", i ), focused ? 2.f : 1.f );
 		}
 		menu.document->StateChanged( gameLocal.realClientTime );
 		menu.document->Redraw( gameLocal.realClientTime );
@@ -95,16 +100,20 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	const float	 expansion = menu.motion.box.Paint( now, menu.type ? 1.0f : 0.0f, 20, 5 );
 	CampaignSaberFrame( menu, row, expansion );
 	if ( menu.story == 7 ) {
-		SaberArt( "menu_blendbox", 100, 26, 440, 24 );
+		if ( !menu.document ) {
+			SaberArt( "menu_blendbox", 100, 26, 440, 24 );
+		}
 		SetupTextMP( SaberLabel( 54 ), 325, 29, 430, colorWhite, 3, .8f, 1, 26, 50 );
-		if ( row == 5 ) {
+		if ( !menu.document && row == 5 ) {
 			SaberArt( "menu_buttonback", 140, 125, 380, 24 );
 		}
 		SaberMulti( SaberLabel( 55 ), SaberLabel( 33 + menu.currentStyle ), 140, 60, 380, 3, blue );
 		SaberMulti( SaberLabel( 56 ), SaberLabel( 33 + menu.style ), 140, 125, 380, 3, row == 5 ? colorWhite : option );
 		jkxCampaign::StyleDescription( SaberLabel( menu.style == 1 ? 57 : 58 ) );
 	} else {
-		SaberArt( "menu_blendbox", 100, 48, 440, 20 );
+		if ( !menu.document ) {
+			SaberArt( "menu_blendbox", 100, 48, 440, 20 );
+		}
 		SetupTextMP( SaberLabel( menu.upgrade ? 30 : 0 ), 325, 49, 430, colorWhite, 3, .7f, 1, 48, 68 );
 		SetupTextMP( SaberLabel( 1 ), 32, 96, 160, blue, 3, 1, 0, 96, 120 );
 		SetupTextMP( SaberLabel( 31 ), 240, 96, 160, blue, 3, 1, 0, 96, 120 );
@@ -113,16 +122,20 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 			if ( menu.upgrade != 2 && i != menu.type ) {
 				continue;
 			}
-			SaberChoice( SaberLabel( 2 + i ), 32, 132 + i * 20, 160, menu.type == i, !row && menu.option == i );
+			SaberChoice( SaberLabel( 2 + i ), 32, 132 + i * 20, 160, menu.type == i, !row && menu.option == i,
+						 menu.document != NULL );
 		}
 		static const char *const icons[] = { "blue", "green", "orange", "purple", "yellow" };
 		for ( int hand = 0; hand < ( dual ? 2 : 1 ); ++hand ) {
 			const int y = 130 + hand * 20;
-			if ( row == 1 + hand ) {
+			if ( !menu.document && row == 1 + hand ) {
 				SaberArt( "menu_buttonback", 210, y, 210, 20 );
 			}
 			SaberMulti( SaberLabel( 5 + hand ), HiltLabel( menu.Hilt( hand ) ), 240, y + 2, 160, 4,
 						row == 1 + hand ? colorWhite : option );
+			if ( menu.document ) {
+				continue;
+			}
 			const int top = hand ? 170 : 124;
 			for ( int i = 0; i < 5; ++i ) {
 				const int  x	 = 446 + 34 * i;
@@ -152,7 +165,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 												  : 2,
 									  first, second, menu.Color( 0 ), menu.Color( 1 ), 180.0f + ( now / 20 ) % 360,
 									  menu.motion.PrimaryY( now, false, dual ) );
-	if ( row == 6 ) {
+	if ( !menu.document && row == 6 ) {
 		SaberArt( "menu_buttonback", 455, 444, 130, 24 );
 	}
 	SetupTextMP( SaberLabel( 41 ), 520, 443, 130, row == 6 ? colorWhite : gold, 3, 1, 1, 443, 468 );

@@ -2862,3 +2862,11 @@ headers. Class registrations, impact seeds and save layout are unchanged.
 ## XL3 Campaign camera
 
 Raven PM_FinishWeaponChange in codeJK2 and code samples the accepted slot. [UpdateWeaponSwitch](../../src/game/jkx/weapon/Switch.inl "idPlayer::UpdateWeaponSwitch") retains common drop and raise timing. Its local campaign branch respects the Outcast saber and gun toggles, including the previous saber condition. Academy enters third person on saber selection and permits automatic first person on gun-to-gun changes. Vehicles and scripted views keep ownership. Neither MP path applies this branch. Check interrupted drops and both view preferences in the [Setup live pass](jkx-presentation-source-inventory.md#xl3-video-options-and-language).
+
+## XL6 Campaign sabers and equipment
+
+Both SP releases allow signed crystal counts in Add_Ammo2 and Pickup_Ammo. Grants can cross zero, regeneration pays back the signed balance and level transfer retains it subject to Academy refill. Presentation and spending still use a nonnegative amount. MP ammo remains separate.
+
+Academy MP Touch_Item and BG_CanItemBeGrabbed gate NPC contact. GrantItemJK3MP now handles armor caps and decay, duplicate holdables and selection, stacked Force Boon and Ysalamiri. The server shifts timers on pause, suppresses powers and applies Boon regeneration and spending. NPCs without a Force side cannot take Enlightenment. Pickup ownership does not add tactical use. No changes to player replay, saves or snapshots.
+
+Release and combat policy passed, including CrystalXL, NPCPickupXL and SeatAimXL. Pending live checks cover debt across map travel, flag 4 NPC pickups, expiry after pause and vehicle reacquisition. See [presentation](jkx-presentation-source-inventory.md#xl6-campaign-sabers-and-equipment).

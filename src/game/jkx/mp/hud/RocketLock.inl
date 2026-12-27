@@ -1,3 +1,6 @@
+#include "../../gamesys/Projection.h"
+#include "../../vehicle/Volley.h"
+
 // CG_DrawRotatePic rotates around the upper right corner, not the quad centre.
 static void RocketWedge( float x, float y, float size, int index, const idMaterial *material ) {
 	const float angle = index * idMath::PI / 4;
@@ -38,9 +41,11 @@ static const idEntity *VehicleLockJK3MP( idPlayer &view, rvVehicle &ride, int &c
 	if ( !info ) {
 		return NULL;
 	}
-	const int lastSeen = args.GetInt( "rocketTargetTime" ) - 500;
-	count			   = jkx::rocketLock_t::VehicleWedges( lastSeen - args.GetInt( "rocketLockTime" ),
-														   info->GetInt( "veh_lockOnTime" ) );
+	// CG_DrawRocketLocking holds the last drawn wedges on a clear ray.
+	count = args.GetBool( "rocketLockFrozen" )
+				? view.spawnArgs.GetInt( "rocketLockWedges" )
+				: jkx::rocketLock_t::VehicleWedges( gameLocal.time - args.GetInt( "rocketLockTime" ),
+													info->GetInt( "veh_lockOnTime" ) );
 	return target;
 }
 
@@ -69,18 +74,29 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	if ( target->IsType( idActor::Type ) ) {
 		// Native actors stand on the hull base. Raven's origin is 24 units up.
 		origin.z += physics.GetBounds( )[ 0 ].z + 24;
+	} else if ( arena && academy && target->IsType( jkxMount::Type ) ) {
+		origin.z = jkx::VehicleOriginHeightJK3( origin.z );
 	}
 	const idVec3 point = arena ? origin : physics.GetOrigin( ) + physics.GetBounds( ).GetCenter( );
-	const idVec3 delta = point - camera->vieworg;
-	const float	 depth = delta * camera->viewaxis[ 0 ];
-	if ( depth < .01f ) {
-		return;
+	int			 x, y;
+	if ( arena && academy ) {
+		idVec2 screen;
+		if ( !jkx::WorldCoordToScreenCoordFloat( *camera, point, screen, true ) ) {
+			return;
+		}
+		x = int( screen.x );
+		y = int( screen.y );
+	} else {
+		const idVec3 delta = point - camera->vieworg;
+		const float	 depth = delta * camera->viewaxis[ 0 ];
+		if ( depth < .01f ) {
+			return;
+		}
+		// Both Outcast variants and the Academy campaign use title-specific FOV ratios.
+		const float ratio = academy ? 100 : 90;
+		x				  = int( 320 - 320 * ( delta * camera->viewaxis[ 1 ] ) * ratio / ( depth * camera->fov_x ) );
+		y				  = int( 240 - 240 * ( delta * camera->viewaxis[ 2 ] ) * ratio / ( depth * camera->fov_y ) );
 	}
-	// CG_WorldCoordToScreenCoord uses title-specific FOV ratios.
-	const float horizontal = !academy ? 90 : arena ? 96 : 100;
-	const float vertical   = !academy ? 90 : arena ? 102 : 100;
-	const int	x	   = int( 320 - 320 * ( delta * camera->viewaxis[ 1 ] ) * horizontal / ( depth * camera->fov_x ) );
-	const int	y	   = int( 240 - 240 * ( delta * camera->viewaxis[ 2 ] ) * vertical / ( depth * camera->fov_y ) );
 	const float zoom   = !arena && view.IsZoomed( ) ? view.DefaultFov( ) - camera->fov_x : 0;
 	const float size   = jkx::rocketLock_t::Size( ( origin - camera->vieworg ).Length( ), zoom );
 	const int	bottom = int( y + size * .5f );

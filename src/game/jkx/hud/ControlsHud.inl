@@ -139,6 +139,17 @@ void jkx::DrawControls( ) {
 		if ( color.w == 0 ) {
 			color.w = 1;
 		}
+		if ( !state->multiplayer && i == -2 ) {
+			// UI_OwnerDrawWidth measures the message in the medium font,
+			// even on Academy's narrow-font page. Only the blank caption
+			// inherits Item_TextColor's inactive grey while capturing a key.
+			const char *message = common->GetLocalizedString( text );
+			const int	blank	= int( SetupLabelWidth( " ", face ) * scale );
+			const int	width	= int( SetupLabelWidth( message, 0 ) * scale );
+			const float left	= x + BindStatusOffsetSP( blank, width );
+			SetupTextMP( message, left, y, 640 - left, color, face, scale, 0, y, bottom, false );
+			continue;
+		}
 		// Both controlbutton actions restore the title color on siblings.
 		if ( group >= 0 ) {
 			color = group == state->group ? colorWhite
