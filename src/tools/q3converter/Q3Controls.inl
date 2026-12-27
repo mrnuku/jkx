@@ -24,6 +24,7 @@ enum controlsBank_t {
 	CONTROL_RULES,
 	CONTROL_RULES_EQUIPMENT,
 	CONTROL_RULES_MOVES,
+	CONTROL_DRIVER,
 	CONTROL_BANKS
 };
 
@@ -477,6 +478,12 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			if ( !SetupSlot( title, item, page, labels, slot, button ) ) {
 				return false;
 			}
+		} else if ( section == CONTROL_DRIVER ) {
+			DriverSlot( name, slot, button );
+			if ( slot == "driver_info" && idStr::Icmp( item.GetString( "ownerdraw" ), "UI_GLINFO" ) &&
+				 item.GetInt( "ownerdraw" ) != 249 ) {
+				return false;
+			}
 		} else if ( section == CONTROL_SAVE || section == CONTROL_LOAD ) {
 			StorageSlot( name, item, page, section == CONTROL_SAVE, slot, button );
 		} else if ( section == CONTROL_CALLVOTE ) {
@@ -547,7 +554,10 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			return true;
 		}
 	}
-	const bool	background = slot == "about" || slot == "vote" || slot == "callvote";
+	if ( !button && item.FindKey( "actionSound" ) ) {
+		page.Set( slot + "_sound", item.GetString( "actionSound" ) );
+	}
+	const bool	background = slot == "about" || slot == "vote" || slot == "callvote" || slot == "driver";
 	const idStr rect	   = slot + ( !button ? "_rect" : background ? "_background" : "_button" );
 	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( rect ) ) {
 		return false;
@@ -580,7 +590,8 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	for ( const char *key : layout ) {
 		page.Set( slot + "_" + key, item.GetString( key, "0" ) );
 	}
-	if ( slot == "status" || slot == "save2" || slot == "save3" || slot == "load2" || slot == "load3" ) {
+	if ( slot == "driver_info" || slot == "status" || slot == "save2" || slot == "save3" || slot == "load2" ||
+		 slot == "load3" ) {
 		return true;
 	}
 	for ( int i = 0; i < 2; ++i ) {
@@ -617,6 +628,8 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 	}
 	int	   depth  = 1;
 	bool   inItem = false;
+	idStr	   soundEvent;
+	const bool setupSound = section == CONTROL_SETUP || section == CONTROL_DRIVER;
 	idDict item;
 	while ( depth && lexer.ReadToken( &token ) ) {
 		token.ToLower( );
@@ -625,6 +638,9 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			continue;
 		}
 		if ( token == "}" ) {
+			if ( depth == ( inItem ? 3 : 2 ) ) {
+				soundEvent.Clear( );
+			}
 			if ( depth == 2 && inItem ) {
 				if ( !ControlsItem( title, item, page, labels, section, multiplayer ) ) {
 					common->Warning( "jkxQ3Convert: invalid controls item in %s at line %d", source,
@@ -645,11 +661,43 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			++depth;
 			continue;
 		}
+		// Retain the cue on its owning event. A play inside a hidden
+		// focus or rollover script is not a button activation.
+		if ( setupSound && inItem && depth == 2 && token == "action" ) {
+			soundEvent = "actionSound";
+		} else if ( setupSound && depth == 1 && ( token == "onesc" || token == "onclose" ) ) {
+			soundEvent = token;
+		} else if ( !soundEvent.IsEmpty( ) && token == "play" && depth == ( inItem ? 3 : 2 ) ) {
+			idToken file;
+			if ( !lexer.ReadToken( &file ) ) {
+				return false;
+			}
+			idStr cue = file;
+			cue.StripTrailing( ';' );
+			cue.StripFileExtension( );
+			cue.ToLower( );
+			if ( cue.StripLeadingOnce( "sound/interface/" ) ) {
+				const idStr shader =
+					cue == "sub_select" ? title + "/hud_select" : "sound/" + title + "/interface/" + cue;
+				( inItem ? item : page ).Set( soundEvent, shader );
+			}
+			continue;
+		}
 		if ( section == CONTROL_SETUP && depth == 3 && inItem && token == "setitemrect" && !SetupGlow( lexer, item ) ) {
 			return false;
 		}
 		if ( depth > 2 || ( depth == 2 && !inItem ) ) {
 			continue;
+		}
+		if ( section == CONTROL_DRIVER && depth == 2 && token != "name" ) {
+			// MP's Video 2 launcher belongs to the front end, not the pause
+			// overlay. Do not import its unrelated cvars or choice lists.
+			idStr slot;
+			bool  button;
+			DriverSlot( item.GetString( "name" ), slot, button );
+			if ( slot.IsEmpty( ) ) {
+				continue;
+			}
 		}
 		const bool storage = section == CONTROL_SAVE || section == CONTROL_LOAD;
 		if ( depth == 2 && storage && token == "columns" ) {
@@ -702,6 +750,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			}
 			item.Set( token, value );
 		} else if ( token == "rect" || token == "border" || token == "bordersize" ||
+					( depth == 2 && section == CONTROL_DRIVER && token == "ownerdraw" ) ||
 					( depth == 2 && section == CONTROL_SETUP &&
 					  ( token == "cvartest" || token == "showcvar" || token == "hidecvar" || token == "disablecvar" ||
 						token == "enablecvar" ) ) ||
@@ -725,6 +774,12 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 		}
+	}
+	if ( section == CONTROL_DRIVER ) {
+		const bool launcher = page.FindKey( "driver_open_text" ) && page.FindKey( "driver_open_button" );
+		const bool popup	= page.FindKey( "driver_background" ) && page.FindKey( "driver_done_text" ) &&
+							  page.FindKey( "driver_done_button" ) && page.FindKey( "driver_info_rect" );
+		return !depth && !lexer.HadError( ) && ( launcher || popup );
 	}
 	if ( section == CONTROL_SETUP ) {
 		return !depth && !lexer.HadError( ) && SetupComplete( title, source, page, multiplayer );
@@ -849,7 +904,8 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 		common->Warning( "jkxQ3Convert: incomplete %s overlay in %s", title.c_str( ), source );
 		return false;
 	}
-	const idStr prefix = section == CONTROL_SETUP	   ? "setup"
+	const idStr prefix = section == CONTROL_DRIVER	   ? "driver"
+						 : section == CONTROL_SETUP	   ? "setup"
 						 : section == CONTROL_SAVE	   ? "save"
 						 : section == CONTROL_LOAD	   ? "load"
 						 : section == CONTROL_CALLVOTE ? "callvote"
@@ -863,6 +919,29 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 		page.Set( !key.Cmpn( prefix, prefix.Length( ) ) ? key : prefix + "_" + key, entry->GetValue( ) );
 	}
 	return true;
+}
+
+static bool DriverPages( assetSet_t &assets, const idStr &title, const idStr &arena, idDict *pages,
+						 idStrList *labels ) {
+	idDict front;
+	if ( !ControlsOverlay( assets, title, "ui/videodriver.menu", pages[ 0 ], labels, false, CONTROL_DRIVER ) ||
+		 !ControlsOverlay( assets, title, arena + "videodriver.menu", pages[ 1 ], labels, true, CONTROL_DRIVER ) ||
+		 !ControlsPage( assets, title, arena + "setup.menu", front, labels, true, CONTROL_DRIVER ) ) {
+		return false;
+	}
+	// Both SP games already supply the launch button on the in-game Video 2 page.
+	for ( int i = 0; i < front.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = front.GetKeyVal( i );
+		const idStr		 &key	= entry->GetKey( );
+		if ( !key.Cmpn( "driver_open_", 12 ) ) {
+			pages[ 1 ].Set( key, entry->GetValue( ) );
+			const idStr source = idStr( "setup41_" ) + ( key.c_str( ) + 12 );
+			if ( pages[ 0 ].FindKey( source ) ) {
+				pages[ 0 ].Set( key, pages[ 0 ].GetString( source ) );
+			}
+		}
+	}
+	return pages[ 0 ].FindKey( "driver_open_text" ) && pages[ 1 ].FindKey( "driver_open_text" );
 }
 
 #include "Q3RulesMenu.inl"
@@ -898,6 +977,10 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		 !ControlsOverlay( assets, title, arena + "ingame_vote.menu", pages[ 1 ], labels, true, CONTROL_VOTE ) ||
 		 !ControlsOverlay( assets, title, arena + "ingame_callvote.menu", pages[ 1 ], labels, true,
 						   CONTROL_CALLVOTE ) ) {
+		return false;
+	}
+	if ( !DriverPages( assets, title, arena, pages, labels ) ) {
+		common->Warning( "jkxQ3Convert: incomplete %s video driver page", title.c_str( ) );
 		return false;
 	}
 	idDict		rules, images;

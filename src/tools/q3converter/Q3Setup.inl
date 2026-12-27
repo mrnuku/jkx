@@ -153,8 +153,9 @@ static bool SetupGlow( idLexer &lexer, idDict &item ) {
 	if ( !lexer.ReadToken( &target ) ) {
 		return false;
 	}
+	const idStr name = item.GetString( "name" );
 	if ( target.Icmp( "sidebutton_glow" ) && target.Icmp( "button_glow2" ) &&
-		 ( target.Icmp( "button_glow" ) || idStr::Icmp( item.GetString( "name" ), "backbutton" ) ) ) {
+		 ( target.Icmp( "button_glow" ) || ( name.Icmp( "backbutton" ) && name.Icmp( "advancedvideo" ) ) ) ) {
 		return true;
 	}
 	idVec4 rect;
@@ -296,4 +297,20 @@ static bool SetupComplete( const idStr &title, const char *source, idDict &page,
 	page.SetInt( "setup_count", 63 );
 	return page.FindKey( "setup_panel" ) && page.FindKey( "setup_eax" ) && page.FindKey( "setup_defaults" ) &&
 		   page.FindKey( "setup_restart" ) && ( !multiplayer || page.FindKey( "setup_background" ) );
+}
+
+static void DriverSlot( const idStr &name, idStr &slot, bool &button ) {
+	button = false;
+	if ( !name.Icmp( "driver_background" ) ) {
+		slot   = "driver";
+		button = true;
+	} else if ( !name.Icmp( "driver_done" ) || !name.Icmp( "driver_done_button" ) ) {
+		slot   = "driver_done";
+		button = !name.Icmp( "driver_done_button" );
+	} else if ( !name.Icmp( "game_version" ) ) {
+		slot = "driver_info";
+	} else if ( !name.Icmp( "advancedvideo" ) || !name.Icmp( "advancedvideobutton_glow" ) ) {
+		slot   = "driver_open";
+		button = !name.Icmp( "advancedvideobutton_glow" );
+	}
 }
