@@ -54,6 +54,10 @@ constexpr bool RancorSwallowCutJK3SP( bool first, int health ) {
 	return first || health > 0;
 }
 
+constexpr bool ReplaceSwallowedJK3SP( bool wampa, bool clearingMouth, bool sameVictim ) {
+	return !wampa && clearingMouth && !sameVictim;
+}
+
 // NPC_BSWampa_Default checks voluntary release first. A pain interruption
 // can drop even a dead captive before the usual corpse inspection expires.
 constexpr bool WampaWaitToDropJK3SP( bool voluntary, bool pastDropFrame, bool pain, bool inspectingCorpse ) {

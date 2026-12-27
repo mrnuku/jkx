@@ -5608,7 +5608,7 @@ def main() -> int:
                  "singleplayer": campaign_document(False), "campaigns": campaign_document(True),
                  "skill": retained_menu_levels.skill_document(types.SimpleNamespace(**globals())),
                  "chapters": retained_menu_levels.chapters_document(types.SimpleNamespace(**globals())),
-                 "loadgame": load_game_document(), "savegame": save_game_document(), "restartlevel": restart_level_document(),
+                 "loadgame": load_game_document(campaign=True), "savegame": save_game_document(), "restartlevel": restart_level_document(),
                  "loadgame_strogg": load_game_document(STROGG), "savegame_strogg": save_game_document(STROGG),
                  "restartlevel_strogg": restart_level_document(STROGG),
                  "demos": demos_document(),

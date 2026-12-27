@@ -3,6 +3,9 @@
 #include "src/tools/q3converter/Q3RunnerCurve.h"
 #include "src/tools/q3converter/Q3RunnerRotation.h"
 
+static_assert( RunnerFullVolume( false, false, true ) == 2048 && RunnerFullVolume( true, false, true ) == 1280 );
+static_assert( RunnerFullVolume( false, true, true ) == 80 && RunnerFullVolume( true, true, true ) == 256 );
+static_assert( RunnerFullVolume( false, false, false ) == 256 && RunnerFullVolume( true, false, false ) == 256 );
 static_assert( RunnerSoundPulse( 0, .8f ) && RunnerSoundPulse( 1, 1 ) );
 static_assert( !RunnerSoundPulse( -1, 1 ) && !RunnerSoundPulse( 1, 2 ) );
 

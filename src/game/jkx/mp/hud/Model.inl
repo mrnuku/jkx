@@ -1,5 +1,6 @@
 #include "../../hud/Layers.h"
 #include "Model.h"
+#include "../ArenaGear.h"
 
 static idCVar cg_drawIcons( "cg_drawIcons", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "Draw multiplayer HUD icons" );
 static idCVar cg_draw3DIcons( "cg_draw3DIcons", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
@@ -102,11 +103,12 @@ static bool DrawFlagModelMP( int flags, int y, float side ) {
 	// CG_RegisterGraphics registers both meshes before play. Never depend
 	// on a replicated stand remaining in the PVS while the flag is away.
 	// The carried MD3s are uniformly half size, cancelled by the fit.
-	const char	  *title = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? "jk3" : "jk2";
-	idRenderModel *red	 = renderModelManager->CheckModel( va( "models/%s/deployables/r_flag.md3", title ) );
-	idRenderModel *model = flags & jkx::SCORE_RED_FLAG
-							   ? red
-							   : renderModelManager->CheckModel( va( "models/%s/deployables/b_flag.md3", title ) );
+	const bool	   academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool	   capture = jkx::CaptureYsalamiriMP( );
+	idRenderModel *red	   = renderModelManager->CheckModel( jkx::FlagModelMP( academy, capture, true ) );
+	idRenderModel *model   = flags & jkx::SCORE_RED_FLAG
+								 ? red
+								 : renderModelManager->CheckModel( jkx::FlagModelMP( academy, capture, false ) );
 	// Both titles measure the red model even when painting blue.
 	return Draw3DModelMP( model, red, jkx::FLAG_X_MP + side * .5f, y + side * .5f, side,
 						  60 * idMath::Sin( gameLocal.time / 2000.0f ) );

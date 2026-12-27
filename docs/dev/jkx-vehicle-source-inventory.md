@@ -1417,3 +1417,7 @@ Academy MP PM_VehicleWeaponAnimate chooses the side on the pilot. Record an acce
 ### XL240 rider focus
 
 Academy CG_CalcIdealThirdPersonViewTarget and G_EstimateCamPos share pilot origin plus eye height in ordinary mounted views. Seat focus and the weapon trace now agree there. SP retains pitch, turn and time scaling. MP keeps the focus tight and clips the eye independently of authoritative aim. Rewind, release and new seat generations clear interpolation. Verify near-wall and late-join behavior. Passenger turret qualification requires the missing YT-1300 rig from the vehicle importer. Check both passenger assignments when available. Outcast keeps its existing camera decisions.
+
+### XL280 Classic saves and runner effects
+
+The campaign driver release is implemented for the current ground vehicles. EjectAll still depends on passenger seats on lambdashuttle and yt-1300 and the x-wing droid attachment. The Academy fighter importer and seating owner must supply those references. Check destruction, restored passengers and individual release. Keep rider pose separate until flight and ghost transitions are covered.

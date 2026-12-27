@@ -1,5 +1,10 @@
 #include "src/game/jkx/mp/Announcements.h"
 
+static_assert( jkx::FlagClipMP( 39, true ) == 47 && jkx::FlagClipMP( 40, true ) == 48 );
+static_assert( jkx::FlagClipMP( 41, true ) == 49 && jkx::FlagClipMP( 42, true ) == 50 );
+static_assert( jkx::FlagClipMP( 40, false ) == 40 && jkx::FlagClipMP( 42, false ) == 42 );
+static_assert( jkx::FlagClipMP( 38, true ) == 38 && jkx::FlagClipMP( 43, true ) == 43 );
+
 static constexpr bool X7BufferedSoundMP( ) {
 	jkx::bufferedAnnouncementsMP_t queue;
 	if ( queue.Ready( 0, false ) || !queue.Ready( 1, false ) ) {

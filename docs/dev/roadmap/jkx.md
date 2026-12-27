@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL280.** [Classic save browser and CTY](../jkx-presentation-source-inventory.md#xl280-classic-saves-and-runner-effects), [spark and explosion graphs](../jkx-world-source-inventory.md#xl280-classic-saves-and-runner-effects) and [creature contact](../jkx-npc-source-inventory.md#xl280-classic-saves-and-runner-effects) passed focused checks. Live Vulkan, passenger and mounted grant checks remain pending.
+
 **XL270.** [Classic campaign routes](../jkx-presentation-source-inventory.md#xl270-classic-navigation-and-creature-effects), [Seeker orders and creature effects](../jkx-npc-source-inventory.md#xl270-classic-navigation-and-creature-effects), [CTY and brush damage](../jkx-modes-source-inventory.md#xl270-classic-navigation-and-creature-effects) passed focused checks. Arena media refresh and live Vulkan checks remain pending.
 
 **XL260.** [Academy RmlUi previews](../jkx-presentation-source-inventory.md#xl260-classic-previews-and-actor-dispatch), [guard and idle orders](../jkx-npc-source-inventory.md#xl260-classic-previews-and-actor-dispatch), [Power Duel and Siege](../jkx-modes-source-inventory.md#xl260-classic-previews-and-actor-dispatch) and [tractor beams](../jkx-world-source-inventory.md#xl260-classic-previews-and-actor-dispatch) passed focused checks. Live Vulkan checks remain pending.
@@ -2570,9 +2572,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 585284395d4922678339dacabbe44fb23cbef0f76efe2e688921b1875d570e74 -->
+<!-- XL schedule 0ba89fbd611e07f489686469d8fe368095d5c4880fb991a4b37e9849f8fb4a06 -->
 
-XL0 found 193 actionable outcomes in 23 batches, 51 blocked and 117 inactive. The placement review covers 9,778 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 391 mixed and 35 irregular files.
+XL0 found 190 actionable outcomes in 23 batches, 54 blocked and 117 inactive. The placement review covers 9,785 active JKX targets, including 485 scope conflicts. File reviews include 125 candidates, 391 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2587,16 +2589,16 @@ XL0 found 193 actionable outcomes in 23 batches, 51 blocked and 117 inactive. Th
 | XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 3 | 3 | 1 | 12 | 2 |
 | XL10 | join | Server discovery and match setup | config | 0 | 3 | 0 | 3 | 1 | 3 | 0 |
 | XL11 | match | Match commands, chat, follow and scoring | — | 1 | 0 | 1 | 0 | 1 | 6 | 8 |
-| XL12 | duel | Loadout, NPC fire and Jedi specials | — | 2 | 0 | 2 | 1 | 2 | 5 | 0 |
-| XL13 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
-| XL14 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 9 | 54 |
-| XL15 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 3 | 0 | 12 | 14 |
-| XL16 | scene | Script waits, skipping and pose restoration | pose, script | 4 | 0 | 5 | 4 | 0 | 1 | 0 |
-| XL17 | preview | Character choice, model list and preview | config, pose | 1 | 1 | 0 | 2 | 0 | 3 | 6 |
-| XL18 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 6 | 0 |
-| XL19 | view | Camera, screen blends and impact overlays | — | 1 | 2 | 1 | 3 | 4 | 1 | 0 |
-| XL20 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 6 | 43 |
-| XL21 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 4 | 3 | 0 |
+| XL12 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
+| XL13 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 9 | 54 |
+| XL14 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 3 | 0 | 12 | 14 |
+| XL15 | scene | Script waits, skipping and pose restoration | pose, script | 4 | 0 | 5 | 4 | 0 | 1 | 0 |
+| XL16 | preview | Character choice, model list and preview | config, pose | 1 | 1 | 0 | 2 | 0 | 3 | 6 |
+| XL17 | view | Camera, screen blends and impact overlays | — | 1 | 2 | 1 | 3 | 4 | 1 | 0 |
+| XL18 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 6 | 43 |
+| XL19 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 1 | 4 | 5 | 0 |
+| XL20 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 4 | 4 | 0 |
+| XL21 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 5 | 6 | 0 |
 | XL22 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 4 | 3 | 12 | 0 |
 | XL23 | droid | Droid profiles, patrol and component damage | — | 1 | 0 | 1 | 0 | 11 | 5 | 13 |
 

@@ -5,6 +5,11 @@ namespace jkx {
 // leaving nineteen usable entries. Discard the oldest before reusing a slot.
 constexpr int bufferedLimitMP = 19;
 
+// Mothma's CTY clips follow the CTF quartet in the same team order.
+constexpr int FlagClipMP( int cue, bool capture ) {
+	return capture && cue >= 39 && cue <= 42 ? cue + 8 : cue;
+}
+
 // CG_AddBufferedSound receives frag, flag, lead and spWin/spLose events.
 // Clock and countdown sounds do not occupy one of its nineteen slots.
 constexpr bool BufferedClipMP( int cue ) {

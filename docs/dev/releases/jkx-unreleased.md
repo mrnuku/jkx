@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Load saves from the Classic campaign screens with the original Outcast or Academy layout. Load Checkpoint resumes the latest protected automatic save.
+- Outcast CTY now uses the matching flag models, colored carrier effects and announcements. Refresh converted deployables to see the new models.
+- Rancors and Wampas stop dealing contact damage when another animation interrupts the attack. Converted spark effects now use their original sounds and line effects.
+
 - Open Load Game, Controls and Setup directly from the Classic campaign screens. Exit asks for confirmation.
 - Outcast CTY now displays the carried Ysalamiri and applies its Force restrictions on supported arenas. Refresh the arena declarations and Classic team artwork for existing loose installations.
 

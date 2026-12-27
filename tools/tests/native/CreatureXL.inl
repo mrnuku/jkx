@@ -35,6 +35,10 @@ static_assert( !jkx::WampaWaitToDropJK3SP( false, false, true, true ) );
 static_assert( jkx::WampaWaitToDropJK3SP( false, false, false, true ) );
 static_assert( !jkx::BeastSniffActiveJK3SP( 0, 0 ) && jkx::BeastSniffActiveJK3SP( 500, 500 ) );
 static_assert( !jkx::BeastSniffActiveJK3SP( 501, 500 ) );
+static_assert( jkx::ReplaceSwallowedJK3SP( false, true, false ) );
+static_assert( !jkx::ReplaceSwallowedJK3SP( false, true, true ) );
+static_assert( !jkx::ReplaceSwallowedJK3SP( false, false, false ) );
+static_assert( !jkx::ReplaceSwallowedJK3SP( true, true, false ) );
 
 #include "src/game/jkx/ai/GalakPolicy.h"
 

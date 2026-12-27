@@ -75,48 +75,6 @@ static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &sh
 	return true;
 }
 
-static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool trace,
-					  const idStr *alternates ) {
-	RunnerBurst( fx, stage, "line", i );
-	fx += "locked\n";
-	if ( stage.electricity ) {
-		fx += va( "electricity { ravenStep 16 intensity %g,%g jitterRate 60 jitterSize 3,7,7 ", stage.intensity[ 0 ],
-				  stage.intensity[ 1 ] );
-		if ( stage.taper ) {
-			fx += "taper ";
-		}
-		if ( stage.grow ) {
-			fx += "grow ";
-		}
-		if ( stage.branch ) {
-			fx += "branch ";
-		}
-	} else {
-		fx += "line { ";
-	}
-	fx += va( "duration %g,%g blend add material \"%s\"\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
-			  material.c_str( ) );
-	for ( int j = 1; j < stage.refCount; ++j ) {
-		fx += va( "ravenMaterial \"%s\"\n", alternates[ j - 1 ].c_str( ) );
-	}
-	RunnerSpriteMotion( fx, stage, false );
-	fx += "start { ";
-	RunnerVector( fx, "position", stage.origin );
-	if ( trace ) {
-		fx += "length { line 0,0,0,0,0,0 useEndOrigin } ";
-	} else {
-		RunnerVector( fx, "length", stage.origin2 );
-	}
-	fx += va( "size { box %g,%g } fade { box %g,%g } ", stage.size[ 0 ], stage.size[ 1 ], stage.fade[ 0 ],
-			  stage.fade[ 1 ] );
-	RunnerVector( fx, "tint", stage.tint );
-	fx += "} motion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\nend { ";
-	fx += va( "size { box %g,%g } fade { box %g,%g } ", stage.sizeEnd[ 0 ], stage.sizeEnd[ 1 ], stage.fadeEnd[ 0 ],
-			  stage.fadeEnd[ 1 ] );
-	RunnerVector( fx, "tint", stage.tintEnd );
-	fx += "} } }\n";
-}
-
 static void BossTail( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
 	RunnerBurst( fx, stage, "tail", i );
 	fx += va( "line { trailingLine ravenTail ravenImpact blend add material \"%s\" ", material.c_str( ) );
@@ -234,7 +192,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		if ( stage.tail ) {
 			BossTail( fx, stage, i, material );
 		} else if ( line ) {
-			BossLine( fx, stage, i, material, !idStr::Icmp( name, "galak/trace_beam" ), alternates );
+			RunnerLine( fx, stage, i, material, !idStr::Icmp( name, "galak/trace_beam" ), alternates, false );
 		} else if ( decal ) {
 			if ( stage.delay[ 0 ] != stage.delay[ 1 ] ) {
 				return false;

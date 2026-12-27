@@ -75,9 +75,11 @@ static int DrawPowerupIconsMP( const jkxMultiplayerPlayer &view, bool academy, f
 			continue;
 		}
 		renderSystem->SetColor( colorWhite );
-		jkxClassicHud::ClassicPic( x, y, 64, 64,
-								   va( "%s/classic/mpi_%s", academy ? "jk3" : "jk2", powerIcons::pickups[ i ] ), false,
-								   false, true );
+		const bool capture = i < 2 && jkx::CaptureYsalamiriMP( );
+		jkxClassicHud::ClassicPic(
+			x, y, 64, 64,
+			va( "%s/classic/mpi_%s%s", academy ? "jk3" : "jk2", powerIcons::pickups[ i ], capture ? "_ys" : "" ), false,
+			false, true );
 		y += 64;
 		const int seconds = items.seconds[ i ];
 		if ( i >= 2 && seconds >= 0 ) {

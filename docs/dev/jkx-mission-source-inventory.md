@@ -4146,3 +4146,7 @@ Academy MP Q3_SetRemoveTarget and target changes preserve the original ICARUS as
 Both SP titles use G_Damage threshold order at the actor damage boundary. Preserve explicit no-kill, friendly player hits and bypass decisions. Invoke the NPC death behavior before restoring one health on an eligible crossing. Academy checks for an opposing client and a linked twin here. The old Jedi damage adjustment could mask that crossing. Recheck Rage, environmental damage and an exactly zero-health twin separately. MP retains its existing ownership.
 
 Q3_SetVampire suppresses the ordinary view, including third person, through the signed surface view selector. Mirrors and remote portals retain the actor. X-ray and ordinary views suppress it. Check the fill light and outline in each view. No new save field or snapshot bit.
+
+### XL280 Classic saves and runner effects
+
+The remaining campaign SET_WEAPON dependency belongs to the mounted weapon and seat owners. WP_ATST_MAIN, WP_ATST_SIDE and WP_EMPLACED_GUN lack selectable campaign weapon identities. A scripted grant must address the mounted controller rather than substitute an ordinary handheld weapon. Recheck an on-foot grant, a seated grant and release in both campaigns. The existing inventory and timing paths retain their earlier evidence.

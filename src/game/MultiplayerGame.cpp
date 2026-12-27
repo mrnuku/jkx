@@ -26748,7 +26748,7 @@ int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 			const jkxMultiplayerPlayer &arena = *static_cast<jkxMultiplayerPlayer *>( entry );
 			row.powerups = jkx::ScorePowerupsMP( arena.ForceSpeedActive( gameLocal.time ), academy && arena.Cloaked( ),
 												 arena.HasEnlightenment( false ), arena.HasEnlightenment( true ),
-												 arena.HasForceBoon( ), arena.HasYsalamiri( ) );
+												 arena.HasForceBoon( ), arena.HasTimedYsalamiriMP( ) );
 			const jkx::predictionState_t &state = arena.ForceGlowStateMP( );
 			row.powerups |=
 				jkx::ScoreForceEffectsMP( academy, arena.ForceGlowTimeMP( ), state.throwReady,
@@ -32725,7 +32725,8 @@ const idSoundShader *idMultiplayerGame::AnnouncerShader( announcerSound_t sound 
 		return NULL;
 	}
 	if ( ArenaIntermissionMP( ) && gameLocal.GetLocalPlayer( ) ) {
-		const int cue = jkx::AnnouncementClipMP( sound, gameLocal.GetLocalPlayer( )->team == TEAM_MARINE );
+		const int base = jkx::AnnouncementClipMP( sound, gameLocal.GetLocalPlayer( )->team == TEAM_MARINE );
+		const int cue  = jkx::FlagClipMP( base, jkx::CaptureYsalamiriMP( ) );
 		if ( cue ) {
 			const char			*title = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? "jk3" : "jk2";
 			const idSoundShader *voice =

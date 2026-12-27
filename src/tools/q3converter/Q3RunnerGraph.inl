@@ -30,6 +30,7 @@ struct runnerStage_t {
 	float intensity[ 2 ]	= { };
 	// The extra primitives and impact fields are only admitted by the
 	// destruction, storm impact and ship spray readers.
+	bool		  line			  = false;
 	bool  tail			  = false;
 	bool  model			  = false;
 	float		  mins[ 6 ]		  = { };
@@ -254,7 +255,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				stage.death |= stage.model && !flag.Icmp( "deathFx" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
 			}
-		} else if ( debris && ( !key.Icmp( "bounce" ) || ( stage.shake && !key.Icmp( "intensity" ) ) ) ) {
+		} else if ( debris && ( !key.Icmp( "bounce" ) ||
+								( ( stage.shake || stage.tail || sprite ) && !key.Icmp( "intensity" ) ) ) ) {
 			if ( !RunnerRange( lex, stage.bounce, 1 ) ) {
 				return false;
 			}
@@ -346,7 +348,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 
 template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
-							 uint64_t &work, bool debris = false, bool siege = false ) {
+							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false ) {
 	num = 0;
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -382,10 +384,12 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.tail	= debris && !type.Icmp( "tail" );
 		stage.model = debris && !type.Icmp( "emitter" );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
-		const bool sprite = !type.Icmp( "particle" );
+		stage.line	= directed && !type.Icmp( "line" );
+		bossShape_t shape;
+		const bool	sprite = stage.line || !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
 			   !sprite ) ||
-			 !ReadRunnerStage( lex, stage, debris, drain, sprite ) ) {
+			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

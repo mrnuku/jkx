@@ -5275,3 +5275,7 @@ The native converter now imports cinematics/tiny_tractor_beam and ships/tractor_
 ### XL270 Classic navigation and creature effects
 
 The Academy sand effect bank now exports the authored animation spray and dive dependencies alongside the existing attack effects, with separate decal, alpha and additive material paths. Check the lower animation frames against the steam, rock and sound graphs. This does not establish general portal, scheduler or emitter parity.
+
+### XL280 Classic saves and runner effects
+
+The source survey found 23 Outcast and 29 Academy directed spark and blue spark runners, plus eight Outcast and three Academy explosion2 placements. ExportRunnerExplosion consumes the graph path. RunnerLine shares the beam stage parser previously named BossLine. Resolve materials at birth, preserve the six sound choices and register the sound bank at the declaration scanner's top level. For full volume the regular radius is 256 except Outcast MP at 80. Less attenuation uses 2048 in Outcast SP and 1280 in Academy SP and has no separate MP branch. Only imported Raven pulses in the sky view receive global unoccluded sound. Normal MP effects keep positional attenuation. Check portal playback, per-piece choices, pressure and remaining graph types separately.

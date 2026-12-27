@@ -1131,13 +1131,14 @@ def awakening_documents(documents: dict) -> dict:
     """The Awakening family's documents, from the Marine ones just built."""
     from build_retained_screens import NOTICE_DOCUMENTS
     from retained_notices import with_notices
+    from retained_saves import load_game_document
 
     def built(name: str) -> dict:
         # The Marine document as the generator presents it: with the
         # session's notices where it carries them, so the copy does too.
         return with_notices(copy.deepcopy(documents[name])) if name in NOTICE_DOCUMENTS else documents[name]
     return {"pause_awakening": awaken_pause(built("pause")),
-            "loadgame_awakening": awaken_page(built("loadgame"), "openq4.loadgame_awakening"),
+            "loadgame_awakening": awaken_page(with_notices(load_game_document()), "openq4.loadgame_awakening"),
             "savegame_awakening": awaken_page(built("savegame"), "openq4.savegame_awakening"),
             "restartlevel_awakening": awaken_page(built("restartlevel"), "openq4.restartlevel_awakening"),
             **{f"{name}_awakening": awaken_settings(built(name)) for name in SETTINGS}}

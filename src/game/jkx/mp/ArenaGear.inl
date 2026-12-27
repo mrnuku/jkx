@@ -102,9 +102,8 @@ idRenderModel *jkxMultiplayerPlayer::CarriedFlagModelMP( int powerup ) {
 	if ( GetAnimator( )->GetJointHandle( "lower_lumbar" ) == INVALID_JOINT ) {
 		return NULL;
 	}
-	const char *root = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2";
-	return renderModelManager->CheckModel(
-		va( "models/%s/deployables/%s_flag.md3", root, powerup == POWERUP_CTF_MARINEFLAG ? "r" : "b" ) );
+	return renderModelManager->CheckModel( jkx::FlagModelMP(
+		GetGameTitle( ) == jkx::GAME_JK3, jkx::CaptureYsalamiriMP( ), powerup == POWERUP_CTF_MARINEFLAG ) );
 }
 
 static bool OrbitHolocronMP( int &modelHandle, int &glowHandle, int slot, int power, const char *root,
@@ -291,7 +290,8 @@ void jkxMultiplayerPlayer::PresentGearMP( ) {
 	origin.z += 9;
 	idVec3 dir = view ? origin - view->vieworg : vec3_origin;
 	if ( view && dir.Normalize( ) > 0.1f ) {
-		const char	  *names[] = { "ysalamiri", "boon", "light", "dark", "invulnerable" };
+		const char	  *names[] = { jkx::YsalamiriShellMP( ( red || blue ) && jkx::CaptureYsalamiriMP( ), red, blue ),
+								   "boon", "light", "dark", "invulnerable" };
 		const char	  *root	   = academy ? "jk3" : "jk2";
 		idRenderModel *sphere  = renderModelManager->CheckModel( va( "models/%s/deployables/testboom.md3", root ) );
 		const bool	   refract = academy && ( !view->viewID || view->viewID != entityNumber + 1 ) &&

@@ -1299,6 +1299,13 @@ int main() {
         commonObject.time += 1; s.UpdateRetainedHome(); s.UpdateRetainedPage();
         CHECK(s.guiActive == page && s.retainedPageHome == title && s.guiRetainedHome == nullptr && !title->active);
         CHECK(page->state["load.ingame"] == "0" && s.retainedPagePending == nullptr);
+        CHECK(page->state["jk.resume"] == "-1");
+        saveDescriptions["medic"].noOverwrite = true;
+        s.PublishRetainedLoadPage(page, 0, nullptr);
+        CHECK(page->state["jk.resume"] == "2" && page->state["load.selected"] == "0");
+        saveDescriptions.erase("medic");
+        s.PublishRetainedLoadPage(page, 0, nullptr);
+        CHECK(page->state["jk.resume"] == "-1");
         // A row reports itself; the session checks it against the saves it shows.
         page->state["load.pick"] = "2"; s.HandleRetainedSessionRequest(page, SaveRequest(s, page, "loadSelect").c_str());
         CHECK(s.retainedLoadSelected == 2 && page->state["load.selected"] == "2");

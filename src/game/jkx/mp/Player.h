@@ -571,6 +571,11 @@ public:
 
 	bool HasYsalamiri( ) const;
 
+	// A CTY flag suppresses Force powers but does not occupy PW_YSALAMIRI.
+	bool HasTimedYsalamiriMP( ) const {
+		return jkx::TimedPowerupActiveMP( gameLocal.time, ysalamiriUntil );
+	}
+
 	bool HasEnlightenment( bool dark ) const {
 		return jkx::TimedPowerupActiveMP( gameLocal.time, dark ? darkUntil : lightUntil );
 	}

@@ -70,6 +70,10 @@ static_assert( openq4::bse::QuadVisible( 0, 256, true, 256 ) );
 static_assert( openq4::bse::QuadVisible( 0, 0, true, 0 ) );
 
 static_assert( openq4::bse::RavenInRange( 10000000, 0 ) );
+static_assert( openq4::bse::RavenPortalSound( true, -1 ) );
+static_assert( !openq4::bse::RavenPortalSound( false, -1 ) );
+static_assert( !openq4::bse::RavenPortalSound( true, 0 ) );
+static_assert( !openq4::bse::RavenPortalSound( true, 1 ) );
 static_assert( openq4::bse::RavenInRange( 550 * 550, 550 ) );
 static_assert( !openq4::bse::RavenInRange( 550 * 550 + 1, 550 ) );
 static_assert( !openq4::bse::RavenSpriteVisible( -1, 256, 256 ) );

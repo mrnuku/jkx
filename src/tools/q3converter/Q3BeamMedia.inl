@@ -172,7 +172,7 @@ static bool WriteTargetBeamGraphs( assetSet_t &assets, const idStr &title, bool 
 				return false;
 			}
 			if ( lines[ i ] ) {
-				BossLine( effect, stage, i, material, endpoint[ i ], nullptr );
+				RunnerLine( effect, stage, i, material, endpoint[ i ], nullptr, false );
 			} else {
 				RunnerParticle( effect, stage, i, material, false );
 			}

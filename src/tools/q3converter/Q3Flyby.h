@@ -17,6 +17,15 @@ constexpr bool RunnerSoundPulse( float low, float high ) {
 	return low >= 0 && low <= 1 && high >= 0 && high <= 1;
 }
 
+// snd_dma's SOUND_FULLVOLUME changes in Outcast MP. Only the two
+// campaign schedulers dispatch FX_SND_LESS_ATTENUATION.
+constexpr int RunnerFullVolume( bool academy, bool multiplayer, bool less ) {
+	if ( multiplayer ) {
+		return academy ? 256 : 80;
+	}
+	return less ? ( academy ? 5 : 8 ) * 256 : 256;
+}
+
 inline bool FighterTrain( const entityView_t &entities, int i ) {
 	// SP_func_train installs the fighter as modelindex2 on the TIE flag,
 	// independently of the model2 string. The train still owns the route.

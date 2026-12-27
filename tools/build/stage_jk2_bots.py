@@ -92,6 +92,9 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     previous = publish_arena_sound_file(installed, receipt, title, "deployables") if receipt.exists() else {}
     model = f"models/{title}/deployables/testboom.md3"
     flags = [f"models/{title}/deployables/{color}_flag.md3" for color in ("r", "b")]
+    if title == "jk2":
+        flags.extend(f"models/jk2/deployables/{color}_flag_ysal{suffix}.md3"
+                     for color in ("r", "b") for suffix in ("", "_pickup"))
     orbit = [f"models/{title}/deployables/{kind}{power}.md3"
              for kind in ("orbit", "pickup") for power in range(18)]
     gear = ["def/jk3mp_jetpack.def", "models/jk3/deployables/jetpack.md5mesh"] if title == "jk3" else []

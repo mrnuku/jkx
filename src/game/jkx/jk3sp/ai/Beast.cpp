@@ -4,6 +4,7 @@
 #include "Beast.h"
 #include "EffectLoop.inl"
 #include "BeastContact.h"
+#include "../Character.h"
 #include "../../entity/SeveredLimb.h"
 #include "../../combat/HitRegion.h"
 #include "../../weapon/SpecialContact.h"
@@ -147,8 +148,11 @@ int jkxBeast::Play( const char *name ) {
 	return animator.AnimLength( clip );
 }
 
-bool jkxBeast::Playing( const char *name ) const {
-	return !idStr::Icmp( spawnArgs.GetString( "beastPose" ), name );
+bool jkxBeast::Playing( const char *name ) {
+	// Wampa_Attack and Rancor_CheckAnimDamage test the current legsAnim.
+	// A scripted full-body replacement can outlive the original damage timer.
+	return !idStr::Icmp( spawnArgs.GetString( "beastPose" ), name ) &&
+		   !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), name );
 }
 
 void jkxBeast::DropPose( ) {
@@ -187,8 +191,18 @@ void jkxBeast::Toss( idActor &target, float power, float strength, bool chance )
 }
 
 bool jkxBeast::Hold( idActor &target ) {
-	if ( HeldVictimJK3( ) || !jkx::BeastGrabClassJK3( target.spawnArgs.GetString( "npc_class" ) ) ||
-		 !CaptureVictimJK3( target, "*r_hand" ) ) {
+	if ( !jkx::BeastGrabClassJK3( target.spawnArgs.GetString( "npc_class" ) ) ) {
+		return false;
+	}
+	// Rancor_Swing can clear a swallowed victim for a new grab. A victim
+	// still in the hand keeps the slot and the swing becomes a slap.
+	if ( idActor *held = HeldVictimJK3( ) ) {
+		if ( !jkx::ReplaceSwallowedJK3SP( Wampa( ), spawnArgs.FindKey( "clearGrabbed" ) != NULL, held == &target ) ) {
+			return false;
+		}
+		ReleaseVictimJK3( );
+	}
+	if ( !CaptureVictimJK3( target, "*r_hand" ) ) {
 		return false;
 	}
 	// Only the first pickup of a newly acquired player gets a reprieve.
@@ -484,7 +498,8 @@ void jkxBeast::CheckContacts( ) {
 		if ( !first ) {
 			BeastImpact( spawnArgs, *held, "snd_chomp" );
 		}
-		if ( jkx::RancorSwallowCutJK3SP( first, held->health ) ) {
+		const bool cut = jkx::RancorSwallowCutJK3SP( first, held->health );
+		if ( cut ) {
 			SeverVictim( *held, jkx::HL_WAIST );
 			held->Damage( this, this, vec3_origin, "damage_beast_crush", held->health + 1000, INVALID_JOINT );
 			jkx::MonsterPoseJK3( *held, "BOTH_SWIM_IDLE1" );
@@ -492,7 +507,13 @@ void jkxBeast::CheckContacts( ) {
 		if ( first ) {
 			BeastImpact( spawnArgs, *held, "snd_swipe" );
 			spawnArgs.SetInt( "attack_dmg2", now + 1350 );
-		} else {
+		}
+		// Both lethal contacts post EV_JUMP on the victim. CG_EntityEvent
+		// resolves *jump1 from that actor's bank, even after the death pose.
+		if ( cut ) {
+			jkx::PlayAnimationVoice( *held, "snd_jk3frame_0_jump1", 0 );
+		}
+		if ( !first ) {
 			CaptureVictimJK3( *held, "*head_mouth" );
 			spawnArgs.SetInt( "clearGrabbed", now + 2600 );
 		}

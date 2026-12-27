@@ -28,21 +28,8 @@ static bool SpraySounds( flybyMedia_t &media, const runnerStage_t &stage ) {
 		 !RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ) {
 		return false;
 	}
-	// Outcast CHAN_LESS_ATTEN starts falling off at 8 * 256, then
-	// attenuates by 0.0008 per unit. OpenJK later shortened that range.
-	media.sounds += "sound/" + media.root + "_shot\n{\nminDistance 2048\nmaxDistance 3298\n";
-	for ( int i = 0; i < stage.refCount; ++i ) {
-		assetReference_t source;
-		idStr			 sample;
-		if ( !ResolveIcarusSound( media.assets, stage.refs[ i ], source ) ||
-			 !BindRetailSound( media.assets, source, sample, media.owned, 1024u * 1024u, &media.output,
-							   &media.work ) ) {
-			return false;
-		}
-		media.sounds += sample + "\n";
-	}
-	media.sounds += "}\n";
-	return true;
+	return RunnerAudio( media.assets, media.root + "_shot", stage.refs, stage.refCount, false, true, media.sounds,
+						media.work, media.output, media.owned );
 }
 
 static void RunnerCull( idStr &fx, const runnerStage_t &stage ) {
@@ -117,7 +104,7 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 		RunnerSound( media.effects, stages[ 1 ], root + "_shot" );
 	}
 	media.effects += "}\n";
-	return media.Publish( );
+	return media.Publish( true );
 }
 
 static void RunnerSpriteMotion( idStr &fx, const runnerStage_t &stage, bool multiplayer ) {
@@ -158,6 +145,48 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 		fx += va( "%s ( %g %g %g %g ) ", stage.radial ? "ravenRadial" : "ravenSphere", stage.radius[ 0 ],
 				  stage.radius[ 1 ], stage.height[ 0 ], stage.height[ 1 ] );
 	}
+}
+
+static void RunnerLine( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool trace,
+						const idStr *alternates, bool multiplayer ) {
+	RunnerBurst( fx, stage, "line", i );
+	fx += "locked\n";
+	if ( stage.electricity ) {
+		fx += va( "electricity { ravenStep 16 intensity %g,%g jitterRate 60 jitterSize 3,7,7 ", stage.intensity[ 0 ],
+				  stage.intensity[ 1 ] );
+		if ( stage.taper ) {
+			fx += "taper ";
+		}
+		if ( stage.grow ) {
+			fx += "grow ";
+		}
+		if ( stage.branch ) {
+			fx += "branch ";
+		}
+	} else {
+		fx += "line { ";
+	}
+	fx += va( "duration %g,%g blend add material \"%s\"\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
+			  material.c_str( ) );
+	for ( int j = 1; j < stage.refCount; ++j ) {
+		fx += va( "ravenMaterial \"%s\"\n", alternates[ j - 1 ].c_str( ) );
+	}
+	RunnerSpriteMotion( fx, stage, multiplayer );
+	fx += "start { ";
+	RunnerVector( fx, "position", stage.origin );
+	if ( trace ) {
+		fx += "length { line 0,0,0,0,0,0 useEndOrigin } ";
+	} else {
+		RunnerVector( fx, "length", stage.origin2 );
+	}
+	fx += va( "size { box %g,%g } fade { box %g,%g } ", stage.size[ 0 ], stage.size[ 1 ], stage.fade[ 0 ],
+			  stage.fade[ 1 ] );
+	RunnerVector( fx, "tint", stage.tint );
+	fx += "} motion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\nend { ";
+	fx += va( "size { box %g,%g } fade { box %g,%g } ", stage.sizeEnd[ 0 ], stage.sizeEnd[ 1 ], stage.fadeEnd[ 0 ],
+			  stage.fadeEnd[ 1 ] );
+	RunnerVector( fx, "tint", stage.tintEnd );
+	fx += "} } }\n";
 }
 
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,
@@ -371,5 +400,5 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 		}
 		fx += "}\n";
 	}
-	return media.Publish( );
+	return media.Publish( true );
 }

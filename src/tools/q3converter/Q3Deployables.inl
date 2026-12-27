@@ -60,8 +60,10 @@ static bool DeployableTexture( flybyMedia_t &media, const char *name, const char
 // CG_PlayerFlag uses a different scale from the standing pickup. Keep
 // Q4's joint and entity transforms orthonormal by scaling the MD3 frames.
 static bool ExportCarriedFlags( flybyMedia_t &media ) {
-	static const char *const skins[] = { "flag_post", "flag", "flag2" };
-	for ( const char *skin : skins ) {
+	static const char *const skins[] = { "flag_post", "flag", "flag2", "ysalimari" };
+	const bool				 outcast = !outputNamespace.academy;
+	for ( int i = 0; i < ( outcast ? 4 : 3 ); ++i ) {
+		const char *skin = skins[ i ];
 		if ( !DeployableTexture( media, skin, "models/map_objects/mp/" ) ) {
 			return false;
 		}
@@ -69,8 +71,11 @@ static bool ExportCarriedFlags( flybyMedia_t &media ) {
 		media.materials += shader + "\n{\nnoShadows\ntwoSided\ndiffusemap textures/" + shader + ".jpg\n}\n";
 	}
 	const idStr pole = media.root + "/flag_post";
-	for ( int i = 0; i < 2; ++i ) {
-		const char		*file = i ? "/b_flag.md3" : "/r_flag.md3";
+	const idStr lizard = media.root + "/ysalimari";
+	for ( int i = 0; i < ( outcast ? 4 : 2 ); ++i ) {
+		const bool		 capture = i >= 2;
+		const idStr		 stem	 = idStr( i & 1 ? "/b_flag" : "/r_flag" ) + ( capture ? "_ysal" : "" );
+		const idStr		 file	 = stem + ".md3";
 		assetReference_t source;
 		idList<byte>	 bytes;
 		if ( !media.assets.Find( idStr( "models/flags" ) + file, source ) ||
@@ -79,10 +84,21 @@ static bool ExportCarriedFlags( flybyMedia_t &media ) {
 			return false;
 		}
 		media.work -= media.assets.Diagnostic( ).references;
-		const idStr			 cloth = media.root + "/" + skins[ i + 1 ];
+		const idStr			 cloth = media.root + "/" + skins[ ( i & 1 ) + 1 ];
 		idList<const char *> shaders;
 		shaders.Append( pole.c_str( ) );
 		shaders.Append( cloth.c_str( ) );
+		if ( capture ) {
+			// CG_RegisterItemVisuals uses world_model[1] for both the stand
+			// and dropped item. Preserve the same 0.7 scale as the CTF map export.
+			shaders.Append( lizard.c_str( ) );
+			idList<byte> pickup = bytes;
+			if ( !BindMd3Frames( pickup, shaders, 0.7f ) ||
+				 !PublishSceneMedia( "models/" + media.root + stem + "_pickup.md3", pickup.Ptr( ), pickup.Num( ),
+									 media.output, media.owned ) ) {
+				return false;
+			}
+		}
 		if ( !BindMd3Frames( bytes, shaders, 0.5f ) || !PublishSceneMedia( "models/" + media.root + file, bytes.Ptr( ),
 																		   bytes.Num( ), media.output, media.owned ) ) {
 			return false;

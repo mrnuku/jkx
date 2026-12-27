@@ -434,7 +434,13 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 			// in) carry a global shader, which heard from across a Horde arena
 			// gave every arrival away from everywhere; in multiplayer they fall
 			// off from the effect like every other sound.
-			const int localFlag = (game != NULL && game->IsMultiplayer()) ? (SSF_LOCAL_ONLY | (effect->GetAmbient() ? SSF_MP_AMBIENT : 0)) : 0;
+			// Academy's portal pass calls PlayLocalSound. SSF_LOCAL_ONLY
+			// would strip SSF_GLOBAL from the channel in StartSound.
+			const int localFlag = openq4::bse::RavenPortalSound( st->GetRavenBurst( ), effect->GetLightViewID( ) )
+									  ? SSF_GLOBAL | SSF_NO_OCCLUSION
+								  : ( game && game->IsMultiplayer( ) )
+									  ? SSF_LOCAL_ONLY | ( effect->GetAmbient( ) ? SSF_MP_AMBIENT : 0 )
+									  : 0;
 			// Retail's four-argument start: effect sounds slow down with the effect
 			// in slow motion, like every other world sound.
 			if (!st->GetSoundLooping()) {

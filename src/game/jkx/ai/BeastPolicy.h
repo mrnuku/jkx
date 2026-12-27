@@ -11,9 +11,9 @@ inline bool BeastStaggerClassJK3( const char *kind ) {
 }
 
 inline bool BeastGrabClassJK3( const char *kind ) {
-	static const char *const excluded[] = { "galakmech", "gonk",		 "r2d2",   "r5d2",	 "mark1",
-											"mark2",	 "mouse",		 "probe",  "seeker", "remote",
-											"sentry",	 "interrogator", "vehicle" };
+	static const char *const excluded[] = { "galakmech", "galak_mech", "gonk",		   "r2d2",	 "r5d2",
+											"mark1",	 "mark2",	   "mouse",		   "probe",	 "seeker",
+											"remote",	 "sentry",	   "interrogator", "vehicle" };
 	for ( const char *name : excluded ) {
 		if ( !idStr::Icmp( kind, name ) ) {
 			return false;

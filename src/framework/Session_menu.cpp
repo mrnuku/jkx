@@ -9316,6 +9316,10 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 						OpenRetainedControlsRoute( );
 					} else {
 						HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );
+						if ( route == "loadGame" && retainedPagePending && IsRetainedLoadPage( retainedPagePending ) ) {
+							retainedPagePending->SetStateInt( "jk.load", jaden ? 3 : 2 );
+							retainedPagePending->StateChanged( common->GetPresentationTime( ) );
+						}
 					}
 				}
 				return;
@@ -9565,6 +9569,8 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		}
 		page->StateChanged( common->GetPresentationTime() );
 	} else {
+		// The same document serves the stock browser and both campaign menus.
+		page->SetStateInt( "jk.load", 0 );
 		PublishRetainedLoadPage( page, 0, NULL );
 	}
 	retainedHandoffUntil = common->GetPresentationTime() + RETAINED_PAGE_HANDOFF_MSEC;
@@ -9720,7 +9726,14 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 	idStrList files;
 	idList<fileTIME_T> times;
 	GetSaveGameList( files, times );
-	struct entry_t { idStr slot, name, location; ID_TIME_T stamp; };
+
+	struct entry_t {
+		idStr	  slot;
+		idStr	  name;
+		idStr	  location;
+		ID_TIME_T stamp;
+		bool	  automatic;
+	};
 	std::vector<entry_t> entries;
 	for ( int i = 0; i < times.Num(); ++i ) {
 		entry_t entry;
@@ -9729,6 +9742,7 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 		sessionMenuSaveDescription_t description;
 		const bool described = Session_MenuReadSaveDescription( entry.slot, description );
 		const bool automatic = described && ( description.noOverwrite || description.screenshot.Length() > 0 );
+		entry.automatic						   = described && description.noOverwrite;
 		if ( ( filter == 1 && automatic ) || ( filter == 2 && !automatic ) ) continue;
 		Session_RetainedSaveLabel( entry.slot, description, described, entry.name, entry.location );
 		entries.push_back( entry );
@@ -9744,7 +9758,13 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 	retainedLoadTimes.Clear();
 	retainedLoadNames.Clear();
 	retainedLoadLocations.Clear();
-	for ( const auto &entry : entries ) {
+	// UI_Loadgame separates the automatic resume target from the selected row.
+	// Q4 rotates checkpoints and also keeps a level-start autosave.
+	int resume = -1;
+	for ( const entry_t &entry : entries ) {
+		if ( entry.automatic && ( resume < 0 || entry.stamp > retainedLoadTimes[ resume ] ) ) {
+			resume = retainedLoadSlots.Num( );
+		}
 		retainedLoadSlots.Append( entry.slot );
 		retainedLoadTimes.Append( entry.stamp );
 		retainedLoadNames.Append( entry.name );
@@ -9756,6 +9776,9 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 	retainedSaveGeneration = retainedSaveGeneration == 2147483647 ? 1 : retainedSaveGeneration + 1;
 	gui->SetStateInt( "browser.generation", retainedSaveGeneration );
 	gui->SetStateString( "browser.context", va( "%d", retainedSaveGeneration ) );
+	if ( gui == guiRetainedLoad ) {
+		gui->SetStateInt( "jk.resume", resume );
+	}
 	gui->SetStateInt( "browser.total", times.Num() );
 	gui->SetStateInt( "browser.sort", sort );
 	gui->SetStateInt( "browser.filter", filter );
@@ -9902,6 +9925,25 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 #ifndef ID_DEDICATED
 	if ( RefreshRetainedSaveList( gui, request ) ) return;
 	const int count = retainedLoadSlots.Num();
+	if ( !idStr::Icmp( request, "campaignMenu" ) && !mapSpawned && gui->State( ).GetInt( "jk.load" ) &&
+		 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+		const idStr route = gui->State( ).GetString( "jk.route" );
+		if ( route != "exit" && route != "controls" && route != "settings" ) {
+			return;
+		}
+		ReturnRetainedPage( );
+		if ( guiRetainedHome && guiActive == guiMainMenu ) {
+			if ( route == "exit" ) {
+				guiRetainedHome->HandleNamedEvent( "exitModalShow" );
+			} else if ( route == "controls" ) {
+				OpenRetainedControlsRoute( );
+			} else {
+				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
+			}
+		}
+		return;
+	}
 	if ( !idStr::Icmp( request, "loadBack" ) ) {
 		ReturnRetainedPage();
 		return;

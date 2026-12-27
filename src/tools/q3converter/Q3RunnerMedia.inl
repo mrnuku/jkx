@@ -14,6 +14,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		TRACTOR,
 		SHIELD,
 		EXPLOSION,
+		SPARK,
 		ION,
 		ION_EXPLOSION,
 		SHOT_SPRAY,
@@ -71,7 +72,10 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "probehead", PROBE_HEAD, true, false },
 												{ "chunks/probehead", PROBE_HEAD, false, true },
 												{ "cinematics/tiny_tractor_beam", TRACTOR, false, true },
-												{ "ships/tractor_beam", TRACTOR, false, true } };
+												{ "ships/tractor_beam", TRACTOR, false, true },
+												{ "spark", SPARK, true, false },
+												{ "sparks/spark", SPARK, false, true },
+												{ "sparks/bluesparks_w_sound", SPARK, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -126,8 +130,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					ok = IonExplosionEffect( assets, root, sounds, materials, work, output, owned ) &&
 						 PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ),
 											output, owned ) &&
-						 PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output,
-											owned );
+						 PublishSceneMedia( RunnerSoundBank( root ), sounds.c_str( ), sounds.Length( ), output, owned );
 					break;
 				}
 				case PARTICLES:
@@ -151,9 +154,11 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 				case SHIELD:
 					ok		= ExportRunnerSky( assets, root, entry.graph == DOME, work, output, owned );
 					break;
+				case SPARK:
 				case EXPLOSION:
 				case ION:
-					ok = ExportRunnerExplosion( assets, root, entry.graph == ION, work, output, owned );
+					ok = ExportRunnerExplosion( assets, root, entry.path, entry.graph == ION, multiplayer, work, output,
+												owned );
 					break;
 			}
 			if ( !ok ) {

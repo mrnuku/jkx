@@ -254,3 +254,171 @@ def _creation(doc, rect, image, navigation):
         art.extend([("sabermenu_box_top", x, 66, 219, 60), ("sabermenu_box_bottom", x, 126, 219, 60)])
     return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 48, 440, 20)], saber,
                            "weapon-cycle", "jkSaberEscape")]
+
+
+
+def load_browser(doc, rows, chosen, root):
+    """Retail loadgame.menu layouts over the session's guarded save window."""
+    from build_retained_screens import objectives_scrollbar
+
+    doc.state["jk.load"] = {"type": "number", "initial": 0}
+    doc.state["jk.route"] = {"type": "string", "initial": ""}
+    doc.session("campaignMenu", "campaignMenu")
+    doc.state["jk.resume"] = {"type": "number", "initial": -1}
+    doc.session("checkpoint", "loadSave")
+    doc.actions["checkpoint"]["arguments"].update(index=_s("jk.resume"), generation=_s("browser.generation"))
+    ja = _eq(_s("jk.load"), 3)
+    active = _not(_eq(_s("jk.load"), 0))
+
+    def rect(x, y, w, h):
+        return absolute(left=x * 1.5, top=y * 1.5, width=w * 1.5, height=h * 1.5)
+
+    visibility = set()
+
+    def shown(name, condition):
+        visibility.add(name)
+        doc.bind(name + ".shown", name, "display", _sel(condition, "block", "none"))
+
+    def caption(name, key, props, ink, size=19):
+        return label(name, key, {**props, **typeface("profont", size, 24, ink),
+                                 "white-space": keyword("nowrap"), "overflow": keyword("hidden"),
+                                 "text-align": keyword("center"), "pointer-events": keyword("none")})
+
+    for name in ("load-stage", "load-backing"):
+        shown(name, _not(active))
+    parts = []
+    for academy in (False, True):
+        title = "jk3" if academy else "jk2"
+        prefix = title + "-load-"
+        visible = _and(active, ja if academy else _not(ja))
+        ink = [1, .682, 0, 1] if academy else [.65, .65, 1, 1]
+
+        def art(name, material, box):
+            node = picture(prefix + name, "", {**box, "pointer-events": keyword("none")}, fit="fill")
+            doc.bind(node["id"] + ".art", node["id"], "image",
+                     _sel(visible, "q4-decl/" + title + "/controls/" + material, ""))
+            return node
+
+        layers = [
+            ("main_background", 0, 0, 640, 480), ("jediacademy", 107, 8, 428, 112),
+            ("menu_boxes_left", 0, 50, 320, 160), ("menu_boxes_right", 320, 50, 320, 160),
+            ("menu_blendbox", 100, 164, 440, 16),
+        ] if academy else [
+            ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
+            ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600),
+            ("menu_line", 125, 136, 500, 4), ("menu_blendbox", 150, 145, 450, 16),
+        ]
+        nodes = [art(name, name, rect(*box)) for name, *box in layers]
+        load = "#str_91210002" if academy else "#str_90070000"
+        nodes.append(caption(prefix + "title", load, rect(*layers[-1][1:]), [1, 1, 1, 1]))
+
+        def button(route, key, x, y, w=130, h=24):
+            name = prefix + route
+            guarded = route in ("save", "delete", "checkpoint")
+            glow = art(route + "-glow", "menu_blendbox2" if guarded else "menu_buttonback", {**FULL, "opacity": number(0)})
+            text = caption(name + "-label", key, {**FULL, "margin-top": length((h * 1.5 - 24) / 2)}, ink)
+            states = doc.states(name, {
+                state: [(glow["id"], "opacity", number(1 if hot else 0)),
+                        (text["id"], "color", colour([1, 1, 1, 1] if hot else ink[:3] + [.35 if state == "disabled" else 1]))]
+                for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+            })
+            control = {"role": "button", "label": key, "states": states}
+            if guarded:
+                control["context"] = _s("browser.context" if route == "checkpoint" else "load.context")
+                available = {"op": ">=", "args": [_s("jk.resume"), 0]} if route == "checkpoint" else chosen
+                doc.bind(name + ".enabled", name, "enabled", available)
+            if route in ("controls", "settings", "exit"):
+                control["event"] = name
+                doc.events[name] = [{"op": "setState", "values": {"jk.route": route}},
+                                    {"op": "action", "action": "campaignMenu"}]
+            elif route == "delete":
+                control["event"] = "deleteRequested"
+            else:
+                control["action"] = route
+            nodes.append(group(name, rect(x, y, w, h), [glow, text], control=control))
+
+        x = (7, 170, 340, 502) if academy else (115, 245, 375, 505)
+        y = 126 if academy else 115
+        button("newGame", "#str_200000", x[0], y)
+        nodes.append(art("current", "menu_buttonback", rect(x[1], y, 130, 24)))
+        nodes.append(caption(prefix + "load", "#str_91209402" if academy else "#str_90069402",
+                             rect(x[1], y + 4, 130, 16), [1, 1, 1, 1]))
+        button("controls", "#str_91209404" if academy else "#str_90069404", x[2], y)
+        button("settings", "#str_91209406" if academy else "#str_90069406", x[3], y)
+        button("exit", "#str_91209408" if academy else "#str_90069408", 255 if academy else 115, 444)
+        button("back", "#str_91210000" if academy else "#str_230045", 59 if academy else 255, 444)
+        button("save", load, 440, 360 if academy else 350, 190 if academy else 175, 20 if academy else 25)
+        button("delete", "#str_91210004" if academy else "#str_90070003", 440, 385 if academy else 375, 175, 25)
+        button("checkpoint", "#str_91210006" if academy else "#str_90070005", 440, 410 if academy else 400, 175, 25)
+        name = prefix + "art"
+        parts.append(group(name, FULL, nodes))
+        shown(name, visible)
+
+    shot = picture("jk-shot", "", rect(435, 190, 180, 135), fit="fill")
+    doc.bind("jk-shot.image", "jk-shot", "image", _sel(_and(active, chosen), _s("load.shot"), ""))
+    doc.bind("jk-shot.top", "jk-shot", "top", _sel(ja, 300, 285))
+    parts.append(shot)
+    cells = []
+    for i in range(rows):
+        ident = "jk-slot-" + str(i)
+        field = "load.row" + str(i)
+        slot = {"op": "+", "args": [_s("load.first"), i]}
+        selected = _eq(_s("load.selected"), slot)
+        shown(ident, {"op": "<", "args": [slot, _s("load.count")]})
+        bar = group(ident + "-bar", {**FULL, "background-color": colour([.25, .48, .85, .58])})
+        shown(bar["id"], selected)
+        children = [bar]
+        for prop, left, width in (("name", 1, 150), ("location", 153, 113)):
+            label_id = ident + "-" + prop
+            children.append(caption(label_id, "#str_200001", {**rect(left, 0, width, 16)},
+                                    [.63, .63, .98, 1], 17))
+            children[-1]["properties"]["text-align"] = keyword("left")
+            if prop == "location":
+                doc.bind(label_id + ".width", label_id, "width", _sel(ja, 282, 169.5))
+            doc.bind(label_id + ".text", label_id, "text", _s(field + "." + prop))
+        states = doc.states(ident, {
+            state: [(ident, "background-color", colour([.34, .41, .67, .45 if hot else 0]))]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        cells.append(group(ident, {"position": keyword("relative"), "background-color": colour([0, 0, 0, 0]), "height": length(24), "width": length(100, "%")},
+                           children, control={"role": "button", "label": "#str_200001", "event": "loadRow" + str(i),
+                                              "context": _s(field + ".context"), "states": states}))
+    cells.append(caption("jk-no-saves", "#str_231100", rect(0, 8, 266, 16), [1, 1, 1, 1]))
+    shown("jk-no-saves", _eq(_s("load.count"), 0))
+    parts.append(group("jk-list", {**rect(145, 190, 269, 230), "overflow": keyword("auto"),
+                                   "background-color": colour([0, 0, .5, .25])}, cells))
+    for prop, a, b in (("left", 40, 145), ("top", 200, 190), ("width", 344, 269), ("height", 190, 230)):
+        doc.bind("jk-list." + prop, "jk-list", prop, _sel(ja, a * 1.5, b * 1.5))
+    parts.append(objectives_scrollbar(doc, "jk-scroll", "jk-list", "9299ff", "ffffff", 621, 285, 345,
+                                      line_step=24, key="#str_200001"))
+    for prop, a, b in (("left", 384, 414), ("top", 200, 190), ("height", 190, 230)):
+        doc.bind("jk-scroll." + prop, "jk-scroll", prop, _sel(ja, a * 1.5, b * 1.5))
+    for action, key, x, condition in (
+            ("newer", "#str_231425", 405, {"op": ">", "args": [_s("load.first"), 0]}),
+            ("older", "#str_231426", 510, {"op": "<", "args": [{"op": "+", "args": [_s("load.first"), rows]}, _s("load.count")]})):
+        name = "jk-" + action
+        parts.append(group(name, {**rect(x, 444, 103, 24), "opacity": number(.7)}, [
+            caption(name + "-label", key, FULL, [1, 1, 1, 1])], control={"role": "button", "label": key, "action": action,
+                   "states": doc.states(name, {s: [(name, "opacity", number(.7 if s == "default" else 1))]
+                                                 for s in ("default", "hover", "focus", "pressed", "disabled")})}))
+        shown(name, condition)
+    parts.append(caption("jk-load-error", "#str_200001", rect(110, 423, 300, 19), [1, .75, .5, 1], 16))
+    doc.bind("jk-load-error.text", "jk-load-error", "text", _s("load.error"))
+    for event, slot in (("onActivate", 0), ("pagedOlder", 0), ("pagedNewer", rows - 1)):
+        doc.events[event].append({"op": "if", "condition": active, "then": [
+            {"op": "if", "condition": ja, "then": [{"op": "focus", "control": "jk3-load-back"}],
+             "else": [{"op": "focus", "control": "jk2-load-back"}]},
+            {"op": "if", "condition": chosen, "then": [{"op": "focus", "control": "jk-slot-" + str(slot)}]}]})
+    def declare_visibility(node):
+        if node["id"] in visibility:
+            node["properties"] = {"display": keyword("block"), **node["properties"]}
+        for child in node.get("children", ()):
+            declare_visibility(child)
+
+    declare_visibility(root)
+    for part in parts:
+        declare_visibility(part)
+    shown("jk-load-panel", active)
+    frame = group("jk-load-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                                    "margin-left": length(-480), "overflow": keyword("hidden")}, parts)
+    return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [frame])

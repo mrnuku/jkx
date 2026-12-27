@@ -77,6 +77,10 @@ struct ModelHost final:Host {
 	}
 
 	bool ReadCVar( const std::string &name, std::size_t, StateValue &value ) override {
+		if ( name == "ui_retainedSoftFocus" || name == "ui_retainedReducedMotion" ) {
+			value = false;
+			return true;
+		}
 		if ( name == "sys_lang" ) {
 			value = std::string( "english" );
 			return true;
@@ -232,9 +236,38 @@ static void ClassicRuntime( const char *path ) {
 	std::vector<Diagnostic> diagnostics;
 	const bool				loaded = runtime.Initialize( ) && runtime.LoadDocument( source, path, diagnostics );
 	for ( const Diagnostic &d : diagnostics ) {
-		std::fprintf( stderr, "%s: %s\n", path, d.message.c_str( ) );
+		std::fprintf( stderr, "%s %s: %s\n", path, d.pointer.c_str( ), d.message.c_str( ) );
 	}
 	Check( loaded, "Classic RmlUi document loads" );
+	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		std::string			  error;
+		Runtime::EventEffects effects;
+		Check( runtime.SetState( { { "jk.load", 2.0 } }, error, .1 ) && runtime.Frame( view, .1 ),
+			   "Outcast empty load page" );
+		Check( runtime.RunEvent( "jk2-load-controls", .15, effects, error ) && effects.actions.size( ) == 1 &&
+				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
+			   "Outcast load controls route" );
+		Check( runtime.SetState( { { "jk.load", 3.0 },
+								   { "load.count", 2.0 },
+								   { "load.selected", 0.0 },
+								   { "load.row0.name", std::string( "Save" ) },
+								   { "browser.generation", 73.0 } },
+								 error, .2 ) &&
+				   runtime.Frame( view, .2 ),
+			   "Academy populated load page" );
+		Check( runtime.RunEvent( "loadRow1", .25, effects, error ) && effects.actions.size( ) == 1 &&
+				   std::get<double>( runtime.GetState( ).at( "load.pick" ) ) == 1,
+			   "Classic row requests selection" );
+		Check( runtime.RunEvent( "deleteRequested", .3, effects, error ) && effects.actions.empty( ) &&
+				   std::get<double>( runtime.GetState( ).at( "load.deleteGeneration" ) ) == 73,
+			   "Classic deletion first confirms guarded generation" );
+		Check( runtime.RunEvent( "deleteModalHide", .4, effects, error ) &&
+				   runtime.SetState( { { "jk.load", 0.0 } }, error, .5 ) && runtime.Frame( view, .5 ),
+			   "Stock browser reused after confirmation" );
+	}
 	if ( std::string( path ).ends_with( "singleplayer.rui" ) ) {
 		Viewport view;
 		view.width	= 1280;

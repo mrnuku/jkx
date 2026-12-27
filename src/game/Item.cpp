@@ -2867,7 +2867,13 @@ void rvItemCTFFlag::Spawn () {
 			PostEventMS ( &EV_Remove, 0 );
 			return;
 	}
-	
+
+	if ( team != TEAM_MAX && jkx::CaptureYsalamiriMP( ) ) {
+		// CG_RegisterItemVisuals selects the second world model in CTY.
+		// The flag's pickup trigger and team stay on the native CTF item.
+		SetModel( team == TEAM_MARINE ? "models/jk2/deployables/r_flag_ysal_pickup.md3"
+									  : "models/jk2/deployables/b_flag_ysal_pickup.md3" );
+	}
 	if ( dropped ) {
 		if ( !gameLocal.isClient ) {
 			((rvCTFGameState*)gameLocal.mpGame.GetGameState())->SetFlagState( team, FS_DROPPED );

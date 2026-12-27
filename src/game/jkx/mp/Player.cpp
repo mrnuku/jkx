@@ -4410,8 +4410,7 @@ void jkx::viewTint_t::Draw( int now, bool thirdPerson, bool raging, bool recover
 bool jkxMultiplayerPlayer::HasYsalamiri( ) const {
 	const bool red	= PowerUpActive( POWERUP_CTF_MARINEFLAG );
 	const bool blue = PowerUpActive( POWERUP_CTF_STROGGFLAG );
-	return jkx::YsalamiriMP( jkx::TimedPowerupActiveMP( gameLocal.time, ysalamiriUntil ),
-							 ( red || blue ) && jkx::CaptureYsalamiriMP( ), red, blue );
+	return jkx::YsalamiriMP( HasTimedYsalamiriMP( ), ( red || blue ) && jkx::CaptureYsalamiriMP( ), red, blue );
 }
 
 void jkxMultiplayerPlayer::DrawScreenTintsMP( bool thirdPerson ) {
@@ -8061,8 +8060,8 @@ bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::aren
 		case jkx::arenaItemType_t::ARMOR:
 			return jkx::ArenaArmorGain( academy, inventory.armor, inventory.maxHealth, definition ) != 0;
 		case jkx::arenaItemType_t::POWERUP:
-			return jkx::CanGrabPowerupMP( definition.tag[ academy ], HasYsalamiri( ), spawnArgs.GetInt( "force_side" ),
-										  gameLocal.isServer );
+			return jkx::CanGrabPowerupMP( definition.tag[ academy ], HasTimedYsalamiriMP( ),
+										  spawnArgs.GetInt( "force_side" ), gameLocal.isServer );
 		case jkx::arenaItemType_t::HOLDABLE:
 			if ( item == "item_medpac" ) {
 				return !predicted.medpac;

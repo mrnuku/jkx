@@ -93,21 +93,27 @@ static bool ExportArenaGear( flybyMedia_t &media ) {
 		}
 	}
 	const idStr texture = "textures/" + media.root + "/";
-	const char *names[] = { "ysalamiri", "boon", "light", "dark" };
-	for ( int i = 0; i < 4; ++i ) {
-		const idStr map	  = "map " + texture + images[ Min( i, 2 ) ] + ".jpg\n";
+	const char *names[] = { "ysalamiri", "boon", "light", "dark", "ysalired", "ysaliblue" };
+	for ( int i = 0; i < ( outputNamespace.academy ? 4 : 6 ); ++i ) {
+		const bool	shell = !i || i >= 4;
+		const idStr map	  = "map " + texture + images[ shell ? 0 : Min( i, 2 ) ] + ".jpg\n";
 		const char *blend = i == 3 ? "blend gl_zero, gl_one_minus_src_color\n" : "blend add\n";
 		media.materials += media.root + "/" + names[ i ] + "\n{\nnoShadows\ntranslucent\ntwoSided\n";
 		for ( int pass = 0; pass < 2; ++pass ) {
 			media.materials += "{\n" + map + blend;
-			if ( !i ) {
+			if ( i == 4 ) {
+				media.materials += pass ? "color 0.3,0,0,1\n" : "color 0.4,0,0,1\n";
+			} else if ( i == 5 ) {
+				media.materials += pass ? "color 0.1,0.1,0.4,1\n" : "color 0,0,0.3,1\n";
+			} else if ( !i ) {
 				media.materials += "color 0.2,0.2,0,1\n";
 			} else if ( i == 3 ) {
 				media.materials += pass ? "rgb 0.75 + sinTable[time] * 0.25\n" : "rgb 0.7\n";
 			} else {
 				media.materials += pass ? va( "rgb 0.2 + sinTable[time] * %g\n", i == 1 ? 0.1 : 0.05 ) : "rgb 0.2\n";
 			}
-			media.materials += va( "rotate time * %.9g\n}\n", ( pass ? ( i ? 7 : 18 ) : ( i ? -10 : -30 ) ) / 360.0 );
+			media.materials +=
+				va( "rotate time * %.9g\n}\n", ( pass ? ( shell ? 18 : 7 ) : ( shell ? -30 : -10 ) ) / 360.0 );
 		}
 		media.materials += "}\n";
 	}

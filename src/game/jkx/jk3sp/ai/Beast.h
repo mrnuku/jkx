@@ -21,7 +21,7 @@ private:
 	bool Mutant( ) const;
 	bool FastKill( const idEntity &victim ) const;
 	int Play( const char *name );
-	bool Playing( const char *name ) const;
+	bool Playing( const char *name );
 	bool Roar( );
 	void Strike( const char *joint, bool grab, bool smash, bool bite, bool backhand = false );
 	void Toss( idActor &target, float power, float strength, bool chance );

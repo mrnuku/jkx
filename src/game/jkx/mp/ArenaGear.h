@@ -6,6 +6,22 @@ constexpr float CarriedFlagPitchMP( float pitch ) {
 	return -pitch * 0.5f - 30.0f;
 }
 
+// CG_Player prefers the red flag over the blue flag and the timed
+// powerup. Ordinary CTF never changes a timed Ysalamiri's yellow shell.
+constexpr const char *YsalamiriShellMP( bool capture, bool red, bool blue ) {
+	return capture && red ? "ysalired" : capture && blue ? "ysaliblue" : "ysalamiri";
+}
+
+constexpr const char *FlagModelMP( bool academy, bool capture, bool red ) {
+	if ( academy ) {
+		return red ? "models/jk3/deployables/r_flag.md3" : "models/jk3/deployables/b_flag.md3";
+	}
+	if ( capture ) {
+		return red ? "models/jk2/deployables/r_flag_ysal.md3" : "models/jk2/deployables/b_flag_ysal.md3";
+	}
+	return red ? "models/jk2/deployables/r_flag.md3" : "models/jk2/deployables/b_flag.md3";
+}
+
 // EVENT_EQUIPMENT writes a short. The legacy fields use bits 0 through 10.
 constexpr int invulnerableGearMP = 1 << 11;
 

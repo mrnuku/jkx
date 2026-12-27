@@ -23,6 +23,12 @@ constexpr bool RavenInRange( float distanceSquared, float range ) {
 	return range == 0.0f || distanceSquared <= range * range;
 }
 
+// CFxScheduler plays sounds in the sky scene at the listener. Ordinary
+// first-person surfaces have a positive view ID and remain positional.
+constexpr bool RavenPortalSound( bool ravenPulse, int viewID ) {
+	return ravenPulse && viewID == -1;
+}
+
 constexpr bool RavenSpriteVisible( float forward, float distanceSquared, float nearSquared ) {
 	return forward >= 0.0f && distanceSquared >= nearSquared;
 }
