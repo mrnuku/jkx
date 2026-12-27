@@ -693,7 +693,7 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
     required.update(f"strings/{lang}_{title}mp_player.lang" for lang in ("english", "french", "german", "spanish"))
     sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":
-        sounds.add("sound/jk3/interface/esc.wav")
+        sounds.update(f"sound/jk3/interface/{cue}.wav" for cue in ("esc", "choose_head", "choose_color", "choose_torso"))
         sounds.add("sound/jk3/vehicles/common/impactalarm.wav")
         required.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
         required.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
@@ -708,7 +708,9 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
             images.update(f"{player}saber_{color}_{layer}" for color in ("red", "orange", "yellow", "green", "blue", "purple")
                           for layer in ("base.tga", "glow.jpg", "glow2.jpg"))
         else:
-            images.update(player + leaf for leaf in ("configforce.jpg", "custom_mp_default.jpg", "saberonly.jpg"))
+            images.update(player + leaf for leaf in ("configforce.jpg", "custom_mp_default.jpg", "saberonly.jpg",
+                                                       "menu_blendbox_base.jpg"))
+            images.update(f"textures/jk3/player_setup/scrollbar_arrow_{side}.tga" for side in ("left", "right"))
         images.update(f"textures/{title}/classic/{file}" for file in
                       ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
         images.update((f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",

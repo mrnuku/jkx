@@ -216,9 +216,10 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 	}
 	// Both main.menu and ingame.menu name WAVs while the shipped samples
 	// are MP3s. Outcast has no separate escape cue.
-	const char *const controls[] = { "menuroam", "button1", "esc" };
+	const char *const controls[] = { "menuroam", "button1", "esc", "choose_color", "choose_head", "choose_torso" };
 	for ( const char *control : controls ) {
-		if ( !outputNamespace.academy && !idStr::Icmp( control, "esc" ) ) {
+		if ( !outputNamespace.academy &&
+			 ( !idStr::Icmp( control, "esc" ) || !idStr::Icmpn( control, "choose_", 7 ) ) ) {
 			continue;
 		}
 		assetReference_t sample;

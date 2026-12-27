@@ -15,7 +15,7 @@ def check_languages(game):
     expected.update(f"#str_{90067100 + index}" for index in range(26))
     expected.update(f"#str_{91130400 + index}" for index in range(3))
     expected.update(f"#str_{91001012 + index}" for index in range(11))
-    expected.update(f"#str_{base + index}" for base, size in ((90068000, 39), (91208000, 40)) for index in range(size))
+    expected.update(f"#str_{base + index}" for base, size in ((90068000, 39), (91208000, 59)) for index in range(size))
     for stem in ("classic_datapad_text", "jk3_classic", "jk3_moves", "presentation", "jk3_presentation"):
         source = (game / f"def/{stem}.def").read_text(encoding="utf8")
         expected.update(re.findall(r'"(#str_\d+)"', source))
@@ -161,7 +161,10 @@ def check_text(batch, title):
             if stream.read(3) != b"\xff\xd8\xff":
                 raise ValueError(f"Invalid arena JPEG {path}")
     sounds = (batch / f"sound/{title}_arena.sndshd").read_text(encoding="utf8")
-    for cue in (("button1", "menuroam", "esc") if title == "jk3" else ("button1", "menuroam")):
+    controls = ["button1", "menuroam"]
+    if title == "jk3":
+        controls.extend(("esc", "choose_head", "choose_torso", "choose_color"))
+    for cue in controls:
         name = f"sound/{title}/interface/{cue}"
         if f"{name}\n{{\nglobal\n{name}.wav\n}}" not in sounds or (batch / f"{name}.wav").stat().st_size <= 44:
             raise ValueError(f"Missing menu cue {name}")
@@ -288,6 +291,57 @@ def check_setup_art(batch, title, fields):
             raise ValueError(f"Incorrect saber layers for {name}")
 
 
+CUSTOM_SPECIES = ("jedi_hf", "jedi_hm", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf")
+
+
+def check_custom_setup(batch, defs):
+    block = defs.split("entityDef jk3/hud/player_custom\n", 1)[1].split("}", 1)[0]
+    entries = re.findall(r'^"([^"]+)" "([^"]+)"$', block, re.M)
+    fields = {k.casefold(): v for k, v in entries}
+    names = [fields[f"item{i}"].casefold() for i in range(22)]
+    if len(fields) != len(entries) or fields["count"] != "22" or len(set(names)) != 22:
+        raise ValueError("Invalid Academy custom character menu")
+    for name in names:
+        if fields[name + "_name"].casefold() != name or len(fields[name + "_rect"].split()) != 4:
+            raise ValueError(f"Invalid Academy custom control {name}")
+    expected = {
+        "rect": "105 40 430 425", "character_rect": "376 125 200 225", "character_type": "ITEM_TYPE_MODEL",
+        "character_ischaracter": "1", "character_asset_model": "ui_char_model", "character_model_g2anim": "BOTH_WALK1",
+        "character_model_rotation": "50", "character_model_angle": "180", "character_model_fovx": "50",
+        "character_model_fovy": "50", "character_model_g2mins": "-30 -15 -14", "character_model_g2maxs": "20 15 30",
+        "speciesbut_feeder": "19", "speciesbut_cvar": "ui_char_model", "speciesbut_cvarstrlist": "feeder",
+        "speciescount": "6", "playerconfigtitle_background": "jk3/hud/player/menu_blendbox",
+    }
+    for i, species in enumerate(CUSTOM_SPECIES):
+        expected[f"species{i}"] = species
+        expected[f"species{i}_text"] = f"#str_{91208053 + i}"
+    for feeder, (item, group) in enumerate((("headlistbox", "heads"), ("torsolistbox", "torso"),
+                                             ("lowerlistbox", "lower"), ("colorbox", "tints")), 20):
+        expected[item + "_group"] = group
+        expected[item + "_feeder"] = str(feeder)
+        expected[item + "_horizontalscroll"] = "1"
+        expected[item + "_visible"] = "1" if feeder in (20, 23) else "0"
+        expected[item + "_rect"] = "122 146 292 48" if feeder == 23 else "122 248 292 93"
+        expected[item + "_elementwidth"] = expected[item + "_elementheight"] = "32" if feeder == 23 else "72"
+        if feeder != 23:
+            expected[item + "_playercolor"] = "1"
+    for item in ("speciesbut", "headbut", "torsobut", "legsbut", "backmenu_button", "applycurrent"):
+        glow = {"backmenu_button": "backbutton", "applycurrent": "applyjoinbutton"}.get(item, item + "_glow")
+        expected[glow + "_rect"] = fields[item + "_rect"]
+        expected[glow + "_background"] = "jk3/hud/player/menu_buttonback"
+        expected[glow + "_visible"] = "0"
+    for key, value in expected.items():
+        if fields.get(key) != value:
+            raise ValueError(f"Academy custom {key}: expected {value}, got {fields.get(key)}")
+    material = (batch / "materials/jk3/hud_text.mtr").read_text(encoding="utf8")
+    pictures = {v for k, v in fields.items() if k.endswith("_background")}
+    pictures.update(("jk3/player_setup/scrollbar_arrow_left", "jk3/player_setup/scrollbar_arrow_right"))
+    for name in pictures:
+        if f"{name}\n{{" not in material:
+            raise ValueError(f"Missing Academy custom material {name}")
+    return {v for v in fields.values() if v.startswith("#str_")}
+
+
 def check_player_setup(batch, title, defs):
     academy = title == "jk3"
     block = defs.split(f"entityDef {title}/hud/player_setup\n", 1)[1].split("}", 1)[0]
@@ -325,10 +379,16 @@ def check_player_setup(batch, title, defs):
     ids = {f"#str_{base + i}" for i in range(size)}
     if {v for v in fields.values() if v.startswith("#str_")} != ids:
         raise ValueError(f"{title} player setup labels")
+    if academy:
+        ids.update(check_custom_setup(batch, defs))
+        if ids != {f"#str_{base + i}" for i in range(59)}:
+            raise ValueError("Missing Academy custom player labels")
+    elif "/hud/player_custom" in defs:
+        raise ValueError("Unexpected Academy character customization in Outcast")
     for language in ("english", "french", "german", "spanish"):
         text = (batch / f"strings/{language}_{title}mp_player.lang").read_text(encoding="utf8")
         localized = re.findall(r'^"(#str_\d+)" (".*")$', text, re.M)
-        if len(localized) != size or {k for k, v in localized if json.loads(v) not in ("", "#same")} != ids:
+        if len(localized) != len(ids) or {k for k, v in localized if json.loads(v) not in ("", "#same")} != ids:
             raise ValueError(f"{language} {title} player setup label coverage")
     check_setup_art(batch, title, fields)
 
@@ -592,6 +652,14 @@ def check_media(game):
         bindings = re.findall(rf'"({title}/portraits/\S+)"', portraits)
         if not portrait_names or len(set(portrait_names)) != len(portrait_names) or sorted(portrait_names) != sorted(bindings):
             raise ValueError(f"Check {title} scoreboard portraits")
+        if title == "jk3":
+            for model in CUSTOM_SPECIES:
+                body = (game / f"def/jk3_character_{model}.def").read_text()
+                appearance = body.split(f"entityDef appearance_{model}\n", 1)[1].split("}", 1)[0]
+                for group in ("head", "torso", "lower"):
+                    parts = re.findall(rf'^"{group}_\d+" "(\w+)"$', appearance, re.M)
+                    if not parts or any(f"jk3/portraits/{model}/{part}" not in bindings for part in parts):
+                        raise ValueError(f"Check Academy custom portraits for {model}/{group}")
         for image in re.findall(r"^map (textures/\S+)", sheet, re.M):
             if not (game / image).is_file():
                 raise FileNotFoundError(image)

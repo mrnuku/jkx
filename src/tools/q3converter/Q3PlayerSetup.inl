@@ -3,10 +3,11 @@
 static bool PlayerSetupLabelsMP( assetSet_t &assets, const idStr &title, const idStrList &labels ) {
 	const bool academy = title == "jk3";
 	const int  count   = labels.Num( );
-	if ( count != ( academy ? 40 : 39 ) ) {
+	if ( count != ( academy ? 59 : 39 ) ) {
+		common->Warning( "jkxQ3Convert: unexpected %d player setup labels for %s", count, title.c_str( ) );
 		return false;
 	}
-	const char		  *keys[ 40 ];
+	const char		  *keys[ 59 ];
 	jk2ObjectiveText_t entries[ 40 ];
 	for ( int i = 0; i < count; ++i ) {
 		const idStr &key	= labels[ i ];
@@ -35,6 +36,7 @@ static bool PlayerSetupLabelsMP( assetSet_t &assets, const idStr &title, const i
 		idStr output = "{\n";
 		if ( academy ) {
 			if ( !ReadAcademyMenuLabels( assets, language, keys, count, 91208000, output ) ) {
+				common->Warning( "jkxQ3Convert: could not resolve player setup language %s", language );
 				return false;
 			}
 		} else {
@@ -100,7 +102,7 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 	const idStr root	 = title + "/hud/player/";
 	const bool	academy	 = title == "jk3";
 	const char *panels[] = { "menu_buttonback", "menu_blendbox", "menu_blendboxr" };
-	for ( int i = 0; i < ( academy ? 1 : 3 ); ++i ) {
+	for ( int i = 0; i < ( academy ? 2 : 3 ); ++i ) {
 		const idStr name	= root + panels[ i ];
 		const idStr overlay = root + ( i == 2 ? "static_menur" : "static_menu" );
 		if ( !ArenaImageMP( assets, images, materials, name + "_base", idStr( "gfx/menus/" ) + panels[ i ] ) ||
@@ -119,7 +121,11 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 		materials += "}\n";
 	}
 	if ( academy ) {
-		return ArenaImageMP( assets, images, materials, root + "configforce", "gfx/menus/configforce" ) &&
+		return ArenaImageMP( assets, images, materials, "jk3/player_setup/scrollbar_arrow_left",
+							 "gfx/menus/scrollbar_arrow_left" ) &&
+			   ArenaImageMP( assets, images, materials, "jk3/player_setup/scrollbar_arrow_right",
+							 "gfx/menus/scrollbar_arrow_right" ) &&
+			   ArenaImageMP( assets, images, materials, root + "configforce", "gfx/menus/configforce" ) &&
 			   ArenaImageMP( assets, images, materials, root + "saberonly", "gfx/menus/saberonly" ) &&
 			   ArenaImageMP( assets, images, materials, root + "custom_mp_default", "gfx/mp/custom_mp_default" );
 	}
@@ -170,7 +176,15 @@ static bool PlayerSetupFieldMP( idLexer &lexer, const idStr &title, idStr key, i
 		return value == "}";
 	}
 	if ( key == "text" || key == "text2" || key == "desctext" ) {
-		if ( !lexer.ReadToken( &value ) || !value.StripLeadingOnce( "@" ) ) {
+		if ( !lexer.ReadToken( &value ) ) {
+			return false;
+		}
+		// speciesbut leaves its caption blank. The species feeder supplies the current label.
+		if ( key == "text" && value == " " ) {
+			item.Set( key, value );
+			return true;
+		}
+		if ( !value.StripLeadingOnce( "@" ) ) {
 			return false;
 		}
 		const int index = labels.AddUnique( value );
@@ -193,11 +207,17 @@ static bool PlayerSetupFieldMP( idLexer &lexer, const idStr &title, idStr key, i
 		item.SetInt( key, 1 );
 		return true;
 	}
-	if ( key == "rect" || key.Find( "color" ) >= 0 ) {
+	const bool bounds = key == "model_g2mins" || key == "model_g2maxs";
+	if ( bounds || key == "rect" || key.Find( "color" ) >= 0 ) {
 		idStr vector;
-		for ( int i = 0; i < 4; ++i ) {
+		for ( int i = 0; i < ( bounds ? 3 : 4 ); ++i ) {
 			if ( !lexer.ReadToken( &value ) || !idStr::IsNumeric( value ) ) {
 				return false;
+			}
+			// ItemParse_forecolor stops at the negative player-tint sentinel.
+			if ( key == "forecolor" && atof( value ) < 0 ) {
+				item.SetInt( "playercolor", 1 );
+				return true;
 			}
 			if ( i ) {
 				vector += " ";
@@ -237,9 +257,8 @@ static bool PlayerSetupFieldMP( idLexer &lexer, const idStr &title, idStr key, i
 	return true;
 }
 
-static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, idStr &materials ) {
-	const bool		 academy = title == "jk3";
-	const char		*source	 = academy ? "ui/jamp/ingame_player.menu" : "ui/jk2mp/ingame_player.menu";
+static bool PlayerSetupPageMP( assetSet_t &assets, const idStr &title, const char *source, int expected, idDict &fields,
+							   idStrList &labels ) {
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 128 * 1024 ) ) {
@@ -256,13 +275,12 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 	if ( !lexer.CheckTokenString( "{" ) ) {
 		return false;
 	}
-	idDict	  fields;
 	idDict	  seen;
-	idStrList labels;
 	int		  count = 0;
 	while ( lexer.ReadToken( &token ) && token != "}" ) {
 		if ( token.Icmp( "itemDef" ) ) {
 			if ( !PlayerSetupFieldMP( lexer, title, token, fields, labels ) ) {
+				common->Warning( "jkxQ3Convert: unsupported menu field %s in %s", token.c_str( ), source );
 				return false;
 			}
 			continue;
@@ -273,6 +291,8 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 		idDict item;
 		while ( lexer.ReadToken( &token ) && token != "}" ) {
 			if ( !PlayerSetupFieldMP( lexer, title, token, item, labels ) ) {
+				common->Warning( "jkxQ3Convert: unsupported item field %s in %s at line %d", token.c_str( ), source,
+								 lexer.GetLineNum( ) );
 				return false;
 			}
 		}
@@ -296,26 +316,61 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 			fields.Set( unique + "_" + entry->GetKey( ), entry->GetValue( ) );
 		}
 	}
-	if ( token != "}" || lexer.HadError( ) || count != ( academy ? 45 : 44 ) ) {
+	if ( token != "}" || lexer.HadError( ) || count != expected ) {
+		common->Warning( "jkxQ3Convert: expected %d setup items in %s, parsed %d", expected, source, count );
 		return false;
 	}
 	fields.SetInt( "count", count );
+	return true;
+}
+
+static void WriteSetupPageMP( idStr &defs, const idStr &name, const idDict &fields ) {
+	defs += "entityDef " + name + "\n{\n";
+	for ( int i = 0; i < fields.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = fields.GetKeyVal( i );
+		defs += va( "\"%s\" \"%s\"\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
+	}
+	defs += "}\n";
+}
+
+static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, idStr &materials ) {
+	const bool	academy = title == "jk3";
+	const char *source	= academy ? "ui/jamp/ingame_player.menu" : "ui/jk2mp/ingame_player.menu";
+	idDict		fields;
+	idDict		custom;
+	idStrList	labels;
+	if ( !PlayerSetupPageMP( assets, title, source, academy ? 45 : 44, fields, labels ) ) {
+		return false;
+	}
 	if ( academy ) {
 		const char *skins[] = { "MENUS_DEFAULT", "MENUS_TEAM_RED", "MENUS_TEAM_BLUE" };
 		for ( int i = 0; i < 3; ++i ) {
 			const int index = labels.AddUnique( skins[ i ] );
 			fields.Set( va( "skin%d", i ), va( "#str_%d", 91208000 + index ) );
 		}
+		// Keep the first page's label IDs stable when opening the custom character subpage.
+		if ( labels.Num( ) != 40 ||
+			 !PlayerSetupPageMP( assets, title, "ui/jamp/ingame_player2.menu", 22, custom, labels ) ) {
+			common->Warning( "jkxQ3Convert: could not import Academy custom player page (%d labels)", labels.Num( ) );
+			return false;
+		}
+		const char *species[] = { "jedi_hf", "jedi_hm", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
+		custom.SetInt( "speciescount", 6 );
+		for ( int i = 0; i < 6; ++i ) {
+			idStr key = idStr( "MENUS_" ) + species[ i ];
+			key.ToUpper( );
+			const int index = labels.AddUnique( key );
+			custom.Set( va( "species%d", i ), species[ i ] );
+			custom.Set( va( "species%d_text", i ), va( "#str_%d", 91208000 + index ) );
+		}
 	}
 	if ( !PlayerSetupLabelsMP( assets, title, labels ) || !PlayerSetupHeadsMP( assets, title, fields ) ||
 		 !PlayerSetupArtMP( assets, title, fields, materials ) ) {
 		return false;
 	}
-	defs += "entityDef " + title + "/hud/player_setup\n{\n";
-	for ( int i = 0; i < fields.GetNumKeyVals( ); ++i ) {
-		const idKeyValue *entry = fields.GetKeyVal( i );
-		defs += va( "\"%s\" \"%s\"\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
+	WriteSetupPageMP( defs, title + "/hud/player_setup", fields );
+	if ( academy ) {
+		WriteSetupPageMP( defs, "jk3/hud/player_custom", custom );
 	}
-	defs += "}\n";
 	return true;
 }

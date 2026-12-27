@@ -30,14 +30,18 @@ static bool ExportPortraits( assetSet_t &assets ) {
 			}
 			assetReference_t ref;
 			const idStr		 folder = "models/players/" + model + "/";
-			const bool		 head =
-				outputNamespace.academy && !part.Icmpn( "head_", 5 ) && assets.Find( folder + "playerchoice.txt", ref );
-			if ( !head && !assets.Find( folder + "model_" + part + ".skin", ref ) ) {
+			// Scoreboards use heads. The player customization lists also request
+			// matching upper and lower skin icons from the same character family.
+			const bool modular =
+				outputNamespace.academy &&
+				( !part.Icmpn( "head_", 5 ) || !part.Icmpn( "torso_", 6 ) || !part.Icmpn( "lower_", 6 ) ) &&
+				assets.Find( folder + "playerchoice.txt", ref ) && assets.Find( folder + part + ".skin", ref );
+			if ( !modular && !assets.Find( folder + "model_" + part + ".skin", ref ) ) {
 				continue;
 			}
 			const idStr key =
-				head ? model + "_model/" + part
-					 : idStr( outputNamespace.academy ? "mp3bot_" : "mpbot_" ) + model + "_" + part + "_model";
+				modular ? model + "_model/" + part
+						: idStr( outputNamespace.academy ? "mp3bot_" : "mpbot_" ) + model + "_" + part + "_model";
 			if ( bindings.FindKey( key ) ) {
 				continue;
 			}
