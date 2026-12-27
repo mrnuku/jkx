@@ -8244,3 +8244,41 @@ See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a
   and Back, team changes during setup, name dismissal versus discard and
   dragging followed by a key. General page callbacks, conditional owner
   drawing and remaining script-driven controls are outside this check.
+
+## XL1 dynamic menu presentation
+
+- **Four-way input.** Raven's UI_MouseEvent admits the far edge of the
+  640 by 480 canvas. MenuCursor clamps before addition and keeps control
+  hit testing separate. Datapads, Academy mission and saber pages and arena
+  menus use the same bounds. The two MP CG_MouseEvent editor paths do
+  not establish a live team editor in either reviewed client.
+- **Painting.** Compare ui_shared Item_TextColor, LerpColor and Menu_Paint.
+  Both SP datapads use imported action colours and quantized real-time
+  focus pulses. MP setup keeps the appearance slot counter on the page
+  and advances it across hidden items. Academy retains its empty frames.
+  Follow the changes in cd7e16e09, 3f33396ad, 4b6ea69c7 and 5a8989533.
+- **Academy selection.** The three ingamemissionselect menus use map_title
+  twice. Preserve both rectangles, zero-size planet anchors, row-specific
+  transition2 destinations and marker collapse points. The campaign owns
+  input and predicates. Its retained mission_select.rui renders the original
+  mission backdrop, scrolling galaxy layers, star field, marker states,
+  highlight, scanlines and pointer on the centered menu canvas. Use the
+  stage-zero image like the datapad so loose and packaged paths can differ.
+  Retained text uses the datapad typeface. Raster and font parity remain
+  unverified. The direct renderer remains available with ui_retained off.
+- **Checks.** LLVM 23.1.7 Release, combat policy and Raven text fixtures,
+  generated document checks and native imports for both games. Selection
+  fixtures check both headings per tier, 15 zooms and 75 marker destinations.
+  Full selection assets came from an isolated export with installed portrait
+  dependencies. No changes to the interactive profile.
+- **Vulkan spot check.** Hidden muted 720p Yavin1b, isolated charge-light,
+  staged and linked game DLL SHA-256
+  `c9b3a69ce0e6c8df46b770e0830b05f2afe9c0ad48761c5604c21cc709fbdeb0`.
+  Triggered a tier exit, confirmed the summary, captured the retained
+  galaxy with tier-one artwork, moved down and confirmed into page 5.
+  This used installed loose data, separate from the fresh import checks.
+- **Remaining.** Retain partial status. The briefing, Force, equipment,
+  summary and arena setup screens still need retained documents. Compare
+  character preview groups, save/load enable predicates, owner draws and
+  script callbacks with the action and widget batches. Check pointer exits,
+  focus, localization and confirm/cancel on each page in grouped qualification.
