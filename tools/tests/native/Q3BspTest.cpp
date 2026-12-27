@@ -8159,9 +8159,11 @@ static void TestIcarusElevatorMoves( ) {
 	const char *down   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_dn\", 2.000 )" );
 	const char *up	   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_up\", 2.000 )" );
 	const char *pause  = down != NULL ? strstr( down, "sys.jkxWaitMS( 4000.000000000 )" ) : NULL;
-	const char *joined = down != NULL ? strstr( down, "sys.waitFor( owner )" ) : NULL;
-	Check( down != NULL && up != NULL && pause != NULL && joined != NULL && joined < pause && pause < up,
-		   "elevator MOVE lost arrival wait or the authored dwell before returning" );
+	// CTaskManager::Go starts the timed WAIT immediately after MOVE.
+	// Only the named WAIT after DO waits for the elevator's final arrival.
+	const char *joined = up ? strstr( up, "while ( !!owner && owner.getKey( \"script_move_task\" )" ) : NULL;
+	Check( pause && joined && pause < up && !strstr( down, "sys.waitFor( owner )" ),
+		   "elevator MOVE serialized the timer or lost its final arrival join" );
 	PutFloat( bytes + firstAngle, 1.0f );
 	testFile_t rejected;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "elevator", &rejected, result ) &&

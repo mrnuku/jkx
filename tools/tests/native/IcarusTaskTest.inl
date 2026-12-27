@@ -1,3 +1,108 @@
+static void TestIcarusParallelTask( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "parallel" );
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, i ? ID_ROTATE : ID_MOVE, 5 );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, TK_VECTOR, float( TK_VECTOR ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, i ? 0 : 32 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, i ? 90 : 0 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 0 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, i ? 500 : 250 );
+	}
+	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SOUND, 2 );
+	offset			  = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+	offset			  = AddCameraFixtureText( bytes, offset, "sound/jan.wav" );
+	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	const int afterDo = AddIcarusRunFixtureText( bytes, offset, ID_DO, "parallel" );
+	for ( int delayed = 0; delayed < 2; ++delayed ) {
+		offset = afterDo;
+		if ( delayed ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 25 );
+		}
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "parallel" );
+		for ( int mode = 0; mode < 3; ++mode ) {
+			const bool			 arena = mode == 2;
+			icarusVoiceFixture_t cue   = { arena ? ICARUS_SOUND_ARENA : ICARUS_SOUND_DEFAULT, 0, false };
+			icarusView_t		 view;
+			icarusTranslation_t	 result;
+			icarusRunFixture_t	 child = { };
+			char				 failure[ 512 ];
+			uint64_t			 work = 100000;
+			testFile_t			 file;
+			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "parallel", &file, result, failure, work,
+												  LoadIcarusRunFixture, &child, TestIcarusVoiceSample, &cue, false,
+												  false, arena ) &&
+					   cue.calls == 1,
+				   "Parallel ICARUS task failed to translate" );
+			file.bytes.Append( 0 );
+			const char *script	 = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *move	 = strstr( script, "owner.jkxLerpMover(" );
+			const char *rotate	 = move ? strstr( move, "owner.jkxRotateMover(" ) : NULL;
+			const char *voice	 = rotate ? strstr( rotate, arena ? "owner.jkxArenaSound(" : "owner.jkxVoice(" ) : NULL;
+			const char *call	 = "icarus_parallel_task_8( owner, 0 )";
+			const char *dispatch = voice ? strstr( voice, call ) : NULL;
+			const char *token	 = move ? strstr( move, "\"script_voice_parallel_8\"" ) : NULL;
+			Check( dispatch && token && token < dispatch && !strstr( dispatch + 1, call ) &&
+					   !strstr( move, "sys.waitFor(" ) && !strstr( move, "return jkxCue" ) &&
+					   strstr( move, "owner.setKey( \"script_move_task\"" ) &&
+					   strstr( move, "owner.setKey( \"script_rotate_task\"" ),
+				   "Parallel DO must issue all three operations in order without waiting or returning the cue" );
+			const char *join = delayed && dispatch ? strstr( dispatch, "sys.jkxWaitMS( 25." ) : dispatch;
+			Check( join && strstr( join, "owner.getKey( \"script_move_task\" )" ) &&
+					   strstr( join, "owner.getKey( \"script_rotate_task\" )" ) &&
+					   strstr( join, "owner.jkxVoicePlaying( owner.getFloatKey( \"script_voice_parallel_8\" ) )" ),
+				   "Parallel WAIT lost a pending motion or voice channel" );
+		}
+	}
+	// A nested group owns the combined MOVE. A later turn replaces that
+	// command but must not take over the inner group's named wait.
+	offset = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "child" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_MOVE, 9 );
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddCameraFixtureTypedFloat( bytes, offset, TK_VECTOR, float( TK_VECTOR ) );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 16.0f );
+		}
+	}
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 500.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "parent" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "child" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_ROTATE, 5 );
+	offset = AddCameraFixtureTypedFloat( bytes, offset, TK_VECTOR, float( TK_VECTOR ) );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 24.0f );
+	}
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 250.0f );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "child" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "parent" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "parent" );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		testFile_t			file;
+		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "replace", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Nested replacement task rejected" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *invoke = strstr( script, "icarus_replace_task_8( owner, 0 )" );
+		const char *turn   = invoke ? strstr( invoke, "owner.jkxRotateMover(" ) : NULL;
+		const char *join   = turn ? strstr( turn, "owner.getKey( \"script_move_task\" ) == \"replace_8\"" ) : NULL;
+		Check( join && strstr( join, "while ( !!owner && owner.getKey( \"script_rotate_task\" )" ) &&
+				   !strstr( script, "\"script_rotate_task\", \"replace_8\"" ),
+			   "Combined MOVE acquired two group IDs or joined the replacement turn" );
+	}
+}
+
 static void TestIcarusNestedTasks( ) {
 	using namespace ravenIcarus;
 	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -100,6 +205,7 @@ static void TestIcarusNestedTasks( ) {
 }
 
 static void TestIcarusTasks( ) {
+	TestIcarusParallelTask( );
 	TestIcarusNestedTasks( );
 	using namespace ravenIcarus;
 	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
