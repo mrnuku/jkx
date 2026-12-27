@@ -5845,6 +5845,7 @@ static_assert( jkx::CreditScroll( 15000 ) == 480 );
 #include "X6DatapadEventsTest.inl"
 #include "X6CampaignLayoutTest.inl"
 #include "X6PlayerSetupTest.inl"
+#include "NamePaintTest.inl"
 #include "X6NameFieldTest.inl"
 static_assert( jkx::PlayClosingMovie( false, false ) );
 static_assert( !jkx::PlayClosingMovie( false, true ) );

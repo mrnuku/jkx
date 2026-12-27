@@ -4,6 +4,8 @@
 
 static void SetupTextMP( const char *text, float x, float y, float width, const idVec4 &color, int face, float scale,
 						 int align, float upper, float lower, bool caption = false );
+static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,
+						 const idVec4 &color, int face, float scale, bool focused, bool academy );
 
 // ingame_player paints the list cells and frames in item order. Bind
 // that sequence once, then overlay the original proportional font atlas.
@@ -137,14 +139,7 @@ static void SetupLabelMP( const jkx::playerSetupMP_t &setup, const jkx::forceMen
 	}
 	idStr		text  = common->GetLocalizedString( label );
 	const idStr owner = page.GetString( item + "_ownerdraw" );
-	if ( !name.Icmp( "namefield" ) ) {
-		text += " ";
-		idStr value = setup.name.value;
-		if ( setup.name.editing && ( ( gameLocal.time / 500 ) & 1 ) == 0 ) {
-			value.Insert( setup.name.overstrike ? '_' : '|', setup.name.cursor );
-		}
-		text += value;
-	} else if ( !owner.Icmp( "UI_FORCE_RANK" ) ) {
+	if ( !owner.Icmp( "UI_FORCE_RANK" ) ) {
 		text += " ";
 		text += MatchLabelMP( va( "MASTERY%d", menu.rank ), va( "%d", menu.rank ) );
 	} else if ( !owner.Icmp( "UI_FORCE_SIDE" ) ) {
@@ -172,8 +167,12 @@ static void SetupLabelMP( const jkx::playerSetupMP_t &setup, const jkx::forceMen
 	} else if ( menu.academy && menu.chooseJedi && !name.Icmp( "setpoints" ) ) {
 		width = setup.Rect( "jedinonjedi" ).x - x - 4;
 	}
-	const int	face   = page.GetInt( item + "_font", "2" );
-	const float scale  = page.GetFloat( item + "_textscale", "1" );
+	const int	face  = page.GetInt( item + "_font", "2" );
+	const float scale = page.GetFloat( item + "_textscale", "1" );
+	if ( !name.Icmp( "namefield" ) ) {
+		SetupNameMP( setup.name, text, x, y, width, bottom, fore, face, scale, focused, menu.academy );
+		return;
+	}
 	const char *second = page.GetString( item + "_text2" );
 	const float y2	   = rect.y + page.GetFloat( item + "_text2aligny" );
 	SetupTextMP( text, x, y, width, fore, face, scale, align, y, *second ? y2 : bottom );
