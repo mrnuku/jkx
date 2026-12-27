@@ -1,6 +1,11 @@
 #include "src/game/jkx/mp/PlayerSetup.h"
 
 namespace {
+static_assert( jkx::SetupPortraitMP( 27, 8, 16, false ) == 8 );
+static_assert( jkx::SetupPortraitMP( 27, -1, 16, false ) == 16 );
+static_assert( jkx::SetupPortraitMP( 16, -1, 16, false ) == 0 );
+static_assert( jkx::SetupPortraitMP( 27, 8, -1, true ) == -1 );
+static_assert( jkx::SetupPortraitMP( 0, 0, 0, false ) == -1 );
 static_assert( jkx::SetupModelRequestMP( false, true )[ 5 ] == 'h' && !jkx::SetupModelRequestMP( true, true ) );
 static_assert( jkx::SetupModelRequestMP( false, false )[ 0 ] == 't' &&
 			   jkx::SetupModelRequestMP( true, false )[ 0 ] == 'm' );

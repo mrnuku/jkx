@@ -7,6 +7,12 @@ bool ProposalFreeModeMP( int mode );
 bool ProposalTeamModeMP( bool objective );
 bool ProposalCaptureMP( bool ysalamiri );
 
+// Neither Cmd_CallVote_f excludes the current map. A map-only arena
+// ballot can reload it without changing the configured rotation.
+constexpr bool VoteCurrentMapMP( bool arena, bool mapOnly ) {
+	return arena && mapOnly;
+}
+
 enum class voteModeMP_t {
 	INVALID,
 	FFA,

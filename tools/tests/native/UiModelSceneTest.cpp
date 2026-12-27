@@ -347,8 +347,20 @@ static void ClassicRuntime( const char *path ) {
 				   host.calls.size( ) == 4 && host.calls.back( ).scene.rotationSpeed == 3 &&
 				   host.calls.back( ).scene.parts[ 0 ].model == "fixture.lwo",
 			   "Outcast binds its converted rotating emblem" );
+		Check( runtime.RunEvent( "jkQuitShow", 1.3, effects, error ) && runtime.Frame( view, 1.3 ) &&
+				   host.calls.size( ) == 5 && runtime.RunEvent( "jk-stay", 1.4, effects, error ) &&
+				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "stay" &&
+				   runtime.RunEvent( "jkQuitHide", 1.5, effects, error ) && runtime.Frame( view, 1.5 ) &&
+				   host.calls.size( ) == 6 && std::get<bool>( runtime.GetState( ).at( "jk.home" ) ),
+			   "Declining quit restores the Outcast main menu and emblem" );
 		runtime.CloseDocument( );
-		Check( host.released.size( ) == 3, "Closing releases character, saber and emblem leases" );
+		Check( host.released.size( ) == 4 && host.calls.size( ) == 6 &&
+				   host.calls[ 3 ].lease == host.calls[ 5 ].lease && host.calls[ 4 ].lease != host.calls[ 3 ].lease,
+			   "Returning reuses the main emblem and closes four distinct preview leases" );
+		for ( const ModelHost::Call &call : host.calls ) {
+			Check( std::count( host.released.begin( ), host.released.end( ), call.lease ) == 1,
+				   "Release each preview lease exactly once" );
+		}
 		return;
 	}
 	if ( std::string( path ).ends_with( "createserver.rui" ) ) {

@@ -1635,3 +1635,7 @@ Both SP games evaluate the direct heavy gun filter separately from saber eligibi
 ### XL280 Classic saves and runner effects
 
 ClassicScoreRowsMP and CanGrabArenaItem use the timed Ysalamiri flag independently of the carried CTY objective. A carrier continues to suppress Force and receive view feedback until drop. Compare the roster and pickup before and after the timed effect expires and again after returning the flag. See [CTY presentation](jkx-presentation-source-inventory.md#xl280-classic-saves-and-runner-effects).
+
+### XL300 Classic confirmation and campaign callbacks
+
+UI_MapCountByGameType and Cmd_CallVote_f admit the eligible current map. Both arena titles allow that standalone reload through the Classic list and both vote handlers. Retain the stock combined-field exclusion, installed map and mode checks, and managed-match ownership. Check live execution, restart arguments and rotation preservation.

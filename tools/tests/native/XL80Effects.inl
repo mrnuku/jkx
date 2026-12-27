@@ -2,6 +2,10 @@
 #include "src/bse/CameraShake.h"
 #include "src/game/jkx/weapon/Terminal.h"
 
+static_assert( openq4::bse::RavenCylinderHeight( 10, -1 ) == -5 );
+static_assert( openq4::bse::RavenCylinderHeight( 10, 1 ) == 5 );
+static_assert( openq4::bse::RavenCylinderHeight( 0, .75f ) == 0 );
+
 static_assert( jkx::PlayDetonationGraph( true, false, false ) );
 static_assert( jkx::PlayDetonationGraph( true, false, true ) );
 static_assert( jkx::PlayDetonationGraph( true, true, true ) );

@@ -1104,3 +1104,7 @@ The Classic host menu selects from the converted bot roster by name, skill and t
 ## X7 server and match setup
 
 bots.rmg-trail JK3MP stays missing producer. ai_wpnav.c LoadPath_ThisLevel:3355 and OpenJK:3290 call BeginAutoPathRoutine only for RMG and bot_normgpath 0 (default 1). Spawn anchors and linked ET_TERRAIN absolute bounds and trace results feed G_RMGPathing grid, high/solid cell rejection and recursive joins. JKX Q3Convert.cpp imports authored botroutes/*.wnt, jkxBotRoute::LoadPathData consumes those. No RMG terrain collision/anchor producer in world.random-map-spawn. Owner terrain generation/conversion then bot route graph. Verify default authored path and forced automatic trail with blocked/high cells and separated anchors on an actual generated terrain. No guessed grid for stock maps.
+
+### XL300 Classic confirmation and campaign callbacks
+
+ServerCallVote now permits a standalone arena map reload. The bot-removal branch and its permission checks remain independent. Check the removal ballot alongside a same-map vote.

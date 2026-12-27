@@ -1096,6 +1096,22 @@ int main( int argc, char **argv ) {
 	TestSaberProfile( );
 	TestNPCProfile( );
 	TestForceOrders( );
+	skipRequests_t			  requests;
+	skipRequests_t::request_t request;
+	Check( requests.Add( 17, "scripts/a.ibi" ) && requests.Add( 19, "scripts/A.ibi" ) && requests.Read( request ) &&
+			   request.parent == 17 && !request.script.Icmp( "scripts/a.ibi" ) && !requests.Read( request ),
+		   "Shared actor and world callback generated duplicate skip destinations" );
+	Check( requests.Add( 17, "scripts/b.ibi" ) && requests.Add( 17, "scripts/a.ibi" ) && requests.Read( request ) &&
+			   !request.script.Icmp( "scripts/b.ibi" ) && !requests.Read( request ),
+		   "Nested cinematic skip dependency or cycle mishandled" );
+	for ( int i = 2; i < 64; ++i ) {
+		char path[ 32 ];
+		idStr::snPrintf( path, sizeof( path ), "scripts/skip%d.ibi", i );
+		Check( requests.Add( 17, path ), "Valid cinematic skip rejected within capacity" );
+	}
+	Check( requests.Add( 28, "scripts/A.ibi" ) && !requests.overflow && !requests.Add( 28, "scripts/extra.ibi" ) &&
+			   requests.overflow,
+		   "Cinematic skip capacity or reuse" );
 	idList<skipBinding_t> skips;
 	Check( AddSkipBinding( skips, "201", "intro.ibi", "jk3::icarus_skip_runner_174" ), "published skip" );
 	Check( !AddSkipBinding( skips, "201", "INTRO.ibi", "jk3::icarus_skip_runner_167" ), "ambiguous skip" );

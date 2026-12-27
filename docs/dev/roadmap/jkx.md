@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL300.** [Classic confirmation and campaign callbacks](../jkx-presentation-source-inventory.md#xl300-classic-confirmation-and-campaign-callbacks) group SP quit screens, arena portraits and ballots, skip dependencies, protocol droids and cylindrical dust emission. Release, native fixtures, session gate and localized menu export passed. Live actor, particle and connected checks remain pending.
+
 **XL290.** [Classic campaign entry and actor bindings](../jkx-presentation-source-inventory.md#xl290-classic-campaign-and-actor-bindings) cover RmlUi title panels, scripted props and operands, astromechs, Academy arena traces and tint scope. Release, retained and native fixtures passed. Live rig, UI, sound and duel checks remain grouped for qualification.
 
 **XL280.** [Classic save browser and CTY](../jkx-presentation-source-inventory.md#xl280-classic-saves-and-runner-effects), [spark and explosion graphs](../jkx-world-source-inventory.md#xl280-classic-saves-and-runner-effects) and [creature contact](../jkx-npc-source-inventory.md#xl280-classic-saves-and-runner-effects) passed focused checks. Live Vulkan, passenger and mounted grant checks remain pending.

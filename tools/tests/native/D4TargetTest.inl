@@ -21,6 +21,8 @@ static_assert( !jkx::VoteSelectorsMP( true, false, true, 0, false ).power );
 static_assert( !jkx::VoteSelectorsMP( true, false, false, 2, true ).power &&
 			   jkx::VoteSelectorsMP( true, false, false, 2, true ).rules == 0 );
 
+static_assert( jkx::VoteCurrentMapMP( true, true ) );
+static_assert( !jkx::VoteCurrentMapMP( false, true ) && !jkx::VoteCurrentMapMP( true, false ) );
 static_assert( jkx::VoteModeMP( jkx::gameVariant_t::JK2MP, 0 ) == jkx::voteModeMP_t::FFA );
 static_assert( jkx::VoteModeMP( jkx::gameVariant_t::JK3MP, 3 ) == jkx::voteModeMP_t::DUEL );
 static_assert( jkx::VoteModeMP( jkx::gameVariant_t::JK2MP, 5 ) == jkx::voteModeMP_t::TEAM );

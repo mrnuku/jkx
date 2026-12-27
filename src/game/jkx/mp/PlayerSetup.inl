@@ -1,6 +1,9 @@
 // Included beside the Force and saber editor commands.
 #include "SetupLayout.h"
 
+static idCVar ui_selectedModelIndex( "ui_selectedModelIndex", "16", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+									 "Selected row of the arena portrait feeder" );
+
 static void SetSetupFirstMP( int first ) {
 	if ( first != playerSetup.first ) {
 		playerSetup.first = first;
@@ -141,6 +144,8 @@ static void SetupHeadsMP( bool initial ) {
 	// UI_SelectedTeamHead counts only the currently selected skin set.
 	const char *filter = playerSetup.skin == 1 ? "/red" : playerSetup.skin == 2 ? "/blue" : "/default";
 	idStr		model  = cvarSystem->GetCVarString( SetupModelCvarMP( ) );
+	const bool	custom = forceMenu.academy && model.Find( '|' ) >= 0;
+	int			family = -1;
 	if ( model.Find( '/' ) >= 0 ) {
 		model.StripFilename( );
 	}
@@ -153,14 +158,15 @@ static void SetupHeadsMP( bool initial ) {
 		}
 		head.StripFilename( );
 		if ( initial && !head.Icmp( model ) ) {
-			playerSetup.selected = playerSetup.heads.Num( );
+			family = playerSetup.heads.Num( );
 		}
 		playerSetup.heads.Append( i );
 	}
-	playerSetup.selected   = idMath::ClampInt( 0, Max( 0, playerSetup.heads.Num( ) - 1 ), playerSetup.selected );
-	playerSetup.headCursor = playerSetup.selected;
+	const int saved		   = initial ? ui_selectedModelIndex.GetInteger( ) : playerSetup.selected;
+	playerSetup.selected   = jkx::SetupPortraitMP( playerSetup.heads.Num( ), family, saved, initial && custom );
+	playerSetup.headCursor = Max( 0, playerSetup.selected );
 	const jkx::setupScrollMP_t scroll = playerSetup.Scroll( forceMenu.academy, playerSetup.Rect( "headlist" ) );
-	SetSetupFirstMP( scroll.Reveal( playerSetup.selected ) );
+	SetSetupFirstMP( scroll.Reveal( playerSetup.headCursor ) );
 }
 
 static void ChangeSetupFocusMP( int row ) {
@@ -261,6 +267,7 @@ static void SelectSetupHeadMP( ) {
 	if ( !*model ) {
 		return;
 	}
+	ui_selectedModelIndex.SetInteger( playerSetup.selected );
 	cvarSystem->SetCVarString( "model", model );
 	if ( !forceMenu.academy ) {
 		// Outcast's team skin system keeps both requests synchronized.

@@ -9122,3 +9122,11 @@ The [runner paths](jkx-world-source-inventory.md#xl280-classic-saves-and-runner-
 Classic SP now opens the title's main.menu before rank selection. The retained RmlUi layout uses the original button coordinates, side strips and layer order. Outcast uses its converted logo origin and the integer rotation read by PC_ParseInt. Academy draws JA01 under the five-degree ring and three windows. The title switch is a JKX addition. New Game enters rank selection, Back restores the main panel and Escape from there returns to the host. Native scene tests cover routing, movie release and all three preview leases. Check real compositing, focus and navigation on both installations. Credits and unrestricted retail UI script execution remain outside this page.
 
 Academy MP CG_Draw2DScreenTints uses DrawScreenTintsMP for Rage and recovery, Absorb, Protect, timed Ysalamiri and liquid waves alongside the native underwater view. The original G_RegisterCvars rejects CTY. The later OpenJK carrier path does not gate the original tint outcome. Verify recovery and overlapping washes in a live arena. Mechanical death cues are recorded in the NPC review.
+
+### XL300 Classic confirmation and campaign callbacks
+
+Both SP quit.menu layouts now use retained RmlUi with their own title, translated question, four sibling links and negative initial focus. Academy No plays esc and Outcast plays button1. Exit requires the active campaign confirmation. The load browser and stock menu still own separate exit flows. Native scene tests cover emblem reuse and release. A hidden Vulkan export checked that the English, French, German and Spanish tables gained only QUIT_JEDI_KNIGHT_II in each title.
+
+Arena UI_SelectedTeamHead now restores the filtered portrait index, matching the active family before bounding the saved row. Academy UI_UpdateCharacterCvars clears the selection on multipart apply. Check both team filters, preview and userinfo after a live change. Current-map voting follows the modes review.
+
+SP protocol DeathFX and frame commands follow the NPC review. FxScheduler cylinder-origin sampling is independent of drawing a cylinder. The original impact_dust graph emits three dust stages plus a physical debris stage. Preserve local origin, radial motion and world gravity. Verify timing, culling and material appearance after regeneration.

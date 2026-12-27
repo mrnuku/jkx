@@ -159,11 +159,13 @@ static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, c
 	return true;
 }
 
-static const char *ActorSurfaceShader( glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool walker ) {
+static const char *ActorSurfaceShader( glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool walker,
+									   const char *enabledSurface ) {
 	// Outcast SP_misc_atst_drivable explicitly enables the underside when
 	// the hatch opens. Keep its authored name and let the seat suppress it
 	// while occupied. Skin directives and all other hidden geometry still apply.
-	if ( walker && !idStr::Icmp( surface.name, "head_hatchcover_off" ) ) {
+	if ( ( walker && !idStr::Icmp( surface.name, "head_hatchcover_off" ) ) ||
+		 ( enabledSurface && !idStr::Icmp( surface.name, enabledSurface ) ) ) {
 		surface.flags &= ~2u;
 	}
 	return RavenSurfaceShader( surface, skin );

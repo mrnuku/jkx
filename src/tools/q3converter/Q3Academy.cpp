@@ -2327,14 +2327,15 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 	idDict		clips;
 	idDict		counts;
 	idDict		first;
-	const bool	mech = outcast && !idStr::Icmp( model, "galak_mech" );
+	const bool	mech	 = outcast && !idStr::Icmp( model, "galak_mech" );
+	const bool	protocol = !idStr::Icmp( model, "protocol" );
 	if ( !ReadLibrary( mesh, clips, root, &counts, &first ) ||
-		 ( !mech && !BindClip( output, "idle", clips.GetString( idle ) ) ) ) {
+		 ( !mech && !protocol && !BindClip( output, "idle", clips.GetString( idle ) ) ) ) {
 		return false;
 	}
 	idDict upper;
 	idDict lower;
-	if ( mech || !idStr::Icmp( model, "atst" ) || !idStr::Icmp( model, "tauntaun" ) ) {
+	if ( mech || protocol || !idStr::Icmp( model, "atst" ) || !idStr::Icmp( model, "tauntaun" ) ) {
 		const idStr				 path = va( "models/players/%s/%s.cfg", model, outcast ? "animsounds" : "animevents" );
 		idList<animationSound_t> sounds;
 		if ( !ReadAnimationSounds( assets, path, sounds, outcast ) || !sounds.Num( ) ) {
@@ -2387,12 +2388,12 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 						{ "pain", "BOTH_PAIN1" },
 						{ "death", "BOTH_DEATH1" } };
 
-	const int aliases = mech ? sizeof( mechAliases ) / sizeof( mechAliases[ 0 ] ) : 0;
+	const int aliases = mech || protocol ? sizeof( mechAliases ) / sizeof( mechAliases[ 0 ] ) : 0;
 	for ( int i = 0; i < aliases + clips.GetNumKeyVals( ); ++i ) {
 		const bool	alias	= i < aliases;
 		const char *name	= alias ? mechAliases[ i ].clip : clips.GetKeyVal( i - aliases )->GetKey( ).c_str( );
 		const char *binding = alias ? mechAliases[ i ].alias : name;
-		const idStr path	= alias ? va( "models/jk2/galak_mech_%s.md5anim", binding ) : clips.GetString( name );
+		const idStr path = alias && mech ? va( "models/jk2/galak_mech_%s.md5anim", binding ) : clips.GetString( name );
 		if ( !counts.FindKey( name ) || !BindClip( output, binding, path ) ) {
 			return false;
 		}
@@ -4301,6 +4302,10 @@ bool BuildGasTankEffects( assetSet_t &assets, const idStr &root, idDict &images,
 		effects += "}\n";
 	}
 	return true;
+}
+
+bool BindProtocolRig( assetSet_t &assets, const idStr &mesh, bool outcast, idDict &seen, idStr &out ) {
+	return BindRigAnimations( assets, "protocol", mesh, "BOTH_STAND1", outcast, seen, out );
 }
 
 bool ExportGalakMech( assetSet_t &assets ) {

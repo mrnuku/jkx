@@ -49,6 +49,7 @@ bool ReadExplosionShake( assetSet_t &assets, const idStr &path, idStr &output );
 void ShockRippleStages( idStr &materials, const idStr &path );
 bool ExportBossEffects( assetSet_t &assets, bool academy, idStr &definitions );
 bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output );
+bool BindProtocolRig( assetSet_t &assets, const idStr &mesh, bool outcast, idDict &seen, idStr &out );
 bool ExportGalakMech( assetSet_t &assets );
 bool ExportLegacyWalker( assetSet_t &assets );
 bool ExportMovementMedia( assetSet_t &assets, bool academy );

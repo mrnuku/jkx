@@ -1161,6 +1161,12 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 			return false;
 		}
 	}
+	// Keep the front-end question separate from the in-game abandon prompt.
+	if ( labels[ CONTROL_QUIT ].AddUnique( academy ? "MENUS_QUIT_JEDI_KNIGHT_II" : "MENUS1_QUIT_JEDI_KNIGHT_II" ) !=
+		 16 ) {
+		common->Warning( "jkxQ3Convert: unexpected %s quit menu label order", title.c_str( ) );
+		return false;
+	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {

@@ -144,6 +144,9 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 	if ( stage.sphere ) {
 		fx += va( "%s ( %g %g %g %g ) ", stage.radial ? "ravenRadial" : "ravenSphere", stage.radius[ 0 ],
 				  stage.radius[ 1 ], stage.height[ 0 ], stage.height[ 1 ] );
+	} else if ( stage.cylinder ) {
+		fx += va( "%s ( %g %g %g %g ) ", stage.radial ? "ravenCylinderRadial" : "ravenCylinderOrigin",
+				  stage.radius[ 0 ], stage.radius[ 1 ], stage.height[ 0 ], stage.height[ 1 ] );
 	}
 }
 
@@ -342,13 +345,18 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 	runnerStage_t stages[ 6 ];
 	int			  count = 0;
 	idStr		  smokeImage;
-	if ( !ReadRunnerGraph( assets, member, stages, count, work ) ||
+	const bool	  impact = !idStr::Icmp( member, "effects/env/impact_dust.efx" );
+	if ( !ReadRunnerGraph( assets, member, stages, count, work, impact, false, impact ) ||
 		 ( smoke && ( count != 1 || !RunnerSmokeImage( assets, stages[ 0 ], smokeImage, work ) ) ) ) {
 		return false;
 	}
 	choices = 1;
 	for ( int i = 0; i < count; ++i ) {
 		const runnerStage_t &stage = stages[ i ];
+		if ( impact && ( !stage.cylinder || !stage.radial || stage.sphere || stage.refCount != 1 || stage.sound ||
+						 stage.line || stage.model || stage.tail || stage.light || stage.shake ) ) {
+			return false;
+		}
 		if ( stage.light ) {
 			continue;
 		}

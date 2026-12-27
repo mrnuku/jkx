@@ -266,11 +266,23 @@ struct outcastDroid_t {
 
 inline const outcastDroid_t *OutcastDroid( const entityView_t &entities, int i, const entityString_t &type ) {
 	static constexpr outcastDroid_t ground[][ 2 ] = {
+		{ { "NPC_Droid_Protocol", "protocol", "protocol", { "def/mark_droids.def" } },
+		  { "NPC_Droid_Protocol", "protocol_imp", "protocol_imp", { "def/mark_droids.def" } } },
 		{ { "NPC_Droid_R2D2", "r2d2", "r2d2", { "def/mark_droids.def" } },
 		  { "NPC_Droid_R2D2", "r2d2_imp", "r2d2_imp", { "def/mark_droids.def" } } },
 		{ { "NPC_Droid_R5D2", "r5d2", "r5d2", { "def/mark_droids.def" } },
 		  { "NPC_Droid_R5D2", "r5d2_imp", "r5d2_imp", { "def/mark_droids.def" } } } };
 	static constexpr outcastDroid_t profiles[] = {
+		{ "NPC_Droid_Gonk", "gonk", "gonk", { "def/gonk_model.def", "sound/gonk.sndshd" } },
+		{ "NPC_Droid_Mouse", "mouse", "mouse_droid", { "def/base_mouse.def", "models/jk2/base_mouse.lwo" } },
+		{ "NPC_Droid_Interrogator",
+		  "interrogator",
+		  "interrogator",
+		  { "def/interrogator_runtime.def", "def/interrogator_model.def" } },
+		{ "NPC_Droid_Sentry",
+		  "sentry",
+		  "sentry",
+		  { "def/sentry_model.def", "models/jk2/sentry.md5mesh", "sound/jk2_sentry.sndshd" } },
 		{ "NPC_Droid_Probe",
 		  "probe",
 		  "probe",

@@ -1346,3 +1346,7 @@ Academy G_UpdateCvars includes d_siegeSeekerNPC in the server notice sequence. T
 ### XL290 Classic campaign and actor bindings
 
 Academy arena server notices now include d_saberInterpolate and g_saberTraceSaberFirst in retail order. Check announcements, duel-only selection and cvar reset across a map change. No SP cvar policy changed.
+
+### XL300 Classic confirmation and campaign callbacks
+
+Outcast droid spawn dispatch broadens recognized profile names. Shared first-death timer cleanup still follows OnDeath and precedes the campaign protocol cue. Recheck repeated death notifications and ordinary officer loss separately.

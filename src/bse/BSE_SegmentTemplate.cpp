@@ -13,6 +13,7 @@
 #include "BSE_Particle.h"
 #include "BSE.h"
 #include "CameraShake.h"
+#include "ParticleMath.h"
 
 void rvSegmentTemplate::CreateParticleTemplate(rvDeclEffect* effect, idParser* src, int particleType)
 {
@@ -488,6 +489,31 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 	if ( mFlags & STFLAG_RAVEN_WORLD_OFFSET ) {
 		position = axis.Transpose( ) * position;
 	}
+	if ( mFlags & STFLAG_RAVEN_CYLINDER ) {
+		// FxScheduler rotates the side vector about forward, then uses
+		// the entire offset (including height) to direct the next particle.
+		const float radius = mRavenSphere.x + rvRandom::flrand( ) * ( mRavenSphere.y - mRavenSphere.x );
+		const float sample = rvRandom::flrand( -1, 1 );
+		const float height = mRavenSphere.z + rvRandom::flrand( ) * ( mRavenSphere.w - mRavenSphere.z );
+		float		sine;
+		float		cosine;
+		idMath::SinCos( rvRandom::flrand( 0, idMath::TWO_PI ), sine, cosine );
+		const idVec3 local( openq4::bse::RavenCylinderHeight( height, sample ), radius * cosine, radius * sine );
+		position += local;
+		if ( mFlags & STFLAG_RAVEN_RADIAL ) {
+			idVec3 forward = axis * local;
+			if ( forward.Normalize( ) > 0 ) {
+				// Raven intentionally leaves the two cross products unnormalized.
+				const idVec3 up	   = forward.z == 1.0f ? idVec3( 0, 1, 0 ) : idVec3( 0, 0, 1 );
+				const idVec3 right = up.Cross( forward );
+				const idMat3 radial( forward, right, forward.Cross( right ) );
+				normal		 = axis.Transpose( ) * forward;
+				velocity	 = axis.Transpose( ) * ( radial * velocity );
+				acceleration = axis.Transpose( ) * ( radial * acceleration );
+			}
+		}
+		return;
+	}
 	if ( !( mFlags & STFLAG_RAVEN_SPHERE ) ) {
 		return;
 	}
@@ -638,13 +664,16 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 				return false;
 			}
 			mFlags |= STFLAG_RAVEN_WORLD_OFFSET;
-		} else if ( !token.Icmp( "ravenSphere" ) || !token.Icmp( "ravenRadial" ) ) {
-			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER || ( mFlags & STFLAG_RAVEN_SPHERE ) ||
+		} else if ( !token.Icmp( "ravenSphere" ) || !token.Icmp( "ravenRadial" ) ||
+					!token.Icmp( "ravenCylinderOrigin" ) || !token.Icmp( "ravenCylinderRadial" ) ) {
+			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ||
+				 ( mFlags & ( STFLAG_RAVEN_SPHERE | STFLAG_RAVEN_CYLINDER ) ) ||
 				 !lexer->Parse1DMatrix( 4, mRavenSphere.ToFloatPtr( ) ) ) {
 				return false;
 			}
-			mFlags |= STFLAG_RAVEN_SPHERE;
-			SetFlag( !token.Icmp( "ravenRadial" ), STFLAG_RAVEN_RADIAL );
+			const bool cylinder = !token.Icmp( "ravenCylinderOrigin" ) || !token.Icmp( "ravenCylinderRadial" );
+			mFlags |= cylinder ? STFLAG_RAVEN_CYLINDER : STFLAG_RAVEN_SPHERE;
+			SetFlag( !token.Icmp( "ravenRadial" ) || !token.Icmp( "ravenCylinderRadial" ), STFLAG_RAVEN_RADIAL );
 		} else if ( !token.Icmp( "ravenShake" ) ) {
 			if ( mSegType != SEG_SHAKE || !lexer->Parse1DMatrix( 4, mCameraShake.ToFloatPtr( ) ) ||
 				 !openq4::bse::ValidCameraShake( mCameraShake.x, mCameraShake.y, mCameraShake.z, mCameraShake.w ) ) {

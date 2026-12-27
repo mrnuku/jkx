@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic campaign menus now ask for confirmation on each game’s original quit screen. Refresh Classic controls for the translated question.
+- Arena players can vote to reload the current eligible map. The model picker remembers your portrait when the list refreshes.
+- Campaign conversion now includes Imperial protocol droids, more dust and steam effects, and previously missed cinematic skip callbacks.
+
 - Classic single-player menus now open with Outcast’s rotating emblem or Academy’s animated title screen. Refresh converted Classic controls for the Academy artwork.
 - Refresh campaign media for Outcast astromechs and missing cinematic props in both games.
 

@@ -175,7 +175,13 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			const idStr binding = model == "sentry" ? idStr( "-" ) : root + "model_" + skin + ".skin";
 			out += "skeletal-skin " + root + "model.glm " + skeleton + " " + binding + " " + mesh + "\n";
 		}
-		if ( first && !plan ) {
+		if ( first && !plan && model == "protocol" ) {
+			out += "model " + mesh + " {\nmesh models/jk3/" + mesh + ".md5mesh\n";
+			if ( !BindProtocolRig( assets, mesh, false, seen, out ) ) {
+				return false;
+			}
+			out += "}\n";
+		} else if ( first && !plan ) {
 			idDict clips;
 			out += "model " + mesh + " {\nmesh models/jk3/" + mesh + ".md5mesh\n";
 			if ( !ReadLibrary( mesh, clips ) || !BindClip( out, "idle", clips.GetString( "BOTH_STAND1" ) ) ) {
@@ -244,6 +250,8 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			} else {
 				out += "\"use_aas\" \"aas32\"\n\"can_pickup_weapons\" \"0\"\n";
 				if ( model == "protocol" ) {
+					out += "\"snd_droid_death\" \"duelist_droid_astromech_death\"\n\"fx_droid_death\" "
+						   "\"effects/jk2/med_explode\"\n";
 					out += "\"weapon_none\" \"1\"\n\"npc_team\" \"neutral\"\n\"npc_enemy_team\" \"neutral\"\n";
 					out += va( "\"fov\" \"%d\"\n\"voice_profile\" \"protocol\"\n", fields.GetInt( "hfov" ) );
 					if ( !fields.FindKey( "health" ) ) {

@@ -66,6 +66,18 @@ constexpr int SetupSkinMP( const forceMenu_t &menu, int team, int held ) {
 	return menu.teams && ( team == 1 || team == 2 ) ? team : 0;
 }
 
+// FEEDER_Q3HEADS stores the row after color filtering. The model family
+// remains authoritative if another title or skin set reordered that list.
+constexpr int SetupPortraitMP( int count, int family, int saved, bool custom ) {
+	if ( custom || count <= 0 ) {
+		return -1;
+	}
+	if ( family >= 0 && family < count ) {
+		return family;
+	}
+	return saved >= 0 && saved < count ? saved : 0;
+}
+
 // UI_UpdateForceStatus and the per-item gametype predicates both apply.
 // Outcast hides both side buttons once playing. Neither title filters
 // the spectator's two buttons by Force alignment (disabled in Raven).

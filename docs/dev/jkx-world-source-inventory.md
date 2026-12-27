@@ -5279,3 +5279,9 @@ The Academy sand effect bank now exports the authored animation spray and dive d
 ### XL280 Classic saves and runner effects
 
 The source survey found 23 Outcast and 29 Academy directed spark and blue spark runners, plus eight Outcast and three Academy explosion2 placements. ExportRunnerExplosion consumes the graph path. RunnerLine shares the beam stage parser previously named BossLine. Resolve materials at birth, preserve the six sound choices and register the sound bank at the declaration scanner's top level. For full volume the regular radius is 256 except Outcast MP at 80. Less attenuation uses 2048 in Outcast SP and 1280 in Academy SP and has no separate MP branch. Only imported Raven pulses in the sky view receive global unoccluded sound. Normal MP effects keep positional attenuation. Check portal playback, per-piece choices, pressure and remaining graph types separately.
+
+### XL300 Classic confirmation and campaign callbacks
+
+Follow the mission review for delayed registration of linked actor callbacks. Outcast surfOn overrides the hidden bit before the regular skin decision. The walker hatch rule remains separate.
+
+Both retail FxScheduler paths center cylinder spawns along local forward and leave the radial cross products unnormalized. FxTemplate defaults radius and height to one in Outcast and ten in Academy. Across the original 45 and 57 BSPs, impact_dust has 29 and eight runner references respectively. The native catalog also includes large_fast_steam2 and volumetric/byss_air. Check rendered dust, steam, debris and the existing sphere graphs before claiming live coverage.

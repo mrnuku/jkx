@@ -75,7 +75,10 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "ships/tractor_beam", TRACTOR, false, true },
 												{ "spark", SPARK, true, false },
 												{ "sparks/spark", SPARK, false, true },
-												{ "sparks/bluesparks_w_sound", SPARK, false, true } };
+												{ "sparks/bluesparks_w_sound", SPARK, false, true },
+												{ "env/impact_dust", PARTICLES, true, true },
+												{ "large_fast_steam2", PARTICLES, true, false },
+												{ "volumetric/byss_air", PARTICLES, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {

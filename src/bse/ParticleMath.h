@@ -17,6 +17,11 @@
 
 namespace openq4::bse {
 
+// FxScheduler centers a cylinder on the emitter, with height along local X.
+constexpr float RavenCylinderHeight( float height, float signedSample ) {
+	return signedSample * 0.5f * height;
+}
+
 // FxScheduler compares the emitter origin before drawing a count. A large
 // effect whose bounds reach the viewer can still be outside this range.
 constexpr bool RavenInRange( float distanceSquared, float range ) {

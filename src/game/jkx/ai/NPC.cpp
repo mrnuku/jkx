@@ -729,6 +729,15 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		// player_die releases timers after death behavior. Let OnDeath finish
 		// its own interruptions before removing the old combat deadlines.
 		ClearNPCTimers( *this );
+		// Both games use ordinary NPC behavior for protocol droids but DeathFX
+		// puts their explosion at the same height as the astromechs.
+		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "protocol" ) &&
+			 *spawnArgs.GetString( "fx_droid_death" ) ) {
+			idVec3 point = jkx::OutcastActorOrigin( *this );
+			point.z += jkx::DroidDeathOffset( false );
+			gameLocal.PlayEffect( spawnArgs, "fx_droid_death", point, idVec3( 0, 0, 1 ).ToMat3( ) );
+			StartSound( "snd_droid_death", SND_CHANNEL_ANY, 0, false, NULL );
+		}
 	}
 }
 

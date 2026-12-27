@@ -9279,7 +9279,9 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 				return;
 			}
 			const int stage = gui->State( ).GetInt( "jk.stage" );
-			if ( stage < 0 || stage > 2 || ( !jaden && stage ) || ( !menu && gui->State( ).GetBool( "jk.home" ) ) ) {
+			const bool leaving = gui->State( ).GetBool( "jk.leaving" );
+			if ( stage < 0 || stage > 2 || ( !jaden && stage ) || ( leaving && stage ) ||
+				 ( !menu && ( leaving || gui->State( ).GetBool( "jk.home" ) ) ) ) {
 				return;
 			}
 			if ( menu ) {
@@ -9287,6 +9289,20 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 				const bool	leave	   = route == "exit";
 				const bool	back	   = ( stage == 1 && route == "back" ) || ( !stage && route == "cancel" );
 				const bool	selectRank = !stage && route == "rank";
+				if ( leaving && ( route == "stay" || route == "confirmExit" ) ) {
+					if ( menuSoundWorld ) {
+						menuSoundWorld->PlayShaderDirectly( !jaden			  ? "sound/jk2/interface/button1"
+															: route == "stay" ? "sound/jk3/interface/esc"
+																			  : "sound/jk3/interface/button1" );
+					}
+					if ( route == "stay" ) {
+						gui->HandleNamedEvent( "jkQuitHide" );
+					} else {
+						ExitMenu( );
+						common->Quit( );
+					}
+					return;
+				}
 				if ( !back && !leave && !selectRank && route != "loadGame" && route != "settings" &&
 					 route != "controls" ) {
 					return;
@@ -9294,9 +9310,9 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 				if ( menuSoundWorld ) {
 					const char *off	   = jaden ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
 					const char *button = jaden ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
-					menuSoundWorld->PlayShaderDirectly( leave || ( back && !jaden ) ? off
-														: back						? "sound/jk3/interface/esc"
-																					: button );
+					menuSoundWorld->PlayShaderDirectly( back && !jaden ? off
+														: back		   ? "sound/jk3/interface/esc"
+																	   : button );
 				}
 				if ( selectRank ) {
 					return;
@@ -9310,12 +9326,14 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 					gui->SetStateString( "jk.action", "escape" );
 					game->HandleMainMenuCommands( "jkCreation", gui );
 				}
+				if ( leave ) {
+					gui->HandleNamedEvent( "jkQuitShow" );
+					return;
+				}
 				gui->HandleNamedEvent( "jkHide" );
 				ReturnRetainedSinglePlayerHome( );
 				if ( guiRetainedHome && guiActive == guiMainMenu ) {
-					if ( leave ) {
-						guiRetainedHome->HandleNamedEvent( "exitModalShow" );
-					} else if ( route == "controls" ) {
+					if ( route == "controls" ) {
 						OpenRetainedControlsRoute( );
 					} else {
 						HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );

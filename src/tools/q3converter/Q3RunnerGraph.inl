@@ -47,6 +47,7 @@ struct runnerStage_t {
 	bool		  pairedTint = false;
 	bool		  evenDistribution = false;
 	bool		  cheapOrigin	   = false;
+	bool		  cylinder		   = false;
 	bool		  sphere		   = false;
 	bool		  radial		   = false;
 	float		  height[ 2 ]	   = { };
@@ -210,6 +211,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				if ( shape ) {
 					shape->sphere |= !flag.Icmp( "orgOnSphere" );
 					stage.sphere = shape->sphere;
+					stage.cylinder |= !flag.Icmp( "orgOnCylinder" );
 					stage.radial |= !flag.Icmp( "axisFromSphere" );
 					stage.cheapOrigin |= !flag.Icmp( "cheapOrgCalc" );
 				}
@@ -375,6 +377,12 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			return false;
 		}
 		runnerStage_t stage;
+		if ( directed && !type.Icmp( "particle" ) ) {
+			// FxTemplate defaults changed between Outcast and Academy.
+			const float extent = outputNamespace.academy ? 10.0f : 1.0f;
+			stage.radius[ 0 ] = stage.radius[ 1 ] = extent;
+			stage.height[ 0 ] = stage.height[ 1 ] = extent;
+		}
 		const bool	  drain = siege || !idStr::Icmp( member, "effects/mp/drain.efx" ) ||
 							  !idStr::Icmp( member, "effects/mp/drainwide.efx" );
 		stage.electricity =

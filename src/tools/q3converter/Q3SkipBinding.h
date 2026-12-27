@@ -11,6 +11,42 @@ struct skipBinding_t {
 	bool  consumed;
 };
 
+// RegisterScript interrogates all reachable behavior slots, not just
+// target_scriptrunner. Keep the first owner of a shared skip destination.
+struct skipRequests_t {
+	struct request_t {
+		int	  parent;
+		idStr script;
+	};
+
+	idList<request_t> requests;
+	int				  next	   = 0;
+	bool			  overflow = false;
+
+	bool Add( int parent, const char *path ) {
+		for ( int i = 0; i < requests.Num( ); ++i ) {
+			if ( !requests[ i ].script.Icmp( path ) ) {
+				return true;
+			}
+		}
+		if ( requests.Num( ) >= 64 ) {
+			overflow = true;
+			return false;
+		}
+		requests.Append( { parent, path } );
+		return true;
+	}
+
+	bool Read( request_t &out ) {
+		if ( next >= requests.Num( ) ) {
+			return false;
+		}
+		// Linking a child can append more scripts and invalidate the list.
+		out = requests[ next++ ];
+		return true;
+	}
+};
+
 inline bool AddSkipBinding( idList<skipBinding_t> &bindings, const char *parent, const char *script,
 							const char *function ) {
 	const char prefix[] = "jk3::icarus_skip_runner_";

@@ -18,6 +18,10 @@ static void DroidProfileXL( ) {
 { classname NPC_Droid_R5D2 spawnflags 2 }
 { classname NPC_spawner NPC_type r5d2_imp }
 { classname NPC_Droid_R2D2 }
+{ classname NPC_spawner NPC_type gonk }
+{ classname NPC_spawner NPC_type mouse }
+{ classname NPC_Droid_Protocol NPC_type probe spawnflags 2 }
+{ classname NPC_spawner NPC_type protocol_imp }
 )map";
 	idList<unsigned char> data	   = EntityFixture( source, sizeof( source ) );
 	bspView_t			  bsp;
@@ -28,8 +32,8 @@ static void DroidProfileXL( ) {
 		const char *outcast;
 		const char *campaign;
 		const char *arena;
-	} expected[] = { { NULL, "protocol_imp", "protocol_imp" },
-					 { NULL, "protocol", "protocol" },
+	} expected[] = { { "protocol_imp", "protocol_imp", "protocol_imp" },
+					 { "protocol", "protocol", "protocol" },
 					 { "remote", "remote_sp", "remote" },
 					 { NULL, "remote_sp", "remote_sp" },
 					 { "outcast_seeker_npc", "seeker_npc", "seeker" },
@@ -40,12 +44,16 @@ static void DroidProfileXL( ) {
 					 { NULL, "assassin_droid", NULL },
 					 { "probe", "probe", "probe" },
 					 { NULL, NULL, NULL },
-					 { NULL, "interrogator", "interrogator" },
-					 { NULL, "sentry", "sentry" },
+					 { "interrogator", "interrogator", "interrogator" },
+					 { "sentry", "sentry", "sentry" },
 					 { "r2d2_imp", "r2d2_imp", "r2d2_imp" },
 					 { "r5d2", "r5d2", "r5d2" },
 					 { "r5d2_imp", "r5d2_imp", "r5d2_imp" },
-					 { "r2d2", "r2d2", "r2d2" } };
+					 { "r2d2", "r2d2", "r2d2" },
+					 { "gonk", "gonk", "gonk" },
+					 { "mouse_droid", "mouse", "mouse" },
+					 { "protocol", "protocol", "protocol" },
+					 { "protocol_imp", "protocol_imp", "protocol_imp" } };
 
 	int i = 0;
 	for ( const droidCase_t &row : expected ) {

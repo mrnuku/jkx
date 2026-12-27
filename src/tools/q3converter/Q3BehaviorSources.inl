@@ -41,7 +41,8 @@ static bool LinkMapBehaviors( const bspView_t &bsp, assetSet_t &assets, const ch
 		mapScriptRunner_t callback = { };
 		callback.sourceEntity	   = index++;
 		idStr::Copynz( callback.sourceScript, path, sizeof( callback.sourceScript ) );
-		if ( !LinkCampaignRunner( context, campaign, scene, callback, "behavior" ) ) {
+		if ( !LinkCampaignRunner( context, campaign, scene, callback, "behavior" ) ||
+			 !LinkCampaignSkips( assets, work, campaign, scene ) ) {
 			return false;
 		}
 	}

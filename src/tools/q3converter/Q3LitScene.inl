@@ -138,8 +138,17 @@ static bool FinishSceneScripts( const bspView_t &bsp, assetSet_t &assets, const 
 					   !LinkCampaignEntityScripts( bsp, assets, stem, campaign, work ) ) ) ) {
 		return false;
 	}
-	return LinkMapBehaviors( bsp, assets, stem, arena, campaign, work ) &&
-		   ( arena || BindCampaignMotions( bsp, assets, campaign, work ) );
+	if ( !LinkCampaignSkips( assets, work, campaign, stem ) ||
+		 !LinkMapBehaviors( bsp, assets, stem, arena, campaign, work ) ) {
+		return false;
+	}
+	for ( int i = 0; i < campaign.installedSkips.Num( ); ++i ) {
+		if ( !campaign.installedSkips[ i ].consumed ) {
+			common->Warning( "jkxQ3Convert: stale installed skip %s", campaign.installedSkips[ i ].script.c_str( ) );
+			return false;
+		}
+	}
+	return arena || BindCampaignMotions( bsp, assets, campaign, work );
 }
 
 static bool BehaviorBindingsMatch( const char *stem, const idDict &programs ) {

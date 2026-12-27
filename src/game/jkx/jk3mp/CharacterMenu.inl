@@ -162,6 +162,7 @@ static void ReturnCharacterJK3MP( bool apply ) {
 			return;
 		}
 		cvarSystem->SetCVarString( "model", model );
+		ui_selectedModelIndex.SetInteger( -1 );
 		const idCVar *const channels[] = { &ui_char_color_red, &ui_char_color_green, &ui_char_color_blue };
 		for ( int channel = 0; channel < 3; ++channel ) {
 			cvarSystem->SetCVarInteger( tintCvarsJK3MP[ channel ], channels[ channel ]->GetInteger( ) );

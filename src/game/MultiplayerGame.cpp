@@ -15471,7 +15471,8 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 			validVote = false;
 			voteData.m_fieldFlags &= ( ~VOTEFLAG_MAP );
 			gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41800" );
-		} else if ( 0 == idStr::Icmp( votedMap->token, si_map.GetString() ) ) {
+		} else if ( 0 == idStr::Icmp( votedMap->token, si_map.GetString( ) ) &&
+					!jkx::VoteCurrentMapMP( ArenaTeamsMP( ), voteData.m_fieldFlags == VOTEFLAG_MAP ) ) {
 			//gameLocal.ServerSendChatMessage( clientNum, "server", "Selected map is the same as current map." );
 			// mekberg: localized string
 			const char* mapName = si_map.GetString();
@@ -30399,8 +30400,8 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 					return;
 				}
 			}
-			if ( arenaTarget ? !idStr::Icmp( gameLocal.serverInfo.GetString( "si_map" ), value )
-							 : idStr::FindText( gameLocal.serverInfo.GetString( "si_map" ), value ) != -1 ) {
+			if ( !jkx::VoteCurrentMapMP( arenaTarget, true ) &&
+				 idStr::FindText( gameLocal.serverInfo.GetString( "si_map" ), value ) != -1 ) {
 
 				// mekberg: localized string
 				const char* mapName = si_map.GetString();

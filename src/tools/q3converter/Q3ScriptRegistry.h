@@ -5,6 +5,23 @@
 
 namespace q3converter {
 
+// Outcast has one generated skip runner per source entity. A later NULL
+// clears gameplay state, but the earlier path must still be precached.
+inline bool CollectSkipJK2( const icarusView_t &script, const icarusInstruction_t &op, const char *&source ) {
+	icarusMember_t field;
+	if ( op.opcode != ravenIcarus::ID_SET || op.memberCount != 2 || !script.ReadMember( op, 0, field ) ||
+		 !field.Text( ) || idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) ) {
+		return true;
+	}
+	if ( const char *path = script.LiteralDependency( op ) ) {
+		if ( source && idStr::Icmp( source, path ) ) {
+			return false;
+		}
+		source = path;
+	}
+	return true;
+}
+
 // ICARUS_RegisterScript shares the program buffer, never the sequencer.
 // One conversion owns a fixed archive set. Keep only the winning entries
 // and let each runner interrogate them for its own callbacks and ROFFs.

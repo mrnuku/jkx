@@ -6351,3 +6351,7 @@ AI_Rancor and AI_Wampa evaluate the active animation before applying contact dam
 ### XL290 Classic campaign and actor bindings
 
 Outcast R2 and R5 NPC names resolve through OutcastDroid and BuildOutcastAstromechs. Imperial bit 1 is independent of death flag 2. R5 uses its own GLA and embedded materials. Both campaigns use the Mark II explosion cue on astromech death. Academy Gonk binds its three death clips and battery transfer. Check converted skins, head loss and charge in play. Outcast protocol surfaces remain open.
+
+### XL300 Classic confirmation and campaign callbacks
+
+Outcast named and generic droid spawners now include protocol and Imperial protocol. Preserve the specialized Post Gonk patrol and triggered mouse and airborne handlers. Outcast enables head_off and suppresses head. Academy uses the authored headb skin. Both SP titles bind seven lower-body frame cues across the protocol locomotion aliases and play the Mark II explosion cue and shifted effect only on first death. Native profile tests cover alias and flag selection. Check regenerated GLMs, audio and first death in play. Academy Mark rigs remain unavailable.

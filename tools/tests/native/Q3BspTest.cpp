@@ -11134,6 +11134,25 @@ static void TestIcarusLiteralMoverZOffset( ) {
 }
 
 static void TestIcarusView( ) {
+	{
+		// Bespin Platform runs USE before assigning the skip in cinematic22.
+		unsigned char sequence[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+		int			  end			  = AddIcarusRunFixtureText( sequence, 8, ravenIcarus::ID_USE, "remove_npc" );
+		for ( const char *path : { "cinematics/cinematic22_skip", "NULL", "scenes/other" } ) {
+			end = AddIcarusLoopFixtureBlock( sequence, end, ravenIcarus::ID_SET, 2 );
+			end = AddCameraFixtureText( sequence, end, "SET_CINEMATIC_SKIPSCRIPT" );
+			end = AddCameraFixtureText( sequence, end, path );
+		}
+		icarusView_t		cinematic;
+		icarusInstruction_t op;
+		const char		   *skip = NULL;
+		Check( cinematic.Open( sequence, end ) && cinematic.ReadInstruction( 8, op ) &&
+				   CollectSkipJK2( cinematic, op, skip ) && !skip && cinematic.ReadInstruction( 36, op ) &&
+				   CollectSkipJK2( cinematic, op, skip ) && cinematic.ReadInstruction( op.nextOffset, op ) &&
+				   CollectSkipJK2( cinematic, op, skip ) && skip && !strcmp( skip, "cinematics/cinematic22_skip" ) &&
+				   cinematic.ReadInstruction( op.nextOffset, op ) && !CollectSkipJK2( cinematic, op, skip ),
+			   "Late Outcast skip was lost, cleared from the registry or overwritten" );
+	}
 	const unsigned char bytes[] = {
 		73, 66, 73, 0,	 195, 245, 200, 63, 32,	 0,	  0,   0,  1,	0,	 0,	  0,   0, 4, 0, 0, 0, 9,
 		0,	0,	0,	112, 97,  116, 104, 47, 111, 110, 101, 0,  26,	0,	 0,	  0,   2, 0, 0, 0, 0, 4,

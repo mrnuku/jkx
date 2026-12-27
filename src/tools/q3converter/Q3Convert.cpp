@@ -779,6 +779,10 @@ struct campaignSoundContext_t {
 };
 
 struct campaignRunners_t {
+	skipRequests_t				skipRequests;
+	idStrList					skipReceivers;
+	idList<skipBinding_t>		installedSkips;
+	bool						refreshSkips = false;
 	idDict						actorPrograms;
 	idDict						behaviorPrograms;
 	icarusBehaviorSources_t		behaviorSources;
@@ -1174,10 +1178,12 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 				continue;
 			}
 			char target[ 512 ];
-			if ( !CanonicalIcarusPath( dependency, target ) || campaign.skips->Num( ) >= 64 ) {
+			if ( !CanonicalIcarusPath( dependency, target ) ) {
 				return false;
 			}
-			campaign.skips->AddUnique( idStr( target ) );
+			if ( campaign.skips->AddUnique( idStr( target ) ) >= 64 ) {
+				return false;
+			}
 		}
 	}
 	return true;
@@ -5159,7 +5165,9 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 		ReadCampaignMouseSpawner( input, runner, scene.mouseSpawnerCount );
 		return STEP_DONE;
 	}
-	if ( outcastDroid ) {
+	// Keep the authored Post patrol and triggered Base encounters with
+	// their specialized handlers. Untriggered units spawn immediately.
+	if ( outcastDroid && !gonk && !( ( interrogator || sentry ) && pointName ) ) {
 		ReadCampaignDroid( input, *outcastDroid, runner, scene.deferred );
 		return STEP_DONE;
 	}
@@ -6115,8 +6123,9 @@ campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, bo
 			 !value.Text( ) ) {
 			continue;
 		}
-		if ( !idStr::Icmp( field.Text( ), "SET_CINEMATIC_SKIPSCRIPT" ) && at == icarusView_t::FIRST_INSTRUCTION ) {
-			skipSource = script.LiteralDependency( op );
+		if ( !CollectSkipJK2( script, op, skipSource ) ) {
+			common->Warning( "jkxQ3Convert: multiple cinematic skip destinations on Outcast runner %d", index );
+			return STEP_ERROR;
 		}
 		if ( !idStr::Icmp( field.Text( ), "SET_ADDLHANDBOLT_MODEL" ) ||
 			 !idStr::Icmp( field.Text( ), "SET_ADDRHANDBOLT_MODEL" ) ) {
@@ -6869,8 +6878,13 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, 
 
 #include "Q3SurfaceRefresh.inl"
 
-static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
+static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &campaign, const char *scene,
 								const mapScriptRunner_t &runner, const char *role = NULL ) {
+	campaignRunContext_t context = input;
+	idStrList			 skips;
+	if ( outputNamespace.academy && !context.arenaUse ) {
+		context.skips = &skips;
+	}
 	idList<unsigned char> bytes;
 	icarusView_t		  script;
 	context.tracks	 = &campaign.arenaRoffs;
@@ -6934,10 +6948,51 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 			return false;
 		}
 	}
+	// A rejected source must not publish the skip callbacks it referenced.
+	for ( int i = 0; i < skips.Num( ); ++i ) {
+		campaign.skipRequests.Add( runner.sourceEntity, skips[ i ] );
+	}
 	if ( !role ) {
+		// Only script_runner exposes source_script to SetCinematicSkipScript.
+		// An actor, trigger or relay may happen to reference the same IBI.
+		if ( outputNamespace.academy && !context.arenaUse && !runner.triggerModel && !runner.relayCallback &&
+			 !runner.usableCallback && !runner.counter && !runner.checkpoint && !runner.relayTarget[ 0 ] ) {
+			campaign.skipReceivers.AddUnique( idStr( runner.sourceScript ) );
+		}
 		campaign.entries.Append( runner );
 	}
 	return true;
+}
+
+// Some producers hold references into campaign.entries while linking.
+// Append only after the producer has finished and the owning entry is stable.
+static bool LinkCampaignSkips( assetSet_t &assets, uint64_t &work, campaignRunners_t &campaign, const char *scene ) {
+	campaignRunContext_t	  context = { assets, work };
+	skipRequests_t::request_t request;
+	while ( campaign.skipRequests.Read( request ) ) {
+		if ( campaign.skipReceivers.FindIndex( request.script ) >= 0 ) {
+			continue;
+		}
+		if ( campaign.entries.Num( ) >= 4096 ) {
+			return false;
+		}
+		mapScriptRunner_t skip = { };
+		skip.cinematicSkip	   = true;
+		skip.sourceEntity	   = request.parent;
+		skip.skipIndex		   = campaign.refreshSkips
+									 ? ConsumeSkipBinding( campaign.installedSkips, request.parent, request.script )
+									 : campaign.entries.Num( );
+		if ( skip.skipIndex < 0 ) {
+			common->Warning( "jkxQ3Convert: missing installed skip for entity %d script %s", request.parent,
+							 request.script.c_str( ) );
+			return false;
+		}
+		idStr::Copynz( skip.sourceScript, request.script, sizeof( skip.sourceScript ) );
+		if ( !LinkCampaignRunner( context, campaign, scene, skip ) ) {
+			return false;
+		}
+	}
+	return !campaign.skipRequests.overflow;
 }
 
 #include "Q3BehaviorSources.inl"
@@ -7529,8 +7584,7 @@ static bool ReadAcademyLevelChange( const academySceneContext_t &source, mapScri
 }
 
 static bool ReadAcademyWorldBinding( const academySceneContext_t &source, mapScriptRunner_t &runner,
-									 const entityString_t *type, int goal, bool worldTarget, bool arenaUse,
-									 idList<skipBinding_t> *bindings ) {
+									 const entityString_t *type, int goal, bool worldTarget, bool arenaUse ) {
 	const entityView_t &entities	= source.entities;
 	assetSet_t		   &assets		= source.assets;
 	const char		   *scene		= source.scene;
@@ -7593,8 +7647,7 @@ static bool ReadAcademyWorldBinding( const academySceneContext_t &source, mapScr
 		campaign.entries.Append( runner );
 		return true;
 	}
-	idStrList			 skips;
-	campaignRunContext_t context = { assets, work, &skips };
+	campaignRunContext_t context = { assets, work };
 	context.arenaUse			 = multiplayer;
 	if ( !LinkCampaignRunner( context, campaign, scene, runner ) ) {
 		if ( runner.relayCallback || runner.usableCallback || runner.arenaRunner ) {
@@ -7602,30 +7655,6 @@ static bool ReadAcademyWorldBinding( const academySceneContext_t &source, mapScr
 		}
 		common->Printf( "Academy deferred runner %d: %s\n", i, runner.sourceScript );
 		return true;
-	}
-	for ( int j = 0; j < skips.Num( ); ++j ) {
-		bool bound = false;
-		for ( int k = 0; k < campaign.entries.Num( ); ++k ) {
-			if ( idStr::Icmp( campaign.entries[ k ].sourceScript, skips[ j ] ) == 0 ) {
-				bound = true;
-				break;
-			}
-		}
-		if ( bound ) {
-			continue;
-		}
-		mapScriptRunner_t skip = { };
-		skip.cinematicSkip	   = true;
-		skip.sourceEntity	   = i;
-		skip.skipIndex		   = bindings ? ConsumeSkipBinding( *bindings, i, skips[ j ] ) : campaign.entries.Num( );
-		if ( skip.skipIndex < 0 ) {
-			common->Warning( "jkxQ3Convert: missing installed skip for entity %d script %s", i, skips[ j ].c_str( ) );
-			return false;
-		}
-		idStr::Copynz( skip.sourceScript, skips[ j ], sizeof( skip.sourceScript ) );
-		if ( !LinkCampaignRunner( context, campaign, scene, skip ) ) {
-			return false;
-		}
 	}
 	return true;
 }
@@ -8206,7 +8235,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			continue;
 		}
 		if ( !placed && !runner.placedSource[ 0 ] ) {
-			if ( !ReadAcademyWorldBinding( context, runner, type, goal, worldTarget, arenaUse, bindings ) ) {
+			if ( !ReadAcademyWorldBinding( context, runner, type, goal, worldTarget, arenaUse ) ) {
 				return false;
 			}
 			continue;
@@ -8226,14 +8255,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		return false;
 	}
 	if ( bindings ) {
-		for ( int i = 0; i < bindings->Num( ); i++ ) {
-			if ( !( *bindings )[ i ].consumed ) {
-				common->Warning( "jkxQ3Convert: stale installed skip %s", ( *bindings )[ i ].script.c_str( ) );
-				return false;
-			}
-		}
+		campaign.refreshSkips	= true;
+		campaign.installedSkips = *bindings;
 	}
-	return LinkWorldSpawnScript( entities, assets, work, scene, campaign, multiplayer );
+	return LinkWorldSpawnScript( entities, assets, work, scene, campaign, multiplayer ) &&
+		   LinkCampaignSkips( assets, work, campaign, scene );
 }
 
 static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output,
@@ -11003,7 +11029,8 @@ static bool ExportTaggedWeaponView( const char *base, weaponView_t profile, idLi
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
-								   const char *entityModeShader, bool reuseMaterials, idList<ravenSkinEntry_t> &skin ) {
+								   const char *entityModeShader, bool reuseMaterials, idList<ravenSkinEntry_t> &skin,
+								   const char *enabledSurface = NULL ) {
 	shaderLibrary_t library;
 	if ( strcmp( skinMember, "-" ) != 0 && !ReadSkeletalSkin( assets, skinMember, skin ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal skin '%s'", skinMember );
@@ -11038,7 +11065,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( hiddenSurface != NULL && idStr::Icmp( surface.name, hiddenSurface ) == 0 ) {
 			continue;
 		}
-		const char *shader = ActorSurfaceShader( surface, skin, walker );
+		const char *shader = ActorSurfaceShader( surface, skin, walker, enabledSurface );
 		if ( shader == NULL ) {
 			continue;
 		}
@@ -11118,7 +11145,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			if ( !mesh.ReadSurface( i, surface ) ) {
 				return false;
 			}
-			const char *shader = ActorSurfaceShader( surface, skin, walker );
+			const char *shader = ActorSurfaceShader( surface, skin, walker, enabledSurface );
 			if ( !shader || !archiveView_t::Normalize( shader, normalized ) ||
 				 !RecordModelRemaps( sourceNames[ i ], materials[ i ], work ) ||
 				 ( !SameRemapShader( normalized, sourceNames[ i ] ) &&

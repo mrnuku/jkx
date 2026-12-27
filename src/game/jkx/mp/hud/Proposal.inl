@@ -69,9 +69,8 @@ static void LoadProposal( ) {
 	}
 
 	const mpMapDatabase &maps	 = mpMapHost.Database( );
-	const int			 current = maps.Find( gameLocal.GetMapName( ) );
 	for ( int index = 0; index < maps.Num( ); ++index ) {
-		if ( index != current && ProposalMapMP( index ) ) {
+		if ( ProposalMapMP( index ) ) {
 			controls.proposalMaps.Append( maps.Entry( index )->token );
 			controls.proposalMapNames.Append( mpMapHost.DisplayName( index ) );
 		}
@@ -110,7 +109,7 @@ static bool ProposalAction( int row, int index ) {
 			}
 			const mpMapDatabase &maps	= mpMapHost.Database( );
 			const int			 target = maps.Find( controls.proposalMaps[ index ] );
-			if ( target < 0 || target == maps.Find( gameLocal.GetMapName( ) ) || !ProposalMapMP( target ) ) {
+			if ( target < 0 || !ProposalMapMP( target ) ) {
 				return false;
 			}
 			args.AppendArg( "map" );

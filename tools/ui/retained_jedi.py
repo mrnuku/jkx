@@ -6,13 +6,13 @@ from retained_join_game import _and, _eq, _not, _s, _sel
 
 
 def new_game(doc):
-    for field in ("open", "both", "academy"):
+    for field in ("open", "both", "academy", "leaving"):
         doc.state["jk." + field] = {"type": "boolean", "initial": False}
     doc.state["jk.home"] = {"type": "boolean", "initial": False}
     doc.state["jk.logo"] = {"type": "string", "initial": ""}
     for axis in "XYZ":
         doc.state["jk.logo" + axis] = {"type": "number", "initial": 0}
-    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.home": False, "jk.route": "rank"}},
+    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.home": False, "jk.leaving": False, "jk.route": "rank"}},
                                 {"op": "action", "action": "campaignMenu"}]
     doc.events["jk-home"] = [{"op": "setState", "values": {"jk.home": True}}]
     doc.state["jk.rank"] = {"type": "number", "initial": 1}
@@ -20,10 +20,12 @@ def new_game(doc):
     doc.session("campaignNew", "campaignNew")
     doc.session("campaignMenu", "campaignMenu")
     doc.state["jk.route"] = {"type": "string", "initial": ""}
-    for route in ("loadGame", "settings", "controls", "exit", "back", "cancel"):
+    doc.events["jkQuitShow"] = [{"op": "setState", "values": {"jk.leaving": True, "jk.stage": 0}}]
+    doc.events["jkQuitHide"] = [{"op": "setState", "values": {"jk.leaving": False, "jk.home": True}}]
+    for route in ("loadGame", "settings", "controls", "exit", "back", "cancel", "stay", "confirmExit"):
         doc.events["jk-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                      {"op": "action", "action": "campaignMenu"}]
-    for event, changes in (("jkShow", {"jk.open": True, "jk.home": True}), ("jkHide", {"jk.open": False, "jk.home": False}),
+    for event, changes in (("jkShow", {"jk.open": True, "jk.home": True}), ("jkHide", {"jk.open": False, "jk.home": False, "jk.leaving": False}),
                            ("jkOutcast", {"jk.academy": False}), ("jkAcademy", {"jk.academy": True})):
         doc.events[event] = [{"op": "setState", "values": changes}]
     doc.events["onDeactivate"].extend(doc.events["jkHide"])
@@ -45,6 +47,9 @@ def new_game(doc):
                      [(36, 310), (456, 212), (456, 310)] if ja else [(245, 115), (375, 115), (505, 115)])
         positions.append((255 if ja else 115, 444))
         routes = ["loadGame", "controls", "settings", "exit"]
+        if page == "quit":
+            positions = [(7, 126), (170, 126), (340, 126), (502, 126)] if ja else [(x, 115) for x in (115, 245, 375, 505)]
+            routes = ["newGame", "loadGame", "controls", "settings"]
         if page == "main":
             routes.insert(0, "newGame")
             positions.insert(0, (36, 212) if ja else (115, 115))
@@ -92,6 +97,8 @@ def new_game(doc):
     for ja in (False, True):
         title = "jk3" if ja else "jk2"
         selected = _and(_eq(_s("jk.stage"), 0), _and(opened, academy if ja else _not(academy)))
+        leaving = _and(selected, _s("jk.leaving"))
+        selected = _and(selected, _not(_s("jk.leaving")))
         main = _and(selected, _s("jk.home"))
         show = _and(selected, _not(_s("jk.home")))
         ink = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
@@ -147,9 +154,9 @@ def new_game(doc):
                            {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [1, 1, 1, 1]),
                             "text-align": keyword("center")}))
 
-        def button(name, key, box, event, rank=None):
+        def button(name, key, box, event, rank=None, visible=show):
             ident = title + "-" + name
-            bg = image(ident + "-bg", prefix + "menu_buttonback", {**FULL, "opacity": number(.55)}, show)
+            bg = image(ident + "-bg", prefix + "menu_buttonback", {**FULL, "opacity": number(.55)}, visible)
             text = label(ident + "-text", key, {**FULL, **typeface("profont", 20, box[3] * 1.5, ink),
                                                "text-align": keyword("center"), "pointer-events": keyword("none")})
             children = [bg, text]
@@ -167,6 +174,39 @@ def new_game(doc):
             command = {"event": event} if event else {"action": "campaignNew"}
             return group(ident, rect(*box), children,
                          control={"role": "button", "label": key, "states": states, **command})
+
+        # quit.menu opens with the negative choice focused. The four sibling
+        # pages remain available, while the bottom row belongs to confirmation.
+        quit_art = [
+            ("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
+            ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
+            ("jediacademy", 107, 8, 428, 112), ("menu_boxes_left", 0, 50, 320, 160),
+            ("menu_boxes_right", 320, 50, 320, 160),
+        ] if ja else home
+        quit_nodes = [image(title + "-quit-" + name, prefix + name, rect(*box), leaving) for name, *box in quit_art]
+        if not ja:
+            quit_nodes.insert(4, emblem("jk2-quit-emblem", leaving))
+        quit_nodes.extend(navigation(title, "quit", leaving))
+        bank = 91209500 if ja else 90069500
+        bar = rect(*layers[-1][1:])
+        quit_nodes.append(image(title + "-quit-bar", prefix + "menu_blendbox", bar, leaving))
+        for suffix, key, box, size, color in (
+                ("title", bank, bar, 18, [.549, .854, 1, 1] if ja else [1, 1, 1, 1]),
+                ("prompt", bank + 16, rect(0, 250, 640, 20) if ja else rect(150, 270, 450, 20),
+                 24, [1, 1, 1, 1] if ja else [.433, .703, .722, 1])):
+            quit_nodes.append(label(title + "-quit-" + suffix, "#str_" + str(key),
+                                    {**box, **typeface("profont", size, 1.25 * size, color),
+                                     "text-align": keyword("center"), "pointer-events": keyword("none")}))
+        quit_nodes.append(button("no", "#str_" + str(bank + 5), (59 if ja else 245, 444, 130, 24),
+                                 "jk-stay", visible=leaving))
+        quit_nodes.append(button("yes", "#str_" + str(bank + 7), (454 if ja else 375, 444, 130, 24),
+                                 "jk-confirmExit", visible=leaving))
+        quit_frame = group(title + "-quit-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                                                   "margin-left": length(-480), "overflow": keyword("hidden")}, quit_nodes)
+        panels.append(group(title + "-quit", {**FULL, "display": keyword("none"),
+                                             "background-color": colour([0, 0, 0, 1])}, [quit_frame],
+                            modal={"initialFocus": title + "-no", "back": "jk-stay"}))
+        doc.bind(title + ".quit", title + "-quit", "display", _sel(leaving, "block", "none"))
 
         for rank, y in enumerate((196, 243, 289, 335) if ja else (200, 240, 280, 320)):
             box = (225, y, 190, 40) if ja else (250, y, 250, 40)
