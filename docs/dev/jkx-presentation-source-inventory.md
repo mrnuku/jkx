@@ -9186,3 +9186,10 @@ Academy character.menu now uses the horizontal scrollbar artwork with Item_ListB
 CEmitter::Draw in both Raven releases and OpenJK uses 8 ms campaign samples and 12 ms arena samples. Preserve the signed random step before squaring it. Sample again at each emitted child. A bounce restarts the visual path. Verify child placement in motion and compare the native sweep with campaign point contents. The catch-up ceiling remains 256 samples.
 
 Release, 110 model scene checks, 1176 retained checks, server cards, loading holds, prompts, RBSP, text, combat and BSE math passed. The staged module matches the linked DLL. Native arena text refreshed four Academy tables. Live visual and network checks remain open.
+
+Related checks for the next export and playback pass
+
+- **Death and droid profiles.** The old Academy probe spawn exclusion no longer applies. CampaignTitle accepts both games and ProbeDeathOffset matches DeathFX at +50. Q3Droids still assigns effects/jk2/probe_explosion. The two retail probeexplosion1 graphs differ. Academy adds repeatDelay 300 and selects explosion_huge3.mp3 where Outcast uses the probe death sample. Compare independent Academy and Outcast exports, then check one sound per death.
+- **Pose.** Outcast has Mark I and II model, GLA and animsounds files. Academy has the probe rig but no equivalent Mark folders. The Mark sound fixture requires a matching rig and clip set. Keep missing media separate from event playback.
+- **Preview.** Outcast ships neither ui/character.menu nor playerchoice.txt. The six Academy definitions remain the consumers of PublishCreation. Do not expose a fabricated Outcast chooser to satisfy the shared OpenJK adapter.
+- **Match dispatch.** Both campaign CG_ConfigStringModified paths handle replacement of a CS_MODELS entry. Map selection invalidates the retained host summary, but does not exercise a live model replacement. Verify a changed model index on an already visible entity before closing that outcome.

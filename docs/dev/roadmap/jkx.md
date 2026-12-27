@@ -2590,7 +2590,7 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 <!-- JKX XL begin -->
 <!-- XL schedule f0b3da2c8670cfc38f161b8c94d4be43ab1c11b4ac041729c7dbbabc7e65b824 -->
 
-XL0 found 172 actionable outcomes in 23 batches, 51 blocked and 117 inactive. The placement review covers 9,818 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
+XL0 found 172 actionable outcomes in 23 batches, 51 blocked and 117 inactive. The placement review covers 9,821 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
