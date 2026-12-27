@@ -6238,3 +6238,7 @@ The live inline comparison found one changed dependency in each caller. Commit `
 - `npc.troop-flank.sp.inline` target 2, JK3SP. [State_Trooper](../../src/game/jkx/ai/Stormtrooper.cpp "jkxStormtrooper::State_Trooper") gates the formation scan on Academy SP, outside forced march and forced fire. [ScanTroopTargetJK3](../../src/game/jkx/jk3sp/ai/Troop.inl "jkxStormtrooper::ScanTroopTargetJK3") reaches [TrooperThinkJK3](../../src/game/jkx/jk3sp/ai/Troop.inl "jkxStormtrooper::TrooperThinkJK3") on both a repeated scan in the same frame and a completed scan. Flank reservation or release precedes the close shove. The successful `BOTH_MELEE1` reaction still stops movement before recording the deadline and target. Target 1 retains the point policy. Keep [formation coverage](#review-npc-troop-flank) partial.
 
 Neither edge introduces an Outcast or arena consumer. Refresh the two dependency bindings with the prior review retained. This source review adds no gameplay verification. Check high-rank impact, low-rank resistance, shove timing and Boba's moving resistance separately.
+
+## XL2 NPC behavior activation
+
+[Behavior names](jkx-mission-source-inventory.md#xl2-behavior-names) tracks the shared order lookup, native SP wake path, spawner transfer and Academy MP delayed callback. Check actual order transitions and one-shot deadline handling at campaign qualification.
