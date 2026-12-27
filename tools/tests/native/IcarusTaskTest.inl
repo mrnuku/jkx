@@ -195,13 +195,18 @@ static void TestIcarusMixedActorTask( ) {
 			const char *call	 = "icarus_mix_task_8( owner, 0 )";
 			const char *dispatch   = lowerKey ? strstr( lowerKey, call ) : NULL;
 			const char *join	   = delayed && dispatch ? strstr( dispatch, "sys.jkxWaitMS( 25." ) : dispatch;
-			const char *entry	   = lowerKey ? strstr( lowerKey, "void icarus_mix( entity owner ) {" ) : NULL;
-			const char *upperReset = entry ? strstr( entry, "owner.setKey( \"script_upper_mix_8\", \"\" )" ) : NULL;
-			const char *lowerReset = entry ? strstr( entry, "owner.setKey( \"script_lower_mix_8\", \"\" )" ) : NULL;
-			const char *firstWait  = entry ? strstr( entry, "owner.getKey( \"script_upper_mix_8\" )" ) : NULL;
-			const char *wait	   = nav ? strstr( nav, "sys.waitFrame()" ) : NULL;
-			Check( upperReset && lowerReset && firstWait && dispatch && upperReset < firstWait &&
-					   lowerReset < firstWait && firstWait < dispatch,
+			const char *entry		 = lowerKey ? strstr( lowerKey, "void icarus_mix( entity owner ) {" ) : NULL;
+			const char *registration = strstr( script, "icarus_register_mix( entity owner ) {" );
+			const char *end			 = registration ? strstr( registration, "\n}" ) : NULL;
+			const char *upperReset =
+				registration ? strstr( registration, "owner.setKey( \"script_upper_mix_8\", \"\" )" ) : NULL;
+			const char *lowerReset =
+				registration ? strstr( registration, "owner.setKey( \"script_lower_mix_8\", \"\" )" ) : NULL;
+			const char *route	  = entry ? strstr( entry, "icarus_register_mix( owner );" ) : NULL;
+			const char *firstWait = entry ? strstr( entry, "owner.getKey( \"script_upper_mix_8\" )" ) : NULL;
+			const char *wait	  = nav ? strstr( nav, "sys.waitFrame()" ) : NULL;
+			Check( upperReset && lowerReset && end && upperReset < end && lowerReset < end && route && firstWait &&
+					   dispatch && route < firstWait && firstWait < dispatch,
 				   "Mixed receiver retained prior invocation tokens before the first WAIT" );
 			Check( join && wait && entry && wait > entry && strstr( join, "sys.waitFrame()" ) &&
 					   !IcarusBodyContains( dispatch + 1, call ),
@@ -632,7 +637,115 @@ static void TestIcarusCallbackTasks( ) {
 	}
 }
 
+// ParseAffect routes declarations before either callback runs. The first
+// callback can therefore start a group declared in the later AFFECT.
+static void TestIcarusForwardAffectTask( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "Guard" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "Ready" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "Ready" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+	const int later			   = AddIcarusLoopFixtureNumber( bytes, offset, 250.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, later, ID_AFFECT, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "guard" );
+	const int task			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+	offset					   = AddIcarusRunFixtureText( bytes, task, ID_TASK, "Ready" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "ready_gate" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		icarusRunFixture_t	child = { };
+		char				failure[ 512 ];
+		uint64_t			work = 100000;
+		testFile_t			file;
+		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "forward", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Forward receiver task failed to translate" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *entry  = strstr( script, "void icarus_forward( entity owner ) {" );
+		const char *route  = entry ? strstr( entry, "icarus_register_forward( owner );" ) : NULL;
+		const char *first  = entry ? strstr( entry, "owner.jkxAffect( \"Guard\"" ) : NULL;
+		const char *second = first ? strstr( first, "owner.jkxAffect( \"guard\"" ) : NULL;
+		Check( route && second && route < first && !IcarusBodyContains( entry, "owner.jkxBindTask(" ),
+			   "AFFECT task registration must precede both dispatches and leave the caller untouched" );
+		const char *registration = strstr( script, "icarus_register_forward( entity owner ) {" );
+		const char *receiver	 = registration ? strstr( registration, "owner.jkxAffectReceiver( \"guard\" )" ) : NULL;
+		const char *end			 = registration ? strstr( registration, "\n}" ) : NULL;
+		char		expected[ 128 ];
+		idStr::snPrintf( expected, sizeof( expected ), "owner.jkxBindTask( \"Ready\", \"%sicarus_group_forward_%d\" )",
+						 mode ? "jk3::" : "", task );
+		const char *bind = strstr( script, expected );
+		Check( receiver && end && receiver < end && bind && ( bind < registration || bind > end ) &&
+				   !strstr( bind + 1, expected ),
+			   "Task must bind once on the selected receiver" );
+		const int callbacks[] = { 8, later };
+		for ( int at : callbacks ) {
+			idStr::snPrintf( expected, sizeof( expected ), "void icarus_forward_affect_%d( entity owner ) {", at );
+			const char *body   = strstr( script, expected );
+			const char *stop   = body ? strstr( body, "\n}" ) : NULL;
+			const char *rebind = body ? strstr( body, "owner.jkxBindTask(" ) : NULL;
+			Check( stop && ( !rebind || rebind > stop ), "AFFECT execution overwrote a previously registered group" );
+			if ( at == 8 ) {
+				const char *start = body ? strstr( body, "owner.jkxCallTask( \"Ready\", 0 )" ) : NULL;
+				const char *join  = start ? strstr( start, "jkxIcarusJoinGroup( owner, \"Ready\" )" ) : NULL;
+				Check( join && stop && join < stop, "Earlier AFFECT could not dispatch and join its receiver's group" );
+			}
+		}
+	}
+}
+
+// A private task in a RUN child does not require command inlining. Its
+// declarations still belong to the enclosing AFFECT at parse time.
+static void TestIcarusRoutedChildTask( ) {
+	using namespace ravenIcarus;
+	unsigned char root[ 256 ]  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = AddIcarusLoopFixtureBlock( root, 8, ID_AFFECT, 2 );
+	end						   = AddCameraFixtureText( root, end, "guard" );
+	end						   = AddIcarusLoopFixtureNumber( root, end, float( TYPE_FLUSH ) );
+	end						   = AddIcarusRunFixtureText( root, end, ID_RUN, "scenes/end" );
+	end						   = AddIcarusRunFixtureText( root, end, ID_RUN, "scenes/end" );
+	end						   = AddIcarusLoopFixtureBlock( root, end, ID_BLOCK_END, 0 );
+	unsigned char child[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  length	   = AddIcarusRunFixtureText( child, 8, ID_TASK, "private" );
+	length					   = AddIcarusRunFixtureText( child, length, ID_USE, "gate" );
+	length					   = AddIcarusLoopFixtureBlock( child, length, ID_BLOCK_END, 0 );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		icarusRunFixture_t	source = { child, length, 0 };
+		char				failure[ 512 ];
+		uint64_t			work = 100000;
+		testFile_t			file;
+		Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "route", &file, result, failure, work,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ) &&
+				   source.loads == 1,
+			   "Task-only RUN dependency did not link once" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *route  = strstr( script, "void icarus_register_route_affect_8( entity owner ) {" );
+		const char *body   = strstr( script, "void icarus_route_affect_8( entity owner ) {" );
+		Check( route &&
+				   IcarusBodyContains(
+					   route, "icarus_register_route_run_1( owner );\n\ticarus_register_route_run_1( owner );" ) &&
+				   body && IcarusBodyContains( body, "icarus_routed_route_run_1( owner );" ) &&
+				   !IcarusBodyContains( body, "icarus_route_run_1( owner );" ),
+			   "RUN must register every occurrence without rebinding tasks during playback" );
+	}
+}
+
 static void TestIcarusTasks( ) {
+	TestIcarusRoutedChildTask( );
+	TestIcarusForwardAffectTask( );
 	TestIcarusBodyTaskHold( );
 	TestIcarusCallbackTasks( );
 	TestIcarusSingleChannelTasks( );

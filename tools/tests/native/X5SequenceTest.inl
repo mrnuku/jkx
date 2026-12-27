@@ -221,8 +221,12 @@ static void TestIcarusSequence( ) {
 																	failure, work, LoadIcarusRunFixture, &independent ),
 		   "Unrelated task groups interfered" );
 	separate.bytes.Append( 0 );
-	Check( strstr( reinterpret_cast<const char *>( separate.bytes.Ptr( ) ), "icarus_apart_run_1( owner );" ),
-		   "Independent RUN lost its own entry" );
+	const char *program = reinterpret_cast<const char *>( separate.bytes.Ptr( ) );
+	Check( strstr( program, "void icarus_apart_run_1( entity owner ) {" ) &&
+			   strstr( program, "icarus_register_apart_run_1( owner );" ) &&
+			   strstr( program, "icarus_routed_apart_run_1( owner );" ) &&
+			   !strstr( program, "icarus_apart_run_1( owner );" ),
+		   "Independent RUN lost its public entry or registered again during playback" );
 
 	// A deferred handler gets a fresh sequencer. Its names never enter
 	// the installing receiver, even when both bodies are in one output.

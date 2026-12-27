@@ -395,8 +395,17 @@ void beginRestoreTasks() {
     fixtureWorld = sys.spawn("script_runner");
     sys.trigger(fixtureWorld);
     $player1.setKey("task_stamp", "@STAMP@");
-    entity groups = sys.getEntity("task_groups");
+    // AFFECT registers tasks on the last receiver of a case-insensitive
+    // alias before starting its callback. The task name itself retains case.
+    entity groups = $player1.jkxAffectReceiver("FiXtUrE_GrOuPs");
+    entity earlier = sys.getEntity("task_group_peer");
+    if (!groups || !earlier || groups != sys.getEntity("task_groups")) { return; }
+    if ($player1.jkxAffectReceiver("fixture_groups_missing")) { return; }
     groups.jkxBindTask("Gate", "icarus_group_restore_123");
+    if (!groups.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
+    if (earlier.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
+    if ($player1.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
+    sys.println("RESTORE_GROUP bound");
     $player1.jkxAffect("fixture_groups", "restoreGroups", "fixture:groups");
     $player1.jkxAffect("parm", "restoreParm", "fixture:parm");
     $player1.jkxAffect("late_value", "restoreVariable", "fixture:variable");
@@ -491,6 +500,7 @@ def run(q4, title):
     map_script = "" if title == "jk2" else (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
         encoding="utf-8", errors="replace")
     for result, event, signature in (
+        ("entity", "jkxAffectReceiver", "string target"),
         ("void", "jkxBindTask", "string name, string binding"),
         ("float", "jkxTaskBound", "string name, string binding"),
         ("float", "jkxCallTask", "string name, float join"),
@@ -533,8 +543,8 @@ def run(q4, title):
     commands += [
         "god", "notarget", "spawn script_runner name task_keep source_script_targetname keeper",
         "spawn script_runner name task_cancel source_script_targetname replaced",
+        "spawn script_runner name task_group_peer source_script_targetname FIXTURE_GROUPS",
         "spawn script_runner name task_groups source_script_targetname fixture_groups",
-        "spawn script_runner name task_group_peer",
         "spawn script_runner name task_stack source_script_targetname stack",
         "spawn script_runner name task_observer source_script_targetname observer",
         "spawn script_runner name task_voice source_script_targetname voice",
@@ -587,7 +597,7 @@ def run(q4, title):
     before, _, after = log.partition("RESTORE_TASK restored")
     started = re.findall(r"^RESTORE_GROUP (\w+)", before, re.M)
     resumed = re.findall(r"^RESTORE_GROUP (\w+)", after, re.M)
-    if started != ["entered", "returned", "waiting"] or resumed != ["released", "replaced"]:
+    if started != ["bound", "entered", "returned", "waiting"] or resumed != ["released", "replaced"]:
         raise RuntimeError(f"{title} incorrect receiver task dispatch across restore: {started} -> {resumed}")
     runners = re.findall(r"^RESTORE_RUNNER (\w+)", after, re.M)
     if re.search(r"^RESTORE_RUNNER ", before, re.M) or runners != [

@@ -4086,6 +4086,7 @@ struct runBinding_t {
 	bool						 flushes;
 	bool modelCallbacks;
 	bool arenaUse;
+	bool						 routesTasks;
 	int	 depthBelow;
 	int	 routeDraws;
 };
@@ -4661,6 +4662,126 @@ static bool WriteGroupFunctions( const icarusView_t &script, const scriptBlock_t
 		   ScriptWrite( file, "\treturn 1;\n}\n", result );
 }
 
+// ParseTask runs during Route, including untaken branches. AddAffect
+// changes sequencers while parsing, before either actor executes a DO.
+// Reset the group's completion markers here and at DO, never on a loop
+// iteration or when the deferred callback finally starts.
+static bool WriteTaskRoute( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
+							const scriptBlock_t *blocks, int count, int end, const idList<runBinding_t> *runs,
+							bool &routesTasks ) {
+	const bool arena						   = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
+	bool	   registered[ MAX_SCRIPT_BLOCKS ] = { };
+	char	   line[ 512 ];
+	// Emit inner receivers first. Within each scope preserve source order
+	// so repeated declarations and synchronous RUNs replace the right name.
+	for ( int scope = count - 1; scope >= -1; --scope ) {
+		if ( scope >= 0 && blocks[ scope ].opcode != ID_AFFECT ) {
+			continue;
+		}
+		int		  offset  = scope < 0 ? icarusView_t::FIRST_INSTRUCTION : blocks[ scope ].begin;
+		const int stop	  = scope < 0 ? end : blocks[ scope ].end;
+		bool	  emitted = false;
+		int		  index	  = scope + 1;
+		while ( offset < stop ) {
+			icarusInstruction_t op;
+			if ( !script.ReadInstruction( offset, op ) ) {
+				return false;
+			}
+			offset					   = op.nextOffset;
+			const runBinding_t	*child = NULL;
+			const scriptBlock_t *block = NULL;
+			if ( op.opcode == ID_RUN ) {
+				result.offset = op.offset;
+				result.opcode = op.opcode;
+				char path[ 512 ];
+				if ( !runs || !CanonicalRunPath( script, op, path ) ) {
+					return false;
+				}
+				const int target = FindRunBinding( *runs, path );
+				if ( target < 0 ) {
+					return false;
+				}
+				child = &( *runs )[ target ];
+				if ( !child->routesTasks ) {
+					continue;
+				}
+			} else if ( op.opcode == ID_TASK || op.opcode == ID_AFFECT ) {
+				while ( index < count && blocks[ index ].offset < op.offset ) {
+					++index;
+				}
+				if ( index == count || blocks[ index ].offset != op.offset ) {
+					return false;
+				}
+				block = &blocks[ index ];
+				if ( op.opcode == ID_AFFECT ) {
+					offset = block->after;
+					if ( !registered[ index ] ) {
+						continue;
+					}
+				}
+			} else {
+				continue;
+			}
+			if ( !emitted ) {
+				if ( scope < 0 ) {
+					idStr::snPrintf( line, sizeof( line ), "void icarus_register_%s( entity owner ) {\n", stem );
+				} else {
+					idStr::snPrintf( line, sizeof( line ), "void icarus_register_%s_affect_%d( entity owner ) {\n",
+									 stem, blocks[ scope ].offset );
+				}
+				if ( !ScriptWrite( file, line, result ) ||
+					 !ScriptWrite( file, "\tif ( !owner ) { return; }\n", result ) ) {
+					return false;
+				}
+				emitted = true;
+			}
+			if ( child ) {
+				idStr::snPrintf( line, sizeof( line ), "\ticarus_register_%s( owner );\n", child->stem );
+			} else if ( op.opcode == ID_AFFECT ) {
+				if ( block->receiverParm ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\ticarus_register_%s_affect_%d( owner.jkxAffectReceiver( owner.getKey( "
+									 "\"source_parm%d\" ) ) );\n",
+									 stem, block->offset, block->receiverParm );
+				} else {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\ticarus_register_%s_affect_%d( owner.jkxAffectReceiver( \"%s\" ) );\n", stem,
+									 block->offset, block->name );
+				}
+			} else {
+				idStr::snPrintf( line, sizeof( line ), "\towner.jkxBindTask( \"%s\", \"%sicarus_group_%s_%d\" );\n",
+								 block->name, script.AcademySource( ) ? "jk3::" : "", stem, block->offset );
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+				if ( block->receiverGroup || MotionTaskChannel( script, *block ) ) {
+					if ( !WriteTaskChannels( *block, stem, true, arena, false, file, result ) ) {
+						return false;
+					}
+					continue;
+				}
+				if ( arena || !ImmediateModelTask( script, *block, true ) ) {
+					continue;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_frame_%s_%d\", \"\" );\n", stem,
+								 block->offset );
+			}
+			if ( !ScriptWrite( file, line, result ) ) {
+				return false;
+			}
+		}
+		if ( emitted && !ScriptWrite( file, "}\n", result ) ) {
+			return false;
+		}
+		if ( scope < 0 ) {
+			routesTasks = emitted;
+		} else {
+			registered[ scope ] = emitted;
+		}
+	}
+	return true;
+}
+
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
 							 int end, bool root, bool taskBody, const idList<runBinding_t> *runs,
@@ -4676,38 +4797,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 	// CheckDo starts MOVE before the next command. Only a group joined
 	// by WAIT must suspend the caller while native movement completes.
 	const char *moveWait = taskBody && !group ? "\tif ( jkxWaitVoice ) { sys.waitFor( owner ); }\n" : "";
-	// ParseTask registers even declarations inside untaken branches. Reset
-	// at receiver entry, never when a loop revisits the TASK instruction.
-	// MarkTask resets again at DO. Neither reset stops the actual work.
-	for ( int i = 0; !branch && !taskBody && i < count; ++i ) {
-		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode != ID_TASK || TaskScope( blocks, count, block.parentBegin ) != begin ) {
-			continue;
-		}
-		idStr::snPrintf( line, sizeof( line ),
-						 "\tif ( owner ) { owner.jkxBindTask( \"%s\", \"%sicarus_group_%s_%d\" ); }\n", block.name,
-						 script.AcademySource( ) ? "jk3::" : "", stem, block.offset );
-		if ( !ScriptWrite( file, line, result ) ) {
-			return false;
-		}
-		if ( block.receiverGroup || MotionTaskChannel( script, block ) ) {
-			if ( !ScriptWrite( file, "\tif ( owner ) {\n", result ) ||
-				 !WriteTaskChannels( block, stem, true, arena, false, file, result ) ||
-				 !ScriptWrite( file, "\t}\n", result ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( !arena && ImmediateModelTask( script, block, true ) ) {
-			idStr::snPrintf( line, sizeof( line ), "\tif ( owner ) { owner.setKey( \"script_frame_%s_%d\", \"\" ); }\n",
-							 stem, block.offset );
-		} else {
-			continue;
-		}
-		if ( !ScriptWrite( file, line, result ) ) {
-			return false;
-		}
-	}
 	while ( offset < end && script.ReadInstruction( offset, instruction ) ) {
 		result.offset = offset;
 		result.opcode = instruction.opcode;
@@ -5427,7 +5516,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const runBinding_t &child = ( *runs )[ target ];
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return%s; }\n\ticarus_%s%s( owner );\n",
-							 taskBody ? " 0" : "", child.routeDraws ? "routed_" : "", child.stem );
+							 taskBody ? " 0" : "", child.routeDraws || child.routesTasks ? "routed_" : "", child.stem );
 		} else if ( ( instruction.opcode == ID_USE ||
 					  ( script.AcademySource( ) && instruction.opcode == ID_REMOVE ) ) &&
 					instruction.memberCount == 3 ) {
@@ -5557,7 +5646,7 @@ bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *stem, idFile *file,
 									 icarusTranslation_t &result, icarusSound_t sound, void *context,
 									 const idList<runBinding_t> *runs, bool actorPatrol = false, int routeDraws = -1,
-									 const idList<flushBoundary_t> *boundaries = NULL ) {
+									 const idList<flushBoundary_t> *boundaries = NULL, runBinding_t *binding = NULL ) {
 	result = icarusTranslation_t( );
 	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
 		return false;
@@ -5594,6 +5683,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	char line[ 384 ];
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_TASK_GROUPS\n#define JKX_NATIVE_TASK_GROUPS\n"
+					   "scriptEvent entity jkxAffectReceiver( string target );\n"
 					   "scriptEvent void jkxBindTask( string name, string binding );\n"
 					   "scriptEvent float jkxTaskBound( string name, string binding );\n"
 					   "scriptEvent float jkxCallTask( string name, float join );\n"
@@ -5902,6 +5992,13 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	if ( script.AcademySource( ) && !ScriptWrite( file, "namespace jk3 {\n", result ) ) {
 		return false;
 	}
+	bool routesTasks = false;
+	if ( !WriteTaskRoute( script, stem, file, result, blocks, count, end, runs, routesTasks ) ) {
+		return false;
+	}
+	if ( binding ) {
+		binding->routesTasks = routesTasks;
+	}
 	// Later AFFECT blocks are emitted first. Declare independent mover
 	// tasks before those callers, preserving statement order inside each body.
 	for ( int i = 0; i < count; ++i ) {
@@ -5935,7 +6032,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	// ParseLoop samples during routing, even under an untaken IF. CheckLoop
 	// replaces that count on every entry. The linker already counted these
 	// draws recursively, including repeated calls to the same RUN target.
-	const bool routed = routeDraws > 0;
+	const bool routed = routeDraws > 0 || ( routesTasks && binding && binding != &( *runs )[ 0 ] );
 	if ( routeDraws < 0 ) {
 		routeDraws = 0;
 		for ( int i = 0; i < count; ++i ) {
@@ -5967,6 +6064,12 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	}
 	for ( int i = 0; i < routeDraws; ++i ) {
 		if ( !ScriptWrite( file, "\tsys.random( 1 );\n", result ) ) {
+			return false;
+		}
+	}
+	if ( routesTasks ) {
+		idStr::snPrintf( line, sizeof( line ), "\ticarus_register_%s( owner );\n", stem );
+		if ( !ScriptWrite( file, line, result ) ) {
 			return false;
 		}
 	}
@@ -6629,7 +6732,7 @@ static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_
 
 static bool EmitIcarusRun( runLink_t &link, int index ) {
 	const runSource_t  &source	= link.sources[ index ];
-	const runBinding_t &binding = link.bindings[ index ];
+	runBinding_t	   &binding = link.bindings[ index ];
 	// A file can be reached by both RUN and a deferred handler. Only the
 	// latter needs a separate public entry with a fresh receiver namespace.
 	if ( index && source.taskScope && !binding.deferredRoot ) {
@@ -6659,7 +6762,8 @@ static bool EmitIcarusRun( runLink_t &link, int index ) {
 		}
 	}
 	if ( !WriteIcarusLinkedScript( body, binding.stem, &link.output, link.result, link.sound, link.soundContext,
-								   &link.bindings, link.actorSpawn && index == 0, binding.routeDraws, &boundaries ) ) {
+								   &link.bindings, link.actorSpawn && index == 0, binding.routeDraws, &boundaries,
+								   &binding ) ) {
 		int cursor = icarusView_t::FIRST_INSTRUCTION;
 		for ( int i = 0; i < commands.Num( ); ++i ) {
 			const routedCommand_t &command = commands[ i ];

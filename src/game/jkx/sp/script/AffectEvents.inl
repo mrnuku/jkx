@@ -301,6 +301,10 @@ static idEntity *FindAffectReceiver( const idEntity &owner, const char *target )
 	return NULL;
 }
 
+void idEntity::Event_AffectReceiver( const char *target ) {
+	idThread::ReturnEntity( ScriptReceiver( *this ) && target ? FindAffectReceiver( *this, target ) : NULL );
+}
+
 void idEntity::Event_ScriptFreeze( const char *target, float frozen ) {
 	if ( !ScriptReceiver( *this ) || !*target ) {
 		return;
