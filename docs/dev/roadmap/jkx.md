@@ -2558,19 +2558,19 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule c20b7a0e71fe59e83ec1417711079c7d62261fc51e545e1ad9d64fc6ece39c83 -->
+<!-- XL schedule bfa68f3ad1e0ec1068c071a8c0755c18dc0660efe72f765269dd52693249e7ae -->
 
-XL0 found 236 actionable outcomes in 26 batches, 35 blocked and 117 inactive. The placement review covers 9,681 active JKX targets, including 477 scope conflicts. File reviews include 125 candidates, 383 mixed and 35 irregular files.
+XL0 found 236 actionable outcomes in 26 batches, 35 blocked and 117 inactive. The placement review covers 9,693 active JKX targets, including 480 scope conflicts. File reviews include 124 candidates, 385 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 10 | 149 |
 | XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
-| XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 20 | 2 |
+| XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 21 | 4 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
 | XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 1 | 0 | 22 | 17 |
-| XL7 | action | Menu action routing and delayed scripts | menu | 7 | 6 | 7 | 6 | 0 | 5 | 0 |
+| XL7 | action | Menu action routing and delayed scripts | menu | 7 | 6 | 7 | 6 | 0 | 6 | 8 |
 | XL8 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 11 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 4 | 1 | 11 | 0 |
@@ -2580,7 +2580,7 @@ XL0 found 236 actionable outcomes in 26 batches, 35 blocked and 117 inactive. Th
 | XL14 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 3 | 3 | 1 | 11 | 2 |
 | XL15 | scene | Script waits, skipping and pose restoration | pose, script | 4 | 0 | 5 | 4 | 0 | 2 | 0 |
 | XL16 | orders | Movement orders, danger and pursuit | actor | 1 | 0 | 1 | 4 | 0 | 13 | 1 |
-| XL17 | preview | Character choice, model list and preview | config, pose | 1 | 1 | 0 | 2 | 0 | 3 | 11 |
+| XL17 | preview | Character choice, model list and preview | config, pose | 1 | 1 | 0 | 2 | 0 | 2 | 4 |
 | XL18 | join | Server discovery and match setup | config | 0 | 3 | 0 | 3 | 1 | 3 | 0 |
 | XL19 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 2 | 2 | 1 | 4 | 0 |
 | XL20 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
