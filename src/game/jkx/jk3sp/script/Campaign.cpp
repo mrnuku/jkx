@@ -1381,6 +1381,7 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 namespace {
 const idVec4 menuBlue( 0.549f, 0.854f, 1, 1 );
 const idVec4 menuGold( 1, 0.682f, 0, 1 );
+const idVec4 menuInactive( .5f, .5f, .5f, 1 );
 const idVec4 menuDim( 0.55f, 0.55f, 0.55f, 1 );
 
 // The retail menus use a 640 by 480 canvas. Keep planets round on wide displays.
@@ -1759,6 +1760,28 @@ struct selectionView_t {
 
 	void Paragraph( const idVec4 &r, const char *text, const idVec4 &color, int spacing = 0, int inset = 0,
 					int firstLine = 0, bool help = false ) {
+		// Item_TextScroll_Paint keeps the inset and line pitch even when
+		// all rows fit. Only a field with overflow should claim scroll input.
+		const int page = state.GetInt( "selection_page" );
+		if ( spacing && ( page == FORCE || page == WEAPONS ) && r.z > 26 && r.w >= 50 && text && *text ) {
+			static campaignScroll_t fields[ 2 ] = { };
+			campaignScroll_t	   &field		= fields[ firstLine ? 1 : 0 ];
+			const float				scale		= Min( .78f, spacing / 20.0f );
+			if ( field.text != text || field.rect != r || field.range.lineHeight != spacing ) {
+				field.rect = r;
+				field.text = text;
+				ScrollLines( field, scale );
+				field.range = jkx::menuScroll_t{ field.lines.Num( ), int( r.w ), spacing };
+			}
+			if ( !field.range.MaxStart( ) ) {
+				for ( int i = 0; i < field.lines.Num( ); ++i ) {
+					Caption( va( "line%d", firstLine + i ),
+							 idVec4( r.x + 5 + inset, r.y + spacing * i, r.z - 26, spacing ), field.lines[ i ], color,
+							 scale, false );
+				}
+				return;
+			}
+		}
 		if ( spacing && ScrollParagraph( r, text, color, spacing, inset, firstLine ) ) {
 			return;
 		}
@@ -1940,8 +1963,8 @@ struct selectionView_t {
 
 	void Help( int page ) {
 		const bool focused = state.GetInt( "selection_cursor" ) == Rows( state );
-		Caption( "helpButton", HelpButton( layout, page ), Localized( layout, "HELP" ),
-				 focused ? focusColor : menuGold );
+		Caption( "helpButton", HelpButton( layout, page ), Localized( layout, "HELP" ), focused ? focusColor : menuGold,
+				 1, false );
 		if ( !state.GetBool( "selection_help" ) ) {
 			return;
 		}
@@ -2157,7 +2180,7 @@ struct selectionView_t {
 		Layer( "background", "power_background" );
 		Caption( "heading", layout.GetVec4( "power_allocate_text" ),
 				 Localized( layout, state.GetInt( "selection_power", "-1" ) >= 0 ? "ALLOCATED_FP" : "ALLOCATE_FP" ),
-				 menuBlue );
+				 colorWhite );
 		const char *coreNames[] = { "JUMP",	 "PULL",		  "PUSH",		   "SENSE",
 									"SPEED", "SABER_DEFENSE", "SABER_OFFENSE", "SABER_THROW" };
 		const int	preview		= state.GetInt( "selection_preview", "-1" );
@@ -2180,18 +2203,23 @@ struct selectionView_t {
 				const char	 *power		   = i >= 8 ? coreNames[ i - 8 ] : i == 1 ? "MIND_TRICK" : powerItems[ i ];
 				const idDict &descriptions = i >= 8 ? hud : layout;
 				Paragraph( layout.GetVec4( "power_force_desc" ),
-						   Localized( descriptions, va( "FORCE_%s_DESC", power ) ), colorWhite );
+						   Localized( descriptions, va( "FORCE_%s_DESC", power ) ), colorWhite, 14 );
 				if ( rank > 0 ) {
 					Paragraph( layout.GetVec4( key + va( "_level%ddesc", rank ) ),
-							   Localized( descriptions, va( "FORCE_%s_LVL%d_DESC", power, rank ) ), menuBlue, 13, 0,
+							   Localized( descriptions, va( "FORCE_%s_LVL%d_DESC", power, rank ) ), colorWhite, 13, 0,
 							   8 );
 				}
 			}
 		}
 		Button( selectionBack, "menu_BACK_CAPS", cursor == 9, "backButton" );
-		if ( state.GetInt( "selection_power", "-1" ) >= 0 ) {
-			Button( layout.GetVec4( "power_weaponbutton" ), "menu_WEAPONS", cursor == 8 );
-		}
+		// WINDOW_INACTIVE suppresses interaction, but Item_TextColor
+		// still paints the destination in the menu's disabled colour.
+		const bool allocated = state.GetInt( "selection_power", "-1" ) >= 0;
+		Caption( "nextButton", layout.GetVec4( "power_weaponbutton" ), Localized( strings, "menu_WEAPONS" ),
+				 !allocated	   ? menuInactive
+				 : cursor == 8 ? focusColor
+							   : menuGold,
+				 1, false );
 	}
 
 	void Weapons( int page, int cursor ) {
@@ -2203,6 +2231,12 @@ struct selectionView_t {
 		const char *slots[] = { "weapon_chosenweapon1", "weapon_chosenweapon2", "weapon_chosenthrowweapon" };
 		const jkx::loadoutJK3_t loadout = Loadout( state );
 		const int				story	= state.GetInt( "selection_story" );
+		// UI_AddWeaponSelection changes the hex colour. The large
+		// inventory icon and the chosen slot have independent hover art.
+		for ( int slot = 0; slot < 3; ++slot ) {
+			Layer( va( "hex%d", 13 + slot ), idStr( slots[ slot ] ) + "_hex_background",
+				   slot == 2 ? colorBlue : colorGreen );
+		}
 		for ( int i = 0; i < 13; ++i ) {
 			const controlState_t control = i < 11 ? WeaponControl( &layout, state, i ) : CONTROL_ACTIVE;
 			if ( control == CONTROL_HIDDEN ) {
@@ -2212,36 +2246,40 @@ struct selectionView_t {
 			const bool	selected = i < 11 && ( bits & ( 1 << i ) );
 			const bool	focus =
 				control == CONTROL_ACTIVE && !confirm && ( preview >= 0 ? i == hover : i < 11 && cursor == i );
-			const idStr hex = key + "_hex_background";
+			const int	slot		= selected ? loadout.Slot( i ) : -1;
+			const bool	chosenFocus = focus && slot >= 0 && state.GetBool( "selection_pointer" ) &&
+									  Hit( layout.GetVec4( idStr( slots[ slot ] ) + "_button" ),
+										   state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
+			const idStr hex			= key + "_hex_background";
 			if ( ControlState( layout, state, hex ) != CONTROL_HIDDEN ) {
-				Layer( va( "hex%d", i ), hex, focus ? menuGold : selected ? colorGreen : menuDim );
+				idVec4 tint = i >= 11 ? colorCyan : i >= 8 ? colorBlue : colorGreen;
+				if ( !selected && i < 11 ) {
+					tint.ToVec3( ) *= .5f;
+				}
+				Layer( va( "hex%d", i ), hex, tint );
 			}
-			const idStr icon = key + ( focus || selected ? "_icon_lit" : "_icon" );
+			const idStr icon = key + ( focus && !chosenFocus ? "_icon_lit" : "_icon" );
 			if ( ControlState( layout, state, icon ) != CONTROL_HIDDEN ) {
 				Layer( va( "power%d", i ), icon, control == CONTROL_DISABLED ? menuDim : colorWhite );
 			}
-			if ( selected ) {
-				const int slot = loadout.Slot( i );
-				if ( slot >= 0 ) {
-					Layer( va( "hex%d", 13 + slot ), idStr( slots[ slot ] ) + "_hex_background", colorGreen );
-					Image( va( "power%d", 13 + slot ), layout.GetVec4( idStr( slots[ slot ] ) + "_icon" ),
-						   layout.GetString( "pic_" + key + "_icon_lit" ) );
-				}
+			if ( slot >= 0 ) {
+				Image( va( "power%d", 13 + slot ), layout.GetVec4( idStr( slots[ slot ] ) + "_icon" ),
+					   layout.GetString( "pic_" + key + ( chosenFocus ? "_icon_lit" : "_icon" ) ) );
 			}
 			if ( !confirm && ( preview >= 0 ? i == preview : focus ) ) {
 				const int weapon = i >= 11 ? i - 11 : i + 2;
 				Image( "preview", layout.GetVec4( "weapon_weapon_icon" ), layout.GetString( "pic_" + key + "_icon" ) );
 				Paragraph( layout.GetVec4( "weapon_weapon_desc" ),
-						   Localized( hud, academyWeapons[ weapon ].description ), colorWhite );
+						   Localized( hud, academyWeapons[ weapon ].description ), colorWhite, 16, 8 );
 			}
 		}
-		Layer( "hex16", "weapon_chosensaber_hex_background", colorGreen );
-		Layer( "hex17", "weapon_chosenblaster_hex_background", colorGreen );
+		Layer( "hex16", "weapon_chosensaber_hex_background", colorCyan );
+		Layer( "hex17", "weapon_chosenblaster_hex_background", colorCyan );
 		Layer( "power16", "weapon_chosen_sabericon" );
 		Layer( "power17", "weapon_chosen_blastericon" );
 		const bool ready = loadout.Complete( story, bits );
-		Caption( "heading", layout.GetVec4( "weapon_choose_weapons_text" ),
-				 Localized( layout, ready ? "WEAPONSCHOSEN" : "CHOOSEWEAPONS" ), menuBlue );
+		Caption( "heading", layout.GetVec4( "weapon_choose_weapons_text" ), Localized( layout, "CHOOSEWEAPONS" ),
+				 colorWhite );
 		if ( confirm ) {
 			const char *map = state.GetString( "selection_map" );
 			for ( const option_t &mission : missions ) {
@@ -2255,8 +2293,13 @@ struct selectionView_t {
 		Button( confirm ? layout.GetVec4( "weapon_backbut" ) : selectionBack, "menu_BACK_CAPS",
 				cursor == ( confirm ? 1 : 12 ), "backButton" );
 		const idVec4 launch = LaunchButton( layout, state );
-		if ( ready && launch.z > 0 ) {
-			Button( launch, confirm ? "menu_BEGIN_MISSION" : "menu_NEXT", cursor == ( confirm ? 0 : 11 ) );
+		if ( launch.z > 0 ) {
+			const bool active = cursor == ( confirm ? 0 : 11 );
+			Caption( "nextButton", launch, Localized( strings, confirm ? "menu_BEGIN_MISSION" : "menu_NEXT" ),
+					 !ready	  ? menuInactive
+					 : active ? focusColor
+							  : menuGold,
+					 1, false );
 		}
 	}
 };

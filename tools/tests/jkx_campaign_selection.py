@@ -73,16 +73,69 @@ def check_mission_frames(fields, paths):
             raise ValueError(f"Missing galaxy layer {image}")
 
 
+def check_loadout_frames(fields, paths):
+    """Check Academy's two authored loadout pages, including dynamically selected rank images."""
+    def picture(item, image, dimensions):
+        if (fields[f"pic_{item}"] != f"jk3/selection/gfx/{image}"
+                or tuple(map(int, fields[item].split()[2:])) != dimensions):
+            raise ValueError(f"Incorrect loadout image or size for {item}")
+
+    picture("power_background", "menus/forcemenu_back", (640, 480))
+    picture("weapon_background", "menus/weaponmenu_back", (640, 480))
+    required = {"jk3/selection/panel"}
+    for level in range(1, 4):
+        for suffix in ("", "_gold"):
+            required.add(f"jk3/selection/gfx/menus/hex_pattern_{level}{suffix}")
+    if required - paths:
+        raise ValueError(f"Missing loadout materials {sorted(required - paths)}")
+    powers = {"absorb": "lt_absorb", "heal": "lt_heal", "mindtrick": "lt_mind_trick", "protect": "lt_protect",
+              "jump": "jump", "pull": "pull", "push": "push", "sense": "sight", "speed": "speed",
+              "sabdef": "saber_defend", "saboff": "saber_attack", "sabthrow": "saber_throw",
+              "drain": "dk_drain", "grip": "dk_grip", "lightning": "dk_l1", "rage": "dk_rage"}
+    for item, image in powers.items():
+        picture(f"power_{item}_hexpic", "menus/hex_pattern_0", (70, 49))
+        picture(f"power_{item}_iconpic", f"mp/new_f_icon_{image}", (64, 64))
+        for level in range(1, 4):
+            rect = "157 384 460 40" if (item, level) == ("rage", 3) else "157 364 460 60"
+            if fields[f"power_{item}_level{level}desc"] != rect:
+                raise ValueError(f"Incorrect Force description for {item} level {level}")
+
+    weapons = {"saber": "lightsaber", "bpistol": "blaster_pistol", "brifle": "blaster", "disruptor": "disruptor",
+               "bowcaster": "bowcaster", "demp": "demp2", "repeater": "repeater", "flechette": "flechette",
+               "concussion": "c_rifle", "rocket": "merrsonn", "thermal": "thermal", "detpack": "detpack",
+               "tripmine": "tripmine"}
+    for item, image in weapons.items():
+        width = 60 if item in ("thermal", "detpack", "tripmine") else 88
+        picture(f"weapon_{item}_hex_background", "menus/hex_pattern_gray", (width, 120))
+        icon = f"weapon_{item}_icon"
+        picture(icon, f"hud/w_icon_{image}_na", (80, 80))
+        picture(icon + "_lit", f"hud/w_icon_{image}", (80, 80))
+        if fields[icon] != fields[icon + "_lit"]:
+            raise ValueError(f"Highlight moves weapon icon {item}")
+    for slot in ("saber", "blaster", "weapon1", "weapon2", "throwweapon"):
+        picture(f"weapon_chosen{slot}_hex_background", "menus/hex_pattern_gray", (70, 107))
+        key = f"weapon_chosen_{slot}icon" if slot in ("saber", "blaster") else f"weapon_chosen{slot}_icon"
+        image = "lightsaber" if slot == "saber" else "blaster_pistol"
+        picture(key, f"hud/w_icon_{image}_na", (60, 60))
+    for key, rect in (("power_force_icon", "30 265 128 128"), ("power_force_desc", "157 264 460 100"),
+                      ("weapon_weapon_icon", "20 200 128 128"), ("weapon_weapon_desc", "130 187 490 175"),
+                      ("forcehelp_window", "146 76 350 375"), ("weaponhelp_window", "146 76 350 375")):
+        if fields[key] != rect:
+            raise ValueError(f"Incorrect preview or tutorial frame {key}")
+
+
 def check_retained_mission(log):
     log = re.sub(r"\^[0-9]", "", log)
-    if not re.search(r"retained GUI guis/hud/mission_select\.rui loaded in \d+ ms", log):
-        raise ValueError("Academy mission selection did not load the retained GUI")
+    for document in ("mission_select", "mission_loadout"):
+        if not re.search(rf"retained GUI guis/hud/{document}\.rui loaded in \d+ ms", log):
+            raise ValueError(f"Academy did not load the retained {document} GUI")
     # Developer mode also warns when a valid material was not pre-cached.
     for line in log.splitlines():
-        if not re.search(r"mission_select\.rui|jk3/(?:selection|gfx/menus)/|jk3/classic/menu_buttonback", line, re.I):
+        if not re.search(r"mission_(?:select|loadout)\.rui|jk3/(?:selection/|gfx/(?:menus/|hud/w_icon_|mp/new_f_icon_)|"
+                         r"classic/menu_buttonback)", line, re.I):
             continue
         if re.search(r"failed|could not|couldn't|unable to|not found|missing|invalid|cannot|defaulted|"
-                     r"(?:warning|error): .*mission_select\.rui:", line, re.I):
+                     r"(?:warning|error): .*mission_(?:select|loadout)\.rui:", line, re.I):
             raise ValueError(f"Retained mission resource error: {line}")
 
 
@@ -161,6 +214,7 @@ def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
     materials = (game / "materials/jk3/selection.mtr").read_text(encoding="ascii")
     paths = set(re.findall(r"^jk3/selection/[\w./-]+$", materials, re.M))
     check_mission_frames(fields, paths)
+    check_loadout_frames(fields, paths)
     for key, value in entries:
         if key.startswith(("planet_from_", "planet_to_")):
             if len(value.split()) != 4:

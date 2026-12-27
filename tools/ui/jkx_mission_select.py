@@ -30,7 +30,8 @@ def _mission_document(ident: str, build_layers) -> dict:
         doc.bind(name + ".tint", name, "color" if size else "image-color", tint)
         if size:
             line = name.startswith(("line", "helpLine"))
-            left = line or name.startswith("row") or name in ("planet", "primaryLeft", "backLeft")
+            action = ident == "jkx.mission_loadout" and name in ("helpButton", "nextButton")
+            left = action or line or name.startswith("row") or name in ("planet", "primaryLeft", "backLeft")
             props.update(ui.typeface("lowpixel", u(size), u(size), white))
             props.update({"text-align": ui.keyword("left" if left else "center"), "white-space": ui.keyword("nowrap")})
             if line:
@@ -88,7 +89,7 @@ def _loadout_layers(slot) -> list:
     for i in range(18):
         layers.extend((slot(f"hex{i}"), slot(f"power{i}")))
     layers.extend((slot("preview"), slot("heading", 12.8), slot("title", 16), slot("glow")))
-    layers.extend(slot(name, 12.8) for name in ("backButton", "nextButton", "helpButton"))
+    layers.extend((slot("backButton", 12.8), slot("nextButton", 16), slot("helpButton", 16)))
     layers.extend(slot(f"line{i}", 12.48) for i in range(16))
     layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb"))
     layers.extend((slot("helpOuter"), slot("helpInner"), slot("helpTitle", 12.8),
