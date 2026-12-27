@@ -3156,7 +3156,7 @@ Only the Academy MP server compiles a map script marked by arena_script. It skip
 
 ### W8 receiver-owned switches
 
-CTaskManager::Use in both SP releases evaluates GET on the owner when the command executes. [ReadSourceParmGet](../../src/tools/q3converter/Q3Icarus.cpp "ReadSourceParmGet") checks the encoded result type and slots 1 through 16. USE reads a string after the wait, while WAIT reads a float. CSequencer::ParseTask retains the group on the receiver. [PreviousMoveTask](../../src/tools/q3converter/Q3Icarus.cpp "PreviousMoveTask") lets a later Academy AFFECT on the same receiver DO and immediately join an earlier single MOVE. Cross-receiver lookup fails. A model use reassignment installs a qualified handler for a future activation. The linker still rejects synchronous RUN cycles.
+CTaskManager::Use in both SP releases evaluates GET on the owner when the command executes. [ReadSourceParmGet](../../src/tools/q3converter/Q3Icarus.cpp "ReadSourceParmGet") checks the encoded result type and slots 1 through 16. USE reads a string after the wait, while WAIT reads a float. CSequencer::ParseTask retains the group on the receiver. [PreviousMotionTask](../../src/tools/q3converter/Q3Icarus.cpp "PreviousMotionTask") lets a later Academy AFFECT on the same receiver DO and immediately join an earlier single MOVE. Cross-receiver lookup fails. A model use reassignment installs a qualified handler for a future activation. The linker still rejects synchronous RUN cycles.
 
 Run openq4-q3-bsp-test --academy-model-script with the extracted script root and logical name. With a fixture sound resolver, common/switch_once (29 placements), common/switch_once_Doorcam, common/switch_on including switch_off, taspir2/use_force_field, t3_stamp/end_crane_camera_only and t3_stamp/switch_null all link. The t3_stamp/end_crane_1 chain now joins the masher task in end_crane_3 and stops at opcode 26, byte 3170, on the unsupported shader clock setter. See [world dependencies](jkx-world-source-inventory.md#w8-authored-breakable-programs). Native fixtures cover malformed GETs, deferred rebinding, ordinary recursion rejection and mover task isolation. Production sound linkage, Q4 script execution and live save/load remain unqualified.
 
@@ -3617,9 +3617,35 @@ Keep loop coverage partial pending nested task scheduling.
 
 Follow-up owners and checks for this batch
 
-- The receiver task manager needs generation-aware delayed MOVE joins. Replace a
-  mover before WAIT and check that the original join completes without reissuing.
+- The [motion group pass](#xl2-motion-groups) handles delayed single orders.
+  Replace a move before WAIT and check that the original join completes without reissuing.
 - ScriptRunner and the entity dispatcher need separate sender and activator
   identities for a readable enemy property. Check accepted and rejected uses.
 - The Academy MP restart owner must preserve other tournament instances' script
   threads. Restart one instance while another waits and check one completion.
+
+## XL2 motion groups
+
+Raven JK2SP and JK3SP Q3_Interface.cpp and Academy MP icarus/q3_interface.cpp
+complete the previous task in Q3_TaskIDSet before assigning another one. Completing
+a shared ID releases both navigation and facing. OpenJK retains that channel rule.
+CTaskManager::Wait observes the named group. JK2MP has no corresponding sequencer.
+
+In 39d5f01af [MotionTaskChannel](../../src/tools/q3converter/Q3Icarus.cpp "MotionTaskChannel")
+recognizes single MOVE and ROTATE groups for both campaigns and the Academy
+server. Adjacent waits retain the native callback. A detached DO starts immediately
+and records its definition on the receiver. Delayed WAIT polls that assignment,
+including from another AFFECT on the same receiver. Completion or supersession
+clears it. A pure rotation releases a combined move and turn without stopping
+its translation. A separate linear order keeps its own join. The native motion
+path from fe7618950 and d7e02fbd5 keeps collision, travel and portals. Saved
+entity keys retain the assignment without adding wire or save fields.
+
+Release build, fresh clangd diagnostics, combat policy and native RBSP fixtures
+passed. Checks cover delayed receiver MOVE joins in both SP titles and JK3MP,
+an independent rotation channel, wrong receiver rejection and elevator dwell.
+Staged and linked DLL SHA-256 EB3F8CDBD3E5F57459A5F7B2B21CAA2757C2C4CABC988012E6D254AB5A36055B.
+Reconvert affected scripts before live checks. Interrupt a combined move with
+a turn, repeat with an independent translation and reload during travel. Check
+that each join resumes once. Composite parallel groups and late-bound cross-file
+names still need receiver registration and completion tracking.
