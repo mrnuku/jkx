@@ -3,6 +3,7 @@
 #include "../../../src/game/jkx/hud/Quit.h"
 #include "../../../src/game/jkx/sp/hud/Storage.h"
 #include "StorageXL.inl"
+static_assert( jkx::InitialControlTab( false ) == 2 && jkx::InitialControlTab( true ) == 0 );
 static_assert( jkx::StorageEnabled( 4, true, true, false, false ) &&
 			   !jkx::StorageEnabled( 4, true, false, false, true ) );
 static_assert( jkx::StorageEnabled( 6, false, false, false, true ) &&

@@ -78,6 +78,23 @@ constexpr int TailStep( int previous, int elapsed, bool relative ) {
 	return relative ? 3 : elapsed > 0 ? elapsed : previous;
 }
 
+// Preserve the incoming sample through all contacts and views of one tick.
+struct TailRestart {
+	int stamp = -1;
+
+	constexpr bool Capture( int now ) {
+		if ( stamp == now ) {
+			return false;
+		}
+		stamp = now;
+		return true;
+	}
+
+	constexpr bool Use( int now, bool relative ) const {
+		return !relative && stamp >= 0 && stamp == now;
+	}
+};
+
 // Render views at the same presentation time share one local random
 // sequence. Neither a pause nor a portal advances another emitter's RNG.
 constexpr unsigned int SpriteCurveSeed( unsigned int spawnSeed, int time ) {

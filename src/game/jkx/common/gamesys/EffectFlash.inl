@@ -12,7 +12,7 @@ void idPlayerView::QueueEffectFlash( const char *name, const idVec3 &origin ) {
 	idPlayer		   *viewer		 = gameLocal.GetLocalPlayer( );
 	const renderView_t *view		 = viewer ? viewer->GetRenderView( ) : NULL;
 	const float			rangeSquared = view ? ( origin - view->vieworg ).LengthSqr( ) : 0;
-	if ( !pulse && rangeSquared > ( concussion ? 300 * 300 : 600 * 600 ) ) {
+	if ( !jkx::FlashInRange( pulse, walker, concussion, rangeSquared ) ) {
 		return;
 	}
 	const int now = gameLocal.time;
@@ -61,7 +61,8 @@ void idPlayerView::DrawEffectFlashes( const renderView_t &view ) {
 		if ( flash.scale < 0.0f ) {
 			idVec3		direction = flash.point - view.vieworg;
 			const float distance  = direction.Normalize( );
-			flash.scale			  = jkx::FlashScale( distance, direction * view.viewaxis[ 0 ] );
+			flash.scale			  = jkx::FlashScale( distance, direction * view.viewaxis[ 0 ],
+													 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
 		}
 		const int age = now - flash.start;
 		idVec3	  rgb;
@@ -76,8 +77,9 @@ void idPlayerView::DrawEffectFlashes( const renderView_t &view ) {
 			rgb *= 1.0f - idMath::Cos( age * ( 5.5f * idMath::PI * 0.001f ) );
 		}
 		rgb *= flash.scale;
-		rgb.Clamp( vec3_origin, idVec3( 1, 1, 1 ) );
-		total += rgb;
+		for ( int channel = 0; channel < 3; ++channel ) {
+			total[ channel ] += jkx::FlashChannel( rgb[ channel ] );
+		}
 	}
 	if ( total == vec3_origin ) {
 		return;

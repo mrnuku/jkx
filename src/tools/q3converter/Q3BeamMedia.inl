@@ -1,23 +1,4 @@
-// Both retail archives contain the same env/targ_beam and impact profiles.
-// BSE's per-instance end origin replaces Raven's private template copy.
-static const char targetBeamGraph[] = R"fx(
-spawner "beam" { count 1,1 locked
-line { duration 0.065,0.080 blend add material "@game/beam/red"
-start { size { box 0.5,0.8 } length { line 0,0,0,0,0,0 useEndOrigin } }
-motion { size { envelope linear } }
-end { size { point 0.5 } }
-}
-}
-spawner "glow" { count 1,1 locked
-line { duration 0.065,0.080 blend add material "@game/beam/red"
-start { size { box 7,8 } tint { box 1,0,0,1,0.08235,0.08235 } fade { box 0.1,0.25 }
-length { line 0,0,0,0,0,0 useEndOrigin } }
-motion { size { envelope linear } }
-end { size { point 6 } }
-}
-}
-)fx";
-
+// Both retail archives contain the same env/targ_beam_impact.
 static const char targetFlares[] = R"fx(
 spawner "dot" { count 1,1
 sprite { duration 0.065,0.080 blend add material "@game/beam/white"
@@ -34,7 +15,7 @@ start { size { box 4,4,6,6 } tint { point 1,0,0 } fade { box 0.2,0.3 } }
 static const char targetImpactGraph[] = R"fx(
 spawner "spark" { count 0,0.7
 line { duration 0.7,0.9 blend add material "@game/beam/spark" gravity 0.4375,0.5625 trailingLine ravenTail
-impact { bounce 0.325 }
+impact { bounce 0.25,0.4 }
 start { size { box 0.3,0.4 } velocity { box 80,-60,-60,140,60,60 } length { box 4,0,0,10,0,0 } }
 motion { length { envelope linear } }
 end { length { box 0.1,0,0,1,0,0 } }
@@ -92,6 +73,117 @@ end { length { box -35,0,0,-13,0,0 } fade { point 0 } }
 static bool BeamMediaFile( bool academy, const idStr &name, const void *bytes, int size, uint64_t &output,
 						   idList<idStr> &owned ) {
 	return academy ? WriteAsset( name, bytes, size ) : PublishSceneMedia( name, bytes, size, output, owned );
+}
+
+// CG_DrawTargetBeam edits a private copy of the named beam and optional
+// glow. BSE supplies the endpoint per instance, leaving other lines alone.
+static bool ReadTargetBeamGraph( const char *path, const char *text, int length, runnerStage_t ( &stages )[ 32 ],
+								 bool ( &lines )[ 32 ], bool ( &endpoint )[ 32 ], int &count ) {
+	idLexer lex( LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOFATALERRORS | LEXFL_NOERRORS |
+				 LEXFL_NOWARNINGS );
+	if ( !lex.LoadMemory( text, length, path ) ) {
+		return false;
+	}
+	bool	beam = false;
+	bool	glow = false;
+	idToken type;
+	while ( lex.ReadToken( &type ) ) {
+		if ( !type.Icmp( "repeatDelay" ) ) {
+			lex.SkipRestOfLine( );
+			continue;
+		}
+		if ( count == 32 ) {
+			return false;
+		}
+		runnerStage_t &stage = stages[ count ];
+		lines[ count ]		 = !type.Icmp( "line" );
+		bossShape_t shape;
+		idStr		name;
+		if ( ( !lines[ count ] && type.Icmp( "particle" ) ) ||
+			 !ReadRunnerStage( lex, stage, true, false, true, &shape, &name ) || stage.refCount != 1 || shape.sphere ||
+			 stage.physics || ( lines[ count ] && stage.alpha ) ) {
+			return false;
+		}
+		const bool primary = !name.Icmp( "beam" );
+		const bool halo	   = !name.Icmp( "glow" );
+		if ( ( primary && beam ) || ( halo && glow ) || ( ( primary || halo ) && !lines[ count ] ) ) {
+			return false;
+		}
+		beam |= primary;
+		glow |= halo;
+		endpoint[ count++ ] = primary || halo;
+	}
+	return beam && !lex.HadError( );
+}
+
+static bool WriteTargetBeamGraphs( assetSet_t &assets, const idStr &title, bool academy, uint64_t &output,
+								   idList<idStr> &owned, idStr &materials ) {
+	idList<assetReference_t> sources;
+	if ( !assets.List( "effects", ".efx", sources, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	idDict	 seen;
+	uint64_t budget	   = 16u * 1024u * 1024u;
+	bool	 haveStock = false;
+	for ( int index = 0; index < sources.Num( ); ++index ) {
+		const assetReference_t &source = sources[ index ];
+		idList<byte>			bytes;
+		if ( !assets.Read( source, bytes, 64u * 1024u ) || uint64_t( bytes.Num( ) ) > budget ) {
+			return false;
+		}
+		budget -= bytes.Num( );
+		bytes.Append( 0 );
+		const char *text  = reinterpret_cast<const char *>( bytes.Ptr( ) );
+		const bool	stock = !idStr::Icmp( source.name, "effects/env/targ_beam.efx" );
+		if ( !stock && idStr::FindText( text, "beam", false ) < 0 ) {
+			continue;
+		}
+		runnerStage_t stages[ 32 ];
+		bool		  lines[ 32 ], endpoint[ 32 ];
+		int			  count = 0;
+		if ( !ReadTargetBeamGraph( source.name, text, bytes.Num( ) - 1, stages, lines, endpoint, count ) ) {
+			if ( stock ) {
+				common->Warning( "jkxQ3Convert: unsupported or missing beam in %s", source.name );
+				return false;
+			}
+			continue;
+		}
+		idStr relative = source.name + idStr::Length( "effects/" );
+		relative.StripFileExtension( );
+		for ( int j = 0; j < relative.Length( ); ++j ) {
+			const char c = relative[ j ];
+			if ( !( ( c >= 'a' && c <= 'z' ) || ( c >= '0' && c <= '9' ) || c == '/' || c == '-' || c == '_' ) ) {
+				common->Warning( "jkxQ3Convert: unsafe beam effect identifier %s", source.name );
+				return false;
+			}
+		}
+		const idStr name   = "effects/" + title + ( stock ? idStr( "/targ_beam" ) : "/target_beam/" + relative );
+		idStr		effect = "effect " + name + "\n{\nsize 8192\n";
+		for ( int i = 0; i < count; ++i ) {
+			const runnerStage_t &stage	= stages[ i ];
+			const idStr			&shader = stage.refs[ 0 ];
+			idStr				 material;
+			if ( !stage.alpha && !shader.Icmp( "gfx/effects/redLine" ) ) {
+				material = title + "/beam/red";
+			} else if ( !stage.alpha && !shader.Icmp( "gfx/effects/whiteGlow" ) ) {
+				material = title + "/beam/white";
+			} else if ( !BossMaterial( assets, title + "/beam/custom", shader, stage.alpha, seen, materials,
+									   material ) ) {
+				return false;
+			}
+			if ( lines[ i ] ) {
+				BossLine( effect, stage, i, material, endpoint[ i ] );
+			} else {
+				RunnerParticle( effect, stage, i, material, false );
+			}
+		}
+		effect += "}\n";
+		if ( !BeamMediaFile( academy, name + ".fx", effect.c_str( ), effect.Length( ), output, owned ) ) {
+			return false;
+		}
+		haveStock |= stock;
+	}
+	return haveStock;
 }
 
 static bool WriteBeamBundle( assetSet_t &assets, bool academy, idList<idStr> &owned ) {
@@ -157,14 +249,14 @@ static bool WriteBeamBundle( assetSet_t &assets, bool academy, idList<idStr> &ow
 		sounds += name + "\n";
 	}
 	sounds += "}\n";
-	if ( !BeamMediaFile( academy, "materials/" + title + "/beam.mtr", materials.c_str( ), materials.Length( ), output,
+	if ( !WriteTargetBeamGraphs( assets, title, academy, output, owned, materials ) ||
+		 !BeamMediaFile( academy, "materials/" + title + "/beam.mtr", materials.c_str( ), materials.Length( ), output,
 						 owned ) ||
 		 !BeamMediaFile( academy, "sound/" + title + "_beam.sndshd", sounds.c_str( ), sounds.Length( ), output,
 						 owned ) ) {
 		return false;
 	}
-	const char *const graphs[][ 2 ] = { { "targ_beam", targetBeamGraph },
-										{ "targ_beam_impact", targetImpactGraph },
+	const char *const graphs[][ 2 ] = { { "targ_beam_impact", targetImpactGraph },
 										{ "kothos_line", kothosLineGraph },
 										{ "kothos_beam", kothosBurstGraph } };
 	for ( const char *const( &graph )[ 2 ] : graphs ) {

@@ -105,7 +105,7 @@ static void OpenControls( ) {
 			controls.actions[ group ][ i ] = action;
 		}
 	}
-	controls.group			  = 0;
+	controls.group			  = InitialControlTab( academy );
 	idUserInterface *document = uiManager->FindGui( "guis/hud/classic_controls.rui", true, true );
 	if ( !document ) {
 		return;

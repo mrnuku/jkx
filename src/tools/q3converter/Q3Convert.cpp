@@ -15487,8 +15487,8 @@ static void ExportGeneratorSparks( const char *base ) {
 	common->Warning( "jkxQ3Convert: could not export generator sparks" );
 }
 
-#include "Q3BeamMedia.inl"
 #include "Q3BossEffects.inl"
+#include "Q3BeamMedia.inl"
 
 static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 	idStr		image = coreBeam ? "textures/jk2/core_beam.jpg" : "textures/jk2/target_beam.jpg";

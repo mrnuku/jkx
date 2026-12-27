@@ -9,6 +9,7 @@
 #include "WeaponSaber.h"
 #include "../ai/Jedi.h"
 #include "../mp/Player.h"
+#include "../entity/GlassPolygon.h"
 
 static idCVar cg_saberTrail( "cg_saberTrail", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 							 "Multiplayer saber trails" );
@@ -727,6 +728,11 @@ void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, 
 	const idVec3 direction = along * axis;
 	const idVec3 across	   = direction.Cross( outward );
 	const idVec3 current   = solid.endpos;
+	if ( world && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+		 gameLocal.GetLocalPlayer( ) && gameLocal.GetLocalPlayer( )->GetInstance( ) == actor.GetInstance( ) &&
+		 jkx::DynamicScorchJK3MP( current, direction, outward, distance ) ) {
+		return;
+	}
 	// Include a shallow margin for imported visual surfaces behind clip brushes.
 	constexpr float depth			 = 4.0f;
 	const idVec3	end				 = current + direction * 0.18f - outward * depth;

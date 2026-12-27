@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../../mp/match/MatchDeadline.h"
 #include "../../mp/Player.h"
+#include "../../entity/GlassPolygon.h"
 #include "../../vehicle/Boarding.h"
 #include "../../vehicle/Damage.h"
 #include "../../vehicle/Hull.h"
@@ -497,6 +498,10 @@ void jkxMount::PredictMountJK3MP( ) {
 	RunPhysics( );
 	if ( !fighter ) {
 		FinishHoverJK3MP( );
+	}
+	// The separate CG_Player replica debug path is commented out in Raven.
+	if ( gameLocal.isNewFrame ) {
+		jkx::VehicleBoundsJK3MP( physicsObj.GetBounds( ) + physicsObj.GetOrigin( ) );
 	}
 	AttachRiders( );
 	UpdateVisuals( );

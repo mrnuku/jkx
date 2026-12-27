@@ -88,6 +88,12 @@ constexpr int ControlCount( int group, bool academy, bool multiplayer ) {
 	}
 }
 
+// Both ingame_controls onOpen scripts in Outcast select weapons.
+// Academy opens movement before the first focus event.
+constexpr int InitialControlTab( bool academy ) {
+	return academy ? 0 : 2;
+}
+
 constexpr int StepControlTab( int group, int step, bool academy, bool multiplayer ) {
 	if ( !step ) {
 		return group;

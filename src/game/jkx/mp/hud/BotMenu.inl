@@ -152,9 +152,11 @@ static void DrawBotMenuMP( ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
-	renderSystem->DrawStretchPic(
-		105, 40, 240, 128, 0, 0, 1, 1,
-		declManager->FindMaterial( academy ? "jk3/hud/menu_box_ingame" : "jk2/hud/menu_box_ingame" ) );
+	// Both ingame_addbot pages hide okButton on mouseExit even when
+	// keyboard focus stays on OK after the pointer moves into a gap.
+	const bool overButton = voicePointer ? jkx::botMenu_t::Hit( voiceMouseX, voiceMouseY, gameLocal.IsTeamGame( ) ) == 3
+										 : voiceSelection == 3;
+	DrawArenaPopupMP( true, overButton );
 	const idVec4 gold( 1, .682f, 0, 1 );
 	const idVec4 muted( .5f, .5f, .5f, 1 );
 	const int	 x = academy ? 187 : 167;
@@ -171,16 +173,6 @@ static void DrawBotMenuMP( ) {
 		jkxClassicMatchHud::Text( common->GetLocalizedString( va( "#str_%d", 981210 + i ) ), x, y, x - 107, color, 1.2f,
 								  true );
 		jkxClassicMatchHud::Text( value, x + 8, y, 335 - x, color, 1.2f, false, true );
-	}
-	// Both ingame_addbot pages hide okButton on mouseExit even when
-	// keyboard focus stays on OK after the pointer moves into a gap.
-	const bool overButton = voicePointer ? jkx::botMenu_t::Hit( voiceMouseX, voiceMouseY, gameLocal.IsTeamGame( ) ) == 3
-										 : voiceSelection == 3;
-	if ( overButton ) {
-		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic(
-			125, 134, 200, 30, 0, 0, 1, 1,
-			declManager->FindMaterial( academy ? "jk3/classic/menu_buttonback" : "jk2/classic/menu_buttonback" ) );
 	}
 	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_981213" ), academy ? 205 : 225, 151, 160,
 							  voiceSelection == 3 ? colorWhite

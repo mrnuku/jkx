@@ -315,7 +315,7 @@ static void ActivatePause( int row ) {
 	controls.quit = 0;
 	if ( row == ( arena ? 4 : 2 ) ) {
 		controls.pause = false;
-		controls.group = 0;
+		controls.group		  = InitialControlTab( controls.academy );
 		controls.movementFade = menuTransition_t( );
 		controls.row   = 0;
 		return;

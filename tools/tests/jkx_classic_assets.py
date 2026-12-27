@@ -20,6 +20,21 @@ def check_classic_widgets(layout, title, mode, fields):
                      zip(("left", "top", "width", "height"), (640, 480, 640, 480)))
 
     prefix = title + mode + "-"
+    if title == "jk2":
+        for panel in (prefix + "box", prefix + "setup-panel", "rules-detail"):
+            if nodes[panel].get("image-blend", {}).get("value") != "additive":
+                raise ValueError(f"{panel} obscures the frame behind the Outcast settings panel")
+        if mode == "sp" and bindings["saber.tint"][0]["args"][1:] != [1, .8]:
+            raise ValueError("Outcast pause and child menus lost their separate saber intensities")
+    elif mode == "sp":
+        for i in range(4):
+            height, scale = bindings[f"jk3sp-pause-{i}.height"]["args"]
+            if height["args"][1:] != [26, 24] or round(scale * 480) != 100:
+                raise ValueError(f"Incorrect Academy setup toolbar glow {i}")
+    else:
+        for strip in ("left-strip", "right-strip"):
+            if "display" in nodes[strip] or bindings[strip + ".image"] != {"state": "menu_side_text_b"}:
+                raise ValueError("Academy Rules lost the background behind the scrolling text")
     sliders = {"sensitivity": "sensitivity", "joy_threshold": "threshold", "r_gamma": "setupBrightness",
                "r_ext_texture_filter_anisotropic": "setupAnisotropy", "s_volume": "setupEffects",
                "s_musicvolume": "setupMusic", "s_volumevoice": "setupVoice"}
@@ -139,6 +154,22 @@ def check_controls(game):
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
             raise ValueError("Stale Classic controls document")
+        name = "guis/hud/arena_popup.rui"
+        data = package.read(name)
+        if data != (ROOT / "content/jkx" / name).read_bytes():
+            raise ValueError("Stale Classic arena popup")
+        popup = json.loads(data[data.index(b"{"):])
+        states = {b["id"]: b["value"] for b in popup["bindings"]}
+        for node, expected in zip(popup["root"]["children"], ((105, 40, 240, 128), (125, 134, 200, 30),
+                                                             (10, 100, 180, 260)), strict=True):
+            props = node["properties"]
+            key = node["id"]
+            rect = tuple(round(props[k]["value"] * dim / 100) for k, dim in
+                         zip(("left", "top", "width", "height"), (640, 480, 640, 480)))
+            if rect != expected or states[key + ".show"]["args"][0] != {"state": key}:
+                raise ValueError(f"Incorrect arena popup rectangle or visibility on {key}")
+            if key == "okButton" and props["image-blend"]["value"] != "additive":
+                raise ValueError("Add bot lost its OK highlight")
         name = "guis/hud/mission_loadout.rui"
         data = package.read(name)
         if data != (ROOT / "content/jkx" / name).read_bytes():

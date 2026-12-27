@@ -603,6 +603,7 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 
 void rvLineParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime, float fraction, const idVec3& initOffset, const idMat3& initAxis) {
 	mTailStep			   = 0;
+	mTailRestart		   = openq4::bse::TailRestart( );
 	rvSegmentTemplate* st = segment ? segment->GetSegmentTemplate() : NULL;
 	rvParticleTemplate* pt = st ? st->GetParticleTemplate() : NULL;
 	if (!effect || !pt || !pt->mpSpawnLength || !pt->mpDeathLength) {
@@ -856,12 +857,28 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	return pt->GetDeleteOnImpact();
 }
 
+void rvLineParticle::CaptureTailOrigin( rvBSE *effect, rvParticleTemplate *pt, float time ) {
+	if ( !mTailRestart.Capture( effect->GetPresentationMsec( ) ) ) {
+		return;
+	}
+	// Raven's CTail::Update saves the old position before UpdateOrigin can
+	// reflect the velocity. Keep the incoming point in the birth frame even
+	// when the effect owner moves between collision and drawing.
+	mTailStep		   = openq4::bse::TailStep( mTailStep, effect->GetPresentationStep( ), false );
+	const idVec3 saved = mPosition;
+	EvaluatePosition( NULL, pt, mTailOrigin, time - mTailStep * 0.001f );
+	mPosition = saved;
+}
+
 void rvParticle::Bounce(rvBSE* effect, rvParticleTemplate* pt, idVec3 endPos, idVec3 normal, float time) {
 	if (!effect || !pt) {
 		return;
 	}
 
 	const bool locked = GetLocked();
+	if ( pt->mRavenTail && pt->GetType( ) == PTYPE_LINE && !locked ) {
+		static_cast<rvLineParticle *>( this )->CaptureTailOrigin( effect, pt, time );
+	}
 	const idMat3& frameAxis = locked ? effect->GetCurrentAxis() : mInitAxis;
 	const idMat3 frameAxisT = locked ? effect->GetCurrentAxisTransposed() : mInitAxis.Transpose();
 	const idVec3& frameOrigin = locked ? effect->GetCurrentOrigin() : mInitEffectPos;
@@ -1380,10 +1397,15 @@ bool rvLineParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const i
 		// CTail::CalcNewEndpoint measures the last displacement, not the
 		// instantaneous tangent. Both samples use the same local frame.
 		mTailStep		   = openq4::bse::TailStep( mTailStep, effect->GetPresentationStep( ), GetLocked( ) );
-		const idVec3 saved = mPosition;
-		idVec3		 previous;
-		EvaluatePosition( effect, pt, previous, time - mTailStep * 0.001f );
-		mPosition = saved;
+		idVec3 previous;
+		if ( mTailRestart.Use( effect->GetPresentationMsec( ), GetLocked( ) ) ) {
+			previous = effect->GetCurrentAxisTransposed( ) *
+					   ( mInitAxis * mTailOrigin + ( mInitEffectPos - effect->GetCurrentOrigin( ) ) );
+		} else {
+			const idVec3 saved = mPosition;
+			EvaluatePosition( effect, pt, previous, time - mTailStep * 0.001f );
+			mPosition = saved;
+		}
 		previous -= pos;
 		if ( previous.LengthSqr( ) > 0.0f ) {
 			previous.Normalize( );

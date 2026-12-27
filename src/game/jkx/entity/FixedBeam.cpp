@@ -19,18 +19,36 @@ bool jkxFixedBeam::IsTargetBeam( ) const {
 
 // The two authored effects are independent. Retain explicit native
 // bindings and never turn a custom effect into the stock red beam.
-static void BindTargetEffect( idDict &args, const char *key, const char *source, const char *name, const char *title ) {
+static void BindTargetEffect( idDict &args, const char *key, const char *source, bool impact, const char *title ) {
 	if ( args.FindKey( key ) ) {
 		return;
 	}
 	idStr path = args.GetString( source );
 	path.BackSlashesToSlashes( );
-	path.StripFileExtension( );
-	if ( !path.IsEmpty( ) && path.Icmp( va( "env/%s", name ) ) ) {
-		return;
+	path.ToLower( );
+	const char *name   = impact ? "targ_beam_impact" : "targ_beam";
+	idStr		effect = va( "effects/%s/", title );
+	if ( !path.IsEmpty( ) ) {
+		path.StripLeadingOnce( "effects/" );
+		if ( path.CheckExtension( ".efx" ) ) {
+			path.StripFileExtension( );
+		}
+		if ( !jkx::TargetBeamIdentifier( path ) ) {
+			return;
+		}
 	}
-	const idStr effect = va( "effects/%s/%s", title, name );
-	if ( declManager->FindType( DECL_EFFECT, effect, false ) ) {
+	if ( path.IsEmpty( ) || path == va( "env/%s", name ) ) {
+		effect += name;
+	} else {
+		// Only profiles with a named beam primitive enter target_beam.
+		// The separate impact can be any converted native effect.
+		if ( !impact ) {
+			effect += "target_beam/";
+		}
+		effect += path;
+	}
+	const idDecl *decl = declManager->FindType( DECL_EFFECT, effect, false );
+	if ( decl && decl->GetState( ) != DS_DEFAULTED ) {
 		args.Set( key, effect );
 	}
 }
@@ -47,9 +65,9 @@ void jkxFixedBeam::Spawn( ) {
 			spawnArgs.SetInt( "spawnflags", spawnArgs.GetBool( "beam_start_on" ) ? 0 : 1 );
 		}
 		const char *title = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2";
-		BindTargetEffect( spawnArgs, "fx_beam", "source_fx", "targ_beam", title );
+		BindTargetEffect( spawnArgs, "fx_beam", "source_fx", false, title );
 		if ( jkx::TargetBeamImpact( spawnArgs.GetInt( "spawnflags" ) ) ) {
-			BindTargetEffect( spawnArgs, "fx_beam_impact", "source_impact", "targ_beam_impact", title );
+			BindTargetEffect( spawnArgs, "fx_beam_impact", "source_impact", true, title );
 		}
 		fl.neverDormant = true;
 		cinematic		= true;

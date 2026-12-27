@@ -27,6 +27,25 @@ constexpr bool TargetBeamImpact( int flags ) {
 	return !( flags & 16 );
 }
 
+// Raven's scheduler accepts effect names relative to effects/. Restrict
+// custom beam declarations to the converter's normalized identifiers.
+constexpr bool TargetBeamIdentifier( const char *path ) {
+	bool segment = false;
+	for ( const char *p = path; *p; ++p ) {
+		if ( *p == '/' ) {
+			if ( !segment ) {
+				return false;
+			}
+			segment = false;
+		} else if ( ( *p >= 'a' && *p <= 'z' ) || ( *p >= '0' && *p <= '9' ) || *p == '-' || *p == '_' ) {
+			segment = true;
+		} else {
+			return false;
+		}
+	}
+	return segment;
+}
+
 constexpr bool TargetBeamLegacyLine( bool authoredEffect, bool shader ) {
 	// CG_DrawTargetBeam skips an unresolved custom template. Older map
 	// exports without an effect name carry only the native beam shader.

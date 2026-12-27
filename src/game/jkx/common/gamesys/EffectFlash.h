@@ -3,11 +3,23 @@
 namespace jkx {
 // CFlash::Init samples the view once. A nearby burst can still light
 // the view from behind, beyond 100 units it must be in the forward cone.
-constexpr float FlashScale( float distance, float facing ) {
-	if ( distance > 600.0f || ( facing < 0.5f && distance > 100.0f ) ) {
+constexpr float FlashScale( float distance, float facing, bool academyMP = false ) {
+	// Only Academy multiplayer extends CFlash::Init. The scheduler's
+	// optional per-primitive cull range is checked separately at spawn.
+	const float maxRange = academyMP ? 900.0f : 600.0f;
+	if ( distance > maxRange || ( facing < 0.5f && distance > 100.0f ) ) {
 		return 0.0f;
 	}
-	return ( facing < 0.5f ? facing + 1.1f : facing ) * ( 1.0f - distance * distance / ( 600.0f * 600.0f ) );
+	return ( facing < 0.5f ? facing + 1.1f : facing ) * ( 1.0f - distance * distance / ( maxRange * maxRange ) );
+}
+
+constexpr bool FlashInRange( bool pulse, bool walker, bool concussion, float distanceSquared ) {
+	return pulse || walker || distanceSquared <= ( concussion ? 300 * 300 : 600 * 600 );
+}
+
+// Quantize each sprite before additive blending, as in CFlash::Draw.
+constexpr float FlashChannel( float value ) {
+	return value <= 0.0f ? 0.0f : value >= 1.0f ? 1.0f : int( value * 255.0f ) / 255.0f;
 }
 
 // demp2/altDetonate combines linear and nonlinear RGB, then modulates

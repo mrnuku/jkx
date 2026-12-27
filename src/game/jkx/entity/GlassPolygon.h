@@ -1,6 +1,26 @@
 #pragma once
 
+class idBounds;
+class idVec3;
+
 namespace jkx {
+void VehicleBoundsJK3MP( const idBounds &bounds );
+bool DynamicScorchJK3MP( const idVec3 &end, const idVec3 &direction, const idVec3 &normal, float distance );
+
+// CG_Cube cycles the fixed axis, then submits the negative and positive faces.
+constexpr int CubeCornerJK3MP( int face, int corner, int axis ) {
+	const int fixed = face / 2;
+	return axis == fixed			   ? face % 2
+		   : axis == ( fixed + 1 ) % 3 ? int( corner >= 2 )
+									   : int( corner == 1 || corner == 2 );
+}
+
+constexpr bool SaberFragmentJK3MP( int count, float closingEdgeSquared ) {
+	// CG_CreateSaberMarks rejects a long fourth-to-first edge to avoid
+	// stretching a mark between planes. A triangle has no fourth vertex.
+	return count >= 3 && ( count == 3 || closingEdgeSquared <= 9 );
+}
+
 struct glassGrid_t {
 	float widthStep;
 	int	  columns;

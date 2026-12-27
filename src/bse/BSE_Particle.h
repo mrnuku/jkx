@@ -362,6 +362,7 @@ class rvLineParticle : public rvParticle
 {
 public:
 	friend		class			rvParticleTemplate;
+	void CaptureTailOrigin( rvBSE *effect, rvParticleTemplate *pt, float time );
 
 	virtual		rvParticle		*GetArrayEntry( int i ) const;
 	virtual		int				GetArrayIndex( rvParticle *p ) const;
@@ -406,6 +407,8 @@ protected:
 				float					mLengthParameter = 0.0f;
 				float					mAlphaParameter	 = 0.0f;
 				int						mTailStep		 = 0;
+				openq4::bse::TailRestart mTailRestart;
+				idVec3					 mTailOrigin;
 };
 
 class rvOrientedParticle : public rvParticle

@@ -236,9 +236,9 @@ def check_effect_images(files, owners, title):
         stages["misc/breath"] = 2
         ordered = {"concussion_beam": ["gfx/effects/gcircle.tga", "gfx/misc/steam3.jpg", "flares/flare_ring2.png",
                                        "gfx/effects/blueline.jpg", "gfx/misc/whiteline2.jpg"]}
-        stages["sabers"] = 3
+        stages["sabers"] = 5
         ordered["sabers"] = ["gfx/effects/sabers/swordtrail.jpg", "gfx/damage/saberburnmark2.tga",
-                             "gfx/damage/saberglowmark.jpg"]
+                             "gfx/damage/saberglowmark.jpg", "gfx/damage/rivetmark.tga", "gfx/effects/saberdamageglow.jpg"]
         with ZipFile(files[owners[SPRITES]]) as archive:
             sprites = check_sprite_images(archive.read(SPRITES).decode(), owners, installed=True)
         for path in sprites.values():

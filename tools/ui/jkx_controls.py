@@ -49,7 +49,9 @@ def controls_document() -> dict:
         props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
                             ui.length(width * 100 / 640, "%"), ui.length(height * 100 / 480, "%"))
         props["image-color"] = ui.colour(list(tint))
-        if additive:
+        # ui.shader uses GL_ONE, GL_ONE for the Outcast settings panel.
+        # Its opaque JPEG carries light only, including on the Rules pages.
+        if additive or image == "menu_box1":
             props["image-blend"] = ui.keyword("additive")
         if image:
             doc.bind(name + ".image", name, "image", S(doc.string(image, "_white")))
@@ -167,6 +169,10 @@ def controls_document() -> dict:
     # Keep the Academy side lettering on the same timeline between pages.
     outcast_sp = AND(NOT(academy), NOT(multiplayer))
     academy_sp = AND(academy, NOT(multiplayer))
+    # ingame.menu shows the full saber. Every campaign child menu dims it.
+    pause_root = AND(pause, op("==", quit_phase, 0), op("==", storage, 0), op("==", setup, 0))
+    saber = sel(pause_root, 1, .8)
+    doc.bind("saber.tint", "saber", "image-color", [saber, saber, saber, 1])
     section("outcast-art", outcast_sp, [
         picture("frame", "menu1", 0, 0, 640, 480),
         picture("saber", "menu3", 30, 0, 90, 480, additive=True, tint=(.8, .8, .8, 1)),
@@ -175,9 +181,11 @@ def controls_document() -> dict:
     ])
     section("academy-art", AND(academy, OR(NOT(multiplayer), rules)), [
         picture("center", "main_centerblue", 156, 154, 320, 240),
-        picture("left-strip", "menu_side_text_b", 0, 0, 160, 480, show=NOT(rules)),
+        # Both menu_side_text shaders put the static backing below the
+        # scrolling alpha layer, including all six jamp Rules screens.
+        picture("left-strip", "menu_side_text_b", 0, 0, 160, 480),
         picture("left-text", "menu_side_text", 0, 0, 160, 480),
-        picture("right-strip", "menu_side_text_b", 480, 0, 160, 480, show=NOT(rules)),
+        picture("right-strip", "menu_side_text_b", 480, 0, 160, 480),
         picture("right-text", "menu_side_text_right", 480, 0, 160, 480),
         picture("background", "main_background", 0, 0, 640, 480),
         picture("academy-logo", "jediacademy", 107, 8, 428, 112, show=NOT(moves)),
@@ -195,6 +203,13 @@ def controls_document() -> dict:
                     show=AND(op("==", focus, i), op("==", quit_phase, 0)) if i == 4 else op("==", focus, i))
             for i, (x, y) in enumerate(positions)
         ])
+        if name == "jk3sp-pause":
+            # ingamesetup.menu moves button_glow with setitemrect. The top
+            # four actions grow by two units, Back/Exit/Resume stay at 24.
+            height = sel(op(">", setup, 0), 26, 24)
+            for i in range(4):
+                node = f"{name}-{i}"
+                doc.bind(node + ".height", node, "height", op("*", height, 100 / 480))
 
         # Campaign bindings share the in-game toolbar. Resume and Back are
         # separate controls on this page. Outcast decorates the active tab.

@@ -119,7 +119,7 @@ struct bossShape_t {
 };
 
 static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite,
-							 bossShape_t *shape = NULL ) {
+							 bossShape_t *shape = NULL, idStr *primitiveName = NULL ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -199,6 +199,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.lessAttenuation |= !flag.Icmp( "lessAttenuation" );
 			}
+		} else if ( primitiveName && !key.Icmp( "name" ) ) {
+			idToken name;
+			if ( !lex.ReadTokenOnLine( &name ) || !primitiveName->IsEmpty( ) ) {
+				return false;
+			}
+			*primitiveName = name;
 		} else if ( !key.Icmp( "name" ) || !key.Icmp( "spawnFlags" ) ) {
 			lex.SkipRestOfLine( );
 		} else if ( !key.Icmp( "flags" ) ) {

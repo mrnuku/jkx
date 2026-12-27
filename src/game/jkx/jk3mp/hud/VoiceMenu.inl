@@ -15,8 +15,13 @@ static int						voiceMouseY;
 static bool						voicePointer;
 
 static idUserInterface *siegeDocument;
+#include "../../mp/hud/ArenaPopup.inl"
 
 static void CloseVoiceJK3MP( ) {
+	if ( popupDocument ) {
+		uiManager->DeAlloc( popupDocument );
+		popupDocument = nullptr;
+	}
 	if ( siegeDocument ) {
 		uiManager->DeAlloc( siegeDocument );
 		siegeDocument = nullptr;
@@ -174,8 +179,8 @@ static void DrawVoiceMenuJK3MP( const idDict &menu ) {
 	const bool	 viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
-	renderSystem->DrawStretchPic( 10, 100, 180, 260, 0, 0, 1, 1,
-								  declManager->FindMaterial( "jk3/hud/menu_box_ingame" ) );
+	DrawArenaPopupMP( false, false );
+	// The title's second material stage scrolls static over the additive gradient.
 	renderSystem->DrawStretchPic( 10, 105, 180, voicePage ? 48 : 26, 0, 0, 1, 1,
 								  declManager->FindMaterial( "jk3/hud/menu_blendbox" ) );
 	jkxClassicMatchHud::Text( VoiceLabelJK3MP( menu, 0 ), 100, 117, 176, blue, 1.2f );

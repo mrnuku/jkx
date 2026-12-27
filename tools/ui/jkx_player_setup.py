@@ -25,3 +25,23 @@ def player_setup_document() -> dict:
         doc.bind(name + ".image", name, "image", S(doc.string(name + "_image", "_white")))
         layers.append(ui.picture(name, "_white", props, fit="fill"))
     return doc.build(ui.group("setup-root", ui.FULL, layers))
+
+
+def arena_popup_document() -> dict:
+    """ingame_addbot and ingame_voicechat artwork in original 640 by 480 coordinates."""
+    doc = HudDocument("jkx.arena_popup")
+    layers = []
+    for key, source, x, y, width, height in (
+        ("bot", "panel", 105, 40, 240, 128),
+        ("okButton", "accent", 125, 134, 200, 30),
+        ("voice", "panel", 10, 100, 180, 260),
+    ):
+        props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
+                            ui.length(width * 100 / 640, "%"), ui.length(height * 100 / 480, "%"))
+        props["display"] = ui.keyword("none")
+        if key == "okButton":
+            props["image-blend"] = ui.keyword("additive")
+        doc.show(key, S(doc.boolean(key)))
+        doc.bind(key + ".image", key, "image", S(doc.string(source, "_white")))
+        layers.append(ui.picture(key, "_white", props, fit="fill"))
+    return doc.build(ui.group("popup-root", ui.FULL, layers))

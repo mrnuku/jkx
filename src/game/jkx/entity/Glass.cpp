@@ -3,6 +3,7 @@
 #include "Glass.h"
 #include "GlassPolicy.h"
 #include "GlassPolygon.inl"
+#include "ArenaPolygon.inl"
 
 CLASS_DECLARATION( idEntity, jkxGlass )
 EVENT( EV_Activate, jkxGlass::Event_Use )
