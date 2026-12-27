@@ -101,4 +101,10 @@
 	"#str_989925" "Szín ({c} bit) Z ({d} bit) sablon ({s} bit)"
 	"#str_989926"	"Ember"
 	"#str_989927"	"Zárva"
+	"#str_989928"	"Erősablonok"
+	"#str_989929"	"Képesség"
+	"#str_989930"	"Fájlnév"
+	"#str_989931"	"Fájl mentése"
+	"#str_989932"	"Azonos név esetén a fájl felülíródik."
+	"#str_989933"	"A mentés sikertelen"
 }

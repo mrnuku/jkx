@@ -9,6 +9,7 @@
 #include "BSE_Envelope.h"
 #include "BSE_Particle.h"
 #include "BSE.h"
+#include "ParticleMath.h"
 #include "../renderer/tr_local.h"
 
 namespace {
@@ -398,6 +399,8 @@ void rvSegment::SpawnParticles(rvBSE* effect, rvSegmentTemplate* st, float birth
 		return;
 	}
 
+	const bool even = ( st->mFlags & STFLAG_RAVEN_EVEN ) != 0;
+	const int  span = st->GetRavenBurst( ) ? int( st->mLocalDuration.x * 1000.0f + 0.5f ) : 0;
 	for (int i = 0; i < count; ++i) {
 		rvParticle* particle = GetFreeParticle(effect);
 		if (!particle) {
@@ -420,21 +423,19 @@ void rvSegment::SpawnParticles(rvBSE* effect, rvSegmentTemplate* st, float birth
 		if (count > 0) {
 			fraction = static_cast<float>(i) / static_cast<float>(count);
 		}
-		particle->FinishSpawn(effect, this, birthTime, fraction, vec3_origin, mat3_identity);
+		float stamp = birthTime;
+		if ( span > 0 ) {
+			const float random = even ? 0.0f : rvRandom::flrand( 0.0f, 1.0f );
+			stamp += openq4::bse::RavenDelayMsec( span, i, count, even, random ) * 0.001f;
+		}
+		particle->FinishSpawn( effect, this, stamp, fraction, vec3_origin, mat3_identity );
 		BSE_AddSpawned(1);
 		if (BSESpawnTraceEnabled()) {
-			BSESpawnTrace(
-				"BSE spawn batch ok: decl=%s segType=%d pType=%d handle=%d birth=%.4f idx=%d count=%d end=%.4f dur=%.4f fraction=%.4f\n",
-				effect ? effect->GetDeclName() : "<null>",
-				st ? st->GetType() : -1,
-				st ? st->GetParticleTemplate()->GetType() : -1,
-				mSegmentTemplateHandle,
-				birthTime,
-				i,
-				count,
-				particle->GetEndTime(),
-				particle->GetDuration(),
-				fraction);
+			BSESpawnTrace( "BSE spawn batch ok: decl=%s segType=%d pType=%d handle=%d birth=%.4f idx=%d count=%d "
+						   "end=%.4f dur=%.4f fraction=%.4f\n",
+						   effect ? effect->GetDeclName( ) : "<null>", st ? st->GetType( ) : -1,
+						   st ? st->GetParticleTemplate( )->GetType( ) : -1, mSegmentTemplateHandle, stamp, i, count,
+						   particle->GetEndTime( ), particle->GetDuration( ), fraction );
 		}
 
 		LinkUsedParticle(st, particle);
@@ -539,6 +540,11 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 			BSE_PrefetchBytes(next, prefetchBytes);
 		}
 
+		if ( st->GetRavenBurst( ) && !effect->GetStopped( ) && p->AwaitingBirth( time ) ) {
+			prev = p;
+			p	 = next;
+			continue;
+		}
 		if (infinite) {
 			p->RunPhysics(effect, st, time);
 			remove = effect->GetStopped();

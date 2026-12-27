@@ -13,6 +13,27 @@ constexpr bool CheckArenaPresets( bool academy ) {
 		return false;
 	}
 	draft.mouseX = 210;
+	draft.mouseY = academy ? 300 : 320;
+	if ( draft.Hit( 1 ) != menu::Filename ) {
+		return false;
+	}
+	draft.mouseY += 30;
+	if ( draft.Hit( 1 ) != menu::SaveTemplate ) {
+		return false;
+	}
+	draft.mouseY = 188;
+	if ( draft.PresetAtPointer( ) != 1 ) {
+		return false;
+	}
+	draft.mouseY = 273;
+	if ( draft.PresetAtPointer( ) != -1 ) {
+		return false;
+	}
+	draft.mouseX = 300;
+	if ( !draft.PresetBar( 1 ) ) {
+		return false;
+	}
+	draft.mouseX = 210;
 	draft.mouseY = 213;
 	if ( draft.Hit( 1 ) != menu::Preset || draft.PresetAtPointer( ) != 2 ) {
 		return false;

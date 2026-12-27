@@ -1,3 +1,5 @@
+#include "../PlayerSetup.h"
+
 static const char *MatchLabelMP( const char *leaf, const char *fallback );
 
 // Q3ForceMenu publishes the power labels in retail order, followed by
@@ -59,7 +61,17 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, float unit, int highlight
 		}
 	}
 	const bool active = menu.jedi && !menu.AllocationDisabled( );
+	doc->SetStateBool( "academy", menu.academy );
+	doc->SetStateBool( "templates", active );
 	if ( active ) {
+		const jkx::setupScrollMP_t scroll = { false, menu.presetCount + 1, 110, menu.PresetStart( ), 17 };
+		doc->SetStateInt( "selection", menu.preset - scroll.first );
+		doc->SetStateInt( "thumb", scroll.DrawThumb( menu.mouseY - 170, menu.draggingPreset ) );
+		doc->SetStateBool( "saveFocus", highlight == jkx::forceMenu_t::SaveTemplate );
+		for ( const char *key : { "scrollbar", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a", "scrollbar_thumb" } ) {
+			const idMaterial *image = declManager->FindMaterial( va( "%s/controls/%s", title, key ), false );
+			doc->SetStateString( key, image && image->ImageName( ) ? image->ImageName( ) : "" );
+		}
 		for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
 			if ( menu.ShowPower( i ) ) {
 				DrawForceStarsMP( menu, *doc, i );
@@ -172,17 +184,35 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 			}
 			Text( ForceLabelMP( academy, i ), 320 + 120 * unit, menu->PowerTop( i ) + 8, 109 * unit, tint, 1, true );
 		}
-		if ( menu->presetCount ) {
-			const float x = 320 - ( academy ? 199 : 195 ) * unit;
+		{
+			const float	 x		   = 320 + ( menu->PresetLeft( ) - 320 ) * unit;
+			const float	 field	   = 320 - ( academy ? 210 : 195 ) * unit;
+			const float	 top	   = menu->FilenameTop( );
+			const idVec4 listColor = academy ? idVec4( .615f, .615f, .956f, 1 ) : idVec4( .509f, .609f, .847f, 1 );
+			Text( common->GetLocalizedString( "#str_989928" ), x + ( academy ? 4 : 20 ) * unit, 159, 160 * unit, blue,
+				  1, false, true );
+			Text( common->GetLocalizedString( "#str_989929" ), 320 + 119 * unit, 159, 103 * unit, blue, 1, true );
+			for ( int step = 0; step < 3; ++step ) {
+				Text( va( "%d", step + 1 ), 320 + ( 130 + ( academy ? 12 : 8 ) + step * ( academy ? 28 : 20 ) ) * unit,
+					  159, 18 * unit, blue );
+			}
+			SetupNameMP( menu->filename, common->GetLocalizedString( "#str_989930" ), field, top, 185 * unit, top + 30,
+						 highlight == jkx::forceMenu_t::Filename ? colorWhite
+						 : academy								 ? listColor
+																 : colorWhite,
+						 academy ? 4 : 0, academy ? 1.f : .8f, menu->selected == jkx::forceMenu_t::Filename, academy );
+			Text( common->GetLocalizedString( "#str_989931" ), x + 92 * unit, top + 46, 180 * unit,
+				  highlight == jkx::forceMenu_t::SaveTemplate ? colorWhite : gold, academy ? 1.f : .9f );
+			if ( menu->saveFailed || ( academy && highlight == jkx::forceMenu_t::SaveTemplate ) ) {
+				Text( common->GetLocalizedString( menu->saveFailed ? "#str_989933" : "#str_989932" ), x, top + 79,
+					  185 * unit, menu->saveFailed ? colorRed : gold, .8f, false, true );
+			}
 			for ( int i = 0; i < 6 && i + menu->PresetStart( ) <= menu->presetCount; ++i ) {
 				const int index = menu->PresetStart( ) + i;
-				if ( menu->preset == index ) {
-					ForcePanelMP( x, 170 + i * 18, 185 * unit, 18, idVec4( .2f, .3f, .5f, .55f ) );
-				}
 				const bool focused = highlight == jkx::forceMenu_t::Preset &&
 									 index == ( menu->pointer ? menu->PresetAtPointer( ) : menu->preset );
-				Text( jkx::ForcePresetNameMP( index ), x + 5 * unit, 179 + i * 18, 175 * unit,
-					  focused ? colorWhite : gold, 1, false, true );
+				Text( jkx::ForcePresetNameMP( index ), x + 5 * unit, 180 + i * 17, 160 * unit,
+					  focused ? colorWhite : listColor, .75f, false, true );
 			}
 		}
 	}

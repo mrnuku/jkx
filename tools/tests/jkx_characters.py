@@ -299,7 +299,7 @@ def check_effect_curves(game):
         assert flame.count(curve) == flame.count("sprite {") > 0
     # The clamped smoke stage is a tail, independent of the sprite stages.
     jet = (effects / "boba/jetsp.fx").read_text()
-    smoke = next(stage for stage in jet.split("emitter ") if "ravenRGBCurve 4 20 20" in stage)
+    smoke = next(stage for stage in jet.split("spawner ") if "ravenRGBCurve 4 20 20" in stage)
     assert "line { duration" in smoke and "ravenPairedTint" in smoke
 
 

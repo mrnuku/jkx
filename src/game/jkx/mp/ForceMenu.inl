@@ -79,6 +79,7 @@ static void ClosePlayerSetupMP( bool userClose ) {
 }
 
 void jkx::CloseForceMenuMP( ) {
+	ui_playerNameEdit.SetInteger( 0 );
 	if ( allocationDocument ) {
 		uiManager->DeAlloc( allocationDocument );
 		allocationDocument = NULL;
@@ -149,6 +150,8 @@ static void OpenForceMenuMP( int team, int rank, bool publish = true ) {
 	const int	  mask	 = duel ? server.GetInt( "g_duelWeaponDisable", "1" ) : server.GetInt( "g_weaponDisable" );
 	forceMenu			 = { };
 	forceMenu.academy	 = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	ui_playerNameEdit.SetInteger( 0 );
+	forceMenu.filename.Begin( cvarSystem->GetCVarString( "ui_SaveFCF" ), forceMenu.academy ? 12 : 18 );
 	forceMenu.teams		 = gameLocal.IsTeamGame( );
 	forceMenu.teamForce	 = jkx::forceMenu_t::TeamSide( forceMenu.teams && server.GetBool( "g_forceBasedTeams" ), team );
 	forceMenu.disabled	 = server.GetInt( "g_forcePowerDisable" );
@@ -260,11 +263,12 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	}
 	if ( !idStr::Icmp( action, "release" ) ) {
 		playerSetup.dragging = false;
+		forceMenu.draggingPreset = false;
 		return;
 	}
 	// Scroll the list without applying whichever template passes under
 	// the pointer. The draft changes only on explicit selection.
-	if ( !playerSetup.page && forceMenu.pointer &&
+	if ( !playerSetup.page && !forceMenu.filename.editing && forceMenu.pointer &&
 		 ( !idStr::Icmp( action, "wheelup" ) || !idStr::Icmp( action, "wheeldown" ) ) &&
 		 forceMenu.Hit( ForceMenuUnitMP( ) ) == jkx::forceMenu_t::Preset ) {
 		forceMenu.ScrollPresets( !idStr::Icmp( action, "wheelup" ) ? -1 : 1 );
@@ -286,8 +290,31 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( forceMenu.filename.editing ) {
+		const bool consumed = EditSetupNameMP( action, atoi( args.Argv( 2 ) ), move );
+		if ( forceMenu.filename.changed ) {
+			forceMenu.saveFailed = false;
+			cvarSystem->SetCVarString( "ui_SaveFCF", forceMenu.filename.value );
+			forceMenu.filename.changed = false;
+		}
+		if ( consumed ) {
+			return;
+		}
+	}
 	if ( forceMenu.pointer ) {
 		const float unit = ForceMenuUnitMP( );
+		if ( forceMenu.draggingPreset || ( !move && forceMenu.PresetBar( unit ) ) ) {
+			const jkx::setupScrollMP_t scroll = { false, forceMenu.presetCount + 1, 110, forceMenu.PresetStart( ), 17 };
+			const int				   position = forceMenu.mouseY - 170;
+			if ( forceMenu.draggingPreset ) {
+				forceMenu.presetOffset = scroll.Drag( position );
+			} else if ( position >= scroll.Thumb( ) && position < scroll.Thumb( ) + 16 ) {
+				forceMenu.draggingPreset = true;
+			} else {
+				forceMenu.ScrollPresets( scroll.Step( position ) );
+			}
+			return;
+		}
 		if ( !move && forceMenu.Outside( unit ) ) {
 			ApplyForceMenuMP( false );
 			return;
@@ -307,6 +334,18 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	const bool enter = click || !idStr::Icmp( action, "enter" ) ||
 					   ( secondary && ( forceMenu.selected == jkx::forceMenu_t::Commit ||
 										forceMenu.selected == jkx::forceMenu_t::Cancel ) );
+	if ( enter && forceMenu.selected == jkx::forceMenu_t::Filename ) {
+		forceMenu.filename.StartEdit( forceMenu.academy );
+		ui_playerNameEdit.SetInteger( forceMenu.academy ? 2 : 1 );
+		return;
+	}
+	if ( enter && forceMenu.selected == jkx::forceMenu_t::SaveTemplate ) {
+		char request[ 23 ];
+		forceMenu.Request( request );
+		forceMenu.saveFailed = !SaveTemplateMP( forceMenu.academy, &forceMenu, forceMenu.filename.value, request );
+		ArenaMenuSoundMP( "button1" );
+		return;
+	}
 	if ( !idStr::Icmp( action, "escape" ) ) {
 		ApplyForceMenuMP( false );
 	} else if ( args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ||

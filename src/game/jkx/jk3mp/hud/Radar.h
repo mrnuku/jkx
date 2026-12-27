@@ -58,6 +58,19 @@ constexpr float BracketSizeJK3MP( float distance, float radius ) {
 	return size < 1 ? 1 : size;
 }
 
+// CG_BracketEntity uses the driver's team first. Unlike the radar icon,
+// an empty vehicle can still have an authored teamowner.
+constexpr int BracketSideJK3MP( bool driven, bool allied, int owner, int side ) {
+	if ( driven ) {
+		return allied ? 1 : -1;
+	}
+	return !owner ? 0 : owner == side ? 1 : -1;
+}
+
+constexpr bool BracketTargetJK3MP( int mount, int pilot, int lock, int aim ) {
+	return lock == mount || ( pilot != -1 && ( lock == pilot || aim == pilot ) );
+}
+
 constexpr bool ShowObjectiveJK3MP( int number, int completed, bool visible ) {
 	return visible && number > 0 && number <= 16 && !( completed & ( 1 << ( number - 1 ) ) );
 }

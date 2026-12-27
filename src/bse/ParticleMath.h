@@ -17,6 +17,16 @@
 
 namespace openq4::bse {
 
+// FxScheduler samples a total count once, then schedules each primitive in
+// integer milliseconds. Even distribution starts at zero and excludes the end.
+constexpr int RavenBurstCount( float sample, bool ranged ) {
+	return static_cast<int>( ranged ? sample + 0.5f : sample );
+}
+
+constexpr int RavenDelayMsec( int span, int index, int count, bool even, float random ) {
+	return span > 0 && count > 0 ? static_cast<int>( even ? index * ( float( span ) / count ) : span * random ) : 0;
+}
+
 // Raven chooses media at birth. A single shader must not consume a draw.
 template<typename Draw> constexpr int ParticleMaterialIndex( int choices, Draw draw ) {
 	return choices > 1 ? draw( 0, choices - 1 ) : 0;

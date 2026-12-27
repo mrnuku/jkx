@@ -101,4 +101,10 @@
 	"#str_989925" "Colore ({c} bit) Z ({d} bit) stencil ({s} bit)"
 	"#str_989926"	"Umano"
 	"#str_989927"	"Chiuso"
+	"#str_989928"	"Modelli della Forza"
+	"#str_989929"	"Potere"
+	"#str_989930"	"Nome"
+	"#str_989931"	"Salva file"
+	"#str_989932"	"I file omonimi verranno sovrascritti."
+	"#str_989933"	"Salvataggio non riuscito"
 }

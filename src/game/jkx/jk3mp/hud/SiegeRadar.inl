@@ -49,6 +49,13 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 	if ( !camera || camera->fov_x <= 0 || camera->fov_y <= 0 || !clip ) {
 		return;
 	}
+	const int  lock	 = ride->spawnArgs.GetInt( "rocketTarget", "-1" );
+	const int  aim	 = view.spawnArgs.GetInt( "arenaAimView", "-1" ) == gameLocal.GetSpawnId( &view ) &&
+							   view.spawnArgs.GetInt( "arenaAimTime", "-1" ) == gameLocal.time
+						   ? view.spawnArgs.GetInt( "arenaAim", "-1" )
+						   : -1;
+	const bool teams = gameLocal.IsTeamGame( );
+	const int  side	 = !teams ? 0 : view.team == TEAM_MARINE ? 1 : view.team == TEAM_STROGG ? 2 : 0;
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 		if ( ent == ride || !ent->IsType( jkxMount::Type ) || ent->GetInstance( ) != view.GetInstance( ) ||
 			 ent->IsHidden( ) || ent->fl.networkStale ) {
@@ -63,21 +70,23 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 		}
 		const float		distance = delta.Length( );
 		const idPlayer *pilot	 = RadarPilotJK3MP( mount );
-		const bool		aimed  = pilot && view.spawnArgs.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( pilot ) &&
-								 view.spawnArgs.GetInt( "arenaAimTime", "-1" ) == gameLocal.time;
-		const bool locked = ride->spawnArgs.GetInt( "rocketTarget", "-1" ) == gameLocal.GetSpawnId( ent );
+		// TrackMissileJK3MP accepts both the hull and its exposed pilot.
+		const bool targeted = jkx::BracketTargetJK3MP( gameLocal.GetSpawnId( ent ),
+													   pilot ? gameLocal.GetSpawnId( pilot ) : -1, lock, aim );
 		// Near or occluded vehicles only get brackets while targeted.
 		trace_t trace;
-		if ( !aimed && !locked &&
+		if ( !targeted &&
 			 ( distance < 2000 || clip->TracePoint( trace, camera->vieworg, origin, MASK_OPAQUE, ride ) ) ) {
 			continue;
 		}
-		const float radius = mount.spawnArgs.GetFloat( "veh_g2radius" );
-		const float size   = jkx::BracketSizeJK3MP( distance, radius > 0 ? radius : 64 );
-		const float length = Max( .5f, size * .1f );
-		const float x	   = screen.x - .5f * size;
-		const float y	   = screen.y - .5f * size;
-		renderSystem->SetColor( RadarVehicleColorJK3MP( view, mount ) );
+		const float radius	 = mount.spawnArgs.GetFloat( "veh_g2radius" );
+		const float size	 = jkx::BracketSizeJK3MP( distance, radius > 0 ? radius : 64 );
+		const float length	 = Max( .5f, size * .1f );
+		const float x		 = screen.x - .5f * size;
+		const float y		 = screen.y - .5f * size;
+		const int	relation = jkx::BracketSideJK3MP( pilot != NULL, !teams || ( pilot && pilot->team == view.team ),
+													  mount.spawnArgs.GetInt( "teamowner" ), side );
+		renderSystem->SetColor( relation > 0 ? colorGreen : relation < 0 ? colorRed : colorWhite );
 		for ( int i = 0; i < 4; ++i ) {
 			renderSystem->DrawStretchPic( x + ( i & 1 ? size - length : 0 ), y + ( i & 2 ? size - 1 : 0 ), length, 1, 0,
 										  0, 1, 1, white );

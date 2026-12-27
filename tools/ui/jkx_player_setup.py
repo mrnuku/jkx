@@ -69,6 +69,41 @@ def force_allocation_document() -> dict:
 
     layer("panel", 105, 40, 430, 425, "backdrop", hidden=False)
     layer("applyjoinbutton", 245, 410, 150, 32, "button")
+    # ingame_playerforce.menu uses the same feeder at two different offsets.
+    # Preserve the title-specific field and Save button instead of scaling
+    # their hit boxes independently from the bitmap text.
+    academy = S(doc.boolean("academy"))
+    active = S(doc.boolean("templates"))
+    first = op("select", academy, 121, 125)
+    selected = S(doc.number("selection", -1))
+    thumb = S(doc.number("thumb", 17))
+
+    def cell(key, x, y, width, height, image=None, tint=(1, 1, 1, 1), additive=False, visible=active):
+        props = ui.absolute(ui.length(0, "%"), ui.length(0, "%"), ui.length(0, "%"), ui.length(height*100/480, "%"))
+        props["display"] = ui.keyword("none")
+        props["image-color"] = ui.colour(list(tint))
+        if additive:
+            props["image-blend"] = ui.keyword("additive")
+        doc.show(key, visible)
+        doc.bind(key + ".left", key, "left", op("+", 50, op("*", unit, op("*", op("-", op("+", first, x), 320), 100/640))))
+        doc.bind(key + ".top", key, "top", op("*", y, 100/480))
+        doc.bind(key + ".width", key, "width", op("*", unit, width*100/640))
+        if image:
+            doc.bind(key + ".image", key, "image", S(doc.string(image, "_white")))
+        layers.append(ui.picture(key, "_white", props, fit="fill"))
+
+    cell("fcflist", 0, 170, 185, 110, tint=(0, 0, .5, .25))
+    for edge, x, y, w, h in (("top", 0, 170, 185, 1), ("bottom", 0, 279, 185, 1),
+                             ("left", 0, 171, 1, 108), ("right", 184, 171, 1, 108)):
+        cell("fcf-" + edge, x, y, w, h, tint=(.5, .5, .5, 1))
+    cell("fcf-up", 168, 171, 16, 16, "scrollbar_arrow_up_a")
+    cell("fcf-track", 168, 186, 16, 79, "scrollbar", additive=True)
+    cell("fcf-down", 168, 263, 16, 16, "scrollbar_arrow_dwn_a")
+    cell("fcf-thumb", 168, op("+", 170, thumb), 16, 16, "scrollbar_thumb", additive=True)
+    cell("fcf-selected", 3, op("+", 173, op("*", selected, 17)), 165, 17, tint=(.25, .464, .578, .5),
+         visible=op("&&", active, op("&&", op(">=", selected, 0), op("<", selected, 6))))
+    cell("templatesavebutton", 0, op("select", academy, 320, 340), 185, 32, "button",
+         additive=True, visible=op("&&", active, S(doc.boolean("saveFocus"))))
     for title, size in (("jk2", 16), ("jk3", 24)):
         for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
             for step in range(3):

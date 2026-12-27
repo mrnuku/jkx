@@ -239,6 +239,9 @@ static void TestIcarusBehaviorNames( ) {
 
 static void TestIcarusSceneComparison( ) {
 	using namespace ravenIcarus;
+	const char *const targets[]		= { "SET_TARGET",		 "SET_TARGET2",		"SET_TARGETNAME",
+										"SET_REMOVE_TARGET", "SET_PAINTARGET",	"SET_CAMERA_GROUP",
+										"SET_CAPTURE",		 "SET_WATCHTARGET", "SET_LOOK_TARGET" };
 	const char *const fields[]		= { "SET_STARTFRAME",
 										"SET_ENDFRAME",
 										"SET_ANIMFRAME",
@@ -260,6 +263,16 @@ static void TestIcarusSceneComparison( ) {
 	offset							= AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
 	offset							= AddCameraFixtureText( bytes, offset, "SET_MISSIONSTATUSTIME" );
 	offset							= AddIcarusLoopFixtureNumber( bytes, offset, -250.0f );
+	for ( const char *target : targets ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 5 );
+		offset = AddCameraFixtureText( bytes, offset, "relay" );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, TK_NOT, 0.0f );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+		offset = AddCameraFixtureText( bytes, offset, target );
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "matched" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	}
 	for ( const char *field : fields ) {
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 7 );
 		for ( const char *operand : { field, "SET_COUNT" } ) {
@@ -284,6 +297,12 @@ static void TestIcarusSceneComparison( ) {
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 		Check( strstr( script, "owner.jkxSetScriptField( \"SET_MISSIONSTATUSTIME\", \"-250.000000\" )" ) != NULL,
 			   "campaign mission status timer preserves signed milliseconds" );
+		for ( const char *target : targets ) {
+			char expected[ 96 ];
+			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxTestTextVar( \"%s\", 1, \"relay\" ) == 0",
+							 target );
+			Check( strstr( script, expected ) != NULL, "campaign target comparison lost receiver or failed GET" );
+		}
 		for ( const char *field : fields ) {
 			char expected[ 96 ];
 			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxCompareActorValues( \"%s\", 17, \"SET_COUNT\" )",

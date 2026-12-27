@@ -2529,10 +2529,12 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL grouped host and actor pass.** Reviewed 39 queued outcomes in 16 groups. [RmlUi host slots](../jkx-presentation-source-inventory.md#xl70-arena-slots), [actor orders](../jkx-npc-source-inventory.md#xl70-actor-orders) and [water friction](../jkx-vehicle-source-inventory.md#xl70-liquid-friction) passed focused checks. Live qualification remains grouped. Damage-source replication, effect graphs and missing rig media remain open.
 
-<!-- JKX XL begin -->
-<!-- XL schedule 6461ef1defb527c0aebf02fb47376de8ad194f2b6115aa0744421d602058239a -->
+**XL grouped pass.** [Force template controls, vehicle brackets and burst timing](../jkx-presentation-source-inventory.md#xl80-force-templates) and [campaign target conditions](../jkx-mission-source-inventory.md#xl80-target-reads) passed focused checks. Live qualification remains open.
 
-XL0 found 309 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,557 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
+<!-- JKX XL begin -->
+<!-- XL schedule c01524aed23a81ea9380307523df92e048048cf5cf968c02073a724c68a1ef3b -->
+
+XL0 found 309 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,561 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|

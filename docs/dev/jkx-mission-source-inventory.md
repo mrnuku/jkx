@@ -4054,3 +4054,9 @@ ClientAlterSpeed applies backward reduction after forced input. A forced
 forward axis replaces the route direction, so a scripted retreat pays
 the penalty once. Native fixtures cover both directions and the neutral
 case. Check flight and direct playback separately. See [grouped checks](jkx-presentation-source-inventory.md#xl60-classic-setup).
+
+## XL80 target reads
+
+Raven 85f5846 and d71d53e8 Q3_GetString read properties on the current recipient. Both SP compilers accept target, target2, targetname, pain and removal targets, camera group, capture, watch and look in text conditions. The runtime reads the current values after reassignment. Spawn references protect against slot reuse and must resolve in the same instance. A missing referenced actor fails GET. A cleared string compares unequal following OpenJK. Capture can read a named navigation goal. This extends 49cd90d3a and c7c8a55e5 without changing MP callbacks.
+
+The native expression fixture passed. The runner still needs dynamic GET-fed setters and a live rename, removal and activation sequence in both campaigns. Script waits, pursuit and equipment grants retain their existing owners.

@@ -44,6 +44,7 @@ struct runnerStage_t {
 	runnerCurve_t alphaCurve;
 	runnerCurve_t rgbCurve;
 	bool		  pairedTint = false;
+	bool		  evenDistribution = false;
 	runnerCurve_t sizeCurve;
 	runnerCurve_t lengthCurve;
 	float bounce[ 2 ]	  = { };
@@ -190,7 +191,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 					continue;
 				}
 				if ( shape && !flag.Icmp( "evenDistribution" ) ) {
-					// The boss emitter distributes the bolt count over the authored delay.
+					stage.evenDistribution = true;
 					continue;
 				}
 				if ( flag.Icmp( "org2fromTrace" ) ) {
@@ -211,6 +212,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
+				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
 				if ( shape && !flag.Icmp( "orgOnSphere" ) ) {
 					shape->sphere = true;
 				}
@@ -226,7 +228,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				return false;
 			}
 			*primitiveName = name;
-		} else if ( !key.Icmp( "name" ) || !key.Icmp( "spawnFlags" ) ) {
+		} else if ( !key.Icmp( "spawnFlags" ) ) {
+			idToken flag;
+			while ( lex.ReadTokenOnLine( &flag ) ) {
+				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
+			}
+		} else if ( !key.Icmp( "name" ) ) {
 			lex.SkipRestOfLine( );
 		} else if ( !key.Icmp( "flags" ) ) {
 			idToken flag;

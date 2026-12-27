@@ -101,4 +101,10 @@
 	"#str_989925" "Cor ({c} bits) Z ({d} bits) estêncil ({s} bits)"
 	"#str_989926"	"Humano"
 	"#str_989927"	"Fechado"
+	"#str_989928"	"Modelos da Força"
+	"#str_989929"	"Poder"
+	"#str_989930"	"Nome"
+	"#str_989931"	"Salvar arquivo"
+	"#str_989932"	"Nomes iguais substituem arquivos."
+	"#str_989933"	"Erro ao salvar modelo"
 }

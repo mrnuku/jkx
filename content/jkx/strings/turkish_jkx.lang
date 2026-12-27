@@ -101,4 +101,10 @@
 	"#str_989925" "Renk ({c} bit) Z ({d} bit) şablon ({s} bit)"
 	"#str_989926"	"İnsan"
 	"#str_989927"	"Kapalı"
+	"#str_989928"	"Güç şablonları"
+	"#str_989929"	"Yetenek"
+	"#str_989930"	"Dosya adı"
+	"#str_989931"	"Kaydet"
+	"#str_989932"	"Aynı adlı dosyaların üzerine yazılır."
+	"#str_989933"	"Şablon kaydedilemedi"
 }

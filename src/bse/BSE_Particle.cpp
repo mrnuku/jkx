@@ -462,8 +462,12 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	// at the birth time within the frame.
 	if (GetLocked()) {
 		mInitAxis = initAxis;
-	}
-	else {
+	} else if ( st->GetRavenBurst( ) ) {
+		// Unattached delayed primitives keep the dispatch transform. Never
+		// extrapolate the emitter's last movement to a future birth.
+		mInitEffectPos = effect->GetOriginalOrigin( );
+		mInitAxis	   = effect->GetOriginalAxis( );
+	} else {
 		mInitEffectPos = effect->GetCurrentOrigin();
 		mInitAxis = effect->GetCurrentAxis();
 		mInitPos -= mInitAxis.Transpose() * effect->GetInterpolatedOffset(birthTime);

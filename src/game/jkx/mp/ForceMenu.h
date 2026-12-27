@@ -2,6 +2,7 @@
 
 #include "../hud/MenuRect.h"
 #include "ForceLoadout.h"
+#include "NameField.h"
 
 class idUserInterface;
 
@@ -15,11 +16,16 @@ struct forceMenu_t {
 		Jedi,
 		Side,
 		Preset,
+		Filename,
+		SaveTemplate,
 		Commit,
 		Cancel,
 		Rows
 	};
 
+	nameFieldMP_t  filename;
+	bool		   draggingPreset = false;
+	bool		   saveFailed	  = false;
 	forceLoadout_t powers;
 	forceLoadout_t custom;
 	int			   presetOffset = -1;
@@ -168,6 +174,9 @@ struct forceMenu_t {
 		if ( !jedi || AllocationDisabled( ) ) {
 			return row == Commit || row == Cancel;
 		}
+		if ( row == Filename || row == SaveTemplate ) {
+			return true;
+		}
 		if ( row == Preset ) {
 			return presetCount > 0;
 		}
@@ -217,8 +226,26 @@ struct forceMenu_t {
 	}
 
 	constexpr int PresetAtPointer( ) const {
-		const int row = PresetStart( ) + ( mouseY - 170 ) / 18;
+		// Six complete 17-unit cells inside the 110-unit list border.
+		if ( mouseY < 171 || mouseY >= 273 ) {
+			return -1;
+		}
+		const int row = PresetStart( ) + ( mouseY - 171 ) / 17;
 		return row <= presetCount ? row : -1;
+	}
+
+	constexpr int PresetLeft( ) const {
+		return academy ? 121 : 125;
+	}
+
+	constexpr int FilenameTop( ) const {
+		return academy ? 290 : 310;
+	}
+
+	constexpr bool PresetBar( float unit ) const {
+		const float x = 320 + ( mouseX - 320 ) / unit;
+		return jedi && !AllocationDisabled( ) && presetCount &&
+			   MenuRect( x, mouseY, PresetLeft( ) + 168, 170, 17, 110 );
 	}
 
 	constexpr bool Outside( float unit ) const {
@@ -239,7 +266,14 @@ struct forceMenu_t {
 		if ( !jedi || AllocationDisabled( ) ) {
 			return -1;
 		}
-		if ( presetCount && MenuRect( x, mouseY, academy ? 121 : 125, 170, 185, 108 ) && PresetAtPointer( ) >= 0 ) {
+		if ( MenuRect( x, mouseY, PresetLeft( ), FilenameTop( ) + 30, 185, 32 ) ) {
+			return SaveTemplate;
+		}
+		if ( MenuRect( x, mouseY, academy ? 110 : 125, FilenameTop( ), 185, 30 ) ) {
+			return Filename;
+		}
+		if ( PresetBar( unit ) ||
+			 ( presetCount && MenuRect( x, mouseY, PresetLeft( ), 170, 168, 110 ) && PresetAtPointer( ) >= 0 ) ) {
 			return Preset;
 		}
 		if ( MenuRect( x, mouseY, academy ? 131 : 135, 125, 175, 16 ) ) {

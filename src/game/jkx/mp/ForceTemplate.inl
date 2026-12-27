@@ -120,6 +120,27 @@ static void SelectTemplateMP( jkx::forceMenu_t &menu, int next ) {
 	}
 }
 
+// UI_SaveForceTemplate stores the uncommitted allocation on the selected
+// side, then rebuilds the feeder before looking up the new selection.
+static bool SaveTemplateMP( bool academy, jkx::forceMenu_t *draft, const char *name, const idStr &request ) {
+	if ( !jkx::ForceTemplateName( name ) || request.Length( ) != 22 ||
+		 !jkx::ValidForceTemplate( request, request.Length( ) ) ) {
+		return false;
+	}
+	const idStr path =
+		va( "forcecfg/%s/%s/%s.fcf", PresetTitleMP( academy ), PresetSideMP( request[ 2 ] - '0' ), name );
+	const idStr text = request + "\n";
+	if ( fileSystem->WriteFile( path, text, text.Length( ) ) != text.Length( ) ) {
+		gameLocal.Warning( "Cannot save Force preset %s", name );
+		return false;
+	}
+	if ( draft ) {
+		ListPresetsMP( *draft );
+		ApplyPresetMP( *draft, name, request );
+	}
+	return true;
+}
+
 // Both retail UI_ForceConfigHandle implementations reserve slot zero for Custom.
 // Keep the original request when browsing several templates in succession.
 static void Cmd_ForcePreset_f( const idCmdArgs &args ) {
@@ -141,7 +162,7 @@ static void Cmd_ForcePreset_f( const idCmdArgs &args ) {
 	const idStr	  prefix	= academy ? "jk3mp" : "jk2mp";
 	const idDict *templates = gameLocal.FindEntityDefDict( prefix + "_forcecfg", false );
 	const idStr	  root		= idStr( "forcecfg/" ) + prefix + "/";
-	const char	 *side		= request.Length( ) > 2 && request[ 2 ] == '2' ? "dark" : "light";
+
 	if ( !draft && last != request ) {
 		previous.Clear( );
 		last.Clear( );
@@ -182,22 +203,14 @@ static void Cmd_ForcePreset_f( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !idStr::Icmp( args.Argv( 1 ), "save" ) ) {
-		const idStr path = root + side + "/" + name + ".fcf";
-		const idStr text = request + "\n";
-		if ( !jkx::ValidForceTemplate( request, request.Length( ) ) || request.Length( ) != 22 ||
-			 fileSystem->WriteFile( path, text, text.Length( ) ) != text.Length( ) ) {
-			gameLocal.Warning( "Cannot save Force preset %s", name );
-		} else if ( draft ) {
-			ListPresetsMP( *draft );
-			ApplyPresetMP( *draft, name, request );
-		}
+		SaveTemplateMP( academy, draft, name, request );
 		return;
 	}
 	if ( idStr::Icmp( args.Argv( 1 ), "load" ) ) {
 		return;
 	}
 	idStr value;
-	if ( LoadPresetMP( academy, side[ 0 ] == 'd' ? 2 : 1, name, value ) ) {
+	if ( LoadPresetMP( academy, request.Length( ) > 2 && request[ 2 ] == '2' ? 2 : 1, name, value ) ) {
 		if ( draft ) {
 			ApplyPresetMP( *draft, name, value );
 			return;

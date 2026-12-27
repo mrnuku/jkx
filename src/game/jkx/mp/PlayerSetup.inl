@@ -328,7 +328,7 @@ static bool SetupHeadInputMP( int step, bool wheel, bool secondary, bool vertica
 // Raven Item_TextField_HandleKey keeps the cursor in the edited item.
 // ui_Name is a draft there, while Q4 ui_name is already networked.
 static bool EditSetupNameMP( const char *action, int key, bool move ) {
-	jkx::nameFieldMP_t &name = playerSetup.name;
+	jkx::nameFieldMP_t &name = playerSetup.page ? playerSetup.name : forceMenu.filename;
 	if ( !idStr::Icmp( action, "paste" ) ) {
 		name.Paste( forceMenu.academy, key );
 		return true;
@@ -355,7 +355,9 @@ static bool EditSetupNameMP( const char *action, int key, bool move ) {
 		name.overstrike = !name.overstrike;
 	} else {
 		const bool done	   = !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "enter" );
-		const bool outside = !idStr::Icmp( action, "click" ) && !SetupContainsMP( playerSetup.Rect( "namefield" ) );
+		const bool outside = !idStr::Icmp( action, "click" ) &&
+							 ( playerSetup.page ? !SetupContainsMP( playerSetup.Rect( "namefield" ) )
+												: forceMenu.Hit( ForceMenuUnitMP( ) ) != jkx::forceMenu_t::Filename );
 		ui_playerNameEdit.SetInteger( 0 );
 		return name.FinishEdit( forceMenu.academy, done, outside );
 	}

@@ -116,6 +116,18 @@ static void RunnerSpriteMotion( idStr &fx, const runnerStage_t &stage, bool mult
 	fx += text;
 }
 
+static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *prefix, int i ) {
+	// FxScheduler distributes a total count, even for very short intervals.
+	const float interval = idMath::Fabs( stage.delay[ 1 ] - stage.delay[ 0 ] ) * 0.001f;
+	const float start	 = stage.evenDistribution ? 0.0f : Min( stage.delay[ 0 ], stage.delay[ 1 ] ) * 0.001f;
+	fx += va( "spawner \"%s%d\" { %s start %g,%g count %g,%g ", prefix, i,
+			  stage.evenDistribution ? "ravenEvenBurst" : "ravenBurst", start, start, stage.count[ 0 ],
+			  stage.count[ 1 ] );
+	if ( interval > 0 ) {
+		fx += va( "duration %g,%g ", interval, interval );
+	}
+}
+
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,
 							const char *const *alternatives = NULL ) {
 	if ( stage.sound ) {
@@ -145,16 +157,7 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 		fx += "} } }\n";
 		return;
 	}
-	// EFX distributes a total particle count over the delay interval.
-	// BSE emitters use a rate. Instantaneous stages remain spawners.
-	const float interval = ( stage.delay[ 1 ] - stage.delay[ 0 ] ) * 0.001f;
-	const float start	 = stage.delay[ 0 ] * 0.001f;
-	const float rate	 = interval > 0 ? 1.0f / interval : 1.0f;
-	fx += va( "%s \"stage%d\" { start %g,%g count %g,%g ", interval > 0 ? "emitter" : "spawner", i, start, start,
-			  stage.count[ 0 ] * rate, stage.count[ 1 ] * rate );
-	if ( interval > 0 ) {
-		fx += va( "duration %g,%g ", interval, interval );
-	}
+	RunnerBurst( fx, stage, "stage", i );
 	if ( stage.cull > 1 ) {
 		fx += va( "attenuateEmitter attenuation %g,%g ", stage.cull - 1, stage.cull );
 	}

@@ -14,6 +14,7 @@
 #include "BSE_SpawnDomains.h"
 #include "BSE.h"
 #include "ParticleOrder.h"
+#include "ParticleMath.h"
 #include "CameraShake.h"
 
 #include <math.h>
@@ -373,8 +374,9 @@ bool rvSegment::Check(rvBSE* effect, float time, float offset) {
 	case SEG_SPAWNER: {
 		const rvParticleTemplate* pt = st->GetParticleTemplate();
 		if (pt && pt->GetType() != PTYPE_NONE && pt->GetType() == mParticleType) {
-			// Truncated, so a count range of a,b yields a to b-1 particles.
-			const int count = static_cast<int>(AttenuateCount(effect, st, mCount.x, mCount.y));
+			const float sample = AttenuateCount( effect, st, mCount.x, mCount.y );
+			const int	count  = st->GetRavenBurst( ) ? openq4::bse::RavenBurstCount( sample, mCount.x != mCount.y )
+													  : static_cast<int>( sample );
 			SpawnParticles(effect, st, mSegStartTime, idMath::ClampInt(0, GetSegmentParticleCap(), count));
 		}
 		SetExpired(true);

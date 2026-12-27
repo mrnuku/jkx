@@ -170,6 +170,10 @@ public:
 		mEndTime = time;
 	}
 
+	bool AwaitingBirth( float time ) const {
+		return time < mStartTime;
+	}
+
 	bool Expired( float time ) const {
 		return openq4::bse::ParticleExpired( time, mEndTime, BSE_TIME_EPSILON, GetFlag( PTFLAG_RAVEN_CLOCK ) );
 	}

@@ -2893,6 +2893,14 @@ static bool DeferredField( const char *field ) {
 	return field && ( AsciiEqual( field, "set_usescript" ) || AsciiEqual( field, "set_delayedscript" ) );
 }
 
+static bool CampaignTargetRead( const char *field ) {
+	return AsciiEqual( field, "set_target" ) || AsciiEqual( field, "set_target2" ) ||
+		   AsciiEqual( field, "set_targetname" ) || AsciiEqual( field, "set_remove_target" ) ||
+		   AsciiEqual( field, "set_paintarget" ) || AsciiEqual( field, "set_camera_group" ) ||
+		   AsciiEqual( field, "set_capture" ) || AsciiEqual( field, "set_watchtarget" ) ||
+		   AsciiEqual( field, "set_look_target" );
+}
+
 static bool FormatTextCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							arena ) {
 	const bool vector = instruction.memberCount == 8;
@@ -2915,7 +2923,7 @@ static bool FormatTextCondition( const icarusView_t &script, const icarusInstruc
 		 ReadU32( args[ get + 1 ].data ) != EncodedIdentifier( type ) ||
 		 ( !RegisterName( name ) &&
 		   !( !vector && name &&
-			  ( DeferredField( name ) || AsciiEqual( name, "set_enemy" ) ||
+			  ( DeferredField( name ) || AsciiEqual( name, "set_enemy" ) || ( !arena && CampaignTargetRead( name ) ) ||
 				( AsciiEqual( name, "set_fullname" ) && ( !script.AcademySource( ) || arena ) ) ) ) ) ||
 		 ( op.type != TK_EQUALS && op.type != TK_NOT ) || op.length != 4 || ReadU32( op.data ) != 0 ||
 		 args[ literal ].type != type ) {

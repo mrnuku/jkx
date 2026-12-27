@@ -171,6 +171,13 @@ def check_controls(game):
                             or states[key + ".image"] != {"state": key + "_image"}
                             or states[key + ".show"]["args"][0] != {"state": key}):
                         raise ValueError(f"Incorrect Force rank cell {key}")
+        for key in ("fcflist", "fcf-top", "fcf-thumb", "fcf-selected", "templatesavebutton"):
+            if key not in nodes or key + ".show" not in states:
+                raise ValueError(f"Missing Force template control {key}")
+        if (round(nodes["fcflist"]["height"]["value"] * 4.8) != 110
+                or round(nodes["fcf-selected"]["height"]["value"] * 4.8) != 17
+                or states["templatesavebutton.image"] != {"state": "button"}):
+            raise ValueError("Incorrect Force template row or save highlight")
         for name in ("guis/hud/classic_cursor.rui", "guis/hud/mission_failed.rui"):
             if package.read(name) != (ROOT / "content/jkx" / name).read_bytes():
                 raise ValueError(f"Stale retained overlay {name}")

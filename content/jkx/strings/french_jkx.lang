@@ -87,4 +87,10 @@
 	"#str_989925" "Couleur ({c} bits) Z ({d} bits) pochoir ({s} bits)"
 	"#str_989926"	"Humain"
 	"#str_989927"	"Fermé"
+	"#str_989928"	"Modèles de Force"
+	"#str_989929"	"Pouvoir"
+	"#str_989930"	"Nom"
+	"#str_989931"	"Enregistrer"
+	"#str_989932"	"Un nom identique écrase le fichier."
+	"#str_989933"	"Enregistrement impossible"
 }

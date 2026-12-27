@@ -229,6 +229,8 @@ enum {
 	STFLAG_ORIENTATE_IDENTITY = BITT< 12 >::VALUE,
 	STFLAG_COMPLEX = BITT< 13 >::VALUE,
 	STFLAG_CALCULATE_DURATION = BITT< 14 >::VALUE,
+	STFLAG_RAVEN_BURST		  = BITT<15>::VALUE,
+	STFLAG_RAVEN_EVEN		  = BITT<16>::VALUE,
 };
 
 class rvSegmentTemplate
@@ -265,8 +267,16 @@ public:
 	bool					GetDepthSort(void) const { return(!!(mFlags & STFLAG_DEPTH_SORT)); }
 	bool					GetInverseDrawOrder(void) const { return(!!(mFlags & STFLAG_INVERSE_DRAWORDER)); }
 	bool					GetOrientateIdentity(void) const { return(!!(mFlags & STFLAG_ORIENTATE_IDENTITY)); }
-	bool					GetComplexParticle(void) const { return(!!(mFlags & STFLAG_COMPLEX)); }
-	bool					GetCalculateDuration(void) const { return(!!(mFlags & STFLAG_CALCULATE_DURATION)); }
+	bool					GetComplexParticle(void) const { return(!!(mFlags & STFLAG_COMPLEX));
+	}
+
+	bool GetCalculateDuration( void ) const {
+		return ( !!( mFlags & STFLAG_CALCULATE_DURATION ) );
+	}
+
+	bool GetRavenBurst( void ) const {
+		return ( mFlags & STFLAG_RAVEN_BURST ) != 0;
+	}
 
 	void					SetEnabled(bool enabled) { SetFlag(enabled, STFLAG_ENABLED); }
 	void					SetLocked(bool locked) { SetFlag(locked, STFLAG_LOCKED); }

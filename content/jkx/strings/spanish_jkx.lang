@@ -86,4 +86,10 @@
 	"#str_989925" "Color ({c} bits) Z ({d} bits) plantilla ({s} bits)"
 	"#str_989926"	"Humano"
 	"#str_989927"	"Cerrado"
+	"#str_989928"	"Plantillas de Fuerza"
+	"#str_989929"	"Poder"
+	"#str_989930"	"Nombre"
+	"#str_989931"	"Guardar archivo"
+	"#str_989932"	"Se sobrescriben los archivos del mismo nombre."
+	"#str_989933"	"No se pudo guardar"
 }

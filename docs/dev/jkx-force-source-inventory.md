@@ -1318,3 +1318,7 @@ The [Classic Force allocation panel](jkx-presentation-source-inventory.md#xl9-fo
 ## XL10 integration
 
 Force menu input routes the Academy character draft without publishing a multiplayer allocation. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).
+
+## XL80 template storage
+
+Outcast and Academy UI_SaveForceTemplate and UI_ForceConfigHandle persist the current allocation before refreshing the list. Both MP menus and the console now call SaveTemplateMP. The native file writer validates a single filename and the 22-character request before choosing the title and side. The original filename limits are 18 characters in Outcast and 12 in Academy. Academy displays the overwrite hint. Save leaves server validation and loadout publication to Apply. SP has no such template action. Focus and hit tests passed. Check persistence after reopening each side and verify cancellation leaves the live loadout intact.

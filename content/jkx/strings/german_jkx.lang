@@ -87,4 +87,10 @@
 	"#str_989925" "Farbe ({c} Bit) Z ({d} Bit) Schablone ({s} Bit)"
 	"#str_989926"	"Mensch"
 	"#str_989927"	"Geschlossen"
+	"#str_989928"	"Machtvorlagen"
+	"#str_989929"	"Kraft"
+	"#str_989930"	"Dateiname"
+	"#str_989931"	"Speichern"
+	"#str_989932"	"Gleiche Namen überschreiben Dateien."
+	"#str_989933"	"Speichern fehlgeschlagen"
 }

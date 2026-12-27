@@ -352,6 +352,12 @@ bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 	{
 		v3 = &mParticleTemplate;
 		mParticleTemplate.Finish();
+		if ( GetRavenBurst( ) ) {
+			if ( !( mLocalDuration.x >= 0 && mLocalDuration.x <= 3600 && mLocalDuration.y == mLocalDuration.x ) ) {
+				return false;
+			}
+			mParticleTemplate.mFlags |= PTFLAG_RAVEN_CLOCK;
+		}
 		v3->mFlags &= 0xFFF7FFFF;
 	}
 	switch (mSegType)
@@ -564,6 +570,12 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			mFreqShift.x = lexer->ParseFloat();
 			lexer->ExpectTokenString(",");
 			mFreqShift.y = lexer->ParseFloat();
+		} else if ( !token.Icmp( "ravenBurst" ) || !token.Icmp( "ravenEvenBurst" ) ) {
+			if ( mSegType != SEG_SPAWNER || GetRavenBurst( ) ) {
+				return false;
+			}
+			mFlags |= STFLAG_RAVEN_BURST;
+			SetFlag( !token.Icmp( "ravenEvenBurst" ), STFLAG_RAVEN_EVEN );
 		} else if ( !token.Icmp( "ravenShake" ) ) {
 			if ( mSegType != SEG_SHAKE || !lexer->Parse1DMatrix( 4, mCameraShake.ToFloatPtr( ) ) ||
 				 !openq4::bse::ValidCameraShake( mCameraShake.x, mCameraShake.y, mCameraShake.z, mCameraShake.w ) ) {

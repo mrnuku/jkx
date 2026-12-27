@@ -101,4 +101,10 @@
 	"#str_989925" "Barva ({c} bit) Z ({d} bit) šablona ({s} bit)"
 	"#str_989926"	"Člověk"
 	"#str_989927"	"Zavřeno"
+	"#str_989928"	"Šablony Síly"
+	"#str_989929"	"Schopnost"
+	"#str_989930"	"Název"
+	"#str_989931"	"Uložit soubor"
+	"#str_989932"	"Stejný název přepíše soubor."
+	"#str_989933"	"Šablonu nelze uložit"
 }

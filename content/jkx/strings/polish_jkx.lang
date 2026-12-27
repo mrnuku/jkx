@@ -101,4 +101,10 @@
 	"#str_989925" "Kolor ({c} bit) Z ({d} bit) szablon ({s} bit)"
 	"#str_989926"	"Człowiek"
 	"#str_989927"	"Zamknięte"
+	"#str_989928"	"Szablony Mocy"
+	"#str_989929"	"Zdolność"
+	"#str_989930"	"Nazwa"
+	"#str_989931"	"Zapisz plik"
+	"#str_989932"	"Ta sama nazwa nadpisze plik."
+	"#str_989933"	"Nie można zapisać szablonu"
 }

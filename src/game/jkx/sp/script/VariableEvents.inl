@@ -214,8 +214,58 @@ static const char *ScriptBehaviorNameKey( const char *field ) {
 	return !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ? "scriptName_SET_DELAYEDSCRIPT" : NULL;
 }
 
+static const char *ScriptTargetKey( idEntity &owner, const char *field );
+
+static bool CompareCampaignTargetSP( idEntity &owner, const char *name, const char *literal ) {
+	const char *actual = NULL;
+	if ( !idStr::Icmp( name, "SET_TARGETNAME" ) ) {
+		actual = jkx::ScriptTargetName( owner );
+	} else if ( !idStr::Icmp( name, "SET_CAMERA_GROUP" ) ) {
+		actual = owner.spawnArgs.GetString( "camera_group" );
+	} else if ( !idStr::Icmp( name, "SET_REMOVE_TARGET" ) ) {
+		// Q3_GetString reads target3 even on non-NPCs. Only its setter requires NPC state.
+		actual = owner.spawnArgs.GetString( "source_target3" );
+	} else if ( const char *key = ScriptTargetKey( owner, name ) ) {
+		actual = owner.spawnArgs.GetString( key );
+	} else {
+		const bool capture = !idStr::Icmp( name, "SET_CAPTURE" );
+		const bool look	   = !idStr::Icmp( name, "SET_LOOK_TARGET" );
+		if ( !capture && !look && idStr::Icmp( name, "SET_WATCHTARGET" ) ) {
+			return false;
+		}
+		// Resolve the reference at comparison time. Renames must be visible,
+		// while a deleted goal must not resolve to a reused entity slot.
+		idEntity *target = NULL;
+		if ( look && owner.IsType( jkxNPC::Type ) ) {
+			target = static_cast<jkxNPC &>( owner ).lookTarget.GetEntity( );
+		} else if ( look ? owner.IsType( idPlayer::Type ) : owner.IsType( jkxNPC::Type ) ) {
+			const char			 *slot = look ? "scriptLookSpawnId" : capture ? "captureGoal" : "watch_target_id";
+			idEntityPtr<idEntity> ref;
+			if ( ref.SetSpawnId( owner.spawnArgs.GetInt( slot, "-1" ) ) ) {
+				target = ref.GetEntity( );
+			}
+		}
+		if ( !target || target->GetInstance( ) != owner.GetInstance( ) ) {
+			idThread::ReturnInt( -1 );
+			return true;
+		}
+		actual = jkx::ScriptTargetName( *target );
+		if ( capture && !*actual ) {
+			actual = target->spawnArgs.GetString( "navgoal_name" );
+		}
+	}
+	// OpenJK treats a cleared field as unequal. A missing referenced
+	// entity above instead fails the GET before either comparison.
+	idThread::ReturnInt( *actual && !idStr::Icmp( actual, literal ) );
+	return true;
+}
+
 void idEntity::Event_TestTextVar( const char *name, int type, const char *literal ) {
 	if ( type == SCRIPT_STRING ) {
+		if ( !gameLocal.isMultiplayer && !idStr::Icmpn( name, "SET_", 4 ) && ScriptReceiver( *this ) &&
+			 CompareCampaignTargetSP( *this, name, literal ) ) {
+			return;
+		}
 		if ( const char *key = ScriptBehaviorNameKey( name ) ) {
 			const idKeyValue *entry = ScriptReceiver( *this ) ? spawnArgs.FindKey( key ) : NULL;
 			idThread::ReturnInt( entry ? int( !idStr::Icmp( entry->GetValue( ), literal ) ) : -1 );

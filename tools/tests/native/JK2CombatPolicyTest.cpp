@@ -5904,6 +5904,8 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "XL60FX.inl"
 #include "XL70Actor.inl"
 #include "XL70Arena.inl"
+#include "XL80Arena.inl"
+#include "XL80Effects.inl"
 #include "XL70Vehicle.inl"
 static_assert( jkx::CycleArenaSlot( 1, 28, true ) == 29 );
 static_assert( jkx::CycleArenaSlot( 29, 28, false ) == 1 );

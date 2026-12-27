@@ -73,14 +73,8 @@ static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &sh
 
 static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool trace,
 					  const idStr *alternates ) {
-	const float interval = ( stage.delay[ 1 ] - stage.delay[ 0 ] ) * 0.001f;
-	const float rate	 = interval > 0 ? 1.0f / interval : 1.0f;
-	const float start	 = stage.delay[ 0 ] * 0.001f;
-	fx += va( "%s \"line%d\" { count %g,%g start %g,%g locked\n", interval > 0 ? "emitter" : "spawner", i,
-			  stage.count[ 0 ] * rate, stage.count[ 1 ] * rate, start, start );
-	if ( interval > 0 ) {
-		fx += va( "duration %g,%g\n", interval, interval );
-	}
+	RunnerBurst( fx, stage, "line", i );
+	fx += "locked\n";
 	if ( stage.electricity ) {
 		fx += va( "electricity { ravenStep 16 intensity %g,%g jitterRate 60 jitterSize 3,7,7 ", stage.intensity[ 0 ],
 				  stage.intensity[ 1 ] );
@@ -118,8 +112,8 @@ static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr 
 }
 
 static void BossTail( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
-	fx += va( "spawner \"tail%d\" { count %g,%g\nline { trailingLine ravenTail ravenImpact blend add material \"%s\" ",
-			  i, stage.count[ 0 ], stage.count[ 1 ], material.c_str( ) );
+	RunnerBurst( fx, stage, "tail", i );
+	fx += va( "line { trailingLine ravenTail ravenImpact blend add material \"%s\" ", material.c_str( ) );
 	fx += va( "duration %g,%g ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
 			  stage.gravity[ 0 ], stage.gravity[ 1 ] );
 	RunnerImpact( fx, stage );

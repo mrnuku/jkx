@@ -98,4 +98,10 @@
 	"#str_989925" "Color({c}-bits) Z({d}-bits) stencil({s}-bits)"
 	"#str_989926"	"Human"
 	"#str_989927"	"Closed"
+	"#str_989928"	"Force Templates"
+	"#str_989929"	"Power"
+	"#str_989930"	"Filename"
+	"#str_989931"	"Save File"
+	"#str_989932"	"Matching names overwrite existing files."
+	"#str_989933"	"Cannot save template"
 }
