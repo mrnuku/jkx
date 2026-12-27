@@ -2562,9 +2562,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 2dbf3a574f9f9369a5297897131bbf885dad1391e90ac9c7d51a86221908ba9d -->
+<!-- XL schedule ccdcdd5d1d7ebb1e5c454d9792ce19a0e7f6408c594a1bec657b896cc1584173 -->
 
-XL0 found 235 actionable outcomes in 26 batches, 35 blocked and 117 inactive. The placement review covers 9,717 active JKX targets, including 484 scope conflicts. File reviews include 125 candidates, 387 mixed and 35 irregular files.
+XL0 found 228 actionable outcomes in 26 batches, 35 blocked and 117 inactive. The placement review covers 9,732 active JKX targets, including 485 scope conflicts. File reviews include 125 candidates, 387 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2573,15 +2573,15 @@ XL0 found 235 actionable outcomes in 26 batches, 35 blocked and 117 inactive. Th
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
 | XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 22 | 6 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
-| XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 1 | 0 | 24 | 17 |
+| XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 0 | 1 | 0 | 0 | 25 | 31 |
 | XL7 | action | Menu action routing and delayed scripts | menu | 7 | 6 | 7 | 6 | 0 | 6 | 8 |
 | XL8 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 11 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 3 | 1 | 11 | 0 |
-| XL11 | actor | Scripted actor placement and damage guards | script | 2 | 0 | 2 | 1 | 1 | 4 | 54 |
+| XL11 | actor | Scripted actor placement and damage guards | script | 2 | 0 | 2 | 0 | 1 | 4 | 54 |
 | XL12 | match | Match commands, chat, follow and scoring | — | 1 | 0 | 1 | 0 | 1 | 4 | 0 |
-| XL13 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 4 | 0 | 6 | 13 |
-| XL14 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 3 | 3 | 1 | 11 | 2 |
+| XL13 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 3 | 0 | 8 | 0 |
+| XL14 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 3 | 3 | 1 | 10 | 2 |
 | XL15 | scene | Script waits, skipping and pose restoration | pose, script | 4 | 0 | 5 | 4 | 0 | 2 | 0 |
 | XL16 | orders | Movement orders, danger and pursuit | actor | 1 | 0 | 1 | 4 | 0 | 13 | 1 |
 | XL17 | preview | Character choice, model list and preview | config, pose | 1 | 1 | 0 | 2 | 0 | 3 | 6 |
@@ -2591,7 +2591,7 @@ XL0 found 235 actionable outcomes in 26 batches, 35 blocked and 117 inactive. Th
 | XL21 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 2 | 0 | 6 | 43 |
 | XL22 | siege | Objective state, damage and class feedback | match | 1 | 1 | 1 | 0 | 2 | 2 | 1 |
 | XL23 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 5 | 0 |
-| XL24 | view | Camera, screen blends and impact overlays | — | 2 | 3 | 2 | 4 | 4 | 1 | 0 |
+| XL24 | view | Camera, screen blends and impact overlays | — | 1 | 3 | 1 | 3 | 4 | 1 | 0 |
 | XL25 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 4 | 3 | 0 |
 | XL26 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 5 | 3 | 10 | 0 |
 
@@ -2608,7 +2608,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | presentation | 12 | 34 | 8 |
 | weapon | 6 | 25 | 8 |
 | saber | 15 | 24 | 4 |
-| world | 15 | 46 | 4 |
+| world | 15 | 44 | 4 |
 | npc | 9 | 29 | 1 |
 | vehicle | 9 | 3 | 0 |
 | combat | 6 | 7 | 0 |
