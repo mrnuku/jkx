@@ -1461,3 +1461,9 @@ Bowcaster flight retains the enhanced beam and restores the authored shot cylind
 Raven JO 85f5846 and JA d71d53e cg_weapons.cpp AT-ST side primary hits on actors and walls use atst/side_main_impact. BindWalkerShotSP selects that graph in both campaigns. ExportWalkerImpact retains seven stages including the 200-unit light, shake, sound at 1500 and mark at 1750. InitTime now rejects an out-of-range group before scheduling delay and lifetime. Keep Academy arena range exemptions. Other timed and attached effects still require review. Check near and far wall and actor hits with the refreshed bolt-effects output.
 
 CG_VehicleWeaponImpact selects by firing weapon at a contact normal in both Academy clients. VehicleFireMedia reads impactFX independently of muzzleFX and VehicleShot retains the cue at both scales (456ece435). idProjectile uses the definition at tr.c.point with the contact normal and suppresses the generic flash. Q4 carries that identity instead of the Raven event tag. The missing ion impact belongs to an unequipped weapon. Check actor, wall and metal contacts with a mounted source in both modes. This finding covers impact selection only.
+
+### XL409 Classic Setup and gameplay
+
+Academy MP PM_VehicleViewAngles applies lookPitch to ground pilots, including swoops and Tauntauns. Use the actual seat and life for both simulation and prediction, adjust command deltas on clamp and leave passengers free. SP retains walker bounds. Check immediate reversal at the authored limits. Terrain handling, impact debounce replication and passenger viewpoint checks remain separate.
+
+Academy MP pauses shift pending gunReady clocks and both weapon and turret bank recharge origins. The inclusive recharge edge is distinct from strict muzzle readiness. Command weapon time already stops. Check mid-volley pause, first recharge and passenger fire live. This does not resolve missing muzzle media or change snapshots.

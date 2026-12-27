@@ -752,7 +752,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		fields += "\"fx_probe_muzzle\" \"effects/jk2/bryar_flash.fx\"\n";
 		if ( seeker ) {
 			fields += "\"use_aas\" \"aas48\"\n\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" "
-					  "\"effects/jk2/bryar_flash.fx\"\n";
+					  "\"effects/jk2/bryar_flash.fx\"\n\"fx_seeker_death\" \"effects/jk2/small_explode\"\n";
 		} else if ( model == "sentry" ) {
 			fields +=
 				"\"use_aas\" \"aas48\"\n\"offsetModel\" \"0 0 24\"\n\"fx_sentry_death\" \"effects/jk2/med_explode\"\n";

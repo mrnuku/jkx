@@ -30,6 +30,17 @@ static_assert( openq4::bse::RavenCylinderSides( true, 0, 90 ) == 32 );
 static_assert( openq4::bse::RavenCylinderSides( false, 1024, 90 ) == 20 );
 static_assert( openq4::bse::RavenCylinderSides( true, 1024, 90 ) == 8 );
 static_assert( openq4::bse::RavenCylinderSides( true, 1024, 45 ) == 16 );
+static_assert( [] {
+	float		size[ 3 ] = { };
+	const float start[] = { 230, 214, 144 }, end[] = { 250, 216, 48 };
+	openq4::bse::CylinderDimensions( size, start, end, -1, 0.5f );
+	if ( size[ 0 ] != 270 || size[ 1 ] != 215 || size[ 2 ] != 144 ) {
+		return false;
+	}
+	const float reversed[] = { 480, -100, -80 };
+	openq4::bse::CylinderDimensions( size, reversed, end, 1, 1 );
+	return size[ 0 ] == 480 && size[ 1 ] == -100 && size[ 2 ] == -80;
+}( ) );
 
 constexpr bool BowcasterConeXL( ) {
 	float		basis[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };

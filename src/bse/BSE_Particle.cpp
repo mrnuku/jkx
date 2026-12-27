@@ -1889,8 +1889,12 @@ bool rvOrientedParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, con
 	return true;
 }
 
+static float CylinderWeight( const openq4::bse::SpriteCurve &curve, float age, float elapsed ) {
+	return curve.flags < 0 ? 1.0f : curve.StartWeight( age, elapsed, curve.minimum );
+}
+
 static bool DrawRavenCylinder( const rvBSE *effect, const srfTriangles_t &source, srfTriangles_t &tri,
-							   const idVec3 &position, const idMat3 &transform, float nearScale,
+							   const idVec3 &position, const idMat3 &transform, float nearScale, float farScale,
 							   const byte rgba[ 4 ] ) {
 	// RunnerRing stores the two radii on a unit-length shell. LWO loading
 	// may reorder vertices, so find each rim by its axial coordinate.
@@ -1904,6 +1908,7 @@ static bool DrawRavenCylinder( const rvBSE *effect, const srfTriangles_t &source
 		return false;
 	}
 	radii[ 0 ] *= nearScale;
+	radii[ 1 ] *= farScale;
 	const idVec3 midpoint = WorldFromLocal( effect, position + transform[ 0 ] * 0.5f );
 	const int	 sides	  = openq4::bse::RavenCylinderSides(
 		game && game->IsMultiplayer( ), ( midpoint - effect->GetViewOrg( ) ).Length( ), effect->GetViewFovX( ) );
@@ -2013,8 +2018,19 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 		}
 	}
 	if ( cylinder.x ) {
+		float nearRim = nearScale;
+		float farRim  = 1.0f;
+		if ( pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 ) {
+			const float age = evalTime * mOneOverDuration;
+			openq4::bse::CylinderDimensions( size, GetInitSize( ), GetDestSize( ),
+											 CylinderWeight( pt->mLengthCurve, age, evalTime ),
+											 CylinderWeight( pt->mSizeCurve, age, evalTime ) );
+			nearRim *= size[ 2 ];
+			farRim	  = size[ 1 ];
+			size[ 1 ] = 1.0f;
+		}
 		openq4::bse::ScaleCylinderAxes( transform, size );
-		return DrawRavenCylinder( effect, *src, *tri, position, transform, nearScale, rgbaBytes );
+		return DrawRavenCylinder( effect, *src, *tri, position, transform, nearRim, farRim, rgbaBytes );
 	} else {
 		for ( int c = 0; c < 3; ++c ) {
 			transform[ c ][ 0 ] *= size[ 0 ];

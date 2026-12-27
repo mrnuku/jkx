@@ -295,6 +295,85 @@ static bool ExportRunnerVBolt( assetSet_t &assets, const idStr &root, uint64_t &
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
+static bool ExportRunnerPool( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work, uint64_t &output,
+							  idList<idStr> &owned ) {
+	runnerStage_t stages[ 6 ];
+	int			  count;
+	idStr		  materials;
+	idStr		  pool	  = "textures/" + root + "_pool.jpg";
+	idStr		  glitter = "textures/" + root + "_static.jpg";
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, false, false, false,
+						   true ) ||
+		 count != 6 || stages[ 5 ].ring || stages[ 5 ].refCount != 1 ||
+		 stages[ 5 ].refs[ 0 ].Icmp( "gfx/effects/whiteFlare" ) ||
+		 !BindSceneImage( assets, "gfx/effects/pool1.jpg", pool, work, output, owned ) ||
+		 !BindSceneImage( assets, "gfx/effects/static2.jpg", glitter, work, output, owned ) ||
+		 !PanelImage( assets, root, "_flare", "gfx/effects/whiteflare.jpg", "add", "vertexColor", materials, work,
+					  output, owned ) ) {
+		return false;
+	}
+	// Both pool shaders use the same image. Their sin waves have a zero
+	// frequency, so the authored phase alone determines the brightness.
+	const char *shaders[] = { "pool1", "pool2", "pool_static" };
+	for ( int i = 0; i < 3; ++i ) {
+		const idStr material = root + "_" + shaders[ i ];
+		if ( !RunnerRing( "models/" + material + ".lwo", material, 1, 1, work, output, owned ) ) {
+			return false;
+		}
+		materials += material + "\n{\nnoShadows\ntwoSided\ntranslucent\n{\n";
+		if ( i == 2 ) {
+			materials += "blend gl_dst_color, gl_one\nmap " + glitter +
+						 "\ncolor 0.7, 0.7, 0.3, 1\nscroll time * -0.02, 0\nscale 7, 3\n";
+		} else {
+			const float intensity = 0.7f + 0.3f * idMath::Sin( ( i ? 0.7f : 0.6f ) * idMath::TWO_PI );
+			materials += va( "blend add\nmap %s\nrgb %g\nscroll time * %g, 0\nscale %d, 1\n", pool.c_str( ), intensity,
+							 i ? 0.1 : 0.03, i ? 3 : 5 );
+		}
+		materials += "}\n}\n";
+	}
+	idStr fx = "effect effects/" + root + "\n{\nsize 1024\n";
+	for ( int i = 0; i < count - 1; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( !stage.ring || stage.refCount != 1 || stage.nearCurve.flags || stage.rgbCurve.flags ||
+			 ( stage.alphaCurve.flags && stage.alphaCurve.flags != runnerCurve_t::RANDOMIZE ) ||
+			 ( stage.sizeCurve.flags & ~runnerCurve_t::WAVE ) || ( stage.lengthCurve.flags & ~runnerCurve_t::WAVE ) ||
+			 stage.sizeCurve.parm[ 0 ] != stage.sizeCurve.parm[ 1 ] ||
+			 stage.lengthCurve.parm[ 0 ] != stage.lengthCurve.parm[ 1 ] ) {
+			return false;
+		}
+		idStr material;
+		for ( const char *shader : shaders ) {
+			if ( !stage.refs[ 0 ].Icmp( idStr( "gfx/effects/" ) + shader ) ) {
+				material = root + "_" + shader;
+			}
+		}
+		if ( material.IsEmpty( ) ) {
+			return false;
+		}
+		// The shaders do not sample vertex alpha. Size2 stays fixed, even
+		// when an end radius is supplied, while the other axes can pulse.
+		RunnerBurst( fx, stage, "pool", i );
+		fx +=
+			va( "\nmodel { duration %g,%g blend add ravenCylinder ( 1 1 0 ) material \"%s\" model \"models/%s.lwo\"\n",
+				stage.life[ 0 ] * .001f, stage.life[ 1 ] * .001f, material.c_str( ), material.c_str( ) );
+		char directive[ 96 ];
+		stage.sizeCurve.WriteDirective( directive, "ravenSizeCurve", false );
+		fx += directive;
+		stage.lengthCurve.WriteDirective( directive, "ravenLengthCurve", false );
+		fx += directive;
+		fx += "start { ";
+		RunnerVector( fx, "position", stage.origin );
+		fx += va( "size { box %g,%g,%g,%g,%g,%g } }\nmotion { size { envelope linear } }\n", stage.length[ 0 ],
+				  stage.size[ 0 ], stage.nearRadius[ 0 ], stage.length[ 1 ], stage.size[ 1 ], stage.nearRadius[ 1 ] );
+		fx += va( "end { size { box %g,%g,%g,%g,%g,%g } } } }\n", stage.lengthEnd[ 0 ], stage.sizeEnd[ 0 ],
+				  stage.nearRadius[ 0 ], stage.lengthEnd[ 1 ], stage.sizeEnd[ 1 ], stage.nearRadius[ 1 ] );
+	}
+	RunnerParticle( fx, stages[ 5 ], 5, root + "_flare", false );
+	fx += "}\n";
+	return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 // Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
 static bool ExportRunnerMedia( const char *base, const entityView_t &entities, assetSet_t &assets, const char *stem,
@@ -318,6 +397,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		PROBE_EXPLOSION,
 		GENERATOR_RINGS,
 		VBOLT,
+		POOL,
 		DROID_EXPLOSION
 	};
 
@@ -382,7 +462,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "explosions/probeexplosion1", PROBE_EXPLOSION, false, true },
 												{ "explosions/droidexplosion1", DROID_EXPLOSION, false, true },
 												{ "misc/genrings", GENERATOR_RINGS, false, true, true },
-												{ "env/vbolt", VBOLT, false, true, true } };
+												{ "env/vbolt", VBOLT, false, true, true },
+												{ "env/pool", POOL, true, false, true },
+												{ "env/pool2", POOL, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -425,6 +507,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case POOL:
+					ok = ExportRunnerPool( assets, root, entry.path, work, output, owned );
+					break;
 				case VBOLT:
 					ok = ExportRunnerVBolt( assets, root, work, output, owned );
 					break;

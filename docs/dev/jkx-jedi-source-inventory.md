@@ -1850,3 +1850,7 @@ Raven codemp FxScheduler rounds even fixed fractional counts and scales wide ran
 ### XL406 Driver info and script assignments
 
 NPC_stats.c saberColor and saber2Color feed the two hands independently in Academy arenas. CG_AddSaberBlade uses blue for an unspecified hand in an overridden pair and the saber blade defaults when both slots are zero. ExportArenaNPC preserves the authored overrides for PresentHiltsJK3MP. Check Trainer purple, Master green, Jedi yellow and Jedi2 orange after refreshing arena-cast on server and replica. Random student selection still needs the modular student rigs and authority draw.
+
+### XL409 Classic Setup and gameplay
+
+The Academy arena exporter binds the Seeker effect independently of Jedi power selection. Raven DeathFX in codeJK2, code and codemp dispatches CLASS_SEEKER at currentOrigin with the upwards small explosion. The two env/small_explode sources match. Map profiles and the deployable bind fx_seeker_death. NPC death and deployed self damage converge on the same presentation helper. The SP camera check survives the native freeze but passive and BS_CINEMATIC actors keep their order. Academy MP uses the existing PVS effect event. Check exhaustion, interruption, restoration and one visible burst per death. Other droid effects and missing event samples remain separate.

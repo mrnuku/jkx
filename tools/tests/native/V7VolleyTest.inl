@@ -19,6 +19,10 @@ constexpr bool CheckVehicleFireClock( ) {
 }
 
 static_assert( CheckVehicleFireClock( ) );
+static_assert( jkx::PendingMuzzleJK3MP( 500, 500 ) && !jkx::PendingMuzzleJK3MP( 501, 500 ) );
+static_assert( !jkx::PendingMuzzleJK3MP( 0, 0 ) && !jkx::PendingAmmoJK3MP( 0, 0, 0 ) );
+static_assert( jkx::PendingAmmoJK3MP( 499, 0, 500 ) && !jkx::PendingAmmoJK3MP( 500, 0, 500 ) );
+static_assert( jkx::PendingAmmoJK3MP( 1500, 1001, 500 ) && !jkx::RechargeRoundJK3( 1600, 1101, 500, 1, 2 ) );
 static_assert( !jkx::RechargeRoundJK3( 499, 0, 500, 1, 2 ) );
 static_assert( jkx::RechargeRoundJK3( 500, 0, 500, 1, 2 ) );
 static_assert( !jkx::RechargeRoundJK3( 1500, 0, 500, 2, 2 ) );

@@ -6,6 +6,7 @@
 #include "../../vehicle/Damage.h"
 #include "../../vehicle/Hull.h"
 #include "../../vehicle/Mount.h"
+#include "../../vehicle/Volley.h"
 #include "../../vehicle/WalkerPose.h"
 #include "Fighter.h"
 #include "Ground.h"
@@ -63,6 +64,28 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	// Eject keeps the seat unavailable for one second of play. Only the
 	// server admits a new driver, even when the previous pilot has left.
 	if ( !gameLocal.isClient ) {
+		// FireVehicleWeapon and Update keep independent absolute clocks.
+		// weaponTimeMP already counts command time and needs no adjustment.
+		const int before = gameLocal.time - deltaMsec;
+		for ( int i = 1; i <= 12; ++i ) {
+			const idStr key	  = va( "gunReady%d", i );
+			const int	ready = spawnArgs.GetInt( key );
+			if ( jkx::PendingMuzzleJK3MP( before, ready ) ) {
+				spawnArgs.SetInt( key, mpMatchAddMillisecondsClamped( ready, deltaMsec ) );
+			}
+		}
+		for ( int bank = 0; bank < 4; ++bank ) {
+			const bool turret = bank >= 2;
+			const int  slot	  = bank % 2 + 1;
+			const int  interval =
+				spawnArgs.GetInt( va( turret ? "veh_turret%dAmmoRechargeMS" : "veh_weap%dAmmoRechargeMS", slot ) );
+			const idStr key	 = va( turret ? "turretLastAmmoInc%d" : "lastAmmoInc%d", slot );
+			const int	last = spawnArgs.GetInt( key );
+			// A bank that has never recharged starts at match time zero.
+			if ( jkx::PendingAmmoJK3MP( before, last, interval ) ) {
+				spawnArgs.SetInt( key, mpMatchAddMillisecondsClamped( last, deltaMsec ) );
+			}
+		}
 		if ( spawnArgs.FindKey( "vehiclePilotCheck" ) ) {
 			int lastCheck = spawnArgs.GetInt( "vehiclePilotCheck" );
 			mpMatchShiftTimeOrigin( lastCheck, deltaMsec );

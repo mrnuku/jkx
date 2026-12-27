@@ -357,8 +357,17 @@ struct SpriteCurve {
 
 // CLight and CTail both interpolate raw values. In particular a light's
 // colour is not quantized to the vertex colour range.
-inline float EffectValue( float start, float end, float weight ) {
+constexpr float EffectValue( float start, float end, float weight ) {
 	return start * weight + end * ( 1.0f - weight );
+}
+
+// CCylinder updates length, size and size2 independently. A wave can
+// overshoot its endpoint and signed radii reverse the shell's seam.
+constexpr void CylinderDimensions( float *size, const float *start, const float *end, float lengthWeight,
+								   float farWeight ) {
+	size[ 0 ] = EffectValue( start[ 0 ], end[ 0 ], lengthWeight );
+	size[ 1 ] = EffectValue( start[ 1 ], end[ 1 ], farWeight );
+	size[ 2 ] = start[ 2 ];
 }
 
 // Keep the last moving interval through pause. The bolted CTail path

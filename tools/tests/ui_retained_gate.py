@@ -1459,10 +1459,16 @@ int main() {
         CHECK(page->state["jk.vMode"]==(title==3?"12":"4"));
         video(17);
         CHECK(page->state["jk.vMode"]=="4" && page->state["jk.vFull"]=="1");
+        CampaignSoundWorld applyAudio;
+        s.menuSoundWorld=&applyAudio;
         s.HandleRetainedSessionRequest(page,"jkApply");
         CHECK(page->state["jk.confirm"]=="1");
         s.HandleRetainedSessionRequest(page,"jkApplyNo");
         CHECK(page->state["jk.confirm"]=="0" && page->state["jk.dirty"]=="1");
+        CHECK(applyAudio.sounds.size()==2);
+        CHECK(applyAudio.sounds[0]==(title==3?"sound/jk3/interface/button1":"sound/jk2/interface/button1"));
+        CHECK(applyAudio.sounds[1]==(title==3?"sound/jk3/interface/esc":"sound/jk2/interface/button1"));
+        s.menuSoundWorld=nullptr;
         s.HandleRetainedSessionRequest(page,"jkMixer");
         CHECK(page->state["jk.defer"]=="1" && page->state["jk.mix"]=="0");
         s.HandleRetainedSessionRequest(page,"jkDiscard");
@@ -6984,6 +6990,22 @@ def main() -> int:
     assert [(verb, ident) for verb, ident, _dest in session_sections] == page_sections
     assert {ident: int(dest) for _verb, ident, dest in session_sections} == {'controls': 4, 'game': 21, 'display': 22, 'audio': 36}
     settings_document = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/settings.rui').read_text(encoding='utf-8'), flags=re.M))
+    def page_nodes(root):
+        yield root
+        for child in root.get("children", []):
+            yield from page_nodes(child)
+
+    setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
+    for suffix, x, y, w, h in (
+        ("2-setup-background", 300, 171, 300, 250), ("3-setup-background", 260, 185, 340, 225),
+        ("2-setup-video1-19-strip", 305, 211, 300, 20), ("3-setup-video1-19-strip", 260, 218, 340, 14),
+        ("3-setup-video1-27-strip", 260, 328, 340, 20), ("3-setup-video2-36-strip", 260, 267, 340, 20),
+        ("3-setup-mix-music-strip", 260, 218, 340, 14), ("2-setup-options-53-strip", 305, 391, 300, 20),
+        ("3-setup-options-55-strip", 260, 260, 340, 14),
+    ):
+        props = setup["jk" + suffix]["properties"]
+        assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, w, h)]
+        assert props["pointer-events"]["value"] == "none"
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',

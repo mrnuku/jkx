@@ -82,6 +82,7 @@ entityDef pas_damage {
 entityDef academy_seeker {
  "spawnclass" "jkxSeeker"
  "fx_muzzle" "effects/jk2/bryar_flash.fx"
+ "fx_seeker_death" "effects/jk2/small_explode"
  "model" "models/jk3/academy_seeker.lwo"
  "snd_hiss" "sound/jk3/academy_seeker.wav"
  "mins" "-8 -8 -24"

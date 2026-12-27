@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic campaign Setup restores the original panel artwork, highlighted rows and video restart prompts.
+- Seekers explode when destroyed. Reconvert older map profiles for their death effect. Outcast’s Valley conversion now includes the animated pool effects.
+- Academy multiplayer pilots respect their mount’s view limits. Pausing a match also pauses mounted weapon cooldowns and ammo recharge.
+
 - Classic multiplayer host controls use the original password field positions, eight-character limit and button sounds.
 - Multiplayer weapon and powerup stands project light again. Refresh both titles’ converted bolt effects to see the new assets. Portable shields stop humming when they expire.
 

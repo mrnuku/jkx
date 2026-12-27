@@ -11,10 +11,11 @@ constexpr bool IsProbeOrder( const char *behavior ) {
 		   NPCNameMatch( behavior, "bs_hunt_and_kill" );
 }
 
-// NPC_BehaviorSet_Seeker in Outcast delegates other orders to Default.
-// Academy SP deliberately sends even the default case to the flight routine.
-constexpr bool SeekerOrderSP( bool academy, const char *behavior ) {
-	return academy || IsProbeOrder( behavior );
+// NPC_RunBehavior handles BS_CINEMATIC before NPC_BehaviorSet_Seeker.
+// A camera alone is different. The active drone must still run its death
+// check. Outcast delegates other orders to Default, Academy keeps flying.
+constexpr bool SeekerOrderSP( bool academy, const char *behavior, bool passive = false ) {
+	return !passive && !NPCNameMatch( behavior, "bs_cinematic" ) && ( academy || IsProbeOrder( behavior ) );
 }
 
 constexpr bool AirborneStrafe( bool visible, int now, int standTime ) {

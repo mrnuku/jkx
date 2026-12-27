@@ -3,6 +3,12 @@
 #include "SeekerPolicy.h"
 
 namespace jkx {
+// DeathFX uses currentOrigin, without the height shift of the larger droids.
+inline void SeekerDeath( const idDict &args, const idVec3 &origin ) {
+	gameLocal.PlayEffect( args, "fx_seeker_death", origin, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
+						  gameLocal.isMultiplayer );
+}
+
 bool SeekerVisible( idEntity &self, idActor &target );
 idActor *AcquireSeekerEnemy( idEntity &self );
 void StrafeSeeker( idEntity &self, idActor *target, const idMat3 &view, idVec3 &velocity );

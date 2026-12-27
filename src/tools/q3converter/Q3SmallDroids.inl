@@ -103,6 +103,7 @@ static bool CampaignSeeker( assetSet_t &assets, const idStr &model, idStr &sound
 		"\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n"
 		"\"fly_bob_strength\" \"0\"\n\"use_combat_bbox\" \"1\"\n\"can_pickup_weapons\" \"0\"\n\"use_aas\" \"aas48\"\n"
 		"\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" \"effects/jk2/bryar_flash.fx\"\n"
+		"\"fx_seeker_death\" \"effects/jk2/small_explode\"\n"
 		"\"snd_hiss\" \"duelist_droid_seeker_hiss\"\n}\n";
 	// AI_Seeker explicitly registers this hiss even though snd names remote.
 	sounds += "duelist_droid_seeker_hiss\n{\n";

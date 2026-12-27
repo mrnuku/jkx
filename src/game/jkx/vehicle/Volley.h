@@ -47,6 +47,16 @@ constexpr bool RechargeRoundJK3( int now, int last, int interval, int ammo, int 
 	return interval > 0 && ammo < maximum && now - last >= interval;
 }
 
+// Raven's muzzle check is strict (< now), but a bank earns its next
+// round at equality. Never re-arm a timer already ready before a pause.
+constexpr bool PendingMuzzleJK3MP( int before, int ready ) {
+	return ready > 0 && ready >= before;
+}
+
+constexpr bool PendingAmmoJK3MP( int before, int last, int interval ) {
+	return interval > 0 && before - last < interval;
+}
+
 constexpr bool VehicleLockReadyJK3( int elapsed, int interval ) {
 	// The display fills at eight wedges. Raven waits for ten to allow for latency.
 	return elapsed >= 0 && ( !interval || elapsed >= 10 * ( interval / 16.0f ) );

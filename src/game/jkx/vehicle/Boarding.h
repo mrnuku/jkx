@@ -2,6 +2,15 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// PM_VehicleViewAngles leaves a zero pair alone and skips an axis if
+// either bound is -1. A passenger does not inherit the pilot's limits.
+constexpr float PilotPitchJK3MP( bool pilot, float limit, float pitch ) {
+	if ( !pilot || limit <= 0.0f || limit == 1.0f ) {
+		return pitch;
+	}
+	return pitch > limit ? limit : pitch < -limit ? -limit : pitch;
+}
+
 // Native Drive checks orientation first. AddDriver still owns seat occupancy.
 constexpr bool CanBoardDriverSeat( int position, bool eligibleDriver, int riderHealth, int vehicleHealth,
 								   bool inactive ) {

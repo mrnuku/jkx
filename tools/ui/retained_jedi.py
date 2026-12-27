@@ -913,13 +913,14 @@ def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
     """setup.menu's sound group uses the parent page, including its hint line."""
     panel = prefix + "mix"
     base = 91210167 if ja else 90070167
-    x, w, edge = (260, 340, 174) if ja else (305, 300, 120)
+    x, w = (260, 340) if ja else (305, 300)
     idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
     hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
     rows = []
     for i, setting in enumerate(("volume", "music", "dialogue", "quality", "eax")):
         name = panel + "-" + setting
         y = 188 + 28 * i if ja else (191, 211, 231, 271, 311)[i]
+        edge = 174 if ja else 165 if setting == "quality" else 120
         key = base + 2 * i
         text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, 18), idle, 18, "right")
         children = [text]
@@ -952,10 +953,26 @@ def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
                 children.append(caption(value, (91210135 if ja else 90070133) + on,
                                         {**rect(edge + 8, 0, 120, 18), "display": keyword("none")}, idle, 18, "left"))
                 doc.bind(value + ".show", value, "display", _sel(_eq(_s("audio.eax"), bool(on)), "block", "none"))
-        rows.append(group(name, rect(x, y, w, 20), children, control=control))
+        box = rect(x, y, w, 14 if ja else 20)
+        if ja and setting == "quality":
+            box["display"] = keyword("none")
+            doc.bind(name + ".show", name, "display", _sel(_eq(_s("audio.backend"), 1), "none", "block"))
+        rows.append(group(name, box, children, control=control))
+    if ja:
+        # Academy hides the sample rate row with OpenAL. Keep device selection
+        # reachable beneath the OpenAL badge without repurposing the EAX toggle.
+        device = panel + "-device"
+        text = caption(device + "-text", 229962, FULL, idle, 16)
+        states = doc.states(device, {
+            state: [(text["id"], "color", colour(hot if active else idle))]
+            for state, active in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        rows.append(group(device, {**rect(x, 386, w, 20), "display": keyword("none")}, [text],
+                          control={"role": "button", "label": "#str_229962", "states": states, "action": "settingsAudio"}))
+        doc.bind(device + ".show", device, "display", _sel(_eq(_s("audio.backend"), 1), "block", "none"))
     rows.append(art(panel + "-logo", "eax", rect(366, 316, 128, 64) if ja else rect(381, 331, 128, 64)))
     rows[-1]["properties"]["display"] = keyword("none")
-    doc.bind(panel + ".eax", panel + "-logo", "display", _sel(_s("audio.eax"), "block", "none"))
+    doc.bind(panel + ".eax", panel + "-logo", "display", _sel(_eq(_s("audio.backend"), 1), "block", "none"))
     doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.mix"), _not(_s("jk.reset"))), "block", "none"))
     return group(panel, {**FULL, "display": keyword("none")}, rows)
 
@@ -969,7 +986,8 @@ def _driver_info(doc, prefix, ja, art, caption, rect, detail):
     normal = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
 
     def button(name, box, label_key, tint, action, hint=None):
-        back = art(name + "-glow", "menu_buttonback", {**FULL, "opacity": number(0)})
+        glow = rect(0, -1, 340, 20) if ja and hint is not None else FULL
+        back = art(name + "-glow", "menu_buttonback", {**glow, "opacity": number(0)})
         text = caption(name + "-text", label_key, rect(0, (box[3] - 16) / 2, box[2], 18),
                        tint, 18 if label_key == done else 16)
         states = doc.states(name, {
@@ -1053,7 +1071,10 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
 
     def command(suffix, action, key, box, tint, hint=None):
         name = panel + suffix
-        glow = art(name + "-glow", "menu_buttonback", {**FULL, "opacity": number(0)})
+        glow = art(name + "-glow", "menu_blendbox2" if suffix == "-apply" else "menu_buttonback",
+                   {**FULL, "opacity": number(0)})
+        if suffix == "-apply":
+            glow["properties"]["image-color"] = colour([1, .5, .5, 1])
         text = caption(name + "-label", key, rect(0, (box[3]-16)/2, box[2], 20), tint, 17)
         states = doc.states(name, {
             state: [(glow["id"], "opacity", number(1 if hot else 0)),
@@ -1068,13 +1089,19 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
     apply = command("-apply", "jkApply", base + (46 if ja else 44),
                     (260, 384, 340, 14) if ja else (120, 383, 170, 30), [1, 0, 0, 1])
     apply["properties"]["display"] = keyword("none")
+    if not ja:
+        apply["children"][1]["properties"]["text-align"] = keyword("right")
     doc.bind(panel + ".apply", apply["id"], "display", _sel(_s("jk.dirty"), "block", "none"))
     nodes.append(apply)
     nodes.append(command("-display", "settingsDisplay", 229900, (450, 354, 150, 21) if ja else (455, 383, 150, 21), idle))
     confirm = []
+    if not ja:
+        red = art(panel + "-warning", "menu_boxred", rect(300, 171, 300, 250))
+        red["properties"]["image-color"] = colour([1, 1, 1, .5])
+        confirm.append(red)
     for i, index in enumerate((48, 73, 49) if ja else (71, 70, 49)):
         confirm.append(caption(panel + "-prompt" + str(i), base + index,
-                               rect(305, 230 + i * 27, 290, 22), idle, 17))
+                               rect(305, (230, 248, 300)[i], 290, 20), [1, 1, 0, 1], 17))
     for suffix, action, index, left in (("-no", "jkApplyNo", 52, 305), ("-yes", "jkApplyYes", 50, 467)):
         confirm.append(command(suffix, action, base + index, (left, 386, 120, 32),
                                [1, .682, 0, 1] if ja else [.65, .65, 1, 1], 91210184 if ja and index == 50 else base + index + 1))
@@ -1144,12 +1171,39 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
     return group(panel, {**FULL, "display": keyword("none")}, nodes)
 
 
+def _setup_highlights(doc, page, ja, art, rect):
+    """setup.menu shows named decorations, independent of the row hit boxes."""
+    strips = []
+    for row in page["children"]:
+        detail = row.get("control", {}).get("detail")
+        if detail is None or row["id"].endswith("-open"):
+            continue
+        # The Academy highlight grid starts two pixels below the text.
+        # More Video and Video Sync instead reposition a taller button_glow.
+        button = ja and (page["id"].endswith("video2") or row["id"].endswith("video1-27"))
+        offset, height = (0, 20) if button or not ja else (2, 14)
+        prop = row["properties"]
+        name = row["id"] + "-strip"
+        box = rect(0, 0, 0, height)
+        box.update(left=prop["left"], width=prop["width"], top=length(prop["top"]["value"] + 1.5 * offset),
+                   display=keyword("none"))
+        strips.append(art(name, "menu_buttonback" if button else "menu_blendbox", box))
+        selected = _eq(_s("summary.section"), detail)
+        if "display" in prop:
+            # A hidden conditional control must also retire its decoration.
+            gate = next(b["value"] for b in doc.bindings if b["id"] == row["id"] + ".show")
+            selected = _and(selected, _eq(gate, "block"))
+        doc.bind(name + ".show", name, "display", _sel(selected, "block", "none"))
+    page["children"][:0] = strips
+
+
 def setup_pages(doc, stock_nodes):
     """The two setup.menu frames share the retained settings transactions."""
     _logo_state(doc)
     doc.state["jk.route"] = {"type": "string", "initial": ""}
     doc.state["jk.more"] = {"type": "boolean", "initial": False}
     doc.state["jk.mix"] = {"type": "boolean", "initial": False}
+    doc.state["audio.backend"] = {"type": "number", "initial": 0}
     doc.state["audio.eax"] = {"type": "boolean", "initial": False}
     for verb in ("audioVolume", "audioMusic", "audioDialogue"):
         doc.state["audio." + verb[5:].lower()] = {"type": "number", "initial": 0}
@@ -1276,13 +1330,22 @@ def setup_pages(doc, stock_nodes):
                    side=True, action=action, event="jk-reset-show" if i == 5 else None)
         # Keep the engine's accessibility and device-specific game options available.
         button("native", 200065, 200084, (456, 444, 155, 24), action="settingsGame")
+        if ja:
+            nodes.append(group(prefix + "background", {
+                **rect(260, 185, 340, 225), "background-color": colour([0, 0, .6, .5]),
+                "border-color": colour([0, 0, .6, 1]), "border-width": length(1.5),
+                "box-sizing": keyword("border-box"), "pointer-events": keyword("none")}, []))
+        else:
+            nodes.append(art(prefix + "background", "menu_box1", rect(300, 171, 300, 250)))
         opener, driver = _driver_info(doc, prefix, ja, art, caption, rect, description)
         second = _more_video(doc, prefix, ja, art, caption, rect, description)
         second["children"].append(opener)
-        nodes.extend(_video_panel(doc, prefix, ja, art, caption, rect, description))
-        nodes.append(second)
-        nodes.append(_game_panel(doc, prefix, ja, caption, rect, description))
-        nodes.append(_sound_panel(doc, prefix, ja, art, caption, rect, description))
+        video, confirm = _video_panel(doc, prefix, ja, art, caption, rect, description)
+        game = _game_panel(doc, prefix, ja, caption, rect, description)
+        sound = _sound_panel(doc, prefix, ja, art, caption, rect, description)
+        nodes.extend([video, confirm, second, game, sound])
+        for page in (video, second, game, sound):
+            _setup_highlights(doc, page, ja, art, rect)
         for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):
             box = rect(260, (202, 230, 286)[i], 340, 56) if ja else rect(305, (191, 231, 291)[i], 300, 56)
             line = caption(prefix + "reset" + str(i), key, box, white if ja or not i else [.96, .933, .40, 1])

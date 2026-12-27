@@ -6445,3 +6445,7 @@ NPC_stats.c saberColor and saber2Color feed the two hands independently in Acade
 ### XL407 Classic video and effect visibility
 
 OpenJK code/game/NPC_stats.cpp NPC_ParseParms retains horizontal FOV but halves vertical FOV. DroidProfiles and SmallDroids now forward the Academy NPC ratings, team names, weapon, sight, hearing and speeds for ten mechanical profiles plus Mouse and Remote. Both Seeker aliases select the independent CampaignSeeker path with 30 shots, distinct from equipment. Refresh the generated duelists and check actual spawn and fire. The mechanical importer requires Academy-compatible Mark I and II rigs for component and hit checks. The four JA archives supply the profiles but omit both model.glm files.
+
+### XL409 Classic Setup and gameplay
+
+Raven DeathFX in codeJK2, code and codemp dispatches CLASS_SEEKER at currentOrigin with the upwards small explosion. The two env/small_explode sources match. Map profiles and the deployable bind fx_seeker_death. NPC death and deployed self damage converge on the same presentation helper. The SP camera check survives the native freeze but passive and BS_CINEMATIC actors keep their order. Academy MP uses the existing PVS effect event. Check exhaustion, interruption, restoration and one visible burst per death. Other droid effects and missing event samples remain separate.

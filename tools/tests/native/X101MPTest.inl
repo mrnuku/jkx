@@ -1,5 +1,9 @@
 #include "../../../src/game/jkx/vehicle/Boarding.h"
 
+static_assert( jkx::PilotPitchJK3MP( true, 20, -35 ) == -20 && jkx::PilotPitchJK3MP( true, 20, 19 ) == 19 );
+static_assert( jkx::PilotPitchJK3MP( true, 45, 70 ) == 45 && jkx::PilotPitchJK3MP( false, 45, 70 ) == 70 );
+static_assert( jkx::PilotPitchJK3MP( true, 0, 60 ) == 60 && jkx::PilotPitchJK3MP( true, 1, -60 ) == -60 );
+
 static_assert( jkx::BoardingBusyJK3( 99, 100, false ) );
 static_assert( !jkx::BoardingBusyJK3( 100, 100, false ) );
 static_assert( jkx::BoardingBusyJK3( 101, 100, true ) );

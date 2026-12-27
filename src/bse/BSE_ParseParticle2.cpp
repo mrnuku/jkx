@@ -1571,6 +1571,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 					( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ||
 						mType == PTYPE_ELECTRICITY || ( mType == PTYPE_MODEL && mRavenCylinder.x ) ) &&
 					  !token.Icmp( "ravenAlphaCurve" ) ) ||
+					( mType == PTYPE_MODEL && mRavenCylinder.x &&
+					  ( !token.Icmp( "ravenSizeCurve" ) || !token.Icmp( "ravenLengthCurve" ) ) ) ||
 					( mType == PTYPE_LINE && !token.Icmp( "ravenLengthCurve" ) ) ) {
 			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" )	  ? mAlphaCurve
 											  : !token.Icmp( "ravenLengthCurve" ) ? mLengthCurve
@@ -1583,7 +1585,12 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			curve.flags	  = token.GetIntValue( );
 			curve.minimum = src->ParseFloat( );
 			curve.maximum = src->ParseFloat( );
-			if ( !curve.Valid( &curve == &mRGBCurve ) || ( mType == PTYPE_MODEL && curve.flags != ( 16 | 1 ) ) ) {
+			if ( !curve.Valid( &curve == &mRGBCurve ) ) {
+				return false;
+			}
+			if ( mType == PTYPE_MODEL &&
+				 ( &curve == &mAlphaCurve ? curve.flags != ( 16 | 1 )
+										  : curve.Randomized( ) || curve.minimum != curve.maximum ) ) {
 				return false;
 			}
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED ) && !token.Icmp( "ravenRotationDelta" ) ) {

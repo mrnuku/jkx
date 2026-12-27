@@ -5,6 +5,9 @@ static_assert( !jkx::SeekerOrderSP( false, "BS_FOLLOW_LEADER" ) );
 static_assert( !jkx::SeekerOrderSP( false, "bs_search" ) );
 static_assert( jkx::SeekerOrderSP( true, "bs_follow_leader" ) );
 static_assert( jkx::SeekerOrderSP( true, "bs_search" ) );
+static_assert( !jkx::SeekerOrderSP( true, "BS_CINEMATIC" ) && !jkx::SeekerOrderSP( false, "bs_cinematic" ) );
+static_assert( !jkx::SeekerOrderSP( true, "bs_default", true ) && !jkx::SeekerOrderSP( false, "", true ) );
+static_assert( jkx::SeekerOrderSP( true, "bs_default" ) && jkx::SeekerOrderSP( false, "" ) );
 #include "src/game/jkx/jk3sp/ai/RocketTrooper.h"
 
 static_assert( jkx::RemoteIdealSquared( 0 ) == 6400 && jkx::RemoteIdealSquared( 1 ) == 12800 );

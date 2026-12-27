@@ -37,6 +37,7 @@
 #include "../jk3sp/ai/Specialist.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
+#include "Seeker.h"
 #include "DroidDeath.h"
 #include "Motor.inl"
 #include "DroidPose.h"
@@ -708,6 +709,8 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 			static_cast<jkxSentry *>( this )->DeathJK3MP( );
 		} else if ( IsType( jkxInterrogator::Type ) ) {
 			static_cast<jkxInterrogator *>( this )->DeathJK3MP( );
+		} else if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) ) {
+			jkx::SeekerDeath( spawnArgs, jkx::OutcastActorOrigin( *this ) );
 		} else if ( *spawnArgs.GetString( "fx_droid_death" ) ) {
 			const bool gonk	 = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "gonk" );
 			idVec3	   point = jkx::OutcastActorOrigin( *this );
@@ -729,6 +732,9 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		// player_die releases timers after death behavior. Let OnDeath finish
 		// its own interruptions before removing the old combat deadlines.
 		ClearNPCTimers( *this );
+		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) ) {
+			jkx::SeekerDeath( spawnArgs, jkx::OutcastActorOrigin( *this ) );
+		}
 		// Both games use ordinary NPC behavior for protocol droids but DeathFX
 		// puts their explosion at the same height as the astromechs.
 		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "protocol" ) &&
@@ -864,6 +870,8 @@ void jkxNPC::Spawn( ) {
 		}
 		jkx::InitNPCLoadout( *this, variant );
 		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) ) {
+			// Keep the Seeker's camera-entry check active during Q4's cinematic freeze.
+			cinematic = true;
 			spawnArgs.SetInt( "count", 30 );
 			spawnArgs.SetBool( "custom_gravity", true );
 			SetMoveType( MOVETYPE_FLY );
@@ -2486,7 +2494,7 @@ bool jkxNPC::SeekerMoveSP( ) {
 
 void jkxNPC::ThinkNPC( ) {
 	if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) && !aifl.scripted && !aifl.dead &&
-		 jkx::SeekerOrderSP( AcademyBehavior( ), spawnArgs.GetString( "behavior" ) ) && !CinematicOwnsBehavior( ) &&
+		 jkx::SeekerOrderSP( AcademyBehavior( ), spawnArgs.GetString( "behavior" ), spawnArgs.GetBool( "passive" ) ) &&
 		 !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
 		SeekerThink( );
 		idAI::Think( );

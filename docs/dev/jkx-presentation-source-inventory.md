@@ -9388,3 +9388,15 @@ Both MP CG_Item paths draw the hologram before hiding the collectible. A dropped
 Both MP ShieldThink paths clear pain before the final drain, unlike a blocked solid retry. Pause shifts the next tick. ShieldRemove stops the loop before the 100 ms tail. Check late join and expiry audio. The native mesh still differs from the original repeated line effect.
 
 Academy SP_CreateWind submits constant wind before gusts. Keep the first twelve zones in SP and ten in MP. Neither misc_bsp nor fx_cloudlayer occurs in the 57 surveyed Academy BSPs. Check custom cloud geometry with the missing gfx/world/bhaze image before claiming cloud-layer support.
+
+### XL409 Classic Setup and gameplay
+
+The SP setup.menu pages now place 54 noninteractive RmlUi highlights behind active Video, More Video, Sound and Game rows. Outcast uses menu_box1 and a red restart panel. Academy places the blue frame at 260,185 and offsets numbered highlights by two, but repositions button_glow for More Video and sync. Conditional rows also hide their strip. Both titles test s_useOpenAL for the logo independently of reverb. Academy hides the legacy rate row with OpenAL and keeps native device access below the badge. Apply plays button1 and Academy cancellation plays esc. Check focus changes, scaling and actual mix live.
+
+Raven DeathFX in codeJK2, code and codemp dispatches CLASS_SEEKER at currentOrigin with the upwards small explosion. The two env/small_explode sources match. Map profiles and the deployable bind fx_seeker_death. NPC death and deployed self damage converge on the same presentation helper. The SP camera check survives the native freeze but passive and BS_CINEMATIC actors keep their order. Academy MP uses the existing PVS effect event. Check exhaustion, interruption, restoration and one visible burst per death. Other droid effects and missing event samples remain separate.
+
+Outcast Valley uses two env/pool and one env/pool2 runners. The converter produces five signed cylinder shells and a flare burst per graph. Model size and length accept independent waves and evaluate with the original age while the near radius stays fixed. Existing non-cylinder templates retain their own curve rules. Check Valley wave motion and repeated bursts after native conversion. Academy T2 Wedge and general attached graphs remain independent.
+
+Academy MP PM_VehicleViewAngles applies lookPitch to ground pilots, including swoops and Tauntauns. Use the actual seat and life for both simulation and prediction, adjust command deltas on clamp and leave passengers free. SP retains walker bounds. Check immediate reversal at the authored limits. Terrain handling, impact debounce replication and passenger viewpoint checks remain separate.
+
+Academy MP pauses shift pending gunReady clocks and both weapon and turret bank recharge origins. The inclusive recharge edge is distinct from strict muzzle readiness. Command weapon time already stops. Check mid-volley pause, first recharge and passenger fire live. This does not resolve missing muzzle media or change snapshots.

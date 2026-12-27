@@ -62,15 +62,19 @@ bool jkxMount::ConfiguredWalker( ) const {
 }
 
 void jkxMount::LimitWalkerView( idPlayer &pilot ) const {
-	if ( !ConfiguredWalker( ) ) {
+	if ( !ConfiguredWalker( ) && !ArenaGroundMount( ) ) {
 		return;
 	}
-	// PM_VehicleViewAngles leaves pilot yaw free. Correct the input
-	// delta along with pitch so reversing the mouse takes effect at once.
+	// Academy MP also applies lookPitch to speeders and animals. Correct
+	// the input delta so reversing the mouse takes effect at once.
 	const float limit  = spawnArgs.GetFloat( "veh_lookPitch" );
 	idAngles	angles = pilot.viewAngles;
-	if ( limit > 0 && !( gameLocal.isMultiplayer && limit == 1 ) && idMath::Fabs( angles.pitch ) > limit ) {
+	if ( gameLocal.isMultiplayer ) {
+		angles.pitch = jkx::PilotPitchJK3MP( OwnsSeatMP( pilot ), limit, angles.pitch );
+	} else if ( limit > 0 ) {
 		angles.pitch = idMath::ClampFloat( -limit, limit, angles.pitch );
+	}
+	if ( angles.pitch != pilot.viewAngles.pitch ) {
 		pilot.SetViewAngles( angles );
 	}
 }

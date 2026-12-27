@@ -63,6 +63,8 @@ void jkxSeeker::Use( idPlayer &player ) {
 }
 
 void jkxSeeker::Spawn( ) {
+	// The camera itself causes destruction, so Q4 must not pause this thinker.
+	cinematic = true;
 	phase = gameLocal.random.RandomFloat( ) * 6.3f;
 	GetPhysics( )->SetContents( CONTENTS_BODY );
 	fl.takedamage = true;
@@ -342,10 +344,27 @@ idVec3 jkx::SeekerOrbitVelocity( const idVec3 &direction, float phase ) {
 	return ( direction + idVec3( 56 * idMath::Cos( angle ), 56 * idMath::Sin( angle ), 40 ) ) * 0.8f;
 }
 
+void jkxSeeker::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( !fl.takedamage ) {
+		return;
+	}
+	fl.takedamage = false;
+	BecomeInactive( TH_THINK );
+	GetPhysics( )->SetContents( 0 );
+	jkx::SeekerDeath( spawnArgs, GetPhysics( )->GetOrigin( ) );
+	PostEventMS( &EV_Remove, 0 );
+}
+
 void jkxSeeker::Think( ) {
 	idPlayer *player = owner.GetEntity( );
-	if ( !player || player->health <= 0 || health <= 0 || gameLocal.inCinematic || gameLocal.GetCamera( ) ) {
+	if ( !player || player->health <= 0 || health <= 0 ) {
 		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	// NPC_BSSeeker_Default destroys a deployed drone on entering a camera,
+	// through the same death path as expending its last round.
+	if ( gameLocal.inCinematic || gameLocal.GetCamera( ) ) {
+		Damage( this, this, vec3_origin, "damage_impact", 999, INVALID_JOINT );
 		return;
 	}
 	// Keep flight continuous, but apply Raven's velocity increments and
@@ -370,7 +389,7 @@ void jkxSeeker::Think( ) {
 		const jkx::seekerShot_t shot =
 			jkx::SeekerRanged( chase, visible, count, !attackDelay || attackDelay < gameLocal.time );
 		if ( shot == jkx::seekerShot_t::EXHAUSTED ) {
-			PostEventMS( &EV_Remove, 0 );
+			Damage( this, this, vec3_origin, "damage_impact", 999, INVALID_JOINT );
 			return;
 		}
 		if ( shot == jkx::seekerShot_t::FIRE ) {

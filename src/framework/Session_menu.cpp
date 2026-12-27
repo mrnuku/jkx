@@ -2832,13 +2832,13 @@ void idSessionLocal::PublishRetainedAudio( idUserInterface *gui ) {
 	gui->SetStateInt( "audio.volume", percent( "s_volume", 100.0f ) );
 	gui->SetStateInt( "audio.music", percent( "s_musicVolume", 100.0f ) );
 	gui->SetStateInt( "audio.dialogue", percent( "s_dialogueVolume", 100.0f ) );
+	gui->SetStateInt( "audio.backend", cvarSystem->GetCVarBool( "s_useOpenAL" ) ? 1 : 0 );
 	gui->SetStateBool( "audio.eax", cvarSystem->GetCVarBool( "s_useEAXReverb" ) );
 	if ( gui == guiRetainedSettingsPage ) {
 		// Dragging a campaign slider doesn't need to enumerate playback devices.
 		gui->StateChanged( common->GetPresentationTime( ) );
 		return;
 	}
-	gui->SetStateInt( "audio.backend", cvarSystem->GetCVarBool( "s_useOpenAL" ) ? 1 : 0 );
 	idStr names, values;
 	BuildMainMenuAudioDeviceChoices( names, values );
 	idStrList nameList, valueList;
@@ -11679,7 +11679,8 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			gui->SetStateBool( "jk.confirm", false );
 			if ( menuSoundWorld ) {
 				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-																	: "sound/jk3/interface/button1" );
+													: yes			? "sound/jk3/interface/button1"
+																	: "sound/jk3/interface/esc" );
 			}
 			if ( yes ) {
 				Session_CampaignVideo( gui, setupTitle == 3, 1 );
@@ -11739,6 +11740,10 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		}
 		if ( gui->State( ).GetBool( "jk.video" ) && gui->State( ).GetBool( "jk.dirty" ) ) {
 			if ( !idStr::Icmp( request, "jkApply" ) ) {
+				if ( menuSoundWorld ) {
+					menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+																		: "sound/jk3/interface/button1" );
+				}
 				gui->SetStateBool( "jk.confirm", true );
 			} else if ( !idStr::Icmp( request, "jkMixer" ) || !idStr::Icmp( request, "jkOptions" ) ||
 						!idStr::Icmp( request, "settingsControls" ) || !idStr::Icmp( request, "settingsDisplay" ) ||
