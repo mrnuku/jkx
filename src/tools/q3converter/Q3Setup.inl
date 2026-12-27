@@ -34,13 +34,48 @@ static int SetupRow( const idDict &item ) {
 										 "vidrestart_text1",
 										 "vidrestart_text2",
 										 "vidrestart_yes",
-										 "vidrestart_no" };
+										 "vidrestart_no",
+										 NULL,
+										 "bright_text",
+										 "brightness",
+										 "dynamic_light",
+										 "shadows",
+										 "wall_marks",
+										 NULL,
+										 "advancedvideo",
+										 "dynamic_glow",
+										 "light_flares",
+										 "draw_crosshair",
+										 "identifytarget",
+										 "slowmo",
+										 "force3rd",
+										 "force1st",
+										 "dismemberment",
+										 "weaponswayon",
+										 "text",
+										 "voice",
+										 NULL,
+										 "langapply",
+										 "footsteps",
+										 "forcemodels",
+										 "defermodels",
+										 "teamchatsonly",
+										 "simpleitems",
+										 "teamoverlay",
+										 "weaponswayoff",
+										 NULL };
 	const idStr				 name	 = item.GetString( "name" );
-	// Both titles reuse video_mode for the anisotropy slider on Video 2.
-	if ( !name.Icmp( "video_mode" ) && idStr::Icmp( item.GetString( "group" ), "video" ) ) {
-		return -1;
+	// Both titles reuse video_mode for anisotropy, and voice for subtitles.
+	if ( !name.Icmp( "video_mode" ) && !idStr::Icmp( item.GetString( "group" ), "video2" ) ) {
+		return 40;
 	}
-	for ( int i = 0; i < 34; ++i ) {
+	if ( !name.Icmp( "voice" ) && !idStr::Icmp( item.GetString( "cvar" ), "g_subtitles" ) ) {
+		return 53;
+	}
+	if ( !name.Icmp( "text" ) && item.GetInt( "hidecvar" ) == 1 ) {
+		return 62;
+	}
+	for ( int i = 0; i < 63; ++i ) {
 		if ( names[ i ] && !name.Icmp( names[ i ] ) ) {
 			return i;
 		}
@@ -65,9 +100,14 @@ static int SetupRow( const idDict &item ) {
 }
 
 static bool SetupChoices( idLexer &lexer, idDict &item, bool strings ) {
-	if ( SetupRow( item ) < 0 ) {
+	const int row = SetupRow( item );
+	if ( row < 0 ) {
 		// The main menu reader will skip the unrelated list's braced body.
 		return true;
+	}
+	// Academy obtains text languages from the installed language feeder.
+	if ( row == 51 && strings && lexer.CheckTokenString( "feeder" ) ) {
+		return item.GetInt( "feeder" ) == 23 || item.GetInt( "feeder" ) == 40;
 	}
 	if ( !lexer.CheckTokenString( "{" ) ) {
 		return false;
@@ -75,12 +115,23 @@ static bool SetupChoices( idLexer &lexer, idDict &item, bool strings ) {
 	int count = 0;
 	while ( !lexer.CheckTokenString( "}" ) ) {
 		idToken label, value;
-		if ( count >= 32 || !lexer.ReadToken( &label ) || label[ 0 ] != '@' ||
-			 ( strings && !lexer.CheckTokenString( "," ) ) || !lexer.ReadToken( &value ) ) {
+		if ( count >= 32 || !lexer.ReadToken( &label ) || label.IsEmpty( ) ||
+			 ( label[ 0 ] != '@' && row != 38 && row != 51 && row != 52 && row != 62 ) ) {
+			return false;
+		}
+		// Voice choices may omit commas or use them only after a quoted name.
+		if ( strings ) {
+			lexer.CheckTokenString( "," );
+		}
+		if ( !lexer.ReadToken( &value ) ) {
 			return false;
 		}
 		if ( strings ) {
-			if ( value != "GL_LINEAR_MIPMAP_NEAREST" && value != "GL_LINEAR_MIPMAP_LINEAR" ) {
+			if ( row == 52 ) {
+				if ( value != "english" && value != "francais" && value != "deutsch" && value != "espanol" ) {
+					return false;
+				}
+			} else if ( value != "GL_LINEAR_MIPMAP_NEAREST" && value != "GL_LINEAR_MIPMAP_LINEAR" ) {
 				return false;
 			}
 			lexer.CheckTokenString( "," );
@@ -118,12 +169,17 @@ static bool SetupGlow( idLexer &lexer, idDict &item ) {
 	return true;
 }
 
-static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idStrList &labels, idStr &slot,
+static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idStrList *labels, idStr &slot,
 					   bool &button ) {
 	const idStr name  = item.GetString( "name" );
 	const idStr group = item.GetString( "group" );
 	const int	row	  = SetupRow( item );
 	if ( row < 0 && name.Icmp( "backbutton" ) ) {
+		if ( !name.Icmp( "advancedvideobutton_glow" ) ) {
+			slot   = "setup41";
+			button = true;
+			return true;
+		}
 		static const char *const glows[] = { "video1button_glow",
 											 "video2button_glow",
 											 "soundbutton_glow",
@@ -151,6 +207,8 @@ static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idS
 			slot = group.Icmp( "defaults" ) ? "setup_restart" : "setup_defaults";
 		} else if ( !name.Icmp( "eax_icon" ) ) {
 			slot = "setup_eax";
+		} else if ( !name.Icmp( "gamma_text" ) ) {
+			slot = "setup_gamma";
 		}
 		if ( !slot.IsEmpty( ) ) {
 			// A border insets item content, not the backing panel itself.
@@ -170,14 +228,21 @@ static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idS
 	if ( item.FindKey( "glow" ) ) {
 		page.SetVec4( slot + "_button", MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "glow" ), 0, 0 ) );
 	}
-	const idStr type = item.GetString( "type" );
+	const idStr			 type = item.GetString( "type" );
+	const controlsBank_t bank = row >= 35 ? CONTROL_OPTIONS : CONTROL_SETUP;
 	page.Set( slot + "_group", group );
+	const char *conditions[] = { "cvartest", "hidecvar", "showcvar", "enablecvar", "disablecvar", "feeder" };
+	for ( const char *key : conditions ) {
+		if ( item.FindKey( key ) ) {
+			page.Set( slot + "_" + key, item.GetString( key ) );
+		}
+	}
 	if ( item.FindKey( "text2" ) ) {
 		idStr label = item.GetString( "text2" );
 		if ( !label.StripLeadingOnce( "@" ) ) {
 			return false;
 		}
-		const int index = ControlsLabelBase( title ) + controlsBankSize * CONTROL_SETUP + labels.AddUnique( label );
+		const int index = ControlsLabelBase( title ) + controlsBankSize * bank + labels[ bank ].AddUnique( label );
 		page.Set( slot + "_text2", va( "#str_%d", index ) );
 		page.Set( slot + "_text2alignx", item.GetString( "text2alignx", "0" ) );
 		page.Set( slot + "_text2aligny", item.GetString( "text2aligny", "0" ) );
@@ -189,18 +254,17 @@ static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idS
 		page.Set( slot + "_default", item.GetString( "default" ) );
 	} else if ( !type.Icmp( "ITEM_TYPE_MULTI" ) ) {
 		const int count = item.GetInt( "count" );
-		if ( !count ) {
+		if ( !count && !( row == 51 && item.GetInt( "feeder" ) ) ) {
 			return false;
 		}
 		page.Set( slot + "_type", "multi" );
 		page.SetInt( slot + "_count", count );
 		for ( int i = 0; i < count; ++i ) {
-			const idStr key	  = va( "choice%d", i );
-			idStr		label = item.GetString( key + "_text" );
-			if ( !label.StripLeadingOnce( "@" ) ) {
-				return false;
-			}
-			const int index = ControlsLabelBase( title ) + controlsBankSize * CONTROL_SETUP + labels.AddUnique( label );
+			const idStr			 key	= va( "choice%d", i );
+			idStr				 label	= item.GetString( key + "_text" );
+			const controlsBank_t choice = label.StripLeadingOnce( "@" ) ? bank : CONTROL_LITERAL;
+			const int			 index =
+				ControlsLabelBase( title ) + controlsBankSize * choice + labels[ choice ].AddUnique( label );
 			page.Set( slot + "_" + key + "_text", va( "#str_%d", index ) );
 			page.Set( slot + "_" + key + "_value", item.GetString( key + "_value" ) );
 		}
@@ -215,9 +279,13 @@ static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idS
 
 static bool SetupComplete( const idStr &title, const char *source, idDict &page, bool multiplayer ) {
 	const bool academy = title == "jk3";
-	for ( int i = 0; i < 34; ++i ) {
+	for ( int i = 0; i < 63; ++i ) {
 		if ( ( i == 8 && !academy && multiplayer ) || ( i == 13 && !( academy && multiplayer ) ) ||
-			 ( i == 18 && academy ) ) {
+			 ( i == 18 && academy ) || i == 34 ||
+			 ( ( i == 38 || i == 41 || i == 46 || i == 48 || i == 49 || i == 53 ) && multiplayer ) ||
+			 ( ( i == 42 || i == 43 ) && ( !academy || multiplayer ) ) || ( i == 47 && ( academy || multiplayer ) ) ||
+			 ( i == 54 && !academy && !multiplayer ) || ( i == 55 && !academy ) ||
+			 ( i >= 56 && i <= 60 && !multiplayer ) || ( i == 62 && academy ) ) {
 			continue;
 		}
 		if ( !page.FindKey( va( "setup%d_text", i ) ) ) {
@@ -225,7 +293,7 @@ static bool SetupComplete( const idStr &title, const char *source, idDict &page,
 			return false;
 		}
 	}
-	page.SetInt( "setup_count", 34 );
+	page.SetInt( "setup_count", 63 );
 	return page.FindKey( "setup_panel" ) && page.FindKey( "setup_eax" ) && page.FindKey( "setup_defaults" ) &&
 		   page.FindKey( "setup_restart" ) && ( !multiplayer || page.FindKey( "setup_background" ) );
 }

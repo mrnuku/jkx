@@ -19,6 +19,8 @@ enum controlsBank_t {
 	CONTROL_SAVE,
 	CONTROL_LOAD,
 	CONTROL_SETUP,
+	CONTROL_OPTIONS,
+	CONTROL_LITERAL,
 	CONTROL_BANKS
 };
 
@@ -70,6 +72,22 @@ static bool ControlsLabels( assetSet_t &assets, const idStr &title, const idStrL
 	jk2ObjectiveText_t entries[ controlsBankSize ];
 	if ( !count || count >= controlsBankSize ) {
 		return false;
+	}
+	if ( bank == CONTROL_LITERAL ) {
+		// PC language names and Outcast's shadow choices are literals in
+		// the menu scripts. Keep the original display names in the same
+		// UTF-8 tables as string-package labels.
+		for ( int i = 0; i < count; ++i ) {
+			idStr		 utf8;
+			const idStr &source	   = labels[ i ];
+			const bool	 converted = LangDict_ConvertCodePageToUtf8( source, source.Length( ), LANGCP_WESTERN, utf8 );
+			for ( int lang = 0; lang < jk2ObjectiveLanguageCount; ++lang ) {
+				if ( !tables[ lang ].IsEmpty( ) ) {
+					AppendJK2ObjectiveString( tables[ lang ], first + i, converted ? utf8 : source );
+				}
+			}
+		}
+		return true;
 	}
 	for ( int i = 0; i < count; ++i ) {
 		const idStr &key = labels[ i ];
@@ -453,7 +471,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	bool		   button = false;
 	if ( section != CONTROL_MOVEMENT ) {
 		if ( section == CONTROL_SETUP ) {
-			if ( !SetupSlot( title, item, page, labels[ section ], slot, button ) ) {
+			if ( !SetupSlot( title, item, page, labels, slot, button ) ) {
 				return false;
 			}
 		} else if ( section == CONTROL_SAVE || section == CONTROL_LOAD ) {
@@ -485,7 +503,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 		if ( slot.IsEmpty( ) ) {
 			return true;
 		}
-		bank = section;
+		bank = section == CONTROL_SETUP && SetupRow( item ) >= 35 ? CONTROL_OPTIONS : section;
 	} else if ( !name.Icmp( "playerconfigtitle" ) || !name.Icmp( "control_title" ) ) {
 		slot = "heading";
 	} else if ( !name.Icmp( "backbutton" ) ) {
@@ -681,6 +699,9 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			}
 			item.Set( token, value );
 		} else if ( token == "rect" || token == "border" || token == "bordersize" ||
+					( depth == 2 && section == CONTROL_SETUP &&
+					  ( token == "cvartest" || token == "showcvar" || token == "hidecvar" || token == "disablecvar" ||
+						token == "enablecvar" ) ) ||
 					( depth == 2 && storage &&
 					  ( token == "maxchars" || token == "flag" || token == "cvartest" || token == "enablecvar" ||
 						token == "showcvar" ) ) ||
