@@ -8282,3 +8282,32 @@ See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a
   character preview groups, save/load enable predicates, owner draws and
   script callbacks with the action and widget batches. Check pointer exits,
   focus, localization and confirm/cancel on each page in grouped qualification.
+
+## XL1 retained briefing and summary
+
+- **Scope.** Academy SP owns tier selection. Outcast SP has no Academy
+  tier flow. Neither multiplayer variant enters this campaign state.
+  Preserve the character datapads and arena setup as controls.
+- **Presentation.** Follow the three retail ingamemissionselect menus.
+  Raven places the bordered briefing fill one unit inside the authored
+  origin. Next has an eight-unit text inset, left alignment and no glow,
+  even where its hit rectangle extends beyond the canvas. The retained
+  document displays planet frames, scroll controls, acknowledgement text,
+  story and victory counters and alignment icons. Only currently published
+  slots remain visible across page changes.
+- **Native execution.** Keep the head-joint camera, talk animation and
+  independent portrait view from 74c2e20d9 and b4b04a646. Flush the
+  retained panel before the portrait, then draw the foreground scanlines,
+  error and cursor. Counters, script actions and scrolling stay with the
+  campaign. The retained typeface still differs from the original atlas.
+- **Checks.** a84f08baa and d27bee761, LLVM 23.1.7 Release. Native combat
+  policy and Raven text fixtures, retained document regeneration and both
+  titles' Classic imports passed. All three tiers passed the frame checks
+  using a fresh native selection export with installed portrait dependencies.
+  The isolated muted 720p Vulkan Yavin1b probe used existing loose assets.
+  Staged and linked DLL SHA-256
+  `9e050cef060aa8067e166ca63520cb72dd06995eda49bcf351770dd3c51600d9`.
+  Captured story, galaxy, Tatooine briefing and acknowledgement in order.
+  Kyle's portrait appears dark. Recheck lighting against retail, later tiers,
+  alignment, victory, localized text fit and scroll capture at qualification.
+  Force allocation, weapons and arena setup still need retained pages.
