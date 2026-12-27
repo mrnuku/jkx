@@ -4,6 +4,31 @@
 
 namespace jkx {
 
+struct menuScrollTarget_t {
+	bool active;
+	bool captured;
+	bool hover;
+};
+
+// Menu_HandleMouseMove stops transferring focus during a capture. A
+// dragged thumb can pass over another visible paragraph without taking it.
+constexpr int MenuScrollTarget( const menuScrollTarget_t ( &fields )[ 2 ], bool allowUnfocused ) {
+	for ( int i = 0; i < 2; ++i ) {
+		if ( fields[ i ].active && fields[ i ].captured ) {
+			return i;
+		}
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		if ( fields[ i ].active && fields[ i ].hover ) {
+			return i;
+		}
+	}
+	if ( allowUnfocused && fields[ 0 ].active != fields[ 1 ].active ) {
+		return fields[ 0 ].active ? 0 : 1;
+	}
+	return -1;
+}
+
 // Academy Item_TextScroll_Paint keeps a one-pixel border. The input page
 // size and max offset instead use the full window, including the extra row.
 struct menuScroll_t {

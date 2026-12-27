@@ -31,4 +31,35 @@ constexpr bool CampaignRepeatAndDrag( ) {
 }
 
 static_assert( CampaignRepeatAndDrag( ) );
+
+constexpr bool CampaignPowerParagraphs( ) {
+	const campaignRange_t	fields[ 2 ]	 = { { 11, 100, 14 }, { 7, 60, 13 } };
+	int						start[ 2 ]	 = { 1, 2 };
+	jkx::menuScrollTarget_t targets[ 2 ] = { { true, false, false }, { true, false, true } };
+	if ( jkx::MenuScrollTarget( targets, false ) != 1 ) {
+		return false;
+	}
+	targets[ 1 ].captured = true;
+	targets[ 1 ].hover	  = false;
+	targets[ 0 ].hover	  = true;
+	const int drag		  = jkx::MenuScrollTarget( targets, false );
+	if ( drag != 1 ) {
+		return false;
+	}
+	jkx::listCapture_t thumb;
+	thumb.Begin( 0, 30, 0 );
+	thumb.Drag( -10, fields[ drag ].height, fields[ drag ].MaxStart( ), start[ drag ] );
+	targets[ 1 ].captured = false;
+	if ( start[ 0 ] != 1 || start[ 1 ] != 0 || jkx::MenuScrollTarget( targets, false ) != 0 ) {
+		return false;
+	}
+	targets[ 0 ].hover = false;
+	if ( jkx::MenuScrollTarget( targets, true ) != -1 ) {
+		return false;
+	}
+	targets[ 1 ].active = false;
+	return jkx::MenuScrollTarget( targets, false ) == -1 && jkx::MenuScrollTarget( targets, true ) == 0;
+}
+
+static_assert( CampaignPowerParagraphs( ) );
 } // namespace

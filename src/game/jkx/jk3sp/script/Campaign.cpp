@@ -48,7 +48,9 @@ struct campaignScroll_t {
 	bool			   dragging;
 };
 
-campaignScroll_t campaignScroll;
+// ingameforceselect.menu shows force_desc and leveltext together.
+// Each owns its wrapped text and scroll offset, just like separate itemDefs.
+campaignScroll_t campaignScrolls[ 2 ];
 idUserInterface *missionMenu;
 idStrList		 missionSlots;
 
@@ -149,8 +151,14 @@ void PopHelp( idDict &state, int page ) {
 	gameLocal.Printf( "JKX campaign dismissed help page=%d\n", page );
 }
 
+void ResetCampaignScroll( ) {
+	for ( campaignScroll_t &field : campaignScrolls ) {
+		field = campaignScroll_t{ };
+	}
+}
+
 void SetPage( idDict &state, int page ) {
-	campaignScroll = campaignScroll_t{ };
+	ResetCampaignScroll( );
 	const int old = state.GetInt( "selection_page" );
 	if ( page == BRIEFING && old == MISSIONS ) {
 		state.SetInt( "selection_zoom", gameLocal.time );
@@ -498,24 +506,31 @@ idVec4 SummaryButton( const idDict &layout, const idDict &state, int page, int r
 }
 
 bool ScrollInput( const idDict &state, const char *key, bool press = false, bool held = false ) {
-	campaignScroll_t &scroll = campaignScroll;
-	const bool		  mouse	 = !key;
-	const bool		  active = scroll.page && scroll.page == state.GetInt( "selection_page" ) &&
-							   !state.GetBool( "selection_help" ) && !state.GetBool( "selection_committed" ) &&
-							   scroll.range.MaxStart( );
-	if ( !active || !mouse || !held ) {
-		scroll.capture	= { };
-		scroll.dragging = false;
-	}
-	if ( !active ) {
-		return false;
-	}
-
+	const int  page	   = state.GetInt( "selection_page" );
+	const bool enabled = page && !state.GetBool( "selection_help" ) && !state.GetBool( "selection_committed" );
+	const bool mouse   = !key;
 	const int  x	   = state.GetInt( "selection_x" );
 	const int  y	   = state.GetInt( "selection_y" );
 	const bool pointer = state.GetBool( "selection_pointer" );
-	const bool focus   = pointer && Hit( scroll.rect, x, y );
-	int		   next	   = scroll.start;
+	jkx::menuScrollTarget_t targets[ 2 ];
+	for ( int i = 0; i < 2; ++i ) {
+		campaignScroll_t &field	 = campaignScrolls[ i ];
+		const bool		  active = enabled && field.page == page && field.range.MaxStart( );
+		if ( !active || !mouse || !held ) {
+			field.capture  = { };
+			field.dragging = false;
+		}
+		targets[ i ] = { active, field.dragging || field.capture.step, pointer && Hit( field.rect, x, y ) };
+	}
+	// The Force description is decorative in the PC menu. Allow pointer
+	// scrolling for longer translations without taking keyboard focus from powers.
+	const int target = jkx::MenuScrollTarget( targets, !pointer && page != FORCE );
+	if ( target < 0 ) {
+		return false;
+	}
+	campaignScroll_t &scroll = campaignScrolls[ target ];
+	const bool		  focus	 = targets[ target ].hover;
+	int				  next	 = scroll.start;
 	if ( mouse ) {
 		const int offset = y - int( scroll.rect.y );
 		if ( scroll.dragging ) {
@@ -549,8 +564,6 @@ bool ScrollInput( const idDict &state, const char *key, bool press = false, bool
 		} else {
 			return false;
 		}
-	} else if ( pointer && !focus ) {
-		return false;
 	} else if ( !idStr::Icmp( key, "pgup" ) ) {
 		next -= scroll.range.Page( );
 	} else if ( !idStr::Icmp( key, "pgdn" ) ) {
@@ -703,8 +716,10 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 	}
 	// Menu_HandleMouseMove leaves focus alone while the scrollbar owns
 	// the pointer. Still update its position above for thumb dragging.
-	if ( campaignScroll.dragging || campaignScroll.capture.step ) {
-		return true;
+	for ( const campaignScroll_t &field : campaignScrolls ) {
+		if ( field.page == page && ( field.dragging || field.capture.step ) ) {
+			return true;
+		}
 	}
 	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
 	if ( !layout ) {
@@ -1728,7 +1743,7 @@ struct selectionView_t {
 		if ( r.z <= 26 || r.w < 50 || !text || !*text ) {
 			return false;
 		}
-		campaignScroll_t &scroll = campaignScroll;
+		campaignScroll_t &scroll = campaignScrolls[ firstLine ? 1 : 0 ];
 		const float		  scale	 = Min( 0.78f, spacing / 20.0f );
 		if ( scroll.text != text || scroll.rect != r || scroll.range.lineHeight != spacing ) {
 			scroll.capture = { };
@@ -1739,17 +1754,24 @@ struct selectionView_t {
 			scroll.start	= 0;
 			scroll.dragging = false;
 		}
-		if ( !scroll.range.MaxStart( ) ) {
+		const int page = state.GetInt( "selection_page" );
+		if ( scroll.range.MaxStart( ) ) {
+			scroll.page	  = page;
+			const float x = r.x + r.z - 17;
+			Image( firstLine ? "upArrow2" : "upArrow", idVec4( x, r.y + 1, 16, 16 ),
+				   "jk3/saber_menu/scrollbar_arrow_up_a" );
+			Image( firstLine ? "scrollTrack2" : "scrollTrack", idVec4( x, r.y + 16, 16, r.w - 31 ),
+				   "jk3/saber_menu/scrollbar" );
+			Image( firstLine ? "downArrow2" : "downArrow", idVec4( x, r.y + r.w - 17, 16, 16 ),
+				   "jk3/saber_menu/scrollbar_arrow_dwn_a" );
+			const int cursorY = state.GetInt( "selection_y" ) - int( r.y );
+			const int thumb	  = scroll.range.DrawThumb( scroll.start, cursorY, scroll.dragging );
+			Image( firstLine ? "scrollThumb2" : "scrollThumb", idVec4( x, r.y + thumb, 16, 16 ),
+				   "jk3/saber_menu/scrollbar_thumb" );
+		} else if ( page != FORCE && page != WEAPONS ) {
 			return false;
 		}
-		scroll.page	  = state.GetInt( "selection_page" );
-		const float x = r.x + r.z - 17;
-		Image( "upArrow", idVec4( x, r.y + 1, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_up_a" );
-		Image( "scrollTrack", idVec4( x, r.y + 16, 16, r.w - 31 ), "jk3/saber_menu/scrollbar" );
-		Image( "downArrow", idVec4( x, r.y + r.w - 17, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_dwn_a" );
-		const int cursorY = state.GetInt( "selection_y" ) - int( r.y );
-		const int thumb	  = scroll.range.DrawThumb( scroll.start, cursorY, scroll.dragging );
-		Image( "scrollThumb", idVec4( x, r.y + thumb, 16, 16 ), "jk3/saber_menu/scrollbar_thumb" );
+		// Keep the loadout inset and line pitch even when all rows fit.
 		const int end = Min( scroll.lines.Num( ), scroll.start + scroll.range.Visible( ) );
 		for ( int i = scroll.start; i < end; ++i ) {
 			const float y = r.y + ( i - scroll.start ) * spacing;
@@ -1761,28 +1783,6 @@ struct selectionView_t {
 
 	void Paragraph( const idVec4 &r, const char *text, const idVec4 &color, int spacing = 0, int inset = 0,
 					int firstLine = 0, bool help = false ) {
-		// Item_TextScroll_Paint keeps the inset and line pitch even when
-		// all rows fit. Only a field with overflow should claim scroll input.
-		const int page = state.GetInt( "selection_page" );
-		if ( spacing && ( page == FORCE || page == WEAPONS ) && r.z > 26 && r.w >= 50 && text && *text ) {
-			static campaignScroll_t fields[ 2 ] = { };
-			campaignScroll_t	   &field		= fields[ firstLine ? 1 : 0 ];
-			const float				scale		= Min( .78f, spacing / 20.0f );
-			if ( field.text != text || field.rect != r || field.range.lineHeight != spacing ) {
-				field.rect = r;
-				field.text = text;
-				ScrollLines( field, scale );
-				field.range = jkx::menuScroll_t{ field.lines.Num( ), int( r.w ), spacing };
-			}
-			if ( !field.range.MaxStart( ) ) {
-				for ( int i = 0; i < field.lines.Num( ); ++i ) {
-					Caption( va( "line%d", firstLine + i ),
-							 idVec4( r.x + 5 + inset, r.y + spacing * i, r.z - 26, spacing ), field.lines[ i ], color,
-							 scale, false );
-				}
-				return;
-			}
-		}
 		if ( spacing && ScrollParagraph( r, text, color, spacing, inset, firstLine ) ) {
 			return;
 		}
@@ -2321,7 +2321,9 @@ void jkxCampaign::StyleDescription( const char *text ) {
 }
 
 void jkxCampaign::Draw( const idPlayer &player ) {
-	campaignScroll.page = CLOSED;
+	for ( campaignScroll_t &field : campaignScrolls ) {
+		field.page = CLOSED;
+	}
 	const idDict &state = player.spawnArgs;
 	const int	  page	= state.GetInt( "selection_page" );
 	const bool	  retained =

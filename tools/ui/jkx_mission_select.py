@@ -91,7 +91,9 @@ def _loadout_layers(slot) -> list:
     layers.extend((slot("preview"), slot("heading", 12.8), slot("title", 16), slot("glow")))
     layers.extend((slot("backButton", 12.8), slot("nextButton", 16), slot("helpButton", 16)))
     layers.extend(slot(f"line{i}", 12.48) for i in range(16))
-    layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb"))
+    # force_desc and leveltext have independent scroll positions.
+    for suffix in ("", "2"):
+        layers.extend(slot(name + suffix) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb"))
     layers.extend((slot("helpOuter"), slot("helpInner"), slot("helpTitle", 12.8),
                    slot("helpGlow"), slot("helpDone", 12.8)))
     layers.extend(slot(f"helpLine{i}", 12.48) for i in range(16))
