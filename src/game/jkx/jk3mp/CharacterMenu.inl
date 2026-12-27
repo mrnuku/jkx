@@ -104,14 +104,14 @@ static void ReturnCharacterJK3MP( bool apply ) {
 	}
 }
 
-static void CharacterListJK3MP( int list, const idStr &item, int step, bool wheel, bool secondary ) {
+static void CharacterListJK3MP( int list, const idStr &item, int step, bool wheel, bool secondary, bool page ) {
 	jkx::characterMenuJK3MP_t &draft  = playerSetup.character;
 	const jkx::setupScrollMP_t scroll = playerSetup.CharacterScroll( list );
 	if ( wheel ) {
 		draft.first[ list ] = scroll.Clamp( scroll.first + step );
 		return;
 	}
-	int index = draft.selected[ list ] + step;
+	int index = scroll.Navigate( draft.selected[ list ], step, false, page );
 	if ( forceMenu.pointer ) {
 		const idVec4 rect = playerSetup.Rect( item );
 		const int	 x	  = int( forceMenu.mouseX - rect.x );
@@ -142,7 +142,7 @@ static void CharacterListJK3MP( int list, const idStr &item, int step, bool whee
 		draft.selected[ list ] = previous;
 		return;
 	}
-	draft.first[ list ] = scroll.Reveal( index );
+	draft.first[ list ] = page ? scroll.PageFirst( index ) : scroll.Reveal( index );
 	ArenaMenuSoundMP( list == 3 ? "choose_color" : list == 1 ? "choose_torso" : "choose_head" );
 }
 
@@ -178,13 +178,23 @@ static void CharacterInputJK3MP( const char *action, bool move, bool secondary )
 		StepSetupMP( !idStr::Icmp( action, "up" ) ? -1 : step, true );
 		return;
 	}
+	if ( !playerSetup.Active( forceMenu, item ) ) {
+		return;
+	}
 	const bool accept = forceMenu.pointer || !idStr::Icmp( action, "enter" );
-	if ( !playerSetup.Active( forceMenu, item ) ||
-		 ( !accept && !wheel && idStr::Icmp( action, "left" ) && idStr::Icmp( action, "right" ) ) ) {
+	const int  jump	  = list >= 0 ? SetupListPageMP( action ) : 0;
+	if ( list >= 0 ) {
+		const int edge = SetupListEdgeMP( action, playerSetup.CharacterScroll( list ) );
+		if ( edge >= 0 ) {
+			draft.first[ list ] = edge;
+			return;
+		}
+	}
+	if ( !jump && !accept && !wheel && idStr::Icmp( action, "left" ) && idStr::Icmp( action, "right" ) ) {
 		return;
 	}
 	if ( list >= 0 ) {
-		CharacterListJK3MP( list, item, step, wheel, secondary );
+		CharacterListJK3MP( list, item, jump ? jump : step, wheel, secondary, jump != 0 );
 	} else if ( !item.Icmp( "speciesbut" ) ) {
 		const int count = playerSetup.page->GetInt( "speciescount" );
 		if ( count > 0 && draft.SelectSpecies( *playerSetup.page, ( draft.species + step + count ) % count, "" ) ) {

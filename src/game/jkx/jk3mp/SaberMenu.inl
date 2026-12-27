@@ -65,6 +65,10 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 	const bool move		 = !idStr::Icmp( action, "move" );
 	const bool wheelUp	 = !idStr::Icmp( action, "wheelup" );
 	const bool wheelDown = !idStr::Icmp( action, "wheeldown" );
+	const bool up		 = !idStr::Icmp( action, "up" );
+	const bool down		 = !idStr::Icmp( action, "down" );
+	const bool pageUp	 = !idStr::Icmp( action, "pgup" );
+	const bool pageDown	 = !idStr::Icmp( action, "pgdn" );
 	bool	   cancel	 = args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) || !idStr::Icmp( action, "escape" );
 	bool	   selected	 = false;
 	if ( move || click || secondary || wheelUp || wheelDown ) {
@@ -115,8 +119,22 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 				}
 			}
 		}
+	} else if ( !idStr::Icmp( action, "home" ) || !idStr::Icmp( action, "end" ) ) {
+		saberDraft.NavigateHilt( saberRow, !idStr::Icmp( action, "home" ) ? jkx::saberListKey_t::Home
+																		  : jkx::saberListKey_t::End );
+		return;
 	} else {
-		saberDraft.pointer	= false;
+		if ( up || down || pageUp || pageDown ) {
+			using key = jkx::saberListKey_t;
+			selected  = saberDraft.NavigateHilt( saberRow, up		? key::Up
+														   : down	? key::Down
+														   : pageUp ? key::PageUp
+																	: key::PageDown );
+			if ( !selected && ( pageUp || pageDown ) ) {
+				return;
+			}
+		}
+		saberDraft.pointer = false;
 	}
 	const bool enter = !idStr::Icmp( action, "enter" );
 	const bool apply =
@@ -133,8 +151,8 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 						   cvarSystem->GetCVarString( "saber1" ), cvarSystem->GetCVarString( "saber2" ),
 						   cvarSystem->GetCVarInteger( "color1" ), cvarSystem->GetCVarInteger( "color2" ) );
 		jkx::CloseForceMenuMP( );
-	} else if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "tab" ) ) {
-		const int step = !idStr::Icmp( action, "up" ) ? 5 : 1;
+	} else if ( !selected && ( up || down || !idStr::Icmp( action, "tab" ) ) ) {
+		const int step = up ? 5 : 1;
 		do {
 			saberRow = ( saberRow + step ) % 6;
 		} while ( saberDraft.Category( ) != 4 && ( saberRow == 2 || saberRow == 4 ) );

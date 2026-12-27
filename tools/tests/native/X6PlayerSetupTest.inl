@@ -18,6 +18,8 @@ constexpr bool PlayerSetupActionsMP( bool academy ) {
 	constexpr jkx::setupScrollMP_t tint{ false, 16, 292, 0, 32 };
 	static_assert( torso.MaxPage( ) == 4 && torso.Reveal( 6 ) == 3 && torso.Limit( ) == 3 );
 	static_assert( tint.MaxPage( ) == 9 && tint.Reveal( 15 ) == 7 && tint.Limit( ) == 7 );
+	static_assert( torso.Navigate( 1, 1, false, true ) == 5 && torso.PageFirst( 5 ) == 2 );
+	static_assert( tint.Navigate( 5, -1, false, true ) == 0 && tint.Navigate( 9, 1, false, true ) == 15 );
 	if ( jkx::SetupActionMP( action::CUSTOM, menu, true, false ) != academy ||
 		 jkx::SetupActionMP( action::RED, menu, true, false ) ||
 		 jkx::SetupActionMP( action::COLOR, menu, false, false ) == academy ||
@@ -88,6 +90,14 @@ static_assert( SetupArrowHoldMP( ) );
 constexpr jkx::setupScrollMP_t outcastHeads{ false, 28, 388, 0 };
 constexpr jkx::setupScrollMP_t academyHeads{ true, 47, 194, 0 };
 static_assert( outcastHeads.Limit( ) == 22 && academyHeads.Limit( ) == 44 );
+static_assert( outcastHeads.Navigate( 0, -1, false, false ) == 0 &&
+			   outcastHeads.Navigate( 27, 1, false, false ) == 27 );
+static_assert( outcastHeads.Navigate( 25, 1, false, true ) == 27 && outcastHeads.PageFirst( 27 ) == 22 );
+static_assert( academyHeads.Navigate( 5, -1, true, false ) == -1 && academyHeads.Navigate( 6, -1, true, false ) == 0 );
+static_assert( academyHeads.Navigate( 41, 1, true, false ) == 46 && academyHeads.Navigate( 46, 1, true, false ) == 46 );
+static_assert( academyHeads.Navigate( 0, 1, false, true ) == 6 && academyHeads.PageFirst( 6 ) == 1 );
+static_assert( jkx::setupScrollMP_t{ true, 47, 194, 44 }.PageFirst( 4 ) == 4 );
+static_assert( jkx::setupScrollMP_t{ false, 0, 292, 0, 72 }.Navigate( 0, 1, false, true ) == -1 );
 static_assert( outcastHeads.Reveal( 6 ) == 1 && academyHeads.Reveal( 18 ) == 6 );
 static_assert( outcastHeads.Thumb( ) == 17 && outcastHeads.Drag( 363 ) == 22 );
 static_assert( academyHeads.Drag( 169 ) == 42 && academyHeads.Drag( 230 ) == 44 );

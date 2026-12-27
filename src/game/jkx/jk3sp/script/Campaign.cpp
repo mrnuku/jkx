@@ -1747,8 +1747,9 @@ struct selectionView_t {
 		Image( "upArrow", idVec4( x, r.y + 1, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_up_a" );
 		Image( "scrollTrack", idVec4( x, r.y + 16, 16, r.w - 31 ), "jk3/saber_menu/scrollbar" );
 		Image( "downArrow", idVec4( x, r.y + r.w - 17, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_dwn_a" );
-		Image( "scrollThumb", idVec4( x, r.y + 17 + scroll.range.Thumb( scroll.start ), 16, 16 ),
-			   "jk3/saber_menu/scrollbar_thumb" );
+		const int cursorY = state.GetInt( "selection_y" ) - int( r.y );
+		const int thumb	  = scroll.range.DrawThumb( scroll.start, cursorY, scroll.dragging );
+		Image( "scrollThumb", idVec4( x, r.y + thumb, 16, 16 ), "jk3/saber_menu/scrollbar_thumb" );
 		const int end = Min( scroll.lines.Num( ), scroll.start + scroll.range.Visible( ) );
 		for ( int i = scroll.start; i < end; ++i ) {
 			const float y = r.y + ( i - scroll.start ) * spacing;

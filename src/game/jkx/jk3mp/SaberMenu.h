@@ -5,6 +5,15 @@
 class idUserInterface;
 
 namespace jkx {
+enum class saberListKey_t {
+	Up,
+	Down,
+	PageUp,
+	PageDown,
+	Home,
+	End
+};
+
 // ui/jamp/ingame_saber.menu. List scroll position and selected hilt are
 // independent: the wheel can move a selection completely out of view.
 struct saberListMP_t {
@@ -34,6 +43,27 @@ struct saberListMP_t {
 
 	constexpr int Reveal( ) const {
 		return Clamp( selected < first ? selected : selected >= first + Rows( ) ? selected - Rows( ) + 1 : first );
+	}
+
+	// Item_ListBox_HandleKey leaves Home/End independent of the feeder
+	// selection. Arrows at either endpoint fall through to Menu_HandleKey.
+	constexpr bool Navigate( saberListKey_t key, int cursor ) {
+		if ( selected < 0 || selected >= count ) {
+			return false;
+		}
+		if ( key == saberListKey_t::Home || key == saberListKey_t::End ) {
+			first = key == saberListKey_t::Home ? 0 : MaxScroll( );
+			return true;
+		}
+		const bool page = key == saberListKey_t::PageUp || key == saberListKey_t::PageDown;
+		const bool up	= key == saberListKey_t::Up || key == saberListKey_t::PageUp;
+		const int  next = ( cursor < 0 ? selected : cursor ) + ( up ? -1 : 1 ) * ( page ? Rows( ) : 1 );
+		if ( !page && ( next < 0 || next >= count ) ) {
+			return false;
+		}
+		selected = next < 0 ? 0 : next >= count ? count - 1 : next;
+		first	 = Reveal( );
+		return true;
 	}
 
 	constexpr int Thumb( ) const {
@@ -93,6 +123,7 @@ struct saberMenu_t {
 	void Open( );
 	void Cycle( int row, int direction );
 	bool Select( int row, int index );
+	bool NavigateHilt( int row, saberListKey_t key );
 	saberListMP_t List( int row ) const;
 	int Hit( int &index ) const;
 	void Scroll( int row, int delta );

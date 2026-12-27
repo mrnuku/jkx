@@ -28,6 +28,13 @@ struct menuScroll_t {
 	constexpr int Thumb( int start ) const {
 		return MaxStart( ) > 0 ? ( height - 50 ) * Clamp( start ) / MaxStart( ) : 0;
 	}
+
+	// OpenJK's Item_TextScroll_Paint uses Raven's cursor-centered thumb
+	// during capture, then leaves one pixel above the bottom arrow.
+	constexpr int DrawThumb( int start, int cursorY, bool dragging ) const {
+		const int top = dragging && cursorY >= 25 && cursorY <= height - 25 ? cursorY - 8 : 17 + Thumb( start );
+		return top > height - 34 ? height - 34 : top;
+	}
 };
 
 } // namespace jkx

@@ -172,6 +172,22 @@ struct setupScrollMP_t {
 		return cell == 64 ? 6 : extent / cell;
 	}
 
+	// Raven's Academy grid yields Up to the preceding control at the
+	// top, but Down into an incomplete row selects the final portrait.
+	constexpr int Navigate( int current, int step, bool vertical, bool page ) const {
+		const int target = current + step * ( vertical || page ? MaxPage( ) : 1 );
+		if ( count <= 0 || ( vertical && target < 0 ) ) {
+			return -1;
+		}
+		return target < 0 ? 0 : target >= count ? count - 1 : target;
+	}
+
+	// Outcast and OpenJK use the feeder width for page navigation,
+	// including the Academy image grid. Arrow keys reveal whole rows.
+	constexpr int PageFirst( int target ) const {
+		return Clamp( target < first ? target : target >= first + MaxPage( ) ? target - MaxPage( ) + 1 : first );
+	}
+
 	constexpr int Step( int position ) const {
 		if ( position > 0 && position < 16 ) {
 			return academy ? -6 : -1;

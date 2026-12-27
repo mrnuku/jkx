@@ -11234,12 +11234,11 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 			switch ( event->evValue ) {
 				case K_BACKSPACE:
 					return true; // SE_CHAR supplies Ctrl-H once.
-				case K_HOME:
-					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu home" );
-					return true;
-				case K_END:
-					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu end" );
-					return true;
+				case K_PGUP:
+				case K_PGDN:
+				case K_KP_PGUP:
+				case K_KP_PGDN:
+					return true; // Keep paging out of the active name field.
 				case K_DEL:
 					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu delete" );
 					return true;
@@ -11272,16 +11271,20 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				command = "wheeldown";
 				break;
 			case K_PGUP:
-				command = draft ? NULL : "pgup";
+			case K_KP_PGUP:
+				command = "pgup";
 				break;
 			case K_PGDN:
-				command = draft ? NULL : "pgdn";
+			case K_KP_PGDN:
+				command = "pgdn";
 				break;
 			case K_HOME:
-				command = draft ? NULL : "home";
+			case K_KP_HOME:
+				command = "home";
 				break;
 			case K_END:
-				command = draft ? NULL : "end";
+			case K_KP_END:
+				command = "end";
 				break;
 			case K_DOWNARROW:
 			case K_KP_DOWNARROW:

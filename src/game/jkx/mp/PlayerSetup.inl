@@ -239,7 +239,17 @@ static bool SetupScrollClickMP( const jkx::setupScrollMP_t &scroll, int position
 	return false;
 }
 
-static bool SetupHeadInputMP( int step, bool wheel, bool secondary, bool vertical ) {
+// Home and End browse without invoking feederSelection. Only the focused
+// list consumes these keys, after the name field has handled its cursor.
+static int SetupListEdgeMP( const char *action, const jkx::setupScrollMP_t &scroll ) {
+	return !idStr::Icmp( action, "home" ) ? 0 : !idStr::Icmp( action, "end" ) ? scroll.Limit( ) : -1;
+}
+
+static int SetupListPageMP( const char *action ) {
+	return !idStr::Icmp( action, "pgup" ) ? -1 : !idStr::Icmp( action, "pgdn" ) ? 1 : 0;
+}
+
+static bool SetupHeadInputMP( int step, bool wheel, bool secondary, bool vertical, bool page = false ) {
 	const bool				   academy = forceMenu.academy;
 	const idVec4			   rect	   = playerSetup.Rect( "headlist" );
 	const jkx::setupScrollMP_t scroll  = playerSetup.Scroll( academy, rect );
@@ -261,12 +271,12 @@ static bool SetupHeadInputMP( int step, bool wheel, bool secondary, bool vertica
 		}
 		playerSetup.selected = hit;
 	} else {
-		const int next = playerSetup.selected + step * ( vertical ? 6 : 1 );
-		if ( next < 0 || next >= scroll.count ) {
+		const int next = scroll.Navigate( playerSetup.selected, step, vertical, page );
+		if ( next < 0 ) {
 			return false;
 		}
 		playerSetup.selected = next;
-		SetSetupFirstMP( scroll.Reveal( next ) );
+		SetSetupFirstMP( page ? scroll.PageFirst( next ) : scroll.Reveal( next ) );
 	}
 	SelectSetupHeadMP( );
 	return true;
@@ -349,11 +359,21 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	const int	  step	= secondary || !idStr::Icmp( action, "left" ) || !idStr::Icmp( action, "wheelup" ) ? -1 : 1;
 	const idStr	  item	= playerSetup.Key( playerSetup.focus );
 	const control key	= playerSetup.Action( item );
-	if ( forceMenu.academy && key == control::HEAD &&
-		 ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) ) &&
-		 SetupHeadInputMP( !idStr::Icmp( action, "up" ) ? -1 : 1, false, false, true ) ) {
-		ArenaMenuSoundMP( "button1" );
-		return;
+	if ( key == control::HEAD && playerSetup.Active( forceMenu, item ) ) {
+		const int edge =
+			SetupListEdgeMP( action, playerSetup.Scroll( forceMenu.academy, playerSetup.Rect( "headlist" ) ) );
+		if ( edge >= 0 ) {
+			SetSetupFirstMP( edge );
+			return;
+		}
+		const int  jump		 = SetupListPageMP( action );
+		const bool up		 = !idStr::Icmp( action, "up" );
+		const bool vertical	 = forceMenu.academy && ( up || !idStr::Icmp( action, "down" ) );
+		const int  direction = jump ? jump : up ? -1 : 1;
+		if ( ( jump || vertical ) && SetupHeadInputMP( direction, false, false, vertical, jump != 0 ) ) {
+			ArenaMenuSoundMP( "button1" );
+			return;
+		}
 	}
 	if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "tab" ) ||
 		 ( wheel && key != control::HEAD ) ) {

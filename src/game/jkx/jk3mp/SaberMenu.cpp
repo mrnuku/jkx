@@ -120,6 +120,27 @@ void saberMenu_t::Scroll( int row, int delta ) {
 	}
 }
 
+bool saberMenu_t::NavigateHilt( int row, saberListKey_t key ) {
+	if ( row != 1 && ( row != 2 || Category( ) != 4 ) ) {
+		return false;
+	}
+	// Raven uses the focused list. OpenJK also checks cursor containment
+	// and takes the hovered feeder row as its starting position.
+	int cursor = -1;
+	if ( pointer && Hit( cursor ) != row ) {
+		return false;
+	}
+	saberListMP_t list = List( row );
+	if ( !list.Navigate( key, cursor ) ) {
+		return false;
+	}
+	if ( key != saberListKey_t::Home && key != saberListKey_t::End && !Select( row, list.selected ) ) {
+		return false;
+	}
+	first[ row - 1 ] = list.first;
+	return true;
+}
+
 void saberMenu_t::Move( int dx, int dy ) {
 	pointer = true;
 	mouseX	= jkx::MenuCursor( mouseX, dx, 640 );
