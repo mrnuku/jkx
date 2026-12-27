@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 9 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 35 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -423,7 +423,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 3308 explicit mappings · 3170 whole function · 138 partial function · 604 common · 1231 specialized.
 
-10,664 indexed symbols · 120,635 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,664 indexed symbols · 120,637 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
 7301 unchanged | 4900 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 

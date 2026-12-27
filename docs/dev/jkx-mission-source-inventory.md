@@ -3713,3 +3713,29 @@ Keep sequence-dispatch partial until the script translator can unwind a child
 FLUSH without resuming the discarded caller. Keep named-task partial until
 the receiver task manager handles nested and parallel asynchronous groups.
 Exercise an interrupted group containing a child DO and two pending operations.
+
+## XL2 flush continuations
+
+Raven JK2SP 85f58467, JK3SP and JK3MP d71d53e8 and OpenJK 260c59c2
+agree in CSequencer::Flush and CheckFlush. A reached FLUSH retains the
+current sequence and drops its return chain. JK2MP has no ICARUS receiver.
+
+In 959f4b903 the native linker follows synchronous edges up to each entry
+and records the end of each imported invocation. WriteIcarusBody emits the
+remaining child commands up to that boundary. A taken IF returns inside
+its arm. A direct loop FLUSH retains its back edge and returns after the
+loop. A deferred SET registration leaves its issuer intact. Native actor
+callback cancellation, waits and save state are unchanged.
+
+Release build, fresh clangd diagnostics and native policy and RBSP fixtures
+passed. The generated script checks cover both SP callers, Academy arena
+task and signal ordering after FLUSH, conditional and loop exits and deferred
+registration. Staged and linked client SHA-256
+9ED9E10CCEC172F0E59699EED4ECB091BB64D418F8AE5F10ADEC63E0A1BE9C0A.
+Live qualification remains queued. Reconvert and interrupt a child after
+a wait, then verify only the child's final target activates.
+
+Sequence and task dispatch remain partial. The task completion owner must
+retire the active group on FLUSH inside TASK, including a child RUN from
+that task. Check one completion, no caller continuation and preservation
+of independent pending groups before enabling this case.
