@@ -2874,3 +2874,7 @@ Release and combat policy passed, including CrystalXL, NPCPickupXL and SeatAimXL
 ## XL10 integration
 
 Campaign grants respect a locked selection, the current seat and a pending weapon switch. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).
+
+### XL270 Classic navigation and creature effects
+
+G_MissileImpact in both campaigns excludes heavy shots and DEMP2 from ordinary shield and forcefield bounce. The shielded ion cannon still handles heavy projectiles and its ion hit owner handles DEMP2 first. MissileBounceAllowedSP also gates fallback reflection. The three-argument Collide changes only this campaign policy. Native MP collision and accuracy tracking are unchanged. MissileImpactSP and the campaign brush declaration fixture passed. Verify the scripted shield toggle, direct and splash fire in game.

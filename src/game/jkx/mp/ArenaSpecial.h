@@ -20,6 +20,16 @@ constexpr arenaSpecial_t SpecialRulesMP( gameVariant_t variant, bool deathmatch,
 	return rules == HOLOCRON_DM ? HOLOCRON_DM : rules == MASTER_DM ? MASTER_DM : NORMAL_DM;
 }
 
+// GT_CTY shares the CTF flag slots, not the timed PW_YSALAMIRI slot.
+constexpr bool YsalamiriMP( bool timed, bool capture, bool red, bool blue ) {
+	return timed || ( capture && ( red || blue ) );
+}
+
+constexpr bool CaptureArenaMP( gameVariant_t variant, bool capture, bool ctf, bool cty ) {
+	return ctf && ( !capture || ( variant == gameVariant_t::JK2MP && cty ) );
+}
+
+bool CaptureYsalamiriMP( );
 bool HolocronMP( );
 bool JediMasterMP( );
 idPlayer *FindMasterMP( int instance );

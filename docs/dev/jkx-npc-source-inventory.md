@@ -6337,3 +6337,9 @@ The original Academy server falls through to Default for BS_HUNT_AND_KILL. The s
 No Jawa departure recording exists in the four Academy archives. Reopen with the voice importer when supplied and test the one-in-four attempt with the two-second debounce. ArenaEmplaced still accepts only players. Test lit and unlit duels and scripted attack through an NPC gunner when that owner supports NPCs. Existing limb messages are keyed to player life. Rancor and Wampa NPC victim effects still need an actor lifetime check.
 
 Academy arena droid profiles now include the Seeker, Remote, Probe, Sentry and Interrogator. Q3ArenaNPC still lacks the original Mark chassis and mark2_move_lp sample in the retail archives. Reopen with model, muzzle and ground-motion checks on both clients, including PVS return.
+
+### XL270 Classic navigation and creature effects
+
+JK2SP NPC_RunBehavior sends noncombat Seeker commands through Default. JK3SP keeps the Seeker controller. SeekerOrderSP preserves cinematic ownership and does not change arena commands.
+
+The Academy Rancor cinematic has nine unbolted lower-channel quake cues on BOTH_CIN_1. The campaign mutant shares the bank. Campaign sand creatures have five spray and dive cues. RigFrameCommands exports the original offsets. CallFrameCommands uses the current lower owner and skips replay, hidden actors and dedicated servers. The unbolted direction is world up in SP and world Y in MP. Check the actual exported clips, shake, sound and particle counts in Vulkan. Arena sand actors lack a converted spawner and are outside the current Rancor binding. Other event banks remain partial.

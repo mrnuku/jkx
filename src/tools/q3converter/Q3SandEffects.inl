@@ -1,8 +1,8 @@
-// AI_SandCreature uses three one-shot effects. Share the campaign
+// AI_SandCreature and its animation events share the spray. Share the campaign
 // creature bundle's output budget and rollback list for all sidecars.
 static bool ExportSandEffects( assetSet_t &assets, uint64_t &output, idList<idStr> &owned ) {
 	idStr		sounds;
-	const char *names[] = { "sand_move", "sand_move_breach", "sand_spray" };
+	const char *names[] = { "sand_move", "sand_move_breach", "sand_spray", "sand_dive" };
 	for ( const char *name : names ) {
 		idStr		  effect;
 		idList<idStr> samples;
@@ -32,8 +32,9 @@ static bool ExportSandEffects( assetSet_t &assets, uint64_t &output, idList<idSt
 	// danger.shader offsets the mark above the sand. Both shaders
 	// modulate alpha rather than adding light to the surface.
 	idStr		materials;
-	const char *images[] = { "textures/danger/sand_decal1.png", "gfx/effects/wclouda.tga" };
-	for ( int i = 0; i < 2; ++i ) {
+	const char *images[] = { "textures/danger/sand_decal1.png", "gfx/effects/wclouda.tga", "gfx/misc/steam.jpg",
+							 "gfx/sprites/cry_rock_md.tga" };
+	for ( int i = 0; i < 4; ++i ) {
 		assetReference_t ref;
 		idList<byte>	 bytes;
 		idStr			 leaf = images[ i ];
@@ -43,8 +44,11 @@ static bool ExportSandEffects( assetSet_t &assets, uint64_t &output, idList<idSt
 			 !PublishSceneImage( ref, bytes, path, output, owned ) ) {
 			return false;
 		}
-		materials += i ? "jk3/sand/wclouda\n{\n" : "jk3/sand/sand_decal\n{\npolygonOffset\n";
-		materials += "translucent\nnoShadows\ntwoSided\n{\nblend blend\nmap " + path + "\nvertexColor\n}\n}\n";
+		leaf.StripFileExtension( );
+		materials += i ? "jk3/sand/" + leaf + "\n{\n" : idStr( "jk3/sand/sand_decal\n{\npolygonOffset\n" );
+		materials += "translucent\nnoShadows\ntwoSided\n{\n";
+		materials += i == 2 ? "blend add\n" : "blend blend\n";
+		materials += "map " + path + "\nvertexColor\n}\n}\n";
 	}
 	return PublishSceneMedia( "materials/jk3/sand.mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
 		   PublishSceneMedia( "sound/jk3_sand.sndshd", sounds.c_str( ), sounds.Length( ), output, owned );

@@ -1173,6 +1173,11 @@ int mpMapDatabaseHost::NextArena( const idDict &loaded, int gameType, bool objec
 			continue;
 		}
 		const idDict *candidate = MPMapDecl( database.Entry( i )->hostIndex );
+		if ( gameType == GAME_CTF && gameLocal.gameType == GAME_CTF && title == jkx::GAME_JK2 &&
+			 gameLocal.serverInfo.GetBool( "si_jkCTY" ) && loaded.GetBool( "CTY" ) &&
+			 ( !candidate || !candidate->GetBool( "CTY" ) ) ) {
+			continue;
+		}
 		if ( candidate && freeRules &&
 			 !jkx::FreeArenaMP( freeRules, title == jkx::GAME_JK3, candidate->GetBool( "DM" ),
 								candidate->GetBool( "Holocron" ), candidate->GetBool( "JediMaster" ) ) ) {

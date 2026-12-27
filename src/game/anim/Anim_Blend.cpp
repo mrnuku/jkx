@@ -577,9 +577,15 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 				return va( "Skin '%s' not found", token.c_str() );
 			}
 		}
+	} else if ( token == "jkxEffectLower" ) {
+		if ( !src.ReadTokenOnLine( &token ) || token.Icmpn( "fx_", 3 ) ) {
+			return "missing lower-body effect key";
+		}
+		fc.type	  = FC_JKX_EFFECT_LOWER;
+		fc.string = new idStr( token );
 	} else if ( token == "fx" ) {
-// RAVEN BEGIN
-// bdube: use Raven effect system
+		// RAVEN BEGIN
+		// bdube: use Raven effect system
 		fc.type = FC_FX;		
 
 		// Get the effect name
@@ -721,14 +727,14 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line while looking for attack joint";
 		}
-		fc.joint = new idStr( token );		
+		fc.joint = new idStr( token );
 	} else if ( token == "ai_attack_melee" ) {
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line while looking for melee attack name";
 		}
 		fc.type = FC_AI_ATTACK_MELEE;
 		fc.string = new idStr( token );
-	} else if ( token == "guievent" )  {
+	} else if ( token == "guievent" ) {
 		fc.type = FC_GUIEVENT;
 		if( src.ReadTokenOnLine( &token ) ) 
 		{
@@ -736,26 +742,26 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 		}
 	// openQ4: these four took their argument as optional and then played the
 	// command through a NULL string. Refuse the line as the others do.
-	} else if ( token == "speak" )  {
+	} else if ( token == "speak" ) {
 		fc.type = FC_AI_SPEAK;
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line";
 		}
 		fc.string = new idStr( token );
-	} else if ( token == "speak_random" )  {
+	} else if ( token == "speak_random" ) {
 		fc.type = FC_AI_SPEAK_RANDOM;
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line";
 		}
 		fc.string = new idStr( token );
 //MCG - added attachment frame commands
-	} else if ( token == "attachment_hide" )  {
+	} else if ( token == "attachment_hide" ) {
 		fc.type = FC_ACT_ATTACH_HIDE;
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line";
 		}
 		fc.string = new idStr( token );
-	} else if ( token == "attachment_show" )  {
+	} else if ( token == "attachment_show" ) {
 		fc.type = FC_ACT_ATTACH_SHOW;
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line";
@@ -850,64 +856,65 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 
 // RAVEN BEGIN
 // bdube: added for debugging
-struct frameCommandInfo_t frameCommandInfo[FC_COUNT] = {
-	{ "call",					false	},
-	{ "object_call",			false	},
-	{ "event",					false	},
-	{ "eventArgs",				false	},
-	
-	{ "sound",					true	},
-	{ "sound_voice",			true	},
-	{ "sound_voice2",			true	},
-	{ "sound_body",				true	},		
-	{ "sound_body2",			true	},		
-	{ "sound_body3",			true	},		
-	{ "sound_weapon",			true	},
-	{ "sound_item",				true	},		
-	{ "sound_global",			true	},		
-	{ "sound_chatter",			true	},
-	
-	{ "skin",					true	},				
-	{ "trigger",				false	},	
-	{ "direct_damage",			false	},
-	{ "muzzle_flash",			false	},		
-	{ "footstep",				false	},			
-	{ "leftfoot",				false	},			
-	{ "rightfoot",				false	},		
-	{ "enableEyeFocus",			false	},	
-	{ "disableEyeFocus",		false	},	
-	{ "effect",					true	},	
-	{ "disable_gravity",		false	},
-	{ "enable_gravity",			false	},
-	{ "jump",					false	},				
-	{ "enableClip",				false	},		
-	{ "disableClip",			false	},	
-	{ "enableWalkIK",			false   },
-	{ "disableWalkIK",			false	},
-	{ "enableLegIK",			false	},
-	{ "disableLegID",			false	},
-	{ "recordDemo",				false	},
-	{ "aviGame",				false	},	
-	{ "guievent",				false	},
-	
-	{ "ai_enablePain",			false	},
-	{ "ai_disablePain",			false   },
-	{ "ai_enableDamage",		false	},
-	{ "ai_disableDamage",		false   },
-	{ "ai_lockEnemyOrigin",		false	},
-	{ "ai_attack",				false	},
-	{ "ai_attack_melee",		false	},
-	{ "speak",					true	},
-	{ "speak_random",			true	},
-	{ "attachment_hide",		false	},
-	{ "attachment_show",		false	},
-	{ "enableBlinking",			false	},
-	{ "disableBlinking",		false	},
-	{ "enableAutoBlink",		false	},
-	{ "disableAutoBlink",		false	},
+struct frameCommandInfo_t frameCommandInfo[ FC_COUNT ] = {
+	{ "call", false },
+	{ "object_call", false },
+	{ "event", false },
+	{ "eventArgs", false },
+
+	{ "sound", true },
+	{ "sound_voice", true },
+	{ "sound_voice2", true },
+	{ "sound_body", true },
+	{ "sound_body2", true },
+	{ "sound_body3", true },
+	{ "sound_weapon", true },
+	{ "sound_item", true },
+	{ "sound_global", true },
+	{ "sound_chatter", true },
+
+	{ "skin", true },
+	{ "trigger", false },
+	{ "direct_damage", false },
+	{ "muzzle_flash", false },
+	{ "footstep", false },
+	{ "leftfoot", false },
+	{ "rightfoot", false },
+	{ "enableEyeFocus", false },
+	{ "disableEyeFocus", false },
+	{ "effect", true },
+	{ "disable_gravity", false },
+	{ "enable_gravity", false },
+	{ "jump", false },
+	{ "enableClip", false },
+	{ "disableClip", false },
+	{ "enableWalkIK", false },
+	{ "disableWalkIK", false },
+	{ "enableLegIK", false },
+	{ "disableLegID", false },
+	{ "recordDemo", false },
+	{ "aviGame", false },
+	{ "guievent", false },
+
+	{ "ai_enablePain", false },
+	{ "ai_disablePain", false },
+	{ "ai_enableDamage", false },
+	{ "ai_disableDamage", false },
+	{ "ai_lockEnemyOrigin", false },
+	{ "ai_attack", false },
+	{ "ai_attack_melee", false },
+	{ "speak", true },
+	{ "speak_random", true },
+	{ "attachment_hide", false },
+	{ "attachment_show", false },
+	{ "enableBlinking", false },
+	{ "disableBlinking", false },
+	{ "enableAutoBlink", false },
+	{ "disableAutoBlink", false },
 	{ "sound_upper", true },
 	{ "sound_lower", true },
 	{ "sound_upper_weapon", true },
+	{ "jkxEffectLower", true },
 };
 // RAVEN END
 
@@ -985,6 +992,7 @@ static bool FrameCommandIsPresentation( int type ) {
 		case FC_SOUND_CHATTER:
 		case FC_SKIN:
 		case FC_FX:
+		case FC_JKX_EFFECT_LOWER:
 		case FC_FOOTSTEP:
 		case FC_LEFTFOOT:
 		case FC_RIGHTFOOT:
@@ -1029,7 +1037,8 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 			// animations, including gameplay events and AI footstep callbacks.
 			const bool hiddenCampaign = !gameLocal.isMultiplayer && ent && ent->IsHidden( ) &&
 										ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( idActor::Type );
-			if ( !owner.Accepts( upperSound || upperEffect, command.type == FC_SOUND_LOWER, step, hiddenCampaign ) ) {
+			const bool lower = command.type == FC_SOUND_LOWER || command.type == FC_JKX_EFFECT_LOWER;
+			if ( !owner.Accepts( upperSound || upperEffect, lower, step, hiddenCampaign ) ) {
 				continue;
 			}
 
@@ -1139,6 +1148,17 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 					break;
 // RAVEN END
 
+				case FC_JKX_EFFECT_LOWER: {
+					// CG_PlayerAnimEvent plays unbolted creature effects once at
+					// the actor origin. MP uses world Y, SP uses world up.
+					const int axis = jkx::CreatureEffectAxis( gameLocal.isMultiplayer, gameLocal.localClientNum != -1,
+															  gameLocal.isNewFrame, ent->IsHidden( ) );
+					if ( axis >= 0 && ent->GetGameTitle( ) == jkx::GAME_JK3 ) {
+						gameLocal.PlayEffect( ent->spawnArgs, command.string->c_str( ), ent->GetRenderEntity( )->origin,
+											  mat3_identity[ axis ].ToMat3( ) );
+					}
+					break;
+				}
 				case FC_FX: {
 
 					if ( gameLocal.localClientNum == -1 ) {

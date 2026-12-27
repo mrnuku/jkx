@@ -755,8 +755,13 @@ static idStr Session_RetainedPlayerText(const char* text, int maxBytes, int) {
 static idStr Session_RetainedColoredText(const char* text, int maxBytes, int) {
     idStr out(text ? text : ""); out.CapLength(maxBytes); return out;
 }
+struct CampaignSoundWorld {
+    std::vector<std::string> sounds;
+    void PlayShaderDirectly(const char* shader) { sounds.push_back(shader); }
+};
 class idSessionLocal {
 public:
+    CampaignSoundWorld* menuSoundWorld = nullptr;
     idUserInterface *guiActive = nullptr, *guiMainMenu = nullptr, *guiTest = nullptr;
     idUserInterface *guiRetainedHome = nullptr, *guiRetainedTitle = nullptr, *guiRetainedPause = nullptr, *guiRetainedPauseStrogg = nullptr;
     idUserInterface *guiRetainedPauseAwakening = nullptr;
@@ -2912,6 +2917,22 @@ int main() {
         CHECK(s.started.empty());
         page->state["jk.open"]="1";
         page->state["jk.rank"]="3";
+        CampaignSoundWorld audio; s.menuSoundWorld=&audio;
+        page->state["jk.route"]="quit"; s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(s.guiActive==page && audio.sounds.empty());
+        page->state["jk.route"]="rank"; s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(audio.sounds.size()==1 && audio.sounds.back()=="sound/jk3/interface/button1" && s.started.empty());
+        page->state["jk.stage"]="1";
+        page->state["jk.action"]="part"; page->state["jk.tab"]="2";
+        s.HandleRetainedSessionRequest(page,"campaignNew");
+        CHECK(audio.sounds.back()=="sound/jk3/interface/choose_head");
+        page->state["jk.tab"]="1";
+        s.HandleRetainedSessionRequest(page,"campaignNew");
+        CHECK(audio.sounds.back()=="sound/jk3/interface/choose_torso");
+        page->state["jk.stage"]="2"; page->state["jk.action"]="blade";
+        s.HandleRetainedSessionRequest(page,"campaignNew");
+        CHECK(audio.sounds.back()=="jk3/saber_menu/choose_blade");
+        page->state["jk.stage"]="0";
         s.HandleRetainedSessionRequest(page,"campaignNew");
         CHECK(s.started.empty() && gameObject.commands.back()=="jkCreation");
         gameObject.publish = [](idUserInterface* gui) { gui->SetStateBool("jk.ready",true); };
@@ -2923,6 +2944,12 @@ int main() {
         CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="0");
         s.HandleRetainedSessionRequest(page,"campaignNew");
         CHECK(s.started.back()=="jk2/kejim_post" && cvarSystemObject.GetCVarInteger("handicap")==100);
+        page->state["jk.route"]="cancel";
+        s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(page->named.back()=="jkHide" && audio.sounds.back()=="saber_off");
+        page->state["jk.route"]="exit";
+        s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(s.guiActive==s.guiMainMenu && s.guiRetainedHome && s.guiRetainedHome->named.back()=="exitModalShow");
         fileSystemObject.textFiles.clear();
         cvarSystemObject.strings.erase("fs_game");
         cvarSystemObject.strings.erase("cg_hudStyle");

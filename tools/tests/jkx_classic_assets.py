@@ -761,7 +761,8 @@ def check_teams(batch, title, defs):
     for _, image in re.findall(r'^map ("?)(textures/[\w./-]+)\1$', materials, re.M):
         if not (batch / image).stat().st_size:
             raise ValueError(f"Empty team image {image}")
-    for key in ("defer", "colorbar", "mpi_rflag_x", "mpi_bflag_x"):
+    capture = ("mpi_rflag_ys", "mpi_bflag_ys") if title == "jk2" else ()
+    for key in ("defer", "colorbar", "mpi_rflag_x", "mpi_bflag_x", *capture):
         if f"{title}/classic/{key}" not in shaders:
             raise ValueError(f"Missing Classic team material {title}/{key}")
         if "colored" not in materials.split(f"{title}/classic/{key}\n", 1)[1].split("}", 1)[0].splitlines():

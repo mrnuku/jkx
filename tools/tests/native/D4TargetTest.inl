@@ -1,4 +1,15 @@
 #include "src/game/jkx/mp/ArenaVoteTargets.h"
+#include "src/game/jkx/mp/ArenaSpecial.h"
+
+static_assert( jkx::CaptureArenaMP( jkx::gameVariant_t::JK2MP, true, true, true ) );
+static_assert( !jkx::CaptureArenaMP( jkx::gameVariant_t::JK2MP, true, true, false ) );
+static_assert( !jkx::CaptureArenaMP( jkx::gameVariant_t::JK2MP, true, false, true ) );
+static_assert( !jkx::CaptureArenaMP( jkx::gameVariant_t::JK3MP, true, true, true ) );
+static_assert( jkx::YsalamiriMP( false, true, true, false ) );
+static_assert( jkx::YsalamiriMP( false, true, false, true ) );
+static_assert( !jkx::YsalamiriMP( false, true, false, false ) );
+static_assert( !jkx::YsalamiriMP( false, false, true, false ) );
+static_assert( jkx::YsalamiriMP( true, false, false, false ) );
 
 static_assert( jkx::VoteSelectorsMP( false, true, false, 1, false ).rules == 1 );
 static_assert( jkx::VoteSelectorsMP( true, true, false, 2, true ).rules == 2 );

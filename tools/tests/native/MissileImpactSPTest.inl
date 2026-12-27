@@ -1,5 +1,12 @@
 #include "../../../src/game/jkx/sp/weapon/MissileImpact.h"
 
+static_assert( jkx::MissileBounceAllowedSP( false, false, false ) );
+static_assert( !jkx::MissileBounceAllowedSP( true, false, false ) );
+static_assert( jkx::MissileBounceAllowedSP( true, true, false ) );
+static_assert( !jkx::MissileBounceAllowedSP( false, false, true ) );
+static_assert( !jkx::MissileBounceAllowedSP( false, true, true ) );
+static_assert( !jkx::MissileBounceAllowedSP( true, true, true ) );
+
 static_assert( !jkx::GuardFacesMissileSP( 0.2f ) );
 static_assert( jkx::GuardFacesMissileSP( 0.201f ) );
 static_assert( jkx::GuardDrawBoundJK3SP( 0 ) == 1 );

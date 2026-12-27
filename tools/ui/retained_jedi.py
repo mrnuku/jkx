@@ -11,6 +11,11 @@ def new_game(doc):
     doc.state["jk.rank"] = {"type": "number", "initial": 1}
     doc.state["jk.stage"] = {"type": "number", "initial": 0}
     doc.session("campaignNew", "campaignNew")
+    doc.session("campaignMenu", "campaignMenu")
+    doc.state["jk.route"] = {"type": "string", "initial": ""}
+    for route in ("loadGame", "settings", "controls", "exit", "back", "cancel"):
+        doc.events["jk-" + route] = [{"op": "setState", "values": {"jk.route": route}},
+                                     {"op": "action", "action": "campaignMenu"}]
     for event, changes in (("jkShow", {"jk.open": True}), ("jkHide", {"jk.open": False}),
                            ("jkOutcast", {"jk.academy": False}), ("jkAcademy", {"jk.academy": True})):
         doc.events[event] = [{"op": "setState", "values": changes}]
@@ -25,6 +30,37 @@ def new_game(doc):
         art = picture(node, "", {**props, "pointer-events": keyword("none")}, fit="fill")
         doc.bind(node + ".image", node, "image", _sel(visible, path, ""))
         return art
+
+    def navigation(title, page, show):
+        # The first-run Academy page moves the standard row to the side strips.
+        ja = title == "jk3"
+        positions = ([(170, 16), (340, 16), (502, 16)] if page != "new" else
+                     [(36, 310), (456, 212), (456, 310)] if ja else [(245, 115), (375, 115), (505, 115)])
+        positions.append((255 if ja else 115, 444))
+        nodes = []
+        for i, (route, (x, y)) in enumerate(zip(("loadGame", "controls", "settings", "exit"), positions)):
+            name = f"{title}-{page}-{route}"
+            key = "#str_" + str((91209402 if ja else 90069402) + i * 2)
+            glyph = image(name + "-glow", "q4-decl/" + title + "/controls/menu_buttonback",
+                          {**FULL, "opacity": number(0)}, show)
+            ink = [1, .682, 0, 1] if ja else [.64, .65, 1, 1]
+            caption = label(name + "-title", key, {**FULL, **typeface("profont", 20, 36, ink),
+                            "text-align": keyword("center"), "pointer-events": keyword("none")})
+            layers = [glyph, caption]
+            if ja and page == "new" and i < 3:
+                layers.append(label(name + "-echo", key, {**rect(-8 if i == 1 else 0, -18, 146 if i == 1 else 130, 24),
+                              **typeface("profont", 14, 30, [.79, .64, .22, .2]), "opacity": number(0),
+                              "text-align": keyword("center"), "pointer-events": keyword("none")}))
+            states = {}
+            for state in ("default", "hover", "focus", "pressed", "disabled"):
+                hot = state in ("hover", "focus", "pressed")
+                states[state] = [(glyph["id"], "opacity", number(1 if hot else 0)),
+                                 (caption["id"], "color", colour([1, 1, 1, 1] if hot else ink))]
+                if len(layers) == 3:
+                    states[state].append((layers[2]["id"], "opacity", number(1 if hot else 0)))
+            nodes.append(group(name, rect(x, y, 130, 24), layers, control={
+                "role": "button", "label": key, "event": "jk-" + route, "states": doc.states(name, states)}))
+        return nodes
 
     panels = []
     for ja in (False, True):
@@ -61,7 +97,8 @@ def new_game(doc):
                 marker = image(ident + "-selected", prefix + "menu_buttonback2", FULL,
                                _and(show, _eq(_s("jk.rank"), rank)))
                 children.insert(1, marker)
-                doc.events[event] = [{"op": "setState", "values": {"jk.rank": rank}}]
+                doc.events[event] = [{"op": "setState", "values": {"jk.rank": rank, "jk.route": "rank"}},
+                                     {"op": "action", "action": "campaignMenu"}]
             states = doc.states(ident, {
                 state: [(bg["id"], "opacity", number(1 if hot else .55)),
                         (text["id"], "color", colour([1, 1, 1, 1] if hot else ink))]
@@ -74,8 +111,9 @@ def new_game(doc):
         for rank, y in enumerate((196, 243, 289, 335) if ja else (200, 240, 280, 320)):
             box = (225, y, 190, 40) if ja else (250, y, 250, 40)
             nodes.append(button("rank" + str(rank), f"#str_{989938 + rank}", box, title + "Rank" + str(rank), rank))
-        nodes.append(button("back", "#str_230045", (59, 444, 130, 24), "jkHide"))
-        other = button("switch", "#str_989944" if ja else "#str_989945", (224, 444, 192, 24),
+        nodes.extend(navigation(title, "new", show))
+        nodes.append(button("back", "#str_230045", (59 if ja else 255, 444, 130, 24), "jk-cancel"))
+        other = button("switch", "#str_989944" if ja else "#str_989945", (224, 408, 192, 24),
                        "jkOutcast" if ja else "jkAcademy")
         other["properties"]["display"] = keyword("none")
         doc.bind(title + ".switch", other["id"], "display", _sel(_s("jk.both"), "block", "none"))
@@ -85,14 +123,14 @@ def new_game(doc):
                                          "margin-left": length(-480), "overflow": keyword("hidden")}, nodes)
         panels.append(group(title + "-new", {**FULL, "display": keyword("none"),
                                              "background-color": colour([0, 0, 0, 1])}, [frame],
-                            modal={"initialFocus": title + "-rank1", "back": "jkHide"}))
+                            modal={"initialFocus": title + "-rank1", "back": "jk-cancel"}))
         doc.bind(title + ".visible", title + "-new", "display", _sel(show, "block", "none"))
-    panels.extend(_creation(doc, rect, image))
+    panels.extend(_creation(doc, rect, image, navigation))
     doc.bind("jk.opened", "jk-campaign", "display", _sel(opened, "block", "none"))
     return group("jk-campaign", {**FULL, "display": keyword("none")}, panels)
 
 
-def _creation(doc, rect, image):
+def _creation(doc, rect, image, navigation):
     """ui/character.menu and ui/saber.menu before a player exists."""
     for name in ("family", "tab", "first", "hilt", "blade", "option", *[f"chosen{i}" for i in range(4)]):
         doc.state["jk." + name] = {"type": "number", "initial": 0}
@@ -147,13 +185,14 @@ def _creation(doc, rect, image):
             for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
         })
         return group(name, props, [glow, *content], control={"role": "button", "label": key, "states": states,
-                                                           "event": name if action else "jkReturnRank"})
+                                                           "event": name if action else "jk-back"})
 
     def page(name, stage, art, children, focus, back):
         show = _and(_s("jk.open"), _and(_s("jk.academy"), _eq(_s("jk.stage"), stage)))
         directory = "hud/player/" if stage == 1 else "saber_menu/"
         nodes = [image(f"{name}-art{i}", "q4-decl/jk3/" + directory + material, rect(*box), show)
                  for i, (material, *box) in enumerate(art)]
+        nodes.extend(navigation("jk3", name, show))
         frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                          "margin-left": length(-480), "overflow": keyword("hidden")}, nodes + children)
         doc.bind(name + ".visible", name, "display", _sel(show, "block", "none"))
@@ -192,7 +231,7 @@ def _creation(doc, rect, image):
     creation = page("jaden", 1, [("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
                                 ("menu_side_text_right", 480, 0, 160, 480), ("charmenu", 0, 0, 640, 480),
                                 *boxes, ("menu_blendbox", 100, 54, 440, 16), ("charmenu_bottom", 320, 360, 320, 120)],
-                    character, "jaden-species", "jkReturnRank")
+                    character, "jaden-species", "jk-back")
     hilt = {"id": "weapon-hilt", "type": "model", "properties": {**rect(12, 240, 615, 170),
                                                               "pointer-events": keyword("none")},
             "scene": {"parts": [{"model": _s("jk.hiltModel")}], "campaignBlade": _s("jk.blade"),

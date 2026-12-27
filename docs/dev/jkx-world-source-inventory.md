@@ -5271,3 +5271,7 @@ The retail emitter picks a model per piece, including delayed births. The conver
 ### XL260 Classic previews and actor dispatch
 
 The native converter now imports cinematics/tiny_tractor_beam and ships/tractor_beam with the authored nightbeam gradient. Three SP runners on t1_sour and t3_byss use the smaller graph. The SP lengths contract from 486 or 9732 to one over two seconds. Only the Academy server variant requests a 16384-unit solid trace on the client. Locked effects use the attachment axis and free particles retain their birth basis. Non-impact model emitters also need simulation updates. CylinderTraceXL checks caching and mode separation. Check moving attachments, portal boundaries and repeated views live.
+
+### XL270 Classic navigation and creature effects
+
+The Academy sand effect bank now exports the authored animation spray and dive dependencies alongside the existing attack effects, with separate decal, alpha and additive material paths. Check the lower animation frames against the steam, rock and sound graphs. This does not establish general portal, scheduler or emitter parity.

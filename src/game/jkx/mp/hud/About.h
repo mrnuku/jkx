@@ -13,7 +13,7 @@ enum class pausePopup_t {
 // The PC cvarFloatList values are sparse. Siege and Saga ride the team
 // transport, but each has a different caption and score-limit mask.
 constexpr int AboutGameTypeMP( gameType_t type, bool academy, bool objective, bool powerDuel, bool holocron,
-							   bool master ) {
+							   bool master, bool capture = false ) {
 	switch ( type ) {
 		case GAME_DM:
 			return holocron ? 1 : master ? 2 : 0;
@@ -23,7 +23,7 @@ constexpr int AboutGameTypeMP( gameType_t type, bool academy, bool objective, bo
 		case GAME_TDM:
 			return ( academy ? 6 : 5 ) + int( objective );
 		case GAME_CTF:
-			return academy ? 8 : 7;
+			return academy || capture ? 8 : 7;
 		default:
 			return -1;
 	}

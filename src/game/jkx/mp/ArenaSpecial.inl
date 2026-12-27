@@ -7,6 +7,19 @@ namespace jkx {
 static idCVar si_jkRules( "si_jkRules", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_MAPLATCH,
 						  "Casual FFA rules: 0 normal, 1 Holocron, 2 Jedi Master", 0, 2 );
 
+static idCVar si_jkCTY( "si_jkCTY", "0", CVAR_GAME | CVAR_SERVERINFO | CVAR_BOOL | CVAR_MAPLATCH,
+						"Outcast Capture the Ysalamiri on supported CTF arenas" );
+
+bool CaptureYsalamiriMP( ) {
+	if ( gameLocal.gameType != GAME_CTF || gameLocal.GameVariant( ) != gameVariant_t::JK2MP ||
+		 !gameLocal.serverInfo.GetBool( "si_jkCTY" ) || gameLocal.serverInfo.GetBool( "si_managedMatch" ) ||
+		 gameLocal.serverInfo.GetInt( "si_arenaCampaign" ) > 0 ) {
+		return false;
+	}
+	const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	return map && CaptureArenaMP( gameLocal.GameVariant( ), true, map->GetBool( "CTF" ), map->GetBool( "CTY" ) );
+}
+
 static arenaSpecial_t ActiveSpecialRulesMP( ) {
 	if ( !gameLocal.isMultiplayer || gameLocal.gameType != GAME_DM || !gameLocal.serverInfo.GetInt( "si_jkRules" ) ||
 		 ( gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" ) ) ) {

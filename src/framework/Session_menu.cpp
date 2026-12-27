@@ -9253,7 +9253,8 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
         if ( retainedSubpageFrom != NULL ) return;
 		const bool campaign = !idStr::Icmp( request, "campaigns" );
 		const bool newGame	= !idStr::Icmp( request, "campaignNew" );
-		if ( ( campaign || newGame ) && !idStr::Icmp( gui->Name( ), RETAINED_SINGLEPLAYER_GUI ) &&
+		const bool menu		= !idStr::Icmp( request, "campaignMenu" );
+		if ( ( campaign || newGame || menu ) && !idStr::Icmp( gui->Name( ), RETAINED_SINGLEPLAYER_GUI ) &&
 			 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 			 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
 			const bool outcast = fileSystem->ReadFile( "maps/jk2/kejim_post.proc", NULL ) > 0;
@@ -9274,7 +9275,73 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 			if ( !gui->State( ).GetBool( "jk.open" ) || rank < 0 || rank > 3 || !( jaden ? academy : outcast ) ) {
 				return;
 			}
+			const int stage = gui->State( ).GetInt( "jk.stage" );
+			if ( stage < 0 || stage > 2 || ( !jaden && stage ) ) {
+				return;
+			}
+			if ( menu ) {
+				const idStr route	   = gui->State( ).GetString( "jk.route" );
+				const bool	leave	   = route == "exit";
+				const bool	back	   = ( stage == 1 && route == "back" ) || ( !stage && route == "cancel" );
+				const bool	selectRank = !stage && route == "rank";
+				if ( !back && !leave && !selectRank && route != "loadGame" && route != "settings" &&
+					 route != "controls" ) {
+					return;
+				}
+				if ( menuSoundWorld ) {
+					const char *off	   = jaden ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
+					const char *button = jaden ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
+					menuSoundWorld->PlayShaderDirectly( leave || ( back && !jaden ) ? off
+														: back						? "sound/jk3/interface/esc"
+																					: button );
+				}
+				if ( selectRank ) {
+					return;
+				}
+				if ( back ) {
+					gui->HandleNamedEvent( stage ? "jkReturnRank" : "jkHide" );
+					return;
+				}
+				// saber.menu commits the saber draft before leaving for any sibling page.
+				if ( stage == 2 ) {
+					gui->SetStateString( "jk.action", "escape" );
+					game->HandleMainMenuCommands( "jkCreation", gui );
+				}
+				gui->HandleNamedEvent( "jkHide" );
+				ReturnRetainedSinglePlayerHome( );
+				if ( guiRetainedHome && guiActive == guiMainMenu ) {
+					if ( leave ) {
+						guiRetainedHome->HandleNamedEvent( "exitModalShow" );
+					} else if ( route == "controls" ) {
+						OpenRetainedControlsRoute( );
+					} else {
+						HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );
+					}
+				}
+				return;
+			}
 			if ( jaden ) {
+				if ( menuSoundWorld ) {
+					const idStr action = gui->State( ).GetString( "jk.action" );
+					const char *sound  = "sound/jk3/interface/button1";
+					if ( stage == 1 && action == "part" ) {
+						// character.menu deliberately uses the head cue for lower skins too.
+						sound = gui->State( ).GetInt( "jk.tab" ) == 1 ? "sound/jk3/interface/choose_torso"
+																	  : "sound/jk3/interface/choose_head";
+					} else if ( stage == 1 && action == "tint" ) {
+						sound = "sound/jk3/interface/choose_color";
+					} else if ( stage == 1 && action == "scroll" ) {
+						sound = NULL;
+					} else if ( stage == 2 ) {
+						sound = action == "hilt"	? "jk3/saber_menu/choose_hilt"
+								: action == "blade" ? "jk3/saber_menu/choose_blade"
+								: action == "begin" ? NULL
+													: "sound/jk3/interface/esc";
+					}
+					if ( sound ) {
+						menuSoundWorld->PlayShaderDirectly( sound );
+					}
+				}
 				gui->SetStateBool( "jk.ready", false );
 				game->HandleMainMenuCommands( "jkCreation", gui );
 				if ( !gui->State( ).GetBool( "jk.ready" ) ) {

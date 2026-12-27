@@ -695,7 +695,7 @@ static idStr			   sessionProfile[ MAX_CLIENTS ];
 
 int jkx::SessionRulesMP( ) {
 	return SessionRulesMP( rvDuelGameState::PowerDuel( ), gameLocal.mpGame.ObjectiveRoundMP( ), HolocronMP( ),
-						   JediMasterMP( ) );
+						   JediMasterMP( ), CaptureYsalamiriMP( ) );
 }
 
 jkx::saberSession_t jkx::SessionIdentityMP( int slot ) {
@@ -4405,6 +4405,13 @@ void jkx::viewTint_t::Draw( int now, bool thirdPerson, bool raging, bool recover
 	DrawStatusTint( 0, 0, 0.7f, absorb.Update( now, absorbing, thirdPerson ) * 0.5f );
 	DrawStatusTint( 0, 0.7f, 0, protect.Update( now, protecting, thirdPerson ) * 0.5f );
 	DrawStatusTint( 0.7f, 0.7f, 0, ysalamiri.Update( now, carrying, thirdPerson ) * 0.5f );
+}
+
+bool jkxMultiplayerPlayer::HasYsalamiri( ) const {
+	const bool red	= PowerUpActive( POWERUP_CTF_MARINEFLAG );
+	const bool blue = PowerUpActive( POWERUP_CTF_STROGGFLAG );
+	return jkx::YsalamiriMP( jkx::TimedPowerupActiveMP( gameLocal.time, ysalamiriUntil ),
+							 ( red || blue ) && jkx::CaptureYsalamiriMP( ), red, blue );
 }
 
 void jkxMultiplayerPlayer::DrawScreenTintsMP( bool thirdPerson ) {

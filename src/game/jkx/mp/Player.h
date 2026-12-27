@@ -569,9 +569,7 @@ public:
 		return index >= 0 && index < 4 ? timers[ index ] : 0;
 	}
 
-	bool HasYsalamiri( ) const {
-		return jkx::TimedPowerupActiveMP( gameLocal.time, ysalamiriUntil );
-	}
+	bool HasYsalamiri( ) const;
 
 	bool HasEnlightenment( bool dark ) const {
 		return jkx::TimedPowerupActiveMP( gameLocal.time, dark ? darkUntil : lightUntil );

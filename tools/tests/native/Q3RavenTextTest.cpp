@@ -858,8 +858,13 @@ void TestArena( ) {
 	const char ctf[] = "{ map \"mp/ctf1\" longname \"Drop Zone\" type \"ctf cty\" }";
 	arena_t	   flags;
 	Check( ReadArena( ctf, sizeof( ctf ) - 1, "mp/ctf1", true, flags ) && flags.ctf && !flags.team &&
-			   !flags.deathmatch && !arena.ctf,
+			   !flags.deathmatch && !arena.ctf && !flags.cty,
 		   "CTF mode registration" );
+	const char capture[] = "{ map \"ctf_test\" longname \"Test\" type \"ctf cty\" }";
+	arena_t	   outcastFlags;
+	Check( ReadArena( capture, sizeof( capture ) - 1, "ctf_test", false, outcastFlags ) && outcastFlags.ctf &&
+			   outcastFlags.cty,
+		   "Outcast capture modes" );
 	const char route[] = "levelflags 3\r\n0 0 0.000000 (10 -12 24.125) { 2-1 1-0 } 49.875000\r\n"
 						 "1 16384 0 (60 -12 24.125) { } 10\r\n2 65536 8 (70 -12 24.125) { 0 } 0\r\n";
 	Check( ReadBotRoute( route, sizeof( route ) - 1, arena ) && arena.levelFlags == 3 && arena.pointCount == 3 &&
@@ -928,6 +933,12 @@ void TestRavenClip( ) {
 	};
 
 	sample_t sample;
+	Check( jkx::CreatureEffectAxis( false, true, true, false ) == 2 &&
+			   jkx::CreatureEffectAxis( true, true, true, false ) == 1 &&
+			   jkx::CreatureEffectAxis( true, false, true, false ) == -1 &&
+			   jkx::CreatureEffectAxis( true, true, false, false ) == -1 &&
+			   jkx::CreatureEffectAxis( false, true, true, true ) == -1,
+		   "Unbolted Academy creature effects must use SP up or MP world Y on a single visible client update" );
 	// Either the torso or the legs can be the source of a full-body sync.
 	// The disabled copy must only contribute its own part's sound.
 	for ( bool fromLegs : { false, true } ) {

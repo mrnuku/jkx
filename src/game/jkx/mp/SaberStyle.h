@@ -50,8 +50,8 @@ struct saberStyle_t {
 };
 
 // Native DM and Team DM each host several separate Raven gametypes.
-constexpr int SessionRulesMP( bool powerDuel, bool objective, bool holocron, bool master ) {
-	return powerDuel ? 1 : objective ? 2 : holocron ? 3 : master ? 4 : 0;
+constexpr int SessionRulesMP( bool powerDuel, bool objective, bool holocron, bool master, bool capture = false ) {
+	return powerDuel ? 1 : objective ? 2 : holocron ? 3 : master ? 4 : capture ? 5 : 0;
 }
 
 // Raven G_InitWorldSession discards preferences when the rules change. Latch

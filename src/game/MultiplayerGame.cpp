@@ -14804,6 +14804,19 @@ void idMultiplayerGame::ExecuteVote( void ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
 		return;
 	}
+	if ( vote == VOTE_GAMETYPE && ( voteValue == "CTY" || voteValue == "CaptureTheFlag" ) ) {
+		const bool	capture = voteValue == "CTY";
+		const char *arena	= VoteCaptureMapMP( capture );
+		if ( !arena ) {
+			return;
+		}
+		si_map.SetString( arena );
+		si_gameType.SetString( MPGameTypeName( GAME_CTF ) );
+		CommitVoteSelectorsMP( MPGameTypeName( GAME_CTF ), jkx::NORMAL_DM, false, capture );
+		CorrectDuelVoteLimit( MPGameTypeName( GAME_CTF ) );
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
+		return;
+	}
 	const bool powerDuel	= voteValue == "PowerDuel";
 	const bool duelSelector = vote == VOTE_GAMETYPE && ( powerDuel || voteValue == "Duel" ) &&
 							  gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
@@ -29443,6 +29456,19 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 			}
 			// A packed TDM index cannot distinguish the objective modes
 			// or a return to Team FFA. The server chooses the actual map.
+			if ( !academyVote && !idStr::Cmp( szArg2, "8" ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "CTY" );
+				return;
+			}
+			if ( !academyVote && !idStr::Cmp( szArg2, "7" ) && jkx::CaptureYsalamiriMP( ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "CaptureTheFlag" );
+				return;
+			}
+			if ( academyVote && !idStr::Cmp( szArg2, "9" ) ) {
+				// Raven G_RegisterCvars rejects CTY on restart and selects FFA.
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "FFA" );
+				return;
+			}
 			if ( !academyVote && !idStr::Cmp( szArg2, "6" ) ) {
 				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "Saga" );
 				return;
@@ -30297,6 +30323,17 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 				const int	first = gameLocal.gameTitle == jkx::GAME_JK2 ? 90069603 : 91209603;
 				const char *mode  = common->GetLocalizedString( va( "#str_%d", first + freeRules ) );
 				ClientStartVote( clientNum, va( common->GetLocalizedString( "#str_104258" ), mode ) );
+				break;
+			}
+			const bool capture = !idStr::Cmp( value, "CTY" );
+			if ( capture || !idStr::Cmp( value, "CaptureTheFlag" ) ) {
+				if ( !VoteCaptureMapMP( capture ) ) {
+					gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41801" );
+					return;
+				}
+				ServerStartVote( clientNum, voteIndex, value );
+				const char *label = common->GetLocalizedString( capture ? "#str_90069610" : "#str_90069609" );
+				ClientStartVote( clientNum, va( common->GetLocalizedString( "#str_104258" ), label ) );
 				break;
 			}
 			const bool power = !idStr::Cmp( value, "PowerDuel" );

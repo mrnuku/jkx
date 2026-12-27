@@ -9491,6 +9491,9 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	}
 	if ( arena.ctf ) {
 		decl += "\"CTF\" \"1\"\n";
+		if ( arena.cty ) {
+			decl += "\"CTY\" \"1\"\n";
+		}
 	}
 	if ( arena.saga ) {
 		decl += "\"Saga\" \"1\"\n";

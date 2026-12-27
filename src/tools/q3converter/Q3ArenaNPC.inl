@@ -244,6 +244,23 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 		if ( beast ) {
 			BeastCues( model, root, samples, shaders, fields );
 		}
+		if ( rig == "rancor" ) {
+			// The mutant includes the same cinematic footsteps. Keep one
+			// declaration for both profiles in this scene's export.
+			const idStr quake = outputNamespace.Assets( "effects" ) + scene + "_quake_smaller";
+			const idStr file  = quake + ".fx";
+			if ( owned.FindIndex( file ) < 0 ) {
+				idStr graph = "effect " + quake + "\n{\n";
+				if ( !ReadExplosionShake( assets, "effects/env/quake_smaller.efx", graph ) ) {
+					return false;
+				}
+				graph += "}\n";
+				if ( !PublishSceneMedia( file, graph.c_str( ), graph.Length( ), output, owned ) ) {
+					return false;
+				}
+			}
+			fields += "\"fx_quake_smaller\" \"" + quake + "\"\n";
+		}
 		for ( int i = 0; i < samples.GetNumKeyVals( ); ++i ) {
 			const idKeyValue *entry = samples.GetKeyVal( i );
 			assetReference_t  sample;
@@ -799,7 +816,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( campaign && model == "sand_creature" ) {
 		decl += "\"fx_sand_move\" \"effects/jk3/sand/sand_move.fx\"\n"
 				"\"fx_sand_move_breach\" \"effects/jk3/sand/sand_move_breach.fx\"\n"
-				"\"fx_sand_spray\" \"effects/jk3/sand/sand_spray.fx\"\n";
+				"\"fx_sand_spray\" \"effects/jk3/sand/sand_spray.fx\"\n"
+				"\"fx_sand_dive\" \"effects/jk3/sand/sand_dive.fx\"\n";
 	}
 	decl += fields;
 	decl += "\"model\" \"" + media->model + "\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";

@@ -38,11 +38,12 @@ static idStr AboutValueMP( const idDict &page, int row, int type ) {
 
 static void DrawPausePopupMP( const jkx::controls_t &state, int time ) {
 	const bool about = state.popup == jkx::pausePopup_t::ABOUT;
-	const int  type =
-		about ? jkx::AboutGameTypeMP( gameLocal.gameType, state.academy,
-									  gameLocal.gameType == GAME_TDM && gameLocal.mpGame.ObjectiveRoundMP( ),
-									  rvDuelGameState::PowerDuel( ), jkx::HolocronMP( ), jkx::JediMasterMP( ) )
-			  : -1;
+	const int type = about
+						 ? jkx::AboutGameTypeMP( gameLocal.gameType, state.academy,
+												 gameLocal.gameType == GAME_TDM && gameLocal.mpGame.ObjectiveRoundMP( ),
+												 rvDuelGameState::PowerDuel( ), jkx::HolocronMP( ),
+												 jkx::JediMasterMP( ), jkx::CaptureYsalamiriMP( ) )
+						 : -1;
 	const idDict &page	= *state.page;
 	const int	  count = page.GetInt( about ? "about_count" : "vote_count" );
 	for ( int i = 0; i < count; ++i ) {

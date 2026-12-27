@@ -716,6 +716,8 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
             images.update(player + leaf for leaf in ("configforce.jpg", "custom_mp_default.jpg", "saberonly.jpg",
                                                        "menu_blendbox_base.jpg"))
             images.update(f"textures/jk3/player_setup/scrollbar_arrow_{side}.tga" for side in ("left", "right"))
+        if title == "jk2":
+            images.update(f"textures/jk2/classic/mpi_{side}flag_ys.tga" for side in ("r", "b"))
         images.update(f"textures/{title}/classic/{file}" for file in
                       ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
         images.update((f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",

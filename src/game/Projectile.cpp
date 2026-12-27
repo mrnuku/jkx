@@ -26,6 +26,7 @@
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/Explosive.h"
 #include "jkx/common/weapon/MissileBounce.h"
+#include "jkx/sp/weapon/MissileImpact.h"
 #include "jkx/mp/ObjectTrajectory.h"
 #include "jkx/weapon/TurretBolt.h"
 #include "jkx/mp/MissileLaunch.inl"
@@ -1319,18 +1320,19 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const idDict *impactDamageDef =
 		damageDefName && damageDefName[ 0 ] ? gameLocal.FindEntityDefDict( damageDefName, false ) : NULL;
 	// FL_SHIELDED can also be toggled directly by a campaign script.
-	// Heavy missiles bypass ordinary shields, but not the ion cannon below.
-	const bool sentryShield = jk2 && ent->spawnArgs.GetBool( "sentry_shielded" ) &&
-							  spawnArgs.GetBool( "shield_reflectable" ) &&
-							  ( !impactDamageDef || !impactDamageDef->GetBool( "filter_heavy" ) );
+	const bool sentryShield =
+		jk2 && ent->spawnArgs.GetBool( "sentry_shielded" ) && spawnArgs.GetBool( "shield_reflectable" );
 	const bool lightBolt	= IsType( jkxBoltProjectile::GetClassType( ) );
 	// G_MissileImpact checks the shielded ion cannon after the heavy-weapon
 	// exception, so even explosive shots reflect here.
 	const bool ionShield = jk2 && ent->IsType( jkxIonCannon::Type ) &&
 						   static_cast<jkxIonCannon *>( ent )->Shielded( ) &&
 						   static_cast<jkxIonCannon *>( ent )->HitShield( spawnArgs );
-	if ( ionShield || ( !gas && ( sentryShield || ( forceField && lightBolt ) ) &&
-						spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) ) {
+	const bool bounceAllowed = !jk2 || !impactDamageDef ||
+							   jkx::MissileBounceAllowedSP( impactDamageDef->GetBool( "filter_heavy" ), ionShield,
+															impactDamageDef->GetBool( "demp" ) );
+	if ( bounceAllowed && ( ionShield || ( !gas && ( sentryShield || ( forceField && lightBolt ) ) &&
+										   spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) ) ) {
 		const int	 reflections  = spawnArgs.GetInt( "shield_reflections" );
 		const idVec3 normal		  = collision.c.normal;
 		const float	 normalLength = normal.LengthSqr( );
@@ -1439,7 +1441,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			bounce = !projectileFlags.detonate_on_bounce;
 		}
 
-		if ( bounce ) {
+		if ( bounce && bounceAllowed ) {
 			if ( bounceCount != -1 ) {
 				bounceCount--;
 			}
@@ -1535,7 +1537,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 					actualHitEnt->Damage( this, owner, dir, damageDefName, damagePower, CLIPMODEL_ID_TO_JOINT_HANDLE( collision.c.id ) );
 				}
 			}
-			return false;		
+			return false;
 		}
 	}
 

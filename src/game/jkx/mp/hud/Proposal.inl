@@ -61,6 +61,7 @@ static void LoadProposal( ) {
 			continue;
 		}
 		if ( VoteModeMP( variant, mode ) != voteModeMP_t::INVALID ||
+			 ( variant == gameVariant_t::JK2MP && mode == 8 && ProposalCaptureMP( true ) ) ||
 			 ( ( mode == 1 || mode == 2 ) && ProposalFreeModeMP( mode ) ) ||
 			 ( variant == gameVariant_t::JK3MP && ( mode == 4 || ( mode == 7 && ProposalTeamModeMP( true ) ) ) ) ) {
 			controls.proposalModes.Append( mode );

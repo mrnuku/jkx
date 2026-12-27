@@ -564,10 +564,14 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				output += " generatedNormal";
 			}
 		}
-		if ( boltPulse && idStr( fields.GetString( "flags" ) ).Find( "usePhysics", false ) >= 0 ) {
+		const bool sandDive = movement && !idStr::Icmp( name, "sand_dive" );
+		if ( ( boltPulse || sandDive ) && idStr( fields.GetString( "flags" ) ).Find( "usePhysics", false ) >= 0 ) {
 			range_t bounce;
 			if ( !bounce.Read( fields, "bounce" ) ) {
 				return false;
+			}
+			if ( sandDive ) {
+				output += " ravenImpact";
 			}
 			output += " impact { bounce " + bounce.Format( ) + " }";
 		}
@@ -2135,8 +2139,14 @@ struct animationSound_t {
 	bool  globalVoice;
 };
 
+struct creatureEffects_t {
+	const idDict &counts;
+	const idDict &first;
+	idDict		  frames;
+};
+
 static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds,
-								 bool outcast = false, bool arena = false ) {
+								 bool outcast = false, bool arena = false, creatureEffects_t *effects = NULL ) {
 	idList<byte> events;
 	if ( !Source( assets, path, events ) ) {
 		return false;
@@ -2161,6 +2171,24 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 			}
 		} else if ( clip == "UPPEREVENTS" || clip == "LOWEREVENTS" ) {
 			upper = clip == "UPPEREVENTS";
+			continue;
+		}
+		if ( effects && lex.CheckTokenString( "AEV_EFFECT" ) ) {
+			// Rancor and sand creature author unbolted, guaranteed lower
+			// effects. Index independently from sounds on the same pose.
+			const int offset = lex.ParseInt( );
+			idToken	  graph;
+			if ( upper || offset < 0 || offset >= idMath::Abs( effects->counts.GetInt( clip ) ) ||
+				 !lex.ReadToken( &graph ) || !lex.ExpectTokenString( "0" ) || !lex.ExpectTokenString( "0" ) ||
+				 lex.HadError( ) ||
+				 ( graph.Icmp( "env/quake_smaller.efx" ) && graph.Icmp( "env/sand_spray.efx" ) &&
+				   graph.Icmp( "env/sand_dive.efx" ) ) ) {
+				common->Warning( "jkxQ3Convert: unsupported creature effect in %s: %s", path, line.c_str( ) );
+				return false;
+			}
+			idStr leaf;
+			graph.ExtractFileBase( leaf );
+			effects->frames.Set( va( "%d", effects->first.GetInt( clip ) + offset ), "fx_" + leaf );
 			continue;
 		}
 		const bool channel = !outcast && lex.CheckTokenString( "AEV_SOUNDCHAN" );
@@ -2250,18 +2278,21 @@ static void AppendRigFrames( const idDict &bank, const char *part, int start, in
 		const int		  offset = atoi( cue->GetKey( ) ) - start;
 		if ( offset >= 0 && offset < idMath::Abs( frames ) ) {
 			const int frame = frames < 0 ? -frames - offset : offset + 1;
-			commands += va( "frame %d sound_%s %s\n", frame, part, cue->GetValue( ).c_str( ) );
+			commands += va( "frame %d %s %s\n", frame, part, cue->GetValue( ).c_str( ) );
 		}
 	}
 }
 
 static void RigFrameCommands( const idDict &counts, const idDict &first, const idDict &upper, const idDict &lower,
-							  idDict &commands ) {
+							  idDict &commands, const idDict *effects = NULL ) {
 	for ( int i = 0; i < counts.GetNumKeyVals( ); ++i ) {
 		const idStr &clip = counts.GetKeyVal( i )->GetKey( );
 		idStr		 block;
-		AppendRigFrames( upper, "upper", first.GetInt( clip ), counts.GetInt( clip ), block );
-		AppendRigFrames( lower, "lower", first.GetInt( clip ), counts.GetInt( clip ), block );
+		AppendRigFrames( upper, "sound_upper", first.GetInt( clip ), counts.GetInt( clip ), block );
+		AppendRigFrames( lower, "sound_lower", first.GetInt( clip ), counts.GetInt( clip ), block );
+		if ( effects ) {
+			AppendRigFrames( *effects, "jkxEffectLower", first.GetInt( clip ), counts.GetInt( clip ), block );
+		}
 		if ( !block.IsEmpty( ) ) {
 			commands.Set( clip, "{\n" + block + "}\n" );
 		}
@@ -2368,8 +2399,8 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 		const int start	 = first.GetInt( name );
 		const int frames = counts.GetInt( name );
 		idStr	  commands;
-		AppendRigFrames( upper, "upper", start, frames, commands );
-		AppendRigFrames( lower, "lower", start, frames, commands );
+		AppendRigFrames( upper, "sound_upper", start, frames, commands );
+		AppendRigFrames( lower, "sound_lower", start, frames, commands );
 		if ( !commands.IsEmpty( ) ) {
 			output += "{\n" + commands + "}\n";
 		}
@@ -3887,7 +3918,9 @@ bool BuildMutantBreath( assetSet_t &assets, idStr &output, idDict &imagesByShade
 
 bool BuildSandPulse( assetSet_t &assets, const char *name, idStr &output, idList<idStr> &sounds ) {
 	const image_t media[] = { { "textures/danger/sand_decal", "textures/danger/sand_decal1.png" },
-							  { "gfx/effects/wclouda", "gfx/effects/wclouda.tga" } };
+							  { "gfx/effects/wclouda", "gfx/effects/wclouda.tga" },
+							  { "gfx/misc/steam", "gfx/misc/steam.jpg" },
+							  { "gfx/sprites/cry_rock_md", "gfx/sprites/cry_rock_md.tga" } };
 	const idStr	  source  = va( "effects/env/%s.efx", name );
 	idList<byte>  bytes;
 	if ( !Source( assets, source, bytes ) ) {
@@ -3923,7 +3956,7 @@ bool BuildSandPulse( assetSet_t &assets, const char *name, idStr &output, idList
 			// a random zero-to-two count and must keep its ranged spawner.
 			const bool distribute = tail && !idStr::Icmp( name, "sand_spray" );
 			if ( ( !tail && !oriented && token.Icmp( "Particle" ) ) ||
-				 !Particle( lex, name, index, output, 0, tail, media, 2, false, NULL, false, distribute, NULL, "jk3",
+				 !Particle( lex, name, index, output, 0, tail, media, 4, false, NULL, false, distribute, NULL, "jk3",
 							"jk3/sand", oriented, false, false, spriteRotation_t::ACADEMY_SP ) ) {
 				common->Warning( "jkxQ3Convert: unsupported %s component %d", source.c_str( ), index );
 				return false;
@@ -3949,11 +3982,12 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 	const idStr				 file = "models/players/" + model + "/animevents.cfg";
 	idList<animationSound_t> events;
 	// The mutant's event file includes the Rancor bank before overriding individual poses.
+	creatureEffects_t effects = { counts, first, { } };
 	if ( model == "mutant_rancor" &&
-		 !ReadAnimationSounds( assets, "models/players/rancor/animevents.cfg", events, false, true ) ) {
+		 !ReadAnimationSounds( assets, "models/players/rancor/animevents.cfg", events, false, true, &effects ) ) {
 		return false;
 	}
-	if ( !ReadAnimationSounds( assets, file, events, false, true ) ) {
+	if ( !ReadAnimationSounds( assets, file, events, false, true, &effects ) ) {
 		return false;
 	}
 	idDict upper;
@@ -4003,7 +4037,7 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 		const int offset = model == "howler" ? HowlerSoundOffset( cue.clip, cue.offset ) : cue.offset;
 		frames.Set( va( "%d", first.GetInt( cue.clip ) + offset ), shader );
 	}
-	RigFrameCommands( counts, first, upper, lower, commands );
+	RigFrameCommands( counts, first, upper, lower, commands, &effects.frames );
 	return true;
 }
 

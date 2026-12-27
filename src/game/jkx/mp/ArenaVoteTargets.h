@@ -5,6 +5,7 @@ namespace jkx {
 bool ProposalMapMP( int index );
 bool ProposalFreeModeMP( int mode );
 bool ProposalTeamModeMP( bool objective );
+bool ProposalCaptureMP( bool ysalamiri );
 
 enum class voteModeMP_t {
 	INVALID,

@@ -2465,7 +2465,8 @@ bool jkxNPC::Pain( idEntity *inflictor, idEntity *attacker, int damage, const id
 
 bool jkxNPC::SeekerMoveSP( ) {
 	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) || health <= 0 || IsHidden( ) || aifl.scripted ||
-		 CinematicOwnsBehavior( ) || !CanMove( ) || move.moveCommand == MOVE_SLIDE_TO_POSITION || move.fl.moving ) {
+		 !jkx::SeekerOrderSP( AcademyBehavior( ), spawnArgs.GetString( "behavior" ) ) || CinematicOwnsBehavior( ) ||
+		 !CanMove( ) || move.moveCommand == MOVE_SLIDE_TO_POSITION || move.fl.moving ) {
 		return false;
 	}
 	physicsObj.SetLinearVelocity( physicsObj.GetLinearVelocity( ) + move.addVelocity );
@@ -2475,7 +2476,8 @@ bool jkxNPC::SeekerMoveSP( ) {
 
 void jkxNPC::ThinkNPC( ) {
 	if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "seeker" ) && !aifl.scripted && !aifl.dead &&
-		 !CinematicOwnsBehavior( ) && !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
+		 jkx::SeekerOrderSP( AcademyBehavior( ), spawnArgs.GetString( "behavior" ) ) && !CinematicOwnsBehavior( ) &&
+		 !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) ) {
 		SeekerThink( );
 		idAI::Think( );
 		return;

@@ -192,6 +192,7 @@ bool ReadArena( const char *text, int length, const char *stem, bool academy, ar
 		arena.team		 = ffa || ( academy && type.Find( "team" ) >= 0 );
 		arena.duel		 = type.Find( "duel" ) >= 0;
 		arena.ctf		 = type.Find( "ctf" ) >= 0;
+		arena.cty		 = !academy && type.Find( "cty" ) >= 0;
 		arena.siege		 = academy && type.Find( "siege" ) >= 0;
 		arena.saga		 = !academy && type.Find( "saga" ) >= 0;
 	}

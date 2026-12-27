@@ -125,6 +125,7 @@ struct arena_t {
 	int			  preroundState = -1;
 	idStr		  roundBeginTarget;
 	bool		  ctf		 = false;
+	bool		  cty		 = false;
 	bool		  team		 = false;
 	int	  levelFlags = -1;
 	int	  pointCount = 0;

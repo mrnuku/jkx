@@ -11,6 +11,12 @@ constexpr bool IsProbeOrder( const char *behavior ) {
 		   NPCNameMatch( behavior, "bs_hunt_and_kill" );
 }
 
+// NPC_BehaviorSet_Seeker in Outcast delegates other orders to Default.
+// Academy SP deliberately sends even the default case to the flight routine.
+constexpr bool SeekerOrderSP( bool academy, const char *behavior ) {
+	return academy || IsProbeOrder( behavior );
+}
+
 constexpr bool AirborneStrafe( bool visible, int now, int standTime ) {
 	return visible && standTime < now;
 }

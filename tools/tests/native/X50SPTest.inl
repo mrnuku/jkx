@@ -1,4 +1,10 @@
 #include "src/game/jkx/ai/ProbeFlight.h"
+
+static_assert( jkx::SeekerOrderSP( false, "bs_stand_guard" ) );
+static_assert( !jkx::SeekerOrderSP( false, "BS_FOLLOW_LEADER" ) );
+static_assert( !jkx::SeekerOrderSP( false, "bs_search" ) );
+static_assert( jkx::SeekerOrderSP( true, "bs_follow_leader" ) );
+static_assert( jkx::SeekerOrderSP( true, "bs_search" ) );
 #include "src/game/jkx/jk3sp/ai/RocketTrooper.h"
 
 static_assert( jkx::RemoteIdealSquared( 0 ) == 6400 && jkx::RemoteIdealSquared( 1 ) == 12800 );

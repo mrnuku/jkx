@@ -9100,3 +9100,11 @@ JK2MP CTY still needs the rules selector and dedicated rendering. Marine and Str
 Release and staged DLL hashes matched at 14C0323D8DF14D35C662300547FBA14FA349DC1FE17A655DD8A217E93E87A4FA. The retained scene fixture passed 79 checks including a color change without replacing the lease and rejection of an invalid color. Combat policy, RBSP and Raven text fixtures passed. Pending live Vulkan checks include preview framing, alpha coverage, hilt spin, switching titles and Escape versus Back.
 
 Academy arena droid profiles now include the Seeker, Remote, Probe, Sentry and Interrogator. Q3ArenaNPC still lacks the original Mark chassis and mark2_move_lp sample in the retail archives. Reopen with model, muzzle and ground-motion checks on both clients, including PVS return.
+
+### XL270 Classic navigation and creature effects
+
+The Classic RmlUi campaign pages follow the authored JK2 and JK3 navigation rectangles and title colors. Academy's initial page uses side captions with rollover echoes, while the character and saber pages use the top row. Load Game, Controls and Setup enter the existing retained pages. Exit opens confirmation. Outcast uses its saber shutdown cue. Academy selects part, tint, hilt, blade and escape sounds by active page. The lower outfit uses the same cue as the head in character.menu. Switching to a sibling page from saber.menu saves the draft. These are explicit session routes. General menu script evaluation and visual comparison at widescreen remain open.
+
+The Outcast arena carrier state now selects the Ysalamiri flag art and yellow tint for CTY. The crossed home flag retains its normal graphic. Native liquid filtering is unchanged. Check possession as both player and spectator, drop, return and ordinary CTF after refreshing the arena and Classic exports. The server and converter gates are documented in [modes](jkx-modes-source-inventory.md#xl270-classic-navigation-and-creature-effects). The inventory also tracks [Academy frame effects](jkx-npc-source-inventory.md#xl270-classic-navigation-and-creature-effects).
+
+Release compilation, retained UI gate, 82 retained scene checks, native combat policy, Raven text and RBSP fixtures passed. Linked and staged game DLL SHA-256 starts with `5A2F36DF6AE778C4`. No live or visual credit.

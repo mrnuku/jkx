@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// G_MissileImpact cancels ordinary bounces for heavy shots. Only the
+// shielded ion cannon reinstates them, before the final DEMP2 veto.
+constexpr bool MissileBounceAllowedSP( bool heavy, bool shieldedCannon, bool demp ) {
+	return ( !heavy || shieldedCannon ) && !demp;
+}
+
 constexpr bool GuardFacesMissileSP( float horizontalDot ) {
 	return horizontalDot > 0.2f;
 }

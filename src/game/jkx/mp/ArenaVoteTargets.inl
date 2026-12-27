@@ -60,11 +60,13 @@ static const char *VoteModeNameMP( const char *number ) {
 enum class votePoolMP_t {
 	FREE,
 	OBJECTIVE,
-	TEAM
+	TEAM,
+	FLAG
 };
 
 static const char *VoteRuleMapMP( int rules, votePoolMP_t pool = votePoolMP_t::FREE ) {
-	const bool team = pool != votePoolMP_t::FREE;
+	const bool flag = pool == votePoolMP_t::FLAG;
+	const bool team = !flag && pool != votePoolMP_t::FREE;
 	if ( !ArenaTeamsMP( ) ||
 		 ( !team && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" ) ) ) {
 		return NULL;
@@ -87,7 +89,10 @@ static const char *VoteRuleMapMP( int rules, votePoolMP_t pool = votePoolMP_t::F
 	const char *token	 = NULL;
 	for ( int i = 0; i < maps.Num( ); ++i ) {
 		const mpMapEntry *entry = maps.Entry( i );
-		if ( !mpMapHost.InstalledArena( i ) || !maps.Supports( i, team ? GAME_TDM : GAME_DM ) ||
+		if ( !mpMapHost.InstalledArena( i ) ||
+			 !maps.Supports( i, flag   ? GAME_CTF
+								: team ? GAME_TDM
+									   : GAME_DM ) ||
 			 ( entry->flags & required ) != required ) {
 			continue;
 		}
@@ -95,11 +100,16 @@ static const char *VoteRuleMapMP( int rules, votePoolMP_t pool = votePoolMP_t::F
 		if ( !map || jkx::ParseGameTitle( map->GetString( "title" ) ) != gameLocal.gameTitle ) {
 			continue;
 		}
-		if ( team ? !jkx::TeamRuleVoteMP( gameLocal.GameVariant( ), objective, gameLocal.gameTitle,
-										  pool == votePoolMP_t::OBJECTIVE, map->GetBool( "Saga" ),
-										  map->GetBool( "Siege" ), map->GetBool( MPGameTypeName( GAME_TDM ) ) )
-				  : !jkx::FreeArenaMP( rules, gameLocal.gameTitle == jkx::GAME_JK3, map->GetBool( "DM" ),
-									   map->GetBool( "Holocron" ), map->GetBool( "JediMaster" ) ) ) {
+		if ( flag ) {
+			if ( !jkx::CaptureArenaMP( gameLocal.GameVariant( ), rules != 0, map->GetBool( "CTF" ),
+									   map->GetBool( "CTY" ) ) ) {
+				continue;
+			}
+		} else if ( team ? !jkx::TeamRuleVoteMP( gameLocal.GameVariant( ), objective, gameLocal.gameTitle,
+												 pool == votePoolMP_t::OBJECTIVE, map->GetBool( "Saga" ),
+												 map->GetBool( "Siege" ), map->GetBool( MPGameTypeName( GAME_TDM ) ) )
+						 : !jkx::FreeArenaMP( rules, gameLocal.gameTitle == jkx::GAME_JK3, map->GetBool( "DM" ),
+											  map->GetBool( "Holocron" ), map->GetBool( "JediMaster" ) ) ) {
 			continue;
 		}
 		if ( !team && current == i && !token ) {
@@ -112,6 +122,17 @@ static const char *VoteRuleMapMP( int rules, votePoolMP_t pool = votePoolMP_t::F
 		}
 	}
 	return token;
+}
+
+static const char *VoteCaptureMapMP( bool capture ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP || jkx::CaptureYsalamiriMP( ) == capture ) {
+		return NULL;
+	}
+	return VoteRuleMapMP( int( capture ), votePoolMP_t::FLAG );
+}
+
+bool jkx::ProposalCaptureMP( bool capture ) {
+	return VoteCaptureMapMP( capture ) != NULL;
 }
 
 static const char *VoteSiegeMapJK3MP( ) {
@@ -163,7 +184,8 @@ static const char *VoteDestinationMP( const char *gameType ) {
 	return mpMapHost.ServerVoteArenaMap( gameType );
 }
 
-static void CommitVoteSelectorsMP( const char *gameType, int rules = jkx::NORMAL_DM, bool power = false ) {
+static void CommitVoteSelectorsMP( const char *gameType, int rules = jkx::NORMAL_DM, bool power = false,
+								   bool capture = false ) {
 	if ( !ArenaTeamsMP( ) || idStr::Icmp( si_gameType.GetString( ), gameType ) ) {
 		return;
 	}
@@ -174,6 +196,8 @@ static void CommitVoteSelectorsMP( const char *gameType, int rules = jkx::NORMAL
 	jkx::si_jkRules.SetInteger( selectors.rules );
 	if ( academy ) {
 		cvarSystem->SetCVarBool( "si_powerDuel", selectors.power );
+	} else {
+		jkx::si_jkCTY.SetBool( capture && !idStr::Icmp( gameType, MPGameTypeName( GAME_CTF ) ) );
 	}
 }
 
@@ -182,6 +206,9 @@ static bool VoteArenaIndexMP( const mpMapDatabase &maps, int index, int mode ) {
 		return false;
 	}
 	const idDict *map = MPMapDecl( maps.Entry( index )->hostIndex );
+	if ( mode == GAME_CTF && jkx::CaptureYsalamiriMP( ) && ( !map || !map->GetBool( "CTY" ) ) ) {
+		return false;
+	}
 	if ( map && mode == GAME_DM && gameLocal.gameType == GAME_DM &&
 		 !jkx::FreeArenaMP( jkx::ActiveSpecialRulesMP( ), gameLocal.gameTitle == jkx::GAME_JK3, map->GetBool( "DM" ),
 							map->GetBool( "Holocron" ), map->GetBool( "JediMaster" ) ) ) {

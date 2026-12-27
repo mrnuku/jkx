@@ -27,6 +27,12 @@ constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bo
 	return { ordinary, current && torso, current && legs, step };
 }
 
+// CG_PlayerAnimEvent supplies a fixed direction when an Academy event
+// has no bolt. Client prediction replays must not spawn a second effect.
+constexpr int CreatureEffectAxis( bool multiplayer, bool hasView, bool newFrame, bool hidden ) {
+	return !hasView || !newFrame || hidden ? -1 : multiplayer ? 1 : 2;
+}
+
 // Only actor-resolved AEV_SOUNDCHAN commands emitted by the Academy importer.
 // Zero is always, not never. Leave unrelated native snd_ keys alone.
 inline int AnimationVoiceChance( const idStr *key ) {

@@ -246,10 +246,20 @@ static void ClassicRuntime( const char *path ) {
 			   "Campaign preview waits for the rank screen" );
 		const bool show	 = runtime.RunEvent( "jkShow", .2, effects, error );
 		const bool frame = runtime.Frame( view, .2 );
+		Check( runtime.RunEvent( "jk3Rank3", .21, effects, error ) && effects.actions.size( ) == 1 &&
+				   std::get<double>( runtime.GetState( ).at( "jk.rank" ) ) == 3 &&
+				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "rank",
+			   "Master selects rank and requests the authored cue" );
+		Check( runtime.RunEvent( "jk-controls", .22, effects, error ) && effects.actions.size( ) == 1 &&
+				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
+			   "Classic controls row requests controls" );
 		Check( show && frame && host.movies.size( ) == 1, "Academy rank screen uses the JA01 preview" );
 		Check( runtime.RunEvent( "jkOutcast", .3, effects, error ) && runtime.Frame( view, .3 ) &&
 				   host.stopped.size( ) == 1,
 			   "Switching to Outcast releases the movie" );
+		Check( runtime.RunEvent( "jk-loadGame", .35, effects, error ) && effects.actions.size( ) == 1 &&
+				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "loadGame",
+			   "Outcast load row requests the saved-game page" );
 		Check( runtime.RunEvent( "jkAcademy", .4, effects, error ) && runtime.Frame( view, .4 ) &&
 				   host.movies.size( ) == 2,
 			   "Academy can reacquire the preview" );

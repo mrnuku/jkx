@@ -1625,3 +1625,9 @@ Cmd_CallVote_f and G_VoteGametype replace g_gametype as one value. A successful 
 ### XL260 Classic previews and actor dispatch
 
 An explicit Power Duel single or double request from an eligible spectator now requests native play intent before updating role and deadlines. Respect admission lock, scoreboard and ranked follow. Check both roles against locked admission, subsequent elimination and disconnect. D5PowerTest covers the intent gate. For objective filtering see [melee damage](jkx-combat-source-inventory.md#xl260-classic-previews-and-actor-dispatch).
+
+### XL270 Classic navigation and creature effects
+
+Outcast CTY requires a map declaring both CTF and CTY, native CTF and the latched si_jkCTY server setting. Managed matches and arena campaigns cannot select this override. Cmd_CallVote_f requests 7 and 8 distinguish ordinary CTF and CTY. Admission, execution and rotation recheck installed map eligibility. The Academy numeric 9 request follows its FFA fallback. No new snapshot field or browser mode. Verify a queued ballot after a map change, carrier Force suppression and flag returns. Re-export Outcast map declarations and Classic team media first.
+
+Both SP games evaluate the direct heavy gun filter separately from saber eligibility after scripted changes. G_RadiusDamage starts with radius damage. The campaign brush fixture checked AT-ST direct and splash definitions, mounted guns, ordinary turrets, panel, portable and turbo exceptions and saber damage. See [impact order](jkx-weapon-source-inventory.md#xl270-classic-navigation-and-creature-effects). Live direct fire and splash remain pending.

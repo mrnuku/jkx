@@ -1,4 +1,5 @@
 #include "Flags.h"
+#include "../ArenaSpecial.h"
 
 static void DrawFlagStatusMP( const idPlayer &view ) {
 	if ( gameLocal.gameType != GAME_CTF || !gameLocal.GetLocalPlayer( ) ||
@@ -21,8 +22,10 @@ static void DrawFlagStatusMP( const idPlayer &view ) {
 		}
 		const jkx::flagStatusMP_t flag = jkx::FlagStatusMP( academy, red, i != 0, held.haveEnemy );
 		renderSystem->SetColor( colorWhite );
-		jkxClassicHud::ClassicPic(
-			flag.x, flag.y, 32, 32,
-			va( "%s/classic/mpi_%sflag%s", academy ? "jk3" : "jk2", flag.red ? "r" : "b", flag.crossed ? "_x" : "" ) );
+		jkxClassicHud::ClassicPic( flag.x, flag.y, 32, 32,
+								   va( "%s/classic/mpi_%sflag%s", academy ? "jk3" : "jk2", flag.red ? "r" : "b",
+									   flag.crossed					? "_x"
+									   : jkx::CaptureYsalamiriMP( ) ? "_ys"
+																	: "" ) );
 	}
 }

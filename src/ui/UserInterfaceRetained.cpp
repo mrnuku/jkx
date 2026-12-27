@@ -264,6 +264,7 @@ bool SessionMenuCommand(const std::string& command) {
 													"quitToMenu",
 													"campaigns",
 													"campaignNew",
+													"campaignMenu",
 													"campaignChapters",
 													"campaignArena",
 													"campaignBack",

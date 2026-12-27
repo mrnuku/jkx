@@ -345,6 +345,11 @@ static bool ArenaTeamImagesMP( assetSet_t &assets, const idStr &title, idStr &ma
 		}
 	}
 	if ( !outputNamespace.academy ) {
+		for ( const char *icon : { "mpi_rflag_ys", "mpi_bflag_ys" } ) {
+			if ( !ArenaImageMP( assets, images, materials, title + "/classic/" + icon, idStr( "gfx/hud/" ) + icon ) ) {
+				return false;
+			}
+		}
 		return true;
 	}
 	const char *radar[] = { "radar",
