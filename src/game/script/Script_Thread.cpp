@@ -7,6 +7,7 @@
 #include "../jkx/script/Expression.h"
 #include "../jkx/script/Wait.h"
 #include "../jkx/entity/TargetActions.h"
+#include "../jkx/jk3mp/script/ScriptRestart.h"
 #include "../gamesys/ScriptedDepthOfField.h"
 #include "../awakening/ScriptEvents.h"
 
@@ -948,6 +949,23 @@ void idThread::FlushActorCallbacks( int spawnId ) {
 				}
 				thread = child;
 			}
+		}
+	}
+}
+
+void idThread::CancelArenaCallbacks( int instance ) {
+	// MapClear runs in SHUTDOWN, bypassing normal actor removal. Cancel
+	// before spawn IDs are reused, including interrupted roots and DO workers.
+	for ( int i = 0; i < threadList.Num( ); ++i ) {
+		idThread *thread = threadList[ i ];
+		if ( !thread->IsIcarusTask( ) || thread->IsDying( ) ) {
+			continue;
+		}
+		idEntityPtr<idEntity> receiver;
+		const int			  arena =
+			receiver.SetSpawnId( thread->actorOwner ) && receiver.GetEntity( ) ? receiver->GetInstance( ) : -1;
+		if ( !jkx::RetainArenaCallbackJK3MP( instance, arena ) ) {
+			thread->CancelIcarusCallback( );
 		}
 	}
 }

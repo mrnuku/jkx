@@ -4237,6 +4237,7 @@ static bool CheckAcademyTaunts( ) {
 }
 
 #include "src/game/jkx/entity/TargetActions.h"
+#include "src/game/jkx/jk3mp/script/ScriptRestart.h"
 #include "src/game/jkx/sp/Inventory.h"
 #include "M3RunnerTest.inl"
 #include "src/game/jkx/script/Association.h"
@@ -4269,6 +4270,19 @@ static_assert( !jkx::TargetScriptAuthority( jkx::gameVariant_t::NONE, false ) );
 static_assert( !jkx::TargetScriptAuthority( jkx::gameVariant_t::JK2MP, false ) );
 static_assert( !jkx::TargetScriptAuthority( jkx::gameVariant_t::JK3MP, true ) );
 static_assert( jkx::TargetScriptAuthority( jkx::gameVariant_t::JK3MP, false ) );
+static_assert( !jkx::RetainArenaCallbackJK3MP( 0, 0 ) );
+static_assert( !jkx::RetainArenaCallbackJK3MP( 2, 2 ) );
+static_assert( !jkx::RetainArenaCallbackJK3MP( 2, -1 ) );
+static_assert( jkx::RetainArenaCallbackJK3MP( 0, 2 ) );
+static_assert( jkx::RetainArenaCallbackJK3MP( 2, 0 ) );
+static_assert( jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK3MP, true, 0, true ) );
+static_assert( jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK3MP, true, 2, true ) );
+static_assert( !jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK3MP, true, -1, true ) );
+static_assert( !jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK3MP, false, 1, true ) );
+static_assert( !jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK3MP, true, 1, false ) );
+static_assert( !jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK2MP, true, 1, true ) );
+static_assert( !jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK3SP, true, 0, true ) );
+static_assert( !jkx::RetainArenaProgramJK3MP( jkx::gameVariant_t::JK2SP, true, 0, true ) );
 static_assert( jkx::UsableReturnsSolid( jkx::gameVariant_t::JK3MP, 0, false, false ) );
 static_assert( !jkx::UsableReturnsSolid( jkx::gameVariant_t::JK3MP, 1, true, false ) );
 static_assert( !jkx::UsableReturnsSolid( jkx::gameVariant_t::JK3SP, 0, true, true ) );

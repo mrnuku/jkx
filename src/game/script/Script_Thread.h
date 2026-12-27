@@ -321,6 +321,7 @@ public:
 	static bool ActorRunning( int spawnId );
 	static void FlushActorCallbacks( int spawnId );
 	static void FreeActorCallbacks( idEntity *receiver );
+	static void CancelArenaCallbacks( int instance );
 
 	int GetCinematicScope( ) const {
 		return cinematicScope;

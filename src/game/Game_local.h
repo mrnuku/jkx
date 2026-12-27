@@ -1599,7 +1599,7 @@ private:
 	bool					InhibitEntitySpawn( idDict &spawnArgs );
 							// spawn entities from the map file
 							// commons used by init, shutdown, and restart
-	void					MapPopulate( int instance = -1 );
+	void MapPopulate( int instance = -1, const idDict *otherScripts = NULL );
 	void					MapClear( bool clearClients, int instance = -1 );
 
 	bool					SetupPortalSkyPVS( idPlayer *player );
@@ -1611,7 +1611,7 @@ private:
 	void					ShowTargets( void );
 	void					RunDebugInfo( void );
 
-	void					InitScriptForMap( void );
+	void InitScriptForMap( bool retainedProgram = false );
 	void					InitConsoleCommands( void );
 	void					ShutdownConsoleCommands( void );
 

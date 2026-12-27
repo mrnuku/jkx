@@ -14,6 +14,7 @@
 #include "jkx/entity/CinematicMusic.h"
 #include "jkx/entity/PortalSurface.h"
 #include "jkx/entity/TargetActions.h"
+#include "jkx/jk3mp/script/ScriptRestart.h"
 #include "jkx/script/Association.h"
 #include "jkx/entity/Weather.h"
 #include "jkx/combat/Radius.h"
@@ -2894,6 +2895,16 @@ idGameLocal::LocalMapRestart
 ===================
 */
 void idGameLocal::LocalMapRestart( int instance ) {
+	// AddInstance can leave gaps below the highest tournament arena.
+	if ( instance != -1 && ( instance < 0 || instance >= instances.Num( ) || !instances[ instance ] ) ) {
+		Warning( "LocalMapRestart: invalid instance %d", instance );
+		return;
+	}
+	const bool retainedProgram = jkx::RetainArenaProgramJK3MP( GameVariant( ), isServer, instance,
+															   world && world->spawnArgs.GetBool( "arena_script" ) );
+	if ( retainedProgram ) {
+		idThread::CancelArenaCallbacks( instance );
+	}
 	int i, latchSpawnCount;
 	clientSnapshotFrame = -1;
 
@@ -2965,7 +2976,11 @@ void idGameLocal::LocalMapRestart( int instance ) {
 	cinematicSkipSliced = false;
 	cinematicSkipCaptured = false;
 
-	program.Restart();
+	// Restart deletes every thread and all map functions. Only arena zero
+	// spawns the world, so another arena cannot rebuild those definitions.
+	if ( !retainedProgram ) {
+		program.Restart( );
+	}
 
 	// A full arena restart runs SP_worldspawn again in both MP games.
 	// An individual tournament instance shares gravity with ongoing matches.
@@ -2974,12 +2989,8 @@ void idGameLocal::LocalMapRestart( int instance ) {
 		gravity.Set( 0, 0, -g_mp_gravity.GetFloat( ) );
 	}
 
-	InitScriptForMap();
-
-	MapPopulate( instance );
-	if ( otherScripts.GetNumKeyVals( ) ) {
-		world->spawnArgs.Copy( otherScripts );
-	}
+	InitScriptForMap( retainedProgram );
+	MapPopulate( instance, otherScripts.GetNumKeyVals( ) ? &otherScripts : NULL );
 	if ( isListenServer && instance > 0 ) {
 		jkxCinematicMusic::ResumeLevelMusic( );
 	}
@@ -3339,7 +3350,7 @@ void idGameLocal::ServerSetMinSpawnIndex( void ) {
 idGameLocal::MapPopulate
 ===================
 */
-void idGameLocal::MapPopulate( int instance ) {
+void idGameLocal::MapPopulate( int instance, const idDict *otherScripts ) {
 	const int populateStartMsec = Sys_Milliseconds();
 	int phaseStartMsec = populateStartMsec;
 	int restartMsec = 0;
@@ -3377,7 +3388,12 @@ void idGameLocal::MapPopulate( int instance ) {
 		instances[ instance ]->Restart();
 	}
 // RAVEN END
-	restartMsec = Sys_Milliseconds() - phaseStartMsec;
+	// Pending waits in surviving matches can resume during ServiceEvents.
+	// Restore their registers and unconsumed signals before that first poll.
+	if ( otherScripts ) {
+		world->spawnArgs.Copy( *otherScripts );
+	}
+	restartMsec	   = Sys_Milliseconds( ) - phaseStartMsec;
 	phaseStartMsec = Sys_Milliseconds();
 
 	ServerSetMinSpawnIndex();
@@ -5148,16 +5164,21 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 idGameLocal::InitScriptForMap
 ============
 */
-void idGameLocal::InitScriptForMap( void ) {
+void idGameLocal::InitScriptForMap( bool retainedProgram ) {
 
-// RAVEN BEGIN
-// jnewquist: Tag scope and callees to track allocations using "new".
+	// RAVEN BEGIN
+	// jnewquist: Tag scope and callees to track allocations using "new".
 	MEM_SCOPED_TAG(tag,MA_DEFAULT);
 // RAVEN END
 	// create a thread to run frame commands on
 	frameCommandThread = new idThread();
 	frameCommandThread->ManualDelete();
 	frameCommandThread->SetThreadName( "frameCommands" );
+	// MapClear always deletes the frame-command thread, even when the
+	// default script and the rest of the VM are still running.
+	if ( retainedProgram ) {
+		return;
+	}
 
 
 // jnewquist: Tag scope and callees to track allocations using "new".
@@ -5179,7 +5200,6 @@ void idGameLocal::InitScriptForMap( void ) {
 	}
 
 // RAVEN END
-
 }
 
 /*
