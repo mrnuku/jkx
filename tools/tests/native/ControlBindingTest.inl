@@ -246,3 +246,23 @@ static constexpr bool CheckSetupPages( ) {
 }
 
 static_assert( CheckSetupPages( ) );
+
+static constexpr bool CheckSecondarySetup( ) {
+	jkx::setupPage_t s = { };
+	s.page			   = 2;
+	if ( !s.Visible( 27, false, true ) || s.Visible( 27, true, true ) || s.Visible( 38, true, true ) ||
+		 !s.Visible( 42, true, false ) ) {
+		return false;
+	}
+	s.page = 4;
+	if ( s.Visible( 47, true, false ) || !s.Visible( 47, false, false ) || s.Visible( 54, false, true ) ||
+		 s.Visible( 60, true, false ) ) {
+		return false;
+	}
+	s.language = 3;
+	s.censored = true;
+	return s.Visible( 54, true, true ) && !s.Visible( 54, true, false ) && !s.Visible( 49, false, false ) &&
+		   s.Visible( 55, true, true ) && !s.Visible( 55, false, true ) && s.Visible( 58, false, true );
+}
+
+static_assert( CheckSecondarySetup( ) );

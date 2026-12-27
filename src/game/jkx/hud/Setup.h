@@ -49,7 +49,16 @@ struct videoDraft_t {
 	}
 };
 
+constexpr int		  SetupRows			 = 63;
+constexpr const char *setupLanguages[]	 = { "english", "french",	 "german",	  "spanish",  "italian",
+											 "polish",	"russian",	 "brazilian", "czech",	  "hungarian",
+											 "turkish", "ukrainian", "korean",	  "japanese", "chinese" };
+constexpr int		  SetupLanguageCount = sizeof( setupLanguages ) / sizeof( setupLanguages[ 0 ] );
+
 struct setupPage_t {
+	int			 language;
+	int			 originalLanguage;
+	bool		 censored;
 	int			 page;
 	int			 focus;
 	videoDraft_t original;
@@ -70,6 +79,39 @@ struct setupPage_t {
 		}
 		if ( page == 6 ) {
 			return row >= 30 && row <= 33;
+		}
+		if ( page == 2 ) {
+			if ( row == 27 ) {
+				return !academy;
+			}
+			if ( row == 38 || row == 41 ) {
+				return !multiplayer;
+			}
+			if ( row == 42 || row == 43 ) {
+				return academy && !multiplayer;
+			}
+			return row >= 35 && row <= 40;
+		}
+		if ( page == 4 ) {
+			if ( row == 54 ) {
+				return multiplayer && language != originalLanguage;
+			}
+			if ( row == 55 ) {
+				return academy;
+			}
+			if ( row >= 56 && row <= 60 ) {
+				return multiplayer;
+			}
+			if ( row == 47 ) {
+				return !academy && !multiplayer;
+			}
+			if ( row == 49 && censored ) {
+				return false;
+			}
+			if ( ( row >= 46 && row <= 49 ) || row == 53 ) {
+				return !multiplayer;
+			}
+			return row == 44 || row == 45 || ( row >= 50 && row <= 52 );
 		}
 		if ( page == 3 ) {
 			return row >= 6 && row <= 10 && ( row != 8 || academy || !multiplayer );

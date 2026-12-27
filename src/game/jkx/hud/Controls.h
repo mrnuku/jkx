@@ -122,6 +122,7 @@ struct controls_t {
 bool OpenPause( );
 bool PauseAvailable( int row );
 const controls_t *CurrentControls( );
+bool ReadSetupOption( int row, float &value );
 int SetupChoice( int row );
 bool SetupEnabled( int row );
 bool ReadSetupSound( int row, float &value );

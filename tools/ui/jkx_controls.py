@@ -358,6 +358,51 @@ def controls_document() -> dict:
             slider(variant, layers, state, volume[0], pos, op("==", setup_focus, 6 + i), sound)
         section(name + "-settings", visible, layers)
 
+        # Raven's mouseEnter scripts select numbered highlights independently
+        # of the label rectangles. Blank slots preserve the intervening rows.
+        video2_rows, option_rows = {
+            "jk2sp": ((None, None, None, None, 36, 27, 37, 38, 39, 40),
+                      (44, 45, 46, 47, 48, None, 49, 50, None, 51, 52, 53)),
+            "jk3sp": ((), (44, 45, 46, None, 48, 55, 49, 50, None, 51, 52, 53, 54)),
+            "jk2mp": ((None, None, None, None, None, 36, None, 27, 37, 39, 40),
+                      (None, 44, 45, 56, 57, 58, 59, 60, 50, 52, 51)),
+            "jk3mp": ((None, None, None, None, None, 36, None, 37, 39, 40),
+                      (44, 45, 56, 57, 58, 59, 60, 50, 55, 51, 52, 54)),
+        }[variant]
+        for page_id, suffix, slots in ((2, "-video2", video2_rows), (4, "-options", option_rows)):
+            node = name + suffix
+            layers = []
+            for slot, key in enumerate(slots):
+                if key is not None:
+                    layers.append(picture(f"{node}-{key}", "menu_blendbox", x, y + slot * step, width, step,
+                                          additive=True, show=op("==", setup_focus, key)))
+            if page_id == 2:
+                if ja_sp:
+                    # Academy moves the same button glow to each of these
+                    # authored positions instead of using numbered strips.
+                    for key, pos in ((36, 265), (38, 285), (37, 301), (42, 315),
+                                     (43, 329), (39, 343), (40, 359), (41, 392)):
+                        layers.append(picture(f"{node}-{key}", "menu_buttonback", 260, pos, 340, 20,
+                                              additive=True, show=op("==", setup_focus, key)))
+                elif not mp:
+                    layers.append(picture(node + "-41", "menu_buttonback", 355, 391, 200, 20,
+                                          additive=True, show=op("==", setup_focus, 41)))
+                gx, gy, gw, brightness_y = {
+                    "jk2sp": (310, 171, 280, 251),
+                    "jk3sp": (290, 198, 280, 267),
+                    "jk2mp": (266, 102, 260, 182),
+                    "jk3mp": (266, 99, 260, 177),
+                }[variant]
+                layers.append(picture(node + "-test", "greyscale", gx, gy, gw, 36))
+                slider(variant, layers, "setupBrightness", volume[0], brightness_y, op("==", setup_focus, 36), None)
+                if ja:
+                    slider(variant, layers, "setupAnisotropy", 439 if mp else 442, 259 if mp else 359,
+                           op("==", setup_focus, 40), None)
+            elif variant == "jk2mp":
+                layers.append(picture(node + "-54", "menu_blendbox", 411, 302, 120, 32,
+                                      additive=True, show=op("==", setup_focus, 54)))
+            section(node, AND(visible, op("==", setup, page_id)), layers)
+
         # Defaults and restart overlay the normal panel. Academy SP uses
         # another blue bordered fill instead of the red warning artwork.
         for group_id, key, label, (box, yes, no, y) in ((5, 15, "defaults", defaults), (6, 32, "restart", restart)):

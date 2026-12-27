@@ -24,7 +24,7 @@ def check_controls(game):
             for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):
                 if not fields[key + "_text"]:
                     raise ValueError(f"Missing {title}{mode} {key} label")
-            if int(fields["setup_count"]) != 34 or "setup30_text2" not in fields:
+            if int(fields["setup_count"]) != 63 or "setup30_text2" not in fields:
                 raise ValueError(f"Incomplete {title}{mode} Setup confirmation")
             for row, command in ((6, "s_volume"), (7, "s_musicvolume"), (19, "ui_r_mode"),
                                  (23, "ui_r_picmip"), (25, "ui_r_texturemode")):
@@ -34,6 +34,16 @@ def check_controls(game):
             expected = [3, 4, 5, 6, 7, 8, 9, 10] if title == "jk2" else [3, 4, 6, 7, 8, 9, 10, 12]
             if modes != expected or ("setup8_text" in fields) != (title != "jk2" or mode != "mp"):
                 raise ValueError(f"Incorrect {title}{mode} Setup choices")
+            if (fields["setup36_command"].lower() != "r_gamma"
+                    or fields["setup40_type"] != ("multi" if title == "jk2" else "slider")
+                    or fields["setup50_command"].lower() != "ui_disableweaponsway"
+                    or fields.get("setup51_feeder") != (("23" if mode == "sp" else "40") if title == "jk3" else None)
+                    or ("setup55_text" in fields) != (title == "jk3")
+                    or ("setup58_text" in fields) != (mode == "mp")
+                    or ("setup47_text" in fields) != (title == "jk2" and mode == "sp")):
+                raise ValueError(f"Incorrect {title}{mode} secondary settings")
+            if mode == "sp" and [fields[f"setup53_choice{i}_value"] for i in range(2)] != ["0", "2"]:
+                raise ValueError(f"Incorrect {title} subtitle choices")
             count = 6 if mode == "sp" else 9 if title == "jk2" else 12
             if int(fields["pause_count"]) != count:
                 raise ValueError(f"Incomplete {title}{mode} pause menu")

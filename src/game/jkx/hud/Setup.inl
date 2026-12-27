@@ -1,10 +1,24 @@
+#include "SetupOptions.inl"
+
+static void ApplySetupLanguage( ) {
+	setupPage_t &s = controls.setup;
+	if ( s.language == s.originalLanguage ) {
+		return;
+	}
+	// Reload the dictionary after input dispatch. The retained document
+	// reads its string IDs again on paint without releasing key capture.
+	cvarSystem->SetCVarString( "sys_lang", setupLanguages[ s.language ] );
+	s.originalLanguage = s.language;
+	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "reloadLanguage\n" );
+}
+
 static int PauseHit( );
 
 static bool OpenSetup( ) {
-	if ( controls.page->GetInt( "setup_count" ) != 34 ) {
+	if ( controls.page->GetInt( "setup_count" ) != SetupRows ) {
 		return false;
 	}
-	static const char *const art[] = { "menu_boxred", "eax" };
+	static const char *const art[] = { "menu_boxred", "eax", "greyscale" };
 	for ( const char *name : art ) {
 		const idMaterial *image =
 			declManager->FindMaterial( va( "%s/controls/%s", controls.academy ? "jk3" : "jk2", name ), false );
@@ -17,6 +31,16 @@ static bool OpenSetup( ) {
 	controls.dragging  = false;
 	setupPage_t &s	   = controls.setup;
 	s.page			   = 1;
+	s.censored		   = cvarSystem->GetCVarBool( "ui_iscensored" );
+	s.language		   = 0;
+	for ( int i = 0; i < SetupLanguageCount; ++i ) {
+		if ( !idStr::Icmp( cvarSystem->GetCVarString( "sys_lang" ), setupLanguages[ i ] ) ) {
+			s.language = i;
+			break;
+		}
+	}
+	s.originalLanguage = s.language;
+
 	s.focus			   = controls.academy && !controls.multiplayer ? 17 : -1;
 	videoDraft_t &v	   = s.original;
 	v.width			   = renderSystem->GetScreenWidth( );
@@ -57,8 +81,15 @@ bool SetupEnabled( int row ) {
 		float gain = 0;
 		return ReadSetupSound( row, gain );
 	}
-	return row == 0 || row == 2 || row == 4 || row == 15 || row == 16 || row == 17 || row == 19 || row == 21 ||
-		   row == 23 || row == 25 || row == 27 || row == 28 || row == 34;
+	if ( row == 51 || row == 54 ) {
+		return true;
+	}
+	if ( row >= 35 ) {
+		float value = 0;
+		return ReadSetupOption( row, value );
+	}
+	return row <= 4 || row == 15 || row == 16 || row == 17 || row == 19 || row == 21 || row == 23 || row == 25 ||
+		   row == 27 || row == 28 || row == 34;
 }
 
 int SetupChoice( int row ) {
@@ -91,8 +122,14 @@ int SetupChoice( int row ) {
 		case 27:
 			value = cvarSystem->GetCVarInteger( "r_swapInterval" );
 			break;
-		default:
-			return -1;
+		default: {
+			float option = 0;
+			if ( !ReadSetupOption( row, option ) ) {
+				return -1;
+			}
+			value = int( option );
+			break;
+		}
 	}
 	const int count = controls.page->GetInt( va( "setup%d_count", row ) );
 	for ( int i = 0; i < count; ++i ) {
@@ -144,15 +181,26 @@ static void ResetSetup( ) {
 		"reset image_picmip\nreset image_filter\nreset s_effectsVolume\nreset s_musicVolume\nreset s_dialogueVolume\n"
 		"reset s_useEAXReverb\nreset in_alwaysRun\nreset cg_autoswitch\nreset in_freeLook\nreset m_pitch\n"
 		"reset m_smooth\nreset m_strafeSmooth\nreset in_joystick\nreset "
-		"in_joystickDeadZone\ns_restart\nvid_restart\n" );
+		"in_joystickDeadZone\nreset r_gamma\nreset image_anisotropy\nreset g_decals\nreset g_classicDynamicLights\n"
+		"reset ui_disableWeaponSway\nreset cg_saberAutoThird\nreset cg_gunAutoFirst\nreset cg_drawCrosshair\n"
+		"reset cg_crosshairIdentifyTarget\nreset cg_drawCrosshairNames\nreset cg_footsteps\nreset "
+		"g_subtitles\ns_restart\nvid_restart\n" );
 }
 
 static void ChangeSetup( int row, int step, bool mouse ) {
 	setupPage_t &s = controls.setup;
-	if ( row >= 6 && row <= 8 ) {
+	if ( row == 51 ) {
+		s.language = StepControl( s.language, step, SetupLanguageCount );
+		if ( !controls.multiplayer ) {
+			ApplySetupLanguage( );
+		}
+		return;
+	}
+	if ( ( row >= 6 && row <= 8 ) || row == 36 || ( row == 40 && controls.academy ) ) {
 		float gain = 0;
-		if ( ReadSetupSound( row, gain ) ) {
-			const int x		= SoundTrackLeft( controls.academy, controls.multiplayer );
+		if ( row >= 35 ? ReadSetupOption( row, gain ) : ReadSetupSound( row, gain ) ) {
+			const int x =
+				row == 40 && controls.multiplayer ? 439 : SoundTrackLeft( controls.academy, controls.multiplayer );
 			const int width = SoundTrackWidth( controls.multiplayer );
 			if ( mouse && !controls.dragging ) {
 				if ( controls.x < x - 6 || controls.x > x + width + 6 ) {
@@ -160,7 +208,13 @@ static void ChangeSetup( int row, int step, bool mouse ) {
 				}
 				controls.dragging = idMath::Fabs( controls.x - x - width * gain ) <= 6;
 			}
-			SetSetupSound( row, mouse ? ControlFraction( controls.x, x, x + width ) : gain + float( step ) / width );
+			const float fraction =
+				mouse ? ControlFraction( controls.x, x, x + width ) : gain + float( step ) / ( row == 40 ? 15 : width );
+			if ( row >= 35 ) {
+				SetSetupOption( row, fraction );
+			} else {
+				SetSetupSound( row, fraction );
+			}
 		}
 		return;
 	}
@@ -193,6 +247,9 @@ static void ChangeSetup( int row, int step, bool mouse ) {
 			cvarSystem->SetCVarInteger( "r_swapInterval", value );
 			return;
 		default:
+			if ( row >= 35 ) {
+				SetSetupOption( row, float( value ) );
+			}
 			return;
 	}
 	s.video.preset = 4;
@@ -218,7 +275,7 @@ static bool SetupInput( const char *op ) {
 		controls.pointer = true;
 		controls.row	 = -1;
 		s.focus			 = -1;
-		for ( int i = 0; i <= 34; ++i ) {
+		for ( int i = 0; i < SetupRows; ++i ) {
 			if ( !SetupEnabled( i ) ) {
 				continue;
 			}
@@ -243,8 +300,8 @@ static bool SetupInput( const char *op ) {
 	if ( up || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
 		controls.row	 = -1;
 		controls.pointer = false;
-		for ( int i = 0; i < 35; ++i ) {
-			s.focus = StepControl( s.focus, up ? -1 : 1, 35 );
+		for ( int i = 0; i < SetupRows; ++i ) {
+			s.focus = StepControl( s.focus, up ? -1 : 1, SetupRows );
 			if ( SetupEnabled( s.focus ) ) {
 				break;
 			}
@@ -270,6 +327,9 @@ static bool SetupInput( const char *op ) {
 		}
 		s.page	= row + 1;
 		s.focus = s.page == 5 ? 16 : row;
+	} else if ( row == 54 ) {
+		ApplySetupLanguage( );
+		s.focus = 51;
 	} else if ( row == 15 ) {
 		ResetSetup( );
 	} else if ( row == 16 && controls.multiplayer ) {

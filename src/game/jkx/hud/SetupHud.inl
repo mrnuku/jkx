@@ -2,6 +2,15 @@ static void BindSetup( const jkx::controls_t &state ) {
 	idUserInterface &doc = *state.document;
 	doc.SetStateFloat( "setup", state.setup.page );
 	doc.SetStateFloat( "setupFocus", state.setup.focus );
+	if ( state.setup.page == 2 ) {
+		float value = 0;
+		if ( jkx::ReadSetupOption( 36, value ) ) {
+			doc.SetStateFloat( "setupBrightness", value );
+		}
+		if ( state.academy && jkx::ReadSetupOption( 40, value ) ) {
+			doc.SetStateFloat( "setupAnisotropy", value );
+		}
+	}
 	if ( state.setup.page == 3 ) {
 		float eax = 0;
 		doc.SetStateBool( "setupEax", jkx::ReadSetupSound( 10, eax ) && eax > 0 );
@@ -17,7 +26,7 @@ static void BindSetup( const jkx::controls_t &state ) {
 
 static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 	const idDict &page = *state.page;
-	for ( int row = 0; row <= 34; ++row ) {
+	for ( int row = 0; row < jkx::SetupRows; ++row ) {
 		if ( !state.setup.Visible( row, state.academy, state.multiplayer ) ) {
 			continue;
 		}
@@ -39,7 +48,7 @@ static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 		if ( !color.w ) {
 			color.w = 1;
 		}
-		if ( !enabled && ( multi || row < 5 ) ) {
+		if ( !enabled && ( multi || row < 5 || row == 41 ) ) {
 			color *= .5f;
 		} else if ( row == state.setup.focus ) {
 			color					= page.GetVec4( "setup_focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( menuTime );
@@ -66,7 +75,9 @@ static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 		}
 		const int	index = jkx::SetupChoice( row );
 		const char *value = nullptr;
-		if ( index >= 0 ) {
+		if ( row == 51 ) {
+			value = common->GetLocalizedString( va( "#str_%d", 989910 + state.setup.language ) );
+		} else if ( index >= 0 ) {
 			value = common->GetLocalizedString( page.GetString( va( "setup%d_choice%d_text", row, index ) ) );
 		} else if ( row == 19 ) {
 			value = va( "%d x %d", state.setup.video.width, state.setup.video.height );
