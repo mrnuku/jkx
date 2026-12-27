@@ -3,8 +3,12 @@
 #include "PlayerSetup.h"
 #include "NameField.h"
 
+class idUserInterface;
+
 namespace jkx {
 struct playerSetupMP_t {
+	mutable idUserInterface	   *document = NULL;
+	mutable int					layers	 = 0;
 	mutable setupAppearanceMP_t appearance;
 	nameFieldMP_t  name;
 	const idDict  *page		= NULL;

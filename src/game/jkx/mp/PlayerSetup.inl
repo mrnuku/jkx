@@ -153,7 +153,7 @@ static bool OpenPlayerSetupMP( ) {
 	if ( !page || page->GetInt( "count" ) <= 0 ) {
 		return false;
 	}
-	playerSetup			   = { };
+	ClosePlayerSetupMP( false );
 	playerSetup.page	   = page;
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( forceMenu.teams && player && !player->spectating ) {

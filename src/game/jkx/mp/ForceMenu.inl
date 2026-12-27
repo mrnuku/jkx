@@ -58,6 +58,9 @@ static void ClosePlayerSetupMP( bool userClose ) {
 		}
 		gameLocal.DPrintf( "Player setup %s close\n", forceMenu.academy ? "jk3" : "jk2" );
 		ui_playerNameEdit.SetBool( false );
+		if ( playerSetup.document ) {
+			uiManager->DeAlloc( playerSetup.document );
+		}
 		playerSetup = { };
 	}
 }
