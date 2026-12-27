@@ -80,15 +80,15 @@ static_assert( SiegeFeedXL( ) );
 
 constexpr bool SiegeWrapXL( const char *text, int limit, int first, int end, int next, bool unspaced = false ) {
 	int					   cursor = 0;
-	const jkx::siegeLine_t line =
-		jkx::SiegeLineJK3MP( text, cursor, unspaced, [ text, limit ]( int start, int &at, unsigned int &ch ) {
-			ch = text[ at ] == '#' ? 0x3002 : text[ at ];
-			++at;
-			while ( ( text[ at ] & 0xc0 ) == 0x80 ) {
-				++at;
-			}
-			return at - start >= limit ? 274.f : 273.f;
-		} );
+	const jkx::scrollLineMP_t line	 = jkx::ScrollLineJK3MP( text, cursor, unspaced, jkx::siegeDescriptionWidth,
+															 [ text, limit ]( int start, int &at, unsigned int &ch ) {
+															   ch = text[ at ] == '#' ? 0x3002 : text[ at ];
+															   ++at;
+															   while ( ( text[ at ] & 0xc0 ) == 0x80 ) {
+																   ++at;
+															   }
+															   return at - start >= limit ? 274.f : 273.f;
+															 } );
 	return line.start == first && line.end == end && cursor == next;
 }
 

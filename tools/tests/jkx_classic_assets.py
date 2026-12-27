@@ -47,6 +47,42 @@ def check_classic_widgets(layout, title, mode, fields):
             raise ValueError(f"Scrolling changes the retail inset in {node}")
 
 
+def check_rules(game, layout, title, source):
+    body = source.split(f"entityDef {title}/hud/rules", 1)[1].split("}", 1)[0]
+    fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
+    sizes = (4, 7, 15, 13, 6) if title == "jk2" else (5, 6, 15, 13, 9, 6)
+    materials = (game / f"materials/{title}/controls.mtr").read_text(encoding="utf8")
+    for section, count in enumerate(sizes):
+        prefix = f"page{section}_"
+        if int(fields[prefix + "count"]) != count or not fields[prefix + "header_text"].startswith("#str_"):
+            raise ValueError(f"{title} incomplete Rules section {section}")
+        for i in range(count):
+            key = prefix + str(i) + "_"
+            if not fields[key + "text"].startswith("#str_"):
+                raise ValueError(f"{title} missing Rules label {key}")
+            if not section:
+                continue
+            if section == 5:
+                moves = (11, 6, 6, 6, 9, 9)[i]
+                if int(fields[key + "count"]) != moves:
+                    raise ValueError(f"Incomplete Academy move group {i}")
+                for j in range(moves):
+                    for suffix in ("text", "desc"):
+                        if not fields[f"{key}{j}_{suffix}"].startswith("#str_"):
+                            raise ValueError(f"Missing Academy move {key}{j}")
+                continue
+            if not fields[key + "desc"].startswith("#str_") or int(fields[key + "height"]) <= 0:
+                raise ValueError(f"{title} missing scroll region {key}")
+            for icon in ("icon", "icon2"):
+                if key + icon in fields and fields[key + icon] not in materials:
+                    raise ValueError(f"{title} missing material {key}{icon}")
+    if sorted(int(fields[f"page0_{i}_target"]) for i in range(sizes[0])) != list(range(1, len(sizes))):
+        raise ValueError(f"Unreachable {title} Rules topic")
+    bindings = {binding["id"]: binding["value"] for binding in layout["bindings"]}
+    if bindings["rules-scrollbar_thumb.top"]["args"][0] != {"state": "ruleThumb"}:
+        raise ValueError("Rules scroll position no longer follows the active description")
+
+
 def check_controls(game):
     document = "guis/hud/classic_controls.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
@@ -97,6 +133,7 @@ def check_controls(game):
     actions = "forward back left right speed moveleft moveright strafe moveup movedown".split()
     for title in ("jk2", "jk3"):
         source = (game / f"def/{title}/controls.def").read_text(encoding="utf8")
+        check_rules(game, layout, title, source)
         for mode in ("sp", "mp"):
             body = source.split(f"entityDef {title}/hud/controls_{mode}", 1)[1].split("}", 1)[0]
             fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))

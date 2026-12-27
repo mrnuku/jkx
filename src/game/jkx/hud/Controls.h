@@ -5,6 +5,7 @@
 #include "../sp/hud/Storage.h"
 #include "../mp/hud/About.h"
 #include "../mp/hud/CallVote.h"
+#include "../mp/hud/Rules.h"
 
 namespace jkx {
 struct storageSlot_t {
@@ -68,6 +69,7 @@ struct controls_t {
 	}
 
 	pausePopup_t	 popup;
+	rulesMP_t		 rules;
 	const idDict	*page;
 	idUserInterface *document;
 	int				 quit;

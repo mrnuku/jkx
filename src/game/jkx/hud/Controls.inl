@@ -1,4 +1,5 @@
 #include "Controls.h"
+#include "../../../idlib/LangDict.h"
 #include "MenuRect.h"
 
 namespace jkx {
@@ -39,6 +40,7 @@ static bool ControlsAvailable( ) {
 
 static void StorageFrame( );
 static void ProposalFrameMP( );
+static void RulesFrameMP( );
 
 const controls_t *CurrentControls( ) {
 	if ( controls.document && !ControlsAvailable( ) ) {
@@ -48,6 +50,8 @@ const controls_t *CurrentControls( ) {
 		StorageFrame( );
 	} else if ( controls.document && controls.popup == pausePopup_t::CALL_VOTE ) {
 		ProposalFrameMP( );
+	} else if ( controls.document && controls.rules.page ) {
+		RulesFrameMP( );
 	}
 	return controls.document ? &controls : NULL;
 }
@@ -152,6 +156,7 @@ static bool ControlSlider( const idStr &slot, float &fraction, bool press ) {
 #include "../mp/hud/Proposal.inl"
 #include "PauseArena.inl"
 #include "Pause.inl"
+#include "../mp/hud/Rules.inl"
 
 static int ControlHit( ) {
 	for ( int i = FirstControlTab; i < controls.Count( ); ++i ) {
@@ -198,6 +203,15 @@ static void ChangeControlOption( bool reverse, bool mouse, bool press = false ) 
 
 void ControlsCommand( const idCmdArgs &args ) {
 	const char *op = args.Argv( 1 );
+	if ( MenuEqual( op, "rules" ) && gameLocal.isMultiplayer ) {
+		if ( !controls.document && jkxClassicHud::ClassicHudActive( ) ) {
+			OpenControls( );
+			if ( controls.document && ( !BindPauseArt( true ) || !OpenRulesMP( ) ) ) {
+				CloseControls( );
+			}
+		}
+		return;
+	}
 	if ( MenuEqual( op, "setup" ) ) {
 		if ( OpenPause( ) ) {
 			OpenSetup( );
@@ -215,6 +229,15 @@ void ControlsCommand( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !CurrentControls( ) ) {
+		return;
+	}
+	if ( controls.rules.page ) {
+		if ( MenuEqual( op, "move" ) ) {
+			controls.pointer = true;
+			controls.x		 = MenuCursor( controls.x, atoi( args.Argv( 2 ) ), 640 );
+			controls.y		 = MenuCursor( controls.y, atoi( args.Argv( 3 ) ), 480 );
+		}
+		RulesInputMP( op, args.Argc( ) == 3 && MenuEqual( args.Argv( 2 ), "ctrl" ) );
 		return;
 	}
 	// Tab leaves a focused list. The arrow key scrolls its contents.

@@ -4,6 +4,7 @@
 #include "../../hud/MenuRect.h"
 #include "../../mp/ArenaTeam.h"
 #include "../../mp/PlayerSetup.h"
+#include "../../mp/hud/Rules.h"
 
 namespace jkx {
 // siege_class.menu uses three horizontal image lists. Item_SetScreenCoords
@@ -142,46 +143,6 @@ struct siegeCaptureJK3MP_t {
 };
 
 constexpr int siegeDescriptionWidth = 300 - 16 - 10;
-
-struct siegeLine_t {
-	int start;
-	int end;
-};
-
-// Item_TextScroll_BuildLines measures through the current character before
-// accepting a break. Keep punctuation with its word, including hanging
-// punctuation in languages that allow breaks between individual characters.
-template<class Measure>
-constexpr siegeLine_t SiegeLineJK3MP( const char *text, int &cursor, bool unspaced, Measure measure ) {
-	while ( text[ cursor ] == ' ' ) {
-		++cursor;
-	}
-	const int start = cursor;
-	int		  best	= start;
-	while ( text[ cursor ] ) {
-		const int before = cursor;
-		if ( text[ cursor ] == '\n' || text[ cursor ] == '\r' ) {
-			if ( text[ cursor++ ] == '\r' && text[ cursor ] == '\n' ) {
-				++cursor;
-			}
-			return { start, before };
-		}
-		unsigned int ch		 = 0;
-		const float	 width	 = measure( start, cursor, ch );
-		const bool	 hanging = unspaced && ( ch == 0x3001 || ch == 0x3002 || ch == 0xff0c || ch == 0xff0e ||
-											 ch == 0xff01 || ch == 0xff1f || ch == 0xff1a || ch == 0xff1b );
-		if ( width >= siegeDescriptionWidth && !hanging ) {
-			// A single oversized glyph must still advance, without cutting its UTF-8 bytes.
-			cursor = best > start ? best : before > start ? before : cursor;
-			break;
-		}
-		if ( ch == ' ' || ch == '!' || ch == '?' || ch == ',' || ch == '.' || ch == ';' || ch == ':' ||
-			 ( unspaced && ch > 255 ) ) {
-			best = cursor;
-		}
-	}
-	return { start, cursor };
-}
 
 // siege_class.menu places these two actions beside the team icons.
 // The captions are decorations. Rect_ContainsPoint excludes the border.

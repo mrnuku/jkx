@@ -492,7 +492,7 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 	const char			   *language = cvarSystem->GetCVarString( "sys_lang" );
 	const bool				unspaced = !idStr::Icmp( language, "japanese" ) || !idStr::Icmp( language, "chinese" ) ||
 									   !idStr::Icmp( language, "taiwanese" ) || !idStr::Icmp( language, "thai" );
-	static jkx::siegeLine_t lines[ 256 ];
+	static jkx::scrollLineMP_t lines[ 256 ];
 	static idStr			previous;
 	static int				count;
 	static float			previousScale;
@@ -505,8 +505,9 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 		count			 = 0;
 		const int length = previous.Length( );
 		for ( int cursor = 0; cursor < length && count < 256; ) {
-			lines[ count++ ] =
-				jkx::SiegeLineJK3MP( text, cursor, unspaced, [ text, length ]( int start, int &at, unsigned int &ch ) {
+			lines[ count++ ] = jkx::ScrollLineJK3MP(
+				text, cursor, unspaced, jkx::siegeDescriptionWidth,
+				[ text, length ]( int start, int &at, unsigned int &ch ) {
 					const int escape = idStr::ColorEscapeLength( text + at );
 					at += escape ? escape : Max( 1, LangDict_DecodeUtf8( text + at, length - at, ch ) );
 					return jkxClassicMatchHud::MenuLabelWidth( idStr( text, start, at ), 4 );
@@ -523,7 +524,7 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 	siegeDocument->Redraw( gameLocal.realClientTime );
 	renderSystem->SetUseUIViewportFor2D( false );
 	for ( int row = 0; row < jkx::siegeDescriptionRows && siegeFirstLine + row < count; ++row ) {
-		const jkx::siegeLine_t &line = lines[ siegeFirstLine + row ];
+		const jkx::scrollLineMP_t &line = lines[ siegeFirstLine + row ];
 		jkxClassicMatchHud::MenuLabel( idStr( text, line.start, line.end ), 332, 357 + row * 13,
 									   jkx::siegeDescriptionWidth, colorWhite, 4, 1, 13 );
 	}

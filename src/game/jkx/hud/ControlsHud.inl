@@ -5,6 +5,18 @@
 #include "../mp/hud/CallVoteHud.inl"
 #include "../sp/hud/StorageHud.inl"
 
+#include "../mp/hud/RulesHud.inl"
+
+static void FinishControls( const jkx::controls_t &state, bool viewport ) {
+	renderSystem->SetColor( colorWhite );
+	if ( state.pointer ) {
+		renderSystem->DrawStretchPic(
+			state.x - 16, state.y - 16, 32, 32, 0, 0, 1, 1,
+			declManager->FindMaterial( state.academy ? "jk3/controls/cursor1" : "jk2/controls/cursor1" ) );
+	}
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
 void jkx::DrawControls( ) {
 	const controls_t *state = CurrentControls( );
 	if ( !state || state->storage.capturing ) {
@@ -15,6 +27,29 @@ void jkx::DrawControls( ) {
 	const idDict &page = *state->page;
 	const int	  menuTime = state->multiplayer ? gameLocal.realClientTime : Sys_Milliseconds( );
 	state->document->SetStateFloat( "focusPulse", MenuFocusPulse( menuTime ) );
+	if ( state->rules.page ) {
+		BindRulesMP( *state );
+		state->document->StateChanged( menuTime );
+		state->document->Redraw( menuTime );
+		renderSystem->SetUseUIViewportFor2D( false );
+		if ( !state->academy ) {
+			// rules.menu layers two counter-rotating sweeps over each saber.
+			renderSystem->SetColor4( .5f, .5f, .5f, 1 );
+			renderSystem->DrawStretchPic( -255, -50, 600, 600, 0, 0, 1, 1,
+										  declManager->FindMaterial( "jk2/controls/menu2" ) );
+			renderSystem->DrawStretchPic( -195, 35, 600, 600, 0, 0, 1, 1,
+										  declManager->FindMaterial( "jk2/controls/menu2r" ) );
+			renderSystem->SetColor4( .25f, .25f, .25f, 1 );
+			renderSystem->DrawStretchPic( -155, 50, 400, 400, 0, 0, 1, 1,
+										  declManager->FindMaterial( "jk2/controls/menu2b" ) );
+			renderSystem->DrawStretchPic( -95, 135, 400, 400, 0, 0, 1, 1,
+										  declManager->FindMaterial( "jk2/controls/menu2br" ) );
+		}
+		DrawRulesMP( *state, menuTime );
+		FinishControls( *state, viewport );
+		return;
+	}
+	state->document->SetStateFloat( "rulesPage", -1 );
 	state->document->SetStateBool( "pause", state->pause );
 	state->document->SetStateBool( "siege", state->siege );
 	state->document->SetStateFloat( "group", state->group );
@@ -174,11 +209,5 @@ void jkx::DrawControls( ) {
 												 : "descalignment" ),
 					 y, y + 24, false );
 	}
-	renderSystem->SetColor( colorWhite );
-	if ( state->pointer ) {
-		renderSystem->DrawStretchPic(
-			state->x - 16, state->y - 16, 32, 32, 0, 0, 1, 1,
-			declManager->FindMaterial( state->academy ? "jk3/controls/cursor1" : "jk2/controls/cursor1" ) );
-	}
-	renderSystem->SetUseUIViewportFor2D( viewport );
+	FinishControls( *state, viewport );
 }

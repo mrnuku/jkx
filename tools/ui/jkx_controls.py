@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import build_retained_screens as ui
-from remastered_hud_base import AND, NOT, HudDocument, S, num, op, play, sel, tr
+from remastered_hud_base import AND, NOT, OR, HudDocument, S, num, op, play, sel, tr
 
 
 def controls_document() -> dict:
@@ -35,6 +35,9 @@ def controls_document() -> dict:
     focus = S(doc.number("focus"))
     waiting = S(doc.boolean("waiting"))
     pulse = S(doc.number("focusPulse", 1))
+    rules_page = S(doc.number("rulesPage", -1))
+    rules = op(">=", rules_page, 0)
+    topics = op(">", rules_page, 0)
     groups = []
 
     def picture(name, image, x, y, width, height, *, additive=False, tint=(1, 1, 1, 1), show=None):
@@ -149,7 +152,7 @@ def controls_document() -> dict:
         for state, pos, slot in (("sensitivity", sensitivity_y, 4 if name == "jk3sp" else 3),
                                  ("threshold", threshold_y, 9)):
             slider(name, layers, state, x, pos, op("==", focus, bindings["joy"][1].index(slot)), op("==", group, 8))
-        section(name, AND(condition, NOT(pause)), layers)
+        section(name, AND(condition, NOT(pause), NOT(rules)), layers)
 
     # ui/ingame.menu shares the campaign artwork with ingamecontrols.menu.
     # Keep the Academy side lettering on the same timeline between pages.
@@ -161,11 +164,11 @@ def controls_document() -> dict:
         picture("outcast", "menu4", 143, 12, 470, 93),
         picture("header", "menu_line", 125, 136, 500, 4),
     ])
-    section("academy-art", academy_sp, [
+    section("academy-art", AND(academy, OR(NOT(multiplayer), rules)), [
         picture("center", "main_centerblue", 156, 154, 320, 240),
-        picture("left-strip", "menu_side_text_b", 0, 0, 160, 480),
+        picture("left-strip", "menu_side_text_b", 0, 0, 160, 480, show=NOT(rules)),
         picture("left-text", "menu_side_text", 0, 0, 160, 480),
-        picture("right-strip", "menu_side_text_b", 480, 0, 160, 480),
+        picture("right-strip", "menu_side_text_b", 480, 0, 160, 480, show=NOT(rules)),
         picture("right-text", "menu_side_text_right", 480, 0, 160, 480),
         picture("background", "main_background", 0, 0, 640, 480),
         picture("academy-logo", "jediacademy", 107, 8, 428, 112),
@@ -491,6 +494,47 @@ def controls_document() -> dict:
         "other": (259, range(1, 15)),
         "joy": (229, (2, 3, 4, 5, 8, 9, 10, 11)),
     }, (425, 117, 237))
+    # rules.menu keeps the title frame behind every description page.
+    section("rules-outcast", AND(rules, NOT(academy)), [
+        picture("rules-frame", "menu1", 0, 0, 640, 480),
+        picture("rules-blue", "menu3", 15, 0, 60, 480, additive=True),
+        picture("rules-red", "menu3r", 75, 0, 60, 480, additive=True),
+        picture("rules-logo", "menu4", 143, 12, 470, 93),
+        picture("rules-line", "menu_line", 125, 136, 500, 4),
+        picture("rules-title", "menu_blendbox", 150, 145, 450, 16, additive=True),
+        picture("rules-detail", "menu_box1", 300, 171, 300, 250, show=topics),
+    ])
+    section("rules-academy", AND(rules, academy), [
+        picture("rules-heading", "menu_buttonback", 150, 162, 340, 20, additive=True, show=NOT(topics)),
+        picture("rules-category", "menu_blendbox", 100, 164, 440, 16, additive=True,
+                tint=(.549, .854, 1, 1), show=topics),
+    ])
+    section("rules-panel", AND(academy, topics, op("<", rules_page, 5)), panel("rules-box", 226, 184, 370, 230))
+
+    def rect(key):
+        return tuple(S(doc.number(key + suffix)) for suffix in "XYWH")
+
+    def positioned(name, image, bounds, visible, additive=False):
+        for prop, value, scale in zip(("left", "top", "width", "height"), bounds, (640, 480, 640, 480)):
+            doc.bind(name + "." + prop, name, prop, op("*", value, 100 / scale))
+        return picture(name, image, 0, 0, 16, 16, show=visible, additive=additive)
+
+    highlight = rect("ruleFocus")
+    button = OR(S(doc.boolean("ruleBack")), AND(academy, NOT(topics)))
+    active = op(">", highlight[2], 0)
+    elements = [positioned("rules-focus", "menu_blendbox2", highlight, AND(active, NOT(button)), True),
+                positioned("rules-button", "menu_buttonback", highlight, AND(active, button), True)]
+    for key in ("ruleIcon", "ruleIcon2"):
+        bounds = rect(key)
+        elements.append(positioned(key + "-image", key, bounds, op(">", bounds[2], 0)))
+    x, y, w, h = rect("ruleView")
+    right = op("+", x, op("-", w, 17))
+    for image, top, height in (("scrollbar_arrow_up_a", op("+", y, 1), 16),
+                               ("scrollbar", op("+", y, 16), op("-", h, 31)),
+                               ("scrollbar_arrow_dwn_a", op("+", y, op("-", h, 17)), 16),
+                               ("scrollbar_thumb", S(doc.number("ruleThumb")), 16)):
+        elements.append(positioned("rules-" + image, image, (right, top, 16, height), op(">", w, 0)))
+    section("rules-content", rules, elements)
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 

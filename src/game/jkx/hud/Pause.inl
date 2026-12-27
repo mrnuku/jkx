@@ -61,6 +61,22 @@ bool PauseAvailable( int row ) {
 	return row > 1 || ( player && player->CanChangeCampaignMap( ) );
 }
 
+static bool BindPauseArt( bool rules = false ) {
+	const char				*title		= controls.academy ? "jk3" : "jk2";
+	static const char *const arenaArt[] = { "menu_top_mp",			 "scrollbar",		"scrollbar_arrow_up_a",
+											"scrollbar_arrow_dwn_a", "scrollbar_thumb", "menu3r" };
+	const int				 count = controls.multiplayer ? int( sizeof( arenaArt ) / sizeof( arenaArt[ 0 ] ) ) : 1;
+	for ( int i = 0; i < count + ( rules && !controls.academy ? 1 : 0 ); ++i ) {
+		const char		 *name	= i ? arenaArt[ i - 1 ] : "menu_buttonback";
+		const idMaterial *image = declManager->FindMaterial( va( "%s/controls/%s", title, name ), false );
+		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
+			return false;
+		}
+		controls.document->SetStateString( name, image->ImageName( ) );
+	}
+	return true;
+}
+
 bool OpenPause( ) {
 	if ( !jkxClassicHud::ClassicHudActive( ) || controls.document ) {
 		return false;
@@ -77,17 +93,9 @@ bool OpenPause( ) {
 		CloseControls( );
 		return false;
 	}
-	const char *title = controls.academy ? "jk3" : "jk2";
-	static const char *const arenaArt[] = { "menu_top_mp", "scrollbar", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a",
-											"scrollbar_thumb" };
-	for ( int i = 0; i < ( controls.multiplayer ? 1 + int( sizeof( arenaArt ) / sizeof( arenaArt[ 0 ] ) ) : 1 ); ++i ) {
-		const char		 *name	= i ? arenaArt[ i - 1 ] : "menu_buttonback";
-		const idMaterial *image = declManager->FindMaterial( va( "%s/controls/%s", title, name ), false );
-		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
-			CloseControls( );
-			return false;
-		}
-		controls.document->SetStateString( name, image->ImageName( ) );
+	if ( !BindPauseArt( ) ) {
+		CloseControls( );
+		return false;
 	}
 	controls.pause	= true;
 	controls.parent = true;
