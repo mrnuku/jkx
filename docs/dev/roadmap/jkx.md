@@ -2584,13 +2584,13 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 35e12c7bef1f1be85860ed6078c2621b2e513dd9eef14df18e1f80c1654f3b7a -->
+<!-- XL schedule 03810f17f270f7cdb7a55bb65b01cc4f4737a690ccd593fa39696adfd23fcc5c -->
 
-XL0 found 172 actionable outcomes in 23 batches, 54 blocked and 117 inactive. The placement review covers 9,806 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 393 mixed and 35 irregular files.
+XL0 found 173 actionable outcomes in 23 batches, 52 blocked and 117 inactive. The placement review covers 9,814 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 1 | 0 |
+| XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 2 | 0 |
 | XL2 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
 | XL3 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 23 | 6 |
 | XL4 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 1 | 0 |
@@ -2605,10 +2605,10 @@ XL0 found 172 actionable outcomes in 23 batches, 54 blocked and 117 inactive. Th
 | XL13 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 8 | 0 |
 | XL14 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 3 | 0 | 12 | 14 |
 | XL15 | scene | Script waits, skipping and pose restoration | pose, script | 2 | 0 | 3 | 4 | 0 | 1 | 0 |
-| XL16 | preview | Character choice, model list and preview | config, pose | 1 | 0 | 0 | 0 | 0 | 3 | 6 |
-| XL17 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 6 | 43 |
-| XL18 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 1 | 4 | 6 | 0 |
-| XL19 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 4 | 3 | 0 |
+| XL16 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
+| XL17 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 3 | 3 | 0 |
+| XL18 | preview | Character choice, model list and preview | config, pose | 1 | 0 | 0 | 0 | 0 | 3 | 6 |
+| XL19 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 5 | 43 |
 | XL20 | view | Camera, screen blends and impact overlays | — | 0 | 1 | 0 | 1 | 4 | 1 | 0 |
 | XL21 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 5 | 6 | 0 |
 | XL22 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 4 | 3 | 12 | 0 |
