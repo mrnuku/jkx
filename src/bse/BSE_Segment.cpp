@@ -205,8 +205,11 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 			SetExpired( true );
 			return;
 		}
+		mSegStartTime =
+			time + openq4::bse::RavenSoundDelay( st->mLocalStartTime.x, st->mLocalStartTime.y, rvRandom::flrand );
+	} else {
+		mSegStartTime = rvRandom::flrand( st->mLocalStartTime.x, st->mLocalStartTime.y ) + time;
 	}
-	mSegStartTime = rvRandom::flrand(st->mLocalStartTime.x, st->mLocalStartTime.y) + time;
 	mSegEndTime = rvRandom::flrand(st->mLocalDuration.x, st->mLocalDuration.y) + mSegStartTime;
 	if (!st->GetIgnoreDuration() || (!effect->GetLooping() && !st->GetSoundLooping())) {
 		effect->SetDuration(mSegEndTime - time);

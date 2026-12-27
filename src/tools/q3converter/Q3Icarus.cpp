@@ -864,9 +864,7 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	const int  slot		  = SourceParameterSlot( parameter.Text( ) );
 	const bool offset = AsciiEqual( field, "set_z_offset" );
 	const bool aim		  = AsciiEqual( field, "set_aim" );
-	const bool startFrame = AsciiEqual( field, "set_startframe" );
-	const bool endFrame	  = AsciiEqual( field, "set_endframe" );
-	if ( slot == 0 || ( !offset && !aim && !startFrame && !endFrame ) ) {
+	if ( slot == 0 || ( !offset && !aim ) ) {
 		return false;
 	}
 	const int	byteOffset	= instruction.offset;
@@ -878,11 +876,7 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	if ( written < 0 || written >= int( sizeof( line ) ) ) {
 		return false;
 	}
-	if ( startFrame || endFrame ) {
-		idStr::snPrintf( line + written, sizeof( line ) - written,
-						 "\tif ( !owner.jkxSetBrushFrame( %d, sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
-						 startFrame ? 3 : 2, byteOffset, returnValue );
-	} else if ( aim ) {
+	if ( aim ) {
 		idStr::snPrintf( line + written, sizeof( line ) - written,
 						 "\tif ( !owner.jkxSetActor( \"SET_AIM\", sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
 						 byteOffset, returnValue );
@@ -3273,6 +3267,14 @@ static bool FormatActorExpression( const icarusView_t &script, const icarusInstr
 			}
 			return true;
 		}
+		if ( !ComparisonName( source, arena ) ) {
+			return false;
+		}
+	} else if ( !arena && ( AsciiEqual( field, "set_animframe" ) || AsciiEqual( field, "set_startframe" ) ||
+							AsciiEqual( field, "set_endframe" ) ) ) {
+		// The panel state can be a declared float in another script. The
+		// switch scripts use the same GET with a receiver-local parameter.
+		source = ReadTypedGet( script, op, TK_FLOAT, 4, 1 );
 		if ( !ComparisonName( source, arena ) ) {
 			return false;
 		}

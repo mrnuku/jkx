@@ -245,7 +245,8 @@ static void ClassicRuntime( const char *path ) {
 		view.height = 720;
 		std::string			  error;
 		Runtime::EventEffects effects;
-		Check( runtime.SetState( { { "jk.load", 2.0 } }, error, .1 ) && runtime.Frame( view, .1 ),
+		Check( runtime.SetState( { { "jk.load", 2.0 }, { "jk.logo", std::string( "fixture.lwo" ) } }, error, .1 ) &&
+				   runtime.Frame( view, .1 ) && host.calls.size( ) == 1 && host.calls.back( ).scene.rotationSpeed == 3,
 			   "Outcast empty load page" );
 		Check( runtime.RunEvent( "jk2-load-controls", .15, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
@@ -256,8 +257,8 @@ static void ClassicRuntime( const char *path ) {
 								   { "load.row0.name", std::string( "Save" ) },
 								   { "browser.generation", 73.0 } },
 								 error, .2 ) &&
-				   runtime.Frame( view, .2 ),
-			   "Academy populated load page" );
+				   runtime.Frame( view, .2 ) && host.calls.size( ) == 1,
+			   "Academy populated load page releases the Outcast emblem" );
 		Check( runtime.RunEvent( "loadRow1", .25, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<double>( runtime.GetState( ).at( "load.pick" ) ) == 1,
 			   "Classic row requests selection" );

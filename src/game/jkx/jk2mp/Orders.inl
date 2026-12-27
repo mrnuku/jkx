@@ -1,7 +1,9 @@
 static idCVar cg_currentSelectedPlayer( "cg_currentSelectedPlayer", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 										"Index in the Outcast team overlay" );
-static idCVar cg_selectedPlayer( "cg_selectedPlayer", "0", CVAR_GAME | CVAR_INTEGER, "Selected team member slot" );
-static idCVar cg_selectedPlayerName( "cg_selectedPlayerName", "", CVAR_GAME, "Selected team member name" );
+static idCVar cg_selectedPlayer( "cg_selectedPlayer", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+								 "Selected team member slot" );
+static idCVar cg_selectedPlayerName( "cg_selectedPlayerName", "", CVAR_GAME | CVAR_ARCHIVE,
+									 "Selected team member name" );
 
 struct orderJK2MP_t {
 	int task;
@@ -17,11 +19,18 @@ struct teamListJK2MP_t {
 	int count;
 
 	explicit teamListJK2MP_t( const idPlayer &player ) : count( 0 ) {
+		// CheckTeamStatus only publishes a roster to connected red/blue
+		// players, even when a spectator retains the previous side locally.
+		if ( player.entityNumber < 0 || player.entityNumber >= MAX_CLIENTS ||
+			 !jkx::OrderRosterJK2MP( gameLocal.IsTeamGame( ), gameLocal.mpGame.IsInGame( player.entityNumber ),
+									 player.wantSpectate, player.team == TEAM_MARINE || player.team == TEAM_STROGG ) ) {
+			return;
+		}
 		// TeamplayInfoMessage sends client order so names stay put as scores change.
-		for ( int i = 0; i < gameLocal.numClients && count < 32; ++i ) {
-			const idPlayer *member = gameLocal.GetClientByNum( i );
-			if ( member && !member->wantSpectate && member->team == player.team &&
-				 member->GetInstance( ) == player.GetInstance( ) ) {
+		for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS && count < 32; ++i ) {
+			idPlayer *member = gameLocal.GetClientByNum( i );
+			if ( member && gameLocal.mpGame.IsInGame( i ) && member->GetUserInfo( ) && !member->wantSpectate &&
+				 member->team == player.team && member->GetInstance( ) == player.GetInstance( ) ) {
 				slots[ count++ ] = i;
 			}
 		}

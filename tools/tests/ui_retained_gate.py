@@ -1353,6 +1353,29 @@ int main() {
         s.HandleRetainedSessionRequest(page, "loadNewGame"); CHECK(std::string(s.guiActive->Name()) == "guis/menu/singleplayer.rui");
         s.HandleRetainedSessionRequest(page, "unknown"); CHECK(commonObject.warnings.empty());  // not presenting: ignored
     }
+    for (int title : {2,3}) for (const std::string request : {"loadBack","loadNewGame","campaignMenu"}) {
+        auto s = Session(true);
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        auto* page = s.guiRetainedLoad;
+        s.HandleRetainedSessionRequest(s.guiRetainedHome,"loadGame");
+        commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
+        CHECK(s.guiActive==page);
+        cvarSystemObject.strings["fs_game"]="jkx";
+        cvarSystemObject.strings["cg_hudStyle"]="classic";
+        fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
+        fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
+        page->state["jk.load"]=std::to_string(title);
+        page->state["jk.route"]="exit";
+        int before=commonObject.quits;
+        s.HandleRetainedSessionRequest(page,request.c_str());
+        CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
+        CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && commonObject.quits==before);
+        CHECK(!s.guiActive->named.empty() && s.guiActive->named.back()==(request=="loadBack"?"jkShow":request=="loadNewGame"?"jkRankShow":"jkQuitShow"));
+    }
+    fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
+    fileSystemObject.textFiles.erase("maps/jk3/yavin1.proc");
+    cvarSystemObject.strings.erase("fs_game");
+    cvarSystemObject.strings.erase("cg_hudStyle");
     {   // More saves than the page's rows: it pages, selecting the older page's first
         // save or the newer page's last.
         auto s = Session(true);

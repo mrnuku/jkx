@@ -59,6 +59,10 @@ constexpr int NextOrderJK2MP( int task, bool enemyHasFlag, bool teamHasFlag ) {
 	return next;
 }
 
+constexpr bool OrderRosterJK2MP( bool teamGame, bool connected, bool spectator, bool hasTeam ) {
+	return teamGame && connected && !spectator && hasTeam;
+}
+
 constexpr bool OrderRecipientJK2MP( int requested, int selected, int count, int current ) {
 	// Only the slot immediately after the overlay means everyone. A
 	// shrinking roster must not turn a stale selection into a broadcast.

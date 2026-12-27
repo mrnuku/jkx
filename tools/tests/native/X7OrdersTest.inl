@@ -1,6 +1,11 @@
 #include "../../../src/game/jkx/mp/ArenaVoice.h"
 #include "../../../src/game/jkx/mp/Communications.h"
 
+static_assert( jkx::OrderRosterJK2MP( true, true, false, true ) );
+static_assert( !jkx::OrderRosterJK2MP( true, false, false, true ) );
+static_assert( !jkx::OrderRosterJK2MP( true, true, true, true ) );
+static_assert( !jkx::OrderRosterJK2MP( false, true, false, true ) );
+static_assert( !jkx::OrderRosterJK2MP( true, true, false, false ) );
 static_assert( jkx::OrderRecipientJK2MP( -1, 3, 3, -1 ) );
 static_assert( !jkx::OrderRecipientJK2MP( -1, 3, 2, -1 ) );
 static_assert( !jkx::OrderRecipientJK2MP( 41, 1, 3, 42 ) );

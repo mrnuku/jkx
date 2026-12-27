@@ -4160,3 +4160,7 @@ Across 1,356 Outcast and 1,011 Academy compiled scripts, all 71 and 60 RUN opera
 ### XL300 Classic confirmation and campaign callbacks
 
 Academy RegisterScript now follows skip dependencies from linked actors, triggers, world programs and nested callbacks. A bounded queue deduplicates canonical destinations, appends after the producer and reuses installed IDs during refresh. Exercise Korriban 2 Tavion death and t2_dpred player spawn. Outcast cinematic22 on Bespin Platform assigns its skip after USE at byte 36. A later NULL clears playback state without erasing precache ownership. Test early and late interruptions, voice release and level handoff separately. Developer level shots still require the local capture path.
+
+### XL310 Classic load navigation and actor state
+
+The SP CTaskManager GET and Q3_Interface frame setters resolve a number on the affected entity. Reviewed six Doom Comm color panel assignments and four Academy switch start or end assignments. FormatActorExpression retains the GET until Event_SetScriptField dispatches the value to Event_SetBrushFrame. Failed reads leave the previous assignment alone. Native operand checks passed. Check fractional values in gameplay and a replaced WAIT. Nonclient GLM root playback in G_Animate still requires scene model export and Event_AdvanceModelFrame support. No change to MP field handling.

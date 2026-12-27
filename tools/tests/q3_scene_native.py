@@ -1050,6 +1050,11 @@ void main() {{
         renderPipe.jkxSetBrushFrame(0, 2) && renderPipe.getShaderParm(9) == 2) {{
         sys.println("JKX_RENDER_ONLY_PIPE_FRAME");
     }}
+    if ($player1.jkxFloatVar("panel_state", 0, 0) && $player1.jkxFloatVar("panel_state", 1, 1.75) &&
+        renderPipe.jkxSetScriptField("GET:SET_ANIMFRAME", "panel_state") &&
+        renderPipe.getShaderParm(9) == 1 && $player1.jkxFloatVar("panel_state", 3, 0)) {{
+        sys.println("JKX_PANEL_REGISTER_FRAME");
+    }}
     if (pipe.getShaderParm(8) == 1 && pipe.getShaderParm(9) == 0) {{
         sys.println("JKX_PIPE_INITIAL_FRAME");
     }}
@@ -1463,7 +1468,8 @@ void main() {{
     break_events = ("JKX_HEAVY_BREAKABLE_HIT", "JKX_HEAVY_BREAKABLE_TARGET")
     if [line for line in lines if line in break_events] != list(break_events):
         raise AssertionError("Heavy breakable accepted ordinary damage or fired its target more than once")
-    if not {"JKX_PIPE_INITIAL_FRAME", "JKX_PIPE_AUTHORED_FRAME", "JKX_RENDER_ONLY_PIPE_FRAME"}.issubset(lines):
+    if not {"JKX_PIPE_INITIAL_FRAME", "JKX_PIPE_AUTHORED_FRAME", "JKX_RENDER_ONLY_PIPE_FRAME",
+            "JKX_PANEL_REGISTER_FRAME"}.issubset(lines):
         raise AssertionError("The authored callback did not update and clamp the pipe's shader frame")
     if "JKX_PIPE_VISIBILITY_ONLY" not in lines:
         raise AssertionError("The authored visibility change must preserve solid collision")

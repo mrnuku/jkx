@@ -5,13 +5,26 @@ from build_retained_screens import (FULL, absolute, colour, group, keyword, labe
 from retained_join_game import _and, _eq, _not, _s, _sel
 
 
+def _emblem(doc, ident, visible, box):
+    # The converter computes Item_Model_Paint's origin from MD3 frame zero.
+    doc.bind(ident + ".visible", ident, "display", _sel(_and(visible, _not(_eq(_s("jk.logo"), ""))), "block", "none"))
+    return {"id": ident, "type": "model",
+            "properties": {**box, "display": keyword("none"), "pointer-events": keyword("none")},
+            "scene": {"parts": [{"model": _s("jk.logo")}], "lights": [], "camera": [0, 0, 0],
+                      "origin": [_s("jk.logo" + axis) for axis in "XYZ"],
+                      "rotation": [0, 90, 0], "rotationSpeed": 3, "fov": 45}}
+
+def _logo_state(doc):
+    doc.state["jk.logo"] = {"type": "string", "initial": ""}
+    for axis in "XYZ":
+        doc.state["jk.logo" + axis] = {"type": "number", "initial": 0}
+
+
 def new_game(doc):
     for field in ("open", "both", "academy", "leaving"):
         doc.state["jk." + field] = {"type": "boolean", "initial": False}
     doc.state["jk.home"] = {"type": "boolean", "initial": False}
-    doc.state["jk.logo"] = {"type": "string", "initial": ""}
-    for axis in "XYZ":
-        doc.state["jk.logo" + axis] = {"type": "number", "initial": 0}
+    _logo_state(doc)
     doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.home": False, "jk.leaving": False, "jk.route": "rank"}},
                                 {"op": "action", "action": "campaignMenu"}]
     doc.events["jk-home"] = [{"op": "setState", "values": {"jk.home": True}}]
@@ -20,6 +33,7 @@ def new_game(doc):
     doc.session("campaignNew", "campaignNew")
     doc.session("campaignMenu", "campaignMenu")
     doc.state["jk.route"] = {"type": "string", "initial": ""}
+    doc.events["jkRankShow"] = [{"op": "setState", "values": {"jk.home": False, "jk.leaving": False, "jk.stage": 0}}]
     doc.events["jkQuitShow"] = [{"op": "setState", "values": {"jk.leaving": True, "jk.stage": 0}}]
     doc.events["jkQuitHide"] = [{"op": "setState", "values": {"jk.leaving": False, "jk.home": True}}]
     for route in ("loadGame", "settings", "controls", "exit", "back", "cancel", "stay", "confirmExit"):
@@ -84,15 +98,6 @@ def new_game(doc):
                 "role": "button", "label": key, "event": "jk-" + route, "states": doc.states(name, states)}))
         return nodes
 
-    def emblem(ident, visible):
-        # The converter computes Item_Model_Paint's origin from MD3 frame zero.
-        doc.bind(ident + ".visible", ident, "display", _sel(_and(visible, _not(_eq(_s("jk.logo"), ""))), "block", "none"))
-        return {"id": ident, "type": "model",
-                "properties": {**rect(-122, 49, 398, 398), "display": keyword("none"), "pointer-events": keyword("none")},
-                "scene": {"parts": [{"model": _s("jk.logo")}], "lights": [], "camera": [0, 0, 0],
-                          "origin": [_s("jk.logo" + axis) for axis in "XYZ"],
-                          "rotation": [0, 90, 0], "rotationSpeed": 3, "fov": 45}}
-
     panels = []
     for ja in (False, True):
         title = "jk3" if ja else "jk2"
@@ -116,7 +121,7 @@ def new_game(doc):
         front = [image(title + "-main-" + name, "video/jk3/ja01.roq" if name == "videologo" else prefix + name,
                        rect(x, y, w, h), main) for name, x, y, w, h in home]
         if not ja:
-            front.insert(4, emblem("jk2-main-emblem", main))
+            front.insert(4, _emblem(doc, "jk2-main-emblem", main, rect(-122, 49, 398, 398)))
         front.extend(navigation(title, "main", main))
         # JKX's title switch is outside the original control rectangles.
         other = title + "-main-switch"
@@ -149,7 +154,7 @@ def new_game(doc):
         nodes = [image(title + "-" + name, "video/jk3/ja01.roq" if name == "videologo" else prefix + name,
                        rect(x, y, w, h), show) for name, x, y, w, h in layers]
         if not ja:
-            nodes.insert(2, emblem("jk2-rank-emblem", show))
+            nodes.insert(2, _emblem(doc, "jk2-rank-emblem", show, rect(-122, 49, 398, 398)))
         nodes.append(label(title + "-heading", "#str_989942" if ja else "#str_200000",
                            {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [1, 1, 1, 1]),
                             "text-align": keyword("center")}))
@@ -185,7 +190,7 @@ def new_game(doc):
         ] if ja else home
         quit_nodes = [image(title + "-quit-" + name, prefix + name, rect(*box), leaving) for name, *box in quit_art]
         if not ja:
-            quit_nodes.insert(4, emblem("jk2-quit-emblem", leaving))
+            quit_nodes.insert(4, _emblem(doc, "jk2-quit-emblem", leaving, rect(-122, 49, 398, 398)))
         quit_nodes.extend(navigation(title, "quit", leaving))
         bank = 91209500 if ja else 90069500
         bar = rect(*layers[-1][1:])
@@ -361,6 +366,7 @@ def load_browser(doc, rows, chosen, root):
     """Retail loadgame.menu layouts over the session's guarded save window."""
     from build_retained_screens import objectives_scrollbar
 
+    _logo_state(doc)
     doc.state["jk.load"] = {"type": "number", "initial": 0}
     doc.state["jk.route"] = {"type": "string", "initial": ""}
     doc.session("campaignMenu", "campaignMenu")
@@ -400,7 +406,9 @@ def load_browser(doc, rows, chosen, root):
             return node
 
         layers = [
-            ("main_background", 0, 0, 640, 480), ("jediacademy", 107, 8, 428, 112),
+            ("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
+            ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
+            ("jediacademy", 107, 8, 428, 112),
             ("menu_boxes_left", 0, 50, 320, 160), ("menu_boxes_right", 320, 50, 320, 160),
             ("menu_blendbox", 100, 164, 440, 16),
         ] if academy else [
@@ -409,6 +417,8 @@ def load_browser(doc, rows, chosen, root):
             ("menu_line", 125, 136, 500, 4), ("menu_blendbox", 150, 145, 450, 16),
         ]
         nodes = [art(name, name, rect(*box)) for name, *box in layers]
+        if not academy:
+            nodes.insert(4, _emblem(doc, "jk2-load-emblem", visible, rect(-122, 49, 398, 398)))
         load = "#str_91210002" if academy else "#str_90070000"
         nodes.append(caption(prefix + "title", load, rect(*layers[-1][1:]), [1, 1, 1, 1]))
 

@@ -931,6 +931,9 @@ static void TestIcarusLiveActorOperands( ) {
 			assign( "SET_COUNT", TK_FLOAT, "SET_PARM2" );
 			assign( "SET_WAIT", TK_FLOAT, "SET_COUNT" );
 			assign( "SET_MISSIONSTATUSTIME", TK_FLOAT, "SET_DELAYSCRIPTTIME" );
+			assign( "SET_STARTFRAME", TK_FLOAT, "SET_PARM1" );
+			assign( "SET_ENDFRAME", TK_FLOAT, "SET_PARM1" );
+			assign( "SET_ANIMFRAME", TK_FLOAT, "blue_state" );
 			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
 			end = AddCameraFixtureText( bytes, end, "SET_DELAYSCRIPTTIME" );
 			end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 16777216.0f );
@@ -994,6 +997,10 @@ static void TestIcarusLiveActorOperands( ) {
 					   strstr( script,
 							   "owner.jkxSetScriptActorValue( \"SET_DELAYSCRIPTTIME\", 100 + sys.random( 900 ) )" ),
 				   "SP activation operands lost a runtime read or the authored random delay" );
+			Check( strstr( script, "\"GET:SET_STARTFRAME\", \"SET_PARM1\"" ) &&
+					   strstr( script, "\"GET:SET_ENDFRAME\", \"SET_PARM1\"" ) &&
+					   strstr( script, "\"GET:SET_ANIMFRAME\", \"blue_state\"" ),
+				   "Switch and panel frame reads must resolve on the active receiver" );
 		}
 		Check( strstr( script, "\"GET:SET_ORIGIN\", \"destination\"" ) &&
 				   strstr( script, "\"GET:SET_ANGLES\", \"SET_PARM3\"" ) &&

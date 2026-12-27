@@ -51,3 +51,29 @@ static_assert( jk2::GalakCut( false, 1 ) == jk2::galakCut_t::MISS );
 static_assert( jk2::GalakBeamRange( true ) == 1024 && jk2::GalakBeamRange( false ) == 2048 );
 static_assert( jk2::GalakSpark( true, false, 1 ) && !jk2::GalakSpark( true, false, 0 ) );
 static_assert( !jk2::GalakSpark( true, true, 1 ) && !jk2::GalakSpark( false, false, 1 ) );
+
+struct beastAttackArgs_t {
+	bool active;
+	int	 end;
+
+	constexpr bool GetInt( const char *key, const char *, int &value ) const {
+		value = end;
+		return active && std::string_view( key ) == "attacking";
+	}
+
+	constexpr void Delete( const char *key ) {
+		if ( std::string_view( key ) == "attacking" ) {
+			active = false;
+		}
+	}
+};
+
+static_assert( [] {
+	beastAttackArgs_t attack{ true, 250 };
+	return !jkx::BeastAttackReadyJK3SP( attack, 250 ) && attack.active && !jkx::BeastAttackReadyJK3SP( attack, 251 ) &&
+		   !attack.active && jkx::BeastAttackReadyJK3SP( attack, 351 );
+}( ) );
+static_assert( jkx::BeastResetSniffOnPainJK3SP( false, true ) );
+static_assert( !jkx::BeastResetSniffOnPainJK3SP( true, true ) && !jkx::BeastResetSniffOnPainJK3SP( false, false ) );
+static_assert( jkx::BeastSecondPainJK3SP( true, false, 0 ) && !jkx::BeastSecondPainJK3SP( true, false, 1 ) );
+static_assert( jkx::BeastSecondPainJK3SP( false, true, 1 ) && !jkx::BeastSecondPainJK3SP( false, false, 0 ) );

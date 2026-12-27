@@ -6355,3 +6355,7 @@ Outcast R2 and R5 NPC names resolve through OutcastDroid and BuildOutcastAstrome
 ### XL300 Classic confirmation and campaign callbacks
 
 Outcast named and generic droid spawners now include protocol and Imperial protocol. Preserve the specialized Post Gonk patrol and triggered mouse and airborne handlers. Outcast enables head_off and suppresses head. Academy uses the authored headb skin. Both SP titles bind seven lower-body frame cues across the protocol locomotion aliases and play the Mark II explosion cue and shifted effect only on first death. Native profile tests cover alias and flag selection. Check regenerated GLMs, audio and first death in play. Academy Mark rigs remain unavailable.
+
+### XL310 Classic load navigation and actor state
+
+JK3SP Rancor_Attack and Wampa_Attack retire the expired attack timer before choosing another attack on the following tick. Pain leaves a zero timer on Wampa and retains the sniff decision on attacker replacement. The Wampa zero draw selects PAIN2. Hold-start completion returns and the default behavior redirects threatened Jawa and Ugnaught actors unless they already face a Rancor. Academy MP omits that handoff and Outcast has no corresponding beast. CreatureXL covers the timer and pain decisions. Check live interrupted captures, severing and restoration separately.

@@ -9338,6 +9338,9 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 					} else {
 						HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );
 						if ( route == "loadGame" && retainedPagePending && IsRetainedLoadPage( retainedPagePending ) ) {
+							if ( !jaden ) {
+								game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
+							}
 							retainedPagePending->SetStateInt( "jk.load", jaden ? 3 : 2 );
 							retainedPagePending->StateChanged( common->GetPresentationTime( ) );
 						}
@@ -9946,17 +9949,41 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 #ifndef ID_DEDICATED
 	if ( RefreshRetainedSaveList( gui, request ) ) return;
 	const int count = retainedLoadSlots.Num();
-	if ( !idStr::Icmp( request, "campaignMenu" ) && !mapSpawned && gui->State( ).GetInt( "jk.load" ) &&
+	const int  title = gui->State( ).GetInt( "jk.load" );
+	const bool back	 = !idStr::Icmp( request, "loadBack" );
+	const bool start = !idStr::Icmp( request, "loadNewGame" );
+	if ( ( back || start || !idStr::Icmp( request, "campaignMenu" ) ) && !mapSpawned && ( title == 2 || title == 3 ) &&
 		 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
 		const idStr route = gui->State( ).GetString( "jk.route" );
-		if ( route != "exit" && route != "controls" && route != "settings" ) {
+		const bool	academy = title == 3;
+		if ( !back && !start && route != "exit" && route != "controls" && route != "settings" ) {
 			return;
+		}
+		if ( menuSoundWorld ) {
+			const char *off	   = academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
+			const char *button = academy ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
+			menuSoundWorld->PlayShaderDirectly( back && academy							? "sound/jk3/interface/esc"
+												: back || ( !start && route == "exit" ) ? off
+																						: button );
 		}
 		ReturnRetainedPage( );
 		if ( guiRetainedHome && guiActive == guiMainMenu ) {
-			if ( route == "exit" ) {
-				guiRetainedHome->HandleNamedEvent( "exitModalShow" );
+			if ( back || start || route == "exit" ) {
+				// loadgame.menu closes its whole stack before opening a sibling.
+				// Restore the chosen title even with both campaigns installed.
+				OpenCampaignSelector( false );
+				if ( guiActive && !idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
+					HandleRetainedSessionRequest( guiActive, "campaigns" );
+					if ( guiActive && fileSystem->ReadFile(
+										  academy ? "maps/jk3/yavin1.proc" : "maps/jk2/kejim_post.proc", NULL ) > 0 ) {
+						guiActive->SetStateBool( "jk.academy", academy );
+						guiActive->StateChanged( common->GetPresentationTime( ) );
+						if ( !back ) {
+							guiActive->HandleNamedEvent( start ? "jkRankShow" : "jkQuitShow" );
+						}
+					}
+				}
 			} else if ( route == "controls" ) {
 				OpenRetainedControlsRoute( );
 			} else {
@@ -11667,7 +11694,7 @@ void idSessionLocal::PublishRetainedCreateServer( idUserInterface *gui ) {
 	if ( gameType == 12 ) {
 		const int waves = idMath::ClampInt( 0, 99, cvarSystem->GetCVarInteger( "si_hordeWaves" ) );
 		const int lives = idMath::ClampInt( 1, 9, cvarSystem->GetCVarInteger( "si_hordeLives" ) );
-		limitsLabel = waves > 0 ? va( "%dW · %dL", waves, lives ) : va( "%dL", lives );
+		limitsLabel		= waves > 0 ? va( "%dW Â· %dL", waves, lives ) : va( "%dL", lives );
 	} else {
 		const int timeLim = idMath::ClampInt( 0, 60, cvarSystem->GetCVarInteger( "si_timeLimit" ) );
 		int scoreLim = 0;
@@ -11683,7 +11710,7 @@ void idSessionLocal::PublishRetainedCreateServer( idUserInterface *gui ) {
 			scoreLim = idMath::ClampInt( 0, 999, cvarSystem->GetCVarInteger( "si_fragLimit" ) );
 		}
 		if ( scoreLim > 0 && timeLim > 0 ) {
-			limitsLabel = va( "%d%s · %dm", scoreLim, scoreSuffix, timeLim );
+			limitsLabel = va( "%d%s Â· %dm", scoreLim, scoreSuffix, timeLim );
 		} else if ( scoreLim > 0 ) {
 			limitsLabel = va( "%d%s", scoreLim, scoreSuffix );
 		} else if ( timeLim > 0 ) {
@@ -12365,19 +12392,19 @@ void idSessionLocal::PublishRetainedCreateCycle( idUserInterface *gui ) {
 				meta = mIdx >= 0 ? Session_LocalizedGameTypeShort( mIdx ) : idStr( entry->gameType );
 			}
 			if ( entry->preset[ 0 ] != '\0' ) {
-				meta += meta.Length() > 0 ? " · " : "";
+				meta += meta.Length( ) > 0 ? " Â· " : "";
 				meta += Session_LocalizedPresetLabel( entry->preset );
 			}
 			if ( entry->scoreLimit >= 0 ) {
-				meta += meta.Length() > 0 ? " · " : "";
-				meta += entry->scoreLimit == 0 ? "∞" : va( "%d", entry->scoreLimit );
+				meta += meta.Length( ) > 0 ? " Â· " : "";
+				meta += entry->scoreLimit == 0 ? "âˆž" : va( "%d", entry->scoreLimit );
 			}
 			if ( entry->timeLimit >= 0 ) {
-				meta += meta.Length() > 0 ? " · " : "";
-				meta += entry->timeLimit == 0 ? "∞m" : va( "%dm", entry->timeLimit );
+				meta += meta.Length( ) > 0 ? " Â· " : "";
+				meta += entry->timeLimit == 0 ? "âˆžm" : va( "%dm", entry->timeLimit );
 			}
 			if ( entry->minPlayers > 0 || entry->maxPlayers > 0 ) {
-				meta += meta.Length() > 0 ? " · " : "";
+				meta += meta.Length( ) > 0 ? " Â· " : "";
 				if ( entry->minPlayers > 0 && entry->maxPlayers > 0 ) {
 					meta += va( "%d-%dP", entry->minPlayers, entry->maxPlayers );
 				} else if ( entry->minPlayers > 0 ) {
@@ -12410,7 +12437,8 @@ void idSessionLocal::PublishRetainedCreateCycle( idUserInterface *gui ) {
 	if ( sel != NULL ) {
 		idStr code = sel->map;
 		code.StripLeadingOnce( "mp/" );
-		gui->SetStateString( "create.cycle.edit_title", va( "#%d · %s", retainedCreateCycleSelected + 1, Session_MapDisplayName( sel->map ).c_str() ) );
+		gui->SetStateString( "create.cycle.edit_title", va( "#%d Â· %s", retainedCreateCycleSelected + 1,
+															Session_MapDisplayName( sel->map ).c_str( ) ) );
 		gui->SetStateString( "create.cycle.edit_code", code.c_str() );
 		gui->SetStateString( "create.cycle.edit_shot", RetainedPauseShot( sel->map ).c_str() );
 		gui->SetStateBool( "create.cycle.edit_enabled", sel->enabled );

@@ -5,6 +5,29 @@ class idActor;
 namespace jkx {
 void CaptiveScreamJK3SP( idActor &victim );
 
+// Rancor_Attack and Wampa_Attack check TIMER_Exists before their
+// closing TIMER_Done2. An expired attack consumes this selection tick.
+template<class Args> constexpr bool BeastAttackReadyJK3SP( Args &args, int now ) {
+	int deadline = 0;
+	if ( !args.GetInt( "attacking", "0", deadline ) ) {
+		return true;
+	}
+	if ( deadline < now ) {
+		args.Delete( "attacking" );
+	}
+	return false;
+}
+
+// Wampa_Pain stores the attacker as lastEnemy before accepting it, unlike
+// Rancor_Pain which remembers the previous enemy for the first sniff.
+constexpr bool BeastResetSniffOnPainJK3SP( bool wampa, bool accepted ) {
+	return accepted && !wampa;
+}
+
+constexpr bool BeastSecondPainJK3SP( bool wampa, bool held, int roll ) {
+	return wampa ? roll == 0 : held;
+}
+
 // NPC_Rancor_Pain checks the script latch before clearing confusion or
 // changing enemies. NPC_Wampa_Pain has its own captive release path.
 template<class Args> constexpr bool BeastIgnorePainJK3SP( bool wampa, const Args &args, bool breathing ) {

@@ -206,6 +206,11 @@ int main() {
 	for (const float x : edges) CHECK(RoundToByte(x) == static_cast<unsigned char>(std::lrint(x)));
 	CHECK(RoundToByte(2.5f * 255.0f) == 126);	// 637.5 rounds to 638: a colour past 1 wraps, it is not clamped
 
+	CHECK( openq4::bse::RavenSoundDelay( .029f, .029f, nullptr ) == 29 * .001f );
+	CHECK( openq4::bse::RavenSoundDelay( 0, .020f, []( float, float high ) {
+			   return high - .25f;
+		   } ) == 19 * .001f );
+
 	// Bounds: the same bits as adding every point in turn to cleared bounds,
 	// including points that are not numbers and signed zeros.
 	const float INF = 1.0e30f;	// idMath::INFINITY

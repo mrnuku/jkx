@@ -399,9 +399,7 @@ void jkxBeast::HandleVictim( idActor &target ) {
 		}
 		return;
 	}
-	// Rancor_Attack tests TIMER_Exists before clearing the expired attack.
-	// The first tick past its deadline only retires the previous move.
-	if ( !spawnArgs.FindKey( "attacking" ) && jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) {
+	if ( jkx::BeastAttackReadyJK3SP( spawnArgs, now ) && jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) {
 		const bool bite		= !FastKill( target ) && target.health > 0 && Roll( 0, 1 );
 		const int  duration = Play( bite ? "BOTH_ATTACK1" : "BOTH_ATTACK3" );
 		spawnArgs.SetInt( "attack_dmg", now + ( bite ? 450 : 900 ) );
@@ -415,7 +413,6 @@ void jkxBeast::HandleVictim( idActor &target ) {
 		}
 		spawnArgs.SetInt( "attacking", now + duration + int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) );
 	}
-	jkx::TimerDone2( spawnArgs, "attacking", now, true );
 }
 
 void jkxBeast::CheckContacts( ) {
@@ -542,7 +539,7 @@ void jkxBeast::Breath( ) {
 
 void jkxBeast::Attack( const idVec3 &offset, bool charge, float brushRange ) {
 	const int now = gameLocal.time;
-	if ( !jkx::TimerDone( spawnArgs, "attacking", now ) ||
+	if ( !jkx::BeastAttackReadyJK3SP( spawnArgs, now ) ||
 		 ( !Wampa( ) && !jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) ) {
 		return;
 	}
@@ -788,17 +785,6 @@ void jkxBeast::Patrol( ) {
 void jkxBeast::Combat( ) {
 	const int  now	 = gameLocal.time;
 	const bool wampa = Wampa( );
-	// Academy SP makes the threatened civilian flee this rancor, unless
-	// another rancor is already chasing it. The MP branch is disabled.
-	if ( !wampa && enemy.ent && enemy.ent->IsType( jkxNPC::Type ) ) {
-		jkxNPC	   &prey   = *static_cast<jkxNPC *>( enemy.ent.GetEntity( ) );
-		const char *kind   = prey.spawnArgs.GetString( "npc_class" );
-		idEntity   *danger = prey.GetEnemy( );
-		if ( ( !idStr::Icmp( kind, "jawa" ) || !idStr::Icmp( kind, "ugnaught" ) ) && danger != this &&
-			 ( !danger || idStr::Icmp( danger->spawnArgs.GetString( "npc_class" ), "rancor" ) ) ) {
-			prey.SetEnemy( this );
-		}
-	}
 	if ( jkx::TimerDone( spawnArgs, "angrynoise", now ) ) {
 		StartSound( va( "snd_anger%d", Roll( 1, wampa ? 2 : 3 ) ), SND_CHANNEL_VOICE, 0, false, NULL );
 		spawnArgs.SetInt( "angrynoise", now + Roll( 5000, 10000 ) );
@@ -902,7 +888,13 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 		Breath( );
 		return SRESULT_WAIT;
 	}
+	// NPC_BSWampa_Default always returns after the grab attempt, including
+	// the frame which starts HOLD_END or HOLD_MISS.
+	const bool tryingGrab = Wampa( ) && Playing( "BOTH_HOLD_START" );
 	CheckContacts( );
+	if ( tryingGrab ) {
+		return SRESULT_WAIT;
+	}
 	idActor *held = HeldVictimJK3( );
 	if ( held ) {
 		HandleVictim( *held );
@@ -920,6 +912,17 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 	}
 	if ( !jkx::TimerDone( spawnArgs, "takingPain", now ) || !jkx::TimerDone( spawnArgs, "confusionTime", now ) ) {
 		return SRESULT_WAIT;
+	}
+	// Both SP beasts redirect threatened civilians before attack continuation.
+	// Even a Wampa defers to the more frightening Rancor. MP omits this.
+	if ( enemy.ent && enemy.ent->IsType( jkxNPC::Type ) ) {
+		jkxNPC	   &prey   = *static_cast<jkxNPC *>( enemy.ent.GetEntity( ) );
+		const char *kind   = prey.spawnArgs.GetString( "npc_class" );
+		idEntity   *danger = prey.GetEnemy( );
+		if ( ( !idStr::Icmp( kind, "jawa" ) || !idStr::Icmp( kind, "ugnaught" ) ) && danger != this &&
+			 ( !danger || idStr::Icmp( danger->spawnArgs.GetString( "npc_class" ), "rancor" ) ) ) {
+			prey.SetEnemy( this );
+		}
 	}
 	if ( !jkx::TimerDone( spawnArgs, "attacking", now ) ) {
 		if ( enemy.ent ) {
@@ -1010,7 +1013,7 @@ bool jkxBeast::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 	spawnArgs.Delete( "confusionTime" );
 	if ( wampa && held ) {
 		spawnArgs.SetInt( "takingPain", now + Play( "BOTH_STAND2TO1" ) );
-		spawnArgs.Delete( "attacking" );
+		spawnArgs.SetInt( "attacking", 0 );
 		return true;
 	}
 	const char *kind = spawnArgs.GetString( "npc_class" );
@@ -1022,7 +1025,7 @@ bool jkxBeast::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 		   ( !Roll( 0, 4 ) &&
 			 ( attacker->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) <
 				 ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) ) {
-		if ( SetEnemy( attacker ) ) {
+		if ( jkx::BeastResetSniffOnPainJK3SP( wampa, SetEnemy( attacker ) ) ) {
 			spawnArgs.Delete( "beastSniff" );
 		}
 		spawnArgs.SetInt( "lookForNewEnemy", now + Roll( 5000, 15000 ) );
@@ -1054,9 +1057,12 @@ bool jkxBeast::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 		move.turnVel	 = 0;
 		viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
 	}
-	const int duration = Play( ( wampa ? Roll( 0, 1 ) != 0 : held ) ? "BOTH_PAIN2" : "BOTH_PAIN1" );
+	const bool second	= jkx::BeastSecondPainJK3SP( wampa, held, wampa ? Roll( 0, 1 ) : 0 );
+	const int  duration = Play( second ? "BOTH_PAIN2" : "BOTH_PAIN1" );
 	spawnArgs.SetInt( "takingPain", now + duration + Roll( 0, 500 * ( 2 - Skill( ) ) ) );
 	if ( wampa ) {
+		// TIMER_Set( -level.time ) leaves the key present until the next attack.
+		spawnArgs.SetInt( "attacking", 0 );
 		spawnArgs.Delete( "runfar" );
 		spawnArgs.Delete( "runclose" );
 		spawnArgs.Delete( "walk" );

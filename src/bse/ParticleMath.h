@@ -88,6 +88,15 @@ constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float 
 	return RavenBurstCount( low == high ? low : draw( low, high ), low != high ) != 0;
 }
 
+// CFxScheduler assigns GetVal to an integer before comparing with the
+// current millisecond. Recover the authored endpoints before drawing so a
+// fixed delay never consumes a ranged sound's random draw.
+inline float RavenSoundDelay( float low, float high, float ( *draw )( float, float ) ) {
+	const float first = std::round( low * 1000.0f );
+	const float last  = std::round( high * 1000.0f );
+	return std::trunc( first == last ? first : draw( first, last ) ) * 0.001f;
+}
+
 constexpr int RavenDelayMsec( int span, int index, int count, bool even, float random ) {
 	return span > 0 && count > 0 ? static_cast<int>( even ? index * ( float( span ) / count ) : span * random ) : 0;
 }

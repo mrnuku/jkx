@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- The Classic load screen keeps your game selected when returning to the main menu, starting a campaign or opening the quit screen.
+- Outcast team orders skip disconnected players and spectators. Academy Wampas and Rancors now respect their attack recovery tick.
+
 - Classic campaign menus now ask for confirmation on each game’s original quit screen. Refresh Classic controls for the translated question.
 - Arena players can vote to reload the current eligible map. The model picker remembers your portrait when the list refreshes.
 - Campaign conversion now includes Imperial protocol droids, more dust and steam effects, and previously missed cinematic skip callbacks.

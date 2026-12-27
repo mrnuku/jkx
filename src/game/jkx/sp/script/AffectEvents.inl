@@ -303,6 +303,23 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	}
 	if ( !idStr::Icmpn( field, "GET:", 4 ) ) {
 		field += 4;
+		if ( !gameLocal.isMultiplayer ) {
+			const int mode = !idStr::Icmp( field, "SET_ANIMFRAME" )	   ? 0
+							 : !idStr::Icmp( field, "SET_STARTFRAME" ) ? 3
+							 : !idStr::Icmp( field, "SET_ENDFRAME" )   ? 2
+																	   : -1;
+			if ( mode >= 0 ) {
+				// CTaskManager::Get resolves the float on the AFFECT receiver.
+				// A failed read must not claim an older ENDFRAME assignment.
+				float frame;
+				if ( !ScriptComparisonValue( *this, value, frame ) ) {
+					idThread::ReturnInt( 0 );
+					return;
+				}
+				Event_SetBrushFrame( mode, ScriptSetNumber( frame ) );
+				return;
+			}
+		}
 		const bool scalar = !idStr::Icmp( field, "SET_HEALTH" ) || !idStr::Icmp( field, "SET_ARMOR" ) ||
 							!idStr::Icmp( field, "SET_GRAVITY" ) || !idStr::Icmp( field, "SET_XVELOCITY" ) ||
 							!idStr::Icmp( field, "SET_YVELOCITY" ) || !idStr::Icmp( field, "SET_ZVELOCITY" );
