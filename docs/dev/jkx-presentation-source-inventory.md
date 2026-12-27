@@ -8418,3 +8418,13 @@ appearance menu from 577ffa895 remains available independently.
   also owns both titles' name, focus, head grid, item lookup and
   scrolling. Retain the shared type. Check the Academy list adapter
   separately when binding the remaining shared widget methods.
+
+## XL3 saber editor
+
+Academy multiplayer only. The original ui/jamp/ingame_saber.menu uses a 430 by 425 popup at (105,40). Menu_UpdatePosition and Item_SetScreenCoords in Raven d71d53e8 codemp/ui/ui_shared.c add the menu border and then any item border. Item_ListBox_Paint places the hilt feeder text before the selection overlay and reserves padding at the bottom. The corresponding OpenJK 260c59c2 controls retain the original coordinate convention. Outcast has no dual or staff editor. Academy SP uses ui/saber.menu with a separate full-screen composition.
+
+JKX 737d1a82d replaces the generic popup painting from 3ed1701aa and realigns the e67ec6602 controls. The new saber_setup.rui document carries the imported background, list frames and scrollbars, off-hand visibility, twelve swatch borders and Apply frame. The draft supplies independent hilt positions and hover state. Native additive blade icons, scrolling glow stages, localized arialnb, anewhope and ergoec glyphs, pointer and animated 3D preview retain their original rendering owners. The shared modal teardown releases the document. No loadout or network changes.
+
+Release build, fresh clangd diagnostics, H23 control fixtures, targeted retained document freshness, installed Classic Academy layout and the new --saber-setup package and material checks passed. The staged and linked game DLL SHA-256 was 63048A680ED28CFD0D467E8B28C73B39ED32FFB00AF012F9DBC65F5C3E8FC1BE. The installed HUD layout needed the native export with datapad fields, promoted after verifying its old receipt. No map changes.
+
+Live visual qualification remains pending. Compare single, staff and dual lists at two aspect ratios, drag each thumb, switch back to one hilt, inspect hover descriptions and cancel or apply while switching retained mode. Check native preview clipping and controller focus separately. The shared widget campaign still needs the keyboard feeder actions for Home, End and Page keys.
