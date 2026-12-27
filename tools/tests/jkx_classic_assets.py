@@ -52,6 +52,20 @@ def check_controls(game):
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
             raise ValueError("Stale Classic controls document")
+        siege = "guis/hud/classic_siege.rui"
+        data = package.read(siege)
+        if data != (ROOT / "content/jkx" / siege).read_bytes():
+            raise ValueError("Stale Siege menu")
+        doc = json.loads(data[data.index(b"{"):])
+        bindings = {item["id"]: item["value"]["args"][0] for item in doc["bindings"]
+                    if item["id"] in {"thumb.top", "description-bar.show"}}
+        if bindings != {"thumb.top": {"state": "thumb"}, "description-bar.show": {"state": "description"}}:
+            raise ValueError("Siege class description lost its scrollbar bindings")
+        bar = next(item for item in doc["root"]["children"] if item["id"] == "description-bar")
+        for item, y in zip(bar["children"], (357, 372, 424, 373), strict=True):
+            props = item["properties"]
+            if (round(props["left"]["value"] * 6.4), round(props["top"]["value"] * 4.8)) != (610, y):
+                raise ValueError("Siege scrollbar no longer fits the JK3 description viewport")
     layout = json.loads((ROOT / "content/jkx" / document).read_text(encoding="utf-8").split("\n", 1)[1])
     actions = "forward back left right speed moveleft moveright strafe moveup movedown".split()
     for title in ("jk2", "jk3"):

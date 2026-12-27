@@ -517,9 +517,13 @@ def siege_document() -> dict:
     layer("obj_minidesc", 7, 378, 308, 20, title)
     layer("joinateam", 318, 27, 316, 20, title)
     layer("siegeclassconfigtitle", 318, 130, 316, 20, title)
+    frame = layers
+    layers = []
     layer("scrollbar_arrow_up_a", 610, 357, 16, 16)
     layer("scrollbar", 610, 372, 16, 54)
     layer("scrollbar_arrow_dwn_a", 610, 424, 16, 16)
     layer("scrollbar_thumb", 610, 373, 16, 16)
     doc.bind("thumb.top", "scrollbar_thumb", "top", op("*", S(doc.number("thumb", 373)), 100 / 480))
-    return doc.build(ui.group("siege-root", ui.FULL, layers))
+    doc.show("description-bar", S(doc.boolean("description")))
+    frame.append(ui.group("description-bar", {**ui.FULL, "display": ui.keyword("none")}, layers))
+    return doc.build(ui.group("siege-root", ui.FULL, frame))

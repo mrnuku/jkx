@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../hud/ListCapture.h"
 #include "../../hud/MenuRect.h"
 #include "../../mp/ArenaTeam.h"
 
@@ -55,6 +56,39 @@ constexpr siegeScrollClick_t SiegeScrollClickJK3MP( int x, int y, int thumb ) {
 	}
 	return { y > thumb + 16 ? siegeDescriptionRows : 0, false };
 }
+
+// Item_StartCapture retains the pressed arrow until release. Moving the
+// pointer out of the item suppresses repeat without resetting acceleration.
+struct siegeCaptureJK3MP_t {
+	listCapture_t scroll;
+	bool		  active = false;
+
+	constexpr void Begin( siegeScrollClick_t hit, int y, unsigned now ) {
+		active = hit.drag || hit.delta == 1 || hit.delta == -1;
+		if ( active ) {
+			scroll.Begin( hit.delta, y - 356, now );
+		}
+	}
+
+	constexpr void Drag( int y, int limit, int &first ) {
+		if ( active && !scroll.step ) {
+			scroll.Drag( y - 356, 85, limit, first );
+		}
+	}
+
+	constexpr void Repeat( unsigned now, int x, int y, int limit, int &first ) {
+		if ( active && scroll.step && scroll.Repeat( now ) && SiegeScrollHitJK3MP( x, y ) ) {
+			first = SiegeScrollPositionJK3MP( first + scroll.step, limit );
+		}
+	}
+
+	// Item_TextScroll_Paint keeps a one-unit gap above the bottom arrow.
+	// Hit testing continues to use the unclipped position.
+	constexpr int DrawThumb( int y, int first, int limit ) const {
+		const int thumb = active && y >= 381 && y <= 416 ? y - 8 : SiegeThumbJK3MP( first, limit );
+		return thumb > 407 ? 407 : thumb;
+	}
+};
 
 constexpr int siegeDescriptionWidth = 300 - 16 - 10;
 

@@ -826,6 +826,7 @@ public:
 	// com_frameTime + demoTimeOffset > currentDemoRenderView.
 
 	// TODO: make this private (after sync networking removal and idnet tweaks)
+	int					  classicPointerButton = 0;
 	openq4::menuCapture_t classicPointerOwner = openq4::MENU_CAPTURE_NONE;
 	idUserInterface *	guiActive;
 	HandleGuiCommand_t	guiHandle;

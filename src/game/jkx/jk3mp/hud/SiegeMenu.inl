@@ -1,15 +1,15 @@
 #include "../../../../idlib/LangDict.h"
 #include "../Siege.h"
 #include "../SiegeClass.h"
-#include "SiegeMenu.h"
 
-static int siegePageSide;
-static int siegePageClass;
-static int siegePageGoal;
-static int siegeGoalSide;
-static int siegePageSlot;
-static int	siegeFirstLine;
-static int	siegeScrollLimit;
+static int					siegePageSide;
+static int					siegePageClass;
+static int					siegePageGoal;
+static int					siegeGoalSide;
+static int					siegePageSlot;
+static bool					siegeDescriptionVisible;
+static int					siegeFirstLine;
+static int					siegeScrollLimit;
 static jkx::teamRequestMP_t siegeAction = jkx::teamRequestMP_t::COUNT;
 
 static void FocusSiegeActionJK3MP( jkx::teamRequestMP_t next ) {
@@ -20,19 +20,14 @@ static void FocusSiegeActionJK3MP( jkx::teamRequestMP_t next ) {
 }
 
 static void ResetSiegeScrollJK3MP( ) {
-	siegeFirstLine	 = 0;
-	siegeScrollLimit = 0;
-	siegeDragging	 = false;
-}
-
-static void DragSiegeThumbJK3MP( ) {
-	// Keep the thumb centered under the cursor, including outside the track.
-	const int offset = idMath::ClampInt( 0, 35, voiceMouseY - 381 );
-	siegeFirstLine	 = offset * siegeScrollLimit / 35;
+	siegeDescriptionVisible = false;
+	siegeFirstLine			= 0;
+	siegeScrollLimit		= 0;
+	siegeCapture.active		= false;
 }
 
 static bool SiegeScrollKeyJK3MP( int key, bool control ) {
-	if ( !voicePointer || !jkx::SiegeScrollHitJK3MP( voiceMouseX, voiceMouseY ) ) {
+	if ( !siegeDescriptionVisible || !voicePointer || !jkx::SiegeScrollHitJK3MP( voiceMouseX, voiceMouseY ) ) {
 		return false;
 	}
 	int first = siegeFirstLine;
@@ -66,11 +61,16 @@ static bool SiegeScrollKeyJK3MP( int key, bool control ) {
 			first += jkx::siegeDescriptionRows;
 			break;
 		case K_MOUSE1:
-		case K_MOUSE2: {
-			const int thumb = jkx::SiegeThumbJK3MP( first, siegeScrollLimit );
+		case K_MOUSE2:
+		case K_MOUSE3: {
+			const int					  thumb = jkx::SiegeThumbJK3MP( first, siegeScrollLimit );
 			const jkx::siegeScrollClick_t hit	= jkx::SiegeScrollClickJK3MP( voiceMouseX, voiceMouseY, thumb );
-			first += hit.delta;
-			siegeDragging = hit.drag;
+			// Item_StartCapture also accepts middle-button drags, while
+			// Item_TextScroll_HandleKey steps only on primary or secondary.
+			if ( key != K_MOUSE3 || hit.drag ) {
+				first += hit.delta;
+				siegeCapture.Begin( hit, voiceMouseY, gameLocal.realClientTime );
+			}
 			break;
 		}
 		default:
@@ -139,6 +139,9 @@ static void FocusSiegePointerJK3MP( const idDict &menu ) {
 		}
 	} else if ( footer ) {
 		focus = lastGoal + classCount + footer;
+	} else if ( siegeDescriptionVisible && jkx::SiegeScrollHitJK3MP( x, y ) ) {
+		// The class description is a focusable item after the two footer buttons.
+		focus = lastGoal + classCount + 3;
 	}
 	if ( focus && focus != siegeFocus ) {
 		siegeFocus = focus;
@@ -148,9 +151,9 @@ static void FocusSiegePointerJK3MP( const idDict &menu ) {
 
 static void SelectSiegeSideJK3MP( const idDict &map, int side ) {
 	ResetSiegeScrollJK3MP( );
-	siegePageSide  = side;
-	siegeGoalSide  = side;
-	siegePageGoal  = 1;
+	siegePageSide		   = side;
+	siegeGoalSide		   = side;
+	siegePageGoal		   = 1;
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	const char	   *choice = player && !player->spectating && player->spawnArgs.GetInt( "siege_class_side" ) == side
 								 ? player->spawnArgs.GetString( "siege_class" )
@@ -252,9 +255,9 @@ static void SiegeInputJK3MP( int key, bool control ) {
 		CloseVoiceJK3MP( );
 		return;
 	}
-	siegeAction		  = jkx::teamRequestMP_t::COUNT;
-	const idDict &map = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
-	int button = -1;
+	siegeAction			 = jkx::teamRequestMP_t::COUNT;
+	const idDict &map	 = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	int			  button = -1;
 	if ( key == K_MOUSE1 ) {
 		const int x			 = voiceMouseX;
 		const int y			 = voiceMouseY;
@@ -376,6 +379,10 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 	if ( !uiManager || !renderSystem ) {
 		return;
 	}
+	// siege_class.menu shows the scroll furniture with the class description,
+	// including a short description that does not need to scroll.
+	siegeDescriptionVisible = *token != 0;
+	siegeDocument->SetStateBool( "description", siegeDescriptionVisible );
 	const char			   *text	 = *token ? common->GetLocalizedString( token ) : "";
 	const char			   *language = cvarSystem->GetCVarString( "sys_lang" );
 	const bool				unspaced = !idStr::Icmp( language, "japanese" ) || !idStr::Icmp( language, "chinese" ) ||
@@ -405,7 +412,8 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 	siegeFirstLine	 = jkx::SiegeScrollPositionJK3MP( siegeFirstLine, siegeScrollLimit );
 	// Position the retained thumb after wrapping so a class change and its
 	// first paint agree even if the previous description occupied several pages.
-	siegeDocument->SetStateFloat( "thumb", jkx::SiegeThumbJK3MP( siegeFirstLine, siegeScrollLimit ) );
+	siegeCapture.Repeat( gameLocal.realClientTime, voiceMouseX, voiceMouseY, siegeScrollLimit, siegeFirstLine );
+	siegeDocument->SetStateFloat( "thumb", siegeCapture.DrawThumb( voiceMouseY, siegeFirstLine, siegeScrollLimit ) );
 	siegeDocument->StateChanged( gameLocal.realClientTime );
 	siegeDocument->Redraw( gameLocal.realClientTime );
 	renderSystem->SetUseUIViewportFor2D( false );

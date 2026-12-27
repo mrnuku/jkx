@@ -11151,11 +11151,13 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 	// Release the original scrollbar before a covering console or GUI takes
 	// input. Focus loss can clear key state without delivering a mouse-up.
 	if ( classicPointerOwner != openq4::MENU_CAPTURE_NONE ) {
-		const bool click = event->evType == SE_KEY && event->evValue == K_MOUSE1;
-		const bool held	 = click ? event->evValue2 != 0 : idKeyInput::IsDown( K_MOUSE1 );
+		const bool click = event->evType == SE_KEY && event->evValue == classicPointerButton;
+		const bool pressed =
+			event->evType == SE_KEY && event->evValue2 && event->evValue >= K_MOUSE1 && event->evValue <= K_MOUSE3;
+		const bool held = click ? event->evValue2 != 0 : idKeyInput::IsDown( classicPointerButton );
 		const bool covered =
 			!mapSpawned || movieCount || guiActive || guiTest || console->Active( ) || RetainedUI_IsOpen( );
-		if ( openq4::EndPointerCapture( classicPointerOwner, held, covered, click && held ) ) {
+		if ( openq4::EndPointerCapture( classicPointerOwner, held, covered, pressed ) ) {
 			const bool voice	= classicPointerOwner == openq4::MENU_CAPTURE_VOICE;
 			classicPointerOwner = openq4::MENU_CAPTURE_NONE;
 			if ( mapSpawned && cvarSystem->GetCVarBool( voice ? "ui_voiceMenu" : "ui_forceMenu" ) ) {
@@ -11266,7 +11268,8 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 			return true;
 		}
 		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
-			if ( event->evValue == K_MOUSE1 ) {
+			if ( event->evValue >= K_MOUSE1 && event->evValue <= K_MOUSE3 ) {
+				classicPointerButton = event->evValue;
 				classicPointerOwner = openq4::MENU_CAPTURE_VOICE;
 			}
 			cmdSystem->BufferCommandText(
@@ -11370,6 +11373,7 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				break;
 			case K_MOUSE1:
 				if ( draft ) {
+					classicPointerButton = K_MOUSE1;
 					classicPointerOwner = openq4::MENU_CAPTURE_FORCE;
 				}
 				command = draft ? "click" : NULL;

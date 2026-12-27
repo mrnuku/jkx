@@ -1,15 +1,17 @@
+#include "SiegeMenu.h"
+
 // The Academy chat page and the Outcast response head are distinct menus.
-static idCVar ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
-							"Academy team voice menu captures local input" );
-static bool	  siegePicking;
-static bool	  siegeDragging;
-static bool	  botPicking;
-static bool	  siegeClassShown;
-static int	  voicePage;
-static int	  voiceSelection;
-static int	  voiceMouseX;
-static int	  voiceMouseY;
-static bool	  voicePointer;
+static idCVar					ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
+											  "Academy team voice menu captures local input" );
+static bool						siegePicking;
+static jkx::siegeCaptureJK3MP_t siegeCapture;
+static bool						botPicking;
+static bool						siegeClassShown;
+static int						voicePage;
+static int						voiceSelection;
+static int						voiceMouseX;
+static int						voiceMouseY;
+static bool						voicePointer;
 
 static idUserInterface *siegeDocument;
 
@@ -20,12 +22,12 @@ static void CloseVoiceJK3MP( ) {
 	}
 	if ( ui_voiceMenu.GetBool( ) ) {
 		ui_voiceMenu.SetBool( false );
-		siegePicking   = false;
-		siegeDragging  = false;
-		botPicking	   = false;
-		voicePointer   = false;
-		voiceSelection = -1;
-		voicePage	   = 0;
+		siegePicking		= false;
+		siegeCapture.active = false;
+		botPicking			= false;
+		voicePointer		= false;
+		voiceSelection		= -1;
+		voicePage			= 0;
 		if ( usercmdGen ) {
 			usercmdGen->InhibitUsercmd( INHIBIT_VOICE_MENU, false );
 		}
@@ -62,7 +64,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !idStr::Icmp( args.Argv( 1 ), "release" ) ) {
-		siegeDragging = false;
+		siegeCapture.active = false;
 		return;
 	}
 	const bool move = !idStr::Icmp( args.Argv( 1 ), "move" );
@@ -79,7 +81,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		return;
 	}
 	if ( siegePicking && !move ) {
-		siegeDragging = false;
+		siegeCapture.active = false;
 		SiegeInputJK3MP( atoi( args.Argv( 2 ) ), atoi( args.Argv( 3 ) ) != 0 );
 		return;
 	}
@@ -89,8 +91,8 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		return;
 	}
 	if ( move ) {
-		if ( siegePicking && siegeDragging ) {
-			DragSiegeThumbJK3MP( );
+		if ( siegePicking && siegeCapture.active ) {
+			siegeCapture.Drag( voiceMouseY, siegeScrollLimit, siegeFirstLine );
 		} else if ( siegePicking ) {
 			FocusSiegePointerJK3MP( *menu );
 		} else {
@@ -116,7 +118,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	}
 	const bool click	= key == K_MOUSE1 || key == K_MOUSE2;
 	const int  shortcut = jkx::VoiceShortcutJK3MP( voicePage, key );
-	int choice = voiceSelection;
+	int		   choice	= voiceSelection;
 	if ( click ) {
 		// ingame_voicechat.menu requests outOfBoundsClick. A click on a
 		// gap inside the frame must not invoke the previously focused row.
