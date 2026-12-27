@@ -5399,3 +5399,11 @@ Both MP CG_Special paths call FX_DrawPortableShield each visible frame. Retain e
 Runner graphs add 122 campaign placements. Outcast env/huge_explosion uses two simultaneous voices, rocket-first sheets and the authored burnmark image. Academy hugeexplosion1 uses extended attenuation and independent mark choices. Resolve powerbolt variants and absolute spout motion through native conversion. Check overlapping bursts and mark variation in motion. Traced electricity needs child endpoint propagation in converter and BSE.
 
 Academy MP SP_worldspawn preserves fogstart in Q3Map.cpp. cg_view passes the negative override to R_SetRangedFog. rd-vanilla tr_shade applies its absolute value as the linear start only on the global or special fog pass and ends at distanceCull. Local volume opacity is a different control. Renderer qualification needs a global fog scene with a nonzero start and a separate local volume. Verify zoom and restoration before assigning coverage.
+
+### XL412 Classic passwords and world effects
+
+Outcast and Academy SP FxScheduler sample independent second origins and trace authored rays at birth. ExportRunnerArcs and native line particles retain the chosen endpoint. Check lightning and electricity against a moving blocker. Outcast env/beam still needs model-less child emission in BSE. Academy MP Siege Korriban red_cyc reads ten authored stages including eight width ranges and both cylinders. Check shaft widths and ring spacing.
+
+Academy MP Q3_Play and G_RunRoff feed named brush tracks. Siege brushes admit EV_StartNamedRoff, retain authoritative completion, stop on break and replay active seeds or final pose on visibility acknowledgement. No extra snapshot bits. Check replacement, cancellation, reset and late join using a named brush fixture. No shipped arena caller confirmed.
+
+Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the trainer flag taking priority. Separate retail skins, head surfaces, saber colors and Force settings feed the existing actor. Check trainer Pull, both random choices and actor colors. Voice banks remain open.

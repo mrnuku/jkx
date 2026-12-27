@@ -1342,3 +1342,7 @@ The arena ThinkJK3MP eye timer change applies after the same class and perceptio
 ### XL390 Video warning and flight replay
 
 Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.
+
+### XL412 Classic passwords and world effects
+
+Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the trainer flag taking priority. Separate retail skins, head surfaces, saber colors and Force settings feed the existing actor. Check trainer Pull, both random choices and actor colors. Voice banks remain open.

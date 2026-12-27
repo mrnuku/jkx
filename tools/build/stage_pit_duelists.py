@@ -321,7 +321,7 @@ def check_pit_navigation(runtime):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    actors = ("kyle_gameplay", "luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2")
+    actors = ("kyle_gameplay", "luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2", "jedi", "jedi2", "jeditrainer")
     parser.add_argument("actors", nargs="*", metavar="ACTOR")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-meshes", action="store_true", help="rebuild actor meshes with their existing skin materials")

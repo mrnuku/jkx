@@ -1400,3 +1400,9 @@ NPC death bookkeeping retains the first-death guard. Raven DeathFX in codeJK2, c
 Raven bg_slidemove PM_VehicleImpact and OpenJK keep m_iHitDebounce in local Vehicle_t. Permit piloted speeder brush slowdown on the owning client and keep damage and impact feedback authoritative. Retain the overlapping 200 ms contact across a snapshot, discard future or previous-pilot contacts and shift retained deadlines on pause. No packet change. Check two clients before contact, at expiry and on pilot change. ET_TERRAIN still requires world collision from RMG.
 
 Runner graphs add 122 campaign placements. Outcast env/huge_explosion uses two simultaneous voices, rocket-first sheets and the authored burnmark image. Academy hugeexplosion1 uses extended attenuation and independent mark choices. Resolve powerbolt variants and absolute spout motion through native conversion. Check overlapping bursts and mark variation in motion. Traced electricity needs child endpoint propagation in converter and BSE.
+
+### XL412 Classic passwords and world effects
+
+Academy MP CG_VehicleEffects revs on stopped to positive speed. Listen hosts sample authoritative speed, remote riders sample snapshot edges. Clear stale state on loss of visibility. Check first visibility, reverse and repeated predicted commands independently of mounted muzzle effects.
+
+Outcast and Academy SP FxScheduler sample independent second origins and trace authored rays at birth. ExportRunnerArcs and native line particles retain the chosen endpoint. Check lightning and electricity against a moving blocker. Outcast env/beam still needs model-less child emission in BSE. Academy MP Siege Korriban red_cyc reads ten authored stages including eight width ranges and both cylinders. Check shaft widths and ring spacing.

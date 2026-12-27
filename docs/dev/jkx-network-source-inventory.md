@@ -1156,3 +1156,7 @@ Academy MP g_misc and Q3_Play permit a named misc_model_breakable to receive AFF
 ### XL411 Server information and frame events
 
 Raven bg_slidemove PM_VehicleImpact and OpenJK keep m_iHitDebounce in local Vehicle_t. Permit piloted speeder brush slowdown on the owning client and keep damage and impact feedback authoritative. Retain the overlapping 200 ms contact across a snapshot, discard future or previous-pilot contacts and shift retained deadlines on pause. No packet change. Check two clients before contact, at expiry and on pilot change. ET_TERRAIN still requires world collision from RMG.
+
+### XL412 Classic passwords and world effects
+
+Academy MP CG_VehicleEffects revs on stopped to positive speed. Listen hosts sample authoritative speed, remote riders sample snapshot edges. Clear stale state on loss of visibility. Check first visibility, reverse and repeated predicted commands independently of mounted muzzle effects.

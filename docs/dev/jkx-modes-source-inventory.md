@@ -1647,3 +1647,7 @@ Both g_cmds map votes preserve nextmap even when the caller names the current ar
 ### XL403 Campaign options and advanced host
 
 Host setup follows Outcast inline team damage, saber and vote controls and Academy advancedcreateserver.menu. The latter uses converted blendbox and back-button art, native password and rate settings, team, lock and vote decisions. Preserve custom masks when disabling votes. Dedicated uses the native toggle. Download, ping bounds and reconnect controls need equivalent server policy. Re-export classic-controls for 6 JO and 34 JA labels and check both host paths after starting a match. Named campaign AFFECT PLAY_ROFF attaches literal tracks to props and movers in either title, rolls back failed callback dependencies and checks the active campaign before dispatch. Check pipes1 through pipes3 in artus_mine. Both MP readers distinguish operand spelling, accept a single v2 sample and split control bytes per CROFFSystem. Only Academy tries the scripts fallback. Nonmover replication and remote late joins remain open. Silent voice cues retain timed cleanup in both campaigns. Academy FLUSH still requires a live receiver.
+
+### XL412 Classic passwords and world effects
+
+Academy MP Q3_Play and G_RunRoff feed named brush tracks. Siege brushes admit EV_StartNamedRoff, retain authoritative completion, stop on break and replay active seeds or final pose on visibility acknowledgement. No extra snapshot bits. Check replacement, cancellation, reset and late join using a named brush fixture. No shipped arena caller confirmed.

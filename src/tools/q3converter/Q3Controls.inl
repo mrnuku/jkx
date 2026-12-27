@@ -1294,6 +1294,10 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_REFRESH_SERVER_LIST" : "MENUS0_REFRESH_SERVER_LIST" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DONE_CAPS" : "MENUS3_DONE_CAPS" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DONE_DESC" : "MENUS3_DONE_DESC" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_PASSWORD" : "MENUS0_PASSWORD" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_ENTER_PASSWORD" : "MENUS1_ENTER_PASSWORD" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_INPUT_PASSWORD_1" : "MENUS1_INPUT_PASSWORD_1" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_FINISHED_INPUTTING_INFO" : "MENUS1_FINISHED_INPUTTING_INFO" );
 	// The PC front end returns to the main menu. The in-game prompt
 	// uses a different second line even though the dialog is shared.
 	if ( academy ) {

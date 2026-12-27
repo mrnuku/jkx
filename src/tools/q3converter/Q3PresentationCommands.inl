@@ -71,8 +71,10 @@ static bool DispatchPresentationCommand( const idCmdArgs &args ) {
 		uint64_t	  output = 32u * 1024u * 1024u;
 		if ( !OpenSources( args.Argv( 2 ), assets ) ||
 			 ( !idStr::Cmp( args.Argv( 3 ), "duelists" ) &&
-			   !ExportAcademyProbeExplosion( args.Argv( 2 ), assets, "jk3/explosions/probeexplosion1", false, work,
-											 output, owned ) ) ||
+			   ( !ExportAcademyProbeExplosion( args.Argv( 2 ), assets, "jk3/explosions/probeexplosion1", false, work,
+											   output, owned ) ||
+				 !ExportDroidExplosion( assets, "jk3/explosions/droidexplosion1", "explosions/droidexplosion1", false,
+										work, output, owned ) ) ) ||
 			 !ExportAcademyCampaign( assets, args ) || !StageCampaignOutputs( owned ) ||
 			 ( !idStr::Cmp( args.Argv( 3 ), "arsenal" ) &&
 			   ( !ExportAcademyWalkerRocket( args.Argv( 2 ), assets ) || !ExportRepeaterOrb( assets ) ) ) ) {

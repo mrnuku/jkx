@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// CG_VehicleEffects compares two speed samples. Boarding and reversing
+// directly into forward motion are not a start from rest.
+constexpr bool EngineStartsJK3MP( bool wasStopped, float speed ) {
+	return wasStopped && speed > 0;
+}
+
 constexpr const char *ShipPartKeyJK3MP( int index ) {
 	return index < 2 ? "lwingFX" : index < 4 ? "rwingFX" : "noseFX";
 }

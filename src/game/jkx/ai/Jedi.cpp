@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
 #include "../movement/Gait.h"
+#include "../weapon/SaberPickup.h"
 #include "../common/gamesys/Animation.h"
 #include "../movement/Crouch.h"
 #include "../jk3sp/Character.h"
@@ -483,6 +484,9 @@ void jkxJedi::Spawn( ) {
 	}
 	if ( academy && !gameLocal.isMultiplayer ) {
 		InitNPCBladeColorsJK3( spawnArgs );
+	} else if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 && !idStr::Icmp( kind, "jedi" ) &&
+				spawnArgs.FindKey( "saber_color" ) ) {
+		spawnArgs.SetVector( "saber_tint", jkx::SaberNameTint( spawnArgs.GetString( "saber_color" ) ) );
 	}
 	hilt = CreateSaberHilts( );
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "sithSword" ) ) {

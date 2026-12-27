@@ -9432,3 +9432,17 @@ CG_PredictPlayerState and CG_CalcViewValues take hull angles for hidden passenge
 Raven 14cea156 Q3_Play starts a translated server track. CROFFSystem::ProcessNote dispatches every command on its originating side. G_ROFF_NotetrackCallback handles loop and resets origin2 and angles2 for any argument. Apply restart after the complete frame so another reset or Outcast cue survives. Academy has an EV_PLAY_ROFF consumer but no game emitter in either release or OpenJK. No remote cosmetics are due from that server callback. Check loop plus reset and concurrent Outcast audio on an addressed mover. Receiver coverage remains under move.
 
 Raven bg_slidemove PM_VehicleImpact and OpenJK keep m_iHitDebounce in local Vehicle_t. Permit piloted speeder brush slowdown on the owning client and keep damage and impact feedback authoritative. Retain the overlapping 200 ms contact across a snapshot, discard future or previous-pilot contacts and shift retained deadlines on pause. No packet change. Check two clients before contact, at expiry and on pilot change. ET_TERRAIN still requires world collision from RMG.
+
+### XL412 Classic passwords and world effects
+
+The two MP password.menu files use a 240 by 180 popup, a 15-character field and distinct frames, hints, glow geometry and exit sounds. Classic browser selection opens a retained masked editor. Done returns to the list. A validated locked JKX endpoint receives one queued value after session teardown. Clear on cancellation, stale selection and departure. Keep native challenge and stock browser fallback. Check both title skins, changed selection and a rejected password.
+
+Academy MP Q3_Play and G_RunRoff feed named brush tracks. Siege brushes admit EV_StartNamedRoff, retain authoritative completion, stop on break and replay active seeds or final pose on visibility acknowledgement. No extra snapshot bits. Check replacement, cancellation, reset and late join using a named brush fixture. No shipped arena caller confirmed.
+
+Outcast and Academy SP FxScheduler sample independent second origins and trace authored rays at birth. ExportRunnerArcs and native line particles retain the chosen endpoint. Check lightning and electricity against a moving blocker. Outcast env/beam still needs model-less child emission in BSE. Academy MP Siege Korriban red_cyc reads ten authored stages including eight width ranges and both cylinders. Check shaft widths and ring spacing.
+
+Academy DeathFX selects explosions/droidexplosion1 for the Interrogator in SP and MP. Export the graph with its own sound and material dependencies. Scripted Academy SP humanoid kills now retain normal articulated figure eligibility, with removal and unsupported rigs excluded. Check single burst, sound and airborne death. Academy Mark I and II still need their missing model sources.
+
+Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the trainer flag taking priority. Separate retail skins, head surfaces, saber colors and Force settings feed the existing actor. Check trainer Pull, both random choices and actor colors. Voice banks remain open.
+
+Academy MP CG_VehicleEffects revs on stopped to positive speed. Listen hosts sample authoritative speed, remote riders sample snapshot edges. Clear stale state on loss of visibility. Check first visibility, reverse and repeated predicted commands independently of mounted muzzle effects.

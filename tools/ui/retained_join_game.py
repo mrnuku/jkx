@@ -1710,13 +1710,15 @@ def _inspector_panel(doc: Document, portrait: dict, wide_cols: dict, vr_cond: di
         setting_lines.append(ln)
 
     status = _pager_button(doc, "server-info", "#str_200190", "joinInfo", _s("join.info.available"), vr_cond)
+    password_button = _pager_button(doc, "server-password", "#str_233850", "joinPasswordOpen", _s("join.info.available"), vr_cond)
+    doc.bind("server-password.text", "server-password-label", "text", _s("join.info.label5"))
     details_scroll = group("join-detail-scroll", {
         "position": keyword("relative"), "display": keyword("block"),
         "flex-grow": number(1), "min-width": length(0), "min-height": length(0), "overflow": keyword("auto"),
         "padding-left": length(12), "padding-right": length(12), "padding-top": length(10), "padding-bottom": length(8),
         "box-sizing": keyword("border-box"),
     }, [
-        d_name, addr_row, status,
+        d_name, addr_row, status, password_button,
         group("join-detail-pl-row", {
             "position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("row"),
             "align-items": keyword("center"), "width": length(100, "%"),
@@ -1994,12 +1996,12 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list) -
     return result
 
 
-def _server_info(doc: Document) -> dict:
+def _server_dialogs(doc: Document) -> tuple[dict, dict]:
     """Both serverinfo_popmenu layouts use a 360-unit frame and a 16-unit row pitch."""
     academy = _s("join.info.academy")
     # The browser already publishes row focus through join.detail. Keep
     # dialog help subjects outside the selectable server range.
-    for i in range(5):
+    for i in range(10):
         doc.state[f"join.info.label{i}"] = {"type": "string", "initial": ""}
     for action in ("joinInfoDone", "joinInfoEscape"):
         doc.session(action, action)
@@ -2010,22 +2012,24 @@ def _server_info(doc: Document) -> dict:
     def artwork(ident, name, props, *, outcast=False):
         node = picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
         image = _sel(academy, "" if outcast else "q4-decl/jk3/controls/" + name, "q4-decl/jk2/controls/" + name)
-        doc.bind(ident + ".image", ident, "image", _sel(_s("join.info.open"), image, ""))
+        doc.bind(ident + ".image", ident, "image", _sel(_s("join.password.open" if ident.startswith("password-") else "join.info.open"), image, ""))
         return node
 
-    def button(ident, key, props, close=False):
+    def button(ident, key, props, close=False, entry=False):
         # Academy moves the shared button_glow across the frame. The wider
         # highlight never changes the two adjacent 170-unit input rectangles.
         bg = artwork(ident + "-bg", "menu_buttonback", {
             **absolute(left=0, top=0, width=255, height=45), "opacity": number(0)})
-        for prop, jo, ja in (("left", 0, -15), ("width", 255, 300), ("height", 45, 42)):
+        glow = (("left", 0, -15), ("width", 300, 360), ("top", 0, 4.5), ("height", 45, 39)) if entry else (
+            ("left", 0, -15), ("width", 255, 300), ("height", 45, 42))
+        for prop, jo, ja in glow:
             doc.bind(ident + ".glow." + prop, bg["id"], prop, _sel(academy, ja, jo))
         labels = []
         for game, tint in (("jk2", [.65, .65, 1, 1]), ("jk3", [1, .682, 0, 1])):
             lid = ident + "-" + game
             labels.append(label(lid, key, {**FULL, "display": keyword("block"), **typeface("profont", 18, 45, tint),
                                            "text-align": keyword("center"), "pointer-events": keyword("none")}))
-            doc.bind(lid + ".text", lid, "text", _s("join.info.label3" if close else "join.info.label1"))
+            doc.bind(lid + ".text", lid, "text", _s("join.info.label8" if entry else "join.info.label3" if close else "join.info.label1"))
             doc.bind(lid + ".display", lid, "display", _sel(academy if game == "jk3" else _not(academy), "block", "none"))
         states = doc.states(ident, {
             state: [(bg["id"], "opacity", number(1 if hot else 0))] + [
@@ -2033,12 +2037,12 @@ def _server_info(doc: Document) -> dict:
             for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
         })
         return group(ident, props, [bg, *labels], control={"role": "button", "label": key, "states": states,
-                     "detail": JOIN_ROWS + (4 if close else 2), "action": "joinInfoDone" if close else "joinInfo"})
+                     "detail": JOIN_ROWS + (9 if entry else 4 if close else 2), "action": "joinPasswordDone" if entry else "joinInfoDone" if close else "joinInfo"})
 
     def hint(slot):
         ident = f"info-desc{slot}"
         node = label(ident, PLACEHOLDER, {
-            **absolute(left=0, top=495, width=540, height=30),
+            **absolute(left=0, top=495, width=360 if slot > 4 else 540, height=30),
             **typeface("profont", 15, 30, [.235, .882, .847, 1]),
             "text-align": keyword("center"), "display": keyword("none"),
             "pointer-events": keyword("none"), "overflow": keyword("hidden")})
@@ -2046,7 +2050,7 @@ def _server_info(doc: Document) -> dict:
         doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + slot), "block", "none"))
         doc.bind(ident + ".color", ident, "color",
                  [_sel(academy, 1, .235), _sel(academy, .682, .882), _sel(academy, 0, .847), _sel(academy, .8, 1)])
-        doc.bind(ident + ".top", ident, "top", _sel(academy, 495, 492))
+        doc.bind(ident + ".top", ident, "top", _sel(academy, 243, 225) if slot > 4 else _sel(academy, 495, 492))
         return node
 
     frame = artwork("info-frame", "menu_box_ingame", FULL, outcast=True)
@@ -2109,7 +2113,53 @@ def _server_info(doc: Document) -> dict:
     modal = group("join-info", {**FULL, "display": keyword("none")}, [panel],
                   modal={"initialFocus": "info-done", "back": "joinInfoBack"})
     doc.bind("join-info.display", "join-info", "display", _sel(_s("join.info.open"), "block", "none"))
-    return modal
+    password = "join.password"
+    doc.state[password] = {"type": "string", "initial": ""}
+    doc.state["join.password.open"] = {"type": "boolean", "initial": False}
+    for verb in ("joinPasswordDone", "joinPasswordCancel"):
+        doc.session(verb, verb)
+    for name, verb in (("Back", "Cancel"), ("Entered", "Done")):
+        doc.events["joinPassword" + name] = [{"op": "action", "action": "joinPassword" + verb}]
+    for name, values in (("Show", {"join.password.open": True}), ("Hide", {"join.password.open": False}),
+                         ("Clear", {"join.password.open": False, password: ""})):
+        doc.events["joinPassword" + name] = [{"op": "setState", "values": values}]
+
+    field_id = "password-entry"
+    field_states = doc.states(field_id, {
+        state: [(field_id, "background-color", colour([.25, .25, .25, .75 if hot else .5]))]
+        for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+    })
+    field = text_row(doc, field_id, "#str_233850", 300, 24, password, "joinPasswordEntered", 15, 45,
+                     allow_empty=True, masked=True, caption=False, feedback=field_states)
+    field["control"]["detail"] = JOIN_ROWS + 7
+    field["properties"].update({**absolute(left=30, top=75, width=300, height=45),
+                                "background-color": colour([.25, .25, .25, .5])})
+    # Keep the retained editor's caret, mask and IME. Both games draw a flat entry box.
+    parts = field["control"]["parts"]
+    field["children"] = [node for node in field["children"] if node["id"] in (parts["viewport"], parts["validation"])]
+    viewport = next(node for node in field["children"] if node["id"] == parts["viewport"])
+    viewport["children"] = [node for node in viewport["children"] if node["id"] != field_id + "-field"]
+    border = group("password-border", {"display": keyword("none"), **absolute(left=30, top=75, width=300, height=45),
+                   "pointer-events": keyword("none"), "box-sizing": keyword("border-box"),
+                   "border-width": length(1.5), "border-color": colour([.79, .64, .22, 1])})
+    doc.bind("password-border.visible", "password-border", "display", _sel(academy, "block", "none"))
+    band = absolute(left=15, top=7.5, width=330, height=30)
+    heading = label("password-title", "#str_233850", {**band, **typeface("profont", 19, 30, [1, 1, 1, 1]),
+                                                     "text-align": keyword("center")})
+    doc.bind("password-title.text", "password-title", "text", _s("join.info.label6"))
+    doc.bind("password-title.color", "password-title", "color", [_sel(academy, .549, 1), _sel(academy, .854, 1), 1, 1])
+    background = group("password-blue", dict(blue["properties"]))
+    doc.bind("password-blue.display", "password-blue", "display", _sel(academy, "block", "none"))
+    box = group("password-panel", {**absolute(top=225, width=360, height=270), "left": length(50, "%"),
+                "margin-left": length(-180)}, [
+        artwork("password-frame", "menu_box_ingame", FULL, outcast=True), background,
+        artwork("password-band", "menu_blendbox", band), heading, field, border,
+        button("password-done", "#str_42926", absolute(left=30, top=165, width=300, height=45), True, True),
+        hint(7), hint(9)])
+    prompt = group("join-password", {**FULL, "display": keyword("none")}, [box],
+                   modal={"initialFocus": field_id, "back": "joinPasswordBack"})
+    doc.bind("join-password.display", "join-password", "display", _sel(_s("join.password.open"), "block", "none"))
+    return modal, prompt
 
 
 def join_game_document() -> dict:
@@ -2146,7 +2196,7 @@ def join_game_document() -> dict:
     # North cycles sort, View cycles layout (Table / List / Tiles), L3 spectates, R3 favorites!
     for field in ("available", "academy", "open"):
         doc.state["join.info." + field] = {"type": "boolean", "initial": False}
-    quiet = _and(_not(_s("joinIpModal.visible")), _not(_s("join.info.open")))
+    quiet = _and(_and(_not(_s("joinIpModal.visible")), _not(_s("join.info.open"))), _not(_s("join.password.open")))
     doc.events["onSecondary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinRefresh"}]}]
     doc.events["onTertiary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinSortNext"}]}]
     doc.events["onViewButton"] = [{"op": "if", "condition": quiet, "then": [{"op": "call", "event": "joinViewCycle"}]}]
@@ -2261,7 +2311,8 @@ def join_game_document() -> dict:
         fixed_text(doc, node_ref)
 
     modal_ip = join_ip_modal(doc)
-    result = _subpage_frame(doc, stage_wrap, back, [modal_ip, _server_info(doc)])
+    result = _subpage_frame(doc, stage_wrap, back, [modal_ip, *_server_dialogs(doc)])
+    result["events"]["onDeactivate"].append({"op": "call", "event": "joinPasswordClear"})
 
     # Attach tooltip card for all iconic buttons!
     tip_node, tip_enter, tip_leave = tooltip_card(result.setdefault("state", {}), result.setdefault("bindings", []))

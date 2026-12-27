@@ -489,6 +489,13 @@ constexpr float GeneratedLineLength( float magnitude, bool trailing ) {
 	return trailing ? -magnitude : magnitude;
 }
 
+// CFxScheduler::CreateEffect reads org2 relative to the emitter. A traced
+// endpoint instead starts at the sampled org and adds any authored offset
+// before tracing so a deflected ray strikes the correct surface.
+constexpr float RavenSpan( bool trace, int axis, float origin, float origin2 ) {
+	return trace ? origin2 + ( axis == 0 ? 131072.0f : 0.0f ) : origin2 - origin;
+}
+
 // RB_SurfaceElectricity uses elapsed lifetime in Outcast and both maintained
 // OpenJK campaigns. Academy's original 0..5 ms random offset was superseded.
 constexpr float BoltGrowth( float age, float inverseDuration ) {

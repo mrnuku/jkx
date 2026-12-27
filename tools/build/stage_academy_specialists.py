@@ -63,8 +63,9 @@ def local_outputs(scene, declaration):
         if scene == "campaign" else r"(?!)",
         rf"(?:models/jk3/{static}\.lwo|materials/jk3/{static}\.mtr|textures/jk3/{static}\.jpg)"
         if scene == "arena" else r"(?!)",
-        r"(?:effects/jk3/arena_npc_probe_death\.fx|materials/jk3/arena_npc_probe_death\.mtr"
-        r"|textures/jk3/arena_npc_probe_death_\w+\.(?:jpg|tga))" if scene == "arena" else r"(?!)",
+        r"(?:effects/jk3/arena_npc_(?:probe|interrogator)_death\.fx"
+        r"|materials/jk3/arena_npc_(?:probe|interrogator)_death\.mtr"
+        r"|textures/jk3/arena_npc_(?:probe|interrogator)_death_\w+\.(?:jpg|tga))" if scene == "arena" else r"(?!)",
         rf"sound/jk3_{stem}\.sndshd",
         r"sound/jk3_arena_(?:r2d2|r5d2|gonk|protocol|mouse)\.sndshd" if scene == "arena" else r"(?!)",
         # Old nested declarations are receipt-owned for cleanup only.
@@ -254,10 +255,11 @@ def stage(args):
         if declaration not in keys or any(key.endswith(".pending") for key in keys):
             raise ValueError(f"Incomplete native export {label}")
         if scene == "arena":
-            required = {"effects/jk3/arena_npc_probe_death.fx", "materials/jk3/arena_npc_probe_death.mtr",
-                        "sound/jk3_arena_npc_probe_death.sndshd"}
-            if missing := required - keys:
-                raise ValueError(f"Incomplete probe explosion {sorted(missing)}")
+            for actor in ("probe", "interrogator"):
+                stem = f"arena_npc_{actor}_death"
+                required = {f"effects/jk3/{stem}.fx", f"materials/jk3/{stem}.mtr", f"sound/jk3_{stem}.sndshd"}
+                if missing := required - keys:
+                    raise ValueError(f"Incomplete {actor} explosion {sorted(missing)}")
             keys.update(probe_debris())
             # A cached static model may serve multiple NPC names. Check the
             # actual declaration before publishing any part of its asset set.

@@ -294,6 +294,11 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.RunEvent( "joinInfoHide", .25, effects, error ) && effects.actions.empty( ) &&
 				   !std::get<bool>( runtime.GetState( ).at( "join.info.open" ) ),
 			   "Stale server dismissal stays silent" );
+		Check( runtime.RunEvent( "joinPasswordShow", .3, effects, error ) && runtime.Frame( view, .3 ) &&
+				   runtime.RunEvent( "joinPasswordBack", .32, effects, error ) && effects.actions.size( ) == 1 &&
+				   runtime.RunEvent( "joinPasswordClear", .34, effects, error ) &&
+				   !std::get<bool>( runtime.GetState( ).at( "join.password.open" ) ),
+			   "Academy masked entry and cancellation" );
 	}
 	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {
 		Viewport view;

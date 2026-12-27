@@ -324,6 +324,10 @@ void rvSegmentTemplate::SetMinDuration(rvDeclEffect* effect)
 
 bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 {
+	if ( GetRavenEndpoint( ) && ( !GetLocked( ) || ( mParticleTemplate.mType != PTYPE_LINE &&
+													 mParticleTemplate.mType != PTYPE_ELECTRICITY ) ) ) {
+		return false;
+	}
 	if ( mSegType == SEG_SOUND && GetRavenBurst( ) &&
 		 ( !mSoundShader || GetSoundLooping( ) ||
 		   !( mCount.x >= 0 && mCount.x <= 1 && mCount.y >= 0 && mCount.y <= 1 ) ) ) {
@@ -678,6 +682,12 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			if ( !( mRavenCullRange > 0.0f ) || FLOAT_IS_INF( mRavenCullRange ) ) {
 				return false;
 			}
+		} else if ( !token.Icmp( "ravenTraceEnd" ) || !token.Icmp( "ravenEndpoint" ) ) {
+			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER || GetRavenEndpoint( ) ) {
+				return false;
+			}
+			mFlags |= STFLAG_RAVEN_ENDPOINT;
+			SetFlag( !token.Icmp( "ravenTraceEnd" ), STFLAG_RAVEN_TRACE_END );
 		} else if ( !token.Icmp( "ravenBolt" ) || !token.Icmp( "ravenWorldMotion" ) ) {
 			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
 				return false;

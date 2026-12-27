@@ -2602,10 +2602,11 @@ bool idActor::FinishAuthoredDeath( int deathAnim ) {
 		const bool	academy =
 			!gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( figure, "jk3_humanoid" );
 		const int  mode	 = g_broadsword.GetInteger( );
-		const bool allow = !spawnArgs.GetBool( "authored_kill" ) && supportedModel &&
-						   !spawnArgs.GetBool( "remove_on_death" ) && figure[ 0 ] &&
-						   ( !academy || jkx::RagDollEligibleJK3( mode, spawnArgs.GetInt( "noRagTime" ), gameLocal.time,
-																  spawnArgs.GetBool( "disintegrated" ) ) );
+		const bool allow =
+			jkx::AuthoredDeathFigure( academy, spawnArgs.GetBool( "authored_kill" ), supportedModel && figure[ 0 ],
+									  spawnArgs.GetBool( "remove_on_death" ) ) &&
+			( !academy || jkx::RagDollEligibleJK3( mode, spawnArgs.GetInt( "noRagTime" ), gameLocal.time,
+												   spawnArgs.GetBool( "disintegrated" ) ) );
 		idActor	  *holder = academy && allow ? jkx::DeathHolder( *this ) : NULL;
 		if ( playing ) {
 			if ( !academy || !allow ) {

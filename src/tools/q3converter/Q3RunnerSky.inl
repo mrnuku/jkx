@@ -133,50 +133,71 @@ static bool RunnerDome( const idStr &root, idStr &fx, uint64_t &work, uint64_t &
 	return true;
 }
 
-static bool RunnerCrystalShield( const idStr &root, idStr &fx, uint64_t &work, uint64_t &output,
-								 idList<idStr> &owned ) {
-	static const int lines[][ 2 ] = { { 224, 0 },	  { -224, 0 },	{ 0, 224 },	   { 0, -224 },
-									  { -160, -160 }, { 160, 160 }, { -160, 160 }, { 160, -160 } };
-	idStr			 models[ 2 ];
-	idStr			 materials[ 2 ];
-	for ( int i = 0; i < 2; ++i ) {
-		materials[ i ] = root + ( i ? "_reverse" : "_forward" );
-		models[ i ]	   = "models/" + materials[ i ] + ".lwo";
-		if ( !RunnerRing( models[ i ], materials[ i ], 224, 224, work, output, owned ) ) {
+static bool RunnerCrystalShield( flybyMedia_t &media, bool multiplayer ) {
+	runnerStage_t stages[ 10 ];
+	int			  count;
+	if ( !ReadRunnerGraph( media.assets, "effects/env/red_cyc.efx", stages, count, media.work, false, false, true,
+						   true ) ||
+		 count != 10 ) {
+		return false;
+	}
+	const idStr materials[]	   = { media.root + "_forward", media.root + "_reverse" };
+	const idStr models[]	   = { "models/" + materials[ 0 ] + ".lwo", "models/" + materials[ 1 ] + ".lwo" };
+	idStr	   &fx			   = media.effects;
+	fx						   = "effect effects/" + media.root + "\n{\nsize 1024\n";
+	const runnerStage_t *first = NULL;
+	int					 rings = 0;
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.line ) {
+			if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/effects/whiteGlow" ) || stage.traceEnd ) {
+				return false;
+			}
+			// UpdateSize randomizes the width bias every presentation tick,
+			// interpolating towards FxTemplate's omitted size end of one.
+			RunnerLine( fx, stage, i, media.root + "_glow", false, NULL, multiplayer, true );
+			continue;
+		}
+		if ( !stage.ring || stage.refCount != 2 || stage.refs[ 0 ].Icmp( "gfx/misc/ftailside_c" ) ||
+			 stage.refs[ 1 ].Icmp( "gfx/misc/ftailside_r" ) || stage.sizeCurve.flags || stage.nearCurve.flags ||
+			 stage.lengthCurve.flags || stage.size[ 0 ] != stage.size[ 1 ] ||
+			 stage.nearRadius[ 0 ] != stage.nearRadius[ 1 ] || stage.size[ 0 ] <= 0 || stage.nearRadius[ 0 ] <= 0 ) {
 			return false;
 		}
-	}
-	fx = "effect effects/" + root + "\n{\nsize 1024\n";
-	for ( int i = 0; i < 8; ++i ) {
-		fx += va( "spawner \"beam%d\" { ravenBurst count 1,1\nline { duration 0.5,0.5 blend add material \"%s_glow\"\n"
-				  "start { position { point -20,%d,%d } length { point 436,0,0 } size { line 12,50 } "
-				  "tint { line 1,0,0,1,0.3255,0 } fade { line 0.8,1 } }\n}\n}\n",
-				  i, root.c_str( ), lines[ i ][ 0 ], lines[ i ][ 1 ] );
-	}
-	// Each cylinder chooses its scrolling surface at birth. A one-member
-	// evenDistribution starts at zero, including the second cylinder.
-	for ( int i = 0; i < 2; ++i ) {
-		fx += va( "spawner \"ring%d\" { ravenBurst count 1,1\nmodel { duration 0.5,0.5 ravenCylinder ( 1 1 16 ) "
-				  "material \"%s\" model \"%s\" ravenModel \"%s\"\n"
-				  "start { position { line -100,0,0,300,0,0 } size { line 100,1,1,200,1,1 } "
-				  "tint { line 1,0,0,1,0.3255,0 } }\n}\n}\n",
-				  i, materials[ 0 ].c_str( ), models[ 0 ].c_str( ), models[ 1 ].c_str( ) );
+		if ( !first ) {
+			first = &stage;
+			for ( int j = 0; j < 2; ++j ) {
+				if ( !RunnerRing( models[ j ], materials[ j ], stage.nearRadius[ 0 ], stage.size[ 0 ], media.work,
+								  media.output, media.owned ) ) {
+					return false;
+				}
+			}
+		} else if ( first->nearRadius[ 0 ] != stage.nearRadius[ 0 ] || first->size[ 0 ] != stage.size[ 0 ] ) {
+			return false;
+		}
+		// Each cylinder chooses its scrolling surface at birth. A one-member
+		// evenDistribution starts at zero, including the second cylinder.
+		RunnerBurst( fx, stage, "ring", i );
+		fx += va( "model { duration %g,%g ravenCylinder ( 1 1 16 ) material \"%s\" model \"%s\" ravenModel \"%s\"\n"
+				  "start { size { line %g,1,1,%g,1,1 } ",
+				  stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f, materials[ 0 ].c_str( ), models[ 0 ].c_str( ),
+				  models[ 1 ].c_str( ), stage.length[ 0 ], stage.length[ 1 ] );
+		RunnerVector( fx, "position", stage.origin );
+		RunnerVector( fx, "tint", stage.tint, stage.pairedTint ? "line" : "box" );
+		fx += "} } }\n";
+		++rings;
 	}
 	fx += "}\n";
-	return true;
+	return rings == 2;
 }
 
-static bool ExportRunnerSky( assetSet_t &assets, const idStr &root, bool dome, uint64_t &work, uint64_t &output,
-							 idList<idStr> &owned ) {
+static bool ExportRunnerSky( assetSet_t &assets, const idStr &root, bool dome, bool multiplayer, uint64_t &work,
+							 uint64_t &output, idList<idStr> &owned ) {
 	static const char *const forward		= "gfx/misc/ftailside_c";
 	static const char *const reverse		= "gfx/misc/ftailside_r";
-	static const char *const glow			= "gfx/effects/whiteGlow";
 	static const char *const domeStages[]	= { forward, reverse, forward, reverse, reverse, reverse };
-	static const char *const shieldStages[] = { glow,	 glow, glow, glow, glow,	forward,
-												reverse, glow, glow, glow, forward, reverse };
 	flybyMedia_t			 media			= { assets, work, output, owned, root, "", "", "" };
-	if ( !media.Effect( dome ? "effects/env/dome.efx" : "effects/env/red_cyc.efx", dome ? domeStages : shieldStages,
-						dome ? 6 : 12 ) ||
+	if ( ( dome && !media.Effect( "effects/env/dome.efx", domeStages, 6 ) ) ||
 		 !RunnerScroll( assets, root, false, media.materials, work, output, owned ) ||
 		 !RunnerScroll( assets, root, true, media.materials, work, output, owned ) ) {
 		return false;
@@ -185,8 +206,7 @@ static bool ExportRunnerSky( assetSet_t &assets, const idStr &root, bool dome, u
 		if ( !RunnerDome( root, media.effects, work, output, owned ) ) {
 			return false;
 		}
-	} else if ( !media.Image( "_glow", "gfx/effects/whiteglow.jpg" ) ||
-				!RunnerCrystalShield( root, media.effects, work, output, owned ) ) {
+	} else if ( !media.Image( "_glow", "gfx/effects/whiteglow.jpg" ) || !RunnerCrystalShield( media, multiplayer ) ) {
 		return false;
 	}
 	return PublishSceneMedia( "materials/" + root + ".mtr", media.materials.c_str( ), media.materials.Length( ), output,

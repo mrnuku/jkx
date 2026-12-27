@@ -757,8 +757,13 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			fields +=
 				"\"use_aas\" \"aas48\"\n\"offsetModel\" \"0 0 24\"\n\"fx_sentry_death\" \"effects/jk2/med_explode\"\n";
 		} else if ( model == "interrogator" ) {
-			fields +=
-				"\"use_aas\" \"aas48\"\n\"fx_interrogator_death\" \"effects/weapons/grenadelauncher/detonate.fx\"\n";
+			// DeathFX plays the droid graph and the interrogator's own
+			// explosion sample. Keep the latter on the actor channel.
+			const idStr death = idStr( outputNamespace.assets ) + "/" + scene + "_npc_" + role + "_death";
+			if ( !ExportDroidExplosion( assets, death, "explosions/droidexplosion1", true, work, output, owned ) ) {
+				return false;
+			}
+			fields += "\"use_aas\" \"aas48\"\n\"fx_interrogator_death\" \"effects/" + death + "\"\n";
 		} else if ( remote ) {
 			fields += "\"use_aas\" \"aas48\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
 					  "\"effects/jk2/small_explode\"\n";

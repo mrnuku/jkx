@@ -46,6 +46,17 @@ constexpr bool RoffTrackValid( int frames, int interval, bool arena = false ) {
 	return frames >= ( arena ? 1 : 2 ) && frames <= 512 && interval >= 50 && interval <= 1000;
 }
 
+// An acknowledged brush can enter visibility after the last sample. In
+// that case only the stopped pose is needed, including on interruption.
+constexpr int BrushRoffBytesJK3MP( bool playing ) {
+	return playing ? 3 * 4 + 1 + 4 * 12 : 2 * 12;
+}
+
+constexpr bool BrushRoffTrackJK3MP( int frames, int interval, int start, int now, int next, int looped ) {
+	return RoffTrackValid( frames, interval, true ) && start >= 0 && start <= now && next >= 0 && next <= frames &&
+		   ( looped == 0 || looped == 1 );
+}
+
 // Once origin2 and angles2 have been restored, another plain loop
 // in the same frame starts from that restored pose too.
 constexpr int RoffRestart( int pending, int request ) {

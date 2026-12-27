@@ -20,6 +20,7 @@
 #include "jkx/jk3mp/Admission.h"
 #include "jkx/jk3mp/ai/ArenaTurret.h"
 #include "jkx/mp/Corpse.h"
+#include "jkx/mp/SiegeBrush.h"
 #include "jkx/entity/LightSwitch.h"
 #include "jkx/entity/PeriodicMover.h"
 #include "jkx/entity/PortalSurface.h"
@@ -1777,8 +1778,11 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 					static_cast<jkxPeriodicMover *>( entities[ slot ] )->AsteroidMaximumJK3MP( ) > 0;
 				const bool replayRadar	= slot >= MAX_CLIENTS && entities[ slot ]->IsType( idProjectile::Type ) &&
 										  static_cast<idProjectile *>( entities[ slot ] )->OnRadarJK3MP( );
+				const bool replayBrush = academy && slot >= MAX_CLIENTS &&
+										 entities[ slot ]->IsType( jkxSiegeBrush::Type ) &&
+										 entities[ slot ]->spawnArgs.GetInt( "roff_token" ) > 0;
 				if ( !deployment && !replayActor && !replayTurret && !replayRadar && !replayAsteroid && !replayBody &&
-					 !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
+					 !replayBrush && !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
 					continue;
 				}
 				const unsigned mask = 1u << ( slot & 31 );
@@ -1807,6 +1811,9 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 					}
 					if ( replayAsteroid ) {
 						static_cast<jkxPeriodicMover *>( entities[ slot ] )->SendAsteroidHealthJK3MP( clientNum );
+					}
+					if ( replayBrush ) {
+						static_cast<jkxSiegeBrush *>( entities[ slot ] )->SendRoffJK3MP( clientNum );
 					}
 					if ( !replayActor ) {
 						continue;

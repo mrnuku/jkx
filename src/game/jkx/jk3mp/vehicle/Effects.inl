@@ -2,8 +2,34 @@
 #include "../../weapon/ThermalShockwave.h"
 #include "ShipPart.inl"
 
+static void SampleEngineJK3MP( idDict &args, float speed ) {
+	if ( !args.FindKey( "snd_soundEngineStart" ) ) {
+		return;
+	}
+	const bool stopped = args.GetBool( "vehEngineStopped" );
+	if ( jkx::EngineStartsJK3MP( stopped, speed ) ) {
+		args.SetBool( "vehEngineStartPending", true );
+	}
+	if ( stopped != ( speed == 0 ) ) {
+		args.SetBool( "vehEngineStopped", speed == 0 );
+	}
+}
+
 void jkxMount::UpdateEffectsJK3MP( ) {
-	if ( IsHidden( ) || vfl.dead || !spawnArgs.FindKey( "fx_vehBurn" ) ) {
+	if ( IsHidden( ) || vfl.dead ) {
+		spawnArgs.Delete( "vehEngineStartPending" );
+		return;
+	}
+	// A listen server observes the hull directly. Remote pilots can
+	// re-simulate input, so use only received speeds for their edge.
+	if ( gameLocal.isServer ) {
+		SampleEngineJK3MP( spawnArgs, speed );
+	}
+	if ( spawnArgs.GetBool( "vehEngineStartPending" ) ) {
+		spawnArgs.Delete( "vehEngineStartPending" );
+		StartSound( "snd_soundEngineStart", SND_CHANNEL_ANY, 0, false, NULL );
+	}
+	if ( !spawnArgs.FindKey( "fx_vehBurn" ) ) {
 		return;
 	}
 	const int removed = spawnArgs.GetInt( "vehRemovedSurfaces" );

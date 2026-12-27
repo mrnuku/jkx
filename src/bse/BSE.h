@@ -241,6 +241,8 @@ enum {
 	STFLAG_RAVEN_BOLT		   = BITT<22>::VALUE,
 	STFLAG_RAVEN_WORLD_MOTION  = BITT<23>::VALUE,
 	STFLAG_RAVEN_ACADEMY_COUNT = BITT<24>::VALUE,
+	STFLAG_RAVEN_ENDPOINT	   = BITT<25>::VALUE,
+	STFLAG_RAVEN_TRACE_END	   = BITT<26>::VALUE,
 };
 
 class rvSegmentTemplate
@@ -293,6 +295,14 @@ public:
 
 	bool GetRavenAcademyCount( void ) const {
 		return ( mFlags & STFLAG_RAVEN_ACADEMY_COUNT ) != 0;
+	}
+
+	bool GetRavenEndpoint( void ) const {
+		return ( mFlags & STFLAG_RAVEN_ENDPOINT ) != 0;
+	}
+
+	bool GetRavenTraceEnd( void ) const {
+		return ( mFlags & STFLAG_RAVEN_TRACE_END ) != 0;
 	}
 
 	void SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity, idVec3 &acceleration,

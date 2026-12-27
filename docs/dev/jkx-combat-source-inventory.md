@@ -947,3 +947,7 @@ Both CG_BodyQueueCopy implementations drop weapons above the sidearm cutoff. Cap
 ### XL402 Campaign sound and arena options
 
 Boba_FireDecide gates a four-second ignition with right-hand effect, repeated left-hand 128-unit swept damage and 20 to 30 points. Direct Academy NPC flame hits carrying noTeam bypass the Horde AI team rejection in idActor::Damage. Other monster and projectile paths keep their guards. The converted fthrw pulse schedules 30 births at 10 ms intervals with material selection and bounce, and only MP decays spin. Check replicated contact and ignition with fresh assets. Academy omits combustfire.mp3, so sound verification still requires that sample.
+
+### XL412 Classic passwords and world effects
+
+Academy DeathFX selects explosions/droidexplosion1 for the Interrogator in SP and MP. Export the graph with its own sound and material dependencies. Scripted Academy SP humanoid kills now retain normal articulated figure eligibility, with removal and unsupported rigs excluded. Check single burst, sound and airborne death. Academy Mark I and II still need their missing model sources.

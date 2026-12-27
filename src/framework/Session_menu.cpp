@@ -4776,13 +4776,13 @@ static bool Session_BanListRow( const char *row, idStr &name, idStr &guid ) {
 // Academy asks for the password before connecting from a selected row.
 // The modal runs GUI frames, so pin the endpoint and check it again before
 // changing credentials. The normal server challenge still handles bad passes.
-static bool Session_ConfirmServerJoin( const idStr &selected ) {
+static bool Session_ConfirmServerJoin( const idStr &selected, bool entered = false ) {
 	idServerScan &servers = idAsyncNetwork::client.serverList;
 	bool		  needsPassword;
 	if ( !servers.CheckJoinAddress( selected, needsPassword ) ) {
 		return false;
 	}
-	if ( !needsPassword ) {
+	if ( !needsPassword || entered ) {
 		return true;
 	}
 	const idStr endpoint = selected;
@@ -15207,13 +15207,22 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 		 ( !arena || address.Icmp( gui->State( ).GetString( "join.detail.address" ) ) ) ) {
 		gui->HandleNamedEvent( "joinInfoHide" );
 	}
+	if ( !arena || address.Icmp( gui->State( ).GetString( "join.detail.address" ) ) ) {
+		if ( gui->State( ).GetBool( "join.password.open" ) || *gui->State( ).GetString( "join.password" ) ) {
+			gui->HandleNamedEvent( "joinPasswordClear" );
+		}
+	}
 	gui->SetStateBool( "join.info.available", arena );
 	gui->SetStateBool( "join.info.academy", arena && servers[ index ].academyMap );
 	if ( arena ) {
 		const int	first	   = servers[ index ].academyMap ? 91210966 : 90070958;
-		const char *fallback[] = { "#str_200260", "#str_200028", "", "#str_232772", "" };
-		for ( int i = 0; i < 5; ++i ) {
-			const idStr token = va( "#str_%d", first + i );
+		const char *fallback[] = { "#str_200260", "#str_200028", "", "#str_232772", "",
+								   "#str_233850", "#str_233850", "", "#str_42926",	"" };
+		for ( int i = 0; i < 10; ++i ) {
+			// Both password menus reuse the Advanced Server Done label.
+			const int label =
+				i == 8 ? ( servers[ index ].academyMap ? 91210934 : 90070931 ) : first + ( i == 9 ? 8 : i );
+			const idStr token = va( "#str_%d", label );
 			const idStr text  = common->GetLanguageDict( )->GetString( token );
 			gui->SetStateString( va( "join.info.label%d", i ),
 								 text.IsEmpty( ) || text == token
@@ -15321,6 +15330,7 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	}
 	idServerScan &servers = idAsyncNetwork::client.serverList;
 	if ( !idStr::Icmp( request, "joinBack" ) ) {
+		gui->HandleNamedEvent( "joinPasswordClear" );
 		servers.StopRefresh( );
 		BeginRetainedSubpage( gui, false, RETAINED_SUBPAGE_JOIN_GAME );
 		return;
@@ -15330,7 +15340,18 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	const bool pick			   = !idStr::Icmp( request, "joinPick" );
 	const bool favoriteRequest = !idStr::Icmp( request, "joinFavorite" );
 	int		   chosen		   = -1;
-	const bool escape		   = !idStr::Icmp( request, "joinInfoEscape" );
+	const bool cancel		   = !idStr::Icmp( request, "joinPasswordCancel" );
+	if ( cancel || !idStr::Icmp( request, "joinPasswordDone" ) ) {
+		if ( gui->State( ).GetBool( "join.password.open" ) ) {
+			if ( menuSoundWorld && gui->State( ).GetBool( "join.info.academy" ) ) {
+				menuSoundWorld->PlayShaderDirectly( cancel ? "sound/jk3/interface/esc"
+														   : "sound/jk3/interface/button1" );
+			}
+			gui->HandleNamedEvent( cancel ? "joinPasswordClear" : "joinPasswordHide" );
+		}
+		return;
+	}
+	const bool escape = !idStr::Icmp( request, "joinInfoEscape" );
 	if ( escape || !idStr::Icmp( request, "joinInfoDone" ) ) {
 		if ( gui->State( ).GetBool( "join.info.open" ) ) {
 			// Outcast has no escape cue and the PC archives omit misc/nomenu.
@@ -15343,7 +15364,8 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		return;
 	}
 	const bool status		   = !idStr::Icmp( request, "joinInfo" );
-	if ( pick || join || favoriteRequest || status ) {
+	const bool password		   = !idStr::Icmp( request, "joinPasswordOpen" );
+	if ( pick || join || favoriteRequest || status || password ) {
 		// Input can precede this frame's menu update. A refresh may have
 		// recycled the displayed row's index for a different endpoint.
 		const int row = gui->State( ).GetInt( "join.pick", "-1" );
@@ -15364,6 +15386,18 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		}
 		if ( chosen < 0 ) {
 			PublishRetainedJoinGame( gui );
+			return;
+		}
+		if ( password ) {
+			PublishRetainedJoinGame( gui );
+			if ( gui->State( ).GetBool( "join.info.available" ) && !gui->State( ).GetBool( "join.info.open" ) ) {
+				if ( menuSoundWorld ) {
+					menuSoundWorld->PlayShaderDirectly( gui->State( ).GetBool( "join.info.academy" )
+															? "sound/jk3/interface/button1"
+															: "sound/jk2/interface/button1" );
+				}
+				gui->HandleNamedEvent( "joinPasswordShow" );
+			}
 			return;
 		}
 		if ( status ) {
@@ -15390,9 +15424,20 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		}
 	}
 	if ( join ) {
-		if ( !Session_ConfirmServerJoin( retainedJoinAddress ) ) {
+		const netadr_t endpoint = servers[ chosen ].adr;
+		const bool	   entered	= gui->State( ).GetBool( "join.info.available" ) &&
+								  !gui->State( ).GetBool( "join.password.open" ) &&
+								  *gui->State( ).GetString( "join.password" ) &&
+								  !retainedJoinAddress.Icmp( gui->State( ).GetString( "join.detail.address" ) ) &&
+								  servers[ chosen ].serverInfo.GetBool( "si_usePass" ) &&
+								  !idStr::Icmp( servers[ chosen ].serverInfo.GetString( "fs_game" ), "jkx" );
+		if ( !Session_ConfirmServerJoin( retainedJoinAddress, entered ) ) {
 			return;
 		}
+		if ( entered ) {
+			idAsyncNetwork::client.QueueJoinPassword( endpoint, gui->State( ).GetString( "join.password" ) );
+		}
+		gui->HandleNamedEvent( "joinPasswordClear" );
 		// SPECTATE joins the chosen server watching (the prompt bar's list
 		// pattern), and JOIN plays, whichever the last join chose.
 		cvarSystem->SetCVarString( "ui_spectate", spectate ? "Spectate" : "Play" );

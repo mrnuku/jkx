@@ -377,6 +377,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		SMOKE,
 		TRACE_BEAM,
 		ELECTRICITY,
+		ARC,
 		DOME,
 		TRACTOR,
 		SHIELD,
@@ -470,7 +471,13 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "explosions/hugeexplosion1", EXPLOSION, false, true, true },
 												{ "env/powerbolt", EXPLOSION, false, true, true },
 												{ "env/powerbolt_long", EXPLOSION, false, true, true },
-												{ "env/spout", PARTICLES, false, true, true } };
+												{ "env/spout", PARTICLES, false, true, true },
+												{ "lightning", ARC, true, false, true },
+												{ "env/huge_lightning", ARC, true, false, true },
+												{ "env/mini_beam", ARC, true, false, true },
+												{ "env/kejim_bolts", ARC, true, false, true },
+												{ "env/small_electricity", ARC, true, true, true },
+												{ "env/small_electricity2", ARC, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -548,6 +555,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 				case ELECTRICITY:
 					ok = ExportRunnerElectricity( assets, root, multiplayer, work, output, owned );
 					break;
+				case ARC:
+					ok = ExportRunnerArcs( assets, root, entry.path, work, output, owned );
+					break;
 				case TRACE_BEAM:
 					ok = ExportRunnerBeam( assets, root, work, output, owned );
 					break;
@@ -556,7 +566,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					break;
 				case DOME:
 				case SHIELD:
-					ok		= ExportRunnerSky( assets, root, entry.graph == DOME, work, output, owned );
+					ok = ExportRunnerSky( assets, root, entry.graph == DOME, multiplayer, work, output, owned );
 					break;
 				case DROID_EXPLOSION:
 					ok = ExportDroidExplosion( assets, root, entry.path, multiplayer, work, output, owned );

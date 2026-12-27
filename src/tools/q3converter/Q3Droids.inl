@@ -237,6 +237,8 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			if ( fly ) {
 				if ( model == "probe" ) {
 					out += "\"fx_probe_death\" \"effects/jk3/explosions/probeexplosion1\"\n";
+				} else if ( model == "interrogator" ) {
+					out += "\"fx_interrogator_death\" \"effects/jk3/explosions/droidexplosion1\"\n";
 				} else if ( model == "sentry" ) {
 					out += "\"fx_sentry_death\" \"effects/jk2/med_explode\"\n";
 				}

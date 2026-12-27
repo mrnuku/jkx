@@ -786,7 +786,11 @@ struct idServerScan {
         return true;
     }
 };
-struct AsyncClient { idServerScan serverList; };
+struct AsyncClient {
+    idServerScan serverList;
+    std::string queued;
+    void QueueJoinPassword(const netadr_t& endpoint, const char* value) { queued = endpoint.address + value; }
+};
 struct idAsyncNetwork {
     static AsyncClient client;
     static void GetNETServers() { client.serverList.calls.push_back("GetNETServers"); client.serverList.state = idServerScan::NET_SCAN; }
@@ -2739,6 +2743,16 @@ int main() {
         s.HandleRetainedSessionRequest(join, "joinInfoEscape");
         CHECK(infoAudio.sounds.size()==3);
         s.menuSoundWorld=nullptr;
+        join->state["join.info.open"]="0";
+        s.HandleRetainedSessionRequest(join, "joinPasswordOpen");
+        CHECK(join->named.back()=="joinPasswordShow");
+        join->state["join.password.open"]="1";
+        s.HandleRetainedSessionRequest(join, "joinPasswordDone");
+        CHECK(join->named.back()=="joinPasswordHide" && idAsyncNetwork::client.queued.empty());
+        s.HandleRetainedSessionRequest(join, "joinPasswordCancel");
+        CHECK(join->named.back()=="joinPasswordClear");
+        join->state["join.password.open"]="0";
+        join->state["join.info.open"]="1";
         scan.servers[0] = firstServer; ++scan.revision;
         scan.detailIndex = -1;
         s.HandleRetainedSessionRequest(join, "joinInfo");
@@ -3062,6 +3076,19 @@ int main() {
         scan.visible = visibleBeforePrompt; browserPrompt.refresh = false;
         join->state["join.row5.name"] = "forged"; s.HandleRetainedSessionRequest(join, "joinServer");
         CHECK(browserPrompt.calls == 3 && cvarSystemObject.strings["password"] == "new pass");
+        scan.servers[69].serverInfo.Set("fs_game","jkx");
+        scan.servers[69].serverInfo.Set("si_usePass","1");
+        join->state["join.info.available"]="1";
+        join->state["join.password"]="example";
+        join->state["join.detail.address"]=s.retainedJoinAddress;
+        const auto beforeClassic = commands.buffered.size();
+        s.HandleRetainedSessionRequest(join, "joinServer");
+        CHECK(browserPrompt.calls==3 && idAsyncNetwork::client.queued==s.retainedJoinAddress+"example" &&
+              commands.buffered.size()==beforeClassic+1 && join->named.back()=="joinPasswordClear");
+        commands.buffered.resize(beforeClassic);
+        join->state["join.password"]="";
+        scan.servers[69].serverInfo.values.erase("si_usePass");
+        scan.servers[69].serverInfo.values.erase("fs_game");
         scan.servers[69].serverInfo.values.erase("academyLocked");
         cvarSystemObject.strings.erase("password");
         CHECK(commands.buffered.size() == buffered + 3 && commands.buffered.back() == "connect 10.0.1.69:28004");

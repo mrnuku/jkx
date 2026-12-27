@@ -29,6 +29,18 @@ static_assert( openq4::bse::RavenDelayMsec( 500, 3, 5, false, .5f ) == 250 );
 static_assert( openq4::bse::RavenCylinderHeight( 10, -1 ) == -5 );
 static_assert( openq4::bse::RavenCylinderHeight( 10, 1 ) == 5 );
 static_assert( openq4::bse::RavenCylinderHeight( 0, .75f ) == 0 );
+// red_cyc runs both shield rings at birth despite a 500 ms interval.
+// Each beam's endpoint shares its transverse coordinates with the base.
+static_assert( openq4::bse::RavenDelayMsec( 500, 0, 1, true, .9f ) == 0 );
+static_assert( openq4::bse::RavenSpan( false, 0, -20, 416 ) == 436 );
+static_assert( openq4::bse::RavenSpan( false, 1, -160, -160 ) == 0 );
+// The mini beam starts behind its emitter, while Kejim lightning adds
+// the lateral deflection before tracing. Academy's short bolts instead
+// sample their two endpoints from independent emitter-relative boxes.
+static_assert( openq4::bse::RavenSpan( true, 0, -2, 0 ) == 131072 );
+static_assert( openq4::bse::RavenSpan( true, 1, 4, -12000 ) == -12000 );
+static_assert( openq4::bse::RavenSpan( false, 0, -5, 80 ) == 85 );
+static_assert( openq4::bse::RavenSpan( false, 2, 5, -20 ) == -25 );
 static_assert( openq4::bse::RavenCylinderSides( false, 0, 90 ) == 40 );
 static_assert( openq4::bse::RavenCylinderSides( true, 0, 90 ) == 32 );
 static_assert( openq4::bse::RavenCylinderSides( false, 1024, 90 ) == 20 );

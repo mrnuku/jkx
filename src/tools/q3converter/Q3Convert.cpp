@@ -2734,7 +2734,12 @@ static bool ReadCampaignInfantry( const entityView_t &entities, int index, bool 
 		return false;
 	}
 	if ( duelist ) {
-		const char *source = !idStr::Cmp( duelist, "shadow_pair" ) ? "shadowtrooper" : duelist;
+		const bool	pair   = !idStr::Cmp( duelist, "jedi_pair" );
+		const char *source = !idStr::Cmp( duelist, "shadow_pair" ) ? "shadowtrooper" : pair ? "jedi" : duelist;
+		if ( pair && fileSystem->ReadFile( "def/jedi2.def", NULL ) <= 0 ) {
+			common->Warning( "jkxQ3Convert: missing Outcast duelist jedi2 at %d", index );
+			return false;
+		}
 		if ( fileSystem->ReadFile( va( "def/%s.def", source ), NULL ) <= 0 ) {
 			common->Warning( "jkxQ3Convert: missing Outcast duelist %s at %d", source, index );
 			return false;
@@ -11075,7 +11080,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			return false;
 		}
 		materials[ i ] = NULL;
-		if ( hiddenSurface != NULL && idStr::Icmp( surface.name, hiddenSurface ) == 0 ) {
+		if ( ActorSurfaceListed( hiddenSurface, surface.name ) ) {
 			continue;
 		}
 		const char *shader = ActorSurfaceShader( surface, skin, walker, enabledSurface );
@@ -12936,6 +12941,8 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 
 static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, const idStr &root, bool multiplayer,
 										 uint64_t &work, uint64_t &output, idList<idStr> &owned );
+static bool ExportDroidExplosion( assetSet_t &assets, const idStr &root, const char *path, bool multiplayer,
+								  uint64_t &work, uint64_t &output, idList<idStr> &owned );
 #include "Q3ArenaNPC.inl"
 #include "Q3Turret.inl"
 #include "Q3RackMedia.inl"
@@ -17197,6 +17204,10 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		return;
 	}
 	const bool		shadowtrooper = idStr::Icmp( npc.GetString( "class" ), "shadowtrooper" ) == 0;
+	const bool		jedi		  = !idStr::Icmp( npc.GetString( "class" ), "jedi" );
+	const bool		trainer		  = jedi && !idStr::Icmp( npc.GetString( "rank" ), "commander" );
+	const char	   *off			  = jedi ? npc.GetString( "surfOff", NULL ) : NULL;
+	const char	   *on			  = jedi ? npc.GetString( "surfOn", NULL ) : NULL;
 	const bool		reborn	  = idStr::Icmp( npc.GetString( "class" ), "reborn" ) == 0;
 	const char	   *rank	  = npc.GetString( "rank", "civilian" );
 	const bool		acrobat	  = idStr::Icmp( rank, "crewman" ) == 0;
@@ -17218,7 +17229,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	const idStr	  meshStem = idStr( "models/jk2/" ) + actor;
 	if ( meshOnly ) {
 		ExportSkeletal( base, model.c_str( ), skeleton, stem.c_str( ), NULL, NULL, skin.c_str( ), 0.0f, false, &owned,
-						NULL, NULL, NULL, 1, false, NULL, true, false, true );
+						NULL, off, NULL, 1, false, NULL, true, false, true, false, false, false, 1.0f, on );
 		if ( owned.FindIndex( meshStem + ".md5mesh" ) >= 0 ) {
 			common->Printf( "jkxQ3Convert: refreshed %s mesh\n", actor );
 		}
@@ -17232,7 +17243,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		}
 	} else {
 		ExportSkeletal( base, model.c_str( ), skeleton, stem.c_str( ), NULL, NULL, skin.c_str( ), 0.0f, false, &owned,
-						NULL, NULL, NULL, 1, false, NULL, true );
+						NULL, off, NULL, 1, false, NULL, true, false, false, false, false, false, 1.0f, on );
 		if ( owned.Num( ) == 0 ) {
 			return;
 		}
@@ -17271,14 +17282,18 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		}
 		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, clipStem.c_str( ) );
 	}
-	definition += va( "}\nentityDef %s\n{\n\"inherit\" \"humanoid_death\"\n"
-					  "\"spawnclass\" \"jkxJedi\"\n\"model\" \"%s_model\"\n"
-					  "\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
-					  "\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
-					  "\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
-					  stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
-					  tavion ? 5 : ( desann ? 4 : 0 ), tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
+	definition +=
+		va( "}\nentityDef %s\n{\n\"inherit\" \"humanoid_death\"\n"
+			"\"spawnclass\" \"jkxJedi\"\n\"model\" \"%s_model\"\n"
+			"\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
+			"\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
+			"\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
+			stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke || jedi ? 0 : 1, npc.GetInt( "yawSpeed" ),
+			tavion ? 5 : ( desann ? 4 : 0 ), tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
 	definition += va( "\"npc_type\" \"%s\"\n\"npc_class\" \"%s\"\n", actor, npc.GetString( "class" ) );
+	if ( jedi ) {
+		definition += va( "\"saber_color\" \"%s\"\n", npc.GetString( "saberColor" ) );
+	}
 	NPCProfileFields( npc, definition, false );
 	definition += shadowtrooper ? "\"snd_footstep\" \"footstep_clank\"\n" : "\"snd_footstep\" \"footstep_boot\"\n";
 	definition += va( "\"voice_profile\" \"%s\"\n", npc.GetString( "snd", actor ) );
@@ -17315,7 +17330,13 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	if ( reborn || idStr::Icmp( npc.GetString( "class" ), "desann" ) == 0 ) {
 		definition += va( "\"saberLengthMax\" \"%d\"\n", reborn ? 32 : 48 );
 	}
-	if ( shadowtrooper ) {
+	if ( jedi && !trainer ) {
+		// WP_InitForcePowers gives allied Jedi the lieutenant's powers
+		// without the Reborn boss's Grip level.
+		definition += "\"force_jump_level\" \"2\"\n\"force_speed_level\" \"2\"\n";
+		definition += "\"force_push_level\" \"2\"\n\"force_pull_level\" \"1\"\n";
+		definition += "\"force_saber_throw_level\" \"2\"\n\"saber_defense\" \"3\"\n\"saber_offense\" \"3\"\n";
+	} else if ( shadowtrooper ) {
 		definition += "\"health_per_skill\" \"0\"\n";
 		definition += "\"force_jump_level\" \"3\"\n\"force_speed_level\" \"3\"\n";
 		definition += "\"force_push_level\" \"3\"\n\"force_pull_level\" \"2\"\n";
@@ -17344,7 +17365,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		definition += "\"force_push_level\" \"3\"\n\"force_speed_level\" \"3\"\n"
 					  "\"force_saber_throw_level\" \"3\"\n\"force_jump_level\" \"3\"\n";
 		definition += "\"saber_offense\" \"3\"\n\"saber_defense\" \"3\"\n";
-		definition += va( "\"force_pull_level\" \"%d\"\n", tavion ? 2 : 3 );
+		definition += va( "\"force_pull_level\" \"%d\"\n", tavion || trainer ? 2 : 3 );
 	}
 	if ( tavion ) {
 		definition += "\"force_grip_level\" \"2\"\n\"force_lightning_level\" \"2\"\n";
@@ -17360,6 +17381,22 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 						  double( hand.axis[ row ][ 1 ] ), double( hand.axis[ row ][ 2 ] ) );
 	}
 	definition += va( "\"\n}\nentityDef damage_%s_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n", actor );
+	if ( !idStr::Icmp( actor, "jedi" ) ) {
+		definition += R"def(entityDef jedi_pair
+{
+"title" "jk2"
+"spawn_variants" "2"
+}
+entityDef jedi_pair_1
+{
+"inherit" "jedi2"
+}
+entityDef jedi_pair_2
+{
+"inherit" "jedi"
+}
+)def";
+	}
 	if ( !idStr::Icmp( actor, "shadowtrooper" ) ) {
 		definition += R"def(entityDef shadow_pair
 {
@@ -20189,9 +20226,9 @@ static bool ExportBotRoster( const char *base, const char *primary ) {
 	return true;
 }
 
-static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   "reborn",
-										   "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss",
-										   "shadowtrooper", "shadowtrooper2" };
+static const char *const jk2Duelists[] = {
+	"luke",		  "tavion",		   "desann",		 "reborn", "rebornacrobat", "rebornforceuser", "rebornfencer",
+	"rebornboss", "shadowtrooper", "shadowtrooper2", "jedi",   "jedi2",			"jeditrainer" };
 
 #include "Q3ArenaText.inl"
 
@@ -20281,7 +20318,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			}
 		}
 		if ( ok && outputNamespace.academy ) {
-			ok = StageCampaignOutputs( owned ) && store.PromoteCampaign( false ) &&
+			ok = ExportDroidExplosion( assets, "fixture/interrogator_mp", source, true, work, output, owned ) &&
+				 StageCampaignOutputs( owned ) && store.PromoteCampaign( false ) &&
+				 fileSystem->ReadFile( "effects/fixture/interrogator_mp.fx", NULL ) > 0 &&
+				 fileSystem->ReadFile( "materials/fixture/interrogator_mp.mtr", NULL ) > 0 &&
+				 fileSystem->ReadFile( "sound/fixture_interrogator_mp.sndshd", NULL ) > 0 &&
 				 fileSystem->ReadFile( "effects/fixture/probe_sp.fx", NULL ) > 0 &&
 				 fileSystem->ReadFile( "sound/fixture_probe_mp.sndshd", NULL ) > 0;
 		}

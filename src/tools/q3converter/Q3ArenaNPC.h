@@ -162,17 +162,18 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 	if ( generic || reborn || shadow || jedi ) {
 		const entityString_t *npc = entities.Find( i, "NPC_type" );
 		if ( npc && npc->length ) {
-			const char *common[] = { "luke",		  "tavion",		   "desann",		  "reborn",
-									 "rebornboss",	  "rebornacrobat", "rebornforceuser", "rebornfencer",
-									 "shadowtrooper", "shadowtrooper2" };
+			const char *common[] = {
+				"luke",			 "tavion",			"desann",		"reborn",		 "rebornboss",
+				"rebornacrobat", "rebornforceuser", "rebornfencer", "shadowtrooper", "shadowtrooper2",
+				"jedi",			 "jedi2",			"jeditrainer" };
 			for ( const char *role : common ) {
 				if ( entities.Equal( *npc, role ) ) {
 					return { role };
 				}
 			}
 			if ( academy ) {
-				const char *roles[] = { "jedi",	 "jedi2",	   "jedimaster", "jeditrainer",	   "kyle",
-										"alora", "alora_dual", "tavion_new", "tavion_scepter", "tavion_sith_sword" };
+				const char *roles[] = {
+					"jedimaster", "kyle", "alora", "alora_dual", "tavion_new", "tavion_scepter", "tavion_sith_sword" };
 				for ( const char *role : roles ) {
 					if ( entities.Equal( *npc, role ) ) {
 						return { role };
@@ -223,7 +224,8 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 		return { "tavion" };
 	}
 	if ( !academy ) {
-		return { };
+		// Outcast SP_NPC_Jedi knows TRAINER only. A zero draw selects Jedi2.
+		return { jedi ? ( flags & 1 ? "jeditrainer" : "jedi_pair" ) : NULL };
 	}
 	if ( jedi ) {
 		// Retain OpenJK's MASTER and RANDOM arena choices. The released

@@ -486,6 +486,8 @@ void jkxMount::ReleaseReplicaMP( ) {
 }
 
 bool jkxMount::ClientStale( ) {
+	spawnArgs.Delete( "vehEngineStopped" );
+	spawnArgs.Delete( "vehEngineStartPending" );
 	pilotLock = { };
 	StopExhaust( );
 	nextVehicleFX = 0;
@@ -568,6 +570,7 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	health	  = msg.ReadLong( );
 	speed	  = msg.ReadFloat( );
+	SampleEngineJK3MP( spawnArgs, speed );
 	turboTime = msg.ReadLong( );
 	if ( Fighter( ) ) {
 		if ( msg.ReadByte( ) != jkx::fighterVersionJK3MP ) {

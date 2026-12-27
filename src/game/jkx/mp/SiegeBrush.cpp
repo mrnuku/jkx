@@ -1,6 +1,8 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "../jk3mp/BrushDamage.h"
+#include "../script/Association.h"
+#include "../script/Motion.h"
 #include "Breakable.h"
 #include "BrushExplosion.h"
 #include "SiegeBrush.h"
@@ -9,6 +11,7 @@ static const idEventDef EV_SiegeBrushDie( "<siegeBrushDie>", "E" );
 
 CLASS_DECLARATION( idEntity, jkxSiegeBrush )
 EVENT( EV_Activate, jkxSiegeBrush::Event_Use )
+EVENT( EV_StartNamedRoff, jkxSiegeBrush::Event_StartPropRoff )
 EVENT( EV_SiegeBrushDie, jkxSiegeBrush::Event_DieGo )
 END_CLASS
 
@@ -18,6 +21,137 @@ void jkxSiegeBrush::Spawn( ) {
 	health			   = spawnArgs.GetInt( "health" );
 	fl.takedamage	   = jkx::BrushTakesDamage( academy, flags, health );
 	fl.usable		   = jkx::BrushPlayerUse( academy, flags );
+	if ( jkx::RoffReceiverJK3MP( *this ) ) {
+		spawnArgs.SetBool( "roff_named_mp", true );
+	}
+}
+
+void jkxSiegeBrush::Think( ) {
+	if ( gameLocal.isServer && ( thinkFlags & TH_THINK ) && spawnArgs.GetBool( "roff_named_mp" ) ) {
+		if ( spawnArgs.GetBool( "roff_active" ) ) {
+			UpdateRoff( );
+		}
+		const bool playing = spawnArgs.GetBool( "roff_active" );
+		const int  token   = spawnArgs.GetInt( "roff_token" );
+		if ( token && ( token != sentRoffToken || !playing ) ) {
+			SendRoffJK3MP( -1 );
+			sentRoffToken = token;
+		}
+		if ( !playing ) {
+			BecomeInactive( TH_THINK );
+		}
+	}
+	idEntity::Think( );
+}
+
+// Keep the brush's health/hidden snapshot intact. Both peers have the
+// converted world tracks. Only the server owns the ICARUS task and token.
+static const char *const brushRoffKeys[] = { "roff_base_origin", "roff_base_angles", "roff_initial_origin",
+											 "roff_initial_angles" };
+
+void jkxSiegeBrush::SendRoffJK3MP( int clientNum ) const {
+	if ( !gameLocal.isServer || !spawnArgs.GetBool( "roff_named_mp" ) || !spawnArgs.GetInt( "roff_token" ) ) {
+		return;
+	}
+	const bool playing = spawnArgs.GetBool( "roff_active" );
+	byte	   buffer[ 96 ];
+	idBitMsg   msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	if ( clientNum >= 0 ) {
+		// First acknowledged PVS entry, including instance transfers.
+		msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+		msg.WriteLong( gameLocal.GetSpawnId( this ) );
+		msg.WriteByte( EVENT_ROFF );
+		msg.WriteLong( gameLocal.time );
+		msg.WriteBits( jkx::BrushRoffBytesJK3MP( playing ), idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	}
+	if ( playing ) {
+		msg.WriteLong( spawnArgs.GetInt( "roff_clip" ) );
+		msg.WriteLong( spawnArgs.GetInt( "roff_start" ) );
+		msg.WriteLong( spawnArgs.GetInt( "roff_next_note" ) );
+		msg.WriteByte( spawnArgs.GetBool( "roff_looped" ) );
+		for ( const char *key : brushRoffKeys ) {
+			const idVec3 v = spawnArgs.GetVector( key );
+			for ( int i = 0; i < 3; ++i ) {
+				msg.WriteFloat( v[ i ] );
+			}
+		}
+	} else {
+		const idAngles angles = GetPhysics( )->GetAxis( ).ToAngles( );
+		for ( int i = 0; i < 3; ++i ) {
+			msg.WriteFloat( GetPhysics( )->GetOrigin( )[ i ] );
+		}
+		for ( int i = 0; i < 3; ++i ) {
+			msg.WriteFloat( angles[ i ] );
+		}
+	}
+	if ( clientNum >= 0 ) {
+		networkSystem->ServerSendReliableMessage( clientNum, msg );
+	} else {
+		ServerSendInstanceEvent( EVENT_ROFF, &msg, false, -1 );
+	}
+}
+
+bool jkxSiegeBrush::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_ROFF ) {
+		return idEntity::ClientReceiveEvent( event, time, msg );
+	}
+	const int  bits	   = msg.GetRemainingReadBits( );
+	const bool playing = bits == 8 * jkx::BrushRoffBytesJK3MP( true );
+	if ( !gameLocal.isClient || !gameLocal.world || !spawnArgs.GetBool( "roff_named_mp" ) || time < receivedRoffTime ||
+		 ( !playing && bits != 8 * jkx::BrushRoffBytesJK3MP( false ) ) ) {
+		return true;
+	}
+	int clip = 0, start = 0, next = 0, looped = 0;
+	if ( playing ) {
+		clip			   = msg.ReadLong( );
+		start			   = msg.ReadLong( );
+		next			   = msg.ReadLong( );
+		looped			   = msg.ReadByte( );
+		const idDict &data = gameLocal.world->spawnArgs;
+		if ( clip < 0 || !*data.GetString( va( "roff_%d_name", clip ) ) ||
+			 !jkx::BrushRoffTrackJK3MP( data.GetInt( va( "roff_%d_frames", clip ) ),
+										data.GetInt( va( "roff_%d_interval", clip ) ), start, time, next, looped ) ) {
+			return true;
+		}
+	}
+	idVec3 pose[ 4 ];
+	for ( int p = 0; p < ( playing ? 4 : 2 ); ++p ) {
+		for ( int i = 0; i < 3; ++i ) {
+			pose[ p ][ i ] = msg.ReadFloat( );
+			if ( !std::isfinite( pose[ p ][ i ] ) ) {
+				return true;
+			}
+		}
+	}
+	receivedRoffTime = time;
+	spawnArgs.SetBool( "roff_active", playing );
+	if ( playing ) {
+		spawnArgs.SetInt( "roff_clip", clip );
+		spawnArgs.SetInt( "roff_start", start );
+		spawnArgs.SetInt( "roff_next_note", next );
+		spawnArgs.SetBool( "roff_looped", looped != 0 );
+		for ( int i = 0; i < 4; ++i ) {
+			spawnArgs.SetVector( brushRoffKeys[ i ], pose[ i ] );
+		}
+		BecomeActive( TH_THINK );
+	} else {
+		SetOrigin( pose[ 0 ] );
+		SetAngles( idAngles( pose[ 1 ].x, pose[ 1 ].y, pose[ 1 ].z ) );
+		BecomeInactive( TH_THINK );
+	}
+	return true;
+}
+
+void jkxSiegeBrush::ClientPredictionThink( ) {
+	if ( gameLocal.isNewFrame && !fl.networkStale && ( thinkFlags & TH_THINK ) && spawnArgs.GetBool( "roff_active" ) ) {
+		UpdateRoff( );
+		if ( !spawnArgs.GetBool( "roff_active" ) ) {
+			BecomeInactive( TH_THINK );
+		}
+	}
+	idEntity::ClientPredictionThink( );
 }
 
 jkx::netHealthJK3MP_t jkxSiegeBrush::DisplayHealth( ) const {
@@ -121,6 +255,12 @@ void jkxSiegeBrush::Die( idEntity *attacker, bool used ) {
 }
 
 void jkxSiegeBrush::SetBroken( ) {
+	if ( spawnArgs.GetBool( "roff_named_mp" ) ) {
+		spawnArgs.Delete( "roff_named_mp" );
+		spawnArgs.SetBool( "roff_active", false );
+		spawnArgs.Delete( "roff_assignment" );
+		BecomeInactive( TH_THINK );
+	}
 	fl.takedamage = false;
 	fl.usable	  = false;
 	GetPhysics( )->SetContents( 0 );

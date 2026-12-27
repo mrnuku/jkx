@@ -159,13 +159,27 @@ static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, c
 	return true;
 }
 
+// NPC_ParseParms accepts multiple surface names in one quoted surfOn
+// or surfOff value. Jedi2 switches both the head and its face.
+static bool ActorSurfaceListed( const char *list, const char *name ) {
+	while ( list && *list ) {
+		list += strspn( list, " \t\r\n" );
+		const size_t length = strcspn( list, " \t\r\n" );
+		if ( length == strlen( name ) && !idStr::Icmpn( list, name, int( length ) ) ) {
+			return true;
+		}
+		list += length;
+	}
+	return false;
+}
+
 static const char *ActorSurfaceShader( glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool walker,
 									   const char *enabledSurface ) {
 	// Outcast SP_misc_atst_drivable explicitly enables the underside when
 	// the hatch opens. Keep its authored name and let the seat suppress it
 	// while occupied. Skin directives and all other hidden geometry still apply.
 	if ( ( walker && !idStr::Icmp( surface.name, "head_hatchcover_off" ) ) ||
-		 ( enabledSurface && !idStr::Icmp( surface.name, enabledSurface ) ) ) {
+		 ActorSurfaceListed( enabledSurface, surface.name ) ) {
 		surface.flags &= ~2u;
 	}
 	return RavenSurfaceShader( surface, skin );

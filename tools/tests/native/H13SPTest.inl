@@ -9,6 +9,8 @@ static_assert( !jkx::VehicleSmokeDueJK3SP( 49, 50, 0 ) && !jkx::VehicleSmokeDueJ
 			   jkx::VehicleSmokeDueJK3SP( 50, 50, 0 ) );
 static_assert( jkx::ExhaustDrawRangeJK3MP( 0x22 ) == 2 && jkx::ExhaustDrawRangeJK3MP( 0x02 ) == 5 &&
 			   jkx::ExhaustDrawRangeJK3MP( 0xdd ) == 0 );
+static_assert( jkx::EngineStartsJK3MP( true, 1 ) && !jkx::EngineStartsJK3MP( true, -1 ) &&
+			   !jkx::EngineStartsJK3MP( true, 0 ) && !jkx::EngineStartsJK3MP( false, 1 ) );
 static_assert( !jkx::VehicleExhaustJK3MP( -1, false, true, true ) &&
 			   !jkx::VehicleExhaustJK3MP( 1, true, true, false ) && jkx::VehicleExhaustJK3MP( 1, false, true, false ) );
 static_assert( jkx::DetachedSurfacesJK3MP( 0x0d, 0 ) == 0x0c );

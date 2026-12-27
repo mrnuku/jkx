@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer lets you enter a server password from the browser using each game’s original popup layout. Refresh Classic controls for the new translations.
+- Reconverted maps gain Outcast Jedi variants, campaign lightning that stops at obstacles and Academy’s animated Korriban crystal shield.
+- Academy Interrogators regain their own explosion effect. Vehicle engines rev as they start moving forward.
+
 - Classic multiplayer Server Information shows each game’s original button highlights and contextual help. Refresh Classic controls to install the new translations.
 - Academy multiplayer speeders react to wall impacts locally. Hidden passengers follow the vehicle’s view.
 - Campaign explosions regain layered sounds and burn marks on newly converted maps. Skipped animation frames no longer replay distant sound cues.

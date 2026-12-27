@@ -1858,3 +1858,7 @@ The Academy arena exporter binds the Seeker effect independently of Jedi power s
 ### XL411 Server information and frame events
 
 Raven 14cea156 SP_NPC_Jedi in codemp checks TRAINER and otherwise chooses Jedi or Jedi2 when no type is supplied. OpenJK adds MASTER and RANDOM. Q3ArenaNPC.h retains MASTER but the RANDOM arena branch currently returns an empty role. The native character exporter needs modular student dependencies and server choice before accepting that extension. Check flags 1, 2 and 4 and explicit types on both peers.
+
+### XL412 Classic passwords and world effects
+
+Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the trainer flag taking priority. Separate retail skins, head surfaces, saber colors and Force settings feed the existing actor. Check trainer Pull, both random choices and actor colors. Voice banks remain open.

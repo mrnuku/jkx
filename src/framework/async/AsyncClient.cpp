@@ -478,6 +478,7 @@ idAsyncClient::Shutdown
 ==================
 */
 void idAsyncClient::Shutdown( void ) {
+	idCrypto::SecureZero( queuedPassword, sizeof( queuedPassword ) );
 	ForgetJoinPassword();
 	RestoreSyncedCVars();
 	guiNetMenu = NULL;
@@ -553,6 +554,14 @@ const char* idAsyncClient::HandleGuiCommand( const char *cmd ) {
 	return idAsyncNetwork::client.HandleGuiCommandInternal( cmd );
 }
 
+// Keep the masked menu value out of command history and process-wide CVars.
+// The deferred connect tears down the old session before it takes ownership.
+void idAsyncClient::QueueJoinPassword( const netadr_t &address, const char *value ) {
+	idCrypto::SecureZero( queuedPassword, sizeof( queuedPassword ) );
+	queuedAddress = address;
+	idStr::Copynz( queuedPassword, value, sizeof( queuedPassword ) );
+}
+
 /*
 ==================
 idAsyncClient::ConnectToServer
@@ -568,10 +577,12 @@ void idAsyncClient::ConnectToServer( const netadr_t adr ) {
 	session->Stop();
 
 	if ( !InitPort() ) {
+		idCrypto::SecureZero( queuedPassword, sizeof( queuedPassword ) );
 		return;
 	}
 
 	if ( cvarSystem->GetCVarBool( "net_serverDedicated" ) ) {
+		idCrypto::SecureZero( queuedPassword, sizeof( queuedPassword ) );
 		common->Printf( "Can't connect to a server as dedicated\n" );
 		return;
 	}
@@ -583,6 +594,13 @@ void idAsyncClient::ConnectToServer( const netadr_t adr ) {
 
 	// clear the client state
 	Clear();
+
+	if ( queuedPassword[ 0 ] && AsyncClient_SameEndpoint( adr, queuedAddress ) ) {
+		joinPasswordAddress = adr;
+		idStr::Copynz( joinPassword, queuedPassword, sizeof( joinPassword ) );
+		cvarSystem->SetCVarString( "password", "" );
+	}
+	idCrypto::SecureZero( queuedPassword, sizeof( queuedPassword ) );
 
 	// A numeric address, a server-list entry or a reconnect is one candidate;
 	// ConnectToServer( const char * ) installs a host name's others afterwards.

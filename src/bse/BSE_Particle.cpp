@@ -668,6 +668,25 @@ void rvLineParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthT
 	HandleEndLength(effect, pt, *pt->mpSpawnLength, initLength);
 	HandleEndLength(effect, pt, *pt->mpDeathLength, destLength);
 	rvParticle::FinishSpawn(effect, segment, birthTime, fraction, initOffset, initAxis);
+	if ( st->GetRavenEndpoint( ) ) {
+		idVec3 span;
+		for ( int i = 0; i < 3; ++i ) {
+			span[ i ] = openq4::bse::RavenSpan( st->GetRavenTraceEnd( ), i, mInitPos[ i ], initLength[ i ] );
+		}
+		// The presentation clock admits delayed bolts independently. A
+		// per-runner trace would lose both their start jitter and their aim.
+		if ( st->GetRavenTraceEnd( ) && game && !session->readDemo ) {
+			idVec3	start = WorldFromLocal( effect, mInitPos );
+			idVec3	end	  = start + effect->GetCurrentAxis( ) * span;
+			trace_t trace;
+			rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
+			game->Translation( trace, start, end, NULL, CONTENTS_SOLID | CONTENTS_PROJECTILECLIP );
+			span = effect->GetCurrentAxisTransposed( ) * ( trace.endpos - start );
+		}
+		for ( int i = 0; i < 3; ++i ) {
+			initLength[ i ] = destLength[ i ] = span[ i ];
+		}
+	}
 	pt->mpDeathLength->HandleRelativeParms(destLength, initLength, 3);
 	AttenuateLength(effect->GetAttenuation(st), *pt->mpSpawnLength);
 	if ( pt->mAlphaCurve.flags >= 0 || pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 ) {
@@ -750,6 +769,9 @@ void rvDebrisParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birt
 }
 
 void rvLineParticle::Refresh(rvBSE* effect, rvSegmentTemplate* st, rvParticleTemplate* pt) {
+	if ( st && st->GetRavenEndpoint( ) ) {
+		return;
+	}
 	if (!effect || !pt || !pt->mpSpawnLength || !pt->mpDeathLength) {
 		return;
 	}

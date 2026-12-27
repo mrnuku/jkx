@@ -170,8 +170,11 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 }
 
 static void RunnerLine( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool trace,
-						const idStr *alternates, bool multiplayer ) {
+						const idStr *alternates, bool multiplayer, bool endpoints = false ) {
 	RunnerBurst( fx, stage, "line", i );
+	if ( endpoints ) {
+		fx += stage.traceEnd ? "ravenTraceEnd " : "ravenEndpoint ";
+	}
 	fx += "locked\n";
 	if ( stage.electricity ) {
 		fx += va( "electricity { ravenStep 16 intensity %g,%g jitterRate 60 jitterSize 3,7,7 ", stage.intensity[ 0 ],
@@ -196,7 +199,9 @@ static void RunnerLine( idStr &fx, const runnerStage_t &stage, int i, const idSt
 	RunnerSpriteMotion( fx, stage, multiplayer );
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );
-	if ( trace ) {
+	if ( endpoints && stage.traceEnd && !stage.traceOffset ) {
+		fx += "length { point 0,0,0 } ";
+	} else if ( trace ) {
 		fx += "length { line 0,0,0,0,0,0 useEndOrigin } ";
 	} else {
 		RunnerVector( fx, "length", stage.origin2 );
@@ -275,6 +280,52 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	fx += "}\nmotion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\nend { ";
 	RunnerEnvelope( fx, stage.sizeEnd, stage.tintEnd, stage.fadeEnd );
 	fx += "} } }\n";
+}
+
+static bool ExportRunnerArcs( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work, uint64_t &output,
+							  idList<idStr> &owned ) {
+	runnerStage_t stages[ 3 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, false, false, true, false,
+						   false, false, false, true ) ) {
+		return false;
+	}
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	media.effects	   = "effect effects/" + root + "\n{\nsize 131072\n";
+	idStr shader;
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.sound ) {
+			// Kejim samples the sound independently of either green arc.
+			if ( !RunnerAudio( assets, root, stage.refs, stage.refCount, false, stage.lessAttenuation, media.sounds,
+							   work, output, owned ) ) {
+				return false;
+			}
+			RunnerSound( media.effects, stage, root );
+			continue;
+		}
+		if ( ( !stage.electricity && !stage.line ) || stage.refCount != 1 || ( stage.traceOffset && !stage.traceEnd ) ||
+			 ( stage.electricity && stage.intensity[ 1 ] <= 0 ) ) {
+			return false;
+		}
+		if ( shader.IsEmpty( ) ) {
+			shader			  = stage.refs[ 0 ];
+			const bool	bline = !shader.Icmp( "gfx/misc/bline" );
+			const char *image = bline									? "gfx/misc/bline.tga"
+								: !shader.Icmp( "gfx/misc/blueLine" )	? "gfx/misc/blueline.jpg"
+								: !shader.Icmp( "gfx/misc/whiteLine2" ) ? "gfx/misc/whiteline2.jpg"
+																		: NULL;
+			if ( !image || !PanelImage( assets, root, "_line", image, bline ? "gl_one, gl_one_minus_src_alpha" : "add",
+										"vertexColor", media.materials, work, output, owned ) ) {
+				return false;
+			}
+		} else if ( shader.Icmp( stage.refs[ 0 ] ) ) {
+			return false;
+		}
+		RunnerLine( media.effects, stage, i, root + "_line", false, NULL, false, true );
+	}
+	media.effects += "}\n";
+	return !shader.IsEmpty( ) && media.Publish( true );
 }
 
 static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool multiplayer, uint64_t &work,

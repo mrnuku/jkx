@@ -93,6 +93,7 @@ public:
 	bool				InitPort( void );
 	void				ClosePort( void );
 	void				ConnectToServer( const netadr_t adr );
+	void QueueJoinPassword( const netadr_t &address, const char *value );
 	void				ConnectToServer( const char *address );
 	void				Reconnect( void );
 	void				DisconnectFromServer( void );
@@ -160,6 +161,8 @@ private:
 	netadr_t			serverAddress;				// IP address of server
 	// Only the current challenge and retries to this exact endpoint may use it.
 	char				joinPassword[MAX_STRING_CHARS];
+	char				queuedPassword[ 16 ] = { };
+	netadr_t			queuedAddress		 = { };
 	netadr_t			joinPasswordAddress;
 	void				ForgetJoinPassword( void );
 	// openQ4: every address a typed host name resolved to, in the order they are

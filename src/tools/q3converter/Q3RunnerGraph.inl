@@ -24,6 +24,7 @@ struct runnerStage_t {
 	bool  sound				= false;
 	bool  electricity		= false;
 	bool  traceEnd			= false;
+	bool  traceOffset		 = false;
 	bool  grow				= false;
 	bool  taper				= false;
 	bool  branch			= false;
@@ -209,6 +210,10 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 					stage.evenDistribution = true;
 					continue;
 				}
+				if ( shape && !flag.Icmp( "org2isOffset" ) ) {
+					stage.traceOffset = true;
+					continue;
+				}
 				if ( flag.Icmp( "org2fromTrace" ) ) {
 					return false;
 				}
@@ -219,9 +224,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				return false;
 			}
 		} else if ( stage.electricity && ( !key.Icmp( "intensity" ) || ( drain && !key.Icmp( "bounce" ) ) ) ) {
-			if ( !RunnerRange( lex, stage.intensity, 1 ) || stage.intensity[ 0 ] < 0 ||
-				 stage.intensity[ 1 ] < stage.intensity[ 0 ] ) {
+			if ( !RunnerRange( lex, stage.intensity, 1 ) || stage.intensity[ 0 ] < 0 || stage.intensity[ 1 ] < 0 ) {
 				return false;
+			}
+			if ( stage.intensity[ 0 ] > stage.intensity[ 1 ] ) {
+				// Academy small_electricity supplies bounce in descending order.
+				idSwap( stage.intensity[ 0 ], stage.intensity[ 1 ] );
 			}
 		} else if ( ( sprite || stage.tail || stage.light ) && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
@@ -384,8 +392,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
 							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
-							 bool rings = false, bool oriented = false, bool decals = false,
-							 bool repeatSounds = false ) {
+							 bool rings = false, bool oriented = false, bool decals = false, bool repeatSounds = false,
+							 bool endpoints = false ) {
 	num = 0;
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -422,8 +430,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			stage.height[ 0 ] = stage.height[ 1 ] = extent;
 			stage.length[ 0 ] = stage.length[ 1 ] = stage.lengthEnd[ 0 ] = stage.lengthEnd[ 1 ] = 1.0f;
 		}
-		const bool	  drain = siege || !idStr::Icmp( member, "effects/mp/drain.efx" ) ||
-							  !idStr::Icmp( member, "effects/mp/drainwide.efx" );
+		const bool drain = siege || endpoints || !idStr::Icmp( member, "effects/mp/drain.efx" ) ||
+						   !idStr::Icmp( member, "effects/mp/drainwide.efx" );
 		stage.electricity =
 			( drain || !idStr::Icmp( member, "effects/env/electricity.efx" ) ) && !type.Icmp( "electricity" );
 		stage.light = !type.Icmp( "light" );
