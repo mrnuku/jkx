@@ -2541,12 +2541,12 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL130.** [Classic materials, reticles and effects](../jkx-presentation-source-inventory.md#xl130-classic-materials) and [live operands](../jkx-mission-source-inventory.md#xl130-live-operands) passed focused checks. Regenerate changed converter outputs for grouped gameplay checks.
 
-**XL140.** [RmlUi setup, roster art, attacker replies and oriented particles](../jkx-presentation-source-inventory.md#xl140-setup-commands) and [scripted NPC movement](../jkx-mission-source-inventory.md#xl140-scripted-axes) passed focused checks. Refresh the affected converted declarations before grouped live qualification.
+**XL140.** [RmlUi setup, roster art, attacker replies and oriented particles](../jkx-presentation-source-inventory.md#xl140-setup-commands) and [scripted NPC movement](../jkx-mission-source-inventory.md#xl140-scripted-axes) passed focused checks. Both player pages and control materials were refreshed. Regenerate the vehicle effects before grouped live qualification.
 
 <!-- JKX XL begin -->
-<!-- XL schedule c6c6b86ef3501f17d60f3d31b053e2b5ee1e9bc9fe5e6bc273ba3d209d64709e -->
+<!-- XL schedule da26b3d38f4bdf10aa5948d7855264992d7e9557bdc650f36565c88790da42a1 -->
 
-XL0 found 291 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,582 active JKX targets, including 458 scope conflicts. File reviews include 125 candidates, 382 mixed and 34 irregular files.
+XL0 found 281 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,591 active JKX targets, including 458 scope conflicts. File reviews include 125 candidates, 382 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2557,16 +2557,16 @@ XL0 found 291 actionable outcomes in 27 batches, 35 blocked and 117 inactive. Th
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
 | XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 2 | 0 | 22 | 17 |
 | XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 6 | 0 |
-| XL8 | fx-draw | Primitive and beam submission | fx-sample | 3 | 3 | 3 | 3 | 0 | 9 | 0 |
+| XL8 | fx-draw | Primitive and beam submission | fx-sample | 2 | 2 | 2 | 2 | 0 | 9 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 4 | 1 | 11 | 0 |
 | XL11 | actor | Scripted actor placement and damage guards | script | 3 | 0 | 3 | 2 | 1 | 4 | 49 |
-| XL12 | match | Match commands, chat, follow and scoring | — | 1 | 2 | 1 | 2 | 1 | 4 | 0 |
+| XL12 | match | Match commands, chat, follow and scoring | — | 1 | 1 | 1 | 1 | 1 | 4 | 0 |
 | XL13 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 4 | 0 | 6 | 13 |
 | XL14 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 4 | 3 | 1 | 11 | 2 |
-| XL15 | preview | Character choice, model list and preview | config, pose | 2 | 3 | 1 | 3 | 0 | 2 | 9 |
+| XL15 | preview | Character choice, model list and preview | config, pose | 2 | 2 | 1 | 2 | 0 | 2 | 9 |
 | XL16 | scene | Script waits, skipping and pose restoration | pose, script | 5 | 0 | 6 | 5 | 0 | 2 | 0 |
-| XL17 | orders | Movement orders, danger and pursuit | actor | 2 | 0 | 2 | 4 | 0 | 13 | 1 |
+| XL17 | orders | Movement orders, danger and pursuit | actor | 1 | 0 | 1 | 4 | 0 | 13 | 1 |
 | XL18 | join | Server discovery and match setup | config | 0 | 5 | 0 | 5 | 1 | 3 | 0 |
 | XL19 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 5 | 2 | 1 | 4 | 0 |
 | XL20 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
