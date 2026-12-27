@@ -8,12 +8,17 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 												"cursor1.tga",
 												"menu_buttonback.jpg",
 												"menu_top_mp.jpg",
+												"scrollbar.jpg",
+												"scrollbar_arrow_up_a.tga",
+												"scrollbar_arrow_dwn_a.tga",
 												NULL };
-	static const char *const outcast[]		= { "menu1.jpg",	 "menu2b.jpg",	  "menu3.jpg", "menu4.tga",
-												"menu_box1.jpg", "menu_line.tga", NULL };
-	static const char *const academy[] = { "jediacademy.tga",		   "main_background.tga",  "main_centerblue.jpg",
-										   "menu_boxes_left.tga",	   "menu_boxes_right.tga", "menu_side_text.tga",
-										   "menu_side_text_right.tga", "menu_side_text_b.jpg", NULL };
+	static const char *const outcast[]		= { "menu1.jpg",	 "menu2b.jpg",	  "menu3.jpg",			 "menu4.tga",
+												"menu_box1.jpg", "menu_line.tga", "scrollbar_thumb.tga", NULL };
+	static const char *const academy[]		= { "jediacademy.tga",			"main_background.tga",
+												"main_centerblue.jpg",		"menu_boxes_left.tga",
+												"menu_boxes_right.tga",		"menu_side_text.tga",
+												"menu_side_text_right.tga", "menu_side_text_b.jpg",
+												"scrollbar_thumb.jpg",		NULL };
 	const char *const		*sets[]			= { commonImages, title == "jk3" ? academy : outcast, sliders };
 	idStrList				 owned;
 	idStr					 materials;
@@ -38,8 +43,14 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 							 "\nrotate time * -0.016666667\nscale -1, 1\n}\n}\n";
 				continue;
 			}
-			materials +=
-				title + "/controls/" + key + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + path + "\ncolored\n}\n}\n";
+			const char *blend = "blend";
+			if ( key == "scrollbar" || key == "scrollbar_thumb" ) {
+				blend = "add";
+			} else if ( !key.Cmpn( "scrollbar_arrow_", 16 ) ) {
+				blend = "GL_ONE, GL_ONE_MINUS_SRC_ALPHA";
+			}
+			materials += title + "/controls/" + key + "\n{\nnoShadows\n{\nblend " + blend + "\nclamp\nmap " + path +
+						 "\ncolored\n}\n}\n";
 		}
 	}
 	return PublishGeneratedFile( "materials/" + title + "/controls.mtr", materials.c_str( ), materials.Length( ) );

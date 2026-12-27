@@ -15,6 +15,7 @@ enum controlsBank_t {
 	CONTROL_QUIT,
 	CONTROL_ABOUT,
 	CONTROL_VOTE,
+	CONTROL_CALLVOTE,
 	CONTROL_BANKS
 };
 
@@ -334,6 +335,45 @@ static bool AboutGameTypes( idLexer &lexer, const idStr &title, idDict &page, id
 	return lexer.CheckTokenString( "}" );
 }
 
+static bool CallVoteSlot( const idStr &name, const idDict &item, const idDict &page, idStr &slot, bool &button ) {
+	static const char *const tabs[] = { "misc", "gametype", "changemap", "kick" };
+	for ( int i = 0; i < 4; ++i ) {
+		const idStr tab = tabs[ i ];
+		button			= !name.Icmp( tab + "_glow" );
+		if ( button || !name.Icmp( tab + "button" ) ) {
+			slot = va( "callvote%d", i );
+			return true;
+		}
+	}
+	if ( !name.Icmp( "background_pic" ) ) {
+		slot   = "callvote";
+		button = true;
+	} else if ( !name.Icmp( "setup_background2" ) ) {
+		slot = "callvote_panel";
+	} else if ( !name.Icmp( "doneButton" ) ) {
+		slot   = "callvote8";
+		button = true;
+	} else if ( !name.Icmp( "playerconfigtitle" ) ) {
+		slot = "callvote15";
+	} else if ( !name.Icmp( "misc" ) ) {
+		// All three general actions use the same name and differ by itemDef order.
+		for ( int i = 4; i <= 6; ++i ) {
+			slot = va( "callvote%d", i );
+			if ( !page.FindKey( slot + "_rect" ) ) {
+				return true;
+			}
+		}
+		return false;
+	} else if ( !name.Icmp( "type" ) ) {
+		slot = item.FindKey( "ownerdraw" ) ? "callvote7" : "callvote8";
+	} else if ( !name.Icmp( "map" ) || !name.Icmp( "maplist" ) ) {
+		slot = item.FindKey( "ownerdraw" ) ? "callvote9" : item.FindKey( "feeder" ) ? "callvote10" : "callvote11";
+	} else if ( !name.Icmp( "kick" ) ) {
+		slot = item.FindKey( "feeder" ) ? "callvote13" : item.FindKey( "type" ) ? "callvote14" : "callvote12";
+	}
+	return true;
+}
+
 static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels,
 						  controlsBank_t section, bool multiplayer ) {
 	const idStr	   name	 = item.GetString( "name" );
@@ -342,7 +382,11 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	idStr		   slot;
 	bool		   button = false;
 	if ( section != CONTROL_MOVEMENT ) {
-		if ( ( section == CONTROL_ABOUT || section == CONTROL_VOTE ) && !name.Icmp( "background_pic" ) ) {
+		if ( section == CONTROL_CALLVOTE ) {
+			if ( !CallVoteSlot( name, item, page, slot, button ) ) {
+				return false;
+			}
+		} else if ( ( section == CONTROL_ABOUT || section == CONTROL_VOTE ) && !name.Icmp( "background_pic" ) ) {
 			// Academy's About backing is larger than its menu horizontally.
 			slot   = section == CONTROL_ABOUT ? "about" : "vote";
 			button = true;
@@ -406,7 +450,8 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			return true;
 		}
 	}
-	const idStr rect = slot + ( !button ? "_rect" : ( slot == "about" || slot == "vote" ) ? "_background" : "_button" );
+	const bool	background = slot == "about" || slot == "vote" || slot == "callvote";
+	const idStr rect	   = slot + ( !button ? "_rect" : background ? "_background" : "_button" );
 	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( rect ) ) {
 		return false;
 	}
@@ -415,6 +460,19 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	page.SetVec4( rect, MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "rect" ), parentBorder, itemBorder ) );
 	if ( button ) {
 		return true;
+	}
+	if ( section == CONTROL_CALLVOTE ) {
+		const char *fields[] = { "elementwidth", "elementheight", "elementtype", "feeder",		 "ownerdraw",
+								 "border",		 "bordercolor",	  "backcolor",	 "outlinecolor", "style" };
+		for ( const char *field : fields ) {
+			if ( item.FindKey( field ) ) {
+				page.Set( slot + "_" + field, item.GetString( field ) );
+			}
+		}
+		if ( slot == "callvote_panel" ) {
+			page.Set( slot, page.GetString( rect ) );
+			return true;
+		}
 	}
 	if ( section != CONTROL_MOVEMENT ) {
 		page.SetInt( slot + "_textstyle", item.GetInt( "textstyle" ) );
@@ -428,7 +486,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	}
 	for ( int i = 0; i < 2; ++i ) {
 		idStr token = item.GetString( i ? "desctext" : "text" );
-		if ( i && token.IsEmpty( ) ) {
+		if ( token.IsEmpty( ) && ( i || slot == "callvote10" || slot == "callvote13" ) ) {
 			continue;
 		}
 		if ( !token.StripLeadingOnce( "@" ) ) {
@@ -526,6 +584,10 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			}
 			item.Set( token, value );
 		} else if ( token == "rect" || token == "border" || token == "bordersize" ||
+					( depth == 2 && section == CONTROL_CALLVOTE &&
+					  ( token == "elementwidth" || token == "elementheight" || token == "elementtype" ||
+						token == "feeder" || token == "ownerdraw" || token == "bordercolor" || token == "backcolor" ||
+						token == "outlinecolor" || token == "style" ) ) ||
 					( depth == 2 && section == CONTROL_ABOUT &&
 					  ( token == "maxpaintchars" || token == "showcvar" || token == "hidecvar" ) ) ||
 					( depth == 1 && ( token == "descx" || token == "descy" || token == "descscale" ||
@@ -539,6 +601,26 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 		}
+	}
+	if ( section == CONTROL_CALLVOTE ) {
+		// All three OK actions display the same doneButton highlight.
+		page.Set( "callvote11_button", page.GetString( "callvote8_button" ) );
+		page.Set( "callvote14_button", page.GetString( "callvote8_button" ) );
+		for ( int i = 0; i < 16; ++i ) {
+			const idStr slot   = va( "callvote%d", i );
+			const bool	list   = i == 10 || i == 13;
+			const bool	button = i < 4 || i == 8 || i == 11 || i == 14;
+			if ( !page.FindKey( slot + "_rect" ) || ( !list && !page.FindKey( slot + "_text" ) ) ||
+				 ( button && !*page.GetString( slot + "_button" ) ) ||
+				 ( list && ( page.GetInt( slot + "_elementheight" ) <= 0 ||
+							 idStr::Icmp( page.GetString( slot + "_feeder" ),
+										  i == 10 ? "FEEDER_ALLMAPS" : "FEEDER_PLAYER_LIST" ) ) ) ) {
+				common->Warning( "jkxQ3Convert: missing call vote item %d in %s", i, source );
+				return false;
+			}
+		}
+		page.SetInt( "callvote_count", 16 );
+		return !depth && !lexer.HadError( ) && page.FindKey( "callvote_background" );
 	}
 	if ( section == CONTROL_ABOUT || section == CONTROL_VOTE ) {
 		const bool	about  = section == CONTROL_ABOUT;
@@ -619,10 +701,11 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 		common->Warning( "jkxQ3Convert: incomplete %s overlay in %s", title.c_str( ), source );
 		return false;
 	}
-	const idStr prefix = section == CONTROL_PAUSE	? "pause"
-						 : section == CONTROL_ABOUT ? "about"
-						 : section == CONTROL_VOTE	? "vote"
-													: "quit";
+	const idStr prefix = section == CONTROL_CALLVOTE ? "callvote"
+						 : section == CONTROL_PAUSE	 ? "pause"
+						 : section == CONTROL_ABOUT	 ? "about"
+						 : section == CONTROL_VOTE	 ? "vote"
+													 : "quit";
 	for ( int i = 0; i < overlay.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = overlay.GetKeyVal( i );
 		const idStr		 &key	= entry->GetKey( );
@@ -652,7 +735,9 @@ static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 	}
 	const idStr arena = academy ? "ui/jamp/" : "ui/jk2mp/";
 	if ( !ControlsOverlay( assets, title, arena + "ingame_about.menu", pages[ 1 ], labels, true, CONTROL_ABOUT ) ||
-		 !ControlsOverlay( assets, title, arena + "ingame_vote.menu", pages[ 1 ], labels, true, CONTROL_VOTE ) ) {
+		 !ControlsOverlay( assets, title, arena + "ingame_vote.menu", pages[ 1 ], labels, true, CONTROL_VOTE ) ||
+		 !ControlsOverlay( assets, title, arena + "ingame_callvote.menu", pages[ 1 ], labels, true,
+						   CONTROL_CALLVOTE ) ) {
 		return false;
 	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
