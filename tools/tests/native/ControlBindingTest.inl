@@ -1,6 +1,42 @@
 #include "../../../src/game/jkx/hud/ControlBinding.h"
 
+#include "../../../src/game/jkx/hud/Quit.h"
+
 namespace {
+constexpr bool CheckClassicExit( ) {
+	using namespace jkx;
+	for ( int phase = 0; phase <= 4; ++phase ) {
+		for ( int row = -1; row <= 12; ++row ) {
+			const leaveAction_t sp = QuitAction( row, phase );
+			const leaveAction_t mp = LeaveAction( row, phase, true );
+			if ( ( sp == leaveAction_t::QUIT ) != ( phase == 4 && row == 5 ) ||
+				 ( sp == leaveAction_t::DISCONNECT ) != ( phase == 2 && row == 3 ) ||
+				 ( mp == leaveAction_t::DISCONNECT ) != ( phase == 2 && row == 4 ) ||
+				 ( mp == leaveAction_t::RESTART ) != ( phase == 3 && row == 7 ) ||
+				 ( mp == leaveAction_t::QUIT ) != ( phase == 4 && row == 10 ) ||
+				 LeaveAction( row, phase, false ) == leaveAction_t::RESTART ) {
+				return false;
+			}
+			if ( mp == leaveAction_t::CONFIRM ) {
+				const int next = QuitPhase( row, true );
+				if ( LeaveAction( QuitCancel( next, true ), next, true ) != leaveAction_t::BACK ) {
+					return false;
+				}
+			}
+			if ( sp == leaveAction_t::CONFIRM ) {
+				const int next = QuitPhase( row, false );
+				if ( QuitAction( QuitCancel( next, false ), next ) != leaveAction_t::BACK ) {
+					return false;
+				}
+			}
+		}
+	}
+	return LeaveAction( 1, 1, false ) == leaveAction_t::NONE && StepLeave( 0, 1, 1, false ) == 2 &&
+		   StepLeave( 0, 1, 1, true ) == 1 && StepLeave( 7, -1, 3, false ) == 8 &&
+		   QuitAction( 6, 2 ) == leaveAction_t::NONE;
+}
+
+static_assert( CheckClassicExit( ) );
 constexpr bool MovementBindings( ) {
 	constexpr const char *names[] = { "_forward",  "_back",		 "_left",	"_right",  "_speed",
 									  "_moveLeft", "_moveRight", "_strafe", "_moveUp", "_moveDown" };

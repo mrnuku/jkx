@@ -1,10 +1,12 @@
 #pragma once
 #include "ControlBinding.h"
+#include "Quit.h"
 
 namespace jkx {
 struct controls_t {
 	const idDict	*page;
 	idUserInterface *document;
+	int				 quit;
 	int				 group;
 	int				 actions[ ControlGroups ][ ControlLimit ];
 	int				 row;

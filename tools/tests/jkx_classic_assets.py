@@ -34,6 +34,18 @@ def check_controls(game):
                 if (not fields[key + "_text"] or not 0 <= x < x + w <= 640 or not 0 <= y < y + h <= 480
                         or not bx <= x + w / 2 <= bx + bw or not by <= y + h / 2 <= by + bh):
                     raise ValueError(f"Check {title}{mode} pause row {row}")
+            quit_count = 9 if mode == "sp" else 12
+            if int(fields["quit_count"]) != quit_count:
+                raise ValueError(f"Incomplete {title}{mode} exit menu")
+            left, top, width, height = map(float, fields["quit_rect"].split())
+            for row in range(quit_count):
+                key = f"quit{row}"
+                x, y, w, h = map(float, fields[key + "_rect"].split())
+                if (not fields[key + "_text"] or not left <= x < x + w <= left + width
+                        or not top <= y < y + h <= top + height):
+                    raise ValueError(f"Check {title}{mode} exit row {row}")
+                if mode == "mp" and (x, y, w, h) != (left + 2, top + 5 + 30 * (row % 3), width - 4, 30):
+                    raise ValueError(f"Check {title} Leave confirmation {row}")
             joy = ["cl_freelook", "sensitivity", "ui_mousePitch", "m_filter", "in_joystick",
                    "joy_threshold", "joy_xbutton", "joy_ybutton"]
             if mode == "sp" and title == "jk3":
@@ -122,7 +134,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, 33 pause actions, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, 33 pause actions, 42 exit rows, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

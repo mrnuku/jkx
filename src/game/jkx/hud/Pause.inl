@@ -1,10 +1,56 @@
 // The PC campaign sets focus to Resume on open. The arena only
 // overlays the strip, leaving play and the network clock running.
 static int PauseItem( int column ) {
+	if ( !controls.multiplayer && controls.quit && column >= 6 ) {
+		return QuitFirst + column - 6;
+	}
 	return PauseRow( column, controls.academy, controls.multiplayer, controls.siege );
 }
 
+// Both MP menus gate Restart Match on cl_currentServerAddress being
+// Localhost. Check the actual listen server again at confirmation.
+static bool CanRestartMatch( ) {
+	return gameLocal.isMultiplayer && gameLocal.isServer && !gameLocal.isClient && !gameLocal.mpGame.IsManagedMatch( );
+}
+
+static leaveAction_t ExitAction( int row ) {
+	return controls.multiplayer ? LeaveAction( row, controls.quit, CanRestartMatch( ) )
+								: QuitAction( row, controls.quit );
+}
+
+static void SelectExit( int row ) {
+	const leaveAction_t action = ExitAction( row );
+	if ( action == leaveAction_t::NONE ) {
+		return;
+	}
+	if ( action == leaveAction_t::CONFIRM ) {
+		controls.quit = QuitPhase( row, controls.multiplayer );
+		controls.row  = QuitFirst + QuitCancel( controls.quit, controls.multiplayer );
+		return;
+	}
+	if ( action == leaveAction_t::BACK ) {
+		controls.row  = QuitFirst + ( controls.multiplayer ? controls.quit - 2 : int( controls.quit == 4 ) );
+		controls.quit = 1;
+		return;
+	}
+	// Release the document before the native session can discard the map.
+	CloseControls( );
+	if ( action == leaveAction_t::DISCONNECT ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "disconnect\n" );
+	} else if ( action == leaveAction_t::RESTART ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
+	} else if ( action == leaveAction_t::QUIT ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "quit\n" );
+	}
+}
+
 bool PauseAvailable( int row ) {
+	if ( row >= QuitFirst ) {
+		return ExitAction( row - QuitFirst ) != leaveAction_t::NONE;
+	}
+	if ( !controls.multiplayer && controls.quit && row == 4 ) {
+		return false;
+	}
 	if ( row < 0 || row >= controls.page->GetInt( "pause_count" ) ) {
 		return false;
 	}
@@ -24,7 +70,8 @@ bool OpenPause( ) {
 		return false;
 	}
 	const int count = controls.multiplayer ? ( controls.academy ? 12 : 9 ) : 6;
-	if ( controls.page->GetInt( "pause_count" ) != count ) {
+	if ( controls.page->GetInt( "pause_count" ) != count ||
+		 controls.page->GetInt( "quit_count" ) != ( controls.multiplayer ? 12 : 9 ) ) {
 		CloseControls( );
 		return false;
 	}
@@ -46,6 +93,11 @@ bool OpenPause( ) {
 }
 
 static void BackControls( ) {
+	if ( controls.quit ) {
+		controls.quit = 0;
+		controls.row  = controls.multiplayer ? 8 : 5;
+		return;
+	}
 	if ( !controls.parent || controls.pause ) {
 		CloseControls( );
 		return;
@@ -56,6 +108,21 @@ static void BackControls( ) {
 }
 
 static int PauseHit( ) {
+	if ( controls.quit ) {
+		const int count = controls.page->GetInt( "quit_count" );
+		for ( int i = 0; i < count; ++i ) {
+			if ( !PauseAvailable( QuitFirst + i ) ) {
+				continue;
+			}
+			const idVec4 rect = controls.page->GetVec4( va( "quit%d_rect", i ) );
+			if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+				return QuitFirst + i;
+			}
+		}
+		if ( controls.multiplayer ) {
+			return -1;
+		}
+	}
 	for ( int i = 0; i < ( controls.multiplayer ? 9 : 6 ); ++i ) {
 		const int	 row  = PauseItem( i );
 		const idVec4 rect = controls.page->GetVec4( va( "pause%d_rect", row ) );
@@ -68,28 +135,42 @@ static int PauseHit( ) {
 
 static void PauseInput( const char *op ) {
 	if ( MenuEqual( op, "rightclick" ) ) {
-		CloseControls( );
+		BackControls( );
 		return;
 	}
 	const bool move	 = MenuEqual( op, "move" );
 	const bool click = MenuEqual( op, "click" );
 	if ( move || click ) {
 		controls.pointer = true;
-		controls.row	 = PauseHit( );
+		// Arena Menu_HandleOOBClick closes the popup and lets the bar
+		// beneath it process the same click. Never forward a confirmation.
+		if ( click && controls.quit && controls.multiplayer ) {
+			const idVec4 rect = controls.page->GetVec4( "quit_rect" );
+			if ( !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+				BackControls( );
+			}
+		}
+		controls.row = PauseHit( );
 		if ( move ) {
 			return;
 		}
 	}
 	const bool previous = MenuEqual( op, "up" ) || MenuEqual( op, "previous" ) || MenuEqual( op, "wheelup" );
 	if ( previous || MenuEqual( op, "next" ) || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
-		const int count	 = controls.multiplayer ? 9 : 6;
+		controls.pointer = false;
+		if ( controls.quit && controls.multiplayer ) {
+			const int next =
+				StepLeave( controls.row - QuitFirst, previous ? -1 : 1, controls.quit, CanRestartMatch( ) );
+			controls.row = next < 0 ? -1 : QuitFirst + next;
+			return;
+		}
+		const int count	 = controls.multiplayer ? 9 : controls.quit ? 12 : 6;
 		int		  column = -1;
 		for ( int i = 0; i < count; ++i ) {
 			if ( PauseItem( i ) == controls.row ) {
 				column = i;
 			}
 		}
-		controls.pointer = false;
 		for ( int i = 0; i < count; ++i ) {
 			column = StepControl( column, previous ? -1 : 1, count );
 			if ( PauseAvailable( PauseItem( column ) ) ) {
@@ -103,7 +184,17 @@ static void PauseInput( const char *op ) {
 	if ( ( !click && !MenuEqual( op, "enter" ) ) || !PauseAvailable( row ) ) {
 		return;
 	}
+	if ( row >= QuitFirst ) {
+		SelectExit( row - QuitFirst );
+		return;
+	}
 	const bool arena = controls.multiplayer;
+	if ( row == ( arena ? 8 : 4 ) ) {
+		controls.quit = 1;
+		controls.row  = QuitFirst;
+		return;
+	}
+	controls.quit = 0;
 	if ( row == ( arena ? 4 : 2 ) ) {
 		controls.pause = false;
 		controls.group = 0;
@@ -112,14 +203,14 @@ static void PauseInput( const char *op ) {
 	}
 	CloseControls( );
 	if ( arena ) {
-		if ( row == 5 || row == 8 ) {
+		if ( row == 5 ) {
 			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicHost" );
 		} else {
 			PauseArenaAction( row );
 		}
 	} else if ( row == 0 || row == 1 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, row == 0 ? "uiMenu ingameSaveMenu" : "uiMenu ingameLoadMenu" );
-	} else if ( row == 3 || row == 4 ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, row == 3 ? "classicHost settings" : "classicHost" );
+	} else if ( row == 3 ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicHost settings" );
 	}
 }

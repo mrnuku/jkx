@@ -1,4 +1,4 @@
-"""Classic pause and binding panels beneath the native labels, values and cursor."""
+"""Classic pause, exit and binding panels beneath the native labels, values and cursor."""
 from __future__ import annotations
 
 import build_retained_screens as ui
@@ -10,6 +10,8 @@ def controls_document() -> dict:
     academy = S(doc.boolean("academy"))
     multiplayer = S(doc.boolean("multiplayer"))
     pause = S(doc.boolean("pause"))
+    quit_phase = S(doc.number("quit"))
+    quit_focus = S(doc.number("quitFocus", -1))
     siege = S(doc.boolean("siege"))
     group = S(doc.number("group"))
     focus = S(doc.number("focus"))
@@ -132,9 +134,24 @@ def controls_document() -> dict:
         ("jk3sp-pause", academy_sp, ((7, 126), (170, 126), (340, 126), (502, 126), (255, 444), (455, 444))),
     ):
         section(name, AND(condition, pause), [
-            picture(f"{name}-{i}", "menu_buttonback", x, y, 130, 24, additive=True, show=op("==", focus, i))
+            picture(f"{name}-{i}", "menu_buttonback", x, y, 130, 24, additive=True,
+                    show=AND(op("==", focus, i), op("==", quit_phase, 0)) if i == 4 else op("==", focus, i))
             for i, (x, y) in enumerate(positions)
         ])
+
+    # ingamequit.menu keeps the toolbar and Resume. Both confirmations
+    # leave the original choice as a non-interactive label above No and Yes.
+    for name, condition, title, left, no, yes, y in (
+        ("jk2sp-quit", outcast_sp, (150, 145, 450, 16), 275, 245, 375, 380),
+        ("jk3sp-quit", academy_sp, (100, 164, 440, 16), 220, 78, 434, 384),
+    ):
+        layers = [picture(name + "-title", "menu_blendbox", *title, additive=True,
+                          tint=(.549, .854, 1, 1) if name == "jk3sp-quit" else (1, 1, 1, 1))]
+        for i, phase in enumerate((1, 1, 2, 2, 4, 4)):
+            rect = (left, 210 + 70 * i, 200, 30) if i < 2 else (yes if i % 2 else no, y, 130, 24)
+            layers.append(picture(f"{name}-{i}", "menu_buttonback", *rect, additive=True,
+                                  show=AND(op("==", quit_phase, phase), op("==", quit_focus, i))))
+        section(name, AND(condition, pause, op(">=", quit_phase, 1)), layers)
 
     # Arena ingame.menu is a single strip. Academy swaps Add Bot and
     # Profile, and Siege reuses those slots for chat and objectives.
@@ -147,6 +164,21 @@ def controls_document() -> dict:
         strip.append(picture(f"arena-pause-{i}", "menu_buttonback", 5 + i * 70, 0, 70, 32,
                              additive=True, show=op("==", focus, action)))
     section("arena-pause", AND(multiplayer, pause), strip)
+
+    # Both ingame_leave.menu popups retain the strip and reuse the same
+    # three highlights. Confirmation prompts have no mouseEnter handler.
+    for name, condition, left, width in (
+        ("jk2mp-leave", NOT(academy), 490, 140),
+        ("jk3mp-leave", academy, 474, 156),
+    ):
+        layers = [picture(name + "-box", "menu_box_ingame", left, 40, width, 100)]
+        for row in range(3):
+            selection = op("+", row, op("*", op("+", quit_phase, -1), 3))
+            show = op("==", quit_focus, selection)
+            layers.append(picture(f"{name}-{row}", "menu_buttonback", left + 2, 45 + 30 * row,
+                                  width - 4, 30, additive=True,
+                                  show=AND(show, op("==", quit_phase, 1)) if row == 0 else show))
+        section(name, AND(condition, multiplayer, pause, op(">=", quit_phase, 1)), layers)
 
     page("jk2sp", outcast_sp, [
         picture("jk2sp-box", "menu_box1", 300, 171, 300, 250),

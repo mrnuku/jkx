@@ -13,7 +13,10 @@ void jkx::DrawControls( ) {
 	state->document->SetStateBool( "pause", state->pause );
 	state->document->SetStateBool( "siege", state->siege );
 	state->document->SetStateFloat( "group", state->group );
-	state->document->SetStateFloat( "focus", state->row );
+	const bool childFocus = state->quit && state->row >= QuitFirst;
+	state->document->SetStateFloat( "focus", childFocus ? -1 : state->row );
+	state->document->SetStateFloat( "quit", state->quit );
+	state->document->SetStateFloat( "quitFocus", childFocus ? state->row - QuitFirst : -1 );
 	state->document->SetStateBool( "waiting", state->waiting );
 	if ( state->group == 8 ) {
 		for ( int i = 0; i < state->Count( ); ++i ) {
@@ -43,14 +46,25 @@ void jkx::DrawControls( ) {
 	}
 	const char *desc = "";
 	const int	count = state->pause ? ( state->multiplayer ? 9 : 6 ) : state->Count( );
-	for ( int index = state->pause ? 0 : FirstControlTab; index < count; ++index ) {
-		const int i		= state->pause ? PauseRow( index, state->academy, state->multiplayer, state->siege ) : index;
+	const int	end	  = count + ( state->quit ? page.GetInt( "quit_count" ) : 0 );
+	for ( int index = state->pause ? 0 : FirstControlTab; index < end; ++index ) {
+		const bool child = index >= count;
+		const int  item	 = index - count;
+		if ( child && !( state->multiplayer ? LeaveVisible( item, state->quit ) : QuitVisible( item, state->quit ) ) ) {
+			continue;
+		}
+		const int i = child			 ? QuitFirst + item
+					  : state->pause ? PauseRow( index, state->academy, state->multiplayer, state->siege )
+									 : index;
+		if ( state->quit && !state->multiplayer && i == 4 ) {
+			continue;
+		}
 		const int group = ControlTab( i );
 		if ( ( i == -2 && !state->waiting ) ||
 			 ( group >= 0 && !ControlCount( group, state->academy, state->multiplayer ) ) ) {
 			continue;
 		}
-		const idStr slot   = state->pause ? va( "pause%d", i ) : state->Slot( i );
+		const idStr slot   = child ? va( "quit%d", item ) : state->pause ? va( "pause%d", i ) : state->Slot( i );
 		const int	action = !state->pause && i >= 0 ? state->actions[ state->group ][ i ] : -1;
 		const char *text   = page.GetString( slot + "_text" );
 		if ( !*text ) {
@@ -77,12 +91,17 @@ void jkx::DrawControls( ) {
 		const bool preference  = !state->pause && ControlPreference( state->group, i );
 		float	   value	   = 0;
 		const bool unavailable = preference && !ReadControlOption( page.GetString( slot + "_command" ), value );
-		if ( ( state->pause && !PauseAvailable( i ) ) || unavailable || ( action >= 0 && !ControlCommand( action ) ) ) {
+		const bool label	   = child && ( state->multiplayer ? state->quit > 1 && item % 3 == 0 : item >= 6 );
+		if ( ( state->pause && !label && !PauseAvailable( i ) ) || unavailable ||
+			 ( action >= 0 && !ControlCommand( action ) ) ) {
 			color *= .5f;
 		} else if ( i == state->row && i != -2 ) {
 			desc  = page.GetString( slot + "_desc" );
 			color = state->waiting ? idVec4( 1, .2f, .2f, 1 )
-								   : page.GetVec4( state->pause ? "pause_focuscolor" : "focuscolor", "1 1 1 1" ) *
+								   : page.GetVec4( child		  ? "quit_focuscolor"
+												   : state->pause ? "pause_focuscolor"
+																  : "focuscolor",
+												   "1 1 1 1" ) *
 										 MenuFocusPulse( menuTime );
 		} else if ( i >= 0 && ControlInactive( state->multiplayer, state->waiting, false ) ) {
 			color *= .5f;
@@ -106,11 +125,24 @@ void jkx::DrawControls( ) {
 		}
 	}
 	if ( !state->waiting && *desc ) {
-		const float y = page.GetFloat( state->pause ? "pause_descy" : "descy" );
-		SetupTextMP( common->GetLocalizedString( desc ), page.GetFloat( state->pause ? "pause_descx" : "descx" ), y,
-					 510, page.GetVec4( state->pause ? "pause_desccolor" : "desccolor", "1 1 1 1" ), 2,
-					 page.GetFloat( state->pause ? "pause_descscale" : "descscale" ),
-					 page.GetInt( state->pause ? "pause_descalignment" : "descalignment" ), y, y + 24, false );
+		const float y = page.GetFloat( state->quit ? "quit_descy" : state->pause ? "pause_descy" : "descy" );
+		SetupTextMP( common->GetLocalizedString( desc ),
+					 page.GetFloat( state->quit	   ? "quit_descx"
+									: state->pause ? "pause_descx"
+												   : "descx" ),
+					 y, 510,
+					 page.GetVec4( state->quit	  ? "quit_desccolor"
+								   : state->pause ? "pause_desccolor"
+												  : "desccolor",
+								   "1 1 1 1" ),
+					 2,
+					 page.GetFloat( state->quit	   ? "quit_descscale"
+									: state->pause ? "pause_descscale"
+												   : "descscale" ),
+					 page.GetInt( state->quit	 ? "quit_descalignment"
+								  : state->pause ? "pause_descalignment"
+												 : "descalignment" ),
+					 y, y + 24, false );
 	}
 	renderSystem->SetColor( colorWhite );
 	if ( state->pointer ) {
