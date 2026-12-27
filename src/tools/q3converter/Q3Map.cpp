@@ -4947,6 +4947,7 @@ static bool WriteScriptedModel( mapWriter_t &out, const mapSettings_t &settings,
 		return false;
 	}
 	WriteMoverRoffs( out, runner );
+	WriteNamedRoffs( out, runner );
 	if ( !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) {
 		return false;
 	}

@@ -250,7 +250,17 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.SetState( { { "jk.setup", 3.0 }, { "audio.eax", true }, { "audio.music", 25.0 } }, error, .2 ) &&
 				   runtime.Frame( view, .2 ),
 			   "Academy mixer switches frame and EAX logo" );
-		Check( runtime.SetState( { { "jk.setup", 0.0 }, { "jk.mix", false } }, error, .3 ) && runtime.Frame( view, .3 ),
+		Check( runtime.SetState(
+				   { { "jk.options", true }, { "jk.mix", false }, { "jk.choice55", 3.0 }, { "jk.censored", true } },
+				   error, .25 ) &&
+				   runtime.Frame( view, .25 ),
+			   "Academy censored Game Options with four footstep levels" );
+		Check(
+			runtime.SetState( { { "jk.setup", 2.0 }, { "jk.choice47", 1.0 }, { "jk.censored", false } }, error, .27 ) &&
+				runtime.Frame( view, .27 ),
+			"Outcast Game Options with saber camera" );
+		Check( runtime.SetState( { { "jk.setup", 0.0 }, { "jk.options", false } }, error, .3 ) &&
+				   runtime.Frame( view, .3 ),
 			   "Return to native settings" );
 	}
 	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {

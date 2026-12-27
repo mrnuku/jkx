@@ -849,6 +849,68 @@ def _campaign_layers(academy):
     ]
 
 
+def _game_panel(doc, prefix, ja, caption, rect, detail):
+    """The PC setup.menu options group. Numeric row IDs match the native page."""
+    panel = prefix + "options"
+    base = 91210200 if ja else 90070200
+    x, w, edge, height = (260, 340, 174, 14) if ja else (305, 300, 165, 20)
+    idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
+    hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
+    toggle = (9, 10) if ja else (4, 5)
+    options = [
+        (44, 188 if ja else 171, 23 if ja else 18, toggle),
+        (45, 202 if ja else 191, 25 if ja else 20, toggle),
+        (46, 216 if ja else 211, 34 if ja else 29, range(27, 34) if ja else range(22, 29)),
+    ]
+    if not ja:
+        options.append((47, 231, 31, toggle))
+    options.append((48, 244 if ja else 251, 36 if ja else 33, toggle))
+    if ja:
+        options.append((55, 258, 41, (9, 38, 39, 40)))
+    options.extend([
+        (49, 272 if ja else 291, 43 if ja else 35, toggle),
+        (50, 286 if ja else 311, 45 if ja else 37, toggle[::-1]),
+        (51, 314 if ja else 351, 47 if ja else 39, range(15)),
+        (52, 328 if ja else 371, 50 if ja else 41, ()),
+        (53, 342 if ja else 391, 53 if ja else 45, (4, 52) if ja else (43, 44)),
+    ])
+    nodes = []
+    for row, y, offset, choices in options:
+        name = f"{panel}-{row}"
+        key = base + offset
+        # The native sound bank has no independent voice-language selector.
+        text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, height + 4),
+                       idle if choices else [.5, .5, .5, 1], 16 if ja else 17, "right")
+        if not choices:
+            nodes.append(group(name, rect(x, y, w, height), [text]))
+            continue
+        field = f"jk.choice{row}"
+        doc.state[field] = {"type": "number", "initial": -1}
+        children = [text]
+        for index, value in enumerate(choices):
+            ident = f"{name}-choice{index}"
+            box = {**rect(edge + 8, 0 if ja else -2, w - edge - 8, height + 5), "display": keyword("none")}
+            children.append(caption(ident, (989910 if row == 51 else base) + value, box, idle,
+                                    13 if row in (46, 55) else 16, "left"))
+            doc.bind(ident + ".show", ident, "display", _sel(_eq(_s(field), index), "block", "none"))
+        states = doc.states(name, {
+            state: [(child["id"], "color", colour(hot if active else idle)) for child in children]
+            for state, active in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        for event, step in ((name, row), ("onRightClick::" + name, -row)):
+            doc.events[event] = [{"op": "setState", "values": {"jk.option": step, "jk.optionTitle": 3 if ja else 2}},
+                                 {"op": "action", "action": "jkOptions"}]
+        props = rect(x, y, w, height)
+        if row == 49:
+            props["display"] = keyword("none")
+            doc.bind(name + ".show", name, "display", _sel(_s("jk.censored"), "none", "block"))
+        nodes.append(group(name, props, children, control={
+            "role": "button", "label": "#str_" + str(key), "detail": detail(name, key + 1),
+            "states": states, "event": name}))
+    doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.options"), _not(_s("jk.reset"))), "block", "none"))
+    return group(panel, {**FULL, "display": keyword("none")}, nodes)
+
+
 def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
     """setup.menu's sound group uses the parent page, including its hint line."""
     panel = prefix + "mix"
@@ -912,6 +974,13 @@ def setup_pages(doc, stock_nodes):
         doc.actions[verb] = {"operation": "session.menuValue", "input": "number",
                              "arguments": {"command": verb, "value": {"input": "value"}}}
     doc.session("jkMixer", "jkMixer")
+    doc.session("jkOptions", "jkOptions")
+    doc.state["jk.options"] = {"type": "boolean", "initial": False}
+    doc.state["jk.censored"] = {"type": "boolean", "initial": False}
+    doc.state["jk.option"] = {"type": "number", "initial": 0}
+    doc.state["jk.optionTitle"] = {"type": "number", "initial": 0}
+    doc.events["jk-setup-game"] = [{"op": "setState", "values": {"jk.option": 0}},
+                                   {"op": "action", "action": "jkOptions"}]
     doc.session("jkEax", "jkEax")
     doc.state["jk.reset"] = {"type": "boolean", "initial": False}
     stock = _eq(_s("jk.setup"), 0)
@@ -998,11 +1067,14 @@ def setup_pages(doc, stock_nodes):
         button("exit", bar + 8, bar + 9, (255 if ja else 115, 444, 130, 24))
         # Reserve the original Mods slot until the game can load JK mods.
         for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "jkMixer"),
-                                 (3, "game", "settingsGame"), (5, "defaults", None)):
+                                 (3, "game", None), (5, "defaults", None)):
             key = setup + (9 if i == 5 else i * 2 + 1)
             button(route, (91210183 if ja else 90070180) if i == 3 else key, key + 1,
                    (80, 185 + 24 * i, 170, 24) if ja else (120, 173 + 30 * i, 170, 30),
                    side=True, action=action, event="jk-reset-show" if i == 5 else None)
+        # Keep the engine's accessibility and device-specific game options available.
+        button("native", 200065, 200084, (456, 444, 155, 24), action="settingsGame")
+        nodes.append(_game_panel(doc, prefix, ja, caption, rect, description))
         nodes.append(_sound_panel(doc, prefix, ja, art, caption, rect, description))
         for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):
             box = rect(260, (202, 230, 286)[i], 340, 56) if ja else rect(305, (191, 231, 291)[i], 300, 56)

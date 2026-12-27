@@ -164,19 +164,20 @@ static void BlockedShotJK3MP( jkxNPC &actor, idEntity *hit ) {
 // NPC_combat's ShootThink consumes the command before NPC_CheckAttackScript
 // or ClientThink. Never retry a whole burst because FireWeapon failed to
 // spawn a projectile, or spend a burst count per pellet.
-static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternate ) {
-	const int				now		= gameLocal.time;
-	const int				skill	= g_npcspskill.GetInteger( );
-	const bool				initial = args.GetBool( "burstAlternate", alternate ? "1" : "0" );
-	const infantryBurstMP_t burst =
-		InfantryBurstJK3MP( weapon, initial, args.FindKey( "burstSkill" ) ? args.GetInt( "burstSkill" ) : skill );
+static void ConsumeBurstJK3MP( idDict &args, infantryBurstMP_t burst ) {
 	const int remaining = args.GetInt( "burstCount" );
 	const int roll =
 		burst.maximum && !remaining ? jk2::RandomInteger( gameLocal.random, burst.maximum - burst.minimum + 1 ) : 0;
-	const int count = InfantryBurstLeftJK3MP( burst, remaining, roll );
-	args.SetInt( "burstCount", count );
-	args.SetInt( "shotTime", count ? now : now + burst.spacing );
-	args.SetInt( "attackDebounceTime", now + burst.spacing );
+	const arenaShotTiming_t timing = ArenaShotTimingJK3MP( burst, remaining, roll, gameLocal.time );
+	args.SetInt( "burstCount", timing.count );
+	args.SetInt( "shotTime", timing.shotTime );
+	args.SetInt( "attackDebounceTime", timing.attackDebounceTime );
+}
+
+static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternate ) {
+	const int  skill   = args.FindKey( "burstSkill" ) ? args.GetInt( "burstSkill" ) : g_npcspskill.GetInteger( );
+	const bool initial = args.GetBool( "burstAlternate", alternate ? "1" : "0" );
+	ConsumeBurstJK3MP( args, InfantryBurstJK3MP( weapon, initial, skill ) );
 }
 
 } // namespace jkx

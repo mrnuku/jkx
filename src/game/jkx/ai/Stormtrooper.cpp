@@ -13,6 +13,7 @@
 #include "../weapon/SaberBlade.h"
 #include "../jk3sp/ai/Infantry.h"
 #include "../jk3sp/ai/Specialist.h"
+#include "../jk3sp/ai/Spotlight.h"
 #include "../sp/ai/Marksman.h"
 #include "Investigation.inl"
 
@@ -536,7 +537,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	const bool outcastSearch = investigating && !AcademyBehavior( );
 	if ( !sleeping && !investigating && AcademyBehavior( ) && ( spawnArgs.GetInt( "spawnflags" ) & 2 ) &&
 		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
-		return spawnArgs.GetBool( "look_for_enemies", "1" ) && CheckEnemiesInSpotlightJK3( );
+		return CheckEnemiesInSpotlightJK3( );
 	}
 	const bool look = spawnArgs.GetBool( "look_for_enemies", "1" ) && ( sleeping || outcastSearch || !confused );
 	if ( !sleeping && ( look || outcastSearch ) && CheckPlayerTeamStealth( ) ) {
@@ -799,6 +800,44 @@ void jkxStormtrooper::OnDeath( ) {
 	jkxNPC::OnDeath( );
 }
 
+static void RocketSpotlightJK3SP( jkxStormtrooper &actor, idVec3 forward, renderLight_t &impact, int &handle ) {
+	if ( actor.health <= 0 || actor.IsHidden( ) || !gameLocal.InPlayerPVS( &actor ) ) {
+		if ( handle != -1 ) {
+			gameRenderWorld->FreeLightDef( handle );
+			handle = -1;
+		}
+		return;
+	}
+	idVec3 eyes;
+	jk2::ActorSightPose( actor, eyes, &forward, true );
+	const idDecl *cone = declManager->FindType( DECL_EFFECT, "effects/jk3/rockettrooper/light_cone", false );
+	if ( cone ) {
+		gameLocal.PlayEffect( cone, eyes, forward.ToMat3( ) );
+	}
+	// CG_Player backs the light away from the traced surface. Clamp only the radius, not the impact point.
+	const float distance = actor.spawnArgs.GetFloat( "spotlightDistance" );
+	const float radius	 = jkx::RocketSpotlightRadius( distance );
+	if ( handle == -1 ) {
+		impact									   = renderLight_t( );
+		impact.axis								   = mat3_identity;
+		impact.pointLight						   = true;
+		impact.noShadows						   = true;
+		impact.detailLevel						   = DEFAULT_LIGHT_DETAIL_LEVEL;
+		impact.shader							   = declManager->FindMaterial( "lights/defaultPointLight" );
+		impact.shaderParms[ SHADERPARM_RED ]	   = 1.0f;
+		impact.shaderParms[ SHADERPARM_GREEN ]	   = 1.0f;
+		impact.shaderParms[ SHADERPARM_BLUE ]	   = 1.0f;
+		impact.shaderParms[ SHADERPARM_TIMESCALE ] = 1.0f;
+	}
+	impact.origin = eyes + forward * ( distance - 5.0f );
+	impact.lightRadius.Set( radius, radius, radius );
+	if ( handle == -1 ) {
+		handle = gameRenderWorld->AddLightDef( &impact );
+	} else {
+		gameRenderWorld->UpdateLightDef( handle, &impact );
+	}
+}
+
 void jkxStormtrooper::Think( ) {
 	if ( !jetLoopsInitialized && AcademyBehavior( ) ) {
 		if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
@@ -826,6 +865,11 @@ void jkxStormtrooper::Think( ) {
 		spawnArgs.Delete( "bobaEvadeDirection" );
 	}
 	jkxNPC::Think( );
+	if ( gameLocal.isNewFrame && AcademyBehavior( ) && ( spawnArgs.GetInt( "spawnflags" ) & 2 ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
+		// The native actor already owns, saves and releases a flashlight for this purpose.
+		RocketSpotlightJK3SP( *this, viewAxis[ 0 ], flashlight, flashlightHandle );
+	}
 	if ( AcademyBehavior( ) && health > 0 && !IsHidden( ) && !spawnArgs.GetBool( "icarus_frozen" ) ) {
 		UpdateJetLoopsJK3SP( *this, DebugActions( ) );
 	}

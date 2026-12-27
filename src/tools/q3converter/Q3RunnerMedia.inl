@@ -1,5 +1,49 @@
 #include "Q3RunnerDeath.inl"
 
+static bool ExportRocketSpotlight( assetSet_t &assets, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const idStr	  root	= "jk3/rockettrooper/light_cone";
+	const idStr	  model = "models/" + root + ".lwo";
+	runnerStage_t stages[ 6 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, "effects/rockettrooper/light_cone.efx", stages, count, work, false, false, false,
+						   true, true ) ||
+		 count != 6 ) {
+		return false;
+	}
+	const runnerStage_t &cone = stages[ 0 ];
+	if ( !cone.ring || cone.refCount != 1 || cone.refs[ 0 ].Icmp( "gfx/effects/light_cone" ) || cone.sizeCurve.flags ||
+		 cone.nearCurve.flags || cone.lengthCurve.flags || cone.alphaCurve.flags || cone.size[ 0 ] != cone.size[ 1 ] ||
+		 cone.nearRadius[ 0 ] != cone.nearRadius[ 1 ] || cone.length[ 0 ] != cone.length[ 1 ] ) {
+		return false;
+	}
+	idStr materials;
+	// The Academy shader wraps the beam three times around the cylinder. Only the flares clamp.
+	if ( !PanelImage( assets, root, "", "gfx/effects/light_cone.jpg", "add", "vertexColor", materials, work, output,
+					  owned ) ||
+		 !materials.Replace( "\nclamp\n", "\nscale 3, 1\nscroll time * 0.3, 0\n" ) ||
+		 !PanelImage( assets, root, "_flare", "gfx/effects/whiteflare.jpg", "add", "vertexColor", materials, work,
+					  output, owned ) ) {
+		return false;
+	}
+	idStr fx = "effect effects/" + root + "\n{\nsize 192\n";
+	RunnerBurst( fx, cone, "cone", 0 );
+	fx += va( "\nmodel { duration %g,%g blend add ravenCylinder ( 1 1 16 ) material \"%s\" model \"%s\"\n"
+			  "start { size { point %g,1,1 } fade { box %g,%g } } } }\n",
+			  cone.life[ 0 ] * .001f, cone.life[ 1 ] * .001f, root.c_str( ), model.c_str( ), cone.length[ 0 ],
+			  cone.fade[ 0 ], cone.fade[ 1 ] );
+	for ( int i = 1; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.ring || stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/effects/whiteFlare" ) ) {
+			return false;
+		}
+		RunnerParticle( fx, stage, i, root + "_flare", false, NULL, stage.oriented );
+	}
+	fx += "}\n";
+	return RunnerRing( model, root, cone.nearRadius[ 0 ], cone.size[ 0 ], work, output, owned ) &&
+		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 static bool ExportGeneratorRings( assetSet_t &assets, const idStr &root, uint64_t &work, uint64_t &output,
 								  idList<idStr> &owned ) {
 	runnerStage_t stages[ 2 ];

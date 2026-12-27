@@ -1668,7 +1668,7 @@ void idEntity::UpdateRoff( ) {
 	const idDict &data	   = arena ? gameLocal.world->spawnArgs : spawnArgs;
 	const int	  frames   = data.GetInt( va( "roff_%d_frames", clip ) );
 	const int	  interval = data.GetInt( va( "roff_%d_interval", clip ) );
-	if ( !jkx::RoffTrackValid( frames, interval ) ) {
+	if ( !jkx::RoffTrackValid( frames, interval, arena ) ) {
 		spawnArgs.SetInt( "roff_active", 0 );
 		return;
 	}
@@ -1742,7 +1742,9 @@ int idEntity::NamedRoffClip( const char *path ) const {
 		for ( const idKeyValue *entry = data.MatchPrefix( "roff_" ); entry;
 			  entry					  = data.MatchPrefix( "roff_", entry ) ) {
 			int clip;
-			if ( !idStr::Icmp( entry->GetValue( ), path ) && sscanf( entry->GetKey( ), "roff_%d", &clip ) == 1 &&
+			const bool match = gameLocal.isMultiplayer ? !idStr::Cmp( entry->GetValue( ), path )
+													   : !idStr::Icmp( entry->GetValue( ), path );
+			if ( match && sscanf( entry->GetKey( ), "roff_%d", &clip ) == 1 &&
 				 !idStr::Icmp( entry->GetKey( ), va( "roff_%d_name", clip ) ) ) {
 				return clip;
 			}
@@ -1761,7 +1763,7 @@ bool idMover::StartNamedRoff( const char *path ) {
 void idEntity::Event_StartPropRoff( const char *path ) {
 	const idThread *caller = idThread::CurrentThread( );
 	const int		clip   = NamedRoffClip( path );
-	if ( !caller || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3SP || GetGameTitle( ) != jkx::GAME_JK3 ||
+	if ( !caller || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || GetGameTitle( ) != gameLocal.CampaignTitle( ) ||
 		 !spawnArgs.GetBool( "roff_named_sp" ) || !spawnArgs.GetBool( "roff_mover" ) || clip < 0 ||
 		 !jkx::RoffTrackValid( spawnArgs.GetInt( va( "roff_%d_frames", clip ) ),
 							   spawnArgs.GetInt( va( "roff_%d_interval", clip ) ) ) ) {
@@ -1815,10 +1817,10 @@ int idMover::StartRoff( int clip, bool triggered ) {
 									 : clip >= 0 && clip <= ( hall ? 0 : 1 ) &&
 										   ( !spawnArgs.GetBool( "roff_hall_break" ) || ( hall && !IsHidden( ) ) ) &&
 										   frames == ( spawnArgs.GetBool( "roff_hall_break" ) ? 60 : expectedFrames );
-	const bool	  campaignTrack = !arena && !flight && !hall && GetGameTitle( ) == jkx::GAME_JK3 &&
-								  gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP &&
-								  spawnArgs.GetBool( "scripted_mover" ) && spawnArgs.GetBool( "roff_named_sp" );
-	if ( clip < 0 || !jkx::RoffTrackValid( frames, interval ) ||
+	const bool campaignTrack = !arena && !flight && !hall && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+							   GetGameTitle( ) == gameLocal.CampaignTitle( ) && spawnArgs.GetBool( "scripted_mover" ) &&
+							   spawnArgs.GetBool( "roff_named_sp" );
+	if ( clip < 0 || !jkx::RoffTrackValid( frames, interval, arena ) ||
 		 ( arena || campaignTrack ? !named : ( !validClip || interval != 50 ) ) ) {
 		gameLocal.Warning( "JKX_ROFF_INVALID on '%s' (clip %d)", GetName( ), clip );
 		return 0;

@@ -42,8 +42,8 @@ constexpr int RoffEndSample( int frames, bool arena ) {
 	return arena ? frames : frames - 1;
 }
 
-constexpr bool RoffTrackValid( int frames, int interval ) {
-	return frames >= 2 && frames <= 512 && interval >= 50 && interval <= 1000;
+constexpr bool RoffTrackValid( int frames, int interval, bool arena = false ) {
+	return frames >= ( arena ? 1 : 2 ) && frames <= 512 && interval >= 50 && interval <= 1000;
 }
 
 constexpr int RoffLoop( const char *note ) {

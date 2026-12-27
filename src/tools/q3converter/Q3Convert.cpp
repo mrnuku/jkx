@@ -1087,20 +1087,26 @@ struct campaignRunContext_t {
 };
 
 // CROFFSystem::Cache tries the exact archive member first, then scripts/<stem>.rof.
-static bool CacheArenaRoff( assetSet_t &assets, uint64_t &work, idList<flightClip_t> &tracks, const char *path ) {
+static bool CacheArenaRoff( assetSet_t &assets, uint64_t &work, idList<flightClip_t> &tracks, const char *path,
+							bool academy ) {
 	if ( !path || !*path || strlen( path ) >= 128 || strstr( path, ".." ) ||
 		 strspn( path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-" ) != strlen( path ) ) {
 		return false;
 	}
 	for ( int i = 0; i < tracks.Num( ); ++i ) {
 		const flightClip_t &track = tracks[ i ];
-		if ( !track.name.Icmp( path ) ) {
+		// CROFFSystem::GetID keys the original operand even if two spellings
+		// ultimately resolve to the same PK3 member.
+		if ( !track.name.Cmp( path ) ) {
 			return true;
 		}
 	}
 	assetReference_t source;
 	idStr			 member = path;
 	if ( !assets.Find( member, source ) ) {
+		if ( !academy ) {
+			return false;
+		}
 		member = idStr( "scripts/" ) + path;
 		member.SetFileExtension( "rof" );
 		if ( !assets.Find( member, source ) ) {
@@ -1164,7 +1170,7 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 				if ( instruction.opcode == ravenIcarus::ID_PLAY ) {
 					icarusMember_t name;
 					if ( !script.ReadMember( instruction, 1, name ) ||
-						 !CacheArenaRoff( campaign.assets, campaign.work, *campaign.tracks, name.Text( ) ) ) {
+						 !CacheArenaRoff( campaign.assets, campaign.work, *campaign.tracks, name.Text( ), true ) ) {
 						common->Warning( "jkxQ3Convert: invalid arena motion in %s at %d", path, instruction.offset );
 						return false;
 					}
@@ -6159,7 +6165,7 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		scene.translated.Clear( false );
 		translatedCallback = WriteIcarusScriptWithRuns(
 			script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work, LoadCampaignIcarusRun,
-			&runContext, CollectCampaignSound, &soundContext, false, false, false, NULL,
+			&runContext, CollectCampaignSound, &soundContext, false, false, false, &scene.runners.motions,
 			&scene.runners.behaviorPrograms, &scene.runners.behaviorSources );
 	}
 	if ( !translatedCallback ) {
@@ -6274,8 +6280,10 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 	}
 	const int			   firstSound	   = scene.runners.sounds.Num( );
 	campaignSoundContext_t soundContext	   = { scene.assets, scene.sceneStem, scene.runners.sounds };
+	const int			   firstMotion	   = scene.runners.motions.Num( );
 	step = TranslateCallback( script, path, difficultyRunner, firstSound, soundContext, deferredCallback );
 	if ( step != STEP_NEXT ) {
+		scene.runners.motions.SetNum( firstMotion );
 		return step;
 	}
 	mapScriptRunner_t skip = { };
@@ -6283,6 +6291,7 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 	if ( skipSource ) {
 		step = ReadCallbackSkip( skipSource, skip, skipTranslated, firstSound, soundContext, deferredCallback );
 		if ( step != STEP_NEXT ) {
+			scene.runners.motions.SetNum( firstMotion );
 			return step;
 		}
 	}
@@ -6849,7 +6858,7 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, 
 			if ( entities.Find( i, "roffname" ) ) {
 				char path[ 128 ];
 				if ( !RunnerText( entities, i, "roffname", path, sizeof( path ) ) ||
-					 !CacheArenaRoff( assets, work, campaign.arenaRoffs, path ) ) {
+					 !CacheArenaRoff( assets, work, campaign.arenaRoffs, path, false ) ) {
 					common->Warning( "jkxQ3Convert: invalid Outcast trigger motion at entity %d", i );
 					return false;
 				}
@@ -6914,8 +6923,7 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
 			 &context, CollectCampaignSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
 			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse,
-			 outputNamespace.academy && !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms,
-			 &campaign.behaviorSources ) ) {
+			 !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms, &campaign.behaviorSources ) ) {
 		campaign.sounds.SetNum( firstSound );
 		campaign.motions.SetNum( firstMotion );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,

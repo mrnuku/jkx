@@ -549,6 +549,8 @@ struct DeclManager {
         if (type == DECL_MATERIAL && !std::strcmp(name, "jk3/controls/levelshots/yavin1b")) return &academy;
         if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk3/controls/menu_box_ingame") ||
             !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
+        if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_sp")) return &outcast;
+        if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk3/hud/controls_sp")) return &academy;
         return !std::strcmp(name, "jk2mp_roster") ? &outcast : !std::strcmp(name, "jk3mp_roster") ? &academy : nullptr;
     }
     bool insideLoad = false; std::vector<std::string> materials;
@@ -1440,6 +1442,38 @@ int main() {
         cvarSystemObject.strings["s_useEAXReverb"]="0";
         s.HandleRetainedSessionRequest(page,"jkEax");
         CHECK(page->state["audio.eax"]=="1");
+        idDict& options = (title == 2 ? declManagerObject.outcast : declManagerObject.academy).dict;
+        for (int id : {46,47,49,53,55}) {
+            const int count = id == 46 ? 7 : id == 55 ? 4 : 2;
+            options.Set(va("setup%d_count", id), std::to_string(count).c_str());
+            for (int i=0; i<count; ++i)
+                options.Set(va("setup%d_choice%d_value", id, i), std::to_string(i*(id==49?3:id==53?2:1)).c_str());
+        }
+        page->state["jk.option"]="0";
+        s.HandleRetainedSessionRequest(page,"jkOptions");
+        CHECK(page->state["jk.mix"]=="0" && page->state["jk.options"]=="1");
+        const std::function<void(int)> choose=[&](int row) {
+            page->state["jk.option"]=std::to_string(row);
+            s.HandleRetainedSessionRequest(page,"jkOptions");
+        };
+        cvarSystemObject.SetCVarInteger("d_slowmodeath", 0);
+        page->state["jk.optionTitle"]=std::to_string(5-title);
+        choose(-46);
+        CHECK(cvarSystemObject.GetCVarInteger("d_slowmodeath")==0);
+        page->state["jk.optionTitle"]=std::to_string(title);
+        choose(-46);
+        CHECK(cvarSystemObject.GetCVarInteger("d_slowmodeath")== (title==2 ? 1 : 6));
+        for (const char *key : {"cg_saberAutoThird","cg_footsteps","g_dismemberment"})
+            cvarSystemObject.SetCVarInteger(key,0);
+        choose(47); choose(55);
+        CHECK(cvarSystemObject.GetCVarInteger("cg_saberAutoThird")== (title==2));
+        CHECK(cvarSystemObject.GetCVarInteger("cg_footsteps")== (title==3));
+        cvarSystemObject.SetCVarInteger("ui_iscensored",1);
+        choose(49); CHECK(cvarSystemObject.GetCVarInteger("g_dismemberment")==0);
+        cvarSystemObject.SetCVarInteger("ui_iscensored",0);
+        choose(49); CHECK(cvarSystemObject.GetCVarInteger("g_dismemberment")==3);
+        cvarSystemObject.SetCVarInteger("g_subtitles",1);
+        choose(53); CHECK(cvarSystemObject.GetCVarInteger("g_subtitles")==2);
         page->state["jk.route"]=route;
         s.HandleRetainedSessionRequest(page,"settingsBack");
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
@@ -2243,7 +2277,34 @@ int main() {
                 CHECK(vars["g_teamForceBalance"] == "1" && vars["g_autoMapCycle"] == "1");
                 create->state["create.slot"] = "22"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_forceBasedTeams"] == "1" && create->state["create.draft.challengeAvailable"] == "0");
+                CHECK(create->state["create.draft.advanced"] == "0");
+                CHECK(create->state["create.draft.friendlyAvailable"] == "1");
+                vars["g_weaponDisable"] = "0";
+                create->state["create.slot"] = "30"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_weaponDisable"] == "65531");
                 fileSystemObject.maps.back().Set("title", "jk3");
+                vars["g_allowVote"] = "42"; vars["si_allowVoting"] = "0"; vars["g_weaponDisable"] = "0";
+                s.PublishRetainedCreateServer(create);
+                CHECK(create->state["create.draft.advanced"] == "1" && create->state["create.draft.friendlyAvailable"] == "1");
+                CHECK(vars["g_allowVote"] == "42" && vars["g_weaponDisable"] == "0");
+                create->state["create.slot"] = "30"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_weaponDisable"] == "524279");
+                create->state["create.slot"] = "33"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_allowVote"] == "42" && vars["si_allowVoting"] == "1");
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_allowVote"] == "42" && vars["si_allowVoting"] == "0");
+                create->state["create.slot"] = "35"; create->state["create.password"] = "invite";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["si_usePass"] == "1" && vars["g_password"] == "invite");
+                create->state["create.password"] = ""; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["si_usePass"] == "0" && vars["g_password"].empty());
+                create->state["create.slot"] = "40"; create->state["create.draft.rate"] = "64000";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["net_serverMaxClientRate"] == "64000" && vars["gui_configServerRate"] == "0");
+                declManagerObject.quickArt = false;
+                create->state["create.slot"] = "30"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(create->state["create.draft.advanced"] == "0" && vars["g_weaponDisable"] == "524279");
+                declManagerObject.quickArt = true;
                 vars["g_privateDuel"] = "1";
                 create->state["create.slot"] = "21"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_privateDuel"] == "0" && create->state["create.draft.alignmentAvailable"] == "1");
@@ -2253,6 +2314,10 @@ int main() {
                 create->state["create.slot"] = "27"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_forcePowerDisable"] == "262143" && create->state["create.draft.masteryValue"] == "Academy mastery 7");
                 fileSystemObject.maps.back().Set("Duel", "1"); vars["si_gameType"] = "Duel";
+                vars["g_duelWeaponDisable"] = "1"; create->state["create.slot"] = "30";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_duelWeaponDisable"] == "0" && vars["g_weaponDisable"] == "524279");
+                create->state["create.slot"] = "27";
                 vars["g_forcePowerDisable"] = "42";
                 s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_forcePowerDisable"] == "42" && create->state["create.draft.disableAvailable"] == "0");
@@ -6031,6 +6096,7 @@ def check_create_server(menu: str) -> None:
     policy = {ident: (control.get('masked', False), control.get('allowEmpty', False), control['maxBytes'])
               for ident, control in controls.items() if control['role'] == 'text'}
     assert policy == {'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
+                      'advanced-password': (True, True, 16),
                       'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16),
                       'create-map-search': (False, True, 31), 'cycle-save-name': (False, False, 40),
                       # the Create Server audit (30 November 2026)
@@ -6794,7 +6860,7 @@ def main() -> int:
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
-         'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
+         'jkOptions': 'jkOptions', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
     for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
         assert settings_document['actions'][verb] == audio_document['actions'][verb]
     for event in ('openSettingsPage', 'leaveSettingsPage', 'openSettingsHome'):
@@ -7184,6 +7250,8 @@ def main() -> int:
     presets_start = menu.index("// Weapon Arena's choices: si_weaponArena's tokens")
     create_presets = menu[presets_start:menu.index("// A setting's value as the page offers it.", presets_start)]
     bodies = [gate_functions, tables, campaign_page, weapon_order,
+              (ROOT / 'src/framework/CampaignOptions.h').read_text(encoding="utf-8").replace("#pragma once", ""),
+              function_body(menu, 'static void Session_CampaignOptions('),
               (ROOT / 'src/framework/ArenaDraft.h').read_text(encoding="utf-8").replace("#pragma once", ""),
               function_body(menu, 'static int Session_RetainedCreateGameType('), create_presets] + [function_body(menu, signature) for signature in (
         'static bool Session_RetainedHomePopup(', 'static const char *Session_RetainedHomeMissingPage(',

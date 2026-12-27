@@ -15,12 +15,17 @@ bool jkxNPC::CheckEnemiesInSpotlightJK3( ) {
 	trace_t trace;
 	gameLocal.TraceBounds( this, trace, eyes, eyes + forward * combat.visRange, idBounds( vec3_origin ).Expand( 2.0f ),
 						   MASK_OPAQUE | CONTENTS_BODY | CONTENTS_CORPSE, this );
+	// NPC_BSST_Patrol publishes the trace for CG_Player even when a script suppresses acquisition.
+	const float length = trace.fraction * combat.visRange;
+	spawnArgs.SetFloat( "spotlightDistance", length );
+	if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+		return false;
+	}
 	idEntity *hit = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 	if ( SpotlightEnemyJK3( *this, hit ) && IsAllowedTarget( hit ) ) {
 		return NoticeEnemy( *static_cast<idActor *>( hit ), DecisionDelay( 500, 2500 ) );
 	}
 
-	const float	   length	  = trace.fraction * combat.visRange;
 	const float	   vertical	  = spawnArgs.GetFloat( "vfov", "60" );
 	const float	   horizontal = HorizontalSightSP( spawnArgs );
 	const idAngles facing	  = forward.ToAngles( );

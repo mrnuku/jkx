@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Open Game Options from Classic campaign Setup to adjust crosshair, camera, subtitles and other gameplay preferences. Academy includes footstep settings.
+- Outcast hosts can change friendly fire, voting and saber-only play on the main host page. Academy hosts get an Advanced panel. Refresh both titles’ converted control labels.
+- Reconvert affected campaign maps for scripted moving props and Academy rocket trooper searchlights. Academy multiplayer NPCs now respect more weapon delays and stop firing when a script removes their weapon.
+
 - Adjust voices, music and effects directly in Classic campaign Setup. Sound Quality opens the engine's full audio options.
 - Classic hosts can configure Force mastery, power restrictions, team balance and automatic map cycling. Refresh the converted control labels for both games.
 - Reconvert affected maps for Outcast's animated train attachments and Academy's Vjun lightning. Academy multiplayer flamethrowers can now damage opposing NPCs that share an internal AI team.

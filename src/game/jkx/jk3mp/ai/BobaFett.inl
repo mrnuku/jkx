@@ -337,10 +337,20 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		 jkx::ProtectedTargetJK3MP( *this, target ) ) {
 		return;
 	}
-	const bool					   guided	 = rocket && !jk2::RandomInteger( gameLocal.random, 4 );
+	// Boba_FireDecide runs WeaponThink before changing a rocket to ALT.
+	// A subsequent script cancellation cannot refund the accepted shot.
+	const bool burst = spawnArgs.GetBool( "burstWeapon" );
+	jkx::ConsumeBurstJK3MP( spawnArgs,
+							{ burst ? spawnArgs.GetInt( "burstMin" ) : 0, burst ? spawnArgs.GetInt( "burstMax" ) : 0,
+							  spawnArgs.GetInt( "burstSpacing" ) } );
+	const bool guided = rocket && !jk2::RandomInteger( gameLocal.random, 4 );
 	// Boba switches the command to ALT alone when guiding a rocket.
 	if ( !guided ) {
 		CheckAttackScript( );
+		if ( health <= 0 || GetEnemy( ) != &target || target.health <= 0 ||
+			 weapon != jkxWeaponFire::Equipped( *this ) ) {
+			return;
+		}
 	}
 	const jkx::weaponFireProfile_t profile	 = jkxWeaponFire::Profile( *this, weapon, alternate || guided );
 	idVec3						   direction = aim - muzzle;
@@ -359,14 +369,4 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 	weaponPresentation.Fired( *this, *definition, alternate || guided, muzzle, direction.ToMat3( ) );
 	spawnArgs.SetInt( "bobaWeaponUntil",
 					  now + ( guided ? 500 + jk2::RandomInteger( gameLocal.random, 1001 ) : profile.fireTime ) );
-	int delay = spawnArgs.GetInt( "burstSpacing" );
-	if ( spawnArgs.GetBool( "burstWeapon" ) ) {
-		const int count		= spawnArgs.GetInt( "burstCount" );
-		const int remaining = count ? count - 1 : 3 + jk2::RandomInteger( gameLocal.random, 18 );
-		spawnArgs.SetInt( "burstCount", remaining );
-		if ( remaining ) {
-			delay = 0;
-		}
-	}
-	spawnArgs.SetInt( "shotTime", now + delay );
 }

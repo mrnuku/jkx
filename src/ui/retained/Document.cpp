@@ -1403,8 +1403,14 @@ private:
 						  "maximumValue", "step", "decimals", "orientation", "rainbow", "parts", "detail", "tooltip",
 						  "extensions" } );
 			else if (role == "choice") Fields(control,p,{"role","action","label","enabled","states","navigation","value","context","parts","visibleRows","options","optionCount","scrollbar","placementBounds","tooltip","extensions"});
-			else if (role == "number") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","exponent","integer","decimals","maxBytes","parts","tooltip","extensions"});
-			else if (role == "text") Fields(control,p,{"role","action","label","enabled","states","navigation","value","maxBytes","allowEmpty","masked","colorEscapes","parts","tooltip","extensions"});
+			else if ( role == "number" )
+				Fields( control, p,
+						{ "role", "action", "label", "enabled", "states", "navigation", "value", "minimum", "maximum",
+						  "exponent", "integer", "decimals", "maxBytes", "parts", "detail", "tooltip", "extensions" } );
+			else if ( role == "text" )
+				Fields( control, p,
+						{ "role", "action", "label", "enabled", "states", "navigation", "value", "maxBytes",
+						  "allowEmpty", "masked", "colorEscapes", "parts", "detail", "tooltip", "extensions" } );
 			else if ( role == "scrollbar" )
 				Fields( control, p,
 						{ "role", "label", "enabled", "states", "navigation", "viewport", "orientation", "lineStep",

@@ -10116,6 +10116,15 @@ static void TestRoffClip( ) {
 	Check( ReadRoffClip( noted, sizeof( noted ), clip, true ) && clip.notes.Num( ) == 2 && clip.notes[ 1 ].frame == 0 &&
 			   !strcmp( clip.notes[ 1 ].text, "loop 1" ) && clip.samples[ 2 ][ 2 ] == -103.0f,
 		   "Arena ROFF dropped a note or final delta" );
+	noted[ 88 ] = '\t';
+	Check( ReadRoffClip( noted, sizeof( noted ), clip, true ) && clip.notes.Num( ) == 2 &&
+			   !strcmp( clip.notes[ 0 ].text, "loop" ) && !strcmp( clip.notes[ 1 ].text, "loop 1" ),
+		   "Arena ROFF joined control-separated notetrack commands" );
+	PutInt( data + 8, 1 );
+	Check( !ReadRoffClip( data, 52, clip ) && ReadRoffClip( data, 52, clip, true ) && clip.frameCount == 1 &&
+			   clip.samples[ 1 ][ 2 ] == -4.0f,
+		   "One-frame arena ROFF did not apply its sole delta" );
+	PutInt( data + 8, 2 );
 	Check( !ReadRoffClip( noted, sizeof( noted ) - 1, clip, true ), "Unterminated ROFF note accepted" );
 	PutInt( noted + 48, 2 );
 	Check( !ReadRoffClip( noted, sizeof( noted ), clip, true ), "ROFF note range exceeded table" );
@@ -10360,7 +10369,17 @@ static void TestCampaignNamedRoff( ) {
 	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
 				   "owner.jkxStartNamedRoff( \"test/roffs/slide\" )" ) != NULL,
 		   "named ROFF did not run on the affected entity" );
+	testFile_t outcast;
+	motions.Clear( );
+	work = 4096;
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "prop", &outcast, result, failure, work,
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false, &motions ) &&
+			   motions.Num( ) == 1 && !strcmp( motions[ 0 ].receiver, "bridge" ) &&
+			   !strcmp( motions[ 0 ].path, "test/roffs/slide" ),
+		   "Outcast SP must bind named ROFFs outside crystal, hall and flight sequences" );
 	bytes[ path ] = bytes[ path + 1 ] = '.';
+	work							  = 4096;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
 			   !WriteIcarusScriptWithRuns( view, "scenes/start", "prop", NULL, result, failure, work,
 										   LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false,

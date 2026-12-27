@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "NativeInputDispatch.h"
 #include "ArenaDraft.h"
+#include "CampaignOptions.h"
 #include "Session_local.h"
 #include "SessionLoading.h"
 #include "UserStorage.h"
@@ -5777,11 +5778,14 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 	gui->SetStateBool( "create.draft.numeric", false );
 	gui->SetStateBool( "create.draft.duelChoice", false );
 	gui->SetStateBool( "create.draft.quick", false );
+	gui->SetStateBool( "create.draft.advanced", false );
 	gui->SetStateBool( "create.draft.duel", false );
 	gui->SetStateBool( "create.draft.siege", false );
 	gui->SetStateBool( "create.draft.switchAvailable", false );
-	const char *fieldsMP[] = { "challenge", "alignment", "holocrons", "balance",
-							   "rotation",	"mastery",	 "disable",	  "dualpowers" };
+	const char *fieldsMP[] = { "challenge", "alignment",  "holocrons", "balance",	"rotation",	 "mastery",
+							   "disable",	"dualpowers", "friendly",  "saberonly", "saberlock", "jointeam",
+							   "allowvote", "dedicated",  "password",  "pure",		"download",	 "minping",
+							   "maxping",	"maxrate",	  "reconnect" };
 	for ( const char *name : fieldsMP ) {
 		gui->SetStateBool( va( "create.draft.%sAvailable", name ), false );
 	}
@@ -5831,25 +5835,75 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			const bool	force	   = ( ffa && !cvarSystem->GetCVarInteger( "si_jkRules" ) ) || team || capture || duel;
 			const int	rules	   = cvarSystem->GetCVarInteger( "si_jkRules" );
 			const bool	holocrons  = !academy && ffa && rules == 1;
-			const bool	visible[]  = { ( ffa && !rules ) || holocrons || ( academy && team ),
-									   team || capture,
-									   holocrons,
-									   team || capture || siege,
-									   ffa || team || capture || duel || siege,
-									   force,
-									   force && !( academy && duel ),
-									   academy && duel };
-			const char *options[]  = { "g_privateDuel",		  "g_forceBasedTeams",	"g_maxHolocronCarry",
-									   "g_teamForceBalance",  "g_autoMapCycle",		"g_maxForceRank",
-									   "g_forcePowerDisable", "g_forcePowerDisable" };
+			// Advanced has no dependency on the optional bot roster. A partial
+			// menu import leaves the existing inline host controls in place.
+			bool advanced = academy && ( ffa || team || capture || duel || siege ) &&
+							declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_buttonback", false, true ) &&
+							declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_blendbox", false, true );
+			for ( int n = 0; advanced && n < 8; ++n ) {
+				const idStr token = va( "#str_%d", 91210932 + n );
+				const idStr text  = common->GetLanguageDict( )->GetString( token );
+				advanced		  = !text.IsEmpty( ) && text != token;
+				gui->SetStateString( va( "create.draft.advanced%d", n ), text );
+			}
+			gui->SetStateBool( "create.draft.advanced", advanced );
+			const bool visible[] = {
+				( ffa && !rules ) || holocrons || ( academy && team ),
+				team || capture,
+				holocrons,
+				team || capture || siege,
+				ffa || team || capture || duel || siege,
+				force,
+				force && !( academy && duel ),
+				academy && duel,
+				( advanced || !academy ) &&
+					( team || capture || siege || ( duel && cvarSystem->GetCVarBool( "si_powerDuel" ) ) ||
+					  ( !academy && ffa && rules == 2 ) ),
+				( advanced && !siege ) || ( !academy && ( team || capture || duel || ( ffa && rules != 2 ) ) ),
+				advanced,
+				advanced,
+				advanced || ( !academy && ( ffa || team || capture || duel ) ),
+				advanced,
+				advanced,
+				advanced,
+				advanced,
+				advanced,
+				advanced,
+				advanced,
+				advanced };
+			const char *options[] = { "g_privateDuel",
+									  "g_forceBasedTeams",
+									  "g_maxHolocronCarry",
+									  "g_teamForceBalance",
+									  "g_autoMapCycle",
+									  "g_maxForceRank",
+									  "g_forcePowerDisable",
+									  "g_forcePowerDisable",
+									  "si_teamDamage",
+									  duel ? "g_duelWeaponDisable" : "g_weaponDisable",
+									  "g_saberLocking",
+									  "g_teamAutoJoin",
+									  "g_allowVote",
+									  "net_serverMenuDedicated",
+									  NULL,
+									  "si_pure",
+									  NULL,
+									  NULL,
+									  NULL,
+									  NULL,
+									  NULL };
+			static_assert( sizeof( visible ) / sizeof( visible[ 0 ] ) == sizeof( fieldsMP ) / sizeof( fieldsMP[ 0 ] ) );
 			static_assert( sizeof( fieldsMP ) == sizeof( options ) );
 			for ( int row = 0; row < int( sizeof( fieldsMP ) / sizeof( fieldsMP[ 0 ] ) ); ++row ) {
 				if ( !visible[ row ] ) {
 					continue;
 				}
 				// Only Outcast imports the Holocron row and its Unlimited label.
-				const int	first	= row < 3 ? ( academy ? 91210917 : 90070908 ) + row * 2
-											  : ( academy ? 91210921 : 90070915 ) + ( row - 3 ) * 2;
+				const int	first	= row >= 8	? ( academy		? 91210940 + ( row - 8 ) * 2
+													: row == 12 ? 90070927
+																: 90070923 + ( row - 8 ) * 2 )
+									  : row < 3 ? ( academy ? 91210917 : 90070908 ) + row * 2
+												: ( academy ? 91210921 : 90070915 ) + ( row - 3 ) * 2;
 				const idStr caption = va( "#str_%d", first );
 				const idStr help	= va( "#str_%d", first + 1 );
 				const idStr label	= common->GetLanguageDict( )->GetString( caption );
@@ -5860,7 +5914,44 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 				const char *key	 = options[ row ];
 				const int	slot = 21 + row;
 				idStr		value;
-				if ( row == 2 ) {
+				if ( row == 19 ) {
+					if ( change == slot ) {
+						const int rate = gui->State( ).GetInt( "create.draft.rate", "-1" );
+						if ( rate > 0 && rate <= 999999 ) {
+							// A manual maximum must survive the preset calculation at launch.
+							cvarSystem->SetCVarInteger( "gui_configServerRate", 0 );
+							cvarSystem->SetCVarInteger( "net_serverMaxClientRate", rate );
+						}
+					}
+					gui->SetStateInt( "create.draft.rate", cvarSystem->GetCVarInteger( "net_serverMaxClientRate" ) );
+				} else if ( !key ) {
+					// Password and rate use native fields. Do not copy credentials
+					// into a display string or synthesize missing network settings.
+					value = "";
+				} else if ( row == 9 ) {
+					// uiScript weaponDisable fills every bit except WP_SABER.
+					bool enabled = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarInteger( key ) != 0 : duel;
+					if ( change == slot ) {
+						enabled			  = !enabled;
+						const int weapons = ( 1 << ( academy ? 19 : 16 ) ) - 1;
+						const int saber	  = 1 << ( academy ? 3 : 2 );
+						cvarSystem->SetCVarInteger( key, enabled ? weapons & ~saber : 0, CVAR_ARCHIVE );
+					}
+					value = common->GetLanguageDict( )->GetString( enabled ? "#str_42501" : "#str_42502" );
+				} else if ( row == 12 ) {
+					// AllowVoteMP also checks Q4's master switch. Keep a custom
+					// OpenJK ballot mask across an off/on cycle.
+					const int mask	  = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarInteger( key ) : -1;
+					bool	  enabled = mask && cvarSystem->GetCVarBool( "si_allowVoting" );
+					if ( change == slot ) {
+						enabled = !enabled;
+						if ( enabled && !mask ) {
+							cvarSystem->SetCVarInteger( key, -1, CVAR_ARCHIVE );
+						}
+						cvarSystem->SetCVarBool( "si_allowVoting", enabled, CVAR_ARCHIVE );
+					}
+					value = common->GetLanguageDict( )->GetString( enabled ? "#str_42501" : "#str_42502" );
+				} else if ( row == 2 ) {
 					const idStr unlimited = common->GetLanguageDict( )->GetString( "#str_90070914" );
 					if ( unlimited.IsEmpty( ) || unlimited == "#str_90070914" ) {
 						continue;
@@ -5909,7 +6000,8 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 						cvarSystem->SetCVarInteger( key, jkx::ArenaForceMask( academy, duel, choice ), CVAR_ARCHIVE );
 					}
 				} else {
-					bool enabled = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarBool( key ) : row == 0;
+					bool enabled =
+						*cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarBool( key ) : ( row == 0 || row == 10 );
 					if ( change == slot ) {
 						enabled = !enabled;
 						cvarSystem->SetCVarBool( key, enabled, CVAR_ARCHIVE );
@@ -11321,6 +11413,73 @@ bool idSessionLocal::OpenRetainedSettingsPage( const char *section ) {
 #endif
 }
 
+// Resolve the displayed value from the converted multi list. Raven's
+// Item_Multi_FindCvarByValue steps from entry zero for an unknown cvar.
+// Opening the menu alone must never replace a custom value.
+static void Session_CampaignOptions( idUserInterface *gui, bool academy, int request ) {
+	const idDeclEntityDef *decl = static_cast<const idDeclEntityDef *>(
+		declManager->FindType( DECL_ENTITYDEF, academy ? "jk3/hud/controls_sp" : "jk2/hud/controls_sp", false, true ) );
+	if ( !decl ) {
+		return;
+	}
+	const idDict &page	   = decl->dict;
+	const bool	  censored = cvarSystem->GetCVarBool( "ui_iscensored" );
+	const int	  delta	   = academy && request < 0 ? -1 : 1;
+	gui->SetStateBool( "jk.censored", censored );
+	for ( int row = 44; row <= 55; ++row ) {
+		const bool	change = request == row || request == -row;
+		const idStr field  = va( "jk.choice%d", row );
+		if ( row == 51 ) {
+			const char *language = cvarSystem->GetCVarString( "sys_lang" );
+			int			current	 = 0;
+			for ( int i = 0; i < jkx::SetupLanguageCount; ++i ) {
+				if ( !idStr::Icmp( language, jkx::setupLanguages[ i ] ) ) {
+					current = i;
+					break;
+				}
+			}
+			if ( change ) {
+				if ( !academy && cvarSystem->GetCVarBool( "ui_hidelang" ) ) {
+					current = current == 0 ? jkx::SetupLanguageCount - 1 : 0;
+				} else {
+					current = ( current + delta + jkx::SetupLanguageCount ) % jkx::SetupLanguageCount;
+				}
+				cvarSystem->SetCVarString( "sys_lang", jkx::setupLanguages[ current ] );
+				cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "reloadLanguage\n" );
+			}
+			gui->SetStateInt( field, current );
+			continue;
+		}
+		const char *option = jkx::CampaignOptionName( row, academy, censored );
+		if ( !option ) {
+			continue;
+		}
+		const int current = jkx::CampaignOptionValue( row, cvarSystem->GetCVarInteger( option ) );
+		const int count	  = page.GetInt( va( "setup%d_count", row ) );
+		if ( count < 1 || count > 7 ) {
+			gui->SetStateInt( field, -1 );
+			continue;
+		}
+		int index = -1;
+		for ( int i = 0; i < count; ++i ) {
+			if ( page.GetInt( va( "setup%d_choice%d_value", row, i ) ) == current ) {
+				index = i;
+				break;
+			}
+		}
+		if ( change ) {
+			const int	next  = ( Max( index, 0 ) + delta + count ) % count;
+			const idStr key	  = va( "setup%d_choice%d_value", row, next );
+			const int	value = page.GetInt( key );
+			if ( page.FindKey( key ) && jkx::CampaignOptionAllowed( row, value ) ) {
+				cvarSystem->SetCVarInteger( option, value );
+				index = next;
+			}
+		}
+		gui->SetStateInt( field, index );
+	}
+}
+
 /*
 ===============
 idSessionLocal::HandleRetainedSettingsPageRequest
@@ -11342,7 +11501,25 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	const int setupTitle = gui->State( ).GetInt( "jk.setup" );
 	if ( setupTitle == 2 || setupTitle == 3 ) {
+		if ( !idStr::Icmp( request, "jkOptions" ) ) {
+			const int row = gui->State( ).GetInt( "jk.option" );
+			if ( row && ( !gui->State( ).GetBool( "jk.options" ) ||
+						  gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {
+				return;
+			}
+			gui->SetStateBool( "jk.mix", false );
+			gui->SetStateBool( "jk.options", true );
+			Session_CampaignOptions( gui, setupTitle == 3, row );
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+													: row			? "sound/jk3/interface/button1"
+																	: "jk3/hud_select" );
+			}
+			gui->StateChanged( common->GetPresentationTime( ) );
+			return;
+		}
 		if ( !idStr::Icmp( request, "jkMixer" ) ) {
+			gui->SetStateBool( "jk.options", false );
 			gui->SetStateBool( "jk.mix", true );
 			PublishRetainedAudio( gui );
 			if ( menuSoundWorld ) {
@@ -11371,6 +11548,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "settingsBack" ) ) {
 		gui->SetStateBool( "jk.mix", false );
+		gui->SetStateBool( "jk.options", false );
 		if ( MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::curr", 0 ) &&
 				MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::active", 0 ) ) {
 			// The legacy menu never left home: the home comes back as from any
@@ -11419,6 +11597,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "settingsDefaults" ) ) {
 		gui->SetStateBool( "jk.mix", false );
+		gui->SetStateBool( "jk.options", false );
 		// The stock dialog's YES: every setting and binding to its default,
 		// and the sound system restarted.
 		HandleMainMenuCommands( "exec cvar_restart ; resetdefaults ; exec s_restart" );
@@ -11434,6 +11613,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		return;
 	}
 	const int campaign = gui->State( ).GetInt( "jk.setup" );
+	gui->SetStateBool( "jk.options", false );
 	if ( chosen->dest != 36 ) {
 		gui->SetStateBool( "jk.mix", false );
 	}
@@ -13311,8 +13491,14 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( ( slot >= 17 && slot <= 28 ) || slot == -17 || slot == -23 || slot == -26 || slot == -28 ) {
+		if ( ( slot >= 17 && slot <= 36 ) || slot == 40 || slot == -17 || slot == -23 || slot == -26 || slot == -28 ) {
 			PublishArenaSlots( gui, slot );
+			if ( slot == 35 && gui->State( ).GetBool( "create.draft.passwordAvailable" ) ) {
+				const idStr password = Session_RetainedCreateText( gui, "create.password", 16 );
+				cvarSystem->SetCVarString( "g_password", password.c_str( ),
+										   Session_RetainedCreateArchiveFlags( "g_password" ) );
+				cvarSystem->SetCVarBool( "si_usePass", !password.IsEmpty( ) );
+			}
 			PublishRetainedCreateServer( gui );
 		} else if ( slot && slot >= -16 && slot <= 16 ) {
 			PublishArenaSlots( gui, slot );

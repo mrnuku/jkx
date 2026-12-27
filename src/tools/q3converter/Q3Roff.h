@@ -117,7 +117,7 @@ inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<Frame
 	const uint32_t frames	= ReadLittleUInt32( data + 8 );
 	const uint32_t interval = ReadLittleUInt32( data + 12 );
 	const uint32_t count	= ReadLittleUInt32( data + 16 );
-	if ( frames < 2 || frames > FrameLimit || interval < 50 || interval > 1000 || count > 4096 ) {
+	if ( frames < ( arena ? 1u : 2u ) || frames > FrameLimit || interval < 50 || interval > 1000 || count > 4096 ) {
 		return false;
 	}
 	int cursor = 20 + int( frames ) * 32;
@@ -129,7 +129,7 @@ inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<Frame
 		const int start = cursor;
 		while ( cursor < size && data[ cursor ] ) {
 			const unsigned char c = data[ cursor++ ];
-			if ( c == '"' || ( c < 32 && c != '\n' && c != '\r' && c != '\t' ) || cursor - start > 1023 ) {
+			if ( c == '"' || ( !arena && c < 32 && c != '\n' && c != '\r' && c != '\t' ) || cursor - start > 1023 ) {
 				return false;
 			}
 		}
@@ -155,7 +155,12 @@ inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<Frame
 		for ( uint32_t i = 0; i < length; ++i ) {
 			const char *line = reinterpret_cast<const char *>( data + notes[ first + i ] );
 			while ( *line ) {
-				const int n = int( strcspn( line, "\r\n" ) );
+				// MP ProcessNote separates commands on every control character.
+				int n = 0;
+				while ( line[ n ] && line[ n ] != '\r' && line[ n ] != '\n' &&
+						( !arena || static_cast<unsigned char>( line[ n ] ) >= ' ' ) ) {
+					++n;
+				}
 				if ( n ) {
 					if ( clip.notes.Num( ) >= 4096 || n >= 256 ) {
 						return false;
@@ -169,7 +174,9 @@ inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<Frame
 					clip.notes.Append( entry );
 				}
 				line += n;
-				line += strspn( line, "\r\n" );
+				if ( *line ) {
+					++line;
+				}
 			}
 		}
 		for ( int axis = 0; axis < 6; ++axis ) {

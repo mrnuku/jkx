@@ -2,6 +2,11 @@
 #include "src/game/client/EffectLifetime.h"
 #include "src/bse/CameraShake.h"
 #include "src/game/jkx/weapon/Terminal.h"
+#include "src/game/jkx/jk3sp/ai/Spotlight.h"
+
+static_assert( jkx::RocketSpotlightRadius( 0 ) == 128 );
+static_assert( jkx::RocketSpotlightRadius( 513.5f ) == 513.5f );
+static_assert( jkx::RocketSpotlightRadius( 2048 ) == 1024 );
 
 static_assert( openq4::EffectStartMsec( 234, true, true ) == 235 );
 static_assert( openq4::EffectStartMsec( -1, true, true ) == -1 );

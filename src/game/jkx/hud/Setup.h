@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../framework/CampaignOptions.h"
 
 namespace jkx {
 // PC menus index r_mode differently from native Q4. Never interpret
@@ -50,11 +51,6 @@ struct videoDraft_t {
 };
 
 constexpr int		  SetupRows			 = 63;
-constexpr const char *setupLanguages[]	 = { "english", "french",	 "german",	  "spanish",  "italian",
-											 "polish",	"russian",	 "brazilian", "czech",	  "hungarian",
-											 "turkish", "ukrainian", "korean",	  "japanese", "chinese" };
-constexpr int		  SetupLanguageCount = sizeof( setupLanguages ) / sizeof( setupLanguages[ 0 ] );
-
 // Menu_SetNextCursorItem follows itemDef order. The stable row numbers
 // describe actions, independent of where a title puts them on the page.
 constexpr int SetupFocusStep( const int *order, int count, int current, int direction ) {

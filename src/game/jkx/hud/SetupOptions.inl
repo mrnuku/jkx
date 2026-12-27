@@ -3,6 +3,10 @@
 static idCVar *SetupOptionCVar( int row ) {
 	const bool arena   = gameLocal.isMultiplayer;
 	const bool academy = gameLocal.gameTitle == GAME_JK3;
+	if ( !arena && row >= 44 ) {
+		const char *name = CampaignOptionName( row, academy, cvarSystem->GetCVarBool( "ui_iscensored" ) );
+		return name ? cvarSystem->Find( name ) : nullptr;
+	}
 	switch ( row ) {
 		case 36:
 			return cvarSystem->Find( "r_gamma" );
@@ -22,21 +26,10 @@ static idCVar *SetupOptionCVar( int row ) {
 		case 44:
 			return cvarSystem->Find( "cg_drawCrosshair" );
 		case 45:
-			return cvarSystem->Find( arena ? "cg_drawCrosshairNames" : "cg_crosshairIdentifyTarget" );
-		case 46:
-			return arena ? nullptr : cvarSystem->Find( "d_slowmodeath" );
-		case 47:
-			return arena || academy ? nullptr : cvarSystem->Find( "cg_saberAutoThird" );
-		case 48:
-			return arena ? nullptr : cvarSystem->Find( "cg_gunAutoFirst" );
-		case 49:
-			return arena || cvarSystem->GetCVarBool( "ui_iscensored" ) ? nullptr
-																	   : cvarSystem->Find( "g_dismemberment" );
+			return cvarSystem->Find( "cg_drawCrosshairNames" );
 		case 61:
 		case 50:
 			return cvarSystem->Find( "ui_disableWeaponSway" );
-		case 53:
-			return arena ? nullptr : cvarSystem->Find( "g_subtitles" );
 		case 55:
 			return academy ? cvarSystem->Find( "cg_footsteps" ) : nullptr;
 		case 56:
@@ -62,6 +55,10 @@ bool ReadSetupOption( int row, float &value ) {
 		return false;
 	}
 	const int current = option->GetInteger( );
+	if ( !gameLocal.isMultiplayer && row >= 44 ) {
+		value = CampaignOptionValue( row, current );
+		return true;
+	}
 	switch ( row ) {
 		case 36:
 			value = idMath::ClampFloat( 0.0f, 1.0f, ( option->GetFloat( ) - 0.5f ) / 2.5f );
@@ -74,15 +71,8 @@ bool ReadSetupOption( int row, float &value ) {
 			break;
 		}
 		case 38:
-		case 46:
-		case 53:
 		case 55:
-			// Preserve custom values. The shipped subtitle lists even
-			// comment out All Voiceovers (1), the native default.
 			value = current;
-			break;
-		case 49:
-			value = current > 0 ? 3.0f : 0.0f;
 			break;
 		case 59:
 			value = current == 1 ? 1.0f : 0.0f;
@@ -118,22 +108,8 @@ bool SetSetupOption( int row, float value ) {
 		}
 		return true;
 	}
-	int maximum = 1;
-	switch ( row ) {
-		case 38:
-		case 53:
-			maximum = 2;
-			break;
-		case 46:
-			maximum = 6;
-			break;
-		case 49:
-		case 55:
-			maximum = 3;
-			break;
-	}
-	if ( value < 0 || value > maximum || value != int( value ) ||
-		 ( ( row == 49 || row == 53 ) && value != 0 && value != maximum ) ) {
+	if ( value < 0 || value > 6 || value != int( value ) ||
+		 ( row == 38 ? value > 2 : !CampaignOptionAllowed( row, int( value ) ) ) ) {
 		return false;
 	}
 	option->SetInteger( int( value ) );

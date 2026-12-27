@@ -1215,6 +1215,48 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_FRONT ].Append( "MENUS_FORCE_POWERS_TITLE" );
 		labels[ CONTROL_FRONT ].Append( "MENUS_FORCE_POWERS_TITLE_DESC" );
 		labels[ CONTROL_FRONT ].Append( "MENUS_LIMITED" );
+		// advancedcreateserver.menu uses the same CONTROL_FRONT bank as its opener.
+		labels[ CONTROL_FRONT ].Append( "MENUS_ADVANCED" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_UPDATE_ADVANCED_SERVER" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_DONE" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_GO_BACK_TO_STANDARD_SETTINGS" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SERVER_RULES" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_COMBAT_RULES" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_ADV_GAME_RULES" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_CONNECTION_RULES" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_FRIENDLY_FIRE" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_WHEN_ON_IT_MEANS_TEAMMATES" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_LIGHTSABER_ONLY" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SABER_ONLY_INFO" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SABERLOCKING" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SABERLOCKING_DESC" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_AUTO_JOIN" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SET_TO_ON_TO_HAVE_PLAYERS" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_ENABLE_VOTING" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_THIS_ALLOWS_PLAYERS_TO" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_DEDICATED_SERVER" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_A_DEDICATED_SERVER_IS" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_PASSWORD_1" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SETS_PASSWORD_FOR_YOUR" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_PURE_SERVER" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_CLIENT_MUST_HAVE_EXACT" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_AUTO_DOWNLOAD" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_CLIENTS_CAN_DOWNLOAD" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_MINIMUM_PING" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_FASTEST_CLIENT_ALLOWED" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_MAXIMUM_PING" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SLOWEST_CLIENT_ALLOWED" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_MAX_RATE" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_DATA_TRANSFER_RATE_TO" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_RECONNECT_LIMIT" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_MINIMUM_TIME_ALLOWED" );
+	} else {
+		labels[ CONTROL_FRONT ].Append( "MENUS0_FRIENDLY_FIRE" );
+		labels[ CONTROL_FRONT ].Append( "MENUS0_WHEN_ON_IT_MEANS_TEAMMATES" );
+		labels[ CONTROL_FRONT ].Append( "MENUS2_LIGHTSABER_ONLY" );
+		labels[ CONTROL_FRONT ].Append( "MENUS3_SABER_ONLY_INFO" );
+		labels[ CONTROL_FRONT ].Append( "MENUS0_ENABLE_VOTING" );
+		labels[ CONTROL_FRONT ].Append( "MENUS0_THIS_ALLOWS_PLAYERS_TO" );
 	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];

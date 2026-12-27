@@ -651,7 +651,8 @@ static bool ExportInstalledEffects( const char *base, assetSet_t &assets ) {
 		 !ExportEmplaced( base, NULL, false, false, assets, work, output, owned ) ||
 		 !ExportInstalledTurret( base, assets, work, output, owned ) ||
 		 ( parent.recipeAcademy && !ExportEmplaced( base, NULL, true, false, assets, work, output, owned ) ) ||
-		 ( parent.recipeAcademy && !ExportCampaignBreath( assets, work, output, owned ) ) ) {
+		 ( parent.recipeAcademy && !ExportCampaignBreath( assets, work, output, owned ) ) ||
+		 ( parent.recipeAcademy && !ExportRocketSpotlight( assets, work, output, owned ) ) ) {
 		common->Warning( "jkxQ3Convert: could not export %s campaign effects", job.output.assets );
 		return false;
 	}

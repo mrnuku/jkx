@@ -33,6 +33,19 @@ static void TestIcarusWait( ) {
 	Check( flush && strstr( flush, "owner.useNamedTarget( \"resume\"" ),
 		   "FLUSH bypassed its wait or discarded the continuation" );
 
+	for ( int variant = 0; variant < 2; ++variant ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, 8, ID_SOUND, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+		offset = AddCameraFixtureText( bytes, offset, variant ? "sound/effects/null.wav" : "sound/null.wav" );
+		testFile_t silence;
+		Check( view.Open( bytes, offset, bspSettings_t( ), variant != 0 ) &&
+				   WriteIcarusScript( view, "silence", &silence, result ),
+			   "campaign voice cancellation required a separate sound dependency" );
+		silence.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( silence.bytes.Ptr( ) ), "owner.stopSound( 1, 0 );" ),
+			   "silent voice did not replace the active line" );
+	}
+
 	// Academy skip scripts insert a voice stop before severing the prior
 	// return chain. The outer actor still waits for the fade and ends the level.
 	offset = AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );

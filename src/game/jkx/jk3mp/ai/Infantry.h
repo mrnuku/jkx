@@ -94,6 +94,10 @@ constexpr int InfantryBurstLeftJK3MP( infantryBurstMP_t burst, int count, int ro
 
 constexpr infantryBurstMP_t InfantryBurstJK3MP( weapon_t weapon, bool alternate, int skill ) {
 	switch ( weapon ) {
+		case weapon_t::WP_SABER:
+			return { 0, 0, 0 };
+		case weapon_t::WP_BOWCASTER:
+			return { 0, 0, skill == 0 ? 1000 : skill == 1 ? 750 : 500 };
 		case weapon_t::WP_DISRUPTOR:
 			return { 0, 0, alternate ? 2500 - skill * 500 : 1000 };
 		case weapon_t::WP_THERMAL:
@@ -115,6 +119,19 @@ constexpr infantryBurstMP_t InfantryBurstJK3MP( weapon_t weapon, bool alternate,
 		default:
 			return { 0, 0, 1000 };
 	}
+}
+
+// ShootThink uses shotTime to pace a burst. NPC_AttackDebounceForWeapon
+// keeps the weapon raised for the full pause even on intermediate shots.
+struct arenaShotTiming_t {
+	int count;
+	int shotTime;
+	int attackDebounceTime;
+};
+
+constexpr arenaShotTiming_t ArenaShotTimingJK3MP( infantryBurstMP_t burst, int remaining, int roll, int now ) {
+	const int count = InfantryBurstLeftJK3MP( burst, remaining, roll );
+	return { count, count ? now : now + burst.spacing, now + burst.spacing };
 }
 
 constexpr float InfantryChestJK3MP( float maximum, bool walker ) {

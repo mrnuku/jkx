@@ -68,6 +68,7 @@ struct runnerStage_t {
 	float		  nearEnd[ 2 ]	  = { };
 	runnerCurve_t nearCurve;
 	bool		  ring			  = false;
+	bool		  oriented		  = false;
 	float angles[ 6 ]	  = { };
 	float angleDelta[ 6 ] = { };
 	idStr		  refs[ 6 ];
@@ -380,7 +381,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
 							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
-							 bool rings = false ) {
+							 bool rings = false, bool oriented = false ) {
 	num = 0;
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -426,7 +427,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.line	= directed && !type.Icmp( "line" );
 		bossShape_t shape;
 		stage.ring		  = rings && !type.Icmp( "cylinder" );
-		const bool sprite = stage.line || stage.ring || !type.Icmp( "particle" );
+		stage.oriented	  = oriented && !type.Icmp( "orientedParticle" );
+		const bool sprite = stage.line || stage.ring || stage.oriented || !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
 			   !sprite ) ||
 			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL ) ) {

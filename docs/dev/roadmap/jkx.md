@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL403.** [Campaign options and advanced host](../jkx-presentation-source-inventory.md#xl403-campaign-options-and-advanced-host) covers the two Classic campaign option layouts, inline Outcast host controls and Academy Advanced. Named ROFF dependencies, arena sample and note handling, rocket patrol lighting and NPC firing timing share this qualification group. Check the controls in-game, patrol lighting after a fresh export, multiplayer replication and scripted interruptions in the grouped live run.
+
 **XL402.** [Campaign sound and arena options](../jkx-presentation-source-inventory.md#xl402-campaign-sound-and-arena-options) includes SP skeletal train playback, scaled cylinder detail, Vjun effects and Academy arena flame damage. Release and retained UI, BSE, RBSP, combat and Raven text fixtures passed. Group live mixer, host, cart, glider, reflector, generator and Fett checks after fresh exports.
 
 **XL401.** [Arena settings and scripted props](../jkx-presentation-source-inventory.md#xl401-arena-settings-and-scripted-props) covers Classic host options, externally animated breakables, ignition, generator rings and vehicle lights. Release, retained UI, BSE, combat and native converter checks passed. Verify refreshed media, session settings and prop playback in grouped play.

@@ -5000,8 +5000,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				continue;
 			}
 			const int clipIndex = BoundRoffClipIndex( script, instruction, blocks, count );
-			if ( ( !taskBody || group ) && clipIndex < 0 && script.AcademySource( ) && runs && runs->Num( ) &&
-				 ( *runs )[ 0 ].motions ) {
+			if ( ( !taskBody || group ) && clipIndex < 0 && runs && runs->Num( ) && ( *runs )[ 0 ].motions ) {
 				const char			*path	  = ArenaRoffName( script, instruction );
 				const scriptBlock_t *receiver = NULL;
 				for ( int i = count - 1; i >= 0; --i ) {
@@ -5016,6 +5015,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idList<icarusRoffRequest_t> &requests = *( *runs )[ 0 ].motions;
 				if ( !receiver || receiver->receiverParm || receiver->receiverVariable || !path || instruction.flags ||
 					 requests.Num( ) >= 64 || path[ 0 ] == '/' ||
+					 strlen( path ) >= sizeof( icarusRoffRequest_t::path ) ||
+					 strlen( receiver->name ) >= sizeof( icarusRoffRequest_t::receiver ) ||
 					 strspn( path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/-" ) !=
 						 strlen( path ) ) {
 					return false;
@@ -5430,8 +5431,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const icarusSoundMode_t mode		= arena		  ? ICARUS_SOUND_ARENA
 												  : announcer ? ICARUS_SOUND_GLOBAL
 															  : VoiceSoundMode( channel.Text( ) );
-			if ( !arena && script.AcademySource( ) && !taskBody && voice &&
-				 AsciiEqual( sample.Text( ), "sound/null.wav" ) ) {
+			// Both SP games replace the current voice with a silent sample during
+			// cleanup. Keep real playback inside tasks which can wait for it.
+			if ( !arena && !taskBody && voice &&
+				 ( AsciiEqual( sample.Text( ), "sound/null.wav" ) ||
+				   AsciiEqual( sample.Text( ), "sound/effects/null.wav" ) ) ) {
 				if ( !ScriptWrite( file, "\towner.stopSound( 1, 0 );\n", result ) ) {
 					return false;
 				}
