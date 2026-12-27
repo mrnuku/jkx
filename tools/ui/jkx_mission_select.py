@@ -20,6 +20,12 @@ def mission_select_document() -> dict:
             if size and axis == "h":
                 doc.bind(name + ".line", name, "line-height", length)
         tint = [S(doc.number(name + "_" + channel, 1)) for channel in "rgba"]
+        if name == "briefingPanel":
+            props.update({"background-color": ui.colour(white), "border-width": ui.length(u(1)),
+                          "box-sizing": ui.keyword("border-box"),
+                          "border-color": ui.colour([0, 0, .8, 1])})
+            doc.bind(name + ".tint", name, "background-color", tint)
+            return ui.group(name, props, [])
         doc.bind(name + ".tint", name, "color" if size else "image-color", tint)
         if size:
             left = name.startswith(("row", "line")) or name in ("planet", "primaryLeft", "backLeft")
@@ -47,7 +53,7 @@ def mission_select_document() -> dict:
 
     layers = [slot(name) for name in ("background", "grid", "trim", "frame", "panel", "stars", "galaxy", "closeStars")]
     layers.extend(slot(f"marker{i}") for i in range(5))
-    layers.extend((slot("planetFrame"), slot("glow"), slot("activeMarker")))
+    layers.extend((slot("planetFrame"), slot("briefingPanel"), slot("glow"), slot("activeMarker")))
     for i in range(8):
         layers.extend((slot(f"hex{i}"), slot(f"power{i}")))
     layers.extend((slot("title", 16), slot("heading", 16)))
@@ -55,7 +61,7 @@ def mission_select_document() -> dict:
     layers.append(slot("planet", 12.8))
     layers.extend(slot(f"stat{i}", 11.84) for i in range(22))
     layers.extend(slot(name, 12.8) for name in ("secrets", "saberUse", "forceUse", "nextButton", "backLeft"))
-    layers.extend(slot(name, 11.2) for name in ("primary", "secondary", "primaryLeft"))
+    layers.extend(slot(name, 11.2) for name in ("primary", "primaryLeft"))
     layers.extend(slot(f"line{i}", 12.48) for i in range(16))
     layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb", "scanlines"))
     layers.extend((slot("failure", 12.8), slot("pointer")))

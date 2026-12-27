@@ -2097,9 +2097,17 @@ struct selectionView_t {
 						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite,
 						   tier == 1 || ( tier == 0 && index == 0 ) ? 18 : 0, 8 );
 				if ( TierItemVisible( layout, state, page, "nextscreen_button" ) ) {
-					Button( layout.GetVec4( group + "nextscreen_button" ), "menu_NEXT", cursor == 0 );
+					// All three tiers use a wide, left-aligned text button. Its
+					// right edge extends beyond the canvas and it has no glow.
+					idVec4 next = layout.GetVec4( group + "nextscreen_button" );
+					next.x += 8;
+					Caption( "primaryLeft", next, Localized( strings, "menu_NEXT" ),
+							 cursor == 0 ? focusColor : menuGold, .7f, false );
 				}
 				return;
+			}
+			if ( missionMenu ) {
+				Publish( "briefingPanel", layout.GetVec4( group + "briefing_background" ), idVec4( 0, 0, .35f, .7f ) );
 			}
 			Paragraph( layout.GetVec4( group + "briefing_text" ),
 					   Localized( strings, va( "briefing_%s", state.GetString( "selection_map" ) ) ), colorWhite, 18,

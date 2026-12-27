@@ -37,6 +37,55 @@ def check_briefings():
         print(language, len(keys), "briefings")
 
 
+def check_mission_frames(fields, paths):
+    """Require the authored layers even when an import silently omits both key and material."""
+    for group in ("summary", "tier1", "tier2", "tier3"):
+        layers = {"background": ("0 0 640 480", "mission_back"),
+                  "eyecandy1": ("17 309 357 153", "mission_bottomleft_grid"),
+                  "botlf": ("0 300 80 180", "mission_bottom_left")}
+        if group == "summary":
+            layers["static"] = ("396 314 175 120", "static")
+        else:
+            layers.update(starfield=("20 20 600 256", "star_field"),
+                          stars_close=("20 20 600 256", "star_field_zoom"),
+                          galaxy=("64 20 512 256", "mission_galaxy"))
+            # The item border shifts the fill one unit inside the text rectangle.
+            for item, rect in (("briefing_background", "43 315 320 114"), ("briefing_text", "42 314 320 114"),
+                               ("nextscreen_button", "530 440 172 24")):
+                if fields[f"{group}_{item}"] != rect:
+                    raise ValueError(f"Incorrect {group} {item} frame")
+            for row in range(1, 6):
+                item = "accept_text" if group == "tier3" else f"accept{row}text"
+                if fields[f"{group}_{item}"] != ("52 316 288 124" if group == "tier3" else "30 316 320 130"):
+                    raise ValueError(f"Incorrect {group} {item} acknowledgment frame")
+                for state in ("off", "on"):
+                    key = f"pic_{group}_loc_but{row:02}_{state}"
+                    if fields[key] != f"jk3/selection/gfx/menus/mission_loc_but_{state}":
+                        raise ValueError(f"Incorrect marker binding {key}")
+        for item, (rect, image) in layers.items():
+            key = f"{group}_{item}"
+            if fields[key] != rect or fields[f"pic_{key}"] != f"jk3/selection/gfx/menus/{image}":
+                raise ValueError(f"Incorrect mission frame {key}")
+    # These two scrolling layers are drawn by the game without a pic_ field.
+    for layer in (1, 2):
+        image = f"jk3/selection/gfx/menus/mission_bottomleft_galax{layer}"
+        if image not in paths:
+            raise ValueError(f"Missing galaxy layer {image}")
+
+
+def check_retained_mission(log):
+    log = re.sub(r"\^[0-9]", "", log)
+    if not re.search(r"retained GUI guis/hud/mission_select\.rui loaded in \d+ ms", log):
+        raise ValueError("Academy mission selection did not load the retained GUI")
+    # Developer mode also warns when a valid material was not pre-cached.
+    for line in log.splitlines():
+        if not re.search(r"mission_select\.rui|jk3/(?:selection|gfx/menus)/|jk3/classic/menu_buttonback", line, re.I):
+            continue
+        if re.search(r"failed|could not|couldn't|unable to|not found|missing|invalid|cannot|defaulted|"
+                     r"(?:warning|error): .*mission_select\.rui:", line, re.I):
+            raise ValueError(f"Retained mission resource error: {line}")
+
+
 def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
     data = (game / "def/jk3_selection.def").read_text(encoding="ascii")
     entries = re.findall(r'^"([^"]+)" "([^"]+)"$', data, re.M)
@@ -111,6 +160,7 @@ def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
             raise ValueError(f"Incorrect storyhead for {mission}")
     materials = (game / "materials/jk3/selection.mtr").read_text(encoding="ascii")
     paths = set(re.findall(r"^jk3/selection/[\w./-]+$", materials, re.M))
+    check_mission_frames(fields, paths)
     for key, value in entries:
         if key.startswith(("planet_from_", "planet_to_")):
             if len(value.split()) != 4:
@@ -363,11 +413,13 @@ void verify() {
 """, encoding="ascii")
         cfg.write_text("\n".join(commands), encoding="ascii")
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+set", "ui_retained", "1", "+exec", "configs/" + cfg.name],
                          180, visible=True)
     finally:
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
+    check_retained_mission(log)
     pages = re.findall(r"JKX campaign page=(\d+) tier=0 story=1", log)
     print("Campaign pages", pages)
     if args.pointer:
