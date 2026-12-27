@@ -24,9 +24,7 @@ void jkx::OpenSaberRewardJK3SP( idPlayer &player, int story ) {
 	const int row	 = player.spawnArgs.GetInt( "selection_focus", "-1" );
 	const int option = player.spawnArgs.GetInt( "selection_option", "-1" );
 	if ( row >= ( story == 7 ? 5 : 0 ) && row <= 6 && option >= 0 &&
-		 ( story == 7 ? option == 0
-					  : option < SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type,
-												  campaignDraft.alternate ) ) ) {
+		 ( story == 7 ? option == 0 : option < SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type ) ) ) {
 		campaignDraft.row	 = row;
 		campaignDraft.option = option;
 	}
@@ -77,10 +75,9 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			campaignDraft.pointerY = jkx::MenuCursor( campaignDraft.pointerY, atoi( args.Argv( 3 ) ), 480 );
 			campaignDraft.pointer  = true;
 		}
-		const int row = styleOnly
-							? jkx::StyleFocusJK3SP( campaignDraft.pointerX, campaignDraft.pointerY )
-							: jkx::SaberFocusJK3( campaignDraft.pointerX, campaignDraft.pointerY, campaignDraft.upgrade,
-												  campaignDraft.type, campaignDraft.alternate );
+		const int row = styleOnly ? jkx::StyleFocusJK3SP( campaignDraft.pointerX, campaignDraft.pointerY )
+								  : jkx::SaberFocusJK3( campaignDraft.pointerX, campaignDraft.pointerY,
+														campaignDraft.upgrade, campaignDraft.type );
 		if ( !campaignDraft.pointer ) {
 			return;
 		}
@@ -103,18 +100,22 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	} else {
 		campaignDraft.pointer = false;
 	}
-	if ( styleOnly &&
-		 ( !idStr::Icmp( action, "tab" ) || !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) ) ) {
+	const bool up	= !idStr::Icmp( action, "up" );
+	const bool down = !idStr::Icmp( action, "down" );
+	const bool tab	= !idStr::Icmp( action, "tab" );
+	if ( styleOnly && ( tab || up || down ) ) {
 		jkx::MenuFocusSoundSP( player, true );
 		campaignDraft.row	 = campaignDraft.row == 5 ? 6 : 5;
 		campaignDraft.option = 0;
 		SaveRewardFocus( player );
 		return;
 	}
-	if ( !idStr::Icmp( action, "tab" ) ) {
+	// Menu_HandleKey walks each authored button on Up/Down. Keep the
+	// explicit saberMenu console commands for direct row navigation.
+	if ( tab || ( ( up || down ) && !idStr::Icmp( args.Argv( 0 ), "forceMenu" ) ) ) {
 		jkx::MenuFocusSoundSP( player, true );
-		campaignDraft.option = jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade,
-												 campaignDraft.type, campaignDraft.alternate );
+		campaignDraft.option =
+			jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade, campaignDraft.type, up );
 		SaveRewardFocus( player );
 		return;
 	}
@@ -160,13 +161,13 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 		if ( reward ) {
 			jkxCampaign::ContinueSaber( player );
 		}
-	} else if ( !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "up" ) ) {
-		const int step = !idStr::Icmp( action, "down" ) ? 1 : 6;
+	} else if ( up || down ) {
+		const int step = down ? 1 : 6;
 		jkx::MenuFocusSoundSP( player, true );
 		int		 &row  = campaignDraft.row;
 		do {
 			row = ( row + step ) % 7;
-		} while ( !jkx::SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type, campaignDraft.alternate ) );
+		} while ( !jkx::SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type ) );
 		campaignDraft.option = !row ? campaignDraft.type : row == 3 || row == 4 ? campaignDraft.color[ row - 3 ] : 0;
 		SaveRewardFocus( player );
 	} else if ( campaignDraft.row < 6 &&

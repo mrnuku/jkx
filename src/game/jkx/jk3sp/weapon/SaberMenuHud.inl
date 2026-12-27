@@ -135,16 +135,12 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 			}
 		}
 		renderSystem->SetColor( colorWhite );
-		if ( !menu.type ) {
-			if ( row == 5 ) {
-				SaberArt( "menu_buttonback", 240, 190, 380, 24 );
-			}
-			if ( menu.upgrade && !menu.alternate ) {
-				SetupTextMP( SaberLabel( 36 + menu.style ), 240, 190, 380, blue, 3, 1, 0, 190, 214 );
-			} else {
-				SaberMulti( SaberLabel( 33 ), SaberLabel( 33 + menu.style ), 240, 190, 380, 3,
-							row == 5 ? colorWhite : option );
-			}
+		// saber.menu only paints the creation default or a fixed final
+		// style here. The interactive reward belongs to saberstyle.menu.
+		if ( !menu.type && !menu.upgrade ) {
+			SaberMulti( SaberLabel( 33 ), SaberLabel( 35 ), 240, 190, 380, 3, option );
+		} else if ( !menu.type && menu.fixedStyle ) {
+			SetupTextMP( SaberLabel( 36 + menu.style ), 240, 190, 380, option, 3, 1, 0, 190, 214 );
 		}
 	}
 	const idStr first  = menu.Hilt( 0 );

@@ -87,7 +87,7 @@ constexpr bool MovesDoubleClickJK3SP( int now, int previous ) {
 
 // Match the visible controls in DrawCampaignSabers. The gap between
 // swatches must never change a colour or activate the last focused row.
-constexpr int SaberFocusJK3( int x, int y, int upgrade, int type, int alternate ) {
+constexpr int SaberFocusJK3( int x, int y, int upgrade, int type ) {
 	for ( int i = 0; upgrade == 2 && i < 3; ++i ) {
 		if ( MenuRect( x, y, 32, 132 + i * 20, 160, 16 ) ) {
 			return 0;
@@ -103,9 +103,6 @@ constexpr int SaberFocusJK3( int x, int y, int upgrade, int type, int alternate 
 			}
 		}
 	}
-	if ( !type && alternate && MenuRect( x, y, 240, 190, 380, 24 ) ) {
-		return 5;
-	}
 	return MenuRect( x, y, 455, 444, 130, 24 ) ? 6 : -1;
 }
 
@@ -115,7 +112,7 @@ constexpr int SaberButtonJK3( int row, int x, int y ) {
 
 // Hilt labels are multi controls. Type and colour buttons are separate
 // focus stops, and changing their focus does not change the preview.
-constexpr int SaberOptionsJK3( int row, int upgrade, int type, int alternate ) {
+constexpr int SaberOptionsJK3( int row, int upgrade, int type ) {
 	switch ( row ) {
 		case 0:
 			return upgrade == 2 ? 3 : 0;
@@ -126,20 +123,24 @@ constexpr int SaberOptionsJK3( int row, int upgrade, int type, int alternate ) {
 		case 4:
 			return type == 1 ? 5 : 0;
 		case 5:
-			return !type && alternate ? 1 : 0;
+			// saber.menu comments out fightingstylebutton1 through 3.
+			// Only saberstyle.menu has an active style selector.
+			return 0;
 		default:
 			return 1;
 	}
 }
 
-constexpr int SaberTabJK3( int &row, int option, int upgrade, int type, int alternate ) {
-	if ( option + 1 < SaberOptionsJK3( row, upgrade, type, alternate ) ) {
-		return option + 1;
+constexpr int SaberTabJK3( int &row, int option, int upgrade, int type, bool previous ) {
+	const int direction = previous ? -1 : 1;
+	const int next		= option + direction;
+	if ( next >= 0 && next < SaberOptionsJK3( row, upgrade, type ) ) {
+		return next;
 	}
 	do {
-		row = ( row + 1 ) % 7;
-	} while ( !SaberOptionsJK3( row, upgrade, type, alternate ) );
-	return 0;
+		row = ( row + direction + 7 ) % 7;
+	} while ( !SaberOptionsJK3( row, upgrade, type ) );
+	return direction > 0 ? 0 : SaberOptionsJK3( row, upgrade, type ) - 1;
 }
 
 constexpr bool SaberWheelJK3( int row ) {

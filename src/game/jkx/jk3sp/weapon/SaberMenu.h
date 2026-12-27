@@ -17,6 +17,7 @@ struct campaignSaberMenu_t {
 	int	 upgrade;
 	int	 story;
 	int	 currentStyle;
+	bool					  fixedStyle;
 	bool rejected;
 	bool pointer;
 	int	 pointerX = 320;

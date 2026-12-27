@@ -13,18 +13,18 @@ static_assert( jkx::PowerFocusJK3( 3, 3, 3 ) && !jkx::PowerFocusJK3( 1, 3, 0 ) )
 static_assert( jkx::PowerFocusJK3( 8, 3, 0 ) && jkx::PowerFocusJK3( 9, -1, 0 ) );
 static_assert( jkx::MissionStepJK3( 24, 25, 20 ) == 0 && jkx::MissionStepJK3( 500, 25, 20 ) == 1 );
 static_assert( jkx::MissionStepJK3( 75, 15, 10 ) == .5f );
-static_assert( jkx::SaberFocusJK3( 40, 135, 1, 0, 0 ) == -1 );
-static_assert( jkx::SaberFocusJK3( 40, 135, 2, 0, 0 ) == 0 );
-static_assert( jkx::SaberFocusJK3( 450, 175, 2, 1, 0 ) == 4 );
-static_assert( jkx::SaberFocusJK3( 450, 175, 2, 2, 0 ) == -1 );
-static_assert( jkx::SaberFocusJK3( 470, 125, 2, 1, 0 ) == -1 );
-static_assert( jkx::SaberFocusJK3( 520, 450, 1, 0, 0 ) == 6 );
+static_assert( jkx::SaberFocusJK3( 40, 135, 1, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 40, 135, 2, 0 ) == 0 );
+static_assert( jkx::SaberFocusJK3( 450, 175, 2, 1 ) == 4 );
+static_assert( jkx::SaberFocusJK3( 450, 175, 2, 2 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 470, 125, 2, 1 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 520, 450, 1, 0 ) == 6 );
 
 // Each control excludes its own border, even inside a strip.
-static_assert( jkx::SaberFocusJK3( 40, 152, 2, 0, 0 ) == -1 );
-static_assert( jkx::SaberFocusJK3( 480, 125, 2, 0, 0 ) == -1 );
-static_assert( jkx::SaberFocusJK3( 481, 125, 2, 0, 0 ) == 3 );
-static_assert( jkx::SaberFocusJK3( 455, 446, 2, 0, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 40, 152, 2, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 480, 125, 2, 0 ) == -1 );
+static_assert( jkx::SaberFocusJK3( 481, 125, 2, 0 ) == 3 );
+static_assert( jkx::SaberFocusJK3( 455, 446, 2, 0 ) == -1 );
 static_assert( !jkx::MenuRect( 30, 25, 20, 25, 20, 10 ) );
 static_assert( !jkx::MenuRect( 30, 35, 20, 25, 20, 10 ) );
 static_assert( !jkx::MenuRect( 40, 30, 20, 25, 20, 10 ) );

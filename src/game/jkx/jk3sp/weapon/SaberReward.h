@@ -1,4 +1,5 @@
 #pragma once
+#include "../../hud/MenuRect.h"
 
 namespace jkx {
 // The two authored Continue buttons supply story numbers. Merely opening
@@ -8,9 +9,9 @@ constexpr int SaberStoryJK3SP( bool styleMenu, bool saberMenu, int allowance ) {
 }
 
 constexpr int StyleFocusJK3SP( int x, int y ) {
-	if ( x >= 140 && x < 520 && y >= 125 && y < 149 ) {
+	if ( MenuRect( x, y, 140, 125, 380, 24 ) ) {
 		return 5;
 	}
-	return x >= 455 && x < 585 && y >= 444 && y < 468 ? 6 : -1;
+	return MenuRect( x, y, 455, 444, 130, 24 ) ? 6 : -1;
 }
 }

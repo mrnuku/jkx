@@ -47,7 +47,11 @@ void campaignSaberMenu_t::Open( idPlayer &actor, int allow ) {
 	if ( !upgrade ) {
 		style = CurrentFightingStyleSP( actor.spawnArgs.GetInt( "sab_singleStyle", "2" ) );
 	} else {
-		const styleChoicesSP_t choices = FightingStyleChoicesSP( SaberStylesKnown( actor.spawnArgs ) );
+		const int			   known   = SaberStylesKnown( actor.spawnArgs );
+		const styleChoicesSP_t choices = FightingStyleChoicesSP( known );
+		// UI_UpdateFightingStyleChoices leaves the allowed group at zero
+		// for a player without a known single style, even with Fast as default.
+		fixedStyle					   = !choices.alternate && ( known & ( ( 1 << 1 ) | ( 1 << 2 ) | ( 1 << 3 ) ) );
 		style						   = choices.first;
 		alternate					   = choices.alternate;
 	}
@@ -99,7 +103,7 @@ void campaignSaberMenu_t::Cycle( int direction ) {
 	} else if ( row <= 4 ) {
 		int &index = color[ row - 3 ];
 		index	   = ( index + direction + 5 ) % 5;
-	} else if ( alternate ) {
+	} else if ( story == 7 && row == 5 && alternate ) {
 		const int old = style;
 		style		  = alternate;
 		alternate	  = old;
