@@ -2590,9 +2590,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule f0b3da2c8670cfc38f161b8c94d4be43ab1c11b4ac041729c7dbbabc7e65b824 -->
+<!-- XL schedule b278824872c74fca059dfafffa2feafb4322b5cb1b17262d32b364afca261cf4 -->
 
-XL0 found 172 actionable outcomes in 23 batches, 51 blocked and 117 inactive. The placement review covers 9,821 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
+XL0 found 170 actionable outcomes in 23 batches, 51 blocked and 117 inactive. The placement review covers 9,822 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2612,7 +2612,7 @@ XL0 found 172 actionable outcomes in 23 batches, 51 blocked and 117 inactive. Th
 | XL14 | death | Damage feedback and corpse poses | pose | 1 | 2 | 2 | 3 | 0 | 12 | 14 |
 | XL15 | scene | Script waits, skipping and pose restoration | pose, script | 2 | 0 | 3 | 4 | 0 | 1 | 0 |
 | XL16 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
-| XL17 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 3 | 3 | 0 |
+| XL17 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 0 | 2 | 3 | 3 | 0 |
 | XL18 | preview | Character choice, model list and preview | config, pose | 1 | 0 | 0 | 0 | 0 | 3 | 6 |
 | XL19 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 6 | 0 |
 | XL20 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 5 | 43 |
