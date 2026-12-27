@@ -4,21 +4,66 @@ static int ControlsLabelBase( const idStr &title ) {
 	return title == "jk3" ? 91209000 : 90069000;
 }
 
-// Keep the published movement, join and status IDs independent of which
-// combat page comes first in the source menu.
-static constexpr int controlsCombatOffset = 100;
+// Keep the published label IDs stable when another tab precedes movement
+// in the retail file. The same label can occur in more than one group.
+enum controlsBank_t {
+	CONTROL_MOVEMENT,
+	CONTROL_COMBAT,
+	CONTROL_ADDITIONAL,
+	CONTROL_BANKS
+};
 
-static bool ControlsLabels( assetSet_t &assets, const idStr &title, const idStrList &labels, const idStrList &combat ) {
+static constexpr int controlsBankSize = 100;
+
+struct controlsGroup_t {
+	const char	  *group;
+	const char	  *button;
+	const char	  *tab;
+	const char	  *prefix;
+	const char	  *count;
+	controlsBank_t bank;
+	int			   rows[ 4 ]; // JK2 SP, JK2 MP, JK3 SP, JK3 MP
+};
+
+static const controlsGroup_t controlsGroups[] = {
+	{ "movecontrols", "movementcontrolbutton", "movement", "row", "count", CONTROL_MOVEMENT, { 10, 10, 10, 10 } },
+	{ "attackcontrols", "attackcontrolbutton", "attack", "attack", "attack_count", CONTROL_COMBAT, { 9, 8, 8, 11 } },
+	{ "weaponcontrols",
+	  "weaponscontrolbutton",
+	  "weapons",
+	  "weapon",
+	  "weapon_count",
+	  CONTROL_COMBAT,
+	  { 12, 12, 13, 13 } },
+	{ "forcecontrols", "forcecontrolbutton", "force", "force", "force_count", CONTROL_ADDITIONAL, { 10, 7, 15, 7 } },
+	{ "forcecontrols2",
+	  "forcecontrolbutton2",
+	  "forceAlt",
+	  "forceAlt",
+	  "forceAlt_count",
+	  CONTROL_ADDITIONAL,
+	  { 0, 10, 0, 10 } },
+	{ "invcontrols",
+	  "inventorycontrolbutton",
+	  "inventory",
+	  "inventory",
+	  "inventory_count",
+	  CONTROL_ADDITIONAL,
+	  { 8, 7, 0, 0 } },
+	{ "quickcontrols", "quickcontrolbutton", "quick", "quick", "quick_count", CONTROL_ADDITIONAL, { 5, 0, 5, 0 } },
+	{ "othercontrols", "othercontrolbutton", "other", "other", "other_count", CONTROL_ADDITIONAL, { 0, 5, 1, 12 } } };
+
+static bool ControlsLabels( assetSet_t &assets, const idStr &title, const idStrList &labels, int bank, idStr *tables ) {
 	const bool		   academy = title == "jk3";
-	const int		   first   = ControlsLabelBase( title );
-	const int		   count   = labels.Num( ) + combat.Num( );
-	const char		  *keys[ 128 ];
-	jk2ObjectiveText_t entries[ 129 ];
-	if ( !labels.Num( ) || labels.Num( ) >= controlsCombatOffset || !combat.Num( ) || count > 128 ) {
+	const int		   first   = ControlsLabelBase( title ) + controlsBankSize * bank;
+	const int		   count   = labels.Num( );
+	const char		  *keys[ controlsBankSize ];
+	jk2ObjectiveText_t entries[ controlsBankSize ];
+	if ( !count || count >= controlsBankSize ) {
 		return false;
 	}
 	for ( int i = 0; i < count; ++i ) {
-		const idStr &key = i < labels.Num( ) ? labels[ i ] : combat[ i - labels.Num( ) ];
+		const idStr &key = labels[ i ];
 		if ( key.Icmpn( "MENUS", 5 ) || key.Find( '_' ) != ( academy ? 5 : 6 ) ||
 			 ( !academy && ( key[ 5 ] < '0' || key[ 5 ] > '3' ) ) ) {
 			return false;
@@ -27,19 +72,19 @@ static bool ControlsLabels( assetSet_t &assets, const idStr &title, const idStrL
 	}
 	// UI_DrawKeyBindStatus uses the arena notice. Neither SP menu table
 	// contains the old WAITINGFORKEY reference.
+	const bool	status	= bank == CONTROL_MOVEMENT;
 	const char *waiting = "WAITING_FOR_NEW_KEY";
 	if ( !academy ) {
 		for ( int package = 0; package < 4; ++package ) {
-			const char *parts[ 128 ];
+			const char *parts[ controlsBankSize ];
 			for ( int i = 0; i < count; ++i ) {
-				const idStr &key = i < labels.Num( ) ? labels[ i ] : combat[ i - labels.Num( ) ];
-				parts[ i ]		 = key[ 5 ] == '0' + package ? keys[ i ] : "";
+				parts[ i ] = labels[ i ][ 5 ] == '0' + package ? keys[ i ] : "";
 			}
 			if ( !ReadJK2ObjectiveText( assets, va( "strip/menus%d.sp", package ), entries, parts, count ) ) {
 				return false;
 			}
 		}
-		if ( !ReadJK2ObjectiveText( assets, "strip/mp_ingame.sp", entries + count, &waiting, 1 ) ) {
+		if ( status && !ReadJK2ObjectiveText( assets, "strip/mp_ingame.sp", entries + count, &waiting, 1 ) ) {
 			return false;
 		}
 	}
@@ -48,18 +93,23 @@ static bool ControlsLabels( assetSet_t &assets, const idStr &title, const idStrL
 		if ( !idStr::Icmp( language, "british" ) || !idStr::Icmp( language, "italian" ) ) {
 			continue;
 		}
-		idStr output = "{\n";
+		idStr &output = tables[ lang ];
+		if ( output.IsEmpty( ) ) {
+			output = "{\n";
+		}
 		if ( academy ) {
-			idDict arena;
-			if ( !ReadAcademyMenuLabels( assets, language, keys, labels.Num( ), first, output ) ||
-				 !ReadAcademyMenuLabels( assets, language, keys + labels.Num( ), combat.Num( ),
-										 first + controlsCombatOffset, output ) ||
-				 !ReadArenaTextTable( assets, language, "mp_ingame", arena ) || !*arena.GetString( waiting ) ) {
+			if ( !ReadAcademyMenuLabels( assets, language, keys, count, first, output ) ) {
 				return false;
 			}
-			AppendJK2ObjectiveString( output, first + labels.Num( ), arena.GetString( waiting ) );
+			if ( status ) {
+				idDict arena;
+				if ( !ReadArenaTextTable( assets, language, "mp_ingame", arena ) || !*arena.GetString( waiting ) ) {
+					return false;
+				}
+				AppendJK2ObjectiveString( output, first + count, arena.GetString( waiting ) );
+			}
 		} else {
-			for ( int i = 0; i <= count; ++i ) {
+			for ( int i = 0; i < count + int( status ); ++i ) {
 				const idStr &value =
 					entries[ i ].texts[ lang ].IsEmpty( ) ? entries[ i ].texts[ 0 ] : entries[ i ].texts[ lang ];
 				if ( value.IsEmpty( ) ) {
@@ -69,27 +119,49 @@ static bool ControlsLabels( assetSet_t &assets, const idStr &title, const idStrL
 				}
 				idStr	   utf8;
 				const bool converted = LangDict_ConvertCodePageToUtf8( value, value.Length( ), LANGCP_WESTERN, utf8 );
-				const int  index	 = i == count		   ? labels.Num( )
-									   : i < labels.Num( ) ? i
-														   : controlsCombatOffset + i - labels.Num( );
-				AppendJK2ObjectiveString( output, first + index, converted ? utf8 : value );
+				AppendJK2ObjectiveString( output, first + i, converted ? utf8 : value );
 			}
-		}
-		output += "}\n";
-		if ( !WriteAsset( idStr( "strings/" ) + language + "_" + title + "_controls.lang", output.c_str( ),
-						  output.Length( ) ) ) {
-			return false;
 		}
 	}
 	return true;
 }
 
-static bool ControlsCommand( const idStr &command, bool weapons ) {
-	if ( weapons ) {
+static bool ControlsCommand( const idStr &command, const idStr &group ) {
+	if ( group == "weaponcontrols" ) {
 		if ( command == "weapnext" || command == "weapprev" || command == "weapon 10" || command == "weapon 13" ) {
 			return true;
 		}
 		return command.Length( ) == 8 && !command.Cmpn( "weapon ", 7 ) && command[ 7 ] >= '1' && command[ 7 ] <= '9';
+	}
+	// Only the exact stock quick keys have arguments or wildcards. Outcast
+	// spells its quicksave stem differently from Academy.
+	if ( group == "quickcontrols" ) {
+		return command == "datapad" || command == "uimenu ingamesavemenu" || command == "uimenu ingameloadmenu" ||
+			   command == "save quik*" || command == "load quik" || command == "save quick" || command == "load quick";
+	}
+	if ( group == "forcecontrols" || group == "forcecontrols2" ) {
+		static const char *const powers[] = {
+			"force_throw",	 "force_pull",	   "force_speed",	  "force_seeing",		   "force_sight",
+			"force_heal",	 "force_rage",	   "force_healother", "force_forcepowerother", "force_absorb",
+			"force_protect", "force_distract", "+force_drain",	  "+force_grip",		   "+force_lightning",
+			"+useforce",	 "forcenext",	   "forceprev" };
+		for ( const char *power : powers ) {
+			if ( command == power ) {
+				return true;
+			}
+		}
+		return false;
+	}
+	if ( group == "invcontrols" ) {
+		return command == "zoom" || command == "use_field" || command == "use_bacta" || command == "use_seeker" ||
+			   command == "use_lightamp_goggles" || command == "use_sentry" || command == "invuse" ||
+			   command == "invnext" || command == "invprev" || command == "+button2";
+	}
+	if ( group == "othercontrols" ) {
+		return command == "cg_thirdperson !" || command == "messagemode" || command == "messagemode2" ||
+			   command == "voicechat" || command == "automap_toggle" || command == "+scores" || command == "+use" ||
+			   command == "engage_duel" || command == "taunt" || command == "bow" || command == "meditate" ||
+			   command == "flourish" || command == "gloat";
 	}
 	return command == "cg_thirdperson !" || command == "saberAttackCycle" || command == "centerview" ||
 		   command == "invnext" || command == "invprev" || command == "+button2" ||
@@ -97,32 +169,13 @@ static bool ControlsCommand( const idStr &command, bool weapons ) {
 			 strspn( command.c_str( ) + 1, "abcdefghijklmnopqrstuvwxyz" ) == size_t( command.Length( ) - 1 ) );
 }
 
-static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList &labels, idStrList &combat ) {
-	const idStr name = item.GetString( "name" );
-	const idStr group	   = item.GetString( "group" );
-	const bool	attack	   = !group.Icmp( "attackcontrols" );
-	const bool	weapons	   = !group.Icmp( "weaponcontrols" );
-	bool		combatPage = false;
-	idStr		slot;
-	if ( ( attack || weapons || !group.Icmp( "movecontrols" ) ) &&
-		 !idStr::Icmp( item.GetString( "type" ), "ITEM_TYPE_BIND" ) ) {
-		const char *command = item.GetString( "cvar" );
-		const char *count	= attack ? "attack_count" : weapons ? "weapon_count" : "count";
-		const int	row		= page.GetInt( count );
-		if ( row >= 13 || !ControlsCommand( command, weapons ) || !item.FindKey( "desctext" ) ) {
-			return false;
-		}
-		combatPage = attack || weapons;
-		slot	   = va( "%s%d", attack ? "attack" : weapons ? "weapon" : "row", row );
-		page.SetInt( count, row + 1 );
-		page.Set( slot + "_command", command );
-	} else if ( !name.Icmp( "playerconfigtitle" ) || !name.Icmp( "control_title" ) ) {
+static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels ) {
+	const idStr	   name	 = item.GetString( "name" );
+	const idStr	   group = item.GetString( "group" );
+	controlsBank_t bank	 = CONTROL_MOVEMENT;
+	idStr		   slot;
+	if ( !name.Icmp( "playerconfigtitle" ) || !name.Icmp( "control_title" ) ) {
 		slot = "heading";
-	} else if ( !name.Icmp( "movementcontrolbutton" ) ) {
-		slot = "movement";
-	} else if ( !name.Icmp( "attackcontrolbutton" ) || !name.Icmp( "weaponscontrolbutton" ) ) {
-		slot	   = !name.Icmp( "attackcontrolbutton" ) ? "attack" : "weapons";
-		combatPage = true;
 	} else if ( !name.Icmp( "backbutton" ) ) {
 		slot = "back";
 	} else if ( !name.Icmp( "resume" ) ) {
@@ -130,7 +183,27 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	} else if ( !name.Icmp( "keyBindStatus" ) ) {
 		slot = "status";
 	} else {
-		return true;
+		for ( const controlsGroup_t &entry : controlsGroups ) {
+			if ( !name.Icmp( entry.button ) ) {
+				slot = entry.tab;
+			} else if ( !group.Icmp( entry.group ) && !idStr::Icmp( item.GetString( "type" ), "ITEM_TYPE_BIND" ) ) {
+				const char *command = item.GetString( "cvar" );
+				const int	row		= page.GetInt( entry.count );
+				if ( row >= 15 || !ControlsCommand( command, entry.group ) || !item.FindKey( "desctext" ) ) {
+					return false;
+				}
+				slot = va( "%s%d", entry.prefix, row );
+				page.SetInt( entry.count, row + 1 );
+				page.Set( slot + "_command", command );
+			} else {
+				continue;
+			}
+			bank = entry.bank;
+			break;
+		}
+		if ( slot.IsEmpty( ) ) {
+			return true;
+		}
 	}
 	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( slot + "_rect" ) ) {
 		return false;
@@ -154,14 +227,14 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 		if ( !token.StripLeadingOnce( "@" ) ) {
 			return false;
 		}
-		const int index = combatPage ? controlsCombatOffset + combat.AddUnique( token ) : labels.AddUnique( token );
+		const int index = controlsBankSize * bank + labels[ bank ].AddUnique( token );
 		page.Set( slot + ( i ? "_desc" : "_text" ), va( "#str_%d", ControlsLabelBase( title ) + index ) );
 	}
 	return true;
 }
 
-static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *source, idDict &page, idStrList &labels,
-						  idStrList &combat, bool multiplayer ) {
+static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *source, idDict &page, idStrList *labels,
+						  bool multiplayer ) {
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 128 * 1024 ) ) {
@@ -189,7 +262,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		}
 		if ( token == "}" ) {
 			if ( depth == 2 && inItem ) {
-				if ( !ControlsItem( title, item, page, labels, combat ) ) {
+				if ( !ControlsItem( title, item, page, labels ) ) {
 					common->Warning( "jkxQ3Convert: invalid controls item in %s at line %d", source,
 									 lexer.GetLineNum( ) );
 					return false;
@@ -223,43 +296,62 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 									  token == "desccolor" || token == "descalignment" || token == "focuscolor" ) ) ||
 					( depth == 2 && ( token == "font" || token == "textscale" || token == "textalign" ||
 									  token == "textalignx" || token == "textaligny" || token == "forecolor" ) ) ) {
-			if ( !PlayerSetupFieldMP( lexer, title, token, depth == 1 ? page : item, labels ) ) {
+			if ( !PlayerSetupFieldMP( lexer, title, token, depth == 1 ? page : item, labels[ CONTROL_MOVEMENT ] ) ) {
 				common->Warning( "jkxQ3Convert: invalid controls layout in %s at line %d", source,
 								 lexer.GetLineNum( ) );
 				return false;
 			}
 		}
 	}
-	const bool academy = title == "jk3";
-	const int  attacks = academy ? ( multiplayer ? 11 : 8 ) : ( multiplayer ? 8 : 9 );
+	const int variant = ( title == "jk3" ? 2 : 0 ) + int( multiplayer );
+	for ( const controlsGroup_t &entry : controlsGroups ) {
+		const int count = page.GetInt( entry.count );
+		if ( count != entry.rows[ variant ] || ( count && !page.FindKey( va( "%s_text", entry.tab ) ) ) ) {
+			common->Warning( "jkxQ3Convert: expected %d %s binds in %s, parsed %d", entry.rows[ variant ], entry.group,
+							 source, count );
+			return false;
+		}
+		page.SetInt( entry.count, count );
+	}
 	page.Set( "heading", page.GetString( "heading_text" ) );
-	return !depth && !lexer.HadError( ) && page.GetInt( "count" ) == 10 && page.GetInt( "attack_count" ) == attacks &&
-		   page.GetInt( "weapon_count" ) == ( academy ? 13 : 12 ) && page.FindKey( "attack_text" ) &&
-		   page.FindKey( "weapons_text" ) && page.FindKey( "heading_text" ) && page.FindKey( "movement_text" ) &&
-		   page.FindKey( "status_rect" );
+	return !depth && !lexer.HadError( ) && page.FindKey( "heading_text" ) && page.FindKey( "status_rect" );
 }
 
 static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 	const bool	academy = title == "jk3";
-	idStrList	labels;
-	idStrList	combat;
+	idStrList	labels[ CONTROL_BANKS ];
 	idDict		pages[ 2 ];
 	const char *sources[] = { "ui/ingamecontrols.menu",
 							  academy ? "ui/jamp/ingame_controls.menu" : "ui/jk2mp/ingame_controls.menu" };
 	for ( int i = 0; i < 2; ++i ) {
-		if ( !ControlsPage( assets, title, sources[ i ], pages[ i ], labels, combat, i != 0 ) ) {
+		if ( !ControlsPage( assets, title, sources[ i ], pages[ i ], labels, i != 0 ) ) {
 			common->Warning( "jkxQ3Convert: incomplete %s controls in %s", title.c_str( ), sources[ i ] );
 			return false;
 		}
 	}
-	const int join = labels.AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
-	if ( !ControlsLabels( assets, title, labels, combat ) ) {
-		return false;
+	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
+	idStr	  tables[ jk2ObjectiveLanguageCount ];
+	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {
+		if ( !ControlsLabels( assets, title, labels[ bank ], bank, tables ) ) {
+			return false;
+		}
+	}
+	for ( int lang = 0; lang < jk2ObjectiveLanguageCount; ++lang ) {
+		idStr &output = tables[ lang ];
+		if ( !output.IsEmpty( ) ) {
+			output += "}\n";
+			if ( !WriteAsset( idStr( "strings/" ) + jk2ObjectiveLanguages[ lang ].language + "_" + title +
+								  "_controls.lang",
+							  output.c_str( ), output.Length( ) ) ) {
+				return false;
+			}
+		}
 	}
 	idStr defs;
 	for ( int i = 0; i < 2; ++i ) {
 		pages[ i ].Set( "join_text", va( "#str_%d", ControlsLabelBase( title ) + join ) );
-		pages[ i ].Set( "status_text", va( "#str_%d", ControlsLabelBase( title ) + labels.Num( ) ) );
+		pages[ i ].Set( "status_text",
+						va( "#str_%d", ControlsLabelBase( title ) + labels[ CONTROL_MOVEMENT ].Num( ) ) );
 		WriteSetupPageMP( defs, title + ( i ? "/hud/controls_mp" : "/hud/controls_sp" ), pages[ i ] );
 	}
 	return WriteAsset( "def/" + title + "/controls.def", defs.c_str( ), defs.Length( ) );
