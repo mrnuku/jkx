@@ -4060,3 +4060,11 @@ case. Check flight and direct playback separately. See [grouped checks](jkx-pres
 Raven 85f5846 and d71d53e8 Q3_GetString read properties on the current recipient. Both SP compilers accept target, target2, targetname, pain and removal targets, camera group, capture, watch and look in text conditions. The runtime reads the current values after reassignment. Spawn references protect against slot reuse and must resolve in the same instance. A missing referenced actor fails GET. A cleared string compares unequal following OpenJK. Capture can read a named navigation goal. This extends 49cd90d3a and c7c8a55e5 without changing MP callbacks.
 
 The native expression fixture passed. The runner still needs dynamic GET-fed setters and a live rename, removal and activation sequence in both campaigns. Script waits, pursuit and equipment grants retain their existing owners.
+
+## XL90 Live targets
+
+Q3_SetTarget, Q3_SetTarget2, Q3_SetTargetName, Q3_SetPainTarget and Q3_SetRemoveTarget in both SP titles now accept dynamic string GET operands alongside literals. ActivationGetter records the operation on the destination so a literal target starting with GET: survives. TargetOperandSP copies the source before mutation. Failed lookup leaves the old field intact. The original script association remains separate. NPC removal and death, spawner completion, pain, counter and ordinary target fields retain their distinct owners. JK3MP keeps its reduced callback set and JK2MP has no equivalent campaign receiver.
+
+Camera chains exposed a fixed binding from 3b7a70fa1. Both g_misc.cpp camera_use and camera_aim query the current target name again. The native camera writer now preserves those aliases. Script reassignment invalidates cached point and next-camera links so a missing target cannot resume a stale chain. This covers the five setter decisions. Other consumer behavior, map coverage and live qualification are independent.
+
+Native expression and camera export tests passed. Check actor renaming during activation, camera cycling after clear, and deferred NPC removal in both campaigns during live qualification.

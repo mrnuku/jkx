@@ -237,6 +237,54 @@ static void TestIcarusBehaviorNames( ) {
 	}
 }
 
+static void TestIcarusRetarget( ) {
+	using namespace ravenIcarus;
+	const char *const pairs[][ 2 ]	= { { "SET_TARGET", "SET_PARM1" },			 { "SET_TARGET2", "SET_TARGET" },
+										{ "SET_PAINTARGET", "alias" },			 { "SET_REMOVE_TARGET", "SET_CAPTURE" },
+										{ "SET_TARGETNAME", "SET_WATCHTARGET" }, { "SET_TARGET", "SET_ENEMY" },
+										{ "SET_TARGET", "SET_USESCRIPT" } };
+	unsigned char	  bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int				  offset		= 8;
+	for ( const auto &pair : pairs ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 4 );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 0 ] );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 1 ] );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_TARGET" );
+	offset = AddCameraFixtureText( bytes, offset, "GET:SET_PARM1" );
+	for ( bool academy : { false, true } ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy ) &&
+				   WriteIcarusScript( view, "retarget", &file, result ),
+			   "campaign retarget GET" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		for ( const auto &pair : pairs ) {
+			char expected[ 96 ];
+			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxSetScriptField( \"GET:%s\", \"%s\" )", pair[ 0 ],
+							 pair[ 1 ] );
+			Check( strstr( script, expected ) != NULL, "campaign GET must evaluate on executing receiver" );
+		}
+		Check( strstr( script, "owner.jkxSetScriptField( \"SET_TARGET\", \"GET:SET_PARM1\" )" ) != NULL,
+			   "literal target must not become GET" );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, 8, ID_SET, 4 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_TARGET" );
+	offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_FLOAT ) );
+	offset = AddCameraFixtureText( bytes, offset, "SET_TARGETNAME" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "retarget", &file, result ),
+		   "retarget rejected non-string GET" );
+}
+
 static void TestIcarusSceneComparison( ) {
 	using namespace ravenIcarus;
 	const char *const targets[]		= { "SET_TARGET",		 "SET_TARGET2",		"SET_TARGETNAME",
@@ -313,6 +361,7 @@ static void TestIcarusSceneComparison( ) {
 }
 
 static void TestIcarusExpressions( ) {
+	TestIcarusRetarget( );
 	TestIcarusSceneComparison( );
 	TestIcarusBehaviorNames( );
 	TestBehaviorParameters( );

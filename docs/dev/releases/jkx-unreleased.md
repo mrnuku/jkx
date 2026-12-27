@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Choose bot difficulty under the Classic Create Server roster using the original skill names. Academy hides this choice for Siege.
 - Save and browse Force templates from the Classic multiplayer menu in both games. Saving a draft leaves your active loadout unchanged.
 - Create Server lets you fill individual seats with bots in both games. Lowering the player limit keeps your choices for later. Siege remains human-only.
 - Academy flying droids can steer around blocked approaches. Creature attacks now use the intended knockdown reactions, and Galak plays his falling animation during the final blasts.

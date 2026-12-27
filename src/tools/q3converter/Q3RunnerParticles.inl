@@ -135,9 +135,9 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 		return;
 	}
 	if ( stage.light ) {
-		fx += va( "light \"fire\" { start %g,%g light { duration %g,%g material \"lights/defaultPointLight\"\n",
-				  stage.delay[ 0 ] * 0.001f, stage.delay[ 1 ] * 0.001f, stage.life[ 0 ] * 0.001f,
-				  stage.life[ 1 ] * 0.001f );
+		fx += va(
+			"light \"fire\" { start %g,%g light { duration %g,%g material \"lights/defaultPointLight\" ravenClock\n",
+			stage.delay[ 0 ] * 0.001f, stage.delay[ 1 ] * 0.001f, stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f );
 		char text[ 96 ];
 		stage.sizeCurve.Write( text, false, stage.size, stage.sizeEnd );
 		fx += text;

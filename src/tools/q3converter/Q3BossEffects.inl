@@ -213,8 +213,22 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 			}
 			BossLine( fx, stage, i, material, !idStr::Icmp( name, "galak/trace_beam" ), alternates );
 		} else if ( decal ) {
-			fx += va( "decal \"mark%d\" { decal { material \"%s\" start { size { point %g,%g } } } }\n", i,
-					  material.c_str( ), stage.size[ 0 ], stage.size[ 0 ] );
+			if ( stage.refCount > 4 || stage.delay[ 0 ] != stage.delay[ 1 ] ) {
+				return false;
+			}
+			const float start = stage.delay[ 0 ] * 0.001f;
+			fx += va( "decal \"mark%d\" { ravenBurst start %g,%g count %g,%g decal { material \"%s\" ", i, start, start,
+					  stage.count[ 0 ], stage.count[ 1 ], material.c_str( ) );
+			for ( int j = 1; j < stage.refCount; ++j ) {
+				idStr alternate;
+				if ( !BossMaterial( assets, root, stage.refs[ j ], true, seen, materials, alternate ) ) {
+					return false;
+				}
+				fx += va( "ravenMaterial \"%s\" ", alternate.c_str( ) );
+			}
+			fx += va( "start { rotate { box %g,%g } ", stage.rotation[ 0 ] / 360.0f, stage.rotation[ 1 ] / 360.0f );
+			RunnerEnvelope( fx, stage.size, stage.tint, stage.fade );
+			fx += "} } }\n";
 		} else {
 			idStr burst;
 			RunnerParticle( burst, stage, i, material, false );

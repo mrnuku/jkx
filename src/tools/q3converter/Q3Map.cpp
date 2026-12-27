@@ -4181,7 +4181,7 @@ static bool WriteSecurityKeyRelease( mapWriter_t &out, const mapScriptRunner_t &
 	return true;
 }
 
-static bool WriteSecurityCamera( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+static bool WriteSecurityCamera( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"security_camera_retail\"\n\"name\" \"q3_security_camera_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -4203,12 +4203,19 @@ static bool WriteSecurityCamera( mapWriter_t &out, const mapScriptRunner_t &runn
 	}
 	out.Text( "\"\n" );
 	out.VectorKey( "origin", runner.origin );
-	if ( runner.securityAim[ 0 ] != '\0' ) {
+	// camera_aim and camera_use resolve the current aliases, even when
+	// conversion could also identify a unique native entity at export.
+	if ( settings.entities &&
+		 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "target", "source_target", false ) ||
+		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "target2", "source_target2", false ) ) ) {
+		return false;
+	}
+	if ( !settings.entities && runner.securityAim[ 0 ] != '\0' ) {
 		out.Text( "\"security_aim_entity\" \"q3_beam_target_" );
 		out.Text( runner.securityAim );
 		out.Text( "\"\n" );
 	}
-	if ( runner.securityNextEntity >= 0 ) {
+	if ( !settings.entities && runner.securityNextEntity >= 0 ) {
 		out.Text( "\"security_next_entity\" \"q3_security_camera_" );
 		out.Integer( runner.securityNextEntity );
 		out.Text( "\"\n" );
@@ -6099,7 +6106,7 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 		return WriteSecurityKeyRelease( out, runner );
 	}
 	if ( runner.securityCamera ) {
-		return WriteSecurityCamera( out, runner );
+		return WriteSecurityCamera( out, settings, runner );
 	}
 	if ( runner.campaignPickup ) {
 		return WriteCampaignPickup( out, settings, runner );

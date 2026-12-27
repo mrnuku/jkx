@@ -304,7 +304,6 @@ bool rvBSE::Service(renderEffect_t* parms, float ownerTime, float presentationTi
 	char v10; // bl
 	int v11; // ebp
 	bool v12; // zf
-	float spawna; // [esp+24h] [ebp+Ch]
 	float spawnb; // [esp+24h] [ebp+Ch]
 	float spawnc; // [esp+24h] [ebp+Ch]
 	float spawnd; // [esp+24h] [ebp+Ch]
@@ -325,8 +324,7 @@ bool rvBSE::Service(renderEffect_t* parms, float ownerTime, float presentationTi
 			v8 = 0;
 			do
 			{
-				spawna = 0.0f;
-				mSegments[v8].Check(this, ownerTime, spawna);
+				mSegments[ v8 ].Check( this, ownerTime, presentationTime );
 				++v7;
 				++v8;
 			} while (v7 < this->mSegments.Num());

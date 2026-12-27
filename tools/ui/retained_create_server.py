@@ -853,14 +853,22 @@ def arena_draft(doc: Document, width: float) -> dict:
     cells = []
     # Outcast puts all sixteen entries down the right. Academy moves the
     # first eight to x=207 and starts again at y=55 for the second column.
-    w = width * 196 / 424
     h = width * 20 / 424
     academy = {"state": "create.draft.academy"}
-    doc.bind("arena-draft.height", "arena-draft", "height", {"op": "select", "args": [academy, 8*h, 16*h]})
-    for slot in range(1, 17):
-        key = f"create.draft{slot}"
+    doc.state["create.draft.skill"] = {"type": "boolean", "initial": False}
+    # UI_SKILL is 24 units tall, immediately under Academy's two columns.
+    # Outcast leaves ten units after its sixteenth row.
+    doc.bind("arena-draft.height", "arena-draft", "height", {"op": "select", "args": [
+        academy, {"op": "select", "args": [{"state": "create.draft.skill"}, 184*h/20, 8*h]}, 354*h/20]})
+    for slot in range(1, 18):
+        skill = slot == 17
+        w = width * (175 if skill else 196) / 424
+        height = h * 1.2 if skill else h
+        key = "create.draft.level" if skill else f"create.draft{slot}"
         doc.state[key] = {"type": "string", "initial": ""}
-        doc.state[key + ".enabled"] = {"type": "boolean", "initial": False}
+        enabled = "create.draft.skill" if skill else key + ".enabled"
+        if not skill:
+            doc.state[enabled] = {"type": "boolean", "initial": False}
         tint = [0.65, 0.65, 1, 1] if slot % 2 else [1, 0.2, 0.2, 1]
         buttons = []
         # Split the reverse click into its own focusable target for keyboard and pad.
@@ -880,11 +888,20 @@ def arena_draft(doc: Document, width: float) -> dict:
                 ink = label(ident + "-name", PLACEHOLDER, {**FULL, **typeface("lowpixel", h * .76, h, tint),
                             "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "pointer-events": keyword("none")})
                 doc.bind(ident + ".text", ident + "-name", "text", {"state": key})
-            doc.bind(ident + ".enabled", ident, "enabled", {"state": key + ".enabled"})
-            buttons.append(group(ident, absolute(left=0 if back else h, top=0, width=h if back else w-h, height=h),
+                if skill:
+                    doc.bind(ident + ".tint", ident + "-name", "color", [
+                        {"op": "select", "args": [academy, value, 1]} for value in (.615, .615, .956, 1)])
+            doc.bind(ident + ".enabled", ident, "enabled", {"state": enabled})
+            buttons.append(group(ident, absolute(left=0 if back else h, top=0, width=h if back else w-h, height=height),
                                  [layer, ink], control={"role": "button", "label": "#str_42885" if back else "#str_42886",
                                                         "event": event, "states": states}))
         cell = f"arena-{slot}"
+        if skill:
+            row = group(cell, absolute(left=width - 196*h/20, top=8*h, width=w, height=height), buttons)
+            doc.bind(cell + ".top", cell, "top", {"op": "select", "args": [academy, 8*h, 330*h/20]})
+            show_when(doc, row, {"state": enabled})
+            cells.append(row)
+            continue
         closed = {"op": "select", "args": [{"state": "create.draft.academy"}, .5, .2]}
         doc.bind(cell + ".opacity", cell, "opacity", {"op": "select", "args": [
             {"op": ">=", "args": [{"state": "create.maxplayers"}, slot]}, 1, closed]})
@@ -1021,6 +1038,11 @@ def settings_tabs(doc: Document, width: float, value_x: float, row_h: float, mod
         elif node.get("control") and node["control"]["role"] != "button":
             stack_row(doc, node, width, value_x, row_h)
     draft = arena_draft(doc, width)
+    # Keep the native selector for ordinary maps. The arena ownerdraw
+    # publishes its own localized names from the chosen game's string table.
+    skill_row = by_state["botskill"]["id"]
+    binding = next(item for item in doc.bindings if item["node"] == skill_row and item["property"] == "display")
+    binding["value"] = {"op": "select", "args": [{"state": "create.draft"}, "none", binding["value"]]}
     show_when(doc, draft, {"op": "&&", "args": [{"state": "create.draft"}, shows(0)]})
     rows.insert(rows.index(by_state["botskill"]) + 1, draft)
     column = group("create-options", {

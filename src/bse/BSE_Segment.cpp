@@ -304,7 +304,7 @@ void rvSegment::InitParticles(rvBSE* effect) {
 	mActiveCount = 0;
 }
 
-bool rvSegment::Check(rvBSE* effect, float time, float offset) {
+bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 	// Every service moves the clock on, even before the segment starts, so emitters
 	// keep their spawn phase through a delayed start and across loop resets.
 	const float lastTime = mLastTime;
@@ -313,10 +313,15 @@ bool rvSegment::Check(rvBSE* effect, float time, float offset) {
 	if (GetExpired() || effect->GetStopped()) {
 		return true;
 	}
+	// InitLight publishes a render light immediately. Raven checks both
+	// admission and removal on the presentation clock, even across snapshots.
+	rvSegmentTemplate *st = ( rvSegmentTemplate * )mEffectDecl->GetSegmentTemplate( mSegmentTemplateHandle );
+	if ( st && st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK ) ) {
+		time = presentationTime;
+	}
 	if (time < mSegStartTime) {
 		return false;
 	}
-	rvSegmentTemplate* st = (rvSegmentTemplate*)mEffectDecl->GetSegmentTemplate(mSegmentTemplateHandle);
 	if (!st || !st->GetEnabled() || st->DetailCull()) {
 		return true;
 	}
@@ -420,7 +425,17 @@ bool rvSegment::Check(rvBSE* effect, float time, float offset) {
 	}
 	case SEG_DECAL:
 		if (BSE_DecalsEnabled()) {
-			CreateDecal(effect, mSegStartTime);
+			// Each Raven mark is an independent CG_ImpactMark call, including
+			// its own shader, radius and rotation. A burst can roll zero marks.
+			int marks = 1;
+			if ( st->GetRavenBurst( ) ) {
+				const float sample = AttenuateCount( effect, st, mCount.x, mCount.y );
+				marks =
+					idMath::ClampInt( 0, mParticleCount, openq4::bse::RavenBurstCount( sample, mCount.x != mCount.y ) );
+			}
+			for ( int i = 0; i < marks; ++i ) {
+				CreateDecal( effect, mSegStartTime );
+			}
 		}
 		SetExpired(true);
 		return true;
@@ -568,6 +583,11 @@ void rvSegment::CalcCounts(rvBSE* effect, float time) {
 		}
 		break;
 	case SEG_DECAL:
+		if ( st->GetRavenBurst( ) ) {
+			count = loopCount = clampCeilCount( mCount.y, 0 );
+			break;
+		}
+		[[fallthrough]];
 	case SEG_LIGHT:
 		count = 1;
 		loopCount = 1;
@@ -695,10 +715,14 @@ void rvSegment::CreateDecal(rvBSE* effect, float time) {
 
 	idVec3 size(16.0f, 16.0f, 0.0f);
 	idVec3 rotate(vec3_origin);
+	const idMaterial *material = pt->GetMaterial( );
 
 	if (rvParticle* sample = SpawnParticle(effect, st, time, vec3_origin, mat3_identity)) {
 		idVec4 tint;
 		sample->GetSpawnInfo(tint, size, rotate);
+		material = pt->MaterialChoice( sample->MaterialIndex( ) );
+	} else if ( st->GetRavenBurst( ) ) {
+		return;
 	}
 
 	// Keep stock decal projection winding texcoords so renderer-side texture-axis
@@ -753,13 +777,7 @@ void rvSegment::CreateDecal(rvBSE* effect, float time) {
 
 	const idVec3 projectionOrigin = origin - normal * projectionDepth;
 	const int startTimeMs = static_cast<int>(time * 1000.0f);
-	renderWorld->ProjectDecalOntoWorld(
-		winding,
-		projectionOrigin,
-		true,
-		projectionDepth,
-		pt->GetMaterial(),
-		startTimeMs);
+	renderWorld->ProjectDecalOntoWorld( winding, projectionOrigin, true, projectionDepth, material, startTimeMs );
 }
 
 bool rvSegment::GetLocked(void) {
@@ -769,7 +787,12 @@ bool rvSegment::GetLocked(void) {
 
 void rvSegment::Handle(rvBSE* effect, float time) {
 	rvSegmentTemplate* st = (rvSegmentTemplate*)mEffectDecl->GetSegmentTemplate(mSegmentTemplateHandle);
-	if (!st || time < mSegStartTime) {
+	if ( !st ) {
+		return;
+	}
+	const bool activeRavenLight =
+		st->mSegType == SEG_LIGHT && mUsedHead && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK );
+	if ( time < mSegStartTime && !activeRavenLight ) {
 		return;
 	}
 
@@ -827,7 +850,10 @@ bool rvSegment::HandleLight(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	const bool infinite = st->GetInfiniteDuration() || st->GetSoundLooping();
 	const bool presented = mUsedHead->PresentLight(effect, st->GetParticleTemplate(), time, infinite);
 
-	if ( !infinite && mUsedHead && mUsedHead->Expired( time ) ) {
+	// CLight::Update rejects a live light if a pause moves time back before
+	// its birth. Release the render handle too, so no stale light survives.
+	const bool rewound = mUsedHead->GetFlag( PTFLAG_RAVEN_CLOCK ) && mUsedHead->AwaitingBirth( time );
+	if ( rewound || ( !infinite && mUsedHead->Expired( time ) ) ) {
 		rvParticle* expired = mUsedHead;
 		expired->Destroy();
 		if (mFreeHead == expired) {

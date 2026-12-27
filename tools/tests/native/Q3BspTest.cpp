@@ -3330,6 +3330,33 @@ static void TestBaseSecurityBinding( ) {
 		   "Base security export must preserve the panel, door, officer and key identities" );
 }
 
+static void TestCameraAliases( ) {
+	const char			  source[] = "{ classname worldspawn }\n"
+									 "{ classname misc_camera target moving target2 sec_cam2 }\n";
+	idList<unsigned char> bytes	   = EntityFixture( source, sizeof( source ) );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "camera target fixture" );
+	mapScriptRunner_t runner  = { };
+	runner.sourceEntity		  = 1;
+	runner.securityCamera	  = true;
+	runner.securityNextEntity = 2;
+	memcpy( runner.securityAim, "moving", sizeof( "moving" ) );
+	mapSettings_t settings;
+	settings.jk2Campaign	   = true;
+	settings.entities		   = &entities;
+	settings.scriptRunners	   = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteMap( bsp, 0, output, settings, report ), "camera export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( map, "\"source_target\" \"moving\"" ) && strstr( map, "\"source_target2\" \"sec_cam2\"" ) &&
+			   !strstr( map, "security_aim_entity" ) && !strstr( map, "security_next_entity" ),
+		   "camera bypassed dynamic target lookup" );
+}
+
 static void TestAdditionalBaseKeys( ) {
 	fixture_t					fixture;
 	const idList<unsigned char> bytes = fixture.Build( );
@@ -12060,6 +12087,7 @@ int main( int argc, char **argv ) {
 	TestCampaignLocation( );
 	TestNavigationObstacle( );
 	TestBaseSecurityBinding( );
+	TestCameraAliases( );
 	TestAdditionalBaseKeys( );
 	TestScriptedCrystalModel( );
 	TestPostFuelPulseWriter( );

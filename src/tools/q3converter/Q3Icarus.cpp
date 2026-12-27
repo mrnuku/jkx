@@ -3791,20 +3791,28 @@ static bool ActivationField( const char *field, bool arena ) {
 
 // CTaskManager::Set evaluates GET on the executing receiver, after any
 // outstanding waits. The source name, not the current contents, is linked.
-static const char *BehaviorGetter( const icarusView_t &script, const icarusInstruction_t &op, bool arena ) {
+static const char *ActivationGetter( const icarusView_t &script, const icarusInstruction_t &op, bool arena,
+									 bool targets ) {
 	icarusMember_t field;
 	icarusMember_t get;
 	icarusMember_t type;
 	icarusMember_t source;
 	if ( op.opcode != ID_SET || op.memberCount != 4 || op.flags || !script.ReadMember( op, 0, field ) ||
-		 !DeferredField( field.Text( ) ) || !ActivationField( field.Text( ), arena ) ||
-		 !script.ReadMember( op, 1, get ) || get.type != ID_GET || get.length != 4 ||
-		 ReadU32( get.data ) != EncodedIdentifier( ID_GET ) || !script.ReadMember( op, 2, type ) ||
+		 !ActivationField( field.Text( ), arena ) || !script.ReadMember( op, 1, get ) || get.type != ID_GET ||
+		 get.length != 4 || ReadU32( get.data ) != EncodedIdentifier( ID_GET ) || !script.ReadMember( op, 2, type ) ||
 		 type.type != TK_FLOAT || type.length != 4 || ReadU32( type.data ) != EncodedIdentifier( TK_STRING ) ||
 		 !script.ReadMember( op, 3, source ) ) {
 		return NULL;
 	}
 	const char *name = source.Text( );
+	if ( !DeferredField( field.Text( ) ) ) {
+		if ( !targets || arena || !CampaignTargetRead( field.Text( ) ) || !name ) {
+			return NULL;
+		}
+		if ( CampaignTargetRead( name ) || AsciiEqual( name, "set_enemy" ) ) {
+			return name;
+		}
+	}
 	return DeferredField( name ) || SourceParameterSlot( name ) || RegisterName( name ) ? name : NULL;
 }
 
@@ -5042,10 +5050,17 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				++result.instructions;
 				continue;
 			} else if ( ActivationField( fieldName, arena ) ) {
-				char value[ 128 ] = { };
+				char		value[ 128 ] = { };
 				const char *name		 = NULL;
-				if ( const char *getter = BehaviorGetter( script, instruction, arena ) ) {
-					idStr::snPrintf( value, sizeof( value ), "GET:%s", getter );
+				const char *prefix		 = "";
+				if ( const char *getter = ActivationGetter( script, instruction, arena, true ) ) {
+					// Mark the field, not the operand. A literal target may itself start with GET:.
+					if ( DeferredField( fieldName ) ) {
+						idStr::snPrintf( value, sizeof( value ), "GET:%s", getter );
+					} else {
+						prefix = "GET:";
+						idStr::Copynz( value, getter, sizeof( value ) );
+					}
 				} else if ( DeferredField( fieldName ) ) {
 					icarusMember_t operand;
 					if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, operand ) ) {
@@ -5069,10 +5084,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				} else if ( !ActivationOperand( script, instruction, fieldName, value ) ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
-								 "return%s; }\n",
-								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "" );
+				idStr::snPrintf(
+					line, sizeof( line ),
+					"\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s%s\", \"%s\" ) ) { "
+					"return%s; }\n",
+					taskBody ? " 0" : "", prefix, fieldName, value, taskBody ? " 0" : "" );
 				if ( name ) {
 					if ( !ScriptWrite( file, line, result ) || !WriteBehaviorName( file, fieldName, name, result ) ) {
 						return false;
@@ -5839,7 +5855,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			icarusMember_t sample;
 			supported = ScriptText( first.Text( ) ) && *first.Text( ) && script.ReadMember( op, 1, sample ) &&
 						ScriptText( sample.Text( ) ) && *sample.Text( );
-		} else if ( BehaviorGetter( script, op, true ) ) {
+		} else if ( ActivationGetter( script, op, true, false ) ) {
 			supported = true;
 		} else if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {
 			supported = true;
@@ -6283,7 +6299,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			}
 			link.bindings[ index ].flushes = true;
 		}
-		if ( const char *getter = BehaviorGetter( script, instruction, link.arenaUse ) ) {
+		if ( const char *getter = ActivationGetter( script, instruction, link.arenaUse, false ) ) {
 			// Copying another behavior uses its existing binding directly.
 			if ( !DeferredField( getter ) ) {
 				link.behaviors.getters.Append( getter );

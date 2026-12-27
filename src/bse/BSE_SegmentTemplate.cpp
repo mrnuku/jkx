@@ -571,7 +571,8 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			lexer->ExpectTokenString(",");
 			mFreqShift.y = lexer->ParseFloat();
 		} else if ( !token.Icmp( "ravenBurst" ) || !token.Icmp( "ravenEvenBurst" ) ) {
-			if ( mSegType != SEG_SPAWNER || GetRavenBurst( ) ) {
+			if ( ( mSegType != SEG_SPAWNER && ( mSegType != SEG_DECAL || token.Icmp( "ravenBurst" ) ) ) ||
+				 GetRavenBurst( ) ) {
 				return false;
 			}
 			mFlags |= STFLAG_RAVEN_BURST;

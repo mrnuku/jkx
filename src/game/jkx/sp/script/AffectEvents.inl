@@ -96,8 +96,8 @@ static const char *ScriptTargetKey( idEntity &owner, const char *field ) {
 }
 
 // CTaskManager::Set reads the argument when the command executes. A failed
-// GET never reaches Q3_SetBehaviorSet. An allocated but unset parm is empty.
-static bool ReadBehaviorProgram( const idEntity &owner, const char *name, idStr &program ) {
+// GET never reaches the setter. An allocated but unset parm is empty.
+static bool ReadScriptTextOperand( const idEntity &owner, const char *name, idStr &program ) {
 	if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
 		if ( !owner.spawnArgs.MatchPrefix( "source_parm" ) ) {
 			return false;
@@ -152,6 +152,32 @@ static const char *ScriptBehaviorKey( const idEntity &owner, bool delayed ) {
 	return owner.IsType( idMover::GetClassType( ) ) ? "mover_use_function" : "function";
 }
 
+static bool TargetOperandSP( idEntity &owner, const char *source, idStr &result ) {
+	const char *actual = NULL;
+	if ( !idStr::Icmp( source, "SET_ENEMY" ) ) {
+		const idEntity *enemy = ScriptEnemy( owner );
+		actual				  = enemy ? jkx::ScriptTargetName( *enemy ) : NULL;
+		if ( !actual || !*actual ) {
+			return false;
+		}
+	} else if ( const char *key = ScriptBehaviorNameKey( source ) ) {
+		const idKeyValue *entry = owner.spawnArgs.FindKey( key );
+		if ( !entry ) {
+			return false;
+		}
+		result = entry->GetValue( );
+		return true;
+	} else if ( !ReadCampaignTargetSP( owner, source, actual ) ) {
+		return ReadScriptTextOperand( owner, source, result );
+	}
+	if ( !actual ) {
+		return false;
+	}
+	// Copy before writing. The destination may be the source key itself.
+	result = actual;
+	return true;
+}
+
 void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
@@ -167,6 +193,19 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		}
 		idThread::ReturnInt( 1 );
 		return;
+	}
+	idStr resolved;
+	if ( !gameLocal.isMultiplayer && !idStr::Icmpn( field, "GET:", 4 ) ) {
+		field += 4;
+		if ( !ScriptTargetKey( *this, field ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( !TargetOperandSP( *this, value, resolved ) ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		value = resolved.c_str( );
 	}
 	const bool	renameTarget = !idStr::Icmp( field, "SET_TARGETNAME" );
 	const bool	useScript	 = !idStr::Icmp( field, "SET_USESCRIPT" );
@@ -184,7 +223,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			}
 			program = entry->GetValue( );
 			binding = spawnArgs.GetString( ScriptBehaviorKey( *this, !idStr::Icmp( value + 4, "SET_DELAYEDSCRIPT" ) ) );
-		} else if ( !ReadBehaviorProgram( *this, value + 4, program ) ) {
+		} else if ( !ReadScriptTextOperand( *this, value + 4, program ) ) {
 			gameLocal.Warning( "ICARUS behavior GET failed for '%s'", value + 4 );
 			idThread::ReturnInt( 1 );
 			return;
@@ -226,6 +265,14 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	} else if ( targetKey != NULL ) {
 		// The unsupported Academy MP target fields are completed no-ops.
 		if ( *targetKey ) {
+			// A scripted reassignment supersedes even a compiled point
+			// or camera link. A failed subsequent G_Find holds the last aim.
+			if ( IsType( jkxSecurityViewCamera::Type ) && !idStr::Icmp( targetKey, "source_target" ) ) {
+				spawnArgs.Delete( "security_aim_entity" );
+				spawnArgs.Delete( "aim_origin" );
+			} else if ( IsType( jkxSecurityViewCamera::Type ) && !idStr::Icmp( targetKey, "source_target2" ) ) {
+				spawnArgs.Delete( "security_next_entity" );
+			}
 			if ( !idStr::Icmp( value, "NULL" ) ) {
 				if ( renameTarget && !gameLocal.isMultiplayer && entityNumber == gameLocal.localClientNum ) {
 					spawnArgs.Set( targetKey, "" );

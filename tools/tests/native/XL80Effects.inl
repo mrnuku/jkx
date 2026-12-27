@@ -1,5 +1,16 @@
 #include "src/bse/ParticleMath.h"
 
+static_assert( !openq4::bse::RavenVisible( 0.999f, 1.0f, 2.0f ) );
+static_assert( openq4::bse::RavenVisible( 1.0f, 1.0f, 2.0f ) );
+static_assert( openq4::bse::RavenVisible( 2.0f, 1.0f, 2.0f ) );
+static_assert( !openq4::bse::RavenVisible( 2.001f, 1.0f, 2.0f ) );
+
+// Scepter impact can leave no scorch. Slam can leave two.
+static_assert( openq4::bse::RavenBurstCount( 0.49f, true ) == 0 );
+static_assert( openq4::bse::RavenBurstCount( 0.5f, true ) == 1 );
+static_assert( openq4::bse::RavenBurstCount( 1.49f, true ) == 1 );
+static_assert( openq4::bse::RavenBurstCount( 1.5f, true ) == 2 );
+
 static_assert( openq4::bse::RavenBurstCount( 3.49f, true ) == 3 );
 static_assert( openq4::bse::RavenBurstCount( 3.5f, true ) == 4 );
 static_assert( openq4::bse::RavenBurstCount( 3.5f, false ) == 3 );

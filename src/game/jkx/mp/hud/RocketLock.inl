@@ -41,12 +41,11 @@ static const idEntity *VehicleLockJK3MP( idPlayer &view, rvVehicle &ride, int &c
 	if ( !info ) {
 		return NULL;
 	}
-	// CG_DrawRocketLocking holds the last drawn wedges on a clear ray.
-	count = args.GetBool( "rocketLockFrozen" )
-				? view.spawnArgs.GetInt( "rocketLockWedges" )
-				: jkx::rocketLock_t::VehicleWedges( gameLocal.time - args.GetInt( "rocketLockTime" ),
-													info->GetInt( "veh_lockOnTime" ) );
-	return target;
+	const int start	   = args.GetInt( "rocketLockTime" );
+	const int acquired = jkx::rocketLock_t::VehicleWedges( gameLocal.time - start, info->GetInt( "veh_lockOnTime" ) );
+	count			   = jkx::LockSampleJK3MP( start, args.GetBool( "rocketLockFrozen" ), acquired,
+											   view.spawnArgs.GetInt( "rocketLastValid" ) );
+	return count < 0 ? NULL : target;
 }
 
 void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
@@ -68,6 +67,11 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	}
 	if ( !target || ( arena && jkxWeaponRocket::FriendlyLockMP( view, *target, true ) ) ) {
 		return;
+	}
+	// Both arena clients sample progress before projection. A lock behind
+	// the camera can advance without ticking until it comes back into view.
+	if ( arena && view.spawnArgs.GetInt( "rocketLastValid" ) != count ) {
+		view.spawnArgs.SetInt( "rocketLastValid", count );
 	}
 	const idPhysics &physics = *target->GetPhysics( );
 	idVec3			 origin	 = physics.GetOrigin( );

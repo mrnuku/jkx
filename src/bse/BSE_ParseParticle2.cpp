@@ -1354,6 +1354,10 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 		if ( !token.Icmpn( "raven", 5 ) ) {
 			SetFlag( true, PTFLAG_RAVEN_CLOCK );
 		}
+		if ( mType == PTYPE_LIGHT && !token.Icmp( "ravenClock" ) ) {
+			// A linear light has no Raven curve tokens but shares the same clock.
+			continue;
+		}
 		if (!token.Icmp("windDeviationAngle")) {
 			mWindDeviationAngle = src->ParseFloat();
 		}
@@ -1409,7 +1413,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if (debrisDef && game) {
 				game->CacheDictionaryMedia(&debrisDef->dict);
 			}
-		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ) &&
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||
+					  mType == PTYPE_DECAL ) &&
 					!token.Icmp( "ravenMaterial" ) ) {
 			if ( mMaterialChoices > 3 || !src->ReadToken( &token ) ) {
 				return false;

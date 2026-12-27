@@ -5777,6 +5777,22 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		gui->SetStateBool( "create.draft", true );
 		gui->SetStateString( "create.draft.art", "textures/jkx/gfx/menus/menu_blendbox.jpg" );
 		gui->SetStateBool( "create.draft.academy", academy );
+		// UI_Skill_HandleKey wraps at the two ends. Keep the host setting
+		// that quickBots consumes after the game module reloads.
+		const bool difficulty = !academy || !decl->GetBool( "Siege" );
+		int		   skill	  = idMath::ClampInt( 1, 5, cvarSystem->GetCVarInteger( "bot_skill" ) );
+		if ( difficulty && ( change == 17 || change == -17 ) ) {
+			skill += change > 0 ? 1 : -1;
+			skill = skill < 1 ? 5 : skill > 5 ? 1 : skill;
+			cvarSystem->SetCVarInteger( "bot_skill", skill, CVAR_ARCHIVE );
+		}
+		gui->SetStateBool( "create.draft.skill", difficulty );
+		const char *level =
+			common->GetLanguageDict( )->GetString( va( "#str_%d", ( academy ? 91205138 : 90000565 ) + skill - 1 ) );
+		idStr difficultyText = common->GetLanguageDict( )->GetString( "#str_981212" );
+		difficultyText += "  ";
+		difficultyText += level;
+		gui->SetStateString( "create.draft.level", difficultyText );
 		for ( int slot = 1; slot <= 16; ++slot ) {
 			const bool	enabled = slot <= limit && count > 0;
 			const idStr key		= ArenaSlotName( slot );
@@ -12608,7 +12624,10 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( slot && slot >= -16 && slot <= 16 ) {
+		if ( slot == 17 || slot == -17 ) {
+			PublishArenaSlots( gui, slot );
+			PublishRetainedCreateServer( gui );
+		} else if ( slot && slot >= -16 && slot <= 16 ) {
 			PublishArenaSlots( gui, slot );
 			gui->StateChanged( common->GetPresentationTime( ) );
 		}

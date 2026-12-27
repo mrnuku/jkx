@@ -216,8 +216,8 @@ static const char *ScriptBehaviorNameKey( const char *field ) {
 
 static const char *ScriptTargetKey( idEntity &owner, const char *field );
 
-static bool CompareCampaignTargetSP( idEntity &owner, const char *name, const char *literal ) {
-	const char *actual = NULL;
+static bool ReadCampaignTargetSP( idEntity &owner, const char *name, const char *&actual ) {
+	actual = NULL;
 	if ( !idStr::Icmp( name, "SET_TARGETNAME" ) ) {
 		actual = jkx::ScriptTargetName( owner );
 	} else if ( !idStr::Icmp( name, "SET_CAMERA_GROUP" ) ) {
@@ -233,7 +233,7 @@ static bool CompareCampaignTargetSP( idEntity &owner, const char *name, const ch
 		if ( !capture && !look && idStr::Icmp( name, "SET_WATCHTARGET" ) ) {
 			return false;
 		}
-		// Resolve the reference at comparison time. Renames must be visible,
+		// Resolve the reference when GET executes. Renames must be visible,
 		// while a deleted goal must not resolve to a reused entity slot.
 		idEntity *target = NULL;
 		if ( look && owner.IsType( jkxNPC::Type ) ) {
@@ -246,7 +246,6 @@ static bool CompareCampaignTargetSP( idEntity &owner, const char *name, const ch
 			}
 		}
 		if ( !target || target->GetInstance( ) != owner.GetInstance( ) ) {
-			idThread::ReturnInt( -1 );
 			return true;
 		}
 		actual = jkx::ScriptTargetName( *target );
@@ -254,16 +253,17 @@ static bool CompareCampaignTargetSP( idEntity &owner, const char *name, const ch
 			actual = target->spawnArgs.GetString( "navgoal_name" );
 		}
 	}
-	// OpenJK treats a cleared field as unequal. A missing referenced
-	// entity above instead fails the GET before either comparison.
-	idThread::ReturnInt( *actual && !idStr::Icmp( actual, literal ) );
 	return true;
 }
 
 void idEntity::Event_TestTextVar( const char *name, int type, const char *literal ) {
 	if ( type == SCRIPT_STRING ) {
+		const char *actual = NULL;
 		if ( !gameLocal.isMultiplayer && !idStr::Icmpn( name, "SET_", 4 ) && ScriptReceiver( *this ) &&
-			 CompareCampaignTargetSP( *this, name, literal ) ) {
+			 ReadCampaignTargetSP( *this, name, actual ) ) {
+			// A cleared field compares unequal in OpenJK. A missing referenced
+			// entity fails GET before either comparison.
+			idThread::ReturnInt( actual ? int( *actual && !idStr::Icmp( actual, literal ) ) : -1 );
 			return;
 		}
 		if ( const char *key = ScriptBehaviorNameKey( name ) ) {
