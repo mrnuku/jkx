@@ -269,6 +269,23 @@ bool Interaction::SetReadbacks(const std::map<std::string,ControlReadback>& read
 	for (const auto& [id,value] : readbacks) {
 		auto& item = items.at(id);
 		const bool changed = !item.readback || item.readback->value != value.value;
+		if ( value.sliderMaximum && ( !item.readback || item.readback->sliderMaximum != value.sliderMaximum ) ) {
+			// A HUD switch replaces the catalog under a captured pointer.
+			// Keep the canonical document immutable and update this interaction's copy.
+			SliderSpec *slider = std::get_if<SliderSpec>( &item.control.widget );
+			if ( slider && slider->maximumValue ) {
+				if ( dragging == id ) {
+					CancelGesture( );
+				}
+				slider->maximum = *value.sliderMaximum;
+				item.pending.reset( );
+				item.proposalToken = 0;
+				item.rejected.reset( );
+				std::erase_if( actions, [ & ]( const ControlAction &action ) {
+					return action.node == id;
+				} );
+			}
+		}
 		const bool contextChanged = item.control.context && (!item.readback || (item.control.role == ControlRole::Choice ?
 			item.readback->context != value.context : changed));
 		// An open list whose labels or length change closes: its rows moved

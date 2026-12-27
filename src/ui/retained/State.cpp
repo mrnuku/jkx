@@ -138,6 +138,21 @@ bool EvaluateControlReadback(const std::string& id, const Control& control, cons
 		if (!std::holds_alternative<SliderSpec>(control.widget) || !std::holds_alternative<double>(value.value)) {
 			error = "Invalid slider readback type"; return reject();
 		}
+		const SliderSpec &slider = std::get<SliderSpec>( control.widget );
+		if ( slider.maximumValue ) {
+			StateValue limit;
+			if ( !EvaluateTyped( *slider.maximumValue, base, overlay, limit, error ) ) {
+				return reject( );
+			}
+			const double *number = std::get_if<double>( &limit );
+			if ( !number || !std::isfinite( *number ) ) {
+				error = "Slider limit must be finite";
+				return reject( );
+			}
+			const double upper	= std::clamp( *number, slider.minimum, slider.maximum );
+			const double steps	= std::floor( ( upper - slider.minimum ) / slider.step + 1e-9 );
+			value.sliderMaximum = upper == slider.maximum ? upper : slider.minimum + steps * slider.step;
+		}
 	} else if (control.role == ControlRole::Number) {
 		// A text field (role "text") reads back a string.
 		const auto* spec = std::get_if<NumberSpec>(&control.widget);
@@ -323,7 +338,11 @@ bool State::Reset(std::shared_ptr<const DocumentModel> shared, std::string& erro
 		if (control.value) CollectStateReads(*control.value,names);
 		if (const auto* toggle = std::get_if<ToggleSpec>(&control.widget)) {
 			if (toggle->mixed) CollectStateReads(*toggle->mixed,names);
-		} else if (const auto* choice = std::get_if<ChoiceSpec>(&control.widget)) {
+		} else if ( const SliderSpec *slider = std::get_if<SliderSpec>( &control.widget ) ) {
+			if ( slider->maximumValue ) {
+				CollectStateReads( *slider->maximumValue, names );
+			}
+		} else if ( const auto *choice = std::get_if<ChoiceSpec>( &control.widget ) ) {
 			if (choice->optionCount) CollectStateReads(*choice->optionCount,names);
 			for (const auto& opt : choice->options) {
 				CollectStateReads(opt.enabled,names);

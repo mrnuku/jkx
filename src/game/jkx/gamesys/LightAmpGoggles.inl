@@ -1,3 +1,6 @@
+#include "../ai/SightGrid.h"
+#include "../weapon/WeaponSaber.h"
+
 // Outcast keeps the mask selected on an empty battery. Only its powered optics go dark.
 void idPlayerView::UpdateGogglesBattery( ) {
 	if ( gameLocal.isMultiplayer || player == NULL ||
@@ -164,6 +167,26 @@ static void DrawDisruptorScope( idPlayer &actor, const char *title, float level,
 	}
 }
 
+static void DrawGoggleMeterSP( idPlayer &actor, const char *title ) {
+	// Academy registers the same shaders, but its retail archives omit the three source images.
+	const idMaterial *side = declManager->FindMaterial( va( "%s/classic/side_bit", title ), false );
+	if ( !side ) {
+		return;
+	}
+	renderSystem->DrawStretchPic( 570, 140, 12, 160, 0, 0, 1, 1, side );
+	const idPhysics *physics = actor.GetPhysics( );
+	const idVec3	 origin	 = physics->GetOrigin( ) - physics->GetGravityNormal( ) * 24.f;
+	const float		 saber	 = actor.weapon && actor.weapon->IsType( jkxWeaponSaber::Type )
+								   ? static_cast<jkxWeaponSaber *>( actor.weapon )->BladeLightFractionSP( )
+								   : 0.f;
+	const float		 light	 = jkx::GoggleLightOffsetSP( jk2::DirectedLightLevel( origin ), saber );
+	const float pos2 = 220 + idMath::Cos( gameLocal.time * .0004f + light * .05f ) * 40 +
+					   idMath::Sin( gameLocal.time * .0013f + 1 ) * 20 + idMath::Sin( gameLocal.time * .0021f ) * 5;
+	// Both zoom.shader brackets use rgbGen identity, ignoring the HUD's random color.
+	OpticPic( title, "bracket", 565, 220 + light, 22, 8 );
+	OpticPic( title, "bracket2", 558, pos2, 14, 5 );
+}
+
 void idPlayerView::DrawGoggles( ) {
 	const bool scope	  = player->IsZoomed( ) && player->spawnArgs.GetBool( "disruptor_zoom" );
 	const bool binoculars = player->spawnArgs.GetBool( "binoculars_active" );
@@ -228,7 +251,9 @@ void idPlayerView::DrawGoggles( ) {
 		if ( power ) {
 			renderSystem->DrawStretchPic( 34, 29, 580, 410, 0, 0, 1, 1,
 										  declManager->FindMaterial( "jk2/goggles/window" ) );
-			if ( player->GetGameTitle( ) == jkx::GAME_JK2 ) {
+			if ( !gameLocal.isMultiplayer ) {
+				DrawGoggleMeterSP( *player, title );
+			} else if ( player->GetGameTitle( ) == jkx::GAME_JK2 ) {
 				OpticPic( title, "side_bit", 570, 140, 12, 160 );
 			}
 		}

@@ -10,6 +10,12 @@ constexpr float OpticPulse( float pulse ) {
 	return value * value;
 }
 
+constexpr float GoggleLightOffsetSP( float directed, float bladeFraction ) {
+	// CG_DrawZoomMask stops the needle at the upper edge when the saber lifts the sample above grid white.
+	const float light = ( 128.f - ( directed * 255.f + bladeFraction * 200.f ) ) * .5f;
+	return light < -81.f ? -81.f : light;
+}
+
 constexpr float ZoomScale( float fov, bool scope, bool multiplayer ) {
 	const float range = scope && multiplayer ? 50.f : 80.f;
 	return OpticFraction( ( range - fov ) / range ) * ( scope ? 103.f : 162.f );

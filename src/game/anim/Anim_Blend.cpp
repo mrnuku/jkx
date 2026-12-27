@@ -4761,6 +4761,34 @@ void idAnimator::SetFrame( int channelNum, int animNum, const frameBlend_t & fra
 	ForceUpdate();
 }
 
+// A source frame pair can straddle two imported clips. Use the channel's
+// existing joint blend for these fixed samples, without advancing either
+// clip or issuing its frame commands. SetFrame invalidates both pose caches.
+void idAnimator::SetFramePair( int channelNum, int firstAnim, int secondAnim, const frameBlend_t &frameBlend ) {
+	if ( firstAnim == secondAnim ) {
+		SetFrame( channelNum, firstAnim, frameBlend );
+		return;
+	}
+	if ( !modelDef || !modelDef->GetAnim( firstAnim ) || !modelDef->GetAnim( secondAnim ) ) {
+		return;
+	}
+
+	const frameBlend_t first{ 0, frameBlend.frame1, frameBlend.frame1, 1.0f, 0.0f };
+	const frameBlend_t second{ 0, frameBlend.frame2, frameBlend.frame2, 1.0f, 0.0f };
+	Clear( channelNum, gameLocal.time, 0 );
+	if ( frameBlend.frontlerp <= 0.0f ) {
+		SetFrame( channelNum, secondAnim, second );
+		return;
+	}
+	SetFrame( channelNum, firstAnim, first );
+	if ( frameBlend.backlerp > 0.0f ) {
+		idAnimBlend *samples = channels[ channelNum ];
+		samples[ 1 ].SetFrame( modelDef, secondAnim, second );
+		samples[ 0 ].SetWeight( frameBlend.frontlerp, gameLocal.time, 0 );
+		samples[ 1 ].SetWeight( frameBlend.backlerp, gameLocal.time, 0 );
+	}
+}
+
 void idAnimator::SetLegOverlay( int animNum, jointHandle_t root, int currentTime ) {
 	if ( legOverlay == animNum && ( !animNum || legOverlayRoot == root ) ) {
 		return;

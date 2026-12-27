@@ -20,6 +20,20 @@ static_assert( jkx::HandAttack( true, true, 10, false ) && jkx::HandAttack( true
 static_assert( jkx::RaiseHandFrame( true, 0 ) == 10 && jkx::RaiseHandFrame( false, 3 ) == 14 );
 static_assert( jkx::RaiseHandFrame( true, 4 ) == 0 );
 
+// Use nonconsecutive animation IDs so a hand frame can never be mistaken
+// for a clip index. Both titles use the same arena raise and attack rules.
+constexpr jkx::handFramePair_t arenaRaise = jkx::RaiseHandPair( 17, 21, 0, 1 );
+static_assert( arenaRaise.firstClip == 17 && arenaRaise.firstFrame == 4 );
+static_assert( arenaRaise.secondClip == 21 && arenaRaise.secondFrame == 0 );
+static_assert( jkx::RaiseHandPair( 17, 21, 2, 3 ).secondFrame == 2 );
+constexpr jkx::handFramePair_t campaignFire = jkx::AttackHandPair( false, 8, 12, 5, 6 );
+static_assert( campaignFire.firstClip == 12 && campaignFire.firstFrame == 5 );
+static_assert( campaignFire.secondClip == 8 && campaignFire.secondFrame == 0 );
+constexpr jkx::handFramePair_t arenaFire = jkx::AttackHandPair( true, 8, 12, 5, 6 );
+static_assert( arenaFire.firstClip == 8 && arenaFire.secondClip == 8 );
+static_assert( jkx::AttackHandPair( true, 8, 12, 5, 5 ).secondFrame == 5 );
+static_assert( jkx::AttackHandPair( true, 8, 12, 6, 4 ).firstFrame == 4 );
+
 constexpr bool CheckHandHolster( ) {
 	jkx::handHolster_t state;
 	return state.Update( 1, true ) == 6 && state.Update( 11, true ) == 6 && state.Update( 12, true ) == 7 &&

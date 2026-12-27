@@ -1382,7 +1382,11 @@ private:
 			const auto role = control["role"].asString();
 			if (role == "button") Fields(control,p,{"role","action","event","input","focusable","label","enabled","states","navigation","detail","context","prompt","tooltip","extensions"});
 			else if (role == "toggle") Fields(control,p,{"role","action","label","enabled","states","navigation","value","mixed","parts","tooltip","extensions"});
-			else if (role == "slider") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","step","decimals","orientation","rainbow","parts","tooltip","extensions"});
+			else if ( role == "slider" )
+				Fields( control, p,
+						{ "role", "action", "label", "enabled", "states", "navigation", "value", "minimum", "maximum",
+						  "maximumValue", "step", "decimals", "orientation", "rainbow", "parts", "tooltip",
+						  "extensions" } );
 			else if (role == "choice") Fields(control,p,{"role","action","label","enabled","states","navigation","value","context","parts","visibleRows","options","optionCount","scrollbar","placementBounds","tooltip","extensions"});
 			else if (role == "number") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","exponent","integer","decimals","maxBytes","parts","tooltip","extensions"});
 			else if (role == "text") Fields(control,p,{"role","action","label","enabled","states","navigation","value","maxBytes","allowEmpty","masked","colorEscapes","parts","tooltip","extensions"});
@@ -1463,6 +1467,11 @@ private:
 					SliderSpec spec;
 					spec.minimum = Numeric(control["minimum"],p+"/minimum",-1e12,1e12);
 					spec.maximum = Numeric(control["maximum"],p+"/maximum",-1e12,1e12);
+					if ( control.isMember( "maximumValue" ) ) {
+						spec.maximumValue = ReadExpression( control[ "maximumValue" ], p + "/maximumValue" );
+						Require( spec.maximumValue->type == 0, control[ "maximumValue" ], p + "/maximumValue",
+								 "Slider limit must be numeric" );
+					}
 					spec.step = Numeric(control["step"],p+"/step",0,1e12);
 					Require(spec.minimum < spec.maximum && spec.step > 0 && spec.minimum+spec.step > spec.minimum &&
 						spec.maximum-spec.step < spec.maximum,control,p,"Slider requires ordered bounds and a representable positive step");

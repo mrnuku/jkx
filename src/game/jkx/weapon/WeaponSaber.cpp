@@ -2801,8 +2801,12 @@ float jkxWeaponSaber::ProfileLength( int slot, int blade, float maximum ) const 
 	return maximum * jkx::BladeProgressSP( bladeFinish[ slot - 1 ][ blade - 1 ], gameLocal.time ) / 1000.0f;
 }
 
-float jkxWeaponSaber::AlertBladeLength( ) const {
+float jkxWeaponSaber::AlertBladeLength( float *longest ) const {
 	float length = CurrentBladeLength( );
+	if ( longest ) {
+		const idDict *primary = jkx::EquippedSaber( owner );
+		*longest			  = primary ? primary->GetFloat( "saberLength", "32" ) : jkx::SABER_BLADE_LENGTH;
+	}
 	if ( owner->GetGameTitle( ) == jkx::GAME_JK3 ) {
 		// Academy playerState::SaberLength uses the longest live blade,
 		// including the hilt left in the other hand during flight.
@@ -2816,10 +2820,20 @@ float jkxWeaponSaber::AlertBladeLength( ) const {
 				const float maximum =
 					def->GetFloat( va( "saberLength%d", blade ), def->GetString( "saberLength", "32" ) );
 				length = Max( length, ProfileLength( i + 1, blade, maximum ) );
+				if ( longest ) {
+					*longest = Max( *longest, maximum );
+				}
 			}
 		}
 	}
 	return length;
+}
+
+float jkxWeaponSaber::BladeLightFractionSP( ) const {
+	// CG_GetPlayerLightLevel compares the longest live and configured blades independently.
+	float		maximum;
+	const float length = AlertBladeLength( &maximum );
+	return length > 0 && maximum > 0 ? length / maximum : 0.f;
 }
 
 float jkxWeaponSaber::CurrentBladeLength( ) const {

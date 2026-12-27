@@ -789,7 +789,11 @@ bool ValueControlView::Paint(Interaction& interaction, const std::map<std::strin
 		} else if (const auto* slider = std::get_if<SliderSpec>(&entry.control.widget)) {
 			auto* track = impl->Element(slider->track); auto* thumb = impl->Element(slider->thumb);
 			const double value = std::get<double>(view->preview ? *view->preview : accepted.value);
-			const double fraction = std::clamp((value-slider->minimum)/(slider->maximum-slider->minimum),0.0,1.0);
+			const double maximum = accepted.sliderMaximum.value_or( slider->maximum );
+			const double fraction =
+				maximum > slider->minimum
+					? std::clamp( ( value - slider->minimum ) / ( maximum - slider->minimum ), 0.0, 1.0 )
+					: 0.0;
 			const auto trackSize = track->GetBox().GetSize(Rml::BoxArea::Content); const auto thumbSize = thumb->GetBox().GetSize(Rml::BoxArea::Border);
 			const float extent = slider->vertical ? trackSize.y : trackSize.x; const float knob = slider->vertical ? thumbSize.y : thumbSize.x;
 			const float travel = std::max(0.0f,extent-knob);

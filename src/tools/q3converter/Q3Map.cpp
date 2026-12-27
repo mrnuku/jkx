@@ -2173,6 +2173,10 @@ static bool WriteBreakableCallbacks( mapWriter_t &out, const entityView_t *sourc
 		}
 	}
 	if ( source ) {
+		if ( !WriteTargetString( out, *source, runner.sourceEntity, "startRGBA", "startRGBA" ) ||
+			 !WriteTargetString( out, *source, runner.sourceEntity, "redCrosshair", "redCrosshair" ) ) {
+			return false;
+		}
 		for ( int slot = runner.campaignBrush ? runner.numericParmCount + 1 : 1; slot <= 16; ++slot ) {
 			char key[ 24 ];
 			idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );

@@ -3,6 +3,12 @@
 
 namespace jkx {
 
+// The panel gun and Academy arena vehicles double the selected sight
+// before applying the same item pickup pulse as an on-foot player.
+constexpr float ReticleHeight( float size, float pickup, bool doubled ) {
+	return size * ( doubled ? 2.0f : 1.0f ) * pickup;
+}
+
 constexpr int CrosshairIndex( bool academy, int selection ) {
 	// Both archives contain A through I. Keep the original Outcast
 	// 10 -> A binding and use OpenJK's wrap for the missing J slot.
@@ -22,8 +28,22 @@ constexpr float ReticleNameAlphaMP( int elapsed ) {
 enum class reticleTeam_t {
 	FRIENDLY,
 	HOSTILE,
-	NEUTRAL
+	NEUTRAL,
+	UNCLAIMED
 };
+
+// shouldtarget defaults to warm yellow. Only Academy gives explicit
+// red/blue ownership priority over the individual owner. Both releases
+// publish 16 on deployables outside team play.
+constexpr reticleTeam_t ReticleObjectMP( bool academy, int owner, bool mine, bool teams, int side ) {
+	if ( academy && ( owner == 1 || owner == 2 ) ) {
+		return !teams ? reticleTeam_t::NEUTRAL : owner == side ? reticleTeam_t::FRIENDLY : reticleTeam_t::HOSTILE;
+	}
+	if ( mine || ( teams && owner && owner == side ) ) {
+		return reticleTeam_t::FRIENDLY;
+	}
+	return owner == 16 || ( teams && owner ) ? reticleTeam_t::HOSTILE : reticleTeam_t::UNCLAIMED;
+}
 
 constexpr reticleTeam_t ReticleTeamJK3MP( bool npc, int owner, bool teams, bool siege, int side ) {
 	// Outside Siege NPC allegiance is relative to NPCTEAM_PLAYER (blue),

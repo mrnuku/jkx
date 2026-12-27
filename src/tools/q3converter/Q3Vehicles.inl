@@ -549,8 +549,8 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 
 // CG_DrawVehicleDamageHUD uses the profile's image handles for both panels.
 static bool VehicleIndicators( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &materials ) {
-	const char *const keys[] = { "dmgIndicFrame", "dmgIndicBackground", "dmgIndicShield", "icon_front",
-								 "icon_back",	  "icon_left",			"icon_right" };
+	const char *const keys[] = { "crosshairShader", "dmgIndicFrame", "dmgIndicBackground", "dmgIndicShield",
+								 "icon_front",		"icon_back",	 "icon_left",		   "icon_right" };
 	for ( const char *key : keys ) {
 		const char *value = fields.GetString( key );
 		if ( !*value ) {

@@ -194,6 +194,7 @@ void jkxWeaponPresentation::PresentHand( idPlayer &actor, idAnimator &hand, bool
 	if ( !model ) {
 		return;
 	}
+	const int idle	= model->GetSpecificAnim( "idle" );
 	const int fire	= model->GetSpecificAnim( "fire" );
 	const int drop	= model->GetSpecificAnim( "putaway" );
 	const int raise = model->GetSpecificAnim( "raise" );
@@ -201,34 +202,25 @@ void jkxWeaponPresentation::PresentHand( idPlayer &actor, idAnimator &hand, bool
 		 hand.NumFrames( raise ) != 4 ) {
 		return;
 	}
-	const bool	 arena = gameLocal.isMultiplayer;
-	const int	 now   = gameLocal.time;
-	int			 clip  = 0;
-	frameBlend_t frame = { };
-	frame.frontlerp	   = 1.0f;
+	const bool			 arena = gameLocal.isMultiplayer;
+	const int			 now   = gameLocal.time;
+	jkx::handFramePair_t pose  = { };
+	frameBlend_t		 frame = { };
+	frame.frontlerp			   = 1.0f;
 	if ( arena && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const bool busy	   = static_cast<jkxMultiplayerPlayer &>( actor ).WeaponHandBusyMP( );
 		const int  lowered = holster.Update( now, busy );
 		if ( lowered ) {
-			clip		 = drop;
-			frame.frame1 = frame.frame2 = lowered - 6;
+			pose = { drop, lowered - 6, drop, lowered - 6 };
 		} else if ( raiseEnd >= 0 ) {
 			// MP starts one frame earlier, at the end of putaway.
 			const int elapsed = Max( 0, now - ( raiseEnd - hand.AnimLength( raise ) ) );
 			hand.GetAnim( raise )->MD5Anim( 0 )->ConvertTimeToFrame( elapsed, 1, frame );
-			const int first = jkx::RaiseHandFrame( true, frame.frame1 );
-			if ( first == 10 ) {
-				clip  = drop;
-				frame = { 0, 4, 4, 1.0f, 0.0f };
-			} else {
-				clip		 = raise;
-				frame.frame1 = first - 11;
-				frame.frame2 = jkx::RaiseHandFrame( true, frame.frame2 ) - 11;
-			}
+			pose = jkx::RaiseHandPair( drop, raise, frame.frame1, frame.frame2 );
 		}
 	}
 	const int shot = actor.spawnArgs.GetInt( "body_shot_time", "-1" );
-	if ( !clip && ready && shot >= 0 && shot == actor.spawnArgs.GetInt( "body_pose_shot", "-1" ) &&
+	if ( !pose.firstClip && ready && shot >= 0 && shot == actor.spawnArgs.GetInt( "body_pose_shot", "-1" ) &&
 		 actor.GetCurrentWeapon( ) == actor.spawnArgs.GetInt( "body_shot_weapon", "-1" ) ) {
 		const idAnimBlend *torso = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 		if ( torso && torso->Anim( ) && torso->GetCycleCount( ) > 0 ) {
@@ -237,18 +229,21 @@ void jkxWeaponPresentation::PresentHand( idPlayer &actor, idAnimator &hand, bool
 			const bool	thermal = !idStr::Icmp( name, "BOTH_THERMAL_THROW" );
 			if ( jkx::HandAttack( arena, actor.GetGameTitle( ) == jkx::GAME_JK3, attack, thermal ) ) {
 				torso->Anim( )->MD5Anim( 0 )->ConvertTimeToFrame( torso->AnimTime( now ), 1, frame );
-				if ( frame.frame1 < 6 ) {
-					clip		 = fire;
-					frame.frame2 = Min( frame.frame2, 5 );
+				// ConvertTimeToFrame includes the next index even at an
+				// exact sample, where Raven's ceil and floor are identical.
+				const int second = frame.backlerp > 0.0f ? frame.frame2 : frame.frame1;
+				if ( frame.frame1 < 6 || second < 6 ) {
+					pose = jkx::AttackHandPair( arena, idle, fire, frame.frame1, second );
 				}
 			}
 		}
 	}
-	if ( clip ) {
-		hand.SetFrame( ANIMCHANNEL_ALL, clip, frame );
+	if ( pose.firstClip && pose.secondClip ) {
+		frame.frame1 = pose.firstFrame;
+		frame.frame2 = pose.secondFrame;
+		hand.SetFramePair( ANIMCHANNEL_ALL, pose.firstClip, pose.secondClip, frame );
 	} else if ( ready ) {
 		const idAnimBlend *current = hand.CurrentAnim( ANIMCHANNEL_ALL );
-		const int		   idle	   = model->GetSpecificAnim( "idle" );
 		// A saved fixed frame can outlive the transient hand state.
 		const int held = current->AnimNum( );
 		if ( idle && ( held == fire || held == drop || held == raise ) && current->GetEndTime( ) < 0 ) {

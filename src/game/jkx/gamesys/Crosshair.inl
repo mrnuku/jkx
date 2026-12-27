@@ -165,6 +165,15 @@ static bool ForceTargetSP( idPlayer &player, const idVec3 &eye, const idVec3 &fo
 
 #include "../mp/hud/Overlay.h"
 
+// CG_ScanForCrosshairEntity checks the snapshot client being followed.
+// The local spectator's own trick bit can differ from that client's.
+static bool ReticleConcealedMP( const idPlayer &view, const jkxMultiplayerPlayer &target ) {
+	const jkx::predictionState_t &state = target.ForceGlowStateMP( );
+	return target.Cloaked( ) || target.fl.networkStale ||
+		   ( jkx::TrickActiveMP( state.trickUntil, gameLocal.time ) &&
+			 ( state.trickTargets & jkx::MindTrickBit( view.entityNumber ) ) != 0 );
+}
+
 void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( !IsJK2ForceWorld( ) && !jkxClassicHud::MultiplayerActive( ) ) {
 		return;
@@ -211,7 +220,18 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			 hiddenWeapon ) ) ) {
 		return;
 	}
-	const idMaterial *material = ReticleMaterial( );
+	// CG_DrawCrosshair gives the occupied Academy vehicle first choice.
+	// An unarmed profile or a missing image keeps the player's sight.
+	const idMaterial *material = nullptr;
+	if ( arena && ride ) {
+		const char *image = ride->spawnArgs.GetString( "veh_crosshairShader" );
+		if ( *image ) {
+			material = declManager->FindMaterial( va( "jk3/%s", image ), false );
+		}
+	}
+	if ( !material ) {
+		material = ReticleMaterial( );
+	}
 	if ( material == NULL ) {
 		return;
 	}
@@ -365,7 +385,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		const jkxMultiplayerPlayer *other = subject && subject->IsType( jkxMultiplayerPlayer::Type )
 												? static_cast<const jkxMultiplayerPlayer *>( subject )
 												: NULL;
-		if ( other && ( jkxHudState( *other ).concealed || other->Cloaked( ) ) ) {
+		if ( other && ReticleConcealedMP( *this, *other ) ) {
 			if ( aimState.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( other ) ) {
 				aimState.Delete( "arenaAim" );
 			}
@@ -391,12 +411,10 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	idVec4	   color	 = colorWhite;
 	if ( hint || moverHint ) {
 		color.Set( .2f, .5f, 1, 1 );
-	} else if ( target != NULL && target->health > 0 &&
-				( gameLocal.isMultiplayer || cg_crosshairIdentifyTarget.GetBool( ) ) ) {
+	} else if ( target && ( arena || gunner || ( cg_crosshairIdentifyTarget.GetBool( ) ) ) ) {
 		if ( jkxClassicHud::MultiplayerActive( ) && target->IsType( jkxMultiplayerPlayer::Type ) ) {
 			const jkxMultiplayerPlayer &other = *static_cast<const jkxMultiplayerPlayer *>( target );
-			const jkxHudState			viewed( other );
-			if ( !viewed.concealed && !other.spectating && !other.Cloaked( ) ) {
+			if ( other.health > 0 && !other.spectating && !ReticleConcealedMP( *this, other ) ) {
 				const bool ally = ( gameLocal.IsTeamGame( ) && other.team == team ) ||
 								  ( arena && rvDuelGameState::PowerDuel( ) && jkx::SameDuelRoleMP( *arena, other ) );
 				color			= ally ? idVec4( 0, 1, 0, 1 ) : idVec4( 1, 0, 0, 1 );
@@ -406,15 +424,17 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			} else {
 				target = NULL;
 			}
-		} else if ( arena && jkxClassicMatchHud::ReticleColorJK3MP( *this, *target, color ) ) {
-			// NPCs and objects use the published team owner, not idActor::team.
+		} else if ( arena || gunner ) {
+			// Arena objects require published targeting flags. Campaign
+			// mines and AI team colors do not participate in this scan.
+			jkxClassicMatchHud::ReticleColorMP( *this, *target, color );
 		} else if ( target->IsType( jkxTripMine::Type ) ) {
 			color.Set( 1.0f, 0.0f, 0.0f, 1.0f );
 		} else if ( idStr::Icmp( target->GetEntityDefName( ), "ceiling_turret" ) == 0 ) {
 			if ( target->spawnArgs.GetInt( "turret_protected_team", "1" ) == team ) {
 				color.Set( 0.0f, 1.0f, 0.0f, 1.0f );
 			} else {
-				color.Set( 1.0f, 0.1f, 0.1f, 1.0f );
+				color.Set( 1.0f, 0.0f, 0.0f, 1.0f );
 			}
 		} else if ( target->IsType( idAI::Type ) ) {
 			const idActor *actor = static_cast<const idActor *>( target );
@@ -428,6 +448,15 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			} else if ( actor->team != AITEAM_NEUTRAL ) {
 				color.Set( 1.0f, 0.1f, 0.1f, 1.0f );
 			}
+		} else if ( academySP && target->spawnArgs.GetInt( "redCrosshair" ) ) {
+			color = colorRed;
+		} else {
+			const idVec4 tint = target->spawnArgs.GetVec4( "startRGBA", "0 0 0 0" );
+			// Raven treats black as unspecified so the sight remains readable.
+			// Only the RGB channels participate, even for translucent objects.
+			if ( tint.x || tint.y || tint.z ) {
+				color.Set( tint.x, tint.y, tint.z, 1.0f );
+			}
 		}
 	}
 	if ( activeView && cg_drawCrosshairNames.GetBool( ) ) {
@@ -438,10 +467,10 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		idEntityPtr<jkxMultiplayerPlayer> aim;
 		if ( time && alpha > 0 && aim.SetSpawnId( viewer->spawnArgs.GetInt( "arenaAim", "-1" ) ) && aim.GetEntity( ) ) {
 			const jkxMultiplayerPlayer &other = *aim.GetEntity( );
-			if ( !other.spectating && other.GetInstance( ) == GetInstance( ) && !jkxHudState( other ).concealed &&
-				 !other.Cloaked( ) ) {
-				const bool ally = ( gameLocal.IsTeamGame( ) && other.team == team ) ||
-								  ( arena && rvDuelGameState::PowerDuel( ) && jkx::SameDuelRoleMP( *arena, other ) );
+			if ( !other.spectating && other.GetInstance( ) == GetInstance( ) && !ReticleConcealedMP( *this, other ) ) {
+				const bool ally =
+					( gameLocal.IsTeamGame( ) && other.team == team ) ||
+					( arena && !observing && rvDuelGameState::PowerDuel( ) && jkx::SameDuelRoleMP( *arena, other ) );
 				idVec4	   tint = ally ? colorGreen : colorRed;
 				if ( gunner && gameLocal.IsTeamGame( ) ) {
 					// Outcast labels use the absolute team color. The reticle
@@ -477,7 +506,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	const float					pickup = viewed				  ? viewed->PickupScaleMP( )
 										 : lastPickupTime > 0 ? jkx::PickupScaleMP( gameLocal.time - lastPickupTime )
 															  : 1.0f;
-	const float					height = cg_crosshairSize.GetFloat( ) * pickup * ( arena && ride ? 2.0f : 1.0f );
+	const float					height = jkx::ReticleHeight( cg_crosshairSize.GetFloat( ), pickup, arena && ride );
 	const float width =
 		height * ( float( SCREEN_WIDTH ) * float( screenHeight ) ) / ( float( SCREEN_HEIGHT ) * float( screenWidth ) );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
@@ -504,7 +533,8 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 										  swirl );
 		}
 	}
-	if ( target && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+	// CG_DrawCrosshair only sets crossEnt when the viewer-health tint is off.
+	if ( target && arena && !cg_crosshairHealth.GetBool( ) ) {
 		jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height );
 	}
 	if ( arena && !observing ) {

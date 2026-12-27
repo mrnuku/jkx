@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "../gamesys/ViewOverlay.h"
+#include "../gamesys/Target.h"
+#include "../mp/hud/Pickup.h"
 #include "../../Weapon.h"
 #include "ForceSelector.h"
 #include "PowerIcons.h"
@@ -628,9 +630,12 @@ void jkxClassicHud::DrawPanelTurret( const idEntity &panel ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	const char *crosshair = args.GetString( "mtr_panel_crosshair" );
-	if ( *crosshair ) {
-		// The panel reticle is twice the default 24-unit crosshair.
-		ClassicPic( 296, 216, 48, 48, crosshair, true );
+	if ( *crosshair && cvarSystem->GetCVarInteger( "cg_drawCrosshair" ) != 0 ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		const float		pickup =
+			viewer && viewer->lastPickupTime > 0 ? jkx::PickupScaleMP( gameLocal.time - viewer->lastPickupTime ) : 1.0f;
+		const float size = jkx::ReticleHeight( cvarSystem->GetCVarFloat( "cg_crosshairSize" ), pickup, true );
+		ClassicPic( 320 - size * 0.5f, 240 - size * 0.5f, size, size, crosshair, true );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

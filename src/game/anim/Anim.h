@@ -745,6 +745,7 @@ class idAnimator{
 
 // twhitaker & jscott: create new SetFrame that allows interpolation between arbitrary frames
 	void						SetFrame( int channelNum, int animnum, const frameBlend_t & frameBlend );
+	void SetFramePair( int channelNum, int firstAnim, int secondAnim, const frameBlend_t &frameBlend );
 	void						CycleAnim( int channelNum, int animnum, int currenttime, int blendtime );
 	void						PlayAnim( int channelNum, int animnum, int currenttime, int blendTime );
 

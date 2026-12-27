@@ -186,6 +186,8 @@ struct SliderSpec {
 	bool vertical = false;
 	bool rainbow = false;
 	std::string track, fill, thumb, valueText, swatch, thumbFill;
+	// A catalog can expose fewer steps than the authored capacity.
+	std::optional<Expression> maximumValue;
 };
 struct ChoiceOption {
 	std::string id, node, label;
@@ -316,6 +318,7 @@ struct ControlReadback {
 	std::vector<std::string> optionLabels;
 	std::optional<std::size_t> optionCount;
 	std::optional<std::string> context; // Choice catalog identity, independent of its selected value.
+	std::optional<double>	   sliderMaximum;
 	bool operator==(const ControlReadback&) const = default;
 };
 struct ModalSpec {

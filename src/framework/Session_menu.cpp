@@ -3195,11 +3195,15 @@ void idSessionLocal::PublishRetainedGame( idUserInterface *gui ) {
 	if ( crosshairs != NULL ) {
 		const idKeyValue *current = MainMenuFindCrosshair( *crosshairs, cvarSystem->GetCVarString( "g_crosshairCustomFile" ), 0 );
 		int place = 1;
-		for ( const idKeyValue *kv = crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ) );
-			  kv != NULL && kv != current;
-			  kv = crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ), kv ) ) {
-			place++;
+		int count = 0;
+		for ( const idKeyValue *kv = crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ) ); kv != NULL;
+			  kv				   = crosshairs->MatchPrefix( MainMenuCrosshairPrefix( *crosshairs ), kv ) ) {
+			++count;
+			if ( kv == current ) {
+				place = count;
+			}
 		}
+		gui->SetStateInt( "game.crosshairCount", count );
 		gui->SetStateInt( "game.crosshair", place );
 		gui->SetStateString( "game.crosshairImage", current != NULL ? current->GetValue().c_str() : "" );
 	}

@@ -2032,6 +2032,16 @@ static void CheckSettings(ScreenHost& host, const char* escapePath, const char* 
 		press(runtime,MenuInput::Right,1.71);
 		const auto invocation = taken(runtime,"mpCrosshair");
 		Check(invocation.operation == "session.menuValue" && std::get<double>(invocation.arguments.at("value")) == 4,"Right asks for the next crosshair");
+		Check( runtime.SetState( { { "mp.crosshair_count", 9.0 } }, error, 1.72 ), "Classic arena sights" );
+		press( runtime, MenuInput::End, 1.73 );
+		Check( std::get<double>( taken( runtime, "mpCrosshair" ).arguments.at( "value" ) ) == 9,
+			   "last Classic arena sight" );
+		press( runtime, MenuInput::Home, 1.74 );
+		Check( std::get<double>( taken( runtime, "mpCrosshair" ).arguments.at( "value" ) ) == 0, "arena weapon sight" );
+		Check( runtime.SetState( { { "mp.crosshair_count", 20.0 } }, error, 1.75 ), "Stock arena sights" );
+		press( runtime, MenuInput::End, 1.76 );
+		Check( std::get<double>( taken( runtime, "mpCrosshair" ).arguments.at( "value" ) ) == 20,
+			   "restore stock arena sights" );
 	}
 }
 
@@ -5605,6 +5615,15 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 	Check(runtime.FocusControl("game_crosshair",1.61),"the custom crosshair unlocks");
 	press(MenuInput::Right,1.62);
 	Check(std::get<double>(taken("gameCrosshair").arguments.at("value")) == 4,"Right asks the session for the next crosshair");
+	Check( runtime.SetState( { { "game.crosshairCount", 9.0 } }, error, 1.621 ), "Classic campaign sights" );
+	press( MenuInput::End, 1.622 );
+	Check( std::get<double>( taken( "gameCrosshair" ).arguments.at( "value" ) ) == 9, "last Classic campaign sight" );
+	press( MenuInput::Home, 1.623 );
+	Check( std::get<double>( taken( "gameCrosshair" ).arguments.at( "value" ) ) == 1, "first Classic campaign sight" );
+	Check( runtime.SetState( { { "game.crosshairCount", 20.0 } }, error, 1.624 ), "Stock campaign sights" );
+	press( MenuInput::End, 1.625 );
+	Check( std::get<double>( taken( "gameCrosshair" ).arguments.at( "value" ) ) == 20,
+		   "restore stock campaign sights" );
 	// VIEW WEAPON: where the weapon stands, then how it is viewed.
 	Check(runtime.RunEvent("onTabNext",1.63,effects,error),"the next tab");
 	runtime.Frame(viewport,1.631);

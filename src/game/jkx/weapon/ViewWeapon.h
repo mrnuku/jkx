@@ -51,6 +51,33 @@ constexpr int RaiseHandFrame( bool arena, int index ) {
 	return index < 0 || index >= 4 ? 0 : ( arena ? 10 : 11 ) + index;
 }
 
+struct handFramePair_t {
+	int firstClip;
+	int firstFrame;
+	int secondClip;
+	int secondFrame;
+};
+
+// The arena raise begins on the final putaway frame. Each endpoint
+// must be converted to the zero-based frame within its own clip.
+constexpr handFramePair_t RaiseHandPair( int drop, int raise, int first, int second ) {
+	const int a = RaiseHandFrame( true, first );
+	const int b = RaiseHandFrame( true, second );
+	return { a == 10 ? drop : raise, a == 10 ? 4 : a - 11, b == 10 ? drop : raise, b == 10 ? 4 : b - 11 };
+}
+
+// CG_AddViewWeapon treats an invalid incoming arena frame as fully
+// idle. Campaigns instead map each endpoint separately to frame zero.
+constexpr handFramePair_t AttackHandPair( bool arena, int idle, int fire, int first, int second ) {
+	if ( arena && second >= 6 ) {
+		return { idle, 0, idle, 0 };
+	}
+	if ( arena && first >= 6 ) {
+		first = second;
+	}
+	return { first < 6 ? fire : idle, first < 6 ? first : 0, second < 6 ? fire : idle, second < 6 ? second : 0 };
+}
+
 // Both arena releases lower the hand in 10 ms steps. Hold the last
 // frame briefly so the gun cannot flicker to idle between gestures.
 struct handHolster_t {

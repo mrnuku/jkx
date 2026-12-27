@@ -2953,6 +2953,8 @@ def welcome_settings_page(doc: Document, index: int, ident: str, width: float, h
                                   "arguments": {"command": "mpCrosshair", "value": {"input": "value"}}}
     crosshair = value_row(doc, "settings-crosshair", "#str_200307", "slider", left_w, value_x, value={"state": "mp.crosshair"},
                           action="mpCrosshair", slider=(0, CROSSHAIRS, 1, 0), wrap=True)
+    doc.state["mp.crosshair_count"] = {"type": "number", "initial": CROSSHAIRS}
+    crosshair["control"]["maximumValue"] = {"state": "mp.crosshair_count"}
     rows, controls = player_rows(doc, index, left_w, value_x, (crosshair, "settings-crosshair"))
     player_h = sum(r["properties"]["height"]["value"] for r in rows)
     preview_top = VOTE_HEAD_H + sum(r["properties"]["height"]["value"] for r in rows[:-1])
