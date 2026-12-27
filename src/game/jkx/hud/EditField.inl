@@ -1,0 +1,50 @@
+// Both campaigns and Academy MP pass the field width in pixels.
+// Outcast MP instead caps the characters after paintOffset.
+static void SetupEditField( const char *value, int cursorPos, bool editing, bool overstrike, int paintOffset,
+							int maxPaintChars, const char *label, float x, float y, float width, float bottom,
+							const idVec4 &color, int face, float scale, bool pixelWidth ) {
+	const idMaterial  *material = NULL;
+	const arenaFont_t *font		= ArenaTypefaceMP( face, material );
+	const float		   point	= font ? float( font->point ) : 18.f;
+	scale						= Min( scale, ( bottom - y ) / ( point * TextScaleMP( 1 ) ) );
+	const float labelWidth		= SetupLabelWidth( label, face ) * scale;
+	SetupTextMP( label, x, y, labelWidth, color, face, scale, 0, y, bottom );
+	const float offset = labelWidth + ( pixelWidth || *label ? 8.f : 0.f );
+	x += offset;
+	if ( !pixelWidth ) {
+		width -= offset;
+	}
+	if ( width <= 0 || scale <= 0 ) {
+		return;
+	}
+	const char		*cursor		 = overstrike ? "_" : "|";
+	const float		 cursorWidth = editing ? SetupLabelWidth( cursor, face ) * scale : 0;
+	jkx::editGlyph_t glyphs[ 64 ];
+	int				 count = 0;
+	const char		*end   = value + idStr::Length( value );
+	const float		 units = TextScaleMP( scale ) * TextAspectMP( );
+	for ( const char *at = value; at < end && count < 64; ) {
+		const char *start	= at;
+		const int	escape	= idStr::ColorEscapeLength( at );
+		float		advance = 0;
+		if ( escape ) {
+			at += escape;
+		} else {
+			const int letter = ArenaLetterMP( at, end );
+			advance			 = font && font->glyphs[ letter ].advance
+								   ? font->glyphs[ letter ].advance * units
+								   : SetupLabelWidth( idStr( start, 0, int( at - start ) ), face ) * scale;
+		}
+		glyphs[ count++ ] = { int( at - value ), advance };
+	}
+
+	const jkx::editPaint_t paint = jkx::EditPaint( glyphs, count, paintOffset, editing ? cursorPos : -1,
+												   pixelWidth ? 0 : maxPaintChars, width, cursorWidth );
+	const idStr			   visible( value, paint.begin, paint.end );
+	SetupTextMP( visible, x, y, width, color, face, scale, 0, y, bottom );
+	// Text_PaintWithCursor overlays a blinking glyph at the measured prefix.
+	// Inserting it in the string would move the entire suffix each blink.
+	if ( editing && jkx::ShowProportionalText( gameLocal.realClientTime, false, true ) ) {
+		SetupTextMP( cursor, x + paint.cursorX, y, width - paint.cursorX, color, face, scale, 0, y, bottom );
+	}
+}

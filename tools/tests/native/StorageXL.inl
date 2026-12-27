@@ -1,6 +1,19 @@
 #include "../../../src/game/jkx/sp/hud/Storage.h"
 
 namespace {
+// A two-byte accented vowel and a four-byte character between ASCII glyphs.
+constexpr char storageText[] = "a\xc5\x91\xf0\x9f\x8c\x99z";
+static_assert( jkx::StorageBoundary( storageText, 2 ) == 1 );
+static_assert( jkx::StorageBoundary( storageText, 6 ) == 3 );
+static_assert( jkx::StorageNext( storageText, 1 ) == 3 );
+static_assert( jkx::StorageNext( storageText, 3 ) == 7 );
+static_assert( jkx::StorageNext( storageText, 8 ) == 8 );
+static_assert( jkx::StorageReplaceEnd( storageText, 8, 1, false, 1, 8 ) == -1 );
+static_assert( jkx::StorageReplaceEnd( storageText, 8, 1, true, 2, 8 ) == 3 );
+static_assert( jkx::StorageReplaceEnd( storageText, 8, 1, true, 3, 8 ) == -1 );
+static_assert( jkx::StorageReplaceEnd( storageText, 8, 8, true, 1, 9 ) == 8 );
+static_assert( jkx::StorageReplaceEnd( storageText, 8, 3, true, 0, 8 ) == -1 );
+
 constexpr bool CheckStorageScroll( bool academy ) {
 	const int rows	= jkx::StorageRows( academy );
 	const int count = 3 * rows + 2;

@@ -77,14 +77,9 @@ static void DrawStorage( const jkx::controls_t &controls, int time ) {
 		}
 		const char *label = common->GetLocalizedString( page.GetString( slot + "_text" ) );
 		if ( i == 1 ) {
-			idStr text = label;
-			text += " ";
-			const int offset = text.Length( );
-			text += state.description;
-			if ( state.editing && ( ( time / 500 ) & 1 ) == 0 ) {
-				text.Insert( '|', offset + state.caret );
-			}
-			SetupTextMP( text, x, y, rect.z, color, face, scale, align, y, bottom, false );
+			// Both SP versions pass the pixel width to Item_TextField_Paint.
+			SetupEditField( state.description, state.caret, state.editing && focus == i, state.overstrike, 0, 0, label,
+							x, y, rect.z, bottom, focus == i ? active : color, face, scale, true );
 			continue;
 		}
 		if ( i >= 4 && i <= 6 && !state.Enabled( i, academy ) ) {

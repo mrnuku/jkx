@@ -5,6 +5,29 @@
 namespace jkx {
 constexpr int StorageFirst = 16;
 
+// Raven's field limit counts bytes. Keep each UTF-8 character intact when
+// moving the insertion point or replacing a character in overstrike mode.
+constexpr int StorageBoundary( const char *text, int index ) {
+	while ( index > 0 && ( text[ index ] & 0xc0 ) == 0x80 ) {
+		--index;
+	}
+	return index;
+}
+
+constexpr int StorageNext( const char *text, int caret ) {
+	if ( text[ caret ] ) {
+		do {
+			++caret;
+		} while ( ( text[ caret ] & 0xc0 ) == 0x80 );
+	}
+	return caret;
+}
+
+constexpr int StorageReplaceEnd( const char *text, int length, int caret, bool overstrike, int bytes, int limit ) {
+	const int end = overstrike ? StorageNext( text, caret ) : caret;
+	return bytes > 0 && length - ( end - caret ) + bytes <= limit ? end : -1;
+}
+
 constexpr int StorageRows( bool academy ) {
 	return academy ? 11 : 14;
 }

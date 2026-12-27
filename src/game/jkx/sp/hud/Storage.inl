@@ -2,6 +2,14 @@
 // across the DLL boundary and let the session validate them again.
 static void StorageEditing( bool active ) {
 	controls.storage.editing = active;
+	if ( active ) {
+		// Menu_HandleKey starts at the first character. Only Outcast
+		// forces overstrike on each entry into the field.
+		controls.storage.caret = 0;
+		if ( !controls.academy ) {
+			controls.storage.overstrike = true;
+		}
+	}
 	ui_classicControls.SetInteger( active ? -2 : -1 );
 }
 
@@ -11,7 +19,11 @@ static void SelectStorage( int index ) {
 	if ( !controls.academy ) {
 		// UI_HandleLoadSelection fills ui_gameDesc only in Outcast.
 		state.description = state.Selected( ) ? state.slots[ index ].label : "";
-		state.caret		  = state.description.Length( );
+		const int limit	  = controls.page->GetInt( va( "%s1_maxchars", state.Prefix( ) ) );
+		if ( limit > 0 && state.description.Length( ) > limit ) {
+			state.description.CapLength( StorageBoundary( state.description, limit ) );
+		}
+		state.caret = 0;
 	}
 	if ( !state.Selected( ) ) {
 		return;
@@ -52,8 +64,7 @@ static void OpenStorage( int page ) {
 		 !controls.page->GetInt( page == 1 ? "save_count" : "load_count" ) ) {
 		return;
 	}
-	const char *images[] = { "menu_blendbox2", "scrollbar", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a",
-							 "scrollbar_thumb" };
+	const char *images[] = { "scrollbar", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a", "scrollbar_thumb" };
 	for ( const char *name : images ) {
 		const idMaterial *image =
 			declManager->FindMaterial( va( "%s/controls/%s", controls.academy ? "jk3" : "jk2", name ), false );
@@ -68,8 +79,10 @@ static void OpenStorage( int page ) {
 	controls.storage.selection = -1;
 	controls.dragging		   = false;
 	controls.quit			   = 0;
-	StorageEditing( controls.academy && page == 1 );
-	controls.row = StorageFirst + ( controls.storage.editing ? 1 : 2 );
+	// Academy's setfocus savegamedesc highlights the field. Only a
+	// mouse press or Enter starts Item_TextField_HandleKey.
+	StorageEditing( false );
+	controls.row = StorageFirst + ( controls.academy && page == 1 ? 1 : 2 );
 	ReadStorage( );
 }
 
@@ -105,6 +118,14 @@ static bool StorageCommand( const idCmdArgs &args ) {
 	if ( !state.editing ) {
 		return false;
 	}
+	if ( MenuEqual( op, "enter" ) || MenuEqual( op, "close" ) || MenuEqual( op, "middleclick" ) ) {
+		StorageEditing( false );
+		return true;
+	}
+	if ( MenuEqual( op, "insert" ) ) {
+		state.overstrike = !state.overstrike;
+		return true;
+	}
 	idStr	  &text	 = state.description;
 	int		  &caret = state.caret;
 	if ( MenuEqual( op, "home" ) || MenuEqual( op, "end" ) ) {
@@ -115,20 +136,19 @@ static bool StorageCommand( const idCmdArgs &args ) {
 	if ( erase || MenuEqual( op, "previous" ) ) {
 		const int end = caret;
 		if ( caret > 0 ) {
-			do {
-				--caret;
-			} while ( caret > 0 && ( text[ caret ] & 0xc0 ) == 0x80 );
+			caret = StorageBoundary( text, caret - 1 );
 			if ( erase ) {
 				text = text.Left( caret ) + text.Right( text.Length( ) - end );
 			}
 		}
 		return true;
 	}
-	if ( MenuEqual( op, "next" ) ) {
-		if ( caret < text.Length( ) ) {
-			do {
-				++caret;
-			} while ( caret < text.Length( ) && ( text[ caret ] & 0xc0 ) == 0x80 );
+	if ( MenuEqual( op, "next" ) || MenuEqual( op, "delete" ) ) {
+		const int end = StorageNext( text, caret );
+		if ( MenuEqual( op, "next" ) ) {
+			caret = end;
+		} else if ( end > caret ) {
+			text = text.Left( caret ) + text.Right( text.Length( ) - end );
 		}
 		return true;
 	}
@@ -137,9 +157,11 @@ static bool StorageCommand( const idCmdArgs &args ) {
 		if ( ch >= 32 && ch != 127 && ch <= 0x10ffff ) {
 			char	  encoded[ UTF8_MAX_BYTES + 1 ];
 			const int n = LangDict_EncodeUtf8( ch, encoded );
-			if ( n && text.Length( ) + n <= controls.page->GetInt( va( "%s1_maxchars", state.Prefix( ) ) ) ) {
+			const int limit = controls.page->GetInt( va( "%s1_maxchars", state.Prefix( ) ) );
+			const int end	= StorageReplaceEnd( text, text.Length( ), caret, state.overstrike, n, limit );
+			if ( end >= 0 ) {
 				encoded[ n ] = 0;
-				text.Insert( encoded, caret );
+				text		 = text.Left( caret ) + encoded + text.Right( text.Length( ) - end );
 				caret += n;
 			}
 		}
@@ -237,6 +259,14 @@ static bool StorageInput( const char *op ) {
 	storagePage_t &state = controls.storage;
 	const bool	   right = MenuEqual( op, "rightclick" );
 	const bool	   wheel = MenuEqual( op, "wheelup" ) || MenuEqual( op, "wheeldown" );
+	if ( right && state.page == 1 && !state.confirm ) {
+		const idVec4 rect = controls.page->GetVec4( "save1_rect" );
+		if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+			controls.row = StorageFirst + 1;
+			StorageEditing( true );
+			return true;
+		}
+	}
 	if ( right || wheel ) {
 		const idVec4 rect = controls.page->GetVec4( va( "%s2_rect", state.Prefix( ) ) );
 		if ( state.confirm || !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
@@ -264,6 +294,9 @@ static bool StorageInput( const char *op ) {
 	const bool move	 = MenuEqual( op, "move" );
 	const bool click = MenuEqual( op, "click" );
 	const int  step	 = MenuEqual( op, "previous" ) || MenuEqual( op, "up" ) ? -1 : 1;
+	if ( move && state.editing ) {
+		return true;
+	}
 	if ( move && controls.dragging ) {
 		StorageList( controls.page->GetVec4( va( "%s2_rect", state.Prefix( ) ) ), true );
 		return true;
@@ -302,11 +335,6 @@ static bool StorageInput( const char *op ) {
 											  : !state.Enabled( controls.row - StorageFirst, controls.academy ) );
 		return true;
 	} else if ( !MenuEqual( op, "enter" ) ) {
-		return true;
-	}
-	if ( state.editing ) {
-		StorageEditing( false );
-		controls.row = StorageFirst + 4;
 		return true;
 	}
 	if ( controls.row < 0 ) {

@@ -26,6 +26,7 @@ struct storagePage_t {
 	int					  lastRow;
 	int					  caret;
 	bool				  editing;
+	bool				  overstrike;
 	bool				  confirm;
 	bool				  yes;
 	idStr				  description;

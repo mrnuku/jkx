@@ -1,6 +1,6 @@
 #include "../../../../idlib/LangDict.h"
 #include "../../hud/Text.h"
-#include "NamePaint.h"
+#include "../../hud/EditPaint.h"
 
 struct arenaGlyph_t {
 	int	   width;
@@ -269,54 +269,12 @@ void jkxClassicMatchHud::MenuLabel( const char *text, float x, float y, float wi
 	}
 }
 
+#include "../../hud/EditField.inl"
+
 static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,
 						 const idVec4 &color, int face, float scale, bool focused, bool academy ) {
-	const idMaterial  *material = NULL;
-	const arenaFont_t *font		= ArenaTypefaceMP( face, material );
-	const float		   point	= font ? float( font->point ) : 18.f;
-	scale						= Min( scale, ( bottom - y ) / ( point * TextScaleMP( 1 ) ) );
-	const float labelWidth		= SetupLabelWidth( label, face ) * scale;
-	SetupTextMP( label, x, y, labelWidth, color, face, scale, 0, y, bottom );
-	const float offset = labelWidth + ( *label ? 8.f : 0.f );
-	x += offset;
-	if ( !academy ) {
-		width -= offset;
-	}
-	if ( width <= 0 || scale <= 0 ) {
-		return;
-	}
-
-	const bool		   editing	   = focused && name.editing;
-	const char		  *cursor	   = name.overstrike ? "_" : "|";
-	const float		   cursorWidth = editing ? SetupLabelWidth( cursor, face ) * scale : 0;
-	jkx::nameGlyphMP_t glyphs[ sizeof( name.value ) ];
-	int				   count = 0;
-	const char		  *end	 = name.value + name.Length( );
-	const float		   units = TextScaleMP( scale ) * TextAspectMP( );
-	for ( const char *at = name.value; at < end; ) {
-		const char *start	= at;
-		const int	escape	= idStr::ColorEscapeLength( at );
-		float		advance = 0;
-		if ( escape ) {
-			at += escape;
-		} else {
-			const int letter = ArenaLetterMP( at, end );
-			advance			 = font && font->glyphs[ letter ].advance
-								   ? font->glyphs[ letter ].advance * units
-								   : SetupLabelWidth( idStr( start, 0, int( at - start ) ), face ) * scale;
-		}
-		glyphs[ count++ ] = { int( at - name.value ), advance };
-	}
-	// Outcast passes maxPaintChars. Academy passes the item's pixel width.
-	const jkx::namePaintMP_t paint = jkx::NamePaintMP( glyphs, count, name.paintOffset, editing ? name.cursor : -1,
-													   academy ? 0 : name.maxPaintChars, width, cursorWidth );
-	const idStr				 value( name.value, paint.begin, paint.end );
-	SetupTextMP( value, x, y, width, color, face, scale, 0, y, bottom );
-	// Text_PaintWithCursor overlays a blinking glyph at the measured prefix.
-	// Inserting it in the string would move the entire suffix each blink.
-	if ( editing && jkx::ShowProportionalText( gameLocal.realClientTime, false, true ) ) {
-		SetupTextMP( cursor, x + paint.cursorX, y, width - paint.cursorX, color, face, scale, 0, y, bottom );
-	}
+	SetupEditField( name.value, name.cursor, focused && name.editing, name.overstrike, name.paintOffset,
+					name.maxPaintChars, label, x, y, width, bottom, color, face, scale, academy );
 }
 
 void jkxClassicMatchHud::CenterMenuLine( const char *text, float y, float width, float height, const idVec4 &color,
