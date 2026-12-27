@@ -67,6 +67,10 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 	if ( !state ) {
 		return false;
 	}
+	if ( state == -2 && event.evType == SE_CHAR ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls character %d", event.evValue ) );
+		return true;
+	}
 	if ( event.evType == SE_MOUSE && state < 0 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls move %d %d", event.evValue, event.evValue2 ) );
 		return true;
@@ -105,7 +109,9 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 		return true;
 	}
 	const char *action = NULL;
-	if ( escape || key == K_JOY4 ) {
+	if ( state == -2 && key == K_BACKSPACE ) {
+		action = "erase";
+	} else if ( escape || key == K_JOY4 ) {
 		action = "close";
 	} else if ( key == K_MOUSE2 || key == K_MOUSE3 ) {
 		action = key == K_MOUSE2 ? "rightclick" : "middleclick";

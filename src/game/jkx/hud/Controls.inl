@@ -3,7 +3,7 @@
 
 namespace jkx {
 static idCVar	  ui_classicControls( "ui_classicControls", "0", CVAR_GAME | CVAR_ROM | CVAR_INTEGER,
-									  "Classic bindings: 0 closed, -1 browsing, positive capture slot" );
+									  "Classic bindings: 0 closed, -1 browsing, -2 text entry, positive capture slot" );
 static controls_t controls;
 #include "ControlOptions.inl"
 
@@ -183,7 +183,16 @@ void ControlsCommand( const idCmdArgs &args ) {
 		OpenControls( );
 		return;
 	}
+	if ( !gameLocal.isMultiplayer && ( MenuEqual( op, "save" ) || MenuEqual( op, "load" ) ) ) {
+		if ( OpenPause( ) ) {
+			OpenStorage( MenuEqual( op, "save" ) ? 1 : 2 );
+		}
+		return;
+	}
 	if ( !CurrentControls( ) ) {
+		return;
+	}
+	if ( controls.storage.page && StorageCommand( args ) ) {
 		return;
 	}
 	if ( !idStr::Icmp( op, "close" ) ) {

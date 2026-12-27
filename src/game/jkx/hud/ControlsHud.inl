@@ -2,10 +2,11 @@
 #include "MenuPaint.h"
 #include "../mp/hud/About.inl"
 #include "../mp/hud/CallVoteHud.inl"
+#include "../sp/hud/StorageHud.inl"
 
 void jkx::DrawControls( ) {
 	const controls_t *state = CurrentControls( );
-	if ( !state ) {
+	if ( !state || state->storage.capturing ) {
 		return;
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
@@ -17,11 +18,12 @@ void jkx::DrawControls( ) {
 	state->document->SetStateFloat( "group", state->group );
 	const bool childFocus = state->quit && state->row >= QuitFirst;
 	const bool popup	  = state->popup != pausePopup_t::CLOSED;
+	BindStorage( *state );
 	BindCallVoteMP( *state );
 	state->document->SetStateBool( "about", state->popup == pausePopup_t::ABOUT );
 	state->document->SetStateBool( "vote", state->popup == pausePopup_t::VOTE );
 	state->document->SetStateFloat( "voteFocus", state->popup == pausePopup_t::VOTE ? state->row : -1 );
-	state->document->SetStateFloat( "focus", childFocus || popup ? -1 : state->row );
+	state->document->SetStateFloat( "focus", childFocus || popup || state->row >= StorageFirst ? -1 : state->row );
 	state->document->SetStateFloat( "quit", state->quit );
 	state->document->SetStateFloat( "quitFocus", childFocus ? state->row - QuitFirst : -1 );
 	state->document->SetStateBool( "waiting", state->waiting );
@@ -99,8 +101,10 @@ void jkx::DrawControls( ) {
 		float	   value	   = 0;
 		const bool unavailable = preference && !ReadControlOption( page.GetString( slot + "_command" ), value );
 		const bool label	   = child && ( state->multiplayer ? state->quit > 1 && item % 3 == 0 : item >= 6 );
-		if ( ( state->pause && !label && !PauseAvailable( i ) ) || unavailable ||
-			 ( action >= 0 && !ControlCommand( action ) ) ) {
+		if ( state->storage.page && i == state->storage.page - 1 ) {
+			color = colorWhite;
+		} else if ( ( state->pause && !label && !PauseAvailable( i ) ) || unavailable ||
+					( action >= 0 && !ControlCommand( action ) ) ) {
 			color *= .5f;
 		} else if ( !popup && i == state->row && i != -2 ) {
 			desc  = page.GetString( slot + "_desc" );
@@ -131,7 +135,9 @@ void jkx::DrawControls( ) {
 						 bottom, false );
 		}
 	}
-	if ( state->popup == pausePopup_t::CALL_VOTE ) {
+	if ( state->storage.page ) {
+		DrawStorage( *state, menuTime );
+	} else if ( state->popup == pausePopup_t::CALL_VOTE ) {
 		DrawCallVoteMP( *state, menuTime );
 	} else if ( popup ) {
 		DrawPausePopupMP( *state, menuTime );

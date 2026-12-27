@@ -711,6 +711,7 @@ public:
 	bool				SaveGame(const char *saveName = NULL, saveType_t saveType = ST_REGULAR);
 	bool FinishPendingSave( bool wait );
 	bool				DeleteGame(const char *saveName);
+	bool DeleteGameLocal( const char *saveName, bool profileOnly );
 
 	const char			*GetAuthMsg( void );
 

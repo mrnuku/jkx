@@ -12,6 +12,13 @@ def controls_document() -> dict:
     pause = S(doc.boolean("pause"))
     quit_phase = S(doc.number("quit"))
     quit_focus = S(doc.number("quitFocus", -1))
+    storage = S(doc.number("storage"))
+    storage_focus = S(doc.number("storageFocus", -1))
+    storage_row = S(doc.number("storageRow", -1))
+    storage_thumb = S(doc.number("storageThumb"))
+    storage_confirm = S(doc.boolean("storageConfirm"))
+    storage_yes = S(doc.boolean("storageYes"))
+    storage_preview = S(doc.boolean("storageHasPreview"))
     about = S(doc.boolean("about"))
     vote = S(doc.boolean("vote"))
     vote_focus = S(doc.number("voteFocus", -1))
@@ -54,6 +61,28 @@ def controls_document() -> dict:
             picture(name + "-left", None, x, y + 1, 1, h - 2, tint=border),
             picture(name + "-right", None, x + w - 1, y + 1, 1, h - 2, tint=border),
         ]
+
+    def listbox(name, x, top, width, height, border, hot, active, row, thumb, *, campaign=False):
+        layers = panel(name + "-list", x, top, width, height, fill=(0, 0, .5, .25), border=border)
+        tint = [sel(hot, hover, normal) for hover, normal in zip(active, border)]
+        for edge in layers[1:]:
+            doc.bind(edge["id"] + ".tint", edge["id"], "image-color", tint)
+        left = x + width - 17
+        step = 16 if campaign else 15
+        count = (height - 2) // step
+        layers.extend([
+            picture(name + "-up", "scrollbar_arrow_up_a", left, top + 1, 16, 16),
+            picture(name + "-track", "scrollbar", left, top + 16, 16, height - 31, additive=True),
+            picture(name + "-down", "scrollbar_arrow_dwn_a", left, top + height - 17, 16, 16),
+            picture(name + "-thumb", "scrollbar_thumb", left, top + 17, 16, 16, additive=True),
+            picture(name + "-cursor", None, x + 3, top + 3, width - 20, step + 2 if campaign else step,
+                    tint=(.5, .5, .5, .5) if campaign else (.1, .1, .7, .5),
+                    show=AND(op(">=", row, 0), op("<", row, count))),
+        ])
+        doc.bind(name + "-thumb.top", name + "-thumb", "top", op("*", thumb, 100 / 480))
+        cursor = op("+", top + 3, op("*", row, step))
+        doc.bind(name + "-cursor.top", name + "-cursor", "top", op("*", cursor, 100 / 480))
+        return layers
 
     # Group numbers and negative tab focus values are shared by all layouts.
     tabs = (("movement", -1), ("attack", -6), ("weapons", -7), ("force", -8),
@@ -160,6 +189,40 @@ def controls_document() -> dict:
                                   show=AND(op("==", quit_phase, phase), op("==", quit_focus, i))))
         section(name, AND(condition, pause, op(">=", quit_phase, 1)), layers)
 
+    # Save and Load keep the campaign frame and toolbar. The thumbnail
+    # uses UI_ALLMAPS_SELECTION's owner-draw rectangle beside the list.
+    for ja, condition, name in ((False, outcast_sp, "jk2sp-storage"), (True, academy_sp, "jk3sp-storage")):
+        visible = AND(condition, pause, op(">=", storage, 1))
+        title = (100, 164, 440, 16) if ja else (150, 145, 450, 16)
+        section(name, visible, [
+            picture(name + "-title", "menu_blendbox", *title, additive=True,
+                    tint=(.549, .854, 1, 1) if ja else (1, 1, 1, 1)),
+        ])
+        rect = (41, 201, 360, 190) if ja else (146, 191, 285, 230)
+        border = (0, 0, .8, 1) if ja else (.5, .5, .5, .5)
+        active = (1, 1, 1, 1) if ja else (.265, .824, .886, 1)
+        layers = listbox(name, *rect, border, op("==", storage_focus, 2), active,
+                         storage_row, storage_thumb, campaign=True)
+        layers.extend(panel(name + "-frame", 436, rect[1], 180, 135,
+                            fill=(0, 0, 0, 0), border=border if ja else (.265, .824, .886, .25)))
+        layers.append(picture(name + "-preview", "storagePreview", 436, rect[1], 180, 135, show=storage_preview))
+        for i in range(3):
+            hot = op("==", storage_focus, 4 + i)
+            layers.append(picture(f"{name}-action-{i}", "menu_blendbox2", 440, (360 if ja else 350) + i * 25,
+                                  190 if ja else 175, 20 if ja else 25, additive=True,
+                                  show=AND(hot, op("==", storage, 2)) if i == 2 else hot))
+        if ja:
+            layers.append(picture(name + "-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
+                                  show=op("==", storage_focus, 8)))
+        section(name + "-browser", AND(visible, NOT(storage_confirm)), layers)
+        # JKX asks before deleting. Use the campaign Quit answer positions.
+        section(name + "-delete", AND(visible, storage_confirm), [
+            picture(name + "-no", "menu_buttonback", 78 if ja else 245, 384 if ja else 380,
+                    130, 24, additive=True, show=NOT(storage_yes)),
+            picture(name + "-yes", "menu_buttonback", 434 if ja else 375, 384 if ja else 380,
+                    130, 24, additive=True, show=storage_yes),
+        ])
+
     # Arena ingame.menu is a single strip. Academy swaps Add Bot and
     # Profile, and Siege reuses those slots for chat and objectives.
     strip = [picture("arena-strip", "menu_top_mp", 0, 0, 640, 32, additive=True)]
@@ -212,22 +275,8 @@ def controls_document() -> dict:
         # targets "map" on mouseEnter, so its own border stays orange.
         top, height = (97, 108) if ja else (85, 120)
         border = (1, .682, 0, .8) if ja else (.5, .5, .5, .5)
-        layers = panel(name + "-list", 392, top, 230, height, fill=(0, 0, .5, .25), border=border)
         hot = op("==", call_focus, 13) if ja else op("==", call_focus, sel(op("==", call_tab, 2), 10, 13))
-        tint = [sel(hot, active, normal) for active, normal in zip((.7, 0, 0, 1), border)]
-        for edge in layers[1:]:
-            doc.bind(edge["id"] + ".tint", edge["id"], "image-color", tint)
-        layers.extend([
-            picture(name + "-up", "scrollbar_arrow_up_a", 605, top + 1, 16, 16),
-            picture(name + "-track", "scrollbar", 605, top + 16, 16, height - 31, additive=True),
-            picture(name + "-down", "scrollbar_arrow_dwn_a", 605, top + height - 17, 16, 16),
-            picture(name + "-thumb", "scrollbar_thumb", 605, top + 17, 16, 16, additive=True),
-            picture(name + "-cursor", None, 395, top + 3, 210, 15, tint=(.1, .1, .7, .5),
-                    show=AND(op(">=", call_row, 0), op("<", call_row, 7))),
-        ])
-        doc.bind(name + "-thumb.top", name + "-thumb", "top", op("*", call_thumb, 100 / 480))
-        cursor = op("+", top + 3, op("*", call_row, 15))
-        doc.bind(name + "-cursor.top", name + "-cursor", "top", op("*", cursor, 100 / 480))
+        layers = listbox(name, 392, top, 230, height, border, hot, (.7, 0, 0, 1), call_row, call_thumb)
         section(name + "-list", AND(visible, op(">=", call_tab, 2)), layers)
 
     # Both ingame_leave.menu popups retain the strip and reuse the same

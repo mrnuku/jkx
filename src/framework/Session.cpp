@@ -10014,6 +10014,9 @@ void Session_AppForeground( int suspendedMs ) {
 	}
 }
 
+// Only the pending Classic manual save supplies a caption independent of its slot.
+idStr classicSlotLabel;
+
 /*
 ===============
 idSessionLocal::SaveGame
@@ -10200,7 +10203,7 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 
 	idStr menuDescription = "^:";
 	if ( explicitSaveName && saveType == ST_REGULAR ) {
-		menuDescription += saveSlotName;
+		menuDescription += classicSlotLabel.IsEmpty( ) ? saveSlotName : classicSlotLabel;
 	} else if ( explicitSaveName && saveType == ST_AUTO && !saveSlotName.Icmp( SESSION_RENDERER_RESTART_SAVE ) ) {
 		// It is not a map start: name it after the action that wrote it.
 		menuDescription += common->GetLanguageDict()->GetString( "#str_230153" );
@@ -10815,7 +10818,13 @@ idSessionLocal::DeleteGame
 ===============
 */
 bool idSessionLocal::DeleteGame( const char *saveName ) {
-	FinishPendingSave( true );
+	return DeleteGameLocal( saveName, false );
+}
+
+bool idSessionLocal::DeleteGameLocal( const char *saveName, bool profileOnly ) {
+	if ( !FinishPendingSave( true ) && profileOnly ) {
+		return false;
+	}
 	if ( saveName == NULL || saveName[0] == '\0' ) {
 		return false;
 	}
@@ -10827,7 +10836,26 @@ bool idSessionLocal::DeleteGame( const char *saveName ) {
 		return false;
 	}
 
-	idStr quicksaveName = com_lastQuicksave.GetString();
+	static const char *SAVE_EXTENSIONS[] = { ".save", ".jpg", ".tga", ".txt" };
+	static const char *versions[]		 = { "", ".tmp", ".prev" };
+	for ( const char *ext : SAVE_EXTENSIONS ) {
+		for ( const char *version : versions ) {
+			const idStr path = va( "savegames/%s%s%s", deleteFile.c_str( ), ext, version );
+			if ( profileOnly ) {
+				// Keep the description, preview, recovery files and quicksave
+				// cursor intact if the selected payload cannot be removed.
+				if ( !fileSystem->RemoveFileChecked( path, "fs_savepath" ) && ext == SAVE_EXTENSIONS[ 0 ] &&
+					 !*version ) {
+					common->Warning( "Failed to remove save '%s'", path.c_str( ) );
+					return false;
+				}
+			} else {
+				fileSystem->RemoveFile( path );
+			}
+		}
+	}
+
+	idStr quicksaveName = com_lastQuicksave.GetString( );
 	idStr quicksaveFile = quicksaveName;
 	ScrubSaveGameFileName( quicksaveFile );
 	if ( !idStr::Icmp( deleteFile, quicksaveFile ) ) {
@@ -10844,15 +10872,6 @@ bool idSessionLocal::DeleteGame( const char *saveName ) {
 		com_lastQuicksave.SetString( quicksaveName );
 	}
 
-	static const char *SAVE_EXTENSIONS[] = { ".save", ".jpg", ".tga", ".txt" };
-	for ( int i = 0; i < static_cast<int>( sizeof( SAVE_EXTENSIONS ) / sizeof( SAVE_EXTENSIONS[0] ) ); i++ ) {
-		idStr path = va( "savegames/%s%s", deleteFile.c_str(), SAVE_EXTENSIONS[i] );
-		fileSystem->RemoveFile( path.c_str() );
-		path += ".tmp";
-		fileSystem->RemoveFile( path.c_str() );
-		path = va( "savegames/%s%s.prev", deleteFile.c_str(), SAVE_EXTENSIONS[i] );
-		fileSystem->RemoveFile( path.c_str() );
-	}
 	return true;
 }
 
@@ -12877,6 +12896,10 @@ void idSessionLocal::Init() {
 	common->Printf( "-------- Initializing Session --------\n" );
 
 	cmdSystem->AddCommand( "classicHost", Session_ClassicHost, CMD_FL_SYSTEM, "open native menu from Classic pause" );
+#ifndef ID_DEDICATED
+	extern void Session_ClassicSlots( const idCmdArgs &args );
+	cmdSystem->AddCommand( "classicSlots", Session_ClassicSlots, CMD_FL_SYSTEM, "access Classic campaign save slots" );
+#endif
 	cmdSystem->AddCommand( "classicStorage", Session_CampaignStorage, CMD_FL_SYSTEM,
 						   "open retained save or load page" );
 	cmdSystem->AddCommand( "classicKeyNames", Session_ControlNames, CMD_FL_SYSTEM, "refresh Classic action bindings" );

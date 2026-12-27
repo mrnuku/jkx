@@ -47,7 +47,13 @@ void jkxCampaign::OpenNamed( const idCmdArgs &args ) {
 		if ( player->health > 0 && cvarSystem->GetCVarBool( "ui_retained" ) &&
 			 !cvarSystem->GetCVarInteger( "ui_classicControls" ) ) {
 			CloseCampaignOverlay( *player );
-			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, save ? "classicStorage save\n" : "classicStorage load\n" );
+			if ( jkxClassicHud::ClassicHudActive( ) ) {
+				cmdSystem->BufferCommandText( CMD_EXEC_APPEND,
+											  save ? "classicControls save\n" : "classicControls load\n" );
+			} else {
+				cmdSystem->BufferCommandText( CMD_EXEC_APPEND,
+											  save ? "classicStorage save\n" : "classicStorage load\n" );
+			}
 		}
 		return;
 	}

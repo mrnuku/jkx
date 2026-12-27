@@ -88,6 +88,34 @@ def check_controls(game):
                         raise ValueError(f"Missing {title} scrollbar image {image}")
             elif any(key in fields for key in ("about_count", "vote_count", "callvote_count")):
                 raise ValueError("Arena popups exported in campaign controls")
+            if mode == "sp":
+                academy = title == "jk3"
+                for prefix in ("save", "load"):
+                    rows = 9 if academy else 6 if prefix == "save" else 7
+                    if int(fields[prefix + "_count"]) != rows:
+                        raise ValueError(f"Incomplete {title} {prefix} page")
+                    for i in range(rows):
+                        if (i == 1 and academy and prefix == "load" or i == 6 and prefix == "save"
+                                or i == 7 and prefix == "load"):
+                            continue
+                        slot = prefix + str(i)
+                        if i not in (2, 3) and not fields[slot + "_text"]:
+                            raise ValueError(f"Missing {title} {slot} text")
+                        if i in (4, 5, 6, 8) and not fields[slot + "_button"]:
+                            raise ValueError(f"Missing {title} {slot} focus art")
+                    rect = "41 201 360 190" if academy else "146 191 285 230"
+                    if (fields[prefix + "2_rect"] != rect or fields[prefix + "2_elementheight"] != "16"
+                            or fields[prefix + "2_feeder"] != "FEEDER_SAVEGAMES"
+                            or fields[prefix + "2_column0"] != ("2 55 150" if academy else "2 35 150")
+                            or fields[prefix + "2_column1"] != ("155 0 200" if academy else "155 25 100")
+                            or fields[prefix + "3_ownerdraw"] != "236" or fields["save1_maxchars"] != "60"):
+                        raise ValueError(f"Check {title} {prefix} list and preview")
+                materials = (game / f"materials/{title}/controls.mtr").read_text()
+                if any(f"{title}/controls/{name}" not in materials for name in (
+                        "unknownmap", "menu_blendbox2", "levelshots/" + ("yavin1b" if academy else "kejim_post"))):
+                    raise ValueError(f"Missing {title} save browser materials")
+            elif "save_count" in fields or "load_count" in fields:
+                raise ValueError("Campaign storage exported in arena controls")
             joy = ["cl_freelook", "sensitivity", "ui_mousePitch", "m_filter", "in_joystick",
                    "joy_threshold", "joy_xbutton", "joy_ybutton"]
             if mode == "sp" and title == "jk3":
@@ -176,7 +204,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, 33 pause actions, 42 exit rows, 58 arena popup rows, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, 33 pause actions, 42 exit rows, 58 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

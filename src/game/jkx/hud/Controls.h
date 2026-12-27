@@ -1,11 +1,51 @@
 #pragma once
 #include "ControlBinding.h"
 #include "Quit.h"
+#include "../sp/hud/Storage.h"
 #include "../mp/hud/About.h"
 #include "../mp/hud/CallVote.h"
 
 namespace jkx {
+struct storageSlot_t {
+	idStr name;
+	idStr label;
+	idStr date;
+	idStr preview;
+	idStr stamp;
+	idStr location;
+	idStr map;
+};
+
+struct storagePage_t {
+	bool				  capturing;
+	int					  page;
+	int					  selection;
+	int					  first;
+	int					  lastClick;
+	int					  lastRow;
+	int					  caret;
+	bool				  editing;
+	bool				  confirm;
+	bool				  yes;
+	idStr				  description;
+	idList<storageSlot_t> slots;
+	storageSlot_t		  automatic;
+
+	bool Selected( ) const {
+		return selection >= 0 && selection < slots.Num( );
+	}
+
+	bool Enabled( int row, bool academy ) const {
+		return StorageEnabled( row, academy, page == 1, Selected( ), !automatic.name.IsEmpty( ) );
+	}
+
+	const char *Prefix( ) const {
+		return page == 1 ? "save" : "load";
+	}
+};
+
 struct controls_t {
+	storagePage_t storage;
 	idList<idStr> proposalMaps;
 	idList<idStr> proposalMapNames;
 	idList<idStr> proposalPlayerNames;

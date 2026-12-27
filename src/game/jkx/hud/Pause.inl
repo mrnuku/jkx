@@ -97,6 +97,15 @@ bool OpenPause( ) {
 }
 
 static void BackControls( ) {
+	if ( controls.storage.page ) {
+		if ( controls.storage.confirm ) {
+			controls.storage.confirm = false;
+			controls.storage.yes	 = false;
+			return;
+		}
+		CloseControls( );
+		return;
+	}
 	if ( controls.popup != pausePopup_t::CLOSED ) {
 		controls.row = controls.popup == pausePopup_t::CALL_VOTE ? 7 : controls.popup == pausePopup_t::VOTE ? 6 : 0;
 		controls.dragging = false;
@@ -143,6 +152,7 @@ static int PauseHit( ) {
 	return -1;
 }
 
+#include "../sp/hud/Storage.inl"
 #include "../mp/hud/CallVote.inl"
 
 // About is entirely decorative. Vote has no default choice. A click
@@ -185,6 +195,9 @@ static bool PausePopupInputMP( const char *op ) {
 }
 
 static void PauseInput( const char *op ) {
+	if ( controls.storage.page && StorageInput( op ) ) {
+		return;
+	}
 	if ( controls.popup == pausePopup_t::CALL_VOTE && CallVoteInputMP( op ) ) {
 		return;
 	}
@@ -262,6 +275,10 @@ static void PauseInput( const char *op ) {
 		controls.row   = -1;
 		return;
 	}
+	if ( !arena && row < 2 ) {
+		OpenStorage( row + 1 );
+		return;
+	}
 	if ( row == ( arena ? 8 : 4 ) ) {
 		controls.quit = 1;
 		controls.row  = QuitFirst;
@@ -281,8 +298,6 @@ static void PauseInput( const char *op ) {
 		} else {
 			PauseArenaAction( row );
 		}
-	} else if ( row == 0 || row == 1 ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, row == 0 ? "uiMenu ingameSaveMenu" : "uiMenu ingameLoadMenu" );
 	} else if ( row == 3 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicHost settings" );
 	}

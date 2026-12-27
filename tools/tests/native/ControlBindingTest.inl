@@ -1,6 +1,18 @@
 #include "../../../src/game/jkx/hud/ControlBinding.h"
 
 #include "../../../src/game/jkx/hud/Quit.h"
+#include "../../../src/game/jkx/sp/hud/Storage.h"
+static_assert( jkx::StorageEnabled( 4, true, true, false, false ) &&
+			   !jkx::StorageEnabled( 4, true, false, false, true ) );
+static_assert( jkx::StorageEnabled( 6, false, false, false, true ) &&
+			   !jkx::StorageEnabled( 6, true, true, true, true ) );
+static_assert( !jkx::StorageEnabled( 5, false, true, false, false ) &&
+			   jkx::StorageEnabled( 5, true, false, true, false ) );
+static_assert( !jkx::StorageEnabled( 1, false, false, true, true ) &&
+			   jkx::StorageEnabled( 8, true, false, false, false ) );
+static_assert( jkx::StorageThumb( true, 190, 1, 0 ) == 17 && jkx::StorageThumb( false, 230, 18, 4 ) == 197 );
+static_assert( jkx::StorageDoubleClick( false, 1, 1, 299 ) && !jkx::StorageDoubleClick( false, 1, 1, 300 ) );
+static_assert( !jkx::StorageDoubleClick( true, 1, 1, 1 ) && !jkx::StorageDoubleClick( false, 0, 1, 1 ) );
 
 #include "../../../src/game/jkx/mp/hud/About.h"
 #include "../../../src/game/jkx/mp/hud/CallVote.h"

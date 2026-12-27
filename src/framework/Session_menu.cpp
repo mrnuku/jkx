@@ -7826,6 +7826,8 @@ static void Session_RetainedSaveStamp( ID_TIME_T timeStamp, idStr &date, idStr &
 	time = tab >= 0 ? stamp.Right( stamp.Length() - tab - 1 ) : idStr();
 }
 
+#include "ControlStorage.inl"
+
 // A save's difficulty and the run's play time as the retained screens name
 // them, each empty when the save records none.
 static void Session_RetainedSaveDetails( const idStr &slot, idStr &skill, idStr &played ) {
