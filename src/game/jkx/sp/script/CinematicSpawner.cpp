@@ -212,6 +212,8 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 										 "blocked_function",
 										 "ffdeath_function",
 										 "ffire_function",
+										 "scriptName_SET_USESCRIPT",
+										 "scriptName_SET_DELAYEDSCRIPT",
 										 "delayed_function",
 										 "actor_use_function",
 										 "actor_pain_function",

@@ -7731,6 +7731,16 @@ static bool LinkArenaActorScripts( const academySceneContext_t &source ) {
 		char			  callback[ 512 ];
 		mapScriptRunner_t spawn = { };
 		spawn.sourceEntity		= i;
+		if ( !ArenaNPCScript( entities, i, callback, "usescript" ) ||
+			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_use" ) ) ) ) {
+			return false;
+		}
+		if ( !ArenaNPCScript( entities, i, callback, "delayscript" ) ||
+			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_delayed" ) ) ) ) {
+			return false;
+		}
 		if ( !ArenaNPCScript( entities, i, callback, "attackscript" ) ||
 			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
 								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_attack" ) ) ) ) {

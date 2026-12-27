@@ -1255,6 +1255,12 @@ void jkxNPC::ThinkJK3MP( ) {
 	}
 	if ( !dodging && !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) &&
 		 !spawnArgs.GetInt( "destroyerUntil" ) && gameLocal.time >= nextSenseJK3MP ) {
+		// The server checks an existing NPC deadline before selecting its
+		// behavior. Neither the spawner's BSET copy nor SET_DELAYSCRIPTTIME
+		// schedules one in Academy MP.
+		if ( gameLocal.isServer && ConsumeDelayedBehavior( spawnArgs ) ) {
+			ActivateBehaviorSlot( "delayed_function" );
+		}
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
 		jediAttackJK3MP				   = false;

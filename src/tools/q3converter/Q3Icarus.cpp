@@ -3223,6 +3223,10 @@ static bool ConditionNumber( const icarusMember_t &member, char ( &number )[ 48 
 	return true;
 }
 
+static bool DeferredField( const char *field ) {
+	return field && ( AsciiEqual( field, "set_usescript" ) || AsciiEqual( field, "set_delayedscript" ) );
+}
+
 static bool FormatTextCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							arena ) {
 	const bool vector = instruction.memberCount == 8;
@@ -3245,7 +3249,7 @@ static bool FormatTextCondition( const icarusView_t &script, const icarusInstruc
 		 ReadU32( args[ get + 1 ].data ) != EncodedIdentifier( type ) ||
 		 ( !RegisterName( name ) &&
 		   !( !vector && name &&
-			  ( AsciiEqual( name, "set_enemy" ) ||
+			  ( DeferredField( name ) || AsciiEqual( name, "set_enemy" ) ||
 				( AsciiEqual( name, "set_fullname" ) && ( !script.AcademySource( ) || arena ) ) ) ) ) ||
 		 ( op.type != TK_EQUALS && op.type != TK_NOT ) || op.length != 4 || ReadU32( op.data ) != 0 ||
 		 args[ literal ].type != type ) {
@@ -4133,12 +4137,8 @@ static bool ActivationField( const char *field, bool arena ) {
 		   ( ( arena && ServerBehaviorField( field ) ) || AsciiEqual( field, "set_remove_target" ) ||
 			 AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) || AsciiEqual( field, "set_target" ) ||
 			 AsciiEqual( field, "set_targetname" ) || AsciiEqual( field, "set_usescript" ) ||
-			 ( !arena && ( AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ||
-						   AsciiEqual( field, "set_delayedscript" ) || AsciiEqual( field, "set_delayscripttime" ) ) ) );
-}
-
-static bool DeferredField( const char *field ) {
-	return field && ( AsciiEqual( field, "set_usescript" ) || AsciiEqual( field, "set_delayedscript" ) );
+			 AsciiEqual( field, "set_delayedscript" ) || AsciiEqual( field, "set_delayscripttime" ) ||
+			 ( !arena && ( AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ) ) );
 }
 
 // CTaskManager::Set evaluates GET on the executing receiver, after any
@@ -4157,7 +4157,7 @@ static const char *BehaviorGetter( const icarusView_t &script, const icarusInstr
 		return NULL;
 	}
 	const char *name = source.Text( );
-	return SourceParameterSlot( name ) || RegisterName( name ) ? name : NULL;
+	return DeferredField( name ) || SourceParameterSlot( name ) || RegisterName( name ) ? name : NULL;
 }
 
 static bool ActivationOperand( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
@@ -4567,6 +4567,29 @@ struct flushBoundary_t {
 	int offset;
 	int end;
 };
+
+// Q3_GetString returns the authored name, including spelling and path
+// separators. Preserve it only after the executable binding was accepted.
+static bool WriteBehaviorName( idFile *file, const char *field, const char *name, icarusTranslation_t &result ) {
+	if ( !name || AsciiEqual( name, "null" ) ) {
+		return true;
+	}
+	char escaped[ 256 ];
+	int	 count = 0;
+	for ( const char *at = name; *at; ++at ) {
+		if ( count > int( sizeof( escaped ) ) - 3 || *at < 32 || *at == '"' ) {
+			return false;
+		}
+		if ( *at == '\\' ) {
+			escaped[ count++ ] = '\\';
+		}
+		escaped[ count++ ] = *at;
+	}
+	escaped[ count ] = '\0';
+	char line[ 384 ];
+	idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"scriptName_%s\", \"%s\" );\n", field, escaped );
+	return ScriptWrite( file, line, result );
+}
 
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
@@ -5274,7 +5297,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( !arena && FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
 				++result.instructions;
 			} else if ( runs && runs->Num( ) && ( *runs )[ 0 ].modelCallbacks &&
-						IsModelUseCallback( script, instruction ) ) {
+						IsModelUseCallback( script, instruction ) &&
+						!ClearHandler( script.LiteralDependency( instruction ) ) &&
+						!BehaviorOrder( script.LiteralDependency( instruction ) ) ) {
 				char path[ 512 ];
 				if ( !CanonicalRunPath( script, instruction, path ) ) {
 					return false;
@@ -5285,8 +5310,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"function\", \"jk3::icarus_%s\" );\n",
 								 ( *runs )[ target ].stem );
+				if ( !ScriptWrite( file, line, result ) ||
+					 !WriteBehaviorName( file, fieldName, script.LiteralDependency( instruction ), result ) ) {
+					return false;
+				}
+				++result.instructions;
+				continue;
 			} else if ( ActivationField( fieldName, arena ) ) {
 				char value[ 128 ] = { };
+				const char *name		 = NULL;
 				if ( const char *getter = BehaviorGetter( script, instruction, arena ) ) {
 					idStr::snPrintf( value, sizeof( value ), "GET:%s", getter );
 				} else if ( DeferredField( fieldName ) ) {
@@ -5294,7 +5326,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, operand ) ) {
 						return false;
 					}
-					if ( !ClearHandler( operand.Text( ) ) ) {
+					name = operand.Text( );
+					if ( BehaviorOrder( name ) ) {
+						idStr::Copynz( value, name, sizeof( value ) );
+					} else if ( !ClearHandler( name ) ) {
 						char path[ 512 ];
 						if ( !runs || !CanonicalRunPath( script, instruction, path ) ) {
 							return false;
@@ -5313,6 +5348,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
 								 "return%s; }\n",
 								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "" );
+				if ( name ) {
+					if ( !ScriptWrite( file, line, result ) || !WriteBehaviorName( file, fieldName, name, result ) ) {
+						return false;
+					}
+					++result.instructions;
+					continue;
+				}
 			} else if ( const char *slot = ActorBehaviorSlot( fieldName ) ) {
 				icarusMember_t operand;
 				if ( instruction.memberCount != 2 || instruction.flags ||
@@ -6126,8 +6168,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 					icarusMember_t name;
 					supported =
 						n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
-						( ComparisonName( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_anim_both" ) ||
-						  AsciiEqual( name.Text( ), "set_fullname" ) || AsciiEqual( name.Text( ), "set_enemy" ) );
+						( ComparisonName( name.Text( ), true ) || DeferredField( name.Text( ) ) ||
+						  AsciiEqual( name.Text( ), "set_anim_both" ) || AsciiEqual( name.Text( ), "set_fullname" ) ||
+						  AsciiEqual( name.Text( ), "set_enemy" ) );
 				}
 			}
 		}
@@ -6459,7 +6502,10 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			link.bindings[ index ].flushes = true;
 		}
 		if ( const char *getter = BehaviorGetter( script, instruction, link.arenaUse ) ) {
-			link.behaviors.getters.Append( getter );
+			// Copying another behavior uses its existing binding directly.
+			if ( !DeferredField( getter ) ) {
+				link.behaviors.getters.Append( getter );
+			}
 		} else if ( instruction.opcode == ID_SET && instruction.memberCount == 2 ) {
 			icarusMember_t field;
 			icarusMember_t literal;

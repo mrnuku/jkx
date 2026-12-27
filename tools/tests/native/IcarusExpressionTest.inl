@@ -176,7 +176,69 @@ static void TestIcarusDynamicUseScript( ) {
 	}
 }
 
+static void TestIcarusBehaviorNames( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1536 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const char	 *fields[]		= { "SET_DELAYEDSCRIPT", "SET_USESCRIPT" };
+	const char	 *literals[]	= { "BS_DEFAULT", "NULL", "default", "NONE" };
+	int			  offset		= 8;
+	for ( const char *field : fields ) {
+		for ( const char *literal : literals ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+			offset = AddCameraFixtureText( bytes, offset, field );
+			offset = AddCameraFixtureText( bytes, offset, literal );
+		}
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 4 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+	offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+	offset = AddCameraFixtureText( bytes, offset, "SET_DELAYEDSCRIPT" );
+	for ( const char *field : fields ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 5 );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+		offset = AddCameraFixtureText( bytes, offset, field );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, TK_EQUALS, 0.0f );
+		offset = AddCameraFixtureText( bytes, offset, "NONE" );
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "matched" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	}
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "names", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ) &&
+				   !child.loads,
+			   "Behavior name assignment or getter treated as a script dependency" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"GET:SET_DELAYEDSCRIPT\" )" ) &&
+				   strstr( script, "owner.jkxTestTextVar( \"SET_USESCRIPT\", 1, \"NONE\" ) == 1" ) &&
+				   strstr( script, "owner.jkxTestTextVar( \"SET_DELAYEDSCRIPT\", 1, \"NONE\" ) == 1" ),
+			   "Behavior source-name GET did not reach the runtime receiver" );
+		for ( const char *field : fields ) {
+			char expected[ 128 ];
+			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxSetScriptField( \"%s\", \"\" )", field );
+			Check( strstr( script, expected ) != NULL, "NULL behavior did not clear the callback" );
+			for ( const char *literal : literals ) {
+				idStr::snPrintf( expected, sizeof( expected ), "owner.setKey( \"scriptName_%s\", \"%s\" )", field,
+								 literal );
+				Check( ( strstr( script, expected ) != NULL ) == ( strcmp( literal, "NULL" ) != 0 ),
+					   "Behavior getter lost the original spelling or retained a NULL name" );
+			}
+		}
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusBehaviorNames( );
 	TestBehaviorParameters( );
 	TestIcarusDynamicUseScript( );
 	TestIcarusEnemyCondition( );
@@ -289,7 +351,7 @@ static void TestIcarusExpressions( ) {
 
 	// A numeric campaign property inside a valid IF must not fall through
 	// to the user variable setter when validating a server callback.
-	const char *const rejected[] = { "SET_DELAYSCRIPTTIME", "set_objective_lightside", "SET_PARM17" };
+	const char *const rejected[] = { "SET_PAINTARGET", "set_objective_lightside", "SET_PARM17" };
 	for ( const char *field : rejected ) {
 		int end = AddIcarusLoopFixtureBlock( bytes, set, ID_SET, 2 );
 		end		= AddCameraFixtureText( bytes, end, field );

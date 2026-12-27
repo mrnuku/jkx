@@ -318,9 +318,14 @@ void beginRestoreTasks() {
     personal.jkxSetScriptParm(1, "NULL");
     personal.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
     if (personal.getKey("function") != "") { return; }
+    if (personal.jkxTestTextVar("SET_USESCRIPT", 1, "NULL") != -1) { return; }
     personal.jkxSetScriptParm(1, "Tests/Personal");
     personal.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
     if (personal.getKey("function") != "restorePersonal") { return; }
+    if (personal.jkxTestTextVar("SET_USESCRIPT", 1, "tests/personal") != 1) { return; }
+    personal.jkxSetScriptField("SET_DELAYEDSCRIPT", "GET:SET_USESCRIPT");
+    if (personal.getKey("delayed_function") != "restorePersonal") { return; }
+    if (personal.jkxTestTextVar("SET_DELAYEDSCRIPT", 1, "Tests/Personal") != 1) { return; }
     // Measure from spawn itself. The console can post a runner before
     // the testMission thread has begun executing on its first tick.
     entity fixtureWorld;

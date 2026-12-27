@@ -204,5 +204,6 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 	if ( settings.academyScene ) {
 		out.VectorKey( "angles", runner.placedAngles );
 	}
-	return out.SkillExclusions( runner.excludedSkills ) && out.Text( "}\n" );
+	return WriteBehaviorNames( out, settings, runner.sourceEntity ) && out.SkillExclusions( runner.excludedSkills ) &&
+		   out.Text( "}\n" );
 }

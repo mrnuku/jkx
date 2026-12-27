@@ -54,5 +54,5 @@ static bool WriteStation( mapWriter_t &out, const mapSettings_t &settings, const
 			out.Text( "\"\n" );
 		}
 	}
-	return out.SkillExclusions( runner.excludedSkills ) && out.Text( "}\n" );
+	return WriteBehaviorNames( out, settings, i ) && out.SkillExclusions( runner.excludedSkills ) && out.Text( "}\n" );
 }

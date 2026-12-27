@@ -544,13 +544,21 @@ static void TestIcarusActivation( ) {
 		script = script ? strstr( script, step ) : NULL;
 		Check( script != NULL, "Activation lost its original alias, signed update or new USE name" );
 	}
-	const int delayed = offset;
 	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
 	offset			  = AddCameraFixtureText( bytes, offset, "SET_DELAYSCRIPTTIME" );
 	offset			  = AddIcarusLoopFixtureNumber( bytes, offset, 125.0f );
-	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
-			   result.offset == delayed,
-		   "Arena accepted the campaign-only NPC delay timer" );
+	// Q3_SetDelayScriptTime warns on the server, but the next USE still runs.
+	testFile_t arena;
+	int		   next = AddIcarusRunFixtureText( bytes, offset, ID_USE, "after_delay" );
+	Check( view.Open( bytes, next, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "activation", &arena, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+		   "Arena rejected the delay warning path" );
+	arena.bytes.Append( 0 );
+	const char *timer = strstr( reinterpret_cast<const char *>( arena.bytes.Ptr( ) ),
+								"jkxSetScriptField( \"SET_DELAYSCRIPTTIME\", \"125.000000\"" );
+	Check( timer && strstr( timer, "useNamedTarget( \"after_delay\"" ), "Arena delay warning swallowed the next USE" );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ), "Cannot reopen campaign timer" );
 	testFile_t campaign;
 	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "activation", &campaign, result, failure, work,
 									  LoadIcarusRunFixture, &child ),

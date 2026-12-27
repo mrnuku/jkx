@@ -78,6 +78,26 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 			}
 		}
 		char script[ 512 ];
+		if ( !WriteNPCBehaviorNames( out, settings, i ) ) {
+			return false;
+		}
+		const char *const callbacks[][ 3 ] = { { "usescript", "actor_use_function", "jk3::icarus_npc_use_" },
+											   { "delayscript", "delayed_function", "jk3::icarus_npc_delayed_" } };
+		for ( const char *const( &callback )[ 3 ] : callbacks ) {
+			if ( !ArenaNPCScript( entities, i, script, callback[ 0 ] ) ) {
+				return false;
+			}
+			if ( script[ 0 ] ) {
+				out.Text( "\"" );
+				out.Text( callback[ 1 ] );
+				out.Text( "\" \"" );
+				out.Text( callback[ 2 ] );
+				out.Integer( i );
+				out.Text( "\"\n" );
+			} else if ( !WriteTargetString( out, entities, i, callback[ 0 ], callback[ 1 ] ) ) {
+				return false;
+			}
+		}
 		if ( !ArenaNPCScript( entities, i, script, "attackscript" ) ) {
 			return false;
 		}

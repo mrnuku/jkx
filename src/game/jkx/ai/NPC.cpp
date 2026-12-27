@@ -100,6 +100,7 @@
 #include "../sp/ai/CombatPoint.inl"
 #include "Victory.h"
 #include "SquadTactics.h"
+#include "../script/Behavior.h"
 #include "../OutcastRandom.h"
 #include "../combat/LedgeDive.inl"
 #include "../combat/Pain.inl"
@@ -107,10 +108,19 @@
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
 
 // These numeric slots are the ICARUS-to-SDK event interface.
-static const char *const behaviorOrders[]  = { "",			"bs_default", "bs_follow_leader", "bs_wait", "bs_remove",
-											   "bs_noclip", "bs_sleep",	  "bs_cinematic",	  "bs_jump", "bs_search",
-											   "bs_wander", "bs_flee",	  "bs_advance_fight" };
-static const int		 NumBehaviorOrders = sizeof( behaviorOrders ) / sizeof( behaviorOrders[ 0 ] );
+using jkx::behaviorOrders;
+using jkx::NumBehaviorOrders;
+
+// NPC_ExecuteBState consumes an absolute deadline once. The behavior
+// itself stays bound and may have been replaced since the deadline was set.
+static bool ConsumeDelayedBehavior( idDict &args ) {
+	const int deadline = args.GetInt( "delayScriptTime" );
+	if ( !deadline || deadline > gameLocal.time ) {
+		return false;
+	}
+	args.Delete( "delayScriptTime" );
+	return true;
+}
 
 // NPC_AddVoiceEvent suppresses EV_GIVEUP1 through EV_SUSPICIOUS5, independently of combat chatter.
 static bool AlertVoice( const char *cue ) {
@@ -1963,6 +1973,10 @@ void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 		mpMatchShiftOptionalDeadline( jediRetrieveAfter, deltaMsec );
 		mpMatchShiftOptionalDeadline( jediFlightWound, deltaMsec );
 		jkx::ShiftNPCTimersJK3MP( spawnArgs, deltaMsec );
+		const int delayed = spawnArgs.GetInt( "delayScriptTime" );
+		if ( delayed > 0 ) {
+			spawnArgs.SetInt( "delayScriptTime", mpMatchAddMillisecondsClamped( delayed, deltaMsec ) );
+		}
 		const int greeting = spawnArgs.GetInt( "greetingDebounceTime" );
 		if ( greeting > 0 ) {
 			spawnArgs.SetInt( "greetingDebounceTime", mpMatchAddMillisecondsClamped( greeting, deltaMsec ) );
@@ -1995,13 +2009,8 @@ void jkxNPC::Think( ) {
 			spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + debounce );
 		}
 	}
-	if ( !gameLocal.isMultiplayer && health > 0 && spawnArgs.FindKey( "delayScriptTime" ) ) {
-		const int deadline = spawnArgs.GetInt( "delayScriptTime" );
-		if ( deadline && deadline <= gameLocal.time ) {
-			// Both SP NPC loops consume BSET_DELAYED once at the absolute deadline.
-			spawnArgs.Delete( "delayScriptTime" );
-			ActivateBehaviorSlot( "delayed_function" );
-		}
+	if ( !gameLocal.isMultiplayer && health > 0 && ConsumeDelayedBehavior( spawnArgs ) ) {
+		ActivateBehaviorSlot( "delayed_function" );
 	}
 	if ( AcademyBehavior( ) && spawnArgs.FindKey( "wristHilts" ) ) {
 		UpdateWristHiltsJK3( );
@@ -5373,6 +5382,15 @@ void jkxNPC::ActivatePainBehavior( idEntity *attacker ) {
 	}
 }
 
+bool jkxNPC::ActivateBehaviorOrderSP( const char *name ) {
+	const int order = jkx::BehaviorOrderIndex( name, GetGameTitle( ) == jkx::GAME_JK3, false );
+	if ( !order ) {
+		return false;
+	}
+	SetBehaviorOrder( order );
+	return true;
+}
+
 bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
 	const char *name = spawnArgs.GetString( key );
 	if ( !*name ) {
@@ -5382,13 +5400,8 @@ bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
 		if ( ActivateOrderJK3MP( name ) ) {
 			return true;
 		}
-	} else {
-		for ( int i = 1; i < NumBehaviorOrders; ++i ) {
-			if ( !idStr::Icmp( name, behaviorOrders[ i ] ) ) {
-				SetBehaviorOrder( i );
-				return true;
-			}
-		}
+	} else if ( !gameLocal.isMultiplayer && ActivateBehaviorOrderSP( name ) ) {
+		return true;
 	}
 	const function_t *function = FindTargetScript( name, *this );
 	if ( !function ) {

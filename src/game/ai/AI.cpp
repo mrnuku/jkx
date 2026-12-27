@@ -2436,6 +2436,12 @@ static bool StartActorCallback( idAI &actor, const char *key ) {
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
+	// BSET_USE can name an NPC order instead of a script. Both direct
+	// use and map activation reach this point after wake and tether setup.
+	if ( !strcmp( key, "actor_use_function" ) && actor.IsType( jkxNPC::Type ) &&
+		 static_cast<jkxNPC &>( actor ).ActivateBehaviorOrderSP( name ) ) {
+		return true;
+	}
 	const function_t *function = FindTargetScript( name, actor );
 	if ( function != NULL ) {
 		// A shared use/pain callback retires both slots before its deferred thread starts.

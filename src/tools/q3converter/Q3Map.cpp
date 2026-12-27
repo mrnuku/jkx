@@ -487,6 +487,26 @@ static bool WriteTargetValue( mapWriter_t &out, const entityView_t &entities, co
 
 namespace {
 
+// ICARUS GET reads the original BSET strings, not the linked Q4 function names.
+// The worldspawn helper receives BSET_SPAWN as its own BSET_USE in G_SpawnEntitiesFromString.
+static bool WriteBehaviorNames( mapWriter_t &out, const mapSettings_t &settings, int index, bool worldSpawn = false,
+								bool npc = false ) {
+	if ( !settings.entities || ( !settings.academyScene && ( settings.multiplayerArena || !settings.jk2Campaign ) ) ) {
+		return true;
+	}
+	const entityView_t &source = *settings.entities;
+	if ( worldSpawn ) {
+		return WriteTargetString( out, source, 0, "spawnscript", "scriptName_SET_USESCRIPT", false );
+	}
+	return WriteTargetString( out, source, index, "usescript", "scriptName_SET_USESCRIPT", false ) &&
+		   WriteTargetString( out, source, index, "delayscript", "scriptName_SET_DELAYEDSCRIPT", false ) &&
+		   ( !npc || WriteTargetString( out, source, index, "delayscripttime", "delayScriptTime", false ) );
+}
+
+static bool WriteNPCBehaviorNames( mapWriter_t &out, const mapSettings_t &settings, int index ) {
+	return WriteBehaviorNames( out, settings, index, false, true );
+}
+
 static bool WriteScriptParms( mapWriter_t &out, const entityView_t &entities, int sourceEntity, int firstSlot ) {
 	for ( int slot = firstSlot; slot <= 16; ++slot ) {
 		char key[ 24 ];
@@ -527,6 +547,9 @@ static bool WriteSpawnerFields( mapWriter_t &out, const mapSettings_t &settings,
 }
 
 static bool WriteArenaScriptFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &owner ) {
+	if ( !WriteBehaviorNames( out, settings, owner.sourceEntity, owner.worldSpawn ) ) {
+		return false;
+	}
 	if ( !settings.multiplayerArena || !settings.academyScene || owner.worldSpawn ) {
 		return true;
 	}
@@ -2218,7 +2241,7 @@ static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings
 	if ( !mp && !idStr::Icmp( runner.sourceModelClass, "misc_model_breakable" ) ) {
 		WriteNamedRoffs( out, runner );
 		WriteDebrisCues( out, settings, i );
-		if ( !WriteBreakableCallbacks( out, source, runner ) ) {
+		if ( !WriteBehaviorNames( out, settings, i ) || !WriteBreakableCallbacks( out, source, runner ) ) {
 			return false;
 		}
 		if ( runner.modelFrames > 0 ) {
@@ -3813,7 +3836,8 @@ static bool WriteAimProp( const bspView_t &bsp, mapWriter_t &out, mapReport_t &r
 	return true;
 }
 
-static bool WriteMouseSpawner( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner ) {
+static bool WriteMouseSpawner( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
+							   const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -3835,7 +3859,7 @@ static bool WriteMouseSpawner( mapWriter_t &out, mapReport_t &report, const mapS
 	out.Scalar( runner.actorYaw );
 	out.Text( "\"\n" );
 	out.VectorKey( "origin", runner.origin );
-	if ( !out.Text( "}\n" ) ) {
+	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !out.Text( "}\n" ) ) {
 		return false;
 	}
 	return true;
@@ -3966,7 +3990,8 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 	if ( !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
-	if ( !WriteSpawnerFields( out, settings, runner ) || !out.Text( "}\n" ) ) {
+	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !WriteSpawnerFields( out, settings, runner ) ||
+		 !out.Text( "}\n" ) ) {
 		return false;
 	}
 	return true;
@@ -4074,7 +4099,7 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 		return false;
 	}
 	out.VectorKey( "source_origin", runner.origin );
-	if ( !WriteCampaignCarrier( out, runner ) ) {
+	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
 	if ( cinematic3Actor ) {
@@ -4380,6 +4405,9 @@ static bool WritePlacedModel( mapWriter_t &out, const mapSettings_t &settings, m
 	} else {
 		out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
 	}
+	if ( ( loose || runner.scriptedMover ) && !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) {
+		return false;
+	}
 	out.VectorKey( "origin", runner.origin );
 	if ( runner.forceVisible ) {
 		out.Text( "\"forcevisible\" \"1\"\n" );
@@ -4497,7 +4525,8 @@ static bool WriteArsenalPickup( mapWriter_t &out, const mapSettings_t &settings,
 	out.Text( "\"\n" );
 	WritePickupActivation( out, runner, runner.arsenalPickupFlags );
 	WritePickupOrigin( out, runner );
-	if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ) {
+	if ( !WriteBehaviorNames( out, settings, runner.sourceEntity ) ||
+		 !WritePickupTeam( out, settings, runner.sourceEntity ) ) {
 		return false;
 	}
 	if ( runner.targetName[ 0 ] != '\0' ) {
@@ -4565,7 +4594,8 @@ static bool WriteItemPickup( mapWriter_t &out, const mapSettings_t &settings, co
 	out.Text( "\"\n\"angle\" \"" );
 	out.Scalar( runner.actorYaw );
 	out.Text( "\"\n" );
-	if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ||
+	if ( !WriteBehaviorNames( out, settings, runner.sourceEntity ) ||
+		 !WritePickupTeam( out, settings, runner.sourceEntity ) ||
 		 ( settings.entities && !settings.multiplayerArena &&
 		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags", "source_spawnflags" ) ) ) {
 		return false;
@@ -4879,6 +4909,9 @@ static bool WriteScriptedModel( mapWriter_t &out, const mapSettings_t &settings,
 		return false;
 	}
 	WriteMoverRoffs( out, runner );
+	if ( !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) {
+		return false;
+	}
 	out.VectorKey( "origin", runner.origin );
 	if ( runner.crystalPod ) {
 		out.VectorKey( "source_origin", runner.origin );
@@ -5535,6 +5568,7 @@ static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapS
 	}
 	WriteNamedRoffs( out, runner );
 	if ( !WriteMoverAttachment( out, settings, runner ) ||
+		 ( !runner.worldBrush && !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) ||
 		 ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) ) {
 		return false;
 	}
@@ -5617,7 +5651,7 @@ static bool WriteCinematicSkip( mapWriter_t &out, const mapSettings_t &settings,
 	return true;
 }
 
-static bool WriteMapTransition( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+static bool WriteMapTransition( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"post_exit\"\n\"name\" \"q3_exit_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -5630,6 +5664,9 @@ static bool WriteMapTransition( mapWriter_t &out, const mapScriptRunner_t &runne
 		out.Text( "\"source_script_targetname\" \"" );
 		out.Text( runner.scriptTargetName );
 		out.Text( "\"\n" );
+	}
+	if ( !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) {
+		return false;
 	}
 	if ( runner.actorUseFunction[ 0 ] ) {
 		out.Text( "\"function\" \"" );
@@ -6038,7 +6075,7 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 		return WriteAimProp( bsp, out, report, runner );
 	}
 	if ( runner.mouseSpawner ) {
-		return WriteMouseSpawner( out, report, runner );
+		return WriteMouseSpawner( out, settings, report, runner );
 	}
 	if ( runner.faller ) {
 		return WriteFaller( out, runner );
@@ -6158,7 +6195,7 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 		return WriteCinematicSkip( out, settings, runner );
 	}
 	if ( runner.nextMap[ 0 ] != '\0' ) {
-		return WriteMapTransition( out, runner );
+		return WriteMapTransition( out, settings, runner );
 	}
 	if ( runner.beamTrainCount != 0 ) {
 		return WriteBeamTrain( out, runner );
@@ -6252,15 +6289,19 @@ static bool WriteMapWorldspawn( const bspView_t &bsp, const bspModel_t &model, i
 			}
 			// Opt in only when the converter linked an arena callback.
 			// An unrelated script beside an ordinary arena must never be loaded.
-			for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
+			// NPC callbacks link directly without creating script runner entities.
+			bool linked = settings.behaviorPrograms && settings.behaviorPrograms->GetNumKeyVals( ) > 0;
+			for ( int i = 0; !linked && i < settings.scriptRunnerCount; ++i ) {
 				const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
 				if ( runner.worldSpawn || runner.arenaSpawn || runner.arenaRunner || runner.triggerCallback ||
 					 ( runner.worldTarget && runner.relayCallback ) ||
 					 ( runner.siegeTarget && runner.changesActiveState && runner.relayCallback ) ||
 					 ( runner.worldBrush && runner.usableCallback ) ) {
-					out.Text( "\"arena_script\" \"1\"\n" );
-					break;
+					linked = true;
 				}
+			}
+			if ( linked ) {
+				out.Text( "\"arena_script\" \"1\"\n" );
 			}
 		}
 		if ( !settings.multiplayerArena && settings.objectImpactRoot && settings.objectImpactRoot[ 0 ] ) {

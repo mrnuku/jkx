@@ -180,6 +180,7 @@ public:
 	void ResistMindTrick( );
 	void RespondToMindTrick( idPlayer &caster );
 	void UseNPC( idEntity *activator );
+	bool ActivateBehaviorOrderSP( const char *name );
 	void UseResponse( idEntity *user, bool useWhenDone );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;
 	void ShieldHit( int absorbed, const idVec3 &direction, int location, idEntity *inflictor, const idDict &damageDef );

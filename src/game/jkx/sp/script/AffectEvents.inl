@@ -1,3 +1,6 @@
+#include "../../script/Behavior.h"
+#include "../../jk3mp/ai/NPCSpawner.h"
+#include "CinematicSpawner.h"
 #include "LocationPolicy.h"
 #include "ScriptRunner.h"
 #include "Relay.h"
@@ -136,6 +139,17 @@ static const char *FindBehaviorProgram( const idStr &program ) {
 	return function;
 }
 
+static const char *ScriptBehaviorKey( const idEntity &owner, bool delayed ) {
+	if ( delayed ) {
+		return "delayed_function";
+	}
+	if ( owner.IsType( jkxNPC::Type ) || owner.IsType( jkxCinematicSpawner::Type ) ||
+		 owner.IsType( jkxNPCSpawner::Type ) ) {
+		return "actor_use_function";
+	}
+	return owner.IsType( idMover::GetClassType( ) ) ? "mover_use_function" : "function";
+}
+
 void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
@@ -156,18 +170,37 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	const bool	useScript	 = !idStr::Icmp( field, "SET_USESCRIPT" );
 	const bool	delayed		 = !idStr::Icmp( field, "SET_DELAYEDSCRIPT" );
 	const char *targetKey	 = ScriptTargetKey( *this, field );
-	if ( ( useScript || delayed ) && !idStr::Icmpn( value, "GET:", 4 ) ) {
-		idStr program;
-		if ( !ReadBehaviorProgram( *this, value + 4, program ) ) {
+	idStr		program;
+	idStr		binding;
+	const bool	computed = ( useScript || delayed ) && !idStr::Icmpn( value, "GET:", 4 );
+	if ( computed ) {
+		if ( const char *source = ScriptBehaviorNameKey( value + 4 ) ) {
+			const idKeyValue *entry = spawnArgs.FindKey( source );
+			if ( !entry ) {
+				idThread::ReturnInt( 1 );
+				return;
+			}
+			program = entry->GetValue( );
+			binding = spawnArgs.GetString( ScriptBehaviorKey( *this, !idStr::Icmp( value + 4, "SET_DELAYEDSCRIPT" ) ) );
+		} else if ( !ReadBehaviorProgram( *this, value + 4, program ) ) {
 			gameLocal.Warning( "ICARUS behavior GET failed for '%s'", value + 4 );
 			idThread::ReturnInt( 1 );
 			return;
+		} else {
+			binding = !program.Icmpn( "bs_", 3 ) ? program.c_str( ) : FindBehaviorProgram( program );
 		}
-		value = FindBehaviorProgram( program );
+		value = binding.c_str( );
 	}
-	if ( ( useScript || delayed ) && *value && !FindTargetScript( value, *this ) ) {
-		idThread::ReturnInt( 0 );
-		return;
+	if ( ( useScript || delayed ) && *value ) {
+		if ( !idStr::Icmpn( value, "bs_", 3 ) ) {
+			if ( idStr::Icmp( ScriptBehaviorKey( *this, false ), "actor_use_function" ) ||
+				 !jkx::BehaviorOrderIndex( value, GetGameTitle( ) == jkx::GAME_JK3, gameLocal.isMultiplayer ) ) {
+				value = "";
+			}
+		} else if ( !FindTargetScript( value, *this ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
 	}
 	if ( ( renameTarget || useScript || delayed ) && !spawnArgs.FindKey( "scriptOriginalAlias" ) ) {
 		// ICARUS associates the initial script_targetname once. Renaming a
@@ -175,16 +208,18 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		const idStr alias = ActorScriptAlias( *this );
 		spawnArgs.Set( "scriptOriginalAlias", alias );
 	}
-	if ( delayed ) {
-		spawnArgs.Set( "delayed_function", value );
-	} else if ( useScript ) {
-		if ( IsType( jkxNPC::Type ) ) {
-			spawnArgs.Set( "actor_use_function", value );
-		} else if ( IsType( idMover::GetClassType( ) ) ) {
-			spawnArgs.Set( "mover_use_function", value );
-		} else {
-			spawnArgs.Set( "function", value );
+	if ( useScript || delayed ) {
+		const char *key = ScriptBehaviorKey( *this, delayed );
+		spawnArgs.Set( key, value );
+		if ( !idStr::Icmp( key, "function" ) ) {
 			spawnArgs.SetBool( "script_use_override", true );
+		}
+		// Literal SET writes the authored spelling after this binding succeeds.
+		const char *rawKey = ScriptBehaviorNameKey( field );
+		if ( computed && program.Icmp( "NULL" ) ) {
+			spawnArgs.Set( rawKey, program );
+		} else {
+			spawnArgs.Delete( rawKey );
 		}
 	} else if ( targetKey != NULL ) {
 		// The unsupported Academy MP target fields are completed no-ops.
@@ -226,6 +261,8 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 				return;
 			}
 			spawnArgs.SetInt( "delayScriptTime", int( deadline ) );
+		} else {
+			gameLocal.Warning( "SET_DELAYSCRIPTTIME is unsupported in Academy MP" );
 		}
 	} else {
 		idThread::ReturnInt( 0 );

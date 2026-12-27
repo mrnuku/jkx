@@ -207,7 +207,21 @@ static idEntity *ScriptEnemy( idEntity &owner ) {
 	return enemy && enemy->GetInstance( ) == owner.GetInstance( ) ? enemy : NULL;
 }
 
+static const char *ScriptBehaviorNameKey( const char *field ) {
+	if ( !idStr::Icmp( field, "SET_USESCRIPT" ) ) {
+		return "scriptName_SET_USESCRIPT";
+	}
+	return !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ? "scriptName_SET_DELAYEDSCRIPT" : NULL;
+}
+
 void idEntity::Event_TestTextVar( const char *name, int type, const char *literal ) {
+	if ( type == SCRIPT_STRING ) {
+		if ( const char *key = ScriptBehaviorNameKey( name ) ) {
+			const idKeyValue *entry = ScriptReceiver( *this ) ? spawnArgs.FindKey( key ) : NULL;
+			idThread::ReturnInt( entry ? int( !idStr::Icmp( entry->GetValue( ), literal ) ) : -1 );
+			return;
+		}
+	}
 	if ( type == SCRIPT_STRING && !idStr::Icmp( name, "SET_ENEMY" ) ) {
 		// Q3_GetString reads the current targetname, not the name at use time.
 		// The Academy server returns failure even when Q3_Kill can use enemy.

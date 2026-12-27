@@ -179,6 +179,7 @@ void jkxScriptRunner::Event_Run( idEntity *activator ) {
 	if ( !jkx::ConsumeRunnerCount( count ) ) {
 		spawnArgs.SetBool( "use_disabled", true );
 		spawnArgs.Delete( "function" );
+		spawnArgs.Delete( "scriptName_SET_USESCRIPT" );
 		return;
 	}
 	spawnArgs.SetInt( "count", count );
