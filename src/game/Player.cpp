@@ -200,8 +200,13 @@ void jkx::LeaveCampaignHandicap( ) {
 static idCVar cg_drawAmmoWarning( "cg_drawAmmoWarning", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 								  "Show the empty ammo warning on the classic campaign HUD" );
 
-static idCVar cg_gunAutoFirst( "cg_gunAutoFirst", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
-							   "Return to first person on switching to the Academy blaster after driving an AT-ST" );
+static idCVar cg_saberAutoThird( "cg_saberAutoThird", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+								 "Switch to third person when equipping the saber in Outcast single player" );
+static idCVar
+	cg_gunAutoFirst( "cg_gunAutoFirst", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+					 "Return to first person when switching away from the saber or selecting an Academy gun" );
+static idCVar ui_disableWeaponSway( "ui_disableWeaponSway", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+									"Disable local movement-induced camera sway in Jedi Knight" );
 
 static void CampaignUserInfo( idPlayer &player ) {
 	explicitHandicap = explicitHandicap || campaignHandicap.IsModified( );
@@ -12429,12 +12434,18 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 
 	viewaxis = viewAngles.ToMat3() * physicsObj.GetGravityAxis();
 
+	// noMotion.cfg disables only these five view terms. Leave the synced
+	// physics CVars, step smoothing and landing offsets untouched.
+	const float sway =
+		ui_disableWeaponSway.GetBool( ) && GetGameTitle( ) != jkx::TITLE_UNSET && gameLocal.GetLocalPlayer( ) == this
+			? 0.0f
+			: 1.0f;
 	// add angles based on velocity
 	delta = velocity * viewaxis[0];
-	viewBobAngles.pitch += delta * pm_runpitch.GetFloat();
-	
+	viewBobAngles.pitch += delta * pm_runpitch.GetFloat( ) * sway;
+
 	delta = velocity * viewaxis[1];
-	viewBobAngles.roll -= delta * pm_runroll.GetFloat();
+	viewBobAngles.roll -= delta * pm_runroll.GetFloat( ) * sway;
 
 	// add angles based on bob
 	// make sure the bob is visible even at low speeds
@@ -12442,12 +12453,12 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 	const float viewSpeed = arenaView ? jkx::BobSpeedMP( xyspeed ) : xyspeed;
 	speed				  = viewSpeed > 200 ? viewSpeed : 200;
 
-	delta = bobfracsin * pm_bobpitch.GetFloat() * speed;
+	delta = bobfracsin * pm_bobpitch.GetFloat( ) * speed * sway;
 	if ( physicsObj.IsCrouching() ) {
 		delta *= 3;		// crouching
 	}
 	viewBobAngles.pitch += delta;
-	delta = bobfracsin * pm_bobroll.GetFloat() * speed;
+	delta = bobfracsin * pm_bobroll.GetFloat( ) * speed * sway;
 	if ( physicsObj.IsCrouching() ) {
 		delta *= 3;		// crouching accentuates roll
 	}
@@ -12485,7 +12496,7 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 	}
 
 	// add bob height after any movement smoothing
-	bob = bobfracsin * viewSpeed * pm_bobup.GetFloat( );
+	bob = bobfracsin * viewSpeed * pm_bobup.GetFloat( ) * sway;
 	if ( bob > 6 ) {
 		bob = 6;
 	}

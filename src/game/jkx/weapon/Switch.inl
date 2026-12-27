@@ -73,6 +73,20 @@ bool idPlayer::UpdateWeaponSwitch( ) {
 			}
 			StoreWeaponSwitch( );
 			SetWeapon( idealWeapon );
+			// PM_FinishWeaponChange samples the final slot, not the original
+			// request. Academy also resets the view on gun-to-gun changes.
+			if ( !gameLocal.isMultiplayer && gameLocal.GetLocalPlayer( ) == this && !IsInVehicle( ) &&
+				 !spawnArgs.GetBool( "script_player_locked" ) && !gameLocal.GetCamera( ) ) {
+				const bool			academy	 = GetGameTitle( ) == jkx::GAME_JK3;
+				const jkx::weapon_t equipped = jkxWeaponFire::Equipped( *this );
+				if ( equipped == jkx::weapon_t::WP_SABER ) {
+					if ( academy || cg_saberAutoThird.GetBool( ) ) {
+						pm_thirdPerson.SetBool( true );
+					}
+				} else if ( equipped != jkx::weapon_t::WP_NONE && ( academy || saber ) && cg_gunAutoFirst.GetBool( ) ) {
+					pm_thirdPerson.SetBool( false );
+				}
+			}
 			weapon->Raise( );
 		}
 		return true;
